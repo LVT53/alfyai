@@ -474,3 +474,28 @@ describe("Environment Configuration", () => {
 		expect(config.imageModel).toBe("qwen");
 	});
 });
+
+describe("the new-account Memory switch", () => {
+	afterEach(() => {
+		process.env = { ...originalEnv };
+		vi.resetModules();
+	});
+
+	it("starts new accounts on native Memory unless it is explicitly false", async () => {
+		delete process.env.HINDSIGHT_NEW_ACCOUNTS_ENABLED;
+		vi.resetModules();
+		expect((await import("./env")).config.hindsightNewAccountsEnabled).toBe(
+			true,
+		);
+		process.env.HINDSIGHT_NEW_ACCOUNTS_ENABLED = "true";
+		vi.resetModules();
+		expect((await import("./env")).config.hindsightNewAccountsEnabled).toBe(
+			true,
+		);
+		process.env.HINDSIGHT_NEW_ACCOUNTS_ENABLED = "false";
+		vi.resetModules();
+		expect((await import("./env")).config.hindsightNewAccountsEnabled).toBe(
+			false,
+		);
+	});
+});

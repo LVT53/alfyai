@@ -791,8 +791,10 @@ function readConfig(): Config {
 		hindsightWorkerEnabled: process.env.HINDSIGHT_WORKER_ENABLED === "true",
 		hindsightQuarantineEnabled:
 			process.env.HINDSIGHT_QUARANTINE_ENABLED === "true",
+		// Native Memory is where a new account starts (Memory part 5); only an
+		// explicit "false" keeps new accounts out of it, as a rollout pause.
 		hindsightNewAccountsEnabled:
-			process.env.HINDSIGHT_NEW_ACCOUNTS_ENABLED === "true",
+			process.env.HINDSIGHT_NEW_ACCOUNTS_ENABLED !== "false",
 		hindsightConcurrency: Math.max(
 			1,
 			Math.min(6, parseIntegerEnv(process.env.HINDSIGHT_CONCURRENCY, 1)),
