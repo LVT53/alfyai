@@ -36,6 +36,7 @@ describe("PrivacyPolicy", () => {
 
 		// Connectors + encryption.
 		expect(body).toMatch(/calendar/i);
+		expect(body).toMatch(/Limited Use/);
 		expect(body).toMatch(/AES-GCM/);
 		// Data locality (local processing + first-time cloud warning).
 		expect(body).toMatch(/local model/i);
@@ -53,8 +54,8 @@ describe("PrivacyPolicy", () => {
 		// Use limits: no sale, no ads, no training on conversations.
 		expect(body).toMatch(/do not sell your data/i);
 		// Sharing, retention, children.
-		expect(body).toMatch(/error-monitoring/i);
-		expect(body).toMatch(/for as long as your account exists/i);
+		expect(body).toMatch(/Sentry/);
+		expect(body).toMatch(/while your account is active/i);
 		expect(body).toMatch(/not directed to children/i);
 		// Entity + contact.
 		expect(body).toMatch(/AlfyAI/);

@@ -72,6 +72,18 @@ describe("legal i18n dictionary", () => {
 			expect(allEnText).toMatch(/model provider/i);
 		});
 
+		it("discloses Google Limited Use and disconnect behavior in both languages", () => {
+			expect(legalDict.en["legal.privacy.section.googleData.body"]).toMatch(
+				/Limited Use.*information derived from it/,
+			);
+			expect(legalDict.hu["legal.privacy.section.googleData.body"]).toMatch(
+				/korlátozott felhasználás.*származó információkra/,
+			);
+			expect(legalDict.en["legal.privacy.section.googleData.body"]).toMatch(
+				/saved chats can remain until you delete them/,
+			);
+		});
+
 		it("covers memory and incognito (saved-but-untracked)", () => {
 			expect(allEnText).toMatch(/memory/i);
 			expect(allEnText).toMatch(/incognito/i);
@@ -96,8 +108,8 @@ describe("legal i18n dictionary", () => {
 
 		it("covers sharing, retention, and children", () => {
 			expect(allEnText).toMatch(/error-monitoring/i);
-			expect(allEnText).toMatch(/search services/i);
-			expect(allEnText).toMatch(/for as long as your account exists/i);
+			expect(allEnText).toMatch(/Parallel Web Systems/i);
+			expect(allEnText).toMatch(/while your account is active/i);
 			expect(allEnText).toMatch(/not directed to children/i);
 		});
 
