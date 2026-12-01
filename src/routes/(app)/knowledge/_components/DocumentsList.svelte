@@ -3081,6 +3081,7 @@ async function handleBulkDelete(): Promise<boolean> {
 
 	.document-name {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-sm);
 		font-size: 0.875rem;
@@ -4007,8 +4008,6 @@ async function handleBulkDelete(): Promise<boolean> {
 		}
 
 		.document-name {
-			display: flex;
-			flex-wrap: wrap;
 			align-items: flex-start;
 			min-width: 0;
 			gap: 0.36rem 0.48rem;

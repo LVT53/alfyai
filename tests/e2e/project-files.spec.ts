@@ -660,7 +660,7 @@ test.describe("Project files", () => {
 	test("shows the linked token on the Knowledge documents table", async ({
 		page,
 	}) => {
-		const documentName = `Token document ${randomUUID().slice(0, 6)}.txt`;
+		const documentName = `q3-board-summary-${randomUUID().slice(0, 6)}.txt`;
 		const artifactId = await uploadLibraryDocument(page, {
 			name: documentName,
 		});
@@ -693,6 +693,18 @@ test.describe("Project files", () => {
 		await expect(singleRow.getByTestId("project-link-token")).toHaveText(
 			"In 1 project",
 		);
+
+		for (const width of [1440, 1280]) {
+			await page.setViewportSize({ width, height: 900 });
+			await ensureSidebarExpanded(page);
+
+			const title = singleRow.getByText(documentName, { exact: true });
+			const titleBox = await title.boundingBox();
+			expect(
+				titleBox?.width,
+				`linked document name at ${width}px`,
+			).toBeGreaterThan(40);
+		}
 
 		const sharedRow = page.locator("tbody tr").filter({ hasText: sharedName });
 		await expect(sharedRow.getByTestId("project-link-token")).toHaveText(
