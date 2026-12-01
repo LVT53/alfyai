@@ -52,6 +52,15 @@ test.describe("Expired session", () => {
 			"Your session has expired",
 		);
 
+		for (const width of [360, 375, 390, 1440]) {
+			await page.setViewportSize({ width, height: 900 });
+			const card = await page.getByTestId("toast-entry").boundingBox();
+			expect(card?.x, `left edge at ${width}px`).toBe(
+				width === 1440 ? 1064 : 16,
+			);
+			expect(card ? width - card.x - card.width : null).toBe(16);
+		}
+
 		// The announcement and the row both want the top of the screen. The
 		// toast region starts below the row, or it covers the one button the
 		// row exists to offer (this is how it first behaved).
