@@ -1,7 +1,7 @@
 // Analytics overhaul (backend half) — recording side for activity_events.
 // Two server-observed kinds are written straight from the chat-turn
-// pipeline (tool_call, skill_use); three client-observed kinds
-// (composer_command, follow_up_click, answer_now) come in through
+// pipeline (tool_call, skill_use); two client-observed kinds
+// (composer_command, follow_up_click) come in through
 // POST /api/analytics/activity, which calls recordClientActivityEvent after
 // its own validation + rate limiting. Every writer here is best-effort: a
 // failure to record an activity event never fails or alters a turn or a
@@ -16,19 +16,17 @@ export type ActivityEventKind =
 	| "skill_use"
 	| "composer_command"
 	| "follow_up_click"
-	| "answer_now"
 	| "regenerate"
 	| "edit_resend";
 
 export type ActivityEventStatus = "done" | "failed" | "cached";
 
-// The three kinds a client is allowed to report through the public endpoint.
+// The two kinds a client is allowed to report through the public endpoint.
 // tool_call and skill_use are only ever recorded server-side from turn state
 // the client cannot fabricate.
 export const CLIENT_ACTIVITY_EVENT_KINDS = [
 	"composer_command",
 	"follow_up_click",
-	"answer_now",
 ] as const;
 export type ClientActivityEventKind =
 	(typeof CLIENT_ACTIVITY_EVENT_KINDS)[number];
@@ -196,12 +194,11 @@ export async function recordSkillUseActivityEvent(params: {
 export type TurnOriginActivityKind = "regenerate" | "edit_resend";
 
 // Gap 2 — regenerate (a chat-turn/retry.ts turn whose origin is a plain
-// Regenerate, not "Answer now" or a Retry after a failure) and edit-resend
+// Regenerate) and edit-resend
 // (the ordinary stream path with the isEditResend request flag set) are
 // recorded by chat-turn/finalize.ts from the turn's `turnOrigin` — see
 // $lib/chat-turn-origin.ts — never accepted from the client's own
-// POST /api/analytics/activity. `name` mirrors `kind` (there is no more
-// specific label, same as answer_now's client-observed row). `modelId` is the
+// POST /api/analytics/activity. `name` mirrors `kind`. `modelId` is the
 // model that answered the redo turn.
 //
 // Dropped for an incognito conversation, like every kind (recordActivityEvent).

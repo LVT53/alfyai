@@ -284,12 +284,12 @@ describe("activity-events recording", () => {
 		expect(rows[0]?.modelId).toBeNull();
 	});
 
-	it("isClientActivityEventKind accepts only the three client-observed kinds", async () => {
+	it("isClientActivityEventKind accepts only the two client-observed kinds", async () => {
 		const { isClientActivityEventKind } = await import("./activity-events");
 
 		expect(isClientActivityEventKind("composer_command")).toBe(true);
 		expect(isClientActivityEventKind("follow_up_click")).toBe(true);
-		expect(isClientActivityEventKind("answer_now")).toBe(true);
+		expect(isClientActivityEventKind("answer_now")).toBe(false);
 		expect(isClientActivityEventKind("tool_call")).toBe(false);
 		expect(isClientActivityEventKind("skill_use")).toBe(false);
 		expect(isClientActivityEventKind("something_else")).toBe(false);
@@ -409,8 +409,8 @@ describe("activity-events recording", () => {
 			userId: "user-1",
 			conversationId: "conv-incognito",
 			messageId: "message-incognito-1",
-			kind: "answer_now",
-			name: "answer_now",
+			kind: "follow_up_click",
+			name: "Tell me more",
 		});
 		await recordActivityEvent({
 			userId: "user-1",

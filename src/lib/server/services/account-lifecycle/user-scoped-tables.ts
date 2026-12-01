@@ -540,7 +540,7 @@ export const USER_SCOPED_TABLES: readonly UserScopedTable[] = [
 		resets: [],
 	},
 	// Analytics overhaul (backend half) — tool calls/skill use/composer
-	// commands/follow-up clicks/"Answer now", one row per activity. Same
+	// commands/follow-up clicks, one row per activity. Same
 	// treatment as message_analytics/usage_events: historical activity
 	// survives a memory/workspace reset, and only full erasure removes it
 	// (via the real `ON DELETE CASCADE` to `users.id`).

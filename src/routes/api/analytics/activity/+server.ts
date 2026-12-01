@@ -1,5 +1,5 @@
 // Analytics overhaul (backend half) — the client-observed half of
-// activity_events (composer_command, follow_up_click, answer_now). Tool
+// activity_events (composer_command, follow_up_click). Tool
 // calls and skill use are recorded server-side at turn completion instead
 // (see $lib/server/services/activity-events.ts) and are never accepted here.
 import { json } from "@sveltejs/kit";
@@ -40,8 +40,7 @@ export const POST: RequestHandler = async (event) => {
 	if (!isClientActivityEventKind(kind)) {
 		return json(
 			{
-				error:
-					"kind must be one of composer_command, follow_up_click, answer_now",
+				error: "kind must be one of composer_command, follow_up_click",
 			},
 			{ status: 400 },
 		);

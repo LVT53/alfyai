@@ -2266,15 +2266,6 @@ describe("analytics dashboard read model", () => {
 						status: "done",
 						createdAt: now,
 					},
-					{
-						id: "activity-answer-now-1",
-						userId: "user-1",
-						conversationId: "conv-1",
-						kind: "answer_now",
-						name: "answer_now",
-						status: "done",
-						createdAt: now,
-					},
 					// A different user/month — excluded by default filters below.
 					{
 						id: "activity-other-user",
@@ -2287,6 +2278,21 @@ describe("analytics dashboard read model", () => {
 					},
 				])
 				.run();
+
+			// Seed a retired activity using the on-disk schema.
+			sqlite
+				.prepare(
+					`INSERT INTO activity_events (id, user_id, conversation_id, kind, name, created_at)
+					 VALUES (?, ?, ?, ?, ?, ?)`,
+				)
+				.run(
+					"activity-answer-now-1",
+					"user-1",
+					"conv-1",
+					"answer_now",
+					"answer_now",
+					Math.floor(now.getTime() / 1000),
+				);
 
 			sqlite.close();
 		}
@@ -2496,7 +2502,7 @@ describe("analytics dashboard read model", () => {
 			});
 		});
 
-		it("builds the commandsAndSkills summary excluding tool_call rows", async () => {
+		it("builds the commandsAndSkills summary excluding tool calls and retired activity", async () => {
 			seedOverhaulFixtures();
 			const { getAnalyticsDashboardReadModel } = await import("./analytics");
 
@@ -2510,10 +2516,9 @@ describe("analytics dashboard read model", () => {
 					{ kind: "skill_use", name: "outline-skill", count: 1 },
 					{ kind: "composer_command", name: "model", count: 1 },
 					{ kind: "follow_up_click", name: "Tell me more", count: 1 },
-					{ kind: "answer_now", name: "answer_now", count: 1 },
 				]),
 			);
-			expect(result.commandsAndSkills).toHaveLength(4);
+			expect(result.commandsAndSkills).toHaveLength(3);
 			// The June row for user-2 is excluded by the systemMonth filter, and
 			// tool_call rows never appear here regardless.
 			expect(
@@ -2777,17 +2782,16 @@ describe("analytics dashboard read model", () => {
 
 				// Nothing model-attributed resolves to this provider...
 				expect(result.tools).toEqual([]);
-				// ...but composer_command/follow_up_click/answer_now carry no model
+				// ...but composer_command/follow_up_click carry no model
 				// at all, so they are included rather than silently dropped (the
 				// documented limitation on the filter).
 				expect(result.commandsAndSkills).toEqual(
 					expect.arrayContaining([
 						{ kind: "composer_command", name: "model", count: 1 },
 						{ kind: "follow_up_click", name: "Tell me more", count: 1 },
-						{ kind: "answer_now", name: "answer_now", count: 1 },
 					]),
 				);
-				expect(result.commandsAndSkills).toHaveLength(3);
+				expect(result.commandsAndSkills).toHaveLength(2);
 			});
 		});
 

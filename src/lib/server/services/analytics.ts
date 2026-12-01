@@ -961,7 +961,10 @@ async function loadActivityEventRows(params: {
 	month: string | null;
 	userId: string | null;
 }): Promise<ActivityEventRow[]> {
-	const conditions = [];
+	// Older databases can contain kinds that have been retired.
+	const conditions = [
+		inArray(activityEvents.kind, activityEvents.kind.enumValues),
+	];
 	if (params.month) {
 		const range = billingMonthRange(params.month);
 		if (!range) return [];
@@ -1586,9 +1589,7 @@ function buildToolsSummary(rows: ActivityEventRow[]): ToolActivitySummary[] {
 		.sort((left, right) => right.calls - left.calls);
 }
 
-// Analytics overhaul (backend half) — per (kind, name) counts for every
-// non-tool-call activity kind (skill_use, composer_command, follow_up_click,
-// answer_now).
+// Per (kind, name) counts for non-tool activity.
 function buildCommandsAndSkillsSummary(
 	rows: ActivityEventRow[],
 ): CommandOrSkillActivitySummary[] {
@@ -1598,7 +1599,7 @@ function buildCommandsAndSkillsSummary(
 	>();
 	for (const row of rows) {
 		if (row.kind === "tool_call") continue;
-		const kind = row.kind as CommandOrSkillActivityKind;
+		const { kind } = row;
 		const key = `${kind}:${row.name}`;
 		const current = grouped.get(key) ?? { kind, name: row.name, count: 0 };
 		current.count += 1;
@@ -1790,7 +1791,7 @@ export async function getAnalyticsDashboardReadModel({
 		const activityProviderIds = new Map<string, string | null>();
 		systemFilteredActivity = systemFilteredActivity.filter((row) => {
 			// KNOWN LIMITATION, documented rather than guessed: a client-observed
-			// event (composer_command / follow_up_click / answer_now) carries no
+			// event (composer_command / follow_up_click) carries no
 			// modelId — it is a UI action, not a model call. The only way to
 			// attribute one to a provider would be to infer it from the
 			// surrounding turns of its conversation, which is both ambiguous (a

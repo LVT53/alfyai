@@ -1991,7 +1991,7 @@ export const usageEvents = sqliteTable(
 
 // Analytics overhaul (backend half) — one row per user-visible "activity":
 // a tool call, a skill applied (forced `$` selection or an active skill
-// session), a composer command chosen, or a follow-up/"Answer now" click.
+// session), a composer command chosen, or a follow-up click.
 // Recorded at turn completion for the first two kinds (server-observed) and
 // via POST /api/analytics/activity for the client-observed last three.
 // Deliberately separate from usage_events (billed model calls) and
@@ -2016,11 +2016,9 @@ export const activityEvents = sqliteTable(
 				"skill_use",
 				"composer_command",
 				"follow_up_click",
-				"answer_now",
 				// Gap 2 — server-observed like tool_call/skill_use (never accepted
 				// from the client's own POST /api/analytics/activity): one row per
-				// completed Regenerate-button turn (chat-turn/retry.ts; not
-				// "Answer now", not a Retry after a failure) and per
+				// completed Regenerate-button turn (chat-turn/retry.ts) and per
 				// edit-and-resend, from the turn's turnOrigin — see
 				// $lib/chat-turn-origin.ts. The best proxy this table has for
 				// "the answer was wrong".

@@ -146,8 +146,8 @@ describe("POST /api/analytics/activity", () => {
 	it("does not look up a message when none was supplied", async () => {
 		await POST(
 			event({
-				kind: "answer_now",
-				name: "answer_now",
+				kind: "composer_command",
+				name: "model",
 				conversationId: "conv-1",
 			}),
 		);
@@ -158,18 +158,21 @@ describe("POST /api/analytics/activity", () => {
 		);
 	});
 
-	it("rejects an unknown kind", async () => {
-		const response = await POST(
-			event({ kind: "tool_call", name: "x", conversationId: "conv-1" }),
-		);
+	it.each(["tool_call", "answer_now"])(
+		"rejects activity of kind %s",
+		async (kind) => {
+			const response = await POST(
+				event({ kind, name: "x", conversationId: "conv-1" }),
+			);
 
-		expect(response.status).toBe(400);
-		expect(mocks.recordClientActivityEvent).not.toHaveBeenCalled();
-	});
+			expect(response.status).toBe(400);
+			expect(mocks.recordClientActivityEvent).not.toHaveBeenCalled();
+		},
+	);
 
 	it("rejects a missing conversationId", async () => {
 		const response = await POST(
-			event({ kind: "answer_now", name: "answer_now" }),
+			event({ kind: "composer_command", name: "model" }),
 		);
 
 		expect(response.status).toBe(400);
@@ -234,8 +237,8 @@ describe("POST /api/analytics/activity", () => {
 
 		const response = await POST(
 			event({
-				kind: "answer_now",
-				name: "answer_now",
+				kind: "composer_command",
+				name: "model",
 				conversationId: "conv-missing",
 			}),
 		);
