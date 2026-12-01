@@ -30,6 +30,7 @@ import {
 	type ComfyUiClient,
 	ComfyUiError,
 } from "../comfyui/client";
+import { LTX_FINISH_NODE } from "../comfyui/ltx-spec";
 import { buildLtxVideoGraph } from "../comfyui/ltx-templates";
 import {
 	attachImageFilesToArtifact,
@@ -345,10 +346,11 @@ async function followPrompt(
 				rendering = true;
 				queue(() => enterPhase(ctx, "rendering"));
 			}
-			// The estimate sees every event (so a node reset starts the next
-			// pass), but the row is written at most once a second.
+			// Only the two denoising passes update the sampler rate.
+			// Frame-based progress during upscale must not count as another pass.
 			const value = event.value ?? 0;
 			const max = event.max ?? 0;
+			if (max > 8) return;
 			const etaAt = eta.progress({ value, max }, now);
 			// A node that just finished is worth a write even inside the throttle:
 			// it is where a pass ends (and the second pass begins).
@@ -453,6 +455,7 @@ async function renderOne(
 		startedAt: number;
 		eta: TakeEta;
 		freedOthers: boolean;
+		accelerated: boolean;
 		setPromptId: (id: string) => void;
 	},
 ): Promise<Uint8Array | null> {
@@ -474,6 +477,7 @@ async function renderOne(
 		// The take's row decides the variant, so a resumed attempt cannot
 		// switch engines.
 		variant: input.request.explicitVariant ? "alt" : "standard",
+		accelerated: input.accelerated,
 	});
 	let promptId: string = randomUUID();
 	const checkpoint: VideoCheckpoint = { promptId, media: null };
@@ -560,10 +564,12 @@ async function renderTake(
 	if (signal.aborted) return;
 	// The estimate's plan: LTX's staging (short while it is still warm from a
 	// clip a moment ago), both passes and the decode.
-	let eta = createTakeEta(
-		videoPlan(request.durationSeconds, await engineLooksWarm("ltx", row.id)),
-	);
-
+	const [accelerated, warm, filtered] = await Promise.all([
+		client.supportsNode?.(LTX_FINISH_NODE, signal) ?? false,
+		engineLooksWarm("ltx", row.id),
+		isExplicitFilterOnFor(row.userId),
+	]);
+	if (signal.aborted) return;
 	// A text take has no source still to read or upload.
 	const still = request.fromText
 		? null
@@ -574,6 +580,11 @@ async function renderTake(
 				height: still.file.height,
 			})
 		: VIDEO_TEXT_SIZE;
+	// Each first-pass dimension is halved and floored to a 32-pixel grid.
+	const pixels =
+		Math.floor(size.width / 64) * Math.floor(size.height / 64) * 4096;
+	const timing = { accelerated, filtered, pixels };
+	let eta = createTakeEta(videoPlan(request.durationSeconds, warm, timing));
 	let imageName: string | null = null;
 	if (still) {
 		const fitted = await fitStill(still.bytes, size);
@@ -643,6 +654,7 @@ async function renderTake(
 					startedAt,
 					eta,
 					freedOthers,
+					accelerated,
 					setPromptId: prompt.setPromptId,
 				});
 				break;
@@ -656,7 +668,7 @@ async function renderTake(
 				// interrupted first, so the GPU never renders it twice. A second
 				// miss fails the take.
 				await prompt.releasePrompt();
-				eta = createTakeEta(videoPlan(request.durationSeconds, false));
+				eta = createTakeEta(videoPlan(request.durationSeconds, false, timing));
 			}
 		}
 		if (!clip) return;

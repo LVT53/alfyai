@@ -47,6 +47,31 @@ describe("videoPlan", () => {
 		expect(total(ten)).toBeLessThanOrEqual(140);
 	});
 
+	it("uses the faster finishing plan only when GPU finishing is available", () => {
+		for (const duration of [5, 10] as const) {
+			const normal = videoPlan(duration, false);
+			const accelerated = videoPlan(duration, false, { accelerated: true });
+			expect(accelerated.at(-2)?.kind).toBe("render-finish");
+			expect(accelerated.at(-1)?.kind).toBe("finish");
+			expect(total(accelerated)).toBeLessThan(total(normal) - 10);
+			expect(
+				total(
+					videoPlan(duration, false, { accelerated: true, filtered: false }),
+				),
+			).toBe(total(accelerated) - (duration / 5) * 4);
+		}
+	});
+
+	it("gives a larger canvas a longer accelerated render estimate", () => {
+		const wide = videoPlan(10, true, { accelerated: true, pixels: 1280 * 704 });
+		const square = videoPlan(10, true, {
+			accelerated: true,
+			pixels: 1280 * 1280,
+		});
+		expect(total(square)).toBeGreaterThan(total(wide));
+		expect(square.at(-1)).toEqual(wide.at(-1));
+	});
+
 	it("counts a 10 s take down through its single render without a jump up", () => {
 		const eta = createTakeEta(videoPlan(10, false));
 		const at = (seconds: number) => T0 + seconds * 1000;

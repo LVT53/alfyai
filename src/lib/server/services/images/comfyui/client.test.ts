@@ -61,6 +61,17 @@ afterEach(async () => {
 });
 
 describe("ComfyUI client against the fake", () => {
+	it("detects an optional node and tolerates older ComfyUI servers", async () => {
+		const client = makeClient({
+			fetchImpl: async (url) =>
+				new URL(String(url)).pathname === "/object_info/AlfyLtxFinish"
+					? Response.json({ AlfyLtxFinish: { output_node: true } })
+					: Response.json({}, { status: 404 }),
+		});
+		await expect(client.supportsNode?.("AlfyLtxFinish")).resolves.toBe(true);
+		await expect(client.supportsNode?.("MissingNode")).resolves.toBe(false);
+	});
+
 	it("uploads a picture and gets its name back", async () => {
 		const client = makeClient();
 		const bytes = new Uint8Array([1, 2, 3, 4]);

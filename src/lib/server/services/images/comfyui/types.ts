@@ -92,6 +92,7 @@ export interface ComfyUiClient {
 		options: { interrupt: boolean },
 	): Promise<ComfyCancelResult>;
 	queueSize(): Promise<number>;
+	supportsNode?(node: string, signal?: AbortSignal): Promise<boolean>;
 	free(): Promise<void>;
 	close(): void;
 }

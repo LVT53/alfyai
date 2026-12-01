@@ -22,7 +22,7 @@ import { graphFor } from "./comfyui/templates";
 import type { TakeRequest } from "./take-request";
 
 export type EtaStage = {
-	kind: "load" | "sample" | "finish";
+	kind: "load" | "sample" | "render-finish" | "finish";
 	/** The stage's planned length. */
 	seconds: number;
 };

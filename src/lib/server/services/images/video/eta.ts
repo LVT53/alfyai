@@ -35,6 +35,12 @@ const CHECK_SECONDS_PER_FIVE_SECONDS_OF_CLIP = 4;
 /** The poster, the thumbnail and the store. */
 const STORE_SECONDS = 1;
 
+/** GPU1 render measurements for the new finishing node, excluding app checks. */
+const ACCELERATED_SECONDS = {
+	5: { pixels: 1280 * 704, first: 7, second: 7, renderFinish: 20 },
+	10: { pixels: 1280 * 832, first: 11, second: 23, renderFinish: 42 },
+};
+
 /**
  * The stages of a video take, which is one render. It loads cold unless LTX is
  * still warm from a clip a moment ago.
@@ -42,10 +48,26 @@ const STORE_SECONDS = 1;
 export function videoPlan(
 	durationSeconds: VideoDurationSeconds,
 	warm: boolean,
+	options: { accelerated?: boolean; filtered?: boolean; pixels?: number } = {},
 ): EtaPlan {
+	const check =
+		options.filtered === false
+			? 0
+			: CHECK_SECONDS_PER_FIVE_SECONDS_OF_CLIP * (durationSeconds / 5);
+	const load = LOAD_SECONDS + (warm ? 0 : COLD_EXTRA_SECONDS);
+	if (options.accelerated) {
+		const timing = ACCELERATED_SECONDS[durationSeconds];
+		const scale = (options.pixels ?? timing.pixels) / timing.pixels;
+		return [
+			{ kind: "load", seconds: load },
+			{ kind: "sample", seconds: timing.first * scale },
+			{ kind: "sample", seconds: timing.second * scale },
+			{ kind: "render-finish", seconds: timing.renderFinish * scale },
+			{ kind: "finish", seconds: check + STORE_SECONDS },
+		];
+	}
 	// One render per take: the measured render, split across the three stages it
 	// is made of, plus what the app does afterwards.
-	const load = LOAD_SECONDS + (warm ? 0 : COLD_EXTRA_SECONDS);
 	const body = WARM_RENDER_SECONDS[durationSeconds] - LOAD_SECONDS;
 	return [
 		{ kind: "load", seconds: load },
@@ -53,10 +75,7 @@ export function videoPlan(
 		{ kind: "sample", seconds: body * SECOND_PASS_SHARE },
 		{
 			kind: "finish",
-			seconds:
-				body * DECODE_SHARE +
-				CHECK_SECONDS_PER_FIVE_SECONDS_OF_CLIP * (durationSeconds / 5) +
-				STORE_SECONDS,
+			seconds: body * DECODE_SHARE + check + STORE_SECONDS,
 		},
 	];
 }

@@ -36,6 +36,7 @@
 
 import ltxVideoGraph from "./graphs/ltx-image-to-video.api.json";
 import {
+	LTX_FINISH_NODE,
 	LTX_TEXT_ENCODER,
 	LTX_TEXT_ENCODER_ALT,
 	LTX_VIDEO_FPS,
@@ -106,6 +107,7 @@ export type LtxVideoGraphInput = {
 	frames: number;
 	/** Which variant's graph to build. */
 	variant: LtxVideoVariant;
+	accelerated?: boolean;
 };
 
 function isNonEmptyString(value: unknown): value is string {
@@ -162,6 +164,21 @@ export function buildLtxVideoGraph(input: LtxVideoGraphInput): ComfyGraph {
 		for (const nodeId of IMAGE_PATH_NODES) delete graph[nodeId];
 		put(CONCAT_1_NODE, "video_latent", [EMPTY_LATENT_NODE, 0]);
 		put(CONCAT_2_NODE, "video_latent", [UPSAMPLED_LATENT_NODE, 0]);
+	}
+	if (input.accelerated) {
+		const filenamePrefix = graph["33"]?.inputs.filename_prefix;
+		graph["33"] = {
+			class_type: LTX_FINISH_NODE,
+			inputs: {
+				images: ["42", 0],
+				audio: ["31", 0],
+				fps: LTX_VIDEO_FPS,
+				filename_prefix: filenamePrefix,
+			},
+		};
+		delete graph["32"];
+		delete graph["40"];
+		delete graph["41"];
 	}
 	return graph;
 }

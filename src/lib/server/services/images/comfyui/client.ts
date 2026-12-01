@@ -565,6 +565,17 @@ export function createComfyUiClient(options: {
 			return "not_found";
 		},
 
+		async supportsNode(node, signal) {
+			try {
+				const body = await getJson(
+					`/object_info/${encodeURIComponent(node)}`,
+					signal,
+				);
+				return isRecord(body) && isRecord(body[node]);
+			} catch {
+				return false;
+			}
+		},
 		async queueSize() {
 			const queue = await readQueue();
 			return queue.running.length + queue.pending.length;

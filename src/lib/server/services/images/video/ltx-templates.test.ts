@@ -254,6 +254,18 @@ describe("the LTX video graph", () => {
 		).toEqual([1001, 1002]);
 	});
 
+	it("uses the same accelerated output for both variants when available", () => {
+		for (const variant of ["standard", "alt"] as const) {
+			const graph = buildLtxVideoGraph({ ...base, variant, accelerated: true });
+			expect(graph["33"]).toMatchObject({
+				class_type: "AlfyLtxFinish",
+				inputs: { images: ["42", 0], audio: ["31", 0], fps: 24 },
+			});
+			expect(graph["41"]).toBeUndefined();
+			expect(graph["32"]).toBeUndefined();
+		}
+	});
+
 	it("ends in SaveVideo, never a preview", () => {
 		expect(nodesOfType(built, "SaveVideo")).toHaveLength(1);
 		expect(nodeOf(built, "SaveVideo").inputs.format).toBe("mp4");

@@ -37,3 +37,31 @@ ssh alfyroot 'for u in comfyui comfyui-h3 comfyui-ltx; do sudo install -D -m 064
 Then `sudo systemctl restart comfyui comfyui-h3 comfyui-ltx` once all three queues are empty. Check: `tr '\0' '\n' < /proc/$(systemctl show comfyui-h3 -p MainPID --value)/environ | grep NUMPY` prints the variable.
 
 Rollback: remove the three `numpy-hugepage.conf` files, `sudo systemctl daemon-reload`, restart the three servers.
+
+## LTX TensorRT finishing
+
+`alfy_ltx_finish.py` is an optional output node for the LTX service. Both video
+variants can use it. It reads the same sharpened frames, runs the same
+Real-ESRGAN x2 weights in TensorRT, and streams one frame at a time to FFmpeg
+with H.264 NVENC and native AAC audio. AlfyAI detects the node through
+`/object_info/AlfyLtxFinish` and uses the corresponding ETA. Other ComfyUI
+servers keep the stock graph.
+
+Keep the TensorRT runtime and engine under `/home/alfyws/opt/alfy-ltx-finish/`.
+The engine was built on the RTX PRO 5000 with TensorRT CUDA 13 10.14.1.48
+(Linux Python bindings 10.14.1.48.post1). It uses the installed
+`RealESRGAN_x2plus.pth` weights, FP16-enabled inference, float32 input and
+output, and a dynamic tile profile from 32×32 to 512×512 (optimum 512×512).
+Its ONNX input is `frame` and output is `upscaled`. Build it on the target GPU
+when the runtime or GPU changes. With ONNX and the matching TensorRT
+runtime on the builder's Python path, run `python build_ltx_esrgan_engine.py
+<path-to-RealESRGAN_x2plus.pth> <new-engine.plan>` with CUDA device visibility
+limited to the target GPU.
+
+Install `alfy_ltx_finish.py` in the LTX checkout's `custom_nodes/` directory
+and `alfy-ltx-finish.conf` in `/etc/systemd/system/comfyui-ltx.service.d/`.
+Validate that all ComfyUI queues are empty before restarting only
+`comfyui-ltx.service`. Check the optional node endpoint and run one stock and
+one alternate synthetic render. To roll back, remove the drop-in and restart
+the idle LTX service. The app detects the missing node and selects the stock
+finishing graph and ETA on subsequent jobs.
