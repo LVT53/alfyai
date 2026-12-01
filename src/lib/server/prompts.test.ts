@@ -85,7 +85,7 @@ describe("prompts", () => {
 		expect(ALFYAI_NEMOTRON_PROMPT).toContain(
 			"even without a request for pictures",
 		);
-		const custom = beforeRecipeGuidance + " Keep my recipes text-only.";
+		const custom = `${beforeRecipeGuidance} Keep my recipes text-only.`;
 		expect(getSystemPrompt(custom)).toBe(custom);
 	});
 

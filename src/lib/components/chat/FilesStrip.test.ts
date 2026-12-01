@@ -639,7 +639,7 @@ it("downloads a Teams file only through its authenticated local route", () => {
 	view.unmount();
 	render(FilesStrip, {
 		props: {
-			cards: [{ ...card, downloadUrl: "https://external.example/" + url }],
+			cards: [{ ...card, downloadUrl: `https://external.example/${url}` }],
 		},
 	});
 	expect(

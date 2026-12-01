@@ -85,14 +85,18 @@ async function ready(choices: Choice[]) {
 	// Keep identifier-only entries selectable without displaying the ID.
 	const namedChoices = choices.map(({ id, name }, index) => ({
 		id,
-		name: name.trim() && name.trim() !== id
-			? name
-			: $t("connections.wizard.plex.unnamedServer", { number: index + 1 }),
+		name:
+			name.trim() && name.trim() !== id
+				? name
+				: $t("connections.wizard.plex.unnamedServer", { number: index + 1 }),
 	}));
 	servers = namedChoices;
 	const previous = selected;
 	selected = null;
-	if (namedChoices.length === 1 && (!previous || namedChoices[0].id === previous.id))
+	if (
+		namedChoices.length === 1 &&
+		(!previous || namedChoices[0].id === previous.id)
+	)
 		await connect(namedChoices[0]);
 }
 

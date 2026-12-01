@@ -12,7 +12,10 @@ import { AlertTriangle } from "@lucide/svelte";
 import { onMount } from "svelte";
 import { fade, fly } from "svelte/transition";
 import type { ActiveCapabilitiesConnection } from "$lib/client/api/connections";
-import { plexAccountLabel, providerDisplayName } from "$lib/client/connections/provider-catalog";
+import {
+	plexAccountLabel,
+	providerDisplayName,
+} from "$lib/client/connections/provider-catalog";
 import {
 	isAccountOn,
 	isReady,
@@ -24,7 +27,10 @@ import Toggle from "$lib/components/ui/Toggle.svelte";
 import { t } from "$lib/i18n";
 import { portalToBody } from "$lib/utils/portal";
 import { reducedMotionAware } from "$lib/utils/motion";
-import { isPhoneViewport, watchPhoneViewport } from "$lib/utils/viewport.svelte";
+import {
+	isPhoneViewport,
+	watchPhoneViewport,
+} from "$lib/utils/viewport.svelte";
 import { followAnchor } from "./anchored-popup";
 
 let {
@@ -96,7 +102,8 @@ onMount(() => {
 	const stopWatchingViewport = watchPhoneViewport((phone) => (isSheet = phone));
 	const handlePointerDown = (event: MouseEvent | TouchEvent) => {
 		const target = event.target as Node;
-		if (root && !root.contains(target) && !triggerElement?.contains(target)) onClose();
+		if (root && !root.contains(target) && !triggerElement?.contains(target))
+			onClose();
 	};
 	const handleKeyDown = (event: KeyboardEvent) => {
 		if (event.key === "Escape") {

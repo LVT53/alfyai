@@ -157,7 +157,11 @@ const settingsTabs = $derived.by(() => {
 	const tabs: Array<{ id: Tab; label: string; href: string }> = [
 		{ id: "profile", label: $t("settingsProfile"), href: "/settings" },
 		// Issue 7.1: visible to ALL users, not admin-gated (unlike Administration).
-		{ id: "connections", label: $t("settingsConnections"), href: "/settings?section=connections" },
+		{
+			id: "connections",
+			label: $t("settingsConnections"),
+			href: "/settings?section=connections",
+		},
 	];
 	if (isAdmin) {
 		tabs.push({
@@ -191,7 +195,12 @@ const profileAvailableModels = $derived(
 const section = $derived(page.url?.searchParams.get("section"));
 const activeTab = $derived.by((): Tab => {
 	if (section === "connections") return "connections";
-	if (isAdmin && (section === "administration" || section === "integrations" || section === "tool-health")) {
+	if (
+		isAdmin &&
+		(section === "administration" ||
+			section === "integrations" ||
+			section === "tool-health")
+	) {
 		return "administration";
 	}
 	return "profile";
@@ -698,7 +707,8 @@ $effect(() => {
 		"tool-health": { id: "settings-tool-health-card", block: "start" },
 	} as const;
 	if (!section || !Object.hasOwn(target, section)) return;
-	if ((section === "integrations" || section === "tool-health") && !isAdmin) return;
+	if ((section === "integrations" || section === "tool-health") && !isAdmin)
+		return;
 	const { id, block } = target[section as keyof typeof target];
 	// The diagnostics pane can need a few frames to render its destination.
 	let framesLeft = section === "tool-health" ? 60 : 0;
@@ -713,7 +723,10 @@ $effect(() => {
 		}
 		card.scrollIntoView({ behavior: "smooth", block });
 		card.classList.add("settings-card-highlight");
-		highlight = setTimeout(() => card?.classList.remove("settings-card-highlight"), 2000);
+		highlight = setTimeout(
+			() => card?.classList.remove("settings-card-highlight"),
+			2000,
+		);
 	};
 	frame = requestAnimationFrame(findAndHighlight);
 	return () => {
