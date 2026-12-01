@@ -60,16 +60,7 @@ function handleConfirm() {
 	if (loading || !password) return;
 	void onConfirm();
 }
-
-function handleKeydown(event: KeyboardEvent) {
-	if (event.key === "Enter") {
-		event.preventDefault();
-		handleConfirm();
-	}
-}
 </script>
-
-<svelte:window onkeydown={handleKeydown} />
 
 <DialogShell
 	title={actionTitle($translationStore)}
