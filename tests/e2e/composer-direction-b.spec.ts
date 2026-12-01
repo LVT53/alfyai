@@ -132,6 +132,69 @@ async function expectPinnedToViewportBottom(sheet: Locator) {
 		.toBeLessThanOrEqual(2);
 }
 
+test("the landing connections popover keeps a long account list on screen", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 980, height: 480 });
+	await login(page);
+	await page.route("**/api/connections/active-capabilities", (route) =>
+		route.fulfill({
+			json: {
+				served: ["calendar"],
+				defaultOn: ["calendar"],
+				accounts: [],
+				connections: Array.from({ length: 16 }, (_, index) => ({
+					id: `test-${index}`,
+					label: "Google",
+					provider: "google",
+					accountIdentifier: `calendar-${index}@example.test`,
+					status: "connected",
+					defaultOn: true,
+					capabilities: ["calendar"],
+				})),
+			},
+		}),
+	);
+	await page.goto("/");
+	const trigger = page.getByTestId("connections-toggle");
+	await expect(trigger).toBeEnabled();
+	await trigger.click();
+	const popup = page.getByTestId("connections-popover");
+	await waitForStableBoundingBox(popup);
+	await expect(popup).toBeInViewport({ ratio: 1 });
+	const master = popup.getByRole("switch", { name: "Use my connections" });
+	const manage = popup.getByRole("button", { name: "Manage" });
+	await expect(master).toBeInViewport({ ratio: 1 });
+	await expect(manage).toBeInViewport({ ratio: 1 });
+	const first = popup.getByTestId("connections-popover-account-test-0");
+	const second = popup.getByTestId("connections-popover-account-test-1");
+	const firstBox = await first.boundingBox();
+	const secondBox = await second.boundingBox();
+	if (!firstBox || !secondBox) throw new Error("account tiles have no bounds");
+	expect(firstBox.y).toBe(secondBox.y);
+	expect(firstBox.width).toBe(secondBox.width);
+	expect(firstBox.x).toBeLessThan(secondBox.x);
+	const last = popup.getByRole("switch", {
+		name: "Google · calendar-15@example.test",
+	});
+	await last.click();
+	await expect(last).toHaveAttribute("aria-checked", "false");
+	await expect(master).toBeInViewport({ ratio: 1 });
+	await expect(manage).toBeInViewport({ ratio: 1 });
+
+	await page.setViewportSize({ width: 390, height: 560 });
+	await waitForStableBoundingBox(popup);
+	await expect(popup).toHaveClass(/connections-popover--sheet/);
+	await expect(popup).toBeInViewport({ ratio: 1 });
+	await expect(popup.locator(".account-list")).toHaveCSS(
+		"grid-template-columns",
+		/^\d+(?:\.\d+)?px$/,
+	);
+	await expect(manage).toBeInViewport({ ratio: 1 });
+	await page.keyboard.press("Escape");
+	await expect(trigger).toBeFocused();
+});
+
 test.describe("Composer Direction B — desktop", () => {
 	test.beforeEach(async ({ page }) => {
 		await login(page);
@@ -530,6 +593,12 @@ test.describe("Composer Direction B — the pickers the menu opens", () => {
 		});
 		await expect(page.getByTestId("message-input")).toBeVisible();
 		const menu = page.getByTestId("composer-tools-menu");
+		await page.getByTestId("composer-tools-trigger").click();
+		await waitForStableBoundingBox(menu);
+		const attach = await page.getByTestId("composer-menu-attach").boundingBox();
+		const atlas = await page.getByTestId("composer-menu-atlas").boundingBox();
+		if (!attach || !atlas) throw new Error("action tiles have no bounds");
+		expect(attach.width).toBe(atlas.width);
 
 		const looks = [];
 		for (const picker of PICKERS) {

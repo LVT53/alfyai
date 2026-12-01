@@ -3,6 +3,7 @@ import {
 	buildAiSdkUiStreamBody,
 	login,
 	openConversationComposer,
+	waitForStableBoundingBox,
 } from "./helpers";
 
 const STREAMING_TEXT =
@@ -156,6 +157,7 @@ test.describe("SSE streaming verification", () => {
 	test("queues the next message until the current stream completes", async ({
 		page,
 	}) => {
+		await page.setViewportSize({ width: 360, height: 740 });
 		let callCount = 0;
 		let releaseFirstStream: (() => void) | null = null;
 		const firstStreamCanFinish = new Promise<void>((resolve) => {
@@ -190,9 +192,24 @@ test.describe("SSE streaming verification", () => {
 			timeout: 5000,
 		});
 
-		await page.getByTestId("message-input").fill("Second queued test");
-		await expect(page.getByTestId("queue-button")).toBeVisible();
-		await page.getByTestId("queue-button").click();
+		const input = page.getByTestId("message-input");
+		const stopButton = page.getByTestId("stop-button");
+		await waitForStableBoundingBox(stopButton);
+		const stopBox = await stopButton.boundingBox();
+		await input.fill("Second queued test");
+		const followUp = page.getByRole("button", { name: "Send follow-up" });
+		await expect(followUp).toBeInViewport({ ratio: 1 });
+		await expect(followUp).toHaveText("");
+		await expect(stopButton).toHaveCount(0);
+		const sendBox = await followUp.boundingBox();
+		if (!stopBox || !sendBox) throw new Error("composer action has no bounds");
+		expect(sendBox.x).toBe(stopBox.x);
+		expect(sendBox.width).toBe(stopBox.width);
+		await input.clear();
+		await expect(stopButton).toBeInViewport({ ratio: 1 });
+		await input.fill("Second queued test");
+		await followUp.click();
+		await expect(stopButton).toBeInViewport({ ratio: 1 });
 
 		await expect(page.getByTestId("queued-message-banner")).toContainText(
 			"Second queued test",

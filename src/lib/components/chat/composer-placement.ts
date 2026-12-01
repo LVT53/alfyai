@@ -41,8 +41,8 @@ export const MENU_MARGIN = 16;
  * sections rather than a sliver of the first one.
  */
 const MENU_MIN_SPACE_ABOVE = 320;
-/** The desktop menu's width — `min(17.5rem, …)` in the component's CSS. */
-export const MENU_WIDTH = 280;
+/** The desktop menu's width — `min(22rem, …)` in the component's CSS. */
+export const MENU_WIDTH = 352;
 
 export interface MenuPlacement {
 	left: number;

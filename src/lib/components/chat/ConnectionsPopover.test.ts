@@ -73,7 +73,9 @@ describe("ConnectionsPopover", () => {
 		);
 		const row = screen.getByTestId("connections-popover-account-mail");
 		expect(within(row).getByText("Other email")).toBeInTheDocument();
-		expect(within(row).getByText("· Email")).toBeInTheDocument();
+		expect(
+			within(row).getByText("cloud.example.com · Email"),
+		).toBeInTheDocument();
 		await fireEvent.click(within(row).getByRole("switch"));
 		expect(onToggleAccount).toHaveBeenCalledWith("mail");
 	});
@@ -206,18 +208,8 @@ describe("ConnectionsPopover", () => {
 
 describe("phone presentation", () => {
 	it("renders as a bottom sheet with a drag strip when the viewport is narrow", () => {
-		const original = window.matchMedia;
-		window.matchMedia = ((query: string) =>
-			({
-				matches: query.includes("max-width: 640px"),
-				media: query,
-				onchange: null,
-				addListener: () => {},
-				removeListener: () => {},
-				addEventListener: () => {},
-				removeEventListener: () => {},
-				dispatchEvent: () => false,
-			}) as MediaQueryList) as typeof window.matchMedia;
+		const original = window.innerWidth;
+		window.innerWidth = 390;
 		try {
 			render(ConnectionsPopover, {
 				props: {
@@ -242,7 +234,7 @@ describe("phone presentation", () => {
 				document.body.querySelector(":scope > .connections-scrim"),
 			).not.toBeNull();
 		} finally {
-			window.matchMedia = original;
+			window.innerWidth = original;
 		}
 	});
 
@@ -252,18 +244,8 @@ describe("phone presentation", () => {
 	// labelled button that closes. Tapping it here did nothing at all, and a
 	// screen reader was told to skip the only labelled way out.
 	it("closes from the grabber, like every other sheet", async () => {
-		const original = window.matchMedia;
-		window.matchMedia = ((query: string) =>
-			({
-				matches: query.includes("max-width: 640px"),
-				media: query,
-				onchange: null,
-				addListener: () => {},
-				removeListener: () => {},
-				addEventListener: () => {},
-				removeEventListener: () => {},
-				dispatchEvent: () => false,
-			}) as MediaQueryList) as typeof window.matchMedia;
+		const original = window.innerWidth;
+		window.innerWidth = 390;
 		try {
 			const onClose = vi.fn();
 			render(ConnectionsPopover, baseProps({ onClose }));
@@ -272,7 +254,7 @@ describe("phone presentation", () => {
 			await fireEvent.click(grabber);
 			expect(onClose).toHaveBeenCalled();
 		} finally {
-			window.matchMedia = original;
+			window.innerWidth = original;
 		}
 	});
 

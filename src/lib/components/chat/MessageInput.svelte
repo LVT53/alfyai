@@ -703,6 +703,7 @@ let connectionsSyncedConversationId = $state<string | null>(null);
 let connectionAccounts = $state<ActiveCapabilitiesConnection[]>([]);
 let connectionsFlippedIds = $state<Set<string>>(new Set());
 let showConnectionsPopover = $state(false);
+let connectionsTrigger = $state<HTMLButtonElement>();
 // Issue 7.4 fix pass — the cloud-warning check/modal itself now lives at the
 // page level (+page.svelte's ensureCloudWarningAcked), reached through the
 // `beforeSend` prop, so that composer sends, queued-after-upload sends, AND
@@ -4665,6 +4666,7 @@ async function emitDraftChange(force = false, onlyIfSomethingToSay = false) {
 				<div class="relative flex items-center">
 					<button
 						type="button"
+						bind:this={connectionsTrigger}
 						data-testid="connections-toggle"
 						class="composer-face"
 						class:composer-face--on={accountsOn}
@@ -4692,6 +4694,7 @@ async function emitDraftChange(force = false, onlyIfSomethingToSay = false) {
 
 					{#if showConnectionsPopover}
 						<ConnectionsPopover
+							triggerElement={connectionsTrigger}
 							connections={connectionAccounts}
 							flippedIds={connectionsFlippedIds}
 							masterOn={connectionAccounts.length > 0
@@ -4785,28 +4788,25 @@ async function emitDraftChange(force = false, onlyIfSomethingToSay = false) {
 
 			<div class="action-button-container flex min-h-[42px] items-center justify-end gap-2 flex-shrink-0">
 				{#if isGenerating}
-					{#if !hasQueuedMessage && canQueue}
+					{#if canQueue || canStop}
 						<button
-							data-testid="queue-button"
+							data-testid={canQueue ? 'queue-button' : 'stop-button'}
 							type="button"
-							onclick={() => queue()}
+							onclick={() => {
+								if (canQueue) queue();
+								else void stop();
+							}}
 							disabled={isComposerDisabled}
-							aria-label={$t('chat.queueMessage')}
-							class="queue-button flex h-[40px] items-center justify-center rounded-[10px] border border-border bg-surface-page px-3 text-[13px] font-sans font-medium text-text-primary shadow-sm animate-in"
+							aria-label={canQueue ? $t('chat.queueMessage') : $t('chat.stop')}
+							title={canQueue ? $t('chat.queueMessage') : $t('chat.stop')}
+							class="composer-stop-accent composer-stream-action h-[40px] w-[40px] rounded-[10px] shadow-sm animate-in"
 						>
-							{$t('chat.queueMessage')}
-						</button>
-					{/if}
-					{#if canStop}
-						<button
-							data-testid="stop-button"
-							type="button"
-							onclick={() => { void stop(); }}
-							disabled={isComposerDisabled}
-							aria-label={$t('chat.stop')}
-							class="composer-stop-accent flex h-[40px] w-[40px] items-center justify-center rounded-[10px] shadow-sm animate-in"
-						>
-							<Square size={18} fill="currentColor" aria-hidden="true" />
+							<span class="composer-stream-icon" class:composer-stream-icon--visible={!canQueue} aria-hidden="true">
+								<Square size={18} fill="currentColor" />
+							</span>
+							<span class="composer-stream-icon" class:composer-stream-icon--visible={canQueue} aria-hidden="true">
+								<Send size={18} strokeWidth={2} />
+							</span>
 						</button>
 					{/if}
 				{:else}
@@ -5614,13 +5614,32 @@ async function emitDraftChange(force = false, onlyIfSomethingToSay = false) {
 		box-shadow: 0 0 0 2px var(--focus-ring);
 	}
 
-	.queue-button:hover {
-		background: color-mix(in srgb, var(--surface-elevated) 82%, var(--surface-page) 18%);
+	.composer-stream-action {
+		display: grid;
+		place-items: center;
 	}
 
-	.queue-button:focus-visible {
-		box-shadow: 0 0 0 2px var(--focus-ring);
+	.composer-stream-icon {
+		grid-area: 1 / 1;
+		opacity: 0;
+		transform: scale(0.7);
+		transition:
+			opacity var(--duration-standard) var(--ease-out),
+			transform var(--duration-standard) var(--ease-out);
 	}
+
+	.composer-stream-icon--visible {
+		opacity: 1;
+		transform: scale(1);
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.composer-stream-icon {
+			transform: none;
+			transition: none;
+		}
+	}
+
 
 	.animate-in {
 		animation: buttonFadeIn 200ms cubic-bezier(0.22, 1, 0.36, 1) forwards;

@@ -526,6 +526,7 @@ onMount(() => {
 	{#each sections as group (group.section)}
 		{@render sectionHeading(group.section)}
 
+		<div class:menu-actions={group.section === 'message'} role="presentation">
 		{#each group.entries as { row, index } (row.id)}
 		{#if row.id === 'attach'}
 			<button
@@ -734,6 +735,7 @@ onMount(() => {
 			</div>
 		{/if}
 		{/each}
+		</div>
 	{/each}
 	</div>
 </div>
@@ -744,7 +746,7 @@ onMount(() => {
 		left: 0;
 		bottom: calc(100% + 8px);
 		z-index: 40;
-		width: min(17.5rem, calc(100vw - 2rem));
+		width: min(22rem, calc(100vw - 2rem));
 		/* The surface the pickers it opens share (ComposerSubmenu). */
 		border: 1px solid var(--menu-border);
 		border-radius: 0.72rem;
@@ -874,6 +876,58 @@ onMount(() => {
 		transition:
 			background-color var(--duration-standard) var(--ease-out),
 			color var(--duration-standard) var(--ease-out);
+	}
+
+	.menu-actions {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 0.3125rem;
+		padding: 0 0.2rem;
+	}
+
+	.menu-actions .menu-row {
+		min-height: 2.75rem;
+		background: var(--surface-page);
+	}
+
+	.menu-actions .menu-row-wrap {
+		min-width: 0;
+	}
+
+	.menu-actions .menu-row--selected {
+		background: color-mix(in srgb, var(--accent) 10%, var(--surface-page));
+	}
+
+	.tools-menu--sheet .menu-actions {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.tools-menu:not(.tools-menu--sheet) .menu-actions .menu-row {
+		grid-template-columns: 1.15rem minmax(0, 1fr) auto;
+		column-gap: 0.5rem;
+		row-gap: 0.15rem;
+	}
+
+	.tools-menu:not(.tools-menu--sheet) .menu-actions .menu-row__icon {
+		grid-area: 1 / 1 / span 2;
+	}
+
+	.tools-menu:not(.tools-menu--sheet) .menu-actions .menu-row__label {
+		grid-area: 1 / 2;
+	}
+
+	.tools-menu:not(.tools-menu--sheet) .menu-actions .menu-row__label:last-child {
+		grid-row: 1 / span 2;
+	}
+
+	.tools-menu:not(.tools-menu--sheet) .menu-actions .menu-row__value {
+		grid-area: 2 / 2;
+		justify-self: start;
+		max-width: 100%;
+	}
+
+	.tools-menu:not(.tools-menu--sheet) .menu-actions .menu-row__chevron {
+		grid-area: 1 / 3 / span 2;
 	}
 
 	/* Model and Style are one full-width control each, so the row is a flex

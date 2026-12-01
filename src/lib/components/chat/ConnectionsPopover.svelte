@@ -24,8 +24,11 @@ import Toggle from "$lib/components/ui/Toggle.svelte";
 import { t } from "$lib/i18n";
 import { portalToBody } from "$lib/utils/portal";
 import { reducedMotionAware } from "$lib/utils/motion";
+import { isPhoneViewport, watchPhoneViewport } from "$lib/utils/viewport.svelte";
+import { followAnchor } from "./anchored-popup";
 
 let {
+	triggerElement,
 	connections,
 	flippedIds,
 	// Owned by the composer, not derived here: with no per-account list from
@@ -38,6 +41,7 @@ let {
 	onManage,
 	onClose,
 }: {
+	triggerElement?: HTMLButtonElement;
 	connections: ActiveCapabilitiesConnection[];
 	// The accounts flipped away from their own "Use it without asking"
 	// setting for this conversation — see composer-selection's isAccountOn.
@@ -60,15 +64,20 @@ let root = $state<HTMLDivElement | undefined>(undefined);
 const popoverFly = reducedMotionAware(fly);
 const scrimFade = reducedMotionAware(fade);
 
-// On a phone the panel is a bottom sheet, not a popover: anchored to the
-// plug button it ran 96px past the right edge of a 390px screen and its
-// switches were unreachable. Read once at mount — the composer re-creates
-// the component every time it opens, so a resize between opens is seen.
-const isSheet =
-	typeof window !== "undefined" &&
-	typeof window.matchMedia === "function" &&
-	window.matchMedia("(max-width: 640px)").matches;
-const flyDistance = isSheet ? 24 : 4;
+const MAX_POPOVER_HEIGHT = 416;
+let isSheet = $state(isPhoneViewport());
+const anchored = $derived(!isSheet && Boolean(triggerElement));
+let placement = $state<string>();
+
+$effect(() => {
+	if (!root || !anchored) return;
+	return followAnchor({
+		anchor: () => triggerElement,
+		popup: root,
+		maxHeight: MAX_POPOVER_HEIGHT,
+		onPlace: (style) => (placement = style),
+	});
+});
 
 const counts = $derived(readyCount(connections, flippedIds));
 const master = $derived(masterOn);
@@ -84,16 +93,22 @@ function capabilityList(conn: ActiveCapabilitiesConnection): string {
 }
 
 onMount(() => {
+	const stopWatchingViewport = watchPhoneViewport((phone) => (isSheet = phone));
 	const handlePointerDown = (event: MouseEvent | TouchEvent) => {
-		if (root && !root.contains(event.target as Node)) onClose();
+		const target = event.target as Node;
+		if (root && !root.contains(target) && !triggerElement?.contains(target)) onClose();
 	};
 	const handleKeyDown = (event: KeyboardEvent) => {
-		if (event.key === "Escape") onClose();
+		if (event.key === "Escape") {
+			onClose();
+			triggerElement?.focus();
+		}
 	};
 	document.addEventListener("mousedown", handlePointerDown);
 	document.addEventListener("touchstart", handlePointerDown, { passive: true });
 	window.addEventListener("keydown", handleKeyDown);
 	return () => {
+		stopWatchingViewport();
 		document.removeEventListener("mousedown", handlePointerDown);
 		document.removeEventListener("touchstart", handlePointerDown);
 		window.removeEventListener("keydown", handleKeyDown);
@@ -113,65 +128,73 @@ onMount(() => {
 	bind:this={root}
 	class="connections-popover"
 	class:connections-popover--sheet={isSheet}
-	use:portalToBody={isSheet}
-	transition:popoverFly={{ duration: isSheet ? 200 : 140, y: flyDistance }}
+	class:connections-popover--anchored={anchored}
+	class:connections-popover--wide={ready.length >= 4}
+	style={anchored ? placement ?? 'visibility: hidden' : undefined}
+	use:portalToBody={isSheet || anchored}
+	transition:popoverFly={{ duration: isSheet ? 200 : 140, y: isSheet ? 24 : 4 }}
 	data-testid="connections-popover"
 	role="group"
 	aria-label={$t('connections.chat.useMyConnections')}
 >
-	{#if isSheet}
-		<!-- Dismissal #1 of three, and the same grabber every other sheet in
-		     the system draws. It was a decorative div: the one affordance a
-		     sheet advertises as "drag or tap me to put this away" did nothing
-		     at all here, and a screen reader was told to ignore the only
-		     labelled way out. -->
-		<button
-			type="button"
-			class="sheet-grip"
-			data-testid="connections-popover-grabber"
-			aria-label={$t('composerSheet.close')}
-			onclick={onClose}
-		><span></span></button>
-	{/if}
-	<div class="master-row">
-		<div class="master-text">
-			<p class="master-label">{$t('connections.chat.useMyConnections')}</p>
-			{#if connections.length > 0}
-				<p class="master-sub">
-					{$t('connections.chat.accountsReady', {
-						ready: counts.on,
-						total: counts.total,
-					})}
-				</p>
-			{/if}
+	<div class="connections-header">
+		{#if isSheet}
+			<!-- Dismissal #1 of three, and the same grabber every other sheet in
+			     the system draws. It was a decorative div: the one affordance a
+			     sheet advertises as "drag or tap me to put this away" did nothing
+			     at all here, and a screen reader was told to ignore the only
+			     labelled way out. -->
+			<button
+				type="button"
+				class="sheet-grip"
+				data-testid="connections-popover-grabber"
+				aria-label={$t('composerSheet.close')}
+				onclick={onClose}
+			><span></span></button>
+		{/if}
+		<div class="master-row">
+			<div class="master-text">
+				<p class="master-label">{$t('connections.chat.useMyConnections')}</p>
+				{#if connections.length > 0}
+					<p class="master-sub">
+						{$t('connections.chat.accountsReady', {
+							ready: counts.on,
+							total: counts.total,
+						})}
+					</p>
+				{/if}
+			</div>
+			<!-- Locked only when the account list is present AND nothing in it can
+			     serve anything. An empty list means the server didn't send one, and
+			     the master switch is then the all-or-nothing control it always was —
+			     locking it there would take away the only choice the user has. -->
+			<Toggle
+				checked={master}
+				disabled={connections.length > 0 && ready.length === 0}
+				ariaLabel={$t('connections.chat.useMyConnections')}
+				onChange={() => onToggleMaster()}
+			/>
 		</div>
-		<!-- Locked only when the account list is present AND nothing in it can
-		     serve anything. An empty list means the server didn't send one, and
-		     the master switch is then the all-or-nothing control it always was —
-		     locking it there would take away the only choice the user has. -->
-		<Toggle
-			checked={master}
-			disabled={connections.length > 0 && ready.length === 0}
-			ariaLabel={$t('connections.chat.useMyConnections')}
-			onChange={() => onToggleMaster()}
-		/>
+
 	</div>
 
 	{#if ready.length > 0}
 		<div class="account-list">
 			{#each ready as conn (conn.id)}
 				{@const name = providerDisplayName(conn.provider, $t)}
+				{@const account = conn.accountIdentifier?.trim() || (conn.label !== name ? conn.label : null)}
+				{@const caps = capabilityList(conn)}
 				<div class="account-row" data-testid={`connections-popover-account-${conn.id}`}>
 					<span class="account-mark">
 						<BrandIcon provider={conn.provider} size={13} ariaHidden />
 					</span>
-					<span class="account-text">
+					<span class="account-text" title={[name, account, caps].filter(Boolean).join(" · ")}>
 						<span class="account-name">{name}</span>
-						<span class="account-caps">· {capabilityList(conn)}</span>
+						<span class="account-caps">{account ? `${account} · ${caps}` : caps}</span>
 					</span>
 					<Toggle
 						checked={isAccountOn(conn, flippedIds)}
-						ariaLabel={name}
+						ariaLabel={account ? `${name} · ${account}` : name}
 						onChange={() => onToggleAccount(conn.id)}
 					/>
 				</div>
@@ -214,18 +237,37 @@ onMount(() => {
 		bottom: calc(100% + 8px);
 		z-index: 40;
 		width: min(19rem, calc(100vw - 2rem));
-		padding: 0.75rem 0.875rem;
+		max-height: 26rem;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		scroll-padding-block: 4.5rem 3.5rem;
 		border: 1px solid
 			color-mix(in srgb, var(--border-default) 76%, var(--surface-page) 24%);
 		border-radius: 0.72rem;
-		background: color-mix(in srgb, var(--surface-overlay) 92%, var(--surface-page) 8%);
+		background: var(--menu-surface);
 		box-shadow: 0 14px 30px rgba(0, 0, 0, 0.14);
 		backdrop-filter: blur(14px);
 	}
 
-	:global(.dark) .connections-popover {
-		background: color-mix(in srgb, var(--surface-page) 92%, #000 8%);
-		box-shadow: 0 16px 32px rgba(0, 0, 0, 0.4);
+	.connections-popover--anchored {
+		position: fixed;
+		bottom: auto;
+		z-index: 60;
+	}
+
+	.connections-popover--wide {
+		width: min(30rem, calc(100vw - 2rem));
+	}
+
+	.connections-header,
+	.attention-row {
+		position: sticky;
+		z-index: 1;
+		background: var(--menu-surface);
+	}
+
+	.connections-header {
+		top: 0;
 	}
 
 	/* Phone: a bottom sheet over the page. `position: fixed` alone is not
@@ -247,9 +289,8 @@ onMount(() => {
 		bottom: 0;
 		width: auto;
 		z-index: 60;
-		max-height: min(72vh, 34rem);
-		overflow-y: auto;
-		padding: 0 1rem calc(1rem + env(safe-area-inset-bottom, 0px));
+		max-height: min(76dvh, 34rem);
+		scroll-padding-block-start: 7rem;
 		border-radius: 1rem 1rem 0 0;
 		border-bottom: 0;
 		box-shadow: 0 -12px 32px rgba(0, 0, 0, 0.18);
@@ -257,14 +298,11 @@ onMount(() => {
 
 	/* 44px drag strip holding the 36×4 bar. */
 	.sheet-grip {
-		position: sticky;
-		top: 0;
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		width: calc(100% + 2rem);
+		width: 100%;
 		height: 44px;
-		margin: 0 -1rem 0.25rem;
 		border: 0;
 		padding: 0;
 		background: inherit;
@@ -317,7 +355,7 @@ onMount(() => {
 		display: flex;
 		align-items: flex-start;
 		gap: 0.75rem;
-		padding-bottom: 0.625rem;
+		padding: 0.75rem 0.875rem 0.625rem;
 		border-bottom: 1px solid var(--border-subtle);
 	}
 
@@ -340,14 +378,25 @@ onMount(() => {
 	}
 
 	.account-list {
-		padding-top: 0.25rem;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0.3125rem;
+		padding: 0.4375rem;
+	}
+
+	.connections-popover--wide:not(.connections-popover--sheet) .account-list {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 
 	.account-row {
 		display: flex;
 		align-items: center;
-		gap: 0.625rem;
-		padding: 0.4375rem 0;
+		gap: 0.5rem;
+		padding: 0.4375rem 0.5rem;
+		min-width: 0;
+		min-height: 2.75rem;
+		border-radius: var(--radius-md);
+		background: var(--surface-page);
 	}
 
 	.account-mark {
@@ -371,8 +420,16 @@ onMount(() => {
 		white-space: nowrap;
 	}
 
+	.account-name,
+	.account-caps {
+		display: block;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
 	.account-name {
 		font-size: 0.75rem;
+		font-weight: 600;
 		color: var(--text-primary);
 	}
 
@@ -385,9 +442,13 @@ onMount(() => {
 		display: flex;
 		align-items: center;
 		gap: 0.5rem;
-		margin-top: 0.375rem;
-		padding-top: 0.5rem;
+		bottom: 0;
+		padding: 0.5rem 0.875rem;
 		border-top: 1px solid var(--border-subtle);
+	}
+
+	.connections-popover--sheet .attention-row {
+		padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
 	}
 
 	.attention-icon {
