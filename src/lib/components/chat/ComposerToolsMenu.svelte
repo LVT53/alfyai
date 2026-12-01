@@ -832,7 +832,7 @@ onMount(() => {
 	.menu-section {
 		display: flex;
 		align-items: baseline;
-		padding: 0.5rem 0.5rem 0.22rem;
+		padding: 0.875rem 0.5rem 0.22rem;
 		font-family: var(--font-sans);
 		font-size: var(--text-2xs);
 		font-weight: 700;

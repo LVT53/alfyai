@@ -96,6 +96,35 @@ async function seedPlexConnection(
 	});
 }
 
+it("backfills the display name for an existing Plex link with the account grant", async () => {
+	seedUser(USER_ID);
+	const connection = await seedPlexConnection();
+	const { plexAccountDisplayName } = await import("./plex");
+	const { getConnection } = await import("../store");
+	const fetcher = vi
+		.fn<typeof fetch>()
+		.mockResolvedValueOnce(jsonResponse(200, { nonce: "nonce" }))
+		.mockResolvedValueOnce(jsonResponse(200, { auth_token: "account-token" }))
+		.mockResolvedValueOnce(
+			jsonResponse(200, {
+				friendlyName: "  Alex Rivers  ",
+				username: "alex123",
+			}),
+		);
+	expect(await plexAccountDisplayName(connection, fetcher)).toBe("Alex Rivers");
+	expect(fetcher).toHaveBeenLastCalledWith(
+		"https://plex.tv/api/v2/user",
+		expect.objectContaining({
+			headers: expect.objectContaining({ "X-Plex-Token": "account-token" }),
+		}),
+	);
+	const saved = await getConnection(USER_ID, connection.id);
+	if (!saved) throw Error("Missing connection");
+	expect(saved.accountIdentifier).toBe("machine-abc");
+	expect(await plexAccountDisplayName(saved, fetcher)).toBe("Alex Rivers");
+	expect(fetcher).toHaveBeenCalledTimes(3);
+});
+
 // ---------------------------------------------------------------------------
 // Hosted reconnect of a saved connection
 // ---------------------------------------------------------------------------

@@ -25,6 +25,7 @@ import {
 	findConnectionByAccount,
 	getConnection,
 	getConnectionWithCredential,
+	mergeConnectionConfig,
 	updateConnection,
 } from "../store";
 import {
@@ -36,7 +37,13 @@ import {
 	plexTypeId,
 	validPlexId,
 } from "./plex-catalog";
-import type { PlexDevice, PlexServerResource } from "./plex-cloud";
+import {
+	fetchPlexAccountName,
+	type PlexDevice,
+	type PlexServerResource,
+	plexAccountNameFromToken,
+	renewPlexToken,
+} from "./plex-cloud";
 import {
 	type LinkedPlexSecret,
 	linkedHeaders,
@@ -67,6 +74,7 @@ export type PlexConnectionConfig = {
 	linked: true;
 	// Hosted sign-in sets the local owner account only on a claimed server.
 	accountId?: number;
+	plexAccountName?: string;
 };
 
 function isUniqueConstraintError(err: unknown): boolean {
@@ -157,6 +165,7 @@ export async function connectLinkedPlex(
 	// The owner is local account 1 on a claimed server; a shared user must
 	// never be mapped to that owner, even when /accounts lists household users.
 	const accountId = server.owned ? 1 : undefined;
+	const accountName = plexAccountNameFromToken(params.accountToken);
 	const secret: LinkedPlexSecret = {
 		device,
 		serverToken: token,
@@ -173,8 +182,85 @@ export async function connectLinkedPlex(
 			machineIdentifier: server.id,
 			linked: true,
 			...(accountId ? { accountId } : {}),
+			...(accountName ? { plexAccountName: accountName } : {}),
 		},
 	});
+}
+
+const accountNameLookups = new Map<string, Promise<string | null>>();
+const ACCOUNT_NAME_RETRY_MS = 5 * 60 * 1000;
+
+export async function plexAccountDisplayName(
+	connection: ConnectionPublic,
+	fetcher: typeof fetch = fetch,
+): Promise<string | null> {
+	if (typeof connection.config?.plexAccountName === "string")
+		return connection.config.plexAccountName;
+	if (connection.status !== "connected" || connection.config?.linked !== true)
+		return null;
+	if (
+		typeof connection.config.plexAccountNameCheckedAt === "number" &&
+		Date.now() - connection.config.plexAccountNameCheckedAt <
+			ACCOUNT_NAME_RETRY_MS
+	)
+		return null;
+	const pending = accountNameLookups.get(connection.id);
+	if (pending) return pending;
+	const lookup = (async () => {
+		try {
+			const snapshot = await getConnectionWithCredential(
+				connection.userId,
+				connection.id,
+			);
+			if (
+				snapshot?.connection.provider !== "plex" ||
+				snapshot.connection.status !== "connected" ||
+				!snapshot.credential
+			)
+				return null;
+			const cached = snapshot.connection.config.plexAccountName;
+			if (typeof cached === "string") return cached;
+			const { device } = JSON.parse(
+				snapshot.credential.value,
+			) as LinkedPlexSecret;
+			if (!device?.privateKey) return null;
+			let name: string | null = null;
+			try {
+				const deadline = AbortSignal.timeout(2500);
+				const boundedFetch: typeof fetch = (url, init) =>
+					fetcher(url, {
+						...init,
+						signal: init?.signal
+							? AbortSignal.any([deadline, init.signal])
+							: deadline,
+					});
+				const token = await renewPlexToken(device, boundedFetch);
+				name =
+					plexAccountNameFromToken(token) ??
+					(await fetchPlexAccountName(device, token, boundedFetch));
+			} catch {
+				// Display enrichment never changes connection health.
+			}
+			const stored = await mergeConnectionConfig(
+				connection.userId,
+				connection.id,
+				snapshot.credential.version,
+				{
+					plexAccountNameCheckedAt: Date.now(),
+					...(name ? { plexAccountName: name } : {}),
+				},
+			);
+			return stored ? name : null;
+		} catch {
+			return null;
+		}
+	})();
+	accountNameLookups.set(connection.id, lookup);
+	try {
+		return await lookup;
+	} finally {
+		accountNameLookups.delete(connection.id);
+	}
 }
 
 // ---------------------------------------------------------------------------
@@ -240,6 +326,10 @@ function plexConfig(conn: ConnectionPublic): PlexConnectionConfig {
 		typeof conn.config.machineIdentifier === "string"
 			? conn.config.machineIdentifier
 			: "";
+	const plexAccountName =
+		typeof conn.config.plexAccountName === "string"
+			? conn.config.plexAccountName
+			: undefined;
 	const accountId =
 		typeof conn.config.accountId === "number"
 			? conn.config.accountId
@@ -251,6 +341,7 @@ function plexConfig(conn: ConnectionPublic): PlexConnectionConfig {
 		);
 	}
 	return {
+		plexAccountName,
 		origin,
 		machineIdentifier,
 		linked: true,

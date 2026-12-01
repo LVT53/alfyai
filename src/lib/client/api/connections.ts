@@ -122,6 +122,7 @@ export type ActiveCapabilitiesConnection = {
 	label: string;
 	provider: string;
 	accountIdentifier: string | null;
+	accountDisplayName?: string | null;
 	status: "connected" | "needs_reauth" | "error" | "disconnected";
 	defaultOn: boolean;
 	capabilities: string[];

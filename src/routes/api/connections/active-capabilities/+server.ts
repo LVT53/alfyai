@@ -1,5 +1,6 @@
 import { json } from "@sveltejs/kit";
 import { requireApiUser } from "$lib/server/api/auth";
+import { plexAccountDisplayName } from "$lib/server/services/connections/providers/plex";
 import {
 	CAPABILITIES,
 	CAPABILITY_META,
@@ -55,29 +56,34 @@ export const GET: RequestHandler = async (event) => {
 	// connections or none, so it never needed to know what a connection WAS.
 	// It now opens the same list of accounts the settings tab shows, which
 	// needs every connection (not only the ones currently serving something):
-	// "4 of 6 accounts are ready" and "GitHub needs attention" are both about
+	// "4 of 6 accounts enabled" and "GitHub needs attention" are both about
 	// the ones that AREN'T serving.
 	//
 	// Additive: `served`/`defaultOn`/`accounts` above are untouched, and the
 	// capability list per connection is the SERVED subset, so this can only
 	// ever narrow what a client asks for — never widen it.
 	const all = await listConnectionsForUser(userId);
-	const connections = all
-		.map((conn) => ({
-			id: conn.id,
-			label: conn.label,
-			provider: conn.provider,
-			accountIdentifier: conn.accountIdentifier,
-			status: conn.status,
-			defaultOn: conn.defaultOn,
-			capabilities: orderedServed.filter(
-				(capability) =>
-					CAPABILITY_META[capability].providers.includes(conn.provider) &&
-					conn.capabilities.includes(capability) &&
-					conn.status === "connected",
-			),
-		}))
-		.sort((a, b) => a.label.localeCompare(b.label) || a.id.localeCompare(b.id));
+	const connections = (
+		await Promise.all(
+			all.map(async (conn) => ({
+				id: conn.id,
+				label: conn.label,
+				provider: conn.provider,
+				accountIdentifier: conn.accountIdentifier,
+				...(conn.provider === "plex"
+					? { accountDisplayName: await plexAccountDisplayName(conn) }
+					: {}),
+				status: conn.status,
+				defaultOn: conn.defaultOn,
+				capabilities: orderedServed.filter(
+					(capability) =>
+						CAPABILITY_META[capability].providers.includes(conn.provider) &&
+						conn.capabilities.includes(capability) &&
+						conn.status === "connected",
+				),
+			})),
+		)
+	).sort((a, b) => a.label.localeCompare(b.label) || a.id.localeCompare(b.id));
 
 	return json({
 		served: orderedServed,

@@ -57,7 +57,8 @@ async function cloud(
 	} = {},
 ): Promise<unknown> {
 	try {
-		const res = await fetcher(base + path, {
+		const url = path === "/user" ? "https://plex.tv/api/v2/user" : base + path;
+		const res = await fetcher(url, {
 			method: options.body ? "POST" : "GET",
 			signal: AbortSignal.timeout(15000),
 			redirect: "error",
@@ -116,7 +117,7 @@ function deviceProof(device: PlexDevice, nonce?: string) {
 		aud: "plex.tv",
 		iat: now,
 		exp: now + 300,
-		scope: "username",
+		scope: "username,friendly_name",
 		...(nonce ? { nonce } : {}),
 	};
 	const payload =
@@ -201,6 +202,54 @@ export async function renewPlexToken(
 	);
 	if (!result.success) return fail();
 	return result.data.auth_token;
+}
+
+const displayName = z
+	.string()
+	.trim()
+	.min(1)
+	.max(160)
+	.refine((value) => !/\p{Cc}/u.test(value));
+function firstPlexAccountName(...values: unknown[]): string | null {
+	for (const value of values) {
+		const parsed = displayName.safeParse(value);
+		if (parsed.success) return parsed.data;
+	}
+	return null;
+}
+
+/** Display data from an account token returned directly by Plex's cloud. */
+export function plexAccountNameFromToken(accountToken: string): string | null {
+	try {
+		const payload = accountToken.split(".")[1];
+		if (!payload) return null;
+		const claims = JSON.parse(
+			Buffer.from(payload, "base64url").toString("utf8"),
+		);
+		return firstPlexAccountName(
+			claims?.friendly_name,
+			claims?.friendlyName,
+			claims?.username,
+		);
+	} catch {
+		return null;
+	}
+}
+
+export async function fetchPlexAccountName(
+	device: PlexDevice,
+	accountToken: string,
+	fetcher: typeof fetch,
+): Promise<string | null> {
+	const profile = z
+		.object({
+			friendlyName: z.unknown().optional(),
+			username: z.unknown().optional(),
+		})
+		.safeParse(await cloud(device, "/user", fetcher, { accountToken }));
+	return profile.success
+		? firstPlexAccountName(profile.data.friendlyName, profile.data.username)
+		: null;
 }
 
 // Only Plex's HTTPS directory supplies these tokens. An explicit cloud

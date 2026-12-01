@@ -157,8 +157,8 @@ onMount(() => {
 				<p class="master-label">{$t('connections.chat.useMyConnections')}</p>
 				{#if connections.length > 0}
 					<p class="master-sub">
-						{$t('connections.chat.accountsReady', {
-							ready: counts.on,
+						{$t('connections.chat.accountsEnabled', {
+							enabled: counts.on,
 							total: counts.total,
 						})}
 					</p>
@@ -182,7 +182,7 @@ onMount(() => {
 		<div class="account-list">
 			{#each ready as conn (conn.id)}
 				{@const name = providerDisplayName(conn.provider, $t)}
-				{@const account = conn.accountIdentifier?.trim() || (conn.label !== name ? conn.label : null)}
+				{@const account = (conn.provider === 'plex' ? conn.accountDisplayName?.trim() : conn.accountIdentifier?.trim()) || (conn.label !== name ? conn.label : null)}
 				{@const caps = capabilityList(conn)}
 				<div class="account-row" data-testid={`connections-popover-account-${conn.id}`}>
 					<span class="account-mark">

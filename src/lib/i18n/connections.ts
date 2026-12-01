@@ -857,7 +857,7 @@ const connectionsDict = {
 
 		// Chat surfaces.
 		"connections.chat.useMyConnections": "Use my connections",
-		"connections.chat.accountsReady": "{ready} of {total} accounts are ready",
+		"connections.chat.accountsEnabled": "{enabled} of {total} accounts enabled",
 		"connections.chat.noAccounts": "No accounts connected yet",
 		"connections.chat.needsAttention": "{provider} needs attention",
 		"connections.chat.toggleLabel": "Connections · {count}",
@@ -1717,7 +1717,8 @@ const connectionsDict = {
 		"connections.wizard.contacts.subtitle": "Önállóan még nem elérhető.",
 
 		"connections.chat.useMyConnections": "Használja a kapcsolataimat",
-		"connections.chat.accountsReady": "{total} fiókból {ready} áll készen",
+		"connections.chat.accountsEnabled":
+			"{total} fiókból {enabled} engedélyezve",
 		"connections.chat.noAccounts": "Még nincs csatlakoztatott fiók",
 		"connections.chat.needsAttention": "A(z) {provider} figyelmet igényel",
 		"connections.chat.toggleLabel": "Kapcsolatok · {count}",

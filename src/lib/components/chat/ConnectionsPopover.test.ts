@@ -33,13 +33,18 @@ function baseProps(overrides: Record<string, unknown> = {}) {
 }
 
 describe("ConnectionsPopover", () => {
-	it("says how many accounts are ready, out of how many there are", () => {
+	it("counts enabled accounts separately from available accounts", () => {
 		render(
 			ConnectionsPopover,
 			baseProps({
 				connections: [
 					conn({ id: "nc" }),
-					conn({ id: "mail", provider: "imap", capabilities: ["email"] }),
+					conn({
+						id: "mail",
+						provider: "imap",
+						capabilities: ["email"],
+						defaultOn: false,
+					}),
 					conn({
 						id: "gh",
 						provider: "github",
@@ -49,7 +54,7 @@ describe("ConnectionsPopover", () => {
 				],
 			}),
 		);
-		expect(screen.getByText("2 of 3 accounts are ready")).toBeInTheDocument();
+		expect(screen.getByText("1 of 3 accounts enabled")).toBeInTheDocument();
 	});
 
 	// The whole point: one account can be left out of one conversation without
@@ -78,6 +83,38 @@ describe("ConnectionsPopover", () => {
 		).toBeInTheDocument();
 		await fireEvent.click(within(row).getByRole("switch"));
 		expect(onToggleAccount).toHaveBeenCalledWith("mail");
+	});
+
+	it("shows the Plex user name and keeps the machine identifier out of the menu", () => {
+		render(
+			ConnectionsPopover,
+			baseProps({
+				connections: [
+					conn({
+						id: "p1",
+						provider: "plex",
+						label: "Living Room",
+						accountIdentifier: "machine-abc",
+						accountDisplayName: "Alex Rivers",
+						capabilities: ["media"],
+					}),
+					conn({
+						id: "p2",
+						provider: "plex",
+						label: "Shared server",
+						accountIdentifier: "machine-xyz",
+						capabilities: ["media"],
+					}),
+				],
+			}),
+		);
+		expect(
+			screen.getByRole("switch", { name: "Plex · Alex Rivers" }),
+		).toBeInTheDocument();
+		expect(
+			screen.getByRole("switch", { name: "Plex · Shared server" }),
+		).toBeInTheDocument();
+		expect(screen.queryByText(/machine-/)).not.toBeInTheDocument();
 	});
 
 	it("shows an account switched off for this conversation as off", () => {
