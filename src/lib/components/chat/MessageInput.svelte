@@ -5597,7 +5597,7 @@ async function emitDraftChange(force = false, onlyIfSomethingToSay = false) {
 		align-self: center;
 		overflow: hidden;
 		background-color: var(--accent);
-		color: white;
+		color: var(--on-accent);
 		border: 1px solid transparent;
 		cursor: pointer;
 		transition:
@@ -5607,6 +5607,7 @@ async function emitDraftChange(force = false, onlyIfSomethingToSay = false) {
 
 	.composer-stop-accent:hover {
 		background-color: var(--accent-hover);
+		color: var(--on-accent-hover);
 		transform: scale(1.02);
 	}
 

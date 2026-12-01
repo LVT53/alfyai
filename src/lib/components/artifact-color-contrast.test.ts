@@ -179,6 +179,21 @@ describe("artifact redesign token contrast (§9.1)", () => {
 	});
 });
 
+describe("filled control contrast in dark mode", () => {
+	it.each([
+		["on-accent", "accent"],
+		["on-accent-hover", "accent-hover"],
+		["on-danger", "danger"],
+		["on-danger", "danger-hover"],
+	])("--%s clears 4.5:1 on --%s", (ink, fill) => {
+		const ratio = contrastRatio(
+			tokenValue(".dark", ink),
+			tokenValue(".dark", fill),
+		);
+		expect(ratio).toBeGreaterThanOrEqual(MIN_RATIO);
+	});
+});
+
 // Feature 2, Slice 3 (Canvas): a note's text is --text-primary on every sticky
 // fill, so each pair has to clear body-text contrast in both themes; a note
 // must also stand off the board's page a little (a fill that vanishes into

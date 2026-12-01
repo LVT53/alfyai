@@ -144,7 +144,7 @@
 
 .timeline-toggle-btn--active {
 	background: var(--accent);
-	color: #fff;
+	color: var(--on-accent);
 }
 
 /* Analytics overhaul (frontend half) — status/kind pills and the latency bar,

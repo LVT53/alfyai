@@ -91,7 +91,7 @@ let {
 		min-height: 28px;
 		padding: var(--space-xs) var(--space-sm);
 		background: var(--danger);
-		color: white;
+		color: var(--on-danger);
 		border: 1px solid transparent;
 		border-radius: var(--radius-sm);
 		cursor: pointer;

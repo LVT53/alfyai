@@ -153,6 +153,7 @@
 		/* Semantic Tokens - Status */
 		--danger: #b91c1c;
 		--danger-hover: #991b1b;
+		--on-danger: #ffffff;
 		--success: #15803d;
 		--success-hover: #166534;
 
@@ -213,6 +214,7 @@
 		--accent-text: #9f5135;
 		--accent-fill: #ae5630;
 		--on-accent: #ffffff;
+		--on-accent-hover: #ffffff;
 		--accent-tint: color-mix(in srgb, var(--accent) 12%, transparent);
 		--accent-tint-strong: color-mix(in srgb, var(--accent) 22%, transparent);
 		--alfy-mark: color-mix(in srgb, var(--accent) 15%, transparent);
@@ -325,6 +327,7 @@
 		/* Semantic Tokens - Status */
 		--danger: #ff6b6b;
 		--danger-hover: #ff5757;
+		--on-danger: #1a1a1a;
 		--success: #22c55e;
 		--success-hover: #4ade80;
 
@@ -363,6 +366,7 @@
 		--accent-text: #e0937c;
 		--accent-fill: #d4836b;
 		--on-accent: #1a1a1a;
+		--on-accent-hover: #000000;
 		--alfy-mark: color-mix(in srgb, var(--accent) 17%, transparent);
 		--alfy-mark-arrive: color-mix(in srgb, var(--accent) 36%, transparent);
 		--comment-mark: color-mix(in srgb, var(--caution) 17%, transparent);

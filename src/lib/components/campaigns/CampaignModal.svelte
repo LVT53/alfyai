@@ -959,11 +959,12 @@ const campaignFocusTrap = focusTrap({
 
 	.campaign-primary-button {
 		background: var(--accent);
-		color: white;
+		color: var(--on-accent);
 	}
 
 	.campaign-primary-button:hover {
 		background: var(--accent-hover);
+		color: var(--on-accent-hover);
 	}
 
 	button:focus-visible,

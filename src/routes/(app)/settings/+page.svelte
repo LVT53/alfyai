@@ -1896,7 +1896,7 @@ $effect(() => {
 
 	:global(.timeline-toggle-btn--active) {
 		background: var(--accent);
-		color: #fff;
+		color: var(--on-accent);
 	}
 
 	/* One width for Profile, Connections and Administration. The switcher
