@@ -6,6 +6,7 @@ import {
 	isKnownProvider,
 	PROVIDER_CATALOG,
 	PROVIDER_LIST,
+	plexAccountLabel,
 	providerDisplayName,
 } from "./provider-catalog";
 
@@ -18,6 +19,16 @@ it("names connector entries independently from the email capability", () => {
 			key === "connections.provider.imap.name" ? "Egyéb e-mail" : "",
 		),
 	).toBe("Egyéb e-mail");
+});
+it("prefers the Plex user name, then a readable server name, without exposing the ID", () => {
+	const saved = { label: "Living room", accountIdentifier: "machine-abc" };
+	expect(
+		plexAccountLabel({ ...saved, accountDisplayName: " Alex Rivers " }, "Plex"),
+	).toBe("Alex Rivers");
+	expect(plexAccountLabel(saved, "Plex")).toBe("Living room");
+	expect(
+		plexAccountLabel({ ...saved, label: "machine-abc" }, "Plex"),
+	).toBeNull();
 });
 it.each(["en", "hu"] as const)(
 	"has a translated card description for every connectable provider in %s",

@@ -14,6 +14,7 @@ export type ConnectionPublic = {
 	provider: string;
 	label: string;
 	accountIdentifier: string | null;
+	accountDisplayName?: string | null;
 	status: "connected" | "needs_reauth" | "error" | "disconnected";
 	statusDetail: string | null;
 	defaultOn: boolean;

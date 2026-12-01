@@ -71,6 +71,22 @@ describe("GET /api/connections", () => {
 		expect(mockListConnectionsForUser).toHaveBeenCalledWith("owner-user");
 	});
 
+	it("returns the saved Plex profile name on the Settings connections list", async () => {
+		mockListConnectionsForUser.mockResolvedValue([
+			{
+				...secretlessConnection,
+				provider: "plex",
+				label: "Living room",
+				accountIdentifier: "machine-abc",
+				config: { plexAccountName: "Alex Rivers" },
+			},
+		]);
+		const response = await GET(makeEvent());
+		expect((await response.json()).connections).toMatchObject([
+			{ accountDisplayName: "Alex Rivers" },
+		]);
+	});
+
 	it("never includes a secret field in the response body", async () => {
 		mockListConnectionsForUser.mockResolvedValue([secretlessConnection]);
 

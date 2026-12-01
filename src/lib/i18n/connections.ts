@@ -848,6 +848,7 @@ const connectionsDict = {
 			"You’re signed in. Plex hasn’t listed any media servers for this account. Check that you own a server or have received library access.",
 		"connections.wizard.plex.refresh": "Check for servers again",
 		"connections.wizard.plex.choose": "Choose a Plex server",
+		"connections.wizard.plex.unnamedServer": "Plex server {number}",
 		"connections.wizard.plex.waiting":
 			"Approve AlfyAI in Plex, then return to this tab.",
 		"connections.wizard.plex.open": "Open Plex sign-in",
@@ -1709,6 +1710,7 @@ const connectionsDict = {
 			"Bejelentkeztél. A Plex nem sorolt fel médiaszervert ehhez a fiókhoz. Ellenőrizd, hogy tartozik-e hozzá saját szerver vagy megosztott könyvtár.",
 		"connections.wizard.plex.refresh": "Szerverek újbóli keresése",
 		"connections.wizard.plex.choose": "Válassz Plex-szervert",
+		"connections.wizard.plex.unnamedServer": "{number}. Plex-szerver",
 		"connections.wizard.plex.waiting":
 			"Engedélyezd az AlfyAI hozzáférését a Plexben, majd térj vissza erre a lapra.",
 		"connections.wizard.plex.open": "Plex-bejelentkezés megnyitása",

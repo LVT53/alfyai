@@ -54,6 +54,38 @@ const WRITE_SECRET_KEYS = [
 ] as const;
 
 describe("connections store", () => {
+	it("keeps a Plex machine ID for routing and uses profile identity for an ID-only label", async () => {
+		const { createConnection } = await import("./store");
+		seedUser("userA");
+		const raw = {
+			userId: "userA",
+			provider: "plex" as const,
+			label: "machine-abc",
+			accountIdentifier: "machine-abc",
+			capabilities: ["media"],
+		};
+		expect(
+			await createConnection({
+				...raw,
+				config: { plexAccountName: "Alex Rivers" },
+			}),
+		).toMatchObject({
+			label: "Alex Rivers",
+			accountDisplayName: "Alex Rivers",
+			accountIdentifier: "machine-abc",
+		});
+		expect(
+			await createConnection({
+				...raw,
+				label: "machine-other",
+				accountIdentifier: "machine-other",
+			}),
+		).toMatchObject({
+			label: "Plex",
+			accountIdentifier: "machine-other",
+		});
+	});
+
 	it("persists independent Plex library switches and preserves legacy disabled connections", async () => {
 		const { createConnection, getConnection, setPlexCategoryEnabled } =
 			await import("./store");

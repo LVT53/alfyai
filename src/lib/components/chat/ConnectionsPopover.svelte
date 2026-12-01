@@ -12,7 +12,7 @@ import { AlertTriangle } from "@lucide/svelte";
 import { onMount } from "svelte";
 import { fade, fly } from "svelte/transition";
 import type { ActiveCapabilitiesConnection } from "$lib/client/api/connections";
-import { providerDisplayName } from "$lib/client/connections/provider-catalog";
+import { plexAccountLabel, providerDisplayName } from "$lib/client/connections/provider-catalog";
 import {
 	isAccountOn,
 	isReady,
@@ -182,7 +182,7 @@ onMount(() => {
 		<div class="account-list">
 			{#each ready as conn (conn.id)}
 				{@const name = providerDisplayName(conn.provider, $t)}
-				{@const account = (conn.provider === 'plex' ? conn.accountDisplayName?.trim() : conn.accountIdentifier?.trim()) || (conn.label !== name ? conn.label : null)}
+				{@const account = conn.provider === 'plex' ? plexAccountLabel(conn, name) : conn.accountIdentifier?.trim() || (conn.label !== name ? conn.label : null)}
 				{@const caps = capabilityList(conn)}
 				<div class="account-row" data-testid={`connections-popover-account-${conn.id}`}>
 					<span class="account-mark">

@@ -82,11 +82,18 @@ async function connect(server: Choice) {
 async function ready(choices: Choice[]) {
 	closePopup();
 	authUrl = "";
-	servers = choices;
+	// Keep identifier-only entries selectable without displaying the ID.
+	const namedChoices = choices.map(({ id, name }, index) => ({
+		id,
+		name: name.trim() && name.trim() !== id
+			? name
+			: $t("connections.wizard.plex.unnamedServer", { number: index + 1 }),
+	}));
+	servers = namedChoices;
 	const previous = selected;
 	selected = null;
-	if (choices.length === 1 && (!previous || choices[0].id === previous.id))
-		await connect(choices[0]);
+	if (namedChoices.length === 1 && (!previous || namedChoices[0].id === previous.id))
+		await connect(namedChoices[0]);
 }
 
 async function check() {

@@ -23,6 +23,7 @@ export type ConnectionPublic = {
 	provider: ConnectionProvider;
 	label: string;
 	accountIdentifier: string;
+	accountDisplayName?: string | null;
 	status: ConnectionStatus;
 	statusDetail: string | null;
 	defaultOn: boolean;
@@ -104,21 +105,36 @@ function toPublic(row: ConnectionRow): ConnectionPublic {
 				? ["media"]
 				: [];
 	const config = parseJsonObject(row.configJson);
+	const plexAccountName =
+		row.provider === "plex" &&
+		typeof config.plexAccountName === "string" &&
+		config.plexAccountName.trim() !== row.accountIdentifier.trim()
+			? config.plexAccountName.trim()
+			: "";
+	let label = row.label;
+	if (row.provider === "owntracks" && label === "OwnTracks") {
+		label =
+			typeof config.otUser === "string" &&
+			config.otUser.trim() &&
+			typeof config.otDevice === "string" &&
+			config.otDevice.trim()
+				? `${config.otUser} / ${config.otDevice}`
+				: row.accountIdentifier || label;
+	} else if (
+		row.provider === "plex" &&
+		label.trim() === row.accountIdentifier.trim()
+	) {
+		label = plexAccountName || "Plex";
+	}
+
 	const oauthScopes = parseJsonArray(row.oauthScopesJson);
 	return {
 		id: row.id,
 		userId: row.userId,
 		provider: row.provider as ConnectionProvider,
-		label:
-			row.provider === "owntracks" && row.label === "OwnTracks"
-				? typeof config.otUser === "string" &&
-					config.otUser.trim() &&
-					typeof config.otDevice === "string" &&
-					config.otDevice.trim()
-					? `${config.otUser} / ${config.otDevice}`
-					: row.accountIdentifier || row.label
-				: row.label,
+		label,
 		accountIdentifier: row.accountIdentifier,
+		...(plexAccountName ? { accountDisplayName: plexAccountName } : {}),
 		status: row.status as ConnectionStatus,
 		statusDetail: row.statusDetail,
 		defaultOn: row.defaultOn,

@@ -229,11 +229,19 @@ test.describe("settings connections tab", () => {
 		const home = connection({
 			id: "plex-home",
 			label: "Home",
+			accountIdentifier: "machine-plex-home",
+			accountDisplayName: "Alex Rivers",
 			provider: "plex",
 			capabilities: ["media"],
 			grantedCapabilities: ["media"],
 		});
-		const cabin = { ...home, id: "plex-cabin", label: "Cabin" };
+		const cabin = {
+			...home,
+			id: "plex-cabin",
+			label: "Cabin",
+			accountIdentifier: "machine-plex-cabin",
+			accountDisplayName: null,
+		};
 		await stubConnections(page, [home, cabin]);
 		await page.route("**/api/connections/plex-home", async (route) => {
 			expect(route.request().method()).toBe("PATCH");
@@ -244,8 +252,15 @@ test.describe("settings connections tab", () => {
 			await route.fulfill({ json: home });
 		});
 		await openConnectionsTab(page);
+		await expect(page.getByText("Alex Rivers", { exact: true })).toBeVisible();
+		await expect(page.getByText("Cabin", { exact: true })).toBeVisible();
+		await expect(page.getByText(/^machine-plex-/)).toHaveCount(0);
 		await page.getByTestId("connection-details-plex-home").click();
 		const dialog = page.getByRole("dialog");
+		await expect(
+			dialog.getByText("Alex Rivers", { exact: true }),
+		).toBeVisible();
+		await expect(dialog.getByText(/^machine-plex-/)).toHaveCount(0);
 		await dialog.getByRole("switch", { name: "Music", exact: true }).click();
 		await expect(
 			dialog.getByRole("switch", { name: "Music", exact: true }),
@@ -258,6 +273,8 @@ test.describe("settings connections tab", () => {
 		).toBeChecked();
 		await openConnectionsTab(page);
 		await page.getByTestId("connection-details-plex-cabin").click();
+		await expect(dialog.getByText("Cabin", { exact: true })).toBeVisible();
+		await expect(dialog.getByText(/^machine-plex-/)).toHaveCount(0);
 		await expect(
 			dialog.getByRole("switch", { name: "Music", exact: true }),
 		).toBeChecked();
@@ -911,7 +928,7 @@ test.describe("settings connections tab", () => {
 						? {
 								status: "ready",
 								servers: [
-									{ id: "home", name: "Home" },
+									{ id: "machine-plex-home", name: "machine-plex-home" },
 									{ id: "cabin", name: "Cabin" },
 								],
 							}
@@ -926,6 +943,10 @@ test.describe("settings connections tab", () => {
 			const dialog = page.getByRole("dialog");
 			await expect(dialog.getByLabel("Plex token")).toHaveCount(0);
 			await dialog.getByRole("button", { name: "Connect with Plex" }).click();
+			await expect(
+				dialog.getByRole("button", { name: "Plex server 1" }),
+			).toBeVisible();
+			await expect(dialog.getByText("machine-plex-home")).toHaveCount(0);
 			await dialog.getByRole("button", { name: "Cabin" }).click();
 			await expect(dialog).toHaveCount(0);
 			expect(selections).toEqual([{ attemptId: "setup", serverId: "cabin" }]);

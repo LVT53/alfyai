@@ -15,7 +15,7 @@ import {
 	connectionStatusGrammar,
 	type GrammarFormatters,
 } from "$lib/client/connections/status-grammar";
-import { providerDisplayName } from "$lib/client/connections/provider-catalog";
+import { plexAccountLabel, providerDisplayName } from "$lib/client/connections/provider-catalog";
 import BrandIcon from "$lib/components/ui/BrandIcon.svelte";
 import { t } from "$lib/i18n";
 import CapabilityChip from "./CapabilityChip.svelte";
@@ -39,14 +39,16 @@ let {
 
 const name = $derived(providerDisplayName(connection.provider, $t));
 const account = $derived(
-	connection.provider === "owntracks"
-		? connection.label
-		: connection.accountIdentifier,
+	connection.provider === "plex"
+		? plexAccountLabel(connection, name)
+		: connection.provider === "owntracks"
+			? connection.label
+			: connection.accountIdentifier,
 );
 const detailsLabel = $derived(
 	[
 		`${$t("connections.actions.details")} — ${name}`,
-		connection.provider === "owntracks" ? account : "",
+		connection.provider === "owntracks" || connection.provider === "plex" ? account : "",
 	]
 		.filter(Boolean)
 		.join(" · "),

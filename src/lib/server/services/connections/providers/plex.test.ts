@@ -121,6 +121,7 @@ it("backfills the display name for an existing Plex link with the account grant"
 	const saved = await getConnection(USER_ID, connection.id);
 	if (!saved) throw Error("Missing connection");
 	expect(saved.accountIdentifier).toBe("machine-abc");
+	expect(saved.accountDisplayName).toBe("Alex Rivers");
 	expect(await plexAccountDisplayName(saved, fetcher)).toBe("Alex Rivers");
 	expect(fetcher).toHaveBeenCalledTimes(3);
 });

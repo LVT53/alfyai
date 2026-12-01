@@ -301,6 +301,24 @@ export function getProviderCatalogEntry(
 	};
 }
 
+/** The visible secondary identity of a saved Plex connection. */
+export function plexAccountLabel(
+	connection: {
+		label: string;
+		accountIdentifier: string | null;
+		accountDisplayName?: string | null;
+	},
+	providerName: string,
+): string | null {
+	const identifier = connection.accountIdentifier?.trim();
+	const accountName = connection.accountDisplayName?.trim();
+	if (accountName && accountName !== identifier) return accountName;
+	const serverName = connection.label.trim();
+	return serverName && serverName !== identifier && serverName !== providerName
+		? serverName
+		: null;
+}
+
 export function providerDisplayName(
 	provider: string,
 	translate: (key: "connections.provider.imap.name") => string,

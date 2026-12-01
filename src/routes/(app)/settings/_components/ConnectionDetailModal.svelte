@@ -27,6 +27,7 @@ import {
 import { ApiError } from "$lib/client/api/http";
 import {
 	getProviderCatalogEntry,
+	plexAccountLabel,
 	providerDisplayName,
 } from "$lib/client/connections/provider-catalog";
 import {
@@ -497,6 +498,7 @@ function capabilityAbout(capability: string): string {
 	{@const conn = connection}
 	{@const entry = getProviderCatalogEntry(conn.provider, gmailPilotEnabled, drivePilotEnabled)}
 	{@const name = providerDisplayName(conn.provider, $t)}
+	{@const account = conn.provider === "plex" ? plexAccountLabel(conn, name) : conn.provider === "owntracks" ? conn.label : conn.accountIdentifier}
 	{@const grammar = connectionStatusGrammar(conn, formatters, name)}
 	{@const granted = conn.provider === "plex" ? PLEX_CATEGORIES : grantedCapabilitiesOf(conn, gmailPilotEnabled, drivePilotEnabled)}
 	{@const enabled = conn.provider === "plex" ? enabledPlexCategories(conn) as readonly string[] : conn.capabilities}
@@ -516,8 +518,8 @@ function capabilityAbout(capability: string): string {
 				</span>
 				<span class="detail-identity">
 					<span class="detail-name">{name}</span>
-					{#if conn.provider === "owntracks" || conn.accountIdentifier}
-						<span class="detail-account">{conn.provider === "owntracks" ? conn.label : conn.accountIdentifier}</span>
+					{#if account}
+						<span class="detail-account">{account}</span>
 					{/if}
 				</span>
 				<ConnectionStatusCell {grammar} compact />
