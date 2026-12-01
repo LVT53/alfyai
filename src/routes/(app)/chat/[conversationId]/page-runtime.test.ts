@@ -43,10 +43,6 @@ const runtimeHarness = vi.hoisted(() => ({
 	streamInvocations: [] as Array<{
 		message: string;
 		callbacks: StreamCallbacks;
-		// "Answer now" (owner idea) — the reasoningDepth override and the
-		// per-invocation stop() spy, so integration tests can assert both
-		// "the current stream was interrupted" and "the retry carried the
-		// quick override" without reaching into module internals.
 		options?: StreamChatOptions;
 		handle?: {
 			streamId: string;
@@ -1099,115 +1095,30 @@ describe("chat page runtime integration", () => {
 		},
 	);
 
-	// Owner idea — "Answer now" clicks the ThinkingBlock header's quick-answer
-	// button while a turn is still reasoning: it must interrupt the CURRENT
-	// stream first (the same stop() the Stop button uses), wait for that to
-	// actually settle, and only then resend the same user message with
-	// reasoningDepth "quick" for that one turn — never touching the user's
-	// own depth toggle for later turns.
-	it('"Answer now" stops the current stream, then regenerates in quick mode', async () => {
-		renderPage();
-
+	it("keeps Stop available while the assistant is reasoning", async () => {
+		const { container } = renderPage();
 		await fireEvent.input(screen.getByTestId("message-input"), {
 			target: { value: "Explain the tradeoffs" },
 		});
 		await fireEvent.click(screen.getByRole("button", { name: "Send message" }));
 
-		expect(runtimeHarness.streamInvocations).toHaveLength(1);
-		const firstInvocation = runtimeHarness.streamInvocations[0];
-		// Live reasoning, no visible answer yet — the state the header's
-		// "Answer now" button is scoped to.
-		firstInvocation.callbacks.onThinking("Weighing a few different angles.");
+		const original = runtimeHarness.streamInvocations[0];
+		original.callbacks.onThinking("Weighing a few different angles.");
 
-		const answerNowButton = await screen.findByRole("button", {
-			name: "Answer now",
-		});
-		await fireEvent.click(answerNowButton);
-
-		// The current stream was interrupted the same way Stop would.
-		expect(firstInvocation.handle?.stop).toHaveBeenCalledTimes(1);
-
-		// Mirrors the real transport's abort handling (streaming.ts): once the
-		// aborted fetch's reader settles, onEnd fires with wasStopped: true.
-		firstInvocation.callbacks.onEnd("", { wasStopped: true });
-
-		await settleStoppedPageObservation();
-		const retryInvocation = runtimeHarness.streamInvocations.filter(
-			(call) => !call.options?.reconnectToStreamId,
-		)[1];
-		expect(retryInvocation.message).toBe("Explain the tradeoffs");
-		expect(retryInvocation.options?.reasoningDepth).toBe("quick");
-		expect(retryInvocation.options?.retryAssistantMessageId).toBe(
-			"canonical-stopped-a",
+		await waitFor(() =>
+			expect(container.querySelector(".thinking-block")).toBeInTheDocument(),
 		);
-		expect(retryInvocation.options?.retryUserMessageId).toBe("canonical-user");
-	});
-
-	// The streaming assistant message is keyed by a CLIENT placeholder id
-	// until the terminal frame arrives; a stopped turn is persisted server
-	// side and its terminal frame carries the real assistantMessageId, which
-	// finalizeStreamingMessageList swaps in. "Answer now" captured the
-	// placeholder id at click time, so the regenerate has to re-resolve the
-	// message after the stop settles or it silently finds nothing.
-	it('"Answer now" still regenerates when the stopped turn reports its server message id', async () => {
-		renderPage();
-
-		await fireEvent.input(screen.getByTestId("message-input"), {
-			target: { value: "Explain the tradeoffs" },
-		});
-		await fireEvent.click(screen.getByRole("button", { name: "Send message" }));
-
-		const firstInvocation = runtimeHarness.streamInvocations[0];
-		firstInvocation.callbacks.onThinking("Weighing a few different angles.");
-
-		await fireEvent.click(
-			await screen.findByRole("button", { name: "Answer now" }),
-		);
-		expect(firstInvocation.handle?.stop).toHaveBeenCalledTimes(1);
-
-		firstInvocation.callbacks.onEnd("", {
-			wasStopped: true,
-			assistantMessageId: "assistant-stopped-1",
-			userMessageId: "user-1",
-		});
-
-		await waitFor(() => {
-			expect(runtimeHarness.streamInvocations).toHaveLength(2);
-		});
-		const retryInvocation = runtimeHarness.streamInvocations[1];
-		expect(retryInvocation.message).toBe("Explain the tradeoffs");
-		expect(retryInvocation.options?.reasoningDepth).toBe("quick");
-		expect(retryInvocation.options?.retryAssistantMessageId).toBe(
-			"assistant-stopped-1",
-		);
-		expect(retryInvocation.options?.retryUserMessageId).toBe("user-1");
-	});
-
-	it('a second "Answer now" click while the stop is in flight does not double-send', async () => {
-		renderPage();
-
-		await fireEvent.input(screen.getByTestId("message-input"), {
-			target: { value: "Explain the tradeoffs" },
-		});
-		await fireEvent.click(screen.getByRole("button", { name: "Send message" }));
-
-		const firstInvocation = runtimeHarness.streamInvocations[0];
-		firstInvocation.callbacks.onThinking("Weighing a few different angles.");
-
-		const answerNowButton = await screen.findByRole("button", {
-			name: "Answer now",
-		});
-		await fireEvent.click(answerNowButton);
-		await fireEvent.click(answerNowButton);
-
-		firstInvocation.callbacks.onEnd("", { wasStopped: true });
-
-		await settleStoppedPageObservation();
+		const stop = screen.getByRole("button", { name: "Stop" });
+		expect(
+			screen.queryByRole("button", { name: "Answer now" }),
+		).not.toBeInTheDocument();
+		await fireEvent.click(stop);
+		expect(original.handle?.stop).toHaveBeenCalledOnce();
 		expect(
 			runtimeHarness.streamInvocations.filter(
 				(call) => !call.options?.reconnectToStreamId,
 			),
-		).toHaveLength(2);
+		).toHaveLength(1);
 	});
 
 	// Reviewer report — `/new` fired mid-turn navigated away with the stream
@@ -1480,7 +1391,7 @@ describe("chat page runtime integration", () => {
 			expect(composer).toHaveValue("a thought for later");
 		});
 
-		it("aims a failed regenerate's Retry at the reply it was regenerating", async () => {
+		it("can regenerate a saved Quick reply and retry the same turn after failure", async () => {
 			renderPage(
 				pageData({
 					messages: [
@@ -1495,11 +1406,20 @@ describe("chat page runtime integration", () => {
 							id: "assistant-2",
 							role: "assistant" as const,
 							content: "Tomorrow is busy.",
+							depthMetadata: {
+								requested: "quick",
+								appliedProfile: "off",
+								fallback: false,
+							},
 							timestamp: 4,
 						},
 					],
 				}),
 			);
+			expect(await screen.findByText("Tomorrow is busy.")).toBeInTheDocument();
+			expect(
+				screen.getByText("Quick", { selector: ".audit-value span" }),
+			).toBeInTheDocument();
 			await fireEvent.click(
 				screen.getAllByRole("button", { name: "Regenerate response" })[1],
 			);

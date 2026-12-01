@@ -59,7 +59,6 @@ const markdownLoaderMock = vi.hoisted(() => ({
 const atlasKickoffText = "";
 
 const analyticsMock = vi.hoisted(() => ({
-	recordAnswerNowClicked: vi.fn(),
 	recordFollowUpClicked: vi.fn(),
 }));
 
@@ -116,7 +115,6 @@ vi.mock("$lib/utils/markdown-loader", () => ({
 describe("MessageBubble", () => {
 	beforeEach(() => {
 		markdownLoaderMock.renderMarkdown.mockClear();
-		analyticsMock.recordAnswerNowClicked.mockClear();
 		analyticsMock.recordFollowUpClicked.mockClear();
 		clearToasts();
 		Object.defineProperty(window, "matchMedia", {
@@ -3897,108 +3895,6 @@ describe("MessageBubble", () => {
 		});
 	});
 
-	describe("Answer now", () => {
-		const streamingAssistantMessage: ChatMessage = {
-			id: "assistant-answer-now",
-			renderKey: "assistant-answer-now",
-			role: "assistant",
-			content: "",
-			timestamp: Date.now(),
-			isStreaming: true,
-			isThinkingStreaming: true,
-			thinking: "Reasoning about the request.",
-		};
-
-		it("clicking it calls onRegenerate with a quick reasoningDepthOverride for this message", async () => {
-			const onRegenerate = vi.fn();
-			render(MessageBubble, {
-				message: streamingAssistantMessage,
-				onRegenerate,
-			});
-
-			await fireEvent.click(
-				screen.getByRole("button", { name: chatDict.en["chat.answerNow"] }),
-			);
-
-			expect(onRegenerate).toHaveBeenCalledWith({
-				messageId: "assistant-answer-now",
-				reasoningDepthOverride: "quick",
-			});
-		});
-
-		it("reports the click to activity analytics", async () => {
-			render(MessageBubble, {
-				message: streamingAssistantMessage,
-				conversationId: "conv-1",
-				onRegenerate: vi.fn(),
-			});
-
-			await fireEvent.click(
-				screen.getByRole("button", { name: chatDict.en["chat.answerNow"] }),
-			);
-
-			expect(analyticsMock.recordAnswerNowClicked).toHaveBeenCalledWith(
-				"conv-1",
-				"assistant-answer-now",
-			);
-		});
-
-		it("is not shown when the caller has no onRegenerate handler", () => {
-			render(MessageBubble, { message: streamingAssistantMessage });
-
-			expect(
-				screen.queryByRole("button", { name: chatDict.en["chat.answerNow"] }),
-			).not.toBeInTheDocument();
-		});
-
-		it("is not shown in a read-only conversation", () => {
-			render(MessageBubble, {
-				message: streamingAssistantMessage,
-				onRegenerate: vi.fn(),
-				readOnly: true,
-			});
-
-			expect(
-				screen.queryByRole("button", { name: chatDict.en["chat.answerNow"] }),
-			).not.toBeInTheDocument();
-		});
-
-		it("disappears once the visible answer has started streaming", async () => {
-			const { rerender } = render(MessageBubble, {
-				message: streamingAssistantMessage,
-				onRegenerate: vi.fn(),
-			});
-
-			expect(
-				screen.getByRole("button", { name: chatDict.en["chat.answerNow"] }),
-			).toBeInTheDocument();
-
-			await rerender({
-				message: { ...streamingAssistantMessage, content: "The answer so far" },
-				onRegenerate: vi.fn(),
-			});
-
-			expect(
-				screen.queryByRole("button", { name: chatDict.en["chat.answerNow"] }),
-			).not.toBeInTheDocument();
-		});
-
-		it("is not shown once the message has finished generating", () => {
-			const message: ChatMessage = {
-				...streamingAssistantMessage,
-				isStreaming: false,
-				isThinkingStreaming: false,
-				content: "The final answer.",
-			};
-
-			render(MessageBubble, { message, onRegenerate: vi.fn() });
-
-			expect(
-				screen.queryByRole("button", { name: chatDict.en["chat.answerNow"] }),
-			).not.toBeInTheDocument();
-		});
-	});
-
 	// Chips redesign (owner-approved boards, 2026-09-15) — the provenance
 	// line. Nothing in the stream used to record what the user had turned on
 	// for a turn: the composer's chips were destroyed on send. Owner's rule:
@@ -5386,7 +5282,7 @@ describe("MessageBubble", () => {
 			expect(screen.getByTestId("message-provenance")).toBeInTheDocument();
 		});
 
-		it("draws no depth chip and no Answer now on a continuation", async () => {
+		it("draws no depth chip on a continuation", async () => {
 			const message = segment({
 				id: "assistant-seg-2",
 				renderKey: "assistant-seg-2",
@@ -5408,22 +5304,16 @@ describe("MessageBubble", () => {
 			});
 
 			expect(screen.queryByTestId("reasoning-depth-indicator")).toBeNull();
-			expect(
-				screen.queryByRole("button", { name: chatDict.en["chat.answerNow"] }),
-			).toBeNull();
 			// It follows the segment above it: no gap of its own at the top.
 			expect(rootOf().classList.contains("pt-0")).toBe(true);
-			// Its thinking is still shown: only the chip and the button are the reply's.
+			// The continuation still shows its thinking.
 			expect(container.querySelector(".thinking-block")).not.toBeNull();
 
-			// The reply's first segment has all three.
+			// The reply's first segment shows the chip.
 			await rerender({ replyPlace: place() });
 			expect(screen.getByTestId("reasoning-depth-indicator")).toHaveTextContent(
 				"Max reasoning depth",
 			);
-			expect(
-				screen.getByRole("button", { name: chatDict.en["chat.answerNow"] }),
-			).toBeInTheDocument();
 			expect(rootOf().classList.contains("pt-0")).toBe(false);
 
 			// And a message that is in no reply's place at all is a plain message.

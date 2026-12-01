@@ -126,14 +126,6 @@ export type MessageEditPayload = {
 
 export type MessageRegeneratePayload = {
 	messageId: string;
-	// "Answer now" (ADR — reasoning-depth quick-answer escape hatch) — set only
-	// by the ThinkingBlock header's "Answer now" button, wired through
-	// MessageBubble's existing onRegenerate prop (no new prop needed — see
-	// MessageBubble.svelte). When present, the regenerated turn is sent with
-	// this reasoning depth for THIS turn only; the user's own toggle setting
-	// (adapters.getReasoningDepth()) is never mutated. Absent for every other
-	// regenerate path (the toolbar button), which keeps the user's own depth.
-	reasoningDepthOverride?: ReasoningDepth;
 };
 
 export type DraftChangePayload = {

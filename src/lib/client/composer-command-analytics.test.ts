@@ -2,7 +2,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { ACTIVITY_EVENT_NAME_MAX_LENGTH } from "$lib/server/services/activity-events";
 import {
-	recordAnswerNowClicked,
 	recordComposerCommandUsed,
 	recordFollowUpClicked,
 } from "./composer-command-analytics";
@@ -60,17 +59,5 @@ describe("client activity analytics", () => {
 		expect(lastBody(fetchImpl).name).toHaveLength(
 			ACTIVITY_EVENT_NAME_MAX_LENGTH,
 		);
-	});
-
-	it("posts an answer-now click", () => {
-		const fetchImpl = fetchSpy();
-		recordAnswerNowClicked("conv-1", "m1", fetchImpl);
-
-		expect(lastBody(fetchImpl)).toEqual({
-			kind: "answer_now",
-			name: "answer_now",
-			conversationId: "conv-1",
-			messageId: "m1",
-		});
 	});
 });

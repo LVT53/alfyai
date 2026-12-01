@@ -54,10 +54,9 @@ Add work under [Unreleased] as it lands and rename that heading on release.
 - Editing a message while AlfyAI is being updated now says so ("Send this edit
   again when it's done") instead of saying another reply is running, and it does
   so during the restart too, when it used to say the check had failed.
-- A regenerate, "Answer now" or Retry pressed while AlfyAI is being updated now
-  waits like a new message, instead of starting a reply the restart then cuts,
-  and Stop brings the reply you had back. A deep research (Atlas) request that
-  meets the restart waits and is sent again by itself, and starts once.
+- If you press Regenerate or Retry during an update, the request waits for the
+  update to finish. Stop brings back the reply you had. A deep research (Atlas)
+  request made during the update starts once the update finishes.
 - A phone that loses its signal, and a tab that is a deploy behind, are no longer
   taken for an update: they get the error they always got. A reply cut off while
   the server was only getting ready to restart, or just after a new version went
@@ -202,6 +201,7 @@ Add work under [Unreleased] as it lands and rename that heading on release.
 
 ### Removed
 
+- The "Answer now" button has been removed from the live reasoning panel.
 - The incognito switch in the composer's "+" menu and in the mask's card. A
   chat can no longer be taken out of incognito, or put into it once it has
   started — start a new chat to be remembered again. The API refuses both

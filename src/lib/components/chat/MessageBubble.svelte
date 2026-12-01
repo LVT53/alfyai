@@ -8,10 +8,7 @@ import {
 	sanitizeNormalChatAnswer,
 } from "$lib/shared/normal-chat-output";
 import { get } from "svelte/store";
-import {
-	recordAnswerNowClicked,
-	recordFollowUpClicked,
-} from "$lib/client/composer-command-analytics";
+import { recordFollowUpClicked } from "$lib/client/composer-command-analytics";
 import { requestComposerQuote } from "$lib/stores/composer-quote";
 import { isDark } from "$lib/stores/theme";
 import { showToast } from "$lib/stores/toast";
@@ -113,7 +110,6 @@ import {
 	Pencil,
 	RefreshCw,
 } from "@lucide/svelte";
-import type { ReasoningDepth } from "$lib/reasoning-depth-types";
 
 // One shared empty list, so "no segments" is the same value on every render.
 const NO_SEGMENTS: ThinkingSegment[] = [];
@@ -182,15 +178,7 @@ let {
 	modelIcons?: Record<string, string | null | undefined>;
 	readOnly?: boolean;
 	trackImageLoads?: boolean;
-	onRegenerate?:
-		| ((payload: {
-				messageId: string;
-				// "Answer now" (ThinkingBlock's header button) sets this to "quick"
-				// for a single regeneration; every other regenerate call site
-				// (the toolbar button) omits it and keeps the user's own depth.
-				reasoningDepthOverride?: ReasoningDepth;
-		  }) => void)
-		| undefined;
+	onRegenerate?: ((payload: { messageId: string }) => void) | undefined;
 	onSendFollowUp?: ((payload: { text: string }) => void) | undefined;
 	// Editing happens in the composer, not here: the pencil only asks the page
 	// to start it, and `beingEdited` dims this message while the composer holds
@@ -270,8 +258,8 @@ let {
 	/**
 	 * Where this row sits in its reply (`placeReplySegments`): a reply that paused to
 	 * ask is several rows drawn as one. A segment the reply goes on from has no
-	 * buttons, chips or provenance line; one that carries on has no depth chip, no
-	 * "Answer now" and no gap above it; the reply's last row copies every segment.
+	 * buttons, chips or provenance line; one that carries on has no depth chip or
+	 * gap above it. The reply's last row copies every segment.
 	 * Absent: a row of its own, as every message was before questions.
 	 */
 	replyPlace?: ReplyPlace | undefined;
@@ -1267,17 +1255,6 @@ function toggleForkDetails() {
 	showForkDetails = !showForkDetails;
 }
 
-// "Answer now" (ThinkingBlock header button) — reuses the exact same
-// stop + regenerate machinery the toolbar's Regenerate button already
-// triggers via onRegenerate, just with `reasoningDepthOverride: "quick"` set
-// so the page-level handler knows to interrupt the current stream first (see
-// handleRegenerate in +page.svelte). No separate onAnswerNow prop needed on
-// this component.
-function handleAnswerNow() {
-	recordAnswerNowClicked(conversationId, message.id);
-	onRegenerate?.({ messageId: message.id, reasoningDepthOverride: "quick" });
-}
-
 // Owner idea (variant A) — up to two follow-up chips, shown only on the
 // LATEST assistant message (mirrors the copy-action-row's own isLast-
 // agnostic icon buttons, but gated further: older messages never show
@@ -1355,7 +1332,6 @@ function sendFollowUp(question: string) {
 			liveThoughtStepEntity={liveThoughtStepActivity?.label}
 			liveThoughtStepSummary={liveThoughtStepActivity?.summary}
 			thoughtSteps={message.thoughtSteps}
-			onAnswerNow={onRegenerate && !readOnly && !continuesAbove ? handleAnswerNow : undefined}
 			fileProductionJobs={hasFileProductionCards ? dedupedFileProductionJobs : []}
 			{onOpenDocument}
 			{onRetryFileProductionJob}

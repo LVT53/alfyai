@@ -1,4 +1,3 @@
-import type { RetryOrigin } from "$lib/chat-turn-origin";
 import { submitAtlasTurn } from "$lib/client/api/atlas";
 import type { ServerHealth } from "$lib/client/api/health";
 import {
@@ -438,10 +437,6 @@ type SendRuntimeOptions = {
 	// record wins, including when the recorded skill no longer resolves and the
 	// server regenerates without it.
 	retryUserIntent?: MessageUserIntent;
-	// Which regenerate this is when retryAssistantMessageId is set: the plain
-	// Regenerate button (the default) or "Answer now". See
-	// $lib/chat-turn-origin.ts. retry() below sends "error_retry" itself.
-	retryOrigin?: Exclude<RetryOrigin, "error_retry">;
 	confirmForkedSourceHistoryMutation?: boolean;
 	onForkedSourceHistoryConfirmationRequired?: () => void;
 };
@@ -1669,9 +1664,7 @@ export function createNormalChatClientTurnRuntime(
 				options.confirmForkedSourceHistoryMutation,
 			isEditResend: payload.isEditResend === true,
 			editSourceMessageId: payload.editSourceMessageId,
-			retryOrigin: options.retryAssistantMessageId
-				? (options.retryOrigin ?? "regenerate")
-				: undefined,
+			retryOrigin: options.retryAssistantMessageId ? "regenerate" : undefined,
 			// What the person chose for the turn (a skill, a forced web search): the
 			// server reads it off the reply it replaces, and says it from here only
 			// when that reply is already gone.
@@ -3846,12 +3839,8 @@ export function createNormalChatClientTurnRuntime(
 			cutReplyQuestion ||
 			(updateWait && !updateWait.detached)
 		) {
-			if (request.purpose === "regenerate") {
-				const params =
-					pendingObservation ?? cutReplyQuestion?.params ?? activeStreamParams;
-				if (!params || request.messageId !== params.placeholderId)
-					return Promise.resolve({ status: "unavailable" });
-			}
+			if (request.purpose === "regenerate")
+				return Promise.resolve({ status: "unavailable" });
 			stop();
 		}
 		const epoch = turnEpoch;

@@ -582,33 +582,6 @@ describe("Normal Chat Client Turn Runtime", () => {
 		expect(streamInvocations[0].options?.retryOrigin).toBeUndefined();
 	});
 
-	it("marks an Answer-now regenerate so the server does not count it as a regenerate", async () => {
-		const { adapters, streamInvocations } = makeAdapters();
-		const runtime = createNormalChatClientTurnRuntime(adapters);
-
-		await runtime.send(
-			{
-				message: "Review this plan",
-				attachmentIds: [],
-				attachments: [],
-				pendingAttachments: [],
-				reasoningDepth: "quick",
-			},
-			{
-				skipUserMessage: true,
-				skipPersistUserMessage: true,
-				retryAssistantMessageId: "assistant-1",
-				retryUserMessageId: "user-1",
-				retryOrigin: "answer_now",
-			},
-		);
-
-		expect(streamInvocations[0].options).toMatchObject({
-			retryAssistantMessageId: "assistant-1",
-			retryOrigin: "answer_now",
-		});
-	});
-
 	it("clears sending before receipt-only completion metadata starts eventual hydration", () => {
 		const { adapters, streamInvocations } = makeAdapters();
 		const runtime = createNormalChatClientTurnRuntime(adapters);
@@ -2246,7 +2219,6 @@ describe("Normal Chat Client Turn Runtime", () => {
 					skipPersistUserMessage: true,
 					retryAssistantMessageId: "assistant-2",
 					retryUserMessageId: "user-2",
-					retryOrigin: "answer_now",
 				},
 			);
 			streamInvocations[0].callbacks.onError(new Error("Network failed"));
@@ -2264,8 +2236,6 @@ describe("Normal Chat Client Turn Runtime", () => {
 				retryAssistantMessageId: "assistant-2",
 				retryUserMessageId: "user-2",
 				retryUserMessage: "Second question",
-				// The Retry button is a verdict on the failure, not on the answer,
-				// whichever button started the regenerate.
 				retryOrigin: "error_retry",
 				reasoningDepth: "quick",
 				attachmentIds: ["photo-1"],
@@ -5964,7 +5934,7 @@ describe("Normal Chat Client Turn Runtime", () => {
 			expect(sentenceShown(adapters)).toEqual([]);
 		});
 
-		// A regenerate, "Answer now" and a Retry go through the retry route, which turns
+		// A regenerate and a Retry go through the retry route, which turns
 		// a draining server's request away as the stream route does.
 		it("waits for a regenerate the same way and asks for the same reply again, once the server is up", async () => {
 			const { adapters, streamInvocations, messages, server } =

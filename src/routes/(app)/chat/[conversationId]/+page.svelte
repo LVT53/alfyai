@@ -4794,9 +4794,6 @@ async function handleSend(
 	// onto the optimistic placeholder so its provenance chip does not blink off
 	// and back on. See SendRuntimeOptions.retryUserIntent.
 	retryUserIntent?: MessageUserIntent,
-	// Regenerate only — "answer_now" when "Answer now" drives it, so the server
-	// does not count it as a regenerate. See SendRuntimeOptions.retryOrigin.
-	retryOrigin?: "regenerate" | "answer_now",
 ) {
 	const text = payload.message;
 	const modelIdForTurn = payload.modelId ?? $selectedModel;
@@ -4818,7 +4815,6 @@ async function handleSend(
 		retryAssistantMessageId,
 		retryUserMessageId,
 		retryUserIntent,
-		retryOrigin,
 		confirmForkedSourceHistoryMutation,
 		onForkedSourceHistoryConfirmationRequired,
 	});
@@ -4845,11 +4841,11 @@ async function handleRegenerate(
 		isConversationReadOnlyForChat ||
 		isEditResendPending ||
 		editingMessage ||
-		questionOpen
+		questionOpen ||
+		isSending
 	) {
 		return;
 	}
-	if (isSending && !payload.reasoningDepthOverride) return;
 	// Every regenerate crosses the identity seam, including toolbar after Stop.
 	const action = await normalChatRuntime.settleStoppedAction({
 		purpose: "regenerate",
@@ -4876,16 +4872,10 @@ async function handleRegenerate(
 			questionOpen
 		)
 			return;
-		const { messageId, reasoningDepthOverride } = payload;
+		const { messageId } = payload;
 		const msgs = $messages;
-		// A still-streaming assistant message is keyed by the CLIENT placeholder
-		// id the runtime minted for it; a stopped turn is persisted server-side
-		// and its terminal frame carries the real assistantMessageId, which
-		// finalizeStreamingMessageList swaps in (keeping `renderKey` pinned to
-		// the placeholder id). "Answer now" captures the id at click time, so by
-		// the time the stop above has settled, `messageId` may only match the
-		// finalized message's renderKey — match either, or the whole action
-		// silently no-ops.
+		// Stop may have replaced the clicked row's placeholder ID while keeping
+		// its render key. The permit verifies the authoritative message ID.
 		const pressedIdx = msgs.findIndex(
 			(m) => m.id === messageId || m.renderKey === messageId,
 		);
@@ -4963,10 +4953,6 @@ async function handleRegenerate(
 				attachmentIds: regenAttachmentIds,
 				attachments: regenAttachments,
 				pendingAttachments: [],
-				// "Answer now" — this turn only; the user's own reasoning-depth
-				// toggle (adapters.getReasoningDepth()) is never touched. Undefined
-				// for every other regenerate path, which keeps the user's depth.
-				reasoningDepth: reasoningDepthOverride,
 			},
 			true,
 			true,
@@ -4984,9 +4970,6 @@ async function handleRegenerate(
 				}
 			},
 			assistantUserIntent,
-			// Only "Answer now" sets reasoningDepthOverride (see the isSending
-			// guard above); it is already recorded as its own answer_now event.
-			reasoningDepthOverride ? "answer_now" : "regenerate",
 		);
 	} finally {
 		action.release();

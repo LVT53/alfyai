@@ -1,7 +1,6 @@
 // Analytics overhaul (backend half) — fire-and-forget client reporting of
-// the three activity_events kinds the browser observes directly (a slash
-// command chosen in the composer, a follow-up chip clicked, "Answer now"
-// clicked). Never throws and never awaited by callers: telemetry can't fail
+// the two activity_events kinds the browser observes directly: composer
+// command selections and follow-up chip clicks. Telemetry can't fail
 // or slow down the action it's reporting. Tool calls and skill use are
 // recorded server-side instead (see $lib/server/services/activity-events.ts).
 import type { FetchLike } from "./api/http";
@@ -13,7 +12,7 @@ import type { FetchLike } from "./api/http";
 // question would otherwise be silently dropped instead of recorded.
 const ACTIVITY_EVENT_NAME_MAX_LENGTH = 64;
 
-type ActivityClientKind = "composer_command" | "follow_up_click" | "answer_now";
+type ActivityClientKind = "composer_command" | "follow_up_click";
 
 function postActivityEvent(params: {
 	kind: ActivityClientKind;
@@ -73,24 +72,6 @@ export function recordFollowUpClicked(
 	postActivityEvent({
 		kind: "follow_up_click",
 		name: followUpLabel,
-		conversationId,
-		messageId,
-		fetchImpl,
-	});
-}
-
-/**
- * Report that "Answer now" was clicked to interrupt an in-progress
- * reasoning turn.
- */
-export function recordAnswerNowClicked(
-	conversationId: string | null | undefined,
-	messageId?: string | null,
-	fetchImpl?: FetchLike,
-): void {
-	postActivityEvent({
-		kind: "answer_now",
-		name: "answer_now",
 		conversationId,
 		messageId,
 		fetchImpl,

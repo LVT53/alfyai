@@ -22,7 +22,6 @@ const chatDict = {
 		"attachmentOutline.sectionsLabel": "{count} sections",
 		"chat.allFilesTooLarge":
 			"All files exceed the {max}MB maximum upload size.",
-		"chat.answerNow": "Answer now",
 		// "Open as document" (Feature 2 · Artifacts, Slice 1): the message-row
 		// action, and its own narrow prefix in AUDITED_PREFIXES — `chat.` as a
 		// whole carries pre-existing drift, so `chat.artifacts.` is what makes
@@ -1392,7 +1391,6 @@ const chatDict = {
 		"attachmentOutline.sectionsLabel": "{count} szakasz",
 		"chat.allFilesTooLarge":
 			"Minden fájl meghaladja a {max} MB-os maximális feltöltési méretet.",
-		"chat.answerNow": "Válasz most",
 		"chat.artifacts.keepAsDocument": "Megnyitás dokumentumként",
 		"chat.artifacts.keepAsDocumentBusy": "Megnyitás…",
 		"chat.artifacts.keepAsDocumentError":
