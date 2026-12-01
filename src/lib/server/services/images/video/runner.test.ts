@@ -1266,6 +1266,71 @@ describe("the container's tags", () => {
 	});
 });
 
+describe("H3 prewarming", () => {
+	it.each(["none", "queued", "claimed"] as const)(
+		"checks for a waiting H3 take (%s) during finishing",
+		async (waiting) => {
+			const ltx = await startLtx({
+				stepDelayMs: 100,
+				progressPlan: [
+					{ value: 1, max: 121, node: "30" },
+					{ value: 1, max: 121, node: "33" },
+					{ value: 2, max: 121, node: "33" },
+				],
+			});
+			if (waiting !== "none") {
+				const cardId = "h3-waiting";
+				fixture.seedCard({ id: cardId, userId, conversationId });
+				const { enqueueTake } = await import("../image-job");
+				const { takeId } = await enqueueTake({
+					userId,
+					conversationId,
+					cardId,
+					toolCallId: null,
+					origin: "turn",
+					retryOf: null,
+					seed: 1,
+					heldUntil: null,
+					request: {
+						v: 1,
+						model: "h3",
+						mode: "generate",
+						prompt: "a quiet room",
+						inputs: [],
+						baseFromUpload: false,
+						canvas: { width: 256, height: 192 },
+						transparent: false,
+						avoidSeeds: [],
+						anchor: null,
+						marks: null,
+						title: "A quiet room",
+						summary: null,
+					},
+				});
+				if (waiting === "claimed") {
+					const { db } = await import("$lib/server/db");
+					const { imageJobs } = await import("$lib/server/db/schema");
+					db.update(imageJobs)
+						.set({
+							status: "running",
+							phase: "submitted",
+							phaseAt: Date.now() + 60_000,
+						})
+						.where(eq(imageJobs.id, takeId))
+						.run();
+				}
+			}
+			const takeId = await queueTake();
+			await drainVideoTakes();
+			expect((await readTake(takeId)).status).toBe("succeeded");
+			const warm = ltx.requests.filter(({ path }) =>
+				path.endsWith("/prewarm-h3"),
+			);
+			expect(warm).toHaveLength(waiting === "none" ? 0 : 1);
+		},
+	);
+});
+
 describe("the estimate", () => {
 	it("starts when ComfyUI starts the prompt, from the plan of a cold take", async () => {
 		await startLtx({ startDelayMs: 500, stepDelayMs: 20, steps: 4 });

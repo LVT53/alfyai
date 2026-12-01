@@ -335,10 +335,17 @@ export function createComfyUiClient(options: {
 			}
 			if (message.type === "execution_start") emitStarted();
 			else if (message.type === "progress") {
-				const { value, max } = message.data;
+				const { value, max, node } = message.data;
 				if (typeof value === "number" && typeof max === "number") {
 					emitStarted();
-					onEvent({ type: "progress", value, max });
+					onEvent({
+						type: "progress",
+						value,
+						max,
+						...(wanted === "videos" && typeof node === "string"
+							? { node }
+							: {}),
+					});
 				}
 			} else if (
 				message.type === "execution_error" ||
@@ -575,6 +582,13 @@ export function createComfyUiClient(options: {
 			} catch {
 				return false;
 			}
+		},
+		async prewarmH3(promptId, signal) {
+			await request(
+				`/alfyai/ltx/${encodeURIComponent(promptId)}/prewarm-h3`,
+				{ method: "POST" },
+				signal,
+			);
 		},
 		async queueSize() {
 			const queue = await readQueue();

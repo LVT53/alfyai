@@ -47,6 +47,13 @@ with H.264 NVENC and native AAC audio. AlfyAI detects the node through
 `/object_info/AlfyLtxFinish` and uses the corresponding ETA. Other ComfyUI
 servers keep the stock graph.
 
+When the first TensorRT frames report progress and an H3 Image take is
+waiting, the app requests one low-priority file-cache prewarm for that LTX
+prompt. The GPU node accepts the request locally only while the prompt is
+finishing. It reads the pinned H3 Image checkpoints from the sibling H3
+installation and preserves a 40 GiB host RAM reserve. The read stops when
+finishing ends or after nine seconds. No H3 model is loaded onto the GPU.
+
 Keep the TensorRT runtime and engine under `/home/alfyws/opt/alfy-ltx-finish/`.
 The engine was built on the RTX PRO 5000 with TensorRT CUDA 13 10.14.1.48
 (Linux Python bindings 10.14.1.48.post1). It uses the installed
@@ -62,6 +69,7 @@ Install `alfy_ltx_finish.py` in the LTX checkout's `custom_nodes/` directory
 and `alfy-ltx-finish.conf` in `/etc/systemd/system/comfyui-ltx.service.d/`.
 Validate that all ComfyUI queues are empty before restarting only
 `comfyui-ltx.service`. Check the optional node endpoint and run one stock and
-one alternate synthetic render. To roll back, remove the drop-in and restart
+one alternate synthetic render. To roll back a node update, restore the previous
+node file and restart the idle LTX service. To disable the node, remove the drop-in and restart
 the idle LTX service. The app detects the missing node and selects the stock
 finishing graph and ETA on subsequent jobs.

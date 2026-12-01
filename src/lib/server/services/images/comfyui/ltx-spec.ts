@@ -29,6 +29,7 @@ export const LTX_TEXT_ENCODER_ALT =
 	"gemma4-12b-uncensored-heretic-ltx2.5-comfy-int8-convrot.safetensors";
 /** Optional finishing node advertised by the LTX ComfyUI service. */
 export const LTX_FINISH_NODE = "AlfyLtxFinish";
+export const LTX_FINISH_NODE_ID = "33";
 /**
  * The second variant's transformer: a 2.5 merge quantized locally to nvfp4
  * with Comfy-Org's comfy-quants, `configs/ltx2_nvfp4.yaml` (17,579,788,296

@@ -48,7 +48,12 @@ const ACCELERATED_SECONDS = {
 export function videoPlan(
 	durationSeconds: VideoDurationSeconds,
 	warm: boolean,
-	options: { accelerated?: boolean; filtered?: boolean; pixels?: number } = {},
+	options: {
+		accelerated?: boolean;
+		filtered?: boolean;
+		pixels?: number;
+		alternate?: boolean;
+	} = {},
 ): EtaPlan {
 	const check =
 		options.filtered === false
@@ -58,10 +63,18 @@ export function videoPlan(
 	if (options.accelerated) {
 		const timing = ACCELERATED_SECONDS[durationSeconds];
 		const scale = (options.pixels ?? timing.pixels) / timing.pixels;
+		// A cold 1280-square alternate take took 136.9 s through ComfyUI.
+		// Its measured second pass was 45.9 s, above the area-scaled 35.4 s.
+		const second =
+			options.alternate &&
+			durationSeconds === 10 &&
+			options.pixels === 1280 ** 2
+				? 46
+				: timing.second * scale;
 		return [
 			{ kind: "load", seconds: load },
 			{ kind: "sample", seconds: timing.first * scale },
-			{ kind: "sample", seconds: timing.second * scale },
+			{ kind: "sample", seconds: second },
 			{ kind: "render-finish", seconds: timing.renderFinish * scale },
 			{ kind: "finish", seconds: check + STORE_SECONDS },
 		];

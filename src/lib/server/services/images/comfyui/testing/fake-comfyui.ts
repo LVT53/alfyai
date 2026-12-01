@@ -60,7 +60,7 @@ export type FakeComfyUiOptions = {
 	 * apart) instead of the default `steps` count. A smaller `max` part-way
 	 * through is a node/pass reset, which the ETA must survive.
 	 */
-	progressPlan?: Array<{ value: number; max: number }>;
+	progressPlan?: Array<{ value: number; max: number; node?: string }>;
 	/**
 	 * Prompts after the first N render their steps and then never finish, so a
 	 * test can read the state of a take that is mid-render. `releaseHanging()`
@@ -309,7 +309,7 @@ export async function createFakeComfyUi(
 					if (!alive()) break;
 					send(prompt.clientId, "progress", {
 						prompt_id: prompt.id,
-						node: "3",
+						node: event.node ?? "3",
 						value: event.value,
 						max: event.max,
 					});
@@ -537,6 +537,12 @@ export async function createFakeComfyUi(
 					current.aborted = true;
 				}
 				return reply(res, 200, {});
+			}
+			if (
+				method === "POST" &&
+				/^\/alfyai\/ltx\/[^/]+\/prewarm-h3$/.test(path)
+			) {
+				return reply(res, 204, {});
 			}
 			if (method === "POST" && path === "/free") {
 				// Held like the other requests a spec may need parked: the

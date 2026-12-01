@@ -26,11 +26,12 @@ import type { JobFailure, JobRunContext } from "$lib/server/services/jobs";
 import { VERSION_SUMMARY } from "$lib/shared/artifacts/version-summaries";
 import { serializeVideoVersionBody } from "$lib/shared/artifacts/video-body";
 import {
+	type ComfyEvent,
 	type ComfyImageRef,
 	type ComfyUiClient,
 	ComfyUiError,
 } from "../comfyui/client";
-import { LTX_FINISH_NODE } from "../comfyui/ltx-spec";
+import { LTX_FINISH_NODE, LTX_FINISH_NODE_ID } from "../comfyui/ltx-spec";
 import { buildLtxVideoGraph } from "../comfyui/ltx-templates";
 import {
 	attachImageFilesToArtifact,
@@ -40,6 +41,7 @@ import {
 import {
 	engineLooksWarm,
 	freeOtherPictureModels,
+	hasH3TakeWaiting,
 	scheduleIdleFree,
 	waitForOtherEnginesIdle,
 } from "../idle-free";
@@ -318,12 +320,8 @@ async function followPrompt(
 	let rendering = false;
 	let lastWriteAt = 0;
 
-	const onEvent = (event: {
-		type: "queued" | "started" | "progress" | "done";
-		ahead?: number;
-		value?: number;
-		max?: number;
-	}) => {
+	let checkedPrewarm = false;
+	const onEvent = (event: ComfyEvent) => {
 		if (event.type === "queued") {
 			queue(() =>
 				ctx.write((tx) => {
@@ -348,9 +346,14 @@ async function followPrompt(
 			}
 			// Only the two denoising passes update the sampler rate.
 			// Frame-based progress during upscale must not count as another pass.
-			const value = event.value ?? 0;
-			const max = event.max ?? 0;
-			if (max > 8) return;
+			const { value, max, node } = event;
+			if (max > 8) {
+				if (!checkedPrewarm && value <= 2 && node === LTX_FINISH_NODE_ID) {
+					checkedPrewarm = true;
+					void prewarmNextH3Take(client, promptId, ctx.signal);
+				}
+				return;
+			}
 			const etaAt = eta.progress({ value, max }, now);
 			// A node that just finished is worth a write even inside the throttle:
 			// it is where a pass ends (and the second pass begins).
@@ -382,6 +385,25 @@ async function followPrompt(
 		});
 	} finally {
 		await chain;
+	}
+}
+
+async function prewarmNextH3Take(
+	client: ComfyUiClient,
+	promptId: string,
+	signal: AbortSignal,
+) {
+	try {
+		if (
+			client.prewarmH3 &&
+			!signal.aborted &&
+			(await hasH3TakeWaiting()) &&
+			!signal.aborted
+		) {
+			await client.prewarmH3(promptId, signal);
+		}
+	} catch {
+		// Prewarming is optional. The next image can always load its own files.
 	}
 }
 
@@ -583,7 +605,12 @@ async function renderTake(
 	// Each first-pass dimension is halved and floored to a 32-pixel grid.
 	const pixels =
 		Math.floor(size.width / 64) * Math.floor(size.height / 64) * 4096;
-	const timing = { accelerated, filtered, pixels };
+	const timing = {
+		accelerated,
+		filtered,
+		pixels,
+		alternate: request.explicitVariant,
+	};
 	let eta = createTakeEta(videoPlan(request.durationSeconds, warm, timing));
 	let imageName: string | null = null;
 	if (still) {

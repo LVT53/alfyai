@@ -18,7 +18,7 @@ export type ComfyGraph = Record<
 export type ComfyEvent =
 	| { type: "queued"; ahead: number }
 	| { type: "started" }
-	| { type: "progress"; value: number; max: number }
+	| { type: "progress"; value: number; max: number; node?: string }
 	| { type: "done"; images: ComfyImageRef[]; videos: ComfyImageRef[] };
 
 export type ComfyUiErrorCode =
@@ -93,6 +93,7 @@ export interface ComfyUiClient {
 	): Promise<ComfyCancelResult>;
 	queueSize(): Promise<number>;
 	supportsNode?(node: string, signal?: AbortSignal): Promise<boolean>;
+	prewarmH3?(promptId: string, signal: AbortSignal): Promise<void>;
 	free(): Promise<void>;
 	close(): void;
 }

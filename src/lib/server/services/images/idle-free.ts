@@ -7,7 +7,17 @@
 // hold. The take's own service is never freed — a list, not a pair, because a
 // third engine makes "the other one" wrong.
 
-import { and, desc, eq, inArray, isNotNull, ne, or } from "drizzle-orm";
+import {
+	and,
+	desc,
+	eq,
+	inArray,
+	isNotNull,
+	isNull,
+	lte,
+	ne,
+	or,
+} from "drizzle-orm";
 import {
 	getComfyuiLtxUrl,
 	getComfyuiUrlForModel,
@@ -197,6 +207,35 @@ async function hasLiveTakeOnEngine(engine: PictureEngine): Promise<boolean> {
 		.where(inArray(imageJobs.status, ["queued", "running"]));
 	return pictures.some(
 		(picture) => parseTakeRequest(picture.requestJson)?.model === engine,
+	);
+}
+
+/**
+ * A runnable H3 take is waiting for GPU1 when LTX is already finishing.
+ * The image worker can claim it before it enters the cross-engine gate.
+ */
+export async function hasH3TakeWaiting(): Promise<boolean> {
+	const pictures = await db
+		.select({ requestJson: imageJobs.requestJson })
+		.from(imageJobs)
+		.where(
+			and(
+				isNull(imageJobs.cancelRequestedAt),
+				isNull(imageJobs.checkpoint),
+				or(
+					and(
+						eq(imageJobs.status, "queued"),
+						or(isNull(imageJobs.runAfter), lte(imageJobs.runAfter, new Date())),
+					),
+					and(
+						eq(imageJobs.status, "running"),
+						eq(imageJobs.phase, "submitted"),
+					),
+				),
+			),
+		);
+	return pictures.some(
+		(picture) => parseTakeRequest(picture.requestJson)?.model === "h3",
 	);
 }
 

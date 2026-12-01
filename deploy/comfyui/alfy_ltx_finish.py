@@ -1,20 +1,92 @@
 """LTX finishing node for alfyroot's dedicated ComfyUI service."""
 
+import asyncio
+import json
 import logging
 import math
 import os
 from pathlib import Path
 import subprocess
 import tempfile
+from threading import Lock
 
+from aiohttp import web
 import av
 import folder_paths
 import torch
 
 from comfy import model_management, utils
+from server import PromptServer
 
 ENGINE_PATH = os.environ.get("ALFY_LTX_UPSCALE_ENGINE")
 LOG = logging.getLogger(__name__)
+
+
+H3_MODELS = Path("/home/alfyws/opt/comfyui-h3/models")
+H3_CHECKPOINTS = (
+    H3_MODELS / "diffusion_models/minimax_h3_image_pruned_int8_convrot.safetensors",
+    H3_MODELS / "text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+)
+HOST_RESERVE = 40 * 1024**3
+PREWARM_LOCK = Lock()
+finishing_prompt = None
+prewarm_requested = False
+prewarm_process = None
+
+
+def h3_cache_has_room():
+    """Only read missing pages when the host can retain its RAM reserve."""
+    try:
+        inspection = subprocess.run(
+            ["/usr/bin/fincore", "--bytes", "--json", "--output", "RES,SIZE",
+             "--", *H3_CHECKPOINTS],
+            capture_output=True, check=True, timeout=1,
+        )
+        files = json.loads(inspection.stdout)["fincore"]
+        if len(files) != len(H3_CHECKPOINTS):
+            return False
+        missing = sum(max(0, item["size"] - item["res"]) for item in files)
+        with open("/proc/meminfo", encoding="ascii") as info:
+            available_kib = next(int(line.split()[1]) for line in info
+                                 if line.startswith("MemAvailable:"))
+        return 0 < missing <= available_kib * 1024 - HOST_RESERVE
+    except (OSError, ValueError, KeyError, TypeError, StopIteration, subprocess.SubprocessError):
+        return False
+
+
+async def prewarm_h3(request):
+    global prewarm_requested, prewarm_process
+    if request.remote not in ("127.0.0.1", "::1"):
+        return web.Response(status=403)
+    prompt_id = request.match_info["prompt_id"]
+    with PREWARM_LOCK:
+        if prompt_id != finishing_prompt or prewarm_requested:
+            return web.Response(status=204)
+        prewarm_requested = True
+
+    if not await asyncio.to_thread(h3_cache_has_room):
+        return web.Response(status=204)
+
+    with PREWARM_LOCK:
+        if prompt_id != finishing_prompt:
+            return web.Response(status=204)
+        try:
+            # One deadline, one process, fixed paths. Neither the request nor
+            # the graph can select files or supply shell arguments.
+            process = subprocess.Popen(
+                ["/usr/bin/timeout", "--kill-after=1s", "9s", "/usr/bin/ionice", "-c", "3",
+                 "/usr/bin/nice", "-n", "19", "/usr/bin/cat", *H3_CHECKPOINTS],
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+        except OSError:
+            return web.Response(status=204)
+        prewarm_process = process
+    # The render thread never waits for disk I/O. The subprocess is reaped
+    # even if its caller disconnects, and the node ends it when finishing ends.
+    result = await asyncio.to_thread(process.wait)
+    if result == 0:
+        LOG.info("H3 checkpoints prewarmed during LTX finishing")
+    return web.Response(status=204)
 
 
 class TensorRTUpscaler:
@@ -137,7 +209,19 @@ class AlfyLtxFinish:
             images.shape[2] * 2, images.shape[1] * 2,
         )
         name = f"{filename}_{counter:05}_.mp4"
-        save_frames(images, audio, fps, Path(directory) / name)
+        global finishing_prompt, prewarm_requested, prewarm_process
+        running, _ = PromptServer.instance.prompt_queue.get_current_queue_volatile()
+        with PREWARM_LOCK:
+            finishing_prompt = running[0][1] if len(running) == 1 else None
+            prewarm_requested = False
+        try:
+            save_frames(images, audio, fps, Path(directory) / name)
+        finally:
+            with PREWARM_LOCK:
+                finishing_prompt = None
+                if prewarm_process is not None and prewarm_process.poll() is None:
+                    prewarm_process.terminate()
+                prewarm_process = None
         return {"ui": {"videos": [{"filename": name, "subfolder": subfolder, "type": "output"}]}}
 
 
@@ -149,3 +233,6 @@ if ENGINE_PATH and Path(ENGINE_PATH).is_file():
         LOG.exception("TensorRT is unavailable for LTX finishing")
     else:
         NODE_CLASS_MAPPINGS["AlfyLtxFinish"] = AlfyLtxFinish
+        PromptServer.instance.routes.post(
+            "/alfyai/ltx/{prompt_id}/prewarm-h3",
+        )(prewarm_h3)

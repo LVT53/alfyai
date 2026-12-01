@@ -62,6 +62,20 @@ describe("videoPlan", () => {
 		}
 	});
 
+	it("uses the measured second pass for ten-second square alternate takes", () => {
+		const square = { accelerated: true, filtered: false, pixels: 1280 ** 2 };
+		expect(
+			Math.round(total(videoPlan(10, false, { ...square, alternate: true }))),
+		).toBe(140);
+		expect(
+			Math.round(total(videoPlan(10, false, { ...square, filtered: true }))),
+		).toBe(137);
+		const wide = { ...square, pixels: 1280 * 832 };
+		expect(videoPlan(10, false, { ...wide, alternate: true })).toEqual(
+			videoPlan(10, false, wide),
+		);
+	});
+
 	it("gives a larger canvas a longer accelerated render estimate", () => {
 		const wide = videoPlan(10, true, { accelerated: true, pixels: 1280 * 704 });
 		const square = videoPlan(10, true, {

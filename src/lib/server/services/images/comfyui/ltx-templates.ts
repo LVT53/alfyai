@@ -37,6 +37,7 @@
 import ltxVideoGraph from "./graphs/ltx-image-to-video.api.json";
 import {
 	LTX_FINISH_NODE,
+	LTX_FINISH_NODE_ID,
 	LTX_TEXT_ENCODER,
 	LTX_TEXT_ENCODER_ALT,
 	LTX_VIDEO_FPS,
@@ -166,8 +167,8 @@ export function buildLtxVideoGraph(input: LtxVideoGraphInput): ComfyGraph {
 		put(CONCAT_2_NODE, "video_latent", [UPSAMPLED_LATENT_NODE, 0]);
 	}
 	if (input.accelerated) {
-		const filenamePrefix = graph["33"]?.inputs.filename_prefix;
-		graph["33"] = {
+		const filenamePrefix = graph[LTX_FINISH_NODE_ID]?.inputs.filename_prefix;
+		graph[LTX_FINISH_NODE_ID] = {
 			class_type: LTX_FINISH_NODE,
 			inputs: {
 				images: ["42", 0],
