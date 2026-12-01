@@ -263,6 +263,7 @@ let {
 	autofocus = false,
 	isGenerating = false,
 	canStopStreaming = undefined,
+	waitingForServerUpdate = false,
 	conversationId = null,
 	attachmentsEnabled = false,
 	ensureConversation = null,
@@ -351,6 +352,7 @@ let {
 	autofocus?: boolean;
 	isGenerating?: boolean;
 	canStopStreaming?: boolean | undefined;
+	waitingForServerUpdate?: boolean;
 	conversationId?: string | null;
 	attachmentsEnabled?: boolean;
 	ensureConversation?: (() => Promise<string>) | null;
@@ -4788,6 +4790,19 @@ async function emitDraftChange(force = false, onlyIfSomethingToSay = false) {
 
 			<div class="action-button-container flex min-h-[42px] items-center justify-end gap-2 flex-shrink-0">
 				{#if isGenerating}
+					{#if waitingForServerUpdate && canQueue && canStop}
+						<button
+							data-testid="stop-button"
+							type="button"
+							onclick={() => void stop()}
+							disabled={isComposerDisabled}
+							aria-label={$t('chat.stop')}
+							title={$t('chat.stop')}
+							class="composer-stop-accent flex h-[40px] w-[40px] items-center justify-center rounded-[10px] shadow-sm"
+						>
+							<Square size={18} fill="currentColor" aria-hidden="true" />
+						</button>
+					{/if}
 					{#if canQueue || canStop}
 						<button
 							data-testid={canQueue ? 'queue-button' : 'stop-button'}

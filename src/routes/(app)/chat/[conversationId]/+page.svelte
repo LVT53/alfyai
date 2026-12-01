@@ -5801,6 +5801,7 @@ function handleDrop(event: DragEvent) {
 				waitingForAnswer={questionOpen}
 				isGenerating={!isConversationReadOnlyForChat && (isSending || isEditResendPending)}
 				canStopStreaming={!isConversationReadOnlyForChat && normalChatRuntimeCanStop}
+				waitingForServerUpdate={normalChatRuntimePhase === 'awaiting_update'}
 				hasQueuedMessage={Boolean(queuedTurn)}
 				queuedMessagePreview={queuedTurn?.message ?? ''}
 				maxLength={data.maxMessageLength}

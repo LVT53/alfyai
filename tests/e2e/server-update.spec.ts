@@ -96,11 +96,15 @@ test.describe("An update during a turn", () => {
 		await expect(page.getByRole("button", { name: /retry/i })).toHaveCount(0);
 		await expect(page.getByTestId("user-message")).toHaveCount(1);
 
-		// Stop ends the wait: the message never reached the server, so its bubble
-		// goes and its words are back in the composer.
+		// A follow-up can be queued without taking Stop away during the update.
+		const composer = page.getByTestId("message-input");
+		await composer.fill("Here's what I typed meanwhile");
+		await expect(page.getByTestId("queue-button")).toBeVisible();
+
+		// Stop ends the wait and restores the unsent message behind the draft.
 		await page.getByTestId("stop-button").click();
-		await expect(page.getByTestId("message-input")).toHaveValue(
-			"Is it going to rain?",
+		await expect(composer).toHaveValue(
+			"Here's what I typed meanwhile\n\nIs it going to rain?",
 		);
 		await expect(page.getByTestId("user-message")).toHaveCount(0);
 		await expect(page.getByTestId("awaiting-update-status")).toHaveCount(0);

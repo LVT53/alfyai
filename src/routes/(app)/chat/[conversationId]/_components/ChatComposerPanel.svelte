@@ -58,6 +58,7 @@ let {
 	waitingForAnswer = false,
 	isGenerating,
 	canStopStreaming,
+	waitingForServerUpdate = false,
 	hasQueuedMessage,
 	queuedMessagePreview,
 	maxLength,
@@ -145,6 +146,7 @@ let {
 	waitingForAnswer?: boolean;
 	isGenerating: boolean;
 	canStopStreaming?: boolean | undefined;
+	waitingForServerUpdate?: boolean;
 	hasQueuedMessage: boolean;
 	queuedMessagePreview: string;
 	maxLength: number;
@@ -315,6 +317,7 @@ const reading = $derived(
 				{disabled}
 				{isGenerating}
 				{canStopStreaming}
+				{waitingForServerUpdate}
 				{hasQueuedMessage}
 				{queuedMessagePreview}
 				{maxLength}
