@@ -163,7 +163,7 @@ export function refuseTurnWhenOverCapacity(
 /**
  * The same 503 for the one cause that is not a limit: the server is draining for a
  * deploy. For the routes that start a turn without ever having asked about
- * capacity (a regenerate, "Answer now" and Retry go through `/api/chat/retry`): a
+ * capacity (a regenerate and Retry go through `/api/chat/retry`): a
  * turn they started now would be cut by the restart, so they are turned away like
  * a new message, and the page waits and asks again. Only `draining` is refused;
  * the global and per-user limits are not this route's to apply (adding them would

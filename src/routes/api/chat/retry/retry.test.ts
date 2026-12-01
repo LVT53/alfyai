@@ -194,7 +194,7 @@ describe("POST /api/chat/retry", () => {
 
 	// A deploy drains the server before it restarts it: a new message is turned away
 	// (and the page waits), and a turn started now is cut by the restart. A
-	// regenerate, "Answer now" and a Retry go through this route, which never asked.
+	// regenerate and a Retry go through this route, which never asked.
 	describe("while the server drains for a deploy", () => {
 		const retryBody = {
 			conversationId: "conv-1",

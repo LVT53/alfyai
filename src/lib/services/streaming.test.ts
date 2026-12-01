@@ -1817,13 +1817,13 @@ describe("streamChat", () => {
 				retryAssistantMessageId: "assistant-msg-1",
 				retryUserMessageId: "user-msg-1",
 				retryUserMessage: "historical user text",
-				retryOrigin: "answer_now",
+				retryOrigin: "error_retry",
 			},
 		});
 		await done;
 
 		const parsedBody = parseLastStreamRequestBody(mockFetch);
-		expect(parsedBody.retryOrigin).toBe("answer_now");
+		expect(parsedBody.retryOrigin).toBe("error_retry");
 	});
 
 	it("says the skill and the web search of the turn in a retry request", async () => {
@@ -2183,7 +2183,7 @@ describe("streamChat", () => {
 			expect(isServerUpdateRefusal(error)).toBe(true);
 		});
 
-		// A regenerate, "Answer now" and a Retry go through the retry route, which
+		// A regenerate and a Retry go through the retry route, which
 		// turns a draining server's request away as the stream route does.
 		it("reads the retry route's refusal the same way, so a regenerate pressed during the drain waits too", async () => {
 			const {

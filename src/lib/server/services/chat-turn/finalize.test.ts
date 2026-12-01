@@ -3339,10 +3339,9 @@ describe("finalizeChatTurn", () => {
 		// Gap 2 — regenerate and edit-resend are the best proxy for "the answer
 		// was wrong". The turn's own `turnOrigin` decides it: request.ts only
 		// ever yields "send" / "edit_resend" from a client body, and
-		// chat-turn/retry.ts stamps "regenerate" / "answer_now" / "error_retry"
+		// chat-turn/retry.ts stamps "regenerate" / "error_retry"
 		// itself. Only a user-chosen regenerate and an edit-and-resend are
-		// recorded — "Answer now" is already its own client-observed answer_now
-		// row, and a Retry after a failed turn judges the failure, not the answer.
+		// recorded. A Retry after a failed turn judges the failure.
 		const turnOriginBaseParams = {
 			userId: "user-1",
 			conversationId: "conv-1",
@@ -3401,18 +3400,16 @@ describe("finalizeChatTurn", () => {
 			});
 		});
 
-		it("does not count an Answer-now or an error Retry as a regenerate", async () => {
+		it("does not count an error Retry as a regenerate", async () => {
 			const { finalizeChatTurn } = await import("./finalize");
 
-			for (const turnOrigin of ["answer_now", "error_retry"] as const) {
-				await finalizeChatTurn({
-					...turnOriginBaseParams,
-					turnKind: "stream",
-					responseLanguage: "en",
-					persistUserMessage: false,
-					turnOrigin,
-				});
-			}
+			await finalizeChatTurn({
+				...turnOriginBaseParams,
+				turnKind: "stream",
+				responseLanguage: "en",
+				persistUserMessage: false,
+				turnOrigin: "error_retry",
+			});
 
 			expect(mockRecordTurnOriginActivityEvent).not.toHaveBeenCalled();
 		});

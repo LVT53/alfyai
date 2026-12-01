@@ -389,7 +389,7 @@ describe("parseChatTurnRequest turnOrigin", () => {
 	);
 
 	// A client body can only ever mark a turn as an edit-and-resend; the
-	// regenerate family (regenerate / answer_now / error_retry) is stamped by
+	// regenerate family (regenerate / error_retry) is stamped by
 	// chat-turn/retry.ts itself and never parsed from a body.
 	it.each([
 		[{ isEditResend: true }, "edit_resend"],

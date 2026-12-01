@@ -256,12 +256,10 @@ describe("prepareRetryChatTurn", () => {
 
 	// Gap 2 — the retry route is where a "regenerate" is established, so it
 	// stamps the turn's origin itself: the plain Regenerate button by default,
-	// or the two retry-route callers that are NOT a verdict on the answer
-	// ("Answer now" interrupting a turn, the Retry button after a failure).
+	// or the Retry button after a failure.
 	it.each([
 		[undefined, "regenerate"],
 		["regenerate", "regenerate"],
-		["answer_now", "answer_now"],
 		["error_retry", "error_retry"],
 		["edit_resend", "regenerate"],
 		["bogus", "regenerate"],
