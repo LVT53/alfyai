@@ -2016,8 +2016,6 @@ const settingsDict = {
 		// strings for this wave live in this delimited block at the end of
 		// the dictionary; the HU half carries the same keys in the same
 		// order at the end of `hu` below.
-		"profileTab.lead":
-			"Your account, how AlfyAI behaves for you, and what it keeps.",
 		"profileTab.jumpListLabel": "Jump to a section",
 
 		// Identity card — one card, one Save.
@@ -4287,8 +4285,6 @@ const settingsDict = {
 		// ── PROFILE REDESIGN + CONSISTENCY PASS ─────────────────────────
 		// Ugyanazok a kulcsok, ugyanabban a sorrendben, mint az `en` blokk
 		// végén.
-		"profileTab.lead":
-			"A fiókod, az AlfyAI viselkedése nálad, és amit megőriz.",
 		"profileTab.jumpListLabel": "Ugrás egy szakaszra",
 
 		// Fiókkártya — egy kártya, egy Mentés.

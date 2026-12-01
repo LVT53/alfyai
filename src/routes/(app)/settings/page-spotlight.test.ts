@@ -14,6 +14,15 @@ import {
 import SettingsPage from "./+page.svelte";
 import type { PageData, PageProps } from "./$types";
 
+vi.mock("$app/state", () => ({
+	page: {
+		get url() {
+			return new URL(window.location.href);
+		},
+		state: {},
+	},
+}));
+
 vi.mock("$app/navigation", () => ({
 	goto: vi.fn(),
 	invalidate: vi.fn(),
@@ -105,7 +114,7 @@ describe("settings page — the guide's Show me", () => {
 	it("opens the Connections tab when Show me asks for connected accounts", async () => {
 		requestSpotlight("settings.connections");
 
-		renderAt("/settings");
+		renderAt("/settings?section=connections");
 
 		await waitFor(() => {
 			expect(screen.getByTestId("connections-empty")).toBeInTheDocument();
@@ -114,7 +123,7 @@ describe("settings page — the guide's Show me", () => {
 		// page only read it.
 		expect(get(spotlightRequest)).toBeNull();
 		vi.advanceTimersToNextFrame();
-		expect(ringing()).toEqual([screen.getByTestId("connections-heading")]);
+		expect(ringing()).toEqual([screen.getByTestId("connections-overview")]);
 		// And it is the Connections tab that is selected.
 		expect(screen.getByRole("tab", { name: "Connections" })).toHaveAttribute(
 			"aria-selected",
@@ -193,13 +202,13 @@ describe("settings page — the guide's Show me", () => {
 		// does not take it in its place.
 		const withLayout = Element.prototype.getClientRects;
 		Element.prototype.getClientRects = function (this: Element) {
-			return this.closest('[data-testid="connections-heading"]')
+			return this.closest('[data-testid="connections-overview"]')
 				? ([] as unknown as DOMRectList)
 				: withLayout.call(this);
 		};
 		requestSpotlight("settings.connections");
 
-		renderAt("/settings");
+		renderAt("/settings?section=connections");
 		await waitFor(() => {
 			expect(screen.getByTestId("connections-empty")).toBeInTheDocument();
 		});

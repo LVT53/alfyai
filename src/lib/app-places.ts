@@ -15,6 +15,7 @@ export type AppPlaceId =
 	| "knowledge"
 	| "knowledgeMemory"
 	| "settings"
+	| "settingsConnections"
 	| "settingsProfile"
 	| "settingsAdmin"
 	| "guide";
@@ -33,7 +34,11 @@ export const APP_PLACES: Readonly<
 	knowledge: { path: "/knowledge", campaign: true },
 	knowledgeMemory: { path: "/knowledge?tab=memory", campaign: false },
 	settings: { path: "/settings", campaign: true },
-	// No route behind these two (Settings is one page); they stay because published campaign snapshots store these strings.
+	settingsConnections: {
+		path: "/settings?section=connections",
+		campaign: false,
+	},
+	// The redirects preserve the destinations stored in published campaigns.
 	settingsProfile: { path: "/settings/profile", campaign: true },
 	settingsAdmin: { path: "/settings/admin", campaign: true },
 	guide: { path: "/guide", campaign: false },

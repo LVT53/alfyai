@@ -25,6 +25,7 @@
 // through a callback and +page.svelte owns the fetches. What it owns here is
 // view state — which full-view overlay is open — because that is not data.
 // ============================================================================
+import { page } from "$app/state";
 import { onMount } from "svelte";
 import {
 	AlertTriangle,
@@ -318,10 +319,13 @@ async function loadSkillsSummary() {
 
 onMount(() => {
 	void loadSkillsSummary();
+});
+
+$effect(() => {
 	// /settings?section=skills — the composer's Manage skills and a saved chat
 	// draft's Open in Skills land on the manager, not on the Profile list.
-	const section = new URLSearchParams(window.location.search).get("section");
-	if (section === "skills" && skillsEnabled) skillsManagerOpen = true;
+	const section = page.url?.searchParams.get("section");
+	if (skillsEnabled) skillsManagerOpen = section === "skills";
 });
 
 // ── Your Activity summary ────────────────────────────────────────────
@@ -480,9 +484,6 @@ function handlePersonalitySelect(event: Event) {
 		</section>
 	</div>
 {:else}
-
-<p class="settings-group-label">{$t('settingsProfile')}</p>
-<p class="settings-help-text mb-3">{$t('profileTab.lead')}</p>
 
 <!-- Phone only: a scrolling jump-list, one chip per card below. -->
 <nav class="profile-jump" aria-label={$t('profileTab.jumpListLabel')}>

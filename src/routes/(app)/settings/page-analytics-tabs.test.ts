@@ -52,6 +52,11 @@ const { analyticsFixture } = vi.hoisted(() => {
 	return { analyticsFixture: fixture as unknown as AnalyticsResponse };
 });
 
+const mockPage = vi.hoisted(() => ({
+	url: new URL("http://localhost/settings"),
+}));
+vi.mock("$app/state", () => ({ page: mockPage }));
+
 vi.mock("$app/navigation", () => ({
 	goto: vi.fn(),
 	invalidate: vi.fn(),
@@ -102,8 +107,9 @@ function buildPageData(role: "user" | "admin") {
 	};
 }
 
-function renderPage(role: "user" | "admin") {
+function renderPage(role: "user" | "admin", path = "/settings") {
 	cleanup();
+	mockPage.url = new URL(path, "http://localhost");
 	render(SettingsPage, {
 		data: buildPageData(role) as unknown as PageData,
 		params: {},
@@ -174,11 +180,11 @@ describe("settings page analytics merge (ADR-0043 slice 18c)", () => {
 		});
 
 		it("shows system analytics as a sub-pane under Administration", async () => {
-			renderPage("admin");
+			renderPage("admin", "/settings?section=administration");
 
-			await fireEvent.click(
+			expect(
 				screen.getByRole("tab", { name: "Administration" }),
-			);
+			).toHaveAttribute("aria-selected", "true");
 
 			// The admin pane hosts a "System analytics" sub-pane button.
 			expect(

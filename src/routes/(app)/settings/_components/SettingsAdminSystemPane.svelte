@@ -1,4 +1,5 @@
 <script lang="ts">
+import { page } from "$app/state";
 // The admin System screen.
 //
 // Thirteen stacked cards became seven named pages behind a left navigator plus
@@ -870,8 +871,7 @@ $effect(() => {
 // The Knowledge/tool deep link (/settings?section=tool-health) opens the
 // read-only page rather than scrolling a card into the middle of a form.
 $effect(() => {
-	if (typeof window === "undefined") return;
-	const section = new URLSearchParams(window.location.search).get("section");
+	const section = page.url?.searchParams.get("section");
 	if (section === "tool-health") {
 		activePage = "diagnostics";
 		diagnosticsTab = "toolHealth";

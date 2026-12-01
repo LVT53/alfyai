@@ -7,9 +7,19 @@ import { clearToasts, toasts } from "$lib/stores/toast";
 import SettingsPage from "./+page.svelte";
 import type { PageData, PageProps } from "./$types";
 
+vi.mock("$app/state", () => ({
+	page: {
+		get url() {
+			return new URL(window.location.href);
+		},
+		state: {},
+	},
+}));
+
 vi.mock("$app/navigation", () => ({
 	goto: vi.fn(),
 	invalidate: vi.fn(),
+	replaceState: (url: URL) => window.history.replaceState(null, "", url),
 }));
 
 vi.mock("$lib/client/api/admin", () => ({
@@ -95,7 +105,7 @@ describe("settings page OAuth return handling", () => {
 		});
 		expect(screen.getByTestId("connections-empty")).toBeInTheDocument();
 		expect(screen.queryByText("Connected to Google.")).not.toBeInTheDocument();
-		expect(window.location.search).toBe("");
+		expect(window.location.search).toBe("?section=connections");
 	});
 
 	it("switches to the Connections tab and shows a translated error toast on ?error=", async () => {
@@ -111,7 +121,7 @@ describe("settings page OAuth return handling", () => {
 			);
 		});
 		expect(screen.getByTestId("connections-empty")).toBeInTheDocument();
-		expect(window.location.search).toBe("");
+		expect(window.location.search).toBe("?section=connections");
 	});
 
 	it("falls back to the generic reason for an unrecognized error code", async () => {
@@ -142,7 +152,7 @@ describe("settings page OAuth return handling", () => {
 		});
 
 		const params = new URLSearchParams(window.location.search);
-		expect(params.get("section")).toBeNull();
+		expect(params.get("section")).toBe("connections");
 		expect(params.get("connected")).toBeNull();
 		expect(params.get("error")).toBeNull();
 		expect(params.get("debug")).toBe("1");

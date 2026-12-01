@@ -1,8 +1,4 @@
 // @vitest-environment jsdom
-// @always-run: exercises file or process inputs outside Vitest’s import graph.
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import {
 	fireEvent,
 	render,
@@ -804,14 +800,11 @@ describe("SettingsConnectionsTab", () => {
 	});
 });
 
-// The Feature Guide's Show me for connected accounts. The tab has no single
-// root element, and ringing all of it would scroll a long tab to its middle on
-// a phone, so the marker is on the heading block: the title and the line under
-// it, which sit at the top of the tab on every screen.
+// The Feature Guide rings the first card in the Connections tab.
 describe("SettingsConnectionsTab — the guide's Show me", () => {
 	let restoreLayout: () => void = () => undefined;
 
-	const heading = () => screen.getByTestId("connections-heading");
+	const overview = () => screen.getByTestId("connections-overview");
 
 	beforeEach(() => {
 		// The ring waits one animation frame; the test steps it by hand.
@@ -828,7 +821,7 @@ describe("SettingsConnectionsTab — the guide's Show me", () => {
 		spotlightRequest.set(null);
 	});
 
-	it("rings the heading block when Show me asks for connected accounts", () => {
+	it("rings the overview when Show me asks for connected accounts", () => {
 		requestSpotlight("settings.connections");
 
 		render(SettingsConnectionsTab, baseProps());
@@ -836,17 +829,12 @@ describe("SettingsConnectionsTab — the guide's Show me", () => {
 		expect(get(spotlightRequest)).toBeNull();
 		vi.advanceTimersToNextFrame();
 		expect([...document.querySelectorAll(".spotlight-ring")]).toEqual([
-			heading(),
+			overview(),
 		]);
-		expect(vi.mocked(heading().scrollIntoView).mock.contexts).toEqual([
-			heading(),
+		expect(vi.mocked(overview().scrollIntoView).mock.contexts).toEqual([
+			overview(),
 		]);
-		// The block holds the title and the line under it, and nothing else.
-		expect(within(heading()).getByText("Connections")).toBeInTheDocument();
-		expect(
-			within(heading()).getByText(/Connect your accounts/),
-		).toBeInTheDocument();
-		expect(heading()).not.toContainElement(
+		expect(overview()).not.toContainElement(
 			screen.getByTestId("connections-empty"),
 		);
 	});
@@ -862,7 +850,7 @@ describe("SettingsConnectionsTab — the guide's Show me", () => {
 		render(SettingsConnectionsTab, baseProps(props));
 		vi.advanceTimersToNextFrame();
 
-		expect(heading()).toHaveClass("spotlight-ring");
+		expect(overview()).toHaveClass("spotlight-ring");
 	});
 
 	it("leaves a request for another control waiting", () => {
@@ -871,29 +859,7 @@ describe("SettingsConnectionsTab — the guide's Show me", () => {
 		render(SettingsConnectionsTab, baseProps());
 		vi.advanceTimersToNextFrame();
 
-		expect(heading()).not.toHaveClass("spotlight-ring");
+		expect(overview()).not.toHaveClass("spotlight-ring");
 		expect(pendingSpotlight(get(spotlightRequest))).toBe("settings.data");
-	});
-
-	// The block is a box where there were two paragraphs, so it pads itself out
-	// for the ring to clear the words and takes the room back with its margins.
-	it("gives the heading block back the room it takes", () => {
-		const source = readFileSync(
-			join(
-				dirname(fileURLToPath(import.meta.url)),
-				"SettingsConnectionsTab.svelte",
-			),
-			"utf-8",
-		);
-		const rule = source.match(/\.connections-head\s*\{([^}]*)\}/)?.[1];
-
-		expect(rule).toMatch(/margin:\s*-0\.5rem -0\.5rem 0\.25rem/);
-		expect(rule).toMatch(/padding:\s*0\.5rem/);
-		expect(rule).toMatch(/border-radius:\s*var\(--radius-md\)/);
-		// The line under the title used to carry the 0.75rem below it as `mb-3`;
-		// the box's own 0.25rem and 0.5rem of padding are that now.
-		expect(source).toMatch(
-			/<p class="settings-help-text">\{\$t\('connections\.subtitle'\)\}<\/p>/,
-		);
 	});
 });

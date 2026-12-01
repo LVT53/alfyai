@@ -1,4 +1,12 @@
 // @vitest-environment jsdom
+vi.mock("$app/state", () => ({
+	page: {
+		get url() {
+			return new URL(window.location.href);
+		},
+	},
+}));
+
 // @always-run: exercises file or process inputs outside Vitest’s import graph.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";

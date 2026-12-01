@@ -171,8 +171,6 @@ const connectionsDict = {
 		"connections.status.error": "Error",
 		"connections.status.needsReauth": "Needs reauthorization",
 		"connections.status.noDetail": "No additional details available.",
-		"connections.subtitle":
-			"Connect your accounts so AlfyAI can read and, if you allow it, write to them.",
 		"connections.title": "Connections",
 		"connections.writeAllowlist.addA11y": "Add folder",
 		"connections.writeAllowlist.addPlaceholder": "/folder/path",
@@ -1055,8 +1053,6 @@ const connectionsDict = {
 		"connections.status.error": "Hiba",
 		"connections.status.needsReauth": "Újbóli hitelesítés szükséges",
 		"connections.status.noDetail": "Nincs további részlet.",
-		"connections.subtitle":
-			"Csatlakoztasd a fiókjaidat, hogy az AlfyAI olvashassa őket, és ha engedélyezed, írhasson is beléjük.",
 		"connections.title": "Kapcsolatok",
 		"connections.writeAllowlist.addA11y": "Mappa hozzáadása",
 		"connections.writeAllowlist.addPlaceholder": "/mappa/elérési út",

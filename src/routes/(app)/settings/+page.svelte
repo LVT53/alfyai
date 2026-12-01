@@ -1,8 +1,9 @@
 <script lang="ts">
 import { isPlexCategory } from "$lib/shared/plex-categories";
-import { onMount } from "svelte";
+import { onMount, untrack } from "svelte";
 import { get } from "svelte/store";
-import { goto, invalidate } from "$app/navigation";
+import { goto, invalidate, replaceState } from "$app/navigation";
+import { page } from "$app/state";
 import PageSwitcher from "$lib/components/ui/PageSwitcher.svelte";
 import ProfilePictureEditor from "$lib/components/ui/ProfilePictureEditor.svelte";
 import InstructionsDialog from "$lib/components/instructions/InstructionsDialog.svelte";
@@ -53,7 +54,7 @@ import {
 	setAvatarUploaded,
 } from "$lib/stores/avatar";
 import { projects } from "$lib/stores/projects";
-import { pendingSpotlight, spotlightRequest } from "$lib/stores/spotlight";
+import { ADMIN_INTEGRATIONS_HREF } from "$lib/client/connections/wizard-variant";
 import { detectBrowserTimeZone } from "$lib/shared/time-zone";
 import {
 	setSelectedModelAndSync,
@@ -153,15 +154,16 @@ let twoStepStatus = $state<TwoStepStatus>(
 // Personal analytics merged into Profile ("Your Activity"); system analytics
 // lives under Administration (admin-only). Only Profile is always shown.
 const settingsTabs = $derived.by(() => {
-	const tabs: Array<{ id: Tab; label: string }> = [
-		{ id: "profile", label: $t("settingsProfile") },
+	const tabs: Array<{ id: Tab; label: string; href: string }> = [
+		{ id: "profile", label: $t("settingsProfile"), href: "/settings" },
 		// Issue 7.1: visible to ALL users, not admin-gated (unlike Administration).
-		{ id: "connections", label: $t("settingsConnections") },
+		{ id: "connections", label: $t("settingsConnections"), href: "/settings?section=connections" },
 	];
 	if (isAdmin) {
 		tabs.push({
 			id: "administration",
 			label: $t("settingsAdministration"),
+			href: "/settings?section=administration",
 		});
 	}
 	return tabs;
@@ -186,7 +188,14 @@ const profileAvailableModels = $derived(
 	availableModels.filter((model) => model.isThirdParty !== false),
 );
 
-let activeTab = $state<Tab>("profile");
+const section = $derived(page.url?.searchParams.get("section"));
+const activeTab = $derived.by((): Tab => {
+	if (section === "connections") return "connections";
+	if (isAdmin && (section === "administration" || section === "integrations" || section === "tool-health")) {
+		return "administration";
+	}
+	return "profile";
+});
 
 let name = $state(initialUserSettings.name ?? "");
 let email = $state(initialUserSettings.email);
@@ -680,98 +689,47 @@ async function changeTimeZone(zone: string) {
 	}
 }
 
-// Deep-link from the Knowledge memory empty state (/settings?section=memory):
-// bring the Profile tab forward and scroll the Memory card into view. Also
-// handles the Google OAuth callback's return to
-// /settings?section=connections&connected=<provider> (or &error=<code>) —
-// see src/routes/api/oauth/google/callback/+server.ts for the exact param
-// names/values this reads.
-onMount(() => {
-	if (typeof window === "undefined") return;
+// Scroll to in-tab destinations on direct entry and when the URL changes.
+$effect(() => {
+	const target = {
+		memory: { id: "settings-memory-card", block: "center" },
+		danger: { id: "settings-section-danger", block: "center" },
+		integrations: { id: "settings-integrations-card", block: "start" },
+		"tool-health": { id: "settings-tool-health-card", block: "start" },
+	} as const;
+	if (!section || !Object.hasOwn(target, section)) return;
+	if ((section === "integrations" || section === "tool-health") && !isAdmin) return;
+	const { id, block } = target[section as keyof typeof target];
+	// The diagnostics pane can need a few frames to render its destination.
+	let framesLeft = section === "tool-health" ? 60 : 0;
+	let frame: number;
+	let highlight: ReturnType<typeof setTimeout> | undefined;
+	let card: HTMLElement | null;
+	const findAndHighlight = () => {
+		card = document.getElementById(id);
+		if (!card) {
+			if (framesLeft-- > 0) frame = requestAnimationFrame(findAndHighlight);
+			return;
+		}
+		card.scrollIntoView({ behavior: "smooth", block });
+		card.classList.add("settings-card-highlight");
+		highlight = setTimeout(() => card?.classList.remove("settings-card-highlight"), 2000);
+	};
+	frame = requestAnimationFrame(findAndHighlight);
+	return () => {
+		cancelAnimationFrame(frame);
+		clearTimeout(highlight);
+		card?.classList.remove("settings-card-highlight");
+	};
+});
 
-	// The feature guide's Show me for connected accounts: its control is the
-	// Connections tab's content, which is not drawn until the tab is the open
-	// one, so bring the tab forward. This only reads the request; the content's
-	// own marker takes it when it mounts. It comes before the deep links below,
-	// which each end the function.
-	if (pendingSpotlight(get(spotlightRequest)) === "settings.connections") {
-		activeTab = "connections";
-	}
-
-	const params = new URLSearchParams(window.location.search);
-	const section = params.get("section");
-
-	if (section === "memory") {
-		activeTab = "profile";
-		requestAnimationFrame(() => {
-			const card = document.getElementById("settings-memory-card");
-			if (!card) return;
-			card.scrollIntoView({ behavior: "smooth", block: "center" });
-			card.classList.add("settings-card-highlight");
-			setTimeout(() => card.classList.remove("settings-card-highlight"), 2000);
-		});
-		return;
-	}
-
-	// The Knowledge Base's "Clear memory and knowledge" button. Clearing lives
-	// in the danger section, not on the memory on/off row, and landing someone
-	// on a toggle after they asked to clear is how the wrong switch gets
-	// flipped.
-	if (section === "danger") {
-		activeTab = "profile";
-		requestAnimationFrame(() => {
-			const card = document.getElementById("settings-section-danger");
-			if (!card) return;
-			card.scrollIntoView({ behavior: "smooth", block: "center" });
-			card.classList.add("settings-card-highlight");
-			setTimeout(() => card.classList.remove("settings-card-highlight"), 2000);
-		});
-		return;
-	}
-
-	// Connections redesign — the "not set up on this server yet" wizard state
-	// links here rather than telling a single-user server's owner to ask their
-	// administrator, who is the same person. Mirrors the tool-health handler
-	// below; the card highlight is best-effort so this still lands the user on
-	// Administration → System even before that card grows an id.
-	if (section === "integrations" && isAdmin) {
-		void handleTabChange("administration");
-		requestAnimationFrame(() => {
-			const card = document.getElementById("settings-integrations-card");
-			if (!card) return;
-			card.scrollIntoView({ behavior: "smooth", block: "start" });
-			card.classList.add("settings-card-highlight");
-			setTimeout(() => card.classList.remove("settings-card-highlight"), 2000);
-		});
-		return;
-	}
-
-	if (section === "tool-health" && isAdmin) {
-		void handleTabChange("administration");
-		// The tool-health card no longer exists the frame the tab flips: the
-		// System screen has to mount, read the same query param and switch to
-		// its Diagnostics page first. So look for the card over a few frames
-		// instead of once, or the highlight silently never happens.
-		let framesLeft = 60;
-		const findAndHighlight = () => {
-			const card = document.getElementById("settings-tool-health-card");
-			if (!card) {
-				if (framesLeft-- > 0) requestAnimationFrame(findAndHighlight);
-				return;
-			}
-			card.scrollIntoView({ behavior: "smooth", block: "start" });
-			card.classList.add("settings-card-highlight");
-			setTimeout(() => card.classList.remove("settings-card-highlight"), 2000);
-		};
-		requestAnimationFrame(findAndHighlight);
-		return;
-	}
-
-	if (section !== "connections") return;
-	activeTab = "connections";
-
-	const connectedProvider = params.get("connected");
-	const oauthErrorCode = params.get("error");
+// Keep the Connections URL when dropping the single-use OAuth result params.
+$effect(() => {
+	const url = page.url;
+	if (!url || section !== "connections") return;
+	const connectedProvider = url.searchParams.get("connected");
+	const oauthErrorCode = url.searchParams.get("error");
+	if (!connectedProvider && !oauthErrorCode) return;
 	if (connectedProvider) {
 		void loadConnections();
 		showConnectionsNotice({ type: "success", provider: connectedProvider });
@@ -781,18 +739,10 @@ onMount(() => {
 			reasonKey: getOAuthErrorReasonKey(oauthErrorCode),
 		});
 	}
-	if (connectedProvider || oauthErrorCode) {
-		// Strip only the params this handler consumed (section/connected/error)
-		// so any other query params the URL arrived with survive the redirect
-		// cleanup — e.g. a hypothetical ?debug=1 tacked on by the caller.
-		params.delete("section");
-		params.delete("connected");
-		params.delete("error");
-		const remaining = params.toString();
-		const nextUrl =
-			window.location.pathname + (remaining ? `?${remaining}` : "");
-		window.history.replaceState(null, "", nextUrl);
-	}
+	const nextUrl = new URL(url);
+	nextUrl.searchParams.delete("connected");
+	nextUrl.searchParams.delete("error");
+	replaceState(nextUrl, page.state);
 });
 
 async function changeMemoryEnabled(enabled: boolean) {
@@ -1116,21 +1066,9 @@ function handleConnectWizardConnected() {
 	void loadConnections();
 }
 
-// Connections redesign — takes the user to the Administration page that owns
-// the integration keys, from inside the wizard's "not set up yet" state.
-// An in-app navigation rather than a link so the tab switch is instant and
-// the connect dialog's own close still runs.
 function openAdminIntegrations() {
 	closeConnectWizard();
-	if (!isAdmin) return;
-	void handleTabChange("administration");
-	requestAnimationFrame(() => {
-		const card = document.getElementById("settings-integrations-card");
-		if (!card) return;
-		card.scrollIntoView({ behavior: "smooth", block: "start" });
-		card.classList.add("settings-card-highlight");
-		setTimeout(() => card.classList.remove("settings-card-highlight"), 2000);
-	});
+	if (isAdmin) void goto(ADMIN_INTEGRATIONS_HREF);
 }
 
 function openPrivacyAction(action: PrivacyAction) {
@@ -1244,26 +1182,15 @@ async function saveAdminConfig(
 	}
 }
 
-async function handleTabChange(tab: Tab) {
-	activeTab = tab;
-	if (
-		tab === "administration" &&
-		isAdmin &&
-		!analyticsData &&
-		!analyticsLoading
-	) {
-		await loadAnalytics();
-	}
-	if (tab === "administration" && isAdmin) {
-		void loadAllAdminUsers();
-	}
-}
-
-function handlePageSwitcherChange(tab: string) {
-	if (tab === "profile" || tab === "connections" || tab === "administration") {
-		void handleTabChange(tab);
-	}
-}
+$effect(() => {
+	if (activeTab !== "administration") return;
+	untrack(() => {
+		void (async () => {
+			if (!analyticsData && !analyticsLoading) await loadAnalytics();
+			await loadAllAdminUsers();
+		})();
+	});
+});
 
 $effect(() => {
 	if (
@@ -1326,7 +1253,6 @@ $effect(() => {
 					items={settingsTabs}
 					activeId={activeTab}
 					ariaLabel={$t('settings')}
-					onChange={handlePageSwitcherChange}
 				/>
 			</div>
 		{/if}

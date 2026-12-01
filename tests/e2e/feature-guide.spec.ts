@@ -285,7 +285,7 @@ const SHOW_ME: readonly ShowMeRow[] = [
 		entry: "connectedAccounts",
 		name: "Connected accounts",
 		spotlight: "settings.connections",
-		control: (page) => page.getByTestId("connections-heading"),
+		control: (page) => page.getByTestId("connections-overview"),
 	},
 	{
 		entry: "projects",

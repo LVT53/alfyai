@@ -273,7 +273,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
 		drawingSpot: "connections",
 		action: {
 			kind: "showMe",
-			place: "settings",
+			place: "settingsConnections",
 			spotlight: "settings.connections",
 		},
 		added: BEFORE_THE_GUIDE,
