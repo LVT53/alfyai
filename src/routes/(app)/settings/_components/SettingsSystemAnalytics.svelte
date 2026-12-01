@@ -939,6 +939,7 @@ async function toggleExcludedUser(userId: string) {
 			<PageSwitcher
 				items={tabItems}
 				activeId={activeTab}
+				scrollable
 				ariaLabel={$t('analytics.systemOverview')}
 				onChange={(id) => (activeTab = id as SystemTab)}
 			/>

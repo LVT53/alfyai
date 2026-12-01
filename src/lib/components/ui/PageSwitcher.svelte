@@ -23,13 +23,25 @@ interface PageSwitcherProps {
 	items: PageSwitcherItem[];
 	activeId: string;
 	ariaLabel: string;
+	scrollable?: boolean;
 	onChange?: (id: string) => void;
 }
 
-let { items, activeId, ariaLabel, onChange }: PageSwitcherProps = $props();
+let {
+	items,
+	activeId,
+	ariaLabel,
+	scrollable = false,
+	onChange,
+}: PageSwitcherProps = $props();
 </script>
 
-<div class="page-switcher" role="tablist" aria-label={ariaLabel}>
+<div
+	class="page-switcher"
+	class:page-switcher--scrollable={scrollable}
+	role="tablist"
+	aria-label={ariaLabel}
+>
 	{#each items as item (item.id)}
 		{@const active = activeId === item.id}
 		{@const tabId = item.tabId ?? `${item.id}-tab`}
@@ -110,6 +122,14 @@ let { items, activeId, ariaLabel, onChange }: PageSwitcherProps = $props();
 			background var(--duration-standard),
 			color var(--duration-standard),
 			box-shadow var(--duration-standard);
+	}
+
+	.page-switcher--scrollable {
+		overflow-x: auto;
+	}
+
+	.page-switcher--scrollable .page-switcher__item {
+		min-width: max-content;
 	}
 
 	.page-switcher__label {

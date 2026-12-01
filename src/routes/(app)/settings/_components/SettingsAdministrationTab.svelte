@@ -275,7 +275,7 @@ async function handleDeleteUser(userId: string) {
 }
 </script>
 
-<div class="mb-4 flex gap-1 rounded-lg border border-border bg-surface-overlay p-1">
+<div class="mb-4 flex flex-wrap gap-1 rounded-lg border border-border bg-surface-overlay p-1">
 	<button
 		class="tab-btn flex-1 rounded-md px-4 py-2 text-sm font-medium transition-colors duration-150"
 		class:tab-active={activePane === 'system'}

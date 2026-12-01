@@ -406,6 +406,7 @@ test("monthly picture searches, load reports and shared costs reach the admin in
 			for (const outcome of ["loaded", "failed", null])
 				picture.run(reply, crypto.randomUUID(), month, outcome);
 		})();
+		await page.setViewportSize({ width: 390, height: 844 });
 		for (const language of ["en", "hu"] as const) {
 			sqlite
 				.prepare("UPDATE users SET ui_language=? WHERE id=?")
@@ -417,7 +418,34 @@ test("monthly picture searches, load reports and shared costs reach the admin in
 					name: hu ? "Rendszerstatisztika" : "System analytics",
 				})
 				.click();
-			await page.getByRole("tab", { name: "Parallel API" }).click();
+			const heading = page.getByRole("heading", {
+				name: hu ? "Beállítások" : "Settings",
+				exact: true,
+			});
+			const headingLeft = await heading.evaluate(
+				(element) => element.getBoundingClientRect().left,
+			);
+			expect(headingLeft).toBeGreaterThan(0);
+
+			for (const name of [
+				hu ? "Eszközök és késleltetés" : "Tools & latency",
+				hu ? "Felhasználónként" : "By user",
+				"Parallel API",
+			]) {
+				const tab = page.getByRole("tab", { name, exact: true });
+				await tab.click();
+				await expect(tab).toHaveAttribute("aria-selected", "true");
+				expect(
+					await tab
+						.locator("span")
+						.evaluate((label) => label.scrollWidth <= label.clientWidth),
+				).toBe(true);
+				expect(
+					await heading.evaluate(
+						(element) => element.getBoundingClientRect().left,
+					),
+				).toBe(headingLeft);
+			}
 			const panel = page.getByTestId("picture-search-analytics");
 			for (const [label, value] of [
 				[hu ? "Keresési kísérletek" : "Search attempts", before.attempts + 3],
