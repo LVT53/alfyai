@@ -28,6 +28,7 @@ import {
 	GraphBuildError,
 	graphFor,
 } from "./comfyui/templates";
+import { denoiseH3Picture } from "./denoise";
 import {
 	discardStoredImageFile,
 	getImageFile,
@@ -587,7 +588,11 @@ async function renderTake(
 			result,
 			marks: request.marks,
 		});
-		png = await encodePng(outcome.picture);
+		const picture =
+			request.model === "h3"
+				? await denoiseH3Picture(outcome.picture, signal, outcome.mask)
+				: outcome.picture;
+		png = await encodePng(picture, { opaque: picture !== outcome.picture });
 		measures = {
 			...outcome.measures,
 			chainSinceAnchor: outcome.chainSinceAnchor,
@@ -597,6 +602,12 @@ async function renderTake(
 		png = PNG_SIGNATURE.every((byte, index) => output[index] === byte)
 			? output
 			: await sharp(output).png().toBuffer();
+		if (request.model === "h3") {
+			const original = await decodeRaw(png);
+			const picture = await denoiseH3Picture(original, signal);
+			if (picture !== original)
+				png = await encodePng(picture, { opaque: true });
+		}
 	}
 	if (signal.aborted) return;
 

@@ -1687,6 +1687,8 @@ test.describe("marks sent with a message, and left from an older picture (T6)", 
 			await settle(page);
 			metrics.chipAfterEdit = await page.locator(MARKS_CHIP).count();
 			metrics.boxesAfterEdit = await page.locator(MARK_BOX).count();
+			// Clear the restored draft so the shared action switches back to Stop.
+			await page.getByTestId("message-input").clear();
 			await page.getByTestId("stop-button").click();
 			await settle(page);
 		} finally {

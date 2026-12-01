@@ -26,9 +26,12 @@ export async function decodeRaw(
 	};
 }
 
-export async function encodePng(image: RawImage): Promise<Buffer> {
+export async function encodePng(
+	image: RawImage,
+	options: { opaque?: boolean } = {},
+): Promise<Buffer> {
 	if (isEmptyImage(image)) throw new Error("Cannot encode an empty picture");
-	return sharp(
+	const pipeline = sharp(
 		Buffer.from(
 			image.data.buffer,
 			image.data.byteOffset,
@@ -37,9 +40,11 @@ export async function encodePng(image: RawImage): Promise<Buffer> {
 		{
 			raw: { width: image.width, height: image.height, channels: 4 },
 		},
-	)
-		.png()
-		.toBuffer();
+	);
+	// Filtering the PNG rows keeps native-size opaque H3 downloads compact.
+	return options.opaque
+		? pipeline.removeAlpha().png({ adaptiveFiltering: true }).toBuffer()
+		: pipeline.png().toBuffer();
 }
 
 /** Resizes with sharp (Lanczos) to an exact size; used where a picture is rebuilt. */
