@@ -1083,12 +1083,12 @@ export async function deleteConversationsByIds(
 ): Promise<BulkConversationOutcome> {
 	if (ids.length === 0) return { failedIds: [] };
 
-	const results = await runConversationBatch(
-		{ action: "delete", ids },
-		options?.keepalive
-			? (input, init) => fetch(input, { ...init, keepalive: true })
-			: undefined,
-	);
+	const request = { action: "delete" as const, ids };
+	const results = await (options?.keepalive
+		? runConversationBatch(request, (input, init) =>
+				fetch(input, { ...init, keepalive: true }),
+			)
+		: runConversationBatch(request));
 	return settleBulkResults({
 		ids,
 		results,
