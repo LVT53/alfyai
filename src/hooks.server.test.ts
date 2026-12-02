@@ -147,7 +147,10 @@ function makeHookEvent(
 ): HookEvent {
 	const url = new URL(`http://localhost${path}`);
 	return {
-		cookies: { get: vi.fn(() => sessionToken) },
+		cookies: {
+			get: vi.fn((name) => (name === "session" ? sessionToken : undefined)),
+			set: vi.fn(),
+		},
 		locals: {},
 		url,
 		// The security-header pass reads x-forwarded-proto off the request, so
@@ -180,6 +183,26 @@ describe("hooks.server.ts", () => {
 		mockEnsureRuntimeSchemaCompatibility.mockResolvedValue(undefined);
 		mockStartJobs.mockResolvedValue(undefined);
 		mockSettleInterruptedImports.mockReturnValue(0);
+	});
+
+	it("sets the public language and redirects without dropping other sign-in parameters", async () => {
+		const { handle } = await import("./hooks.server");
+		const event = makeHookEvent(
+			"/login?next=%2Fguide&lang=hu&session=expired&step=two-step",
+		);
+		const resolve = vi.fn();
+
+		await expect(handle({ event, resolve })).rejects.toMatchObject({
+			status: 303,
+			location:
+				"http://localhost/login?next=%2Fguide&session=expired&step=two-step",
+		});
+		expect(event.cookies.set).toHaveBeenCalledWith(
+			"alfyai-ui-language",
+			"hu",
+			expect.objectContaining({ path: "/" }),
+		);
+		expect(resolve).not.toHaveBeenCalled();
 	});
 
 	it("allows public routes without a session", async () => {

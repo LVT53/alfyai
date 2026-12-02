@@ -57,7 +57,8 @@ function makeEvent(body: unknown) {
 			body: JSON.stringify(body),
 		}),
 		locals: { user: { id: "user-1" } },
-	} as Parameters<typeof PATCH>[0];
+		cookies: { set: vi.fn() },
+	} as unknown as Parameters<typeof PATCH>[0];
 }
 
 describe("settings preferences route", () => {
@@ -96,13 +97,19 @@ describe("settings preferences route", () => {
 		await PATCH(makeEvent({ theme: "dark" }));
 		expect(invalidateHomeSummary).not.toHaveBeenCalled();
 
-		const response = await PATCH(makeEvent({ uiLanguage: "hu" }));
+		const event = makeEvent({ uiLanguage: "hu" });
+		const response = await PATCH(event);
 
 		expect(response.status).toBe(200);
 		expect(updateSet).toHaveBeenLastCalledWith(
 			expect.objectContaining({ uiLanguage: "hu" }),
 		);
 		expect(invalidateHomeSummary).toHaveBeenCalledWith("user-1");
+		expect(event.cookies.set).toHaveBeenCalledWith(
+			"alfyai-ui-language",
+			"hu",
+			expect.objectContaining({ path: "/" }),
+		);
 	});
 
 	it("keeps the cached home summary when the language sent is refused", async () => {

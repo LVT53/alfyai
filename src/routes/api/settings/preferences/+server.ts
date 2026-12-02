@@ -14,13 +14,13 @@ import {
 	modelPreferenceStorageForExplicitChoice,
 	modelPreferenceStorageForSystemDefault,
 } from "$lib/server/services/model-preferences";
+import { isUiLanguage, writeUiLanguage } from "$lib/server/ui-language";
 import { validateInstructionInput } from "$lib/shared/instructions";
 import { isValidTimeZone } from "$lib/shared/time-zone";
 import type { RequestHandler } from "./$types";
 
 const VALID_THEMES = ["system", "light", "dark"];
 const VALID_TITLE_LANGUAGES = ["auto", "en", "hu"];
-const VALID_UI_LANGUAGES = ["en", "hu"];
 
 export const PATCH: RequestHandler = async (event) => {
 	requireAuth(event);
@@ -86,7 +86,7 @@ export const PATCH: RequestHandler = async (event) => {
 	}
 
 	if (body.uiLanguage !== undefined) {
-		if (!VALID_UI_LANGUAGES.includes(body.uiLanguage as string)) {
+		if (!isUiLanguage(body.uiLanguage)) {
 			return json({ error: "Invalid uiLanguage" }, { status: 400 });
 		}
 		updates.uiLanguage = body.uiLanguage;
@@ -172,7 +172,10 @@ export const PATCH: RequestHandler = async (event) => {
 	// The home screen's figures and running-job labels are written in the UI
 	// language and cached per user for 30 seconds: a person who switches
 	// language should not see the old one's phase labels for half a minute.
-	if (updates.uiLanguage !== undefined) invalidateHomeSummary(userId);
+	if (isUiLanguage(body.uiLanguage)) {
+		invalidateHomeSummary(userId);
+		writeUiLanguage(event.cookies, body.uiLanguage);
+	}
 
 	return json({ success: true });
 };

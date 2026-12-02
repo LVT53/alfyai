@@ -47,6 +47,12 @@ import {
 } from "$lib/server/services/routing/region-runtime";
 import { assertSessionSecret } from "$lib/server/session-secret";
 import {
+	isAppPage,
+	isUiLanguage,
+	readUiLanguage,
+	writeUiLanguage,
+} from "$lib/server/ui-language";
+import {
 	SESSION_EXPIRED_CODE,
 	SESSION_EXPIRED_HEADER,
 	SESSION_EXPIRED_MESSAGE,
@@ -469,8 +475,28 @@ const appHandle: Handle = async ({ event, resolve }) => {
 		throw redirect(303, "/");
 	}
 
+	const isApp = isAppPage(event.route?.id ?? null);
+	if (
+		!isApp &&
+		!isApiRequest(path) &&
+		event.request.method === "GET" &&
+		event.url.searchParams.has("lang")
+	) {
+		const choice = event.url.searchParams.get("lang");
+		if (isUiLanguage(choice)) writeUiLanguage(event.cookies, choice);
+		const destination = new URL(event.url);
+		destination.searchParams.delete("lang");
+		throw redirect(303, destination.href);
+	}
+
+	const accountLanguage = isApp ? event.locals.user?.uiLanguage : undefined;
+	const language = isUiLanguage(accountLanguage)
+		? accountLanguage
+		: readUiLanguage(event.cookies);
 	const response = await resolve(event, {
 		preload: ({ type }) => type === "js",
+		transformPageChunk: ({ html }) =>
+			html.replace('<html lang="en">', `<html lang="${language}">`),
 	});
 	if (
 		response.headers.get("content-type")?.includes("text/html") &&

@@ -2,6 +2,12 @@
 
 const commonDict = {
 	en: {
+		"public.language.label": "Language",
+		"public.language.en": "English",
+		"public.language.hu": "Magyar",
+		"public.foot.label": "Site links",
+		"public.foot.about": "About",
+		"public.foot.privacy": "Privacy",
 		"appVersion.label": "App version {version}",
 		"appVersion.title": "AlfyAI {version}",
 		cachedInput: "Cached input",
@@ -346,6 +352,12 @@ const commonDict = {
 		// ── end everyday-screens redesign ─────────────────────────────────
 	},
 	hu: {
+		"public.language.label": "Nyelv",
+		"public.language.en": "English",
+		"public.language.hu": "Magyar",
+		"public.foot.label": "Oldalhivatkozások",
+		"public.foot.about": "Rólunk",
+		"public.foot.privacy": "Adatvédelem",
 		"appVersion.label": "Alkalmazásverzió: {version}",
 		"appVersion.title": "AlfyAI {version}",
 		cachedInput: "Gyorsítótárazott bemenet",

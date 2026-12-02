@@ -52,7 +52,7 @@ vi.mock("$lib/server/db", () => ({
 							preferredModel: "model2",
 							theme: "system",
 							titleLanguage: "auto",
-							uiLanguage: "en",
+							uiLanguage: "hu",
 							preferredPersonalityId: null,
 						},
 					]),
@@ -101,6 +101,7 @@ function createAuthenticatedLoadEvent() {
 			},
 		},
 		depends: vi.fn(),
+		cookies: { set: vi.fn() },
 	} as unknown as Parameters<typeof load>[0];
 }
 
@@ -122,8 +123,9 @@ describe("(app) layout load", () => {
 			conversationsPromise as ReturnType<typeof listConversations>,
 		);
 
+		const event = createAuthenticatedLoadEvent();
 		const loadPromise: Promise<LoadResult> = Promise.resolve(
-			load(createAuthenticatedLoadEvent()),
+			load(event),
 		) as Promise<LoadResult>;
 		const earlyResult = (await Promise.race([
 			loadPromise.then((result) => ({ status: "resolved" as const, result })),
@@ -138,6 +140,11 @@ describe("(app) layout load", () => {
 				"Expected app shell load to resolve before conversations",
 			);
 		}
+		expect(event.cookies.set).toHaveBeenCalledWith(
+			"alfyai-ui-language",
+			"hu",
+			expect.objectContaining({ path: "/" }),
+		);
 		expect(earlyResult.result).toEqual(
 			expect.objectContaining({
 				maxMessageLength: 12000,

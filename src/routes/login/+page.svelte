@@ -1,10 +1,4 @@
 <script lang="ts">
-import { goto, invalidateAll } from "$app/navigation";
-import { page } from "$app/state";
-import { login, verifyTwoStepSignIn } from "$lib/client/api/auth";
-import { ApiError } from "$lib/client/api/http";
-import { clearClientAccountState } from "$lib/client/session-boundary";
-import { type I18nKey, t } from "$lib/i18n";
 import {
 	AlertTriangle,
 	ArrowLeft,
@@ -12,9 +6,16 @@ import {
 	EyeOff,
 	KeyRound,
 } from "@lucide/svelte";
-import LogoMark from "$lib/components/chat/LogoMark.svelte";
-import Spinner from "$lib/components/ui/Spinner.svelte";
 import { tick } from "svelte";
+import { goto, invalidateAll } from "$app/navigation";
+import { page } from "$app/state";
+import { login, verifyTwoStepSignIn } from "$lib/client/api/auth";
+import { ApiError } from "$lib/client/api/http";
+import { clearClientAccountState } from "$lib/client/session-boundary";
+import LogoMark from "$lib/components/chat/LogoMark.svelte";
+import PublicPage from "$lib/components/layout/PublicPage.svelte";
+import Spinner from "$lib/components/ui/Spinner.svelte";
+import { type I18nKey, t } from "$lib/i18n";
 
 /**
  * Server error keys this page is willing to localize. An allowlist rather than
@@ -48,7 +49,7 @@ let rememberMe = $state(false);
 let formRef = $state<HTMLFormElement | null>(null);
 
 /**
- * The card's two steps. `?step=two-step` is what a native form post lands on
+ * The sign-in flow's two steps. `?step=two-step` is what a native form post lands on
  * when the account has a factor (the password step's redirect), so the first
  * hydrated frame is already asking for the code (R15).
  */
@@ -80,7 +81,7 @@ $effect(() => {
 	hydrated = true;
 });
 
-// The code step is the only field on the card; put the caret in it as soon as
+// The code step has only one field; put the caret in it as soon as
 // it appears (a query-param step included).
 $effect(() => {
 	if (step === "password") return;
@@ -243,19 +244,10 @@ async function verifySecondStep(event?: SubmitEvent) {
   <title>{$t('login.signIn')}</title>
 </svelte:head>
 
-<div class="flex min-h-[100svh] w-full items-center justify-center bg-surface-page px-4 py-6 md:px-8 md:py-10">
-  <div class="mx-auto w-full max-w-[448px] rounded-lg border border-border bg-surface-elevated p-lg md:p-xl shadow-lg">
-    <!-- Consistency pass: the first screen of the product was the only one
-         that did not look like the product. It carries the wordmark now, and
-         the heading joins the 1.75rem / 1.5rem Libre Baskerville ramp instead
-         of jumping a size at the md breakpoint. -->
-    <div class="mb-5 flex items-center justify-center gap-2" data-testid="login-wordmark">
-      <LogoMark size={22} />
-      <span class="login-wordmark">AlfyAI</span>
-    </div>
-
-    <div class="mb-6 text-center md:mb-8" data-testid="login-heading">
-      <h1 class="login-title">
+<PublicPage placement="top">
+    <div class="public-head mb-6 md:mb-8">
+      <div class="public-mark"><LogoMark size={44} /></div>
+      <h1 class="public-title">
         {#if step === 'password'}
           {$t('login.signIn')}
         {:else if step === 'backup'}
@@ -265,9 +257,9 @@ async function verifySecondStep(event?: SubmitEvent) {
         {/if}
       </h1>
       {#if step === 'password'}
-        <p class="text-sm text-text-muted">{$t('login.welcomeBack')}</p>
+        <p class="public-line">{$t('login.welcomeBack')}</p>
       {:else}
-        <p class="login-step-line">
+        <p class="public-line">
           {step === 'backup' ? $t('login.twoStepBackupLine') : $t('login.twoStepLine')}
         </p>
       {/if}
@@ -466,40 +458,11 @@ async function verifySecondStep(event?: SubmitEvent) {
         </div>
       </form>
     {/if}
-  </div>
-</div>
+</PublicPage>
 
 <style>
-	/* One title ramp across the product: Libre Baskerville at −0.02em. */
-	.login-title {
-		margin: 0 0 0.5rem 0;
-		font-family: var(--font-serif);
-		font-size: 1.5rem;
-		font-weight: 500;
-		letter-spacing: -0.02em;
-		color: var(--text-primary);
-	}
-
-	.login-wordmark {
-		font-family: var(--font-sans);
-		font-size: 1.25rem;
-		font-weight: 600;
-		letter-spacing: -0.03em;
-		color: var(--text-primary);
-		opacity: 0.9;
-	}
-
-	/* The second step's line: the mockup's two centred lines, kept as one
-	   sentence at the card's width so it still reads on a phone. */
-	.login-step-line {
-		margin: 0;
-		font-size: 0.8125rem;
-		line-height: 1.55;
-		color: var(--text-muted);
-	}
-
 	/* The rejected state: a tinted line, not a bare red sentence, so it
-	   reads as part of the card in both themes. */
+	   reads clearly in both themes. */
 	.login-error {
 		display: flex;
 		align-items: flex-start;

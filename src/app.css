@@ -10,6 +10,7 @@
 @import "./lib/styles/kit/82-data.css" layer(components);
 @import "./lib/styles/kit/85-section-index.css" layer(components);
 @import "./lib/styles/kit/90-chrome.css" layer(components);
+@import "./lib/styles/kit/94-public.css" layer(components);
 @config "../tailwind.config.ts";
 @source "./**/*.{svelte,ts,js}";
 

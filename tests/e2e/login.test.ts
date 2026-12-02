@@ -1,5 +1,45 @@
 import { expect, test } from "@playwright/test";
 
+test("[public] remembers Magyar on the device and keeps the sign-in address", async ({
+	page,
+	browser,
+}) => {
+	const address = "/login?next=%2Fguide&session=expired";
+	await page.goto(address);
+	await expect(page.locator("html")).toHaveAttribute("lang", "en");
+
+	await page.getByRole("link", { name: "Magyar" }).click();
+	await expect(page).toHaveURL(new URL(address, page.url()).href);
+	await expect(page.locator("html")).toHaveAttribute("lang", "hu");
+	await expect(page.getByRole("link", { name: "Magyar" })).toHaveAttribute(
+		"aria-current",
+		"true",
+	);
+	await expect(
+		page.getByRole("heading", { name: "Bejelentkezés" }),
+	).toBeVisible();
+
+	await page.reload();
+	await expect(
+		page.getByRole("heading", { name: "Bejelentkezés" }),
+	).toBeVisible();
+
+	const withoutPreference = await browser.newContext({
+		locale: "hu-HU",
+		javaScriptEnabled: false,
+	});
+	try {
+		const englishPage = await withoutPreference.newPage();
+		await englishPage.goto(page.url());
+		await expect(
+			englishPage.getByRole("heading", { name: "Sign in" }),
+		).toBeVisible();
+		await expect(englishPage.locator("html")).toHaveAttribute("lang", "en");
+	} finally {
+		await withoutPreference.close();
+	}
+});
+
 test.describe("Login Page", () => {
 	test.beforeEach(async ({ page }) => {
 		await page.goto("/login", { waitUntil: "domcontentloaded" });

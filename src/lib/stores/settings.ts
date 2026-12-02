@@ -33,7 +33,6 @@ export const sendWithEnter = writable<boolean>(false);
 
 const SELECTED_MODEL_KEY = "selectedModel";
 const TITLE_LANGUAGE_KEY = "titleLanguage";
-const UI_LANGUAGE_KEY = "uiLanguage";
 // The zone THIS browser saw the last time it looked (shouldSaveDetectedTimeZone).
 const DETECTED_TIME_ZONE_KEY = "detectedTimeZone";
 const REASONING_DEPTH_KEY = "reasoningDepth";
@@ -42,7 +41,6 @@ const LEGACY_THINKING_MODE_KEY = "thinkingMode";
 export function initSettings(serverPrefs?: {
 	model?: ModelId;
 	titleLanguage?: TitleLanguage;
-	uiLanguage?: UiLanguage;
 }): void {
 	if (!canUseStorage()) {
 		return;
@@ -76,20 +74,6 @@ export function initSettings(serverPrefs?: {
 		);
 		if (storedTitleLang) {
 			titleLanguage.set(storedTitleLang);
-		}
-	}
-
-	if (serverPrefs?.uiLanguage !== undefined) {
-		uiLanguage.set(serverPrefs.uiLanguage);
-		persist(UI_LANGUAGE_KEY, serverPrefs.uiLanguage);
-	} else {
-		const storedUiLanguage = read<UiLanguage | null>(
-			UI_LANGUAGE_KEY,
-			null,
-			(v): v is UiLanguage => v === "en" || v === "hu",
-		);
-		if (storedUiLanguage) {
-			uiLanguage.set(storedUiLanguage);
 		}
 	}
 
@@ -163,7 +147,6 @@ export async function setTitleLanguageAndSync(
 
 export async function setUiLanguageAndSync(lang: UiLanguage): Promise<void> {
 	uiLanguage.set(lang);
-	persist(UI_LANGUAGE_KEY, lang);
 	try {
 		await updateUserPreferences({ uiLanguage: lang });
 	} catch {
