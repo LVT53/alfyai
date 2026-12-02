@@ -70,19 +70,12 @@ const drawerFocusTrap = focusTrap({
 	     "N resolved" toggle) as its header — `titleVisuallyHidden` keeps
 	     `DialogShell`'s title as the sheet's ACCESSIBLE name without a second,
 	     visually duplicate heading. -->
-	<!-- zIndexClass: this sheet opens from a button INSIDE
-	     `DocumentWorkspace.svelte`'s mobile shell, whose own
-	     `.workspace-mobile-backdrop` sits at `z-index: 95` — DialogShell's
-	     default `z-50` renders behind it (found by screenshot, not by any
-	     role/text query: the sheet is still genuinely "visible" and
-	     interactive to Testing Library/Playwright, just painted under the
-	     backdrop). Same fix, same value, same reasoning as
-	     `MobileToolbar.svelte`'s own "More" sheet. -->
+	<!-- The phone sheet uses the menu layer above the workspace panel. -->
 	<DialogShell
 		{title}
 		titleVisuallyHidden
 		phonePresentation="sheet"
-		zIndexClass="z-[150]"
+		zIndexClass="z-menu"
 		{onClose}
 	>
 		{@render children({ presentation: 'sheet' })}

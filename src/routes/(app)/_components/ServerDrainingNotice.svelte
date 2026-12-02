@@ -14,7 +14,7 @@ let {
 		aria-live="polite"
 		aria-labelledby="server-draining-title"
 		aria-describedby="server-draining-description"
-		class="pointer-events-none fixed inset-x-0 top-0 z-[140] flex justify-center px-md pt-md"
+		class="pointer-events-none fixed inset-x-0 top-0 z-notice flex justify-center px-md pt-md"
 		data-testid="server-draining-notice"
 	>
 		<div

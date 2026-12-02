@@ -44,7 +44,7 @@ const SCOPE = [
 		: $t('admin.system.skills.createTitle')}
 	description={$t('admin.system.skills.dialogHint')}
 	maxWidthClass="max-w-[840px]"
-	zIndexClass="z-[100]"
+	zIndexClass="z-dialog"
 	{onClose}
 >
 	<div class="sys-grid3">

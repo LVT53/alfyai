@@ -21,6 +21,7 @@ import { describe, expect, it } from "vitest";
 const componentsDir = dirname(fileURLToPath(import.meta.url));
 
 const TOUCHED_FILES = [
+	"../styles/kit/20-buttons.css",
 	"layout/Header.svelte",
 	"sidebar/ProjectItem.svelte",
 	"sidebar/ConversationItem.svelte",

@@ -830,7 +830,7 @@ onDestroy(() => {
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
 	<div
 		use:portal
-		class="search-portal-backdrop fixed inset-0 z-[100] flex items-center justify-center p-4"
+		class="search-portal-backdrop fixed inset-0 z-panel-dialog flex items-center justify-center p-4"
 		onclick={handleBackdropClick}
 		transition:backdropFade={{ duration: 150 }}
 	>
@@ -849,7 +849,7 @@ onDestroy(() => {
 					</h2>
 					<button
 						type="button"
-						class="search-modal-icon-button btn-icon-bare btn-icon-sm rounded-md text-icon-muted hover:text-icon-primary"
+						class="search-modal-icon-button btn-icon-bare btn-sm rounded-md text-icon-muted hover:text-icon-primary"
 						onclick={handleClose}
 						aria-label={$t('searchModal.close')}
 					>
@@ -876,7 +876,7 @@ onDestroy(() => {
 					{:else if searchQuery}
 						<button
 							type="button"
-							class="search-modal-icon-button btn-icon-bare btn-icon-sm rounded-md text-icon-muted hover:text-icon-primary"
+							class="search-modal-icon-button btn-icon-bare btn-sm rounded-md text-icon-muted hover:text-icon-primary"
 							onclick={() => (searchQuery = '')}
 							aria-label={$t('searchModal.clear')}
 						>
@@ -1143,7 +1143,7 @@ onDestroy(() => {
 												{#if sourceConversationHref(row.document)}
 													<button
 														type="button"
-														class="search-source-button btn-icon-bare btn-icon-sm my-1.5 mr-1.5 flex shrink-0 items-center justify-center rounded-md text-icon-muted hover:text-icon-primary"
+														class="search-source-button btn-icon-bare btn-sm my-1.5 mr-1.5 flex shrink-0 items-center justify-center rounded-md text-icon-muted hover:text-icon-primary"
 														onclick={(event) => openDocumentSource(event, row.document)}
 														aria-label={$t('searchModal.openSourceChat')}
 														title={$t('searchModal.openSourceChat')}

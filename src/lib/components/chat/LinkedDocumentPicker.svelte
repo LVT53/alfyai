@@ -361,7 +361,7 @@ $effect(() => {
 	.linked-document-backdrop {
 		position: fixed;
 		inset: 0;
-		z-index: 60;
+		z-index: var(--z-menu);
 		display: flex;
 		align-items: flex-end;
 		justify-content: center;

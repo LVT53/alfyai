@@ -333,7 +333,7 @@ function startChatInProject(e: MouseEvent) {
 			bind:this={menuRef}
 			use:portal
 			role="menu"
-			class="project-menu z-[9999] overflow-hidden rounded-lg border p-1"
+			class="project-menu z-menu overflow-hidden rounded-lg border p-1"
 			style={`${menuPositionStyle} --project-menu-bg: ${menuBaseBackground};`}
 		>
 			<button

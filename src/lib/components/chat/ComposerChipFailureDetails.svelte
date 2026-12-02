@@ -128,7 +128,7 @@ $effect(() => {
 	   own chrome, as the outline disclosure's popover does. */
 	.composer-chip-failure-details {
 		position: fixed;
-		z-index: 60;
+		z-index: var(--z-menu);
 		width: max-content;
 		min-width: 200px;
 		max-width: min(320px, calc(100vw - 2 * 16px));

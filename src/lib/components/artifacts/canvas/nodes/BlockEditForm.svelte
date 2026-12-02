@@ -240,11 +240,11 @@ const ownKeys: Attachment<HTMLFormElement> = (element) => {
 
 {#if phone}
 	{@render children?.()}
-	<!-- z-[150]: the phone shell's own backdrop is at 95, as for the panel's other sheets (AnchoredPopover). -->
+	<!-- The phone sheet uses the menu layer above the workspace panel. -->
 	<DialogShell
 		title={$t("common.edit")}
 		phonePresentation="sheet"
-		zIndexClass="z-[150]"
+		zIndexClass="z-menu"
 		onClose={leave}
 	>
 		{@render formView()}
@@ -374,8 +374,7 @@ const ownKeys: Attachment<HTMLFormElement> = (element) => {
 	}
 
 	.edit__button--primary:hover:not(:disabled) {
-		background: var(--accent-fill);
-		filter: brightness(1.08);
+		background: var(--accent-fill-hover);
 	}
 
 	.edit__button:disabled {

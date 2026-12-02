@@ -339,7 +339,7 @@ function tryAgain() {
 		position: absolute;
 		bottom: calc(100% + 8px);
 		left: 50%;
-		z-index: 50;
+		z-index: var(--z-tooltip);
 		padding: var(--space-sm) var(--space-md);
 		border: 1px solid var(--border-default);
 		border-radius: var(--radius-md);

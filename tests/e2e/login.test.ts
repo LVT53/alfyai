@@ -15,6 +15,74 @@ test.describe("Login Page", () => {
 		);
 	});
 
+	test("Soft sign-in button follows theme, focus, touch size and reduced motion", async ({
+		browser,
+		page,
+	}) => {
+		const submit = page.getByRole("button", { name: "Sign in" });
+		await expect(submit).toBeEnabled();
+
+		await page.setViewportSize({ width: 1440, height: 900 });
+		await page.emulateMedia({
+			colorScheme: "light",
+			reducedMotion: "no-preference",
+		});
+		await expect(submit).toHaveCSS("background-color", "rgb(174, 86, 48)");
+		await expect(submit).toHaveCSS("color", "rgb(255, 255, 255)");
+		await expect(submit).toHaveCSS("min-height", "38px");
+		await expect(submit).toHaveCSS("border-radius", "10px");
+		await expect(submit).toHaveCSS(
+			"transition-duration",
+			"0.1s, 0.1s, 0.1s, 0.1s",
+		);
+		await page.getByLabel("Remember me").focus();
+		await page.keyboard.press("Tab");
+		await expect(submit).toBeFocused();
+		await expect(submit).toHaveCSS("outline-width", "2px");
+		await expect(submit).toHaveCSS("outline-color", "rgb(193, 95, 60)");
+
+		await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+		await expect(submit).toHaveCSS("background-color", "rgb(184, 90, 51)");
+		await expect(submit).toHaveCSS("color", "rgb(255, 255, 255)");
+		await expect
+			.poll(() =>
+				submit.evaluate((button) =>
+					Math.max(
+						...getComputedStyle(button)
+							.transitionDuration.split(",")
+							.map((duration) => Number.parseFloat(duration)),
+					),
+				),
+			)
+			.toBeLessThan(0.001);
+
+		for (const width of [640, 639, 390, 320]) {
+			await page.setViewportSize({ width, height: 844 });
+			await expect(submit).toHaveCSS(
+				"min-height",
+				width >= 640 ? "38px" : "44px",
+			);
+			const box = await submit.boundingBox();
+			expect(box).toBeTruthy();
+			expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(width);
+		}
+
+		const touchTablet = await browser.newContext({
+			hasTouch: true,
+			viewport: { width: 768, height: 900 },
+		});
+		try {
+			const tablet = await touchTablet.newPage();
+			await tablet.goto(page.url());
+			await expect(tablet.getByRole("button", { name: "Sign in" })).toHaveCSS(
+				"min-height",
+				"44px",
+			);
+		} finally {
+			await touchTablet.close();
+		}
+	});
+
 	test("remember me toggle is submitted with credentials", async ({ page }) => {
 		let submittedBody: Record<string, unknown> | null = null;
 

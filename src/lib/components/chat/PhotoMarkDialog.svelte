@@ -70,7 +70,7 @@ const trap = focusTrap({
 	.photo-mark-dialog {
 		position: fixed;
 		inset: 0;
-		z-index: 60;
+		z-index: var(--z-dialog);
 		display: flex;
 		flex-direction: column;
 		background: var(--surface-page);

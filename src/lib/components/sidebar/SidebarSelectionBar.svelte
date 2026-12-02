@@ -357,7 +357,7 @@ export function holdsKeyboardFocus(): boolean {
 		use:portal
 		role="menu"
 		aria-label={$t('sidebar.moveToProject')}
-		class="conversation-menu z-[9999] overflow-y-auto overscroll-contain rounded-lg border p-1"
+		class="conversation-menu z-menu overflow-y-auto overscroll-contain rounded-lg border p-1"
 		style={`${moveMenuStyle} --conversation-menu-bg: ${moveMenuBackground};`}
 	>
 		{#each projects as project (project.id)}

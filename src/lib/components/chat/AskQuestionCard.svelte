@@ -603,11 +603,10 @@ function takeKey(event: KeyboardEvent) {
 		border-color: color-mix(in srgb, var(--text-primary) 16%, transparent);
 	}
 
-	/* The filled Send buttons cannot go grey (their text is white): they shift their fill
-	   toward the text colour, a little darker in light and a little lighter in dark. */
+	/* The keyboard and inline Send buttons use the same hover as the kit's primary. */
 	.btn-send:hover:not(:disabled),
 	.mini-send:hover:not(:disabled) {
-		background: color-mix(in srgb, var(--accent-fill) 88%, var(--text-primary));
+		background: var(--accent-fill-hover);
 	}
 
 	.opt.sel {

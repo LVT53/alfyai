@@ -596,7 +596,7 @@ onMount(() => {
 						aria-hidden="true"
 						class={selected
 							? "flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border border-accent-fill bg-accent-fill text-on-accent transition-colors duration-150"
-							: "flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border border-icon-muted text-on-accent transition-colors duration-150"}
+							: "flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border border-icon-muted transition-colors duration-150"}
 					>
 						{#if selected}
 							<Check size={12} strokeWidth={3} aria-hidden="true" />
@@ -685,7 +685,7 @@ onMount(() => {
 				bind:this={menuRef}
 				use:portal
 				role="menu"
-				class="conversation-menu z-[9999] overflow-hidden rounded-lg border p-1"
+				class="conversation-menu z-menu overflow-hidden rounded-lg border p-1"
 				style={`${menuPositionStyle} --conversation-menu-bg: ${menuBaseBackground};`}
 			>
 				<button
@@ -757,7 +757,7 @@ onMount(() => {
 			<div
 				bind:this={submenuRef}
 				use:portal
-				class="conversation-menu z-[10000] overflow-hidden rounded-lg border p-1"
+				class="conversation-menu z-menu overflow-hidden rounded-lg border p-1"
 				style={`${submenuPositionStyle} --conversation-menu-bg: ${menuBaseBackground};`}
 			>
 				{#each projects as proj (proj.id)}

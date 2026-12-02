@@ -1279,7 +1279,7 @@ function highlight(key: string) {
 {/if}
 
 {#if modelIconCropJob}
-	<div class="fixed inset-0 z-[110]">
+	<div class="fixed inset-0 z-panel-dialog">
 		<CampaignCropModal
 			imageSrc={modelIconCropJob.imageSrc}
 			ratio={1}

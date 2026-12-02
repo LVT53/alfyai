@@ -65,7 +65,7 @@ function generatePassword() {
 	description={$t('admin.users.createUserDescription')}
 	onClose={onCancel}
 	maxWidthClass="max-w-[38rem]"
-	zIndexClass="z-[9999]"
+	zIndexClass="z-panel-dialog"
 >
 	<div class="max-h-[calc(100vh-2rem)] overflow-y-auto">
 		<div class="grid gap-4">

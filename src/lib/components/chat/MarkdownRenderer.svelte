@@ -1108,7 +1108,7 @@ $effect(() => {
 
   .source-link-tooltip-floating {
     position: fixed;
-    z-index: 90;
+    z-index: var(--z-tooltip);
     display: flex;
     width: max-content;
     flex-direction: column;

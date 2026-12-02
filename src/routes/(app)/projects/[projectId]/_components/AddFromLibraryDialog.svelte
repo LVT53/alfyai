@@ -126,7 +126,7 @@ $effect(() => {
 		titleVisuallyHidden
 		onClose={onClose}
 		maxWidthClass="max-w-[560px]"
-		zIndexClass="z-[100]"
+		zIndexClass="z-dialog"
 		phonePresentation="sheet"
 	>
 		<div class="picker-head">

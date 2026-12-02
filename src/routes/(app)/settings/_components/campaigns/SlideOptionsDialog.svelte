@@ -80,7 +80,7 @@ function toggleControl(control: string, checked: boolean) {
 	description={$t('admin.campaigns.slideOptionsDescription')}
 	onClose={onClose}
 	maxWidthClass="max-w-[34rem]"
-	zIndexClass="z-[9999]"
+	zIndexClass="z-panel-dialog"
 >
 	<div class="option-stack">
 		<section class:focused={focus === 'layout'}>

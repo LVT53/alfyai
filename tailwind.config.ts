@@ -32,8 +32,9 @@ export default {
 					tintStrong: 'var(--accent-tint-strong)'
 				},
 				// Artifacts redesign §9.1: the text colour for a filled --accent-fill
-				// button/badge (white in light, near-black in dark).
+				// button or badge in either theme.
 				'on-accent': 'var(--on-accent)',
+				'on-danger': 'var(--on-danger)',
 				border: {
 					DEFAULT: 'var(--border-default)',
 					subtle: 'var(--border-subtle)',
@@ -44,7 +45,8 @@ export default {
 					page: 'var(--surface-page)',
 					elevated: 'var(--surface-elevated)',
 					overlay: 'var(--surface-overlay)',
-					code: 'var(--surface-code)'
+					code: 'var(--surface-code)',
+					raised: 'var(--surface-raised)'
 				},
 				// Semantic Icon Tokens
 				icon: {
@@ -54,7 +56,8 @@ export default {
 				// Semantic Status Tokens
 				danger: {
 					DEFAULT: 'var(--danger)',
-					hover: 'var(--danger-hover)'
+					hover: 'var(--danger-hover)',
+					fill: 'var(--danger-fill)'
 				},
 				success: {
 					DEFAULT: 'var(--success)',
@@ -90,6 +93,15 @@ export default {
 				'focus-ring': 'var(--focus-ring)'
 			},
 			zIndex: {
+				'scrim': 'var(--z-scrim)',
+				'drawer': 'var(--z-drawer)',
+				'dialog': 'var(--z-dialog)',
+				'panel': 'var(--z-panel)',
+				'menu': 'var(--z-menu)',
+				'tooltip': 'var(--z-tooltip)',
+				'toast': 'var(--z-toast)',
+				'notice': 'var(--z-notice)',
+				'panel-dialog': 'var(--z-panel-dialog)',
 				// A board's own overlays, inside the board's stacking context.
 				'artifact-overlay': 'var(--artifact-overlay-z)'
 			},
@@ -102,6 +114,7 @@ export default {
 				'2xl': 'var(--space-2xl)',
 			},
 			borderRadius: {
+				'control': 'var(--radius-control)',
 				'sm': 'var(--radius-sm)',
 				'md': 'var(--radius-md)',
 				'lg': 'var(--radius-lg)',

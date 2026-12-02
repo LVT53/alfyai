@@ -83,7 +83,7 @@ function onKeydown(event: KeyboardEvent) {
 		top: calc(100% + 0.4rem);
 		left: 50%;
 		transform: translateX(-50%);
-		z-index: 60;
+		z-index: var(--z-tooltip);
 		width: max-content;
 		max-width: min(18rem, 78vw);
 		padding: 0.5rem 0.65rem;

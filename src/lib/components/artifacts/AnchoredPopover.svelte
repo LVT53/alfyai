@@ -181,14 +181,11 @@ const popoverFocusTrap = focusTrap({
 </script>
 
 {#if isPhone}
-	<!-- zIndexClass: opened from a button inside the mobile shell, whose own
-	     `.workspace-mobile-backdrop` sits at `z-index: 95` — DialogShell's
-	     default `z-50` would paint behind it. Same fix, same value, as
-	     `MobileToolbar.svelte`'s own "More" sheet / `CommentsSheet.svelte`. -->
+	<!-- The phone sheet uses the menu layer above the workspace panel. -->
 	<DialogShell
 		{title}
 		phonePresentation="sheet"
-		zIndexClass="z-[150]"
+		zIndexClass="z-menu"
 		{onClose}
 	>
 		{@render children()}
@@ -225,12 +222,8 @@ const popoverFocusTrap = focusTrap({
 <style>
 	.anchored-popover {
 		position: fixed;
-		/* 60 rendered UNDER the expanded panel shell
-		   (`DocumentWorkspace.svelte`'s `.workspace-shell-expanded`,
-		   z-index 115); 130 clears it, matching `ConfirmDialog.svelte`'s own
-		   default `zIndexClass="z-[130]"` for "must be above other floating
-		   chrome" (rd/review-2-5.md:168-175). */
-		z-index: 130;
+		/* Portaled popovers sit above the expanded workspace panel. */
+		z-index: var(--z-menu);
 		display: flex;
 		flex-direction: column;
 		overflow: hidden;

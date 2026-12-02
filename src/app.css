@@ -1,4 +1,6 @@
 @import "tailwindcss/index.css";
+@import "./lib/styles/kit/10-base.css" layer(components);
+@import "./lib/styles/kit/20-buttons.css" layer(components);
 @config "../tailwind.config.ts";
 @source "./**/*.{svelte,ts,js}";
 
@@ -86,6 +88,53 @@
 		/* Artifacts redesign §9.1: native controls (checkboxes, selects, the
 		   chip dropdown) follow the app's own theme rather than the OS's. */
 		color-scheme: light;
+
+		--danger-fill: #c62828;
+		--danger-fill-hover: color-mix(in srgb, var(--danger-fill) 86%, #000000);
+		--danger-tint: color-mix(in srgb, var(--danger) 11%, transparent);
+		--surface-raised: #ffffff;
+		--surface-hover: color-mix(in srgb, var(--text-primary) 5%, transparent);
+		--surface-selected: color-mix(
+			in srgb,
+			var(--text-primary) 5%,
+			var(--surface-elevated)
+		);
+		--shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.18);
+		--composer-bg: color-mix(
+			in srgb,
+			var(--surface-elevated) 82%,
+			var(--surface-page) 18%
+		);
+		--chart-1: var(--accent);
+		--chart-2: #34506b;
+		--chart-3: #4f8f8b;
+		--chart-4: #7a5c85;
+		--chart-5: #8a8780;
+		--chart-grid: color-mix(in srgb, var(--text-primary) 9%, transparent);
+		--ramp-1: var(--accent);
+		--ramp-2: color-mix(in srgb, var(--accent) 60%, transparent);
+		--ramp-3: color-mix(in srgb, var(--accent) 36%, transparent);
+		--ramp-4: color-mix(in srgb, var(--accent) 20%, transparent);
+		--ramp-5: color-mix(in srgb, var(--text-primary) 58%, var(--surface-page));
+		--ramp-6: color-mix(in srgb, var(--text-primary) 36%, var(--surface-page));
+		--ramp-7: color-mix(in srgb, var(--text-primary) 18%, var(--surface-page));
+
+		--radius-control: 10px;
+		--radius-control-sm: 8px;
+		--control-h: 38px;
+		--control-h-sm: 32px;
+		--icon-btn: 38px;
+		--hit: 0px;
+		--field-font: 14px;
+		--z-scrim: 50;
+		--z-drawer: 55;
+		--z-dialog: 60;
+		--z-panel: 62;
+		--z-menu: 65;
+		--z-tooltip: 67;
+		--z-toast: 70;
+		--z-notice: 75;
+		--z-panel-dialog: calc(var(--z-panel) + 1);
 
 		--space-xs: 4px;
 		--space-sm: 8px;
@@ -213,8 +262,9 @@
 		   that replace the undefined --status-* tokens. */
 		--accent-text: #9f5135;
 		--accent-fill: #ae5630;
+		--accent-fill-hover: color-mix(in srgb, var(--accent-fill) 86%, #000000);
 		--on-accent: #ffffff;
-		--on-accent-hover: #ffffff;
+
 		--accent-tint: color-mix(in srgb, var(--accent) 12%, transparent);
 		--accent-tint-strong: color-mix(in srgb, var(--accent) 22%, transparent);
 		--alfy-mark: color-mix(in srgb, var(--accent) 15%, transparent);
@@ -284,6 +334,32 @@
 		/* Artifacts redesign §9.1: see the light root's own comment. */
 		color-scheme: dark;
 
+		--danger-fill: #c62828;
+		--danger-fill-hover: color-mix(in srgb, var(--danger-fill) 86%, #000000);
+		--danger-tint: color-mix(in srgb, var(--danger) 15%, transparent);
+		--surface-raised: #323232;
+		--surface-hover: color-mix(in srgb, var(--text-primary) 7%, transparent);
+		--surface-selected: color-mix(
+			in srgb,
+			var(--text-primary) 5%,
+			var(--surface-elevated)
+		);
+		--shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.45);
+		--composer-bg: var(--surface-elevated);
+		--chart-1: var(--accent);
+		--chart-2: #6f97bb;
+		--chart-3: #86cbc4;
+		--chart-4: #c4a8d1;
+		--chart-5: #8f8c85;
+		--chart-grid: color-mix(in srgb, var(--text-primary) 9%, transparent);
+		--ramp-1: var(--accent);
+		--ramp-2: color-mix(in srgb, var(--accent) 60%, transparent);
+		--ramp-3: color-mix(in srgb, var(--accent) 36%, transparent);
+		--ramp-4: color-mix(in srgb, var(--accent) 20%, transparent);
+		--ramp-5: color-mix(in srgb, var(--text-primary) 58%, var(--surface-page));
+		--ramp-6: color-mix(in srgb, var(--text-primary) 36%, var(--surface-page));
+		--ramp-7: color-mix(in srgb, var(--text-primary) 18%, var(--surface-page));
+
 		/* Shared tokens without semantic equivalents */
 		--bg-primary: #1a1a1a;
 		--text-secondary: #8a8a8a;
@@ -327,7 +403,7 @@
 		/* Semantic Tokens - Status */
 		--danger: #ff6b6b;
 		--danger-hover: #ff5757;
-		--on-danger: #1a1a1a;
+		--on-danger: #ffffff;
 		--success: #22c55e;
 		--success-hover: #4ade80;
 
@@ -364,9 +440,10 @@
 		   not repeated here because they are the same 12%/22% mix in both
 		   themes and already resolve against this block's own --accent. */
 		--accent-text: #e0937c;
-		--accent-fill: #d4836b;
-		--on-accent: #1a1a1a;
-		--on-accent-hover: #000000;
+		--accent-fill: #b85a33;
+		--accent-fill-hover: color-mix(in srgb, var(--accent-fill) 86%, #000000);
+		--on-accent: #ffffff;
+
 		--alfy-mark: color-mix(in srgb, var(--accent) 17%, transparent);
 		--alfy-mark-arrive: color-mix(in srgb, var(--accent) 36%, transparent);
 		--comment-mark: color-mix(in srgb, var(--caution) 17%, transparent);
@@ -623,20 +700,11 @@ body {
 		border-color: var(--accent);
 	}
 
-	/* The tick's colour is the one literal we cannot tokenise: a CSS variable
-	   cannot reach inside a data: URI, so the stroke has to be written out.
-	   Both values are still DERIVED FROM TOKENS and must stay in step with
-	   them — `checkbox-tick-contrast.test.ts` reads this file, pulls --accent
-	   out of each theme block, pulls the stroke out of each of these rules,
-	   and fails if the pair drops under 3:1 (WCAG 1.4.11, graphical objects).
-
-	   Light: stroke = --accent-contrast (#ffffff) on --accent (#c15f3c) = 4.23:1.
-	   Dark below: stroke = --surface-page (#1a1a1a) on --accent (#d4836b) = 6.02:1;
-	   white on that lighter dark-theme accent is only 2.89:1, which is why the
-	   dark tick is ink-on-accent rather than white-on-accent. */
+	/* A data-URI stroke cannot read CSS variables. Keep it white like
+	   --on-accent and check its contrast against --accent-fill in both themes. */
 	.custom-checkbox:checked {
-		background-color: var(--accent);
-		border-color: var(--accent);
+		background-color: var(--accent-fill);
+		border-color: var(--accent-fill);
 		background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
 		background-repeat: no-repeat;
 		background-position: center;
@@ -649,31 +717,12 @@ body {
 	   after :checked so that a box which is both paints the dash, which is what
 	   the native control does. */
 	.custom-checkbox:indeterminate {
-		background-color: var(--accent);
-		border-color: var(--accent);
+		background-color: var(--accent-fill);
+		border-color: var(--accent-fill);
 		background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M5 12h14'/%3E%3C/svg%3E");
 		background-repeat: no-repeat;
 		background-position: center;
 		background-size: 12px 12px;
-	}
-
-	/* Dark theme: same box, dark ink. --accent lightens to #d4836b in dark so
-	   that it reads against #1a1a1a, and that lighter accent no longer carries
-	   a white tick (2.89:1). Re-stroking the same two glyphs in --surface-page
-	   (#1a1a1a) takes the tick to 6.02:1 and the dash with it. Only the stroke
-	   changes — geometry, size and the box's own colours are untouched, so the
-	   light theme is byte-for-byte what it was. */
-	.dark .custom-checkbox:checked {
-		background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231a1a1a' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
-	}
-
-	.dark .custom-checkbox:indeterminate {
-		background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231a1a1a' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M5 12h14'/%3E%3C/svg%3E");
-	}
-
-	.custom-checkbox:focus-visible {
-		outline: 2px solid var(--focus-ring);
-		outline-offset: 2px;
 	}
 
 	.custom-checkbox:disabled {
@@ -683,166 +732,6 @@ body {
 
 	.custom-checkbox:disabled:hover:not(:checked):not(:indeterminate) {
 		border-color: var(--border-default);
-	}
-
-	/* Button Design System */
-	.btn-primary,
-	.btn-secondary,
-	.btn-ghost,
-	.btn-danger {
-		display: inline-flex;
-		flex-shrink: 0;
-		align-items: center;
-		justify-content: center;
-		min-height: 34px;
-		border-radius: var(--radius-md, 0.375rem);
-		font-family: var(--font-sans);
-		font-size: var(--text-sm);
-		letter-spacing: 0.025em;
-		font-weight: 500;
-		cursor: pointer;
-		transition:
-			color var(--duration-standard) var(--ease-out),
-			background-color var(--duration-standard) var(--ease-out),
-			border-color var(--duration-standard) var(--ease-out),
-			box-shadow var(--duration-standard) var(--ease-out),
-			opacity var(--duration-standard) var(--ease-out),
-			transform var(--duration-standard) var(--ease-out);
-		outline: none;
-	}
-
-	.btn-primary:focus-visible,
-	.btn-secondary:focus-visible,
-	.btn-ghost:focus-visible,
-	.btn-icon:focus-visible,
-	.btn-danger:focus-visible,
-	.btn-icon-bare:focus-visible {
-		box-shadow: 0 0 0 2px var(--focus-ring);
-	}
-
-	.btn-primary {
-		background-color: color-mix(in srgb, var(--accent) 12%, transparent);
-		/* Artifacts redesign §9.1: --accent text on this 12% accent tint was
-		   3.5:1 in light — under the 4.5:1 text minimum. --accent-text is the
-		   same accent hue, darkened/lightened per theme to clear it (see
-		   artifact-color-contrast.test.ts); every btn-primary user gets the
-		   fix, not just the artifact surfaces that motivated it. */
-		color: var(--accent-text);
-		border: 1px solid color-mix(in srgb, var(--accent) 38%, transparent);
-		padding: 0.3125rem 0.75rem;
-	}
-	.btn-primary:hover {
-		/* Wave 2.5 review (F2): this used to darken to an 18% tint on hover,
-		   which measured 4.36:1 for --accent-text on it in light — under the
-		   4.5:1 minimum the 12% resting tint above was specifically chosen to
-		   clear (artifact-color-contrast.test.ts). Keeping the SAME 12% tint
-		   on hover keeps that already-verified ratio; only the border darkens
-		   to still read as a hover state. */
-		background-color: color-mix(in srgb, var(--accent) 12%, transparent);
-		border-color: color-mix(in srgb, var(--accent) 55%, transparent);
-	}
-
-	.btn-secondary {
-		background-color: transparent;
-		border: 1px solid color-mix(in srgb, var(--text-primary) 50%, transparent);
-		color: var(--text-primary);
-		padding: 0.3125rem 0.75rem;
-	}
-	.btn-secondary:hover {
-		background-color: color-mix(
-			in srgb,
-			var(--surface-overlay) 78%,
-			var(--surface-page) 22%
-		);
-		border-color: color-mix(in srgb, var(--text-primary) 70%, transparent);
-	}
-
-	.btn-ghost {
-		background-color: transparent;
-		color: var(--text-primary);
-		padding: 0.3125rem 0.75rem;
-		border: none;
-	}
-	.btn-ghost:hover {
-		color: var(--icon-primary);
-		opacity: 0.72;
-	}
-
-	.btn-icon {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		line-height: 0;
-		background-color: transparent;
-		min-width: 40px;
-		min-height: 40px;
-		padding: 0.375rem;
-		color: var(--icon-muted);
-		border: none;
-	}
-	.btn-icon:hover {
-		color: var(--icon-primary);
-		opacity: 0.78;
-	}
-
-	.btn-icon-bare {
-		display: inline-flex;
-		flex-shrink: 0;
-		align-items: center;
-		justify-content: center;
-		min-height: 40px;
-		min-width: 40px;
-		padding: 0.375rem;
-		background-color: transparent;
-		border: none;
-		border-radius: var(--radius-md, 0.375rem);
-		color: var(--icon-muted);
-		cursor: pointer;
-		transition:
-			color var(--duration-standard) var(--ease-out),
-			opacity var(--duration-standard) var(--ease-out),
-			box-shadow var(--duration-standard) var(--ease-out),
-			transform var(--duration-standard) var(--ease-out);
-		outline: none;
-	}
-	.btn-icon-bare:hover {
-		color: var(--icon-primary);
-		opacity: 0.78;
-	}
-
-	.btn-danger {
-		background-color: color-mix(in srgb, var(--danger) 12%, transparent);
-		color: var(--danger);
-		border: 1px solid color-mix(in srgb, var(--danger) 38%, transparent);
-		padding: 0.3125rem 0.75rem;
-	}
-	.btn-danger:hover {
-		background-color: color-mix(in srgb, var(--danger) 18%, transparent);
-		border-color: color-mix(in srgb, var(--danger) 55%, transparent);
-	}
-
-	.btn-sm {
-		min-height: 30px;
-		padding: 0.2rem 0.5rem;
-		font-size: var(--text-2xs);
-	}
-
-	.btn-lg {
-		min-height: 44px;
-		padding: 0.5rem 1rem;
-		font-size: var(--text-base);
-	}
-
-	.btn-icon-sm {
-		min-height: 32px;
-		min-width: 32px;
-		padding: 0.25rem;
-	}
-
-	.btn-icon-lg {
-		min-height: 44px;
-		min-width: 44px;
-		padding: 0.5rem;
 	}
 
 	/* The small spinner of an icon button at work: the action row's fork and keep,
@@ -878,7 +767,7 @@ body {
 }
 
 /* Mobile font scale-up overrides (Task 2.1-2.6) */
-@media (max-width: 767px) {
+@media (max-width: 639px) {
 	/* Task 2.1: Message content - 15px on a phone (14px on desktop), 1.6 apart */
 	.prose-container .prose,
 	.prose-container .prose p,
@@ -892,7 +781,7 @@ body {
 	.composer-textarea,
 	textarea.composer-textarea,
 	[data-testid="message-input"] {
-		font-size: 16px !important;
+		font-size: var(--field-font) !important;
 	}
 
 	/* Task 2.3: Sidebar text - 14px minimum */
@@ -929,56 +818,13 @@ body {
 	.prose-container .prose :not(pre) > code {
 		font-size: 13px !important;
 	}
-
-	/* Task 2.9: Mobile touch targets - 48px for primary buttons */
-	.btn-primary,
-	.btn-secondary,
-	.btn-ghost,
-	.btn-danger,
-	.btn-sm,
-	.btn-lg,
-	.composer-send,
-	.composer-stop-accent,
-	.queue-button {
-		min-height: 48px !important;
-		min-width: 48px !important;
-	}
-
-	/* Ensure action buttons in composer meet 48px target */
-	.action-button-container button,
-	.composer-actions button {
-		min-height: 48px !important;
-		min-width: 48px !important;
-	}
-
-	/* The connections popover renders inside the action row, but its
-	   switches and text buttons are not action buttons: forcing them to
-	   48×48 turned every toggle into a circle on phones. The popover sizes
-	   its own targets (44px rows, a padded hit area on each switch). */
-	.composer-actions .connections-popover button {
-		min-height: 0 !important;
-		min-width: 0 !important;
-	}
-
-	/* Mobile icon controls in the header and sidebar should meet the 44px target. */
-	.btn-icon,
-	.btn-icon-bare,
-	.btn-icon-sm,
-	.btn-icon-lg,
-	.compose-btn,
-	.header-option,
-	.mobile-sidebar-toggle,
-	.mobile-user-trigger {
-		min-height: 44px !important;
-		min-width: 44px !important;
-	}
 }
 
 /* Drop zone overlay for OS file drag-and-drop (Task 4) */
 .drop-zone-overlay {
 	position: fixed;
 	inset: 0;
-	z-index: 90; /* below modals (z-[100]) but above content */
+	z-index: var(--z-drawer);
 	display: flex;
 	align-items: center;
 	justify-content: center;

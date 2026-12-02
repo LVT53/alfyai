@@ -5107,7 +5107,7 @@ async function emitDraftChange(force = false, onlyIfSomethingToSay = false) {
 	   the composer is. */
 	.command-tray {
 		position: fixed;
-		z-index: 60;
+		z-index: var(--z-menu);
 		box-sizing: border-box;
 		max-height: 23rem;
 		overflow-y: auto;
@@ -5286,6 +5286,8 @@ async function emitDraftChange(force = false, onlyIfSomethingToSay = false) {
 		flex-shrink: 0;
 		width: 34px;
 		height: 34px;
+		min-width: var(--hit);
+		min-height: var(--hit);
 		border: 0;
 		border-radius: 999px;
 		background: transparent;
@@ -5357,15 +5359,6 @@ async function emitDraftChange(force = false, onlyIfSomethingToSay = false) {
 	.composer-face:disabled {
 		cursor: not-allowed;
 		opacity: 0.42;
-	}
-
-	/* A phone grows the whole face to the 44px hit area. There is no disc to
-	   inset any more, so the glyph simply centres in it. */
-	@media (max-width: 639px) {
-		.composer-face {
-			width: 44px;
-			height: 44px;
-		}
 	}
 
 	/* The hover sentence, on a device with no hover: held for ~450ms, the
@@ -5477,19 +5470,9 @@ async function emitDraftChange(force = false, onlyIfSomethingToSay = false) {
 		white-space: pre-wrap;
 		text-align: left;
 		font-family: var(--font-sans);
-		font-size: 14px;
+		font-size: var(--field-font);
 		line-height: 1.5;
 		color: var(--text-primary);
-	}
-
-	@media (max-width: 767px) {
-		/* app.css holds the composer at 16px below 768px so iOS does not zoom
-		   on focus; the mirrored text must take the same size or its lines
-		   wrap somewhere else. The two classes also outrank a Tailwind
-		   text-size utility if one is ever put back on this layer. */
-		.composer-link-overlay .composer-link-highlights {
-			font-size: 16px;
-		}
 	}
 
 	.composer-link-highlights a {
@@ -5516,7 +5499,14 @@ async function emitDraftChange(force = false, onlyIfSomethingToSay = false) {
 		border-top: 1px solid color-mix(in srgb, var(--border-default) 72%, transparent 28%);
 	}
 
+	.composer-send,
+	.composer-stop-accent {
+		min-width: var(--hit);
+		min-height: var(--hit);
+	}
+
 	.composer-send {
+		padding: 0;
 		aspect-ratio: 1 / 1;
 		align-self: center;
 		overflow: hidden;
@@ -5611,7 +5601,7 @@ async function emitDraftChange(force = false, onlyIfSomethingToSay = false) {
 		aspect-ratio: 1 / 1;
 		align-self: center;
 		overflow: hidden;
-		background-color: var(--accent);
+		background-color: var(--accent-fill);
 		color: var(--on-accent);
 		border: 1px solid transparent;
 		cursor: pointer;
@@ -5621,8 +5611,7 @@ async function emitDraftChange(force = false, onlyIfSomethingToSay = false) {
 	}
 
 	.composer-stop-accent:hover {
-		background-color: var(--accent-hover);
-		color: var(--on-accent-hover);
+		background-color: var(--accent-fill-hover);
 		transform: scale(1.02);
 	}
 

@@ -372,7 +372,7 @@ async function verifySecondStep(event?: SubmitEvent) {
         <button
           type="submit"
           disabled={loading || !hydrated}
-          class="btn-primary btn-lg mt-lg flex w-full cursor-pointer items-center justify-center disabled:cursor-not-allowed disabled:opacity-70"
+          class="btn-primary btn-block mt-lg"
         >
           {#if loading}
             <Spinner class="-ml-1 mr-2" size={16} />
@@ -445,7 +445,7 @@ async function verifySecondStep(event?: SubmitEvent) {
         <button
           type="submit"
           disabled={verifying || (step === 'code' ? code.length !== 6 : !backupCode.trim())}
-          class="btn-primary btn-lg mt-lg flex w-full cursor-pointer items-center justify-center disabled:cursor-not-allowed disabled:opacity-70"
+          class="btn-primary btn-block mt-lg"
           data-testid="login-verify"
         >
           {#if verifying}
@@ -458,17 +458,17 @@ async function verifySecondStep(event?: SubmitEvent) {
 
         <div class="mt-lg flex flex-col items-center gap-2">
           {#if step === 'backup'}
-            <button type="button" class="login-link" onclick={switchToApp}>
+            <button type="button" class="link min-h-[var(--hit)] text-xs px-sm py-xs" onclick={switchToApp}>
               <KeyRound size={13} strokeWidth={2} aria-hidden="true" />
               {$t('login.twoStepUseApp')}
             </button>
           {:else}
-            <button type="button" class="login-link" onclick={switchToBackup}>
+            <button type="button" class="link min-h-[var(--hit)] text-xs px-sm py-xs" onclick={switchToBackup}>
               <KeyRound size={13} strokeWidth={2} aria-hidden="true" />
               {$t('login.twoStepUseBackup')}
             </button>
           {/if}
-          <button type="button" class="login-link" onclick={backToPassword}>
+          <button type="button" class="link min-h-[var(--hit)] text-xs px-sm py-xs" onclick={backToPassword}>
             <ArrowLeft size={13} strokeWidth={2} aria-hidden="true" />
             {$t('login.twoStepBack')}
           </button>
@@ -545,32 +545,6 @@ async function verifySecondStep(event?: SubmitEvent) {
 		font-size: 1.35rem;
 		letter-spacing: 0.3em;
 		padding-left: 0.9em;
-	}
-
-	.login-link {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.375rem;
-		padding: 0.25rem 0.5rem;
-		border: 0;
-		background: none;
-		font-size: 0.8125rem;
-		color: var(--text-muted);
-		text-decoration: underline;
-		text-decoration-color: var(--border-strong, var(--border-default));
-		text-underline-offset: 3px;
-		cursor: pointer;
-		transition: color var(--duration-standard) var(--ease-out);
-	}
-
-	.login-link:hover {
-		color: var(--text-primary);
-	}
-
-	.login-link:focus-visible {
-		outline: 2px solid var(--focus-ring);
-		outline-offset: 2px;
-		border-radius: var(--radius-sm);
 	}
 
 	/* The rejected state: a tinted line, not a bare red sentence, so it

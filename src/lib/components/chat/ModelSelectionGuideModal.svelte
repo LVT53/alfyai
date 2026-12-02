@@ -297,7 +297,7 @@ function regionTitle(provider: ModelProvider): string {
 	.model-guide-backdrop {
 		position: fixed;
 		inset: 0;
-		z-index: 250;
+		z-index: var(--z-menu);
 		display: flex;
 		align-items: center;
 		justify-content: center;

@@ -11,7 +11,7 @@ let {
 	initialFocus = "confirm",
 	onConfirm,
 	onCancel,
-	zIndexClass = "z-[130]",
+	zIndexClass = "z-panel-dialog",
 }: {
 	title: string;
 	message: string;
@@ -62,7 +62,7 @@ $effect(() => {
 			data-testid="confirm-delete"
 			bind:this={confirmBtnRef}
 			type="button"
-			class={confirmVariant === 'danger' ? 'btn-danger' : 'btn-primary'}
+			class={confirmVariant === 'danger' ? 'btn-danger btn-solid' : 'btn-primary'}
 			onclick={handleConfirm}
 		>
 			{confirmText ?? $t('common.confirm')}

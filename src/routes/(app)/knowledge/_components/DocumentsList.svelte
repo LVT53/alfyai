@@ -2355,7 +2355,7 @@ async function handleBulkDelete(): Promise<boolean> {
 		position: absolute;
 		inset: 0;
 		margin: 0;
-		z-index: 100;
+		z-index: var(--z-dialog);
 		background: color-mix(in srgb, var(--surface-elevated) 95%, transparent);
 		border: 2px dashed
 			color-mix(in srgb, var(--accent) 55%, var(--border-default) 45%);
@@ -3487,7 +3487,7 @@ async function handleBulkDelete(): Promise<boolean> {
 	.download-menu {
 		position: fixed;
 		top: auto;
-		z-index: 60;
+		z-index: var(--z-menu);
 	}
 
 	.reextract-menu-label {

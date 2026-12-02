@@ -172,7 +172,7 @@ function handleSetupConfirmed() {
 			: $t('profileTab.twoStepNewCodesTitle')}
 		onClose={closePrompt}
 		maxWidthClass="max-w-[30rem]"
-		zIndexClass="z-[9999]"
+		zIndexClass="z-panel-dialog"
 		phonePresentation="sheet"
 	>
 		<form
@@ -233,7 +233,7 @@ function handleSetupConfirmed() {
 	<DialogShell
 		title={$t('profileTab.twoStepSaveCodesTitle')}
 		maxWidthClass="max-w-[38rem]"
-		zIndexClass="z-[9999]"
+		zIndexClass="z-panel-dialog"
 		phonePresentation="sheet"
 	>
 		<div class="two-step-prompt">

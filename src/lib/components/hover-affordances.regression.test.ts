@@ -43,6 +43,7 @@ const repoRoot = join(componentsDir, "..", "..", "..");
  * `<tr>` under `border-collapse: collapse` cannot round anything at all.
  */
 const SCOPE = [
+	"src/lib/styles/kit",
 	// The chips redesign (owner-approved boards, 2026-09-15) pulled THE chip
 	// out of MessageInput into its own pair of components. They are in scope
 	// even though the composer as a whole is not: a chip is exactly the

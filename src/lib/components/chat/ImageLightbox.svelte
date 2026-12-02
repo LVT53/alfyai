@@ -352,7 +352,7 @@ $effect(() => {
 	.image-lightbox {
 		position: fixed;
 		inset: 0;
-		z-index: 1000;
+		z-index: var(--z-menu);
 		background: color-mix(in srgb, #000 82%, transparent 18%);
 		backdrop-filter: blur(6px);
 	}

@@ -89,7 +89,7 @@ function tickStroke(rule: string): string {
 	if (!m) {
 		throw new Error(
 			`${rule} has no stroke='%23rrggbb' literal. The tick colour must stay a ` +
-				`6-digit hex so this test can check it against --accent.`,
+				`6-digit hex so this test can check it against --accent-fill.`,
 		);
 	}
 	return `#${m[1]}`;
@@ -99,39 +99,37 @@ describe("custom checkbox tick contrast", () => {
 	const cases = [
 		{
 			theme: "light",
-			accent: tokenValue(":root", "accent"),
+			accent: tokenValue(":root", "accent-fill"),
 			checked: tickStroke(".custom-checkbox:checked"),
 			indeterminate: tickStroke(".custom-checkbox:indeterminate"),
 		},
 		{
 			theme: "dark",
-			accent: tokenValue(".dark", "accent"),
-			checked: tickStroke(".dark .custom-checkbox:checked"),
-			indeterminate: tickStroke(".dark .custom-checkbox:indeterminate"),
+			accent: tokenValue(".dark", "accent-fill"),
+			checked: tickStroke(".custom-checkbox:checked"),
+			indeterminate: tickStroke(".custom-checkbox:indeterminate"),
 		},
 	] as const;
 
 	for (const { theme, accent, checked, indeterminate } of cases) {
-		it(`${theme}: the tick clears ${MIN_RATIO}:1 against --accent`, () => {
+		it(`${theme}: the tick clears ${MIN_RATIO}:1 against --accent-fill`, () => {
 			const ratio = contrastRatio(checked, accent);
 			expect(
 				ratio,
-				`tick ${checked} on --accent ${accent} in ${theme} is ${ratio.toFixed(2)}:1`,
+				`tick ${checked} on --accent-fill ${accent} in ${theme} is ${ratio.toFixed(2)}:1`,
 			).toBeGreaterThanOrEqual(MIN_RATIO);
 		});
 
-		it(`${theme}: the indeterminate dash clears ${MIN_RATIO}:1 against --accent`, () => {
+		it(`${theme}: the indeterminate dash clears ${MIN_RATIO}:1 against --accent-fill`, () => {
 			const ratio = contrastRatio(indeterminate, accent);
 			expect(
 				ratio,
-				`dash ${indeterminate} on --accent ${accent} in ${theme} is ${ratio.toFixed(2)}:1`,
+				`dash ${indeterminate} on --accent-fill ${accent} in ${theme} is ${ratio.toFixed(2)}:1`,
 			).toBeGreaterThanOrEqual(MIN_RATIO);
 		});
 	}
 
-	it("the light theme still paints a white tick on the light accent", () => {
-		// Pins the "keep light pixel-identical" half of the fix: the dark
-		// override must not have been written as a change to the shared rule.
+	it("the shared rule paints a white tick in both themes", () => {
 		expect(tickStroke(".custom-checkbox:checked").toLowerCase()).toBe(
 			"#ffffff",
 		);

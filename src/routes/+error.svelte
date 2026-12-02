@@ -34,7 +34,7 @@ let message = $derived(
 		<p class="mb-6 text-sm text-text-secondary">{message}</p>
 		<a
 			href="/"
-			class="btn-primary btn-lg inline-flex w-full items-center justify-center"
+			class="btn-primary inline-flex w-full items-center justify-center"
 		>
 			{$t('errorPage.goHome')}
 		</a>
