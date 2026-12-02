@@ -42,9 +42,9 @@ const campaign: Campaign = {
 };
 
 describe("CampaignModal", () => {
-	it("lets users navigate, records viewed slides, skips, and finishes", async () => {
+	it("lets users navigate and finish, and records the slides they viewed", async () => {
 		const onSlideView = vi.fn();
-		const onSkip = vi.fn();
+		const onClose = vi.fn();
 		const onFinish = vi.fn();
 
 		render(CampaignModal, {
@@ -52,7 +52,7 @@ describe("CampaignModal", () => {
 				campaign,
 				locale: "en",
 				onSlideView,
-				onSkip,
+				onClose,
 				onFinish,
 			},
 		});
@@ -67,7 +67,9 @@ describe("CampaignModal", () => {
 			screen.getByRole("heading", { name: "Set up AlfyAI" }),
 		).toBeInTheDocument();
 		expect(screen.queryByText("Setup")).not.toBeInTheDocument();
-		expect(screen.getByRole("button", { name: "Skip" })).toBeInTheDocument();
+		expect(
+			screen.getByRole("button", { name: "Slide 1 of 2" }),
+		).toHaveAttribute("aria-current", "true");
 
 		await waitFor(() => {
 			expect(onSlideView).toHaveBeenCalledWith(
@@ -76,7 +78,7 @@ describe("CampaignModal", () => {
 			);
 		});
 
-		await fireEvent.click(screen.getByRole("button", { name: "Next" }));
+		await userEvent.keyboard("{ArrowRight}");
 		expect(
 			screen.getByRole("heading", { name: "Start chatting" }),
 		).toBeInTheDocument();
@@ -89,9 +91,6 @@ describe("CampaignModal", () => {
 		expect(screen.getByRole("link", { name: "Open chat" })).toHaveClass(
 			"campaign-action-link",
 		);
-		expect(
-			screen.queryByRole("button", { name: "Skip" }),
-		).not.toBeInTheDocument();
 		expect(screen.getByRole("button", { name: "Finish" })).toBeInTheDocument();
 		await waitFor(() => {
 			expect(onSlideView).toHaveBeenCalledWith(
@@ -102,10 +101,10 @@ describe("CampaignModal", () => {
 
 		await fireEvent.click(screen.getByRole("button", { name: "Finish" }));
 		expect(onFinish).toHaveBeenCalledTimes(1);
-		expect(onSkip).not.toHaveBeenCalled();
+		expect(onClose).not.toHaveBeenCalled();
 	});
 
-	it("uses app-native fallback images with empty alt text when a slide has no uploaded image", () => {
+	it("lays out a pictureless slide without rendering a picture frame or enlarge button", () => {
 		const fallbackCampaign: Campaign = {
 			id: "campaign-fallback",
 			type: "release_update",
@@ -133,29 +132,17 @@ describe("CampaignModal", () => {
 			},
 		});
 
-		const image = container.querySelector("img");
-		const source = container.querySelector("source");
-		expect(image).not.toBeNull();
-		expect(source).not.toBeNull();
-		if (
-			!(image instanceof HTMLImageElement) ||
-			!(source instanceof HTMLSourceElement)
-		) {
-			throw new Error("Expected fallback campaign media elements to render.");
-		}
-		expect(image).toHaveAttribute(
-			"src",
-			"/campaign-fallbacks/alfyai-brand-desktop.png",
-		);
-		expect(image).toHaveAttribute("alt", "");
-		expect(source).toHaveAttribute(
-			"srcset",
-			"/campaign-fallbacks/alfyai-brand-mobile.png",
-		);
+		expect(container.querySelector(".campaign-image-frame")).toBeNull();
+		expect(
+			screen.queryByRole("button", { name: "Enlarge picture" }),
+		).not.toBeInTheDocument();
+		expect(
+			screen.getByRole("heading", { name: "New release" }),
+		).toBeInTheDocument();
 	});
 
-	it("treats close as skip and renders setup controls through preference callbacks", async () => {
-		const onSkip = vi.fn();
+	it("preserves the custom model row and runs all authored preference callbacks", async () => {
+		const onClose = vi.fn();
 		const onChangeUiLanguage = vi.fn();
 		const onChangeTheme = vi.fn();
 		const onChangeModel = vi.fn();
@@ -165,7 +152,7 @@ describe("CampaignModal", () => {
 			props: {
 				campaign,
 				locale: "en",
-				onSkip,
+				onClose,
 				setupPreferences: {
 					availableModels: [
 						{ id: "model1", displayName: "Model 1" },
@@ -196,11 +183,11 @@ describe("CampaignModal", () => {
 				target: { value: "model1" },
 			},
 		);
-		await fireEvent.change(
-			screen.getByRole("combobox", { name: "Default style" }),
-			{
-				target: { value: "concise" },
-			},
+		await fireEvent.click(
+			screen.getByRole("button", { name: /^Conversation style/ }),
+		);
+		await fireEvent.click(
+			await screen.findByRole("menuitemradio", { name: /^Brief/ }),
 		);
 		await fireEvent.click(screen.getByRole("button", { name: "Close" }));
 
@@ -208,16 +195,16 @@ describe("CampaignModal", () => {
 		expect(onChangeTheme).toHaveBeenCalledWith("dark");
 		expect(onChangeModel).toHaveBeenCalledWith("model1");
 		expect(onChangePersonality).toHaveBeenCalledWith("concise");
-		expect(onSkip).toHaveBeenCalledTimes(1);
+		expect(onClose).toHaveBeenCalledTimes(1);
 	});
 
-	it("keeps keyboard focus inside the dialog and restores focus when Escape skips it", async () => {
+	it("keeps keyboard focus inside the dialog and restores focus when Escape closes it", async () => {
 		const user = userEvent.setup();
 		// The app shell removes the modal the moment it is skipped
 		// (`finishActiveCampaign` clears the active campaign), so the test's
 		// parent does the same; focus goes back to the opener as it leaves.
 		let removeModal = () => {};
-		const onSkip = vi.fn(() => removeModal());
+		const onClose = vi.fn(() => removeModal());
 		const opener = document.createElement("button");
 		opener.textContent = "Open campaign";
 		document.body.append(opener);
@@ -227,7 +214,7 @@ describe("CampaignModal", () => {
 			props: {
 				campaign,
 				locale: "en",
-				onSkip,
+				onClose,
 			},
 		}));
 
@@ -246,7 +233,7 @@ describe("CampaignModal", () => {
 
 		await user.keyboard("{Escape}");
 
-		expect(onSkip).toHaveBeenCalledTimes(1);
+		expect(onClose).toHaveBeenCalledTimes(1);
 		await waitFor(() => {
 			expect(opener).toHaveFocus();
 		});
@@ -326,9 +313,9 @@ describe("CampaignModal", () => {
 	});
 
 	it("leaves Escape to a dialog opened on top of it", async () => {
-		const onSkip = vi.fn();
+		const onClose = vi.fn();
 		render(CampaignModal, {
-			props: { campaign, locale: "en", onSkip },
+			props: { campaign, locale: "en", onClose },
 		});
 
 		// The ChatGPT import modal a campaign's internal action opens is a
@@ -336,11 +323,11 @@ describe("CampaignModal", () => {
 		const topmost = Symbol("dialog-on-top");
 		registerDialog(topmost);
 		await userEvent.keyboard("{Escape}");
-		expect(onSkip).not.toHaveBeenCalled();
+		expect(onClose).not.toHaveBeenCalled();
 
 		deregisterDialog(topmost);
 		await userEvent.keyboard("{Escape}");
-		expect(onSkip).toHaveBeenCalledTimes(1);
+		expect(onClose).toHaveBeenCalledTimes(1);
 	});
 
 	it("keeps an allow-listed path, query string included, as the link target", () => {
@@ -413,12 +400,12 @@ describe("CampaignModal focus containment", () => {
 
 	it("leaves Tab between the two ends to the browser", async () => {
 		await renderOpen();
-		const skip = screen.getByRole("button", { name: "Skip" });
+		const dot = screen.getByRole("button", { name: "Slide 1 of 2" });
 
-		skip.focus();
+		dot.focus();
 		const event = pressKey("Tab");
 
-		expect(skip).toHaveFocus();
+		expect(dot).toHaveFocus();
 		expect(event.defaultPrevented).toBe(false);
 	});
 
@@ -436,17 +423,16 @@ describe("CampaignModal focus containment", () => {
 		expect(backward.defaultPrevented).toBe(true);
 	});
 
-	it("treats Escape as a skip: onSkip, then onClose, and the key is cancelled", async () => {
+	it("dismisses on Escape and cancels the key", async () => {
 		const calls: string[] = [];
 		await renderOpen({
-			onSkip: () => calls.push("skip"),
 			onClose: () => calls.push("close"),
 		});
 
 		const event = pressKey("Escape");
 
 		expect(event.defaultPrevented).toBe(true);
-		expect(calls).toEqual(["skip", "close"]);
+		expect(calls).toEqual(["close"]);
 	});
 
 	it("returns focus to the opener when the dialog is removed", async () => {
@@ -486,9 +472,9 @@ describe("CampaignModal focus containment", () => {
 	});
 
 	it("does nothing to focus or keys when rendered inline as a preview", async () => {
-		const onSkip = vi.fn();
+		const onClose = vi.fn();
 		const { unmount } = render(CampaignModal, {
-			props: { campaign, locale: "en", inline: true, preview: true, onSkip },
+			props: { campaign, locale: "en", inline: true, preview: true, onClose },
 		});
 		await new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -502,7 +488,7 @@ describe("CampaignModal focus containment", () => {
 		expect(next).toHaveFocus();
 		const escapeKey = pressKey("Escape");
 		expect(escapeKey.defaultPrevented).toBe(false);
-		expect(onSkip).not.toHaveBeenCalled();
+		expect(onClose).not.toHaveBeenCalled();
 
 		unmount();
 		expect(opener).not.toHaveFocus();

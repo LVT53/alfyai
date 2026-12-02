@@ -35,6 +35,8 @@ export type ZoomFrame = {
 	stage: Size;
 	/** The picture's own pixels. */
 	natural: Size;
+	/** Optional zoom ceiling as a multiple of the picture’s own size. */
+	maxActualScale?: number;
 };
 
 export const FIT_VIEW: ZoomView = Object.freeze({ scale: 1, x: 0, y: 0 });
@@ -58,7 +60,14 @@ export function actualScale(frame: ZoomFrame): number {
 
 /** Fit is the floor; the ceiling is twice 100%, and never under 4x fit. */
 export function scaleRange(frame: ZoomFrame): { min: number; max: number } {
-	return { min: 1, max: Math.max(MIN_MAX_ZOOM, actualScale(frame) * 2) };
+	const actual = actualScale(frame);
+	return {
+		min: 1,
+		max:
+			frame.maxActualScale === undefined
+				? Math.max(MIN_MAX_ZOOM, actual * 2)
+				: actual * frame.maxActualScale,
+	};
 }
 
 const round = (value: number) => Math.round(value * 1000) / 1000;
@@ -182,6 +191,8 @@ export type LightboxZoom = {
 	zoomIn(): void;
 	zoomOut(): void;
 	fit(): void;
+	actualSize(): void;
+	pan(dx: number, dy: number): void;
 	/** True once if the last press dragged or pinched: the click that ends it closes nothing. */
 	consumeGesture(): boolean;
 };
@@ -196,6 +207,11 @@ export type LightboxZoom = {
  */
 export function createLightboxZoom(
 	onChange: (view: ZoomView, frame: ZoomFrame) => void,
+	options: {
+		maxActualScale?: number;
+		wheelRequiresModifier?: boolean;
+		onSwipeDownAtFit?: () => void;
+	} = {},
 ): LightboxZoom {
 	let stage: HTMLElement | null = null;
 	let view: ZoomView = FIT_VIEW;
@@ -227,6 +243,7 @@ export function createLightboxZoom(
 		return {
 			fitted,
 			natural: naturalSizeOf(picture, fitted),
+			maxActualScale: options.maxActualScale,
 			stage: { width: stage.clientWidth, height: stage.clientHeight },
 		};
 	}
@@ -283,6 +300,15 @@ export function createLightboxZoom(
 
 	function onWheel(event: WheelEvent): void {
 		event.preventDefault();
+		if (options.wheelRequiresModifier && !event.ctrlKey && !event.metaKey) {
+			const unit = event.deltaMode === 1 ? LINE_PIXELS : 1;
+			apply(
+				(current, frame) =>
+					panBy(current, -event.deltaX * unit, -event.deltaY * unit, frame),
+				false,
+			);
+			return;
+		}
 		const point = fromCentre(event.clientX, event.clientY);
 		// A trackpad pinch arrives as a wheel with ctrlKey and small deltas.
 		const delta = event.ctrlKey ? event.deltaY * 5 : event.deltaY;
@@ -396,7 +422,29 @@ export function createLightboxZoom(
 		pointers.delete(event.pointerId);
 		if (pointers.size < 2) pinch = null;
 		if (drag?.pointerId === event.pointerId) drag = null;
-		if (pointers.size === 0 && event.type !== "pointercancel") endTap(event);
+		if (pointers.size > 0) return;
+		const start = tapStart;
+		if (event.type === "pointercancel") {
+			tapStart = null;
+			return;
+		}
+		if (
+			options.onSwipeDownAtFit &&
+			event.pointerType === "touch" &&
+			view.scale === 1 &&
+			start &&
+			!start.multi
+		) {
+			const dx = event.clientX - start.point.x;
+			const dy = event.clientY - start.point.y;
+			if (dy >= 80 && dy > Math.abs(dx) * 1.4) {
+				tapStart = null;
+				gestured = true;
+				options.onSwipeDownAtFit();
+				return;
+			}
+		}
+		endTap(event);
 	}
 
 	function onDoubleClick(event: MouseEvent): void {
@@ -459,6 +507,14 @@ export function createLightboxZoom(
 		zoomOut: () =>
 			apply((current, frame) => stepZoom(current, -1, frame), true),
 		fit: () => apply(() => FIT_VIEW, true),
+		actualSize: () =>
+			apply(
+				(current, frame) =>
+					zoomAbout(current, actualScale(frame), { x: 0, y: 0 }, frame),
+				true,
+			),
+		pan: (dx, dy) =>
+			apply((current, frame) => panBy(current, dx, dy, frame), true),
 		consumeGesture() {
 			const was = gestured;
 			gestured = false;

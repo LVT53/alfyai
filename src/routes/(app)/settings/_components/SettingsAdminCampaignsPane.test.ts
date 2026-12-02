@@ -357,7 +357,7 @@ describe("SettingsAdminCampaignsPane", () => {
 		// `<source media>` cannot see.
 		const preview = screen.getByLabelText("Campaign preview and history");
 		const image = () =>
-			preview.querySelector("img.campaign-image") as HTMLImageElement | null;
+			preview.querySelector("picture img") as HTMLImageElement | null;
 		await waitFor(() => {
 			expect(image()?.getAttribute("src")).toContain("setup-desktop");
 		});

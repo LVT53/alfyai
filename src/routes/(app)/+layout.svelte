@@ -1001,7 +1001,7 @@ onDestroy(() => {
 		slideIndex={campaignSlideIndex}
 		onSlideChange={(index) => (campaignSlideIndex = index)}
 		onSlideView={handleCampaignSlideView}
-		onSkip={() => finishActiveCampaign('skipped')}
+		onClose={() => finishActiveCampaign('skipped')}
 		onFinish={() => finishActiveCampaign('completed')}
 		onInternalAction={handleCampaignInternalAction}
 		setupPreferences={{

@@ -2,7 +2,7 @@ import type { AppPlaceId, SpotlightId } from "$lib/app-places";
 import type { I18nKey } from "$lib/i18n";
 
 /**
- * What the Feature Guide lists: six sections and thirty-five entries, as data.
+ * What the Feature Guide lists: six sections, as data.
  *
  * Every word is a `guide.*` key in `src/lib/i18n/guide.ts`; this file holds
  * only the ids, the order and what each entry can do. A change that adds,
@@ -331,6 +331,13 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
 		added: BEFORE_THE_GUIDE,
 	},
 	// ── Your account ─────────────────────────────────────────────────────
+	{
+		id: "welcomeAndUpdates",
+		section: "account",
+		drawingSpot: null,
+		action: { kind: "none" },
+		added: BEFORE_THE_GUIDE,
+	},
 	{
 		// Preferences also holds the local time zone; the existing language spotlight stays.
 		id: "languageAndLook",

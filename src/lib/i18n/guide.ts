@@ -175,6 +175,9 @@ const guideDict = {
 			"Recent chats, what's running, your projects and your week.",
 
 		// ── Your account ───────────────────────────────────────────────────
+		"guide.entry.welcomeAndUpdates.name": "Welcome and release slides",
+		"guide.entry.welcomeAndUpdates.line":
+			"Choose your language, appearance and conversation style in the welcome slides. Select a slide picture to enlarge it, then use Fit or zoom and drag to explore it.",
 		"guide.entry.languageAndLook.name": "Language and look",
 		"guide.entry.languageAndLook.line":
 			"In Preferences, choose your languages, time zone and appearance. On a phone, open Settings from the sidebar.",
@@ -365,6 +368,9 @@ const guideDict = {
 			"Legutóbbi beszélgetések, ami most fut, a projektjeid és a heted.",
 
 		// ── Your account ───────────────────────────────────────────────────
+		"guide.entry.welcomeAndUpdates.name": "Üdvözlő diák és újdonságok",
+		"guide.entry.welcomeAndUpdates.line":
+			"Az üdvözlő diákon kiválaszthatod a nyelvet, a megjelenést és a beszélgetési stílust. A diák képeit megnyithatod nagyban, a képernyőhöz igazíthatod, nagyíthatod és húzhatod.",
 		"guide.entry.languageAndLook.name": "Nyelv és megjelenés",
 		"guide.entry.languageAndLook.line":
 			"A Preferenciákban állítsd be a nyelveket, az időzónát és a megjelenést. Telefonon az oldalsávról nyithatod meg a Beállításokat.",

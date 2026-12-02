@@ -853,15 +853,18 @@ const settingsDict = {
 		"campaignModal.finish": "Finish",
 		"campaignModal.label": "Campaign announcement",
 		"campaignModal.next": "Next",
-		"campaignModal.noImage": "No screenshot attached",
 		"campaignModal.preview": "Preview",
 		"campaignModal.previewLabel": "Campaign announcement preview",
 		"campaignModal.previous": "Previous",
 		"campaignModal.progressLabel": "Campaign progress",
 		"campaignModal.progressSlide": "Slide {current} of {total}",
 		"campaignModal.setup.label": "Setup preferences",
-		"campaignModal.skip": "Skip",
-		"campaignModal.slideCount": "{current} of {total}",
+		"campaignModal.setup.styleHelp": "How Alfy sounds by default",
+		"campaignModal.setup.appearanceHelp":
+			"Follows your device unless you pick one",
+		"campaignModal.setup.languageHelp": "The words in the app",
+		"campaignModal.setup.language": "Language",
+		"campaignModal.enlarge": "Enlarge picture",
 		"campaignModal.untitled": "Untitled campaign",
 		// The landing feature-note strip's chrome. The note's own words are
 		// admin-authored content; these are the reusable frame around them.
@@ -3062,15 +3065,18 @@ const settingsDict = {
 		"campaignModal.finish": "Befejezés",
 		"campaignModal.label": "Kampánybejelentés",
 		"campaignModal.next": "Következő",
-		"campaignModal.noImage": "Nincs csatolt képernyőkép",
 		"campaignModal.preview": "Előnézet",
 		"campaignModal.previewLabel": "Kampánybejelentés előnézete",
 		"campaignModal.previous": "Előző",
 		"campaignModal.progressLabel": "Kampány előrehaladása",
 		"campaignModal.progressSlide": "{current}. dia / {total}",
 		"campaignModal.setup.label": "Beállítási preferenciák",
-		"campaignModal.skip": "Kihagyás",
-		"campaignModal.slideCount": "{current} / {total}",
+		"campaignModal.setup.styleHelp": "Így szól hozzád Alfy alapból",
+		"campaignModal.setup.appearanceHelp":
+			"Alapból az eszközöd beállítását követi",
+		"campaignModal.setup.languageHelp": "Az alkalmazás nyelve",
+		"campaignModal.setup.language": "Nyelv",
+		"campaignModal.enlarge": "Kép nagyítása",
 		"campaignModal.untitled": "Névtelen kampány",
 		// A kezdőoldali új-funkció sáv szövegei. Magát a bemutatást az admin
 		// írja; ezek a keret szövegei.

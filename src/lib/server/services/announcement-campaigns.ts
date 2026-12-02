@@ -1766,7 +1766,7 @@ export async function seedFirstRunOnboardingTemplate(
 						en: "Setup slide screenshot placeholder",
 						hu: "Beállító dia képernyőkép helyőrző",
 					},
-					setupControls: ["ui_language", "theme", "model_default", "ai_style"],
+					setupControls: ["ui_language", "theme", "ai_style"],
 				},
 				{
 					id: nextId(),
