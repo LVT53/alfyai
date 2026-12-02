@@ -8,6 +8,36 @@ import {
 	waitForStableBoundingBox,
 } from "./helpers";
 
+test("dismissing the phone tools sheet keeps the composer toolbar working", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await login(page);
+	const conversationId = await createEmptyConversation(page);
+	await page.goto(`/chat/${conversationId}`);
+	const toolbar = page.getByTestId("composer-toolbar");
+	const tools = toolbar.getByTestId("composer-tools-trigger");
+	const model = toolbar.getByTestId("model-chip");
+	const menu = page.getByTestId("composer-tools-menu");
+
+	await tools.click();
+	await expect(menu).toBeVisible();
+	await page.keyboard.press("Escape");
+	await expect(menu).toHaveCount(0);
+	await expect(tools).toBeFocused();
+	await expect(toolbar.getByTestId("attach-toggle")).toBeVisible();
+	await expect(toolbar.getByTestId("connections-toggle")).toBeVisible();
+	await tools.click();
+	await expect(menu).toBeVisible();
+	await menu.getByTestId("composer-tools-menu-grabber").click();
+	await expect(menu).toHaveCount(0);
+	await expect(tools).toBeFocused();
+	await model.click();
+	await expect(
+		page.getByRole("dialog", { name: "Which model should I use?" }),
+	).toBeVisible();
+});
+
 async function setComposerCommandRegistry(page: Page, enabled: boolean) {
 	const response = await page.evaluate(async (nextEnabled) => {
 		const result = await fetch("/api/admin/config", {
