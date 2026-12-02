@@ -557,7 +557,7 @@ test.describe("Admin user management", () => {
 		expect(usersIntroWidth).toBeGreaterThan(220);
 		await expect(page.getByText("1970")).not.toBeVisible();
 
-		await page.getByRole("button", { name: "Create User" }).click();
+		await page.getByRole("button", { name: "Add person" }).click();
 		const modalIntroWidth = await page
 			.getByText(
 				"They can change their name, password and model afterwards. There is no invite email — hand them the password yourself.",
@@ -575,23 +575,24 @@ test.describe("Admin user management", () => {
 					response.request().method() === "POST" &&
 					response.status() === 201,
 			),
-			page.getByRole("button", { name: "Create User" }).last().click(),
+			page.getByRole("button", { name: "Add person" }).last().click(),
 		]);
 
-		// The new account's address is on the screen in three places by the time the
-		// list has reloaded (its table row, the detail panel, and the panel's
-		// "Created …" notice), and which of them is there yet is a matter of timing:
-		// the row is the one this step is about.
-		await expect(page.getByRole("cell", { name: uniqueEmail })).toBeVisible();
-
-		// A confirmation that has just been answered fades out while the next
-		// one fades in, and the one leaving stays in the DOM (inert, so it takes no
-		// click) for the length of its fade: two `confirm-delete` buttons, and two
-		// "Promote to Admin" buttons, exist at once. So every control here is named
-		// through the surface it belongs to, never by its test id or label alone.
+		const person = page
+			.getByTestId("admin-user-row")
+			.filter({ hasText: "Managed User" })
+			.getByRole("button");
+		await expect(person).toBeVisible();
+		await person.click();
 		const detail = page.getByTestId("admin-user-detail");
+		const personSheet = page.getByRole("dialog", {
+			name: "Managed User",
+			exact: true,
+		});
 		const promoteDialog = page.getByRole("dialog", { name: /an admin\?$/ });
-		const deleteDialog = page.getByRole("dialog", { name: "Delete User" });
+		const deleteDialog = page.getByRole("dialog", {
+			name: "Remove Managed User?",
+		});
 
 		await expect(
 			detail.getByRole("button", { name: "Promote to Admin" }),
@@ -628,7 +629,18 @@ test.describe("Admin user management", () => {
 			detail.getByRole("button", { name: "Promote to Admin" }),
 		).toBeVisible();
 
-		await detail.getByRole("button", { name: "Delete User" }).click();
+		await personSheet.getByRole("button", { name: "Remove person" }).click();
+		await deleteDialog.getByTestId("confirm-delete").click();
+		await expect(person).toBeHidden();
+		await expect(page.getByText("Person removed")).toBeVisible();
+		await selectAdministrationSection(page, "general");
+		await selectAdministrationSection(page, "users");
+		await expect(person).toBeHidden();
+		await page.getByRole("button", { name: "Undo", exact: true }).click();
+		await expect(person).toBeVisible();
+
+		await person.click();
+		await personSheet.getByRole("button", { name: "Remove person" }).click();
 
 		await Promise.all([
 			page.waitForResponse(
@@ -640,9 +652,7 @@ test.describe("Admin user management", () => {
 			deleteDialog.getByTestId("confirm-delete").click(),
 		]);
 
-		// The address appears in both the table row and the detail panel while
-		// the account exists, so assert on the count rather than one element.
-		await expect(page.getByText(uniqueEmail)).toHaveCount(0);
+		await expect(person).toBeHidden();
 	});
 });
 

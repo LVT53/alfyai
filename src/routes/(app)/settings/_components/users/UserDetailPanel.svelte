@@ -8,14 +8,14 @@ import {
 	Users,
 } from "@lucide/svelte";
 import { fade } from "svelte/transition";
+import DialogShell from "$lib/components/ui/DialogShell.svelte";
+import { uiLanguage } from "$lib/stores/settings";
 import { t } from "$lib/i18n";
 import type { AdminManagedUserSummary } from "$lib/server/services/user-admin";
 import { reducedMotionAware } from "$lib/utils/motion";
 import {
 	describeLastActive,
-	formatCompactNumber,
 	formatCount,
-	tokenSplit,
 	userInitials,
 	userLabel,
 } from "./users-table";
@@ -29,7 +29,9 @@ let {
 	actionUserId = null,
 	message = "",
 	error = "",
-	hiddenByFilter = false,
+	covered = false,
+	lastAdmin = false,
+	onClose,
 	onPromote,
 	onDemote,
 	onRevokeSessions,
@@ -37,13 +39,15 @@ let {
 	onSetExplicitPictureFilterExempt,
 	onDelete,
 }: {
-	user: AdminManagedUserSummary | null;
+	user: AdminManagedUserSummary;
 	currentUserId: string;
 	modelNames: Record<string, string>;
 	actionUserId?: string | null;
 	message?: string;
 	error?: string;
-	hiddenByFilter?: boolean;
+	covered?: boolean;
+	lastAdmin?: boolean;
+	onClose: () => void;
 	onPromote: (userId: string) => void;
 	onDemote: (userId: string) => void;
 	onRevokeSessions: (userId: string) => void;
@@ -71,10 +75,14 @@ $effect(() => {
 	return () => clearTimeout(timer);
 });
 
-let isSelf = $derived(Boolean(user && user.id === currentUserId));
-let busy = $derived(Boolean(user && actionUserId === user.id));
-let split = $derived(
-	user ? tokenSplit(user.completionTokens, user.reasoningTokens) : null,
+const isSelf = $derived(user.id === currentUserId);
+const busy = $derived(actionUserId !== null);
+const removeReason = $derived(
+	isSelf
+		? $t("admin.users.cantRemoveSelf")
+		: lastAdmin
+			? $t("admin.users.cantRemoveLastAdmin")
+			: "",
 );
 
 function modelDisplayName(model: string | null | undefined): string {
@@ -84,7 +92,7 @@ function modelDisplayName(model: string | null | undefined): string {
 
 function formatDate(timestamp: number | null | undefined): string {
 	if (timestamp == null || !Number.isFinite(timestamp)) return "—";
-	return new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(
+	return new Intl.DateTimeFormat($uiLanguage, { dateStyle: "medium" }).format(
 		new Date(timestamp),
 	);
 }
@@ -101,29 +109,34 @@ function formatDateTime(timestamp: number | null | undefined): string {
 	if (descriptor.kind === "hours") {
 		return $t("admin.users.lastActive.hours", { count: descriptor.value });
 	}
-	return new Intl.DateTimeFormat(undefined, {
+	return new Intl.DateTimeFormat($uiLanguage, {
 		dateStyle: "medium",
 		timeStyle: "short",
 	}).format(new Date(timestamp));
 }
 </script>
 
-<div class="detail-panel" data-testid="admin-user-detail">
-	{#if user}
+<DialogShell
+	title={userLabel(user)}
+	onClose={onClose}
+	phonePresentation="sheet"
+	scrollPanel
+	maxWidthClass="max-w-[38rem]"
+	titleVisuallyHidden
+	{covered}
+>
+	<div data-testid="admin-user-detail">
 		<div class="detail-head">
-			<span class="avatar-lg" aria-hidden="true">{userInitials(user)}</span>
+			<span class="avatar avatar--lg" data-kit aria-hidden="true">{userInitials(user)}</span>
 			<div class="min-w-0 flex-1">
 				<h3 class="detail-name">{userLabel(user)}</h3>
 				<p class="detail-email">{user.email}</p>
 			</div>
-			<span class="pill" class:pill-accent={user.role === 'admin'} class:pill-outline={user.role !== 'admin'}>
+			<span class="chip chip--sm">
 				{user.role === 'admin' ? $t('admin.admin') : $t('admin.user')}
 			</span>
 		</div>
 
-		{#if hiddenByFilter}
-			<p class="hidden-note">{$t('admin.users.hiddenByFilter')}</p>
-		{/if}
 
 		{#if toastVisible && (message || error)}
 			<div
@@ -143,30 +156,13 @@ function formatDateTime(timestamp: number | null | undefined): string {
 			</div>
 		{/if}
 
-		<div class="stat-card--hero mt-4">
-			<div class="stat-value-hero">{formatCompactNumber(user.totalTokenCount)}</div>
-			<div class="stat-label">{$t('admin.users.tokensAllTime')}</div>
-			<div class="stat-comparison">
-				{$t('admin.users.tokenSplit', {
-					completion: formatCompactNumber(user.completionTokens),
-					reasoning: formatCompactNumber(user.reasoningTokens),
-				})}
-			</div>
-			{#if split}
-				<div class="token-bar" aria-hidden="true">
-					<span class="token-bar-completion" style={`flex: ${split.completion}`}></span>
-					<span class="token-bar-reasoning" style={`flex: ${split.reasoning}`}></span>
-				</div>
-			{/if}
-		</div>
-
 		<div class="stat-grid">
 			<div class="stat-card">
-				<div class="stat-value">{formatCount(user.messageCount)}</div>
+				<div class="stat-value">{formatCount(user.messageCount, $uiLanguage)}</div>
 				<div class="stat-label">{$t('admin.messages')}</div>
 			</div>
 			<div class="stat-card">
-				<div class="stat-value">{formatCount(user.conversationCount)}</div>
+				<div class="stat-value">{formatCount(user.conversationCount, $uiLanguage)}</div>
 				<div class="stat-label">{$t('admin.conversations')}</div>
 			</div>
 		</div>
@@ -209,7 +205,7 @@ function formatDateTime(timestamp: number | null | undefined): string {
 					</span>
 					<button
 						type="button"
-						class="mini-btn"
+						class="btn-secondary btn-sm"
 						disabled={busy}
 						onclick={() =>
 							onSetExplicitPictureFilterExempt(user.id, !user.explicitPictureFilterExempt)}
@@ -225,10 +221,10 @@ function formatDateTime(timestamp: number | null | undefined): string {
 			<div class="meta-row">
 				<dt>{$t('admin.activeSessions')}</dt>
 				<dd class="sessions-cell">
-					<span>{formatCount(user.activeSessionCount)}</span>
+					<span>{formatCount(user.activeSessionCount, $uiLanguage)}</span>
 					<button
 						type="button"
-						class="mini-btn"
+						class="btn-secondary btn-sm"
 						disabled={busy || isSelf}
 						onclick={() => onRevokeSessions(user.id)}
 					>
@@ -246,7 +242,7 @@ function formatDateTime(timestamp: number | null | undefined): string {
 				<button
 					type="button"
 					class="btn-secondary w-full justify-center gap-1.5"
-					disabled={busy || isSelf}
+					disabled={busy || isSelf || lastAdmin}
 					onclick={() => onDemote(user.id)}
 				>
 					<Users size={14} strokeWidth={2} aria-hidden="true" />
@@ -274,35 +270,27 @@ function formatDateTime(timestamp: number | null | undefined): string {
 					{$t('admin.users.twoStepResetAction')}
 				</button>
 			{/if}
-			<button
-				type="button"
-				class="btn-danger w-full justify-center gap-1.5"
-				disabled={busy || isSelf}
-				onclick={() => onDelete(user.id)}
-			>
-				<Trash2 size={14} strokeWidth={2} aria-hidden="true" />
-				{$t('admin.deleteUser')}
-			</button>
-			{#if isSelf}
-				<p class="action-note">{$t('admin.profileTabNote')}</p>
-			{:else}
-				<p class="action-note">
-					{$t('admin.users.actionNote', { name: userLabel(user) })}
-				</p>
-			{/if}
 		</div>
-	{:else}
-		<div class="empty">{$t('admin.selectUser')}</div>
-	{/if}
-</div>
+		{#if removeReason}
+			<p id="admin-remove-reason" class="mt-3 text-xs text-text-muted">{removeReason}</p>
+		{/if}
+	</div>
+	{#snippet footer()}
+		<button
+			type="button"
+			class="btn-danger"
+			disabled={busy || Boolean(removeReason)}
+			aria-describedby={removeReason ? 'admin-remove-reason' : undefined}
+			onclick={() => onDelete(user.id)}
+		>
+			<Trash2 size={16} aria-hidden="true" />
+			{$t('admin.users.removePerson')}
+		</button>
+		<button type="button" class="btn-primary" onclick={onClose}>{$t('common.close')}</button>
+	{/snippet}
+</DialogShell>
 
 <style>
-	.detail-panel {
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-lg);
-		background: var(--surface-overlay);
-		padding: 1.125rem 1.25rem;
-	}
 
 	.detail-head {
 		display: flex;
@@ -310,20 +298,6 @@ function formatDateTime(timestamp: number | null | undefined): string {
 		gap: 0.7rem;
 	}
 
-	.avatar-lg {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 40px;
-		height: 40px;
-		flex-shrink: 0;
-		border-radius: var(--radius-md);
-		border: 1px solid var(--border-default);
-		background: var(--surface-elevated);
-		color: var(--text-muted);
-		font-size: 0.78rem;
-		font-weight: 700;
-	}
 
 	.detail-name {
 		font-size: 1rem;
@@ -340,12 +314,6 @@ function formatDateTime(timestamp: number | null | undefined): string {
 		overflow-wrap: anywhere;
 	}
 
-	.hidden-note {
-		margin-top: 0.75rem;
-		font-size: var(--text-2xs);
-		color: var(--text-muted);
-		line-height: 1.5;
-	}
 
 	.toast {
 		display: flex;
@@ -373,22 +341,8 @@ function formatDateTime(timestamp: number | null | undefined): string {
 		color: var(--danger);
 	}
 
-	.token-bar {
-		display: flex;
-		height: 5px;
-		border-radius: 3px;
-		overflow: hidden;
-		margin-top: 0.45rem;
-		background: var(--surface-elevated);
-	}
 
-	.token-bar-completion {
-		background: var(--accent);
-	}
 
-	.token-bar-reasoning {
-		background: color-mix(in srgb, var(--accent) 40%, transparent);
-	}
 
 	.stat-grid {
 		display: grid;
@@ -425,6 +379,7 @@ function formatDateTime(timestamp: number | null | undefined): string {
 	.meta-row dd {
 		color: var(--text-primary);
 		text-align: right;
+		overflow-wrap: anywhere;
 	}
 
 	.meta-strong {
@@ -435,41 +390,13 @@ function formatDateTime(timestamp: number | null | undefined): string {
 		display: inline-flex;
 		align-items: center;
 		gap: 0.375rem;
+		flex-wrap: wrap;
+		justify-content: flex-end;
 	}
 
-	.mini-btn {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.3rem;
-		height: 26px;
-		padding: 0 0.5rem;
-		border-radius: var(--radius-sm);
-		border: 1px solid var(--border-default);
-		background: var(--surface-page);
-		color: var(--text-secondary);
-		font-size: var(--text-2xs);
-		white-space: nowrap;
-		cursor: pointer;
-		transition:
-			border-color var(--duration-standard) var(--ease-out),
-			color var(--duration-standard) var(--ease-out),
-			background var(--duration-standard) var(--ease-out);
-	}
 
-	.mini-btn:hover:not(:disabled) {
-		border-color: color-mix(in srgb, var(--accent) 45%, transparent);
-		color: var(--accent);
-	}
 
-	.mini-btn:disabled {
-		opacity: 0.45;
-		cursor: not-allowed;
-	}
 
-	.mini-btn:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
-	}
 
 	.eyebrow {
 		font-size: 0.625rem;
@@ -486,43 +413,8 @@ function formatDateTime(timestamp: number | null | undefined): string {
 		gap: 0.625rem;
 	}
 
-	.action-note {
-		font-size: var(--text-2xs);
-		line-height: 1.5;
-		color: var(--text-muted);
-	}
 
-	.empty {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		border: 1px dashed var(--border-default);
-		border-radius: var(--radius-md);
-		padding: 2.5rem 1rem;
-		font-size: var(--text-md);
-		color: var(--text-muted);
-		text-align: center;
-	}
 
-	.pill {
-		display: inline-flex;
-		align-items: center;
-		padding: 1px 8px;
-		border-radius: var(--radius-full);
-		font-size: 0.7rem;
-		font-weight: 600;
-		white-space: nowrap;
-	}
 
-	.pill-accent {
-		color: var(--accent);
-		background: color-mix(in srgb, var(--accent) 14%, transparent);
-	}
 
-	.pill-outline {
-		color: var(--text-muted);
-		background: var(--surface-page);
-		border: 1px solid var(--border-default);
-		font-weight: 500;
-	}
 </style>

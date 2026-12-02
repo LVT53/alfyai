@@ -93,10 +93,10 @@ function metaLine(campaign: Campaign): string {
 					<span class="rail-item-top">
 						<span class="rail-item-name">{campaignName(campaign)}</span>
 						<span
-							class="pill"
-							class:pill-accent={campaign.status === 'draft'}
-							class:pill-success={campaign.status === 'published'}
-							class:pill-muted={campaign.status === 'archived'}
+							class="chip chip--sm"
+							class:text-accent={campaign.status === 'draft'}
+							class:text-success={campaign.status === 'published'}
+							class:text-text-muted={campaign.status === 'archived'}
 						>
 							{statusLabel(campaign.status)}
 						</span>
@@ -190,28 +190,7 @@ function metaLine(campaign: Campaign): string {
 		color: var(--text-muted);
 	}
 
-	.pill {
-		display: inline-flex;
-		align-items: center;
-		padding: 1px 6px;
-		border-radius: var(--radius-full);
-		font-size: 0.6rem;
-		font-weight: 600;
-		white-space: nowrap;
-	}
 
-	.pill-accent {
-		color: var(--accent);
-		background: color-mix(in srgb, var(--accent) 14%, transparent);
-	}
 
-	.pill-success {
-		color: var(--success);
-		background: color-mix(in srgb, var(--success) 16%, transparent);
-	}
 
-	.pill-muted {
-		color: var(--text-muted);
-		background: color-mix(in srgb, var(--text-muted) 16%, transparent);
-	}
 </style>

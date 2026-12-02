@@ -62,8 +62,8 @@ import CampaignDialog from "./campaigns/CampaignDialog.svelte";
 import CampaignRail from "./campaigns/CampaignRail.svelte";
 import ChecklistStatus from "./campaigns/ChecklistStatus.svelte";
 import NotePreview from "./campaigns/NotePreview.svelte";
-import type { OverflowMenuItem } from "./campaigns/OverflowMenu.svelte";
-import OverflowMenu from "./campaigns/OverflowMenu.svelte";
+import type { CampaignMenuItem } from "./campaigns/CampaignActionsMenu.svelte";
+import CampaignActionsMenu from "./campaigns/CampaignActionsMenu.svelte";
 import PerformanceCard from "./campaigns/PerformanceCard.svelte";
 import SlideEditor from "./campaigns/SlideEditor.svelte";
 import SlideOptionsDialog from "./campaigns/SlideOptionsDialog.svelte";
@@ -850,8 +850,8 @@ function openSlideOptions(focus: SlideMenuItem) {
 	showSlideOptions = true;
 }
 
-let campaignMenuItems = $derived.by<OverflowMenuItem[]>(() => {
-	const items: OverflowMenuItem[] = [
+let campaignMenuItems = $derived.by<CampaignMenuItem[]>(() => {
+	const items: CampaignMenuItem[] = [
 		{
 			id: "duplicate",
 			label: $t("admin.campaigns.duplicateAsDraft"),
@@ -903,7 +903,7 @@ let campaignMenuItems = $derived.by<OverflowMenuItem[]>(() => {
 	return items;
 });
 
-let slideMenuItems = $derived<OverflowMenuItem[]>(
+let slideMenuItems = $derived<CampaignMenuItem[]>(
 	activeSlide
 		? isNote
 			? [
@@ -1127,10 +1127,10 @@ onMount(() => {
 						<div class="editor-title-row">
 							<h3 class="editor-title">{draft.name || $t('campaignModal.untitled')}</h3>
 							<span
-								class="pill"
-								class:pill-accent={draft.status === 'draft'}
-								class:pill-success={draft.status === 'published'}
-								class:pill-muted={draft.status === 'archived'}
+								class="chip chip--sm"
+								class:text-accent={draft.status === 'draft'}
+								class:text-success={draft.status === 'published'}
+								class:text-text-muted={draft.status === 'archived'}
 							>
 								{statusLabel(draft.status)}
 							</span>
@@ -1140,7 +1140,7 @@ onMount(() => {
 							{#if isDraftEditable}
 								<button
 									type="button"
-									class="icon-btn"
+									class="btn-icon-bare"
 									aria-label={$t('admin.campaigns.editDetailsTitle')}
 									title={$t('admin.campaigns.editDetailsTitle')}
 									onclick={() => (showDetailsDialog = true)}
@@ -1156,7 +1156,7 @@ onMount(() => {
 							<button type="button" class="btn-secondary" disabled={!canSave} onclick={saveDraft}>
 								{saving ? $t('common.saving') : $t('admin.campaigns.saveDraft')}
 							</button>
-							<OverflowMenu
+							<CampaignActionsMenu
 								label={$t('admin.campaigns.campaignMenuLabel')}
 								triggerLabel={$t('admin.campaigns.campaignMenuTrigger')}
 								items={campaignMenuItems}
@@ -1175,7 +1175,7 @@ onMount(() => {
 								<Copy size={14} strokeWidth={2} aria-hidden="true" />
 								{$t('admin.campaigns.duplicateAsDraft')}
 							</button>
-							<OverflowMenu
+							<CampaignActionsMenu
 								label={$t('admin.campaigns.campaignMenuLabel')}
 								triggerLabel={$t('admin.campaigns.campaignMenuTrigger')}
 								items={campaignMenuItems}
@@ -1298,8 +1298,8 @@ onMount(() => {
 						<div class="device-toggle" role="group" aria-label={$t('admin.campaigns.previewDevice')}>
 							<button
 								type="button"
-								class="device-btn"
-								class:device-btn-active={previewDevice === 'desktop'}
+								class="btn-icon-bare"
+								class:is-on={previewDevice === 'desktop'}
 								aria-pressed={previewDevice === 'desktop'}
 								aria-label={$t('admin.campaigns.previewDesktop')}
 								title={$t('admin.campaigns.previewDesktop')}
@@ -1309,8 +1309,8 @@ onMount(() => {
 							</button>
 							<button
 								type="button"
-								class="device-btn"
-								class:device-btn-active={previewDevice === 'mobile'}
+								class="btn-icon-bare"
+								class:is-on={previewDevice === 'mobile'}
 								aria-pressed={previewDevice === 'mobile'}
 								aria-label={$t('admin.campaigns.previewMobile')}
 								title={$t('admin.campaigns.previewMobile')}
@@ -1568,32 +1568,8 @@ onMount(() => {
 		gap: 0.5rem;
 	}
 
-	.icon-btn {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		height: 22px;
-		min-width: 22px;
-		padding: 0 5px;
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-sm);
-		background: var(--surface-page);
-		color: var(--text-muted);
-		cursor: pointer;
-		transition:
-			border-color var(--duration-standard) var(--ease-out),
-			color var(--duration-standard) var(--ease-out);
-	}
 
-	.icon-btn:hover {
-		border-color: color-mix(in srgb, var(--accent) 45%, transparent);
-		color: var(--accent);
-	}
 
-	.icon-btn:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
-	}
 
 	.banner {
 		display: flex;
@@ -1668,35 +1644,9 @@ onMount(() => {
 		gap: 0.25rem;
 	}
 
-	.device-btn {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 26px;
-		height: 26px;
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-sm);
-		background: var(--surface-page);
-		color: var(--text-muted);
-		cursor: pointer;
-		transition:
-			border-color var(--duration-standard) var(--ease-out),
-			color var(--duration-standard) var(--ease-out);
-	}
 
-	.device-btn:hover {
-		color: var(--text-primary);
-	}
 
-	.device-btn-active {
-		color: var(--accent);
-		border-color: color-mix(in srgb, var(--accent) 40%, transparent);
-	}
 
-	.device-btn:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
-	}
 
 	/* The preview is the real user-facing modal, which draws its own card, so
 	   this wrapper only sizes it: full width on desktop, phone-width when the
@@ -1711,28 +1661,7 @@ onMount(() => {
 		max-width: 320px;
 	}
 
-	.pill {
-		display: inline-flex;
-		align-items: center;
-		padding: 1px 8px;
-		border-radius: var(--radius-full);
-		font-size: 0.7rem;
-		font-weight: 600;
-		white-space: nowrap;
-	}
 
-	.pill-accent {
-		color: var(--accent);
-		background: color-mix(in srgb, var(--accent) 14%, transparent);
-	}
 
-	.pill-success {
-		color: var(--success);
-		background: color-mix(in srgb, var(--success) 16%, transparent);
-	}
 
-	.pill-muted {
-		color: var(--text-muted);
-		background: color-mix(in srgb, var(--text-muted) 16%, transparent);
-	}
 </style>

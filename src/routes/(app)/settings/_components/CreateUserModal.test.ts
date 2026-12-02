@@ -23,7 +23,7 @@ describe("CreateUserModal", () => {
 	it("keeps Create disabled until the email and a long-enough password are set", async () => {
 		renderModal();
 
-		const create = screen.getByRole("button", { name: "Create User" });
+		const create = screen.getByRole("button", { name: "Add person" });
 		expect(create).toBeDisabled();
 		// The reason is on screen instead of only being inferred from the button.
 		expect(
@@ -36,13 +36,13 @@ describe("CreateUserModal", () => {
 		await fireEvent.input(screen.getByLabelText("Password"), {
 			target: { value: "short" },
 		});
-		expect(screen.getByRole("button", { name: "Create User" })).toBeDisabled();
+		expect(screen.getByRole("button", { name: "Add person" })).toBeDisabled();
 
 		await fireEvent.input(screen.getByLabelText("Password"), {
 			target: { value: "long-enough-password" },
 		});
 		expect(
-			screen.getByRole("button", { name: "Create User" }),
+			screen.getByRole("button", { name: "Add person" }),
 		).not.toBeDisabled();
 		expect(screen.getByText(/long enough/)).toBeInTheDocument();
 	});
@@ -56,13 +56,13 @@ describe("CreateUserModal", () => {
 		await fireEvent.input(screen.getByLabelText("Password"), {
 			target: { value: "x".repeat(MIN_PASSWORD_LENGTH - 1) },
 		});
-		expect(screen.getByRole("button", { name: "Create User" })).toBeDisabled();
+		expect(screen.getByRole("button", { name: "Add person" })).toBeDisabled();
 
 		await fireEvent.input(screen.getByLabelText("Password"), {
 			target: { value: "x".repeat(MIN_PASSWORD_LENGTH) },
 		});
 		expect(
-			screen.getByRole("button", { name: "Create User" }),
+			screen.getByRole("button", { name: "Add person" }),
 		).not.toBeDisabled();
 	});
 
@@ -82,7 +82,7 @@ describe("CreateUserModal", () => {
 		const password = screen.getByLabelText("Password") as HTMLInputElement;
 		expect(password.value.length).toBeGreaterThanOrEqual(12);
 		expect(password.type).toBe("text");
-		expect(screen.getByRole("button", { name: "Create User" })).toBeDisabled();
+		expect(screen.getByRole("button", { name: "Add person" })).toBeDisabled();
 	});
 
 	it("states what an admin is allowed to do before the role is chosen", () => {

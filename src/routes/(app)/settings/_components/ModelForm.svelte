@@ -595,7 +595,7 @@ async function handleSavePriceWindows() {
 						</div>
 						<button
 							type="button"
-							class="btn-secondary shrink-0 text-xs"
+							class="btn-secondary btn-sm shrink-0"
 							onclick={addAliasRow}
 						>
 							{$t('admin.addModelAlias')}
@@ -619,7 +619,7 @@ async function handleSavePriceWindows() {
 									</div>
 									<button
 										type="button"
-										class="btn-secondary h-10 w-10 px-0"
+										class="btn-icon"
 										aria-label={$t('admin.removeModelAliasA11y', { number: index + 1 })}
 										onclick={() => removeAliasRow(index)}
 									>
@@ -990,7 +990,7 @@ async function handleSavePriceWindows() {
 												</label>
 												<button
 													type="button"
-													class="btn-secondary mb-1 h-9 px-2 text-xs"
+													class="btn-secondary btn-sm mb-1"
 													aria-label={`Remove time-slot window ${index + 1}`}
 													onclick={() => removePriceWindowRow(index)}
 												>
@@ -1092,14 +1092,14 @@ async function handleSavePriceWindows() {
 								<div class="mt-3 flex items-center gap-3">
 									<button
 										type="button"
-										class="btn-secondary text-xs"
+										class="btn-secondary btn-sm"
 										onclick={addPriceWindowRow}
 									>
 										Add time-slot window
 									</button>
 									<button
 										type="button"
-										class="btn-primary text-xs"
+										class="btn-primary btn-sm"
 										onclick={handleSavePriceWindows}
 										disabled={priceWindowsSaving}
 									>

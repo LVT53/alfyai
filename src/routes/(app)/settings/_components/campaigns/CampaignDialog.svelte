@@ -91,7 +91,7 @@ function confirm() {
 			<p class="field-label">{$t('admin.campaigns.type')}</p>
 			{#if isFixedType}
 				<div class="pill-row">
-					<span class="pref-pill pref-pill-active type-fixed" data-testid="campaign-dialog-type">
+					<span class="chip chip--sm text-accent" data-testid="campaign-dialog-type">
 						{fixedTypeLabel}
 					</span>
 				</div>
@@ -100,8 +100,8 @@ function confirm() {
 					{#each typeOptions as option (option)}
 						<button
 							type="button"
-							class="pref-pill"
-							class:pref-pill-active={draftType === option}
+							class="chip"
+							aria-pressed={draftType === option}
 							onclick={() => (draftType = option)}
 						>
 							{option === 'first_run_onboarding'
@@ -161,9 +161,6 @@ function confirm() {
 
 	/* Read-only: it looks like the chosen pill but is not a control, so it takes
 	   no pointer and so none of the pill's hover. */
-	.type-fixed {
-		pointer-events: none;
-	}
 
 	.dialog-help {
 		margin-top: 0.4rem;

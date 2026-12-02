@@ -1,16 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { AdminManagedUserSummary } from "$lib/server/services/user-admin";
 import {
-	DEFAULT_USER_SORT,
 	describeLastActive,
 	filterUsers,
-	formatCompactNumber,
-	nextSortForColumn,
+	formatCount,
 	paginate,
-	sortForKey,
 	sortUsers,
 	summarizeAccounts,
-	tokenSplit,
 	userInitials,
 	userLabel,
 } from "./users-table";
@@ -77,10 +73,6 @@ describe("filterUsers", () => {
 		expect(filterUsers(everyone, { role: "admin" }).map((u) => u.id)).toEqual([
 			"levente",
 		]);
-		expect(filterUsers(everyone, { role: "user" }).map((u) => u.id)).toEqual([
-			"kata",
-			"julia",
-		]);
 	});
 
 	it("matches the search against name and email, case-insensitively", () => {
@@ -95,89 +87,20 @@ describe("filterUsers", () => {
 });
 
 describe("sortUsers", () => {
-	it("defaults to most recently active first", () => {
-		expect(sortUsers(everyone, DEFAULT_USER_SORT).map((u) => u.id)).toEqual([
+	it("sorts by activity without mutating the input list", () => {
+		const input = [...everyone];
+		expect(sortUsers(input).map((u) => u.id)).toEqual([
 			"levente",
 			"kata",
 			"julia",
 		]);
-	});
-
-	it("sorts by every numeric column in both directions", () => {
-		expect(
-			sortUsers(everyone, { key: "messages", direction: "desc" }).map(
-				(u) => u.id,
-			),
-		).toEqual(["levente", "kata", "julia"]);
-		expect(
-			sortUsers(everyone, { key: "messages", direction: "asc" }).map(
-				(u) => u.id,
-			),
-		).toEqual(["julia", "kata", "levente"]);
-		expect(
-			sortUsers(everyone, { key: "tokens", direction: "desc" }).map(
-				(u) => u.id,
-			),
-		).toEqual(["levente", "kata", "julia"]);
-		expect(
-			sortUsers(everyone, { key: "conversations", direction: "desc" }).map(
-				(u) => u.id,
-			),
-		).toEqual(["levente", "kata", "julia"]);
-	});
-
-	it("sorts text columns alphabetically", () => {
-		expect(
-			sortUsers(everyone, { key: "name", direction: "asc" }).map((u) => u.id),
-		).toEqual(["julia", "kata", "levente"]);
-		expect(
-			sortUsers(everyone, { key: "email", direction: "asc" }).map((u) => u.id),
-		).toEqual(["julia", "kata", "levente"]);
-		expect(
-			sortUsers(everyone, { key: "role", direction: "asc" }).map((u) => u.role),
-		).toEqual(["admin", "user", "user"]);
-	});
-
-	it("falls back to the display name so equal values never shuffle", () => {
-		const a = user({ id: "a", name: "Zsolt", messageCount: 5 });
-		const b = user({ id: "b", name: "Anna", messageCount: 5 });
-		expect(
-			sortUsers([a, b], { key: "messages", direction: "desc" }).map(
-				(u) => u.id,
-			),
-		).toEqual(["b", "a"]);
-	});
-
-	it("does not mutate the input array", () => {
-		const input = [...everyone];
-		sortUsers(input, { key: "name", direction: "asc" });
 		expect(input.map((u) => u.id)).toEqual(["kata", "levente", "julia"]);
 	});
-});
 
-describe("nextSortForColumn", () => {
-	it("starts a new column at its natural direction", () => {
-		expect(nextSortForColumn(DEFAULT_USER_SORT, "name")).toEqual({
-			key: "name",
-			direction: "asc",
-		});
-		expect(nextSortForColumn(DEFAULT_USER_SORT, "tokens")).toEqual({
-			key: "tokens",
-			direction: "desc",
-		});
-	});
-
-	it("flips the direction of the active column", () => {
-		const first = nextSortForColumn(DEFAULT_USER_SORT, "messages");
-		const second = nextSortForColumn(first, "messages");
-		const third = nextSortForColumn(second, "messages");
-		expect(second).toEqual({ key: "messages", direction: "asc" });
-		expect(third).toEqual({ key: "messages", direction: "desc" });
-	});
-
-	it("exposes the same natural direction to the sort select", () => {
-		expect(sortForKey("recent")).toEqual({ key: "recent", direction: "desc" });
-		expect(sortForKey("email")).toEqual({ key: "email", direction: "asc" });
+	it("sorts equal dates by display name", () => {
+		const a = user({ id: "a", name: "Zsolt" });
+		const b = user({ id: "b", name: "Anna" });
+		expect(sortUsers([a, b]).map((u) => u.id)).toEqual(["b", "a"]);
 	});
 });
 
@@ -250,9 +173,9 @@ describe("describeLastActive", () => {
 
 describe("formatting helpers", () => {
 	it("formats large counts compactly", () => {
-		expect(formatCompactNumber(96, "en-US")).toBe("96");
-		expect(formatCompactNumber(210_000, "en-US")).toBe("210K");
-		expect(formatCompactNumber(18_400_000, "en-US")).toBe("18.4M");
+		expect(formatCount(96, "en-US")).toBe("96");
+		expect(formatCount(210_000, "en-US")).toBe("210K");
+		expect(formatCount(18_400_000, "en-US")).toBe("18.4M");
 	});
 
 	it("builds initials from names and falls back to the email", () => {
@@ -270,13 +193,5 @@ describe("formatting helpers", () => {
 		expect(userLabel(user({ id: "x", name: "  ", email: "b@a.hu" }))).toBe(
 			"b@a.hu",
 		);
-	});
-
-	it("keeps the token split bar visible when there is nothing to split", () => {
-		expect(tokenSplit(2_710_000, 1_230_000)).toEqual({
-			completion: 2_710_000,
-			reasoning: 1_230_000,
-		});
-		expect(tokenSplit(0, 0)).toEqual({ completion: 1, reasoning: 0 });
 	});
 });

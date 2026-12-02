@@ -39,7 +39,7 @@ import {
 	slideFieldFailures,
 	slideLocaleHasFailure,
 } from "./campaign-checklist";
-import OverflowMenu, { type OverflowMenuItem } from "./OverflowMenu.svelte";
+import CampaignActionsMenu, { type CampaignMenuItem } from "./CampaignActionsMenu.svelte";
 import SlideAssetBlock from "./SlideAssetBlock.svelte";
 
 const BODY_GUIDE_LENGTH = 600;
@@ -69,7 +69,7 @@ let {
 	locale: ChecklistLocale;
 	editable?: boolean;
 	checklist: CampaignChecklist;
-	menuItems: OverflowMenuItem[];
+	menuItems: CampaignMenuItem[];
 	menuAttention?: boolean;
 	assetDetails?: Record<string, AssetDetails | undefined>;
 	uploadingVariant?: CampaignAssetVariant | null;
@@ -186,12 +186,11 @@ function setLocalized(field: "title" | "body" | "alt" | "actionLabel", value: st
 >
 	<header class="slide-head">
 		<h3 class="slide-title">{heading}</h3>
-		<div class="locale-pills" role="group" aria-label={$t('admin.campaigns.previewLanguage')}>
+		<div class="flex gap-1" role="group" aria-label={$t('admin.campaigns.previewLanguage')}>
 			{#each ['en', 'hu'] as const as option (option)}
 				<button
 					type="button"
-					class="locale-pill"
-					class:locale-pill-active={locale === option}
+					class="chip chip--sm"
 					aria-pressed={locale === option}
 					onclick={() => onLocaleChange(option)}
 				>
@@ -202,7 +201,7 @@ function setLocalized(field: "title" | "body" | "alt" | "actionLabel", value: st
 				</button>
 			{/each}
 		</div>
-		<OverflowMenu
+		<CampaignActionsMenu
 			label={note
 				? $t('admin.campaigns.note.menuLabel')
 				: $t('admin.campaigns.slideMenuLabel')}
@@ -424,42 +423,10 @@ function setLocalized(field: "title" | "body" | "alt" | "actionLabel", value: st
 		color: var(--text-primary);
 	}
 
-	.locale-pills {
-		display: inline-flex;
-		gap: 0.25rem;
-	}
 
-	.locale-pill {
-		position: relative;
-		display: inline-flex;
-		align-items: center;
-		gap: 0.3rem;
-		height: 26px;
-		padding: 0 0.5rem;
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-sm);
-		background: var(--surface-page);
-		color: var(--text-muted);
-		font-size: var(--text-2xs);
-		cursor: pointer;
-		transition:
-			border-color var(--duration-standard) var(--ease-out),
-			color var(--duration-standard) var(--ease-out);
-	}
 
-	.locale-pill:hover {
-		color: var(--text-primary);
-	}
 
-	.locale-pill-active {
-		color: var(--accent);
-		border-color: color-mix(in srgb, var(--accent) 40%, transparent);
-	}
 
-	.locale-pill:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
-	}
 
 	.locale-dot {
 		width: 6px;

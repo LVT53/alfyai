@@ -13,70 +13,112 @@ test.describe("Admin Users screen", () => {
 		await login(page);
 	});
 
-	test("lists accounts in a sortable table with a detail panel", async ({
+	test("lists people and opens and closes the account sheet", async ({
 		page,
 	}) => {
 		await openAdministration(page, "users");
+		const pane = page.getByTestId("admin-users-pane");
+		const openPerson = pane
+			.getByTestId("admin-user-row")
+			.first()
+			.getByRole("button");
+		await expect(openPerson).toBeVisible();
+		await expect(pane.getByRole("table")).toHaveCount(0);
+		await expect(
+			pane.getByRole("button", { name: "Everyone" }),
+		).toHaveAttribute("aria-pressed", "true");
+		await pane.getByRole("button", { name: "Admins" }).click();
+		await expect(pane.getByRole("button", { name: "Admins" })).toHaveAttribute(
+			"aria-pressed",
+			"true",
+		);
+		await openPerson.click();
 
-		const rows = page.locator('[data-testid="admin-user-row"]');
-		await expect(rows.first()).toBeVisible();
-
-		// Header, toolbar and pager are all part of the table surface now.
-		await expect(page.getByRole("button", { name: /^Name/ })).toBeVisible();
-		await expect(page.getByRole("button", { name: /^Messages/ })).toBeVisible();
-		await expect(page.getByText(/Showing 1–\d+ of \d+/)).toBeVisible();
-		await expect(page.getByText("Rows per page")).toBeVisible();
-
-		// The detail panel names the selected account.
-		const detail = page.getByTestId("admin-user-detail");
-		await expect(detail).toBeVisible();
-		await expect(detail.getByText("Tokens used, all time")).toBeVisible();
+		const detail = page.getByRole("dialog");
 		await expect(detail.getByText("Actions")).toBeVisible();
+		await expect(
+			detail.getByRole("button", { name: "Remove person" }),
+		).toBeDisabled();
+		await page.keyboard.press("Escape");
+		await expect(detail).toBeHidden();
+		await expect(openPerson).toBeFocused();
 	});
 
-	test("sorting by a column reorders the rows", async ({ page }) => {
-		await openAdministration(page, "users");
-		const rows = page.locator('[data-testid="admin-user-row"]');
-		await expect(rows.first()).toBeVisible();
-
-		const emailHeader = page.getByRole("button", { name: /^Email/ });
-		await emailHeader.click();
-		const ascending = await rows.evaluateAll((nodes) =>
-			nodes.map((node) => node.querySelector("td:nth-child(2)")?.textContent),
-		);
-		await emailHeader.click();
-		const descending = await rows.evaluateAll((nodes) =>
-			nodes.map((node) => node.querySelector("td:nth-child(2)")?.textContent),
-		);
-
-		expect(descending).toEqual([...ascending].reverse());
-	});
-
-	test("filtering keeps the selected account in the panel", async ({
+	test("searching with no matches explains how to recover", async ({
 		page,
 	}) => {
 		await openAdministration(page, "users");
-		const rows = page.locator('[data-testid="admin-user-row"]');
-		await expect(rows.first()).toBeVisible();
-
 		await page
 			.getByLabel("Search by name or email")
 			.fill("no-such-account-anywhere");
-
 		await expect(
 			page.getByText("No users match the current filters."),
 		).toBeVisible();
-		// The panel keeps the account rather than silently reassigning it.
-		await expect(page.getByTestId("admin-user-detail")).toBeVisible();
+		await expect(
+			page.getByText("Try another name or email, or show everyone."),
+		).toBeVisible();
+	});
+
+	test("keeps the Hungarian Users list and add sheet reachable at 360px", async ({
+		page,
+	}) => {
+		const preferences = "/api/settings/preferences";
+		const original = await page.request.get("/api/settings");
+		await expect(original).toBeOK();
+		const { preferences: previous } = await original.json();
+		const previousLanguage = previous.uiLanguage;
+		await expect(
+			await page.request.patch(preferences, { data: { uiLanguage: "hu" } }),
+		).toBeOK();
+		try {
+			await page.setViewportSize({ width: 360, height: 780 });
+			await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "dark" });
+			await page.goto("/admin#users");
+			const pane = page.getByTestId("admin-users-pane");
+			await expect(
+				pane.getByRole("button", { name: "Mindenki", exact: true }),
+			).toBeVisible();
+			await expect(
+				pane.getByRole("button", { name: "Adminok", exact: true }),
+			).toBeVisible();
+			await expect(
+				pane.getByTestId("admin-user-two-step").first(),
+			).toBeVisible();
+			expect(
+				await pane.evaluate((node) => node.scrollWidth - node.clientWidth),
+			).toBeLessThanOrEqual(1);
+
+			await pane
+				.getByRole("button", { name: "Személy hozzáadása", exact: true })
+				.click();
+			const dialog = page.getByRole("dialog", {
+				name: "Új személy hozzáadása",
+			});
+			await expect(dialog).toBeVisible();
+			await expect(
+				dialog.getByRole("button", { name: "Személy hozzáadása", exact: true }),
+			).toBeDisabled();
+			const bounds = await dialog.boundingBox();
+			expect(bounds).not.toBeNull();
+			expect(bounds?.width).toBeLessThanOrEqual(360);
+			await page.keyboard.press("Escape");
+			await expect(dialog).toBeHidden();
+		} finally {
+			await expect(
+				await page.request.patch(preferences, {
+					data: { uiLanguage: previousLanguage },
+				}),
+			).toBeOK();
+		}
 	});
 
 	test("the create dialog states its own rule before enabling Create", async ({
 		page,
 	}) => {
 		await openAdministration(page, "users");
-		await page.getByRole("button", { name: "Create User" }).click();
+		await page.getByRole("button", { name: "Add person" }).click();
 
-		const create = page.getByRole("button", { name: "Create User" }).last();
+		const create = page.getByRole("button", { name: "Add person" }).last();
 		await expect(create).toBeDisabled();
 		await expect(page.getByText("At least 8 characters")).toBeVisible();
 

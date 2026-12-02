@@ -1,52 +1,6 @@
-/**
- * Pure table model for the admin Users screen.
- *
- * The redesign turns the 280px scrolling rail into a real, sortable, paginated
- * table, so filtering / sorting / paging / summary counting all live here as
- * plain functions the component only renders. Keeping them out of the .svelte
- * file is what makes them directly testable (users-table.test.ts) and stops the
- * old `$effect`-that-reassigns-the-selection pattern from creeping back.
- */
-
 import type { AdminManagedUserSummary } from "$lib/server/services/user-admin";
 
-export type UserRoleFilter = "all" | "user" | "admin";
-
-/**
- * Sortable columns. The first four are the sort-select options the previous
- * screen shipped (kept, so no option is dropped); `name` / `email` / `role`
- * are the extra column headers the table adds.
- */
-export type UserSortKey =
-	| "recent"
-	| "messages"
-	| "conversations"
-	| "tokens"
-	| "name"
-	| "email"
-	| "role";
-
-export type SortDirection = "asc" | "desc";
-
-export type UserSort = {
-	key: UserSortKey;
-	direction: SortDirection;
-};
-
-export const DEFAULT_USER_SORT: UserSort = { key: "recent", direction: "desc" };
-
-export const ROWS_PER_PAGE_OPTIONS = [10, 25, 50, 100] as const;
-
-/** Numeric / recency columns read best largest-first; text columns A→Z. */
-const DEFAULT_DIRECTION: Record<UserSortKey, SortDirection> = {
-	recent: "desc",
-	messages: "desc",
-	conversations: "desc",
-	tokens: "desc",
-	name: "asc",
-	email: "asc",
-	role: "asc",
-};
+export type UserRoleFilter = "all" | "admin";
 
 export function userLabel(user: AdminManagedUserSummary): string {
 	return user.name?.trim() || user.email;
@@ -92,63 +46,14 @@ function compareText(left: string, right: string): number {
 	return left.localeCompare(right, undefined, { sensitivity: "base" });
 }
 
-function compareBy(
-	key: UserSortKey,
-	left: AdminManagedUserSummary,
-	right: AdminManagedUserSummary,
-): number {
-	switch (key) {
-		case "messages":
-			return left.messageCount - right.messageCount;
-		case "conversations":
-			return left.conversationCount - right.conversationCount;
-		case "tokens":
-			return left.totalTokenCount - right.totalTokenCount;
-		case "name":
-			return compareText(userLabel(left), userLabel(right));
-		case "email":
-			return compareText(left.email, right.email);
-		case "role":
-			return compareText(left.role, right.role);
-		default:
-			return recencyOf(left) - recencyOf(right);
-	}
-}
-
 export function sortUsers(
 	users: AdminManagedUserSummary[],
-	sort: UserSort = DEFAULT_USER_SORT,
 ): AdminManagedUserSummary[] {
-	const factor = sort.direction === "asc" ? 1 : -1;
-	return [...users].sort((left, right) => {
-		const primary = compareBy(sort.key, left, right) * factor;
-		if (primary !== 0) return primary;
-		// Stable, meaningful tiebreak so equal counts never shuffle between
-		// renders (a row jumping under the cursor was an old complaint).
-		return compareText(userLabel(left), userLabel(right));
-	});
-}
-
-/** The natural sort for a column, used by the sort select. */
-export function sortForKey(key: UserSortKey): UserSort {
-	return { key, direction: DEFAULT_DIRECTION[key] };
-}
-
-/**
- * Clicking the column that is already sorted flips the direction; clicking a
- * new column starts from that column's natural direction.
- */
-export function nextSortForColumn(
-	current: UserSort,
-	key: UserSortKey,
-): UserSort {
-	if (current.key !== key) {
-		return { key, direction: DEFAULT_DIRECTION[key] };
-	}
-	return {
-		key,
-		direction: current.direction === "asc" ? "desc" : "asc",
-	};
+	return [...users].sort(
+		(left, right) =>
+			recencyOf(right) - recencyOf(left) ||
+			compareText(userLabel(left), userLabel(right)),
+	);
 }
 
 export type PageResult<T> = {
@@ -236,32 +141,10 @@ export function describeLastActive(
 	return { kind: "date", value: timestamp };
 }
 
-/** 18_400_000 -> "18.4M", 210_000 -> "210K", 96 -> "96". */
-export function formatCompactNumber(value: number, locale?: string): string {
+export function formatCount(value: number, locale?: string): string {
 	if (!Number.isFinite(value)) return "—";
-	if (Math.abs(value) < 1000) return value.toLocaleString(locale);
 	return new Intl.NumberFormat(locale, {
 		notation: "compact",
 		maximumFractionDigits: 1,
 	}).format(value);
-}
-
-export function formatCount(value: number, locale?: string): string {
-	if (!Number.isFinite(value)) return "—";
-	return value.toLocaleString(locale);
-}
-
-/**
- * Share of the token total each half represents, for the hero stat's split
- * bar. Falls back to an even split only when there is nothing to divide, so
- * the bar never collapses to a zero-width flex row.
- */
-export function tokenSplit(
-	completionTokens: number,
-	reasoningTokens: number,
-): { completion: number; reasoning: number } {
-	const completion = Math.max(0, completionTokens || 0);
-	const reasoning = Math.max(0, reasoningTokens || 0);
-	if (completion + reasoning === 0) return { completion: 1, reasoning: 0 };
-	return { completion, reasoning };
 }

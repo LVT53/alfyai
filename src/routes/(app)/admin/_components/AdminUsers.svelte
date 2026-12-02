@@ -9,18 +9,24 @@ import {
 	updateAdminUserRole,
 } from "$lib/client/api/settings";
 import { updateAdminUserExplicitPictureFilter } from "$lib/client/api/admin";
+import { goto } from "$app/navigation";
 import { onMount } from "svelte";
+import { ApiError } from "$lib/client/api/http";
+import { runUndoable } from "$lib/client/undoable";
+import { showToast } from "$lib/stores/toast";
 import { t } from "$lib/i18n";
 import CreateUserModal from "../../settings/_components/CreateUserModal.svelte";
 import SettingsAdminUsersPane from "../../settings/_components/SettingsAdminUsersPane.svelte";
 
 let {
+	active,
 	currentUserId,
 	modelNames,
 	adminHasTwoStep,
 	onCount,
 	onUsers,
 }: {
+	active: boolean;
 	currentUserId: string;
 	modelNames: Record<string, string>;
 	adminHasTwoStep: boolean;
@@ -28,7 +34,14 @@ let {
 	onUsers: (users: Awaited<ReturnType<typeof fetchAdminUsers>>) => void;
 } = $props();
 
-let adminUsers = $state(awaitedEmptyUsers());
+let adminUsers = $state<Awaited<ReturnType<typeof fetchAdminUsers>>>([]);
+let pendingUserIds = $state<string[]>([]);
+const visibleUsers = $derived(
+	adminUsers.filter((user) => !pendingUserIds.includes(user.id)),
+);
+const pendingDeletes = new Map<string, () => void>();
+let mounted = false;
+let latestLoad = 0;
 let usersLoaded = $state(false);
 let usersLoading = $state(false);
 let usersError = $state("");
@@ -45,10 +58,6 @@ let showCreatePassword = $state(false);
 let createLoading = $state(false);
 let createError = $state("");
 
-function awaitedEmptyUsers() {
-	return [] as Awaited<ReturnType<typeof fetchAdminUsers>>;
-}
-
 function closeCreateUserModal() {
 	showCreateUserModal = false;
 	createName = "";
@@ -59,50 +68,66 @@ function closeCreateUserModal() {
 	createError = "";
 }
 
-function syncSelectedUser(
-	nextUsers: Awaited<ReturnType<typeof fetchAdminUsers>>,
-	preferredId = selectedUserId,
-) {
-	selectedUserId =
-		(preferredId && nextUsers.some((user) => user.id === preferredId)
-			? preferredId
-			: null) ??
-		nextUsers[0]?.id ??
-		null;
-}
-
 function errorMessage(error: unknown, fallback: string): string {
 	return error instanceof Error ? error.message : fallback;
 }
 
-async function loadUsers(
-	force = false,
-	preferredId: string | null = selectedUserId,
-) {
+async function loadUsers(force = false) {
 	if (usersLoaded && !force) return;
 
+	const load = ++latestLoad;
 	usersLoading = true;
 	usersError = "";
 	try {
 		const nextUsers = await fetchAdminUsers();
+		if (!mounted || load !== latestLoad) return;
 		adminUsers = nextUsers;
-		onCount(nextUsers.length);
-		onUsers(nextUsers);
+		publishUsers();
 		usersLoaded = true;
-		syncSelectedUser(nextUsers, preferredId);
+		if (
+			selectedUserId &&
+			!nextUsers.some((user) => user.id === selectedUserId)
+		) {
+			selectedUserId = null;
+		}
 	} catch (error: unknown) {
+		if (!mounted || load !== latestLoad || handleAccessLost(error)) return;
 		usersError = errorMessage(error, $t("admin.users.errors.load"));
 	} finally {
-		usersLoading = false;
+		if (load === latestLoad) usersLoading = false;
 	}
 }
 
+function handleAccessLost(error: unknown): boolean {
+	if (!(error instanceof ApiError) || error.status !== 403) return false;
+	showToast({ type: "error", message: $t("admin.users.accessLost") });
+	void goto("/settings", { replaceState: true, invalidateAll: true });
+	return true;
+}
+
 onMount(() => {
+	mounted = true;
 	void loadUsers();
+	return () => {
+		mounted = false;
+		for (const commit of pendingDeletes.values()) commit();
+	};
 });
 
-async function refreshUsers(preferredId: string | null = selectedUserId) {
-	await loadUsers(true, preferredId);
+function publishUsers() {
+	onCount(visibleUsers.length);
+	onUsers(visibleUsers);
+}
+
+$effect(() => {
+	if (!active) {
+		selectedUserId = null;
+		closeCreateUserModal();
+	}
+});
+
+async function refreshUsers() {
+	await loadUsers(true);
 }
 
 async function handleCreateUser() {
@@ -118,10 +143,11 @@ async function handleCreateUser() {
 			role: createRole,
 		});
 		closeCreateUserModal();
-		usersMessage = `Created ${created.email}.`;
-		await refreshUsers(created.id);
+		usersMessage = $t("admin.users.personAdded", { email: created.email });
+		await refreshUsers();
 	} catch (error: unknown) {
-		createError = errorMessage(error, $t("admin.users.errors.create"));
+		if (!handleAccessLost(error))
+			createError = errorMessage(error, $t("admin.users.errors.create"));
 	} finally {
 		createLoading = false;
 	}
@@ -131,7 +157,6 @@ async function runUserAction(
 	userId: string,
 	action: () => Promise<unknown>,
 	successMessage: string,
-	preferredId: string | null = userId,
 ) {
 	actionUserId = userId;
 	usersMessage = "";
@@ -139,9 +164,10 @@ async function runUserAction(
 	try {
 		await action();
 		usersMessage = successMessage;
-		await refreshUsers(preferredId);
+		await refreshUsers();
 	} catch (error: unknown) {
-		usersError = errorMessage(error, $t("admin.users.errors.action"));
+		if (!handleAccessLost(error))
+			usersError = errorMessage(error, $t("admin.users.errors.action"));
 	} finally {
 		actionUserId = null;
 	}
@@ -198,29 +224,62 @@ async function handleResetTwoStep(
 	try {
 		await resetAdminUserTwoStep(userId, input);
 		usersMessage = $t("admin.users.twoStepResetDone");
-		await refreshUsers(userId);
+		await refreshUsers();
 	} catch (error) {
-		usersError = errorMessage(error, $t("admin.users.twoStepResetFailed"));
+		if (!handleAccessLost(error))
+			usersError = errorMessage(error, $t("admin.users.twoStepResetFailed"));
 		throw error;
 	} finally {
 		actionUserId = null;
 	}
 }
 
-async function handleDeleteUser(userId: string) {
-	await runUserAction(
-		userId,
-		() => deleteAdminUser(userId),
-		$t("admin.users.messages.deleted"),
-		selectedUserId === userId ? null : selectedUserId,
-	);
+function handleDeleteUser(userId: string) {
+	const person = visibleUsers.find((user) => user.id === userId);
+	if (
+		!person ||
+		userId === currentUserId ||
+		(person.role === "admin" &&
+			visibleUsers.filter((user) => user.role === "admin").length <= 1)
+	)
+		return;
+
+	pendingUserIds = [...pendingUserIds, userId];
+	usersError = "";
+	usersMessage = "";
+	publishUsers();
+
+	function clearPending() {
+		pendingDeletes.delete(userId);
+		pendingUserIds = pendingUserIds.filter((id) => id !== userId);
+		if (mounted) publishUsers();
+	}
+
+	const commit = runUndoable({
+		message: $t("admin.users.removed"),
+		commit: async ({ keepalive }) => {
+			await deleteAdminUser(userId, { keepalive: keepalive || !mounted });
+			adminUsers = adminUsers.filter((user) => user.id !== userId);
+			clearPending();
+			if (mounted) void refreshUsers();
+		},
+		onUndo: clearPending,
+		onError: (error) => {
+			clearPending();
+			if (mounted && handleAccessLost(error)) return;
+			showToast({ type: "error", message: $t("admin.users.errors.remove") });
+			if (mounted) void refreshUsers();
+		},
+	});
+	pendingDeletes.set(userId, commit);
 }
 </script>
 
-	<SettingsAdminUsersPane
+	{#if active}
+<SettingsAdminUsersPane
 		{currentUserId}
 		{modelNames}
-		users={adminUsers}
+		users={visibleUsers}
 		{usersLoading}
 		{usersError}
 		{usersMessage}
@@ -251,4 +310,5 @@ async function handleDeleteUser(userId: string) {
 		onConfirm={handleCreateUser}
 		onCancel={closeCreateUserModal}
 	/>
+{/if}
 {/if}

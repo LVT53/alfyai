@@ -111,7 +111,7 @@ test.describe("Big Patch integration — cross-feature workflow", () => {
 
 		await openAdministration(page, "users");
 		await expect(
-			page.getByRole("button", { name: "Create User" }),
+			page.getByRole("button", { name: "Add person" }),
 		).toBeVisible();
 		const userRows = page.locator('[data-testid="admin-user-row"]');
 		await expect(userRows.first()).toBeVisible();

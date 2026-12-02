@@ -169,7 +169,7 @@ $effect(() => {
 	{:else}
 		<div class="sys-list">
 			{#each providerModels as model (model.id)}
-				<div class="sys-list-row" data-testid={`model-row-${model.id}`}>
+				<div class="sys-list-row flex-wrap" data-testid={`model-row-${model.id}`}>
 					<span
 						class="sys-dot"
 						class:sys-dot-on={model.enabled}
@@ -187,7 +187,7 @@ $effect(() => {
 						<span class="sys-label">
 							<span class="sys-truncate">{model.displayName || model.name}</span>
 							{#if !model.enabled}
-								<span class="sys-pill sys-pill-muted">{$t('admin.disabled')}</span>
+								<span class="chip chip--sm text-text-muted">{$t('admin.disabled')}</span>
 							{/if}
 							{#if hasFallbackWarning(model)}
 								<span
@@ -210,7 +210,7 @@ $effect(() => {
 
 					<button
 						type="button"
-						class="sys-mini"
+						class="btn-secondary btn-sm"
 						aria-label={$t('skills.editA11y', { name: model.displayName || model.name })}
 						onclick={() => openEditForm(model)}
 					>
@@ -219,7 +219,7 @@ $effect(() => {
 					</button>
 					<button
 						type="button"
-						class="sys-mini"
+						class="btn-secondary btn-sm"
 						onclick={() => openEditForm(model, true)}
 					>
 						<Tags size={12} strokeWidth={2} aria-hidden="true" />
@@ -227,7 +227,7 @@ $effect(() => {
 					</button>
 					<button
 						type="button"
-						class="sys-mini sys-mini-danger"
+						class="btn-icon-bare is-danger"
 						disabled={deletingId === model.id}
 						aria-label={$t('admin.system.deleteModel.title', {
 							name: model.displayName || model.name,
@@ -242,12 +242,12 @@ $effect(() => {
 	{/if}
 
 	<div class="sys-row-control">
-		<button type="button" class="sys-mini" onclick={openAddForm}>
+		<button type="button" class="btn-secondary btn-sm" onclick={openAddForm}>
 			<Plus size={12} strokeWidth={2} aria-hidden="true" />
 			{$t('admin.addModel')}
 		</button>
 		{#if onClose}
-			<button type="button" class="sys-mini" onclick={onClose}>
+			<button type="button" class="btn-secondary btn-sm" onclick={onClose}>
 				{$t('common.close')}
 			</button>
 		{/if}

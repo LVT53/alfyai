@@ -49,5 +49,5 @@ export function runUndoable({
 		},
 	});
 	window.addEventListener("pagehide", onPageHide);
-	return () => dismissToast(toastId);
+	return () => void commitOnce(false);
 }

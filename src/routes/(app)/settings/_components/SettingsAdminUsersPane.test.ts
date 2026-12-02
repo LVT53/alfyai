@@ -98,55 +98,34 @@ function rowNames(): string[] {
 }
 
 describe("SettingsAdminUsersPane", () => {
-	it("renders one table row per user with an account summary", () => {
-		renderPane();
+	it("renders one list item per person with an account summary", () => {
+		renderPane({ selectedUserId: null });
 
 		expect(rowNames()).toEqual(["levente", "kata", "julia"]);
 		expect(
 			screen.getByText("3 accounts · 1 admins · 1 never signed in"),
 		).toBeInTheDocument();
-		expect(screen.getByText("Showing 1–3 of 3")).toBeInTheDocument();
-		// Compact token column, and the never-signed-in user says so.
-		expect(screen.getByText("18.4M")).toBeInTheDocument();
 		expect(screen.getByText("Never")).toBeInTheDocument();
+		expect(screen.queryByRole("table")).not.toBeInTheDocument();
+		expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 	});
 
-	it("sorts by a column header and flips direction on a second click", async () => {
-		renderPane();
-
-		const messagesHeader = screen.getByRole("button", { name: /^Messages/ });
-		await fireEvent.click(messagesHeader);
-		expect(rowNames()).toEqual(["levente", "kata", "julia"]);
-
-		await fireEvent.click(messagesHeader);
-		expect(rowNames()).toEqual(["julia", "kata", "levente"]);
-	});
-
-	it("keeps the selected user in the panel when a filter hides the row", async () => {
-		renderPane();
-
-		const search = screen.getByLabelText("Search by name or email");
-		await fireEvent.input(search, { target: { value: "levente" } });
-
+	it("filters to admins and searches by name or email", async () => {
+		renderPane({ selectedUserId: null });
+		await fireEvent.click(screen.getByRole("button", { name: "Admins" }));
 		expect(rowNames()).toEqual(["levente"]);
-		const detail = screen.getByTestId("admin-user-detail");
-		// Selection is explicit: hiding the row does not reassign it.
-		expect(within(detail).getByText("Kata Bíró")).toBeInTheDocument();
-		expect(
-			within(detail).getByText(/hidden by the current filters/),
-		).toBeInTheDocument();
-	});
 
-	it("shows the token hero with the completion/reasoning split", () => {
-		renderPane();
-
-		const detail = screen.getByTestId("admin-user-detail");
-		expect(within(detail).getByText("3.9M")).toBeInTheDocument();
-		expect(
-			within(detail).getByText("2.7M completion · 1.2M reasoning"),
-		).toBeInTheDocument();
-		expect(within(detail).getByText("1,204")).toBeInTheDocument();
-		expect(within(detail).getByText("96")).toBeInTheDocument();
+		await fireEvent.click(screen.getByRole("button", { name: "Everyone" }));
+		await fireEvent.input(screen.getByLabelText("Search by name or email"), {
+			target: { value: "biro@alfy" },
+		});
+		expect(rowNames()).toEqual(["kata"]);
+		await fireEvent.click(
+			within(screen.getByTestId("admin-user-row")).getByRole("button"),
+		);
+		const dialog = screen.getByRole("dialog", { name: "Kata Bíró" });
+		expect(within(dialog).getByText("1.2K")).toBeInTheDocument();
+		expect(within(dialog).getByText("96")).toBeInTheDocument();
 	});
 
 	it("asks for confirmation before granting admin access", async () => {
@@ -167,7 +146,9 @@ describe("SettingsAdminUsersPane", () => {
 		const onDeleteUser = vi.fn();
 		renderPane({ onDeleteUser });
 
-		await fireEvent.click(screen.getByRole("button", { name: /Delete User/ }));
+		await fireEvent.click(
+			screen.getByRole("button", { name: /Remove person/ }),
+		);
 		expect(onDeleteUser).not.toHaveBeenCalled();
 
 		await fireEvent.click(screen.getByTestId("confirm-delete"));
@@ -217,20 +198,31 @@ describe("SettingsAdminUsersPane", () => {
 		);
 	});
 
-	it("disables every action on your own account", () => {
+	it("explains why removing your own account is unavailable", () => {
 		renderPane({ selectedUserId: "levente" });
 
 		expect(
 			screen.getByRole("button", { name: /Demote to User/ }),
 		).toBeDisabled();
-		expect(screen.getByRole("button", { name: /Delete User/ })).toBeDisabled();
+		const remove = screen.getByRole("button", { name: "Remove person" });
+		expect(remove).toBeDisabled();
+		expect(remove).toHaveAccessibleDescription("You can’t remove yourself.");
 		expect(
 			screen.getByRole("button", { name: /Revoke Sessions/ }),
 		).toBeDisabled();
 	});
 
+	it("explains why removing the last administrator is unavailable", () => {
+		renderPane({ selectedUserId: "levente", currentUserId: "another-admin" });
+		const remove = screen.getByRole("button", { name: "Remove person" });
+		expect(remove).toBeDisabled();
+		expect(remove).toHaveAccessibleDescription(
+			"There must be at least one admin.",
+		);
+	});
+
 	it("paginates long lists and moves between pages", async () => {
-		const many = Array.from({ length: 12 }, (_, index) =>
+		const many = Array.from({ length: 28 }, (_, index) =>
 			user({
 				id: `user-${index}`,
 				name: `User ${String(index).padStart(2, "0")}`,
@@ -239,19 +231,14 @@ describe("SettingsAdminUsersPane", () => {
 		);
 		renderPane({
 			users: many,
-			selectedUserId: "user-0",
+			selectedUserId: null,
 			currentUserId: "user-0",
 		});
 
-		const perPage = screen.getByLabelText("Rows per page", { exact: false });
-		await fireEvent.change(perPage, { target: { value: "10" } });
-
-		expect(screen.getAllByTestId("admin-user-row")).toHaveLength(10);
-		expect(screen.getByText("Showing 1–10 of 12")).toBeInTheDocument();
-
+		expect(rowNames()).toHaveLength(25);
 		await fireEvent.click(screen.getByRole("button", { name: /Next/ }));
-		expect(screen.getAllByTestId("admin-user-row")).toHaveLength(2);
-		expect(screen.getByText("Showing 11–12 of 12")).toBeInTheDocument();
+		expect(rowNames()).toHaveLength(3);
+		expect(rowNames()[0]).toBe("user-25");
 	});
 });
 
@@ -265,7 +252,7 @@ describe("SettingsAdminUsersPane — two-step sign-in", () => {
 			backupCodesLeft: left,
 		});
 
-	it("shows a quiet On or Off in the table's two-step column", () => {
+	it("shows a two-step badge for every person", () => {
 		const since = Date.UTC(2026, 9, 2);
 		renderPane({
 			users: [withTwoStep("kata", since, 6), user({ id: "julia" })],
@@ -280,10 +267,10 @@ describe("SettingsAdminUsersPane — two-step sign-in", () => {
 		const julia = rowFor("julia");
 		if (!kata || !julia) throw new Error("expected both rows");
 		expect(within(kata).getByTestId("admin-user-two-step")).toHaveTextContent(
-			"On",
+			"Two-step on",
 		);
 		expect(within(julia).getByTestId("admin-user-two-step")).toHaveTextContent(
-			"Off",
+			"Two-step off",
 		);
 	});
 

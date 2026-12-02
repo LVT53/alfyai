@@ -94,8 +94,8 @@ function toggleControl(control: string, checked: boolean) {
 				{#each layoutOptions as option (option)}
 					<button
 						type="button"
-						class="pref-pill"
-						class:pref-pill-active={kind === option}
+						class="chip"
+						aria-pressed={kind === option}
 						disabled={!editable}
 						onclick={() => onChangeKind(option)}
 					>
@@ -126,8 +126,8 @@ function toggleControl(control: string, checked: boolean) {
 				{#each ['feature', 'data_disclosure'] as const as option (option)}
 					<button
 						type="button"
-						class="pref-pill"
-						class:pref-pill-active={semanticRole === option}
+						class="chip"
+						aria-pressed={semanticRole === option}
 						disabled={!editable}
 						onclick={() => onChangeRole(option)}
 					>
