@@ -35,6 +35,7 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | S19. File panel and viewer | todo | — | Pending | — |
 | S20. Search palette | todo | — | Pending | — |
 | S21. Welcome and release slides, and the picture lightbox | todo | — | Pending | — |
+| S22. Home | todo | — | Pending. Lane D after S2, S3, S15 and S16 | — |
 | D1. Ask Alfy through the composer | todo | — | Pending | — |
 | D2. Notes | todo | — | Pending | — |
 | D3. Changes land: direction A | todo | — | Pending | — |
@@ -58,9 +59,15 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | Z1. The rules, and the check | todo | — | Pending | — |
 | Z2. Sweep and release gate | todo | — | Pending | — |
 
+## Home ownership until S22
+
+Design commit `6298615cd` adds SPEC §2.15 and PLAN S22. Keep the greeting and weekly bars, project cards, running line, admin tool-health strip and incognito button in their current Home implementation until S22. S3 edits project mode only. S22 removes Home’s recent-chats row and “All conversations ›”, redesigns the cards with the kit and moves incognito into the composer chip row. Keep the phone header mask per PLAN. Merge the later Home mockup when the owner signals it.
+
 ## Current handoff
 
 - Integration checkout: `~/.codex/worktrees/ui-refresh/alfyai` on `codex/ui-refresh`. K1 worker: `~/.codex/worktrees/ui-refresh-k1/alfyai` on `codex/ui-refresh-k1`, gate port 4400. Both use Node 22 and `PLAYWRIGHT_SKIP_BROWSER_GC=1`.
 - K1 gallery comparison baseline captured in 32 combinations. Temporary captures and the local-app comparison script are under `/private/tmp/alfyai-k1-visual`. Gallery captions describe older outline styles; SPEC §1 and the confirm-dialog example govern the buttons. The gallery button section itself overflows locally by 4px at its narrowest. Compare the real Settings Save and the conversation Delete dialog before marking done.
 - K1 merged locally. Branch gate evidence: `/private/tmp/alfyai-k1-gates/run-yc9Jt5/summary.txt`. Independent app comparison passed 19 cases including 320px, Hungarian, 200% zoom and coarse pointer. Measurements at `/private/tmp/alfyai-k1-visual/app-final.jsonl`. Settings → Profile → Save; open a conversation menu → Delete, then use Escape.
 - Visual differences from the gallery: light dialog red uses #c62828, compact row icons follow the 28px README size, labels use existing 12.48/15.2px typography, and hover fills preserve white-text contrast. Independent review confirmed the red difference and found no blocking discrepancies.
+
+- K2: worker `~/.codex/worktrees/ui-refresh-k2/alfyai`, branch `codex/ui-refresh-k2`. Independent real-browser comparison passed 19 cases plus HU sign-in (evidence `/private/tmp/alfyai-k2-visual/app-5414.jsonl`). Slice gate is addressing a diagnosed radio hover selector audit before integration. Focus border and Lucide select chevron differ slightly from the gallery; the 44px desktop eye follows explicit K2 acceptance.
