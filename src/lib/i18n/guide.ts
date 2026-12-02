@@ -135,7 +135,7 @@ const guideDict = {
 		// ── Your things ────────────────────────────────────────────────────
 		"guide.entry.knowledgeBase.name": "Knowledge Base",
 		"guide.entry.knowledgeBase.line":
-			"Find your files and everything your chats made in Documents. On desktop, dock an open file beside the list.",
+			"Open Knowledge Base beside Guide in the sidebar. Find your files and everything your chats made in Documents. On desktop, dock an open file beside the list.",
 		"guide.entry.useADocument.name": "Use a document in a chat",
 		"guide.entry.useADocument.line":
 			"Pick a file from your Library and ask about it.",
@@ -157,13 +157,13 @@ const guideDict = {
 		// ── Stay organized ─────────────────────────────────────────────────
 		"guide.entry.projects.name": "Projects",
 		"guide.entry.projects.line":
-			"Folders with their own instructions and files.",
+			"Choose New project at the end of Projects. Each folder has its own instructions and files.",
 		"guide.entry.search.name": "Search",
 		"guide.entry.search.line":
-			"Find any chat, memory, document, picture, video or app; Ctrl/⌘+K on a keyboard.",
+			"Choose Search under New chat to find chats, memories, documents, media or apps.",
 		"guide.entry.tidySidebar.name": "Tidy the sidebar",
 		"guide.entry.tidySidebar.line":
-			"Pin, drag into folders, or select many at once.",
+			"Pin, drag into folders, or select many at once. In Recent, choose Show more to see older chats.",
 		"guide.entry.incognito.name": "Incognito",
 		"guide.entry.incognito.line": "A chat Alfy learns nothing from.",
 		"guide.entry.home.name": "Home",
@@ -321,7 +321,7 @@ const guideDict = {
 		// ── Your things ────────────────────────────────────────────────────
 		"guide.entry.knowledgeBase.name": "Tudásbázis",
 		"guide.entry.knowledgeBase.line":
-			"A Dokumentumok szakasz egy helyen mutatja a fájljaidat és mindazt, ami a beszélgetéseidben készült. Megnyitás után a fájlt az asztali nézetben a lista mellé dokkolhatod.",
+			"Az oldalsávon, az Útmutató mellett nyisd meg a Tudásbázist. A Dokumentumok szakasz egy helyen mutatja a fájljaidat és mindazt, ami a beszélgetéseidben készült. Megnyitás után a fájlt az asztali nézetben a lista mellé dokkolhatod.",
 		"guide.entry.useADocument.name": "Dokumentum a beszélgetésben",
 		"guide.entry.useADocument.line":
 			"Válassz egy fájlt a Könyvtáradból, és kérdezz róla.",
@@ -342,13 +342,14 @@ const guideDict = {
 
 		// ── Stay organized ─────────────────────────────────────────────────
 		"guide.entry.projects.name": "Projektek",
-		"guide.entry.projects.line": "Mappák saját utasításokkal és fájlokkal.",
+		"guide.entry.projects.line":
+			"A Projektek végén válaszd az Új projektet. Minden mappának saját utasításai és fájljai vannak.",
 		"guide.entry.search.name": "Keresés",
 		"guide.entry.search.line":
-			"Bármelyik beszélgetést, emléket, dokumentumot, képet, videót vagy alkalmazást megtalálod; billentyűzeten Ctrl/⌘+K.",
+			"Az Új beszélgetés alatti Kereséssel beszélgetéseket, emlékeket, dokumentumokat, képeket, videókat és alkalmazásokat találhatsz.",
 		"guide.entry.tidySidebar.name": "Rendezd az oldalsávot",
 		"guide.entry.tidySidebar.line":
-			"Rögzíts, húzz mappákba, vagy jelölj ki egyszerre többet.",
+			"Rögzíts, húzz mappákba, vagy jelölj ki egyszerre többet. A Legutóbbiak alatt a Továbbiak régebbi beszélgetéseket mutat.",
 		"guide.entry.incognito.name": "Inkognitó",
 		"guide.entry.incognito.line":
 			"Olyan beszélgetés, amiből Alfy semmit sem tanul.",

@@ -63,8 +63,10 @@ function png(width: number, height: number): Buffer {
 	return Buffer.concat([signature, ihdr]);
 }
 
-// These settings labels belong to the already-published decks verified below.
-const archivedSettingsLabels: Record<string, { en: string; hu: string }> = {
+// The published 2.2 decks describe the navigation people saw in 2.2.
+const archivedNavigationLabels: Record<string, { en: string; hu: string }> = {
+	"sidebar.knowledgeBase": { en: "Knowledge base", hu: "Tudásbázis" },
+	"sidebar.settings": { en: "Profile & Settings", hu: "Profil és beállítások" },
 	settingsProfile: { en: "Profile", hu: "Profil" },
 	settings_sectionPreferences: { en: "Preferences", hu: "Beállítások" },
 	"profileTab.assistantTitle": {
@@ -983,7 +985,7 @@ describe("create-release-campaign", () => {
 				settingsDict,
 			];
 			const label = (key: string, language: "en" | "hu"): string => {
-				const archivedLabel = archivedSettingsLabels[key]?.[language];
+				const archivedLabel = archivedNavigationLabels[key]?.[language];
 				if (archivedLabel) return archivedLabel;
 				for (const dictionary of dictionaries) {
 					const value = (
@@ -1272,7 +1274,7 @@ describe("create-release-campaign", () => {
 				settingsDict,
 			];
 			const label = (key: string, language: "en" | "hu"): string => {
-				const archivedLabel = archivedSettingsLabels[key]?.[language];
+				const archivedLabel = archivedNavigationLabels[key]?.[language];
 				if (archivedLabel) return archivedLabel;
 				for (const dictionary of dictionaries) {
 					const value = (

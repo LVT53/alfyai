@@ -302,7 +302,7 @@ const SHOW_ME: readonly ShowMeRow[] = [
 				? page.locator(".collapsed-rail").getByRole("button", {
 						name: "Search chats, memory, documents and more",
 					})
-				: page.locator("aside .search-pill"),
+				: page.locator("aside [data-testid=sidebar-search]"),
 	},
 	{
 		entry: "incognito",
@@ -455,13 +455,13 @@ test.describe("the Feature Guide: the ways in", () => {
 		await login(page);
 	});
 
-	test("the ? beside the version badge opens the guide", {
+	test("the sidebar Guide button opens the guide", {
 		tag: "@smoke",
 	}, async ({ page }) => {
 		await ensureSidebarExpanded(page);
 		await page
-			.locator(".sidebar-header")
-			.getByRole("button", { name: GUIDE_TITLE })
+			.getByTestId("sidebar-link-pair")
+			.getByRole("button", { name: "Guide" })
 			.click();
 
 		await expect(page).toHaveURL(/\/guide$/);
@@ -481,7 +481,7 @@ test.describe("the Feature Guide: the ways in", () => {
 		await page.getByRole("button", { name: "Collapse sidebar" }).click();
 		await page
 			.locator(".collapsed-rail")
-			.getByRole("button", { name: GUIDE_TITLE })
+			.getByRole("button", { name: "Guide" })
 			.click();
 		await expect(page).toHaveURL(/\/guide$/);
 		await expect(
@@ -548,8 +548,8 @@ test.describe("the Feature Guide: Try it", () => {
 
 		await ensureSidebarExpanded(page);
 		await page
-			.locator(".sidebar-header")
-			.getByRole("button", { name: GUIDE_TITLE })
+			.getByTestId("sidebar-link-pair")
+			.getByRole("button", { name: "Guide" })
 			.click();
 		await expect(page).toHaveURL(/\/guide$/);
 		await page.getByRole("button", { name: "Try it: Maps and travel" }).click();
