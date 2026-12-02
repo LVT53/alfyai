@@ -312,3 +312,14 @@ it("the kit menu's hover motion uses the duration collapsed by reduced motion", 
 		/@media \(prefers-reduced-motion: reduce\)[\s\S]*--duration-micro: 0\.01ms/,
 	);
 });
+
+it("the dialog grabber uses the motion token which collapses under reduced motion", () => {
+	const dialogs = readComponent("src/lib/styles/kit/50-dialogs.css");
+	expect(dialogs).toMatch(
+		/transition: background-color var\(--duration-micro\)/,
+	);
+	const app = readComponent("src/app.css");
+	expect(app).toMatch(
+		/@media \(prefers-reduced-motion: reduce\)[\s\S]*?--duration-micro: 0\.01ms/,
+	);
+});

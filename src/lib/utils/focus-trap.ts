@@ -108,6 +108,7 @@ export interface FocusTrapStack {
 	register(id: symbol): void;
 	deregister(id: symbol): void;
 	isTopmost(id: symbol): boolean;
+	top(): symbol | undefined;
 	/** How many ids are currently registered. */
 	size(): number;
 }
@@ -123,7 +124,10 @@ export function createFocusTrapStack(): FocusTrapStack {
 			if (index !== -1) stack.splice(index, 1);
 		},
 		isTopmost(id) {
-			return stack.length > 0 && stack[stack.length - 1] === id;
+			return stack.at(-1) === id;
+		},
+		top() {
+			return stack.at(-1);
 		},
 		size() {
 			return stack.length;

@@ -1,0 +1,276 @@
+/* The stage grows with a plain dialog. A sheet has a capped scrollable body. */
+.layer {
+	position: fixed;
+	inset: 0;
+	z-index: var(--z-dialog);
+	overflow: hidden auto;
+	overscroll-behavior: contain;
+}
+
+.layer[data-presentation]:not([data-presentation="centered"]) {
+	bottom: var(--dialog-visible-bottom, 0px);
+	overflow: hidden;
+}
+
+.layer-stage {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 100%;
+	padding: max(var(--space-md), env(safe-area-inset-top))
+		max(var(--space-md), env(safe-area-inset-right))
+		max(var(--space-md), env(safe-area-inset-bottom))
+		max(var(--space-md), env(safe-area-inset-left));
+}
+
+.layer-stage:has(> .dialog--sheet) {
+	height: 100%;
+	min-height: 0;
+}
+
+.scrim {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	padding: 0;
+	border: 0;
+	background: var(--scrim);
+	cursor: default;
+}
+
+.dialog {
+	position: relative;
+	width: 100%;
+	min-width: 0;
+	max-width: var(--dialog-w, 480px);
+	padding: var(--space-lg);
+	border: 1px solid var(--border-default);
+	border-radius: var(--radius-dialog);
+	background: var(--surface-page);
+	box-shadow: var(--shadow-lg);
+	color: var(--text-primary);
+}
+
+.dialog:focus {
+	outline: none;
+}
+
+.dialog--sheet,
+.dialog--flush {
+	display: flex;
+	flex-direction: column;
+	max-height: min(820px, 100%);
+}
+
+.dialog--flush {
+	padding: 0;
+	overflow: hidden;
+}
+
+.dialog--fullscreen {
+	height: 100%;
+	max-width: 48rem;
+	overflow-y: auto;
+}
+
+.dialog-title {
+	margin: 0 0 var(--space-sm);
+	font-size: 1.25rem;
+	font-weight: 700;
+	line-height: 1.3;
+}
+
+.dialog-desc {
+	margin: 0 0 var(--space-lg);
+	line-height: 1.5;
+	color: var(--text-muted);
+}
+
+.dialog-title,
+.dialog-desc,
+.dialog-actions > button,
+.dialog-footer button {
+	hyphens: auto;
+	overflow-wrap: anywhere;
+}
+
+.dialog-head {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-sm);
+	min-height: 48px;
+	padding: 2px 6px 2px var(--space-lg);
+}
+
+.dialog-main {
+	min-width: 0;
+}
+
+:is(.dialog--sheet, .dialog--flush) > .dialog-main {
+	flex: 1 1 auto;
+	min-height: 0;
+	margin: -4px;
+	padding: 4px;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+
+.dialog-actions,
+.dialog-footer,
+.dialog-footer-end {
+	display: flex;
+	flex: none;
+	flex-wrap: wrap;
+	gap: var(--space-sm);
+}
+
+.dialog-actions {
+	gap: var(--space-md);
+}
+
+.dialog-actions,
+.dialog-footer-end,
+.dialog-footer:has(> :only-child) {
+	justify-content: flex-end;
+}
+
+.dialog-footer {
+	align-items: center;
+	justify-content: space-between;
+	margin-top: var(--space-md);
+	padding-top: var(--space-md);
+	border-top: 1px solid var(--border-subtle);
+}
+
+.dialog-footer button,
+.dialog-actions > button {
+	min-width: 44px;
+	max-width: 100%;
+	white-space: normal;
+}
+
+.dialog-footer-end {
+	min-width: 0;
+	max-width: 100%;
+}
+
+.layer[data-presentation]:not([data-presentation="centered"]) .layer-stage {
+	align-items: flex-end;
+	justify-content: flex-start;
+	padding: 0;
+}
+
+.layer[data-presentation]:not([data-presentation="centered"]) .dialog {
+	width: var(--dialog-visible-width, 100%);
+	margin-left: var(--dialog-visible-left, 0px);
+	max-width: none;
+	max-height: calc(var(--dialog-visible-height, 100dvh) * 0.88);
+	padding: 0 0 env(safe-area-inset-bottom);
+	border-bottom: 0;
+	border-radius: var(--radius-dialog) var(--radius-dialog) 0 0;
+}
+
+.layer[data-presentation="fullSheet"] .dialog--full {
+	height: calc(var(--dialog-visible-height, 100dvh) - 30px);
+	max-height: calc(var(--dialog-visible-height, 100dvh) - 30px);
+}
+
+.dialog > .sheet-grabber {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 100%;
+	height: 44px;
+	border: 0;
+	border-radius: var(--radius-dialog) var(--radius-dialog) 0 0;
+	background: transparent;
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+}
+
+.dialog > .sheet-grabber::before {
+	content: "";
+	width: 36px;
+	height: 4px;
+	border-radius: var(--radius-full);
+	background: color-mix(in srgb, var(--text-muted) 42%, transparent);
+	transition: background-color var(--duration-micro) var(--ease-out);
+}
+
+.dialog > .sheet-grabber:hover::before,
+.dialog > .sheet-grabber:focus-visible::before {
+	background: color-mix(in srgb, var(--text-muted) 78%, transparent);
+}
+
+.dialog > .sheet-grabber:focus-visible {
+	outline-offset: -2px;
+}
+
+.layer[data-presentation]:not([data-presentation="centered"]) .dialog-main {
+	margin: 0;
+	padding: 0 max(var(--space-lg), env(safe-area-inset-right)) var(--space-lg)
+		max(var(--space-lg), env(safe-area-inset-left));
+}
+
+.layer[data-presentation]:not([data-presentation="centered"]) .dialog-footer {
+	margin: 0;
+	padding: var(--space-md) max(var(--space-lg), env(safe-area-inset-right))
+		var(--space-md) max(var(--space-lg), env(safe-area-inset-left));
+}
+
+.layer[data-presentation]:not([data-presentation="centered"])
+	.dialog-footer
+	:is(button, .dialog-footer-end) {
+	flex: 1 1 0;
+}
+
+@media (max-width: 639px), (pointer: coarse) {
+	.dialog-actions > button,
+	.dialog-footer button {
+		min-height: 44px;
+	}
+
+	.dialog--fullscreen {
+		max-width: none;
+	}
+}
+
+/* ── The chassis's head: a mark, the title, one muted qualifier ── */
+.dialog-head:has(.dialog-head__mark) {
+	display: flex;
+	align-items: flex-start;
+	gap: 0.6rem;
+	margin-bottom: 0.6rem;
+}
+
+.dialog-head__mark {
+	display: inline-grid;
+	place-items: center;
+	flex: 0 0 auto;
+	width: 1.75rem;
+	height: 1.75rem;
+	margin-top: 0.05rem;
+	border-radius: 0.5rem;
+	background: var(--surface-elevated);
+}
+
+.dialog-head__title {
+	margin: 0;
+	font-family: var(--font-sans);
+	font-size: 1rem;
+	font-weight: 700;
+	line-height: 1.25;
+	color: var(--text-primary);
+}
+
+.dialog-head__qualifier {
+	margin: 0.1rem 0 0;
+	font-family: var(--font-sans);
+	font-size: var(--text-xs);
+	line-height: 1.3;
+	color: var(--text-muted);
+}

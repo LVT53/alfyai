@@ -596,6 +596,7 @@ let showAtlasCompletedBadge = $derived(
 		confirmText={$t('common.delete')}
 		cancelText={$t('common.cancel')}
 		confirmVariant="danger"
+		initialFocus="cancel"
 		onConfirm={confirmDelete}
 		onCancel={cancelDelete}
 	/>

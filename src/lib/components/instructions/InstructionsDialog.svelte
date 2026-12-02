@@ -223,10 +223,20 @@ $effect(() => {
 });
 
 $effect(() => {
-	if (!open) return;
-	const onResize = () => syncMirror();
-	window.addEventListener("resize", onResize);
-	return () => window.removeEventListener("resize", onResize);
+	const textarea = textareaRef;
+	if (!open || !textarea) return;
+	// A sheet can change width with the visual viewport while the layout
+	// viewport, and therefore window.resize, stays unchanged.
+	const observer =
+		typeof ResizeObserver === "function"
+			? new ResizeObserver(syncMirror)
+			: undefined;
+	observer?.observe(textarea);
+	window.addEventListener("resize", syncMirror);
+	return () => {
+		observer?.disconnect();
+		window.removeEventListener("resize", syncMirror);
+	};
 });
 
 /**
@@ -280,6 +290,7 @@ async function handleSave() {
 		onClose={onClose}
 		maxWidthClass="max-w-[560px]"
 		phonePresentation="sheet"
+		scrollPanel
 	>
 		<!-- The title pairs with the scope token, so the visible heading is
 		     drawn here and the shell's own <h2> carries the accessible name. -->
@@ -360,7 +371,7 @@ async function handleSave() {
 					max: INSTRUCTIONS_MAX_CHARS,
 				})}
 			</span>
-			<span class="instructions-actions">
+			<span class="dialog-footer-end">
 				<button type="button" class="btn-secondary" onclick={onClose}>
 					{$t("instructions.cancel")}
 				</button>
@@ -384,6 +395,11 @@ async function handleSave() {
 		gap: 0.5rem;
 		flex-wrap: wrap;
 		margin-bottom: 0.25rem;
+	}
+
+	.instructions-head > :global(.scope-token) {
+		min-width: 0;
+		max-width: 100%;
 	}
 
 	.instructions-description {
@@ -507,8 +523,4 @@ async function handleSave() {
 		font-variant-numeric: tabular-nums;
 	}
 
-	.instructions-actions {
-		display: flex;
-		gap: var(--space-sm, 0.5rem);
-	}
 </style>
