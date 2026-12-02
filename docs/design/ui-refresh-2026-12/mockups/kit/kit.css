@@ -6728,7 +6728,6 @@ html.reduce-motion .progress--indeterminate .progress-bar {
 	display: flex;
 	flex: 1 1 auto;
 	flex-direction: column;
-	justify-content: center;
 	min-height: 0;
 	padding: var(--space-lg);
 	overflow-y: auto;
@@ -6736,6 +6735,26 @@ html.reduce-motion .progress--indeterminate .progress-bar {
 /* a phone's stage pads 12px a side, as its composer dock does (the composer's pills need the room to stay on one row) */
 [data-device="phone"] .home-stage {
 	padding-inline: 12px;
+}
+/* The block (the greeting band, the composer and whatever hangs below it) is centred vertically in the stage: auto margins take
+   the free space above and below it equally. When the block is taller than the stage there is no free space, so it starts at the
+   top and the stage scrolls (justify-content: center would push the overflow above the top, out of reach). */
+.home-stage > .home-column {
+	margin-block: auto;
+}
+/* When what the block holds changes height (a line, the cards or a notice arrives or leaves; the composer field grows) its centre
+   moves. kit.js measures the move and sets --home-dy (how far the block was from where it now is); the block glides from there
+   to its new place. The duration is a token, so reduced motion collapses it. */
+.home-column.is-gliding {
+	animation: kit-home-glide var(--duration-emphasis) var(--ease-out);
+}
+@keyframes kit-home-glide {
+	from {
+		transform: translateY(var(--home-dy, 0px));
+	}
+	to {
+		transform: none;
+	}
 }
 
 /* ---- a page inside the main column (Settings, Knowledge Base): the serif title, then the content ---- */

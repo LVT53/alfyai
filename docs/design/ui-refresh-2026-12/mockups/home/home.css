@@ -2,24 +2,9 @@
    The Home page: page-local CSS. The kit is linked as it is and nothing here restyles one of its pieces.
    This file only places kit pieces (the greeting band, the composer, the week's record, the project cards, the running line,
    the notice) and styles the few parts that belong to this page, all under the page's own prefix:
-   .hm-*  the stage's rhythm (a fixed anchor for the greeting, the board that hangs below the composer), the hand-off
-          moment, the close-up screens of the Cards topic
+   .hm-*  the board that hangs below the composer, the hand-off moment, the close-up screens of the Cards topic
+   (the block's vertical centring, and its glide when what hangs below it comes and goes, belong to the kit's home-stage)
    ============================================================================= */
-
-/* ---------- the stage: the greeting and the composer hang from a fixed distance, the board hangs below them ----------
-   The kit's home-stage centres its content; a spacer above and a growing filler below turn that into "anchored at the top", so the
-   greeting and the composer never move when the running line, the cards or the notice come and go. */
-.hm-top {
-	flex: none;
-	height: 168px;
-}
-[data-device="phone"] .hm-top {
-	height: 56px;
-}
-.hm-fill {
-	flex: 1 1 0;
-	min-height: 0;
-}
 
 /* ---------- what hangs below the composer: the running line, the project cards, the notice ---------- */
 .hm-board {

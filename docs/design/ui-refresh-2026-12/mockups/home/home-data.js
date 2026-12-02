@@ -140,7 +140,8 @@ window.HM_DATA = {
 		{ who: "Owner", text: "The chats row and “All conversations ›” are removed. The sidebar's Recent list is where chats are found; there is no All chats page." },
 		{ who: "Owner", text: "The project cards stay, redesigned with the kit: at most three, two lines that never overflow, sideways on a phone." },
 		{ who: "Owner", text: "Incognito is incorporated in the composer. A chip replaces the desktop mask button; the phone header keeps its mask." },
+		{ who: "Owner", text: "The Home block is centered vertically in the main column, on desktop and on a phone. Taller than the view, it starts at the top and scrolls; when the running line, the cards or the notice come or go, it glides to its new centre." },
 		{ who: "Claude's call", text: "The Incognito chip sits last in the row, after Connections: the same place it has in a chat, so nothing moves when the first message is sent." },
-		{ who: "Claude's call", text: "What is running sits directly under the composer, not at the bottom: it is live and about you, and nothing else below it moves when it comes and goes." },
+		{ who: "Claude's call", text: "What is running sits directly under the composer, not at the bottom: it is live and about you, so it belongs next to what you are about to write." },
 	],
 };

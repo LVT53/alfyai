@@ -551,6 +551,7 @@ One recipe per kind of piece, from the shared tokens: `--duration-micro` 100ms, 
 | Save bar (`toolbar--dock`) | rises 8px and fades in | `--duration-standard`, `--ease-out` | `--duration-micro`, `--ease-in` | instant |
 | Switch-mode pane (section index) | the incoming pane fades in; the old one goes at once, so the column never jumps | `--duration-standard`, `--ease-out` | none | instant |
 | A row or line that arrives (`arrive`, `kit.enter`, `kit.leave`: "Show more" rows, the Queued next strip) | fades in (`arrive--rise` also lifts 6px) | `--duration-standard`, `--ease-out` | `--duration-micro`, `--ease-in` (`kit.leave`) | instant |
+| Home's block (`home-column` in `home-stage`) | glides to its new centre when what it holds changes height (kit.js measures the move, sets `--home-dy` and runs `is-gliding`; a stage resize is not eased) | `--duration-emphasis`, `--ease-out` | same | instant |
 | Segmented control, tabs, the section index's current item | the soft fill slides from the old option to the new one (kit.js puts the chosen option's box in `--pill-x`, `--pill-y`, `--pill-w`, `--pill-h`; the track draws the fill with `::before`) | `--duration-standard`, `--ease-out` | same | instant |
 | Switch, checkbox, radio | the thumb slides, the track changes colour | `--duration-standard`, `--ease-out` | same | instant |
 | Chip turning on or off | fill and line change colour | `--duration-micro`, `--ease-out` | same | instant |
@@ -796,7 +797,7 @@ The chat header on desktop is a 40px line, `<div class="main-top"><span>Q3 Reven
 
 ### 7.5 Home: the serif greeting
 
-The Home greeting and a page's own top title are the only serif text: `.greeting` (28px, 22px on a phone, tinted toward the accent) and `.page-title` (28px, `--text-primary`). On Home the greeting and the composer sit centred in `.home-stage` (24px of padding; 12px a side on a phone, the same as the composer dock, so the composer's pills fit on one row):
+The Home greeting and a page's own top title are the only serif text: `.greeting` (28px, 22px on a phone, tinted toward the accent) and `.page-title` (28px, `--text-primary`). On Home the block (`.home-column`: the greeting band, the composer and whatever hangs below it) is centred vertically and horizontally in `.home-stage` (24px of padding; 12px a side on a phone, the same as the composer dock, so the composer's pills fit on one row). The stage does the centring with auto margins, so a block taller than the stage starts at the top and the stage scrolls; when what the block holds changes height (a line, the cards or a notice arrives or leaves) it glides to its new centre (kit.js, `--duration-emphasis`; nothing moves under reduced motion). A page needs no code for either:
 
 {{partial:home-stage}}
 
@@ -814,7 +815,7 @@ The Home greeting and a page's own top title are the only serif text: `.greeting
 
 ### 7.5a Home's parts: the greeting band, the incognito stage, project cards, the running line
 
-The Home page of 3.0 (the `home` mockup page, SPEC 2.15) is these pieces under the serif greeting, top to bottom: the **greeting band** (`home-band`: the serif greeting, and at its right the week's record), the composer (`composer-stack`, 6.13; its chip row ends with the **Incognito chip**), **what is running**, the **project cards**, and the admin's tool-health **notice**. No list of chats and no "All conversations" link: the sidebar's Recent list is where chats are found. A new account sees the greeting and the composer only (no empty lists). The band and the composer stay put when what is below them comes and goes: the page anchors the greeting at a fixed distance from the top and lets the board hang below it.
+The Home page of 3.0 (the `home` mockup page, SPEC 2.15) is these pieces under the serif greeting, top to bottom: the **greeting band** (`home-band`: the serif greeting, and at its right the week's record), the composer (`composer-stack`, 6.13; its chip row ends with the **Incognito chip**), **what is running**, the **project cards**, and the admin's tool-health **notice**. No list of chats and no "All conversations" link: the sidebar's Recent list is where chats are found. A new account sees the greeting and the composer only (no empty lists). The whole block is centred vertically in the main column (owner, 2 December), so the greeting and the composer move up a little when the running line, the cards or the notice arrive, and the block glides there instead of jumping (7.5).
 
 **The week's record** (`week`): twelve 2px bars on a 3px gap, at most 14px tall and scaled against the tallest week, then the count (`week-count`, "11 messages this week", "1 message this week"). Each bar has a hover `title`; a week with no messages is a 1px tick at 34% (`is-zero`), not a gap, so a quiet week does not read as a missing one. The group is `role="img"` with a label. On a phone the band wraps: the greeting first, the record under it.
 

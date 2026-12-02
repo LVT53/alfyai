@@ -153,7 +153,6 @@
 			const p = this.p;
 			const chrome = this.phone ? CH.phoneHeader(p, "home") : CH.sidebar(p, { fresh: S.fresh });
 			this.app.innerHTML = `${chrome}<div class="main"><div class="home-stage hm-stage" data-hm="stage">
-	<div class="hm-top" aria-hidden="true"></div>
 	<div class="home-column">
 		<div class="hm-pending" role="status"><span class="hm-pending-label">${esc(D.startingLabel)}</span><p class="hm-pending-body" data-hm="pending-body"></p></div>
 		<div class="home-band" data-hm="band" data-spotlight="home.home"></div>
@@ -162,7 +161,6 @@
 		<div class="hm-opening" role="status">${ico("loader", 16, 2, "spinner")}<span>${esc(D.opening)}</span></div>
 		<div class="hm-board" data-hm="board"><div class="hm-slot hm-slot--running" data-hm-slot="running"></div><div class="hm-slot" data-hm-slot="projects"></div><div class="hm-slot" data-hm-slot="notice"></div></div>
 	</div>
-	<div class="hm-fill" aria-hidden="true"></div>
 </div></div>${CH.menus(p, { drawer: this.phone, current: false, fresh: S.fresh })}${toolsMenu(p)}`;
 			this.q = {};
 			$$("[data-hm]", this.app).forEach((node) => (this.q[node.getAttribute("data-hm")] = node));
