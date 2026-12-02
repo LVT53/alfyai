@@ -36,7 +36,7 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | S16. Composer menus, trays and follow-ups | todo | — | Pending | — |
 | S17. Chat errors in the thread, and the drop area | todo | — | Pending | — |
 | S18. File card in chat | done | c19e9984d; merged 36fd9cd6c | Check 0/0; 11 affected suites passed across focused runs. Phone 44px targets covered by release spec. | — |
-| S19. File panel and viewer | building | — | Lane C, port 4800. | — |
+| S19. File panel and viewer | building | — | Compact header, viewer and download proceed. Approval review rejected File History under Knowledge Library rules (lines 175, 184). | Owner asked whether generated families may restore an earlier immutable output as a new current copy. |
 | S20. Search palette | done | 56ae63b61; integrated 97ed63fb7 | Merge check 0/0, 305 focused tests. Corrected sheet and six Search browser regressions passed on integrated build; real Upload and Memory clicks verified. | — |
 | S21. Welcome and release slides, and the picture lightbox | todo | — | Pending | — |
 | S22. Home | todo | — | Pending. Lane D after S2, S3, S15 and S16. Reference: [Home mockup](../../design/ui-refresh-2026-12/mockups/home/index.html) | — |
