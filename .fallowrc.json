@@ -112,6 +112,11 @@
 		"docs/plans/hindsight-memory/migration-review-fixtures/reproduce-fixed.cjs",
 		"static/sw.js"
 	],
+	"ignorePatterns": [
+		// Standalone design boards have their own HTML entry points and kit build.
+		// The application and its tests do not import these reference assets.
+		"docs/design/ui-refresh-2026-12/mockups/**"
+	],
 	"ignoreDependencies": [
 		"pptxgenjs",
 		"heic-decode",
