@@ -4,8 +4,8 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 
 | Slice | State | Commits | Gate | Owner question |
 | --- | --- | --- | --- | --- |
-| K1. Tokens, layers and Soft buttons | verifying | fc41ee41d through e8f2da6c2; merged at 24c96603a | 170 browser tests passed on branch. Full post-merge agent gate running at /private/tmp/alfyai-ui-refresh-integration-k1/run-EGOjHx | — |
-| K2. Fields | todo | — | Pending | — |
+| K1. Tokens, layers and Soft buttons | done | fc41ee41d through e8f2da6c2; merged at 24c96603a | Post-merge gate passed in 4m24s: 11,373 unit tests passed, 5 skipped; 170 browser tests passed; typecheck 0/0, build clean, Fallow unchanged. Logs: /private/tmp/alfyai-ui-refresh-integration-k1/run-EGOjHx | — |
+| K2. Fields | building | — | Pending | — |
 | K3. Segmented control, switch, chips, count badge, tooltip | todo | — | Pending | — |
 | K4. Menus, popovers, trays, sheets | todo | — | Pending | — |
 | K5. Dialogs, sheets, confirms | todo | — | Pending | — |
@@ -62,5 +62,5 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 
 - Integration checkout: `~/.codex/worktrees/ui-refresh/alfyai` on `codex/ui-refresh`. K1 worker: `~/.codex/worktrees/ui-refresh-k1/alfyai` on `codex/ui-refresh-k1`, gate port 4400. Both use Node 22 and `PLAYWRIGHT_SKIP_BROWSER_GC=1`.
 - K1 gallery comparison baseline captured in 32 combinations. Temporary captures and the local-app comparison script are under `/private/tmp/alfyai-k1-visual`. Gallery captions describe older outline styles; SPEC §1 and the confirm-dialog example govern the buttons. The gallery button section itself overflows locally by 4px at its narrowest. Compare the real Settings Save and the conversation Delete dialog before marking done.
-- K1 merged locally. Branch gate evidence: `/private/tmp/alfyai-k1-gates/run-yc9Jt5/summary.txt`. Independent real-app browser comparison and post-merge checks pending.
-- Visual differences from the gallery: light dialog red uses #c62828, compact row icons follow the 28px README size, labels use existing 12.48/15.2px typography, and hover fills preserve white-text contrast. Review with the independent real-app observations before marking done.
+- K1 merged locally. Branch gate evidence: `/private/tmp/alfyai-k1-gates/run-yc9Jt5/summary.txt`. Independent app comparison passed 19 cases including 320px, Hungarian, 200% zoom and coarse pointer. Measurements at `/private/tmp/alfyai-k1-visual/app-final.jsonl`. Settings → Profile → Save; open a conversation menu → Delete, then use Escape.
+- Visual differences from the gallery: light dialog red uses #c62828, compact row icons follow the 28px README size, labels use existing 12.48/15.2px typography, and hover fills preserve white-text contrast. Independent review confirmed the red difference and found no blocking discrepancies.
