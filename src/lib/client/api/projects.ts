@@ -105,11 +105,12 @@ export async function saveProjectSidebarOrder(
 	return _unwrapList<Project>(result, "projects");
 }
 
-export async function deleteProject(id: string): Promise<void> {
+export async function deleteProject(id: string, options?: { keepalive: boolean }): Promise<void> {
 	await requestJson<{ success?: boolean }>(
 		`/api/projects/${id}`,
 		{
 			method: "DELETE",
+			...options,
 		},
 		"Failed to delete project",
 	);

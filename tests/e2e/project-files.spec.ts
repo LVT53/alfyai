@@ -27,7 +27,7 @@ import { sameOriginHeader } from "./request-origin";
 
 /**
  * A project's files (Workspaces Slice E, mockup §M5) — the Files modal, the
- * quiet line's files half and the library's linked token.
+ * Files button and the library's linked token.
  *
  * The one claim every test in this file is written to defend: a project file is
  * an ordinary library document that the project *knows about*. Uploading into a
@@ -125,7 +125,7 @@ async function openProjectPage(page: Page, projectId: string) {
 	await expect(page.getByTestId("project-greeting")).toBeVisible({
 		timeout: 15000,
 	});
-	// The quiet line is server-rendered, so it is visible before the page can be
+	// The project title is server-rendered, so it is visible before the page can be
 	// clicked: the chip's handler only exists once hydration has landed.
 	await waitForHydration(page);
 }
@@ -186,7 +186,7 @@ test.describe("Project files", () => {
 		await login(page);
 	});
 
-	test("opens the Files modal from the quiet line and lists the linked files", async ({
+	test("opens the Files modal from the Files button and lists the linked files", async ({
 		page,
 	}) => {
 		const projectName = `Vienna trip ${randomUUID().slice(0, 8)}`;
@@ -257,9 +257,9 @@ test.describe("Project files", () => {
 			"the document must still be in the library",
 		).toBe(true);
 
-		// And the quiet line goes back to offering files rather than counting one.
+		// The Files button reflects the updated count.
 		await expect(page.getByTestId("project-files-button")).toHaveText(
-			"Add files",
+			"Files · 0",
 		);
 	});
 
@@ -528,7 +528,7 @@ test.describe("Project files", () => {
 		).toBe(true);
 
 		await dialog.getByRole("button", { name: "Done" }).click();
-		await expect(page.getByTestId("project-files-button")).toHaveText("1 file");
+		await expect(page.getByTestId("project-files-button")).toHaveText("Files · 1");
 	});
 
 	test("adds from the library, with already-added documents greyed out", async ({
@@ -552,7 +552,7 @@ test.describe("Project files", () => {
 		const alreadyRow = picker
 			.getByTestId("add-from-library-row")
 			.filter({ hasText: alreadyName });
-		await expect(alreadyRow).toContainText("already added");
+		await expect(alreadyRow).toContainText("Already added");
 		await expect(
 			alreadyRow.getByTestId("add-from-library-checkbox"),
 		).toBeDisabled();
@@ -576,7 +576,7 @@ test.describe("Project files", () => {
 		);
 	});
 
-	test("shows the asset count on the quiet line after linking", async ({
+	test("shows the asset count on the Files button after linking", async ({
 		page,
 	}) => {
 		const projectName = `Vienna trip ${randomUUID().slice(0, 8)}`;
@@ -587,12 +587,12 @@ test.describe("Project files", () => {
 
 		await openProjectPage(page, projectId);
 		await expect(page.getByTestId("project-files-button")).toHaveText(
-			"Add files",
+			"Files · 0",
 		);
 
 		await linkArtifacts(page, projectId, [first]);
 		await page.reload({ waitUntil: "domcontentloaded" });
-		await expect(page.getByTestId("project-files-button")).toHaveText("1 file");
+		await expect(page.getByTestId("project-files-button")).toHaveText("Files · 1");
 
 		const second = await uploadLibraryDocument(page, {
 			name: `Second ${randomUUID().slice(0, 6)}.txt`,
@@ -600,11 +600,11 @@ test.describe("Project files", () => {
 		await linkArtifacts(page, projectId, [second]);
 		await page.reload({ waitUntil: "domcontentloaded" });
 		await expect(page.getByTestId("project-files-button")).toHaveText(
-			"2 files",
+			"Files · 2",
 		);
 	});
 
-	test("shows the empty line with Add instructions · Add files for a fresh project", async ({
+	test("shows the Instructions and Files status on both buttons", async ({
 		page,
 	}) => {
 		const projectName = `Fresh trip ${randomUUID().slice(0, 8)}`;
@@ -612,16 +612,11 @@ test.describe("Project files", () => {
 
 		await openProjectPage(page, projectId);
 		await expect(page.getByTestId("project-instructions-button")).toHaveText(
-			"Add instructions",
+			"Instructions · Not set",
 		);
 		await expect(page.getByTestId("project-files-button")).toHaveText(
-			"Add files",
+			"Files · 0",
 		);
-		// The middot separates the two halves only when there are two halves: an
-		// empty project must not read "Add instructions · Add files" as if the
-		// separator stood between two things it has.
-		await expect(page.getByTestId("project-quiet-separator")).toHaveCount(0);
-
 		await saveInstructions(page, projectId, "Only suggest trains.");
 		const document = await uploadLibraryDocument(page, {
 			name: `Ticket ${randomUUID().slice(0, 6)}.txt`,
@@ -630,10 +625,9 @@ test.describe("Project files", () => {
 
 		await page.reload({ waitUntil: "domcontentloaded" });
 		await expect(page.getByTestId("project-instructions-button")).toHaveText(
-			"Instructions",
+			"Instructions · Set",
 		);
-		await expect(page.getByTestId("project-files-button")).toHaveText("1 file");
-		await expect(page.getByTestId("project-quiet-separator")).toHaveCount(1);
+		await expect(page.getByTestId("project-files-button")).toHaveText("Files · 1");
 	});
 
 	test("previews a file from a row without leaving the project page", async ({
@@ -837,7 +831,7 @@ test.describe("Project files — phone", () => {
 // A project's bundle is its files and the Documents, Apps and Canvases its
 // chats made. The items are seeded through the artifacts service, as the
 // artifact specs do (`create_artifact` has no scriptable tool-call fixture),
-// into a chat that really belongs to the project; the dialog, the quiet line
+// into a chat that really belongs to the project; the dialog, the Files button
 // and the panel are driven with real clicks.
 
 const APP_HTML =
@@ -1033,7 +1027,7 @@ test.describe("Project bundle — what the chats made", () => {
 		});
 	});
 
-	test("counts files and what the chats made together on the quiet line and the footer", async ({
+	test("counts files and what the chats made together on the Files button and the footer", async ({
 		page,
 	}) => {
 		const { projectId } = await seedBundleProject(page);
@@ -1045,7 +1039,7 @@ test.describe("Project bundle — what the chats made", () => {
 		);
 		await dialog.getByRole("button", { name: "Done" }).click();
 		await expect(page.getByTestId("project-files-button")).toHaveText(
-			"4 items",
+			"Files · 4",
 		);
 	});
 

@@ -240,9 +240,6 @@ const commonDict = {
 			"Their messages, files, reports, and the Documents and pictures made in them are deleted too. This can't be undone.",
 		"sidebar.deleteConversationsTitle":
 			"Delete {count} {count, plural, one {chat} other {chats}}?",
-		"sidebar.deleteProjectMessage":
-			"The project will be deleted. All chats inside will become unorganized.",
-		"sidebar.deleteProjectTitle": "Delete this project?",
 		"sidebar.expandSidebar": "Expand sidebar",
 		"sidebar.failedCreateProject": "Couldn’t create the project.",
 		"sidebar.failedDeleteConversation": "Couldn’t delete the chat.",
@@ -579,9 +576,6 @@ const commonDict = {
 		"sidebar.deleteConversationsMessage":
 			"Az üzeneteik, fájljaik, jelentéseik, valamint a bennük készült dokumentumok és képek is törlődnek. Ez nem vonható vissza.",
 		"sidebar.deleteConversationsTitle": "Törölsz {count} beszélgetést?",
-		"sidebar.deleteProjectMessage":
-			"A projekt törlődik. A benne lévő beszélgetések rendezetlenek lesznek.",
-		"sidebar.deleteProjectTitle": "Törlöd ezt a projektet?",
 		"sidebar.expandSidebar": "Oldalsáv kibontása",
 		"sidebar.failedCreateProject": "Nem sikerült létrehozni a projektet.",
 		"sidebar.failedDeleteConversation": "Nem sikerült törölni a beszélgetést.",

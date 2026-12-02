@@ -13,8 +13,10 @@
  * column. Show me rings the greeting band; the drawing lights the whole
  * column, since the row names what Home holds.
  */
-import { VenetianMask } from "@lucide/svelte";
+import { Ellipsis, VenetianMask } from "@lucide/svelte";
 import DrawingFrame from "$lib/components/drawings/DrawingFrame.svelte";
+import { t } from "$lib/i18n";
+import DrawnBar from "$lib/components/drawings/DrawnBar.svelte";
 import DrawnComposer from "$lib/components/drawings/DrawnComposer.svelte";
 import DrawnHomeBand from "$lib/components/drawings/DrawnHomeBand.svelte";
 import DrawnHomeProjects from "$lib/components/drawings/DrawnHomeProjects.svelte";
@@ -31,27 +33,50 @@ let { lit = null }: { lit?: string | null } = $props();
 		<DrawnSidebar {lit} spots={{ search: 'search', projects: 'projects', list: 'sidebarList' }} />
 	</div>
 	<div class="home">
-		<div class="arm">
-			<span
-				class="incognito"
-				data-drawing-spot="incognito"
-				class:drawing-spot-lit={isLit('incognito', lit)}
-			>
-				<span class="drawn-ic" style:--ic="10"><VenetianMask size="100%" strokeWidth={1.8} aria-hidden="true" /></span>
-			</span>
-		</div>
-		<DrawnSpot spot="home" {lit} radius={6}>
-			<div class="column">
-				<DrawnHomeBand />
+		{#if lit === 'projects'}
+			<div class="drawn-project">
+				<div class="drawn-project-title">
+					<DrawnBar width="54%" />
+					<span class="drawn-ic" style:--ic="14"><Ellipsis size="100%" aria-hidden="true" /></span>
+				</div>
+				<div class="drawn-project-buttons">
+					<span>{$t('projects.instructionsLabel')}</span>
+					<span>{$t('projects.filesTitle')}</span>
+				</div>
 				<DrawnComposer />
-				<DrawnHomeProjects />
-				<DrawnRecent />
+				<div class="drawn-project-chats">{$t('projects.chats')}</div>
+				<DrawnBar width="77%" />
+				<DrawnBar width="61%" />
 			</div>
-		</DrawnSpot>
+		{:else}
+			<div class="arm">
+				<span
+					class="incognito"
+					data-drawing-spot="incognito"
+					class:drawing-spot-lit={isLit('incognito', lit)}
+				>
+					<span class="drawn-ic" style:--ic="10"><VenetianMask size="100%" strokeWidth={1.8} aria-hidden="true" /></span>
+				</span>
+			</div>
+			<DrawnSpot spot="home" {lit} radius={6}>
+				<div class="column">
+					<DrawnHomeBand />
+					<DrawnComposer />
+					<DrawnHomeProjects />
+					<DrawnRecent />
+				</div>
+			</DrawnSpot>
+		{/if}
 	</div>
 </DrawingFrame>
 
 <style>
+	.drawn-project { display: grid; gap: calc(var(--u) * 7); }
+	.drawn-project-title { min-height: calc(var(--u) * 18); display: flex; align-items: center; justify-content: space-between; }
+	.drawn-project-buttons { display: flex; gap: calc(var(--u) * 5); }
+	.drawn-project-buttons span { padding: calc(var(--u) * 4) calc(var(--u) * 6); border-radius: var(--radius-md); background: var(--surface-hover); font-size: calc(var(--u) * 9); }
+	.drawn-project-chats { color: var(--text-primary); font-size: calc(var(--u) * 10); font-weight: 700; }
+
 	.sidebar {
 		position: absolute;
 		inset: 0 auto 0 0;

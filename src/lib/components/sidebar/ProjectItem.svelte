@@ -12,7 +12,7 @@ import type { Project } from "$lib/server/services/projects";
 import { t } from "$lib/i18n";
 import { formatCountBadge } from "$lib/utils/format";
 import Menu from "../ui/Menu.svelte";
-import ConfirmDialog from "../ui/ConfirmDialog.svelte";
+import ProjectDeleteConfirm from "./ProjectDeleteConfirm.svelte";
 
 let {
 	project,
@@ -20,6 +20,7 @@ let {
 	menuOpen = false,
 	dropActive = false,
 	chatCount = 0,
+	deleteChatCount = chatCount,
 	onToggle,
 	onOpenProject,
 	onRename,
@@ -32,6 +33,7 @@ let {
 	menuOpen?: boolean;
 	dropActive?: boolean;
 	chatCount?: number;
+	deleteChatCount?: number;
 	onToggle?: (payload: { id: string; expanded: boolean }) => void;
 	/**
 	 * Both doors into the project — its own page, where the composer is already
@@ -41,7 +43,7 @@ let {
 	 */
 	onOpenProject?: (payload: { id: string; focusComposer?: boolean }) => void;
 	onRename?: (payload: { id: string; name: string }) => void;
-	onDelete?: (payload: { id: string }) => void;
+	onDelete?: (payload: { id: string; deleteChats: boolean }) => void;
 	onMenuToggle?: (payload: { id: string; open: boolean }) => void;
 	onMenuClose?: (payload: { id: string }) => void;
 } = $props();
@@ -125,9 +127,9 @@ function handleDelete(e: MouseEvent) {
 	showDeleteConfirm = true;
 }
 
-function confirmDelete() {
+function confirmDelete(deleteChats: boolean) {
 	showDeleteConfirm = false;
-	onDelete?.({ id: project.id });
+	onDelete?.({ id: project.id, deleteChats });
 }
 
 function openProject(e: MouseEvent) {
@@ -264,12 +266,8 @@ function startChatInProject(e: MouseEvent) {
 </div>
 
 {#if showDeleteConfirm}
-	<ConfirmDialog
-		title={$t('sidebar.deleteProjectTitle')}
-		message={$t('sidebar.deleteProjectMessage')}
-		confirmText={$t('common.delete')}
-		cancelText={$t('common.cancel')}
-		confirmVariant="danger"
+	<ProjectDeleteConfirm
+		count={deleteChatCount}
 		onConfirm={confirmDelete}
 		onCancel={() => (showDeleteConfirm = false)}
 	/>

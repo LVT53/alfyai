@@ -2,6 +2,7 @@
 import { User } from "@lucide/svelte";
 import { untrack } from "svelte";
 import ScopeToken from "$lib/components/instructions/ScopeToken.svelte";
+import { dismissToast, showToast } from "$lib/stores/toast";
 import DialogShell from "$lib/components/ui/DialogShell.svelte";
 import { t } from "$lib/i18n";
 import {
@@ -24,6 +25,7 @@ let {
 	initialText,
 	appendedLine = null,
 	appendedScope,
+	toastSaveErrors = false,
 	onSave,
 	onClose,
 }: {
@@ -38,6 +40,7 @@ let {
 	appendedLine?: string | null;
 	/** Where the appended line starts; switching moves it with the user. */
 	appendedScope?: InstructionScope;
+	toastSaveErrors?: boolean;
 	/** Resolves to the saved text, or to a failure the dialog shows without closing. */
 	onSave: (payload: {
 		scope: InstructionScope;
@@ -269,16 +272,35 @@ function switchTo(next: InstructionScope) {
 	errorMessage = "";
 }
 
+let saveErrorToast: string | undefined;
+
+$effect(() => {
+	if (!open) return;
+	return () => {
+		if (saveErrorToast) dismissToast(saveErrorToast);
+		saveErrorToast = undefined;
+	};
+});
+
 async function handleSave() {
-	if (tooLong || saving) return;
+	if (!open || tooLong || saving) return;
+	if (saveErrorToast) dismissToast(saveErrorToast);
 	saving = true;
 	errorMessage = "";
 	const result = await onSave({ scope: activeScope, text: buffer });
 	saving = false;
-	if (!result.ok) {
-		// Stays open with the text intact: closing would throw away exactly
-		// what the user just wrote and could not save.
-		errorMessage = result.error || $t("instructions.saveFailed");
+	if (!result.ok && open) {
+		const message = result.error || $t("instructions.saveFailed");
+		if (toastSaveErrors) {
+			saveErrorToast = showToast({
+				type: "error",
+				message,
+				actionLabel: $t("common.retry"),
+				onAction: () => void handleSave(),
+			});
+		} else {
+			errorMessage = message;
+		}
 	}
 }
 </script>

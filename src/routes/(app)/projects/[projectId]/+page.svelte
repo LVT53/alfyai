@@ -1,19 +1,10 @@
 <script lang="ts">
-/**
- * The project page: the landing surface in project mode, plus the two things
- * the surface cannot own for itself — the Instructions dialog and the Files
- * modal, whose open states, seeds and calls belong to the route. Everything
- * else (the greeting band, the incognito arm, the composer and its
- * send/draft plumbing) is `HomeSurface`, because forking the home page to add a
- * project would have meant two send paths, two draft flows and two incognito
- * arms.
- *
- * The project's files are read here and nowhere else in this route: the modal
- * renders what this state holds, and every mutation it makes ends in
- * `refreshProjectFiles`, so the quiet line's count and the modal's list are
- * always the same list — the server's last word on it.
- */
 import { invalidate } from "$app/navigation";
+import { Check, Ellipsis, Folder, Pencil, Trash2, X } from "@lucide/svelte";
+import Menu from "$lib/components/ui/Menu.svelte";
+import ProjectDeleteConfirm from "$lib/components/sidebar/ProjectDeleteConfirm.svelte";
+import { landingIncognitoArmed } from "$lib/stores/ui";
+import { showToast } from "$lib/stores/toast";
 import { ApiError } from "$lib/client/api/http";
 import {
 	fetchProjectFiles,
@@ -25,8 +16,8 @@ import HomeSurface from "$lib/components/home/HomeSurface.svelte";
 import InstructionsDialog from "$lib/components/instructions/InstructionsDialog.svelte";
 import type { ProjectKnowledgeItem } from "$lib/server/services/knowledge";
 import { t } from "$lib/i18n";
-import { projects } from "$lib/stores/projects";
-import { onMount, untrack } from "svelte";
+import { deleteProjectWithUndo, projectDeletionState, projects, renameProject } from "$lib/stores/projects";
+import { onMount, tick, untrack } from "svelte";
 import {
 	type InstructionScope,
 	instructionScopeKey,
@@ -36,27 +27,58 @@ import type { PageProps } from "./$types";
 
 let { data }: PageProps = $props();
 
-// The chip under the composer mirrors what is stored, seeded from the load and
-// updated from each save's own response: the server decides what "has
-// instructions" means (a whitespace-only save is a clear), so the page takes
-// its answer rather than guessing from what it sent. The seed is wrapped in
-// `untrack` because seeding a rune from a load value is deliberately a
-// snapshot: the page's own state is what changes afterwards, not the load.
-//
-// `/projects/[projectId]` is one route, so opening another project from the
-// sidebar is a client-side navigation that reuses this component and changes
-// only `data`. A seed captured once would show the previous project's text —
-// and Save would write it into the project now on screen — so the effect below
-// re-seeds whenever the load hands over a different project.
+const deletion = $derived($projectDeletionState[data.project.id]);
+let menuOpen = $state(false);
+let menuTrigger = $state<HTMLButtonElement>();
+let lastMenuItem = $state(false);
+let deleteConfirmOpen = $state(false);
+let editing = $state(false);
+let savingName = $state(false);
+let editName = $state("");
+let nameInput = $state<HTMLInputElement>();
+
+async function startRename() {
+	menuOpen = false;
+	editName = projectName;
+	editing = true;
+	await tick();
+	nameInput?.select();
+	nameInput?.focus();
+}
+
+async function stopRename() {
+	editing = false;
+	await tick();
+	menuTrigger?.focus({ preventScroll: true });
+}
+
+async function submitRename(event: SubmitEvent) {
+	event.preventDefault();
+	const name = editName.trim();
+	if (!name || savingName) return;
+	if (name === projectName) {
+		await stopRename();
+		return;
+	}
+	const id = data.project.id;
+	savingName = true;
+	try {
+		await renameProject(id, name);
+		if (data.project.id === id) await stopRename();
+		showToast({ message: $t("projects.renamed"), type: "success" });
+	} catch {
+		showToast({ message: $t("sidebar.failedRenameProject"), type: "error" });
+	} finally {
+		savingName = false;
+	}
+}
+
 let seededProjectId = $state(untrack(() => data.project.id));
 let instructionsText = $state(untrack(() => data.project.instructions ?? ""));
 let hasInstructions = $state(untrack(() => data.project.hasInstructions));
 let instructionsDialogOpen = $state(false);
 
-// `null` until the first read lands, which is what tells `HomeSurface` and the
-// Files modal apart "no files" from "not read yet" — the chip must never hide
-// behind a read that has not finished, and the modal must never call a project
-// empty before its list has arrived. Handed to both as it is, never as `[]`.
+// Keep an unread list distinct from an empty project.
 let projectFiles = $state<ProjectKnowledgeItem[] | null>(null);
 // True only while `projectFiles` is still `null` because the most recent read
 // of it failed, not because one is in flight — see `refreshProjectFiles`. The
@@ -81,6 +103,11 @@ let focusComposer = $state(
 $effect(() => {
 	if (seededProjectId === data.project.id) return;
 	seededProjectId = data.project.id;
+	menuOpen = false;
+	editing = false;
+	deleteConfirmOpen = false;
+	instructionsDialogOpen = false;
+	filesDialogOpen = false;
 	instructionsText = data.project.instructions ?? "";
 	hasInstructions = data.project.hasInstructions;
 	focusComposer = consumeProjectComposerFocus(data.project.id);
@@ -123,27 +150,21 @@ async function save(payload: {
 	scope: InstructionScope;
 	text: string;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
+	const projectId = data.project.id;
 	try {
-		const project = await saveProjectInstructions(
-			data.project.id,
-			payload.text,
-		);
-		instructionsText = payload.text.trim();
-		hasInstructions = project.hasInstructions;
-		instructionsDialogOpen = false;
+		const project = await saveProjectInstructions(projectId, payload.text);
+		if (data.project.id === projectId) {
+			instructionsText = payload.text.trim();
+			hasInstructions = project.hasInstructions;
+			instructionsDialogOpen = false;
+		}
+		showToast({ message: $t("projects.instructionsSaved"), type: "success" });
 		return { ok: true };
 	} catch (error) {
-		// The dialog stays open with the text intact. A project deleted while
-		// this page was open says so in the reader's own language rather than
-		// echoing the endpoint's English; anything else gets the dialog's own
-		// localized line by returning an empty error.
-		return {
-			ok: false,
-			error:
-				error instanceof ApiError && error.status === 404
-					? $t("projects.missing")
-					: "",
-		};
+		const message = error instanceof ApiError && error.status === 404
+			? $t("projects.missing")
+			: $t("instructions.saveFailed");
+		return { ok: false, error: message };
 	}
 }
 
@@ -172,10 +193,10 @@ async function refreshProjectFiles(projectId: string): Promise<void> {
 	projectFilesFailed = false;
 	try {
 		const files = await fetchProjectFiles(projectId);
-		if (sequence !== fileReadSequence) return;
+		if (projectId !== data.project.id || sequence !== fileReadSequence) return;
 		projectFiles = files;
 	} catch {
-		if (sequence !== fileReadSequence) return;
+		if (projectId !== data.project.id || sequence !== fileReadSequence) return;
 		// Left as it was: an answer no newer than the list on screen has nothing
 		// to say about it, whether it succeeded or failed. Unless "as it was" is
 		// nothing at all, in which case the modal needs to hear that this failed
@@ -220,45 +241,172 @@ onMount(() => {
 	<title>{projectName} · Alfy AI</title>
 </svelte:head>
 
-<HomeSurface
-	mode={{
-		kind: "project",
-		project: { id: data.project.id, name: projectName },
-		fileCount: projectFiles?.length,
-		hasMadeItems: projectFiles?.some((file) => file.artifactKind !== undefined),
-		chatCount: data.chatCount,
-		lastActivityAt: data.lastActivityAt,
-	}}
-	recent={recentChats}
-	projectHasInstructions={hasInstructions}
-	{focusComposer}
-	onOpenInstructions={() => (instructionsDialogOpen = true)}
-	onOpenFiles={openFilesDialog}
-	displayName={data.user?.displayName ?? null}
-	userId={data.user?.id ?? null}
-	isAdmin={data.user?.role === "admin"}
-	maxMessageLength={data.maxMessageLength}
-	composerCommandRegistryEnabled={data.composerCommandRegistryEnabled}
-	atlasAvailability={data.atlasAvailability ?? null}
-	initialPersonalityId={data.userPersonality ?? null}
-/>
+{#snippet projectTitle()}
+	<div class="project-title-row">
+		{#if editing}
+			<form class="project-title-form" onsubmit={submitRename}>
+				<input
+					bind:this={nameInput}
+					bind:value={editName}
+					aria-label={$t('projects.name')}
+					class="input"
+					required
+					onkeydown={(event) => {
+						if (event.key === 'Escape' && !savingName) {
+							event.preventDefault();
+							void stopRename();
+						}
+					}}
+				/>
+				<button type="submit" class="btn-icon-bare" disabled={savingName || !editName.trim()} aria-label={$t('common.save')}>
+					<Check size={18} strokeWidth={2} aria-hidden="true" />
+				</button>
+				<button type="button" class="btn-icon-bare" disabled={savingName} aria-label={$t('common.cancel')} onclick={stopRename}>
+					<X size={18} strokeWidth={2} aria-hidden="true" />
+				</button>
+			</form>
+		{:else}
+			<h1 class="page-title" data-testid="project-greeting" class:project-incognito={$landingIncognitoArmed}>{projectName}</h1>
+			<button
+				bind:this={menuTrigger}
+				type="button"
+				class="btn-icon-bare project-options"
+				aria-label={$t('projects.options')}
+				aria-haspopup="menu"
+				aria-expanded={menuOpen}
+				onclick={() => {
+					lastMenuItem = false;
+					menuOpen = !menuOpen;
+				}}
+				onkeydown={(event) => {
+					if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+						event.preventDefault();
+						lastMenuItem = event.key === 'ArrowUp';
+						menuOpen = true;
+					}
+				}}
+			>
+				<Ellipsis size={18} strokeWidth={2} aria-hidden="true" />
+			</button>
+			<Menu open={menuOpen} trigger={menuTrigger} label={$t('projects.options')} align="end" last={lastMenuItem} onClose={() => (menuOpen = false)}>
+				<button role="menuitem" type="button" class="menu-item" onclick={startRename}>
+					<Pencil size={15} strokeWidth={2} aria-hidden="true" />
+					{$t('sidebar.rename')}
+				</button>
+				<button role="menuitem" type="button" class="menu-item menu-item--danger" onclick={() => {
+					menuTrigger?.focus({ preventScroll: true });
+					menuOpen = false;
+					deleteConfirmOpen = true;
+				}}>
+					<Trash2 size={15} strokeWidth={2} aria-hidden="true" />
+					{$t('projects.deleteAction')}
+				</button>
+			</Menu>
+		{/if}
+	</div>
+{/snippet}
 
-<InstructionsDialog
-	open={instructionsDialogOpen}
-	scope={projectScope}
-	scopes={projectScopes}
-	initialText={{ [instructionTextKey]: instructionsText }}
-	onSave={save}
-	onClose={() => (instructionsDialogOpen = false)}
-/>
+{#snippet projectControls()}
+	<div class="project-controls" data-testid="project-controls">
+		<button type="button" class="btn-secondary" data-testid="project-instructions-button" onclick={() => (instructionsDialogOpen = true)}>
+			{$t('projects.instructionsLabel')}
+			<span>· {$t(hasInstructions ? 'projects.instructionsSet' : 'projects.instructionsUnset')}</span>
+		</button>
+		<button type="button" class="btn-secondary" data-testid="project-files-button" onclick={openFilesDialog}>
+			{$t('projects.filesTitle')}
+			{#if projectFiles}<span>· {projectFiles.length}</span>{/if}
+		</button>
+	</div>
+{/snippet}
 
-<ProjectFilesDialog
-	open={filesDialogOpen}
-	projectId={data.project.id}
-	projectName={projectName}
-	files={projectFiles}
-	filesFailed={projectFilesFailed}
-	onRefresh={() => refreshProjectFiles(data.project.id)}
-	onClose={() => (filesDialogOpen = false)}
-	currentUser={data.user}
-/>
+{#if deletion}
+	<section class="project-deleted" aria-live="polite">
+		<Folder size={20} strokeWidth={1.75} aria-hidden="true" />
+		<h1>{$t('projects.deletedDescription', { name: projectName })}</h1>
+		{#if deletion.count > 0}
+			<p>{$t(deletion.deleteChats ? 'projects.deleteAlsoDone' : deletion.count === 1 ? 'projects.deleteMovesOne' : 'projects.deleteMoves', { count: deletion.count })}</p>
+		{/if}
+	</section>
+{:else}
+	<HomeSurface
+		mode={{
+			kind: "project",
+			project: { id: data.project.id, name: projectName },
+			chatCount: data.chatCount,
+			lastActivityAt: data.lastActivityAt,
+		}}
+		recent={recentChats}
+		{projectTitle}
+		{projectControls}
+		{focusComposer}
+		displayName={data.user?.displayName ?? null}
+		userId={data.user?.id ?? null}
+		isAdmin={data.user?.role === "admin"}
+		maxMessageLength={data.maxMessageLength}
+		composerCommandRegistryEnabled={data.composerCommandRegistryEnabled}
+		atlasAvailability={data.atlasAvailability ?? null}
+		initialPersonalityId={data.userPersonality ?? null}
+	/>
+
+	{#key data.project.id}
+		<InstructionsDialog
+			open={instructionsDialogOpen}
+			scope={projectScope}
+			scopes={projectScopes}
+			initialText={{ [instructionTextKey]: instructionsText }}
+			toastSaveErrors
+			onSave={save}
+			onClose={() => (instructionsDialogOpen = false)}
+		/>
+
+		<ProjectFilesDialog
+			open={filesDialogOpen}
+			projectId={data.project.id}
+			projectName={projectName}
+			files={projectFiles}
+			filesFailed={projectFilesFailed}
+			onRefresh={() => refreshProjectFiles(data.project.id)}
+			onClose={() => (filesDialogOpen = false)}
+			currentUser={data.user}
+		/>
+	{/key}
+
+	{#if deleteConfirmOpen}
+		<ProjectDeleteConfirm
+			count={data.chatCount}
+			onCancel={() => (deleteConfirmOpen = false)}
+			onConfirm={(deleteChats) => {
+				deleteConfirmOpen = false;
+				deleteProjectWithUndo(data.project.id, deleteChats);
+			}}
+		/>
+	{/if}
+{/if}
+
+<style>
+	.project-title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
+	.project-title-row h1 {
+		display: -webkit-box;
+		min-width: 0;
+		overflow: hidden;
+		overflow-wrap: anywhere;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+	}
+	.project-incognito { font-style: italic; }
+	.project-title-form { display: flex; width: 100%; gap: 8px; align-items: center; }
+	.project-title-form input { flex: 1; min-width: 0; }
+	.project-options, .project-title-form button { min-width: 44px; min-height: 44px; }
+	.project-controls { display: flex; gap: 8px; margin-top: 16px; }
+	.project-controls button { min-height: 38px; padding-inline: var(--space-md); }
+	.project-controls span { color: var(--text-muted); }
+	.project-deleted { display: grid; justify-items: center; align-content: start; gap: 8px; padding: 64px 16px; text-align: center; }
+	.project-deleted h1 { font-size: 1.125rem; font-weight: 650; }
+	.project-deleted p { color: var(--text-muted); }
+
+	@media (max-width: 767px) {
+		.project-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+		.project-controls button { min-height: 44px; padding-inline: var(--space-sm); flex-wrap: wrap; column-gap: 4px; }
+	}
+</style>

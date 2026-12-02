@@ -19,6 +19,7 @@ import ScopeToken from "$lib/components/instructions/ScopeToken.svelte";
 import FileTypeIcon from "$lib/components/ui/FileTypeIcon.svelte";
 import { fetchKnowledgeLibrary } from "$lib/client/api/knowledge";
 import type { KnowledgeDocumentItem } from "$lib/server/services/knowledge/types";
+import { dismissToast, showToast } from "$lib/stores/toast";
 import { t } from "$lib/i18n";
 import { getCategory } from "$lib/shared/file-types";
 import { untrack } from "svelte";
@@ -43,7 +44,7 @@ let documents = $state<KnowledgeDocumentItem[] | null>(null);
 let loadState = $state<"loading" | "ready" | "failed">("loading");
 let selectedIds = $state<string[]>([]);
 let linking = $state(false);
-let errorMessage = $state("");
+let linkErrorToast: string | undefined;
 
 const linkedIds = $derived(new Set(linkedArtifactIds));
 
@@ -82,7 +83,6 @@ function toggle(artifactId: string, checked: boolean): void {
 
 async function loadLibrary(): Promise<void> {
 	loadState = "loading";
-	errorMessage = "";
 	try {
 		const library = await fetchKnowledgeLibrary();
 		documents = library.documents;
@@ -94,14 +94,20 @@ async function loadLibrary(): Promise<void> {
 }
 
 async function confirm(): Promise<void> {
-	if (selectedCount === 0 || linking) return;
+	if (!open || selectedCount === 0 || linking) return;
+	if (linkErrorToast) dismissToast(linkErrorToast);
 	linking = true;
-	errorMessage = "";
 	try {
 		await onLink([...selectedIds]);
 		await onLinked();
 	} catch {
-		errorMessage = $t("projects.filesLinkFailed");
+		if (!open) return;
+		linkErrorToast = showToast({
+			message: $t("projects.filesLinkFailed"),
+			type: "error",
+			actionLabel: $t("common.retry"),
+			onAction: () => void confirm(),
+		});
 	} finally {
 		linking = false;
 	}
@@ -114,9 +120,12 @@ $effect(() => {
 	untrack(() => {
 		searchQuery = "";
 		selectedIds = [];
-		errorMessage = "";
 	});
 	void loadLibrary();
+	return () => {
+		if (linkErrorToast) dismissToast(linkErrorToast);
+		linkErrorToast = undefined;
+	};
 });
 </script>
 
@@ -202,10 +211,6 @@ $effect(() => {
 				{/each}
 			{/if}
 		</div>
-
-		{#if errorMessage}
-			<p class="picker-error" role="alert">{errorMessage}</p>
-		{/if}
 
 		{#snippet footer()}
 			<button type="button" class="dialog-btn" onclick={onClose}
@@ -303,6 +308,9 @@ $effect(() => {
 	}
 
 	.picker-tag {
+		padding: 2px 6px;
+		border-radius: 9999px;
+		background: var(--surface-hover);
 		font-size: 11px;
 		color: var(--text-muted);
 	}
@@ -314,9 +322,4 @@ $effect(() => {
 		color: var(--text-muted);
 	}
 
-	.picker-error {
-		margin: 10px 0 0;
-		font-size: 12.5px;
-		color: var(--danger);
-	}
 </style>

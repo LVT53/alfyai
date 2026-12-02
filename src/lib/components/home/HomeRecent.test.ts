@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/svelte";
+import { fireEvent, render, screen } from "@testing-library/svelte";
 import { afterEach, describe, expect, it } from "vitest";
 import { uiLanguage } from "$lib/stores/settings";
 import HomeRecent from "./HomeRecent.svelte";
@@ -22,6 +22,23 @@ afterEach(() => {
 });
 
 describe("HomeRecent", () => {
+	it("searches all project chats, including the ones beyond the initial list", async () => {
+		const recent = Array.from({ length: 22 }, (_, index) =>
+			conversation({ id: String(index), title: `Chat ${index + 1}` }),
+		);
+		render(HomeRecent, { recent, nowSeconds: NOW, project: true });
+		const showAll = screen.getByRole("button", { name: "Show all (22)" });
+		expect(screen.queryByRole("link", { name: /Chat 22/ })).toBeNull();
+		await fireEvent.click(showAll);
+		expect(screen.getByRole("link", { name: /Chat 22/ })).toBeTruthy();
+		await fireEvent.click(screen.getByRole("button", { name: "Show fewer" }));
+		await fireEvent.input(screen.getByRole("searchbox"), {
+			target: { value: "Chat 22" },
+		});
+		expect(screen.getAllByRole("link")).toHaveLength(1);
+		expect(screen.getByRole("link", { name: /Chat 22/ })).toBeTruthy();
+	});
+
 	it("says when a conversation was last touched, in English", () => {
 		uiLanguage.set("en");
 		render(HomeRecent, { recent: [conversation()], nowSeconds: NOW });
