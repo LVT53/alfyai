@@ -620,7 +620,9 @@ test("on a phone the editor is a full sheet without Cancel", async ({
 }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	const { editor } = await newVoice(page);
-	await expect(editor).toHaveClass(/dialog-sheet--full/);
+	await expect(
+		page.locator('[data-presentation="fullSheet"]').filter({ has: editor }),
+	).toBeVisible();
 	await expect(page.getByRole("button", { name: "Cancel" })).toHaveCount(0);
 	await expect(page.getByRole("button", { name: "Save voice" })).toBeVisible();
 	// Nothing in it runs off the side.
@@ -651,13 +653,13 @@ for (const [where, size] of [
 				const dialog = active?.closest('[role="dialog"]');
 				if (!active || !dialog) return null;
 				if (
-					active.closest(".dialog-shell__footer") ||
+					active.closest('[data-testid="dialog-shell-footer"]') ||
 					active.closest(".voice-editor-head")
 				)
 					return null;
 				const box = active.getBoundingClientRect();
 				const footer = dialog
-					.querySelector(".dialog-shell__footer")
+					.querySelector('[data-testid="dialog-shell-footer"]')
 					?.getBoundingClientRect();
 				const head = dialog
 					.querySelector(".voice-editor-head")

@@ -399,7 +399,10 @@ describe("on a phone", () => {
 		});
 		expect(onclose).toHaveBeenCalledTimes(2);
 		// The sheet's scrim is the button that closes the dialog when the page behind it is tapped.
-		const scrim = document.querySelector(".dialog-sheet__scrim");
+		const scrim = screen
+			.getByRole("dialog")
+			.closest(".layer-stage")
+			?.querySelector("button.scrim");
 		expect(scrim).not.toBeNull();
 		await fireEvent.click(scrim as Element);
 		expect(onclose).toHaveBeenCalledTimes(3);

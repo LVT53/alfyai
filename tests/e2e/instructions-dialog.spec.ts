@@ -135,7 +135,9 @@ test.describe("Instructions dialog — 390px", () => {
 		const dialog = await openDialog(page);
 
 		// The phone presentation, not the centred desktop panel.
-		await expect(dialog).toHaveClass(/dialog-sheet/);
+		await expect(
+			page.locator('[data-presentation="sheet"]').filter({ has: dialog }),
+		).toBeVisible();
 
 		// The sheet slides up over 250ms and is "visible" the whole way, so the
 		// geometry is only meaningful once it has settled: bottom inside the

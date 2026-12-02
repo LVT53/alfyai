@@ -755,7 +755,9 @@ test.describe("Project files — phone", () => {
 		]);
 
 		const dialog = await openFilesDialog(page, projectId);
-		await expect(dialog).toHaveClass(/dialog-sheet/);
+		await expect(
+			page.locator('[data-presentation="sheet"]').filter({ has: dialog }),
+		).toBeVisible();
 		await expect(page.getByTestId("dialog-sheet-grabber")).toBeVisible();
 		await waitForSheetToSettle(page);
 

@@ -341,7 +341,7 @@ function closeFromScrim(event: MouseEvent) {
   <div class="layer-stage">
     <button
       type="button"
-      class={['scrim', isSheet && 'dialog-sheet__scrim']}
+      class="scrim"
       aria-label={$t('common.close')}
       onpointerdowncapture={notePress}
       onmousedown={keepFocus}
@@ -361,8 +361,7 @@ function closeFromScrim(event: MouseEvent) {
         'dialog',
         !isSheet && !fullScreen && maxWidthClass,
         scrollBody && 'dialog--sheet',
-        isSheet && 'dialog-sheet',
-        presentation === 'fullSheet' && 'dialog--full dialog-sheet--full',
+        presentation === 'fullSheet' && 'dialog--full',
         fullScreen && 'dialog--fullscreen',
       ]}
       in:panelTransition={panelIntro}
@@ -385,7 +384,7 @@ function closeFromScrim(event: MouseEvent) {
         {@render children()}
       </div>
       {#if footer}
-        <div class="dialog-footer dialog-shell__footer" data-testid="dialog-shell-footer">
+        <div class="dialog-footer" data-testid="dialog-shell-footer">
           {@render footer()}
         </div>
       {/if}

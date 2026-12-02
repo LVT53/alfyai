@@ -207,7 +207,10 @@ describe("MobileToolbar", () => {
 			await fireEvent.click(screen.getByRole("button", { name: "More" }));
 
 			const dialog = screen.getByRole("dialog");
-			expect(dialog.className).toContain("dialog-sheet");
+			expect(dialog.closest(".layer")).toHaveAttribute(
+				"data-presentation",
+				"sheet",
+			);
 			expect(screen.getByTestId("dialog-sheet-grabber")).toBeInTheDocument();
 		});
 
