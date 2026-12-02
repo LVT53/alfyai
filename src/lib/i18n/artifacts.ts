@@ -226,7 +226,6 @@ const artifactsDict = {
 		"artifacts.app.regenerate.failed":
 			"Alfy couldn't rebuild it. The current version is unchanged.",
 		"artifacts.app.toast.rebuilt": "Alfy rebuilt it",
-		"artifacts.app.toast.undo": "Undo",
 		"artifacts.app.generating": "Alfy is writing the app…",
 		"artifacts.app.generating.hint": "This takes a few seconds.",
 		"artifacts.app.emptyState":
@@ -1371,7 +1370,6 @@ const artifactsDict = {
 		"artifacts.app.regenerate.failed":
 			"Alfynak nem sikerült újraépítenie. A mostani változat változatlan.",
 		"artifacts.app.toast.rebuilt": "Alfy újraépítette",
-		"artifacts.app.toast.undo": "Visszavonás",
 		"artifacts.app.generating": "Alfy írja az alkalmazást…",
 		"artifacts.app.generating.hint": "Ez néhány másodpercet vesz igénybe.",
 		"artifacts.app.emptyState":

@@ -183,6 +183,7 @@ onMount(() => {
 <svelte:window onclick={handleOutsideClick} />
 
 <header
+	data-toast-avoid
 	class="header-bar z-10 box-border grid h-[52px] w-full max-w-full flex-none grid-cols-[88px_minmax(0,1fr)_88px] items-center border-b border-border bg-surface-page pl-4 pr-4 pt-[max(0.35rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:hidden"
 	class:stage--incognito={conversationIsIncognito}
 >

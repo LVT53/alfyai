@@ -2127,7 +2127,7 @@ function handleMarksChange(
 		showToast({
 			type: "success",
 			message: $t("artifacts.image.panel.marksMoved", { name }),
-			actionLabel: $t("artifacts.image.panel.marksMovedUndo"),
+			actionLabel: $t("common.undo"),
 			onAction: () => {
 				heldMarks = marksAfterUndo(heldMarks, moved, displaced);
 			},
@@ -3024,7 +3024,7 @@ async function navigateToSourceMessage(
 		showToast({
 			type: "error",
 			message: get(t)("memoryNew.loadFailed"),
-			actionLabel: get(t)("common.retry"),
+			actionLabel: get(t)("common.tryAgain"),
 			onAction: () => {
 				if (isCurrent()) {
 					focusedFromUrl = url;

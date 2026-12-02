@@ -169,10 +169,6 @@ const serverUpdateWatch = createServerUpdateWatch({
 // effect below, and making it reactive would re-run that effect on its own
 // write.
 let announcedSessionAlertCount = 0;
-// Measured, not assumed: the row is one line on a phone and one line with a
-// sentence on a desktop, and the toast region has to start below whatever it
-// actually is.
-let sessionNoticeHeight = $state(0);
 let activeCampaign: Campaign | null = $state(null);
 // The landing strip's one note for this arrival. It never renders beside the
 // campaign: the campaign check settles first, and any campaign opening while
@@ -515,18 +511,6 @@ function refreshForServerUpdate() {
 	serverUpdateAvailable = false;
 	window.location.reload();
 }
-
-// The toast region is pinned to the top-right corner of the viewport, which is
-// inside the session row while that row is up. Publishing the row's height
-// moves the toasts below it, so an announcement never covers the row's own
-// "Sign in again" button.
-$effect(() => {
-	if (!browser) return;
-	document.documentElement.style.setProperty(
-		"--app-top-row-height",
-		`${sessionNoticeHeight}px`,
-	);
-});
 
 // A full document navigation, not a client-side one: everything this tab holds
 // was loaded for a session that no longer exists, so the login screen should
@@ -954,7 +938,7 @@ onDestroy(() => {
   - See SCROLL OWNERSHIP CONTRACT in src/app.css
 -->
 <div class="flex h-[100dvh] w-full flex-col overflow-hidden bg-primary text-text-primary">
-	<div class="shrink-0" bind:clientHeight={sessionNoticeHeight}>
+	<div class="shrink-0" data-toast-avoid>
 		<SessionExpiredNotice
 			visible={$sessionExpiry.expired}
 			onSignIn={goToLoginAfterSessionExpiry}

@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
-import { cubicIn } from "svelte/easing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MOTION_DURATION } from "$lib/utils/motion";
+import { MOTION_DURATION, MOTION_EASE } from "$lib/utils/motion";
 import { TOAST_EXIT_OFFSET_PX, toastExit } from "./toast-motion";
 
 function stubReducedMotion(reduce: boolean) {
@@ -32,7 +31,7 @@ describe("toastExit (redesign §7.2 #33: out, standard · ease-in)", () => {
 		const config = toastExit(document.createElement("div"));
 		expect(config.duration).toBe(MOTION_DURATION.standard);
 		expect(MOTION_DURATION.standard).toBe(150);
-		expect(config.easing).toBe(cubicIn);
+		expect(config.easing).toBe(MOTION_EASE.in);
 	});
 
 	it("leaves the way it came: from where it rests to 12px lower, fading out", () => {

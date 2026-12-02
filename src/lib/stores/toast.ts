@@ -8,11 +8,12 @@ export interface ToastEntry {
 	message: string;
 	/** An optional inline action beside the message (redesign §9.3: "Toast.svelte for undo toasts") — e.g. "Undo". Requires `onAction` too, or it is not rendered. */
 	actionLabel?: string;
-	/** Runs the action, then dismisses the toast (Toast.svelte's own click handler) — a caller never has to call `dismissToast` itself. */
+	/** Dismisses the toast, then runs the action (Toast.svelte's own click handler) — a caller never has to call `dismissToast` itself. */
 	onAction?: () => void;
 }
 
 const DEFAULT_TOAST_DURATION_MS = 4000;
+const MAX_TOASTS = 3;
 
 /** Ordered queue of active toasts. The Toast.svelte mount point renders this. */
 export const toasts = writable<ToastEntry[]>([]);
@@ -49,17 +50,20 @@ export function showToast({
 	onAction?: () => void;
 }): string {
 	const id = `toast-${++idCounter}`;
-	toasts.update((entries) => [
-		...entries,
-		{ id, type, message, actionLabel, onAction },
-	]);
-
 	if (duration > 0) {
 		dismissTimers.set(
 			id,
 			setTimeout(() => dismissToast(id), duration),
 		);
 	}
+
+	toasts.update((entries) => {
+		const next = [...entries, { id, type, message, actionLabel, onAction }];
+		const excess = next.length - MAX_TOASTS;
+		if (excess <= 0) return next;
+		for (const entry of next.slice(0, excess)) clearTimer(entry.id);
+		return next.slice(excess);
+	});
 
 	return id;
 }

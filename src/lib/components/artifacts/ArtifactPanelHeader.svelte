@@ -32,6 +32,7 @@ let {
 	phrase = null,
 	onHistory = undefined,
 	historyOpen = false,
+	avoidToast = false,
 	onBack,
 	actions = undefined,
 }: {
@@ -43,6 +44,7 @@ let {
 	onHistory?: (() => void) | undefined;
 	/** History is showing: the button is the way out of it. */
 	historyOpen?: boolean;
+	avoidToast?: boolean;
 	/** The breadcrumb: returns to the list. A host with no list (the Knowledge page, a project's Files dialog) passes none, and the header draws no breadcrumb: it would be a button that does nothing. */
 	onBack?: (() => void) | undefined;
 	/** Header actions (Download, a divider, Expand, Close, …) — entirely caller-supplied so this file never hardcodes a kind-specific action. */
@@ -52,7 +54,7 @@ let {
 let KindIcon = $derived(ARTIFACT_KIND_ICONS[kind]);
 </script>
 
-<header class="artifact-panel-header">
+<header class="artifact-panel-header" data-toast-avoid={avoidToast ? "" : undefined}>
 	<div class="artifact-panel-header-top">
 		{#if onBack}
 			<button

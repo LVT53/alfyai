@@ -5,6 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clearToasts, showToast } from "$lib/stores/toast";
 import Toast from "./Toast.svelte";
 
+// Geometry and observers are covered in the browser kit spec.
+vi.mock("$lib/utils/toast-offset", () => ({
+	observeToastOffset: vi.fn(() => () => {}),
+}));
+
 // A toast now leaves through an outro (redesign §7.2 #33), and jsdom never
 // runs an outro to its end — so the tests below that are about DISMISSAL
 // itself (the timer, the action, the close button) ask for reduced motion,
@@ -85,7 +90,7 @@ describe("Toast", () => {
 		expect(screen.queryByTestId("toast-entry")).not.toBeInTheDocument();
 	});
 
-	it("renders an inline action button and runs it, then dismisses the toast, on click", async () => {
+	it("dismisses the toast and runs its inline action on click", async () => {
 		stubReducedMotion(true);
 		render(Toast);
 		const onAction = vi.fn();

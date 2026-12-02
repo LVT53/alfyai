@@ -40,6 +40,20 @@ describe("toast store", () => {
 		expect(entries[1]).toMatchObject({ type: "error", message: "Second" });
 	});
 
+	it("keeps the newest three entries and cancels the evicted timer", () => {
+		showToast({ type: "success", message: "First" });
+		for (const message of ["Second", "Third", "Fourth"]) {
+			showToast({ type: "error", message, duration: 0 });
+		}
+
+		expect(get(toasts).map((toast) => toast.message)).toEqual([
+			"Second",
+			"Third",
+			"Fourth",
+		]);
+		expect(vi.getTimerCount()).toBe(0);
+	});
+
 	it("auto-dismisses an entry after the default duration", () => {
 		showToast({ type: "error", message: "Couldn't copy to clipboard" });
 		expect(get(toasts)).toHaveLength(1);
