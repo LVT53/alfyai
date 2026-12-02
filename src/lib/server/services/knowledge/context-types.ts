@@ -20,7 +20,15 @@ import type {
 
 export type ContextPromptTokensSource = "provider" | "estimated";
 
+export type ContextRoomPart = {
+	id: "you" | "alfy" | "docs" | "files" | "memory";
+	/** Fraction of the measured prompt attributed to this part. */
+	share: number;
+};
+
 export interface ConversationContextStatus {
+	parts?: ContextRoomPart[] | null;
+	summedMessageCount?: number;
 	conversationId: string;
 	userId: string;
 	// Pre-request packet estimate (user-message packet only); drives the

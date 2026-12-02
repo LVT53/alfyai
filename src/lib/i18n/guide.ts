@@ -72,6 +72,9 @@ const guideDict = {
 		"guide.entry.atlasResearch.name": "Atlas research",
 		"guide.entry.atlasResearch.line":
 			"A deep report with sources; a bell tells you when it is ready.",
+		"guide.entry.roomUsed.name": "Room used",
+		"guide.entry.roomUsed.line":
+			"Open the ring to see what fills the chat and its estimated cost. When it is almost full, you can carry a summary into a new chat.",
 		"guide.entry.steerAReply.name": "Steer a reply",
 		"guide.entry.steerAReply.line":
 			"Edit a message, regenerate a reply, branch the chat, or add a follow-up. Use /clear to clear a draft and its attachments. Undo brings them back.",
@@ -259,6 +262,9 @@ const guideDict = {
 		"guide.entry.atlasResearch.name": "Atlas-kutatás",
 		"guide.entry.atlasResearch.line":
 			"Mélyreható jelentés forrásokkal; csengő jelzi, ha elkészült.",
+		"guide.entry.roomUsed.name": "Felhasznált hely",
+		"guide.entry.roomUsed.line":
+			"A gyűrű megmutatja, mi tölti ki a beszélgetés helyét, és mennyi a becsült költsége. Ha majdnem tele van, az összefoglalót átviheted egy új beszélgetésbe.",
 		"guide.entry.steerAReply.name": "Irányítsd a választ",
 		"guide.entry.steerAReply.line":
 			"Szerkessz egy üzenetet, készíts új választ, ágaztasd el a beszélgetést, vagy adj hozzá egy következő üzenetet. A /clear törli a piszkozatot a csatolmányokkal együtt. A Visszavonás visszahozza őket.",

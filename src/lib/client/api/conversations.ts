@@ -815,3 +815,15 @@ export async function fetchMessageUsage(
 		"Failed to load message usage",
 	);
 }
+
+export function carryOverChat(conversationId: string, modelId: string) {
+	return requestJson<{ conversation: Conversation }>(
+		`/api/conversations/${encodeURIComponent(conversationId)}/carry-over`,
+		{
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({ modelId }),
+		},
+		"Could not carry the chat over.",
+	);
+}

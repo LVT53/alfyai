@@ -1,328 +1,97 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/svelte";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, within } from "@testing-library/svelte";
+import type { ComponentProps } from "svelte";
+import { describe, expect, it, vi } from "vitest";
 import type { ConversationContextStatus } from "$lib/server/services/knowledge/context-types";
 import ContextUsageRing from "./ContextUsageRing.svelte";
 
-vi.mock("$lib/i18n", () => ({
-	t: {
-		subscribe: vi.fn((cb: (v: (key: string) => string) => void) => {
-			const fn = (key: string) => key;
-			cb(fn);
-			return vi.fn();
-		}),
-	},
-}));
+const status: ConversationContextStatus = {
+	conversationId: "chat",
+	userId: "person",
+	estimatedTokens: 64,
+	promptTokens: 64,
+	promptTokensSource: "provider",
+	maxContextTokens: 100,
+	thresholdTokens: 90,
+	targetTokens: 80,
+	compactionApplied: false,
+	compactionMode: "none",
+	routingStage: "deterministic",
+	routingConfidence: 0,
+	verificationStatus: "skipped",
+	layersUsed: [],
+	workingSetCount: 0,
+	workingSetArtifactIds: [],
+	workingSetApplied: false,
+	taskStateApplied: false,
+	promptArtifactCount: 0,
+	recentTurnCount: 0,
+	summary: null,
+	updatedAt: 0,
+};
 
-function renderRing(props: Record<string, unknown> = {}) {
-	return render(ContextUsageRing, {
-		props: {
-			contextStatus: null,
-			attachedArtifacts: [],
-			...props,
-		},
-	});
+async function openRoom(props: ComponentProps<typeof ContextUsageRing>) {
+	render(ContextUsageRing, { props });
+	await fireEvent.click(screen.getByTestId("context-usage-ring"));
+	return within(screen.getByTestId("context-usage-popover"));
 }
 
-describe("ContextUsageRing cost display", () => {
-	beforeEach(() => {
-		vi.clearAllMocks();
-	});
-
-	it("renders cost row when totalCostUsd and totalTokens are provided", () => {
-		renderRing({ totalCostUsd: 0.42, totalTokens: 12400 });
-
-		expect(screen.getByText(/\$0\.42/)).toBeTruthy();
-		expect(screen.getByText(/12[,.]?4K/)).toBeTruthy();
-	});
-
-	it("does not render cost section when totalCostUsd is 0", () => {
-		renderRing({ totalCostUsd: 0, totalTokens: 0 });
-
-		expect(screen.queryByText(/\$/)).toBeNull();
-	});
-
-	it("omits the unused focus section and task control buttons", () => {
-		renderRing({});
-
-		expect(screen.queryByText("contextUsageRing.focus")).toBeNull();
-		expect(screen.queryByText("Prepare launch brief")).toBeNull();
-		expect(screen.queryByText("contextUsageRing.unlockTask")).toBeNull();
-		expect(screen.queryByText("contextUsageRing.startNewTask")).toBeNull();
-		expect(screen.queryByText("contextUsageRing.manageEvidence")).toBeNull();
-	});
-
-	it("removes across chats section even when continuity exists", () => {
-		renderRing({
-			taskState: {
-				continuity: {
-					name: "Test Project",
-					summary: "A test",
-					status: "active",
-					linkedTaskCount: 3,
-				},
-			},
-			totalCostUsd: 0.42,
-			totalTokens: 12400,
-		});
-
-		expect(screen.queryByText(/across chats/i)).toBeNull();
-	});
-
-	it("removes compaction and routing stat rows from context section", () => {
-		renderRing({
-			contextStatus: {
-				estimatedTokens: 5000,
-				promptTokens: 5000,
-				promptTokensSource: "estimated",
-				maxContextTokens: 262144,
-				targetTokens: 235929,
-				thresholdTokens: 209715,
-				compactionMode: "none",
-				routingStage: "deterministic",
-				routingConfidence: 100,
-				verificationStatus: "skipped",
-				layersUsed: [],
-				recentTurnCount: 5,
-				workingSetCount: 3,
-				workingSetArtifactIds: [],
-				workingSetApplied: true,
-				taskStateApplied: true,
-				promptArtifactCount: 1,
-				summary: null,
-				updatedAt: Date.now(),
-			},
-			contextDebug: {
-				routingStage: "deterministic",
-				routingConfidence: 100,
-				verificationStatus: "skipped",
-				selectedEvidence: [],
-			},
-			totalCostUsd: 0.42,
-			totalTokens: 12400,
-		});
-
-		expect(screen.queryByText(/pressure threshold/i)).toBeNull();
-		expect(screen.queryByText(/routing/i)).toBeNull();
-		expect(screen.queryByText(/verification/i)).toBeNull();
-	});
-
-	it("formats sub-dollar cost with 4 decimal places", () => {
-		renderRing({ totalCostUsd: 0.0042, totalTokens: 500 });
-
-		expect(screen.getByText(/\$0\.0042/)).toBeTruthy();
-	});
-
-	it("formats multi-dollar cost with 2 decimal places", () => {
-		renderRing({ totalCostUsd: 2.36, totalTokens: 96400 });
-
-		expect(screen.getByText(/\$2\.36/)).toBeTruthy();
-	});
-
-	it("formats millions of tokens as M", () => {
-		renderRing({ totalCostUsd: 1, totalTokens: 1_240_000 });
-
-		expect(screen.getByText(/1\.2M/)).toBeTruthy();
-	});
-});
-
-describe("ContextUsageRing humanized popover", () => {
-	function contextStatusAtRatio(ratio: number): ConversationContextStatus {
-		// The ring's ratio is promptTokens / maxContextTokens (the model's real
-		// context window); estimatedTokens / targetTokens only feed compaction.
-		const maxContextTokens = 200000;
-		return {
-			conversationId: "conversation-1",
-			userId: "user-1",
-			estimatedTokens: 1000,
-			promptTokens: Math.round(maxContextTokens * ratio),
-			promptTokensSource: "provider",
-			maxContextTokens,
-			thresholdTokens: 160000,
-			targetTokens: 180000,
-			compactionApplied: false,
-			compactionMode: "none",
-			routingStage: "deterministic",
-			routingConfidence: 100,
-			verificationStatus: "skipped",
-			layersUsed: [],
-			workingSetCount: 0,
-			workingSetArtifactIds: [],
-			workingSetApplied: false,
-			taskStateApplied: false,
-			promptArtifactCount: 0,
-			recentTurnCount: 8,
-			summary: null,
-			updatedAt: Date.now(),
-		};
-	}
-
-	it("shows the Conversation cost label alongside the conversation total", () => {
-		renderRing({
-			contextStatus: contextStatusAtRatio(0.1),
-			totalCostUsd: 0.184,
-			totalTokens: 12400,
-		});
-
-		expect(screen.getByText("contextUsageRing.conversationCost")).toBeTruthy();
-		expect(screen.getByText(/\$0\.184/)).toBeTruthy();
-	});
-
-	it("shows the Context room bar with N% used and no plenty-left subtext", () => {
-		renderRing({
-			contextStatus: contextStatusAtRatio(0.1),
-		});
-
-		expect(screen.getByText("contextUsageRing.contextRoom")).toBeTruthy();
-		// usageFormat renders the percent (10% at 0.1 ratio, rounded).
-		expect(screen.getByText("contextUsageRing.usageFormat")).toBeTruthy();
-		// The context-room bar element exists.
-		expect(document.querySelector(".popover-context-room")).toBeTruthy();
-	});
-
-	it("shows the near-trigger heads-up note when ratio >= 0.75", () => {
-		renderRing({
-			contextStatus: contextStatusAtRatio(0.8),
-		});
-
-		expect(screen.getByText("contextUsageRing.nearTriggerNote")).toBeTruthy();
-		// The bar should take the near-trigger (amber) accent.
-		const bar = document.querySelector(".popover-context-room");
-		expect(bar?.classList.contains("popover-context-room--near")).toBe(true);
-	});
-
-	it("does not show the near-trigger note well below the threshold", () => {
-		renderRing({
-			contextStatus: contextStatusAtRatio(0.4),
-		});
-
-		expect(screen.queryByText("contextUsageRing.nearTriggerNote")).toBeNull();
-	});
-
-	it("does not show the near-trigger note once compacted", () => {
-		const status = contextStatusAtRatio(0.8);
-		status.compactionMode = "llm_fallback";
-		renderRing({
+describe("Room used card", () => {
+	it("shows an older row's percentage and estimated cost without a fabricated breakdown", async () => {
+		const card = await openRoom({
 			contextStatus: status,
+			totalCostUsd: 2.55,
+			lastTurnCostUsd: 0.18,
 		});
-
-		expect(screen.queryByText("contextUsageRing.nearTriggerNote")).toBeNull();
-	});
-});
-
-describe("ContextUsageRing last-turn cost line", () => {
-	function contextStatusAtRatio(ratio: number): ConversationContextStatus {
-		const maxContextTokens = 200000;
-		return {
-			conversationId: "conversation-1",
-			userId: "user-1",
-			estimatedTokens: 1000,
-			promptTokens: Math.round(maxContextTokens * ratio),
-			promptTokensSource: "provider",
-			maxContextTokens,
-			thresholdTokens: 160000,
-			targetTokens: 180000,
-			compactionApplied: false,
-			compactionMode: "none",
-			routingStage: "deterministic",
-			routingConfidence: 100,
-			verificationStatus: "skipped",
-			layersUsed: [],
-			workingSetCount: 0,
-			workingSetArtifactIds: [],
-			workingSetApplied: false,
-			taskStateApplied: false,
-			promptArtifactCount: 0,
-			recentTurnCount: 8,
-			summary: null,
-			updatedAt: Date.now(),
-		};
-	}
-
-	it("renders BOTH the conversation-cost hero and the last-turn line when both > 0", () => {
-		renderRing({
-			contextStatus: contextStatusAtRatio(0.1),
-			totalCostUsd: 0.184,
-			totalTokens: 12400,
-			lastTurnCostUsd: 0.0042,
-		});
-
-		// Hero conversation total.
-		expect(screen.getByText("contextUsageRing.conversationCost")).toBeTruthy();
-		expect(screen.getByText(/\$0\.184/)).toBeTruthy();
-		// Secondary last-turn line.
-		expect(screen.getByText("contextUsageRing.lastTurn")).toBeTruthy();
-		expect(screen.getByText(/\$0\.0042/)).toBeTruthy();
+		expect(card.getByRole("heading", { name: /64%/ })).toBeVisible();
+		expect(
+			card.getByText(/So far about .2.55 · last reply about .0.18/),
+		).toBeVisible();
+		expect(card.queryByRole("list")).toBeNull();
 	});
 
-	it("does NOT render the last-turn line when lastTurnCostUsd is 0", () => {
-		renderRing({
-			contextStatus: contextStatusAtRatio(0.1),
-			totalCostUsd: 0.184,
-			totalTokens: 12400,
+	it("shows free local replies and unavailable accounting distinctly", async () => {
+		const card = await openRoom({
+			contextStatus: status,
+			totalCostUsd: null,
 			lastTurnCostUsd: 0,
+			localReply: true,
 		});
-
-		// Conversation total still present.
-		expect(screen.getByText("contextUsageRing.conversationCost")).toBeTruthy();
-		// Last-turn line must be absent (no $0.00, no label).
-		expect(screen.queryByText("contextUsageRing.lastTurn")).toBeNull();
-		expect(screen.queryByText(/\$0\.0000/)).toBeNull();
+		expect(card.getByText(/last reply Free/)).toBeVisible();
 	});
-});
 
-describe("ContextUsageRing humanized stat labels", () => {
-	function contextStatusAtRatio(ratio: number): ConversationContextStatus {
-		const maxContextTokens = 200000;
-		return {
-			conversationId: "conversation-1",
-			userId: "user-1",
-			estimatedTokens: 1000,
-			promptTokens: Math.round(maxContextTokens * ratio),
-			promptTokensSource: "provider",
-			maxContextTokens,
-			thresholdTokens: 160000,
-			targetTokens: 180000,
-			compactionApplied: false,
-			compactionMode: "none",
-			routingStage: "deterministic",
-			routingConfidence: 100,
-			verificationStatus: "skipped",
-			layersUsed: [],
-			workingSetCount: 0,
-			workingSetArtifactIds: [],
-			workingSetApplied: false,
-			taskStateApplied: false,
-			promptArtifactCount: 0,
-			recentTurnCount: 8,
-			summary: null,
-			updatedAt: Date.now(),
-		};
-	}
-
-	it("uses the humanized label for the recent-turns stat row", () => {
-		renderRing({
-			contextStatus: contextStatusAtRatio(0.4),
+	it("shows unavailable cost and labels a prompt size estimate", async () => {
+		const card = await openRoom({
+			contextStatus: { ...status, promptTokensSource: "estimated" },
 		});
-
-		expect(screen.getByText("contextUsageRing.whatAlfyRemembers")).toBeTruthy();
+		expect(card.getByText("Estimated room used")).toBeVisible();
+		expect(
+			card.getByText("So far Unavailable · last reply Unavailable"),
+		).toBeVisible();
 	});
-});
 
-it("distinguishes unavailable accounting from a known zero cost", async () => {
-	const view = renderRing({ totalCostUsd: null, totalTokens: 100 });
-	expect(
-		screen.getByText(/contextUsageRing.accountingUnavailable/),
-	).toBeTruthy();
-	expect(screen.queryByText(/\$0\.0000/)).toBeNull();
-	await view.rerender({
-		contextStatus: null,
-		attachedArtifacts: [],
-		totalCostUsd: 0,
-		totalTokens: 100,
-	});
-	expect(screen.getByText(/\$0\.0000/)).toBeTruthy();
-	expect(
-		screen.queryByText(/contextUsageRing.accountingUnavailable/),
-	).toBeNull();
+	it.each([92, 100])(
+		"offers a new chat at %s percent and reveals the saved summary",
+		async (promptTokens) => {
+			const onStartNewChat = vi.fn(async () => {});
+			const card = await openRoom({
+				contextStatus: {
+					...status,
+					promptTokens,
+					parts: [{ id: "you", share: 1 }],
+				},
+				summedMessageCount: 6,
+				summary: "The earlier decision.",
+				onStartNewChat,
+			});
+			expect(card.getByRole("list")).toHaveTextContent("Your messages");
+			expect(card.getByRole("status")).toHaveTextContent("Almost full");
+			await fireEvent.click(card.getByRole("button", { name: "See summary" }));
+			expect(card.getByText("The earlier decision.")).toBeVisible();
+			await fireEvent.click(
+				card.getByRole("button", { name: "Start a new chat" }),
+			);
+			expect(onStartNewChat).toHaveBeenCalledOnce();
+		},
+	);
 });

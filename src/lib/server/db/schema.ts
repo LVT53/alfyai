@@ -979,6 +979,12 @@ export const conversationContextStatus = sqliteTable(
 		promptTokensSource: text("prompt_tokens_source")
 			.notNull()
 			.default("estimated"),
+		roomParts: text("room_parts", { mode: "json" }).$type<
+			Pick<
+				import("$lib/server/services/knowledge/context-types").ConversationContextStatus,
+				"parts" | "summedMessageCount"
+			>
+		>(),
 		maxContextTokens: integer("max_context_tokens").notNull().default(262144),
 		thresholdTokens: integer("threshold_tokens").notNull().default(209715),
 		// 0.9 x 262144 — matches DEFAULT_TARGET_CONSTRUCTED_CONTEXT_RATIO.

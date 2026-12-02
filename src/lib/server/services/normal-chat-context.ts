@@ -29,6 +29,7 @@ import {
 	fitContextLimitsToRequest,
 	type RequestRoom,
 } from "./chat-turn/context-budget";
+import { measureContextRoomParts } from "./chat-turn/context-room-parts";
 import {
 	buildConstructedContext,
 	type ConstructedContextReuseData,
@@ -2358,7 +2359,18 @@ export async function prepareOutboundChatContext(
 		turnPictureImages: turnImages.pictureImages,
 		turnPictures: state.turnPictures ?? emptyTurnPictureIndex(),
 		systemPrompt: requirePreparationValue(state.systemPrompt, "systemPrompt"),
-		contextStatus: state.contextStatus,
+		contextStatus: state.contextStatus
+			? {
+					...state.contextStatus,
+					parts: measureContextRoomParts({
+						message: params.message,
+						packet: state.inputValue,
+						history: state.historyMessages ?? [],
+						sections: state.contextTraceSections,
+						imageTokens: sumTurnImageTokens(turnImages.pictureImages),
+					}),
+				}
+			: undefined,
 		taskState: state.taskState,
 		contextDebug: state.contextDebug,
 		contextTraceSections: state.contextTraceSections,

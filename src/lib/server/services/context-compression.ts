@@ -111,6 +111,7 @@ export type RunContextCompressionInput = {
 	controlMessageSender: ContextCompressionControlSender;
 	sourceMessages: ContextCompressionSourceMessage[];
 	priorSnapshot?: ContextCompressionSnapshot | null;
+	persist?: boolean;
 	sourceRanges?: ContextCompressionSourceRange[];
 	sourceTokenEstimate?: number;
 	targetTokenEstimate?: number;
@@ -405,32 +406,32 @@ function mapSnapshotRow(
 
 export async function createContextCompressionSnapshot(
 	input: CreateContextCompressionSnapshotInput,
+	persist = true,
 ): Promise<ContextCompressionSnapshot> {
 	const now = new Date();
-	const row = db
-		.insert(contextCompressionSnapshots)
-		.values({
-			id: randomUUID(),
-			conversationId: input.conversationId,
-			userId: input.userId,
-			trigger: input.trigger,
-			status: input.status ?? "running",
-			modelId: input.modelId,
-			sourceStartMessageId: input.sourceStartMessageId,
-			sourceEndMessageId: input.sourceEndMessageId,
-			sourceStartMessageSequence: input.sourceStartMessageSequence,
-			sourceEndMessageSequence: input.sourceEndMessageSequence,
-			snapshotJson: JSON.stringify(input.snapshot ?? {}),
-			sourceCoverageJson: JSON.stringify(input.sourceCoverage ?? {}),
-			sourceRefsJson: JSON.stringify(input.sourceRefs ?? []),
-			estimatedTokens: input.estimatedTokens ?? 0,
-			sourceTokenEstimate: input.sourceTokenEstimate ?? 0,
-			failureReason: input.failureReason ?? null,
-			createdAt: now,
-			updatedAt: now,
-		})
-		.returning()
-		.get();
+	const values = {
+		id: randomUUID(),
+		conversationId: input.conversationId,
+		userId: input.userId,
+		trigger: input.trigger,
+		status: input.status ?? "running",
+		modelId: input.modelId,
+		sourceStartMessageId: input.sourceStartMessageId,
+		sourceEndMessageId: input.sourceEndMessageId,
+		sourceStartMessageSequence: input.sourceStartMessageSequence,
+		sourceEndMessageSequence: input.sourceEndMessageSequence,
+		snapshotJson: JSON.stringify(input.snapshot ?? {}),
+		sourceCoverageJson: JSON.stringify(input.sourceCoverage ?? {}),
+		sourceRefsJson: JSON.stringify(input.sourceRefs ?? []),
+		estimatedTokens: input.estimatedTokens ?? 0,
+		sourceTokenEstimate: input.sourceTokenEstimate ?? 0,
+		failureReason: input.failureReason ?? null,
+		createdAt: now,
+		updatedAt: now,
+	};
+	const row = persist
+		? db.insert(contextCompressionSnapshots).values(values).returning().get()
+		: values;
 
 	return mapSnapshotRow(row);
 }
@@ -572,6 +573,7 @@ function formatSnapshotRefs(
 
 export function formatContextCompressionSnapshotForPrompt(
 	snapshot: ContextCompressionSnapshot,
+	includeSourceDetails = true,
 ): string {
 	const parts = [
 		readSnapshotString(snapshot.snapshot, "goal")
@@ -596,14 +598,16 @@ export function formatContextCompressionSnapshotForPrompt(
 			"Open Questions",
 			readSnapshotStringList(snapshot.snapshot, "openQuestions"),
 		),
-		formatSnapshotRefs(snapshot.snapshot),
-		[
-			`Source Coverage: messages #${snapshot.sourceStartMessageSequence} through #${snapshot.sourceEndMessageSequence}`,
-			`Snapshot Created: ${snapshot.createdAt.toISOString()}`,
-		].join("\n"),
+		includeSourceDetails ? formatSnapshotRefs(snapshot.snapshot) : null,
+		includeSourceDetails
+			? [
+					`Source Coverage: messages #${snapshot.sourceStartMessageSequence} through #${snapshot.sourceEndMessageSequence}`,
+					`Snapshot Created: ${snapshot.createdAt.toISOString()}`,
+				].join("\n")
+			: null,
 	].filter((part): part is string => Boolean(part?.trim()));
 
-	if (parts.length > 1) {
+	if (parts.length > (includeSourceDetails ? 1 : 0)) {
 		return parts.join("\n\n");
 	}
 
@@ -1202,30 +1206,42 @@ export async function runContextCompression(
 	const firstCoveredMessageSequence =
 		input.priorSnapshot?.sourceStartMessageSequence ??
 		firstMessage.messageSequence;
-	const running = await createContextCompressionSnapshot({
-		conversationId: input.conversationId,
-		userId: input.userId,
-		trigger: input.trigger,
-		modelId: input.selectedModelId,
-		sourceStartMessageId: firstCoveredMessageId,
-		sourceEndMessageId: lastMessage.id,
-		sourceStartMessageSequence: firstCoveredMessageSequence,
-		sourceEndMessageSequence: lastMessage.messageSequence,
-		sourceCoverage: {
-			messageIds: coveredMessageIds,
-			ranges: sourceRanges,
+	const running = await createContextCompressionSnapshot(
+		{
+			conversationId: input.conversationId,
+			userId: input.userId,
+			trigger: input.trigger,
+			modelId: input.selectedModelId,
+			sourceStartMessageId: firstCoveredMessageId,
+			sourceEndMessageId: lastMessage.id,
+			sourceStartMessageSequence: firstCoveredMessageSequence,
+			sourceEndMessageSequence: lastMessage.messageSequence,
+			sourceCoverage: {
+				messageIds: coveredMessageIds,
+				ranges: sourceRanges,
+			},
+			sourceRefs: sourceRanges.map((range) => ({
+				kind: "message_range",
+				...range,
+			})),
+			sourceTokenEstimate:
+				input.sourceTokenEstimate ??
+				sourceTextEstimate({
+					messages: sourceMessages,
+					priorSnapshot: input.priorSnapshot,
+				}),
 		},
-		sourceRefs: sourceRanges.map((range) => ({
-			kind: "message_range",
-			...range,
-		})),
-		sourceTokenEstimate:
-			input.sourceTokenEstimate ??
-			sourceTextEstimate({
-				messages: sourceMessages,
-				priorSnapshot: input.priorSnapshot,
-			}),
-	});
+		input.persist,
+	);
+
+	const updateStatus = (update: UpdateContextCompressionSnapshotStatusInput) =>
+		input.persist === false
+			? {
+					...running,
+					...update,
+					updatedAt: new Date(),
+				}
+			: updateContextCompressionSnapshotStatus(update);
 
 	let rejectionReason: string | null = null;
 	for (
@@ -1279,7 +1295,7 @@ export async function runContextCompression(
 			},
 		};
 
-		const updated = await updateContextCompressionSnapshotStatus({
+		const updated = await updateStatus({
 			id: running.id,
 			status: "valid",
 			snapshot,
@@ -1301,7 +1317,7 @@ export async function runContextCompression(
 		throw new Error("Context compression snapshot disappeared before update.");
 	}
 
-	const failed = await updateContextCompressionSnapshotStatus({
+	const failed = await updateStatus({
 		id: running.id,
 		status: "failed",
 		failureReason:

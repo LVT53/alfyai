@@ -92,12 +92,12 @@ describe("the guide page", () => {
 		expect(sections.map((section) => section.id)).toEqual(
 			GUIDE_SECTION_IDS.map((id) => `guide-section-${id}`),
 		);
-		expect(screen.getAllByTestId("guide-row")).toHaveLength(37);
+		expect(screen.getAllByTestId("guide-row")).toHaveLength(38);
 		expect(
 			sections.map(
 				(section) => within(section).getAllByTestId("guide-row").length,
 			),
-		).toEqual([9, 7, 6, 4, 5, 6]);
+		).toEqual([10, 7, 6, 4, 5, 6]);
 		for (const entry of GUIDE_ENTRIES) {
 			expect(rowOf(entry.id).closest("section")?.id).toBe(
 				`guide-section-${entry.section}`,
@@ -236,9 +236,9 @@ describe("NEW", () => {
 	it("is gone after the thirty days, and nothing else ever wore it", () => {
 		// Past all the windows: "Alfy asks first" (2026-11-05), Videos
 		// (2026-11-15), Listen to a reply and Voices that read to you
-		// (2026-11-17), Send with Enter (2026-11-18) and Memory (2026-11-24, NEW
-		// up to but not including 2026-12-24).
-		vi.setSystemTime(new Date("2026-12-24T00:00:00Z"));
+		// (2026-11-17), Send with Enter (2026-11-18), Memory (2026-11-24)
+		// and Room used (2026-12-02).
+		vi.setSystemTime(new Date("2027-01-02T00:00:00Z"));
 		render(GuidePage);
 
 		expect(screen.queryByText("NEW")).not.toBeInTheDocument();
@@ -310,18 +310,18 @@ describe("a row's buttons", () => {
 		).not.toBeInTheDocument();
 	});
 
-	it("has ten Try its, twenty-two Show mes and five rows with neither", () => {
+	it("has ten Try its, twenty-three Show mes and five rows with neither", () => {
 		render(GuidePage);
 
 		const kinds = GUIDE_ENTRIES.map((entry) => entry.action.kind);
 		expect(kinds.filter((kind) => kind === "tryIt")).toHaveLength(10);
-		expect(kinds.filter((kind) => kind === "showMe")).toHaveLength(22);
+		expect(kinds.filter((kind) => kind === "showMe")).toHaveLength(23);
 		expect(kinds.filter((kind) => kind === "none")).toHaveLength(5);
 		expect(screen.getAllByRole("button", { name: /^Try it: / })).toHaveLength(
 			10,
 		);
 		expect(screen.getAllByRole("button", { name: /^Show me: / })).toHaveLength(
-			22,
+			23,
 		);
 	});
 });

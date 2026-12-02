@@ -50,7 +50,6 @@ function renderComposerPanel(props: Record<string, unknown> = {}) {
 			conversationId: "conv-1",
 			contextStatus: null,
 			attachedArtifacts: [],
-			contextDebug: null,
 			draftText: "",
 			draftAttachments: [],
 			draftVersion: 0,

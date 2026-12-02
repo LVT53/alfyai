@@ -1,9 +1,6 @@
 <script lang="ts">
 import MessageInput from "./MessageInput.svelte";
-import type {
-	ContextDebugState,
-	ConversationContextStatus,
-} from "$lib/server/services/knowledge/context-types";
+import type { ConversationContextStatus } from "$lib/server/services/knowledge/context-types";
 import type { LinkedContextSource } from "$lib/server/services/linked-context-sources";
 
 let {
@@ -16,7 +13,6 @@ let {
 	conversationId = null,
 	attachmentsEnabled = false,
 	contextStatus = null,
-	contextDebug = null,
 	ensureConversation = null,
 	onSend = () => {},
 	onQueue = () => {},
@@ -34,7 +30,6 @@ let {
 	conversationId?: string | null;
 	attachmentsEnabled?: boolean;
 	contextStatus?: ConversationContextStatus | null;
-	contextDebug?: ContextDebugState | null;
 	ensureConversation?: (() => Promise<string>) | null;
 	onSend?: (message: string) => void;
 	onQueue?: (message: string) => void;
@@ -78,7 +73,6 @@ function handleDraftChange(payload: {
 	{attachmentsEnabled}
 	{ensureConversation}
 	{contextStatus}
-	{contextDebug}
 	onSend={handleSend}
 	onQueue={handleQueue}
 	{onEditQueuedMessage}

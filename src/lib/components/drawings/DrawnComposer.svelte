@@ -1,13 +1,5 @@
 <script lang="ts">
-import {
-	ChevronDown,
-	Circle,
-	Cpu,
-	Paperclip,
-	Plug,
-	Plus,
-	Send,
-} from "@lucide/svelte";
+import { ChevronDown, Cpu, Paperclip, Plug, Plus, Send } from "@lucide/svelte";
 import { t } from "$lib/i18n";
 import DrawnBar from "./DrawnBar.svelte";
 import { isLit } from "./drawing-spot";
@@ -15,10 +7,12 @@ import { isLit } from "./drawing-spot";
 let {
 	lit = null,
 	attachSpot,
+	roomSpot,
 	menuOpen = false,
 }: {
 	lit?: string | null;
 	attachSpot?: string;
+	roomSpot?: string;
 	menuOpen?: boolean;
 } = $props();
 </script>
@@ -44,7 +38,7 @@ let {
 			<span class="drawn-ic"><Plug size="100%" aria-hidden="true" /></span>
 			{$t('chat.connectionsPill')}
 		</span>
-		<span class="ring drawn-ic"><Circle size="100%" aria-hidden="true" /></span>
+		<span class="ring" data-drawing-spot={roomSpot} class:drawing-spot-lit={isLit(roomSpot, lit)}><span class="ring-arc"></span></span>
 	</div>
 </div>
 
@@ -102,7 +96,17 @@ let {
 
 	.ring {
 		margin-inline-start: auto;
-		color: var(--accent);
+		display: grid;
+		place-items: center;
+		inline-size: calc(var(--u) * 16);
+		block-size: calc(var(--u) * 16);
+	}
+	.ring-arc {
+		inline-size: calc(var(--u) * 9);
+		block-size: calc(var(--u) * 9);
+		border-radius: 50%;
+		background: conic-gradient(var(--accent-text) 64%, var(--border-subtle) 0);
+		mask: radial-gradient(transparent 48%, black 53%);
 	}
 
 	@container (max-width: 220px) {

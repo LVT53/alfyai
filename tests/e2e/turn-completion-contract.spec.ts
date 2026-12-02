@@ -522,9 +522,7 @@ test.describe("turn completion contract", () => {
 		await page.getByTestId("context-usage-ring").click();
 		const costPopover = page.getByTestId("context-usage-popover");
 		await expect(costPopover).toBeVisible();
-		await expect(costPopover.locator(".popover-cost-secondary")).toHaveText(
-			"$0.0880",
-		);
+		await expect(costPopover).toContainText("last reply about $0.09");
 		expect(requests()).toHaveLength(2);
 	});
 

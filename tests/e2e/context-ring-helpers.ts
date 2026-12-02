@@ -8,6 +8,7 @@ import { expect } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { db } from "../../src/lib/server/db";
 import {
+	contextCompressionSnapshots,
 	conversationContextStatus,
 	conversations,
 	messages,
@@ -18,12 +19,18 @@ import {
 /**
  * Returns the e2e admin's id: the conversation is theirs, and a spec that adds to
  * it needs it. Without `usage` the conversation has its context numbers and no
- * cost: the popup has no cost section above the context bar then.
+ * cost: the card shows unavailable accounting.
  */
 export async function seedConversationWithContext(
 	id: string,
 	title: string,
-	options: { usage?: boolean } = {},
+	options: {
+		usage?: boolean;
+		percent?: number;
+		legacy?: boolean;
+		summary?: string;
+		projectId?: string;
+	} = {},
 ): Promise<string> {
 	const [admin] = await db
 		.select()
@@ -40,9 +47,11 @@ export async function seedConversationWithContext(
 	await db.delete(conversations).where(eq(conversations.id, id));
 
 	const now = new Date();
+	const percent = options.percent ?? 64;
 	await db.insert(conversations).values({
 		id,
 		userId: admin.id,
+		projectId: options.projectId,
 		title,
 		createdAt: now,
 		updatedAt: now,
@@ -65,22 +74,59 @@ export async function seedConversationWithContext(
 			createdAt: now,
 		},
 	]);
-	// Layers are what the popup's chip row renders, and the usage row is what
-	// gives it its cost hero.
+	// Persist the same inputs that power the live card.
 	await db.insert(conversationContextStatus).values({
 		conversationId: id,
 		userId: admin.id,
 		estimatedTokens: 51200,
-		promptTokens: 51200,
+		promptTokens: percent * 1000,
 		promptTokensSource: "provider",
-		maxContextTokens: 262144,
+		maxContextTokens: 100000,
 		thresholdTokens: 209715,
 		targetTokens: 157286,
 		compactionMode: "none",
 		recentTurnCount: 12,
-		layersUsedJson: JSON.stringify(["session", "documents", "working_set"]),
+		roomParts: options.legacy
+			? null
+			: {
+					parts: [
+						{ id: "you", share: 0.3 },
+						{ id: "alfy", share: 0.2 },
+						{ id: "docs", share: 0.2 },
+						{ id: "files", share: 0.2 },
+						{ id: "memory", share: 0.1 },
+					],
+				},
 		updatedAt: now,
 	});
+	if (options.summary) {
+		const messageIds = [`${id}-msg-1`, `${id}-msg-2`];
+		await db.insert(contextCompressionSnapshots).values({
+			id: `${id}-compaction`,
+			conversationId: id,
+			userId: admin.id,
+			trigger: "automatic",
+			status: "valid",
+			modelId: "model1",
+			sourceStartMessageId: messageIds[0],
+			sourceEndMessageId: messageIds[1],
+			sourceStartMessageSequence: 1,
+			sourceEndMessageSequence: 2,
+			snapshotJson: JSON.stringify({
+				goal: options.summary,
+				currentState: "The board asked for an update.",
+				importantDecisions: [],
+				importantFacts: [],
+				openTasks: [],
+				openQuestions: [],
+				toolUseAndEvidenceRefs: [],
+				sourceCoverage: { messageIds },
+			}),
+			sourceCoverageJson: JSON.stringify({ messageIds }),
+			createdAt: now,
+			updatedAt: now,
+		});
+	}
 	if (options.usage === false) return admin.id;
 	await db.insert(usageEvents).values({
 		id: `${id}-usage-1`,
