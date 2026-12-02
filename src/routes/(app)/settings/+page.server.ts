@@ -91,14 +91,6 @@ export const load = async (event: Parameters<ServerLoad>[0]) => {
 				};
 
 	const availableModels = await getAvailableModelsWithProviders();
-	const modelNames: Record<string, string> = {
-		model1: runtime.model1.displayName,
-		model2: runtime.model2.displayName,
-	};
-	for (const m of availableModels) {
-		modelNames[m.id] = m.displayName;
-	}
-
 	return {
 		userSettings,
 		drivePilotEnabled: drivePilotEnabled(userRow.id),
@@ -107,7 +99,6 @@ export const load = async (event: Parameters<ServerLoad>[0]) => {
 			userRow.id,
 		),
 		twoStep,
-		modelNames,
 		availableModels,
 		composerCommandRegistryEnabled: runtime.composerCommandRegistryEnabled,
 		readAloudVoices,

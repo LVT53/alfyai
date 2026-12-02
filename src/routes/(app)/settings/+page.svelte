@@ -102,7 +102,7 @@ const initialPreferences = initialUserSettings.preferences;
 const isAdmin = initialUserSettings.role === "admin";
 // Spec §3.2's Account row. The server load owns the truth; a change from the
 // row updates this so the card does not wait for a reload.
-let twoStepStatus = $state<TwoStepStatus>(getData().twoStep);
+let twoStepStatus = $state<TwoStepStatus>(untrack(() => data.twoStep));
 let scrollRoot = $state<HTMLDivElement>();
 
 onNavigate(({ to }) => {
@@ -169,24 +169,8 @@ let items = $derived<SectionIndexItem[]>([
 			]
 		: []),
 ]);
-const modelNames = getData().modelNames ?? {
-	model1: "Model 1",
-	model2: "Model 2",
-};
-const availableModels = (getData().availableModels ?? [
-	{ id: "model1", displayName: modelNames.model1, isThirdParty: false },
-	{ id: "model2", displayName: modelNames.model2, isThirdParty: false },
-]) as Array<{
-	id: ModelId;
-	displayName: string;
-	iconUrl?: string | null;
-	isThirdParty?: boolean;
-}>;
-const modelIcons = Object.fromEntries(
-	availableModels.map((model) => [model.id, model.iconUrl ?? null]),
-) as Record<string, string | null>;
 const profileAvailableModels = $derived(
-	availableModels.filter((model) => model.isThirdParty !== false),
+	data.availableModels.filter((model) => model.isThirdParty !== false),
 );
 
 let savedName = $state(initialUserSettings.name ?? "");

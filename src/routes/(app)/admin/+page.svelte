@@ -96,7 +96,13 @@ function selectSystemPage(id: SystemPageId) {
 }
 
 let adminConfig = $state<Record<string, string>>(
-	untrack(() => ({ ...data.currentConfigValues })),
+	untrack(() =>
+		Object.fromEntries(
+			data.adminConfigKeys
+				.filter((key) => key in data.currentConfigValues)
+				.map((key) => [key, data.currentConfigValues[key]]),
+		),
+	),
 );
 let adminConfigSaved = $state<Record<string, string>>({});
 let adminSaving = $state(false);
@@ -130,7 +136,12 @@ let adminUsers = $state<
 	Array<{ id: string; email: string; name: string | null }>
 >([]);
 let excludedUserIds = $state<string[]>(
-	untrack(() => parseExcludedUsers(adminConfig.ANALYTICS_EXCLUDED_USER_IDS)),
+	untrack(() => {
+		const key = "ANALYTICS_EXCLUDED_USER_IDS";
+		return key in data.configOverrides
+			? parseExcludedUsers(data.currentConfigValues[key])
+			: [];
+	}),
 );
 const analyticsUsers = $derived.by(() => {
 	const activeIds = new Set(adminUsers.map((user) => user.id));

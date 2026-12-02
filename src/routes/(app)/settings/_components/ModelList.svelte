@@ -200,7 +200,7 @@ $effect(() => {
 								</span>
 							{/if}
 						</span>
-						<span class="sys-key">
+						<span class="setting-key">
 							{model.name} · {formatPricing(
 								model.inputUsdMicrosPer1m,
 								model.outputUsdMicrosPer1m,
