@@ -56,7 +56,7 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | P4. About and Privacy | done | f2db58a1c; merged 14752c1ff | Approved layout done: check 0/0, 158 focused units, build, 3 public-page and 11 sign-in browser tests. Current published text and date retained. R22 still separate. | New privacy wording awaits approval (R22). |
 | H1. Less to cloud models: no email, helpers at home | done | 1c9124d64 + 8b666f3f1; merged at 00a182011 | Post-merge passed in 6m53s: 31,026 unit tests passed (10 skipped), 102 browser tests passed, check 0/0, build clean, Fallow unchanged. Logs: /private/tmp/alfyai-ui-refresh-integration-h1/run-UxaOtL | — |
 | H2. Providers that keep no data | done | 3a3cf1e31, ed3e6e530, 24e4be441; merged a1734973b | 520 focused units, migration/build/check and 3 local browser cases. Generated-output replay corrected; 195 targeted tests incl actual marked/unmarked streaming wire requests passed, check 0/0. | — |
-| H3. Private processing on by default | building | — | Lane H, port 5100. | — |
+| H3. Private processing on by default | building | — | New-account defaults, words and locality checks continue. Automatic approval review rejected destructive column replacement and an additive migration that would override old off values. | Confirm whether to reset ambiguous existing off values or preserve them and default only new accounts to on. |
 | H4. Disconnecting revokes access | todo | — | Pending | — |
 | H5. OwnTracks: only your own devices | todo | — | Pending | — |
 | H6. What is deleted is gone, and the words are true | todo | — | Pending | — |
