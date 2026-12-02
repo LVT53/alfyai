@@ -900,17 +900,33 @@ test.describe("the Feature Guide: keyboard and theme", () => {
 		).toBeFocused();
 		await expect(lit("thinking").first()).toBeVisible();
 
-		// The next row takes the light; one light at a time.
+		const model = page.getByRole("button", { name: "Show me: Choose a model" });
+		await page.keyboard.press("Tab");
+		await expect(model).toBeFocused();
+		await expect(lit("model").first()).toBeVisible();
+		await expect(lit("thinking")).toHaveCount(0);
+
+		// The sources take the light next. Only the focused row lights up.
 		await page.keyboard.press("Tab");
 		await expect(
 			page.getByRole("button", { name: "Try it: Web and links" }),
 		).toBeFocused();
 		await expect(lit("sources").first()).toBeVisible();
+		await expect(lit("model")).toHaveCount(0);
 		await expect(lit("thinking")).toHaveCount(0);
 
-		// Shift+Tab gives it back.
+		// Reverse through the same intermediate row.
 		await page.keyboard.press("Shift+Tab");
+		await expect(model).toBeFocused();
+		await expect(lit("model").first()).toBeVisible();
+		await expect(lit("sources")).toHaveCount(0);
+
+		await page.keyboard.press("Shift+Tab");
+		await expect(
+			page.getByRole("button", { name: "Show me: Ask anything" }),
+		).toBeFocused();
 		await expect(lit("thinking").first()).toBeVisible();
+		await expect(lit("model")).toHaveCount(0);
 		await expect(lit("sources")).toHaveCount(0);
 
 		// Focus leaves the section's rows: nothing stays lit.
