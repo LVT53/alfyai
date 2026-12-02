@@ -360,7 +360,7 @@ async function setUiLanguage(page: Page, language: "en" | "hu") {
 async function readAloudCard(page: Page) {
 	await page.goto("/settings", { waitUntil: "domcontentloaded" });
 	await waitForHydration(page);
-	const card = page.locator("#settings-section-read-aloud");
+	const card = page.locator("#readaloud");
 	await expect(card.getByRole("combobox").first()).toBeEnabled({
 		timeout: 15_000,
 	});
@@ -511,7 +511,7 @@ test("the Read aloud card is in the server's page, so it never appears late and 
 }) => {
 	const response = await page.request.get("/settings");
 	expect(response.ok()).toBe(true);
-	expect(await response.text()).toContain('id="settings-section-read-aloud"');
+	expect(await response.text()).toContain('id="readaloud"');
 });
 
 test("Settings brings the saved voices with the page: the card draws them at once and does not grow", async ({
@@ -529,7 +529,7 @@ test("Settings brings the saved voices with the page: the card draws them at onc
 	try {
 		await page.goto("/settings", { waitUntil: "domcontentloaded" });
 		await waitForHydration(page);
-		const card = page.locator("#settings-section-read-aloud");
+		const card = page.locator("#readaloud");
 		// Its voice is there while any request for the voices is still held.
 		await expect(card.getByRole("list").getByText("Test Voice")).toBeVisible({
 			timeout: 15_000,
@@ -586,7 +586,7 @@ test("the card keeps its size while its voices load, and the voice labels sit le
 	try {
 		await page.goto("/settings", { waitUntil: "domcontentloaded" });
 		await waitForHydration(page);
-		const card = page.locator("#settings-section-read-aloud");
+		const card = page.locator("#readaloud");
 		await expect(card).toBeVisible({ timeout: 15_000 });
 		await card.scrollIntoViewIfNeeded();
 		const english = card.getByRole("combobox", { name: "English voice" });

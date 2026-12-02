@@ -1,6 +1,6 @@
 <script lang="ts">
 /**
- * One row of a Settings card (`.settings-row`): the label, a line or two of
+ * One row of a Settings card (`.setting`): the label, a line or two of
  * what it means as grey lines, and the control. The control sits at the right
  * of the label, or under it (`stacked`), as the real row lays it out when a
  * phone gives it a line of its own. As in the real row, its box reaches a

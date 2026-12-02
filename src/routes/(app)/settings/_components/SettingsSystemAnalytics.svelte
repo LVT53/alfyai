@@ -874,7 +874,7 @@ async function toggleExcludedUser(userId: string) {
 {#if analyticsLoading && !analyticsData}
 	<div class="flex items-center justify-center py-16 text-text-muted">{$t('analytics.loadingAnalytics')}</div>
 {:else if displayError}
-	<div class="settings-card">
+	<div data-kit class="card">
 		<p class="text-danger text-sm">{displayError}</p>
 		<button class="btn-secondary mt-3" onclick={retry}>{$t('analytics.retry')}</button>
 	</div>
@@ -993,7 +993,7 @@ async function toggleExcludedUser(userId: string) {
 			{/if}
 			{#if overviewActiveModelRows.length > 0}
 				<div class="hr"></div>
-				<p class="settings-label mb-2">
+				<p class="field-label mb-2">
 					{$t('analytics.usageByModelPeriod', {
 						period: selectedSystemMonth
 							? formatMonthShort(selectedSystemMonth)
@@ -1218,7 +1218,7 @@ async function toggleExcludedUser(userId: string) {
 				</StatGrid>
 				{#if (parallel.monthly ?? []).length > 0}
 					<div class="mt-5">
-						<p class="settings-label mb-3">{$t('analytics.parallelUsage')}</p>
+						<p class="field-label mb-3">{$t('analytics.parallelUsage')}</p>
 						<AnalyticsChart type="bar" data={parallelChartData} height="220px" />
 					</div>
 				{/if}
@@ -1312,7 +1312,7 @@ async function toggleExcludedUser(userId: string) {
 	{/if}
 	</AnalyticsChassis>
 {:else}
-	<div class="settings-card py-8 text-center text-sm text-text-muted">{$t('analytics.noData')}</div>
+	<div data-kit class="card py-8 text-center text-sm text-text-muted">{$t('analytics.noData')}</div>
 {/if}
 
 <style>

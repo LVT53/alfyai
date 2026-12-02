@@ -114,7 +114,7 @@ async function submit(event: SubmitEvent) {
 
 {#snippet address(id: string, label: string, value: string)}
 	<div>
-		<label for={id} class="settings-label">{label}</label>
+		<label for={id} class="field-label">{label}</label>
 		<div class="address">
 			<input {id} class="input" readonly {value} onclick={(event) => event.currentTarget.select()} />
 			<button type="button" class="btn-secondary" aria-label={`${$t("connections.wizard.bosch.copy")} ${label}`} onclick={() => copyAddress(id)}>
@@ -152,7 +152,7 @@ async function submit(event: SubmitEvent) {
 				{#if copyFailed}<p role="status">{$t("connections.wizard.bosch.copyFail")}</p>{/if}
 				<BoschSetupSteps/>
 				<div>
-					<label for="bosch-client-id" class="settings-label">{$t("connections.wizard.bosch.clientId")}</label>
+					<label for="bosch-client-id" class="field-label">{$t("connections.wizard.bosch.clientId")}</label>
 					<input id="bosch-client-id" class="input" required bind:value={clientId} autocomplete="off" spellcheck={false}/>
 				</div>
 				<label class="check"><input class="checkbox" type="checkbox" bind:checked={confidential}/>{$t("connections.wizard.bosch.confidential")}</label>

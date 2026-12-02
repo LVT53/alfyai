@@ -77,7 +77,7 @@ function blurbFor(provider: ConnectionProvider): string {
 	</button>
 {/snippet}
 
-<section class="settings-card add-card" data-testid="connections-add">
+<section data-kit class="card add-card" data-testid="connections-add">
 	<p class="add-title">{$t('connections.addConnection.title')}</p>
 	<div class="provider-grid" data-testid="connections-add-products">
 		{#each groups.product as provider (provider)}

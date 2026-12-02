@@ -168,13 +168,13 @@ test.describe(() => {
 
 			await shoot(
 				page,
-				page.locator(".settings-row-link"),
+				page.locator("#assistant .link"),
 				"01-settings-row",
 				theme,
 			);
 			await shoot(
 				page,
-				page.locator(".profile-jump-chip"),
+				page.locator(".section-index-current"),
 				"02-profile-chip",
 				theme,
 			);

@@ -72,10 +72,10 @@ describe("SettingsDataImport", () => {
 			props: { projects: [] },
 		});
 
-		const section = container.querySelector("section.settings-card");
+		const section = container.querySelector("section.card");
 		expect(section).toBeInTheDocument();
 
-		const title = section?.querySelector("h2.settings-section-title");
+		const title = section?.querySelector("h2.card-title");
 		expect(title).toBeInTheDocument();
 	});
 });

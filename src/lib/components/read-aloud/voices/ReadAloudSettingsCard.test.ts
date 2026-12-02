@@ -188,7 +188,7 @@ describe("ReadAloudSettingsCard", () => {
 		const { container } = render(ReadAloudSettingsCard, {
 			props: { preview: fakePreview() },
 		});
-		expect(container.querySelector("#settings-section-read-aloud")).toBeNull();
+		expect(container.querySelector("#readaloud")).toBeNull();
 		expect(fetchReadAloudVoices).not.toHaveBeenCalled();
 	});
 
@@ -369,9 +369,7 @@ describe("ReadAloudSettingsCard", () => {
 		const { container } = render(ReadAloudSettingsCard, {
 			props: { preview: fakePreview(), initial: settings() },
 		});
-		expect(
-			container.querySelector("#settings-section-read-aloud"),
-		).toBeTruthy();
+		expect(container.querySelector("#readaloud")).toBeTruthy();
 		expect(fetchReadAloudVoices).not.toHaveBeenCalled();
 	});
 
@@ -497,7 +495,7 @@ describe("ReadAloudSettingsCard and the guide's Show me", () => {
 		const group = screen.getByTestId("read-aloud-voice-rows");
 		// The two pickers, and not the Default speed under them, are what rings; the
 		// request was taken, and the group's own class is still on it.
-		expect(group).toHaveClass("settings-row-group", "spotlight-ring");
+		expect(group).toHaveClass("setting-group", "spotlight-ring");
 		expect(get(spotlightRequest)).toBeNull();
 		expect(within(group).getByRole("combobox", { name: "English voice" })).toBe(
 			select("English voice"),

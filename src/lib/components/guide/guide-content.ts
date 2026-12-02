@@ -335,12 +335,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
 		added: BEFORE_THE_GUIDE,
 	},
 	{
-		// The person's own Send with Enter switch, the last row of the
-		// Preferences card. Show me rings its row. The row lights no part of its
-		// section's drawing: the Your account drawing shows only that card's
-		// Appearance and Interface language rows, and the switch sits below the
-		// time zone. The keys box at the end of the page shows the keys the
-		// switch gives (GuideShortcuts.svelte).
+		// Preferences shows this keyboard setting on computers.
 		id: "sendWithEnter",
 		section: "account",
 		drawingSpot: null,

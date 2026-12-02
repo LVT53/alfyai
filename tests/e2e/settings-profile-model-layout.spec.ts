@@ -122,7 +122,7 @@ test("profile Default model is one select that fits, however many models exist",
 			const metrics = await select.evaluate((element) => {
 				const html = document.documentElement;
 				const rect = element.getBoundingClientRect();
-				const row = element.closest(".settings-row") as HTMLElement;
+				const row = element.closest(".setting") as HTMLElement;
 				const rowRect = row.getBoundingClientRect();
 				return {
 					optionCount: (element as HTMLSelectElement).options.length,

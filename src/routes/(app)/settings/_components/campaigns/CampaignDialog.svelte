@@ -78,7 +78,7 @@ function confirm() {
 >
 	<div class="dialog-stack">
 		<div>
-			<label class="settings-label" for="campaign-dialog-name">{$t('admin.campaigns.name')}</label>
+			<label class="field-label" for="campaign-dialog-name">{$t('admin.campaigns.name')}</label>
 			<input
 				id="campaign-dialog-name"
 				class="input"
@@ -88,7 +88,7 @@ function confirm() {
 		</div>
 
 		<div>
-			<p class="settings-label">{$t('admin.campaigns.type')}</p>
+			<p class="field-label">{$t('admin.campaigns.type')}</p>
 			{#if isFixedType}
 				<div class="pill-row">
 					<span class="pref-pill pref-pill-active type-fixed" data-testid="campaign-dialog-type">
@@ -118,7 +118,7 @@ function confirm() {
 
 		{#if needsRelease}
 			<div>
-				<label class="settings-label" for="campaign-dialog-release">
+				<label class="field-label" for="campaign-dialog-release">
 					{$t('admin.campaigns.releaseVersion')}
 				</label>
 				<input

@@ -166,7 +166,7 @@ async function openModelForm(
 ): Promise<Locator> {
 	await page.goto("/settings", { waitUntil: "domcontentloaded" });
 	await waitForHydration(page);
-	await page.getByRole("tab", { name: "Administration" }).click();
+	await page.getByRole("link", { name: "Administration" }).click();
 	await expect(page.getByTestId("admin-system-screen")).toBeVisible();
 	await page.getByTestId("system-nav-models").click();
 	await page.getByTestId(`provider-models-${model.providerId}`).click();

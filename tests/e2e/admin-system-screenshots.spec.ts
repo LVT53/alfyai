@@ -63,7 +63,7 @@ test.describe(() => {
 		await signIn(page);
 		await page.goto("/settings");
 		await page.waitForLoadState("networkidle");
-		await page.getByRole("tab", { name: "Administration" }).click();
+		await page.getByRole("link", { name: "Administration" }).click();
 		await expect(page.getByTestId("admin-system-screen")).toBeVisible();
 
 		for (const theme of ["light", "dark"] as const) {

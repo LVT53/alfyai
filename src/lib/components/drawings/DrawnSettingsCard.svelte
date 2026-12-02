@@ -1,6 +1,6 @@
 <script lang="ts">
 /**
- * A Settings card (`.settings-card`): a bordered surface with its title, and
+ * A Settings card (`.card`): a bordered surface with its title, and
  * the rows under it. A drawing may show only the rows it is about, so the title
  * is optional.
  */

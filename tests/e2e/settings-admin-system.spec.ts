@@ -5,6 +5,7 @@ import {
 	AI_SMOKE_MODEL_ID,
 } from "../fixtures/ai/openai-compatible-scenarios";
 import { createOpenAICompatibleProviderHarness } from "../mocks/ai-provider/openai-compatible-provider";
+import { waitForHydration } from "./helpers";
 
 // Smoke coverage for the redesigned admin System screen: every page in the
 // navigator opens and shows the card that belongs to it, the save bar reports
@@ -43,20 +44,10 @@ const PAGES = [
 	{ id: "advanced", card: "system-page-advanced" },
 ] as const;
 
-async function openSystemScreen(page: Page, language: "en" | "hu" = "en") {
-	await page.goto("/settings");
-	await page.waitForLoadState("networkidle");
-	// The tab switch only takes once the page is hydrated.
-	await expect(async () => {
-		await page
-			.getByRole("tab", {
-				name: language === "hu" ? "Adminisztráció" : "Administration",
-			})
-			.click();
-		await expect(page.getByTestId("admin-system-screen")).toBeVisible({
-			timeout: 2000,
-		});
-	}).toPass({ timeout: 20000 });
+async function openSystemScreen(page: Page) {
+	await page.goto("/admin");
+	await waitForHydration(page);
+	await expect(page.getByTestId("admin-system-screen")).toBeVisible();
 }
 
 test.describe("Admin System screen", () => {
@@ -499,14 +490,14 @@ test("monthly picture searches, load reports and shared costs reach the admin in
 				.prepare("UPDATE users SET ui_language=? WHERE id=?")
 				.run(language, admin.id);
 			const hu = language === "hu";
-			await openSystemScreen(page, language);
+			await openSystemScreen(page);
 			await page
 				.getByRole("button", {
 					name: hu ? "Rendszerstatisztika" : "System analytics",
 				})
 				.click();
 			const heading = page.getByRole("heading", {
-				name: hu ? "Beállítások" : "Settings",
+				name: hu ? "Adminisztráció" : "Administration",
 				exact: true,
 			});
 			const headingLeft = await heading.evaluate(

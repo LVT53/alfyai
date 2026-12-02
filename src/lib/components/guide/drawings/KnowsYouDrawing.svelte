@@ -1,7 +1,7 @@
 <script lang="ts">
 /**
  * The Memory page's subject index (scope, Add, the Overview row, search,
- * subjects and the Earlier row) sits beside Settings > Profile.
+ * subjects and the Earlier row) sits beside Preferences and Assistant.
  * The Memory spot lights the Knowledge list and the settings switch. The other
  * spots follow the model, style, instructions, Pictures and videos, and Skills rows.
  */
@@ -36,6 +36,12 @@ let { lit = null }: { lit?: string | null } = $props();
 					<DrawnSelect />
 				</DrawnSettingsRow>
 			</DrawnSpot>
+			<DrawnSpot spot="memory" {lit} bleed={4}>
+				<DrawnSettingsRow label="profileTab.learnFromChats" divider>
+					<DrawnSwitch />
+					<span class="state">{$t('profileTab.memoryOn')}</span>
+				</DrawnSettingsRow>
+			</DrawnSpot>
 		</DrawnSettingsCard>
 		<DrawnSettingsCard>
 			<DrawnSpot spot="instructions" {lit} bleed={4}>
@@ -44,12 +50,6 @@ let { lit = null }: { lit?: string | null } = $props();
 						<span class="preview"><DrawnBar width="54%" tone="soft" /></span>
 						<DrawnButton word="profileTab.personalInstructionsEdit" icon={Pencil} />
 					</div>
-				</DrawnSettingsRow>
-			</DrawnSpot>
-			<DrawnSpot spot="memory" {lit} bleed={4}>
-				<DrawnSettingsRow label="settings_memory" divider>
-					<DrawnSwitch />
-					<span class="state">{$t('profileTab.memoryOn')}</span>
 				</DrawnSettingsRow>
 			</DrawnSpot>
 			<DrawnSpot spot="pictures" {lit} bleed={4}>

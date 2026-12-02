@@ -11,7 +11,7 @@ const TINY_PNG = Buffer.from(
 async function openAdminPane(page: Page, pane: "Users" | "Campaigns") {
 	await page.goto("/settings");
 	await page.waitForLoadState("networkidle");
-	await page.getByRole("tab", { name: "Administration" }).click();
+	await page.getByRole("link", { name: "Administration" }).click();
 	await page.getByRole("button", { name: pane, exact: true }).click();
 }
 

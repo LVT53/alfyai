@@ -154,7 +154,7 @@ describe("the guide's drawings", () => {
 			"settings_conversationStyle",
 			"profileTab.personalInstructions",
 			"profileTab.personalInstructionsEdit",
-			"settings_memory",
+			"profileTab.learnFromChats",
 			"profileTab.memoryOn",
 			"profileTab.picturesAndVideos",
 			"profileTab.picturesAndVideosOn",
@@ -171,7 +171,6 @@ describe("the guide's drawings", () => {
 			"knowledge.documents.filter.image",
 			"knowledge.documents.filter.video",
 			"knowledge.documents.filter.uploaded",
-			"settingsProfile",
 			"settingsConnections",
 			"connections.addConnection.title",
 			"composerTools.attachFile",
@@ -190,6 +189,8 @@ describe("the guide's drawings", () => {
 			"home.runningNow",
 		],
 		account: [
+			"settings_sectionAccount",
+			"settings_sectionPreferences",
 			"profileTab.twoStepTitle",
 			"profileTab.twoStepTurnOn",
 			"settings_sectionYourActivity",
@@ -266,8 +267,8 @@ describe("the guide's drawings", () => {
 		expect(speaker).toBeGreaterThan(copy);
 	});
 
-	// Settings > Profile's Assistant behaviour card, as `SettingsProfileTab`
-	// draws it: Personal instructions, the Memory switch, the Pictures and
+	// The Assistant section, as `SettingsProfileTab`
+	// draws it: Personal instructions, Pictures and
 	// videos switch, Skills. The Knows-you drawing draws that slice in that order.
 	it("draws the Assistant card's rows in the order Settings draws them", () => {
 		const { container } = render(SectionDrawing, {
@@ -281,7 +282,7 @@ describe("the guide's drawings", () => {
 			[
 				...(card?.querySelectorAll<HTMLElement>("[data-drawing-spot]") ?? []),
 			].map((n) => n.dataset.drawingSpot),
-		).toEqual(["instructions", "memory", "pictures", "skills"]);
+		).toEqual(["instructions", "pictures", "skills"]);
 
 		const tab = readFileSync(
 			join(
@@ -305,7 +306,6 @@ describe("the guide's drawings", () => {
 		};
 		const order = [
 			at("$t('profileTab.personalInstructions')"),
-			at("$t('settings_memory')"),
 			at("$t('profileTab.picturesAndVideos')"),
 			at("$t('settings_skillsManagerSummaryLabel')"),
 		];
