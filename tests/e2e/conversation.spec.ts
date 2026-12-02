@@ -525,8 +525,10 @@ test.describe("Conversation CRUD operations", () => {
 			.getByRole("button", { name: "Conversation options" })
 			.dispatchEvent("click");
 
-		const conversationMenu = page.locator(".conversation-menu").first();
-		const projectMenu = page.locator(".project-menu").first();
+		const conversationMenu = page.getByRole("menu", {
+			name: "Conversation options",
+		});
+		const projectMenu = page.getByRole("menu", { name: "Project options" });
 
 		await expect(conversationMenu).toBeVisible();
 		await expect(projectMenu).not.toBeVisible();

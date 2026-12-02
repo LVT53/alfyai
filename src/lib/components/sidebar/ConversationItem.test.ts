@@ -62,56 +62,6 @@ describe("ConversationItem Component", () => {
 		vi.restoreAllMocks();
 	});
 
-	function parseFixedMenuTop(element: HTMLElement): number {
-		const match = /top:\s*([\d.]+)px/.exec(element.getAttribute("style") ?? "");
-		if (!match) throw new Error("Expected menu style to include a fixed top.");
-		return Number(match[1]);
-	}
-
-	function stubViewportAndTriggerRect() {
-		const originalWidth = Object.getOwnPropertyDescriptor(window, "innerWidth");
-		const originalHeight = Object.getOwnPropertyDescriptor(
-			window,
-			"innerHeight",
-		);
-		Object.defineProperty(window, "innerWidth", {
-			configurable: true,
-			value: 320,
-		});
-		Object.defineProperty(window, "innerHeight", {
-			configurable: true,
-			value: 220,
-		});
-		const originalGetBoundingClientRect =
-			HTMLElement.prototype.getBoundingClientRect;
-		const rectSpy = vi
-			.spyOn(HTMLElement.prototype, "getBoundingClientRect")
-			.mockImplementation(function getBoundingClientRect(this: HTMLElement) {
-				if (this.getAttribute("aria-label") === "Conversation options") {
-					return {
-						x: 260,
-						y: 174,
-						top: 174,
-						right: 304,
-						bottom: 202,
-						left: 276,
-						width: 28,
-						height: 28,
-						toJSON: () => ({}),
-					} as DOMRect;
-				}
-				return originalGetBoundingClientRect.call(this);
-			});
-
-		return () => {
-			rectSpy.mockRestore();
-			if (originalWidth)
-				Object.defineProperty(window, "innerWidth", originalWidth);
-			if (originalHeight)
-				Object.defineProperty(window, "innerHeight", originalHeight);
-		};
-	}
-
 	it("renders conversation title without timestamp metadata", () => {
 		render(ConversationItemWrapper, { conversation: mockConversation });
 		expect(screen.getByText("Test Conversation")).toBeInTheDocument();
@@ -477,60 +427,6 @@ describe("ConversationItem Component", () => {
 		expect(onTogglePin).toHaveBeenCalledWith({ id: "conv-1", pinned: true });
 	});
 
-	it("flips the overflow menu above bottom sidebar rows instead of clipping it", async () => {
-		const restoreViewport = stubViewportAndTriggerRect();
-		try {
-			render(ConversationItemWrapper, {
-				conversation: mockConversation,
-			});
-
-			await fireEvent.click(screen.getByLabelText("Conversation options"));
-
-			const menu = screen.getByRole("menu");
-			expect(parseFixedMenuTop(menu)).toBeLessThan(174);
-		} finally {
-			restoreViewport();
-		}
-	});
-
-	it("recalculates the overflow menu after the portal menu has a measured height", async () => {
-		const restoreViewport = stubViewportAndTriggerRect();
-		const originalOffsetHeight = Object.getOwnPropertyDescriptor(
-			HTMLElement.prototype,
-			"offsetHeight",
-		);
-		Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
-			configurable: true,
-			get() {
-				return this.getAttribute("role") === "menu" ? 190 : 0;
-			},
-		});
-		try {
-			render(ConversationItemWrapper, {
-				conversation: mockConversation,
-			});
-
-			await fireEvent.click(screen.getByLabelText("Conversation options"));
-
-			const menu = screen.getByRole("menu");
-			await waitFor(() => {
-				expect(parseFixedMenuTop(menu)).toBeLessThanOrEqual(18);
-			});
-		} finally {
-			restoreViewport();
-			if (originalOffsetHeight) {
-				Object.defineProperty(
-					HTMLElement.prototype,
-					"offsetHeight",
-					originalOffsetHeight,
-				);
-			} else {
-				delete (HTMLElement.prototype as unknown as Record<string, unknown>)
-					.offsetHeight;
-			}
-		}
-	});
-
 	it("opens the same menu on right-click without selecting the conversation", async () => {
 		const onSelect = vi.fn();
 		const onTogglePin = vi.fn();
@@ -681,33 +577,23 @@ describe("ConversationItem Component", () => {
 				name: /Move to project/,
 			});
 			moveToProject.focus();
-			const matches = Element.prototype.matches;
-			const keyboard = vi
-				.spyOn(Element.prototype, "matches")
-				.mockImplementation(function (this: Element, selector: string) {
-					return selector === ":focus-visible"
-						? true
-						: matches.call(this, selector);
-				});
-			try {
-				await fireEvent.click(moveToProject);
+			await fireEvent.keyDown(moveToProject, { key: "ArrowRight" });
+			const alpha = screen.getByRole("menuitemradio", { name: "Alpha" });
+			await waitFor(() => expect(alpha).toHaveFocus());
 
-				await waitFor(() =>
-					expect(screen.getByRole("button", { name: "Alpha" })).toHaveFocus(),
-				);
+			await fireEvent.keyDown(alpha, { key: "Escape" });
+			await waitFor(() =>
+				expect(
+					screen.queryByRole("menu", { name: "Move to project" }),
+				).not.toBeInTheDocument(),
+			);
+			expect(moveToProject).toHaveFocus();
 
-				// Escape closes the submenu and the menu it came from, and the
-				// focus lands back on the trigger the menu belongs to.
-				await fireEvent.keyDown(screen.getByRole("button", { name: "Alpha" }), {
-					key: "Escape",
-				});
-				await waitFor(() =>
-					expect(screen.queryByRole("menu")).not.toBeInTheDocument(),
-				);
-				expect(trigger).toHaveFocus();
-			} finally {
-				keyboard.mockRestore();
-			}
+			await fireEvent.keyDown(moveToProject, { key: "Escape" });
+			await waitFor(() =>
+				expect(screen.queryByRole("menu")).not.toBeInTheDocument(),
+			);
+			expect(trigger).toHaveFocus();
 		});
 
 		it("moves between the items with ArrowDown and ArrowUp, wrapping at the ends", async () => {
@@ -1186,7 +1072,9 @@ describe("ConversationItem Component", () => {
 					range: false,
 				});
 				expect(onSelect).not.toHaveBeenCalled();
-				expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+				await waitFor(() =>
+					expect(screen.queryByRole("menu")).not.toBeInTheDocument(),
+				);
 			});
 
 			// What the browser answers for `:focus-visible` on the item that was pressed:
@@ -1256,7 +1144,9 @@ describe("ConversationItem Component", () => {
 					await fireEvent.click(select);
 
 					await new Promise((resolve) => setTimeout(resolve, 0));
-					expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+					await waitFor(() =>
+						expect(screen.queryByRole("menu")).not.toBeInTheDocument(),
+					);
 					expect(
 						focusSpy.mock.contexts.filter(
 							(element) =>
@@ -1453,7 +1343,9 @@ describe("ConversationItem Component", () => {
 					screen.getByTestId("conversation-item"),
 					{ clientX: 48, clientY: 72 },
 				);
-				expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+				await waitFor(() =>
+					expect(screen.queryByRole("menu")).not.toBeInTheDocument(),
+				);
 				// Nothing of the row's is in the way of the browser's own menu.
 				expect(notCancelled).toBe(true);
 			});

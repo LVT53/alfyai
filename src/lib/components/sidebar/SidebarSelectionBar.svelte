@@ -1,5 +1,4 @@
 <script lang="ts">
-import { onMount, tick } from "svelte";
 import {
 	Folder,
 	FolderInput,
@@ -11,14 +10,8 @@ import {
 } from "@lucide/svelte";
 import type { Project } from "$lib/server/services/projects";
 import { t } from "$lib/i18n";
-import {
-	portal,
-	setMenuBaseBackground,
-	setupMenuSync,
-	updateMenuPosition,
-} from "$lib/utils/popup-menu";
+import Menu from "../ui/Menu.svelte";
 import { isKeyboardFocused } from "$lib/utils/focus-visible";
-import "./conversation-menu.css";
 
 // The bar of a sidebar selection: what is selected, and what to do with it.
 // An event emitter, like the rows: `ConversationList` owns the selection and
@@ -49,24 +42,14 @@ let {
 	onDelete?: () => void;
 } = $props();
 
-// 28px boxes (the app's 44px touch size takes over below 768px through
-// `.btn-icon-bare`), shrink-proof so the count is what gives way in a narrow
-// sidebar, and dimmed while a bulk action runs.
+// Keep the toolbar compact enough for the count in a 240px sidebar and
+// let the kit's touch target grow the buttons on a coarse pointer.
 const buttonClass =
-	"btn-icon-bare flex min-h-[28px] min-w-[28px] shrink-0 cursor-pointer items-center justify-center rounded-md text-icon-muted transition-colors duration-150 enabled:hover:bg-surface-page enabled:hover:text-icon-primary enabled:hover:opacity-100 focus-visible:bg-surface-page focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40";
-
-// Wide enough for the longest Hungarian option ("Eltávolítás a projektből")
-// on one line.
-const MOVE_MENU_WIDTH = 200;
-const MOVE_MENU_GAP = 6;
+	"btn-icon-bare [--icon-btn:max(28px,var(--hit))] flex shrink-0 cursor-pointer items-center justify-center rounded-md text-icon-muted transition-colors duration-150 enabled:hover:bg-surface-page enabled:hover:text-icon-primary enabled:hover:opacity-100 focus-visible:bg-surface-page focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40";
 
 let toolbarRef = $state<HTMLDivElement | undefined>(undefined);
 let moveOpen = $state(false);
 let moveButtonRef = $state<HTMLButtonElement | undefined>(undefined);
-let moveMenuRef = $state<HTMLDivElement | undefined>(undefined);
-let moveMenuStyle = $state("");
-let moveMenuBackground = $state("var(--surface-elevated)");
-
 const canMove = $derived(projects.length > 0 || canRemoveFromProject);
 const pinLabel = $derived(
 	pinAction === "unpin"
@@ -116,59 +99,10 @@ $effect(() => {
 	if (!canMove || busy) moveOpen = false;
 });
 
-// Above the Move button, never below: the bar sits at the bottom of the
-// sidebar. A short list hugs the button; a long one grows upwards and scrolls
-// inside the room that is there.
-function updateMoveMenuPosition() {
-	moveMenuBackground = setMenuBaseBackground() || "var(--surface-elevated)";
-	updateMenuPosition(
-		moveButtonRef ?? null,
-		(style) => {
-			moveMenuStyle = style;
-		},
-		MOVE_MENU_WIDTH,
-		MOVE_MENU_GAP,
-		"above",
-	);
-}
-
-function moveMenuItems(): HTMLElement[] {
-	return moveMenuRef
-		? Array.from(moveMenuRef.querySelectorAll<HTMLElement>('[role="menuitem"]'))
-		: [];
-}
-
-async function toggleMoveMenu() {
-	if (moveOpen) {
-		moveOpen = false;
-		return;
-	}
-	updateMoveMenuPosition();
-	moveOpen = true;
-	// The menu is drawn into <body>, after the rest of the page: keyboard focus
-	// has to be moved into it to be able to reach it.
-	await tick();
-	moveMenuItems()[0]?.focus();
-}
-
-function closeMoveMenu({ restoreFocus = false } = {}) {
-	moveOpen = false;
-	if (restoreFocus) moveButtonRef?.focus();
-}
-
 function chooseProject(projectId: string | null) {
-	closeMoveMenu({ restoreFocus: true });
-	onMove?.({ projectId });
-}
-
-// In the capture phase, before the page's own listeners: a click that lands
-// anywhere else closes the menu, whether or not what it lands on stops the
-// click from going further.
-function handleOutsideClick(event: MouseEvent) {
-	if (!moveOpen) return;
-	const target = event.target as Node | null;
-	if (moveMenuRef?.contains(target) || moveButtonRef?.contains(target)) return;
+	moveButtonRef?.focus({ preventScroll: true });
 	moveOpen = false;
+	onMove?.({ projectId });
 }
 
 // Left and Right move to the next button that is on, wrapping at the ends; Home
@@ -196,42 +130,6 @@ function moveBetweenButtons(event: KeyboardEvent) {
 	buttons[next].focus();
 }
 
-// Also in the capture phase, so that an Escape that closes the menu does not
-// go on to end the selection: the list ends it on Escape through a listener of
-// its own, and it must not see this press.
-function handleKeydown(event: KeyboardEvent) {
-	if (!moveOpen) {
-		moveBetweenButtons(event);
-		return;
-	}
-	if (event.key === "Escape") {
-		event.preventDefault();
-		event.stopPropagation();
-		closeMoveMenu({ restoreFocus: true });
-		return;
-	}
-	if (event.key === "Tab") {
-		// Focus goes back to the button and Tab goes on from there; the menu is
-		// at the far end of the page, so leaving it by Tab would skip the bar.
-		closeMoveMenu({ restoreFocus: true });
-		return;
-	}
-	const items = moveMenuItems();
-	if (items.length === 0) return;
-	const current = items.indexOf(document.activeElement as HTMLElement);
-	let next: number;
-	if (event.key === "ArrowDown") next = (current + 1) % items.length;
-	else if (event.key === "ArrowUp")
-		next = current <= 0 ? items.length - 1 : current - 1;
-	else if (event.key === "Home") next = 0;
-	else if (event.key === "End") next = items.length - 1;
-	else return;
-	event.preventDefault();
-	items[next].focus();
-}
-
-onMount(() => setupMenuSync(() => moveOpen, updateMoveMenuPosition));
-
 /**
  * Whether the keyboard has the focus, on one of the bar's own buttons: the
  * button has it and the browser shows it as keyboard focus (`:focus-visible`;
@@ -252,10 +150,7 @@ export function holdsKeyboardFocus(): boolean {
 }
 </script>
 
-<svelte:window
-	onclickcapture={handleOutsideClick}
-	onkeydowncapture={handleKeydown}
-/>
+<svelte:window onkeydowncapture={moveBetweenButtons} />
 
 <div
 	bind:this={toolbarRef}
@@ -330,7 +225,7 @@ export function holdsKeyboardFocus(): boolean {
 			tabindex={tabIndexOf('move')}
 			disabled={switchedOff.move}
 			onfocus={() => (lastFocused = 'move')}
-			onclick={toggleMoveMenu}
+			onclick={() => (moveOpen = !moveOpen)}
 		>
 			<FolderInput size={16} strokeWidth={2} aria-hidden="true" />
 		</button>
@@ -351,46 +246,38 @@ export function holdsKeyboardFocus(): boolean {
 	</button>
 </div>
 
-{#if moveOpen}
-	<div
-		bind:this={moveMenuRef}
-		use:portal
-		role="menu"
-		aria-label={$t('sidebar.moveToProject')}
-		class="conversation-menu z-menu overflow-y-auto overscroll-contain rounded-lg border p-1"
-		style={`${moveMenuStyle} --conversation-menu-bg: ${moveMenuBackground};`}
-	>
+<Menu open={moveOpen} trigger={moveButtonRef} side="above" align="end"
+	label={$t("sidebar.moveToProject")} onClose={() => (moveOpen = false)}>
 		{#each projects as project (project.id)}
 			<button
 				type="button"
 				role="menuitem"
 				data-testid="selection-move-option"
 				data-project-id={project.id}
-				class="conversation-option flex min-h-[30px] max-md:min-h-[44px] w-full cursor-pointer items-center text-left font-sans text-[12px] text-text-primary transition-colors duration-150 focus-visible:outline-none"
+				class="menu-item"
 				onclick={() => chooseProject(project.id)}
 			>
-				<span class="conversation-option-icon">
+				<span class="menu-icon">
 					<Folder size={15} strokeWidth={2} aria-hidden="true" />
 				</span>
-				<span class="truncate">{project.name}</span>
+				<span class="menu-text" title={project.name}>{project.name}</span>
 			</button>
 		{/each}
 		{#if canRemoveFromProject}
 			{#if projects.length > 0}
-				<div class="mx-1 my-[3px] border-t border-border-subtle"></div>
+				<div class="menu-sep" role="separator"></div>
 			{/if}
 			<button
 				type="button"
 				role="menuitem"
 				data-testid="selection-remove-from-project"
-				class="conversation-option flex min-h-[30px] max-md:min-h-[44px] w-full cursor-pointer items-center text-left font-sans text-[12px] text-text-muted transition-colors duration-150 focus-visible:outline-none"
+				class="menu-item"
 				onclick={() => chooseProject(null)}
 			>
-				<span class="conversation-option-icon opacity-60">
+				<span class="menu-icon">
 					<X size={15} strokeWidth={2} aria-hidden="true" />
 				</span>
-				<span>{$t('sidebar.removeFromProject')}</span>
+				<span class="menu-text">{$t('sidebar.removeFromProject')}</span>
 			</button>
 		{/if}
-	</div>
-{/if}
+	</Menu>

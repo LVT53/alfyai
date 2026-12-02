@@ -1,5 +1,4 @@
 <script lang="ts">
-import { onMount } from "svelte";
 import {
 	ChevronRight,
 	EllipsisVertical,
@@ -11,11 +10,7 @@ import {
 } from "@lucide/svelte";
 import type { Project } from "$lib/server/services/projects";
 import { t } from "$lib/i18n";
-import {
-	portal,
-	setMenuBaseBackground,
-	setupMenuSync,
-} from "$lib/utils/popup-menu";
+import Menu from "../ui/Menu.svelte";
 import ConfirmDialog from "../ui/ConfirmDialog.svelte";
 
 let {
@@ -53,122 +48,39 @@ let {
 let isEditing = $state(false);
 let editName = $state("");
 let inputRef = $state<HTMLInputElement | undefined>(undefined);
-let menuRef = $state<HTMLDivElement | undefined>(undefined);
 let triggerRef = $state<HTMLButtonElement | undefined>(undefined);
 let showDeleteConfirm = $state(false);
-let menuPositionStyle = $state("");
-let menuBaseBackground = $state("var(--surface-elevated)");
-let menuAnchor = $state<
-	{ kind: "trigger" } | { kind: "pointer"; x: number; y: number }
->({
-	kind: "trigger",
-});
-const PROJECT_MENU_WIDTH = 164;
-const PROJECT_MENU_ESTIMATED_HEIGHT = 120;
-const MENU_VIEWPORT_PADDING = 12;
-const MENU_HORIZONTAL_OFFSET = 6;
+let point = $state<{ x: number; y: number } | null>(null);
+let focusLast = $state(false);
 
-function doUpdatePosition() {
-	menuBaseBackground = setMenuBaseBackground() || "var(--surface-elevated)";
-	if (menuAnchor.kind === "pointer") {
-		updateMenuPositionFromPoint(
-			menuAnchor.x,
-			menuAnchor.y,
-			PROJECT_MENU_WIDTH,
-			menuRef?.offsetHeight || PROJECT_MENU_ESTIMATED_HEIGHT,
-		);
-		return;
-	}
-	if (!triggerRef) return;
-	updateMenuPositionBesideTrigger(
-		triggerRef,
-		PROJECT_MENU_WIDTH,
-		menuRef?.offsetHeight || PROJECT_MENU_ESTIMATED_HEIGHT,
-	);
-}
-
-function updateMenuPositionBesideTrigger(
-	trigger: HTMLElement,
-	menuWidth: number,
-	menuHeight: number,
-) {
-	const rect = trigger.getBoundingClientRect();
-	let left = rect.right + MENU_HORIZONTAL_OFFSET;
-	if (left + menuWidth > window.innerWidth - MENU_VIEWPORT_PADDING) {
-		left = rect.left - menuWidth - MENU_HORIZONTAL_OFFSET;
-	}
-	left = clampMenuLeft(left, menuWidth);
-	const top = clampMenuTop(rect.top, menuHeight);
-	menuPositionStyle = `position: fixed; top: ${top}px; left: ${left}px; width: ${menuWidth}px;`;
-}
-
-function clampMenuLeft(left: number, menuWidth: number): number {
-	return Math.min(
-		window.innerWidth - menuWidth - MENU_VIEWPORT_PADDING,
-		Math.max(MENU_VIEWPORT_PADDING, left),
-	);
-}
-
-function clampMenuTop(top: number, menuHeight: number): number {
-	const maxTop = Math.max(
-		MENU_VIEWPORT_PADDING,
-		window.innerHeight - menuHeight - MENU_VIEWPORT_PADDING,
-	);
-	return Math.min(maxTop, Math.max(MENU_VIEWPORT_PADDING, top));
-}
-
-function updateMenuPositionFromPoint(
-	x: number,
-	y: number,
-	menuWidth: number,
-	menuHeight: number,
-) {
-	const left = clampMenuLeft(x, menuWidth);
-	const top = clampMenuTop(y, menuHeight);
-	menuPositionStyle = `position: fixed; top: ${top}px; left: ${left}px; width: ${menuWidth}px;`;
-}
-
-function scheduleMenuPositionUpdate() {
-	const updateAfterLayout = () => {
-		if (!menuOpen) return;
-		doUpdatePosition();
-	};
-	if (typeof requestAnimationFrame === "function") {
-		requestAnimationFrame(updateAfterLayout);
-		return;
-	}
-	setTimeout(updateAfterLayout, 0);
-}
-
-function toggleMenu(e: MouseEvent) {
-	e.stopPropagation();
-	menuAnchor = { kind: "trigger" };
-	if (!menuOpen) doUpdatePosition();
+function toggleMenu(event: Event) {
+	event.stopPropagation();
+	point = null;
+	focusLast = false;
 	onMenuToggle?.({ id: project.id, open: !menuOpen });
 }
 
-function openContextMenu(e: MouseEvent) {
-	if (isEditing) return;
-	e.preventDefault();
-	e.stopPropagation();
-	menuAnchor = { kind: "pointer", x: e.clientX, y: e.clientY };
-	doUpdatePosition();
+function handleTriggerKeydown(event: KeyboardEvent) {
+	if (event.key === "Enter" || event.key === " ") {
+		event.preventDefault();
+		toggleMenu(event);
+		return;
+	}
+	if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+	event.preventDefault();
+	event.stopPropagation();
+	point = null;
+	focusLast = event.key === "ArrowUp";
 	onMenuToggle?.({ id: project.id, open: true });
 }
 
-function handleOutsideClick(e: MouseEvent) {
-	const target = e.target as Node;
-	if (
-		menuOpen &&
-		menuRef &&
-		triggerRef &&
-		!menuRef.contains(target) &&
-		!triggerRef.contains(target)
-	) {
-		e.preventDefault();
-		e.stopPropagation();
-		onMenuClose?.({ id: project.id });
-	}
+function openContextMenu(event: MouseEvent) {
+	if (isEditing) return;
+	event.preventDefault();
+	event.stopPropagation();
+	focusLast = false;
+	point = { x: event.clientX, y: event.clientY };
+	onMenuToggle?.({ id: project.id, open: true });
 }
 
 function startRename(e: MouseEvent) {
@@ -207,6 +119,7 @@ function handleKeydown(e: KeyboardEvent) {
 
 function handleDelete(e: MouseEvent) {
 	e.stopPropagation();
+	triggerRef?.focus({ preventScroll: true });
 	onMenuClose?.({ id: project.id });
 	showDeleteConfirm = true;
 }
@@ -215,15 +128,6 @@ function confirmDelete() {
 	showDeleteConfirm = false;
 	onDelete?.({ id: project.id });
 }
-
-$effect(() => {
-	if (!menuOpen) return;
-	scheduleMenuPositionUpdate();
-});
-
-onMount(() => {
-	return setupMenuSync(() => menuOpen, doUpdatePosition);
-});
 
 function openProject(e: MouseEvent) {
 	// The row's click belongs to the folder's expand/collapse, so opening the
@@ -239,8 +143,6 @@ function startChatInProject(e: MouseEvent) {
 	onOpenProject?.({ id: project.id, focusComposer: true });
 }
 </script>
-
-<svelte:window onclick={handleOutsideClick} />
 
 <!-- Project folder row -->
 <div
@@ -318,9 +220,12 @@ function startChatInProject(e: MouseEvent) {
 			<!-- Context menu trigger -->
 			<button
 				bind:this={triggerRef}
-				class="project-row-action-button btn-icon-bare flex shrink-0 cursor-pointer items-center justify-center rounded-md text-icon-muted opacity-100 transition-colors duration-150 hover:bg-surface-page hover:text-icon-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent md:opacity-0 md:group-hover:opacity-100"
+				class="project-row-action-button btn-icon-bare flex shrink-0 cursor-pointer items-center justify-center rounded-md text-icon-muted opacity-100 transition-colors duration-150 hover:bg-surface-page hover:text-icon-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
 				class:md:opacity-100={menuOpen}
 				onclick={toggleMenu}
+				onkeydown={handleTriggerKeydown}
+				aria-haspopup="menu"
+				aria-expanded={menuOpen}
 				aria-label={$t('sidebar.projectOptions')}
 			>
 			<EllipsisVertical size={16} strokeWidth={2} aria-hidden="true" />
@@ -328,47 +233,42 @@ function startChatInProject(e: MouseEvent) {
 		</div>
 	</div>
 
-	{#if menuOpen}
-		<div
-			bind:this={menuRef}
-			use:portal
-			role="menu"
-			class="project-menu z-menu overflow-hidden rounded-lg border p-1"
-			style={`${menuPositionStyle} --project-menu-bg: ${menuBaseBackground};`}
-		>
+	<Menu open={menuOpen} trigger={triggerRef} {point} last={focusLast} side="right"
+			label={$t("sidebar.projectOptions")}
+			onClose={() => onMenuClose?.({ id: project.id })}>
 			<button
 				role="menuitem"
-				class="project-option flex min-h-[32px] max-md:min-h-[44px] w-full items-center text-left font-sans text-[12px] text-text-primary transition-colors duration-150 focus-visible:outline-none cursor-pointer"
+				class="menu-item"
 				aria-label={$t('sidebar.createChatInProject', { name: project.name })}
 				onclick={startChatInProject}
 			>
-				<span class="project-option-icon">
+				<span class="menu-icon">
 					<MessageSquarePlus size={15} strokeWidth={2.1} aria-hidden="true" />
 				</span>
-				<span>{$t('sidebar.newChatInProject')}</span>
+				<span class="menu-text">{$t('sidebar.newChatInProject')}</span>
 			</button>
 			<button
 				role="menuitem"
-				class="project-option flex min-h-[32px] max-md:min-h-[44px] w-full items-center text-left font-sans text-[12px] text-text-primary transition-colors duration-150 focus-visible:outline-none cursor-pointer"
+				class="menu-item"
 				onclick={startRename}
 			>
-			<span class="project-option-icon">
+			<span class="menu-icon">
 				<Pencil size={15} strokeWidth={2} aria-hidden="true" />
 			</span>
-				<span>{$t('sidebar.rename')}</span>
+				<span class="menu-text">{$t('sidebar.rename')}</span>
 			</button>
+			<div class="menu-sep" role="separator"></div>
 			<button
 				role="menuitem"
-				class="project-option project-option-danger flex min-h-[32px] max-md:min-h-[44px] w-full items-center text-left font-sans text-[12px] text-text-primary transition-colors duration-150 focus-visible:outline-none cursor-pointer"
+				class="menu-item menu-item--danger"
 				onclick={handleDelete}
 			>
-			<span class="project-option-icon project-option-icon-danger">
+			<span class="menu-icon">
 				<Trash2 size={15} strokeWidth={2} aria-hidden="true" />
 			</span>
-				<span>{$t('sidebar.delete')}</span>
+				<span class="menu-text">{$t('sidebar.delete')}</span>
 			</button>
-		</div>
-	{/if}
+	</Menu>
 </div>
 
 {#if showDeleteConfirm}
@@ -385,28 +285,24 @@ function startChatInProject(e: MouseEvent) {
 
 <style>
 	.project-row-actions {
-		height: 28px;
+		--project-action-size: max(28px, var(--hit));
+
+		height: var(--project-action-size);
 	}
 
-	/* A finger's size: the buttons are 44 px below md (app.css), and the row they
-	   sit in is as tall as they are, so no hit area spills onto the next row. */
+	/* The row and its buttons share the same size, so hit areas do not
+	   spill onto neighboring rows. */
 	@media (max-width: 767px) {
 		.project-row-actions {
-			height: 44px;
-		}
-
-		.project-row-action-button {
-			height: 44px;
-			width: 44px;
+			--project-action-size: 44px;
 		}
 	}
 
 	.project-row-action-button {
-		height: 28px;
-		min-height: 28px;
-		width: 28px;
-		min-width: 28px;
-		padding: 0;
+		--icon-btn: var(--project-action-size);
+
+		min-height: var(--project-action-size);
+		min-width: var(--project-action-size);
 	}
 
 	.project-row-drop-active,
@@ -420,69 +316,9 @@ function startChatInProject(e: MouseEvent) {
 		background: color-mix(in srgb, var(--accent) 18%, transparent 82%);
 	}
 
-	.project-inline-action:disabled,
-	.project-option:disabled {
+	.project-inline-action:disabled {
 		cursor: wait;
 		opacity: 0.82;
 	}
 
-	.project-menu {
-		background: var(--project-menu-bg, var(--surface-elevated));
-		border-color: color-mix(in srgb, var(--border-default) 76%, var(--surface-page) 24%);
-		isolation: isolate;
-		pointer-events: auto;
-		box-shadow:
-			0 14px 30px rgba(0, 0, 0, 0.14),
-			0 1px 0 color-mix(in srgb, var(--border-default) 88%, transparent 12%);
-	}
-
-	:global(.dark) .project-menu {
-		border-color: color-mix(in srgb, var(--border-default) 84%, transparent 16%);
-		box-shadow:
-			0 16px 32px rgba(0, 0, 0, 0.4),
-			0 0 0 1px color-mix(in srgb, var(--border-default) 88%, transparent 12%);
-	}
-
-	.project-option {
-		border: 0;
-		border-radius: 0.5rem;
-		background: var(--project-menu-bg);
-		padding: 0.35rem 0.55rem;
-		gap: 0.45rem;
-		line-height: 1.15;
-	}
-
-	.project-option:hover,
-	.project-option:focus-visible {
-		background: color-mix(in srgb, var(--accent) 24%, transparent);
-	}
-
-	.project-option-danger:hover,
-	.project-option-danger:focus-visible {
-		background: color-mix(in srgb, var(--danger) 14%, transparent);
-	}
-
-	.project-option-icon {
-		color: color-mix(in srgb, var(--surface-overlay) 45%, var(--text-primary) 55%);
-		flex-shrink: 0;
-	}
-
-	.project-option-icon-danger {
-		color: color-mix(in srgb, var(--surface-overlay) 45%, var(--text-primary) 55%);
-	}
-
-	:global(.dark) .project-option:hover,
-	:global(.dark) .project-option:focus-visible {
-		background: color-mix(in srgb, var(--accent) 30%, transparent);
-	}
-
-	:global(.dark) .project-option-danger:hover,
-	:global(.dark) .project-option-danger:focus-visible {
-		background: color-mix(in srgb, var(--danger) 22%, transparent);
-	}
-
-	:global(.dark) .project-option-icon,
-	:global(.dark) .project-option-icon-danger {
-		color: color-mix(in srgb, var(--surface-overlay) 62%, var(--text-primary) 38%);
-	}
 </style>

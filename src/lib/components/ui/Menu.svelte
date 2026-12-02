@@ -1,0 +1,301 @@
+<script lang="ts">
+import { untrack, type Snippet } from "svelte";
+import { fade } from "svelte/transition";
+import { followAnchor } from "$lib/components/chat/anchored-popup";
+import { focusTrap, getFocusableElements } from "$lib/utils/focus-trap";
+import {
+	MOTION_DURATION,
+	MOTION_EASE,
+	reducedMotionAware,
+} from "$lib/utils/motion";
+import { t } from "$lib/i18n";
+import { portalToBody } from "$lib/utils/portal";
+import { isPhoneViewport } from "$lib/utils/viewport.svelte";
+import {
+	deregisterDialog,
+	isTopmostDialog,
+	registerDialog,
+} from "./DialogShell.svelte";
+
+let {
+	open,
+	trigger,
+	label,
+	onClose,
+	children,
+	align = "start",
+	side = "below",
+	point,
+	last = false,
+	focusOnOpen = true,
+	parentMenu,
+	onCloseBranch,
+	covered = false,
+	variant = "menu",
+	class: className = "",
+}: {
+	open: boolean;
+	trigger: HTMLElement | null | undefined;
+	label: string;
+	onClose: () => void;
+	children: Snippet;
+	align?: "start" | "end";
+	side?: "above" | "below" | "right";
+	point?: { x: number; y: number } | null;
+	last?: boolean;
+	focusOnOpen?: boolean;
+	parentMenu?: boolean;
+	onCloseBranch?: () => void;
+	covered?: boolean;
+	variant?: "menu" | "popover" | "tray";
+	class?: string;
+} = $props();
+
+const id = Symbol();
+const itemSelector =
+	'[role^="menuitem"]:not(:disabled):not([aria-disabled="true"])';
+let phone = $state(false);
+let panel = $state<HTMLDivElement>();
+let layer = $state<HTMLDivElement>();
+let sheet = $derived(phone && variant !== "tray");
+
+$effect.pre(() => {
+	if (!open) return;
+	const landscape = window.matchMedia?.(
+		"(pointer: coarse) and (orientation: landscape) and (max-height: 480px)",
+	);
+	const measure = () => {
+		phone = isPhoneViewport() || Boolean(landscape?.matches);
+	};
+	measure();
+	window.addEventListener("resize", measure);
+	landscape?.addEventListener?.("change", measure);
+	return () => {
+		window.removeEventListener("resize", measure);
+		landscape?.removeEventListener?.("change", measure);
+	};
+});
+
+$effect(() => {
+	const surface = panel;
+	if (!open || !surface) return;
+	if (sheet) {
+		const viewport = window.visualViewport;
+		const wrapper = layer;
+		const measure = () => {
+			const height = viewport?.height ?? window.innerHeight;
+			const top = viewport?.offsetTop ?? 0;
+			const left = viewport?.offsetLeft ?? 0;
+			const width = viewport?.width ?? window.innerWidth;
+			const zoom = surface.currentCSSZoom || 1;
+			wrapper?.style.setProperty("--sheet-height", `${height / zoom}px`);
+			wrapper?.style.setProperty(
+				"--sheet-bottom",
+				`${Math.max(0, window.innerHeight - height - top) / zoom}px`,
+			);
+			wrapper?.style.setProperty("--sheet-left", `${left / zoom}px`);
+			wrapper?.style.setProperty("--sheet-width", `${width / zoom}px`);
+		};
+		measure();
+		viewport?.addEventListener("resize", measure);
+		viewport?.addEventListener("scroll", measure);
+		window.addEventListener("resize", measure);
+		return () => {
+			viewport?.removeEventListener("resize", measure);
+			viewport?.removeEventListener("scroll", measure);
+			window.removeEventListener("resize", measure);
+		};
+	}
+	const origin = point;
+	const placement = document.createElement("div").style;
+	const placedProperties = ["left", "top", "bottom", "max-height", "width"];
+	const stopFollowing = followAnchor({
+		anchor: () =>
+			origin
+				? { getBoundingClientRect: () => new DOMRect(origin.x, origin.y) }
+				: trigger,
+		popup: surface,
+		maxHeight: window.innerHeight,
+		align,
+		side: origin ? "point" : variant === "tray" ? "above" : side,
+		width: variant === "tray" ? (rect) => rect.width : undefined,
+		sideMargin: 12,
+		visibleViewport: true,
+		onPlace: (style) => {
+			// followAnchor also owns the measured max-width and transform origin.
+			placement.cssText = style;
+			for (const property of placedProperties) {
+				surface.style.setProperty(
+					property,
+					placement.getPropertyValue(property),
+				);
+			}
+		},
+	});
+	return () => {
+		stopFollowing();
+		if (!open) return;
+		// The panel survives an open menu's switch between anchored and sheet.
+		for (const property of [
+			...placedProperties,
+			"--menu-viewport-w",
+			"transform-origin",
+		]) {
+			surface.style.removeProperty(property);
+		}
+	};
+});
+
+function dismiss() {
+	trigger?.focus({ preventScroll: true });
+	onClose();
+}
+
+$effect(() => {
+	const surface = panel;
+	const wrapper = layer;
+	if (!open || !surface || !wrapper) return;
+	if (!untrack(() => covered && sheet)) wrapper.removeAttribute("aria-hidden");
+	registerDialog(id);
+	let dismissing = false;
+	const topmost = () => !dismissing && open && isTopmostDialog(id);
+	const trapTab = () => sheet || variant === "popover";
+	const items = () => getFocusableElements(surface, itemSelector);
+	const removeTrap = focusTrap({
+		selector: untrack(() =>
+			variant === "popover" ? undefined : `${itemSelector}, .menu-scrim`,
+		),
+		isTopmost: () => trapTab() && topmost(),
+		preventScroll: true,
+		focus: untrack(() => focusOnOpen || sheet)
+			? {
+					target: () =>
+						untrack(() => {
+							const targets =
+								variant === "popover" ? getFocusableElements(surface) : items();
+							const target = last ? targets.at(-1) : targets[0];
+							if (target && surface.scrollHeight > surface.clientHeight) {
+								const item = target.getBoundingClientRect();
+								const bounds = surface.getBoundingClientRect();
+								const zoom = surface.currentCSSZoom || 1;
+								if (item.bottom > bounds.bottom)
+									surface.scrollTop += (item.bottom - bounds.bottom) / zoom;
+							}
+							return target;
+						}),
+				}
+			: undefined,
+	})(wrapper);
+
+	function onKeydown(event: KeyboardEvent) {
+		if (!topmost() || event.defaultPrevented) return;
+		if (event.key === "Escape" || (parentMenu && event.key === "ArrowLeft")) {
+			event.preventDefault();
+			event.stopImmediatePropagation();
+			dismissing = true;
+			dismiss();
+			return;
+		}
+		if (variant === "popover") return;
+		if (event.key === "Tab" && !sheet) {
+			dismissing = true;
+			dismiss();
+			return;
+		}
+		const focused = document.activeElement;
+		const fromTrigger =
+			focused === trigger && ["ArrowDown", "ArrowUp"].includes(event.key);
+		if (!surface?.contains(focused) && !fromTrigger) return;
+		const rows = items();
+		if (rows.length === 0) return;
+		const current = rows.indexOf(focused as HTMLElement);
+		const offsets: Record<string, number> = {
+			ArrowDown: (current + 1) % rows.length,
+			ArrowUp: current <= 0 ? rows.length - 1 : current - 1,
+			Home: 0,
+			End: rows.length - 1,
+		};
+		const next = offsets[event.key];
+		if (typeof next !== "number") return;
+		event.preventDefault();
+		rows[next]?.focus();
+	}
+	function onOutside(event: MouseEvent) {
+		if (!topmost()) return;
+		const target = event.target as Node;
+		if (surface?.contains(target) || trigger?.contains(target)) return;
+		const parent = parentMenu ? trigger?.closest('[role="menu"]') : null;
+		if (parent && !parent.contains(target) && !sheet) {
+			onCloseBranch?.();
+			return;
+		}
+		if (
+			surface?.contains(document.activeElement) ||
+			document.activeElement === document.body ||
+			sheet
+		)
+			dismiss();
+		else onClose();
+	}
+	window.addEventListener("keydown", onKeydown, true);
+	window.addEventListener("click", onOutside, true);
+	return () => {
+		window.removeEventListener("keydown", onKeydown, true);
+		window.removeEventListener("click", onOutside, true);
+		if (!open) wrapper.setAttribute("aria-hidden", "true");
+		if (typeof removeTrap === "function") removeTrap();
+		deregisterDialog(id);
+	};
+});
+
+const surfaceMotion = reducedMotionAware(
+	(
+		_node: Element,
+		{ sheet, closing }: { sheet: boolean; closing: boolean },
+	) => ({
+		duration: closing
+			? sheet
+				? MOTION_DURATION.standard
+				: MOTION_DURATION.micro
+			: sheet
+				? MOTION_DURATION.emphasis
+				: MOTION_DURATION.standard,
+		easing: closing ? MOTION_EASE.in : MOTION_EASE.out,
+		css: (t: number, u: number) =>
+			sheet
+				? `transform:translateY(${u * 100}%)`
+				: `opacity:${t};transform:scale(${1 - u * (closing ? 0.02 : 0.04)})`,
+	}),
+);
+const scrimMotion = reducedMotionAware(fade);
+</script>
+
+{#if open}
+	<div class="menu-layer" bind:this={layer} use:portalToBody
+		role={sheet ? 'dialog' : undefined}
+		aria-modal={sheet && !covered ? true : undefined}
+		aria-label={sheet ? label : undefined}
+		aria-hidden={sheet && covered ? true : undefined}>
+
+		{#if sheet}
+			<button type="button" class="menu-scrim" aria-label={$t('common.close')}
+				in:scrimMotion={{ duration: MOTION_DURATION.standard }}
+				out:scrimMotion={{ duration: MOTION_DURATION.micro }}
+			></button>
+		{/if}
+		<div
+			bind:this={panel}
+			class={[variant === 'popover' ? 'popover' : 'menu', className]}
+			class:menu--tray={variant === 'tray'}
+			class:menu--sheet={sheet}
+			role={variant === 'popover' ? (sheet ? undefined : 'dialog') : 'menu'}
+			aria-label={variant !== 'popover' || !sheet ? label : undefined}
+			tabindex="-1"
+			in:surfaceMotion={{ sheet, closing: false }}
+			out:surfaceMotion={{ sheet, closing: true }}
+		>
+			{#if sheet}<div class="sheet-grabber" aria-hidden="true"></div>{/if}
+			{@render children()}
+		</div>
+	</div>
+{/if}

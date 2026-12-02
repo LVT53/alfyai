@@ -242,7 +242,9 @@ for (const width of PHONE_WIDTHS) {
 				optionsBox.x + optionsBox.width / 2,
 				optionsBox.y + optionsBox.height / 2,
 			);
-			await expect(page.locator(".project-menu")).toBeVisible();
+			await expect(
+				page.getByRole("menu", { name: "Projekt beállításai" }),
+			).toBeVisible();
 		});
 	});
 }
@@ -625,7 +627,9 @@ for (const width of [360, 390] as const) {
 			/** Every row of the open menu says its words on one line and is a finger's height (FX-2: 44 px, as every other phone control). */
 			async function everyRowOneLine(state: string) {
 				await dots.tap();
-				const rows = page.locator(".conversation-option");
+				const rows = page
+					.getByRole("menu", { name: "Beszélgetés beállításai" })
+					.getByRole("menuitem");
 				await expect(rows.first()).toBeVisible();
 				for (const row of await menuRows(rows)) {
 					expect(row.lines, `${state}: "${row.text}" on one line`).toBe(1);
@@ -638,10 +642,15 @@ for (const width of [360, 390] as const) {
 
 			await everyRowOneLine("unpinned");
 			await page
-				.locator(".conversation-option")
+				.getByRole("menu", { name: "Beszélgetés beállításai" })
+				.getByRole("menuitem")
 				.filter({ hasText: "Rögzítés" })
 				.tap();
-			await expect(page.locator(".conversation-option")).toHaveCount(0);
+			await expect(
+				page
+					.getByRole("menu", { name: "Beszélgetés beállításai" })
+					.getByRole("menuitem"),
+			).toHaveCount(0);
 			await everyRowOneLine("pinned");
 		});
 
@@ -672,14 +681,15 @@ for (const width of [360, 390] as const) {
 				.getByRole("button", { name: "Beszélgetés beállításai" })
 				.tap();
 			await page
-				.locator(".conversation-option")
+				.getByRole("menu", { name: "Beszélgetés beállításai" })
+				.getByRole("menuitem")
 				.filter({ hasText: "Áthelyezés projektbe" })
 				.tap();
-			await expect(page.locator(".conversation-menu")).toHaveCount(2);
 			const submenu = page
-				.locator(".conversation-menu")
-				.last()
-				.locator(".conversation-option");
+				.getByRole("menu", { name: "Áthelyezés projektbe" })
+				.locator(".menu-item");
+			await expect(submenu.first()).toBeVisible();
+			await waitForMotionToSettle(page);
 			const submenuRows = await menuRows(submenu);
 			expect(submenuRows.length).toBeGreaterThanOrEqual(2);
 			for (const row of submenuRows) {
@@ -689,6 +699,7 @@ for (const width of [360, 390] as const) {
 				).toBeGreaterThanOrEqual(43.5);
 			}
 			await page.keyboard.press("Escape");
+			await page.keyboard.press("Escape");
 
 			// The project folder's own menu.
 			const count = page.getByTestId(`project-chat-count-${project.id}`);
@@ -696,7 +707,11 @@ for (const width of [360, 390] as const) {
 			await projectRow
 				.getByRole("button", { name: "Projekt beállításai" })
 				.tap();
-			const projectRows = await menuRows(page.locator(".project-option"));
+			const projectRows = await menuRows(
+				page
+					.getByRole("menu", { name: "Projekt beállításai" })
+					.getByRole("menuitem"),
+			);
 			expect(projectRows.length).toBe(3);
 			for (const row of projectRows) {
 				expect(row.lines, `the project menu's "${row.text}" on one line`).toBe(
