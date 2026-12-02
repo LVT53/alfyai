@@ -99,7 +99,7 @@ export const FILE_PRODUCTION_ERROR_KEYS: Readonly<Record<string, I18nKey>> = {
 
 	// A job the ledger reclaimed after a restart or a lost worker, or one that
 	// never got picked up before its queue timeout. All three are retryable: the
-	// card still offers Retry, as for any other retryable failure.
+	// card still offers Try again, as for any other retryable failure.
 	worker_heartbeat_timeout: "fileProduction.error.worker_heartbeat_timeout",
 	worker_state_lost: "fileProduction.error.worker_state_lost",
 	worker_queue_timeout: "fileProduction.error.worker_queue_timeout",

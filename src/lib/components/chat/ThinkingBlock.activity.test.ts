@@ -197,25 +197,42 @@ describe("ThinkingBlock tool activity", () => {
 		).toBeInTheDocument();
 	});
 
-	it("renders a produced file as a pinned row, outside the thinking rail entirely", () => {
+	it("groups the turn's three file jobs in one card outside the reasoning rail", () => {
+		const onOpenDocument = () => {};
+		const names = ["budget.csv", "plan.md", "photo.png"];
+		const jobs = names.map((filename, index) => {
+			const job = makeJob();
+			return {
+				...job,
+				id: `job-${index}`,
+				files: [
+					{ ...job.files[0], id: `file-${index}`, filename, mimeType: null },
+				],
+			};
+		});
 		render(ThinkingBlock, {
 			props: {
-				content: "Building the workbook.",
+				content: "Making three files.",
 				thinkingIsDone: true,
-				thinkingDurationSeconds: 14,
 				segments: [searchSegment],
-				fileProductionJobs: [makeJob()],
+				fileProductionJobs: jobs,
+				onOpenDocument,
 			},
 		});
 
-		const files = screen.getByTestId("tool-activity-files");
-		const row = within(files).getByTestId("tool-activity-row");
-		expect(row.textContent).toContain("Created");
-		expect(row.textContent).toContain("Cork weekend packing list.xlsx");
-		expect(row.textContent).toContain("12 KB");
+		expect(screen.getAllByTestId("file-production-card")).toHaveLength(1);
+		const card = within(screen.getByTestId("file-production-card"));
+		expect(card.getByText("3 files")).toBeInTheDocument();
+		expect(card.getAllByTestId("file-production-output")).toHaveLength(3);
+		for (const name of names) {
+			expect(card.getByRole("button", { name: `Open ${name}` })).toBeVisible();
+			expect(
+				card.getByRole("link", { name: `Download ${name}` }),
+			).toBeVisible();
+		}
 	});
 
-	it("keeps a producing file row open on its own, with no chevron to close it", () => {
+	it("shows the progress of a producing file directly in the card", () => {
 		render(ThinkingBlock, {
 			props: {
 				content: "Building the workbook.",
@@ -225,16 +242,9 @@ describe("ThinkingBlock tool activity", () => {
 			},
 		});
 
-		const files = screen.getByTestId("tool-activity-files");
-		const row = within(files).getByTestId("tool-activity-row");
-		expect(row.dataset.status).toBe("running");
-		expect(row.textContent).toContain("Creating");
-		// Row + body share one background: the row is `is-open` and is not a
-		// button, so nothing invites the user to close a job in flight.
-		expect(row.classList.contains("is-open")).toBe(true);
-		expect(row.tagName.toLowerCase()).toBe("div");
-		expect(row.querySelector(".act-chevron")).toBeNull();
-		expect(within(files).getByTestId("tool-activity-body")).toBeInTheDocument();
+		const card = within(screen.getByTestId("file-production-card"));
+		expect(card.getByRole("progressbar")).toBeInTheDocument();
+		expect(card.queryByRole("button")).toBeNull();
 	});
 
 	// The `produce_file` call is now PERSISTED as a thinking segment, so the
@@ -269,9 +279,8 @@ describe("ThinkingBlock tool activity", () => {
 
 		// Exactly one file row in the whole block: the job's. The segment adds
 		// none — not in the pinned deliverables, not in the rail.
-		const files = screen.getByTestId("tool-activity-files");
-		expect(within(files).getAllByTestId("tool-activity-row")).toHaveLength(1);
-		expect(screen.getAllByTestId("tool-activity-row")).toHaveLength(1);
+		expect(screen.getAllByTestId("file-production-card")).toHaveLength(1);
+		expect(screen.queryByTestId("tool-activity-row")).toBeNull();
 
 		// And the collapsed summary strip counts the ONE visible tool call (the
 		// web search) — a second "Created file" item there would be the
@@ -305,8 +314,7 @@ describe("ThinkingBlock tool activity", () => {
 		// The live list holds the search only; the job has its own pinned row.
 		const stack = screen.getByTestId("tool-activity-stack");
 		expect(within(stack).getAllByTestId("tool-activity-row")).toHaveLength(1);
-		const files = screen.getByTestId("tool-activity-files");
-		expect(within(files).getAllByTestId("tool-activity-row")).toHaveLength(1);
+		expect(screen.getAllByTestId("file-production-card")).toHaveLength(1);
 	});
 
 	it("renders a file job with no reasoning behind it as a bare pinned row, with no thinking header", () => {
@@ -319,7 +327,7 @@ describe("ThinkingBlock tool activity", () => {
 			},
 		});
 
-		expect(screen.getByTestId("tool-activity-files")).toBeInTheDocument();
+		expect(screen.getByTestId("file-production-card")).toBeInTheDocument();
 		expect(screen.queryByRole("button", { name: /Thought/i })).toBeNull();
 	});
 

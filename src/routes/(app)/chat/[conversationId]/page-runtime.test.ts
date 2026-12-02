@@ -3866,7 +3866,7 @@ describe("chat page runtime integration", () => {
 		}
 		await fireEvent.click(
 			await screen.findByRole("button", {
-				name: "Preview Vienna trip summary.pdf",
+				name: "Open Vienna trip summary.pdf",
 			}),
 		);
 
@@ -5526,7 +5526,7 @@ describe("chat page runtime integration", () => {
 
 				await fireEvent.click(
 					await screen.findByRole("button", {
-						name: "Preview Trip summary.pdf",
+						name: "Open Trip summary.pdf",
 					}),
 				);
 
@@ -6113,16 +6113,8 @@ describe("chat page runtime integration", () => {
 			totalTokens: 42,
 		});
 
-		// The file row's card lazily imports FileProductionCard's body (Slice 0
-		// Task S6); once it resolves, "report.pdf" legitimately appears twice —
-		// once in the tool-activity row's own compact summary, once in the
-		// card's file row. Forcing that import to settle here, instead of
-		// guessing how many of the two have rendered by the time `waitFor`'s
-		// polling happens to check, keeps this an exact assertion rather than
-		// a "something rendered" one.
-		await vi.dynamicImportSettled();
 		await waitFor(() => {
-			expect(screen.getAllByText("report.pdf")).toHaveLength(2);
+			expect(screen.getByText("report.pdf")).toBeInTheDocument();
 		});
 		await fireEvent.click(
 			screen.getByRole("button", { name: "No context yet" }),
@@ -6156,7 +6148,7 @@ describe("chat page runtime integration", () => {
 		// The slow sidecar's empty generatedFiles/fileProductionJobs must not
 		// overwrite the fresher stream-provided row (this test's own point), so
 		// the same already-loaded card is still showing both occurrences.
-		expect(screen.getAllByText("report.pdf")).toHaveLength(2);
+		expect(screen.getByText("report.pdf")).toBeInTheDocument();
 		expect(screen.getByText("$0.4200 · 42 tokens")).toBeInTheDocument();
 		expect(
 			screen.getByTestId("context-compression-marker-snapshot-1"),

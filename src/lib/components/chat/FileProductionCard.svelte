@@ -1,18 +1,7 @@
 <script lang="ts">
-// The BODY of a file-production activity row. Reduced (unified tool activity
-// rows) from the former standalone card: the job's title, its "Created /
-// Creating" verb and the produced size now live on the ToolActivityRow above
-// it, so this component renders only what goes INSIDE the opened panel —
-// the status line, the progress sweep + Stop while producing, the produced
-// file rows with Open/Download, and the failure reason with Retry/Dismiss.
-//
-// While a job is producing, its row is pinned open (see
-// `buildFileProductionActivityItem`'s `alwaysOpen`), so row and body share one
-// background and read as a single element. A job whose files were all deleted
-// (polish G2-A) says so in one muted row — no Open, no Download — and offers
-// Regenerate (through `onRetry`: the page asks the server to make the same job
-// again) where the job kept the request it was made from, or says why not.
-import { Download, FileText, RotateCw, Square, X } from "@lucide/svelte";
+import { ChevronRight, Download, Files } from "@lucide/svelte";
+import FileTypeIcon from "$lib/components/ui/FileTypeIcon.svelte";
+import { getCategory, type FileTypeCategory } from "$lib/shared/file-types";
 import { prewarmDocumentPreview } from "$lib/client/document-preview-prewarm";
 import { handleDownloadAnchorClick } from "$lib/client/downloads";
 import { t } from "$lib/i18n";
@@ -24,78 +13,77 @@ import type { DocumentWorkspaceItem } from "$lib/server/services/knowledge/types
 import { formatByteSize } from "$lib/utils/format";
 import {
 	fileProductionErrorKey,
+	FILE_PRODUCTION_STOP_CODES,
 	formatElapsed,
 	isPendingFileProductionJobId,
 	isStaleJob,
 } from "./file-production-helpers";
 
 let {
-	job,
+	jobs,
 	onOpenDocument = undefined,
 	onRetry = undefined,
 	onCancel = undefined,
 	onDismiss = undefined,
 }: {
-	job: FileProductionJob;
+	jobs: FileProductionJob[];
 	onOpenDocument?: ((document: DocumentWorkspaceItem) => void) | undefined;
 	onRetry?: ((jobId: string) => void) | undefined;
 	onCancel?: ((jobId: string) => void) | undefined;
 	onDismiss?: ((jobId: string) => void) | undefined;
 } = $props();
 
-let isActive = $derived(job.status === "queued" || job.status === "running");
+const fileCount = $derived(
+	jobs.reduce((count, item) => count + item.files.length, 0),
+);
+const totalBytes = $derived(
+	jobs.reduce(
+		(total, item) =>
+			item.files.reduce((sum, file) => sum + file.sizeBytes, total),
+		0,
+	),
+);
+const hasActiveJob = $derived(
+	jobs.some((item) => item.status === "queued" || item.status === "running"),
+);
 
-// Client-side elapsed timer for the active state. Ticks once per second; the
-// "Producing · m:ss" copy derives from this. Reduced-motion is honored via
-// CSS (static sweep) — the value still advances.
+// The elapsed label and the stale state use real time; the progress is indeterminate.
 let nowMs = $state(Date.now());
 $effect(() => {
-	if (!isActive) return;
+	if (!hasActiveJob) return;
+	nowMs = Date.now();
 	const interval = window.setInterval(() => {
 		nowMs = Date.now();
 	}, 1000);
 	return () => window.clearInterval(interval);
 });
 
-let elapsedLabel = $derived(formatElapsed(job.createdAt, nowMs));
-// Pure client heuristic (ADR-0043 Slice 4): a queued/running job older than
-// 90s shifts to the amber "stale" honesty state instead of pretending.
-let isStale = $derived(isActive && isStaleJob(job.createdAt, nowMs));
-
-let isError = $derived(job.status === "failed" || job.status === "cancelled");
-let errorIsRetryable = $derived(
-	job.status === "failed" && job.error?.retryable === true,
-);
-// Item 6 (UX-speed plan) — a placeholder card has no server-side job behind
-// it yet, so retry/cancel/dismiss must never reach the server with its
-// made-up id.
-let isPlaceholder = $derived(isPendingFileProductionJobId(job.id));
-let canDismiss = $derived(
-	isError && onDismiss && !errorIsRetryable && !isPlaceholder,
-);
-
-// A job that carries an error says that code's sentence, or the card's fallback
-// for a code it has no sentence for. `job.error.message` is the server's English
-// note for the model and the log: it never reaches the card.
-function statusDescription(job: FileProductionJob): string | null {
-	if (job.error) {
-		return $t(fileProductionErrorKey(job.error.code));
-	}
-	switch (job.status) {
-		case "queued":
-			return $t("fileProduction.queuedDescription");
-		case "running":
-			return $t("fileProduction.runningDescription");
-		case "failed":
-			return $t("fileProduction.failedDescription");
-		case "cancelled":
-			return $t("fileProduction.cancelledDescription");
+function tileCategory(
+	filename: string,
+	mimeType: string | null,
+): FileTypeCategory {
+	const category = getCategory(filename, mimeType);
+	switch (category) {
+		case "image":
+		case "spreadsheet":
+		case "pdf":
+		case "document":
+		case "text":
+			return category;
 		default:
-			return null;
+			return "other";
 	}
 }
 
-function openFile(file: FileProductionJobFile) {
+function fileFacts(file: FileProductionJobFile): string {
+	const dot = file.filename.lastIndexOf(".");
+	const size = formatByteSize(file.sizeBytes, { trimWholeUnits: true });
+	return dot > 0 && dot < file.filename.length - 1
+		? `${file.filename.slice(dot + 1).toUpperCase()} · ${size}`
+		: size;
+}
+
+function openFile(job: FileProductionJob, file: FileProductionJobFile) {
 	if (!onOpenDocument || !file.previewUrl) return;
 	onOpenDocument({
 		id: file.id,
@@ -124,325 +112,320 @@ function handlePreviewIntent(file: FileProductionJobFile) {
 }
 </script>
 
-{#snippet producedFiles()}
-	{#if job.filesDeleted}
-		<div class="produced-files" data-testid="file-production-files">
-			<div class="file-row file-row-deleted" data-testid="file-row-deleted">
-				<FileText class="file-row-icon" size={14} strokeWidth={2} aria-hidden="true" />
-				<span class="file-deleted-text">
-					<span class="file-name" title={job.title}>{job.title}</span>
-					<span class="file-deleted-note">{$t('artifacts.deleted.file')}</span>
-					{#if !job.filesDeleted.canRegenerate}
-						<span class="file-deleted-note">{$t('artifacts.deleted.unavailable')}</span>
-					{/if}
-				</span>
-				{#if job.filesDeleted.canRegenerate && onRetry && !isPlaceholder}
-					<span class="file-actions">
-						<button
-							type="button"
-							class="mini-btn"
-							onclick={() => onRetry?.(job.id)}
-							aria-label={$t('artifacts.deleted.regenerateA11y', { title: job.title })}
-						>
-							<RotateCw size={12} strokeWidth={2} aria-hidden="true" />
-							{$t('artifacts.deleted.regenerate')}
-						</button>
-					</span>
-				{/if}
-			</div>
-		</div>
-	{:else if job.files.length > 0}
-		<div class="produced-files" data-testid="file-production-files">
-			{#each job.files as file (file.id)}
-				<div class="file-row">
-					<FileText class="file-row-icon" size={14} strokeWidth={2} aria-hidden="true" />
-					<span class="file-name" title={file.filename}>{file.filename}</span>
-					<span class="file-size">{formatByteSize(file.sizeBytes, { trimWholeUnits: true })}</span>
-					<span class="file-actions">
-						<button
-							type="button"
-							class="mini-btn"
-							disabled={!file.previewUrl}
-							onclick={() => openFile(file)}
-							onpointerenter={() => handlePreviewIntent(file)}
-							onfocus={() => handlePreviewIntent(file)}
-							aria-label={$t('fileProduction.previewLabel', { filename: file.filename })}
-						>
-							{$t('fileProduction.open')}
-						</button>
-						<a
-							class="mini-btn"
-							href={file.downloadUrl}
-							download={file.filename}
-							onclick={(event) =>
-								handleDownloadAnchorClick(event, file.downloadUrl, file.filename)}
-							aria-label={$t('fileProduction.downloadLabel', { filename: file.filename })}
-							title={$t('fileProduction.downloadLabel', { filename: file.filename })}
-						>
-							<Download size={13} strokeWidth={2} aria-hidden="true" />
-						</a>
-					</span>
-				</div>
-			{/each}
-		</div>
-	{/if}
+{#snippet tile(filename: string, mimeType: string | null, tone: "accent" | "danger" | "ghost" = "accent")}
+	<span
+		class="tile"
+		class:tile--sm={fileCount > 1}
+		class:tile--accent={tone === 'accent'}
+		class:tile--danger={tone === 'danger'}
+		class:tile--ghost={tone === 'ghost'}
+		data-kit
+	>
+		<FileTypeIcon category={tileCategory(filename, mimeType)} size={fileCount > 1 ? 16 : 18} />
+	</span>
 {/snippet}
 
-<div
-	class="file-job-body"
-	class:is-active={isActive}
-	data-testid="file-production-card"
-	data-motion={isActive ? 'producing-sweep' : undefined}
-	aria-busy={isActive}
->
-	{#if isActive}
-		<div class="job-line">
-			{#if isStale}
-				<span class="job-stale">{$t('fileProduction.staleHeading')}</span>
-				<span>{$t('fileProduction.staleDescription')}</span>
+{#snippet outputRow(item: FileProductionJob, file: FileProductionJobFile)}
+	<div class="file-card-row" data-testid="file-production-output">
+		<button
+			type="button"
+			class="file-open"
+			disabled={!file.previewUrl || !onOpenDocument}
+			onclick={() => openFile(item, file)}
+			onpointerenter={() => handlePreviewIntent(file)}
+			onfocus={() => handlePreviewIntent(file)}
+			aria-label={$t('fileProduction.openLabel', { filename: file.filename })}
+		>
+			{@render outputIdentity(file)}
+			<span class="file-open-label">
+				{$t('fileProduction.open')} <ChevronRight size={14} aria-hidden="true" />
+			</span>
+		</button>
+		<a
+			class="btn-icon-bare file-download"
+			href={file.downloadUrl}
+			download={file.filename}
+			onclick={(event) => handleDownloadAnchorClick(event, file.downloadUrl, file.filename)}
+			aria-label={$t('fileProduction.downloadLabel', { filename: file.filename })}
+			title={$t('fileProduction.downloadLabel', { filename: file.filename })}
+		>
+			<Download size={18} aria-hidden="true" />
+		</a>
+	</div>
+{/snippet}
+
+{#snippet outputIdentity(file: FileProductionJobFile)}
+	{@render tile(file.filename, file.mimeType)}
+	<span class="file-card-text">
+		<span class="file-name" title={file.filename}>{file.filename}</span>
+		<span class="file-meta">{fileFacts(file)}</span>
+	</span>
+{/snippet}
+
+{#if jobs.length > 0}
+	<div
+		class="card card--flush file-card"
+		class:file-card--deleted={jobs.length === 1 && Boolean(jobs[0]?.filesDeleted)}
+		data-kit
+		data-testid="file-production-card"
+	>
+		{#if fileCount > 1}
+			<div class="file-card-row">
+				<span class="tile tile--accent" data-kit><Files size={18} aria-hidden="true" /></span>
+				<span class="file-card-text">
+					<strong>{$t('fileProduction.fileCount', { count: fileCount })}</strong>
+					{#if totalBytes > 0}
+						<span class="file-meta">{formatByteSize(totalBytes, { trimWholeUnits: true })}</span>
+					{/if}
+				</span>
+			</div>
+		{/if}
+		{#each jobs as item (item.id)}
+			{@const active = item.status === 'queued' || item.status === 'running'}
+			{@const stopped = item.status === 'cancelled'}
+			{@const failed = item.status === 'failed'}
+			{@const canRetry = failed && item.error?.retryable === true}
+			{@const quiet = stopped || FILE_PRODUCTION_STOP_CODES.has(item.error?.code ?? '')}
+			{@const pending = isPendingFileProductionJobId(item.id)}
+			{@const stale = active && isStaleJob(item.createdAt, nowMs)}
+			{@const progressLabel = $t(item.status === 'queued' ? 'fileProduction.queuedDescription' : 'fileProduction.runningDescription')}
+			{#if item.filesDeleted}
+				<div class="file-output-group" data-testid="file-production-files">
+					<div class="file-card-row" data-testid="file-row-deleted">
+						<div class="file-identity">
+							{@render tile(item.title, null, 'ghost')}
+							<span class="file-card-text">
+								<span class="file-name" title={item.title}>{item.title}</span>
+								<span class="file-meta">{$t('artifacts.deleted.file')}</span>
+								{#if !item.filesDeleted.canRegenerate}
+									<span class="file-meta">{$t('artifacts.deleted.unavailable')}</span>
+								{/if}
+							</span>
+						</div>
+						{#if item.filesDeleted.canRegenerate && onRetry && !pending}
+							<button type="button" class="btn-secondary btn-sm" onclick={() => onRetry?.(item.id)}
+								aria-label={$t('artifacts.deleted.regenerateA11y', { title: item.title })}>
+								{$t('artifacts.deleted.regenerate')}
+							</button>
+						{/if}
+					</div>
+				</div>
 			{:else}
-				<span>{$t('fileProduction.runningDescription')}</span>
-				<span aria-hidden="true">·</span>
-				<span class="job-elapsed" data-testid="file-production-elapsed">{elapsedLabel}</span>
-			{/if}
-		</div>
-		<div class="track" class:is-stale-track={isStale} aria-hidden="true">
-			{#if !isStale}<i></i>{/if}
-		</div>
-		{#if onCancel && !isPlaceholder}
-			<div class="job-actions">
-				<button
-					type="button"
-					class="mini-btn"
-					onclick={() => onCancel?.(job.id)}
-					title={$t('fileProduction.stopLabel')}
-					aria-label={$t('fileProduction.stopLabel')}
-				>
-					<Square size={12} strokeWidth={2} aria-hidden="true" />
-					{$t('fileProduction.stop')}
-				</button>
-			</div>
-		{/if}
-	{:else if isError}
-		{#if statusDescription(job)}
-			<div class="job-error">{statusDescription(job)}</div>
-		{/if}
-		{#if !errorIsRetryable}
-			<div class="job-suggestion">{$t('fileProduction.suggestion')}</div>
-		{/if}
-		{@render producedFiles()}
-		{#if (errorIsRetryable && onRetry && !isPlaceholder) || canDismiss}
-			<div class="job-actions">
-				{#if errorIsRetryable && onRetry && !isPlaceholder}
-					<button type="button" class="mini-btn" onclick={() => onRetry?.(job.id)}>
-						<RotateCw size={12} strokeWidth={2} aria-hidden="true" />
-						{$t('fileProduction.retry')}
-					</button>
-				{/if}
-				{#if canDismiss}
-					<button
-						type="button"
-						class="mini-btn"
-						onclick={() => onDismiss?.(job.id)}
-						aria-label={$t('fileProduction.dismissLabel')}
+				{#if active || failed || stopped}
+					<div
+						class="file-job-state"
+						data-state={item.status}
+						aria-busy={active}
+						data-motion={active && !stale ? 'producing-sweep' : undefined}
 					>
-						<X size={12} strokeWidth={2} aria-hidden="true" />
-						{$t('fileProduction.dismiss')}
-					</button>
+						<div class="file-card-row">
+							<div class="file-identity">
+								{@render tile(item.title, null, quiet ? 'ghost' : failed ? 'danger' : 'accent')}
+								<span class="file-card-text">
+									<span class="file-name" title={item.title}>{item.title}</span>
+									{#if stale}
+										<span class="file-meta stale">
+											<strong>{$t('fileProduction.staleHeading')}</strong>
+											{$t('fileProduction.staleDescription')}
+										</span>
+									{:else if active}
+										<span class="file-meta">
+											<span>{progressLabel}</span>
+											<span aria-hidden="true"> · </span>
+											<span class="job-elapsed" data-testid="file-production-elapsed">{formatElapsed(item.createdAt, nowMs)}</span>
+										</span>
+									{/if}
+								</span>
+							</div>
+							{#if active && onCancel && !pending}
+								<button type="button" class="btn-secondary btn-sm" onclick={() => onCancel?.(item.id)}
+									aria-label={$t('fileProduction.stopLabel')}>
+									{$t('fileProduction.stop')}
+								</button>
+							{:else if canRetry && onRetry && !pending}
+								<button type="button" class="btn-secondary btn-sm" onclick={() => onRetry?.(item.id)}>
+									{$t('common.tryAgain')}
+								</button>
+							{:else if (failed || stopped) && !canRetry && onDismiss && !pending}
+								<button type="button" class="btn-secondary btn-sm" onclick={() => onDismiss?.(item.id)}
+									aria-label={$t('fileProduction.dismissLabel')}>
+									{$t('fileProduction.dismiss')}
+								</button>
+							{/if}
+						</div>
+						<div class="file-job-detail">
+							{#if active}
+								<div
+									class="progress progress--sm"
+									class:progress--indeterminate={!stale}
+									class:progress--warning={stale}
+									data-kit
+									role="progressbar"
+									aria-label={progressLabel}
+									style:--value={stale ? '100%' : undefined}
+								>
+									<div class="progress-bar"></div>
+								</div>
+							{:else}
+								<p class="job-reason" role={quiet ? undefined : 'alert'}>
+									{$t(stopped ? 'fileProduction.cancelledDescription' : fileProductionErrorKey(item.error?.code))}
+								</p>
+								{#if !canRetry}
+									<p class="file-meta">{$t('fileProduction.suggestion')}</p>
+								{/if}
+							{/if}
+						</div>
+					</div>
 				{/if}
-			</div>
-		{/if}
-	{:else}
-		{@render producedFiles()}
-	{/if}
-</div>
+				{#if item.files.length > 0}
+					<div class="file-output-group" data-testid="file-production-files">
+						{#each item.files as file (file.id)}
+							{@render outputRow(item, file)}
+						{/each}
+					</div>
+				{/if}
+			{/if}
+		{/each}
+	</div>
+{/if}
 
 <style>
-	.file-job-body {
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
+	.file-card.card--flush {
+		container-type: inline-size;
 		width: 100%;
 		min-width: 0;
+		border-color: color-mix(in srgb, var(--text-primary) 7%, transparent);
+		border-radius: calc(var(--radius-control) + 2px);
+		background-color: color-mix(in srgb, var(--text-primary) 4%, var(--surface-page));
 	}
-
-	.job-line {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 4px;
+	.file-card.card--flush.file-card--deleted {
+		border-style: dashed;
+		background-color: transparent;
+	}
+	.file-card--deleted .file-name {
 		color: var(--text-muted);
-		line-height: 1.45;
+		font-weight: 400;
 	}
-
-	.job-elapsed {
-		font-variant-numeric: tabular-nums;
-	}
-
-	.job-stale {
-		color: var(--warning);
-		font-weight: 600;
-	}
-
-	.job-error {
-		color: var(--danger);
-		line-height: 1.45;
-	}
-
-	.job-suggestion {
-		color: var(--text-muted);
-		line-height: 1.45;
-	}
-
-	/* The progress sweep — the mockup's 3px track with a 40% accent runner. */
-	.track {
-		position: relative;
-		height: 3px;
-		margin: 2px 0;
-		border-radius: 999px;
-		background: color-mix(in srgb, var(--text-muted) 18%, transparent);
-		overflow: hidden;
-	}
-
-	.track i {
-		position: absolute;
-		top: 0;
-		left: 0;
-		width: 40%;
-		height: 100%;
-		border-radius: 999px;
-		background: var(--accent);
-		animation: file-job-sweep 1.6s ease-in-out infinite;
-	}
-
-	.track.is-stale-track {
-		background: color-mix(in srgb, var(--warning) 50%, transparent);
-	}
-
-	@keyframes file-job-sweep {
-		0% {
-			left: -40%;
-		}
-		100% {
-			left: 100%;
-		}
-	}
-
-	.produced-files {
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
-	}
-
-	.file-row {
+	.file-card-row {
 		display: flex;
 		align-items: center;
 		gap: 8px;
 		min-width: 0;
-		margin: 0 -6px;
-		padding: 4px 6px;
-		border-radius: 5px;
-		transition: background-color var(--duration-standard) var(--ease-out);
+		padding: 8px 10px;
 	}
-
-	.file-row:hover {
-		background: var(--surface-overlay);
+	.file-card > :is(.file-output-group, .file-job-state, .file-card-row) + :is(.file-output-group, .file-job-state, .file-card-row),
+	.file-output-group > .file-card-row + .file-card-row {
+		border-top: 1px solid var(--border-default);
 	}
-
-	:global(.file-row-icon) {
-		flex: 0 0 14px;
-		width: 14px;
-		height: 14px;
-		color: var(--text-muted);
-		opacity: 0.85;
-	}
-
-	.file-name {
-		min-width: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-		color: var(--text-primary);
-	}
-
-	/* Polish G2-A: the row of a file that was deleted — muted, two short lines, and its
-	   Regenerate at the far end. */
-	.file-row-deleted:hover {
-		background: transparent;
-	}
-
-	.file-deleted-text {
+	.file-open,
+	.file-identity {
 		display: flex;
+		flex: 1;
+		align-items: center;
+		gap: 10px;
+		min-width: 0;
+	}
+	.file-open {
+		min-height: 36px;
+		border: 0;
+		border-radius: var(--radius-md);
+		padding: 0;
+		background: transparent;
+		color: inherit;
+		font: inherit;
+		text-align: start;
+		cursor: pointer;
+	}
+	.file-open:hover:not(:disabled) {
+		background: var(--surface-hover);
+	}
+	.file-open:disabled {
+		cursor: default;
+	}
+	.file-open:disabled .file-open-label {
+		color: var(--text-muted);
+	}
+	.file-open:focus-visible {
+		outline: 2px solid var(--focus-ring);
+		outline-offset: 2px;
+	}
+	.file-card-text {
+		display: flex;
+		flex: 1;
 		flex-direction: column;
 		min-width: 0;
 	}
-
-	.file-row-deleted .file-name {
+	.file-name {
+		display: -webkit-box;
+		overflow: hidden;
+		color: var(--text-primary);
+		font-weight: 600;
+		overflow-wrap: anywhere;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+	}
+	.file-meta {
 		color: var(--text-muted);
+		font-size: var(--text-xs);
+		overflow-wrap: anywhere;
 	}
-
-	.file-deleted-note {
-		color: var(--text-muted);
-		font-size: 0.72rem;
-		line-height: 1.4;
+	.file-open-label,
+	.file-download {
+		flex: none;
 	}
-
-	.file-size {
-		flex: 0 0 auto;
-		color: var(--text-muted);
-		font-variant-numeric: tabular-nums;
-	}
-
-	.file-actions {
-		margin-left: auto;
-		display: inline-flex;
-		gap: 2px;
-	}
-
-	.job-actions {
-		display: flex;
-		justify-content: flex-end;
-		gap: 4px;
-	}
-
-	.mini-btn {
+	.file-open-label {
 		display: inline-flex;
 		align-items: center;
-		gap: 4px;
-		height: 24px;
-		padding: 0 8px;
-		border: 1px solid var(--border-default);
-		border-radius: 5px;
-		background: var(--surface-page);
-		color: var(--text-muted);
-		font-family: var(--font-sans);
-		font-size: 0.72rem;
-		text-decoration: none;
-		cursor: pointer;
-		transition:
-			background-color var(--duration-standard) var(--ease-out),
-			color var(--duration-standard) var(--ease-out);
+		gap: 3px;
+		color: var(--accent-text);
+		font-size: var(--text-sm);
+		font-weight: 600;
 	}
-
-	.mini-btn:hover:not(:disabled) {
-		background: var(--surface-overlay);
+	.file-download {
+		text-decoration: none;
+	}
+	.file-job-detail {
+		display: grid;
+		gap: 4px;
+		padding: 0 12px 10px;
+	}
+	.file-job-detail p {
+		margin: 0;
+	}
+	.job-reason {
 		color: var(--text-primary);
 	}
-
-	.mini-btn:disabled {
-		cursor: default;
-		opacity: 0.55;
+	.stale {
+		color: var(--warning);
 	}
-
-	.mini-btn:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
+	.job-elapsed {
+		font-variant-numeric: tabular-nums;
 	}
-
-	/* Reduced-motion (HARD requirement): a static centered runner, no sweep. */
-	@media (prefers-reduced-motion: reduce) {
-		.track i {
-			animation: none;
-			left: 30%;
+	@container (max-width: 220px) {
+		.file-open {
+			display: grid;
+			grid-template-columns: auto minmax(0, 1fr);
+			gap: 2px 6px;
+		}
+		.file-open-label {
+			grid-column: 1 / -1;
+			justify-self: start;
+		}
+		.file-download {
+			align-self: flex-end;
+		}
+		.file-card-row:has(.file-identity) {
+			flex-wrap: wrap;
+		}
+		.file-card-row .file-identity {
+			flex-basis: 100%;
+		}
+	}
+	@media (max-width: 639px), (pointer: coarse) {
+		.file-open, .file-download {
+			min-height: 44px;
+			min-width: 44px;
 		}
 	}
 </style>

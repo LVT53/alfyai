@@ -36,7 +36,7 @@ let {
 }: {
 	type?: string;
 	category?: FileTypeCategory;
-	size?: number;
+	size?: string | number;
 } = $props();
 
 const iconMap: Record<FileTypeCategory, typeof File> = {

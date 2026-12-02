@@ -6,8 +6,10 @@
  * the real card draws (`ARTIFACT_KIND_ICONS`), so a kind that changes its icon
  * changes it here.
  */
-import { ChevronRight } from "@lucide/svelte";
+import { ChevronRight, Download } from "@lucide/svelte";
 import { ARTIFACT_KIND_ICONS } from "$lib/components/artifacts/kind-icons";
+import FileTypeIcon from "$lib/components/ui/FileTypeIcon.svelte";
+import { t } from "$lib/i18n";
 import DrawnBar from "./DrawnBar.svelte";
 import { isLit } from "./drawing-spot";
 
@@ -16,13 +18,13 @@ let {
 	lit = null,
 	spot = undefined,
 }: {
-	kind: "document" | "image";
+	kind: "document" | "file" | "image";
 	lit?: string | null;
 	/** The spot id this card carries, if the drawing points at it. */
 	spot?: string | undefined;
 } = $props();
 
-let KindIcon = $derived(ARTIFACT_KIND_ICONS[kind]);
+let KindIcon = $derived(kind === "file" ? null : ARTIFACT_KIND_ICONS[kind]);
 </script>
 
 <div
@@ -31,12 +33,28 @@ let KindIcon = $derived(ARTIFACT_KIND_ICONS[kind]);
 	class:drawing-spot-lit={isLit(spot, lit)}
 >
 	<div class="head">
-		<span class="tile"><span class="drawn-ic" style:--ic="12"><KindIcon size="100%" strokeWidth={1.75} aria-hidden="true" /></span></span>
+		<span class="tile">
+			<span class="drawn-ic" style:--ic="12">
+				{#if KindIcon}
+					<KindIcon size="100%" strokeWidth={1.75} aria-hidden="true" />
+				{:else}
+					<FileTypeIcon category="spreadsheet" size="100%" />
+				{/if}
+			</span>
+		</span>
 		<span class="text">
 			<DrawnBar width="64%" />
 			<DrawnBar width="42%" tone="soft" />
 		</span>
-		<span class="drawn-ic way-in" style:--ic="10"><ChevronRight size="100%" strokeWidth={2} aria-hidden="true" /></span>
+		{#if kind === 'file'}
+			<span class="open-label">
+				{$t('fileProduction.open')}
+				<span class="drawn-ic" style:--ic="8"><ChevronRight size="100%" aria-hidden="true" /></span>
+			</span>
+			<span class="drawn-ic way-in" style:--ic="10"><Download size="100%" aria-hidden="true" /></span>
+		{:else}
+			<span class="drawn-ic way-in" style:--ic="10"><ChevronRight size="100%" strokeWidth={2} aria-hidden="true" /></span>
+		{/if}
 	</div>
 	{#if kind === 'image'}
 		<div class="picture"></div>
@@ -78,6 +96,16 @@ let KindIcon = $derived(ARTIFACT_KIND_ICONS[kind]);
 		flex-direction: column;
 		gap: calc(var(--u) * 4);
 		min-width: 0;
+	}
+
+	.open-label {
+		display: inline-flex;
+		align-items: center;
+		gap: calc(var(--u) * 1);
+		color: var(--accent-text);
+		font-size: calc(var(--u) * 7);
+		font-weight: 600;
+		white-space: nowrap;
 	}
 
 	.way-in {

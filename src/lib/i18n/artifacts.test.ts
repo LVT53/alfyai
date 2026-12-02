@@ -98,8 +98,7 @@ describe("the artifacts dictionary", () => {
 // RC-A (the audit's copy seams, ruling 77's principle: one short, natural word): a
 // retry button read "Újrapróbálom" in a Download, "Újrapróbálkozás" under a file's
 // preview and in History, "Próbáld újra" in a board's picture and "Újra" on a board
-// block (which is also the Hungarian for Redo). Every retry button of the panel and of
-// the file card says it one way, in Hungarian.
+// block (which is also the Hungarian for Redo). Every retry button of the panel says it one way in Hungarian.
 describe("the retry buttons", () => {
 	const RETRY_BUTTONS = [
 		"artifacts.action.retry",
@@ -110,7 +109,6 @@ describe("the retry buttons", () => {
 		"artifacts.canvas.export.tryAgain",
 		"common.retry",
 		"filePreview.retry",
-		"fileProduction.retry",
 	];
 
 	it("say 'Újrapróbálom' in Hungarian, whichever surface they are on", () => {

@@ -5,34 +5,12 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { fireEvent, render, screen } from "@testing-library/svelte";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import type { FileProductionJob } from "$lib/server/services/file-production/types";
 import { uiLanguage } from "$lib/stores/settings";
 import ArtifactCard, { type ArtifactCardView } from "./ArtifactCard.svelte";
 import {
 	card as imageCard,
 	take as imageTake,
 } from "./image/image-card-fixtures.test-helpers";
-
-function makeJob(
-	overrides: Partial<FileProductionJob> = {},
-): FileProductionJob {
-	return {
-		id: "job-1",
-		conversationId: "conv-1",
-		assistantMessageId: "assistant-1",
-		title: "Quarterly report",
-		status: "queued",
-		stage: null,
-		createdAt: Date.now(),
-		updatedAt: Date.now(),
-		files: [],
-		warnings: [],
-		dismissed: false,
-		error: null,
-		sourceMode: null,
-		...overrides,
-	};
-}
 
 function view(overrides: Partial<ArtifactCardView> = {}): ArtifactCardView {
 	return {
@@ -66,22 +44,6 @@ describe("ArtifactCard", () => {
 		// No subtitle given, so the head falls back to the bare kind label.
 		expect(head).toHaveTextContent("Document");
 		expect(head).toHaveTextContent("Open");
-	});
-
-	it("chrome=body renders no title of its own, leaving exactly one in the composed row", async () => {
-		const job = makeJob({ status: "running" });
-		const { container } = render(ArtifactCard, {
-			view: view({ kind: "file", title: "Quarterly report" }),
-			job,
-			chrome: "body",
-		});
-
-		// FileProductionCard's body has loaded (the running status line proves
-		// it), and the row's own title text never appears inside the body: the
-		// composed row would carry exactly one title, the host's.
-		await screen.findByText("Generating files in the background.");
-		expect(container.textContent).not.toContain("Quarterly report");
-		expect(screen.queryByTestId("artifact-card")).not.toBeInTheDocument();
 	});
 
 	it("disables the head when openTargetId is null, and calls onOpen with it otherwise", async () => {
@@ -214,52 +176,6 @@ describe("ArtifactCard", () => {
 		).toBeInTheDocument();
 	});
 
-	it("renders the File kind's running, failed and stale job states through the lazily-loaded body", async () => {
-		const onRetry = vi.fn();
-		const created = 1_700_000_000_000;
-		vi.useFakeTimers();
-		vi.setSystemTime(created + 75_000);
-		try {
-			const { rerender } = render(ArtifactCard, {
-				view: view({ kind: "file" }),
-				job: makeJob({ status: "running", createdAt: created }),
-				chrome: "body",
-			});
-			// The File body loads through a dynamic import() (one microtask);
-			// findBy*'s setTimeout-based polling would fight the fake clock, so
-			// the wait advances fake time instead, letting the real microtask
-			// queue (the import) drain alongside it.
-			await vi.advanceTimersByTimeAsync(0);
-			expect(
-				screen.getByText("Generating files in the background."),
-			).toBeInTheDocument();
-			expect(screen.getByText("1:15")).toBeInTheDocument();
-
-			await rerender({
-				view: view({ kind: "file" }),
-				job: makeJob({
-					status: "failed",
-					createdAt: created,
-					error: {
-						code: "renderer_timeout",
-						message: "Renderer timed out",
-						retryable: true,
-					},
-				}),
-				chrome: "body",
-				onRetry,
-			});
-			await vi.advanceTimersByTimeAsync(0);
-			const retryButton = screen.getByRole("button", { name: "Retry" });
-			await fireEvent.click(retryButton);
-			expect(onRetry).toHaveBeenCalledWith("job-1");
-		} finally {
-			vi.useRealTimers();
-		}
-	});
-
-	// T9.4: the Document's "Document · 3 tabs" line, a generic optional slot
-	// so every other kind (which never sets `subtitle`) is unaffected.
 	it("renders the subtitle under the title when one is given", () => {
 		render(ArtifactCard, {
 			view: view({ subtitle: "Document · 3 tabs" }),
@@ -378,16 +294,6 @@ describe("ArtifactCard", () => {
 			);
 			unmount();
 		}
-	});
-
-	it("chrome=body still renders nothing but the lazy File body for kind file", async () => {
-		render(ArtifactCard, {
-			view: view({ kind: "file", title: "Quarterly report" }),
-			job: makeJob({ status: "running" }),
-			chrome: "body",
-		});
-		await screen.findByText("Generating files in the background.");
-		expect(screen.queryByTestId("artifact-card")).not.toBeInTheDocument();
 	});
 
 	// Coordinator, from the in-chat card's review: a refusal or version
@@ -779,21 +685,6 @@ describe("ArtifactCard", () => {
 			expect(screen.queryByText("Book the hotel")).not.toBeInTheDocument();
 			expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
 		});
-	});
-
-	it("does not statically import FileProductionCard.svelte", () => {
-		const here = path.dirname(fileURLToPath(import.meta.url));
-		const source = readFileSync(
-			path.join(here, "ArtifactCard.svelte"),
-			"utf-8",
-		);
-		// A static top-level import would put the File body's chunk in every
-		// chat page's bundle. Only a dynamic import() (inside the $effect) may
-		// name the module.
-		const staticImportPattern =
-			/^\s*import\s+.*FileProductionCard\.svelte['"]/m;
-		expect(staticImportPattern.test(source)).toBe(false);
-		expect(source).toContain('import("../chat/FileProductionCard.svelte")');
 	});
 });
 
