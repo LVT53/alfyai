@@ -4958,7 +4958,7 @@ async function handleRegenerate(
 		// removed while the user is still deciding. handleSend() itself is NOT
 		// gated a second time below — it's already covered by this check, and
 		// re-running it would risk a second round-trip re-showing the modal
-		// (e.g. after "Turn on local mode", which doesn't ack — see
+		// (e.g. after "Turn on private processing", which doesn't ack — see
 		// shouldWarnCloudConnector) for a single regenerate action.
 		const proceed = await prepareTurn();
 		if (

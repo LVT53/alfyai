@@ -7,8 +7,7 @@
 // require the local distill model and a chat model to be reachable.
 //
 // See `scripts/eval/README-option-a-fidelity.md` for what this harness
-// measures, how to run it on-box, and how its output backfills the
-// `connections.locality.fidelityNote` i18n copy (Issue 7.4).
+// measures and how to run it on-box.
 
 export type OptionAFidelityCapability =
 	| "calendar"

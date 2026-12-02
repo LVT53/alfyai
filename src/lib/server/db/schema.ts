@@ -90,14 +90,13 @@ export const users = sqliteTable("users", {
 	connectionCloudAck: integer("connection_cloud_ack", { mode: "boolean" })
 		.notNull()
 		.default(false),
-	// Option A: when true, connector data (files/emails/etc.) is routed through
-	// a local model to produce a privacy-preserving distilled summary before it
-	// reaches a cloud chat model, instead of surfacing the Option-C warning.
+	// Drizzle enables private processing for new accounts. Existing accounts
+	// keep their stored choice, including the legacy false default.
 	connectionLocalDistill: integer("connection_local_distill", {
 		mode: "boolean",
 	})
 		.notNull()
-		.default(false),
+		.$defaultFn(() => true),
 	// Free-text standing guidance the user typed, followed in every chat
 	// (hence the system message, not the turn packet). NULL and '' are the
 	// same stored state: the settings API normalises whitespace-only input to

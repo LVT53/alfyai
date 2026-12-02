@@ -95,18 +95,39 @@ async function openConnectionsTab(page: Page) {
 }
 
 test.describe("settings connections tab", () => {
-	test("puts the privacy control first and says what it does", async ({
+	test("defaults to private processing and saves an explicit opt-out", async ({
 		page,
 	}) => {
 		await login(page);
 		await stubConnections(page, [connection()]);
+		await page.unroute("**/api/connections/locality");
 		await openConnectionsTab(page);
 
 		const privacy = page.getByTestId("connections-locality");
-		await expect(privacy).toContainText("Keep connected data on this device");
-		await expect(page.getByTestId("connections-locality-state")).toHaveText(
-			/On/,
-		);
+		const toggle = privacy.getByRole("switch", {
+			name: "Keep connected data on AlfyAI's own model",
+		});
+		await expect(privacy).toContainText("AlfyAI’s server");
+		await expect(toggle).toBeChecked();
+		try {
+			const saved = page.waitForResponse(
+				(response) =>
+					response.url().endsWith("/api/connections/locality") &&
+					response.request().method() === "PATCH",
+			);
+			await toggle.click();
+			expect((await saved).ok()).toBe(true);
+			await openConnectionsTab(page);
+			await expect(toggle).toBeEnabled();
+			await expect(toggle).not.toBeChecked();
+			await expect(page.getByTestId("connections-locality-state")).toHaveText(
+				"Off",
+			);
+		} finally {
+			await page.request.patch("/api/connections/locality", {
+				data: { localDistill: true },
+			});
+		}
 	});
 
 	// One grammar: every row is a word plus a sentence saying what happened
