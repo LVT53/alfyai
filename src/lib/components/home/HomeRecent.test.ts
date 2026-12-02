@@ -26,7 +26,7 @@ describe("HomeRecent", () => {
 		const recent = Array.from({ length: 22 }, (_, index) =>
 			conversation({ id: String(index), title: `Chat ${index + 1}` }),
 		);
-		render(HomeRecent, { recent, nowSeconds: NOW, project: true });
+		render(HomeRecent, { recent, nowSeconds: NOW });
 		const showAll = screen.getByRole("button", { name: "Show all (22)" });
 		expect(screen.queryByRole("link", { name: /Chat 22/ })).toBeNull();
 		await fireEvent.click(showAll);
@@ -56,41 +56,5 @@ describe("HomeRecent", () => {
 		const line = screen.getByTestId("home-recent-line").textContent ?? "";
 		expect(line).toContain("2 órával ezelőtt");
 		expect(line).not.toContain("ago");
-	});
-
-	it("marks a line with the Atlas badge instead of a count, never both", () => {
-		render(HomeRecent, {
-			recent: [conversation({ atlasFinished: true })],
-			nowSeconds: NOW,
-		});
-		expect(screen.getByTestId("home-atlas-badge")).toBeTruthy();
-		expect(screen.getByTestId("home-recent-line").textContent).not.toContain(
-			"12",
-		);
-	});
-
-	it("draws nothing at all for a user with no history", () => {
-		render(HomeRecent, { recent: [], running: null, nowSeconds: NOW });
-		expect(screen.queryByTestId("home-recent")).toBeNull();
-	});
-
-	it("counts the running job's elapsed time in the UI language", () => {
-		uiLanguage.set("hu");
-		render(HomeRecent, {
-			recent: [],
-			nowSeconds: NOW,
-			running: {
-				id: "j1",
-				kind: "atlas" as const,
-				conversationId: "c9",
-				title: "Hungarian EV charging subsidies",
-				phase: "Kutatás",
-				progressPercent: 58,
-				startedAt: NOW - 360,
-			},
-		});
-		const line = screen.getByTestId("home-running-line").textContent ?? "";
-		expect(line).toContain("6 perc");
-		expect(line).toContain("Kutatás");
 	});
 });

@@ -46,7 +46,7 @@ describe("phone header", () => {
 
 		const header = screen.getByRole("banner");
 		expect(within(header).getAllByRole("button")).toHaveLength(2);
-		expect(header.querySelector(".logo-mark")).toBeNull();
+		expect(within(header).getByTestId("mobile-home-mark")).toBeInTheDocument();
 
 		await fireEvent.click(
 			screen.getByRole("button", { name: "Toggle sidebar" }),
@@ -54,6 +54,8 @@ describe("phone header", () => {
 		expect(get(sidebarOpen)).toBe(true);
 		await fireEvent.click(screen.getByTestId("incognito-arm-phone"));
 		expect(get(landingIncognitoArmed)).toBe(true);
+		await fireEvent.click(screen.getByTestId("incognito-arm-phone"));
+		expect(get(landingIncognitoArmed)).toBe(false);
 	});
 
 	it("opens the localized sheet and can pin a chat", async () => {

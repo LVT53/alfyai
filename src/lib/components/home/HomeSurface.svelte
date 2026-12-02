@@ -28,11 +28,9 @@ import type {
 	ImageMark,
 	ImageMarksRequest,
 } from "$lib/shared/artifacts/image-body";
-import { VenetianMask } from "@lucide/svelte";
 import { fade, fly } from "svelte/transition";
 import { reducedMotionAware } from "$lib/utils/motion";
 import { INCOGNITO_GREETINGS } from "$lib/i18n/chat";
-import { shouldShowIncognitoArm } from "$lib/client/home/landing-incognito";
 import { makeGrammarFormatters } from "$lib/client/connections/status-grammar";
 import {
 	cleanupPreparedConversation,
@@ -70,7 +68,6 @@ import {
 	landingIncognitoArmed,
 	landingIncognitoArmVisible,
 	landingResetRequested,
-	requestSearchModalOpen,
 } from "$lib/stores/ui";
 import { get } from "svelte/store";
 import type {
@@ -81,6 +78,7 @@ import type {
 } from "$lib/client/api/home";
 import HomeProjects from "$lib/components/home/HomeProjects.svelte";
 import HomeRecent from "$lib/components/home/HomeRecent.svelte";
+import HomeRunning from "$lib/components/home/HomeRunning.svelte";
 import HomeWeeklyBars from "$lib/components/home/HomeWeeklyBars.svelte";
 import {
 	dayKeyFor,
@@ -136,7 +134,7 @@ export type HomeMode =
 interface Props {
 	mode: HomeMode;
 	/** Already scoped by the caller: all conversations on home, this project's on the project page. */
-	recent: HomeRecentConversation[];
+	recent?: HomeRecentConversation[];
 	weekly?: HomeWeeklyBucket[];
 	weeklyTotal?: number;
 	/**
@@ -264,11 +262,11 @@ const composerPlaceholder = $derived(
 
 // prefers-reduced-motion: the CSS reset in app.css cannot reach this
 // JS-driven transition (see motion.ts), so wrap it explicitly.
+const boardFly = reducedMotionAware(fly);
 const statusFade = reducedMotionAware(fade);
 const greetingFade = reducedMotionAware(fade);
 // The home board's three strips under the composer arrive together once the
 // summary lands, rather than popping in one at a time as each read returns.
-const boardFly = reducedMotionAware(fly);
 
 function canReuseLandingPreparedConversation(
 	detail: Pick<
@@ -371,24 +369,6 @@ let preparedConversationEpoch = $state(0);
 let conversationDraft: ConversationDraft | null = $state(null);
 const draftPersistence = createDraftPersistence();
 
-// Incognito, one-way (docs/plans/incognito-one-way-spec.md §2-3). The mask
-// button here — and its phone-header twin, see stores/ui.ts — is the ONLY
-// place incognito can be armed, and it lasts as long as the decision does:
-// until a message has been SENT, not until a conversation exists. Those are
-// not the same moment. The landing page creates its conversation from the
-// first keystroke (draft persistence) and from the first attachment, so a
-// rule keyed on `preparedConversationId` took the button away the instant
-// the user started typing — which is the instant most people think "wait,
-// not this one". A conversation with no messages in it has had nothing
-// learned from it yet, which is exactly the condition the server's own
-// empty-conversation PATCH allows (spec §1), so arming one is honest.
-// `sendStarted` is the line: it goes true at the top of handleSend and never
-// comes back, and the chat page has its own rule for a conversation that
-// already carries messages (no button there at all). The armed flag itself
-// lives in a shared store (`landingIncognitoArmed`) rather than local state
-// so Header's phone button — mounted in the layout, not this page — arms
-// the same flag instead of a second copy of it.
-let incognitoArmTooltipVisible = $state(false);
 // Picked once per mount (not at arm time) so it is ready the instant the
 // button is tapped, and stable for the rest of the page's life — no re-roll
 // on reactive updates. Only ever shown after arming, so the SSR render (which
@@ -401,20 +381,12 @@ const incognitoGreeting = $derived.by(() => {
 		pool[incognitoGreetingIndex % pool.length] ?? INCOGNITO_GREETINGS.en[0]
 	);
 });
-const showIncognitoArm = $derived(
-	shouldShowIncognitoArm({
-		messageSendStarted: sendStarted,
-		armed: $landingIncognitoArmed,
-	}),
-);
-
 $effect(() => {
-	landingIncognitoArmVisible.set(showIncognitoArm);
+	landingIncognitoArmVisible.set(!sendStarted);
 });
 
-function armIncognito() {
-	landingIncognitoArmed.set(true);
-	incognitoArmTooltipVisible = false;
+function toggleLandingIncognito() {
+	landingIncognitoArmed.update((armed) => !armed);
 }
 
 /**
@@ -433,10 +405,7 @@ function consumeLandingResetRequest(): boolean {
 /**
  * "New chat" pressed while this page was already the page on screen: the
  * navigation went to the URL it is already on and nothing remounted, so the
- * reset `onMount` would have done has to happen here instead. Without it an
- * armed-but-unsent landing had no way out of incognito at all — the mask
- * button was gone (armed), the tint was on, and every New chat button was a
- * no-op (2026-09-22 bug report).
+ * reset `onMount` would have done has to happen here instead.
  *
  * Letting go of the prepared conversation is the other half. A draft typed
  * on an armed landing has already created one, and it is incognito; leaving
@@ -447,7 +416,9 @@ function consumeLandingResetRequest(): boolean {
  */
 function resetLandingForNewChat() {
 	landingIncognitoArmed.set(false);
-	incognitoArmReconciliation = null;
+	incognitoReconciliation = null;
+	requestedIncognito = false;
+	confirmedIncognito = false;
 
 	const staleConversationId = preparedConversationId;
 	preparedConversationId = null;
@@ -497,6 +468,7 @@ $effect(() => {
 		preparedConversationId = null;
 		preparedConversationPromise = null;
 		preparedConversationEpoch += 1;
+		incognitoReconciliation = null;
 		setLandingDraftConversationId(null);
 		draftPersistence.clear();
 		conversationDraft = null;
@@ -506,53 +478,123 @@ $effect(() => {
 	});
 });
 
-// Arming carries the choice to a conversation that already exists — the
-// ordinary case now that the button outlives the draft's own conversation,
-// and the racy one before that (a tap landing while the creating POST is
-// still in flight, when `preparedConversationId` has not been assigned yet).
-// Either way the conversation has no messages in it, which is exactly what
-// the server's empty-conversation PATCH allows (spec §1).
-//
-// A failure here DISARMS rather than shrugging: the stage, the greeting and
-// the composer would otherwise go on saying "incognito" over a row that says
-// `memory_incognito = 0`, and a promise that is only visually kept is the
-// one failure mode incognito cannot have. Disarming puts the button back, so
-// the tap can simply be made again.
-//
-// Keyed on the store alone (Header's phone button arms the same flag without
-// going through `armIncognito` above), so it snapshots what exists at the
-// instant of the tap and does not re-run when a later, correctly-armed
-// creation assigns `preparedConversationId`.
-let incognitoArmReconciliation: Promise<void> | null = null;
+// Carry the choice through draft creation, and serialize rapid toggles.
+let incognitoReconciliation: Promise<boolean> | null = null;
+let requestedIncognito = false;
+let confirmedIncognito = false;
 $effect(() => {
-	if (!$landingIncognitoArmed) return;
+	const armed = $landingIncognitoArmed;
 	untrack(() => {
-		if (incognitoArmReconciliation) return;
+		if (requestedIncognito === armed) return;
+		requestedIncognito = armed;
 		const pending = preparedConversationPromise;
+		const epoch = preparedConversationEpoch;
 		if (!pending && !preparedConversationId) return;
-		incognitoArmReconciliation = (async () => {
-			// A restored conversation is not settled until its own validation
-			// has run: one that turns out to carry messages is discarded here
-			// (`restorePreparedConversation`), and re-reading the id afterwards
-			// leaves nothing to PATCH — the next creation carries the flag
-			// instead, which is the right answer rather than a doomed write.
-			if (!pending) await preparedConversationValidationPromise;
-			const id = pending ? await pending : preparedConversationId;
-			if (!id) return;
-			await setConversationMemoryIncognito(id);
-			updateConversationMemoryIncognitoLocal(id, true);
-		})().catch(() => {
-			incognitoArmReconciliation = null;
-			landingIncognitoArmed.set(false);
-		});
+		const previous = incognitoReconciliation;
+		incognitoReconciliation = (async () => {
+			try {
+				await previous;
+				if (!pending) await preparedConversationValidationPromise;
+				const id = pending ? await pending : preparedConversationId;
+				if (epoch !== preparedConversationEpoch || !id) return false;
+				await setConversationMemoryIncognito(id, armed);
+				if (epoch !== preparedConversationEpoch) return false;
+				confirmedIncognito = armed;
+				updateConversationMemoryIncognitoLocal(id, armed);
+				return true;
+			} catch {
+				if (
+					epoch === preparedConversationEpoch &&
+					requestedIncognito === armed
+				) {
+					landingIncognitoArmed.set(confirmedIncognito);
+					showToast({
+						type: "error",
+						message: $t("chat.incognitoChangeFailed"),
+					});
+				}
+				return false;
+			}
+		})();
 	});
 });
+
+// Resolve before MessageInput clears the draft. A failed or superseded choice
+// leaves its text and attachments ready for the person to send again.
+async function confirmIncognitoBeforeSend(): Promise<boolean> {
+	const epoch = preparedConversationEpoch;
+	const armed = $landingIncognitoArmed;
+	await tick();
+	const pending = incognitoReconciliation;
+	const confirmed = pending ? await pending : true;
+	return (
+		confirmed &&
+		epoch === preparedConversationEpoch &&
+		pending === incognitoReconciliation &&
+		armed === $landingIncognitoArmed
+	);
+}
 
 // The first name or nothing — see greetingFirstName. The email is deliberately
 // NOT a fallback: "Good morning, levente.alf." is an address read aloud, and
 // the nameless line is a better sentence than that.
 const greetingName = $derived(greetingFirstName(displayName));
 let homeComposerLayer = $state<HTMLDivElement | null>(null);
+// Auto margins settle the layout. Animate only the change in its resting
+// position, continuing from the visible position if a second part arrives.
+function glideHomeColumn(column: HTMLDivElement) {
+	const layer = column.parentElement;
+	if (
+		!layer ||
+		typeof ResizeObserver === "undefined" ||
+		typeof matchMedia === "undefined"
+	)
+		return;
+	const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+	let previousTop = column.offsetTop;
+	let previousHeight = layer.parentElement?.clientHeight ?? layer.clientHeight;
+	let motion: Animation | undefined;
+	const observer = new ResizeObserver(() => {
+		const top = column.offsetTop;
+		const height = layer.parentElement?.clientHeight ?? layer.clientHeight;
+		if (
+			layer.classList.contains("home-composer-layer") &&
+			!reducedMotion.matches &&
+			height === previousHeight &&
+			top !== previousTop
+		) {
+			const shownTop =
+				column.getBoundingClientRect().top - layer.getBoundingClientRect().top;
+			motion?.cancel();
+			const style = getComputedStyle(column);
+			motion = column.animate?.(
+				[
+					{ translate: `0 ${previousTop - top + shownTop - top}px` },
+					{ translate: "0 0" },
+				],
+				{
+					duration: Number.parseFloat(
+						style.getPropertyValue("--duration-emphasis"),
+					),
+					easing: style.getPropertyValue("--ease-out").trim(),
+				},
+			);
+		}
+		previousTop = top;
+		previousHeight = height;
+	});
+	observer.observe(column);
+	const clearMotion = () => motion?.cancel();
+	reducedMotion.addEventListener("change", clearMotion);
+	return {
+		destroy() {
+			observer.disconnect();
+			clearMotion();
+			reducedMotion.removeEventListener("change", clearMotion);
+		},
+	};
+}
+
 let nowSeconds = $state(Math.floor(Date.now() / 1000));
 
 // The greeting. The pool, the weights and the rule live in
@@ -749,14 +791,8 @@ function handleDrop(event: DragEvent) {
 }
 
 onMount(() => {
-	// A fresh landing visit always starts unarmed — this is a shared store
-	// (Header's phone button reads/writes it too), so a previous visit's
-	// true must not leak into this one. `landingIncognitoArmVisible` is NOT
-	// reset here as well: it is entirely effect-driven from
-	// `showIncognitoArm` below, and setting it here too raced that effect —
-	// whichever ran second won, and onMount running after the effect's
-	// first (correct) pass silently pinned it back to false for the rest of
-	// the visit.
+	// A previous landing visit's incognito state must not leak into this one.
+	// The draft restore can re-arm this visit from the stored conversation.
 	landingIncognitoArmed.set(false);
 
 	const previousId = consumePreviousConversationId();
@@ -897,15 +933,17 @@ async function ensurePreparedConversation(): Promise<string> {
  */
 async function createPreparedConversationForScope(): Promise<string> {
 	const epoch = preparedConversationEpoch;
+	const armedAtCreation = $landingIncognitoArmed;
 	const scope = projectId;
 	const id = await createNewConversation({
-		memoryIncognito: $landingIncognitoArmed,
+		memoryIncognito: armedAtCreation,
 		projectId: scope,
 	});
 	if (epoch !== preparedConversationEpoch || scope !== projectId) {
 		cleanupPreparedConversation({ conversationId: id });
 		return ensurePreparedConversation();
 	}
+	confirmedIncognito = armedAtCreation;
 	preparedConversationId = id;
 	setLandingDraftConversationId(id);
 	return id;
@@ -919,7 +957,9 @@ async function prepareMemoryNote(): Promise<string> {
 	if ($landingIncognitoArmed)
 		throw new Error("Incognito does not accept memory notes");
 	const id = await ensurePreparedConversation();
-	if (incognitoArmReconciliation) await incognitoArmReconciliation;
+	if (incognitoReconciliation && !(await incognitoReconciliation)) {
+		throw new Error("Could not confirm conversation memory mode");
+	}
 	if (
 		epoch !== preparedConversationEpoch ||
 		originProject !== projectId ||
@@ -977,12 +1017,9 @@ async function handleSend(payload: MessageInputSendPayload) {
 
 	try {
 		const id = payload.conversationId ?? (await ensurePreparedConversation());
-		// Incognito, one-way: if the arm landed on a conversation that was
-		// already being created, the PATCH that carries it to the server is
-		// still in flight — and once this send stores a message the server
-		// refuses it (spec §1, `incognito_requires_empty_conversation`). Wait
-		// for it rather than race it.
-		if (incognitoArmReconciliation) await incognitoArmReconciliation;
+		await tick();
+		// Finish applying the draft's memory mode before the first send locks it.
+		if (incognitoReconciliation) await incognitoReconciliation;
 		currentConversationId.set(id);
 		upsertConversationLocal(
 			id,
@@ -1075,18 +1112,10 @@ async function restorePreparedConversation(conversationId: string) {
 		) {
 			forgetRestoredMarks(conversationId);
 		}
-		// Incognito, one-way: the armed flag itself is page state and does not
-		// survive a reload, but the conversation it was applied to does. A
-		// reload after arming and typing (the draft created the conversation)
-		// would otherwise come back with the tint, the greeting, the dashed
-		// composer and the mask face all gone, over a conversation that is
-		// incognito for the rest of its life — the promise kept, but invisibly,
-		// which is its own kind of wrong. The stored row is the truth here.
+		// The draft can return on reload. Restore its saved mode without another write.
 		if (payload.conversation.memoryIncognito) {
-			// Already true on the server, so nothing for the reconciliation
-			// above to carry there — claim it before arming, or arming would
-			// send a PATCH that only repeats what the row already says.
-			incognitoArmReconciliation ??= Promise.resolve();
+			requestedIncognito = true;
+			confirmedIncognito = true;
 			landingIncognitoArmed.set(true);
 		}
 		conversationDraft = payload.draft ?? null;
@@ -1233,59 +1262,21 @@ function handleDraftChange(payload: MessageInputDraftPayload) {
 	<div
 		class="chat-stage relative flex min-h-0 flex-1 overflow-hidden rounded-lg"
 		class:stage--incognito={$landingIncognitoArmed}
+		class:home-stage={!isProjectMode && !sendStarted}
 	>
-		<!-- Incognito, one-way (spec §2) — the ONLY place the flag can be
-		     armed, and only while no conversation exists yet. Tapping it arms
-		     incognito locally (MessageInput's own state, fed by the
-		     memoryIncognito prop below) and the button fades out; the
-		     conversation is created with memoryIncognito: true the moment one
-		     is first needed, never before. -->
-		{#if showIncognitoArm}
-			<div class="incognito-arm-wrap" transition:statusFade={{ duration: 150 }}>
-				<button
-					type="button"
-					class="incognito-arm"
-					data-testid="incognito-arm"
-					use:spotlightTarget={"home.incognito"}
-					aria-label={$t('chat.incognitoArm')}
-					aria-describedby="incognito-arm-tooltip"
-					onclick={armIncognito}
-					onmouseenter={() => (incognitoArmTooltipVisible = true)}
-					onmouseleave={() => (incognitoArmTooltipVisible = false)}
-					onfocus={() => (incognitoArmTooltipVisible = true)}
-					onblur={() => (incognitoArmTooltipVisible = false)}
-				>
-					<VenetianMask size={20} strokeWidth={1.8} aria-hidden="true" />
-				</button>
-				{#if incognitoArmTooltipVisible}
-					<!-- The button's accessible name says what tapping it does; the
-					     one-way rule is only in here, so the button points at it
-					     rather than leaving a screen reader with the name alone.
-					     Focus opens the tooltip, so the description is present by
-					     the time it is read. -->
-					<div
-						class="incognito-arm-tooltip"
-						id="incognito-arm-tooltip"
-						role="tooltip"
-						data-testid="incognito-arm-tooltip"
-						transition:statusFade={{ duration: 120 }}
-					>
-						<div class="incognito-arm-tooltip__title">{$t('chat.incognitoArmTitle')}</div>
-						<div class="incognito-arm-tooltip__body">{$t('chat.incognitoArmBody')}</div>
-					</div>
-				{/if}
-			</div>
-		{/if}
-
 		<div
 			bind:this={homeComposerLayer}
 			class="composer-layer"
+			class:home-composer-layer={!isProjectMode && !sendStarted}
+			data-testid={!isProjectMode && summaryLoaded && !sendStarted && !$landingIncognitoArmed ? "home-board" : undefined}
 			class:project-composer-layer={isProjectMode && !sendStarted}
 			class:composer-layer-animate={isFromChat && animateIn}
 			class:composer-layer-no-animate={!isFromChat}
 			class:composer-layer-handoff={sendStarted}
 		>
-			<div class="home-column mx-auto flex w-full max-w-[780px] flex-col px-1">
+			<div class="home-column mx-auto flex w-full max-w-[780px] flex-col"
+				class:px-1={isProjectMode}
+				use:glideHomeColumn>
 				{#if !sendStarted}
 					{#if isProjectMode}
 						<header class="project-header">
@@ -1339,6 +1330,7 @@ function handleDraftChange(payload: MessageInputDraftPayload) {
 				<MessageInput
 					dropState={fileDragActive ? "ready" : undefined}
 					onSend={handleSend}
+					beforeSend={confirmIncognitoBeforeSend}
 					onDraftChange={handleDraftChange}
 					draftUndoScope={preparedConversationEpoch}
 					disabled={creating}
@@ -1348,6 +1340,7 @@ function handleDraftChange(payload: MessageInputDraftPayload) {
 					onInstructionCommand={(text) => openInstructionDialog?.(text)}
 					conversationId={preparedConversationId}
 					memoryIncognito={$landingIncognitoArmed}
+					onToggleIncognito={sendStarted ? undefined : toggleLandingIncognito}
 					onMemoryIncognitoChange={(value, id) =>
 						updateConversationMemoryIncognitoLocal(id, value)}
 					contextStatus={null}
@@ -1378,47 +1371,20 @@ function handleDraftChange(payload: MessageInputDraftPayload) {
 					autofocus={focusComposer}
 				/>
 
-				{#if !sendStarted && !$landingIncognitoArmed && (summaryLoaded || isProjectMode)}
-					<!-- Armed incognito hides the whole board: no history, no
-					     counting, just the greeting and the composer (spec §3). The
-					     project page's board is its chats, which is history, so it goes
-					     with the rest.
-					     What is left is the projects row, then Recent, then the
-					     tool-health strip as the last and quietest line. -->
-					<div
-						class="home-board"
-						in:boardFly={{ y: 6, duration: 220, delay: 40 }}
-						data-testid="home-board"
-					>
-						<!-- The same Intl pair the recent lines and the project page's own
-						     stats line read, so the two "3 hours ago"s on this screen can
-						     never disagree. -->
-						{#if !isProjectMode}
-							<HomeProjects
-								projects={projectCards}
-								formatRelative={(seconds) => formatters.relative(seconds)}
-							/>
+				{#if !sendStarted && !$landingIncognitoArmed}
+					{#if isProjectMode}
+						<div class="home-board" in:boardFly={{ y: 6, duration: 220, delay: 40 }} data-testid="home-board">
+							{#key projectId}
+								<HomeRecent recent={recentLines} {nowSeconds} />
+							{/key}
+						</div>
+					{:else}
+						{#if running}
+							<HomeRunning {running} {nowSeconds} />
 						{/if}
-
-						{#key projectId}
-							<HomeRecent
-								recent={recentLines}
-								running={running}
-								{nowSeconds}
-								project={isProjectMode}
-								onAllConversations={requestSearchModalOpen}
-							/>
-						{/key}
-
-						{#if !isProjectMode}
-							<div class="home-strip">
-								<DegradedCapabilitiesBanner
-									isAdmin={isAdmin}
-									variant="strip"
-								/>
-							</div>
-						{/if}
-					</div>
+						<HomeProjects projects={projectCards} formatRelative={(seconds) => formatters.relative(seconds)} />
+						<DegradedCapabilitiesBanner {isAdmin} variant="strip" />
+					{/if}
 				{/if}
 			</div>
 		</div>
@@ -1445,33 +1411,13 @@ function handleDraftChange(payload: MessageInputDraftPayload) {
 {/if}
 
 <style>
-	/* HomeV4A "Compact": three groups instead of four — the greeting with the
-	   record on its line, the composer, then everything else underneath as
-	   reference. The composer is the second thing on the page and the first
-	   thing you can act on, which is the correct order for a chat app. */
 	.home-band {
 		display: flex;
 		align-items: flex-end;
 		justify-content: space-between;
-		gap: 26px;
-		margin-bottom: 20px;
+		gap: 12px;
+		flex-wrap: wrap;
 		padding: 0 2px;
-	}
-
-	/* The air above the greeting. HomeV4A gives the greeting room to land in
-	   rather than starting it against the top of the stage; the layer below is
-	   vertically centred, so the air is carried as the band's own padding and
-	   exists only in the greeting state — once the composer hands off to a
-	   conversation the band is gone and takes its padding with it.
-
-	   Behind a height query because air is the FIRST thing that should give
-	   way: on a 460px-tall window the board already scrolls to keep the
-	   composer whole, and a decorative 40px must not be the reason it has to.
-	   (Phone sizing lives with the rest of the phone rules below.) */
-	@media (min-height: 560px) {
-		.home-band {
-			padding-top: 40px;
-		}
 	}
 
 	.home-greeting {
@@ -1505,104 +1451,6 @@ function handleDraftChange(payload: MessageInputDraftPayload) {
 		color: color-mix(in srgb, var(--text-primary) 88%, transparent 12%);
 	}
 
-	/* ── The incognito arm button (spec §2) ──────────────────────────────
-	   The only place the flag can be armed: a 40px round icon button,
-	   top-right of the stage, gone the instant a conversation exists by any
-	   route (tapped, or an attachment creating one first). Below the same
-	   1024px ("lg") breakpoint Header.svelte's own `lg:hidden` phone bar
-	   uses, the phone header draws its own mask button in that bar instead
-	   — this one steps aside there rather than drawing a second, redundant
-	   control the mockup never shows both of at once. */
-	.incognito-arm-wrap {
-		position: absolute;
-		top: 18px;
-		right: 22px;
-		z-index: 5;
-		display: flex;
-		flex-direction: column;
-		align-items: flex-end;
-		gap: 8px;
-	}
-
-	@media (max-width: 1023px) {
-		.incognito-arm-wrap {
-			display: none;
-		}
-	}
-
-	.incognito-arm {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		width: 40px;
-		height: 40px;
-		border: 1px solid var(--border-default);
-		border-radius: 9999px;
-		background: var(--surface-elevated);
-		color: var(--text-secondary);
-		box-shadow: var(--shadow-sm);
-		cursor: pointer;
-		transition:
-			color var(--duration-standard) var(--ease-out),
-			border-color var(--duration-standard) var(--ease-out);
-	}
-
-	.incognito-arm:hover,
-	.incognito-arm:focus-visible {
-		color: var(--text-primary);
-		border-color: var(--border-focus);
-	}
-
-	.incognito-arm:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
-	}
-
-	/* 44px hit area on a coarse pointer, without growing the 40px glyph the
-	   mockup specifies — the button keeps its visual size and gains padding
-	   that pushes the box (border-box) out to the touch target. */
-	@media (pointer: coarse) {
-		.incognito-arm {
-			width: 44px;
-			height: 44px;
-		}
-	}
-
-	.incognito-arm-tooltip {
-		max-width: 220px;
-		border-radius: 8px;
-		background: var(--text-primary);
-		padding: 8px 10px;
-		box-shadow: var(--shadow-lg);
-		font-family: var(--font-sans);
-		font-size: 12px;
-		line-height: 1.35;
-		color: var(--surface-page);
-	}
-
-	.incognito-arm-tooltip__title {
-		font-weight: 600;
-	}
-
-	.incognito-arm-tooltip__body {
-		margin-top: 2px;
-		color: color-mix(in srgb, var(--surface-page) 82%, var(--text-muted) 18%);
-	}
-
-	/* The column used to be a greeting and a box, which always fitted. Now that
-	   Recent and the strip hang off the bottom of a vertically centred layer, a
-	   short window (or a phone in landscape) can run it past the stage.
-
-	   The scroll goes on the BOARD, not on the column. A scroll container on the
-	   column would clip everything the composer opens upwards out of its own
-	   footer — the "+" menu, the accounts popover, the model picker are all
-	   `bottom: 100%` boxes taller than the greeting above them, and a scrolling
-	   ancestor cuts them off mid-air. The board hangs BELOW the composer and
-	   opens nothing, so it can scroll without taking the composer's overlays
-	   with it. The layer takes the stage's height as its ceiling so there is a
-	   height for the board to be short of in the first place; `max-height: 100%`
-	   on the column alone resolved against an auto-height parent and did
-	   nothing at all. */
 	.composer-layer {
 		display: flex;
 		flex-direction: column;
@@ -1638,39 +1486,15 @@ function handleDraftChange(payload: MessageInputDraftPayload) {
 		margin-bottom: 1rem;
 	}
 
-	/* The tool-health strip sits 12px under Recent. It is last because it is
-	   about the system rather than about you. */
-	.home-strip {
-		margin-top: 12px;
-	}
-
 	@media (max-width: 767px) {
 		.home-band {
-			gap: 14px;
-			margin-bottom: 18px;
+			flex-direction: column;
+			align-items: flex-start;
+			gap: 6px;
 		}
-
-		.home-greeting {
-			font-size: 1.4rem;
-		}
-
-		/* Even a first name pushes the greeting to a third line at 390px. */
-		.home-greeting-full {
-			display: none;
-		}
-
-		.home-greeting-plain {
-			display: inline;
-		}
-	}
-
-	/* 24px rather than 40 on a phone: 40 on a 390×844 screen is air bought with
-	   the bottom of the composer, and the composer staying above the fold is
-	   worth more than the gap. Asserted in home-compact.spec.ts. */
-	@media (max-width: 767px) and (min-height: 560px) {
-		.home-band {
-			padding-top: 24px;
-		}
+		.home-greeting { font-size: 1.375rem; }
+		.home-greeting-full { display: none; }
+		.home-greeting-plain { display: inline; }
 	}
 
 	.composer-layer {
@@ -1711,13 +1535,29 @@ function handleDraftChange(payload: MessageInputDraftPayload) {
 			opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
 	}
 
-	/* On mobile the header (52px) shifts the available area down, making top:50%
-	   land 26px below the true screen center. Compensate by nudging up. */
+	.home-stage {
+		overflow-y: auto;
+	}
+
+	.home-composer-layer {
+		position: relative;
+		top: auto;
+		opacity: 1;
+		transform: none;
+		transition: none;
+		max-height: none;
+		width: 100%;
+		min-height: min-content;
+		padding: 24px;
+	}
+	.home-composer-layer .home-column {
+		container: notices / inline-size;
+		margin-block: auto;
+		gap: 14px;
+	}
 	@media (max-width: 767px) {
-		.composer-layer-no-animate,
-		.composer-layer-animate {
-			top: calc(50% - 26px);
-		}
+		/* Offset the center by half of the 60px phone header. */
+		.home-composer-layer { padding: 24px 12px 84px; }
 	}
 
 	.project-composer-layer {

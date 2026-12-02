@@ -121,7 +121,7 @@ describe("the guide's drawings", () => {
 	// (`write-card-view.ts`).
 	// Stay organized: the sidebar's search pill and section heads
 	// (`Sidebar`, `ConversationList`), and Home's projects row and Recent list
-	// (`HomeProjects`, `HomeRecent`).
+	// (`HomeProjects`, `HomeRunning`).
 	// Your account: Settings > Profile's two-step row, Your Activity, Preferences
 	// and Data & privacy cards.
 	const WORDS: Record<GuideSectionId, readonly I18nKey[]> = {
@@ -202,7 +202,7 @@ describe("the guide's drawings", () => {
 			"sidebar.projects",
 			"sidebar.recent",
 			"home.projectsHeading",
-			"home.allConversations",
+			"chat.incognitoChip",
 			"home.runningNow",
 		],
 		account: [

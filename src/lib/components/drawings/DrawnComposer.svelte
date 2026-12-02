@@ -1,5 +1,13 @@
 <script lang="ts">
-import { ChevronDown, Cpu, Paperclip, Plug, Plus, Send } from "@lucide/svelte";
+import {
+	ChevronDown,
+	Cpu,
+	Paperclip,
+	Plug,
+	Plus,
+	Send,
+	VenetianMask,
+} from "@lucide/svelte";
 import { t } from "$lib/i18n";
 import DrawnBar from "./DrawnBar.svelte";
 import { isLit } from "./drawing-spot";
@@ -9,11 +17,13 @@ let {
 	attachSpot,
 	roomSpot,
 	menuOpen = false,
+	showIncognito = false,
 }: {
 	lit?: string | null;
 	attachSpot?: string;
 	roomSpot?: string;
 	menuOpen?: boolean;
+	showIncognito?: boolean;
 } = $props();
 </script>
 
@@ -38,6 +48,12 @@ let {
 			<span class="drawn-ic"><Plug size="100%" aria-hidden="true" /></span>
 			{$t('chat.connectionsPill')}
 		</span>
+		{#if showIncognito}
+			<span class="pill" data-drawing-spot="incognito" class:drawing-spot-lit={isLit('incognito', lit)}>
+				<span class="drawn-ic"><VenetianMask size="100%" aria-hidden="true" /></span>
+				<span class="incognito-word">{$t('chat.incognitoChip')}</span>
+			</span>
+		{/if}
 		<span class="ring" data-drawing-spot={roomSpot} class:drawing-spot-lit={isLit(roomSpot, lit)}><span class="ring-arc"></span></span>
 	</div>
 </div>
@@ -110,7 +126,7 @@ let {
 	}
 
 	@container (max-width: 220px) {
-		.model {
+		.model, .incognito-word {
 			display: none;
 		}
 	}

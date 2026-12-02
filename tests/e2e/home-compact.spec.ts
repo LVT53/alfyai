@@ -11,15 +11,10 @@ import {
 } from "../../src/lib/server/db/schema";
 import { createConversation as createServerConversation } from "../../src/lib/server/services/conversations";
 import { createMessage } from "../../src/lib/server/services/messages";
-import {
-	deleteConversationInSidebar,
-	login,
-	renameConversationInSidebar,
-	TEST_EMAIL,
-} from "./helpers";
+import { login, TEST_EMAIL, waitForStableBoundingBox } from "./helpers";
 
 /**
- * The chat home rebuilt to HomeV4A "Compact".
+ * Home’s greeting, activity and running work.
  *
  * Every strip here is seeded directly into the database rather than produced by
  * a real turn — the point of these tests is what the home screen draws from the
@@ -149,7 +144,7 @@ async function gotoHome(page: Page) {
 	await page.getByTestId("home-board").waitFor({ timeout: 15000 });
 }
 
-test.describe("chat home — Compact", () => {
+test.describe("Home", () => {
 	test.beforeEach(async ({ page }) => {
 		await login(page);
 	});
@@ -241,158 +236,39 @@ test.describe("chat home — Compact", () => {
 		);
 	});
 
-	test("leaves air above the greeting without pushing the composer off a phone", async ({
-		page,
-	}) => {
-		const userId = await adminUserId();
-		await clearHomeFixtures(userId);
-		await seedRecent(userId);
-		await seedWeeklyTurns(userId, 3);
-		await gotoHome(page);
-
-		const band = page.locator(".home-band");
-		const desktopPad = await band.evaluate((node) =>
-			Number.parseFloat(getComputedStyle(node).paddingTop),
-		);
-		expect(desktopPad).toBeGreaterThanOrEqual(36);
-
-		// And it is real air on the screen, not padding a flex parent eats.
-		const stageBox = await page.locator(".chat-stage").boundingBox();
-		const greetingBox = await page.getByTestId("home-greeting").boundingBox();
-		expect((greetingBox?.y ?? 0) - (stageBox?.y ?? 0)).toBeGreaterThanOrEqual(
-			36,
-		);
-
-		// 390x844: less air, and the composer still above the fold.
-		await page.setViewportSize({ width: 390, height: 844 });
-		await page.reload({ waitUntil: "domcontentloaded" });
-		await page.getByTestId("home-board").waitFor({ timeout: 15000 });
-
-		const phonePad = await band.evaluate((node) =>
-			Number.parseFloat(getComputedStyle(node).paddingTop),
-		);
-		expect(phonePad).toBeGreaterThanOrEqual(20);
-		expect(phonePad).toBeLessThan(desktopPad);
-
-		await expect(page.getByTestId("home-greeting")).toBeVisible();
-		const composerBox = await page.getByTestId("message-input").boundingBox();
-		expect(composerBox).not.toBeNull();
-		expect(composerBox?.y ?? 0).toBeGreaterThanOrEqual(0);
-		expect(
-			(composerBox?.y ?? 0) + (composerBox?.height ?? 0),
-		).toBeLessThanOrEqual(844);
-		await expect(page.getByTestId("message-input")).toBeInViewport();
-	});
-
-	test("gives a recent line the app's rounded, animated row hover", async ({
-		page,
-	}) => {
-		const userId = await adminUserId();
-		await clearHomeFixtures(userId);
-		await seedRecent(userId);
-		await gotoHome(page);
-
-		const line = page.getByTestId("home-recent-line").first();
-		await expect(line).toBeVisible();
-
-		const idle = await line.evaluate((node) => {
-			const style = getComputedStyle(node);
-			return {
-				radius: style.borderTopLeftRadius,
-				transition: style.transitionProperty,
-				duration: style.transitionDuration,
-				background: style.backgroundColor,
-			};
-		});
-		// Rounded, and on the app's row radius rather than a square wash.
-		expect(Number.parseFloat(idle.radius)).toBeGreaterThan(0);
-		expect(idle.transition).toContain("background-color");
-		expect(Number.parseFloat(idle.duration)).toBeGreaterThan(0);
-
-		await line.hover();
-		const hovered = await line.evaluate(
-			(node) => getComputedStyle(node).backgroundColor,
-		);
-		expect(hovered).not.toBe(idle.background);
-	});
-
-	test("lists three recent lines with one mark each", async ({ page }) => {
-		const userId = await adminUserId();
-		await clearHomeFixtures(userId);
-		const { atlasConversationId } = await seedRecent(userId);
-		await gotoHome(page);
-
-		const lines = page.getByTestId("home-recent-line");
-		await expect(lines.first()).toBeVisible();
-		expect(await lines.count()).toBeLessThanOrEqual(3);
-
-		const atlasLine = page.locator(
-			`[data-testid="home-recent-line"][href="/chat/${atlasConversationId}"]`,
-		);
-		await expect(atlasLine).toContainText(SEEDED.atlasConversation);
-		// A conversation whose Atlas report landed shows the badge INSTEAD of a
-		// message count, never both.
-		await expect(atlasLine.getByTestId("home-atlas-badge")).toBeVisible();
-
-		const plainLine = page
-			.getByTestId("home-recent-line")
-			.filter({ hasText: SEEDED.plainConversation });
-		await expect(plainLine).toContainText("2");
-		await expect(plainLine.getByTestId("home-atlas-badge")).toHaveCount(0);
-	});
-
-	// Owner-reported (2026-10-24): the board's summary is read on arrival and
-	// then every 30 seconds, so a chat renamed in the sidebar kept its old name
-	// here until the next read. The line has to follow the sidebar at once.
-	test("renames a recent line the moment the sidebar renames its chat", async ({
-		page,
-	}) => {
-		const userId = await adminUserId();
-		await clearHomeFixtures(userId);
-		const { plainConversationId } = await seedRecent(userId);
-		await gotoHome(page);
-
-		const line = page.locator(
-			`[data-testid="home-recent-line"][href="/chat/${plainConversationId}"]`,
-		);
-		await expect(line).toContainText(SEEDED.plainConversation);
-
-		await renameConversationInSidebar(
+	for (const viewport of [
+		{ width: 1440, height: 900 },
+		{ width: 390, height: 844 },
+	]) {
+		test(`centers the full block at ${viewport.width}px and removes Recent`, async ({
 			page,
-			plainConversationId,
-			"Folder clean-up, renamed",
-		);
-		await expect(page).toHaveURL("/");
-
-		await expect(line).toContainText("Folder clean-up, renamed");
-		await expect(line).not.toContainText(SEEDED.plainConversation);
-	});
-
-	// Owner-reported (2026-10-24): a chat deleted in the sidebar stayed in Recent
-	// until the board's next read, 30 seconds out — a line that led nowhere.
-	test("drops a chat deleted in the sidebar from Recent at once", async ({
-		page,
-	}) => {
-		const userId = await adminUserId();
-		await clearHomeFixtures(userId);
-		const { atlasConversationId, plainConversationId } =
-			await seedRecent(userId);
-		await gotoHome(page);
-
-		const deletedLine = page.locator(
-			`[data-testid="home-recent-line"][href="/chat/${plainConversationId}"]`,
-		);
-		const keptLine = page.locator(
-			`[data-testid="home-recent-line"][href="/chat/${atlasConversationId}"]`,
-		);
-		await expect(deletedLine).toBeVisible();
-
-		await deleteConversationInSidebar(page, plainConversationId);
-		await expect(page).toHaveURL("/");
-
-		await expect(deletedLine).toHaveCount(0);
-		await expect(keptLine).toBeVisible();
-	});
+		}) => {
+			await page.setViewportSize(viewport);
+			const userId = await adminUserId();
+			await clearHomeFixtures(userId);
+			await seedWeeklyTurns(userId, 1);
+			await gotoHome(page);
+			await expect(page.getByTestId("home-weekly-count")).toHaveText(
+				"1 message this week",
+			);
+			await expect(page.getByTestId("home-recent")).toHaveCount(0);
+			await expect(
+				page.getByRole("button", { name: "All conversations" }),
+			).toHaveCount(0);
+			const stage = await page.locator(".chat-stage").boundingBox();
+			const column = page.locator(".home-column");
+			await waitForStableBoundingBox(column);
+			const box = await column.boundingBox();
+			if (!stage || !box) throw new Error("Missing Home layout");
+			const headerNudge = viewport.width < 768 ? 30 : 0;
+			expect(
+				Math.abs(
+					box.y + box.height / 2 - (stage.y + stage.height / 2 - headerNudge),
+				),
+			).toBeLessThan(2);
+			await expect(page.getByTestId("message-input")).toBeInViewport();
+		});
+	}
 
 	test("shows the running line only while a job is in flight", async ({
 		page,
@@ -425,28 +301,38 @@ test.describe("chat home — Compact", () => {
 		await expect(running).toContainText("min");
 	});
 
-	test("keeps the tool-health strip admin-only and last", async ({ page }) => {
+	test("puts the admin tool-health notice below the running line", async ({
+		page,
+	}) => {
 		const userId = await adminUserId();
 		await clearHomeFixtures(userId);
-		await seedRecent(userId);
+		await seedRunningJob(userId);
+		await page.route("**/api/system/capabilities", (route) =>
+			route.fulfill({
+				json: {
+					degraded: [
+						{
+							tool: "image_search",
+							backend: "Parallel API",
+							since: "2026-09-05T10:00:00.000Z",
+						},
+					],
+					checkedAt: "",
+				},
+			}),
+		);
 		await gotoHome(page);
-
-		const board = page.getByTestId("home-board");
-		const strip = board.getByTestId("degraded-capabilities-banner");
-		// The strip only renders during an actual outage; either way it must
-		// never appear ABOVE Recent, and it must never be a bordered card here.
-		if ((await strip.count()) > 0) {
-			const stripBox = await strip.boundingBox();
-			const recentBox = await page.getByTestId("home-recent").boundingBox();
-			expect(stripBox?.y ?? 0).toBeGreaterThan(recentBox?.y ?? 0);
-			await expect(
-				strip.getByTestId("degraded-capabilities-admin-link"),
-			).toBeVisible();
-		}
-		// The old card slot above the composer is gone in every state.
-		const composerBox = await page.getByTestId("message-input").boundingBox();
-		const boardBox = await board.boundingBox();
-		expect(boardBox?.y ?? 0).toBeGreaterThan(composerBox?.y ?? 0);
+		const running = page.getByTestId("home-running-line");
+		const notice = page.getByTestId("degraded-capabilities-banner");
+		await expect(notice).toBeVisible();
+		await expect(notice).toHaveClass(/notice--band/);
+		await expect(
+			notice.getByTestId("degraded-capabilities-admin-link"),
+		).toBeVisible();
+		await waitForStableBoundingBox(notice);
+		const runningBox = await running.boundingBox();
+		const noticeBox = await notice.boundingBox();
+		expect(noticeBox?.y ?? 0).toBeGreaterThan(runningBox?.y ?? 0);
 	});
 
 	test("degrades to a greeting and a composer when the summary is empty", async ({
@@ -462,55 +348,24 @@ test.describe("chat home — Compact", () => {
 		await expect(page.getByTestId("home-weekly-mark")).toHaveCount(0);
 	});
 
-	test("scrolls the board on a short window, keeping the composer whole", async ({
+	test("starts a taller block at the top and scrolls the stage", async ({
 		page,
 	}) => {
-		await page.setViewportSize({ width: 1280, height: 460 });
+		await page.setViewportSize({ width: 390, height: 245 });
 		const userId = await adminUserId();
 		await clearHomeFixtures(userId);
-		await seedRecent(userId);
-		await seedWeeklyTurns(userId, 4);
+		await seedRunningJob(userId);
 		await gotoHome(page);
-
-		const stageBox = await page.locator(".chat-stage").boundingBox();
-		const composerBox = await page.getByTestId("message-input").boundingBox();
-		const boardBox = await page.getByTestId("home-board").boundingBox();
-		expect(stageBox).not.toBeNull();
-		expect(composerBox).not.toBeNull();
-		expect(boardBox).not.toBeNull();
-		const stageBottom = (stageBox?.y ?? 0) + (stageBox?.height ?? 0);
-
-		// The composer is whole: a short window takes its height off Recent,
-		// never off the box you came here to type in.
-		expect(composerBox?.y ?? 0).toBeGreaterThanOrEqual((stageBox?.y ?? 0) - 1);
+		const stage = page.locator(".chat-stage");
+		const running = page.getByTestId("home-running-line");
+		await waitForStableBoundingBox(running);
+		const stageBox = await stage.boundingBox();
+		const greetingBox = await page.getByTestId("home-greeting").boundingBox();
+		expect((greetingBox?.y ?? 0) - (stageBox?.y ?? 0)).toBeCloseTo(24, 0);
 		expect(
-			(composerBox?.y ?? 0) + (composerBox?.height ?? 0),
-		).toBeLessThanOrEqual(stageBottom + 1);
-		// And the board ends inside the stage rather than running off it.
-		expect((boardBox?.y ?? 0) + (boardBox?.height ?? 0)).toBeLessThanOrEqual(
-			stageBottom + 1,
-		);
-
-		// Whatever did not fit is reachable by scrolling the board itself.
-		const lastLine = page.getByTestId("home-recent-line").last();
-		await lastLine.scrollIntoViewIfNeeded();
-		await expect(lastLine).toBeInViewport();
-
-		// The scroll belongs to the board and NOT to the column. A scroll
-		// container around the composer clips everything the composer opens
-		// upwards out of its own footer — the "+" menu, the accounts popover,
-		// the model picker — which is how the menu went unclickable on this
-		// page. (That the menu itself still works here is what
-		// composer-toolbar.spec.ts asserts, on the landing page.)
-		expect(
-			await page
-				.locator(".home-column")
-				.evaluate((node) => getComputedStyle(node).overflowY),
-		).toBe("visible");
-		expect(
-			await page
-				.getByTestId("home-board")
-				.evaluate((node) => getComputedStyle(node).overflowY),
-		).toBe("auto");
+			await stage.evaluate((node) => node.scrollHeight > node.clientHeight),
+		).toBe(true);
+		await running.scrollIntoViewIfNeeded();
+		await expect(running).toBeInViewport();
 	});
 });

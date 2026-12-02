@@ -19,7 +19,6 @@ export type {
 export const EMPTY_HOME_SUMMARY: HomeSummary = {
 	weekly: [],
 	weeklyTotal: 0,
-	recent: [],
 	running: null,
 	projects: [],
 	memoryReviewCount: 0,
@@ -40,7 +39,6 @@ export async function fetchHomeSummary(
 		weekly: Array.isArray(response.weekly) ? response.weekly : [],
 		weeklyTotal:
 			typeof response.weeklyTotal === "number" ? response.weeklyTotal : 0,
-		recent: Array.isArray(response.recent) ? response.recent : [],
 		running: response.running ?? null,
 		// An older server that does not send `projects` yet, or a truncated body,
 		// leaves the row empty rather than undefined — the surface indexes into it.

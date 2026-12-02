@@ -343,6 +343,7 @@ let {
 	onInstructionCommand = undefined,
 	atlasAvailability = null,
 	memoryIncognito = false,
+	onToggleIncognito,
 	onMemoryIncognitoChange = undefined,
 	activeCapabilities = $bindable(new Set<string>()),
 	beforeSend = undefined,
@@ -546,6 +547,7 @@ let {
 	 * once it has been true.
 	 */
 	memoryIncognito?: boolean;
+	onToggleIncognito?: () => void;
 	/**
 	 * Emitted after the one remaining server round trip that can arm
 	 * incognito from inside the composer — the empty-conversation PATCH
@@ -1194,13 +1196,8 @@ $effect(() => {
 	}
 });
 
-// Per-conversation incognito state — ONE-WAY (docs/plans/incognito-one-way-
-// spec.md). `incognitoOn` mirrors the conversation's stored value, held
-// locally so a landing-page arm (before the conversation exists) survives
-// the null → id creation step without waiting on a round trip, and so
-// switching between an incognito and a normal conversation on the chat page
-// still reads each conversation's own flag rather than sticking on the last
-// one shown. There is no toggle any more: this can only ever become true.
+// Mirror the host's mode across a new draft's null → id handoff and
+// when the composer is reused for another conversation.
 let incognitoOn = $state(false);
 // Tracks the conversation id the current `incognitoOn` value was synced
 // against, so a `memoryIncognito` flip while still bound to the SAME id
@@ -1224,6 +1221,7 @@ $effect(() => {
 		if (
 			boundId !== null &&
 			wasArmedBeforeConversationExisted &&
+			!onToggleIncognito &&
 			!memoryIncognito
 		) {
 			void persistIncognitoFallback(boundId);
@@ -1232,22 +1230,9 @@ $effect(() => {
 		incognitoOn = memoryIncognito;
 		return;
 	}
-	// Same binding. Bound to NO conversation — the landing composer before
-	// one exists — the prop is the whole truth and this mirrors it in both
-	// directions: there is no stored flag to protect yet, only the landing
-	// page's own armed state, and "New chat" can disarm that (it is the way
-	// out of an incognito landing that has not sent anything). Without this
-	// the mask face and the incognito placeholder survived the disarm and
-	// the composer went on claiming incognito over a page that had let it
-	// go. One-way is untouched: for a conversation that exists the flip to
-	// true still wins and nothing can bring it back down, because nothing
-	// can — the server refuses to disarm a conversation at all.
-	if (boundId === null) {
+	// The draft host owns both choices until the first send.
+	if (boundId === null || onToggleIncognito || memoryIncognito) {
 		incognitoOn = memoryIncognito;
-		return;
-	}
-	if (memoryIncognito && !incognitoOn) {
-		incognitoOn = true;
 	}
 });
 
@@ -4956,6 +4941,8 @@ async function emitDraftChange(
 			connectionsLabel={accountsLabel}
 			connectionsOpen={showConnectionsPopover}
 			onConnections={openConnectionsPopover}
+			incognitoToggleDisabled={sendPending}
+			{onToggleIncognito}
 			{incognitoOn}
 			incognitoOpen={showIncognitoPopover}
 			onIncognito={toggleIncognitoPopover}

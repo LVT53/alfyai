@@ -456,7 +456,7 @@ test.describe("home projects row", () => {
 		await expect(page.getByTestId("message-input")).toBeVisible();
 	});
 
-	test("scrolls the cards sideways on a phone instead of stacking them into Recent", async ({
+	test("scrolls the cards sideways on a phone with one line per row", async ({
 		page,
 	}) => {
 		const userId = await adminUserId();
@@ -474,12 +474,10 @@ test.describe("home projects row", () => {
 		await page.setViewportSize({ width: 390, height: 844 });
 		await gotoHome(page);
 
-		const layout = await page
-			.locator(".home-projects-grid")
-			.evaluate((node) => {
-				const style = getComputedStyle(node);
-				return { display: style.display, overflowX: style.overflowX };
-			});
+		const layout = await page.locator(".project-cards").evaluate((node) => {
+			const style = getComputedStyle(node);
+			return { display: style.display, overflowX: style.overflowX };
+		});
 		expect(layout).toEqual({ display: "flex", overflowX: "auto" });
 
 		// One row, not three stacked: the cards share a top edge.
@@ -494,8 +492,16 @@ test.describe("home projects row", () => {
 		expect(boxes).toHaveLength(3);
 		for (const box of boxes) {
 			expect(box.y).toBeCloseTo(boxes[0]?.y ?? 0, 1);
-			expect(box.width).toBeCloseTo(150, 0);
+			expect(box.width).toBeGreaterThan(260);
+			expect(box.width).toBeLessThan(320);
 		}
+
+		await expect(page.locator(".project-cards")).toHaveJSProperty(
+			"scrollLeft",
+			0,
+		);
+		await page.getByTestId("home-project-card").last().scrollIntoViewIfNeeded();
+		await expect(page.getByTestId("home-project-card").last()).toBeInViewport();
 
 		// And the row did not push the composer off the screen.
 		await expect(page.getByTestId("message-input")).toBeInViewport();

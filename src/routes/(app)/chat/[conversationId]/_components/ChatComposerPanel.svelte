@@ -88,6 +88,7 @@ let {
 	reasoningDepth,
 	onReasoningDepthChange,
 	memoryIncognito = false,
+	onToggleIncognito,
 	onMemoryIncognitoChange,
 	activeCapabilities = $bindable(new Set<string>()),
 	beforeSend = undefined,
@@ -199,6 +200,7 @@ let {
 	reasoningDepth?: ReasoningDepth;
 	onReasoningDepthChange?: ((depth: ReasoningDepth) => void) | undefined;
 	memoryIncognito?: boolean;
+	onToggleIncognito?: () => void;
 	onMemoryIncognitoChange?:
 		| ((value: boolean, conversationId: string) => void)
 		| undefined;
@@ -346,6 +348,7 @@ const reading = $derived(
 				{reasoningDepth}
 				{onReasoningDepthChange}
 				{memoryIncognito}
+				{onToggleIncognito}
 				{onMemoryIncognitoChange}
 				bind:activeCapabilities
 				{beforeSend}

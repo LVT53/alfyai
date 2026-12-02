@@ -217,10 +217,6 @@ const chatDict = {
 			"Connections: off — your connected accounts won't be used this chat",
 		"chat.connectionsToggleNoConnections":
 			"No connections yet — connect your first service in Settings",
-		"chat.incognitoArm": "Start this chat in incognito",
-		"chat.incognitoArmTitle": "Incognito for this chat",
-		"chat.incognitoArmBody":
-			"Nothing here is remembered. Can't be undone — start a new chat to be remembered again.",
 		"chat.incognitoOn": "Incognito is on",
 		"chat.incognitoOpening": "Off the record from here",
 		"chat.incognitoPlaceholder": "Incognito · nothing here is remembered",
@@ -244,7 +240,8 @@ const chatDict = {
 		"chat.openComposerTools": "Open composer tools",
 		"chat.attachPill": "Attach",
 		"chat.connectionsPill": "Connections",
-		"chat.incognitoPill": "Incognito",
+		"chat.incognitoChip": "Incognito",
+		"chat.incognitoChangeFailed": "Could not change incognito for this chat.",
 		"chat.overLengthCounter": "{current} / {max} — too long to send",
 		// ── Phase 5 P5-C (paste-to-attach) — EN ────────────────────────────
 		// Spoken by the composer's attachment live region, because attaching
@@ -1227,31 +1224,23 @@ const chatDict = {
 		// collide in the middle of the file.
 		// ---------------------------------------------------------------
 		"home.weeklyCount": "{count} messages this week",
+		"home.weeklyCountOne": "{count} message this week",
 		"home.weeklyBarsLabel": "Messages per week, last 12 weeks",
 		"home.weeklyBarTooltip": "{week}: {count}",
-		"home.allConversations": "All conversations",
-		"home.recentLabel": "Recent conversations",
 		"home.messageCount": "{count}",
-		"home.atlasBadge": "Atlas",
 		"home.runningNow": "Running now",
-		"home.runningNowShort": "Running",
 		"home.runningElapsed": "{minutes} min",
 		"home.runningElapsedSeconds": "{seconds} s",
 		"home.runningProgress": "{percent}% done",
 		// The projects row's heading rule, above the cards and below the
 		// composer. The cards' own strings are all in the `projects.` namespace.
 		"home.projectsHeading": "Projects",
-		"home.memoryReview.notice":
-			"{count} {count, plural, one {memory} other {memories}} from recent chats {count, plural, one {needs} other {need}} a quick look.",
 		// Two plain keys rather than one ICU-plural key: the link's own text
 		// does not carry the number in Hungarian (see the .hu block below), so
 		// an ICU `{count, plural, ...}` here would need a `{count}` on the
 		// Hungarian side purely to satisfy the interpolation-parity guard in
 		// i18n.test.ts, which would mean showing a numeral the design never
 		// asked for.
-		"home.memoryReview.reviewLinkOne": "Review it →",
-		"home.memoryReview.reviewLinkOther": "Review them →",
-		"home.memoryReview.dismiss": "Dismiss",
 		// --- END chat home redesign keys ---
 
 		// ── Everyday redesign · composer ────────────────────────────
@@ -1520,10 +1509,6 @@ const chatDict = {
 			"Kapcsolatok: kikapcsolva — a csatlakoztatott fiókjaid nem lesznek használva ebben a beszélgetésben",
 		"chat.connectionsToggleNoConnections":
 			"Még nincs kapcsolat — csatlakoztasd az első szolgáltatásod a Beállításokban",
-		"chat.incognitoArm": "Inkognitó beszélgetés indítása",
-		"chat.incognitoArmTitle": "Inkognitó ehhez a beszélgetéshez",
-		"chat.incognitoArmBody":
-			"Itt semmi nem marad meg. Nem vonható vissza — indíts új beszélgetést, hogy újra megjegyezhető legyen.",
 		"chat.incognitoOn": "Inkognitó bekapcsolva",
 		"chat.incognitoOpening": "Innentől semmi nem marad meg",
 		"chat.incognitoPlaceholder": "Inkognitó · itt semmi nem marad meg",
@@ -1548,7 +1533,9 @@ const chatDict = {
 		"chat.openComposerTools": "Szerkesztőeszközök megnyitása",
 		"chat.attachPill": "Csatolás",
 		"chat.connectionsPill": "Kapcsolatok",
-		"chat.incognitoPill": "Inkognitó",
+		"chat.incognitoChip": "Inkognitó",
+		"chat.incognitoChangeFailed":
+			"Nem sikerült módosítani a beszélgetés inkognitó módját.",
 		"chat.overLengthCounter": "{current} / {max} — túl hosszú a küldéshez",
 		// ── Phase 5 P5-C (paste-to-attach) — HU ────────────────────────────
 		"chat.pasteAttached": "A(z) {name} csatolva a vágólapról.",
@@ -2461,26 +2448,18 @@ const chatDict = {
 		// --- BEGIN chat home redesign (HomeV4A "Compact") keys ---
 		// Same block as the EN side above, in the same order.
 		// ---------------------------------------------------------------
-		"home.weeklyCount": "{count} üzenet ezen a héten",
+		"home.weeklyCount": "{count} üzenet a héten",
+		"home.weeklyCountOne": "{count} üzenet a héten",
 		"home.weeklyBarsLabel": "Heti üzenetszám, az elmúlt 12 hét",
 		"home.weeklyBarTooltip": "{week}: {count}",
-		"home.allConversations": "Összes beszélgetés",
-		"home.recentLabel": "Legutóbbi beszélgetések",
 		"home.messageCount": "{count}",
-		"home.atlasBadge": "Atlas",
 		"home.runningNow": "Most fut",
-		"home.runningNowShort": "Fut",
 		"home.runningElapsed": "{minutes} perc",
 		"home.runningElapsedSeconds": "{seconds} mp",
 		"home.runningProgress": "{percent}% kész",
 		"home.projectsHeading": "Projektek",
 		// HU nouns after a numeral do not take a plural suffix, so there is no
 		// singular/plural split here (unlike the English key above).
-		"home.memoryReview.notice":
-			"{count} emlék a legutóbbi beszélgetésekből gyors átnézésre vár.",
-		"home.memoryReview.reviewLinkOne": "Áttekintés →",
-		"home.memoryReview.reviewLinkOther": "Áttekintés →",
-		"home.memoryReview.dismiss": "Elrejtés",
 		// --- END chat home redesign keys ---
 
 		// ── Mindennapi újratervezés · szerkesztő ────────────────────

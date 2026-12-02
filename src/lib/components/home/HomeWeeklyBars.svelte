@@ -51,7 +51,7 @@ function heightFor(count: number): number {
 			{/each}
 		</span>
 		<span class="home-mark-count" data-testid="home-weekly-count">
-			{$t('home.weeklyCount', { count: total })}
+			{$t(total === 1 ? 'home.weeklyCountOne' : 'home.weeklyCount', { count: total })}
 		</span>
 	</span>
 {/if}
@@ -62,7 +62,6 @@ function heightFor(count: number): number {
 		align-items: center;
 		gap: 8px;
 		flex-shrink: 0;
-		padding-bottom: 6px;
 	}
 
 	.home-spark {

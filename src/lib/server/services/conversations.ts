@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, notExists } from "drizzle-orm";
 import { db } from "$lib/server/db";
 import {
 	atlasJobs,
@@ -496,47 +496,29 @@ export async function setConversationsSidebarPinned(
 	return results;
 }
 
-/**
- * Incognito, one-way: arms the flag, and only that. It takes no value,
- * because `false` is never a legal write — the PATCH route refuses it with a
- * 409 (docs/plans/incognito-one-way-spec.md §1) and this is the only place
- * that writes the column, so a boolean parameter here would be nothing but
- * an invitation to make it legal again.
- */
+/** The first stored message locks the conversation's memory mode. */
 export async function setConversationMemoryIncognito(
 	userId: string,
 	conversationId: string,
+	memoryIncognito = true,
 ): Promise<Conversation | null> {
 	const [conversation] = await db
 		.update(conversations)
-		.set({ memoryIncognito: true })
+		.set({ memoryIncognito })
 		.where(
 			and(
 				eq(conversations.id, conversationId),
 				eq(conversations.userId, userId),
+				notExists(
+					db
+						.select({ id: messages.id })
+						.from(messages)
+						.where(eq(messages.conversationId, conversations.id)),
+				),
 			),
 		)
 		.returning();
 	return conversation ? toConversation(conversation) : null;
-}
-
-/**
- * True once anything has been sent in the conversation. The one-way incognito
- * guard in the PATCH route uses this to decide whether `memoryIncognito: true`
- * is still a legal write (see docs/plans/incognito-one-way-spec.md §1): a
- * message already sent through a normal conversation may have been learned
- * into memory before the flag flips, so arming incognito after the fact would
- * promise something it cannot make true retroactively.
- */
-export async function conversationHasMessages(
-	conversationId: string,
-): Promise<boolean> {
-	const [row] = await db
-		.select({ id: messages.id })
-		.from(messages)
-		.where(eq(messages.conversationId, conversationId))
-		.limit(1);
-	return Boolean(row);
 }
 
 export async function savePinnedConversationSidebarOrder(

@@ -32,6 +32,8 @@ let {
 	connectionsLabel,
 	connectionsOpen,
 	onConnections,
+	incognitoToggleDisabled = false,
+	onToggleIncognito,
 	incognitoOn,
 	incognitoOpen,
 	onIncognito,
@@ -65,6 +67,8 @@ let {
 	connectionsLabel: string;
 	connectionsOpen: boolean;
 	onConnections: () => void;
+	incognitoToggleDisabled?: boolean;
+	onToggleIncognito?: () => void;
 	incognitoOn: boolean;
 	incognitoOpen: boolean;
 	onIncognito: () => void;
@@ -167,27 +171,29 @@ let {
 	</button>
 	<div class="contents">{@render connections()}</div>
 
-	{#if incognitoOn}
+	{#if onToggleIncognito || incognitoOn}
 		<button
 			type="button"
 			bind:this={incognitoFaceTrigger}
-			data-testid="incognito-face"
+			data-testid={onToggleIncognito ? "incognito-arm" : "incognito-face"}
+			use:spotlightTarget={onToggleIncognito ? "home.incognito" : undefined}
 			class="chip incognito-chip"
-			onclick={onIncognito}
-			aria-pressed="true"
-			aria-label={$t('chat.incognitoOn')}
-			title={$t('chat.incognitoOn')}
-			aria-haspopup="dialog"
-			aria-expanded={incognitoOpen}
+			onclick={onToggleIncognito ?? onIncognito}
+			disabled={Boolean(onToggleIncognito && (disabled || incognitoToggleDisabled))}
+			aria-pressed={incognitoOn}
+			aria-label={$t(onToggleIncognito ? 'chat.incognitoChip' : 'chat.incognitoOn')}
+			title={$t(onToggleIncognito ? 'chat.incognitoChip' : 'chat.incognitoOn')}
+			aria-haspopup={onToggleIncognito ? undefined : "dialog"}
+			aria-expanded={onToggleIncognito ? undefined : incognitoOpen}
 			aria-controls={incognitoOpen ? 'incognito-popover' : undefined}
-			onpointerdown={() => onLongPress($t('chat.incognitoOn'))}
+			onpointerdown={() => onLongPress($t(onToggleIncognito ? 'chat.incognitoChip' : 'chat.incognitoOn'))}
 			onpointerup={onRelease}
 			onpointerleave={onRelease}
 			onpointercancel={onRelease}
 			oncontextmenu={onContextMenu}
 		>
 			<VenetianMask size={16} aria-hidden="true" />
-			<span class="chip-label">{$t('chat.incognitoPill')}</span>
+			<span class="chip-label">{$t('chat.incognitoChip')}</span>
 		</button>
 		<div class="contents">{@render incognito()}</div>
 	{/if}

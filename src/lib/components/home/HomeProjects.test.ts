@@ -162,11 +162,13 @@ describe("HomeProjects", () => {
 		});
 
 		const cards = screen.getAllByTestId("home-project-card");
-		const both = cards[0]?.querySelector(".home-project-meta")?.textContent;
+		const both = cards[0]?.querySelector(
+			".project-card-line:has(.home-project-indicator)",
+		)?.textContent;
 		expect(both).toContain("·");
 		expect(
 			cards[1]
-				?.querySelector(".home-project-meta")
+				?.querySelector(".project-card-line:has(.home-project-indicator)")
 				?.querySelector(".home-project-separator"),
 		).toBeNull();
 	});
