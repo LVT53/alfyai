@@ -10,6 +10,10 @@ import {
 } from "$lib/stores/ui";
 import Header from "./Header.svelte";
 
+vi.mock("$app/state", () => ({
+	page: { url: new URL("https://alfyai.test/") },
+}));
+
 vi.mock("$lib/utils/viewport.svelte", async (importOriginal) => ({
 	...(await importOriginal<typeof import("$lib/utils/viewport.svelte")>()),
 	isPhoneViewport: () => true,

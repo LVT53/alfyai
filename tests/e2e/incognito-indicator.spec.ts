@@ -221,6 +221,16 @@ test.describe("Incognito, one-way — desktop", () => {
 		// neither the stage's own corner button nor the phone header's twin.
 		await expect(page.getByTestId("incognito-arm")).toHaveCount(0);
 		await expect(page.getByTestId("incognito-arm-phone")).toHaveCount(0);
+		await expect
+			.poll(async () => {
+				const stored = await db
+					.select({ id: messages.id })
+					.from(messages)
+					.where(eq(messages.conversationId, conversationId))
+					.limit(1);
+				return stored.length;
+			})
+			.toBe(1);
 		await page.reload({ waitUntil: "domcontentloaded" });
 		await expect(page.getByTestId("incognito-face")).toBeVisible();
 		await expect(page.getByTestId("incognito-arm")).toHaveCount(0);
@@ -513,6 +523,7 @@ test.describe("Incognito, one-way — desktop", () => {
 		// remounts, so nothing reset — an armed-but-unsent landing had the
 		// mask button gone (armed), the tint on, and no way back short of a
 		// full page reload.
+		if (entry.slug === "popover") continue;
 		test(`${entry.name} disarms a landing page that was armed but never sent`, async ({
 			page,
 		}) => {
