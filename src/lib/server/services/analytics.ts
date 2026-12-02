@@ -158,6 +158,7 @@ export type AnalyticsTimelineGranularity = "weekly" | "monthly" | "yearly";
 export interface AnalyticsDashboardReadParams {
 	user: AnalyticsUser;
 	mock?: boolean;
+	historicalTimeline?: boolean;
 	month?: string | null;
 	systemMonth?: string | null;
 	timeline?: string | null;
@@ -389,6 +390,7 @@ export interface AnalyticsDashboardReadModel {
 	perUser?: PerUserAnalytics[];
 	availableMonths?: string[];
 	systemAvailableMonths?: string[];
+	previousMonthCostUsd?: number;
 	timeline?: Array<{ label: string; tokens: number }>;
 	analyticsUsers?: AnalyticsUserSummary[];
 	// Analytics overhaul (backend half) — admin-only, alongside `system`.
@@ -1696,6 +1698,7 @@ function buildLatencyByPromptBucket(
 export async function getAnalyticsDashboardReadModel({
 	user,
 	mock = false,
+	historicalTimeline = false,
 	month = null,
 	systemMonth = null,
 	timeline = null,
@@ -1734,9 +1737,18 @@ export async function getAnalyticsDashboardReadModel({
 	const personalUsageRows = filteredUsage.filter(
 		(row) => row.userId === user.id,
 	);
-	const availableMonths = monthlyBreakdown(
-		usageRows.filter((row) => row.userId === user.id),
-	).map((row) => row.month);
+	const personalHistory = usageRows.filter((row) => row.userId === user.id);
+	const personalMonths = monthlyBreakdown(personalHistory);
+	const availableMonths = personalMonths.map((row) => row.month);
+	const previousDate =
+		month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month)
+			? new Date(`${month}-01T00:00:00Z`)
+			: null;
+	if (previousDate) previousDate.setUTCMonth(previousDate.getUTCMonth() - 1);
+	const previousMonth = previousDate && toBillingMonth(previousDate);
+	const previousMonthCostUsd = personalMonths.find(
+		(row) => row.month === previousMonth,
+	)?.totalCostUsd;
 
 	const excludedSet = new Set(excludedUserIds);
 	let systemFilteredUsage = systemMonthParam
@@ -1847,14 +1859,19 @@ export async function getAnalyticsDashboardReadModel({
 	);
 	let timelineRows: Array<{ label: string; tokens: number }> | null = null;
 
-	if (timeline && personalUsageRows.length > 0) {
-		timelineRows = computeTimeline(personalUsageRows, timeline);
+	if (timeline) {
+		const timelineUsage = historicalTimeline
+			? personalHistory
+			: personalUsageRows;
+		if (timelineUsage.length)
+			timelineRows = computeTimeline(timelineUsage, timeline);
 	}
 
 	if (!isAdmin) {
 		return {
 			personal,
 			availableMonths,
+			...(previousMonthCostUsd === undefined ? {} : { previousMonthCostUsd }),
 			...(timelineRows ? { timeline: timelineRows } : {}),
 		};
 	}
@@ -2002,6 +2019,7 @@ export async function getAnalyticsDashboardReadModel({
 		system,
 		perUser,
 		availableMonths,
+		...(previousMonthCostUsd === undefined ? {} : { previousMonthCostUsd }),
 		systemAvailableMonths,
 		analyticsUsers: isAdmin ? analyticsUsers : undefined,
 		tools,

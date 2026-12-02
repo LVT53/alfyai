@@ -30,9 +30,9 @@ const ANALYTICS_UI_FILES = [
 	"src/routes/(app)/settings/_components/SettingsSystemAnalytics.svelte",
 	"src/routes/(app)/settings/_components/SettingsPersonalAnalytics.svelte",
 	"src/lib/components/analytics/AnalyticsCard.svelte",
-	"src/lib/components/analytics/MonthNav.svelte",
-	"src/lib/components/analytics/SortableTable.svelte",
-	"src/lib/components/analytics/StatCard.svelte",
+	"src/lib/components/analytics/PeriodNav.svelte",
+	"src/lib/components/analytics/DataTable.svelte",
+	"src/lib/components/analytics/Stat.svelte",
 ];
 
 function literalKeysUsedIn(file: string): string[] {

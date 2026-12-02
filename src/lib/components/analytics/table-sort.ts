@@ -1,5 +1,5 @@
 /**
- * Pure sort + filter logic for `SortableTable.svelte` (Phase B, wave B2).
+ * Pure sort + filter logic for `DataTable.svelte` (Phase B, wave B2).
  *
  * Extracted into a standalone module so it can be unit-tested without
  * mounting a component. Both functions are pure and return NEW arrays; they
@@ -12,7 +12,7 @@ export type SortDir = "asc" | "desc";
 
 export type TableRow = Record<string, unknown>;
 
-/** Column descriptor for `SortableTable.svelte`. */
+/** Column descriptor for `DataTable.svelte`. */
 export interface TableColumn {
 	key: string;
 	label: string;
@@ -54,6 +54,7 @@ export function sortRows<T extends TableRow>(
 	key: string,
 	dir: SortDir,
 	type: ColumnType,
+	locale?: string,
 ): T[] {
 	const factor = dir === "asc" ? 1 : -1;
 	const copy = [...rows];
@@ -61,7 +62,7 @@ export function sortRows<T extends TableRow>(
 	copy.sort((a, b) => {
 		let cmp: number;
 		if (type === "text") {
-			cmp = toText(a[key]).localeCompare(toText(b[key]));
+			cmp = toText(a[key]).localeCompare(toText(b[key]), locale);
 		} else {
 			cmp = toNumber(a[key]) - toNumber(b[key]);
 		}

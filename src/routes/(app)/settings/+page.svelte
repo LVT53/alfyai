@@ -1,8 +1,18 @@
 <script lang="ts">
+import {
+	analyticsPeriod,
+	resetAnalyticsPeriodOnExit,
+} from "$lib/stores/analytics-period";
 import { isPlexCategory } from "$lib/shared/plex-categories";
 import { onMount, tick, untrack } from "svelte";
 import { get } from "svelte/store";
-import { goto, invalidate, replaceState } from "$app/navigation";
+import {
+	afterNavigate,
+	goto,
+	invalidate,
+	onNavigate,
+	replaceState,
+} from "$app/navigation";
 import { page } from "$app/state";
 import {
 	AudioLines,
@@ -154,9 +164,22 @@ let twoStepStatus = $state<TwoStepStatus>(
 		backupCodesLeft: 0,
 	},
 );
-let activityViewOpen = $state(false);
-let activityScrollTop = 0;
 let scrollRoot = $state<HTMLDivElement>();
+
+onNavigate(({ to }) => {
+	if (surface === "settings")
+		return () => resetAnalyticsPeriodOnExit(to?.url.pathname);
+});
+
+afterNavigate(({ from }) => {
+	if (surface === "settings" && from?.url.pathname === "/settings/activity") {
+		void tick().then(() =>
+			scrollRoot
+				?.querySelector<HTMLAnchorElement>('[href="/settings/activity"]')
+				?.focus({ preventScroll: true }),
+		);
+	}
+});
 
 // Settings scrolls in its own column. Keep its exact position when the
 // Skills back link traverses the browser's history.
@@ -343,7 +366,6 @@ let analyticsError = $state("");
 // happened. Cleared by clearWorkspaceClientState, which wipes the data on
 // purpose and does want a fresh read.
 let analyticsLoaded = $state(false);
-let analyticsMonth = $state<string | null>(null);
 let systemAnalyticsMonth = $state<string | null>(null);
 let excludedAnalyticsUserIds = $state<string[]>(parseExcludedUserIds());
 let allAdminUsers = $state<
@@ -386,12 +408,6 @@ const reconnectConnectionRecord = $derived(
 		? (connections.find((conn) => conn.id === reconnectConnectionId) ?? null)
 		: null,
 );
-async function setActivityView(open: boolean) {
-	if (open) activityScrollTop = scrollRoot?.scrollTop ?? 0;
-	activityViewOpen = open;
-	await tick();
-	if (scrollRoot) scrollRoot.scrollTop = open ? 0 : activityScrollTop;
-}
 
 // Issue 7.3 — transient notice shown after the Google OAuth callback
 // redirects back here (?connected=<provider> / ?error=<code>; see the
@@ -435,7 +451,7 @@ function errorMessage(error: unknown): string {
 }
 
 async function loadAnalytics(
-	month?: string | null,
+	month: string | null = surface === "settings" ? $analyticsPeriod : null,
 	timeline: string | null = "weekly",
 	systemMonth: string | null = systemAnalyticsMonth,
 ) {
@@ -443,7 +459,7 @@ async function loadAnalytics(
 	analyticsError = "";
 	try {
 		analyticsData = await fetchAnalytics(
-			import.meta.env.DEV,
+			import.meta.env.DEV && surface === "admin",
 			month ?? undefined,
 			timeline ?? undefined,
 			systemMonth ?? undefined,
@@ -456,18 +472,7 @@ async function loadAnalytics(
 	}
 }
 
-async function handleMonthChange(month: string | null) {
-	analyticsMonth = month;
-	systemAnalyticsMonth = month;
-	await loadAnalytics(month, "weekly", month);
-}
-
-async function handleTimelineChange(granularity: string) {
-	await loadAnalytics(analyticsMonth, granularity, systemAnalyticsMonth);
-}
-
 async function handleSystemMonthChange(month: string | null) {
-	analyticsMonth = month;
 	systemAnalyticsMonth = month;
 	await loadAnalytics(month, "weekly", month);
 }
@@ -510,7 +515,7 @@ async function handleExcludedUsersChange(userIds: string[]) {
 		...adminConfig,
 		ANALYTICS_EXCLUDED_USER_IDS: JSON.stringify(userIds),
 	};
-	await loadAnalytics(analyticsMonth, "weekly", systemAnalyticsMonth);
+	await loadAnalytics(systemAnalyticsMonth, "weekly", systemAnalyticsMonth);
 }
 
 async function removePhoto() {
@@ -1226,14 +1231,12 @@ $effect(() => {
 			/>
 		{:else}
 			<h1 class="page-title mb-5">{$t("settings")}</h1>
-			<div class:activity-open={activityViewOpen}>
-				<SectionLayout>
+							<SectionLayout>
 					{#snippet index()}
 						<SectionIndex {items} mode="scroll" hash="replace" ariaLabel={$t("settings.sectionNavLabel")} {scrollRoot} {columnEl} />
 					{/snippet}
 					{@render profileSections()}
 				</SectionLayout>
-			</div>
 			<InstructionsDialog
 				open={instructionsDialogOpen}
 				scope={PERSONAL_INSTRUCTION_SCOPE}
@@ -1263,7 +1266,6 @@ $effect(() => {
 
 {#snippet profileSections()}
 	<SettingsProfileTab
-				bind:activityViewOpen={() => activityViewOpen, setActivityView}
 		userId={data.userSettings.id}
 				{savedName}
 				{savedEmail}
@@ -1319,12 +1321,7 @@ $effect(() => {
 				personalAnalyticsData={analyticsData}
 				personalAnalyticsLoading={!analyticsLoaded || analyticsLoading}
 				personalAnalyticsError={analyticsError}
-				{modelNames}
-				{modelIcons}
 				onRetryPersonalAnalytics={loadAnalytics}
-				selectedPersonalMonth={analyticsMonth}
-				onPersonalMonthChange={handleMonthChange}
-				onPersonalTimelineChange={handleTimelineChange}
 				{connectionsSection}
 			/>
 {/snippet}
@@ -1356,13 +1353,6 @@ $effect(() => {
 {/if}
 
 <style>
-	.activity-open :global(.section-layout) {
-		display: block;
-	}
-	.activity-open :global(.section-index) {
-		display: none;
-	}
-
 	:global(.pref-pill) {
 		padding: 0.375rem 0.875rem;
 		border-radius: var(--radius-full);
@@ -1400,7 +1390,8 @@ $effect(() => {
 		line-height: 1.2;
 	}
 
-	:global(.stat-label) {
+	:global(.stat-card > .stat-label),
+	:global(.stat-card--hero > .stat-label) {
 		font-size: 0.75rem;
 		color: var(--text-muted);
 		margin-top: 0.25rem;
@@ -1420,80 +1411,6 @@ $effect(() => {
 		line-height: 1.1;
 	}
 
-	:global(.stat-comparison) {
-		font-size: 0.7rem;
-		color: var(--text-muted);
-		margin-top: 0.35rem;
-	}
-
-	:global(.month-label) {
-		font-size: 0.82rem;
-		font-weight: 500;
-		color: var(--text-primary);
-		min-width: 7rem;
-		text-align: center;
-	}
-
-	:global(.month-nav-btn) {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 28px;
-		height: 28px;
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-full);
-		background: var(--surface-page);
-		color: var(--text-secondary);
-		font-size: 0.75rem;
-		cursor: pointer;
-		transition: border-color var(--duration-standard);
-	}
-
-	:global(.month-nav-btn:hover:not(:disabled)) {
-		border-color: var(--accent);
-		color: var(--accent);
-	}
-
-	:global(.month-nav-btn:disabled) {
-		opacity: 0.35;
-		cursor: default;
-	}
-
-	:global(.month-alltime-btn) {
-		margin-left: 0.5rem;
-		font-size: 0.72rem;
-		color: var(--text-muted);
-		cursor: pointer;
-		border: none;
-		background: none;
-		text-decoration: underline;
-		text-underline-offset: 2px;
-	}
-
-	:global(.month-alltime-btn:hover) {
-		color: var(--accent);
-	}
-
-	:global(.timeline-toggle-btn) {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 32px;
-		height: 26px;
-		border: none;
-		border-radius: var(--radius-full);
-		background: transparent;
-		color: var(--text-muted);
-		font-size: 0.72rem;
-		font-weight: 500;
-		cursor: pointer;
-		transition: background var(--duration-standard), color var(--duration-standard);
-	}
-
-	:global(.timeline-toggle-btn--active) {
-		background: var(--accent-fill);
-		color: var(--on-accent);
-	}
 
 	/* One width for Profile, Connections and Administration. The switcher
 	   sits inside this shell, so two widths meant the control resized under

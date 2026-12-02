@@ -71,7 +71,7 @@ describe("GET /api/analytics", () => {
 		const admin = user({ id: "admin-1", role: "admin" });
 		const response = await GET(
 			event(
-				"http://localhost/api/analytics?mock=1&month=2026-05&systemMonth=2026-06&timeline=weekly",
+				"http://localhost/api/analytics?mock=1&month=2026-05&systemMonth=2026-06&timeline=weekly&historicalTimeline=1",
 				admin,
 			),
 		);
@@ -84,6 +84,7 @@ describe("GET /api/analytics", () => {
 			month: "2026-05",
 			systemMonth: "2026-06",
 			timeline: "weekly",
+			historicalTimeline: true,
 			excludedUserIds: [],
 			userId: null,
 			modelId: null,
@@ -104,6 +105,7 @@ describe("GET /api/analytics", () => {
 			month: null,
 			systemMonth: null,
 			timeline: null,
+			historicalTimeline: false,
 			excludedUserIds: [],
 			userId: null,
 			modelId: null,

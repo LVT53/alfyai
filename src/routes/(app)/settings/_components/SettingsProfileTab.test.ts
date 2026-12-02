@@ -619,49 +619,19 @@ describe("SettingsProfileTab — Your activity summary and full view", () => {
 		},
 	};
 
-	it("summarises the usage instead of printing the whole analytics surface", () => {
-		renderTab({
-			personalAnalyticsData,
-			modelNames: { model1: "Flash-Next" },
-		});
-
-		expect(screen.getByText("18.4M")).toBeInTheDocument();
-		expect(screen.getByText("Tokens, all time")).toBeInTheDocument();
-		expect(
-			screen.getByText("12.8M completion · 5.6M reasoning"),
-		).toBeInTheDocument();
+	it("shows the named period, three figures and a link to the detail page", () => {
+		renderTab({ personalAnalyticsData });
+		expect(screen.getByTestId("activity-summary-period")).toHaveTextContent(
+			"This month",
+		);
 		expect(screen.getByText("4,812")).toBeInTheDocument();
 		expect(screen.getByText("312")).toBeInTheDocument();
-		expect(screen.getByText("Flash-Next")).toBeInTheDocument();
-
-		// The full analytics surface is NOT inline any more.
-		expect(screen.queryByText("Messages sent")).not.toBeInTheDocument();
-	});
-
-	it("opens the full view from the summary and comes back", async () => {
-		renderTab({ personalAnalyticsData });
-
-		await fireEvent.click(screen.getByTestId("activity-open"));
-		expect(screen.getByTestId("activity-fullview")).toBeInTheDocument();
-		expect(screen.getByText("Messages sent")).toBeInTheDocument();
-		expect(screen.getByText("Tokens used")).toBeInTheDocument();
-		expect(screen.getByText("Conversations")).toBeInTheDocument();
-
-		await fireEvent.click(
-			screen.getByRole("button", { name: "Back to Settings" }),
+		expect(screen.getByText("$3.14")).toBeInTheDocument();
+		expect(screen.getByTestId("activity-open")).toHaveAttribute(
+			"href",
+			"/settings/activity",
 		);
-		expect(screen.queryByTestId("activity-fullview")).toBeNull();
-		expect(screen.getByText("18.4M")).toBeInTheDocument();
-	});
-
-	it("does NOT render system-level analytics anywhere in the tab", async () => {
-		renderTab({ personalAnalyticsData });
-
-		await fireEvent.click(screen.getByTestId("activity-open"));
-
-		expect(screen.queryByText("System Overview")).not.toBeInTheDocument();
-		expect(screen.queryByText("Per-User Breakdown")).not.toBeInTheDocument();
-		expect(screen.queryByText("Excluded Users")).not.toBeInTheDocument();
+		expect(screen.queryByRole("table")).toBeNull();
 	});
 
 	it("says so plainly when there is nothing to summarise", () => {
@@ -678,7 +648,7 @@ describe("SettingsProfileTab — Your activity summary and full view", () => {
 		});
 
 		expect(screen.getByTestId("activity-error")).toHaveTextContent(
-			"Failed to load analytics",
+			"Could not load your activity. Try again.",
 		);
 		expect(screen.queryByText("Nothing recorded yet.")).toBeNull();
 
@@ -900,20 +870,6 @@ describe("SettingsProfileTab — the guide's Show me", () => {
 		expect(pendingSpotlight(get(spotlightRequest))).toBe(
 			"settings.connections",
 		);
-	});
-
-	it("takes no request while a full view replaces the cards", async () => {
-		// The Activity view takes the sections' place.
-		// Their cards are not drawn, and the request is left for the lapse.
-		renderTab();
-		await fireEvent.click(screen.getByTestId("activity-open"));
-		await screen.findByTestId("activity-fullview");
-
-		requestSpotlight("settings.data");
-		vi.advanceTimersToNextFrame();
-
-		expect(ringing()).toEqual([]);
-		expect(pendingSpotlight(get(spotlightRequest))).toBe("settings.data");
 	});
 });
 

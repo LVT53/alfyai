@@ -6,18 +6,18 @@ import { intlLocale } from "$lib/utils/locale";
 import {
 	AnalyticsCard,
 	AnalyticsChart,
-	MonthNav,
+	DataChart,
+	Legend,
+	Meter,
+	PeriodNav,
 	SERIES,
-	SortableTable,
-	StatCard,
-	StatGrid,
+	DataTable,
+	Stat,
+	StatRow,
 	type TableColumn,
 	type TableRow,
 } from "$lib/components/analytics";
-import AnalyticsChassis from "./analytics/AnalyticsChassis.svelte";
-import AnalyticsColumnChart from "./analytics/AnalyticsColumnChart.svelte";
 import PictureSearchAnalytics from "./analytics/PictureSearchAnalytics.svelte";
-import AnalyticsHero from "./analytics/AnalyticsHero.svelte";
 import {
 	buildComparisonDelta,
 	type CostSegmentInput,
@@ -31,7 +31,6 @@ import {
 	type AnalyticsResponse,
 	fetchAnalytics,
 } from "$lib/client/api/settings";
-import "$lib/components/analytics/analytics.css";
 
 // Everyday-screens redesign: the system view sits on the same chassis as the
 // personal one (hero number, split bar, tiles, gridded column chart, model
@@ -211,7 +210,7 @@ const modelOptions = $derived(
 		.sort((a, b) => a.name.localeCompare(b.name)),
 );
 
-// MonthNav expects chronologically ascending "YYYY-MM" keys.
+// PeriodNav expects chronologically ascending "YYYY-MM" keys.
 const months = $derived(
 	[
 		...new Set([
@@ -319,19 +318,18 @@ const parallelTotalCalls = $derived(
 // The hero is the sum of LLM spend and Parallel spend; the bar shows the
 // proportion and the legend names both halves with their amounts, so the hero
 // explains itself instead of needing a second card.
-const TEAL = "#0d9488";
 const costSegments = $derived<CostSegmentInput[]>(
 	parallel
 		? [
 				{
 					label: $t("analytics.llmCost"),
 					value: llmCostUsd,
-					color: "var(--accent)",
+					color: "var(--chart-1)",
 				},
 				{
 					label: $t("analytics.parallelCostLabel"),
 					value: parallelCostUsd,
-					color: TEAL,
+					color: "var(--chart-2)",
 				},
 			]
 		: [],
@@ -388,9 +386,6 @@ const monthlyCostPoints = $derived(
 		label: formatMonthShort(m.month),
 		value: m.totalCostUsd,
 	})),
-);
-const monthlyCostLabelEvery = $derived(
-	Math.max(1, Math.ceil(monthlyCostPoints.length / 4)),
 );
 
 // ---- Usage by model ----------------------------------------------------
@@ -926,70 +921,72 @@ async function toggleExcludedUser(userId: string) {
 			{/if}
 	{/snippet}
 
-	<AnalyticsChassis
-		title={$t('analytics.systemOverview')}
-		description={$t('analytics.systemAnalyticsDescription')}
-		filters={filtersApplyToActiveTab ? systemFilters : undefined}
-	>
-		{#snippet controls()}
-			<MonthNav months={months} selected={selectedSystemMonth} onChange={onMonth} />
-		{/snippet}
-
-		{#snippet tabs()}
-			<PageSwitcher
-				items={tabItems}
-				activeId={activeTab}
-				scrollable
-				ariaLabel={$t('analytics.systemOverview')}
-				onChange={(id) => (activeTab = id as SystemTab)}
-			/>
-		{/snippet}
+ <section data-kit class="card analytics-system" aria-label={$t("analytics.systemOverview")}>
+  <header class="block-head">
+   <div>
+    <h3 class="block-title">{$t("analytics.systemOverview")}</h3>
+    <p class="block-note">{$t("analytics.systemAnalyticsDescription")}</p>
+   </div>
+   <PeriodNav months={months} selected={selectedSystemMonth} onChange={onMonth} />
+  </header>
+  {#if filtersApplyToActiveTab}
+   <div class="system-analytics-filters">{@render systemFilters()}</div>
+  {/if}
+  <PageSwitcher
+   items={tabItems}
+   activeId={activeTab}
+   scrollable
+   ariaLabel={$t("analytics.systemOverview")}
+   onChange={(id) => (activeTab = id as SystemTab)}
+  />
 
 	{#if activeTab === 'overview'}
 		<div role="tabpanel" id="system-analytics-overview-panel" aria-labelledby="system-analytics-overview-tab">
-			<AnalyticsHero
-				value={formatUsd(system.totalCostUsd)}
-				label={heroLabel}
-				comparison={systemComparison}
-				segments={costSegments}
-			/>
+   <div class="system-analytics-headline">
+    <Stat variant="headline" value={formatUsd(system.totalCostUsd)} label={heroLabel} comparison={systemComparison} />
+    {#if costSegments.some(({ value }) => value > 0)}
+     <Meter segments={costSegments} small />
+     <Legend inline items={costSegments.filter(({ value }) => value > 0).map(({ label, value, color }) => ({ label, value: formatUsd(value), color }))} />
+    {/if}
+   </div>
 			<div class="mt-3">
-				<StatGrid>
-					<StatCard value={formatNum(system.totalMessages)} label={$t('analytics.totalMessages')} />
-					<StatCard
-						value={formatCompactNumber(system.totalTokens, $uiLanguage)}
+				<StatRow>
+					<Stat variant="tile" value={formatNum(system.totalMessages)} label={$t('analytics.totalMessages')} />
+					<Stat
+						variant="tile" value={formatCompactNumber(system.totalTokens, $uiLanguage)}
 						label={$t('analytics.totalTokens')}
 					/>
-					<StatCard
-						value={formatNum(parallelTotalCalls)}
+					<Stat
+						variant="tile" value={formatNum(parallelTotalCalls)}
 						label={$t('analytics.webCalls')}
 						comparison={parallel
 							? `${formatNum(parallel.totalTurboCalls)} ${$t('analytics.turbo')} · ${formatNum(parallel.totalExtractCalls)} ${$t('analytics.extract')} · ${formatNum(parallel.totalImageCalls)} ${$t('analytics.imageSearches')}`
 							: undefined}
 					/>
-					<StatCard value={formatNum(system.totalConversations ?? 0)} label={$t('analytics.totalConversations')} />
+					<Stat variant="tile" value={formatNum(system.totalConversations ?? 0)} label={$t('analytics.totalConversations')} />
 					<!-- Two tiles the Overview was missing: an admin should not have to
 					     open a second tab to learn whether the server is slow. -->
-					<StatCard
-						value={`${formatNum(system.totalUsers)} / ${formatNum(configuredAccountCount)}`}
+					<Stat
+						variant="tile" value={`${formatNum(system.totalUsers)} / ${formatNum(configuredAccountCount)}`}
 						label={$t('analytics.activeUsersThisMonth')}
 					/>
-					<StatCard
-						value={formatMs(modelFirstTokenP50Agg)}
+					<Stat
+						variant="tile" value={formatMs(modelFirstTokenP50Agg)}
 						label={$t('analytics.firstTokenMedian')}
 						comparison={`${$t('analytics.firstTokenP90')} ${formatMs(modelFirstTokenP90Agg)}`}
 					/>
-				</StatGrid>
+				</StatRow>
 			</div>
 			{#if monthlyCostPoints.length > 0}
 				<div class="hr"></div>
-				<AnalyticsColumnChart
-					points={monthlyCostPoints}
-					unit={$t('analytics.monthlyCost')}
-					labelEvery={monthlyCostLabelEvery}
-					formatValue={(value) => formatUsd(value)}
-					note={$t('analytics.currentPeriodSolid')}
-				/>
+    <DataChart
+     points={monthlyCostPoints.map((point, index) => ({ ...point, current: index === monthlyCostPoints.length - 1 }))}
+     title={$t("analytics.monthlyCost")}
+     description={$t("analytics.monthlyCost")}
+     emptyLabel={$t("analytics.noData")}
+     formatValue={formatUsd}
+     note={$t("analytics.currentPeriodSolid")}
+    />
 			{/if}
 			{#if overviewActiveModelRows.length > 0}
 				<div class="hr"></div>
@@ -1006,7 +1003,7 @@ async function toggleExcludedUser(userId: string) {
 						<span class="truncate text-text-primary">{row.model}</span>
 					</span>
 				{/snippet}
-				<SortableTable
+				<DataTable
 					columns={overviewModelColumns}
 					rows={overviewActiveModelRows}
 					initialSort={{ key: 'cost', dir: 'desc' }}
@@ -1018,14 +1015,14 @@ async function toggleExcludedUser(userId: string) {
 	{:else if activeTab === 'byModel'}
 		<div role="tabpanel" id="system-analytics-bymodel-panel" aria-labelledby="system-analytics-bymodel-tab">
 			<AnalyticsCard title={$t('analytics.usageByModel')}>
-				<StatGrid>
-					<StatCard hero value={formatUsd(modelCostTotal)} label={$t('totalCost')} />
-					<StatCard value={formatNum(modelCallsTotal)} label={$t('analytics.modelCalls')} />
-					<StatCard value={formatNum(modelTokensTotal)} label={$t('analytics.totalTokens')} />
-					<StatCard value={formatMs(modelFirstTokenP50Agg)} label={$t('analytics.firstTokenMedian')} />
-					<StatCard value={formatMs(modelFirstTokenP90Agg)} label={$t('analytics.firstTokenP90')} />
-					<StatCard value={`${activeModelsCount} / ${configuredModelsCount}`} label={$t('analytics.modelsActiveConfigured')} />
-				</StatGrid>
+				<StatRow>
+					<Stat variant="headline" value={formatUsd(modelCostTotal)} label={$t('totalCost')} />
+					<Stat variant="tile" value={formatNum(modelCallsTotal)} label={$t('analytics.modelCalls')} />
+					<Stat variant="tile" value={formatNum(modelTokensTotal)} label={$t('analytics.totalTokens')} />
+					<Stat variant="tile" value={formatMs(modelFirstTokenP50Agg)} label={$t('analytics.firstTokenMedian')} />
+					<Stat variant="tile" value={formatMs(modelFirstTokenP90Agg)} label={$t('analytics.firstTokenP90')} />
+					<Stat variant="tile" value={`${activeModelsCount} / ${configuredModelsCount}`} label={$t('analytics.modelsActiveConfigured')} />
+				</StatRow>
 				<div class="mt-5">
 					{#if activeModelRows.length > 0}
 						{#snippet modelCell(row: TableRow)}
@@ -1048,7 +1045,7 @@ async function toggleExcludedUser(userId: string) {
 						{#snippet mutedNumberCell(_row: TableRow, value: unknown)}
 							<span class="text-text-muted">{value == null ? '—' : formatNum(value as number)}</span>
 						{/snippet}
-						<SortableTable
+						<DataTable
 							columns={modelColumns}
 							rows={activeModelRows}
 							initialSort={{ key: 'cost', dir: 'desc' }}
@@ -1092,7 +1089,7 @@ async function toggleExcludedUser(userId: string) {
 						{#snippet retiredMutedNumberCell(_row: TableRow, value: unknown)}
 							<span class="text-text-muted">{value == null ? '—' : formatNum(value as number)}</span>
 						{/snippet}
-						<SortableTable
+						<DataTable
 							columns={modelColumns}
 							rows={retiredModelRows}
 							initialSort={{ key: 'cost', dir: 'desc' }}
@@ -1119,7 +1116,7 @@ async function toggleExcludedUser(userId: string) {
 					{#snippet percentCell(_row: TableRow, value: unknown)}
 						<span>{value}%</span>
 					{/snippet}
-					<SortableTable
+					<DataTable
 						columns={toolsColumns}
 						rows={toolsRows}
 						initialSort={{ key: 'calls', dir: 'desc' }}
@@ -1139,7 +1136,7 @@ async function toggleExcludedUser(userId: string) {
 						{#snippet kindCell(row: TableRow)}
 							<span class="kind-pill">{kindLabel(row.kind)}</span>
 						{/snippet}
-						<SortableTable
+						<DataTable
 							columns={commandsColumns}
 							rows={commandsRows}
 							initialSort={{ key: 'uses', dir: 'desc' }}
@@ -1165,7 +1162,7 @@ async function toggleExcludedUser(userId: string) {
 								<div class="latency-bar-fill" style={`width: ${row.barPct}%;`}></div>
 							</div>
 						{/snippet}
-						<SortableTable
+						<DataTable
 							columns={latencyColumns}
 							rows={latencyRows}
 							initialSort={{ key: 'bucket', dir: 'asc' }}
@@ -1205,17 +1202,17 @@ async function toggleExcludedUser(userId: string) {
 						</div>
 					</div>
 				{/if}
-				<StatGrid>
-					<StatCard value={formatNum(parallel.totalTurboCalls)} label={$t('analytics.turboSearches')} />
-					<StatCard value={formatNum(parallel.totalExtractCalls)} label={$t('analytics.extractFetches')} />
-					<StatCard value={formatNum(parallel.totalImageCalls)} label={$t('analytics.imageSearches')} />
-					<StatCard hero value={parallelUsd.format(parallelCostUsd)} label={$t('analytics.parallelCost')} />
-					<StatCard value={formatNum(parallelTotalCalls)} label={$t('analytics.totalCalls')} />
-					<StatCard
-						value={parallelUsd.format(parallelMonthChargedUsd)}
+				<StatRow>
+					<Stat variant="tile" value={formatNum(parallel.totalTurboCalls)} label={$t('analytics.turboSearches')} />
+					<Stat variant="tile" value={formatNum(parallel.totalExtractCalls)} label={$t('analytics.extractFetches')} />
+					<Stat variant="tile" value={formatNum(parallel.totalImageCalls)} label={$t('analytics.imageSearches')} />
+					<Stat variant="headline" value={parallelUsd.format(parallelCostUsd)} label={$t('analytics.parallelCost')} />
+					<Stat variant="tile" value={formatNum(parallelTotalCalls)} label={$t('analytics.totalCalls')} />
+					<Stat
+						variant="tile" value={parallelUsd.format(parallelMonthChargedUsd)}
 						label={$t('analytics.parallelCountedAsCost')}
 					/>
-				</StatGrid>
+				</StatRow>
 				{#if (parallel.monthly ?? []).length > 0}
 					<div class="mt-5">
 						<p class="field-label mb-3">{$t('analytics.parallelUsage')}</p>
@@ -1232,7 +1229,7 @@ async function toggleExcludedUser(userId: string) {
 			{#if (parallel.monthly ?? []).length > 0}
 				<div class="mt-4">
 					<AnalyticsCard title={$t('analytics.monthlyBreakdown')}>
-						<SortableTable
+						<DataTable
 							columns={parallelColumns}
 							rows={parallelRows}
 							initialSort={{ key: 'month', dir: 'desc' }}
@@ -1254,7 +1251,7 @@ async function toggleExcludedUser(userId: string) {
 							height={`${Math.min(perUserRows.slice(0, 10).length * 36 + 60, 420)}px`}
 						/>
 					</div>
-					<SortableTable
+					<DataTable
 						columns={userColumns}
 						rows={userRows}
 						initialSort={{ key: 'messages', dir: 'desc' }}
@@ -1310,12 +1307,73 @@ async function toggleExcludedUser(userId: string) {
 			{/if}
 		</div>
 	{/if}
-	</AnalyticsChassis>
+	</section>
 {:else}
 	<div data-kit class="card py-8 text-center text-sm text-text-muted">{$t('analytics.noData')}</div>
 {/if}
 
 <style>
+.system-analytics-headline { display: grid; gap: var(--space-sm); margin-top: var(--space-md); }
+.system-analytics-filters { display: flex; flex-wrap: wrap; gap: var(--space-sm); margin-bottom: var(--space-sm); }
+
+:global(.status-pill),
+:global(.kind-pill) {
+	display: inline-flex;
+	align-items: center;
+	padding: 1px 8px;
+	border-radius: 9999px;
+	font-size: 0.7rem;
+	font-weight: 600;
+	white-space: nowrap;
+}
+
+:global(.status-pill--active) {
+	color: var(--success);
+	background: color-mix(in srgb, var(--success) 16%, transparent);
+}
+
+:global(.status-pill--disabled) {
+	color: var(--text-muted);
+	background: color-mix(in srgb, var(--text-muted) 16%, transparent);
+}
+
+:global(.status-pill--removed) {
+	color: var(--danger);
+	background: color-mix(in srgb, var(--danger) 16%, transparent);
+}
+
+:global(.kind-pill) {
+	color: var(--text-secondary);
+	background: var(--surface-page);
+	border: 1px solid var(--border-default);
+}
+
+:global(.retired-group-label) {
+	font-size: 0.7rem;
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.06em;
+	color: var(--text-muted);
+}
+
+:global(.latency-bar-track) {
+	position: relative;
+	width: 100%;
+	min-width: 60px;
+	height: 6px;
+	border-radius: 3px;
+	background: var(--surface-page);
+	overflow: hidden;
+}
+
+:global(.latency-bar-fill) {
+	position: absolute;
+	inset: 0 auto 0 0;
+	height: 100%;
+	border-radius: 3px;
+	background: var(--accent);
+}
+
 	.system-analytics-filter {
 		border: 1px solid var(--border-default);
 		border-radius: var(--radius-md);

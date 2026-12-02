@@ -1,5 +1,5 @@
 /**
- * Pure month-navigation logic for `MonthNav.svelte` (Phase B, wave B2).
+ * Pure month-navigation logic for `PeriodNav.svelte` (Phase B, wave B2).
  *
  * Extracted so the prev/next clamping and label formatting can be unit-tested
  * without mounting the component. `months` are "YYYY-MM" strings; a `null`

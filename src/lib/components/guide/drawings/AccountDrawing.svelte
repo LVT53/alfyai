@@ -9,7 +9,7 @@
  * their whole cards, and `language` the two rows of the look and the language
  * (the row of the guide is about both).
  */
-import { ShieldCheck } from "@lucide/svelte";
+import { ChevronRight, ShieldCheck } from "@lucide/svelte";
 import DrawingFrame from "$lib/components/drawings/DrawingFrame.svelte";
 import DrawnBar from "$lib/components/drawings/DrawnBar.svelte";
 import DrawnButton from "$lib/components/drawings/DrawnButton.svelte";
@@ -37,17 +37,16 @@ let { lit = null }: { lit?: string | null } = $props();
 				</DrawnSpot>
 			</DrawnSettingsCard>
 			<DrawnSpot spot="activity" {lit}>
-				<DrawnSettingsCard title="settings_sectionYourActivity">
-					<div class="hero">
-						<span class="value"><DrawnBar width="34%" tone="accent" thick /></span>
-						<span class="hero-label">{$t('profileTab.tokensAllTime')}</span>
-						<span class="split"><i></i><i class="soft"></i></span>
-					</div>
-					<div class="stats">
-						<span class="stat"><DrawnBar width="40%" thick /><DrawnBar width="76%" tone="soft" /></span>
-						<span class="stat"><DrawnBar width="34%" thick /><DrawnBar width="82%" tone="soft" /></span>
-					</div>
-				</DrawnSettingsCard>
+				<DrawnSettingsCard title="analytics.period.thisMonth">
+ <div class="stats">
+  <span class="stat"><DrawnBar width="38%" thick /><span>{$t("profileTab.messages")}</span></span>
+  <span class="stat"><DrawnBar width="26%" thick /><span>{$t("profileTab.conversations")}</span></span>
+  <span class="stat"><DrawnBar width="52%" thick /><span>{$t("analytics.cost")}</span></span>
+ </div>
+ <DrawnSettingsRow label="profileTab.activityOpen" divider>
+  <ChevronRight size={11} aria-hidden="true" />
+ </DrawnSettingsRow>
+</DrawnSettingsCard>
 			</DrawnSpot>
 		</div>
 		<div class="column">
@@ -100,48 +99,10 @@ let { lit = null }: { lit?: string | null } = $props();
 		font-size: calc(var(--u) * 8);
 	}
 
-	/* The hero of Your Activity: its figure, what it counts and how it splits. */
-	.hero {
-		display: flex;
-		flex-direction: column;
-		gap: calc(var(--u) * 4);
-		padding: calc(var(--u) * 6);
-		border: 1px solid var(--accent);
-		border-radius: calc(var(--u) * 4);
-		background: var(--surface-page);
-	}
-
-	.value {
-		display: flex;
-	}
-
-	.hero-label {
-		color: var(--text-muted);
-		font-size: calc(var(--u) * 7);
-		white-space: nowrap;
-	}
-
-	.split {
-		display: flex;
-		gap: calc(var(--u) * 1);
-		height: calc(var(--u) * 3);
-		border-radius: calc(var(--u) * 3);
-		overflow: hidden;
-	}
-
-	.split i {
-		flex: 3;
-		background: var(--accent);
-	}
-
-	.split i.soft {
-		flex: 1;
-		background: color-mix(in srgb, var(--accent) 40%, transparent);
-	}
 
 	.stats {
 		display: grid;
-		grid-template-columns: 1fr 1fr;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
 		gap: calc(var(--u) * 5);
 		margin-top: calc(var(--u) * 5);
 	}
@@ -150,9 +111,8 @@ let { lit = null }: { lit?: string | null } = $props();
 		display: flex;
 		flex-direction: column;
 		gap: calc(var(--u) * 4);
-		padding: calc(var(--u) * 5) calc(var(--u) * 6);
-		border: 1px solid var(--border-default);
-		border-radius: calc(var(--u) * 4);
-		background: var(--surface-page);
+		font-size: calc(var(--u) * 7);
+		color: var(--text-secondary);
+		overflow-wrap: anywhere;
 	}
 </style>

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen } from "@testing-library/svelte";
 import { describe, expect, it } from "vitest";
-import SortableTable from "./SortableTable.svelte";
+import DataTable from "./DataTable.svelte";
 import type { TableColumn, TableRow } from "./table-sort";
 
 // Analytics overhaul (frontend half) — the View-all/Show-fewer cap added for
@@ -27,9 +27,9 @@ function bodyToolNames(): string[] {
 	);
 }
 
-describe("SortableTable row cap", () => {
+describe("DataTable row cap", () => {
 	it("caps the body at maxRows and reveals the rest on View all", async () => {
-		render(SortableTable, {
+		render(DataTable, {
 			props: {
 				columns,
 				rows,
@@ -59,7 +59,7 @@ describe("SortableTable row cap", () => {
 	});
 
 	it("keeps the current sort when expanding and collapsing", async () => {
-		render(SortableTable, {
+		render(DataTable, {
 			props: {
 				columns,
 				rows,
@@ -89,7 +89,7 @@ describe("SortableTable row cap", () => {
 	});
 
 	it("shows no footer when the row count fits within the cap", () => {
-		render(SortableTable, {
+		render(DataTable, {
 			props: {
 				columns,
 				rows: rows.slice(0, 2),
@@ -104,7 +104,7 @@ describe("SortableTable row cap", () => {
 	});
 
 	it("leaves the body uncapped when maxRows is omitted", () => {
-		render(SortableTable, { props: { columns, rows } });
+		render(DataTable, { props: { columns, rows } });
 
 		expect(bodyToolNames()).toHaveLength(5);
 		expect(screen.queryByRole("button", { name: /View all/ })).toBeNull();

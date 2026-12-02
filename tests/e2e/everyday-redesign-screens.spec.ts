@@ -950,17 +950,15 @@ test.describe("everyday redesign screens", () => {
 			// keeps the full analytics chassis one click behind it.
 			await page.getByTestId("activity-open").click();
 
-			const hero = page.getByTestId("analytics-hero").first();
+			const hero = page.locator(".stat--headline").first();
 			await hero.scrollIntoViewIfNeeded();
 			await expect(hero).toContainText("$2.42");
-			await expect(page.getByTestId("analytics-split").first()).toBeVisible();
-			await expect(
-				page.getByTestId("analytics-column-chart").first(),
-			).toBeVisible();
+			await expect(page.locator(".meter").first()).toBeVisible();
+			await expect(page.locator(".chart").first()).toBeVisible();
 
 			await captureElement(
 				page,
-				page.locator(".analytics-chassis").first(),
+				page.getByTestId("activity-fullview"),
 				`analytics-personal-${theme}`,
 				theme,
 			);
@@ -986,20 +984,18 @@ test.describe("everyday redesign screens", () => {
 			// This panel owns the system hero and its cost split.
 			const hero = page
 				.locator("#system-analytics-overview-panel")
-				.getByTestId("analytics-hero");
+				.locator(".system-analytics-headline");
 			await hero.waitFor({ state: "visible", timeout: 15000 });
 			await expect(hero).toContainText("$128.74");
 			// The split adds up and names both halves with their amounts.
-			await expect(hero).toContainText("LLM · $96.31");
-			await expect(hero).toContainText("Parallel · $32.43");
+			await expect(hero).toContainText(/LLM\s*\$96.31/);
+			await expect(hero).toContainText(/Parallel\s*\$32.43/);
 
 			await captureElement(
 				page,
 				// The panel sits INSIDE the chassis card, so the card is the one
 				// that has it — not one nested under it.
-				page.locator(
-					".analytics-chassis:has(#system-analytics-overview-panel)",
-				),
+				page.locator(".analytics-system:has(#system-analytics-overview-panel)"),
 				`analytics-admin-${theme}`,
 				theme,
 			);
