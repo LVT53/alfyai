@@ -69,10 +69,16 @@
 
 /* The layer is portalled to the viewport so a scrolling row cannot clip it. */
 .menu-layer {
+	--menu-active: color-mix(in srgb, var(--accent) 10%, transparent);
+
 	position: fixed;
 	z-index: var(--z-menu);
 	inset: 0;
 	pointer-events: none;
+}
+
+.dark .menu-layer {
+	--menu-active: color-mix(in srgb, var(--accent) 14%, transparent);
 }
 
 .menu-layer > :is(.menu, .popover) {
@@ -137,7 +143,12 @@
 		color var(--duration-micro) var(--ease-out);
 }
 
-.menu-layer .menu-item:is(:hover, :focus-visible) {
+.menu-layer .menu-item:is([aria-expanded="true"], [aria-checked="true"]) {
+	background: var(--menu-active);
+}
+
+.menu-layer .menu-item:hover,
+.menu-layer .menu-item:focus-visible {
 	background: color-mix(in srgb, var(--text-primary) 6%, transparent);
 }
 
@@ -146,15 +157,12 @@
 	outline-offset: -2px;
 }
 
-.menu-layer .menu-item:is([aria-expanded="true"], [aria-checked="true"]) {
-	background: var(--accent-tint);
-}
-
 .menu-layer .menu-item--danger {
 	color: var(--danger);
 }
 
-.menu-layer .menu-item--danger:is(:hover, :focus-visible) {
+.menu-layer .menu-item--danger:hover,
+.menu-layer .menu-item--danger:focus-visible {
 	background: var(--danger-tint);
 }
 
@@ -229,11 +237,11 @@
 }
 
 .menu--sheet .sheet-grabber {
-	width: 32px;
+	width: 36px;
 	height: 4px;
 	margin: 4px auto 8px;
 	border-radius: 100px;
-	background: var(--border-default);
+	background: color-mix(in srgb, var(--text-muted) 42%, transparent);
 }
 
 .menu-layer .menu--sheet .menu-item {
