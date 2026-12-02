@@ -205,6 +205,57 @@ describe("hooks.server.ts", () => {
 		expect(resolve).not.toHaveBeenCalled();
 	});
 
+	it.each([
+		[404, 200, true, true, 404],
+		[503, 200, true, true, 503],
+		[404, 418, true, true, 418],
+		[404, 200, false, true, 200],
+		[404, 200, true, false, 200],
+		[null, 200, true, true, 200],
+	])(
+		"uses rendered error status %s only for an incorrect page response",
+		async (metaStatus, frameworkStatus, kitPage, markerInHead, expected) => {
+			const { handle } = await import("./hooks.server");
+			const marker =
+				metaStatus === null
+					? ""
+					: `<meta name="alfyai-route-error-status" content="${metaStatus}">`;
+			const html = `<html lang="en"><head>${markerInHead ? marker : ""}</head><body>${markerInHead ? "" : marker}app page</body></html>`;
+			const resolve = vi.fn(
+				async (_event: HookEvent, options?: ResolveOptions) => {
+					const rendered = await options?.transformPageChunk?.({
+						html,
+						done: true,
+					});
+					return new Response(
+						new ReadableStream({
+							start(controller) {
+								controller.enqueue(new TextEncoder().encode(rendered));
+								controller.close();
+							},
+						}),
+						{
+							status: frameworkStatus,
+							headers: {
+								"content-type": "text/html",
+								"x-sveltekit-page": String(kitPage),
+								"x-test-stream": "preserved",
+							},
+						},
+					);
+				},
+			);
+
+			const response = await handle({
+				event: makeHookEvent("/about"),
+				resolve,
+			});
+			expect(response.status).toBe(expected);
+			expect(response.headers.get("x-test-stream")).toBe("preserved");
+			expect(await response.text()).toBe(html);
+		},
+	);
+
 	it("allows public routes without a session", async () => {
 		const { handle } = await import("./hooks.server");
 		const resolve = vi.fn(

@@ -43,6 +43,7 @@ let Icon = $derived(
 
 <svelte:head>
 	<title>{title}</title>
+	<meta name="alfyai-route-error-status" content={page.status} />
 </svelte:head>
 
 {#snippet actions()}
