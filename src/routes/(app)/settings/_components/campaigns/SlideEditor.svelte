@@ -43,10 +43,8 @@ import OverflowMenu, { type OverflowMenuItem } from "./OverflowMenu.svelte";
 import SlideAssetBlock from "./SlideAssetBlock.svelte";
 
 const BODY_GUIDE_LENGTH = 600;
-// A feature note's body is one short line, not a slide's paragraph: the guide
-// drops from 600 to a note-sized count so the editor says so before the draft
-// grows into something the strip has to wrap.
-const NOTE_BODY_GUIDE_LENGTH = 120;
+// The body counter is a writing guide for the phone layout.
+const NOTE_BODY_GUIDE_LENGTH = 200;
 
 let {
 	slide,

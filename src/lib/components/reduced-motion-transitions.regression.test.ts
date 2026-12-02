@@ -40,6 +40,11 @@ type Case = {
 
 const CASES: Case[] = [
 	{
+		file: "src/lib/components/ui/Notice.svelte",
+		wrappedNames: ["move"],
+		bannedDirectives: [/in:fly[=|]/, /out:fly[=|]/],
+	},
+	{
 		file: "src/lib/components/ui/Menu.svelte",
 		wrappedNames: ["surfaceMotion", "scrimMotion"],
 		bannedDirectives: [/in:fade=/, /out:fade=/, /transition:fly=/],

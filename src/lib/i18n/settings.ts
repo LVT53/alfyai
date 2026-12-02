@@ -849,6 +849,7 @@ const settingsDict = {
 		// admin-authored content; these are the reusable frame around them.
 		"featureNote.announcement": "New feature: {title}",
 		"featureNote.dismiss": "Dismiss",
+		"featureNote.new": "New",
 		"featureNote.region": "New feature",
 		settings_admin: "Admin",
 		settings_appearance: "Appearance",
@@ -1158,7 +1159,7 @@ const settingsDict = {
 		"admin.campaigns.note.actionHelp":
 			"An optional link at the end of the note.",
 		"admin.campaigns.note.bodyHint":
-			"One short sentence: what this feature does for you. It appears on one line beside the action.",
+			"Briefly say what the feature does. Aim for 200 characters on a phone.",
 		"admin.campaigns.note.count":
 			"{count} note{count, plural, one {} other {s}}",
 		"admin.campaigns.note.editorTitle": "Note",
@@ -3090,6 +3091,7 @@ const settingsDict = {
 		// írja; ezek a keret szövegei.
 		"featureNote.announcement": "Új funkció: {title}",
 		"featureNote.dismiss": "Bezárás",
+		"featureNote.new": "Új",
 		"featureNote.region": "Új funkció",
 		settings_admin: "Admin",
 		settings_appearance: "Megjelenés",
@@ -3404,7 +3406,7 @@ const settingsDict = {
 			"Saját 9:16-os kivágás nélkül a telefonok az asztali képernyőképet mutatják, fekete sávokkal.",
 		"admin.campaigns.note.actionHelp": "Opcionális hivatkozás a jegyzet végén.",
 		"admin.campaigns.note.bodyHint":
-			"Egy rövid mondat: mit tesz érted ez a funkció. Egy sorban jelenik meg a művelet mellett.",
+			"Írd le röviden, mire jó a funkció. Telefonon körülbelül 200 karakter fér el kényelmesen.",
 		"admin.campaigns.note.count": "{count} jegyzet",
 		"admin.campaigns.note.editorTitle": "Jegyzet",
 		"admin.campaigns.note.menuLabel": "Jegyzet műveletei",

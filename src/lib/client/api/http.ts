@@ -166,8 +166,7 @@ type SessionSignal = {
  * whatever the user was in the middle of — a half-written message, an open
  * document — for a condition that another tab signing in can heal on its own.
  * The row says what happened and offers the way back; `markSessionExpired` is
- * idempotent for the row and throttles the announcement, so a burst of refused
- * calls is one row and one toast rather than a storm.
+ * idempotent for the band and throttles its visual pulse.
  *
  * `observed()` below already reports every response the helpers see, header and
  * all. This path exists for the second signal — a route's own "Unauthorized",

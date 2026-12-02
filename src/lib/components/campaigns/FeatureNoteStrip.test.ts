@@ -64,7 +64,7 @@ describe("FeatureNoteStrip", () => {
 		).toBeInTheDocument();
 		expect(screen.getByText("Keep your account safer.")).toBeInTheDocument();
 
-		const tile = container.querySelector(".feature-note-tile");
+		const tile = container.querySelector(".notice-icon");
 		expect(tile).not.toBeNull();
 		expect(tile).toHaveAttribute("aria-hidden", "true");
 		expect(tile?.querySelectorAll("svg.lucide-sparkles")).toHaveLength(1);
@@ -95,6 +95,7 @@ describe("FeatureNoteStrip", () => {
 		expect(
 			screen.getByRole("link", { name: "2FA beállítása" }),
 		).toBeInTheDocument();
+		expect(screen.getByText("Új", { exact: true })).toBeVisible();
 		expect(screen.getByRole("button", { name: "Bezárás" })).toBeInTheDocument();
 		expect(screen.getByRole("status")).toHaveTextContent(
 			"Új funkció: Kétlépcsős azonosítás",
@@ -171,7 +172,7 @@ describe("FeatureNoteStrip", () => {
 		expect(onDismiss).toHaveBeenCalledTimes(1);
 	});
 
-	it("renders the action at the end of the body row and hands its destination up", async () => {
+	it("renders the action after the body and hands its destination up", async () => {
 		const onAction = vi.fn();
 		renderNote({ onAction });
 
@@ -179,11 +180,10 @@ describe("FeatureNoteStrip", () => {
 		expect(link).toHaveAttribute("href", "/settings");
 		expect(link.querySelector("svg.lucide-arrow-right")).not.toBeNull();
 
-		const row = link.parentElement;
-		expect(row).toHaveClass("feature-note-line");
-		expect(row?.querySelector(".feature-note-body")).toHaveTextContent(
-			"Keep your account safer.",
-		);
+		const body = screen.getByText("Keep your account safer.");
+		expect(
+			body.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING,
+		).toBeTruthy();
 
 		// The strip leaves the navigation to the anchor (no preventDefault);
 		// jsdom cannot navigate, so the test cancels it after the handler ran.
@@ -194,24 +194,12 @@ describe("FeatureNoteStrip", () => {
 		expect(onAction).toHaveBeenCalledWith("/settings");
 	});
 
-	it("keeps the body and the action on one row, with no third line", () => {
-		const withAction = renderNote();
-		const copy = withAction.container.querySelector(".feature-note-copy");
-		expect(copy?.children).toHaveLength(2);
-		expect(copy?.children[1]).toHaveClass("feature-note-line");
-
-		withAction.unmount();
-
-		const withoutAction = renderNote({
-			note: makeNote({ actionDestination: null }),
+	it("labels a note as new beside its heading", () => {
+		renderNote();
+		const title = screen.getByRole("heading", {
+			name: "Two-factor authentication",
 		});
-		const plainCopy =
-			withoutAction.container.querySelector(".feature-note-copy");
-		// One title line and one body line; the action never gets a line of its own.
-		expect(plainCopy?.children).toHaveLength(2);
-		expect(plainCopy?.querySelector(".feature-note-body")).toHaveTextContent(
-			"Keep your account safer.",
-		);
+		expect(title.parentElement).toHaveTextContent("New");
 	});
 
 	it("renders no action for a note without a usable destination or label", () => {

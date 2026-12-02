@@ -200,8 +200,6 @@ const commonDict = {
 		"serverUpdate.refresh": "Refresh",
 		"serverUpdate.title": "Update available",
 		"sessionExpired.action": "Sign in again",
-		"sessionExpired.alert":
-			"Your session has expired. Sign in again to continue.",
 		"sessionExpired.description":
 			"Your session has expired, so your chats, models and files are out of reach until you sign in again.",
 		"sessionExpired.loginNotice":
@@ -547,8 +545,6 @@ const commonDict = {
 		"serverUpdate.refresh": "Frissítés",
 		"serverUpdate.title": "Frissítés érhető el",
 		"sessionExpired.action": "Bejelentkezés újra",
-		"sessionExpired.alert":
-			"A munkameneted lejárt. A folytatáshoz jelentkezz be újra.",
 		"sessionExpired.description":
 			"A munkameneted lejárt, ezért a beszélgetéseid, modelljeid és fájljaid nem érhetők el, amíg újra be nem jelentkezel.",
 		"sessionExpired.loginNotice":

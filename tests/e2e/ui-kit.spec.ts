@@ -798,6 +798,7 @@ test.describe("Toast kit", () => {
 				await page.evaluate(() => {
 					const noticeLayer = document.createElement("div");
 					noticeLayer.className = "notice-layer";
+					noticeLayer.setAttribute("data-toast-avoid", "");
 					noticeLayer.style.cssText = "position:fixed;inset:0 auto auto 0";
 					for (const height of [48, 65]) {
 						const notice = document.createElement("div");
@@ -807,13 +808,12 @@ test.describe("Toast kit", () => {
 					}
 					document.body.prepend(noticeLayer);
 				});
-				const lastNotice = page.locator(".notice-layer > .notice").last();
+				const stack = page.locator(".notice-layer");
+				const lastNotice = stack.locator(":scope > .notice").last();
 				const gap = () =>
-					Promise.all([
-						toasts.first().boundingBox(),
-						lastNotice.boundingBox(),
-					]).then(([stack, banner]) =>
-						stack && banner ? stack.y - banner.y - banner.height : null,
+					Promise.all([toasts.first().boundingBox(), stack.boundingBox()]).then(
+						([toast, notices]) =>
+							toast && notices ? toast.y - notices.y - notices.height : null,
 					);
 				await expect.poll(gap).toBe(zoom ? 32 : 16);
 				await lastNotice.evaluate((notice) => {

@@ -160,6 +160,7 @@
 		--z-tooltip: 67;
 		--z-toast: 70;
 		--z-notice: 75;
+		--notice-w: 520px;
 		--z-panel-dialog: calc(var(--z-panel) + 1);
 
 		--space-xs: 4px;

@@ -1,4 +1,6 @@
 <script lang="ts">
+import { Loader } from "@lucide/svelte";
+import Notice from "$lib/components/ui/Notice.svelte";
 import { t } from "$lib/i18n";
 
 let {
@@ -9,22 +11,8 @@ let {
 </script>
 
 {#if visible}
-	<div
-		role="status"
-		aria-live="polite"
-		aria-labelledby="server-draining-title"
-		aria-describedby="server-draining-description"
-		class="pointer-events-none fixed inset-x-0 top-0 z-notice flex justify-center px-md pt-md"
-		data-testid="server-draining-notice"
-		data-toast-avoid
-	>
-		<div
-			class="pointer-events-auto flex max-w-[420px] items-center gap-sm rounded-lg border border-border bg-surface-page px-md py-sm shadow-lg"
-		>
-			<span class="sr-only" id="server-draining-title">{$t('serverDraining.title')}</span>
-			<p id="server-draining-description" class="text-sm leading-6 text-text-primary">
-				{$t('serverDraining.description')}
-			</p>
-		</div>
-	</div>
+	<Notice shape="float" role="status" testId="server-draining-notice"
+		title={$t("serverDraining.title")} text={$t("serverDraining.description")}>
+		{#snippet icon()}<Loader size={18} class="animate-spin motion-reduce:animate-none" />{/snippet}
+	</Notice>
 {/if}
