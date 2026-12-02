@@ -2431,7 +2431,10 @@ describe("prepareOutboundChatContext", () => {
 		expect(firstBuild.now).toBeInstanceOf(Date);
 		expect(rebuild.now?.getTime()).toBe(firstBuild.now?.getTime());
 		expect(prepared.inputValue).toBe(compressedInput);
-		expect(prepared.contextStatus).toBe(compressedStatus);
+		expect(prepared.contextStatus).toEqual({
+			...compressedStatus,
+			parts: [{ id: "you", share: 1 }],
+		});
 		expect(prepared.contextDebug).toBe(compressedDebug);
 		// G1: the system prompt no longer depends on `inputValue` (tool-usage
 		// guidance moved to TOOL_TEXT descriptions), so a rebuilt constructed
