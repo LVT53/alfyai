@@ -78,6 +78,11 @@ function onKeydown(event: KeyboardEvent) {
 		align-items: center;
 	}
 
+	.info-tooltip-trigger {
+		min-width: var(--hit);
+		min-height: var(--hit);
+	}
+
 	.info-tooltip-bubble {
 		position: absolute;
 		top: calc(100% + 0.4rem);
