@@ -352,24 +352,22 @@ async function buildEnhancedSystemPrompt(
 	},
 ): Promise<string> {
 	const basePrompt = getSystemPrompt(promptName);
-	const normalizedDisplayName = params.displayName?.trim() || null;
-	const normalizedEmail = params.email?.trim() || null;
+	const name = params.displayName?.trim();
+	// Sessions use the address as a display fallback for unnamed accounts.
+	const email = params.email?.trim().toLowerCase();
+	const displayName =
+		name && (!email || !name.toLowerCase().includes(email)) ? name : null;
 	const sections = [
 		basePrompt,
 		basePrompt ? "" : null,
-		normalizedDisplayName || normalizedEmail
+		displayName
 			? [
 					"## User Profile",
-					"The following account-level profile fields belong to the current human user.",
-					normalizedDisplayName
-						? `Display Name: ${normalizedDisplayName}`
-						: null,
-					normalizedEmail ? `Email: ${normalizedEmail}` : null,
-					"Use them for respectful personalization and direct address when helpful, especially early in a conversation before other memory exists.",
-					"Do not infer extra biography, preferences, or private facts beyond these explicit fields.",
-				]
-					.filter((value): value is string => value !== null)
-					.join("\n")
+					"The following account-level display name belongs to the current human user.",
+					`Display Name: ${displayName}`,
+					"Use it for respectful personalization and direct address when helpful, especially early in a conversation before other memory exists.",
+					"Do not infer extra biography, preferences, or private facts from the name.",
+				].join("\n")
 			: null,
 		// Kept to roughly 450 chars per the P2 prompt-diet review outcomes —
 		// this section is ALWAYS ON (not gated on the packet actually

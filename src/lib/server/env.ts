@@ -700,6 +700,7 @@ function readConfig(): Config {
 		composerCommandRegistryEnabled:
 			process.env.COMPOSER_COMMAND_REGISTRY_ENABLED !== "false",
 		contextDiagnosticsDebug: process.env.CONTEXT_DIAGNOSTICS_DEBUG === "true",
+		// Effective helper endpoints are checked after admin overrides and provider resolution.
 		titleGenUrl: process.env.TITLE_GEN_URL || "http://localhost:30001/v1",
 		titleGenApiKey: process.env.TITLE_GEN_API_KEY || "",
 		titleGenModel: process.env.TITLE_GEN_MODEL || "nemotron-nano",

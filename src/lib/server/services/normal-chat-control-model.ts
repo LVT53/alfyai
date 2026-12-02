@@ -9,8 +9,11 @@ import type { ModelId } from "$lib/model-types";
 import type { ThinkingMode } from "$lib/reasoning-depth-types";
 import { getConfig } from "../config-store";
 import { getSystemPrompt } from "../prompts";
-
 import { buildOutboundSystemPrompt } from "./chat-turn/outbound-system-prompt";
+import {
+	fetchLocalModel,
+	isLocalServiceUrl,
+} from "./connections/host-locality";
 import {
 	buildNormalChatModelRunProviderOptions,
 	createOpenAICompatibleProviderForNormalChatModelRun,
@@ -75,6 +78,7 @@ export type JsonControlMessageOptions = {
 	allowEmptyTextOnLengthFinish?: boolean;
 	skipStructuredOutputs?: boolean;
 	fetch?: typeof fetch;
+	localOnly?: boolean;
 	/**
 	 * The whole call's timeout for `sendJsonControlMessage`, instead of the
 	 * configured REQUEST_TIMEOUT_MS: a memory call that may wait in the
@@ -386,6 +390,10 @@ export async function sendJsonControlMessageViaProvider(
 		throw new Error("Selected control model is not configured");
 	}
 
+	if (options.localOnly && !isLocalServiceUrl(provider.baseUrl)) {
+		throw new Error("Background processing requires a local model");
+	}
+
 	const systemPrompt = buildOutboundSystemPrompt({
 		basePrompt: getSystemPrompt(options.systemPrompt),
 		inputValue: message,
@@ -395,7 +403,9 @@ export async function sendJsonControlMessageViaProvider(
 	});
 	const openaiCompatible = createControlModelProvider({
 		provider,
-		fetch: options.fetch,
+		fetch: options.localOnly
+			? (input, init) => fetchLocalModel(input, init, options.fetch)
+			: options.fetch,
 		skipStructuredOutputs: options.skipStructuredOutputs,
 	});
 	// The one sampling route (normal-chat-model/sampling.ts), the same one the

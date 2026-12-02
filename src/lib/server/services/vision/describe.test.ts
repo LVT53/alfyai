@@ -5,6 +5,8 @@ import { createModelCapabilitySet } from "$lib/model-capabilities";
 import { db } from "$lib/server/db";
 import { artifacts, imageDescriptions, users } from "$lib/server/db/schema";
 import type { NormalChatModelRunProvider } from "$lib/server/services/normal-chat-model";
+import { createProviderModel } from "$lib/server/services/provider-models";
+import { createProvider, deleteProvider } from "$lib/server/services/providers";
 import {
 	describeImage,
 	IMAGE_DESCRIPTION_PROMPT,
@@ -213,10 +215,9 @@ describe("describeImage", () => {
 	it("sends a family with no sampling profile none of the three, and no thinking switch", async () => {
 		await describeImage({
 			provider: seeingProvider({
-				name: "cloud",
-				displayName: "Cloud",
-				baseUrl: "https://openai-compatible.example/v1",
-				modelName: "gpt-4.1",
+				name: "profileless",
+				displayName: "Local model",
+				modelName: "unprofiled-local-model",
 			}),
 			image: preparedImage(),
 		});
@@ -226,6 +227,18 @@ describe("describeImage", () => {
 		expect(body).not.toHaveProperty("top_p");
 		expect(body).not.toHaveProperty("top_k");
 		expect(body).not.toHaveProperty("chat_template_kwargs");
+	});
+
+	it("never sends a description request to a cloud model", async () => {
+		await expect(
+			describeImage({
+				provider: seeingProvider({
+					baseUrl: "https://cloud.example.invalid/v1",
+				}),
+				image: preparedImage(),
+			}),
+		).rejects.toThrow("local model");
+		expect(fetchMock).not.toHaveBeenCalled();
 	});
 
 	it("drops a think block a model wrote into its answer anyway", async () => {
@@ -303,6 +316,65 @@ describe("scheduleImageDescriptions", () => {
 			.from(imageDescriptions)
 			.where(eq(imageDescriptions.artifactId, kitchen.artifactId));
 		expect(row).toMatchObject({ userId, modelName: "qwen3-8-flash-next" });
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+	});
+
+	it("for a cloud chat, stores only a description written by an available local vision model", async () => {
+		const userId = await seedUser();
+		const picture = await seedPicture(userId, "kitchen.jpg");
+		const provider = await createProvider({
+			name: `vision-${randomUUID()}`,
+			displayName: "Local vision",
+			baseUrl: "http://127.0.0.1:8135/v1",
+			apiKey: "synthetic",
+		});
+		try {
+			await createProviderModel({
+				providerId: provider.id,
+				name: "test-local-vision",
+				capabilitiesJson: JSON.stringify(SEEING),
+			});
+			scheduleImageDescriptions({
+				userId,
+				provider: seeingProvider({
+					baseUrl: "https://cloud.example.invalid/v1",
+				}),
+				images: [picture],
+			});
+			await waitForDescription(userId, picture.artifactId);
+			const [row] = await db
+				.select()
+				.from(imageDescriptions)
+				.where(eq(imageDescriptions.artifactId, picture.artifactId));
+			expect(row).toMatchObject({
+				modelName: "test-local-vision",
+				description: KITCHEN,
+			});
+			expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
+				"http://127.0.0.1:8135/v1/chat/completions",
+				expect.objectContaining({ redirect: "error" }),
+			);
+		} finally {
+			await deleteProvider(provider.id);
+		}
+	});
+
+	it("leaves a cloud chat's picture without a caption when no local vision model is available", async () => {
+		const userId = await seedUser();
+		const picture = await seedPicture(userId, "cloud.jpg");
+		const marker = await seedPicture(userId, "local.jpg");
+		scheduleImageDescriptions({
+			userId,
+			provider: seeingProvider({ baseUrl: "https://cloud.example.invalid/v1" }),
+			images: [picture],
+		});
+		scheduleImageDescriptions({
+			userId,
+			provider: seeingProvider(),
+			images: [marker],
+		});
+		await waitForDescription(userId, marker.artifactId);
+		expect(await descriptionOf(userId, picture.artifactId)).toBeUndefined();
 		expect(fetchMock).toHaveBeenCalledTimes(1);
 	});
 

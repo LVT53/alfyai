@@ -5,6 +5,7 @@ import {
 	isUnwiredAdminConfigKey,
 	validateAdminConfigValue,
 } from "$lib/config/admin-config-registry";
+import settingsDict from "$lib/i18n/settings";
 import { requireAdmin } from "$lib/server/auth/hooks";
 import {
 	ADMIN_CONFIG_KEYS,
@@ -25,6 +26,7 @@ import {
 	recomputeParallelBillingForMonth,
 	toBillingMonth,
 } from "$lib/server/services/analytics";
+import { invalidLocalHelperSettings } from "$lib/server/services/normal-chat-model/local-helper-provider";
 import type { RequestHandler } from "./$types";
 
 export const GET: RequestHandler = async (event) => {
@@ -133,6 +135,11 @@ export const PUT: RequestHandler = async (event) => {
 		pending.push({ key: key as AdminConfigKey, value: checked.value });
 	}
 
+	const nonLocal = await invalidLocalHelperSettings(
+		new Map(pending.map(({ key, value }) => [key, value])),
+	);
+	for (const key of nonLocal) invalid[key] = { reason: "local-model-required" };
+
 	const ignoredKeys = Object.keys(ignored);
 
 	if (Object.keys(invalid).length > 0) {
@@ -142,7 +149,12 @@ export const PUT: RequestHandler = async (event) => {
 		// from one response instead of discovering the second on the retry.
 		return json(
 			{
-				error: `Invalid value for ${Object.keys(invalid).join(", ")}`,
+				error:
+					nonLocal.length > 0
+						? settingsDict[event.locals.user.uiLanguage ?? "en"][
+								"admin.system.invalid.localModel"
+							]
+						: `Invalid value for ${Object.keys(invalid).join(", ")}`,
 				invalid,
 				...(ignoredKeys.length > 0 ? { ignored } : {}),
 			},

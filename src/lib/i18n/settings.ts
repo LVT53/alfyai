@@ -1265,6 +1265,8 @@ const settingsDict = {
 		"admin.system.invalid.max": "Must be at most {limit}.",
 		"admin.system.invalid.option": "Pick one of the listed values.",
 		"admin.system.invalid.url": "Must be a full http:// or https:// address.",
+		"admin.system.invalid.localModel":
+			"Choose an AlfyAI model for background processing.",
 		"admin.system.invalidCount": "{count} value cannot be saved",
 		"admin.system.invalidCountPlural": "{count} values cannot be saved",
 		"admin.discoverNone": "No models discovered.",
@@ -3509,6 +3511,8 @@ const settingsDict = {
 		"admin.system.invalid.max": "Legfeljebb {limit} lehet.",
 		"admin.system.invalid.option": "Válassz a felsorolt értékek közül.",
 		"admin.system.invalid.url": "Teljes http:// vagy https:// cím szükséges.",
+		"admin.system.invalid.localModel":
+			"A háttérben futó feladatokhoz válaszd az AlfyAI egyik saját modelljét.",
 		"admin.system.invalidCount": "{count} érték nem menthető",
 		"admin.system.invalidCountPlural": "{count} érték nem menthető",
 		"admin.discoverNone": "Nem található modell.",

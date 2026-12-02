@@ -469,6 +469,7 @@ export async function callShortLocalControlModel(
 			params.message,
 			params.modelId ?? "model2",
 			{
+				localOnly: true,
 				systemPrompt: params.systemPrompt,
 				thinkingMode: params.thinkingMode ?? "off",
 				temperature: params.temperature,

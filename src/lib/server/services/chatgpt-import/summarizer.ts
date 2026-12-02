@@ -13,6 +13,10 @@ import {
 	SUMMARIZER_MAX_TOKENS,
 	SUMMARIZER_TEMPERATURE,
 } from "$lib/server/services/normal-chat-model-config";
+import {
+	fetchLocalModel,
+	isLocalServiceUrl,
+} from "../connections/host-locality";
 
 const CHARS_PER_TOKEN = 4;
 const MAX_TOKENS_BEFORE_CHUNKING = 200_000;
@@ -95,7 +99,12 @@ async function createSummaryModelProvider(): Promise<{
 		config as SummaryRuntimeConfig,
 	);
 
+	if (!isLocalServiceUrl(modelProvider.baseUrl)) {
+		throw new Error("Conversation import requires a local summary model");
+	}
+
 	const openaiCompatible = createOpenAICompatibleProviderForNormalChatModelRun({
+		fetch: fetchLocalModel,
 		provider: modelProvider,
 		includeUsage: true,
 		normalizeStreaming: false,

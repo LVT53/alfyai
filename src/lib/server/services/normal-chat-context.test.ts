@@ -2160,7 +2160,7 @@ describe("prepareOutboundChatContext", () => {
 		expect(observedEvents).toContain("constructed_context_started");
 		expect(basePromptStartedBeforeConstructedResolved).toBe(true);
 		expect(prepared.systemPrompt).toContain("Display Name: Ada Lovelace");
-		expect(prepared.systemPrompt).toContain("Email: ada@example.com");
+		expect(JSON.stringify(prepared)).not.toContain("ada@example.com");
 	});
 
 	it("resolves context limits once before constructed context when caller does not provide explicit limits", async () => {

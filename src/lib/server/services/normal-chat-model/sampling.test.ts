@@ -129,11 +129,11 @@ describe("every model call takes its sampling from the one route", () => {
 			},
 			// The LTX caption rewrite (video-caption.ts): a fixed temperature-0
 			// machine rewrite of the person's own motion idea, sent to the
-			// admin-config-set caption endpoint — no streaming, no tools, and the
+			// admin-config-set local caption endpoint — no streaming, no tools, and the
 			// person never reads the request or the answer as prose.
 			{
 				file: "lib/server/services/video-caption.ts",
-				line: '"/v1/chat/completions",',
+				line: 'const url = buildOpenAICompatibleUrl(endpoint, "/v1/chat/completions");',
 			},
 		]);
 	});

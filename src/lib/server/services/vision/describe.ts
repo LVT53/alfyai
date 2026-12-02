@@ -1,10 +1,14 @@
 import { generateText } from "ai";
+import { getConfig } from "$lib/server/config-store";
+import { getAvailableModelProviderGroups } from "$lib/server/services/available-models";
 import { normalizeAssistantOutput } from "$lib/server/services/chat-turn/normalizer";
+import { fetchLocalModel } from "$lib/server/services/connections/host-locality";
 import {
 	buildNormalChatModelRunProviderOptions,
 	createOpenAICompatibleProviderForNormalChatModelRun,
 	type NormalChatModelRunProvider,
 } from "$lib/server/services/normal-chat-model";
+import { resolveLocalHelperProvider } from "$lib/server/services/normal-chat-model/local-helper-provider";
 import { resolveModelCallSampling } from "$lib/server/services/normal-chat-model/sampling";
 import { DEFAULT_MODEL_MAX_RETRIES } from "$lib/server/services/normal-chat-model-config";
 import { normalizeWhitespace } from "$lib/server/utils/text";
@@ -13,12 +17,12 @@ import {
 	saveImageDescription,
 } from "./descriptions-store";
 import type { PreparedImage } from "./prepare-image";
-import { providerCanSeeImages } from "./provider-vision";
+import { providerCanSeeImages, providerRunsLocally } from "./provider-vision";
 import type { TurnImage } from "./turn-images";
 
 // What a picture shows, in a few words, so a later turn carries the words and
-// not the pixels (vision/AGENTS.md). The model that was just shown the picture
-// is asked once, in the background, and the answer is stored against the
+// not the pixels (vision/AGENTS.md). A local vision model is asked once in
+// the background, and its answer is stored against the
 // artifact (descriptions-store.ts). It is never part of the turn: a description
 // that fails, times out or comes back empty stores nothing, and history keeps
 // the file name instead.
@@ -57,8 +61,12 @@ export async function describeImage(params: {
 	signal?: AbortSignal;
 }): Promise<string> {
 	const { provider, image } = params;
+	if (!providerRunsLocally(provider)) {
+		throw new Error("Image descriptions require a local model");
+	}
 	const openaiCompatible = createOpenAICompatibleProviderForNormalChatModelRun({
 		provider,
+		fetch: fetchLocalModel,
 		normalizeStreaming: false,
 	});
 	// The one sampling route (normal-chat-model/sampling.ts). A description is
@@ -117,17 +125,45 @@ function enqueue(userId: string, task: () => Promise<void>): void {
 	});
 }
 
+async function resolveDescriptionProvider(
+	chatProvider: NormalChatModelRunProvider,
+): Promise<NormalChatModelRunProvider | null> {
+	if (providerRunsLocally(chatProvider) && providerCanSeeImages(chatProvider)) {
+		return chatProvider;
+	}
+
+	const config = getConfig();
+	const preferred = await resolveLocalHelperProvider(
+		config.memoryConsolidationModel,
+		config,
+	);
+	if (preferred && providerCanSeeImages(preferred)) return preferred;
+
+	const groups = await getAvailableModelProviderGroups(config);
+	for (const { models } of groups) {
+		for (const model of models) {
+			if (!model.supportsImages || model.id === config.memoryConsolidationModel)
+				continue;
+			const provider = await resolveLocalHelperProvider(model.id);
+			if (provider && providerCanSeeImages(provider)) return provider;
+		}
+	}
+	return null;
+}
+
 async function describeAndStore(params: {
 	userId: string;
 	provider: NormalChatModelRunProvider;
 	picture: TurnImage;
 }): Promise<void> {
-	const { userId, provider, picture } = params;
+	const { userId, picture } = params;
 	// Checked when its turn in the queue comes, not when it was scheduled: the
 	// same photo attached again is the same artifact, and an earlier call for it
 	// may have finished since.
 	const stored = await getImageDescriptions(userId, [picture.artifactId]);
 	if (stored.has(picture.artifactId)) return;
+	const provider = await resolveDescriptionProvider(params.provider);
+	if (!provider) return;
 	const description = await describeImage({
 		provider,
 		image: picture.image,

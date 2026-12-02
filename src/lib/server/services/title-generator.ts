@@ -7,7 +7,15 @@ import {
 	askWithThinkingRetry,
 	isPlausibleShortText,
 } from "./chat-turn/short-local-text";
+import {
+	fetchLocalModel,
+	isLocalServiceUrl,
+} from "./connections/host-locality";
 import { afterReplyLanguage, readShortTextLanguage } from "./language";
+import {
+	isHelperProviderModelId,
+	resolveLocalHelperProvider,
+} from "./normal-chat-model/local-helper-provider";
 import { createOpenAICompatibleProviderForNormalChatModelRun } from "./normal-chat-model/openai-compatible-provider";
 import { resolveModelCallSampling } from "./normal-chat-model/sampling";
 import {
@@ -19,10 +27,16 @@ import {
 function createTitleGenProvider(
 	config: ReturnType<typeof getConfig>,
 	includeVllmControls: boolean,
-	overrideProvider?: { baseUrl: string; apiKey: string; modelName: string },
+	overrideProvider?: {
+		baseUrl: string;
+		apiKey?: string;
+		modelName: string;
+	} | null,
 ) {
 	const qwenThinkingOff = { enable_thinking: false };
-	const apiKey = overrideProvider?.apiKey || config.titleGenApiKey || undefined;
+	const apiKey = overrideProvider
+		? overrideProvider.apiKey
+		: config.titleGenApiKey || undefined;
 	const modelName = overrideProvider?.modelName ?? config.titleGenModel;
 	const provider = {
 		name: "title-gen",
@@ -34,6 +48,7 @@ function createTitleGenProvider(
 	return {
 		openaiCompatible: createOpenAICompatibleProviderForNormalChatModelRun({
 			provider,
+			fetch: fetchLocalModel,
 			includeUsage: false,
 			normalizeStreaming: false,
 			transformRequestBody: includeVllmControls
@@ -59,43 +74,17 @@ async function generateTitleWithAiSdk(
 	config: ReturnType<typeof getConfig>,
 	messages: Array<{ role: string; content: string }>,
 ): Promise<string> {
-	// Resolve provider model if titleGenModel is a composite ID
-	let resolvedModelName = config.titleGenModel;
-	let overrideProvider:
-		| { baseUrl: string; apiKey: string; modelName: string }
-		| undefined;
-
-	if (config.titleGenModel.startsWith("provider:")) {
-		const parts = config.titleGenModel.split(":");
-		if (parts.length >= 3) {
-			const providerId = parts[1];
-			const modelId = parts[2];
-			try {
-				const { getProviderWithSecrets, decryptApiKey } = await import(
-					"./providers"
-				);
-				const { listEnabledProviderModels } = await import("./provider-models");
-				const provider = await getProviderWithSecrets(providerId);
-				if (provider?.enabled) {
-					const models = await listEnabledProviderModels(provider.id);
-					const model = models.find((m) => m.id === modelId);
-					if (model) {
-						resolvedModelName = model.name;
-						overrideProvider = {
-							baseUrl: provider.baseUrl,
-							apiKey: decryptApiKey(
-								provider.apiKeyEncrypted,
-								provider.apiKeyIv,
-							),
-							modelName: model.name,
-						};
-					}
-				}
-			} catch {
-				/* fall back to raw model ID */
-			}
-		}
+	const usesProviderModel = isHelperProviderModelId(config.titleGenModel);
+	const overrideProvider = usesProviderModel
+		? await resolveLocalHelperProvider(config.titleGenModel, config)
+		: null;
+	if (
+		(usesProviderModel && !overrideProvider) ||
+		!isLocalServiceUrl(overrideProvider?.baseUrl ?? config.titleGenUrl)
+	) {
+		return "";
 	}
+	const resolvedModelName = overrideProvider?.modelName ?? config.titleGenModel;
 
 	const tryCall = async (includeVllmControls: boolean): Promise<string> => {
 		const { openaiCompatible, sampling } = createTitleGenProvider(

@@ -28,7 +28,7 @@ vi.hoisted(() => {
 	process.env.MODEL_1_NAME = "fake-model-1";
 	process.env.MODEL_1_API_KEY = "k1";
 	process.env.MODEL_1_SYSTEM_PROMPT = "alfyai-nemotron";
-	process.env.MODEL_2_BASEURL = "http://model2.fake/v1";
+	process.env.MODEL_2_BASEURL = "http://127.0.0.1:8132/v1";
 	process.env.MODEL_2_NAME = "fake-model-2";
 	process.env.MODEL_2_API_KEY = "k2";
 	// The model that summarises connector data, and so the one that would look.
@@ -189,7 +189,7 @@ async function fakeFetch(
 			: String((input as URL).href ?? (input as Request).url);
 	const body = JSON.parse(String(init?.body ?? "{}")) as Recorded["body"];
 	requests.push({ url, body });
-	if (url.startsWith("http://model2.fake")) {
+	if (url.startsWith("http://127.0.0.1:8132")) {
 		return jsonResponse(
 			{ role: "assistant", content: LOCAL_DESCRIPTION },
 			"stop",
@@ -356,7 +356,7 @@ async function askToLook(params: {
 	// The requests the chat model had: before the tool ran, and after.
 	const chat = requests.filter(
 		(request) =>
-			!request.url.startsWith("http://model2.fake") &&
+			!request.url.startsWith("http://127.0.0.1:8132") &&
 			JSON.stringify(request.body.tools ?? []).includes('"photos"'),
 	);
 	return { result, chat };
@@ -492,7 +492,7 @@ describe("the model asks to look at the photos it found", () => {
 		expect(cloudSaw).toContain(CLOUD_SUMMARY);
 		// The local model read the three thumbnails, as pictures.
 		const local = requests.filter((request) =>
-			request.url.startsWith("http://model2.fake"),
+			request.url.startsWith("http://127.0.0.1:8132"),
 		);
 		expect(local).toHaveLength(3);
 		for (const request of local) {
@@ -522,7 +522,7 @@ describe("the model asks to look at the photos it found", () => {
 		expect(mocks.immichThumbnail).not.toHaveBeenCalled();
 		expect(
 			requests.filter((request) =>
-				request.url.startsWith("http://model2.fake"),
+				request.url.startsWith("http://127.0.0.1:8132"),
 			),
 		).toEqual([]);
 		const cloudSaw = JSON.stringify(chat.map((request) => request.body));

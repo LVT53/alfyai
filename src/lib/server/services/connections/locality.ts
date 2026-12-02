@@ -3,7 +3,7 @@ import { getConfig } from "$lib/server/config-store";
 import { db } from "$lib/server/db";
 import { users } from "$lib/server/db/schema";
 import { resolveNormalChatModelRunProvider } from "$lib/server/services/normal-chat-model";
-import { isPrivateHostname } from "./host-locality";
+import { isLocalServiceUrl } from "./host-locality";
 
 /**
  * True when `modelId` resolves to a provider whose base URL is NOT a
@@ -15,8 +15,7 @@ import { isPrivateHostname } from "./host-locality";
 export async function isCloudModel(modelId: string): Promise<boolean> {
 	try {
 		const provider = await resolveNormalChatModelRunProvider(modelId);
-		const { hostname } = new URL(provider.baseUrl);
-		return !isPrivateHostname(hostname);
+		return !isLocalServiceUrl(provider.baseUrl);
 	} catch {
 		return true;
 	}
@@ -128,6 +127,7 @@ export async function distillConnectorPayload(params: {
 			params.rawText,
 		].join("\n");
 		const res = await sendJsonControlMessage(message, distillModelId, {
+			localOnly: true,
 			systemPrompt: `Extract only the parts of the following ${params.capability} data relevant to the user's question. Output a concise summary; omit everything irrelevant.`,
 			thinkingMode: "off",
 		});

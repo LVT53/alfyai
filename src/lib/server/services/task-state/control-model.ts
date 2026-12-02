@@ -1,8 +1,16 @@
 import { APICallError, generateText, Output } from "ai";
 import { getConfig } from "$lib/server/config-store";
+import {
+	isHelperProviderModelId,
+	resolveLocalHelperProvider,
+} from "$lib/server/services/normal-chat-model/local-helper-provider";
 import { createOpenAICompatibleProviderForNormalChatModelRun } from "$lib/server/services/normal-chat-model/openai-compatible-provider";
 import { resolveModelCallSampling } from "$lib/server/services/normal-chat-model/sampling";
 import { CONTROL_MODEL_TEMPERATURE } from "$lib/server/services/normal-chat-model-config";
+import {
+	fetchLocalModel,
+	isLocalServiceUrl,
+} from "../connections/host-locality";
 
 /**
  * System prompt for batch classification of persona memory facts.
@@ -124,8 +132,9 @@ export async function classifyMemoryBatch(
 export function canUseContextSummarizer(): boolean {
 	const config = getConfig();
 	return Boolean(
-		config.contextSummarizerUrl?.includes("://") &&
-			config.contextSummarizerModel,
+		config.contextSummarizerModel &&
+			(isHelperProviderModelId(config.contextSummarizerModel) ||
+				isLocalServiceUrl(config.contextSummarizerUrl)),
 	);
 }
 
@@ -150,10 +159,11 @@ export function parseJsonFromModel(
 function createContextSummarizerProvider(
 	config: ReturnType<typeof getConfig>,
 	resolvedModelName: string,
-	overrideProvider?: { baseUrl: string; apiKey: string },
+	overrideProvider?: { baseUrl: string; apiKey?: string },
 ) {
-	const apiKey =
-		overrideProvider?.apiKey || config.contextSummarizerApiKey || undefined;
+	const apiKey = overrideProvider
+		? overrideProvider.apiKey
+		: config.contextSummarizerApiKey || undefined;
 	const provider = {
 		name: "context-summarizer",
 		displayName: "Context Summarizer",
@@ -164,6 +174,7 @@ function createContextSummarizerProvider(
 	return {
 		openaiCompatible: createOpenAICompatibleProviderForNormalChatModelRun({
 			provider,
+			fetch: fetchLocalModel,
 			includeUsage: false,
 			normalizeStreaming: false,
 		}),
@@ -175,55 +186,18 @@ function createContextSummarizerProvider(
 	};
 }
 
-/**
- * Resolves the actual model name and optional provider override
- * for the context summarizer. Handles `provider:` prefixed model IDs
- * by looking up provider credentials and model mappings.
- */
-async function resolveContextSummarizerModelAndProvider(
-	config: ReturnType<typeof getConfig>,
-): Promise<{
-	resolvedModelName: string;
-	overrideProvider?: { baseUrl: string; apiKey: string };
-}> {
-	let resolvedModelName = config.contextSummarizerModel;
-	let overrideProvider: { baseUrl: string; apiKey: string } | undefined;
-
-	if (config.contextSummarizerModel.startsWith("provider:")) {
-		const parts = config.contextSummarizerModel.split(":");
-		if (parts.length >= 3) {
-			const providerId = parts[1];
-			const modelId = parts[2];
-			try {
-				const { getProviderWithSecrets, decryptApiKey } = await import(
-					"../providers"
-				);
-				const { listEnabledProviderModels } = await import(
-					"../provider-models"
-				);
-				const provider = await getProviderWithSecrets(providerId);
-				if (provider?.enabled) {
-					const models: Array<{ id: string; name: string }> =
-						await listEnabledProviderModels(provider.id);
-					const model = models.find((m) => m.id === modelId);
-					if (model) {
-						resolvedModelName = model.name;
-						overrideProvider = {
-							baseUrl: provider.baseUrl,
-							apiKey: decryptApiKey(
-								provider.apiKeyEncrypted,
-								provider.apiKeyIv,
-							),
-						};
-					}
-				}
-			} catch {
-				/* fall back to raw model ID */
-			}
-		}
+async function resolveContextSummarizer(config: ReturnType<typeof getConfig>) {
+	const modelId = config.contextSummarizerModel;
+	if (!modelId) return null;
+	if (isHelperProviderModelId(modelId)) {
+		const provider = await resolveLocalHelperProvider(modelId, config);
+		return provider
+			? createContextSummarizerProvider(config, provider.modelName, provider)
+			: null;
 	}
-
-	return { resolvedModelName, overrideProvider };
+	return isLocalServiceUrl(config.contextSummarizerUrl)
+		? createContextSummarizerProvider(config, modelId)
+		: null;
 }
 
 /** Shared error handler for context summarizer API call failures */
@@ -245,16 +219,10 @@ export async function requestContextSummarizer(params: {
 	maxTokens: number;
 	temperature?: number;
 }): Promise<string | null> {
-	if (!canUseContextSummarizer()) return null;
-
 	const config = getConfig();
-	const { resolvedModelName, overrideProvider } =
-		await resolveContextSummarizerModelAndProvider(config);
-	const { openaiCompatible, provider } = createContextSummarizerProvider(
-		config,
-		resolvedModelName,
-		overrideProvider,
-	);
+	const resolved = await resolveContextSummarizer(config);
+	if (!resolved) return null;
+	const { openaiCompatible, provider } = resolved;
 	// A caller's own temperature is for a deterministic machine-read answer
 	// (JSON, a digest the model re-reads); anything else takes the family
 	// profile, and a family without one keeps the flat control temperature.
@@ -265,7 +233,7 @@ export async function requestContextSummarizer(params: {
 
 	try {
 		const result = await generateText({
-			model: openaiCompatible(resolvedModelName),
+			model: openaiCompatible(provider.modelName),
 			system: params.system,
 			messages: [{ role: "user", content: params.user }],
 			maxOutputTokens: params.maxTokens,
@@ -291,16 +259,10 @@ export async function requestStructuredControlModel<
 	maxTokens: number;
 	temperature?: number;
 }): Promise<T | null> {
-	if (!canUseContextSummarizer()) return null;
-
 	const config = getConfig();
-	const { resolvedModelName, overrideProvider } =
-		await resolveContextSummarizerModelAndProvider(config);
-	const { openaiCompatible, provider } = createContextSummarizerProvider(
-		config,
-		resolvedModelName,
-		overrideProvider,
-	);
+	const resolved = await resolveContextSummarizer(config);
+	if (!resolved) return null;
+	const { openaiCompatible, provider } = resolved;
 	// A caller's own temperature is for a deterministic machine-read answer
 	// (JSON, a digest the model re-reads); anything else takes the family
 	// profile, and a family without one keeps the flat control temperature.
@@ -311,7 +273,7 @@ export async function requestStructuredControlModel<
 
 	try {
 		const result = await generateText({
-			model: openaiCompatible(resolvedModelName),
+			model: openaiCompatible(provider.modelName),
 			system: params.system,
 			messages: [{ role: "user", content: params.user }],
 			output: Output.json(),

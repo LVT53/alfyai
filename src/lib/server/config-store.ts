@@ -24,6 +24,7 @@ import {
 	projectBuiltInAvailableModels,
 	modelIconUrl as projectedModelIconUrl,
 } from "./services/available-models";
+import { isLocalServiceUrl } from "./services/connections/host-locality";
 
 export type { ImageModel, ModelConfig } from "./env";
 
@@ -1636,7 +1637,8 @@ export function isVideoCaptionConfigured(
 	> = runtimeConfig,
 ): boolean {
 	return (
-		config.ltxCaptionUrl.trim() !== "" && config.ltxCaptionModel.trim() !== ""
+		isLocalServiceUrl(config.ltxCaptionUrl) &&
+		config.ltxCaptionModel.trim() !== ""
 	);
 }
 

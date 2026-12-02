@@ -102,8 +102,7 @@ describe("task-state control-model wire-level sampling", () => {
 
 		it("does not apply qwen sampling defaults to a non-qwen summarizer model", async () => {
 			mockGetConfig.mockReturnValue({
-				contextSummarizerUrl:
-					"https://openai-compatible.example/v1/chat/completions",
+				contextSummarizerUrl: "http://127.0.0.1:8134/v1/chat/completions",
 				contextSummarizerModel: "gpt-4.1",
 				contextSummarizerApiKey: "",
 			});
@@ -147,8 +146,7 @@ describe("task-state control-model wire-level sampling", () => {
 
 		it("does not apply qwen sampling defaults to a non-qwen summarizer model", async () => {
 			mockGetConfig.mockReturnValue({
-				contextSummarizerUrl:
-					"https://openai-compatible.example/v1/chat/completions",
+				contextSummarizerUrl: "http://127.0.0.1:8134/v1/chat/completions",
 				contextSummarizerModel: "gpt-4.1",
 				contextSummarizerApiKey: "",
 			});
