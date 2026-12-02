@@ -4,7 +4,7 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 
 **Current working rules (owner, quota-saving mode).** At most two Sol workers. One isolated slice per worktree, small local commits with deletion inventories. Read only the slice and targeted source/rule ranges. Use typecheck, slice unit tests and focused checks of changed behavior; run only affected cases when a known failure needs verification. No more grouped gates. Run the full release gate once at the end, including pinned Fallow, and validate both dictionaries. One English/light visual comparison per surface group at desktop and phone; dark and Hungarian at Z2. Keep the final acceptance and difference list. Nothing ships.
 
-**Current handoff.** 30/54 complete. S14 Meter card and S17 follow-up are active; S19 awaits an owner ruling. All observed failures from the two former grouped runs were resolved with focused checks. Release-wide verification remains pending.
+**Current handoff.** 31/54 complete. S14 Meter card and P2 sign-in are active; S19 awaits an owner ruling. All observed failures from the two former grouped runs were resolved with focused checks. Release-wide verification remains pending.
 
 | Slice | State | Commits | Gate | Owner question |
 | --- | --- | --- | --- | --- |
@@ -31,10 +31,10 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | S11. Knowledge Base: the Documents toolbar | done | 3551c456c, 754957f3a, c1bff4d26 | Corrected project facets, bounded Show more, Back and legacy page links. Verified against 425 items, including one-request restore bound on deep links. Full branch gate run-7Lzn8f passed 31,019 unit and 259 browser; ten skipped in each. Reconciliation cc333f909 passed all five affected captures/allowance cases. Integrated 5c29bc29a. S11 coverage passed in run-XjfCX5. | — |
 | S12. Knowledge Base: rows, selection, Table view | done | c84dc98e2; integrated 327e6eaae | 291 focused units, check 0/0. Selection and server-backed sorting verified at 1440/390. Four delete cases fixed and three Documents/Pictures browser regressions passed on the integrated build. | — |
 | S13. Model chip and model guide | done | a2af1b2f5; integrated 0b00f84fc | 601 focused tests and check 0/0. Grouped gate run-XjfCX5: spotlight count and keyboard sequence still expect the pre-S13 guide. Assertions corrected in 3ca70a2b4, integrated 6f05dbd2f. Four focused unit tests passed; corrected keyboard case passed in run-LFqhmW. | — |
-| S14. Room used: the Meter card | building | — | Lane D, port 4700. | — |
+| S14. Room used: the Meter card | building | — | Lane D, port 5100. | — |
 | S15. Composer: field, chip row, Send and Stop | building | — | Lane D, port 4700. | — |
 | S16. Composer menus, trays and follow-ups | done | fe390da3a; merged c89f0e5d3 | Check 0/0, 450 focused units, build, eight Chromium cases passed. | — |
-| S17. Chat errors in the thread, and the drop area | verifying | c368b6e49, 739f685f6; merged ded6da58f | Inline error, offline send-once and drop passed focused units/browser. Phone group comparison isolated an S16 teardown regression after closing +; repair assigned. | — |
+| S17. Chat errors in the thread, and the drop area | done | c368b6e49, 739f685f6, 7b9e8ccf7; merged 6731fb5d0 | Inline error, offline send-once and drop passed focused units/browser. Phone group comparison found S16 portalled menu teardown removed sibling controls. Focused Chromium proves controls and focus survive Escape/touch dismissal after 7b9e8ccf7. Keep retains the partial in-session, without sending or claiming persistence. | — |
 | S18. File card in chat | done | c19e9984d; merged 36fd9cd6c | Check 0/0; 11 affected suites passed across focused runs. Phone 44px targets covered by release spec. | — |
 | S19. File panel and viewer | parked | a2bfa1387, 7aede1d33; merged 6762d3d13 | Independent viewer work complete: 448 and 344 focused unit passes, 10 report and two PDF browser cases. Isolated script-free HTML uses outside controls; all other applicable surfaces support gestures. Approval review rejected File History under Knowledge Library rules (lines 175, 184). | Owner asked whether generated families may restore an earlier immutable output as a new current copy. |
 | S20. Search palette | done | 56ae63b61; integrated 97ed63fb7 | Merge check 0/0, 305 focused tests. Corrected sheet and six Search browser regressions passed on integrated build; real Upload and Memory clicks verified. | — |
@@ -51,7 +51,7 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | B4. Board: History | todo | — | Pending | — |
 | B5. Board: your undo steps survive a landing | todo | — | Pending | — |
 | P1. The public family, and the language you chose | done | 19fdac86f; merged 0cec17da2 | Check 0/0, 183 focused units, build, real Magyar click retaining sign-in params and reload; fresh no-JS context English. | — |
-| P2. Sign in | todo | — | Pending | — |
+| P2. Sign in | building | — | Lane G, port 5000. | — |
 | P3. Errors | todo | — | Pending | — |
 | P4. About and Privacy | todo | — | Pending | New privacy wording awaits approval (R22). |
 | H1. Less to cloud models: no email, helpers at home | done | 1c9124d64 + 8b666f3f1; merged at 00a182011 | Post-merge passed in 6m53s: 31,026 unit tests passed (10 skipped), 102 browser tests passed, check 0/0, build clean, Fallow unchanged. Logs: /private/tmp/alfyai-ui-refresh-integration-h1/run-UxaOtL | — |
