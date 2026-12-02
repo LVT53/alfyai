@@ -6,12 +6,14 @@ import {
 	waitFor,
 	within,
 } from "@testing-library/svelte";
+import { get } from "svelte/store";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type {
 	DocumentExtractionJobDTO,
 	DocumentExtractionStatus,
 } from "$lib/shared/extraction-status";
 import { uiLanguage } from "$lib/stores/settings";
+import { clearToasts, toasts } from "$lib/stores/toast";
 import DocumentsList from "./DocumentsList.svelte";
 import type { KnowledgeDocumentItem } from "./documents-table";
 
@@ -214,6 +216,7 @@ const manyDocuments = Array.from({ length: 150 }, (_, i) => ({
 describe("DocumentsList", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		clearToasts();
 	});
 
 	describe("Empty State", () => {
@@ -224,16 +227,13 @@ describe("DocumentsList", () => {
 				},
 			});
 
-			// Exact match: a loose /no documents/i also matches the zero-count
-			// Documents chip's own "No documents yet" reason (Step 14), which
-			// wasn't on screen before that chip could be disabled.
 			expect(screen.getByText("No documents")).toBeInTheDocument();
 			expect(
 				screen.getByText(/upload or generate documents/i),
 			).toBeInTheDocument();
 		});
 
-		it("opens file picker when clicking empty state", async () => {
+		it("opens the file picker from the Upload button in an empty library", async () => {
 			render(DocumentsList, {
 				props: {
 					documents: [],
@@ -244,12 +244,8 @@ describe("DocumentsList", () => {
 			const fileInput = screen.getByTestId("file-input") as HTMLInputElement;
 			const clickSpy = vi.spyOn(fileInput, "click");
 
-			// Exact match: before ruling 60 renamed the chip to "Files", its
-			// accessible name was "Filter: Uploaded, N items", which also
-			// contained "upload" and would otherwise ambiguously match a loose
-			// /upload/i query too. Kept exact for the same reason it was added.
-			const emptyStateButton = screen.getByRole("button", { name: "Upload" });
-			await fireEvent.click(emptyStateButton);
+			const upload = screen.getByRole("button", { name: "Upload" });
+			await fireEvent.click(upload);
 
 			expect(clickSpy).toHaveBeenCalledTimes(1);
 		});
@@ -266,9 +262,7 @@ describe("DocumentsList", () => {
 			});
 			await fireEvent.input(searchInput, { target: { value: "no-hit-query" } });
 
-			expect(
-				screen.getByText(/no documents match your search/i),
-			).toBeInTheDocument();
+			expect(screen.getByText(/no matching documents/i)).toBeInTheDocument();
 		});
 	});
 
@@ -392,15 +386,13 @@ describe("DocumentsList", () => {
 			});
 
 			expect(onUpload).not.toHaveBeenCalled();
-			const errorBanner = screen.getByRole("alert");
+			const errorToast = get(toasts).at(-1)?.message;
 			// Phase 5 P5-C: a drop refused for ONE reason now says that reason
 			// and what to do about it, instead of the generic "not a supported
 			// type" — which told a user holding a .zip nothing they could act on.
 			// It is the same sentence the upload endpoint would have answered
 			// with, so forcing the file through the picker reads identically.
-			expect(errorBanner.textContent ?? "").toMatch(
-				/unpack it and upload the files inside/i,
-			);
+			expect(errorToast).toMatch(/unpack it and upload the files inside/i);
 		});
 
 		it("keeps the generic line when a drop is refused for several reasons", async () => {
@@ -429,8 +421,8 @@ describe("DocumentsList", () => {
 			// Two different reasons, so there is no single remedy to offer;
 			// presenting one file's problem as the batch's would be worse than
 			// saying less.
-			const errorBanner = screen.getByRole("alert");
-			expect(errorBanner.textContent ?? "").toMatch(/supported type/i);
+			const errorToast = get(toasts).at(-1)?.message;
+			expect(errorToast).toMatch(/supported type/i);
 		});
 
 		it("names the reason for a batch that shares one", async () => {
@@ -456,10 +448,8 @@ describe("DocumentsList", () => {
 			});
 
 			expect(onUpload).not.toHaveBeenCalled();
-			const errorBanner = screen.getByRole("alert");
-			expect(errorBanner.textContent ?? "").toMatch(
-				/upload a document or an image instead/i,
-			);
+			const errorToast = get(toasts).at(-1)?.message;
+			expect(errorToast).toMatch(/upload a document or an image instead/i);
 		});
 
 		it("skips oversized files but still uploads the valid ones in a mixed drop", async () => {
@@ -493,8 +483,8 @@ describe("DocumentsList", () => {
 			expect(onUpload).toHaveBeenCalledTimes(1);
 			expect(onUpload).toHaveBeenCalledWith([validPdf]);
 
-			const errorBanner = screen.getByRole("alert");
-			expect(errorBanner.textContent ?? "").toMatch(/larger than/i);
+			const errorToast = get(toasts).at(-1)?.message;
+			expect(errorToast).toMatch(/larger than/i);
 		});
 	});
 
@@ -559,9 +549,6 @@ describe("DocumentsList", () => {
 			expect(screen.getByRole("button", { name: /date/i })).toBeInTheDocument();
 			expect(
 				screen.getByRole("columnheader", { name: /actions/i }),
-			).toBeInTheDocument();
-			expect(
-				screen.getByRole("combobox", { name: /sort documents by/i }),
 			).toBeInTheDocument();
 		});
 
@@ -717,145 +704,34 @@ describe("DocumentsList", () => {
 		});
 	});
 
-	describe("Loading Feedback", () => {
-		it("applies the loading class and shows a search spinner while loading", () => {
-			render(DocumentsList, {
-				props: {
-					documents: mockDocuments,
-					loading: true,
-				},
-			});
-
-			const wrapper = document.querySelector(".documents-list");
-			expect(wrapper).not.toBeNull();
-			expect(wrapper).toHaveClass("loading");
-
-			// A spinner is rendered inside the search controls.
-			const searchControls = screen
-				.getByRole("searchbox", { name: /search documents/i })
-				.closest(".search-controls");
-			expect(searchControls?.querySelector(".search-spinner")).not.toBeNull();
+	it("keeps the toolbar usable while a server request is running", () => {
+		const { container } = render(DocumentsList, {
+			props: { documents: mockDocuments, loading: true },
 		});
-
-		it("does not show the search spinner when not loading", () => {
-			render(DocumentsList, {
-				props: {
-					documents: mockDocuments,
-					loading: false,
-				},
-			});
-
-			const searchControls = screen
-				.getByRole("searchbox", { name: /search documents/i })
-				.closest(".search-controls");
-			expect(searchControls?.querySelector(".search-spinner")).toBeNull();
-		});
+		expect(container.querySelector(".documents-list")).toHaveAttribute(
+			"aria-busy",
+			"true",
+		);
+		expect(
+			screen.getByRole("searchbox", { name: "Search documents" }),
+		).toBeEnabled();
+		expect(screen.getByTestId("documents-filter")).toBeEnabled();
 	});
 
-	describe("Pagination", () => {
-		it("shows pagination controls when documents exceed limit", () => {
-			render(DocumentsList, {
-				props: {
-					documents: manyDocuments,
-					paginationLimit: 20,
-				},
-			});
-
-			expect(
-				screen.getByRole("navigation", { name: /pagination/i }),
-			).toBeInTheDocument();
-			expect(screen.getByText(/page 1 of/i)).toBeInTheDocument();
-		});
-
-		it("pagination limit 20 shows only 20 documents per page", () => {
-			render(DocumentsList, {
-				props: {
-					documents: manyDocuments,
-					paginationLimit: 20,
-				},
-			});
-
-			const rows = screen.getAllByRole("row").slice(1);
-			expect(rows.length).toBe(20);
-		});
-
-		it("pagination limit 50 shows only 50 documents per page", () => {
-			render(DocumentsList, {
-				props: {
-					documents: manyDocuments,
-					paginationLimit: 50,
-				},
-			});
-
-			const rows = screen.getAllByRole("row").slice(1);
-			expect(rows.length).toBe(50);
-		});
-
-		it("pagination limit 100 shows only 100 documents per page", () => {
-			render(DocumentsList, {
-				props: {
-					documents: manyDocuments,
-					paginationLimit: 100,
-				},
-			});
-
-			const rows = screen.getAllByRole("row").slice(1);
-			expect(rows.length).toBe(100);
-		});
-
-		it("emits pagination limit change event", async () => {
-			const onPaginationLimitChange = vi.fn();
-
-			render(DocumentsList, {
-				props: {
-					documents: manyDocuments,
-					paginationLimit: 20,
-					onPaginationLimitChange,
-				},
-			});
-
-			const limitSelector = screen.getByRole("combobox", {
-				name: /items per page/i,
-			});
-			await fireEvent.change(limitSelector, { target: { value: "50" } });
-
-			expect(onPaginationLimitChange).toHaveBeenCalledWith(50);
-		});
-
-		it("navigates to next page when next button clicked", async () => {
+	describe("Show more", () => {
+		it("adds another batch without replacing the rows already visible", async () => {
 			const onPageChange = vi.fn();
-
-			render(DocumentsList, {
-				props: {
-					documents: manyDocuments,
-					paginationLimit: 20,
-					currentPage: 1,
-					onPageChange,
-				},
+			const { rerender } = render(DocumentsList, {
+				props: { documents: manyDocuments, paginationLimit: 20, onPageChange },
 			});
-
-			const nextButton = screen.getByRole("button", { name: /next page/i });
-			await fireEvent.click(nextButton);
-
+			const initialRows = screen.getAllByRole("row").slice(1);
+			expect(initialRows).toHaveLength(20);
+			await fireEvent.click(screen.getByRole("button", { name: /^Show more/ }));
 			expect(onPageChange).toHaveBeenCalledWith(2);
-		});
-
-		it("navigates to previous page when previous button clicked", async () => {
-			const onPageChange = vi.fn();
-
-			render(DocumentsList, {
-				props: {
-					documents: manyDocuments,
-					paginationLimit: 20,
-					currentPage: 2,
-					onPageChange,
-				},
-			});
-
-			const prevButton = screen.getByRole("button", { name: /previous page/i });
-			await fireEvent.click(prevButton);
-
-			expect(onPageChange).toHaveBeenCalledWith(1);
+			await rerender({ currentPage: 2 });
+			const expandedRows = screen.getAllByRole("row").slice(1);
+			expect(expandedRows).toHaveLength(40);
+			expect(expandedRows.slice(0, 20)).toEqual(initialRows);
 		});
 	});
 
@@ -1241,27 +1117,6 @@ describe("DocumentsList", () => {
 		});
 	});
 
-	describe("Combined Interactions", () => {
-		it("maintains pagination change behavior", async () => {
-			const onPaginationLimitChange = vi.fn();
-
-			render(DocumentsList, {
-				props: {
-					documents: manyDocuments,
-					paginationLimit: 20,
-					onPaginationLimitChange,
-				},
-			});
-
-			const limitSelector = screen.getByRole("combobox", {
-				name: /items per page/i,
-			});
-			await fireEvent.change(limitSelector, { target: { value: "50" } });
-
-			expect(onPaginationLimitChange).toHaveBeenCalledWith(50);
-		});
-	});
-
 	describe("Bulk Action Bar", () => {
 		async function openBulkActionBar() {
 			const onBulkDelete = vi.fn();
@@ -1488,27 +1343,6 @@ describe("DocumentsList", () => {
 			expect(row?.querySelector("svg")?.getAttribute("class")).toContain(
 				"lucide-film",
 			);
-		});
-
-		it("offers an Images chip with its count", () => {
-			render(DocumentsList, {
-				props: {
-					documents: [mockUploadedDocument],
-					countsByKind: {
-						document: 0,
-						app: 0,
-						canvas: 0,
-						slides: 0,
-						image: 4,
-						video: 0,
-						uploaded: 0,
-					},
-				},
-			});
-
-			expect(
-				screen.getByTestId("documents-filter-chip-image").textContent?.trim(),
-			).toBe("Images 4");
 		});
 
 		it("shows the kind pill, and says what changed last in the Version cell instead of a number (ruling 76, A1)", () => {
@@ -1851,410 +1685,75 @@ describe("DocumentsList", () => {
 		});
 	});
 
-	describe("the type filter chip row", () => {
-		it("renders one chip per DOCUMENT_TYPE_FILTER_ORDER entry, with live counts", () => {
-			render(DocumentsList, {
-				props: {
-					documents: [mockUploadedDocument],
-					countsByKind: {
-						document: 6,
-						app: 2,
-						canvas: 3,
-						slides: 1,
-						image: 0,
-						video: 2,
-						uploaded: 12,
-					},
-				},
-			});
-
-			expect(
-				screen.getByTestId("documents-filter-chip-all").textContent?.trim(),
-			).toBe("All 26");
-			expect(
-				screen
-					.getByTestId("documents-filter-chip-document")
-					.textContent?.trim(),
-			).toBe("Documents 6");
-			expect(
-				screen.getByTestId("documents-filter-chip-canvas").textContent?.trim(),
-			).toBe("Canvas 3");
-			expect(
-				screen.getByTestId("documents-filter-chip-app").textContent?.trim(),
-			).toBe("Apps 2");
-			// Ruling 69: Slides is shelved, so no chip stands for a kind nothing can
-			// make. A Slides count in the data (there is none in production) still
-			// counts toward All, as the sum above shows, but gets no chip.
-			expect(screen.queryByTestId("documents-filter-chip-slides")).toBeNull();
-			expect(screen.queryByText(/Slides/)).toBeNull();
-			// Videos is its own chip, between Images and Files (the mockup's
-			// reading order), with its own live count.
-			expect(
-				screen.getByTestId("documents-filter-chip-video").textContent?.trim(),
-			).toBe("Videos 2");
-			// Ruling 60: "Uploaded" became "Files" — the chip still covers the
-			// same bucket, only its label changed.
-			expect(
-				screen
-					.getByTestId("documents-filter-chip-uploaded")
-					.textContent?.trim(),
-			).toBe("Files 12");
-		});
-
-		it("caps the visible badge beyond 999 while retaining the exact accessible count", () => {
-			render(DocumentsList, {
-				props: {
-					documents: [mockUploadedDocument],
-					countsByKind: {
-						document: 999,
-						app: 0,
-						canvas: 0,
-						slides: 0,
-						image: 0,
-						video: 0,
-						uploaded: 1000,
-					},
-				},
-			});
-
-			const documents = screen.getByTestId("documents-filter-chip-document");
-			const files = screen.getByTestId("documents-filter-chip-uploaded");
-			expect(documents).toHaveTextContent("Documents 999");
-			expect(files).toHaveTextContent("Files 999+");
-			expect(files).toHaveAccessibleName("Filter: Files, 1000 items");
-		});
-
-		// Wave 2.5 review (F2, redesign §6.2): the mockup gives every kind chip
-		// its own icon ("all" excepted) — see index.html's `renderKb`'s own
-		// `kinds` array (square-pen/app-window/shapes/presentation/paperclip).
-		it("shows a kind icon on every chip except All", () => {
-			render(DocumentsList, {
-				props: {
-					documents: [mockUploadedDocument],
-					countsByKind: {
-						document: 6,
-						app: 2,
-						canvas: 3,
-						slides: 1,
-						image: 0,
-						video: 0,
-						uploaded: 12,
-					},
-				},
-			});
-
-			expect(
-				screen.getByTestId("documents-filter-chip-all").querySelector("svg"),
-			).toBeNull();
-			// Every chip there is (ruling 69: no Slides chip while Slides is shelved).
-			for (const filter of [
-				"document",
-				"canvas",
-				"app",
-				"image",
-				"video",
-				"uploaded",
-			]) {
-				expect(
-					screen
-						.getByTestId(`documents-filter-chip-${filter}`)
-						.querySelector("svg"),
-				).not.toBeNull();
-			}
-		});
-
-		it("renders a chip at 0 rather than hiding it, dimmed and disabled with a reason", () => {
-			render(DocumentsList, {
-				props: {
-					documents: [],
-					countsByKind: {
-						document: 1,
-						app: 0,
-						canvas: 0,
-						slides: 0,
-						image: 0,
-						video: 0,
-						uploaded: 0,
-					},
-				},
-			});
-
-			const appChip = screen.getByTestId("documents-filter-chip-app");
-			expect(appChip.textContent?.trim()).toBe("Apps 0");
-			expect(appChip).toBeDisabled();
-			expect(appChip).toHaveAttribute("title", "No apps yet");
-			const describedBy = appChip.getAttribute("aria-describedby");
-			expect(describedBy).toBeTruthy();
-			expect(document.getElementById(describedBy as string)?.textContent).toBe(
-				"No apps yet",
-			);
-
-			// Videos has a reason of its own, in both languages, and it is read
-			// through the same zero-count path as every other chip.
-			const videoChip = screen.getByTestId("documents-filter-chip-video");
-			expect(videoChip).toBeDisabled();
-			expect(videoChip).toHaveAttribute("title", "No videos yet");
-			const videoReason = videoChip.getAttribute("aria-describedby");
-			expect(videoReason).toBeTruthy();
-			expect(document.getElementById(videoReason as string)?.textContent).toBe(
-				"No videos yet",
-			);
-
-			// A non-zero chip stays enabled, with no reason attached.
-			const documentChip = screen.getByTestId("documents-filter-chip-document");
-			expect(documentChip).not.toBeDisabled();
-			expect(documentChip).not.toHaveAttribute("title");
-		});
-
-		it("does not fire onTypeFilterChange when a disabled zero chip is clicked", async () => {
-			const onTypeFilterChange = vi.fn();
-			render(DocumentsList, {
-				props: {
-					documents: [],
-					countsByKind: {
-						document: 1,
-						app: 0,
-						canvas: 0,
-						slides: 0,
-						image: 0,
-						video: 0,
-						uploaded: 0,
-					},
-					onTypeFilterChange,
-				},
-			});
-
-			await fireEvent.click(screen.getByTestId("documents-filter-chip-app"));
-			expect(onTypeFilterChange).not.toHaveBeenCalled();
-		});
-
-		it("fires onTypeFilterChange and reflects the active chip via aria-pressed", async () => {
-			const onTypeFilterChange = vi.fn();
-			render(DocumentsList, {
-				props: {
-					documents: [mockUploadedDocument],
-					typeFilter: "all",
-					countsByKind: {
-						document: 1,
-						app: 0,
-						// Non-zero: zero-count chips are disabled (see "renders a chip
-						// at 0..." above), and this test is about the click/aria-pressed
-						// wiring, not that behaviour.
-						canvas: 2,
-						slides: 0,
-						image: 0,
-						video: 0,
-						uploaded: 1,
-					},
-					onTypeFilterChange,
-				},
-			});
-
-			const canvasChip = screen.getByTestId("documents-filter-chip-canvas");
-			expect(canvasChip.getAttribute("aria-pressed")).toBe("false");
-			await fireEvent.click(canvasChip);
-			expect(onTypeFilterChange).toHaveBeenCalledWith("canvas");
-
-			const allChip = screen.getByTestId("documents-filter-chip-all");
-			expect(allChip.getAttribute("aria-pressed")).toBe("true");
-		});
-
-		it("still shows the chip row (all at 0) in the big empty state", () => {
-			render(DocumentsList, {
-				props: {
-					documents: [],
-					onUpload: vi.fn(),
-				},
-			});
-
-			// Exact match: see the same note in "Empty State" above — the
-			// Documents chip's own zero-count reason also matches /no documents/i.
-			expect(screen.getByText("No documents")).toBeInTheDocument();
-			expect(
-				screen.getByTestId("documents-filter-chip-all"),
-			).toBeInTheDocument();
-		});
-	});
-
-	// Ruling 60: the second-tier row under the Files chip.
-	describe("the file family chip row", () => {
+	describe("Filter", () => {
 		const countsByKind = {
-			document: 0,
+			document: 7,
 			app: 0,
 			canvas: 0,
 			slides: 0,
 			image: 0,
 			video: 0,
-			uploaded: 13,
+			uploaded: 1000,
 		};
 
-		it("does not render while a chip other than Files is active", () => {
-			render(DocumentsList, {
-				props: {
-					documents: [mockUploadedDocument],
-					typeFilter: "document",
-					countsByKind,
-					countsByFileFamily: {
-						pdf: 6,
-						word: 3,
-						spreadsheet: 2,
-						presentation: 0,
-						image: 1,
-						textMarkdown: 0,
-						other: 1,
-					},
-				},
-			});
-
-			expect(
-				screen.queryByTestId("documents-file-family-chips"),
-			).not.toBeInTheDocument();
-		});
-
-		it("renders one chip per non-zero family, in order, hiding zero-count families", () => {
-			render(DocumentsList, {
-				props: {
-					documents: [mockUploadedDocument],
-					typeFilter: "uploaded",
-					countsByKind,
-					countsByFileFamily: {
-						pdf: 6,
-						word: 3,
-						spreadsheet: 2,
-						presentation: 0,
-						image: 1,
-						textMarkdown: 0,
-						other: 1,
-					},
-				},
-			});
-
-			const group = screen.getByTestId("documents-file-family-chips");
-			const chips = within(group).getAllByRole("button");
-			// presentation and textMarkdown are 0 and must not render at all.
-			// "All files" always leads, at the Files bucket's own total (13).
-			expect(chips.map((chip) => chip.textContent?.trim())).toEqual([
-				"All files 13",
-				"PDF 6",
-				"Word 3",
-				"Spreadsheets 2",
-				"Images 1",
-				"Other 1",
-			]);
-		});
-
-		it("shows All files first, active whenever no family is selected", () => {
-			render(DocumentsList, {
-				props: {
-					documents: [mockUploadedDocument],
-					typeFilter: "uploaded",
-					countsByKind,
-					countsByFileFamily: {
-						pdf: 6,
-						word: 3,
-						spreadsheet: 0,
-						presentation: 0,
-						image: 0,
-						textMarkdown: 0,
-						other: 0,
-					},
-				},
-			});
-
-			const allFilesChip = screen.getByTestId("documents-file-family-chip-all");
-			expect(allFilesChip.textContent?.trim()).toBe("All files 13");
-			expect(allFilesChip.getAttribute("aria-pressed")).toBe("true");
-		});
-
-		it("marks All files inactive, and clicking it clears the active family", async () => {
-			const onFileFamilyFilterChange = vi.fn();
-			render(DocumentsList, {
-				props: {
-					documents: [mockUploadedDocument],
-					typeFilter: "uploaded",
-					fileFamilyFilter: "pdf",
-					countsByKind,
-					countsByFileFamily: {
-						pdf: 6,
-						word: 3,
-						spreadsheet: 0,
-						presentation: 0,
-						image: 0,
-						textMarkdown: 0,
-						other: 0,
-					},
-					onFileFamilyFilterChange,
-				},
-			});
-
-			const allFilesChip = screen.getByTestId("documents-file-family-chip-all");
-			expect(allFilesChip.getAttribute("aria-pressed")).toBe("false");
-
-			await fireEvent.click(allFilesChip);
-			expect(onFileFamilyFilterChange).toHaveBeenCalledWith(null);
-		});
-
-		it("renders nothing when every family is 0", () => {
+		it("keeps kinds selectable at zero and reports their exact counts", async () => {
+			const onTypeFiltersChange = vi.fn();
 			render(DocumentsList, {
 				props: {
 					documents: [],
-					typeFilter: "uploaded",
-					countsByKind: { ...countsByKind, uploaded: 0 },
-					countsByFileFamily: {
-						pdf: 0,
-						word: 0,
-						spreadsheet: 0,
-						presentation: 0,
-						image: 0,
-						textMarkdown: 0,
-						other: 0,
-					},
-				},
-			});
-
-			expect(
-				screen.queryByTestId("documents-file-family-chips"),
-			).not.toBeInTheDocument();
-		});
-
-		it("fires onFileFamilyFilterChange and reflects the active chip via aria-pressed, toggling off on a second click", async () => {
-			const onFileFamilyFilterChange = vi.fn();
-			render(DocumentsList, {
-				props: {
-					documents: [mockUploadedDocument],
-					typeFilter: "uploaded",
 					countsByKind,
-					countsByFileFamily: {
-						pdf: 6,
-						word: 3,
-						spreadsheet: 0,
-						presentation: 0,
-						image: 0,
-						textMarkdown: 0,
-						other: 0,
-					},
-					onFileFamilyFilterChange,
+					typeFilters: ["document"],
+					onTypeFiltersChange,
 				},
 			});
 
-			const pdfChip = screen.getByTestId("documents-file-family-chip-pdf");
-			expect(pdfChip.getAttribute("aria-pressed")).toBe("false");
-
-			await fireEvent.click(pdfChip);
-			expect(onFileFamilyFilterChange).toHaveBeenCalledWith("pdf");
+			const trigger = screen.getByTestId("documents-filter");
+			expect(trigger).toHaveAccessibleName("Filter, 1 on");
+			await fireEvent.click(trigger);
+			const videos = screen.getByRole("checkbox", {
+				name: "Filter: Videos, 0 items",
+			});
+			expect(videos).toBeEnabled();
+			expect(videos).not.toBeChecked();
+			expect(
+				screen.getByRole("checkbox", { name: "Filter: Documents, 7 items" }),
+			).toBeChecked();
+			expect(
+				screen
+					.getByRole("checkbox", { name: "Filter: Files, 1000 items" })
+					.closest("label"),
+			).toHaveTextContent("999+");
+			expect(screen.queryByTestId("documents-filter-option-slides")).toBeNull();
+			await fireEvent.click(videos);
+			expect(onTypeFiltersChange).toHaveBeenCalledWith(["document", "video"]);
 		});
 
-		it("clicking the already-active chip clears it back to All files", async () => {
+		it("removes one active kind without resetting the other", async () => {
+			const onTypeFiltersChange = vi.fn();
+			render(DocumentsList, {
+				props: {
+					documents: [],
+					typeFilters: ["document", "video"],
+					onTypeFiltersChange,
+				},
+			});
+			await fireEvent.click(
+				screen.getByRole("button", { name: "Remove filter: Videos" }),
+			);
+			expect(onTypeFiltersChange).toHaveBeenCalledWith(["document"]);
+		});
+
+		it("keeps the Files family group and lets the reader return to all files", async () => {
 			const onFileFamilyFilterChange = vi.fn();
 			render(DocumentsList, {
 				props: {
 					documents: [mockUploadedDocument],
-					typeFilter: "uploaded",
+					typeFilters: ["uploaded", "document"],
 					fileFamilyFilter: "pdf",
 					countsByKind,
 					countsByFileFamily: {
-						pdf: 6,
-						word: 3,
+						pdf: 5,
+						word: 2,
 						spreadsheet: 0,
 						presentation: 0,
 						image: 0,
@@ -2264,190 +1763,18 @@ describe("DocumentsList", () => {
 					onFileFamilyFilterChange,
 				},
 			});
-
-			const pdfChip = screen.getByTestId("documents-file-family-chip-pdf");
-			expect(pdfChip.getAttribute("aria-pressed")).toBe("true");
-
-			await fireEvent.click(pdfChip);
+			await fireEvent.click(screen.getByTestId("documents-filter"));
+			const group = screen.getByRole("group", { name: "File type" });
+			expect(
+				within(group).getByTestId("documents-file-family-option-pdf"),
+			).toBeChecked();
+			expect(
+				within(group).queryByTestId("documents-file-family-option-spreadsheet"),
+			).toBeNull();
+			await fireEvent.click(
+				within(group).getByTestId("documents-file-family-option-all"),
+			);
 			expect(onFileFamilyFilterChange).toHaveBeenCalledWith(null);
-		});
-
-		it("clears the visible family selection when the top chip switches away from Files", async () => {
-			const onFileFamilyFilterChange = vi.fn();
-			const { rerender } = render(DocumentsList, {
-				props: {
-					documents: [mockUploadedDocument],
-					typeFilter: "uploaded",
-					fileFamilyFilter: "pdf",
-					countsByKind,
-					countsByFileFamily: {
-						pdf: 6,
-						word: 0,
-						spreadsheet: 0,
-						presentation: 0,
-						image: 0,
-						textMarkdown: 0,
-						other: 0,
-					},
-					onFileFamilyFilterChange,
-				},
-			});
-			expect(
-				screen.getByTestId("documents-file-family-chips"),
-			).toBeInTheDocument();
-
-			// The parent owns clearing `fileFamilyFilter` itself (it is the one
-			// that persists the URL); the row must disappear the instant
-			// `typeFilter` says something other than Files, even before the
-			// parent gets around to nulling the stale prop out.
-			await rerender({
-				documents: [mockUploadedDocument],
-				typeFilter: "document",
-				fileFamilyFilter: "pdf",
-				countsByKind,
-				countsByFileFamily: {
-					pdf: 6,
-					word: 0,
-					spreadsheet: 0,
-					presentation: 0,
-					image: 0,
-					textMarkdown: 0,
-					other: 0,
-				},
-				onFileFamilyFilterChange,
-			});
-
-			expect(
-				screen.queryByTestId("documents-file-family-chips"),
-			).not.toBeInTheDocument();
-		});
-
-		it("labels the row as a group named File type", () => {
-			render(DocumentsList, {
-				props: {
-					documents: [mockUploadedDocument],
-					typeFilter: "uploaded",
-					countsByKind,
-					countsByFileFamily: {
-						pdf: 6,
-						word: 0,
-						spreadsheet: 0,
-						presentation: 0,
-						image: 0,
-						textMarkdown: 0,
-						other: 0,
-					},
-				},
-			});
-
-			expect(
-				screen.getByRole("group", { name: "File type" }),
-			).toBeInTheDocument();
-		});
-	});
-
-	describe("the summary line", () => {
-		it("lists only non-zero buckets, in the mockup's order: uploaded, document, canvas, app, slides", () => {
-			render(DocumentsList, {
-				props: {
-					documents: [mockUploadedDocument],
-					countsByKind: {
-						document: 6,
-						app: 2,
-						canvas: 3,
-						slides: 1,
-						image: 0,
-						video: 0,
-						uploaded: 12,
-					},
-				},
-			});
-
-			expect(screen.getByTestId("documents-summary-line").textContent).toBe(
-				"12 files \u00b7 6 documents \u00b7 3 canvas \u00b7 2 apps \u00b7 1 slides",
-			);
-		});
-
-		it("omits a zero bucket from the phrase entirely", () => {
-			render(DocumentsList, {
-				props: {
-					documents: [mockUploadedDocument],
-					countsByKind: {
-						document: 0,
-						app: 0,
-						canvas: 1,
-						slides: 0,
-						image: 0,
-						video: 0,
-						uploaded: 5,
-					},
-				},
-			});
-
-			expect(screen.getByTestId("documents-summary-line").textContent).toBe(
-				"5 files \u00b7 1 canvas",
-			);
-		});
-
-		// Redesign \u00a76.2: "correct plurals" \u2014 a count of exactly one never reads
-		// "1 apps"/"1 documents"/"1 files". Canvas and Slides stay invariant
-		// nouns (matching `artifacts.type.canvas`/`.slides`, which already label
-		// a SINGLE item "Canvas"/"Slides"), so only these three buckets take the
-		// ICU one/other split.
-		it("uses the singular noun for a count of exactly one", () => {
-			render(DocumentsList, {
-				props: {
-					documents: [mockUploadedDocument],
-					countsByKind: {
-						document: 1,
-						app: 1,
-						canvas: 0,
-						slides: 0,
-						image: 0,
-						video: 0,
-						uploaded: 1,
-					},
-				},
-			});
-
-			expect(screen.getByTestId("documents-summary-line").textContent).toBe(
-				"1 file \u00b7 1 document \u00b7 1 app",
-			);
-		});
-
-		// Ruling 60: countsByKind is tallied before fileFamilyFilter narrows the
-		// page, so a family selection must never change the summary line's own
-		// kind-level phrase.
-		it("stays on the kind-level phrase even while a file family is selected", () => {
-			render(DocumentsList, {
-				props: {
-					documents: [mockUploadedDocument],
-					typeFilter: "uploaded",
-					fileFamilyFilter: "pdf",
-					countsByKind: {
-						document: 6,
-						app: 2,
-						canvas: 3,
-						slides: 1,
-						image: 0,
-						video: 0,
-						uploaded: 12,
-					},
-					countsByFileFamily: {
-						pdf: 6,
-						word: 6,
-						spreadsheet: 0,
-						presentation: 0,
-						image: 0,
-						textMarkdown: 0,
-						other: 0,
-					},
-				},
-			});
-
-			expect(screen.getByTestId("documents-summary-line").textContent).toBe(
-				"12 files \u00b7 6 documents \u00b7 3 canvas \u00b7 2 apps \u00b7 1 slides",
-			);
 		});
 	});
 
@@ -3137,62 +2464,35 @@ describe("DocumentsList", () => {
 			expect(screen.queryByTestId("drop-hint")).not.toBeInTheDocument();
 		});
 
-		// Order in the toolbar: search, then the sort control, then Upload at
-		// the right end.
-		it("puts Upload last in the toolbar, after the sort control", () => {
+		it("puts Upload after search and Filter", () => {
 			const { container } = render(DocumentsList, {
 				props: {
 					documents: [makeDocument({ id: "doc-1" })],
 					onUpload: vi.fn(),
 				},
 			});
-
-			const controls = container.querySelector(".filter-controls");
-			const children = Array.from(controls?.children ?? []);
-			const sortIndex = children.findIndex((child) =>
-				child.classList.contains("sort-controls"),
+			const children = Array.from(
+				container.querySelector(".documents-toolbar")?.children ?? [],
 			);
-			const uploadIndex = children.findIndex((child) =>
-				child.classList.contains("upload-btn"),
-			);
-			expect(sortIndex).toBeGreaterThan(-1);
-			expect(uploadIndex).toBe(children.length - 1);
-			expect(uploadIndex).toBeGreaterThan(sortIndex);
+			expect(children[0]).toContainElement(screen.getByRole("searchbox"));
+			expect(children[1]).toBe(screen.getByTestId("documents-filter"));
+			expect(children[2]).toBe(screen.getByRole("button", { name: "Upload" }));
 		});
 	});
 
-	describe("sort direction", () => {
-		it("flips the direction of the active sort and reports it", async () => {
-			const onSortChange = vi.fn();
-			render(DocumentsList, {
-				props: {
-					documents: [makeDocument({ id: "doc-1" })],
-					sortKey: "date" as const,
-					sortDirection: "desc" as const,
-					onSortChange,
-				},
-			});
-
-			await fireEvent.click(screen.getByTestId("sort-direction"));
-			expect(onSortChange).toHaveBeenCalledWith("date", "asc");
+	it("changes sort from the Filter popover and offers a removable sort chip", async () => {
+		const onSortChange = vi.fn();
+		render(DocumentsList, {
+			props: { documents: [makeDocument()], onSortChange },
 		});
-
-		it("opens a newly picked text column ascending", async () => {
-			const onSortChange = vi.fn();
-			render(DocumentsList, {
-				props: {
-					documents: [makeDocument({ id: "doc-1" })],
-					sortKey: "date" as const,
-					sortDirection: "desc" as const,
-					onSortChange,
-				},
-			});
-
-			await fireEvent.change(screen.getByLabelText("Sort documents by"), {
-				target: { value: "name" },
-			});
-			expect(onSortChange).toHaveBeenCalledWith("name", "asc");
-		});
+		await fireEvent.click(screen.getByTestId("documents-filter"));
+		await fireEvent.click(screen.getByRole("radio", { name: "Name (A–Z)" }));
+		expect(onSortChange).toHaveBeenCalledWith("name", "asc");
+		await fireEvent.click(screen.getByRole("button", { name: "Done" }));
+		await fireEvent.click(
+			screen.getByRole("button", { name: "Remove filter: Name (A–Z)" }),
+		);
+		expect(onSortChange).toHaveBeenLastCalledWith("date", "desc");
 	});
 });
 
@@ -3261,7 +2561,7 @@ describe("pictures in the library", () => {
 		});
 		try {
 			render(DocumentsList, {
-				props: { documents: [picture()], typeFilter: "image" },
+				props: { documents: [picture()], typeFilters: ["image"] },
 			});
 
 			expect(screen.queryByTestId("documents-grid")).not.toBeInTheDocument();
@@ -3285,7 +2585,7 @@ describe("pictures in the library", () => {
 
 	it("offers List and Grid, List first, and says which is on", () => {
 		render(DocumentsList, {
-			props: { documents: [picture()], typeFilter: "image" },
+			props: { documents: [picture()], typeFilters: ["image"] },
 		});
 
 		const list = screen.getByRole("button", { name: "List view" });
@@ -3302,7 +2602,7 @@ describe("pictures in the library", () => {
 			props: {
 				documents: [image, mockUploadedDocument],
 				onSelect,
-				typeFilter: "image",
+				typeFilters: ["image"],
 			},
 		});
 
@@ -3337,13 +2637,13 @@ describe("pictures in the library", () => {
 
 	it("remembers the reader's choice for the next visit", async () => {
 		const { unmount } = render(DocumentsList, {
-			props: { documents: [picture()], typeFilter: "image" },
+			props: { documents: [picture()], typeFilters: ["image"] },
 		});
 		await fireEvent.click(screen.getByRole("button", { name: "Grid view" }));
 		unmount();
 
 		render(DocumentsList, {
-			props: { documents: [picture()], typeFilter: "image" },
+			props: { documents: [picture()], typeFilters: ["image"] },
 		});
 		expect(screen.getByTestId("documents-grid")).toBeInTheDocument();
 		expect(screen.getByRole("button", { name: "Grid view" })).toHaveAttribute(
@@ -3365,7 +2665,7 @@ describe("pictures in the library", () => {
 			});
 		try {
 			render(DocumentsList, {
-				props: { documents: [picture()], typeFilter: "image" },
+				props: { documents: [picture()], typeFilters: ["image"] },
 			});
 			expect(document.querySelector(".documents-table")).not.toBeNull();
 			await fireEvent.click(screen.getByRole("button", { name: "Grid view" }));
@@ -3379,7 +2679,7 @@ describe("pictures in the library", () => {
 	it("names the views in Hungarian", () => {
 		uiLanguage.set("hu");
 		render(DocumentsList, {
-			props: { documents: [picture()], typeFilter: "image" },
+			props: { documents: [picture()], typeFilters: ["image"] },
 		});
 		expect(
 			screen.getByRole("button", { name: "Listanézet" }),
@@ -3395,7 +2695,7 @@ describe("pictures in the library", () => {
 		render(DocumentsList, {
 			props: {
 				documents: [picture(), mockUploadedDocument],
-				typeFilter: "all",
+				typeFilters: [],
 			},
 		});
 		expect(
@@ -3409,7 +2709,7 @@ describe("pictures in the library", () => {
 		render(DocumentsList, {
 			props: {
 				documents: [picture()],
-				typeFilter: "image",
+				typeFilters: ["image"],
 				onBulkDelete: vi.fn(),
 			},
 		});

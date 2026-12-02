@@ -36,7 +36,7 @@ import {
 
 // Pictures in the composer, end to end (docs/plans/image-generation, part 2b
 // Task 8): Attach on a card, marks drawn on the open picture, a message with more
-// pictures than the picture server's cap, and the Knowledge Base's Images chip.
+// pictures than the picture server's cap, and the Knowledge Base's Images filter.
 // What the model was sent is read from the fake provider's own request log: that
 // is the only place the pictures and their labels can be seen. Every wait is on a
 // state the page shows. Each test leaves one video under the handoff folder.
@@ -726,9 +726,10 @@ test.describe("Pictures in the composer", () => {
 		await page.goto("/knowledge", { waitUntil: "domcontentloaded" });
 		await waitForHydration(page);
 		await openKnowledgeSection(page, "documents");
-		const chip = page.getByTestId("documents-filter-chip-image");
-		await expect(chip).toBeEnabled({ timeout: 20_000 });
-		await chip.click();
+		await page.getByTestId("documents-filter").click();
+		await page.getByTestId("documents-filter-option-image").check();
+		await expect(page).toHaveURL(/type=image/);
+		await page.getByRole("button", { name: "Done" }).click();
 		// A picture's row opens by the row itself (the kinds with a file or a source
 		// have an Open button as well). Earlier tests leave pictures of the same
 		// title in this worker's library; any of them opens with its picture.

@@ -42,17 +42,12 @@ test.describe("Responsive Layout", () => {
 			expect(hamburgerBox?.width).toBeGreaterThanOrEqual(44);
 			expect(hamburgerBox?.height).toBeGreaterThanOrEqual(44);
 
-			const userMenu = page.locator('button[aria-label="Open user menu"]');
-			await expect(userMenu).toBeVisible();
-			const userMenuBox = await userMenu.boundingBox();
-			expect(userMenuBox?.width).toBeGreaterThanOrEqual(44);
-			expect(userMenuBox?.height).toBeGreaterThanOrEqual(44);
-
-			await userMenu.click();
-			const newChatBtn = page
-				.locator(".header-menu")
-				.getByRole("button", { name: "New chat" });
-			await expect(newChatBtn).toBeVisible();
+			await expect(header.getByRole("button")).toHaveCount(2);
+			const incognito = header.getByTestId("incognito-arm-phone");
+			await expect(incognito).toBeVisible();
+			const incognitoBox = await incognito.boundingBox();
+			expect(incognitoBox?.width).toBeGreaterThanOrEqual(44);
+			expect(incognitoBox?.height).toBeGreaterThanOrEqual(44);
 		});
 	});
 

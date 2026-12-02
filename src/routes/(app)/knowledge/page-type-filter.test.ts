@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/svelte";
+import { fireEvent, render, screen } from "@testing-library/svelte";
 import type { Component } from "svelte";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -54,17 +54,18 @@ describe("Knowledge page ?type= filter", () => {
 	});
 
 	it.each(["document", "canvas", "app", "image", "uploaded"])(
-		"?type=%s opens with its chip active",
-		(type) => {
+		"?type=%s opens with its filter checked",
+		async (type) => {
 			mockPageState.page.url = new URL(
 				`http://localhost/knowledge?type=${type}`,
 			);
 
 			render(KnowledgePage, { data: pageData() });
 
+			await fireEvent.click(screen.getByTestId("documents-filter"));
 			expect(
-				screen.getByTestId(`documents-filter-chip-${type}`),
-			).toHaveAttribute("aria-pressed", "true");
+				screen.getByTestId(`documents-filter-option-${type}`),
+			).toBeChecked();
 		},
 	);
 
@@ -75,16 +76,15 @@ describe("Knowledge page ?type= filter", () => {
 		expect(() => render(KnowledgePage, { data: pageData() })).not.toThrow();
 	});
 
-	it("ignores an unrecognised ?type= value and opens on All", () => {
+	it("ignores an unrecognised ?type= value", () => {
 		mockPageState.page.url = new URL(
 			"http://localhost/knowledge?type=nonsense",
 		);
 
 		render(KnowledgePage, { data: pageData() });
 
-		expect(screen.getByTestId("documents-filter-chip-all")).toHaveAttribute(
-			"aria-pressed",
-			"true",
+		expect(screen.getByTestId("documents-filter")).toHaveAccessibleName(
+			"Filter",
 		);
 	});
 });

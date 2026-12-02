@@ -24,14 +24,14 @@ Client state management using Svelte writable stores. Owns browser state, optimi
 | Conversation list | `conversations` | `ConversationList.svelte`, `Sidebar.svelte` |
 | Project folders | `projects` | `ConversationList.svelte` (drag/drop) |
 | Model selector | `settings.selectedModel` | `MessageInput.svelte` |
-| Sidebar state | `ui.sidebarOpen`, `ui.sidebarCollapsed` | `Sidebar.svelte`, `Header.svelte` |
+| Sidebar state | `ui.sidebarOpen`, `ui.sidebarCollapsed` | `Sidebar.svelte` controls both. `Header.svelte` toggles `sidebarOpen`. |
 | Theme | `theme`, `isDark` | Root layout |
 | Avatar | `avatarState` | `Sidebar.svelte` |
 
 | Markdown dark mode | `theme` | `MessageBubble.svelte` |
 | Draft/scroll state | `ui` | `MessageInput.svelte` |
 | Workspace Search | `ui` for shell state only | `SearchModal.svelte` delegates search to the server-backed Workspace Search API |
-| Workspace Search open request | `ui.searchModalOpenRequested` | `Header.svelte` sets it (`requestSearchModalOpen()`) from the mobile menu; `Sidebar.svelte` drains it — the modal's actual open/close state stays local to `Sidebar.svelte` (also wired to Ctrl+K/Cmd+K, Task 6) |
+| Workspace Search open request | `ui.searchModalOpenRequested` | `HomeSurface.svelte` sets it (`requestSearchModalOpen()`) from All conversations. `Sidebar.svelte` drains it — the modal's actual open/close state stays local to `Sidebar.svelte` (also wired to Ctrl+K/Cmd+K, Task 6) |
 ## Conventions
 
 - **Legacy writable pattern**: All stores use `writable()` from `svelte/store`. Not yet migrated to Svelte 5 runes.

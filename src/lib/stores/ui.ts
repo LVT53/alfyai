@@ -106,9 +106,9 @@ export const landingIncognitoArmVisible = writable<boolean>(false);
  *
  * The modal's actual open/close state (`showSearchModal`) is owned locally
  * by `Sidebar.svelte` (it also mounts `<SearchModal>`), so call sites that
- * don't have direct access to Sidebar's local state — e.g. Header's mobile
- * menu — use `requestSearchModalOpen()` instead of reaching into Sidebar
- * directly. Sidebar drains the flag (resets it to `false`) as soon as it
+ * don't have direct access to Sidebar's local state, such as Home’s
+ * All conversations, use `requestSearchModalOpen()`
+ * to open it. Sidebar drains the flag (resets it to `false`) as soon as it
  * acts on it.
  */
 export const searchModalOpenRequested = writable<boolean>(false);
@@ -123,8 +123,7 @@ export function requestSearchModalOpen(): void {
  * Same shape, and the same reason, as `searchModalOpenRequested` above: what
  * "New chat" has to reset lives inside `(app)/+page.svelte` — the armed
  * incognito flag, the prepared conversation the landing keeps for a draft —
- * and the buttons that press it are in the sidebar, the phone header and the
- * incognito card, none of which can reach that state.
+ * and the buttons that press it are in the sidebar, phone header and incognito card.
  *
  * It cannot be left to navigation alone. Every "New chat" entry point ends in
  * `goto("/")`, and from the landing page that is a navigation to the URL the

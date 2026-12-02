@@ -56,24 +56,12 @@ describe("gold/hardcoded-danger rgba() literals are gone from menu-hover styles"
 });
 
 describe("menu-hover backgrounds source their color from the accent/danger tokens", () => {
-	it("Header.svelte: hover/accent/danger option backgrounds use color-mix(var(--accent|danger) …)", () => {
+	it("the phone chat options use the shared kit menu and danger row", () => {
 		const source = readComponent("layout/Header.svelte");
-
 		expect(source).toContain(
-			"background: color-mix(in srgb, var(--accent) 24%, transparent);",
+			'import Menu from "$lib/components/ui/Menu.svelte"',
 		);
-		expect(source).toContain(
-			"background: color-mix(in srgb, var(--accent) 28%, transparent);",
-		);
-		expect(source).toContain(
-			"background: color-mix(in srgb, var(--danger) 14%, transparent);",
-		);
-		expect(source).toContain(
-			"background: color-mix(in srgb, var(--accent) 30%, transparent);",
-		);
-		expect(source).toContain(
-			"background: color-mix(in srgb, var(--danger) 22%, transparent);",
-		);
+		expect(source).toContain('class="menu-item menu-item--danger"');
 	});
 
 	it("shared kit menus use a grey hover and keep danger tokenized", () => {

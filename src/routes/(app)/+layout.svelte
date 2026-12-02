@@ -55,7 +55,7 @@ import {
 	fetchUserSettings,
 	updateUserPreferences,
 } from "$lib/client/api/settings";
-import { reconcileProjectSnapshot } from "$lib/stores/projects";
+import { projects, reconcileProjectSnapshot } from "$lib/stores/projects";
 import {
 	markServerUpdateRefreshRequested,
 	readServerUpdateRefreshSuppressedUntil,
@@ -216,6 +216,18 @@ let twoStepBackupNoticeSeen = "";
 
 const routeConversationId = $derived(
 	page.url.pathname.match(/^\/chat\/([^/]+)$/)?.[1] ?? null,
+);
+const activeConversation = $derived(
+	$conversations.find(
+		(conversation) => conversation.id === routeConversationId,
+	) ??
+		shellConversations.find(
+			(conversation) => conversation.id === routeConversationId,
+		),
+);
+const activeProjectId = $derived(activeConversation?.projectId ?? null);
+const activeProjectName = $derived(
+	$projects.find((project) => project.id === activeProjectId)?.name ?? null,
 );
 // The only surface a feature note may reach. It is not a route component's
 // job: the note floats over the landing but the shell owns its lifecycle.
@@ -923,10 +935,17 @@ onDestroy(() => {
   - See SCROLL OWNERSHIP CONTRACT in src/app.css
 -->
 <div class="flex h-[100dvh] w-full flex-col overflow-hidden bg-primary text-text-primary">
-	<Header
-		conversationTitle={activeConversationTitle}
-		conversationIsIncognito={activeConversationIsIncognito}
-	/>
+	{#key routeConversationId}
+		<Header
+			conversationId={routeConversationId}
+			conversationTitle={activeConversationTitle}
+			conversationIsIncognito={activeConversationIsIncognito}
+			pinned={activeConversation?.sidebarPinned ?? false}
+			projectId={activeProjectId}
+			projectName={activeProjectName}
+			projects={$projects}
+		/>
+	{/key}
 
 	<div class="flex h-full flex-1 overflow-hidden">
 		<Sidebar

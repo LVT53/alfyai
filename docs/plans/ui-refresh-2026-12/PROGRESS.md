@@ -2,6 +2,10 @@
 
 Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies are in [PLAN.md](PLAN.md).
 
+**Current working rules (owner, lean mode).** At most two workers, one slice and worktree each. Read only the current slice, the SPEC sections it names, and relevant line ranges in its files and applicable folder rules. Build with typecheck and slice unit tests. Keep precommit removal searches and deletion inventories. Merge serially; run one integration agent gate per 3–4 slices with the union of their named specs, pinned Fallow and a grouped i18n validation. Record which slices share each gate. Compare each surface group once at desktop and phone width in English/light; cover Hungarian and dark in Z2. Run one release gate at the end.
+
+**Current batch.** The already-running S4 correction gate finishes separately. The next batch is S11 Documents, S2 phone header and S13 model guide. Completed branch evidence carries forward.
+
 | Slice | State | Commits | Gate | Owner question |
 | --- | --- | --- | --- | --- |
 | K1. Tokens, layers and Soft buttons | done | fc41ee41d through e8f2da6c2; merged at 24c96603a | Post-merge gate passed in 4m24s: 11,373 unit tests passed, 5 skipped; 170 browser tests passed; typecheck 0/0, build clean, Fallow unchanged. Logs: /private/tmp/alfyai-ui-refresh-integration-k1/run-EGOjHx | — |
@@ -17,16 +21,16 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | S1. Sidebar | done | 581a78ad5; merged at ce9e6d5de | Post-merge run-b0D3QV passed: 205 browser, 10,956 unit passed and one skipped, clean check/build, Fallow baseline | — |
 | S2. Phone header and drawer | building | — | Lane A, port 4400, based on verified sidebar | — |
 | S3. Project page | todo | — | Pending | — |
-| S4. Settings: one page | verifying | 3e172d338; integrated at 5478342b5 | Branch fixes passed 21 focused browser cases, both Analytics captures, 139 overlap unit tests and static checks. Post-merge run-W80iDF: all static gates passed, 11,259 unit passed/one skipped, 225 browser passed/three skipped/three failed. Both Analytics captures passed. Fixing stale CSV status in two Documents captures and the allowance-meter test's weekly timeline request. | — |
+| S4. Settings: one page | verifying | 3e172d338; integrated at 5478342b5 | Branch fixes passed 21 focused browser cases, both Analytics captures, 139 overlap unit tests and static checks. Post-merge run-W80iDF: all static gates passed, 11,259 unit passed/one skipped, 225 browser passed/three skipped/three failed. Both Analytics captures passed. Corrected at c2bc8da53, integrated at a3f5cbefe; three focused cases passed. Corrected post-merge gate queued. | — |
 | S5. Settings: Account | todo | — | Pending | — |
 | S6. Skills manager (Settings › Assistant › Skills) | todo | — | Pending | — |
 | S7. Your activity (and the shared data pieces) | todo | — | Pending | — |
 | S8. Administration: its own page | todo | — | Pending | — |
 | S9. Administration: Users and Campaigns | todo | — | Pending | — |
 | S10. Admin Analytics | todo | — | Pending | — |
-| S11. Knowledge Base: the Documents toolbar | building | 3551c456c, 754957f3a, c1bff4d26 | Corrected project facets, bounded Show more, Back and legacy page links. Verified against 425 items, including one-request restore bound on deep links. Full branch gate pending; integrates after S4. | — |
+| S11. Knowledge Base: the Documents toolbar | verifying | 3551c456c, 754957f3a, c1bff4d26 | Corrected project facets, bounded Show more, Back and legacy page links. Verified against 425 items, including one-request restore bound on deep links. Full branch gate run-7Lzn8f passed 31,019 unit and 259 browser; ten skipped in each. Test-only reconciliation cc333f909 passed all five affected captures/allowance cases. Post-merge gate waits for S4. | — |
 | S12. Knowledge Base: rows, selection, Table view | todo | — | Pending | — |
-| S13. Model chip and model guide | todo | — | Pending | — |
+| S13. Model chip and model guide | building | — | Lane D opened after A/B/C, from a3f5cbefe on 4700. All kit prerequisites verified. | — |
 | S14. Room used: the Meter card | todo | — | Pending | — |
 | S15. Composer: field, chip row, Send and Stop | todo | — | Pending | — |
 | S16. Composer menus, trays and follow-ups | todo | — | Pending | — |
@@ -65,7 +69,7 @@ Design commit `6298615cd` adds SPEC §2.15 and PLAN S22. Keep the greeting and w
 
 ## Same-slice deletion check (owner hard rule)
 
-Before every slice commit, inventory and remove everything that slice replaces: components, helpers, routes, props/exports, scoped and global styles, Tailwind exceptions, both translations, and tests covering only the retired implementation. Retain behavioral assertions for behavior that survives. Search retired identifiers, classes and keys in source, tests, scripts, and engineering rules (including dynamic key families). Resolve each remaining hit or record its live owner. Run `npx tsx scripts/validate-i18n.ts` and the pinned Fallow comparison. The translation validator checks language quality/parity; the reference search establishes usage. Record actual deletions and any deliberate live reference in each commit body and in this ledger. A slice that only adds records that explicitly.
+Before every slice commit, inventory and remove everything that slice replaces: components, helpers, routes, props/exports, scoped and global styles, Tailwind exceptions, both translations, and tests covering only the retired implementation. Retain behavioral assertions for behavior that survives. Search retired identifiers, classes and keys in source, tests, scripts, and engineering rules (including dynamic key families). Resolve each remaining hit or record its live owner. Run `npx tsx scripts/validate-i18n.ts` and the pinned Fallow comparison at the batch gate. The translation validator checks language quality/parity; the reference search establishes usage. Record actual deletions and any deliberate live reference in each commit body and in this ledger. A slice that only adds records that explicitly.
 
 ### Retrospective for already-integrated kit commits
 
