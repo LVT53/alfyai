@@ -11,8 +11,6 @@ function conversation(overrides: Record<string, unknown> = {}) {
 		id: "c1",
 		title: "Nextcloud folder clean-up plan",
 		updatedAt: NOW - 2 * 3600,
-		messageCount: 12,
-		atlasFinished: false,
 		...overrides,
 	};
 }

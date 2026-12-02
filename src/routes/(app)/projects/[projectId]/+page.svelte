@@ -143,14 +143,6 @@ const projectScope = $derived<InstructionScope>({
 const projectScopes = $derived<InstructionScope[]>([projectScope]);
 const instructionTextKey = $derived(instructionScopeKey(projectScope));
 
-// The project's chats, in the shape the shared list draws. `atlasFinished` is
-// false because this page's own read does not carry it: the Atlas badge
-// belongs to the home board's summary, and inventing one here would mean a
-// second query for a mark the mockup does not draw on this page.
-const recentChats = $derived(
-	data.chats.map((chat) => ({ ...chat, atlasFinished: false })),
-);
-
 async function save(payload: {
 	scope: InstructionScope;
 	text: string;
@@ -341,7 +333,7 @@ onMount(() => {
 			chatCount: data.chatCount,
 			lastActivityAt: data.lastActivityAt,
 		}}
-		recent={recentChats}
+		recent={data.chats}
 		{projectTitle}
 		{projectControls}
 		{focusComposer}

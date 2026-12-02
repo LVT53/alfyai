@@ -98,7 +98,7 @@ function filesLabel(project: HomeProjectCard): string {
 	.project-cards {
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: 10px;
+		gap: 12px;
 	}
 	.project-card {
 		display: flex;
@@ -129,9 +129,13 @@ function filesLabel(project: HomeProjectCard): string {
 			display: flex;
 			overflow-x: auto;
 			scrollbar-width: thin;
+			scroll-snap-type: x proximity;
 			overscroll-behavior-x: contain;
 			padding: 2px;
 		}
-		.project-card { flex: 0 0 78%; }
+		.project-card {
+			flex: 0 0 min(16.5rem, 78%);
+			scroll-snap-align: start;
+		}
 	}
 </style>

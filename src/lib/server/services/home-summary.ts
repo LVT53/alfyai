@@ -48,9 +48,6 @@ export interface HomeRecentConversation {
 	id: string;
 	title: string;
 	updatedAt: number;
-	messageCount: number;
-	/** True when an Atlas run in this conversation produced a report. */
-	atlasFinished: boolean;
 }
 
 export interface HomeRunningJob {

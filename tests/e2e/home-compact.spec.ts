@@ -270,6 +270,41 @@ test.describe("Home", () => {
 		});
 	}
 
+	test("glides when the board collapses and skips the glide with reduced motion", async ({
+		page,
+	}) => {
+		const userId = await adminUserId();
+		await clearHomeFixtures(userId);
+		await seedRunningJob(userId);
+		await page.emulateMedia({ reducedMotion: "no-preference" });
+		await gotoHome(page);
+		const column = page.locator(".home-column");
+		await waitForStableBoundingBox(column);
+		const toggleAndObserveGlide = () =>
+			column.evaluate(async (node) => {
+				const chip = node.querySelector<HTMLButtonElement>(
+					'[data-testid="incognito-arm"]',
+				);
+				if (!chip) throw new Error("Missing Incognito chip");
+				chip.click();
+				await new Promise<void>((resolve) =>
+					requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+				);
+				return node
+					.getAnimations()
+					.some((animation) =>
+						(animation.effect as KeyframeEffect | null)
+							?.getKeyframes()
+							.some((frame) => typeof frame.translate === "string"),
+					);
+			});
+		expect(await toggleAndObserveGlide()).toBe(true);
+		await waitForStableBoundingBox(column);
+		await page.emulateMedia({ reducedMotion: "reduce" });
+		expect(await toggleAndObserveGlide()).toBe(false);
+		await expect(page.getByTestId("home-running-line")).toBeVisible();
+	});
+
 	test("shows the running line only while a job is in flight", async ({
 		page,
 	}) => {
