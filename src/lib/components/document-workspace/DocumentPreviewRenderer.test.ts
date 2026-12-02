@@ -480,6 +480,28 @@ describe("DocumentPreviewRenderer", () => {
 		expect(await screen.findByText("Name")).toBeInTheDocument();
 		expect(screen.getByText("225")).toBeInTheDocument();
 		expect(document.querySelector(".csv-table")).toBeInTheDocument();
+
+		const csv = screen.getByText("225");
+		const scroll = new WheelEvent("wheel", {
+			bubbles: true,
+			cancelable: true,
+			deltaY: 100,
+		});
+		const zoom = new WheelEvent("wheel", {
+			bubbles: true,
+			cancelable: true,
+			metaKey: true,
+			deltaY: -100,
+		});
+		csv.dispatchEvent(scroll);
+		expect(scroll.defaultPrevented).toBe(false);
+		csv.dispatchEvent(zoom);
+		expect(zoom.defaultPrevented).toBe(true);
+		await waitFor(() => {
+			expect(
+				screen.getByRole("button", { name: "Reset zoom" }),
+			).toHaveTextContent("112%");
+		});
 	});
 
 	it("renders Markdown through the text adapter document surface", async () => {
@@ -543,6 +565,13 @@ describe("DocumentPreviewRenderer", () => {
 				document.querySelector(".preview-body-embedded") as Element,
 			).overflowY,
 		).toBe("hidden");
+
+		await fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+		expect(
+			(shell as HTMLElement).style.getPropertyValue("--html-preview-zoom"),
+		).toBe("1.25");
+		expect(screen.getByTitle("site.html preview")).toBe(frame);
+		expect(frame).toHaveAttribute("sandbox", "");
 	});
 
 	describe("a generated standard report", () => {
@@ -578,9 +607,45 @@ describe("DocumentPreviewRenderer", () => {
 				"allow-scripts allow-popups allow-popups-to-escape-sandbox",
 			);
 			// Its own address: a copy the browser cached before the bridge is not used.
-			expect(frame).toHaveAttribute("src", `${ADDRESS}?rb=1`);
+			expect(frame).toHaveAttribute("src", `${ADDRESS}?rb=2`);
 			expect(frame.hasAttribute("srcdoc")).toBe(false);
 			expect(document.body.dataset.reportRuntime).toBeUndefined();
+		});
+
+		it("only accepts gesture messages from its own opaque report frame", async () => {
+			openReport();
+			const frame = (await screen.findByTitle(
+				"atlas-report.html preview",
+			)) as HTMLIFrameElement;
+			const reset = screen.getByRole("button", { name: "Reset zoom" });
+			const data = {
+				v: 1,
+				kind: "alfy.reportZoom",
+				type: "wheel",
+				direction: 1,
+			};
+			window.dispatchEvent(
+				new MessageEvent("message", { origin: "null", source: window, data }),
+			);
+			window.dispatchEvent(
+				new MessageEvent("message", {
+					origin: window.location.origin,
+					source: frame.contentWindow,
+					data,
+				}),
+			);
+			await tick();
+			expect(reset).toHaveTextContent("100%");
+			window.dispatchEvent(
+				new MessageEvent("message", {
+					origin: "null",
+					source: frame.contentWindow,
+					data,
+				}),
+			);
+			await tick();
+			expect(reset).toHaveTextContent("112%");
+			expect(screen.getByTitle("atlas-report.html preview")).toBe(frame);
 		});
 
 		it("is torn down when it navigates itself, and Reload frames it again", async () => {
@@ -598,7 +663,7 @@ describe("DocumentPreviewRenderer", () => {
 			);
 			const again = await screen.findByTitle("atlas-report.html preview");
 			expect(again === frame).toBe(false);
-			expect(again).toHaveAttribute("src", `${ADDRESS}?rb=1`);
+			expect(again).toHaveAttribute("src", `${ADDRESS}?rb=2`);
 			again.dispatchEvent(new Event("load"));
 			await tick();
 			expect(screen.queryByRole("alert")).toBeNull();
@@ -629,7 +694,7 @@ describe("DocumentPreviewRenderer", () => {
 			const onSource = vi.fn();
 			openReport({ onSource }, { artifactId: "lib-1", previewUrl: null });
 			const frame = await screen.findByTitle("atlas-report.html preview");
-			expect(frame).toHaveAttribute("src", "/api/knowledge/lib-1/preview?rb=1");
+			expect(frame).toHaveAttribute("src", "/api/knowledge/lib-1/preview?rb=2");
 			await vi.waitFor(() =>
 				expect(onSource).toHaveBeenCalledWith({
 					report: { artifactId: "lib-1" },
@@ -644,7 +709,7 @@ describe("DocumentPreviewRenderer", () => {
 		it("never frames an address its trust did not come from, while the panel moves to another file", async () => {
 			const view = openReport();
 			const frame = await screen.findByTitle("atlas-report.html preview");
-			expect(frame).toHaveAttribute("src", `${ADDRESS}?rb=1`);
+			expect(frame).toHaveAttribute("src", `${ADDRESS}?rb=2`);
 			const framed: string[] = [];
 			const setAttribute = vi.spyOn(Element.prototype, "setAttribute");
 			const srcSetter = vi.spyOn(HTMLIFrameElement.prototype, "src", "set");
@@ -690,6 +755,33 @@ describe("DocumentPreviewRenderer", () => {
 		expect(officeMocks.renderOfficePreview).toHaveBeenCalledWith(
 			expect.objectContaining({ kind: "docx" }),
 		);
+
+		const content = screen.getByText("Mock DOCX content");
+		const touchStart = new Event("touchstart", { bubbles: true });
+		Object.defineProperty(touchStart, "touches", {
+			value: [
+				{ clientX: 0, clientY: 0 },
+				{ clientX: 100, clientY: 0 },
+			],
+		});
+		const touchMove = new Event("touchmove", {
+			bubbles: true,
+			cancelable: true,
+		});
+		Object.defineProperty(touchMove, "touches", {
+			value: [
+				{ clientX: 0, clientY: 0 },
+				{ clientX: 150, clientY: 0 },
+			],
+		});
+		content.dispatchEvent(touchStart);
+		content.dispatchEvent(touchMove);
+		expect(touchMove.defaultPrevented).toBe(true);
+		await waitFor(() => {
+			expect(
+				screen.getByRole("button", { name: "Reset zoom" }),
+			).toHaveTextContent("150%");
+		});
 	});
 
 	it("renders XLSX through the office adapter surface", async () => {

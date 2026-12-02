@@ -40,6 +40,8 @@ import {
 
 /** The `kind` of every message either side sends. */
 export const REPORT_BRIDGE_KIND = "alfy.readAloud";
+/** The report's gestures may change only the enclosing viewer's zoom. */
+export const REPORT_ZOOM_KIND = "alfy.reportZoom";
 
 /** At most this many spans in a message: a sentence's words, or a drag's target. */
 export const REPORT_BRIDGE_MAX_SPANS = 400;
@@ -51,6 +53,7 @@ export type ReportBridgeConfig = {
 	/** The app's origin: the only one the bridge posts to. */
 	origin: string;
 	kind: string;
+	zoomKind: string;
 	rules: ReportUnitRules;
 	maxSpans: number;
 	/** The marks' highlight rules, with their colours written out. */
@@ -85,6 +88,7 @@ export function reportBridgeConfig(origin: string): ReportBridgeConfig {
 	return {
 		origin,
 		kind: REPORT_BRIDGE_KIND,
+		zoomKind: REPORT_ZOOM_KIND,
 		rules: REPORT_UNIT_RULES,
 		maxSpans: REPORT_BRIDGE_MAX_SPANS,
 		css: MARK_CSS,
@@ -348,6 +352,61 @@ export function reportBridge(
 	doc.addEventListener("selectionchange", schedule);
 	scroller.addEventListener("scroll", schedule, { passive: true });
 	win.addEventListener("resize", schedule);
+
+	// Only modified wheel and two-finger pinch are forwarded. Ordinary wheel,
+	// taps, selections and one-finger scrolling are left to the report.
+	const postZoom = (message: Record<string, unknown>) =>
+		post({ ...message, kind: config.zoomKind, v: 1 });
+	let pinchDistance = 0;
+	const distance = (event: TouchEvent) => {
+		if (event.touches.length !== 2) return 0;
+		const [first, second] = [event.touches[0], event.touches[1]];
+		return Math.hypot(
+			first.screenX - second.screenX,
+			first.screenY - second.screenY,
+		);
+	};
+	doc.addEventListener(
+		"wheel",
+		(event) => {
+			if ((!event.ctrlKey && !event.metaKey) || event.deltaY === 0) return;
+			event.preventDefault();
+			postZoom({ type: "wheel", direction: event.deltaY < 0 ? 1 : -1 });
+		},
+		{ passive: false },
+	);
+	doc.addEventListener(
+		"touchstart",
+		(event) => {
+			pinchDistance = distance(event);
+		},
+		{ passive: true },
+	);
+	doc.addEventListener(
+		"touchmove",
+		(event) => {
+			const nextDistance = distance(event);
+			if (!pinchDistance || !nextDistance) return;
+			event.preventDefault();
+			postZoom({ type: "pinch", ratio: nextDistance / pinchDistance });
+			pinchDistance = nextDistance;
+		},
+		{ passive: false },
+	);
+	doc.addEventListener(
+		"touchend",
+		() => {
+			pinchDistance = 0;
+		},
+		{ passive: true },
+	);
+	doc.addEventListener(
+		"touchcancel",
+		() => {
+			pinchDistance = 0;
+		},
+		{ passive: true },
+	);
 
 	ready();
 }

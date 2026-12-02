@@ -432,6 +432,17 @@ test.describe("under the policy the production boxes enforce", () => {
 				{ timeout: 10_000 },
 			)
 			.toBeGreaterThan(0);
+		const zoom = shell.getByRole("button", { name: "Reset zoom" });
+		await report.getByRole("heading", { name: TITLE, exact: true }).hover();
+		await page.keyboard.down("Control");
+		try {
+			await page.mouse.wheel(0, -100);
+		} finally {
+			await page.keyboard.up("Control");
+		}
+		await expect(zoom).toHaveText("112%");
+		await zoom.click();
+		await expect(zoom).toHaveText("100%");
 		await shell.getByTestId("read-aloud-speaker-header").click();
 		await expect
 			.poll(() => marked(report, "alfy-read-aloud-sentence"), {

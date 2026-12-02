@@ -7,7 +7,11 @@ const bounds = { min: 0.5, max: 3 };
 
 export function previewZoomGestures(
 	node: HTMLElement,
-	controls: { getZoom: () => number; setZoom: (scale: number) => void },
+	controls: {
+		getZoom: () => number;
+		setZoom: (scale: number) => void;
+		enabled?: () => boolean;
+	},
 ) {
 	let start: { distance: number; scale: number } | null = null;
 	let frame: number | undefined;
@@ -18,6 +22,7 @@ export function previewZoomGestures(
 		);
 
 	function touchStart(event: TouchEvent) {
+		if (controls.enabled?.() === false) return;
 		start =
 			event.touches.length === 2
 				? { distance: distance(event.touches), scale: controls.getZoom() }
@@ -25,7 +30,8 @@ export function previewZoomGestures(
 	}
 
 	function touchMove(event: TouchEvent) {
-		if (!start || event.touches.length !== 2) return;
+		if (controls.enabled?.() === false || !start || event.touches.length !== 2)
+			return;
 		event.preventDefault();
 		const scale = zoomFrom(
 			start,
@@ -44,7 +50,12 @@ export function previewZoomGestures(
 	}
 
 	function wheel(event: WheelEvent) {
-		if ((!event.ctrlKey && !event.metaKey) || event.deltaY === 0) return;
+		if (
+			controls.enabled?.() === false ||
+			(!event.ctrlKey && !event.metaKey) ||
+			event.deltaY === 0
+		)
+			return;
 		event.preventDefault();
 		controls.setZoom(controls.getZoom() + (event.deltaY < 0 ? 0.12 : -0.12));
 	}

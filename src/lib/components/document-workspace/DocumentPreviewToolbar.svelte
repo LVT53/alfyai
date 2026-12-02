@@ -80,6 +80,21 @@ function handlePageInputKeydown(event: KeyboardEvent) {
 {#if (pageKind && totalPages > 0) || zoom !== null}
 <div class="preview-toolbar" class:preview-toolbar-floating={zoom !== null} data-testid="preview-toolbar">
 	<div class="preview-toolbar-controls">
+		{#if zoom !== null && onZoomIn && onZoomOut && onResetZoom}
+			<div class="preview-toolbar-zoom">
+				<button type="button" class="preview-toolbar-button" onclick={onZoomOut} disabled={zoom <= 0.5} aria-label={$t('filePreview.zoomOut')}><Minus size={16} aria-hidden="true" /></button>
+				<button type="button" class="preview-toolbar-zoom-reset" onclick={onResetZoom} aria-label={$t('filePreview.resetZoom')}>
+					{Math.round(zoom * 100)}%
+				</button>
+				<button type="button" class="preview-toolbar-button" onclick={onZoomIn} disabled={zoom >= 3} aria-label={$t('filePreview.zoomIn')}><Plus size={16} aria-hidden="true" /></button>
+				{#if onFit}
+					<button type="button" class="preview-toolbar-zoom-reset" onclick={onFit} aria-label={fitLabel ?? $t('documentWorkspace.fitImage')}>
+						<Maximize size={16} aria-hidden="true" />
+					</button>
+				{/if}
+			</div>
+		{/if}
+
 		{#if pageKind && totalPages > 0}
 			<div class="preview-toolbar-pages">
 				<button
@@ -114,21 +129,6 @@ function handlePageInputKeydown(event: KeyboardEvent) {
 				>
 					<ChevronRight size={15} strokeWidth={2.1} aria-hidden="true" />
 				</button>
-			</div>
-		{/if}
-
-		{#if zoom !== null && onZoomIn && onZoomOut && onResetZoom}
-			<div class="preview-toolbar-zoom">
-				<button type="button" class="preview-toolbar-button" onclick={onZoomOut} disabled={zoom <= 0.5} aria-label={$t('filePreview.zoomOut')}><Minus size={16} aria-hidden="true" /></button>
-				<button type="button" class="preview-toolbar-zoom-reset" onclick={onResetZoom} aria-label={$t('filePreview.resetZoom')}>
-					{Math.round(zoom * 100)}%
-				</button>
-				<button type="button" class="preview-toolbar-button" onclick={onZoomIn} disabled={zoom >= 3} aria-label={$t('filePreview.zoomIn')}><Plus size={16} aria-hidden="true" /></button>
-				{#if onFit}
-					<button type="button" class="preview-toolbar-zoom-reset" onclick={onFit} aria-label={fitLabel ?? $t('documentWorkspace.fitImage')}>
-						<Maximize size={16} aria-hidden="true" />
-					</button>
-				{/if}
 			</div>
 		{/if}
 	</div>
@@ -178,10 +178,6 @@ function handlePageInputKeydown(event: KeyboardEvent) {
 		border-radius: 999px;
 		background: var(--surface-elevated);
 		box-shadow: var(--shadow-md);
-	}
-
-	.preview-toolbar-floating .preview-toolbar-zoom {
-		order: -1;
 	}
 
 	.preview-toolbar-floating :is(.preview-toolbar-zoom, .preview-toolbar-pages) {

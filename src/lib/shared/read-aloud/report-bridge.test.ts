@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	REPORT_BRIDGE_KIND,
 	REPORT_BRIDGE_MAX_SPANS,
+	REPORT_ZOOM_KIND,
 	reportBridge,
 	reportBridgeConfig,
 	reportBridgeScript,
@@ -334,4 +335,28 @@ describe("a report with the bridge", () => {
 	it("is the report unchanged for an origin that is not one", () => {
 		expect(withReportBridge(BODY, "*")).toBe(BODY);
 	});
+});
+
+it("forwards modified wheel while leaving native scrolling to the report", () => {
+	const scroll = new frame.win.WheelEvent("wheel", {
+		cancelable: true,
+		deltaY: 20,
+	});
+	const zoom = new frame.win.WheelEvent("wheel", {
+		cancelable: true,
+		ctrlKey: true,
+		deltaY: -20,
+	});
+	frame.posted.length = 0;
+	frame.doc.dispatchEvent(scroll);
+	expect(scroll.defaultPrevented).toBe(false);
+	expect(frame.posted).toHaveLength(0);
+	frame.doc.dispatchEvent(zoom);
+	expect(zoom.defaultPrevented).toBe(true);
+	expect(frame.posted).toEqual([
+		{
+			data: { v: 1, kind: REPORT_ZOOM_KIND, type: "wheel", direction: 1 },
+			origin: ORIGIN,
+		},
+	]);
 });

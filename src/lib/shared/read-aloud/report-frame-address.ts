@@ -11,7 +11,7 @@
  */
 
 /** The bridge's version. Bump it with any change to what `report-bridge.ts` says or takes. */
-export const REPORT_BRIDGE_VERSION = 1;
+export const REPORT_BRIDGE_VERSION = 2;
 
 /** A preview's address with the bridge's version (`rb`); a relative address stays relative. */
 export function reportFrameAddress(previewAddress: string): string {
