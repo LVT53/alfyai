@@ -4,7 +4,7 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 
 **Current working rules (owner, quota-saving mode).** At most two Sol workers. One isolated slice per worktree, small local commits with deletion inventories. Read only the slice and targeted source/rule ranges. Use typecheck, slice unit tests and focused checks of changed behavior; run only affected cases when a known failure needs verification. No more grouped gates. Run the full release gate once at the end, including pinned Fallow, and validate both dictionaries. One English/light visual comparison per surface group at desktop and phone; dark and Hungarian at Z2. Keep the final acceptance and difference list. Nothing ships.
 
-**Current handoff.** 34/54 complete. S22 Home and P4 About/Privacy layout are active; S19 awaits an owner ruling. All observed failures from the two former grouped runs were resolved with focused checks. Release-wide verification remains pending.
+**Current handoff.** 33/54 complete; P3 reopened after cross-surface verification. S22 Home and P4 About/Privacy layout are active; S19 awaits an owner ruling. All observed failures from the two former grouped runs were resolved with focused checks. Release-wide verification remains pending.
 
 | Slice | State | Commits | Gate | Owner question |
 | --- | --- | --- | --- | --- |
@@ -52,7 +52,7 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | B5. Board: your undo steps survive a landing | todo | — | Pending | — |
 | P1. The public family, and the language you chose | done | 19fdac86f; merged 0cec17da2 | Check 0/0, 183 focused units, build, real Magyar click retaining sign-in params and reload; fresh no-JS context English. | — |
 | P2. Sign in | done | d06618186; merged d8db80ce2 | Check 0/0, 205 targeted units, 34/34 Chromium cases, warning-free build. | — |
-| P3. Errors | done | dfa5aebea; merged 8c6d5af60 | Check 0/0, eight focused units. Public group browser comparison follows in P4. | — |
+| P3. Errors | verifying | dfa5aebea; merged 8c6d5af60 | Check 0/0, eight focused units. Public group checks found missing URLs show correct errors but direct authenticated HTTP returns 200. Exact P3 404 assertions retained, repair pending. | — |
 | P4. About and Privacy | building | — | Build current policy layout and About only; R22 replacement text is a separate final step. | New privacy wording awaits approval (R22). |
 | H1. Less to cloud models: no email, helpers at home | done | 1c9124d64 + 8b666f3f1; merged at 00a182011 | Post-merge passed in 6m53s: 31,026 unit tests passed (10 skipped), 102 browser tests passed, check 0/0, build clean, Fallow unchanged. Logs: /private/tmp/alfyai-ui-refresh-integration-h1/run-UxaOtL | — |
 | H2. Providers that keep no data | todo | — | Pending | — |
