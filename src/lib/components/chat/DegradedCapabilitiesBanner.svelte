@@ -4,6 +4,7 @@
 // mount and every DEGRADED_CAPABILITIES_POLL_MS; dismissal is session-scoped
 // and keyed by the set of degraded tools so a new outage re-shows the banner.
 
+import { TriangleAlert, X } from "@lucide/svelte";
 import { onMount } from "svelte";
 import { t } from "$lib/i18n";
 import {
@@ -21,11 +22,6 @@ import {
 let {
 	isAdmin = false,
 	pollMs = DEGRADED_CAPABILITIES_POLL_MS,
-	// The chat home (HomeV4A "Compact") re-homes this banner as the last and
-	// quietest line under Recent: same sentence, same capability names, same
-	// link, same Hide button, same dismissal — one muted line with a single
-	// amber dot instead of a bordered card. It is last because it is about the
-	// system rather than about you.
 	variant = "card",
 }: {
 	isAdmin?: boolean;
@@ -33,6 +29,7 @@ let {
 	variant?: "card" | "strip";
 } = $props();
 
+const descriptionId = $props.id();
 let degraded: DegradedCapability[] = $state([]);
 let dismissedSignature = $state<string | null>(null);
 
@@ -73,31 +70,19 @@ onMount(() => {
 </script>
 
 {#if visible && variant === 'strip'}
-	<div
-		role="status"
-		aria-live="polite"
-		class="degraded-strip"
-		data-testid="degraded-capabilities-banner"
-	>
-		<span class="degraded-strip-dot" aria-hidden="true"></span>
-		<span class="degraded-strip-text">
-			{$t('chat.degradedBanner.title', { tools: toolLabels.join(', ') })}.
-			{$t('chat.degradedBanner.description')}
-		</span>
-		<a
-			class="degraded-strip-link"
-			href="/settings?section=tool-health"
-			data-testid="degraded-capabilities-admin-link"
-		>
+	<div role="status" aria-live="polite" class="notice notice--band notice--warning" aria-describedby={descriptionId}
+		data-testid="degraded-capabilities-banner">
+		<span class="notice-icon"><TriangleAlert size={18} aria-hidden="true" /></span>
+		<div class="notice-body">
+			<p class="notice-title">{$t('chat.degradedBanner.title', { tools: toolLabels.join(', ') })}</p>
+			<p class="notice-text" id={descriptionId}>{$t('chat.degradedBanner.description')}</p>
+		</div>
+		<a class="btn-secondary btn-sm" href="/settings?section=tool-health"
+			data-testid="degraded-capabilities-admin-link">
 			{$t('chat.degradedBanner.adminLink')}
 		</a>
-		<button
-			type="button"
-			class="degraded-strip-hide"
-			onclick={dismiss}
-			aria-label={$t('chat.degradedBanner.dismiss')}
-		>
-			{$t('chat.degradedBanner.dismiss')}
+		<button type="button" class="notice-close" onclick={dismiss} aria-label={$t('chat.degradedBanner.dismiss')}>
+			<X size={16} aria-hidden="true" />
 		</button>
 	</div>
 {:else if visible}
@@ -132,93 +117,3 @@ onMount(() => {
 		</button>
 	</div>
 {/if}
-
-<style>
-	/* The strip is one line at 0.72rem in muted text with the one amber dot —
-	   the only warning colour on the home board. It folds at 390px: the
-	   sentence takes the full width and the two actions get a row of their own,
-	   with Hide keeping a 44px hit area around a 30px face. */
-	.degraded-strip {
-		display: flex;
-		align-items: center;
-		gap: 9px;
-		font-size: 0.72rem;
-		color: var(--text-muted);
-		line-height: 1.5;
-		padding: 2px;
-	}
-
-	.degraded-strip-dot {
-		width: 6px;
-		height: 6px;
-		border-radius: 50%;
-		flex-shrink: 0;
-		background: var(--warning);
-	}
-
-	.degraded-strip-text {
-		flex: 1 1 auto;
-		min-width: 0;
-	}
-
-	.degraded-strip-link {
-		flex-shrink: 0;
-		white-space: nowrap;
-		color: var(--accent);
-		text-decoration: none;
-	}
-
-	.degraded-strip-link:hover,
-	.degraded-strip-link:focus-visible {
-		text-decoration: underline;
-		text-underline-offset: 2px;
-	}
-
-	.degraded-strip-hide {
-		flex-shrink: 0;
-		white-space: nowrap;
-		border: 1px solid var(--border-default);
-		border-radius: 6px;
-		background: var(--surface-page);
-		color: var(--text-muted);
-		font-size: 0.7rem;
-		padding: 3px 9px;
-		cursor: pointer;
-	}
-
-	.degraded-strip-hide:hover {
-		color: var(--text-primary);
-		border-color: color-mix(in srgb, var(--text-muted) 40%, transparent);
-	}
-
-	@media (max-width: 767px) {
-		.degraded-strip {
-			flex-wrap: wrap;
-			row-gap: 9px;
-			align-items: flex-start;
-		}
-
-		.degraded-strip-dot {
-			margin-top: 5px;
-		}
-
-		.degraded-strip-text {
-			flex: 1 1 calc(100% - 15px);
-		}
-
-		.degraded-strip-link {
-			margin-right: auto;
-		}
-
-		.degraded-strip-hide {
-			position: relative;
-			min-height: 30px;
-		}
-
-		.degraded-strip-hide::after {
-			content: '';
-			position: absolute;
-			inset: -7px;
-		}
-	}
-</style>

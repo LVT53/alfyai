@@ -2,9 +2,8 @@
 /**
  * The Stay organized section's drawing: the sidebar beside Home. The sidebar
  * shows New chat, Search, Knowledge Base and Guide above Pinned, Projects and Recent; Home is the
- * incognito mask at its corner and its column: the greeting with the record of
- * your weeks, the composer, the projects row and the Recent list with what is
- * running.
+ * greeting with the record of your weeks, the composer with its Incognito
+ * chip, the running line and project cards.
  *
  * The spot ids are the guide's `drawingSpot`s for this section
  * (`section-drawing-spots.ts`): `search` is the Search button, `projects` the Projects
@@ -13,17 +12,16 @@
  * column. Show me rings the greeting band; the drawing lights the whole
  * column, since the row names what Home holds.
  */
-import { Ellipsis, Search, VenetianMask } from "@lucide/svelte";
+import { Ellipsis, Search } from "@lucide/svelte";
 import DrawingFrame from "$lib/components/drawings/DrawingFrame.svelte";
 import { t } from "$lib/i18n";
 import DrawnBar from "$lib/components/drawings/DrawnBar.svelte";
 import DrawnComposer from "$lib/components/drawings/DrawnComposer.svelte";
 import DrawnHomeBand from "$lib/components/drawings/DrawnHomeBand.svelte";
 import DrawnHomeProjects from "$lib/components/drawings/DrawnHomeProjects.svelte";
-import DrawnRecent from "$lib/components/drawings/DrawnRecent.svelte";
+import DrawnRunning from "$lib/components/drawings/DrawnRunning.svelte";
 import DrawnSidebar from "$lib/components/drawings/DrawnSidebar.svelte";
 import DrawnSpot from "$lib/components/drawings/DrawnSpot.svelte";
-import { isLit } from "$lib/components/drawings/drawing-spot";
 
 let { lit = null }: { lit?: string | null } = $props();
 </script>
@@ -49,21 +47,12 @@ let { lit = null }: { lit?: string | null } = $props();
 				<DrawnBar width="61%" />
 			</div>
 		{:else}
-			<div class="arm">
-				<span
-					class="incognito"
-					data-drawing-spot="incognito"
-					class:drawing-spot-lit={isLit('incognito', lit)}
-				>
-					<span class="drawn-ic" style:--ic="10"><VenetianMask size="100%" strokeWidth={1.8} aria-hidden="true" /></span>
-				</span>
-			</div>
 			<DrawnSpot spot="home" {lit} radius={6}>
 				<div class="column">
 					<DrawnHomeBand />
-					<DrawnComposer />
+					<DrawnComposer {lit} showIncognito />
+					<DrawnRunning />
 					<DrawnHomeProjects />
-					<DrawnRecent />
 				</div>
 			</DrawnSpot>
 		{/if}
@@ -169,24 +158,7 @@ let { lit = null }: { lit?: string | null } = $props();
 	}
 
 	/* The mask is at the page's corner, above the column. */
-	.arm {
-		position: absolute;
-		top: calc(var(--u) * 11);
-		right: calc(var(--u) * 12);
-	}
 
-	.incognito {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		width: calc(var(--u) * 20);
-		height: calc(var(--u) * 20);
-		border: 1px solid var(--border-default);
-		border-radius: 50%;
-		background: var(--surface-elevated);
-		box-shadow: var(--shadow-sm);
-		color: var(--text-secondary);
-	}
 
 	.column {
 		display: flex;

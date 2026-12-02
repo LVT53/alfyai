@@ -45,7 +45,6 @@ function makeGetEvent(user: { id: string } | null = { id: "user-1" }) {
 const EMPTY = {
 	weekly: [],
 	weeklyTotal: 0,
-	recent: [],
 	running: null,
 	projects: [],
 	memoryReviewCount: 0,

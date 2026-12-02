@@ -16,7 +16,7 @@ export type SpotlightRequest = { spotlight: SpotlightId; expiresAt: number };
  * until that control takes the request. Never in the URL and never in storage,
  * so a reload or Back finds nothing and rings nothing.
  *
- * Same shape as `searchModalOpenRequested` in `ui.ts`: a writable that one
+ * A writable that one
  * owner drains. Here the owner is whichever control carries the id (the
  * `spotlightTarget` action, `src/lib/actions/spotlight.ts`), and the request
  * lapses.

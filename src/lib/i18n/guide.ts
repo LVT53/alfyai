@@ -172,10 +172,9 @@ const guideDict = {
 			"Pin, drag into folders, or select many at once. In Recent, choose Show more to see older chats. On a phone, tap the chat title for its options.",
 		"guide.entry.incognito.name": "Incognito",
 		"guide.entry.incognito.line":
-			"A chat Alfy learns nothing from. On a phone, tap the mask to start one.",
+			"A chat Alfy learns nothing from. Use the Incognito chip before your first message.",
 		"guide.entry.home.name": "Home",
-		"guide.entry.home.line":
-			"Recent chats, what's running, your projects and your week.",
+		"guide.entry.home.line": "What's running, your projects and your week.",
 
 		// ── Your account ───────────────────────────────────────────────────
 		"guide.entry.welcomeAndUpdates.name": "Welcome and release slides",
@@ -368,10 +367,9 @@ const guideDict = {
 			"Rögzíts, húzz mappákba, vagy jelölj ki egyszerre többet. A Legutóbbiak alatt a Továbbiak régebbi beszélgetéseket mutat. Telefonon a beszélgetés címére koppintva nyithatod meg a beállításait.",
 		"guide.entry.incognito.name": "Inkognitó",
 		"guide.entry.incognito.line":
-			"Olyan beszélgetés, amiből Alfy semmit sem tanul. Telefonon a maszkra koppintva indíthatsz ilyet.",
+			"Olyan beszélgetés, amiből Alfy semmit sem tanul. Az első üzenet előtt használd az Inkognitó kapcsolót.",
 		"guide.entry.home.name": "Kezdőlap",
-		"guide.entry.home.line":
-			"Legutóbbi beszélgetések, ami most fut, a projektjeid és a heted.",
+		"guide.entry.home.line": "Ami most fut, a projektjeid és a heted.",
 
 		// ── Your account ───────────────────────────────────────────────────
 		"guide.entry.welcomeAndUpdates.name": "Üdvözlő diák és újdonságok",

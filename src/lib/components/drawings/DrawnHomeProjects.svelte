@@ -1,9 +1,4 @@
 <script lang="ts">
-/**
- * Home's projects row (`HomeProjects.svelte`): a hairline with its title
- * quiet at the right end, then a card for each of the most recent projects,
- * each a folder in the accent, the project's name and its stats as grey lines.
- */
 import { Folder } from "@lucide/svelte";
 import { t } from "$lib/i18n";
 import DrawnBar from "./DrawnBar.svelte";
@@ -13,7 +8,6 @@ const NAMES = ["70%", "52%", "62%"] as const;
 
 <div class="drawn-home-projects">
 	<div class="head">
-		<span class="rule"></span>
 		<span class="title">{$t('home.projectsHeading')}</span>
 	</div>
 	<div class="grid">
@@ -24,6 +18,7 @@ const NAMES = ["70%", "52%", "62%"] as const;
 					<DrawnBar width={name} />
 				</span>
 				<DrawnBar width="80%" tone="soft" />
+				<DrawnBar width="62%" tone="soft" />
 			</span>
 		{/each}
 	</div>
@@ -37,16 +32,11 @@ const NAMES = ["70%", "52%", "62%"] as const;
 		margin-bottom: calc(var(--u) * 5);
 	}
 
-	.rule {
-		flex: 1;
-		height: 1px;
-		background: var(--border-default);
-	}
-
 	.title {
 		flex: none;
 		color: var(--text-muted);
 		font-size: calc(var(--u) * 7);
+		font-weight: 700;
 		white-space: nowrap;
 	}
 

@@ -207,7 +207,6 @@ describe("home suggestion removal", () => {
 		);
 		expect(chat).not.toContain("home.suggest");
 		// The strings the board keeps must not have been swept up with them.
-		expect(chat).toContain("home.recentLabel");
-		expect(chat).toContain("home.memoryReview.");
+		expect(chat).toContain("home.projectsHeading");
 	});
 });

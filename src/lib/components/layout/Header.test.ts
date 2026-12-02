@@ -10,6 +10,10 @@ import {
 } from "$lib/stores/ui";
 import Header from "./Header.svelte";
 
+vi.mock("$app/state", () => ({
+	page: { url: new URL("https://alfyai.test/") },
+}));
+
 vi.mock("$lib/utils/viewport.svelte", async (importOriginal) => ({
 	...(await importOriginal<typeof import("$lib/utils/viewport.svelte")>()),
 	isPhoneViewport: () => true,
@@ -46,7 +50,7 @@ describe("phone header", () => {
 
 		const header = screen.getByRole("banner");
 		expect(within(header).getAllByRole("button")).toHaveLength(2);
-		expect(header.querySelector(".logo-mark")).toBeNull();
+		expect(within(header).getByTestId("mobile-home-mark")).toBeInTheDocument();
 
 		await fireEvent.click(
 			screen.getByRole("button", { name: "Toggle sidebar" }),
@@ -54,6 +58,8 @@ describe("phone header", () => {
 		expect(get(sidebarOpen)).toBe(true);
 		await fireEvent.click(screen.getByTestId("incognito-arm-phone"));
 		expect(get(landingIncognitoArmed)).toBe(true);
+		await fireEvent.click(screen.getByTestId("incognito-arm-phone"));
+		expect(get(landingIncognitoArmed)).toBe(false);
 	});
 
 	it("opens the localized sheet and can pin a chat", async () => {

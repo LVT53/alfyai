@@ -246,7 +246,7 @@ describe("memory review notice failure isolation", () => {
 			// than failing the whole home screen (weekly bars, recent, rail).
 			expect(summary.memoryReviewCount).toBe(0);
 			expect(summary.memoryReviewNoticeDismissed).toBe(true);
-			expect(Array.isArray(summary.recent)).toBe(true);
+			expect(Array.isArray(summary.projects)).toBe(true);
 			expect(Array.isArray(summary.weekly)).toBe(true);
 		} finally {
 			vi.doUnmock("./memory-profile/read-model");

@@ -335,16 +335,10 @@ export async function setConversationSidebarPinned(
 	);
 }
 
-/**
- * Incognito, one-way: this only ever arms it. There is no client path that
- * turns it back off (the server refuses `memoryIncognito: false` with a 409
- * regardless), so the signature does not pretend otherwise — the fallback
- * this exists for is the one described in
- * docs/plans/incognito-one-way-spec.md §1, for a conversation that already
- * exists (with no messages yet) but was not created with the flag.
- */
+/** Change incognito while the conversation is still empty. */
 export async function setConversationMemoryIncognito(
 	id: string,
+	memoryIncognito = true,
 	fetchImpl: FetchLike = fetch,
 ): Promise<Conversation> {
 	return requestJson<Conversation>(
@@ -354,7 +348,7 @@ export async function setConversationMemoryIncognito(
 			headers: {
 				"Content-Type": "application/json",
 			},
-			body: JSON.stringify({ memoryIncognito: true }),
+			body: JSON.stringify({ memoryIncognito }),
 		},
 		"Failed to update conversation memory setting",
 		fetchImpl,

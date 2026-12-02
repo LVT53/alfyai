@@ -102,26 +102,9 @@ export const landingIncognitoArmed = writable<boolean>(false);
 export const landingIncognitoArmVisible = writable<boolean>(false);
 
 /**
- * One-shot signal requesting that the Workspace Search modal open.
- *
- * The modal's actual open/close state (`showSearchModal`) is owned locally
- * by `Sidebar.svelte` (it also mounts `<SearchModal>`), so call sites that
- * don't have direct access to Sidebar's local state, such as Home’s
- * All conversations, use `requestSearchModalOpen()`
- * to open it. Sidebar drains the flag (resets it to `false`) as soon as it
- * acts on it.
- */
-export const searchModalOpenRequested = writable<boolean>(false);
-
-export function requestSearchModalOpen(): void {
-	searchModalOpenRequested.set(true);
-}
-
-/**
  * One-shot signal that "New chat" was pressed, drained by the landing page.
  *
- * Same shape, and the same reason, as `searchModalOpenRequested` above: what
- * "New chat" has to reset lives inside `(app)/+page.svelte` — the armed
+ * The state "New chat" resets lives in HomeSurface — the armed
  * incognito flag, the prepared conversation the landing keeps for a draft —
  * and the buttons that press it are in the sidebar, phone header and incognito card.
  *

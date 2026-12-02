@@ -303,8 +303,9 @@ button.chip {
 }
 
 .notice--float > .btn-primary,
-.notice--band > .btn-primary {
+.notice--band > :is(.btn-primary, .btn-secondary) {
 	flex: none;
+	white-space: nowrap;
 }
 
 .notice--band {
@@ -421,7 +422,7 @@ button.chip {
 		display: none;
 	}
 
-	.notice--band > .btn-primary {
+	.notice--band > :is(.btn-primary, .btn-secondary) {
 		min-height: 44px;
 		max-width: 52%;
 		white-space: normal;

@@ -130,13 +130,19 @@ test.describe("Brand LogoMark placement (Slice 13)", () => {
 	});
 });
 
-test("the mark stays in the drawer on a phone", async ({ page }) => {
+test("Home centers the mark in the header and keeps it in the drawer", async ({
+	page,
+}) => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await login(page);
 	const header = page.locator("header.header-bar");
 	await expect(header).toBeVisible();
 	await expect(header.getByRole("button")).toHaveCount(2);
-	await expect(header.locator("svg")).toHaveCount(2);
+	await expect(
+		header.getByTestId("mobile-home-mark").locator("svg"),
+	).toBeVisible();
+	const mark = await header.getByTestId("mobile-home-mark").boundingBox();
+	expect((mark?.x ?? 0) + (mark?.width ?? 0) / 2).toBeCloseTo(195, 0);
 
 	await header.getByRole("button", { name: "Toggle sidebar" }).click();
 	await expect(page.getByTestId("sidebar-logo").locator("svg")).toBeVisible();

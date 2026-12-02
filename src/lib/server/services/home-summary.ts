@@ -1,14 +1,11 @@
 import { usesNativeMemory } from "./memory-profile/chat-delivery";
-// Everything the chat home (HomeV4A "Compact") reads, in one per-user payload:
-// the twelve weekly bars and the week's count, the three most recent
-// conversations, the cards for the projects that have been active, and the one
-// job in flight.
+// Home's weekly activity record, active project cards and running job.
 //
 // All of it is read-only, per user, and small. The whole thing is cached for 30
 // seconds per user, which is the point of assembling it here rather than letting
 // the home screen fan out to several endpoints.
 
-import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray } from "drizzle-orm";
 import chatDict from "$lib/i18n/chat";
 import { db } from "$lib/server/db";
 import {
@@ -36,7 +33,6 @@ import { listRecentlyActiveProjects } from "$lib/server/services/projects";
 export type HomeSummaryLocale = "en" | "hu";
 
 export const HOME_WEEKLY_BAR_COUNT = 12;
-export const HOME_RECENT_LIMIT = 3;
 /** The projects row's three columns, and its three cards. */
 export const HOME_PROJECTS_LIMIT = 3;
 
@@ -97,7 +93,6 @@ export interface HomeProjectCard {
 export interface HomeSummary {
 	weekly: HomeWeeklyBucket[];
 	weeklyTotal: number;
-	recent: HomeRecentConversation[];
 	running: HomeRunningJob | null;
 	/**
 	 * The projects worth showing, newest activity first, at most
@@ -481,66 +476,6 @@ async function readWeekly(
 	});
 }
 
-async function readRecent(userId: string): Promise<HomeRecentConversation[]> {
-	// A conversation with no messages is a prepared-but-unused landing draft,
-	// not a conversation the user had — filtered in SQL rather than by
-	// over-fetching and discarding, because a user who abandoned a run of
-	// drafts would otherwise push every real conversation out of the window and
-	// see an empty Recent. `messages_conversation_order_idx` makes the EXISTS a
-	// lookup, not a scan.
-	const candidates = await db
-		.select({
-			id: conversations.id,
-			title: conversations.title,
-			updatedAt: conversations.updatedAt,
-		})
-		.from(conversations)
-		.where(
-			and(
-				eq(conversations.userId, userId),
-				sql`EXISTS (SELECT 1 FROM ${messages} WHERE ${messages.conversationId} = ${conversations.id})`,
-			),
-		)
-		.orderBy(desc(conversations.updatedAt))
-		.limit(HOME_RECENT_LIMIT);
-	if (candidates.length === 0) return [];
-
-	const ids = candidates.map((row) => row.id);
-	const [counts, atlasRows] = await Promise.all([
-		db
-			.select({
-				conversationId: messages.conversationId,
-				count: sql<number>`count(*)`,
-			})
-			.from(messages)
-			.where(inArray(messages.conversationId, ids))
-			.groupBy(messages.conversationId),
-		db
-			.select({ conversationId: atlasJobs.conversationId })
-			.from(atlasJobs)
-			.where(
-				and(
-					eq(atlasJobs.userId, userId),
-					eq(atlasJobs.status, "succeeded"),
-					inArray(atlasJobs.conversationId, ids),
-				),
-			),
-	]);
-
-	const countById = new Map(
-		counts.map((row) => [row.conversationId, Number(row.count)]),
-	);
-	const atlasIds = new Set(atlasRows.map((row) => row.conversationId));
-
-	return candidates.map((row) => ({
-		id: row.id,
-		title: row.title,
-		updatedAt: Math.floor(row.updatedAt.getTime() / 1000),
-		messageCount: countById.get(row.id) ?? 0,
-		atlasFinished: atlasIds.has(row.id),
-	}));
-}
-
 /**
  * The one job in flight, if there is one. Atlas wins a tie because it is the
  * longer-running of the two and the one whose progress is worth watching.
@@ -806,27 +741,24 @@ async function computeHomeSummary(
 	const locale: HomeSummaryLocale = userRow?.uiLanguage === "hu" ? "hu" : "en";
 	const timeZone = reportingTimeZone();
 
-	const [weekly, recent, running, projects, memoryReviewNotice] =
-		await Promise.all([
-			readWeekly(userId, now, timeZone),
-			readRecent(userId),
-			readRunning(userId, locale),
-			readProjects(userId),
-			// Auxiliary: a memory read failure hides the notice instead of
-			// failing the whole home screen.
-			readMemoryReviewNotice(
-				userId,
-				userRow?.homeMemoryReviewDismissedAt ?? null,
-			).catch((error) => {
-				console.error("[HOME_SUMMARY] Memory review notice failed:", error);
-				return { count: 0, dismissed: true };
-			}),
-		]);
+	const [weekly, running, projects, memoryReviewNotice] = await Promise.all([
+		readWeekly(userId, now, timeZone),
+		readRunning(userId, locale),
+		readProjects(userId),
+		// Auxiliary: a memory read failure hides the notice instead of
+		// failing the whole home screen.
+		readMemoryReviewNotice(
+			userId,
+			userRow?.homeMemoryReviewDismissedAt ?? null,
+		).catch((error) => {
+			console.error("[HOME_SUMMARY] Memory review notice failed:", error);
+			return { count: 0, dismissed: true };
+		}),
+	]);
 
 	return {
 		weekly,
 		weeklyTotal: weekly.at(-1)?.count ?? 0,
-		recent,
 		running,
 		projects,
 		memoryReviewCount: memoryReviewNotice.count,

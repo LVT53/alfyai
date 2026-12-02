@@ -66,6 +66,7 @@ import {
 	createConversationFork,
 	keepMessageAsDocument,
 	runConversationContextCompression,
+	setConversationMemoryIncognito,
 } from "$lib/client/api/conversations";
 import {
 	cancelAtlasJob as cancelAtlasJobRequest,
@@ -436,6 +437,15 @@ const skillDraftLocalizedApiErrorKeys: Record<string, I18nKey> = {
 
 let titleSyncedConversationId: string | null = null;
 
+let confirmedIncognitoChoice = $state<{ id: string; armed: boolean } | null>(
+	null,
+);
+const conversationIncognito = $derived(
+	confirmedIncognitoChoice?.id === data.conversation.id
+		? confirmedIncognitoChoice.armed
+		: Boolean(data.conversation.memoryIncognito),
+);
+
 $effect(() => {
 	// Incognito, one-way — pass the freshly-loaded server truth directly
 	// rather than relying on the local map alone: the landing page's
@@ -447,7 +457,7 @@ $effect(() => {
 		data.conversation.title,
 		data.conversation.updatedAt,
 		data.conversation.projectId ?? null,
-		data.conversation.memoryIncognito ?? false,
+		conversationIncognito ?? false,
 	);
 	// Arriving on a conversation, its freshly-loaded detail is the newest
 	// word on its title, so it replaces whatever the sidebar snapshot held.
@@ -733,7 +743,7 @@ function prepareTurn(): Promise<boolean> {
 		ensureCloudWarningAcked,
 	);
 }
-let hasPersistedMessages = initialHasPersistedMessages;
+let hasPersistedMessages = $state(initialHasPersistedMessages);
 // The one history control's state: whether a page of older messages waits above
 // the loaded window, whether it is on its way, and whether the last try failed.
 // `olderMessagesPrependVersion` rises with every prepend so the thread's scroll
@@ -2103,7 +2113,36 @@ function removeComposerPicture(imageFileId: string) {
 }
 
 // The pictures and the marks leave the composer with the message, sent or queued.
+let incognitoChoicePending = $state<string | null>(null);
+async function toggleEmptyChatIncognito() {
+	const id = data.conversation.id;
+	if (
+		incognitoChoicePending ||
+		hasPersistedMessages ||
+		$messages.length ||
+		isSending
+	)
+		return;
+	incognitoChoicePending = id;
+	try {
+		const updated = await setConversationMemoryIncognito(
+			id,
+			!conversationIncognito,
+		);
+		const armed = updated.memoryIncognito ?? false;
+		updateConversationMemoryIncognitoLocal(id, armed);
+		if (data.conversation.id === id) {
+			confirmedIncognitoChoice = { id, armed };
+		}
+	} catch {
+		showToast({ type: "error", message: $t("chat.incognitoChangeFailed") });
+	} finally {
+		incognitoChoicePending = null;
+	}
+}
+
 function handleComposerSend(payload: SendPayload) {
+	if (incognitoChoicePending === data.conversation.id) return;
 	composerPictures = [];
 	composerPictureOrder = [];
 	heldMarks = null;
@@ -5670,7 +5709,7 @@ function handleDrop(event: DragEvent) {
 	<div
 		class="chat-stage relative flex min-h-0 flex-1 overflow-hidden rounded-lg"
 		class:chat-stage-workspace-open={workspaceOpen && workspaceDocuments.length > 0}
-		class:stage--incognito={data.conversation.memoryIncognito}
+		class:stage--incognito={conversationIncognito}
 	>
 		<div class="chat-main relative flex min-h-0 flex-1 flex-col overflow-hidden">
 			<div
@@ -5791,7 +5830,7 @@ function handleDrop(event: DragEvent) {
 					<ChatMessagePane
 						messages={$messages}
 						conversationId={data.conversation.id}
-						isIncognito={data.conversation.memoryIncognito ?? false}
+						isIncognito={conversationIncognito ?? false}
 						composerHeight={composerLayerHeight}
 						{isThinkingActive}
 						turnRunning={isSending || normalChatRuntimeActive}
@@ -5890,7 +5929,7 @@ function handleDrop(event: DragEvent) {
 				onDraftChange={handleDraftChange}
 				onEditQueuedMessage={editQueuedTurn}
 				onDeleteQueuedMessage={clearQueuedTurn}
-				disabled={isConversationReadOnlyForChat || isEditResendPending || questionOpen}
+				disabled={isConversationReadOnlyForChat || isEditResendPending || questionOpen || incognitoChoicePending === data.conversation.id}
 				waitingForAnswer={questionOpen}
 				isGenerating={!isConversationReadOnlyForChat && (isSending || isEditResendPending)}
 				canStopStreaming={!isConversationReadOnlyForChat && normalChatRuntimeCanStop}
@@ -5906,7 +5945,7 @@ function handleDrop(event: DragEvent) {
 				{localReply}
 				summedMessageCount={latestRoomSummary?.sourceMessageCount ?? contextStatus?.summedMessageCount ?? 0}
 				roomSummary={latestRoomSummary?.summaryExcerpt ?? contextStatus?.summary}
-				onCarryOver={!data.conversation.memoryIncognito && !isSending ? handleCarryOver : undefined}
+				onCarryOver={!conversationIncognito && !isSending ? handleCarryOver : undefined}
 				{totalTokens}
 				composerCommandRegistryEnabled={data.composerCommandRegistryEnabled}
 				onInstructionCommand={(text) => openInstructionDialog?.(text)}
@@ -5917,7 +5956,8 @@ function handleDrop(event: DragEvent) {
 				onModelChange={setSelectedConversationModelId}
 				reasoningDepth={$selectedReasoningDepth}
 				onReasoningDepthChange={setSelectedReasoningDepth}
-				memoryIncognito={data.conversation.memoryIncognito ?? false}
+				memoryIncognito={conversationIncognito}
+				onToggleIncognito={hasPersistedMessages || $messages.length || isSending ? undefined : toggleEmptyChatIncognito}
 				onMemoryIncognitoChange={(value) =>
 					updateConversationMemoryIncognitoLocal(data.conversation.id, value)}
 				draftText={conversationDraft?.draftText ?? ''}
@@ -5955,7 +5995,7 @@ function handleDrop(event: DragEvent) {
 			availableDocuments={availableWorkspaceDocumentsWithArtifacts}
 			activeDocumentId={activeWorkspaceDocumentId}
 			conversationId={data.conversation.id}
-			incognito={data.conversation.memoryIncognito ?? false}
+			incognito={conversationIncognito ?? false}
 			alfyActivity={liveDocumentAlfyActivity}
 			list={{
 				open: artifactListOpen,

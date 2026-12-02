@@ -10,7 +10,6 @@ import {
 	setLandingDraftConversationId,
 	storeHomeComposerSeed,
 } from "$lib/client/conversation-session";
-import Header from "$lib/components/layout/Header.svelte";
 import { t } from "$lib/i18n";
 import type { ConversationDraft } from "$lib/server/services/conversations";
 import { uiLanguage } from "$lib/stores/settings";
@@ -656,60 +655,6 @@ describe("HomeSurface and the guide's Show me", () => {
 			"aria-expanded",
 			"false",
 		);
-	});
-
-	// The mask button is drawn twice: here, for a desktop window, and in the
-	// phone header (`lg:hidden` on the header, `display: none` below 1024px on
-	// this one). Both carry the id, and the one that has no layout leaves the
-	// request for the one that has. jsdom has no layout, so the test says which
-	// copy is on screen.
-	describe("with the phone header's twin of the mask button", () => {
-		function renderWithHeader(hidden: "header" | "home") {
-			const withLayout = Element.prototype.getClientRects;
-			Element.prototype.getClientRects = function (this: Element) {
-				const insideHidden =
-					hidden === "header"
-						? this.closest("header") !== null
-						: this.closest(".incognito-arm-wrap") !== null;
-				return insideHidden
-					? ([] as unknown as DOMRectList)
-					: withLayout.call(this);
-			};
-			render(Header, {});
-			return renderHome();
-		}
-
-		it("rings this one on a desktop window, where the header is not shown", async () => {
-			requestSpotlight("home.incognito");
-
-			renderWithHeader("header");
-			await tick();
-
-			expect(screen.getByTestId("incognito-arm-phone")).toBeInTheDocument();
-			expect(get(spotlightRequest)).toBeNull();
-			vi.advanceTimersToNextFrame();
-			expect(screen.getByTestId("incognito-arm")).toHaveClass("spotlight-ring");
-			expect(screen.getByTestId("incognito-arm-phone")).not.toHaveClass(
-				"spotlight-ring",
-			);
-		});
-
-		it("rings the header's on a phone, where this one is not shown", async () => {
-			requestSpotlight("home.incognito");
-
-			renderWithHeader("home");
-			await tick();
-
-			expect(screen.getByTestId("incognito-arm-phone")).toBeInTheDocument();
-			expect(get(spotlightRequest)).toBeNull();
-			vi.advanceTimersToNextFrame();
-			expect(screen.getByTestId("incognito-arm-phone")).toHaveClass(
-				"spotlight-ring",
-			);
-			expect(screen.getByTestId("incognito-arm")).not.toHaveClass(
-				"spotlight-ring",
-			);
-		});
 	});
 });
 

@@ -16,7 +16,6 @@ import {
 	clampSidebarWidth,
 	SIDEBAR_DEFAULT_WIDTH,
 	currentConversationId,
-	searchModalOpenRequested,
 } from "$lib/stores/ui";
 import {
 	conversations,
@@ -173,14 +172,6 @@ function openSearchModal() {
 function closeSearchModal() {
 	showSearchModal = false;
 }
-
-// Drains Home's search request without exposing the modal's local state.
-$effect(() => {
-	if ($searchModalOpenRequested) {
-		searchModalOpenRequested.set(false);
-		openSearchModal();
-	}
-});
 
 // The feature guide's Show me for the two controls this sidebar owns, Search
 // and Projects. The guide stays on its own page for them (the sidebar is on

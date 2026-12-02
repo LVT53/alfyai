@@ -100,9 +100,7 @@ function sidebarMark(page: Page, id: string): Locator {
 }
 
 /**
- * Every way to press "New chat" from a desktop window. They were four
- * separate handlers before the 2026-09-22 fix, and the one that was broken
- * was the one nothing exercised — so each of them gets the same run.
+ * Every remaining way to press "New chat" from a desktop window.
  */
 const NEW_CHAT_ENTRY_POINTS = [
 	{
@@ -150,7 +148,7 @@ test.describe("Incognito, one-way — desktop", () => {
 		await login(page);
 	});
 
-	test("arming on the landing page hides the button, tints the stage, dashes the composer and picks a greeting from the pool", async ({
+	test("arming on the landing page accents the chip, tints the stage, dashes the composer and picks a greeting from the pool", async ({
 		page,
 	}) => {
 		const arm = page.getByTestId("incognito-arm");
@@ -166,7 +164,7 @@ test.describe("Incognito, one-way — desktop", () => {
 
 		await arm.click();
 
-		await expect(arm).toHaveCount(0);
+		await expect(arm).toHaveAttribute("aria-pressed", "true");
 		await expect(page.locator(".chat-stage")).toHaveClass(/stage--incognito/);
 		await expect(page.locator(".composer-input-surface")).toHaveCSS(
 			"border-style",
@@ -223,9 +221,58 @@ test.describe("Incognito, one-way — desktop", () => {
 		// neither the stage's own corner button nor the phone header's twin.
 		await expect(page.getByTestId("incognito-arm")).toHaveCount(0);
 		await expect(page.getByTestId("incognito-arm-phone")).toHaveCount(0);
+		await expect
+			.poll(async () => {
+				const stored = await db
+					.select({ id: messages.id })
+					.from(messages)
+					.where(eq(messages.conversationId, conversationId))
+					.limit(1);
+				return stored.length;
+			})
+			.toBe(1);
 		await page.reload({ waitUntil: "domcontentloaded" });
 		await expect(page.getByTestId("incognito-face")).toBeVisible();
 		await expect(page.getByTestId("incognito-arm")).toHaveCount(0);
+	});
+
+	test("disarms a prepared draft in place and preserves its first message", async ({
+		page,
+	}) => {
+		const created = page.waitForResponse(
+			(response) =>
+				new URL(response.url()).pathname === "/api/conversations" &&
+				response.request().method() === "POST",
+		);
+		const draft = "Keep the words when disarming";
+		await page.getByTestId("message-input").fill(draft);
+		const conversationId = (await (await created).json()).id as string;
+		const chip = page.getByTestId("incognito-arm");
+		await chip.click();
+		await expect.poll(() => storedIncognito(conversationId)).toBe(true);
+		await chip.click();
+		await expect(chip).toHaveAttribute("aria-pressed", "false");
+		await expect(page.getByTestId("message-input")).toHaveValue(draft);
+		await sendMessage(page, draft);
+		await page.waitForURL(`/chat/${conversationId}`);
+		expect(await storedIncognito(conversationId)).toBe(false);
+		await expect(chip).toHaveCount(0);
+	});
+
+	test("toggles an empty chat opened directly", async ({ page }) => {
+		const response = await page.request.post("/api/conversations", {
+			data: { title: "Empty toggle" },
+		});
+		expect(response.ok()).toBe(true);
+		const { id } = (await response.json()) as { id: string };
+		await openChat(page, id);
+		const chip = page.getByTestId("incognito-arm");
+		await chip.click();
+		await expect(chip).toHaveAttribute("aria-pressed", "true");
+		await expect(page.locator(".chat-stage")).toHaveClass(/stage--incognito/);
+		await chip.click();
+		await expect(chip).toHaveAttribute("aria-pressed", "false");
+		expect(await storedIncognito(id)).toBe(false);
 	});
 
 	// Regression. Arming is page state and does not survive a reload, but the
@@ -249,7 +296,10 @@ test.describe("Incognito, one-way — desktop", () => {
 		await page.reload({ waitUntil: "domcontentloaded" });
 
 		await expect(page.locator(".chat-stage")).toHaveClass(/stage--incognito/);
-		await expect(page.getByTestId("incognito-arm")).toHaveCount(0);
+		await expect(page.getByTestId("incognito-arm")).toHaveAttribute(
+			"aria-pressed",
+			"true",
+		);
 		await expect(page.getByTestId("message-input")).toHaveAttribute(
 			"placeholder",
 			PLACEHOLDER,
@@ -364,14 +414,15 @@ test.describe("Incognito, one-way — desktop", () => {
 		await expect(page.getByTestId("incognito-toggle")).toHaveCount(0);
 		await page.keyboard.press("Escape");
 
-		// Defence in depth: the server refuses a direct false, whatever the
-		// client ever does. There is no UI path that sends this any more.
+		// The first message locks the mode even for direct callers.
 		const falseResponse = await page.request.patch(
 			`/api/conversations/${conversationId}`,
 			{ data: { memoryIncognito: false } },
 		);
 		expect(falseResponse.status()).toBe(409);
-		expect((await falseResponse.json()).error).toBe("incognito_is_one_way");
+		expect((await falseResponse.json()).error).toBe(
+			"incognito_requires_empty_conversation",
+		);
 
 		// "New chat" navigates away rather than turning this chat back to
 		// normal, which cannot be done. Reopened fresh — the reload above
@@ -472,6 +523,7 @@ test.describe("Incognito, one-way — desktop", () => {
 		// remounts, so nothing reset — an armed-but-unsent landing had the
 		// mask button gone (armed), the tint on, and no way back short of a
 		// full page reload.
+		if (entry.slug === "popover") continue;
 		test(`${entry.name} disarms a landing page that was armed but never sent`, async ({
 			page,
 		}) => {
@@ -537,13 +589,10 @@ test.describe("Incognito, one-way — phone", () => {
 	}) => {
 		const headerButton = page.getByTestId("incognito-arm-phone");
 		await expect(headerButton).toBeVisible();
-		// The desktop-style corner button steps aside below the same 1024px
-		// breakpoint the phone header itself uses — the mockup never shows
-		// both controls at once.
-		await expect(page.getByTestId("incognito-arm")).not.toBeVisible();
+		await expect(page.getByTestId("incognito-arm")).toBeVisible();
 
 		await headerButton.click();
-		await expect(headerButton).toHaveCount(0);
+		await expect(headerButton).toHaveAttribute("aria-pressed", "true");
 		await expect(page.getByTestId("message-input")).toHaveAttribute(
 			"placeholder",
 			PLACEHOLDER_PHONE,

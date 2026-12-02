@@ -36,7 +36,7 @@ $effect(() => {
 
 // Not state: nothing renders it. A delete reads the summary between polls, so
 // two reads can be in flight at once, and only the one started last may land:
-// an older answer arriving second would put a just-deleted chat back.
+// an older answer arriving second would restore stale counts.
 let summaryReadSequence = 0;
 
 async function refreshHomeSummary() {
@@ -63,10 +63,7 @@ onMount(() => {
 		void refreshHomeSummary();
 	}, 30_000);
 
-	// A chat deleted in the sidebar leaves Recent now, not at the next poll.
-	// The store raises the event once the server has deleted it, and the
-	// delete has dropped the cached summary, so this read comes back without
-	// the chat and with the next one moved up into its place.
+	// Refresh the weekly totals and project cards as soon as the server deletes a chat.
 	const refreshAfterDelete = () => {
 		if (sendStarted) return;
 		void refreshHomeSummary();
@@ -91,7 +88,6 @@ onMount(() => {
 
 <HomeSurface
 	mode={{ kind: "home" }}
-	recent={summary.recent}
 	weekly={summary.weekly}
 	weeklyTotal={summary.weeklyTotal}
 	bind:sendStarted

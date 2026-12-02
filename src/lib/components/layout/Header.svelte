@@ -15,7 +15,7 @@ import {
 	X,
 } from "@lucide/svelte";
 import { tick } from "svelte";
-import { spotlightTarget } from "$lib/actions/spotlight";
+import LogoMark from "$lib/components/chat/LogoMark.svelte";
 import { startNewChat } from "$lib/client/new-chat";
 import ConversationTitleText from "$lib/components/chat/ConversationTitleText.svelte";
 import ConfirmDialog from "$lib/components/ui/ConfirmDialog.svelte";
@@ -204,6 +204,8 @@ function confirmDelete() {
 						<ChevronDown size={14} strokeWidth={2.2} class="text-icon-muted" aria-hidden="true" />
 					</span>
 				</button>
+			{:else if page.url.pathname === "/"}
+				<span class="col-start-2 justify-self-center" data-testid="mobile-home-mark"><LogoMark size={24} /></span>
 			{/if}
 
 			{#if conversationId}
@@ -214,9 +216,11 @@ function confirmDelete() {
 				</button>
 			{:else if page.status < 400 && $landingIncognitoArmVisible}
 				<button type="button" class="btn-icon-bare col-start-3"
-					data-testid="incognito-arm-phone" use:spotlightTarget={"home.incognito"}
-					onclick={() => landingIncognitoArmed.set(true)}
-					aria-label={$t('chat.incognitoArm')} title={$t('chat.incognitoArm')}>
+					data-testid="incognito-arm-phone"
+					onclick={() => landingIncognitoArmed.update((armed) => !armed)}
+					class:header-incognito-armed={$landingIncognitoArmed}
+					aria-pressed={$landingIncognitoArmed}
+					aria-label={$t('chat.incognitoChip')} title={$t('chat.incognitoChip')}>
 					<VenetianMask size={20} strokeWidth={1.8} aria-hidden="true" />
 				</button>
 			{/if}
@@ -305,6 +309,8 @@ function confirmDelete() {
 	.header-bar.stage--incognito {
 		border-bottom-style: dashed;
 	}
+
+	.header-incognito-armed { color: var(--accent-text); }
 
 	.header-title {
 		display: flex;

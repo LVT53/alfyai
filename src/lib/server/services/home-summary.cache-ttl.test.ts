@@ -48,7 +48,7 @@ function seedUser(userId: string): void {
 		.run();
 }
 
-// A conversation only counts as Recent once it has a message.
+// Weekly activity counts user messages.
 function seedConversationWithMessage(
 	userId: string,
 	id: string,
@@ -70,10 +70,10 @@ function seedConversationWithMessage(
 		.run();
 }
 
-async function recentIds(userId: string, now: Date): Promise<string[]> {
+async function weeklyTotal(userId: string, now: Date): Promise<number> {
 	const { getHomeSummary } = await import("./home-summary");
 	const summary = await getHomeSummary({ userId, now });
-	return summary.recent.map((conversation) => conversation.id);
+	return summary.weeklyTotal;
 }
 
 beforeEach(() => {
@@ -96,11 +96,11 @@ describe("the home summary cache lifetime comes from env.ts", () => {
 		vi.stubEnv("HOME_SUMMARY_CACHE_TTL_MS", "600000");
 		seedUser("user-1");
 
-		expect(await recentIds("user-1", now)).toEqual([]);
+		expect(await weeklyTotal("user-1", now)).toBe(0);
 		// Written behind the service's back, the way the e2e suite seeds rows.
 		seedConversationWithMessage("user-1", "seeded-after-first-read", now);
 
-		expect(await recentIds("user-1", now)).toEqual(["seeded-after-first-read"]);
+		expect(await weeklyTotal("user-1", now)).toBe(1);
 	});
 
 	it("serves the held summary for exactly env.ts's TTL, then reads again", async () => {
@@ -108,15 +108,13 @@ describe("the home summary cache lifetime comes from env.ts", () => {
 		vi.stubEnv("HOME_SUMMARY_CACHE_TTL_MS", "0");
 		seedUser("user-1");
 
-		expect(await recentIds("user-1", now)).toEqual([]);
+		expect(await weeklyTotal("user-1", now)).toBe(0);
 		seedConversationWithMessage("user-1", "seeded-after-first-read", now);
 
 		const justBefore = new Date(now.getTime() + 59_999);
-		expect(await recentIds("user-1", justBefore)).toEqual([]);
+		expect(await weeklyTotal("user-1", justBefore)).toBe(0);
 
 		const expired = new Date(now.getTime() + 60_000);
-		expect(await recentIds("user-1", expired)).toEqual([
-			"seeded-after-first-read",
-		]);
+		expect(await weeklyTotal("user-1", expired)).toBe(1);
 	});
 });

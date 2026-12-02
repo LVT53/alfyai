@@ -320,9 +320,7 @@ const SHOW_ME: readonly ShowMeRow[] = [
 		entry: "incognito",
 		name: "Incognito",
 		spotlight: "home.incognito",
-		// Two buttons answer to one id; only the one with layout is on screen.
-		control: (page, where) =>
-			page.getByTestId(where.narrow ? "incognito-arm-phone" : "incognito-arm"),
+		control: (page) => page.getByTestId("incognito-arm"),
 	},
 	{
 		entry: "home",
