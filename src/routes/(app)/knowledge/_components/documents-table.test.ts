@@ -33,7 +33,7 @@ import {
 	isExtractionInProgress,
 	isImageWithNoText,
 	nextSortDirection,
-	parseKnowledgeKindFilter,
+	parseKnowledgeKindFilters,
 	readDocumentsView,
 	sortDocuments,
 	writeDocumentsView,
@@ -696,27 +696,32 @@ describe("nextSortDirection", () => {
 // A `kind`-bearing row is a Document/App/Canvas/Slides artifact
 // (`type: "artifact"`, `metadata_json.artifactType`).
 
-describe("parseKnowledgeKindFilter", () => {
-	// The hand-written allowlist is the second place a new kind's `?type=`
-	// value can be forgotten; "image" was, once, and `?type=image` silently
-	// fell back to All. Video is a bucket the data model already names.
-	it("accepts video, so ?type=video narrows to Video instead of falling back to All", () => {
-		expect(parseKnowledgeKindFilter("video")).toBe("video");
+describe("parseKnowledgeKindFilters", () => {
+	it("retains a single-kind link and accepts several distinct kinds", () => {
+		expect(
+			parseKnowledgeKindFilters(new URLSearchParams("type=video")),
+		).toEqual(["video"]);
+		expect(
+			parseKnowledgeKindFilters(
+				new URLSearchParams("type=image&type=video&type=image"),
+			),
+		).toEqual(["image", "video"]);
 	});
 
-	it("ignores a value that is not a bucket at all", () => {
-		expect(parseKnowledgeKindFilter("file")).toBeNull();
-		expect(parseKnowledgeKindFilter(null)).toBeNull();
+	it("ignores unknown kinds and accepts existing Slides links", () => {
+		expect(
+			parseKnowledgeKindFilters(new URLSearchParams("type=file&type=slides")),
+		).toEqual(["slides"]);
+		expect(parseKnowledgeKindFilters(new URLSearchParams())).toEqual([]);
 	});
 });
 
 describe("DOCUMENT_TYPE_FILTER_ORDER", () => {
-	// Ruling 69 (Slides is shelved): the mockup's seven chips lose one.
+	// Ruling 69 (Slides is shelved): the visible options omit Slides.
 	// Production shows no filter for a kind it cannot make; the day Slides
 	// ships it is one entry back, in the mockup's reading order.
 	it("is All · Documents · Canvas · Apps · Images · Videos · Files while no Slides can exist", () => {
 		expect(DOCUMENT_TYPE_FILTER_ORDER).toEqual([
-			"all",
 			"document",
 			"canvas",
 			"app",
@@ -730,7 +735,7 @@ describe("DOCUMENT_TYPE_FILTER_ORDER", () => {
 		expect(DOCUMENT_TYPE_FILTER_ORDER).not.toContain("slides");
 		// The data model is untouched (`?type=slides` is still a valid filter value
 		// on the server, and `documentTypeFilterFor` still buckets a Slides row):
-		// only the chip row hides, so bringing Slides back is one entry.
+		// only the visible options omit it, so bringing Slides back is one entry.
 		const slidesRow = doc({ id: "deck", name: "Deck", kind: "slides" });
 		expect(documentTypeFilterFor(slidesRow)).toBe("slides");
 	});

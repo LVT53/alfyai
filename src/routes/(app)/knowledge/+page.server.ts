@@ -9,7 +9,7 @@ import { isUserMemoryEnabled } from "$lib/server/services/memory-controls";
 import { memoryPageLayout } from "$lib/server/services/memory-profile/labels-verified";
 import {
 	parseFileFamilyFilter,
-	parseKnowledgeKindFilter,
+	parseKnowledgeKindFilters,
 } from "./_components/documents-table";
 import type { PageServerLoad } from "./$types";
 
@@ -51,7 +51,9 @@ export const load: PageServerLoad = async (event) => {
 			sortDirection: parseSortDirection(event.url.searchParams.get("dir")),
 			page: parsePositiveInteger(event.url.searchParams.get("page")),
 			pageSize: parsePositiveInteger(event.url.searchParams.get("pageSize")),
-			kindFilter: parseKnowledgeKindFilter(event.url.searchParams.get("type")),
+			kindFilters: parseKnowledgeKindFilters(event.url.searchParams),
+			startPage: parsePositiveInteger(event.url.searchParams.get("more")),
+			projectOnly: event.url.searchParams.get("project") === "1",
 			fileFamilyFilter: parseFileFamilyFilter(
 				event.url.searchParams.get("family"),
 			),

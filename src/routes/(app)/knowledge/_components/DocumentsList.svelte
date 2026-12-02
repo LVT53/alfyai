@@ -1,5 +1,11 @@
 <script lang="ts">
 import { onMount, tick } from "svelte";
+import { fade } from "svelte/transition";
+import {
+	MOTION_DURATION,
+	MOTION_EASE,
+	reducedMotionAware,
+} from "$lib/utils/motion";
 import {
 	EXPORT_ARTIFACT_DOCUMENT_FORMATS,
 	type ExportArtifactDocumentFormat,
@@ -43,11 +49,7 @@ import { captureSessionRequest } from "$lib/stores/session";
 import { type I18nKey, t } from "$lib/i18n";
 import {
 	AppWindow,
-	ArrowDown,
-	ArrowUp,
 	Archive,
-	ChevronLeft,
-	ChevronRight,
 	Code,
 	Download,
 	Eye,
@@ -57,6 +59,8 @@ import {
 	Folder,
 	Image,
 	LayoutDashboard,
+	ListFilter,
+	Search,
 	Monitor,
 	Paperclip,
 	PanelRightOpen,
@@ -71,6 +75,9 @@ import {
 import type { Component } from "svelte";
 import type { KnowledgeDocumentKindFilter } from "$lib/server/services/knowledge";
 import type { ArtifactKind } from "$lib/shared/artifacts/kinds";
+import Menu from "$lib/components/ui/Menu.svelte";
+import { showToast } from "$lib/stores/toast";
+import { uiLanguage } from "$lib/stores/settings";
 import Spinner from "$lib/components/ui/Spinner.svelte";
 import PictureThumb from "$lib/components/artifacts/image/PictureThumb.svelte";
 import ItemGrid from "$lib/components/artifacts/ItemGrid.svelte";
@@ -138,21 +145,12 @@ const ARTIFACT_KIND_ICONS: Partial<Record<ArtifactKind, Component>> = {
 	video: Film,
 };
 
-/** The top-row filter chip's own icon (redesign §6.2, Wave 2.5 review F2):
- *  the same four kind icons the Name column uses above, for one consistent
- *  icon per kind across this page, plus "uploaded"'s own Paperclip — "all"
- *  gets none, matching the mockup's `kinds` array (index.html's `renderKb`). */
-function chipIcon(filter: DocumentTypeFilter): Component | null {
-	if (filter === "all") return null;
-	if (filter === "uploaded") return Paperclip;
-	return ARTIFACT_KIND_ICONS[filter] ?? null;
-}
-
 interface DocumentsListProps {
 	documents: KnowledgeDocumentItem[];
 	loading?: boolean;
-	paginationLimit?: 20 | 50 | 100;
+	paginationLimit?: number;
 	currentPage?: number;
+	startPage?: number;
 	totalDocuments?: number;
 	totalPages?: number;
 	searchQuery?: string;
@@ -160,7 +158,6 @@ interface DocumentsListProps {
 	sortDirection?: SortDirection;
 	serverManaged?: boolean;
 	bulkDeleteSuccessVersion?: number;
-	onPaginationLimitChange?: (limit: number) => void;
 	onPageChange?: (page: number) => void;
 	onSearchQueryChange?: (query: string) => void;
 	onSortChange?: (
@@ -173,8 +170,8 @@ interface DocumentsListProps {
 	onDownload?: (documentId: string) => void;
 	/**
 	 * A Document's or an App's Download from its row: the page makes the file,
-	 * follows the job and hands it to the browser, and reports a failure in its own
-	 * banner (friction audit F23). Settles when the file has been handed over.
+	 * follows the job and hands it to the browser, and reports a failure in a retry
+	 * toast (friction audit F23). Settles when the file has been handed over.
 	 */
 	onDownloadArtifact?: (
 		document: KnowledgeDocumentItem,
@@ -207,16 +204,18 @@ interface DocumentsListProps {
 	 * becomes a request per row.
 	 */
 	linkedProjectsByArtifactId?: Record<string, string[]>;
-	/** The active chip. Defaults to "all" — every kind, unfiltered. */
-	typeFilter?: DocumentTypeFilter;
-	onTypeFilterChange?: (filter: DocumentTypeFilter) => void;
-	/** Counted server-side, independent of pagination and of `typeFilter`
+	/** Selected kinds, with an empty list showing every kind. */
+	typeFilters?: readonly DocumentTypeFilter[];
+	onTypeFiltersChange?: (filters: DocumentTypeFilter[]) => void;
+	projectOnly?: boolean;
+	onProjectOnlyChange?: (projectOnly: boolean) => void;
+	onClearFilters?: () => void;
+	/** Counted server-side, independent of pagination and of `typeFilters`
 	 *  itself — see `LogicalDocumentPageResult.countsByKind`. */
 	countsByKind?: Record<KnowledgeDocumentKindFilter, number>;
 	/**
-	 * Ruling 60's second-tier filter, live only while `typeFilter === "uploaded"`.
-	 * `null`/absent means "All files" — no family chip is ever drawn active for
-	 * that state, since the second row has no "All" chip of its own.
+	 * Ruling 60's second-tier filter, live only under Files.
+	 * `null`/absent means "All files".
 	 */
 	fileFamilyFilter?: FileFamily | null;
 	onFileFamilyFilterChange?: (family: FileFamily | null) => void;
@@ -229,6 +228,7 @@ let {
 	loading = false,
 	paginationLimit = 20,
 	currentPage = 1,
+	startPage = 1,
 	totalDocuments,
 	totalPages: serverTotalPages,
 	searchQuery = "",
@@ -236,7 +236,6 @@ let {
 	sortDirection = "desc",
 	serverManaged = false,
 	bulkDeleteSuccessVersion = 0,
-	onPaginationLimitChange,
 	onPageChange,
 	onSearchQueryChange,
 	onSortChange,
@@ -251,8 +250,11 @@ let {
 	onReextract,
 	onLoadReextractTiers,
 	linkedProjectsByArtifactId = {},
-	typeFilter = "all",
-	onTypeFilterChange,
+	typeFilters = [],
+	onTypeFiltersChange,
+	projectOnly = false,
+	onProjectOnlyChange,
+	onClearFilters,
 	countsByKind,
 	fileFamilyFilter = null,
 	onFileFamilyFilterChange,
@@ -260,15 +262,17 @@ let {
 }: DocumentsListProps = $props();
 
 // The table or a gallery of tiles (plan 2b Task 22: "an alternative view that
-// shows the images as a gallery grid"). Offered on the Images chip only
+// shows the images as a gallery grid"). Offered on the Images filter only
 // (controller ruling, fix round 1): elsewhere a tile is a big icon and the table
 // holds what a tile cannot (status, retry, download, delete, selection), so the
-// other chips always draw the list. The choice is remembered and comes back on
+// other filters always draw the list. The choice is remembered and comes back on
 // Images. Read at once in the browser so a reader who chose the grid gets it on
 // the first client frame (the server draws the list: an `{#if}` that differs at
 // hydration is redrawn by Svelte, never warned about).
 let documentsView = $state<DocumentsView>(readDocumentsView());
-const gridOffered = $derived(typeFilter === "image");
+const gridOffered = $derived(
+	typeFilters.length === 1 && typeFilters[0] === "image",
+);
 const shownView = $derived<DocumentsView>(gridOffered ? documentsView : "list");
 
 function chooseView(view: DocumentsView): void {
@@ -277,7 +281,7 @@ function chooseView(view: DocumentsView): void {
 }
 
 // The grid shows no selection, so none may stand under it: a Delete bar for rows
-// the reader cannot see. Entering the grid, by the toggle or by the Images chip
+// the reader cannot see. Entering the grid, by the toggle or by the Images filter
 // with the grid remembered, lets the selection go.
 $effect(() => {
 	if (shownView === "grid" && selectedIds.size > 0) selectedIds = new Set();
@@ -292,93 +296,48 @@ function linkedProjectNames(displayArtifactId: string): string[] {
 	return linkedProjectsByArtifactId[displayArtifactId] ?? [];
 }
 
-// ── The chip row and summary line (Feature 2, ADR-0066) ──────────────────
-//
-// Seven chips in the mockup's own order: All · Documents · Canvas · Apps ·
-// Images · Videos · Files (Slides is shelved, ruling 69; the orchestrator
-// amendment to ruling 46, 2026-09-25, set the family). No "file" chip; a
-// produced file groups under Files with its format pill.
-// Chip labels are the mockup's category NOUNS (`knowledge.documents.filter.*`),
-// never the singular `artifacts.type.*` word a row's own Type pill uses.
+const rowReveal = reducedMotionAware(fade);
+let filterOpen = $state(false);
+let filterTrigger = $state<HTMLButtonElement>();
+let searchInput = $state<HTMLInputElement>();
+const sortKeys = ["date", "name", "type", "size"] as const;
+const sortDirections = {
+	date: ["desc", "asc"],
+	name: ["asc", "desc"],
+	type: ["asc", "desc"],
+	size: ["desc", "asc"],
+} as const;
 
-/** The chip's own live count, independent of pagination. "All" sums every
- *  bucket rather than reusing `totalDocuments`, because that prop reflects
- *  the CURRENT chip's own filtered total once a chip other than "all" is
- *  active — summing `countsByKind` is the only total that never moves when
- *  a different chip is clicked. */
-function chipCount(filter: DocumentTypeFilter): number {
-	if (!countsByKind) return 0;
-	if (filter === "all") {
-		return Object.values(countsByKind).reduce((sum, n) => sum + n, 0);
-	}
-	return countsByKind[filter] ?? 0;
-}
-
-function chipLabelKey(filter: DocumentTypeFilter) {
+function kindLabelKey(filter: DocumentTypeFilter) {
 	return `knowledge.documents.filter.${filter}` as const;
 }
-
-/** The reason a zero-count chip's `title`/`aria-describedby` gives on hover
- *  (redesign §6.2/§6.4: "Zero-count chips are dimmed, dashed and disabled,
- *  with a reason on hover"). One key per `DOCUMENT_TYPE_FILTER_ORDER` entry. */
-function chipEmptyReasonKey(filter: DocumentTypeFilter) {
-	return `knowledge.documents.filter.emptyReason.${filter}` as const;
-}
-
-// ── The file family row (ruling 60, second tier, Files only) ─────────────
-//
-// Unlike the kind row above, a zero-count family is HIDDEN rather than shown
-// at 0 — the owner's own design calls for that asymmetry, and the row itself
-// only ever appears while the Files chip is active.
 
 function fileFamilyLabelKey(family: FileFamily) {
 	return `knowledge.documents.fileFamily.${family}` as const;
 }
 
-/** Every family with at least one row, in `FILE_FAMILY_ORDER`. Empty when the
- *  page hasn't given counts at all (e.g. the big empty state, which never
- *  shows this row anyway — see `showFileFamilyRow`). */
 const visibleFileFamilies = $derived(
 	countsByFileFamily
-		? FILE_FAMILY_ORDER.filter((family) => countsByFileFamily[family] > 0)
+		? FILE_FAMILY_ORDER.filter(
+				(family) =>
+					countsByFileFamily[family] > 0 || family === fileFamilyFilter,
+			)
 		: [],
 );
 
-/** Live only under the Files chip, and only once there is something to narrow. */
-const showFileFamilyRow = $derived(
-	typeFilter === "uploaded" && visibleFileFamilies.length > 0,
-);
-
-/** Clicking the already-active family clears it back to "All files"; any
- *  other click selects that family. There is no "All files" chip of its own
- *  at this tier — clearing is how a person returns to it. */
-function handleFileFamilyChipClick(family: FileFamily) {
-	onFileFamilyFilterChange?.(fileFamilyFilter === family ? null : family);
+function toggleKind(filter: DocumentTypeFilter) {
+	onTypeFiltersChange?.(
+		typeFilters.includes(filter)
+			? typeFilters.filter((kind) => kind !== filter)
+			: [...typeFilters, filter],
+	);
 }
 
-/** The top row's own click handler: switching to any chip other than Files
- *  clears a live family selection in the SAME gesture, so a page that reacts
- *  to `onFileFamilyFilterChange` never has to infer it from `onTypeFilterChange`
- *  on its own. */
-function handleTypeFilterChipClick(filter: DocumentTypeFilter) {
-	if (filter !== "uploaded" && fileFamilyFilter) {
-		onFileFamilyFilterChange?.(null);
-	}
-	onTypeFilterChange?.(filter);
+function setSort(key: DocumentSortKey, direction: SortDirection) {
+	activeSortKey = key;
+	activeSortDirection = direction;
+	onSortChange?.(key, direction);
 }
-
-/** The summary line's own bucket order (mockup: "12 uploaded · 6 documents ·
- *  3 canvas · 2 apps · 1 slides") — deliberately different from the chip
- *  row's order above; both are the mockup's own choice. */
-const SUMMARY_BUCKET_ORDER: readonly KnowledgeDocumentKindFilter[] = [
-	"uploaded",
-	"document",
-	"canvas",
-	"app",
-	"image",
-	"video",
-	"slides",
-];
 
 // Artifact ids with a Retry/Cancel round trip in flight. Local to the row so
 // a slow endpoint disables exactly the button that was pressed, and so a
@@ -433,11 +392,15 @@ let isDragOver = $state(false);
 let dragCounter = $state(0);
 let fileInputRef = $state<HTMLInputElement | undefined>(undefined);
 let isUploading = $state(false);
-let dropError = $state<string | null>(null);
-let dropErrorTimer: ReturnType<typeof setTimeout> | null = null;
 let localSearchQuery = $state("");
 let activeSortKey = $state<DocumentSortKey>("date");
 let activeSortDirection = $state<SortDirection>("desc");
+let activeFilterCount = $derived(
+	typeFilters.length +
+		Number(Boolean(fileFamilyFilter)) +
+		Number(projectOnly) +
+		Number(activeSortKey !== "date" || activeSortDirection !== "desc"),
+);
 let searchDebounce: ReturnType<typeof setTimeout> | null = null;
 let expandedAiVersions = $state<Set<string>>(new Set());
 let aiVersionContent = $state<
@@ -464,7 +427,8 @@ const isIndeterminate = $derived.by(() => {
 const hasSelection = $derived(selectedIds.size > 0);
 
 $effect(() => {
-	localSearchQuery = searchQuery;
+	const query = searchQuery;
+	if (!searchDebounce) localSearchQuery = query;
 });
 
 $effect(() => {
@@ -477,9 +441,6 @@ $effect(() => {
 		if (searchDebounce) {
 			clearTimeout(searchDebounce);
 		}
-		if (dropErrorTimer) {
-			clearTimeout(dropErrorTimer);
-		}
 		for (const controller of aiVersionAborts.values()) {
 			controller.abort();
 		}
@@ -487,11 +448,12 @@ $effect(() => {
 	};
 });
 
-// Clear selection when page changes (explicit, non-looping)
+// A window change can hide selected rows even when the last page increases.
 $effect(() => {
 	const currentPageValue = currentPage;
+	const startPageValue = startPage;
 	return () => {
-		if (currentPageValue !== currentPage) {
+		if (currentPageValue > currentPage || startPageValue !== startPage) {
 			selectedIds = new Set();
 		}
 	};
@@ -556,16 +518,6 @@ function handleDragOver(event: DragEvent) {
 	event.stopPropagation();
 }
 
-function showDropError(message: string) {
-	dropError = message;
-	if (dropErrorTimer) clearTimeout(dropErrorTimer);
-	// Auto-dismiss after a short delay so the message doesn't linger forever.
-	dropErrorTimer = setTimeout(() => {
-		dropError = null;
-		dropErrorTimer = null;
-	}, 6000);
-}
-
 /**
  * What a fully refused drop says.
  *
@@ -616,15 +568,16 @@ async function handleDrop(event: DragEvent) {
 	// Surface rejections to the user. If some files were fine we still upload
 	// them; only fully-invalid batches are aborted.
 	if (rejectedTooLarge.length > 0) {
-		showDropError(
-			$t("knowledge.dropFileTooLarge", {
+		showToast({
+			type: "error",
+			message: $t("knowledge.dropFileTooLarge", {
 				limit: formatByteSize($maxFileUploadSizeBytes, {
 					trimWholeUnits: true,
 				}),
 			}),
-		);
+		});
 	} else if (rejectedUnsupportedType.length > 0 && valid.length === 0) {
-		showDropError(dropRefusalMessage(refusals));
+		showToast({ type: "error", message: dropRefusalMessage(refusals) });
 	}
 
 	if (valid.length === 0) return;
@@ -634,11 +587,6 @@ async function handleDrop(event: DragEvent) {
 
 function handleUploadClick() {
 	fileInputRef?.click();
-}
-
-function handleEmptyStateClick() {
-	if (!onUpload || isUploading) return;
-	handleUploadClick();
 }
 
 async function handleFileSelect(event: Event) {
@@ -660,6 +608,14 @@ async function processUpload(files: File[]) {
 		await onUpload(files);
 	} catch (error) {
 		console.error("Upload failed:", error);
+		showToast({
+			type: "error",
+			message: $t("knowledge.uploadFailedFallback"),
+			actionLabel: $t("common.tryAgain"),
+			onAction: () => {
+				void processUpload(files);
+			},
+		});
 	} finally {
 		isUploading = false;
 	}
@@ -814,52 +770,24 @@ const paginatedDocuments = $derived.by(() => {
 	if (serverManaged) {
 		return displayDocuments;
 	}
-	const start = (currentPage - 1) * paginationLimit;
-	const end = start + paginationLimit;
-	return displayDocuments.slice(start, end);
+	return displayDocuments.slice(0, currentPage * paginationLimit);
 });
 
-const showingFrom = $derived(
-	displayDocumentCount === 0 ? 0 : (currentPage - 1) * paginationLimit + 1,
-);
-const showingTo = $derived(
-	Math.min(currentPage * paginationLimit, displayDocumentCount),
+const hasResultFilters = $derived(
+	localSearchQuery.trim().length > 0 ||
+		typeFilters.length > 0 ||
+		projectOnly ||
+		Boolean(fileFamilyFilter),
 );
 const showInitialEmptyState = $derived(
-	documents.length === 0 &&
-		displayDocumentCount === 0 &&
-		localSearchQuery.trim().length === 0 &&
-		typeFilter === "all",
+	documents.length === 0 && displayDocumentCount === 0 && !hasResultFilters,
 );
 
-/** One phrase per non-zero bucket, in the mockup's own order, joined by a
- *  literal " · " (a visual separator, not translated text — consistent with
- *  how the app already joins relative-time/location fragments elsewhere). */
-const summaryPhrases = $derived.by(() => {
-	if (!countsByKind) return [];
-	return SUMMARY_BUCKET_ORDER.filter((bucket) => countsByKind[bucket] > 0).map(
-		(bucket) =>
-			$t(`knowledge.documents.count.${bucket}` as I18nKey, {
-				count: countsByKind[bucket],
-			}),
-	);
-});
-
 function toggleSort(nextSortKey: DocumentSortKey) {
-	const nextDirection = nextSortDirection(
-		activeSortKey,
-		activeSortDirection,
+	setSort(
 		nextSortKey,
+		nextSortDirection(activeSortKey, activeSortDirection, nextSortKey),
 	);
-	activeSortKey = nextSortKey;
-	activeSortDirection = nextDirection;
-	onSortChange?.(nextSortKey, nextDirection);
-}
-
-function handleSortSelectChange(event: Event) {
-	const nextSortKey = (event.currentTarget as HTMLSelectElement)
-		.value as DocumentSortKey;
-	toggleSort(nextSortKey);
 }
 
 function handleSearchInput() {
@@ -867,9 +795,11 @@ function handleSearchInput() {
 	if (searchDebounce) {
 		clearTimeout(searchDebounce);
 	}
+	const query = localSearchQuery;
 	searchDebounce = setTimeout(() => {
 		searchDebounce = null;
-		onSearchQueryChange?.(localSearchQuery);
+		localSearchQuery = query;
+		onSearchQueryChange?.(query);
 	}, 250);
 }
 
@@ -1195,7 +1125,7 @@ async function toggleReextractMenu(event: MouseEvent, artifactId: string) {
 			[artifactId]: { kind: "ready", tiers },
 		};
 	} catch {
-		// The reason is the page's to report (it owns the error banner); the
+		// The reason is the page's to report (it owns the error toast); the
 		// menu only has to stop claiming it is still loading.
 		reextractTiers = { ...reextractTiers, [artifactId]: { kind: "error" } };
 	}
@@ -1679,7 +1609,7 @@ async function handleBulkDelete(): Promise<boolean> {
 		</div>
 	{/if}
 
-	<div class="documents-list" class:loading>
+	<div class="documents-list" aria-busy={loading}>
 	{#if onUpload}
 		<input
 			type="file"
@@ -1692,222 +1622,163 @@ async function handleBulkDelete(): Promise<boolean> {
 			data-testid="file-input"
 		/>
 	{/if}
-	{#if dropError}
-		<div class="drop-error" role="alert" data-testid="drop-error">
-			{dropError}
-		</div>
-	{/if}
-
-	<!-- The chip row and its summary line always render, even in the big
-	     empty-state CTA below (all at 0) — the surface should look quiet,
-	     never broken. Placed before the search/sort toolbar, which the empty
-	     state hides entirely, so this is the earliest tab stop either way. -->
-	{#if summaryPhrases.length > 0}
-		<p class="documents-summary-line" data-testid="documents-summary-line">
-			{summaryPhrases.join(' · ')}
-		</p>
-	{/if}
-	<div class="documents-filter-chips" data-testid="documents-filter-chips">
-		{#each DOCUMENT_TYPE_FILTER_ORDER as filter (filter)}
-			{@const count = chipCount(filter)}
-			{@const isZero = count === 0}
-			{@const reasonId = `documents-filter-chip-reason-${filter}`}
-			{@const Icon = chipIcon(filter)}
-			<!-- `disabled` keeps a real browser from ever dispatching the click;
-			     the `isZero` guard in `onclick` below is the same rule enforced
-			     in JS, since `disabled` alone doesn't stop a synthetically
-			     dispatched click event (only real, hit-tested pointer input). -->
+	<div class="list-tools documents-toolbar">
+		<div class="search">
+			<Search size={16} aria-hidden="true" />
+			<input
+				id="documents-search-input"
+				class="input--bare"
+				type="search"
+				bind:this={searchInput}
+				bind:value={localSearchQuery}
+				oninput={handleSearchInput}
+				placeholder={$t('knowledge.searchPlaceholder')}
+				aria-label={$t('knowledge.searchDocuments')}
+				autocomplete="off"
+			/>
 			<button
 				type="button"
-				class="chip"
-				aria-pressed={typeFilter === filter}
-				disabled={isZero}
-				title={isZero ? $t(chipEmptyReasonKey(filter)) : undefined}
-				aria-describedby={isZero ? reasonId : undefined}
-				aria-label={$t('knowledge.documents.filter.optionA11y', {
-					label: $t(chipLabelKey(filter)),
-					count,
-				})}
-				data-testid="documents-filter-chip-{filter}"
-				onclick={() => !isZero && handleTypeFilterChipClick(filter)}
-			>
-				{#if Icon}
-					<Icon size={14} strokeWidth={2} aria-hidden="true" />
-				{/if}
-				<span class="chip-label">{$t(chipLabelKey(filter))}</span>{" "}<span class="count-badge count-badge--inline" aria-hidden="true">{formatCountBadge(count)}</span>
-			</button>
-			{#if isZero}
-				<span id={reasonId} class="sr-only">{$t(chipEmptyReasonKey(filter))}</span>
-			{/if}
-		{/each}
-	</div>
-	{#if showFileFamilyRow}
-		<div
-			class="documents-filter-chips documents-filter-chips-secondary"
-			role="group"
-			aria-label={$t('knowledge.documents.fileFamily.groupLabel')}
-			data-testid="documents-file-family-chips"
+				class="btn-icon-bare btn-sm search-clear"
+				aria-label={$t('knowledge.clearSearch')}
+				onclick={() => {
+					localSearchQuery = '';
+					handleSearchInput();
+					searchInput?.focus();
+				}}
+			><X size={14} aria-hidden="true" /></button>
+		</div>
+		<button
+			type="button"
+			class="btn-secondary"
+			bind:this={filterTrigger}
+			data-testid="documents-filter"
+			aria-haspopup="dialog"
+			aria-label={activeFilterCount ? `${$t('knowledge.filter')}, ${$t('knowledge.filterActive', { count: activeFilterCount })}` : $t('knowledge.filter')}
+			aria-expanded={filterOpen}
+			onclick={() => (filterOpen = !filterOpen)}
 		>
-			<span class="documents-filter-group-label">
-				{$t('knowledge.documents.fileFamily.groupLabel')}
-			</span>
-			<!-- Ruling 60 / redesign §6.2: "starting with All files 8" — the only
-			     chip at this tier with no family of its own; clearing the active
-			     family (clicking it again, or switching kind chips) lands here. -->
-			<button
-				type="button"
-				class="chip chip--sm"
-				aria-pressed={!fileFamilyFilter}
-				aria-label={$t('knowledge.documents.filter.optionA11y', {
-					label: $t('knowledge.documents.fileFamily.all'),
-					count: countsByKind?.uploaded ?? 0,
-				})}
-				data-testid="documents-file-family-chip-all"
-				onclick={() => onFileFamilyFilterChange?.(null)}
-			>
-				<span class="chip-label">{$t('knowledge.documents.fileFamily.all')}</span>{" "}<span class="count-badge count-badge--inline" aria-hidden="true">{formatCountBadge(countsByKind?.uploaded ?? 0)}</span>
-			</button>
-			{#each visibleFileFamilies as family (family)}
-				<button
-					type="button"
-					class="chip chip--sm"
-					aria-pressed={fileFamilyFilter === family}
-					aria-label={$t('knowledge.documents.filter.optionA11y', {
-						label: $t(fileFamilyLabelKey(family)),
-						count: countsByFileFamily?.[family] ?? 0,
-					})}
-					data-testid="documents-file-family-chip-{family}"
-					onclick={() => handleFileFamilyChipClick(family)}
-				>
-					<span class="chip-label">{$t(fileFamilyLabelKey(family))}</span>{" "}<span class="count-badge count-badge--inline" aria-hidden="true">{formatCountBadge(countsByFileFamily?.[family] ?? 0)}</span>
-				</button>
-			{/each}
-		</div>
-	{/if}
-	{#if showInitialEmptyState}
+			<ListFilter size={16} aria-hidden="true" />
+			{$t('knowledge.filter')}
+			{#if activeFilterCount > 0}
+				<span class="count-badge" aria-hidden="true">{formatCountBadge(activeFilterCount)}</span>
+			{/if}
+		</button>
 		{#if onUpload}
 			<button
 				type="button"
-				class="empty-state empty-state-upload-enabled"
-				onclick={handleEmptyStateClick}
-				disabled={isUploading}
+				class="btn-primary documents-upload"
 				aria-label={$t('knowledge.upload')}
+				title={$t('knowledge.uploadLimitTooltip', {
+					limit: formatByteSize($maxFileUploadSizeBytes, { trimWholeUnits: true }),
+				})}
+				disabled={isUploading}
+				onclick={handleUploadClick}
 			>
-				<div class="empty-icon">
-					<FileText size={48} strokeWidth={1} aria-hidden="true" />
-				</div>
-				<p class="empty-title">{$t('knowledge.noDocuments')}</p>
-				<p class="empty-hint">{$t('knowledge.uploadOrGenerateHint')}</p>
+				{#if isUploading}<Spinner size={16} />{:else}<Upload size={16} aria-hidden="true" />{/if}
+				<span class="documents-upload-label">{$t('knowledge.upload')}</span>
 			</button>
-		{:else}
-			<div class="empty-state">
-				<div class="empty-icon">
-					<FileText size={48} strokeWidth={1} aria-hidden="true" />
-				</div>
-				<p class="empty-title">{$t('knowledge.noDocuments')}</p>
-				<p class="empty-hint">{$t('knowledge.uploadOrGenerateHint')}</p>
+		{/if}
+	</div>
+	<Menu variant="popover" class="popover--md" open={filterOpen} trigger={filterTrigger} label={$t('knowledge.filter')} onClose={() => (filterOpen = false)} align="end">
+		<p class="popover-title">{$t('knowledge.filter')}</p>
+		<p class="menu-label">{$t('knowledge.filterKind')}</p>
+		<div class="filter-options">
+			{#each DOCUMENT_TYPE_FILTER_ORDER as kind (kind)}
+					{@const count = countsByKind?.[kind] ?? 0}
+					<label class="check">
+						<input type="checkbox" class="checkbox"
+							aria-label={$t('knowledge.documents.filter.optionA11y', { label: $t(kindLabelKey(kind)), count })}
+							checked={typeFilters.includes(kind)} onchange={() => toggleKind(kind)} data-testid="documents-filter-option-{kind}" />
+						<span class="grow">{$t(kindLabelKey(kind))}</span>
+						<span class="count-badge count-badge--inline" aria-hidden="true">{formatCountBadge(count)}</span>
+					</label>
+			{/each}
+		</div>
+		{#if typeFilters.includes('uploaded') && visibleFileFamilies.length > 0}
+			<p class="menu-label" id="documents-file-family-label">{$t('knowledge.documents.fileFamily.groupLabel')}</p>
+			<div class="filter-options" role="group" aria-labelledby="documents-file-family-label" data-testid="documents-file-family-options">
+				<label class="check">
+					<input type="radio" class="radio" name="documents-file-family" checked={!fileFamilyFilter} onchange={() => onFileFamilyFilterChange?.(null)} data-testid="documents-file-family-option-all" />
+					<span class="grow">{$t('knowledge.documents.fileFamily.all')}</span>
+					<span class="count-badge count-badge--inline">{formatCountBadge(countsByKind?.uploaded ?? 0)}</span>
+				</label>
+				{#each visibleFileFamilies as family (family)}
+					<label class="check">
+						<input type="radio" class="radio" name="documents-file-family" checked={fileFamilyFilter === family} onchange={() => onFileFamilyFilterChange?.(family)} data-testid="documents-file-family-option-{family}" />
+						<span class="grow">{$t(fileFamilyLabelKey(family))}</span>
+						<span class="count-badge count-badge--inline">{formatCountBadge(countsByFileFamily?.[family] ?? 0)}</span>
+					</label>
+				{/each}
 			</div>
 		{/if}
-	{:else}
-		<div class="filter-controls">
-			<div class="search-controls">
-				<input
-					id="documents-search-input"
-					type="search"
-					class="documents-search-input"
-					placeholder={$t('knowledge.searchPlaceholder')}
-					bind:value={localSearchQuery}
-					oninput={handleSearchInput}
-					aria-label={$t('knowledge.searchDocuments')}
-				/>
-				{#if loading}
-					<span class="search-spinner" aria-hidden="true">
-						<Spinner size={15} />
-					</span>
-				{/if}
-			</div>
+		<div class="menu-sep" aria-hidden="true"></div>
+		<label class="check">
+			<input type="checkbox" class="checkbox" checked={projectOnly} onchange={() => onProjectOnlyChange?.(!projectOnly)} />
+			<span>{$t('knowledge.projectOnly')}</span>
+		</label>
+		<p class="menu-label">{$t('knowledge.sortBy')}</p>
+		<div class="filter-options">
+			{#each sortKeys as key (key)}
+				{#each sortDirections[key] as direction (direction)}
+					<label class="check">
+						<input type="radio" class="radio" name="documents-sort" checked={activeSortKey === key && activeSortDirection === direction} onchange={() => setSort(key, direction)} />
+						<span>{$t(`knowledge.sort.${key}.${direction}`)}</span>
+					</label>
+				{/each}
+			{/each}
+		</div>
+		<div class="filter-actions flex justify-end gap-2">
+			{#if activeFilterCount > 0}
+				<button type="button" class="btn-ghost" onclick={onClearFilters}>{$t('knowledge.clearFilters')}</button>
+			{/if}
+			<button type="button" class="btn-primary" onclick={() => { filterOpen = false; filterTrigger?.focus(); }}>{$t('knowledge.filterDone')}</button>
+		</div>
+	</Menu>
 
-			<span class="filter-spacer"></span>
-
-			<div class="sort-controls">
-				<label class="sort-field">
-					<span class="sort-label">{$t('knowledge.sortByShort')}</span>
-					<select
-						class="sort-select"
-						aria-label={$t('knowledge.sortBy')}
-						value={activeSortKey}
-						onchange={handleSortSelectChange}
-					>
-						<option value="date">{$t('knowledge.date')}</option>
-						<option value="name">{$t('knowledge.name')}</option>
-						<option value="type">{$t('knowledge.type')}</option>
-						<option value="size">{$t('knowledge.size')}</option>
-					</select>
-				</label>
-				<button
-					type="button"
-					class="sort-direction"
-					data-testid="sort-direction"
-					aria-label={activeSortDirection === 'asc'
-						? $t('knowledge.sortAscending')
-						: $t('knowledge.sortDescending')}
-					title={$t('knowledge.sortDirection')}
-					onclick={() => toggleSort(activeSortKey)}
-				>
-					{#if activeSortDirection === 'asc'}
-						<ArrowUp size={13} strokeWidth={2.2} aria-hidden="true" />
-					{:else}
-						<ArrowDown size={13} strokeWidth={2.2} aria-hidden="true" />
-					{/if}
+	{#if activeFilterCount > 0}
+		<div class="flex flex-wrap gap-2">
+			{#each typeFilters as kind (kind)}
+				<button type="button" class="chip" aria-label={$t('knowledge.removeFilter', { filter: $t(kindLabelKey(kind)) })} onclick={() => toggleKind(kind)}>
+					<span class="chip-label">{$t(kindLabelKey(kind))}</span><X size={14} aria-hidden="true" />
 				</button>
-				<!-- List or grid (Task 22): two pressed-state buttons, one group. -->
-				{#if gridOffered}
-					<ListGridToggle view={documentsView} onChange={chooseView} testIdPrefix="documents-view" />
-				{/if}
-			</div>
-
-			<!-- Last in the row, beside Sort: the toolbar reads search · sort ·
-			     act, and the one thing that writes to the library sits where a
-			     primary action is looked for. Its tooltip carries the per-file
-			     size limit that the removed drop-hint row used to print. -->
-			{#if onUpload}
-				<button
-					type="button"
-					class="upload-btn"
-					aria-label={$t('knowledge.upload')}
-					title={$t('knowledge.uploadLimitTooltip', {
-						limit: formatByteSize($maxFileUploadSizeBytes, {
-							trimWholeUnits: true,
-						}),
-					})}
-					disabled={isUploading}
-					onclick={handleUploadClick}
-				>
-					{#if isUploading}
-						<Spinner size={16} />
-					{:else}
-						<Upload size={16} strokeWidth={2} aria-hidden="true" />
-					{/if}
-					<span class="upload-btn-label">{$t('knowledge.upload')}</span>
+			{/each}
+			{#if fileFamilyFilter}
+				<button type="button" class="chip" aria-label={$t('knowledge.removeFilter', { filter: $t(fileFamilyLabelKey(fileFamilyFilter)) })} onclick={() => onFileFamilyFilterChange?.(null)}>
+					<span class="chip-label">{$t(fileFamilyLabelKey(fileFamilyFilter))}</span><X size={14} aria-hidden="true" />
+				</button>
+			{/if}
+			{#if projectOnly}
+				<button type="button" class="chip" aria-label={$t('knowledge.removeFilter', { filter: $t('knowledge.projectOnly') })} onclick={() => onProjectOnlyChange?.(false)}>
+					<span class="chip-label">{$t('knowledge.inAProject')}</span><X size={14} aria-hidden="true" />
+				</button>
+			{/if}
+			{#if activeSortKey !== 'date' || activeSortDirection !== 'desc'}
+				{@const sortLabel = $t(`knowledge.sort.${activeSortKey}.${activeSortDirection}`)}
+				<button type="button" class="chip" aria-label={$t('knowledge.removeFilter', { filter: sortLabel })} onclick={() => setSort('date', 'desc')}>
+					<span class="chip-label">{sortLabel}</span><X size={14} aria-hidden="true" />
 				</button>
 			{/if}
 		</div>
-
-				{#if sortedDocuments.length === 0}
-			<div class="empty-state">
-			<p class="empty-title">
-				{localSearchQuery.trim().length > 0 || typeFilter !== 'all'
+	{/if}
+	{#if gridOffered}
+		<div class="flex justify-end"><ListGridToggle view={documentsView} onChange={chooseView} testIdPrefix="documents-view" /></div>
+	{/if}
+	{#if displayDocuments.length === 0}
+		<div class="empty empty--compact" data-kit>
+			<span class="empty-icon"><FileText size={20} aria-hidden="true" /></span>
+			<p class="empty-title">{showInitialEmptyState
+				? $t('knowledge.noDocuments')
+				: hasResultFilters
 					? $t('knowledge.noDocumentsMatch')
-					: $t('knowledge.noDocumentsAvailable')}
-				</p>
-			</div>
-		{:else if displayDocuments.length === 0}
-			<div class="empty-state">
-			<p class="empty-title">
-				{$t('knowledge.noDocumentsAvailable')}
-				</p>
-			</div>
-		{:else if shownView === 'grid'}
+					: $t('knowledge.noDocumentsAvailable')}</p>
+			{#if showInitialEmptyState}
+				<p class="empty-text">{$t('knowledge.uploadOrGenerateHint')}</p>
+			{:else if hasResultFilters}
+				<p class="empty-text">{$t('knowledge.noDocumentsMatchHint')}</p>
+			{/if}
+		</div>
+	{:else}
+		{#if shownView === 'grid'}
 			<div class="documents-grid-wrap">
 				<ItemGrid
 					tiles={gridTiles}
@@ -1991,7 +1862,7 @@ async function handleBulkDelete(): Promise<boolean> {
 						</tr>
 					</thead>
 					<tbody>
-						{#each paginatedDocuments as document (document.id)}
+						{#each paginatedDocuments as document, index (document.id)}
 							{@const Icon = getFileIcon(document.mimeType, document.name)}
 							{@const ArtifactIcon = document.kind
 								? ARTIFACT_KIND_ICONS[document.kind]
@@ -2011,6 +1882,7 @@ async function handleBulkDelete(): Promise<boolean> {
 							<tr
 								class="document-row document-list-item"
 								class:selected={selectedIds.has(document.id)}
+								in:rowReveal={{ duration: index >= paginationLimit && currentPage > startPage ? MOTION_DURATION.standard : 0, easing: MOTION_EASE.out }}
 								class:is-extracting={extracting}
 								onclick={(e) => handleRowClick(e, document)}
 								onpointerenter={() => handleDocumentPreviewIntent(document)}
@@ -2275,47 +2147,22 @@ async function handleBulkDelete(): Promise<boolean> {
 				</div>
 			{/if}
 
-			{#if displayDocumentCount > paginationLimit}
-				<nav class="pagination" aria-label={$t('knowledge.paginationLabel')}>
-					<div class="pagination-info">
-						<span class="pagination-range">{$t('knowledge.showing', { from: showingFrom, to: showingTo, total: displayDocumentCount })}</span>
-						<label class="page-size-control">
-							<span class="page-size-label">{$t('knowledge.itemsPerPage')}</span>
-							<select
-								class="page-size-select"
-								aria-label={$t('knowledge.itemsPerPage')}
-								value={paginationLimit}
-								onchange={(e) => onPaginationLimitChange?.(parseInt((e.currentTarget as HTMLSelectElement).value))}
-							>
-								<option value={20}>20</option>
-								<option value={50}>50</option>
-								<option value={100}>100</option>
-							</select>
-						</label>
-					</div>
-					<div class="pagination-controls">
-						<button
-							type="button"
-							class="pagination-btn"
-							aria-label={$t('knowledge.previousPage')}
-							disabled={currentPage <= 1}
-							onclick={() => onPageChange?.(currentPage - 1)}
-						>
-						<ChevronLeft size={16} strokeWidth={2} aria-hidden="true" />
-						</button>
-						<span class="page-info">{$t('knowledge.pageInfo', { current: currentPage, total: totalPages })}</span>
-						<button
-							type="button"
-							class="pagination-btn"
-							aria-label={$t('knowledge.nextPage')}
-							disabled={currentPage >= totalPages}
-							onclick={() => onPageChange?.(currentPage + 1)}
-						>
-						<ChevronRight size={16} strokeWidth={2} aria-hidden="true" />
-						</button>
-					</div>
-				</nav>
-			{/if}
+		{/if}
+		{#if startPage > 1 || currentPage < totalPages}
+			<div class="list-more">
+				{#if startPage > 1}
+					<button type="button" class="btn-ghost btn-sm" disabled={loading} onclick={() => onPageChange?.(startPage - 1)}>
+						{$t('knowledge.earlierResults')}
+					</button>
+				{/if}
+				{#if currentPage < totalPages}
+				<button type="button" class="btn-ghost btn-sm" disabled={loading} onclick={() => onPageChange?.(currentPage + 1)}>
+					{#if loading}<Spinner size={16} />{/if}
+					{$t('knowledge.showMore')}
+					<span class="list-more-count">{$t('knowledge.showMoreRemaining', { count: new Intl.NumberFormat($uiLanguage).format(displayDocumentCount - currentPage * paginationLimit) })}</span>
+				</button>
+				{/if}
+			</div>
 		{/if}
 	{/if}
 </div>
@@ -2336,7 +2183,7 @@ async function handleBulkDelete(): Promise<boolean> {
 	}
 
 	.documents-list-wrapper {
-		/* Every card on this tab — filter bar, table, bulk bar, pager, drop
+		/* Every card on this tab — table, bulk bar, drop
 		   overlay — is drawn at one radius rather than at four hand-typed
 		   values that drifted apart (1rem, 1.2rem, --radius-md). */
 		--knowledge-card-radius: 1rem;
@@ -2398,127 +2245,40 @@ async function handleBulkDelete(): Promise<boolean> {
 		margin: 0;
 	}
 
-	.drop-error {
-		display: flex;
-		align-items: center;
-		padding: var(--space-sm) var(--space-md);
-		border-radius: var(--radius-md);
-		border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent);
-		background: color-mix(in srgb, var(--danger) 8%, var(--surface-elevated));
-		color: var(--danger);
-		font-size: 0.8125rem;
-		line-height: 1.4;
-	}
-
 	.documents-list {
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-md);
 	}
 
-	.empty-state {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		justify-content: center;
-		padding: var(--space-2xl) var(--space-lg);
-		text-align: center;
-		border-radius: 1.2rem;
-		border: 1px dashed var(--border-default);
-		background: var(--surface-elevated);
+	.documents-toolbar {
+		flex-wrap: nowrap;
 	}
 
-	.empty-state-upload-enabled {
-		width: 100%;
-		cursor: pointer;
-		transition:
-			border-color var(--duration-standard) var(--ease-out),
-			background var(--duration-standard) var(--ease-out);
+	.documents-upload {
+		min-width: var(--control-h);
 	}
 
-	.empty-state-upload-enabled:hover:not(:disabled) {
-		border-color: var(--accent);
-		background: color-mix(in srgb, var(--surface-elevated) 92%, var(--accent) 8%);
+	.filter-actions {
+		margin-top: var(--space-sm);
 	}
 
-	.empty-state-upload-enabled:focus-visible {
-		outline: 2px solid var(--focus-ring);
-		outline-offset: 2px;
+	.documents-toolbar > :global(.search) {
+		flex-basis: 140px;
 	}
 
-	.empty-state-upload-enabled:disabled {
-		cursor: not-allowed;
-		opacity: 0.72;
+	@container knowledge-documents (max-width: 39.99rem) {
+		.documents-upload-label {
+			display: none;
+		}
 	}
 
-	.empty-icon {
-		color: var(--icon-muted);
-		opacity: 0.5;
-		margin-bottom: var(--space-md);
-	}
-
-	.empty-title {
-		font-size: 1rem;
-		font-weight: 500;
-		color: var(--text-primary);
-		margin: 0 0 var(--space-xs) 0;
-	}
-
-	.empty-hint {
-		font-size: 0.875rem;
-		color: var(--text-muted);
-		margin: 0;
-	}
-
-	/* search · spacer · sort · upload. The spacer, not `space-between`: with
-	   three groups on the row, space-between stranded Upload in the middle. */
-	.filter-controls {
-		display: flex;
-		gap: var(--space-sm);
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: flex-start;
-		padding: var(--space-md) var(--space-lg);
-		border: 1px solid var(--border-default);
-		border-radius: var(--knowledge-card-radius);
-		background: var(--surface-elevated);
-	}
-
-	.filter-spacer {
-		flex: 1 1 auto;
-	}
-
-	.search-controls {
-		display: flex;
-		flex: 1 1 18rem;
-		max-width: 30rem;
-		min-width: 14rem;
-		position: relative;
-		align-items: center;
-	}
-
-	.documents-search-input {
-		width: 100%;
-		padding: 0.58rem 0.74rem;
-		border: 1px solid var(--border-default);
-		border-radius: 0.7rem;
-		background: var(--surface-page);
-		color: var(--text-primary);
-		font-size: 0.85rem;
-	}
-
-	.search-spinner {
-		position: absolute;
-		right: 0.55rem;
-		display: inline-flex;
-		align-items: center;
-		color: var(--icon-muted);
-		pointer-events: none;
-	}
-
-	.documents-search-input:focus-visible {
-		outline: 2px solid var(--focus-ring);
-		outline-offset: 2px;
+	@media (max-width: 639px) {
+		.filter-options {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			column-gap: var(--space-sm);
+		}
 	}
 
 	.hidden-input {
@@ -2531,58 +2291,6 @@ async function handleBulkDelete(): Promise<boolean> {
 		clip: rect(0, 0, 0, 0);
 		white-space: nowrap;
 		border: 0;
-	}
-
-	.upload-btn {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		gap: 0.4rem;
-		min-height: 40px;
-		padding: 0 0.85rem;
-		border: 1px solid color-mix(in srgb, var(--accent) 38%, transparent);
-		border-radius: var(--radius-md);
-		background: color-mix(in srgb, var(--accent) 12%, transparent);
-		color: var(--accent);
-		font-family: var(--font-sans);
-		font-size: var(--text-sm);
-		font-weight: 500;
-		letter-spacing: 0.025em;
-		white-space: nowrap;
-		cursor: pointer;
-		transition:
-			background-color var(--duration-standard) var(--ease-out),
-			border-color var(--duration-standard) var(--ease-out),
-			color var(--duration-standard) var(--ease-out);
-		flex-shrink: 0;
-	}
-
-	@media (max-width: 900px) {
-		.search-controls {
-			flex-basis: 100%;
-			max-width: 100%;
-		}
-	}
-
-	.upload-btn:hover:not(:disabled) {
-		background: color-mix(in srgb, var(--accent) 18%, transparent);
-		border-color: color-mix(in srgb, var(--accent) 55%, transparent);
-	}
-
-	.upload-btn:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
-	}
-
-	.upload-btn:disabled {
-		opacity: 0.6;
-		cursor: not-allowed;
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.upload-btn {
-			transition: none !important;
-		}
 	}
 
 	/* `clip`, not `hidden`: both crop the header's and the last row's corners
@@ -2729,69 +2437,9 @@ async function handleBulkDelete(): Promise<boolean> {
 		}
 	}
 
-	/* Sort control and its direction, on every width — the board puts them
-	   beside the search box rather than hiding them behind a breakpoint. */
-	.sort-controls {
-		display: flex;
-		align-items: center;
-		gap: var(--space-xs);
-	}
-
-	.sort-field {
-		display: flex;
-		align-items: center;
-		gap: var(--space-xs);
-	}
-
-	.sort-label {
-		font-size: 0.72rem;
-		color: var(--text-muted);
-		white-space: nowrap;
-	}
-
-	.sort-select {
-		height: 2rem;
-		padding: 0 0.5rem;
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-md);
-		background: var(--surface-page);
-		color: var(--text-primary);
-		font-family: var(--font-sans);
-		font-size: 0.76rem;
-	}
-
-	.sort-select:focus {
-		outline: none;
-		border-color: var(--accent);
-	}
-
-	.sort-direction {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 2rem;
-		height: 2rem;
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-md);
-		background: transparent;
-		color: var(--text-secondary);
-		cursor: pointer;
-		transition:
-			border-color var(--duration-standard) var(--ease-out),
-			color var(--duration-standard) var(--ease-out),
-			background-color var(--duration-standard) var(--ease-out);
-	}
-
 	/* The gallery stands where the table does, with its room above and below. */
 	.documents-grid-wrap {
 		padding: var(--space-md) 0;
-	}
-
-	.sort-direction:hover,
-	.sort-direction:focus-visible {
-		border-color: var(--accent);
-		color: var(--accent);
-		background: color-mix(in srgb, var(--accent) 6%, transparent 94%);
 	}
 
 	/* An empty cell wears the same box as the badge it stands in for, with a
@@ -2917,12 +2565,6 @@ async function handleBulkDelete(): Promise<boolean> {
 	.action-btn-disabled {
 		opacity: 0.4;
 		cursor: default;
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.sort-direction {
-			transition: none !important;
-		}
 	}
 
 	.documents-table td {
@@ -3228,50 +2870,7 @@ async function handleBulkDelete(): Promise<boolean> {
 		border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
 	}
 
-	/* The chip row and its summary line (Feature 2, ADR-0066). Wraps onto a
-	   second line rather than scrolling horizontally at narrow widths — the
-	   table itself keeps its own horizontal scroll, unchanged. */
-	.documents-summary-line {
-		margin: 0;
-		font-size: var(--text-xs);
-		color: var(--text-muted);
-	}
 
-	.documents-filter-chips {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-xs);
-	}
-
-	/* The file family row (ruling 60): a visually subordinate second tier,
-	   live only under the Files chip. Same wrap-not-scroll rule as the row
-	   above it, so it never overflows at narrow widths either. Redesign §7.2
-	   #32: "the file-type row grows from the Files chip" — a plain CSS
-	   keyframe reveal on mount, so `app.css`'s existing global
-	   prefers-reduced-motion override (which already collapses every
-	   animation to 0.01ms) is the row's whole §7.3 reduced path, with no
-	   extra JS branching to test. */
-	.documents-filter-chips-secondary {
-		align-items: center;
-		animation: documents-file-family-reveal var(--duration-emphasis) var(--ease-emphasis);
-	}
-
-	@keyframes documents-file-family-reveal {
-		from {
-			opacity: 0;
-			transform: translateY(-4px);
-		}
-		to {
-			opacity: 1;
-			transform: translateY(0);
-		}
-	}
-
-	.documents-filter-group-label {
-		font-size: var(--text-xs);
-		color: var(--text-muted);
-		margin-right: var(--space-xs);
-	}
 
 
 	.documents-table td.col-size,
@@ -3538,95 +3137,6 @@ async function handleBulkDelete(): Promise<boolean> {
 		font-style: italic;
 	}
 
-	.pagination {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		padding: var(--space-md) var(--space-lg);
-		border-radius: var(--knowledge-card-radius);
-		border: 1px solid var(--border-default);
-		background: var(--surface-elevated);
-		flex-wrap: wrap;
-		gap: var(--space-md);
-	}
-
-	.pagination-info {
-		display: flex;
-		align-items: center;
-		gap: var(--space-md);
-		font-size: 0.8125rem;
-		color: var(--text-secondary);
-	}
-
-	.page-size-control {
-		display: inline-flex;
-		align-items: center;
-		gap: var(--space-sm);
-	}
-
-	.page-size-label {
-		font-size: 0.75rem;
-		color: var(--text-muted);
-	}
-
-	.page-size-select {
-		min-height: 40px;
-		padding: 0.25rem 0.5rem;
-		border-radius: var(--radius-md);
-		border: 1px solid var(--border-default);
-		background: var(--surface-page);
-		font-size: 0.8125rem;
-		color: var(--text-primary);
-		cursor: pointer;
-	}
-
-	.pagination-controls {
-		display: flex;
-		align-items: center;
-		gap: var(--space-md);
-	}
-
-	.page-info {
-		font-size: 0.8125rem;
-		color: var(--text-secondary);
-	}
-
-	.pagination-btn {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		width: 40px;
-		height: 40px;
-		padding: 0;
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-md);
-		background: var(--surface-page);
-		color: var(--icon-muted);
-		cursor: pointer;
-		transition: all var(--duration-standard) var(--ease-out);
-	}
-
-	.pagination-btn:hover:not(:disabled) {
-		background: color-mix(in srgb, var(--accent) 8%, var(--surface-page) 92%);
-		color: var(--accent);
-		border-color: color-mix(in srgb, var(--accent) 55%, transparent);
-	}
-
-	.pagination-btn:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
-	}
-
-	.pagination-btn:disabled {
-		opacity: 0.4;
-		cursor: not-allowed;
-	}
-
-	.loading {
-		opacity: 0.6;
-		pointer-events: none;
-	}
-
 	/* Checkbox styles */
 	.col-checkbox {
 		width: 44px;
@@ -3748,7 +3258,6 @@ async function handleBulkDelete(): Promise<boolean> {
 
 	@media (prefers-reduced-motion: reduce) {
 		.bulk-btn,
-		.pagination-btn,
 		.action-btn,
 		.document-row {
 			transition: none !important;
@@ -3763,85 +3272,6 @@ async function handleBulkDelete(): Promise<boolean> {
 			max-width: 100%;
 			overflow-x: clip;
 		}
-
-		.filter-controls {
-			flex-wrap: wrap;
-			align-items: stretch;
-			padding: var(--space-sm);
-			border-radius: var(--radius-md);
-		}
-
-		.search-controls {
-			flex: 1 1 auto;
-			min-width: 0;
-			max-width: none;
-		}
-
-		/* Icon-only on a phone: the label costs the search box the width it
-		   needs, and the button keeps its aria-label and its tooltip. It also
-		   moves back up beside the search box — `.sort-controls` claims a full
-		   row here, so an Upload left after it in source order would be
-		   stranded alone on a third line. */
-		.upload-btn {
-			order: 1;
-			min-width: 44px;
-			min-height: 44px;
-			padding: 0;
-		}
-
-		.upload-btn-label {
-			display: none;
-		}
-
-		/* Nothing to push against once the row wraps. */
-		.filter-spacer {
-			display: none;
-		}
-
-		/* Touch targets: the sort control and its direction both reach 44px. */
-		.sort-controls {
-			order: 2;
-			display: grid;
-			grid-template-columns: minmax(0, 1fr) 44px auto;
-			flex: 1 0 100%;
-			gap: var(--space-xs);
-			min-width: 0;
-		}
-
-		.sort-field {
-			display: grid;
-			grid-template-columns: auto minmax(0, 1fr);
-			align-items: center;
-			min-width: 0;
-			min-height: 44px;
-			gap: var(--space-xs);
-			padding-left: 0.7rem;
-			border: 1px solid var(--border-default);
-			border-radius: var(--radius-md);
-			background: var(--surface-page);
-		}
-
-		.sort-label {
-			font-size: 0.72rem;
-			font-weight: 600;
-		}
-
-		.sort-select {
-			min-width: 0;
-			min-height: 44px;
-			height: 42px;
-			padding: 0 0.65rem;
-			border: 0;
-			border-radius: var(--radius-md);
-			font-size: 0.82rem;
-		}
-
-		.sort-direction {
-			width: 44px;
-			min-height: 44px;
-			padding: 0;
-		}
-
 
 		.table-container {
 			max-height: none;
@@ -4059,19 +3489,12 @@ async function handleBulkDelete(): Promise<boolean> {
 		/* The action buttons are the same control family here as in the table:
 		   same square, same gap. Only their container changes. */
 
-		.page-size-select,
-		.pagination-btn,
 		.bulk-btn {
 			min-height: 44px;
-		}
-
-		.pagination-btn,
-		.bulk-btn {
 			min-width: 44px;
 		}
 
-		.bulk-action-bar,
-		.pagination {
+		.bulk-action-bar {
 			border-radius: var(--radius-md);
 			padding: var(--space-sm);
 		}
@@ -4081,65 +3504,5 @@ async function handleBulkDelete(): Promise<boolean> {
 			justify-content: space-between;
 		}
 
-		.pagination {
-			display: grid;
-			grid-template-columns: 1fr;
-			gap: 0.7rem;
-			align-items: stretch;
-		}
-
-		.pagination-info {
-			display: grid;
-			grid-template-columns: 1fr;
-			width: 100%;
-			gap: 0.55rem;
-			align-items: stretch;
-		}
-
-		.pagination-range {
-			min-width: 0;
-			overflow-wrap: anywhere;
-		}
-
-		.page-size-control {
-			display: flex;
-			justify-content: space-between;
-			width: 100%;
-			min-height: 44px;
-			gap: var(--space-sm);
-			padding: 0.28rem 0.32rem 0.28rem 0.72rem;
-			border: 1px solid var(--border-subtle);
-			border-radius: var(--radius-md);
-			background: var(--surface-page);
-			white-space: nowrap;
-		}
-
-		.page-size-label {
-			position: static;
-			width: auto;
-			height: auto;
-			margin: 0;
-			overflow: visible;
-			clip: auto;
-			border: 0;
-		}
-
-		.pagination-controls {
-			display: grid;
-			grid-template-columns: 44px minmax(0, 1fr) 44px;
-			width: 100%;
-			gap: var(--space-xs);
-			align-items: center;
-			padding: 0.32rem;
-			border: 1px solid var(--border-subtle);
-			border-radius: var(--radius-md);
-			background: var(--surface-page);
-		}
-
-		.page-info {
-			min-width: 0;
-			overflow-wrap: anywhere;
-			text-align: center;
-		}
 	}
 </style>

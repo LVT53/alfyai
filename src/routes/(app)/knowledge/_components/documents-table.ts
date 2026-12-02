@@ -219,22 +219,9 @@ export type DocumentKind =
 	| "uploaded"
 	| ArtifactKind;
 
-/**
- * The chip-filter vocabulary (orchestrator amendment to ruling 46,
- * 2026-09-25): "all" plus every bucket `KnowledgeDocumentKindFilter` names
- * server-side. There is no "file" chip — a produced file groups under
- * "uploaded" with its own format pill.
- */
-export type DocumentTypeFilter = "all" | KnowledgeDocumentKindFilter;
+/** The kinds accepted by both single-kind and multi-kind library links. */
+export type DocumentTypeFilter = KnowledgeDocumentKindFilter;
 
-/**
- * Every `?type=` value the Knowledge page accepts — the ONE list, read by the
- * page's server load and by the page itself. Two hand-kept copies drifted
- * (the page's lacked "image", so `?type=image` silently fell back to All).
- * Slides stays accepted though its chip is shelved (ruling 69, see below).
- * Video's chip sits between Images and Files, and its kept links narrow to the
- * Video rows rather than widening to All.
- */
 const KNOWLEDGE_KIND_FILTERS: ReadonlySet<string> =
 	new Set<KnowledgeDocumentKindFilter>([
 		"document",
@@ -246,14 +233,13 @@ const KNOWLEDGE_KIND_FILTERS: ReadonlySet<string> =
 		"uploaded",
 	]);
 
-/** A `?type=` value as a kind filter; anything unrecognised is ignored
- *  (`null`), same rule as sort/dir. */
-export function parseKnowledgeKindFilter(
-	value: string | null,
-): KnowledgeDocumentKindFilter | null {
-	return value && KNOWLEDGE_KIND_FILTERS.has(value)
-		? (value as KnowledgeDocumentKindFilter)
-		: null;
+/** Older links have one `type` value. New links can repeat that parameter. */
+export function parseKnowledgeKindFilters(
+	params: URLSearchParams,
+): DocumentTypeFilter[] {
+	return [...new Set(params.getAll("type"))].filter(
+		(value): value is DocumentTypeFilter => KNOWLEDGE_KIND_FILTERS.has(value),
+	);
 }
 
 const FILE_FAMILY_FILTERS: ReadonlySet<string> = new Set<FileFamily>(
@@ -266,16 +252,8 @@ export function parseFileFamilyFilter(value: string | null): FileFamily | null {
 	return value && FILE_FAMILY_FILTERS.has(value) ? (value as FileFamily) : null;
 }
 
-/** Chip order, the mockup's left-to-right reading order less Slides:
- *  All · Documents · Canvas · Apps · Images · Videos · Files.
- *
- *  Ruling 69: Slides is shelved, so production shows no filter for a kind it
- *  cannot make. Only the chip row hides: `DocumentTypeFilter`, the server's
- *  kind filter and the summary line still know "slides", so bringing it back is
- *  one entry here, in the mockup's reading order, in the commit that ships
- *  Slides. */
+/** Slides is accepted in existing links while creation is shelved (ruling 69). */
 export const DOCUMENT_TYPE_FILTER_ORDER: readonly DocumentTypeFilter[] = [
-	"all",
 	"document",
 	"canvas",
 	"app",

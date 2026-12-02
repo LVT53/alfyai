@@ -846,7 +846,7 @@ test.describe("everyday redesign screens", () => {
 			await setTheme(page, theme);
 
 			await expect(
-				page.getByRole("heading", { name: "Documents" }),
+				page.getByRole("searchbox", { name: "Search documents" }),
 			).toBeVisible();
 
 			const table = page.locator("table.documents-table");

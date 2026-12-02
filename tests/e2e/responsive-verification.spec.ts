@@ -78,7 +78,7 @@ test.describe("Responsive Design Verification - Task 12", () => {
 						),
 				).toBeVisible();
 				await expect(
-					page.getByRole("heading", { name: "Documents" }),
+					page.getByRole("searchbox", { name: "Search documents" }),
 				).toBeVisible();
 				await expect(page.getByText(/Memory Overview/i)).toHaveCount(0);
 				await expect(page.getByText(/Focus Continuity/i)).toHaveCount(0);

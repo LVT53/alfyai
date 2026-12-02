@@ -170,6 +170,42 @@ describe("knowledge service getKnowledgeLibraryPage", () => {
 		expect(result.sort).toEqual({ key: "size", direction: "desc" });
 	});
 
+	it("caps a forged cumulative URL and resolves extraction in bounded batches", async () => {
+		const documents = Array.from({ length: 200 }, (_, index) => ({
+			id: `source-${index}`,
+			displayArtifactId: `source-${index}`,
+			type: "source_document",
+		}));
+		mockListLogicalDocumentsPage
+			.mockResolvedValueOnce({ documents: [], totalItems: 400 })
+			.mockResolvedValueOnce({ documents, totalItems: 400 });
+
+		const result = await getKnowledgeLibraryPage("user-1", {
+			page: 1e30,
+			pageSize: 100,
+			startPage: 1,
+		});
+		expect(mockListLogicalDocumentsPage).toHaveBeenNthCalledWith(
+			1,
+			"user-1",
+			expect.objectContaining({ limit: 200 }),
+		);
+		expect(mockListLogicalDocumentsPage).toHaveBeenNthCalledWith(
+			2,
+			"user-1",
+			expect.objectContaining({ offset: 200, limit: 200 }),
+		);
+		expect(result.startPage).toBe(1);
+		expect(result.windowStartPage).toBe(3);
+		expect(result.pagination.page).toBe(4);
+		expect(result.documents).toHaveLength(200);
+		expect(
+			mockGetExtractionJobsForArtifacts.mock.calls.map(
+				([request]) => request.artifactIds.length,
+			),
+		).toEqual([50, 50, 50, 50]);
+	});
+
 	it("resolves the page's extraction verdicts in one batched read", async () => {
 		mockGetExtractionJobsForArtifacts.mockResolvedValue([
 			{
