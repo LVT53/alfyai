@@ -33,10 +33,10 @@ describe("the feature guide's content", () => {
 		]);
 	});
 
-	it("has thirty-six entries with unique ids, 9/7/6/4/5/5 per section", () => {
-		expect(new Set(GUIDE_ENTRIES.map((e) => e.id)).size).toBe(36);
+	it("has thirty-eight entries with unique ids, 10/7/6/4/5/6 per section", () => {
+		expect(new Set(GUIDE_ENTRIES.map((e) => e.id)).size).toBe(38);
 		expect(GUIDE_SECTION_IDS.map((s) => guideEntriesFor(s).length)).toEqual([
-			9, 7, 6, 4, 5, 5,
+			10, 7, 6, 4, 5, 6,
 		]);
 	});
 
@@ -82,11 +82,11 @@ describe("the feature guide's content", () => {
 	// shows only that card's first two rows, so the entry lights nothing.
 	it("lists Send with Enter in Your account, after Language and look, with Show me on its Settings row", () => {
 		const account = guideEntriesFor("account");
-		expect(account.map((e) => e.id).slice(0, 2)).toEqual([
+		expect(account.map((e) => e.id).slice(1, 3)).toEqual([
 			"languageAndLook",
 			"sendWithEnter",
 		]);
-		expect(account[1]).toEqual({
+		expect(account[2]).toEqual({
 			id: "sendWithEnter",
 			section: "account",
 			drawingSpot: null,
@@ -294,6 +294,7 @@ describe("the feature guide's content", () => {
 				(e) => e.id,
 			),
 		).toEqual([
+			"roomUsed",
 			"asksFirst",
 			"listenToAReply",
 			"videos",

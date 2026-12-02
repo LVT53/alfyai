@@ -33,7 +33,7 @@ let { lit = null }: { lit?: string | null } = $props();
 		</div>
 		<div class="connections"><DrawnConnections composer /></div>
 		<div class="composer">
-			<DrawnComposer {lit} menuOpen attachSpot="attach" />
+			<DrawnComposer {lit} menuOpen attachSpot="attach" roomSpot="room" />
 		</div>
 	</div>
 </DrawingFrame>

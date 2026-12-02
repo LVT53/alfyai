@@ -79,12 +79,31 @@ export async function recordCompletedTurnContextUsage(params: {
 	});
 	if (!usage) return params.contextStatus;
 
+	let roomParts:
+		| Pick<ConversationContextStatus, "parts" | "summedMessageCount">
+		| undefined;
 	try {
+		const parts = params.contextStatus?.parts;
+		if (parts?.length) {
+			const {
+				getLatestValidContextCompressionSnapshot,
+				serializeContextCompressionSnapshot,
+			} = await import("$lib/server/services/context-compression");
+			const snapshot = await getLatestValidContextCompressionSnapshot(params);
+			roomParts = {
+				parts,
+				summedMessageCount: snapshot
+					? (serializeContextCompressionSnapshot(snapshot).sourceMessageCount ??
+						0)
+					: 0,
+			};
+		}
 		const updated = await recordConversationPromptUsage({
 			userId: params.userId,
 			conversationId: params.conversationId,
 			promptTokens: usage.promptTokens,
 			promptTokensSource: usage.promptTokensSource,
+			...(roomParts ? { roomParts } : {}),
 		});
 		if (updated) return updated;
 	} catch (error) {
@@ -101,6 +120,7 @@ export async function recordCompletedTurnContextUsage(params: {
 	return params.contextStatus
 		? {
 				...params.contextStatus,
+				...roomParts,
 				promptTokens: usage.promptTokens,
 				promptTokensSource: usage.promptTokensSource,
 			}

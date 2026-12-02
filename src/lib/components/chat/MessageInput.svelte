@@ -213,10 +213,7 @@ import type {
 	AtlasAvailability,
 	AtlasProfile,
 } from "$lib/server/services/atlas/public-types";
-import type {
-	ContextDebugState,
-	ConversationContextStatus,
-} from "$lib/server/services/knowledge/context-types";
+import type { ConversationContextStatus } from "$lib/server/services/knowledge/context-types";
 import type {
 	ArtifactSummary,
 	KnowledgeDocumentItem,
@@ -294,7 +291,6 @@ let {
 	prepareMemoryNote = null,
 	contextStatus = null,
 	attachedArtifacts = [],
-	contextDebug = null,
 	draftText = "",
 	draftAttachments = [],
 	draftLinkedSources = [],
@@ -331,7 +327,11 @@ let {
 	onUploadReady = undefined,
 	onUploadFiles = undefined,
 	totalCostUsd = 0,
-	lastTurnCostUsd = 0,
+	lastTurnCostUsd = null,
+	localReply = false,
+	summedMessageCount = 0,
+	roomSummary = null,
+	onCarryOver = undefined,
 	totalTokens = 0,
 	personalityProfiles = [],
 	selectedPersonalityId = null,
@@ -387,7 +387,6 @@ let {
 	prepareMemoryNote?: (() => Promise<string | null>) | null;
 	contextStatus?: ConversationContextStatus | null;
 	attachedArtifacts?: ArtifactSummary[];
-	contextDebug?: ContextDebugState | null;
 	draftText?: string;
 	draftAttachments?: PendingAttachment[];
 	draftLinkedSources?: LinkedContextSource[];
@@ -514,7 +513,11 @@ let {
 		  }) => void)
 		| undefined;
 	totalCostUsd?: number | null;
-	lastTurnCostUsd?: number;
+	lastTurnCostUsd?: number | null;
+	localReply?: boolean;
+	summedMessageCount?: number;
+	roomSummary?: string | null;
+	onCarryOver?: () => Promise<void>;
 	totalTokens?: number | null;
 	personalityProfiles?: Array<{
 		id: string;
@@ -1624,6 +1627,7 @@ let accountsLabel = $derived(
 // full outline is a control that looks live and answers nothing.
 let hasContextToShow = $derived(
 	contextStatus !== null ||
+		conversationId !== null ||
 		composerArtifacts.length > 0 ||
 		(totalTokens ?? 0) > 0 ||
 		(totalCostUsd ?? 0) > 0,
@@ -5024,11 +5028,12 @@ async function emitDraftChange(
 				{#if hasContextToShow}
 					<ContextUsageRing
 						{contextStatus}
-						attachedArtifacts={composerArtifacts}
-						{contextDebug}
 						{totalCostUsd}
 						{lastTurnCostUsd}
-						{totalTokens}
+						{localReply}
+						{summedMessageCount}
+						summary={roomSummary}
+						onStartNewChat={onCarryOver}
 					/>
 				{/if}
 			{/snippet}

@@ -1114,6 +1114,13 @@
 			"when": 1777140000146,
 			"tag": "1777140000146_memory_label_relabels",
 			"breakpoints": true
+		},
+		{
+			"idx": 159,
+			"version": "6",
+			"when": 1777140000147,
+			"tag": "1777140000147_conversation_room_parts",
+			"breakpoints": true
 		}
 	]
 }

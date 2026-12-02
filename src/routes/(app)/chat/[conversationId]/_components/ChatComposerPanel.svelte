@@ -13,10 +13,7 @@ import type {
 	AtlasAvailability,
 	AtlasProfile,
 } from "$lib/server/services/atlas/public-types";
-import type {
-	ContextDebugState,
-	ConversationContextStatus,
-} from "$lib/server/services/knowledge/context-types";
+import type { ConversationContextStatus } from "$lib/server/services/knowledge/context-types";
 import type {
 	ArtifactSummary,
 	PendingAttachment,
@@ -62,7 +59,6 @@ let {
 	conversationId,
 	contextStatus,
 	attachedArtifacts,
-	contextDebug,
 	draftText,
 	draftAttachments,
 	draftLinkedSources = [],
@@ -76,7 +72,11 @@ let {
 	onUploadReady,
 	onUploadFiles,
 	totalCostUsd,
-	lastTurnCostUsd = 0,
+	lastTurnCostUsd = null,
+	localReply = false,
+	summedMessageCount = 0,
+	roomSummary = null,
+	onCarryOver = undefined,
 	totalTokens,
 	composerCommandRegistryEnabled = false,
 	onInstructionCommand,
@@ -148,7 +148,6 @@ let {
 	conversationId: string;
 	contextStatus: ConversationContextStatus | null;
 	attachedArtifacts: ArtifactSummary[];
-	contextDebug: ContextDebugState | null;
 	draftText: string;
 	draftAttachments: PendingAttachment[];
 	draftLinkedSources?: LinkedContextSource[];
@@ -177,7 +176,11 @@ let {
 		  }) => void)
 		| undefined;
 	totalCostUsd?: number | null;
-	lastTurnCostUsd?: number;
+	lastTurnCostUsd?: number | null;
+	localReply?: boolean;
+	summedMessageCount?: number;
+	roomSummary?: string | null;
+	onCarryOver?: () => Promise<void>;
 	totalTokens?: number | null;
 	composerCommandRegistryEnabled?: boolean;
 	// `/instruction <text>` — the chat page owns the dialog, so it owns the
@@ -313,7 +316,6 @@ const reading = $derived(
 				{conversationId}
 				{contextStatus}
 				{attachedArtifacts}
-				{contextDebug}
 				{draftText}
 				{draftAttachments}
 				{draftLinkedSources}
@@ -329,6 +331,10 @@ const reading = $derived(
 				{onUploadFiles}
 				{totalCostUsd}
 				{lastTurnCostUsd}
+				{localReply}
+				{summedMessageCount}
+				{roomSummary}
+				{onCarryOver}
 				{totalTokens}
 				{composerCommandRegistryEnabled}
 				{onInstructionCommand}

@@ -55,6 +55,7 @@ import {
 } from "$lib/client/conversation-session";
 import {
 	deleteConversation,
+	carryOverChat,
 	persistConversationDraft,
 	deleteConversationMessages,
 	fetchConversationDetail,
@@ -188,10 +189,7 @@ import type { ContextCompressionMarker } from "$lib/server/services/context-comp
 import type { ConversationForkOrigin } from "$lib/server/services/conversation-forks";
 import type { ConversationDraft } from "$lib/server/services/conversations";
 import type { FileProductionJob } from "$lib/server/services/file-production/types";
-import type {
-	ContextDebugState,
-	ConversationContextStatus,
-} from "$lib/server/services/knowledge/context-types";
+import type { ConversationContextStatus } from "$lib/server/services/knowledge/context-types";
 import type {
 	ArtifactSummary,
 	DocumentWorkspaceItem,
@@ -321,7 +319,11 @@ type ChatPageProps = Omit<PageProps, "data"> & {
 };
 let { data }: ChatPageProps = $props();
 const getData = () => data;
-type ChatAvailableModel = { id: string; iconUrl?: string | null };
+type ChatAvailableModel = {
+	id: string;
+	iconUrl?: string | null;
+	guideNoCost?: boolean;
+};
 type AvailableModelsValue =
 	| ChatAvailableModel[]
 	| Promise<ChatAvailableModel[]>
@@ -363,7 +365,6 @@ const initialTotalCostUsdMicros = getData().totalCostUsdMicros ?? null;
 const initialTotalTokens = getData().totalTokens ?? null;
 const initialAttachedArtifacts = getData().attachedArtifacts ?? [];
 const initialTaskState = getData().taskState ?? null;
-const initialContextDebug = getData().contextDebug ?? null;
 // What a chat is opened with: the saved draft, or newer words this tab still holds
 // for it (`arrivalDraftOf`). The composer takes its first draft from here, and only an
 // empty composer takes another later. A chat opened to send the landing page's first
@@ -750,19 +751,30 @@ let totalTokens = $state(initialTotalTokens);
 let totalCostUsd = $derived(
 	totalCostUsdMicros === null ? null : totalCostUsdMicros / 1_000_000,
 );
-// Last-turn cost: the costUsd of the most recent assistant message that has one.
-let lastTurnCostUsd = $derived.by(() => {
-	for (let i = $messages.length - 1; i >= 0; i--) {
-		const msg = $messages[i];
-		if (msg.role === "assistant" && typeof msg.costUsd === "number") {
-			return msg.costUsd;
-		}
+const modelsForRoom = $derived(availableModelsForIcons);
+const lastReply = $derived(
+	$messages.findLast((message) => message.role === "assistant"),
+);
+const lastTurnCostUsd = $derived(lastReply?.costUsd ?? null);
+const localReply = $derived(
+	lastReply?.modelId != null &&
+		modelsForRoom.some(
+			(model) => model.id === lastReply.modelId && model.guideNoCost,
+		),
+);
+
+async function handleCarryOver() {
+	const source = data.conversation.id;
+	try {
+		const { conversation } = await carryOverChat(source, $selectedModel);
+		if (data.conversation.id === source)
+			await goto(`/chat/${conversation.id}`, { invalidateAll: true });
+	} catch {
+		showToast({ type: "error", message: $t("contextRoom.carryFailed") });
 	}
-	return 0;
-});
+}
 let attachedArtifacts = $state<ArtifactSummary[]>(initialAttachedArtifacts);
 let taskState = $state<TaskState | null>(initialTaskState);
-let contextDebug = $state<ContextDebugState | null>(initialContextDebug);
 let conversationDraft = $state<ConversationDraft | null>(
 	initialConversationDraft,
 );
@@ -943,6 +955,15 @@ const answersOnTheirWay = new Map<string, AskAnswer>();
 const chatReadForQuestion = new Set<string>();
 let contextCompressionMarkers = $state<ContextCompressionMarker[]>(
 	initialContextCompressionSnapshots,
+);
+const latestRoomSummary = $derived(
+	contextCompressionMarkers
+		.filter((marker) => marker.status === "valid")
+		.reduce<ContextCompressionMarker | null>(
+			(latest, marker) =>
+				!latest || marker.updatedAt >= latest.updatedAt ? marker : latest,
+			null,
+		),
 );
 let skillDraftActionState = $state<
 	Record<string, { busy?: boolean; error?: string | null }>
@@ -1244,7 +1265,6 @@ const normalChatRuntime = createBrowserNormalChatClientTurnRuntime({
 		}
 		contextStatus = metadata?.contextStatus ?? contextStatus;
 		taskState = metadata?.taskState ?? taskState;
-		contextDebug = metadata?.contextDebug ?? contextDebug;
 		if (
 			metadata?.totalCostUsdMicros !== undefined ||
 			metadata?.totalTokens !== undefined
@@ -2909,7 +2929,6 @@ function resetState() {
 	contextStatus = data.contextStatus ?? null;
 	attachedArtifacts = data.attachedArtifacts ?? [];
 	taskState = data.taskState ?? null;
-	contextDebug = data.contextDebug ?? null;
 	// The composer is given this chat's draft, whatever it held before: the saved
 	// one, or newer words this tab still holds for the chat (`arrivalDraftOf`). Not
 	// the saved one when the chat is opened to send the landing page's first message:
@@ -3118,7 +3137,6 @@ function applyConversationDetailMetadata(
 	markDetailMetadataFreshnessBoundary();
 	contextStatus = detail.contextStatus ?? contextStatus;
 	taskState = detail.taskState ?? taskState;
-	contextDebug = detail.contextDebug ?? contextDebug;
 	if (detail.generatedFiles) {
 		generatedFiles = [...detail.generatedFiles];
 	}
@@ -3658,7 +3676,6 @@ async function hydrateConversationDetail(conversationId: string) {
 		if (metadataIsFresh) {
 			contextStatus = payload.contextStatus ?? contextStatus;
 			taskState = payload.taskState ?? taskState;
-			contextDebug = payload.contextDebug ?? contextDebug;
 			generatedFiles = payload.generatedFiles ?? generatedFiles;
 			fileProductionJobs = payload.fileProductionJobs ?? fileProductionJobs;
 			atlasJobs = payload.atlasJobs ?? atlasJobs;
@@ -5884,9 +5901,12 @@ function handleDrop(event: DragEvent) {
 				conversationId={data.conversation.id}
 				{contextStatus}
 				{attachedArtifacts}
-				{contextDebug}
-				{totalCostUsd}
+				totalCostUsd={(totalTokens ?? 0) > 0 || (totalCostUsd ?? 0) > 0 ? totalCostUsd : null}
 				{lastTurnCostUsd}
+				{localReply}
+				summedMessageCount={latestRoomSummary?.sourceMessageCount ?? contextStatus?.summedMessageCount ?? 0}
+				roomSummary={latestRoomSummary?.summaryExcerpt ?? contextStatus?.summary}
+				onCarryOver={!data.conversation.memoryIncognito && !isSending ? handleCarryOver : undefined}
 				{totalTokens}
 				composerCommandRegistryEnabled={data.composerCommandRegistryEnabled}
 				onInstructionCommand={(text) => openInstructionDialog?.(text)}

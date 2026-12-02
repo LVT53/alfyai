@@ -15,12 +15,14 @@ export const GET: RequestHandler = async (event) => {
 
 	const [contextStatus, costSummary] = await Promise.all([
 		getConversationContextStatus(user.id, event.params.id),
-		getConversationCostSummary(event.params.id),
+		conversation.memoryIncognito
+			? null
+			: getConversationCostSummary(event.params.id),
 	]);
 
 	return json({
 		contextStatus,
-		totalCostUsdMicros: costSummary.totalCostUsdMicros,
-		totalTokens: costSummary.totalTokens,
+		totalCostUsdMicros: costSummary?.totalCostUsdMicros ?? null,
+		totalTokens: costSummary?.totalTokens ?? null,
 	});
 };

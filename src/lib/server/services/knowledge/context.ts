@@ -99,6 +99,7 @@ function mapContextStatus(
 		promptArtifactCount: row.promptArtifactCount ?? 0,
 		recentTurnCount: row.recentTurnCount ?? 0,
 		summary: row.summary ?? null,
+		...(row.roomParts ?? {}),
 		updatedAt: row.updatedAt.getTime(),
 	};
 }
@@ -694,12 +695,16 @@ export async function recordConversationPromptUsage(params: {
 	promptTokens: number;
 	promptTokensSource: ContextPromptTokensSource;
 	maxContextTokens?: number;
+	roomParts?: typeof conversationContextStatus.$inferInsert.roomParts;
 }): Promise<ConversationContextStatus | null> {
 	const [row] = await db
 		.update(conversationContextStatus)
 		.set({
 			promptTokens: normalizePromptTokens(params.promptTokens),
 			promptTokensSource: params.promptTokensSource,
+			...(params.roomParts !== undefined
+				? { roomParts: params.roomParts }
+				: {}),
 			...(typeof params.maxContextTokens === "number" &&
 			Number.isFinite(params.maxContextTokens) &&
 			params.maxContextTokens >= 1

@@ -67,6 +67,7 @@ export const CAMPAIGN_ACTION_PATHS: readonly string[] = Object.values(
 export const SPOTLIGHT_IDS = [
 	"composer.thinking",
 	"composer.attach",
+	"composer.room",
 	"composer.model",
 	"composer.library",
 	"composer.atlas",

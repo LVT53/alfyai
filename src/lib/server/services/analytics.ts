@@ -3007,7 +3007,19 @@ export async function getConversationCostSummary(
 			totalTokens: sql<number>`COALESCE(SUM(${usageEvents.totalTokens}), 0)`,
 		})
 		.from(usageEvents)
-		.where(eq(usageEvents.conversationId, conversationId));
+		.innerJoin(
+			conversations,
+			and(
+				eq(conversations.id, usageEvents.conversationId),
+				eq(conversations.userId, usageEvents.userId),
+			),
+		)
+		.where(
+			and(
+				eq(usageEvents.conversationId, conversationId),
+				eq(conversations.memoryIncognito, false),
+			),
+		);
 
 	return {
 		totalCostUsdMicros: row?.totalCostUsdMicros ?? 0,

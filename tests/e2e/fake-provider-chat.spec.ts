@@ -99,12 +99,17 @@ test.describe("fake OpenAI-compatible provider app journey", () => {
 			await expect(reply.locator(".info-popover")).toContainText(
 				`$${usage.costUsd.toFixed(6)}`,
 			);
-			await page.locator(".ring-button").click();
-			await expect(page.locator(".popover-cost-hero")).toContainText(
-				`$${(usage.totalCostUsdMicros / 1_000_000).toFixed(4)}`,
-			);
-			await expect(page.locator(".popover-cost-secondary")).toHaveText(
-				`$${usage.costUsd.toFixed(4)}`,
+			await page.getByTestId("context-usage-ring").click();
+			const costCard = page.getByTestId("context-usage-popover");
+			const money = (usd: number) =>
+				new Intl.NumberFormat("en-US", {
+					style: "currency",
+					currency: "USD",
+					currencyDisplay: "narrowSymbol",
+					maximumFractionDigits: usd > 0 && usd < 0.01 ? 4 : 2,
+				}).format(usd);
+			await expect(costCard).toContainText(
+				`So far about ${money(usage.totalCostUsdMicros / 1_000_000)} · last reply about ${money(usage.costUsd)}`,
 			);
 
 			const streamedChatRequests = provider

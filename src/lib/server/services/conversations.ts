@@ -108,6 +108,76 @@ export async function createConversation(
 	return toConversation(conversation);
 }
 
+/**
+ * Carry the owner's chat into an editable, unsent draft in the same project.
+ * Compression must succeed before we create the destination.
+ */
+export async function carryOverConversation(input: {
+	userId: string;
+	conversationId: string;
+	modelId: import("$lib/model-types").ModelId;
+	signal: AbortSignal;
+}): Promise<Conversation | null> {
+	const source = await getConversation(input.userId, input.conversationId);
+	if (!source || source.memoryIncognito) return null;
+	const { getOrphanedStream } = await import("./chat-turn/active-streams");
+	if (getOrphanedStream(input)) throw new Error("Chat is generating");
+
+	const {
+		formatContextCompressionSnapshotForPrompt,
+		getLatestValidContextCompressionSnapshot,
+		listContextCompressionSourceMessages,
+		runContextCompression,
+	} = await import("./context-compression");
+	const [messages, priorSnapshot] = await Promise.all([
+		listContextCompressionSourceMessages(source.id),
+		getLatestValidContextCompressionSnapshot(input),
+	]);
+	const pending = messages.filter(
+		(message) =>
+			message.messageSequence > (priorSnapshot?.sourceEndMessageSequence ?? 0),
+	);
+	let snapshot = priorSnapshot;
+	if (pending.length > 0) {
+		const { sendJsonControlMessage } = await import(
+			"./normal-chat-control-model"
+		);
+		const signal = AbortSignal.any([input.signal, AbortSignal.timeout(90_000)]);
+		snapshot = await runContextCompression({
+			conversationId: source.id,
+			userId: input.userId,
+			trigger: "manual",
+			selectedModelId: input.modelId,
+			controlMessageSender: (message, model, options) =>
+				sendJsonControlMessage(message, model, { ...options, signal }),
+			sourceMessages: pending,
+			persist: false,
+			priorSnapshot,
+		});
+	}
+	if (snapshot?.status !== "valid") throw new Error("No usable chat summary");
+	input.signal.throwIfAborted();
+
+	const { upsertConversationDraft } = await import("./conversation-drafts");
+	const draftText = formatContextCompressionSnapshotForPrompt(snapshot, false);
+	const destination = await createConversation(input.userId, undefined, {
+		projectId: source.projectId,
+	});
+	try {
+		const draft = await upsertConversationDraft({
+			userId: input.userId,
+			conversationId: destination.id,
+			draftText,
+			selectedAttachmentIds: [],
+		});
+		if (!draft) throw new Error("Could not save chat summary");
+		return destination;
+	} catch (error) {
+		await deleteConversation(input.userId, destination.id);
+		throw error;
+	}
+}
+
 export async function listConversations(
 	userId: string,
 ): Promise<ConversationListItem[]> {

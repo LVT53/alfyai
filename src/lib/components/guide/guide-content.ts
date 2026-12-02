@@ -110,6 +110,13 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
 		added: BEFORE_THE_GUIDE,
 	},
 	{
+		id: "roomUsed",
+		section: "ask",
+		drawingSpot: "room",
+		action: { kind: "showMe", place: null, spotlight: "composer.room" },
+		added: "2026-12-02",
+	},
+	{
 		id: "steerAReply",
 		section: "ask",
 		drawingSpot: "replyActions",

@@ -1,6 +1,8 @@
+import { get } from "svelte/store";
 import { goto } from "$app/navigation";
 import { appPlacePath } from "$lib/app-places";
 import { storeHomeComposerSeed } from "$lib/client/conversation-session";
+import { conversations } from "$lib/stores/conversations";
 import { requestSpotlight } from "$lib/stores/spotlight";
 import type { GuideAction } from "./guide-content";
 
@@ -25,6 +27,16 @@ export async function tryGuideExample(example: string): Promise<void> {
 export async function showGuidePlace(
 	action: Extract<GuideAction, { kind: "showMe" }>,
 ): Promise<void> {
+	if (action.spotlight === "composer.room") {
+		const recent = get(conversations).find((chat) => !chat.memoryIncognito);
+		if (recent) {
+			requestSpotlight(action.spotlight);
+			await goto(`/chat/${recent.id}`);
+		} else {
+			await goto(appPlacePath("home"));
+		}
+		return;
+	}
 	requestSpotlight(action.spotlight);
 	if (action.place !== null) await goto(appPlacePath(action.place));
 }
