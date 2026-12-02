@@ -30,10 +30,12 @@ let {
 	documents,
 	openRequest = null,
 	onJumpToSource,
+	onDeleteDocument,
 	currentUser = null,
 }: {
 	documents: KnowledgeDocumentItem[];
 	openRequest?: { sequence: number; document: DocumentWorkspaceItem } | null;
+	onDeleteDocument?: (id: string) => void;
 	onJumpToSource?: (document: DocumentWorkspaceItem) => void | Promise<void>;
 	/** rd/review-2-5.md:272-275: forwarded straight to `DocumentWorkspace` — see `ArtifactBodyProps.currentUser`'s own doc comment. */
 	currentUser?: {
@@ -217,6 +219,10 @@ export function handleOpenDocument(doc: DocumentWorkspaceItem) {
 	onSelectDocument={selectWorkspaceDocument}
 	onOpenDocument={openDocument}
 	onJumpToSource={onJumpToSource}
+	fileDeleteAction={(item) => {
+		const matchingDocument = documents.find((document) => document.displayArtifactId === item.artifactId);
+		if (matchingDocument && onDeleteDocument) return () => onDeleteDocument(matchingDocument.id);
+	}}
 	onCloseDocument={closeDocument}
 	onCloseWorkspace={closeWorkspace}
 	{currentUser}

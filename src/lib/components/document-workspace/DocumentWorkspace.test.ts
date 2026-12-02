@@ -112,7 +112,7 @@ describe("DocumentWorkspace", () => {
 		});
 
 		await waitFor(() => {
-			expect(screen.getAllByText("Preview not available")).toHaveLength(1);
+			expect(screen.getAllByText("Couldn't open this file.")).toHaveLength(1);
 		});
 		expect(global.fetch).not.toHaveBeenCalled();
 
@@ -120,7 +120,7 @@ describe("DocumentWorkspace", () => {
 		// The column is taken out of the page when it has finished shrinking.
 		await waitFor(() => {
 			expect(
-				screen.queryByText("Preview not available"),
+				screen.queryByText("Couldn't open this file."),
 			).not.toBeInTheDocument();
 		});
 
@@ -131,7 +131,7 @@ describe("DocumentWorkspace", () => {
 		});
 
 		await waitFor(() => {
-			expect(screen.getAllByText("Preview not available")).toHaveLength(1);
+			expect(screen.getAllByText("Couldn't open this file.")).toHaveLength(1);
 		});
 		expect(global.fetch).not.toHaveBeenCalled();
 	});
@@ -251,16 +251,15 @@ describe("DocumentWorkspace", () => {
 			name: WORKSPACE_LANDMARK,
 		});
 		expect(
-			within(desktopWorkspace).getByText("Active document"),
+			within(desktopWorkspace).getByRole("button", { name: "Back" }),
 		).toBeInTheDocument();
 		expect(
 			within(desktopWorkspace).queryByText(/from assistant message/i),
 		).not.toBeInTheDocument();
 		expect(within(desktopWorkspace).queryByText("v1")).not.toBeInTheDocument();
-		expect(within(desktopWorkspace).getByText("AI")).toBeInTheDocument();
 		expect(
-			desktopWorkspace.querySelector(".workspace-source-pill-ai svg"),
-		).toBeInTheDocument();
+			within(desktopWorkspace).getByTestId("document-provenance"),
+		).toHaveTextContent("AI · Brief");
 		expect(
 			desktopWorkspace.querySelector(
 				".workspace-title-row .workspace-header-actions",
@@ -1162,11 +1161,8 @@ describe("DocumentWorkspace", () => {
 		expect(versionBadges).toHaveLength(2);
 		expect(versionBadges[0]).toHaveClass("workspace-version-badge");
 		expect(
-			within(desktopWorkspace).getAllByText("Brief").length,
-		).toBeGreaterThan(0);
-		expect(
-			within(desktopWorkspace).getAllByText("Historical").length,
-		).toBeGreaterThan(0);
+			within(desktopWorkspace).getByTestId("document-provenance"),
+		).toHaveTextContent("Brief · Historical");
 		expect(within(desktopWorkspace).getByText("Latest")).toBeInTheDocument();
 		expect(
 			within(desktopWorkspace).queryByText("Current"),
@@ -1280,7 +1276,7 @@ describe("DocumentWorkspace", () => {
 			within(desktopWorkspace).queryByText(/from assistant message/i),
 		).not.toBeInTheDocument();
 		expect(
-			within(desktopWorkspace).getByText("Knowledge Base"),
+			within(desktopWorkspace).getByTestId("document-provenance"),
 		).toBeInTheDocument();
 		expect(
 			within(
@@ -2402,7 +2398,7 @@ describe("DocumentWorkspace panel header (Wave 2.5 Step 3)", () => {
 		expect(within(shell).queryByText(/You and Alfy/)).not.toBeInTheDocument();
 	});
 
-	it("keeps the legacy header, unchanged, for an item with no kind", async () => {
+	it("uses a Back control and one metadata line for an uploaded file", async () => {
 		renderWorkspace({
 			documents: [
 				makeWorkspaceDocument({
@@ -2416,7 +2412,9 @@ describe("DocumentWorkspace panel header (Wave 2.5 Step 3)", () => {
 		const shell = await screen.findByRole("complementary", {
 			name: WORKSPACE_LANDMARK,
 		});
-		expect(within(shell).getByText("Active document")).toBeInTheDocument();
+		expect(
+			within(shell).getByRole("button", { name: "Back" }),
+		).toBeInTheDocument();
 		expect(
 			within(shell).getByTestId("document-provenance"),
 		).toBeInTheDocument();

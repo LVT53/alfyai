@@ -46,6 +46,7 @@ const artifactsDict = {
 			"{count} {count, plural, one {item} other {items}} · newest first",
 		"artifacts.panel.list": "Show list",
 		"artifacts.panel.back": "Back to the item",
+		"artifacts.panel.fileBack": "Back",
 		"artifacts.panel.empty": "Nothing made here yet.",
 		// The panel landmark's own name while an item is open: what it shows, not
 		// one generic name for every item (rd/review-2-5.md:276-279).
@@ -1253,6 +1254,7 @@ const artifactsDict = {
 		"artifacts.panel.count": "{count} elem · legújabb elöl",
 		"artifacts.panel.list": "Lista megjelenítése",
 		"artifacts.panel.back": "Vissza az elemhez",
+		"artifacts.panel.fileBack": "Vissza",
 		"artifacts.panel.empty": "Itt még nem készült semmi.",
 		"artifacts.panel.landmark": "{title}, {kind}",
 		"artifacts.panel.pendingReview": "{count} módosítás vár rád",

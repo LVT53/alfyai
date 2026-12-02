@@ -17,7 +17,8 @@ import { sanitizeHtml } from "$lib/utils/html-sanitizer";
 import type { PreviewFileType } from "$lib/utils/file-preview";
 import { tick } from "svelte";
 import DocumentPreviewToolbar from "./DocumentPreviewToolbar.svelte";
-import { AlertCircle, FileText } from "@lucide/svelte";
+import { FileWarning } from "@lucide/svelte";
+import PreviewLoading from "./PreviewLoading.svelte";
 import {
 	isOfficePreviewAdapter,
 	isOfficePreviewKind,
@@ -39,6 +40,7 @@ let {
 	open,
 	artifactId,
 	previewUrl = null,
+	downloadUrl = null,
 	filename,
 	mimeType,
 	currentPage = $bindable(1),
@@ -51,6 +53,7 @@ let {
 	open: boolean;
 	artifactId: string | null;
 	previewUrl?: string | null;
+	downloadUrl?: string | null;
 	filename: string;
 	mimeType: string | null;
 	currentPage?: number;
@@ -81,7 +84,7 @@ let isLoading = $state(false);
 let error = $state<string | null>(null);
 let fileType = $state<PreviewFileType>("unsupported");
 let officePreviewRef = $state<HTMLDivElement | null>(null);
-let missingPreviewSource = $state(false);
+let missingPreviewSource = $derived(!resolvePreviewSourceUrl({ artifactId, previewUrl }));
 let PdfPreviewComponent = $state<PdfPreviewComponentType | null>(null);
 let ImagePreviewComponent = $state<ImagePreviewComponentType | null>(null);
 let previewLoadToken = 0;
@@ -117,9 +120,6 @@ $effect(() => {
 	resetPreviewState();
 	isLoading = false;
 
-	if (open) {
-		missingPreviewSource = true;
-	}
 });
 
 $effect(() => {
@@ -159,7 +159,6 @@ function resetPreviewState() {
 	officePreview = null;
 	error = null;
 	fileType = "unsupported";
-	missingPreviewSource = false;
 	PdfPreviewComponent = null;
 	ImagePreviewComponent = null;
 	currentPage = 1;
@@ -171,6 +170,7 @@ function invalidatePreviewLoad() {
 }
 
 function startPreviewLoad() {
+	if (missingPreviewSource) return;
 	const loadToken = ++previewLoadToken;
 	void fetchFile(loadToken);
 }
@@ -299,46 +299,32 @@ function downloadFile() {
 				class:preview-body={true}
 				class:preview-body-embedded={true}
 				class:preview-body-html={fileType === "html"}
+				class:preview-body-visual={fileType === "pdf" || fileType === "image"}
 				style={fileType === "html"
 					? "overflow-x: hidden; overflow-y: hidden;"
 					: undefined}
 			>
 				{#if isLoading}
-					<div class="flex flex-col items-center justify-center py-16 gap-4">
-						<div class="spinner"></div>
-						<p class="text-sm text-text-muted">{$t("filePreview.loading")}</p>
-					</div>
-				{:else if error}
-					<div class="m-6 rounded-[1rem] border border-danger/30 bg-danger/10 px-4 py-6 text-center">
-						<AlertCircle class="mx-auto mb-3 text-danger" size={32} strokeWidth={2} aria-hidden="true" />
-						<p class="text-sm font-sans text-danger mb-2">{error}</p>
-						<button
-							type="button"
-							class="btn-secondary mt-2"
-							onclick={startPreviewLoad}
-						>
-							{$t("filePreview.retry")}
-						</button>
-					</div>
-				{:else if missingPreviewSource}
-					<div class="m-6 rounded-[1.2rem] border border-dashed border-border bg-surface-page px-6 py-8 text-center">
-						<FileText class="mx-auto mb-3 text-icon-muted" size={40} strokeWidth={1.5} aria-hidden="true" />
-						<p class="text-sm text-text-muted">{$t("filePreview.notAvailable")}</p>
-					</div>
-				{:else if fileType === "unsupported"}
-					<div class="m-6 rounded-[1.2rem] border border-dashed border-border bg-surface-page px-6 py-8 text-center">
-						<FileText class="mx-auto mb-3 text-icon-muted" size={40} strokeWidth={1.5} aria-hidden="true" />
-						<p class="text-sm text-text-muted mb-1">{$t("filePreview.notAvailableType")}</p>
-						<p class="text-xs text-text-muted/70 mb-4">{$t("filePreview.downloadToView")}</p>
-						{#if content}
-							<button
-								type="button"
-								class="btn-primary"
-								onclick={downloadFile}
-							>
-								{$t("filePreview.downloadFile")}
+					<PreviewLoading />
+				{:else if error || missingPreviewSource || fileType === "unsupported" || content?.size === 0 || (isOfficePreviewKind(fileType) && !officePreview)}
+					<div class="preview-failure" role="status">
+						<FileWarning size={24} aria-hidden="true" />
+						<p>{$t("filePreview.couldntOpen")}</p>
+						<div class="preview-failure-actions">
+							<button type="button" class="btn-secondary" onclick={startPreviewLoad}
+								disabled={missingPreviewSource}>
+								{$t("filePreview.retry")}
 							</button>
-						{/if}
+							{#if downloadUrl}
+								<a class="btn-secondary" href={downloadUrl} download={filename}>
+									{$t("filePreview.downloadInstead")}
+								</a>
+							{:else}
+								<button type="button" class="btn-secondary" onclick={downloadFile} disabled={!content}>
+									{$t("filePreview.downloadInstead")}
+								</button>
+							{/if}
+						</div>
 					</div>
 				{:else if fileType === "pdf"}
 					{#if content && adapter?.kind === "pdf" && PdfPreviewComponent}
@@ -362,12 +348,12 @@ function downloadFile() {
 							>
 								{#snippet preview()}
 									{#if content && ImagePreviewComponent}
-										<ImagePreviewComponent blob={content} {filename} />
+										<ImagePreviewComponent blob={content} {filename} onError={reportAdapterError} />
 									{/if}
 								{/snippet}
 							</UploadPictureMarks>
 						{:else}
-							<ImagePreviewComponent blob={content} {filename} />
+							<ImagePreviewComponent blob={content} {filename} onError={reportAdapterError} />
 						{/if}
 					{/if}
 				{:else if fileType === "text"}
@@ -452,10 +438,6 @@ function downloadFile() {
 							{@html sanitizeHtml(officePreview.html)}
 						</div>
 					{/if}
-				{:else}
-					<div class="m-6 rounded-[1.2rem] border border-dashed border-border bg-surface-page px-4 py-5 text-center">
-						<p class="text-sm text-text-muted">{$t("filePreview.notAvailable")}</p>
-					</div>
 				{/if}
 			</div>
 		</div>
@@ -467,18 +449,25 @@ function downloadFile() {
 {/if}
 
 <style>
-	.spinner {
-		width: 40px;
-		height: 40px;
-		border: 3px solid color-mix(in srgb, var(--border-default) 50%, transparent);
-		border-top-color: var(--accent);
-		border-radius: 50%;
-		animation: spin 0.8s linear infinite;
+	.preview-failure {
+		display: grid;
+		justify-items: center;
+		gap: 0.75rem;
+		padding: 2rem 1rem;
+		text-align: center;
+		color: var(--text-secondary);
 	}
 
-	@keyframes spin {
-		to {
-			transform: rotate(360deg);
+	.preview-failure-actions {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 0.5rem;
+	}
+
+	@media (any-pointer: coarse) {
+		.preview-failure-actions :is(a, button) {
+			min-height: 44px;
 		}
 	}
 
@@ -948,13 +937,14 @@ function downloadFile() {
 		touch-action: pan-y;
 	}
 
+	.preview-body-visual {
+		display: flex;
+		flex-direction: column;
+		overflow: hidden;
+	}
+
 	.preview-body-html {
 		overflow: hidden;
 	}
 
-	@media (prefers-reduced-motion: reduce) {
-		.spinner {
-			animation: none;
-		}
-	}
 </style>

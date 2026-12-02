@@ -198,6 +198,9 @@ function mapLogicalDocumentItem(
 		promptArtifactId: params.promptArtifactId,
 		familyArtifactIds: params.familyArtifactIds,
 		name: params.displayArtifact.name,
+		...(params.displayArtifact.fileDisplayName
+			? { fileDisplayName: params.displayArtifact.fileDisplayName }
+			: {}),
 		mimeType: params.displayArtifact.mimeType,
 		sizeBytes: params.displayArtifact.sizeBytes,
 		conversationId: params.displayArtifact.conversationId,

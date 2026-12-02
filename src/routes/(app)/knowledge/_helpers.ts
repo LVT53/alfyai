@@ -45,10 +45,10 @@ export function toWorkspaceDocument(
 		// preview draws is the file it downloads, and the preview picks its renderer
 		// by that file's extension and type, not the source's.
 		filename: document.generatedFileName ?? document.name,
-		title: document.documentLabel ?? document.name,
+		title: document.fileDisplayName ?? document.documentLabel ?? document.name,
 		documentFamilyId: document.documentFamilyId ?? null,
 		documentFamilyStatus: document.documentFamilyStatus ?? null,
-		documentLabel: document.documentLabel ?? null,
+		documentLabel: document.fileDisplayName ?? document.documentLabel ?? null,
 		documentRole: document.documentRole ?? null,
 		versionNumber: document.versionNumber ?? null,
 		originConversationId: document.originConversationId ?? null,
@@ -56,6 +56,7 @@ export function toWorkspaceDocument(
 		sourceChatFileId: identity.preview.sourceChatFileId,
 		mimeType: document.generatedFileMimeType ?? document.mimeType,
 		artifactId,
+		extractedTextId: document.promptArtifactId,
 		conversationId: document.conversationId,
 	};
 }

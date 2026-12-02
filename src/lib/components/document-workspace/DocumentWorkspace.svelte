@@ -37,6 +37,7 @@ import {
 } from "$lib/components/ui/DialogShell.svelte";
 import { focusTrap } from "$lib/utils/focus-trap";
 import OpenDocumentsRail from "./OpenDocumentsRail.svelte";
+import FilePanelMenu from "./FilePanelMenu.svelte";
 import MobileDocumentsSheet from "./MobileDocumentsSheet.svelte";
 import ArtifactCard from "$lib/components/artifacts/ArtifactCard.svelte";
 import ItemGrid, {
@@ -50,6 +51,7 @@ import {
 	writeListView,
 } from "$lib/utils/list-view-preference";
 import ArtifactDeletePopover from "$lib/components/artifacts/ArtifactDeletePopover.svelte";
+import Menu from "$lib/components/ui/Menu.svelte";
 import ArtifactPanelHeader from "$lib/components/artifacts/ArtifactPanelHeader.svelte";
 import {
 	documentReadingKey,
@@ -95,6 +97,7 @@ import { documentArtifactCardViewFromPreview } from "$lib/components/artifacts/d
 import type { ArtifactCardView } from "$lib/components/artifacts/ArtifactCard.svelte";
 import {
 	ArrowUpRight,
+	ChevronLeft,
 	List,
 	Download,
 	FileText,
@@ -102,7 +105,6 @@ import {
 	Minimize2,
 	MessageSquareText,
 	X,
-	Sparkles,
 	ArrowLeftRight,
 	Link,
 	LayoutGrid,
@@ -155,6 +157,7 @@ let {
 	onHistoryOpenChange = undefined,
 	onPendingReviewCountChange = undefined,
 	onDeleteArtifact = undefined,
+	fileDeleteAction,
 	onFlushReady = undefined,
 	artifactVersionMessages = undefined,
 	onShowChatMessage = undefined,
@@ -243,6 +246,7 @@ let {
 	 * button for whatever is open, and an overflow on each list row. A host that
 	 * passes nothing (the Knowledge page, which has its own Delete) shows none.
 	 */
+	fileDeleteAction?: (item: DocumentWorkspaceItem) => (() => void) | undefined;
 	onDeleteArtifact?:
 		| ((item: DocumentWorkspaceItem) => Promise<void>)
 		| undefined;
@@ -872,7 +876,11 @@ let compareSummary: ReturnType<typeof summarizeTextComparison> | null =
 let compareLoading = $state(false);
 let compareError: string | null = $state(null);
 let syncScrollEnabled = $state(false);
-let expandedDownloadMenuOpen = $state(false);
+let atlasDownloadTrigger = $state<HTMLButtonElement | null>(null);
+$effect(() => {
+	activeDocument?.id;
+	atlasDownloadTrigger = null;
+});
 let leftPanelBody: HTMLDivElement | null = $state(null);
 let rightPanelBody: HTMLDivElement | null = $state(null);
 let isSyncingScroll = false;
@@ -1569,8 +1577,10 @@ function formatRoleLabel(role: string | null | undefined): string | null {
 		.join(" ");
 }
 
+let renamedFiles = $state<Record<string, string>>({});
+
 function getDocumentTitle(document: DocumentWorkspaceItem): string {
-	return document.documentLabel ?? document.title ?? document.filename;
+	return renamedFiles[document.artifactId ?? document.id] ?? document.documentLabel ?? document.title ?? document.filename;
 }
 
 /** The names more than one row of the list has (FB-5, F9): those rows say when they were made. */
@@ -1759,17 +1769,14 @@ function getDocumentVersionLabel(
 	return versionNumber ? `v${versionNumber}` : null;
 }
 
-function getDocumentSubtitle(document: DocumentWorkspaceItem): string | null {
-	const roleLabel = formatRoleLabel(document.documentRole);
-	return roleLabel || null;
-}
-
-function getDocumentLifecycleLabel(
-	document: DocumentWorkspaceItem,
-): string | null {
-	return document.documentFamilyStatus === "historical"
-		? $t("documentWorkspace.historical")
-		: null;
+function getDocumentMeta(document: DocumentWorkspaceItem): string {
+	return [
+		getDocumentSourceLabel(document),
+		formatRoleLabel(document.documentRole),
+		document.documentFamilyStatus === "historical"
+			? $t("documentWorkspace.historical")
+			: null,
+	].filter(Boolean).join(" · ");
 }
 
 function isAiGeneratedDocument(document: DocumentWorkspaceItem): boolean {
@@ -1948,10 +1955,6 @@ function getAtlasDownloadOptions(
 		});
 	}
 	return options;
-}
-
-function toggleExpandedDownloadMenu() {
-	expandedDownloadMenuOpen = !expandedDownloadMenuOpen;
 }
 
 /** The inset keyframe for a fixed shell standing on `rect`. */
@@ -2407,20 +2410,6 @@ function toggleSyncScroll() {
 	syncScrollEnabled = !syncScrollEnabled;
 }
 
-function clickOutside(node: HTMLElement, handler: () => void) {
-	function handleMouseDown(event: MouseEvent) {
-		if (node && !node.contains(event.target as Node)) {
-			handler();
-		}
-	}
-
-	document.addEventListener("mousedown", handleMouseDown);
-	return {
-		destroy() {
-			document.removeEventListener("mousedown", handleMouseDown);
-		},
-	};
-}
 </script>
 
 <!-- "What this chat made" (Task 22b): its List / Grid toggle, and its items as
@@ -2616,55 +2605,66 @@ function clickOutside(node: HTMLElement, handler: () => void) {
 		{/if}
 	{/if}
 {:else if shouldRender && activeDocument}
-	{#snippet atlasDownloadControl(document: DocumentWorkspaceItem)}
+	{#snippet fileOptions(live: boolean)}
+		{#key activeDocument.id}
+			{@const fileKey = activeDocument.artifactId ?? activeDocument.id}
+			<FilePanelMenu {live}
+				title={getDocumentTitle(activeDocument)}
+				onRename={(title) => (renamedFiles[fileKey] = title)}
+				artifactId={incognito ? null : activeDocument.artifactId}
+				extractedTextId={activeDocument.extractedTextId}
+				onDelete={canDeleteItem(activeDocument)
+					? () => (deleteConfirmOpen = true)
+					: fileDeleteAction?.(activeDocument)}
+			/>
+		{/key}
+	{/snippet}
+	{#snippet fileBack()}
+		<button type="button" class="btn-icon-bare workspace-file-back"
+			onclick={list ? handleBackToList : handleCloseWorkspace}>
+			<ChevronLeft size={16} aria-hidden="true" />
+			<span>{$t("artifacts.panel.fileBack")}</span>
+		</button>
+	{/snippet}
+	{#snippet atlasDownloadControl(document: DocumentWorkspaceItem, live: boolean)}
 		{#if isAtlasOutputDocument(document)}
 			{@const options = getAtlasDownloadOptions(document)}
 			{#if options.length > 0}
-				<div
-					class="workspace-download-dropdown"
-					use:clickOutside={() => {
-						expandedDownloadMenuOpen = false;
+				<button
+					type="button"
+					class="btn-icon-bare workspace-download-button"
+					onclick={(event) => {
+						atlasDownloadTrigger = atlasDownloadTrigger === event.currentTarget ? null : event.currentTarget;
 					}}
+					aria-label={$t('atlas.action.download')}
+					title={$t('atlas.action.download')}
+					aria-haspopup="menu"
+					aria-expanded={live && Boolean(atlasDownloadTrigger)}
 				>
-					<button
-						type="button"
-						class="btn-icon-bare workspace-download-button"
-						onclick={toggleExpandedDownloadMenu}
-						aria-label={$t('atlas.action.download')}
-						title={$t('atlas.action.download')}
-						aria-haspopup="menu"
-						aria-expanded={expandedDownloadMenuOpen}
-					>
-						<Download size={18} strokeWidth={2} aria-hidden="true" />
-					</button>
-					{#if expandedDownloadMenuOpen}
-						<div
-							class="workspace-download-menu"
-							role="menu"
-							aria-label={$t('atlas.action.download')}
-						>
-							{#each options as option}
-								<a
-									class="workspace-download-option"
-									href={option.url}
-									role="menuitem"
-									download
-									onclick={(event) => {
-										expandedDownloadMenuOpen = false;
-										handleDownloadAnchorClick(event, option.url);
-									}}
-								>
+					<Download size={18} strokeWidth={2} aria-hidden="true" />
+				</button>
+				{#if live && atlasDownloadTrigger}
+					<Menu open trigger={atlasDownloadTrigger} label={$t('atlas.action.download')}
+						align="end" onClose={() => (atlasDownloadTrigger = null)}>
+						{#each options as option (option.key)}
+							<a class="menu-row" href={option.url} role="menuitem" download
+								onclick={(event) => {
+									atlasDownloadTrigger?.focus();
+									atlasDownloadTrigger = null;
+									handleDownloadAnchorClick(event, option.url);
+								}}>
+								<span class="menu-row__icon" aria-hidden="true">
 									{#if option.key === 'markdown'}
-										<FileText size={14} strokeWidth={2} aria-hidden="true" />
+										<FileText size={16} aria-hidden="true" />
 									{:else}
-										<Download size={14} strokeWidth={2} aria-hidden="true" />
+										<Download size={16} aria-hidden="true" />
 									{/if}
-									<span>{option.label}</span>
-								</a>
-							{/each}
-						</div>
-					{/if}
-				</div>
+								</span>
+								<span class="menu-row__label">{option.label}</span>
+							</a>
+						{/each}
+					</Menu>
+				{/if}
 			{/if}
 		{:else if getDocumentDownloadUrl(document)}
 			<a
@@ -2868,9 +2868,11 @@ function clickOutside(node: HTMLElement, handler: () => void) {
 				<Download size={18} strokeWidth={2} aria-hidden="true" />
 			</button>
 		{:else}
-			{@render atlasDownloadControl(activeDocument)}
+			{@render atlasDownloadControl(activeDocument, live)}
 		{/if}
-		{#if canDeleteItem(activeDocument)}
+		{#if activeArtifactKind === "file"}
+			{@render fileOptions(live)}
+		{:else if canDeleteItem(activeDocument)}
 			{@const deleteLabel = $t(`artifacts.delete.button.${activeArtifactKind}` as I18nKey)}
 			<button
 				type="button"
@@ -2939,19 +2941,18 @@ function clickOutside(node: HTMLElement, handler: () => void) {
 					kind={activeArtifactKind}
 					title={getDocumentTitle(activeDocument)}
 					phrase={activeMomentPhrase}
+					fileMeta={activeArtifactKind === "file" ? getDocumentMeta(activeDocument) : undefined}
 					onHistory={kindHasHistory(activeArtifactKind) ? toggleHistory : undefined}
 					{historyOpen}
-					onBack={list ? handleBackToList : undefined}
+					onBack={list ? handleBackToList : activeArtifactKind === "file" ? handleCloseWorkspace : undefined}
 					actions={mobileHeaderActions}
 					avoidToast
 				/>
 			{:else}
 				<div class="workspace-header" data-toast-avoid>
 					<div class="workspace-heading">
-						<div class="workspace-eyebrow">
-							{$t('documentWorkspace.workingDocument')}
-						</div>
 						<div class="workspace-title-row">
+							{@render fileBack()}
 							{#if canJumpToSource(activeDocument)}
 								<button
 									type="button"
@@ -2988,7 +2989,8 @@ function clickOutside(node: HTMLElement, handler: () => void) {
 								{/if}
 								{@render readAloudReportSpeaker(shouldRenderMobilePreview)}
 								{@render artifactPanelActions()}
-								{@render atlasDownloadControl(activeDocument)}
+								{@render atlasDownloadControl(activeDocument, shouldRenderMobilePreview)}
+								{@render fileOptions(shouldRenderMobilePreview)}
 								{#if showPresentationToggle}
 									<button
 										type="button"
@@ -3010,18 +3012,8 @@ function clickOutside(node: HTMLElement, handler: () => void) {
 								</button>
 							</div>
 						</div>
-						{#if getDocumentSubtitle(activeDocument)}
-							<div class="workspace-subtitle">{getDocumentSubtitle(activeDocument)}</div>
-						{/if}
 						<div class="workspace-meta-row" data-testid="document-provenance">
-							<span class="workspace-source-pill" class:workspace-source-pill-ai={isAiGeneratedDocument(activeDocument)}>
-							{#if isAiGeneratedDocument(activeDocument)}
-								<span class="workspace-source-sparkle">
-									<Sparkles size={13} strokeWidth={2.1} aria-hidden="true" />
-								</span>
-							{/if}
-								<span>{getDocumentSourceLabel(activeDocument)}</span>
-							</span>
+<span>{getDocumentMeta(activeDocument)}</span>
 							{#if canCompareActiveDocument}
 								<button
 									type="button"
@@ -3036,11 +3028,6 @@ function clickOutside(node: HTMLElement, handler: () => void) {
 								>
 									<ArrowLeftRight size={13} strokeWidth={2.1} aria-hidden="true" />
 								</button>
-							{/if}
-							{#if getDocumentLifecycleLabel(activeDocument)}
-								<span class="workspace-status-badge">
-									{getDocumentLifecycleLabel(activeDocument)}
-								</span>
 							{/if}
 						</div>
 					</div>
@@ -3198,6 +3185,7 @@ function clickOutside(node: HTMLElement, handler: () => void) {
 								open={true}
 								artifactId={activeDocument.artifactId ?? null}
 								previewUrl={activeDocument.previewUrl ?? null}
+								downloadUrl={getDocumentDownloadUrl(activeDocument)}
 								filename={activeDocument.filename}
 								mimeType={activeDocument.mimeType}
 								bind:currentPage={currentPage}
@@ -3284,19 +3272,18 @@ function clickOutside(node: HTMLElement, handler: () => void) {
 				kind={activeArtifactKind}
 				title={getDocumentTitle(activeDocument)}
 				phrase={activeMomentPhrase}
+					fileMeta={activeArtifactKind === "file" ? getDocumentMeta(activeDocument) : undefined}
 				onHistory={kindHasHistory(activeArtifactKind) ? toggleHistory : undefined}
 				{historyOpen}
-				onBack={list ? handleBackToList : undefined}
+				onBack={list ? handleBackToList : activeArtifactKind === "file" ? handleCloseWorkspace : undefined}
 				actions={desktopHeaderActions}
 				avoidToast
 			/>
 		{:else}
 			<div class="workspace-header" data-toast-avoid>
 				<div class="workspace-heading">
-					<div class="workspace-eyebrow">
-						{$t('documentWorkspace.workingDocument')}
-					</div>
 					<div class="workspace-title-row">
+						{@render fileBack()}
 						{#if canJumpToSource(activeDocument)}
 							<button
 								type="button"
@@ -3317,7 +3304,8 @@ function clickOutside(node: HTMLElement, handler: () => void) {
 						<div class="workspace-header-actions">
 							{@render readAloudReportSpeaker(shouldRenderDesktopPreview)}
 							{@render artifactPanelActions()}
-							{@render atlasDownloadControl(activeDocument)}
+							{@render atlasDownloadControl(activeDocument, shouldRenderDesktopPreview)}
+								{@render fileOptions(shouldRenderDesktopPreview)}
 							{#if showPresentationToggle && presentation !== "expanded"}
 								<button
 									type="button"
@@ -3349,18 +3337,8 @@ function clickOutside(node: HTMLElement, handler: () => void) {
 							</button>
 						</div>
 					</div>
-					{#if getDocumentSubtitle(activeDocument)}
-						<div class="workspace-subtitle">{getDocumentSubtitle(activeDocument)}</div>
-					{/if}
 					<div class="workspace-meta-row" data-testid="document-provenance">
-						<span class="workspace-source-pill" class:workspace-source-pill-ai={isAiGeneratedDocument(activeDocument)}>
-							{#if isAiGeneratedDocument(activeDocument)}
-								<span class="workspace-source-sparkle">
-									<Sparkles size={13} strokeWidth={2.1} aria-hidden="true" />
-								</span>
-							{/if}
-							<span>{getDocumentSourceLabel(activeDocument)}</span>
-						</span>
+<span>{getDocumentMeta(activeDocument)}</span>
 						{#if canCompareActiveDocument}
 							<button
 								type="button"
@@ -3375,11 +3353,6 @@ function clickOutside(node: HTMLElement, handler: () => void) {
 							>
 								<ArrowLeftRight size={13} strokeWidth={2.1} aria-hidden="true" />
 							</button>
-						{/if}
-						{#if getDocumentLifecycleLabel(activeDocument)}
-							<span class="workspace-status-badge">
-								{getDocumentLifecycleLabel(activeDocument)}
-							</span>
 						{/if}
 					</div>
 				</div>
@@ -3558,6 +3531,7 @@ function clickOutside(node: HTMLElement, handler: () => void) {
 							open={true}
 							artifactId={activeDocument.artifactId ?? null}
 							previewUrl={activeDocument.previewUrl ?? null}
+								downloadUrl={getDocumentDownloadUrl(activeDocument)}
 							filename={activeDocument.filename}
 							mimeType={activeDocument.mimeType}
 							bind:currentPage={currentPage}
@@ -3589,7 +3563,7 @@ function clickOutside(node: HTMLElement, handler: () => void) {
 	<ArtifactDeletePopover
 		kind={activeArtifactKind}
 		title={getDocumentTitle(deletingItem)}
-		anchorTestId="artifact-delete-button"
+		anchorTestId={activeArtifactKind === "file" ? "file-options-button" : "artifact-delete-button"}
 		regenerable={canRegenerateItem(deletingItem)}
 		onConfirm={() => deleteOpenItem(deletingItem)}
 		onClose={() => (deleteConfirmOpen = false)}
@@ -3642,29 +3616,6 @@ function clickOutside(node: HTMLElement, handler: () => void) {
 		padding: 0.72rem 0.82rem 0.68rem;
 	}
 
-	.workspace-shell-mobile .workspace-eyebrow {
-		font-size: 0.64rem;
-		letter-spacing: 0.1em;
-	}
-
-	.workspace-shell-mobile .workspace-title-row {
-		align-items: flex-start;
-		gap: 0.55rem;
-	}
-
-	.workspace-shell-mobile .workspace-title {
-		white-space: normal;
-		font-size: 0.94rem;
-		line-height: 1.25;
-	}
-
-	.workspace-shell-mobile .workspace-title span {
-		display: -webkit-box;
-		line-clamp: 2;
-		-webkit-line-clamp: 2;
-		-webkit-box-orient: vertical;
-	}
-
 	.workspace-shell-mobile .workspace-subtitle {
 		margin-top: 0.24rem;
 		font-size: 0.72rem;
@@ -3675,26 +3626,29 @@ function clickOutside(node: HTMLElement, handler: () => void) {
 		margin-top: 0.28rem;
 	}
 
-	.workspace-shell-mobile .workspace-source-pill,
-	.workspace-shell-mobile .workspace-status-badge,
-	.workspace-shell-mobile .workspace-compare-toggle {
-		padding: 0.14rem 0.38rem;
-		font-size: 0.62rem;
-	}
-
 	.workspace-heading {
 		display: flex;
 		flex-direction: column;
 		min-width: 0;
 	}
 
-	.workspace-eyebrow {
-		font-family: 'Nimbus Sans L', sans-serif;
-		font-size: 0.72rem;
-		font-weight: 600;
-		letter-spacing: 0.12em;
-		text-transform: uppercase;
-		color: var(--text-muted);
+	.workspace-file-back {
+		flex: none;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.125rem;
+		padding-inline: 0.25rem;
+		white-space: nowrap;
+	}
+
+	@media (max-width: 440px) {
+		.workspace-file-back span {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+		}
 	}
 
 	.workspace-title {
@@ -3773,38 +3727,19 @@ function clickOutside(node: HTMLElement, handler: () => void) {
 
 	.workspace-meta-row {
 		display: flex;
-		flex-wrap: wrap;
+		font-size: 0.78125rem;
+		color: var(--text-secondary);
 		align-items: center;
 		gap: 0.4rem;
 		margin-top: 0.38rem;
 		min-width: 0;
 	}
 
-	.workspace-source-pill {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.25rem;
+	.workspace-meta-row > span {
 		min-width: 0;
-		border: 1px solid var(--border-subtle);
-		border-radius: 999px;
-		background: color-mix(in srgb, var(--surface-elevated) 66%, var(--surface-page) 34%);
-		padding: 0.18rem 0.46rem;
-		font-family: 'Nimbus Sans L', sans-serif;
-		font-size: 0.68rem;
-		font-weight: 650;
-		line-height: 1.25;
-		color: var(--text-muted);
-	}
-
-	.workspace-source-pill-ai {
-		border-color: color-mix(in srgb, var(--border-default) 72%, var(--text-primary) 28%);
-		background: color-mix(in srgb, var(--surface-page) 76%, var(--surface-elevated) 24%);
-		color: var(--text-secondary);
-	}
-
-	.workspace-source-sparkle {
-		flex: 0 0 auto;
-		color: var(--text-primary);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 
 	.workspace-compare-toggle {
@@ -3854,22 +3789,6 @@ function clickOutside(node: HTMLElement, handler: () => void) {
 			width: 44px;
 			height: 44px;
 		}
-	}
-
-	.workspace-status-badge {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		padding: 0.18rem 0.46rem;
-		border-radius: 999px;
-		border: 1px solid color-mix(in srgb, var(--border-default) 76%, var(--accent) 24%);
-		background: color-mix(in srgb, var(--surface-elevated) 70%, var(--accent) 30%);
-		font-family: 'Nimbus Sans L', sans-serif;
-		font-size: 0.68rem;
-		font-weight: 600;
-		letter-spacing: 0.05em;
-		text-transform: uppercase;
-		color: var(--text-secondary);
 	}
 
 	.workspace-close-button {
@@ -4468,50 +4387,6 @@ function clickOutside(node: HTMLElement, handler: () => void) {
 
 	.workspace-shell-mobile .workspace-expand-button {
 		display: none;
-	}
-
-	.workspace-download-dropdown {
-		position: relative;
-		display: inline-flex;
-	}
-
-	.workspace-download-menu {
-		position: absolute;
-		top: calc(100% + 0.35rem);
-		right: 0;
-		z-index: 5;
-		display: grid;
-		min-width: 11rem;
-		gap: 0.15rem;
-		border: 1px solid color-mix(in srgb, var(--border-default) 84%, transparent);
-		border-radius: var(--radius-sm);
-		background: var(--surface-elevated);
-		padding: 0.3rem;
-		box-shadow: var(--shadow-md, 0 0.8rem 2rem rgb(0 0 0 / 16%));
-	}
-
-	.workspace-download-option {
-		display: flex;
-		align-items: center;
-		gap: 0.45rem;
-		border-radius: calc(var(--radius-sm) - 2px);
-		padding: 0.48rem 0.55rem;
-		color: var(--text-primary);
-		font-size: var(--text-sm);
-		text-decoration: none;
-		transition:
-			transform 140ms ease,
-			background-color 140ms ease;
-	}
-
-	.workspace-download-option:hover {
-		background: color-mix(in srgb, var(--accent) 10%, transparent);
-		transform: translateX(1px);
-	}
-
-	.workspace-download-option:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px color-mix(in srgb, var(--focus-ring) 36%, transparent);
 	}
 
 	/* ArtifactPanelHeader's actions (Wave 2.5 Step 3): the divider between

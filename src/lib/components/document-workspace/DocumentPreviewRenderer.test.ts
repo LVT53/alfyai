@@ -217,7 +217,9 @@ describe("DocumentPreviewRenderer", () => {
 		openPreview();
 
 		expect(screen.getByText("Loading preview...")).toBeInTheDocument();
-		expect(document.querySelector(".spinner")).toBeInTheDocument();
+		expect(
+			document.querySelector(".preview-page-skeleton"),
+		).toBeInTheDocument();
 	});
 
 	it("shows runtime errors and retries through the same preview source", async () => {
@@ -237,8 +239,10 @@ describe("DocumentPreviewRenderer", () => {
 			mimeType: "text/plain",
 		});
 
-		expect(await screen.findByText("Network error")).toBeInTheDocument();
-		await fireEvent.click(screen.getByText("Retry"));
+		expect(
+			await screen.findByText("Couldn't open this file."),
+		).toBeInTheDocument();
+		await fireEvent.click(screen.getByRole("button", { name: "Try again" }));
 
 		await waitFor(() => {
 			expect(screen.getByText("const answer = 42;")).toBeInTheDocument();
@@ -289,7 +293,7 @@ describe("DocumentPreviewRenderer", () => {
 		expect(screen.queryByText("first document")).not.toBeInTheDocument();
 	});
 
-	it("maps missing files to the existing not-found state", async () => {
+	it("maps missing files to the shared failure state", async () => {
 		(global.fetch as ReturnType<typeof vi.fn>).mockResolvedValue({
 			ok: false,
 			status: 404,
@@ -297,7 +301,9 @@ describe("DocumentPreviewRenderer", () => {
 
 		openPreview();
 
-		expect(await screen.findByText("File not found")).toBeInTheDocument();
+		expect(
+			await screen.findByText("Couldn't open this file."),
+		).toBeInTheDocument();
 	});
 
 	it("shows unavailable preview state without fetching when no preview source exists", () => {
@@ -308,13 +314,8 @@ describe("DocumentPreviewRenderer", () => {
 			mimeType: "application/pdf",
 		});
 
-		expect(screen.getByText("Preview not available")).toBeInTheDocument();
-		expect(
-			screen.queryByText("Preview not available for this file type"),
-		).not.toBeInTheDocument();
-		expect(
-			screen.queryByRole("button", { name: /retry/i }),
-		).not.toBeInTheDocument();
+		expect(screen.getByText("Couldn't open this file.")).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Try again" })).toBeDisabled();
 		expect(global.fetch).not.toHaveBeenCalled();
 	});
 
@@ -326,10 +327,8 @@ describe("DocumentPreviewRenderer", () => {
 			mimeType: "application/pdf",
 		});
 
-		expect(screen.getByText("Preview not available")).toBeInTheDocument();
-		expect(
-			screen.queryByRole("button", { name: /retry/i }),
-		).not.toBeInTheDocument();
+		expect(screen.getByText("Couldn't open this file.")).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Try again" })).toBeDisabled();
 		expect(global.fetch).not.toHaveBeenCalled();
 	});
 
@@ -369,10 +368,10 @@ describe("DocumentPreviewRenderer", () => {
 		});
 
 		expect(
-			await screen.findByText("Preview not available for this file type"),
+			await screen.findByText("Couldn't open this file."),
 		).toBeInTheDocument();
 		await fireEvent.click(
-			screen.getByRole("button", { name: /download file/i }),
+			screen.getByRole("button", { name: /download instead/i }),
 		);
 		expect(createObjectURL).toHaveBeenCalled();
 		expect(revokeObjectURL).toHaveBeenCalledWith("blob:preview-url");
@@ -390,7 +389,7 @@ describe("DocumentPreviewRenderer", () => {
 		openPreview({ filename: "Q3 bundle v1.2", mimeType: "application/zip" });
 
 		await fireEvent.click(
-			await screen.findByRole("button", { name: /download file/i }),
+			await screen.findByRole("button", { name: /download instead/i }),
 		);
 		expect(names).toEqual(["Q3 bundle v1.2.zip"]);
 	});
@@ -407,7 +406,7 @@ describe("DocumentPreviewRenderer", () => {
 		openPreview({ filename: "Q3 bundle v1.2", mimeType: "application/zip" });
 
 		await fireEvent.click(
-			await screen.findByRole("button", { name: /download file/i }),
+			await screen.findByRole("button", { name: /download instead/i }),
 		);
 		expect(names).toEqual(["Q3 bundle v1.2.zip"]);
 	});

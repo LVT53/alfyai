@@ -1,6 +1,7 @@
 <script lang="ts">
 import { untrack } from "svelte";
 import { t } from "$lib/i18n";
+import { previewZoomGestures } from "../preview-zoom-gestures";
 import DocumentPreviewToolbar from "../../DocumentPreviewToolbar.svelte";
 
 const MIN_IMAGE_ZOOM = 0.5;
@@ -10,10 +11,12 @@ let {
 	blob,
 	filename,
 	alt = filename,
+	onError,
 }: {
 	blob: Blob;
 	filename: string;
 	alt?: string;
+	onError?: (message: string) => void;
 } = $props();
 
 let objectUrl = $state<string | null>(null);
@@ -128,12 +131,6 @@ function applyPan(nextPanX: number, nextPanY: number) {
 	panY = clampPanValue(nextPanY, bounds.y);
 }
 
-function handleWheel(event: WheelEvent) {
-	if (zoom <= 1 && !event.ctrlKey && !event.metaKey) return;
-	event.preventDefault();
-	setZoomLevel(zoom + (event.deltaY < 0 ? 0.25 : -0.25));
-}
-
 function handlePointerDown(event: PointerEvent) {
 	if (zoom <= 1) return;
 	event.preventDefault();
@@ -164,9 +161,11 @@ function handlePointerUp(event: PointerEvent) {
 function handleImageError() {
 	releaseActivePointerCapture();
 	imageLoadFailed = true;
+	onError?.($t("filePreview.couldntOpen"));
 }
 </script>
 
+<div class="image-viewer">
 <DocumentPreviewToolbar
 	{zoom}
 	onZoomIn={zoomIn}
@@ -182,7 +181,7 @@ function handleImageError() {
 	role="region"
 	aria-label={$t('documentWorkspace.imagePreviewLabel', { filename })}
 	bind:this={stageElement}
-	onwheel={handleWheel}
+	use:previewZoomGestures={{ getZoom: () => zoom, setZoom: setZoomLevel }}
 	onpointerdown={handlePointerDown}
 	onpointermove={handlePointerMove}
 	onpointerup={handlePointerUp}
@@ -199,19 +198,27 @@ function handleImageError() {
 		/>
 	{:else if imageLoadFailed}
 		<div class="image-preview-error" role="alert">
-			{$t('documentWorkspace.previewLoadFailed')}
+			{$t('filePreview.couldntOpen')}
 		</div>
 	{/if}
 </div>
+</div>
 
 <style>
+	.image-viewer {
+		position: relative;
+		display: flex;
+		flex: 1 1 auto;
+		min-height: 0;
+	}
 	.image-preview-stage {
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		min-height: 52vh;
+		flex: 1 1 auto;
+		min-height: min(52vh, 100%);
 		overflow: hidden;
-		padding: 1rem;
+		padding: 1rem 1rem 4rem;
 		background: var(--surface-page);
 		cursor: default;
 		touch-action: pan-y;

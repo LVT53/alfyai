@@ -36,7 +36,7 @@ let { lit = null }: { lit?: string | null } = $props();
 		<div class="card"><DrawnChatCard kind="file" {lit} spot="download" /></div>
 	</div>
 	<div class="panel">
-		<DrawnPanel {lit} spots={{ history: 'history', download: 'download' }}>
+		<DrawnPanel {lit} file={lit === 'download'} spots={{ history: 'history', download: 'download' }}>
 			<div
 				class="page"
 				data-drawing-spot="document"

@@ -8,7 +8,7 @@
  * `DocumentWorkspace.svelte`'s header actions. The body is whatever the drawing
  * puts in it.
  */
-import { ChevronLeft, Clock, Download, Volume2, X } from "@lucide/svelte";
+import { ChevronLeft, Clock, Download, Ellipsis, Volume2, X } from "@lucide/svelte";
 import type { Snippet } from "svelte";
 import { t } from "$lib/i18n";
 import DrawnBar from "./DrawnBar.svelte";
@@ -16,10 +16,12 @@ import { isLit } from "./drawing-spot";
 
 let {
 	lit = null,
+	file = false,
 	spots = {},
 	children = undefined,
 }: {
 	lit?: string | null;
+	file?: boolean;
 	/** The spot ids the header's History clock and Download carry. */
 	spots?: { history?: string; download?: string };
 	/** The item's body. */
@@ -31,9 +33,10 @@ let {
 	<div class="head">
 		<span class="crumb">
 			<span class="drawn-ic"><ChevronLeft size="100%" strokeWidth={2.2} aria-hidden="true" /></span>
-			<span class="crumb-word">{$t('artifacts.panel.crumb')}</span>
+			<span class="crumb-word" class:file-crumb={file}>{$t(file ? "artifacts.panel.fileBack" : "artifacts.panel.crumb")}</span>
 		</span>
 		<span class="title"><DrawnBar width="70%" /></span>
+		{#if !file}
 		<span
 			class="action"
 			data-drawing-spot={spots.history}
@@ -44,6 +47,7 @@ let {
 		<span class="action">
 			<span class="drawn-ic"><Volume2 size="100%" strokeWidth={2} aria-hidden="true" /></span>
 		</span>
+		{/if}
 		<span
 			class="action"
 			data-drawing-spot={spots.download}
@@ -51,6 +55,11 @@ let {
 		>
 			<span class="drawn-ic"><Download size="100%" strokeWidth={2} aria-hidden="true" /></span>
 		</span>
+		{#if file}
+			<span class="action">
+				<span class="drawn-ic"><Ellipsis size="100%" aria-hidden="true" /></span>
+			</span>
+		{/if}
 		<span class="action">
 			<span class="drawn-ic"><X size="100%" strokeWidth={2.1} aria-hidden="true" /></span>
 		</span>
@@ -93,6 +102,11 @@ let {
 		letter-spacing: 0.08em;
 		text-transform: uppercase;
 		white-space: nowrap;
+	}
+
+	.file-crumb {
+		text-transform: none;
+		letter-spacing: 0;
 	}
 
 	.title {

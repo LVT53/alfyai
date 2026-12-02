@@ -528,7 +528,7 @@ describe("PdfPreview", () => {
 		resolveSecondPage();
 	});
 
-	it("shows the shared Spinner primitive (not the old CSS-ring spinner) while the document is loading", async () => {
+	it("shows a page skeleton while the document is loading", async () => {
 		let resolveDocument: (doc: unknown) => void = () => undefined;
 		const pendingDocumentPromise = new Promise((resolve) => {
 			resolveDocument = resolve;
@@ -550,9 +550,10 @@ describe("PdfPreview", () => {
 				document.querySelector(".pdf-rendering-overlay"),
 			).toBeInTheDocument();
 		});
-		const spinner = screen.getByTestId("spinner");
-		expect(spinner).toHaveClass("animate-spin");
-		expect(document.querySelector(".spinner-sm")).not.toBeInTheDocument();
+		expect(screen.getByRole("status")).toHaveTextContent("Loading preview...");
+		expect(
+			document.querySelector(".preview-page-skeleton"),
+		).toBeInTheDocument();
 
 		resolveDocument({ numPages: 1, getPage: mockPdfGetPage });
 		await waitFor(() => {
@@ -580,7 +581,7 @@ describe("PdfPreview", () => {
 			expect(addEventListenerSpy).toHaveBeenCalledWith(
 				"touchmove",
 				expect.any(Function),
-				{ passive: false },
+				expect.objectContaining({ passive: false }),
 			);
 		});
 

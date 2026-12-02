@@ -42,8 +42,7 @@ import {
 } from "$lib/stores/upload-limits";
 import { formatByteSize, formatCountBadge } from "$lib/utils/format";
 import { formatMediumDateTime } from "$lib/utils/time";
-import { readErrorPayload } from "$lib/client/api/http";
-import { captureSessionRequest } from "$lib/stores/session";
+import { readKnowledgeText } from "$lib/client/api/knowledge";
 import { type I18nKey, t } from "$lib/i18n";
 import {
 	AppWindow,
@@ -856,27 +855,7 @@ async function toggleAiVersion(documentId: string, promptArtifactId: string) {
 	};
 
 	try {
-		const generation = captureSessionRequest();
-		const response = await fetch(`/api/knowledge/${promptArtifactId}`, {
-			signal: controller.signal,
-		});
-		if (!response.ok) {
-			// Two things at once. `readErrorPayload` is how every centrally-routed
-			// call notices an expired session — it reads the gate's
-			// `x-session-expired` header off the response and raises the shell's
-			// signed-out row — and this raw `fetch` bypassed it, so a 401 here
-			// left the panel stuck with nothing on screen to explain it. And the
-			// status code was interpolated into user-visible copy, which after
-			// the 401 change read literally "Failed to load content (401)".
-			await readErrorPayload(
-				response,
-				$t("knowledge.aiVersionLoadFailed"),
-				generation,
-			).catch(() => undefined);
-			throw new Error($t("knowledge.aiVersionLoadFailed"));
-		}
-		const data = await response.json();
-		const text = data?.artifact?.contentText ?? null;
+		const text = await readKnowledgeText(promptArtifactId, controller.signal);
 		aiVersionContent = {
 			...aiVersionContent,
 			[promptArtifactId]: {
@@ -892,10 +871,7 @@ async function toggleAiVersion(documentId: string, promptArtifactId: string) {
 			[promptArtifactId]: {
 				loading: false,
 				text: null,
-				error:
-					error instanceof Error
-						? error.message
-						: $t("knowledge.aiVersionLoadFailed"),
+				error: $t("knowledge.aiVersionLoadFailed"),
 			},
 		};
 	} finally {

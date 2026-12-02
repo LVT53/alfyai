@@ -42,6 +42,7 @@ export {
 	listConversationOwnedArtifacts,
 	mapArtifact,
 	mapArtifactSummary,
+	renameFileDisplayName,
 	safeStem,
 	WORKING_SET_DOCUMENT_TOKEN_BUDGET,
 	WORKING_SET_OUTPUT_TOKEN_BUDGET,

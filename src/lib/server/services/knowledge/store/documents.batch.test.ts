@@ -23,9 +23,11 @@ vi.mock("$lib/server/db", () => ({
 }));
 
 const { getLogicalDocumentForArtifact } = await import("./documents");
-const { attachImagePreviews, getLogicalDocumentsForArtifacts } = await import(
-	"../store"
-);
+const {
+	attachImagePreviews,
+	getLogicalDocumentsForArtifacts,
+	renameFileDisplayName,
+} = await import("../store");
 
 const OWNER = "owner";
 const STRANGER = "stranger";
@@ -331,6 +333,44 @@ beforeEach(() => {
 
 afterEach(() => {
 	memory.close();
+});
+
+it("renames only the owning user's file display label and leaves file metadata intact", async () => {
+	addArtifact({
+		id: "rename-source",
+		type: "source_document",
+		name: "original.pdf",
+		metadata: { extractionProducer: "mineru" },
+		contentText: "original text",
+	});
+	expect(
+		await renameFileDisplayName(STRANGER, "rename-source", "Forbidden"),
+	).toBe(false);
+	expect(await renameFileDisplayName(OWNER, "their-upload", "Forbidden")).toBe(
+		false,
+	);
+	expect(
+		await renameFileDisplayName(OWNER, "rename-source", "Quarterly brief"),
+	).toBe(true);
+
+	const row = await memory.db.query.artifacts.findFirst({
+		where: (artifacts, { eq }) => eq(artifacts.id, "rename-source"),
+	});
+	expect(row).toMatchObject({
+		name: "original.pdf",
+		contentText: "original text",
+		updatedAt: NOW,
+		metadataJson: JSON.stringify({
+			extractionProducer: "mineru",
+			fileDisplayName: "Quarterly brief",
+		}),
+	});
+	expect(
+		await getLogicalDocumentForArtifact(OWNER, "rename-source"),
+	).toMatchObject({
+		name: "original.pdf",
+		fileDisplayName: "Quarterly brief",
+	});
 });
 
 describe("getLogicalDocumentsForArtifacts", () => {

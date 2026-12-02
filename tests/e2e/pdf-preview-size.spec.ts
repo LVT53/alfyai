@@ -120,3 +120,81 @@ test("a PDF's preview takes the page's final size at once, with no default-sized
 		await cleanUpConversation(conversationId);
 	}
 });
+
+test("the File card opens a keyboard-accessible viewer on desktop and phone", async ({
+	browser,
+	page,
+}, testInfo) => {
+	await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+	await page.setViewportSize({ width: 1440, height: 900 });
+	const { conversationId, artifactId } = await seedDocument();
+	try {
+		await login(page);
+		await seedPdfCard(page.request, conversationId, artifactId);
+		const session = await page.context().storageState();
+		const baseURL = new URL(page.url()).origin;
+		for (const viewport of [
+			{ width: 1440, height: 900 },
+			{ width: 390, height: 844 },
+		]) {
+			const phone = viewport.width === 390;
+			const context = await browser.newContext({
+				baseURL,
+				storageState: session,
+				viewport,
+				hasTouch: phone,
+				isMobile: phone,
+			});
+			try {
+				const devicePage = await context.newPage();
+				await devicePage.emulateMedia({
+					colorScheme: "light",
+					reducedMotion: "reduce",
+				});
+				await devicePage.goto(`/chat/${conversationId}`, {
+					waitUntil: "networkidle",
+				});
+				const open = devicePage
+					.getByTestId("file-production-card")
+					.getByRole("button", { name: /^Open .*\.pdf$/ });
+				await expect(open).toBeVisible();
+				await devicePage.screenshot({
+					path: testInfo.outputPath(`file-card-${viewport.width}.png`),
+				});
+				await open.click();
+				await expect(devicePage.getByTestId("pdf-preview")).toBeVisible();
+				await expect(devicePage.locator(".pdf-rendering-overlay")).toHaveCount(
+					0,
+					{
+						timeout: 30_000,
+					},
+				);
+				await expect(
+					devicePage.getByRole("button", { name: "Back", exact: true }),
+				).toBeVisible();
+				const zoomIn = devicePage.getByRole("button", { name: "Zoom in" });
+				await expect(zoomIn).toBeVisible();
+				expect((await zoomIn.boundingBox())?.height).toBe(phone ? 44 : 36);
+				await devicePage.screenshot({
+					path: testInfo.outputPath(`file-viewer-${viewport.width}.png`),
+				});
+				await zoomIn.press("Enter");
+				await expect(
+					devicePage.getByRole("button", { name: "Reset zoom" }),
+				).toHaveText("125%");
+				await devicePage.getByRole("button", { name: "Fit to width" }).click();
+				await expect(
+					devicePage.getByRole("button", { name: "Reset zoom" }),
+				).toHaveText("100%");
+				await devicePage
+					.getByRole("button", { name: "Back", exact: true })
+					.click();
+				await expect(devicePage.getByTestId("pdf-preview")).toHaveCount(0);
+			} finally {
+				await context.close();
+			}
+		}
+	} finally {
+		await cleanUpConversation(conversationId);
+	}
+});

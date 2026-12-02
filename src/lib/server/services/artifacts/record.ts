@@ -144,7 +144,8 @@ export function titleForArtifactRow(row: {
 	const title = parseArtifactMetadata(row.metadataJson)?.title.trim();
 	if (title) return title;
 	if (row.type === "generated_output") {
-		const label = parseJsonRecord(row.metadataJson)?.documentLabel;
+		const metadata = parseJsonRecord(row.metadataJson);
+		const label = metadata?.fileDisplayName ?? metadata?.documentLabel;
 		if (typeof label === "string" && label.trim()) return label.trim();
 	}
 	return row.name;
