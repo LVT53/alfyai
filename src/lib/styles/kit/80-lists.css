@@ -1,0 +1,896 @@
+/* Lists, tables, cards and their controls.
+   Add data-kit to .list:where([data-kit]), .card:where([data-kit]), .toolbar:where([data-kit]), .tile:where([data-kit]) and .avatar:where([data-kit]) themselves when
+   adopting these styles. Older surfaces also use those names privately. */
+.list:where([data-kit]) {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+.list-row {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	min-width: 0;
+	border-bottom: 1px solid var(--border-default);
+}
+.list-row:last-child {
+	border-bottom: 0;
+}
+.list-main {
+	display: flex;
+	flex: 1 1 auto;
+	align-items: center;
+	gap: 14px;
+	min-width: 0;
+	min-height: var(
+		--row-h,
+		56px
+	); /* set --row-h on the row for a taller one (60px for a file) */
+	padding: 10px 12px;
+	border: 0;
+	border-radius: var(--radius-sm);
+	background-color: transparent;
+	color: var(--text-primary);
+	text-align: left;
+	text-decoration: none;
+	cursor: pointer;
+	transition: background-color var(--duration-micro) var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+	.list-main:not(.list-main--static):hover {
+		background-color: var(--surface-hover);
+	}
+}
+.list-main:not(.list-main--static):active {
+	background-color: var(--surface-hover);
+}
+.list-lead {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 36px;
+	height: 36px;
+	border-radius: var(--radius-md);
+	background-color: var(--surface-elevated);
+	color: var(--icon-muted);
+}
+.list-thumb {
+	flex: none;
+	width: 40px;
+	height: 40px;
+	border-radius: var(--radius-md);
+	object-fit: cover;
+	background-color: var(--surface-elevated);
+}
+.list-text {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	gap: 3px;
+	min-width: 0;
+}
+:where(.list-row) .list-title {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: var(--text-md);
+	line-height: 1.4;
+	color: var(--text-primary);
+}
+.list-meta {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 0.75rem;
+	line-height: 1.4;
+	color: var(--text-muted);
+}
+.list-trail {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 4px;
+	padding-inline-end: 4px;
+}
+.list-row--wrap .list-title,
+.list-row--wrap .list-meta {
+	white-space: normal;
+}
+
+/* A row action stays visible on narrow or touch layouts and while focused or open. */
+@media (width >= 640px) and (hover: hover) and (pointer: fine) {
+	.hover-host:not(:hover, :focus-within, :has([aria-expanded="true"]))
+		.hover-show {
+		opacity: 0;
+	}
+}
+.hover-show {
+	transition: opacity var(--duration-micro) var(--ease-out);
+}
+
+/* ---- section header: sentence case, quiet ---- */
+.section-head {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 4px 0;
+	min-width: 0;
+}
+.section-title {
+	font-size: 0.8125rem;
+	font-weight: 700;
+	line-height: 1.4;
+	color: var(--text-muted);
+}
+.section-count {
+	flex: none;
+	white-space: nowrap;
+	font-size: 0.75rem;
+	color: var(--text-muted);
+	font-variant-numeric: tabular-nums;
+}
+.section-action {
+	min-width: var(--hit);
+	min-height: var(--hit);
+	max-width: 100%;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--text-muted);
+	font-size: 0.75rem;
+	cursor: pointer;
+	transition: color var(--duration-micro) var(--ease-out);
+}
+.section-action:hover {
+	color: var(--text-primary);
+}
+
+/* ---- table: sentence-case headers, hairline rows ---- */
+.table-wrap {
+	position: relative; /* a positioned scroll box also contains an .sr-only header */
+	max-width: 100%;
+	overflow-x: auto;
+}
+:where(.table-wrap) > .table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 0.875rem;
+}
+:where(.table-wrap) > .table th {
+	padding: 10px 12px;
+	border-bottom: 1px solid var(--border-default);
+	color: var(--text-muted);
+	font-size: 0.75rem;
+	font-weight: 700;
+	text-align: left;
+	white-space: nowrap;
+}
+:where(.table-wrap) > .table td {
+	padding: 12px;
+	border-bottom: 1px solid var(--border-default);
+	vertical-align: middle;
+}
+/* The row fill runs flush to the edges of the table's framed box. */
+:where(.table-wrap) > .table tbody tr {
+	border-radius: 0;
+	transition: background-color var(--duration-micro) var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+	:where(.table-wrap) > .table tbody tr:hover {
+		background-color: var(--surface-hover);
+	}
+}
+:where(.table-wrap) > .table .table-num {
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+}
+:where(.table-wrap > .table) .table-sort {
+	min-width: var(--hit);
+	max-width: 100%;
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+	transition: color var(--duration-micro) var(--ease-out);
+}
+:where(.table-wrap > .table) .table-sort:hover {
+	color: var(--text-primary);
+}
+/* a 28px target; 44px on touch (every table with a sort button, the data table included) */
+:where(.table-wrap) > .table th .table-sort {
+	min-height: max(28px, var(--hit));
+}
+/* the column the table is sorted by: the primary text colour */
+:where(.table-wrap) > .table th[aria-sort="ascending"] .table-sort,
+:where(.table-wrap) > .table th[aria-sort="descending"] .table-sort {
+	color: var(--text-primary);
+}
+/* a framed table (inside a panel or a card): a hairline box with rounded corners, no rule under its last row */
+.table-wrap--framed {
+	border: 1px solid var(--border-default);
+	border-radius: var(--radius-lg);
+}
+/* a ticked row of a table: the same fill as a ticked list row, kept under the hover wash */
+:where(.table-wrap) > .table tbody tr.is-selected {
+	background-color: var(--surface-selected);
+}
+@media (hover: hover) and (pointer: fine) {
+	:where(.table-wrap) > .table tbody tr.is-selected:hover {
+		background-color: color-mix(
+			in srgb,
+			var(--surface-selected) 94%,
+			var(--text-primary)
+		);
+	}
+}
+/* fixed column widths: <table class="table table--fixed"><col style="--w: 130px">; a column with no --w shares the rest */
+:where(.table-wrap) > .table--fixed {
+	table-layout: fixed;
+}
+:where(.table-wrap) > .table--fixed col {
+	width: var(--w, auto);
+}
+:where(.table-wrap) > .table--fixed td {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+/* tighter cells for a table in a narrow panel */
+:where(.table-wrap) > .table--compact th,
+:where(.table-wrap) > .table--compact td {
+	padding: 10px 12px;
+}
+/* a cell that is only a number or a quiet value */
+:where(.table-wrap) > .table td.is-muted {
+	color: var(--text-muted);
+}
+
+.table-wrap--framed > .table tbody tr:last-child td {
+	border-bottom: 0;
+}
+/* ---- card (settings-card, memory-card) ---- */
+.card:where([data-kit]) {
+	min-width: 0;
+	padding: var(--space-lg);
+	border: 1px solid var(--border-default);
+	border-radius: var(--radius-lg);
+	background-color: var(--surface-overlay);
+}
+.card:where([data-kit]).card--elevated {
+	background-color: var(--surface-elevated);
+}
+.card:where([data-kit]).card--danger {
+	border-color: color-mix(in srgb, var(--danger) 26%, var(--border-default));
+}
+:where(.card[data-kit]) > .card-head {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 1rem;
+	margin-bottom: var(--space-md);
+}
+:where(.card[data-kit], .card[data-kit] > .card-head) > .card-title {
+	font-size: 0.9375rem;
+	font-weight: 700;
+	line-height: 1.3;
+	color: var(--text-primary);
+}
+:where(.card[data-kit], .card[data-kit] > .card-head) > .card-desc {
+	margin-top: 0.25rem;
+	font-size: 0.8125rem;
+	line-height: 1.5;
+	color: var(--text-muted);
+}
+
+/* a card whose content fills it edge to edge (a list, a table): no padding, its corners clip the content */
+.card:where([data-kit]).card--flush {
+	padding: 0;
+	overflow: hidden;
+}
+
+/* ---- toolbar and bulk bar ---- */
+.toolbar:where([data-kit]) {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-sm);
+	padding: 6px;
+	border: 1px solid var(--border-default);
+	border-radius: var(--radius-lg);
+	background-color: var(--surface-elevated);
+}
+:where(.toolbar[data-kit]) > .toolbar-count {
+	margin-right: auto; /* the count sits at the left, the buttons at the right */
+	padding: 0 8px;
+	font-size: 0.8125rem;
+	font-weight: 700;
+}
+.toolbar:where([data-kit]).toolbar--floating {
+	box-shadow: var(--shadow-md);
+	background-color: var(--menu-surface);
+}
+
+/* ---- icon tile and avatar ---- */
+.tile:where([data-kit]) {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 36px;
+	height: 36px;
+	border-radius: var(--radius-md);
+	background-color: var(--surface-elevated);
+	color: var(--icon-muted);
+}
+.tile:where([data-kit]).tile--sm {
+	width: 28px;
+	height: 28px;
+}
+.tile:where([data-kit]).tile--lg {
+	width: 48px;
+	height: 48px;
+	border-radius: var(--radius-lg);
+}
+.tile:where([data-kit]).tile--md {
+	width: 32px;
+	height: 32px;
+}
+.tile:where([data-kit]).tile--accent {
+	background-color: var(--accent-tint);
+	color: var(--accent-text);
+}
+.tile:where([data-kit]).tile--danger {
+	background-color: var(--danger-tint);
+	color: var(--danger);
+}
+.tile:where([data-kit]).tile--warning {
+	background-color: var(--warning-tint);
+	color: var(--warning-text);
+}
+.tile:where([data-kit]).tile--success {
+	background-color: var(--success-tint);
+	color: var(--success-text);
+}
+.tile:where([data-kit]).tile--ghost {
+	background-color: transparent;
+}
+.avatar:where([data-kit]) {
+	display: inline-grid;
+	flex: none;
+	place-items: center;
+	width: 28px;
+	height: 28px;
+	border-radius: 50%;
+	background-color: var(--kit-avatar-bg);
+	color: var(--kit-avatar-ink);
+	font-size: 12px;
+	font-weight: 700;
+	line-height: 1;
+	letter-spacing: 0;
+	user-select: none;
+}
+.avatar:where([data-kit]).avatar--md {
+	width: 36px;
+	height: 36px;
+	font-size: 14px;
+}
+.avatar:where([data-kit]).avatar--lg {
+	width: 56px;
+	height: 56px;
+	font-size: 22px;
+}
+
+/* ==========================================================================
+   LIST-ROW FAMILY: one anatomy (.list-row > .list-main > .list-lead + .list-text + .list-trail), a few modifiers.
+   Every list in the app is one of these: files, search results, projects, skills, the library picker.
+   Two-line titles are .clamp (README 6.9); the row's height is --row-h.
+   ========================================================================== */
+/* a row you tick: the row is a <label> (so the whole row toggles), a check cell leads, a ticked row is filled
+     <label class="list-row list-row--pick is-selected"><span class="list-check"><input type="checkbox" class="checkbox" checked></span><span class="list-main">...</span></label> */
+.list-row--pick {
+	border-radius: var(--radius-sm);
+	cursor: pointer;
+}
+.list-row--pick.is-selected {
+	background-color: var(--surface-selected);
+}
+.list-check {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	align-self: stretch;
+	min-width: max(36px, var(--hit));
+	padding-inline-start: 4px;
+}
+/* a read-only row: no wash and no pointer (a list of things you cannot open) */
+.list-main--static {
+	cursor: default;
+}
+/* a compact row: 52px (--row-h still overrides), 6px above and below, square corners so it sits flush inside a card */
+.list-row--compact > .list-main {
+	min-height: var(--row-h, 52px);
+	padding-block: 6px;
+	border-radius: 0;
+}
+/* an indented child of the row above (a skill's variant): 48px, text lined up under its parent's */
+.list-row--child > .list-main {
+	min-height: var(--row-h, 48px);
+	padding-block: 6px;
+	padding-inline-start: 40px;
+}
+/* An option is the row target, with no hairline. A combobox that keeps focus
+   on its input sets data-list-keyboard on .list while keyboard navigation
+   drives aria-activedescendant, and removes it when returning to pointer
+   input. This keeps the cursor visible on narrow or touch layouts. */
+.list-row--option {
+	gap: 12px;
+	min-height: var(--row-h, 56px);
+	padding: 8px 12px;
+	border-bottom: 0;
+	border-radius: var(--radius-md);
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+	transition: background-color var(--duration-micro) var(--ease-out);
+}
+@media (width >= 640px) and (hover: hover) and (pointer: fine) {
+	.list-row--option.is-active {
+		background-color: var(--surface-hover);
+	}
+}
+.list-row--option:active,
+.list-row--option.is-active:focus-visible,
+:where(.list[data-list-keyboard]) > .list-row--option.is-active {
+	background-color: var(--surface-hover);
+}
+/* an option's lead is a 40px tile whether it holds an icon or a picture, so the text of a mixed list lines up */
+.list-row--option .list-lead,
+.list-row--option .list-thumb {
+	width: 40px;
+	height: 40px;
+}
+/* a lead that holds a picture (40px), with an optional duration over its corner */
+.list-lead--thumb {
+	position: relative;
+	width: 40px;
+	height: 40px;
+	overflow: hidden;
+}
+.list-lead--thumb img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+.list-dur {
+	position: absolute;
+	right: 2px;
+	bottom: 2px;
+	padding: 1px 4px;
+	border-radius: 4px;
+	background-color: color-mix(in srgb, var(--text-primary) 72%, transparent);
+	color: var(--surface-page);
+	font-size: var(--text-2xs);
+	line-height: 1.3;
+	letter-spacing: 0;
+	font-variant-numeric: tabular-nums;
+}
+
+/* a large result: a 64px picture (48px for an icon tile) and a bold title. The picture's rule comes last: a lead
+   that is both .list-lead and .list-lead--thumb is the picture's size. */
+.list-row--lg {
+	gap: 14px;
+	padding: 12px;
+}
+.list-row--lg .list-lead {
+	width: 48px;
+	height: 48px;
+	border-radius: var(--radius-lg);
+}
+.list-row--lg .list-lead--thumb,
+.list-row--lg .list-thumb {
+	width: 64px;
+	height: 64px;
+	border-radius: var(--radius-lg);
+}
+.list-row--lg .list-title {
+	font-size: var(--text-base);
+	font-weight: 700;
+}
+/* parts */
+.list-snip {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: var(--text-sm);
+	line-height: 1.4;
+	color: var(--text-secondary);
+}
+.list-time {
+	flex: none;
+	font-size: var(--text-xs);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+	color: var(--text-muted);
+}
+/* a section head that lines up with the text of rows that have a 12px inset */
+.section-head--inset {
+	padding: 6px 12px 4px;
+}
+/* a "Show more" row at the end of a list: a ghost button, centred (--start lines it up with the row text,
+   --list-more-indent from the left); .list-more-count is the number of hidden rows */
+.list-more {
+	display: flex;
+	justify-content: center;
+	padding: 12px 0 4px;
+}
+.list-more--start {
+	justify-content: flex-start;
+	padding: 4px 12px 4px var(--list-more-indent, 64px);
+}
+.list-more-count {
+	margin-left: 4px;
+	font-variant-numeric: tabular-nums;
+	color: var(--text-muted);
+}
+/* the search and the controls above a list: the search takes the room, the buttons keep their size */
+.list-tools {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-sm);
+}
+.list-tools > .search {
+	flex: 1 1 220px;
+	min-width: 0;
+}
+.list-tools
+	> :is(button, .seg, .select, .btn-primary, .btn-secondary, .btn-ghost) {
+	flex: none;
+}
+
+/* ---- toolbar variants ---- */
+/* docked: a bulk-action or save bar that sticks to the bottom of its scroll box (the section index's phone
+   strip and sheet, z 3, cover it) */
+.toolbar:where([data-kit]).toolbar--dock {
+	position: sticky;
+	z-index: 2;
+	bottom: var(--space-md);
+	margin-top: var(--space-md);
+	box-shadow: var(--shadow-md);
+	background-color: var(--menu-surface);
+	/* a bar that appears with a change (the save bar) rises in; its [hidden] sinks it out again, quicker */
+	transition:
+		opacity var(--duration-micro) var(--ease-in),
+		transform var(--duration-micro) var(--ease-in),
+		display var(--duration-micro) allow-discrete;
+}
+.toolbar:where([data-kit]).toolbar--dock:where(:not([hidden])) {
+	transition:
+		opacity var(--duration-standard) var(--ease-out),
+		transform var(--duration-standard) var(--ease-out),
+		display var(--duration-standard) allow-discrete;
+}
+.toolbar:where([data-kit]).toolbar--dock[hidden] {
+	display: none;
+	opacity: 0;
+	transform: translateY(8px);
+}
+@starting-style {
+	.toolbar:where([data-kit]).toolbar--dock {
+		opacity: 0;
+		transform: translateY(8px);
+	}
+}
+
+/* a pill: round, one row, a menu's surface (a viewer's zoom chip, a lightbox bar); its buttons are round too */
+.toolbar:where([data-kit]).toolbar--pill {
+	overflow-x: auto;
+	flex-wrap: nowrap;
+	max-width: calc(100% - 24px);
+	gap: 2px;
+	padding: 4px;
+	border-color: var(--menu-border);
+	border-radius: var(--radius-full);
+	background-color: var(--menu-surface);
+	box-shadow: var(--menu-shadow);
+}
+.toolbar:where([data-kit]).toolbar--pill
+	> :is(.btn-icon, .btn-icon-bare, .btn-ghost) {
+	border-radius: var(--radius-full);
+}
+/* over a viewer: centred, 16px from the bottom (--top: from the top) */
+.toolbar:where([data-kit]).toolbar--overlay {
+	position: absolute;
+	z-index: 5;
+	bottom: var(--space-md);
+	left: 50%;
+	transform: translateX(-50%);
+	pointer-events: none;
+}
+.toolbar:where([data-kit]).toolbar--overlay.toolbar--top {
+	top: var(--space-md);
+	bottom: auto;
+}
+/* an overlay floats over a picture or a page the person is also working on (a zoom bar, a caption): a tap or a drag
+   lands on what is under it, except on its controls */
+.toolbar:where([data-kit]).toolbar--overlay
+	:is(
+		button,
+		a[href],
+		input,
+		select,
+		textarea,
+		[role="button"],
+		[role="slider"],
+		[tabindex]
+	) {
+	pointer-events: auto;
+}
+
+/* flat: a full-width row under a header (an editor's toolbar): a hairline, no box; a phone scrolls it sideways */
+.toolbar:where([data-kit]).toolbar--bar {
+	overflow-x: auto;
+	flex-wrap: nowrap;
+	gap: 2px;
+	padding: 6px 12px;
+	border-width: 0 0 1px;
+	border-color: var(--border-subtle);
+	border-radius: 0;
+	background-color: transparent;
+	color: var(--icon-muted);
+}
+
+:where(.toolbar[data-kit]) > .toolbar-sep {
+	flex: none;
+	width: 1px;
+	height: 20px;
+	margin: 0 4px;
+	background-color: var(--border-default);
+}
+/* a value that sits between buttons ("120%", "3 / 12"): tabular, a width that does not jump */
+:where(.toolbar[data-kit]) > .toolbar-value {
+	min-width: 3.4em;
+	padding: 0 2px;
+	color: var(--text-primary);
+	font-size: 0.8125rem;
+	font-variant-numeric: tabular-nums;
+	text-align: center;
+	white-space: nowrap;
+}
+
+/* Inline edit gives the field the remaining room beside Save and Cancel. */
+.inline-edit {
+	display: flex;
+	flex: 1 1 auto;
+	align-items: center;
+	gap: 4px;
+	min-width: 0;
+}
+.inline-edit > .input {
+	flex: 1 1 auto;
+	width: auto;
+	min-width: 0;
+}
+.inline-edit > .btn-icon-bare {
+	flex: none;
+}
+/* renaming a page's own title: the serif, 28px (22px on a phone), a 44px field */
+.inline-edit--title {
+	max-width: 640px;
+}
+.inline-edit--title > .input {
+	min-height: 44px;
+	font-family: var(--font-serif);
+	font-size: 1.75rem;
+	line-height: 1.2;
+	letter-spacing: -0.02em;
+}
+
+/* A side panel's open tabs scroll within their strip. */
+.tab-strip {
+	display: flex;
+	min-width: 0;
+	max-width: 100%;
+	gap: 2px;
+	padding: 8px 8px 0;
+	overflow-x: auto;
+	border-bottom: 1px solid var(--border-default);
+	scrollbar-width: none;
+}
+.tab-strip::-webkit-scrollbar {
+	display: none;
+}
+.tab-strip-item {
+	position: relative;
+	display: flex;
+	flex: none;
+	align-items: center;
+	max-width: 12.5rem;
+	margin-bottom: -1px;
+	border: 1px solid transparent;
+	border-bottom: 0;
+	border-radius: var(--radius-md) var(--radius-md) 0 0;
+	color: var(--text-muted);
+}
+.tab-strip-item[aria-current="true"] {
+	border-color: var(--border-default);
+	background-color: var(--surface-page);
+	color: var(--text-primary);
+}
+.tab-strip-item[aria-current="true"]::after {
+	content: "";
+	position: absolute;
+	right: 0;
+	bottom: -1px;
+	left: 0;
+	height: 1px;
+	background-color: var(--surface-page);
+}
+.tab-strip-main {
+	min-width: var(--hit);
+	max-width: 9.5rem;
+	min-height: max(34px, var(--hit));
+	padding: 0 4px 0 12px;
+	overflow: hidden;
+	border: 0;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	font-size: var(--text-sm);
+	text-align: left;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.tab-strip-more {
+	flex: none;
+	margin-right: 2px;
+}
+
+/* Shared keyboard focus stays visible inside clipped rows and scroll strips. */
+:is(
+	.list-main,
+	.list-row--option,
+	.section-action,
+	.table-sort,
+	.tab-strip-main
+):focus-visible {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: -2px;
+}
+
+.cols-2 {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--gap, var(--space-md));
+}
+
+.icon--accent {
+	color: var(--accent);
+}
+
+.icon--muted {
+	color: var(--icon-muted);
+}
+
+.clamp.clamp {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: var(--lines, 2);
+	line-clamp: var(--lines, 2);
+	overflow: hidden;
+	hyphens: auto;
+	overflow-wrap: anywhere;
+	white-space: normal;
+	line-height: 1.35;
+}
+
+.list-row--wrap :is(.list-title, .list-meta),
+.section-title,
+.section-action,
+:where(.card[data-kit]) > :is(.card-head, .card-title, .card-desc),
+:where(.card[data-kit]) > .card-head :is(.card-title, .card-desc) {
+	hyphens: auto;
+	overflow-wrap: anywhere;
+}
+
+.list-row--wrap .list-title {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+}
+
+/* an item that is switched off: the title and the lead step back */
+.list-row.is-off .list-title {
+	color: var(--text-secondary);
+}
+.list-row.is-off .list-lead {
+	opacity: 0.6;
+}
+.list-snip mark {
+	margin: 0 -1px;
+	padding: 0 1px;
+	border-radius: 3px;
+	background-color: var(--accent-tint-strong);
+	color: inherit;
+}
+
+/* Only rows newly appended by Show more receive .arrive. */
+.list-row.arrive {
+	animation: kit-list-arrive var(--duration-standard) var(--ease-out);
+}
+
+@keyframes kit-list-arrive {
+	from {
+		opacity: 0;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.toolbar:where([data-kit]).toolbar--dock {
+		transition: none;
+	}
+
+	.list-row.arrive {
+		animation: none;
+	}
+}
+
+@media (width >= 640px) {
+	.phone-only {
+		/* biome-ignore lint/complexity/noImportantStyles: visibility wins over display utilities. */
+		display: none !important;
+	}
+}
+
+@media (width < 640px) {
+	.phone-hide {
+		/* biome-ignore lint/complexity/noImportantStyles: visibility wins over display utilities. */
+		display: none !important;
+	}
+
+	.cols-2 {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	:where(.list-row) .list-title {
+		font-size: 0.9375rem;
+	}
+
+	.card:where([data-kit]) {
+		padding: var(--space-md);
+	}
+
+	.toolbar:where([data-kit]).toolbar--dock {
+		bottom: 12px;
+		gap: 2px;
+	}
+
+	.toolbar:where([data-kit]).toolbar--overlay:not(.toolbar--top) {
+		bottom: 12px;
+	}
+
+	.toolbar:where([data-kit]).toolbar--bar {
+		padding: 4px 8px;
+	}
+
+	.toolbar:where([data-kit]).toolbar--pill {
+		gap: 0;
+	}
+
+	:where(.toolbar[data-kit]) > .toolbar-sep {
+		margin: 0 2px;
+	}
+
+	.inline-edit--title > .input {
+		font-size: 1.375rem;
+	}
+}
