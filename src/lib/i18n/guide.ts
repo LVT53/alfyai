@@ -52,7 +52,10 @@ const guideDict = {
 		// ── Ask ────────────────────────────────────────────────────────────
 		"guide.entry.askAnything.name": "Ask anything",
 		"guide.entry.askAnything.line":
-			"Pick a model and a style; switch Thinking on for harder questions.",
+			"Pick a style and switch Thinking on for harder questions.",
+		"guide.entry.chooseModel.name": "Choose a model",
+		"guide.entry.chooseModel.line":
+			"Open Model from the + menu to compare speed, cost and who handles your messages.",
 		"guide.entry.webAndLinks.name": "Web and links",
 		"guide.entry.webAndLinks.line":
 			"Alfy can find current information, cite its sources and show photos that help you tell things apart.",
@@ -233,7 +236,10 @@ const guideDict = {
 		// ── Ask ────────────────────────────────────────────────────────────
 		"guide.entry.askAnything.name": "Kérdezz bármit",
 		"guide.entry.askAnything.line":
-			"Válassz modellt és stílust; nehezebb kérdéshez kapcsold be a Gondolkodást.",
+			"Válassz stílust, és nehezebb kérdéshez kapcsold be a Gondolkodást.",
+		"guide.entry.chooseModel.name": "Modell kiválasztása",
+		"guide.entry.chooseModel.line":
+			"A + menü Modell pontjában összehasonlíthatod a sebességet, az árakat és azt, hogy ki dolgozza fel az üzeneteidet.",
 		"guide.entry.webAndLinks.name": "Web és linkek",
 		"guide.entry.webAndLinks.line":
 			"Alfy friss információkat keres a weben, megadja a forrásait, és fotókon is megmutathatja a különbségeket.",

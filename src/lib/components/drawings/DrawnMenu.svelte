@@ -10,6 +10,7 @@
  */
 import {
 	ChevronRight,
+	Cpu,
 	Library,
 	Orbit,
 	Paperclip,
@@ -19,7 +20,7 @@ import type { Component } from "svelte";
 import { type I18nKey, t } from "$lib/i18n";
 import { isLit } from "./drawing-spot";
 
-type Row = "attach" | "library" | "skills" | "atlas";
+type Row = "attach" | "library" | "skills" | "atlas" | "model";
 
 const ROWS: Record<
 	Row,
@@ -37,6 +38,7 @@ const ROWS: Record<
 	},
 	skills: { icon: Sparkles, word: "composerMenu.skills", opensPicker: true },
 	atlas: { icon: Orbit, word: "composerMenu.atlasReport", opensPicker: true },
+	model: { icon: Cpu, word: "composerTools.model", opensPicker: true },
 };
 
 let {

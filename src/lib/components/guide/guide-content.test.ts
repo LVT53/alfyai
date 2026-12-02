@@ -33,10 +33,10 @@ describe("the feature guide's content", () => {
 		]);
 	});
 
-	it("has thirty-five entries with unique ids, 8/7/6/4/5/5 per section", () => {
-		expect(new Set(GUIDE_ENTRIES.map((e) => e.id)).size).toBe(35);
+	it("has thirty-six entries with unique ids, 9/7/6/4/5/5 per section", () => {
+		expect(new Set(GUIDE_ENTRIES.map((e) => e.id)).size).toBe(36);
 		expect(GUIDE_SECTION_IDS.map((s) => guideEntriesFor(s).length)).toEqual([
-			8, 7, 6, 4, 5, 5,
+			9, 7, 6, 4, 5, 5,
 		]);
 	});
 

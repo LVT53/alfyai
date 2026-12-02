@@ -218,6 +218,12 @@ const SHOW_ME: readonly ShowMeRow[] = [
 		control: (page) => page.getByTestId("thinking-bar-toggle"),
 	},
 	{
+		entry: "chooseModel",
+		name: "Choose a model",
+		spotlight: "composer.model",
+		control: (page) => page.getByTestId("model-selector-trigger"),
+	},
+	{
 		entry: "pictureOrFile",
 		name: "Show it a picture or a file",
 		spotlight: "composer.attach",
@@ -471,7 +477,7 @@ test.describe("the Feature Guide: the ways in", () => {
 		await expect(
 			page.getByTestId("guide-section").getByRole("heading", { level: 2 }),
 		).toHaveText(SECTION_NAMES);
-		await expect(page.getByTestId("guide-row")).toHaveCount(35);
+		await expect(page.getByTestId("guide-row")).toHaveCount(36);
 	});
 
 	test("the collapsed rail and the phone drawer open it too", async ({

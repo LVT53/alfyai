@@ -4,19 +4,9 @@ const SUBMENU_WIDTH = 304;
 </script>
 
 <script lang="ts">
-// The one shell every picker the composer's "+" menu opens is drawn in:
-// Model, Style and the Atlas report profile.
+// The shared shell for the Style and Atlas profile pickers.
 //
-// They used to be three designs side by side. Model opened its own
-// page-coloured panel with collapsible provider rows, Style a bare list of
-// names on the menu's tint with no heading, Atlas a titled stack of bordered
-// cards with radio dots — and on a desktop the Style and Atlas flyouts were
-// placed without their own height, which pinned them to the top edge of the
-// window instead of beside the row that opened them. Now all three are this
-// shell (the menu's own surface, a title and a muted line under it, the list,
-// and an optional footer) holding ComposerSubmenuOption rows:
-//
-//   * on a desktop, a flyout beside the surface it was opened from — the
+////   * on a desktop, a flyout beside the surface it was opened from — the
 //     menu panel — measured with its own height, so its top lines up with the
 //     row's top and it is clamped inside the window rather than to its edge;
 //   * on a phone, a bottom sheet over the menu's sheet, with the grabber and
@@ -25,7 +15,7 @@ const SUBMENU_WIDTH = 304;
 // Portalled to <body> either way: the "+" menu has a backdrop-filter, which
 // makes it the containing block for anything `position: fixed` inside it.
 //
-// One keyboard for all three, too: focus lands on the chosen option (or the
+// The keyboard behavior is shared: focus lands on the chosen option (or the
 // first), the arrow keys, Home and End walk the options the way they walk the
 // menu's rows, and Escape leaves the picker — and only the picker: the menu
 // it was opened from stays, and the opener hands focus back to its row.
@@ -51,10 +41,7 @@ let {
 	surfaceElement = null,
 	onDismiss,
 	testId,
-	panel = $bindable(null),
-	headerAction = undefined,
 	children,
-	footer = undefined,
 }: {
 	title: string;
 	subtitle?: string | null;
@@ -69,13 +56,7 @@ let {
 	/** Escape, or the sheet's grabber. */
 	onDismiss: () => void;
 	testId: string;
-	/** The panel element, for an opener's outside-click test. */
-	panel?: HTMLElement | null;
-	/** A control at the end of the header (the model guide, on a phone). */
-	headerAction?: Snippet | undefined;
 	children: Snippet;
-	/** The sheet's Cancel / positive pair, for a picker that confirms. */
-	footer?: Snippet | undefined;
 } = $props();
 
 const id = $props.id();
@@ -83,6 +64,7 @@ const titleId = `${id}-title`;
 const subtitleId = `${id}-subtitle`;
 const panelFly = reducedMotionAware(fly);
 
+let panel = $state<HTMLElement | null>(null);
 let placement = $state<FlyoutPlacement | null>(null);
 
 function rectOf(element: Element | null | undefined): PlacementRect | null {
@@ -193,10 +175,7 @@ function handleKeydown(event: KeyboardEvent) {
 	list[next]?.focus();
 }
 
-// On the panel itself, so a key from anywhere inside it counts — an option,
-// the model guide in the header, the sheet's footer buttons. Added here
-// rather than as an attribute because the panel is a labelled region, not a
-// widget: the listbox inside it is the widget.
+// Listen on the region so the sheet grabber and the listbox can both dismiss it.
 $effect(() => {
 	const node = panel;
 	if (!node) return;
@@ -246,9 +225,6 @@ onMount(() => {
 				<p class="composer-submenu__subtitle" id={subtitleId}>{subtitle}</p>
 			{/if}
 		</span>
-		{#if headerAction}
-			{@render headerAction()}
-		{/if}
 	</header>
 
 	<div
@@ -260,9 +236,6 @@ onMount(() => {
 		{@render children()}
 	</div>
 
-	{#if footer}
-		<div class="composer-submenu__footer">{@render footer()}</div>
-	{/if}
 </section>
 
 <style>
@@ -397,63 +370,4 @@ onMount(() => {
 		overscroll-behavior: contain;
 	}
 
-	/* Negative left, positive right, above a hairline: the footer rule every
-	   sheet in the system follows (DialogShell). */
-	.composer-submenu__footer {
-		display: flex;
-		flex: 0 0 auto;
-		align-items: center;
-		justify-content: space-between;
-		gap: 0.5rem;
-		margin-top: 0.5rem;
-		padding: 0.75rem 0.25rem 0.25rem;
-		border-top: 1px solid var(--border-subtle);
-	}
-
-	.composer-submenu__footer :global(.dialog-btn) {
-		flex: 1 1 0;
-		min-height: 44px;
-	}
-
-	/* A group of options under a name of its own — the model list's
-	   providers. Drawn as the menu's section headings are ("THIS MESSAGE"),
-	   with a chevron because a provider folds away. */
-	.composer-submenu :global(.composer-submenu__group) {
-		display: flex;
-		align-items: center;
-		gap: 0.4rem;
-		width: 100%;
-		margin: 0;
-		padding: 0.5rem 0.5rem 0.22rem;
-		border: 0;
-		border-radius: 0.5rem;
-		background: transparent;
-		color: var(--text-muted);
-		font-family: var(--font-sans);
-		font-size: var(--text-2xs);
-		font-weight: 700;
-		letter-spacing: 0.08em;
-		line-height: 1.2;
-		text-align: left;
-		text-transform: uppercase;
-		cursor: pointer;
-		transition:
-			background-color var(--duration-standard) var(--ease-out),
-			color var(--duration-standard) var(--ease-out);
-	}
-
-	.composer-submenu :global(.composer-submenu__group:hover),
-	.composer-submenu :global(.composer-submenu__group:focus-visible) {
-		color: var(--text-primary);
-		outline: none;
-	}
-
-	.composer-submenu :global(.composer-submenu__group:focus-visible) {
-		box-shadow: 0 0 0 2px color-mix(in srgb, var(--focus-ring) 40%, transparent 60%);
-	}
-
-	.composer-submenu--sheet :global(.composer-submenu__group) {
-		min-height: 44px;
-		padding-block: 0.5rem;
-	}
 </style>

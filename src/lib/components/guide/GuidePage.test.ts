@@ -85,19 +85,19 @@ function stubReducedMotion(reduce: boolean) {
 }
 
 describe("the guide page", () => {
-	it("shows six sections and thirty-five rows", () => {
+	it("shows six sections and thirty-six rows", () => {
 		render(GuidePage);
 
 		const sections = screen.getAllByTestId("guide-section");
 		expect(sections.map((section) => section.id)).toEqual(
 			GUIDE_SECTION_IDS.map((id) => `guide-section-${id}`),
 		);
-		expect(screen.getAllByTestId("guide-row")).toHaveLength(35);
+		expect(screen.getAllByTestId("guide-row")).toHaveLength(36);
 		expect(
 			sections.map(
 				(section) => within(section).getAllByTestId("guide-row").length,
 			),
-		).toEqual([8, 7, 6, 4, 5, 5]);
+		).toEqual([9, 7, 6, 4, 5, 5]);
 		for (const entry of GUIDE_ENTRIES) {
 			expect(rowOf(entry.id).closest("section")?.id).toBe(
 				`guide-section-${entry.section}`,
@@ -310,18 +310,18 @@ describe("a row's buttons", () => {
 		).not.toBeInTheDocument();
 	});
 
-	it("has ten Try its, twenty-one Show mes and four rows with neither", () => {
+	it("has ten Try its, twenty-two Show mes and four rows with neither", () => {
 		render(GuidePage);
 
 		const kinds = GUIDE_ENTRIES.map((entry) => entry.action.kind);
 		expect(kinds.filter((kind) => kind === "tryIt")).toHaveLength(10);
-		expect(kinds.filter((kind) => kind === "showMe")).toHaveLength(21);
+		expect(kinds.filter((kind) => kind === "showMe")).toHaveLength(22);
 		expect(kinds.filter((kind) => kind === "none")).toHaveLength(4);
 		expect(screen.getAllByRole("button", { name: /^Try it: / })).toHaveLength(
 			10,
 		);
 		expect(screen.getAllByRole("button", { name: /^Show me: / })).toHaveLength(
-			21,
+			22,
 		);
 	});
 });

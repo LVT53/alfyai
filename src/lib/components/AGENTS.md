@@ -31,7 +31,7 @@ chat/
           ├── chat/ThinkingBlock.svelte       ← <thinking> content
           ├── chat/FileAttachment.svelte      ← inline attachment display
           └── chat/MessageEvidenceDetails.svelte  ← evidence summary panel
-  ModelSelector.svelte              ← model dropdown
+  ModelSelector.svelte              ← desktop model chip
   ErrorMessage.svelte               ← error display
   LogoMark.svelte                   ← animated brand logo (used by MessageBubble)
 
@@ -60,8 +60,8 @@ ui/
 | `SidebarSelectionBar.svelte` | props | no store; the list passes the count, the pin action and the projects, and acts on the events |
 | `MessageInput.svelte` | `ui` | `currentConversationId` (draft clear on switch), `onUploadReady` callback |
 | `MessageBubble.svelte` | `theme` | `isDark` (markdown dark mode), attachment open handoff to the route-owned workspace |
-| `ModelSelector.svelte` | `settings` | `selectedModel`, `setSelectedModel` |
-| `ComposerToolsMenu.svelte` | props + child components | `ModelSelector`, personality-profile props, attach callback |
+| `MessageInput.svelte` | `settings` | `selectedModel`, `setSelectedModel` |
+| `ComposerToolsMenu.svelte` | props | model guide callback, personality-profile props, attach callback |
 | `SearchModal.svelte` | `workspace-search` API | server-backed workspace results through `client/api/workspace-search.ts` |
 | `SearchModal.svelte` | `ui` | `currentConversationId`, `sidebarOpen` |
 
@@ -74,7 +74,7 @@ ui/
 - `chat/MessageArea.svelte` — message list
 - `document-workspace/DocumentWorkspace.svelte` — route-driven working-document workspace shell
 - `chat/MessageInput.svelte` — composer with queued follow-up
-- `chat/ModelSelector.svelte` — model picker
+- `chat/ModelSelector.svelte` and `chat/ModelSelectionGuideModal.svelte` — desktop model chip and provider-grouped model guide
 - `chat/ContextUsageRing.svelte` — context indicator
 - `chat/DropZoneOverlay.svelte` — drag-and-drop file upload overlay
 - Route-local `_components/` — `ChatComposerPanel`, `ChatMessagePane` (page scaffolding)

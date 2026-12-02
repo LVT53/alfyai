@@ -40,7 +40,7 @@ export const panelSlide = reducedMotionAware(
 // every migrated trap, but kept as its OWN instance here rather than a
 // shared default: every dialog that is not a DialogShell but nests inside or
 // beside one (CampaignModal, CampaignCropModal, ImageLightbox,
-// ModelSelectionGuideModal, ModelForm, the artifact popovers and drawers)
+// ModelForm, the artifact popovers and drawers)
 // imports these three functions directly to join this exact stack, so this
 // module-level singleton has to stay the one source of truth for "is a dialog
 // topmost" — moving it elsewhere would fork the stack and let a DialogShell
@@ -164,6 +164,8 @@ let {
 	covered = false,
 	// Opt-in for a centred dialog with a scrollable body and fixed footer.
 	scrollPanel = false,
+	// A long list can scroll under its title and description.
+	fixedHeader = false,
 }: {
 	title: string;
 	description?: string;
@@ -177,6 +179,7 @@ let {
 	footer?: Snippet;
 	covered?: boolean;
 	scrollPanel?: boolean;
+	fixedHeader?: boolean;
 } = $props();
 
 const dialogId = Symbol("dialog-shell");
@@ -191,6 +194,7 @@ const titleId = $props.id();
 
 const descriptionId = `${titleId}-description`;
 let layer = $state<HTMLDivElement>();
+let panel = $state<HTMLDivElement>();
 let isPhone = $state(isPhoneViewport());
 const shortLandscape =
 	typeof window === "undefined"
@@ -269,7 +273,10 @@ const dialogFocusTrap = focusTrap({
 	// is mounted first. `skipIfAlreadyInside` covers a descendant that already
 	// moved focus inside the dialog itself (e.g. ConfirmDialog's `$effect`
 	// focuses its confirm button) so we don't override its target.
-	focus: { skipIfAlreadyInside: true },
+	focus: {
+		skipIfAlreadyInside: true,
+		target: () => (fixedHeader ? panel : undefined),
+	},
 	restoreFocusOnCleanup: true,
 });
 
@@ -351,6 +358,7 @@ function closeFromScrim(event: MouseEvent) {
     ></button>
 
     <div
+      bind:this={panel}
       {@attach dialogFocusTrap}
       role="dialog"
       aria-modal={isModal}
@@ -376,11 +384,17 @@ function closeFromScrim(event: MouseEvent) {
           onclick={() => onClose?.()}
         ></button>
       {/if}
-      <div class="dialog-main">
+      {#snippet heading()}
         <h2 id={titleId} class={titleVisuallyHidden ? 'sr-only' : 'dialog-title'}>{title}</h2>
         {#if description}
           <p id={descriptionId} class="dialog-desc">{description}</p>
         {/if}
+      {/snippet}
+      {#if fixedHeader}
+        <header class="dialog-heading">{@render heading()}</header>
+      {/if}
+      <div class="dialog-main">
+        {#if !fixedHeader}{@render heading()}{/if}
         {@render children()}
       </div>
       {#if footer}

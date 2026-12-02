@@ -1,18 +1,6 @@
 <script lang="ts">
-// One option of a picker the composer's "+" menu opens — a model, a style, an
-// Atlas profile. The three pickers used to draw their options three ways (a
-// row with a check, a bare line of text, a bordered card with a radio dot);
-// this is the one row they share, drawn to the menu's own row metrics so a
-// submenu reads as part of the menu it hangs off:
-//
-//   [optional leading mark] · label · muted meta              · check
-//                             optional description, one muted line down
-//
-// The chosen option is marked by the check alone. A fill is what the pointer
-// and the keyboard paint (the menu rows' accent wash), so "where I am" and
-// "what is chosen" never look alike.
+// A Style or Atlas profile option. The check marks the chosen option.
 import { Check } from "@lucide/svelte";
-import type { Snippet } from "svelte";
 
 let {
 	label,
@@ -20,8 +8,6 @@ let {
 	description = null,
 	selected = false,
 	onSelect,
-	leading = undefined,
-	testId = undefined,
 	optionId = undefined,
 }: {
 	label: string;
@@ -31,9 +17,6 @@ let {
 	description?: string | null;
 	selected?: boolean;
 	onSelect: () => void;
-	/** A mark before the label: the model's icon. */
-	leading?: Snippet | undefined;
-	testId?: string | undefined;
 	optionId?: string | undefined;
 } = $props();
 
@@ -54,13 +37,9 @@ let describedBy = $derived(
 	aria-selected={selected}
 	aria-labelledby={`${id}-label`}
 	aria-describedby={describedBy}
-	data-testid={testId}
 	data-option-id={optionId}
 	onclick={onSelect}
 >
-	{#if leading}
-		<span class="submenu-option__lead" aria-hidden="true">{@render leading()}</span>
-	{/if}
 	<span class="submenu-option__body">
 		<span class="submenu-option__line">
 			<span class="submenu-option__label" id={`${id}-label`}>{label}</span>
@@ -117,12 +96,6 @@ let describedBy = $derived(
 
 	.submenu-option:focus-visible {
 		box-shadow: 0 0 0 2px color-mix(in srgb, var(--focus-ring) 40%, transparent 60%);
-	}
-
-	.submenu-option__lead {
-		display: inline-flex;
-		flex: 0 0 auto;
-		align-items: center;
 	}
 
 	.submenu-option__body {

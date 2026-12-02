@@ -25,35 +25,12 @@
 // question needs it. Forcing a search is still one `/web` away, and the chip
 // above the composer is where you see and cancel it.
 //
-// Model and Style are not icon-and-label rows like the ones above them. Each
-// is a single full-width control — "Model" on the left, the current value and
-// a chevron on the right — because the whole row IS the dropdown, and an icon
-// in front of it only made the hit target narrower than the switch rows it
-// sits under. The Model row keeps its "?" beside the control, not inside it:
-// the guide is a different destination from the picker.
-//
-// What those two rows and the Atlas row open is one picker, three times:
-// ComposerSubmenu (a flyout beside the menu, a sheet on a phone) holding
-// ComposerSubmenuOption rows. It used to be three designs.
-//
-// Accounts are not among them. The plug on the bar opens the per-account
-// popover, so the accounts section in here was a second copy of the same
-// switches — two places showing one state, and the one behind the plus was
-// the one you could not see the count on.
-//
-// Two behaviours the old menu did not have, and the board asks for by name:
-// a switch row flips IN PLACE and the menu stays open, and the whole thing
-// is a real menu for the keyboard — arrow keys walk it, Escape closes it,
-// and focus returns to the plus that opened it.
-//
-// On a phone it becomes a bottom sheet. An anchored popover pinned to a 19px
-// icon at the bottom of a 390px screen sits under the thumb that opened it,
-// and its 30px rows are half the size of everything else on that screen.
 import { onMount, tick } from "svelte";
 import {
 	Brain,
 	ChevronDown,
 	ChevronRight,
+	Cpu,
 	Library,
 	Orbit,
 	Paperclip,
@@ -61,7 +38,7 @@ import {
 } from "@lucide/svelte";
 import ComposerSubmenu from "./ComposerSubmenu.svelte";
 import ComposerSubmenuOption from "./ComposerSubmenuOption.svelte";
-import ModelSelector from "./ModelSelector.svelte";
+import ModelIcon from "$lib/components/ui/ModelIcon.svelte";
 import {
 	buildComposerMenuRows,
 	type ComposerMenuSectionId,
@@ -88,7 +65,6 @@ import {
 } from "$lib/utils/viewport.svelte";
 import { portalToBody } from "$lib/utils/portal";
 import { fade, fly } from "svelte/transition";
-import type { ModelId } from "$lib/model-types";
 import type {
 	AtlasAvailability,
 	AtlasProfile,
@@ -115,7 +91,10 @@ let {
 	personalityProfiles = [],
 	selectedPersonalityId = null,
 	onPersonalityChange = undefined,
-	onModelChange = undefined,
+	onOpenModelGuide = undefined,
+	modelGuideOpen = false,
+	modelName = null,
+	modelIconUrl = null,
 	initialOpen = null,
 	atlasAvailability = null,
 	atlasProfile = null,
@@ -145,8 +124,11 @@ let {
 	}>;
 	selectedPersonalityId?: string | null;
 	onPersonalityChange?: ((id: string | null) => void) | undefined;
-	onModelChange?: ((modelId: ModelId) => void) | undefined;
-	initialOpen?: "model" | "style" | null;
+	onOpenModelGuide?: () => void;
+	modelGuideOpen?: boolean;
+	modelName?: string | null;
+	modelIconUrl?: string | null;
+	initialOpen?: "style" | null;
 	atlasAvailability?: AtlasAvailability | null;
 	atlasProfile?: AtlasProfile | null;
 	onAtlasProfileChange?: ((profile: AtlasProfile) => void) | undefined;
@@ -159,8 +141,8 @@ let {
 } = $props();
 
 let root = $state<HTMLDivElement | undefined>(undefined);
-let activeDropdown = $state<"model" | "style" | "atlas" | null>(null);
-let appliedInitialOpen = $state<"model" | "style" | null>(null);
+let activeDropdown = $state<"style" | "atlas" | null>(null);
+let appliedInitialOpen = $state<"style" | null>(null);
 let focusedIndex = $state(-1);
 let isPhone = $state(isPhoneViewport());
 let stopWatchingViewport: (() => void) | null = null;
@@ -286,11 +268,6 @@ function closeMenu() {
 	onClose?.();
 }
 
-function selectModel(payload: { modelId: ModelId }) {
-	onModelChange?.(payload.modelId);
-	closeMenu();
-}
-
 function handleAttach() {
 	onAttach?.();
 	onClose?.();
@@ -335,18 +312,15 @@ function closeSubmenu(rowId: "style" | "atlas") {
 // Parts of this menu that live in <body> rather than inside `root`: the
 // pickers it opens (ComposerSubmenu portals itself, so its `position: fixed`
 // means the viewport — see utils/portal). The outside-click handler would
-// otherwise read a tap on an Atlas profile or a model as "somewhere else"
+// otherwise read a tap on an Atlas profile as "somewhere else"
 // and close the menu out from under it, before the click that chooses
-// anything ever landed. The model guide's backdrop is here for the same
-// reason: it is rendered at the top level by ModelSelector.
+// anything ever landed.
 const OWN_OVERLAY_SELECTOR = [
 	// The menu itself: on a desktop it is now portalled to <body> too, so
 	// "inside the menu" is no longer a question about this component's
 	// subtree in the composer.
 	".tools-menu",
-	".model-guide-backdrop",
 	".composer-submenu",
-	".model-selector__scrim",
 ].join(",");
 
 function isOwnOverlayTarget(target: EventTarget | null): boolean {
@@ -366,14 +340,6 @@ function registerRow(node: HTMLButtonElement, id: string) {
 			if (rowElements.get(id) === node) rowElements.delete(id);
 		},
 	};
-}
-
-// Model and Style keep their own triggers (a dropdown each), so they hand
-// their button in rather than being wrapped by the action. Without this the
-// arrow keys would walk a list two rows shorter than the one on screen.
-function bindRowElement(id: string, element: HTMLButtonElement | null) {
-	if (element) rowElements.set(id, element);
-	else rowElements.delete(id);
 }
 
 async function focusRow(index: number) {
@@ -414,7 +380,7 @@ onMount(() => {
 	});
 
 	const handlePointerDown = (event: MouseEvent | TouchEvent) => {
-		if (isOwnOverlayTarget(event.target)) return;
+		if (modelGuideOpen || isOwnOverlayTarget(event.target)) return;
 		if (root && !root.contains(event.target as Node)) {
 			activeDropdown = null;
 			onClose?.();
@@ -488,6 +454,7 @@ onMount(() => {
 	<button
 		type="button"
 		class="tools-menu__scrim"
+		class:tools-menu__scrim--covered={modelGuideOpen}
 		data-testid="composer-tools-menu-scrim"
 		aria-label={$t('composerSheet.close')}
 		use:portalToBody
@@ -666,37 +633,49 @@ onMount(() => {
 			</button>
 
 		{:else if row.id === 'model'}
-			<div class="menu-row-wrap menu-row-wrap--static">
-				<ModelSelector
-					open={activeDropdown === 'model'}
-					onOpenChange={(open) => activeDropdown = open ? 'model' : null}
-					onSelect={selectModel}
-					onTriggerRef={(element) => bindRowElement('model', element)}
-					ownsScrim={!isPhone}
-					flyoutAnchor={root ?? null}
-					leadingLabel={$t('composerTools.model')}
-				/>
-			</div>
+			<button
+				type="button"
+				role="menuitem"
+				class="menu-row"
+				tabindex={focusedIndex === index ? 0 : -1}
+				use:registerRow={row.id}
+				use:spotlightTarget={"composer.model"}
+				data-testid="model-selector-trigger"
+				aria-haspopup="dialog"
+				aria-expanded={modelGuideOpen}
+				onfocus={() => (focusedIndex = index)}
+				onclick={onOpenModelGuide}
+			>
+				<span class="menu-row__icon"><Cpu size={16} strokeWidth={2} aria-hidden="true" /></span>
+				<span class="menu-row__label">{$t("composerTools.model")}</span>
+				{#if modelName}
+					<span class="menu-row__value model-hint" title={modelName}>
+						<ModelIcon iconUrl={modelIconUrl} displayName={modelName} size={16} />
+						<span>{modelName}</span>
+					</span>
+				{/if}
+				<span class="menu-row__chevron"><ChevronRight size={14} strokeWidth={2} aria-hidden="true" /></span>
+			</button>
 
 		{:else if row.id === 'style'}
 			<div class="menu-row-wrap menu-row-wrap--static">
-				<div class="model-selector">
+				<div class="style-picker">
 					<button
 						type="button"
-						class="model-selector__trigger"
+						class="style-picker__trigger"
 						data-testid="composer-menu-style"
 						use:registerRow={'style'}
 						onclick={() => activeDropdown = styleOpen ? null : 'style'}
 						aria-haspopup="listbox"
 						aria-expanded={styleOpen}
 					>
-						<span class="model-selector__lead">{$t('composerTools.style')}</span>
-						<span class="model-selector__text">
+						<span class="style-picker__lead">{$t('composerTools.style')}</span>
+						<span class="style-picker__text">
 							{selectedProfile
 								? getPersonalityProfileDisplayName(selectedProfile, $t)
 								: $t('composerTools.defaultStyle')}
 						</span>
-						<span class="model-selector__chevron" aria-hidden="true">
+						<span class="style-picker__chevron" aria-hidden="true">
 							<ChevronDown size={15} strokeWidth={2} />
 						</span>
 					</button>
@@ -804,6 +783,10 @@ onMount(() => {
 		padding: 0;
 		background: var(--scrim);
 		cursor: default;
+	}
+
+	.tools-menu__scrim--covered {
+		background: transparent;
 	}
 
 	.tools-menu__grabber {
@@ -930,9 +913,7 @@ onMount(() => {
 		grid-area: 1 / 3 / span 2;
 	}
 
-	/* Model and Style are one full-width control each, so the row is a flex
-	   line rather than the four-column grid the icon rows use: nothing has to
-	   line up with an icon well that is no longer there. */
+	/* Style keeps its dedicated full-width trigger. */
 	.menu-row-wrap--static {
 		display: flex;
 		gap: 0.35rem;
@@ -1063,76 +1044,25 @@ onMount(() => {
 		transform: translateX(20px);
 	}
 
-	/* ── The two static rows (Model, Style) are their own trigger ──
-	   The control spans the row, so its hover target and its border are the
-	   same width as the switch rows above it. `:global` because the Model
-	   row's trigger belongs to ModelSelector; the Style row's is local, and
-	   the same rules catch both. */
-	.menu-row-wrap--static :global(.model-selector) {
-		position: relative;
+	.model-hint {
 		display: flex;
-		flex: 1 1 auto;
+		align-items: center;
+		gap: var(--space-xs);
 		min-width: 0;
 	}
 
-	.menu-row-wrap--static :global(.model-selector__controls) {
-		display: flex;
-		flex: 1 1 auto;
-		gap: 0.35rem;
-		min-width: 0;
+	.model-hint > span {
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 
-	/* ModelSelector is drawn for the settings page's density (36px, --text-sm)
-	   and Style is drawn for the menu's (30px, --text-2xs). Side by side as
-	   two full-width rows the difference is the first thing you see, so the
-	   menu states its own density for both. */
-	.menu-row-wrap--static :global(.model-selector__trigger) {
-		flex: 1 1 auto;
-		min-width: 0;
-		min-height: 30px;
-		padding: 0.3rem 0.48rem;
-		border-radius: 0.5rem;
-		border-color: color-mix(in srgb, var(--border-default) 78%, transparent 22%);
-		font-size: var(--text-2xs);
-		transition: all var(--duration-standard) var(--ease-out);
-	}
-
-	.menu-row-wrap--static :global(.model-selector__trigger:hover:not(:disabled)) {
-		background: color-mix(in srgb, var(--accent) 18%, transparent);
-		border-color: color-mix(in srgb, var(--accent) 30%, var(--border-default) 70%);
-	}
-
-	.menu-row-wrap--static :global(.model-selector__guide-trigger) {
-		height: auto;
-		min-height: 30px;
-		width: 28px;
-		min-width: 28px;
-		border-radius: 0.5rem;
-		border-color: color-mix(in srgb, var(--border-default) 78%, transparent 22%);
-		transition: all var(--duration-standard) var(--ease-out);
-	}
-
-	.menu-row-wrap--static :global(.model-selector__guide-trigger:hover:not(:disabled)) {
-		background: color-mix(in srgb, var(--accent) 18%, transparent);
-		border-color: color-mix(in srgb, var(--accent) 30%, var(--border-default) 70%);
-	}
-
-	.tools-menu--sheet .menu-row-wrap--static :global(.model-selector__trigger),
-	.tools-menu--sheet .menu-row-wrap--static :global(.model-selector__guide-trigger) {
-		min-height: 34px;
-	}
-
-	.menu-row-wrap--static :global(.model-selector__text) {
-		max-width: 8rem;
-	}
-
-	.model-selector {
+	.style-picker {
 		position: relative;
 		display: flex;
 		min-width: 0;
 	}
 
-	.model-selector__trigger {
+	.style-picker__trigger {
 		display: flex;
 		align-items: center;
 		gap: var(--space-xs, 4px);
@@ -1148,16 +1078,16 @@ onMount(() => {
 		min-height: 30px;
 	}
 
-	.tools-menu--sheet .model-selector__trigger {
+	.tools-menu--sheet .style-picker__trigger {
 		min-height: 34px;
 	}
 
-	.model-selector__trigger:hover:not(:disabled) {
+	.style-picker__trigger:hover:not(:disabled) {
 		background: color-mix(in srgb, var(--accent) 18%, transparent);
 		border-color: color-mix(in srgb, var(--accent) 30%, var(--border-default) 70%);
 	}
 
-	.model-selector__trigger:focus-visible {
+	.style-picker__trigger:focus-visible {
 		outline: none;
 		box-shadow: 0 0 0 2px color-mix(in srgb, var(--focus-ring) 34%, transparent 66%);
 	}
@@ -1166,7 +1096,7 @@ onMount(() => {
 	   is what makes the row read as one control: the label sits at the left
 	   edge, the current value and its chevron at the right, and the gap
 	   between them belongs to the button. */
-	.model-selector__lead {
+	.style-picker__lead {
 		flex: 0 0 auto;
 		margin-right: auto;
 		padding-right: 0.5rem;
@@ -1174,7 +1104,7 @@ onMount(() => {
 		color: var(--text-primary);
 	}
 
-	.model-selector__text {
+	.style-picker__text {
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -1182,18 +1112,18 @@ onMount(() => {
 		color: var(--text-secondary);
 	}
 
-	.model-selector__chevron {
+	.style-picker__chevron {
 		flex-shrink: 0;
 		display: inline-flex;
 		color: var(--text-secondary);
 	}
 
-	:global(.dark) .model-selector__trigger {
+	:global(.dark) .style-picker__trigger {
 		color: var(--text-primary);
 		border-color: color-mix(in srgb, var(--border-default) 84%, transparent 16%);
 	}
 
-	:global(.dark) .model-selector__trigger:hover:not(:disabled) {
+	:global(.dark) .style-picker__trigger:hover:not(:disabled) {
 		background: color-mix(in srgb, var(--accent) 26%, transparent);
 	}
 
@@ -1202,7 +1132,7 @@ onMount(() => {
 		.menu-row__icon,
 		.switch-face,
 		.switch-face__thumb,
-		.model-selector__trigger {
+		.style-picker__trigger {
 			transition: none;
 		}
 	}

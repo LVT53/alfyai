@@ -129,6 +129,7 @@ describe("the guide's drawings", () => {
 			"messageEvidenceDetails.sourcesLabel",
 			"composerTools.attachFile",
 			"composerTools.fromLibrary",
+			"composerTools.model",
 			"composerMenu.skills",
 			"composerMenu.atlasReport",
 		],

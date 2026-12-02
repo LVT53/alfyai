@@ -137,7 +137,7 @@ vi.mock("$lib/client/api/knowledge", () => ({
 }));
 
 // ADR-0061 — the composer's thinking toggle looks up the selected model's
-// `supportsReasoningControls` flag through this same fetch ModelSelector
+// `supportsReasoningControls` flag through the same list the composer
 // uses. Defaults to an empty provider list (so the toggle defaults to
 // visible); individual tests override this to exercise the hidden case.
 vi.mock("$lib/client/api/models", async (importOriginal) => ({
