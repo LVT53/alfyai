@@ -4,7 +4,7 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 
 **Current working rules (owner, quota-saving mode).** At most two Sol workers. One isolated slice per worktree, small local commits with deletion inventories. Read only the slice and targeted source/rule ranges. Use typecheck, slice unit tests and focused checks of changed behavior; run only affected cases when a known failure needs verification. No more grouped gates. Run the full release gate once at the end, including pinned Fallow, and validate both dictionaries. One English/light visual comparison per surface group at desktop and phone; dark and Hungarian at Z2. Keep the final acceptance and difference list. Nothing ships.
 
-**Current handoff.** 32/54 complete. S14 Meter card and P3 errors are active; S19 awaits an owner ruling. All observed failures from the two former grouped runs were resolved with focused checks. Release-wide verification remains pending.
+**Current handoff.** 33/54 complete. S22 Home and P3 errors are active; S19 awaits an owner ruling. All observed failures from the two former grouped runs were resolved with focused checks. Release-wide verification remains pending.
 
 | Slice | State | Commits | Gate | Owner question |
 | --- | --- | --- | --- | --- |
@@ -31,7 +31,7 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | S11. Knowledge Base: the Documents toolbar | done | 3551c456c, 754957f3a, c1bff4d26 | Corrected project facets, bounded Show more, Back and legacy page links. Verified against 425 items, including one-request restore bound on deep links. Full branch gate run-7Lzn8f passed 31,019 unit and 259 browser; ten skipped in each. Reconciliation cc333f909 passed all five affected captures/allowance cases. Integrated 5c29bc29a. S11 coverage passed in run-XjfCX5. | — |
 | S12. Knowledge Base: rows, selection, Table view | done | c84dc98e2; integrated 327e6eaae | 291 focused units, check 0/0. Selection and server-backed sorting verified at 1440/390. Four delete cases fixed and three Documents/Pictures browser regressions passed on the integrated build. | — |
 | S13. Model chip and model guide | done | a2af1b2f5; integrated 0b00f84fc | 601 focused tests and check 0/0. Grouped gate run-XjfCX5: spotlight count and keyboard sequence still expect the pre-S13 guide. Assertions corrected in 3ca70a2b4, integrated 6f05dbd2f. Four focused unit tests passed; corrected keyboard case passed in run-LFqhmW. | — |
-| S14. Room used: the Meter card | building | — | Lane D, port 5100. | — |
+| S14. Room used: the Meter card | done | 279347473, 4cee7339a; merged 948919c51 | Check 0/0, migration + build passed, 555 focused units and 27 Chromium cases. | — |
 | S15. Composer: field, chip row, Send and Stop | building | — | Lane D, port 4700. | — |
 | S16. Composer menus, trays and follow-ups | done | fe390da3a; merged c89f0e5d3 | Check 0/0, 450 focused units, build, eight Chromium cases passed. | — |
 | S17. Chat errors in the thread, and the drop area | done | c368b6e49, 739f685f6, 7b9e8ccf7; merged 6731fb5d0 | Inline error, offline send-once and drop passed focused units/browser. Phone group comparison found S16 portalled menu teardown removed sibling controls. Focused Chromium proves controls and focus survive Escape/touch dismissal after 7b9e8ccf7. Keep retains the partial in-session, without sending or claiming persistence. | — |
@@ -39,7 +39,7 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | S19. File panel and viewer | parked | a2bfa1387, 7aede1d33; merged 6762d3d13 | Independent viewer work complete: 448 and 344 focused unit passes, 10 report and two PDF browser cases. Isolated script-free HTML uses outside controls; all other applicable surfaces support gestures. Approval review rejected File History under Knowledge Library rules (lines 175, 184). | Owner asked whether generated families may restore an earlier immutable output as a new current copy. |
 | S20. Search palette | done | 56ae63b61; integrated 97ed63fb7 | Merge check 0/0, 305 focused tests. Corrected sheet and six Search browser regressions passed on integrated build; real Upload and Memory clicks verified. | — |
 | S21. Welcome and release slides, and the picture lightbox | done | 0b874c5d1; merged 4806a3a2e | Check 0/0, 234 focused units, build/chunk check; 28 targeted browser cases and Guide smoke passed, 9 pre-existing reel skips. Desktop/phone EN light compared. | — |
-| S22. Home | todo | — | Pending. Lane D after S2, S3, S15 and S16. Reference: [Home mockup](../../design/ui-refresh-2026-12/mockups/home/index.html) | — |
+| S22. Home | building | — | Lane D after verified S2, S3, S15, S16; port 4700. Reference: [Home mockup](../../design/ui-refresh-2026-12/mockups/home/index.html) | — |
 | D1. Ask Alfy through the composer | todo | — | Pending | — |
 | D2. Notes | todo | — | Pending | — |
 | D3. Changes land: direction A | todo | — | Pending | — |
@@ -178,3 +178,5 @@ S21 removed separate Skip/onSkip, numeric progress and its keys, empty-image box
 P1 removed the old public login wordmark/card/title wrappers and styles, obsolete 24px-title assertions, localStorage UI_LANGUAGE_KEY and duplicate mount-time locale initialization/validation; the root owns document language. S17 removed the composer error toast, full-page DropZoneOverlay and its styles/props/tests, and stale recovery selectors. Its follow-up fixes phone 44px actions and ensures the drop target replaces the field.
 
 P2 removed superseded login notices/keys and styles, code input modifiers, custom Enter handler and refs, obsolete maxlength and bare-redirect expectations. Updated session expiry to the current Search role. Two-step alternatives retain native navigation (styled 44px links) and the password eye appears only when interactive.
+
+S14 removed the former context tooltip/placement logic and controls, contextUsageRing translation namespace, dead contextDebug composer props and obsolete tests. Summary expands in the card; unavailable usage stays unavailable. Carry-over opens an unsent summary in the same project and leaves the original thread untouched.
