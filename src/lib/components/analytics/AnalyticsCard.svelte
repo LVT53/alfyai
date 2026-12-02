@@ -1,6 +1,5 @@
 <script lang="ts">
 import type { Snippet } from "svelte";
-import "./analytics.css";
 
 interface AnalyticsCardProps {
 	/** Optional heading rendered at the top of the card. */

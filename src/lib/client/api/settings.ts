@@ -212,6 +212,7 @@ export interface AnalyticsResponse {
 	perUser?: PerUserAnalytics[];
 	availableMonths?: string[];
 	systemAvailableMonths?: string[];
+	previousMonthCostUsd?: number;
 	timeline?: Array<{ label: string; tokens: number }>;
 	analyticsUsers?: AnalyticsUserSummary[];
 	// Analytics overhaul (frontend half) — admin-only, alongside `system`.
@@ -290,11 +291,13 @@ export async function fetchAnalytics(
 	// Analytics overhaul (frontend half) — admin-only narrowing filters over
 	// the system/tools/commandsAndSkills/latencyByPromptBucket sections.
 	filters?: AnalyticsSystemFilters,
+	historicalTimeline = false,
 ): Promise<AnalyticsResponse> {
 	const params = new URLSearchParams();
 	if (useMockData) params.set("mock", "1");
 	if (month) params.set("month", month);
 	if (timeline) params.set("timeline", timeline);
+	if (historicalTimeline) params.set("historicalTimeline", "1");
 	if (systemMonth) params.set("systemMonth", systemMonth);
 	if (filters?.userId) params.set("userId", filters.userId);
 	if (filters?.modelId) params.set("modelId", filters.modelId);

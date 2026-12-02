@@ -465,7 +465,7 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 		expect(getByText("Total conversations")).toBeInTheDocument();
 	});
 
-	it("steps from All Time to the newest month via the shared MonthNav", async () => {
+	it("steps from All Time to the newest month via the shared PeriodNav", async () => {
 		const onSystemMonthChange = vi.fn();
 		const { getByLabelText } = render(SettingsSystemAnalytics, {
 			analyticsData: systemFixture(),
@@ -709,7 +709,7 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 		expect(getByText("OpenAI")).toBeInTheDocument();
 		// 591 appears in both the model row and the pinned total row.
 		expect(getAllByText("591").length).toBeGreaterThan(0);
-		// SortableTable formats USD with a locale-pinned (en-US) Intl currency
+		// DataTable uses the UI language and a narrow USD symbol for Intl currency
 		// formatter (2 dp), so the output is the same on every machine.
 		expect(getAllByText("$1.23").length).toBeGreaterThan(0);
 	});
@@ -923,7 +923,7 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 	});
 
 	it("splits the hero between LLM and Parallel spend, to two decimals", () => {
-		const { getByTestId } = render(SettingsSystemAnalytics, {
+		const { container } = render(SettingsSystemAnalytics, {
 			analyticsData: systemFixture(),
 			modelNames: {},
 			onRetry: vi.fn(),
@@ -934,9 +934,9 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 			onExcludedUsersChange: vi.fn(),
 		});
 
-		const hero = getByTestId("analytics-hero");
-		expect(hero.textContent).toMatch(/\$\d+\.\d{2}(\D|$)/);
-		expect(hero.textContent).not.toMatch(/\$\d+\.\d{4}/);
+		const hero = container.querySelector(".system-analytics-headline");
+		expect(hero?.textContent).toMatch(/\$\d+\.\d{2}(\D|$)/);
+		expect(hero?.textContent).not.toMatch(/\$\d+\.\d{4}/);
 	});
 
 	// Analytics overhaul (frontend half) — status badge, retired grouping, and
@@ -1188,14 +1188,14 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 
 		await fireEvent.click(getByRole("tab", { name: "Usage by model" }));
 
-		const statValues = [...container.querySelectorAll("[class*=stat-value]")]
+		const statValues = [...container.querySelectorAll(".stat-num")]
 			.map((node) => node.textContent?.trim() ?? "")
 			.join(" ");
 		expect(statValues).toContain("$6.00");
 		expect(statValues).toContain("30");
 		expect(statValues).toContain("3,000");
 
-		const totalRow = [...container.querySelectorAll("table tbody tr")]
+		const totalRow = [...container.querySelectorAll("table tfoot tr")]
 			.at(-1)
 			?.textContent?.replace(/\s+/g, " ");
 		expect(totalRow).toContain("Total");
@@ -1308,7 +1308,7 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 			onExcludedUsersChange: vi.fn(),
 		});
 
-		const tile = getByText("Active users this month").closest(".stat-card");
+		const tile = getByText("Active users this month").closest(".stat");
 		expect(tile?.textContent).toContain("1 / 2");
 	});
 
@@ -1325,7 +1325,7 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 		});
 
 		// "9 / 1" is not a fact about anything.
-		const tile = getByText("Active users this month").closest(".stat-card");
+		const tile = getByText("Active users this month").closest(".stat");
 		expect(tile?.textContent).toContain("9 / 9");
 	});
 });

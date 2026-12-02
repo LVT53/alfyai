@@ -666,6 +666,18 @@ describe("analytics dashboard read model", () => {
 			expect.objectContaining({ month: "2026-06", modelCalls: 1 }),
 		]);
 		expect(result.timeline).toEqual([{ label: "2026", tokens: 450 }]);
+		expect(result.previousMonthCostUsd).toBe(1.25);
+		const historical = await getAnalyticsDashboardReadModel({
+			user: user({ id: "user-1", role: "user" }),
+			month: "2026-06",
+			timeline: "monthly",
+			historicalTimeline: true,
+		});
+		expect(historical.personal.totalCostUsd).toBe(2.5);
+		expect(historical.timeline).toEqual([
+			{ label: "2026-05", tokens: 155 },
+			{ label: "2026-06", tokens: 450 },
+		]);
 	});
 
 	it("filters admin system analytics by systemMonth independently from personal month", async () => {

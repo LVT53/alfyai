@@ -1,4 +1,7 @@
 <script lang="ts">
+import { ChevronDown, ChevronUp } from "@lucide/svelte";
+import { uiLanguage } from "$lib/stores/settings";
+import { intlLocale } from "$lib/utils/locale";
 import type { Snippet } from "svelte";
 import { untrack } from "svelte";
 import {
@@ -10,7 +13,9 @@ import {
 	type TableRow,
 } from "./table-sort";
 
-interface SortableTableProps {
+interface DataTableProps {
+	label?: string;
+	freeLabel?: string;
 	columns: TableColumn[];
 	rows: TableRow[];
 	/** Initial sort column + direction. */
@@ -47,6 +52,8 @@ interface SortableTableProps {
 }
 
 let {
+	label,
+	freeLabel,
 	columns,
 	rows,
 	initialSort,
@@ -58,7 +65,7 @@ let {
 	maxRows,
 	showAllLabel = "View all",
 	showFewerLabel = "Show fewer",
-}: SortableTableProps = $props();
+}: DataTableProps = $props();
 
 // Capture the initial sort once; the input props are not meant to be reactive
 // after mount (the header buttons drive sortKey/sortDir thereafter).
@@ -76,7 +83,7 @@ let visibleRows = $derived.by(() => {
 		? filterRows(rows, query, filterKeys ?? columns.map((c) => c.key))
 		: rows;
 	const type = columnType.get(sortKey) ?? "text";
-	return sortRows(filtered, sortKey, sortDir, type);
+	return sortRows(filtered, sortKey, sortDir, type, intlLocale($uiLanguage));
 });
 
 // The cap only applies while the row set is actually longer than it, so a row
@@ -106,21 +113,32 @@ function alignClass(align: TableColumn["align"]): string {
 	return "text-left";
 }
 
-// Pin the locale: cost figures are USD everywhere else in the app (rendered as
-// "$0.0042"), and a host-locale formatter would print "US$1.23" on en-GB/en-AU
-// machines, which makes the output (and tests) machine-dependent.
-const numberFmt = new Intl.NumberFormat("en-US");
-const usdFmt = new Intl.NumberFormat("en-US", {
-	style: "currency",
-	currency: "USD",
-});
+const numberFmt = $derived(
+	new Intl.NumberFormat(intlLocale($uiLanguage), { useGrouping: "always" }),
+);
+const usdFmt = $derived(
+	new Intl.NumberFormat(intlLocale($uiLanguage), {
+		style: "currency",
+		currency: "USD",
+		currencyDisplay: "narrowSymbol",
+		useGrouping: "always",
+	}),
+);
 
-function formatCell(value: unknown, type: ColumnType): string {
+function formatCell(
+	value: unknown,
+	type: ColumnType,
+	allowFree = true,
+): string {
 	if (value == null) return "";
 	if (type === "usd") {
 		const n =
 			typeof value === "number" ? value : Number.parseFloat(String(value));
-		return Number.isFinite(n) ? usdFmt.format(n) : String(value);
+		return n === 0 && allowFree && freeLabel
+			? freeLabel
+			: Number.isFinite(n)
+				? usdFmt.format(n)
+				: String(value);
 	}
 	if (type === "tokens" || type === "number") {
 		const n =
@@ -144,38 +162,46 @@ function isNumeric(type: ColumnType): boolean {
 	/>
 {/if}
 
-<div class="overflow-x-auto">
-	<table class="analytics-table w-full text-sm">
-		<thead>
-			<tr>
+<div class="table-wrap data-table data-table--records" class:has-total={totalRow} style:--record-cols={Math.min(4, Math.max(1, columns.length - 1))}>
+	<!-- Explicit table roles preserve the accessible table when the narrow layout changes display. -->
+ <!-- svelte-ignore a11y_no_redundant_roles -->
+ <table class="table" aria-label={label} role="table">
+		<!-- svelte-ignore a11y_no_redundant_roles -->
+  <thead role="rowgroup">
+			<!-- svelte-ignore a11y_no_redundant_roles -->
+   <tr role="row">
 				{#each columns as col (col.key)}
 					<th
+ role="columnheader" scope="col" aria-sort={sortKey === col.key ? (sortDir === "asc" ? "ascending" : "descending") : undefined}
 						class="border-b border-border py-2 pr-3 text-xs font-medium text-text-muted {alignClass(
 							col.align ?? (isNumeric(col.type) ? 'right' : 'left'),
 						)}"
 					>
 						<button
 							type="button"
-							class="inline-flex items-center gap-1 rounded-sm transition-colors duration-150 hover:text-accent focus-visible:text-accent"
+							class="table-sort"
 							onclick={() => toggleSort(col.key)}
 						>
 							<span>{col.label}</span>
 							{#if sortKey === col.key}
-								<span aria-hidden="true">{sortDir === "asc" ? "▲" : "▼"}</span>
+								{#if sortDir === "asc"}<ChevronUp size={14} aria-hidden="true" />{:else}<ChevronDown size={14} aria-hidden="true" />{/if}
 							{/if}
 						</button>
 					</th>
 				{/each}
 			</tr>
 		</thead>
-		<tbody>
+		<!-- svelte-ignore a11y_no_redundant_roles -->
+  <tbody role="rowgroup">
 			{#each displayRows as row (row)}
-				<tr>
+				<!-- svelte-ignore a11y_no_redundant_roles -->
+   <tr role="row">
 					{#each columns as col (col.key)}
 						<td
+ role="cell" data-label={col.label}
 							class="border-b border-border py-2 pr-3 text-text-secondary {alignClass(
 								col.align ?? (isNumeric(col.type) ? 'right' : 'left'),
-							)} {isNumeric(col.type) ? 'tabular-nums' : ''}"
+							)} {isNumeric(col.type) ? 'table-num tabular-nums' : ''}"
 						>
 							{#if cells?.[col.key]}
 								{@render cells[col.key](row, row[col.key])}
@@ -186,20 +212,25 @@ function isNumeric(type: ColumnType): boolean {
 					{/each}
 				</tr>
 			{/each}
+		</tbody>
 			{#if totalRow}
-				<tr class="font-medium text-text-primary">
+ <!-- svelte-ignore a11y_no_redundant_roles -->
+  <tfoot role="rowgroup">
+				<!-- svelte-ignore a11y_no_redundant_roles -->
+   <tr role="row" class="font-medium text-text-primary">
 					{#each columns as col (col.key)}
 						<td
+ role="cell" data-label={col.label}
 							class="py-2 pr-3 {alignClass(
 								col.align ?? (isNumeric(col.type) ? 'right' : 'left'),
-							)} {isNumeric(col.type) ? 'tabular-nums' : ''}"
+							)} {isNumeric(col.type) ? 'table-num tabular-nums' : ''}"
 						>
-							{formatCell(totalRow[col.key], col.type)}
+							{formatCell(totalRow[col.key], col.type, false)}
 						</td>
 					{/each}
 				</tr>
+ </tfoot>
 			{/if}
-		</tbody>
 	</table>
 </div>
 {#if isCappable}

@@ -1,9 +1,15 @@
 <script lang="ts">
+import { Stat, StatRow } from "$lib/components/analytics";
+import {
+	analyticsPeriod,
+	analyticsPeriodLabel,
+} from "$lib/stores/analytics-period";
+import { uiLanguage as analyticsLanguage } from "$lib/stores/settings";
+import { intlLocale } from "$lib/utils/locale";
 import { ChevronDown } from "@lucide/svelte";
-import { onMount, type Snippet, tick, untrack } from "svelte";
+import { onMount, type Snippet, untrack } from "svelte";
 import {
 	AlertTriangle,
-	ChevronLeft,
 	ChevronRight,
 	ExternalLink,
 	Pencil,
@@ -26,17 +32,12 @@ import {
 	getPersonalityProfileDisplayDescription,
 	getPersonalityProfileDisplayName,
 } from "$lib/utils/personality-profile-labels";
-import {
-	formatCompactCount,
-	isEmailChanged,
-	validatePasswordChange,
-} from "./account-form";
+import { isEmailChanged, validatePasswordChange } from "./account-form";
 import PasswordField from "./PasswordField.svelte";
 import type { ReadAloudVoiceSettings } from "$lib/client/api/read-aloud-voices";
 import ReadAloudSettingsCard from "$lib/components/read-aloud/voices/ReadAloudSettingsCard.svelte";
 import SettingsDataImport from "./SettingsDataImport.svelte";
 import TwoStepSettingsRow from "./TwoStepSettingsRow.svelte";
-import SettingsPersonalAnalytics from "./SettingsPersonalAnalytics.svelte";
 import type {
 	AnalyticsResponse,
 	TwoStepStatus,
@@ -54,7 +55,6 @@ type TitleLanguage = "auto" | "en" | "hu";
 type UiLanguage = "en" | "hu";
 
 let {
-	activityViewOpen = $bindable(false),
 	connectionsSection = undefined,
 	userId,
 	savedName,
@@ -110,20 +110,11 @@ let {
 	privacyControlsMessage = "",
 	skillsEnabled = false,
 	projects = [],
-	// ADR-0043 slice 18c: personal analytics. PERSONAL ONLY — the page passes
-	// only the personal analytics data path. The tab now shows a summary card
-	// and opens the full view on demand rather than printing it inline.
 	personalAnalyticsData = null,
 	personalAnalyticsLoading = false,
 	personalAnalyticsError = "",
-	modelNames = {},
-	modelIcons = {},
 	onRetryPersonalAnalytics = undefined,
-	selectedPersonalMonth = null,
-	onPersonalMonthChange = undefined,
-	onPersonalTimelineChange = undefined,
 }: {
-	activityViewOpen?: boolean;
 	connectionsSection?: Snippet;
 	userId: string;
 	savedName: string;
@@ -197,12 +188,7 @@ let {
 	personalAnalyticsData?: AnalyticsResponse | null;
 	personalAnalyticsLoading?: boolean;
 	personalAnalyticsError?: string;
-	modelNames?: Record<string, string>;
-	modelIcons?: Record<string, string | null | undefined>;
 	onRetryPersonalAnalytics?: (() => void | Promise<void>) | undefined;
-	selectedPersonalMonth?: string | null;
-	onPersonalMonthChange?: ((month: string | null) => void) | undefined;
-	onPersonalTimelineChange?: ((granularity: string) => void) | undefined;
 } = $props();
 
 const systemDefaultModelDisplayName = $derived(
@@ -320,17 +306,6 @@ function closeAccountSheet() {
 	accountSheet = null;
 }
 
-let activityOpenButton = $state<HTMLButtonElement>();
-let activityBackButton = $state<HTMLButtonElement>();
-
-async function toggleActivity(open: boolean) {
-	activityViewOpen = open;
-	await tick();
-	(open ? activityBackButton : activityOpenButton)?.focus({
-		preventScroll: true,
-	});
-}
-
 let activeSkills = $state<number | null>(null);
 const activeSkillsSummary = $derived(
 	activeSkills === null
@@ -359,16 +334,19 @@ onMount(() => {
 	void loadSkillsSummary();
 });
 
-// ── Your activity summary ────────────────────────────────────────────
-// Read straight off the analytics payload the page already loads; the full
-// view below renders the same data through the unchanged analytics surface.
 const personal = $derived(personalAnalyticsData?.personal ?? null);
-const favoriteModelName = $derived(
-	personal?.favoriteModel
-		? (modelNames[personal.favoriteModel] ?? personal.favoriteModel)
-		: null,
+const analyticsLocale = $derived(intlLocale($analyticsLanguage));
+const analyticsInteger = $derived(
+	new Intl.NumberFormat(analyticsLocale, { useGrouping: "always" }).format,
 );
-
+const analyticsMoney = $derived(
+	new Intl.NumberFormat(analyticsLocale, {
+		style: "currency",
+		currency: "USD",
+		currencyDisplay: "narrowSymbol",
+		useGrouping: "always",
+	}).format,
+);
 const themeOptions = $derived([
 	{ id: "system" as const, label: $t("settings_system") },
 	{ id: "light" as const, label: $t("settings_light") },
@@ -427,38 +405,6 @@ function handlePersonalitySelect(event: Event) {
 	onChangePersonality?.(value === "" ? null : value);
 }
 </script>
-
-{#if activityViewOpen}
-	<!-- The full Your activity view: the same personal analytics surface the
-	     tab used to print inline, opened from the summary card instead. -->
-	<div class="profile-fullview" data-testid="activity-fullview">
-		<div class="profile-fullview-header">
-			<button
-				type="button"
-				class="btn-icon-bare"
-				aria-label={$t('profileTab.activityBack')}
-				bind:this={activityBackButton}
-				onclick={() => toggleActivity(false)}
-			>
-				<ChevronLeft size={20} strokeWidth={2} aria-hidden="true" />
-			</button>
-			<h2 class="profile-fullview-title">{$t('settings_sectionYourActivity')}</h2>
-		</div>
-		<section data-kit class="card">
-			<SettingsPersonalAnalytics
-				analyticsData={personalAnalyticsData}
-				analyticsLoading={personalAnalyticsLoading}
-				analyticsError={personalAnalyticsError}
-				{modelNames}
-				{modelIcons}
-				onRetry={onRetryPersonalAnalytics ?? (() => {})}
-				selectedMonth={selectedPersonalMonth}
-				onMonthChange={onPersonalMonthChange}
-				onTimelineChange={onPersonalTimelineChange}
-			/>
-		</section>
-	</div>
-{:else}
 
 		<section id="account" data-section="account" aria-labelledby="account-heading">
 			<h2 id="account-heading" class="section-heading">{$t('settings_sectionAccount')}</h2>
@@ -887,54 +833,17 @@ function handlePersonalitySelect(event: Event) {
 			<h2 id="activity-heading" class="section-heading">{$t('settings_sectionYourActivity')}</h2>
 			<p class="section-lede">{$t('profileTab.activityDesc')}</p>
 			<div data-kit class="card">
-			<div class="card-head justify-end">
-				<div class="flex items-center gap-2 shrink-0">
-					<button
-						type="button"
-						class="link link--sm link--control"
-						data-testid="activity-open"
-						bind:this={activityOpenButton}
-						onclick={() => toggleActivity(true)}
-					>
-						{$t('profileTab.activityOpen')}
-						<ChevronRight size={13} strokeWidth={2} aria-hidden="true" />
-					</button>
-				</div>
-			</div>
-			{#if personal}
-				<div class="activity-hero">
-					<p class="activity-hero-value">{formatCompactCount(personal.totalTokens)}</p>
-					<p class="activity-hero-label">{$t('profileTab.tokensAllTime')}</p>
-					<p class="activity-hero-split">
-						{$t('profileTab.tokensSplit', {
-							completion: formatCompactCount(personal.outputTokens),
-							reasoning: formatCompactCount(personal.reasoningTokens),
-						})}
-					</p>
-					<div class="activity-split-bar" aria-hidden="true">
-						<span style={`flex: ${Math.max(personal.outputTokens, 1)}`}></span>
-						<span
-							class="activity-split-bar-soft"
-							style={`flex: ${Math.max(personal.reasoningTokens, 1)}`}
-						></span>
-					</div>
-				</div>
-				<div class="activity-stats">
-					<div class="stat-card">
-						<p class="stat-value">{personal.totalMessages.toLocaleString()}</p>
-						<p class="stat-label">{$t('profileTab.messages')}</p>
-					</div>
-					<div class="stat-card">
-						<p class="stat-value">{personal.chatCount.toLocaleString()}</p>
-						<p class="stat-label">{$t('profileTab.conversations')}</p>
-					</div>
-					<div class="stat-card activity-stat-wide">
-						<p class="stat-value activity-stat-model">
-							{favoriteModelName ?? $t('profileTab.activityEmpty')}
-						</p>
-						<p class="stat-label">{$t('profileTab.mostUsedModel')}</p>
-					</div>
-				</div>
+<div class="card-head">
+ <h3 class="card-title" data-testid="activity-summary-period">{analyticsPeriodLabel($analyticsPeriod, $analyticsLanguage, $t)}</h3>
+</div>
+{#if personal}
+ <div class="activity-summary-stats">
+  <StatRow cols={3}>
+   <Stat value={analyticsInteger(personal.totalMessages)} label={$t("profileTab.messages")} />
+   <Stat value={analyticsInteger(personal.chatCount)} label={$t("profileTab.conversations")} />
+   <Stat value={analyticsMoney(personal.totalCostUsd)} label={$t("analytics.cost")} />
+  </StatRow>
+ </div>
 			{:else if personalAnalyticsLoading}
 				<p class="setting-help">{$t('common.loading')}</p>
 			{:else if personalAnalyticsError}
@@ -942,7 +851,7 @@ function handlePersonalitySelect(event: Event) {
 				     yet" here told a user with four thousand messages that they had
 				     never used the product, and hid the retry behind the full view. -->
 				<p class="privacy-feedback privacy-feedback-error" data-testid="activity-error">
-					{personalAnalyticsError}
+					{$t("analytics.loadActivityError")}
 				</p>
 				{#if onRetryPersonalAnalytics}
 					<button
@@ -955,6 +864,10 @@ function handlePersonalitySelect(event: Event) {
 			{:else}
 				<p class="setting-help">{$t('profileTab.activityEmpty')}</p>
 			{/if}
+ <a href="/settings/activity" class="setting setting--link activity-details-link" data-testid="activity-open">
+  <span class="setting-text"><span class="setting-label">{$t("profileTab.activityOpen")}</span><span class="setting-help">{$t("analytics.detailsHelp")}</span></span>
+  <span class="setting-end"><ChevronRight size={16} aria-hidden="true" /></span>
+ </a>
 		</div>
 		</section>
 
@@ -1090,8 +1003,6 @@ function handlePersonalitySelect(event: Event) {
 			</div>
 		</div>
 		</section>
-{/if}
-
 <style>
 	.account-photo {
 		display: flex;
@@ -1184,72 +1095,10 @@ function handlePersonalitySelect(event: Event) {
 		color: var(--success);
 	}
 
-	/* ── Your activity summary ─────────────────────────────────────────── */
-	.activity-hero {
-		border: 1px solid var(--accent);
-		border-radius: var(--radius-md);
-		padding: 0.75rem;
-		background: var(--surface-page);
-	}
-
-	.activity-hero-value {
-		margin: 0;
-		font-size: 1.5rem;
-		font-weight: 700;
-		line-height: 1.1;
-		color: var(--accent);
-	}
-
-	.activity-hero-label {
-		margin: 0.25rem 0 0 0;
-		font-size: 0.75rem;
-		color: var(--text-muted);
-	}
-
-	.activity-hero-split {
-		margin: 0.35rem 0 0 0;
-		font-size: 0.7rem;
-		color: var(--text-muted);
-	}
-
-	.activity-split-bar {
-		display: flex;
-		gap: 2px;
-		margin-top: 0.5rem;
-		height: 4px;
-		border-radius: var(--radius-full);
-		overflow: hidden;
-	}
-
-	.activity-split-bar span {
-		background: var(--accent);
-	}
-
-	.activity-split-bar span.activity-split-bar-soft {
-		background: color-mix(in srgb, var(--accent) 40%, transparent);
-	}
-
-	.activity-stats {
-		display: grid;
-		grid-template-columns: 1fr 1fr 1.5fr;
-		gap: 0.625rem;
-		margin-top: 0.625rem;
-	}
-
-	.activity-stat-model {
-		font-size: 1rem;
-		overflow-wrap: anywhere;
-	}
-
-	@media (max-width: 420px) {
-		.activity-stats {
-			grid-template-columns: 1fr 1fr;
-		}
-
-		.activity-stat-wide {
-			grid-column: 1 / -1;
-		}
-	}
+ .activity-summary-stats { margin-bottom: var(--space-md); }
+ .activity-details-link { display: flex; justify-content: space-between; align-items: center; min-height: 44px; gap: var(--space-sm); color: var(--text-primary); }
+ .activity-details-link:hover .setting-label { color: var(--accent); }
+ .activity-details-link .setting-help { display: block; }
 
 	/* ── Danger card ───────────────────────────────────────────────────── */
 	.danger-title {
@@ -1261,26 +1110,6 @@ function handlePersonalitySelect(event: Event) {
 	.danger-title :global(svg) {
 		color: var(--danger);
 		flex-shrink: 0;
-	}
-
-	/* ── Your activity full view ────────────────────── */
-	.profile-fullview {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-md);
-	}
-
-	.profile-fullview-header {
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-	}
-
-	.profile-fullview-title {
-		margin: 0;
-		font-size: 1.25rem;
-		font-weight: 600;
-		color: var(--text-primary);
 	}
 
 	/* ── Phone: every target is at least 44px ──────────────────────────── */

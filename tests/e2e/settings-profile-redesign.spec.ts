@@ -396,20 +396,64 @@ test.describe("Settings — 390px", () => {
 		).toBeLessThanOrEqual(1);
 	});
 
-	test("returns to the Activity heading after closing the detail view", async ({
+	test("keeps the selected period across the activity detail and Settings", async ({
 		page,
 	}) => {
+		const historicalMonth = "2026-11";
+		await page.route("**/api/analytics*", async (route) => {
+			await route.fulfill({
+				json: {
+					availableMonths: [historicalMonth],
+					timeline: [{ label: "2026-W48", tokens: 1234 }],
+					personal: {
+						byModel: [
+							{
+								model: "model1",
+								displayName: "Example",
+								msgCount: 1234,
+								totalTokens: 1234,
+								totalCostUsd: 3.4,
+							},
+						],
+						byProvider: [],
+						totalMessages: 1234,
+						modelCalls: 1234,
+						totalTokens: 1234,
+						outputTokens: 1234,
+						reasoningTokens: 0,
+						totalCostUsd: 3.4,
+						favoriteModel: "model1",
+						chatCount: 1,
+					},
+				},
+			});
+		});
 		await page.goto("/settings#activity");
-		await expect(page.locator(".section-index-current")).toBeVisible();
-		const open = page.getByTestId("activity-open");
-		await open.click();
-		const back = page.getByRole("button", { name: "Back to Settings" });
-		await expect(back).toBeFocused();
-		await expect(back).toBeInViewport();
-		await back.click();
-		await expect(open).toBeFocused();
+		await expect(page.getByTestId("activity-summary-period")).toHaveText(
+			"This month",
+		);
+		await page.getByRole("link", { name: /See details/ }).click();
+		await expect(page).toHaveURL(/\/settings\/activity$/);
+		await page.getByRole("button", { name: "This month", exact: true }).click();
+		await page.getByRole("menuitemradio", { name: "November 2026" }).click();
+		await expect(page.locator(".stat--tile")).toHaveCount(4);
+		await expect(page.locator(".chart")).toHaveCount(1);
+		await expect(
+			page.getByRole("table", { name: "Usage by model" }),
+		).toHaveCount(1);
+
+		await page
+			.getByRole("link", { name: "Settings", exact: true })
+			.last()
+			.click();
+		await expect(page.getByTestId("activity-summary-period")).toHaveText(
+			"November 2026",
+		);
 		await expect(page.locator("#activity-heading")).toBeInViewport();
-		await expect(page).toHaveURL(/#activity$/);
+		await page.getByRole("link", { name: /See details/ }).click();
+		await expect(
+			page.getByRole("button", { name: "November 2026", exact: true }),
+		).toBeVisible();
 	});
 
 	test("keeps a direct Connections jump in place as Activity loads", async ({

@@ -13,6 +13,8 @@ export const GET: RequestHandler = async (event) => {
 		month: event.url.searchParams.get("month"),
 		systemMonth: event.url.searchParams.get("systemMonth"),
 		timeline: event.url.searchParams.get("timeline"),
+		historicalTimeline:
+			event.url.searchParams.get("historicalTimeline") === "1",
 		excludedUserIds: getAnalyticsExcludedUserIds(),
 		// Analytics overhaul (backend half) — admin-only narrowing filters;
 		// getAnalyticsDashboardReadModel ignores them for a non-admin caller.
