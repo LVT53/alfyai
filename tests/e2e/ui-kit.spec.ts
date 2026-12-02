@@ -69,14 +69,8 @@ test.describe("Fields", () => {
 					},
 				);
 				const select = page.getByTestId("settings-default-model-select");
-				const password = page.getByLabel(
-					hungarian ? "Jelenlegi jelszó" : "Current password",
-					{
-						exact: true,
-					},
-				);
 
-				for (const field of [name, select, password]) {
+				for (const field of [name, select]) {
 					await expect(field).toBeVisible();
 					await expect(field).toHaveCSS("font-size", `${font}px`);
 					const bounds = await field.boundingBox();
@@ -100,30 +94,52 @@ test.describe("Fields", () => {
 						(field) => getComputedStyle(field).backgroundColor,
 					),
 				).not.toBe(softFill);
+				const originalName = await name.inputValue();
 				const longName = "Árvíztűrő tükörfúrógép".repeat(4).slice(0, 80);
 				await name.fill(longName);
 				await expect(name).toHaveValue(longName);
+				await name.fill(originalName);
+
+				const changePassword = hungarian
+					? "Jelszó módosítása"
+					: "Change password";
+				await page.getByRole("button", { name: changePassword }).click();
+				const sheet = page.getByRole("dialog", { name: changePassword });
+				const password = sheet.getByLabel(
+					hungarian ? "Jelenlegi jelszó" : "Current password",
+					{ exact: true },
+				);
+				await expect(password).toBeVisible();
+				await expect(password).toHaveCSS("font-size", `${font}px`);
+				const passwordBounds = await password.boundingBox();
+				if (!passwordBounds)
+					throw new Error("The password field has no bounds");
+				expect(passwordBounds.height).toBeGreaterThanOrEqual(
+					zoom ? 2 * target : target,
+				);
+				expect(passwordBounds.x).toBeGreaterThanOrEqual(0);
+				expect(passwordBounds.x + passwordBounds.width).toBeLessThanOrEqual(
+					width + 1,
+				);
 
 				await password.fill("secret");
 				await page.keyboard.press("Tab");
-				const eye = page
-					.getByRole("button", {
-						name: hungarian ? "Jelszó megjelenítése" : "Show password",
-						exact: true,
-					})
-					.and(page.locator(":focus"));
-				await expect(eye).toBeFocused();
+				const eye = sheet.locator(":focus");
+				await expect(eye).toHaveAccessibleName(
+					hungarian ? "Jelszó megjelenítése" : "Show password",
+				);
 				await expect(eye).toHaveCSS("height", "44px");
 				await expect(eye).toHaveCSS("width", "44px");
-				await expect(eye).toHaveAttribute("aria-pressed", "false");
 				await page.keyboard.press("Space");
-				await expect(eye).toHaveAttribute(
-					"title",
+				await expect(eye).toHaveAccessibleName(
 					hungarian ? "Jelszó elrejtése" : "Hide password",
 				);
-				await expect(eye).toHaveAttribute("aria-pressed", "true");
 				await expect(password).toHaveAttribute("type", "text");
 				await expect(password).toHaveValue("secret");
+				await sheet
+					.getByRole("button", { name: hungarian ? "Mégse" : "Cancel" })
+					.click();
+				await expect(sheet).toBeHidden();
 
 				const appearance = page.getByRole("group", {
 					name: hungarian ? "Megjelenés" : "Appearance",

@@ -21,7 +21,6 @@ import { stubLayoutForSpotlight } from "$lib/actions/spotlight.test-helpers";
 import type { SpotlightId } from "$lib/app-places";
 import type { AnalyticsResponse } from "$lib/client/api/settings";
 import type { ModelId } from "$lib/model-types";
-import { MIN_PASSWORD_LENGTH } from "$lib/shared/password-policy";
 import { setReadAloudAvailable } from "$lib/stores/read-aloud";
 import { uiLanguage } from "$lib/stores/settings";
 import {
@@ -83,20 +82,13 @@ const mockFetchSystemSkillSummaries = fetchSystemSkillSummaries as ReturnType<
 
 const baseProps = {
 	userId: "user-1",
-	userDisplayName: "User",
-	userEmail: "user@example.com",
+	savedName: "User",
+	savedEmail: "user@example.com",
 	onOpenPictureEditor: vi.fn(),
-	onRemovePhoto: vi.fn(),
-	name: "User",
-	email: "user@example.com",
-	currentPassword: "",
-	newPassword: "",
-	confirmPassword: "",
-	showCurrentPw: false,
-	showNewPw: false,
-	showConfirmPw: false,
-	onSaveAccount: vi.fn(),
-	onDiscardAccount: vi.fn(),
+	onSaveName: vi.fn(),
+	onSaveEmail: vi.fn(),
+	onChangePassword: vi.fn(),
+	accountErrorMessage: String,
 	availableModels: [
 		{ id: "model1" as ModelId, displayName: "Model 1" },
 		{ id: "model2" as ModelId, displayName: "Model 2" },
@@ -168,18 +160,18 @@ describe("SettingsProfileTab — the six cards", () => {
 			],
 		});
 
-		// Identity card: avatar controls, name, email, all three password boxes.
-		expect(screen.getByLabelText("Upload photo")).toBeInTheDocument();
-		expect(screen.getByLabelText("Remove photo")).toBeInTheDocument();
+		expect(
+			screen.getByRole("button", { name: "Change photo" }),
+		).toBeInTheDocument();
 		expect(
 			screen.getByRole("textbox", { name: "Display Name" }),
 		).toBeInTheDocument();
 		expect(
-			screen.getByRole("textbox", { name: "Email Address" }),
+			screen.getByRole("button", { name: "Change email" }),
 		).toBeInTheDocument();
-		expect(screen.getByLabelText("Current password")).toBeInTheDocument();
-		expect(screen.getByLabelText("New password")).toBeInTheDocument();
-		expect(screen.getByLabelText("Confirm new password")).toBeInTheDocument();
+		expect(
+			screen.getByRole("button", { name: "Change password" }),
+		).toBeInTheDocument();
 
 		// Preferences: model, style, appearance, both languages.
 		expect(screen.getByText("Default model")).toBeInTheDocument();
@@ -267,20 +259,11 @@ describe("SettingsProfileTab — the six cards", () => {
 		expect(onOpenDeleteModal).toHaveBeenCalledOnce();
 	});
 
-	it("fires the avatar callbacks", async () => {
+	it("opens the photo editor from the photo row", async () => {
 		const onOpenPictureEditor = vi.fn();
-		const onRemovePhoto = vi.fn();
-		renderTab({
-			onOpenPictureEditor,
-			onRemovePhoto,
-			profilePicture: "https://example.com/p.png",
-		});
-
-		await fireEvent.click(screen.getByLabelText("Upload photo"));
+		renderTab({ onOpenPictureEditor });
+		await fireEvent.click(screen.getByRole("button", { name: "Change photo" }));
 		expect(onOpenPictureEditor).toHaveBeenCalledOnce();
-
-		await fireEvent.click(screen.getByLabelText("Remove photo"));
-		expect(onRemovePhoto).toHaveBeenCalledOnce();
 	});
 
 	it("still links the privacy policy straight to the public /privacy route (ADR 0044 Decision 5)", () => {
@@ -302,184 +285,24 @@ describe("SettingsProfileTab — the six cards", () => {
 	});
 });
 
-describe("SettingsProfileTab — one identity card, one Save", () => {
-	it("carries a single Save with a Discard beside it", () => {
+it("names the Account actions and status in Hungarian", async () => {
+	const { uiLanguage } = await import("$lib/stores/settings");
+	uiLanguage.set("hu");
+	try {
 		renderTab();
-
-		expect(screen.getByTestId("account-save")).toBeInTheDocument();
-		expect(screen.getByTestId("account-discard")).toBeInTheDocument();
-		// The two old Save buttons are gone.
-		expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
 		expect(
-			screen.queryByRole("button", { name: "Change Password" }),
-		).toBeNull();
-	});
-
-	it("says out loud that the password boxes are optional", () => {
-		renderTab();
-
-		expect(
-			screen.getByText(/Leave the password boxes empty/),
+			screen.getByRole("button", { name: "Fotó módosítása" }),
 		).toBeInTheDocument();
-		expect(screen.getByText("Change password — optional")).toBeInTheDocument();
-	});
-
-	// The note used to say that emptying the password boxes is how a name AND an
-	// email are saved on their own. Changing the email asks for the current
-	// password, so that was wrong whenever the email changed.
-	it("tells the truth about the email: it asks for the current password, whatever the boxes hold", async () => {
-		const { uiLanguage } = await import("$lib/stores/settings");
-		const { unmount } = renderTab();
-		const english = screen.getByText(/Leave the password boxes empty/);
-		expect(english).toHaveTextContent(
-			"Leave the password boxes empty to keep your password. Changing your email asks for your current password.",
-		);
-		expect(english).not.toHaveTextContent(/only your name and email/i);
-		unmount();
-
-		uiLanguage.set("hu");
-		try {
-			renderTab();
-			const hungarian = screen.getByText(/Ha üresen hagyod a jelszómezőket/);
-			expect(hungarian).toHaveTextContent(
-				"Ha üresen hagyod a jelszómezőket, a jelszó nem változik. Az e-mail-cím módosításához a jelenlegi jelszavad kell.",
-			);
-			expect(hungarian).not.toHaveTextContent(/csak a nevedet/);
-		} finally {
-			uiLanguage.set("en");
-		}
-	});
-
-	it("names the minimum length in the placeholders of the new and the confirm box", () => {
-		renderTab();
-
-		// Two boxes share the line, and the number comes from the one constant.
 		expect(
-			screen.getAllByPlaceholderText(
-				`At least ${MIN_PASSWORD_LENGTH} characters`,
-			),
-		).toHaveLength(2);
-	});
-
-	it("calls the one Save and the one Discard", async () => {
-		const onSaveAccount = vi.fn();
-		const onDiscardAccount = vi.fn();
-		renderTab({ onSaveAccount, onDiscardAccount, accountDirty: true });
-
-		await fireEvent.click(screen.getByTestId("account-save"));
-		expect(onSaveAccount).toHaveBeenCalledOnce();
-
-		await fireEvent.click(screen.getByTestId("account-discard"));
-		expect(onDiscardAccount).toHaveBeenCalledOnce();
-	});
-
-	it("leaves Discard inert until something is actually dirty", () => {
-		renderTab({ accountDirty: false });
-		expect(screen.getByTestId("account-discard")).toBeDisabled();
-	});
-
-	it("shows when the card last went clean, and nothing when it never has", () => {
-		const { unmount } = renderTab({ savedAtLabel: "12:02" });
-		expect(screen.getByTestId("account-saved-at")).toHaveTextContent(
-			"Saved 12:02",
-		);
-		unmount();
-
-		renderTab();
-		expect(screen.queryByTestId("account-saved-at")).toBeNull();
-	});
-
-	it("disables Save while it is in flight and says so", () => {
-		renderTab({ accountSaving: true });
-
-		const save = screen.getByTestId("account-save");
-		expect(save).toBeDisabled();
-		expect(save).toHaveTextContent("Saving...");
-	});
-
-	it("names the other devices a password change signed out, and says nothing when there were none", () => {
-		const { unmount } = renderTab({ signedOutOtherDevices: 2 });
-		expect(screen.getByTestId("account-signed-out-others")).toHaveTextContent(
-			"You were signed out on your other devices.",
-		);
-		// A status line a screen reader announces when it appears.
-		expect(screen.getByTestId("account-signed-out-others")).toHaveAttribute(
-			"role",
-			"status",
-		);
-		unmount();
-
-		renderTab({ signedOutOtherDevices: 0 });
-		expect(screen.queryByTestId("account-signed-out-others")).toBeNull();
-	});
-
-	it("asks for the account password under the email only while the email is a new one", () => {
-		const { unmount } = renderTab();
-		expect(screen.queryByTestId("email-change-password")).toBeNull();
-		unmount();
-
-		renderTab({ email: "new@example.com" });
-		const box = screen.getByTestId("email-change-password");
-		const field = within(box).getByLabelText("Current password");
-		expect(field).toHaveAttribute("type", "password");
-		expect(field).toHaveAttribute("autocomplete", "current-password");
-		// The email box comes first on the card, so its password box follows it
-		// and precedes the password change's own boxes.
-		const emailInput = screen.getByRole("textbox", { name: "Email Address" });
-		expect(
-			emailInput.compareDocumentPosition(box) &
-				Node.DOCUMENT_POSITION_FOLLOWING,
-		).toBeTruthy();
-		expect(
-			box.compareDocumentPosition(
-				screen.getByText("Change password — optional"),
-			) & Node.DOCUMENT_POSITION_FOLLOWING,
-		).toBeTruthy();
-	});
-
-	it("keeps the email's password box away for the same address in other letters", () => {
-		renderTab({ email: "USER@Example.com" });
-
-		expect(screen.queryByTestId("email-change-password")).toBeNull();
-	});
-
-	it("shows the email's password box when the server asked for the password, though the address looks unchanged", () => {
-		renderTab({ emailPasswordWanted: true });
-
-		expect(
-			within(screen.getByTestId("email-change-password")).getByLabelText(
-				"Current password",
-			),
+			screen.getByRole("button", { name: "E-mail módosítása" }),
 		).toBeInTheDocument();
-	});
-
-	it("reads the new email's password box in Hungarian in a Hungarian interface", async () => {
-		const { uiLanguage } = await import("$lib/stores/settings");
-		uiLanguage.set("hu");
-		try {
-			renderTab({ email: "uj@example.com" });
-			expect(
-				within(screen.getByTestId("email-change-password")).getByLabelText(
-					"Jelenlegi jelszó",
-				),
-			).toBeInTheDocument();
-		} finally {
-			uiLanguage.set("en");
-		}
-	});
-
-	it("says it in Hungarian in a Hungarian interface", async () => {
-		const { uiLanguage } = await import("$lib/stores/settings");
-		uiLanguage.set("hu");
-		try {
-			renderTab({ signedOutOtherDevices: 1 });
-			expect(screen.getByTestId("account-signed-out-others")).toHaveTextContent(
-				"A többi eszközödön kijelentkeztettünk.",
-			);
-		} finally {
-			uiLanguage.set("en");
-		}
-	});
+		expect(
+			screen.getByRole("button", { name: "Jelszó módosítása" }),
+		).toBeInTheDocument();
+		expect(screen.getByTestId("two-step-status")).toHaveTextContent("Ki");
+	} finally {
+		uiLanguage.set("en");
+	}
 });
 
 describe("SettingsProfileTab — the default model select", () => {
@@ -878,7 +701,7 @@ describe("SettingsProfileTab — the Account card's two-step row", () => {
 
 		expect(screen.getByText("Two-step sign-in")).toBeInTheDocument();
 		expect(
-			screen.getByText("Off. Ask for a code from your phone when you sign in."),
+			screen.getByText("Ask for a code from your phone when you sign in."),
 		).toBeInTheDocument();
 		expect(screen.getByRole("button", { name: "Turn on" })).toBeInTheDocument();
 	});
@@ -892,7 +715,7 @@ describe("SettingsProfileTab — the Account card's two-step row", () => {
 			},
 		});
 
-		expect(screen.getByTestId("two-step-on-badge")).toHaveTextContent("On");
+		expect(screen.getByTestId("two-step-status")).toHaveTextContent("On");
 		expect(
 			screen.getByText(/Since .*2026.*8 of 10 backup codes left\./),
 		).toBeInTheDocument();

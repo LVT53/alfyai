@@ -107,6 +107,13 @@ function downloadCodes() {
 </div>
 
 <style>
+	.backup-codes-actions button,
+	.backup-codes-done button,
+	.backup-codes-ack {
+		min-height: 44px;
+	}
+
+
 	.backup-codes-panel {
 		display: flex;
 		flex-direction: column;

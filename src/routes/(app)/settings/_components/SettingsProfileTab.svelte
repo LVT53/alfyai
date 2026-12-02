@@ -1,17 +1,16 @@
 <script lang="ts">
 import { ChevronDown } from "@lucide/svelte";
-import { onMount, type Snippet, tick } from "svelte";
+import { onMount, type Snippet, tick, untrack } from "svelte";
 import {
 	AlertTriangle,
-	Check,
 	ChevronLeft,
 	ChevronRight,
 	ExternalLink,
 	Pencil,
 	Trash2,
-	Upload,
 } from "@lucide/svelte";
 import { spotlightTarget } from "$lib/actions/spotlight";
+import DialogShell from "$lib/components/ui/DialogShell.svelte";
 import AvatarCircle from "$lib/components/ui/AvatarCircle.svelte";
 import MemoryCleanupStatus from "$lib/components/ui/MemoryCleanupStatus.svelte";
 import SegmentedControl from "$lib/components/ui/SegmentedControl.svelte";
@@ -29,7 +28,7 @@ import {
 	getPersonalityProfileDisplayDescription,
 	getPersonalityProfileDisplayName,
 } from "$lib/utils/personality-profile-labels";
-import { formatCompactCount, isEmailChanged } from "./account-form";
+import { formatCompactCount, isEmailChanged, validatePasswordChange } from "./account-form";
 import PasswordField from "./PasswordField.svelte";
 import type { ReadAloudVoiceSettings } from "$lib/client/api/read-aloud-voices";
 import ReadAloudSettingsCard from "$lib/components/read-aloud/voices/ReadAloudSettingsCard.svelte";
@@ -56,45 +55,18 @@ let {
 	activityViewOpen = $bindable(false),
 	connectionsSection = undefined,
 	userId,
-	userDisplayName,
-	userEmail,
+	savedName,
+	savedEmail,
 	profilePicture = null,
 	cacheBuster = 0,
-	removingPhoto = false,
 	onOpenPictureEditor,
-	onRemovePhoto,
-	name = $bindable(""),
-	email = $bindable(""),
-	// Asked for while the email box differs from the saved address: changing it
-	// needs the account password. Apart from the three boxes of the password
-	// change below, which stay optional.
-	emailPassword = $bindable(""),
-	// The server said the email needs the password although the address looks
-	// unchanged (the page's saved address is stale): the box is shown anyway.
-	emailPasswordWanted = false,
-	currentPassword = $bindable(""),
-	newPassword = $bindable(""),
-	confirmPassword = $bindable(""),
-	showCurrentPw = $bindable(false),
-	showNewPw = $bindable(false),
-	showConfirmPw = $bindable(false),
-	// One Save for the whole identity card. `accountDirty` is computed by the
-	// page from account-form.ts so the button, the Discard and the "Saved"
-	// line all read the same answer.
-	accountSaving = false,
-	accountDirty = false,
-	savedAtLabel = "",
-	// How many other devices the last password change signed out; named under
-	// the Save row while it is above zero.
-	signedOutOtherDevices = 0,
-	// The Account card's two-step row (spec §3.2). The page owns the status;
-	// the row asks for the change through its callback.
+	onSaveName,
+	onSaveEmail,
+	onChangePassword,
+	accountErrorMessage,
 	twoStep = { enabled: false, since: null, backupCodesLeft: 0 },
 	onTwoStepChanged = undefined,
-	// The Read aloud card's voices, from the page's data.
 	readAloudVoices = null,
-	onSaveAccount,
-	onDiscardAccount,
 	availableModels,
 	selectedModel,
 	effectiveModel,
@@ -152,32 +124,18 @@ let {
 	activityViewOpen?: boolean;
 	connectionsSection?: Snippet;
 	userId: string;
-	userDisplayName: string;
-	userEmail: string;
+	savedName: string;
+	savedEmail: string;
 	profilePicture?: string | null;
 	cacheBuster?: number;
-	removingPhoto?: boolean;
 	onOpenPictureEditor: () => void;
-	onRemovePhoto: () => void | Promise<void>;
-	name: string;
-	email: string;
-	emailPassword?: string;
-	emailPasswordWanted?: boolean;
-	currentPassword: string;
-	newPassword: string;
-	confirmPassword: string;
-	showCurrentPw: boolean;
-	showNewPw: boolean;
-	showConfirmPw: boolean;
-	accountSaving?: boolean;
-	accountDirty?: boolean;
-	savedAtLabel?: string;
-	signedOutOtherDevices?: number;
+	onSaveName: (name: string) => Promise<void>;
+	onSaveEmail: (email: string, currentPassword: string) => Promise<void>;
+	onChangePassword: (values: { currentPassword: string; newPassword: string }) => Promise<{ signedOutOtherDevices: number }>;
+	accountErrorMessage: (error: unknown) => string;
 	twoStep?: TwoStepStatus;
 	onTwoStepChanged?: (status: TwoStepStatus) => void;
 	readAloudVoices?: ReadAloudVoiceSettings | null;
-	onSaveAccount: () => void | Promise<void>;
-	onDiscardAccount: () => void;
 	availableModels: AvailableModel[];
 	selectedModel: UserModelPreference;
 	effectiveModel: ModelId;
@@ -250,15 +208,109 @@ const explicitModelOptions = $derived(
 	availableModels.filter((model) => model.id !== systemDefaultModel),
 );
 
-// The password box under the email appears while the email differs from the
-// saved address (`userEmail`, what the server last confirmed): changing it asks
-// for the account password. It also appears when the server has said it wants
-// the password for the email though the address looks unchanged. Whether its
-// text is shown is view state.
-const emailChangePending = $derived(
-	isEmailChanged(email, userEmail) || emailPasswordWanted,
-);
-let showEmailPw = $state(false);
+let name = $state(untrack(() => savedName));
+let nameSaving = $state(false);
+let nameSaved = $state(false);
+let nameError = $state("");
+
+let accountSheet = $state<"email" | "password" | null>(null);
+let sheetSaving = $state(false);
+let sheetError = $state("");
+let email = $state("");
+let currentPassword = $state("");
+let newPassword = $state("");
+let confirmPassword = $state("");
+let showCurrentPw = $state(false);
+let showNewPw = $state(false);
+let showConfirmPw = $state(false);
+let signedOutOtherDevices = $state(0);
+let passwordChanged = $state(false);
+
+const emailChanged = $derived(isEmailChanged(email, savedEmail));
+
+async function saveName() {
+	if (nameSaving) return;
+	const next = name.trim();
+	if (next === savedName) {
+		name = savedName;
+		nameError = "";
+		return;
+	}
+	nameSaving = true;
+	nameError = "";
+	try {
+		await onSaveName(next);
+		name = savedName;
+		nameSaved = true;
+	} catch (error) {
+		nameError = accountErrorMessage(error);
+	} finally {
+		nameSaving = false;
+	}
+}
+
+function openAccountSheet(sheet: "email" | "password") {
+	email = savedEmail;
+	currentPassword = "";
+	newPassword = "";
+	confirmPassword = "";
+	showCurrentPw = false;
+	showNewPw = false;
+	showConfirmPw = false;
+	sheetError = "";
+	accountSheet = sheet;
+}
+
+async function submitAccountSheet(event: SubmitEvent) {
+	event.preventDefault();
+	if (sheetSaving || !accountSheet) return;
+	const sheet = accountSheet;
+	sheetError = "";
+	if (sheet === "email") {
+		if (!emailChanged) {
+			accountSheet = null;
+			return;
+		}
+		if (!currentPassword) {
+			sheetError = $t("profileTab.emailNeedsPassword");
+			return;
+		}
+	} else {
+		const error = validatePasswordChange(currentPassword, newPassword, confirmPassword);
+		if (error) {
+			sheetError = $t(error, { count: MIN_PASSWORD_LENGTH });
+			return;
+		}
+	}
+
+	sheetSaving = true;
+	try {
+		if (sheet === "email") {
+			await onSaveEmail(email.trim(), currentPassword);
+		} else {
+			const changed = await onChangePassword({ currentPassword, newPassword });
+			signedOutOtherDevices = changed.signedOutOtherDevices;
+			passwordChanged = true;
+		}
+		currentPassword = "";
+		newPassword = "";
+		confirmPassword = "";
+		accountSheet = null;
+	} catch (error) {
+		sheetError = accountErrorMessage(error);
+	} finally {
+		sheetSaving = false;
+	}
+}
+
+function closeAccountSheet() {
+	if (sheetSaving) return;
+	currentPassword = "";
+	newPassword = "";
+	confirmPassword = "";
+	accountSheet = null;
+}
+
 let activityOpenButton = $state<HTMLButtonElement>();
 let activityBackButton = $state<HTMLButtonElement>();
 
@@ -405,163 +457,140 @@ function handlePersonalitySelect(event: Event) {
 	</div>
 {:else}
 
-<!-- ═══ Your account — one card, one Save ═══ -->
 		<section id="account" data-section="account" aria-labelledby="account-heading">
 			<h2 id="account-heading" class="section-heading">{$t('settings_sectionAccount')}</h2>
 			<p class="section-lede">{$t('settings.accountLede')}</p>
-			<div data-kit class="card">
-
-			<div class="identity-person">
-				<AvatarCircle
-					{userId}
-					name={userDisplayName}
-					{profilePicture}
-					{cacheBuster}
-					size={56}
-				/>
-				<div class="identity-person-text">
-					<p class="identity-name">{userDisplayName}</p>
-					<p class="identity-email">{userEmail}</p>
-					<div class="identity-photo-actions">
-						<button
-							type="button"
-							class="btn-secondary btn-sm identity-photo-btn"
-							aria-label={$t('settings_uploadPhotoA11y')}
-							title={$t('settings_uploadPhoto')}
-							onclick={onOpenPictureEditor}
-						>
-							<Upload size={13} strokeWidth={2} aria-hidden="true" />
-							{$t('settings_uploadPhoto')}
-						</button>
-						{#if profilePicture}
-							<button
-								type="button"
-								class="btn-secondary btn-sm identity-photo-btn"
-								aria-label={$t('settings_removePhotoA11y')}
-								title={removingPhoto ? $t('settings_removing') : $t('settings_removePhoto')}
-								onclick={onRemovePhoto}
-								disabled={removingPhoto}
-							>
-								<Trash2 size={13} strokeWidth={2} aria-hidden="true" />
-								{removingPhoto ? $t('settings_removing') : $t('settings_removePhoto')}
-							</button>
-						{/if}
+			<div data-kit class="card setting-list">
+				<div class="setting setting--center">
+					<div class="account-photo">
+						<AvatarCircle {userId} name={savedName || savedEmail} {profilePicture} {cacheBuster} size={48} />
+						<div class="setting-text">
+							<p class="setting-label">{$t('account.photo')}</p>
+							<p class="setting-help">{$t('account.photoHelp')}</p>
+						</div>
+					</div>
+					<button type="button" class="btn-secondary account-action" aria-haspopup="dialog" onclick={onOpenPictureEditor}>
+						{$t('account.changePhoto')}
+					</button>
+				</div>
+				<div class="setting setting--stack setting--center">
+					<div class="setting-text">
+						<label class="setting-label" for="name">{$t('settings_displayName')}</label>
+						<p class="setting-help" id="account-name-help">{$t('account.nameHelp')}</p>
+					</div>
+					<div class="setting-control">
+						<div class="input-wrap account-name-field">
+							<input
+								id="name"
+								class="input"
+								bind:value={name}
+								autocomplete="name"
+								placeholder={$t('settings_yourName')}
+								readonly={nameSaving}
+								aria-invalid={nameError ? true : undefined}
+								aria-describedby={nameError ? 'account-name-help account-name-error' : 'account-name-help'}
+								oninput={() => { nameSaved = false; nameError = ""; }}
+								onblur={saveName}
+								onkeydown={(event) => {
+									if (event.key === 'Enter' && !event.isComposing) {
+										event.preventDefault();
+										event.currentTarget.blur();
+									}
+								}}
+							/>
+							<span class="input-status" aria-hidden="true" class:is-shown={nameSaved} data-testid="account-name-status">
+								{nameSaved ? $t('account.saved') : ''}
+							</span>
+							<span class="sr-only" role="status">{nameSaved ? $t('account.saved') : ''}</span>
+							{#if nameError}<p class="account-error" id="account-name-error" role="alert">{nameError}</p>{/if}
+						</div>
 					</div>
 				</div>
-			</div>
-
-			<div class="identity-fields">
-				<div>
-					<label class="field-label" for="name">{$t('settings_displayName')}</label>
-					<input
-						id="name"
-						type="text"
-						class="input"
-						bind:value={name}
-						placeholder={$t('settings_yourName')}
-						autocomplete="name"
-					/>
-				</div>
-				<div>
-					<label class="field-label" for="email">{$t('settings_emailAddress')}</label>
-					<input
-						id="email"
-						type="email"
-						class="input"
-						bind:value={email}
-						placeholder={$t('settings_emailExample')}
-						autocomplete="email"
-					/>
-				</div>
-				{#if emailChangePending}
-					<div data-testid="email-change-password">
-						<PasswordField
-							id="email-change-pw"
-							label={$t('settings_currentPassword')}
-							bind:value={emailPassword}
-							bind:shown={showEmailPw}
-							autocomplete="current-password"
-							placeholder={$t('profileTab.currentPasswordPlaceholder')}
-						/>
+				<div class="setting setting--center">
+					<div class="setting-text">
+						<p class="setting-label">{$t('settings_emailAddress')}</p>
+						<p class="setting-help account-email" title={savedEmail}>{savedEmail}</p>
 					</div>
-				{/if}
+					<button type="button" class="btn-secondary account-action" aria-haspopup="dialog" onclick={() => openAccountSheet('email')}>
+						{$t('account.changeEmail')}
+					</button>
+				</div>
+				<div class="setting setting--center">
+					<div class="setting-text">
+						<p class="setting-label">{$t('account.password')}</p>
+						<div class="setting-help" role="status">
+							{#if passwordChanged}
+								{$t('settings_passwordChanged')}
+								{#if signedOutOtherDevices > 0}
+									<p data-testid="account-signed-out-others">{$t('profileTab.signedOutOtherDevices')}</p>
+								{/if}
+							{/if}
+						</div>
+					</div>
+					<button type="button" class="btn-secondary account-action" aria-haspopup="dialog" onclick={() => openAccountSheet('password')}>
+						{$t('account.changePassword')}
+					</button>
+				</div>
+				<TwoStepSettingsRow status={twoStep} onChanged={(next) => onTwoStepChanged?.(next)} />
 			</div>
-
-			<hr class="identity-rule" />
-
-			<p class="field-label identity-password-label">
-				{$t('profileTab.passwordSectionLabel')}
-			</p>
-			<div class="identity-fields">
-				<PasswordField
-					id="current-pw"
-					label={$t('settings_currentPassword')}
-					bind:value={currentPassword}
-					bind:shown={showCurrentPw}
-					autocomplete="current-password"
-					placeholder={$t('profileTab.currentPasswordPlaceholder')}
-				/>
-				<PasswordField
-					id="new-pw"
-					label={$t('settings_newPassword')}
-					bind:value={newPassword}
-					bind:shown={showNewPw}
-					autocomplete="new-password"
-					placeholder={$t('profileTab.newPasswordPlaceholder', { count: MIN_PASSWORD_LENGTH })}
-				/>
-				<PasswordField
-					id="confirm-pw"
-					label={$t('settings_confirmNewPassword')}
-					bind:value={confirmPassword}
-					bind:shown={showConfirmPw}
-					autocomplete="new-password"
-					placeholder={$t('profileTab.newPasswordPlaceholder', { count: MIN_PASSWORD_LENGTH })}
-				/>
-			</div>
-
-			<hr class="identity-rule" />
-			<TwoStepSettingsRow
-				status={twoStep}
-				onChanged={(next) => onTwoStepChanged?.(next)}
-			/>
-
-			<div class="identity-foot">
-				<button
-					type="button"
-					class="btn-primary identity-save"
-					data-testid="account-save"
-					onclick={onSaveAccount}
-					disabled={accountSaving}
-				>
-					<Check size={14} strokeWidth={2} aria-hidden="true" />
-					{accountSaving ? $t('settings_saving') : $t('profileTab.saveChanges')}
-				</button>
-				<button
-					type="button"
-					class="btn-ghost identity-discard"
-					data-testid="account-discard"
-					onclick={onDiscardAccount}
-					disabled={accountSaving || !accountDirty}
-				>{$t('profileTab.discard')}</button>
-				<span class="identity-foot-spacer"></span>
-				{#if savedAtLabel}
-					<span class="identity-saved-at" data-testid="account-saved-at">
-						{$t('profileTab.savedAt', { time: savedAtLabel })}
-					</span>
-				{/if}
-			</div>
-			{#if signedOutOtherDevices > 0}
-				<p
-					class="identity-note identity-signed-out"
-					role="status"
-					data-testid="account-signed-out-others"
-				>
-					{$t('profileTab.signedOutOtherDevices')}
-				</p>
-			{/if}
-			<p class="identity-note">{$t('profileTab.passwordOptionalNote')}</p>
-		</div>
 		</section>
+		{#if accountSheet}
+			<DialogShell
+				title={$t(accountSheet === 'email' ? 'account.changeEmail' : 'account.changePassword')}
+				description={accountSheet === 'email'
+					? $t('account.emailHelp')
+					: $t('profileTab.newPasswordPlaceholder', { count: MIN_PASSWORD_LENGTH })}
+				onClose={closeAccountSheet}
+				phonePresentation="sheet"
+				scrollPanel
+			>
+				<form id="settings-account-sheet" class="account-sheet-form" onsubmit={submitAccountSheet}>
+					{#if accountSheet === 'email'}
+						<div class="field">
+							<label class="field-label" for="email">{$t('settings_emailAddress')}</label>
+							<input id="email" type="email" class="input" bind:value={email} autocomplete="email" required />
+						</div>
+					{/if}
+					{#if accountSheet === 'password' || emailChanged}
+						<div data-testid={accountSheet === 'email' ? 'email-change-password' : undefined}>
+							<PasswordField
+								id={accountSheet === 'email' ? 'email-change-pw' : 'current-pw'}
+								label={$t('settings_currentPassword')}
+								bind:value={currentPassword}
+								bind:shown={showCurrentPw}
+								autocomplete="current-password"
+							/>
+						</div>
+					{/if}
+					{#if accountSheet === 'password'}
+						<PasswordField
+							id="new-pw"
+							label={$t('settings_newPassword')}
+							bind:value={newPassword}
+							bind:shown={showNewPw}
+							autocomplete="new-password"
+							placeholder={$t('profileTab.newPasswordPlaceholder', { count: MIN_PASSWORD_LENGTH })}
+						/>
+						<PasswordField
+							id="confirm-pw"
+							label={$t('settings_confirmNewPassword')}
+							bind:value={confirmPassword}
+							bind:shown={showConfirmPw}
+							autocomplete="new-password"
+						/>
+					{/if}
+					{#if sheetError}<p class="account-error" role="alert">{sheetError}</p>{/if}
+				</form>
+				{#snippet footer()}
+					<button type="button" class="btn-secondary" onclick={closeAccountSheet} disabled={sheetSaving}>
+						{$t('common.cancel')}
+					</button>
+					<button type="submit" form="settings-account-sheet" class="btn-primary" disabled={sheetSaving}>
+						{$t(sheetSaving ? 'settings_saving' : accountSheet === 'email' ? 'account.saveEmail' : 'account.changePassword')}
+					</button>
+				{/snippet}
+			</DialogShell>
+		{/if}
 		<!-- ═══ Preferences ═══ -->
 		<section id="preferences" data-section="preferences" aria-labelledby="preferences-heading">
 			<h2 id="preferences-heading" class="section-heading">{$t('settings_sectionPreferences')}</h2>
@@ -1070,99 +1099,35 @@ function handlePersonalitySelect(event: Event) {
 {/if}
 
 <style>
-	/* ── Identity card ─────────────────────────────────────────────────── */
-	.identity-person {
-		display: flex;
-		align-items: flex-start;
-		gap: 1rem;
-		margin-bottom: 1.125rem;
-	}
-
-	.identity-person-text {
-		min-width: 0;
-	}
-
-	.identity-name {
-		margin: 0;
-		font-size: 0.9375rem;
-		font-weight: 600;
-		color: var(--text-primary);
-	}
-
-	.identity-email {
-		margin: 0.1875rem 0 0 0;
-		font-family: var(--font-mono);
-		font-size: 0.75rem;
-		color: var(--text-muted);
-		overflow-wrap: anywhere;
-	}
-
-	.identity-photo-actions {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.4375rem;
-		margin-top: 0.5625rem;
-	}
-
-	.identity-photo-btn {
-		gap: 0.3125rem;
-	}
-
-	.identity-fields {
-		display: flex;
-		flex-direction: column;
-		gap: 0.625rem;
-	}
-
-	.identity-rule {
-		border: none;
-		border-top: 1px solid var(--border-default);
-		margin: 1.125rem 0;
-	}
-
-	.identity-password-label {
-		margin: 0 0 0.625rem 0;
-	}
-
-	.identity-foot {
+	.account-photo {
 		display: flex;
 		align-items: center;
-		flex-wrap: wrap;
-		gap: 0.625rem;
-		margin-top: 1.125rem;
-		padding-top: 1rem;
-		border-top: 1px solid var(--border-default);
+		min-width: 0;
+		gap: var(--space-sm);
 	}
-
-	.identity-save {
-		gap: 0.375rem;
+	.account-action {
+		min-height: 44px;
+		flex-shrink: 0;
 	}
-
-	.identity-foot-spacer {
-		flex: 1 1 auto;
+	.account-email {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
-
-	.identity-saved-at {
-		font-size: 0.75rem;
-		color: var(--text-muted);
+	.account-name-field:not(:has(.input-status.is-shown)) .input {
+		padding-inline-end: 0.75rem;
 	}
-
-	.identity-note {
-		margin: 0.625rem 0 0 0;
-		font-size: 0.75rem;
-		line-height: 1.5;
-		color: var(--text-muted);
+	.account-name-field .input-status {
+		top: 22px;
 	}
-
-	/* The one line that says something happened because of this Save, so it
-	   reads a step above the note it sits beside. */
-	.identity-signed-out {
-		color: var(--text-secondary);
+	.account-sheet-form {
+		display: grid;
+		gap: var(--space-md);
 	}
-
-	.identity-discard:disabled {
-		opacity: 0.45;
-		cursor: not-allowed;
+	.account-error {
+		margin: var(--space-xs) 0 0;
+		color: var(--danger);
+		font-size: var(--text-sm);
 	}
 
 	/* ── Personal instructions ─────────────────────────────────────────── */
@@ -1327,25 +1292,6 @@ function handlePersonalitySelect(event: Event) {
 		.desktop-keyboard-setting {
 			display: none;
 		}
-	}
-
-	@media (max-width: 639px) {
-
-		.identity-photo-btn {
-			flex: 1 1 0;
-		}
-
-		/* Sized to their labels, not to an equal share — "Save changes" wrapped
-		   onto two lines when the two split the row evenly. */
-		.identity-save {
-			flex: 1 1 auto;
-			white-space: nowrap;
-		}
-
-		.identity-discard {
-			flex: 0 0 auto;
-		}
-
 	}
 
 </style>

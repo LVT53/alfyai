@@ -1,8 +1,4 @@
 // @vitest-environment jsdom
-// @always-run: exercises file or process inputs outside Vitest’s import graph.
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { get } from "svelte/store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -52,9 +48,10 @@ describe("the Account card's two-step row", () => {
 
 		expect(screen.getByText("Two-step sign-in")).toBeInTheDocument();
 		expect(
-			screen.getByText("Off. Ask for a code from your phone when you sign in."),
+			screen.getByText("Ask for a code from your phone when you sign in."),
 		).toBeInTheDocument();
 		expect(screen.getByRole("button", { name: "Turn on" })).toBeInTheDocument();
+		expect(screen.getByTestId("two-step-status")).toHaveTextContent("Off");
 	});
 
 	it("shows On, the date and the codes left, with the two actions", () => {
@@ -217,21 +214,11 @@ describe("the two-step row — the guide's Show me", () => {
 		expect(pendingSpotlight(get(spotlightRequest))).toBe("settings.data");
 	});
 
-	// A ring that touches the words looks cramped, so the row's box is half a
-	// rem wider than its words on each side, and the negative margin takes the
-	// width back: the row lays out as it did before.
-	it("keeps its layout while it gives the ring room", () => {
-		const source = readFileSync(
-			join(
-				dirname(fileURLToPath(import.meta.url)),
-				"TwoStepSettingsRow.svelte",
-			),
-			"utf-8",
+	it("uses the same row layout as the adjacent Account settings", () => {
+		renderRow();
+		expect(screen.getByTestId("two-step-row")).toHaveClass(
+			"setting",
+			"setting--center",
 		);
-		const rule = source.match(/\.two-step-row\s*\{([^}]*)\}/)?.[1];
-
-		expect(rule).toMatch(/padding:\s*var\(--space-md\) 0\.5rem/);
-		expect(rule).toMatch(/margin:\s*0 -0\.5rem/);
-		expect(rule).toMatch(/border-radius:\s*var\(--radius-md\)/);
 	});
 });
