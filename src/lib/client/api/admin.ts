@@ -135,6 +135,7 @@ export interface Provider {
 	iconAssetId: string | null;
 	processingRegionCode: string | null;
 	privacyPolicyUrl: string | null;
+	keepsNoData?: boolean;
 	rateLimitFallbackEnabled: boolean;
 	rateLimitFallbackBaseUrl: string | null;
 	rateLimitFallbackModelName: string | null;
@@ -153,6 +154,7 @@ export interface ProviderCreateInput {
 	iconAssetId?: string | null;
 	processingRegionCode?: string | null;
 	privacyPolicyUrl?: string | null;
+	keepsNoData?: boolean;
 	rateLimitFallbackEnabled?: boolean;
 	rateLimitFallbackBaseUrl?: string | null;
 	rateLimitFallbackApiKey?: string | null;
@@ -167,6 +169,7 @@ export interface ProviderUpdateInput {
 	iconAssetId?: string | null;
 	processingRegionCode?: string | null;
 	privacyPolicyUrl?: string | null;
+	keepsNoData?: boolean;
 	rateLimitFallbackEnabled?: boolean;
 	rateLimitFallbackBaseUrl?: string | null;
 	rateLimitFallbackApiKey?: string | null;

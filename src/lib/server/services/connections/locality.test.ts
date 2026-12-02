@@ -135,21 +135,28 @@ describe("shouldWarnCloudConnector", () => {
 		expect(result).toBe(false);
 	});
 
-	it("returns true for a cloud model with non-empty capabilities and no ack", async () => {
-		mockResolveProvider.mockResolvedValue(
-			providerWithBaseUrl("https://api.deepseek.com/v1"),
-		);
-		const { shouldWarnCloudConnector } = await import("./locality");
-		seedUser("user-cloud");
+	it.each([
+		[true, true],
+		[false, false],
+	] as const)(
+		"warns for connected data only when the cloud provider can receive it (%s)",
+		async (keepsNoData, shouldWarn) => {
+			mockResolveProvider.mockResolvedValue({
+				...providerWithBaseUrl("https://provider.example/v1"),
+				keepsNoData,
+			});
+			const { shouldWarnCloudConnector } = await import("./locality");
+			seedUser("user-cloud");
 
-		const result = await shouldWarnCloudConnector({
-			userId: "user-cloud",
-			modelId: "provider:abc:def",
-			activeCapabilities: ["calendar"],
-		});
+			const result = await shouldWarnCloudConnector({
+				userId: "user-cloud",
+				modelId: "provider:abc:def",
+				activeCapabilities: ["calendar"],
+			});
 
-		expect(result).toBe(true);
-	});
+			expect(result).toBe(shouldWarn);
+		},
+	);
 
 	it("returns false once the user has acknowledged the cloud connector warning", async () => {
 		mockResolveProvider.mockResolvedValue(

@@ -34,6 +34,7 @@ import { ASK_USER_TOOL_NAME, isAskPauseOutput } from "$lib/shared/ask-user";
 import type { NormalChatCompletion } from "$lib/shared/normal-chat-completion";
 import { estimateTokenCount } from "$lib/utils/tokens";
 import type { ProviderUsageSnapshot } from "../analytics";
+import { providerAllowsPersonalData } from "../connections/host-locality";
 import { DEFAULT_MODEL_MAX_RETRIES } from "../normal-chat-model-config";
 import { normalizeOpenAICompatibleBaseUrl } from "../openai-compatible-url";
 import { resolveProviderModelRuntimeDefaults } from "../provider-model-runtime-defaults";
@@ -253,6 +254,7 @@ export type NormalChatModelRunProvider = {
 	name: string;
 	displayName: string;
 	baseUrl: string;
+	keepsNoData?: boolean;
 	modelName: string;
 	modelAliases?: string[];
 	apiKey: string;
@@ -599,6 +601,7 @@ function buildProviderModelRunConfig(
 				)}/content`
 			: null,
 		baseUrl: normalizeOpenAICompatibleBaseUrl(providerWithSecrets.baseUrl),
+		keepsNoData: providerWithSecrets.keepsNoData,
 		modelName: model.name,
 		...(aliases ? { modelAliases: aliases } : {}),
 		apiKey: decryptApiKey(
@@ -1607,9 +1610,14 @@ function completionDependencies(
 		params.provider.modelId ??
 		params.provider.id,
 ): NormalChatCompletionDependencies {
+	const send = params.fetch ?? globalThis.fetch;
 	const provider = createNormalChatOpenAICompatibleProvider({
 		provider: params.provider,
-		fetch: params.fetch,
+		// The retention declaration belongs to this destination. Never forward a
+		// request that can contain personal data to an HTTP redirect target.
+		fetch: providerAllowsPersonalData(params.provider)
+			? (input, init) => send(input, { ...init, redirect: "error" })
+			: params.fetch,
 	});
 	return {
 		model: provider(params.provider.modelName),

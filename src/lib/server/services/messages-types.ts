@@ -326,6 +326,7 @@ export type NormalChatRuntimePhase =
 	| "awaiting_update";
 
 export interface ChatMessage {
+	personalDataWithheld?: boolean;
 	normalChatFinalization?: import("$lib/shared/normal-chat-completion").NormalChatFinalizationFailure;
 	normalChatOutput?: NormalChatOutputMetadata;
 	id: string;

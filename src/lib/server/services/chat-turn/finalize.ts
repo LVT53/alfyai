@@ -591,6 +591,9 @@ export async function finalizeChatTurn(
 				: params.analytics,
 			assistantMetadata: {
 				...params.assistantMetadata,
+				...(params.completionTurn.personalDataWithheld
+					? { personalDataWithheld: true }
+					: {}),
 				...(snapshot
 					? {
 							normalChatOutput: {

@@ -38,7 +38,8 @@ export type ResponseActivityKind =
 	// "acknowledgment" and "thought_step", a kind the browser parser does not list
 	// (`isResponseActivityKind` in src/lib/services/streaming.ts) is dropped
 	// before it reaches the message, so a new kind is added there too.
-	| "viewing_images";
+	| "viewing_images"
+	| "personal_data_withheld";
 export type ResponseActivityStatus = "running" | "done" | "error";
 // The values of `EvidenceSourceType` (a tool call's source type, which an
 // activity row mirrors). "artifact" is only ever the evidence panel's group for

@@ -21,6 +21,7 @@ export interface Provider {
 	iconAssetId: string | null;
 	processingRegionCode: string | null;
 	privacyPolicyUrl: string | null;
+	keepsNoData?: boolean;
 	rateLimitFallbackEnabled: boolean;
 	rateLimitFallbackBaseUrl: string | null;
 	rateLimitFallbackModelName: string | null;
@@ -46,6 +47,7 @@ export interface CreateProviderInput {
 	iconAssetId?: string | null;
 	processingRegionCode?: string | null;
 	privacyPolicyUrl?: string | null;
+	keepsNoData?: boolean;
 	rateLimitFallbackEnabled?: boolean;
 	rateLimitFallbackBaseUrl?: string | null;
 	rateLimitFallbackApiKey?: string | null;
@@ -62,6 +64,7 @@ export interface UpdateProviderInput {
 	iconAssetId?: string | null;
 	processingRegionCode?: string | null;
 	privacyPolicyUrl?: string | null;
+	keepsNoData?: boolean;
 	rateLimitFallbackEnabled?: boolean;
 	rateLimitFallbackBaseUrl?: string | null;
 	rateLimitFallbackApiKey?: string | null;
@@ -159,6 +162,7 @@ function mapRowToProvider(row: ProviderRow): Provider {
 		iconAssetId: row.iconAssetId ?? null,
 		processingRegionCode: row.processingRegionCode ?? null,
 		privacyPolicyUrl: row.privacyPolicyUrl ?? null,
+		keepsNoData: row.keepsNoData,
 		rateLimitFallbackEnabled: row.rateLimitFallbackEnabled === 1,
 		rateLimitFallbackBaseUrl: row.rateLimitFallbackBaseUrl ?? null,
 		rateLimitFallbackModelName: row.rateLimitFallbackModelName ?? null,
@@ -213,6 +217,7 @@ export async function createProvider(
 			iconAssetId: input.iconAssetId ?? null,
 			processingRegionCode,
 			privacyPolicyUrl,
+			keepsNoData: input.keepsNoData ?? false,
 			rateLimitFallbackEnabled: input.rateLimitFallbackEnabled ? 1 : 0,
 			rateLimitFallbackBaseUrl: input.rateLimitFallbackBaseUrl ?? null,
 			rateLimitFallbackApiKeyEncrypted: fallbackApiKey?.encrypted ?? null,
@@ -297,6 +302,7 @@ export async function updateProvider(
 			input.processingRegionCode,
 		);
 	}
+	if (input.keepsNoData !== undefined) updates.keepsNoData = input.keepsNoData;
 	if (input.privacyPolicyUrl !== undefined) {
 		updates.privacyPolicyUrl = normalizePrivacyPolicyUrl(
 			input.privacyPolicyUrl,

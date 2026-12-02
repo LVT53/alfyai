@@ -495,6 +495,7 @@ export async function resolveProviderRateLimitFallback(
 		name: provider.name,
 		displayName: `${provider.displayName} (rate-limit fallback)`,
 		baseUrl: normalizeOpenAICompatibleBaseUrl(baseUrl),
+		keepsNoData: false,
 		modelName,
 		apiKey,
 		requestTimeoutMs: provider.rateLimitFallbackTimeoutMs,

@@ -2,6 +2,7 @@ import { parseCapabilitySupportMap } from "$lib/model-fallback-compatibility";
 import { modelCanSeeImages } from "$lib/model-image-input";
 import type { ModelId } from "$lib/model-types";
 import type { RuntimeConfig } from "../config-store";
+import { providerAllowsPersonalData } from "./connections/host-locality";
 import {
 	listEnabledProviderModels,
 	type ProviderModel,
@@ -36,11 +37,13 @@ export interface AvailableModelProviderGroup {
 	iconUrl: string | null;
 	processingRegionCode: string | null;
 	privacyPolicyUrl: string | null;
+	allowsPersonalData?: boolean;
 	models: Array<{
 		id: ModelId;
 		displayName: string;
 		iconUrl: string | null;
 		guideNoteEn: string | null;
+		allowsPersonalData?: boolean;
 		guideNoteHu: string | null;
 		guideBadge: "intelligent" | "simple" | null;
 		guideNoCost: boolean;
@@ -181,6 +184,10 @@ export async function getAvailableModelProviderGroups(
 				displayName: model.displayName,
 				iconUrl: model.iconUrl ?? null,
 				guideNoteEn: null,
+				allowsPersonalData: providerAllowsPersonalData({
+					baseUrl: (model.id === "model2" ? config.model2 : config.model1)
+						.baseUrl,
+				}),
 				guideNoteHu: null,
 				guideBadge: null,
 				guideNoCost: false,
@@ -206,6 +213,7 @@ export async function getAvailableModelProviderGroups(
 			iconUrl: modelIconUrl(provider.iconAssetId),
 			processingRegionCode: provider.processingRegionCode,
 			privacyPolicyUrl: provider.privacyPolicyUrl,
+			allowsPersonalData: providerAllowsPersonalData(provider),
 			models: providerModels.map((model) => ({
 				id: providerModelId(provider, model),
 				displayName: model.displayName,

@@ -121,6 +121,7 @@ type Options = {
 	fallbackWindow?: number;
 	message?: string;
 	failover?: boolean;
+	privateFallback?: boolean;
 };
 
 function setup(transport: Transport, options: Options = {}) {
@@ -130,6 +131,7 @@ function setup(transport: Transport, options: Options = {}) {
 	const abort = new AbortController();
 	records.providers.set("fb", {
 		...providerRecord("fb", FALLBACK),
+		keepsNoData: !options.privateFallback,
 		...(options.deepseekFallback ? { name: "deepseek" } : {}),
 	});
 	records.models.set("fb", [
@@ -144,6 +146,7 @@ function setup(transport: Transport, options: Options = {}) {
 		baseUrl: options.localPrimaryKeptLocal
 			? `http://${LOCAL_PRIMARY}/v1`
 			: `https://${PRIMARY}/v1`,
+		keepsNoData: true,
 		modelName: "primary-model",
 		maxModelContext: 32000,
 		maxOutputTokens: 1000,
@@ -156,9 +159,12 @@ function setup(transport: Transport, options: Options = {}) {
 		baseContextLimits: WINDOW,
 		depthEffort: null,
 	}));
-	mocks.prepare.mockResolvedValue(
+	mocks.prepare.mockImplementation(async (...args) =>
 		createPlainNormalChatPreparedContext({
-			inputValue: options.message ?? "Find it",
+			inputValue:
+				args[7] === false
+					? "USER-INPUT AND PROJECT-EVIDENCE"
+					: (options.message ?? "Find it"),
 			systemPrompt: "SYSTEM-PROMPT",
 			turnGuidance: "",
 			contextLimits: WINDOW,
@@ -470,9 +476,13 @@ describe.each(TRANSPORTS)(
 		] as const;
 
 		it.each(when)(
-			"a cloud fallback for a local run whose connector data stays local (%s): an explicit refusal, nothing sent",
+			"an unmarked cloud fallback keeps the user input and project evidence but loses personal data (%s)",
 			async (_label, afterTool) => {
-				const t = setup(transport, { localPrimaryKeptLocal: true });
+				const t = setup(transport, {
+					localPrimaryKeptLocal: true,
+					privateFallback: true,
+					message: "USER-INPUT AND PROJECT-EVIDENCE; MEMORY-AND-GOOGLE-DATA",
+				});
 				t.network.script(
 					LOCAL_PRIMARY,
 					...(afterTool
@@ -484,14 +494,16 @@ describe.each(TRANSPORTS)(
 					() => httpFailure(503),
 				);
 				t.network.script(FALLBACK, (c) =>
-					respond(c.transport, { text: "must not be asked" }),
+					respond(c.transport, { text: "restricted answer" }),
 				);
-				const turn = await t.run();
-				expect(t.network.to(FALLBACK)).toHaveLength(0);
-				expect(turn.receipt.getSnapshot()?.completion).toMatchObject({
-					outcome: "incomplete",
-					stopCause: "incompatible_continuation",
-				});
+				await t.run();
+				expect(t.network.to(LOCAL_PRIMARY)[0].text).toContain(
+					"MEMORY-AND-GOOGLE-DATA",
+				);
+				const [restricted] = t.network.to(FALLBACK);
+				expect(restricted.text).toContain("USER-INPUT AND PROJECT-EVIDENCE");
+				expect(restricted.text).not.toContain("MEMORY-AND-GOOGLE-DATA");
+				expect(restricted.text).not.toContain("SETTLED-EVIDENCE");
 			},
 		);
 

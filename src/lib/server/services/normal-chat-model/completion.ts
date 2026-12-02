@@ -30,6 +30,7 @@ import {
 } from "$lib/shared/normal-chat-output";
 import { estimateTokenCount } from "$lib/utils/tokens";
 import { estimateHistoryMessagesTokens } from "../chat-turn/conversation-history";
+import { providerAllowsPersonalData } from "../connections/host-locality";
 import { boundedWebReadFailure } from "../normal-chat-tools/model-payload-budget";
 import { stableStringify } from "../normal-chat-tools/stable-stringify";
 import {
@@ -163,6 +164,8 @@ export type NormalChatCompletionPolicy = {
 	abortCause?: () => "user_stop" | "deadline" | "transport_error";
 };
 export type NormalChatAttemptPolicy = {
+	/** Retain the audit journal but start outbound history at this attempt. */
+	omitPriorAttemptContext?: boolean;
 	/** Omit only when retaining initial tools on the SAME effective model. Explicitly undefined disables tools. */
 	tools?: ToolSet;
 	/** Existing recorder/envelope facts, not prose or tool-name guesses. Unknown defaults uncertain. */
@@ -478,9 +481,14 @@ export async function* runNormalChatCompletion(
 			return content.length ? [{ ...message, content }] : [];
 		});
 	};
-	const canonical = (): ModelMessage[] => {
+	let outboundAttemptId: string | undefined;
+	const contextSteps = () =>
+		attemptPolicy.omitPriorAttemptContext
+			? snapshot.steps.filter((step) => step.attemptId === outboundAttemptId)
+			: snapshot.steps;
+	const canonical = (steps = snapshot.steps): ModelMessage[] => {
 		const messages = clone(snapshot.original.messages);
-		for (const step of snapshot.steps) {
+		for (const step of steps) {
 			messages.push(...clone(step.inserts), ...clone(contextResponse(step)));
 		}
 		return messages;
@@ -490,7 +498,7 @@ export async function* runNormalChatCompletion(
 		// A truncated/failed step has not consumed its look. Keep it eligible until
 		// a clean step completes, including a tools-disabled closing attempt.
 		let offset = snapshot.original.messages.length;
-		const boundaries = snapshot.steps.map((saved) => {
+		const boundaries = contextSteps().map((saved) => {
 			const start = offset;
 			offset += saved.inserts.length + contextResponse(saved).length;
 			return { saved, start };
@@ -502,7 +510,15 @@ export async function* runNormalChatCompletion(
 				saved.finished &&
 				(saved.finishReason === "stop" || saved.finishReason === "tool-calls");
 			if (!saved.imageEntries.length) continue;
-			const entries = consumed ? [] : clone(saved.imageEntries);
+			const entries = consumed
+				? []
+				: clone(
+						saved.imageEntries.filter(
+							(entry) =>
+								!entry.connectedAccount ||
+								providerAllowsPersonalData(params.provider),
+						),
+					);
 			const imageProjection = await buildVisionPrepareStep({
 				queue: {
 					drain: () => entries,
@@ -682,6 +698,7 @@ export async function* runNormalChatCompletion(
 			if (prepared === null)
 				throw new CompletionExit("incompatible_continuation");
 			attemptPolicy = prepared ?? {};
+			outboundAttemptId = attemptId;
 			const modelChanged =
 				params.provider.id !== selectedProvider.id ||
 				params.provider.baseUrl !== selectedProvider.baseUrl ||
@@ -1170,7 +1187,7 @@ export async function* runNormalChatCompletion(
 			current.inserts = entries.map((entry) =>
 				buildStepImagesMessage(entry.label, entry.images),
 			);
-			const messages = canonical();
+			const messages = canonical(contextSteps());
 			if (phase === "closing")
 				messages.push({ role: "user", content: closingInstruction });
 			return project(messages);
@@ -1283,7 +1300,7 @@ export async function* runNormalChatCompletion(
 			const input =
 				phase === "closing"
 					? await prepareInput(ensureStep(0))
-					: await project(canonical());
+					: await project(canonical(contextSteps()));
 			assertActive();
 			if (phase === "closing") {
 				closingInput = clone(input);

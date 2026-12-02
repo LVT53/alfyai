@@ -59,6 +59,9 @@ let groups = $derived(
 					<ModelIcon iconUrl={provider.iconUrl} displayName={provider.displayName} size={22} />
 					<div class="model-group-title">
 						<h3 title={provider.displayName}>{provider.displayName}</h3>
+						{#if provider.allowsPersonalData !== undefined}
+							<p class="text-sm text-text-muted">{$t(provider.allowsPersonalData ? "chat.modelGuide.personalYes" : "chat.modelGuide.personalNo")}</p>
+						{/if}
 						{#if region}
 							<p class="model-region">
 								<span aria-hidden="true">{regionCodeToFlag(provider.processingRegionCode)}</span>
@@ -91,6 +94,9 @@ let groups = $derived(
 								aria-label={$t("modelSelector.useNamed", { model: model.displayName })}
 								onclick={() => onSelect(model.id)}
 							>{$t("modelSelector.use")}</button>
+						{/if}
+						{#if model.allowsPersonalData !== undefined}
+							<p class="model-facts">{$t(model.allowsPersonalData ? "chat.modelGuide.personalYes" : "chat.modelGuide.personalNo")}</p>
 						{/if}
 						{#if note}<p class="model-note" title={note}>{note}</p>{/if}
 						{#if speed || price}

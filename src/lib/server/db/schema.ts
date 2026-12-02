@@ -1634,6 +1634,9 @@ export const providers = sqliteTable("providers", {
 	),
 	processingRegionCode: text("processing_region_code"),
 	privacyPolicyUrl: text("privacy_policy_url"),
+	keepsNoData: integer("keeps_no_data", { mode: "boolean" })
+		.notNull()
+		.default(false),
 	rateLimitFallbackEnabled: integer("rate_limit_fallback_enabled")
 		.notNull()
 		.default(0),

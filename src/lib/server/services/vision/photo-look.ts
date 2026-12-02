@@ -334,6 +334,7 @@ export async function queuePhotoThumbnails(params: {
 			});
 			if (items.length > 0) {
 				queue.push({
+					connectedAccount: true,
 					label: labelOf(
 						items.map(({ position, image }) => ({
 							position,

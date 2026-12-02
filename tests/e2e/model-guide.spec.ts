@@ -70,6 +70,7 @@ function catalog(extra = 0): AvailableModelsResponse {
 				iconUrl: null,
 				processingRegionCode: "DE",
 				privacyPolicyUrl: "https://example.com/privacy",
+				allowsPersonalData: false,
 				models: [
 					model("provider:cloud:large", "Northwind Large", {
 						guideNoteEn: "Long documents and detailed answers.",
@@ -100,6 +101,7 @@ function catalog(extra = 0): AvailableModelsResponse {
 				iconUrl: null,
 				processingRegionCode: "NL",
 				privacyPolicyUrl: "https://example.org/privacy",
+				allowsPersonalData: true,
 				models: [
 					model("provider:meridian:reason", "Meridian Reason", {
 						guideNoteEn: "Maths, code and step-by-step thinking.",
@@ -146,6 +148,12 @@ for (const mobile of [false, true]) {
 
 		const guide = await openPicker(page, mobile);
 		await expect(guide.getByText("Germany", { exact: true })).toBeVisible();
+		await expect(
+			guide.getByText("Doesn't get your memory or connected accounts"),
+		).toBeVisible();
+		await expect(
+			guide.getByText("Gets your memory and connected accounts when enabled"),
+		).toBeVisible();
 		await expect(guide.getByText("Free", { exact: true })).toBeVisible();
 		await expect(guide.getByText(/\$0\.04/)).toBeVisible();
 		await expect(guide.getByText("In use")).toBeVisible();

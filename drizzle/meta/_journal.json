@@ -1121,6 +1121,13 @@
 			"when": 1777140000147,
 			"tag": "1777140000147_conversation_room_parts",
 			"breakpoints": true
+		},
+		{
+			"idx": 160,
+			"version": "6",
+			"when": 1777140000149,
+			"tag": "1777140000149_provider_keeps_no_data",
+			"breakpoints": true
 		}
 	]
 }

@@ -140,6 +140,7 @@ describe("available model projection", () => {
 						displayName: "Primary",
 						iconUrl: "/api/campaign-assets/primary-icon/content",
 						guideNoteEn: null,
+						allowsPersonalData: true,
 						guideNoteHu: null,
 						guideBadge: null,
 						guideNoCost: false,
@@ -155,6 +156,7 @@ describe("available model projection", () => {
 						displayName: "Backup",
 						iconUrl: null,
 						guideNoteEn: null,
+						allowsPersonalData: true,
 						guideNoteHu: null,
 						guideBadge: null,
 						guideNoCost: false,
@@ -175,6 +177,7 @@ describe("available model projection", () => {
 				iconUrl: "/api/campaign-assets/provider-icon/content",
 				processingRegionCode: "US",
 				privacyPolicyUrl: "https://example.com/privacy",
+				allowsPersonalData: false,
 				models: [
 					{
 						id: "provider:provider-1:model-a",

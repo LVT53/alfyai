@@ -125,6 +125,54 @@ test.describe("Admin System screen", () => {
 		);
 	});
 
+	test("saves the provider's Keeps no data declaration", async ({ page }) => {
+		const fake = createOpenAICompatibleProviderHarness();
+		let providerId: string | undefined;
+		await fake.start();
+		try {
+			const created = await page.request.post("/api/admin/providers", {
+				data: {
+					name: `h2_local_${randomUUID()}`,
+					displayName: "Privacy declaration fixture",
+					baseUrl: fake.baseURL,
+					apiKey: AI_SMOKE_API_KEY,
+				},
+			});
+			expect(created.ok()).toBe(true);
+			const { provider } = (await created.json()) as {
+				provider: { id: string; keepsNoData: boolean };
+			};
+			providerId = provider.id;
+			expect(provider.keepsNoData).toBe(false);
+
+			await openSystemScreen(page);
+			await selectAdministrationSection(page, "models");
+			await page.getByTestId(`provider-menu-${providerId}`).click();
+			await page.getByRole("menuitem", { name: "Edit provider" }).click();
+			const field = page.getByRole("switch", { name: "Keeps no data" });
+			await expect(field).toHaveAttribute("aria-checked", "false");
+			await field.click();
+			await page.getByRole("button", { name: "Save provider" }).click();
+			await expect(field).toBeHidden();
+
+			const loaded = await page.request.get("/api/admin/providers");
+			expect(loaded.ok()).toBe(true);
+			expect((await loaded.json()).providers).toEqual(
+				expect.arrayContaining([
+					expect.objectContaining({ id: providerId, keepsNoData: true }),
+				]),
+			);
+		} finally {
+			await fake.stop();
+			if (providerId) {
+				const deleted = await page.request.delete(
+					`/api/admin/providers/${providerId}`,
+				);
+				expect(deleted.ok()).toBe(true);
+			}
+		}
+	});
+
 	test("refuses a cloud title model and keeps the edit pending", async ({
 		page,
 	}) => {

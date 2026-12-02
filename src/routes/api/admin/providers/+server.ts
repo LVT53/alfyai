@@ -54,6 +54,13 @@ export const POST: RequestHandler = async (event) => {
 			);
 		}
 
+		if (
+			body.keepsNoData !== undefined &&
+			typeof body.keepsNoData !== "boolean"
+		) {
+			return json({ error: "keepsNoData must be a boolean" }, { status: 400 });
+		}
+
 		const connectionTest = await validateProviderConnection(baseUrl, apiKey);
 		if (!connectionTest.valid) {
 			return json({ error: connectionTest.error }, { status: 400 });
@@ -72,6 +79,7 @@ export const POST: RequestHandler = async (event) => {
 				typeof body.processingRegionCode === "string"
 					? body.processingRegionCode.trim()
 					: null,
+			keepsNoData: body.keepsNoData === true,
 			privacyPolicyUrl:
 				typeof body.privacyPolicyUrl === "string"
 					? body.privacyPolicyUrl.trim()

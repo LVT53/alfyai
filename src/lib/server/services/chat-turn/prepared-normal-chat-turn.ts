@@ -1,6 +1,7 @@
 import type { ModelMessage } from "ai";
 import type { ModelId } from "$lib/model-types";
 import { projectNormalChatOutput } from "$lib/shared/normal-chat-output";
+import { providerAllowsPersonalData } from "../connections/host-locality";
 import { hasLocalDistillEnabled } from "../connections/locality";
 import type { Capability } from "../connections/registry";
 import { resolveActiveCapabilities } from "../connections/resolve";
@@ -54,6 +55,7 @@ import type { ParsedSkillControlEnvelope } from "./skill-control-envelope";
 import { NORMAL_CHAT_MAX_TOOL_STEPS } from "./tool-step-budget";
 
 export type CompletionReceipt = {
+	readonly personalDataWithheld?: boolean;
 	readonly skillControl?: Omit<ParsedSkillControlEnvelope, "visibleText">;
 	segmentId?: string;
 	getSnapshot(): NormalChatContinuationSnapshot | null;
@@ -61,6 +63,7 @@ export type CompletionReceipt = {
 };
 type Provenance = {
 	version: 1;
+	restrictedCapture?: boolean;
 	keptLocal: boolean;
 	originalLocal: boolean;
 	prepared: Omit<PreparedModelContext, "turnPictures"> & {
@@ -215,6 +218,9 @@ export async function prepareNormalChatTurn(
 			},
 		};
 		const effort = resolveActiveDepthEffort(runtime.depthEffort);
+		const initialAllowsPersonalData = providerAllowsPersonalData(
+			runtime.provider,
+		);
 		const capabilities = await resolveActiveCapabilities(
 			params.userId,
 			params.enabledConnectionCapabilities,
@@ -231,7 +237,7 @@ export async function prepareNormalChatTurn(
 			spentImageInspectionSlots(params.priorImageSearchCalls ?? []),
 		);
 		let numbered: TurnPictureIndex = emptyTurnPictureIndex();
-		const packFor = async (modelId: string) => {
+		const packFor = async (modelId: string, allowPersonalData: boolean) => {
 			const pack = await createToolPack(
 				packs.length
 					? {
@@ -252,6 +258,7 @@ export async function prepareNormalChatTurn(
 				capabilities,
 				viewOfTurnPictures(() => numbered),
 				stepImages,
+				allowPersonalData,
 			);
 			packs.push(pack);
 			params.signal?.throwIfAborted();
@@ -259,7 +266,7 @@ export async function prepareNormalChatTurn(
 		};
 		let firstPack: Promise<ToolPack> | undefined;
 		const initialPack = () => {
-			firstPack ??= packFor(runtime.modelId);
+			firstPack ??= packFor(runtime.modelId, initialAllowsPersonalData);
 			return firstPack;
 		};
 		let prepared: PreparedModelContext =
@@ -288,6 +295,7 @@ export async function prepareNormalChatTurn(
 							),
 							marginTokens: CONTEXT_GUARD_MARGIN_TOKENS,
 						}),
+						initialAllowsPersonalData,
 					);
 		numbered = prepared.turnPictures;
 		params.signal?.throwIfAborted();
@@ -352,6 +360,19 @@ export async function prepareNormalChatTurn(
 					...(prepared.prefetchedToolMessages ?? []),
 					...(params.continuationMessages ?? []),
 				];
+		const restrictedFor = (provider: typeof runtime.provider) =>
+			prepareOutboundContext(
+				{ ...params, skipWebPrefetch: true },
+				{ ...runtime, provider },
+				effort,
+				capabilities,
+				"restricted provider request",
+				"native",
+				undefined,
+				false,
+			);
+		let attemptedWithPersonalData = false;
+		let personalDataNoticeSent = false;
 		const initial = await initialPack();
 		let first = true;
 		const calls = () => packs.flatMap((pack) => pack.getToolCalls());
@@ -361,6 +382,9 @@ export async function prepareNormalChatTurn(
 					row.callId === execution.callId && row.name === execution.toolName,
 			);
 		const receipt: CompletionReceipt = {
+			get personalDataWithheld() {
+				return personalDataNoticeSent && !attemptedWithPersonalData;
+			},
 			get skillControl() {
 				const snapshot = lifetime.getSnapshot();
 				if (
@@ -383,7 +407,23 @@ export async function prepareNormalChatTurn(
 				return { operations: parsed.operations, metadata: parsed.metadata };
 			},
 			segmentId: lifetime.tracked ? lifetime.scope.segmentId : undefined,
-			getSnapshot: lifetime.getSnapshot,
+			getSnapshot: () => {
+				const snapshot = lifetime.getSnapshot();
+				if (!snapshot?.completion) return snapshot;
+				return {
+					...snapshot,
+					original: {
+						...snapshot.original,
+						provenance: {
+							...provenance,
+							restrictedCapture:
+								personalDataNoticeSent &&
+								!attemptedWithPersonalData &&
+								(!continuation || saved?.restrictedCapture === true),
+						},
+					},
+				};
+			},
 			finish: lifetime.finish,
 		};
 		if (prepared.turnPictureImages.length)
@@ -444,15 +484,43 @@ export async function prepareNormalChatTurn(
 							: "deadline",
 				forAttempt: async (context) => {
 					params.signal?.throwIfAborted();
+					const allowsPersonalData = providerAllowsPersonalData(
+						context.provider,
+					);
+					// Exact captures may cross only when their original and every
+					// retained attempt were prepared without personal data.
+					if (
+						!allowsPersonalData &&
+						(continuation
+							? saved?.restrictedCapture !== true || attemptedWithPersonalData
+							: Boolean(params.continuationMessages?.length))
+					)
+						return null;
+					const restricted =
+						!continuation && !allowsPersonalData && initialAllowsPersonalData
+							? await restrictedFor(context.provider)
+							: null;
+					const omitPriorAttemptContext =
+						!allowsPersonalData && attemptedWithPersonalData;
+					attemptedWithPersonalData ||= allowsPersonalData;
 					const pack = context.toolsAllowed
 						? first &&
 							context.provider.id === runtime.provider.id &&
+							context.provider.baseUrl === runtime.provider.baseUrl &&
 							context.modelId === runtime.modelId
 							? initial
-							: await packFor(context.modelId)
+							: await packFor(context.modelId, allowsPersonalData)
 						: null;
 					params.signal?.throwIfAborted();
 					first = false;
+					if (!allowsPersonalData && !personalDataNoticeSent) {
+						personalDataNoticeSent = true;
+						params.onResponseActivity?.({
+							id: "personal-data-withheld",
+							kind: "personal_data_withheld",
+							status: "done",
+						});
+					}
 					await lifetime.register({
 						attemptId: context.attemptId,
 						phase: context.phase,
@@ -463,6 +531,7 @@ export async function prepareNormalChatTurn(
 					params.signal?.throwIfAborted();
 					const policy: NormalChatAttemptPolicy = {
 						tools: pack?.tools,
+						omitPriorAttemptContext,
 						classifyExecution: (execution, result) => {
 							// Consult this attempt's original result identity before legacy
 							// row lookup; reused IDs/metadata cannot supply execution certainty.
@@ -502,6 +571,23 @@ export async function prepareNormalChatTurn(
 								: { kind: "new" };
 						},
 						projectContext: ({ system, messages, provider }) => {
+							if (restricted) {
+								const restrictedMessages = [
+									...(restricted.historyMessages ?? []),
+									buildCurrentUserMessage(
+										appendTurnGuidance(
+											restricted.inputValue,
+											restricted.turnGuidance,
+										),
+										restricted.turnPictureImages,
+									),
+									...messages.slice(context.snapshot.original.messages.length),
+								];
+								return {
+									system: restricted.systemPrompt,
+									messages: restrictedMessages,
+								};
+							}
 							if (resolveHistoryToolMessagesMode(provider) === "flatten")
 								return null;
 							// Model Run projects typed step images through the vision owner.

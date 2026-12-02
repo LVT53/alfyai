@@ -70,6 +70,8 @@ let formPrivacyPolicyUrl = $state(
 $effect(() => {
 	formPrivacyPolicyUrl = provider?.privacyPolicyUrl ?? "";
 });
+let formKeepsNoData = $state(untrack(() => provider?.keepsNoData ?? false));
+$effect(() => { formKeepsNoData = provider?.keepsNoData ?? false; });
 let formEnabled = $state(untrack(() => provider?.enabled ?? true));
 let formRateLimitFallbackEnabled = $state(
 	untrack(() => provider?.rateLimitFallbackEnabled ?? false),
@@ -138,6 +140,7 @@ function handleSave() {
 		processingRegionCode: formProcessingRegionCode || null,
 		privacyPolicyUrl: formPrivacyPolicyUrl || null,
 		enabled: formEnabled,
+		keepsNoData: formKeepsNoData,
 		rateLimitFallbackEnabled: formRateLimitFallbackEnabled,
 		rateLimitFallbackBaseUrl: formRateLimitFallbackBaseUrl || null,
 		rateLimitFallbackModelName: formRateLimitFallbackModelName || null,
@@ -348,6 +351,21 @@ function handleTest() {
 			</div>
 		</div>
 	</div>
+
+	<section class="sys-card" style="margin-top: var(--space-md)">
+		<div class="sys-card-head">
+			<span class="sys-grow">
+				<h3 class="sys-card-title">{$t('models.keepsNoData')}</h3>
+				<p class="sys-card-desc">{$t('models.keepsNoDataHelp')}</p>
+			</span>
+			<Toggle
+				id="provider-form-keeps-no-data"
+				ariaLabel={$t('models.keepsNoData')}
+				checked={formKeepsNoData}
+				onChange={(next) => (formKeepsNoData = next)}
+			/>
+		</div>
+	</section>
 
 	<section class="sys-card" style="margin-top: var(--space-md)">
 		<div class="sys-card-head" style="margin-bottom: 10px">

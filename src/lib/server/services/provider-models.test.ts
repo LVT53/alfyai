@@ -25,6 +25,7 @@ function createTestTables() {
 			rate_limit_fallback_timeout_ms INTEGER NOT NULL DEFAULT 10000,
 			processing_region_code TEXT,
 			privacy_policy_url TEXT,
+			keeps_no_data INTEGER NOT NULL DEFAULT 0,
 			sort_order INTEGER NOT NULL DEFAULT 0,
 			enabled INTEGER NOT NULL DEFAULT 1,
 			created_at INTEGER NOT NULL DEFAULT (unixepoch()),

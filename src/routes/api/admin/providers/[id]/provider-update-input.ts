@@ -12,7 +12,7 @@ type ParsedField<T> = {
 
 type StringField = "displayName" | "baseUrl" | "apiKey";
 type NumberField = "rateLimitFallbackTimeoutMs" | "sortOrder";
-type BooleanField = "rateLimitFallbackEnabled" | "enabled";
+type BooleanField = "rateLimitFallbackEnabled" | "enabled" | "keepsNoData";
 
 function parseOptionalStringField(
 	body: Record<string, unknown>,
@@ -39,6 +39,7 @@ function parseOptionalNullableTrimmedStringField(
 		| "iconAssetId"
 		| "processingRegionCode"
 		| "privacyPolicyUrl"
+		| "keepsNoData"
 		| "rateLimitFallbackBaseUrl"
 		| "rateLimitFallbackModelName"
 	>,
@@ -179,6 +180,17 @@ export function buildProviderUpdateInput(
 				parseOptionalNullableTrimmedStringField(body, "privacyPolicyUrl"),
 				(value) => {
 					input.privacyPolicyUrl = value;
+				},
+			),
+		() =>
+			applyParsedField(
+				parseOptionalBooleanField(
+					body,
+					"keepsNoData",
+					"keepsNoData must be a boolean",
+				),
+				(value) => {
+					input.keepsNoData = value;
 				},
 			),
 		() =>

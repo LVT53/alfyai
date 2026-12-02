@@ -451,6 +451,7 @@ export async function prepareOutboundContext(
 	 * (`fitContextLimitsToRequest`); without it the limits are used as they are.
 	 */
 	requestRoom?: () => Promise<RequestRoom>,
+	allowPersonalData?: boolean,
 ): Promise<PreparedModelContext> {
 	const {
 		catalogueBlock: skillCatalogueBlock,
@@ -527,10 +528,13 @@ export async function prepareOutboundContext(
 		requestRoom: room,
 		// Without a sender the automatic compression stage reports
 		// `missing_control_message_sender` and never compresses.
-		compressionControlMessageSender: sendCompressionControlMessage,
+		compressionControlMessageSender:
+			allowPersonalData === false ? undefined : sendCompressionControlMessage,
 		signal: params.signal,
 		reasoningDepthEffort: activeDepthEffort ?? undefined,
-		activeConnectionCapabilities: enabledConnectionCapabilities,
+		allowPersonalData,
+		activeConnectionCapabilities:
+			allowPersonalData === false ? new Set() : enabledConnectionCapabilities,
 		historyToolMessages: resolveHistoryToolMessagesMode(runtime.provider),
 		prefetchToolMessages:
 			prefetchToolMessages ??
@@ -611,6 +615,7 @@ export async function createToolPack(
 	enabledConnectionCapabilities: Set<Capability>,
 	turnPictures: TurnPictureIndex,
 	sharedStepImages?: StepImageQueue,
+	allowPersonalData?: boolean,
 ): Promise<ToolPack> {
 	const routingCoverage = await resolveRoutingCoverageLabels();
 	const routingCoverageLabel = routingCoverage.routing;
@@ -634,7 +639,8 @@ export async function createToolPack(
 		conversationId: params.conversationId,
 		turnId,
 		requestText: params.message,
-		enabledConnectionCapabilities,
+		enabledConnectionCapabilities:
+			allowPersonalData === false ? new Set() : enabledConnectionCapabilities,
 		modelId,
 		stepImages,
 		turnPictures,
@@ -658,12 +664,13 @@ export async function createToolPack(
 	});
 
 	// A controls-lookup failure withholds recall; it never grants permission.
-	const memoryActive = params.disableTools
-		? false
-		: await isMemoryActiveForConversation({
-				userId: params.userId,
-				conversationId: params.conversationId,
-			}).catch(() => false);
+	const memoryActive =
+		params.disableTools || allowPersonalData === false
+			? false
+			: await isMemoryActiveForConversation({
+					userId: params.userId,
+					conversationId: params.conversationId,
+				}).catch(() => false);
 	// Incognito is resolved on its own, never through `memoryActive`: the
 	// instruction *offer* is what incognito withholds, while the instructions
 	// themselves keep applying there. Fails to incognito on a lookup

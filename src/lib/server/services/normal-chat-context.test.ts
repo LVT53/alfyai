@@ -2431,7 +2431,10 @@ describe("prepareOutboundChatContext", () => {
 		expect(firstBuild.now).toBeInstanceOf(Date);
 		expect(rebuild.now?.getTime()).toBe(firstBuild.now?.getTime());
 		expect(prepared.inputValue).toBe(compressedInput);
-		expect(prepared.contextStatus).toBe(compressedStatus);
+		expect(prepared.contextStatus).toEqual({
+			...compressedStatus,
+			parts: [{ id: "you", share: 1 }],
+		});
 		expect(prepared.contextDebug).toBe(compressedDebug);
 		// G1: the system prompt no longer depends on `inputValue` (tool-usage
 		// guidance moved to TOOL_TEXT descriptions), so a rebuilt constructed
@@ -4612,6 +4615,25 @@ describe("prepareOutboundChatContext", () => {
 				prepared.inputValue.indexOf("## Your calendar & mail (live)"),
 			).toBeLessThan(prepared.inputValue.indexOf("## Current User Message"));
 			expect(prepared.inputValue).toContain("Team sync");
+		});
+
+		it("does not read connected calendars for a restricted destination", async () => {
+			mocks.buildConstructedContext.mockResolvedValueOnce(
+				createConstructedContextResult("Do I have any meetings today?"),
+			);
+			const prepared = await prepareOutboundChatContext({
+				message: "Do I have any meetings today?",
+				sessionId: "conv-1",
+				modelConfig,
+				user: { id: "user-1" },
+				modelId: "model1",
+				activeConnectionCapabilities: new Set(["calendar"]),
+				contextLimits: stageContextLimits,
+				allowPersonalData: false,
+				logLabel: "provider request",
+			});
+			expect(prepared.inputValue).toContain("Do I have any meetings today?");
+			expect(mocks.buildProactiveConnectorContext).not.toHaveBeenCalled();
 		});
 
 		it("does not call buildProactiveConnectorContext when no capability set is provided", async () => {

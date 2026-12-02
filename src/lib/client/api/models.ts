@@ -5,6 +5,7 @@ export interface ProviderModel {
 	displayName: string;
 	iconUrl: string | null;
 	guideNoteEn: string | null;
+	allowsPersonalData?: boolean;
 	guideNoteHu: string | null;
 	guideBadge: "intelligent" | "simple" | null;
 	guideNoCost: boolean;
@@ -29,6 +30,7 @@ export interface ModelProvider {
 	iconUrl: string | null;
 	processingRegionCode: string | null;
 	privacyPolicyUrl: string | null;
+	allowsPersonalData?: boolean;
 	models: ProviderModel[];
 }
 
