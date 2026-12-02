@@ -157,7 +157,7 @@ test.describe("Knowledge page", () => {
 		).toBeVisible();
 	});
 
-	test("Show more grows a 200-item result in place and retains it on reload", async ({
+	test("Show more appends beyond 200, restores on reload and recovers legacy pages", async ({
 		page,
 	}) => {
 		const [user] = await db
@@ -166,7 +166,7 @@ test.describe("Knowledge page", () => {
 			.where(eq(users.email, TEST_EMAIL));
 		const token = `s11batch${randomUUID().replaceAll("-", "")}`;
 		const now = new Date();
-		const seeds = Array.from({ length: 200 }, (_, index) => ({
+		const seeds = Array.from({ length: 205 }, (_, index) => ({
 			id: `${token}-${index}`,
 			userId: user.id,
 			type: "source_document" as const,
@@ -192,6 +192,43 @@ test.describe("Knowledge page", () => {
 			await page.reload();
 			await waitForHydration(page);
 			await expect(rows).toHaveCount(40);
+			const libraryUrl = `/knowledge?q=${token}&sort=name&dir=asc`;
+			await page.goto(`${libraryUrl}&page=2`);
+			await waitForHydration(page);
+			await expect(rows).toHaveCount(20);
+			const legacyFirst = page.getByText(seeds[20].name, { exact: true });
+			await expect(legacyFirst).toBeVisible();
+			await expect(
+				page.getByRole("button", { name: "Show more 165 left" }),
+			).toBeVisible();
+			await page.getByRole("button", { name: /^Show more/ }).click();
+			await expect(rows).toHaveCount(40);
+			await expect(rows.first()).toContainText(seeds[20].name);
+			await page.goBack();
+			await expect(rows).toHaveCount(20);
+
+			await page.goto(`${libraryUrl}&page=10&more=1`);
+			await waitForHydration(page);
+			await expect(rows).toHaveCount(200);
+			const capFirst = await rows.first().elementHandle();
+			await page.getByRole("button", { name: "Show more 5 left" }).click();
+			await expect(rows).toHaveCount(205);
+			expect(await capFirst?.evaluate((row) => row.isConnected)).toBe(true);
+			await page.reload();
+			await waitForHydration(page);
+			await expect(rows).toHaveCount(205);
+			await expect(rows.first()).toContainText(seeds[0].name);
+			await page.goBack();
+			await expect(rows).toHaveCount(200);
+
+			await page.goto(`${libraryUrl}&page=11`);
+			await waitForHydration(page);
+			await expect(rows).toHaveCount(5);
+			await expect(rows.first()).toContainText(seeds[200].name);
+			await page.getByRole("button", { name: "Earlier results" }).click();
+			await expect(rows).toHaveCount(20);
+			await page.goBack();
+			await expect(rows).toHaveCount(5);
 			await page.getByRole("searchbox").fill(`${token}-199`);
 			await expect(rows).toHaveCount(1);
 			await expect(
@@ -273,6 +310,16 @@ test.describe("Knowledge page", () => {
 			await expect(page).toHaveURL(/[?&]project=1/);
 			await page.getByRole("button", { name: "Done" }).click();
 			await expect(rows).toHaveCount(2);
+			await page.getByTestId("documents-filter").click();
+			const files = page.getByRole("checkbox", {
+				name: "Filter: Files, 2 items",
+			});
+			await files.check();
+			await expect(
+				page.getByTestId("documents-file-family-option-pdf"),
+			).toHaveAccessibleName("PDF 2");
+			await files.uncheck();
+			await page.getByRole("button", { name: "Done" }).click();
 			await expect(rows.filter({ hasText: linked })).toHaveCount(1);
 			await expect(rows.filter({ hasText: fromChat })).toHaveCount(1);
 			await expect(rows.filter({ hasText: incognito })).toHaveCount(0);

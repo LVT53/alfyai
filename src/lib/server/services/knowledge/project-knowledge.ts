@@ -841,16 +841,19 @@ export async function findProjectLibraryDocumentIds(
 ): Promise<ReadonlySet<string>> {
 	if (documents.length === 0) return new Set();
 	const artifactIds = documents.map((document) => document.displayArtifactId);
-	const linkBatches: string[][] = [];
-	for (let start = 0; start < artifactIds.length; start += 200) {
-		linkBatches.push(artifactIds.slice(start, start + 200));
+	async function linkedArtifactIds() {
+		const linked = new Set<string>();
+		for (let start = 0; start < artifactIds.length; start += 200) {
+			const links = await listProjectLinksForArtifacts({
+				userId,
+				artifactIds: artifactIds.slice(start, start + 200),
+			});
+			for (const link of links) linked.add(link.artifactId);
+		}
+		return linked;
 	}
-	const [links, projectChats] = await Promise.all([
-		Promise.all(
-			linkBatches.map((batch) =>
-				listProjectLinksForArtifacts({ userId, artifactIds: batch }),
-			),
-		),
+	const [linked, projectChats] = await Promise.all([
+		linkedArtifactIds(),
 		db
 			.select({ id: conversations.id })
 			.from(conversations)
@@ -868,7 +871,6 @@ export async function findProjectLibraryDocumentIds(
 				),
 			),
 	]);
-	const linked = new Set(links.flat().map((link) => link.artifactId));
 	const chatIds = new Set(projectChats.map((chat) => chat.id));
 	return new Set(
 		documents

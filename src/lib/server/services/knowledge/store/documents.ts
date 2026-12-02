@@ -138,15 +138,13 @@ export interface LogicalDocumentPageOptions {
 export interface LogicalDocumentPageResult {
 	documents: KnowledgeDocumentItem[];
 	totalItems: number;
-	/**
-	 * Counted after the current `query` is applied (so the numbers move as the
-	 * user types) but BEFORE `kindFilter` is applied (so switching chips never
-	 * changes the other chips' own numbers).
-	 */
+	/** Search matches before project, kind and file-family filters. */
+	totalSearchMatches: number;
+	/** Facets respect the search and project scope, before kind and family. */
 	countsByKind: Record<KnowledgeDocumentKindFilter, number>;
 	/**
 	 * The Files bucket's own second-tier breakdown (ruling 60): tallied over
-	 * the SAME query-filtered set `countsByKind` uses, restricted to rows whose
+	 * the same search and project scope `countsByKind` uses, restricted to rows whose
 	 * kind bucket is "uploaded", and BEFORE `fileFamilyFilter` narrows the
 	 * page — so switching families never moves a sibling family's own number.
 	 */
@@ -1275,27 +1273,22 @@ export async function listLogicalDocumentsPage(
 		? familyEntries.filter((entry) => entry.score > 0)
 		: familyEntries;
 
-	// Tallied on the query-filtered, NOT-yet-kindFilter-filtered union — a
-	// chip's own count must never move when that same chip is clicked.
-	const mergedItems = [
-		...queryFilteredLegacy.map((entry) => entry.item),
-		...queryFilteredFamily.map((entry) => entry.item),
-	];
-	const countsByKind = tallyCountsByKind(mergedItems);
-	// Same rule, one tier down: the Files bucket's own family breakdown, tallied
-	// before fileFamilyFilter narrows anything (ruling 60).
-	const countsByFileFamily = tallyCountsByFileFamily(mergedItems);
-
 	const combined = [...queryFilteredLegacy, ...queryFilteredFamily];
 	const projectIds = options.projectDocumentIds
-		? await options.projectDocumentIds(mergedItems)
+		? await options.projectDocumentIds(combined.map(({ item }) => item))
 		: null;
+	const scoped = projectIds
+		? combined.filter(({ item }) => projectIds.has(item.id))
+		: combined;
+	const scopedItems = scoped.map(({ item }) => item);
+	const countsByKind = tallyCountsByKind(scopedItems);
+	const countsByFileFamily = tallyCountsByFileFamily(scopedItems);
+
 	const kinds =
 		options.kindFilters ?? (options.kindFilter ? [options.kindFilter] : []);
-	const filtered = combined.filter(({ item }) => {
+	const filtered = scoped.filter(({ item }) => {
 		const kind = resolveDocumentKindFilterBucket(item);
 		if (kinds.length > 0 && !kinds.includes(kind)) return false;
-		if (projectIds && !projectIds.has(item.id)) return false;
 		if (!options.fileFamilyFilter) return true;
 		// In a multi-kind view, the family only narrows the Files bucket.
 		if (kind !== "uploaded") return kinds.includes("uploaded");
@@ -1327,6 +1320,7 @@ export async function listLogicalDocumentsPage(
 			sorted.slice(offset, offset + limit).map((entry) => entry.item),
 		),
 		totalItems: sorted.length,
+		totalSearchMatches: combined.length,
 		countsByKind,
 		countsByFileFamily,
 	};

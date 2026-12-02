@@ -52,7 +52,7 @@ export const load: PageServerLoad = async (event) => {
 			page: parsePositiveInteger(event.url.searchParams.get("page")),
 			pageSize: parsePositiveInteger(event.url.searchParams.get("pageSize")),
 			kindFilters: parseKnowledgeKindFilters(event.url.searchParams),
-			cumulative: event.url.searchParams.get("more") === "1",
+			startPage: parsePositiveInteger(event.url.searchParams.get("more")),
 			projectOnly: event.url.searchParams.get("project") === "1",
 			fileFamilyFilter: parseFileFamilyFilter(
 				event.url.searchParams.get("family"),

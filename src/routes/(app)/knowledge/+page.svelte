@@ -1,7 +1,7 @@
 <script lang="ts">
-import { untrack } from "svelte";
+import { onDestroy, untrack } from "svelte";
 import { Brain, FileText } from "@lucide/svelte";
-import { goto, invalidateAll } from "$app/navigation";
+import { goto, invalidateAll, preloadData } from "$app/navigation";
 import { ApiError } from "$lib/client/api/http";
 import { browser } from "$app/environment";
 import { page as kitPage } from "$app/state";
@@ -136,15 +136,15 @@ async function loadLinkedProjects(artifactIds: string[]): Promise<void> {
 		return;
 	}
 	try {
-		const batches: string[][] = [];
+		const links: Record<string, string[]> = {};
 		for (let start = 0; start < artifactIds.length; start += 200) {
-			batches.push(artifactIds.slice(start, start + 200));
+			const batch = await fetchProjectKnowledgeLinks(
+				artifactIds.slice(start, start + 200),
+			);
+			if (request !== linkedProjectsRequest) return;
+			Object.assign(links, batch);
 		}
-		const links = await Promise.all(
-			batches.map((batch) => fetchProjectKnowledgeLinks(batch)),
-		);
-		if (request === linkedProjectsRequest)
-			linkedProjectsByArtifactId = Object.assign({}, ...links);
+		linkedProjectsByArtifactId = links;
 	} catch {
 		// Left as it was.
 	}
@@ -170,6 +170,7 @@ let workspaceOpenRequest = $state<{
 const initialDocumentPaginationLimit =
 	initialLibrary?.pagination.pageSize ?? 20;
 let documentPaginationLimit = $state(initialDocumentPaginationLimit);
+let documentStartPage = $derived(data.library?.startPage ?? 1);
 let documentCurrentPage = $state(initialLibrary?.pagination.page ?? 1);
 let documentTotalItems = $state(
 	initialLibrary?.pagination.totalItems ?? initialDocuments.length,
@@ -210,12 +211,7 @@ let knowledgeSections = $derived<SectionIndexItem[]>([
 		label: $t("knowledge.documents"),
 		icon: FileText,
 		href: `${buildKnowledgeLibraryUrl({ tab: "documents" })}#documents`,
-		count: documentCountsByKind
-			? Object.values(documentCountsByKind).reduce(
-					(total, count) => total + count,
-					0,
-				)
-			: documentTotalItems,
+		count: data.library?.totalSearchMatches ?? documentTotalItems,
 		testId: "knowledge-section-documents",
 		spotlight: "knowledge.library",
 	},
@@ -282,7 +278,7 @@ function syncDocumentUrlState(
 		pageSize: number;
 		typeFilters: readonly DocumentTypeFilter[];
 		projectOnly: boolean;
-		cumulative: boolean;
+		startPage: number;
 		fileFamilyFilter: FileFamily | null;
 	},
 ) {
@@ -330,7 +326,7 @@ function syncDocumentUrlState(
 	syncSearchParam(
 		searchParams,
 		"more",
-		params.cumulative && params.page > 1 ? "1" : null,
+		params.startPage < params.page ? String(params.startPage) : null,
 	);
 }
 
@@ -342,7 +338,7 @@ function buildKnowledgeLibraryUrl(params: {
 	tab?: KnowledgeTab;
 	typeFilters?: readonly DocumentTypeFilter[];
 	projectOnly?: boolean;
-	cumulative?: boolean;
+	startPage?: number;
 	/** `undefined` keeps the current family; `null` explicitly clears it — the
 	 *  same "not passed" vs "pass null to clear" distinction `fileFamilyFilter`
 	 *  needs everywhere else, since unlike `typeFilter` it has no "all" value
@@ -357,8 +353,7 @@ function buildKnowledgeLibraryUrl(params: {
 	const tab = params.tab ?? activeTab;
 	const typeFilters = params.typeFilters ?? documentTypeFilters;
 	const projectOnly = params.projectOnly ?? documentProjectOnly;
-	const cumulative =
-		params.cumulative ?? kitPage.url.searchParams.get("more") === "1";
+	const startPage = params.startPage ?? Math.min(documentStartPage, page);
 	const fileFamilyFilter =
 		params.fileFamilyFilter !== undefined
 			? params.fileFamilyFilter
@@ -373,7 +368,7 @@ function buildKnowledgeLibraryUrl(params: {
 		pageSize: documentPaginationLimit,
 		typeFilters,
 		projectOnly,
-		cumulative,
+		startPage,
 		fileFamilyFilter,
 	});
 
@@ -390,7 +385,7 @@ async function updateKnowledgeLibraryParams(params: {
 	page?: number;
 	typeFilters?: readonly DocumentTypeFilter[];
 	projectOnly?: boolean;
-	cumulative?: boolean;
+	startPage?: number;
 	fileFamilyFilter?: FileFamily | null;
 }) {
 	if (!browser) return;
@@ -424,8 +419,13 @@ function handlePageSwitcherChange(tab: string) {
 	if (tab === "memory" || tab === "documents") return handleTabChange(tab);
 }
 
-function handleDocumentPageChange(page: number) {
-	void updateKnowledgeLibraryParams({ page, cumulative: true });
+async function handleDocumentPageChange(page: number) {
+	const backwards = page < documentStartPage;
+	const startPage = backwards ? page : documentStartPage;
+	await updateKnowledgeLibraryParams({ page, startPage });
+	if (backwards && data.library.pagination.page === page) {
+		document.getElementById("documents")?.scrollIntoView({ block: "start" });
+	}
 }
 
 function handleDocumentSearchQueryChange(query: string) {
@@ -936,9 +936,85 @@ $effect(() => {
 	documentFileFamilyFilter = getFileFamilyFilterFromUrl(kitPage.url);
 });
 
+// Each server response contains a bounded trailing window. Retain the prefix
+// already on screen on Show more. A deep link or reload fills any missing
+// prefix through the same authenticated route, one bounded window at a time.
+let rangeRequest = 0;
+let rangeLoading = $state(false);
+let installedRange: { key: string; first: number; page: number } | null = null;
+onDestroy(() => {
+	rangeRequest += 1;
+});
+
+async function installDocumentRange(
+	library: PageProps["data"]["library"],
+	url: URL,
+) {
+	const request = ++rangeRequest;
+	const params = new URLSearchParams(url.search);
+	params.delete("page");
+	params.delete("more");
+	const key = params.toString();
+	const page = library.pagination.page;
+	const first = library.startPage ?? page;
+	const windowStart = library.windowStartPage ?? page;
+	const pageSize = library.pagination.pageSize;
+	const trailing = library.documents ?? [];
+	const previous = installedRange;
+	const mayReuse =
+		previous?.key === key && previous.first === first && previous.page !== page;
+	const prefixCount = (windowStart - first) * pageSize;
+	const prefix = mayReuse ? documents.slice(0, prefixCount) : [];
+
+	if (!mayReuse) {
+		documents = trailing;
+		installedRange = null;
+	}
+	rangeLoading = prefix.length < prefixCount;
+	try {
+		const windowPages = page - windowStart + 1;
+		let nextStart = first + Math.floor(prefix.length / pageSize);
+		prefix.length = (nextStart - first) * pageSize;
+		while (nextStart < windowStart) {
+			const nextEnd = Math.min(windowStart - 1, nextStart + windowPages - 1);
+			params.set("page", String(nextEnd));
+			params.set("more", String(nextStart));
+			const result = await preloadData(`/knowledge?${params}`);
+			if (request !== rangeRequest) return;
+			if (
+				result.type !== "loaded" ||
+				result.status !== 200 ||
+				!result.data.library
+			) {
+				throw new Error("Could not restore the Documents range");
+			}
+			const earlier: PageProps["data"]["library"] = result.data.library;
+			prefix.push(...earlier.documents);
+			nextStart = nextEnd + 1;
+		}
+		const trailingIds = new Set(trailing.map((document) => document.id));
+		documents = [
+			...prefix.filter((document) => !trailingIds.has(document.id)),
+			...trailing,
+		];
+		installedRange = { key, first, page };
+	} catch {
+		if (request === rangeRequest) {
+			reportDocumentFailure($t("knowledge.loadDocumentsFailed"), async () => {
+				if (request === rangeRequest) await installDocumentRange(library, url);
+			});
+		}
+	} finally {
+		if (request === rangeRequest) rangeLoading = false;
+	}
+}
+
 $effect(() => {
 	const library = data.library;
-	documents = library.documents ?? [];
+	const url = kitPage.url;
+	untrack(() => {
+		void installDocumentRange(library, url);
+	});
 	documentPaginationLimit = library.pagination.pageSize;
 	documentCurrentPage = library.pagination.page;
 	documentTotalItems = library.pagination.totalItems;
@@ -989,9 +1065,10 @@ $effect(() => {
 					<div id="documents" data-section="documents">
 						<DocumentsList
 							documents={documents}
-							loading={documentsNavigating}
+							loading={documentsNavigating || rangeLoading}
 							paginationLimit={documentPaginationLimit}
 							currentPage={documentCurrentPage}
+							startPage={documentStartPage}
 							totalDocuments={documentTotalItems}
 							totalPages={documentTotalPages}
 							searchQuery={documentSearchQuery}

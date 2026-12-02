@@ -150,6 +150,7 @@ interface DocumentsListProps {
 	loading?: boolean;
 	paginationLimit?: number;
 	currentPage?: number;
+	startPage?: number;
 	totalDocuments?: number;
 	totalPages?: number;
 	searchQuery?: string;
@@ -227,6 +228,7 @@ let {
 	loading = false,
 	paginationLimit = 20,
 	currentPage = 1,
+	startPage = 1,
 	totalDocuments,
 	totalPages: serverTotalPages,
 	searchQuery = "",
@@ -446,11 +448,12 @@ $effect(() => {
 	};
 });
 
-// Clear selection when the reader moves to a smaller range (explicit, non-looping)
+// A window change can hide selected rows even when the last page increases.
 $effect(() => {
 	const currentPageValue = currentPage;
+	const startPageValue = startPage;
 	return () => {
-		if (currentPageValue > currentPage) {
+		if (currentPageValue > currentPage || startPageValue !== startPage) {
 			selectedIds = new Set();
 		}
 	};
@@ -1879,7 +1882,7 @@ async function handleBulkDelete(): Promise<boolean> {
 							<tr
 								class="document-row document-list-item"
 								class:selected={selectedIds.has(document.id)}
-								in:rowReveal={{ duration: index >= paginationLimit && currentPage > 1 ? MOTION_DURATION.standard : 0, easing: MOTION_EASE.out }}
+								in:rowReveal={{ duration: index >= paginationLimit && currentPage > startPage ? MOTION_DURATION.standard : 0, easing: MOTION_EASE.out }}
 								class:is-extracting={extracting}
 								onclick={(e) => handleRowClick(e, document)}
 								onpointerenter={() => handleDocumentPreviewIntent(document)}
@@ -2145,13 +2148,20 @@ async function handleBulkDelete(): Promise<boolean> {
 			{/if}
 
 		{/if}
-		{#if currentPage < totalPages}
+		{#if startPage > 1 || currentPage < totalPages}
 			<div class="list-more">
+				{#if startPage > 1}
+					<button type="button" class="btn-ghost btn-sm" disabled={loading} onclick={() => onPageChange?.(startPage - 1)}>
+						{$t('knowledge.earlierResults')}
+					</button>
+				{/if}
+				{#if currentPage < totalPages}
 				<button type="button" class="btn-ghost btn-sm" disabled={loading} onclick={() => onPageChange?.(currentPage + 1)}>
 					{#if loading}<Spinner size={16} />{/if}
 					{$t('knowledge.showMore')}
-					<span class="list-more-count">{$t('knowledge.showMoreRemaining', { count: new Intl.NumberFormat($uiLanguage).format(displayDocumentCount - paginatedDocuments.length) })}</span>
+					<span class="list-more-count">{$t('knowledge.showMoreRemaining', { count: new Intl.NumberFormat($uiLanguage).format(displayDocumentCount - currentPage * paginationLimit) })}</span>
 				</button>
+				{/if}
 			</div>
 		{/if}
 	{/if}
