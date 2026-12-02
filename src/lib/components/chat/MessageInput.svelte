@@ -52,7 +52,12 @@ import { addMemoryNote } from "$lib/client/api/memory-notes";
 import { saveBlobAsDownload } from "$lib/client/api/settings";
 import { startNewChat } from "$lib/client/new-chat";
 import { recordComposerCommandUsed } from "$lib/client/composer-command-analytics";
-import { selectedModel, sendWithEnter, uiLanguage } from "$lib/stores/settings";
+import {
+	selectedModel,
+	sendWithEnter,
+	setSelectedModel,
+	uiLanguage,
+} from "$lib/stores/settings";
 import { whenLabel } from "$lib/components/artifacts/history/moment-text";
 import { showToast } from "$lib/stores/toast";
 import {
@@ -117,6 +122,8 @@ import { followAnchor } from "./anchored-popup";
 import AttachmentOutline from "./AttachmentOutline.svelte";
 import AttachmentPickerSheet from "./AttachmentPickerSheet.svelte";
 import ComposerToolsMenu from "./ComposerToolsMenu.svelte";
+import ModelSelector from "./ModelSelector.svelte";
+import ModelSelectionGuideModal from "./ModelSelectionGuideModal.svelte";
 import IncognitoPopover, {
 	type IncognitoPopoverCloseReason,
 } from "./IncognitoPopover.svelte";
@@ -665,14 +672,15 @@ let skillDiscoveryQuery = $state("");
 let skillDiscoveryResults = $state<SkillDiscoverySummary[]>([]);
 let skillDiscoveryLoading = $state(false);
 let skillDiscoveryRequestId = 0;
-let toolsMenuInitialOpen = $state<"model" | "style" | null>(null);
+let toolsMenuInitialOpen = $state<"style" | null>(null);
+let modelGuideOpen = $state(false);
+let modelListStatus = $state<"loading" | "ready" | "failed">("loading");
+let modelListRequest: Promise<void> | null = null;
 let forceWebSearch = $state(false);
 // ADR-0061 — the thinking toggle hides itself for a model whose recorded
-// capabilities explicitly mark reasoning controls unsupported. Loaded once
-// on mount (same models list ModelSelector fetches independently) and
-// looked up by the currently selected model id from the settings store — a
-// legacy id ("model1", the system default) through the server's alias for it,
-// so the composer reads the row the server will run.
+// capabilities explicitly mark reasoning controls unsupported. Both the
+// toggle and model chip resolve the selected id against the same catalog,
+// including any server alias for a legacy id.
 let availableModels = $state<AvailableModelsResponse>({
 	providers: [],
 	modelAliases: {},
@@ -680,6 +688,48 @@ let availableModels = $state<AvailableModelsResponse>({
 let selectedListedModel = $derived(
 	findAvailableModel(availableModels, $selectedModel),
 );
+let selectedModelName = $derived(
+	selectedListedModel?.displayName ??
+	(modelListStatus === "ready" ? $t("modelSelector.unavailable") : null),
+);
+let selectedModelIcon = $derived(
+	selectedListedModel?.iconUrl ??
+	availableModels.providers.find((group) =>
+		group.models.some((model) => model.id === selectedListedModel?.id),
+	)?.iconUrl ??
+	null,
+);
+
+function loadModelList() {
+	if (modelListRequest) return modelListRequest;
+	modelListStatus = "loading";
+	modelListRequest = fetchAvailableModels()
+		.then((response) => {
+			availableModels = response;
+			modelListStatus = "ready";
+		})
+		.catch(() => {
+			modelListStatus = "failed";
+		})
+		.finally(() => {
+			modelListRequest = null;
+		});
+	return modelListRequest;
+}
+
+function openModelGuide() {
+	modelGuideOpen = true;
+	void loadModelList();
+}
+
+function chooseModel(id: string) {
+	const modelId = id as ModelId;
+	setSelectedModel(modelId);
+	modelGuideOpen = false;
+	if (showToolsMenu) closeToolsMenu();
+	onModelChange?.(modelId);
+}
+
 // Not loaded yet (or not found): default to showing the toggle rather than
 // hiding it on every cold load.
 let currentModelSupportsReasoningControls = $derived(
@@ -2549,13 +2599,7 @@ onMount(() => {
 	// effect ran before this poller existed, so ask now that it does.
 	refreshStaleReadiness();
 	void ensureCapabilitiesLoaded();
-	void fetchAvailableModels()
-		.then((response) => {
-			availableModels = response;
-		})
-		.catch(() => {
-			// Non-fatal: the thinking toggle just stays visible by default.
-		});
+	void loadModelList();
 	return () => {
 		dismissDraftClearToasts();
 		window.removeEventListener("resize", adjustHeight);
@@ -3358,11 +3402,6 @@ function selectSkill(skill: SkillDiscoverySummary) {
 	void emitDraftChange();
 }
 
-function openComposerTools(section: "model" | "style") {
-	toolsMenuInitialOpen = section;
-	showToolsMenu = true;
-}
-
 // ADR-0061: /depth used to open the reasoning-depth picker in the composer
 // tools menu; that ladder collapsed into the single thinking toggle, so the
 // slash command now flips it directly instead of opening anything.
@@ -3588,10 +3627,11 @@ function selectCommand(command: CommandTrayRow) {
 
 	switch (command.id) {
 		case "model":
-			openComposerTools("model");
+			openModelGuide();
 			break;
 		case "style":
-			openComposerTools("style");
+			toolsMenuInitialOpen = "style";
+			showToolsMenu = true;
 			break;
 		case "think":
 			toggleThinking();
@@ -4292,6 +4332,17 @@ async function emitDraftChange(
 }
 </script>
 
+{#if modelGuideOpen}
+	<ModelSelectionGuideModal
+		providers={availableModels.providers}
+		currentId={selectedListedModel?.id}
+		status={modelListStatus}
+		onSelect={chooseModel}
+		onClose={() => (modelGuideOpen = false)}
+		onRetry={loadModelList}
+	/>
+{/if}
+
 <svelte:window onkeydown={handleSlashShortcut} />
 
 <div class="composer-root relative flex w-full flex-col" data-notice-clearance use:closeCommandTrayOnOutsideInteraction>
@@ -4790,7 +4841,10 @@ async function emitDraftChange(
 							{personalityProfiles}
 							{selectedPersonalityId}
 							{onPersonalityChange}
-							{onModelChange}
+							onOpenModelGuide={openModelGuide}
+							modelGuideOpen={modelGuideOpen}
+							modelName={selectedModelName}
+							modelIconUrl={selectedModelIcon}
 							initialOpen={toolsMenuInitialOpen}
 							{atlasAvailability}
 							atlasProfile={selectedAtlasProfile}
@@ -4823,6 +4877,16 @@ async function emitDraftChange(
 				>
 					<Paperclip size={isPhone ? 16 : 18} strokeWidth={2.1} aria-hidden="true" />
 				</button>
+
+				{#if !isPhone}
+					<ModelSelector
+						name={selectedModelName}
+						iconUrl={selectedModelIcon}
+						disabled={isComposerDisabled || Boolean(editing)}
+						open={modelGuideOpen}
+						onOpen={openModelGuide}
+					/>
+				{/if}
 
 				<!-- Connections redesign — the plug opens the account list instead of
 				     being an all-or-nothing switch, and carries the count so the

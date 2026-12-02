@@ -3,57 +3,12 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { get } from "svelte/store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { stubLayoutForSpotlight } from "$lib/actions/spotlight.test-helpers";
-import type { AvailableModelsResponse } from "$lib/client/api/models";
 import {
 	pendingSpotlight,
 	requestSpotlight,
 	spotlightRequest,
 } from "$lib/stores/spotlight";
 import ComposerToolsMenu from "./ComposerToolsMenu.svelte";
-import ModelSelector from "./ModelSelector.svelte";
-
-// The Model row renders a real ModelSelector, which only draws its picker
-// once the model list has arrived — so the sheet-inside-a-sheet case needs
-// one provider to exist.
-const fetchAvailableModelsMock = vi.hoisted(() =>
-	vi.fn(
-		async (): Promise<AvailableModelsResponse> => ({
-			providers: [
-				{
-					id: "p1",
-					name: "local",
-					displayName: "Local",
-					iconAssetId: null,
-					iconUrl: null,
-					processingRegionCode: null,
-					privacyPolicyUrl: null,
-					models: [
-						{
-							id: "model-1",
-							displayName: "Model 1",
-							iconUrl: null,
-							guideNoteEn: null,
-							guideNoteHu: null,
-							guideBadge: null,
-							guideNoCost: false,
-							estimatedTokensPerSecond: null,
-							maxModelContext: null,
-							inputUsdMicrosPer1m: 0,
-							outputUsdMicrosPer1m: 0,
-							supportsReasoningControls: true,
-							supportsImages: false,
-						},
-					],
-				},
-			],
-			modelAliases: {},
-		}),
-	),
-);
-
-vi.mock("$lib/client/api/models", () => ({
-	fetchAvailableModels: fetchAvailableModelsMock,
-}));
 
 /**
  * The "+" menu, as a phone sheet.
@@ -71,9 +26,6 @@ function stubPhone(isPhone: boolean) {
 		writable: true,
 		value: width,
 	});
-	// ModelSelector reads the tier through viewport.svelte's store, which
-	// needs matchMedia as well as a width — jsdom ships neither, and without
-	// this the nested picker silently stays in its desktop presentation.
 	Object.defineProperty(window, "matchMedia", {
 		configurable: true,
 		writable: true,
@@ -201,47 +153,28 @@ describe("ComposerToolsMenu phone sheet", () => {
 		expect(onClose).toHaveBeenCalled();
 	});
 
-	// One scrim per screen, not one per sheet.
-	//
-	// `--scrim` is a single token so two surfaces cannot disagree about how
-	// dark "dimmed" is — and two of them laid over each other disagree with
-	// both: 0.32 over 0.32 reads as 0.54. Worse, the model picker's scrim
-	// (z 99) sat ABOVE this menu's sheet (z 60), so the menu you opened the
-	// picker from went dark behind it — the one thing the board rules out
-	// ("the thing they were anchored to stays visible above the scrim").
-	it("does not add a second scrim when the model picker opens from the sheet", async () => {
+	it("opens the shared guide from the Model row and leaves Escape to the dialog", async () => {
 		stubPhone(true);
-		render(ComposerToolsMenu, baseProps());
-
-		await waitFor(() =>
-			expect(screen.getByTestId("model-selector-trigger")).toBeTruthy(),
+		const onOpenModelGuide = vi.fn();
+		const onClose = vi.fn();
+		const { rerender } = render(
+			ComposerToolsMenu,
+			baseProps({
+				modelName: "Example model",
+				onOpenModelGuide,
+				onClose,
+			}),
 		);
-		await fireEvent.click(screen.getByTestId("model-selector-trigger"));
-		await waitFor(() =>
-			expect(screen.getByTestId("composer-submenu-model-grabber")).toBeTruthy(),
-		);
-
-		expect(document.querySelectorAll(".model-selector__scrim")).toHaveLength(0);
-		expect(screen.getAllByTestId("composer-tools-menu-scrim")).toHaveLength(1);
-	});
-
-	// The other half of the same rule: suppressing the picker's scrim is the
-	// MENU's call, not a capability the picker lost. Rendered on its own it
-	// still dims the page, so the next surface to host it inherits a sheet
-	// that works rather than one that silently has no backdrop.
-	it("still draws its own scrim when the model picker is not inside a sheet", async () => {
-		stubPhone(true);
-		render(ModelSelector, { onSelect: vi.fn() });
-
-		await waitFor(() =>
-			expect(screen.getByTestId("model-selector-trigger")).toBeTruthy(),
-		);
-		await fireEvent.click(screen.getByTestId("model-selector-trigger"));
-
-		await waitFor(() =>
-			expect(document.querySelectorAll(".model-selector__scrim")).toHaveLength(
-				1,
-			),
+		const row = screen.getByRole("menuitem", { name: /Model Example model/ });
+		expect(row).toHaveAttribute("aria-haspopup", "dialog");
+		await fireEvent.click(row);
+		expect(onOpenModelGuide).toHaveBeenCalledOnce();
+		await rerender({ modelGuideOpen: true });
+		expect(row).toHaveAttribute("aria-expanded", "true");
+		await fireEvent.mouseDown(document.body);
+		expect(onClose).not.toHaveBeenCalled();
+		expect(screen.getByTestId("composer-tools-menu-scrim")).toHaveClass(
+			"tools-menu__scrim--covered",
 		);
 	});
 });
@@ -354,104 +287,8 @@ describe("ComposerToolsMenu incognito", () => {
 	});
 });
 
-// THIS CONVERSATION is two dropdowns, not two labelled rows with a small
-// control parked on the right. Each trigger spans the row — same width as the
-// switch rows above it — and carries its own name as leading text, so there
-// is no part of the row that looks clickable and is not.
-describe("ComposerToolsMenu conversation rows", () => {
-	const withStyles = (overrides: Record<string, unknown> = {}) =>
-		baseProps({
-			triggerElement: stubTrigger(),
-			personalityProfiles: [
-				{ id: "p1", name: "Concise", description: "Short answers" },
-			],
-			onPersonalityChange: vi.fn(),
-			...overrides,
-		});
-
-	it("draws no icon on either row", async () => {
-		stubPhone(false);
-		render(ComposerToolsMenu, withStyles());
-		await waitFor(() =>
-			expect(screen.getByTestId("model-selector-trigger")).toBeTruthy(),
-		);
-
-		const staticRows = document.querySelectorAll(".menu-row-wrap--static");
-		expect(staticRows).toHaveLength(2);
-		for (const row of staticRows) {
-			expect(row.querySelector(".menu-row__icon")).toBeNull();
-		}
-		// The rule that positioned it went with it.
-		expect(document.querySelector(".menu-row__icon--static")).toBeNull();
-	});
-
-	it("puts each row's name inside its trigger, not beside it", async () => {
-		stubPhone(false);
-		render(ComposerToolsMenu, withStyles());
-		await waitFor(() =>
-			expect(screen.getByTestId("model-selector-trigger")).toBeTruthy(),
-		);
-
-		expect(
-			screen
-				.getByTestId("model-selector-trigger")
-				.querySelector(".model-selector__lead")?.textContent,
-		).toBe("Model");
-		expect(
-			screen
-				.getByTestId("composer-menu-style")
-				.querySelector(".model-selector__lead")?.textContent,
-		).toBe("Style");
-
-		// Nothing names the row from outside the button any more.
-		for (const row of document.querySelectorAll(".menu-row-wrap--static")) {
-			expect(row.querySelector(":scope > .menu-row__label")).toBeNull();
-		}
-	});
-
-	it("keeps the model guide beside the trigger rather than inside it", async () => {
-		stubPhone(false);
-		render(ComposerToolsMenu, withStyles());
-		await waitFor(() =>
-			expect(screen.getByTestId("model-selector-trigger")).toBeTruthy(),
-		);
-
-		const guide = document.querySelector(".model-selector__guide-trigger");
-		expect(guide).not.toBeNull();
-		expect(screen.getByTestId("model-selector-trigger").contains(guide)).toBe(
-			false,
-		);
-	});
-
-	// The flyout is positioned from the menu panel, and both rows still
-	// register with the keyboard walk — neither survives a re-layout for free.
-	it("keeps both rows in the menu's keyboard walk", async () => {
-		stubPhone(false);
-		render(ComposerToolsMenu, withStyles());
-		await waitFor(() =>
-			expect(screen.getByTestId("model-selector-trigger")).toBeTruthy(),
-		);
-
-		const menu = screen.getByTestId("composer-tools-menu");
-		expect(menu.contains(screen.getByTestId("model-selector-trigger"))).toBe(
-			true,
-		);
-		expect(menu.contains(screen.getByTestId("composer-menu-style"))).toBe(true);
-	});
-});
-
-// The three pickers the menu opens used to be three designs: Model drew its
-// own page-coloured panel with collapsible provider rows, Style a bare list
-// with no heading, Atlas a titled stack of radio cards. They are one shell
-// now (ComposerSubmenu) with one option row (ComposerSubmenuOption).
 describe("ComposerToolsMenu pickers", () => {
 	const PICKERS = [
-		{
-			trigger: "model-selector-trigger",
-			submenu: "composer-submenu-model",
-			title: "Choose a model",
-			selected: "Model 1",
-		},
 		{
 			trigger: "composer-menu-style",
 			submenu: "composer-submenu-style",
@@ -585,56 +422,8 @@ describe("ComposerToolsMenu pickers", () => {
 			expect(screen.getAllByTestId("composer-tools-menu-scrim")).toHaveLength(
 				1,
 			);
-			expect(document.querySelectorAll(".model-selector__scrim")).toHaveLength(
-				0,
-			);
 		});
 	}
-});
-
-// The model guide opens above the menu from the Model row's "?". Both listen
-// for Escape on the window, so one press used to close the guide AND the menu
-// it was opened from — and take the "?" the guide hands focus back to with it.
-describe("ComposerToolsMenu with the model guide open above it", () => {
-	function pressEscape() {
-		const event = new KeyboardEvent("keydown", {
-			key: "Escape",
-			bubbles: true,
-			cancelable: true,
-		});
-		(document.activeElement ?? document.body).dispatchEvent(event);
-		return event;
-	}
-
-	it("leaves the first Escape to the guide, and closes itself on the next one", async () => {
-		stubPhone(false);
-		const props = baseProps({
-			triggerElement: stubTrigger(),
-			personalityProfiles: [
-				{ id: "p1", name: "Concise", description: "Short answers" },
-			],
-			onPersonalityChange: vi.fn(),
-		});
-		render(ComposerToolsMenu, props);
-		const guideButton = await screen.findByRole("button", {
-			name: "Open model guide",
-		});
-		await waitFor(() => expect(guideButton).toBeEnabled());
-		await fireEvent.click(guideButton);
-		await screen.findByRole("dialog", { name: "Model guide" });
-
-		pressEscape();
-
-		await waitFor(() =>
-			expect(screen.queryByRole("dialog", { name: "Model guide" })).toBeNull(),
-		);
-		expect(props.onClose).not.toHaveBeenCalled();
-		expect(screen.getByTestId("composer-tools-menu")).toBeInTheDocument();
-
-		pressEscape();
-
-		expect(props.onClose).toHaveBeenCalledTimes(1);
-	});
 });
 
 // The guide's Show me asks for a control by name and the control that carries

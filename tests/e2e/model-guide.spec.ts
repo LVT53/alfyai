@@ -1,0 +1,207 @@
+import { expect, type Page, test } from "@playwright/test";
+import type {
+	AvailableModelsResponse,
+	ProviderModel,
+} from "../../src/lib/client/api/models";
+import {
+	login,
+	openConversationComposer,
+	waitForMotionToSettle,
+} from "./helpers";
+
+const desktop = { width: 1440, height: 900 };
+const phone = { width: 390, height: 844 };
+const longName = "Long model name for the guide and the composer chip "
+	.repeat(2)
+	.trim();
+
+function model(
+	id: string,
+	displayName: string,
+	overrides: Partial<ProviderModel> = {},
+): ProviderModel {
+	return {
+		id,
+		displayName,
+		iconUrl: null,
+		guideNoteEn: null,
+		guideNoteHu: null,
+		guideBadge: null,
+		guideNoCost: false,
+		estimatedTokensPerSecond: null,
+		maxModelContext: null,
+		inputUsdMicrosPer1m: 0,
+		outputUsdMicrosPer1m: 0,
+		supportsReasoningControls: true,
+		supportsImages: false,
+		...overrides,
+	};
+}
+
+function catalog(extra = 0): AvailableModelsResponse {
+	return {
+		modelAliases: {},
+		providers: [
+			{
+				id: "local",
+				name: "local",
+				displayName: "Alfy",
+				iconAssetId: null,
+				iconUrl: null,
+				processingRegionCode: null,
+				privacyPolicyUrl: null,
+				models: [
+					model("model1", "Alfy 1", {
+						guideNoteEn: "Everyday questions and writing.",
+						guideNoteHu: "Mindennapi kérdések és szövegírás.",
+						estimatedTokensPerSecond: 40,
+						guideNoCost: true,
+					}),
+				],
+			},
+			{
+				id: "cloud",
+				name: "cloud",
+				displayName: "Northwind AI",
+				iconAssetId: null,
+				iconUrl: null,
+				processingRegionCode: "DE",
+				privacyPolicyUrl: "https://example.com/privacy",
+				models: [
+					model("provider:cloud:large", "Northwind Large", {
+						guideNoteEn: "Long documents and detailed answers.",
+						guideNoteHu: "Hosszú dokumentumok és részletes válaszok.",
+						estimatedTokensPerSecond: 27,
+						inputUsdMicrosPer1m: 10_000_000,
+						outputUsdMicrosPer1m: 50_000_000,
+					}),
+					model("provider:cloud:fast", "Northwind Fast", {
+						guideNoteEn: "Quick answers and short rewrites.",
+						guideNoteHu: "Gyors válaszok és rövid átfogalmazások.",
+						estimatedTokensPerSecond: 73,
+						inputUsdMicrosPer1m: 10_000_000,
+					}),
+					...Array.from({ length: extra }, (_, index) =>
+						model(
+							`provider:cloud:${index}`,
+							index === extra - 1 ? longName : `Model ${index}`,
+						),
+					),
+				],
+			},
+			{
+				id: "meridian",
+				name: "meridian",
+				displayName: "Meridian",
+				iconAssetId: null,
+				iconUrl: null,
+				processingRegionCode: "NL",
+				privacyPolicyUrl: "https://example.org/privacy",
+				models: [
+					model("provider:meridian:reason", "Meridian Reason", {
+						guideNoteEn: "Maths, code and step-by-step thinking.",
+						guideNoteHu: "Matematika, programozás és lépésenkénti gondolkodás.",
+						estimatedTokensPerSecond: 16,
+						inputUsdMicrosPer1m: 60_000_000,
+					}),
+				],
+			},
+		],
+	};
+}
+
+async function startChat(page: Page) {
+	await page.goto("/", { waitUntil: "domcontentloaded" });
+	await openConversationComposer(page);
+	await expect(page.getByTestId("message-input")).toBeEditable();
+}
+
+async function openPicker(page: Page, mobile: boolean) {
+	if (mobile) {
+		await page.getByTestId("composer-tools-trigger").click();
+		await page.getByTestId("model-selector-trigger").click();
+	} else {
+		await page.getByTestId("model-chip").click();
+	}
+	const guide = page.getByRole("dialog", {
+		name: /Which model should I use|Melyik modellt használjam/,
+	});
+	await expect(guide).toBeVisible();
+	return guide;
+}
+
+for (const mobile of [false, true]) {
+	test(`compares provider facts and changes model on ${mobile ? "phone" : "desktop"}`, async ({ page }) => {
+		await page.setViewportSize(mobile ? phone : desktop);
+		await login(page);
+		await page.route("**/api/models", (route) => route.fulfill({ json: catalog() }));
+		await startChat(page);
+
+		const guide = await openPicker(page, mobile);
+		await expect(guide.getByText("Germany", { exact: true })).toBeVisible();
+		await expect(guide.getByText("Free", { exact: true })).toBeVisible();
+		await expect(guide.getByText(/\$0\.04/)).toBeVisible();
+		await expect(guide.getByText("In use")).toBeVisible();
+		await expect(guide.locator("a[href='https://example.com/privacy']")).toHaveAttribute("target", "_blank");
+		await guide.getByRole("article", { name: "Northwind Fast" }).getByRole("button").click();
+		await expect(guide).toBeHidden();
+		if (mobile) await page.getByTestId("composer-tools-trigger").click();
+		await expect(page.getByTestId(mobile ? "model-selector-trigger" : "model-chip")).toContainText("Northwind Fast");
+	});
+}
+
+test("a retired model stays visible and a large catalog keeps its title fixed", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 320, height: 640 });
+	await login(page);
+	const many = catalog(200);
+	many.providers.shift();
+	await page.route("**/api/models", (route) => route.fulfill({ json: many }));
+	await startChat(page);
+	await page.getByTestId("composer-tools-trigger").click();
+	const row = page.getByTestId("model-selector-trigger");
+	await expect(row).toContainText("Model unavailable");
+	await row.click();
+	const guide = page.getByRole("dialog", { name: "Which model should I use?" });
+	const header = guide.getByRole("heading", {
+		name: "Which model should I use?",
+	});
+	await expect(guide.getByRole("article")).toHaveCount(203);
+	await waitForMotionToSettle(page);
+	const headingBefore = await header.boundingBox();
+	const last = guide.getByRole("article", { name: longName, exact: true });
+	await last.scrollIntoViewIfNeeded();
+	await expect(last.getByRole("button")).toBeInViewport();
+	expect((await header.boundingBox())?.y).toBeCloseTo(headingBefore?.y ?? 0, 0);
+	await expect(last.locator("h4")).toHaveAttribute("title", longName);
+	expect(
+		await guide.evaluate((dialog) => dialog.scrollWidth),
+	).toBeLessThanOrEqual(320);
+});
+
+test("an empty or failed catalog remains dismissible and can retry", async ({
+	page,
+}) => {
+	await page.setViewportSize(desktop);
+	await login(page);
+	let shouldFail = true;
+	await page.route("**/api/models", (route) =>
+		shouldFail
+			? route.fulfill({ status: 503 })
+			: route.fulfill({ json: { providers: [] } }),
+	);
+	await startChat(page);
+	const guide = await openPicker(page, false);
+	await expect(
+		guide.getByText("Couldn’t load models. Try again."),
+	).toBeVisible();
+	shouldFail = false;
+	await guide.getByRole("button", { name: "Retry" }).click();
+	await expect(
+		guide.getByText("No models are available right now."),
+	).toBeVisible();
+	await guide.getByRole("button", { name: "Close" }).click();
+	await expect(guide).toBeHidden();
+	await expect(page.getByTestId("model-chip")).toBeFocused();
+});

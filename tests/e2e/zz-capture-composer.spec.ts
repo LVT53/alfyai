@@ -99,16 +99,14 @@ for (const theme of ["light", "dark"] as const) {
 		await settle(page);
 		await page.screenshot({ path: `${OUT}/desktop-${theme}-menu-open.png` });
 
-		// The Model list as a flyout beside the menu — the state the old
-		// "upward from the row" positioning drew on top of the menu's own
-		// rows, so it is worth a picture of its own.
+		// Capture the shared Model guide from the menu.
 		await page.getByTestId("model-selector-trigger").click();
 		await expect(
-			page.getByRole("listbox", { name: /model/i }).first(),
+			page.getByRole("dialog", { name: "Which model should I use?" }),
 		).toBeVisible();
 		await settle(page);
 		await page.screenshot({
-			path: `${OUT}/desktop-${theme}-model-flyout.png`,
+			path: `${OUT}/desktop-${theme}-model-guide.png`,
 		});
 		await page.keyboard.press("Escape");
 
@@ -153,11 +151,11 @@ for (const theme of ["light", "dark"] as const) {
 
 		await page.getByTestId("model-selector-trigger").click();
 		await expect(
-			page.getByRole("listbox", { name: /model/i }).first(),
+			page.getByRole("dialog", { name: "Which model should I use?" }),
 		).toBeVisible();
 		await settle(page);
 		await page.screenshot({
-			path: `${OUT}/phone-${theme}-model-picker-sheet.png`,
+			path: `${OUT}/phone-${theme}-model-guide-sheet.png`,
 		});
 	});
 }
@@ -222,11 +220,11 @@ for (const theme of ["light", "dark"] as const) {
 
 		await page.getByTestId("model-selector-trigger").click();
 		await expect(
-			page.getByRole("listbox", { name: /model/i }).first(),
+			page.getByRole("dialog", { name: "Which model should I use?" }),
 		).toBeVisible();
 		await settle(page);
 		await page.screenshot({
-			path: `${OUT}/desktop-${theme}-model-flyout-at-bottom.png`,
+			path: `${OUT}/desktop-${theme}-model-guide-at-bottom.png`,
 		});
 	});
 }

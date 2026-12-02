@@ -28,7 +28,7 @@ let { lit = null }: { lit?: string | null } = $props();
 			/>
 		</div>
 		<div class="menu">
-			<DrawnMenu {lit} spots={{ attach: 'attach', atlas: 'atlas' }} />
+			<DrawnMenu {lit} rows={['attach', 'library', 'skills', 'atlas', 'model']} spots={{ attach: 'attach', atlas: 'atlas', model: 'model' }} />
 		</div>
 		<div class="composer">
 			<DrawnComposer {lit} menuOpen spots={{ thinking: 'thinking' }} />

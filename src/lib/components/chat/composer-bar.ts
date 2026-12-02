@@ -283,6 +283,7 @@ export function nextMenuIndex(
 /** The controls Show me can ring that live inside the "+" menu. */
 export const COMPOSER_MENU_SPOTLIGHTS = [
 	"composer.attach",
+	"composer.model",
 	"composer.library",
 	"composer.atlas",
 ] as const satisfies readonly SpotlightId[];

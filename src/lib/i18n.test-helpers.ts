@@ -73,7 +73,6 @@ const AUDITED_PREFIXES = [
 	// `knowledge.` namespace as a whole is NOT audited (it has pre-existing
 	// drift this phase does not touch), so the prefix is deliberately narrow.
 	"knowledge.upload",
-	"modelPicker.",
 	// The project surface (Workspaces feature 1, Slice D): the project page's
 	// greeting, stats, list and quiet line, plus the sidebar's "open the
 	// project" button. Its own namespace, so the whole page is covered rather

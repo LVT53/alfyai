@@ -23,7 +23,7 @@ Client state management using Svelte writable stores. Owns browser state, optimi
 |--------|-------|------------|
 | Conversation list | `conversations` | `ConversationList.svelte`, `Sidebar.svelte` |
 | Project folders | `projects` | `ConversationList.svelte` (drag/drop) |
-| Model selector | `settings.selectedModel` | `ModelSelector.svelte`, `ComposerToolsMenu.svelte` |
+| Model selector | `settings.selectedModel` | `MessageInput.svelte` |
 | Sidebar state | `ui.sidebarOpen`, `ui.sidebarCollapsed` | `Sidebar.svelte`, `Header.svelte` |
 | Theme | `theme`, `isDark` | Root layout |
 | Avatar | `avatarState` | `Sidebar.svelte` |

@@ -370,120 +370,31 @@ test.describe("Composer Direction B — a short window with the composer at the 
 		await expect(lastRow).toBeVisible();
 	});
 
-	// THIS CONVERSATION is two dropdowns, not two labelled rows with a small
-	// control parked on the right. Each trigger spans its row — so the thing
-	// you can click is as wide as the switch rows above it — and the icon
-	// that used to narrow it is gone. The Model row's "?" is the one thing
-	// still beside the trigger: the guide is a different destination from the
-	// picker, and putting it inside the button would make one target of two.
-	test("Model and Style are full-width pickers with no icon", async ({
+	test("Model opens the same guide from the desktop chip and the full-width Model row", async ({
 		page,
 	}) => {
 		await openMenuAtBottom(page, CONVERSATION_ID);
-
-		const switchBox = await page.getByTestId("thinking-toggle").boundingBox();
-		const modelRow = page.locator(".menu-row-wrap--static").first();
-		const modelRowBox = await modelRow.boundingBox();
-		const modelTriggerBox = await page
-			.getByTestId("model-selector-trigger")
-			.boundingBox();
-		if (!switchBox || !modelRowBox || !modelTriggerBox) {
-			throw new Error("boxes not measurable");
-		}
-
-		// The row itself is a full menu row, like every switch above it.
-		expect(Math.abs(modelRowBox.width - switchBox.width)).toBeLessThanOrEqual(
-			1,
-		);
-
-		// And the trigger is the row, less only the "?" beside it. Measured as
-		// edges rather than a width minus a guessed allowance: the row's own
-		// padding and the gap before the "?" are layout details this test has
-		// no business restating.
-		const guideBox = await page
-			.locator(".model-selector__guide-trigger")
-			.first()
-			.boundingBox();
-		if (!guideBox) throw new Error("the model guide button is not drawn");
-		// Starts at the row's leading edge...
-		expect(modelTriggerBox.x - modelRowBox.x).toBeLessThanOrEqual(12);
-		// ...runs up to the "?"...
-		expect(
-			guideBox.x - (modelTriggerBox.x + modelTriggerBox.width),
-		).toBeLessThanOrEqual(12);
-		// ...and the "?" ends at the row's trailing edge.
-		expect(
-			modelRowBox.x + modelRowBox.width - (guideBox.x + guideBox.width),
-		).toBeLessThanOrEqual(12);
-
-		await expect(
-			page.getByTestId("model-selector-trigger").locator(".menu-row__icon"),
-		).toHaveCount(0);
-
-		// "Model" is the trigger's leading text, not a label outside it.
-		await expect(
-			page
-				.getByTestId("model-selector-trigger")
-				.locator(".model-selector__lead"),
-		).toHaveText("Model");
-
-		// Style has no help button, so its trigger spans the row edge to edge.
-		const style = page.getByTestId("composer-menu-style");
-		if ((await style.count()) === 0) return;
-		const styleRowBox = await page
-			.locator(".menu-row-wrap--static")
-			.nth(1)
-			.boundingBox();
-		const styleBox = await style.boundingBox();
-		if (!styleBox || !styleRowBox) throw new Error("boxes not measurable");
-		expect(styleBox.x - styleRowBox.x).toBeLessThanOrEqual(12);
-		expect(
-			styleRowBox.x + styleRowBox.width - (styleBox.x + styleBox.width),
-		).toBeLessThanOrEqual(12);
-		// And the row it fills is a full menu row, like the switches above.
-		expect(Math.abs(styleRowBox.width - switchBox.width)).toBeLessThanOrEqual(
-			1,
-		);
-		await expect(style.locator(".model-selector__lead")).toHaveText("Style");
-		await expect(style.locator(".menu-row__icon")).toHaveCount(0);
+		const row = page.getByTestId("model-selector-trigger");
+		await expect(row).toHaveAttribute("aria-haspopup", "dialog");
+		await expect(row.locator(".menu-row__icon")).toBeVisible();
+		const guide = page.getByRole("dialog", {
+			name: "Which model should I use?",
+		});
+		await row.click();
+		await expect(guide).toBeVisible();
+		await page.keyboard.press("Escape");
+		await expect(guide).toBeHidden();
+		await expect(row).toBeFocused();
+		await page.keyboard.press("Escape");
+		await expect(page.getByTestId("composer-tools-menu")).toBeHidden();
+		const chip = page.getByTestId("model-chip");
+		await chip.click();
+		await expect(guide).toBeVisible();
+		await page.keyboard.press("Escape");
+		await expect(guide).toBeHidden();
+		await expect(chip).toBeFocused();
 	});
 
-	// The defect: the model list opened upward from the Model row, over the
-	// menu's own Atlas / Incognito / account rows.
-	test("the model flyout opens beside the menu, not over its rows", async ({
-		page,
-	}) => {
-		const menu = await openMenuAtBottom(page, CONVERSATION_ID);
-		await page.getByTestId("model-selector-trigger").click();
-
-		const flyout = page.getByRole("listbox", { name: /model/i }).first();
-		await expect(flyout).toBeVisible();
-
-		const menuBox = await menu.boundingBox();
-		const flyoutBox = await flyout.boundingBox();
-		expect(menuBox).not.toBeNull();
-		expect(flyoutBox).not.toBeNull();
-		if (!menuBox || !flyoutBox) return;
-
-		// Disjoint boxes: the flyout is entirely to one side of the menu.
-		const clearOnTheRight = flyoutBox.x >= menuBox.x + menuBox.width;
-		const clearOnTheLeft = flyoutBox.x + flyoutBox.width <= menuBox.x;
-		expect(clearOnTheRight || clearOnTheLeft).toBe(true);
-
-		// And inside the window it was clamped to.
-		expect(flyoutBox.y).toBeGreaterThanOrEqual(0);
-		expect(flyoutBox.y + flyoutBox.height).toBeLessThanOrEqual(
-			SHORT_DESKTOP.height,
-		);
-		expect(flyoutBox.x + flyoutBox.width).toBeLessThanOrEqual(
-			SHORT_DESKTOP.width,
-		);
-
-		// The Atlas row it used to cover is still readable.
-		await expect(page.getByTestId("composer-menu-atlas")).toBeVisible();
-	});
-
-	// Style is a second, smaller list next to Model and had the same problem.
 	test("the style flyout opens beside the menu too", async ({ page }) => {
 		const menu = await openMenuAtBottom(page, CONVERSATION_ID);
 		const style = page.getByTestId("composer-menu-style");
@@ -506,17 +417,11 @@ test.describe("Composer Direction B — a short window with the composer at the 
 	});
 });
 
-// Model, Style and Atlas used to open three different pickers: Model its own
-// page-coloured panel with collapsible provider rows, Style a bare list with
-// no heading, Atlas a stack of bordered radio cards. And the Style and Atlas
-// flyouts were placed without their own height, so they sat against the top
-// edge of the window rather than beside the row that opened them. They are
-// one shell now (ComposerSubmenu), with one option row.
+// Style and Atlas share ComposerSubmenu and its option row.
 test.describe("Composer Direction B — the pickers the menu opens", () => {
 	const CONVERSATION_ID = "conv-composer-pickers";
 	const ATLAS_KEYS = ["ATLAS_WORKER_ENABLED", "PARALLEL_API_KEY"];
 	const PICKERS = [
-		{ trigger: "model-selector-trigger", submenu: "composer-submenu-model" },
 		{ trigger: "composer-menu-style", submenu: "composer-submenu-style" },
 		{ trigger: "composer-menu-atlas", submenu: "composer-submenu-atlas" },
 	] as const;
@@ -584,7 +489,7 @@ test.describe("Composer Direction B — the pickers the menu opens", () => {
 		return { trigger, submenu };
 	}
 
-	test("Model, Style and Atlas open one picker, beside the menu and level with their row", async ({
+	test("Style and Atlas open one picker, beside the menu and level with their row", async ({
 		page,
 	}) => {
 		await page.setViewportSize(SHORT_DESKTOP);
@@ -636,7 +541,6 @@ test.describe("Composer Direction B — the pickers the menu opens", () => {
 		}
 
 		expect(looks[1]).toEqual(looks[0]);
-		expect(looks[2]).toEqual(looks[0]);
 		// And it is the menu's own surface.
 		const menuLook = await menu.evaluate((element) => {
 			const style = getComputedStyle(element);
@@ -679,7 +583,6 @@ test.describe("Composer Direction B — the pickers the menu opens", () => {
 		}
 
 		expect(looks[1]).toEqual(looks[0]);
-		expect(looks[2]).toEqual(looks[0]);
 		expect(Number.parseFloat(looks[0].optionMinHeight)).toBeGreaterThanOrEqual(
 			44,
 		);
@@ -738,72 +641,31 @@ test.describe("Composer Direction B — phone sheets", () => {
 		await expect(menu).toBeHidden();
 	});
 
-	test("the model picker opens as a sheet from inside the menu", async ({
+	test("the Model row opens a bottom sheet with one active scrim", async ({
 		page,
 	}) => {
+		await expect(page.getByTestId("model-chip")).toBeHidden();
 		await page.getByTestId("composer-tools-trigger").click();
-		await page.getByTestId("model-selector-trigger").click();
+		const row = page.getByTestId("model-selector-trigger");
+		const menuScrim = page.getByTestId("composer-tools-menu-scrim");
+		await expect(menuScrim).toBeVisible();
+		await expect
+			.poll(async () => (await row.boundingBox())?.height ?? 0)
+			.toBeGreaterThanOrEqual(44);
+		await row.click();
 
-		await expect(
-			page.getByRole("listbox", { name: /model/i }).first(),
-		).toBeVisible();
-		const sheet = page.getByTestId("composer-submenu-model");
-
+		const sheet = page.getByRole("dialog", {
+			name: "Which model should I use?",
+		});
+		await expect(sheet).toBeVisible();
 		await expectPinnedToViewportBottom(sheet);
-
-		// A picker ends in Cancel and a positive button — negative left,
-		// positive right.
-		const footer = sheet.locator(".composer-submenu__footer");
-		await expect(footer).toBeVisible();
-		const buttons = footer.locator("button");
-		await expect(buttons).toHaveCount(2);
-		const firstBox = await buttons.nth(0).boundingBox();
-		const secondBox = await buttons.nth(1).boundingBox();
-		expect(firstBox?.x ?? 0).toBeLessThan(secondBox?.x ?? 0);
-
-		// Escape leaves the picker but keeps the menu it was opened from.
-		await page.keyboard.press("Escape");
+		await expect(menuScrim).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+		await sheet
+			.getByTestId("dialog-shell-footer")
+			.getByRole("button", { name: "Close" })
+			.click();
 		await expect(sheet).toBeHidden();
-		await expect(page.getByTestId("composer-tools-menu")).toBeVisible();
-	});
-
-	// One scrim per screen, not one per sheet.
-	//
-	// `--scrim` is a single token so two surfaces cannot disagree about how
-	// dark "dimmed" is — and two of them laid over each other disagree with
-	// both: 0.32 over 0.32 reads as 0.54. The picker's scrim also sat ABOVE
-	// the menu's own sheet, so the menu you opened the picker from went dark
-	// behind it, which is exactly what the board rules out ("the thing they
-	// were anchored to stays visible above the scrim").
-	test("a sheet opened from a sheet does not dim the page twice", async ({
-		page,
-	}) => {
-		await page.getByTestId("composer-tools-trigger").click();
-		await expect(page.getByTestId("composer-tools-menu-scrim")).toBeVisible();
-
-		await page.getByTestId("model-selector-trigger").click();
-		await expect(
-			page.getByTestId("composer-submenu-model-grabber"),
-		).toBeVisible();
-
-		// Exactly one element paints --scrim, and it is the menu's.
-		const scrims = await page.evaluate(
-			() =>
-				[...document.querySelectorAll<HTMLElement>("body *")].filter(
-					(element) => {
-						const background = getComputedStyle(element).backgroundColor;
-						return (
-							element.getBoundingClientRect().width >= window.innerWidth &&
-							element.getBoundingClientRect().height >= window.innerHeight &&
-							/^rgba\(0, 0, 0, 0\.\d+\)$/.test(background)
-						);
-					},
-				).length,
-		);
-		expect(scrims).toBe(1);
-
-		// And the menu behind the picker is still legible rather than dimmed.
-		await expect(page.getByTestId("composer-menu-attach")).toBeVisible();
+		await expect(row).toBeFocused();
 	});
 
 	// The containing-block bug, on the one sheet the portal work missed.

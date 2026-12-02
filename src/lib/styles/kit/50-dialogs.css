@@ -274,3 +274,13 @@
 	line-height: 1.3;
 	color: var(--text-muted);
 }
+
+.dialog-heading {
+	flex: none;
+	min-width: 0;
+	margin-bottom: var(--space-sm);
+}
+
+.layer[data-presentation]:not([data-presentation="centered"]) .dialog-heading {
+	padding-inline: var(--space-md);
+}

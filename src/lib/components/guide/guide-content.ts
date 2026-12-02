@@ -75,6 +75,13 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
 		added: BEFORE_THE_GUIDE,
 	},
 	{
+		id: "chooseModel",
+		section: "ask",
+		drawingSpot: "model",
+		action: { kind: "showMe", place: "home", spotlight: "composer.model" },
+		added: BEFORE_THE_GUIDE,
+	},
+	{
 		id: "webAndLinks",
 		section: "ask",
 		drawingSpot: "sources",

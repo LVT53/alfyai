@@ -181,8 +181,7 @@ test.describe("Model guide from the keyboard", () => {
 	const conversationId = randomUUID();
 
 	test.beforeEach(async ({ page }) => {
-		// A provider with a privacy-policy link, so the guide has a control at
-		// each end: the close button first, the link last.
+		// Give the guide a provider policy and an actionable model row.
 		const now = new Date();
 		await db.insert(providers).values({
 			id: providerId,
@@ -224,35 +223,35 @@ test.describe("Model guide from the keyboard", () => {
 		});
 		await expect(page.getByTestId("message-input")).toBeVisible();
 
-		// The "+" menu, opened with the keyboard, and the guide's "?" in its
-		// Model row.
+		// Open the Model row with the keyboard.
 		const trigger = page.getByTestId("composer-tools-trigger");
 		await expect(trigger).toBeEnabled();
 		await trigger.focus();
 		await page.keyboard.press("Enter");
 		const menu = page.getByTestId("composer-tools-menu");
 		await expect(menu).toBeVisible();
-		const guideButton = menu.getByRole("button", { name: "Open model guide" });
+		const guideButton = menu.getByTestId("model-selector-trigger");
 		await expect(guideButton).toBeEnabled();
 		await guideButton.focus();
 		await page.keyboard.press("Enter");
 
-		const guide = page.getByRole("dialog", { name: "Model guide" });
+		const guide = page.getByRole("dialog", {
+			name: "Which model should I use?",
+		});
 		await expect(guide).toBeVisible();
 		await expect(guide).toBeFocused();
 
 		const close = guide.getByRole("button", { name: "Close" });
-		const policy = guide.getByRole("link", { name: "Provider privacy policy" });
+		const policy = guide.getByRole("link", { name: "Privacy policy" });
+		await expect(policy).toBeVisible();
 		await page.keyboard.press("Shift+Tab");
-		await expect(policy).toBeFocused();
-		await page.keyboard.press("Tab");
 		await expect(close).toBeFocused();
-		await page.keyboard.press("Shift+Tab");
-		await expect(policy).toBeFocused();
+		await page.keyboard.press("Tab");
 		await expect(guide.locator(":focus")).toHaveCount(1);
+		await page.keyboard.press("Shift+Tab");
+		await expect(close).toBeFocused();
 
-		// One Escape belongs to the guide, the layer on top. The menu it was
-		// opened from stays, and the "?" has focus again.
+		// Escape closes the guide and restores focus to the Model row.
 		await page.keyboard.press("Escape");
 		await expect(guide).toBeHidden();
 		await expect(menu).toBeVisible();
