@@ -222,7 +222,7 @@ const unwiredCount = unwiredKeys.length;
 						<div class="sys-grid3">
 							{#each SANDBOX_CONSTANTS as [name, value] (name)}
 								<span class="sys-xs">
-									<span class="sys-key" style="display: inline">{name}</span>
+									<span class="setting-key" style="display: inline">{name}</span>
 									<span class="sys-num" style="float: right">{value}</span>
 								</span>
 							{/each}

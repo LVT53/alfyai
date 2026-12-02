@@ -49,7 +49,7 @@ describe("SettingsAdminSystemPane — inert keys and the save payload", () => {
 		// Handing over a baseline that disagrees with the current values is the
 		// only way an inert key can come out dirty — a disabled field cannot
 		// be typed into — and it must still read as nothing pending.
-		const { getByTestId } = render(SettingsAdminSystemPane, {
+		const { queryByTestId } = render(SettingsAdminSystemPane, {
 			adminConfig: {
 				COMPOSER_COMMAND_REGISTRY_ENABLED: "true",
 				MODEL_2_ENABLED: "true",
@@ -72,13 +72,7 @@ describe("SettingsAdminSystemPane — inert keys and the save payload", () => {
 			onSaveAdminConfig: vi.fn(),
 		});
 
-		await waitFor(() => {
-			expect(getByTestId("system-save-bar")).toHaveAttribute(
-				"data-pending",
-				"0",
-			);
-		});
-		expect(getByTestId("system-save")).toBeDisabled();
+		expect(queryByTestId("system-save-bar")).not.toBeInTheDocument();
 	});
 
 	it("sends the real edit and nothing else when both are pending", async () => {
@@ -116,7 +110,7 @@ describe("SettingsAdminSystemPane — inert keys and the save payload", () => {
 			);
 		});
 
-		await fireEvent.click(getByRole("button", { name: "Save 1 change" }));
+		await fireEvent.click(getByRole("button", { name: "Save" }));
 
 		expect(onSaveAdminConfig).toHaveBeenCalledTimes(1);
 		expect(onSaveAdminConfig).toHaveBeenCalledWith({

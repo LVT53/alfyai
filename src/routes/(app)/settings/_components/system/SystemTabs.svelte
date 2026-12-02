@@ -1,7 +1,6 @@
 <script lang="ts">
 // The analytics kit's tab idiom, reused so Diagnostics and the Atlas card look
 // like the rest of the product rather than inventing a third tab style.
-import "./system.css";
 
 let {
 	tabs,
@@ -23,23 +22,37 @@ function select(id: string) {
 function onkeydown(event: KeyboardEvent) {
 	const index = tabs.findIndex((tab) => tab.id === active);
 	if (index < 0) return;
-	if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
-		event.preventDefault();
-		const next =
-			event.key === "ArrowRight"
-				? (index + 1) % tabs.length
-				: (index - 1 + tabs.length) % tabs.length;
-		select(tabs[next].id);
+	let next: number;
+	switch (event.key) {
+		case "ArrowRight":
+			next = (index + 1) % tabs.length;
+			break;
+		case "ArrowLeft":
+			next = (index - 1 + tabs.length) % tabs.length;
+			break;
+		case "Home":
+			next = 0;
+			break;
+		case "End":
+			next = tabs.length - 1;
+			break;
+		default:
+			return;
 	}
+	event.preventDefault();
+	const id = tabs[next].id;
+	select(id);
+	document.getElementById(`sys-tab-${id}`)?.focus();
 }
 </script>
 
-<div class="sys-tabs" role="tablist" aria-label={label} tabindex={-1} {onkeydown}>
+<div class="tab-strip mb-3.5" role="tablist" aria-label={label} tabindex={-1} {onkeydown}>
 	{#each tabs as tab (tab.id)}
+		<div class="tab-strip-item" aria-current={active === tab.id ? "true" : undefined}>
 		<button
 			type="button"
 			role="tab"
-			class="sys-tab"
+			class="tab-strip-main pr-3"
 			id={`sys-tab-${tab.id}`}
 			aria-selected={active === tab.id}
 			aria-controls={`sys-tabpanel-${tab.id}`}
@@ -48,8 +61,9 @@ function onkeydown(event: KeyboardEvent) {
 		>
 			{tab.label}
 			{#if tab.badge}
-				<span class="sys-tab-badge">{tab.badge}</span>
+				<span class="ml-1 text-xs text-text-muted">{tab.badge}</span>
 			{/if}
 		</button>
+		</div>
 	{/each}
 </div>

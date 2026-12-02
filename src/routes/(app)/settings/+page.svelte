@@ -6,13 +6,7 @@ import {
 import { isPlexCategory } from "$lib/shared/plex-categories";
 import { onMount, tick, untrack } from "svelte";
 import { get } from "svelte/store";
-import {
-	afterNavigate,
-	goto,
-	invalidate,
-	onNavigate,
-	replaceState,
-} from "$app/navigation";
+import { afterNavigate, goto, onNavigate, replaceState } from "$app/navigation";
 import { page } from "$app/state";
 import {
 	AudioLines,
@@ -34,6 +28,7 @@ import {
 	type InstructionScope,
 	normalizeInstructionText,
 } from "$lib/shared/instructions";
+import { fetchPublicPersonalityProfiles } from "$lib/client/api/admin";
 import { ApiError } from "$lib/client/api/http";
 import { clearConversationSessionState } from "$lib/client/conversation-session";
 import {
@@ -50,10 +45,6 @@ import {
 	updateUserPreferences,
 	type AnalyticsResponse,
 } from "$lib/client/api/settings";
-import {
-	fetchAdminUsers,
-	fetchPublicPersonalityProfiles,
-} from "$lib/client/api/admin";
 import {
 	disconnectConnection,
 	enableImmichWrites,
@@ -96,83 +87,30 @@ import ConnectWizardModal from "./_components/ConnectWizardModal.svelte";
 import PrivacyActionModal, {
 	type PrivacyAction,
 } from "./_components/PrivacyActionModal.svelte";
-import SettingsAdministrationTab from "./_components/SettingsAdministrationTab.svelte";
 import SettingsConnectionsTab from "./_components/SettingsConnectionsTab.svelte";
 import SettingsProfileTab from "./_components/SettingsProfileTab.svelte";
 import { getOAuthErrorReasonKey } from "./oauth-return";
 import type { ModelId, UserModelPreference } from "$lib/model-types";
-import type { ReadAloudVoiceSettings } from "$lib/client/api/read-aloud-voices";
 import type { TwoStepStatus } from "$lib/client/api/settings";
 import type { PageProps, Snapshot } from "./$types";
 
-// Extended data interface for admin-specific properties
-interface SettingsPageData {
-	googleCalendarWriteReviewEnabled?: boolean;
-	gmailPilotEnabled?: boolean;
-	drivePilotEnabled?: boolean;
-	/** The Read aloud card's voices (null while read aloud is off). */
-	readAloudVoices?: ReadAloudVoiceSettings | null;
-	userSettings: {
-		id: string;
-		email: string;
-		name: string | null;
-		role: "user" | "admin";
-		preferences: {
-			preferredModel: UserModelPreference;
-			effectiveModel: ModelId;
-			systemDefaultModel: ModelId;
-			theme: "system" | "light" | "dark";
-			titleLanguage: "auto" | "en" | "hu";
-			uiLanguage: "en" | "hu";
-			timeZone?: string | null;
-			memoryEnabled?: boolean;
-			picturesAndVideosEnabled?: boolean;
-			sendWithEnter?: boolean;
-		};
-		profilePicture: string | null;
-	};
-	currentConfigValues?: Record<string, string>;
-	modelNames?: Record<string, string>;
-	availableModels?: Array<{
-		id: ModelId;
-		displayName: string;
-		iconUrl?: string | null;
-		isThirdParty?: boolean;
-	}>;
-	envDefaults?: Record<string, string>;
-	composerCommandRegistryEnabled?: boolean;
-	twoStep?: TwoStepStatus;
-}
-
-let {
-	data,
-	surface = "settings",
-}: Pick<PageProps, "data"> & { surface?: "settings" | "admin" } = $props();
+let { data }: PageProps = $props();
 const getData = () => data;
 
 const initialUserSettings = getData().userSettings;
 const initialPreferences = initialUserSettings.preferences;
-const initialCurrentConfigValues = (getData() as SettingsPageData)
-	.currentConfigValues;
 const isAdmin = initialUserSettings.role === "admin";
 // Spec §3.2's Account row. The server load owns the truth; a change from the
 // row updates this so the card does not wait for a reload.
-let twoStepStatus = $state<TwoStepStatus>(
-	(getData() as SettingsPageData).twoStep ?? {
-		enabled: false,
-		since: null,
-		backupCodesLeft: 0,
-	},
-);
+let twoStepStatus = $state<TwoStepStatus>(getData().twoStep);
 let scrollRoot = $state<HTMLDivElement>();
 
 onNavigate(({ to }) => {
-	if (surface === "settings")
-		return () => resetAnalyticsPeriodOnExit(to?.url.pathname);
+	return () => resetAnalyticsPeriodOnExit(to?.url.pathname);
 });
 
 afterNavigate(({ from }) => {
-	if (surface === "settings" && from?.url.pathname === "/settings/activity") {
+	if (from?.url.pathname === "/settings/activity") {
 		void tick().then(() =>
 			scrollRoot
 				?.querySelector<HTMLAnchorElement>('[href="/settings/activity"]')
@@ -186,7 +124,6 @@ afterNavigate(({ from }) => {
 export const snapshot: Snapshot<number> = {
 	capture: () => scrollRoot?.scrollTop ?? 0,
 	restore: (top) => {
-		if (surface !== "settings") return;
 		requestAnimationFrame(() => {
 			if (scrollRoot) scrollRoot.scrollTop = top;
 		});
@@ -232,11 +169,11 @@ let items = $derived<SectionIndexItem[]>([
 			]
 		: []),
 ]);
-const modelNames = (getData() as SettingsPageData).modelNames ?? {
+const modelNames = getData().modelNames ?? {
 	model1: "Model 1",
 	model2: "Model 2",
 };
-const availableModels = ((getData() as SettingsPageData).availableModels ?? [
+const availableModels = (getData().availableModels ?? [
 	{ id: "model1", displayName: modelNames.model1, isThirdParty: false },
 	{ id: "model2", displayName: modelNames.model2, isThirdParty: false },
 ]) as Array<{
@@ -329,33 +266,6 @@ const clearWorkspaceLoading = $derived(
 	privacyLoading && privacyAction === "clearWorkspace",
 );
 
-let adminConfig = $state<Record<string, string>>(
-	initialCurrentConfigValues ? { ...initialCurrentConfigValues } : {},
-);
-// What the server last confirmed. The System pane measures "unsaved" against
-// this, and it lives HERE rather than inside the pane because switching to the
-// Users or Campaigns sub-tab unmounts the pane: a baseline that died with the
-// component would come back re-snapshotted from the already-edited
-// `adminConfig`, and every pending edit would read as saved and be dropped.
-let adminConfigSaved = $state<Record<string, string>>({});
-let adminSaving = $state(false);
-let adminMessage = $state("");
-let adminError = $state("");
-
-// Auto-dismiss success messages after 4 seconds.
-// B3: profile/password success+failure now route through the shared toast
-// (see saveProfile/savePassword below) instead of this local field — the
-// admin config pane is explicitly out of scope for that migration and keeps
-// its own inline adminMessage/adminError feedback.
-let messageTimers: ReturnType<typeof setTimeout>[] = [];
-function showAdminMessage(text: string) {
-	adminMessage = text;
-	const timer = setTimeout(() => {
-		adminMessage = "";
-	}, 4000);
-	messageTimers.push(timer);
-}
-
 let analyticsData = $state<AnalyticsResponse | null>(null);
 let analyticsLoading = $state(false);
 let analyticsError = $state("");
@@ -366,12 +276,6 @@ let analyticsError = $state("");
 // happened. Cleared by clearWorkspaceClientState, which wipes the data on
 // purpose and does want a fresh read.
 let analyticsLoaded = $state(false);
-let systemAnalyticsMonth = $state<string | null>(null);
-let excludedAnalyticsUserIds = $state<string[]>(parseExcludedUserIds());
-let allAdminUsers = $state<
-	Array<{ id: string; email: string; name: string | null }>
->([]);
-let excludedUsersLoading = $state(false);
 let showPictureEditor = $state(false);
 let removingPhoto = $state(false);
 
@@ -432,37 +336,18 @@ function showConnectionsNotice(notice: {
 	showToast({ type: notice.type, message });
 }
 
-function parseExcludedUserIds(): string[] {
-	const raw = initialCurrentConfigValues?.ANALYTICS_EXCLUDED_USER_IDS;
-	if (!raw) return [];
-	try {
-		const parsed = JSON.parse(raw);
-		if (Array.isArray(parsed) && parsed.every((id) => typeof id === "string")) {
-			return parsed;
-		}
-	} catch {
-		// not valid JSON, return empty
-	}
-	return [];
-}
-
 function errorMessage(error: unknown): string {
 	return error instanceof Error ? error.message : String(error);
 }
 
-async function loadAnalytics(
-	month: string | null = surface === "settings" ? $analyticsPeriod : null,
-	timeline: string | null = "weekly",
-	systemMonth: string | null = systemAnalyticsMonth,
-) {
+async function loadAnalytics() {
 	analyticsLoading = true;
 	analyticsError = "";
 	try {
 		analyticsData = await fetchAnalytics(
-			import.meta.env.DEV && surface === "admin",
-			month ?? undefined,
-			timeline ?? undefined,
-			systemMonth ?? undefined,
+			false,
+			$analyticsPeriod ?? undefined,
+			"weekly",
 		);
 	} catch (error: unknown) {
 		analyticsError = errorMessage(error);
@@ -470,52 +355,6 @@ async function loadAnalytics(
 		analyticsLoading = false;
 		analyticsLoaded = true;
 	}
-}
-
-async function handleSystemMonthChange(month: string | null) {
-	systemAnalyticsMonth = month;
-	await loadAnalytics(month, "weekly", month);
-}
-
-async function loadAllAdminUsers() {
-	if (!isAdmin) return;
-	excludedUsersLoading = true;
-	try {
-		const users = await fetchAdminUsers();
-		const activeUsers = users.map((u) => ({
-			id: u.id,
-			email: u.email,
-			name: u.name,
-		}));
-		const activeIds = new Set(activeUsers.map((u) => u.id));
-		const historicalUsers = (analyticsData?.analyticsUsers ?? [])
-			.filter((u) => !activeIds.has(u.userId))
-			.map((u) => ({
-				id: u.userId,
-				email: u.email ?? "",
-				name: u.name ?? u.email ?? u.userId,
-			}));
-		allAdminUsers = [...activeUsers, ...historicalUsers];
-	} catch {
-		// non-fatal
-	} finally {
-		excludedUsersLoading = false;
-	}
-}
-
-async function handleExcludedUsersChange(userIds: string[]) {
-	excludedAnalyticsUserIds = userIds;
-	// Only this key: spreading `adminConfig` after it put the OLD value back
-	// (so the change never persisted), and `adminConfig` now also carries the
-	// System pane's unsaved edits, which this call must not commit.
-	await updateAdminConfig({
-		ANALYTICS_EXCLUDED_USER_IDS: JSON.stringify(userIds),
-	});
-	adminConfig = {
-		...adminConfig,
-		ANALYTICS_EXCLUDED_USER_IDS: JSON.stringify(userIds),
-	};
-	await loadAnalytics(systemAnalyticsMonth, "weekly", systemAnalyticsMonth);
 }
 
 async function removePhoto() {
@@ -596,7 +435,6 @@ async function changeTimeZone(zone: string) {
 
 // These parameters come from the provider callbacks and are consumed once.
 $effect(() => {
-	if (surface !== "settings") return;
 	const url = page.url;
 	if (url?.hash !== "#connections") return;
 	const connectedProvider = url.searchParams.get("connected");
@@ -919,8 +757,7 @@ function askAgainForCapability(connectionId: string, capability: string) {
 		target.provider === "onedrive" ||
 		target.provider === "apple" ||
 		(target.provider === "google" &&
-			((data as SettingsPageData).gmailPilotEnabled ||
-				(data as SettingsPageData).drivePilotEnabled))
+			(data.gmailPilotEnabled || data.drivePilotEnabled))
 			? target.capabilities
 			: (target.grantedCapabilities ?? []);
 	wizardRequestedCapabilities = [...new Set([...alreadySelected, capability])];
@@ -1026,43 +863,6 @@ async function downloadArchiveFromDestructiveModal() {
 	}
 }
 
-// `patch` is what the admin System pane changed. Called without one (any other
-// caller), it still writes the whole config, exactly as before. Returns whether
-// the write landed: the System pane must keep its edits pending when it did
-// not, or a rejected save would quietly read as "all saved".
-async function saveAdminConfig(
-	patch?: Record<string, string>,
-): Promise<boolean> {
-	adminSaving = true;
-	adminMessage = "";
-	adminError = "";
-	try {
-		const configToSave = patch ? { ...patch } : { ...adminConfig };
-		if (configToSave.WEB_PUSH_VAPID_PRIVATE_KEY === "[set]") {
-			delete configToSave.WEB_PUSH_VAPID_PRIVATE_KEY;
-		}
-		await updateAdminConfig(configToSave);
-		await invalidate("app:shell");
-		showAdminMessage("Configuration saved.");
-		return true;
-	} catch (error: unknown) {
-		adminError = errorMessage(error);
-		return false;
-	} finally {
-		adminSaving = false;
-	}
-}
-
-$effect(() => {
-	if (surface !== "admin") return;
-	untrack(() => {
-		void (async () => {
-			if (!analyticsData && !analyticsLoading) await loadAnalytics();
-			await loadAllAdminUsers();
-		})();
-	});
-});
-
 // Activity and Connections can grow substantially after a direct jump to a
 // later section. Hold its heading where it landed while the first reads settle.
 async function keepSectionPosition(load: () => Promise<unknown>) {
@@ -1108,7 +908,6 @@ async function keepSectionPosition(load: () => Promise<unknown>) {
 }
 
 onMount(() => {
-	if (surface !== "settings") return;
 	const loadSections = () => {
 		void keepSectionPosition(() =>
 			Promise.all([loadConnections(), loadLocality(), loadAnalytics()]),
@@ -1145,7 +944,7 @@ onMount(() => {
 });
 
 $effect(() => {
-	if (surface === "settings" && !personalityProfilesLoaded) {
+	if (!personalityProfilesLoaded) {
 		personalityProfilesLoaded = true;
 		void fetchPublicPersonalityProfiles()
 			.then((profiles) => {
@@ -1180,9 +979,9 @@ $effect(() => {
 				onRetryLoad={loadConnections}
 				onToggleCapability={toggleConnectionCapability}
 				onToggleAllowWrites={toggleConnectionAllowWrites}
-				gmailPilotEnabled={(data as SettingsPageData).gmailPilotEnabled ?? false}
-				drivePilotEnabled={(data as SettingsPageData).drivePilotEnabled ?? false}
-				onRequestGoogleCalendarWrites={(data as SettingsPageData).googleCalendarWriteReviewEnabled ? requestGoogleCalendarWrites : undefined}
+				gmailPilotEnabled={data.gmailPilotEnabled ?? false}
+				drivePilotEnabled={data.drivePilotEnabled ?? false}
+				onRequestGoogleCalendarWrites={data.googleCalendarWriteReviewEnabled ? requestGoogleCalendarWrites : undefined}
 				onEnableImmichWrites={enableConnectionWriteKey}
 				onToggleDefaultOn={toggleConnectionDefaultOn}
 				onUpdateWriteAllowlist={updateConnectionWriteAllowlist}
@@ -1203,33 +1002,6 @@ $effect(() => {
 
 <div class="flex h-full min-h-0 w-full flex-1 flex-col overflow-y-auto" bind:this={scrollRoot} data-testid="settings-scroller" data-page-column>
 	<div class="settings-shell mx-auto w-full" bind:this={columnEl}>
-		{#if surface === "admin" && isAdmin}
-			<a href="/settings" class="btn-ghost mb-4">{$t("settings")}</a>
-			<h1 class="page-title mb-5">{$t("settingsAdministration")}</h1>
-			<SettingsAdministrationTab
-				currentUserId={data.userSettings.id}
-				adminHasTwoStep={twoStepStatus.enabled}
-				{modelNames}
-				{availableModels}
-				bind:adminConfig
-				bind:adminConfigSaved
-				envDefaults={(data as SettingsPageData).envDefaults ?? {}}
-				{adminSaving}
-				{adminMessage}
-				{adminError}
-				onSaveAdminConfig={saveAdminConfig}
-				systemAnalyticsData={analyticsData}
-				systemAnalyticsLoading={analyticsLoading}
-				systemAnalyticsError={analyticsError}
-				{modelIcons}
-				onRetrySystemAnalytics={loadAnalytics}
-				selectedSystemMonth={systemAnalyticsMonth}
-				onSystemMonthChange={handleSystemMonthChange}
-				systemAnalyticsUsers={allAdminUsers}
-				excludedUserIds={excludedAnalyticsUserIds}
-				onExcludedUsersChange={handleExcludedUsersChange}
-			/>
-		{:else}
 			<h1 class="page-title mb-5">{$t("settings")}</h1>
 							<SectionLayout>
 					{#snippet index()}
@@ -1250,16 +1022,15 @@ $effect(() => {
 				provider={connectWizardProvider}
 				{reconnectConnectionId}
 				reconnectConnection={reconnectConnectionRecord}
-				gmailPilotEnabled={(data as SettingsPageData).gmailPilotEnabled ?? false}
-				drivePilotEnabled={(data as SettingsPageData).drivePilotEnabled ?? false}
-				canRequestGoogleCalendarEditing={(data as SettingsPageData).googleCalendarWriteReviewEnabled ?? false}
+				gmailPilotEnabled={data.gmailPilotEnabled ?? false}
+				drivePilotEnabled={data.drivePilotEnabled ?? false}
+				canRequestGoogleCalendarEditing={data.googleCalendarWriteReviewEnabled ?? false}
 				requestedCapabilities={wizardRequestedCapabilities}
 				{isAdmin}
 				onOpenAdminIntegrations={openAdminIntegrations}
 				onClose={closeConnectWizard}
 				onConnected={handleConnectWizardConnected}
 			/>
-		{/if}
 		{/if}
 	</div>
 </div>
@@ -1315,9 +1086,9 @@ $effect(() => {
 				{clearWorkspaceLoading}
 				privacyControlsError={privacyError}
 				privacyControlsMessage={privacyMessage}
-				skillsEnabled={(data as SettingsPageData).composerCommandRegistryEnabled ?? false}
+				skillsEnabled={data.composerCommandRegistryEnabled ?? false}
 				projects={$projects}
-				readAloudVoices={(data as SettingsPageData).readAloudVoices ?? null}
+				readAloudVoices={data.readAloudVoices ?? null}
 				personalAnalyticsData={analyticsData}
 				personalAnalyticsLoading={!analyticsLoaded || analyticsLoading}
 				personalAnalyticsError={analyticsError}
@@ -1412,9 +1183,7 @@ $effect(() => {
 	}
 
 
-	/* One width for Profile, Connections and Administration. The switcher
-	   sits inside this shell, so two widths meant the control resized under
-	   the cursor when you clicked it. */
+	/* Settings and Administration share their content width. */
 	.settings-shell {
 		container: settings-shell / inline-size;
 		max-width: calc(224px + var(--space-xl) + 880px + 2 * var(--space-lg));

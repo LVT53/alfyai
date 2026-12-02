@@ -38,7 +38,7 @@ let {
 			<li class="sys-list-row">
 				<span class="sys-grow">
 					<span class="sys-label">{item.label}</span>
-					<span class="sys-key">{item.key}</span>
+					<span class="setting-key">{item.key}</span>
 				</span>
 				<span class="sys-pill sys-pill-outline">
 					{$t(SYSTEM_PAGE_LABEL_KEY[item.page])}

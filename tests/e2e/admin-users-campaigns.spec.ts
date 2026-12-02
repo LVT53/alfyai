@@ -1,19 +1,12 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { ARTIFACT_TOUR_DEFAULTS } from "../../src/lib/server/artifact-tour-defaults";
-import { login } from "./helpers";
+import { login, openAdministration } from "./helpers";
 
 // A 1x1 PNG: enough for the slide's image input to open the crop dialog.
 const TINY_PNG = Buffer.from(
 	"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
 	"base64",
 );
-
-async function openAdminPane(page: Page, pane: "Users" | "Campaigns") {
-	await page.goto("/settings");
-	await page.waitForLoadState("networkidle");
-	await page.getByRole("link", { name: "Administration" }).click();
-	await page.getByRole("button", { name: pane, exact: true }).click();
-}
 
 test.describe("Admin Users screen", () => {
 	test.beforeEach(async ({ page }) => {
@@ -23,7 +16,7 @@ test.describe("Admin Users screen", () => {
 	test("lists accounts in a sortable table with a detail panel", async ({
 		page,
 	}) => {
-		await openAdminPane(page, "Users");
+		await openAdministration(page, "users");
 
 		const rows = page.locator('[data-testid="admin-user-row"]');
 		await expect(rows.first()).toBeVisible();
@@ -42,7 +35,7 @@ test.describe("Admin Users screen", () => {
 	});
 
 	test("sorting by a column reorders the rows", async ({ page }) => {
-		await openAdminPane(page, "Users");
+		await openAdministration(page, "users");
 		const rows = page.locator('[data-testid="admin-user-row"]');
 		await expect(rows.first()).toBeVisible();
 
@@ -62,7 +55,7 @@ test.describe("Admin Users screen", () => {
 	test("filtering keeps the selected account in the panel", async ({
 		page,
 	}) => {
-		await openAdminPane(page, "Users");
+		await openAdministration(page, "users");
 		const rows = page.locator('[data-testid="admin-user-row"]');
 		await expect(rows.first()).toBeVisible();
 
@@ -80,7 +73,7 @@ test.describe("Admin Users screen", () => {
 	test("the create dialog states its own rule before enabling Create", async ({
 		page,
 	}) => {
-		await openAdminPane(page, "Users");
+		await openAdministration(page, "users");
 		await page.getByRole("button", { name: "Create User" }).click();
 
 		const create = page.getByRole("button", { name: "Create User" }).last();
@@ -105,7 +98,7 @@ test.describe("Admin Campaigns screen", () => {
 	test("creates a draft, edits one slide and deletes it again", async ({
 		page,
 	}) => {
-		await openAdminPane(page, "Campaigns");
+		await openAdministration(page, "campaigns");
 
 		await page.getByRole("button", { name: "New campaign" }).click();
 		await page.locator("#campaign-dialog-name").fill("E2E smoke campaign");
@@ -161,7 +154,7 @@ test.describe("Admin Campaigns screen", () => {
 	test("the crop dialog keeps Tab inside, cancels on Escape and hands focus back", async ({
 		page,
 	}) => {
-		await openAdminPane(page, "Campaigns");
+		await openAdministration(page, "campaigns");
 		await page.getByRole("button", { name: "New campaign" }).click();
 		await page.locator("#campaign-dialog-name").fill("E2E crop focus");
 		await page.getByRole("button", { name: "Create campaign" }).click();
@@ -208,7 +201,7 @@ test.describe("Admin Campaigns screen", () => {
 	test("seeds the first-run campaign from the campaign menu", async ({
 		page,
 	}) => {
-		await openAdminPane(page, "Campaigns");
+		await openAdministration(page, "campaigns");
 
 		// Seeding needs an open campaign to reach the menu, so create one first.
 		await page.getByRole("button", { name: "New campaign" }).click();
@@ -235,7 +228,7 @@ test.describe("Admin Campaigns screen", () => {
 	test("seeds the three shipped tour drafts from the campaign menu, and no Slides one", async ({
 		page,
 	}) => {
-		await openAdminPane(page, "Campaigns");
+		await openAdministration(page, "campaigns");
 
 		// Like the first-run seed: the menu belongs to an open campaign.
 		await page.getByRole("button", { name: "New campaign" }).click();
@@ -310,7 +303,7 @@ test.describe("Admin Campaigns screen", () => {
 		try {
 			const typoId = await tourDraft("E2E typo tour", "2.1.0");
 			await tourDraft("E2E good tour", "canvas");
-			await openAdminPane(page, "Campaigns");
+			await openAdministration(page, "campaigns");
 
 			// The tour that names no kind: the pane says what it is, the checklist
 			// says what is wrong, and Publish is not clickable.
@@ -367,7 +360,7 @@ test.describe("Admin Campaigns screen", () => {
 	test("stacks the slide rail into a filmstrip of equal frames", async ({
 		page,
 	}) => {
-		await openAdminPane(page, "Campaigns");
+		await openAdministration(page, "campaigns");
 
 		await page.getByRole("button", { name: "New campaign" }).click();
 		await page.locator("#campaign-dialog-name").fill("E2E filmstrip");

@@ -15,6 +15,7 @@ import {
 	buildAiSdkUiStreamBody,
 	createEmptyConversation,
 	login,
+	openAdministration,
 	waitForAssistantResponse,
 	waitForMotionToSettle,
 } from "./helpers";
@@ -346,13 +347,6 @@ test.describe("Feature notes: the landing strip", () => {
 		const expand = page.getByRole("button", { name: "Expand sidebar" });
 		if (await expand.isVisible().catch(() => false)) await expand.click();
 		await page.getByRole("button", { name: /^App version/ }).click();
-	}
-
-	async function openAdminPane(page: Page, pane: "Campaigns") {
-		await page.goto("/settings");
-		await page.waitForLoadState("networkidle");
-		await page.getByRole("link", { name: "Administration" }).click();
-		await page.getByRole("button", { name: pane, exact: true }).click();
 	}
 
 	/** Finds the campaign the admin created by name and takes it back out of service. */
@@ -884,7 +878,7 @@ test.describe("Feature notes: the landing strip", () => {
 
 		try {
 			await login(page);
-			await openAdminPane(page, "Campaigns");
+			await openAdministration(page, "campaigns");
 			await page.getByRole("button", { name: "New campaign" }).click();
 			await page.locator("#campaign-dialog-name").fill(label);
 

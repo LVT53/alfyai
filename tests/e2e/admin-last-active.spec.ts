@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { login } from "./helpers";
+import { login, openAdministration } from "./helpers";
 
 test.describe("Admin last active tracking", () => {
 	test.beforeEach(async ({ page }) => {
@@ -10,10 +10,7 @@ test.describe("Admin last active tracking", () => {
 	test("admin users table shows a last active value for every row", async ({
 		page,
 	}) => {
-		await page.goto("/settings");
-		await page.waitForLoadState("networkidle");
-		await page.getByRole("link", { name: "Administration" }).click();
-		await page.getByRole("button", { name: "Users" }).click();
+		await openAdministration(page, "users");
 
 		// The rail became a real table, so "last active" is a sortable column
 		// rather than a sentence repeated inside every row.
@@ -36,10 +33,7 @@ test.describe("Admin last active tracking", () => {
 	});
 
 	test("admin user detail shows last active timestamp", async ({ page }) => {
-		await page.goto("/settings");
-		await page.waitForLoadState("networkidle");
-		await page.getByRole("link", { name: "Administration" }).click();
-		await page.getByRole("button", { name: "Users" }).click();
+		await openAdministration(page, "users");
 
 		const userRows = page.locator('[data-testid="admin-user-row"]');
 		await expect(userRows.first()).toBeVisible();

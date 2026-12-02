@@ -20,7 +20,9 @@ Routes are thin adapters. Page routes render UI; API routes expose endpoints. Du
     _components/       # Page-local UI components
     _helpers.ts        # Page-only helpers
   settings/
-    +page.svelte       # Settings/admin UI
+    +page.svelte       # User settings
+  admin/
+    +page.svelte       # Administration
 
 api/                   # API endpoints
   auth/                # Login, logout

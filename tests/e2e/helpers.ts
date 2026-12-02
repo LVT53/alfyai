@@ -54,6 +54,41 @@ export async function waitForHydration(page: Page) {
 	});
 }
 
+export async function openAdministration(
+	page: Page,
+	section = "general",
+	labels = { settings: "Settings sections", administration: "Administration" },
+) {
+	await page.goto("/settings");
+	await waitForHydration(page);
+	const index = page.getByRole("navigation", { name: labels.settings });
+	const trigger = index.getByRole("button");
+	const link = index.getByRole("link", { name: labels.administration });
+	await expect(trigger.or(link)).toBeVisible();
+	if (await trigger.isVisible()) {
+		await trigger.click();
+		await page
+			.getByRole("dialog")
+			.getByRole("link", { name: labels.administration })
+			.click();
+	} else {
+		await link.click();
+	}
+	await expect(page.getByTestId("admin-scroller")).toBeVisible();
+	if (section !== "general") await selectAdministrationSection(page, section);
+}
+
+export async function selectAdministrationSection(page: Page, section: string) {
+	const id = section === "aiTasks" ? "ai-tasks" : section;
+	const scroller = page.getByTestId("admin-scroller");
+	const trigger = scroller.locator("nav[data-mode=switch]").getByRole("button");
+	const link = page.getByTestId(`admin-section-${id}`);
+	await expect(trigger.or(link)).toBeVisible();
+	if (await trigger.isVisible()) await trigger.click();
+	await link.click();
+	await expect(page).toHaveURL(new RegExp(`/admin(?:\\?[^#]*)?#${id}$`));
+}
+
 export async function logout(page: Page) {
 	const account = page.getByRole("button", { name: "Account menu" });
 	if (await account.isVisible()) {

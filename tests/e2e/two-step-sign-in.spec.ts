@@ -5,7 +5,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { db } from "../../src/lib/server/db";
 import { users } from "../../src/lib/server/db/schema";
-import { login, loginThroughForm, logout } from "./helpers";
+import { login, loginThroughForm, logout, openAdministration } from "./helpers";
 
 /**
  * Two-step sign-in end to end: turning it on through all three steps, signing
@@ -168,13 +168,6 @@ async function turnOn(page: Page) {
 	);
 }
 
-async function openAdministrationUsers(page: Page) {
-	await openSettings(page);
-	await page.getByRole("link", { name: "Administration" }).click();
-	await page.getByRole("button", { name: "Users" }).click();
-	await expect(page.getByRole("button", { name: "Create User" })).toBeVisible();
-}
-
 test.beforeAll(async ({ browser }) => {
 	const context = await browser.newContext();
 	const page = await context.newPage();
@@ -292,7 +285,7 @@ test("an admin resets the account's two-step sign-in", async ({ page }) => {
 	await logout(page);
 
 	await login(page, ADMIN_EMAIL, ADMIN_PASSWORD);
-	await openAdministrationUsers(page);
+	await openAdministration(page, "users");
 
 	await expect(page.getByRole("cell", { name: state.email })).toBeVisible();
 	const row = page

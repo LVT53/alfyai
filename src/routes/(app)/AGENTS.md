@@ -49,9 +49,10 @@ Do not:
 - [`src/routes/(app)/guide/+page.svelte`](guide/+page.svelte)
   - The Feature Guide: an adapter that draws the frame and the serif title around `GuidePage`. It scrolls in an element of its own, so it exports a `snapshot` of that scroller's `scrollTop` (SvelteKit puts back only the window's scroll on Back). Rules: `src/lib/components/guide/AGENTS.md`.
 - [`src/routes/(app)/settings/+page.svelte`](settings/+page.svelte)
-  - User settings and admin/runtime config UI surface.
+  - User settings.
   - The Profile tab is grouped into Account, Preferences, Assistant, Data & privacy, and Your Activity sections (ADR 0043). Skills is a summary card that opens a dedicated full-screen manager. Personal analytics merged into Profile as "Your Activity"; the standalone Analytics tab is removed for normal users.
-  - The Administration tab (admin only) is split into `System`, `Users`, and `Campaigns` panes, and also hosts system-level analytics (overview, per-user, excluded users) for admins.
+- [`src/routes/(app)/admin/+page.svelte`](admin/+page.svelte)
+  - Admin-only runtime configuration, Users, Campaigns, and system analytics. Its loader owns the admin configuration payload. The section index selects panes by hash.
   - Route-local `_components/`, `*_helpers.ts`, or `*.svelte.ts` files next to the page are acceptable when splitting page-only UI/controller logic without creating a new shared boundary.
 
 

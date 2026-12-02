@@ -86,7 +86,8 @@ ui/
 ### Settings (`src/routes/(app)/settings/+page.svelte`)
 - `ui/ProfilePictureEditor.svelte` — avatar management
 - `ui/ConfirmDialog.svelte` — account deletion
-- Route-local `_components/` — `SettingsProfileTab`, `SettingsAdministrationTab`, `SettingsAdminSystemPane`, `SettingsAdminUsersPane`, `SettingsPersonalAnalytics` (Profile "Your Activity"), `SettingsSystemAnalytics` (admin sub-pane), and account/user modals
+- Route-local `_components/` — `SettingsProfileTab`, `SettingsPersonalAnalytics` (Your activity), and account modals
+- Administration (`src/routes/(app)/admin/+page.svelte`) uses the shared `ui/SectionIndex.svelte` in switch mode
 
 ### Guide (`src/routes/(app)/guide/+page.svelte`)
 - `guide/GuidePage.svelte` — the subtitle, the section chips, the six bands and the shortcuts box; the route draws only the frame and the serif title
