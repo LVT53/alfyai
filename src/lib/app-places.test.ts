@@ -34,6 +34,7 @@ describe("app places", () => {
 		const expected = new Set([
 			"composer.thinking",
 			"composer.attach",
+			"composer.room",
 			"composer.model",
 			"composer.library",
 			"composer.atlas",
