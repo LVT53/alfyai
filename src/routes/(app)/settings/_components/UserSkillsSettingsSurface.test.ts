@@ -6,13 +6,13 @@ import {
 	waitFor,
 	within,
 } from "@testing-library/svelte";
+import { get } from "svelte/store";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
 	SystemSkillSummary,
 	UserSkill,
 	UserSkillVariant,
 } from "$lib/client/api/skills";
-import { get } from "svelte/store";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { confirmation, settleConfirmation } from "$lib/client/confirm-dialog";
 import { clearToasts, toasts } from "$lib/stores/toast";
 import UserSkillsSettingsSurface from "./UserSkillsSettingsSurface.svelte";
