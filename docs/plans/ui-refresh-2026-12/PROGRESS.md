@@ -7,8 +7,8 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | K1. Tokens, layers and Soft buttons | done | fc41ee41d through e8f2da6c2; merged at 24c96603a | Post-merge gate passed in 4m24s: 11,373 unit tests passed, 5 skipped; 170 browser tests passed; typecheck 0/0, build clean, Fallow unchanged. Logs: /private/tmp/alfyai-ui-refresh-integration-k1/run-EGOjHx | — |
 | K2. Fields | done | 6dbc5f50a; merged at ace915675 | Post-merge passed in 3m15s: 7,133 unit tests passed, 1 skipped; 132 browser tests passed; typecheck 0/0, build clean, Fallow unchanged. Logs: /private/tmp/alfyai-ui-refresh-integration-k2/run-TwUiRB | — |
 | K3. Segmented control, switch, chips, count badge, tooltip | done | aff7e7421; merged at d6b9c8d55 | Post-merge passed in 7m40s: 30,998 unit tests passed, 10 skipped; 145 browser tests passed; typecheck 0/0, clean build and Fallow. Logs: /private/tmp/alfyai-ui-refresh-integration-k3/run-aKPDeD | — |
-| K4. Menus, popovers, trays, sheets | verifying | 5754a1a8d through d18189fb9; merged at 174aadf88 | Branch gate passed 31,000 unit tests (10 skipped), 132 browser tests. Integration gate running at /private/tmp/alfyai-ui-refresh-integration-k4 | — |
-| K5. Dialogs, sheets, confirms | todo | — | Pending | — |
+| K4. Menus, popovers, trays, sheets | done | 5754a1a8d through d18189fb9; merged at 174aadf88 | Post-merge passed in 6m45s: 31,000 unit tests passed, 10 skipped; 134 browser tests passed (including streaming and dialog focus), typecheck 0/0, clean build and Fallow. Logs: /private/tmp/alfyai-ui-refresh-integration-k4/run-vBRYNm | — |
+| K5. Dialogs, sheets, confirms | building | — | Pending | — |
 | K6. Toasts | todo | — | Pending | — |
 | K7. Lists, tables, tiles, toolbars, tab strip, inline edit; empty, loading, error states | todo | — | Pending | — |
 | K8. Section index | todo | — | Pending | — |
