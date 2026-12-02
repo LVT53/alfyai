@@ -5134,7 +5134,7 @@ async function emitDraftChange(
 			onCancel={closeSkillsPicker}
 			onManage={() => {
 				skillsPickerOpen = false;
-				goto('/settings?section=skills');
+				goto('/settings/skills');
 			}}
 		/>
 	{/if}

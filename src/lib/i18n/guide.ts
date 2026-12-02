@@ -127,7 +127,7 @@ const guideDict = {
 			"How Alfy sounds, and which model answers by default.",
 		"guide.entry.skills.name": "Skills",
 		"guide.entry.skills.line":
-			"Use ready-made helpers like Study Coach or create your own. Undo brings back a skill you just deleted.",
+			"Open Settings › Assistant › Skills to create and manage your skills or make your own version of a built-in helper. If you delete a skill, Undo brings it back for eight seconds.",
 		"guide.entry.picturesAndVideos.name": "Pictures and videos",
 		"guide.entry.picturesAndVideos.line":
 			"Alfy makes them only when you ask, and you can switch them off.",
@@ -317,7 +317,7 @@ const guideDict = {
 			"Hogyan beszél Alfy, és melyik modell válaszol alapból.",
 		"guide.entry.skills.name": "Készségek",
 		"guide.entry.skills.line":
-			"Használd a beépített segítőket, például a Tanulási coachot, vagy készíts sajátot. Törlés után a Visszavonás visszahozza a készséget.",
+			"A Beállítások › Asszisztens › Készségek oldalon kezelheted a készségeidet, vagy saját változatot készíthetsz a beépített segítőkből. A törlést nyolc másodpercig vonhatod vissza.",
 		"guide.entry.picturesAndVideos.name": "Képek és videók",
 		"guide.entry.picturesAndVideos.line":
 			"Alfy csak kérésre készít ilyet, és ki is kapcsolhatod.",

@@ -1,8 +1,19 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
+import {
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+	within,
+} from "@testing-library/svelte";
+import type {
+	SystemSkillSummary,
+	UserSkill,
+	UserSkillVariant,
+} from "$lib/client/api/skills";
 import { get } from "svelte/store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { settleConfirmation } from "$lib/client/confirm-dialog";
+import { confirmation, settleConfirmation } from "$lib/client/confirm-dialog";
 import { clearToasts, toasts } from "$lib/stores/toast";
 import UserSkillsSettingsSurface from "./UserSkillsSettingsSurface.svelte";
 
@@ -22,35 +33,13 @@ import {
 	createUserSkill,
 	createUserSkillVariant,
 	deleteUserSkill,
-	deleteUserSkillVariant,
 	fetchSystemSkillSummaries,
 	fetchUserSkills,
 	fetchUserSkillVariants,
 	updateUserSkill,
-	updateUserSkillVariant,
 } from "$lib/client/api/skills";
 
-const mockCreateUserSkill = createUserSkill as ReturnType<typeof vi.fn>;
-const mockCreateUserSkillVariant = createUserSkillVariant as ReturnType<
-	typeof vi.fn
->;
-const mockDeleteUserSkill = deleteUserSkill as ReturnType<typeof vi.fn>;
-const mockDeleteUserSkillVariant = deleteUserSkillVariant as ReturnType<
-	typeof vi.fn
->;
-const mockFetchSystemSkillSummaries = fetchSystemSkillSummaries as ReturnType<
-	typeof vi.fn
->;
-const mockFetchUserSkills = fetchUserSkills as ReturnType<typeof vi.fn>;
-const mockFetchUserSkillVariants = fetchUserSkillVariants as ReturnType<
-	typeof vi.fn
->;
-const mockUpdateUserSkill = updateUserSkill as ReturnType<typeof vi.fn>;
-const mockUpdateUserSkillVariant = updateUserSkillVariant as ReturnType<
-	typeof vi.fn
->;
-
-const existingSkill = {
+const existingSkill: UserSkill = {
 	id: "skill-1",
 	ownership: "user",
 	displayName: "Meeting critic",
@@ -68,336 +57,245 @@ const existingSkill = {
 	updatedAt: 1,
 };
 
+const helper: SystemSkillSummary = {
+	...existingSkill,
+	id: "system:research",
+	ownership: "system",
+	skillKind: "skill_pack",
+	displayName: "Research Helper",
+	description: "Helps with research.",
+	published: true,
+};
+const variant: UserSkillVariant = {
+	...existingSkill,
+	id: "variant-1",
+	skillKind: "skill_variant",
+	baseSkillId: helper.id,
+	baseSkillVersion: helper.version,
+	baseSkillDisplayName: helper.displayName,
+	displayName: "My Research Helper",
+};
+
+async function chooseOption(name: string, action: string) {
+	await fireEvent.click(
+		await screen.findByRole("button", { name: `Options for ${name}` }),
+	);
+	await fireEvent.click(await screen.findByRole("menuitem", { name: action }));
+}
+
 describe("UserSkillsSettingsSurface", () => {
 	beforeEach(() => {
-		vi.clearAllMocks();
-		mockFetchUserSkillVariants.mockResolvedValue([]);
-		mockFetchSystemSkillSummaries.mockResolvedValue([]);
+		vi.resetAllMocks();
+		vi.mocked(fetchUserSkills).mockResolvedValue([]);
+		vi.mocked(fetchUserSkillVariants).mockResolvedValue([]);
+		vi.mocked(fetchSystemSkillSummaries).mockResolvedValue([]);
 	});
 
 	afterEach(() => {
 		settleConfirmation(false);
 		window.dispatchEvent(new Event("pagehide"));
 		clearToasts();
+		vi.useRealTimers();
 	});
 
-	it("shows loading and empty states, then validates required fields", async () => {
-		mockFetchUserSkills.mockResolvedValue([]);
-
-		render(UserSkillsSettingsSurface, { skillsEnabled: true });
-
+	it("shows the list first and opens New skill in a dialog", async () => {
+		render(UserSkillsSettingsSurface);
 		expect(screen.getByText("Loading skills...")).toBeInTheDocument();
-		await waitFor(() =>
-			expect(screen.getByText("No private skills yet.")).toBeInTheDocument(),
+		expect(await screen.findByText("No skills yet")).toBeInTheDocument();
+		expect(screen.queryByRole("dialog")).toBeNull();
+
+		await fireEvent.click(screen.getByRole("button", { name: "New skill" }));
+		const dialog = within(screen.getByRole("dialog", { name: "New skill" }));
+		await fireEvent.click(dialog.getByRole("button", { name: "Save skill" }));
+		expect(dialog.getByRole("alert")).toHaveTextContent(
+			"Display name is required.",
 		);
+		expect(createUserSkill).not.toHaveBeenCalled();
 
-		await fireEvent.click(screen.getByRole("button", { name: "Save skill" }));
-
-		expect(screen.getByText("Display name is required.")).toBeInTheDocument();
-		expect(mockCreateUserSkill).not.toHaveBeenCalled();
+		await fireEvent.click(dialog.getByRole("button", { name: "More options" }));
+		expect(dialog.getByLabelText("Before acting")).toBeVisible();
+		expect(dialog.getByLabelText("What it can read")).toBeVisible();
 	});
 
-	it("opens the skill the address names, the one a chat draft was saved as", async () => {
-		mockFetchUserSkills.mockResolvedValue([existingSkill]);
-		window.history.replaceState(
-			{},
-			"",
-			"/settings?section=skills&skill=skill-1",
+	it("opens the personal skill named by the deep link", async () => {
+		vi.mocked(fetchUserSkills).mockResolvedValue([existingSkill]);
+		render(UserSkillsSettingsSurface, { skillId: existingSkill.id });
+		const dialog = within(
+			await screen.findByRole("dialog", { name: "Edit skill" }),
 		);
-		try {
-			render(UserSkillsSettingsSurface);
-
-			await waitFor(() =>
-				expect(screen.getByLabelText("Display name")).toHaveValue(
-					"Meeting critic",
-				),
-			);
-			expect(screen.getByLabelText("Instructions")).toHaveValue(
-				"Review notes.",
-			);
-		} finally {
-			window.history.replaceState({}, "", "/");
-		}
+		expect(dialog.getByLabelText("Display name")).toHaveValue("Meeting critic");
+		expect(dialog.getByLabelText("Instructions")).toHaveValue("Review notes.");
 	});
 
-	it("starts on a blank skill when the named skill is not one of the person's", async () => {
-		mockFetchUserSkills.mockResolvedValue([existingSkill]);
-		window.history.replaceState(
-			{},
-			"",
-			"/settings?section=skills&skill=someone-else",
-		);
-		try {
-			render(UserSkillsSettingsSurface);
-
-			await waitFor(() =>
-				expect(screen.getByText("Meeting critic")).toBeInTheDocument(),
-			);
-			expect(screen.getByLabelText("Display name")).toHaveValue("");
-		} finally {
-			window.history.replaceState({}, "", "/");
-		}
+	it("keeps the editor closed when the address names a missing skill", async () => {
+		vi.mocked(fetchUserSkills).mockResolvedValue([existingSkill]);
+		render(UserSkillsSettingsSurface, { skillId: "someone-else" });
+		expect(
+			await screen.findByRole("button", { name: "Edit Meeting critic" }),
+		).toBeVisible();
+		expect(screen.queryByRole("dialog")).toBeNull();
 	});
 
-	it("hides skill creation controls when skills are disabled", () => {
+	it("does not fetch or offer creation when skills are off", () => {
 		render(UserSkillsSettingsSurface, { skillsEnabled: false });
-
 		expect(
 			screen.getByText("Skills are disabled by your workspace administrator."),
-		).toBeInTheDocument();
+		).toBeVisible();
 		expect(screen.queryByRole("button", { name: "New skill" })).toBeNull();
-		expect(screen.queryByRole("button", { name: "New variant" })).toBeNull();
-		expect(screen.queryByRole("button", { name: "Save skill" })).toBeNull();
-		expect(mockFetchUserSkills).not.toHaveBeenCalled();
-		expect(mockFetchUserSkillVariants).not.toHaveBeenCalled();
-		expect(mockFetchSystemSkillSummaries).not.toHaveBeenCalled();
+		expect(fetchUserSkills).not.toHaveBeenCalled();
+		expect(fetchUserSkillVariants).not.toHaveBeenCalled();
+		expect(fetchSystemSkillSummaries).not.toHaveBeenCalled();
 	});
 
-	it("switches skill type without discarding unsaved draft fields", async () => {
-		mockFetchUserSkills.mockResolvedValue([]);
-		mockFetchSystemSkillSummaries.mockResolvedValue([
-			{
-				id: "system:research",
-				ownership: "system",
-				skillKind: "skill_pack",
-				displayName: "Research Pack",
-				description: "Grounds answers.",
-				activationExamples: [],
-				enabled: true,
-				published: true,
-				durationPolicy: "session",
-				questionPolicy: "ask_when_needed",
-				notesPolicy: "create_private_notes",
-				sourceScope: "selected_sources_only",
-				creationSource: "system_seed",
-				version: 1,
-				createdAt: 1,
-				updatedAt: 1,
-			},
-		]);
-
-		render(UserSkillsSettingsSurface, { skillsEnabled: true });
-		await waitFor(() =>
-			expect(screen.getByText("No private skills yet.")).toBeInTheDocument(),
+	it("shows a plain load error and retries the list", async () => {
+		vi.mocked(fetchUserSkills).mockRejectedValueOnce(
+			new Error("SERVER_ERROR_42"),
 		);
-
-		await fireEvent.input(screen.getByLabelText("Display name"), {
-			target: { value: "Quarterly ratio helper" },
-		});
-		await fireEvent.input(screen.getByLabelText("Instructions"), {
-			target: { value: "Use the current worksheet layout." },
-		});
-		await fireEvent.input(screen.getByLabelText("Activation examples"), {
-			target: { value: "update daily ratios" },
-		});
-
-		const userSkillButton = screen.getByRole("button", { name: "User Skill" });
-		const variantButton = screen.getByRole("button", { name: "Skill Variant" });
-		expect(userSkillButton).toHaveAttribute("aria-pressed", "true");
-		expect(variantButton).toHaveAttribute("aria-pressed", "false");
-
-		await fireEvent.click(variantButton);
-
-		expect(variantButton).toHaveAttribute("aria-pressed", "true");
-		expect(screen.getByLabelText("Display name")).toHaveValue(
-			"Quarterly ratio helper",
+		render(UserSkillsSettingsSurface);
+		expect(await screen.findByRole("alert")).toHaveTextContent(
+			"Couldn’t load your skills.",
 		);
-		expect(screen.getByLabelText("Variant overlay guidance")).toHaveValue(
-			"Use the current worksheet layout.",
-		);
-		expect(screen.getByLabelText("Activation examples")).toHaveValue(
-			"update daily ratios",
-		);
+		expect(screen.queryByText("SERVER_ERROR_42")).toBeNull();
 
-		await fireEvent.click(userSkillButton);
-
-		expect(userSkillButton).toHaveAttribute("aria-pressed", "true");
-		expect(screen.getByLabelText("Display name")).toHaveValue(
-			"Quarterly ratio helper",
-		);
-		expect(screen.getByLabelText("Instructions")).toHaveValue(
-			"Use the current worksheet layout.",
-		);
-		expect(screen.getByLabelText("Activation examples")).toHaveValue(
-			"update daily ratios",
-		);
+		await fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+		expect(await screen.findByText("No skills yet")).toBeVisible();
 	});
 
-	it("warns on duplicate names but still creates, updates, disables, and deletes", async () => {
-		mockFetchUserSkills.mockResolvedValue([existingSkill]);
-		mockCreateUserSkill.mockResolvedValue({
-			...existingSkill,
-			id: "skill-2",
-			displayName: "Meeting critic",
-		});
-		mockUpdateUserSkill.mockResolvedValue({
-			...existingSkill,
-			enabled: false,
-			version: 2,
-		});
-		mockDeleteUserSkill.mockResolvedValue(undefined);
-
-		render(UserSkillsSettingsSurface, { skillsEnabled: true });
-		await waitFor(() =>
-			expect(screen.getByText("Meeting critic")).toBeInTheDocument(),
-		);
-
-		await fireEvent.input(screen.getByLabelText("Display name"), {
+	it("keeps the draft and retries a failed save", async () => {
+		vi.mocked(createUserSkill)
+			.mockRejectedValueOnce(new Error("SERVER_ERROR_42"))
+			.mockResolvedValueOnce(existingSkill);
+		render(UserSkillsSettingsSurface);
+		await screen.findByText("No skills yet");
+		await fireEvent.click(screen.getByRole("button", { name: "New skill" }));
+		const dialog = within(screen.getByRole("dialog", { name: "New skill" }));
+		await fireEvent.input(dialog.getByLabelText("Display name"), {
 			target: { value: "Meeting critic" },
 		});
-		await fireEvent.input(screen.getByLabelText("Instructions"), {
-			target: { value: "Review notes with stricter criteria." },
+		await fireEvent.input(dialog.getByLabelText("Instructions"), {
+			target: { value: "Review notes." },
 		});
+		await fireEvent.click(dialog.getByRole("button", { name: "Save skill" }));
+		expect(await dialog.findByRole("alert")).toHaveTextContent(
+			"Couldn’t save this skill.",
+		);
+		expect(screen.queryByText("SERVER_ERROR_42")).toBeNull();
+		expect(dialog.getByLabelText("Instructions")).toHaveValue("Review notes.");
 
-		expect(
-			screen.getByText("A skill with this display name already exists."),
-		).toBeInTheDocument();
-
-		await fireEvent.click(screen.getByRole("button", { name: "Save skill" }));
-		expect(mockCreateUserSkill).toHaveBeenCalledWith(
+		await fireEvent.click(dialog.getByRole("button", { name: "Try again" }));
+		expect(createUserSkill).toHaveBeenLastCalledWith(
 			expect.objectContaining({
 				displayName: "Meeting critic",
-				instructions: "Review notes with stricter criteria.",
+				instructions: "Review notes.",
 			}),
 		);
-
-		await fireEvent.click(
-			screen.getAllByRole("button", { name: "Edit Meeting critic" })[0],
-		);
-		await fireEvent.click(
-			screen.getAllByRole("button", { name: "Disable Meeting critic" })[0],
-		);
-		await fireEvent.click(
-			screen.getAllByRole("button", { name: "Delete Meeting critic" })[0],
-		);
-
-		expect(mockUpdateUserSkill).toHaveBeenCalledWith("skill-2", {
-			enabled: false,
-		});
-		settleConfirmation(true);
-		await waitFor(() =>
-			expect(get(toasts).at(-1)?.message).toBe("Skill deleted."),
-		);
-		expect(mockDeleteUserSkill).not.toHaveBeenCalled();
-		get(toasts).at(-1)?.onAction?.();
-		await waitFor(() =>
-			expect(
-				screen.getAllByRole("button", { name: "Delete Meeting critic" }),
-			).toHaveLength(2),
-		);
-		expect(mockDeleteUserSkill).not.toHaveBeenCalled();
+		expect(
+			await screen.findByRole("button", { name: "Edit Meeting critic" }),
+		).toBeVisible();
 	});
 
-	it("creates, edits, disables, and deletes a Skill Variant from an available pack", async () => {
-		mockFetchUserSkills.mockResolvedValue([]);
-		mockFetchUserSkillVariants.mockResolvedValue([]);
-		mockFetchSystemSkillSummaries.mockResolvedValue([
-			{
-				id: "system:research",
-				ownership: "system",
-				skillKind: "skill_pack",
-				displayName: "Research Pack",
-				description: "Grounds answers.",
-				activationExamples: [],
-				enabled: true,
-				published: true,
-				durationPolicy: "session",
-				questionPolicy: "ask_when_needed",
-				notesPolicy: "create_private_notes",
-				sourceScope: "selected_sources_only",
-				creationSource: "system_seed",
-				version: 1,
-				createdAt: 1,
-				updatedAt: 1,
-			},
-		]);
-		const savedVariant = {
-			id: "variant-1",
-			ownership: "user",
-			skillKind: "skill_variant",
-			baseSkillId: "system:research",
-			baseSkillVersion: 1,
-			baseSkillDisplayName: "Research Pack",
-			baseSkillAvailable: true,
-			baseSkillAvailabilityReason: "available",
-			displayName: "Research Pack, terse",
-			description: "Board style.",
-			instructions: "Use terse bullets.",
-			activationExamples: [],
-			enabled: true,
-			durationPolicy: "next_message",
-			questionPolicy: "none",
-			notesPolicy: "none",
-			sourceScope: "current_conversation",
-			creationSource: "user_created",
-			version: 1,
-			createdAt: 1,
-			updatedAt: 1,
-		};
-		mockCreateUserSkillVariant.mockResolvedValue(savedVariant);
-		mockUpdateUserSkillVariant.mockResolvedValue({
-			...savedVariant,
-			enabled: false,
-			version: 2,
-		});
-		mockDeleteUserSkillVariant.mockResolvedValue(undefined);
-
-		render(UserSkillsSettingsSurface, { skillsEnabled: true });
-		await waitFor(() =>
-			expect(screen.getByText("No private skills yet.")).toBeInTheDocument(),
+	it("makes a personal version without offering a helper switch", async () => {
+		vi.mocked(fetchSystemSkillSummaries).mockResolvedValue([helper]);
+		vi.mocked(createUserSkillVariant).mockResolvedValue(variant);
+		render(UserSkillsSettingsSurface);
+		const builtIn = within(
+			await screen.findByRole("region", { name: "Built-in helpers" }),
 		);
-
-		await fireEvent.click(screen.getByRole("button", { name: "New variant" }));
-		await fireEvent.change(screen.getByLabelText("Skill Pack"), {
-			target: { value: "system:research" },
-		});
-		await fireEvent.input(screen.getByLabelText("Display name"), {
-			target: { value: "Research Pack, terse" },
-		});
-		await fireEvent.input(screen.getByLabelText("Variant overlay guidance"), {
-			target: { value: "Use terse bullets." },
-		});
-		expect(
-			screen.getByText(/Policy controls are inherited/),
-		).toBeInTheDocument();
-
-		await fireEvent.click(screen.getByRole("button", { name: "Save skill" }));
-		expect(mockCreateUserSkillVariant).toHaveBeenCalledWith(
-			expect.objectContaining({
-				baseSkillId: "system:research",
-				displayName: "Research Pack, terse",
-				instructions: "Use terse bullets.",
+		expect(builtIn.queryByRole("switch")).toBeNull();
+		await fireEvent.click(
+			builtIn.getByRole("button", {
+				name: "Make my version of Research Helper",
 			}),
 		);
-		expect(mockCreateUserSkill).not.toHaveBeenCalled();
+		const dialog = within(
+			screen.getByRole("dialog", { name: "Make my version" }),
+		);
+		expect(dialog.getByLabelText("Display name")).toHaveValue(
+			"My Research Helper",
+		);
+		await fireEvent.input(dialog.getByLabelText("Additional instructions"), {
+			target: { value: "Keep it brief." },
+		});
+		await fireEvent.click(dialog.getByRole("button", { name: "Save skill" }));
+		expect(createUserSkillVariant).toHaveBeenCalledWith(
+			expect.objectContaining({
+				baseSkillId: helper.id,
+				displayName: "My Research Helper",
+				instructions: "Keep it brief.",
+			}),
+		);
+		expect(createUserSkill).not.toHaveBeenCalled();
+		expect(
+			await screen.findByRole("switch", { name: "My Research Helper" }),
+		).toBeVisible();
+	});
 
-		await waitFor(() =>
-			expect(screen.getByText("Based on Research Pack")).toBeInTheDocument(),
-		);
-		await fireEvent.click(
-			screen.getByRole("button", { name: "Edit Research Pack, terse" }),
-		);
-		expect(screen.getByLabelText("Variant overlay guidance")).toHaveValue(
-			"Use terse bullets.",
-		);
-		await fireEvent.click(
-			screen.getByRole("button", { name: "Disable Research Pack, terse" }),
-		);
-		await fireEvent.click(
-			screen.getByRole("button", { name: "Delete Research Pack, terse" }),
-		);
-
-		expect(mockUpdateUserSkillVariant).toHaveBeenCalledWith("variant-1", {
+	it("toggles a personal skill and duplicates it from the menu", async () => {
+		vi.mocked(fetchUserSkills).mockResolvedValue([existingSkill]);
+		vi.mocked(updateUserSkill).mockResolvedValue({
+			...existingSkill,
 			enabled: false,
 		});
-		settleConfirmation(true);
+		vi.mocked(createUserSkill).mockResolvedValue({
+			...existingSkill,
+			id: "copy",
+			displayName: "Meeting critic (copy)",
+			enabled: false,
+		});
+		render(UserSkillsSettingsSurface);
+
+		const switchButton = await screen.findByRole("switch", {
+			name: "Meeting critic",
+		});
+		await fireEvent.click(switchButton);
+		expect(updateUserSkill).toHaveBeenCalledWith(existingSkill.id, {
+			enabled: false,
+		});
 		await waitFor(() =>
-			expect(screen.queryByText("Based on Research Pack")).toBeNull(),
+			expect(switchButton).toHaveAttribute("aria-checked", "false"),
 		);
-		expect(mockDeleteUserSkillVariant).not.toHaveBeenCalled();
-		window.dispatchEvent(new Event("pagehide"));
-		expect(mockDeleteUserSkillVariant).toHaveBeenCalledWith(
-			"variant-1",
+
+		await chooseOption("Meeting critic", "Duplicate");
+		expect(createUserSkill).toHaveBeenCalledWith(
+			expect.objectContaining({
+				displayName: "Meeting critic (copy)",
+				instructions: "Review notes.",
+				enabled: false,
+			}),
+		);
+		expect(
+			await screen.findByRole("switch", { name: "Meeting critic (copy)" }),
+		).toBeVisible();
+	});
+
+	it("confirms, offers eight seconds to undo, and only then deletes", async () => {
+		vi.mocked(fetchUserSkills).mockResolvedValue([existingSkill]);
+		vi.mocked(deleteUserSkill).mockResolvedValue(undefined);
+		render(UserSkillsSettingsSurface);
+		await chooseOption("Meeting critic", "Delete");
+		expect(get(confirmation)?.title).toBe("Delete Meeting critic?");
+		expect(deleteUserSkill).not.toHaveBeenCalled();
+
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+		settleConfirmation(true);
+		await vi.advanceTimersByTimeAsync(0);
+		const [toast] = get(toasts);
+		expect(toast?.message).toBe("Skill deleted.");
+		expect(toast?.actionLabel).toBe("Undo");
+		await vi.advanceTimersByTimeAsync(7_999);
+		expect(deleteUserSkill).not.toHaveBeenCalled();
+		toast?.onAction?.();
+
+		vi.useRealTimers();
+		await chooseOption("Meeting critic", "Delete");
+		expect(get(confirmation)?.title).toBe("Delete Meeting critic?");
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+		settleConfirmation(true);
+		await vi.advanceTimersByTimeAsync(0);
+		await vi.advanceTimersByTimeAsync(8_000);
+		expect(deleteUserSkill).toHaveBeenCalledOnce();
+		expect(deleteUserSkill).toHaveBeenCalledWith(
+			existingSkill.id,
 			undefined,
 			true,
 		);

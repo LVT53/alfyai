@@ -5,7 +5,7 @@
  * The Memory spot lights the Knowledge list and the settings switch. The other
  * spots follow the model, style, instructions, Pictures and videos, and Skills rows.
  */
-import { Pencil } from "@lucide/svelte";
+import { ChevronRight, Pencil } from "@lucide/svelte";
 import DrawingFrame from "$lib/components/drawings/DrawingFrame.svelte";
 import DrawnBar from "$lib/components/drawings/DrawnBar.svelte";
 import DrawnButton from "$lib/components/drawings/DrawnButton.svelte";
@@ -59,8 +59,8 @@ let { lit = null }: { lit?: string | null } = $props();
 				</DrawnSettingsRow>
 			</DrawnSpot>
 			<DrawnSpot spot="skills" {lit} bleed={4}>
-				<DrawnSettingsRow label="settings_skillsManagerSummaryLabel" stacked divider>
-					<DrawnButton word="profileTab.manageSkills" chevron />
+				<DrawnSettingsRow label="settings_skillsManagerSummaryLabel" divider>
+					<span class="drawn-ic text-text-muted" style:--ic="9"><ChevronRight size="100%" strokeWidth={2} aria-hidden="true" /></span>
 				</DrawnSettingsRow>
 			</DrawnSpot>
 		</DrawnSettingsCard>

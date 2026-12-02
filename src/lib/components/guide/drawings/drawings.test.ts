@@ -159,7 +159,6 @@ describe("the guide's drawings", () => {
 			"profileTab.picturesAndVideos",
 			"profileTab.picturesAndVideosOn",
 			"settings_skillsManagerSummaryLabel",
-			"profileTab.manageSkills",
 		],
 		yourThings: [
 			"memory.title",

@@ -555,7 +555,7 @@ describe("SettingsProfileTab — assistant behaviour", () => {
 		expect(link).toHaveAttribute("href", "/knowledge#memory");
 	});
 
-	it("derives the enabled/disabled counts from the skills data", async () => {
+	it("links to the Skills page and counts active skills", async () => {
 		const skill = (id: string, enabled: boolean) => ({
 			id,
 			ownership: "user",
@@ -581,9 +581,12 @@ describe("SettingsProfileTab — assistant behaviour", () => {
 		renderTab();
 
 		await waitFor(() =>
-			expect(screen.getByText("1 enabled")).toBeInTheDocument(),
+			expect(screen.getByText("Your skills · 1 on")).toBeInTheDocument(),
 		);
-		expect(screen.getByText("1 disabled")).toBeInTheDocument();
+		expect(screen.getByTestId("skills-summary-card")).toHaveAttribute(
+			"href",
+			"/settings/skills",
+		);
 	});
 
 	it("says skills are off and offers no manager when the workspace disabled them", () => {

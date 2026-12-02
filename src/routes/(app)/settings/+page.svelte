@@ -18,7 +18,6 @@ import SectionLayout from "$lib/components/ui/SectionLayout.svelte";
 import SectionIndex from "$lib/components/ui/SectionIndex.svelte";
 import type { SectionIndexItem } from "$lib/components/ui/section-index";
 import { readAloudAvailable } from "$lib/stores/read-aloud";
-import UserSkillsSettingsSurface from "./_components/UserSkillsSettingsSurface.svelte";
 import ProfilePictureEditor from "$lib/components/ui/ProfilePictureEditor.svelte";
 import InstructionsDialog from "$lib/components/instructions/InstructionsDialog.svelte";
 import {
@@ -94,7 +93,7 @@ import { getOAuthErrorReasonKey } from "./oauth-return";
 import type { ModelId, UserModelPreference } from "$lib/model-types";
 import type { ReadAloudVoiceSettings } from "$lib/client/api/read-aloud-voices";
 import type { TwoStepStatus } from "$lib/client/api/settings";
-import type { PageProps } from "./$types";
+import type { PageProps, Snapshot } from "./$types";
 
 // Extended data interface for admin-specific properties
 interface SettingsPageData {
@@ -138,8 +137,7 @@ interface SettingsPageData {
 let {
 	data,
 	surface = "settings",
-}: Pick<PageProps, "data"> & { surface?: "settings" | "admin" | "skills" } =
-	$props();
+}: Pick<PageProps, "data"> & { surface?: "settings" | "admin" } = $props();
 const getData = () => data;
 
 const initialUserSettings = getData().userSettings;
@@ -159,6 +157,18 @@ let twoStepStatus = $state<TwoStepStatus>(
 let activityViewOpen = $state(false);
 let activityScrollTop = 0;
 let scrollRoot = $state<HTMLDivElement>();
+
+// Settings scrolls in its own column. Keep its exact position when the
+// Skills back link traverses the browser's history.
+export const snapshot: Snapshot<number> = {
+	capture: () => scrollRoot?.scrollTop ?? 0,
+	restore: (top) => {
+		if (surface !== "settings") return;
+		requestAnimationFrame(() => {
+			if (scrollRoot) scrollRoot.scrollTop = top;
+		});
+	},
+};
 let columnEl = $state<HTMLDivElement>();
 let items = $derived<SectionIndexItem[]>([
 	{ id: "account", label: $t("settings_sectionAccount"), icon: UserRound },
@@ -1214,12 +1224,6 @@ $effect(() => {
 				excludedUserIds={excludedAnalyticsUserIds}
 				onExcludedUsersChange={handleExcludedUsersChange}
 			/>
-		{:else if surface === "skills"}
-			<a href="/settings#assistant" class="btn-ghost mb-4">{$t("settings_skillsManagerBack")}</a>
-			<h1 class="page-title mb-5">{$t("settings_skillsManagerTitle")}</h1>
-			<div data-testid="skills-fullview">
-				<UserSkillsSettingsSurface skillsEnabled={data.composerCommandRegistryEnabled ?? false} />
-			</div>
 		{:else}
 			<h1 class="page-title mb-5">{$t("settings")}</h1>
 			<div class:activity-open={activityViewOpen}>

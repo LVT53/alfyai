@@ -53,7 +53,7 @@ let examples = $derived(
 let showsContent = $derived(draft.status !== "dismissed");
 let savedSkillHref = $derived(
 	draft.status === "saved" && draft.savedSkillId
-		? `/settings?section=skills&skill=${encodeURIComponent(draft.savedSkillId)}`
+		? `/settings/skills?skill=${encodeURIComponent(draft.savedSkillId)}`
 		: null,
 );
 </script>
