@@ -4,7 +4,7 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 
 **Current working rules (owner, quota-saving mode).** At most two Sol workers. One isolated slice per worktree, small local commits with deletion inventories. Read only the slice and targeted source/rule ranges. Use typecheck, slice unit tests and focused checks of changed behavior; run only affected cases when a known failure needs verification. No more grouped gates. Run the full release gate once at the end, including pinned Fallow, and validate both dictionaries. One English/light visual comparison per surface group at desktop and phone; dark and Hungarian at Z2. Keep the final acceptance and difference list. Nothing ships.
 
-**Current handoff.** 26/54 complete. S10 Admin Analytics and S16 Composer menus are active; S19 awaits an owner ruling. All observed failures from the two former grouped runs were resolved with focused checks. Release-wide verification remains pending.
+**Current handoff.** 27/54 complete. S16 Composer menus and S21 slides/lightbox are active; S19 awaits an owner ruling. All observed failures from the two former grouped runs were resolved with focused checks. Release-wide verification remains pending.
 
 | Slice | State | Commits | Gate | Owner question |
 | --- | --- | --- | --- | --- |
@@ -27,7 +27,7 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | S7. Your activity (and the shared data pieces) | done | d21f467df; merged 9e4bcb4ef | Check 0/0, 288 focused tests passed. Period retention browser test in release gate. | — |
 | S8. Administration: its own page | done | af8ec0f6b, 376c61703; merged d8d8c21a8 | Check 0/0, 73 focused units passed. Fallow baseline restored. | — |
 | S9. Administration: Users and Campaigns | done | a7e2623b4; merged 9711ec052 | Check 0/0, 148 focused units, 13 Chromium cases plus two final checks for Hungarian phone layout and cross-pane Undo. | — |
-| S10. Admin Analytics | building | — | Lane B, port 4600. | — |
+| S10. Admin Analytics | done | bd0a85049; merged 92abfc31b | Check 0/0, 138 focused units + 32-component rerun, three Chromium cases, Fallow baseline. English/light mockup compared desktop/phone. | — |
 | S11. Knowledge Base: the Documents toolbar | done | 3551c456c, 754957f3a, c1bff4d26 | Corrected project facets, bounded Show more, Back and legacy page links. Verified against 425 items, including one-request restore bound on deep links. Full branch gate run-7Lzn8f passed 31,019 unit and 259 browser; ten skipped in each. Reconciliation cc333f909 passed all five affected captures/allowance cases. Integrated 5c29bc29a. S11 coverage passed in run-XjfCX5. | — |
 | S12. Knowledge Base: rows, selection, Table view | done | c84dc98e2; integrated 327e6eaae | 291 focused units, check 0/0. Selection and server-backed sorting verified at 1440/390. Four delete cases fixed and three Documents/Pictures browser regressions passed on the integrated build. | — |
 | S13. Model chip and model guide | done | a2af1b2f5; integrated 0b00f84fc | 601 focused tests and check 0/0. Grouped gate run-XjfCX5: spotlight count and keyboard sequence still expect the pre-S13 guide. Assertions corrected in 3ca70a2b4, integrated 6f05dbd2f. Four focused unit tests passed; corrected keyboard case passed in run-LFqhmW. | — |
@@ -38,7 +38,7 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | S18. File card in chat | done | c19e9984d; merged 36fd9cd6c | Check 0/0; 11 affected suites passed across focused runs. Phone 44px targets covered by release spec. | — |
 | S19. File panel and viewer | parked | a2bfa1387, 7aede1d33; merged 6762d3d13 | Independent viewer work complete: 448 and 344 focused unit passes, 10 report and two PDF browser cases. Isolated script-free HTML uses outside controls; all other applicable surfaces support gestures. Approval review rejected File History under Knowledge Library rules (lines 175, 184). | Owner asked whether generated families may restore an earlier immutable output as a new current copy. |
 | S20. Search palette | done | 56ae63b61; integrated 97ed63fb7 | Merge check 0/0, 305 focused tests. Corrected sheet and six Search browser regressions passed on integrated build; real Upload and Memory clicks verified. | — |
-| S21. Welcome and release slides, and the picture lightbox | todo | — | Pending | — |
+| S21. Welcome and release slides, and the picture lightbox | building | — | Lane E, port 4900. | — |
 | S22. Home | todo | — | Pending. Lane D after S2, S3, S15 and S16. Reference: [Home mockup](../../design/ui-refresh-2026-12/mockups/home/index.html) | — |
 | D1. Ask Alfy through the composer | todo | — | Pending | — |
 | D2. Notes | todo | — | Pending | — |
@@ -168,3 +168,5 @@ S8 removed SettingsAdministrationTab, SystemNav, SettingsPageData and the old Se
 S9 removed UsersTable, table sorting and page-size controls and helper/keys, inline token hero, selection placeholder, replaced campaign OverflowMenu and retired custom button, locale toggle and status-pill styling. The person sheet uses fixed 25-person pages; remove offers eight seconds to undo across admin panes. S19 partial cleanup removed the Active document eyebrow, source/status labels, custom Atlas dropdown/outside-click handler, PDF-only gesture handlers, character zoom controls, and their dead strings/tests. Files visuals: /private/tmp/alfyai-s19-visual/files-comparison-{1440,390}.jpg.
 
 S15 removed ModelSelector.svelte, Direction B face/count/send styles, queue strip styles, Thinking toolbar tooltip/keys, and attachment rail disclosure/fade/expansion keys. Replaced old UI assertions and capture step with toolbar, keyboard and narrow-layout checks. Home-specific controls remain for S22.
+
+S10 removed AnalyticsCard, AnalyticsChart, Chart.js admin palette and motion adapter, PageSwitcher and their obsolete exports/tests, inline latency bars, duplicate retired-model cells, nested picture-budget CSS and superseded translations. Chart.js still serves chat charts. Admin Analytics keeps full chart labels accessible on focus/hover and uses live data in the existing shell.
