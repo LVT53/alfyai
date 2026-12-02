@@ -30,14 +30,14 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | S10. Admin Analytics | todo | — | Pending | — |
 | S11. Knowledge Base: the Documents toolbar | verifying | 3551c456c, 754957f3a, c1bff4d26 | Corrected project facets, bounded Show more, Back and legacy page links. Verified against 425 items, including one-request restore bound on deep links. Full branch gate run-7Lzn8f passed 31,019 unit and 259 browser; ten skipped in each. Reconciliation cc333f909 passed all five affected captures/allowance cases. Integrated 5c29bc29a; group gate pending. | — |
 | S12. Knowledge Base: rows, selection, Table view | todo | — | Pending | — |
-| S13. Model chip and model guide | verifying | a2af1b2f5; integrated 0b00f84fc | 601 focused tests and check 0/0. Combined gate, base d34eca324 on port 4500. | — |
+| S13. Model chip and model guide | verifying | a2af1b2f5; integrated 0b00f84fc | 601 focused tests and check 0/0. Grouped gate run-XjfCX5: spotlight count and keyboard sequence still expect the pre-S13 guide. Focused corrections pending. | — |
 | S14. Room used: the Meter card | todo | — | Pending | — |
 | S15. Composer: field, chip row, Send and Stop | todo | — | Pending | — |
 | S16. Composer menus, trays and follow-ups | todo | — | Pending | — |
 | S17. Chat errors in the thread, and the drop area | todo | — | Pending | — |
 | S18. File card in chat | todo | — | Pending | — |
 | S19. File panel and viewer | todo | — | Pending | — |
-| S20. Search palette | todo | — | Pending | — |
+| S20. Search palette | building | — | Lane E, independent of the four-slice batch. | — |
 | S21. Welcome and release slides, and the picture lightbox | todo | — | Pending | — |
 | S22. Home | todo | — | Pending. Lane D after S2, S3, S15 and S16. Reference: [Home mockup](../../design/ui-refresh-2026-12/mockups/home/index.html) | — |
 | D1. Ask Alfy through the composer | todo | — | Pending | — |
@@ -148,3 +148,5 @@ S4 cleanup removed the Settings PageSwitcher use, tab state and highlight effect
 S2 removed the mobile user trigger and wordmark, header menu and its scoped styles, duplicated account actions, orphan popup-menu.ts and its unit test, and seven header keys in each language. Retired-name search clean; branch Fallow unchanged. The phone mask in an existing chat opens a fresh incognito chat and preserves the previous draft and privacy.
 
 S13 removed the separate help trigger, duplicate picker/fetch and fallback, flyout and phone confirmation/footer, manual scrim, portal and keyboard handling, old badges/tooltips/labels, submenu-only props and styles, obsolete bilingual picker keys including speedExact/costExact, and tests for those controls. Group validation: 5,644 keys per language, zero errors and 84 baseline warnings. Grouped gate at /private/tmp/alfyai-ui-first-batch covers 59 spec files.
+
+Lean batch 1 at 6ab814abe: typecheck 0/0, build and Biome clean, Fallow one baseline cycle. 30,985 unit and 609 browser passed, 10 and 25 skipped respectively. One unit and one browser failure, both in pre-S13 Guide expectations. Correct the spotlight registry count and keyboard sequence around the new model row, then verify both directly. This batch includes S2, S4, S11, S13, with all 59 named or changed specs.
