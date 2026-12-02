@@ -16,6 +16,7 @@ let {
 		aria-describedby="server-draining-description"
 		class="pointer-events-none fixed inset-x-0 top-0 z-notice flex justify-center px-md pt-md"
 		data-testid="server-draining-notice"
+		data-toast-avoid
 	>
 		<div
 			class="pointer-events-auto flex max-w-[420px] items-center gap-sm rounded-lg border border-border bg-surface-page px-md py-sm shadow-lg"

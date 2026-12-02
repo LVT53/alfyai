@@ -341,7 +341,7 @@ async function submitRegenerate(): Promise<void> {
 				duration: 5200,
 				...(restoreVersionId
 					? {
-							actionLabel: $t("artifacts.app.toast.undo"),
+							actionLabel: $t("common.undo"),
 							onAction: () =>
 								handleUndoRegenerate(id, restoreVersionId, result.version),
 						}

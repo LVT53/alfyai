@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { createMessage } from "../../src/lib/server/services/messages";
 import { createProject } from "../../src/lib/server/services/projects";
+import type { ToastFixtureWindow } from "../fixtures/ui/toast-kit-mount";
 import { createTourUser, markToursSeen } from "./artifact-tours-helpers";
 import {
 	createEmptyConversation,
@@ -675,3 +676,223 @@ for (const phone of [false, true]) {
 		},
 	);
 }
+
+test.describe("Toast kit", () => {
+	for (const { width, height, hungarian, zoom } of fieldViewports) {
+		const touch = width <= 390;
+		test.describe(`${width} × ${height}${zoom ? " at 200% zoom" : ""}`, () => {
+			test.use({
+				viewport: { width, height },
+				hasTouch: touch,
+				deviceScaleFactor: zoom ? 2 : 1,
+			});
+
+			test("aligns a short and multiline toast and clears the oldest entry", async ({
+				page,
+			}) => {
+				const reduce = Boolean(hungarian);
+				await page.emulateMedia({
+					colorScheme: hungarian ? "dark" : "light",
+					reducedMotion: reduce ? "reduce" : "no-preference",
+				});
+				await login(page);
+				const styles = await page
+					.locator('link[rel="stylesheet"], style[data-vite-dev-id]')
+					.evaluateAll((nodes) => nodes.map((node) => node.outerHTML).join(""));
+				const { buildUiKitFixture } = await import("./ui-kit-fixture");
+				const bundle = await buildUiKitFixture("toast");
+				await page.route("**/__toast-kit-fixture.js", (route) =>
+					route.fulfill({ contentType: "text/javascript", body: bundle }),
+				);
+				await page.route("**/__toast-kit-fixture", (route) =>
+					route.fulfill({
+						contentType: "text/html",
+						body: `<!doctype html><html lang="${hungarian ? "hu" : "en"}"${zoom ? ' style="zoom:200%"' : ""}${hungarian ? ' class="dark"' : ""}><meta charset="utf-8">${styles}<body><script type="module" src="/__toast-kit-fixture.js"></script></body></html>`,
+					}),
+				);
+				await page.goto("/__toast-kit-fixture");
+				const region = page.getByTestId("toast-region");
+				const toasts = page.getByTestId("toast-entry");
+				await expect(region).toBeAttached();
+
+				// Record real Web Animations even when a loaded worker polls after they finish.
+				await page.evaluate(() => {
+					const calls: { duration: number; position: string }[] = [];
+					const animate = Element.prototype.animate;
+					Element.prototype.animate = function (keyframes, options) {
+						if (
+							this.getAttribute("data-testid") === "toast-entry" &&
+							typeof options === "object"
+						) {
+							calls.push({
+								duration: Number(options.duration),
+								position: getComputedStyle(this).position,
+							});
+						}
+						return animate.call(this, keyframes, options);
+					};
+					Object.assign(window, { toastAnimations: calls });
+				});
+
+				await page.evaluate((hu) => {
+					const { push } = (window as ToastFixtureWindow).toastKit;
+					push(hu ? "Kész." : "Done.", "common.undo");
+					push(
+						hu
+							? "A csevegést nem sikerült áthelyezni. Ellenőrizd a kapcsolatot."
+							: "Couldn't move the chat. Check your connection.",
+						"common.tryAgain",
+					);
+				}, hungarian);
+				await expect(toasts).toHaveCount(2);
+				await waitForMotionToSettle(page);
+				for (const [index, toast] of (await toasts.all()).entries()) {
+					const geometry = await toast.evaluate((entry) => {
+						const box = entry.getBoundingClientRect();
+						const parts = Array.from(entry.children, (node) => {
+							const rect = node.getBoundingClientRect();
+							return rect.y + rect.height / 2;
+						});
+						const text = entry.querySelector(".toast-text");
+						const close = entry.querySelector(".toast-close");
+						const action = entry.querySelector(".toast-action");
+						if (!text || !close || !action)
+							throw new Error("Missing a toast part");
+						return {
+							delta: Math.max(...parts) - Math.min(...parts),
+							left: box.left,
+							right: innerWidth - box.right,
+							lines:
+								text.getBoundingClientRect().height /
+								(Number.parseFloat(getComputedStyle(text).lineHeight) *
+									(document.documentElement.style.zoom ? 2 : 1)),
+							actionSize: getComputedStyle(action).height,
+							closeSize: getComputedStyle(close).width,
+							iconSize: close.firstElementChild?.getAttribute("width"),
+							topHit:
+								document.elementFromPoint(
+									close.getBoundingClientRect().x +
+										close.getBoundingClientRect().width / 2,
+									close.getBoundingClientRect().y - 5,
+								) === close,
+							leftHit:
+								document.elementFromPoint(
+									close.getBoundingClientRect().x - 5,
+									close.getBoundingClientRect().y +
+										close.getBoundingClientRect().height / 2,
+								) === close,
+						};
+					});
+					expect(geometry.delta).toBeLessThanOrEqual(1);
+					expect(geometry.left).toBeGreaterThanOrEqual(16);
+					expect(geometry.right).toBeGreaterThanOrEqual(16);
+					if (index === 0) expect(geometry.lines).toBe(1);
+					else expect(geometry.lines).toBeGreaterThanOrEqual(2);
+					expect(geometry.actionSize).toBe("32px");
+					expect(geometry.closeSize).toBe("32px");
+					expect(geometry.iconSize).toBe("16");
+					expect(geometry.topHit).toBe(touch);
+					expect(geometry.leftHit).toBe(touch);
+				}
+
+				await page.evaluate(() => {
+					const noticeLayer = document.createElement("div");
+					noticeLayer.className = "notice-layer";
+					noticeLayer.style.cssText = "position:fixed;inset:0 auto auto 0";
+					for (const height of [48, 65]) {
+						const notice = document.createElement("div");
+						notice.className = "notice";
+						notice.style.cssText = `width:200px;height:${height}px`;
+						noticeLayer.append(notice);
+					}
+					document.body.prepend(noticeLayer);
+				});
+				const lastNotice = page.locator(".notice-layer > .notice").last();
+				const gap = () =>
+					Promise.all([
+						toasts.first().boundingBox(),
+						lastNotice.boundingBox(),
+					]).then(([stack, banner]) =>
+						stack && banner ? stack.y - banner.y - banner.height : null,
+					);
+				await expect.poll(gap).toBe(zoom ? 32 : 16);
+				await lastNotice.evaluate((notice) => {
+					(notice as HTMLElement).style.minHeight = "100px";
+				});
+				await expect.poll(gap).toBe(zoom ? 32 : 16);
+				await lastNotice.evaluate((notice) => notice.parentElement?.remove());
+				await expect
+					.poll(async () => (await toasts.first().boundingBox())?.y)
+					.toBe(zoom ? 32 : 16);
+
+				await toasts
+					.first()
+					.getByRole("button", { name: hungarian ? "Visszavonás" : "Undo" })
+					.click();
+				await expect(toasts).toHaveCount(1);
+				expect(
+					await page.evaluate(
+						() => (window as ToastFixtureWindow).toastKit.actions,
+					),
+				).toEqual(["common.undo"]);
+
+				await page.evaluate(() => {
+					const { push } = (window as ToastFixtureWindow).toastKit;
+					for (const message of ["3", "4"]) push(message);
+				});
+				await expect(toasts).toHaveCount(3);
+				await page.evaluate(() =>
+					(window as ToastFixtureWindow).toastKit.push("5"),
+				);
+				await expect(toasts).toHaveText(["3", "4", "5"]);
+				if (width === 390) {
+					// Model the visual viewport remaining above an open phone keyboard.
+					await page.evaluate(() => {
+						const viewport = window.visualViewport;
+						if (!viewport) throw new Error("Missing visual viewport");
+						Object.defineProperty(viewport, "height", { value: 128 });
+						viewport.dispatchEvent(new Event("resize"));
+					});
+					await expect
+						.poll(async () => (await region.boundingBox())?.height)
+						.toBe(128);
+					const lastClose = toasts
+						.last()
+						.getByRole("button", { name: "Close" });
+					await lastClose.focus();
+					await expect
+						.poll(async () => {
+							const rect = await lastClose.boundingBox();
+							return rect ? rect.y + rect.height : Infinity;
+						})
+						.toBeLessThanOrEqual(128);
+					await lastClose.click();
+					await expect(toasts).toHaveText(["3", "4"]);
+				}
+				const close = toasts
+					.first()
+					.getByRole("button", { name: hungarian ? "Bezárás" : "Close" });
+				await close.click();
+				await expect(toasts).toHaveText(width === 390 ? ["4"] : ["4", "5"]);
+
+				const animations = await page.evaluate(
+					() =>
+						Reflect.get(window, "toastAnimations") as {
+							duration: number;
+							position: string;
+						}[],
+				);
+				if (reduce) {
+					expect(animations).toEqual([]);
+				} else {
+					expect(animations.map(({ duration }) => duration)).toContain(250);
+					const exits = animations.filter(({ duration }) => duration === 150);
+					expect(exits.length).toBeGreaterThanOrEqual(3);
+					expect(exits.every(({ position }) => position === "absolute")).toBe(
+						true,
+					);
+				}
+			});
+		});
+	}
+});

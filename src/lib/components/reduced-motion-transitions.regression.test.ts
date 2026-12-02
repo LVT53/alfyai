@@ -323,3 +323,13 @@ it("the dialog grabber uses the motion token which collapses under reduced motio
 		/@media \(prefers-reduced-motion: reduce\)[\s\S]*?--duration-micro: 0\.01ms/,
 	);
 });
+
+it("the toast action and close button use the shared reduced-motion feedback", () => {
+	const toast = readComponent("src/lib/components/ui/Toast.svelte");
+	const feedback = readComponent("src/lib/styles/kit/60-feedback.css");
+	expect(toast).toContain('class="btn-secondary btn-sm toast-action"');
+	expect(toast).toContain('class="btn-icon-bare btn-sm toast-close"');
+	const toastRules = feedback.match(/[^{}]*\.toast[^{}]*\{[^{}]*\}/g);
+	expect(toastRules?.length).toBeGreaterThan(0);
+	expect(toastRules?.join("\n")).not.toMatch(/\b(?:animation|transition):/);
+});

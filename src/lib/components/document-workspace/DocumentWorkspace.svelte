@@ -2521,7 +2521,7 @@ function clickOutside(node: HTMLElement, handler: () => void) {
 			class="workspace-shell workspace-shell-mobile"
 			aria-label={list.title ?? $t('artifacts.panel.title')}
 		>
-			<div class="workspace-header">
+			<div class="workspace-header" data-toast-avoid>
 				<div class="workspace-heading">
 					<div class="workspace-title-row">
 						<div class="workspace-title" data-testid="artifact-panel-list-title" tabindex="-1">
@@ -2565,7 +2565,7 @@ function clickOutside(node: HTMLElement, handler: () => void) {
 			bind:this={desktopContentElement}
 			style:width={dockContentWidth === null ? undefined : `${dockContentWidth}px`}
 		>
-			<div class="workspace-header">
+			<div class="workspace-header" data-toast-avoid>
 				<div class="workspace-heading">
 					<div class="workspace-title-row">
 						<div class="workspace-title" data-testid="artifact-panel-list-title" tabindex="-1">
@@ -2940,9 +2940,10 @@ function clickOutside(node: HTMLElement, handler: () => void) {
 					{historyOpen}
 					onBack={list ? handleBackToList : undefined}
 					actions={mobileHeaderActions}
+					avoidToast
 				/>
 			{:else}
-				<div class="workspace-header">
+				<div class="workspace-header" data-toast-avoid>
 					<div class="workspace-heading">
 						<div class="workspace-eyebrow">
 							{$t('documentWorkspace.workingDocument')}
@@ -3284,9 +3285,10 @@ function clickOutside(node: HTMLElement, handler: () => void) {
 				{historyOpen}
 				onBack={list ? handleBackToList : undefined}
 				actions={desktopHeaderActions}
+				avoidToast
 			/>
 		{:else}
-			<div class="workspace-header">
+			<div class="workspace-header" data-toast-avoid>
 				<div class="workspace-heading">
 					<div class="workspace-eyebrow">
 						{$t('documentWorkspace.workingDocument')}
