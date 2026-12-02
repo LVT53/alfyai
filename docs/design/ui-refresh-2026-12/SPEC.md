@@ -240,7 +240,7 @@ Writing the longer privacy policy (2.13) showed where the app sends or keeps mor
 
 **The policy describes 3.0 after these changes.** `privacy-policy-draft.md` (English) and `privacy-policy-draft.hu.md` (Hungarian) describe the app after H1-H6, with the owner's facts filled in (R22).
 
-### 2.15 Home, the landing page (owner, 2026-12-02)
+### 2.15 Home, the landing page (`mockups/home/`), decided on 2026-12-02
 Home was not designed as a surface of its own, and a check of today's page against this package showed that several slices rewrite its files while nothing named its parts. The owner, after that check: "there is no reason for an "All chats" page to exist separately, my design decision here stands. I would actually even say that the chats row from the landing page can be removed. The chat cards could stay, getting upgraded with the new design UX and UI and direction. Not to mention the incognito button also needs to be incorporated."
 - **Removed (owner):** the recent-chats row and its "All conversations ›" link. The sidebar's Recent list, which grows in place (2.1), is where chats are found; there is no All chats page.
 - **The project cards stay, redesigned with the kit (owner; Claude reads "the chat cards" as Home's project cards):** at most three, each with the folder icon, the name, "{n} chats · active {when}", and Instructions · {n} files. Kit card pieces; two lines that never overflow on a phone (today the second line runs out of its card); hidden when there are no projects. On a phone they scroll sideways, as today.

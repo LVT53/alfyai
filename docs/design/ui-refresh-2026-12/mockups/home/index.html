@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home</title>
+<!-- Home, the signed-in landing page of AlfyAI 3.0 (SPEC 2.15, slice S22). The kit is linked as it is; the pieces Home needed are the kit's
+     (README 7.5a: the incognito stage, the week's record, the project card, the running line). The frames are filled by home.js (behaviour)
+     from home-data.js (every word) and home-chrome.js (the sidebar and the phone header around Home). Everything page-local is in home.css. -->
+<link rel="stylesheet" href="../kit/kit.css">
+<link rel="stylesheet" href="home.css">
+</head>
+<body data-kit-name="Home">
+<main class="kit-main">
+
+	<!-- ====================================================================== -->
+	<!-- TOPIC 1: Home                                                           -->
+	<!-- ====================================================================== -->
+	<section data-topic="home" data-title="Home">
+		<p class="kit-intro">The page you land on after signing in: the serif greeting and the week's record, the 3.0 composer with an Incognito chip in its row, what is running, your projects as cards, and (for the admin) the tool-health line. Everything is live: type and send, press the Incognito chip or the switches, press Attach, press a card.</p>
+
+		<h2 class="kit-h2">What changes</h2>
+		<ul class="kit-changes">
+			<li>Three recent chats and “All conversations ›” under the cards → gone. Chats are found in the sidebar's Recent list, which grows in place; there is no All chats page.</li>
+			<li>A 40px mask button at the top right on desktop → an Incognito chip, the last pill in the composer's row: quiet while off, clay while on, folded to its icon when the row runs out of room. On: the stage turns grey, the greeting is one italic line and the field is dashed, as today. The phone header keeps its mask.</li>
+			<li>Project cards whose second line runs out of its card on a phone → kit cards: the folder, the name and two lines that end in an ellipsis and never leave the card; at most three, sideways on a phone.</li>
+			<li>“Running now” as a fourth line under the chats, wrapped to two lines at 390px → one line directly under the composer: spinner, title, phase, progress, time.</li>
+			<li>The greeting squeezed to three lines on a phone because the week's bars share its line → the record drops under the greeting; “1 message this week” reads right.</li>
+			<li>The tool-health strip (an amber dot, a muted line, raw ids such as “run_python”) → a kit notice, the last line, for the admin only, in plain words. The greeting and the composer stay put when anything below them comes or goes.</li>
+		</ul>
+
+		<div class="kit-controls">
+			<span class="small muted">Try</span>
+			<span class="row" style="--gap: 8px"><button type="button" class="switch switch--sm" role="switch" aria-checked="false" aria-label="Incognito" data-hm-toggle="incognito"></button><span class="small">Incognito</span></span>
+			<span class="row" style="--gap: 8px"><button type="button" class="switch switch--sm" role="switch" aria-checked="false" aria-label="Something running" data-hm-toggle="running"></button><span class="small">Something running</span></span>
+			<span class="row" style="--gap: 8px"><button type="button" class="switch switch--sm" role="switch" aria-checked="false" aria-label="Admin notice" data-hm-toggle="admin"></button><span class="small">Admin notice</span></span>
+			<span class="row" style="--gap: 8px"><button type="button" class="switch switch--sm" role="switch" aria-checked="false" aria-label="A new account with no projects" data-hm-toggle="fresh"></button><span class="small">A new account with no projects</span></span>
+		</div>
+		<p class="kit-note">The Incognito switch and the chip (and the phone header's mask) are the same thing. Armed, the board under the composer goes (no history, no counting), as today; the chip can still turn it off until you send. Send a message to see the hand-off: the greeting steps aside and your message shows with “Starting conversation”. A new account sees the greeting and the composer only. “Something running” moves a little on its own.</p>
+
+		<!-- BEFORE: today's Home (screenshots of the running app) -->
+		<div class="kit-pane" data-view="before">
+			<div class="kit-figs">
+				<figure class="kit-fig" data-only="desktop"><img class="shot" src="img/home-main-before-desktop.png" alt="Today, desktop: Home with the greeting, the week's bars, the composer, three project cards, All conversations and three recent chats, and a mask button at the top right"><figcaption>Today: the cards, “All conversations ›”, three recent chats, and the mask button at the top right.</figcaption></figure>
+				<figure class="kit-fig" data-only="desktop"><img class="shot" src="img/home-admin-before-desktop.png" alt="Today, desktop: Home for the admin, with the tool-health line at the bottom"><figcaption>Today, the admin: the tool-health line lists “file production, run_python, document_extraction”.</figcaption></figure>
+				<figure class="kit-fig" data-only="desktop"><img class="shot" src="img/home-new-before-desktop.png" alt="Today, desktop: Home for a new account, the greeting and the composer only"><figcaption>Today, a new account: the greeting and the composer only.</figcaption></figure>
+				<figure class="kit-fig" data-only="desktop"><img class="shot" src="img/home-incog-before-desktop.png" alt="Today, desktop: an incognito chat, a grey stage and a dashed composer"><figcaption>Today's incognito look, in a chat: a grey stage next to the warm sidebar, a dashed field.</figcaption></figure>
+				<figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" src="img/home-main-before-phone.png" alt="Today, phone: the greeting wraps to three lines beside the week's bars, the cards run out, the running line is not shown"><figcaption>Today: the greeting on three lines, a second card line that runs out of its card, “All conversations ›”.</figcaption></figure>
+				<figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" src="img/home-admin-before-phone.png" alt="Today, phone: Home for the admin"><figcaption>Today, the admin, on a phone.</figcaption></figure>
+				<figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" src="img/home-new-before-phone.png" alt="Today, phone: Home for a new account"><figcaption>Today, a new account, on a phone.</figcaption></figure>
+				<figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" src="img/home-incog-before-phone.png" alt="Today, phone: an incognito chat"><figcaption>Today's incognito look, in a chat, on a phone.</figcaption></figure>
+			</div>
+		</div>
+
+		<!-- AFTER: Home, desktop and phone -->
+		<div class="kit-pane" data-view="after">
+			<div class="frame-desktop"><div class="app" data-hm-scene="desktop"></div></div>
+			<div class="frame-phone"><div class="app app--col" data-hm-scene="phone" data-hm-phone></div></div>
+		</div>
+
+		<h2 class="kit-h2">Decided on 2 December</h2>
+		<ul class="kit-changes" data-hm-decided></ul>
+	</section>
+
+	<!-- ====================================================================== -->
+	<!-- TOPIC 2: The project cards up close                                     -->
+	<!-- ====================================================================== -->
+	<section data-topic="cards" data-title="Project cards">
+		<p class="kit-intro">The project cards up close, on a screen of their own: how many, long names, Hungarian-length lines, a phone's narrow widths. Every part of a card is one line that ends in an ellipsis, so nothing ever leaves its card. Press a card.</p>
+
+		<h2 class="kit-h2">What changes</h2>
+		<ul class="kit-changes">
+			<li>Bordered boxes whose second line (“Instructions · 2 files”) runs to or past the card's edge on a phone → a kit card: the folder, the name, then two lines that end in an ellipsis and never go wider than the card.</li>
+			<li>A card with neither instructions nor files has no second line, so a row looked uneven → the cards stay level: a card without a second line keeps the row's height.</li>
+			<li>The third card cut by the edge of the row on a phone → the cards scroll sideways, each 78% of the screen wide so the next one shows; on a desktop they are three columns whatever their number.</li>
+			<li>A plain box with only a pointer → a card with a wash and a line on hover, a press scale and a focus ring; the whole name is its accessible label and its tooltip.</li>
+		</ul>
+
+		<div class="kit-controls">
+			<span class="small muted">How many</span>
+			<div class="seg seg--sm" role="group" aria-label="How many" data-hm-seg="count">
+				<button type="button" class="seg-option" aria-pressed="false" data-value="1">1</button>
+				<button type="button" class="seg-option" aria-pressed="false" data-value="2">2</button>
+				<button type="button" class="seg-option" aria-pressed="true" data-value="3">3</button>
+			</div>
+			<span class="small muted">Names</span>
+			<div class="seg seg--sm" role="group" aria-label="Names" data-hm-seg="names">
+				<button type="button" class="seg-option" aria-pressed="true" data-value="typical">Typical</button>
+				<button type="button" class="seg-option" aria-pressed="false" data-value="long">Long names</button>
+				<button type="button" class="seg-option" aria-pressed="false" data-value="hu">Hungarian lengths</button>
+			</div>
+			<span class="small muted phone-only">Phone width</span>
+			<div class="seg seg--sm phone-only" role="group" aria-label="Phone width" data-hm-seg="width">
+				<button type="button" class="seg-option" aria-pressed="true" data-value="390">390</button>
+				<button type="button" class="seg-option" aria-pressed="false" data-value="360">360</button>
+				<button type="button" class="seg-option" aria-pressed="false" data-value="320">320</button>
+			</div>
+		</div>
+		<p class="kit-note" data-hm-closeup-note></p>
+
+		<div class="kit-pane" data-view="before">
+			<div class="kit-figs">
+				<figure class="kit-fig" data-only="desktop"><img class="shot" src="img/home-cards-before-desktop.png" alt="Today, desktop: three bordered project cards"><figcaption>Today: three bordered boxes; a name, “1 chat · active 1 hour ago”, then “Instructions · 2 files”.</figcaption></figure>
+				<figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" src="img/home-cards-before-phone.png" alt="Today, phone: the project cards, the second line running out of the card"><figcaption>Today, phone: “2 files” and “7 items” run to or past the card's edge; the third card is cut.</figcaption></figure>
+			</div>
+		</div>
+
+		<div class="kit-pane" data-view="after">
+			<div class="hm-closeup" data-hm-closeup></div>
+		</div>
+	</section>
+
+	<!-- ====================================================================== -->
+	<!-- TOPIC 3: Where it went                                                  -->
+	<!-- ====================================================================== -->
+	<section data-topic="map" data-title="Where it went">
+		<p class="kit-intro">Every piece of today's Home, and where it lives in 3.0. Nothing is left without an owner: each is kept, changed, moved or removed.</p>
+
+		<h2 class="kit-h2">What changes</h2>
+		<ul class="kit-changes">
+			<li>A recent-chats row and its “All conversations ›” link → gone: chats are found in the sidebar's Recent list, and Search opens any other.</li>
+			<li>A 40px mask button at the top right on desktop → an Incognito chip in the composer's row; the phone header keeps its mask, so a phone has two ways to the same switch.</li>
+			<li>Cards, the week's record, the running line and the tool-health strip, each with hand-made styles → each on a kit piece (README 7.5a).</li>
+			<li>Nothing new to host and nothing lost → the hand-off, the greeting, the draft and the new-account Home work as today.</li>
+		</ul>
+
+		<div class="kit-pane" data-view="after">
+			<div id="hm-map"></div>
+		</div>
+
+		<h2 class="kit-h2">Decided on 2 December</h2>
+		<ul class="kit-changes" data-hm-decided></ul>
+	</section>
+
+</main>
+
+<script src="../kit/icons.js"></script>
+<script src="../kit/kit.js"></script>
+<script src="home-data.js"></script>
+<script src="home-chrome.js"></script>
+<script src="home.js"></script>
+</body>
+</html>

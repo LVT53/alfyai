@@ -34,7 +34,7 @@ const MOCKUPS = path.resolve(KIT, "..");
 const require = createRequire(decodeURIComponent(new URL("../../../../../../package.json", import.meta.url).pathname));
 const postcss = require("postcss");
 
-const PAGES = ["nav", "search", "chat", "files", "prefs", "slides", "composer", "notices", "activity", "document", "board", "public"];
+const PAGES = ["nav", "search", "chat", "files", "prefs", "slides", "composer", "notices", "activity", "document", "board", "public", "home"];
 const args = process.argv.slice(2).filter((a) => !a.startsWith("--"));
 const pages = args.length ? args : PAGES.filter((p) => fs.existsSync(path.join(MOCKUPS, p, "index.html")));
 

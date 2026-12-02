@@ -24,6 +24,7 @@ Open a page in Chrome straight from the checkout, for example `mockups/prefs/ind
 | `activity/` | Your activity and Admin › Analytics |
 | `slides/` | Welcome and release slides, the picture lightbox |
 | `notices/` | The updating screen, in-app notices, feature notes, and the maintenance page (`notices/maintenance/`) |
+| `home/` | Home, the landing page (SPEC 2.15): the greeting band with the week's bars, the composer with the Incognito chip, the project cards, what is running |
 | `board/` | The board's notes and review (SPEC 2.12): asking Alfy about blocks through the composer, a change landing with Undo and no Keep, note pins, History |
 | `public/` | Sign in, errors, About and Privacy (SPEC 2.13), one family with the updating page; the static error fallback is `public/fallback/error.html` |
 | `document/` | The Document editor (SPEC 2.11): asking Alfy through the composer, how a change lands (direction A, picked on 2026-12-02; B and C stay as the record of the choice), Notes, History, and where each of today's pieces went |

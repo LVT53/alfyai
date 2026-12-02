@@ -1100,6 +1100,54 @@ The Home greeting and a page's own top title are the only serif text: `.greeting
 </div>
 ```
 
+### 7.5a Home's parts: the greeting band, the incognito stage, project cards, the running line
+
+The Home page of 3.0 (the `home` mockup page, SPEC 2.15) is these pieces under the serif greeting, top to bottom: the **greeting band** (`home-band`: the serif greeting, and at its right the week's record), the composer (`composer-stack`, 6.13; its chip row ends with the **Incognito chip**), **what is running**, the **project cards**, and the admin's tool-health **notice**. No list of chats and no "All conversations" link: the sidebar's Recent list is where chats are found. A new account sees the greeting and the composer only (no empty lists). The band and the composer stay put when what is below them comes and goes: the page anchors the greeting at a fixed distance from the top and lets the board hang below it.
+
+**The week's record** (`week`): twelve 2px bars on a 3px gap, at most 14px tall and scaled against the tallest week, then the count (`week-count`, "11 messages this week", "1 message this week"). Each bar has a hover `title`; a week with no messages is a 1px tick at 34% (`is-zero`), not a gap, so a quiet week does not read as a missing one. The group is `role="img"` with a label. On a phone the band wraps: the greeting first, the record under it.
+
+```html
+<div class="home-band">
+	<h1 class="greeting"><span class="greeting-full">Midweek, Anna. What's moving?</span><span class="greeting-plain">Midweek. What's moving?</span></h1>
+	<span class="week">
+		<span class="week-bars" role="img" aria-label="Messages per week, last 12 weeks">
+			<i class="week-bar is-zero" title="Week 38: 0"></i>
+			<i class="week-bar" style="--h: 9px" title="Week 49: 6"></i>
+			<i class="week-bar" style="--h: 14px" title="Week 50: 11"></i>
+		</span>
+		<span class="week-count">11 messages this week</span>
+	</span>
+</div>
+```
+
+**The incognito stage** (`stage--incognito`): put it on the stage (Home's `home-stage`, or a chat's main column), never on the page or the sidebar. It swaps the four `--incognito-*` surface tokens in for its subtree (a grey room next to the warm sidebar), and a `field-surface` inside it gets a dashed line. `greeting--incognito` is the one italic line that replaces the greeting and the record (the app picks it from a pool of 21 per language, "Off the record."). Armed, the board below the composer is gone too (no history, no counting). The Incognito chip is `chip chip--fold-1` with the `venetian-mask` icon and `aria-pressed`: quiet while off, the chip's own accent look while on; it is the last chip of the row, after Connections, and folds to its icon like Connections (6.11).
+
+**The project card** (`card card--link project-card`): the folder icon and the name (one line, ends in an ellipsis; the whole name is the `aria-label`), then two lines, each one line that ends in an ellipsis and never wider than the card: "{n} chats · active {when}" and "Instructions · {n} files" (a project with neither has no second line; "items" instead of "files" once a chat made something). `card--link` is any card that is a link (a wash and a line on hover, a press scale, a focus ring). `project-cards` is the row: at most three, three columns on a desktop (`--cols` sets another count), and on a phone one row that scrolls sideways, each card 78% of the screen wide so the next one shows. Hidden when there are no projects; its heading is a `section-head` ("Projects").
+
+```html
+<section class="stack" aria-label="Projects">
+	<div class="section-head"><span class="section-title">Projects</span></div>
+	<div class="project-cards">
+		<a class="card card--link project-card" href="#" aria-label="Open Q3 Revenue Program">
+			<span class="project-card-name"><i class="icon--accent" data-icon="folder" data-size="16" data-stroke="1.9"></i><span class="project-card-title">Q3 Revenue Program</span></span>
+			<span class="project-card-line"><span>1 chat · active 1 hour ago</span></span>
+			<span class="project-card-line"><i data-icon="pencil" data-size="12" data-stroke="1.9"></i><span>Instructions</span><span class="project-card-sep" aria-hidden="true">·</span><i data-icon="paperclip" data-size="12" data-stroke="1.9"></i><span>2 files</span></span>
+		</a>
+	</div>
+</section>
+```
+
+**The running line** (`running-line`): a job in flight, in one line directly under the composer: the `spinner`, the title (`running-title`, keeps its words), the phase (`running-phase`, cut first), a `progress progress--sm` (84px; 32px on a phone), the elapsed time (`running-time`: "34 s", "4 min"). The whole line opens the chat (a wash on hover, 44px high on a phone). It exists only while a job is running; when none is, nothing takes its place. **The admin's tool-health line** is a `notice notice--band notice--warning` (6.5: the icon tile, the title and one line of text, a `btn-secondary btn-sm` "Open tool health" and a `notice-close`; a phone drops the text), the last line of the page, shown to admins only. A page sets its margin to 0 where the board's gap already places it.
+
+```html
+<a class="running-line" href="#" aria-label="Heat pump comparison, Reading sources, 62% done, 4 min">
+	<i class="spinner" data-icon="loader" data-size="16" data-stroke="2" aria-hidden="true"></i>
+	<span class="running-title">Heat pump comparison</span><span class="running-phase">· Reading sources</span>
+	<div class="progress progress--sm" role="progressbar" aria-valuenow="62" aria-valuemin="0" aria-valuemax="100" style="--value: 62%"><div class="progress-bar"></div></div>
+	<span class="running-time">4 min</span>
+</a>
+```
+
 ### 7.6 The side panel
 
 `side-panel` is a panel docked at the right edge of the app (a file, a document, a version history). It slides in over the page; `has-panel` on the `.app` makes room for it, so the page column narrows by `--panel-w` (620px; set another on the `.app`). `side-panel--static` puts it in the flow; on a phone it is the whole screen. Parts: `side-panel-head` (a row of controls, then `side-panel-title` and one line of `side-panel-meta`), `side-panel-body` (`side-panel-body--flush` for a viewer). Inside the narrowed column a section index collapses by itself (it measures the column, not the device), and a toast steps down under the panel's head.
