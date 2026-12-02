@@ -10,6 +10,7 @@ import {
 } from "@lucide/svelte";
 import type { Project } from "$lib/server/services/projects";
 import { t } from "$lib/i18n";
+import { formatCountBadge } from "$lib/utils/format";
 import Menu from "../ui/Menu.svelte";
 import ConfirmDialog from "../ui/ConfirmDialog.svelte";
 
@@ -148,8 +149,8 @@ function startChatInProject(e: MouseEvent) {
 <div
 	data-testid="project-drop-target"
 	data-project-id={project.id}
-	class="group flex min-h-[34px] cursor-pointer select-none items-center rounded-lg border border-transparent pr-0.5 pl-1 transition-colors duration-150 hover:border-border-subtle hover:bg-surface-elevated max-md:min-h-[46px]"
-	class:project-row-drop-active={dropActive}
+	class="sb-row sb-project-row"
+	class:sb-row-drop-active={dropActive}
 	onclick={() => onToggle?.({ id: project.id, expanded: !expanded })}
 	oncontextmenu={openContextMenu}
 	onkeydown={(event) => event.key === 'Enter' && onToggle?.({ id: project.id, expanded: !expanded })}
@@ -182,17 +183,17 @@ function startChatInProject(e: MouseEvent) {
 				onblur={saveRename}
 				onkeydown={handleKeydown}
 				onclick={(event) => event.stopPropagation()}
-				class="w-full rounded-sm border border-border bg-surface-page px-1.5 py-0.5 text-[13px] font-sans text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-accent"
+				class="input input-sm"
 			/>
 		{:else}
-			<span class="truncate text-[13px] font-medium font-sans text-text-primary">{project.name}</span>
+			<span class="sb-project-name" title={project.name}>{project.name}</span>
 		{/if}
 	</div>
 
-	<div class="project-row-actions flex shrink-0 items-center justify-end gap-px">
+	<div class="sb-row-actions">
 		<button
-			class="project-row-action-button project-inline-action btn-icon-bare flex shrink-0 cursor-pointer items-center justify-center rounded-md text-icon-muted opacity-100 transition-colors duration-150 hover:bg-surface-page hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent md:opacity-0 md:group-hover:opacity-100"
-			class:md:opacity-100={menuOpen}
+			class="btn-icon-bare sb-row-action"
+			class:sb-row-action-visible={menuOpen}
 			onclick={openProject}
 			aria-label={$t('projects.openA11y', { name: project.name })}
 			title={$t('projects.openA11y', { name: project.name })}
@@ -200,28 +201,20 @@ function startChatInProject(e: MouseEvent) {
 			<MessageSquarePlus size={16} strokeWidth={2.1} aria-hidden="true" />
 		</button>
 
-		<!-- Count badge + context menu share one slot: the count shows at rest,
-		     the dots reveal on hover/focus/menu-open. Below md there is no hover and
-		     the dots are always there, so the slot dissolves and the count takes its
-		     own place before the buttons (FB-9): a number over the dots read as one
-		     garbled glyph. -->
-		<div class="project-menu-slot relative flex shrink-0 items-center justify-center max-md:contents">
-			{#if !isEditing && chatCount > 0}
-				<span
-					data-testid={`project-chat-count-${project.id}`}
-					aria-label={$t('sidebar.chatCount', { count: chatCount })}
-					title={$t('sidebar.chatCount', { count: chatCount })}
-					class="project-chat-count-badge pointer-events-none absolute inset-0 inline-flex items-center justify-center text-[11px] font-medium leading-none text-text-muted tabular-nums transition-opacity duration-100 md:opacity-100 max-md:static max-md:order-first max-md:min-w-5 max-md:shrink-0 max-md:px-0.5"
-					class:md:opacity-0={menuOpen}
-					class:group-hover:md:opacity-0={true}
-				>{chatCount}</span>
-			{/if}
+		{#if !isEditing && chatCount > 0}
+			<span
+				data-testid={`project-chat-count-${project.id}`}
+				aria-label={$t('sidebar.chatCount', { count: chatCount })}
+				title={$t('sidebar.chatCount', { count: chatCount })}
+				class="count-badge count-badge--inline sb-project-count"
+			>{formatCountBadge(chatCount)}</span>
+		{/if}
 
 			<!-- Context menu trigger -->
 			<button
 				bind:this={triggerRef}
-				class="project-row-action-button btn-icon-bare flex shrink-0 cursor-pointer items-center justify-center rounded-md text-icon-muted opacity-100 transition-colors duration-150 hover:bg-surface-page hover:text-icon-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
-				class:md:opacity-100={menuOpen}
+				class="btn-icon-bare sb-row-action"
+				class:sb-row-action-visible={menuOpen}
 				onclick={toggleMenu}
 				onkeydown={handleTriggerKeydown}
 				aria-haspopup="menu"
@@ -230,7 +223,6 @@ function startChatInProject(e: MouseEvent) {
 			>
 			<EllipsisVertical size={16} strokeWidth={2} aria-hidden="true" />
 			</button>
-		</div>
 	</div>
 
 	<Menu open={menuOpen} trigger={triggerRef} {point} last={focusLast} side="right"
@@ -282,43 +274,3 @@ function startChatInProject(e: MouseEvent) {
 		onCancel={() => (showDeleteConfirm = false)}
 	/>
 {/if}
-
-<style>
-	.project-row-actions {
-		--project-action-size: max(28px, var(--hit));
-
-		height: var(--project-action-size);
-	}
-
-	/* The row and its buttons share the same size, so hit areas do not
-	   spill onto neighboring rows. */
-	@media (max-width: 767px) {
-		.project-row-actions {
-			--project-action-size: 44px;
-		}
-	}
-
-	.project-row-action-button {
-		--icon-btn: var(--project-action-size);
-
-		min-height: var(--project-action-size);
-		min-width: var(--project-action-size);
-	}
-
-	.project-row-drop-active,
-	.project-row-drop-active:hover {
-		background: transparent;
-		border-color: transparent;
-	}
-
-	.project-row-drop-active .project-inline-action:hover,
-	.project-row-drop-active .project-inline-action:focus-visible {
-		background: color-mix(in srgb, var(--accent) 18%, transparent 82%);
-	}
-
-	.project-inline-action:disabled {
-		cursor: wait;
-		opacity: 0.82;
-	}
-
-</style>

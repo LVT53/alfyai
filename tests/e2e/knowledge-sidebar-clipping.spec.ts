@@ -28,14 +28,14 @@ const SIZES = [
 const RATIOS = [1, 1.25];
 /** The sidebar's two narrow states: the icon rail, and dragged to its minimum. */
 const SIDEBARS = [
-	{ name: "collapsed", collapsed: true, width: 48 },
+	{ name: "collapsed", collapsed: true, width: 64 },
 	{ name: "narrowest", collapsed: false, width: 240 },
 ] as const;
 /** The sidebar as it opens by default. */
 const DEFAULT_SIDEBAR = { name: "default", collapsed: false, width: 300 };
 type Sidebar = { name: string; collapsed: boolean; width: number };
-/** The sidebar's search pill, as it is named to assistive technology (the English interface). */
-const SEARCH_PILL = commonDict.en["sidebar.searchConversations"];
+/** The sidebar's Search button, as it is named to assistive technology (the English interface). */
+const SEARCH_BUTTON = commonDict.en["sidebar.searchConversations"];
 /** Straddles the sidebar's edge on purpose: it is the edge you drag. */
 const ON_THE_EDGE = /"Resize sidebar"/;
 
@@ -183,10 +183,9 @@ test.describe("The sidebar and the Knowledge page at narrow widths", () => {
 		});
 	}
 
-	// The Knowledge column is a border box whose padding is named once
-	// (`--column-pad`): on a wide screen its content is still 65rem (1040 px)
-	// with 2rem either side, and in a narrow one it is its scroller's width.
-	test("the Knowledge column keeps its 1040 px content on a wide screen and its scroller's width on a narrow one", async ({
+	// SectionLayout gives the Documents pane 880 px where the index fits,
+	// then the pane takes the space the page column has when the index folds.
+	test("the Knowledge pane shrinks with the main column at a narrow width", async ({
 		browser,
 		baseURL,
 	}) => {
@@ -196,35 +195,28 @@ test.describe("The sidebar and the Knowledge page at narrow widths", () => {
 		try {
 			const page = await context.newPage();
 			await logIn(page, baseURL as string);
-			const column = () =>
-				page
-					.locator(".main-content > div")
-					.first()
-					.evaluate((element) => {
-						const style = getComputedStyle(element);
-						const padding = Number.parseFloat(style.paddingLeft);
-						return {
-							padding,
-							content: element.clientWidth - 2 * padding,
-							outer: element.getBoundingClientRect().width,
-							scroller: (element.parentElement as HTMLElement).clientWidth,
-						};
-					});
+			const pane = () =>
+				page.locator(".section-layout > .section-body").evaluate((body) => ({
+					body: body.getBoundingClientRect().width,
+					layout: body.parentElement?.getBoundingClientRect().width ?? 0,
+				}));
+
 			await openKnowledge(page, baseURL as string, SIDEBARS[0]);
-			expect(await column()).toMatchObject({ padding: 32, content: 1040 });
+			expect((await pane()).body).toBe(880);
 			await page.setViewportSize({ width: 1024, height: 768 });
 			await openKnowledge(page, baseURL as string, SIDEBARS[1]);
-			const narrow = await column();
-			expect(narrow.padding).toBe(32);
-			expect(narrow.outer).toBe(narrow.scroller);
+			const narrow = await pane();
+			expect(narrow.body).toBeLessThan(880);
+			expect(narrow.body).toBeLessThanOrEqual(narrow.layout);
+			expect(narrow.body).toBeGreaterThan(0);
 		} finally {
 			await context.close();
 		}
 	});
 
-	// The search pill gives way at the narrowest sidebar by dropping its Ctrl+K
-	// chip (a size container, 7.5rem); the chip must still show by default.
-	test("the search pill shows its shortcut chip at the default sidebar width and drops it at the narrowest", async ({
+	// The Search button gives way at the narrowest sidebar by dropping its Ctrl+K
+	// chip (a width container); the chip must still show by default.
+	test("the Search button shows its shortcut chip at the default sidebar width and drops it at the narrowest", async ({
 		browser,
 		baseURL,
 	}) => {
@@ -240,7 +232,7 @@ test.describe("The sidebar and the Knowledge page at narrow widths", () => {
 			await openKnowledge(page, baseURL as string, SIDEBARS[1]);
 			await expect(chip).toBeHidden();
 			await expect(
-				page.getByRole("button", { name: SEARCH_PILL }),
+				page.getByRole("button", { name: SEARCH_BUTTON }),
 			).toContainText("Search");
 		} finally {
 			await context.close();

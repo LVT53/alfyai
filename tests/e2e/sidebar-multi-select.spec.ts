@@ -108,7 +108,7 @@ async function startWithChats(
 	page: Page,
 	titles: string[],
 	language: "en" | "hu" = "en",
-	options: { project?: string } = {},
+	options: { project?: string; startWithRecent?: boolean } = {},
 ) {
 	const user = await createTourUser(language);
 	await markToursSeen(user);
@@ -121,19 +121,95 @@ async function startWithChats(
 	if (hasDockedSidebar(page)) await expandDockedSidebar(page, language);
 	await expect(chatRow(page, titles[0])).toBeVisible();
 	// The first row is visible while the sidebar is still opening: it grows from its
-	// 48 px rail over 240 ms, and the row is in it at about 20 px wide, its centre on
+	// 64 px rail over its width transition, and the row is in it at about 20 px wide, its centre on
 	// its own options button. The width transition spends two frames at its start (the
 	// page runs them back to back after the list mounts), and Playwright takes two
 	// frames with the same box for a target that has settled: a click that starts now
 	// can be accepted in that pair, land on the options button, open the row's menu
 	// and pick nothing. Wait until the motion has ended.
 	await waitForMotionToSettle(page);
+	if (hasDockedSidebar(page) && !options.startWithRecent) {
+		await revealAllRecent(page);
+	}
 	return { user, ids };
+}
+
+async function revealAllRecent(page: Page) {
+	const showMore = page.getByTestId("sidebar-recent").getByRole("button", {
+		name: /Show more|Továbbiak/,
+	});
+	while (await showMore.isVisible()) {
+		await showMore.click();
+	}
+	await waitForMotionToSettle(page);
 }
 
 function chatRow(page: Page, title: string): Locator {
 	return page.getByTestId("conversation-item").filter({ hasText: title });
 }
+
+test("Recent adds twenty chats in place and shows how many are left", async ({
+	page,
+}) => {
+	const titles = Array.from(
+		{ length: 200 },
+		(_, index) => `Imported chat ${index + 1}`,
+	);
+	await startWithChats(page, titles, "en", { startWithRecent: true });
+	const recent = page.getByTestId("sidebar-recent");
+	const rows = recent.getByTestId("conversation-item");
+	const showMore = recent.getByRole("button", { name: /Show more/ });
+
+	await expect(rows).toHaveCount(7);
+	await expect(showMore).toHaveAccessibleName("Show more 193 left");
+	await showMore.focus();
+	await page.keyboard.press("Enter");
+	await expect(rows).toHaveCount(27);
+	await expect(rows.nth(7)).toBeFocused();
+	await expect(showMore).toHaveAccessibleName("Show more 173 left");
+
+	await revealAllRecent(page);
+	await expect(rows).toHaveCount(200);
+	await expect(showMore).toHaveCount(0);
+});
+
+test("keeps only one sidebar options menu open at a time", async ({ page }) => {
+	const projectName = "Single Menu Project";
+	await startWithChats(page, ["Single menu conversation"], "en", {
+		project: projectName,
+	});
+
+	const conversationItem = page.getByTestId("conversation-item").first();
+	const projectTarget = page
+		.getByTestId("project-drop-target")
+		.filter({ hasText: projectName })
+		.first();
+	await conversationItem.hover();
+	await conversationItem
+		.getByRole("button", { name: "Conversation options" })
+		.click();
+
+	const conversationMenu = page.getByRole("menu", {
+		name: "Conversation options",
+	});
+	const projectMenu = page.getByRole("menu", { name: "Project options" });
+
+	await expect(conversationMenu).toBeVisible();
+	await expect(projectMenu).not.toBeVisible();
+
+	await projectTarget.hover();
+	await projectTarget.getByRole("button", { name: "Project options" }).click();
+
+	await expect(projectMenu).toBeVisible();
+	await expect(conversationMenu).not.toBeVisible();
+
+	await conversationItem
+		.getByRole("button", { name: "Conversation options" })
+		.click();
+
+	await expect(conversationMenu).toBeVisible();
+	await expect(projectMenu).not.toBeVisible();
+});
 
 function selectionCount(page: Page): Locator {
 	return page.getByTestId("selection-count");
@@ -774,6 +850,7 @@ test.describe("selecting chats on a 360 px phone", () => {
 		);
 		await startWithChats(page, titles, "hu", { project: "Bécsi utazás" });
 		await openPhoneSidebar(page, "Oldalsáv ki/bekapcsolása");
+		await revealAllRecent(page);
 
 		await chatRow(page, titles[0])
 			.getByRole("button", { name: "Beszélgetés beállításai" })

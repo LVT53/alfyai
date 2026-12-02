@@ -106,9 +106,8 @@ describe("ConversationList sidebar pinning", () => {
 			);
 
 		render(ConversationList);
-		const header = screen.getByTestId("sidebar-projects-header");
 		await fireEvent.click(
-			within(header).getByRole("button", { name: "Create new project" }),
+			screen.getByRole("button", { name: "Create new project" }),
 		);
 		const field = screen.getByRole("textbox");
 		await fireEvent.input(field, { target: { value: "Project retry" } });
@@ -737,16 +736,18 @@ describe("ConversationList section headers (ADR-0043 Slice 16)", () => {
 		).toBeInTheDocument();
 	});
 
-	it("always renders the Chats section header even when there are no conversations", () => {
+	it("always renders the Recent section header even when there are no conversations", () => {
 		conversations.set([]);
 
 		render(ConversationList);
 
 		// Chats header must remain visible (empty-state lives inside it).
 		expect(
-			screen.getByRole("button", { name: "Collapse Chats section" }),
+			screen.getByRole("button", { name: "Collapse Recent section" }),
 		).toBeInTheDocument();
-		expect(screen.getByText("No conversations yet")).toBeInTheDocument();
+		expect(
+			screen.getByText("Start a new chat to see it here"),
+		).toBeInTheDocument();
 	});
 
 	it("shows a chat-count badge on a project row equal to its non-pinned conversations", () => {
@@ -1076,7 +1077,7 @@ describe("ConversationList multi-select", () => {
 			expect(countText()).toBe("1 selected");
 
 			await fireEvent.click(
-				screen.getByRole("button", { name: "Expand Chats section" }),
+				screen.getByRole("button", { name: "Expand Recent section" }),
 			);
 			expect(selectedIds()).toEqual(["pin"]);
 			expect(screen.getByTestId("selection-select-all")).toBeEnabled();
@@ -1093,13 +1094,13 @@ describe("ConversationList multi-select", () => {
 			expect(countText()).toBe("3 selected");
 
 			await fireEvent.click(
-				screen.getByRole("button", { name: "Collapse Chats section" }),
+				screen.getByRole("button", { name: "Collapse Recent section" }),
 			);
 			expect(countText()).toBe("1 selected");
 
 			// Opening it again does not bring them back.
 			await fireEvent.click(
-				screen.getByRole("button", { name: "Expand Chats section" }),
+				screen.getByRole("button", { name: "Expand Recent section" }),
 			);
 			expect(selectedIds()).toEqual(["pin"]);
 		});
@@ -1134,7 +1135,7 @@ describe("ConversationList multi-select", () => {
 			expect(countText()).toBe("1 selected");
 
 			await fireEvent.click(
-				screen.getByRole("button", { name: "Collapse Chats section" }),
+				screen.getByRole("button", { name: "Collapse Recent section" }),
 			);
 
 			await waitFor(() => expect(bar()).not.toBeInTheDocument());
@@ -2710,30 +2711,22 @@ describe("ConversationList — the guide's Show me", () => {
 		}
 	});
 
-	it.each(lists)("marks the whole header row, %s", (_name, initialProjects) => {
-		projects.set([...initialProjects]);
-		render(ConversationList, { initialProjects: [...initialProjects] });
+	it.each(lists)(
+		"marks the Projects control above the New project row, %s",
+		(_name, initialProjects) => {
+			projects.set([...initialProjects]);
+			render(ConversationList, { initialProjects: [...initialProjects] });
 
-		// The row that says "Projects" and holds the new-project button, not
-		// the section's toggle alone.
-		expect(
-			within(header()).getByRole("button", {
-				name: "Collapse Projects section",
-			}),
-		).toBeInTheDocument();
-		expect(
-			within(header()).getByRole("button", { name: "Create new project" }),
-		).toBeInTheDocument();
-		// Rounded like the pill beside it, or the ring is a square.
-		expect(header()).toHaveClass("rounded-lg");
-
-		requestSpotlight("sidebar.projects");
-		vi.advanceTimersToNextFrame();
-
-		expect(
-			screen.getByRole("button", { name: "Collapse Projects section" }),
-		).not.toHaveClass("spotlight-ring");
-	});
+			expect(header()).toHaveAccessibleName("Collapse Projects section");
+			const addProject = screen.getByRole("button", {
+				name: "Create new project",
+			});
+			expect(
+				header().compareDocumentPosition(addProject) &
+					Node.DOCUMENT_POSITION_FOLLOWING,
+			).toBeTruthy();
+		},
+	);
 
 	it.each(lists)(
 		"rings the header when the section is folded, %s",

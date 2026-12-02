@@ -34,11 +34,12 @@ import {
 import { goto, invalidateAll } from "$app/navigation";
 import { navigating } from "$app/stores";
 import { fade } from "svelte/transition";
-import { reducedMotionAware } from "$lib/utils/motion";
+import { MOTION_DURATION, reducedMotionAware } from "$lib/utils/motion";
 import { startNewChat } from "$lib/client/new-chat";
 import ConversationList from "../sidebar/ConversationList.svelte";
 import SearchModal from "../search/SearchModal.svelte";
 import AvatarCircle from "../ui/AvatarCircle.svelte";
+import Menu from "../ui/Menu.svelte";
 import ConfirmDialog from "../ui/ConfirmDialog.svelte";
 import Spinner from "../ui/Spinner.svelte";
 import LogoMark from "../chat/LogoMark.svelte";
@@ -47,7 +48,8 @@ import {
 	ChevronRight,
 	ChevronLeft,
 	X,
-	FilePen,
+	MessageSquarePlus,
+	Settings,
 	Search,
 	BookOpen,
 	CircleQuestionMark,
@@ -81,6 +83,13 @@ const overlayFade = reducedMotionAware(fade);
 const isDesktop = $derived(viewportStore.tier === "desktop");
 let showSearchModal = $state(false);
 let showLogoutConfirm = $state(false);
+let accountOpen = $state(false);
+let accountTrigger = $state<HTMLButtonElement>();
+const sidebarId = $props.id();
+
+$effect(() => {
+	if (!isDesktop && !open) accountOpen = false;
+});
 let transitionsEnabled = $state(false);
 let resizing = $state(false);
 
@@ -158,14 +167,14 @@ $effect(() => {
 // It is a plain subscription made while the component initialises, not an
 // `$effect`, and the order is the point. Below desktop the drawer stays mounted
 // while it is shut: it is hidden with opacity, a transform and
-// `pointer-events: none`, none of which takes its layout away, so the search
-// pill and the Projects header have layout, and their markers take a request in
+// `pointer-events: none`, none of which takes its layout away, so the Search
+// button and the Projects header have layout, and their markers take a request in
 // the very call that sets it. A store tells its subscribers in the order they
 // subscribed, and this script runs before the actions of its template and of its
 // children, so this subscriber hears of the request first and finds it still
 // waiting. An `$effect` runs after the update, when the marker has taken the
 // request and the effect reads `null`: the drawer would stay shut, and the ring
-// would play on a pill nobody can see (`Sidebar.test.ts` fails with an effect).
+// would play on a button nobody can see (`Sidebar.test.ts` fails with an effect).
 //
 // Nothing here looks at the sidebar again when the person shuts it: the
 // subscription is told of requests, and of nothing else. The server never gets
@@ -259,14 +268,14 @@ function handleResizeKeydown(event: KeyboardEvent) {
 }
 
 function navigateAndClose(path: string) {
+	accountOpen = false;
 	if (viewportStore.tier !== "desktop") {
 		sidebarOpen.set(false);
 	}
 	goto(path);
 }
 
-// The feature guide's "?" (beside the version badge, and in the collapsed
-// rail). `page` is read through a rune, so the sidebar, which stays mounted from
+// The Guide button is present in both sidebar views. `page` is read through a rune, so the sidebar, which stays mounted from
 // one page to the next, follows the person to the guide and away from it.
 const guidePath = appPlacePath("guide");
 const onGuidePage = $derived(page.url.pathname === guidePath);
@@ -276,6 +285,8 @@ function openGuide() {
 }
 
 function requestLogout() {
+	accountTrigger?.focus({ preventScroll: true });
+	accountOpen = false;
 	showLogoutConfirm = true;
 }
 
@@ -327,7 +338,7 @@ onMount(() => {
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
 	<div
 		class="mobile-overlay fixed inset-0 z-scrim bg-surface-overlay/50 backdrop-blur-sm"
-		transition:overlayFade={{ duration: 250 }}
+		transition:overlayFade={{ duration: MOTION_DURATION.emphasis }}
 		onclick={() => sidebarOpen.set(false)}
 	></div>
 {/if}
@@ -347,13 +358,7 @@ onMount(() => {
 	style:width={isDesktop && !isCollapsed ? `${$sidebarWidth}px` : undefined}
 >
 	<!-- Sidebar Header -->
-	<div
-		class="sidebar-header flex h-[64px] shrink-0 items-center border-b border-border"
-		class:justify-between={!isCollapsed}
-		class:justify-center={isCollapsed}
-		class:px-3={!isCollapsed}
-		class:px-0={isCollapsed}
-	>
+	<div class="sidebar-head">
 		{#if !isCollapsed}
 			<div class="flex min-w-0 items-center gap-2">
 				<span data-testid="sidebar-logo" class="flex shrink-0 items-center">
@@ -369,51 +374,41 @@ onMount(() => {
 						onClick={onAppVersionClick}
 					/>
 				{/if}
-				<!-- The feature guide. Outside the version's `{#if}`: the version
-				     arrives after hydration and the "?" must not wait for it. The
-				     badge answers "what's new", this answers "what can it do". -->
-				<button
-					type="button"
-					class="guide-link relative flex h-[17px] w-[17px] shrink-0 cursor-pointer items-center justify-center rounded-full text-icon-muted transition-colors duration-150 hover:text-icon-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-					onclick={openGuide}
-					title={$t('guide.title')}
-					aria-label={$t('guide.title')}
-					aria-current={onGuidePage ? 'page' : undefined}
-				>
-					<CircleQuestionMark size={15} strokeWidth={2.1} aria-hidden="true" />
-				</button>
 			</div>
 		{:else}
 			<!-- Collapsed rail: the centered mark is also the expand affordance. -->
-			<button
-				type="button"
-				data-testid="sidebar-logo"
-				class="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors duration-150 hover:bg-surface-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-				onclick={toggleCollapse}
-				aria-label={logoButtonLabel}
-				title={logoButtonLabel}
-			>
-				<LogoMark size={20} />
-				{#if hasUnseenActivity}
-					<span
-						class="unseen-activity-dot"
-						data-testid="unseen-activity-indicator"
-						aria-hidden="true"
-					></span>
-				{/if}
-			</button>
+			<div class="sb-rail-action">
+				<button
+					type="button"
+					data-testid="sidebar-logo"
+					class="btn-icon-bare"
+					onclick={toggleCollapse}
+					aria-label={logoButtonLabel}
+					aria-describedby={`${sidebarId}-expand`}
+				>
+					<LogoMark size={20} />
+					{#if hasUnseenActivity}
+						<span
+							class="unseen-activity-dot"
+							data-testid="unseen-activity-indicator"
+							aria-hidden="true"
+						></span>
+					{/if}
+				</button>
+				{@render railTip('expand', logoButtonLabel)}
+			</div>
 		{/if}
 
 		<!-- Desktop: Collapse/Expand toggle (expanded state only; in collapsed
 		     state the logo mark itself expands the sidebar). -->
 		{#if !isCollapsed}
 			<button
-				class="desktop-only btn-icon-bare compose-btn ml-auto"
+				class="desktop-only btn-icon-bare ml-auto"
 				onclick={toggleCollapse}
 				aria-label={$t('sidebar.collapseSidebar')}
 				title={$t('sidebar.collapseSidebar')}
 			>
-				<ChevronLeft size={20} strokeWidth={2.2} aria-hidden="true" />
+				<ChevronLeft size={18} strokeWidth={2.2} aria-hidden="true" />
 		</button>
 		{/if}
 
@@ -423,185 +418,155 @@ onMount(() => {
 			onclick={() => sidebarOpen.set(false)}
 			aria-label={$t('sidebar.closeSidebar')}
 		>
-			<X size={24} strokeWidth={2} aria-hidden="true" />
+			<X size={18} strokeWidth={2} aria-hidden="true" />
 		</button>
 	</div>
 
-	<!-- Search + New Chat -->
-	<div class="shrink-0 py-2" class:px-3={!isCollapsed} class:px-0={isCollapsed}>
-		{#if isCollapsed}
-			<!-- Icon-only when collapsed. -->
-			<div class="collapsed-rail relative flex w-full flex-col items-center gap-2">
-				<button
-					data-testid="new-conversation"
-					class="compose-btn flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-accent transition-colors duration-150 hover:text-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-					onclick={handleNewConversation}
-					title={$t('sidebar.newChat')}
-					aria-label={$t('sidebar.newChat')}
-				>
-				<FilePen size={19} strokeWidth={2.1} aria-hidden="true" />
-				</button>
-				<button
-					type="button"
-					class="compose-btn flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-icon-muted transition-colors duration-150 hover:text-icon-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-					use:spotlightTarget={"sidebar.search"}
-					onclick={openSearchModal}
-					title={$t('sidebar.search')}
-					aria-label={$t('sidebar.searchConversations')}
-				>
-				<Search size={19} strokeWidth={2.1} aria-hidden="true" />
-				</button>
-				<button
-					type="button"
-					class="compose-btn flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-icon-muted transition-colors duration-150 hover:text-icon-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-					onclick={() => navigateAndClose('/knowledge')}
-					title={$t('sidebar.knowledgeBase')}
-					aria-label={$t('sidebar.openKnowledgeBase')}
-					aria-busy={knowledgePending}
-				>
-				{#if knowledgePending}
-					<Spinner size={18} />
-					{:else}
-					<BookOpen size={19} strokeWidth={2.1} aria-hidden="true" />
-				{/if}
-			</button>
-				<!-- The feature guide: the rail shows only the logo, so the "?" beside
-				     the version badge is not drawn here. -->
-				<button
-					type="button"
-					class="guide-rail-link compose-btn flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-icon-muted transition-colors duration-150 hover:text-icon-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-					onclick={openGuide}
-					title={$t('guide.title')}
-					aria-label={$t('guide.title')}
-					aria-current={onGuidePage ? 'page' : undefined}
-				>
-					<CircleQuestionMark size={19} strokeWidth={2.1} aria-hidden="true" />
-				</button>
-		</div>
-	{:else}
-		<!-- Expanded: search pill + compose icon in a single row -->
-		<div class="flex items-center gap-2">
-			<!-- Search pill. It gives way, not the icons beside it: `min-w-0` lets it shrink
-			     below its label and shortcut chip (a flex item will not go below its content
-			     otherwise, and at the sidebar's narrowest it pushed Knowledge Base past the
-			     sidebar's edge, under the page), and as a size container it drops the chip
-			     when there is no room for it (Task 9b). -->
+	{#snippet railTip(id: string, label: string)}
+		<span class="tooltip-bubble sb-rail-tip" role="tooltip" id={`${sidebarId}-${id}`}>{label}</span>
+	{/snippet}
+	{#snippet knowledgeButton()}
+		<button
+			type="button"
+			class={isCollapsed ? 'btn-icon-bare' : 'btn-secondary btn-sm'}
+			onclick={() => navigateAndClose('/knowledge')}
+			title={!isCollapsed ? $t('sidebar.knowledgeBase') : undefined}
+			aria-label={$t('sidebar.openKnowledgeBase')}
+			aria-describedby={isCollapsed ? `${sidebarId}-knowledge` : undefined}
+			aria-busy={knowledgePending}
+			aria-current={page.url.pathname === '/knowledge' ? 'page' : undefined}
+		>
+			{#if knowledgePending}
+				<Spinner size={16} />
+			{:else}
+				<BookOpen size={16} strokeWidth={1.9} aria-hidden="true" />
+			{/if}
+			{#if !isCollapsed}<span class="btn-label">{$t('sidebar.knowledgeBase')}</span>{/if}
+		</button>
+	{/snippet}
+	{#snippet guideButton()}
+		<button
+			type="button"
+			class={isCollapsed ? 'btn-icon-bare' : 'btn-secondary btn-sm'}
+			onclick={openGuide}
+			title={!isCollapsed ? $t('sidebar.guide') : undefined}
+			aria-label={$t('sidebar.guide')}
+			aria-describedby={isCollapsed ? `${sidebarId}-guide` : undefined}
+			aria-current={onGuidePage ? 'page' : undefined}
+		>
+			<CircleQuestionMark size={16} strokeWidth={1.9} aria-hidden="true" />
+			{#if !isCollapsed}<span class="btn-label">{$t('sidebar.guide')}</span>{/if}
+		</button>
+	{/snippet}
+
+	<div class="sidebar-actions" class:collapsed-rail={isCollapsed}>
+		<div class:sb-rail-action={isCollapsed}>
 			<button
 				type="button"
-				class="search-pill @container flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-lg border border-border px-3 py-2 text-left text-sm text-text-muted transition-colors duration-150 hover:border-border-focus hover:bg-surface-page focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+				data-testid="new-conversation"
+				class={isCollapsed ? 'btn-icon-bare' : 'btn-secondary btn-block'}
+				onclick={handleNewConversation}
+				aria-label={$t('sidebar.newChat')}
+				aria-describedby={isCollapsed ? `${sidebarId}-new` : undefined}
+			>
+				<MessageSquarePlus size={18} strokeWidth={2} class="text-accent" aria-hidden="true" />
+				{#if !isCollapsed}<span class="btn-label">{$t('sidebar.newChat')}</span>{/if}
+			</button>
+			{#if isCollapsed}{@render railTip('new', $t('sidebar.newChat'))}{/if}
+		</div>
+		<div class:sb-rail-action={isCollapsed}>
+			<button
+				type="button"
+				class={isCollapsed ? 'btn-icon-bare' : 'sb-search'}
+				data-testid="sidebar-search"
 				use:spotlightTarget={"sidebar.search"}
 				onclick={openSearchModal}
 				aria-label={$t('sidebar.searchConversations')}
+				aria-describedby={isCollapsed ? `${sidebarId}-search` : undefined}
 			>
-				<Search size={15} strokeWidth={2.1} class="shrink-0 text-icon-muted" aria-hidden="true" />
-					<span class="flex-1 truncate">{$t('sidebar.search')}</span>
-					<kbd
-						class="search-shortcut-hint shrink-0 @max-[7.5rem]:hidden rounded border border-border px-1.5 py-0.5 font-sans text-[11px] text-text-muted"
-						data-testid="search-shortcut-hint"
-						aria-hidden="true"
-					>{searchShortcutHint}</kbd>
-				</button>
-				<!-- New chat compose button -->
-				<button
-					data-testid="new-conversation"
-					class="compose-btn flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-accent transition-colors duration-150 hover:text-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-					onclick={handleNewConversation}
-					title={$t('sidebar.newChat')}
-					aria-label={$t('sidebar.newChat')}
-				>
-			<FilePen size={18} strokeWidth={2.1} aria-hidden="true" />
-				</button>
-				<button
-					type="button"
-					class="compose-btn flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-icon-muted transition-colors duration-150 hover:text-icon-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-					onclick={() => navigateAndClose('/knowledge')}
-					title={$t('sidebar.knowledgeBase')}
-					aria-label={$t('sidebar.openKnowledgeBase')}
-					aria-busy={knowledgePending}
-				>
-			{#if knowledgePending}
-					<Spinner size={18} />
-				{:else}
-					<BookOpen size={18} strokeWidth={2.1} aria-hidden="true" />
+				<Search size={isCollapsed ? 18 : 15} strokeWidth={2.1} aria-hidden="true" />
+				{#if !isCollapsed}
+					<span class="btn-label">{$t('sidebar.search')}</span>
+					<kbd class="search-shortcut-hint" data-testid="search-shortcut-hint" aria-hidden="true">{searchShortcutHint}</kbd>
 				{/if}
-				</button>
+			</button>
+			{#if isCollapsed}{@render railTip('search', $t('sidebar.search'))}{/if}
+		</div>
+		{#if isCollapsed}
+			<div class="sb-rail-action">
+				{@render knowledgeButton()}
+				{@render railTip('knowledge', $t('sidebar.knowledgeBase'))}
+			</div>
+			<div class="sb-rail-action">
+				{@render guideButton()}
+				{@render railTip('guide', $t('sidebar.guide'))}
+			</div>
+		{:else}
+			<div class="sb-pair" data-testid="sidebar-link-pair">
+				{@render knowledgeButton()}
+				{@render guideButton()}
 			</div>
 		{/if}
 	</div>
 
-	<!-- Conversation list -->
-	<div data-testid="sidebar-scroll" class="flex-1 overflow-y-auto py-sm" class:px-sm={!isCollapsed} class:px-1={isCollapsed} style="pointer-events: auto;">
+	<div data-testid="sidebar-scroll" class="sidebar-scroll">
 		{#if !isCollapsed}
-			<ConversationList
-				initialConversations={conversationsData}
-				initialProjects={projectsData}
-			/>
+			<ConversationList initialConversations={conversationsData} initialProjects={projectsData} />
 		{/if}
 	</div>
 
-	<!-- Bottom: Profile + Logout -->
-	<div class="shrink-0 border-t border-border py-sm" class:px-0={isCollapsed} class:px-3={!isCollapsed}>
-		{#if isCollapsed}
-			<!-- Collapsed: two stacked icons with doubled gap -->
-			<div class="flex flex-col items-center gap-2">
-				<button
-					type="button"
-					class="profile-btn flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-					onclick={() => navigateAndClose('/settings')}
-					title={$t('sidebar.settings')}
-					aria-label={$t('sidebar.openSettings')}
-				>
-					<AvatarCircle
-						userId={user?.id ?? 'default'}
-						name={user?.displayName ?? null}
-						profilePicture={$avatarState.profilePicture}
-					cacheBuster={$avatarState.cacheBuster}
-						size={22}
-					/>
-				</button>
-		<button
-				type="button"
-				class="logout-btn flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-icon-muted transition-colors duration-150 hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-				onclick={requestLogout}
-				title={$t('sidebar.logout')}
-				aria-label={$t('sidebar.logout')}
-			>
-				<LogOut size={17} strokeWidth={2} aria-hidden="true" />
-			</button>
-		</div>
-	{:else}
-			<!-- Expanded: profile info (→ settings) + logout icon in one row -->
-			<div class="flex items-center gap-2">
-				<button
-					type="button"
-					class="profile-btn flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-lg px-1.5 py-1.5 text-sm text-text-secondary transition-colors duration-150 hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-					onclick={() => navigateAndClose('/settings')}
-					aria-label={$t('sidebar.openSettings')}
-				>
-					<AvatarCircle
-						userId={user?.id ?? 'default'}
-						name={user?.displayName ?? null}
-						profilePicture={$avatarState.profilePicture}
-					cacheBuster={$avatarState.cacheBuster}
-						size={28}
-					/>
-					<div class="min-w-0 flex-1 text-left">
-						<div class="truncate text-sm font-medium text-text-primary">{user?.displayName ?? $t('sidebar.profile')}</div>
-						<div class="truncate text-xs text-text-muted">{user?.email ?? ''}</div>
-					</div>
-				</button>
+	<div class="sidebar-foot">
+		<div class="min-w-0 flex-1" class:sb-rail-action={isCollapsed}>
 			<button
 				type="button"
-				class="logout-btn flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-icon-muted transition-colors duration-150 hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-				onclick={requestLogout}
-				title={$t('sidebar.logout')}
-				aria-label={$t('sidebar.logout')}
+				bind:this={accountTrigger}
+				class={isCollapsed ? 'btn-icon-bare' : 'sb-account'}
+				onclick={() => (accountOpen = !accountOpen)}
+				aria-label={$t('sidebar.accountMenu')}
+				aria-describedby={isCollapsed ? `${sidebarId}-account` : undefined}
+				aria-haspopup="menu"
+				aria-expanded={accountOpen}
 			>
-				<LogOut size={17} strokeWidth={2} aria-hidden="true" />
+				<AvatarCircle
+					userId={user?.id ?? 'default'}
+					name={user?.displayName ?? null}
+					profilePicture={$avatarState.profilePicture}
+					cacheBuster={$avatarState.cacheBuster}
+					size={isCollapsed ? 26 : 28}
+				/>
+				{#if !isCollapsed}
+					<span class="sb-account-text">
+						<span class="btn-label sb-account-name" title={user?.displayName ?? undefined}>{user?.displayName ?? $t('sidebar.profile')}</span>
+						<span class="btn-label sb-account-mail" title={user?.email}>{user?.email ?? ''}</span>
+					</span>
+				{/if}
 			</button>
-			</div>
+			{#if isCollapsed}{@render railTip('account', $t('sidebar.accountMenu'))}{/if}
+		</div>
+		{#if !isCollapsed}
+			<button
+				type="button"
+				class="btn-icon-bare"
+				onclick={() => navigateAndClose('/settings')}
+				title={$t('sidebar.settings')}
+				aria-label={$t('sidebar.openSettings')}
+			>
+				<Settings size={18} strokeWidth={2} aria-hidden="true" />
+			</button>
 		{/if}
 	</div>
+
+	<Menu open={accountOpen} trigger={accountTrigger} label={$t('sidebar.accountMenu')}
+		onClose={() => (accountOpen = false)} side="above" phonePresentation="anchored">
+		<button type="button" class="menu-item" role="menuitem" onclick={() => navigateAndClose('/settings')}>
+			<Settings size={16} strokeWidth={2} aria-hidden="true" />
+			<span class="menu-text">{$t('sidebar.settings')}</span>
+		</button>
+		<button type="button" class="menu-item menu-item--danger" role="menuitem" onclick={requestLogout}>
+			<LogOut size={16} strokeWidth={2} aria-hidden="true" />
+			<span class="menu-text">{$t('sidebar.logout')}</span>
+		</button>
+	</Menu>
 
 	{#if isDesktop && !isCollapsed}
 		<button
@@ -638,17 +603,13 @@ onMount(() => {
 
 	.sidebar-panel.transitions-enabled {
 		transition:
-			width 240ms cubic-bezier(0.22, 1, 0.36, 1),
-			transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
-			translate 240ms cubic-bezier(0.22, 1, 0.36, 1),
-			opacity 180ms cubic-bezier(0.22, 1, 0.36, 1),
-			background-color 150ms cubic-bezier(0.4, 0, 0.2, 1),
-			border-color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+			width var(--duration-emphasis) var(--ease-emphasis),
+			translate var(--duration-emphasis) var(--ease-emphasis),
+			opacity var(--duration-standard) var(--ease-out);
 	}
 
 	.sidebar-panel.sidebar-collapsed {
-		width: 48px;
-		overflow: hidden;
+		width: var(--sidebar-rail-w);
 	}
 
 	.sidebar-panel.sidebar-resizing {
@@ -690,30 +651,6 @@ onMount(() => {
 		background: var(--accent);
 	}
 
-	.search-pill {
-		background: color-mix(in srgb, var(--surface-elevated) 60%, var(--surface-overlay) 40%);
-	}
-
-	.search-pill:hover {
-		background: var(--surface-page);
-	}
-
-	.search-shortcut-hint {
-		background: color-mix(in srgb, var(--border-default) 14%, transparent 86%);
-		line-height: 1.4;
-	}
-
-	/* No keyboard chord on a touch screen (FB-9): the chip is plain wasted space
-	   there, and its width goes back to the label. The query is the one
-	   `isTouchDevice()` asks (`chordsAreDrawn()` in keyboard-shortcuts.ts); a
-	   rule here, not a conditional, because the sidebar is rendered on the
-	   server, which cannot know the pointer. */
-	@media (hover: none) and (pointer: coarse) {
-		.search-shortcut-hint {
-			display: none;
-		}
-	}
-
 	/* Collapsed-rail active-conversation indicator (ADR-0043 #3): a small
 	   corner dot on the LogoMark/expand-toggle button — distinct from a
 	   border/strip so it never reads as an accent on New Chat. */
@@ -727,78 +664,6 @@ onMount(() => {
 		background: var(--accent);
 		box-shadow: 0 0 0 2px var(--surface-overlay);
 		pointer-events: none;
-	}
-
-	.compose-btn {
-		min-height: var(--hit);
-		min-width: var(--hit);
-		border: 1px solid transparent;
-	}
-
-	.compose-btn:hover {
-		background: color-mix(in srgb, var(--border-default) 18%, transparent 82%);
-		border-color: var(--border-default);
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.compose-btn {
-			transition: none;
-		}
-	}
-
-	.logout-btn {
-		border: 1px solid transparent;
-	}
-
-	.logout-btn:hover {
-		background: color-mix(in srgb, var(--border-default) 18%, transparent 82%);
-		border-color: var(--border-default);
-	}
-
-	.profile-btn {
-		border: 1px solid transparent;
-		border-radius: 0.5rem;
-	}
-
-	.profile-btn:hover {
-		background: color-mix(in srgb, var(--border-default) 18%, transparent 82%);
-		border-color: var(--border-default);
-	}
-
-	/* The feature guide's "?" beside the version badge (design 3.1): a quiet
-	   circle as tall as the badge (11px text, 2px padding and a 1px border either
-	   side: 17px), so it sits in the header's row without growing it. It is not
-	   `.btn-icon-bare` or `.compose-btn`: the touch rule stretches those to 44px. */
-	.guide-link {
-		border: 1px solid transparent;
-	}
-
-	.guide-link:hover {
-		background: color-mix(in srgb, var(--border-default) 18%, transparent 82%);
-		border-color: var(--border-default);
-	}
-
-	/* On the guide the "?" shows as active, here and in the collapsed rail: the
-	   accent glyph on a tint of it, which reads as "you are here" and not as an
-	   action, as the rail's accent New chat does. */
-	.guide-link[aria-current='page'],
-	.guide-rail-link[aria-current='page'] {
-		color: var(--accent);
-		background: color-mix(in srgb, var(--accent) 14%, transparent);
-	}
-
-	/* A finger needs 44px, and the header is 64px tall, so the touch area is a
-	   pseudo-element, not a taller button. It is 44px square: 13.5px past the
-	   circle above and below, 19px past it on the far side and only the 8px gap
-	   towards the badge, so that it never covers the badge. `inset` is measured
-	   from the padding box, which is the circle less its 1px border, hence the
-	   1px more on each side. */
-	@media (max-width: 767px) {
-		.guide-link::after {
-			content: '';
-			position: absolute;
-			inset: -14.5px -20px -14.5px -9px;
-		}
 	}
 
 	@media (max-width: 1023px) {
@@ -819,7 +684,7 @@ onMount(() => {
 		}
 
 		.sidebar-panel.sidebar-collapsed {
-			width: 48px;
+			width: var(--sidebar-rail-w);
 		}
 
 		.mobile-overlay {

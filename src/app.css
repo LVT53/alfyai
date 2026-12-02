@@ -8,6 +8,7 @@
 @import "./lib/styles/kit/70-states.css" layer(components);
 @import "./lib/styles/kit/80-lists.css" layer(components);
 @import "./lib/styles/kit/85-section-index.css" layer(components);
+@import "./lib/styles/kit/90-chrome.css" layer(components);
 @config "../tailwind.config.ts";
 @source "./**/*.{svelte,ts,js}";
 

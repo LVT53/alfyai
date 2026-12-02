@@ -55,8 +55,10 @@ export async function waitForHydration(page: Page) {
 }
 
 export async function logout(page: Page) {
-	const logoutBtn = page.getByRole("button", { name: "Logout" });
-	if (await logoutBtn.isVisible()) {
+	const account = page.getByRole("button", { name: "Account menu" });
+	if (await account.isVisible()) {
+		await account.click();
+		const logoutBtn = page.getByRole("menuitem", { name: "Log out" });
 		await logoutBtn.click();
 		// ADR-0043 Slice 16: logout now opens a ConfirmDialog before ending
 		// the session. Confirm to proceed to /login.
@@ -94,12 +96,9 @@ export async function ensureSidebarExpanded(page: Page) {
 	await expect(
 		page.getByRole("button", { name: "Collapse sidebar" }),
 	).toBeVisible({ timeout: 5000 });
-	// The label flips with the store, at the start of the aside's 240ms width
-	// transition (`width 240ms` on `.sidebar-panel.transitions-enabled` in
-	// Sidebar.svelte), so a caller that clicks or measures a row right after
-	// this returns could hit it mid-animation. Wait the transition out: the
-	// aside's box must report the same rect across two frames (the no-op path,
-	// already expanded, settles at once).
+	// The button's label changes as the width transition starts. A steady
+	// box alone cannot tell when its descendants have finished entering.
+	await waitForMotionToSettle(page);
 	await waitForStableBoundingBox(sidebar);
 }
 

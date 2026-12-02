@@ -214,7 +214,7 @@ describe("Sidebar — collapsed-rail active-conversation indicator (Task 11 / A4
 		).not.toBeInTheDocument();
 		const logoButton = screen.getByTestId("sidebar-logo");
 		expect(logoButton).toHaveAttribute("aria-label", "Expand sidebar");
-		expect(logoButton).toHaveAttribute("title", "Expand sidebar");
+		expect(logoButton).toHaveAccessibleDescription("Expand sidebar");
 	});
 
 	it("shows a decorative dot on the logo button when another conversation has an unseen badge", () => {
@@ -459,7 +459,7 @@ describe("Sidebar — the guide's Show me", () => {
 			// is when its control is not on screen (`afterEach` puts the stub back).
 			const withLayout = Element.prototype.getClientRects;
 			Element.prototype.getClientRects = function (this: Element) {
-				return this.closest(".search-pill")
+				return this.closest(".sb-search")
 					? ([] as unknown as DOMRectList)
 					: withLayout.call(this);
 			};
@@ -523,7 +523,7 @@ describe("Sidebar — the guide's Show me", () => {
 			expect(get(spotlightRequest)).toBeNull();
 			vi.advanceTimersToNextFrame();
 			expect(ringing()).toEqual([searchPill()]);
-			expect(ringing()[0]).not.toHaveClass("search-pill");
+			expect(ringing()[0]).not.toHaveClass("sb-search");
 		});
 
 		it("rings the search pill and changes nothing else", async () => {
@@ -536,7 +536,7 @@ describe("Sidebar — the guide's Show me", () => {
 			expect(get(sidebarOpen)).toBe(false);
 			vi.advanceTimersToNextFrame();
 			expect(ringing()).toEqual([searchPill()]);
-			expect(searchPill()).toHaveClass("search-pill");
+			expect(searchPill()).toHaveClass("sb-search");
 		});
 
 		it("rings the Projects header of the open sidebar and changes nothing else", async () => {
@@ -612,13 +612,8 @@ describe("Sidebar — the viewport", () => {
 	});
 });
 
-// The Feature Guide's ways in (design 3.1): a "?" beside the version badge in
-// the expanded header, a fourth button in the collapsed rail (the rail shows
-// only the logo, so the badge and the "?" are gone there), and, on a phone, a
-// row in the header's user menu (`Header.test.ts`).
-describe("Sidebar — the ? that opens the feature guide", () => {
-	const guideButton = () =>
-		screen.getByRole("button", { name: "What AlfyAI can do" });
+describe("Sidebar — the Guide button", () => {
+	const guideButton = () => screen.getByRole("button", { name: "Guide" });
 	const appVersion = { compact: "v2.0.1", full: "2.0.1 (abc1234)" };
 
 	beforeEach(() => {
@@ -638,9 +633,9 @@ describe("Sidebar — the ? that opens the feature guide", () => {
 		uiLanguage.set("en");
 	});
 
-	describe("beside the version badge", () => {
-		// The version arrives after hydration; the "?" must not wait for it.
-		it("puts a ? beside the version badge that opens the guide, before the version has loaded", async () => {
+	describe("in the expanded sidebar", () => {
+		// The version arrives after hydration; Guide is available immediately.
+		it("shows Guide in the navigation pair that opens the guide, before the version has loaded", async () => {
 			render(Sidebar, { open: true, appVersion: null });
 
 			await fireEvent.click(guideButton());
@@ -648,15 +643,17 @@ describe("Sidebar — the ? that opens the feature guide", () => {
 			expect(goto).toHaveBeenCalledWith("/guide");
 		});
 
-		it("sits right after the badge once the version has arrived", () => {
+		it("keeps the release badge separate from the navigation pair", () => {
 			render(Sidebar, { open: true, appVersion });
 
 			const badge = screen.getByRole("button", { name: "App version v2.0.1" });
-			expect(badge.nextElementSibling).toBe(guideButton());
-			expect(guideButton().closest(".sidebar-header")).not.toBeNull();
+			expect(badge.closest(".sidebar-head")).not.toBeNull();
+			expect(screen.getByTestId("sidebar-link-pair")).toContainElement(
+				guideButton(),
+			);
 		});
 
-		it("leaves each button its own job: the badge replays the release card, the ? opens the guide", async () => {
+		it("leaves each button its own job: the badge replays the release card, Guide opens its page", async () => {
 			const onAppVersionClick = vi.fn();
 			render(Sidebar, { open: true, appVersion, onAppVersionClick });
 
@@ -671,35 +668,23 @@ describe("Sidebar — the ? that opens the feature guide", () => {
 			expect(onAppVersionClick).toHaveBeenCalledTimes(1);
 		});
 
-		it("is named and titled with the guide's title, in the reader's language", () => {
+		it("is named and titled with Guide, in the reader's language", () => {
 			const { unmount } = render(Sidebar, { open: true });
-			expect(guideButton()).toHaveAttribute("title", "What AlfyAI can do");
+			expect(guideButton()).toHaveAttribute("title", "Guide");
 			unmount();
 
 			uiLanguage.set("hu");
 			render(Sidebar, { open: true });
 			const hungarian = screen.getByRole("button", {
-				name: "Amit az AlfyAI tud",
+				name: "Útmutató",
 			});
-			expect(hungarian).toHaveAttribute("title", "Amit az AlfyAI tud");
+			expect(hungarian).toHaveAttribute("title", "Útmutató");
 		});
 
-		it("is drawn once, in the header", () => {
+		it("is drawn once", () => {
 			render(Sidebar, { open: true, appVersion });
 
-			expect(
-				screen.getAllByRole("button", { name: "What AlfyAI can do" }),
-			).toHaveLength(1);
-		});
-
-		// `app.css` forces `.btn-icon-bare` and `.compose-btn` to 44 px under 768 px,
-		// which would turn a badge-high circle into a 44 px box and grow the header.
-		// Its touch area is a pseudo-element instead.
-		it("is not one of the classes that app.css stretches to 44 px on a phone", () => {
-			render(Sidebar, { open: true, appVersion });
-
-			expect(guideButton()).not.toHaveClass("btn-icon-bare");
-			expect(guideButton()).not.toHaveClass("compose-btn");
+			expect(screen.getAllByRole("button", { name: "Guide" })).toHaveLength(1);
 		});
 
 		it("closes the phone drawer when it opens the guide", async () => {
@@ -725,7 +710,7 @@ describe("Sidebar — the ? that opens the feature guide", () => {
 	});
 
 	describe("the current page", () => {
-		it("marks the ? as the current page on the guide", () => {
+		it("marks Guide as the current page on the guide", () => {
 			page.url.pathname = "/guide";
 			render(Sidebar, { open: true });
 
@@ -770,7 +755,7 @@ describe("Sidebar — the ? that opens the feature guide", () => {
 			sidebarCollapsed.set(true);
 		});
 
-		it("puts a ? in the collapsed rail", async () => {
+		it("shows Guide in the collapsed rail", async () => {
 			render(Sidebar, { open: true, appVersion });
 
 			await fireEvent.click(guideButton());
@@ -781,7 +766,7 @@ describe("Sidebar — the ? that opens the feature guide", () => {
 		it("is the rail's fourth button, after Knowledge", () => {
 			render(Sidebar, { open: true });
 
-			const rail = guideButton().parentElement;
+			const rail = guideButton().closest(".collapsed-rail");
 			expect(rail).toHaveClass("collapsed-rail");
 			expect(
 				within(rail as HTMLElement)
@@ -791,18 +776,15 @@ describe("Sidebar — the ? that opens the feature guide", () => {
 				"New chat",
 				"Search chats, memory, documents and more",
 				"Open knowledge base",
-				"What AlfyAI can do",
+				"Guide",
 			]);
-			expect(knowledgeButton().nextElementSibling).toBe(guideButton());
 		});
 
-		it("is named and titled with the guide's title, and is the only one", () => {
+		it("shows a Guide tooltip only in the rail", () => {
 			render(Sidebar, { open: true, appVersion });
 
-			expect(guideButton()).toHaveAttribute("title", "What AlfyAI can do");
-			expect(
-				screen.getAllByRole("button", { name: "What AlfyAI can do" }),
-			).toHaveLength(1);
+			expect(guideButton().nextElementSibling).toHaveTextContent("Guide");
+			expect(screen.getAllByRole("button", { name: "Guide" })).toHaveLength(1);
 			// The badge is gone with the rest of the expanded header.
 			expect(
 				screen.queryByRole("button", { name: "App version v2.0.1" }),
@@ -812,13 +794,11 @@ describe("Sidebar — the ? that opens the feature guide", () => {
 		it("is styled like the rail's other buttons", () => {
 			render(Sidebar, { open: true });
 
-			for (const className of ["compose-btn", "h-9", "w-9", "rounded-lg"]) {
-				expect(guideButton()).toHaveClass(className);
-				expect(knowledgeButton()).toHaveClass(className);
-			}
+			expect(guideButton()).toHaveClass("btn-icon-bare");
+			expect(knowledgeButton()).toHaveClass("btn-icon-bare");
 		});
 
-		it("marks the current page on the guide, as the ? beside the badge does", () => {
+		it("marks the current page on the guide, in the collapsed rail", () => {
 			page.url.pathname = "/guide";
 			render(Sidebar, { open: true });
 

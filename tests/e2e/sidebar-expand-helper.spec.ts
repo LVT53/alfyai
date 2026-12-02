@@ -1,13 +1,13 @@
 // What `ensureSidebarExpanded` (tests/e2e/helpers.ts) promises the specs that call it: when it
 // returns, the sidebar is open and nothing in it is still moving, so a click or a measurement
-// made right after meets the settled sidebar and not one that is mid-way through its 240 ms
+// made right after meets the settled sidebar and not one that is mid-way through its 250 ms
 // width transition. Two ways of arriving at an open sidebar are held, because they start the
 // transition differently: a click on the rail's expand button, and a page that remembers the
 // sidebar as open, whose hydration opens it. Without the helper's wait both fail here.
 import { expect, type Page, test } from "@playwright/test";
 import { ensureSidebarExpanded, login } from "./helpers";
 
-/** How long the sidebar is watched after the helper returns: its transition is 240 ms. */
+/** How long the sidebar is watched after the helper returns: its transition is 250 ms. */
 const WATCH_MS = 500;
 
 /**

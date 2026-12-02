@@ -350,11 +350,8 @@ let showAtlasCompletedBadge = $derived(
   bind:this={rowRef}
   data-testid="conversation-item"
 	data-conversation-id={conversation.id}
-  class="group relative flex min-h-[32px] cursor-pointer items-center justify-between rounded-lg border border-transparent transition-colors duration-150 hover:border-border-subtle hover:bg-surface-elevated focus-visible:bg-surface-elevated focus-visible:outline-none"
-	style="padding: 0 0 0 6px; pointer-events: auto;"
-  class:bg-surface-elevated={active}
-  class:border-accent={active}
-  class:shadow-sm={active}
+  class="sb-row sb-chat-row"
+  class:sb-row-current={active}
 	class:conversation-item-dragging={isDragging}
 	class:conversation-item-selecting={selecting}
 	class:conversation-item-selected={selecting && selected}
@@ -381,7 +378,7 @@ let showAtlasCompletedBadge = $derived(
 				onblur={saveRename}
 				onkeydown={handleKeydown}
 				onclick={(event) => event.stopPropagation()}
-				class="min-h-[44px] w-full rounded-sm border border-border bg-surface-page px-2 py-1 text-sm font-sans text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-accent"
+				class="input input-sm"
 			/>
 		{:else}
 			<div class="flex min-w-0 items-center gap-1.5 px-1.5">
@@ -461,12 +458,11 @@ let showAtlasCompletedBadge = $derived(
 	<!-- While a selection is open the row has no options button and no menu: the
 	     box on the left is its only control. -->
 	{#if !selecting}
-	<div class="relative flex min-h-[32px] min-w-[28px] flex-shrink-0 items-center justify-center">
+	<div class="sb-row-actions">
 		<button
 			bind:this={triggerRef}
-			class="btn-icon-bare flex min-h-[28px] min-w-[28px] flex-shrink-0 items-center justify-center rounded-md text-icon-muted opacity-100 transition-colors duration-150 hover:bg-surface-page hover:text-icon-primary hover:opacity-100 focus-visible:bg-surface-page focus-visible:opacity-100 focus-visible:outline-none md:opacity-0 md:group-hover:opacity-100 cursor-pointer"
-			class:opacity-100={menuOpen || active}
-			class:md:opacity-100={menuOpen || active}
+			class="btn-icon-bare sb-row-action"
+			class:sb-row-action-visible={menuOpen || active}
 			onclick={toggleMenu}
 			onkeydown={handleTriggerKeydown}
 			aria-label={$t('sidebar.conversationOptions')}
