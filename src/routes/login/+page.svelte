@@ -458,17 +458,17 @@ async function verifySecondStep(event?: SubmitEvent) {
 
         <div class="mt-lg flex flex-col items-center gap-2">
           {#if step === 'backup'}
-            <button type="button" class="link min-h-[var(--hit)] text-xs px-sm py-xs" onclick={switchToApp}>
+            <button type="button" class="link link--sm min-h-[var(--hit)] px-sm py-xs" onclick={switchToApp}>
               <KeyRound size={13} strokeWidth={2} aria-hidden="true" />
               {$t('login.twoStepUseApp')}
             </button>
           {:else}
-            <button type="button" class="link min-h-[var(--hit)] text-xs px-sm py-xs" onclick={switchToBackup}>
+            <button type="button" class="link link--sm min-h-[var(--hit)] px-sm py-xs" onclick={switchToBackup}>
               <KeyRound size={13} strokeWidth={2} aria-hidden="true" />
               {$t('login.twoStepUseBackup')}
             </button>
           {/if}
-          <button type="button" class="link min-h-[var(--hit)] text-xs px-sm py-xs" onclick={backToPassword}>
+          <button type="button" class="link link--sm min-h-[var(--hit)] px-sm py-xs" onclick={backToPassword}>
             <ArrowLeft size={13} strokeWidth={2} aria-hidden="true" />
             {$t('login.twoStepBack')}
           </button>

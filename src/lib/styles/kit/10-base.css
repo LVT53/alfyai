@@ -24,11 +24,15 @@
 	color: var(--text-primary);
 }
 
-button.link {
-	position: relative;
+button.link,
+.link:has(> svg) {
 	display: inline-flex;
 	align-items: center;
 	gap: var(--space-xs);
+}
+
+button.link {
+	position: relative;
 	text-align: inherit;
 	cursor: pointer;
 }
@@ -37,4 +41,21 @@ button.link::after {
 	content: "";
 	position: absolute;
 	inset: min(0px, calc((100% - var(--hit)) / 2));
+}
+
+.link--sm {
+	font-size: var(--text-xs);
+}
+
+.link--muted {
+	color: var(--text-secondary);
+	text-decoration: none;
+}
+
+.link-chevron {
+	transition: transform var(--duration-standard) var(--ease-out);
+}
+
+.link[aria-expanded="true"] .link-chevron {
+	transform: rotate(90deg);
 }
