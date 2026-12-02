@@ -15,6 +15,7 @@ export const SECTION_DRAWING_SPOTS: Readonly<
 	ask: [
 		"thinking",
 		"model",
+		"room",
 		"sources",
 		"attach",
 		"atlas",

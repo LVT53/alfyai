@@ -264,15 +264,22 @@
 }
 .card:where([data-kit]).card--link {
 	padding: 12px 14px;
-	background-color: var(--surface-page);
 	transition:
 		background-color var(--duration-standard) var(--ease-out),
 		border-color var(--duration-standard) var(--ease-out),
 		scale var(--duration-standard) var(--ease-out);
 }
 .card:where([data-kit]).card--link:hover {
-	background-color: var(--surface-overlay);
-	border-color: var(--border-default);
+	background-color: color-mix(
+		in srgb,
+		var(--text-primary) 3%,
+		var(--surface-overlay)
+	);
+	border-color: color-mix(
+		in srgb,
+		var(--text-primary) 18%,
+		var(--border-default)
+	);
 }
 .card:where([data-kit]).card--link:active {
 	scale: 0.99;
