@@ -358,20 +358,10 @@ const connectionsDict = {
 			"Microsoft couldn't complete the connection. Please try again.",
 		"connections.oauthReturn.reason.generic": "Please try again.",
 
-		// Issue 7.4 — Option C (composer cloud-connector warn-once modal) +
-		// Option A (settings "Private, on-device processing" local-distill toggle).
+		// The composer asks before sharing connected-account details with a cloud model.
 		"connections.cloudWarning.title": "Sending data to a cloud model",
 		"connections.cloudWarning.description":
-			"This chat model is a third-party cloud model. Data from your connected accounts (like calendar, email, or files) may be sent to it to answer your message. You can continue, or keep this data on this device with local mode.",
-		"connections.cloudWarning.continue": "Continue",
-		"connections.cloudWarning.enableLocalMode": "Turn on local mode",
-
-		"connections.locality.title": "Private, on-device processing",
-		"connections.locality.toggleLabel": "Keep connector data on this device",
-		"connections.locality.help":
-			"When on, a local model summarizes your connected-account data before any third-party cloud model sees it. This keeps raw data on-device but may reduce answer detail.",
-		"connections.locality.fidelityNote":
-			"Local summarization aims to preserve the details relevant to your question, though some nuance can be lost compared to sending the raw data.",
+			"This chat model is a third-party cloud model. Data from your connected accounts (like calendar, email, or files) may be sent to it to answer your message. You can continue or have AlfyAI’s own model process the data on AlfyAI’s server.",
 
 		// The permission card (WriteConfirmCard.svelte): Alfy asks before it
 		// changes anything in a connected account. write-card.ts on the server
@@ -655,11 +645,12 @@ const connectionsDict = {
 			"Browse artists, albums, tracks and playlists.",
 
 		// The privacy control, now the first thing on the page.
-		"connections.locality.headline": "Keep connected data on this device",
+		"connections.locality.headline":
+			"Keep connected data on AlfyAI's own model",
 		"connections.locality.summary":
-			"A model on this machine summarises what your accounts return, so the full text never leaves.",
+			"AlfyAI’s own model processes connected data on AlfyAI’s server. Eligible cloud models can receive a summary.",
 		"connections.locality.tooltip":
-			"Summaries aim to keep the details your question needs. With this off, the cloud model you pick sees the calendar entries, files and mail your question touches.",
+			"With this off, a cloud provider marked as keeping no data can receive connected-account details.",
 		"connections.locality.badgeOn": "On",
 		"connections.locality.badgeOff": "Off",
 		// A locality read that failed is not the same answer as "off". The
@@ -753,10 +744,9 @@ const connectionsDict = {
 		"connections.states.saveFailed.home":
 			"Saving the home location for {provider}",
 		"connections.states.saveFailed.disconnect": "Disconnecting {provider}",
-		"connections.states.saveFailed.privacyOn":
-			"Turning on on-device processing",
+		"connections.states.saveFailed.privacyOn": "Turning on private processing",
 		"connections.states.saveFailed.privacyOff":
-			"Turning off on-device processing",
+			"Turning off private processing",
 		"connections.states.partialGrant.title":
 			"You allowed {allowed}, but not {missing}",
 		"connections.states.partialGrant.titleNoneAllowed":
@@ -862,21 +852,22 @@ const connectionsDict = {
 		"connections.chat.noAccounts": "No accounts connected yet",
 		"connections.chat.needsAttention": "{provider} needs attention",
 		"connections.chat.toggleLabel": "Connections · {count}",
-		"connections.chat.cloudTitle": "This message would leave your machine",
+		"connections.chat.cloudTitle": "Share connected data with a cloud model?",
 		"connections.chat.cloudBody":
 			"You picked {cloudModel}, which runs at {vendor}. Data from your connected accounts would be sent there to answer this.",
 		"connections.chat.cloudBodyNoVendor":
 			"You picked {cloudModel}, a cloud model. Data from your connected accounts would be sent there to answer this.",
-		"connections.chat.cloudLocalRow": "{localModel}, on this machine",
-		"connections.chat.cloudLocalRowGeneric": "A model on this machine",
-		"connections.chat.cloudLocalNote": "nothing leaves",
+		"connections.chat.cloudLocalRow": "{localModel}, on AlfyAI’s server",
+		"connections.chat.cloudLocalRowGeneric":
+			"AlfyAI’s own model, on its server",
+		"connections.chat.cloudLocalNote": "can share a summary",
 		"connections.chat.cloudRemoteRow": "{cloudModel}, at {vendor}",
 		"connections.chat.cloudRemoteRowNoVendor": "{cloudModel}, in the cloud",
 		"connections.chat.cloudRemoteNote": "sees your data",
-		"connections.chat.cloudKeepLocal": "Keep it on this machine",
+		"connections.chat.cloudKeepLocal": "Use private processing",
 		"connections.chat.cloudSend": "Send to {cloudModel}",
 		"connections.chat.cloudSendGeneric": "Send it anyway",
-		"connections.chat.cloudAskedOnce": "Asked once per conversation.",
+		"connections.chat.cloudAskedOnce": "Asked once per account.",
 	},
 	hu: {
 		"connections.writeConfirm.question.create_task":
@@ -1245,21 +1236,10 @@ const connectionsDict = {
 			"A Microsoft nem tudta befejezni a csatlakozást. Kérjük, próbáld újra.",
 		"connections.oauthReturn.reason.generic": "Kérjük, próbáld újra.",
 
-		// Issue 7.4 — Option C (composer cloud-connector warn-once modal) +
-		// Option A (settings "Private, on-device processing" local-distill toggle).
+		// The composer asks before sharing connected-account details with a cloud model.
 		"connections.cloudWarning.title": "Adatküldés egy felhőmodellnek",
 		"connections.cloudWarning.description":
-			"Ez a csevegőmodell egy harmadik féltől származó felhőalapú modell. A csatlakoztatott fiókjaid adatai (például naptár, e-mail vagy fájlok) elküldődhetnek neki az üzeneted megválaszolásához. Folytathatod, vagy a helyi móddal ezeket az adatokat az eszközödön tarthatod.",
-		"connections.cloudWarning.continue": "Folytatás",
-		"connections.cloudWarning.enableLocalMode": "Helyi mód bekapcsolása",
-
-		"connections.locality.title": "Privát, helyi feldolgozás",
-		"connections.locality.toggleLabel":
-			"Csatlakoztatott fiókjaid adatainak tartása ezen az eszközön",
-		"connections.locality.help":
-			"Ha bekapcsolod, egy helyi modell összegzi a csatlakoztatott fiókjaid adatait, mielőtt bármelyik harmadik féltől származó felhőalapú modell látná őket. Ez az eszközön tartja a nyers adatokat, de csökkentheti a válasz részletességét.",
-		"connections.locality.fidelityNote":
-			"A helyi összegzés a kérdésed szempontjából releváns részleteket próbálja megőrizni, bár a nyers adatküldéshez képest némi árnyaltság elveszhet.",
+			"Ez a csevegőmodell egy harmadik féltől származó felhőalapú modell. A csatlakoztatott fiókjaid adatai (például naptár, e-mail vagy fájlok) elküldődhetnek neki az üzeneted megválaszolásához. Folytathatod, vagy az AlfyAI saját modelljére bízhatod az adatok feldolgozását az AlfyAI szerverén.",
 
 		// Az engedélykártya (WriteConfirmCard.svelte): Alfy megkérdez, mielőtt
 		// bármit módosítana egy csatlakoztatott fiókban.
@@ -1524,11 +1504,11 @@ const connectionsDict = {
 			"Előadók, albumok, dalok és lejátszási listák böngészése.",
 
 		"connections.locality.headline":
-			"A csatlakoztatott adatok maradjanak ezen a gépen",
+			"A csatolt adatokat az AlfyAI saját modellje kezelje",
 		"connections.locality.summary":
-			"Egy modell ezen a gépen összegzi, amit a fiókjaid visszaadnak, így a teljes szöveg soha nem hagyja el a gépet.",
+			"Az AlfyAI saját modellje az AlfyAI szerverén dolgozza fel a csatolt adatokat. Az erre jogosult felhőmodellek összefoglalót kaphatnak.",
 		"connections.locality.tooltip":
-			"Az összegzés igyekszik megőrizni a kérdésedhez szükséges részleteket. Ha ezt kikapcsolod, az általad választott felhőmodell látja azokat a naptárbejegyzéseket, fájlokat és leveleket, amelyeket a kérdésed érint.",
+			"Kikapcsolt állapotban a csatolt fiókok adatait olyan felhőszolgáltató kaphatja meg, amely nem tárol adatot.",
 		"connections.locality.badgeOn": "Be",
 		"connections.locality.badgeOff": "Ki",
 		"connections.locality.badgeUnknown": "Ismeretlen",
@@ -1618,9 +1598,9 @@ const connectionsDict = {
 			"Az otthoni helyzet mentése ehhez: {provider}",
 		"connections.states.saveFailed.disconnect": "A(z) {provider} leválasztása",
 		"connections.states.saveFailed.privacyOn":
-			"A helyi feldolgozás bekapcsolása",
+			"A privát feldolgozás bekapcsolása",
 		"connections.states.saveFailed.privacyOff":
-			"A helyi feldolgozás kikapcsolása",
+			"A privát feldolgozás kikapcsolása",
 		"connections.states.partialGrant.title":
 			"A(z) {allowed} engedélyezve lett, a(z) {missing} nem",
 		"connections.states.partialGrant.titleNoneAllowed":
@@ -1724,21 +1704,23 @@ const connectionsDict = {
 		"connections.chat.noAccounts": "Még nincs csatlakoztatott fiók",
 		"connections.chat.needsAttention": "A(z) {provider} figyelmet igényel",
 		"connections.chat.toggleLabel": "Kapcsolatok · {count}",
-		"connections.chat.cloudTitle": "Ez az üzenet elhagyná a gépedet",
+		"connections.chat.cloudTitle":
+			"Megosztod a csatolt adatokat egy felhőmodellel?",
 		"connections.chat.cloudBody":
 			"A(z) {cloudModel} modellt választottad, amely a(z) {vendor} szolgáltatásnál fut. A csatlakoztatott fiókjaid adatai oda kerülnének a válaszhoz.",
 		"connections.chat.cloudBodyNoVendor":
 			"A(z) {cloudModel} modellt választottad, amely felhőben fut. A csatlakoztatott fiókjaid adatai oda kerülnének a válaszhoz.",
-		"connections.chat.cloudLocalRow": "{localModel}, ezen a gépen",
-		"connections.chat.cloudLocalRowGeneric": "Egy modell ezen a gépen",
-		"connections.chat.cloudLocalNote": "semmi nem távozik",
+		"connections.chat.cloudLocalRow": "{localModel}, az AlfyAI szerverén",
+		"connections.chat.cloudLocalRowGeneric":
+			"Az AlfyAI saját modellje a szerverén",
+		"connections.chat.cloudLocalNote": "összefoglalót továbbíthat",
 		"connections.chat.cloudRemoteRow": "{cloudModel}, itt: {vendor}",
 		"connections.chat.cloudRemoteRowNoVendor": "{cloudModel}, a felhőben",
 		"connections.chat.cloudRemoteNote": "látja az adataidat",
-		"connections.chat.cloudKeepLocal": "Maradjon ezen a gépen",
+		"connections.chat.cloudKeepLocal": "Privát feldolgozás",
 		"connections.chat.cloudSend": "Küldés ide: {cloudModel}",
 		"connections.chat.cloudSendGeneric": "Küldés mégis",
-		"connections.chat.cloudAskedOnce": "Beszélgetésenként egyszer kérdezzük.",
+		"connections.chat.cloudAskedOnce": "Fiókonként egyszer kérdezzük.",
 	},
 } as const;
 

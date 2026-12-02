@@ -1,5 +1,5 @@
 <script lang="ts">
-// Connections redesign — the on-device processing control, moved from the
+// Connections redesign — the private-processing control, moved from the
 // bottom of the page to the top.
 //
 // It is the main privacy decision on this screen, and it was the last card

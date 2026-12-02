@@ -356,7 +356,7 @@ describe("SettingsConnectionsTab", () => {
 
 			await fireEvent.click(
 				screen.getByRole("switch", {
-					name: "Keep connected data on this device",
+					name: "Keep connected data on AlfyAI's own model",
 				}),
 			);
 
@@ -365,7 +365,7 @@ describe("SettingsConnectionsTab", () => {
 				within(card).getByText("That change didn't save"),
 			).toBeInTheDocument();
 			expect(
-				within(card).getByText(/Turning on on-device processing/),
+				within(card).getByText(/Turning on private processing/),
 			).toBeInTheDocument();
 
 			await fireEvent.click(within(card).getByText("Try again"));
@@ -426,7 +426,7 @@ describe("SettingsConnectionsTab", () => {
 			render(SettingsConnectionsTab, baseProps({ onToggleLocalDistill }));
 			await fireEvent.click(
 				screen.getByRole("switch", {
-					name: "Keep connected data on this device",
+					name: "Keep connected data on AlfyAI's own model",
 				}),
 			);
 			const card = await screen.findByTestId("connections-change-failed");
@@ -641,7 +641,7 @@ describe("SettingsConnectionsTab", () => {
 
 	// The privacy control is the main decision on this screen, and used to be
 	// the last card on the page.
-	describe("on-device processing", () => {
+	describe("private processing", () => {
 		it("is the first card on the page", () => {
 			const { container } = render(
 				SettingsConnectionsTab,
@@ -661,7 +661,7 @@ describe("SettingsConnectionsTab", () => {
 			render(SettingsConnectionsTab, baseProps({ localDistill: true }));
 			expect(
 				screen.getByRole("switch", {
-					name: "Keep connected data on this device",
+					name: "Keep connected data on AlfyAI's own model",
 				}),
 			).toHaveAttribute("aria-checked", "true");
 			expect(
@@ -669,11 +669,11 @@ describe("SettingsConnectionsTab", () => {
 			).toHaveTextContent("On");
 		});
 
-		it("defaults to off when the preference has not loaded", () => {
+		it("shows off when the fetched preference is off", () => {
 			render(SettingsConnectionsTab, baseProps());
 			expect(
 				screen.getByRole("switch", {
-					name: "Keep connected data on this device",
+					name: "Keep connected data on AlfyAI's own model",
 				}),
 			).toHaveAttribute("aria-checked", "false");
 		});
@@ -683,7 +683,7 @@ describe("SettingsConnectionsTab", () => {
 			render(SettingsConnectionsTab, baseProps({ onToggleLocalDistill }));
 			await fireEvent.click(
 				screen.getByRole("switch", {
-					name: "Keep connected data on this device",
+					name: "Keep connected data on AlfyAI's own model",
 				}),
 			);
 			expect(onToggleLocalDistill).toHaveBeenCalledWith(true);
@@ -693,20 +693,22 @@ describe("SettingsConnectionsTab", () => {
 			render(SettingsConnectionsTab, baseProps({ localityLoading: true }));
 			expect(
 				screen.getByRole("switch", {
-					name: "Keep connected data on this device",
+					name: "Keep connected data on AlfyAI's own model",
 				}),
 			).toBeDisabled();
 		});
 
-		it("reads as one sentence, with the rest in the tooltip", () => {
+		it("names where connected data is processed and explains what turning it off does", () => {
 			render(SettingsConnectionsTab, baseProps());
 			const section = screen.getByTestId("connections-locality");
 			expect(
-				within(section).getByText(/summarises what your accounts return/),
+				within(section).getByText(
+					/processes connected data on AlfyAI’s server/,
+				),
 			).toBeInTheDocument();
 			expect(
 				within(section).getByRole("button", {
-					name: /Summaries aim to keep the details/,
+					name: /cloud provider marked as keeping no data/,
 				}),
 			).toBeInTheDocument();
 		});
@@ -732,7 +734,7 @@ describe("SettingsConnectionsTab", () => {
 			// to — a toggle from an unknown state would write a guess.
 			expect(
 				within(section).getByRole("switch", {
-					name: "Keep connected data on this device",
+					name: "Keep connected data on AlfyAI's own model",
 				}),
 			).toBeDisabled();
 

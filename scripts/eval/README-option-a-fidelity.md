@@ -64,30 +64,6 @@ not actually reachable at call time (e.g. a local server that isn't
 running), individual cases fail with an `error` outcome rather than crashing
 the whole run — check the case-level `error` field in the JSON output.
 
-## Backfilling the 7.4 UI copy
-
-The overall quality-hit % this harness produces is the number that belongs
-in the `connections.locality.fidelityNote` i18n key
-(`src/lib/i18n/connections.ts`), which is the placeholder copy shown under
-the Option-A "Keep connector data on this device" toggle
-(`src/routes/(app)/settings/_components/SettingsConnectionsTab.svelte`).
-
-That key currently holds a **placeholder** (no invented number — do not fill
-it in without a real on-box run):
-
-- `en`: "Local summarization aims to preserve the details relevant to your
-  question, though some nuance can be lost compared to sending the raw
-  data."
-- `hu`: "A helyi összegzés a kérdésed szempontjából releváns részleteket
-  próbálja megőrizni, bár a nyers adatküldéshez képest némi árnyaltság
-  elveszhet."
-
-After running this harness on-box pre-release, update **both** locales'
-`connections.locality.fidelityNote` entries in `src/lib/i18n/connections.ts`
-to state the actual overall quality-hit % (e.g. "... may lose up to
-approximately N% detail compared to the raw data."). Keep the two locales in
-sync when you do.
-
 ## Pure logic vs. live logic
 
 The scoring/aggregation logic (`option-a-fidelity-scoring.ts`) is pure — no

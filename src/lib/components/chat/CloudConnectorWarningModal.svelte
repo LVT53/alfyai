@@ -130,7 +130,7 @@ async function run(action: () => void | Promise<void>) {
 >
 	<div class="cloud-warning" data-testid="cloud-connector-warning">
 		<!-- The approved chassis: an intent mark, the title, and one muted
-		     qualifier line. "Asked once per conversation" used to be a footnote
+		     qualifier line. "Asked once per account" used to be a footnote
 		     under the buttons, where it answered a question you had already
 		     stopped asking by the time you got there. -->
 		<header class="dialog-head">

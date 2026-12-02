@@ -4,7 +4,7 @@
 // vs RAW-data answers on a representative set of connector questions, and has
 // a judge model score how well the distilled answer preserves the raw
 // answer's correctness/completeness. Produces the quality-hit % that
-// backfills the `connections.locality.fidelityNote` i18n copy (Issue 7.4).
+// quantifies how much relevant detail survives private processing.
 //
 // This is a PRE-RELEASE harness, NOT run in CI: it needs a reachable local
 // distill model and a reachable chat model, both configured the same way the
@@ -415,7 +415,7 @@ async function main(argv = process.argv.slice(2)) {
 	await writeResultFile(args.outPath, result, cases);
 	console.log(`Result written to ${args.outPath}`);
 	console.log(
-		"Backfill this overall qualityHit% into connections.locality.fidelityNote (en+hu) in src/lib/i18n/connections.ts.",
+		"This estimate describes how much relevant detail the summaries lost across the evaluated fixtures.",
 	);
 }
 

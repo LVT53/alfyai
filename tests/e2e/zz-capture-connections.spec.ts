@@ -414,7 +414,9 @@ for (const theme of ["light", "dark"] as const) {
 			});
 			await openTab(page);
 			await page
-				.getByRole("switch", { name: "Keep connected data on this device" })
+				.getByRole("switch", {
+					name: "Keep connected data on AlfyAI's own model",
+				})
 				.click();
 			await expect(page.getByTestId("connections-change-failed")).toBeVisible();
 			await page.waitForTimeout(300);

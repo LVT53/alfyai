@@ -24,9 +24,12 @@ describe("connections i18n dictionary", () => {
 		}
 	});
 
-	it("the locality section title no longer uses the rejected confusing HU string", () => {
-		expect(connectionsDict.hu["connections.locality.title"]).not.toBe(
-			"Adatvédelem és adatkezelés helye",
+	it("names AlfyAI's server in both privacy descriptions", () => {
+		expect(connectionsDict.en["connections.locality.summary"]).toContain(
+			"AlfyAI’s server",
+		);
+		expect(connectionsDict.hu["connections.locality.summary"]).toContain(
+			"AlfyAI szerverén",
 		);
 	});
 

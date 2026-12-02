@@ -8,7 +8,7 @@
 //    connection rendered no indicator at all, a broken one rendered an icon
 //    explained only by a `title` tooltip, and a disconnected one rendered a
 //    text chip — three grammars for a single axis.
-// 2. PRIVACY FIRST. The on-device processing switch is the main privacy
+// 2. PRIVACY FIRST. The private-processing switch is the main privacy
 //    decision here and used to be the last card on the page.
 // 3. EVERY FAILURE HAS A WAY OUT. A failed load, a failed toggle and a
 //    partial OAuth grant were all silent; each now names what was and was

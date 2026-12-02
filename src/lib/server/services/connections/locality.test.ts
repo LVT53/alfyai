@@ -145,8 +145,11 @@ describe("shouldWarnCloudConnector", () => {
 				...providerWithBaseUrl("https://provider.example/v1"),
 				keepsNoData,
 			});
-			const { shouldWarnCloudConnector } = await import("./locality");
+			const { setLocalDistillEnabled, shouldWarnCloudConnector } = await import(
+				"./locality"
+			);
 			seedUser("user-cloud");
+			await setLocalDistillEnabled("user-cloud", false);
 
 			const result = await shouldWarnCloudConnector({
 				userId: "user-cloud",
@@ -158,14 +161,38 @@ describe("shouldWarnCloudConnector", () => {
 		},
 	);
 
-	it("returns false once the user has acknowledged the cloud connector warning", async () => {
-		mockResolveProvider.mockResolvedValue(
-			providerWithBaseUrl("https://api.deepseek.com/v1"),
-		);
-		const { shouldWarnCloudConnector, recordCloudConnectorAck } = await import(
+	it("skips the warning with private processing on even for an eligible cloud model", async () => {
+		mockResolveProvider.mockResolvedValue({
+			...providerWithBaseUrl("https://provider.example/v1"),
+			keepsNoData: true,
+		});
+		const { setLocalDistillEnabled, shouldWarnCloudConnector } = await import(
 			"./locality"
 		);
+		seedUser("user-private");
+		await setLocalDistillEnabled("user-private", true);
+
+		expect(
+			await shouldWarnCloudConnector({
+				userId: "user-private",
+				modelId: "provider:abc:def",
+				activeCapabilities: ["calendar"],
+			}),
+		).toBe(false);
+	});
+
+	it("returns false once the user has acknowledged the cloud connector warning", async () => {
+		mockResolveProvider.mockResolvedValue({
+			...providerWithBaseUrl("https://provider.example/v1"),
+			keepsNoData: true,
+		});
+		const {
+			setLocalDistillEnabled,
+			shouldWarnCloudConnector,
+			recordCloudConnectorAck,
+		} = await import("./locality");
 		seedUser("user-acked");
+		await setLocalDistillEnabled("user-acked", false);
 		await recordCloudConnectorAck("user-acked");
 
 		const result = await shouldWarnCloudConnector({
@@ -196,19 +223,20 @@ describe("shouldWarnCloudConnector", () => {
 });
 
 describe("hasLocalDistillEnabled / setLocalDistillEnabled", () => {
-	it("round-trips: false before enabling, true after setLocalDistillEnabled(true)", async () => {
+	it("defaults to private processing and saves explicit choices", async () => {
 		const { hasLocalDistillEnabled, setLocalDistillEnabled } = await import(
 			"./locality"
 		);
 		seedUser("user-distill");
 
+		expect(await hasLocalDistillEnabled("user-distill")).toBe(true);
+
+		await setLocalDistillEnabled("user-distill", false);
+		migrate(drizzle(sqlite, { schema }), { migrationsFolder: "./drizzle" });
 		expect(await hasLocalDistillEnabled("user-distill")).toBe(false);
 
 		await setLocalDistillEnabled("user-distill", true);
 		expect(await hasLocalDistillEnabled("user-distill")).toBe(true);
-
-		await setLocalDistillEnabled("user-distill", false);
-		expect(await hasLocalDistillEnabled("user-distill")).toBe(false);
 	});
 });
 

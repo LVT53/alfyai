@@ -7,9 +7,7 @@ import {
 } from "$lib/server/services/connections/locality";
 import type { RequestHandler } from "./$types";
 
-// GET /api/connections/locality — Option A (Issue 7.4): whether the caller
-// has opted in to routing connector data through a local model for
-// privacy-preserving distillation before any cloud chat model can see it.
+// GET /api/connections/locality — returns the effective private-processing choice.
 export const GET: RequestHandler = async (event) => {
 	const user = requireApiUser(event);
 
@@ -18,7 +16,7 @@ export const GET: RequestHandler = async (event) => {
 	return json({ localDistill });
 };
 
-// PATCH /api/connections/locality — sets the caller's Option-A preference.
+// PATCH /api/connections/locality — saves the caller's private-processing choice.
 export const PATCH: RequestHandler = async (event) => {
 	const user = requireApiUser(event);
 	const userId = user.id;

@@ -54,7 +54,8 @@ export async function shouldWarnCloudConnector(params: {
 	activeCapabilities: Iterable<string>;
 }): Promise<boolean> {
 	const hasActiveCapabilities = !isEmpty(params.activeCapabilities);
-	if (!hasActiveCapabilities) return false;
+	if (!hasActiveCapabilities || (await hasLocalDistillEnabled(params.userId)))
+		return false;
 
 	const [provider, acked] = await Promise.all([
 		resolveNormalChatModelRunProvider(params.modelId).catch(() => null),
@@ -74,19 +75,18 @@ function isEmpty(values: Iterable<string>): boolean {
 }
 
 /**
- * Option A: whether the user has opted in to routing connector data through a
- * local model for privacy-preserving distillation before it can reach a cloud
- * chat model. Defaults to off (Option C's warning-and-ack path governs).
+ * Whether raw connected-account data must be processed by AlfyAI's own model.
+ * Private processing applies by default for new accounts.
  */
 export async function hasLocalDistillEnabled(userId: string): Promise<boolean> {
 	const [row] = await db
 		.select({ connectionLocalDistill: users.connectionLocalDistill })
 		.from(users)
 		.where(eq(users.id, userId));
-	return row?.connectionLocalDistill ?? false;
+	return row?.connectionLocalDistill ?? true;
 }
 
-/** Sets the user's Option-A local-distill preference. */
+/** Saves the user's private-processing choice. */
 export async function setLocalDistillEnabled(
 	userId: string,
 	on: boolean,
