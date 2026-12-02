@@ -13,7 +13,7 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | K7. Lists, tables, tiles, toolbars, tab strip, inline edit; empty, loading, error states | done | f9ce312b5; merged at c289ba360 | Post-merge passed in 2m14s: 5,608 unit tests passed, 1 skipped; 37 browser tests passed; typecheck 0/0, clean build and Fallow. Logs: /private/tmp/alfyai-ui-refresh-integration-k7/run-uaRZLR | — |
 | K8. Section index | done | 004922809; merged at fb42fbc4f | Post-merge passed in 7m41s: 31,019 unit tests passed, 10 skipped; 207 browser tests passed; typecheck 0/0, clean build and Fallow. Logs: /private/tmp/alfyai-ui-refresh-integration-k8/run-JLs5s2 | — |
 | X1. No browser pop-ups | done | b9674d659; merged at 110113fda | Post-merge passed in 5m28s: 12,231 unit tests passed (1 skipped), 254 browser tests passed, check 0/0, clean build and Fallow. Logs: /private/tmp/alfyai-ui-refresh-integration-x1/run-p2bTZV | — |
-| X2. System notices | building | — | Pending | — |
+| X2. System notices | verifying | d8d37fe42 + ebeed5c0f; merged at 4c3f1595e | Worker gate passed 12,169 unit tests (1 skipped), 126 browser tests; integration gate at /private/tmp/alfyai-ui-refresh-integration-x2 | — |
 | S1. Sidebar | todo | — | Pending | — |
 | S2. Phone header and drawer | todo | — | Pending | — |
 | S3. Project page | todo | — | Pending | — |
@@ -93,7 +93,9 @@ Completed parallel run based on `9346e4f49`:
 - H1, `codex/ui-refresh-h1`, `~/.codex/worktrees/ui-refresh-h1/alfyai`, gate 4700. No UI redesign; use synthetic accounts and providers for privacy verification.
 - Integration gate port 4500. Visual reviewer used `codex/ui-refresh-visual` and ports 5400–5499; reassess capacity when the parallel surface lanes start.
 
-## Current handoff
+## Checkpoint history
+
+Entries below are chronological. The table above is authoritative for each slice’s current state.
 
 - Integration checkout: `~/.codex/worktrees/ui-refresh/alfyai` on `codex/ui-refresh`. K1 worker: `~/.codex/worktrees/ui-refresh-k1/alfyai` on `codex/ui-refresh-k1`, gate port 4400. Both use Node 22 and `PLAYWRIGHT_SKIP_BROWSER_GC=1`.
 - K1 gallery comparison baseline captured in 32 combinations. Temporary captures and the local-app comparison script are under `/private/tmp/alfyai-k1-visual`. Gallery captions describe older outline styles; SPEC §1 and the confirm-dialog example govern the buttons. The gallery button section itself overflows locally by 4px at its narrowest. Compare the real Settings Save and the conversation Delete dialog before marking done.
@@ -124,3 +126,5 @@ Completed parallel run based on `9346e4f49`:
 - Current slice: X2, System notices, starting from integrated X1 and H1. Port 4400 in its own worktree. No open owner questions on X1 or H1.
 
 - X2 worker: `~/.codex/worktrees/ui-refresh-x2/alfyai`, `codex/ui-refresh-x2`, base 4d86bf517, gate 4400. One NoticeLayer reserves space only for the signed-out band. The approved 200-character note wraps to four lines at 390px in both languages; the no-JavaScript maintenance page matches the mockup bytes. Independent QA caught the feature note covering Send at 320px with Update visible on Home. Fix and final gates pending. Evidence: `/private/tmp/alfyai-x2-visual/app-5469.jsonl`.
+
+- X2 cleanup: removed old per-notice wrappers/scoped styles, feature-note slot/close selectors, duplicate expiry-toast effect/counter, and bilingual sessionExpired.alert. Retained alertCount only for the band’s pulse. Retired identifiers have no live hits across src/tests/deploy. Maintenance replaces the old page, byte-identical to approved no-JS mock. Validator output matches base, zero errors and 84 warnings. Source gate `/tmp/alfyai-x2-gate/run-D2aded`; 20 visual cases and final narrow-drawer recheck `/private/tmp/alfyai-x2-visual/app-5477.jsonl`. When scroll room is short, the stack scrolls above Send. Existing localized descriptions retained.
