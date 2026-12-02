@@ -15,12 +15,12 @@
 // legal basis — counsel should confirm those before this is relied on for
 // compliance.
 //
-// Section bodies may contain "\n" line breaks and "• " bullets; the renderer
-// uses `white-space: pre-line`, so they display as separate lines.
+// The renderer treats lines prefixed with "• " as list items.
 
 const legalDict = {
 	en: {
 		"legal.privacy.title": "Privacy Policy",
+		"legal.privacy.indexLabel": "Privacy policy sections",
 		"legal.privacy.lastUpdatedLabel": "Last updated",
 		"legal.privacy.lastUpdatedDate": "November 30, 2026",
 		"legal.privacy.intro":
@@ -115,6 +115,7 @@ const legalDict = {
 	},
 	hu: {
 		"legal.privacy.title": "Adatvédelmi irányelvek",
+		"legal.privacy.indexLabel": "Az adatvédelmi irányelvek szakaszai",
 		"legal.privacy.lastUpdatedLabel": "Utolsó frissítés",
 		"legal.privacy.lastUpdatedDate": "2026. november 30.",
 		"legal.privacy.intro":

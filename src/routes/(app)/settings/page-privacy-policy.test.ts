@@ -5,8 +5,11 @@ import type { ModelId } from "$lib/model-types";
 import SettingsPage from "./+page.svelte";
 import type { PageData, PageProps } from "./$types";
 
-vi.mock("$app/navigation", () => ({
+vi.mock("$app/navigation", async (importOriginal) => ({
+	...(await importOriginal<typeof import("$app/navigation")>()),
 	goto: vi.fn(),
+	onNavigate: vi.fn(),
+	afterNavigate: vi.fn(),
 	invalidate: vi.fn(),
 }));
 

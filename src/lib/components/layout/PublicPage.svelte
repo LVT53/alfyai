@@ -9,11 +9,13 @@ let {
 	children,
 	placement,
 	width,
+	showSignIn = false,
 	scrollRoot = $bindable(),
 }: {
 	children: Snippet;
 	placement?: "top" | "center";
 	width?: "wide" | "read";
+	showSignIn?: boolean;
 	scrollRoot?: HTMLDivElement;
 } = $props();
 
@@ -31,25 +33,30 @@ function languageHref(language: UiLanguage): string {
 				<LogoMark size={20} />
 				<span class="public-wordmark">AlfyAI</span>
 			</a>
-			<div class="public-lang" role="group" aria-label={$t("public.language.label")}>
-				<a
-					class="public-lang-option"
-					href={languageHref("en")}
-					lang="en"
-					hreflang="en"
-					aria-current={$uiLanguage === "en" ? "true" : undefined}
-					data-sveltekit-reload
-					data-sveltekit-preload-data="false"
-				>{$t("public.language.en")}</a>
-				<a
-					class="public-lang-option"
-					href={languageHref("hu")}
-					lang="hu"
-					hreflang="hu"
-					aria-current={$uiLanguage === "hu" ? "true" : undefined}
-					data-sveltekit-reload
-					data-sveltekit-preload-data="false"
-				>{$t("public.language.hu")}</a>
+			<div class="public-bar-end">
+				{#if showSignIn}
+					<a class="btn-secondary btn-sm public-sign-in" href="/login">{$t("login.signIn")}</a>
+				{/if}
+				<div class="public-lang" role="group" aria-label={$t("public.language.label")}>
+					<a
+						class="public-lang-option"
+						href={languageHref("en")}
+						lang="en"
+						hreflang="en"
+						aria-current={$uiLanguage === "en" ? "true" : undefined}
+						data-sveltekit-reload
+						data-sveltekit-preload-data="false"
+					>{$t("public.language.en")}</a>
+					<a
+						class="public-lang-option"
+						href={languageHref("hu")}
+						lang="hu"
+						hreflang="hu"
+						aria-current={$uiLanguage === "hu" ? "true" : undefined}
+						data-sveltekit-reload
+						data-sveltekit-preload-data="false"
+					>{$t("public.language.hu")}</a>
+				</div>
 			</div>
 		</div>
 	</header>

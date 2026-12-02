@@ -13,11 +13,10 @@ describe("/privacy page", () => {
 		expect(
 			screen.getAllByText(/levente@alfydesign\.com/).length,
 		).toBeGreaterThan(0);
-		// Standalone page shell: a link back to the app, not the authenticated
-		// (app) shell/sidebar.
+		expect(screen.getByRole("main")).toBeInTheDocument();
 		expect(screen.getByRole("link", { name: "AlfyAI" })).toHaveAttribute(
 			"href",
-			"/",
+			"/about",
 		);
 	});
 });
