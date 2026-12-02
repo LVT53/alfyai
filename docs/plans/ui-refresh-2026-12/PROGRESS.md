@@ -4,7 +4,7 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 
 **Current working rules (owner, lean mode).** At most two workers, one slice and worktree each. Read only the current slice, the SPEC sections it names, and relevant line ranges in its files and applicable folder rules. Build with typecheck and slice unit tests. Keep precommit removal searches and deletion inventories. Merge serially; run one integration agent gate per 3–4 slices with the union of their named specs, pinned Fallow and a grouped i18n validation. Record which slices share each gate. Compare each surface group once at desktop and phone width in English/light; cover Hungarian and dark in Z2. Run one release gate at the end.
 
-**Current batch.** The first lean batch covers S4 Settings, S11 Documents, S2 phone header and S13 model guide. Base d34eca324. Completed branch evidence carries forward.
+**Current batch.** Batch 2 covers S3, S20, S5 and S12, base 6ab814abe. Include the S13 Feature Guide keyboard regression. Check Search on the built app at 1440/390 in light English and click Upload.
 
 | Slice | State | Commits | Gate | Owner question |
 | --- | --- | --- | --- | --- |
@@ -22,22 +22,22 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | S2. Phone header and drawer | done | f659e294e; integrated 4a3a4dc64 | 257 focused units, check 0/0. Drawer keyboard and fresh-incognito draft preservation passed in run-XjfCX5. Both outstanding group assertions belong to S13. | — |
 | S3. Project page | verifying | 264c603eb; integrated f33564458 | Check 0/0, 118 focused units; desktop and phone EN/light comparisons at /private/tmp/alfyai-s3-visual. Await next batch. | — |
 | S4. Settings: one page | done | 3e172d338; integrated at 5478342b5 | Branch fixes passed 21 focused browser cases, both Analytics captures, 139 overlap unit tests and static checks. Post-merge run-W80iDF: all static gates passed, 11,259 unit passed/one skipped, 225 browser passed/three skipped/three failed. Both Analytics captures passed. Corrected at c2bc8da53, integrated at a3f5cbefe; three focused cases passed. Corrected post-merge run-b1QIgU: 228 browser passed/three skipped, no flaky; one unrelated deploy test exhausted its timeout across three shell fixtures. Separated those three fixture cases at 9ab8d9518, 116/116 focused passed. S4 coverage passed in run-XjfCX5. | — |
-| S5. Settings: Account | todo | — | Pending | — |
+| S5. Settings: Account | building | — | Lane B, port 4600, check and targeted Account tests. | — |
 | S6. Skills manager (Settings › Assistant › Skills) | todo | — | Pending | — |
 | S7. Your activity (and the shared data pieces) | todo | — | Pending | — |
 | S8. Administration: its own page | todo | — | Pending | — |
 | S9. Administration: Users and Campaigns | todo | — | Pending | — |
 | S10. Admin Analytics | todo | — | Pending | — |
 | S11. Knowledge Base: the Documents toolbar | done | 3551c456c, 754957f3a, c1bff4d26 | Corrected project facets, bounded Show more, Back and legacy page links. Verified against 425 items, including one-request restore bound on deep links. Full branch gate run-7Lzn8f passed 31,019 unit and 259 browser; ten skipped in each. Reconciliation cc333f909 passed all five affected captures/allowance cases. Integrated 5c29bc29a. S11 coverage passed in run-XjfCX5. | — |
-| S12. Knowledge Base: rows, selection, Table view | todo | — | Pending | — |
-| S13. Model chip and model guide | verifying | a2af1b2f5; integrated 0b00f84fc | 601 focused tests and check 0/0. Grouped gate run-XjfCX5: spotlight count and keyboard sequence still expect the pre-S13 guide. Focused corrections pending. | — |
+| S12. Knowledge Base: rows, selection, Table view | building | — | Lane C, port 4800, builds on verified S11. | — |
+| S13. Model chip and model guide | verifying | a2af1b2f5; integrated 0b00f84fc | 601 focused tests and check 0/0. Grouped gate run-XjfCX5: spotlight count and keyboard sequence still expect the pre-S13 guide. Assertions corrected in 3ca70a2b4, integrated 6f05dbd2f. Four focused unit tests passed; keyboard case runs in batch 2. | — |
 | S14. Room used: the Meter card | todo | — | Pending | — |
 | S15. Composer: field, chip row, Send and Stop | todo | — | Pending | — |
 | S16. Composer menus, trays and follow-ups | todo | — | Pending | — |
 | S17. Chat errors in the thread, and the drop area | todo | — | Pending | — |
 | S18. File card in chat | todo | — | Pending | — |
 | S19. File panel and viewer | todo | — | Pending | — |
-| S20. Search palette | building | — | Lane E, independent of the four-slice batch. | — |
+| S20. Search palette | verifying | 56ae63b61; integrated 97ed63fb7 | Merge check 0/0, 305 focused tests. Dev preview failed before Search; compare built app to /tmp/alfy-s20-visual in batch 2 and click Upload. | — |
 | S21. Welcome and release slides, and the picture lightbox | todo | — | Pending | — |
 | S22. Home | todo | — | Pending. Lane D after S2, S3, S15 and S16. Reference: [Home mockup](../../design/ui-refresh-2026-12/mockups/home/index.html) | — |
 | D1. Ask Alfy through the composer | todo | — | Pending | — |
@@ -152,3 +152,5 @@ S13 removed the separate help trigger, duplicate picker/fetch and fallback, flyo
 Lean batch 1 at 6ab814abe: typecheck 0/0, build and Biome clean, Fallow one baseline cycle. 30,985 unit and 609 browser passed, 10 and 25 skipped respectively. One unit and one browser failure, both in pre-S13 Guide expectations. Correct the spotlight registry count and keyboard sequence around the new model row, then verify both directly. This batch includes S2, S4, S11, S13, with all 59 named or changed specs.
 
 S3 removed the quiet-line controls and label helpers, divider, counted-list heading, route cap of 20 chats, old confirmation strings and sidebar deletion flow. Group comparison led to title, search and row-spacing corrections. Kept localized relative times from the approved mockup. Undo and the default move-to-Recent behavior are shared by both project deletion entry points.
+
+S20 removed the blurred modal layout, separate Recent headings, spinner-first loading panel, generic match/memory labels and four screenshot baselines for the replaced layout; the replacement spec asserts responsive geometry, focus and real Upload. Search, Home and Project Guide drawings reconciled at c74dbaea5.
