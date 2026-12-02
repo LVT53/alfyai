@@ -352,10 +352,7 @@ test.describe("Admin System screen", () => {
 	});
 });
 
-// The allowance meter on the System analytics Parallel API tab. The dev server
-// answers `/api/analytics` from its own mock payload, so the Parallel block is
-// added to that real response shape rather than seeded into SQLite — the pane
-// then renders against everything it actually reads.
+// Keep the real analytics response shape and supply a fixed allowance scenario.
 const ALLOWANCE_PARALLEL = {
 	monthly: [{ month: "2026-06", turboCalls: 70, extractCalls: 50, costUsd: 0 }],
 	totalTurboCalls: 70,
@@ -380,20 +377,22 @@ const ALLOWANCE_PARALLEL = {
 
 test.describe("Admin Parallel allowance meter", () => {
 	test.beforeEach(async ({ page }) => {
-		await page.route("**/api/analytics*", async (route) => {
-			const response = await route.fetch();
-			const body = (await response.json()) as {
-				system?: Record<string, unknown>;
-			};
-			await route.fulfill({
-				response,
+		await signIn(page);
+		// Read the base payload once. The initial and weekly reads from the pane
+		// can then finish locally, even when the browser closes after the assertions.
+		const response = await page.request.get("/api/analytics");
+		expect(response.ok()).toBe(true);
+		const body =
+			(await response.json()) as import("../../src/lib/client/api/settings").AnalyticsResponse;
+		expect(body.system).toBeDefined();
+		await page.route("**/api/analytics*", (route) =>
+			route.fulfill({
 				json: {
 					...body,
 					system: { ...body.system, parallel: ALLOWANCE_PARALLEL },
 				},
-			});
-		});
-		await signIn(page);
+			}),
+		);
 		await openSystemScreen(page);
 	});
 
