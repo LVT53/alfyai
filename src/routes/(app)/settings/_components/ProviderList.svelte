@@ -1,4 +1,5 @@
 <script lang="ts">
+import Menu from "$lib/components/ui/Menu.svelte";
 import Toggle from "$lib/components/ui/Toggle.svelte";
 // The provider list, rebuilt to the board: one row per provider with three
 // controls instead of nine — models, on/off, and a menu holding Discover,
@@ -80,6 +81,7 @@ let togglingId = $state<string | null>(null);
 let discoveringId = $state<string | null>(null);
 let movingId = $state<string | null>(null);
 let menuProviderId = $state<string | null>(null);
+let menuTrigger = $state<HTMLButtonElement>();
 let enabledOnly = $state(false);
 
 const shown = $derived(
@@ -137,12 +139,6 @@ function closeMenu() {
 }
 </script>
 
-<svelte:window
-	onkeydown={(event) => {
-		if (event.key === 'Escape') closeMenu();
-	}}
-/>
-
 <div class="sys-stack" data-testid="provider-list">
 	<div class="sys-card-head" style="margin-bottom: 0">
 		<span class="sys-grow">
@@ -152,8 +148,7 @@ function closeMenu() {
 		<span class="sys-card-actions">
 			<button
 				type="button"
-				class="sys-mini"
-				class:sys-mini-on={enabledOnly}
+				class="chip chip--sm"
 				aria-pressed={enabledOnly}
 				onclick={() => (enabledOnly = !enabledOnly)}
 			>
@@ -187,7 +182,7 @@ function closeMenu() {
 				{@const open = openProviderId === provider.id}
 				<div>
 					<div
-						class="sys-list-row"
+						class="sys-list-row flex-wrap"
 						class:sys-row-busy={busyProviderId === provider.id}
 						style={open ? 'border-radius: var(--radius-md) var(--radius-md) 0 0' : ''}
 						data-testid={`provider-row-${provider.id}`}
@@ -214,7 +209,7 @@ function closeMenu() {
 								<span class="sys-truncate">{provider.displayName}</span>
 								{#if provider.processingRegionCode}
 									<span
-										class="sys-pill sys-pill-outline"
+										class="chip chip--sm"
 										title={$t('modelSelector.processingRegion', {
 											region: regionDisplayName(provider.processingRegionCode),
 										})}
@@ -242,7 +237,7 @@ function closeMenu() {
 
 						<button
 							type="button"
-							class="sys-mini"
+							class="btn-secondary btn-sm"
 							aria-expanded={open}
 							aria-label={$t('admin.system.providers.expandA11y', {
 								provider: provider.displayName,
@@ -270,7 +265,7 @@ function closeMenu() {
 							onChange={() => handleToggle(provider)}
 						/>
 						<span
-							class="sys-chip sys-chip-live"
+							class="chip chip--sm text-success"
 							title={$t('admin.system.appliesImmediately')}
 							aria-label={$t('admin.system.appliesImmediately')}
 							role="img"
@@ -281,7 +276,7 @@ function closeMenu() {
 						{#if onReorder}
 							<button
 								type="button"
-								class="sys-mini"
+								class="btn-secondary btn-sm"
 								disabled={movingId === provider.id || index === 0}
 								aria-label={$t('admin.system.providers.moveUp', {
 									provider: provider.displayName,
@@ -292,7 +287,7 @@ function closeMenu() {
 							</button>
 							<button
 								type="button"
-								class="sys-mini"
+								class="btn-secondary btn-sm"
 								disabled={movingId === provider.id || index === shown.length - 1}
 								aria-label={$t('admin.system.providers.moveDown', {
 									provider: provider.displayName,
@@ -306,7 +301,7 @@ function closeMenu() {
 						<span style="position: relative">
 							<button
 								type="button"
-								class="sys-mini"
+								class="btn-icon-bare"
 								aria-haspopup="menu"
 								aria-expanded={menuProviderId === provider.id}
 								aria-label={$t('admin.system.providers.menu', {
@@ -314,21 +309,25 @@ function closeMenu() {
 								})}
 								disabled={busyProviderId === provider.id}
 								data-testid={`provider-menu-${provider.id}`}
-								onclick={() =>
-									(menuProviderId = menuProviderId === provider.id ? null : provider.id)}
+								onclick={(event) => {
+									menuTrigger = event.currentTarget;
+									menuProviderId = menuProviderId === provider.id ? null : provider.id;
+								}}
 							>
 								<MoreVertical size={14} strokeWidth={2} aria-hidden="true" />
 							</button>
 							{#if menuProviderId === provider.id}
-								<div
-									class="sys-menu"
-									role="menu"
-									transition:drawerSlide={{ duration: 140 }}
+								<Menu
+									open
+									trigger={menuTrigger}
+									onClose={closeMenu}
+									align="end"
+									label={$t('admin.system.providers.menu', { provider: provider.displayName })}
 								>
 									<button
 										type="button"
 										role="menuitem"
-										class="sys-menu-item"
+										class="menu-item"
 										disabled={discoveringId === provider.id}
 										onclick={() => handleDiscover(provider)}
 									>
@@ -340,7 +339,7 @@ function closeMenu() {
 									<button
 										type="button"
 										role="menuitem"
-										class="sys-menu-item"
+										class="menu-item"
 										onclick={() => {
 											closeMenu();
 											openProviderId = provider.id;
@@ -353,7 +352,7 @@ function closeMenu() {
 									<button
 										type="button"
 										role="menuitem"
-										class="sys-menu-item"
+										class="menu-item"
 										onclick={() => {
 											closeMenu();
 											onEdit(provider);
@@ -366,7 +365,7 @@ function closeMenu() {
 										<button
 											type="button"
 											role="menuitem"
-											class="sys-menu-item"
+											class="menu-item"
 											onclick={() => {
 												closeMenu();
 												void onTest?.(provider);
@@ -376,11 +375,11 @@ function closeMenu() {
 											{$t('admin.system.providers.test')}
 										</button>
 									{/if}
-									<span class="sys-menu-sep"></span>
+									<hr class="my-1 border-border-default" />
 									<button
 										type="button"
 										role="menuitem"
-										class="sys-menu-item sys-menu-item-danger"
+										class="menu-item menu-item--danger"
 										data-testid={`provider-delete-${provider.id}`}
 										onclick={() => {
 											closeMenu();
@@ -390,7 +389,7 @@ function closeMenu() {
 										<Trash2 size={14} strokeWidth={2} aria-hidden="true" />
 										{$t('admin.system.providers.delete')}
 									</button>
-								</div>
+								</Menu>
 							{/if}
 						</span>
 					</div>
@@ -405,7 +404,7 @@ function closeMenu() {
 								</span>
 								<button
 									type="button"
-									class="sys-mini"
+									class="btn-secondary btn-sm"
 									disabled={discoveringId === provider.id}
 									onclick={() => handleDiscover(provider)}
 								>

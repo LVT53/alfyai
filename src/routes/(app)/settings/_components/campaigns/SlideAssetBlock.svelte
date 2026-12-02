@@ -89,7 +89,7 @@ function handleFile(event: Event) {
 
 	<div class="asset-actions">
 		{#if assetId}
-			<label class="mini-btn" class:mini-btn-disabled={!editable}>
+			<label class="btn-secondary btn-sm" class:pointer-events-none={!editable} class:opacity-50={!editable}>
 				{$t('admin.campaigns.assetReplace')}
 				<input
 					id={inputId}
@@ -102,7 +102,7 @@ function handleFile(event: Event) {
 			</label>
 			<button
 				type="button"
-				class="mini-btn"
+				class="btn-secondary btn-sm"
 				disabled={!editable || !sourceAssetId}
 				title={sourceAssetId ? undefined : $t('admin.campaigns.assetRecropUnavailable')}
 				onclick={onRecrop}
@@ -110,11 +110,11 @@ function handleFile(event: Event) {
 				<Crop size={11} strokeWidth={2} aria-hidden="true" />
 				{$t('admin.campaigns.assetRecrop')}
 			</button>
-			<button type="button" class="mini-btn mini-btn-danger" disabled={!editable} onclick={onRemove}>
+			<button type="button" class="btn-danger btn-sm" disabled={!editable} onclick={onRemove}>
 				{$t('admin.campaigns.assetRemove')}
 			</button>
 		{:else}
-			<label class="mini-btn" class:mini-btn-disabled={!editable}>
+			<label class="btn-secondary btn-sm" class:pointer-events-none={!editable} class:opacity-50={!editable}>
 				{$t('admin.campaigns.assetAdd')}
 				<input
 					id={inputId}
@@ -224,50 +224,11 @@ function handleFile(event: Event) {
 		margin-top: 0.55rem;
 	}
 
-	.mini-btn {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.3rem;
-		height: 26px;
-		padding: 0 0.5rem;
-		border-radius: var(--radius-sm);
-		border: 1px solid var(--border-default);
-		background: var(--surface-page);
-		color: var(--text-secondary);
-		font-size: var(--text-2xs);
-		white-space: nowrap;
-		cursor: pointer;
-		transition:
-			border-color var(--duration-standard) var(--ease-out),
-			color var(--duration-standard) var(--ease-out);
-	}
 
-	.mini-btn:hover:not(:disabled):not(.mini-btn-disabled) {
-		border-color: color-mix(in srgb, var(--accent) 45%, transparent);
-		color: var(--accent);
-	}
 
-	.mini-btn:focus-visible,
-	.mini-btn:focus-within {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
-	}
 
-	.mini-btn:disabled,
-	.mini-btn-disabled {
-		opacity: 0.45;
-		cursor: not-allowed;
-	}
 
-	.mini-btn-danger {
-		color: var(--danger);
-		border-color: color-mix(in srgb, var(--danger) 32%, transparent);
-	}
 
-	.mini-btn-danger:hover:not(:disabled) {
-		border-color: var(--danger);
-		color: var(--danger);
-	}
 
 	.asset-uploading {
 		font-size: var(--text-2xs);

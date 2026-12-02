@@ -42,6 +42,19 @@ describe("runUndoable", () => {
 		expect(commit).toHaveBeenCalledExactlyOnceWith({ keepalive: false });
 	});
 
+	it("commits on navigation even if the toast was cleared", async () => {
+		const commit = vi.fn();
+		const leavePage = runUndoable({
+			message: "Person removed",
+			commit,
+			onUndo: vi.fn(),
+		});
+		clearToasts();
+		leavePage();
+		await vi.advanceTimersByTimeAsync(8000);
+		expect(commit).toHaveBeenCalledExactlyOnceWith({ keepalive: false });
+	});
+
 	it("finishes the oldest action when the three-toast cap removes its Undo", () => {
 		const commit = vi.fn();
 		runUndoable({ message: "Skill deleted", commit, onUndo: vi.fn() });

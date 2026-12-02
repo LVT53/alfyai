@@ -3,6 +3,7 @@ import { Check, TriangleAlert } from "@lucide/svelte";
 import type { UserRole } from "$lib/server/services/auth-types";
 import { t } from "$lib/i18n";
 import { MIN_PASSWORD_LENGTH } from "$lib/shared/password-policy";
+import SegmentedControl from "$lib/components/ui/SegmentedControl.svelte";
 import DialogShell from "$lib/components/ui/DialogShell.svelte";
 import PasswordField from "./PasswordField.svelte";
 
@@ -65,9 +66,10 @@ function generatePassword() {
 	description={$t('admin.users.createUserDescription')}
 	onClose={onCancel}
 	maxWidthClass="max-w-[38rem]"
-	zIndexClass="z-panel-dialog"
+	phonePresentation="sheet"
+	scrollPanel
 >
-	<div class="max-h-[calc(100vh-2rem)] overflow-y-auto">
+	<div>
 		<div class="grid gap-4">
 			<div>
 				<label class="field-label" for="create-user-name">{$t('settings_displayName')}</label>
@@ -101,7 +103,7 @@ function generatePassword() {
 							placeholder={$t('admin.passwordPlaceholder', { count: MIN_PASSWORD_LENGTH })}
 						/>
 					</div>
-					<button type="button" class="generate-btn" onclick={generatePassword}>
+					<button type="button" class="btn-ghost btn-sm" onclick={generatePassword}>
 						{$t('admin.users.generatePassword')}
 					</button>
 				</div>
@@ -117,18 +119,14 @@ function generatePassword() {
 			</div>
 			<div>
 				<p class="field-label">{$t('admin.role')}</p>
-				<div class="flex flex-wrap gap-2">
-					{#each ['user', 'admin'] as nextRole (nextRole)}
-						<button
-							type="button"
-							class="pref-pill"
-							class:pref-pill-active={role === nextRole}
-							onclick={() => (role = nextRole as UserRole)}
-						>
-							{nextRole === 'admin' ? $t('admin.admin') : $t('admin.user')}
-						</button>
-					{/each}
-				</div>
+				<SegmentedControl
+					items={[
+						{ id: 'user', label: $t('admin.user') },
+						{ id: 'admin', label: $t('admin.admin') },
+					]}
+					bind:value={role}
+					ariaLabel={$t('admin.role')}
+				/>
 				<p class="role-note">{$t('admin.users.adminGrantsNote')}</p>
 			</div>
 		</div>
@@ -137,7 +135,8 @@ function generatePassword() {
 			<p class="mt-4 text-sm text-danger" role="alert">{createError}</p>
 		{/if}
 
-		<div class="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+		</div>
+	{#snippet footer()}
 			<button type="button" class="btn-secondary w-full sm:w-auto" onclick={onCancel}>{$t('common.cancel')}</button>
 			<button
 				type="button"
@@ -147,8 +146,7 @@ function generatePassword() {
 			>
 				{createLoading ? $t('admin.creating') : $t('admin.createUser')}
 			</button>
-		</div>
-	</div>
+	{/snippet}
 </DialogShell>
 
 <style>
@@ -158,32 +156,8 @@ function generatePassword() {
 		gap: 0.5rem;
 	}
 
-	.generate-btn {
-		display: inline-flex;
-		align-items: center;
-		height: 2.25rem;
-		padding: 0 0.6rem;
-		border-radius: var(--radius-sm);
-		border: 1px solid var(--border-default);
-		background: var(--surface-page);
-		color: var(--text-secondary);
-		font-size: var(--text-2xs);
-		white-space: nowrap;
-		cursor: pointer;
-		transition:
-			border-color var(--duration-standard) var(--ease-out),
-			color var(--duration-standard) var(--ease-out);
-	}
 
-	.generate-btn:hover {
-		border-color: color-mix(in srgb, var(--accent) 45%, transparent);
-		color: var(--accent);
-	}
 
-	.generate-btn:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
-	}
 
 	.strength {
 		display: flex;

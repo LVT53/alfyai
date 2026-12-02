@@ -69,11 +69,15 @@ export async function updateAdminUserExplicitPictureFilter(
 	return response.user;
 }
 
-export async function deleteAdminUser(userId: string): Promise<void> {
+export async function deleteAdminUser(
+	userId: string,
+	options: { keepalive?: boolean } = {},
+): Promise<void> {
 	await requestVoid(
 		`/api/admin/users/${userId}`,
 		{
 			method: "DELETE",
+			keepalive: options.keepalive,
 		},
 		"Failed to delete user",
 	);

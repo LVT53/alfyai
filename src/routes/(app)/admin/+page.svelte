@@ -41,6 +41,10 @@ function systemAnchor(id: SystemPageId): string {
 }
 
 let current = $state("general");
+let usersMounted = $state(false);
+$effect(() => {
+	if (current === "users") usersMounted = true;
+});
 let scrollRoot = $state<HTMLDivElement>();
 let columnEl = $state<HTMLDivElement>();
 let userCount = $state(untrack(() => data.userCount));
@@ -253,15 +257,17 @@ $effect(() => {
 					onDiscard={() => (adminError = false)}
 				/>
 			</div>
-			{#if current === "users"}
+			{#if usersMounted || current === "users"}
 				<AdminUsers
+					active={current === "users"}
 					currentUserId={data.currentUserId}
 					adminHasTwoStep={data.adminHasTwoStep}
 					modelNames={data.modelNames}
 					onCount={(count) => (userCount = count)}
 					onUsers={(users) => (adminUsers = users)}
 				/>
-			{:else if current === "campaigns"}
+			{/if}
+			{#if current === "campaigns"}
 				<SettingsAdminCampaignsPane />
 			{/if}
 			{#if analyticsMounted}

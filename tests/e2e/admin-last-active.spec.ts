@@ -7,28 +7,17 @@ test.describe("Admin last active tracking", () => {
 		await login(page);
 	});
 
-	test("admin users table shows a last active value for every row", async ({
+	test("admin users list shows last seen for every person", async ({
 		page,
 	}) => {
 		await openAdministration(page, "users");
+		const rows = page.getByTestId("admin-user-row");
+		await expect(rows.first()).toBeVisible();
 
-		// The rail became a real table, so "last active" is a sortable column
-		// rather than a sentence repeated inside every row.
-		await expect(
-			page.getByRole("button", { name: /^Last active/ }),
-		).toBeVisible();
-
-		const userRows = page.locator('[data-testid="admin-user-row"]');
-		await expect(userRows.first()).toBeVisible();
-
-		const userCount = await userRows.count();
-		expect(userCount).toBeGreaterThanOrEqual(1);
-
-		for (let i = 0; i < userCount; i++) {
-			// Column 4 is Last active; it always renders something ("Never" for an
-			// account that has not signed in yet).
-			const cell = userRows.nth(i).locator("td").nth(3);
-			await expect(cell).not.toBeEmpty();
+		for (const row of await rows.all()) {
+			await expect(
+				row.getByTestId("admin-user-last-active-cell"),
+			).not.toBeEmpty();
 		}
 	});
 

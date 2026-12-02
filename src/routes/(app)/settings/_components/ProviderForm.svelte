@@ -269,7 +269,7 @@ function handleTest() {
 					{/if}
 				</span>
 				{#if onIconFile}
-					<label class="sys-mini" for="provider-form-icon">
+					<label class="btn-secondary btn-sm" for="provider-form-icon">
 						{formIconAssetId
 							? $t('admin.system.dialog.iconReplace')
 							: $t('admin.modelIcon')}
@@ -285,7 +285,7 @@ function handleTest() {
 				{#if formIconAssetId}
 					<button
 						type="button"
-						class="sys-mini sys-mini-danger"
+						class="btn-icon-bare is-danger"
 						onclick={() => (formIconAssetId = '')}
 					>
 						{$t('admin.system.dialog.iconRemove')}
@@ -424,7 +424,7 @@ function handleTest() {
 						</div>
 						<button
 							type="button"
-							class="sys-mini"
+							class="btn-secondary btn-sm"
 							style="margin-top: 6px"
 							onclick={() => (fallbackFreeText = true)}
 						>
@@ -441,7 +441,7 @@ function handleTest() {
 						{#if fallbackProviderModels.length > 0}
 							<button
 								type="button"
-								class="sys-mini"
+								class="btn-secondary btn-sm"
 								style="margin-top: 6px"
 								onclick={() => (fallbackFreeText = false)}
 							>

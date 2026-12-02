@@ -287,10 +287,9 @@ test("an admin resets the account's two-step sign-in", async ({ page }) => {
 	await login(page, ADMIN_EMAIL, ADMIN_PASSWORD);
 	await openAdministration(page, "users");
 
-	await expect(page.getByRole("cell", { name: state.email })).toBeVisible();
 	const row = page
 		.getByTestId("admin-user-row")
-		.filter({ hasText: state.email });
+		.filter({ hasText: state.name });
 	await row.getByRole("button").first().click();
 
 	const detail = page.getByTestId("admin-user-detail");
@@ -298,7 +297,7 @@ test("an admin resets the account's two-step sign-in", async ({ page }) => {
 	await expect(detail).toContainText("10 backup codes left");
 
 	await detail.getByRole("button", { name: "Reset two-step sign-in" }).click();
-	const dialog = page.getByRole("dialog");
+	const dialog = page.getByRole("dialog", { name: /^Reset/ });
 	await expect(
 		dialog.getByText(`Reset ${state.name}'s two-step sign-in?`),
 	).toBeVisible();

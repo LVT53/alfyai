@@ -58,7 +58,7 @@ async function submit() {
 	title={$t('admin.users.twoStepResetTitle', { name: userName })}
 	onClose={onClose}
 	maxWidthClass="max-w-[30rem]"
-	zIndexClass="z-panel-dialog"
+	scrollPanel
 	phonePresentation="sheet"
 >
 	<form
@@ -110,7 +110,7 @@ async function submit() {
 			<button type="button" class="btn-secondary" onclick={onClose}>
 				{$t('common.cancel')}
 			</button>
-			<button type="submit" class="btn-danger btn-solid gap-1.5" disabled={!canSubmit || submitting}>
+			<button type="submit" class="btn-danger" disabled={!canSubmit || submitting}>
 				{#if submitting}
 					<Spinner size={14} />
 				{/if}
