@@ -103,7 +103,10 @@ test.describe("Fields", () => {
 				const changePassword = hungarian
 					? "Jelszó módosítása"
 					: "Change password";
-				await page.getByRole("button", { name: changePassword }).click();
+				const passwordTrigger = page.getByRole("button", {
+					name: changePassword,
+				});
+				await passwordTrigger.press("Enter");
 				const sheet = page.getByRole("dialog", { name: changePassword });
 				const password = sheet.getByLabel(
 					hungarian ? "Jelenlegi jelszó" : "Current password",
@@ -111,6 +114,7 @@ test.describe("Fields", () => {
 				);
 				await expect(password).toBeVisible();
 				await expect(password).toHaveCSS("font-size", `${font}px`);
+				await waitForMotionToSettle(page);
 				const passwordBounds = await password.boundingBox();
 				if (!passwordBounds)
 					throw new Error("The password field has no bounds");
@@ -136,10 +140,9 @@ test.describe("Fields", () => {
 				);
 				await expect(password).toHaveAttribute("type", "text");
 				await expect(password).toHaveValue("secret");
-				await sheet
-					.getByRole("button", { name: hungarian ? "Mégse" : "Cancel" })
-					.click();
+				await page.keyboard.press("Escape");
 				await expect(sheet).toBeHidden();
+				await expect(passwordTrigger).toBeFocused();
 
 				const appearance = page.getByRole("group", {
 					name: hungarian ? "Megjelenés" : "Appearance",
@@ -154,6 +157,7 @@ test.describe("Fields", () => {
 					2,
 				);
 				await chosen.focus();
+				await expect(chosen).toBeFocused();
 				await expect(chosen).toHaveCSS("outline-style", "solid");
 				await waitForMotionToSettle(page);
 
@@ -176,15 +180,28 @@ test.describe("Fields", () => {
 				const sendWithEnter = page.getByRole("switch", {
 					name: hungarian ? "Küldés Enterrel" : "Send with Enter",
 					exact: true,
+					includeHidden: true,
 				});
-				await expect(sendWithEnter).toBeVisible();
-				await expect(sendWithEnter).toHaveCSS("width", "44px");
-				await expect(sendWithEnter).toHaveCSS(
+				const isPhone = width < 640;
+				if (isPhone) {
+					await expect(sendWithEnter).toBeHidden();
+				}
+				const activeSwitch = isPhone
+					? page.getByRole("switch", {
+							name: hungarian
+								? "Tanulás a beszélgetéseinkből"
+								: "Learn from our chats",
+							exact: true,
+						})
+					: sendWithEnter;
+				await expect(activeSwitch).toBeVisible();
+				await expect(activeSwitch).toHaveCSS("width", "44px");
+				await expect(activeSwitch).toHaveCSS(
 					"height",
-					width < 640 ? "44px" : "24px",
+					isPhone ? "44px" : "24px",
 				);
 				expect(
-					await sendWithEnter.evaluate(
+					await activeSwitch.evaluate(
 						(el) => getComputedStyle(el, "::before").height,
 					),
 				).toBe("24px");
