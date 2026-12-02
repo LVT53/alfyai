@@ -155,11 +155,9 @@ const commonDict = {
 		"landing.firstVisit.plan.named": "First today, {name}. Where to?",
 		"landing.firstVisit.plan.plain": "First today. Where to?",
 		"login.emailAddress": "Email address",
-		"login.hidePassword": "Hide password",
 		"login.password": "Password",
 		"login.pleaseFillAllFields": "Please fill in both email and password.",
 		"login.rememberMe": "Remember me",
-		"login.showPassword": "Show password",
 		"login.signIn": "Sign in",
 		"login.twoStepTitle": "Enter your code",
 		"login.twoStepLine":
@@ -189,7 +187,12 @@ const commonDict = {
 			"Too many failed sign-in attempts. Please wait a moment and try again.",
 		"login.signingIn": "Signing in...",
 		"login.unexpectedError": "An unexpected error occurred.",
-		"login.welcomeBack": "Welcome back. Sign in to continue.",
+		"login.welcomeBack": "Welcome back.",
+		"login.wrongCredentials": "Wrong email or password.",
+		"login.waitSeconds":
+			"Too many tries. Wait {seconds} seconds, then try again.",
+		"login.restarting": "AlfyAI is restarting. Try again in a minute.",
+		"login.forgot": "Forgot your password? Ask your admin.",
 		openingChat: "Opening your new chat...",
 		outputTokens: "Output tokens",
 		promptTokens: "Prompt tokens",
@@ -204,7 +207,7 @@ const commonDict = {
 		"sessionExpired.description":
 			"Your session has expired, so your chats, models and files are out of reach until you sign in again.",
 		"sessionExpired.loginNotice":
-			"Your session has expired. Sign in again to pick up where you left off.",
+			"Your session ended. Sign in again to pick up where you left off.",
 		"sessionExpired.title": "You have been signed out",
 		settings: "Settings",
 		"settings.systemDefaultModel": "System default",
@@ -502,11 +505,9 @@ const commonDict = {
 		"landing.firstVisit.plan.named": "Ma az első, {name}. Hová tovább?",
 		"landing.firstVisit.plan.plain": "Ma az első. Hová tovább?",
 		"login.emailAddress": "E-mail-cím",
-		"login.hidePassword": "Jelszó elrejtése",
 		"login.password": "Jelszó",
 		"login.pleaseFillAllFields": "Add meg az e-mail-címet és a jelszót.",
 		"login.rememberMe": "Emlékezz rám",
-		"login.showPassword": "Jelszó megjelenítése",
 		"login.signIn": "Bejelentkezés",
 		"login.twoStepTitle": "Add meg a kódot",
 		"login.twoStepLine":
@@ -537,7 +538,12 @@ const commonDict = {
 			"Túl sok sikertelen bejelentkezési kísérlet. Várj egy pillanatot, majd próbáld újra.",
 		"login.signingIn": "Bejelentkezés...",
 		"login.unexpectedError": "Váratlan hiba történt.",
-		"login.welcomeBack": "Üdv újra. Jelentkezz be a folytatáshoz.",
+		"login.welcomeBack": "Üdv újra!",
+		"login.wrongCredentials": "Hibás e-mail-cím vagy jelszó.",
+		"login.waitSeconds":
+			"Túl sok próbálkozás. Várj {seconds} másodpercet, aztán próbáld újra.",
+		"login.restarting": "Az AlfyAI újraindul. Próbáld újra egy perc múlva.",
+		"login.forgot": "Elfelejtetted a jelszavad? Szólj az adminisztrátornak.",
 		openingChat: "Új beszélgetés megnyitása...",
 		outputTokens: "Kimeneti tokenek",
 		promptTokens: "Prompt tokenek",
@@ -552,7 +558,7 @@ const commonDict = {
 		"sessionExpired.description":
 			"A munkameneted lejárt, ezért a beszélgetéseid, modelljeid és fájljaid nem érhetők el, amíg újra be nem jelentkezel.",
 		"sessionExpired.loginNotice":
-			"A munkameneted lejárt. Jelentkezz be újra, hogy ott folytasd, ahol abbahagytad.",
+			"Lejárt a bejelentkezésed. Jelentkezz be újra, és ott folytathatod, ahol abbahagytad.",
 		"sessionExpired.title": "Kiléptettünk a fiókodból",
 		settings: "Beállítások",
 		"settings.systemDefaultModel": "Rendszer alapértelmezése",

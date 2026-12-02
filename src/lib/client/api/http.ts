@@ -34,6 +34,7 @@ export class ApiError extends Error {
 	 * Apache's maintenance page. Set only when true.
 	 */
 	readonly serverUnavailable?: boolean;
+	readonly retryAfterSeconds?: number;
 	readonly errorKey?: string;
 	readonly fieldErrors?: Record<string, string>;
 	/**
@@ -76,6 +77,7 @@ export class ApiError extends Error {
 			code?: string;
 			reason?: string;
 			serverUnavailable?: boolean;
+			retryAfterSeconds?: number;
 			errorKey?: string;
 			fieldErrors?: Record<string, string>;
 			details?: Record<string, unknown>;
@@ -89,6 +91,8 @@ export class ApiError extends Error {
 		this.code = options.code;
 		this.reason = options.reason;
 		if (options.serverUnavailable) this.serverUnavailable = true;
+		if (options.retryAfterSeconds !== undefined)
+			this.retryAfterSeconds = options.retryAfterSeconds;
 		this.errorKey = options.errorKey;
 		this.fieldErrors = options.fieldErrors;
 		this.details = options.details;
@@ -235,10 +239,16 @@ async function throwRequestError(
 	errorMessage: string,
 ): Promise<never> {
 	const error = await readErrorPayload(response, errorMessage);
+	const retryAfter = response.headers.get("Retry-After");
+	const retryAfterSeconds =
+		retryAfter && /^\d+$/.test(retryAfter) ? Number(retryAfter) : undefined;
 	throw new ApiError(error.message, {
 		code: error.code,
 		reason: error.reason,
 		serverUnavailable: error.serverUnavailable,
+		retryAfterSeconds: Number.isSafeInteger(retryAfterSeconds)
+			? retryAfterSeconds
+			: undefined,
 		errorKey: error.errorKey,
 		fieldErrors: error.fieldErrors,
 		details: error.details,

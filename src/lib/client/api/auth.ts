@@ -8,7 +8,7 @@ interface LoginResponse {
 	};
 	/**
 	 * The account has a confirmed second factor: the password opened a
-	 * five-minute attempt, no session exists yet, and the card must ask for a
+	 * five-minute attempt, no session exists yet, and the page must ask for a
 	 * code. `user` is absent in this answer.
 	 */
 	twoStep?: boolean;
@@ -42,7 +42,7 @@ export async function login(
  * The second step of a two-step sign-in: a six-digit authenticator code, or
  * one of the backup codes. The attempt lives in an httpOnly cookie the server
  * set at the password step; success sets the session cookie in this response.
- * A wrong code carries its `errorKey` and `details.triesLeft`, which the card
+ * A wrong code carries its `errorKey` and `details.triesLeft`, which the page
  * localizes; its count is also the sign-in limiter's.
  */
 export async function verifyTwoStepSignIn(input: {

@@ -12,6 +12,7 @@ import Toast from "$lib/components/ui/Toast.svelte";
 import CampaignModal from "$lib/components/campaigns/CampaignModal.svelte";
 import FeatureNoteStrip from "$lib/components/campaigns/FeatureNoteStrip.svelte";
 import ServerDrainingNotice from "./_components/ServerDrainingNotice.svelte";
+import { signInLocation } from "$lib/shared/sign-in-navigation";
 import { readTwoStepBackupNotice } from "./two-step-backup-notice";
 import ServerUpdateNotice from "./_components/ServerUpdateNotice.svelte";
 import SessionExpiredNotice from "./_components/SessionExpiredNotice.svelte";
@@ -507,7 +508,10 @@ function refreshForServerUpdate() {
 // come from the server with nothing carried over.
 function goToLoginAfterSessionExpiry() {
 	if (!browser) return;
-	window.location.assign("/login?session=expired");
+	const { pathname, search, hash, origin } = window.location;
+	window.location.assign(
+		signInLocation(pathname + search + hash, origin, { session: "expired" }),
+	);
 }
 
 function isServerUpdateNoticeSuppressed() {

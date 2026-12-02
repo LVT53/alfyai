@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { loginThroughForm } from "./helpers";
 
 test("[public] remembers Magyar on the device and keeps the sign-in address", async ({
 	page,
@@ -43,7 +44,9 @@ test("[public] remembers Magyar on the device and keeps the sign-in address", as
 test.describe("Login Page", () => {
 	test.beforeEach(async ({ page }) => {
 		await page.goto("/login", { waitUntil: "domcontentloaded" });
-		await expect(page.getByLabel("Email address")).toBeVisible();
+		await expect(
+			page.getByRole("button", { name: "Show password" }),
+		).toBeVisible();
 	});
 
 	test("page loads with email and password fields", async ({ page }) => {
@@ -61,6 +64,7 @@ test.describe("Login Page", () => {
 	}) => {
 		const submit = page.getByRole("button", { name: "Sign in" });
 		await expect(submit).toBeEnabled();
+		await expect(page.locator("main form")).toHaveCSS("row-gap", "16px");
 
 		await page.setViewportSize({ width: 1440, height: 900 });
 		await page.emulateMedia({
@@ -124,10 +128,13 @@ test.describe("Login Page", () => {
 	});
 
 	test("remember me toggle is submitted with credentials", async ({ page }) => {
-		let submittedBody: Record<string, unknown> | null = null;
+		const submitted: { body?: Record<string, unknown> } = {};
 
 		await page.route("**/api/auth/login", async (route) => {
-			submittedBody = route.request().postDataJSON() as Record<string, unknown>;
+			submitted.body = route.request().postDataJSON() as Record<
+				string,
+				unknown
+			>;
 			await route.fulfill({
 				status: 200,
 				contentType: "application/json",
@@ -146,12 +153,12 @@ test.describe("Login Page", () => {
 		await page.getByLabel("Remember me").check();
 		await page.click('button[type="submit"]');
 
-		await expect.poll(() => submittedBody).not.toBeNull();
-		expect(submittedBody).toMatchObject({
+		await expect.poll(() => submitted.body).toBeDefined();
+		expect(submitted.body).toMatchObject({
 			email: "admin@local",
 			password: "admin123",
 		});
-		expect([true, "true", "on"]).toContain(submittedBody?.rememberMe);
+		expect([true, "true", "on"]).toContain(submitted.body?.rememberMe);
 	});
 
 	test("submitting valid credentials redirects to main app", {
@@ -183,7 +190,7 @@ test.describe("Login Page", () => {
 			timeout: 10000,
 		});
 		await expect(page.locator('[role="alert"]')).toContainText(
-			"Invalid email or password",
+			"Wrong email or password.",
 		);
 	});
 
@@ -233,4 +240,82 @@ test.describe("Login Page", () => {
 			timeout: 10000,
 		});
 	});
+});
+
+test("[public] returns to the chat after a signed-out visit", async ({
+	page,
+	browser,
+}) => {
+	await loginThroughForm(page);
+	const created = await page.request.post("/api/conversations", {
+		data: { title: "P2 return address" },
+	});
+	expect(created.ok()).toBe(true);
+	const body = await created.json();
+	const chatPath = `/chat/${body.id}`;
+	const context = await browser.newContext();
+	try {
+		const signedOut = await context.newPage();
+		await signedOut.goto(new URL(chatPath, page.url()).href);
+		expect(new URL(signedOut.url()).searchParams.get("next")).toBe(chatPath);
+		await signedOut.locator("#email").fill("admin@local");
+		await signedOut.locator("#password").fill("admin123");
+		await signedOut.getByRole("button", { name: "Sign in" }).click();
+		await expect(signedOut).toHaveURL(new URL(chatPath, page.url()).href);
+	} finally {
+		await context.close();
+		await page.request.delete(`/api/conversations/${body.id}`);
+	}
+});
+
+test("[public] counts down Retry-After and permits another try", async ({
+	page,
+}) => {
+	await page.route("**/api/auth/login", (route) =>
+		route.fulfill({
+			status: 429,
+			headers: { "Retry-After": "2" },
+			json: { errorKey: "login.tooManyAttempts" },
+		}),
+	);
+	await page.goto("/login");
+	await expect(
+		page.getByRole("button", { name: "Show password" }),
+	).toBeVisible();
+	await page.locator("#email").fill("someone@example.com");
+	await page.locator("#password").fill("password");
+	const submit = page.getByRole("button", { name: "Sign in" });
+	await submit.click();
+	await expect(
+		page.getByTestId("login-error").locator(".notice-text"),
+	).toHaveText("Too many tries. Wait 2 seconds, then try again.");
+	await expect(submit).toBeDisabled();
+	await expect(
+		page.getByTestId("login-error").locator(".notice-text"),
+	).toHaveText("Too many tries. Wait 1 seconds, then try again.");
+	await expect(submit).toBeEnabled();
+});
+
+test("[public] submits the password form in Hungarian without JavaScript", async ({
+	page,
+	browser,
+}) => {
+	await page.goto("/login");
+	const context = await browser.newContext({ javaScriptEnabled: false });
+	try {
+		const native = await context.newPage();
+		await native.goto(new URL("/login?lang=hu&next=%2Fguide", page.url()).href);
+		await native.locator("#email").fill("admin@local");
+		await native.locator("#password").fill("invalid");
+		await native.getByRole("button", { name: "Bejelentkezés" }).click();
+		await expect(native.getByTestId("login-error")).toHaveText(
+			"Hibás e-mail-cím vagy jelszó.",
+		);
+		await native.locator("#email").fill("admin@local");
+		await native.locator("#password").fill("admin123");
+		await native.getByRole("button", { name: "Bejelentkezés" }).click();
+		await expect(native).toHaveURL(new URL("/guide", page.url()).href);
+	} finally {
+		await context.close();
+	}
 });

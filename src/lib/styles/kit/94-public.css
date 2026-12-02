@@ -163,6 +163,43 @@
 	color: var(--text-muted);
 	text-wrap: balance;
 }
+.public-body {
+	display: flex;
+	min-width: 0;
+	flex-direction: column;
+	gap: var(--space-md);
+	margin-top: var(--space-xl);
+}
+[data-device="phone"] .public-body {
+	margin-top: var(--space-lg);
+}
+/* a quiet line under a button ("Forgot your password? Ask your admin.") */
+.public-fine {
+	margin: 0;
+	text-align: center;
+	font-size: var(--text-sm);
+	line-height: 1.5;
+	color: var(--text-muted);
+}
+/* the code field of the two-step step: one large field (use with .input .input--code), digits only */
+.public-code {
+	min-height: 56px;
+	padding-left: calc(
+		0.75rem +
+		0.35em
+	); /* the trailing letter-space balanced, so the digits sit in the middle */
+	font-size: 1.5rem;
+	letter-spacing: 0.35em;
+	text-align: center;
+}
+
+/* Keep public sign-in fields out of mobile Safari's input zoom range. */
+@media (width < 640px) {
+	.public-body .input:not(.public-code) {
+		font-size: 1rem;
+	}
+}
+
 /* ---- the foot: About and Privacy ---- */
 .public-foot {
 	flex: none;

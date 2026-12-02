@@ -101,6 +101,7 @@ test.describe("Expired session", () => {
 		page,
 	}) => {
 		await loginThroughForm(page);
+		await page.goto("/guide");
 		await waitForHydration(page);
 		await killSessionServerSide(page);
 
@@ -115,10 +116,14 @@ test.describe("Expired session", () => {
 		await expect(page.getByTestId("toast-entry")).toHaveCount(0);
 		await page.getByTestId("session-expired-sign-in").click();
 
-		await expect(page).toHaveURL(/\/login\?session=expired/);
+		await expect(page).toHaveURL(/\/login\?session=expired&next=%2Fguide/);
 		await expect(page.getByTestId("login-session-expired")).toContainText(
-			"Your session has expired",
+			"Your session ended",
 		);
+		await page.locator("#email").fill("admin@local");
+		await page.locator("#password").fill("admin123");
+		await page.getByRole("button", { name: "Sign in" }).click();
+		await expect(page).toHaveURL("/guide");
 	});
 
 	test("explains itself on a page navigation made with a dead session", async ({
@@ -129,7 +134,7 @@ test.describe("Expired session", () => {
 
 		await page.goto("/", { waitUntil: "domcontentloaded" });
 
-		await expect(page).toHaveURL(/\/login\?session=expired/);
+		await expect(page).toHaveURL(/\/login\?session=expired&next=%2F/);
 		await expect(page.getByTestId("login-session-expired")).toBeVisible();
 	});
 
@@ -140,7 +145,7 @@ test.describe("Expired session", () => {
 
 		await page.goto("/", { waitUntil: "domcontentloaded" });
 
-		await expect(page).toHaveURL(/\/login$/);
+		await expect(page).toHaveURL(/\/login\?next=%2F$/);
 		await expect(page.getByTestId("login-session-expired")).toBeHidden();
 	});
 });
@@ -201,7 +206,7 @@ test("an authenticated response held across expiry cannot clear the signed-out b
 				response.status() === 401,
 		);
 		await page
-			.getByRole("textbox", {
+			.getByRole("searchbox", {
 				name: "Search chats, memory, documents and more",
 				exact: true,
 			})

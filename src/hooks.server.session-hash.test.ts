@@ -175,7 +175,7 @@ describe("a session cookie from before the deploy, at the request gate", () => {
 
 		await expect(handle({ event, resolve })).rejects.toMatchObject({
 			status: 303,
-			location: "/login?session=expired",
+			location: "/login?session=expired&next=%2Fchat%2Fabc",
 		});
 		expect(resolve).not.toHaveBeenCalled();
 		expect(event.locals.user).toBeNull();

@@ -7,14 +7,13 @@ const mockPage = vi.hoisted(() => ({
 	url: new URL("http://localhost/login"),
 }));
 const mockGoto = vi.hoisted(() => vi.fn());
-const mockInvalidateAll = vi.hoisted(() => vi.fn());
 const mockLogin = vi.hoisted(() => vi.fn());
 const mockVerify = vi.hoisted(() => vi.fn());
 
 vi.mock("$app/state", () => ({ page: mockPage }));
 vi.mock("$app/navigation", () => ({
 	goto: mockGoto,
-	invalidateAll: mockInvalidateAll,
+	replaceState: vi.fn(),
 }));
 vi.mock("$lib/client/api/auth", () => ({
 	login: mockLogin,
@@ -98,7 +97,6 @@ describe("the sign-in card's second step", () => {
 		const input = screen.getByLabelText("Code");
 		expect(input).toHaveAttribute("autocomplete", "one-time-code");
 		expect(input).toHaveAttribute("inputmode", "numeric");
-		expect(input).toHaveAttribute("maxlength", "6");
 	});
 
 	it("six digits submit by themselves, once", async () => {
@@ -130,14 +128,14 @@ describe("the sign-in card's second step", () => {
 		renderPage();
 
 		await fireEvent.click(
-			screen.getByRole("button", { name: "Use a backup code instead" }),
+			screen.getByRole("link", { name: "Use a backup code instead" }),
 		);
 
 		expect(screen.getByText("Enter a backup code")).toBeInTheDocument();
 		const input = screen.getByLabelText("Backup code");
 		expect(input).not.toHaveAttribute("inputmode", "numeric");
 		expect(
-			screen.getByRole("button", {
+			screen.getByRole("link", {
 				name: "Use your authenticator app instead",
 			}),
 		).toBeInTheDocument();
@@ -159,7 +157,8 @@ describe("the sign-in card's second step", () => {
 		expect(
 			await screen.findByText("That code didn't work. 4 tries left."),
 		).toBeInTheDocument();
-		expect(screen.getByLabelText("Code")).toBeInTheDocument();
+		expect(screen.getByLabelText("Code")).toHaveValue("");
+		expect(screen.getByLabelText("Code")).toHaveFocus();
 	});
 
 	it("a restart returns to the password step with the spec's message", async () => {
@@ -191,7 +190,7 @@ describe("the sign-in card's second step", () => {
 		renderPage();
 
 		await fireEvent.click(
-			screen.getByRole("button", { name: "Use a backup code instead" }),
+			screen.getByRole("link", { name: "Use a backup code instead" }),
 		);
 		await fireEvent.input(screen.getByLabelText("Backup code"), {
 			target: { value: "7kq4m 2xwp0" },
@@ -206,7 +205,6 @@ describe("the sign-in card's second step", () => {
 				invalidateAll: true,
 			}),
 		);
-		expect(mockInvalidateAll).toHaveBeenCalled();
 	});
 
 	it("Back to sign in returns to the password step", async () => {
@@ -214,7 +212,7 @@ describe("the sign-in card's second step", () => {
 		renderPage();
 
 		await fireEvent.click(
-			screen.getByRole("button", { name: /Back to sign in/ }),
+			screen.getByRole("link", { name: /Back to sign in/ }),
 		);
 
 		expect(screen.getByLabelText("Email address")).toBeInTheDocument();
@@ -232,4 +230,39 @@ describe("the sign-in card's second step", () => {
 		);
 		expect(mockVerify).not.toHaveBeenCalled();
 	});
+});
+
+it.each(["https://example.org", "//x", "/\\evil.com", "/\t/evil.com"])(
+	"rejects an off-site return address (%s)",
+	async (address) => {
+		mockPage.url.searchParams.set("next", address);
+		renderPage();
+		await submitPassword();
+		await waitFor(() =>
+			expect(mockGoto).toHaveBeenCalledWith("/", { invalidateAll: true }),
+		);
+	},
+);
+
+it("uses the requested app path after sign-in", async () => {
+	mockPage.url.searchParams.set("next", "/chat/abc?q=kept#reply");
+	renderPage();
+	await submitPassword();
+	await waitFor(() =>
+		expect(mockGoto).toHaveBeenCalledWith("/chat/abc?q=kept#reply", {
+			invalidateAll: true,
+		}),
+	);
+});
+
+it("shows a restart notice in place of a proxy response", async () => {
+	mockLogin.mockRejectedValue(
+		new ApiError("<html>", { status: 503, serverUnavailable: true }),
+	);
+	renderPage();
+	await submitPassword();
+	expect(
+		await screen.findByText("AlfyAI is restarting. Try again in a minute."),
+	).toBeInTheDocument();
+	expect(screen.queryByText("<html>")).not.toBeInTheDocument();
 });
