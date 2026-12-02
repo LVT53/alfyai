@@ -357,22 +357,20 @@ describe.each([
 		expect(result.output).not.toContain("still running");
 	});
 
-	it("takes 180 seconds when DRAIN_TIMEOUT_SECONDS is unset, empty or not a number", () => {
-		for (const lines of [
-			[],
-			["DRAIN_TIMEOUT_SECONDS="],
-			["DRAIN_TIMEOUT_SECONDS=soon"],
-		]) {
-			const result = runDrainStep(script, {
-				lines,
-				streamsUntilSecond: 100_000,
-			});
+	it.each([
+		{ state: "unset", lines: [] },
+		{ state: "empty", lines: ["DRAIN_TIMEOUT_SECONDS="] },
+		{ state: "not a number", lines: ["DRAIN_TIMEOUT_SECONDS=soon"] },
+	])("takes 180 seconds when DRAIN_TIMEOUT_SECONDS is $state", ({ lines }) => {
+		const result = runDrainStep(script, {
+			lines,
+			streamsUntilSecond: 100_000,
+		});
 
-			expect(result.status).toBe(0);
-			expect(result.output).toMatch(
-				/timed out after 18[0-2]s with 2 still running/,
-			);
-		}
+		expect(result.status).toBe(0);
+		expect(result.output).toMatch(
+			/timed out after 18[0-2]s with 2 still running/,
+		);
 	});
 
 	it("does not wait at all for DRAIN_TIMEOUT_SECONDS=0, and still never fails the deploy", () => {
