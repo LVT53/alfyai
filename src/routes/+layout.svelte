@@ -1,18 +1,22 @@
-<script>
+<script lang="ts">
 import "../app.css";
-import { onMount } from "svelte";
-import { browser } from "$app/environment";
+import { onMount, untrack } from "svelte";
 import { uiLanguage } from "$lib/stores/settings";
 import { initTheme } from "$lib/stores/theme";
+import type { LayoutProps } from "./$types";
 
-let { children } = $props();
+let { data, children }: LayoutProps = $props();
 
-// Every server render starts from the baseline language. The shell layout
-// below sets the signed-in reader's own before anything is drawn (so the
-// first frame is in it), and this puts the baseline back for the next
-// request: the login page must never be drawn in the language of whoever was
-// rendered before it. The browser keeps its own value.
-if (!browser) uiLanguage.set("en");
+// Each synchronous server render and hydration seeds its own first frame.
+uiLanguage.set(untrack(() => data.publicUiLanguage ?? "en"));
+
+$effect.pre(() => {
+	if (data.publicUiLanguage) uiLanguage.set(data.publicUiLanguage);
+});
+
+$effect(() => {
+	document.documentElement.lang = $uiLanguage;
+});
 
 onMount(() => {
 	initTheme();

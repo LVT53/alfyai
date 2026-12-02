@@ -1,6 +1,7 @@
 import type { ServerLoad } from "@sveltejs/kit";
 import { redirect } from "@sveltejs/kit";
 import { getAuthenticatedAppShellData } from "$lib/server/services/app-shell";
+import { writeUiLanguage } from "$lib/server/ui-language";
 
 export const load: ServerLoad = async (event) => {
 	if (!event.locals.user) {
@@ -10,5 +11,7 @@ export const load: ServerLoad = async (event) => {
 	event.depends("app:shell");
 	event.depends("app:shell:conversations");
 
-	return getAuthenticatedAppShellData(event.locals.user);
+	const data = await getAuthenticatedAppShellData(event.locals.user);
+	writeUiLanguage(event.cookies, data.userUiLanguage);
+	return data;
 };

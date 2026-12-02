@@ -106,7 +106,7 @@ let { data, children }: LayoutProps = $props();
 //
 // Safe on the server: a render is synchronous, so this write and every `$t`
 // read that follows in the same request happen before anything else can run,
-// and the root layout puts the baseline back at the start of the next render.
+// and the root layout seeds the request language at the start of each render.
 // Only the first value is wanted: a later change is the reader's own, through
 // the language setting.
 uiLanguage.set(untrack(() => data.userUiLanguage));
@@ -353,13 +353,6 @@ $effect(() => {
 	reconcileProjectSnapshot(shellProjects, {
 		userId: data.user?.id ?? null,
 	});
-});
-
-// Reactive <html lang> attribute
-$effect(() => {
-	if (typeof document !== "undefined") {
-		document.documentElement.lang = $uiLanguage;
-	}
 });
 
 $effect(() => {
@@ -846,7 +839,6 @@ onMount(() => {
 	initSettings({
 		model: data.userModel,
 		titleLanguage: data.userTitleLanguage,
-		uiLanguage: data.userUiLanguage,
 	});
 	// The person's own clock for the model: this browser tells the server its
 	// time zone, without a prompt, when the server holds none or the browser has

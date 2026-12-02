@@ -88,8 +88,8 @@ const MAY_NAME_THE_SERIF: MayNameTheSerif = {
 		sets: "the public About page title",
 		ways: ["token"],
 	},
-	"src/routes/login/+page.svelte": {
-		sets: "the login page title",
+	"src/lib/styles/kit/94-public.css": {
+		sets: "public page titles",
 		ways: ["token"],
 	},
 	"src/routes/+error.svelte": {
