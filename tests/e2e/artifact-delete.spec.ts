@@ -324,9 +324,10 @@ test.describe("A Sources row of an item that was deleted", () => {
 		await page.goto("/knowledge", { waitUntil: "domcontentloaded" });
 		await waitForHydration(page);
 		await openKnowledgeSection(page, "documents");
-		const libraryRow = page.locator("tbody tr", { hasText: title });
+		const libraryRow = page.locator(".document-row", { hasText: title });
 		await expect(libraryRow).toBeVisible();
-		await libraryRow.getByRole("button", { name: /delete/i }).click();
+		await libraryRow.getByTestId("knowledge-row-menu").click();
+		await page.getByRole("menuitem", { name: /delete/i }).click();
 		await page.getByTestId("confirm-delete").click();
 		await expect(libraryRow).toHaveCount(0);
 

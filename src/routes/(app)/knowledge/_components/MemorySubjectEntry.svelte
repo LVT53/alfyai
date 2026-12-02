@@ -39,7 +39,7 @@ const whenWords = $derived(
  <span class="memory-entry-meta">
   {#if showSubject}<span>{$t(subjectWordKey(entry.subject))}</span>{/if}
   {#if whenWords}<span>{$t("memorySubjects.lastMentioned", { when: whenWords })}</span>{/if}
-  {#if entry.kind === "ongoing" && entry.timeState === "current"}<span class="memory-tag">{$t("memorySubjects.active")}</span>
-  {:else if entry.timeState === "quiet" && entry.quietWeeks !== null}<span class="memory-tag memory-tag-quiet">{$t("memorySubjects.quiet", { weeks: entry.quietWeeks })}</span>{/if}
+  {#if entry.kind === "ongoing" && entry.timeState === "current"}<span class="chip chip--tint" data-kit>{$t("memorySubjects.active")}</span>
+  {:else if entry.timeState === "quiet" && entry.quietWeeks !== null}<span class="chip" data-kit>{$t("memorySubjects.quiet", { weeks: entry.quietWeeks })}</span>{/if}
  </span>
 </button>

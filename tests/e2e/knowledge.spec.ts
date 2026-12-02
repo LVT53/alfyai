@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import {
 	type APIRequestContext,
 	expect,
-	type Locator,
 	type Page,
 	test,
 } from "@playwright/test";
@@ -182,7 +181,7 @@ test.describe("Knowledge page", () => {
 			}
 			await page.goto(`/knowledge?q=${token}&sort=name&dir=asc`);
 			await waitForHydration(page);
-			const rows = page.locator("tbody .document-row");
+			const rows = page.locator(".document-row");
 			const first = page.getByText(seeds[0].name, { exact: true });
 			await expect(rows).toHaveCount(20);
 			const original = await first.elementHandle();
@@ -320,7 +319,7 @@ test.describe("Knowledge page", () => {
 			});
 			await page.goto(`/knowledge?q=${token}`);
 			await waitForHydration(page);
-			const rows = page.locator("tbody .document-row");
+			const rows = page.locator(".document-row");
 			await expect(rows).toHaveCount(3);
 			await page.getByTestId("documents-filter").click();
 			await page
@@ -367,7 +366,7 @@ test.describe("Knowledge page", () => {
 		try {
 			await page.goto("/knowledge");
 			await waitForHydration(page);
-			const row = page.locator("tbody .document-row", {
+			const row = page.locator(".document-row", {
 				hasText: fixture.title,
 			});
 			let requests = 0;
@@ -378,7 +377,8 @@ test.describe("Knowledge page", () => {
 				}
 				await route.fallback();
 			});
-			await row.getByRole("button", { name: "Delete document?" }).click();
+			await row.getByTestId("knowledge-row-menu").click();
+			await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
 			await page
 				.getByRole("dialog")
 				.getByRole("button", { name: "Delete", exact: true })
@@ -633,7 +633,7 @@ test.describe("Knowledge page", () => {
 		});
 
 		await openKnowledgeSection(page, "documents");
-		const firstDocumentRow = page.locator("tbody tr").first();
+		const firstDocumentRow = page.locator(".document-row").first();
 		if ((await firstDocumentRow.count()) === 0) {
 			// Exact: see the note in "documents section is visible" above.
 			await expect(
@@ -643,7 +643,7 @@ test.describe("Knowledge page", () => {
 			return;
 		}
 		await expect(firstDocumentRow).toBeVisible();
-		await firstDocumentRow.click();
+		await firstDocumentRow.locator(".document-open").click();
 		// Opening a row requests the document workspace. Whether the preview
 		// surface actually mounts depends on the document's retrievable content
 		// (uploads without served preview content will not), so treat the
@@ -665,37 +665,40 @@ test.describe("Knowledge page", () => {
 		expect(size).toBe("28px");
 	});
 
-	test("documents give version and status columns of their own", async ({
+	test("Table sorts its data columns and returns to the list when the pane narrows", async ({
 		page,
 	}) => {
-		await openKnowledgeSection(page, "documents");
-
-		const table = page.locator("table.documents-table");
-		if ((await table.count()) === 0) {
-			// No documents seeded in this run; the table is not drawn at all.
-			// Exact: see the note in "documents section is visible" above.
-			await expect(
-				page.getByText("No documents", { exact: true }),
-			).toBeVisible();
-			return;
-		}
-
-		const headers = await table
-			.locator("thead th")
-			.evaluateAll((nodes) =>
-				nodes.map((node) =>
-					(node.textContent ?? "").replace(/[\u2195\u2191\u2193]/g, "").trim(),
-				),
+		const fixture = await seedDocument({
+			title: "Choose the Knowledge Base table",
+		});
+		try {
+			await page.setViewportSize({ width: 1440, height: 900 });
+			await openKnowledgeSection(page, "documents");
+			await expect(page.getByRole("table", { name: "Documents" })).toHaveCount(
+				0,
 			);
-		expect(headers.slice(2)).toEqual([
-			"Name",
-			"Version",
-			"Type",
-			"Status",
-			"Size",
-			"Date",
-			"Actions",
-		]);
+			await page.getByRole("button", { name: "Table", exact: true }).click();
+			const table = page.getByRole("table", { name: "Documents" });
+			await expect(table.getByRole("columnheader")).toHaveText([
+				"Name",
+				"Type",
+				"Date",
+				"Size",
+				"Actions",
+			]);
+			await table.getByRole("button", { name: "Name", exact: true }).click();
+			await expect(page).toHaveURL(/[?&]sort=name/);
+			await expect(
+				table.getByRole("columnheader", { name: "Name" }),
+			).toHaveAttribute("aria-sort", "ascending");
+			await page.setViewportSize({ width: 390, height: 844 });
+			await expect(table).toHaveCount(0);
+			await expect(
+				page.getByRole("button", { name: fixture.title, exact: true }),
+			).toBeVisible();
+		} finally {
+			await cleanUpConversation(fixture.conversationId);
+		}
 	});
 
 	test("Filter includes sort and returns focus to the toolbar", async ({
@@ -825,13 +828,15 @@ test.describe("Knowledge page", () => {
 			await videos.check();
 			await expect(page).toHaveURL(/[?&]type=video/);
 			await page.getByRole("button", { name: "Done" }).click();
-			const videoRow = page.locator("tbody tr", { hasText: videoName });
+			const videoRow = page.locator(".document-row", { hasText: videoName });
 			await expect(videoRow).toBeVisible();
-			await expect(videoRow.locator(".col-type")).toHaveText("Video");
+			await expect(videoRow.getByTestId("document-kind")).toHaveText("Video");
 
 			await search.fill("");
 			await expect(page).not.toHaveURL(/[?&]q=/);
-			const documentRow = page.locator("tbody tr", { hasText: documentTitle });
+			const documentRow = page.locator(".document-row", {
+				hasText: documentTitle,
+			});
 			await expect(videoRow).toBeVisible();
 			await expect(documentRow).toHaveCount(0);
 
@@ -904,9 +909,9 @@ test.describe("Knowledge page", () => {
 			await waitForHydration(page);
 			await openKnowledgeSection(page, "documents");
 
-			const row = page.locator("tbody tr", { hasText: artifactName });
+			const row = page.locator(".document-row", { hasText: artifactName });
 			await expect(row).toBeVisible();
-			await expect(row.locator(".col-type")).toHaveText("Canvas");
+			await expect(row.getByTestId("document-kind")).toHaveText("Canvas");
 
 			await page.getByTestId("documents-filter").click();
 			await page.getByTestId("documents-filter-option-canvas").check();
@@ -917,12 +922,15 @@ test.describe("Knowledge page", () => {
 			// Actions column: Open and Delete, no Download (a board's picture is
 			// drawn by the open board, which Open reaches).
 			await expect(
-				row.getByRole("button", { name: `Open ${artifactName}` }),
+				row.getByRole("button", { name: artifactName }),
 			).toBeVisible();
-			await expect(row.getByRole("button", { name: /download/i })).toHaveCount(
-				0,
-			);
-			await expect(row.getByRole("button", { name: /delete/i })).toBeVisible();
+			await row.getByTestId("knowledge-row-menu").click();
+			await expect(
+				page.getByRole("menuitem", { name: /download/i }),
+			).toHaveCount(0);
+			await expect(
+				page.getByRole("menuitem", { name: /delete/i }),
+			).toBeVisible();
 		} finally {
 			await db.delete(artifacts).where(eq(artifacts.id, artifactId));
 			await db
@@ -976,17 +984,19 @@ test.describe("Knowledge page", () => {
 			await waitForHydration(page);
 
 			const generatedRow = page
-				.locator("tbody tr", { hasText: title })
-				.filter({ has: page.locator(".col-type .type-generated") });
+				.locator(".document-row", { hasText: title })
+				.and(page.locator("[data-document-origin=generated]"));
 			await expect(generatedRow).toHaveCount(1);
-			await expect(generatedRow.locator(".col-size")).toHaveText(expected);
+			await expect(generatedRow.getByTestId("document-size")).toHaveText(
+				expected,
+			);
 
 			// The Document itself is live-edited: no size, and no "0 B" claiming one.
 			const documentRow = page
-				.locator("tbody tr", { hasText: title })
-				.filter({ has: page.locator(".col-type .type-artifact") });
+				.locator(".document-row", { hasText: title })
+				.and(page.locator("[data-document-kind]"));
 			await expect(documentRow).toHaveCount(1);
-			await expect(documentRow.locator(".col-size")).toHaveText("—");
+			await expect(documentRow.getByTestId("document-size")).toHaveCount(0);
 		} finally {
 			await db
 				.delete(fileProductionJobs)
@@ -1058,11 +1068,13 @@ test.describe("Knowledge page", () => {
 			await waitForHydration(page);
 			await expect(
 				page
-					.locator("tbody tr", { hasText: title })
-					.filter({ has: page.locator(".col-type .type-artifact") }),
+					.locator(".document-row", { hasText: title })
+					.and(page.locator("[data-document-kind]")),
 			).toHaveCount(1);
 			// Nothing else of that name: no generated row, whatever the file.
-			await expect(page.locator("tbody tr", { hasText: title })).toHaveCount(1);
+			await expect(
+				page.locator(".document-row", { hasText: title }),
+			).toHaveCount(1);
 		} finally {
 			await db
 				.delete(fileProductionJobs)
@@ -1106,8 +1118,8 @@ test.describe("Knowledge page", () => {
 			await waitForHydration(page);
 
 			const generatedRow = page
-				.locator("tbody tr", { hasText: title })
-				.filter({ has: page.locator(".col-type .type-generated") });
+				.locator(".document-row", { hasText: title })
+				.and(page.locator("[data-document-origin=generated]"));
 			await expect(generatedRow).toHaveCount(1);
 			await generatedRow.getByText(title).first().click();
 
@@ -1145,11 +1157,12 @@ test.describe("Knowledge page", () => {
 			await page.goto("/knowledge", { waitUntil: "domcontentloaded" });
 			await waitForHydration(page);
 			const row = page
-				.locator("tbody tr", { hasText: title })
-				.filter({ has: page.locator(".col-type .type-artifact") });
+				.locator(".document-row", { hasText: title })
+				.and(page.locator("[data-document-kind]"));
 			await expect(row).toHaveCount(1);
 
-			await row.getByTestId("artifact-row-download").click();
+			await row.getByTestId("knowledge-row-menu").click();
+			await page.getByTestId("artifact-row-download").click();
 			// Painted in <body>, so the table cannot cut it off.
 			const menu = page.getByTestId("artifact-row-download-menu");
 			await expect(menu.getByRole("menuitem")).toHaveText([
@@ -1168,7 +1181,7 @@ test.describe("Knowledge page", () => {
 			);
 
 			// Its own Open, by name, opens the Document in the panel.
-			await row.getByRole("button", { name: `Open ${title}` }).click();
+			await row.getByRole("button", { name: title }).click();
 			await expect(
 				page.locator('[data-testid="artifact-panel-title"]:visible'),
 			).toHaveText(title, { timeout: 15_000 });
@@ -1198,9 +1211,10 @@ test.describe("Knowledge page", () => {
 			await page.goto("/knowledge", { waitUntil: "domcontentloaded" });
 			await waitForHydration(page);
 			const row = page
-				.locator("tbody tr", { hasText: title })
-				.filter({ has: page.locator(".col-type .type-artifact") });
-			await row.getByTestId("artifact-row-download").click();
+				.locator(".document-row", { hasText: title })
+				.and(page.locator("[data-document-kind]"));
+			await row.getByTestId("knowledge-row-menu").click();
+			await page.getByTestId("artifact-row-download").click();
 			await page
 				.getByTestId("artifact-row-download-menu")
 				.getByRole("menuitem", { name: "PDF" })
@@ -1232,12 +1246,13 @@ test.describe("Knowledge page", () => {
 			await page.goto("/knowledge", { waitUntil: "domcontentloaded" });
 			await waitForHydration(page);
 			const row = page
-				.locator("tbody tr", { hasText: title })
-				.filter({ has: page.locator(".col-type .type-artifact") });
+				.locator(".document-row", { hasText: title })
+				.and(page.locator("[data-document-kind]"));
 			await expect(row).toHaveCount(1);
 
 			const downloaded = page.waitForEvent("download", { timeout: 20_000 });
-			await row.getByTestId("artifact-row-download").click();
+			await row.getByTestId("knowledge-row-menu").click();
+			await page.getByTestId("artifact-row-download").click();
 			const download = await downloaded;
 
 			expect(download.suggestedFilename()).toBe("app.html");
@@ -1267,9 +1282,10 @@ test.describe("Knowledge page", () => {
 			await page.goto("/knowledge", { waitUntil: "domcontentloaded" });
 			await waitForHydration(page);
 			await page
-				.locator("tbody tr", { hasText: title })
-				.getByTestId("artifact-row-download")
+				.locator(".document-row", { hasText: title })
+				.getByTestId("knowledge-row-menu")
 				.click();
+			await page.getByTestId("artifact-row-download").click();
 
 			await expect(
 				page.getByText("Could not prepare this app for download."),
@@ -1323,7 +1339,10 @@ test.describe("Knowledge page", () => {
 			await page.goto("/knowledge", { waitUntil: "domcontentloaded" });
 			await waitForHydration(page);
 			await openKnowledgeSection(page, "documents");
-			await page.locator("tbody tr", { hasText: title }).click();
+			await page
+				.locator(".document-row", { hasText: title })
+				.locator(".document-open")
+				.click();
 
 			const historyButton = page
 				.locator('[data-testid="artifact-history-button"]:visible')
@@ -1469,22 +1488,22 @@ test.describe("Knowledge page", () => {
 			await expect(page).toHaveURL(/type=uploaded&type=document/);
 			await page.getByRole("button", { name: "Done" }).click();
 			await expect(
-				page.locator("tbody tr", { hasText: pdfName }),
+				page.locator(".document-row", { hasText: pdfName }),
 			).toBeVisible();
-			await expect(page.locator("tbody tr", { hasText: docxName })).toHaveCount(
-				0,
-			);
 			await expect(
-				page.locator("tbody tr", { hasText: documentArtifactName }),
+				page.locator(".document-row", { hasText: docxName }),
+			).toHaveCount(0);
+			await expect(
+				page.locator(".document-row", { hasText: documentArtifactName }),
 			).toBeVisible();
 
 			await page.getByRole("button", { name: "Remove filter: Files" }).click();
 			await expect(page).not.toHaveURL(/family=/);
-			await expect(page.locator("tbody tr", { hasText: pdfName })).toHaveCount(
-				0,
-			);
 			await expect(
-				page.locator("tbody tr", { hasText: documentArtifactName }),
+				page.locator(".document-row", { hasText: pdfName }),
+			).toHaveCount(0);
+			await expect(
+				page.locator(".document-row", { hasText: documentArtifactName }),
 			).toBeVisible();
 
 			await page.setViewportSize({ width: 390, height: 844 });
@@ -1507,81 +1526,42 @@ test.describe("Knowledge page", () => {
 		}
 	});
 
-	// Friction audit: the Owner saw "some of them have larger touch surfaces
-	// and the gap between the icons is not equal". Open, Download and Delete
-	// are one control family: one square, one gap, at every width.
-	test.describe("the row action buttons are one control family", () => {
-		// A phone is a coarse pointer, not a narrow desktop. The touch target is
-		// a pointer fact, so the 44px square must hold above 720px too — where
-		// this spec used to measure 32px boxes with 4px gaps beside them.
+	test.describe("touch selection", () => {
 		test.use({
 			viewport: { width: 390, height: 844 },
 			hasTouch: true,
 			isMobile: true,
 		});
 
-		async function expectOneControlFamily(row: Locator) {
-			const actions = row.locator(".col-actions .action-btn");
-			await expect(actions).toHaveCount(3);
-			await waitForStableBoundingBox(actions.first());
-
-			const boxes = await actions.evaluateAll((nodes) =>
-				nodes.map((node) => {
-					const box = node.getBoundingClientRect();
-					return {
-						x: box.x,
-						y: box.y,
-						width: box.width,
-						height: box.height,
-					};
-				}),
-			);
-			expect(boxes).toHaveLength(3);
-
-			const [first] = boxes;
-			for (const box of boxes) {
-				// Equal squares: same width and height as the first, ±1px.
-				expect(Math.abs(box.width - first.width)).toBeLessThanOrEqual(1);
-				expect(Math.abs(box.height - first.height)).toBeLessThanOrEqual(1);
-				// A coarse pointer's hit area is 44px on every one of them.
-				expect(Math.round(box.width)).toBe(44);
-				expect(Math.round(box.height)).toBe(44);
-			}
-
-			// One gap between every pair, from one spacing token, ±1px.
-			const gaps = boxes
-				.slice(1)
-				.map((box, index) => box.x - (boxes[index].x + boxes[index].width));
-			for (const gap of gaps) {
-				expect(Math.abs(gap - gaps[0])).toBeLessThanOrEqual(1);
-			}
-		}
-
-		test("measures equal 44px squares and equal gaps in the phone card and the table", async ({
+		test("opens one 44px menu and docks the selection bar", async ({
 			page,
 		}) => {
-			const { conversationId, title } = await seedDocument({
-				title: `${TITLE} actions ${Date.now()}`,
+			const fixture = await seedDocument({
+				title: "Select a document on a phone",
 			});
 			try {
-				await page.goto("/knowledge", { waitUntil: "domcontentloaded" });
+				await page.goto("/knowledge");
 				await waitForHydration(page);
-				const row = page
-					.locator("tbody tr", { hasText: title })
-					.filter({ has: page.locator(".col-type .type-artifact") });
-				await expect(row).toHaveCount(1);
-
-				// Below 720px the same actions are drawn in the card layout.
-				await expectOneControlFamily(row);
-
-				// Above it they are the table's Actions column; the touch target
-				// must not shrink just because the window grew.
-				await page.setViewportSize({ width: 1440, height: 900 });
-				await expect(page.getByTestId("documents-table-head")).toBeVisible();
-				await expect(row).toHaveCount(1);
-				await expectOneControlFamily(row);
+				const menu = page.getByRole("button", {
+					name: `More for ${fixture.title}`,
+				});
+				await waitForStableBoundingBox(menu);
+				const box = await menu.boundingBox();
+				expect(box?.width).toBeGreaterThanOrEqual(44);
+				expect(box?.height).toBeGreaterThanOrEqual(44);
+				await menu.click();
+				await page
+					.getByRole("menuitem", { name: "Select", exact: true })
+					.click();
+				await expect(
+					page.getByRole("checkbox", { name: `Select ${fixture.title}` }),
+				).toBeChecked();
+				const dock = page.getByRole("toolbar", { name: /bulk actions/i });
+				await expect(dock).toContainText("1 selected");
+				await dock.getByRole("button", { name: "Done selecting" }).click();
+				await expect(dock).toBeHidden();
 			} finally {
-				await cleanUpConversation(conversationId);
+				await cleanUpConversation(fixture.conversationId);
 			}
 		});
 	});

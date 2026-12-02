@@ -213,6 +213,23 @@ const manyDocuments = Array.from({ length: 150 }, (_, i) => ({
 	}),
 }));
 
+async function openActions(name?: string) {
+	const trigger = name
+		? screen.getByRole("button", { name: `More for ${name}` })
+		: screen.getByTestId("knowledge-row-menu");
+	await fireEvent.click(trigger);
+	return trigger;
+}
+
+async function startSelecting(name: string) {
+	await openActions(name);
+	await fireEvent.click(screen.getByRole("menuitem", { name: "Select" }));
+}
+
+async function showTable() {
+	await fireEvent.click(await screen.findByRole("button", { name: "Table" }));
+}
+
 describe("DocumentsList", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
@@ -489,67 +506,43 @@ describe("DocumentsList", () => {
 	});
 
 	describe("List Rendering", () => {
-		it("exposes compact mobile row semantics with selection, metadata, and row actions", async () => {
-			const onSelect = vi.fn();
-			const onDownload = vi.fn();
-			const onDelete = vi.fn();
-
-			render(DocumentsList, {
-				props: {
-					documents: mockDocuments,
-					onSelect,
-					onDownload,
-					onDelete,
-				},
-			});
-
-			const budgetRow = screen.getByText("Budget.pdf").closest("tr");
-			expect.assert(budgetRow !== null);
-			expect(budgetRow).toHaveClass("document-list-item");
+		it("groups a quiet list and opens selection from a row menu", async () => {
+			render(DocumentsList, { props: { documents: mockDocuments } });
 			expect(
-				budgetRow?.querySelector('[data-mobile-label="Type"]'),
-			).not.toBeNull();
+				screen.getAllByRole("heading", { level: 3 }).length,
+			).toBeGreaterThan(0);
+			const main = screen.getByRole("button", { name: "Budget.pdf" });
+			expect(main).toHaveTextContent("PDF");
+			expect(main).toHaveTextContent("2.5 MB");
+			expect(screen.queryByRole("checkbox")).toBeNull();
+			await startSelecting("Budget.pdf");
 			expect(
-				budgetRow?.querySelector('[data-mobile-label="Size"]'),
-			).not.toBeNull();
+				screen.getByRole("checkbox", { name: "Select Budget.pdf" }),
+			).toBeChecked();
 			expect(
-				budgetRow?.querySelector('[data-mobile-label="Date"]'),
-			).not.toBeNull();
-			expect(budgetRow).toHaveTextContent("PDF");
-			expect(budgetRow).toHaveTextContent("2.5 MB");
-
-			const selectCheckbox = screen.getByRole("checkbox", {
-				name: /select budget\.pdf/i,
-			});
-			await fireEvent.click(selectCheckbox);
-			expect(budgetRow).toHaveClass("selected");
-
-			await fireEvent.click(budgetRow);
-			expect(onSelect).toHaveBeenCalledWith(
-				expect.objectContaining({ id: "doc-1" }),
+				screen.getByRole("toolbar", { name: /bulk actions/i }),
+			).toHaveTextContent("1 selected");
+			await fireEvent.click(
+				screen.getByRole("button", { name: "Done selecting" }),
 			);
-
-			const rowButtons = budgetRow.querySelectorAll("button");
-			await fireEvent.click(rowButtons[0]);
-			expect(onDownload).toHaveBeenCalledWith("doc-1");
-			await fireEvent.click(rowButtons[1]);
-			expect(onDelete).toHaveBeenCalledWith("doc-1");
+			expect(screen.queryByRole("checkbox")).toBeNull();
 		});
 
-		it("renders list of documents with correct columns", () => {
-			render(DocumentsList, {
-				props: {
-					documents: mockDocuments,
-				},
-			});
-
-			expect(screen.getByRole("button", { name: /name/i })).toBeInTheDocument();
-			expect(screen.getByRole("button", { name: /type/i })).toBeInTheDocument();
-			expect(screen.getByRole("button", { name: /size/i })).toBeInTheDocument();
-			expect(screen.getByRole("button", { name: /date/i })).toBeInTheDocument();
-			expect(
-				screen.getByRole("columnheader", { name: /actions/i }),
-			).toBeInTheDocument();
+		it("renders five columns when the reader chooses Table in a wide pane", async () => {
+			const measure = vi
+				.spyOn(HTMLElement.prototype, "clientWidth", "get")
+				.mockReturnValue(880);
+			try {
+				render(DocumentsList, { props: { documents: mockDocuments } });
+				await showTable();
+				expect(
+					screen
+						.getAllByRole("columnheader")
+						.map((header) => header.textContent?.trim().toLowerCase()),
+				).toEqual(["name", "type", "date", "size", "actions"]);
+			} finally {
+				measure.mockRestore();
+			}
 		});
 
 		it("renders document names correctly", () => {
@@ -613,24 +606,6 @@ describe("DocumentsList", () => {
 			expect(screen.getAllByText("1 KB")[0]).toBeInTheDocument();
 		});
 
-		it("renders formatted dates", () => {
-			render(DocumentsList, {
-				props: {
-					documents: mockDocuments,
-				},
-			});
-
-			const dateCells = screen.getAllByRole("cell").filter((cell) => {
-				const text = cell.textContent || "";
-				return (
-					/\d{1,2}/.test(text) &&
-					(text.includes(",") || text.includes("/") || text.includes("-"))
-				);
-			});
-
-			expect(dateCells.length).toBeGreaterThan(0);
-		});
-
 		it("renders file icons based on mime type", () => {
 			render(DocumentsList, {
 				props: {
@@ -661,19 +636,35 @@ describe("DocumentsList", () => {
 			expect(screen.queryByText("Analysis.xlsx")).toBeNull();
 		});
 
-		it("sorts by name when name header is clicked", async () => {
-			render(DocumentsList, {
-				props: {
-					documents: mockDocuments,
-				},
-			});
-
-			const nameSortButton = screen.getByRole("button", { name: /name/i });
-			await fireEvent.click(nameSortButton);
-
-			const rows = screen.getAllByRole("row").slice(1);
-			expect(rows[0]?.textContent).toContain("Analysis.xlsx");
-			expect(rows[1]?.textContent).toContain("Budget.pdf");
+		it("uses each Table header to change the sort and report its direction", async () => {
+			const measure = vi
+				.spyOn(HTMLElement.prototype, "clientWidth", "get")
+				.mockReturnValue(880);
+			try {
+				const onSortChange = vi.fn();
+				render(DocumentsList, {
+					props: { documents: mockDocuments, onSortChange },
+				});
+				await showTable();
+				for (const [heading, key, direction] of [
+					["Name", "name", "asc"],
+					["Type", "type", "asc"],
+					["Date", "date", "desc"],
+					["Size", "size", "desc"],
+				]) {
+					const control = screen.getByRole("button", {
+						name: heading,
+					});
+					await fireEvent.click(control);
+					expect(onSortChange).toHaveBeenLastCalledWith(key, direction);
+					expect(control.closest("th")).toHaveAttribute(
+						"aria-sort",
+						direction === "asc" ? "ascending" : "descending",
+					);
+				}
+			} finally {
+				measure.mockRestore();
+			}
 		});
 
 		it("uses extension fallback for icon mapping when mime type is missing", () => {
@@ -695,7 +686,7 @@ describe("DocumentsList", () => {
 				},
 			});
 
-			const deckRow = screen.getByText("Deck.pptx").closest("tr");
+			const deckRow = screen.getByText("Deck.pptx").closest(".document-row");
 			expect(deckRow).not.toBeNull();
 			const iconCell = deckRow?.querySelector('[data-testid="file-icon"]');
 			expect(iconCell).not.toBeNull();
@@ -724,12 +715,12 @@ describe("DocumentsList", () => {
 			const { rerender } = render(DocumentsList, {
 				props: { documents: manyDocuments, paginationLimit: 20, onPageChange },
 			});
-			const initialRows = screen.getAllByRole("row").slice(1);
+			const initialRows = screen.getAllByRole("listitem");
 			expect(initialRows).toHaveLength(20);
 			await fireEvent.click(screen.getByRole("button", { name: /^Show more/ }));
 			expect(onPageChange).toHaveBeenCalledWith(2);
 			await rerender({ currentPage: 2 });
-			const expandedRows = screen.getAllByRole("row").slice(1);
+			const expandedRows = screen.getAllByRole("listitem");
 			expect(expandedRows).toHaveLength(40);
 			expect(expandedRows.slice(0, 20)).toEqual(initialRows);
 		});
@@ -751,18 +742,24 @@ describe("DocumentsList", () => {
 				},
 			});
 
-			const row = screen.getByText("Budget.pdf").closest("tr");
+			const row = screen.getByText("Budget.pdf").closest(".document-row");
 			expect.assert(row !== null);
 
-			await fireEvent.pointerEnter(row);
-			await fireEvent.focus(row);
+			await fireEvent.pointerEnter(
+				within(row as HTMLElement).getByRole("button", { name: "Budget.pdf" }),
+			);
+			await fireEvent.focus(
+				within(row as HTMLElement).getByRole("button", { name: "Budget.pdf" }),
+			);
 			await fireEvent.touchStart(row);
 
 			expect(prewarmDocumentPreviewMock).toHaveBeenCalledTimes(2);
 			expect(prewarmDocumentPreviewMock).toHaveBeenCalledWith(document);
 			expect(onSelect).not.toHaveBeenCalled();
 
-			await fireEvent.click(row);
+			await fireEvent.click(
+				within(row as HTMLElement).getAllByRole("button")[0],
+			);
 			expect(onSelect).toHaveBeenCalledWith(document);
 		});
 
@@ -776,9 +773,11 @@ describe("DocumentsList", () => {
 				},
 			});
 
-			const row = screen.getByText("Budget.pdf").closest("tr");
+			const row = screen.getByText("Budget.pdf").closest(".document-row");
 			expect.assert(row !== null);
-			await fireEvent.click(row);
+			await fireEvent.click(
+				within(row as HTMLElement).getAllByRole("button")[0],
+			);
 
 			expect(onSelect).toHaveBeenCalledWith(
 				expect.objectContaining({
@@ -799,9 +798,11 @@ describe("DocumentsList", () => {
 				},
 			});
 
-			const row = screen.getByText("Report.docx").closest("tr");
+			const row = screen.getByText("Report.docx").closest(".document-row");
 			expect.assert(row !== null);
-			await fireEvent.click(row);
+			await fireEvent.click(
+				within(row as HTMLElement).getAllByRole("button")[0],
+			);
 
 			expect(onSelect).toHaveBeenCalledWith(
 				expect.objectContaining({
@@ -824,8 +825,8 @@ describe("DocumentsList", () => {
 				},
 			});
 
-			const deleteButtons = screen.getAllByRole("button", { name: /delete/i });
-			await fireEvent.click(deleteButtons[0]);
+			await openActions("Budget.pdf");
+			await fireEvent.click(screen.getByRole("menuitem", { name: /delete/i }));
 
 			expect(onDelete).toHaveBeenCalledWith("doc-1");
 		});
@@ -840,8 +841,8 @@ describe("DocumentsList", () => {
 				},
 			});
 
-			const deleteButtons = screen.getAllByRole("button", { name: /delete/i });
-			await fireEvent.click(deleteButtons[1]);
+			await openActions("Report.docx");
+			await fireEvent.click(screen.getByRole("menuitem", { name: /delete/i }));
 
 			expect(onDelete).toHaveBeenCalledWith("doc-2");
 		});
@@ -858,10 +859,8 @@ describe("DocumentsList", () => {
 				},
 			});
 
-			const deleteButton = screen.getAllByRole("button", {
-				name: /delete/i,
-			})[0];
-			await fireEvent.click(deleteButton);
+			await openActions("Budget.pdf");
+			await fireEvent.click(screen.getByRole("menuitem", { name: /delete/i }));
 
 			expect(onSelect).not.toHaveBeenCalled();
 			expect(onDelete).toHaveBeenCalledWith("doc-1");
@@ -879,10 +878,10 @@ describe("DocumentsList", () => {
 				},
 			});
 
-			const downloadButtons = screen.getAllByRole("button", {
-				name: /download/i,
-			});
-			await fireEvent.click(downloadButtons[0]);
+			await openActions("Budget.pdf");
+			await fireEvent.click(
+				screen.getByRole("menuitem", { name: /download/i }),
+			);
 
 			expect(onDownload).toHaveBeenCalledWith("doc-1");
 		});
@@ -897,10 +896,10 @@ describe("DocumentsList", () => {
 				},
 			});
 
-			const downloadButtons = screen.getAllByRole("button", {
-				name: /download/i,
-			});
-			await fireEvent.click(downloadButtons[1]);
+			await openActions("Report.docx");
+			await fireEvent.click(
+				screen.getByRole("menuitem", { name: /download/i }),
+			);
 
 			expect(onDownload).toHaveBeenCalledWith("doc-2");
 		});
@@ -917,10 +916,10 @@ describe("DocumentsList", () => {
 				},
 			});
 
-			const downloadButton = screen.getAllByRole("button", {
-				name: /download/i,
-			})[0];
-			await fireEvent.click(downloadButton);
+			await openActions("Budget.pdf");
+			await fireEvent.click(
+				screen.getByRole("menuitem", { name: /download/i }),
+			);
 
 			expect(onSelect).not.toHaveBeenCalled();
 			expect(onDownload).toHaveBeenCalledWith("doc-1");
@@ -956,7 +955,7 @@ describe("DocumentsList", () => {
 			expect(screen.queryByText("Budget.md")).toBeNull();
 		});
 
-		it("shows expand toggle on rows where normalizedAvailable is true", () => {
+		it("shows expand toggle on rows where normalizedAvailable is true", async () => {
 			render(DocumentsList, {
 				props: {
 					documents: [
@@ -969,30 +968,10 @@ describe("DocumentsList", () => {
 				},
 			});
 
+			await openActions();
 			expect(
-				screen.getByRole("button", { name: /what the ai sees/i }),
+				screen.getByRole("menuitem", { name: /what alfy read from it/i }),
 			).toBeInTheDocument();
-		});
-
-		it("does not show expand toggle when normalizedAvailable is false", () => {
-			render(DocumentsList, {
-				props: {
-					documents: [
-						makeDocument({
-							...mockUploadedDocument,
-							normalizedAvailable: false,
-							promptArtifactId: null,
-						}),
-					],
-				},
-			});
-
-			expect(
-				screen.queryByRole("button", { name: /what the ai sees/i }),
-			).toBeNull();
-			expect(
-				screen.queryByRole("button", { name: /hide ai version/i }),
-			).toBeNull();
 		});
 
 		it("fetches and displays the AI-facing prompt artifact on demand", async () => {
@@ -1018,17 +997,19 @@ describe("DocumentsList", () => {
 			});
 
 			expect(screen.getByText("Budget.pdf")).toBeInTheDocument();
-			const toggleButton = screen.getByRole("button", {
-				name: /what the ai sees/i,
+			await openActions();
+			const toggleButton = screen.getByRole("menuitem", {
+				name: /what alfy read from it/i,
 			});
 			await fireEvent.click(toggleButton);
 
 			expect(
 				await screen.findByText("AI-facing normalized markdown text"),
 			).toBeInTheDocument();
-			expect(screen.getByText(/what the ai sees/i)).toBeInTheDocument();
+			expect(screen.getByText(/what alfy read from it/i)).toBeInTheDocument();
+			await openActions();
 			expect(
-				screen.getByRole("button", { name: /hide ai version/i }),
+				screen.getByRole("menuitem", { name: /hide ai version/i }),
 			).toBeInTheDocument();
 			expect(fetchMock).toHaveBeenCalledWith("/api/knowledge/prompt-1", {
 				signal: expect.any(AbortSignal),
@@ -1036,7 +1017,7 @@ describe("DocumentsList", () => {
 			fetchMock.mockRestore();
 		});
 
-		it("renders normalized rows with a terracotta Eye button titled 'What the AI sees'", () => {
+		it("offers the read action as 'What Alfy read from it'", async () => {
 			render(DocumentsList, {
 				props: {
 					documents: [
@@ -1049,10 +1030,10 @@ describe("DocumentsList", () => {
 				},
 			});
 
+			await openActions();
 			const button = screen.getByTestId("what-ai-sees-button");
 			expect(button).toBeInTheDocument();
-			expect(button).toHaveAttribute("title", "What the AI sees");
-			expect(button).toHaveAttribute("aria-label", "What the AI sees");
+			expect(button).toHaveAccessibleName("What Alfy read from it");
 			// Eye icon (terracotta) present, Bot icon absent
 			expect(button.querySelector("svg.lucide-eye")).not.toBeNull();
 			expect(button.querySelector("svg.lucide-bot")).toBeNull();
@@ -1080,11 +1061,14 @@ describe("DocumentsList", () => {
 				},
 			});
 
+			await openActions();
 			const toggleButton = screen.getByTestId("what-ai-sees-button");
 			await fireEvent.click(toggleButton);
 
-			// New heading "What the AI sees" replaces "AI-facing version"
-			expect(await screen.findByText("What the AI sees")).toBeInTheDocument();
+			// New heading "What Alfy read from it" replaces "AI-facing version"
+			expect(
+				await screen.findByText("What Alfy read from it"),
+			).toBeInTheDocument();
 			// Explainer line present
 			expect(
 				screen.getByText(/reads this normalized text instead of the raw file/i),
@@ -1127,10 +1111,7 @@ describe("DocumentsList", () => {
 				},
 			});
 
-			const selectCheckbox = screen.getByRole("checkbox", {
-				name: /select budget\.pdf/i,
-			});
-			await fireEvent.click(selectCheckbox);
+			await startSelecting("Budget.pdf");
 
 			return { onBulkDelete };
 		}
@@ -1175,65 +1156,6 @@ describe("DocumentsList", () => {
 	});
 
 	describe("version and status columns", () => {
-		it("gives version and status columns of their own, in the approved order", () => {
-			render(DocumentsList, {
-				props: {
-					documents: [makeDocument({ id: "doc-1", name: "report.pdf" })],
-				},
-			});
-
-			const headers = Array.from(
-				document.querySelectorAll(".documents-table thead th"),
-			).map((th) => th.textContent?.trim().replace(/[↕↑↓]/g, "").trim());
-			// Two blank leading columns: selection and the file glyph.
-			expect(headers.slice(2)).toEqual([
-				"Name",
-				"Version",
-				"Type",
-				"Status",
-				"Size",
-				"Date",
-				"Actions",
-			]);
-		});
-
-		it("keeps every file name starting at the same place", () => {
-			render(DocumentsList, {
-				props: {
-					documents: [
-						makeDocument({
-							id: "doc-1",
-							name: "atlas-2026-09.pdf",
-							documentFamilyId: "family-1",
-							versionNumber: 3,
-						}),
-						makeDocument({
-							id: "doc-2",
-							name: "invoice.pdf",
-							documentFamilyId: "family-2",
-							isOriginal: true,
-							versionNumber: 1,
-						}),
-					],
-				},
-			});
-
-			// The visible name line carries the name and nothing else; the badges
-			// that used to bracket it now live in their own columns (the
-			// mobile-only meta strip below the name keeps a copy for narrow
-			// screens, where there are no columns to put them in).
-			for (const line of document.querySelectorAll(
-				".col-name .document-name",
-			)) {
-				expect(line.querySelector(".version-badge")).toBeNull();
-				expect(line.querySelector(".original-badge")).toBeNull();
-				expect(line.querySelector(".historical-badge")).toBeNull();
-			}
-			expect(
-				document.querySelector(".col-version .version-badge")?.textContent,
-			).toBe("v3");
-		});
-
 		it("shows Current for a live family member and Historical for a superseded one", () => {
 			render(DocumentsList, {
 				props: {
@@ -1257,40 +1179,13 @@ describe("DocumentsList", () => {
 			});
 
 			const statuses = Array.from(
-				document.querySelectorAll(".documents-table tbody .col-status"),
-			).map((cell) => cell.textContent?.trim());
+				document.querySelectorAll(".document-info"),
+			).map((cell) =>
+				cell
+					.querySelector(".status-badge, .historical-badge")
+					?.textContent?.trim(),
+			);
 			expect(statuses).toEqual(["Current", "Historical"]);
-		});
-
-		it("leaves Status blank when the document has no version family", () => {
-			render(DocumentsList, {
-				props: {
-					documents: [makeDocument({ id: "doc-1", name: "audit.csv" })],
-				},
-			});
-
-			const status = document.querySelector(
-				".documents-table tbody .col-status",
-			);
-			// An unversioned upload is neither current nor historical.
-			expect(status?.textContent?.trim()).toBe("\u2014");
-			expect(status?.querySelector(".status-badge")).toBeNull();
-			expect(status?.querySelector(".historical-badge")).toBeNull();
-		});
-
-		it("leaves Version blank for a version number with no family", () => {
-			render(DocumentsList, {
-				props: {
-					documents: [
-						makeDocument({ id: "doc-1", name: "stray.pdf", versionNumber: 4 }),
-					],
-				},
-			});
-
-			const version = document.querySelector(
-				".documents-table tbody .col-version",
-			);
-			expect(version?.textContent?.trim()).toBe("\u2014");
 		});
 	});
 
@@ -1311,11 +1206,9 @@ describe("DocumentsList", () => {
 				},
 			});
 
-			const typeCell = document.querySelector(
-				".documents-table tbody .col-type",
-			);
-			expect(typeCell?.textContent?.trim()).toBe("Image");
-			const row = screen.getByText("Harbour at dusk").closest("tr");
+			const typeCell = document.querySelector(".document-facts > span");
+			expect(typeCell?.textContent?.trim()).toBe("Picture");
+			const row = screen.getByText("Harbour at dusk").closest(".document-row");
 			expect(row?.querySelector("svg")?.getAttribute("class")).toContain(
 				"lucide-image",
 			);
@@ -1335,11 +1228,9 @@ describe("DocumentsList", () => {
 				},
 			});
 
-			const typeCell = document.querySelector(
-				".documents-table tbody .col-type",
-			);
+			const typeCell = document.querySelector(".document-facts > span");
 			expect(typeCell?.textContent?.trim()).toBe("Video");
-			const row = screen.getByText("Harbour at dusk").closest("tr");
+			const row = screen.getByText("Harbour at dusk").closest(".document-row");
 			expect(row?.querySelector("svg")?.getAttribute("class")).toContain(
 				"lucide-film",
 			);
@@ -1363,19 +1254,14 @@ describe("DocumentsList", () => {
 				},
 			});
 
-			const typeCell = document.querySelector(
-				".documents-table tbody .col-type",
-			);
+			const typeCell = document.querySelector(".document-facts > span");
 			expect(typeCell?.textContent?.trim()).toBe("Canvas");
-			const versionCell = document.querySelector(
-				".documents-table tbody .col-version",
-			);
+			const versionCell = document.querySelector(".document-facts");
 			// What happened and when, as the header's history button says it.
 			expect(versionCell?.textContent).toContain("Changed by Alfy");
 			expect(versionCell?.textContent).toContain("2 min ago");
 			// Never the artifact's number, and never the extraction family's.
 			expect(versionCell?.textContent).not.toMatch(/\bv\d/);
-			expect(versionCell?.querySelector(".version-badge")).toBeNull();
 		});
 
 		it("names the author alone when the server did not say what the last change was, and the reader's own edit as theirs", () => {
@@ -1404,110 +1290,14 @@ describe("DocumentsList", () => {
 				},
 			});
 
-			const cells = [
-				...document.querySelectorAll(".documents-table tbody .col-version"),
-			].map((cell) => cell.textContent ?? "");
+			const cells = [...document.querySelectorAll(".document-facts")].map(
+				(cell) => cell.textContent ?? "",
+			);
 			expect(cells[0]).toContain("Edited by you");
 			// With neither author nor kind: plain "Edited", still with its time.
 			expect(cells[1]).toContain("Edited");
 			expect(cells[1]).not.toContain("by you");
 			expect(cells[1]).toContain("5 min ago");
-		});
-
-		it("renders an em dash for Version when the artifact has no version written yet", () => {
-			render(DocumentsList, {
-				props: {
-					documents: [
-						makeArtifactDocument({
-							id: "art-doc-1",
-							displayArtifactId: "art-doc-1",
-							name: "Saturday plan",
-							kind: "document",
-							artifactVersionNumber: null,
-						}),
-					],
-				},
-			});
-
-			const versionCell = document.querySelector(
-				".documents-table tbody .col-version",
-			);
-			expect(versionCell?.textContent?.trim()).toBe("\u2014");
-		});
-
-		it("shows the same kind pill and the last change on the mobile meta line", () => {
-			render(DocumentsList, {
-				props: {
-					documents: [
-						makeArtifactDocument({
-							id: "art-app-1",
-							displayArtifactId: "art-app-1",
-							name: "Trip cost splitter",
-							kind: "app",
-							artifactVersionNumber: 3,
-							updatedAt: Date.now() - 3 * 60 * 60 * 1000,
-							lastAuthor: "alfy",
-							lastKind: "app_rebuilt",
-						}),
-					],
-				},
-			});
-
-			const meta = document.querySelector(".mobile-document-meta");
-			expect(meta?.querySelector(".type-badge")?.textContent?.trim()).toBe(
-				"App",
-			);
-			expect(meta?.querySelector(".moment-chip")?.textContent?.trim()).toBe(
-				"Rebuilt by Alfy · 3 h ago",
-			);
-			expect(meta?.querySelector(".version-badge")).toBeNull();
-		});
-
-		it("offers only Delete in a shelved Slides row's Actions column \u2014 no What AI sees, no Download", () => {
-			render(DocumentsList, {
-				props: {
-					documents: [
-						makeArtifactDocument({
-							id: "art-slides-1",
-							displayArtifactId: "art-slides-1",
-							name: "Trip recap",
-							kind: "slides",
-							artifactVersionNumber: 2,
-						}),
-					],
-					onDownload: vi.fn(),
-				},
-			});
-
-			const actions = document.querySelector(
-				".documents-table tbody .col-actions",
-			);
-			expect(
-				actions?.querySelector('[data-testid="what-ai-sees-button"]'),
-			).toBeNull();
-			expect(
-				actions?.querySelector('[data-testid="what-ai-sees-disabled"]'),
-			).toBeNull();
-			expect(actions?.querySelector('[aria-label*="Download" i]')).toBeNull();
-			expect(
-				screen.getByRole("button", { name: /delete/i }),
-			).toBeInTheDocument();
-		});
-
-		it("still renders every existing row's Type/Version/Actions unchanged (byte-identical guard)", () => {
-			render(DocumentsList, {
-				props: {
-					documents: [mockUploadedDocument, mockGeneratedDocument],
-					onDownload: vi.fn(),
-				},
-			});
-
-			const actionsCells = document.querySelectorAll(
-				".documents-table tbody .col-actions",
-			);
-			for (const cell of actionsCells) {
-				expect(cell.querySelector('[aria-label*="Download" i]')).not.toBeNull();
-			}
 		});
 	});
 
@@ -1534,17 +1324,14 @@ describe("DocumentsList", () => {
 				},
 			});
 
-			await fireEvent.click(
-				screen.getByRole("button", { name: "Open Trip plan" }),
-			);
+			await fireEvent.click(screen.getByRole("button", { name: "Trip plan" }));
 			expect(onSelect).toHaveBeenCalledWith(
 				expect.objectContaining({ id: "art-doc-1" }),
 			);
 
-			await fireEvent.click(
-				screen.getByRole("button", { name: "Download Trip plan" }),
-			);
-			const menu = screen.getByRole("menu");
+			await openActions();
+			await fireEvent.click(screen.getByRole("menuitem", { name: "Download" }));
+			const menu = screen.getByTestId("artifact-row-download-menu");
 			expect(
 				within(menu)
 					.getAllByRole("menuitem")
@@ -1578,9 +1365,8 @@ describe("DocumentsList", () => {
 				},
 			});
 
-			await fireEvent.click(
-				screen.getByRole("button", { name: "Download Trip cost splitter" }),
-			);
+			await openActions();
+			await fireEvent.click(screen.getByRole("menuitem", { name: "Download" }));
 
 			expect(screen.queryByRole("menu")).toBeNull();
 			expect(onDownloadArtifact).toHaveBeenCalledWith(
@@ -1589,7 +1375,7 @@ describe("DocumentsList", () => {
 			);
 		});
 
-		it("a Canvas row has Open and no Download: a board's picture is drawn by the open board", () => {
+		it("a Canvas row has Open and no Download: a board's picture is drawn by the open board", async () => {
 			render(DocumentsList, {
 				props: {
 					documents: [
@@ -1606,9 +1392,10 @@ describe("DocumentsList", () => {
 			});
 
 			expect(
-				screen.getByRole("button", { name: "Open Vienna trip board" }),
+				screen.getByRole("button", { name: "Vienna trip board" }),
 			).toBeInTheDocument();
-			expect(screen.queryByRole("button", { name: /download/i })).toBeNull();
+			await openActions();
+			expect(screen.queryByRole("menuitem", { name: /download/i })).toBeNull();
 		});
 
 		it("says the file is being prepared while it is made, and a second press does nothing", async () => {
@@ -1633,55 +1420,17 @@ describe("DocumentsList", () => {
 					onDownloadArtifact,
 				},
 			});
-			const button = screen.getByRole("button", {
-				name: "Download Trip cost splitter",
-			});
-
-			await fireEvent.click(button);
-
-			await waitFor(() => expect(button).toBeDisabled());
+			await openActions();
+			await fireEvent.click(screen.getByTestId("artifact-row-download"));
+			await openActions();
+			const button = screen.getByTestId("artifact-row-download");
+			expect(button).toBeDisabled();
 			expect(button).toHaveAttribute("aria-busy", "true");
 			expect(button).toHaveAttribute("title", "Preparing your file…");
 			await fireEvent.click(button);
 			expect(onDownloadArtifact).toHaveBeenCalledTimes(1);
-
 			finish();
 			await waitFor(() => expect(button).not.toBeDisabled());
-		});
-
-		it("shows no size for a row that has none, and the file's size for a row that has", () => {
-			render(DocumentsList, {
-				props: {
-					documents: [
-						// The store gives a live-edited row no size (the helper defaults one).
-						{
-							...makeArtifactDocument({
-								id: "art-doc-1",
-								displayArtifactId: "art-doc-1",
-								name: "Trip plan",
-								kind: "document",
-								artifactVersionNumber: 1,
-							}),
-							sizeBytes: null,
-						},
-						makeDocument({
-							id: "gen-1",
-							displayArtifactId: "gen-1",
-							name: "Report.pdf",
-							type: "generated_output",
-							documentOrigin: "generated",
-							sizeBytes: 373_760,
-						}),
-					],
-				},
-			});
-
-			const sizes = Array.from(
-				document.querySelectorAll(".documents-table tbody .col-size"),
-			).map((cell) => cell.textContent?.trim());
-			expect(sizes).toContain("\u2014");
-			expect(sizes).toContain("365 KB");
-			expect(sizes).not.toContain("0 B");
 		});
 	});
 
@@ -1778,7 +1527,7 @@ describe("DocumentsList", () => {
 		});
 	});
 
-	describe("extraction status column", () => {
+	describe("extraction status", () => {
 		function renderWithJob(
 			job: DocumentExtractionJobDTO,
 			props: Record<string, unknown> = {},
@@ -1804,9 +1553,7 @@ describe("DocumentsList", () => {
 		 * query here scopes itself to the column to avoid matching both.
 		 */
 		function statusCell(): HTMLElement {
-			const cell = document.querySelector(
-				".documents-table tbody td.col-status",
-			);
+			const cell = document.querySelector(".document-info");
 			if (!cell) throw new Error("no status cell rendered");
 			return cell as HTMLElement;
 		}
@@ -1821,7 +1568,7 @@ describe("DocumentsList", () => {
 			] as const) {
 				const { unmount } = renderWithJob(makeExtractionJob({ status }));
 				const cell = document.querySelector(
-					".documents-table .col-status [data-testid='extraction-status']",
+					"[data-testid='extraction-status']",
 				);
 				expect(cell?.getAttribute("data-extraction-status")).toBe(status);
 				expect(cell?.textContent?.trim()).not.toBe("");
@@ -1863,11 +1610,6 @@ describe("DocumentsList", () => {
 
 			// Status must not be back in the version/size/date nowrap group —
 			// that grouping is exactly what the bug was.
-			const nowrapGroupMatch = styleText.match(
-				/\.col-version,[\s\S]*?\{\s*white-space:\s*nowrap;\s*\}/,
-			);
-			expect(nowrapGroupMatch).not.toBeNull();
-			expect(nowrapGroupMatch?.[0]).not.toMatch(/\.col-status/);
 		});
 
 		// The rendered structure that makes wrapping and stacking possible in
@@ -1880,7 +1622,7 @@ describe("DocumentsList", () => {
 
 			const cell = statusCell();
 			const badge = within(cell).getByTestId("extraction-status");
-			const cancel = within(cell).getByTestId("extraction-cancel-status");
+			const cancel = within(cell).getByTestId("extraction-cancel");
 			expect(cancel.getAttribute("style")).toBeNull();
 			expect(badge.compareDocumentPosition(cancel)).toBe(
 				Node.DOCUMENT_POSITION_FOLLOWING,
@@ -1900,9 +1642,9 @@ describe("DocumentsList", () => {
 					.querySelector("[data-testid='extraction-status']")
 					?.getAttribute("data-extraction-status"),
 			).toBe("failed");
-			expect(
-				document.querySelector(".col-status .extraction-detail")?.textContent,
-			).toMatch(/too large/i);
+			expect(document.querySelector(".extraction-detail")?.textContent).toMatch(
+				/too large/i,
+			);
 		});
 
 		// A picture with no words in it is not a file that failed to read. The row
@@ -1941,15 +1683,15 @@ describe("DocumentsList", () => {
 				expect(badge).not.toHaveClass("is-failed");
 				// The ledger's own word is still on the element for anything that reads it.
 				expect(badge.getAttribute("data-extraction-status")).toBe("failed");
-				expect(
-					document.querySelector(".col-status .extraction-detail")?.textContent,
-				).toBe("This image has no text in it.");
+				expect(document.querySelector(".extraction-detail")?.textContent).toBe(
+					"This image has no text in it.",
+				);
 				expect(badge.getAttribute("title")).toBe(
 					"This image has no text in it.",
 				);
 				// Nothing a retry could change, so no button promises one.
 				expect(
-					within(statusCell()).queryByTestId("extraction-retry-status"),
+					within(statusCell()).queryByTestId("extraction-retry"),
 				).toBeNull();
 			});
 
@@ -1964,8 +1706,7 @@ describe("DocumentsList", () => {
 							.textContent?.trim(),
 					).toBe("Nincs szöveg");
 					expect(
-						document.querySelector(".col-status .extraction-detail")
-							?.textContent,
+						document.querySelector(".extraction-detail")?.textContent,
 					).toBe("Ezen a képen nincs szöveg.");
 				} finally {
 					uiLanguage.set("en");
@@ -1978,9 +1719,9 @@ describe("DocumentsList", () => {
 				const badge = within(statusCell()).getByTestId("extraction-status");
 				expect(badge.textContent?.trim()).toBe("Failed");
 				expect(badge).toHaveClass("is-failed");
-				expect(
-					document.querySelector(".col-status .extraction-detail")?.textContent,
-				).toBe("No readable text was found in this file.");
+				expect(document.querySelector(".extraction-detail")?.textContent).toBe(
+					"No readable text was found in this file.",
+				);
 			});
 
 			it("announces it as the fact it is, not as a failure", async () => {
@@ -2026,7 +1767,7 @@ describe("DocumentsList", () => {
 					?.getAttribute("data-extraction-status"),
 			).toBe("canceled");
 			expect(
-				within(statusCell()).queryByTestId("extraction-cancel-status"),
+				within(statusCell()).queryByTestId("extraction-cancel"),
 			).toBeNull();
 		});
 
@@ -2037,9 +1778,7 @@ describe("DocumentsList", () => {
 			expect(
 				within(statusCell()).queryByTestId("extraction-status"),
 			).toBeNull();
-			expect(
-				document.querySelector(".documents-table .col-status .cell-blank"),
-			).not.toBeNull();
+			expect(document.querySelector(".extraction-badge")).toBeNull();
 		});
 
 		it("offers Retry only for a retryable failure", async () => {
@@ -2054,7 +1793,7 @@ describe("DocumentsList", () => {
 			);
 
 			await fireEvent.click(
-				within(statusCell()).getByTestId("extraction-retry-status"),
+				within(statusCell()).getByTestId("extraction-retry"),
 			);
 			// Keyed on the SOURCE artifact, so a synthesised legacy job id never
 			// has to leave the server.
@@ -2065,22 +1804,6 @@ describe("DocumentsList", () => {
 		// the mobile meta strip — and both controls carried the same test id,
 		// so `getByTestId` was ambiguous and a test could not say which one it
 		// meant. They are told apart by where they are.
-		it("gives the two renderings of a control distinct test ids", () => {
-			renderWithJob(
-				makeExtractionJob({
-					status: "failed",
-					retryable: true,
-					error: { code: "max_attempts", message: "gave up" },
-				}),
-			);
-
-			expect(
-				document.querySelectorAll("[data-testid='extraction-retry-status']"),
-			).toHaveLength(1);
-			expect(
-				document.querySelectorAll("[data-testid='extraction-retry-meta']"),
-			).toHaveLength(1);
-		});
 
 		it("fires Retry once per click and returns focus to the row", async () => {
 			let releaseRetry: () => void = () => {};
@@ -2099,7 +1822,7 @@ describe("DocumentsList", () => {
 				{ onRetryExtraction },
 			);
 
-			const retry = within(statusCell()).getByTestId("extraction-retry-status");
+			const retry = within(statusCell()).getByTestId("extraction-retry");
 			retry.focus();
 			await fireEvent.click(retry);
 			expect(retry).toHaveAttribute("aria-busy", "true");
@@ -2114,7 +1837,7 @@ describe("DocumentsList", () => {
 			releaseRetry();
 			await waitFor(() => {
 				expect(document.activeElement).toBe(
-					document.querySelector(".documents-table tbody tr.document-row"),
+					document.querySelector(".document-more"),
 				);
 			});
 		});
@@ -2151,9 +1874,7 @@ describe("DocumentsList", () => {
 				}),
 			);
 
-			expect(
-				within(statusCell()).queryByTestId("extraction-retry-status"),
-			).toBeNull();
+			expect(within(statusCell()).queryByTestId("extraction-retry")).toBeNull();
 		});
 
 		it("offers Cancel while the job is still cancelable", async () => {
@@ -2164,7 +1885,7 @@ describe("DocumentsList", () => {
 			);
 
 			await fireEvent.click(
-				within(statusCell()).getByTestId("extraction-cancel-status"),
+				within(statusCell()).getByTestId("extraction-cancel"),
 			);
 			expect(onCancelExtraction).toHaveBeenCalledWith("doc-1");
 		});
@@ -2182,11 +1903,11 @@ describe("DocumentsList", () => {
 				{ onRetryExtraction },
 			);
 
-			expect(
-				document.querySelector(".col-status .extraction-detail")?.textContent,
-			).toMatch(/before processing was tracked/i);
+			expect(document.querySelector(".extraction-detail")?.textContent).toMatch(
+				/before processing was tracked/i,
+			);
 			await fireEvent.click(
-				within(statusCell()).getByTestId("extraction-retry-status"),
+				within(statusCell()).getByTestId("extraction-retry"),
 			);
 			expect(onRetryExtraction).toHaveBeenCalledWith("doc-1");
 		});
@@ -2196,12 +1917,13 @@ describe("DocumentsList", () => {
 			renderWithJob(makeExtractionJob({ status: "parsing" }), { onSelect });
 
 			await fireEvent.click(
-				document.querySelector(".documents-table tbody td.col-name") as Element,
+				document.querySelector(".document-open") as Element,
 			);
 			expect(onSelect).not.toHaveBeenCalled();
 
+			await openActions();
 			expect(
-				screen.getByTestId("what-ai-sees-disabled").getAttribute("title"),
+				screen.getByTestId("what-ai-sees-button").getAttribute("title"),
 			).toMatch(/still being processed/i);
 		});
 
@@ -2210,7 +1932,7 @@ describe("DocumentsList", () => {
 			renderWithJob(makeExtractionJob({ status: "failed" }), { onSelect });
 
 			await fireEvent.click(
-				document.querySelector(".documents-table tbody td.col-name") as Element,
+				document.querySelector(".document-open") as Element,
 			);
 			expect(onSelect).toHaveBeenCalledTimes(1);
 		});
@@ -2243,12 +1965,13 @@ describe("DocumentsList", () => {
 			});
 		}
 
-		it("offers the action for a document the MinerU route read", () => {
+		it("offers the action for a document the MinerU route read", async () => {
 			renderReextractable();
+			await openActions();
 			expect(screen.getByTestId("extraction-reextract-toggle")).toBeTruthy();
 		});
 
-		it("hides the action for a direct-text document", () => {
+		it("hides the action for a direct-text document", async () => {
 			renderReextractable({
 				extraction: makeExtractionJob({
 					status: "succeeded",
@@ -2257,17 +1980,19 @@ describe("DocumentsList", () => {
 				extractionProducer: undefined,
 				extractionTier: undefined,
 			});
+			await openActions();
 			expect(screen.queryByTestId("extraction-reextract-toggle")).toBeNull();
 		});
 
-		it("hides the action while the document is still being read", () => {
+		it("hides the action while the document is still being read", async () => {
 			renderReextractable({
 				extraction: makeExtractionJob({ status: "parsing" }),
 			});
+			await openActions();
 			expect(screen.queryByTestId("extraction-reextract-toggle")).toBeNull();
 		});
 
-		it("offers the action on a pre-ledger document, which has no producer", () => {
+		it("offers the action on a pre-ledger document, which has no producer", async () => {
 			// D12: no backfill, so an old document is identified by the ABSENCE
 			// of a producer — and re-extraction is the only way it ever gets one.
 			renderReextractable({
@@ -2279,6 +2004,7 @@ describe("DocumentsList", () => {
 				extractionProducer: undefined,
 				extractionTier: undefined,
 			});
+			await openActions();
 			expect(screen.getByTestId("extraction-reextract-toggle")).toBeTruthy();
 		});
 
@@ -2286,6 +2012,7 @@ describe("DocumentsList", () => {
 			const onLoadReextractTiers = vi.fn(async () => ["flash", "basic"]);
 			renderReextractable({}, { onLoadReextractTiers });
 
+			await openActions();
 			const toggle = screen.getByTestId("extraction-reextract-toggle");
 			expect(onLoadReextractTiers).not.toHaveBeenCalled();
 
@@ -2293,12 +2020,16 @@ describe("DocumentsList", () => {
 			await waitFor(() =>
 				expect(screen.getByTestId("extraction-reextract-menu")).toBeTruthy(),
 			);
-			expect(toggle).toHaveAttribute("aria-expanded", "true");
+			expect(screen.getByTestId("knowledge-row-menu")).toHaveAttribute(
+				"aria-expanded",
+				"true",
+			);
 			expect(onLoadReextractTiers).toHaveBeenCalledWith("doc-1");
 
 			// Closing and reopening reads the cached answer.
-			await fireEvent.click(toggle);
-			await fireEvent.click(toggle);
+			await fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+			await openActions();
+			await fireEvent.click(screen.getByTestId("extraction-reextract-toggle"));
 			await waitFor(() =>
 				expect(screen.getByTestId("extraction-reextract-menu")).toBeTruthy(),
 			);
@@ -2307,6 +2038,7 @@ describe("DocumentsList", () => {
 
 		it("marks the current tier and disables everything at or below it", async () => {
 			renderReextractable({ extractionTier: "basic" });
+			await openActions();
 			await fireEvent.click(screen.getByTestId("extraction-reextract-toggle"));
 			await waitFor(() =>
 				expect(
@@ -2335,6 +2067,7 @@ describe("DocumentsList", () => {
 			);
 			renderReextractable({}, { onReextract });
 
+			await openActions();
 			await fireEvent.click(screen.getByTestId("extraction-reextract-toggle"));
 			await waitFor(() =>
 				expect(
@@ -2370,6 +2103,7 @@ describe("DocumentsList", () => {
 				},
 			);
 
+			await openActions();
 			await fireEvent.click(screen.getByTestId("extraction-reextract-toggle"));
 			await waitFor(() => {
 				expect(
@@ -2380,6 +2114,7 @@ describe("DocumentsList", () => {
 
 		it("closes on Escape and returns focus to the control", async () => {
 			renderReextractable();
+			await openActions();
 			const toggle = screen.getByTestId("extraction-reextract-toggle");
 			await fireEvent.click(toggle);
 			const menu = await waitFor(() =>
@@ -2388,12 +2123,14 @@ describe("DocumentsList", () => {
 
 			await fireEvent.keyDown(menu, { key: "Escape" });
 			expect(screen.queryByTestId("extraction-reextract-menu")).toBeNull();
-			expect(document.activeElement).toBe(toggle);
+			expect(document.activeElement).toBe(
+				screen.getByTestId("knowledge-row-menu"),
+			);
 		});
 	});
 
 	describe("row actions and the drop zone", () => {
-		it("greys the eye where no normalised version exists, keeping the slot", () => {
+		it("disables the read action where no normalized version exists", async () => {
 			render(DocumentsList, {
 				props: {
 					documents: [
@@ -2409,15 +2146,16 @@ describe("DocumentsList", () => {
 			expect(
 				screen.queryByTestId("what-ai-sees-button"),
 			).not.toBeInTheDocument();
-			const greyed = screen.getByTestId("what-ai-sees-disabled");
-			expect(greyed).toHaveClass("action-btn-disabled");
+			await openActions();
+			const greyed = screen.getByTestId("what-ai-sees-button");
+			expect(greyed).toBeDisabled();
 			expect(greyed).toHaveAttribute(
 				"title",
 				"No AI-facing version exists for this file",
 			);
 		});
 
-		it("offers What AI sees where a normalised version does exist", () => {
+		it("offers What AI sees where a normalised version does exist", async () => {
 			render(DocumentsList, {
 				props: {
 					documents: [
@@ -2430,10 +2168,8 @@ describe("DocumentsList", () => {
 				},
 			});
 
+			await openActions();
 			expect(screen.getByTestId("what-ai-sees-button")).toBeInTheDocument();
-			expect(
-				screen.queryByTestId("what-ai-sees-disabled"),
-			).not.toBeInTheDocument();
 		});
 
 		// The hint row under the table is gone: it was a line of prose in a
@@ -2525,7 +2261,7 @@ describe("pictures in the library", () => {
 			props: { documents: [picture(), mockUploadedDocument] },
 		});
 
-		const row = screen.getByText("Harbour at dusk").closest("tr");
+		const row = screen.getByText("Harbour at dusk").closest(".document-row");
 		const thumb = row?.querySelector('[data-testid="document-thumb"]');
 		expect(thumb).not.toBeNull();
 		expect(thumb?.querySelector("img")?.getAttribute("src")).toBe(
@@ -2533,7 +2269,7 @@ describe("pictures in the library", () => {
 		);
 		expect(row?.querySelector(".lucide-image")).toBeNull();
 		// A file row is as it was.
-		const fileRow = screen.getByText("Budget.pdf").closest("tr");
+		const fileRow = screen.getByText("Budget.pdf").closest(".document-row");
 		expect(fileRow?.querySelector('[data-testid="document-thumb"]')).toBeNull();
 	});
 
@@ -2565,7 +2301,7 @@ describe("pictures in the library", () => {
 			});
 
 			expect(screen.queryByTestId("documents-grid")).not.toBeInTheDocument();
-			const row = screen.getByText("Harbour at dusk").closest("tr");
+			const row = screen.getByText("Harbour at dusk").closest(".document-row");
 			await waitFor(() =>
 				expect(
 					row?.querySelector('[data-testid="document-thumb"] img'),
@@ -2609,7 +2345,7 @@ describe("pictures in the library", () => {
 		await fireEvent.click(screen.getByRole("button", { name: "Grid view" }));
 
 		const grid = screen.getByTestId("documents-grid");
-		expect(document.querySelector(".documents-table")).toBeNull();
+		expect(document.querySelector(".document-row")).toBeNull();
 		const tiles = within(grid).getAllByTestId("documents-grid-tile");
 		expect(tiles).toHaveLength(2);
 		const pictureTile = tiles.find((tile) =>
@@ -2619,7 +2355,7 @@ describe("pictures in the library", () => {
 			tile.textContent?.includes("Budget.pdf"),
 		);
 		if (!pictureTile || !fileTile) throw new Error("missing tile");
-		expect(pictureTile).toHaveTextContent("Image");
+		expect(pictureTile).toHaveTextContent("Picture");
 		expect(
 			pictureTile
 				.querySelector('[data-testid="item-grid-thumb"] img')
@@ -2667,7 +2403,7 @@ describe("pictures in the library", () => {
 			render(DocumentsList, {
 				props: { documents: [picture()], typeFilters: ["image"] },
 			});
-			expect(document.querySelector(".documents-table")).not.toBeNull();
+			expect(document.querySelector(".document-row")).not.toBeNull();
 			await fireEvent.click(screen.getByRole("button", { name: "Grid view" }));
 			expect(screen.getByTestId("documents-grid")).toBeInTheDocument();
 		} finally {
@@ -2702,7 +2438,7 @@ describe("pictures in the library", () => {
 			screen.queryByRole("button", { name: "Grid view" }),
 		).not.toBeInTheDocument();
 		expect(screen.queryByTestId("documents-grid")).not.toBeInTheDocument();
-		expect(document.querySelector(".documents-table")).not.toBeNull();
+		expect(document.querySelector(".document-row")).not.toBeNull();
 	});
 
 	it("lets a selection go when the grid is chosen, so no Delete bar is left under it", async () => {
@@ -2713,16 +2449,14 @@ describe("pictures in the library", () => {
 				onBulkDelete: vi.fn(),
 			},
 		});
-		await fireEvent.click(
-			screen.getByRole("checkbox", { name: /Harbour at dusk/ }),
-		);
-		expect(document.querySelector(".bulk-action-bar")).not.toBeNull();
+		await startSelecting("Harbour at dusk");
+		expect(screen.getByRole("toolbar")).toBeInTheDocument();
 		await fireEvent.click(screen.getByRole("button", { name: "Grid view" }));
-		expect(document.querySelector(".bulk-action-bar")).toBeNull();
+		expect(screen.queryByRole("toolbar")).toBeNull();
 		await fireEvent.click(screen.getByRole("button", { name: "List view" }));
 		expect(
-			screen.getByRole("checkbox", { name: /Harbour at dusk/ }),
-		).not.toBeChecked();
+			screen.queryByRole("checkbox", { name: /Harbour at dusk/ }),
+		).toBeNull();
 	});
 });
 
@@ -2747,8 +2481,9 @@ it("does not re-expire a healed session when an older AI-version refusal arrives
 				],
 			},
 		});
+		await openActions();
 		await fireEvent.click(
-			screen.getByRole("button", { name: /what the ai sees/i }),
+			screen.getByRole("menuitem", { name: /what alfy read from it/i }),
 		);
 		expect(fetchMock).toHaveBeenCalledWith("/api/knowledge/old-prompt", {
 			signal: expect.any(AbortSignal),

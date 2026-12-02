@@ -119,7 +119,7 @@ function openEntry(entry: Entry, button: HTMLButtonElement) {
    <nav class="memory-subject-index" aria-label={$t("memorySubjects.subjects")}>
     {#each index.subjects as item (item.subject)}
      <button type="button" class="memory-subject-row" class:memory-subject-current={opened === item.subject} aria-current={opened === item.subject ? "true" : undefined} data-memory-subject={item.subject} onclick={(event) => onOpenSubject(item.subject, event.currentTarget)}>
-      <span class="memory-subject-head"><span class="memory-subject-name">{$t(subjectWordKey(item.subject))}</span> {#if item.active}<span class="memory-tag">{$t("memorySubjects.active")}</span>{/if}</span>
+      <span class="memory-subject-head"><span class="memory-subject-name">{$t(subjectWordKey(item.subject))}</span> {#if item.active}<span class="chip chip--tint" data-kit>{$t("memorySubjects.active")}</span>{/if}</span>
       <span class="memory-subject-count"><span aria-hidden="true">{item.count}</span><span class="sr-only">{$t("memorySubjects.entryCount", { count: item.count })}</span><ChevronRight size={14} strokeWidth={1.8} class="memory-subject-chevron" aria-hidden="true"/></span>
       <span class="memory-subject-preview">{item.preview}</span>
      </button>

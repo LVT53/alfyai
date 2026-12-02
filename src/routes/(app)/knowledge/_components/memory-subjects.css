@@ -158,23 +158,6 @@
 	line-height: 1.5;
 	color: var(--text-muted);
 }
-.memory-tag {
-	display: inline-flex;
-	align-items: center;
-	padding: 1px 9px;
-	border-radius: var(--radius-full);
-	background: var(--accent-tint);
-	color: var(--accent-text);
-	font-size: 13px;
-	font-weight: 500;
-	line-height: 1.5;
-	white-space: nowrap;
-}
-.memory-tag-quiet {
-	background: transparent;
-	color: var(--text-muted);
-	box-shadow: inset 0 0 0 1px var(--border-default);
-}
 .memory-earlier-row {
 	display: flex;
 	align-items: flex-start;
@@ -369,7 +352,7 @@
 	}
 	.memory-subjects-has-subject .memory-subject-preview,
 	.memory-subjects-has-subject .memory-subject-chevron,
-	.memory-subjects-has-subject .memory-subject-row .memory-tag {
+	.memory-subjects-has-subject .memory-subject-row .chip {
 		display: none;
 	}
 	.memory-subjects-has-subject .memory-subject-current {

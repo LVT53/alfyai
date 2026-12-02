@@ -144,7 +144,11 @@ test.describe("the expanded panel's own popovers", () => {
 		await page.goto("/knowledge", { waitUntil: "domcontentloaded" });
 		await waitForHydration(page);
 		await openKnowledgeSection(page, "documents");
-		await page.locator("tbody tr", { hasText: TITLE }).first().click();
+		await page
+			.locator(".document-row", { hasText: TITLE })
+			.first()
+			.locator(".document-open")
+			.click();
 		await expect(panelTitle(page)).toHaveCount(1, { timeout: 30_000 });
 		await page.waitForTimeout(700);
 

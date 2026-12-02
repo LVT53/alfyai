@@ -118,9 +118,10 @@ test.describe("Knowledge -> Documents: deleting a board", () => {
 			await page.goto("/knowledge", { waitUntil: "domcontentloaded" });
 			await waitForHydration(page);
 			await openKnowledgeSection(page, "documents");
-			const row = page.locator("tbody tr", { hasText: doomedTitle });
+			const row = page.locator(".document-row", { hasText: doomedTitle });
 			await expect(row).toBeVisible();
-			await row.getByRole("button", { name: /delete/i }).click();
+			await row.getByTestId("knowledge-row-menu").click();
+			await page.getByRole("menuitem", { name: /delete/i }).click();
 			await page.getByTestId("confirm-delete").click();
 			await expect(row).toHaveCount(0);
 

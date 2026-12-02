@@ -620,7 +620,7 @@ test.describe("pictures in the Knowledge Base (Task 22)", () => {
 			else void route.continue();
 		});
 		await page.goto("/knowledge", { waitUntil: "domcontentloaded" });
-		await expect(page.locator(".documents-table")).toBeVisible();
+		await expect(page.locator(".document-rows").first()).toBeVisible();
 		await expect.poll(() => held.length).toBeGreaterThanOrEqual(2);
 		await waitForMotionToSettle(page);
 		const before = await now(page);
@@ -628,13 +628,13 @@ test.describe("pictures in the Knowledge Base (Task 22)", () => {
 		for (const release of held.splice(0)) await release();
 		await page.unroute(/\/api\/images\/files\/.*variant=thumb/);
 		await expect(
-			page.locator(`.documents-table ${KB_THUMBS}.is-loaded`),
+			page.locator(`.document-rows ${KB_THUMBS}.is-loaded`),
 		).toHaveCount(2);
 		await waitForMotionToSettle(page);
 		expect((await metricsSince(page, before)).cls).toBe(0);
 		// The Document keeps its icon.
 		const docRow = page
-			.locator(".documents-table tr")
+			.locator(".document-rows .document-row")
 			.filter({ hasText: "Trip notes" });
 		await expect(docRow.getByTestId("document-thumb")).toHaveCount(0);
 
@@ -648,7 +648,7 @@ test.describe("pictures in the Knowledge Base (Task 22)", () => {
 		await page.getByRole("button", { name: "Grid view" }).click();
 		const grid = page.getByTestId("documents-grid");
 		await expect(grid).toBeVisible();
-		await expect(page.locator(".documents-table")).toHaveCount(0);
+		await expect(page.locator(".document-rows")).toHaveCount(0);
 		await expect(grid.getByTestId("documents-grid-tile")).toHaveCount(2);
 		await expect(grid.locator(`${GRID_THUMBS}.is-loaded`)).toHaveCount(2);
 		const squares = await grid.locator(".item-grid-picture").all();
@@ -676,12 +676,12 @@ test.describe("pictures in the Knowledge Base (Task 22)", () => {
 
 		// Another chip draws the list though the grid is remembered.
 		await page.goto("/knowledge", { waitUntil: "networkidle" });
-		await expect(page.locator(".documents-table")).toBeVisible();
+		await expect(page.locator(".document-rows").first()).toBeVisible();
 		// And back to the list on Images, remembered too.
 		await page.goto("/knowledge?type=image", { waitUntil: "networkidle" });
 		await page.getByRole("button", { name: "List view" }).click();
 		await page.reload({ waitUntil: "networkidle" });
-		await expect(page.locator(".documents-table")).toBeVisible();
+		await expect(page.locator(".document-rows").first()).toBeVisible();
 	});
 
 	// The owner: the library's list does not show its pictures "until the user
@@ -733,9 +733,7 @@ test.describe("pictures in the Knowledge Base (Task 22)", () => {
 			);
 			// The page's code has not run: the table is the server's.
 			await expect.poll(() => held.length).toBeGreaterThan(0);
-			await expect(page.locator(`.documents-table ${KB_THUMBS}`)).toHaveCount(
-				2,
-			);
+			await expect(page.locator(`.document-rows ${KB_THUMBS}`)).toHaveCount(2);
 			await expect
 				.poll(() =>
 					page.evaluate(
@@ -743,7 +741,7 @@ test.describe("pictures in the Knowledge Base (Task 22)", () => {
 							Array.from(
 								document.querySelectorAll<HTMLImageElement>(selector),
 							).filter((img) => img.complete && img.naturalWidth > 0).length,
-						`.documents-table ${KB_THUMBS}`,
+						`.document-rows ${KB_THUMBS}`,
 					),
 				)
 				.toBe(2);
@@ -751,10 +749,10 @@ test.describe("pictures in the Knowledge Base (Task 22)", () => {
 			// The page wakes up. Both pictures were loaded before it did.
 			for (const release of held.splice(0)) await release();
 			await expect(
-				page.locator(`.documents-table ${KB_THUMBS}.is-loaded`),
+				page.locator(`.document-rows ${KB_THUMBS}.is-loaded`),
 			).toHaveCount(2);
 			for (const picture of await page
-				.locator(`.documents-table ${KB_THUMBS}`)
+				.locator(`.document-rows ${KB_THUMBS}`)
 				.all()) {
 				await expect(picture).toHaveCSS("opacity", "1");
 			}

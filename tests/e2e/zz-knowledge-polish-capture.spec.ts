@@ -526,29 +526,34 @@ test.describe("knowledge polish captures", () => {
 			await setTheme(page, theme);
 			await page.waitForTimeout(700);
 
-			const table = page.locator(".table-container");
+			const list = page.locator(".documents-list");
+			const table = page.getByRole("table", { name: "Documents" });
 			const controls = page.locator(".documents-toolbar");
 
 			// Row hovered.
 			await page.locator(".document-row").nth(2).hover();
 			await page.waitForTimeout(350);
-			await shootEl(page, table, `doc-row-hover-${theme}`, theme, 6);
+			await shootEl(page, list, `doc-row-hover-${theme}`, theme, 6);
 
 			// Action button hovered.
 			await page
 				.locator(".document-row")
 				.nth(2)
-				.locator(".action-btn")
-				.nth(1)
+				.getByTestId("knowledge-row-menu")
 				.hover();
 			await page.waitForTimeout(350);
-			await shootEl(page, table, `doc-action-hover-${theme}`, theme, 6);
+			await shootEl(page, list, `doc-action-hover-${theme}`, theme, 6);
 
 			// Sort header hovered + active.
-			await page.locator("th.col-name .sort-button").hover();
+			await page.getByRole("button", { name: "Table", exact: true }).click();
+			const nameHeader = table.getByRole("button", {
+				name: "Name",
+				exact: true,
+			});
+			await nameHeader.hover();
 			await page.waitForTimeout(300);
 			await shootEl(page, table, `doc-sortheader-hover-${theme}`, theme, 6);
-			await page.locator("th.col-name .sort-button").click();
+			await nameHeader.click();
 			await page.waitForTimeout(400);
 			await page.mouse.move(5, 5);
 			await page.waitForTimeout(250);
@@ -569,42 +574,25 @@ test.describe("knowledge polish captures", () => {
 			await page.getByRole("button", { name: "Done" }).click();
 
 			// Bulk bar with two selected.
-			await page.mouse.move(5, 5);
-			await page.locator(".document-row").nth(0).getByRole("checkbox").check();
+			await page.getByRole("button", { name: "List", exact: true }).click();
+			await page
+				.locator(".document-row")
+				.first()
+				.getByTestId("knowledge-row-menu")
+				.click();
+			await page.getByRole("menuitem", { name: "Select", exact: true }).click();
+			const dock = page.getByRole("toolbar", { name: /bulk actions/i });
 			await page.locator(".document-row").nth(2).getByRole("checkbox").check();
 			await page.waitForTimeout(400);
 			await shoot(page, `doc-bulk-${theme}`, theme);
-			await shootEl(
-				page,
-				page.locator(".bulk-action-bar"),
-				`doc-bulk-bar-${theme}`,
-				theme,
-				10,
-			);
-			await page.locator(".bulk-action-bar .bulk-btn-danger").hover();
+			await shootEl(page, dock, `doc-bulk-bar-${theme}`, theme, 10);
+			await dock.getByRole("button", { name: "Delete selected" }).hover();
 			await page.waitForTimeout(350);
-			await shootEl(
-				page,
-				page.locator(".bulk-action-bar"),
-				`doc-bulk-danger-hover-${theme}`,
-				theme,
-				10,
-			);
-			await page
-				.locator(".bulk-action-bar .bulk-actions .bulk-btn-secondary")
-				.hover();
+			await shootEl(page, dock, `doc-bulk-danger-hover-${theme}`, theme, 10);
+			await dock.getByRole("button", { name: "Done selecting" }).hover();
 			await page.waitForTimeout(350);
-			await shootEl(
-				page,
-				page.locator(".bulk-action-bar"),
-				`doc-bulk-clear-hover-${theme}`,
-				theme,
-				10,
-			);
-			await page
-				.locator(".bulk-action-bar .bulk-btn-secondary")
-				.first()
-				.click();
+			await shootEl(page, dock, `doc-bulk-clear-hover-${theme}`, theme, 10);
+			await dock.getByRole("button", { name: "Done selecting" }).click();
 			await page.waitForTimeout(300);
 
 			// The seed has more rows than the first batch.

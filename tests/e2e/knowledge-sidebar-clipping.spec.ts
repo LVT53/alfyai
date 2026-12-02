@@ -67,7 +67,7 @@ async function openKnowledge(page: Page, baseURL: string, sidebar: Sidebar) {
 	await expect
 		.poll(async () => (await panel.boundingBox())?.width)
 		.toBe(sidebar.width);
-	await expect(page.locator("tbody tr").first()).toBeVisible();
+	await expect(page.locator(".document-row").first()).toBeVisible();
 	// The sidebar's width animates; measure the layout it settles on. Only
 	// what ends is waited for: a row still being read shows a spinner that
 	// turns for as long as the document service is away (as it is in e2e), and
@@ -143,7 +143,7 @@ async function measureEverywhere(
 
 const seeded: string[] = [];
 test.beforeAll(async () => {
-	// A library with rows in it: the table's columns are part of what must fit.
+	// A library with rows in it: the rows and their controls must fit the pane.
 	// Longer than the window, as the library is wherever other specs ran first
 	// on this worker's database: rows below the fold are scrolled, not clipped.
 	const fillers = Array.from({ length: 8 }, (_, i) => `Filler ${i + 1}`);
