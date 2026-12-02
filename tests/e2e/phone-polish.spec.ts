@@ -445,8 +445,8 @@ test.describe("no keyboard chord on a touch screen (390 px, touch)", () => {
 		await searchPill.tap();
 		const modal = page.getByRole("dialog");
 		await expect(modal).toBeVisible();
-		await expect(modal.locator(".search-kbd")).toHaveCount(0);
-		await expect(modal.locator(".search-modal-footer")).toHaveCount(0);
+		await expect(modal.locator("kbd")).toHaveCount(0);
+		await expect(modal.locator(".dialog-legend")).toHaveCount(0);
 	});
 
 	test("the Document's toolbar names its Undo without keys, and keeps them for assistive technology", async ({
@@ -506,7 +506,7 @@ test.describe("keyboard chords stay on a desktop with a mouse", () => {
 		await expect(page.getByTestId("search-shortcut-hint")).toBeVisible();
 		await page.getByRole("button", { name: SEARCH_PILL }).click();
 		const modal = page.getByRole("dialog");
-		await expect(modal.locator(".search-kbd").first()).toBeVisible();
+		await expect(modal.locator("kbd").first()).toBeVisible();
 	});
 });
 

@@ -1666,6 +1666,7 @@ async function handleBulkDelete(): Promise<boolean> {
 		{#if onUpload}
 			<button
 				type="button"
+				id="knowledge-documents-upload"
 				class="btn-primary documents-upload"
 				aria-label={$t('knowledge.upload')}
 				title={$t('knowledge.uploadLimitTooltip', {

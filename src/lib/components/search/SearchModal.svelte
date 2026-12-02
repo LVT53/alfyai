@@ -1,21 +1,38 @@
 <script lang="ts">
-import { onDestroy, tick, untrack } from "svelte";
-import { fade } from "svelte/transition";
+import { tick, untrack } from "svelte";
+import {
+	backdropFade,
+	deregisterDialog,
+	hasOpenDialog,
+	isTopmostDialog,
+	registerDialog,
+	panelScale,
+	panelSlide,
+} from "$lib/components/ui/DialogShell.svelte";
 import { goto } from "$app/navigation";
 import { browser } from "$app/environment";
 import { t, type I18nKey } from "$lib/i18n";
 import { conversationDisplayTitle } from "$lib/shared/conversation-title";
 import {
 	matchRanges,
+	foldForSearch,
 	SEARCH_MIN_QUERY_CHARS,
 	searchTerms,
+	plainSearchSnippet,
 } from "$lib/shared/workspace-search-text";
 import { getFocusableElements } from "$lib/utils/focus-trap";
 import { formatAgo } from "$lib/utils/time";
-import { isTouchDevice } from "$lib/utils/viewport.svelte";
+import {
+	isPhoneViewport,
+	isTouchDevice,
+	watchPhoneViewport,
+} from "$lib/utils/viewport.svelte";
 import { chordsAreDrawn } from "$lib/components/artifacts/document/keyboard-shortcuts";
 import { videoDurationLabel } from "$lib/components/artifacts/video/video-card-view";
-import { reducedMotionAware } from "$lib/utils/motion";
+import { MOTION_DURATION, MOTION_EASE } from "$lib/utils/motion";
+import { startNewChat } from "$lib/client/new-chat";
+import { portalToBody } from "$lib/utils/portal";
+import { bestFirst, type SearchRow } from "./best-first";
 import {
 	AppWindow,
 	BookOpen,
@@ -25,13 +42,14 @@ import {
 	FileText,
 	FileUp,
 	Film,
-	Folder,
 	Image,
 	LayoutDashboard,
 	MessageSquare,
 	NotebookPen,
 	Play,
 	Presentation,
+	Plus,
+	Upload,
 	Search,
 	SquarePen,
 	TextSearch,
@@ -65,27 +83,6 @@ import type {
 	WorkspaceSearchResponse,
 } from "$lib/server/services/workspace-search/types";
 
-// prefers-reduced-motion: the CSS reset in app.css cannot reach this
-// JS-driven transition (see motion.ts), so wrap it explicitly.
-const backdropFade = reducedMotionAware(fade);
-
-type SearchRow =
-	| {
-			id: string;
-			kind: "conversation";
-			conversation: WorkspaceSearchConversationResult;
-	  }
-	| {
-			id: string;
-			kind: "memory";
-			memory: WorkspaceSearchMemoryResult;
-	  }
-	| {
-			id: string;
-			kind: "document";
-			document: WorkspaceSearchDocumentResult;
-	  };
-
 type SearchSection = {
 	kind: WorkspaceSearchKind;
 	titleKey: I18nKey;
@@ -95,6 +92,14 @@ type SearchSection = {
 	/** Another page of this kind can be loaded. */
 	canLoadMore: boolean;
 };
+
+const ACTIONS = [
+	{ id: "new", label: "sidebar.newChat", icon: Plus },
+	{ id: "knowledge", label: "search.openKnowledgeBase", icon: BookOpen },
+	{ id: "upload", label: "search.uploadFile", icon: Upload },
+] as const;
+type SearchAction = (typeof ACTIONS)[number];
+type PaletteRow = SearchRow | SearchAction;
 
 const SCOPE_LABEL_KEYS: Record<SearchScopeId, I18nKey> = {
 	all: "searchModal.scopeAll",
@@ -153,11 +158,27 @@ let activeRowId = $state<string | null>(null);
 // which falls back to All when the pick has nothing in it any more.
 let requestedScope = $state<SearchScopeId>("all");
 let modalRef = $state<HTMLDivElement | undefined>(undefined);
+const layerId = Symbol("workspace-search");
+let layerRef = $state<HTMLDivElement>();
+let isSheet = $state(false);
+const paletteTransition = $derived(isSheet ? panelSlide : panelScale);
+const paletteIntro = $derived({
+	duration: isSheet ? MOTION_DURATION.emphasis : MOTION_DURATION.standard,
+	easing: isSheet ? MOTION_EASE.emphasis : MOTION_EASE.out,
+	start: 0.95,
+});
+const paletteOutro = $derived({
+	duration: isSheet ? MOTION_DURATION.standard : MOTION_DURATION.micro,
+	easing: MOTION_EASE.in,
+	start: 0.95,
+});
 let searchInputRef = $state<HTMLInputElement | undefined>(undefined);
 let previousFocus: HTMLElement | null = null;
 let wasOpen = false;
 let latestRequestId = 0;
+let lastStartedQuery: string | null = null;
 let lastStartedKey: string | null = null;
+let completedQuery = $state<string | null>(null);
 // Rows whose thumbnail failed to load: they keep their kind's icon tile.
 let failedPreviews = $state<Record<string, true>>({});
 // The request of the query on screen; a query typed over cancels the one before.
@@ -168,6 +189,14 @@ const SEARCH_DEBOUNCE_MS = 180;
 const trimmedSearchQuery = $derived(searchQuery.trim());
 const requestedSearchQuery = $derived(
 	trimmedSearchQuery.length >= SEARCH_MIN_QUERY_CHARS ? trimmedSearchQuery : "",
+);
+const waitingForQuery = $derived(
+	Boolean(
+		requestedSearchQuery &&
+			searchTerms(requestedSearchQuery).length &&
+			completedQuery !== requestedSearchQuery &&
+			!searchError,
+	),
 );
 const isQueryMode = $derived((searchResponse?.mode ?? "default") === "query");
 const totals = $derived(
@@ -183,6 +212,12 @@ const scopeChips = $derived(
 	buildSearchScopeChips(totals, searchResponse?.memorySearchable ?? false),
 );
 const activeScope = $derived(resolveActiveScope(requestedScope, scopeChips));
+const showActions = $derived(
+	!trimmedSearchQuery &&
+		activeScope === "all" &&
+		!searchLoading &&
+		!isQueryMode,
+);
 
 const conversationRows = $derived(
 	(searchResponse?.conversations ?? []).map(
@@ -256,30 +291,7 @@ const searchSections = $derived.by<SearchSection[]>(() => {
 		documentRows.filter(
 			(row) => row.kind === "document" && row.document.searchKind === kind,
 		);
-	if (!isQueryMode) {
-		// Before anything is typed: the newest chats and the newest documents of any kind.
-		return [
-			buildSection(
-				"chats",
-				"searchModal.recentConversations",
-				conversationRows,
-			),
-			activeScope === "all"
-				? buildSection("documents", "searchModal.recentDocuments", documentRows)
-				: null,
-			...(activeScope === "all"
-				? []
-				: [
-						buildSection(
-							"documents",
-							"searchModal.scopeDocuments",
-							ofKind("documents"),
-						),
-						buildSection("media", "searchModal.scopeMedia", ofKind("media")),
-						buildSection("apps", "searchModal.scopeApps", ofKind("apps")),
-					]),
-		].filter((entry): entry is SearchSection => entry !== null);
-	}
+
 	return [
 		buildSection("chats", "searchModal.scopeConversations", conversationRows),
 		buildSection("memory", "searchModal.scopeMemory", memoryRows),
@@ -292,8 +304,24 @@ const searchSections = $derived.by<SearchSection[]>(() => {
 		buildSection("apps", "searchModal.scopeApps", ofKind("apps")),
 	].filter((entry): entry is SearchSection => entry !== null);
 });
-const visibleRows = $derived(searchSections.flatMap((entry) => entry.rows));
-const hasResults = $derived(visibleRows.length > 0);
+const resultRows = $derived(searchSections.flatMap((entry) => entry.rows));
+const rankedRows = $derived(
+	activeScope === "all" || !isQueryMode ? bestFirst(resultRows) : resultRows,
+);
+const topResult = $derived(isQueryMode && activeScope === "all" ? rankedRows[0] : undefined);
+const visibleRows = $derived<readonly PaletteRow[]>(
+	waitingForQuery ||
+		searchLoading ||
+		(searchError && completedQuery !== requestedSearchQuery) ||
+		(trimmedSearchQuery.length > 0 &&
+			trimmedSearchQuery.length < SEARCH_MIN_QUERY_CHARS)
+		? []
+		: [
+				...rankedRows,
+				...(showActions ? ACTIONS : []),
+			],
+);
+const hasResults = $derived(resultRows.length > 0);
 const resultSummary = $derived(summariseTotals(totals));
 const activeResultElementId = $derived(
 	activeRowId ? searchResultElementId(activeRowId) : undefined,
@@ -305,23 +333,48 @@ const highlightTerms = $derived(
 	isQueryMode ? searchTerms(searchResponse?.query ?? "") : [],
 );
 
-function portal(node: HTMLElement) {
-	document.body.appendChild(node);
+function mountLayer(node: HTMLElement) {
+	const portal = portalToBody(node);
+	const previousOverflow = document.body.style.overflow;
 	document.body.style.overflow = "hidden";
-
+	registerDialog(layerId);
+	isSheet = isPhoneViewport();
+	const stopWatching = watchPhoneViewport((phone) => (isSheet = phone));
 	return {
 		destroy() {
-			if (node.parentNode) {
-				node.parentNode.removeChild(node);
-			}
-			document.body.style.overflow = "";
+			stopWatching();
+			portal.destroy();
+			deregisterDialog(layerId);
+			if (!hasOpenDialog()) document.body.style.overflow = previousOverflow;
 		},
 	};
 }
 
-function isMobilePointer() {
-	return isTouchDevice();
-}
+$effect(() => {
+	const node = layerRef;
+	if (!isSheet || !node) return;
+	const viewport = window.visualViewport;
+	function measure() {
+		if (!node) return;
+		const zoom = node.currentCSSZoom || 1;
+		const height = viewport?.height ?? window.innerHeight;
+		const bottom = window.innerHeight - height - (viewport?.offsetTop ?? 0);
+		node.style.setProperty("--dialog-visible-height", `${height / zoom}px`);
+		node.style.setProperty(
+			"--dialog-visible-bottom",
+			`${Math.max(0, bottom) / zoom}px`,
+		);
+	}
+	measure();
+	window.addEventListener("resize", measure);
+	viewport?.addEventListener("resize", measure);
+	viewport?.addEventListener("scroll", measure);
+	return () => {
+		window.removeEventListener("resize", measure);
+		viewport?.removeEventListener("resize", measure);
+		viewport?.removeEventListener("scroll", measure);
+	};
+});
 
 function searchResultElementId(rowId: string) {
 	return `workspace-search-result-${rowId.replace(/[^a-zA-Z0-9_-]/g, "-")}`;
@@ -339,7 +392,7 @@ $effect(() => {
 			: null;
 
 	void tick().then(() => {
-		if (!isMobilePointer()) {
+		if (!isTouchDevice()) {
 			searchInputRef?.focus();
 			return;
 		}
@@ -353,6 +406,13 @@ $effect(() => {
 	if (!browser || !isOpen) return;
 
 	const query = requestedSearchQuery;
+	// Invalidate an in-flight response as soon as its query is replaced.
+	if (untrack(() => lastStartedQuery) !== query) {
+		latestRequestId += 1;
+		lastStartedKey = null;
+		searchAbort?.abort();
+		searchError = false;
+	}
 	const delay = query ? SEARCH_DEBOUNCE_MS : 0;
 	const timeout = window.setTimeout(() => {
 		void runWorkspaceSearch(
@@ -403,11 +463,13 @@ function scrollChipIntoView(id: SearchScopeId) {
 async function runWorkspaceSearch(query: string, scope: SearchScopeId) {
 	// Before anything is typed there is one view; a chip only narrows it.
 	const kind = query ? scope : "all";
-	const key = `${query}|${kind}`;
-	if (key === lastStartedKey && searchResponse) return;
+	const key = JSON.stringify([query, kind]);
+	if (key === lastStartedKey && completedQuery === query && !searchError)
+		return;
 
 	const requestId = ++latestRequestId;
 	lastStartedKey = key;
+	lastStartedQuery = query;
 	searchLoading = true;
 	loadingMore = false;
 	searchError = false;
@@ -423,6 +485,7 @@ async function runWorkspaceSearch(query: string, scope: SearchScopeId) {
 			signal: controller.signal,
 		})) as WorkspaceSearchResponse;
 		if (requestId !== latestRequestId) return;
+		completedQuery = query;
 		searchResponse = {
 			...response,
 			conversations: response.conversations ?? [],
@@ -466,6 +529,7 @@ function appendNew<T>(
  */
 async function loadMore() {
 	const current = searchResponse;
+	if (completedQuery !== requestedSearchQuery) return;
 	if (!current?.nextCursor || loadingMore || activeScope === "all") return;
 	const requestId = latestRequestId;
 	loadingMore = true;
@@ -515,7 +579,7 @@ function keepFocusInDialog() {
 		if (active && active !== document.body && modalRef?.contains(active)) {
 			return;
 		}
-		if (isMobilePointer()) modalRef?.focus();
+		if (isTouchDevice()) modalRef?.focus();
 		else searchInputRef?.focus();
 	});
 }
@@ -531,7 +595,7 @@ function selectScope(id: SearchScopeId) {
 	void tick().then(() => scrollChipIntoView(id));
 	// Before anything is typed the chip only narrows the recents; with a query it
 	// asks the server for that kind's page.
-	if (isQueryMode) void runWorkspaceSearch(requestedSearchQuery, id);
+	if (requestedSearchQuery) void runWorkspaceSearch(requestedSearchQuery, id);
 }
 
 function handleClose() {
@@ -547,16 +611,12 @@ function handleClose() {
 	searchError = false;
 	activeRowId = null;
 	lastStartedKey = null;
+	lastStartedQuery = null;
+	completedQuery = null;
 	requestedScope = "all";
 	onClose();
 	previousFocus?.focus();
 	previousFocus = null;
-}
-
-function handleBackdropClick(event: MouseEvent) {
-	if (event.target === event.currentTarget) {
-		handleClose();
-	}
 }
 
 function moveActiveRow(offset: number) {
@@ -590,19 +650,24 @@ const newTabModifierLabel = (() => {
 	return /mac/i.test(platform) ? "⌘" : "Ctrl";
 })();
 
-// A focused button owns a plain Enter — that is how the close and clear
-// buttons work. It does not own ⌘↵: the browser would fire the button's own
-// click and navigate in THIS tab, which is the opposite of what was asked for.
+// An ordinary button takes Enter directly. Arrows can move the selection
+// away from a focused result, and modified Enter always follows the selection.
 function shouldLetFocusedButtonHandleEnter(event: KeyboardEvent) {
 	if (event.metaKey || event.ctrlKey) return false;
-	return event.key === "Enter" && event.target instanceof HTMLButtonElement;
+	return (
+		event.key === "Enter" &&
+		event.target instanceof HTMLButtonElement &&
+		(!event.target.id.startsWith("workspace-search-result-") ||
+			event.target.id === activeResultElementId)
+	);
 }
 
 function handleKeydown(event: KeyboardEvent) {
-	if (!isOpen) return;
+	if (!isOpen || !isTopmostDialog(layerId) || event.isComposing || event.defaultPrevented) return;
 
 	if (event.key === "Escape") {
 		event.preventDefault();
+		event.stopImmediatePropagation();
 		handleClose();
 		return;
 	}
@@ -624,7 +689,7 @@ function handleKeydown(event: KeyboardEvent) {
 		if (row) {
 			event.preventDefault();
 			if (event.metaKey || event.ctrlKey) {
-				openRowInNewTab(row);
+				if ("kind" in row) openRowInNewTab(row);
 			} else {
 				void activateRow(row);
 			}
@@ -666,7 +731,26 @@ function handleKeydown(event: KeyboardEvent) {
 	}
 }
 
-async function activateRow(row: SearchRow) {
+async function activateAction(action: SearchAction) {
+	handleClose();
+	if (action.id === "new") {
+		await startNewChat(goto);
+		if (window.innerWidth < SIDEBAR_DESKTOP_BREAKPOINT) sidebarOpen.set(false);
+		return;
+	}
+	await goto("/knowledge", { keepFocus: action.id === "upload" });
+	if (window.innerWidth < SIDEBAR_DESKTOP_BREAKPOINT) sidebarOpen.set(false);
+	if (action.id === "upload") {
+		await tick();
+		document.getElementById("knowledge-documents-upload")?.focus();
+	}
+}
+
+async function activateRow(row: PaletteRow) {
+	if (!("kind" in row)) {
+		await activateAction(row);
+		return;
+	}
 	if (row.kind === "conversation") {
 		await openConversation(row.conversation);
 		return;
@@ -769,29 +853,69 @@ async function openDocumentSource(
 	await goto(href);
 }
 
-function conversationMeta(conversation: WorkspaceSearchConversationResult) {
-	if (conversation.match.type === "body") {
-		return $t("searchModal.messageMatch");
+function resultMeta(row: SearchRow) {
+	let speaker = "";
+	let date: string | number | null;
+	let location: string;
+	if (row.kind === "conversation") {
+		const { match, updatedAt, projectName } = row.conversation;
+		if (match.messageRole === "user") speaker = $t("search.youSaid");
+		if (match.messageRole === "assistant") speaker = $t("search.alfySaid");
+		date = updatedAt;
+		location = projectName?.trim() || $t("searchModal.scopeConversations");
+	} else if (row.kind === "memory") {
+		date = row.memory.lastSaidAt;
+		location =
+			row.memory.scope.kind === "personal"
+				? $t("memoryNew.personal")
+				: row.memory.projectName?.trim() || $t("memoryNew.project");
+	} else {
+		const { updatedAt, originConversationTitle } = row.document;
+		date = updatedAt;
+		location = originConversationTitle
+			? $t("searchModal.madeIn", {
+					chat: conversationDisplayTitle(
+						originConversationTitle,
+						$t("chat.untitledConversation"),
+					),
+				})
+			: $t("sidebar.knowledgeBase");
 	}
-	return conversation.projectName?.trim() || "";
+	return [speaker, date ? formatAgo(date, { t: $t }) : "", location]
+		.filter(Boolean)
+		.join(" · ");
 }
 
-/** A row's thumbnail, unless it failed to load. */
 function shownPreview(row: SearchRow) {
 	if (row.kind !== "document" || failedPreviews[row.id]) return null;
 	return row.document.preview;
 }
 
-/** "Personal", or the project's name, then when it was last said (when it has a date). */
-function memoryMeta(memory: WorkspaceSearchMemoryResult) {
-	const scope =
-		memory.scope.kind === "personal"
-			? $t("memoryNew.personal")
-			: memory.projectName?.trim() || $t("memoryNew.project");
-	const ago = memory.lastSaidAt ? formatAgo(memory.lastSaidAt, { t: $t }) : "";
-	return ago
-		? { scope, said: $t("searchModal.memorySaid", { ago }) }
-		: { scope, said: "" };
+function resultSnippet(row: SearchRow, top: boolean) {
+	if (row.kind === "memory") return "";
+	if (row.kind === "conversation")
+		return plainSearchSnippet(row.conversation.match.snippet);
+	const file = row.document;
+	if (top && file.badge === "app") {
+		return plainSearchSnippet(file.summary || file.match.snippet);
+	}
+	if (top && file.badge === "document") {
+		return plainSearchSnippet(file.summary || file.match.snippet);
+	}
+	return plainSearchSnippet(file.match.snippet);
+}
+
+function openingLines(row: SearchRow, top: boolean) {
+	if (!top || row.kind !== "document" || row.document.badge !== "document")
+		return [];
+	const { openingText } = row.document;
+	if (!openingText) return [];
+	const title = foldForSearch(documentTitle(row.document));
+	return openingText
+		.split(/\r?\n/u)
+		.map(plainSearchSnippet)
+		.filter((line) => line && foldForSearch(line) !== title)
+		.slice(0, 2);
 }
 
 function highlightParts(value: string | null | undefined): HighlightPart[] {
@@ -815,769 +939,515 @@ function highlightParts(value: string | null | undefined): HighlightPart[] {
 	}
 	return parts;
 }
-
-onDestroy(() => {
-	if (browser && document.body.style.overflow === "hidden") {
-		document.body.style.overflow = "";
-	}
-});
 </script>
 
 <svelte:window onkeydown={handleKeydown} />
 
-{#if isOpen}
-	<!-- svelte-ignore a11y_click_events_have_key_events -->
-	<!-- svelte-ignore a11y_no_static_element_interactions -->
-	<div
-		use:portal
-		class="search-portal-backdrop fixed inset-0 z-panel-dialog flex items-center justify-center p-4"
-		onclick={handleBackdropClick}
-		transition:backdropFade={{ duration: 150 }}
-	>
-		<div
-			bind:this={modalRef}
-			role="dialog"
-			aria-modal="true"
-			aria-labelledby="search-dialog-title"
-			tabindex="-1"
-			class="search-portal-modal w-full max-w-[680px] overflow-hidden rounded-lg border"
-		>
-			<div class="search-modal-header border-b px-4 py-3">
-				<div class="flex items-center justify-between gap-3">
-					<h2 id="search-dialog-title" class="text-[15px] font-sans font-semibold text-text-primary">
-						{$t('searchModal.title')}
-					</h2>
-					<button
-						type="button"
-						class="search-modal-icon-button btn-icon-bare btn-sm h-8 w-8 rounded-md text-icon-muted hover:text-icon-primary"
-						onclick={handleClose}
-						aria-label={$t('searchModal.close')}
-					>
-						<X size={16} strokeWidth={2.1} aria-hidden="true" />
-					</button>
-				</div>
-			</div>
+{#snippet words(value: string)}
+	{#each highlightParts(value) as part}
+		{#if part.highlight}<mark class="search-highlight">{part.text}</mark>{:else}{part.text}{/if}
+	{/each}
+{/snippet}
 
-			<div class="search-modal-input-band border-b px-4 py-3">
-				<div class="search-input-wrapper flex items-center gap-2.5 rounded-lg border px-3 py-2">
-					<Search size={16} strokeWidth={2.1} class="shrink-0 text-icon-muted" aria-hidden="true" />
+{#snippet result(row: SearchRow, top = false)}
+	{@const preview = shownPreview(row)}
+	{@const lines = openingLines(row, top)}
+	{@const snippet = lines.length ? "" : resultSnippet(row, top)}
+	{@const title = row.kind === 'conversation'
+		? conversationDisplayTitle(row.conversation.title, $t('chat.untitledConversation'))
+		: row.kind === 'memory' ? plainSearchSnippet(row.memory.text) : documentTitle(row.document)}
+	{@const icon = row.kind === 'conversation'
+		? (row.conversation.match.type === 'body' ? TextSearch : MessageSquare)
+		: row.kind === 'memory' ? Brain : ({
+			app: AppWindow, canvas: LayoutDashboard, image: Image, video: Film,
+			slides: Presentation, document: SquarePen, report: BookOpen,
+			skill_note: NotebookPen, uploaded: FileUp, generated: FileText,
+		})[row.document.badge]}
+	<div class="search-row" data-result-scope={row.kind === 'document' ? row.document.searchKind : row.kind === 'conversation' ? 'chats' : 'memory'}>
+		<button
+			id={searchResultElementId(row.id)}
+			type="button"
+			class="list-row list-row--option"
+			class:is-active={row.id === activeRowId}
+			class:list-row--lg={top}
+			onfocus={() => (activeRowId = row.id)}
+			onpointerenter={() => (activeRowId = row.id)}
+			onclick={() => activateRow(row)}
+		>
+			<span class="list-lead" class:list-lead--thumb={preview} data-search-lead>
+				{#if preview}
+					<img
+						onerror={() => (failedPreviews = { ...failedPreviews, [row.id]: true })}
+						src={preview.src}
+						alt=""
+						width={preview.width ?? undefined}
+						height={preview.height ?? undefined}
+						loading="lazy"
+						decoding="async"
+					/>
+					{#if row.kind === 'document' && row.document.badge === 'video'}
+						<Play size={16} class="search-thumb-play" fill="currentColor" aria-hidden="true" />
+						{#if row.document.durationMs}
+							<span class="list-dur">{videoDurationLabel(row.document.durationMs)}</span>
+						{/if}
+					{/if}
+				{:else}
+					{@const Icon = icon}
+					<Icon size={top ? 22 : 18} strokeWidth={1.75} aria-hidden="true" />
+				{/if}
+			</span>
+			<span class="list-text">
+				<span class="search-row-title">
+					<span class="list-title">{@render words(title)}</span>
+					{#if row.kind === 'document'}
+						<span class="search-badge">{$t(BADGE_KEYS[row.document.badge])}</span>
+						{#if row.document.documentFamilyStatus === 'historical'}
+							<span class="search-badge">{$t('searchModal.badgeHistorical')}</span>
+						{/if}
+					{:else if row.kind === 'conversation' && row.conversation.id === $currentConversationId}
+						<span class="search-badge">{$t('searchModal.badgeCurrent')}</span>
+					{/if}
+				</span>
+				{#if lines.length}
+					{#each lines as line}
+						<span class="list-snip">{@render words(line)}</span>
+					{/each}
+				{:else if top && snippet}
+					<span class="list-snip search-top-snippet">{@render words(snippet)}</span>
+				{/if}
+				<span class="list-meta">{resultMeta(row)}</span>
+				{#if !top && snippet}
+					<span class="list-snip">{@render words(snippet)}</span>
+				{/if}
+			</span>
+			{#if showsKeyLegend && row.id === activeRowId}
+				<kbd class="kbd" aria-hidden="true">&crarr;</kbd>
+			{/if}
+		</button>
+		{#if row.kind === 'document' && sourceConversationHref(row.document)}
+			<button
+				type="button"
+				class="btn-icon-bare btn-sm search-source"
+				onclick={(event) => openDocumentSource(event, row.document)}
+				aria-label={$t('searchModal.openSourceChat')}
+				title={$t('searchModal.openSourceChat')}
+			>
+				<ExternalLink size={14} aria-hidden="true" />
+			</button>
+		{/if}
+	</div>
+{/snippet}
+
+{#snippet heading(label: string)}
+	<h3 class="section-head section-head--inset"><span class="section-title">{label}</span></h3>
+{/snippet}
+
+{#snippet empty(title: string, detail?: string, testId?: string)}
+	<div class="empty empty--compact" data-kit data-testid={testId}>
+		<span class="empty-icon"><Search size={20} strokeWidth={1.75} aria-hidden="true" /></span>
+		<p class="empty-title">{title}</p>
+		{#if detail}<p class="empty-text">{detail}</p>{/if}
+	</div>
+{/snippet}
+
+{#snippet sectionControls(section: SearchSection)}
+	{#if section.showAllTotal !== null}
+		<button type="button" class="btn-ghost btn-sm search-more" onclick={() => {
+			selectScope(section.kind);
+			keepFocusInDialog();
+		}}>
+			{$t(SHOW_ALL_KEYS[section.kind], { count: formatScopeCount(section.showAllTotal) })}
+			<ChevronRight size={13} aria-hidden="true" />
+		</button>
+	{/if}
+	{#if section.canLoadMore}
+		<button type="button" class="btn-ghost btn-sm search-more" disabled={loadingMore} onclick={loadMore}>
+			{#if loadingMore}<Spinner size={13} />{/if}
+			{$t('searchModal.loadMore')}
+		</button>
+	{/if}
+{/snippet}
+
+{#if isOpen}
+	<div class="layer search-layer" bind:this={layerRef} use:mountLayer data-presentation={isSheet ? 'fullSheet' : 'centered'}>
+		<div class="layer-stage layer-stage--top">
+			<button
+				type="button"
+				class="scrim"
+				tabindex="-1"
+				aria-hidden="true"
+				onclick={handleClose}
+				in:backdropFade={{ duration: MOTION_DURATION.standard, easing: MOTION_EASE.out }}
+				out:backdropFade={{ duration: MOTION_DURATION.micro, easing: MOTION_EASE.in }}
+			></button>
+			<div
+				bind:this={modalRef}
+				role="dialog"
+				aria-modal="true"
+				aria-labelledby="search-dialog-title"
+				tabindex="-1"
+				class="dialog dialog--sheet dialog--flush dialog--full search-palette"
+				in:paletteTransition={paletteIntro}
+				out:paletteTransition={paletteOutro}
+			>
+				<h2 id="search-dialog-title" class="sr-only">{$t('searchModal.title')}</h2>
+				{#if isSheet}
+					<button type="button" class="sheet-grabber" data-testid="dialog-sheet-grabber" aria-label={$t('common.close')} onclick={handleClose}></button>
+				{/if}
+				<div class="search-field">
+					<Search size={18} aria-hidden="true" />
 					<input
 						bind:this={searchInputRef}
 						bind:value={searchQuery}
 						type="text"
 						aria-label={$t('searchModal.inputLabel')}
 						aria-activedescendant={activeResultElementId}
+						role="searchbox"
 						aria-controls="workspace-search-results"
 						placeholder={$t('searchModal.placeholder')}
-						class="h-8 w-full bg-transparent text-[14px] font-sans text-text-primary outline-none placeholder:text-text-muted"
+						autocomplete="off"
+						autocapitalize="off"
+						spellcheck="false"
+						enterkeyhint="search"
+						class="input--bare input--lg"
 					/>
-					{#if searchLoading}
-						<Spinner class="text-icon-muted" size={15} />
-					{:else if searchQuery}
-						<button
-							type="button"
-							class="search-modal-icon-button btn-icon-bare btn-sm h-8 w-8 rounded-md text-icon-muted hover:text-icon-primary"
-							onclick={() => (searchQuery = '')}
-							aria-label={$t('searchModal.clear')}
-						>
-							<X size={14} strokeWidth={2.1} aria-hidden="true" />
-						</button>
+					{#if searchQuery}
+						<button type="button" class="btn-icon-bare btn-sm" aria-label={$t('searchModal.clear')} onclick={() => {
+							searchQuery = '';
+							searchInputRef?.focus();
+						}}><X size={16} aria-hidden="true" /></button>
 					{/if}
+					<button
+						type="button"
+						class="btn-icon-bare search-close"
+						onclick={handleClose}
+						aria-label={$t('searchModal.close')}
+					>
+						{#if isSheet || !showsKeyLegend}<X size={18} aria-hidden="true" />
+						{:else}<kbd class="kbd" aria-hidden="true">Esc</kbd>{/if}
+					</button>
 				</div>
-			</div>
 
-			<div class="search-scope-band border-b px-4 py-2" role="group" aria-label={$t('searchModal.scopeLabel')}>
-				<div class="search-scope-row">
+				<div class="chips chips--scroll chips--fade search-chips" role="group" aria-label={$t('searchModal.scopeLabel')}>
 					{#each scopeChips as chip (chip.id)}
-						<!-- Counts only for a query: the view before one shows a few recents
-							 of each kind, not a count, and a kind with nothing in it says so. -->
 						<button
 							type="button"
-							class="search-scope-chip"
-							class:active={activeScope === chip.id}
+							class="chip"
 							aria-pressed={activeScope === chip.id}
 							aria-disabled={chip.id !== 'all' && chip.count === 0 ? 'true' : undefined}
 							aria-label={isQueryMode
-								? $t('searchModal.scopeCountLabel', {
-										name: $t(SCOPE_LABEL_KEYS[chip.id]),
-										count: formatScopeCount(chip.count),
-									})
+								? $t('searchModal.scopeCountLabel', { name: $t(SCOPE_LABEL_KEYS[chip.id]), count: formatScopeCount(chip.count) })
 								: $t(SCOPE_LABEL_KEYS[chip.id])}
 							data-testid={`search-scope-${chip.id}`}
 							onclick={() => selectScope(chip.id)}
 						>
 							<span>{$t(SCOPE_LABEL_KEYS[chip.id])}</span>
 							{#if isQueryMode && (chip.id !== 'all' || chip.count > 0)}
-								<span class="search-scope-count">{formatScopeCount(chip.count)}</span>
+								<span class="chip-count">{formatScopeCount(chip.count)}</span>
 							{/if}
 						</button>
 					{/each}
 				</div>
-			</div>
 
-			<div id="workspace-search-results" class="max-h-[420px] overflow-y-auto px-3 py-2.5">
-				{#if trimmedSearchQuery.length > 0 && trimmedSearchQuery.length < SEARCH_MIN_QUERY_CHARS}
-					<div
-						data-testid="search-keep-typing"
-						class="flex flex-col items-center justify-center px-4 py-12 text-center"
-					>
-						<div class="mb-3 flex h-9 w-9 items-center justify-center rounded-lg bg-surface-elevated">
-							<Search size={17} strokeWidth={2} class="text-icon-muted" aria-hidden="true" />
-						</div>
-						<h3 class="text-[13px] font-sans text-text-primary">{$t('searchModal.keepTyping')}</h3>
-					</div>
-				{:else if searchLoading && !hasResults}
-					<div class="flex flex-col items-center justify-center px-4 py-12 text-center">
-						<div class="mb-3 flex h-9 w-9 items-center justify-center rounded-lg bg-surface-elevated">
-							<Spinner size={17} />
-						</div>
-						<h3 class="text-[13px] font-sans text-text-primary">{$t('searchModal.loading')}</h3>
-					</div>
-				{:else if searchError && !hasResults}
-					<div class="flex flex-col items-center justify-center px-4 py-12 text-center">
-						<div class="mb-3 flex h-9 w-9 items-center justify-center rounded-lg bg-surface-elevated">
-							<Search size={17} strokeWidth={2} class="text-icon-muted" aria-hidden="true" />
-						</div>
-						<h3 class="text-[13px] font-sans text-text-primary">{$t('searchModal.error')}</h3>
-					</div>
-				{:else if !hasResults}
-					<div class="flex flex-col items-center justify-center px-4 py-12 text-center">
-						<div class="mb-3 flex h-9 w-9 items-center justify-center rounded-lg bg-surface-elevated">
-							<Search size={17} strokeWidth={2} class="text-icon-muted" aria-hidden="true" />
-						</div>
-						<h3 class="text-[13px] font-sans text-text-primary">{$t('searchModal.noMatches')}</h3>
-						<p class="mt-1 text-[12px] font-sans text-text-muted">
-							{$t('searchModal.noMatchesHint')}
-						</p>
-					</div>
-				{:else}
-					<div class="space-y-3">
-						{#if searchError}
-							<div class="search-status-row rounded-md px-2.5 py-2 text-[12px] font-sans text-text-muted">
-								{$t('searchModal.error')}
+				<div id="workspace-search-results" class="search-results" data-list-keyboard>
+					{#if trimmedSearchQuery.length > 0 && trimmedSearchQuery.length < SEARCH_MIN_QUERY_CHARS}
+						{@render empty($t('searchModal.keepTyping'), undefined, 'search-keep-typing')}
+					{:else if searchLoading || waitingForQuery}
+						<div role="status">
+							<span class="sr-only">{$t('searchModal.loading')}</span>
+							<div aria-hidden="true">
+								{#each [0, 1, 2] as index (index)}
+									<div class="skeleton-row">
+										<span class="skeleton skeleton-lead"></span>
+										<div>
+											<span class="skeleton skeleton-line skeleton-line--title" style:--w="52%"></span>
+											<span class="skeleton skeleton-line" style:--w="78%"></span>
+										</div>
+									</div>
+								{/each}
 							</div>
-						{/if}
-
-						{#each searchSections as section (section.kind)}
-							<section class="space-y-1.5" data-testid={`search-section-${section.kind}`}>
-								<div class="px-2 text-[10px] font-sans font-medium uppercase tracking-[0.12em] text-text-muted">
-									{$t(section.titleKey)}
-								</div>
-								<div class="space-y-0.5">
-									{#each section.rows as row (row.id)}
-										{#if row.kind === 'conversation'}
-											<div
-												class="search-result-shell rounded-lg"
-												class:active={row.id === activeRowId}
-												onpointerenter={() => (activeRowId = row.id)}
-											>
-												<button
-													id={searchResultElementId(row.id)}
-													type="button"
-													class="search-result-item flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left"
-													onclick={() => openConversation(row.conversation)}
-												>
-													<div class="search-result-icon flex h-8 w-8 shrink-0 items-center justify-center rounded-md">
-														{#if row.conversation.match.type === 'body'}
-															<TextSearch size={15} strokeWidth={2.1} class="text-icon-muted" aria-hidden="true" />
-														{:else}
-															<MessageSquare size={15} strokeWidth={2.1} class="text-icon-muted" aria-hidden="true" />
-														{/if}
-													</div>
-													<div class="min-w-0 flex-1">
-														<div class="flex min-w-0 items-center gap-2">
-															<div class="truncate text-[13px] font-sans font-medium text-text-primary">
-																{#each highlightParts(conversationDisplayTitle(row.conversation.title, $t('chat.untitledConversation'))) as part}
-																	<span class:search-highlight={part.highlight}>{part.text}</span>
-																{/each}
-															</div>
-															{#if row.conversation.id === $currentConversationId}
-																<span class="search-badge search-badge-accent shrink-0">{$t('searchModal.badgeCurrent')}</span>
-															{/if}
-														</div>
-														{#if conversationMeta(row.conversation)}
-															<div class="mt-0.5 flex min-w-0 items-center gap-1 text-[11px] font-sans text-text-muted">
-																{#if row.conversation.match.type === 'project'}
-																	<Folder size={11} strokeWidth={2} class="shrink-0" aria-hidden="true" />
-																{/if}
-																<span class="truncate">{conversationMeta(row.conversation)}</span>
-															</div>
-														{/if}
-														{#if row.conversation.match.snippet}
-															<p class="mt-1 line-clamp-2 text-[12px] font-sans leading-5 text-text-muted">
-																{#each highlightParts(row.conversation.match.snippet) as part}
-																	<span class:search-highlight={part.highlight}>{part.text}</span>
-																{/each}
-															</p>
-														{/if}
-													</div>
-													<ChevronRight size={14} strokeWidth={2.1} class="shrink-0 text-icon-muted" aria-hidden="true" />
-												</button>
-											</div>
-										{:else if row.kind === 'memory'}
-											{@const meta = memoryMeta(row.memory)}
-											<div
-												class="search-result-shell search-result-memory rounded-lg"
-												class:active={row.id === activeRowId}
-												onpointerenter={() => (activeRowId = row.id)}
-											>
-												<button
-													id={searchResultElementId(row.id)}
-													type="button"
-													class="search-result-item flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left"
-													onclick={() => openMemory(row.memory)}
-												>
-													<div class="search-result-icon flex h-8 w-8 shrink-0 items-center justify-center rounded-md">
-														<Brain size={15} strokeWidth={2.1} class="text-icon-muted" aria-hidden="true" />
-													</div>
-													<div class="min-w-0 flex-1">
-														<p class="line-clamp-2 text-[13px] font-sans font-medium leading-5 text-text-primary">
-															{#each highlightParts(row.memory.text) as part}
-																<span class:search-highlight={part.highlight}>{part.text}</span>
-															{/each}
-														</p>
-														<div class="mt-0.5 flex min-w-0 items-center gap-1 text-[11px] font-sans text-text-muted">
-															<span class="truncate">{meta.scope}</span>
-															{#if meta.said}
-																<span aria-hidden="true">·</span>
-																<span class="shrink-0">{meta.said}</span>
-															{/if}
-														</div>
-													</div>
-													<ChevronRight size={14} strokeWidth={2.1} class="shrink-0 text-icon-muted" aria-hidden="true" />
-												</button>
-											</div>
-										{:else}
-											<div
-												class="search-result-shell search-result-document flex items-stretch rounded-lg"
-												class:active={row.id === activeRowId}
-												onpointerenter={() => (activeRowId = row.id)}
-											>
-												<button
-													id={searchResultElementId(row.id)}
-													type="button"
-													class="search-result-item flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left"
-													onclick={() => openDocument(row.document)}
-												>
-													<div
-														class="search-result-icon flex shrink-0 items-center justify-center rounded-md"
-														class:h-8={!shownPreview(row)}
-														class:w-8={!shownPreview(row)}
-														class:search-result-thumb={Boolean(shownPreview(row))}
-													>
-														{#if row.document.preview && shownPreview(row)}
-															<img
-																onerror={() => (failedPreviews = { ...failedPreviews, [row.id]: true })}
-																src={row.document.preview.src}
-																alt=""
-																width={row.document.preview.width ?? undefined}
-																height={row.document.preview.height ?? undefined}
-																loading="lazy"
-																decoding="async"
-																class="search-thumb"
-															/>
-															{#if row.document.badge === 'video'}
-																<Play size={16} strokeWidth={2.4} class="search-thumb-play" fill="currentColor" aria-hidden="true" />
-																{#if row.document.durationMs}
-																	<span class="search-thumb-duration">{videoDurationLabel(row.document.durationMs)}</span>
-																{/if}
-															{/if}
-														{:else if row.document.badge === 'app'}
-															<AppWindow size={15} strokeWidth={2.1} class="text-icon-muted" aria-hidden="true" />
-														{:else if row.document.badge === 'canvas'}
-															<LayoutDashboard size={15} strokeWidth={2.1} class="text-icon-muted" aria-hidden="true" />
-														{:else if row.document.badge === 'image'}
-															<Image size={15} strokeWidth={2.1} class="text-icon-muted" aria-hidden="true" />
-														{:else if row.document.badge === 'video'}
-															<Film size={15} strokeWidth={2.1} class="text-icon-muted" aria-hidden="true" />
-														{:else if row.document.badge === 'slides'}
-															<Presentation size={15} strokeWidth={2.1} class="text-icon-muted" aria-hidden="true" />
-														{:else if row.document.badge === 'document'}
-															<SquarePen size={15} strokeWidth={2.1} class="text-icon-muted" aria-hidden="true" />
-														{:else if row.document.badge === 'report'}
-															<BookOpen size={15} strokeWidth={2.1} class="text-icon-muted" aria-hidden="true" />
-														{:else if row.document.badge === 'skill_note'}
-															<NotebookPen size={15} strokeWidth={2.1} class="text-icon-muted" aria-hidden="true" />
-														{:else if row.document.badge === 'uploaded'}
-															<FileUp size={15} strokeWidth={2.1} class="text-icon-muted" aria-hidden="true" />
-														{:else}
-															<FileText size={15} strokeWidth={2.1} class="text-icon-muted" aria-hidden="true" />
-														{/if}
-													</div>
-													<div class="min-w-0 flex-1">
-														<div class="flex min-w-0 items-center gap-2">
-															<div class="truncate text-[13px] font-sans font-medium text-text-primary">
-																{#each highlightParts(documentTitle(row.document)) as part}
-																	<span class:search-highlight={part.highlight}>{part.text}</span>
-																{/each}
-															</div>
-															<span class="search-badge shrink-0">{$t(BADGE_KEYS[row.document.badge])}</span>
-															{#if row.document.documentFamilyStatus === 'historical'}
-																<span class="search-badge shrink-0">{$t('searchModal.badgeHistorical')}</span>
-															{/if}
-														</div>
-														{#if row.document.originConversationTitle}
-															<div class="mt-0.5 truncate text-[11px] font-sans text-text-muted">
-																{$t('searchModal.madeIn', {
-																	chat: conversationDisplayTitle(row.document.originConversationTitle, $t('chat.untitledConversation')),
-																})}
-															</div>
-														{/if}
-														{#if row.document.name && row.document.name !== documentTitle(row.document)}
-															<div class="mt-0.5 truncate text-[11px] font-sans text-text-muted">
-																{#each highlightParts(row.document.name) as part}
-																	<span class:search-highlight={part.highlight}>{part.text}</span>
-																{/each}
-															</div>
-														{/if}
-														{#if row.document.match.snippet}
-															<p class="mt-1 line-clamp-2 text-[12px] font-sans leading-5 text-text-muted">
-																{#each highlightParts(row.document.match.snippet) as part}
-																	<span class:search-highlight={part.highlight}>{part.text}</span>
-																{/each}
-															</p>
-														{/if}
-													</div>
-													<ChevronRight size={14} strokeWidth={2.1} class="shrink-0 text-icon-muted" aria-hidden="true" />
-												</button>
-												{#if sourceConversationHref(row.document)}
-													<button
-														type="button"
-														class="search-source-button btn-icon-bare btn-sm my-1.5 mr-1.5 h-8 w-8 flex shrink-0 items-center justify-center rounded-md text-icon-muted hover:text-icon-primary"
-														onclick={(event) => openDocumentSource(event, row.document)}
-														aria-label={$t('searchModal.openSourceChat')}
-														title={$t('searchModal.openSourceChat')}
-													>
-														<ExternalLink size={14} strokeWidth={2.1} aria-hidden="true" />
-													</button>
-												{/if}
-											</div>
-										{/if}
-									{/each}
-								</div>
-								{#if section.showAllTotal !== null}
-									<button
-										type="button"
-										class="search-section-link"
-										onclick={() => {
-											selectScope(section.kind);
-											keepFocusInDialog();
-										}}
-									>
-										<span>{$t(SHOW_ALL_KEYS[section.kind], { count: formatScopeCount(section.showAllTotal) })}</span>
-										<ChevronRight size={13} strokeWidth={2.2} aria-hidden="true" />
-									</button>
-								{/if}
-								{#if section.canLoadMore}
-									<button
-										type="button"
-										class="search-section-link"
-										disabled={loadingMore}
-										onclick={loadMore}
-									>
-										{#if loadingMore}<Spinner size={13} />{/if}
-										<span>{$t('searchModal.loadMore')}</span>
-									</button>
-								{/if}
+						</div>
+					{:else if searchError && (!hasResults || completedQuery !== requestedSearchQuery)}
+						{@render empty($t('searchModal.error'))}
+					{:else if !hasResults && !showActions}
+						{@render empty($t('searchModal.noMatches'), $t('searchModal.noMatchesHint'))}
+					{:else}
+						{#if searchError}<p class="search-status">{$t('searchModal.error')}</p>{/if}
+						{#if topResult}
+							<section data-testid="search-top-result">
+								{@render heading($t('search.topResult'))}
+								{@render result(topResult, true)}
 							</section>
-						{/each}
+							{#if rankedRows.length > 1}
+								{@render heading($t('search.moreResults'))}
+								{#each rankedRows.slice(1) as row (row.id)}
+									{@render result(row)}
+								{/each}
+							{/if}
+							{#each searchSections as section (section.kind)}
+								{@render sectionControls(section)}
+							{/each}
+						{:else if !isQueryMode && rankedRows.length}
+							<section>
+								{@render heading($t('sidebar.recent'))}
+								{#each rankedRows as row (row.id)}{@render result(row)}{/each}
+							</section>
+						{:else}
+							{#each searchSections as section (section.kind)}
+								<section data-testid={`search-section-${section.kind}`}>
+									{@render heading($t(section.titleKey))}
+									{#each section.rows as row (row.id)}{@render result(row)}{/each}
+									{@render sectionControls(section)}
+								</section>
+							{/each}
+						{/if}
+						{#if showActions}
+							<section>
+								{@render heading($t('search.actions'))}
+								{#each ACTIONS as action (action.id)}
+									<button
+										type="button"
+										id={searchResultElementId(action.id)}
+										class="list-row list-row--option"
+										class:is-active={action.id === activeRowId}
+										onfocus={() => (activeRowId = action.id)}
+										onpointerenter={() => (activeRowId = action.id)}
+										onclick={() => activateAction(action)}
+									>
+										<span class="list-lead"><action.icon size={18} strokeWidth={1.75} aria-hidden="true" /></span>
+										<span class="list-text"><span class="list-title">{$t(action.label)}</span></span>
+									</button>
+								{/each}
+							</section>
+						{/if}
+					{/if}
+				</div>
+
+				{#if showsKeyLegend && !isSheet}
+					<div class="dialog-legend" aria-label={$t('searchModal.keyboardHelp')}>
+						<span><kbd class="kbd">&uarr;</kbd><kbd class="kbd">&darr;</kbd>{$t('searchModal.keyMove')}</span>
+						<span><kbd class="kbd">&crarr;</kbd>{$t('searchModal.keyOpen')}</span>
+						<span><kbd class="kbd">{newTabModifierLabel}</kbd><kbd class="kbd">&crarr;</kbd>{$t('searchModal.keyNewTab')}</span>
+						<span><kbd class="kbd">esc</kbd>{$t('searchModal.keyClose')}</span>
 					</div>
 				{/if}
-			</div>
-
-			<!-- The legend of keys is not drawn on a touch screen (FB-9); the result count stays. -->
-			{#if showsKeyLegend || (isQueryMode && hasResults)}
-			<div class="search-modal-footer border-t px-4 py-2" aria-label={showsKeyLegend ? $t('searchModal.keyboardHelp') : undefined}>
-				{#if showsKeyLegend}
-				<span class="search-key-hint">
-					<kbd class="search-kbd">&uarr;</kbd><kbd class="search-kbd">&darr;</kbd>
-					{$t('searchModal.keyMove')}
-				</span>
-				<span class="search-key-hint">
-					<kbd class="search-kbd">&crarr;</kbd>
-					{$t('searchModal.keyOpen')}
-				</span>
-				{#if !(isQueryMode && hasResults)}
-					<span class="search-key-hint">
-						<kbd class="search-kbd">{newTabModifierLabel}</kbd><kbd class="search-kbd">&crarr;</kbd>
-						{$t('searchModal.keyNewTab')}
-					</span>
-				{/if}
-				<span class="search-key-hint">
-					<kbd class="search-kbd">esc</kbd>
-					{$t('searchModal.keyClose')}
-				</span>
-				{/if}
-				{#if isQueryMode && hasResults}
-					<!-- A kind counted to the cap makes the sum a floor: it reads 99+, as the chips do. -->
-					<span class="search-result-count" data-testid="search-result-count">
+				{#if isQueryMode && !searchLoading && !waitingForQuery && hasResults}
+					<div class="sr-only" role="status" data-testid="search-result-count">
 						{resultSummary.results === 1
 							? $t('searchModal.resultSummaryOne')
-							: $t(
-									resultSummary.kinds === 1
-										? 'searchModal.resultSummaryOneKind'
-										: 'searchModal.resultSummary',
-									{
-										results: resultSummary.capped
-											? formatScopeCount(resultSummary.results)
-											: resultSummary.results,
-										kinds: resultSummary.kinds,
-									},
-								)}
-					</span>
+							: $t(resultSummary.kinds === 1 ? 'searchModal.resultSummaryOneKind' : 'searchModal.resultSummary', {
+								results: resultSummary.capped ? formatScopeCount(resultSummary.results) : resultSummary.results,
+								kinds: resultSummary.kinds,
+							})}
+					</div>
 				{/if}
 			</div>
-			{/if}
 		</div>
 	</div>
 {/if}
 
 <style>
-	.search-portal-backdrop {
-		background: color-mix(in srgb, var(--surface-page) 80%, transparent 20%);
-		backdrop-filter: blur(8px);
-		align-items: center;
-		justify-content: center;
+	.search-layer {
+		z-index: var(--z-panel-dialog);
 	}
 
-	@media (max-width: 767px) {
-		:global(.search-portal-backdrop) {
-			padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-		}
+	.search-layer[data-presentation="centered"] .layer-stage--top {
+		align-items: flex-start;
+		padding-top: min(108px, 14dvh);
 	}
 
-	:global(.dark) .search-portal-backdrop {
-		background: color-mix(in srgb, var(--surface-page) 85%, transparent 15%);
+	.search-palette {
+		--dialog-w: 640px;
 	}
 
-	.search-portal-modal {
-		background: color-mix(in srgb, var(--surface-overlay) 92%, #0b0b0b 8%);
-		border-color: color-mix(in srgb, var(--border-default) 78%, transparent 22%);
-		box-shadow:
-			0 18px 40px rgba(0, 0, 0, 0.24),
-			0 0 0 1px color-mix(in srgb, var(--border-default) 54%, transparent 46%);
-		max-height: 90dvh;
-		overflow-y: auto;
-		-webkit-overflow-scrolling: touch;
+	.search-layer[data-presentation="centered"] .search-palette {
+		max-height: calc(100dvh - min(108px, 14dvh) - var(--space-md));
 	}
 
-	:global(.dark) .search-portal-modal {
-		background: color-mix(in srgb, var(--surface-overlay) 80%, #050505 20%);
-		border-color: color-mix(in srgb, var(--border-default) 82%, transparent 18%);
-		box-shadow:
-			0 22px 44px rgba(0, 0, 0, 0.52),
-			0 0 0 1px color-mix(in srgb, var(--border-default) 38%, transparent 62%);
-	}
-
-	.search-modal-header,
-	.search-modal-input-band,
-	.search-scope-band,
-	.search-modal-footer {
-		border-color: color-mix(in srgb, var(--border-default) 72%, transparent 28%);
-	}
-
-	.search-scope-band {
-		background: color-mix(in srgb, var(--surface-page) 30%, transparent 70%);
-	}
-
-	.search-scope-row {
+	.search-field {
 		display: flex;
-		flex-wrap: nowrap;
+		flex: none;
 		align-items: center;
-		gap: 0.375rem;
+		gap: 12px;
+		min-height: 56px;
+		padding-inline: var(--space-md);
+		border-bottom: 1px solid var(--border-default);
+		color: var(--icon-muted);
+	}
+
+	.search-field:focus-within {
+		color: var(--accent-text);
+	}
+
+	.search-field .input--bare {
+		flex: 1 1 auto;
+		align-self: stretch;
+		min-width: 0;
+		font-size: max(1rem, var(--field-font));
+	}
+
+	.search-close {
+		flex: none;
+		min-width: 44px;
+		min-height: 44px;
+	}
+
+	.chips--scroll {
+		display: flex;
+		flex: none;
+		align-items: center;
+		gap: 6px;
+		padding: 6px var(--space-md);
 		overflow-x: auto;
 		scrollbar-width: none;
-		-webkit-overflow-scrolling: touch;
+		overscroll-behavior-x: contain;
+		border-bottom: 1px solid var(--border-default);
 	}
 
-	.search-scope-row::-webkit-scrollbar {
-		display: none;
-	}
-
-	.search-scope-chip {
+	.search-chips .chip {
 		flex: none;
-		display: inline-flex;
-		align-items: center;
-		gap: 0.3rem;
-		height: 1.6rem;
-		padding: 0 0.55rem;
-		border: 1px solid
-			color-mix(in srgb, var(--border-default) 80%, transparent 20%);
-		border-radius: 9999px;
-		background: transparent;
-		color: var(--text-muted);
-		font-family: var(--font-sans);
-		font-size: 11px;
-		font-weight: 500;
+		min-height: 32px;
 		white-space: nowrap;
-		cursor: pointer;
-		transition:
-			border-color var(--duration-standard) var(--ease-out),
-			background-color var(--duration-standard) var(--ease-out),
-			color var(--duration-standard) var(--ease-out);
 	}
 
-	.search-scope-chip:hover:not([aria-disabled="true"]),
-	.search-scope-chip:focus-visible {
-		border-color: var(--accent);
-		color: var(--accent);
-	}
-
-	/* A kind with nothing in it says so (aria-disabled) and looks it: dimmed, no
-	   hover. The keyboard's focus ring above still shows on it. */
-	.search-scope-chip[aria-disabled="true"] {
-		cursor: default;
+	.search-chips .chip[aria-disabled="true"] {
+		cursor: not-allowed;
+		--chip-border: var(--border-default);
+		--chip-fill: var(--soft-track);
 		opacity: 0.5;
 	}
 
-	.search-scope-chip.active {
-		border-color: color-mix(in srgb, var(--accent) 40%, var(--border-default) 60%);
-		background: color-mix(in srgb, var(--accent) 12%, transparent 88%);
-		color: var(--accent);
+	.search-chips .chip[aria-disabled="true"]::before {
+		border-style: dashed;
 	}
 
-	.search-scope-count {
+	.chips--fade {
+		mask-image: linear-gradient(to right, transparent, black 10px, black calc(100% - 10px), transparent);
+	}
+
+	.chip-count {
 		font-variant-numeric: tabular-nums;
 		opacity: 0.8;
 	}
 
-	.search-modal-footer {
+	.search-results {
+		flex: 1 1 auto;
+		min-height: 0;
+		padding: 6px 8px 8px;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+	}
+
+	.search-layer[data-presentation="centered"] .search-results {
+		flex: 0 1 auto;
+		min-height: min(280px, 42dvh);
+		max-height: 520px;
+	}
+
+	.search-row {
 		display: flex;
-		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.75rem;
-		background: color-mix(in srgb, var(--surface-page) 30%, transparent 70%);
-		font-family: var(--font-sans);
-		font-size: 11px;
-		color: var(--text-muted);
+		min-width: 0;
 	}
 
-	.search-key-hint {
-		display: inline-flex;
+	.search-row > .list-row {
+		flex: 1 1 auto;
+		min-width: 0;
+	}
+
+	.search-row-title {
+		display: flex;
 		align-items: center;
-		gap: 0.25rem;
+		gap: 6px;
+		min-width: 0;
 	}
 
-	.search-kbd {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		min-width: 1.15rem;
-		height: 1.15rem;
-		padding: 0 0.25rem;
-		border: 1px solid
-			color-mix(in srgb, var(--border-default) 80%, transparent 20%);
-		border-radius: 0.25rem;
-		background: color-mix(in srgb, var(--surface-elevated) 70%, transparent 30%);
-		font-family: var(--font-sans);
-		font-size: 10px;
-		line-height: 1;
+	.search-top-snippet {
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		white-space: normal;
 	}
 
-	.search-result-count {
-		margin-left: auto;
-		font-variant-numeric: tabular-nums;
+	.list-row--option {
+		width: 100%;
+		text-align: start;
 	}
 
-	@media (max-width: 767px) {
-		.search-portal-modal {
-			max-height: 85dvh;
-		}
-	}
-
-	.search-input-wrapper {
-		background: color-mix(in srgb, var(--surface-page) 86%, var(--surface-elevated) 14%);
-		border-color: color-mix(in srgb, var(--border-default) 84%, transparent 16%);
-		transition:
-			border-color var(--duration-standard) var(--ease-out),
-			background-color var(--duration-standard) var(--ease-out),
-			box-shadow var(--duration-standard) var(--ease-out);
-	}
-
-	.search-input-wrapper:focus-within {
-		border-color: var(--accent);
-		box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent 85%);
-	}
-
-	:global(.dark) .search-input-wrapper {
-		background: color-mix(in srgb, var(--surface-overlay) 78%, #050505 22%);
-		border-color: color-mix(in srgb, var(--border-default) 76%, transparent 24%);
-	}
-
-	:global(.dark) .search-input-wrapper:focus-within {
-		box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent 80%);
-	}
-
-	.search-modal-icon-button,
-	.search-source-button {
-		min-width: var(--hit);
-		min-height: var(--hit);
-		cursor: pointer;
-		transition:
-			background-color var(--duration-standard) var(--ease-out),
-			color var(--duration-standard) var(--ease-out),
-			transform var(--duration-standard) var(--ease-out);
-	}
-
-	.search-modal-icon-button:hover,
-	.search-modal-icon-button:focus-visible,
-	.search-source-button:hover,
-	.search-source-button:focus-visible {
-		background: color-mix(in srgb, var(--surface-elevated) 72%, transparent 28%);
-		transform: translateY(-1px);
-		outline: none;
-	}
-
-	.search-status-row {
-		background: color-mix(in srgb, var(--surface-elevated) 64%, transparent 36%);
-	}
-
-	.search-result-shell {
-		border: 1px solid transparent;
-		transition:
-			background-color var(--duration-standard) var(--ease-out),
-			border-color var(--duration-standard) var(--ease-out),
-			transform var(--duration-standard) var(--ease-out);
-	}
-
-	.search-result-item {
-		line-height: 1.15;
-	}
-
-	.search-result-icon {
-		background: color-mix(in srgb, var(--surface-elevated) 78%, var(--surface-page) 22%);
-	}
-
-	.search-result-shell:hover,
-	.search-result-shell.active,
-	.search-result-shell:focus-within {
-		border-color: var(--border-subtle);
-		background: color-mix(in srgb, var(--surface-elevated) 70%, var(--surface-page) 30%);
-		transform: translateY(-1px);
-	}
-
-	.search-result-shell.active {
-		background: color-mix(in srgb, var(--accent) 8%, var(--surface-elevated) 92%);
-		border-color: color-mix(in srgb, var(--accent) 30%, var(--border-default) 70%);
-	}
-
-	:global(.dark) .search-result-shell:hover,
-	:global(.dark) .search-result-shell.active,
-	:global(.dark) .search-result-shell:focus-within {
-		background: color-mix(in srgb, var(--surface-overlay) 60%, var(--surface-elevated) 40%);
-		border-color: color-mix(in srgb, var(--border-default) 60%, transparent 40%);
-	}
-
-	:global(.dark) .search-result-shell.active {
-		background: color-mix(in srgb, var(--accent) 12%, var(--surface-overlay) 88%);
-		border-color: color-mix(in srgb, var(--accent) 40%, var(--border-default) 60%);
-	}
-
-	:global(.dark) .search-result-icon {
-		background: color-mix(in srgb, var(--surface-overlay) 70%, #050505 30%);
+	.list-row--option.is-active {
+		background: var(--surface-hover);
 	}
 
 	.search-badge {
-		display: inline-flex;
-		align-items: center;
-		min-height: 18px;
-		border-radius: 999px;
-		padding: 0 7px;
-		background: color-mix(in srgb, var(--surface-elevated) 78%, transparent 22%);
+		flex: none;
+		padding: 2px 6px;
+		border-radius: var(--radius-full);
+		background: var(--surface-elevated);
 		color: var(--text-muted);
-		font-family: var(--font-sans);
-		font-size: 10px;
-		font-weight: 600;
-		line-height: 1;
-	}
-
-	.search-badge-accent {
-		background: color-mix(in srgb, var(--accent) 12%, var(--surface-elevated) 88%);
-		color: var(--accent);
+		font-size: var(--text-2xs);
 	}
 
 	.search-highlight {
-		border-radius: 3px;
-		background: color-mix(in srgb, var(--accent) 14%, transparent 86%);
-		color: var(--text-primary);
+		border-radius: 2px;
+		background: color-mix(in srgb, var(--accent) 16%, transparent);
+		color: inherit;
 		font-weight: 700;
-	}
-
-	/* A picture's or a video's thumbnail: 48 px, cropped to a square, with a
-	   clip's play mark and length over it. */
-	.search-result-thumb {
-		position: relative;
-		width: 3rem;
-		height: 3rem;
-		overflow: hidden;
-	}
-
-	.search-thumb {
-		display: block;
-		width: 100%;
-		height: 100%;
-		object-fit: cover;
 	}
 
 	:global(.search-thumb-play) {
 		position: absolute;
 		inset: 0;
 		margin: auto;
-		color: #fff;
-		filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.55));
+		color: white;
+		filter: drop-shadow(0 1px 2px #0008);
 	}
 
-	.search-thumb-duration {
-		position: absolute;
-		right: 3px;
-		bottom: 3px;
-		padding: 1px 4px;
-		border-radius: 4px;
-		background: rgba(0, 0, 0, 0.66);
-		color: #fff;
-		font-family: var(--font-sans);
-		font-size: 10px;
-		font-variant-numeric: tabular-nums;
-		line-height: 1.2;
+	.search-source,
+	.search-more {
+		flex: none;
 	}
 
-	/* "Show all N" and "Load more" at the foot of a section. */
-	.search-section-link {
+	.search-status {
+		padding: var(--space-sm) var(--space-md);
+		color: var(--text-muted);
+	}
+
+	.dialog-legend {
+		display: flex;
+		flex: none;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-md);
+		padding: var(--space-sm) var(--space-md);
+		border-top: 1px solid var(--border-default);
+		color: var(--text-muted);
+		font-size: var(--text-xs);
+	}
+
+	.dialog-legend > span {
 		display: inline-flex;
 		align-items: center;
-		gap: 0.25rem;
-		margin-left: 2.5rem;
-		padding: 0.25rem 0.5rem;
-		border-radius: 0.375rem;
-		background: transparent;
-		color: var(--accent);
-		font-family: var(--font-sans);
-		font-size: 12px;
-		font-weight: 600;
-		cursor: pointer;
-		transition: background-color var(--duration-standard) var(--ease-out);
+		gap: 4px;
 	}
 
-	.search-section-link:hover,
-	.search-section-link:focus-visible {
-		background: color-mix(in srgb, var(--accent) 10%, transparent 90%);
-		outline: none;
+	.kbd {
+		padding: 1px 4px;
+		border: 1px solid var(--border-default);
+		border-radius: 4px;
+		background: var(--surface-elevated);
+		color: var(--text-muted);
+		font: inherit;
+		font-size: var(--text-xs);
 	}
 
-	.search-section-link:disabled {
-		cursor: default;
-		opacity: 0.6;
-	}
+	@media (pointer: coarse) {
+		.search-chips .chip {
+			min-height: 44px;
+		}
 
-	@media (prefers-reduced-motion: reduce) {
-		:global(.search-portal-backdrop),
-		.search-result-shell,
-		.search-modal-icon-button,
-		.search-source-button,
-		.search-scope-chip,
-		.search-section-link {
-			animation: none !important;
-			transition: none !important;
+		.dialog-legend {
+			display: none;
 		}
 	}
 </style>

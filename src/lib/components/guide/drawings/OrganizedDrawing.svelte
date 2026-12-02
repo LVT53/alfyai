@@ -13,7 +13,7 @@
  * column. Show me rings the greeting band; the drawing lights the whole
  * column, since the row names what Home holds.
  */
-import { Ellipsis, VenetianMask } from "@lucide/svelte";
+import { Ellipsis, Search, VenetianMask } from "@lucide/svelte";
 import DrawingFrame from "$lib/components/drawings/DrawingFrame.svelte";
 import { t } from "$lib/i18n";
 import DrawnBar from "$lib/components/drawings/DrawnBar.svelte";
@@ -68,9 +68,86 @@ let { lit = null }: { lit?: string | null } = $props();
 			</DrawnSpot>
 		{/if}
 	</div>
+	{#if lit === 'search'}
+		<div class="search-drawing">
+			<div class="search-drawing-field">
+				<span class="drawn-ic" style:--ic="10"><Search size="100%" aria-hidden="true" /></span>
+				<span>{$t('searchModal.title')}</span>
+			</div>
+			<div class="search-drawing-scopes">
+				<span>{$t('searchModal.scopeAll')}</span>
+				<span>{$t('searchModal.scopeConversations')}</span>
+				<span>{$t('searchModal.scopeDocuments')}</span>
+			</div>
+			<div class="search-drawing-top">{$t('search.topResult')}</div>
+			<div class="search-drawing-row"><span></span><i></i></div>
+		</div>
+	{/if}
 </DrawingFrame>
 
 <style>
+	.search-drawing {
+		position: absolute;
+		inset: 10% 5% auto 39%;
+		border: 1px solid var(--border-default);
+		border-radius: calc(var(--u) * 8);
+		background: var(--surface-page);
+		box-shadow: var(--shadow-sm);
+		color: var(--text-primary);
+		font-size: calc(var(--u) * 10);
+	}
+
+	.search-drawing-field,
+	.search-drawing-scopes,
+	.search-drawing-row {
+		display: flex;
+		align-items: center;
+		gap: calc(var(--u) * 4);
+		padding: calc(var(--u) * 5);
+	}
+
+	.search-drawing-field,
+	.search-drawing-scopes {
+		border-bottom: 1px solid var(--border-subtle);
+	}
+
+	.search-drawing-scopes {
+		overflow: hidden;
+		white-space: nowrap;
+		font-size: calc(var(--u) * 8);
+	}
+
+	.search-drawing-scopes span {
+		padding: calc(var(--u) * 2) calc(var(--u) * 4);
+		border-radius: var(--radius-full);
+		background: var(--surface-elevated);
+	}
+
+	.search-drawing-scopes span:first-child,
+	.search-drawing-row {
+		background: var(--accent-tint);
+	}
+
+	.search-drawing-top {
+		padding: calc(var(--u) * 4) calc(var(--u) * 5);
+		color: var(--text-muted);
+	}
+
+	.search-drawing-row {
+		margin: 0 calc(var(--u) * 4) calc(var(--u) * 4);
+		border-radius: calc(var(--u) * 4);
+	}
+
+	.search-drawing-row span,
+	.search-drawing-row i {
+		display: block;
+		height: calc(var(--u) * 11);
+		border-radius: calc(var(--u) * 3);
+		background: var(--surface-elevated);
+	}
+
+	.search-drawing-row span { width: calc(var(--u) * 11); }
+	.search-drawing-row i { width: 52%; height: calc(var(--u) * 4); }
 	.drawn-project { display: grid; gap: calc(var(--u) * 7); }
 	.drawn-project-title { min-height: calc(var(--u) * 18); display: flex; align-items: center; justify-content: space-between; }
 	.drawn-project-buttons { display: flex; gap: calc(var(--u) * 5); }

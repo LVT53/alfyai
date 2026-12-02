@@ -977,23 +977,31 @@ test.describe("everyday redesign screens", () => {
 					name: "Search chats, memory, documents and more",
 				})
 				.click();
-			const modal = page.getByRole("dialog", { name: "Search workspace" });
+			const modal = page.getByRole("dialog", { name: "Search", exact: true });
 			await modal.waitFor({ state: "visible" });
 
-			// The empty box is already useful: recents under their own headings.
-			await expect(modal.getByText("Recent conversations")).toBeVisible();
-			await expect(modal.getByText("Recent documents")).toBeVisible();
+			await expect(
+				modal.getByRole("heading", { name: "Recent" }),
+			).toBeVisible();
+			await expect(
+				modal.locator('[data-result-scope="chats"]').first(),
+			).toBeVisible();
+			await expect(
+				modal.locator('[data-result-scope="documents"]').first(),
+			).toBeVisible();
 			await expect(modal.getByTestId("search-result-count")).toHaveCount(0);
 			await capture(page, `search-recents-${theme}`, theme);
 
 			await modal.locator('input[type="text"]').fill("battery");
-			// Every kind of result sits under its own heading, and the summary and
-			// the chips count each kind in full, beyond the few rows All shows.
+			// All ranks across kinds. The chips and live summary count each kind in full.
 			await expect(modal.getByTestId("search-result-count")).toHaveText(
 				"31 results across 5 kinds",
 			);
+			await expect(modal.getByTestId("search-top-result")).toBeVisible();
 			for (const kind of ["chats", "memory", "documents", "media", "apps"]) {
-				await expect(modal.getByTestId(`search-section-${kind}`)).toBeVisible();
+				await expect(
+					modal.locator(`[data-result-scope="${kind}"]`).first(),
+				).toBeVisible();
 			}
 			await expect(modal.getByTestId("search-scope-chats")).toHaveAttribute(
 				"aria-label",
