@@ -62,10 +62,6 @@ const DRAWN_IN_THE_BROWSER: Array<{ file: string; tag?: string; why: string }> =
 			why: "opened by an admin's press",
 		},
 		{
-			file: "src/lib/components/campaigns/CampaignModal.svelte",
-			why: "the shell chooses a campaign only in the browser",
-		},
-		{
 			file: "src/lib/components/search/SearchModal.svelte",
 			why: "a search result's thumbnail, drawn once the browser has fetched the results",
 		},

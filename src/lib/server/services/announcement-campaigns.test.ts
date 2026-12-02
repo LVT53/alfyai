@@ -571,6 +571,11 @@ describe("announcement campaign service", () => {
 		expect(first.created).toBe(true);
 		expect(second.created).toBe(false);
 		expect(first.campaign.status).toBe("draft");
+		expect(first.campaign.slides[0]?.setupControls).toEqual([
+			"ui_language",
+			"theme",
+			"ai_style",
+		]);
 		expect(first.campaign.slides.map((slide) => slide.layoutType)).toEqual([
 			"setup",
 			"standard",
@@ -663,7 +668,6 @@ describe("announcement campaign service", () => {
 		expect(saved.slides[0]?.setupControls).toEqual([
 			"ui_language",
 			"theme",
-			"model_default",
 			"ai_style",
 		]);
 		expect(saved.slides[3]?.semanticRole).toBe("data_disclosure");

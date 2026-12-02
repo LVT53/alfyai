@@ -42,6 +42,12 @@ describe("the viewer's zoom model", () => {
 		).toBe(16);
 	});
 
+	it("caps slide pictures at 400% of natural size", () => {
+		const frame = { ...LARGE, maxActualScale: 4 };
+		const view = zoomAbout(FIT_VIEW, 99, { x: 0, y: 0 }, frame);
+		expect(zoomPercent(view, frame)).toBe(400);
+	});
+
 	it("keeps a zoomed picture over the stage: no empty band can be dragged in", () => {
 		// At 2x the picture is 2048 wide in a 1200 stage: 424 px of slack each way.
 		expect(clampView({ scale: 2, x: 9999, y: -9999 }, LARGE)).toEqual({

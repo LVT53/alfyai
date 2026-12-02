@@ -1,35 +1,51 @@
 <script lang="ts">
-import { t } from "$lib/i18n";
-import { ChevronDown } from "@lucide/svelte";
+import {
+	ChevronDown,
+	ChevronLeft,
+	ChevronRight,
+	Maximize2,
+	X,
+} from "@lucide/svelte";
+import { fly } from "svelte/transition";
 import {
 	INTERNAL_ACTION_PREFIX,
 	isAllowedActionDestination,
 } from "$lib/campaign-action-destinations";
-import {
-	deregisterDialog,
-	isTopmostDialog,
-	registerDialog,
-} from "$lib/components/ui/DialogShell.svelte";
-import { focusTrap } from "$lib/utils/focus-trap";
-import {
-	getPersonalityProfileDisplayDescription,
-	getPersonalityProfileDisplayName,
-	type PersonalityProfileLabelSource,
-} from "$lib/utils/personality-profile-labels";
 import type {
 	Campaign,
 	CampaignLocale,
 	CampaignSetupControl,
 	CampaignSlide,
 } from "$lib/client/api/campaigns";
+import {
+	type ImageLightboxComponent,
+	loadImageLightbox,
+} from "$lib/components/chat/image-lightbox-loader";
+import type { LightboxImage } from "$lib/components/chat/ImageLightbox.svelte";
+import {
+	deregisterDialog,
+	isTopmostDialog,
+	registerDialog,
+} from "$lib/components/ui/DialogShell.svelte";
+import Menu from "$lib/components/ui/Menu.svelte";
+import { t } from "$lib/i18n";
 import type { ModelId, UserModelPreference } from "$lib/model-types";
+import { replayEarlyImageEvent } from "$lib/utils/early-image-event";
+import { focusTrap } from "$lib/utils/focus-trap";
+import {
+	MOTION_DURATION,
+	MOTION_EASE,
+	reducedMotionAware,
+} from "$lib/utils/motion";
+import {
+	getPersonalityProfileDisplayDescription,
+	getPersonalityProfileDisplayName,
+	type PersonalityProfileLabelSource,
+} from "$lib/utils/personality-profile-labels";
 
 type Theme = "system" | "light" | "dark";
 type UiLanguage = "en" | "hu";
-const CAMPAIGN_FALLBACK_DESKTOP_IMAGE =
-	"/campaign-fallbacks/alfyai-brand-desktop.png";
-const CAMPAIGN_FALLBACK_MOBILE_IMAGE =
-	"/campaign-fallbacks/alfyai-brand-mobile.png";
+const slideFly = reducedMotionAware(fly);
 
 type SetupPreferences = {
 	availableModels: Array<{ id: ModelId; displayName: string }>;
@@ -57,7 +73,6 @@ let {
 	onSlideChange,
 	onSlideView,
 	onClose,
-	onSkip,
 	onFinish,
 	onInternalAction,
 }: {
@@ -77,12 +92,28 @@ let {
 	onSlideChange?: (index: number) => void;
 	onSlideView?: (slide: CampaignSlide, index: number) => void;
 	onClose?: () => void;
-	onSkip?: () => void;
 	onFinish?: () => void;
 	onInternalAction?: (action: string) => void;
 } = $props();
 
 let localSlideIndex = $state(0);
+let direction = $state(1);
+let slidePane = $state<HTMLDivElement | null>(null);
+let picture = $state<HTMLImageElement | null>(null);
+let enlargeButton = $state<HTMLButtonElement | null>(null);
+let Lightbox = $state<ImageLightboxComponent | null>(null);
+let lightboxImage = $state<LightboxImage | null>(null);
+let openingKey = $state<string | null>(null);
+let styleMenuOpen = $state(false);
+let styleMenuTrigger = $state<HTMLButtonElement | null>(null);
+let selectedStyle = $derived(
+	setupPreferences?.personalityProfiles?.find(
+		(profile) => profile.id === setupPreferences?.selectedPersonalityId,
+	),
+);
+let touchOrigin: { x: number; y: number } | null = null;
+const setupId = $props.id();
+
 let initialFocusRef = $state<HTMLButtonElement | null>(null);
 const dialogId = Symbol("campaign-modal");
 
@@ -129,13 +160,6 @@ let explicitModelOptions = $derived(
 		(model) => model.id !== systemDefaultModel,
 	) ?? [],
 );
-let currentDesktopUploadedImageUrl = $derived(
-	assetUrl(currentSlide, "desktop"),
-);
-let currentMobileUploadedImageUrl = $derived(assetUrl(currentSlide, "mobile"));
-let hasCurrentUploadedImage = $derived(
-	Boolean(currentDesktopUploadedImageUrl || currentMobileUploadedImageUrl),
-);
 let storedActionDestination = $derived(
 	currentSlide?.actionDestination || currentSlide?.actionUrl || "",
 );
@@ -154,10 +178,8 @@ let currentActionDestination = $derived(
 let isInternalAction = $derived(
 	currentActionDestination.startsWith(INTERNAL_ACTION_PREFIX),
 );
-let currentDesktopImageUrl = $derived(
-	campaignImageUrl(currentSlide, "desktop"),
-);
-let currentMobileImageUrl = $derived(campaignImageUrl(currentSlide, "mobile"));
+let currentDesktopImageUrl = $derived(assetUrl(currentSlide, "desktop"));
+let currentMobileImageUrl = $derived(assetUrl(currentSlide, "mobile"));
 let forcedImageUrl = $derived(
 	previewVariant === "mobile"
 		? currentMobileImageUrl || currentDesktopImageUrl
@@ -171,6 +193,7 @@ let currentImageKey = $derived(
 		: "",
 );
 let settledImageKey = $state("");
+let failedImageKey = $state("");
 let trackedImageKey = $state("");
 const preloadedImageUrls = new Set<string>();
 const preloadedImages: HTMLImageElement[] = [];
@@ -184,12 +207,13 @@ $effect(() => {
 	if (currentImageKey === trackedImageKey) return;
 	trackedImageKey = currentImageKey;
 	settledImageKey = "";
+	failedImageKey = "";
 });
 
 $effect(() => {
 	const nextSlide = slides[safeSlideIndex + 1] ?? null;
-	preloadCampaignImage(campaignImageUrl(nextSlide, "desktop"));
-	preloadCampaignImage(campaignImageUrl(nextSlide, "mobile"));
+	preloadCampaignImage(assetUrl(nextSlide, "desktop"));
+	preloadCampaignImage(assetUrl(nextSlide, "mobile"));
 });
 
 function localized(
@@ -258,21 +282,10 @@ function assetUrl(
 		: "";
 }
 
-function campaignImageUrl(
-	slide: CampaignSlide | null,
-	preferredVariant: "desktop" | "mobile",
-) {
-	if (!slide) return "";
-	return (
-		assetUrl(slide, preferredVariant) ||
-		(preferredVariant === "desktop"
-			? CAMPAIGN_FALLBACK_DESKTOP_IMAGE
-			: CAMPAIGN_FALLBACK_MOBILE_IMAGE)
-	);
-}
-
-function markImageSettled(key: string) {
-	if (key === currentImageKey) settledImageKey = key;
+function markImageSettled(key: string, failed = false) {
+	if (key !== currentImageKey) return;
+	settledImageKey = key;
+	failedImageKey = failed ? key : "";
 }
 
 function preloadCampaignImage(url: string) {
@@ -285,23 +298,95 @@ function preloadCampaignImage(url: string) {
 }
 
 function goTo(index: number) {
-	if (slides.length === 0) return;
-	localSlideIndex = Math.min(Math.max(index, 0), slides.length - 1);
-	onSlideChange?.(localSlideIndex);
+	const next = Math.min(Math.max(index, 0), slides.length - 1);
+	if (next < 0 || next === safeSlideIndex) return;
+	direction = Math.sign(next - safeSlideIndex);
+	localSlideIndex = next;
+	slidePane?.scrollTo?.({ top: 0 });
+	onSlideChange?.(next);
 }
 
-function closeAsSkip() {
-	onSkip?.();
-	onClose?.();
+function handleKeydown(event: KeyboardEvent) {
+	if (
+		inline ||
+		!isTopmostDialog(dialogId) ||
+		event.defaultPrevented ||
+		event.altKey ||
+		event.ctrlKey ||
+		event.metaKey ||
+		(event.target instanceof HTMLElement &&
+			event.target.closest(
+				"select, input, textarea, [contenteditable], [role=menu]",
+			))
+	)
+		return;
+	if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+	event.preventDefault();
+	goTo(safeSlideIndex + (event.key === "ArrowRight" ? 1 : -1));
+}
+
+function startSwipe(event: PointerEvent) {
+	if (event.pointerType !== "touch") return;
+	touchOrigin = event.isPrimary ? { x: event.clientX, y: event.clientY } : null;
+}
+
+function trackSwipe(node: HTMLElement) {
+	if (inline) return;
+	const cancel = () => (touchOrigin = null);
+	node.addEventListener("pointerdown", startSwipe);
+	node.addEventListener("pointerup", endSwipe);
+	node.addEventListener("pointercancel", cancel);
+	return () => {
+		node.removeEventListener("pointerdown", startSwipe);
+		node.removeEventListener("pointerup", endSwipe);
+		node.removeEventListener("pointercancel", cancel);
+	};
+}
+
+function endSwipe(event: PointerEvent) {
+	const origin = touchOrigin;
+	touchOrigin = null;
+	if (!origin || event.pointerType !== "touch") return;
+	const x = event.clientX - origin.x;
+	const y = event.clientY - origin.y;
+	if (Math.abs(x) >= 55 && Math.abs(x) > Math.abs(y) * 1.4) {
+		goTo(safeSlideIndex + (x < 0 ? 1 : -1));
+	}
+}
+
+async function enlargePicture() {
+	const image = picture;
+	const src = image?.currentSrc || image?.src;
+	const key = currentImageKey;
+	if (!image || !src || !image.naturalWidth || openingKey === key) return;
+	openingKey = key;
+	try {
+		const Viewer = await loadImageLightbox();
+		if (currentImageKey !== key || picture !== image || !image.isConnected)
+			return;
+		enlargeButton?.focus({ preventScroll: true });
+		Lightbox = Viewer;
+		lightboxImage = {
+			src,
+			alt: image.alt,
+			caption: localized(currentSlide, "title"),
+			width: image.naturalWidth,
+			height: image.naturalHeight,
+		};
+	} catch {
+		// If a deployment replaced the chunk, the shared loader can retry.
+	} finally {
+		if (openingKey === key) openingKey = null;
+	}
 }
 
 function hasSetupControl(control: CampaignSetupControl) {
 	return enabledSetupControls.includes(control);
 }
 
-function handlePersonalitySelect(event: Event) {
-	const value = (event.currentTarget as HTMLSelectElement).value;
-	void setupPreferences?.onChangePersonality?.(value || null);
+function selectPersonality(id: string | null) {
+	styleMenuOpen = false;
+	void setupPreferences?.onChangePersonality?.(id);
 }
 
 function handleModelSelect(event: Event) {
@@ -314,7 +399,7 @@ function handleModelSelect(event: Event) {
 // A slide's internal action opens a dialog of its own on top of this one (the
 // ChatGPT import modal). This modal is not a DialogShell, but it joins the same
 // open-dialog stack, so Escape and the Tab trap belong to whichever layer is on
-// top. Without the gate an Escape meant for the dialog above would also skip
+// top. Without the gate an Escape meant for the dialog above would also close
 // the campaign underneath it. The inline preview is not a dialog and stays off
 // the stack.
 $effect(() => {
@@ -325,731 +410,521 @@ $effect(() => {
 
 // Tab/Shift+Tab wrapping, the pull-back of focus that has left the dialog and
 // the topmost-only gate are the shared utility's (src/lib/utils/focus-trap.ts).
-// Only what belongs to this modal stays here: Escape skips the campaign, the
+// Only what belongs to this modal stays here: Escape dismisses the campaign, the
 // close button takes the first focus, and focus goes back to whatever opened
-// the announcement once it is removed (skipped or finished alike).
+// the announcement once it is removed.
 const campaignFocusTrap = focusTrap({
 	isTopmost: () => isTopmostDialog(dialogId),
 	onEscape: (event) => {
 		event.preventDefault();
-		closeAsSkip();
+		onClose?.();
 	},
 	focus: { target: () => initialFocusRef },
 	restoreFocusOnCleanup: true,
 });
 </script>
 
-<section
-	class:campaign-shell={!inline}
-	class:campaign-inline={inline}
-	role={!inline ? 'dialog' : undefined}
-	aria-modal={!inline ? 'true' : undefined}
-	aria-label={preview ? $t('campaignModal.previewLabel') : $t('campaignModal.label')}
-	{@attach inline ? undefined : campaignFocusTrap}
->
-	<div class="campaign-modal-surface">
-		<header class="campaign-modal-header">
-			<h2 class="sr-only">{campaign?.name || $t('campaignModal.untitled')}</h2>
-			{#if !inline}
-				<button
-					bind:this={initialFocusRef}
-					type="button"
-					class="campaign-icon-button"
-					aria-label={$t('common.close')}
-					title={$t('common.close')}
-					onclick={closeAsSkip}
-				>
-					×
-				</button>
-			{/if}
-		</header>
+<svelte:window onkeydown={handleKeydown} />
 
-		{#if currentSlide}
-			<nav class="campaign-progress" aria-label={$t('campaignModal.progressLabel')}>
-				{#each slides as slide, index}
+<div class:layer={!inline} class:campaign-inline={inline}>
+	<div class:layer-stage={!inline}>
+		{#if !inline}<div class="scrim"></div>{/if}
+		<section
+			class="dialog dialog--flush campaign-dialog"
+			class:preview-mobile={inline && previewVariant === 'mobile'}
+			role={!inline ? 'dialog' : undefined}
+			aria-modal={!inline ? 'true' : undefined}
+			inert={lightboxImage !== null}
+			aria-label={preview ? $t('campaignModal.previewLabel') : $t('campaignModal.label')}
+			{@attach inline ? undefined : campaignFocusTrap}
+		>
+			<header class="dialog-head">
+				<h2 class="campaign-name">{campaign?.name || $t('campaignModal.untitled')}</h2>
+				{#if !inline}
 					<button
+						bind:this={initialFocusRef}
 						type="button"
-						class="campaign-progress-segment"
-						class:campaign-progress-segment-active={index <= safeSlideIndex}
-						aria-label={$t('campaignModal.progressSlide', { current: index + 1, total: slides.length })}
-						aria-current={index === safeSlideIndex ? 'step' : undefined}
-						onclick={() => goTo(index)}
+						class="btn-icon"
+						aria-label={$t('common.close')}
+						title={$t('common.close')}
+						onclick={() => onClose?.()}
 					>
-						<span class="sr-only">{localized(slide, 'title') || $t('campaignModal.progressSlide', { current: index + 1, total: slides.length })}</span>
+						<X size={20} aria-hidden="true" />
 					</button>
-				{/each}
-			</nav>
+				{/if}
+			</header>
 
-			<div class="campaign-modal-body">
-				{#if currentDesktopImageUrl || currentMobileImageUrl}
-					<div class="campaign-image-frame" aria-busy={settledImageKey !== currentImageKey}>
-						{#key currentImageKey}
-							<picture class="campaign-picture" class:campaign-picture-loaded={settledImageKey === currentImageKey}>
-								{#if currentMobileImageUrl && !previewVariant}
-									<source media="(max-width: 640px)" srcset={currentMobileImageUrl} />
+			{#if currentSlide}
+				<p class="sr-only" aria-live="polite">
+					{$t('campaignModal.progressSlide', { current: safeSlideIndex + 1, total: slides.length })}: {localized(currentSlide, 'title')}
+				</p>
+				<div
+					class="campaign-pane"
+					bind:this={slidePane}
+					{@attach trackSwipe}
+				>
+					{#key safeSlideIndex}
+						<article in:slideFly={{ x: direction * 18, duration: MOTION_DURATION.standard, easing: MOTION_EASE.out }}>
+							{#if currentDesktopImageUrl || currentMobileImageUrl}
+								<div class="campaign-image-frame" aria-busy={settledImageKey !== currentImageKey}>
+									{#key currentImageKey}
+										{@const imageKey = currentImageKey}
+										<picture class:loaded={settledImageKey === imageKey}>
+											{#if currentMobileImageUrl && !previewVariant}
+												<source media="(max-width: 640px)" srcset={currentMobileImageUrl} />
+											{/if}
+											<img
+												bind:this={picture}
+												use:replayEarlyImageEvent
+												src={forcedImageUrl || currentDesktopImageUrl || currentMobileImageUrl}
+												alt={localized(currentSlide, 'alt')}
+												draggable="false"
+												onload={() => markImageSettled(imageKey)}
+												onerror={() => markImageSettled(imageKey, true)}
+											/>
+										</picture>
+									{/key}
+									<button
+										bind:this={enlargeButton}
+										type="button"
+										class="campaign-enlarge"
+										aria-label={$t('campaignModal.enlarge')}
+										title={$t('campaignModal.enlarge')}
+										disabled={settledImageKey !== currentImageKey || failedImageKey === currentImageKey}
+										onclick={enlargePicture}
+									>
+										<span><Maximize2 size={18} aria-hidden="true" /></span>
+									</button>
+								</div>
+							{/if}
+
+							<div class="campaign-copy">
+								<h3 class="campaign-slide-title">{localized(currentSlide, 'title')}</h3>
+								<p>{localized(currentSlide, 'body')}</p>
+								{#if localized(currentSlide, 'actionLabel')}
+									{#if isInternalAction}
+										<button
+											type="button"
+											class="btn-secondary campaign-action-link"
+											disabled={preview}
+											onclick={() => {
+												if (preview) return;
+												onInternalAction?.(currentActionDestination.slice(INTERNAL_ACTION_PREFIX.length));
+											}}
+										>{localized(currentSlide, 'actionLabel')}</button>
+									{:else}
+										<a
+											class="btn-secondary campaign-action-link"
+											href={currentActionDestination || '#'}
+											aria-disabled={preview || !currentActionDestination}
+											onclick={(event) => {
+												if (preview || !currentActionDestination) event.preventDefault();
+											}}
+										>{localized(currentSlide, 'actionLabel')}</a>
+									{/if}
 								{/if}
-								<img
-									class="campaign-image"
-									src={forcedImageUrl || currentDesktopImageUrl || currentMobileImageUrl}
-									alt={hasCurrentUploadedImage ? localized(currentSlide, 'alt') : ''}
-									onload={() => markImageSettled(currentImageKey)}
-									onerror={() => markImageSettled(currentImageKey)}
-								/>
-							</picture>
-						{/key}
-						{#if settledImageKey !== currentImageKey}
-							<div class="campaign-image-loading" aria-hidden="true"></div>
-						{/if}
-					</div>
-				{:else}
-					<div class="campaign-image-empty" aria-hidden="true">
-						{$t('campaignModal.noImage')}
-					</div>
-				{/if}
 
-				<div class="campaign-copy">
-					<div class="campaign-copy-header">
-						<h3 class="campaign-slide-title">{localized(currentSlide, 'title')}</h3>
-						<p class="text-sm leading-6 text-text-secondary whitespace-pre-line">{localized(currentSlide, 'body')}</p>
-					</div>
-					{#if localized(currentSlide, 'actionLabel')}
-						{#if isInternalAction}
-							<button
-								type="button"
-								class="campaign-action-link"
-								disabled={preview}
-								onclick={() => {
-									if (preview) return;
-									onInternalAction?.(currentActionDestination.slice(INTERNAL_ACTION_PREFIX.length));
-								}}
-							>
-								{localized(currentSlide, 'actionLabel')}
-							</button>
-						{:else}
-							<a
-								class="campaign-action-link"
-								href={currentActionDestination || '#'}
-								aria-disabled={preview || !currentActionDestination}
-								onclick={(event) => {
-									if (preview || !currentActionDestination) event.preventDefault();
-								}}
-							>
-								{localized(currentSlide, 'actionLabel')}
-							</a>
-						{/if}
-					{/if}
-
-					{#if showSetupControls && setupPreferences}
-						<div class="campaign-setup-controls" aria-label={$t('campaignModal.setup.label')}>
-							{#if hasSetupControl('ui_language')}
-								<section class="campaign-setup-group" aria-labelledby="campaign-setup-language">
-									<p id="campaign-setup-language" class="campaign-setup-label">{$t('uiLanguage')}</p>
-									<div class="campaign-segmented">
-										<button
-											type="button"
-											class:active={setupPreferences.selectedUiLanguage === 'en'}
-											onclick={() => setupPreferences?.onChangeUiLanguage('en')}
-										>
-											{$t('english')}
-										</button>
-										<button
-											type="button"
-											class:active={setupPreferences.selectedUiLanguage === 'hu'}
-											onclick={() => setupPreferences?.onChangeUiLanguage('hu')}
-										>
-											{$t('hungarian')}
-										</button>
-									</div>
-								</section>
-							{/if}
-
-							{#if hasSetupControl('theme')}
-								<section class="campaign-setup-group" aria-labelledby="campaign-setup-theme">
-									<p id="campaign-setup-theme" class="campaign-setup-label">{$t('settings_theme')}</p>
-									<div class="campaign-segmented">
-										{#each [
-											{ value: 'system' as const, label: $t('settings_system') },
-											{ value: 'light' as const, label: $t('settings_light') },
-											{ value: 'dark' as const, label: $t('settings_dark') },
-										] as theme}
-											<button
-												type="button"
-												class:active={setupPreferences.selectedTheme === theme.value}
-												onclick={() => setupPreferences?.onChangeTheme(theme.value)}
-											>
-												{theme.label}
-											</button>
-										{/each}
-									</div>
-								</section>
-							{/if}
-
-							{#if hasSetupControl('model_default')}
-								<section class="campaign-setup-group" aria-labelledby="campaign-setup-model">
-									<p id="campaign-setup-model" class="campaign-setup-label">{$t('settings_defaultModel')}</p>
-									<div class="campaign-select-wrap">
-										<select
-											class="campaign-select"
-											value={setupPreferences.selectedModel ?? ''}
-											onchange={handleModelSelect}
-											aria-labelledby="campaign-setup-model"
-											title={$t('settings.systemDefaultModelResolved', { model: systemDefaultModelDisplayName })}
-										>
-											<option value="">
-												{$t('settings.systemDefaultModel')} · {systemDefaultModelDisplayName}
-											</option>
-										{#each explicitModelOptions as model}
-											<option value={model.id}>{model.displayName}</option>
-										{/each}
-									</select>
-									<span class="campaign-select-arrow">
-										<ChevronDown size={16} strokeWidth={2.4} aria-hidden="true" />
-									</span>
-								</div>
-							</section>
-						{/if}
-
-						{#if hasSetupControl('ai_style')}
-								<section class="campaign-setup-group" aria-labelledby="campaign-setup-style">
-									<p id="campaign-setup-style" class="campaign-setup-label">{$t('composerTools.defaultStyleLabel')}</p>
-									<div class="campaign-select-wrap">
-										<select
-											class="campaign-select"
-											value={setupPreferences.selectedPersonalityId ?? ''}
-											onchange={handlePersonalitySelect}
-											aria-labelledby="campaign-setup-style"
-										>
-											<option value="">{$t('composerTools.defaultStyle')}</option>
-										{#each setupPreferences.personalityProfiles ?? [] as profile}
-											<option value={profile.id} title={getPersonalityProfileDisplayDescription(profile, $t)}>
-												{getPersonalityProfileDisplayName(profile, $t)}
-											</option>
-										{/each}
-									</select>
-									<span class="campaign-select-arrow">
-										<ChevronDown size={16} strokeWidth={2.4} aria-hidden="true" />
-									</span>
-								</div>
-							</section>
-						{/if}
-					</div>
-				{/if}
-			</div>
-		</div>
-
-			<footer class="campaign-footer">
-				<div>
-					{#if !isFinalSlide}
-						<button type="button" class="campaign-skip-button" onclick={closeAsSkip}>
-							{$t('campaignModal.skip')}
-						</button>
-					{/if}
+								{#if showSetupControls && setupPreferences}
+									{@render setupRows(setupPreferences)}
+								{/if}
+							</div>
+						</article>
+					{/key}
 				</div>
-				<span class="campaign-slide-count">
-					{$t('campaignModal.slideCount', { current: safeSlideIndex + 1, total: slides.length })}
-				</span>
-				<div class="campaign-footer-actions">
+
+				<footer class="campaign-footer">
 					<button
 						type="button"
-						class="campaign-secondary-button"
+						class="btn-ghost campaign-back"
 						disabled={safeSlideIndex === 0}
 						onclick={() => goTo(safeSlideIndex - 1)}
 					>
+						<ChevronLeft size={16} aria-hidden="true" />
 						{$t('campaignModal.back')}
 					</button>
-					{#if isFinalSlide}
-						<button type="button" class="campaign-primary-button" onclick={() => onFinish?.()}>
-							{$t('campaignModal.finish')}
-						</button>
-					{:else}
-						<button type="button" class="campaign-primary-button" onclick={() => goTo(safeSlideIndex + 1)}>
-							{$t('campaignModal.next')}
-						</button>
-					{/if}
+					<nav class="step-dots" aria-label={$t('campaignModal.progressLabel')}>
+						{#each slides as slide, index (slide.id)}
+							<button
+								type="button"
+								class="step-dot"
+								aria-label={$t('campaignModal.progressSlide', { current: index + 1, total: slides.length })}
+								aria-current={index === safeSlideIndex ? 'true' : undefined}
+								onclick={() => goTo(index)}
+							></button>
+						{/each}
+					</nav>
+					<button
+						type="button"
+						class="btn-primary campaign-next"
+						onclick={() => isFinalSlide ? onFinish?.() : goTo(safeSlideIndex + 1)}
+					>
+						{isFinalSlide ? $t('campaignModal.finish') : $t('campaignModal.next')}
+						{#if !isFinalSlide}<ChevronRight size={16} aria-hidden="true" />{/if}
+					</button>
+				</footer>
+			{:else}
+				<div class="px-lg py-xl text-sm text-text-muted">
+					{$t('campaignModal.empty')}
 				</div>
-			</footer>
-		{:else}
-			<div class="px-lg py-xl text-sm text-text-muted">
-				{$t('campaignModal.empty')}
+			{/if}
+		</section>
+	</div>
+</div>
+
+{#if Lightbox}
+	<Lightbox
+		images={lightboxImage ? [lightboxImage] : []}
+		index={lightboxImage ? 0 : null}
+		origin={picture}
+		presentation="slide"
+		onClose={() => (lightboxImage = null)}
+	/>
+{/if}
+
+{#snippet setupRows(preferences: SetupPreferences)}
+	<div class="campaign-setup" role="group" aria-label={$t('campaignModal.setup.label')}>
+		{#if hasSetupControl('ui_language')}
+			<div class="setting setting--center setting--stack">
+				<div class="setting-text">
+					<div class="setting-label" id={setupId + '-language'}>{$t('campaignModal.setup.language')}</div>
+					<div class="setting-help">{$t('campaignModal.setup.languageHelp')}</div>
+				</div>
+				<div class="setting-control">
+					<div class="seg" role="group" aria-labelledby={setupId + '-language'}>
+						{#each [{ value: 'en' as const, label: $t('english') }, { value: 'hu' as const, label: $t('hungarian') }] as language (language.value)}
+							<button
+								type="button"
+								class="seg-option"
+								aria-pressed={preferences.selectedUiLanguage === language.value}
+								onclick={() => preferences.onChangeUiLanguage(language.value)}
+							>{language.label}</button>
+						{/each}
+					</div>
+				</div>
+			</div>
+		{/if}
+
+		{#if hasSetupControl('theme')}
+			<div class="setting setting--center setting--stack">
+				<div class="setting-text">
+					<div class="setting-label" id={setupId + '-theme'}>{$t('settings_appearance')}</div>
+					<div class="setting-help">{$t('campaignModal.setup.appearanceHelp')}</div>
+				</div>
+				<div class="setting-control">
+					<div class="seg" role="group" aria-labelledby={setupId + '-theme'}>
+						{#each [
+							{ value: 'system' as const, label: $t('settings_system') },
+							{ value: 'light' as const, label: $t('settings_light') },
+							{ value: 'dark' as const, label: $t('settings_dark') },
+						] as theme (theme.value)}
+							<button
+								type="button"
+								class="seg-option"
+								aria-pressed={preferences.selectedTheme === theme.value}
+								onclick={() => preferences.onChangeTheme(theme.value)}
+							>{theme.label}</button>
+						{/each}
+					</div>
+				</div>
+			</div>
+		{/if}
+
+		{#if hasSetupControl('model_default')}
+			<label class="setting setting--center setting--stack">
+				<span class="setting-label">{$t('settings_defaultModel')}</span>
+				<span class="setting-control">
+					<span class="select">
+						<select
+							value={preferences.selectedModel ?? ''}
+							onchange={handleModelSelect}
+							title={$t('settings.systemDefaultModelResolved', { model: systemDefaultModelDisplayName })}
+						>
+							<option value="">{$t('settings.systemDefaultModel')} · {systemDefaultModelDisplayName}</option>
+							{#each explicitModelOptions as model (model.id)}
+								<option value={model.id}>{model.displayName}</option>
+							{/each}
+						</select>
+						<ChevronDown size={16} aria-hidden="true" />
+					</span>
+				</span>
+			</label>
+		{/if}
+
+		{#if hasSetupControl('ai_style')}
+			<div class="setting setting--center setting--stack">
+				<div class="setting-text">
+					<div class="setting-label" id={setupId + '-style'}>{$t('settings_conversationStyle')}</div>
+					<div class="setting-help">{$t('campaignModal.setup.styleHelp')}</div>
+				</div>
+				<div class="setting-control">
+					<button
+						bind:this={styleMenuTrigger}
+						type="button"
+						class="input campaign-style-trigger"
+						aria-haspopup="menu"
+						aria-expanded={styleMenuOpen}
+						aria-labelledby={setupId + '-style ' + setupId + '-style-value'}
+						onclick={() => (styleMenuOpen = !styleMenuOpen)}
+					>
+						<span class="btn-label" id={setupId + '-style-value'}>
+							{selectedStyle ? getPersonalityProfileDisplayName(selectedStyle, $t) : $t('composerTools.defaultStyle')}
+						</span>
+						<ChevronDown size={16} aria-hidden="true" />
+					</button>
+					<Menu
+						open={styleMenuOpen}
+						trigger={styleMenuTrigger}
+						label={$t('settings_conversationStyle')}
+						align="end"
+						onClose={() => (styleMenuOpen = false)}
+					>
+						<button
+							type="button"
+							role="menuitemradio"
+							class="menu-item"
+							aria-checked={!selectedStyle}
+							onclick={() => selectPersonality(null)}
+						><span class="menu-text">{$t('composerTools.defaultStyle')}</span></button>
+						{#each preferences.personalityProfiles ?? [] as profile (profile.id)}
+							<button
+								type="button"
+								role="menuitemradio"
+								class="menu-item"
+								aria-checked={selectedStyle?.id === profile.id}
+								onclick={() => selectPersonality(profile.id)}
+							>
+								<span class="campaign-style-option">
+									<span>{getPersonalityProfileDisplayName(profile, $t)}</span>
+									<span class="setting-help">{getPersonalityProfileDisplayDescription(profile, $t)}</span>
+								</span>
+							</button>
+						{/each}
+					</Menu>
+				</div>
 			</div>
 		{/if}
 	</div>
-</section>
+{/snippet}
 
 <style>
-	.campaign-shell {
-		position: fixed;
-		inset: 0;
-		z-index: var(--z-dialog);
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		background: rgba(0, 0, 0, 0.42);
-		backdrop-filter: blur(10px);
-		padding: var(--space-lg);
+	.campaign-dialog {
+		--dialog-w: 760px;
+		max-height: none;
 	}
 
-	.campaign-inline {
-		width: 100%;
-	}
-
-	.campaign-modal-surface {
-		position: relative;
-		display: flex;
-		max-height: min(900px, calc(100dvh - 2 * var(--space-lg)));
-		flex-direction: column;
-		gap: var(--space-md);
-		overflow: hidden;
-		width: 100%;
-		max-width: 680px;
-		border: 1px solid var(--border);
-		border-radius: 8px;
-		background: var(--surface-page);
-		padding: var(--space-md);
-		box-shadow: 0 18px 50px rgba(0, 0, 0, 0.22);
-	}
-
-	.campaign-inline .campaign-modal-surface {
+	.campaign-inline .campaign-dialog {
 		max-width: none;
-		box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+		container-type: inline-size;
 	}
 
-	.campaign-modal-header {
-		display: flex;
-		flex-shrink: 0;
-		align-items: center;
-		justify-content: flex-end;
-		min-height: 0.5rem;
-		padding: 0;
+	.preview-mobile .campaign-image-frame {
+		aspect-ratio: 9 / 16;
 	}
 
-	.campaign-icon-button {
-		display: inline-flex;
-		width: 2rem;
-		height: 2rem;
-		padding: 0;
-		cursor: pointer;
-		align-items: center;
-		justify-content: center;
-		border-radius: 6px;
-		color: var(--text-muted);
-		font-size: 1.25rem;
-		line-height: 1;
-		transition:
-			background 0.15s ease,
-			color 0.15s ease;
-	}
+	@container (max-width: 470px) {
+		.campaign-pane {
+			padding-inline: var(--space-md);
+		}
 
-	.campaign-icon-button:hover {
-		background: var(--surface-overlay);
-		color: var(--text-primary);
-	}
+		.campaign-footer {
+			grid-template-columns: minmax(0, 1fr);
+			gap: 0;
+		}
 
-	.campaign-progress {
-		display: flex;
-		flex-shrink: 0;
-		gap: 4px;
-		padding: 0;
-	}
+		.campaign-back {
+			display: none;
+		}
 
-	.campaign-progress-segment {
-		height: 4px;
-		flex: 1;
-		cursor: pointer;
-		border-radius: 999px;
-		background: var(--surface-overlay);
-		transition: background 0.15s ease;
-	}
-
-	.campaign-progress-segment:hover,
-	.campaign-progress-segment-active {
-		background: var(--accent);
-	}
-
-	.campaign-modal-body {
-		min-height: 0;
-		overflow-y: auto;
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-lg);
-		padding: 0;
-	}
-
-	.campaign-image-frame,
-	.campaign-image,
-	.campaign-image-empty {
-		display: block;
-		width: 100%;
-	}
-
-	.campaign-image-frame,
-	.campaign-image-empty {
-		position: relative;
-		flex-shrink: 0;
-		overflow: hidden;
-		width: min(100%, 520px);
-		aspect-ratio: 16 / 10;
-		margin: 0 auto;
-		border-radius: 8px;
-		background: var(--surface-overlay);
-	}
-
-	.campaign-picture {
-		display: block;
-		width: 100%;
-		height: 100%;
-		opacity: 0;
-		transition: opacity 0.16s ease;
-	}
-
-	.campaign-picture-loaded {
-		opacity: 1;
-	}
-
-	.campaign-image {
-		height: 100%;
-		background: var(--surface-overlay);
-		object-fit: contain;
-		object-position: center;
-	}
-
-	.campaign-image-loading {
-		position: absolute;
-		inset: 0;
-		background:
-			linear-gradient(
-				100deg,
-				transparent 0%,
-				color-mix(in srgb, var(--surface-page) 42%, transparent) 50%,
-				transparent 100%
-			),
-			var(--surface-overlay);
-		background-size: 180% 100%;
-		animation: campaign-image-loading 1.1s ease-in-out infinite;
-	}
-
-	.campaign-image-empty {
-		display: grid;
-		place-items: center;
-		color: var(--text-muted);
-		font-size: 0.875rem;
-	}
-
-	.campaign-copy {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-lg);
-		border: 1px solid var(--border);
-		border-radius: 8px;
-		background: color-mix(in srgb, var(--surface-overlay) 28%, transparent);
-		padding: var(--space-md);
-	}
-
-	.campaign-copy-header {
-		display: grid;
-		gap: var(--space-xs);
-	}
-
-	.campaign-slide-title {
-		color: var(--text-primary);
-		font-size: 1.125rem;
-		font-weight: 700;
-		line-height: 1.25;
-	}
-
-	.campaign-action-link {
-		align-self: flex-start;
-		display: inline-flex;
-		min-height: 2.15rem;
-		cursor: pointer;
-		align-items: center;
-		justify-content: center;
-		border: 1px solid color-mix(in srgb, var(--accent) 44%, var(--border));
-		border-radius: 6px;
-		background: color-mix(in srgb, var(--accent) 7%, transparent);
-		padding: 0.4rem 0.75rem;
-		color: var(--accent);
-		font-size: 0.875rem;
-		font-weight: 700;
-		text-decoration: none;
-		transition:
-			background 0.15s ease,
-			border-color 0.15s ease,
-			color 0.15s ease,
-			transform 0.15s ease;
-	}
-
-	.campaign-action-link:hover {
-		border-color: color-mix(in srgb, var(--accent) 62%, var(--border));
-		background: color-mix(in srgb, var(--accent) 12%, transparent);
-		transform: translateY(-1px);
-	}
-
-	.campaign-action-link[aria-disabled='true'] {
-		cursor: default;
-		opacity: 0.62;
-	}
-
-	.campaign-action-link[aria-disabled='true']:hover {
-		transform: none;
-	}
-
-	.campaign-setup-controls {
-		display: grid;
-		gap: var(--space-md);
-		padding-top: var(--space-xs);
-	}
-
-	@media (min-width: 520px) {
-		.campaign-setup-controls {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
+		.campaign-next {
+			justify-self: stretch;
 		}
 	}
 
-	.campaign-setup-group {
-		display: grid;
-		gap: var(--space-sm);
-	}
-
-	.campaign-setup-label {
-		font-size: 0.75rem;
-		font-weight: 600;
-		color: var(--text-muted);
-		text-transform: uppercase;
-	}
-
-	.campaign-segmented {
-		display: flex;
-		gap: var(--space-xs);
-		border: 1px solid var(--border);
-		border-radius: 8px;
-		background: var(--surface-overlay);
-		padding: 3px;
-	}
-
-	.campaign-segmented button {
-		flex: 1 1 auto;
-		min-height: 2.1rem;
-		cursor: pointer;
-		border-radius: 6px;
-		padding: 0.35rem 0.6rem;
+	.campaign-name {
+		margin: 0;
 		color: var(--text-secondary);
-		font-size: 0.875rem;
+		font-size: var(--text-sm);
 		font-weight: 600;
-		transition:
-			background 0.15s ease,
-			color 0.15s ease,
-			box-shadow 0.15s ease;
 	}
 
-	.campaign-segmented button:hover {
-		color: var(--text-primary);
+	.campaign-pane {
+		min-height: 0;
+		padding: 0 var(--space-lg);
+		touch-action: pan-y;
 	}
 
-	.campaign-segmented button.active {
-		background: var(--surface-page);
-		color: var(--text-primary);
-		box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
-	}
-
-	.campaign-select-wrap {
+	.campaign-image-frame {
 		position: relative;
+		overflow: hidden;
+		aspect-ratio: 16 / 10;
+		border: 1px solid var(--border-default);
+		border-radius: var(--radius-lg);
+		background: var(--surface-elevated);
 	}
 
-	.campaign-select {
-		appearance: none;
+	picture,
+	img {
+		display: block;
 		width: 100%;
-		min-height: 2.45rem;
-		cursor: pointer;
-		border: 1px solid var(--border);
-		border-radius: 8px;
-		background: var(--surface-overlay);
-		padding: 0.45rem 2.6rem 0.45rem 0.75rem;
-		color: var(--text-primary);
-		font-size: 0.875rem;
-		font-weight: 600;
-		transition:
-			border-color 0.15s ease,
-			background 0.15s ease,
-			box-shadow 0.15s ease;
+		height: 100%;
 	}
 
-	.campaign-select:hover {
-		border-color: var(--border-focus);
-		background: color-mix(in srgb, var(--surface-overlay) 82%, var(--surface-page));
+	picture {
+		opacity: 0;
+		transition: opacity var(--duration-standard) var(--ease-out);
 	}
 
-	.campaign-select:focus {
-		border-color: var(--border-focus);
-		box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent);
-		outline: none;
+	picture.loaded {
+		opacity: 1;
 	}
 
-	.campaign-select-arrow {
-		pointer-events: none;
+	img {
+		object-fit: cover;
+		object-position: top center;
+		user-select: none;
+	}
+
+	.campaign-enlarge {
 		position: absolute;
-		top: 50%;
-		right: 0.9rem;
-		color: var(--text-muted);
-		transform: translateY(-50%);
+		inset: 0;
+		display: flex;
+		align-items: end;
+		justify-content: end;
+		padding: 10px;
+		cursor: zoom-in;
+	}
+
+	.campaign-enlarge:disabled {
+		visibility: hidden;
+	}
+
+	.campaign-enlarge:focus-visible {
+		outline-offset: -3px;
+	}
+
+	.campaign-enlarge span {
+		display: grid;
+		width: 32px;
+		height: 32px;
+		place-items: center;
+		border: 1px solid var(--border-default);
+		border-radius: var(--radius-full);
+		background-color: color-mix(in srgb, var(--surface-page) 88%, transparent);
+		box-shadow: var(--shadow-sm);
+		color: var(--icon-primary);
+	}
+
+	.campaign-enlarge:is(:hover, :focus-visible) span {
+		background: var(--surface-page);
+	}
+
+	.campaign-copy {
+		padding: var(--space-md) 0;
+	}
+
+	.campaign-slide-title {
+		margin: 0 0 var(--space-sm);
+		font-size: 1.25rem;
+		font-weight: 700;
+	}
+
+	.campaign-copy p {
+		margin: 0;
+		color: var(--text-secondary);
+		font-size: var(--chat-font);
+		line-height: 1.55;
+		white-space: pre-line;
+	}
+
+	.campaign-action-link {
+		margin-top: var(--space-md);
+	}
+
+	.campaign-action-link[aria-disabled='true'] {
+		opacity: 0.62;
+	}
+
+	.campaign-setup {
+		--control-w: 232px;
+		margin-top: var(--space-md);
+	}
+
+	.campaign-style-trigger {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-sm);
+		text-align: start;
+	}
+
+	.campaign-style-option {
+		display: grid;
 	}
 
 	.campaign-footer {
 		display: grid;
-		flex-shrink: 0;
-		grid-template-columns: 1fr auto 1fr;
+		grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
 		align-items: center;
-		gap: var(--space-md);
-		border-top: 1px solid var(--border);
-		background: transparent;
-		padding: var(--space-md) 0 0;
+		gap: var(--space-sm);
+		padding: var(--space-sm) var(--space-md) 12px;
+		border-top: 1px solid var(--border-subtle);
 	}
 
-	.campaign-footer-actions {
-		display: flex;
-		justify-content: flex-end;
-		gap: var(--space-md);
+	.campaign-back {
+		justify-self: start;
 	}
 
-	.campaign-slide-count {
-		font-size: 0.75rem;
-		color: var(--text-muted);
-		white-space: nowrap;
-	}
-
-	.campaign-skip-button,
-	.campaign-secondary-button,
-	.campaign-primary-button {
-		min-height: 2.15rem;
-		cursor: pointer;
-		border-radius: 6px;
-		padding: 0.45rem 0.95rem;
-		font-size: 0.875rem;
-		font-weight: 700;
-		transition:
-			background 0.15s ease,
-			border-color 0.15s ease,
-			color 0.15s ease,
-			opacity 0.15s ease;
-	}
-
-	.campaign-skip-button {
-		color: var(--text-muted);
-	}
-
-	.campaign-skip-button:hover {
-		background: var(--surface-overlay);
-		color: var(--text-primary);
-	}
-
-	.campaign-secondary-button {
-		border: 1px solid var(--border);
-		color: var(--text-secondary);
-	}
-
-	.campaign-secondary-button:hover:not(:disabled) {
-		border-color: var(--border-focus);
-		color: var(--text-primary);
-	}
-
-	.campaign-secondary-button:disabled {
-		cursor: not-allowed;
-		opacity: 0.45;
-	}
-
-	.campaign-primary-button {
-		background: var(--accent-fill);
-		color: var(--on-accent);
-	}
-
-	.campaign-primary-button:hover {
-		background: var(--accent-fill-hover);
-	}
-
-	button:focus-visible,
-	a:focus-visible {
-		outline: 2px solid var(--accent);
-		outline-offset: 2px;
-	}
-
-	@keyframes campaign-image-loading {
-		from {
-			background-position: 140% 0;
-		}
-		to {
-			background-position: -80% 0;
-		}
+	.campaign-next {
+		justify-self: end;
 	}
 
 	@media (max-width: 640px) {
-		.campaign-shell {
-			align-items: center;
-			padding: max(var(--space-sm), env(safe-area-inset-top)) var(--space-sm)
-				max(var(--space-sm), env(safe-area-inset-bottom));
+		.layer:has(.campaign-dialog) {
+			overflow: hidden;
 		}
 
-		.campaign-modal-surface {
-			width: calc(100% - var(--space-xl));
-			max-height: min(94dvh, calc(100dvh - max(var(--space-md), env(safe-area-inset-top)) - max(var(--space-md), env(safe-area-inset-bottom))));
-			max-width: 430px;
-			border-radius: 8px;
-			gap: var(--space-sm);
-			padding: var(--space-sm);
-		}
-
-		.campaign-modal-header {
+		.layer-stage:has(.campaign-dialog) {
+			height: 100%;
+			min-height: 0;
+			align-items: end;
 			padding: 0;
 		}
 
-		.campaign-progress {
-			padding: 0;
+		.layer .campaign-dialog {
+			height: calc(100dvh - max(30px, env(safe-area-inset-top)));
+			max-width: none;
+			padding-bottom: env(safe-area-inset-bottom);
+			border-radius: var(--radius-dialog) var(--radius-dialog) 0 0;
 		}
 
-		.campaign-modal-body {
-			gap: var(--space-md);
-			padding: 0;
+		.campaign-pane {
+			flex: 1;
+			overflow: hidden auto;
+			overscroll-behavior: contain;
+			padding: 0 var(--space-md);
 		}
 
-		.campaign-copy {
-			gap: var(--space-md);
-			padding: var(--space-sm);
+		.campaign-image-frame {
+			aspect-ratio: auto;
+			height: min(300px, 42dvh);
 		}
 
-		.campaign-image-frame,
-		.campaign-image-empty {
-			aspect-ratio: 9 / 16;
-			width: min(58vw, 190px);
-		}
-
-		.campaign-slide-title {
-			font-size: 1rem;
+		.campaign-setup {
+			--control-w: 100%;
 		}
 
 		.campaign-footer {
-			grid-template-columns: 1fr auto;
-			align-items: stretch;
-			gap: var(--space-md);
-			padding: var(--space-sm) 0 0;
-			padding-bottom: 0;
+			grid-template-columns: minmax(0, 1fr);
+			gap: 0;
+			padding: 4px var(--space-md) var(--space-md);
 		}
 
-		.campaign-segmented button {
-			min-height: 2.1rem;
-			padding: 0.35rem 0.55rem;
-			font-size: 0.875rem;
-		}
-
-		.campaign-slide-count {
+		.campaign-back {
 			display: none;
 		}
 
-		.campaign-footer-actions {
-			justify-content: flex-end;
-		}
-
-		.campaign-footer-actions button,
-		.campaign-skip-button {
-			flex: 1;
+		.campaign-next {
+			justify-self: stretch;
 		}
 	}
 </style>

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import {
 	type APIRequestContext,
 	expect,
@@ -87,7 +88,7 @@ function welcomeSlides(label: string) {
 			sortOrder: 1,
 			title: localized(setup),
 			body: localized("Pick the defaults."),
-			setupControls: ["ui_language", "theme", "model_default", "ai_style"],
+			setupControls: ["ui_language", "theme", "ai_style"],
 		},
 		{
 			layoutType: "standard",
@@ -213,8 +214,10 @@ test.describe("Who is shown which announcement, and when", () => {
 		await expect(dialog).toHaveCount(0);
 	}
 
-	async function skipCard(page: Page) {
-		await card(page).getByRole("button", { name: "Skip", exact: true }).click();
+	async function dismissCard(page: Page) {
+		await card(page)
+			.getByRole("button", { name: "Close", exact: true })
+			.click();
 		await expect(card(page)).toHaveCount(0);
 	}
 
@@ -264,7 +267,7 @@ test.describe("Who is shown which announcement, and when", () => {
 				cardHeading(page, WELCOME_TITLES("Welcome")[0]),
 			).toBeVisible();
 			if (leave === "finishes") await finishCard(page, 3);
-			else await skipCard(page);
+			else await dismissCard(page);
 
 			// The next arrival, not the same load: one card at a time, no queue.
 			const offered = await arrive(page);
@@ -303,6 +306,161 @@ test.describe("Who is shown which announcement, and when", () => {
 		await expectNoCard(page);
 	});
 
+	for (const phone of [false, true]) {
+		test(`welcome setup and the release picture viewer on ${phone ? "a phone" : "desktop"}`, async ({
+			page,
+			baseURL,
+		}) => {
+			const label = "Picture controls";
+			if (!baseURL) throw new Error("Campaign uploads need the app origin");
+			const headers = { origin: new URL(baseURL).origin };
+			const touch = phone ? await page.context().newCDPSession(page) : null;
+			if (touch) {
+				await page.setViewportSize({ width: 390, height: 844 });
+				await touch.send("Emulation.setTouchEmulationEnabled", {
+					enabled: true,
+				});
+			}
+			async function swipe(x: number, y: number, dx: number, dy: number) {
+				if (!touch) throw new Error("Touch emulation must be enabled");
+				await touch.send("Input.dispatchTouchEvent", {
+					type: "touchStart",
+					touchPoints: [{ x, y }],
+				});
+				for (const progress of [0.25, 0.5, 0.75, 1]) {
+					await touch.send("Input.dispatchTouchEvent", {
+						type: "touchMove",
+						touchPoints: [{ x: x + dx * progress, y: y + dy * progress }],
+					});
+				}
+				await touch.send("Input.dispatchTouchEvent", {
+					type: "touchEnd",
+					touchPoints: [],
+				});
+			}
+
+			const mediaDir = "docs/design/ui-refresh-2026-12/mockups/slides/img";
+			const upload = (buffer: Buffer) => ({
+				name: "slide.png",
+				mimeType: "image/png",
+				buffer,
+			});
+			const desktop = upload(
+				await readFile(`${mediaDir}/01-read-aloud-desktop.png`),
+			);
+			const mobile = upload(
+				await readFile(`${mediaDir}/01-read-aloud-mobile.png`),
+			);
+			const source = await api.post("/api/admin/campaigns/assets/upload", {
+				headers,
+				multipart: { image: desktop },
+			});
+			expect(source.status(), await source.text()).toBe(201);
+			const {
+				asset: { id: sourceId },
+			} = (await source.json()) as { asset: { id: string } };
+			const cropIds = await Promise.all(
+				[
+					{ variant: "desktop", image: desktop, width: 352, height: 220 },
+					{ variant: "mobile", image: mobile, width: 198, height: 352 },
+				].map(async ({ variant, image, width, height }) => {
+					const response = await api.post(
+						`/api/admin/campaigns/assets/${sourceId}/crop`,
+						{
+							headers,
+							multipart: {
+								variant,
+								image,
+								crop: JSON.stringify({ x: 0, y: 0, width, height, zoom: 1 }),
+							},
+						},
+					);
+					expect(response.status(), await response.text()).toBe(201);
+					const { asset } = (await response.json()) as {
+						asset: { id: string };
+					};
+					return asset.id;
+				}),
+			);
+			await publishWelcome(label);
+			await publish(
+				{
+					type: "release_update",
+					name: `${label} release`,
+					releaseVersion: "0.0.1",
+				},
+				[
+					{
+						...releaseSlides(label)[0],
+						altText: localized("Read aloud settings"),
+						desktopCropAssetId: cropIds[0],
+						mobileCropAssetId: cropIds[1],
+					},
+				],
+			);
+			const reader = await createReader(true);
+			await page.emulateMedia({ colorScheme: "light" });
+			await login(page, reader.email, reader.password);
+
+			const welcome = card(page);
+			const first = welcome.getByRole("button", { name: "Slide 1 of 3" });
+			await expect(first).toHaveAttribute("aria-current", "true");
+			await expect(
+				welcome.getByRole("group", { name: "Language", exact: true }),
+			).toBeVisible();
+			await expect(
+				welcome.getByRole("group", { name: "Appearance", exact: true }),
+			).toBeVisible();
+			await expect(
+				welcome.getByRole("button", { name: /^Conversation style/ }),
+			).toBeVisible();
+			await expect(welcome.getByRole("combobox")).toHaveCount(0);
+			await expect(
+				welcome.getByRole("button", { name: "Enlarge picture" }),
+			).toHaveCount(0);
+			if (phone) {
+				await expect(
+					welcome.getByRole("button", { name: "Back" }),
+				).toBeHidden();
+				await swipe(300, 385, -165, 0);
+			} else {
+				await page.keyboard.press("ArrowRight");
+			}
+			await expect(
+				welcome.getByRole("button", { name: "Slide 2 of 3" }),
+			).toHaveAttribute("aria-current", "true");
+			if (phone) await swipe(85, 390, 165, 0);
+			else await page.keyboard.press("ArrowLeft");
+			await expect(first).toHaveAttribute("aria-current", "true");
+
+			await dismissCard(page);
+			await arrive(page);
+			const enlarge = card(page).getByRole("button", {
+				name: "Enlarge picture",
+			});
+			await enlarge.click();
+			const viewer = page.getByTestId("image-lightbox");
+			await expect(
+				viewer.getByRole("img", { name: "Read aloud settings" }),
+			).toBeVisible();
+			await expect(viewer.getByText(RELEASE_TITLE(label))).toBeVisible();
+			await expect(viewer).toHaveCSS("opacity", "1");
+			const level = viewer.getByTestId("image-lightbox-zoom-level");
+			const fitLevel = await level.textContent();
+			await expect(level).toHaveCSS("white-space", "nowrap");
+			await viewer.getByRole("button", { name: "Zoom in" }).click();
+			await expect(level).not.toHaveText(fitLevel ?? "");
+			await level.click();
+			await expect(level).toHaveText("100%");
+			await viewer.getByRole("button", { name: /Fit to screen/ }).click();
+			if (phone) await swipe(195, 335, 0, 155);
+			else await page.keyboard.press("Escape");
+			await expect(viewer).toBeHidden();
+			await expect(enlarge).toBeFocused();
+			await expect(card(page)).toBeVisible();
+		});
+	}
+
 	test("the version badge opens the release, even when the welcome was published after it", async ({
 		page,
 	}) => {
@@ -314,7 +472,7 @@ test.describe("Who is shown which announcement, and when", () => {
 		await login(page, reader.email, reader.password);
 
 		await expect(cardHeading(page, WELCOME_TITLES("Welcome")[0])).toBeVisible();
-		await skipCard(page);
+		await dismissCard(page);
 		await arrive(page);
 		await expect(cardHeading(page, RELEASE_TITLE("Release"))).toBeVisible();
 		await finishCard(page, 1);

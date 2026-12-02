@@ -29,7 +29,15 @@
 //
 // Hosts load it lazily (`image-lightbox-loader.ts`): it is never part of the
 // chat page's first paint.
-import { ChevronLeft, ChevronRight, X, ZoomIn, ZoomOut } from "@lucide/svelte";
+import {
+	ChevronLeft,
+	ChevronRight,
+	Minus,
+	Plus,
+	X,
+	ZoomIn,
+	ZoomOut,
+} from "@lucide/svelte";
 import { untrack } from "svelte";
 import { fade, scale } from "svelte/transition";
 import { portal } from "$lib/actions/portal";
@@ -41,8 +49,11 @@ import {
 } from "$lib/components/ui/DialogShell.svelte";
 import { t } from "$lib/i18n";
 import { focusTrap } from "$lib/utils/focus-trap";
-import { MOTION_DURATION, MOTION_EASE } from "$lib/utils/motion";
-import { reducedMotionAware } from "$lib/utils/motion";
+import {
+	MOTION_DURATION,
+	MOTION_EASE,
+	reducedMotionAware,
+} from "$lib/utils/motion";
 import {
 	createLightboxZoom,
 	type ZoomFrame,
@@ -53,11 +64,39 @@ import {
 // prefers-reduced-motion: the CSS reset in app.css cannot reach these
 // JS-driven transitions (see motion.ts), so wrap them explicitly.
 const backdropFade = reducedMotionAware(fade);
-const figureScale = reducedMotionAware(scale);
+const figureScale = reducedMotionAware(
+	(
+		node: Element,
+		{
+			origin,
+			duration,
+			easing,
+		}: {
+			origin: HTMLElement | null;
+			duration: number;
+			easing: (t: number) => number;
+		},
+	) => {
+		const from = origin?.getBoundingClientRect();
+		const to = node.querySelector("img")?.getBoundingClientRect();
+		if (!from?.width || !from.height || !to?.width || !to.height) {
+			return scale(node, { duration, easing, start: 0.96 });
+		}
+		const x = from.left + from.width / 2 - to.left - to.width / 2;
+		const y = from.top + from.height / 2 - to.top - to.height / 2;
+		return {
+			duration,
+			easing,
+			css: (t: number, u: number) =>
+				`transform: translate(${x * u}px, ${y * u}px) scale(${t + (u * from.width) / to.width}, ${t + (u * from.height) / to.height});`,
+		};
+	},
+);
 
 export type LightboxImage = {
 	src: string;
 	alt: string;
+	caption?: string;
 	/** The picture's own size, when known: its box is reserved before it loads. */
 	width?: number;
 	height?: number;
@@ -70,15 +109,21 @@ let {
 	index,
 	onClose,
 	onNavigate,
+	origin = null,
+	presentation = "gallery",
 }: {
 	images: LightboxImage[];
 	index: number | null;
 	onClose: () => void;
-	onNavigate: (nextIndex: number) => void;
+	onNavigate?: (nextIndex: number) => void;
+	origin?: HTMLElement | null;
+	presentation?: "gallery" | "slide";
 } = $props();
 
 let isOpen = $derived(index !== null && index >= 0 && index < images.length);
 let current = $derived(isOpen && index !== null ? images[index] : null);
+let caption = $derived((current?.caption ?? current?.alt)?.trim());
+let isSlide = $derived(presentation === "slide");
 let counterLabel = $derived(
 	isOpen && index !== null
 		? $t("imageLightbox.counter", {
@@ -114,9 +159,24 @@ let zoomed = $derived((zoomState?.view.scale ?? 1) > 1);
 let percent = $derived(
 	zoomState ? zoomPercent(zoomState.view, zoomState.frame) : 100,
 );
-const zoom = createLightboxZoom((view, frame) => {
-	zoomState = { view, frame };
-});
+const zoom = createLightboxZoom(
+	(view, frame) => {
+		zoomState = { view, frame };
+	},
+	{
+		get maxActualScale() {
+			return isSlide ? 4 : undefined;
+		},
+		get wheelRequiresModifier() {
+			return isSlide;
+		},
+		get onSwipeDownAtFit() {
+			return isSlide && window.matchMedia("(max-width: 640px)").matches
+				? onClose
+				: undefined;
+		},
+	},
+);
 
 // Another picture (paging, or the host swapping it) starts at fit.
 $effect(() => {
@@ -127,7 +187,7 @@ $effect(() => {
 function step(delta: number) {
 	if (index === null || images.length === 0) return;
 	const next = (index + delta + images.length) % images.length;
-	onNavigate(next);
+	onNavigate?.(next);
 }
 
 function handleBackdropClick(event: MouseEvent) {
@@ -154,6 +214,12 @@ const PAGING_KEYS: Record<string, () => void> = {
 	ArrowRight: () => step(1),
 	ArrowLeft: () => step(-1),
 };
+const PAN_KEYS: Record<string, () => void> = {
+	ArrowRight: () => zoom.pan(-48, 0),
+	ArrowLeft: () => zoom.pan(48, 0),
+	ArrowUp: () => zoom.pan(0, 48),
+	ArrowDown: () => zoom.pan(0, -48),
+};
 const ZOOM_KEYS: Record<string, () => void> = {
 	"+": () => zoom.zoomIn(),
 	"=": () => zoom.zoomIn(),
@@ -165,8 +231,12 @@ const ZOOM_KEYS: Record<string, () => void> = {
 function handleKeydown(event: KeyboardEvent) {
 	if (!isOpen || !isTopmostDialog(dialogId)) return;
 	const withModifier = event.ctrlKey || event.metaKey || event.altKey;
-	const action =
-		PAGING_KEYS[event.key] ?? (withModifier ? undefined : ZOOM_KEYS[event.key]);
+	const action = isSlide
+		? withModifier
+			? undefined
+			: (PAN_KEYS[event.key] ?? ZOOM_KEYS[event.key])
+		: (PAGING_KEYS[event.key] ??
+			(withModifier ? undefined : ZOOM_KEYS[event.key]));
 	if (!action) return;
 	event.preventDefault();
 	action();
@@ -220,6 +290,8 @@ $effect(() => {
 		bind:this={dialogRef}
 		{@attach lightboxFocusTrap}
 		class="image-lightbox"
+		class:slide-viewer={isSlide}
+		class:dark={isSlide}
 		data-testid="image-lightbox"
 		role="dialog"
 		aria-modal="true"
@@ -240,8 +312,8 @@ $effect(() => {
 				class="image-lightbox-figure"
 				class:is-loaded={loaded}
 				data-lightbox-figure
-				in:figureScale|global={{ duration: MOTION_DURATION.emphasis, easing: MOTION_EASE.emphasis, start: 0.96 }}
-				out:figureScale|global={{ duration: MOTION_DURATION.standard, easing: MOTION_EASE.in, start: 0.96 }}
+				in:figureScale|global={{ duration: MOTION_DURATION.emphasis, easing: MOTION_EASE.emphasis, origin }}
+				out:figureScale|global={{ duration: MOTION_DURATION.standard, easing: MOTION_EASE.in, origin }}
 			>
 				<img
 					class="image-lightbox-image"
@@ -272,53 +344,101 @@ $effect(() => {
 			{/if}
 		</div>
 
-		{#if current.alt.trim()}
-			<p class="image-lightbox-caption">{current.alt}</p>
+		{#if caption}
+			{#if isSlide}
+				<div class="toolbar toolbar--pill toolbar--overlay slide-caption" data-kit>
+					<p>{caption}</p>
+				</div>
+			{:else}
+				<p class="image-lightbox-caption">{caption}</p>
+			{/if}
 		{/if}
 
-		<button
-			type="button"
-			class="image-lightbox-close"
-			aria-label={$t('imageLightbox.close')}
-			onclick={onClose}
-		>
-			<X size={20} strokeWidth={2.1} aria-hidden="true" />
-		</button>
+		{#if isSlide}
+			<div class="toolbar toolbar--pill toolbar--overlay toolbar--top slide-zoom" data-kit data-testid="image-lightbox-zoom">
+				<button
+					type="button"
+					class="btn-icon-bare"
+					aria-label={$t('imageLightbox.zoomOut')}
+					title={$t('imageLightbox.zoomOut')}
+					data-testid="image-lightbox-zoom-out"
+					onclick={zoom.zoomOut}
+				><Minus size={18} aria-hidden="true" /></button>
+				<button
+					type="button"
+					class="btn-ghost"
+					aria-label={$t('imageLightbox.actualSize', { percent })}
+					title={$t('imageLightbox.actualSize', { percent })}
+					data-testid="image-lightbox-zoom-level"
+					onclick={zoom.actualSize}
+				>{percent}%</button>
+				<button
+					type="button"
+					class="btn-icon-bare"
+					aria-label={$t('imageLightbox.zoomIn')}
+					title={$t('imageLightbox.zoomIn')}
+					data-testid="image-lightbox-zoom-in"
+					onclick={zoom.zoomIn}
+				><Plus size={18} aria-hidden="true" /></button>
+				<span class="toolbar-sep" aria-hidden="true"></span>
+				<button
+					type="button"
+					class="btn-ghost"
+					aria-label={$t('imageLightbox.fit', { percent })}
+					onclick={zoom.fit}
+				>{$t('imageLightbox.fitShort')}</button>
+				<button
+					type="button"
+					class="btn-icon-bare"
+					aria-label={$t('imageLightbox.close')}
+					onclick={onClose}
+				><X size={18} aria-hidden="true" /></button>
+			</div>
+		{:else}
+			<button
+				type="button"
+				class="image-lightbox-close"
+				aria-label={$t('imageLightbox.close')}
+				onclick={onClose}
+			>
+				<X size={20} strokeWidth={2.1} aria-hidden="true" />
+			</button>
 
-		<div class="image-lightbox-zoom" data-testid="image-lightbox-zoom">
-			<button
-				type="button"
-				class="image-lightbox-zoom-button"
-				aria-label={$t('imageLightbox.zoomOut')}
-				title={$t('imageLightbox.zoomOut')}
-				data-testid="image-lightbox-zoom-out"
-				onclick={() => zoom.zoomOut()}
-			>
-				<ZoomOut size={18} strokeWidth={2} aria-hidden="true" />
-			</button>
-			<button
-				type="button"
-				class="image-lightbox-zoom-button image-lightbox-zoom-level"
-				aria-label={$t('imageLightbox.fit', { percent })}
-				title={$t('imageLightbox.fit', { percent })}
-				data-testid="image-lightbox-zoom-level"
-				onclick={() => zoom.fit()}
-			>
-				{percent}%
-			</button>
-			<button
-				type="button"
-				class="image-lightbox-zoom-button"
-				aria-label={$t('imageLightbox.zoomIn')}
-				title={$t('imageLightbox.zoomIn')}
-				data-testid="image-lightbox-zoom-in"
-				onclick={() => zoom.zoomIn()}
-			>
-				<ZoomIn size={18} strokeWidth={2} aria-hidden="true" />
-			</button>
-		</div>
+			<div class="image-lightbox-zoom" data-testid="image-lightbox-zoom">
+				<button
+					type="button"
+					class="image-lightbox-zoom-button"
+					aria-label={$t('imageLightbox.zoomOut')}
+					title={$t('imageLightbox.zoomOut')}
+					data-testid="image-lightbox-zoom-out"
+					onclick={() => zoom.zoomOut()}
+				>
+					<ZoomOut size={18} strokeWidth={2} aria-hidden="true" />
+				</button>
+				<button
+					type="button"
+					class="image-lightbox-zoom-button image-lightbox-zoom-level"
+					aria-label={$t('imageLightbox.fit', { percent })}
+					title={$t('imageLightbox.fit', { percent })}
+					data-testid="image-lightbox-zoom-level"
+					onclick={() => zoom.fit()}
+				>
+					{percent}%
+				</button>
+				<button
+					type="button"
+					class="image-lightbox-zoom-button"
+					aria-label={$t('imageLightbox.zoomIn')}
+					title={$t('imageLightbox.zoomIn')}
+					data-testid="image-lightbox-zoom-in"
+					onclick={() => zoom.zoomIn()}
+				>
+					<ZoomIn size={18} strokeWidth={2} aria-hidden="true" />
+				</button>
+			</div>
+		{/if}
 
-		{#if images.length > 1}
+		{#if !isSlide && images.length > 1}
 			<button
 				type="button"
 				class="image-lightbox-nav image-lightbox-prev"
@@ -621,6 +741,54 @@ $effect(() => {
 		.image-lightbox-zoom-button {
 			min-width: 2.75rem;
 			height: 2.75rem;
+		}
+	}
+
+	.slide-viewer {
+		z-index: calc(var(--z-dialog) + 1);
+		background-color: color-mix(in srgb, var(--surface-page) 94%, transparent);
+		backdrop-filter: none;
+	}
+
+	.slide-zoom {
+		width: max-content;
+	}
+
+	.slide-zoom :global(.btn-ghost) {
+		flex: none;
+		padding-inline: var(--space-sm);
+		white-space: nowrap;
+	}
+
+	.slide-zoom button {
+		min-width: 44px;
+		min-height: 44px;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.slide-caption p {
+		margin: 0;
+		padding: 0 var(--space-sm);
+		overflow: hidden;
+		color: var(--text-secondary);
+		font-size: var(--text-sm);
+		line-height: 26px;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	@media (max-width: 640px) {
+		.slide-viewer .image-lightbox-stage {
+			--viewer-max-height: calc(100dvh - 11rem - env(safe-area-inset-bottom));
+		}
+
+		.slide-viewer .slide-zoom {
+			top: auto;
+			bottom: max(12px, env(safe-area-inset-bottom));
+		}
+
+		.slide-viewer .slide-caption {
+			bottom: calc(max(12px, env(safe-area-inset-bottom)) + 54px + var(--space-sm));
 		}
 	}
 </style>

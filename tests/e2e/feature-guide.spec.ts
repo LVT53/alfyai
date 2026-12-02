@@ -477,7 +477,7 @@ test.describe("the Feature Guide: the ways in", () => {
 		await expect(
 			page.getByTestId("guide-section").getByRole("heading", { level: 2 }),
 		).toHaveText(SECTION_NAMES);
-		await expect(page.getByTestId("guide-row")).toHaveCount(36);
+		await expect(page.getByTestId("guide-row")).toHaveCount(37);
 	});
 
 	test("the collapsed rail and the phone drawer open it too", async ({

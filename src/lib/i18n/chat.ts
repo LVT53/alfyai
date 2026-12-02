@@ -1206,7 +1206,9 @@ const chatDict = {
 		"imageLightbox.zoomIn": "Zoom in",
 		"imageLightbox.loadFailed": "This picture couldn't be loaded.",
 		"imageLightbox.zoomOut": "Zoom out",
+		"imageLightbox.actualSize": "Actual size, {percent}%",
 		"imageLightbox.fit": "Fit to screen, now {percent}%",
+		"imageLightbox.fitShort": "Fit",
 		"personalityProfile.concise.description":
 			"Terse, answer-first, minimal exposition. Engineer-to-engineer.",
 		"personalityProfile.concise.name": "Concise",
@@ -2452,7 +2454,9 @@ const chatDict = {
 		"imageLightbox.zoomIn": "Nagyítás",
 		"imageLightbox.loadFailed": "Ezt a képet nem sikerült betölteni.",
 		"imageLightbox.zoomOut": "Kicsinyítés",
+		"imageLightbox.actualSize": "Eredeti méret, {percent}%",
 		"imageLightbox.fit": "Képernyőhöz igazítás, most {percent}%",
+		"imageLightbox.fitShort": "Igazítás",
 		"personalityProfile.concise.description":
 			"Rövid, válasz-először szemléletű, minimális magyarázattal. Mérnöktől mérnöknek.",
 		"personalityProfile.concise.name": "Tömör",
