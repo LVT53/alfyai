@@ -28,7 +28,7 @@ import type {
 	ImageMark,
 	ImageMarksRequest,
 } from "$lib/shared/artifacts/image-body";
-import { Paperclip, Pencil, VenetianMask } from "@lucide/svelte";
+import { VenetianMask } from "@lucide/svelte";
 import { fade, fly } from "svelte/transition";
 import { reducedMotionAware } from "$lib/utils/motion";
 import { INCOGNITO_GREETINGS } from "$lib/i18n/chat";
@@ -112,7 +112,7 @@ import type {
 	AtlasProfile,
 } from "$lib/server/services/atlas/public-types";
 import type { ConversationDetail } from "$lib/server/services/conversation-detail/types";
-import { onDestroy, onMount, tick, untrack } from "svelte";
+import { onDestroy, onMount, tick, untrack, type Snippet } from "svelte";
 import type { ConversationDraft } from "$lib/server/services/conversations";
 import type {
 	ArtifactSummary,
@@ -130,17 +130,6 @@ export type HomeMode =
 	| {
 			kind: "project";
 			project: { id: string; name: string };
-			/**
-			 * How many items the project's bundle holds: the library documents it
-			 * knows and the Documents, Apps and Canvases its chats made.
-			 * `undefined` means the count has not been read yet — the project page
-			 * loads it in the browser — and reads as zero: an unread count must
-			 * never hide the Files chip, which is the only door to the project's
-			 * files.
-			 */
-			fileCount?: number;
-			/** Whether any of them was made by a chat: the count then says "items". */
-			hasMadeItems?: boolean;
 			chatCount: number;
 			lastActivityAt: number | null;
 	  };
@@ -157,15 +146,8 @@ interface Props {
 	 * the chat page — the flag itself belongs to the surface that sends.
 	 */
 	sendStarted?: boolean;
-	/**
-	 * The project half of the quiet line under the composer: the chip reads
-	 * "Instructions" once the project has some, "Add instructions" until then.
-	 * It comes from the project's own read (where a whitespace-only save is a
-	 * clear), never from what the page last sent. The files chip sits beside it,
-	 * and reads the same way from the same kind of source. Meaningless outside
-	 * `project` mode, where nothing renders either half.
-	 */
-	projectHasInstructions?: boolean;
+	projectControls?: Snippet;
+	projectTitle?: Snippet;
 	/**
 	 * Land the caret in the composer on mount — set when the page was opened by
 	 * the sidebar's "New chat" item, whose whole point is "start typing here".
@@ -173,8 +155,6 @@ interface Props {
 	 * keyboard over a page the user may have opened to read.
 	 */
 	focusComposer?: boolean;
-	onOpenInstructions?: () => void;
-	onOpenFiles?: () => void;
 	/**
 	 * The home board's summary, loaded by the route (`GET /api/home/summary`)
 	 * and passed down one field at a time. None of it exists on the project
@@ -217,10 +197,9 @@ let {
 	composerCommandRegistryEnabled = false,
 	atlasAvailability = null,
 	initialPersonalityId = null,
-	projectHasInstructions = false,
+	projectControls,
+	projectTitle,
 	focusComposer = false,
-	onOpenInstructions,
-	onOpenFiles,
 }: Props = $props();
 
 const isProjectMode = $derived(mode.kind === "project");
@@ -246,16 +225,6 @@ const projectStats = $derived.by(() => {
 		count: mode.chatCount,
 		relative,
 	});
-});
-
-// The list's own head: "3 chats in this project" rather than the landing
-// page's "All conversations", because this list is already everything.
-const projectListHeading = $derived.by(() => {
-	if (mode.kind !== "project") return null;
-	return $t(
-		mode.chatCount === 1 ? "projects.listHeadingOne" : "projects.listHeading",
-		{ count: mode.chatCount },
-	);
 });
 
 // The board is a server snapshot: the landing reads its summary on arrival
@@ -292,41 +261,6 @@ const composerPlaceholder = $derived(
 	isProjectMode
 		? $t("projects.startChatPlaceholder", { name: projectName })
 		: null,
-);
-
-const quietLineInstructionsLabel = $derived(
-	projectHasInstructions
-		? $t("projects.instructionsLabel")
-		: $t("projects.addInstructions"),
-);
-
-// The files half of the quiet line. Counted, so it has its own singular — and
-// counted from the project's own read, exactly like the instructions chip, so
-// the two halves of the line cannot disagree about what the project carries.
-const quietLineFilesCount = $derived(
-	mode.kind === "project" ? (mode.fileCount ?? 0) : 0,
-);
-const quietLineHasMadeItems = $derived(
-	mode.kind === "project" && mode.hasMadeItems === true,
-);
-const quietLineFilesLabel = $derived(
-	quietLineFilesCount > 0
-		? $t(
-				quietLineHasMadeItems
-					? "artifacts.bundle.items"
-					: quietLineFilesCount === 1
-						? "projects.filesLabelOne"
-						: "projects.filesLabel",
-				{ count: quietLineFilesCount },
-			)
-		: $t("projects.addFiles"),
-);
-
-// The middot only separates two halves that both have something to say. Two
-// calls to action with a separator between them read as one sentence, and a
-// chip alone with a trailing middot reads as a list that lost its second item.
-const showQuietLineSeparator = $derived(
-	projectHasInstructions && quietLineFilesCount > 0,
 );
 
 // prefers-reduced-motion: the CSS reset in app.css cannot reach this
@@ -1352,46 +1286,40 @@ function handleDraftChange(payload: MessageInputDraftPayload) {
 		<div
 			bind:this={homeComposerLayer}
 			class="composer-layer"
+			class:project-composer-layer={isProjectMode && !sendStarted}
 			class:composer-layer-animate={isFromChat && animateIn}
 			class:composer-layer-no-animate={!isFromChat}
 			class:composer-layer-handoff={sendStarted}
 		>
 			<div class="home-column mx-auto flex w-full max-w-[780px] flex-col px-1">
 				{#if !sendStarted}
-					<!-- The greeting carries the record on its own line: on the landing
-					     page the twelve weekly bars and the week's count, on a project's
-					     page the count of its chats and when the newest one moved,
-					     right-aligned and sitting on the greeting's baseline. Armed
-					     incognito replaces both with a single italic line — nothing here
-					     is counted, so the record goes with the rest of the board. -->
-					<div class="home-band" use:spotlightTarget={"home.home"} in:greetingFade={{ duration: isFromChat ? 400 : 0, delay: isFromChat ? 100 : 0 }}>
-						{#if isProjectMode}
-							<!-- The project's name is the page's anchor, armed or not: the
-							     tint and the italic face are what say "this chat is not
-							     remembered", and swapping the name for a greeting would
-							     take away the one thing telling the user where they are. -->
-							<h1
-								class="home-greeting"
-								class:home-greeting--incognito={$landingIncognitoArmed}
-								data-testid="project-greeting"
-							>{projectName}</h1>
-							{#if !$landingIncognitoArmed}
-								<span class="project-stats" data-testid="project-stats">{projectStats}</span>
+					{#if isProjectMode}
+						<header class="project-header">
+							{#if projectTitle}
+								{@render projectTitle()}
+							{:else}
+								<h1 data-testid="project-greeting" class:home-greeting--incognito={$landingIncognitoArmed}>{projectName}</h1>
 							{/if}
-						{:else if $landingIncognitoArmed}
-							<h1 class="home-greeting home-greeting--incognito" data-testid="home-greeting">
-								{incognitoGreeting}
-							</h1>
-						{:else}
-							<h1 class="home-greeting" data-testid="home-greeting">
-								<span class="home-greeting-full">{activeGreeting}</span>
-								<span class="home-greeting-plain">{greetingPlain}</span>
-							</h1>
-							<HomeWeeklyBars weeks={weekly} total={weeklyTotal} />
-						{/if}
-					</div>
-
-
+							{#if !$landingIncognitoArmed}
+								<p class="project-stats" data-testid="project-stats">{projectStats}</p>
+							{/if}
+							{@render projectControls?.()}
+						</header>
+					{:else}
+						<div class="home-band" use:spotlightTarget={"home.home"} in:greetingFade={{ duration: isFromChat ? 400 : 0, delay: isFromChat ? 100 : 0 }}>
+							{#if $landingIncognitoArmed}
+								<h1 class="home-greeting home-greeting--incognito" data-testid="home-greeting">
+									{incognitoGreeting}
+								</h1>
+							{:else}
+								<h1 class="home-greeting" data-testid="home-greeting">
+									<span class="home-greeting-full">{activeGreeting}</span>
+									<span class="home-greeting-plain">{greetingPlain}</span>
+								</h1>
+								<HomeWeeklyBars weeks={weekly} total={weeklyTotal} />
+							{/if}
+						</div>
+					{/if}
 				{/if}
 
 				{#if creating && pendingMessagePreview}
@@ -1456,41 +1384,6 @@ function handleDraftChange(payload: MessageInputDraftPayload) {
 					autofocus={focusComposer}
 				/>
 
-				{#if isProjectMode && !sendStarted}
-					<!-- The quiet line under the composer: what this project carries
-					     into every chat in it — its instructions and its files, each
-					     chip opening the modal for what it names. It stays while
-					     incognito is armed, because an incognito chat in a project
-					     still follows both. -->
-					<div class="project-quiet-line" data-testid="project-quiet-line">
-						<button
-							type="button"
-							class="project-quiet-chip"
-							data-testid="project-instructions-button"
-							onclick={() => onOpenInstructions?.()}
-						>
-							<Pencil size={13} strokeWidth={1.9} aria-hidden="true" />
-							{quietLineInstructionsLabel}
-						</button>
-						{#if showQuietLineSeparator}
-							<span
-								class="project-quiet-separator"
-								data-testid="project-quiet-separator"
-								aria-hidden="true">·</span
-							>
-						{/if}
-						<button
-							type="button"
-							class="project-quiet-chip"
-							data-testid="project-files-button"
-							onclick={() => onOpenFiles?.()}
-						>
-							<Paperclip size={13} strokeWidth={1.9} aria-hidden="true" />
-							{quietLineFilesLabel}
-						</button>
-					</div>
-				{/if}
-
 				{#if !sendStarted && !$landingIncognitoArmed && (summaryLoaded || isProjectMode)}
 					<!-- Armed incognito hides the whole board: no history, no
 					     counting, just the greeting and the composer (spec §3). The
@@ -1506,25 +1399,31 @@ function handleDraftChange(payload: MessageInputDraftPayload) {
 						<!-- The same Intl pair the recent lines and the project page's own
 						     stats line read, so the two "3 hours ago"s on this screen can
 						     never disagree. -->
-						<HomeProjects
-							projects={projectCards}
-							formatRelative={(seconds) => formatters.relative(seconds)}
-						/>
-
-						<HomeRecent
-							recent={recentLines}
-							running={running}
-							{nowSeconds}
-							heading={projectListHeading}
-							onAllConversations={requestSearchModalOpen}
-						/>
-
-						<div class="home-strip">
-							<DegradedCapabilitiesBanner
-								isAdmin={isAdmin}
-								variant="strip"
+						{#if !isProjectMode}
+							<HomeProjects
+								projects={projectCards}
+								formatRelative={(seconds) => formatters.relative(seconds)}
 							/>
-						</div>
+						{/if}
+
+						{#key projectId}
+							<HomeRecent
+								recent={recentLines}
+								running={running}
+								{nowSeconds}
+								project={isProjectMode}
+								onAllConversations={requestSearchModalOpen}
+							/>
+						{/key}
+
+						{#if !isProjectMode}
+							<div class="home-strip">
+								<DegradedCapabilitiesBanner
+									isAdmin={isAdmin}
+									variant="strip"
+								/>
+							</div>
+						{/if}
 					</div>
 				{/if}
 			</div>
@@ -1533,7 +1432,7 @@ function handleDraftChange(payload: MessageInputDraftPayload) {
 
 	<!-- The composer's `/instruction` handler, and nothing else: which scopes
 	     it may offer is the project the composer is standing in — the same
-	     `mode` the placeholder and the quiet line read. -->
+	     `mode` the placeholder reads. -->
 	<InstructionCommandDialog
 		projectId={projectId}
 		onOpenReady={(openWith) => (openInstructionDialog = openWith)}
@@ -1597,78 +1496,11 @@ function handleDraftChange(payload: MessageInputDraftPayload) {
 		display: none;
 	}
 
-	/* The project page's record, where the landing page puts its weekly bars:
-	   right end of the greeting's line, quiet enough not to compete with the
-	   project's name, and it never wraps under it. */
-	.project-stats {
-		flex-shrink: 0;
-		font-size: 0.72rem;
-		color: var(--text-muted);
-		white-space: nowrap;
-		font-variant-numeric: tabular-nums;
-		padding-bottom: 6px;
-	}
+	.project-header { margin-bottom: 24px; }
+	.project-stats { margin: 2px 0 0; font-size: 0.875rem; color: var(--text-muted); }
 
 	@media (max-width: 767px) {
-		.project-stats {
-			font-size: 0.7rem;
-		}
-	}
-
-	/* The quiet line under the composer: a row of small chips, each opening the
-	   modal for what it names — instructions and files, on the same terms. */
-	.project-quiet-line {
-		display: flex;
-		align-items: center;
-		flex-wrap: wrap;
-		gap: 4px;
-		margin-top: 8px;
-		padding: 0 2px;
-	}
-
-	/* The middot between two halves that both have something to say. Not a
-	   chip: it is punctuation, and it is not a target. */
-	.project-quiet-separator {
-		color: var(--text-muted);
-		font-size: 0.78rem;
-		line-height: 1;
-		user-select: none;
-	}
-
-	.project-quiet-chip {
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-		padding: 3px 6px;
-		border: none;
-		border-radius: var(--radius-sm);
-		background: none;
-		font-size: 0.78rem;
-		color: var(--text-muted);
-		cursor: pointer;
-		transition: color var(--duration-standard) var(--ease-out);
-	}
-
-	.project-quiet-chip:hover,
-	.project-quiet-chip:focus-visible {
-		color: var(--accent);
-	}
-
-	/* A chip is still a control on a phone: the 30px face keeps a 44px hit area
-	   around it, the same rule the board's own chips follow. The target grows
-	   vertically only — two chips sit side by side on this line even on a
-	   phone, and a horizontal overhang would make their boundaries overlap. */
-	@media (max-width: 767px) {
-		.project-quiet-chip {
-			position: relative;
-			min-height: 30px;
-		}
-
-		.project-quiet-chip::after {
-			content: '';
-			position: absolute;
-			inset: -7px 0;
-		}
+		.project-header { margin-bottom: 16px; }
 	}
 
 	/* Incognito, one-way (spec §3) — the greeting is the cue once armed:
@@ -1892,6 +1724,19 @@ function handleDraftChange(payload: MessageInputDraftPayload) {
 		.composer-layer-animate {
 			top: calc(50% - 26px);
 		}
+	}
+
+	.project-composer-layer {
+		top: 0;
+		right: 68px;
+		left: 68px;
+		padding-top: 16px;
+		transform: none;
+		opacity: 1;
+	}
+
+	@media (max-width: 1023px) {
+		.project-composer-layer { right: 12px; left: 12px; }
 	}
 
 	.creating-indicator {

@@ -30,10 +30,33 @@ describe("app places", () => {
 		expect(appPlacePath("guide")).toBe("/guide");
 	});
 
-	it("names twenty-one distinct spotlight ids as area.control", () => {
-		expect(new Set(SPOTLIGHT_IDS).size).toBe(21);
-		for (const id of SPOTLIGHT_IDS) {
-			expect(id).toMatch(/^[a-z]+\.[a-zA-Z]+$/);
-		}
+	it("registers every named spotlight target exactly once", () => {
+		const expected = new Set([
+			"composer.thinking",
+			"composer.attach",
+			"composer.model",
+			"composer.library",
+			"composer.atlas",
+			"home.incognito",
+			"home.home",
+			"sidebar.search",
+			"sidebar.projects",
+			"knowledge.library",
+			"knowledge.memory",
+			"settings.instructions",
+			"settings.style",
+			"settings.language",
+			"settings.skills",
+			"settings.pictures",
+			"settings.sendWithEnter",
+			"settings.twoStep",
+			"settings.data",
+			"settings.activity",
+			"settings.connections",
+			"settings.readAloud",
+		]);
+
+		expect(new Set(SPOTLIGHT_IDS)).toEqual(expected);
+		expect(SPOTLIGHT_IDS).toHaveLength(expected.size);
 	});
 });

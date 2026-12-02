@@ -92,7 +92,7 @@ async function openProjectPage(page: Page, projectId: string) {
 		timeout: 15000,
 	});
 	// The greeting is server-rendered, so it is visible before the page can be
-	// clicked: the quiet line and the incognito arm are in the HTML either way,
+	// clicked: the project controls and incognito arm are in the HTML either way,
 	// but until hydration lands, a click on them goes nowhere (see
 	// `waitForHydration`).
 	await waitForHydration(page);
@@ -160,7 +160,7 @@ test.describe("Project page", () => {
 		await expect(page.getByTestId("project-stats")).toContainText("2 chats");
 		await expect(page.getByTestId("project-stats")).toContainText("active");
 		await expect(page.getByTestId("home-list-heading")).toHaveText(
-			"2 chats in this project",
+			"Chats",
 		);
 		await expect(
 			page.getByTestId("home-recent-line").filter({
@@ -216,23 +216,12 @@ test.describe("Project page", () => {
 		await openProjectPage(page, projectId);
 
 		// The 0-chat project page is still the whole project page — its record,
-		// its composer and its quiet line. Only Recent is absent: no tagline,
-		// no counted heading and no empty section left behind under the
-		// composer.
-		await expect(page.getByTestId("project-stats")).toContainText(
-			"0 chats · active",
-		);
-		await expect(page.getByTestId("home-empty-line")).toHaveCount(0);
-		await expect(
-			page.getByText(
-				"No chats yet. The first message you send here starts one.",
-			),
-		).toHaveCount(0);
-		await expect(page.getByTestId("home-recent")).toHaveCount(0);
-		await expect(page.getByTestId("home-list-heading")).toHaveCount(0);
+		// The empty list leaves the composer and both project controls available.
+		await expect(page.getByTestId("project-stats")).toContainText("0 chats · active");
+		await expect(page.getByText("This project has no chats yet.")).toBeVisible();
 		await expect(page.getByTestId("home-recent-line")).toHaveCount(0);
 		await expect(page.getByTestId("message-input")).toBeVisible();
-		await expect(page.getByTestId("project-quiet-line")).toBeVisible();
+		await expect(page.getByTestId("project-controls")).toBeVisible();
 	});
 
 	/** The landing draft's conversation id, as the session carries it. */
@@ -439,7 +428,7 @@ test.describe("Project page", () => {
 			.toBe(0);
 	});
 
-	test("opens the instructions dialog with only the project scope from the quiet line", async ({
+	test("opens the instructions dialog with only the project scope from the project controls", async ({
 		page,
 	}) => {
 		const projectName = `Vienna trip ${randomUUID().slice(0, 8)}`;
@@ -469,11 +458,11 @@ test.describe("Project page", () => {
 		// The chip says what is now true, and a reload proves the text reached
 		// the database rather than the page.
 		await expect(page.getByTestId("project-instructions-button")).toHaveText(
-			"Instructions",
+			"Instructions · Set",
 		);
 		await page.reload({ waitUntil: "domcontentloaded" });
 		await expect(page.getByTestId("project-instructions-button")).toHaveText(
-			"Instructions",
+			"Instructions · Set",
 			{ timeout: 15000 },
 		);
 		await waitForHydration(page);
@@ -507,7 +496,7 @@ test.describe("Project page", () => {
 			.fill("Only suggest trains, never flights.");
 		await firstDialog.getByRole("button", { name: "Save" }).click();
 		await expect(page.getByTestId("project-instructions-button")).toHaveText(
-			"Instructions",
+			"Instructions · Set",
 		);
 
 		// The second project has no instructions of its own, opened the way the
@@ -523,7 +512,7 @@ test.describe("Project page", () => {
 
 		// Nothing was written to the second project by that navigation.
 		await expect(page.getByTestId("project-instructions-button")).toHaveText(
-			"Add instructions",
+			"Instructions · Not set",
 		);
 		await page.getByTestId("project-instructions-button").click();
 		await expect(
@@ -627,8 +616,7 @@ test.describe("Project page", () => {
 			updatedAt: hoursAgo(1),
 		});
 		await openProjectPage(page, projectId);
-		const heading = page.getByTestId("home-list-heading");
-		await expect(heading).toHaveText("2 chats in this project");
+		await expect(page.getByTestId("project-stats")).toContainText("2 chats");
 
 		// Opened by its address, so its sidebar folder starts closed; the chat's
 		// row is listed only while the folder is open.
@@ -649,7 +637,7 @@ test.describe("Project page", () => {
 		await expect(
 			page.locator(`[data-testid="home-recent-line"][href="/chat/${keptId}"]`),
 		).toBeVisible();
-		await expect(heading).toHaveText("1 chat in this project");
+		await expect(page.getByTestId("project-stats")).toContainText("1 chat");
 	});
 
 	test("redirects home for another user's project id", async ({ page }) => {
@@ -714,12 +702,6 @@ test.describe("Project page", () => {
 	});
 });
 
-/**
- * The mockup's own phone requirement (§M1, via slice-D.md's real-app visual
- * check at 390×844): "the project name replaces the greeting ... in the same
- * serif and colour", the composer and the quiet line stay usable, and the
- * cards/rows behave as described rather than sliding sideways.
- */
 test.describe("Project page — phone", () => {
 	test.use({
 		viewport: { width: 390, height: 844 },
@@ -731,19 +713,9 @@ test.describe("Project page — phone", () => {
 		await login(page);
 	});
 
-	test("keeps the home page's greeting type, target sizes and width at 390×844", async ({
+	test("keeps the project title type, target sizes and width at 390×844", async ({
 		page,
 	}) => {
-		// The type to match against, measured on the page this one is the home
-		// page of: the mockup says the project greeting IS the home greeting with
-		// one word swapped.
-		await page.goto("/", { waitUntil: "domcontentloaded" });
-		const homeGreeting = page.getByTestId("home-greeting").first();
-		await expect(homeGreeting).toBeVisible({ timeout: 15000 });
-		const homeType = await homeGreeting.evaluate((element) => {
-			const style = getComputedStyle(element);
-			return { fontFamily: style.fontFamily, color: style.color };
-		});
 
 		const projectName = `Vienna trip ${randomUUID().slice(0, 8)}`;
 		const projectId = await createProject(page, projectName);
@@ -751,11 +723,7 @@ test.describe("Project page — phone", () => {
 
 		const greeting = page.getByTestId("project-greeting");
 		await expect(greeting).toHaveText(projectName);
-		const projectType = await greeting.evaluate((element) => {
-			const style = getComputedStyle(element);
-			return { fontFamily: style.fontFamily, color: style.color };
-		});
-		expect(projectType).toEqual(homeType);
+		await expect(greeting).toHaveCSS("font-family", /Libre Baskerville/);
 
 		// Nothing slides sideways at phone width — the mockup's rows reflow, the
 		// page does not.
@@ -775,12 +743,17 @@ test.describe("Project page — phone", () => {
 		expect(sendBox?.width ?? 0).toBeGreaterThanOrEqual(44);
 		expect(sendBox?.height ?? 0).toBeGreaterThanOrEqual(44);
 
-		// The quiet line is one line of text under the composer and it is the way
-		// into the instructions on this page.
-		await expect(page.getByTestId("project-quiet-line")).toBeVisible();
+		// Both project buttons sit in equal columns above the composer.
+		await expect(page.getByTestId("project-controls")).toBeVisible();
 		await expect(page.getByTestId("project-instructions-button")).toContainText(
-			"Add instructions",
+			"Instructions · Not set",
 		);
+		const instructionsBox = await page.getByTestId("project-instructions-button").boundingBox();
+		const filesBox = await page.getByTestId("project-files-button").boundingBox();
+		expect(instructionsBox && filesBox).toBeTruthy();
+		expect(Math.abs((instructionsBox?.width ?? 0) - (filesBox?.width ?? 0))).toBeLessThan(1);
+		expect(instructionsBox?.y ?? Infinity).toBeLessThan(inputBox?.y ?? 0);
+
 		await page.getByTestId("project-instructions-button").click();
 		const dialog = page.getByRole("dialog");
 		await expect(dialog).toBeVisible({ timeout: 10000 });
@@ -789,5 +762,73 @@ test.describe("Project page — phone", () => {
 		await expect(
 			dialog.getByRole("textbox", { name: `Instructions for ${projectName}` }),
 		).toBeVisible();
+	});
+});
+
+test.describe("project title actions", () => {
+	test.beforeEach(async ({ page }) => {
+		await login(page);
+	});
+
+	async function confirmDelete(page: Page, deleteChats = false) {
+		const titleRow = page.getByTestId("project-greeting").locator("..");
+		await titleRow.getByRole("button", { name: "Project options" }).click();
+		await page.getByRole("menuitem", { name: "Delete project" }).click();
+		const dialog = page.getByRole("dialog", { name: "Delete this project?" });
+		if (deleteChats) await dialog.getByRole("checkbox").check();
+		await dialog.getByRole("button", { name: "Delete", exact: true }).click();
+	}
+
+	test("renames a project in its title", async ({ page }) => {
+		const projectId = await createProject(page, `Trip ${randomUUID().slice(0, 8)}`);
+		await openProjectPage(page, projectId);
+		await page.getByTestId("project-greeting").locator("..")
+			.getByRole("button", { name: "Project options" }).click();
+		await page.getByRole("menuitem", { name: "Rename" }).click();
+		const input = page.getByRole("textbox", { name: "Project name" });
+		await expect(input).toBeFocused();
+		const renamed = `City break ${randomUUID().slice(0, 8)}`;
+		await input.fill(renamed);
+		await input.press("Enter");
+		await expect(page.getByTestId("project-greeting")).toHaveText(renamed);
+		await expect(page.getByText("Project renamed", { exact: true })).toBeVisible();
+	});
+
+	test("moves the project's chats to Recent immediately and restores them on Undo", async ({ page }) => {
+		const projectName = `Undo trip ${randomUUID().slice(0, 8)}`;
+		const projectId = await createProject(page, projectName);
+		const chatId = await seedChat({ projectId, title: `Trip chat ${randomUUID().slice(0, 8)}`, updatedAt: new Date() });
+		await openProjectPage(page, projectId);
+		await ensureSidebarExpanded(page);
+
+		await confirmDelete(page);
+		await expect(page.getByText("Project deleted", { exact: true })).toBeVisible();
+		await expect(projectRow(page, projectName)).toHaveCount(0);
+		const recentChat = page.getByTestId("sidebar-recent").locator(`[data-conversation-id="${chatId}"]`);
+		await expect(recentChat).toBeVisible();
+		await page.getByRole("button", { name: "Undo", exact: true }).click();
+		await expect(page.getByTestId("project-greeting")).toHaveText(projectName);
+		await expect(projectRow(page, projectName)).toBeVisible();
+		await expect(recentChat).toHaveCount(0);
+
+		await confirmDelete(page);
+		await expect.poll(async () => (await db.select().from(projects).where(eq(projects.id, projectId))).length, {
+			timeout: 13_000,
+		}).toBe(0);
+		const [chat] = await db.select().from(conversations).where(eq(conversations.id, chatId));
+		expect(chat?.projectId).toBeNull();
+	});
+
+	test("deletes the project's chats when included in the confirmation", async ({ page }) => {
+		const projectName = `Delete trip ${randomUUID().slice(0, 8)}`;
+		const projectId = await createProject(page, projectName);
+		const chatId = await seedChat({ projectId, title: `Trip chat ${randomUUID().slice(0, 8)}`, updatedAt: new Date() });
+		await openProjectPage(page, projectId);
+		await confirmDelete(page, true);
+		await expect(page.getByText("Its chats were deleted too.", { exact: true })).toBeVisible();
+		await expect.poll(async () => (await db.select().from(projects).where(eq(projects.id, projectId))).length, {
+			timeout: 13_000,
+		}).toBe(0);
+		expect(await db.select().from(conversations).where(eq(conversations.id, chatId))).toHaveLength(0);
 	});
 });

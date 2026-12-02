@@ -14,7 +14,6 @@ import {
 	runConversationAction,
 	moveConversationToProject,
 	moveConversationsToProject,
-	clearProjectFromConversations,
 	markConversationAtlasBadgeSeen,
 	setConversationsSidebarPinned,
 	toggleConversationSidebarPin,
@@ -25,12 +24,12 @@ import {
 	projects as projectsStore,
 	createProject,
 	renameProject,
-	deleteProject,
+	deleteProjectWithUndo,
+	projectDeletionState,
 	reconcileProjectSnapshot,
 	saveProjectOrder,
 } from "$lib/stores/projects";
 import {
-	clearProjectFolderExpanded,
 	currentConversationId,
 	projectFolderExpanded,
 	setProjectFolderExpanded,
@@ -156,11 +155,17 @@ let newProjectInputRef = $state<HTMLInputElement | undefined>(undefined);
 const visibleConversations: SidebarConversationListItem[] = $derived(
 	(conversationsStoreReady
 		? $conversations
-		: initialConversations) as SidebarConversationListItem[],
+		: initialConversations as SidebarConversationListItem[])
+		.flatMap((chat) => {
+			const deletion = chat.projectId ? $projectDeletionState[chat.projectId] : undefined;
+			if (!deletion) return [chat];
+			return deletion.deleteChats ? [] : [{ ...chat, projectId: null }];
+		}),
 );
 
 const allProjects: SidebarProject[] = $derived(
-	(projectsStoreReady ? $projectsStore : initialProjects) as SidebarProject[],
+	(projectsStoreReady ? $projectsStore : initialProjects)
+		.filter((project) => !$projectDeletionState[project.id]) as SidebarProject[],
 );
 const activeDraggedConversation = $derived.by(() =>
 	draggedConversationId
@@ -1066,19 +1071,9 @@ async function handleProjectRename(payload: { id: string; name: string }) {
 	}
 }
 
-async function handleProjectDelete(payload: { id: string }) {
-	const { id } = payload;
+function handleProjectDelete({ id, deleteChats }: { id: string; deleteChats: boolean }) {
 	closeAllMenus();
-	try {
-		await deleteProject(id);
-		clearProjectFromConversations(id);
-		clearProjectFolderExpanded(id);
-	} catch (e) {
-		console.error("Delete project failed", e);
-		showSidebarFailure("sidebar.failedDeleteProject", () =>
-			handleProjectDelete(payload),
-		);
-	}
+	deleteProjectWithUndo(id, deleteChats);
 }
 
 /**
@@ -1440,6 +1435,7 @@ async function handleNewProjectKeydown(e: KeyboardEvent) {
 								menuOpen={isProjectMenuOpen(project.id)}
 								dropActive={dropTarget?.kind === 'project' && dropTarget.projectId === project.id}
 								chatCount={countProjectConversations(visibleConversations, project.id)}
+								deleteChatCount={visibleConversations.filter((chat) => chat.projectId === project.id).length}
 								onToggle={handleProjectToggle}
 								onOpenProject={handleOpenProject}
 								onRename={handleProjectRename}
