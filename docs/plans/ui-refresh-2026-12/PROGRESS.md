@@ -2,6 +2,10 @@
 
 Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies are in [PLAN.md](PLAN.md).
 
+**Current working rules (owner, lean mode).** At most two workers, one slice and worktree each. Read only the current slice, the SPEC sections it names, and relevant line ranges in its files and applicable folder rules. Build with typecheck and slice unit tests. Keep precommit removal searches and deletion inventories. Merge serially; run one integration agent gate per 3–4 slices with the union of their named specs, pinned Fallow and a grouped i18n validation. Record which slices share each gate. Compare each surface group once at desktop and phone width in English/light; cover Hungarian and dark in Z2. Run one release gate at the end.
+
+**Current batch.** The already-running S4 correction gate finishes separately. The next batch is S11 Documents, S2 phone header and S13 model guide. Completed branch evidence carries forward.
+
 | Slice | State | Commits | Gate | Owner question |
 | --- | --- | --- | --- | --- |
 | K1. Tokens, layers and Soft buttons | done | fc41ee41d through e8f2da6c2; merged at 24c96603a | Post-merge gate passed in 4m24s: 11,373 unit tests passed, 5 skipped; 170 browser tests passed; typecheck 0/0, build clean, Fallow unchanged. Logs: /private/tmp/alfyai-ui-refresh-integration-k1/run-EGOjHx | — |
@@ -65,7 +69,7 @@ Design commit `6298615cd` adds SPEC §2.15 and PLAN S22. Keep the greeting and w
 
 ## Same-slice deletion check (owner hard rule)
 
-Before every slice commit, inventory and remove everything that slice replaces: components, helpers, routes, props/exports, scoped and global styles, Tailwind exceptions, both translations, and tests covering only the retired implementation. Retain behavioral assertions for behavior that survives. Search retired identifiers, classes and keys in source, tests, scripts, and engineering rules (including dynamic key families). Resolve each remaining hit or record its live owner. Run `npx tsx scripts/validate-i18n.ts` and the pinned Fallow comparison. The translation validator checks language quality/parity; the reference search establishes usage. Record actual deletions and any deliberate live reference in each commit body and in this ledger. A slice that only adds records that explicitly.
+Before every slice commit, inventory and remove everything that slice replaces: components, helpers, routes, props/exports, scoped and global styles, Tailwind exceptions, both translations, and tests covering only the retired implementation. Retain behavioral assertions for behavior that survives. Search retired identifiers, classes and keys in source, tests, scripts, and engineering rules (including dynamic key families). Resolve each remaining hit or record its live owner. Run `npx tsx scripts/validate-i18n.ts` and the pinned Fallow comparison at the batch gate. The translation validator checks language quality/parity; the reference search establishes usage. Record actual deletions and any deliberate live reference in each commit body and in this ledger. A slice that only adds records that explicitly.
 
 ### Retrospective for already-integrated kit commits
 
