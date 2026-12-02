@@ -782,8 +782,8 @@ test.describe("under the policy the production boxes enforce", () => {
 		await page.goto("/knowledge", { waitUntil: "domcontentloaded" });
 		await waitForHydration(page);
 		const row = page
-			.locator("tbody tr", { hasText: title })
-			.filter({ has: page.locator(".col-type .type-generated") });
+			.locator(".document-row", { hasText: title })
+			.and(page.locator("[data-document-origin=generated]"));
 		await expect(row).toHaveCount(1, { timeout: 15_000 });
 		await row.getByText(title).first().click();
 

@@ -22,14 +22,14 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | S2. Phone header and drawer | done | f659e294e; integrated 4a3a4dc64 | 257 focused units, check 0/0. Drawer keyboard and fresh-incognito draft preservation passed in run-XjfCX5. Both outstanding group assertions belong to S13. | — |
 | S3. Project page | verifying | 264c603eb; integrated f33564458 | Check 0/0, 118 focused units; desktop and phone EN/light comparisons at /private/tmp/alfyai-s3-visual. Await next batch. | — |
 | S4. Settings: one page | done | 3e172d338; integrated at 5478342b5 | Branch fixes passed 21 focused browser cases, both Analytics captures, 139 overlap unit tests and static checks. Post-merge run-W80iDF: all static gates passed, 11,259 unit passed/one skipped, 225 browser passed/three skipped/three failed. Both Analytics captures passed. Corrected at c2bc8da53, integrated at a3f5cbefe; three focused cases passed. Corrected post-merge run-b1QIgU: 228 browser passed/three skipped, no flaky; one unrelated deploy test exhausted its timeout across three shell fixtures. Separated those three fixture cases at 9ab8d9518, 116/116 focused passed. S4 coverage passed in run-XjfCX5. | — |
-| S5. Settings: Account | building | — | Lane B, port 4600, check and targeted Account tests. | — |
-| S6. Skills manager (Settings › Assistant › Skills) | todo | — | Pending | — |
+| S5. Settings: Account | verifying | 2db32c2ec; integrated caa617c42 | Check 0/0 and 176 targeted tests passed. Batch 2 includes ui-kit, login, two-step-sign-in and settings-profile-redesign. | — |
+| S6. Skills manager (Settings › Assistant › Skills) | building | — | Lane B after Account merge, from caa617c42, port 4600. | — |
 | S7. Your activity (and the shared data pieces) | todo | — | Pending | — |
 | S8. Administration: its own page | todo | — | Pending | — |
 | S9. Administration: Users and Campaigns | todo | — | Pending | — |
 | S10. Admin Analytics | todo | — | Pending | — |
 | S11. Knowledge Base: the Documents toolbar | done | 3551c456c, 754957f3a, c1bff4d26 | Corrected project facets, bounded Show more, Back and legacy page links. Verified against 425 items, including one-request restore bound on deep links. Full branch gate run-7Lzn8f passed 31,019 unit and 259 browser; ten skipped in each. Reconciliation cc333f909 passed all five affected captures/allowance cases. Integrated 5c29bc29a. S11 coverage passed in run-XjfCX5. | — |
-| S12. Knowledge Base: rows, selection, Table view | building | — | Lane C, port 4800, builds on verified S11. | — |
+| S12. Knowledge Base: rows, selection, Table view | verifying | c84dc98e2; integrated 327e6eaae | 291 focused units, check 0/0. Selection and server-backed sorting verified at 1440/390. Group gate running. | — |
 | S13. Model chip and model guide | verifying | a2af1b2f5; integrated 0b00f84fc | 601 focused tests and check 0/0. Grouped gate run-XjfCX5: spotlight count and keyboard sequence still expect the pre-S13 guide. Assertions corrected in 3ca70a2b4, integrated 6f05dbd2f. Four focused unit tests passed; keyboard case runs in batch 2. | — |
 | S14. Room used: the Meter card | todo | — | Pending | — |
 | S15. Composer: field, chip row, Send and Stop | todo | — | Pending | — |
@@ -154,3 +154,7 @@ Lean batch 1 at 6ab814abe: typecheck 0/0, build and Biome clean, Fallow one base
 S3 removed the quiet-line controls and label helpers, divider, counted-list heading, route cap of 20 chats, old confirmation strings and sidebar deletion flow. Group comparison led to title, search and row-spacing corrections. Kept localized relative times from the approved mockup. Undo and the default move-to-Recent behavior are shared by both project deletion entry points.
 
 S20 removed the blurred modal layout, separate Recent headings, spinner-first loading panel, generic match/memory labels and four screenshot baselines for the replaced layout; the replacement spec asserts responsive geometry, focus and real Upload. Search, Home and Project Guide drawings reconciled at c74dbaea5.
+
+S5 removed the combined AccountBaseline, save planner, dirty/timestamp helpers, Save/Discard handlers and props, inline optional password fields, identity styles, dead bilingual keys and combined-save assertions. The real photo picker/crop and backup-code regeneration remain; the example password-change date has no stored source. S12 follows the approved five-column Documents table: four sortable data headers and an actions column.
+
+S12 removed the old responsive table markup and sticky-header observer, per-row action strip and disabled Eye placeholder, custom export/re-extraction menus, duplicate desktop/phone extraction controls, retired strings, styles and test selectors. English/light comparison in /tmp/alfy-s12-{desktop,phone,table,mock-desktop,mock-phone}.png. Live rows retain extraction verdicts and recovery actions, and the app uses Type/Date labels. Batch 2 at 327e6eaae covers 36 full spec files; i18n 5,679 keys each, zero errors and the same 84 warnings.

@@ -1,6 +1,6 @@
 <script lang="ts">
 /** The Documents toolbar and the first visible library rows. */
-import { Image, ListFilter, Search, SquarePen, Upload } from "@lucide/svelte";
+import { Ellipsis, Image, LayoutList, ListFilter, Search, SquarePen, Table, Upload } from "@lucide/svelte";
 import type { Component } from "svelte";
 import { t } from "$lib/i18n";
 import DrawnBar from "./DrawnBar.svelte";
@@ -19,14 +19,17 @@ const ROWS: readonly { icon: Component; name: string; when: string }[] = [
 			<span>{$t("knowledge.searchPlaceholder")}</span>
 		</span>
 		<DrawnButton word="knowledge.filter" icon={ListFilter} variant="secondary" />
+		<DrawnButton word="knowledge.list" icon={LayoutList} variant="secondary" />
+		<DrawnButton word="knowledge.tableView" icon={Table} variant="secondary" />
 		<DrawnButton word="knowledge.upload" icon={Upload} variant="positive" />
 	</div>
+	<div class="day">{$t("knowledge.thisWeek")}</div>
 	<div class="list">
 		{#each ROWS as row}
 			<div class="row">
 				<span class="drawn-ic kind"><row.icon size="100%" strokeWidth={2} aria-hidden="true" /></span>
-				<span class="name"><DrawnBar width={row.name} /></span>
-				<DrawnBar width={row.when} tone="soft" />
+				<span class="name"><DrawnBar width={row.name} /><DrawnBar width={row.when} tone="soft" /></span>
+    <span class="drawn-ic kind"><Ellipsis size="100%" aria-hidden="true" /></span>
 			</div>
 		{/each}
 	</div>
@@ -65,6 +68,8 @@ const ROWS: readonly { icon: Component; name: string; when: string }[] = [
 		text-overflow: ellipsis;
 	}
 
+	.day { font-size: calc(var(--u) * 6); color: var(--text-muted); }
+
 	.list {
 		border: 1px solid var(--border-default);
 		border-radius: calc(var(--u) * 5);
@@ -92,5 +97,7 @@ const ROWS: readonly { icon: Component; name: string; when: string }[] = [
 		display: flex;
 		flex: 1;
 		min-width: 0;
+		flex-direction: column;
+		gap: calc(var(--u) * 2);
 	}
 </style>

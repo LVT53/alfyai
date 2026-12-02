@@ -34,7 +34,6 @@ import {
 	getCategory,
 	getEntryByFilename,
 	getEntryByMimeType,
-	type FileTypeCategory,
 } from "$lib/shared/file-types";
 import { disabledFileTypeIds } from "$lib/stores/upload-format-gate";
 import {
@@ -42,18 +41,20 @@ import {
 	maxFileUploadSizeMb,
 } from "$lib/stores/upload-limits";
 import { formatByteSize, formatCountBadge } from "$lib/utils/format";
-import { portalToBody } from "$lib/utils/portal";
 import { formatMediumDateTime } from "$lib/utils/time";
 import { readErrorPayload } from "$lib/client/api/http";
 import { captureSessionRequest } from "$lib/stores/session";
 import { type I18nKey, t } from "$lib/i18n";
 import {
 	AppWindow,
-	Archive,
-	Code,
+	ArrowDown,
+	ArrowDownUp,
+	ArrowUp,
+	Ellipsis,
+	LayoutList,
+	SquareCheck,
 	Download,
 	Eye,
-	File as FileIcon,
 	FileText,
 	Film,
 	Folder,
@@ -61,7 +62,6 @@ import {
 	LayoutDashboard,
 	ListFilter,
 	Search,
-	Monitor,
 	Paperclip,
 	PanelRightOpen,
 	Presentation,
@@ -81,6 +81,7 @@ import { uiLanguage } from "$lib/stores/settings";
 import Spinner from "$lib/components/ui/Spinner.svelte";
 import PictureThumb from "$lib/components/artifacts/image/PictureThumb.svelte";
 import ItemGrid from "$lib/components/artifacts/ItemGrid.svelte";
+import FileTypeIcon from "$lib/components/ui/FileTypeIcon.svelte";
 import ListGridToggle from "$lib/components/ui/ListGridToggle.svelte";
 import {
 	canCancelExtraction,
@@ -134,8 +135,8 @@ type DocumentSortKey = "name" | "size" | "type" | "date";
 type SortDirection = "asc" | "desc";
 
 /** The Name column's icon for a `kind`-bearing row — the mockup's own choice
- *  throughout surfaces §4–§6. `LayoutDashboard` (Canvas) is verified against
- *  the installed `@lucide/svelte` per this slice's own Global Constraints. */
+	*  throughout surfaces §4–§6. `LayoutDashboard` (Canvas) is verified against
+	*  the installed `@lucide/svelte` per this slice's own Global Constraints. */
 const ARTIFACT_KIND_ICONS: Partial<Record<ArtifactKind, Component>> = {
 	document: SquarePen,
 	app: AppWindow,
@@ -261,37 +262,51 @@ let {
 	countsByFileFamily,
 }: DocumentsListProps = $props();
 
-// The table or a gallery of tiles (plan 2b Task 22: "an alternative view that
-// shows the images as a gallery grid"). Offered on the Images filter only
-// (controller ruling, fix round 1): elsewhere a tile is a big icon and the table
-// holds what a tile cannot (status, retry, download, delete, selection), so the
-// other filters always draw the list. The choice is remembered and comes back on
-// Images. Read at once in the browser so a reader who chose the grid gets it on
-// the first client frame (the server draws the list: an `{#if}` that differs at
-// hydration is redrawn by Svelte, never warned about).
-let documentsView = $state<DocumentsView>(readDocumentsView());
-const gridOffered = $derived(
-	typeFilters.length === 1 && typeFilters[0] === "image",
-);
-const shownView = $derived<DocumentsView>(gridOffered ? documentsView : "list");
+// Only the Pictures list/grid preference persists. Table is a desktop choice for other filters.
+let picturesView = $state<DocumentsView>(readDocumentsView());
+let tableRequested = $state(false);
+let paneWidth = $state(0);
+let documentsPane = $state<HTMLElement>();
+let selecting = $state(false);
+let rowMenu = $state<{ id: string; trigger: HTMLElement; panel: "actions" | "download" | "reextract" } | null>(null);
+const gridOffered = $derived(typeFilters.length === 1 && typeFilters[0] === "image");
+const tableOffered = $derived(!gridOffered && paneWidth >= 640);
+$effect(() => {
+	const pane = documentsPane;
+	if (!pane) return;
+	const measure = () => (paneWidth = pane.clientWidth);
+	measure();
+	if (typeof ResizeObserver === "undefined") return;
+	const observer = new ResizeObserver(measure);
+	observer.observe(pane);
+	return () => observer.disconnect();
+});
+const shownView = $derived(gridOffered ? picturesView : tableOffered && tableRequested ? "table" : "list");
 
-function chooseView(view: DocumentsView): void {
-	documentsView = view;
+function choosePicturesView(view: DocumentsView): void {
+	picturesView = view;
 	writeDocumentsView(view);
 }
 
-// The grid shows no selection, so none may stand under it: a Delete bar for rows
-// the reader cannot see. Entering the grid, by the toggle or by the Images filter
-// with the grid remembered, lets the selection go.
+function closeRowMenu() {
+	rowMenu?.trigger.focus({ preventScroll: true });
+	rowMenu = null;
+}
+
+function endSelection() {
+	selecting = false;
+	clearSelection();
+}
+
 $effect(() => {
-	if (shownView === "grid" && selectedIds.size > 0) selectedIds = new Set();
+	if (shownView === "grid") endSelection();
 });
 
 /**
- * The projects that know one document. Names rather than a count, because the
- * count is the visible words and the names are the only thing that can say
- * *which* projects without the row growing a menu.
- */
+	* The projects that know one document. Names rather than a count, because the
+	* count is the visible words and the names are the only thing that can say
+	* *which* projects without the row growing a menu.
+	*/
 function linkedProjectNames(displayArtifactId: string): string[] {
 	return linkedProjectsByArtifactId[displayArtifactId] ?? [];
 }
@@ -424,7 +439,7 @@ const isIndeterminate = $derived.by(() => {
 	).length;
 	return selectedOnPage > 0 && selectedOnPage < paginatedDocuments.length;
 });
-const hasSelection = $derived(selectedIds.size > 0);
+
 
 $effect(() => {
 	const query = searchQuery;
@@ -519,19 +534,19 @@ function handleDragOver(event: DragEvent) {
 }
 
 /**
- * What a fully refused drop says.
- *
- * A drop that failed for ONE reason gets that reason's own sentence — the
- * same one the upload endpoint would have answered with, and the one that
- * ends in what to do instead ("Unpack it and upload the files inside.").
- * Anything else keeps the generic line: a batch refused for three different
- * reasons has no single remedy, and presenting one file's problem as the
- * batch's would be worse than saying less.
- *
- * The count matters because two of the four messages name a file: they are
- * used for a batch only when every file in it also shares an extension, so
- * "EPUB files aren't supported yet" is true of all of them.
- */
+	* What a fully refused drop says.
+	*
+	* A drop that failed for ONE reason gets that reason's own sentence — the
+	* same one the upload endpoint would have answered with, and the one that
+	* ends in what to do instead ("Unpack it and upload the files inside.").
+	* Anything else keeps the generic line: a batch refused for three different
+	* reasons has no single remedy, and presenting one file's problem as the
+	* batch's would be worse than saying less.
+	*
+	* The count matters because two of the four messages name a file: they are
+	* used for a batch only when every file in it also shares an extension, so
+	* "EPUB files aren't supported yet" is true of all of them.
+	*/
 function dropRefusalMessage(refusals: readonly UploadTypeRefusal[]): string {
 	const first = refusals[0];
 	if (!first) return $t("knowledge.dropNoValidFiles");
@@ -622,37 +637,6 @@ async function processUpload(files: File[]) {
 }
 
 // ---- sticky column header ------------------------------------------------
-// The header pins to the top of whatever scrolls this page. It only earns its
-// shadow once it is actually pinned, so a table read from the top is a flat
-// card and a table scrolled into is a header over rows.
-let stickySentinel = $state<HTMLElement | null>(null);
-let headerStuck = $state(false);
-
-function scrollParentOf(element: HTMLElement): HTMLElement | null {
-	let node = element.parentElement;
-	while (node) {
-		const overflowY = getComputedStyle(node).overflowY;
-		if (/(auto|scroll|overlay)/.test(overflowY)) return node;
-		node = node.parentElement;
-	}
-	return null;
-}
-
-$effect(() => {
-	const sentinel = stickySentinel;
-	if (!sentinel || typeof IntersectionObserver === "undefined") return;
-	const observer = new IntersectionObserver(
-		(entries) => {
-			const entry = entries[entries.length - 1];
-			if (!entry) return;
-			headerStuck = !entry.isIntersecting && entry.boundingClientRect.top <= 0;
-		},
-		{ root: scrollParentOf(sentinel), threshold: 0 },
-	);
-	observer.observe(sentinel);
-	return () => observer.disconnect();
-});
-
 function normalizeText(value: string | null | undefined): string {
 	return (value ?? "").toLowerCase().trim();
 }
@@ -773,6 +757,31 @@ const paginatedDocuments = $derived.by(() => {
 	return displayDocuments.slice(0, currentPage * paginationLimit);
 });
 
+const tableColumns = ["name", "type", "date", "size"] as const;
+const documentGroups = $derived.by(() => {
+	if (activeSortKey !== "date" || localSearchQuery.trim()) {
+		return [{ label: "", documents: paginatedDocuments }];
+	}
+	const now = new Date();
+	const weekStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+	const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+	const monthFormat = new Intl.DateTimeFormat($uiLanguage, {month: "long"});
+	const yearMonthFormat = new Intl.DateTimeFormat($uiLanguage, {month: "long", year: "numeric"});
+	const groups = new Map<string, KnowledgeDocumentItem[]>();
+	for (const item of paginatedDocuments) {
+		const date = new Date(item.createdAt);
+		let label: string;
+		if (date >= weekStart) label = $t("knowledge.thisWeek");
+		else if (date >= monthStart) label = $t("knowledge.earlierThisMonth");
+		else if (!Number.isFinite(date.getTime())) label = $t("knowledge.date");
+		else label = (date.getFullYear() === now.getFullYear() ? monthFormat : yearMonthFormat).format(date);
+		const items = groups.get(label);
+		if (items) items.push(item);
+		else groups.set(label, [item]);
+	}
+	return [...groups].map(([label, documents]) => ({label, documents}));
+});
+
 const hasResultFilters = $derived(
 	localSearchQuery.trim().length > 0 ||
 		typeFilters.length > 0 ||
@@ -882,18 +891,13 @@ function getAriaSort(
 	return activeSortDirection === "asc" ? "ascending" : "descending";
 }
 
-function getSortIndicator(column: DocumentSortKey): string {
-	if (activeSortKey !== column) return "↕";
-	return activeSortDirection === "asc" ? "↑" : "↓";
-}
-
 /**
- * The type badge. NOT the canonical extension: canonicalising would print
- * "JPG" for a .jpeg and "MD" for a .markdown, which the old hand-written
- * chain never did. The file's own extension is the label; the registry is
- * consulted only for the one case the old code special-cased (.htm shows
- * "HTML") and for a file with no extension at all.
- */
+	* The type badge. NOT the canonical extension: canonicalising would print
+	* "JPG" for a .jpeg and "MD" for a .markdown, which the old hand-written
+	* chain never did. The file's own extension is the label; the registry is
+	* consulted only for the one case the old code special-cased (.htm shows
+	* "HTML") and for a file with no extension at all.
+	*/
 function formatFileType(mimeType: string | null, filename: string): string {
 	const extension = fileExtension(filename);
 	if (!extension) {
@@ -916,7 +920,7 @@ const gridTiles = $derived(
 	})),
 );
 
-function documentById(id: string): KnowledgeDocumentItem | undefined {
+function documentById(id: string | undefined): KnowledgeDocumentItem | undefined {
 	return paginatedDocuments.find((document) => document.id === id);
 }
 
@@ -929,12 +933,13 @@ function openDocumentById(id: string): void {
 function documentIcon(document: KnowledgeDocumentItem): Component {
 	return (
 		(document.kind ? ARTIFACT_KIND_ICONS[document.kind] : undefined) ??
-		getFileIcon(document.mimeType, document.name)
+		FileText
 	);
 }
 
 /** A tile's second line: the kind, or the file's type (the row's Type pill, in words). */
 function documentTypeLabel(document: KnowledgeDocumentItem): string {
+	if (document.kind === "image") return $t("knowledge.picture");
 	if (document.kind) return $t(`artifacts.type.${document.kind}`);
 	if (
 		document.documentOrigin === "skill_note" ||
@@ -952,52 +957,14 @@ function documentTypeLabel(document: KnowledgeDocumentItem): string {
 }
 
 /**
- * This list's glyph vocabulary. The registry stores a neutral `category` and
- * leaves the icon to the surface (spec conflict 8), so this record is the
- * whole of what used to be a 90-line `getFileIcon` chain. `media` and `other`
- * keep the generic glyph. Once slice B's `FileTypeIcon` takes a
- * `FileTypeCategory`, this record and the Lucide imports collapse into it.
- */
-const CATEGORY_TO_ICON: Record<FileTypeCategory, typeof FileIcon> = {
-	image: Image,
-	pdf: FileText,
-	spreadsheet: Table,
-	presentation: Monitor,
-	document: FileText,
-	text: FileText,
-	code: Code,
-	archive: Archive,
-	media: FileIcon,
-	other: FileIcon,
-};
-
-function getFileIcon(
-	mimeType: string | null,
-	filename: string,
-): typeof FileIcon {
-	return CATEGORY_TO_ICON[getCategory(filename, mimeType)];
-}
-
-/**
- * A row's size: the bytes of the file it downloads, or a dash for a row with no
- * size of its own (a Document, a Canvas and an App are live-edited, so "0 B"
- * would claim a size they do not have; friction audit F23).
- */
+	* A row's size: the bytes of the file it downloads, or a dash for a row with no
+	* size of its own (a Document, a Canvas and an App are live-edited, so "0 B"
+	* would claim a size they do not have; friction audit F23).
+	*/
 function sizeLabel(document: KnowledgeDocumentItem): string {
 	return document.sizeBytes == null
 		? "—"
 		: formatByteSize(document.sizeBytes, { trimWholeUnits: true });
-}
-
-function handleRowClick(event: MouseEvent, document: KnowledgeDocumentItem) {
-	// Don't trigger if clicking on row actions or selection controls
-	if (
-		(event.target as HTMLElement).closest(
-			"button, input, label, .checkbox-label",
-		)
-	)
-		return;
-	openDocument(document);
 }
 
 // A document the reader has not finished with has no AI-facing version yet.
@@ -1020,7 +987,7 @@ async function runExtractionAction(
 	// with the verdict that justified it. Remember the row: it is focusable in
 	// its own right, and it is where a keyboard user should land rather than
 	// on `<body>` at the top of the page.
-	const row = (event.currentTarget as HTMLElement | null)?.closest("tr");
+	const row = (event.currentTarget as HTMLElement | null)?.closest<HTMLElement>(".document-row");
 	extractionActionIds = new Set(extractionActionIds).add(artifactId);
 	try {
 		await action(artifactId);
@@ -1036,11 +1003,11 @@ async function runExtractionAction(
 // ── Re-extract at a different quality ──────────────────────────────────────
 
 /**
- * The tiers, worst to best. The menu is ordered by this rather than by the
- * server's reply so the list reads as a ladder, and so "everything at or below
- * where this document already is" is a prefix rather than a set membership
- * test.
- */
+	* The tiers, worst to best. The menu is ordered by this rather than by the
+	* server's reply so the list reads as a ladder, and so "everything at or below
+	* where this document already is" is a prefix rather than a set membership
+	* test.
+	*/
 const REEXTRACT_TIERS = ["flash", "basic", "standard", "advanced"] as const;
 const REEXTRACT_TIER_KEYS = {
 	flash: "knowledge.extraction.reextract.tier.flash",
@@ -1057,15 +1024,14 @@ type ReextractTierState =
 // One open menu at a time, keyed on the artifact. Tier lists are cached per
 // artifact for the life of the page: they come from one server-wide probe, and
 // re-asking on every open would make the menu feel slower than it is.
-let reextractMenuId = $state<string | null>(null);
 let reextractTiers = $state<Record<string, ReextractTierState>>({});
 
 /**
- * Re-extraction is a MinerU-route promise: a direct-text upload has no tiers
- * to choose between, and a generated output has no source bytes at all. A row
- * with no producer recorded is a pre-Phase-4 document, which is exactly the
- * case this action exists for (D12 — no automatic backfill).
- */
+	* Re-extraction is a MinerU-route promise: a direct-text upload has no tiers
+	* to choose between, and a generated output has no source bytes at all. A row
+	* with no producer recorded is a pre-Phase-4 document, which is exactly the
+	* case this action exists for (D12 — no automatic backfill).
+	*/
 function canReextractDocument(document: KnowledgeDocumentItem): boolean {
 	const job = document.extraction;
 	if (!job || isExtractionInProgress(document)) return false;
@@ -1086,13 +1052,13 @@ function orderedReextractTiers(tiers: string[]): string[] {
 }
 
 /**
- * A second guard, not the only one. `GET .../reextract` now filters the list
- * down to tiers strictly ABOVE the document's own, and POST refuses a lower or
- * equal one outright, so this normally has nothing left to disable. It stays
- * for a row whose `extractionTier` is fresher than the tier list beside it —
- * then the menu says "already at this quality" rather than offering a request
- * the server will refuse.
- */
+	* A second guard, not the only one. `GET .../reextract` now filters the list
+	* down to tiers strictly ABOVE the document's own, and POST refuses a lower or
+	* equal one outright, so this normally has nothing left to disable. It stays
+	* for a row whose `extractionTier` is fresher than the tier list beside it —
+	* then the menu says "already at this quality" rather than offering a request
+	* the server will refuse.
+	*/
 function isReextractTierDisabled(
 	document: KnowledgeDocumentItem,
 	tier: string,
@@ -1105,13 +1071,7 @@ function isReextractTierDisabled(
 	);
 }
 
-async function toggleReextractMenu(event: MouseEvent, artifactId: string) {
-	event.stopPropagation();
-	if (reextractMenuId === artifactId) {
-		reextractMenuId = null;
-		return;
-	}
-	reextractMenuId = artifactId;
+async function loadReextractTiers(artifactId: string) {
 	if (reextractTiers[artifactId]?.kind === "ready") return;
 	if (!onLoadReextractTiers) {
 		reextractTiers = { ...reextractTiers, [artifactId]: { kind: "error" } };
@@ -1131,16 +1091,6 @@ async function toggleReextractMenu(event: MouseEvent, artifactId: string) {
 	}
 }
 
-function closeReextractMenu(artifactId: string, refocus = true) {
-	if (reextractMenuId !== artifactId) return;
-	reextractMenuId = null;
-	if (!refocus) return;
-	const toggle = document.querySelector<HTMLButtonElement>(
-		`[data-reextract-toggle="${CSS.escape(artifactId)}"]`,
-	);
-	toggle?.focus();
-}
-
 async function chooseReextractTier(
 	event: MouseEvent,
 	document_: KnowledgeDocumentItem,
@@ -1149,8 +1099,8 @@ async function chooseReextractTier(
 	event.stopPropagation();
 	const artifactId = document_.displayArtifactId;
 	if (!onReextract || extractionActionIds.has(artifactId)) return;
-	reextractMenuId = null;
-	const row = (event.currentTarget as HTMLElement | null)?.closest("tr");
+	const trigger = rowMenu?.trigger;
+	closeRowMenu();
 	extractionActionIds = new Set(extractionActionIds).add(artifactId);
 	try {
 		await onReextract(artifactId, tier);
@@ -1166,84 +1116,24 @@ async function chooseReextractTier(
 		next.delete(artifactId);
 		extractionActionIds = next;
 		await tick();
-		restoreRowFocus(row);
+		trigger?.focus();
 	}
 }
 
-function restoreRowFocus(row: HTMLTableRowElement | null | undefined) {
+function restoreRowFocus(row: HTMLElement | null | undefined) {
 	if (!row?.isConnected) return;
 	const active = document.activeElement;
 	// Still inside the row (the button survived, or the user moved on
 	// themselves): leave it alone.
 	if (active && active !== document.body && row.contains(active)) return;
-	row.focus();
+	row.querySelector<HTMLElement>(".document-more")?.focus();
 }
 
 function handleDocumentPreviewIntent(document: KnowledgeDocumentItem) {
 	void prewarmDocumentPreview(document);
 }
 
-function handleDeleteClick(event: MouseEvent, documentId: string) {
-	event.stopPropagation();
-	onDelete?.(documentId);
-}
-
-function handleDownloadClick(event: MouseEvent, documentId: string) {
-	event.stopPropagation();
-	onDownload?.(documentId);
-}
-
-// A Document's and an App's row Download (friction audit F23): the same export the
-// panel's Download makes, with the formats the kind has. A Document offers three
-// in a small menu, an App its one file at once, and a Canvas has none here: its
-// picture is drawn by the open board, which the row's Open reaches.
-let downloadMenuId = $state<string | null>(null);
-let downloadMenuStyle = $state("");
 let preparingDownloadIds = $state(new Set<string>());
-
-/** The menu is three items and a heading; room enough to open it below a row's button. */
-const DOWNLOAD_MENU_HEIGHT_PX = 170;
-
-/**
- * The menu is painted in `<body>`, placed from the button that opened it: the table
- * scrolls, and a menu drawn inside it was cut off by the last row's edge (it opened
- * under a short list with its third item out of sight). Below the button when there is
- * room, above it when there is not, and it closes when anything scrolls.
- */
-function toggleDownloadMenu(event: MouseEvent, artifactId: string) {
-	event.stopPropagation();
-	if (downloadMenuId === artifactId) {
-		downloadMenuId = null;
-		return;
-	}
-	const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-	const right = Math.max(8, window.innerWidth - rect.right);
-	downloadMenuStyle =
-		window.innerHeight - rect.bottom >= DOWNLOAD_MENU_HEIGHT_PX
-			? `top: ${rect.bottom + 4}px; right: ${right}px;`
-			: `bottom: ${window.innerHeight - rect.top + 4}px; right: ${right}px;`;
-	downloadMenuId = artifactId;
-	// The menu is a menu: keyboard focus goes to its first item once it is there.
-	void tick().then(() => {
-		document
-			.querySelector<HTMLElement>(
-				'[data-testid="artifact-row-download-menu"] [role="menuitem"]',
-			)
-			?.focus();
-	});
-}
-
-function closeDownloadMenu(artifactId: string, refocus = true) {
-	if (downloadMenuId !== artifactId) return;
-	downloadMenuId = null;
-	if (!refocus) return;
-	document
-		.querySelector<HTMLButtonElement>(
-			`[data-download-toggle="${CSS.escape(artifactId)}"]`,
-		)
-		?.focus();
-}
-
 async function chooseDownloadFormat(
 	event: MouseEvent,
 	document_: KnowledgeDocumentItem,
@@ -1251,8 +1141,8 @@ async function chooseDownloadFormat(
 ) {
 	event.stopPropagation();
 	const artifactId = document_.displayArtifactId;
-	downloadMenuId = null;
 	if (!onDownloadArtifact || preparingDownloadIds.has(artifactId)) return;
+	closeRowMenu();
 	preparingDownloadIds = new Set(preparingDownloadIds).add(artifactId);
 	try {
 		await onDownloadArtifact(document_, format);
@@ -1305,7 +1195,7 @@ async function handleBulkDelete(): Promise<boolean> {
 		const success = await onBulkDelete(idsToDelete);
 		// Only clear selection if delete was explicitly successful
 		if (success === true) {
-			clearSelection();
+			endSelection();
 		}
 		return success;
 	} catch {
@@ -1315,18 +1205,12 @@ async function handleBulkDelete(): Promise<boolean> {
 }
 </script>
 
-<!--
-	One rendering of the Status cell, shared by the desktop column and the
-	mobile meta line, so the two can never drift into saying different things
-	about the same row.
--->
-{#snippet statusContent(document: KnowledgeDocumentItem, badge: ReturnType<typeof deriveDocumentStatus>, busy: boolean, place: 'status' | 'meta')}
+{#snippet statusContent(document: KnowledgeDocumentItem, badge: ReturnType<typeof deriveDocumentStatus>, busy: boolean)}
 	{#if badge?.kind === 'extraction'}
 		{@const job = badge.job}
 		{@const detailKey = extractionDetailKey(job, document)}
 		<span
 			class="extraction-badge"
-			class:is-working={job.status !== 'failed' && job.status !== 'canceled'}
 			class:is-failed={job.status === 'failed' && !isImageWithNoText(document, job)}
 			class:is-canceled={job.status === 'canceled'}
 			data-testid="extraction-status"
@@ -1349,12 +1233,12 @@ async function handleBulkDelete(): Promise<boolean> {
 				})}
 			</span>
 		{/if}
-		<span class="extraction-actions">
+		<span class="extraction-actions document-verdict-actions">
 			{#if canRetryExtraction(document)}
 				<button
 					type="button"
 					class="extraction-action"
-					data-testid={`extraction-retry-${place}`}
+					data-testid="extraction-retry"
 					disabled={busy}
 					aria-busy={busy}
 					aria-label={$t('knowledge.extraction.retryLabel', { name: document.name })}
@@ -1369,7 +1253,7 @@ async function handleBulkDelete(): Promise<boolean> {
 				<button
 					type="button"
 					class="extraction-action"
-					data-testid={`extraction-cancel-${place}`}
+					data-testid="extraction-cancel"
 					disabled={busy}
 					aria-busy={busy}
 					aria-label={$t('knowledge.extraction.cancelLabel', { name: document.name })}
@@ -1388,196 +1272,189 @@ async function handleBulkDelete(): Promise<boolean> {
 	{/if}
 {/snippet}
 
-<!--
-	"Re-extract at a different quality". Lives in the Actions column rather than
-	beside Retry/Cancel because those two only exist while the Status cell has a
-	verdict to show, and the document this action is for is usually one that
-	succeeded — the Status cell has already moved on.
--->
-{#snippet reextractAction(document: KnowledgeDocumentItem, busy: boolean)}
-	{@const artifactId = document.displayArtifactId}
-	{@const open = reextractMenuId === artifactId}
-	{@const state = reextractTiers[artifactId]}
-	<div class="reextract-wrap">
-		<button
-			type="button"
-			class="action-btn"
-			class:is-open={open}
-			data-testid="extraction-reextract-toggle"
-			data-reextract-toggle={artifactId}
-			disabled={busy}
-			aria-busy={busy}
-			aria-haspopup="menu"
-			aria-expanded={open}
-			aria-label={$t('knowledge.extraction.reextract.label', { name: document.name })}
-			title={$t('knowledge.extraction.reextract.label', { name: document.name })}
-			onclick={(e) => void toggleReextractMenu(e, artifactId)}
-		>
-			<RotateCw size={16} strokeWidth={2} aria-hidden="true" />
-		</button>
-		{#if open}
-			<div
-				class="reextract-menu"
-				role="menu"
-				tabindex="-1"
-				data-testid="extraction-reextract-menu"
-				aria-label={$t('knowledge.extraction.reextract.menuLabel')}
-				onclick={(e) => e.stopPropagation()}
-				onkeydown={(e) => {
-					if (e.key === 'Escape') {
-						e.preventDefault();
-						e.stopPropagation();
-						closeReextractMenu(artifactId);
-					}
-				}}
-			>
-				<p class="reextract-menu-label">{$t('knowledge.extraction.reextract.menuLabel')}</p>
-				{#if !state || state.kind === 'loading'}
-					<p class="reextract-menu-note">{$t('knowledge.extraction.reextract.loading')}</p>
-				{:else if state.kind === 'error'}
-					<p class="reextract-menu-note">{$t('knowledge.extraction.reextract.failed')}</p>
-				{:else}
-					{@const tiers = orderedReextractTiers(state.tiers)}
-					{#if tiers.length === 0}
-						<p class="reextract-menu-note">{$t('knowledge.extraction.reextract.empty')}</p>
-					{:else}
-						{#each tiers as tier (tier)}
-							{@const current = document.extractionTier === tier}
-							<button
-								type="button"
-								role="menuitem"
-								class="reextract-menu-item"
-								data-testid={`extraction-reextract-tier-${tier}`}
-								disabled={busy || isReextractTierDisabled(document, tier)}
-								aria-current={current ? 'true' : undefined}
-								onclick={(e) => void chooseReextractTier(e, document, tier)}
-							>
-								<span>{$t(REEXTRACT_TIER_KEYS[tier as keyof typeof REEXTRACT_TIER_KEYS])}</span>
-								{#if current}
-									<span class="reextract-menu-current"
-										>{$t('knowledge.extraction.reextract.current')}</span
-									>
-								{/if}
-							</button>
-						{/each}
-					{/if}
-				{/if}
-			</div>
+{#snippet documentLead(document: KnowledgeDocumentItem)}
+	{@const thumb = documentThumbnail(document)}
+	{@const category = getCategory(document.name, document.mimeType)}
+	{@const KindIcon = document.kind ? ARTIFACT_KIND_ICONS[document.kind] : undefined}
+	<span class="list-lead document-lead" class:list-lead--thumb={thumb !== null} data-testid="file-icon" data-file-category={category}>
+		{#if thumb}
+			<PictureThumb {...thumb} testId="document-thumb" />
+		{:else if KindIcon}
+			<KindIcon size={18} aria-hidden="true" />
+		{:else}
+			<FileTypeIcon {category} size={18} />
+		{/if}
+	</span>
+{/snippet}
+
+{#snippet documentFacts(document: KnowledgeDocumentItem)}
+	{@const version = deriveDocumentVersion(document)}
+	{@const projectNames = linkedProjectNames(document.displayArtifactId)}
+	{@const moment = document.kind ? currentArtifactMoment(observedMoments, document.displayArtifactId, deriveArtifactMoment(document)) : null}
+	{@const phrase = moment && document.kind ? latestMomentPhrase(document.kind, moment, $t) : null}
+	<span class="list-meta document-facts" title={phrase?.text}>
+		{#if shownView === 'list'}
+			<span data-testid="document-kind">{documentTypeLabel(document)}</span>
+			{#if document.sizeBytes != null}<span data-testid="document-size">{sizeLabel(document)}</span>{/if}
+			<span>{formatMediumDateTime(document.createdAt)}</span>
+		{/if}
+		{#if phrase}
+			<span title={phrase.text}>{phrase.text}</span>
+		{:else if version.kind === 'original'}
+			<span>{$t('knowledge.original')}</span>
+		{:else if version.kind === 'version'}
+			<span>v{version.versionNumber}</span>
+		{/if}
+		{#if projectNames.length > 0}
+			<span class="project-link-token" data-testid="project-link-token" title={projectNames.join(', ')}>
+				<Folder size={12} aria-hidden="true" />
+				{projectNames.length === 1 ? $t('projects.linkedInLibraryOne') : $t('projects.linkedInLibrary', {count: projectNames.length})}
+			</span>
+		{/if}
+	</span>
+{/snippet}
+
+{#snippet documentMain(document: KnowledgeDocumentItem)}
+	<button type="button" class="list-main document-open" title={document.name}
+		aria-label={document.name} disabled={!selecting && !canOpenDocument(document)}
+		onclick={() => selecting ? toggleSelection(document.id) : openDocument(document)}
+		onpointerenter={() => handleDocumentPreviewIntent(document)}
+		onfocus={() => handleDocumentPreviewIntent(document)}>
+		{@render documentLead(document)}
+		<span class="list-text">
+			<span class="list-title clamp document-title">{document.name}</span>
+			{@render documentFacts(document)}
+		</span>
+	</button>
+	{@render statusContent(document, deriveDocumentStatus(document), extractionActionIds.has(document.displayArtifactId))}
+{/snippet}
+
+{#snippet selectDocument(document: KnowledgeDocumentItem)}
+	<label class="list-check">
+		<input type="checkbox" class="checkbox" checked={selectedIds.has(document.id)}
+			onchange={() => toggleSelection(document.id)}
+			aria-label={$t('knowledge.selectDocument', {name: document.name})} />
+	</label>
+{/snippet}
+
+{#snippet moreDocument(document: KnowledgeDocumentItem)}
+	<button type="button" class="btn-icon-bare document-more" data-testid="knowledge-row-menu"
+		aria-haspopup="menu" aria-expanded={rowMenu?.id === document.id}
+		aria-label={$t('knowledge.rowMenu', {name: document.name})}
+		onclick={(event) => {
+			rowMenu = rowMenu?.id === document.id ? null : {id: document.id, trigger: event.currentTarget, panel: 'actions'};
+		}}>
+		<Ellipsis size={18} aria-hidden="true" />
+	</button>
+{/snippet}
+
+{#snippet readPanel(document: KnowledgeDocumentItem)}
+	{@const content = document.promptArtifactId ? aiVersionContent[document.promptArtifactId] : undefined}
+	<div class="ai-version-panel">
+		<div>
+			<h4 class="ai-version-label">{$t('knowledge.whatAiSees')}</h4>
+			<p class="ai-version-explainer">{$t('knowledge.whatAiSeesDescription')}</p>
+		</div>
+		{#if content?.loading}
+			<div class="ai-version-loading"><Spinner size={16} /> {$t('knowledge.aiVersionLoading')}</div>
+		{:else if content?.error}
+			<div class="ai-version-error">{content.error}</div>
+		{:else if content?.text}
+			<pre class="ai-version-content">{content.text}</pre>
+		{:else}
+			<div class="ai-version-empty">{$t('knowledge.aiVersionNoContent')}</div>
 		{/if}
 	</div>
 {/snippet}
 
-<!-- A Document's, a Canvas's and an App's own row actions: Open (the way a file's
-     row opens, by its own button as well as by the row) and, where the kind has a file
-     to hand over, Download. -->
-{#snippet artifactRowActions(document: KnowledgeDocumentItem)}
-	{@const artifactId = document.displayArtifactId}
-	{@const preparing = preparingDownloadIds.has(artifactId)}
-	{@const menuOpen = downloadMenuId === artifactId}
-	{@const downloadLabel = $t('artifacts.document.export.title', { title: document.name })}
-	<button
-		type="button"
-		class="action-btn"
-		data-testid="artifact-row-open"
-		aria-label={$t('artifacts.card.openA11y', { title: document.name })}
-		title={$t('artifacts.card.openA11y', { title: document.name })}
-		onclick={(e) => {
-			e.stopPropagation();
-			openDocument(document);
-		}}
-	>
-		<PanelRightOpen size={16} strokeWidth={2} aria-hidden="true" />
-	</button>
-	{#if document.kind === 'document'}
-		<div class="reextract-wrap">
-			<button
-				type="button"
-				class="action-btn"
-				class:is-open={menuOpen}
-				data-testid="artifact-row-download"
-				data-download-toggle={artifactId}
-				disabled={preparing}
-				aria-busy={preparing}
-				aria-haspopup="menu"
-				aria-expanded={menuOpen}
-				aria-label={downloadLabel}
-				title={preparing ? $t('artifacts.document.export.preparing') : downloadLabel}
-				onclick={(e) => toggleDownloadMenu(e, artifactId)}
-			>
-				{#if preparing}
-					<Spinner size={16} />
-				{:else}
-					<Download size={16} strokeWidth={2} aria-hidden="true" />
-				{/if}
+{#snippet rowActions(document: KnowledgeDocumentItem, menu: NonNullable<typeof rowMenu>)}
+	{@const id = document.displayArtifactId}
+	{@const preparing = preparingDownloadIds.has(id)}
+	{@const tiers = reextractTiers[id]}
+	{#if menu.panel === 'actions'}
+		<button type="button" class="menu-item" role="menuitem" data-testid="artifact-row-open"
+			disabled={!canOpenDocument(document)} onclick={() => { openDocument(document); closeRowMenu(); }}>
+			<PanelRightOpen size={16} aria-hidden="true" />{$t('knowledge.open')}
+		</button>
+		{#if !document.kind || document.kind === 'document' || document.kind === 'app'}
+			<button type="button" class="menu-item" role="menuitem" data-testid="artifact-row-download" disabled={preparing}
+				aria-busy={preparing} title={preparing ? $t('artifacts.document.export.preparing') : undefined}
+				onclick={(event) => {
+					if (document.kind === 'document') rowMenu = {...menu, panel: 'download'};
+					else if (document.kind === 'app') void chooseDownloadFormat(event, document, 'html');
+					else { onDownload?.(document.id); closeRowMenu(); }
+				}}>
+				<Download size={16} aria-hidden="true" />{$t('knowledge.download')}
 			</button>
-			{#if menuOpen}
-				<div
-					class="reextract-menu download-menu"
-					role="menu"
-					tabindex="-1"
-					style={downloadMenuStyle}
-					use:portalToBody
-					data-testid="artifact-row-download-menu"
-					aria-label={downloadLabel}
-					onclick={(e) => e.stopPropagation()}
-					onkeydown={(e) => {
-						if (e.key === 'Escape') {
-							e.preventDefault();
-							e.stopPropagation();
-							closeDownloadMenu(artifactId);
-						}
-					}}
-				>
-					<p class="reextract-menu-label">{downloadLabel}</p>
-					{#each EXPORT_ARTIFACT_DOCUMENT_FORMATS as format (format)}
-						<button
-							type="button"
-							role="menuitem"
-							class="reextract-menu-item"
-							data-testid={`artifact-row-download-${format}`}
-							onclick={(e) => void chooseDownloadFormat(e, document, format)}
-						>
-							<span>{$t(`artifacts.document.export.${format}`)}</span>
+		{/if}
+		{#if !document.kind}
+			<button type="button" class="menu-item" role="menuitem" data-testid="what-ai-sees-button"
+				disabled={!hasNormalisedVersion(document)}
+				title={!hasNormalisedVersion(document) ? $t(isExtractionInProgress(document) ? 'knowledge.extraction.inProgressTooltip' : 'knowledge.noNormalisedVersion') : undefined}
+				onclick={() => {
+					if (document.promptArtifactId) void toggleAiVersion(document.id, document.promptArtifactId);
+					closeRowMenu();
+				}}>
+				<Eye size={16} aria-hidden="true" />
+				{$t(expandedAiVersions.has(document.id) ? 'knowledge.hideAiVersion' : 'knowledge.whatAiSees')}
+			</button>
+			{#if canReextractDocument(document)}
+				<button type="button" role="menuitem" class="menu-item" data-testid="extraction-reextract-toggle"
+					disabled={extractionActionIds.has(id)}
+					onclick={() => {rowMenu = {...menu, panel: 'reextract'}; void loadReextractTiers(id);}}>
+					<RotateCw size={16} aria-hidden="true" />{$t('knowledge.extraction.reextract.menuLabel')}
+				</button>
+			{/if}
+		{/if}
+		<button type="button" role="menuitem" class="menu-item" onclick={() => {
+			selecting = true;
+			selectedIds = new Set(selectedIds).add(document.id);
+			closeRowMenu();
+		}}><SquareCheck size={16} aria-hidden="true" />{$t('knowledge.select')}</button>
+		<div class="menu-sep" role="separator"></div>
+		<button type="button" role="menuitem" class="menu-item menu-item--danger" onclick={() => { onDelete?.(document.id); closeRowMenu(); }}>
+			<Trash2 size={16} aria-hidden="true" />{$t('common.delete')}
+		</button>
+	{:else}
+		<button type="button" role="menuitem" class="menu-item" onclick={() => (rowMenu = {...menu, panel: 'actions'})}>
+			{$t('knowledge.menuBack')}
+		</button>
+		{#if menu.panel === 'download'}
+			<div data-testid="artifact-row-download-menu">
+				{#each EXPORT_ARTIFACT_DOCUMENT_FORMATS as format (format)}
+					<button type="button" role="menuitem" class="menu-item" data-testid={`artifact-row-download-${format}`}
+						onclick={(event) => void chooseDownloadFormat(event, document, format)}>
+						{$t(`artifacts.document.export.${format}`)}
+					</button>
+				{/each}
+			</div>
+		{:else}
+			<div data-testid="extraction-reextract-menu">
+				{#if !tiers || tiers.kind === 'loading'}
+					<p class="menu-label">{$t('knowledge.extraction.reextract.loading')}</p>
+				{:else if tiers.kind === 'error'}
+					<p class="menu-label">{$t('knowledge.extraction.reextract.failed')}</p>
+				{:else}
+					{@const ordered = orderedReextractTiers(tiers.tiers)}
+					{#if ordered.length === 0}<p class="menu-label">{$t('knowledge.extraction.reextract.empty')}</p>{/if}
+					{#each ordered as tier (tier)}
+						<button type="button" role="menuitem" class="menu-item" data-testid={`extraction-reextract-tier-${tier}`}
+							disabled={extractionActionIds.has(id) || isReextractTierDisabled(document, tier)}
+							aria-current={document.extractionTier === tier ? "true" : undefined}
+							onclick={(event) => void chooseReextractTier(event, document, tier)}>
+							{$t(REEXTRACT_TIER_KEYS[tier as keyof typeof REEXTRACT_TIER_KEYS])}
+							{#if document.extractionTier === tier}<span>{$t('knowledge.extraction.reextract.current')}</span>{/if}
 						</button>
 					{/each}
-				</div>
-			{/if}
-		</div>
-	{:else if document.kind === 'app'}
-		<button
-			type="button"
-			class="action-btn"
-			data-testid="artifact-row-download"
-			disabled={preparing}
-			aria-busy={preparing}
-			aria-label={downloadLabel}
-			title={preparing ? $t('artifacts.document.export.preparing') : downloadLabel}
-			onclick={(e) => void chooseDownloadFormat(e, document, 'html')}
-		>
-			{#if preparing}
-				<Spinner size={16} />
-			{:else}
-				<Download size={16} strokeWidth={2} aria-hidden="true" />
-			{/if}
-		</button>
+				{/if}
+			</div>
+		{/if}
 	{/if}
 {/snippet}
 
-<svelte:window
-	onclick={() => {
-		if (reextractMenuId) closeReextractMenu(reextractMenuId, false);
-		if (downloadMenuId) closeDownloadMenu(downloadMenuId, false);
-	}}
-	onscrollcapture={() => {
-		if (downloadMenuId) closeDownloadMenu(downloadMenuId, false);
-	}}
-	onresize={() => {
-		if (downloadMenuId) closeDownloadMenu(downloadMenuId, false);
-	}}
-/>
-
 <div
-	class="documents-list-wrapper"
+	class="documents-list-wrapper" data-kit
+	bind:this={documentsPane}
 	class:drag-over={isDragOver}
 	role="region"
 	aria-label={$t('knowledge.documents')}
@@ -1586,7 +1463,7 @@ async function handleBulkDelete(): Promise<boolean> {
 	ondragover={handleDragOver}
 	ondrop={handleDrop}
 >
-	<!-- The Status column, spoken once per real change. A badge that swaps
+	<!-- Extraction status, spoken once per real change. A badge that swaps
 	     "Reading" for "Ready" is invisible to a screen reader otherwise. -->
 	<div
 		class="sr-only"
@@ -1663,6 +1540,16 @@ async function handleBulkDelete(): Promise<boolean> {
 				<span class="count-badge" aria-hidden="true">{formatCountBadge(activeFilterCount)}</span>
 			{/if}
 		</button>
+		{#if tableOffered}
+			<div class="seg" role="group" aria-label={$t('common.view.label')} data-testid="documents-density">
+				<button type="button" class="seg-option density-option" aria-pressed={!tableRequested} onclick={() => (tableRequested = false)}>
+					<LayoutList size={14} aria-hidden="true" /><span>{$t('knowledge.list')}</span>
+				</button>
+				<button type="button" class="seg-option density-option" aria-pressed={tableRequested} onclick={() => (tableRequested = true)}>
+					<Table size={14} aria-hidden="true" /><span>{$t('knowledge.tableView')}</span>
+				</button>
+			</div>
+		{/if}
 		{#if onUpload}
 			<button
 				type="button"
@@ -1762,7 +1649,7 @@ async function handleBulkDelete(): Promise<boolean> {
 		</div>
 	{/if}
 	{#if gridOffered}
-		<div class="flex justify-end"><ListGridToggle view={documentsView} onChange={chooseView} testIdPrefix="documents-view" /></div>
+		<div class="flex justify-end"><ListGridToggle view={picturesView} onChange={choosePicturesView} testIdPrefix="documents-view" /></div>
 	{/if}
 	{#if displayDocuments.length === 0}
 		<div class="empty empty--compact" data-kit>
@@ -1791,364 +1678,108 @@ async function handleBulkDelete(): Promise<boolean> {
 					}}
 				/>
 			</div>
-		{:else}
-			<div class="table-container">
-				<!-- A zero-height mark at the very top of the card. Once it has
-				     scrolled out of the scroll container the header is pinned,
-				     and it says so with a shadow. -->
-				<div
-					class="sticky-sentinel"
-					bind:this={stickySentinel}
-					aria-hidden="true"
-				></div>
-				<table class="documents-table">
-					<thead class:is-stuck={headerStuck} data-testid="documents-table-head">
+		{:else if shownView === 'table'}
+			<div class="table-wrap table-wrap--framed" data-kit>
+				<table class="table table--fixed table--compact" aria-label={$t('knowledge.documents')}>
+					<colgroup>
+						{#if selecting}<col style="--w: 50px" />{/if}
+						<col />
+						<col style="--w: 19%" />
+						<col style="--w: 24%" />
+						<col style="--w: 13%" />
+						<col style="--w: 50px" />
+					</colgroup>
+					<thead data-testid="documents-table-head">
 						<tr>
-							<th class="col-checkbox">
-								<label class="checkbox-label">
-									<input
-										type="checkbox"
-										class="checkbox"
-										checked={isAllSelected}
-										indeterminate={isIndeterminate}
-										onchange={toggleSelectAll}
-										aria-label={$t('knowledge.selectAll')}
-									/>
-								</label>
-							</th>
-							<th class="col-icon" scope="col" aria-label={$t('knowledge.type')}></th>
-							<th class="col-name" scope="col" aria-sort={getAriaSort('name')}>
-								<button
-									type="button"
-									class="sort-button"
-									class:is-active={activeSortKey === 'name'}
-									onclick={() => toggleSort('name')}
-								>
-									{$t('knowledge.name')} <span class="sort-indicator">{getSortIndicator('name')}</span>
-								</button>
-							</th>
-							<th class="col-version" scope="col">{$t('knowledge.version')}</th>
-							<th class="col-type" scope="col" aria-sort={getAriaSort('type')}>
-								<button
-									type="button"
-									class="sort-button"
-									class:is-active={activeSortKey === 'type'}
-									onclick={() => toggleSort('type')}
-								>
-									{$t('knowledge.type')} <span class="sort-indicator">{getSortIndicator('type')}</span>
-								</button>
-							</th>
-							<th class="col-status" scope="col">{$t('knowledge.status')}</th>
-							<th class="col-size" scope="col" aria-sort={getAriaSort('size')}>
-								<button
-									type="button"
-									class="sort-button"
-									class:is-active={activeSortKey === 'size'}
-									onclick={() => toggleSort('size')}
-								>
-									{$t('knowledge.size')} <span class="sort-indicator">{getSortIndicator('size')}</span>
-								</button>
-							</th>
-							<th class="col-date" scope="col" aria-sort={getAriaSort('date')}>
-								<button
-									type="button"
-									class="sort-button"
-									class:is-active={activeSortKey === 'date'}
-									onclick={() => toggleSort('date')}
-								>
-									{$t('knowledge.date')} <span class="sort-indicator">{getSortIndicator('date')}</span>
-								</button>
-							</th>
-							<th class="col-actions" scope="col">{$t('knowledge.actions')}</th>
+							{#if selecting}
+								<th scope="col">
+									<label class="list-check">
+										<input type="checkbox" class="checkbox" checked={isAllSelected} indeterminate={isIndeterminate}
+											onchange={toggleSelectAll} aria-label={$t('knowledge.selectAll')} />
+									</label>
+								</th>
+							{/if}
+							{#each tableColumns as column (column)}
+								{@const SortIcon = activeSortKey !== column ? ArrowDownUp : activeSortDirection === 'asc' ? ArrowUp : ArrowDown}
+								<th scope="col" aria-sort={getAriaSort(column)} class:table-num={column === 'size'}>
+									<button type="button" class="table-sort" onclick={() => toggleSort(column)}>
+										{$t(`knowledge.${column}`)} <SortIcon size={14} aria-hidden="true" />
+									</button>
+								</th>
+							{/each}
+							<th scope="col"><span class="sr-only">{$t('knowledge.actions')}</span></th>
 						</tr>
 					</thead>
 					<tbody>
-						{#each paginatedDocuments as document, index (document.id)}
-							{@const Icon = getFileIcon(document.mimeType, document.name)}
-							{@const ArtifactIcon = document.kind
-								? ARTIFACT_KIND_ICONS[document.kind]
-								: undefined}
-							{@const versionBadge = deriveDocumentVersion(document)}
-							{@const artifactMoment = document.kind
-								? currentArtifactMoment(observedMoments, document.displayArtifactId, deriveArtifactMoment(document))
-								: null}
-							{@const momentPhrase = artifactMoment && document.kind
-								? latestMomentPhrase(document.kind, artifactMoment, $t)
-								: null}
-							{@const statusBadge = deriveDocumentStatus(document)}
-							{@const aiVersionAvailable = hasNormalisedVersion(document)}
-							{@const extracting = isExtractionInProgress(document)}
-							{@const extractionBusy = extractionActionIds.has(document.displayArtifactId)}
-							{@const thumb = documentThumbnail(document)}
-							<tr
-								class="document-row document-list-item"
-								class:selected={selectedIds.has(document.id)}
-								in:rowReveal={{ duration: index >= paginationLimit && currentPage > startPage ? MOTION_DURATION.standard : 0, easing: MOTION_EASE.out }}
-								class:is-extracting={extracting}
-								onclick={(e) => handleRowClick(e, document)}
-								onpointerenter={() => handleDocumentPreviewIntent(document)}
-								onfocus={() => handleDocumentPreviewIntent(document)}
-								tabindex="0"
-								onkeydown={(e) => {
-									if (e.key === 'Enter' || e.key === ' ') {
-										e.preventDefault();
-										openDocument(document);
-									}
-								}}
-							>
-								<td class="col-checkbox">
-									<label class="checkbox-label">
-										<input
-											type="checkbox"
-											class="checkbox"
-											checked={selectedIds.has(document.id)}
-											onchange={() => toggleSelection(document.id)}
-											onclick={(e) => e.stopPropagation()}
-											aria-label={$t('knowledge.selectDocument', { name: document.name })}
-										/>
-									</label>
-								</td>
-								<td class="col-icon">
-									<div class="file-icon" class:has-thumb={thumb !== null} data-testid="file-icon">
-										{#if thumb}
-											<PictureThumb {...thumb} testId="document-thumb" />
-										{:else if ArtifactIcon}
-											<ArtifactIcon size={18} strokeWidth={1.5} aria-hidden="true" />
-										{:else}
-											<Icon size={18} strokeWidth={1.5} aria-hidden="true" />
-										{/if}
-									</div>
-								</td>
-								<td class="col-name">
-									<div class="document-card-main">
-										<div class="document-name">
-											<span class="document-title">{document.name}</span>
-											{#if linkedProjectNames(document.displayArtifactId).length > 0}
-												<!-- A document a project knows says so where it is named:
-												     the token is the only place the library admits that
-												     something outside it holds this file. -->
-												<span
-													class="project-link-token"
-													data-testid="project-link-token"
-													title={linkedProjectNames(document.displayArtifactId).join(', ')}
-												>
-													<Folder size={11} strokeWidth={1.9} aria-hidden="true" />
-													{linkedProjectNames(document.displayArtifactId).length === 1
-														? $t('projects.linkedInLibraryOne')
-														: $t('projects.linkedInLibrary', { count: linkedProjectNames(document.displayArtifactId).length })}
-												</span>
-											{/if}
-										</div>
-										<div class="mobile-document-meta">
-											{#if document.kind}
-												{#if momentPhrase}
-													<span class="moment-chip" title={momentPhrase.text}>{momentPhrase.text}</span>
-												{/if}
-											{:else}
-												{#if versionBadge.kind === 'original'}
-													<span class="original-badge">{$t('knowledge.original')}</span>
-												{:else if versionBadge.kind === 'version'}
-													<span class="version-badge">v{versionBadge.versionNumber}</span>
-												{/if}
-											{/if}
-											{@render statusContent(document, statusBadge, extractionBusy, 'meta')}
-											{#if document.kind}
-												<span class="type-badge type-artifact">{$t(`artifacts.type.${document.kind}`)}</span>
-											{:else if document.documentOrigin === 'skill_note' || document.type === 'skill_note'}
-												<span class="type-badge type-skill-note">{$t('knowledge.skillNote')}</span>
-											{:else if document.documentOrigin === 'generated' || document.type === 'generated_output'}
-												<span class="type-badge type-generated">{$t('knowledge.generated')}</span>
-											{:else}
-												<span class="type-badge type-uploaded">{formatFileType(document.mimeType, document.name)}</span>
-											{/if}
-											<span>{sizeLabel(document)}</span>
-											<span>{formatMediumDateTime(document.createdAt)}</span>
-										</div>
-									</div>
-								</td>
-								<td class="col-version" data-mobile-label={$t('knowledge.version')}>
-									{#if document.kind}
-										{#if momentPhrase}
-											<!-- What happened last and when, never a number (ruling 76, A1). -->
-											<span class="moment" title={momentPhrase.text}>
-												<span class="moment-headline">{momentPhrase.headline}</span>
-												{#if momentPhrase.when}
-													<span class="moment-when">{momentPhrase.when}</span>
-												{/if}
-											</span>
-										{:else}
-											<span class="cell-blank" aria-hidden="true">—</span>
-										{/if}
-									{:else if versionBadge.kind === 'original'}
-										<span class="original-badge">{$t('knowledge.original')}</span>
-									{:else if versionBadge.kind === 'version'}
-										<span class="version-badge">v{versionBadge.versionNumber}</span>
-									{:else}
-										<span class="cell-blank" aria-hidden="true">—</span>
-									{/if}
-								</td>
-								<td class="col-type" data-mobile-label={$t('knowledge.type')}>
-									{#if document.kind}
-										<span class="type-badge type-artifact">{$t(`artifacts.type.${document.kind}`)}</span>
-									{:else if document.documentOrigin === 'skill_note' || document.type === 'skill_note'}
-										<span class="type-badge type-skill-note">{$t('knowledge.skillNote')}</span>
-									{:else if document.documentOrigin === 'generated' || document.type === 'generated_output'}
-										<span class="type-badge type-generated">{$t('knowledge.generated')}</span>
-									{:else}
-										<span class="type-badge type-uploaded">{formatFileType(document.mimeType, document.name)}</span>
-									{/if}
-								</td>
-								<td class="col-status" data-mobile-label={$t('knowledge.status')}>
-									{#if statusBadge}
-										{@render statusContent(document, statusBadge, extractionBusy, 'status')}
-									{:else}
-										<!-- No extraction verdict and no version family: neither
-										     current nor historical, and nothing left to process. -->
-										<span class="cell-blank" aria-hidden="true">—</span>
-									{/if}
-								</td>
-								<td class="col-size" data-mobile-label={$t('knowledge.size')}>
-									{sizeLabel(document)}
-								</td>
-								<td class="col-date" data-mobile-label={$t('knowledge.date')}>
-									{formatMediumDateTime(document.createdAt)}
-								</td>
-								<td class="col-actions">
-									<div class="action-buttons">
-										{#if !document.kind}
-											{#if aiVersionAvailable}
-												<button
-													type="button"
-													class="action-btn action-btn-ai"
-													data-testid="what-ai-sees-button"
-													aria-label={expandedAiVersions.has(document.id)
-														? $t('knowledge.hideAiVersion')
-														: $t('knowledge.whatAiSees')}
-													title={expandedAiVersions.has(document.id)
-														? $t('knowledge.hideAiVersion')
-														: $t('knowledge.whatAiSees')}
-													onclick={(e) => {
-														e.stopPropagation();
-														void toggleAiVersion(document.id, document.promptArtifactId!);
-													}}
-												>
-													<Eye size={16} strokeWidth={2} aria-hidden="true" />
-												</button>
-											{:else}
-												<!-- Kept as a greyed slot rather than removed, so the action
-												     column does not jitter between rows and the absence is
-												     explained on hover. -->
-												{@const absenceReason = extracting
-													? $t('knowledge.extraction.inProgressTooltip')
-													: $t('knowledge.noNormalisedVersion')}
-												<span
-													class="action-btn action-btn-disabled"
-													data-testid="what-ai-sees-disabled"
-													title={absenceReason}
-													aria-label={absenceReason}
-													role="img"
-												>
-													<Eye size={16} strokeWidth={2} aria-hidden="true" />
-												</span>
-											{/if}
-											{#if canReextractDocument(document)}
-												{@render reextractAction(document, extractionBusy)}
-											{/if}
-											<button
-												type="button"
-												class="action-btn"
-												aria-label={$t('filePreview.download', { filename: document.name })}
-												title={$t('filePreview.download', { filename: document.name })}
-												onclick={(e) => handleDownloadClick(e, document.id)}
-											>
-												<Download size={16} strokeWidth={2} aria-hidden="true" />
-											</button>
-										{:else if document.kind === 'document' || document.kind === 'canvas' || document.kind === 'app'}
-											{@render artifactRowActions(document)}
-										{/if}
-										<button
-											type="button"
-											class="action-btn action-btn-danger"
-											aria-label={$t('knowledge.deleteConfirm')}
-											title={$t('knowledge.deleteConfirm')}
-											onclick={(e) => handleDeleteClick(e, document.id)}
-										>
-											<Trash2 size={16} strokeWidth={2} aria-hidden="true" />
-										</button>
-									</div>
-								</td>
+						{#each paginatedDocuments as document (document.id)}
+							<tr class="document-row" data-document-kind={document.kind} data-document-origin={document.documentOrigin ?? (document.type === 'generated_output' ? 'generated' : undefined)} class:is-selected={selectedIds.has(document.id)}>
+								{#if selecting}<td>{@render selectDocument(document)}</td>{/if}
+								<td>{@render documentMain(document)}</td>
+								<td class="document-cell" title={documentTypeLabel(document)}>{documentTypeLabel(document)}</td>
+								<td class="document-cell" title={formatMediumDateTime(document.createdAt)}>{formatMediumDateTime(document.createdAt)}</td>
+								<td class="table-num document-cell">{sizeLabel(document)}</td>
+								<td>{@render moreDocument(document)}</td>
 							</tr>
-							{#if document.normalizedAvailable && document.promptArtifactId && expandedAiVersions.has(document.id)}
-								{@const promptId = document.promptArtifactId}
-								{@const content = aiVersionContent[promptId] ?? null}
-								<tr class="ai-version-row">
-									<td class="col-checkbox"></td>
-									<td class="col-icon"></td>
-									<td colspan="7" class="ai-version-cell">
-										<div class="ai-version-panel">
-											<div class="ai-version-header">
-												<h4 class="ai-version-label">{$t('knowledge.whatAiSees')}</h4>
-												<p class="ai-version-explainer">{$t('knowledge.whatAiSeesDescription')}</p>
-											</div>
-											{#if content?.loading}
-												<div class="ai-version-loading">
-													<Spinner size={16} />
-													{$t('knowledge.aiVersionLoading')}
-												</div>
-											{:else if content?.error}
-												<div class="ai-version-error">{content.error}</div>
-											{:else if content?.text}
-												<pre class="ai-version-content">{content.text}</pre>
-											{:else}
-												<div class="ai-version-empty">{$t('knowledge.aiVersionNoContent')}</div>
-											{/if}
-										</div>
-									</td>
-								</tr>
+							{#if expandedAiVersions.has(document.id)}
+								<tr><td colspan={selecting ? 6 : 5}>{@render readPanel(document)}</td></tr>
 							{/if}
 						{/each}
 					</tbody>
 				</table>
 			</div>
+		{:else}
+			{#each documentGroups as group (group.label)}
+				<section aria-label={group.label || $t('knowledge.documents')}>
+					{#if group.label}
+						<div class="section-head section-head--inset">
+							<h3 class="section-title">{group.label}</h3>
+							<span class="section-count">{formatCountBadge(group.documents.length)}</span>
+						</div>
+					{/if}
+					<ul class="list document-rows" data-kit>
+						{#each group.documents as document (document.id)}
+							<li class="document-row" data-document-kind={document.kind} data-document-origin={document.documentOrigin ?? (document.type === 'generated_output' ? 'generated' : undefined)}
+								in:rowReveal={{duration: currentPage > startPage ? MOTION_DURATION.standard : 0, easing: MOTION_EASE.out}}>
+								<div class="list-row" class:list-row--pick={selecting} class:is-selected={selectedIds.has(document.id)}>
+									{#if selecting}{@render selectDocument(document)}{/if}
+									<div class="document-info">{@render documentMain(document)}</div>
+									<div class="list-trail">{@render moreDocument(document)}</div>
+								</div>
+								{#if expandedAiVersions.has(document.id)}{@render readPanel(document)}{/if}
+							</li>
+						{/each}
+					</ul>
+				</section>
+			{/each}
 		{/if}
 
-		{#if displayDocuments.length > 0}
-			<!-- Bulk action bar -->
-			{#if hasSelection}
-				<div class="bulk-action-bar" role="toolbar" aria-label={$t('knowledge.bulkActionsLabel')}>
-					<div class="bulk-info">
-						<span class="bulk-count">{selectedCount} {$t('knowledge.selected')}</span>
-						<button
-							type="button"
-							class="bulk-btn bulk-btn-secondary bulk-select-all"
-							data-testid="bulk-select-all"
-							onclick={toggleSelectAll}
-							aria-pressed={isAllSelected}
-						>
-							{$t('knowledge.selectAllCounted', { count: paginatedDocuments.length })}
-						</button>
-					</div>
-					<div class="bulk-actions">
-						<button
-							type="button"
-							class="bulk-btn bulk-btn-danger"
-							onclick={handleBulkDelete}
-							disabled={!onBulkDelete}
-						>
-							{$t('knowledge.deleteSelected')}
-						</button>
-						<button
-							type="button"
-							class="bulk-btn bulk-btn-secondary"
-							onclick={clearSelection}
-						>
-							{$t('knowledge.clear')}
-						</button>
-					</div>
-				</div>
+		{#if rowMenu}
+			{@const item = documentById(rowMenu?.id)}
+			{#if item}
+				{#key rowMenu.panel}
+					<Menu open trigger={rowMenu.trigger} label={$t('knowledge.rowMenu', {name: item.name})} onClose={closeRowMenu} align="end">
+						{@render rowActions(item, rowMenu)}
+					</Menu>
+				{/key}
 			{/if}
-
 		{/if}
+
+		<div class="toolbar toolbar--dock selection-dock" data-kit role="toolbar"
+			aria-label={$t('knowledge.bulkActionsLabel')} hidden={!selecting || shownView === 'grid'}>
+			<button type="button" class="btn-icon-bare" aria-label={$t('knowledge.doneSelecting')} onclick={endSelection}>
+				<X size={18} aria-hidden="true" />
+			</button>
+			<span class="toolbar-count" aria-live="polite">{$t('knowledge.selectedCount', {count: new Intl.NumberFormat($uiLanguage).format(selectedCount)})}</span>
+			<button type="button" class="btn-ghost" data-testid="bulk-select-all" onclick={toggleSelectAll} aria-pressed={isAllSelected}
+				disabled={paginatedDocuments.length === 0}>
+				{$t('knowledge.selectAllCounted', {count: paginatedDocuments.length})}
+			</button>
+			<button type="button" class="btn-danger selection-delete" onclick={handleBulkDelete} disabled={!onBulkDelete || selectedCount === 0}
+				aria-label={$t('knowledge.deleteSelected')}>
+				<Trash2 size={16} aria-hidden="true" /><span>{$t('knowledge.deleteSelected')}</span>
+			</button>
+		</div>
+
 		{#if startPage > 1 || currentPage < totalPages}
 			<div class="list-more">
 				{#if startPage > 1}
@@ -2170,7 +1801,7 @@ async function handleBulkDelete(): Promise<boolean> {
 </div>
 
 <style>
-	/* Announced, never drawn: the Status column already says this on screen. */
+	/* Announced, never drawn: the visible verdict already gives this status. */
 	.sr-only {
 		position: absolute;
 		width: 1px;
@@ -2294,169 +1925,6 @@ async function handleBulkDelete(): Promise<boolean> {
 		border: 0;
 	}
 
-	/* `clip`, not `hidden`: both crop the header's and the last row's corners
-	   to the container's radius, but `hidden` makes the container a scroll
-	   container, and a sticky header inside one stops sticking to the page.
-	   `clip` is not a scroll container, so the corners read as one rounded box
-	   AND the header still pins. */
-	.table-container {
-		border-radius: var(--knowledge-card-radius);
-		border: 1px solid var(--border-default);
-		background: var(--surface-elevated);
-		overflow: clip;
-	}
-
-	/* Desktop: let the table grow with the page scroll instead of nesting its own
-	   inner scroll container. The sticky header remains sticky against the page. */
-	@media (min-width: 720px) {
-		.table-container {
-			max-height: none;
-		}
-
-		.documents-table thead {
-			position: sticky;
-			top: var(--section-index-strip-height, 0px);
-			z-index: 10;
-		}
-	}
-
-	/* Fixed layout, not auto: with nine columns an auto table sizes itself to
-	   its widest cell and grows straight out of the card — at 1024px the old
-	   auto table was 120px wider than the panel holding it. Fixed gives every
-	   short column the room it needs and lets the name take whatever is left,
-	   at any width, without a horizontal scrollbar and without giving up the
-	   sticky header. */
-	.documents-table {
-		width: 100%;
-		table-layout: fixed;
-		border-collapse: collapse;
-	}
-
-	.sticky-sentinel {
-		height: 0;
-	}
-
-	.documents-table thead {
-		position: sticky;
-		top: var(--section-index-strip-height, 0px);
-		z-index: 10;
-	}
-
-	/* The header band is painted on the cells, not on the <thead>: under
-	   `border-collapse: collapse` a row's own background and border are the
-	   first thing a browser drops. A band of the page surface over the card's
-	   elevated surface is the same step the memory filter bar takes, and the
-	   hairline is an inset shadow so it survives the collapse. */
-	.documents-table thead th {
-		background: var(--surface-page);
-		box-shadow: inset 0 -1px 0 var(--border-default);
-		transition: box-shadow var(--duration-standard) var(--ease-out);
-	}
-
-	/* Only once it is actually pinned. */
-	.documents-table thead.is-stuck th {
-		box-shadow:
-			inset 0 -1px 0 var(--border-default),
-			0 6px 10px -8px rgba(0, 0, 0, 0.35);
-	}
-
-	/* The band has to reach the card's rounded corners, and the container
-	   clips the overhang. */
-	.documents-table thead th:first-child {
-		border-top-left-radius: var(--knowledge-card-radius);
-	}
-
-	.documents-table thead th:last-child {
-		border-top-right-radius: var(--knowledge-card-radius);
-	}
-
-	/* Pinned, the card's top edge is somewhere above the viewport, so a
-	   rounded band floating over square rows reads as a mistake. */
-	.documents-table thead.is-stuck th:first-child,
-	.documents-table thead.is-stuck th:last-child {
-		border-top-left-radius: 0;
-		border-top-right-radius: 0;
-	}
-
-	.documents-table th {
-		padding: var(--space-sm) var(--space-md);
-		text-align: left;
-		font-size: 0.68rem;
-		font-weight: 500;
-		text-transform: uppercase;
-		letter-spacing: 0.12em;
-		color: var(--text-muted);
-		vertical-align: middle;
-	}
-
-	/* Same grammar as the users table in settings: the header hovers to accent,
-	   the column being sorted keeps the primary text colour, and the caret that
-	   says which way is the only accent mark in the row. */
-	.sort-button {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.32rem;
-		padding: 0;
-		border: none;
-		background: transparent;
-		font: inherit;
-		letter-spacing: inherit;
-		text-transform: inherit;
-		color: inherit;
-		cursor: pointer;
-		border-radius: var(--radius-sm);
-		transition: color var(--duration-standard) var(--ease-out);
-	}
-
-	.sort-button:hover {
-		color: var(--accent);
-	}
-
-	.sort-button:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
-	}
-
-	.sort-button.is-active {
-		color: var(--text-primary);
-	}
-
-	.sort-indicator {
-		font-size: 0.72rem;
-		line-height: 1;
-		opacity: 0.55;
-	}
-
-	.sort-button.is-active .sort-indicator {
-		opacity: 1;
-		color: var(--accent);
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.sort-button {
-			transition: none !important;
-		}
-	}
-
-	/* The gallery stands where the table does, with its room above and below. */
-	.documents-grid-wrap {
-		padding: var(--space-md) 0;
-	}
-
-	/* An empty cell wears the same box as the badge it stands in for, with a
-	   transparent border, so its dash starts on the badge's text origin
-	   instead of 6px to its left. */
-	.cell-blank {
-		display: inline-flex;
-		align-items: center;
-		min-height: 1.35rem;
-		padding: 0.125rem 0.375rem;
-		border: 1px solid transparent;
-		color: var(--text-muted);
-		font-size: 0.8125rem;
-		line-height: 1;
-	}
-
 	.status-badge {
 		display: inline-flex;
 		align-items: center;
@@ -2473,17 +1941,7 @@ async function handleBulkDelete(): Promise<boolean> {
 		letter-spacing: 0.05em;
 	}
 
-	/* The extraction ledger's verdict. It shares the Status column's badge
-	   geometry so a row that is mid-extraction does not change the column's
-	   height, and only the colour says which of the three moods it is in.
-	   `white-space: normal` (not the version/type/size/date columns' nowrap) is
-	   the point of this rule, not an oversight: "Extracting text" and
-	   "Retrieving text" are wider than the Status column ever gets between
-	   1024px and 1440px, and a `nowrap` badge does not shrink to fit — it draws
-	   past the column's edge and over the Size cell's numbers. Wrapping onto a
-	   second line keeps the badge inside its own cell at every width the
-	   fixed-layout table is drawn at; `overflow-wrap: break-word` is the
-	   fallback for the one width where even a single word does not fit. */
+	/* Extraction warnings may wrap in a narrow pane. */
 	.extraction-badge {
 		display: inline-flex;
 		align-items: flex-start;
@@ -2554,529 +2012,6 @@ async function handleBulkDelete(): Promise<boolean> {
 		cursor: default;
 	}
 
-	/* The row is not openable while the reader still owes it text; say so with
-	   the cursor as well as with the tooltip on the greyed eye. */
-	.document-row.is-extracting {
-		cursor: default;
-	}
-
-	/* Greyed, not gone: the slot keeps the action column from jittering. At
-	   0.25 it had all but vanished in dark, where it must still read as a
-	   deliberate absence rather than a rendering fault. */
-	.action-btn-disabled {
-		opacity: 0.4;
-		cursor: default;
-	}
-
-	.documents-table td {
-		padding: var(--space-md);
-		border-bottom: 1px solid var(--border-subtle);
-		vertical-align: middle;
-	}
-
-	.documents-table tbody tr:last-child td {
-		border-bottom: none;
-	}
-
-	.document-row {
-		cursor: pointer;
-		transition: background-color var(--duration-standard) var(--ease-out);
-	}
-
-	.document-row:hover {
-		background: color-mix(in srgb, var(--accent) 4%, transparent 96%);
-	}
-
-	:global(.dark) .document-row:hover {
-		background: color-mix(in srgb, var(--accent) 7%, transparent 93%);
-	}
-
-	.document-row:focus-visible {
-		outline: 2px solid var(--focus-ring);
-		outline-offset: -2px;
-	}
-
-	/* Version and Status are columns of their own now, so the row has nine
-	   cells to fit inside the card. The two glyph columns give their padding
-	   back, and the short columns refuse to wrap — a date broken over three
-	   lines is what pushed the table past the card's edge. */
-	/* Scoped through `.documents-table` so these beat the blanket
-	   `.documents-table td` padding — at the generic 16px a 36px glyph column
-	   has 4px of content left and the file icon collapses to a dot. */
-	/* The two glyph columns, measured against each other rather than each
-	   padded by feel. The tick box ends exactly on the checkbox cell's right
-	   edge (0.75rem of padding + the 0.75rem the 44px hit area leaves around a
-	   20px box), and the file glyph starts 0.75rem past it — left-aligned, so
-	   that padding IS the gap. At the old values they were 5px apart and read
-	   as one two-part control. Both stay on the row's middle line: the cells
-	   are `vertical-align: middle` and both wrappers centre on the cross
-	   axis. */
-	.documents-table .col-checkbox {
-		width: 2.75rem;
-		padding-left: 0.75rem;
-		padding-right: 0;
-		vertical-align: middle;
-	}
-
-	/* Wide enough for a picture's 40 px thumbnail (Task 22); icons sit left in it. */
-	.documents-table .col-icon {
-		width: calc(40px + 0.75rem + var(--space-sm));
-		padding-left: 0.75rem;
-		padding-right: var(--space-sm);
-		vertical-align: middle;
-	}
-
-	.documents-table .col-icon .file-icon {
-		justify-content: flex-start;
-	}
-
-	/* Proportional, not fixed rem: the table is drawn from 720px of card up,
-	   and columns fixed in rem would leave the name a sliver at the narrow
-	   end. Percentages shrink together and always leave the name the rest. */
-	.col-version {
-		width: 14%;
-	}
-
-	.col-type {
-		width: 12%;
-	}
-
-	/* Wider than its neighbours' 8-9%: unlike a version or type badge, the
-	   extraction chip's text ("Extracting text", "Retrieving text") is
-	   sentence-length, not a three-letter tag. The extra 2% comes off the name
-	   column's remainder rather than out of version/type/size/date, whose
-	   widths are each tuned to their own content elsewhere in this file. */
-	.col-status {
-		width: 11%;
-	}
-
-	.col-size {
-		width: 8%;
-	}
-
-	/* Wide enough for "Sep 11, 2026, 7:25 PM" on ONE line at the narrowest
-	   width the table is drawn at. It used to be overridden to 140px further
-	   down, which broke the date over two lines on every row. */
-	/* "Nov 16, 2026, 12:08 AM" measures about 181px; at 17% the column gave 176
-	   and the ellipsis clipped the AM/PM at 1280. 20% fits it at 1280 and 1024,
-	   and the cell truncates only in the narrow band where the card layout has
-	   not taken over yet. */
-	.col-date {
-		width: 20%;
-	}
-
-	/* Three 32px squares and two 4px gaps need 104px of content; at 11% the
-	   column gave 82px, so the flex row shrank every button to about 26px (the
-	   "uneven touch surfaces") and its overflow went left into the date. */
-	.col-actions {
-		width: 13%;
-	}
-
-	.documents-table th.col-actions {
-		text-align: right;
-	}
-
-	.col-version,
-	.col-size,
-	.col-date {
-		white-space: nowrap;
-	}
-
-	/* Status is deliberately NOT in the nowrap group above: its content is the
-	   one badge in this row that does not reliably fit on one line (see
-	   `.extraction-badge`), and a column that cannot wrap can only overflow. */
-	.col-status {
-		white-space: normal;
-	}
-
-	/* The default cell padding is tuned for a three-letter type tag, not a
-	   two-line sentence — at `var(--space-md)` on both sides it leaves the
-	   extraction chip less room to wrap into than the column already has.
-	   Scoped through `.documents-table .col-status` for the same reason the
-	   glyph columns override padding: to beat `.documents-table th`/`td`'s
-	   own rule on specificity. Vertical padding is untouched. */
-	.documents-table .col-status,
-	.documents-table .col-version {
-		padding-left: 0.5rem;
-		padding-right: 0.5rem;
-	}
-
-	/* A column of measurements reads down its last digit, like every other
-	   numeric column in the app (see `td.numeric` in the settings users
-	   table). Centred, "144.5 KB" and "3.0 KB" agreed on nothing. */
-	.documents-table th.col-size,
-	.documents-table td.col-size {
-		text-align: right;
-		font-variant-numeric: tabular-nums;
-	}
-
-	/* Fixed layout gives this column whatever the others leave, so a long
-	   file name wraps inside its cell instead of widening the table. */
-	.col-name {
-		overflow-wrap: anywhere;
-	}
-
-	.file-icon {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		color: var(--icon-muted);
-	}
-
-	.document-name {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--space-sm);
-		font-size: 0.875rem;
-		font-weight: 500;
-		color: var(--text-primary);
-		min-width: 0;
-	}
-
-	/* The linked-project token. Deliberately quieter than the row's own name
-	   and the same height as the badges beside it: it is a fact about the
-	   document, not a second title. */
-	.project-link-token {
-		display: inline-flex;
-		flex: none;
-		align-items: center;
-		gap: 3px;
-		padding: 0.1rem 0.4rem;
-		border: 1px solid var(--border-subtle);
-		border-radius: var(--radius-sm);
-		background: var(--surface-elevated);
-		color: var(--text-muted);
-		font-size: 0.68rem;
-		font-weight: 500;
-		line-height: 1.2;
-		white-space: nowrap;
-	}
-
-	.document-card-main {
-		min-width: 0;
-	}
-
-	.mobile-document-meta {
-		display: none;
-	}
-
-	.version-badge {
-		display: inline-flex;
-		align-items: center;
-		min-height: 1.35rem;
-		line-height: 1;
-		white-space: nowrap;
-		padding: 0.125rem 0.375rem;
-		border-radius: var(--radius-sm);
-		background: color-mix(in srgb, var(--accent) 15%, transparent);
-		color: var(--accent);
-		font-size: 0.6875rem;
-		font-weight: 600;
-		text-transform: uppercase;
-		letter-spacing: 0.05em;
-	}
-
-	/* What happened to an artifact last, where a file family's "v3" would stand: the
-	   headline and, under it, when. It wraps (the cell is narrow, the phrase is a
-	   sentence), and the full phrase is its tooltip. */
-	.moment {
-		display: flex;
-		flex-direction: column;
-		gap: 0.0625rem;
-		min-width: 0;
-		white-space: normal;
-		line-height: 1.25;
-		font-size: 0.75rem;
-	}
-
-	.moment-headline {
-		color: var(--text-primary);
-		font-weight: 500;
-		overflow-wrap: anywhere;
-	}
-
-	.moment-when {
-		color: var(--text-muted);
-		font-size: 0.6875rem;
-	}
-
-	.original-badge {
-		display: inline-flex;
-		align-items: center;
-		min-height: 1.35rem;
-		line-height: 1;
-		white-space: nowrap;
-		padding: 0.125rem 0.375rem;
-		border-radius: var(--radius-sm);
-		background: color-mix(in srgb, var(--success) 15%, transparent);
-		color: var(--success);
-		font-size: 0.6875rem;
-		font-weight: 600;
-		text-transform: uppercase;
-		letter-spacing: 0.05em;
-	}
-
-	.historical-badge {
-		display: inline-flex;
-		align-items: center;
-		min-height: 1.35rem;
-		line-height: 1;
-		white-space: nowrap;
-		padding: 0.125rem 0.375rem;
-		border-radius: var(--radius-sm);
-		background: var(--surface-elevated);
-		color: var(--text-muted);
-		font-size: 0.6875rem;
-		font-weight: 500;
-		text-transform: uppercase;
-		letter-spacing: 0.05em;
-	}
-
-	.type-badge {
-		display: inline-flex;
-		align-items: center;
-		min-height: 1.35rem;
-		padding: 0.125rem 0.5rem;
-		border-radius: var(--radius-full);
-		font-size: 0.6875rem;
-		font-weight: 500;
-		line-height: 1;
-		white-space: nowrap;
-		text-transform: uppercase;
-		letter-spacing: 0.05em;
-	}
-
-	.type-uploaded {
-		background: color-mix(in srgb, var(--accent) 15%, transparent);
-		color: var(--accent);
-		border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
-	}
-
-	.type-generated {
-		background: color-mix(in srgb, var(--text-muted) 15%, transparent);
-		color: var(--text-muted);
-		border: 1px solid color-mix(in srgb, var(--text-muted) 30%, transparent);
-	}
-
-	.type-skill-note {
-		background: color-mix(in srgb, var(--success) 15%, transparent);
-		color: var(--success);
-		border: 1px solid color-mix(in srgb, var(--success) 30%, transparent);
-	}
-
-	.type-artifact {
-		background: color-mix(in srgb, var(--accent) 15%, transparent);
-		color: var(--accent);
-		border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
-	}
-
-
-
-
-	.documents-table td.col-size,
-	.documents-table td.col-date {
-		font-size: 0.8125rem;
-		color: var(--text-secondary);
-	}
-
-	/* The actions cell's own 16px gutter on each side came out of the buttons'
-	   width; 4px each side keeps the group intact and still separates it from
-	   the date column's 16px. */
-	.documents-table .col-actions {
-		padding-left: var(--space-xs);
-		padding-right: var(--space-xs);
-	}
-
-	/* Below about 1100px the date column is narrower than "Nov 16, 2026,
-	   12:07 AM", and a nowrap cell that overflows runs under the first action
-	   icon. It truncates inside its own cell instead; at 1280 it still fits in
-	   full. */
-	.documents-table td.col-date {
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
-
-	/* Keep room for the name when the table fits but the date needs to clip. */
-	@container knowledge-documents (max-width: 800px) {
-		.col-date {
-			width: 17%;
-		}
-	}
-
-	.action-buttons {
-		display: flex;
-		flex: none;
-		gap: var(--space-xs);
-		justify-content: flex-end;
-	}
-
-	/* A button keeps its square: without this the flex row shrank each one by
-	   a fraction of a pixel and the row read as uneven. */
-	.action-btn {
-		flex: none;
-	}
-
-	/* One control family: every row action is the same square, at every
-	   width, and only colour changes between variants (`-ai`, `-danger`,
-	   `is-open`, disabled). The size is a pointer-class fact, not a
-	   width-class one, so the phone card layout draws the same boxes as the
-	   desktop table: 32px for a fine pointer, a 44px touch target for a
-	   coarse one. The gap is the same spacing token in both. */
-	.action-btn {
-		--action-btn-size: 32px;
-		box-sizing: border-box;
-		display: inline-flex;
-		flex: none;
-		align-items: center;
-		justify-content: center;
-		width: var(--action-btn-size);
-		height: var(--action-btn-size);
-		min-width: var(--action-btn-size);
-		min-height: var(--action-btn-size);
-		padding: 0;
-		border: 1px solid transparent;
-		border-radius: var(--radius-md);
-		background: transparent;
-		color: var(--icon-muted);
-		line-height: 0;
-		overflow: hidden;
-		cursor: pointer;
-		transition: all var(--duration-standard) var(--ease-out);
-	}
-
-	/* A coarse pointer's visible box is the touch target, and it is drawn on
-	   every button of the row, not only on some variants. */
-	@media (pointer: coarse) {
-		.action-btn {
-			--action-btn-size: 44px;
-			border-color: var(--border-subtle);
-			background: var(--surface-page);
-		}
-	}
-
-	.action-btn:hover {
-		background: color-mix(in srgb, var(--text-primary) 8%, transparent 92%);
-		color: var(--icon-primary);
-	}
-
-	.action-btn-danger:hover {
-		background: color-mix(in srgb, var(--danger) 12%, transparent);
-		color: var(--danger);
-	}
-
-	.action-btn-ai:hover {
-		background: color-mix(in srgb, var(--accent) 12%, transparent);
-		color: var(--accent);
-	}
-
-	.action-btn-ai:active {
-		background: color-mix(in srgb, var(--accent) 20%, transparent);
-	}
-
-	.action-btn:disabled {
-		cursor: default;
-		opacity: 0.5;
-	}
-
-	/* The re-extract tier menu. Anchored to its own button rather than to the
-	   cell so it opens under the control that was pressed, and right-aligned so
-	   it never escapes the table's right edge. */
-	.reextract-wrap {
-		position: relative;
-		display: flex;
-		flex: none;
-		align-items: center;
-		justify-content: center;
-	}
-
-	.action-btn.is-open {
-		background: color-mix(in srgb, var(--text-primary) 8%, transparent 92%);
-		color: var(--icon-primary);
-	}
-
-	.reextract-menu {
-		position: absolute;
-		top: calc(100% + var(--space-2xs, 2px));
-		right: 0;
-		z-index: 20;
-		display: flex;
-		min-width: 200px;
-		flex-direction: column;
-		gap: 2px;
-		padding: var(--space-xs);
-		border: 1px solid var(--border-subtle);
-		border-radius: var(--radius-md);
-		background: var(--surface-raised, var(--surface-page));
-		box-shadow: var(--shadow-md, 0 8px 24px rgb(0 0 0 / 18%));
-		text-align: left;
-	}
-
-	/* The Download menu of a Document's row is painted in <body> and placed from its
-	   button (position and edge are inline), so the table's own scrolling cannot cut
-	   it off; it is the re-extract menu's look, fixed to the viewport. */
-	.download-menu {
-		position: fixed;
-		top: auto;
-		z-index: var(--z-menu);
-	}
-
-	.reextract-menu-label {
-		margin: 0;
-		padding: var(--space-2xs, 2px) var(--space-xs);
-		font-size: 0.6875rem;
-		font-weight: 600;
-		letter-spacing: 0.04em;
-		text-transform: uppercase;
-		color: var(--text-muted);
-	}
-
-	.reextract-menu-note {
-		margin: 0;
-		padding: var(--space-xs);
-		font-size: 0.75rem;
-		color: var(--text-secondary);
-	}
-
-	.reextract-menu-item {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-sm);
-		padding: var(--space-xs);
-		border: none;
-		border-radius: var(--radius-sm);
-		background: transparent;
-		font-size: 0.8125rem;
-		color: var(--text-primary);
-		cursor: pointer;
-		text-align: left;
-	}
-
-	.reextract-menu-item:hover:not(:disabled) {
-		background: color-mix(in srgb, var(--accent) 12%, transparent);
-	}
-
-	.reextract-menu-item:disabled {
-		cursor: default;
-		color: var(--text-muted);
-	}
-
-	.reextract-menu-current {
-		font-size: 0.6875rem;
-		text-transform: uppercase;
-		letter-spacing: 0.04em;
-		color: var(--text-muted);
-	}
-
-	.ai-version-row {
-		background: color-mix(in srgb, var(--surface-page) 94%, var(--accent) 6%);
-	}
-
-	.ai-version-cell {
-		padding: var(--space-sm) var(--space-lg) var(--space-md) var(--space-lg);
-	}
-
 	.ai-version-panel {
 		display: flex;
 		max-height: 320px;
@@ -3139,371 +2074,113 @@ async function handleBulkDelete(): Promise<boolean> {
 	}
 
 	/* Checkbox styles */
-	.col-checkbox {
-		width: 44px;
-		text-align: center;
+	.documents-grid-wrap {
+		padding: var(--space-md) 0;
 	}
-
-	.checkbox-label {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		min-width: 44px;
-		min-height: 44px;
-		cursor: pointer;
+	.document-rows {
+		list-style: none;
+		padding: 0;
+		margin: 0;
 	}
-
-	/* `.checkbox` draws the shared tick box. */
-
-	/* Selected row highlight */
-	.document-row.selected {
-		background: color-mix(in srgb, var(--accent) 8%, transparent);
+	.document-rows > .document-row + .document-row {
+		border-top: 1px solid var(--border-subtle);
 	}
-
-	.document-row.selected:hover {
-		background: color-mix(in srgb, var(--accent) 12%, transparent);
+	.document-rows > .document-row > .list-row {
+		padding-inline: var(--space-sm);
 	}
-
-	/* Bulk action bar */
-	.bulk-action-bar {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		padding: var(--space-md) var(--space-lg);
-		margin-top: var(--space-md);
-		border-radius: var(--knowledge-card-radius);
-		border: 1px solid var(--border-default);
-		background: var(--surface-elevated);
-		flex-wrap: wrap;
-		gap: var(--space-md);
-	}
-
-	.bulk-info {
-		display: flex;
-		align-items: center;
-		gap: var(--space-sm);
-		flex-wrap: wrap;
-	}
-
-	.bulk-count {
-		font-size: 0.875rem;
-		font-weight: 500;
-		color: var(--text-primary);
-	}
-
-	.bulk-select-all {
-		font-weight: 400;
-	}
-
-	.bulk-actions {
-		display: flex;
-		gap: var(--space-sm);
-		align-items: center;
-	}
-
-	.bulk-btn {
+	.density-option {
 		display: inline-flex;
 		align-items: center;
-		justify-content: center;
 		gap: var(--space-xs);
-		min-height: 34px;
-		padding: 0.3125rem 0.75rem;
-		border-radius: var(--radius-md);
-		font-family: var(--font-sans);
-		font-size: var(--text-sm);
-		font-weight: 500;
-		letter-spacing: 0.025em;
-		white-space: nowrap;
-		cursor: pointer;
-		transition:
-			background-color var(--duration-standard) var(--ease-out),
-			border-color var(--duration-standard) var(--ease-out),
-			color var(--duration-standard) var(--ease-out);
-		border: 1px solid transparent;
+	}
+	.document-rows .document-info {
+		padding-block: 4px;
+	}
+	.table td:has(.document-more), .table th:last-child {
+		padding-inline: 3px;
+	}
+	.document-lead[data-file-category="spreadsheet"] {
+		color: var(--success-text);
+	}
+	.documents-toolbar > :global(.search) {
+		min-width: 0;
 	}
 
-	.bulk-btn:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
+	.document-info {
+		flex: 1;
+		min-width: 0;
 	}
-
-	/* Straight off `.btn-danger` in app.css: 12% fill, 38% border, and the
-	   hover that goes with them. */
-	.bulk-btn-danger {
-		background: color-mix(in srgb, var(--danger) 12%, transparent);
+	.document-open {
+		width: 100%;
+		padding: 0;
+		text-align: start;
+	}
+	.document-more {
+		flex: none;
+	}
+	.document-open:disabled {
+		cursor: default;
+	}
+	.document-title {
+		hyphens: auto;
+		overflow-wrap: anywhere;
+	}
+	.document-facts {
+		min-height: 0;
+	}
+	.document-verdict-actions:empty {
+		display: none;
+	}
+	.document-facts > span + span::before {
+		content: "·";
+		padding-inline: var(--space-xs);
+	}
+	.document-lead {
+		flex: none;
+	}
+	.document-lead[data-file-category="pdf"] {
 		color: var(--danger);
-		border-color: color-mix(in srgb, var(--danger) 38%, transparent);
 	}
-
-	.bulk-btn-danger:hover:not(:disabled) {
-		background: color-mix(in srgb, var(--danger) 18%, transparent);
-		border-color: color-mix(in srgb, var(--danger) 55%, transparent);
+	.document-lead[data-file-category="document"] {
+		color: var(--info);
 	}
-
-	.bulk-btn-secondary {
-		background: var(--surface-page);
-		color: var(--text-secondary);
-		border-color: var(--border-default);
+	.project-link-token {
+		display: inline-flex;
+		align-items: center;
+		gap: 3px;
 	}
-
-	.bulk-btn-secondary:hover {
-		background: color-mix(in srgb, var(--text-primary) 7%, var(--surface-page));
-		color: var(--text-primary);
-		border-color: color-mix(in srgb, var(--text-primary) 30%, transparent);
+	.document-cell {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
-
-	.bulk-btn:disabled {
-		opacity: 0.5;
-		cursor: not-allowed;
+	.document-row.is-selected {
+		background: var(--surface-hover);
 	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.bulk-btn,
-		.action-btn,
-		.document-row {
-			transition: none !important;
-		}
+	.selection-dock {
+		width: fit-content;
+		max-width: 100%;
+		align-self: center;
 	}
-
-	/* The index and a docked viewer both take width from this pane. */
-	@container knowledge-documents (max-width: 720px) {
-		.documents-list {
-			min-width: 0;
-			width: 100%;
-			max-width: 100%;
-			overflow-x: clip;
-		}
-
-		.table-container {
-			max-height: none;
-			overflow: visible;
-			border: 0;
-			border-radius: 0;
-			background: transparent;
-		}
-
-		.documents-table,
-		.documents-table tbody {
-			display: block;
-			width: 100%;
-		}
-
-		.documents-table thead {
-			display: none;
-		}
-
-		.documents-table tbody {
-			display: flex;
-			flex-direction: column;
-			gap: var(--space-sm);
-		}
-
-		.documents-table .document-list-item {
-			display: grid;
-			grid-template-columns: 44px 40px minmax(0, 1fr);
-			grid-template-areas:
-				"check icon name"
-				"actions actions actions";
-			column-gap: 0.68rem;
-			row-gap: 0.72rem;
-			align-items: start;
-			padding: 0.92rem;
-			border: 1px solid var(--border-default);
-			border-radius: var(--radius-md);
-			background: var(--surface-elevated);
-			box-shadow: 0 1px 0 color-mix(in srgb, var(--border-subtle) 70%, transparent);
-		}
-
-		.documents-table td {
-			padding: 0;
-			border-bottom: 0;
-		}
-
-		/* The card lays these two out on a grid, so the desktop table's
-		   measured paddings are given back. */
-		.documents-table .col-checkbox {
-			grid-area: check;
-			width: 44px;
-			padding-left: 0;
-			margin: -0.55rem 0 -0.45rem -0.55rem;
-		}
-
-		.documents-table .col-icon {
-			grid-area: icon;
-			width: 40px;
-			min-height: 34px;
-			padding: 0;
-			justify-self: center;
-		}
-
-		/* The card layout draws the glyph in a 34px tile of its own, so it
-		   goes back to the middle of that tile. */
-		.documents-table .col-icon .file-icon {
-			width: 34px;
-			height: 34px;
-			justify-content: center;
-			border-radius: var(--radius-md);
-			background: var(--surface-page);
-			border: 1px solid var(--border-subtle);
-			color: var(--icon-primary);
-		}
-
-		/* A picture's card shows its thumbnail, which brings its own edge. */
-		.documents-table .col-icon .file-icon.has-thumb {
-			width: 40px;
-			height: 40px;
-			border: 0;
-			background: none;
-		}
-
-		.documents-table .col-name {
-			grid-area: name;
-			min-width: 0;
-			padding-top: 0.02rem;
-		}
-
-		.document-card-main {
-			display: flex;
-			min-width: 0;
-			flex-direction: column;
-			gap: 0.56rem;
-		}
-
-		.document-name {
-			align-items: flex-start;
-			min-width: 0;
-			gap: 0.36rem 0.48rem;
-			font-size: 0.92rem;
-			line-height: 1.34;
-		}
-
-		.document-title {
-			flex: 1 1 100%;
-			min-width: 0;
-			overflow-wrap: anywhere;
-		}
-
-		/* Every column the card layout re-states inside `.mobile-document-meta`
-		   is hidden here. Version and Status were left visible: with no
-		   grid-area of their own they auto-placed into fresh rows of the card
-		   grid, so each row drew its badges twice — and an unversioned upload
-		   drew two stray em dashes. */
-		.documents-table .col-version {
-			display: none;
-		}
-
-		.documents-table .col-status {
-			display: none;
-		}
-
-		.documents-table .col-type {
-			display: none;
-		}
-
-		.documents-table .col-size {
-			display: none;
-		}
-
-		.documents-table .col-date {
-			display: none;
-		}
-
-		.documents-table .col-actions {
-			grid-area: actions;
-			width: 100%;
-			padding-top: 0.16rem;
-		}
-
-		.mobile-document-meta {
-			display: inline-flex;
-			align-items: center;
-			flex-wrap: wrap;
-			gap: 0.42rem;
-			max-width: 100%;
-			font-size: 0.75rem;
-			line-height: 1.2;
-			color: var(--text-secondary);
-		}
-
-		.mobile-document-meta > span:not(.type-badge):not(.version-badge):not(
-				.original-badge
-			):not(.historical-badge) {
-			display: inline-flex;
-			align-items: center;
-			min-height: 1.5rem;
-			padding: 0.18rem 0.44rem;
-			border-radius: var(--radius-sm);
-			border: 1px solid var(--border-subtle);
-			background: var(--surface-page);
-			white-space: nowrap;
-		}
-
-		/* Every badge in the card's meta row stands the same height, so the
-		   line reads as one band rather than as three staggered lozenges. */
-		.mobile-document-meta .type-badge,
-		.mobile-document-meta .version-badge,
-		.mobile-document-meta .original-badge,
-		.mobile-document-meta .historical-badge {
-			min-height: 1.5rem;
-			padding: 0.18rem 0.5rem;
-		}
-
-		.ai-version-row {
-			display: block;
-			margin-top: calc(-1 * var(--space-xs));
-			border: 1px solid var(--border-default);
-			border-radius: var(--radius-md);
-			background: color-mix(in srgb, var(--surface-page) 94%, var(--accent) 6%);
-		}
-
-		.ai-version-row > td {
-			display: none;
-		}
-
-		.ai-version-row > .ai-version-cell {
-			display: block;
-			padding: var(--space-sm);
-		}
-
-		.ai-version-panel {
-			max-height: min(360px, 58vh);
-			gap: var(--space-sm);
-		}
-
-		.ai-version-content {
-			padding: var(--space-sm);
-			font-size: 0.76rem;
-		}
-
-		.type-badge,
-		.version-badge,
-		.original-badge,
-		.historical-badge {
-			letter-spacing: 0.02em;
-			white-space: nowrap;
-			flex: 0 0 auto;
-			width: max-content;
-			max-width: none;
-			overflow: visible;
-		}
-
-		/* The action buttons are the same control family here as in the table:
-		   same square, same gap. Only their container changes. */
-
-		.bulk-btn {
-			min-height: 44px;
+	.selection-delete {
+		margin-inline-start: auto;
+	}
+	.ai-version-panel {
+		padding: var(--space-md);
+	}
+	.historical-badge {
+		color: var(--text-muted);
+		font-size: var(--text-xs);
+	}
+	@media (pointer: coarse) {
+		.list-check, .document-more {
 			min-width: 44px;
+			min-height: 44px;
 		}
-
-		.bulk-action-bar {
-			border-radius: var(--radius-md);
-			padding: var(--space-sm);
+	}
+	@container knowledge-documents (max-width: 420px) {
+		.selection-delete span {
+			display: none;
 		}
-
-		.bulk-actions {
-			width: 100%;
-			justify-content: space-between;
-		}
-
 	}
 </style>

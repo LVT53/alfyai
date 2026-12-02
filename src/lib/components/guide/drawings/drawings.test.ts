@@ -165,6 +165,9 @@ describe("the guide's drawings", () => {
 			"knowledge.documents",
 			"knowledge.searchPlaceholder",
 			"knowledge.filter",
+			"knowledge.list",
+			"knowledge.tableView",
+			"knowledge.thisWeek",
 			"knowledge.upload",
 			"settingsConnections",
 			"connections.addConnection.title",
@@ -464,7 +467,7 @@ describe("the guide's drawings", () => {
 		expect(drawn).toEqual(real);
 	});
 
-	it("draws the Knowledge Base toolbar with search, Filter and Upload", () => {
+	it("draws the Knowledge Base toolbar with search, Filter, view and Upload", () => {
 		const { container } = render(SectionDrawing, {
 			props: { section: "yourThings", lit: null },
 		});
@@ -473,7 +476,7 @@ describe("the guide's drawings", () => {
 			Array.from(toolbar?.children ?? [], (control) =>
 				control.textContent?.trim(),
 			),
-		).toEqual(["Search files", "Filter", "Upload"]);
+		).toEqual(["Search files", "Filter", "List", "Table", "Upload"]);
 	});
 
 	it("draws the sidebar's sections in the order the real sidebar does", () => {
