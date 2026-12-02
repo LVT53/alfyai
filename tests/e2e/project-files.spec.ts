@@ -17,7 +17,12 @@ import {
 } from "../../src/lib/shared/artifacts/canvas-body";
 import { testUserId } from "./artifact-canvas-helpers";
 import { tapArea } from "./artifact-document-polish-helpers";
-import { ensureSidebarExpanded, login, waitForHydration } from "./helpers";
+import {
+	ensureSidebarExpanded,
+	login,
+	openKnowledgeSection,
+	waitForHydration,
+} from "./helpers";
 import { sameOriginHeader } from "./request-origin";
 
 /**
@@ -685,7 +690,7 @@ test.describe("Project files", () => {
 			page.getByRole("heading", { name: "Knowledge Base" }),
 		).toBeVisible();
 		await waitForHydration(page);
-		await page.getByRole("tab", { name: "Documents" }).click();
+		await openKnowledgeSection(page, "documents");
 
 		const singleRow = page
 			.locator("tbody tr")
@@ -715,7 +720,7 @@ test.describe("Project files", () => {
 		const looseName = `Token loose ${randomUUID().slice(0, 6)}.txt`;
 		await uploadLibraryDocument(page, { name: looseName });
 		await page.reload({ waitUntil: "domcontentloaded" });
-		await page.getByRole("tab", { name: "Documents" }).click();
+		await openKnowledgeSection(page, "documents");
 		const looseRow = page.locator("tbody tr").filter({ hasText: looseName });
 		await expect(looseRow).toBeVisible({ timeout: 15000 });
 		await expect(looseRow.getByTestId("project-link-token")).toHaveCount(0);

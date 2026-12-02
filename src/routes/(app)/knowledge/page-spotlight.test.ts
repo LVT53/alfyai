@@ -53,9 +53,7 @@ const KnowledgePage = Page as unknown as Component<{
 
 const ringing = () => [...document.querySelectorAll(".spotlight-ring")];
 
-// The Feature Guide's Show me for Memory and for the Knowledge Base's
-// Documents: the page names the two spots on its tabs (`knowledgeTabs`), and
-// the tab bar (`PageSwitcher`) carries the marker. The page opens on Documents.
+// The Feature Guide's Show me rings the Memory and Documents section links.
 describe("Knowledge page — the guide's Show me", () => {
 	let restoreLayout: () => void = () => undefined;
 
@@ -76,33 +74,33 @@ describe("Knowledge page — the guide's Show me", () => {
 		spotlightRequest.set(null);
 	});
 
-	it("rings the Memory tab when Show me asks for Memory", () => {
+	it("rings the Memory section when Show me asks for Memory", () => {
 		requestSpotlight("knowledge.memory");
 
 		render(KnowledgePage, { data: pageData() });
 
 		expect(get(spotlightRequest)).toBeNull();
 		vi.advanceTimersToNextFrame();
-		const tab = screen.getByRole("tab", { name: /^Memory$/ });
-		expect(ringing()).toEqual([tab]);
-		expect(vi.mocked(tab.scrollIntoView).mock.contexts).toEqual([tab]);
-		// It is the other tab that is open, and the ring is on the one asked for.
-		expect(screen.getByRole("tab", { name: "Documents" })).toHaveAttribute(
-			"aria-selected",
+		const link = screen.getByRole("link", { name: /^Memory$/ });
+		expect(ringing()).toEqual([link]);
+		expect(vi.mocked(link.scrollIntoView).mock.contexts).toEqual([link]);
+		// It is the other section that is open, and the ring is on the one asked for.
+		expect(screen.getByRole("link", { name: "Documents" })).toHaveAttribute(
+			"aria-current",
 			"true",
 		);
 	});
 
-	it("rings the Documents tab when Show me asks for the Knowledge Base", () => {
+	it("rings the Documents section when Show me asks for the Knowledge Base", () => {
 		requestSpotlight("knowledge.library");
 
 		render(KnowledgePage, { data: pageData() });
 
 		expect(get(spotlightRequest)).toBeNull();
 		vi.advanceTimersToNextFrame();
-		const tab = screen.getByRole("tab", { name: "Documents" });
-		expect(ringing()).toEqual([tab]);
-		expect(vi.mocked(tab.scrollIntoView).mock.contexts).toEqual([tab]);
+		const link = screen.getByRole("link", { name: "Documents" });
+		expect(ringing()).toEqual([link]);
+		expect(vi.mocked(link.scrollIntoView).mock.contexts).toEqual([link]);
 	});
 
 	it("leaves a request for another control waiting", () => {

@@ -2,6 +2,19 @@ import { expect, type Locator, type Page } from "@playwright/test";
 
 export { login, loginThroughForm, TEST_EMAIL, TEST_PASSWORD } from "./sign-in";
 
+/** The section is a link on desktop and lives inside a sheet in a narrow column. */
+export async function openKnowledgeSection(
+	page: Page,
+	section: "documents" | "memory",
+) {
+	const nav = page.locator('[data-testid="knowledge-scroller"] .section-index');
+	const trigger = nav.getByRole("button");
+	const link = page.getByTestId(`knowledge-section-${section}`);
+	await expect(link.or(trigger)).toBeVisible();
+	if (await trigger.isVisible()) await trigger.click();
+	await link.click();
+}
+
 /** Ordinary fake chat flows need room for the real prompt and complete tool catalogue.
  * Capacity-boundary specs configure their own models instead of using this helper. */
 export async function configureFakeNormalChatCapacity(

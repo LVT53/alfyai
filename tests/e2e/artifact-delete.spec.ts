@@ -19,6 +19,7 @@ import { createConversationFork } from "../../src/lib/server/services/conversati
 import {
 	createEmptyConversation,
 	login,
+	openKnowledgeSection,
 	waitForHydration,
 	workspacePanel,
 } from "./helpers";
@@ -322,7 +323,7 @@ test.describe("A Sources row of an item that was deleted", () => {
 		// confirmation.
 		await page.goto("/knowledge", { waitUntil: "domcontentloaded" });
 		await waitForHydration(page);
-		await page.getByRole("tab", { name: "Documents" }).click();
+		await openKnowledgeSection(page, "documents");
 		const libraryRow = page.locator("tbody tr", { hasText: title });
 		await expect(libraryRow).toBeVisible();
 		await libraryRow.getByRole("button", { name: /delete/i }).click();

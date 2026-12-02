@@ -896,3 +896,165 @@ test.describe("Toast kit", () => {
 		});
 	}
 });
+
+test.describe("Section index", () => {
+	test.use({ viewport: { width: 1440, height: 900 } });
+
+	test("Knowledge links keep the shared URL and support Back", async ({
+		page,
+	}) => {
+		await login(page);
+		await page.goto("/knowledge#memory");
+		await waitForHydration(page);
+		const documents = page.getByTestId("knowledge-section-documents");
+		const memory = page.getByTestId("knowledge-section-memory");
+		await expect(memory).toHaveAttribute("aria-current", "true");
+		await documents.click();
+		await expect(page).toHaveURL(/\/knowledge#documents$/);
+		await expect(documents).toHaveAttribute("aria-current", "true");
+		await memory.click();
+		await expect(page).toHaveURL(/\?tab=memory#memory$/);
+		await page.goBack();
+		await expect(documents).toHaveAttribute("aria-current", "true");
+		await page.goForward();
+		await expect(memory).toHaveAttribute("aria-current", "true");
+	});
+
+	test("only the Knowledge column narrows when a file docks", async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 1280, height: 720 });
+		const { cleanUpConversation, seedDocument } = await import(
+			"./artifact-download-helpers"
+		);
+		const fixture = await seedDocument({ title: "Document for the dock" });
+		try {
+			await login(page);
+			await ensureSidebarExpanded(page);
+			await page.evaluate(() => localStorage.setItem("sidebarWidth", "480"));
+			await page.goto("/knowledge");
+			await waitForHydration(page);
+			const nav = page.getByRole("navigation", {
+				name: "Knowledge Base sections",
+			});
+			await expect(nav.getByRole("link", { name: "Documents" })).toBeVisible();
+			await page.getByText(fixture.title, { exact: true }).click();
+			await page
+				.getByRole("button", {
+					name: `Return ${fixture.title} to the docked workspace`,
+				})
+				.click();
+			const trigger = nav.getByRole("button", { name: "Documents" });
+			await expect(trigger).toBeVisible();
+			await expect(page.getByTestId("documents-table-head")).toBeHidden();
+			await trigger.click();
+			const sheet = page.getByRole("dialog", { name: "Sections" });
+			await expect(
+				sheet.getByRole("link", { name: "Memory", exact: true }),
+			).toBeVisible();
+			await waitForMotionToSettle(page);
+			const [content, panel] = await Promise.all([
+				page.getByTestId("knowledge-scroller").boundingBox(),
+				sheet.boundingBox(),
+			]);
+			if (!content || !panel)
+				throw new Error("Missing knowledge column or sheet bounds");
+			expect(Math.abs(panel.x - content.x)).toBeLessThan(2);
+			expect(panel.x + panel.width).toBeLessThanOrEqual(
+				content.x + content.width + 1,
+			);
+			await page.keyboard.press("Escape");
+			await expect(trigger).toBeFocused();
+			await page
+				.getByRole("button", { name: "Close document workspace" })
+				.click();
+			await expect(nav.getByRole("link", { name: "Documents" })).toBeVisible();
+		} finally {
+			await cleanUpConversation(fixture.conversationId);
+		}
+	});
+
+	test("the Knowledge sheet keeps its selection in Hungarian at 390px", async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+		const user = await createTourUser("hu");
+		await login(page, user.email, user.password);
+		await page.goto("/knowledge");
+		await waitForHydration(page);
+		const nav = page.getByRole("navigation", { name: "Tudásbázis szakaszai" });
+		const trigger = nav.getByRole("button", { name: "Dokumentumok" });
+		await trigger.click();
+		const sheet = page.getByRole("dialog", { name: "Szakaszok" });
+		await expect(
+			sheet.getByRole("link", { name: "Dokumentumok" }),
+		).toBeFocused();
+		const memory = sheet.getByRole("link", { name: "Memória", exact: true });
+		await expect(memory).toHaveCSS("min-height", "44px");
+		await memory.click();
+		const selected = nav.getByRole("button", { name: "Memória" });
+		await expect(selected).toBeFocused();
+		await expect(sheet).toBeHidden();
+		await page.goBack();
+		await expect(trigger).toBeVisible();
+	});
+
+	test("scroll mode preserves the hash during scrolling and keeps the selected row in view", async ({
+		page,
+	}) => {
+		await login(page);
+		await page.goto("/knowledge");
+		await waitForHydration(page);
+		const styles = await page
+			.locator('link[rel="stylesheet"], style[data-vite-dev-id]')
+			.evaluateAll((nodes) => nodes.map((node) => node.outerHTML).join(""));
+		const { buildUiKitFixture } = await import("./ui-kit-fixture");
+		const bundle = await buildUiKitFixture("section-index");
+		await page.route("**/__section-index-kit-fixture.js", (route) =>
+			route.fulfill({ contentType: "text/javascript", body: bundle }),
+		);
+		await page.route("**/__section-index-kit-fixture", (route) =>
+			route.fulfill({
+				contentType: "text/html",
+				body: `<!doctype html><html lang="en"><meta charset="utf-8">${styles}<body><script type="module" src="/__section-index-kit-fixture.js"></script></body></html>`,
+			}),
+		);
+		await page.goto("/__section-index-kit-fixture#section-4");
+		const nav = page.getByRole("navigation", { name: "Settings sections" });
+		const second = nav.getByRole("link", { name: "Section 2", exact: true });
+		await expect(nav.getByRole("link", { name: "Section 4" })).toHaveAttribute(
+			"aria-current",
+			"true",
+		);
+		await second.click();
+		await expect(page).toHaveURL(/#section-2$/);
+		await expect(second).toHaveAttribute("aria-current", "true");
+		const scroller = page.locator("[data-page-column]");
+		await expect
+			.poll(() =>
+				scroller.evaluate((node) => {
+					const target = document.getElementById("section-2");
+					return Math.round(
+						(target?.getBoundingClientRect().top ?? 0) -
+							node.getBoundingClientRect().top,
+					);
+				}),
+			)
+			.toBe(24);
+		await page.getByRole("heading", { name: "Section 2", exact: true }).hover();
+		await page.mouse.wheel(0, 10000);
+		const last = nav.getByRole("link", { name: "Section 22", exact: true });
+		await expect(last).toHaveAttribute("aria-current", "true");
+		await expect(last).toBeInViewport();
+		await expect(last).toContainText("999+");
+		await expect(page).toHaveURL(/#section-2$/);
+		await page.getByRole("button", { name: "Toggle side panel" }).click();
+		const trigger = nav.getByRole("button", { name: "Section 22" });
+		await trigger.click();
+		const sheet = page.getByRole("dialog", { name: "Sections" });
+		await expect(sheet.getByRole("link", { name: "Section 22" })).toBeFocused();
+		await page.keyboard.press("Escape");
+		await expect(trigger).toBeFocused();
+	});
+});

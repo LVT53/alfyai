@@ -46,6 +46,7 @@ let {
 let workspaceDocuments = $state<DocumentWorkspaceItem[]>([]);
 let activeWorkspaceDocumentId = $state<string | null>(null);
 let workspaceOpen = $state(false);
+let presentation = $state<"expanded" | "docked">("expanded");
 let lastHandoffKey = $state<string | null>(null);
 let lastOpenRequestSequence = $state<number | null>(null);
 
@@ -109,6 +110,7 @@ async function openHandoffDocument(handoffDoc: DocumentWorkspaceItem) {
 }
 
 function openDocument(doc: DocumentWorkspaceItem) {
+	if (!workspaceOpen) presentation = "expanded";
 	const result = reduceWorkspaceDocumentOpen(workspaceDocuments, doc);
 	workspaceDocuments = result.documents;
 	activeWorkspaceDocumentId = result.activeDocumentId;
@@ -205,9 +207,10 @@ export function handleOpenDocument(doc: DocumentWorkspaceItem) {
 
 <DocumentWorkspace
 	open={workspaceOpen}
-	presentation="expanded"
+	{presentation}
 	returnToDockedOnExpandedClose={false}
-	showPresentationToggle={false}
+	dockFromExpanded
+	onPresentationChange={(next) => (presentation = next)}
 	documents={workspaceDocuments}
 	availableDocuments={availableWorkspaceDocuments}
 	activeDocumentId={activeWorkspaceDocumentId}

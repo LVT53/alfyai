@@ -353,6 +353,23 @@ describe("the guide's drawings", () => {
 		expect(container.firstElementChild).toHaveAttribute("aria-hidden", "true");
 	});
 
+	it.each([
+		["knowsYou", 1],
+		["yourThings", 0],
+	] as const)(
+		"draws the selected Knowledge section on the %s rail",
+		(section, selected) => {
+			const { container } = render(SectionDrawing, {
+				props: { section, lit: null },
+			});
+			const rows = Array.from(container.querySelectorAll(".drawn-index .item"));
+			expect(rows).toHaveLength(2);
+			expect(rows[0]?.querySelector("svg")).toHaveClass("lucide-file-text");
+			expect(rows[1]?.querySelector("svg")).toHaveClass("lucide-brain");
+			expect(rows[selected]).toHaveClass("active");
+		},
+	);
+
 	it("gives every section a hidden frame a test can find", () => {
 		for (const section of GUIDE_SECTION_IDS) {
 			const { container, unmount } = render(SectionDrawing, {

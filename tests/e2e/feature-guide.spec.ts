@@ -233,7 +233,7 @@ const SHOW_ME: readonly ShowMeRow[] = [
 		entry: "memory",
 		name: "Memory",
 		spotlight: "knowledge.memory",
-		control: (page) => page.locator("#memory-profile-tab"),
+		control: (page) => page.getByTestId("knowledge-section-memory"),
 	},
 	{
 		entry: "instructions",
@@ -273,7 +273,7 @@ const SHOW_ME: readonly ShowMeRow[] = [
 		entry: "knowledgeBase",
 		name: "Knowledge Base",
 		spotlight: "knowledge.library",
-		control: (page) => page.locator("#documents-tab"),
+		control: (page) => page.getByTestId("knowledge-section-documents"),
 	},
 	{
 		entry: "useADocument",

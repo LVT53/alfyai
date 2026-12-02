@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor } from "@testing-library/svelte";
+import {
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+	within,
+} from "@testing-library/svelte";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { WORKSPACE_CONVERSATION_DELETED_EVENT } from "$lib/client/document-workspace-state";
 import type { KnowledgeDocumentItem } from "$lib/server/services/knowledge/types";
@@ -87,22 +93,28 @@ describe("KnowledgeWorkspaceCoordinator", () => {
 		).toBe(true);
 	});
 
-	it("does not show a presentation toggle in the expanded Knowledge workspace", async () => {
+	it("can dock the initially expanded desktop Knowledge workspace", async () => {
 		render(KnowledgeWorkspaceCoordinator, {
 			props: {
 				documents: [makeDocument()],
 			},
 		});
 
-		await screen.findByRole("complementary", {
+		const panel = await screen.findByRole("complementary", {
 			name: WORKSPACE_LANDMARK,
 		});
-
-		expect(
-			screen.queryByRole("button", {
-				name: /expand document workspace|collapse document workspace/i,
+		expect(panel).toHaveClass("workspace-shell-expanded");
+		await fireEvent.click(
+			within(panel).getByRole("button", {
+				name: "Return Notes.md to the docked workspace",
 			}),
-		).not.toBeInTheDocument();
+		);
+		expect(panel).toHaveClass("workspace-shell-docked");
+		expect(
+			within(panel).getByRole("button", {
+				name: "Expand document workspace for Notes.md",
+			}),
+		).toBeVisible();
 	});
 
 	it("resolves normalized handoff artifacts to the display artifact before previewing", async () => {

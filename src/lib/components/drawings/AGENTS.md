@@ -14,3 +14,5 @@ Small drawn copies of real controls and of the parts of a screen, composed into 
 ## A drawing follows its control
 
 A change to a pictured control's icon, order or place changes its part in the same change; words follow on their own, through their keys. `guide/drawings/drawings.test.ts` holds what a test can: the "+" menu's rows against `buildComposerMenuRows`, the Knowledge Base's chips against `DOCUMENT_TYPE_FILTER_ORDER`, the sidebar's sections in the order the list draws them, the exact dictionary keys each drawing reads (two controls can share a word, so the key says which one a drawing follows), the tokens and Lucide rules above. A spot added or removed changes `SECTION_DRAWING_SPOTS` too.
+
+- Knowledge Base drawings use `DrawnIndex` for the Documents and Memory rail, beside what the selected section shows. Its rows keep the real icons, order and dictionary keys.

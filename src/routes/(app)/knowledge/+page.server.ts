@@ -4,6 +4,7 @@ import {
 	type KnowledgeLibrarySortDirection,
 	type KnowledgeLibrarySortKey,
 } from "$lib/server/services/knowledge";
+import { countVisiblePersonalMemory } from "$lib/server/services/memory";
 import { isUserMemoryEnabled } from "$lib/server/services/memory-controls";
 import { memoryPageLayout } from "$lib/server/services/memory-profile/labels-verified";
 import {
@@ -62,5 +63,19 @@ export const load: PageServerLoad = async (event) => {
 
 	// An account whose labels are not verified yet keeps today's Memory list
 	// (Memory part 3), decided before the first paint.
-	return { library, memoryEnabled, memoryLayout: memoryPageLayout(user.id) };
+	let memoryCount: number | null = 0;
+	if (memoryEnabled) {
+		try {
+			memoryCount = countVisiblePersonalMemory(user.id);
+		} catch {
+			// A count is secondary to opening the library, including while Memory is unavailable.
+			memoryCount = null;
+		}
+	}
+	return {
+		library,
+		memoryEnabled,
+		memoryCount,
+		memoryLayout: memoryPageLayout(user.id),
+	};
 };

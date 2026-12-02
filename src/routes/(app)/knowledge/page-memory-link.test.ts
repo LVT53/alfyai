@@ -100,13 +100,13 @@ describe("a Memory link on the Knowledge page", () => {
 		});
 	});
 
-	it("opens the linked entry on the Memory tab and leaves the address at ?tab=memory", async () => {
+	it("opens the linked entry in Memory and leaves the address at ?tab=memory", async () => {
 		state.page.url = new URL(LINK);
 		render(KnowledgePage, { data: pageData() });
 
 		expect(await screen.findByTestId("memory-detail")).toBeVisible();
-		expect(screen.getByRole("tab", { name: "Memory" })).toHaveAttribute(
-			"aria-selected",
+		expect(screen.getByRole("link", { name: "Memory" })).toHaveAttribute(
+			"aria-current",
 			"true",
 		);
 		await waitFor(() => expect(state.page.url.search).toBe("?tab=memory"));

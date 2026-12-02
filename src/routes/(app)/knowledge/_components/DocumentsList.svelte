@@ -2340,6 +2340,10 @@ async function handleBulkDelete(): Promise<boolean> {
 		   overlay — is drawn at one radius rather than at four hand-typed
 		   values that drifted apart (1rem, 1.2rem, --radius-md). */
 		--knowledge-card-radius: 1rem;
+		/* Portaled menus stay fixed to the viewport while the pane reflows. */
+		container: knowledge-documents / inline-size;
+		width: 100%;
+		min-width: 0;
 		position: relative;
 		display: flex;
 		flex-direction: column;
@@ -2602,7 +2606,7 @@ async function handleBulkDelete(): Promise<boolean> {
 
 		.documents-table thead {
 			position: sticky;
-			top: 0;
+			top: var(--section-index-strip-height, 0px);
 			z-index: 10;
 		}
 	}
@@ -2625,7 +2629,7 @@ async function handleBulkDelete(): Promise<boolean> {
 
 	.documents-table thead {
 		position: sticky;
-		top: 0;
+		top: var(--section-index-strip-height, 0px);
 		z-index: 10;
 	}
 
@@ -3293,10 +3297,8 @@ async function handleBulkDelete(): Promise<boolean> {
 		text-overflow: ellipsis;
 	}
 
-	/* Below 1100 the full date and a readable name do not both fit: the date
-	   gives the width back to the name and truncates instead. The name column
-	   is the one a person reads. */
-	@media (max-width: 1100px) {
+	/* Keep room for the name when the table fits but the date needs to clip. */
+	@container knowledge-documents (max-width: 800px) {
 		.col-date {
 			width: 17%;
 		}
@@ -3753,8 +3755,8 @@ async function handleBulkDelete(): Promise<boolean> {
 		}
 	}
 
-	@media (max-width: 720px) {
-		.documents-list-wrapper,
+	/* The index and a docked viewer both take width from this pane. */
+	@container knowledge-documents (max-width: 720px) {
 		.documents-list {
 			min-width: 0;
 			width: 100%;

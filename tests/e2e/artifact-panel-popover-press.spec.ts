@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { db } from "../../src/lib/server/db";
 import { conversations, users } from "../../src/lib/server/db/schema";
 import { createDocumentArtifact } from "../../src/lib/server/services/artifacts";
-import { login, waitForHydration } from "./helpers";
+import { login, openKnowledgeSection, waitForHydration } from "./helpers";
 
 /**
  * A press inside the expanded panel's own popover keeps the panel (final re-check
@@ -143,7 +143,7 @@ test.describe("the expanded panel's own popovers", () => {
 		await login(page);
 		await page.goto("/knowledge", { waitUntil: "domcontentloaded" });
 		await waitForHydration(page);
-		await page.getByRole("tab", { name: /Documents/ }).click();
+		await openKnowledgeSection(page, "documents");
 		await page.locator("tbody tr", { hasText: TITLE }).first().click();
 		await expect(panelTitle(page)).toHaveCount(1, { timeout: 30_000 });
 		await page.waitForTimeout(700);

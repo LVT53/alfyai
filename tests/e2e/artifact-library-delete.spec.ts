@@ -12,7 +12,12 @@ import {
 import { createArtifact } from "../../src/lib/server/services/artifacts";
 import { boardJson } from "../../src/lib/shared/artifacts/canvas-body";
 import { sampleBoard } from "../../src/lib/shared/artifacts/canvas-fixtures.test-helpers";
-import { login, TEST_EMAIL, waitForHydration } from "./helpers";
+import {
+	login,
+	openKnowledgeSection,
+	TEST_EMAIL,
+	waitForHydration,
+} from "./helpers";
 
 // FU-1 (RC-3 N2's other half): a board has two Deletes, the panel's and Knowledge ->
 // Documents', and the second used to leave the board's poster files behind (chat
@@ -112,7 +117,7 @@ test.describe("Knowledge -> Documents: deleting a board", () => {
 			// The reader's own clicks: the library row's Delete, then the confirmation.
 			await page.goto("/knowledge", { waitUntil: "domcontentloaded" });
 			await waitForHydration(page);
-			await page.getByRole("tab", { name: "Documents" }).click();
+			await openKnowledgeSection(page, "documents");
 			const row = page.locator("tbody tr", { hasText: doomedTitle });
 			await expect(row).toBeVisible();
 			await row.getByRole("button", { name: /delete/i }).click();

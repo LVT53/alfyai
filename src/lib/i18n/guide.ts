@@ -115,7 +115,7 @@ const guideDict = {
 		// ── It knows you ───────────────────────────────────────────────────
 		"guide.entry.memory.name": "Memory",
 		"guide.entry.memory.line":
-			"See what Alfy remembers, grouped by subject, and edit or remove any detail. What is no longer current folds away under Earlier. Open the overview for a short summary, written when you open it and never sent to chats. Project memories stay in their project. Eligible earlier chats can contribute while Memory is on. Earlier opt-outs and exclusions still apply. Ask directly to look up a past chat. If offered, review suggestions from earlier chats and choose which to keep.",
+			"Open Memory in the Knowledge Base to see what Alfy remembers, grouped by subject, and edit or remove any detail. What is no longer current folds away under Earlier. Open the overview for a short summary, written when you open it and never sent to chats. Project memories stay in their project. Eligible earlier chats can contribute while Memory is on. Earlier opt-outs and exclusions still apply. Ask directly to look up a past chat. If offered, review suggestions from earlier chats and choose which to keep.",
 		"guide.entry.instructions.name": "Instructions",
 		"guide.entry.instructions.line":
 			"Rules Alfy follows in every chat, or in one project.",
@@ -135,7 +135,7 @@ const guideDict = {
 		// ── Your things ────────────────────────────────────────────────────
 		"guide.entry.knowledgeBase.name": "Knowledge Base",
 		"guide.entry.knowledgeBase.line":
-			"Your documents in one place, with everything your chats made.",
+			"Find your files and everything your chats made in Documents. On desktop, dock an open file beside the list.",
 		"guide.entry.useADocument.name": "Use a document in a chat",
 		"guide.entry.useADocument.line":
 			"Pick a file from your Library and ask about it.",
@@ -301,7 +301,7 @@ const guideDict = {
 		// ── It knows you ───────────────────────────────────────────────────
 		"guide.entry.memory.name": "Memória",
 		"guide.entry.memory.line":
-			"Nézd meg témák szerint, mire emlékszik Alfy, és szerkeszd vagy távolítsd el bármelyik részletet. Ami már nem aktuális, a Korábbiak közé kerül. Az áttekintés rövid összefoglalót ad: megnyitáskor készül, és sosem kerül a beszélgetésekbe. A projektek emlékei a projektben maradnak. Ha a Memória be van kapcsolva, a bevonható korábbi beszélgetésekből is megjegyezhet részleteket. A korábban kizárt beszélgetések és részletek továbbra is kimaradnak. Kérd meg Alfy-t, ha egy korábbi beszélgetésben szeretnél keresni. Ha elérhető, nézd át a korábbi beszélgetésekből származó javaslatokat, és válaszd ki, melyeket tartod meg.",
+			"A Tudásbázis Memória szakaszában témák szerint láthatod, mire emlékszik Alfy, és szerkeszd vagy távolítsd el bármelyik részletet. Ami már nem aktuális, a Korábbiak közé kerül. Az áttekintés rövid összefoglalót ad: megnyitáskor készül, és sosem kerül a beszélgetésekbe. A projektek emlékei a projektben maradnak. Ha a Memória be van kapcsolva, a bevonható korábbi beszélgetésekből is megjegyezhet részleteket. A korábban kizárt beszélgetések és részletek továbbra is kimaradnak. Kérd meg Alfy-t, ha egy korábbi beszélgetésben szeretnél keresni. Ha elérhető, nézd át a korábbi beszélgetésekből származó javaslatokat, és válaszd ki, melyeket tartod meg.",
 		"guide.entry.instructions.name": "Utasítások",
 		"guide.entry.instructions.line":
 			"Amit Alfy minden beszélgetésben betart, vagy csak egy projektben.",
@@ -321,7 +321,7 @@ const guideDict = {
 		// ── Your things ────────────────────────────────────────────────────
 		"guide.entry.knowledgeBase.name": "Tudásbázis",
 		"guide.entry.knowledgeBase.line":
-			"A dokumentumaid egy helyen, és minden, amit a beszélgetéseid készítettek.",
+			"A Dokumentumok szakasz egy helyen mutatja a fájljaidat és mindazt, ami a beszélgetéseidben készült. Megnyitás után a fájlt az asztali nézetben a lista mellé dokkolhatod.",
 		"guide.entry.useADocument.name": "Dokumentum a beszélgetésben",
 		"guide.entry.useADocument.line":
 			"Válassz egy fájlt a Könyvtáradból, és kérdezz róla.",

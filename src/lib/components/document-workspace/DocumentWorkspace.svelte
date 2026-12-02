@@ -131,6 +131,7 @@ let {
 	open = false,
 	presentation = "docked",
 	returnToDockedOnExpandedClose = true,
+	dockFromExpanded = returnToDockedOnExpandedClose,
 	showPresentationToggle = true,
 	reserveDock = false,
 	readAloudComposer = false,
@@ -167,6 +168,8 @@ let {
 	open?: boolean;
 	presentation?: "docked" | "expanded";
 	returnToDockedOnExpandedClose?: boolean;
+	/** Expose the desktop dock button independently of Escape/outside-press behavior. */
+	dockFromExpanded?: boolean;
 	showPresentationToggle?: boolean;
 	/**
 	 * The host lays the panel out beside its content in a flex row (the chat
@@ -2799,13 +2802,13 @@ function clickOutside(node: HTMLElement, handler: () => void) {
 	<!-- Each shell's header draws the actions; only the shell whose body is mounted
 	     (`live`) draws read aloud's speaker, so one speaker reads the one page. -->
 	{#snippet mobileHeaderActions()}
-		{@render artifactHeaderActionsSnippet(shouldRenderMobilePreview)}
+		{@render artifactHeaderActionsSnippet(shouldRenderMobilePreview, false)}
 	{/snippet}
 	{#snippet desktopHeaderActions()}
-		{@render artifactHeaderActionsSnippet(shouldRenderDesktopPreview)}
+		{@render artifactHeaderActionsSnippet(shouldRenderDesktopPreview, true)}
 	{/snippet}
 
-	{#snippet artifactHeaderActionsSnippet(live: boolean)}
+	{#snippet artifactHeaderActionsSnippet(live: boolean, desktop: boolean)}
 		{@render readAloudReportSpeaker(live)}
 		{#if live && !historyOpen && $readAloudAvailable && readAloudSource && activeBodyKey}
 			<ReadAloudSpeaker
@@ -2893,7 +2896,7 @@ function clickOutside(node: HTMLElement, handler: () => void) {
 				<Maximize2 size={18} strokeWidth={2} aria-hidden="true" />
 			</button>
 		{/if}
-		{#if showPresentationToggle && presentation === "expanded" && returnToDockedOnExpandedClose}
+		{#if showPresentationToggle && presentation === "expanded" && (desktop ? dockFromExpanded : returnToDockedOnExpandedClose)}
 			<span class="artifact-panel-header-actions-div" aria-hidden="true"></span>
 			<button
 				type="button"
@@ -3325,7 +3328,7 @@ function clickOutside(node: HTMLElement, handler: () => void) {
 								>
 									<Maximize2 size={18} strokeWidth={2} aria-hidden="true" />
 								</button>
-							{:else if showPresentationToggle && returnToDockedOnExpandedClose}
+							{:else if showPresentationToggle && dockFromExpanded}
 								<button
 									type="button"
 									class="btn-icon-bare workspace-dock-button"
