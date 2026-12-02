@@ -8,9 +8,6 @@ vi.mock("$app/state", () => ({
 }));
 
 // @always-run: exercises file or process inputs outside Vitest’s import graph.
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import {
 	fireEvent,
 	render,
@@ -127,7 +124,7 @@ const renderTab = (overrides: Record<string, unknown> = {}) =>
 		...overrides,
 	});
 
-const cardTitle = { selector: "h2.settings-card-title" };
+const cardTitle = { selector: "h2.section-heading" };
 
 beforeEach(() => {
 	vi.clearAllMocks();
@@ -143,12 +140,11 @@ describe("SettingsProfileTab — the six cards", () => {
 		});
 
 		const order = [
-			"Your account",
+			"Account",
 			"Preferences",
-			"Assistant behaviour",
+			"Assistant",
+			"Your activity",
 			"Data & privacy",
-			"Your Activity",
-			"Things that cannot be undone",
 		].map((title) => screen.getByText(title, cardTitle));
 
 		for (const title of order) {
@@ -193,15 +189,17 @@ describe("SettingsProfileTab — the six cards", () => {
 		expect(screen.getByText("Title language")).toBeInTheDocument();
 
 		// Assistant: Memory switch, Skills, and the link to saved memories.
-		expect(screen.getByRole("switch", { name: "Memory" })).toBeInTheDocument();
+		expect(
+			screen.getByRole("switch", { name: "Learn from our chats" }),
+		).toBeInTheDocument();
 		expect(screen.getByTestId("skills-summary-card")).toBeInTheDocument();
 		const memoryLink = screen.getByRole("link", {
-			name: "Open Knowledge Base",
+			name: "See what Alfy remembers",
 		});
-		expect(memoryLink).toHaveAttribute("href", "/knowledge?tab=memory");
+		expect(memoryLink).toHaveAttribute("href", "/knowledge#memory");
 		expect(
-			memoryLink.closest(".settings-row")?.querySelector(".settings-row-label"),
-		).toHaveTextContent(/^Memory$/);
+			memoryLink.closest(".setting")?.querySelector(".setting-label"),
+		).toHaveTextContent(/^Learn from our chats$/);
 
 		// Data & privacy: policy, import (folded in from its own card), archive.
 		expect(screen.getByText("Privacy policy")).toBeInTheDocument();
@@ -210,30 +208,17 @@ describe("SettingsProfileTab — the six cards", () => {
 		);
 		expect(screen.getByText("Download my data")).toBeInTheDocument();
 
-		// Things that cannot be undone: all three, each with its consequence.
+		// Can’t be undone: all three, each with its consequence.
 		expect(screen.getByText("Clear memory and knowledge")).toBeInTheDocument();
 		expect(screen.getByText("Clear workspace data")).toBeInTheDocument();
 		expect(screen.getByText("Delete account")).toBeInTheDocument();
-	});
-
-	it("drops the five desktop sub-tab pills and the group labels they scrolled to", () => {
-		renderTab();
-
-		// The old sticky anchor nav is gone.
-		expect(
-			screen.queryByRole("navigation", { name: "Profile sections" }),
-		).not.toBeInTheDocument();
-		// So are the five standalone group headings it pointed at.
-		expect(
-			screen.queryByText("Account", { selector: "p.settings-group-label" }),
-		).not.toBeInTheDocument();
 	});
 
 	it("puts the three irreversible actions in their own bordered card, last", () => {
 		renderTab();
 
 		const danger = screen.getByTestId("profile-danger-card");
-		expect(danger).toHaveClass("settings-card-danger");
+		expect(danger.closest("#privacy")).toBeInTheDocument();
 
 		for (const action of [
 			"Clear memory and knowledge",
@@ -624,7 +609,7 @@ describe("SettingsProfileTab — preference rows", () => {
 
 		const toggle = screen.getByRole("switch", { name: "Send with Enter" });
 		expect(toggle).toHaveAttribute("aria-checked", "false");
-		const row = toggle.closest(".settings-row") as HTMLElement;
+		const row = toggle.closest(".setting") as HTMLElement;
 		expect(within(row).getByText("Off")).toBeInTheDocument();
 		expect(
 			within(row).getByText(/Shift\+Enter starts a new line/),
@@ -639,7 +624,7 @@ describe("SettingsProfileTab — preference rows", () => {
 		const on = screen.getByRole("switch", { name: "Send with Enter" });
 		expect(on).toHaveAttribute("aria-checked", "true");
 		expect(
-			within(on.closest(".settings-row") as HTMLElement).getByText("On"),
+			within(on.closest(".setting") as HTMLElement).getByText("On"),
 		).toBeInTheDocument();
 	});
 
@@ -656,28 +641,13 @@ describe("SettingsProfileTab — preference rows", () => {
 		).toBeDisabled();
 	});
 
-	it("puts the Send with Enter switch last in the Preferences card", () => {
-		const { container } = renderTab();
-
-		const rows = [
-			...container.querySelectorAll(
-				"#settings-section-preferences .settings-row",
-			),
-		];
-		expect(
-			within(rows.at(-1) as HTMLElement).getByRole("switch", {
-				name: "Send with Enter",
-			}),
-		).toBeInTheDocument();
-	});
-
 	it("names the switch in Hungarian too", () => {
 		uiLanguage.set("hu");
 		try {
 			renderTab();
 			const toggle = screen.getByRole("switch", { name: "Küldés Enterrel" });
 			expect(
-				within(toggle.closest(".settings-row") as HTMLElement).getByText(
+				within(toggle.closest(".setting") as HTMLElement).getByText(
 					/Shift\+Enter új sort kezd/,
 				),
 			).toBeInTheDocument();
@@ -695,9 +665,9 @@ describe("SettingsProfileTab — assistant behaviour", () => {
 			onChangeMemoryEnabled,
 		});
 
-		const toggle = screen.getByRole("switch", { name: "Memory" });
+		const toggle = screen.getByRole("switch", { name: "Learn from our chats" });
 		expect(toggle).toHaveAttribute("aria-checked", "true");
-		const memoryRow = toggle.closest(".settings-row") as HTMLElement;
+		const memoryRow = toggle.closest(".setting") as HTMLElement;
 		expect(within(memoryRow).getByText("On")).toBeInTheDocument();
 
 		await fireEvent.click(toggle);
@@ -705,10 +675,10 @@ describe("SettingsProfileTab — assistant behaviour", () => {
 		unmount();
 
 		renderTab({ memoryEnabled: false });
-		const off = screen.getByRole("switch", { name: "Memory" });
+		const off = screen.getByRole("switch", { name: "Learn from our chats" });
 		expect(off).toHaveAttribute("aria-checked", "false");
 		expect(
-			within(off.closest(".settings-row") as HTMLElement).getByText("Off"),
+			within(off.closest(".setting") as HTMLElement).getByText("Off"),
 		).toBeInTheDocument();
 		expect(screen.getByText(/pause all learning/i)).toBeInTheDocument();
 	});
@@ -725,7 +695,7 @@ describe("SettingsProfileTab — assistant behaviour", () => {
 
 		const toggle = screen.getByRole("switch", { name: "Pictures and videos" });
 		expect(toggle).toHaveAttribute("aria-checked", "true");
-		const row = toggle.closest(".settings-row") as HTMLElement;
+		const row = toggle.closest(".setting") as HTMLElement;
 		expect(within(row).getByText("On")).toBeInTheDocument();
 		expect(within(row).getByText(/when you ask/i)).toBeInTheDocument();
 
@@ -737,7 +707,7 @@ describe("SettingsProfileTab — assistant behaviour", () => {
 		const off = screen.getByRole("switch", { name: "Pictures and videos" });
 		expect(off).toHaveAttribute("aria-checked", "false");
 		expect(
-			within(off.closest(".settings-row") as HTMLElement).getByText("Off"),
+			within(off.closest(".setting") as HTMLElement).getByText("Off"),
 		).toBeInTheDocument();
 	});
 
@@ -754,65 +724,12 @@ describe("SettingsProfileTab — assistant behaviour", () => {
 		).toBeDisabled();
 	});
 
-	it("puts the Pictures and videos switch in the Assistant card, right after Memory", () => {
-		const { container } = renderTab();
-
-		const rows = [
-			...container.querySelectorAll(
-				"#settings-section-assistant .settings-row",
-			),
-		];
-		const memoryAt = rows.findIndex((row) => row.id === "settings-memory-card");
-		expect(memoryAt).toBeGreaterThanOrEqual(0);
-		expect(
-			within(rows[memoryAt + 1] as HTMLElement).getByRole("switch", {
-				name: "Pictures and videos",
-			}),
-		).toBeInTheDocument();
-	});
-
-	// /settings?section=memory (linked from the Knowledge memory empty state)
-	// looks this id up, scrolls it into view and rings it for two seconds. The
-	// rebuild moved the id onto the wrapper that holds ALL the assistant rows,
-	// so the ring was drawn around the Skills and Memory-profile rows too — and
-	// as a square, because the wrapper has no radius of its own.
-	it("puts the memory deep-link target on the memory row itself", () => {
-		const { container } = renderTab();
-
-		const target = container.querySelector("#settings-memory-card");
-		expect(target).not.toBeNull();
-		expect(target?.classList.contains("settings-row")).toBe(true);
-		expect(target?.classList.contains("settings-rows")).toBe(false);
-		// It is the row the link is about, and no other row rides along.
-		expect(target?.textContent).toContain("Memory");
-		expect(target?.querySelector('[role="switch"]')).not.toBeNull();
-		expect(target?.textContent).not.toContain("Manage skills");
-	});
-
 	it("links the memory profile to the Knowledge Base", () => {
 		renderTab();
 
-		const link = screen.getByLabelText("Open Knowledge Base");
+		const link = screen.getByRole("link", { name: "See what Alfy remembers" });
 		expect(link.tagName).toBe("A");
-		expect(link).toHaveAttribute("href", "/knowledge?tab=memory");
-	});
-
-	it("opens the re-homed Skills manager and comes back", async () => {
-		renderTab();
-
-		expect(screen.queryByText("Private skills")).not.toBeInTheDocument();
-		await fireEvent.click(screen.getByTestId("skills-summary-card"));
-
-		await waitFor(() =>
-			expect(screen.getByText("Private skills")).toBeInTheDocument(),
-		);
-		expect(
-			screen.getByRole("button", { name: "New skill" }),
-		).toBeInTheDocument();
-
-		await fireEvent.click(screen.getByRole("button", { name: /Back/ }));
-		expect(screen.queryByText("Private skills")).not.toBeInTheDocument();
-		expect(screen.getByTestId("skills-summary-card")).toBeInTheDocument();
+		expect(link).toHaveAttribute("href", "/knowledge#memory");
 	});
 
 	it("derives the enabled/disabled counts from the skills data", async () => {
@@ -846,20 +763,6 @@ describe("SettingsProfileTab — assistant behaviour", () => {
 		expect(screen.getByText("1 disabled")).toBeInTheDocument();
 	});
 
-	it("opens the Skills manager when the address asks for it", async () => {
-		// The composer's Manage skills and a saved draft's Open in Skills land
-		// here: /settings?section=skills.
-		mockFetchUserSkills.mockResolvedValue([]);
-		window.history.replaceState({}, "", "/settings?section=skills");
-		try {
-			renderTab();
-
-			expect(await screen.findByTestId("skills-manager")).toBeInTheDocument();
-		} finally {
-			window.history.replaceState({}, "", "/");
-		}
-	});
-
 	it("says skills are off and offers no manager when the workspace disabled them", () => {
 		renderTab({ skillsEnabled: false });
 
@@ -870,7 +773,7 @@ describe("SettingsProfileTab — assistant behaviour", () => {
 	});
 });
 
-describe("SettingsProfileTab — Your Activity summary and full view", () => {
+describe("SettingsProfileTab — Your activity summary and full view", () => {
 	const personalAnalyticsData: AnalyticsResponse = {
 		availableMonths: ["2026-06"],
 		personal: {
@@ -919,7 +822,7 @@ describe("SettingsProfileTab — Your Activity summary and full view", () => {
 		expect(screen.getByText("Conversations")).toBeInTheDocument();
 
 		await fireEvent.click(
-			screen.getByRole("button", { name: "Back to Profile" }),
+			screen.getByRole("button", { name: "Back to Settings" }),
 		);
 		expect(screen.queryByTestId("activity-fullview")).toBeNull();
 		expect(screen.getByText("18.4M")).toBeInTheDocument();
@@ -964,96 +867,6 @@ describe("SettingsProfileTab — Your Activity summary and full view", () => {
 		});
 		expect(screen.queryByTestId("activity-error")).toBeNull();
 		expect(screen.queryByText("Nothing recorded yet.")).toBeNull();
-	});
-});
-
-describe("SettingsProfileTab — the phone jump-list", () => {
-	function stubMatchMedia(matches: boolean) {
-		vi.stubGlobal(
-			"matchMedia",
-			vi.fn((query: string) => ({
-				matches,
-				media: query,
-				onchange: null,
-				addListener: () => undefined,
-				removeListener: () => undefined,
-				addEventListener: () => undefined,
-				removeEventListener: () => undefined,
-				dispatchEvent: () => false,
-			})),
-		);
-	}
-
-	function spyOnScrollIntoView() {
-		const original = HTMLElement.prototype.scrollIntoView;
-		if (!original) {
-			Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
-				configurable: true,
-				value: vi.fn(),
-			});
-		}
-		const spy = vi
-			.spyOn(HTMLElement.prototype, "scrollIntoView")
-			.mockImplementation(() => undefined);
-		return {
-			spy,
-			restore() {
-				spy.mockRestore();
-				if (!original) {
-					Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
-				}
-			},
-		};
-	}
-
-	afterEach(() => {
-		vi.unstubAllGlobals();
-	});
-
-	const expected = [
-		{ label: "Account", id: "settings-section-account" },
-		{ label: "Preferences", id: "settings-section-preferences" },
-		{ label: "Assistant", id: "settings-section-assistant" },
-		{ label: "Data & privacy", id: "settings-section-data-privacy" },
-	];
-
-	it("is four chips — one per card, never a filter over hidden content", () => {
-		renderTab();
-
-		const nav = screen.getByRole("navigation", { name: "Jump to a section" });
-		const chips = within(nav).getAllByRole("link");
-		expect(chips).toHaveLength(expected.length);
-
-		expected.forEach(({ label, id }, index) => {
-			expect(chips[index]).toHaveTextContent(label);
-			expect(chips[index]).toHaveAttribute("href", `#${id}`);
-			expect(document.getElementById(id)).not.toBeNull();
-		});
-	});
-
-	it("smooth-scrolls to the card, and jumps instantly under reduced motion", async () => {
-		const first = spyOnScrollIntoView();
-		renderTab();
-		const nav = screen.getByRole("navigation", { name: "Jump to a section" });
-		await fireEvent.click(within(nav).getByRole("link", { name: "Assistant" }));
-		expect(first.spy).toHaveBeenCalledWith(
-			expect.objectContaining({ behavior: "smooth" }),
-		);
-		first.restore();
-
-		stubMatchMedia(true);
-		const second = spyOnScrollIntoView();
-		renderTab();
-		const navs = screen.getAllByRole("navigation", {
-			name: "Jump to a section",
-		});
-		await fireEvent.click(
-			within(navs[navs.length - 1]).getByRole("link", { name: "Assistant" }),
-		);
-		expect(second.spy).toHaveBeenCalledWith(
-			expect.objectContaining({ behavior: "auto" }),
-		);
-		second.restore();
 	});
 });
 
@@ -1105,9 +918,7 @@ describe("SettingsProfileTab — the guide's Show me", () => {
 		[
 			"settings.instructions",
 			() =>
-				screen
-					.getByTestId("personal-instructions-open")
-					.closest(".settings-row"),
+				screen.getByTestId("personal-instructions-open").closest(".setting"),
 		],
 		["settings.style", () => screen.getByTestId("settings-style-group")],
 		[
@@ -1116,30 +927,24 @@ describe("SettingsProfileTab — the guide's Show me", () => {
 		],
 		[
 			"settings.skills",
-			() => screen.getByTestId("skills-summary-card").closest(".settings-row"),
+			() => screen.getByTestId("skills-summary-card").closest(".setting"),
 		],
 		[
 			"settings.pictures",
 			() =>
 				screen
 					.getByRole("switch", { name: "Pictures and videos" })
-					.closest(".settings-row"),
+					.closest(".setting"),
 		],
 		[
 			"settings.sendWithEnter",
 			() =>
 				screen
 					.getByRole("switch", { name: "Send with Enter" })
-					.closest(".settings-row"),
+					.closest(".setting"),
 		],
-		[
-			"settings.data",
-			() => document.getElementById("settings-section-data-privacy"),
-		],
-		[
-			"settings.activity",
-			() => document.getElementById("settings-section-your-activity"),
-		],
+		["settings.data", () => document.getElementById("privacy")],
+		["settings.activity", () => document.getElementById("activity")],
 		["settings.twoStep", () => screen.getByTestId("two-step-row")],
 	];
 
@@ -1228,7 +1033,7 @@ describe("SettingsProfileTab — the guide's Show me", () => {
 
 		const row = screen
 			.getByText("Skills are disabled by your workspace administrator.")
-			.closest(".settings-row");
+			.closest(".setting");
 		expect(row).not.toBeNull();
 		expect(ringing()).toEqual([row]);
 	});
@@ -1253,7 +1058,7 @@ describe("SettingsProfileTab — the guide's Show me", () => {
 
 		const row = ringing()[0];
 		expect(ringing()).toHaveLength(1);
-		expect(row).toHaveClass("settings-row");
+		expect(row).toHaveClass("setting");
 		expect(row.textContent).toContain("Personal instructions");
 		expect(row.querySelector('[role="switch"]')).toBeNull();
 		// The memory deep link's own target is a different row.
@@ -1272,42 +1077,17 @@ describe("SettingsProfileTab — the guide's Show me", () => {
 	});
 
 	it("takes no request while a full view replaces the cards", async () => {
-		// The Skills manager and the Activity view take the Profile's place.
+		// The Activity view takes the sections' place.
 		// Their cards are not drawn, and the request is left for the lapse.
 		renderTab();
-		await fireEvent.click(screen.getByTestId("skills-summary-card"));
-		await screen.findByTestId("skills-manager");
+		await fireEvent.click(screen.getByTestId("activity-open"));
+		await screen.findByTestId("activity-fullview");
 
 		requestSpotlight("settings.data");
 		vi.advanceTimersToNextFrame();
 
 		expect(ringing()).toEqual([]);
 		expect(pendingSpotlight(get(spotlightRequest))).toBe("settings.data");
-	});
-
-	// The group is a wrapper where there was none, in a list whose rows draw
-	// their separator as `.settings-row + .settings-row`. A wrapper breaks that
-	// selector between itself and the next row, so the sheet says it again, and
-	// gives the group the rows' own bleed and radius (the memory deep link's ring
-	// was once drawn as a square around a wrapper, `settings-memory-card`).
-	it("gives the group the look of the rows it holds", () => {
-		const source = readFileSync(
-			join(
-				dirname(fileURLToPath(import.meta.url)),
-				"SettingsProfileTab.svelte",
-			),
-			"utf-8",
-		);
-		const rule = (selector: RegExp) =>
-			source.match(new RegExp(`${selector.source}\\s*\\{([^}]*)\\}`))?.[1];
-
-		expect(rule(/\.settings-row-group \+ \.settings-row/)).toMatch(
-			/border-top:\s*1px solid var\(--border-default\)/,
-		);
-		const group = rule(/\.settings-row-group/);
-		expect(group).toMatch(/margin:\s*0 -0\.5rem/);
-		expect(group).toMatch(/padding:\s*0 0\.5rem/);
-		expect(group).toMatch(/border-radius:\s*var\(--radius-md\)/);
 	});
 });
 
@@ -1324,7 +1104,7 @@ describe("SettingsProfileTab — the time zone row", () => {
 	it("is a Time zone select in the Preferences card, showing the stored zone", () => {
 		renderTab({ selectedTimeZone: "Europe/Budapest" });
 
-		const preferences = document.getElementById("settings-section-preferences");
+		const preferences = document.getElementById("preferences");
 		expect(preferences).not.toBeNull();
 		expect(
 			within(preferences as HTMLElement).getByTestId(
@@ -1464,32 +1244,15 @@ describe("SettingsProfileTab — the Read aloud card", () => {
 		setReadAloudAvailable(false);
 	});
 
-	it("shows the Read aloud card after Preferences only when read aloud is on, and the same for the jump chip", async () => {
+	it("mounts Read aloud between Preferences and Assistant only when available", async () => {
 		renderTab();
-		const nav = screen.getByRole("navigation", { name: "Jump to a section" });
-		expect(document.getElementById("settings-section-read-aloud")).toBeNull();
-		expect(within(nav).queryByRole("link", { name: /Read aloud/ })).toBeNull();
+		expect(document.getElementById("readaloud")).toBeNull();
 		setReadAloudAvailable(true);
 		await waitFor(() =>
-			expect(
-				document.getElementById("settings-section-read-aloud"),
-			).not.toBeNull(),
+			expect(document.getElementById("readaloud")).toBeInTheDocument(),
 		);
-		const card = document.getElementById("settings-section-read-aloud");
-		expect(card?.previousElementSibling?.id).toBe(
-			"settings-section-preferences",
-		);
-		expect(
-			within(nav)
-				.getAllByRole("link")
-				.map((chip) => chip.getAttribute("href")),
-		).toEqual([
-			"#settings-section-account",
-			"#settings-section-preferences",
-			"#settings-section-read-aloud",
-			"#settings-section-assistant",
-			"#settings-section-data-privacy",
-		]);
-		expect(within(nav).getByRole("link", { name: /Read aloud/ })).toBeTruthy();
+		const section = document.getElementById("readaloud");
+		expect(section?.previousElementSibling?.id).toBe("preferences");
+		expect(section?.nextElementSibling?.id).toBe("assistant");
 	});
 });

@@ -1,14 +1,14 @@
 <script lang="ts">
 /**
  * The Stay organized section's drawing: the sidebar beside Home. The sidebar
- * is its search pill and its list (Pinned, Projects, Chats); Home is the
+ * shows New chat, Search, Knowledge Base and Guide above Pinned, Projects and Recent; Home is the
  * incognito mask at its corner and its column: the greeting with the record of
  * your weeks, the composer, the projects row and the Recent list with what is
  * running.
  *
  * The spot ids are the guide's `drawingSpot`s for this section
- * (`section-drawing-spots.ts`): `search` is the pill, `projects` the Projects
- * head, `sidebarList` the whole list (Pinned, Projects and Chats, which the
+ * (`section-drawing-spots.ts`): `search` is the Search button, `projects` the Projects
+ * head, `sidebarList` the whole list (Pinned, Projects and Recent, which the
  * rows of Tidy the sidebar are about), `incognito` the mask and `home` the
  * column. Show me rings the greeting band; the drawing lights the whole
  * column, since the row names what Home holds.

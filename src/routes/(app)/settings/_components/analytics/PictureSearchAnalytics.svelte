@@ -75,7 +75,7 @@ function dollars(micros: number) {
 			{/if}
 			<div class="grid gap-6 sm:grid-cols-2">
 				<div>
-					<h4 class="settings-label">{$t("analytics.pictureFrequency")}</h4>
+					<h4 class="field-label">{$t("analytics.pictureFrequency")}</h4>
 					<p class="mt-1 mb-3 font-semibold tabular-nums">
 						{$t("analytics.pictureRatio", {searched: number.format(data.searchedTurns), turns: number.format(data.normalChatTurns)})}
 						{#if data.normalChatTurns > 0}
@@ -91,7 +91,7 @@ function dollars(micros: number) {
 					</dl>
 				</div>
 				<div>
-					<h4 class="settings-label mb-3">{$t("analytics.pictureOutcomes")}</h4>
+					<h4 class="field-label mb-3">{$t("analytics.pictureOutcomes")}</h4>
 					<dl class="outcomes">
 						<dt>{$t("analytics.pictureShown")}</dt><dd>{number.format(data.shown)}</dd>
 						<dt>{$t("analytics.pictureLoaded")}</dt><dd>{number.format(data.loaded)}</dd>
@@ -102,7 +102,7 @@ function dollars(micros: number) {
 				</div>
 			</div>
 		{/if}
-		<h4 class="settings-label mt-5 mb-2">{$t("analytics.pictureSpend")}</h4>
+		<h4 class="field-label mt-5 mb-2">{$t("analytics.pictureSpend")}</h4>
 		<div class="overflow-x-auto">
 			<table class="budget w-full text-sm" aria-label={$t("analytics.pictureSpend")}>
 				<thead><tr>

@@ -8,9 +8,9 @@
  *
  * The spot ids are the guide's `drawingSpot`s for this section
  * (`section-drawing-spots.ts`): `library` is the Documents view (the section index, chips and
- * the list), `connections` the Connections tab's content, `fromLibrary` the
+ * the list), `connections` the Connections section, `fromLibrary` the
  * menu's row and `okCard` the card. Show me rings the Documents tab and the
- * Connections tab's content; the drawing lights the Documents view the tab opens.
+ * Connections section; the drawing lights the Documents view the tab opens.
  */
 import DrawingFrame from "$lib/components/drawings/DrawingFrame.svelte";
 import DrawnBar from "$lib/components/drawings/DrawnBar.svelte";
@@ -19,7 +19,8 @@ import DrawnConnections from "$lib/components/drawings/DrawnConnections.svelte";
 import DrawnDocuments from "$lib/components/drawings/DrawnDocuments.svelte";
 import DrawnMenu from "$lib/components/drawings/DrawnMenu.svelte";
 import DrawnSpot from "$lib/components/drawings/DrawnSpot.svelte";
-import DrawnSegmented from "$lib/components/drawings/DrawnSegmented.svelte";
+import { Link2 } from "@lucide/svelte";
+import { t } from "$lib/i18n";
 import DrawnIndex from "$lib/components/drawings/DrawnIndex.svelte";
 import DrawnWriteCard from "$lib/components/drawings/DrawnWriteCard.svelte";
 
@@ -32,7 +33,7 @@ let { lit = null }: { lit?: string | null } = $props();
 		<DrawnSpot spot="library" {lit}><DrawnDocuments /></DrawnSpot>
 	</div>
 	<div class="settings">
-		<DrawnSegmented options={['settingsProfile', 'settingsConnections']} active={1} />
+		<p class="settings-section-title"><Link2 size={14} aria-hidden="true" />{$t('settingsConnections')}</p>
 		<DrawnSpot spot="connections" {lit}><DrawnConnections /></DrawnSpot>
 	</div>
 	<div class="menu-chat">
@@ -70,6 +71,14 @@ let { lit = null }: { lit?: string | null } = $props();
 		position: absolute;
 		box-sizing: border-box;
 		background: var(--surface-page);
+	}
+
+	.settings-section-title {
+		display: flex;
+		align-items: center;
+		gap: calc(var(--u) * 4);
+		font-size: calc(var(--u) * 9);
+		font-weight: 700;
 	}
 
 	.knowledge,

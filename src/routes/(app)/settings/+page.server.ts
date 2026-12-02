@@ -23,15 +23,27 @@ import {
 	readAloudSettingsFor,
 } from "$lib/server/services/read-aloud";
 import { getTwoStepStatus } from "$lib/server/services/two-step";
+import { legacySettingsDestination } from "./legacy-settings-links";
 
-export const load: ServerLoad = async (event) => {
+export const load = async (event: Parameters<ServerLoad>[0]) => {
 	if (!event.locals.user) throw redirect(302, "/login");
 
+	const legacy =
+		event.url.searchParams.get("section") ?? event.url.searchParams.get("tab");
+	if (event.url.pathname === "/settings" && legacy) {
+		const destination = legacySettingsDestination(
+			legacy,
+			event.url.searchParams,
+		);
+		if (destination) redirect(307, destination);
+	}
 	const [userRow] = await db
 		.select()
 		.from(users)
 		.where(eq(users.id, event.locals.user.id));
 	if (!userRow) throw redirect(302, "/login");
+	const isAdminRoute = event.url.pathname === "/admin";
+	if (isAdminRoute && userRow.role !== "admin") redirect(307, "/settings");
 
 	const runtime = getConfig();
 	const resolvedModelPreference = await resolveUserModelPreference(
@@ -83,7 +95,7 @@ export const load: ServerLoad = async (event) => {
 					...(await readAloudSettingsFor(userRow.id)),
 				};
 
-	const isAdmin = userRow.role === "admin";
+	const isAdmin = isAdminRoute && userRow.role === "admin";
 	const availableModels = await getAvailableModelsWithProviders();
 	const modelNames: Record<string, string> = {
 		model1: runtime.model1.displayName,

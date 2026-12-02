@@ -91,7 +91,9 @@ describe("Sidebar — on a page where nothing else tracks the viewport", () => {
 		expect(aside()).toHaveClass("opacity-0", "pointer-events-none");
 		expect(aside()).not.toHaveClass("sidebar-collapsed");
 		// And it holds the full sidebar, the search pill included, not the rail.
-		expect(document.querySelector(".search-pill")).not.toBeNull();
+		expect(
+			document.querySelector("[data-testid=sidebar-search]"),
+		).not.toBeNull();
 	});
 
 	it("is the drawer on a tablet-sized window too", async () => {

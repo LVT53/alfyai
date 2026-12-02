@@ -43,6 +43,21 @@
 	}
 }
 
+/* the heading each section or pane starts with: a title and one line of meaning */
+.section-heading {
+	margin: 0;
+	font-size: 1.25rem;
+	font-weight: 700;
+	line-height: 1.3;
+	color: var(--text-primary);
+}
+.section-lede {
+	margin: 4px 0 var(--space-lg);
+	font-size: var(--text-sm);
+	line-height: 1.5;
+	color: var(--text-muted);
+}
+
 .section-index {
 	position: sticky;
 	top: var(--section-index-top, var(--space-lg));

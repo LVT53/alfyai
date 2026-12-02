@@ -45,9 +45,9 @@ function endDrag() {
 <div
 	data-testid="sidebar-reorder-row"
 	data-reorder-id={id}
-	class="sidebar-reorder-row rounded-lg"
-	class:sidebar-reorder-row-active={active}
-	class:sidebar-reorder-row-disabled={disabled}
+	class="sb-reorder-row"
+	class:sb-reorder-active={active}
+	class:sb-reorder-disabled={disabled}
 	draggable={!disabled}
 	role="group"
 	aria-label={$t('sidebar.reorderItem', { label })}
@@ -59,21 +59,3 @@ function endDrag() {
 >
 	{@render children()}
 </div>
-
-<style>
-	.sidebar-reorder-row {
-		cursor: grab;
-	}
-
-	.sidebar-reorder-row:active {
-		cursor: grabbing;
-	}
-
-	.sidebar-reorder-row-active {
-		opacity: 0.72;
-	}
-
-	.sidebar-reorder-row-disabled {
-		cursor: default;
-	}
-</style>

@@ -35,7 +35,7 @@ export const APP_PLACES: Readonly<
 	knowledgeMemory: { path: "/knowledge?tab=memory", campaign: false },
 	settings: { path: "/settings", campaign: true },
 	settingsConnections: {
-		path: "/settings?section=connections",
+		path: "/settings#connections",
 		campaign: false,
 	},
 	// The redirects preserve the destinations stored in published campaigns.

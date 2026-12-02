@@ -1,36 +1,8 @@
 <script lang="ts">
 import { ChevronDown } from "@lucide/svelte";
-// ============================================================================
-// The Profile tab, streamlined to one screen (everyday-redesign, board Main +
-// ProfileMobile).
-//
-// What changed about the SHAPE of this screen:
-//
-// 1. ONE IDENTITY CARD, ONE SAVE. Avatar, display name, email and the
-//    password change were three cards with two Save buttons and no shared
-//    state. They are one card with one Save, a Discard beside it and a
-//    "Saved hh:mm" line; the password boxes are explicitly optional, so
-//    saving a name no longer looks like a half-filled form. The rules live
-//    in account-form.ts so they can be read without a DOM.
-// 2. TWO COLUMNS INSTEAD OF FIVE SUB-TABS. The five anchor pills were a
-//    scroll nav over a single 672px column. At the shared 1440px width the
-//    page fits one screen, so on the desktop they are gone and everything
-//    they pointed at is still here. On the phone, where the page really is
-//    one long column, four of them survive as a jump-list — a shortcut,
-//    never a filter.
-// 3. THE THREE IRREVERSIBLE ACTIONS GET THEIR OWN CARD, at the bottom,
-//    instead of sharing a flat list with Privacy policy and Download my
-//    data where only the colour of a 16px icon told them apart.
-//
-// Posture is unchanged: a dumb prop component. Every mutation goes out
-// through a callback and +page.svelte owns the fetches. What it owns here is
-// view state — which full-view overlay is open — because that is not data.
-// ============================================================================
-import { page } from "$app/state";
-import { onMount } from "svelte";
+import { onMount, type Snippet, tick } from "svelte";
 import {
 	AlertTriangle,
-	BookOpen,
 	Check,
 	ChevronLeft,
 	ChevronRight,
@@ -44,10 +16,9 @@ import AvatarCircle from "$lib/components/ui/AvatarCircle.svelte";
 import MemoryCleanupStatus from "$lib/components/ui/MemoryCleanupStatus.svelte";
 import SegmentedControl from "$lib/components/ui/SegmentedControl.svelte";
 import Toggle from "$lib/components/ui/Toggle.svelte";
-import { type I18nKey, t } from "$lib/i18n";
+import { t } from "$lib/i18n";
 import { MIN_PASSWORD_LENGTH } from "$lib/shared/password-policy";
 import { describeLocalMoment, timeZoneChoices } from "$lib/shared/time-zone";
-import { prefersReducedMotion } from "$lib/utils/motion";
 import {
 	fetchUserSkills,
 	fetchUserSkillVariants,
@@ -60,10 +31,8 @@ import {
 } from "$lib/utils/personality-profile-labels";
 import { formatCompactCount, isEmailChanged } from "./account-form";
 import PasswordField from "./PasswordField.svelte";
-import UserSkillsSettingsSurface from "./UserSkillsSettingsSurface.svelte";
 import type { ReadAloudVoiceSettings } from "$lib/client/api/read-aloud-voices";
 import ReadAloudSettingsCard from "$lib/components/read-aloud/voices/ReadAloudSettingsCard.svelte";
-import { readAloudAvailable } from "$lib/stores/read-aloud";
 import SettingsDataImport from "./SettingsDataImport.svelte";
 import TwoStepSettingsRow from "./TwoStepSettingsRow.svelte";
 import SettingsPersonalAnalytics from "./SettingsPersonalAnalytics.svelte";
@@ -84,6 +53,8 @@ type TitleLanguage = "auto" | "en" | "hu";
 type UiLanguage = "en" | "hu";
 
 let {
+	activityViewOpen = $bindable(false),
+	connectionsSection = undefined,
 	userId,
 	userDisplayName,
 	userEmail,
@@ -178,6 +149,8 @@ let {
 	onPersonalMonthChange = undefined,
 	onPersonalTimelineChange = undefined,
 }: {
+	activityViewOpen?: boolean;
+	connectionsSection?: Snippet;
 	userId: string;
 	userDisplayName: string;
 	userEmail: string;
@@ -286,12 +259,20 @@ const emailChangePending = $derived(
 	isEmailChanged(email, userEmail) || emailPasswordWanted,
 );
 let showEmailPw = $state(false);
+let activityOpenButton = $state<HTMLButtonElement>();
+let activityBackButton = $state<HTMLButtonElement>();
+
+async function toggleActivity(open: boolean) {
+	activityViewOpen = open;
+	await tick();
+	(open ? activityBackButton : activityOpenButton)?.focus({
+		preventScroll: true,
+	});
+}
 
 // ── Full-view overlays ───────────────────────────────────────────────
 // Client-only view state; NOT a route change. Each one replaces the Profile
 // content and returns via a back chevron.
-let skillsManagerOpen = $state(false);
-let activityViewOpen = $state(false);
 
 // Summary counts are lifted up here so the Skills row can read "N active ·
 // M disabled" without rendering the full editor. The
@@ -323,14 +304,7 @@ onMount(() => {
 	void loadSkillsSummary();
 });
 
-$effect(() => {
-	// /settings?section=skills — the composer's Manage skills and a saved chat
-	// draft's Open in Skills land on the manager, not on the Profile list.
-	const section = page.url?.searchParams.get("section");
-	if (skillsEnabled) skillsManagerOpen = section === "skills";
-});
-
-// ── Your Activity summary ────────────────────────────────────────────
+// ── Your activity summary ────────────────────────────────────────────
 // Read straight off the analytics payload the page already loads; the full
 // view below renders the same data through the unchanged analytics surface.
 const personal = $derived(personalAnalyticsData?.personal ?? null);
@@ -339,46 +313,6 @@ const favoriteModelName = $derived(
 		? (modelNames[personal.favoriteModel] ?? personal.favoriteModel)
 		: null,
 );
-
-// ── The phone jump-list ──────────────────────────────────────────────
-// One chevron chip per card below, in card order. It scrolls the page to
-// that card and does nothing else: nothing is hidden behind it, so ignoring
-// it costs a swipe, not a screen.
-type JumpTarget = { id: string; labelKey: I18nKey };
-const JUMPS_BEFORE_READ_ALOUD: readonly JumpTarget[] = [
-	{ id: "settings-section-account", labelKey: "settings_sectionAccount" },
-	{
-		id: "settings-section-preferences",
-		labelKey: "settings_sectionPreferences",
-	},
-];
-const READ_ALOUD_JUMP: JumpTarget = {
-	id: "settings-section-read-aloud",
-	labelKey: "readAloud.settings.title",
-};
-const JUMPS_AFTER_READ_ALOUD: readonly JumpTarget[] = [
-	{ id: "settings-section-assistant", labelKey: "settings_sectionAssistant" },
-	{
-		id: "settings-section-data-privacy",
-		labelKey: "settings_sectionDataPrivacy",
-	},
-];
-// The Read aloud card, and its chip, are there only while read aloud is on.
-const jumpTargets = $derived<readonly JumpTarget[]>([
-	...JUMPS_BEFORE_READ_ALOUD,
-	...($readAloudAvailable ? [READ_ALOUD_JUMP] : []),
-	...JUMPS_AFTER_READ_ALOUD,
-]);
-
-function scrollToSection(event: MouseEvent, id: string) {
-	const target = document.getElementById(id);
-	if (!target) return;
-	event.preventDefault();
-	target.scrollIntoView({
-		behavior: prefersReducedMotion() ? "auto" : "smooth",
-		block: "start",
-	});
-}
 
 const themeOptions = $derived([
 	{ id: "system" as const, label: $t("settings_system") },
@@ -439,25 +373,8 @@ function handlePersonalitySelect(event: Event) {
 }
 </script>
 
-{#if skillsManagerOpen}
-	<!-- Full-screen Skills manager. Hosts the RE-HOMED UserSkillsSettingsSurface
-	     (same component, not copied); the back chevron returns to Profile. -->
-	<div class="profile-fullview" data-testid="skills-manager">
-		<div class="profile-fullview-header">
-			<button
-				type="button"
-				class="btn-icon-bare"
-				aria-label={$t('settings_skillsManagerBack')}
-				onclick={() => (skillsManagerOpen = false)}
-			>
-				<ChevronLeft size={20} strokeWidth={2} aria-hidden="true" />
-			</button>
-			<h2 class="profile-fullview-title">{$t('settings_skillsManagerTitle')}</h2>
-		</div>
-		<UserSkillsSettingsSurface {skillsEnabled} />
-	</div>
-{:else if activityViewOpen}
-	<!-- The full Your Activity view: the same personal analytics surface the
+{#if activityViewOpen}
+	<!-- The full Your activity view: the same personal analytics surface the
 	     tab used to print inline, opened from the summary card instead. -->
 	<div class="profile-fullview" data-testid="activity-fullview">
 		<div class="profile-fullview-header">
@@ -465,13 +382,14 @@ function handlePersonalitySelect(event: Event) {
 				type="button"
 				class="btn-icon-bare"
 				aria-label={$t('profileTab.activityBack')}
-				onclick={() => (activityViewOpen = false)}
+				bind:this={activityBackButton}
+				onclick={() => toggleActivity(false)}
 			>
 				<ChevronLeft size={20} strokeWidth={2} aria-hidden="true" />
 			</button>
 			<h2 class="profile-fullview-title">{$t('settings_sectionYourActivity')}</h2>
 		</div>
-		<section class="settings-card">
+		<section data-kit class="card">
 			<SettingsPersonalAnalytics
 				analyticsData={personalAnalyticsData}
 				analyticsLoading={personalAnalyticsLoading}
@@ -487,34 +405,11 @@ function handlePersonalitySelect(event: Event) {
 	</div>
 {:else}
 
-<!-- Phone only: a scrolling jump-list, one chip per card below. -->
-<nav class="profile-jump" aria-label={$t('profileTab.jumpListLabel')}>
-	{#each jumpTargets as target (target.id)}
-		<a
-			href={`#${target.id}`}
-			class="profile-jump-chip"
-			onclick={(event) => scrollToSection(event, target.id)}
-		>
-			<ChevronRight size={12} strokeWidth={2} aria-hidden="true" />
-			{$t(target.labelKey)}
-		</a>
-	{/each}
-</nav>
-
-<!-- Card order in the DOM is the phone order, which is also the reading
-     order: Account, Preferences, Assistant, Data & privacy, Your Activity,
-     and the irreversible actions last. The desktop grid below lifts Account
-     and the two trailing cards into the left column without reordering the
-     DOM, so keyboard order and visual order agree at every width. -->
-<div class="profile-grid">
-	<div class="profile-col profile-col-lead">
-		<!-- ═══ Your account — one card, one Save ═══ -->
-		<section class="settings-card profile-identity" id="settings-section-account">
-			<div class="settings-card-head">
-				<div class="settings-card-head-text">
-					<h2 class="settings-card-title">{$t('profileTab.accountTitle')}</h2>
-				</div>
-			</div>
+<!-- ═══ Your account — one card, one Save ═══ -->
+		<section id="account" data-section="account" aria-labelledby="account-heading">
+			<h2 id="account-heading" class="section-heading">{$t('settings_sectionAccount')}</h2>
+			<p class="section-lede">{$t('settings.accountLede')}</p>
+			<div data-kit class="card">
 
 			<div class="identity-person">
 				<AvatarCircle
@@ -541,7 +436,7 @@ function handlePersonalitySelect(event: Event) {
 						{#if profilePicture}
 							<button
 								type="button"
-								class="btn-danger btn-sm identity-photo-btn"
+								class="btn-secondary btn-sm identity-photo-btn"
 								aria-label={$t('settings_removePhotoA11y')}
 								title={removingPhoto ? $t('settings_removing') : $t('settings_removePhoto')}
 								onclick={onRemovePhoto}
@@ -557,7 +452,7 @@ function handlePersonalitySelect(event: Event) {
 
 			<div class="identity-fields">
 				<div>
-					<label class="settings-label" for="name">{$t('settings_displayName')}</label>
+					<label class="field-label" for="name">{$t('settings_displayName')}</label>
 					<input
 						id="name"
 						type="text"
@@ -568,7 +463,7 @@ function handlePersonalitySelect(event: Event) {
 					/>
 				</div>
 				<div>
-					<label class="settings-label" for="email">{$t('settings_emailAddress')}</label>
+					<label class="field-label" for="email">{$t('settings_emailAddress')}</label>
 					<input
 						id="email"
 						type="email"
@@ -594,7 +489,7 @@ function handlePersonalitySelect(event: Event) {
 
 			<hr class="identity-rule" />
 
-			<p class="settings-group-label identity-password-label">
+			<p class="field-label identity-password-label">
 				{$t('profileTab.passwordSectionLabel')}
 			</p>
 			<div class="identity-fields">
@@ -665,34 +560,27 @@ function handlePersonalitySelect(event: Event) {
 				</p>
 			{/if}
 			<p class="identity-note">{$t('profileTab.passwordOptionalNote')}</p>
+		</div>
 		</section>
-	</div>
-
-	<div class="profile-col profile-col-side">
 		<!-- ═══ Preferences ═══ -->
-		<section class="settings-card" id="settings-section-preferences">
-			<div class="settings-card-head">
-				<div class="settings-card-head-text">
-					<h2 class="settings-card-title">{$t('settings_sectionPreferences')}</h2>
-					<p class="settings-card-desc">{$t('profileTab.preferencesDesc')}</p>
-				</div>
-			</div>
-			<div class="settings-rows">
-				<!-- The two rows are one wrapper so the feature guide's Show me can ring
-				     both ("Style and model"); see `.settings-row-group` below for how it
-				     keeps looking like the rows it holds. -->
+		<section id="preferences" data-section="preferences" aria-labelledby="preferences-heading">
+			<h2 id="preferences-heading" class="section-heading">{$t('settings_sectionPreferences')}</h2>
+			<p class="section-lede">{$t('profileTab.preferencesDesc')}</p>
+			<div data-kit class="card">
+			<div class="setting-list">
+				<!-- Show me rings both model and style together. -->
 				<div
-					class="settings-row-group"
+					class="setting-group"
 					data-testid="settings-style-group"
 					use:spotlightTarget={"settings.style"}
 				>
-					<div class="settings-row settings-row--stack">
-						<div class="settings-row-text">
-							<p class="settings-row-label">{$t('settings_defaultModel')}</p>
-							<p class="settings-row-help">{$t('profileTab.defaultModelHelp')}</p>
+					<div class="setting setting--stack">
+						<div class="setting-text">
+							<p class="setting-label">{$t('settings_defaultModel')}</p>
+							<p class="setting-help">{$t('profileTab.defaultModelHelp')}</p>
 						</div>
-						<div class="settings-row-control">
-							<div class="select settings-row-select">
+						<div class="setting-control">
+							<div class="select">
 								<select
 									data-testid="settings-default-model-select"
 									aria-label={$t('settings_defaultModel')}
@@ -717,13 +605,13 @@ function handlePersonalitySelect(event: Event) {
 					</div>
 
 					{#if personalityProfiles.length > 0}
-						<div class="settings-row settings-row--stack">
-							<div class="settings-row-text">
-								<p class="settings-row-label">{$t('settings_conversationStyle')}</p>
-								<p class="settings-row-help">{$t('settings_conversationStyleNote')}</p>
+						<div class="setting setting--stack">
+							<div class="setting-text">
+								<p class="setting-label">{$t('settings_conversationStyle')}</p>
+								<p class="setting-help">{$t('settings_conversationStyleNote')}</p>
 							</div>
-							<div class="settings-row-control">
-								<div class="select settings-row-select">
+							<div class="setting-control">
+								<div class="select">
 									<select
 										data-testid="settings-conversation-style-select"
 										aria-label={$t('settings_conversationStyle')}
@@ -745,12 +633,12 @@ function handlePersonalitySelect(event: Event) {
 					{/if}
 				</div>
 
-				<div class="settings-row settings-row--stack">
-					<div class="settings-row-text">
-						<p class="settings-row-label">{$t('settings_appearance')}</p>
-						<p class="settings-row-help">{$t('profileTab.appearanceHelp')}</p>
+				<div class="setting setting--stack">
+					<div class="setting-text">
+						<p class="setting-label">{$t('settings_appearance')}</p>
+						<p class="setting-help">{$t('profileTab.appearanceHelp')}</p>
 					</div>
-					<div class="settings-row-control">
+					<div class="setting-control">
 						<SegmentedControl
 							items={themeOptions}
 							value={selectedTheme}
@@ -760,12 +648,12 @@ function handlePersonalitySelect(event: Event) {
 					</div>
 				</div>
 
-				<div class="settings-row settings-row--stack">
-					<div class="settings-row-text">
-						<p class="settings-row-label">{$t('settings_interfaceLanguage')}</p>
-						<p class="settings-row-help">{$t('settings_interfaceLanguageNote')}</p>
+				<div class="setting setting--stack">
+					<div class="setting-text">
+						<p class="setting-label">{$t('settings_interfaceLanguage')}</p>
+						<p class="setting-help">{$t('settings_interfaceLanguageNote')}</p>
 					</div>
-					<div class="settings-row-control">
+					<div class="setting-control">
 						<SegmentedControl
 							items={uiLanguageOptions}
 							value={selectedUiLanguage}
@@ -776,12 +664,12 @@ function handlePersonalitySelect(event: Event) {
 					</div>
 				</div>
 
-				<div class="settings-row settings-row--stack">
-					<div class="settings-row-text">
-						<p class="settings-row-label">{$t('settings_titleLanguage')}</p>
-						<p class="settings-row-help">{$t('profileTab.titleLanguageHelp')}</p>
+				<div class="setting setting--stack">
+					<div class="setting-text">
+						<p class="setting-label">{$t('settings_titleLanguage')}</p>
+						<p class="setting-help">{$t('profileTab.titleLanguageHelp')}</p>
 					</div>
-					<div class="settings-row-control">
+					<div class="setting-control">
 						<SegmentedControl
 							items={titleLanguageOptions}
 							value={selectedTitleLanguage}
@@ -791,13 +679,13 @@ function handlePersonalitySelect(event: Event) {
 					</div>
 				</div>
 
-				<div class="settings-row settings-row--stack">
-					<div class="settings-row-text">
-						<p class="settings-row-label">{$t('profileTab.timeZone')}</p>
-						<p class="settings-row-help">{$t('profileTab.timeZoneHelp')}</p>
+				<div class="setting setting--stack">
+					<div class="setting-text">
+						<p class="setting-label">{$t('profileTab.timeZone')}</p>
+						<p class="setting-help">{$t('profileTab.timeZoneHelp')}</p>
 					</div>
-					<div class="settings-row-control">
-						<div class="select settings-row-select">
+					<div class="setting-control">
+						<div class="select">
 							<select
 								data-testid="settings-time-zone-select"
 								aria-label={$t('profileTab.timeZone')}
@@ -832,12 +720,12 @@ function handlePersonalitySelect(event: Event) {
 				     the new line and Ctrl/Cmd+Enter sends. A touch-only screen keeps
 				     Enter for new lines either way (chat/composer-keys.ts). The guide's
 				     Show me rings this row (settings.sendWithEnter). -->
-				<div class="settings-row" use:spotlightTarget={"settings.sendWithEnter"}>
-					<div class="settings-row-text">
-						<p class="settings-row-label">{$t('profileTab.sendWithEnter')}</p>
-						<p class="settings-row-help">{$t('profileTab.sendWithEnterHelp')}</p>
+				<div class="setting desktop-keyboard-setting" use:spotlightTarget={"settings.sendWithEnter"}>
+					<div class="setting-text">
+						<p class="setting-label">{$t('profileTab.sendWithEnter')}</p>
+						<p class="setting-help">{$t('profileTab.sendWithEnterHelp')}</p>
 					</div>
-					<div class="settings-row-control">
+					<div class="setting-control">
 						<Toggle
 							checked={sendWithEnter}
 							disabled={sendWithEnterSaving}
@@ -851,32 +739,44 @@ function handlePersonalitySelect(event: Event) {
 						</span>
 					</div>
 				</div>
+				<div class="setting">
+					<div class="setting-text">
+						<p class="setting-label">{$t('profileTab.learnFromChats')}</p>
+						<p class="setting-help">{$t('settings_memoryHelp')}</p>
+						<a class="link link--sm link--control" href="/knowledge#memory">{$t('profileTab.seeRemembers')}<ChevronRight size={14} aria-hidden="true" /></a>
+					</div>
+					<div class="setting-control">
+						<Toggle
+							checked={memoryEnabled}
+							disabled={memorySaving}
+							ariaLabel={$t('profileTab.learnFromChats')}
+							onChange={(next) => onChangeMemoryEnabled?.(next)}
+						/>
+						<span class="settings-row-hint">
+							{memoryEnabled ? $t('profileTab.memoryOn') : $t('profileTab.memoryOff')}
+						</span>
+					</div>
+				</div>
 			</div>
+		</div>
 		</section>
 
 		<!-- ═══ Read aloud (only while it is on) ═══ -->
 		<ReadAloudSettingsCard initial={readAloudVoices} />
 
 		<!-- ═══ Assistant behaviour ═══ -->
-		<section class="settings-card" id="settings-section-assistant">
-			<div class="settings-card-head">
-				<div class="settings-card-head-text">
-					<h2 class="settings-card-title">{$t('profileTab.assistantTitle')}</h2>
-					<p class="settings-card-desc">{$t('profileTab.assistantDesc')}</p>
-				</div>
-			</div>
-			<div class="settings-rows">
-				<!-- First row: instructions change every answer, Memory only
-				     changes what AlfyAI may learn. The preview prints the saved
-				     text truncated to one line — the whole text is in the dialog,
-				     and a row that wrapped would push the rest of the card off
-				     the screen. -->
-				<div class="settings-row" use:spotlightTarget={"settings.instructions"}>
-					<div class="settings-row-text">
-						<p class="settings-row-label">
+		<section id="assistant" data-section="assistant" aria-labelledby="assistant-heading">
+			<h2 id="assistant-heading" class="section-heading">{$t('settings_sectionAssistant')}</h2>
+			<p class="section-lede">{$t('profileTab.assistantDesc')}</p>
+			<div data-kit class="card">
+			<div class="setting-list">
+				<!-- The dialog holds the full text of the one-line preview. -->
+				<div class="setting" use:spotlightTarget={"settings.instructions"}>
+					<div class="setting-text">
+						<p class="setting-label">
 							{$t('profileTab.personalInstructions')}
 						</p>
-						<p class="settings-row-help">
+						<p class="setting-help">
 							{$t('profileTab.personalInstructionsHelp')}
 						</p>
 						<p
@@ -888,10 +788,10 @@ function handlePersonalitySelect(event: Event) {
 								$t('profileTab.personalInstructionsEmpty')}
 						</p>
 					</div>
-					<div class="settings-row-control">
+					<div class="setting-control">
 						<button
 							type="button"
-							class="settings-row-link instructions-open"
+							class="link link--sm link--control"
 							data-testid="personal-instructions-open"
 							onclick={() => onOpenPersonalInstructions?.()}
 						>
@@ -903,40 +803,16 @@ function handlePersonalitySelect(event: Event) {
 					</div>
 				</div>
 
-				<!-- /settings?section=memory (the Knowledge memory empty state links
-				     here) scrolls this id into view and rings it. It names the one
-				     row the link is about: the rebuild had moved it onto the row
-				     WRAPPER, so the ring was drawn as a square around all three
-				     rows of the card — including the two the link is not about. -->
-				<div class="settings-row" id="settings-memory-card">
-					<div class="settings-row-text">
-						<p class="settings-row-label">{$t('settings_memory')}</p>
-						<p class="settings-row-help">{$t('settings_memoryHelp')}</p>
-					</div>
-					<div class="settings-row-control">
-						<Toggle
-							checked={memoryEnabled}
-							disabled={memorySaving}
-							ariaLabel={$t('settings_memory')}
-							onChange={(next) => onChangeMemoryEnabled?.(next)}
-						/>
-						<span class="settings-row-hint">
-							{memoryEnabled ? $t('profileTab.memoryOn') : $t('profileTab.memoryOff')}
-						</span>
-					</div>
-				</div>
-
-
 				<!-- The person's own Pictures and videos switch. Off, their chats are
 				     not offered make_image or make_video (images/picture-making.ts);
 				     what was made stays, and sending photos is not affected. The
 				     guide's Show me rings this row (settings.pictures). -->
-				<div class="settings-row" use:spotlightTarget={"settings.pictures"}>
-					<div class="settings-row-text">
-						<p class="settings-row-label">{$t('profileTab.picturesAndVideos')}</p>
-						<p class="settings-row-help">{$t('profileTab.picturesAndVideosHelp')}</p>
+				<div class="setting" use:spotlightTarget={"settings.pictures"}>
+					<div class="setting-text">
+						<p class="setting-label">{$t('profileTab.picturesAndVideos')}</p>
+						<p class="setting-help">{$t('profileTab.picturesAndVideosHelp')}</p>
 					</div>
-					<div class="settings-row-control">
+					<div class="setting-control">
 						<Toggle
 							checked={picturesAndVideosEnabled}
 							disabled={picturesAndVideosSaving}
@@ -951,144 +827,51 @@ function handlePersonalitySelect(event: Event) {
 					</div>
 				</div>
 
-				<div class="settings-row settings-row--stack" use:spotlightTarget={"settings.skills"}>
-					<div class="settings-row-text">
-						<p class="settings-row-label">{$t('settings_skillsManagerSummaryLabel')}</p>
-						<p class="settings-row-help">
+				<div class="setting setting--stack" use:spotlightTarget={"settings.skills"}>
+					<div class="setting-text">
+						<p class="setting-label">{$t('settings_skillsManagerSummaryLabel')}</p>
+						<p class="setting-help">
 							{skillsEnabled ? $t('profileTab.skillsHelp') : $t('skills.disabled')}
 						</p>
 					</div>
 					{#if skillsEnabled}
-						<div class="settings-row-control">
+						<div class="setting-control">
 							<span class="settings-pill settings-pill-active">
 								{$t('profileTab.skillsCountEnabled', { count: skillsSummary.active })}
 							</span>
 							<span class="settings-pill">
 								{$t('profileTab.skillsCountDisabled', { count: skillsSummary.disabled })}
 							</span>
-							<button
-								type="button"
-								class="settings-row-link"
+							<a
+								href="/settings/skills"
+								class="link link--sm link--control"
 								data-testid="skills-summary-card"
 								aria-label={$t('settings_skillsManagerOpenA11y')}
-								onclick={() => (skillsManagerOpen = true)}
 							>
 								{$t('profileTab.manageSkills')}
 								<ChevronRight size={13} strokeWidth={2} aria-hidden="true" />
-							</button>
+							</a>
 						</div>
 					{/if}
 				</div>
 
-				<div class="settings-row settings-row--stack">
-					<div class="settings-row-text">
-						<p class="settings-row-label">{$t('profileTab.memoryProfile')}</p>
-						<p class="settings-row-help">{$t('profileTab.memoryProfileHelp')}</p>
-					</div>
-					<div class="settings-row-control">
-						<a
-							href="/knowledge?tab=memory"
-							class="settings-row-link"
-							aria-label={$t('profileTab.openKnowledgeBase')}
-						>
-							<BookOpen size={13} strokeWidth={2} aria-hidden="true" />
-							{$t('profileTab.openKnowledgeBase')}
-							<ChevronRight size={13} strokeWidth={2} aria-hidden="true" />
-						</a>
-					</div>
-				</div>
 			</div>
+		</div>
 		</section>
 
-		<!-- ═══ Data & privacy ═══ -->
-		<section
-			class="settings-card"
-			id="settings-section-data-privacy"
-			use:spotlightTarget={"settings.data"}
-		>
-			<div class="settings-card-head">
-				<div class="settings-card-head-text">
-					<h2 class="settings-card-title">{$t('settings_sectionDataPrivacy')}</h2>
-					<p class="settings-card-desc">{$t('profileTab.dataPrivacyDesc')}</p>
-				</div>
-			</div>
-			<MemoryCleanupStatus />
-			<!-- Outcome of a privacy action (archive prepared, memory cleared).
-			     One strip, here, rather than one per card. -->
-			{#if privacyControlsError}
-				<p class="privacy-feedback privacy-feedback-error">{privacyControlsError}</p>
-			{/if}
-			{#if privacyControlsMessage}
-				<p class="privacy-feedback privacy-feedback-ok">{privacyControlsMessage}</p>
-			{/if}
-			<div class="settings-rows">
-				<div class="settings-row">
-					<div class="settings-row-text">
-						<p class="settings-row-label">{$t('settings_privacyPolicy')}</p>
-						<p class="settings-row-help">{$t('profileTab.privacyPolicyHelp')}</p>
-					</div>
-					<div class="settings-row-control">
-						<a
-							href="/privacy"
-							class="settings-row-link"
-							aria-label={$t('settings_privacyPolicy')}
-						>
-							<ExternalLink size={13} strokeWidth={2} aria-hidden="true" />
-							{$t('profileTab.readThePolicy')}
-						</a>
-					</div>
-				</div>
-
-				<div class="settings-row">
-					<div class="settings-row-text">
-						<p class="settings-row-label">{$t('chatgptImport.settingsButton')}</p>
-						<p class="settings-row-help">{$t('profileTab.importHelp')}</p>
-					</div>
-					<div class="settings-row-control">
-						<!-- Import folded into Data & privacy, where it belongs. The
-						     component and its modal are unchanged; only its chrome
-						     drops away so it can sit in a row. -->
-						<SettingsDataImport {projects} variant="row" />
-					</div>
-				</div>
-
-				<div class="settings-row">
-					<div class="settings-row-text">
-						<p class="settings-row-label">{$t('settings_downloadMyData')}</p>
-						<p class="settings-row-help">{$t('profileTab.downloadHelp')}</p>
-					</div>
-					<div class="settings-row-control">
-						<button
-							type="button"
-							class="btn-secondary btn-sm"
-							aria-label={$t('settings_downloadMyData')}
-							onclick={onOpenDownloadArchive}
-							disabled={archiveLoading}
-						>{$t('profileTab.prepareArchive')}</button>
-					</div>
-				</div>
-			</div>
-		</section>
-	</div>
-
-	<div class="profile-col profile-col-trail">
-		<!-- ═══ Your Activity — summary, with the full view one click away ═══ -->
-		<section
-			class="settings-card"
-			id="settings-section-your-activity"
-			use:spotlightTarget={"settings.activity"}
-		>
-			<div class="settings-card-head">
-				<div class="settings-card-head-text">
-					<h2 class="settings-card-title">{$t('settings_sectionYourActivity')}</h2>
-					<p class="settings-card-desc">{$t('profileTab.activityDesc')}</p>
-				</div>
-				<div class="settings-card-actions">
+		<!-- ═══ Your activity — summary, with the full view one click away ═══ -->
+		<section id="activity" data-section="activity" aria-labelledby="activity-heading" use:spotlightTarget={"settings.activity"}>
+			<h2 id="activity-heading" class="section-heading">{$t('settings_sectionYourActivity')}</h2>
+			<p class="section-lede">{$t('profileTab.activityDesc')}</p>
+			<div data-kit class="card">
+			<div class="card-head justify-end">
+				<div class="flex items-center gap-2 shrink-0">
 					<button
 						type="button"
-						class="settings-row-link"
+						class="link link--sm link--control"
 						data-testid="activity-open"
-						onclick={() => (activityViewOpen = true)}
+						bind:this={activityOpenButton}
+						onclick={() => toggleActivity(true)}
 					>
 						{$t('profileTab.activityOpen')}
 						<ChevronRight size={13} strokeWidth={2} aria-hidden="true" />
@@ -1130,7 +913,7 @@ function handlePersonalitySelect(event: Event) {
 					</div>
 				</div>
 			{:else if personalAnalyticsLoading}
-				<p class="settings-row-help">{$t('common.loading')}</p>
+				<p class="setting-help">{$t('common.loading')}</p>
 			{:else if personalAnalyticsError}
 				<!-- A failed load is not an empty account. Saying "Nothing recorded
 				     yet" here told a user with four thousand messages that they had
@@ -1141,73 +924,138 @@ function handlePersonalitySelect(event: Event) {
 				{#if onRetryPersonalAnalytics}
 					<button
 						type="button"
-						class="settings-row-link"
+						class="link link--sm link--control"
 						data-testid="activity-retry"
 						onclick={() => onRetryPersonalAnalytics?.()}
 					>{$t('analytics.retry')}</button>
 				{/if}
 			{:else}
-				<p class="settings-row-help">{$t('profileTab.activityEmpty')}</p>
+				<p class="setting-help">{$t('profileTab.activityEmpty')}</p>
 			{/if}
+		</div>
 		</section>
 
-		<!-- ═══ Things that cannot be undone — last card on the page ═══ -->
-		<section
-			class="settings-card settings-card-danger"
-			id="settings-section-danger"
-			data-testid="profile-danger-card"
-		>
-			<div class="settings-card-head">
-				<div class="settings-card-head-text">
-					<h2 class="settings-card-title danger-title">
-						<AlertTriangle size={14} strokeWidth={2} aria-hidden="true" />
-						{$t('profileTab.dangerTitle')}
-					</h2>
-					<p class="settings-card-desc">{$t('profileTab.dangerDesc')}</p>
-				</div>
-			</div>
-			<div class="settings-rows">
-				<div class="settings-row">
-					<div class="settings-row-text">
-						<p class="settings-row-label">{$t('settings_clearMemoryAndKnowledge')}</p>
-						<p class="settings-row-help">{$t('profileTab.clearMemoryHelp')}</p>
+		{@render connectionsSection?.()}
+
+		<!-- ═══ Data & privacy ═══ -->
+		<section id="privacy" data-section="privacy" aria-labelledby="privacy-heading" use:spotlightTarget={"settings.data"}>
+			<h2 id="privacy-heading" class="section-heading">{$t('settings_sectionDataPrivacy')}</h2>
+			<p class="section-lede">{$t('profileTab.dataPrivacyDesc')}</p>
+			<div data-kit class="card">
+			<MemoryCleanupStatus />
+			<!-- Outcome of a privacy action (archive prepared, memory cleared).
+			     One strip, here, rather than one per card. -->
+			{#if privacyControlsError}
+				<p class="privacy-feedback privacy-feedback-error">{privacyControlsError}</p>
+			{/if}
+			{#if privacyControlsMessage}
+				<p class="privacy-feedback privacy-feedback-ok">{privacyControlsMessage}</p>
+			{/if}
+			<div class="setting-list">
+				<div class="setting">
+					<div class="setting-text">
+						<p class="setting-label">{$t('settings_privacyPolicy')}</p>
+						<p class="setting-help">{$t('profileTab.privacyPolicyHelp')}</p>
 					</div>
-					<div class="settings-row-control">
+					<div class="setting-control">
+						<a
+							href="/privacy"
+							class="link link--sm link--control"
+							aria-label={$t('settings_privacyPolicy')}
+						>
+							<ExternalLink size={13} strokeWidth={2} aria-hidden="true" />
+							{$t('profileTab.readThePolicy')}
+						</a>
+					</div>
+				</div>
+
+				<div class="setting">
+					<div class="setting-text">
+						<p class="setting-label">{$t('chatgptImport.settingsButton')}</p>
+						<p class="setting-help">{$t('profileTab.importHelp')}</p>
+					</div>
+					<div class="setting-control">
+						<!-- Import folded into Data & privacy, where it belongs. The
+						     component and its modal are unchanged; only its chrome
+						     drops away so it can sit in a row. -->
+						<SettingsDataImport {projects} variant="row" />
+					</div>
+				</div>
+
+				<div class="setting">
+					<div class="setting-text">
+						<p class="setting-label">{$t('settings_downloadMyData')}</p>
+						<p class="setting-help">{$t('profileTab.downloadHelp')}</p>
+					</div>
+					<div class="setting-control">
 						<button
 							type="button"
-							class="btn-danger btn-sm"
+							class="btn-secondary btn-sm"
+							aria-label={$t('settings_downloadMyData')}
+							onclick={onOpenDownloadArchive}
+							disabled={archiveLoading}
+						>{$t('profileTab.prepareArchive')}</button>
+					</div>
+				</div>
+			</div>
+		</div>
+		<!-- ═══ Things that cannot be undone — last card on the page ═══ -->
+		<div
+			data-kit class="card mt-4"
+
+			data-testid="profile-danger-card"
+		>
+			<div class="card-head">
+				<div class="min-w-0">
+					<h3 class="card-title danger-title">
+						<AlertTriangle size={14} strokeWidth={2} aria-hidden="true" />
+						{$t('profileTab.dangerTitle')}
+					</h3>
+					<p class="card-desc">{$t('profileTab.dangerDesc')}</p>
+				</div>
+			</div>
+			<div class="setting-list">
+				<div class="setting">
+					<div class="setting-text">
+						<p class="setting-label">{$t('settings_clearMemoryAndKnowledge')}</p>
+						<p class="setting-help">{$t('profileTab.clearMemoryHelp')}</p>
+					</div>
+					<div class="setting-control">
+						<button
+							type="button"
+							class="btn-secondary btn-sm"
 							aria-label={$t('settings_clearMemoryAndKnowledge')}
 							onclick={onOpenClearMemory}
 							disabled={clearMemoryLoading}
 						>{$t('profileTab.clearAction')}</button>
 					</div>
 				</div>
-				<div class="settings-row">
-					<div class="settings-row-text">
-						<p class="settings-row-label">{$t('settings_clearWorkspaceData')}</p>
-						<p class="settings-row-help">{$t('profileTab.clearWorkspaceHelp')}</p>
+				<div class="setting">
+					<div class="setting-text">
+						<p class="setting-label">{$t('settings_clearWorkspaceData')}</p>
+						<p class="setting-help">{$t('profileTab.clearWorkspaceHelp')}</p>
 					</div>
-					<div class="settings-row-control">
+					<div class="setting-control">
 						<button
 							type="button"
-							class="btn-danger btn-sm"
+							class="btn-secondary btn-sm"
 							aria-label={$t('settings_clearWorkspaceData')}
 							onclick={onOpenClearWorkspace}
 							disabled={clearWorkspaceLoading}
 						>{$t('profileTab.clearAction')}</button>
 					</div>
 				</div>
-				<div class="settings-row">
-					<div class="settings-row-text">
-						<p class="settings-row-label settings-row-label-danger">
+				<div class="setting">
+					<div class="setting-text">
+						<p class="setting-label setting-label--danger">
 							{$t('settings_deleteAccountPrivacy')}
 						</p>
-						<p class="settings-row-help">{$t('profileTab.deleteAccountHelp')}</p>
+						<p class="setting-help">{$t('profileTab.deleteAccountHelp')}</p>
 					</div>
-					<div class="settings-row-control">
+					<div class="setting-control">
 						<button
 							type="button"
-							class="btn-danger btn-sm"
+							class="btn-secondary btn-sm"
 							aria-label={$t('settings_deleteAccountPrivacy')}
 							onclick={onOpenDeleteModal}
 						>
@@ -1217,120 +1065,12 @@ function handlePersonalitySelect(event: Event) {
 					</div>
 				</div>
 			</div>
+		</div>
 		</section>
-	</div>
-</div>
 {/if}
 
 <style>
-	/* ── Layout ────────────────────────────────────────────────────────
-	   One column on a phone, in DOM order. At the desktop width the three
-	   wrappers become a two-column grid: the lead card and the two trailing
-	   cards stack in a 424px left column, the three preference cards fill
-	   the right one. Nothing is reordered, so the tab order a keyboard sees
-	   is the order the eye reads at every width. */
-	.profile-grid {
-		display: flex;
-		flex-direction: column;
-		gap: 0.875rem;
-	}
-
-	.profile-col {
-		display: contents;
-	}
-
-	@media (min-width: 1024px) {
-		.profile-grid {
-			display: grid;
-			grid-template-columns: 424px minmax(0, 1fr);
-			grid-template-rows: min-content 1fr;
-			gap: 0.875rem 1.5rem;
-			align-items: start;
-		}
-
-		.profile-col {
-			display: flex;
-			flex-direction: column;
-			gap: 0.875rem;
-			min-width: 0;
-		}
-
-		.profile-col-lead {
-			grid-column: 1;
-			grid-row: 1;
-		}
-
-		.profile-col-side {
-			grid-column: 2;
-			grid-row: 1 / span 2;
-		}
-
-		.profile-col-trail {
-			grid-column: 1;
-			grid-row: 2;
-			align-self: start;
-		}
-	}
-
-	/* ── The phone jump-list ───────────────────────────────────────────
-	   A single scrolling row with a fade at the right edge, so a chip that
-	   continues past the viewport says so. Desktop has nothing left to
-	   scroll to, so the strip is not drawn there at all. */
-	.profile-jump {
-		display: flex;
-		flex-wrap: nowrap;
-		overflow-x: auto;
-		-webkit-overflow-scrolling: touch;
-		gap: 0.5rem;
-		padding-bottom: 0.625rem;
-		margin-bottom: var(--space-sm);
-		mask-image: linear-gradient(to right, #000 88%, transparent 100%);
-		scrollbar-width: none;
-	}
-
-	.profile-jump::-webkit-scrollbar {
-		display: none;
-	}
-
-	.profile-jump-chip {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.25rem;
-		flex: none;
-		min-height: 44px;
-		padding: 0 0.875rem;
-		border-radius: var(--radius-full);
-		border: 1px solid var(--border-default);
-		background: var(--surface-overlay);
-		font-size: 0.8125rem;
-		font-weight: 500;
-		color: var(--text-secondary);
-		text-decoration: none;
-		white-space: nowrap;
-		transition:
-			border-color var(--duration-standard) var(--ease-out),
-			color var(--duration-standard) var(--ease-out),
-			background var(--duration-standard) var(--ease-out);
-	}
-
-	.profile-jump-chip:hover,
-	.profile-jump-chip:focus-visible {
-		border-color: var(--accent);
-		color: var(--accent);
-		background: var(--surface-elevated);
-	}
-
-	@media (min-width: 768px) {
-		.profile-jump {
-			display: none;
-		}
-	}
-
 	/* ── Identity card ─────────────────────────────────────────────────── */
-	.profile-identity {
-		padding: var(--space-lg) 1.375rem;
-	}
-
 	.identity-person {
 		display: flex;
 		align-items: flex-start;
@@ -1451,39 +1191,6 @@ function handlePersonalitySelect(event: Event) {
 		color: var(--text-muted);
 	}
 
-	.settings-row-link {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.3125rem;
-		min-height: 30px;
-		padding: 0.25rem 0.5625rem;
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-md);
-		background: var(--surface-page);
-		font-family: inherit;
-		font-size: 0.75rem;
-		font-weight: 500;
-		color: var(--text-secondary);
-		text-decoration: none;
-		white-space: nowrap;
-		cursor: pointer;
-		transition:
-			border-color var(--duration-standard) var(--ease-out),
-			color var(--duration-standard) var(--ease-out),
-			background var(--duration-standard) var(--ease-out);
-	}
-
-	.settings-row-link:hover {
-		border-color: var(--accent);
-		color: var(--accent);
-		background: color-mix(in srgb, var(--accent) 8%, var(--surface-page));
-	}
-
-	.settings-row-link:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
-	}
-
 	.settings-pill {
 		display: inline-flex;
 		align-items: center;
@@ -1516,7 +1223,7 @@ function handlePersonalitySelect(event: Event) {
 		color: var(--success);
 	}
 
-	/* ── Your Activity summary ─────────────────────────────────────────── */
+	/* ── Your activity summary ─────────────────────────────────────────── */
 	.activity-hero {
 		border: 1px solid var(--accent);
 		border-radius: var(--radius-md);
@@ -1583,26 +1290,6 @@ function handlePersonalitySelect(event: Event) {
 		}
 	}
 
-	/* ── Rows the feature guide's Show me rings together ───────────────────
-	   Default model and Conversation style sit in one wrapper where they sat in
-	   the list directly. The wrapper has to read as the rows it holds:
-	   - the same bleed (`margin: 0 -0.5rem`) and side padding as a row, so the
-	     ring is drawn around what a row's hover is, and the rows inside keep
-	     their own bleed to the wrapper's edge;
-	   - the row's radius, or the ring is a square (the memory deep link's
-	     once was, `#settings-memory-card`);
-	   - the rule above the next row: the list draws it as
-	     `.settings-row + .settings-row`, which a wrapper in between breaks. */
-	.settings-row-group {
-		margin: 0 -0.5rem;
-		padding: 0 0.5rem;
-		border-radius: var(--radius-md);
-	}
-
-	.settings-row-group + .settings-row {
-		border-top: 1px solid var(--border-default);
-	}
-
 	/* ── Danger card ───────────────────────────────────────────────────── */
 	.danger-title {
 		display: flex;
@@ -1615,7 +1302,7 @@ function handlePersonalitySelect(event: Event) {
 		flex-shrink: 0;
 	}
 
-	/* ── Full-view overlays (Skills, Your Activity) ────────────────────── */
+	/* ── Full-view overlays (Skills, Your activity) ────────────────────── */
 	.profile-fullview {
 		display: flex;
 		flex-direction: column;
@@ -1636,15 +1323,13 @@ function handlePersonalitySelect(event: Event) {
 	}
 
 	/* ── Phone: every target is at least 44px ──────────────────────────── */
-	@media (max-width: 640px) {
-		.profile-identity {
-			padding: var(--space-md);
+	@media (max-width: 639px), (hover: none) and (pointer: coarse) {
+		.desktop-keyboard-setting {
+			display: none;
 		}
+	}
 
-		.identity-photo-btn,
-		.settings-row-link {
-			min-height: 44px;
-		}
+	@media (max-width: 639px) {
 
 		.identity-photo-btn {
 			flex: 1 1 0;
@@ -1653,34 +1338,14 @@ function handlePersonalitySelect(event: Event) {
 		/* Sized to their labels, not to an equal share — "Save changes" wrapped
 		   onto two lines when the two split the row evenly. */
 		.identity-save {
-			min-height: 44px;
 			flex: 1 1 auto;
 			white-space: nowrap;
 		}
 
 		.identity-discard {
-			min-height: 44px;
 			flex: 0 0 auto;
 		}
 
-		.settings-row {
-			align-items: flex-start;
-		}
-
-		/* Same 44px floor the rest of the tab's single-button controls get. */
-		.settings-row-link.instructions-open {
-			min-height: 44px;
-		}
-
-		.settings-row :global(.btn-sm) {
-			min-height: 44px;
-		}
 	}
 
-	@media (prefers-reduced-motion: reduce) {
-		.profile-jump-chip,
-		.settings-row-link {
-			transition: none;
-		}
-	}
 </style>

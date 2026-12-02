@@ -1,7 +1,6 @@
 <script lang="ts">
 /**
- * The Your account section's drawing: a slice of Settings > Profile, in its
- * two columns. At the left, the account card's two-step row (under a rule and
+ * The Your account section's drawing: four sections from the Settings page. At the left, the account card's two-step row (under a rule and
  * the password's box) and the Your Activity card; at the right, the
  * Preferences card's Appearance and Interface language and the Data & privacy
  * card's Import and Download rows.
@@ -27,7 +26,7 @@ let { lit = null }: { lit?: string | null } = $props();
 <DrawingFrame>
 	<div class="page">
 		<div class="column">
-			<DrawnSettingsCard>
+			<DrawnSettingsCard title="settings_sectionAccount">
 				<span class="drawn-field"><DrawnBar width="50%" tone="soft" /></span>
 				<div class="rule"></div>
 				<DrawnSpot spot="twoStep" {lit} bleed={4}>
@@ -51,7 +50,7 @@ let { lit = null }: { lit?: string | null } = $props();
 			</DrawnSpot>
 		</div>
 		<div class="column">
-			<DrawnSettingsCard>
+			<DrawnSettingsCard title="settings_sectionPreferences">
 				<DrawnSpot spot="language" {lit} bleed={4}>
 					<DrawnSettingsRow label="settings_appearance" stacked>
 						<DrawnSegmented options={['settings_system', 'settings_light', 'settings_dark']} />

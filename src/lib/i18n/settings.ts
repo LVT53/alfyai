@@ -866,10 +866,9 @@ const settingsDict = {
 		settings_sectionAssistant: "Assistant",
 		settings_sectionDataPrivacy: "Data & privacy",
 		// Task 14: sticky in-page nav landmark label (jumps between the groups).
-		settings_sectionNavA11yLabel: "Profile sections",
 		settings_sectionPreferences: "Preferences",
 		// ADR-0043 slice 18c: 5th Profile section (personal analytics merged in).
-		settings_sectionYourActivity: "Your Activity",
+		settings_sectionYourActivity: "Your activity",
 		settings_systemAnalyticsTab: "System analytics",
 		// ADR-0043 slice 18b: Skills summary card + full-screen manager.
 		settings_skillsManagerBack: "Back to settings",
@@ -2019,10 +2018,13 @@ const settingsDict = {
 		// strings for this wave live in this delimited block at the end of
 		// the dictionary; the HU half carries the same keys in the same
 		// order at the end of `hu` below.
-		"profileTab.jumpListLabel": "Jump to a section",
+		"settings.sectionNavLabel": "Settings sections",
+		"settings.accountLede": "Your profile and sign-in details.",
+		"settings.connectionsLede": "Manage the accounts you let Alfy use.",
+		"profileTab.learnFromChats": "Learn from our chats",
+		"profileTab.seeRemembers": "See what Alfy remembers",
 
 		// Identity card — one card, one Save.
-		"profileTab.accountTitle": "Your account",
 		"profileTab.passwordSectionLabel": "Change password — optional",
 		"profileTab.passwordOptionalNote":
 			"Leave the password boxes empty to keep your password. Changing your email asks for your current password.",
@@ -2100,7 +2102,7 @@ const settingsDict = {
 		// Your Activity — summary card + full view.
 		"profileTab.activityDesc": "Your own usage — nobody else's.",
 		"profileTab.activityOpen": "Open Your Activity",
-		"profileTab.activityBack": "Back to Profile",
+		"profileTab.activityBack": "Back to Settings",
 		"profileTab.tokensAllTime": "Tokens, all time",
 		"profileTab.tokensSplit": "{completion} completion · {reasoning} reasoning",
 		"profileTab.messages": "Messages",
@@ -2144,7 +2146,6 @@ const settingsDict = {
 		"profileTab.sendWithEnterOff": "Off",
 
 		// Assistant behaviour.
-		"profileTab.assistantTitle": "Assistant behaviour",
 		"profileTab.assistantDesc": "What AlfyAI is allowed to learn and follow.",
 		// Personal instructions: the first row of the card, and the only place
 		// the text itself is ever shown (the row prints a truncated preview and
@@ -2170,10 +2171,6 @@ const settingsDict = {
 		"profileTab.manageSkills": "Manage skills",
 		"profileTab.skillsCountEnabled": "{count} enabled",
 		"profileTab.skillsCountDisabled": "{count} disabled",
-		"profileTab.memoryProfile": "Memory",
-		"profileTab.memoryProfileHelp":
-			"Read and edit the portrait AlfyAI keeps of you, category by category.",
-		"profileTab.openKnowledgeBase": "Open Knowledge Base",
 
 		// Data & privacy.
 		"profileTab.dataPrivacyDesc":
@@ -2189,8 +2186,8 @@ const settingsDict = {
 		// The row is named for what it does; the button names the next step.
 		"profileTab.importChooseZip": "Choose a ZIP file…",
 
-		// Things that cannot be undone.
-		"profileTab.dangerTitle": "Things that cannot be undone",
+		// Can’t be undone.
+		"profileTab.dangerTitle": "Can’t be undone",
 		"profileTab.dangerDesc":
 			"Each one asks for your password before anything changes.",
 		"profileTab.clearMemoryHelp":
@@ -3109,8 +3106,7 @@ const settingsDict = {
 		settings_sectionAssistant: "Asszisztens",
 		settings_sectionDataPrivacy: "Adatok és adatvédelem",
 		// Task 14: sticky in-page nav landmark label (jumps between the groups).
-		settings_sectionNavA11yLabel: "Profil szakaszai",
-		settings_sectionPreferences: "Beállítások",
+		settings_sectionPreferences: "Preferenciák",
 		// ADR-0043 slice 18c: 5th Profile section (personal analytics merged in).
 		settings_sectionYourActivity: "A tevékenységed",
 		settings_systemAnalyticsTab: "Rendszerstatisztika",
@@ -4291,10 +4287,14 @@ const settingsDict = {
 		// ── PROFILE REDESIGN + CONSISTENCY PASS ─────────────────────────
 		// Ugyanazok a kulcsok, ugyanabban a sorrendben, mint az `en` blokk
 		// végén.
-		"profileTab.jumpListLabel": "Ugrás egy szakaszra",
+		"settings.sectionNavLabel": "Beállítások szakaszai",
+		"settings.accountLede": "A profilod és a bejelentkezési adataid.",
+		"settings.connectionsLede":
+			"Kezeld azokat a fiókokat, amelyekhez Alfy hozzáférhet.",
+		"profileTab.learnFromChats": "Tanulás a beszélgetéseinkből",
+		"profileTab.seeRemembers": "Mit jegyzett meg Alfy",
 
 		// Fiókkártya — egy kártya, egy Mentés.
-		"profileTab.accountTitle": "A fiókod",
 		"profileTab.passwordSectionLabel": "Jelszócsere — nem kötelező",
 		"profileTab.passwordOptionalNote":
 			"Ha üresen hagyod a jelszómezőket, a jelszó nem változik. Az e-mail-cím módosításához a jelenlegi jelszavad kell.",
@@ -4374,7 +4374,7 @@ const settingsDict = {
 		// A tevékenységed — összegzőkártya és teljes nézet.
 		"profileTab.activityDesc": "A saját használatod — senki másé.",
 		"profileTab.activityOpen": "A tevékenységed megnyitása",
-		"profileTab.activityBack": "Vissza a profilhoz",
+		"profileTab.activityBack": "Vissza a beállításokhoz",
 		"profileTab.tokensAllTime": "Tokenek, összesen",
 		"profileTab.tokensSplit": "{completion} válasz · {reasoning} gondolkodás",
 		"profileTab.messages": "Üzenetek",
@@ -4404,7 +4404,6 @@ const settingsDict = {
 		"profileTab.sendWithEnterOff": "Ki",
 
 		// Az asszisztens viselkedése.
-		"profileTab.assistantTitle": "Az asszisztens viselkedése",
 		"profileTab.assistantDesc": "Mit tanulhat meg és mit követhet az AlfyAI.",
 		"profileTab.personalInstructions": "Személyes utasítások",
 		"profileTab.personalInstructionsHelp":
@@ -4424,10 +4423,6 @@ const settingsDict = {
 		"profileTab.manageSkills": "Készségek kezelése",
 		"profileTab.skillsCountEnabled": "{count} engedélyezve",
 		"profileTab.skillsCountDisabled": "{count} letiltva",
-		"profileTab.memoryProfile": "Memória",
-		"profileTab.memoryProfileHelp":
-			"Olvasd és szerkeszd a rólad őrzött képet, kategóriánként.",
-		"profileTab.openKnowledgeBase": "Tudásbázis megnyitása",
 
 		// Adatok és adatvédelem.
 		"profileTab.dataPrivacyDesc":

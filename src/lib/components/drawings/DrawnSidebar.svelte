@@ -1,19 +1,12 @@
 <script lang="ts">
-/**
- * The sidebar, expanded (`Sidebar.svelte` and `ConversationList.svelte`): the
- * search pill with the compose and Knowledge Base icons beside it, then the
- * list in its three sections, in the order the list draws them: Pinned,
- * Projects (folders) and Chats. Section heads are the list's small capitals
- * with their chevron and icon; the chats and projects are grey lines. The
- * pill leaves out its shortcut keycap, as the real one does when the sidebar
- * is narrow.
- */
+/** The expanded sidebar and its three groups. */
 import {
 	BookOpen,
 	ChevronRight,
-	FilePen,
+	CircleQuestionMark,
+	Clock,
 	Folder,
-	MessageSquare,
+	MessageSquarePlus,
 	Pin,
 	Search,
 } from "@lucide/svelte";
@@ -26,7 +19,7 @@ let {
 	spots = {},
 }: {
 	lit?: string | null;
-	/** The spot ids this sidebar carries: its search pill, its Projects head
+	/** The spot ids this sidebar carries: its search button, its Projects head
 	 *  and its list (all three sections). */
 	spots?: { search?: string; projects?: string; list?: string };
 } = $props();
@@ -34,6 +27,10 @@ let {
 
 <div class="drawn-sidebar">
 	<div class="top">
+		<span class="soft">
+			<span class="drawn-ic compose" style:--ic="10"><MessageSquarePlus size="100%" strokeWidth={2} aria-hidden="true" /></span>
+			<span class="action-word">{$t('sidebar.newChat')}</span>
+		</span>
 		<span
 			class="pill"
 			data-drawing-spot={spots.search}
@@ -42,8 +39,16 @@ let {
 			<span class="drawn-ic pill-icon"><Search size="100%" strokeWidth={2.1} aria-hidden="true" /></span>
 			<span class="pill-word">{$t('sidebar.search')}</span>
 		</span>
-		<span class="tool compose"><span class="drawn-ic" style:--ic="10"><FilePen size="100%" strokeWidth={2.1} aria-hidden="true" /></span></span>
-		<span class="tool"><span class="drawn-ic" style:--ic="10"><BookOpen size="100%" strokeWidth={2.1} aria-hidden="true" /></span></span>
+		<div class="pair">
+			<span class="soft">
+				<span class="drawn-ic" style:--ic="8"><BookOpen size="100%" strokeWidth={1.9} aria-hidden="true" /></span>
+				<span class="action-word">{$t('sidebar.knowledgeBase')}</span>
+			</span>
+			<span class="soft">
+				<span class="drawn-ic" style:--ic="8"><CircleQuestionMark size="100%" strokeWidth={1.9} aria-hidden="true" /></span>
+				<span class="action-word">{$t('sidebar.guide')}</span>
+			</span>
+		</div>
 	</div>
 
 	<div
@@ -85,8 +90,8 @@ let {
 		<div class="section">
 			<div class="head">
 				<span class="drawn-ic chevron"><ChevronRight size="100%" strokeWidth={2.5} aria-hidden="true" /></span>
-				<span class="drawn-ic section-icon"><MessageSquare size="100%" strokeWidth={2.4} aria-hidden="true" /></span>
-				<span class="head-word">{$t('sidebar.chats')}</span>
+				<span class="drawn-ic section-icon"><Clock size="100%" strokeWidth={2.4} aria-hidden="true" /></span>
+				<span class="head-word">{$t('sidebar.recent')}</span>
 			</div>
 			<div class="row open"><DrawnBar width="70%" /></div>
 			<div class="row"><DrawnBar width="56%" /></div>
@@ -109,11 +114,10 @@ let {
 
 	.top {
 		display: flex;
-		align-items: center;
+		flex-direction: column;
 		gap: calc(var(--u) * 3);
 	}
 
-	/* The search pill gives way to the icons beside it. */
 	.pill {
 		display: flex;
 		flex: 1;
@@ -139,14 +143,28 @@ let {
 		white-space: nowrap;
 	}
 
-	.tool {
-		display: inline-flex;
-		flex: none;
+	.pair {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: calc(var(--u) * 3);
+	}
+
+	.soft {
+		display: flex;
 		align-items: center;
 		justify-content: center;
-		width: calc(var(--u) * 14);
+		gap: calc(var(--u) * 2);
 		height: calc(var(--u) * 17);
-		color: var(--icon-muted);
+		padding-inline: calc(var(--u) * 2);
+		border-radius: calc(var(--u) * 5);
+		background: var(--surface-elevated);
+	}
+
+	.action-word {
+		overflow: hidden;
+		font-size: calc(var(--u) * 7);
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 
 	.compose {
@@ -184,8 +202,6 @@ let {
 		color: var(--text-muted);
 		font-size: calc(var(--u) * 6.5);
 		font-weight: 500;
-		letter-spacing: 0.05em;
-		text-transform: uppercase;
 		white-space: nowrap;
 	}
 

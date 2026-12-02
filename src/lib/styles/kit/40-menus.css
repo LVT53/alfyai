@@ -10,6 +10,7 @@
 }
 
 .tooltip-bubble {
+	display: none;
 	position: absolute;
 	z-index: var(--z-tooltip);
 	top: calc(100% + var(--space-xs));
@@ -31,18 +32,24 @@
 	overflow-wrap: anywhere;
 	transform: translateX(calc(-50% + var(--tip-dx, 0px)));
 	opacity: 0;
-	visibility: hidden;
 	pointer-events: none;
 	transition:
 		opacity var(--duration-micro) var(--ease-in),
-		visibility 0s var(--duration-micro);
+		display var(--duration-micro) allow-discrete;
 }
 
+/* Closed bubbles do not contribute to any scroll container's overflow. */
 .tooltip--open > .tooltip-bubble {
+	display: block;
 	opacity: 1;
-	visibility: visible;
 	pointer-events: auto;
 	transition: opacity var(--duration-standard) var(--ease-out);
+}
+
+@starting-style {
+	.tooltip--open > .tooltip-bubble {
+		opacity: 0;
+	}
 }
 
 /* Connect the bubble to the trigger so a mouse can cross the gap. */

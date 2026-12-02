@@ -375,9 +375,9 @@ onMount(() => {
 });
 </script>
 
-<section class="settings-card mb-4">
+<section data-kit class="card mb-4">
 	<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-		<h2 class="settings-section-title mb-0">{$t("skills.title")}</h2>
+		<h2 class="card-title mb-0">{$t("skills.title")}</h2>
 		{#if skillsEnabled}
 			<div class="flex flex-wrap gap-2">
 				<button class="btn-secondary" type="button" onclick={startNewUserSkill}>
@@ -422,7 +422,7 @@ onMount(() => {
 
 				{#if draft.skillKind === "skill_variant"}
 					<div>
-						<label class="settings-label" for="skill-base-pack">{$t("skills.variant.pack")}</label>
+						<label class="field-label" for="skill-base-pack">{$t("skills.variant.pack")}</label>
 						<div class="select">
 							<select
 								id="skill-base-pack"
@@ -454,7 +454,7 @@ onMount(() => {
 				{/if}
 
 				<div>
-					<label class="settings-label" for="skill-display-name">{$t("skills.displayName")}</label>
+					<label class="field-label" for="skill-display-name">{$t("skills.displayName")}</label>
 					<input
 						id="skill-display-name"
 						class="input"
@@ -465,7 +465,7 @@ onMount(() => {
 				</div>
 
 				<div>
-					<label class="settings-label" for="skill-description">{$t("skills.description")}</label>
+					<label class="field-label" for="skill-description">{$t("skills.description")}</label>
 					<textarea
 						id="skill-description"
 						class="textarea"
@@ -475,7 +475,7 @@ onMount(() => {
 				</div>
 
 				<div>
-					<label class="settings-label" for="skill-instructions">
+					<label class="field-label" for="skill-instructions">
 						{draft.skillKind === "skill_variant" ? $t("skills.variant.overlay") : $t("skills.instructions")}
 					</label>
 					<textarea
@@ -487,7 +487,7 @@ onMount(() => {
 				</div>
 
 				<div>
-					<label class="settings-label" for="skill-activation-examples">
+					<label class="field-label" for="skill-activation-examples">
 						{$t("skills.activationExamples")}
 					</label>
 					<textarea
@@ -505,7 +505,7 @@ onMount(() => {
 
 				{#if draft.skillKind === "user_skill"}
 				<div class="skills-policy-grid">
-					<label class="settings-label" for="skill-question-policy">
+					<label class="field-label" for="skill-question-policy">
 						{$t("skills.questionPolicy")}
 						<span class="select mt-1">
 							<select id="skill-question-policy" bind:value={draft.questionPolicy}>
@@ -515,7 +515,7 @@ onMount(() => {
 							<ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
 						</span>
 					</label>
-					<label class="settings-label" for="skill-source-scope">
+					<label class="field-label" for="skill-source-scope">
 						{$t("skills.sourceScope")}
 						<span class="select mt-1">
 							<select id="skill-source-scope" bind:value={draft.sourceScope}>

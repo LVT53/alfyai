@@ -169,13 +169,16 @@ for (const width of PHONE_WIDTHS) {
 			await openPhoneSidebar(page);
 			// The folder opens on a tap, so its chats sit right under it.
 			const sidebar = page.locator("aside.sidebar-panel");
+			await sidebar.getByTestId("sidebar-projects-header").tap();
 			await sidebar.getByText("Bécsi utazás").first().tap();
 			await expect(sidebar.getByTestId("conversation-item")).toHaveCount(4);
 			await waitForMotionToSettle(page);
 
 			const count = page.getByTestId(`project-chat-count-${project.id}`);
 			await expect(count).toHaveText("3");
-			const projectRow = sidebar.locator(".group").filter({ has: count });
+			const projectRow = sidebar
+				.getByTestId("project-drop-target")
+				.filter({ has: count });
 			const newChat = projectRow.getByRole("button", {
 				name: /Bécsi utazás/,
 			});
@@ -210,7 +213,7 @@ for (const width of PHONE_WIDTHS) {
 			// No two buttons of the list share a pixel: the folder's dots and the first
 			// chat's dots (which sit right under it) used to share a few rows of them.
 			const buttons = sidebar.locator(
-				'[data-testid="conversation-item"] button, .group button',
+				'[data-testid="conversation-item"] button, [data-testid="project-drop-target"] button',
 			);
 			const boxes: Box[] = [];
 			for (const button of await buttons.all()) {
@@ -617,6 +620,7 @@ for (const width of [360, 390] as const) {
 			await page.goto(`/chat/${chat}`, { waitUntil: "networkidle" });
 			await openPhoneSidebar(page);
 			const sidebar = page.locator("aside.sidebar-panel");
+			await sidebar.getByTestId("sidebar-projects-header").tap();
 			await sidebar.getByText("Bécsi utazás").first().tap();
 			await waitForMotionToSettle(page);
 			const dots = sidebar
@@ -671,6 +675,7 @@ for (const width of [360, 390] as const) {
 			await page.goto(`/chat/${chat}`, { waitUntil: "networkidle" });
 			await openPhoneSidebar(page);
 			const sidebar = page.locator("aside.sidebar-panel");
+			await sidebar.getByTestId("sidebar-projects-header").tap();
 			await sidebar.getByText("Bécsi utazás").first().tap();
 			await waitForMotionToSettle(page);
 
@@ -703,7 +708,9 @@ for (const width of [360, 390] as const) {
 
 			// The project folder's own menu.
 			const count = page.getByTestId(`project-chat-count-${project.id}`);
-			const projectRow = sidebar.locator(".group").filter({ has: count });
+			const projectRow = sidebar
+				.getByTestId("project-drop-target")
+				.filter({ has: count });
 			await projectRow
 				.getByRole("button", { name: "Projekt beállításai" })
 				.tap();
@@ -730,7 +737,7 @@ for (const width of [360, 390] as const) {
 			await login(page, user.email, user.password);
 			await page.goto("/", { waitUntil: "networkidle" });
 			await openPhoneSidebar(page);
-			await page.locator(".search-pill").tap();
+			await page.getByTestId("sidebar-search").tap();
 			const field = page.getByRole("dialog").getByRole("textbox");
 			await expect(field).toBeVisible();
 			const clipped = await placeholderFit(field);
@@ -760,7 +767,7 @@ for (const width of [360, 390] as const) {
 			await login(page, user.email, user.password);
 			await page.goto("/", { waitUntil: "networkidle" });
 			await openPhoneSidebar(page, "Toggle sidebar");
-			await page.locator(".search-pill").tap();
+			await page.getByTestId("sidebar-search").tap();
 			const field = page.getByRole("dialog").getByRole("textbox");
 			await expect(field).toBeVisible();
 			const clipped = await placeholderFit(field);

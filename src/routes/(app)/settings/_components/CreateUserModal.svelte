@@ -70,7 +70,7 @@ function generatePassword() {
 	<div class="max-h-[calc(100vh-2rem)] overflow-y-auto">
 		<div class="grid gap-4">
 			<div>
-				<label class="settings-label" for="create-user-name">{$t('settings_displayName')}</label>
+				<label class="field-label" for="create-user-name">{$t('settings_displayName')}</label>
 				<input
 					id="create-user-name"
 					type="text"
@@ -80,7 +80,7 @@ function generatePassword() {
 				/>
 			</div>
 			<div>
-				<label class="settings-label" for="create-user-email">{$t('admin.email')}</label>
+				<label class="field-label" for="create-user-email">{$t('admin.email')}</label>
 				<input
 					id="create-user-email"
 					type="email"
@@ -116,7 +116,7 @@ function generatePassword() {
 				</p>
 			</div>
 			<div>
-				<p class="settings-label">{$t('admin.role')}</p>
+				<p class="field-label">{$t('admin.role')}</p>
 				<div class="flex flex-wrap gap-2">
 					{#each ['user', 'admin'] as nextRole (nextRole)}
 						<button
