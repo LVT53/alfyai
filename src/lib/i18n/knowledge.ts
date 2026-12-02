@@ -212,60 +212,26 @@ const knowledgeDict = {
 			"Persistent documents and a live memory view of what the system currently knows about you.",
 		"knowledge.documentType": "Document type",
 		"knowledge.documents": "Documents",
-		// Slice 7 (Feature 2, ADR-0066): the Documents tab's chip row and
-		// summary line. "All"/"Uploaded" plus the mockup's four category
-		// nouns — never the singular `artifacts.type.*` word a row's own Type
-		// pill uses. No "file" chip: a produced file groups under Uploaded
-		// with its own format pill (ruling 46, corrected).
-		"knowledge.documents.filter.all": "All",
+		// Filter labels describe the categories, while row labels describe one item.
 		"knowledge.documents.filter.document": "Documents",
-		"knowledge.documents.filter.canvas": "Canvas",
+		"knowledge.documents.filter.canvas": "Canvases",
 		"knowledge.documents.filter.app": "Apps",
 		"knowledge.documents.filter.slides": "Slides",
-		"knowledge.documents.filter.image": "Images",
+		"knowledge.documents.filter.image": "Pictures",
 		"knowledge.documents.filter.video": "Videos",
 		// Ruling 60: "Uploaded" became "Files" — the bucket is unchanged
 		// (uploads, produced files, Skill Notes), only the label reads better
-		// as the parent of the new second-tier file-type row below it.
+		// as the parent of the file-type options.
 		"knowledge.documents.filter.uploaded": "Files",
-		"knowledge.documents.filter.optionA11y": "Filter: {label}, {count} items",
-		// Redesign §6.2/§6.4: a zero-count chip is disabled with a reason,
-		// spoken through `title`/`aria-describedby` rather than shown only
-		// visually. One key per `DOCUMENT_TYPE_FILTER_ORDER` entry.
-		"knowledge.documents.filter.emptyReason.all": "No items yet",
-		"knowledge.documents.filter.emptyReason.document": "No documents yet",
-		"knowledge.documents.filter.emptyReason.canvas": "No canvases yet",
-		"knowledge.documents.filter.emptyReason.app": "No apps yet",
-		"knowledge.documents.filter.emptyReason.slides": "No slides yet",
-		"knowledge.documents.filter.emptyReason.image": "No images yet",
-		"knowledge.documents.filter.emptyReason.video": "No videos yet",
-		"knowledge.documents.filter.emptyReason.uploaded": "No files yet",
-		// Step 14: renamed from "{count} uploaded" to match the mockup's own
-		// wording ("8 files") now that the chip itself reads "Files", plus
-		// correct ICU plurals throughout (redesign §6.2: "correct plurals").
-		// Canvas/Slides stay invariant nouns, matching `artifacts.type.canvas`/
-		// `.slides`, which already label a SINGLE item "Canvas"/"Slides".
-		"knowledge.documents.count.uploaded":
-			"{count} {count, plural, one {file} other {files}}",
-		"knowledge.documents.count.document":
-			"{count} {count, plural, one {document} other {documents}}",
-		"knowledge.documents.count.app":
-			"{count} {count, plural, one {app} other {apps}}",
-		"knowledge.documents.count.canvas": "{count} canvas",
-		"knowledge.documents.count.slides": "{count} slides",
-		"knowledge.documents.count.image":
-			"{count} {count, plural, one {image} other {images}}",
-		"knowledge.documents.count.video":
-			"{count} {count, plural, one {video} other {videos}}",
-		"knowledge.documents.totalLabel": "{count} items",
-		// Ruling 60: the Documents tab's second-tier row, live only under
+		"knowledge.documents.filter.optionA11y":
+			"Filter: {label}, {count} {count, plural, one {item} other {items}}",
+		// Ruling 60: the Documents tab's file-type filters, live only under
 		// Files. Seven families over the shared file-type registry's category
 		// fold (`getFileFamilyForCategory`) — "Word" covers docx/doc/odt, and
 		// everything the five named families and Text & Markdown do not claim
 		// (code, archives, media) reads as Other.
 		"knowledge.documents.fileFamily.groupLabel": "File type",
-		// Ruling 60 / redesign §6.2: the one chip at this tier with no family of
-		// its own — clears `fileFamilyFilter` back to null.
+		// Clears the selected file family.
 		"knowledge.documents.fileFamily.all": "All files",
 		"knowledge.documents.fileFamily.pdf": "PDF",
 		"knowledge.documents.fileFamily.word": "Word",
@@ -380,34 +346,52 @@ const knowledgeDict = {
 		"knowledge.generated": "Generated",
 		"knowledge.hideAiVersion": "Hide AI version",
 		"knowledge.historical": "Historical",
-		"knowledge.itemsPerPage": "Items per page",
 		"knowledge.library": "Library",
 		"knowledge.memory": "Memory",
 		"knowledge.name": "Name",
-		"knowledge.nextPage": "Next page",
 		"knowledge.noDocuments": "No documents",
 		"knowledge.noDocumentsAvailable": "No documents available",
-		"knowledge.noDocumentsMatch": "No documents match your search",
+		"knowledge.noDocumentsMatch": "No matching documents",
+		"knowledge.noDocumentsMatchHint":
+			"Try a different search or remove a filter.",
 		"knowledge.original": "Original",
 		// The two landmark labels on the Documents table. Screen-reader only,
 		// which is exactly why they were still English: nothing on screen
 		// said so.
 		"knowledge.bulkActionsLabel": "Bulk actions",
-		"knowledge.paginationLabel": "Pagination",
-		"knowledge.pageInfo": "Page {current} of {total}",
-		"knowledge.previousPage": "Previous page",
 		"knowledge.searchDocuments": "Search documents",
-		"knowledge.searchPlaceholder": "Search by name, title, role, or content",
+		"knowledge.filter": "Filter",
+		"knowledge.filterKind": "Kind",
+		"knowledge.filterActive": "{count} on",
+		"knowledge.filterDone": "Done",
+		"knowledge.clearSearch": "Clear search",
+		"knowledge.clearFilters": "Clear filters",
+		"knowledge.removeFilter": "Remove filter: {filter}",
+		"knowledge.projectOnly": "Only items in a project",
+		"knowledge.inAProject": "In a project",
+		"knowledge.showMore": "Show more",
+		"knowledge.showMoreRemaining": "{count} left",
+		"knowledge.sort.date.desc": "Newest",
+		"knowledge.sort.date.asc": "Oldest",
+		"knowledge.sort.name.asc": "Name (A–Z)",
+		"knowledge.sort.name.desc": "Name (Z–A)",
+		"knowledge.sort.type.asc": "Type (A–Z)",
+		"knowledge.sort.type.desc": "Type (Z–A)",
+		"knowledge.sort.size.asc": "Smallest",
+		"knowledge.sort.size.desc": "Largest",
+		"knowledge.loadDocumentsFailed": "Couldn't update the documents.",
+		"knowledge.downloadDocumentFailed": "Couldn't start the download.",
+		"knowledge.deleteDocumentsFailed":
+			"Couldn't delete these documents: {names}.",
+		"knowledge.searchPlaceholder": "Search files",
 		"sectionIndex.knowledge": "Knowledge Base sections",
 		"sectionIndex.sheetTitle": "Sections",
 		"knowledge.selectAll": "Select all documents on this page",
 		"knowledge.selectAllCounted": "Select all ({count})",
 		"knowledge.selectDocument": "Select {name}",
 		"knowledge.selected": "selected",
-		"knowledge.showing": "Showing {from}-{to} of {total}",
 		"knowledge.size": "Size",
-		"knowledge.sortBy": "Sort documents by",
-		"knowledge.sortDirection": "Change sort direction",
+		"knowledge.sortBy": "Sort",
 		"knowledge.skillNote": "Skill Note",
 		"knowledge.title": "Knowledge Base",
 		"knowledge.type": "Type",
@@ -673,9 +657,6 @@ const knowledgeDict = {
 		// ── everyday-screens redesign ─────────────────────────────────────
 		"knowledge.noNormalisedVersion":
 			"No AI-facing version exists for this file",
-		"knowledge.sortAscending": "Sorted oldest first — sort newest first",
-		"knowledge.sortByShort": "Sort by",
-		"knowledge.sortDescending": "Sorted newest first — sort oldest first",
 		"knowledge.status": "Status",
 		"knowledge.statusCurrent": "Current",
 		"knowledge.version": "Version",
@@ -943,7 +924,6 @@ const knowledgeDict = {
 			"Tartós dokumentumok és egy élő memórianézet arról, amit a rendszer jelenleg tud rólad.",
 		"knowledge.documentType": "Dokumentum típus",
 		"knowledge.documents": "Dokumentumok",
-		"knowledge.documents.filter.all": "Összes",
 		"knowledge.documents.filter.document": "Dokumentumok",
 		"knowledge.documents.filter.canvas": "Táblák",
 		"knowledge.documents.filter.app": "Alkalmazások",
@@ -952,24 +932,6 @@ const knowledgeDict = {
 		"knowledge.documents.filter.video": "Videók",
 		"knowledge.documents.filter.uploaded": "Fájlok",
 		"knowledge.documents.filter.optionA11y": "Szűrő: {label}, {count} elem",
-		"knowledge.documents.filter.emptyReason.all": "Még nincs elem",
-		"knowledge.documents.filter.emptyReason.document": "Még nincs dokumentum",
-		"knowledge.documents.filter.emptyReason.canvas": "Még nincs tábla",
-		"knowledge.documents.filter.emptyReason.app": "Még nincs alkalmazás",
-		"knowledge.documents.filter.emptyReason.slides": "Még nincs diasor",
-		"knowledge.documents.filter.emptyReason.image": "Még nincs kép",
-		"knowledge.documents.filter.emptyReason.video": "Még nincs videó",
-		"knowledge.documents.filter.emptyReason.uploaded": "Még nincs fájl",
-		// Hungarian nouns after a numeral do not take a plural suffix, so
-		// there is no ICU one/other split here (see the EN entries above).
-		"knowledge.documents.count.uploaded": "{count} fájl",
-		"knowledge.documents.count.document": "{count} dokumentum",
-		"knowledge.documents.count.app": "{count} alkalmazás",
-		"knowledge.documents.count.canvas": "{count} tábla",
-		"knowledge.documents.count.slides": "{count} diasor",
-		"knowledge.documents.count.image": "{count} kép",
-		"knowledge.documents.count.video": "{count} videó",
-		"knowledge.documents.totalLabel": "{count} elem",
 		"knowledge.documents.fileFamily.groupLabel": "Fájltípus",
 		"knowledge.documents.fileFamily.all": "Minden fájl",
 		"knowledge.documents.fileFamily.pdf": "PDF",
@@ -1074,32 +1036,49 @@ const knowledgeDict = {
 		"knowledge.generated": "Generált",
 		"knowledge.hideAiVersion": "AI verzió elrejtése",
 		"knowledge.historical": "Korábbi",
-		"knowledge.itemsPerPage": "Elemek oldalanként",
 		"knowledge.library": "Könyvtár",
 		"knowledge.memory": "Memória",
 		"knowledge.name": "Név",
-		"knowledge.nextPage": "Következő oldal",
 		"knowledge.noDocuments": "Nincsenek dokumentumok",
 		"knowledge.noDocumentsAvailable": "Nincsenek elérhető dokumentumok",
-		"knowledge.noDocumentsMatch": "Nincs a keresésnek megfelelő dokumentum",
+		"knowledge.noDocumentsMatch": "Nincs találat",
+		"knowledge.noDocumentsMatchHint":
+			"Keress másra, vagy távolíts el egy szűrőt.",
 		"knowledge.original": "Eredeti",
 		"knowledge.bulkActionsLabel": "Tömeges műveletek",
-		"knowledge.paginationLabel": "Lapozás",
-		"knowledge.pageInfo": "{current}. oldal / {total}",
-		"knowledge.previousPage": "Előző oldal",
 		"knowledge.searchDocuments": "Dokumentumok keresése",
-		"knowledge.searchPlaceholder":
-			"Keresés név, cím, szerep vagy tartalom alapján",
+		"knowledge.filter": "Szűrő",
+		"knowledge.filterKind": "Típus",
+		"knowledge.filterActive": "{count} aktív",
+		"knowledge.filterDone": "Kész",
+		"knowledge.clearSearch": "Keresés törlése",
+		"knowledge.clearFilters": "Szűrők törlése",
+		"knowledge.removeFilter": "Szűrő eltávolítása: {filter}",
+		"knowledge.projectOnly": "Csak projektek elemei",
+		"knowledge.inAProject": "Projektben",
+		"knowledge.showMore": "Továbbiak",
+		"knowledge.showMoreRemaining": "Még {count}",
+		"knowledge.sort.date.desc": "Legújabb elöl",
+		"knowledge.sort.date.asc": "Legrégebbi elöl",
+		"knowledge.sort.name.asc": "Név (A–Z)",
+		"knowledge.sort.name.desc": "Név (Z–A)",
+		"knowledge.sort.type.asc": "Típus (A–Z)",
+		"knowledge.sort.type.desc": "Típus (Z–A)",
+		"knowledge.sort.size.asc": "Legkisebb elöl",
+		"knowledge.sort.size.desc": "Legnagyobb elöl",
+		"knowledge.loadDocumentsFailed": "A dokumentumok frissítése nem sikerült.",
+		"knowledge.downloadDocumentFailed": "A letöltés nem indult el.",
+		"knowledge.deleteDocumentsFailed":
+			"A következő dokumentumok törlése nem sikerült: {names}.",
+		"knowledge.searchPlaceholder": "Fájlkeresés",
 		"sectionIndex.knowledge": "Tudásbázis szakaszai",
 		"sectionIndex.sheetTitle": "Szakaszok",
 		"knowledge.selectAll": "Minden dokumentum kijelölése ezen az oldalon",
 		"knowledge.selectAllCounted": "Összes kijelölése ({count})",
 		"knowledge.selectDocument": "{name} kijelölése",
 		"knowledge.selected": "kijelölve",
-		"knowledge.showing": "{from}-{to} / {total} megjelenítve",
 		"knowledge.size": "Méret",
-		"knowledge.sortBy": "Dokumentumok rendezése ez alapján",
-		"knowledge.sortDirection": "Rendezési irány módosítása",
+		"knowledge.sortBy": "Rendezés",
 		"knowledge.skillNote": "Készségjegyzet",
 		"knowledge.title": "Tudásbázis",
 		"knowledge.type": "Típus",
@@ -1347,9 +1326,6 @@ const knowledgeDict = {
 		// ── everyday-screens redesign ─────────────────────────────────────
 		"knowledge.noNormalisedVersion":
 			"Ehhez a fájlhoz nincs AI által olvasott változat",
-		"knowledge.sortAscending": "Növekvő sorrend — váltás csökkenőre",
-		"knowledge.sortByShort": "Rendezés",
-		"knowledge.sortDescending": "Csökkenő sorrend — váltás növekvőre",
 		"knowledge.status": "Állapot",
 		"knowledge.statusCurrent": "Aktuális",
 		"knowledge.version": "Verzió",

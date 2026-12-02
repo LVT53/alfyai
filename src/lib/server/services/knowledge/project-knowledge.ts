@@ -4,9 +4,11 @@ import { db } from "$lib/server/db";
 import {
 	artifactLinks,
 	artifacts,
+	conversations,
 	projectKnowledgeLinks,
 	projects,
 } from "$lib/server/db/schema";
+import { buildConversationContextScopeCondition } from "$lib/server/services/conversation-scope";
 import type { LinkedContextSource } from "$lib/server/services/linked-context-sources";
 import {
 	getConversationProjectId,
@@ -22,7 +24,7 @@ import {
 	buildArtifactCanonicalOwnershipCondition,
 	getArtifactOwnershipScope,
 } from "./store/core";
-import type { ArtifactType } from "./types";
+import type { ArtifactType, KnowledgeDocumentItem } from "./types";
 
 /**
  * Project files (Workspaces feature 1, Slice E): which ordinary Library
@@ -830,4 +832,53 @@ export async function unlinkProjectKnowledge(params: {
 		.run();
 
 	return result.changes > 0;
+}
+
+/** The library's project filter uses the same explicit and chat-origin membership as the project bundle. */
+export async function findProjectLibraryDocumentIds(
+	userId: string,
+	documents: readonly KnowledgeDocumentItem[],
+): Promise<ReadonlySet<string>> {
+	if (documents.length === 0) return new Set();
+	const artifactIds = documents.map((document) => document.displayArtifactId);
+	const linkBatches: string[][] = [];
+	for (let start = 0; start < artifactIds.length; start += 200) {
+		linkBatches.push(artifactIds.slice(start, start + 200));
+	}
+	const [links, projectChats] = await Promise.all([
+		Promise.all(
+			linkBatches.map((batch) =>
+				listProjectLinksForArtifacts({ userId, artifactIds: batch }),
+			),
+		),
+		db
+			.select({ id: conversations.id })
+			.from(conversations)
+			.innerJoin(
+				projects,
+				and(
+					eq(conversations.projectId, projects.id),
+					eq(projects.userId, userId),
+				),
+			)
+			.where(
+				and(
+					eq(conversations.userId, userId),
+					buildConversationContextScopeCondition(),
+				),
+			),
+	]);
+	const linked = new Set(links.flat().map((link) => link.artifactId));
+	const chatIds = new Set(projectChats.map((chat) => chat.id));
+	return new Set(
+		documents
+			.filter((document) => {
+				const chatId = document.originConversationId ?? document.conversationId;
+				return (
+					linked.has(document.displayArtifactId) ||
+					(chatId && chatIds.has(chatId))
+				);
+			})
+			.map((document) => document.id),
+	);
 }

@@ -358,7 +358,7 @@ const SCENES: Scene[] = [
 					waitUntil: "domcontentloaded",
 				});
 				await page
-					.getByTestId("documents-filter-chips")
+					.getByTestId("documents-filter")
 					.waitFor({ state: "visible", timeout: 20000 });
 				await settle(page, 2000);
 			},

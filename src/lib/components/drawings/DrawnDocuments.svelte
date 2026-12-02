@@ -1,34 +1,10 @@
 <script lang="ts">
-/**
- * The Knowledge Base's Documents tab (`DocumentsList.svelte`): the row of kind
- * chips, in the order of its filter (All, Documents, Canvas, Apps, Images,
- * Videos, Files), and the first rows of the list, each a kind's icon, a name
- * and a date as grey lines. The chips carry the icons the list's own Name
- * column uses, which are not all the artifact cards' (a canvas is a dashboard
- * here).
- */
-import {
-	AppWindow,
-	Film,
-	Image,
-	LayoutDashboard,
-	Paperclip,
-	SquarePen,
-} from "@lucide/svelte";
+/** The Documents toolbar and the first visible library rows. */
+import { Image, ListFilter, Search, SquarePen, Upload } from "@lucide/svelte";
 import type { Component } from "svelte";
-import type { I18nKey } from "$lib/i18n";
+import { t } from "$lib/i18n";
 import DrawnBar from "./DrawnBar.svelte";
-import DrawnChip from "./DrawnChip.svelte";
-
-const CHIPS: readonly { word: I18nKey; icon?: Component }[] = [
-	{ word: "knowledge.documents.filter.all" },
-	{ word: "knowledge.documents.filter.document", icon: SquarePen },
-	{ word: "knowledge.documents.filter.canvas", icon: LayoutDashboard },
-	{ word: "knowledge.documents.filter.app", icon: AppWindow },
-	{ word: "knowledge.documents.filter.image", icon: Image },
-	{ word: "knowledge.documents.filter.video", icon: Film },
-	{ word: "knowledge.documents.filter.uploaded", icon: Paperclip },
-];
+import DrawnButton from "./DrawnButton.svelte";
 
 const ROWS: readonly { icon: Component; name: string; when: string }[] = [
 	{ icon: SquarePen, name: "58%", when: "30%" },
@@ -37,10 +13,13 @@ const ROWS: readonly { icon: Component; name: string; when: string }[] = [
 </script>
 
 <div class="drawn-documents">
-	<div class="chips">
-		{#each CHIPS as chip, index (chip.word)}
-			<DrawnChip word={chip.word} icon={chip.icon} active={index === 0} />
-		{/each}
+	<div class="toolbar">
+		<span class="search">
+			<span class="drawn-ic" style:--ic="9"><Search size="100%" aria-hidden="true" /></span>
+			<span>{$t("knowledge.searchPlaceholder")}</span>
+		</span>
+		<DrawnButton word="knowledge.filter" icon={ListFilter} variant="secondary" />
+		<DrawnButton word="knowledge.upload" icon={Upload} variant="positive" />
 	</div>
 	<div class="list">
 		{#each ROWS as row}
@@ -60,10 +39,30 @@ const ROWS: readonly { icon: Component; name: string; when: string }[] = [
 		gap: calc(var(--u) * 5);
 	}
 
-	.chips {
+	.toolbar {
 		display: flex;
-		flex-wrap: wrap;
 		gap: calc(var(--u) * 3);
+	}
+
+	.search {
+		display: flex;
+		flex: 1;
+		align-items: center;
+		min-width: 0;
+		gap: calc(var(--u) * 3);
+		padding-inline: calc(var(--u) * 6);
+		border: 1px solid var(--border-subtle);
+		border-radius: min(var(--radius-control), calc(var(--u) * 4));
+		background: var(--surface-elevated);
+		color: var(--text-muted);
+		font-size: calc(var(--u) * 7.5);
+		white-space: nowrap;
+	}
+
+	.search > span:last-child {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 
 	.list {

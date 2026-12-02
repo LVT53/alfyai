@@ -562,7 +562,7 @@ interface SeedDocument {
 const SEED_CONVERSATION_ID = "seed-conversation-atlas";
 
 // The board's five rows: a current generated report at v3, a versioned skill
-// note, an original upload, an unversioned CSV (blank status, greyed eye), and
+// note, an original upload, an unversioned CSV without an extraction ledger, and
 // the superseded v1 of the report.
 const SEED_DOCUMENTS: SeedDocument[] = [
 	{
@@ -844,7 +844,7 @@ test.describe("everyday redesign screens", () => {
 			await setTheme(page, theme);
 
 			await expect(
-				page.getByRole("heading", { name: "Documents" }),
+				page.getByRole("searchbox", { name: "Search documents" }),
 			).toBeVisible();
 
 			if (seeded) {
@@ -869,13 +869,20 @@ test.describe("everyday redesign screens", () => {
 					"Status",
 				]);
 
-				// An upload with no version family is neither current nor
-				// historical, so its Status cell stays blank.
+				// The old CSV has no extraction ledger or normalized document.
+				// The legacy verdict prompts a fresh read without assigning a version.
 				const csvRow = table.locator("tbody tr", {
 					hasText: "nextcloud-folder-audit.csv",
 				});
 				await expect(csvRow).toBeVisible();
-				await expect(csvRow.locator(".col-status")).toHaveText("\u2014");
+				await expect(csvRow.locator(".col-version")).toHaveText("\u2014");
+				const csvStatus = csvRow.locator(".col-status");
+				await expect(csvStatus.getByTestId("extraction-status")).toHaveText(
+					"Failed",
+				);
+				await expect(
+					csvStatus.getByTestId("extraction-retry-status"),
+				).toBeVisible();
 
 				// A generated report DOES carry both: its version and where in its
 				// family it sits, each in a column of its own rather than crowded
@@ -891,7 +898,10 @@ test.describe("everyday redesign screens", () => {
 				const supersededReport = table.locator("tbody tr", {
 					hasText: "atlas-battery-rules-2026-08.pdf",
 				});
-				await expect(supersededReport.locator(".col-version")).toHaveText("v1");
+				// The library numbers revisions from v2; history still marks the first.
+				await expect(supersededReport.locator(".col-version")).toHaveText(
+					"\u2014",
+				);
 				await expect(supersededReport.locator(".col-status")).toHaveText(
 					"Historical",
 				);

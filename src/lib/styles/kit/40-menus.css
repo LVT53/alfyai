@@ -236,6 +236,13 @@
 	border-radius: 16px 16px 0 0;
 }
 
+/* A medium popover's form has room for wrapped labels in a phone sheet. */
+.menu-layer > .popover--md.menu--sheet {
+	padding-inline-start: max(12px, env(safe-area-inset-left));
+	padding-inline-end: max(12px, env(safe-area-inset-right));
+	padding-block-end: max(12px, env(safe-area-inset-bottom));
+}
+
 .menu--sheet .sheet-grabber {
 	width: 36px;
 	height: 4px;

@@ -122,6 +122,10 @@ export interface LogicalDocumentPageOptions {
 	limit?: number;
 	/** Narrow to one kind bucket. Omitted means every kind. */
 	kindFilter?: KnowledgeDocumentKindFilter;
+	kindFilters?: readonly KnowledgeDocumentKindFilter[];
+	projectDocumentIds?: (
+		items: readonly KnowledgeDocumentItem[],
+	) => Promise<ReadonlySet<string>>;
 	/**
 	 * Narrow further to one file-type family WITHIN the Files ("uploaded")
 	 * bucket (ruling 60, the Documents tab's second-tier filter). A row whose
@@ -1283,22 +1287,20 @@ export async function listLogicalDocumentsPage(
 	const countsByFileFamily = tallyCountsByFileFamily(mergedItems);
 
 	const combined = [...queryFilteredLegacy, ...queryFilteredFamily];
-	const kindFiltered = options.kindFilter
-		? combined.filter(
-				(entry) =>
-					resolveDocumentKindFilterBucket(entry.item) === options.kindFilter,
-			)
-		: combined;
-	// A file family only ever narrows WITHIN the Files bucket — checking the
-	// bucket again here (rather than trusting `kindFilter` to have been
-	// "uploaded") means a stray fileFamilyFilter paired with some other kind
-	// chip resolves to nothing instead of leaking a Files row into that chip.
-	const fileFamilyFiltered = options.fileFamilyFilter
-		? kindFiltered.filter(
-				(entry) =>
-					resolveFileFamilyBucket(entry.item) === options.fileFamilyFilter,
-			)
-		: kindFiltered;
+	const projectIds = options.projectDocumentIds
+		? await options.projectDocumentIds(mergedItems)
+		: null;
+	const kinds =
+		options.kindFilters ?? (options.kindFilter ? [options.kindFilter] : []);
+	const filtered = combined.filter(({ item }) => {
+		const kind = resolveDocumentKindFilterBucket(item);
+		if (kinds.length > 0 && !kinds.includes(kind)) return false;
+		if (projectIds && !projectIds.has(item.id)) return false;
+		if (!options.fileFamilyFilter) return true;
+		// In a multi-kind view, the family only narrows the Files bucket.
+		if (kind !== "uploaded") return kinds.includes("uploaded");
+		return resolveFileFamilyBucket(item) === options.fileFamilyFilter;
+	});
 
 	// Same dual-mode rule the old code used, replicated rather than re-derived:
 	// relevance order when searching, plain sortKey/sortDirection order when
@@ -1309,7 +1311,7 @@ export async function listLogicalDocumentsPage(
 	// tie-break here would silently reorder every row, old and new alike, the
 	// moment two results tie on relevance — exactly the behaviour change the
 	// Global Constraints promise not to make.
-	const sorted = [...fileFamilyFiltered].sort((left, right) => {
+	const sorted = filtered.sort((left, right) => {
 		if (query && left.score !== right.score) return right.score - left.score;
 		return compareKnowledgeDocumentItems(
 			left.item,

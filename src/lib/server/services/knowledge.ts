@@ -11,6 +11,7 @@ import type { DocumentExtractionJobDTO } from "$lib/shared/extraction-status";
 import type { FileFamily } from "$lib/shared/file-types";
 import { getExtractionJobsForArtifacts } from "./extraction";
 import { mapWorkCapsuleFromArtifactRow } from "./knowledge/capsules";
+import { findProjectLibraryDocumentIds } from "./knowledge/project-knowledge";
 import type { KnowledgeDocumentKindFilter } from "./knowledge/store";
 import {
 	buildArtifactVisibilityCondition,
@@ -125,6 +126,9 @@ export interface KnowledgeLibraryPageOptions {
 	page?: number | null;
 	pageSize?: number | null;
 	kindFilter?: KnowledgeDocumentKindFilter | null;
+	kindFilters?: readonly KnowledgeDocumentKindFilter[];
+	cumulative?: boolean;
+	projectOnly?: boolean;
 	/** Ruling 60: narrows the Files bucket to one file-type family. */
 	fileFamilyFilter?: FileFamily | null;
 }
@@ -209,9 +213,8 @@ function isExtractableLibraryDocument(
 }
 
 /**
- * One batched read model call for the whole page. The page size is capped at
- * KNOWLEDGE_LIBRARY_MAX_PAGE_SIZE (100), so this never exceeds the batch the
- * poll endpoint is allowed to ask for either.
+ * Resolve status in one read model call for the visible range, including rows
+ * kept visible by Show more. The browser's polling client batches separately.
  *
  * A failure here degrades the Status column, not the page: the library is
  * still readable without a verdict, and throwing would turn a ledger hiccup
@@ -262,37 +265,32 @@ export async function getKnowledgeLibraryPage(
 	const sortDirection = resolveLibrarySortDirection(options.sortDirection);
 	const pageSize = resolveLibraryPageSize(options.pageSize);
 	const requestedPage = resolveLibraryPage(options.page);
-	const requestedOffset = (requestedPage - 1) * pageSize;
-	const kindFilter = options.kindFilter ?? undefined;
-	const fileFamilyFilter = options.fileFamilyFilter ?? undefined;
+	const cumulative = options.cumulative === true;
+	const requestedOffset = cumulative ? 0 : (requestedPage - 1) * pageSize;
 
-	let libraryPage = await listLogicalDocumentsPage(userId, {
-		includeGeneratedOutputs: true,
-		query,
-		sortKey,
-		sortDirection,
-		offset: requestedOffset,
-		limit: pageSize,
-		kindFilter,
-		fileFamilyFilter,
-	});
-	const totalItems = libraryPage.totalItems;
-	const totalPages = Math.ceil(totalItems / pageSize);
-	const page = totalPages > 0 ? Math.min(requestedPage, totalPages) : 1;
-	const offset = (page - 1) * pageSize;
-
-	if (offset !== requestedOffset) {
-		libraryPage = await listLogicalDocumentsPage(userId, {
+	const readPage = (offset: number) =>
+		listLogicalDocumentsPage(userId, {
 			includeGeneratedOutputs: true,
 			query,
 			sortKey,
 			sortDirection,
 			offset,
-			limit: pageSize,
-			kindFilter,
-			fileFamilyFilter,
+			limit: cumulative ? requestedPage * pageSize : pageSize,
+			kindFilter: options.kindFilter ?? undefined,
+			kindFilters: options.kindFilters,
+			fileFamilyFilter: options.fileFamilyFilter ?? undefined,
+			projectDocumentIds: options.projectOnly
+				? (documents) => findProjectLibraryDocumentIds(userId, documents)
+				: undefined,
 		});
-	}
+
+	let libraryPage = await readPage(requestedOffset);
+	const totalItems = libraryPage.totalItems;
+	const totalPages = Math.ceil(totalItems / pageSize);
+	const page = totalPages > 0 ? Math.min(requestedPage, totalPages) : 1;
+	const offset = cumulative ? 0 : (page - 1) * pageSize;
+
+	if (offset !== requestedOffset) libraryPage = await readPage(offset);
 
 	return {
 		documents: await attachExtractionJobs(userId, libraryPage.documents),

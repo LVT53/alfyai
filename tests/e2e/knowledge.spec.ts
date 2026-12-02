@@ -6,13 +6,15 @@ import {
 	type Page,
 	test,
 } from "@playwright/test";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { db } from "../../src/lib/server/db";
 import {
 	artifacts,
 	chatGeneratedFiles,
 	conversations,
 	fileProductionJobs,
+	projectKnowledgeLinks,
+	projects,
 	users,
 } from "../../src/lib/server/db/schema";
 import {
@@ -34,10 +36,12 @@ import {
 	TITLE,
 } from "./artifact-download-helpers";
 import {
+	ensureSidebarExpanded,
 	login,
 	openKnowledgeSection,
 	TEST_EMAIL,
 	waitForHydration,
+	waitForMotionToSettle,
 	waitForStableBoundingBox,
 } from "./helpers";
 
@@ -139,22 +143,360 @@ test.describe("Knowledge page", () => {
 		await expect(page).not.toHaveURL(/[?&]tab=/);
 	});
 
-	test("documents section is visible", { tag: "@smoke" }, async ({ page }) => {
+	test("the Documents toolbar is visible for every library", {
+		tag: "@smoke",
+	}, async ({ page }) => {
 		await openKnowledgeSection(page, "documents");
+		const region = page.getByRole("region", { name: "Documents" });
 		await expect(
-			page.getByRole("heading", { name: "Documents" }),
+			region.getByRole("searchbox", { name: "Search documents" }),
 		).toBeVisible();
-		await expect(page.getByRole("region", { name: "Documents" })).toBeVisible();
-		const searchbox = page.getByRole("searchbox", { name: "Search documents" });
-		if ((await searchbox.count()) > 0) {
-			await expect(searchbox).toBeVisible();
-		} else {
-			// Exact: Step 14 gave the zero-count Documents chip its own "No
-			// documents yet" reason (`title`/`aria-describedby`), which a loose
-			// match against this empty-state heading would also catch.
+		await expect(region.getByTestId("documents-filter")).toBeVisible();
+		await expect(
+			region.getByRole("button", { name: "Upload", exact: true }),
+		).toBeVisible();
+	});
+
+	test("Show more grows a 200-item result in place and retains it on reload", async ({
+		page,
+	}) => {
+		const [user] = await db
+			.select({ id: users.id })
+			.from(users)
+			.where(eq(users.email, TEST_EMAIL));
+		const token = `s11batch${randomUUID().replaceAll("-", "")}`;
+		const now = new Date();
+		const seeds = Array.from({ length: 200 }, (_, index) => ({
+			id: `${token}-${index}`,
+			userId: user.id,
+			type: "source_document" as const,
+			retrievalClass: "durable" as const,
+			name: `${token}-${String(index).padStart(3, "0")}.pdf`,
+			mimeType: "application/pdf",
+			createdAt: now,
+			updatedAt: now,
+		}));
+		try {
+			for (let offset = 0; offset < seeds.length; offset += 50) {
+				await db.insert(artifacts).values(seeds.slice(offset, offset + 50));
+			}
+			await page.goto(`/knowledge?q=${token}&sort=name&dir=asc`);
+			await waitForHydration(page);
+			const rows = page.locator("tbody .document-row");
+			const first = page.getByText(seeds[0].name, { exact: true });
+			await expect(rows).toHaveCount(20);
+			const original = await first.elementHandle();
+			await page.getByRole("button", { name: /^Show more/ }).click();
+			await expect(rows).toHaveCount(40);
+			expect(await original?.evaluate((row) => row.isConnected)).toBe(true);
+			await page.reload();
+			await waitForHydration(page);
+			await expect(rows).toHaveCount(40);
+			await page.getByRole("searchbox").fill(`${token}-199`);
+			await expect(rows).toHaveCount(1);
 			await expect(
-				page.getByText("No documents", { exact: true }),
-			).toBeVisible();
+				page.getByRole("button", { name: /^Show more/ }),
+			).toHaveCount(0);
+		} finally {
+			await db.delete(artifacts).where(
+				inArray(
+					artifacts.id,
+					seeds.map((seed) => seed.id),
+				),
+			);
+		}
+	});
+
+	test("project-only filters both linked files and files from project chats before paging", async ({
+		page,
+	}) => {
+		const [user] = await db
+			.select({ id: users.id })
+			.from(users)
+			.where(eq(users.email, TEST_EMAIL));
+		const token = `s11project${randomUUID().replaceAll("-", "")}`;
+		const projectId = randomUUID();
+		const conversationId = randomUUID();
+		const incognitoId = randomUUID();
+		const now = new Date();
+		const common = {
+			userId: user.id,
+			type: "source_document" as const,
+			retrievalClass: "durable" as const,
+			mimeType: "application/pdf",
+			createdAt: now,
+			updatedAt: now,
+		};
+		const linked = `${token}-linked`;
+		const fromChat = `${token}-chat`;
+		const personal = `${token}-personal`;
+		const incognito = `${token}-incognito`;
+		try {
+			await db
+				.insert(projects)
+				.values({ id: projectId, userId: user.id, name: token });
+			await db.insert(conversations).values([
+				{ id: conversationId, userId: user.id, title: token, projectId },
+				{
+					id: incognitoId,
+					userId: user.id,
+					title: token,
+					projectId,
+					memoryIncognito: true,
+				},
+			]);
+			await db.insert(artifacts).values([
+				{ ...common, id: linked, name: `${linked}.pdf` },
+				{ ...common, id: fromChat, name: `${fromChat}.pdf`, conversationId },
+				{ ...common, id: personal, name: `${personal}.pdf` },
+				{
+					...common,
+					id: incognito,
+					name: `${incognito}.pdf`,
+					conversationId: incognitoId,
+				},
+			]);
+			await db.insert(projectKnowledgeLinks).values({
+				id: randomUUID(),
+				artifactId: linked,
+				userId: user.id,
+				projectId,
+			});
+			await page.goto(`/knowledge?q=${token}`);
+			await waitForHydration(page);
+			const rows = page.locator("tbody .document-row");
+			await expect(rows).toHaveCount(3);
+			await page.getByTestId("documents-filter").click();
+			await page
+				.getByRole("checkbox", { name: "Only items in a project" })
+				.check();
+			await expect(page).toHaveURL(/[?&]project=1/);
+			await page.getByRole("button", { name: "Done" }).click();
+			await expect(rows).toHaveCount(2);
+			await expect(rows.filter({ hasText: linked })).toHaveCount(1);
+			await expect(rows.filter({ hasText: fromChat })).toHaveCount(1);
+			await expect(rows.filter({ hasText: incognito })).toHaveCount(0);
+			await page
+				.getByRole("button", { name: "Remove filter: Only items in a project" })
+				.click();
+			await expect(rows).toHaveCount(3);
+		} finally {
+			await db
+				.delete(projectKnowledgeLinks)
+				.where(eq(projectKnowledgeLinks.projectId, projectId));
+			await db
+				.delete(artifacts)
+				.where(inArray(artifacts.id, [linked, fromChat, personal, incognito]));
+			await db
+				.delete(conversations)
+				.where(inArray(conversations.id, [conversationId, incognitoId]));
+			await db.delete(projects).where(eq(projects.id, projectId));
+		}
+	});
+
+	test("delivers a failed delete as a retry toast", async ({ page }) => {
+		const fixture = await seedDocument({
+			title: "Retry delete from Documents",
+		});
+		try {
+			await page.goto("/knowledge");
+			await waitForHydration(page);
+			const row = page.locator("tbody .document-row", {
+				hasText: fixture.title,
+			});
+			let requests = 0;
+			await page.route("**/api/knowledge/**", async (route) => {
+				if (route.request().method() === "DELETE" && ++requests === 1) {
+					await route.fulfill({ status: 503, json: { success: false } });
+					return;
+				}
+				await route.fallback();
+			});
+			await row.getByRole("button", { name: "Delete document?" }).click();
+			await page
+				.getByRole("dialog")
+				.getByRole("button", { name: "Delete", exact: true })
+				.click();
+			await expect(row).toBeVisible();
+			await page
+				.getByRole("button", { name: "Try again", exact: true })
+				.click();
+			await expect(row).toHaveCount(0);
+			expect(requests).toBe(2);
+		} finally {
+			await cleanUpConversation(fixture.conversationId);
+		}
+	});
+
+	test("fits Documents in Hungarian and keeps the first file near the top on a phone", async ({
+		page,
+	}, testInfo) => {
+		test.setTimeout(90_000);
+		const fixture = await seedDocument({
+			title: `Toolbar ${"report".repeat(12)}`,
+		});
+		const [user] = await db
+			.select({ id: users.id, uiLanguage: users.uiLanguage })
+			.from(users)
+			.where(eq(users.email, TEST_EMAIL));
+		const filter = page.getByTestId("documents-filter");
+		const toolbar = page.locator(".documents-toolbar");
+		try {
+			for (const language of ["en", "hu"] as const) {
+				await db
+					.update(users)
+					.set({ uiLanguage: language })
+					.where(eq(users.id, user.id));
+				for (const [width, height] of [
+					[1440, 900],
+					[390, 844],
+					[360, 800],
+					[320, 640],
+				] as const) {
+					if ((width === 360 || width === 320) && language !== "hu") continue;
+					await page.setViewportSize({ width, height });
+					for (const colorScheme of ["light", "dark"] as const) {
+						for (const reducedMotion of ["no-preference", "reduce"] as const) {
+							if (
+								width <= 360 &&
+								(colorScheme !== "dark" || reducedMotion !== "reduce")
+							)
+								continue;
+							await page.emulateMedia({ colorScheme, reducedMotion });
+							await page.goto("/knowledge");
+							await waitForHydration(page);
+							await page.evaluate((theme) => {
+								localStorage.setItem("theme", theme);
+								document.documentElement.classList.toggle(
+									"dark",
+									theme === "dark",
+								);
+							}, colorScheme);
+							const first = page.locator(".document-row").first();
+							await waitForMotionToSettle(page);
+							await waitForStableBoundingBox(first);
+							const row = await first.boundingBox();
+							expect(row).not.toBeNull();
+							if (width === 390) expect(row?.y).toBeLessThan(height * 0.43);
+							const toolbarRect = await toolbar.boundingBox();
+							const search = toolbar.getByRole("searchbox");
+							const buttons = toolbar.getByRole("button");
+							if (width < 640) {
+								expect(toolbarRect?.height).toBeGreaterThanOrEqual(44);
+								for (const control of [search, filter, buttons.last()]) {
+									const bounds = await control.boundingBox();
+									expect(bounds?.height).toBeGreaterThanOrEqual(42);
+									expect(bounds?.x).toBeGreaterThanOrEqual(0);
+									expect(
+										(bounds?.x ?? 0) + (bounds?.width ?? 0),
+									).toBeLessThanOrEqual(width);
+								}
+							}
+							if (process.env.S11_CAPTURE_DIR) {
+								await page.screenshot({
+									path: `${process.env.S11_CAPTURE_DIR}/app-${width}-${language}-${colorScheme}-${reducedMotion}.png`,
+								});
+							}
+							await filter.click();
+							const popover = page.getByRole("dialog", {
+								name: language === "en" ? "Filter" : "Szűrő",
+							});
+							await expect(popover).toBeVisible();
+							await waitForMotionToSettle(page);
+							const box = await popover.boundingBox();
+							expect(box?.x).toBeGreaterThanOrEqual(0);
+							expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(
+								width,
+							);
+							if (width < 640) {
+								const done = await popover
+									.getByRole("button", {
+										name: language === "en" ? "Done" : "Kész",
+									})
+									.boundingBox();
+								expect(done?.height).toBeGreaterThanOrEqual(44);
+							}
+							if (process.env.S11_CAPTURE_DIR) {
+								await page.screenshot({
+									path: `${process.env.S11_CAPTURE_DIR}/filter-${width}-${language}-${colorScheme}-${reducedMotion}.png`,
+								});
+							}
+							await page.keyboard.press("Escape");
+							await expect(filter).toBeFocused();
+							testInfo.annotations.push({
+								type: "verified",
+								description: `${width} × ${height} ${language} ${colorScheme} ${reducedMotion}: first row at ${row?.y}px`,
+							});
+						}
+					}
+				}
+			}
+		} finally {
+			await db
+				.update(users)
+				.set({ uiLanguage: user.uiLanguage })
+				.where(eq(users.id, user.id));
+			await cleanUpConversation(fixture.conversationId);
+		}
+	});
+
+	test("keeps the toolbar and Filter within a docked column and at 200% zoom", async ({
+		page,
+	}) => {
+		const fixture = await seedDocument({
+			title: "Readable with a docked panel",
+		});
+		const toolbar = page.locator(".documents-toolbar");
+		async function expectToolbarInsideColumn() {
+			await waitForMotionToSettle(page);
+			const [content, controls] = await Promise.all([
+				page.getByTestId("knowledge-scroller").boundingBox(),
+				toolbar.boundingBox(),
+			]);
+			expect(content).not.toBeNull();
+			expect(controls).not.toBeNull();
+			if (!content || !controls)
+				throw new Error("Missing Documents toolbar bounds");
+			expect(controls.x).toBeGreaterThanOrEqual(content.x);
+			expect(controls.x + controls.width).toBeLessThanOrEqual(
+				content.x + content.width + 1,
+			);
+		}
+		try {
+			await page.setViewportSize({ width: 1280, height: 720 });
+			await ensureSidebarExpanded(page);
+			await page.evaluate(() => localStorage.setItem("sidebarWidth", "480"));
+			await page.goto("/knowledge");
+			await waitForHydration(page);
+			await expectToolbarInsideColumn();
+			await page.getByText(fixture.title, { exact: true }).click();
+			await page
+				.getByRole("button", {
+					name: `Return ${fixture.title} to the docked workspace`,
+				})
+				.click();
+			await expectToolbarInsideColumn();
+			await page
+				.getByRole("button", { name: "Close document workspace" })
+				.click();
+
+			await page.setViewportSize({ width: 720, height: 450 });
+			await page.locator("html").evaluate((root) => {
+				root.style.zoom = "200%";
+			});
+			await expectToolbarInsideColumn();
+			await page.getByTestId("documents-filter").click();
+			const popover = page.getByRole("dialog", { name: "Filter" });
+			await expect(popover).toBeVisible();
+			await waitForMotionToSettle(page);
+			const box = await popover.boundingBox();
+			expect(box).not.toBeNull();
+			expect(box?.x).toBeGreaterThanOrEqual(0);
+			expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(720);
+			await popover.getByRole("button", { name: "Done" }).click();
+			await expect(page.getByTestId("documents-filter")).toBeFocused();
+		} finally {
+			await cleanUpConversation(fixture.conversationId);
 		}
 	});
 
@@ -214,17 +556,6 @@ test.describe("Knowledge page", () => {
 
 			await expect(page.getByTestId("memory-off-notice")).toHaveCount(0);
 		});
-	});
-
-	test("document list does not render filter pills", async ({ page }) => {
-		await openKnowledgeSection(page, "documents");
-		await expect(
-			page.getByRole("radiogroup", { name: "Document filter" }),
-		).toHaveCount(0);
-		const filterOptionInputs = page.locator(
-			'input[type="radio"][name="document-filter"]',
-		);
-		await expect(filterOptionInputs).toHaveCount(0);
 	});
 
 	test("opening a knowledge document does not trigger runtime page errors", async ({
@@ -301,35 +632,25 @@ test.describe("Knowledge page", () => {
 		]);
 	});
 
-	test("documents keep their sort control, direction and drop zone", async ({
+	test("Filter includes sort and returns focus to the toolbar", async ({
 		page,
 	}) => {
 		await openKnowledgeSection(page, "documents");
-
-		const sortSelect = page.getByLabel("Sort documents by");
-		if ((await sortSelect.count()) === 0) {
-			// Exact: see the note in "documents section is visible" above.
-			await expect(
-				page.getByText("No documents", { exact: true }),
-			).toBeVisible();
-			return;
-		}
-		await expect(sortSelect).toBeVisible();
-		// The hint row is gone; the limit rides on the Upload button, which
-		// sits at the right end of the toolbar beside Sort.
-		await expect(page.getByTestId("drop-hint")).toHaveCount(0);
-		// exact: true — the Documents-tab filter chip row (Slice 7) renders
-		// before this toolbar in DOM order once rows exist, and its "Uploaded"
-		// chip's accessible name ("Filter: Uploaded, N items") otherwise also
-		// matches "Upload" as a substring, so a non-exact `.first()` can
-		// resolve to the chip instead of the real upload button.
+		const filter = page.getByTestId("documents-filter");
+		await expect(
+			page.getByRole("searchbox", { name: "Search documents" }),
+		).toBeVisible();
 		const upload = page.getByRole("button", { name: "Upload", exact: true });
 		await expect(upload).toHaveAttribute("title", /100 MB/);
-
-		// The direction toggle actually re-sorts: the server-managed list
-		// carries the direction in the URL.
-		await page.getByTestId("sort-direction").click();
+		await expect(page.getByTestId("drop-hint")).toHaveCount(0);
+		await filter.click();
+		await page.getByRole("radio", { name: "Oldest" }).check();
 		await expect(page).toHaveURL(/dir=asc/);
+		await page.getByRole("button", { name: "Done" }).click();
+		await expect(filter).toBeFocused();
+		await expect(filter).toHaveAccessibleName("Filter, 1 on");
+		await page.getByRole("button", { name: "Remove filter: Oldest" }).click();
+		await expect(page).not.toHaveURL(/dir=/);
 	});
 
 	test("the memory filter keeps what you type", async ({ page }) => {
@@ -340,37 +661,38 @@ test.describe("Knowledge page", () => {
 		await expect(filter).toHaveValue("nextcloud");
 	});
 
-	// Ruling 69: Slides is shelved, so the type chips are the kinds that can
-	// exist. Production offers no filter for something it cannot make.
-	test("offers a chip for each kind that can be made, and none for Slides", async ({
-		page,
-	}) => {
+	test("offers each supported kind inside Filter", async ({ page }) => {
 		await page.goto("/knowledge", { waitUntil: "domcontentloaded" });
 		await waitForHydration(page);
-		await openKnowledgeSection(page, "documents");
-
-		const chips = page.getByTestId("documents-filter-chips");
-		await expect(chips).toBeVisible();
-		await expect(chips.getByRole("button")).toHaveText([
-			/^\s*All/,
-			/^\s*Documents/,
-			/^\s*Canvas/,
-			/^\s*Apps/,
-			/^\s*Images/,
-			/^\s*Videos/,
-			/^\s*Files/,
-		]);
-		await expect(page.getByTestId("documents-filter-chip-slides")).toHaveCount(
+		const filter = page.getByTestId("documents-filter");
+		await filter.click();
+		const popover = page.getByRole("dialog", { name: "Filter" });
+		for (const kind of [
+			"Documents",
+			"Canvases",
+			"Apps",
+			"Pictures",
+			"Videos",
+			"Files",
+		]) {
+			await expect(
+				popover.getByRole("checkbox", {
+					name: new RegExp(`^Filter: ${kind},`),
+				}),
+			).toBeEnabled();
+		}
+		await expect(popover.getByRole("checkbox", { name: /Slides/ })).toHaveCount(
 			0,
 		);
-		await expect(chips.getByText(/Slides/)).toHaveCount(0);
+		await page.keyboard.press("Escape");
+		await expect(filter).toBeFocused();
 	});
 
 	// Task 20: any `?type=` deep link was a 500 (the page read its kind
 	// allowlist before declaring it), and the page's copy of the allowlist
 	// lacked "image" even though the server filters by it.
 	for (const type of ["image", "document"] as const) {
-		test(`a ?type=${type} link opens the page on that chip`, async ({
+		test(`a ?type=${type} link opens the page with that filter checked`, async ({
 			page,
 		}) => {
 			const response = await page.goto(`/knowledge?type=${type}`, {
@@ -379,16 +701,15 @@ test.describe("Knowledge page", () => {
 			expect(response?.status()).toBe(200);
 			await waitForHydration(page);
 
+			await page.getByTestId("documents-filter").click();
 			await expect(
-				page.getByTestId(`documents-filter-chip-${type}`),
-			).toHaveAttribute("aria-pressed", "true");
+				page.getByTestId(`documents-filter-option-${type}`),
+			).toBeChecked();
 		});
 	}
 
-	// The kind shipped (`make_video` makes clips) but the chip row never grew a
-	// Videos chip, so a person could not filter to their clips. It sits between
-	// Images and Files, counts its own rows, and a clip is never also a File.
-	test("the Videos chip carries its live count, filters to clips only, and says why it is empty", async ({
+	// The option keeps Videos distinct from Files even before a query returns a clip.
+	test("Videos counts clips, can be combined with Documents and stays selectable at zero", async ({
 		page,
 	}) => {
 		const [user] = await db
@@ -428,36 +749,43 @@ test.describe("Knowledge page", () => {
 			await search.fill(videoName);
 			await expect(page).toHaveURL(/[?&]q=/);
 
-			const videosChip = page.getByTestId("documents-filter-chip-video");
-			await expect(videosChip).toHaveText(/Videos\s+1/);
-			// A clip is its own bucket: it must not also land in Files.
+			const filter = page.getByTestId("documents-filter");
+			await filter.click();
+			const videos = page.getByTestId("documents-filter-option-video");
+			await expect(videos).toHaveAccessibleName("Filter: Videos, 1 item");
 			await expect(
-				page.getByTestId("documents-filter-chip-uploaded"),
-			).toHaveText(/Files\s+0/);
-			await expect(page.getByTestId("documents-filter-chip-all")).toHaveText(
-				/All\s+1/,
-			);
-
-			await videosChip.click();
+				page.getByTestId("documents-filter-option-uploaded"),
+			).toHaveAccessibleName("Filter: Files, 0 items");
+			await videos.check();
 			await expect(page).toHaveURL(/[?&]type=video/);
+			await page.getByRole("button", { name: "Done" }).click();
 			const videoRow = page.locator("tbody tr", { hasText: videoName });
 			await expect(videoRow).toBeVisible();
 			await expect(videoRow.locator(".col-type")).toHaveText("Video");
 
-			// With the query gone the kind filter alone still hides the Document.
 			await search.fill("");
 			await expect(page).not.toHaveURL(/[?&]q=/);
+			const documentRow = page.locator("tbody tr", { hasText: documentTitle });
 			await expect(videoRow).toBeVisible();
-			await expect(
-				page.locator("tbody tr", { hasText: documentTitle }),
-			).toHaveCount(0);
+			await expect(documentRow).toHaveCount(0);
 
-			// A zero-count Videos chip says its own reason, in the reader's words.
+			await filter.click();
+			await page.getByTestId("documents-filter-option-document").check();
+			await expect(page).toHaveURL(/[?&]type=video&type=document/);
+			await page.getByRole("button", { name: "Done" }).click();
+			await expect(filter).toHaveAccessibleName("Filter, 2 on");
+			await expect(documentRow).toBeVisible();
+			await expect(videoRow).toBeVisible();
+			await page.getByRole("button", { name: "Remove filter: Videos" }).click();
+			await expect(videoRow).toHaveCount(0);
+			await expect(documentRow).toBeVisible();
+
 			await search.fill(`zzzznosuch${Date.now()}`);
-			await expect(videosChip).toHaveAttribute("title", "No videos yet");
-			await expect(
-				page.getByText("No documents match your search"),
-			).toBeVisible();
+			await expect(page.getByText("No matching documents")).toBeVisible();
+			await filter.click();
+			await expect(videos).toHaveAccessibleName("Filter: Videos, 0 items");
+			await videos.check();
+			await expect(page).toHaveURL(/type=video/);
 		} finally {
 			await cleanUpConversation(conversationId);
 		}
@@ -469,7 +797,7 @@ test.describe("Knowledge page", () => {
 	// real end-to-end pipeline coverage, not a fixture that only proves the
 	// seed worked — direct db writes, matching the repo's existing E2E
 	// seeding convention (see conversation-title-refresh.spec.ts).
-	test("shows a seeded artifact-family row with its chip, type pill, Open and no download action", {
+	test("shows a seeded artifact-family row with its kind filter, type pill, Open and no download action", {
 		tag: "@smoke",
 	}, async ({ page }) => {
 		// A bare conversation row, seeded directly like several other E2E specs
@@ -514,11 +842,10 @@ test.describe("Knowledge page", () => {
 			await expect(row).toBeVisible();
 			await expect(row.locator(".col-type")).toHaveText("Canvas");
 
-			// The "Canvas 1" chip narrows the list down to this row.
-			const canvasChip = page.getByTestId("documents-filter-chip-canvas");
-			await expect(canvasChip).toBeVisible();
-			await canvasChip.click();
+			await page.getByTestId("documents-filter").click();
+			await page.getByTestId("documents-filter-option-canvas").check();
 			await expect(page).toHaveURL(/type=canvas/);
+			await page.getByRole("button", { name: "Done" }).click();
 			await expect(row).toBeVisible();
 
 			// Actions column: Open and Delete, no Download (a board's picture is
@@ -784,7 +1111,7 @@ test.describe("Knowledge page", () => {
 		}
 	});
 
-	test("a Document that cannot be exported says why in the page's own banner, and nothing downloads", async ({
+	test("a Document that cannot be exported explains the failure in a toast", async ({
 		page,
 	}) => {
 		const { conversationId, title } = await seedDocument({
@@ -854,7 +1181,7 @@ test.describe("Knowledge page", () => {
 		}
 	});
 
-	test("an App whose sandbox run failed says so in the page's banner", async ({
+	test("an App whose sandbox run failed offers a retry toast", async ({
 		page,
 	}) => {
 		const { conversationId, title } = await seedApp({
@@ -880,6 +1207,9 @@ test.describe("Knowledge page", () => {
 
 			await expect(
 				page.getByText("Could not prepare this app for download."),
+			).toBeVisible();
+			await expect(
+				page.getByRole("button", { name: "Try again", exact: true }),
 			).toBeVisible();
 		} finally {
 			await cleanUpConversation(conversationId);
@@ -951,7 +1281,7 @@ test.describe("Knowledge page", () => {
 	// under Files. Real end-to-end pipeline coverage of the actual registry ->
 	// store -> route -> UI chain, like the artifact-family case above — no
 	// earlier spec seeds this mix of real file types.
-	test("Files -> PDF narrows to the PDF row, switching to Documents hides the second row, and 390px wraps without horizontal overflow", async ({
+	test("the PDF family narrows Files while keeping selected Documents and fits a 390px phone", async ({
 		page,
 	}) => {
 		const [user] = await db
@@ -1056,46 +1386,45 @@ test.describe("Knowledge page", () => {
 			await waitForHydration(page);
 			await openKnowledgeSection(page, "documents");
 
-			const filesChip = page.getByTestId("documents-filter-chip-uploaded");
-			await expect(filesChip).toContainText("Files");
-			await filesChip.click();
+			const filter = page.getByTestId("documents-filter");
+			await filter.click();
+			const files = page.getByTestId("documents-filter-option-uploaded");
+			await files.check();
 			await expect(page).toHaveURL(/type=uploaded/);
 
-			await expect(
-				page.getByTestId("documents-file-family-chips"),
-			).toBeVisible();
-			const pdfChip = page.getByTestId("documents-file-family-chip-pdf");
-			await expect(pdfChip).toBeVisible();
-			await pdfChip.click();
+			const families = page.getByTestId("documents-file-family-options");
+			await expect(families).toBeVisible();
+			await families.getByTestId("documents-file-family-option-pdf").check();
 			await expect(page).toHaveURL(/family=pdf/);
-
+			const documentsOption = page.getByTestId(
+				"documents-filter-option-document",
+			);
+			await documentsOption.check();
+			await expect(page).toHaveURL(/type=uploaded&type=document/);
+			await page.getByRole("button", { name: "Done" }).click();
 			await expect(
 				page.locator("tbody tr", { hasText: pdfName }),
 			).toBeVisible();
-			// The other seeded Files rows narrow OUT once PDF is the active family.
 			await expect(page.locator("tbody tr", { hasText: docxName })).toHaveCount(
-				0,
-			);
-
-			// Switching to a non-Files kind chip hides the second row entirely
-			// and drops `family` from the URL in the same navigation.
-			await page.getByTestId("documents-filter-chip-document").click();
-			await expect(page).toHaveURL(/type=document/);
-			await expect(page).not.toHaveURL(/family=/);
-			await expect(page.getByTestId("documents-file-family-chips")).toHaveCount(
 				0,
 			);
 			await expect(
 				page.locator("tbody tr", { hasText: documentArtifactName }),
 			).toBeVisible();
 
-			// 390px: the two-tier chip row must wrap onto more lines, never
-			// force the page to scroll horizontally.
-			await page.setViewportSize({ width: 390, height: 844 });
-			await page.getByTestId("documents-filter-chip-uploaded").click();
+			await page.getByRole("button", { name: "Remove filter: Files" }).click();
+			await expect(page).not.toHaveURL(/family=/);
+			await expect(page.locator("tbody tr", { hasText: pdfName })).toHaveCount(
+				0,
+			);
 			await expect(
-				page.getByTestId("documents-file-family-chips"),
+				page.locator("tbody tr", { hasText: documentArtifactName }),
 			).toBeVisible();
+
+			await page.setViewportSize({ width: 390, height: 844 });
+			await filter.click();
+			await files.check();
+			await expect(families).toBeVisible();
 			const hasHorizontalOverflow = await page.evaluate(
 				() =>
 					document.documentElement.scrollWidth >

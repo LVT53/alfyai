@@ -13,7 +13,7 @@
 //   KNOWLEDGE_CAPTURE=1 POLISH_PHASE=after \
 //     npx playwright test tests/e2e/zz-knowledge-polish-capture.spec.ts
 import { existsSync, mkdirSync } from "node:fs";
-import { type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import Database from "better-sqlite3";
 import { login, waitForHydration } from "./helpers";
 import { keepAdminOnTodaysMemoryPage } from "./memory-helpers";
@@ -303,7 +303,7 @@ const SEED_DOCUMENTS: SeedDocument[] = [
 ];
 
 // Twenty-four rows in total: the nine characterful ones above, then filler to
-// carry the library past the 20-per-page default so the pager is on screen to
+// carry the library past the first 20 rows so Show more is on screen to
 // be photographed at all.
 const FILLER_DOCUMENTS: SeedDocument[] = Array.from(
 	{ length: 15 },
@@ -527,7 +527,7 @@ test.describe("knowledge polish captures", () => {
 			await page.waitForTimeout(700);
 
 			const table = page.locator(".table-container");
-			const controls = page.locator(".filter-controls");
+			const controls = page.locator(".documents-toolbar");
 
 			// Row hovered.
 			await page.locator(".document-row").nth(2).hover();
@@ -562,9 +562,11 @@ test.describe("knowledge polish captures", () => {
 				.hover();
 			await page.waitForTimeout(350);
 			await shootEl(page, controls, `doc-upload-hover-${theme}`, theme, 8);
-			await page.locator(".sort-select").focus();
-			await page.waitForTimeout(300);
-			await shootEl(page, controls, `doc-sort-focus-${theme}`, theme, 8);
+			await page.getByTestId("documents-filter").click();
+			const filter = page.getByRole("dialog", { name: "Filter" });
+			await expect(filter).toBeVisible();
+			await shootEl(page, filter, `doc-filter-${theme}`, theme, 8);
+			await page.getByRole("button", { name: "Done" }).click();
 
 			// Bulk bar with two selected.
 			await page.mouse.move(5, 5);
@@ -605,16 +607,18 @@ test.describe("knowledge polish captures", () => {
 				.click();
 			await page.waitForTimeout(300);
 
-			// Pager — the seed carries 24 rows past the 20-per-page default, so
-			// it is on screen without touching the page-size control.
-			const pager = page.locator(".pagination");
-			if (await pager.count()) {
-				await page.mouse.move(5, 5);
-				await page.waitForTimeout(200);
-				await shootEl(page, pager, `doc-pager-${theme}`, theme, 10);
-				await page.locator(".pagination-btn").last().hover();
-				await page.waitForTimeout(350);
-				await shootEl(page, pager, `doc-pager-hover-${theme}`, theme, 10);
+			// The seed has more rows than the first batch.
+			const showMore = page.getByRole("button", { name: /^Show more/ });
+			if (await showMore.count()) {
+				await shootEl(page, showMore, `doc-show-more-${theme}`, theme, 10);
+				await showMore.hover();
+				await shootEl(
+					page,
+					showMore,
+					`doc-show-more-hover-${theme}`,
+					theme,
+					10,
+				);
 			}
 
 			// The column header pinned to the top of the scroll container, with
