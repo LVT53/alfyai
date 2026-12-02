@@ -35,7 +35,7 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | S19. File panel and viewer | todo | — | Pending | — |
 | S20. Search palette | todo | — | Pending | — |
 | S21. Welcome and release slides, and the picture lightbox | todo | — | Pending | — |
-| S22. Home | todo | — | Pending. Lane D after S2, S3, S15 and S16 | — |
+| S22. Home | todo | — | Pending. Lane D after S2, S3, S15 and S16. Reference: [Home mockup](../../design/ui-refresh-2026-12/mockups/home/index.html) | — |
 | D1. Ask Alfy through the composer | todo | — | Pending | — |
 | D2. Notes | todo | — | Pending | — |
 | D3. Changes land: direction A | todo | — | Pending | — |
@@ -61,7 +61,7 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 
 ## Home ownership until S22
 
-Design commit `6298615cd` adds SPEC §2.15 and PLAN S22. Keep the greeting and weekly bars, project cards, running line, admin tool-health strip and incognito button in their current Home implementation until S22. S3 edits project mode only. S22 removes Home’s recent-chats row and “All conversations ›”, redesigns the cards with the kit and moves incognito into the composer chip row. Keep the phone header mask per PLAN. Merge the later Home mockup when the owner signals it.
+Design commit `6298615cd` adds SPEC §2.15 and PLAN S22. Keep the greeting and weekly bars, project cards, running line, admin tool-health strip and incognito button in their current Home implementation until S22. S3 edits project mode only. S22 removes Home’s recent-chats row and “All conversations ›”, redesigns the cards with the kit and moves incognito into the composer chip row. Keep the phone header mask per PLAN. Home mockup and kit commits `d20ea2532`, `fe5468ed1` and `f1aebf9a5` are integrated. Build S22 against `mockups/home/` and kit README §§7.5–7.5a (home-stage, stage--incognito, week, project-card and running-line). Center the entire block on desktop and phone; ease back to center when a part appears or disappears, reposition immediately under reduced motion, and top-align and scroll when taller than the viewport. The design kit check includes 703 checks.
 
 ## Current handoff
 
