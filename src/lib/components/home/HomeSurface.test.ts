@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { stubLayoutForSpotlight } from "$lib/actions/spotlight.test-helpers";
 import {
 	consumeHomeComposerSeed,
+	getLandingDraftConversationId,
 	setLandingDraftConversationId,
 	storeHomeComposerSeed,
 } from "$lib/client/conversation-session";
@@ -366,6 +367,42 @@ describe("HomeSurface and an example Try it left for Home", () => {
 		await waitFor(() => expect(landingBox()).toHaveValue("my words"));
 		await settle();
 		expect(get(toasts)).toEqual([]);
+	});
+
+	it("keeps the prepared Home conversation until its cleared draft can no longer be restored", async () => {
+		saveLandingDraft({ draftText: "Bring this back" });
+		render(HomeSurface, {
+			mode: { kind: "home" },
+			recent: [],
+			composerCommandRegistryEnabled: true,
+		});
+		const input = landingBox();
+		await waitFor(() => expect(input).toHaveValue("Bring this back"));
+		await fireEvent.input(input, {
+			target: { value: "Bring this back /clear" },
+		});
+		input.setSelectionRange(input.value.length, input.value.length);
+		await fireEvent.select(input);
+		await fireEvent.click(screen.getByRole("option", { name: /\/clear/i }));
+
+		expect(input).toHaveValue("");
+		expect(getLandingDraftConversationId()).toBe("landing-1");
+		expect(writesToTheServer()).toContainEqual({
+			url: "/api/conversations/landing-1/draft",
+			method: "DELETE",
+		});
+		expect(writesToTheServer()).not.toContainEqual({
+			url: "/api/conversations/landing-1",
+			method: "DELETE",
+		});
+
+		const toast = get(toasts).find(
+			(entry) => entry.message === "Draft cleared",
+		);
+		expect(toast?.actionLabel).toBe("Undo");
+		toast?.onAction?.();
+		await waitFor(() => expect(input).toHaveValue("Bring this back "));
+		expect(getLandingDraftConversationId()).toBe("landing-1");
 	});
 
 	it("leaves a waiting example alone on a project page", async () => {

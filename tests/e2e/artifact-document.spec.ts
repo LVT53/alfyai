@@ -326,6 +326,60 @@ test.describe("the Document panel", () => {
 		await expect(page.getByRole("tab")).toHaveCount(3);
 	});
 
+	test("renames a document tab in place and adds or removes a link to the selection", async ({
+		page,
+	}) => {
+		const conversationId = await createEmptyConversation(page);
+		const artifactId = await seedDocument({
+			conversationId,
+			title: "Notes",
+			markdown: "<!--b:first-->\nRevenue sheet\n\n<!--b:second-->\nSummary",
+			tabs: [
+				{ id: "tab-revenue", title: "Plan", startBlockId: "first" },
+				{ id: "tab-summary", title: "Summary", startBlockId: "second" },
+			],
+		});
+		await openChatAndReload(page, conversationId);
+		await openDocumentFromPanel(page);
+
+		await page.getByRole("tab", { name: "Plan" }).dblclick();
+		const title = page.getByRole("textbox", { name: "Rename this tab" });
+		await expect(title).toBeFocused();
+		await title.fill("Revenue");
+		await title.press("Enter");
+		await expect(page.getByRole("tab", { name: "Revenue" })).toBeFocused();
+		await expect
+			.poll(() => readStoredMetadata(artifactId))
+			.toContain("Revenue");
+
+		const paragraph = page
+			.locator(".document-editor-host")
+			.getByText("Revenue sheet", { exact: true });
+		await paragraph.click();
+		await page.keyboard.press("Home");
+		await page.keyboard.press("Shift+End");
+		const linkButton = page
+			.getByRole("toolbar", { name: "Document" })
+			.getByRole("button", { name: "Link", exact: true });
+		await linkButton.click();
+		const popup = page.getByRole("dialog", { name: "Link", exact: true });
+		const address = popup.getByRole("textbox", { name: "Link address" });
+		await expect(address).toBeFocused();
+		await address.fill("https://example.com/revenue");
+		await popup.getByRole("button", { name: "Add link" }).click();
+		const link = page
+			.locator(".document-editor-host")
+			.getByRole("link", { name: "Revenue sheet" });
+		await expect(link).toHaveAttribute("href", "https://example.com/revenue");
+
+		await link.click();
+		await linkButton.click();
+		await expect(address).toHaveValue("https://example.com/revenue");
+		await popup.getByRole("button", { name: "Remove link" }).click();
+		await expect(link).toHaveCount(0);
+		await expect(paragraph).toBeVisible();
+	});
+
 	// Review 2.5 Important finding (rd/review-2-5.md:183-190): the ⋯ menu was
 	// `position: absolute` inside `.document-tabs`, whose own
 	// `overflow-x: auto` (needed so a long tab strip scrolls sideways

@@ -87,10 +87,52 @@ if (typeof Element !== "undefined") {
 }
 
 describe("ConversationList sidebar pinning", () => {
+	it("retries a project creation with its original name after a failure", async () => {
+		const fetchMock = vi.mocked(fetch);
+		fetchMock
+			.mockResolvedValueOnce(new Response(null, { status: 500 }))
+			.mockResolvedValueOnce(
+				new Response(
+					JSON.stringify({
+						id: "project-retry",
+						name: "Project retry",
+						sortOrder: 0,
+						hasInstructions: false,
+						createdAt: 1,
+						updatedAt: 1,
+					}),
+					{ status: 200 },
+				),
+			);
+
+		render(ConversationList);
+		const header = screen.getByTestId("sidebar-projects-header");
+		await fireEvent.click(
+			within(header).getByRole("button", { name: "Create new project" }),
+		);
+		const field = screen.getByRole("textbox");
+		await fireEvent.input(field, { target: { value: "Project retry" } });
+		await fireEvent.keyDown(field, { key: "Enter" });
+
+		await waitFor(() =>
+			expect(get(toasts).at(-1)?.actionLabel).toBe("Try again"),
+		);
+		get(toasts).at(-1)?.onAction?.();
+		await waitFor(() =>
+			expect(
+				get(projects).some((project) => project.id === "project-retry"),
+			).toBe(true),
+		);
+		expect(fetchMock).toHaveBeenLastCalledWith(
+			"/api/projects",
+			expect.objectContaining({
+				body: JSON.stringify({ name: "Project retry" }),
+			}),
+		);
+		clearToasts();
+	});
+
 	beforeEach(() => {
-		if (!vi.isMockFunction(window.alert)) {
-			vi.spyOn(window, "alert").mockImplementation(() => {});
-		}
 		vi.stubGlobal(
 			"fetch",
 			vi.fn(
@@ -474,9 +516,6 @@ describe("ConversationList sidebar pinning", () => {
 // call `setProjectFolderExpanded(...)` after a successful move.
 describe("ConversationList does not auto-expand folders on conversation move", () => {
 	beforeEach(() => {
-		if (!vi.isMockFunction(window.alert)) {
-			vi.spyOn(window, "alert").mockImplementation(() => {});
-		}
 		vi.stubGlobal(
 			"fetch",
 			vi.fn(
@@ -636,9 +675,6 @@ describe("ConversationList does not auto-expand folders on conversation move", (
 
 describe("ConversationList section headers (ADR-0043 Slice 16)", () => {
 	beforeEach(() => {
-		if (!vi.isMockFunction(window.alert)) {
-			vi.spyOn(window, "alert").mockImplementation(() => {});
-		}
 		vi.stubGlobal(
 			"fetch",
 			vi.fn(

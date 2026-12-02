@@ -359,11 +359,13 @@ export async function updateUserSkillVariant(
 export async function deleteUserSkill(
 	id: string,
 	fetchImpl?: FetchLike,
+	keepalive = false,
 ): Promise<void> {
 	await requestVoid(
 		`/api/skills/${encodeURIComponent(id)}`,
 		{
 			method: "DELETE",
+			...(keepalive ? { keepalive } : {}),
 		},
 		"Failed to delete skill",
 		fetchImpl,
@@ -373,8 +375,9 @@ export async function deleteUserSkill(
 export async function deleteUserSkillVariant(
 	id: string,
 	fetchImpl?: FetchLike,
+	keepalive = false,
 ): Promise<void> {
-	await deleteUserSkill(id, fetchImpl);
+	await deleteUserSkill(id, fetchImpl, keepalive);
 }
 
 function skillDraftUrl(

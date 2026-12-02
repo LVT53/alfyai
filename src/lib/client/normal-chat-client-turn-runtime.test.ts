@@ -10631,6 +10631,47 @@ describe("Stop terminal handoff", () => {
 		});
 	});
 
+	it("grants a new chat its own regenerate permit after reset", async () => {
+		let chatId = "first-chat";
+		const { adapters, messages } = makeAdapters({
+			getConversationId: () => chatId,
+		});
+		const runtime = createNormalChatClientTurnRuntime(adapters);
+		messages.push({
+			id: "old-reply",
+			role: "assistant",
+			content: "Old",
+			timestamp: 1,
+		});
+		const old = await runtime.settleStoppedAction({
+			purpose: "regenerate",
+			messageId: "old-reply",
+		});
+		expect(old.status).toBe("ready");
+
+		chatId = "second-chat";
+		runtime.reset();
+		messages.splice(0, 1, {
+			id: "new-reply",
+			role: "assistant",
+			content: "New",
+			timestamp: 2,
+		});
+		const next = { purpose: "regenerate", messageId: "new-reply" } as const;
+		expect(old.status === "ready" && old.isCurrent()).toBe(false);
+		const ready = await runtime.settleStoppedAction(next);
+		expect(ready).toMatchObject({
+			status: "ready",
+			assistantMessageId: "new-reply",
+		});
+		if (ready.status === "ready") ready.release();
+
+		runtime.detach();
+		await expect(runtime.settleStoppedAction(next)).resolves.toEqual({
+			status: "superseded",
+		});
+	});
+
 	it("invalidates a ready permit when a same-chat newer turn begins and ends", async () => {
 		const made = await stopped();
 		made.original.callbacks.onEnd("", {

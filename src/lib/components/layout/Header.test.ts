@@ -17,6 +17,7 @@ import {
 	requestSpotlight,
 	spotlightRequest,
 } from "$lib/stores/spotlight";
+import { clearToasts, toasts } from "$lib/stores/toast";
 import {
 	landingIncognitoArmed,
 	landingIncognitoArmVisible,
@@ -355,5 +356,28 @@ describe("Header — log out", () => {
 			expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
 		);
 		expect(logoutMock).not.toHaveBeenCalled();
+	});
+});
+
+describe("Header — New chat failure", () => {
+	afterEach(() => {
+		vi.mocked(goto).mockReset();
+		clearToasts();
+	});
+
+	it("offers a retry when navigation fails", async () => {
+		vi.mocked(goto).mockClear().mockRejectedValueOnce(new Error("offline"));
+		render(Header);
+		await fireEvent.click(
+			screen.getByRole("button", { name: "Open user menu" }),
+		);
+		await fireEvent.click(screen.getByRole("button", { name: "New chat" }));
+		const toast = get(toasts).at(-1);
+		expect(toast).toMatchObject({
+			message: "Couldn’t start a new chat.",
+			actionLabel: "Try again",
+		});
+		toast?.onAction?.();
+		expect(goto).toHaveBeenCalledTimes(2);
 	});
 });

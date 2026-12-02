@@ -45,11 +45,8 @@ const commonDict = {
 			"The page you're looking for doesn't exist, or may have been moved.",
 		"errorPage.notFoundTitle": "Page not found",
 		"errorPage.title": "Something went wrong",
-		// The New-chat button's failure path, which reaches the user as a
-		// native alert() — the one place in Header.svelte still speaking
-		// English.
-		"header.failedCreateConversation":
-			"Failed to create new conversation. Please try again.",
+		// The New chat button offers a retry beside this message.
+		"header.failedCreateConversation": "Couldn’t start a new chat.",
 		"header.knowledgeBase": "Knowledge base",
 		"header.logout": "Logout",
 		"header.newChat": "New chat",
@@ -252,22 +249,14 @@ const commonDict = {
 			"The project will be deleted. All chats inside will become unorganized.",
 		"sidebar.deleteProjectTitle": "Delete this project?",
 		"sidebar.expandSidebar": "Expand sidebar",
-		"sidebar.failedCreateProject":
-			"Failed to create project. Please try again.",
-		"sidebar.failedDeleteConversation":
-			"Failed to delete conversation. Please try again.",
-		"sidebar.failedDeleteProject":
-			"Failed to delete project. Please try again.",
-		"sidebar.failedMoveConversation":
-			"Failed to move conversation. Please try again.",
-		"sidebar.failedRenameConversation":
-			"Failed to rename conversation. Please try again.",
-		"sidebar.failedRenameProject":
-			"Failed to rename project. Please try again.",
-		"sidebar.failedReorderSidebar":
-			"Failed to save sidebar order. Please try again.",
-		"sidebar.failedUpdateConversationPin":
-			"Failed to update conversation pin. Please try again.",
+		"sidebar.failedCreateProject": "Couldn’t create the project.",
+		"sidebar.failedDeleteConversation": "Couldn’t delete the chat.",
+		"sidebar.failedDeleteProject": "Couldn’t delete the project.",
+		"sidebar.failedMoveConversation": "Couldn’t move the chat.",
+		"sidebar.failedRenameConversation": "Couldn’t rename the chat.",
+		"sidebar.failedRenameProject": "Couldn’t rename the project.",
+		"sidebar.failedReorderSidebar": "Couldn’t save the sidebar order.",
+		"sidebar.failedUpdateConversationPin": "Couldn’t update the pinned chat.",
 		"sidebar.forkIndicatorTooltip": "Fork of {title}, fork {sequence}",
 		"sidebar.groupChatsCreateOne": "Group your chats - click to create one",
 		"sidebar.incognitoMark": "Incognito — not remembered",
@@ -405,8 +394,7 @@ const commonDict = {
 		"errorPage.title": "Hiba történt",
 		"header.knowledgeBase": "Tudásbázis",
 		"header.logout": "Kijelentkezés",
-		"header.failedCreateConversation":
-			"Nem sikerült új beszélgetést indítani. Próbáld újra.",
+		"header.failedCreateConversation": "Nem sikerült új beszélgetést indítani.",
 		"header.newChat": "Új beszélgetés",
 		"header.openUserMenu": "Felhasználói menü megnyitása",
 		"header.profileAndSettings": "Profil és beállítások",
@@ -606,22 +594,17 @@ const commonDict = {
 			"A projekt törlődik. A benne lévő beszélgetések rendezetlenek lesznek.",
 		"sidebar.deleteProjectTitle": "Törlöd ezt a projektet?",
 		"sidebar.expandSidebar": "Oldalsáv kibontása",
-		"sidebar.failedCreateProject":
-			"Nem sikerült létrehozni a projektet. Próbáld újra.",
-		"sidebar.failedDeleteConversation":
-			"Nem sikerült törölni a beszélgetést. Próbáld újra.",
-		"sidebar.failedDeleteProject":
-			"Nem sikerült törölni a projektet. Próbáld újra.",
-		"sidebar.failedMoveConversation":
-			"Nem sikerült áthelyezni a beszélgetést. Próbáld újra.",
+		"sidebar.failedCreateProject": "Nem sikerült létrehozni a projektet.",
+		"sidebar.failedDeleteConversation": "Nem sikerült törölni a beszélgetést.",
+		"sidebar.failedDeleteProject": "Nem sikerült törölni a projektet.",
+		"sidebar.failedMoveConversation": "Nem sikerült áthelyezni a beszélgetést.",
 		"sidebar.failedRenameConversation":
-			"Nem sikerült átnevezni a beszélgetést. Próbáld újra.",
-		"sidebar.failedRenameProject":
-			"Nem sikerült átnevezni a projektet. Próbáld újra.",
+			"Nem sikerült átnevezni a beszélgetést.",
+		"sidebar.failedRenameProject": "Nem sikerült átnevezni a projektet.",
 		"sidebar.failedReorderSidebar":
-			"Nem sikerült menteni az oldalsáv sorrendjét. Próbáld újra.",
+			"Nem sikerült menteni az oldalsáv sorrendjét.",
 		"sidebar.failedUpdateConversationPin":
-			"Nem sikerült frissíteni a beszélgetés rögzítését. Próbáld újra.",
+			"Nem sikerült frissíteni a beszélgetés rögzítését.",
 		"sidebar.forkIndicatorTooltip":
 			"Elágazás innen: {title}, {sequence}. elágazás",
 		"sidebar.groupChatsCreateOne":

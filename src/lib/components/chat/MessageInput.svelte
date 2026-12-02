@@ -1,5 +1,6 @@
 <script lang="ts">
 import type { StopHostCallback } from "$lib/client/normal-chat-client-turn-runtime";
+import { runUndoable } from "$lib/client/undoable";
 import { onMount, tick, untrack } from "svelte";
 import {
 	Ban,
@@ -178,6 +179,7 @@ import LinkedDocumentPicker from "./LinkedDocumentPicker.svelte";
 import {
 	findActiveComposerCommandToken,
 	findActiveComposerCommandTokenWithArgument,
+	findTerminalClearToken,
 	replaceActiveComposerCommandToken,
 	type ComposerCommandToken,
 	type ComposerCommandTokenWithArgument,
@@ -252,6 +254,7 @@ type DraftPayload = {
 	atlasMode?: boolean;
 	atlasProfile?: AtlasProfile | null;
 	clientAtlasTurnId?: string | null;
+	retainPreparedConversation?: boolean;
 };
 
 let {
@@ -286,6 +289,7 @@ let {
 	onRemovePictureRef = undefined,
 	imageMarks = null,
 	onClearMarks = undefined,
+	onRestoreVisualDraft = undefined,
 	focusRequest = 0,
 	typingRequest = 0,
 	onOpenAttachment = undefined,
@@ -298,6 +302,7 @@ let {
 	hasQueuedMessage = false,
 	queuedMessagePreview = "",
 	onDraftChange = undefined,
+	draftUndoScope = 0,
 	editing = null,
 	onEditSubmit = undefined,
 	onEditCancel = undefined,
@@ -419,6 +424,10 @@ let {
 	imageMarks?: ComposerMarks | null;
 	/** The marks chip's x: the page lets the marks go (and the panel's boxes with them). */
 	onClearMarks?: (() => void) | undefined;
+	onRestoreVisualDraft?: (
+		pictures: readonly ComposerPictureRef[],
+		marks: ComposerMarks | null,
+	) => void;
 	/** Rises when the page wants the box focused (a picture was just attached). */
 	focusRequest?: number;
 	/** Raised when the person chose to write: takes focus on a phone too. */
@@ -440,6 +449,8 @@ let {
 	hasQueuedMessage?: boolean;
 	queuedMessagePreview?: string;
 	onDraftChange?: ((payload: DraftPayload) => void) | undefined;
+	/** Home can start a fresh draft without navigating or replacing the composer. */
+	draftUndoScope?: number;
 	/**
 	 * Editing a sent message happens here, in the real composer. The page owns
 	 * the state and passes the message's text and how many later replies the
@@ -475,6 +486,7 @@ let {
 								attachment: PendingAttachment;
 						  }
 						| { success: false; fileName: string; error: string },
+					index?: number,
 				) => void;
 		  }) => void)
 		| undefined;
@@ -580,7 +592,6 @@ let quoteIdSeed = 0;
 // 40 MB PDF, and a PDF that took a minute stopped saying anything the moment
 // the HTTP response landed. The extraction ledger answers the real question
 // per file, so the composer asks it instead of guessing.
-let uploadState = $state<"idle" | "uploading">("idle");
 // Per-artifact extraction state, keyed on the source artifact id. Seeded from
 // the upload response and kept current by the poller.
 let extractionJobs = $state<Record<string, DocumentExtractionJobDTO>>({});
@@ -735,7 +746,7 @@ const COMMAND_TRAY_CLOSE_DURATION_MS = 150;
 
 let isEmpty = $derived(message.trim().length === 0);
 let isOverMaxLength = $derived(message.length > maxLength);
-let isUploadingAttachment = $derived(uploadState !== "idle");
+let isUploadingAttachment = $derived(optimisticUploads.length > 0);
 let isComposerDisabled = $derived(disabled || !isHydrated);
 let pendingAttachmentArtifacts = $derived(
 	pendingAttachments.map((attachment) => attachment.artifact),
@@ -1715,7 +1726,6 @@ $effect(() => {
 		if (!takesOver) {
 			attachmentError = "";
 			extractionActionError = "";
-			uploadState = "idle";
 			optimisticUploads = [];
 		}
 		// A send queued behind a file would send words the person has not seen.
@@ -1818,7 +1828,21 @@ $effect(() => {
 	}
 });
 
+const draftClearToasts = new Set<() => void>();
+let lastDraftUndoScope = untrack(() => draftUndoScope);
+
+$effect(() => {
+	if (draftUndoScope === lastDraftUndoScope) return;
+	lastDraftUndoScope = draftUndoScope;
+	dismissDraftClearToasts();
+});
+
+function dismissDraftClearToasts() {
+	for (const dismiss of draftClearToasts) dismiss();
+}
+
 function clearComposerForNewConversation() {
+	dismissDraftClearToasts();
 	message = "";
 	pendingAttachments = [];
 	extractionJobs = {};
@@ -1831,7 +1855,6 @@ function clearComposerForNewConversation() {
 	pendingQuotes = [];
 	attachmentError = "";
 	extractionActionError = "";
-	uploadState = "idle";
 	queuedSendAfterProcessing = false;
 	showToolsMenu = false;
 	selectedAtlasProfile = null;
@@ -1847,10 +1870,9 @@ function resetComposerForOtherChat() {
 	clearComposerForNewConversation();
 	// A file still on its way, and a send waiting at its gate, were meant for the
 	// chat that was left. Their answers are dropped when they come (`uploadFiles`,
-	// `attemptDispatch`), and the upload count starts again for the new chat's own
-	// files.
+	// `attemptDispatch`), and the new chat starts with its own attachments.
 	chatEpoch += 1;
-	pendingUploadCount = 0;
+	deferredUploads.clear();
 	// The dropped send no longer holds the composer: the new chat can send now.
 	sendPending = false;
 }
@@ -2143,6 +2165,20 @@ function handleKeydown(event: KeyboardEvent) {
 	scheduleTextareaValueSync();
 }
 
+const choosingClear = $derived(
+	commandTrayInteractive && commandToken?.token === "/clear",
+);
+
+function handleComposerSendClick() {
+	if (editing) {
+		submitEdit();
+	} else if (choosingClear) {
+		clearComposerCommand();
+	} else {
+		send();
+	}
+}
+
 function getInteractiveCommandRows(): CommandTrayRow[] {
 	if (
 		!composerCommandRegistryEnabled ||
@@ -2308,7 +2344,7 @@ function buildSendPayload(nextMessage = message): SendPayload {
 	};
 }
 
-function clearComposerAfterSubmit() {
+function clearComposerAfterSubmit(retainPreparedConversation = false) {
 	message = "";
 	pendingAttachments = [];
 	extractionJobs = {};
@@ -2329,7 +2365,7 @@ function clearComposerAfterSubmit() {
 	clientAtlasTurnId = null;
 	lastEmittedDraftKey = "";
 	draftEmissionVersion += 1;
-	void emitDraftChange(true);
+	void emitDraftChange(true, false, retainPreparedConversation);
 	adjustHeight();
 	if (!isMobile()) {
 		textarea?.focus();
@@ -2521,6 +2557,7 @@ onMount(() => {
 			// Non-fatal: the thinking toggle just stays visible by default.
 		});
 	return () => {
+		dismissDraftClearToasts();
 		window.removeEventListener("resize", adjustHeight);
 		stopWatchingPhoneViewport();
 		clearLongPress();
@@ -3006,7 +3043,9 @@ function updateCommandTrayFromText(text: string, cursor: number) {
 			text,
 			cursor,
 			COMMAND_IDS_WITH_ARGUMENT,
-		) ?? findActiveComposerCommandToken(text, cursor);
+		) ??
+		findActiveComposerCommandToken(text, cursor) ??
+		findTerminalClearToken(text, cursor);
 	// Retire the message only when the token under the cursor has actually
 	// changed. Every keystroke ends with a re-sync, including the keyup that
 	// closes the very keystroke which set the message — clearing there made
@@ -3166,22 +3205,135 @@ function getMessageWithoutActiveCommandToken(
 	);
 }
 
-function hasClearableComposerState(nextMessage: string): boolean {
-	return (
-		nextMessage.trim().length > 0 ||
-		pendingAttachments.length > 0 ||
-		pendingQuotes.length > 0 ||
-		(composerCommandRegistryEnabled && effectiveLinkedSources.length > 0) ||
-		(composerCommandRegistryEnabled && Boolean(pendingSkill))
-	);
-}
+function clearComposerCommand() {
+	const draft = getMessageWithoutActiveCommandToken();
+	if (!draft) return;
 
-function confirmClearComposer(nextMessage: string): boolean {
-	if (!hasClearableComposerState(nextMessage)) return true;
-	if (typeof window === "undefined" || typeof window.confirm !== "function") {
-		return true;
-	}
-	return window.confirm($t("composerCommands.clear.confirm"));
+	const held = {
+		attachments: pendingAttachments,
+		jobs: extractionJobs,
+		sources: selectedLinkedSources,
+		skill: pendingSkill,
+		quotes: pendingQuotes,
+		pictures: pictureRefs,
+		marks: imageMarks,
+		pictureOrder,
+		forceWebSearch,
+		atlasProfile: selectedAtlasProfile,
+		atlasTurnId: clientAtlasTurnId,
+		uploads: optimisticUploads,
+	};
+	const hasDraft = Boolean(
+		draft.text.trim() ||
+			held.attachments.length ||
+			held.sources.length ||
+			held.skill ||
+			held.quotes.length ||
+			held.pictures.length ||
+			held.marks ||
+			held.forceWebSearch ||
+			held.atlasProfile ||
+			held.uploads.length,
+	);
+	const epoch = chatEpoch;
+	const scope = draftUndoScope;
+	// Hold results from files already in flight so they do not reappear after
+	// clearing. If Undo runs, completed files and files still uploading both return.
+	const uploadIds = held.uploads.map((upload) => upload.id);
+	const completedUploads: DeferredUpload[] = [];
+	const deferUpload = (upload: DeferredUpload) => {
+		completedUploads.push(upload);
+	};
+	for (const id of uploadIds) deferredUploads.set(id, deferUpload);
+	const forgetUploads = () => {
+		for (const id of uploadIds) {
+			if (deferredUploads.has(id))
+				deferredUploads.set(id, ignoreDeferredUpload);
+		}
+	};
+	optimisticUploads = [];
+	if (fileInput) fileInput.value = "";
+	for (const picture of held.pictures)
+		onRemovePictureRef?.(picture.imageFileId);
+	if (held.marks) onClearMarks?.();
+	recordCommandRun("clear");
+	clearComposerAfterSubmit(hasDraft);
+	const clearedVersion = draftEmissionVersion;
+	if (!hasDraft) return;
+
+	const dismissUndo = runUndoable({
+		message: $t("composerCommands.clear.undo"),
+		commit: () => {
+			draftClearToasts.delete(dismissUndo);
+			forgetUploads();
+			if (
+				chatEpoch === epoch &&
+				draftUndoScope === scope &&
+				draftEmissionVersion === clearedVersion &&
+				!editing
+			) {
+				void emitDraftChange(true);
+			}
+		},
+		onUndo: () => {
+			draftClearToasts.delete(dismissUndo);
+			// A kept-alive composer may have been reset for another conversation.
+			if (
+				!textarea?.isConnected ||
+				chatEpoch !== epoch ||
+				draftUndoScope !== scope ||
+				editing
+			) {
+				forgetUploads();
+				return;
+			}
+			for (const id of uploadIds) deferredUploads.delete(id);
+			const unchanged = draftEmissionVersion === clearedVersion;
+			message =
+				unchanged || !message
+					? draft.text
+					: [draft.text, message].filter(Boolean).join("\n");
+			pendingAttachments = [
+				...held.attachments.filter(
+					(old) =>
+						!pendingAttachments.some(
+							(current) => current.artifact.id === old.artifact.id,
+						),
+				),
+				...pendingAttachments,
+			];
+			extractionJobs = { ...held.jobs, ...extractionJobs };
+			selectedLinkedSources = dedupeLinkedSourcesByFamily([
+				...held.sources,
+				...selectedLinkedSources,
+			]);
+			pendingSkill ??= held.skill;
+			pendingQuotes = [...held.quotes, ...pendingQuotes];
+			forceWebSearch ||= held.forceWebSearch;
+			if (!selectedAtlasProfile) {
+				selectedAtlasProfile = held.atlasProfile;
+				clientAtlasTurnId = held.atlasTurnId;
+			}
+			pictureOrder = [...new Set([...held.pictureOrder, ...pictureOrder])];
+			onRestoreVisualDraft?.(held.pictures, held.marks);
+			optimisticUploads = [...held.uploads, ...optimisticUploads];
+			for (const { id, result } of completedUploads)
+				applyUploadResult(id, result);
+			extractionPoller?.sync();
+			refreshStaleReadiness();
+			draftEmissionVersion += 1;
+			void emitDraftChange(true);
+			void tick().then(() => {
+				adjustHeight();
+				if (!isMobile() && textarea) {
+					textarea.focus();
+					const cursor = unchanged ? draft.cursor : message.length;
+					textarea.setSelectionRange(cursor, cursor);
+				}
+			});
+		},
+	});
+	draftClearToasts.add(dismissUndo);
 }
 
 function selectSkill(skill: SkillDiscoverySummary) {
@@ -3373,7 +3525,7 @@ async function exportConversationCommand() {
 }
 
 // Analytics is reported once, at the point a command actually RUNS — never
-// on selection alone: a confirm-cancelled /clear, a /remember with no note,
+// on selection alone: a /remember with no note,
 // and a selection whose token could not be consumed are all no-ops and must
 // not be counted. `postActivityEvent` drops an event with no conversation
 // id, so the id has to be threaded through every call site (the composer's
@@ -3398,14 +3550,7 @@ function selectCommand(command: CommandTrayRow) {
 	}
 
 	if (command.id === "clear") {
-		const nextMessage = getMessageWithoutActiveCommandToken()?.text ?? message;
-		if (!confirmClearComposer(nextMessage)) return;
-		const consumed = consumeActiveCommandToken();
-		finishCommandTrayClose();
-		if (consumed) {
-			recordCommandRun(command.id);
-			clearComposerAfterSubmit();
-		}
+		clearComposerCommand();
 		return;
 	}
 
@@ -3656,10 +3801,14 @@ async function uploadFiles(files: FileList | readonly File[] | null) {
 	if (!files || editing) return;
 	const selectedFiles = Array.from(files);
 	if (selectedFiles.length === 0) return;
-	uploadState = "uploading";
 	attachmentError = "";
 	extractionActionError = "";
 	const optimisticIds: string[] = [];
+	const validFiles: File[] = [];
+	const epoch = chatEpoch;
+	const scope = draftUndoScope;
+	const stillOwnsUploads = () =>
+		epoch === chatEpoch && scope === draftUndoScope;
 
 	try {
 		// The limit the server reports, seeded by the SSR shell and refreshed by
@@ -3673,7 +3822,6 @@ async function uploadFiles(files: FileList | readonly File[] | null) {
 		// oversized one keeps the existing count line.
 		const refused: string[] = [];
 		const tooLarge: string[] = [];
-		const validFiles: File[] = [];
 		for (const file of selectedFiles) {
 			const refusal = uploadTypeRefusal(file);
 			if (refusal) {
@@ -3717,6 +3865,10 @@ async function uploadFiles(files: FileList | readonly File[] | null) {
 		let targetConversationId = resolvedConversationId;
 		if (!targetConversationId && ensureConversation) {
 			targetConversationId = await ensureConversation();
+			if (!stillOwnsUploads()) {
+				retireUploads(optimisticIds);
+				return;
+			}
 			resolvedConversationId = targetConversationId;
 		}
 		if (!targetConversationId) {
@@ -3729,67 +3881,56 @@ async function uploadFiles(files: FileList | readonly File[] | null) {
 			throw new Error($t("chat.uploadError"));
 		}
 
-		// Increment, never assign: the file picker is closed while an upload is
-		// in flight (`canAttach` goes false), but a DROP is not — the drop handler
-		// only checks read-only and sending. Dropping two files while three are
-		// uploading used to clobber the counter to 2, which the first batch's
-		// three callbacks then drove to -1, retiring the "Uploading…" line and
-		// opening the send gate while the second batch was still in flight.
-		pendingUploadCount += validFiles.length;
-		const epoch = chatEpoch;
+		// During reservation, Clear may finish before the files were sent.
+		// A deferred file can still be restored while Undo is available.
+		const uploads = validFiles.flatMap((file, index) => {
+			const id = optimisticIds[index];
+			if (deferredUploads.get(id) !== ignoreDeferredUpload)
+				return [{ id, file }];
+			deferredUploads.delete(id);
+			return [];
+		});
+		if (uploads.length === 0) return;
+		let nextUpload = 0;
 		onUploadFiles({
-			files: validFiles,
+			files: uploads.map(({ file }) => file),
 			conversationId: targetConversationId,
-			done: (result) => {
+			done: (result, index) => {
 				// The chat these files were meant for has been replaced (`resetRequest`):
 				// they belong to it, not to the one on screen.
-				if (epoch === chatEpoch) addUploadedAttachment(result);
+				const upload = uploads[index ?? nextUpload++];
+				if (!upload) return;
+				if (stillOwnsUploads()) applyUploadResult(upload.id, result);
+				else retireUploads([upload.id]);
 			},
 		});
 	} catch (error) {
-		dropOptimisticUploads(optimisticIds);
-		uploadState = "idle";
-		if (fileInput) fileInput.value = "";
-		// No attachment will appear for this request. A queued "send when the
-		// file is ready" has nothing left to wait for, so it must not fire the
-		// moment the upload state goes idle.
-		queuedSendAfterProcessing = false;
-		attachmentError =
+		if (!stillOwnsUploads()) {
+			retireUploads(optimisticIds);
+			return;
+		}
+		const errorText =
 			error instanceof Error
 				? error.message
 				: $t("chat.uploadAttachmentFailed");
+		if (optimisticIds.length > 0) {
+			optimisticIds.forEach((id, index) => {
+				applyUploadResult(id, {
+					success: false,
+					fileName: validFiles[index]?.name ?? "",
+					error: errorText,
+				});
+			});
+		} else {
+			queuedSendAfterProcessing = false;
+			attachmentError = errorText;
+		}
 	}
 }
 
-let pendingUploadCount = $state(0);
 // Counts the chats this composer has been reset for. The answer of an upload, or
 // of a send's gate, is taken only if it is still the epoch it began in.
 let chatEpoch = 0;
-
-function dropOptimisticUploads(ids: string[]) {
-	if (ids.length === 0) return;
-	const dropped = new Set(ids);
-	optimisticUploads = optimisticUploads.filter(
-		(upload) => !dropped.has(upload.id),
-	);
-}
-
-/**
- * Retires ONE optimistic chip now that a file has finished, preferring the one
- * wearing the same name. A name match is not guaranteed — the server may have
- * auto-renamed the artifact on a collision — so the fallback retires the
- * oldest, which keeps the count right even when the labels cannot be paired.
- */
-function retireOptimisticUpload(name: string | null) {
-	if (optimisticUploads.length === 0) return;
-	const index = name
-		? optimisticUploads.findIndex((upload) => upload.name === name)
-		: -1;
-	const target = Math.max(index, 0);
-	optimisticUploads = optimisticUploads.filter(
-		(_, position) => position !== target,
-	);
-}
 
 function applyExtractionJob(job: DocumentExtractionJobDTO | null | undefined) {
 	if (!job?.sourceArtifactId) return;
@@ -3889,11 +4030,30 @@ function refreshStaleReadiness(): void {
 	if (requested) void poller.refresh();
 }
 
-function addUploadedAttachment(
-	result:
-		| { success: true; attachment: PendingAttachment }
-		| { success: false; fileName: string; error: string },
-) {
+type UploadResult =
+	| { success: true; attachment: PendingAttachment }
+	| { success: false; fileName: string; error: string };
+type DeferredUpload = { id: string; result: UploadResult };
+const deferredUploads = new Map<string, (upload: DeferredUpload) => void>();
+const ignoreDeferredUpload = () => undefined;
+
+function retireUploads(ids: readonly string[]): void {
+	const removed = new Set(ids);
+	for (const id of removed) deferredUploads.delete(id);
+	optimisticUploads = optimisticUploads.filter(
+		(upload) => !removed.has(upload.id),
+	);
+	if (optimisticUploads.length === 0 && fileInput) fileInput.value = "";
+}
+
+function applyUploadResult(id: string, result: UploadResult): void {
+	const defer = deferredUploads.get(id);
+	if (defer) {
+		deferredUploads.delete(id);
+		defer({ id, result });
+		return;
+	}
+	retireUploads([id]);
 	if (result.success) {
 		const next = new Map(
 			pendingAttachments.map((attachment) => [
@@ -3904,7 +4064,6 @@ function addUploadedAttachment(
 		next.set(result.attachment.artifact.id, result.attachment);
 		pendingAttachments = Array.from(next.values());
 		applyExtractionJob(readExtractionJobDTO(result.attachment.extraction));
-		retireOptimisticUpload(result.attachment.artifact.name);
 		extractionPoller?.sync();
 		// The upload response can already carry a terminal success while the
 		// content verdict lives only on the status endpoint.
@@ -3912,18 +4071,14 @@ function addUploadedAttachment(
 		draftEmissionVersion += 1;
 		void emitDraftChange();
 	} else {
-		attachmentError = `${result.fileName}: ${result.error}`;
-		retireOptimisticUpload(result.fileName);
+		attachmentError = result.fileName
+			? `${result.fileName}: ${result.error}`
+			: result.error;
 		// A send queued while this file was uploading promised "when processing
 		// finishes" — but it failed, and no chip exists to retry or remove. If
 		// the flag stayed set, the auto-send effect would fire as soon as the
 		// upload state went idle and send the message without the file.
 		queuedSendAfterProcessing = false;
-	}
-	pendingUploadCount -= 1;
-	if (pendingUploadCount <= 0) {
-		uploadState = "idle";
-		if (fileInput) fileInput.value = "";
 	}
 }
 
@@ -4068,7 +4223,11 @@ function getDraftTextForPersistence(): string {
 	return message.slice(0, activeToken.start) + message.slice(activeToken.end);
 }
 
-async function emitDraftChange(force = false, onlyIfSomethingToSay = false) {
+async function emitDraftChange(
+	force = false,
+	onlyIfSomethingToSay = false,
+	retainPreparedConversation = false,
+) {
 	// An edit in progress is not a draft.
 	if (editing) return;
 	const emissionVersion = draftEmissionVersion;
@@ -4126,7 +4285,10 @@ async function emitDraftChange(force = false, onlyIfSomethingToSay = false) {
 	const key = JSON.stringify(payload);
 	if (!force && key === lastEmittedDraftKey) return;
 	lastEmittedDraftKey = key;
-	onDraftChange?.(payload);
+	onDraftChange?.({
+		...payload,
+		...(retainPreparedConversation ? { retainPreparedConversation } : {}),
+	});
 }
 </script>
 
@@ -4828,8 +4990,8 @@ async function emitDraftChange(force = false, onlyIfSomethingToSay = false) {
 					<button
 						data-testid="send-button"
 						type="button"
-						onclick={() => (editing ? submitEdit() : send())}
-						disabled={editing ? !canEditSubmit : !canSend || isComposerDisabled}
+						onclick={handleComposerSendClick}
+						disabled={editing ? !canEditSubmit : (!choosingClear && !canSend) || isComposerDisabled}
 						class:composer-send--destructive={Boolean(editing && editing.laterReplies > 0 && canEditSubmit)}
 						aria-label={$t('chat.sendMessage')}
 						class="btn-primary composer-send flex h-[40px] w-[40px] items-center justify-center rounded-[10px] shadow-sm disabled:cursor-not-allowed disabled:border-border disabled:bg-surface-elevated disabled:text-icon-muted animate-in"
@@ -4863,7 +5025,7 @@ async function emitDraftChange(force = false, onlyIfSomethingToSay = false) {
 
 	{#if isUploadingAttachment || attachmentError || extractionActionError || queuedSendAfterProcessing}
 		<div class="mt-2 flex flex-col gap-1 px-2 text-xs font-sans">
-			{#if uploadState === 'uploading' && sendDisabledHint !== 'uploading'}
+			{#if isUploadingAttachment && sendDisabledHint !== 'uploading'}
 				<span class="text-text-muted">{$t('chat.uploadingFile')}</span>
 			{/if}
 			{#if queuedSendAfterProcessing && !hasAttachmentFailure && (isUploadingAttachment || hasBusyAttachment)}

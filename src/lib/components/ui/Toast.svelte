@@ -55,7 +55,7 @@ function exitToast(node: HTMLElement) {
 					type="button"
 					class="btn-secondary btn-sm toast-action"
 					onclick={() => {
-						dismissToast(toast.id);
+						dismissToast(toast.id, "action");
 						toast.onAction?.();
 					}}
 				>

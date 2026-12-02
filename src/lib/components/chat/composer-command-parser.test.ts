@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	findActiveComposerCommandToken,
 	findActiveComposerCommandTokenWithArgument,
+	findTerminalClearToken,
 	replaceActiveComposerCommandToken,
 } from "./composer-command-parser";
 
@@ -215,5 +216,34 @@ describe("findActiveComposerCommandTokenWithArgument", () => {
 		expect(
 			findActiveComposerCommandTokenWithArgument("/document search", 16, []),
 		).toBeNull();
+	});
+});
+
+describe("the terminal Clear command", () => {
+	it("offers the exact command only at the end of an existing draft", () => {
+		const text = "Draft text /clear";
+		expect(findTerminalClearToken(text, text.length)).toEqual({
+			prefix: "/",
+			query: "clear",
+			token: "/clear",
+			start: 11,
+			end: 17,
+		});
+		expect(findTerminalClearToken(text, text.length - 1)).toBeNull();
+	});
+
+	it.each([
+		"Draft text /cle",
+		"Draft /clear the note",
+		"Draft /remember",
+		"Open https://example.com/clear",
+		"Open /path/to/clear",
+		"Open /clear/file",
+		"Draft `example /clear",
+		"```sh\necho /clear",
+		"~~~sh\necho /clear",
+		"Draft\n    open /clear",
+	])("leaves %s as draft text", (text) => {
+		expect(findTerminalClearToken(text, text.length)).toBeNull();
 	});
 });

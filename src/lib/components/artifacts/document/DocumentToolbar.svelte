@@ -29,14 +29,19 @@ import {
 let {
 	activeActionIds = new Set<DocumentToolbarActionId>(),
 	disabled = false,
+	linkOpen = false,
 	saveState = undefined,
 	onAction,
 }: {
 	activeActionIds?: ReadonlySet<DocumentToolbarActionId>;
 	disabled?: boolean;
+	linkOpen?: boolean;
 	/** The right-aligned save indicator (redesign §5.2/§9.2's "✓ Saved"). `undefined` renders nothing — a caller with no save loop at all (there is none today) simply omits it. */
 	saveState?: "saving" | "saved" | "offline" | "conflict" | undefined;
-	onAction: (id: DocumentToolbarActionId) => void;
+	onAction: (
+		id: DocumentToolbarActionId,
+		linkTrigger?: HTMLButtonElement,
+	) => void;
 } = $props();
 
 let buttonEls: (HTMLButtonElement | null)[] = $state([]);
@@ -91,10 +96,13 @@ function handleToolbarKeydown(event: KeyboardEvent): void {
 			aria-pressed={action.momentary ? undefined : isActive}
 			aria-label={text.label}
 			aria-keyshortcuts={text.ariaKeyShortcuts}
+			aria-haspopup={action.id === "link" ? "dialog" : undefined}
+			aria-expanded={action.id === "link" ? linkOpen : undefined}
 			title={text.label}
-			onclick={() => {
+			onclick={(event) => {
 				rovingIndex = index;
-				onAction(action.id);
+				if (action.id === "link") onAction(action.id, event.currentTarget);
+				else onAction(action.id);
 			}}
 		>
 			<Icon size={16} strokeWidth={2} aria-hidden="true" />

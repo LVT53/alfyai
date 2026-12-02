@@ -71,7 +71,7 @@ const guideDict = {
 			"A deep report with sources; a bell tells you when it is ready.",
 		"guide.entry.steerAReply.name": "Steer a reply",
 		"guide.entry.steerAReply.line":
-			"Edit, regenerate, fork, or add a follow-up while it is still answering.",
+			"Edit a message, regenerate a reply, branch the chat, or add a follow-up. Use /clear to clear a draft and its attachments. Undo brings them back.",
 		"guide.entry.asksFirst.name": "Alfy asks first",
 		"guide.entry.asksFirst.line":
 			"When a request could go two ways, Alfy asks with answers to click.",
@@ -85,7 +85,7 @@ const guideDict = {
 		// ── Make ───────────────────────────────────────────────────────────
 		"guide.entry.documents.name": "Documents",
 		"guide.entry.documents.line":
-			"Write and edit together; Alfy's changes wait for your Keep or Undo.",
+			"Write and edit together. Use Link to add or remove a link, or double-click a tab to rename it. Alfy's edits wait for your Keep or Undo.",
 		"guide.entry.documents.example":
 			"Draft a polite letter to my landlord about the broken heating.",
 		"guide.entry.apps.name": "Apps",
@@ -124,7 +124,7 @@ const guideDict = {
 			"How Alfy sounds, and which model answers by default.",
 		"guide.entry.skills.name": "Skills",
 		"guide.entry.skills.line":
-			"Ready-made helpers like Study Coach, and your own.",
+			"Use ready-made helpers like Study Coach or create your own. Undo brings back a skill you just deleted.",
 		"guide.entry.picturesAndVideos.name": "Pictures and videos",
 		"guide.entry.picturesAndVideos.line":
 			"Alfy makes them only when you ask, and you can switch them off.",
@@ -251,7 +251,7 @@ const guideDict = {
 			"Mélyreható jelentés forrásokkal; csengő jelzi, ha elkészült.",
 		"guide.entry.steerAReply.name": "Irányítsd a választ",
 		"guide.entry.steerAReply.line":
-			"Szerkesztés, újragenerálás, elágazás és következő üzenet még válasz közben.",
+			"Szerkessz egy üzenetet, készíts új választ, ágaztasd el a beszélgetést, vagy adj hozzá egy következő üzenetet. A /clear törli a piszkozatot a csatolmányokkal együtt. A Visszavonás visszahozza őket.",
 		"guide.entry.asksFirst.name": "Alfy előbb kérdez",
 		"guide.entry.asksFirst.line":
 			"Ha egy kérés félreérthető, Alfy kattintható válaszokkal kérdez vissza.",
@@ -266,7 +266,7 @@ const guideDict = {
 		// ── Make ───────────────────────────────────────────────────────────
 		"guide.entry.documents.name": "Dokumentumok",
 		"guide.entry.documents.line":
-			"Közös szerkesztés; Alfy módosításairól te döntesz: Megtartom vagy Visszavonom.",
+			"Szerkesszetek együtt. A Hivatkozás gombbal hivatkozást adhatsz hozzá vagy törölhetsz. Dupla kattintással átnevezhetsz egy fület. Alfy módosításait megtarthatod vagy visszavonhatod.",
 		"guide.entry.documents.example":
 			"Fogalmazz meg egy udvarias levelet a bérbeadómnak az elromlott fűtésről.",
 		"guide.entry.apps.name": "Alkalmazások",
@@ -310,7 +310,7 @@ const guideDict = {
 			"Hogyan beszél Alfy, és melyik modell válaszol alapból.",
 		"guide.entry.skills.name": "Készségek",
 		"guide.entry.skills.line":
-			"Beépített segítők, például a Tanulási coach, és a sajátjaid.",
+			"Használd a beépített segítőket, például a Tanulási coachot, vagy készíts sajátot. Törlés után a Visszavonás visszahozza a készséget.",
 		"guide.entry.picturesAndVideos.name": "Képek és videók",
 		"guide.entry.picturesAndVideos.line":
 			"Alfy csak kérésre készít ilyet, és ki is kapcsolhatod.",

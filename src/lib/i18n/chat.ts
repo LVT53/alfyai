@@ -330,7 +330,7 @@ const chatDict = {
 		// on the "turn" wording (never hides a destructive slice, but reads
 		// oddly) even though the underlying guard logic is correct.
 		"chat.regenerateLaterTurnsWarning":
-			"This removes {count} later message{count, plural, one {} other {s}} in this conversation. Continue?",
+			"This removes {count} later message{count, plural, one {} other {s}} in this chat.",
 		"chat.retry": "Retry",
 		"chat.retrying": "Retrying...",
 		"chat.sendMessage": "Send message",
@@ -560,8 +560,7 @@ const chatDict = {
 		"composerCommands.attach.description":
 			"Open the existing file attachment flow.",
 		"composerCommands.attach.label": "Attach file",
-		"composerCommands.clear.confirm":
-			"Clear the current draft and pending composer selections?",
+		"composerCommands.clear.undo": "Draft cleared",
 		"composerCommands.clear.description": "Clear the current composer draft.",
 		"composerCommands.clear.label": "Clear",
 		"composerCommands.comingSoon": "Coming next",
@@ -873,8 +872,9 @@ const chatDict = {
 		"fork.boundarySource": "Copied from {title}",
 		"fork.boundaryTitle": "Fork starts here",
 		"fork.creating": "Creating fork...",
-		"fork.editWarning":
-			"Editing this message will replace source history that already has forks. Existing forks stay unchanged. Continue?",
+		"fork.editTitle": "Edit this message?",
+		"fork.editBody":
+			"Chats you branched from here keep their copy; this chat continues from your edit.",
 		"fork.errors.emptySourceMessage":
 			"Forks require a non-empty assistant response.",
 		"fork.errors.invalidSourceMessage":
@@ -897,8 +897,9 @@ const chatDict = {
 		"fork.originCountLabel": "{count} forks from this response",
 		"fork.originMarkerLabel": "Conversation forks from this response",
 		"fork.originSingleLabel": "Forked from this response",
-		"fork.regenerateWarning":
-			"Regenerating this response will replace source history that already has forks. Existing forks stay unchanged. Continue?",
+		"fork.regenerateTitle": "Regenerate this reply?",
+		"fork.regenerateBody":
+			"Chats you branched from here keep their copy; this chat gets a new reply.",
 		"fork.sourceUnavailable": "Source conversation unavailable",
 		"import.boundaryMarkerLabel": "Imported conversation boundary",
 		"import.boundaryTitle": "Imported from ChatGPT",
@@ -1636,7 +1637,7 @@ const chatDict = {
 		// "3 üzenet", never "3 üzenetek"), so — unlike the EN ICU form — this
 		// stays a single singular form regardless of {count}.
 		"chat.regenerateLaterTurnsWarning":
-			"Ez eltávolítja a beszélgetés {count} későbbi üzenetét. Folytatod?",
+			"A beszélgetés {count} későbbi üzenete törlődik.",
 		"chat.retry": "Újrapróbálkozás",
 		"chat.retrying": "Újrapróbálkozás...",
 		"chat.sendMessage": "Üzenet küldése",
@@ -1844,8 +1845,7 @@ const chatDict = {
 		"composerCommands.attach.description":
 			"Megnyitja a meglévő fájlcsatolási folyamatot.",
 		"composerCommands.attach.label": "Fájl csatolása",
-		"composerCommands.clear.confirm":
-			"Törlöd az aktuális piszkozatot és a függőben lévő beviteli kijelöléseket?",
+		"composerCommands.clear.undo": "Piszkozat törölve",
 		"composerCommands.clear.description":
 			"Törli az aktuális beviteli piszkozatot.",
 		"composerCommands.clear.label": "Törlés",
@@ -2140,7 +2140,9 @@ const chatDict = {
 		"fork.boundarySource": "Másolva innen: {title}",
 		"fork.boundaryTitle": "Az elágazás itt kezdődik",
 		"fork.creating": "Elágazás létrehozása...",
-		"fork.editWarning": `Az üzenet szerkesztése lecseréli azt a forráselőzményt, amelyből már készült elágazás. A meglévő elágazások változatlanok maradnak. Folytatod?`,
+		"fork.editTitle": "Szerkeszted ezt az üzenetet?",
+		"fork.editBody":
+			"Az innen elágaztatott beszélgetések megtartják a saját másolatukat; ez a beszélgetés a módosításodtól folytatódik.",
 		"fork.errors.emptySourceMessage":
 			"Az elágazáshoz nem üres asszisztensválasz szükséges.",
 		"fork.errors.invalidSourceMessage":
@@ -2163,7 +2165,9 @@ const chatDict = {
 		"fork.originCountLabel": "{count} elágazás ebből a válaszból",
 		"fork.originMarkerLabel": "Ebből a válaszból indult beszélgetéselágazások",
 		"fork.originSingleLabel": "Ebből a válaszból elágaztatva",
-		"fork.regenerateWarning": `A válasz újragenerálása lecseréli azt a forráselőzményt, amelyből már készült elágazás. A meglévő elágazások változatlanok maradnak. Folytatod?`,
+		"fork.regenerateTitle": "Újragenerálod ezt a választ?",
+		"fork.regenerateBody":
+			"Az innen elágaztatott beszélgetések megtartják a saját másolatukat; ez a beszélgetés új választ kap.",
 		"fork.sourceUnavailable": "A forrásbeszélgetés nem érhető el",
 		"import.boundaryMarkerLabel": "Importált beszélgetés határa",
 		"import.boundaryTitle": "Importálva a ChatGPT-ből",

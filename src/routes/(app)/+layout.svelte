@@ -6,6 +6,7 @@ import { browser } from "$app/environment";
 import { goto, replaceState } from "$app/navigation";
 import Header from "$lib/components/layout/Header.svelte";
 import Sidebar from "$lib/components/layout/Sidebar.svelte";
+import ConfirmHost from "$lib/components/ui/ConfirmHost.svelte";
 import Toast from "$lib/components/ui/Toast.svelte";
 import CampaignModal from "$lib/components/campaigns/CampaignModal.svelte";
 import FeatureNoteStrip from "$lib/components/campaigns/FeatureNoteStrip.svelte";
@@ -989,6 +990,7 @@ onDestroy(() => {
 </div>
 
 <!-- B3: single shared toast mount point for the whole app shell. -->
+<ConfirmHost />
 <Toast />
 
 {#if activeCampaign}

@@ -10,6 +10,8 @@ export interface ToastEntry {
 	actionLabel?: string;
 	/** Dismisses the toast, then runs the action (Toast.svelte's own click handler) — a caller never has to call `dismissToast` itself. */
 	onAction?: () => void;
+	/** Called when the toast closes or is displaced, excluding its own action. */
+	onDismiss?: () => void;
 }
 
 const DEFAULT_TOAST_DURATION_MS = 4000;
@@ -42,12 +44,14 @@ export function showToast({
 	duration = DEFAULT_TOAST_DURATION_MS,
 	actionLabel,
 	onAction,
+	onDismiss,
 }: {
 	type: ToastType;
 	message: string;
 	duration?: number;
 	actionLabel?: string;
 	onAction?: () => void;
+	onDismiss?: () => void;
 }): string {
 	const id = `toast-${++idCounter}`;
 	if (duration > 0) {
@@ -57,21 +61,36 @@ export function showToast({
 		);
 	}
 
+	let evicted: ToastEntry | undefined;
 	toasts.update((entries) => {
-		const next = [...entries, { id, type, message, actionLabel, onAction }];
-		const excess = next.length - MAX_TOASTS;
-		if (excess <= 0) return next;
-		for (const entry of next.slice(0, excess)) clearTimer(entry.id);
-		return next.slice(excess);
+		const next = [
+			...entries,
+			{ id, type, message, actionLabel, onAction, onDismiss },
+		];
+		if (next.length > MAX_TOASTS) evicted = next.shift();
+		if (evicted) clearTimer(evicted.id);
+		return next;
 	});
+	evicted?.onDismiss?.();
 
 	return id;
 }
 
 /** Manually dismiss a single toast (the Toast component's close button). */
-export function dismissToast(id: string): void {
+export function dismissToast(
+	id: string,
+	reason: "dismiss" | "action" = "dismiss",
+): void {
+	let dismissed: ToastEntry | undefined;
 	clearTimer(id);
-	toasts.update((entries) => entries.filter((entry) => entry.id !== id));
+	toasts.update((entries) =>
+		entries.filter((entry) => {
+			if (entry.id !== id) return true;
+			dismissed = entry;
+			return false;
+		}),
+	);
+	if (reason === "dismiss") dismissed?.onDismiss?.();
 }
 
 /** Clear every active toast and cancel any pending auto-dismiss timers. */

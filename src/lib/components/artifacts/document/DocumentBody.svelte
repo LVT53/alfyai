@@ -133,6 +133,7 @@ import type {
 	ChangePillEntry,
 	Editor,
 } from "./document-editor";
+import Menu from "$lib/components/ui/Menu.svelte";
 import DocumentToolbar from "./DocumentToolbar.svelte";
 import DownloadSheet from "./DownloadSheet.svelte";
 import { alfyChangeShortcutFor, historyShortcutFor } from "./keyboard-shortcuts";
@@ -2070,7 +2071,18 @@ $effect(() => {
 	if (!isPhone && !isNarrowPanel) commentsOverlayOpen = false;
 });
 
-function handleToolbarAction(id: DocumentToolbarActionId): void {
+let linkTrigger = $state<HTMLButtonElement>();
+let linkAddress = $state("");
+let linkPresent = $state(false);
+let invalidLink = $state(false);
+let staleLinkSelection = $state(false);
+let linkSelection: { from: number; to: number; doc: Editor["state"]["doc"] } | null = null;
+let linkEditor: Editor | null = null;
+
+function handleToolbarAction(
+	id: DocumentToolbarActionId,
+	trigger?: HTMLButtonElement,
+): void {
 	// T12/T6: the two toolbar actions that never touch the live editor
 	// directly — they open a sheet instead. Wave 2.5 Step 5 moves both
 	// actions out of the toolbar and into the panel header (above); these two
@@ -2116,7 +2128,7 @@ function handleToolbarAction(id: DocumentToolbarActionId): void {
 			chain.insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
 			break;
 		case "link":
-			handleLinkAction();
+			if (trigger) openLinkEditor(trigger);
 			break;
 		case "undo":
 			chain.undo().run();
@@ -2128,18 +2140,41 @@ function handleToolbarAction(id: DocumentToolbarActionId): void {
 	updateActiveActionIds();
 }
 
-function handleLinkAction(): void {
+function openLinkEditor(trigger: HTMLButtonElement): void {
 	if (!editor) return;
-	if (editor.isActive("link")) {
-		editor.chain().focus().unsetLink().run();
+	linkEditor = editor;
+	const { from, to } = editor.state.selection;
+	linkSelection = { from, to, doc: editor.state.doc };
+	linkPresent = editor.isActive("link");
+	linkAddress = linkPresent ? (editor.getAttributes("link").href ?? "") : "";
+	invalidLink = false;
+	staleLinkSelection = false;
+	linkTrigger = trigger;
+}
+
+function closeLinkEditor(): void {
+	linkTrigger = undefined;
+	linkEditor = null;
+	linkSelection = null;
+}
+
+function saveLink(remove = false): void {
+	const href = linkAddress.trim();
+	if (!editor || editor !== linkEditor || !linkSelection || (!remove && !href)) return;
+	if (editor.state.doc !== linkSelection.doc) {
+		staleLinkSelection = true;
 		return;
 	}
-	const url =
-		typeof window !== "undefined"
-			? window.prompt($t("artifacts.document.toolbar.link"))
-			: null;
-	if (!url || !url.trim()) return;
-	editor.chain().focus().toggleLink({ href: url.trim() }).run();
+	const { from, to } = linkSelection;
+	const chain = editor.chain().focus().setTextSelection({ from, to });
+	if (linkPresent) chain.extendMarkRange("link");
+	const saved = remove ? chain.unsetLink().run() : chain.setLink({ href }).run();
+	if (!saved) {
+		invalidLink = true;
+		return;
+	}
+	closeLinkEditor();
+	updateActiveActionIds();
 }
 
 /**
@@ -2671,6 +2706,7 @@ function saveNoticeText(notice: SaveNotice): string {
 				disabled={!editorReady}
 				saveState={editorReady ? toolbarSaveState : undefined}
 				onAction={handleToolbarAction}
+				linkOpen={Boolean(linkTrigger)}
 			/>
 		</div>
 		<div class="md:hidden">
@@ -2678,8 +2714,40 @@ function saveNoticeText(notice: SaveNotice): string {
 				{activeActionIds}
 				disabled={!editorReady}
 				onAction={handleToolbarAction}
+				linkOpen={Boolean(linkTrigger)}
 			/>
 		</div>
+		<Menu open={Boolean(linkTrigger)} trigger={linkTrigger}
+			variant="popover" phonePresentation="anchored" class="popover--md"
+			label={$t('artifacts.document.toolbar.link')}
+			onClose={closeLinkEditor}>
+			<form onsubmit={(event) => {
+				event.preventDefault();
+				saveLink();
+			}}>
+				<label class="field">
+					<span class="field-label">{$t('artifacts.document.toolbar.linkAddress')}</span>
+					<input class="input" type="text" inputmode="url" autocomplete="off"
+						bind:value={linkAddress} oninput={() => (invalidLink = false)}
+						aria-invalid={invalidLink} placeholder="https://" />
+				</label>
+				{#if staleLinkSelection || invalidLink}
+					<p class="inline-error" role="alert">
+						{$t(staleLinkSelection ? 'artifacts.document.toolbar.linkSelectionChanged' : 'artifacts.document.toolbar.linkInvalid')}
+					</p>
+				{/if}
+				<div class="flex flex-wrap justify-end gap-2">
+					{#if linkPresent}
+						<button type="button" class="btn-ghost" onclick={() => saveLink(true)}>
+							{$t('artifacts.document.toolbar.removeLink')}
+						</button>
+					{/if}
+					<button type="submit" class="btn-primary" disabled={!linkAddress.trim()}>
+						{$t(linkPresent ? 'common.save' : 'artifacts.document.toolbar.addLink')}
+					</button>
+				</div>
+			</form>
+		</Menu>
 		<!-- T8 live / F6: the quiet "Alfy is at work" strip, from Alfy's first look at
 		     this Document in a turn until its change has landed. It sits above the
 		     content row so it neither depends on — nor fights with — the editor's own

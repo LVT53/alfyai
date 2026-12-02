@@ -1,6 +1,28 @@
+<script module lang="ts">
+import { writable } from "svelte/store";
+
+// Shared across mounts so returning to Settings during the Undo window
+// cannot show the row again before its pending delete has settled.
+const hiddenSkillIds = writable(new Set<string>());
+const removedSkill = writable<string | null>(null);
+
+function setSkillHidden(id: string, hidden: boolean): void {
+	hiddenSkillIds.update((ids) => {
+		const next = new Set(ids);
+		if (hidden) next.add(id);
+		else next.delete(id);
+		return next;
+	});
+}
+</script>
+
 <script lang="ts">
 import { ChevronDown } from "@lucide/svelte";
+import { confirmAction } from "$lib/client/confirm-dialog";
+import { runUndoable } from "$lib/client/undoable";
+import { showToast } from "$lib/stores/toast";
 import { onMount } from "svelte";
+import { get } from "svelte/store";
 import { t } from "$lib/i18n";
 import {
 	createUserSkill,
@@ -64,7 +86,8 @@ let draft = $state<Draft>(emptyDraft());
 let editingId = $state<string | null>(null);
 let loading = $state(false);
 let saving = $state(false);
-let deletingId = $state<string | null>(null);
+let visibleSkills = $derived(skills.filter((skill) => !$hiddenSkillIds.has(skill.id)));
+let visibleVariants = $derived(variants.filter((variant) => !$hiddenSkillIds.has(variant.id)));
 let message = $state("");
 let error = $state("");
 let validationError = $state("");
@@ -142,8 +165,11 @@ function validateDraft(): boolean {
 	return true;
 }
 
+let loadVersion = 0;
+
 async function loadSkills() {
 	if (!skillsEnabled) return;
+	const version = ++loadVersion;
 	loading = true;
 	error = "";
 	try {
@@ -152,14 +178,16 @@ async function loadSkills() {
 			fetchUserSkillVariants(),
 			fetchSystemSkillSummaries(),
 		]);
+		if (loadVersion !== version) return;
 		skills = loadedSkills;
 		variants = loadedVariants;
 		packs = loadedPacks;
 	} catch (loadError) {
+		if (loadVersion !== version) return;
 		error =
 			loadError instanceof Error ? loadError.message : $t("skills.errors.load");
 	} finally {
-		loading = false;
+		if (loadVersion === version) loading = false;
 	}
 }
 
@@ -288,55 +316,62 @@ async function toggleVariant(variant: UserSkillVariant) {
 	}
 }
 
-async function removeSkill(skill: UserSkill) {
-	if (!confirm($t("skills.deleteConfirm", { name: skill.displayName }))) return;
-	deletingId = skill.id;
-	error = "";
-	try {
-		await deleteUserSkill(skill.id);
-		skills = skills.filter((item) => item.id !== skill.id);
-		if (editingId === skill.id) resetForm();
-		message = $t("skills.deleted");
-	} catch (deleteError) {
-		error =
-			deleteError instanceof Error
-				? deleteError.message
-				: $t("skills.errors.delete");
-	} finally {
-		deletingId = null;
-	}
-}
+async function removeSkill(item: UserSkill | UserSkillVariant, variant = false) {
+	const confirmed = await confirmAction({
+		title: $t(variant ? "skills.variant.deleteConfirm" : "skills.deleteConfirm", {
+			name: item.displayName,
+		}),
+		message: $t("skills.deleteUndoHint"),
+		confirmText: $t("common.delete"),
+		danger: true,
+	});
+	if (!confirmed) return;
 
-async function removeVariant(variant: UserSkillVariant) {
-	if (
-		!confirm($t("skills.variant.deleteConfirm", { name: variant.displayName }))
-	)
-		return;
-	deletingId = variant.id;
+	setSkillHidden(item.id, true);
+	if (editingId === item.id) resetForm();
+	message = "";
 	error = "";
-	try {
-		await deleteUserSkillVariant(variant.id);
-		variants = variants.filter((item) => item.id !== variant.id);
-		if (editingId === variant.id) resetForm();
-		message = $t("skills.deleted");
-	} catch (deleteError) {
-		error =
-			deleteError instanceof Error
-				? deleteError.message
-				: $t("skills.errors.delete");
-	} finally {
-		deletingId = null;
-	}
+	const remove = variant ? deleteUserSkillVariant : deleteUserSkill;
+	runUndoable({
+		message: $t(variant ? "skills.variant.deleted" : "skills.deleted"),
+		commit: async () => {
+			// The deadline can land just before pagehide. Keep both paths alive
+			// without starting a second DELETE in the unload handler.
+			await remove(item.id, undefined, true);
+			removedSkill.set(item.id);
+			setSkillHidden(item.id, false);
+		},
+		onUndo: () => setSkillHidden(item.id, false),
+		onError: () => {
+			setSkillHidden(item.id, false);
+			showToast({
+				type: "error",
+				message: $t("skills.errors.delete"),
+				actionLabel: $t("common.tryAgain"),
+				onAction: () => void removeSkill(item, variant),
+			});
+		},
+	});
 }
 
 onMount(() => {
+	let observedRemoval = get(removedSkill);
+	const unsubscribe = removedSkill.subscribe((id) => {
+		if (!id || id === observedRemoval) return;
+		observedRemoval = id;
+		skills = skills.filter((skill) => skill.id !== id);
+		variants = variants.filter((variant) => variant.id !== id);
+		// If a load read the old list, discard that response and read anew.
+		if (loading) void loadSkills();
+	});
 	void loadSkills().then(() => {
 		// &skill=<id>: a chat draft's Open in Skills opens the skill it was
 		// saved as, if it is one of this person's.
 		const skillId = new URLSearchParams(window.location.search).get("skill");
 		const named = skillId ? skills.find((skill) => skill.id === skillId) : null;
-		if (named) editSkill(named);
+		if (named && !get(hiddenSkillIds).has(named.id)) editSkill(named);
 	});
+	return unsubscribe;
 });
 </script>
 
@@ -516,10 +551,10 @@ onMount(() => {
 			<div class="skills-list" aria-live="polite">
 				{#if loading}
 					<p class="text-sm text-text-secondary">{$t("skills.loading")}</p>
-				{:else if skills.length === 0 && variants.length === 0}
+				{:else if visibleSkills.length === 0 && visibleVariants.length === 0}
 					<p class="text-sm text-text-secondary">{$t("skills.empty")}</p>
 				{:else}
-					{#each skills as skill (skill.id)}
+					{#each visibleSkills as skill (skill.id)}
 						<article class="skill-row">
 							<div class="min-w-0">
 								<div class="flex flex-wrap items-center gap-2">
@@ -555,16 +590,15 @@ onMount(() => {
 									class="btn-ghost"
 									style="color: var(--danger);"
 									type="button"
-									disabled={deletingId === skill.id}
 									aria-label={$t("skills.deleteA11y", { name: skill.displayName })}
 									onclick={() => void removeSkill(skill)}
 								>
-									{deletingId === skill.id ? $t("skills.deleting") : $t("skills.delete")}
+									{$t("skills.delete")}
 								</button>
 							</div>
 						</article>
 					{/each}
-					{#each variants as variant (variant.id)}
+					{#each visibleVariants as variant (variant.id)}
 						<article class="skill-row">
 							<div class="min-w-0">
 								<div class="flex flex-wrap items-center gap-2">
@@ -607,11 +641,10 @@ onMount(() => {
 									class="btn-ghost"
 									style="color: var(--danger);"
 									type="button"
-									disabled={deletingId === variant.id}
 									aria-label={$t("skills.deleteA11y", { name: variant.displayName })}
-									onclick={() => void removeVariant(variant)}
+									onclick={() => void removeSkill(variant, true)}
 								>
-									{deletingId === variant.id ? $t("skills.deleting") : $t("skills.delete")}
+									{$t("skills.delete")}
 								</button>
 							</div>
 						</article>

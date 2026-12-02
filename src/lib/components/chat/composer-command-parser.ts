@@ -66,6 +66,49 @@ export function findActiveComposerCommandToken(
 	};
 }
 
+/**
+ * An exact terminal /clear can offer the Clear command beside an existing
+ * draft. Other mid-sentence tokens keep their usual meaning as text.
+ */
+export function findTerminalClearToken(
+	text: string,
+	cursor: number,
+): ComposerCommandToken | null {
+	const token = "/clear";
+	const start = text.length - token.length;
+	if (
+		cursor !== text.length ||
+		start < 1 ||
+		!text.endsWith(token) ||
+		!isTokenBoundary(text[start - 1]) ||
+		isAtComposerStart(text, start)
+	) {
+		return null;
+	}
+
+	const preceding = text.slice(0, start);
+	const line = preceding.slice(preceding.lastIndexOf("\n") + 1);
+	if (/^(?: {4}|\t)/.test(line)) return null;
+
+	// An open code fence or code span means the command is literal text.
+	let openMarker = "";
+	for (const match of preceding.matchAll(/(?<!\\)`+|^ {0,3}~{3,}/gm)) {
+		const marker = match[0].trim();
+		if (!openMarker) openMarker = marker;
+		else if (
+			marker === openMarker ||
+			(openMarker.length >= 3 &&
+				marker[0] === openMarker[0] &&
+				marker.length > openMarker.length)
+		) {
+			openMarker = "";
+		}
+	}
+	return openMarker
+		? null
+		: { prefix: "/", query: "clear", start, end: cursor, token };
+}
+
 export function replaceActiveComposerCommandToken(
 	text: string,
 	cursor: number,

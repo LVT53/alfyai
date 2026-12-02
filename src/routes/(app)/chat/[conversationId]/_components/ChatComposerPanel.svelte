@@ -43,6 +43,7 @@ let {
 	draftPictureOrder = [],
 	imageMarks = null,
 	onClearMarks = undefined,
+	onRestoreVisualDraft = undefined,
 	focusRequest = 0,
 	typingRequest = 0,
 	onOpenAttachment = undefined,
@@ -117,6 +118,10 @@ let {
 	/** The marks drawn on one picture in the panel (plan 2b T6): one chip, cleared by its x. */
 	imageMarks?: ComposerMarks | null;
 	onClearMarks?: (() => void) | undefined;
+	onRestoreVisualDraft?: (
+		pictures: readonly ComposerPictureRef[],
+		marks: ComposerMarks | null,
+	) => void;
 	/** Rises when a picture was just attached: the composer takes focus. */
 	focusRequest?: number;
 	typingRequest?: number;
@@ -177,6 +182,7 @@ let {
 					result:
 						| { success: true; attachment: PendingAttachment }
 						| { success: false; fileName: string; error: string },
+					index?: number,
 				) => void;
 		  }) => void)
 		| undefined;
@@ -303,6 +309,7 @@ const reading = $derived(
 				{draftPictureOrder}
 				{imageMarks}
 				{onClearMarks}
+				{onRestoreVisualDraft}
 				{focusRequest}
 				{typingRequest}
 				{onOpenAttachment}

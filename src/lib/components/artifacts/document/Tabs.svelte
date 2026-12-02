@@ -26,7 +26,7 @@
  *
  * No `@tiptap/*` import — stays outside the lazy editor boundary (T7.8).
  */
-import { Ellipsis, Plus } from "@lucide/svelte";
+import { Check, Ellipsis, Plus, X } from "@lucide/svelte";
 import { onMount, tick } from "svelte";
 import ConfirmDialog from "$lib/components/ui/ConfirmDialog.svelte";
 import { t } from "$lib/i18n";
@@ -50,6 +50,9 @@ let {
 } = $props();
 
 let activeTab = $derived(tabs.find((tab) => tab.id === activeTabId) ?? null);
+let editingTabId = $state<string | null>(null);
+let tabTitle = $state("");
+let renameInput = $state<HTMLInputElement>();
 let deleteTarget = $state<DocumentTab | null>(null);
 let menuOpenForTabId = $state<string | null>(null);
 // The strip is the scroller (`overflow-x: auto`) and the positioning parent of
@@ -85,22 +88,33 @@ function addTab(): void {
 		startBlockId: "",
 	};
 	onChange([...tabs, newTab]);
+	editingTabId = null;
 	onActivate(newTab.id);
 }
 
-function renameTab(tab: DocumentTab): void {
+async function renameTab(tab: DocumentTab): Promise<void> {
 	menuOpenForTabId = null;
-	if (typeof window === "undefined") return;
-	const next = window.prompt(
-		$t("artifacts.document.tab.renamePrompt"),
-		tab.title,
-	);
-	if (next === null) return;
-	const trimmed = next.trim();
-	if (trimmed.length === 0 || trimmed === tab.title) return;
-	onChange(
-		tabs.map((t2) => (t2.id === tab.id ? { ...t2, title: trimmed } : t2)),
-	);
+	editingTabId = tab.id;
+	tabTitle = tab.title;
+	await tick();
+	renameInput?.select();
+	renameInput?.focus();
+	renameInput?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+}
+
+async function finishRename(save: boolean): Promise<void> {
+	const tab = tabs.find((item) => item.id === editingTabId);
+	const title = tabTitle.trim();
+	editingTabId = null;
+	if (!tab) return;
+	if (save && title && title !== tab.title) {
+		onChange(
+			tabs.map((item) => (item.id === tab.id ? { ...item, title } : item)),
+		);
+	}
+	await tick();
+	tabButtons.get(tab.id)?.focus();
+	void positionInk();
 }
 
 function requestDelete(tab: DocumentTab): void {
@@ -188,7 +202,8 @@ function handleMenuKeydown(event: KeyboardEvent): void {
 
 /** Automatic activation, wrapping (WAI-ARIA tabs pattern) — mirrors the approved mockup's own `#tabs` keydown handler exactly. */
 function handleTablistKeydown(event: KeyboardEvent): void {
-	if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+	if (editingTabId || (event.key !== "ArrowRight" && event.key !== "ArrowLeft"))
+		return;
 	if (tabs.length === 0) return;
 	event.preventDefault();
 	const currentIndex = tabs.findIndex((tab) => tab.id === activeTabId);
@@ -287,43 +302,75 @@ $effect(() => {
 				{@const isActive = tab.id === activeTabId}
 				{@const badgeCount = badgeCounts[tab.id] ?? 0}
 				<div class="document-tab-item" class:document-tab-active={isActive}>
-					<button
-						type="button"
-						role="tab"
-						id={`document-tab-${tab.id}`}
-						aria-selected={isActive}
-						aria-controls={`document-tabpanel-${tab.id}`}
-						tabindex={isActive ? 0 : -1}
-						class="document-tab-button"
-						use:registerTabButton={tab.id}
-						onclick={() => onActivate(tab.id)}
-						ondblclick={() => renameTab(tab)}
-					>
-						<span>{tab.title}</span>
-						{#if badgeCount > 0}
-							<span class="document-tab-badge" aria-hidden="true">{badgeCount}</span>
-							<span class="sr-only">
-								{$t('artifacts.document.tab.openCommentsA11y', { count: badgeCount })}
-							</span>
-						{/if}
-					</button>
+					{#if editingTabId === tab.id}
+						<form class="inline-edit w-[min(16rem,70vw)]"
+							onsubmit={(event) => {
+								event.preventDefault();
+								void finishRename(true);
+							}}
+							onkeydown={(event) => {
+								if (event.key !== "Escape") return;
+								event.preventDefault();
+								event.stopPropagation();
+								void finishRename(false);
+							}}
+						>
+							<span class="sr-only" id={`document-tab-${tab.id}`}>{tab.title}</span>
+							<input class="input input-sm" bind:this={renameInput}
+								bind:value={tabTitle} aria-label={$t('artifacts.document.tab.renamePrompt')} />
+							<button type="submit" class="btn-icon-bare btn-sm is-on"
+								aria-label={$t('common.save')} disabled={!tabTitle.trim()}>
+								<Check size={16} aria-hidden="true" />
+							</button>
+							<button type="button" class="btn-icon-bare btn-sm"
+								aria-label={$t('common.cancel')} onclick={() => void finishRename(false)}>
+								<X size={16} aria-hidden="true" />
+							</button>
+						</form>
+					{:else}
+						<button
+							type="button"
+							role="tab"
+							id={`document-tab-${tab.id}`}
+							aria-selected={isActive}
+							aria-controls={`document-tabpanel-${tab.id}`}
+							tabindex={isActive ? 0 : -1}
+							class="document-tab-button"
+							use:registerTabButton={tab.id}
+							onclick={() => {
+								editingTabId = null;
+								onActivate(tab.id);
+							}}
+							ondblclick={() => void renameTab(tab)}
+						>
+							<span>{tab.title}</span>
+							{#if badgeCount > 0}
+								<span class="document-tab-badge" aria-hidden="true">{badgeCount}</span>
+								<span class="sr-only">
+									{$t('artifacts.document.tab.openCommentsA11y', { count: badgeCount })}
+								</span>
+							{/if}
+						</button>
+					{/if}
 				</div>
 			{/each}
 		</div>
 		<!-- The options of the ACTIVE tab (redesign §5.2): one button that follows
 		     the selection, placed right after that tab's label by `positionInk`. -->
-		<button
-			type="button"
-			class="document-tab-icon-button"
-			bind:this={optionsButtonEl}
-			aria-label={$t('artifacts.document.tab.menu')}
-			title={$t('artifacts.document.tab.menu')}
-			aria-haspopup="menu"
-			aria-expanded={menuOpenForTabId === activeTabId}
-			onclick={(event) => toggleMenu(activeTabId, event)}
-		>
-			<Ellipsis size={13} strokeWidth={2} aria-hidden="true" />
-		</button>
+		{#if !editingTabId}
+			<button
+				type="button"
+				class="document-tab-icon-button"
+				bind:this={optionsButtonEl}
+				aria-label={$t('artifacts.document.tab.menu')}
+				title={$t('artifacts.document.tab.menu')}
+				aria-haspopup="menu"
+				aria-expanded={menuOpenForTabId === activeTabId}
+				onclick={(event) => toggleMenu(activeTabId, event)}
+			>
+				<Ellipsis size={13} strokeWidth={2} aria-hidden="true" />
+			</button>
+		{/if}
 		{#if menuOpenForTabId === activeTabId && activeTab}
 			<div
 				class="document-tab-menu"
@@ -338,7 +385,7 @@ $effect(() => {
 					type="button"
 					role="menuitem"
 					class="document-tab-menu-item"
-					onclick={() => renameTab(activeTab)}
+					onclick={() => void renameTab(activeTab)}
 				>
 					{$t('artifacts.document.tab.rename')}
 				</button>
