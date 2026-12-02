@@ -20,8 +20,8 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | X2. System notices | done | d8d37fe42 + ebeed5c0f; merged at 4c3f1595e | Post-merge passed in 4m05s: 12,169 unit tests passed (1 skipped), 126 browser tests passed, check 0/0, clean build and Fallow. Logs: /private/tmp/alfyai-ui-refresh-integration-x2/run-xDbDAm | — |
 | S1. Sidebar | done | 581a78ad5; merged at ce9e6d5de | Post-merge run-b0D3QV passed: 205 browser, 10,956 unit passed and one skipped, clean check/build, Fallow baseline | — |
 | S2. Phone header and drawer | verifying | f659e294e; integrated 4a3a4dc64 | 257 focused units, check 0/0. Drawer keyboard and fresh-incognito draft preservation tested. Group gate pending. | — |
-| S3. Project page | todo | — | Pending | — |
-| S4. Settings: one page | verifying | 3e172d338; integrated at 5478342b5 | Branch fixes passed 21 focused browser cases, both Analytics captures, 139 overlap unit tests and static checks. Post-merge run-W80iDF: all static gates passed, 11,259 unit passed/one skipped, 225 browser passed/three skipped/three failed. Both Analytics captures passed. Corrected at c2bc8da53, integrated at a3f5cbefe; three focused cases passed. Corrected post-merge run-b1QIgU: 228 browser passed/three skipped, no flaky; one unrelated deploy test exhausted its timeout across three shell fixtures. Targeted correction open; included in group gate. | — |
+| S3. Project page | building | — | Lane A, project mode only. Navigation visual group at desktop and phone, English/light. | — |
+| S4. Settings: one page | verifying | 3e172d338; integrated at 5478342b5 | Branch fixes passed 21 focused browser cases, both Analytics captures, 139 overlap unit tests and static checks. Post-merge run-W80iDF: all static gates passed, 11,259 unit passed/one skipped, 225 browser passed/three skipped/three failed. Both Analytics captures passed. Corrected at c2bc8da53, integrated at a3f5cbefe; three focused cases passed. Corrected post-merge run-b1QIgU: 228 browser passed/three skipped, no flaky; one unrelated deploy test exhausted its timeout across three shell fixtures. Separated those three fixture cases at 9ab8d9518, 116/116 focused passed; included in group gate. | — |
 | S5. Settings: Account | todo | — | Pending | — |
 | S6. Skills manager (Settings › Assistant › Skills) | todo | — | Pending | — |
 | S7. Your activity (and the shared data pieces) | todo | — | Pending | — |
@@ -30,7 +30,7 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | S10. Admin Analytics | todo | — | Pending | — |
 | S11. Knowledge Base: the Documents toolbar | verifying | 3551c456c, 754957f3a, c1bff4d26 | Corrected project facets, bounded Show more, Back and legacy page links. Verified against 425 items, including one-request restore bound on deep links. Full branch gate run-7Lzn8f passed 31,019 unit and 259 browser; ten skipped in each. Reconciliation cc333f909 passed all five affected captures/allowance cases. Integrated 5c29bc29a; group gate pending. | — |
 | S12. Knowledge Base: rows, selection, Table view | todo | — | Pending | — |
-| S13. Model chip and model guide | building | — | Lane D opened after A/B/C, from a3f5cbefe on 4700. All kit prerequisites verified. | — |
+| S13. Model chip and model guide | verifying | a2af1b2f5; integrated 0b00f84fc | 601 focused tests and check 0/0. Combined gate, base d34eca324 on port 4500. | — |
 | S14. Room used: the Meter card | todo | — | Pending | — |
 | S15. Composer: field, chip row, Send and Stop | todo | — | Pending | — |
 | S16. Composer menus, trays and follow-ups | todo | — | Pending | — |
@@ -146,3 +146,5 @@ S11 cleanup at 3551c456c removed DrawnChip.svelte, the eyebrow and summary, fixe
 S4 cleanup removed the Settings PageSwitcher use, tab state and highlight effect, phone jump controls, two-column profile styles, local Skills overlay, page-global card/row/label styles and consumer overrides, eight bilingual keys, and assertions specific to retired controls. The protected admin and Skills routes serve their current interfaces until S8 and S6. Historical campaign links and OAuth returns remain covered. S4 branch visual comparison passed 16 combinations and five edge layouts.
 
 S2 removed the mobile user trigger and wordmark, header menu and its scoped styles, duplicated account actions, orphan popup-menu.ts and its unit test, and seven header keys in each language. Retired-name search clean; branch Fallow unchanged. The phone mask in an existing chat opens a fresh incognito chat and preserves the previous draft and privacy.
+
+S13 removed the separate help trigger, duplicate picker/fetch and fallback, flyout and phone confirmation/footer, manual scrim, portal and keyboard handling, old badges/tooltips/labels, submenu-only props and styles, obsolete bilingual picker keys including speedExact/costExact, and tests for those controls. Group validation: 5,644 keys per language, zero errors and 84 baseline warnings. Grouped gate at /private/tmp/alfyai-ui-first-batch covers 59 spec files.
