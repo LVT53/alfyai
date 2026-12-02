@@ -4828,7 +4828,11 @@ async function emitDraftChange(
 					</button>
 				</div>
 			{/if}
-			<div class="composer-line" class:wraps-on-phone={textareaWrapsOnPhone}>
+			<div
+				class="composer-line"
+				class:wraps-on-phone={textareaWrapsOnPhone}
+				style:display={dropState === "ready" ? "none" : undefined}
+			>
 				<!-- The field wrapper exactly matches the textarea's border box, so the
 				     clipping viewport can be pinned to it and never move. Only the
 				     mirrored content INSIDE the viewport follows the scroll; moving the

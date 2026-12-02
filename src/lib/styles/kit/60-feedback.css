@@ -490,3 +490,7 @@ button.chip {
 .notice--inline > .notice-close {
 	margin: 0;
 }
+
+.notice--inline :is(.notice-close, .notice-actions > .btn-secondary) {
+	min-height: max(var(--control-h-sm), var(--hit));
+}

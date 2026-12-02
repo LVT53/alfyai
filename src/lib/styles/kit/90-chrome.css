@@ -416,10 +416,6 @@
 	position: absolute;
 }
 
-.composer-input-surface.is-drop .composer-line {
-	display: none;
-}
-
 .composer-drop {
 	display: flex;
 	flex-direction: column;
