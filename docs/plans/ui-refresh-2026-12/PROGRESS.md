@@ -13,18 +13,18 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | K7. Lists, tables, tiles, toolbars, tab strip, inline edit; empty, loading, error states | done | f9ce312b5; merged at c289ba360 | Post-merge passed in 2m14s: 5,608 unit tests passed, 1 skipped; 37 browser tests passed; typecheck 0/0, clean build and Fallow. Logs: /private/tmp/alfyai-ui-refresh-integration-k7/run-uaRZLR | — |
 | K8. Section index | done | 004922809; merged at fb42fbc4f | Post-merge passed in 7m41s: 31,019 unit tests passed, 10 skipped; 207 browser tests passed; typecheck 0/0, clean build and Fallow. Logs: /private/tmp/alfyai-ui-refresh-integration-k8/run-JLs5s2 | — |
 | X1. No browser pop-ups | done | b9674d659; merged at 110113fda | Post-merge passed in 5m28s: 12,231 unit tests passed (1 skipped), 254 browser tests passed, check 0/0, clean build and Fallow. Logs: /private/tmp/alfyai-ui-refresh-integration-x1/run-p2bTZV | — |
-| X2. System notices | verifying | d8d37fe42 + ebeed5c0f; merged at 4c3f1595e | Worker gate passed 12,169 unit tests (1 skipped), 126 browser tests; integration gate at /private/tmp/alfyai-ui-refresh-integration-x2 | — |
-| S1. Sidebar | todo | — | Pending | — |
+| X2. System notices | done | d8d37fe42 + ebeed5c0f; merged at 4c3f1595e | Post-merge passed in 4m05s: 12,169 unit tests passed (1 skipped), 126 browser tests passed, check 0/0, clean build and Fallow. Logs: /private/tmp/alfyai-ui-refresh-integration-x2/run-xDbDAm | — |
+| S1. Sidebar | building | — | Pending | — |
 | S2. Phone header and drawer | todo | — | Pending | — |
 | S3. Project page | todo | — | Pending | — |
-| S4. Settings: one page | todo | — | Pending | — |
+| S4. Settings: one page | building | — | Pending | — |
 | S5. Settings: Account | todo | — | Pending | — |
 | S6. Skills manager (Settings › Assistant › Skills) | todo | — | Pending | — |
 | S7. Your activity (and the shared data pieces) | todo | — | Pending | — |
 | S8. Administration: its own page | todo | — | Pending | — |
 | S9. Administration: Users and Campaigns | todo | — | Pending | — |
 | S10. Admin Analytics | todo | — | Pending | — |
-| S11. Knowledge Base: the Documents toolbar | todo | — | Pending | — |
+| S11. Knowledge Base: the Documents toolbar | building | — | Pending | — |
 | S12. Knowledge Base: rows, selection, Table view | todo | — | Pending | — |
 | S13. Model chip and model guide | todo | — | Pending | — |
 | S14. Room used: the Meter card | todo | — | Pending | — |
@@ -128,3 +128,5 @@ Entries below are chronological. The table above is authoritative for each slice
 - X2 worker: `~/.codex/worktrees/ui-refresh-x2/alfyai`, `codex/ui-refresh-x2`, base 4d86bf517, gate 4400. One NoticeLayer reserves space only for the signed-out band. The approved 200-character note wraps to four lines at 390px in both languages; the no-JavaScript maintenance page matches the mockup bytes. Independent QA caught the feature note covering Send at 320px with Update visible on Home. Fix and final gates pending. Evidence: `/private/tmp/alfyai-x2-visual/app-5469.jsonl`.
 
 - X2 cleanup: removed old per-notice wrappers/scoped styles, feature-note slot/close selectors, duplicate expiry-toast effect/counter, and bilingual sessionExpired.alert. Retained alertCount only for the band’s pulse. Retired identifiers have no live hits across src/tests/deploy. Maintenance replaces the old page, byte-identical to approved no-JS mock. Validator output matches base, zero errors and 84 warnings. Source gate `/tmp/alfyai-x2-gate/run-D2aded`; 20 visual cases and final narrow-drawer recheck `/private/tmp/alfyai-x2-visual/app-5477.jsonl`. When scroll room is short, the stack scrolls above Send. Existing localized descriptions retained.
+
+- Current lanes: A / S1 sidebar (`codex/ui-refresh-s1`, 4400), B / S4 Settings (`codex/ui-refresh-s4`, 4600), C / S11 Documents toolbar (`codex/ui-refresh-s11`, 4800). Separate worktrees at `~/.codex/worktrees/ui-refresh-<slice>/alfyai`. All based on the integrated X2. Integration gates serially use 4500.
