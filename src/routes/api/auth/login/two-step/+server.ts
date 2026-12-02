@@ -1,4 +1,8 @@
 import { json, type RequestHandler } from "@sveltejs/kit";
+import {
+	nativeSignInFailure,
+	nativeSignInRedirect,
+} from "$lib/server/api/native-sign-in";
 import { createSession, setSessionCookie } from "$lib/server/services/auth";
 import {
 	guardCredentialCheck,
@@ -14,6 +18,7 @@ import {
 	findSignInChallengeAccount,
 	SIGN_IN_ATTEMPT_COOKIE,
 } from "$lib/server/services/two-step";
+import { signInDestination } from "$lib/shared/sign-in-navigation";
 
 /**
  * The second step of a two-step sign-in: a code from the authenticator app, or
@@ -21,7 +26,6 @@ import {
  * password opened. This is the only place an account with a confirmed factor
  * gets a session.
  *
- * JSON only (R15): the code step needs JavaScript, like the rest of the app.
  * Every wrong code is counted by the same login limiter as the password step,
  * under the same keys (the account's email and the client address), and an
  * over-budget request is answered 429 without a comparison (R11).
@@ -92,25 +96,38 @@ function unavailableResponse(): Response {
 	);
 }
 
-export const POST: RequestHandler = async ({
-	request,
-	cookies,
-	getClientAddress,
-}) => {
+async function verify(
+	{ request, cookies, getClientAddress }: Parameters<RequestHandler>[0],
+	form?: FormData,
+) {
 	try {
 		let body: { code?: unknown; backupCode?: unknown };
 		try {
-			body = await request.json();
+			body = form
+				? { code: form.get("code"), backupCode: form.get("backupCode") }
+				: await request.json();
 		} catch {
 			return json({ error: "Invalid JSON" }, { status: 400 });
 		}
 
-		const code = typeof body.code === "string" ? body.code.trim() : "";
+		const code =
+			typeof body.code === "string"
+				? form
+					? body.code.replace(/\D/g, "")
+					: body.code.trim()
+				: "";
 		const backupCode =
 			typeof body.backupCode === "string" ? body.backupCode.trim() : "";
-		if (!code && !backupCode) {
+		if (form?.has("code") ? code.length !== 6 : !code && !backupCode) {
 			return json(
-				{ error: "A code or a backup code is required" },
+				{
+					error: "A code or a backup code is required",
+					...(form && {
+						errorKey: form.has("backupCode")
+							? "login.twoStepBackupRequired"
+							: "login.twoStepCodeRequired",
+					}),
+				},
 				{ status: 400 },
 			);
 		}
@@ -184,4 +201,37 @@ export const POST: RequestHandler = async ({
 		console.error("Two-step sign-in error:", error);
 		return json({ error: "Internal server error" }, { status: 500 });
 	}
+}
+
+export const POST: RequestHandler = async (event) => {
+	const { request } = event;
+	const contentType = request.headers.get("content-type") ?? "";
+	if (
+		!contentType.startsWith("application/x-www-form-urlencoded") &&
+		!contentType.startsWith("multipart/form-data")
+	)
+		return verify(event);
+
+	const { origin, searchParams } = new URL(request.url);
+	const next = searchParams.get("next");
+	const form = await request.formData();
+	const response = await verify(event, form);
+	if (!response.ok)
+		return nativeSignInFailure(
+			response,
+			next,
+			origin,
+			form.has("backupCode") ? "backup" : "two-step",
+		);
+	const result = (await response.json()) as {
+		usedBackupCode: boolean;
+		backupCodesLeft: number;
+	};
+	return nativeSignInRedirect(
+		signInDestination(
+			next,
+			origin,
+			result.usedBackupCode ? result.backupCodesLeft : undefined,
+		),
+	);
 };

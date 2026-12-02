@@ -93,7 +93,9 @@ async function fillPasswordStep(page: Page) {
 async function signInWithCode(page: Page) {
 	await fillPasswordStep(page);
 	const step = await nextUsableStep(state.lastUsedStep);
-	await page.getByLabel("Code").fill(codeFor(step));
+	const code = codeFor(step);
+	await page.getByLabel("Code").focus();
+	await page.keyboard.insertText(`${code.slice(0, 3)} ${code.slice(3)}`);
 	await expect(page.getByTestId("message-input")).toBeVisible({
 		timeout: 15_000,
 	});
@@ -103,7 +105,7 @@ async function signInWithCode(page: Page) {
 /** Signs in with the next unused backup code. */
 async function signInWithBackupCode(page: Page) {
 	await fillPasswordStep(page);
-	await page.getByRole("button", { name: "Use a backup code instead" }).click();
+	await page.getByRole("link", { name: "Use a backup code instead" }).click();
 	const code = state.codes[state.backupIndex];
 	state.backupIndex += 1;
 	if (!code) throw new Error("No backup code left for the test");

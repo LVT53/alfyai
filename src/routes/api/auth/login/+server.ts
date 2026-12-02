@@ -4,6 +4,10 @@ import { json } from "@sveltejs/kit";
 import * as bcrypt from "bcryptjs";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
+import {
+	nativeSignInFailure,
+	nativeSignInRedirect,
+} from "$lib/server/api/native-sign-in";
 import { db } from "$lib/server/db";
 import { users } from "$lib/server/db/schema";
 import {
@@ -24,6 +28,10 @@ import {
 	isTwoStepEnabled,
 	setSignInAttemptCookie,
 } from "$lib/server/services/two-step";
+import {
+	signInDestination,
+	signInLocation,
+} from "$lib/shared/sign-in-navigation";
 
 type LoginResponseMode = "json" | "redirect";
 
@@ -75,6 +83,7 @@ const loginSchema = z.object({
 async function parseLoginRequest(request: Request): Promise<{
 	body: unknown;
 	responseMode: LoginResponseMode;
+	next?: string | null;
 }> {
 	const contentType = request.headers.get("content-type") ?? "";
 	if (contentType.includes("application/json")) {
@@ -93,6 +102,7 @@ async function parseLoginRequest(request: Request): Promise<{
 			rememberMe: rememberMeValue === "on" || rememberMeValue === "true",
 		},
 		responseMode: "redirect",
+		next: new URL(request.url).searchParams.get("next"),
 	};
 }
 
@@ -101,12 +111,31 @@ export const POST: RequestHandler = async ({
 	cookies,
 	getClientAddress,
 }) => {
+	let native = false;
+	let next: string | null = null;
+	const origin = new URL(request.url).origin;
+	const failure = (response: Response) =>
+		native ? nativeSignInFailure(response, next, origin) : response;
 	try {
-		const { body, responseMode } = await parseLoginRequest(request);
+		const {
+			body,
+			responseMode,
+			next: requestedNext,
+		} = await parseLoginRequest(request);
+		native = responseMode === "redirect";
+		next = requestedNext ?? null;
 		const result = loginSchema.safeParse(body);
 
 		if (!result.success) {
-			return json({ error: "Invalid email or password" }, { status: 400 });
+			return failure(
+				json(
+					{
+						error: "Invalid email or password",
+						errorKey: "login.pleaseFillAllFields",
+					},
+					{ status: 400 },
+				),
+			);
 		}
 
 		const { email, password, rememberMe } = result.data;
@@ -149,7 +178,7 @@ export const POST: RequestHandler = async ({
 		// Another over-budget attempt on one of these keys is mid-flight. No
 		// comparison happened, so nothing is recorded either.
 		if (guarded.outcome === "refused") {
-			return tooManyAttempts(guarded.block);
+			return failure(tooManyAttempts(guarded.block));
 		}
 
 		const { user, valid: passwordValid } = guarded.value;
@@ -159,9 +188,17 @@ export const POST: RequestHandler = async ({
 			// A wrong answer under a penalty is reported as the throttle it is;
 			// otherwise it stays the generic, enumeration-proof 401.
 			if (guarded.throttled) {
-				return tooManyAttempts(guarded.throttled);
+				return failure(tooManyAttempts(guarded.throttled));
 			}
-			return json({ error: "Invalid email or password" }, { status: 401 });
+			return failure(
+				json(
+					{
+						error: "Invalid email or password",
+						errorKey: "login.wrongCredentials",
+					},
+					{ status: 401 },
+				),
+			);
 		}
 
 		// An account with a confirmed second factor gets no session from the
@@ -183,12 +220,9 @@ export const POST: RequestHandler = async ({
 			setSignInAttemptCookie(cookies, attempt.token);
 
 			if (responseMode === "redirect") {
-				// A native form post (before hydration) lands on the login page's
-				// code step; it needs JS, like the rest of the app (R15).
-				return new Response(null, {
-					status: 303,
-					headers: { Location: "/login?step=two-step" },
-				});
+				return nativeSignInRedirect(
+					signInLocation(next, origin, { step: "two-step" }),
+				);
 			}
 
 			return json({ twoStep: true });
@@ -203,12 +237,7 @@ export const POST: RequestHandler = async ({
 		setSessionCookie(cookies, token, expiresAt, { rememberMe });
 
 		if (responseMode === "redirect") {
-			return new Response(null, {
-				status: 303,
-				headers: {
-					Location: "/",
-				},
-			});
+			return nativeSignInRedirect(signInDestination(next, origin));
 		}
 
 		return json({
@@ -220,6 +249,6 @@ export const POST: RequestHandler = async ({
 		});
 	} catch (err) {
 		console.error("Login error:", err);
-		return json({ error: "Internal server error" }, { status: 500 });
+		return failure(json({ error: "Internal server error" }, { status: 500 }));
 	}
 };

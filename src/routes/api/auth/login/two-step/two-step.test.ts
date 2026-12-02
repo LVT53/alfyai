@@ -144,6 +144,28 @@ afterEach(async () => {
 });
 
 describe("POST /api/auth/login/two-step", () => {
+	it("accepts a spaced native code and keeps the requested path", async () => {
+		const { userId, email } = await createUser();
+		const { secret } = await enableTwoStep(userId, email);
+		const challenge = await createSignInChallenge(userId, false, new Date());
+		const native = makeEvent(makeCookies(challenge.token), {});
+		const code = totpAt(secret, new Date());
+		native.request = new Request(
+			"http://localhost/api/auth/login/two-step?next=%2Fchat%2Fabc",
+			{
+				method: "POST",
+				body: new URLSearchParams({
+					code: `${code.slice(0, 3)} ${code.slice(3)}`,
+				}),
+			},
+		);
+
+		const response = await POST(native);
+		expect(response.status).toBe(303);
+		expect(response.headers.get("location")).toBe("/chat/abc");
+		expect(await sessionCount(userId)).toBe(1);
+	});
+
 	it("the right code creates the session and clears the attempt cookie", async () => {
 		const { userId, email } = await createUser();
 		const { secret } = await enableTwoStep(userId, email);

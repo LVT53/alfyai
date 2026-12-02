@@ -57,6 +57,10 @@ import {
 	SESSION_EXPIRED_HEADER,
 	SESSION_EXPIRED_MESSAGE,
 } from "$lib/session-expiry";
+import {
+	signInDestination,
+	signInLocation,
+} from "$lib/shared/sign-in-navigation";
 
 const PUBLIC_PATHS = [
 	"/login",
@@ -468,11 +472,21 @@ const appHandle: Handle = async ({ event, resolve }) => {
 		// A page navigation keeps the redirect it always had — the browser
 		// follows it and lands on a login form, which is the right outcome. It
 		// carries a marker so that form can say why the user is looking at it.
-		throw redirect(303, hadSessionCookie ? "/login?session=expired" : "/login");
+		throw redirect(
+			303,
+			signInLocation(
+				isApiRequest(path) ? null : path + event.url.search,
+				event.url.origin,
+				hadSessionCookie ? { session: "expired" } : {},
+			),
+		);
 	}
 
 	if (path === "/login" && event.locals.user) {
-		throw redirect(303, "/");
+		throw redirect(
+			303,
+			signInDestination(event.url.searchParams.get("next"), event.url.origin),
+		);
 	}
 
 	const isApp = isAppPage(event.route?.id ?? null);

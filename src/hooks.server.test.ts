@@ -522,7 +522,7 @@ describe("hooks.server.ts", () => {
 
 		await expect(handle({ event, resolve: vi.fn() })).rejects.toMatchObject({
 			status: 303,
-			location: "/login",
+			location: "/login?next=%2F",
 		});
 	});
 
@@ -534,7 +534,7 @@ describe("hooks.server.ts", () => {
 
 			await expect(handle({ event, resolve: vi.fn() })).rejects.toMatchObject({
 				status: 303,
-				location: "/login",
+				location: `/login?next=${encodeURIComponent(path)}`,
 			});
 		},
 	);
@@ -699,7 +699,7 @@ describe("hooks.server.ts", () => {
 				await expect(handle({ event, resolve: vi.fn() })).rejects.toMatchObject(
 					{
 						status: 303,
-						location: "/login",
+						location: `/login?next=${encodeURIComponent(path)}`,
 					},
 				);
 			},
@@ -1108,7 +1108,7 @@ describe("hooks.server.ts", () => {
 
 		await expect(handle({ event, resolve: vi.fn() })).rejects.toMatchObject({
 			status: 303,
-			location: "/login?session=expired",
+			location: "/login?session=expired&next=%2Fchat%2Fabc",
 		});
 	});
 

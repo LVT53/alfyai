@@ -1,6 +1,5 @@
 <script lang="ts">
-import { t } from "$lib/i18n";
-import { Eye, EyeOff } from "@lucide/svelte";
+import PasswordVisibilityButton from "$lib/components/ui/PasswordVisibilityButton.svelte";
 import type { HTMLInputAttributes } from "svelte/elements";
 
 let {
@@ -31,18 +30,6 @@ let {
 			{autocomplete}
 			{placeholder}
 		/>
-		<button
-			type="button"
-			class="btn-icon-bare input-trailing"
-			onclick={() => (shown = !shown)}
-			aria-label={shown ? $t('settings_hidePassword') : $t('settings_showPassword')}
-			title={shown ? $t('settings_hidePassword') : $t('settings_showPassword')}
-		>
-			{#if shown}
-				<EyeOff size={18} strokeWidth={2} aria-hidden="true" />
-			{:else}
-				<Eye size={18} strokeWidth={2} aria-hidden="true" />
-			{/if}
-		</button>
+		<PasswordVisibilityButton bind:shown />
 	</div>
 </div>
