@@ -15,6 +15,7 @@ import {
 	dispatchWorkspaceConversationDeleted,
 	removeConversationFromPersistedWorkspaceDocumentState,
 } from "$lib/client/document-workspace-state";
+import { type I18nKey, t } from "$lib/i18n";
 import type {
 	Conversation,
 	ConversationListItem,
@@ -24,6 +25,26 @@ import {
 	DEFAULT_CONVERSATION_TITLE,
 	isUntitledConversationTitle,
 } from "$lib/shared/conversation-title";
+import { showToast } from "./toast";
+
+/** Report a failed chat action the same way from the header and the sidebar. */
+export async function runConversationAction(
+	message: I18nKey,
+	action: () => Promise<void>,
+): Promise<void> {
+	try {
+		await action();
+	} catch (error) {
+		console.error(message, error);
+		const translate = get(t);
+		showToast({
+			type: "error",
+			message: translate(message),
+			actionLabel: translate("common.tryAgain"),
+			onAction: () => void runConversationAction(message, action),
+		});
+	}
+}
 
 export const conversations = writable<ConversationListItem[]>([]);
 

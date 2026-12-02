@@ -8,9 +8,8 @@ import { ensureSidebarExpanded, login, sendMessage } from "./helpers";
 /**
  * Incognito, one-way (docs/plans/incognito-one-way-spec.md).
  *
- * The toggle exists in exactly one place — the landing page's mask button
- * (and its phone-header twin), before a conversation exists — and disappears
- * the moment it is tapped or a conversation exists by any other route. Once a
+ * The existing draft can be armed from Home. The mask in an open chat starts
+ * a separate incognito conversation. Once a
  * conversation is incognito it stays that way for its whole life: there is no
  * switch anywhere, on the composer, in the "+" menu or in the face's own
  * card, that turns it back off. This covers the landing arm, the ambient
@@ -567,21 +566,15 @@ test.describe("Incognito, one-way — phone", () => {
 			page.locator("header").getByLabel("Incognito — not remembered"),
 		).toBeVisible();
 
-		// Adding the mask slot must not have shoved the wordmark off centre:
-		// the slot is reserved whether or not the button is drawn, and the
-		// bar's two side columns are the same width, so the middle one is
-		// centred in the header in every state.
-		const headerBox = await page.locator("header").boundingBox();
-		const wordmarkBox = await page
-			.getByTestId("mobile-header-logo")
-			.locator("xpath=..")
+		// Side columns keep the title centered when its incognito mark is present.
+		const headerBox = await page.locator("header.header-bar").boundingBox();
+		const titleBox = await page
+			.getByRole("button", { name: "Chat options" })
 			.boundingBox();
-		if (!headerBox || !wordmarkBox) throw new Error("header not measurable");
+		if (!headerBox || !titleBox) throw new Error("header not measurable");
 		expect(
 			Math.abs(
-				wordmarkBox.x +
-					wordmarkBox.width / 2 -
-					(headerBox.x + headerBox.width / 2),
+				titleBox.x + titleBox.width / 2 - (headerBox.x + headerBox.width / 2),
 			),
 		).toBeLessThanOrEqual(1);
 
@@ -615,20 +608,39 @@ test.describe("Incognito, one-way — phone", () => {
 		await expect(sheet).toBeHidden();
 	});
 
-	// The phone's own New chat lives in the account menu, and is a fourth
-	// copy of the same handler — so it gets the same run as the desktop three
-	// (2026-09-22 bug report).
-	test("the account menu's New chat disarms an armed-but-unsent landing", async ({
+	test("the phone header starts a new incognito chat and preserves the previous chat", async ({
+		page,
+	}) => {
+		const previousId = "phone-start-incognito-from-chat";
+		await seedConversation(previousId);
+		await openChat(page, previousId);
+		const draft = "Keep this draft in the previous chat";
+		await page.getByTestId("message-input").fill(draft);
+
+		await page.getByRole("button", { name: "Start an incognito chat" }).click();
+		await expect(page).toHaveURL("/");
+		await expect(page.locator(".chat-stage")).toHaveClass(/stage--incognito/);
+		await expect(page.getByTestId("message-input")).toHaveValue("");
+		await sendMessage(page, "Message in a fresh incognito chat");
+		await page.waitForURL(/\/chat\//);
+		const nextId = new URL(page.url()).pathname.split("/").pop();
+		if (!nextId) throw new Error("conversation id missing from URL");
+		expect(nextId).not.toBe(previousId);
+		expect(await storedIncognito(nextId)).toBe(true);
+		expect(await storedIncognito(previousId)).toBe(false);
+
+		await openChat(page, previousId);
+		await expect(page.getByTestId("message-input")).toHaveValue(draft);
+	});
+
+	test("the drawer's New chat disarms an armed-but-unsent landing", async ({
 		page,
 	}) => {
 		await page.getByTestId("incognito-arm-phone").click();
 		await expect(page.locator(".chat-stage")).toHaveClass(/stage--incognito/);
 
-		await page.getByRole("button", { name: "Open user menu" }).click();
-		await page
-			.locator(".header-menu")
-			.getByRole("button", { name: "New chat" })
-			.click();
+		await page.getByRole("button", { name: "Toggle sidebar" }).click();
+		await page.locator("aside").getByTestId("new-conversation").click();
 
 		await expect(page).toHaveURL("/", { timeout: 10000 });
 		await expect(page.locator(".chat-stage")).not.toHaveClass(

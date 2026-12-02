@@ -23,29 +23,13 @@ test.describe("Mobile Design Polish", () => {
 	test("Layout and Touch Targets - iPhone SE", async ({ page }) => {
 		const header = page.locator("header");
 		const headerBox = await header.boundingBox();
-		expect(headerBox?.height).toBeGreaterThanOrEqual(48);
+		expect(headerBox?.height).toBe(60);
 
 		const hamburger = page.locator('button[aria-label="Toggle sidebar"]');
 		await expect(hamburger).toBeVisible();
 		const hamburgerBox = await hamburger.boundingBox();
 		expect(hamburgerBox?.width).toBeGreaterThanOrEqual(44);
 		expect(hamburgerBox?.height).toBeGreaterThanOrEqual(44);
-
-		const userMenu = page.locator('button[aria-label="Open user menu"]');
-		await expect(userMenu).toBeVisible();
-		const userMenuBox = await userMenu.boundingBox();
-		expect(userMenuBox?.width).toBeGreaterThanOrEqual(44);
-		expect(userMenuBox?.height).toBeGreaterThanOrEqual(44);
-
-		await userMenu.click();
-		const headerNewChat = page
-			.locator(".header-menu")
-			.getByRole("button", { name: "New chat" });
-		await expect(headerNewChat).toBeVisible();
-		await waitForStableBoundingBox(headerNewChat);
-		const headerNewChatBox = await headerNewChat.boundingBox();
-		expect(headerNewChatBox?.height).toBeGreaterThanOrEqual(44);
-		await page.mouse.click(1, 1);
 
 		const sidebar = page.locator("aside");
 		await expect(sidebar).toHaveClass(/.*-translate-x-\[105%\].*/);
@@ -66,8 +50,17 @@ test.describe("Mobile Design Polish", () => {
 		expect(closeBox?.width).toBeGreaterThanOrEqual(44);
 		expect(closeBox?.height).toBeGreaterThanOrEqual(44);
 
-		await closeBtn.click();
+		await expect(closeBtn).toBeFocused();
+		await page.keyboard.press("Escape");
 		await expect(sidebar).toHaveClass(/.*-translate-x-\[105%\].*/);
+		await expect(hamburger).toBeFocused();
+		await expect(sidebar).toHaveAttribute("inert", "");
+		await page.keyboard.press("Tab");
+		await expect(header.getByTestId("incognito-arm-phone")).toBeFocused();
+
+		await hamburger.click();
+		await sidebar.getByRole("button", { name: "Open settings" }).click();
+		await expect(page).toHaveURL(/\/settings$/);
 	});
 
 	test("Chat Area and Input Area", async ({ page }) => {

@@ -11,6 +11,7 @@ import {
 	deleteConversationById,
 	deleteConversationsByIds,
 	renameConversation,
+	runConversationAction,
 	moveConversationToProject,
 	moveConversationsToProject,
 	clearProjectFromConversations,
@@ -786,68 +787,50 @@ function showSidebarFailure(message: I18nKey, retry: () => Promise<void>) {
 	});
 }
 
-async function handleRename(payload: { id: string; title: string }) {
-	const { id, title } = payload;
+async function handleRename({ id, title }: { id: string; title: string }) {
 	closeAllMenus();
-	try {
-		await renameConversation(id, title);
-	} catch (e) {
-		console.error("Rename failed", e);
-		showSidebarFailure("sidebar.failedRenameConversation", () =>
-			handleRename(payload),
-		);
-	}
+	await runConversationAction("sidebar.failedRenameConversation", () =>
+		renameConversation(id, title),
+	);
 }
 
-async function handleDelete(payload: { id: string }) {
-	const { id } = payload;
+async function handleDelete({ id }: { id: string }) {
 	closeAllMenus();
-	try {
+	await runConversationAction("sidebar.failedDeleteConversation", async () => {
 		await deleteConversationById(id);
 		if ($currentConversationId === id) {
 			currentConversationId.set(null);
-			goto("/");
+			await goto("/");
 		}
-	} catch (e) {
-		console.error("Delete failed", e);
-		showSidebarFailure("sidebar.failedDeleteConversation", () =>
-			handleDelete(payload),
-		);
-	}
+	});
 }
 
-async function handleMoveToProject(payload: {
+async function handleMoveToProject({
+	id,
+	projectId,
+}: {
 	id: string;
 	projectId: string | null;
 }) {
-	const { id, projectId } = payload;
 	closeAllMenus();
 	clearDragState();
-	try {
-		await moveConversationToProject(id, projectId);
-	} catch (e) {
-		console.error("Move to project failed", e);
-		showSidebarFailure("sidebar.failedMoveConversation", () =>
-			handleMoveToProject(payload),
-		);
-	}
+	await runConversationAction("sidebar.failedMoveConversation", () =>
+		moveConversationToProject(id, projectId),
+	);
 }
 
-async function handleConversationTogglePin(payload: {
+async function handleConversationTogglePin({
+	id,
+	pinned,
+}: {
 	id: string;
 	pinned: boolean;
 }) {
-	const { id, pinned } = payload;
 	closeAllMenus();
 	clearDragState();
-	try {
-		await toggleConversationSidebarPin(id, pinned);
-	} catch (e) {
-		console.error("Conversation pin update failed", e);
-		showSidebarFailure("sidebar.failedUpdateConversationPin", () =>
-			handleConversationTogglePin(payload),
-		);
-	}
+	await runConversationAction("sidebar.failedUpdateConversationPin", () =>
+		toggleConversationSidebarPin(id, pinned),
+	);
 }
 
 function handlePinnedConversationReorderStart(payload: { id: string }) {
