@@ -63,6 +63,27 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 
 Design commit `6298615cd` adds SPEC §2.15 and PLAN S22. Keep the greeting and weekly bars, project cards, running line, admin tool-health strip and incognito button in their current Home implementation until S22. S3 edits project mode only. S22 removes Home’s recent-chats row and “All conversations ›”, redesigns the cards with the kit and moves incognito into the composer chip row. Keep the phone header mask per PLAN. Home mockup and kit commits `d20ea2532`, `fe5468ed1` and `f1aebf9a5` are integrated. Build S22 against `mockups/home/` and kit README §§7.5–7.5a (home-stage, stage--incognito, week, project-card and running-line). Center the entire block on desktop and phone; ease back to center when a part appears or disappears, reposition immediately under reduced motion, and top-align and scroll when taller than the viewport. The design kit check includes 703 checks.
 
+## Same-slice deletion check (owner hard rule)
+
+Before every slice commit, inventory and remove everything that slice replaces: components, helpers, routes, props/exports, scoped and global styles, Tailwind exceptions, both translations, and tests covering only the retired implementation. Retain behavioral assertions for behavior that survives. Search retired identifiers, classes and keys in source, tests, scripts, and engineering rules (including dynamic key families). Resolve each remaining hit or record its live owner. Run `npx tsx scripts/validate-i18n.ts` and the pinned Fallow comparison. The translation validator checks language quality/parity; the reference search establishes usage. Record actual deletions and any deliberate live reference in each commit body and in this ledger. A slice that only adds records that explicitly.
+
+### Retrospective for already-integrated kit commits
+
+These entries describe the actual merged diffs and a follow-up source search; earlier commit messages have not been rewritten. Retired class names in approved mockups and historical design documents are reference material.
+
+| Slice | Replaced material removed |
+| --- | --- |
+| K1 | Outline button rules, forced 48px phone override, old hover token and unconsumed button-size variants. Active button names now resolve to the kit. |
+| K2 | Settings field and select globals and phone exceptions, System input chassis rules, old custom-checkbox selector, duplicate field styling in migrated consumers. |
+| K3 | SystemToggle.svelte, .sys-toggle, Settings-specific segmented controls and their global styles; migrated useful behavior assertions. |
+| K4 | conversation-menu.css, conversation/project option rules and per-consumer placement, dismissal, and keyboard implementations superseded by Menu. |
+| K5 | DialogShell’s former scoped panel/scroller/sheet styles, ConfirmDialog’s superseded action styling and consumer overrides. A follow-up audit is checking retained markup aliases. |
+| K6 | Scoped toast-entry and action styles, separate layout-level sessionNoticeHeight binding, and duplicated toast placement styling. |
+| K7 | Additive kit slice with no product component retired. Existing screens retain their live private controls. |
+| K8 | DrawnSwitcher.svelte and its two consumers, Knowledge Base tab-switcher markup, superseded tab assertions and the bilingual knowledge.sections key. PageSwitcher is still used outside Knowledge Base; its final removal belongs to its last consumer’s slice. |
+
+On the integrated K8 revision the validator reported 5,650 keys per language, 100% coverage, zero errors and 84 translation warnings. Report: `/private/tmp/alfyai-ui-refresh-k8-i18n-audit.log`. Pinned Fallow reported one baseline cycle and zero new findings. Follow-up review identified stale engineering references to DrawnSwitcher and .dialog-shell__scroller; the separate QA checkout is auditing them alongside the remaining dialog aliases. X1 and H1 owners have the pre-commit instructions.
+
 ## Parallel delivery order (owner update)
 
 At most three active agents. Allocate slice owners separate worktrees, branches and gate port ranges. H1 is independent server work and starts alongside X1 now that K1–K8 have passed. After X1 and X2, fill lanes A, B and C first; then D, E, G and the rest of H as dependencies clear. Keep lane F last (D1–D5 then B1–B5). Merge and verify one finished slice at a time on `codex/ui-refresh`. S22 still waits for S2, S3, S15 and S16; Z1/Z2 remain the final sweep.
