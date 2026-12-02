@@ -1,16 +1,30 @@
 import { randomUUID } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { eq } from "drizzle-orm";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+	afterAll,
+	beforeAll,
+	beforeEach,
+	describe,
+	expect,
+	it,
+	vi,
+} from "vitest";
 import { db } from "../../src/lib/server/db";
 import {
 	artifactChunks,
 	artifacts,
 	conversations,
+	conversationWorkingSetItems,
 	messages,
 	users,
 } from "../../src/lib/server/db/schema";
 import { buildConstructedContext } from "../../src/lib/server/services/chat-turn/context-selection";
+import {
+	createPlainNormalChatProvider,
+	createPlainNormalChatSendModelParams,
+} from "../../src/lib/server/services/chat-turn/plain-normal-chat-model-run.test-helpers";
+import { prepareNormalChatTurn } from "../../src/lib/server/services/chat-turn/prepared-normal-chat-turn";
 import { createContextCompressionSnapshot } from "../../src/lib/server/services/context-compression";
 import { createConversation } from "../../src/lib/server/services/conversations";
 import {
@@ -21,6 +35,16 @@ import {
 	getWorkingSetPromptTokenBudget,
 } from "../../src/lib/server/services/knowledge/store/core";
 import { createMessage } from "../../src/lib/server/services/messages";
+import {
+	fakeNetwork,
+	httpFailure,
+	respond,
+} from "../../src/lib/server/services/normal-chat-model/failover.test-helpers";
+import { createProviderModel } from "../../src/lib/server/services/provider-models";
+import {
+	createProvider,
+	deleteProvider,
+} from "../../src/lib/server/services/providers";
 import { estimateTokenCount } from "../../src/lib/utils/tokens";
 
 const _SMALL_FILE_CONTENT = "This is a small file content. ".repeat(100);
@@ -127,6 +151,110 @@ describe("Context Assembly Integration Tests", () => {
 		expect(outbound).not.toContain("OLD_RAW_SECRET_USER_CONTENT");
 		expect(outbound).not.toContain("OLD_RAW_SECRET_ASSISTANT_CONTENT");
 	});
+
+	it.each([false, true])(
+		"gates automatic report evidence by the effective fallback destination (%s)",
+		async (keepsNoData) => {
+			const createEvidence = (
+				name: string,
+				type: "generated_output" | "normalized_document",
+				contentText: string,
+			) =>
+				createArtifact({
+					userId: testUserId,
+					conversationId: testConversationId,
+					type,
+					name,
+					contentText,
+					mimeType: "text/plain",
+				});
+			const [report, knowledge, attached] = await Promise.all([
+				createEvidence(
+					"Launch report",
+					"generated_output",
+					"Launch report with PRIVATE-CONNECTOR-EXCERPT.",
+				),
+				createEvidence(
+					"Launch reference",
+					"normalized_document",
+					"Launch reference contains KNOWLEDGE-BASE-FINDING.",
+				),
+				createEvidence(
+					"Selected report",
+					"generated_output",
+					"The deliberately selected report contains DELIBERATE-ATTACHMENT.",
+				),
+			]);
+			await db.insert(conversationWorkingSetItems).values(
+				[report, knowledge].map((artifact) => ({
+					id: randomUUID(),
+					userId: testUserId,
+					conversationId: testConversationId,
+					artifactId: artifact.id,
+					artifactType: artifact.type,
+					state: "active",
+					score: 100,
+				})),
+			);
+			const endpoint = await createProvider({
+				name: `h2-report-${randomUUID()}`,
+				displayName: "Report fallback fixture",
+				baseUrl: "https://report-fallback.invalid/v1",
+				apiKey: "synthetic",
+				keepsNoData,
+			});
+			const network = fakeNetwork("streaming");
+			network.script("report-primary.invalid", () => httpFailure(503));
+			network.script("report-fallback.invalid", ({ transport }) =>
+				respond(transport, { text: "Report answer" }),
+			);
+			const fetch = vi
+				.spyOn(globalThis, "fetch")
+				.mockImplementation(network.fetch);
+			try {
+				const model = await createProviderModel({
+					providerId: endpoint.id,
+					name: "gpt-4.1",
+					maxModelContext: 32_000,
+					maxTokens: 1000,
+				});
+				const turn = await prepareNormalChatTurn(
+					createPlainNormalChatSendModelParams({
+						userId: testUserId,
+						user: { id: testUserId },
+						conversationId: testConversationId,
+						message: "Compare the launch report and launch reference.",
+						attachmentIds: [attached.id],
+						overrideProvider: createPlainNormalChatProvider({
+							baseUrl: "https://report-primary.invalid/v1",
+							keepsNoData: true,
+							modelName: "gpt-4.1",
+							maxModelContext: 32_000,
+						}),
+						disableTools: true,
+						runtimeConfig: {
+							modelTimeoutFailoverEnabled: true,
+							modelTimeoutFailoverTargetModel: `provider:${endpoint.id}:${model.id}`,
+							modelTimeoutFailoverTimeoutMs: 1000,
+						},
+					}),
+				);
+				for await (const _event of turn.stream().stream) {
+				}
+				const [primary] = network.to("report-primary.invalid");
+				const [fallback] = network.to("report-fallback.invalid");
+				expect(primary.text).toContain("PRIVATE-CONNECTOR-EXCERPT");
+				expect(fallback.text.includes("PRIVATE-CONNECTOR-EXCERPT")).toBe(
+					keepsNoData,
+				);
+				expect(fallback.text).toContain("KNOWLEDGE-BASE-FINDING");
+				expect(fallback.text).toContain("DELIBERATE-ATTACHMENT");
+			} finally {
+				fetch.mockRestore();
+				await deleteProvider(endpoint.id);
+			}
+		},
+	);
 
 	afterAll(async () => {
 		await db

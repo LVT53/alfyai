@@ -747,6 +747,7 @@ export async function findRelevantKnowledgeArtifacts(params: {
 	preferredArtifactId?: string;
 	preferredGeneratedFamilyId?: string | null;
 	suppressGeneratedCarryover?: boolean;
+	includeGeneratedOutput?: boolean;
 }): Promise<Artifact[]> {
 	const limit = params.limit ?? 6;
 	const recentBehaviorWindowStart = Date.now() - 14 * DAY_MS;
@@ -801,7 +802,7 @@ export async function findRelevantKnowledgeArtifacts(params: {
 			}),
 			// Saved answers have no reliable project Memory provenance. Keep
 			// them to the current working set and explicit source paths.
-			restrictGeneratedOutput
+			restrictGeneratedOutput || params.includeGeneratedOutput === false
 				? Promise.resolve([])
 				: findRelevantArtifactsByTypesDetailed({
 						userId: params.userId,
