@@ -9,6 +9,10 @@ import {
 } from "$lib/server/config-store";
 import { db } from "$lib/server/db";
 import { adminConfig, users } from "$lib/server/db/schema";
+import {
+	isSecretConfigKey,
+	SECRET_MASK,
+} from "$lib/server/services/admin-effective-config";
 import { getTwoStepStatus } from "$lib/server/services/two-step";
 import type { PageServerLoad } from "./$types";
 
@@ -33,7 +37,10 @@ export const load: PageServerLoad = async ({ locals }) => {
 		adminConfigKeys: ADMIN_CONFIG_KEYS,
 		currentConfigValues: getResolvedAdminConfigValues(runtime),
 		configOverrides: Object.fromEntries(
-			configRows.map((row) => [row.key, row.value]),
+			configRows.map(({ key, value }) => [
+				key,
+				isSecretConfigKey(key) && value.trim() !== "" ? SECRET_MASK : value,
+			]),
 		),
 		envDefaults: getEnvDefaults(),
 		modelNames: {

@@ -235,7 +235,7 @@ function closeMenu() {
 									</span>
 								{/if}
 							</span>
-							<span class="sys-key">
+							<span class="setting-key">
 								{provider.name} · {truncateUrl(provider.baseUrl)}
 							</span>
 						</span>

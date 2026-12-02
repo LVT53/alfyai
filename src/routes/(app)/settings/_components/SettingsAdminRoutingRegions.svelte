@@ -299,7 +299,7 @@ onMount(() => {
 						<tr>
 							<td class="sys-td-primary">
 								<span class="sys-label">{region.name}</span>
-								<span class="sys-key">
+								<span class="setting-key">
 									{region.id}{region.managed ? '' : ` · ${$t('admin.routingRegions.legacy')}`}
 								</span>
 								{#if region.error}
