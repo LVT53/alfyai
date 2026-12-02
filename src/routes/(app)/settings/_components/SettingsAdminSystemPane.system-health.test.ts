@@ -164,7 +164,7 @@ async function openDiagnostics(
 	utils: ReturnType<typeof renderPane>,
 	tab: "toolHealth" | "effectiveConfig" | "routing" = "toolHealth",
 ) {
-	await fireEvent.click(utils.getByTestId("system-nav-diagnostics"));
+	await utils.rerender({ current: "diagnostics" });
 	await waitFor(() => {
 		expect(utils.getByTestId("tool-health-section")).toBeInTheDocument();
 	});

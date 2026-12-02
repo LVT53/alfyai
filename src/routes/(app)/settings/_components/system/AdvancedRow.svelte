@@ -137,7 +137,7 @@ const localError = $derived.by(() => {
 				</span>
 			{/if}
 		</span>
-		<span class="sys-key">{spec.key}</span>
+		<span class="setting-key">{spec.key}</span>
 		<p class="sys-help">{meaning}</p>
 		{#if spec.warn}
 			<p class="sys-help" style="color: var(--warning)">

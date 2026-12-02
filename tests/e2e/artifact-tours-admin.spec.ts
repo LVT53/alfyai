@@ -1,30 +1,12 @@
-import {
-	type APIRequestContext,
-	expect,
-	type Page,
-	test,
-} from "@playwright/test";
+import { type APIRequestContext, expect, test } from "@playwright/test";
 import { ARTIFACT_TOUR_DEFAULTS } from "../../src/lib/server/artifact-tour-defaults";
 import { createTourUser, type TourKind } from "./artifact-tours-helpers";
-import { login } from "./helpers";
+import { login, openAdministration } from "./helpers";
 
 // The admin's tour editor (RC-T I-2 and Minors 1-4, 9): what the pane shows for
 // a tour, said and clicked the way an admin does it. Every flow is real pointer
 // and keyboard input; the only API calls are the arrangements (a draft with a
 // bare summary slide) and reading back what a reader would be served.
-
-async function openCampaigns(
-	page: Page,
-	names: { tab: string; pane: string } = {
-		tab: "Administration",
-		pane: "Campaigns",
-	},
-) {
-	await page.goto("/settings");
-	await page.waitForLoadState("networkidle");
-	await page.getByRole("tab", { name: names.tab }).click();
-	await page.getByRole("button", { name: names.pane, exact: true }).click();
-}
 
 /**
  * A tour draft whose summary slide has no body, the way the seed now leaves it:
@@ -123,7 +105,7 @@ test.describe("the admin's tour editor", () => {
 			made.push(
 				await makeTourDraft(page.request, "app", "E2E bare line tour", edited),
 			);
-			await openCampaigns(page);
+			await openAdministration(page, "campaigns");
 			await page
 				.getByTestId("admin-campaign-row")
 				.filter({ hasText: "E2E bare line tour" })
@@ -208,7 +190,7 @@ test.describe("the admin's tour editor", () => {
 		const made: string[] = [];
 		try {
 			made.push(await makeTourDraft(page.request, "document", "E2E tour type"));
-			await openCampaigns(page);
+			await openAdministration(page, "campaigns");
 			await page
 				.getByTestId("admin-campaign-row")
 				.filter({ hasText: "E2E tour type" })
@@ -276,7 +258,7 @@ test.describe("the admin's tour editor", () => {
 				},
 			);
 			expect(filled.ok()).toBe(true);
-			await openCampaigns(page);
+			await openAdministration(page, "campaigns");
 
 			async function layoutPills(name: string, slideIndex: number) {
 				await page
@@ -323,7 +305,7 @@ test.describe("the admin's tour editor", () => {
 			made.push(
 				await makeTourDraft(page.request, "canvas", "E2E tour preview"),
 			);
-			await openCampaigns(page);
+			await openAdministration(page, "campaigns");
 			await page
 				.getByTestId("admin-campaign-row")
 				.filter({ hasText: "E2E tour preview" })
@@ -389,7 +371,10 @@ test.describe("the admin's tour editor", () => {
 		const made: string[] = [];
 		try {
 			made.push(await makeTourDraft(page.request, "canvas", "E2E tour count"));
-			await openCampaigns(page, { tab: "Adminisztráció", pane: "Kampányok" });
+			await openAdministration(page, "campaigns", {
+				settings: "Beállítások szakaszai",
+				administration: "Adminisztráció",
+			});
 			const row = page
 				.getByTestId("admin-campaign-row")
 				.filter({ hasText: "E2E tour count" });

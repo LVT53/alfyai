@@ -88,7 +88,7 @@ let {
 			<p class="sys-help">{meaning}</p>
 		{/if}
 		{#if configKey}
-			<span class="sys-key">{configKey}</span>
+			<span class="setting-key">{configKey}</span>
 		{/if}
 	</div>
 	<div class="sys-row-control" class:sys-row-control-col={stacked}>

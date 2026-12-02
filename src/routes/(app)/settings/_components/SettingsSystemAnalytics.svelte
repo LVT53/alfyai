@@ -1,6 +1,13 @@
+<script module lang="ts">
+export type SystemTab =
+	| "overview"
+	| "byModel"
+	| "toolsLatency"
+	| "parallel"
+	| "byUser";
+</script>
 <script lang="ts">
 import ModelIcon from "$lib/components/ui/ModelIcon.svelte";
-import PageSwitcher from "$lib/components/ui/PageSwitcher.svelte";
 import { uiLanguage } from "$lib/stores/settings";
 import { intlLocale } from "$lib/utils/locale";
 import {
@@ -32,17 +39,9 @@ import {
 	fetchAnalytics,
 } from "$lib/client/api/settings";
 
-// Everyday-screens redesign: the system view sits on the same chassis as the
-// personal one (hero number, split bar, tiles, gridded column chart, model
-// table with a pinned Total), and gains the two Overview tiles it was missing —
-// active users against configured, and the first-token median with its p90 —
-// rather than making an admin open a second tab to learn whether the server is
-// slow. ADMIN-GATED by its host (rendered only under the admin-only
-// Administration tab) — contains NO personal content. Every tab, filter and
-// metric is kept, and the prop interface is unchanged so the parent wiring
-// (month change reloads via onSystemMonthChange; excluded-users persists via
-// onExcludedUsersChange) keeps working.
+// The Administration index selects the pane. Analytics filters and period state stay here.
 let {
+	activeTab = "overview",
 	analyticsData = null,
 	analyticsLoading = false,
 	analyticsError = "",
@@ -55,6 +54,7 @@ let {
 	excludedUserIds = [],
 	onExcludedUsersChange = undefined,
 }: {
+	activeTab?: SystemTab | undefined;
 	analyticsData?: AnalyticsResponse | null;
 	analyticsLoading?: boolean;
 	analyticsError?: string;
@@ -69,14 +69,6 @@ let {
 		| ((userIds: string[]) => Promise<void> | void)
 		| undefined;
 } = $props();
-
-type SystemTab =
-	| "overview"
-	| "byModel"
-	| "toolsLatency"
-	| "parallel"
-	| "byUser";
-let activeTab = $state<SystemTab>("overview");
 
 // The two tabs whose content is drawn from the filtered read model, and so the
 // only two that may offer the User/Provider/Model filters.
@@ -223,43 +215,6 @@ const months = $derived(
 		]),
 	].sort(),
 );
-
-const tabItems = $derived([
-	{
-		id: "overview",
-		label: $t("analytics.overview"),
-		tabId: "system-analytics-overview-tab",
-		panelId: "system-analytics-overview-panel",
-	},
-	{
-		id: "byModel",
-		label: $t("analytics.usageByModel"),
-		tabId: "system-analytics-bymodel-tab",
-		panelId: "system-analytics-bymodel-panel",
-	},
-	{
-		id: "toolsLatency",
-		label: $t("analytics.toolsAndLatency"),
-		tabId: "system-analytics-toolslatency-tab",
-		panelId: "system-analytics-toolslatency-panel",
-	},
-	...(parallel
-		? [
-				{
-					id: "parallel",
-					label: $t("analytics.parallelApi"),
-					tabId: "system-analytics-parallel-tab",
-					panelId: "system-analytics-parallel-panel",
-				},
-			]
-		: []),
-	{
-		id: "byUser",
-		label: $t("analytics.byUser"),
-		tabId: "system-analytics-byuser-tab",
-		panelId: "system-analytics-byuser-panel",
-	},
-]);
 
 function modelDisplayName(key: string): string {
 	return modelNames[key] ?? key;
@@ -932,16 +887,9 @@ async function toggleExcludedUser(userId: string) {
   {#if filtersApplyToActiveTab}
    <div class="system-analytics-filters">{@render systemFilters()}</div>
   {/if}
-  <PageSwitcher
-   items={tabItems}
-   activeId={activeTab}
-   scrollable
-   ariaLabel={$t("analytics.systemOverview")}
-   onChange={(id) => (activeTab = id as SystemTab)}
-  />
 
 	{#if activeTab === 'overview'}
-		<div role="tabpanel" id="system-analytics-overview-panel" aria-labelledby="system-analytics-overview-tab">
+		<div id="system-analytics-overview-panel">
    <div class="system-analytics-headline">
     <Stat variant="headline" value={formatUsd(system.totalCostUsd)} label={heroLabel} comparison={systemComparison} />
     {#if costSegments.some(({ value }) => value > 0)}
@@ -1013,7 +961,7 @@ async function toggleExcludedUser(userId: string) {
 			{/if}
 		</div>
 	{:else if activeTab === 'byModel'}
-		<div role="tabpanel" id="system-analytics-bymodel-panel" aria-labelledby="system-analytics-bymodel-tab">
+		<div id="system-analytics-bymodel-panel">
 			<AnalyticsCard title={$t('analytics.usageByModel')}>
 				<StatRow>
 					<Stat variant="headline" value={formatUsd(modelCostTotal)} label={$t('totalCost')} />
@@ -1107,7 +1055,7 @@ async function toggleExcludedUser(userId: string) {
 			</AnalyticsCard>
 		</div>
 	{:else if activeTab === 'toolsLatency'}
-		<div role="tabpanel" id="system-analytics-toolslatency-panel" aria-labelledby="system-analytics-toolslatency-tab">
+		<div id="system-analytics-toolslatency-panel">
 			<AnalyticsCard title={$t('analytics.tools')}>
 				{#if toolsRows.length > 0}
 					{#snippet toolCell(_row: TableRow, value: unknown)}
@@ -1175,7 +1123,7 @@ async function toggleExcludedUser(userId: string) {
 			</div>
 		</div>
 	{:else if activeTab === 'parallel' && parallel}
-		<div role="tabpanel" id="system-analytics-parallel-panel" aria-labelledby="system-analytics-parallel-tab">
+		<div id="system-analytics-parallel-panel">
 			<AnalyticsCard title={$t('analytics.parallelApi')}>
 				{#if parallelAllowance}
 					<div class="parallel-meter" data-testid="parallel-allowance-meter">
@@ -1239,8 +1187,10 @@ async function toggleExcludedUser(userId: string) {
 				</div>
 			{/if}
 		</div>
+	{:else if activeTab === 'parallel'}
+		<p class="text-text-muted">{$t('analytics.noData')}</p>
 	{:else if activeTab === 'byUser'}
-		<div role="tabpanel" id="system-analytics-byuser-panel" aria-labelledby="system-analytics-byuser-tab">
+		<div id="system-analytics-byuser-panel">
 			<AnalyticsCard title={$t('analytics.perUserBreakdown')}>
 				{#if perUserRows.length > 0}
 					<div class="mb-5">

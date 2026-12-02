@@ -17,6 +17,7 @@ import {
 	buildAiSdkUiStreamBody,
 	configureFakeNormalChatCapacity,
 	login,
+	openAdministration,
 	openConversationComposer,
 	sendMessage,
 	workspacePanel,
@@ -264,13 +265,7 @@ test.describe("Core user flows smoke", () => {
 				`provider model create failed with ${modelResult.status}: ${modelResult.error ?? ""}`,
 			).toBe(true);
 
-			await page.goto("/settings", { waitUntil: "domcontentloaded" });
-			await page.waitForLoadState("networkidle");
-			await page.getByRole("link", { name: "Administration" }).click();
-			await expect(page.getByTestId("admin-system-screen")).toBeVisible({
-				timeout: 10000,
-			});
-			await page.getByTestId("system-nav-models").click();
+			await openAdministration(page, "models");
 
 			const row = page.getByTestId(`provider-row-${providerId}`);
 			await expect(row).toBeVisible({ timeout: 15000 });

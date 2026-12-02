@@ -1,5 +1,4 @@
 <script lang="ts">
-import { page } from "$app/state";
 // The admin System screen.
 //
 // Thirteen stacked cards became seven named pages behind a left navigator plus
@@ -65,12 +64,10 @@ import LimitsPage from "./system/LimitsPage.svelte";
 import ModelsPage from "./system/ModelsPage.svelte";
 import SkillDialog from "./system/SkillDialog.svelte";
 import SkillsPage from "./system/SkillsPage.svelte";
-import SystemNav from "./system/SystemNav.svelte";
 import SystemSaveBar from "./system/SystemSaveBar.svelte";
 import SystemSearch from "./system/SystemSearch.svelte";
 import { buildModelOptionGroups } from "./system/model-options";
 import {
-	keyCountForPage,
 	pageForKey,
 	type SystemPageId,
 	type SystemSearchItem,
@@ -85,8 +82,11 @@ let {
 	envDefaults = {},
 	availableModels = [],
 	adminSaving = false,
-	adminMessage = "",
-	adminError = "",
+	adminError = false,
+	current = "general",
+	onSelect,
+	onDirtyCounts,
+	onDiscard,
 	onSaveAdminConfig,
 }: {
 	adminConfig: Record<string, string>;
@@ -105,19 +105,21 @@ let {
 		iconUrl?: string | null;
 	}>;
 	adminSaving?: boolean;
-	adminMessage?: string;
-	adminError?: string;
+	adminError?: boolean;
+	current?: SystemPageId | undefined;
+	onSelect?: (page: SystemPageId) => void;
+	onDirtyCounts?: (counts: Partial<Record<SystemPageId, number>>) => void;
+	onDiscard?: () => void;
 	// Widened additively: the pane sends only what changed, so an untouched key
 	// never gets an admin_config row (and a masked secret is never re-sent).
 	// An explicit `false` result means the write was rejected and the edits
 	// stay pending. `unknown` rather than a union: a handler that returns
 	// nothing (every test mock does) must stay assignable.
-	onSaveAdminConfig: (patch?: Record<string, string>) => unknown;
+	onSaveAdminConfig: (patch: Record<string, string>) => unknown;
 } = $props();
 
 // --- page + pending-change state -----------------------------------------
 
-let activePage = $state<SystemPageId>("general");
 let diagnosticsTab = $state("toolHealth");
 let highlightKey = $state("");
 let highlightTimer: ReturnType<typeof setTimeout> | undefined;
@@ -127,7 +129,6 @@ let highlightTimer: ReturnType<typeof setTimeout> | undefined;
 // reads THIS, which is reactive whatever the parent passed in.
 let draft = $state<Record<string, string>>({});
 let baselineReady = $state(false);
-let lastSavedAt = $state("");
 let leaveGuardOpen = $state(false);
 let pendingNavigation: (() => void) | null = null;
 
@@ -177,20 +178,21 @@ const dirtyKeys = $derived.by(() => {
 	);
 });
 
+$effect(() => {
+	if (!onDirtyCounts) return;
+	const counts: Partial<Record<SystemPageId, number>> = {};
+	for (const key of dirtyKeys) {
+		const owner = pageForKey(key) ?? "advanced";
+		counts[owner] = (counts[owner] ?? 0) + 1;
+	}
+	onDirtyCounts(counts);
+});
+
 const dirtySet = $derived(new Set(dirtyKeys));
 
 function isDirty(key: string): boolean {
 	return dirtySet.has(key);
 }
-
-const dirtyByPage = $derived.by(() => {
-	const counts: Partial<Record<SystemPageId, number>> = {};
-	for (const key of dirtyKeys) {
-		const page = pageForKey(key) ?? "advanced";
-		counts[page] = (counts[page] ?? 0) + 1;
-	}
-	return counts;
-});
 
 const invalidKeys = $derived.by(() =>
 	ADVANCED_KEY_SPECS.filter((spec) => {
@@ -215,13 +217,15 @@ function revertValue(key: string) {
 }
 
 function discardAll() {
+	onDiscard?.();
 	for (const key of dirtyKeys) {
 		setValue(key, baseline[key] ?? "");
 	}
 }
 
 async function saveChanges() {
-	if (dirtyKeys.length === 0 || invalidKeys.length > 0) return;
+	if (adminSaving || dirtyKeys.length === 0 || invalidKeys.length > 0)
+		return false;
 	const patch: Record<string, string> = {};
 	for (const key of dirtyKeys) {
 		const value = asString(draft[key]);
@@ -236,16 +240,12 @@ async function saveChanges() {
 		if (isUnwiredAdminConfigKey(key)) continue;
 		patch[key] = value;
 	}
+	const submitted = { ...draft };
 	const saved = await onSaveAdminConfig(patch);
-	// A rejected write must not clear the pending marks: the admin would be
-	// told everything is saved while the server still holds the old values.
-	if (saved === false) return;
-	commitSaved({ ...draft });
-	lastSavedAt = new Date().toLocaleTimeString(undefined, {
-		hour: "2-digit",
-		minute: "2-digit",
-	});
+	if (saved === false) return false;
+	commitSaved(submitted);
 	void loadOverrideMeta();
+	return true;
 }
 
 // Guarded: several component tests mock `$app/navigation` with only the
@@ -253,6 +253,7 @@ async function saveChanges() {
 try {
 	beforeNavigate((navigation) => {
 		if (dirtyKeys.length === 0 || leaveGuardOpen) return;
+		if (navigation.to?.url.pathname === "/admin") return;
 		if (navigation.type === "leave") return;
 		navigation.cancel();
 		const target = navigation.to?.url;
@@ -868,18 +869,6 @@ $effect(() => {
 	void loadEffectiveConfig();
 });
 
-// The Knowledge/tool deep link (/admin#diagnostics) opens the
-// read-only page rather than scrolling a card into the middle of a form.
-$effect(() => {
-	const section = page.url?.hash;
-	if (section === "#diagnostics") {
-		activePage = "diagnostics";
-		diagnosticsTab = "toolHealth";
-	} else if (section === "#integrations") {
-		activePage = "integrations";
-	}
-});
-
 // --- model option groups --------------------------------------------------
 
 const modelGroups = $derived(
@@ -1041,7 +1030,7 @@ const searchItems = $derived.by(() => {
 });
 
 function goToSearchResult(item: SystemSearchItem) {
-	activePage = item.page;
+	onSelect?.(item.page);
 	if (item.id.startsWith("provider:")) {
 		openProviderId = item.id.slice("provider:".length);
 		return;
@@ -1055,7 +1044,12 @@ function highlight(key: string) {
 	clearTimeout(highlightTimer);
 	requestAnimationFrame(() => {
 		const node = document.querySelector(`[data-config-key="${key}"]`);
-		node?.scrollIntoView({ behavior: "smooth", block: "center" });
+		node?.scrollIntoView({
+			behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+				? "instant"
+				: "smooth",
+			block: "center",
+		});
 	});
 	highlightTimer = setTimeout(() => {
 		highlightKey = "";
@@ -1063,20 +1057,10 @@ function highlight(key: string) {
 }
 </script>
 
-<div class="sys-shell" data-testid="admin-system-screen">
-	<SystemNav
-		active={activePage}
-		{dirtyByPage}
-		counts={{ skills: systemSkills.length, advanced: keyCountForPage('advanced') }}
-		onselect={(page) => {
-			activePage = page;
-		}}
-	/>
-
-	<div class="sys-main">
+<div class="sys-main" data-testid="admin-system-screen">
 		<SystemSearch items={searchItems} onselect={goToSearchResult} />
 
-		{#if activePage === 'general'}
+		{#if current === 'general'}
 			<GeneralPage
 				adminConfig={draft}
 				{envDefaults}
@@ -1085,7 +1069,7 @@ function highlight(key: string) {
 				{setValue}
 				{resetValue}
 			/>
-		{:else if activePage === 'models'}
+		{:else if current === 'models'}
 			<ModelsPage
 				adminConfig={draft}
 				{envDefaults}
@@ -1128,7 +1112,7 @@ function highlight(key: string) {
 					</ProviderList>
 				{/snippet}
 			</ModelsPage>
-		{:else if activePage === 'aiTasks'}
+		{:else if current === 'aiTasks'}
 			<AiTasksPage
 				{curationModelGroups}
 				adminConfig={draft}
@@ -1140,7 +1124,7 @@ function highlight(key: string) {
 				{setValue}
 				{resetValue}
 			/>
-		{:else if activePage === 'integrations'}
+		{:else if current === 'integrations'}
 			<IntegrationsPage
 				adminConfig={draft}
 				{envDefaults}
@@ -1151,7 +1135,7 @@ function highlight(key: string) {
 				{resetValue}
 				{revertValue}
 			/>
-		{:else if activePage === 'limits'}
+		{:else if current === 'limits'}
 			<LimitsPage
 				adminConfig={draft}
 				{envDefaults}
@@ -1160,7 +1144,7 @@ function highlight(key: string) {
 				{setValue}
 				{resetValue}
 			/>
-		{:else if activePage === 'skills'}
+		{:else if current === 'skills'}
 			<SkillsPage
 				skills={systemSkills}
 				loading={systemSkillsLoading}
@@ -1176,7 +1160,7 @@ function highlight(key: string) {
 						published ? { published: true, enabled: true } : { published: false },
 					)}
 			/>
-		{:else if activePage === 'advanced'}
+		{:else if current === 'advanced'}
 			<AdvancedPage
 				adminConfig={draft}
 				{envDefaults}
@@ -1202,18 +1186,16 @@ function highlight(key: string) {
 			/>
 		{/if}
 
+	{#if dirtyKeys.length > 0}
 		<SystemSaveBar
 			pending={dirtyKeys.length}
-			pendingByPage={dirtyByPage}
 			saving={adminSaving}
 			invalid={invalidKeys.length}
-			{lastSavedAt}
-			message={adminMessage}
 			error={adminError}
 			onSave={() => void saveChanges()}
 			onDiscard={discardAll}
 		/>
-	</div>
+	{/if}
 </div>
 
 {#if showProviderForm}
@@ -1274,8 +1256,12 @@ function highlight(key: string) {
 			leaveNow();
 		}}
 		onSave={async () => {
-			await saveChanges();
-			leaveNow();
+			const saved = await saveChanges();
+			if (saved && dirtyKeys.length === 0) leaveNow();
+			else {
+				leaveGuardOpen = false;
+				pendingNavigation = null;
+			}
 		}}
 	/>
 {/if}

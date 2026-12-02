@@ -1,13 +1,11 @@
 // Which page owns which config key.
 //
-// The navigator badge, the save bar's breakdown and the search index all need
-// the same answer, and a key that belongs to no page would be a key whose
-// pending edit the bar counts but no page can show.
+// Search, pending counts and the navigation guard use the same page mapping.
 
 import { ADVANCED_KEY_SPECS } from "$lib/config/admin-config-registry";
 import type { I18nKey } from "$lib/i18n";
 
-const SYSTEM_PAGE_IDS = [
+export const SYSTEM_PAGE_IDS = [
 	"general",
 	"models",
 	"aiTasks",
@@ -40,8 +38,8 @@ const NAMED_PAGE_KEYS: Partial<Record<SystemPageId, string[]>> = {
 		"DEFAULT_NEW_USER_MODEL",
 		// The two built-in icon keys are NOT listed: nothing on the System screen
 		// renders a picker for them (the `kind: "built-in"` icon target has no
-		// call site), and claiming them here would put them in the navigator's
-		// count and out of the Diagnostics "never surfaced" list while a search
+		// call site), and claiming them here would take them out of the
+		// Diagnostics "never surfaced" list while a search
 		// hit or a dirty badge routed to a page with no matching row.
 	],
 	aiTasks: [
@@ -127,12 +125,6 @@ const SYSTEM_PAGE_BY_KEY: Readonly<Record<string, SystemPageId>> = (() => {
 
 export function pageForKey(key: string): SystemPageId | undefined {
 	return SYSTEM_PAGE_BY_KEY[key];
-}
-
-/** How many keys a page actually renders — the navigator's plain count. */
-export function keyCountForPage(page: SystemPageId): number {
-	return Object.values(SYSTEM_PAGE_BY_KEY).filter((owner) => owner === page)
-		.length;
 }
 
 /** One row in the screen-wide search: a setting, a key, or a provider. */

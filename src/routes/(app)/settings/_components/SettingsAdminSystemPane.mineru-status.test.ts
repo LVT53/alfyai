@@ -93,7 +93,7 @@ function renderPane(adminConfig: Record<string, string> = {}) {
 }
 
 async function openIntegrations(utils: ReturnType<typeof renderPane>) {
-	await fireEvent.click(utils.getByTestId("system-nav-integrations"));
+	await utils.rerender({ current: "integrations" });
 	await waitFor(() => {
 		expect(utils.getByTestId("system-page-integrations")).toBeInTheDocument();
 	});

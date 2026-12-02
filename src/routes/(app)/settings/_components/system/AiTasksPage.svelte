@@ -166,7 +166,7 @@ function canResetKey(key: string): boolean {
 										<p class="sys-help">
 											{$t(`admin.system.atlas.tasks.${row.task}.meaning` as I18nKey)}
 										</p>
-										<span class="sys-key">{row.key}</span>
+										<span class="setting-key">{row.key}</span>
 									</td>
 									<td>
 										<ModelSelect
@@ -438,7 +438,7 @@ function canResetKey(key: string): boolean {
 						onchange={(next) => setValue(key, next)}
 					/>
 					<p class="sys-help">{$t(field.help as I18nKey)}</p>
-					<span class="sys-key">{key}</span>
+					<span class="setting-key">{key}</span>
 				</div>
 			{/each}
 		</div>
@@ -494,7 +494,7 @@ function canResetKey(key: string): boolean {
 				onchange={(next) => setValue('SYSTEM_PROMPT', next)}
 			/>
 			<div class="sys-row-control" style="justify-content: space-between; margin-top: 6px">
-				<span class="sys-key">SYSTEM_PROMPT</span>
+				<span class="setting-key">SYSTEM_PROMPT</span>
 				<span class="sys-count">
 					{$t('admin.system.charCount', {
 						count: String(systemPromptLength),

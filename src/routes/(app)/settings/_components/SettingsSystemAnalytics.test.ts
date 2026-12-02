@@ -502,7 +502,7 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 	});
 
 	it("renders the Per-User Breakdown under the By user tab", async () => {
-		const { getByRole, getByText, queryByText } = render(
+		const { rerender, getByText, queryByText } = render(
 			SettingsSystemAnalytics,
 			{
 				analyticsData: systemWithPerUserFixture(),
@@ -519,7 +519,7 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 		// Not shown until the By user tab is active.
 		expect(queryByText("Per-User Breakdown")).not.toBeInTheDocument();
 
-		await fireEvent.click(getByRole("tab", { name: "By user" }));
+		await rerender({ activeTab: "byUser" });
 
 		expect(getByText("Per-User Breakdown")).toBeInTheDocument();
 		expect(getByText("User Two")).toBeInTheDocument();
@@ -565,7 +565,7 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 	}
 
 	it("shows user-authored messages in the By user table, and the billed calls in their own column", async () => {
-		const { getByRole, container } = render(SettingsSystemAnalytics, {
+		const { rerender, container } = render(SettingsSystemAnalytics, {
 			analyticsData: messageGrainPerUserFixture(),
 			modelNames: {},
 			onRetry: vi.fn(),
@@ -576,7 +576,7 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 			onExcludedUsersChange: vi.fn(),
 		});
 
-		await fireEvent.click(getByRole("tab", { name: "By user" }));
+		await rerender({ activeTab: "byUser" });
 
 		const panel = container.querySelector(
 			"#system-analytics-byuser-panel",
@@ -602,7 +602,7 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 
 	it("plots user-authored messages in the top-10 By user bars", async () => {
 		chartConfigs.length = 0;
-		const { getByRole } = render(SettingsSystemAnalytics, {
+		const { rerender } = render(SettingsSystemAnalytics, {
 			analyticsData: messageGrainPerUserFixture(),
 			modelNames: {},
 			onRetry: vi.fn(),
@@ -613,7 +613,7 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 			onExcludedUsersChange: vi.fn(),
 		});
 
-		await fireEvent.click(getByRole("tab", { name: "By user" }));
+		await rerender({ activeTab: "byUser" });
 		await vi.waitFor(() => {
 			expect(chartConfigs.length).toBeGreaterThan(0);
 		});
@@ -629,7 +629,7 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 	it("sorts the By user table by messages written, not by calls billed", async () => {
 		const base = messageGrainPerUserFixture();
 		const [writerOne] = base.perUser ?? [];
-		const { getByRole, container } = render(SettingsSystemAnalytics, {
+		const { rerender, container } = render(SettingsSystemAnalytics, {
 			analyticsData: {
 				...base,
 				perUser: [
@@ -655,7 +655,7 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 			onExcludedUsersChange: vi.fn(),
 		});
 
-		await fireEvent.click(getByRole("tab", { name: "By user" }));
+		await rerender({ activeTab: "byUser" });
 
 		expect(
 			byUserRowText(container).map((cells) => [cells[0], cells[1]]),
@@ -666,7 +666,7 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 	});
 
 	it("renders the Excluded Users control under the By user tab", async () => {
-		const { getByRole, getByText } = render(SettingsSystemAnalytics, {
+		const { rerender, getByText } = render(SettingsSystemAnalytics, {
 			analyticsData: systemFixture(),
 			modelNames: {},
 			onRetry: vi.fn(),
@@ -679,7 +679,7 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 			onExcludedUsersChange: vi.fn(),
 		});
 
-		await fireEvent.click(getByRole("tab", { name: "By user" }));
+		await rerender({ activeTab: "byUser" });
 
 		const excludedCard = getByText("Excluded Users").closest("section");
 		expect(excludedCard).not.toBeNull();
@@ -689,7 +689,7 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 	});
 
 	it("renders the per-model usage table under the Usage by model tab", async () => {
-		const { getByRole, getByText, getAllByText } = render(
+		const { rerender, getByText, getAllByText } = render(
 			SettingsSystemAnalytics,
 			{
 				analyticsData: systemWithByModelFixture(),
@@ -703,7 +703,7 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 			},
 		);
 
-		await fireEvent.click(getByRole("tab", { name: "Usage by model" }));
+		await rerender({ activeTab: "byModel" });
 
 		expect(getByText("Model A")).toBeInTheDocument();
 		expect(getByText("OpenAI")).toBeInTheDocument();
@@ -715,7 +715,7 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 	});
 
 	it("shows an empty state when byModel is empty on the Usage by model tab", async () => {
-		const { getByRole, getByText } = render(SettingsSystemAnalytics, {
+		const { rerender, getByText } = render(SettingsSystemAnalytics, {
 			analyticsData: systemFixture(),
 			modelNames: {},
 			onRetry: vi.fn(),
@@ -726,29 +726,24 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 			onExcludedUsersChange: vi.fn(),
 		});
 
-		await fireEvent.click(getByRole("tab", { name: "Usage by model" }));
+		await rerender({ activeTab: "byModel" });
 
 		expect(getByText("No analytics data yet.")).toBeInTheDocument();
 	});
 
 	it("renders the Parallel API tab only when parallel data is present", async () => {
-		const { getByRole, getByText, queryByRole } = render(
-			SettingsSystemAnalytics,
-			{
-				analyticsData: systemWithParallelFixture(),
-				modelNames: {},
-				onRetry: vi.fn(),
-				selectedSystemMonth: null,
-				onSystemMonthChange: vi.fn(),
-				allUsers: [],
-				excludedUserIds: [],
-				onExcludedUsersChange: vi.fn(),
-			},
-		);
+		const { rerender, getByRole, getByText } = render(SettingsSystemAnalytics, {
+			analyticsData: systemWithParallelFixture(),
+			modelNames: {},
+			onRetry: vi.fn(),
+			selectedSystemMonth: null,
+			onSystemMonthChange: vi.fn(),
+			allUsers: [],
+			excludedUserIds: [],
+			onExcludedUsersChange: vi.fn(),
+		});
 
-		expect(queryByRole("tab", { name: "Parallel API" })).toBeInTheDocument();
-
-		await fireEvent.click(getByRole("tab", { name: "Parallel API" }));
+		await rerender({ activeTab: "parallel" });
 
 		expect(getByText("Turbo searches")).toBeInTheDocument();
 		expect(getByText("Extract fetches")).toBeInTheDocument();
@@ -760,15 +755,12 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 	});
 
 	it("separates searched turns, embedded pictures, browser outcomes and sub-cent billing", async () => {
-		const { getByRole, getByTestId, rerender } = render(
-			SettingsSystemAnalytics,
-			{
-				analyticsData: systemWithParallelFixture(),
-				modelNames: {},
-				onRetry: vi.fn(),
-			},
-		);
-		await fireEvent.click(getByRole("tab", { name: "Parallel API" }));
+		const { getByTestId, rerender } = render(SettingsSystemAnalytics, {
+			analyticsData: systemWithParallelFixture(),
+			modelNames: {},
+			onRetry: vi.fn(),
+		});
+		await rerender({ activeTab: "parallel" });
 		const panel = getByTestId("picture-search-analytics");
 		expect(panel).toHaveTextContent("2 of 20");
 		expect(panel).toHaveTextContent("10%");
@@ -793,7 +785,7 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 	});
 
 	it("shows the allowance meter, the counted-cost tile and the month columns", async () => {
-		const { getByRole, getByTestId, getByText } = render(
+		const { rerender, getByTestId, getByText } = render(
 			SettingsSystemAnalytics,
 			{
 				analyticsData: systemWithParallelFixture(),
@@ -807,7 +799,7 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 			},
 		);
 
-		await fireEvent.click(getByRole("tab", { name: "Parallel API" }));
+		await rerender({ activeTab: "parallel" });
 
 		// The used figure is the month's list price against the allowance, and
 		// the reset line's figure is what users were charged — the same month,
@@ -842,7 +834,7 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 			month: "2026-06",
 		};
 
-		const { getByRole, getByTestId } = render(SettingsSystemAnalytics, {
+		const { rerender, getByTestId } = render(SettingsSystemAnalytics, {
 			analyticsData: fixture,
 			modelNames: {},
 			onRetry: vi.fn(),
@@ -853,7 +845,7 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 			onExcludedUsersChange: vi.fn(),
 		});
 
-		await fireEvent.click(getByRole("tab", { name: "Parallel API" }));
+		await rerender({ activeTab: "parallel" });
 
 		expect(getByTestId("parallel-allowance-fill").style.width).toBe("100%");
 	});
@@ -881,7 +873,7 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 
 		// Overview now draws its columns with the shared chassis chart; the
 		// By user tab is where Chart.js still runs.
-		const { getByRole } = render(SettingsSystemAnalytics, {
+		const { rerender } = render(SettingsSystemAnalytics, {
 			analyticsData: {
 				...systemFixture(),
 				perUser: [
@@ -911,7 +903,7 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 			onExcludedUsersChange: vi.fn(),
 		});
 
-		await fireEvent.click(getByRole("tab", { name: "By user" }));
+		await rerender({ activeTab: "byUser" });
 
 		await vi.waitFor(() => {
 			expect(chartConfigs.length).toBeGreaterThan(0);
@@ -942,7 +934,7 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 	// Analytics overhaul (frontend half) — status badge, retired grouping, and
 	// the "Show retired" toggle on the Usage by model tab.
 	it("shows status badges, hides retired models by default, and reveals them via Show retired", async () => {
-		const { getByRole, getByText, getByLabelText, queryByText } = render(
+		const { rerender, getByText, getByLabelText, queryByText } = render(
 			SettingsSystemAnalytics,
 			{
 				analyticsData: systemWithAvailabilityFixture(),
@@ -956,7 +948,7 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 			},
 		);
 
-		await fireEvent.click(getByRole("tab", { name: "Usage by model" }));
+		await rerender({ activeTab: "byModel" });
 
 		expect(getByText("Model Active")).toBeInTheDocument();
 		expect(getByText("Model Disabled")).toBeInTheDocument();
@@ -980,7 +972,7 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 	// Analytics overhaul (frontend half) — the User/Provider/Model filters
 	// call GET /api/analytics (via fetchAnalytics) with the new filter params.
 	it("calls fetchAnalytics with the selected filter params", async () => {
-		const { getByRole, getByLabelText } = render(SettingsSystemAnalytics, {
+		const { rerender, getByLabelText } = render(SettingsSystemAnalytics, {
 			analyticsData: systemWithAvailabilityFixture(),
 			modelNames: { "model-active": "Model Active" },
 			onRetry: vi.fn(),
@@ -993,7 +985,7 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 			onExcludedUsersChange: vi.fn(),
 		});
 
-		await fireEvent.click(getByRole("tab", { name: "Usage by model" }));
+		await rerender({ activeTab: "byModel" });
 
 		await fireEvent.change(getByLabelText("User"), {
 			target: { value: "user-2" },
@@ -1029,7 +1021,7 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 	it("surfaces a failed filtered fetch in the page error state", async () => {
 		fetchAnalyticsMock.mockRejectedValue(new Error("Filtered fetch failed"));
 		const onRetry = vi.fn();
-		const { getByRole, getByLabelText, getByText } = render(
+		const { rerender, getByRole, getByLabelText, getByText } = render(
 			SettingsSystemAnalytics,
 			{
 				analyticsData: systemWithAvailabilityFixture(),
@@ -1045,7 +1037,7 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 			},
 		);
 
-		await fireEvent.click(getByRole("tab", { name: "Usage by model" }));
+		await rerender({ activeTab: "byModel" });
 		await fireEvent.change(getByLabelText("User"), {
 			target: { value: "user-2" },
 		});
@@ -1059,7 +1051,7 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 
 		expect(onRetry).toHaveBeenCalled();
 		await vi.waitFor(() => {
-			expect(getByRole("tab", { name: "Usage by model" })).toBeInTheDocument();
+			expect(getByText("Model calls")).toBeInTheDocument();
 		});
 	});
 
@@ -1067,7 +1059,7 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 	// from the new read-model sections, and its top-10 tables expand/collapse.
 	describe("Tools & latency tab", () => {
 		it("renders the tools, commands/skills, and latency-by-prompt-size cards", async () => {
-			const { getByRole, getByText, getAllByText } = render(
+			const { rerender, getByText, getAllByText } = render(
 				SettingsSystemAnalytics,
 				{
 					analyticsData: systemWithToolsAndLatencyFixture(),
@@ -1081,7 +1073,7 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 				},
 			);
 
-			await fireEvent.click(getByRole("tab", { name: "Tools & latency" }));
+			await rerender({ activeTab: "toolsLatency" });
 
 			expect(getByText("tool_0")).toBeInTheDocument();
 			expect(getByText("Commands, skills and actions")).toBeInTheDocument();
@@ -1092,7 +1084,7 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 		});
 
 		it("caps the tools table at 10 rows and expands/collapses via View all / Show fewer", async () => {
-			const { getByRole, getByText, queryByText } = render(
+			const { rerender, getByText, queryByText } = render(
 				SettingsSystemAnalytics,
 				{
 					analyticsData: systemWithToolsAndLatencyFixture(),
@@ -1106,7 +1098,7 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 				},
 			);
 
-			await fireEvent.click(getByRole("tab", { name: "Tools & latency" }));
+			await rerender({ activeTab: "toolsLatency" });
 
 			// 12 tools total, sorted by calls desc by default -> tool_0..tool_9 (top 10).
 			expect(getByText("tool_9")).toBeInTheDocument();
@@ -1131,7 +1123,7 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 		// generic "Click" a UI action gets.
 		it("labels regenerate and edit_resend rows by kind, in English and Hungarian", async () => {
 			const fixture = systemWithToolsAndLatencyFixture();
-			const { getByRole, container } = render(SettingsSystemAnalytics, {
+			const { rerender, container } = render(SettingsSystemAnalytics, {
 				analyticsData: {
 					...fixture,
 					commandsAndSkills: [
@@ -1149,7 +1141,7 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 				onExcludedUsersChange: vi.fn(),
 			});
 
-			await fireEvent.click(getByRole("tab", { name: "Tools & latency" }));
+			await rerender({ activeTab: "toolsLatency" });
 
 			const pills = () =>
 				[...container.querySelectorAll(".kind-pill")].map(
@@ -1175,7 +1167,7 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 	// must not disappear from the card's arithmetic just because its row moved
 	// into the collapsed group below.
 	it("totals every model in scope in the pinned Total row, retired included", async () => {
-		const { getByRole, container } = render(SettingsSystemAnalytics, {
+		const { rerender, container } = render(SettingsSystemAnalytics, {
 			analyticsData: systemWithRetiredSpendFixture(),
 			modelNames: {},
 			onRetry: vi.fn(),
@@ -1186,7 +1178,7 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 			onExcludedUsersChange: vi.fn(),
 		});
 
-		await fireEvent.click(getByRole("tab", { name: "Usage by model" }));
+		await rerender({ activeTab: "byModel" });
 
 		const statValues = [...container.querySelectorAll(".stat-num")]
 			.map((node) => node.textContent?.trim() ?? "")
@@ -1209,7 +1201,7 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 	// row list, which renders five rows of em-dashes instead of the empty
 	// state.
 	it("shows the latency empty state when no prompt-size bucket has any turns", async () => {
-		const { getByRole, container } = render(SettingsSystemAnalytics, {
+		const { rerender, container } = render(SettingsSystemAnalytics, {
 			analyticsData: systemWithEmptyLatencyFixture(),
 			modelNames: {},
 			onRetry: vi.fn(),
@@ -1220,7 +1212,7 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 			onExcludedUsersChange: vi.fn(),
 		});
 
-		await fireEvent.click(getByRole("tab", { name: "Tools & latency" }));
+		await rerender({ activeTab: "toolsLatency" });
 
 		const latencyCard = [...container.querySelectorAll("section")]
 			.filter((node) => node.textContent?.includes("Latency by prompt size"))
@@ -1234,7 +1226,7 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 	// way the card titles (and the byModel columns) do — a plain const would
 	// freeze the labels in whatever language was active at mount.
 	it("relabels the Tools table when the UI language changes", async () => {
-		const { getByRole, container } = render(SettingsSystemAnalytics, {
+		const { rerender, container } = render(SettingsSystemAnalytics, {
 			analyticsData: systemWithToolsAndLatencyFixture(),
 			modelNames: {},
 			onRetry: vi.fn(),
@@ -1245,7 +1237,7 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 			onExcludedUsersChange: vi.fn(),
 		});
 
-		await fireEvent.click(getByRole("tab", { name: "Tools & latency" }));
+		await rerender({ activeTab: "toolsLatency" });
 		const { uiLanguage } = await import("$lib/stores/settings");
 		uiLanguage.set("hu");
 		await tick();
@@ -1266,7 +1258,7 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 	// that change nothing — and on Overview they would leave the hero (from the
 	// unfiltered prop) disagreeing with the Total row of the table below it.
 	it("offers the filters only on the tabs that honour them", async () => {
-		const { getByRole, queryByLabelText } = render(SettingsSystemAnalytics, {
+		const { rerender, queryByLabelText } = render(SettingsSystemAnalytics, {
 			analyticsData: systemFixture(),
 			modelNames: {},
 			onRetry: vi.fn(),
@@ -1280,11 +1272,11 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 		expect(queryByLabelText("User")).toBeNull();
 		expect(queryByLabelText("Provider")).toBeNull();
 
-		await fireEvent.click(getByRole("tab", { name: "Usage by model" }));
+		await rerender({ activeTab: "byModel" });
 		expect(queryByLabelText("User")).not.toBeNull();
 		expect(queryByLabelText("Provider")).not.toBeNull();
 
-		await fireEvent.click(getByRole("tab", { name: "By user" }));
+		await rerender({ activeTab: "byUser" });
 		expect(queryByLabelText("User")).toBeNull();
 	});
 

@@ -5,7 +5,11 @@ import { eq } from "drizzle-orm";
 import { db } from "../../src/lib/server/db";
 import { providerModels, providers } from "../../src/lib/server/db/schema";
 import { normalizeSystemPromptReference } from "../../src/lib/server/prompts";
-import { login, waitForHydration } from "./helpers";
+import {
+	login,
+	openAdministration,
+	selectAdministrationSection,
+} from "./helpers";
 import {
 	comfyRequests,
 	type FakePictureServers,
@@ -118,39 +122,6 @@ async function setAdminOverrideViaApi(page: Page, key: string, value: string) {
 	).toBe(true);
 }
 
-// The System screen opens on its General page; every other setting is one
-// navigator click away.
-async function openAdministrationTab(page: Page, section = "general") {
-	await page.goto("/settings");
-	await waitForHydration(page);
-	const index = page.getByRole("navigation", { name: "Settings sections" });
-	const trigger = index.getByRole("button");
-	const administration = index.getByRole("link", { name: "Administration" });
-	await expect(trigger.or(administration)).toBeVisible();
-	if (await trigger.isVisible()) {
-		await trigger.click();
-		await page
-			.getByRole("dialog", { name: "Sections" })
-			.getByRole("link", { name: "Administration" })
-			.click();
-	} else {
-		await administration.click();
-	}
-	await expect(page.getByTestId("admin-system-screen")).toBeVisible();
-	if (section !== "general") {
-		await page.getByTestId(`system-nav-${section}`).click();
-	}
-}
-
-async function openAdministrationUsersPane(page: Page) {
-	await page.goto("/settings");
-	await page.waitForLoadState("networkidle");
-	await page.getByRole("link", { name: "Administration" }).click();
-	await expect(page.getByTestId("admin-system-screen")).toBeVisible();
-	await page.getByRole("button", { name: "Users" }).click();
-	await expect(page.getByRole("button", { name: "Create User" })).toBeVisible();
-}
-
 async function savePromptFromUi(page: Page, value: string) {
 	const field = page.locator("#SYSTEM_PROMPT");
 	await field.scrollIntoViewIfNeeded();
@@ -167,23 +138,14 @@ async function savePromptFromUi(page: Page, value: string) {
 		page.getByTestId("system-save").click(),
 	]);
 
-	await expect(page.getByText("Configuration saved.")).toBeVisible();
-}
-
-async function reloadAdministrationTab(page: Page, section = "general") {
-	await page.reload();
-	await page.waitForLoadState("networkidle");
-	await expect(page.getByTestId("admin-system-screen")).toBeVisible();
-	if (section !== "general") {
-		await page.getByTestId(`system-nav-${section}`).click();
-	}
+	await expect(page.getByTestId("system-save-bar")).toHaveCount(0);
 }
 
 test.describe("Admin prompt settings", () => {
 	test.beforeEach(async ({ page }) => {
 		await login(page);
 		await setPromptOverrideViaApi(page, "");
-		await openAdministrationTab(page, "aiTasks");
+		await openAdministration(page, "aiTasks");
 	});
 
 	test.afterEach(async ({ page }) => {
@@ -212,7 +174,7 @@ test.describe("Admin prompt settings", () => {
 			expect(savedConfig.overrides.SYSTEM_PROMPT).toBeUndefined();
 		}
 
-		await reloadAdministrationTab(page, "aiTasks");
+		await openAdministration(page, "aiTasks");
 		await expect(page.locator("#SYSTEM_PROMPT")).toHaveValue(builtInPrompt);
 	});
 
@@ -225,7 +187,7 @@ test.describe("Admin prompt settings", () => {
 		const savedConfig = await fetchAdminConfig(page);
 		expect(savedConfig.overrides.SYSTEM_PROMPT).toBe(customPrompt);
 
-		await reloadAdministrationTab(page, "aiTasks");
+		await openAdministration(page, "aiTasks");
 		await expect(page.locator("#SYSTEM_PROMPT")).toHaveValue(customPrompt);
 	});
 
@@ -241,7 +203,7 @@ test.describe("Admin prompt settings", () => {
 		const savedConfig = await fetchAdminConfig(page);
 		expect(savedConfig.overrides.SYSTEM_PROMPT).toBeUndefined();
 
-		await reloadAdministrationTab(page, "aiTasks");
+		await openAdministration(page, "aiTasks");
 		await expect(page.locator("#SYSTEM_PROMPT")).toHaveValue(builtInPrompt);
 	});
 });
@@ -255,7 +217,7 @@ test.describe("Admin model routing settings", () => {
 	test.beforeEach(async ({ page }) => {
 		await login(page);
 		await setAdminOverrideViaApi(page, "MODEL_TIMEOUT_FAILOVER_TIMEOUT_MS", "");
-		await openAdministrationTab(page, "models");
+		await openAdministration(page, "models");
 	});
 
 	test.afterEach(async ({ page }) => {
@@ -285,7 +247,7 @@ test.describe("Admin model routing settings", () => {
 		// Only the edited key was written.
 		expect(savedConfig.overrides.MAX_MESSAGE_LENGTH).toBeUndefined();
 
-		await reloadAdministrationTab(page, "models");
+		await openAdministration(page, "models");
 		await expect(
 			page.locator("#MODEL_TIMEOUT_FAILOVER_TIMEOUT_MS"),
 		).toHaveValue("4500");
@@ -343,7 +305,7 @@ test.describe("Admin provider table layout", () => {
 		]);
 
 		await login(page);
-		await openAdministrationTab(page, "models");
+		await openAdministration(page, "models");
 	});
 
 	test.afterEach(async () => {
@@ -425,7 +387,7 @@ test.describe("Admin model form dialog", () => {
 		});
 
 		await login(page);
-		await openAdministrationTab(page, "models");
+		await openAdministration(page, "models");
 		await page.getByTestId(`provider-models-${providerId}`).click();
 	});
 
@@ -511,14 +473,16 @@ test.describe("Admin system screen at phone width", () => {
 	test.beforeEach(async ({ page }) => {
 		await page.setViewportSize({ width: 390, height: 844 });
 		await login(page);
-		await openAdministrationTab(page);
+		await openAdministration(page);
 	});
 
 	for (const section of ["models", "diagnostics"]) {
 		test(`keeps the save bar and its buttons on screen on ${section}`, async ({
 			page,
 		}) => {
-			await page.getByTestId(`system-nav-${section}`).click();
+			await selectAdministrationSection(page, section);
+			await page.getByLabel("App version override").fill("3.01");
+			await selectAdministrationSection(page, section);
 			const bar = page.getByTestId("system-save-bar");
 			await expect(bar).toBeVisible();
 			const viewportWidth = page.viewportSize()?.width ?? 390;
@@ -543,7 +507,7 @@ test.describe("Admin app version settings", () => {
 	test.beforeEach(async ({ page }) => {
 		await login(page);
 		await setAdminOverrideViaApi(page, "APP_VERSION_OVERRIDE", "");
-		await openAdministrationTab(page);
+		await openAdministration(page);
 	});
 
 	test.afterEach(async ({ page }) => {
@@ -582,7 +546,7 @@ test.describe("Admin user management", () => {
 	}, async ({ page }) => {
 		const uniqueEmail = `admin-users-${Date.now()}@local.test`;
 
-		await openAdministrationUsersPane(page);
+		await openAdministration(page, "users");
 
 		// The pane's description became the account summary line under the title
 		// when the rail turned into a table; the width guard stays, so a squeezed
@@ -704,7 +668,7 @@ test.describe("Admin picture model settings", () => {
 		page,
 	}) => {
 		const { qwen, h3 } = servers as FakePictureServers;
-		await openAdministrationTab(page, "integrations");
+		await openAdministration(page, "integrations");
 
 		// The Pictures section shows the switch and both server fields.
 		const model = page.locator("#IMAGE_MODEL");
@@ -724,7 +688,7 @@ test.describe("Admin picture model settings", () => {
 			),
 			page.getByTestId("system-save").click(),
 		]);
-		await expect(page.getByText("Configuration saved.")).toBeVisible();
+		await expect(page.getByTestId("system-save-bar")).toHaveCount(0);
 
 		// The effective config is the stored one, and it survives a reload.
 		const saved = await fetchAdminConfig(page);
@@ -732,7 +696,7 @@ test.describe("Admin picture model settings", () => {
 		expect(saved.currentValues.IMAGE_MODEL).toBe("h3");
 		expect(saved.overrides.COMFYUI_H3_URL).toBe(h3.baseUrl);
 		expect(saved.currentValues.COMFYUI_H3_URL).toBe(h3.baseUrl);
-		await reloadAdministrationTab(page, "integrations");
+		await openAdministration(page, "integrations");
 		await expect(page.locator("#IMAGE_MODEL")).toHaveValue("h3");
 		await expect(page.locator("#COMFYUI_H3_URL")).toHaveValue(h3.baseUrl);
 		await expect(page.locator("#COMFYUI_URL")).toHaveValue(qwen.baseUrl);
@@ -772,7 +736,7 @@ test.describe("Admin picture model settings", () => {
 			),
 			page.getByTestId("system-save").click(),
 		]);
-		await expect(page.getByText("Configuration saved.")).toBeVisible();
+		await expect(page.getByTestId("system-save-bar")).toHaveCount(0);
 		expect((await fetchAdminConfig(page)).currentValues.IMAGE_MODEL).toBe(
 			"qwen",
 		);

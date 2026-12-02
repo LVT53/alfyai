@@ -1,5 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
+import { openAdministration, selectAdministrationSection } from "./helpers";
 
 // Visual capture of the redesigned admin System screen, both themes. Not an
 // assertion suite: it exists so a change to this screen can be reviewed as
@@ -61,15 +62,13 @@ test.describe(() => {
 		mkdirSync(OUT, { recursive: true });
 		await page.setViewportSize({ width: 1500, height: 1100 });
 		await signIn(page);
-		await page.goto("/settings");
-		await page.waitForLoadState("networkidle");
-		await page.getByRole("link", { name: "Administration" }).click();
+		await openAdministration(page);
 		await expect(page.getByTestId("admin-system-screen")).toBeVisible();
 
 		for (const theme of ["light", "dark"] as const) {
 			await setTheme(page, theme);
 			for (const id of PAGES) {
-				await page.getByTestId(`system-nav-${id}`).click();
+				await selectAdministrationSection(page, id);
 				// Tab state survives a page switch, so the dark pass would
 				// otherwise re-photograph whatever tab the light pass left open.
 				if (id === "diagnostics") {
@@ -86,7 +85,7 @@ test.describe(() => {
 			}
 
 			// The Atlas card's other tabs, and the two dialogs.
-			await page.getByTestId("system-nav-aiTasks").click();
+			await selectAdministrationSection(page, "aiTasks");
 			for (const tab of ["Worker & limits", "Research depth", "Pipeline"]) {
 				await page.getByRole("tab", { name: tab }).click();
 				await page.waitForTimeout(200);
@@ -96,7 +95,7 @@ test.describe(() => {
 				});
 			}
 
-			await page.getByTestId("system-nav-diagnostics").click();
+			await selectAdministrationSection(page, "diagnostics");
 			for (const tab of ["Effective configuration", "Routing coverage"]) {
 				await page.getByRole("tab", { name: tab }).click();
 				await page.waitForTimeout(250);
@@ -106,7 +105,7 @@ test.describe(() => {
 				});
 			}
 
-			await page.getByTestId("system-nav-models").click();
+			await selectAdministrationSection(page, "models");
 			await page.getByRole("button", { name: "Add provider" }).click();
 			// Long enough for the dialog's backdrop fade to finish, or the shot
 			// catches the page mid-wash.
@@ -116,7 +115,7 @@ test.describe(() => {
 			});
 			await page.getByRole("button", { name: "Cancel" }).first().click();
 
-			await page.getByTestId("system-nav-skills").click();
+			await selectAdministrationSection(page, "skills");
 			await page.getByRole("button", { name: "New skill" }).click();
 			await page.waitForTimeout(700);
 			await page.screenshot({
@@ -126,7 +125,7 @@ test.describe(() => {
 
 			// The save bar with something pending, and the guard that catches a
 			// navigation away from it.
-			await page.getByTestId("system-nav-limits").click();
+			await selectAdministrationSection(page, "limits");
 			await page.locator("#MAX_MESSAGE_LENGTH").fill("31000");
 			await page.waitForTimeout(200);
 			await page.screenshot({

@@ -879,7 +879,6 @@ const settingsDict = {
 		settings_sectionPreferences: "Preferences",
 		// ADR-0043 slice 18c: 5th Profile section (personal analytics merged in).
 		settings_sectionYourActivity: "Your activity",
-		settings_systemAnalyticsTab: "System analytics",
 		// ADR-0043 slice 18b: Skills summary card + full-screen manager.
 		settings_skillsManagerSummaryLabel: "Skills",
 		settings_skillsManagerTitle: "Skills",
@@ -963,6 +962,10 @@ const settingsDict = {
 		settings_showPassword: "Show password",
 		settings_system: "System",
 		settings_systemTab: "System",
+		"admin.analytics": "Analytics",
+		"admin.unsaved": "Unsaved changes",
+		"admin.discard": "Discard",
+		"admin.saveFailed": "Couldn't save. Your changes are still here.",
 		settings_theme: "Theme",
 		settings_titleLanguage: "Title language",
 		settings_user: "User",
@@ -1219,9 +1222,7 @@ const settingsDict = {
 		// Admin System screen redesign. Appended as one block so the three
 		// redesign branches do not collide in the middle of the file.
 		// ---------------------------------------------------------------
-		"admin.system.nav.title": "System configuration",
 		"admin.system.nav.readOnly": "Read-only",
-		"admin.system.nav.a11y": "System configuration pages",
 		"admin.system.pages.general": "General",
 		"admin.system.pages.models": "Models & providers",
 		"admin.system.pages.aiTasks": "AI tasks",
@@ -1236,8 +1237,6 @@ const settingsDict = {
 		"admin.system.search.results": "{count} settings match",
 		"admin.system.search.goTo": "Go to {page}",
 		"admin.system.appliesImmediately": "Applies immediately",
-		"admin.system.appliesImmediatelyLegend":
-			"marks the controls that write the moment you change them — everything else waits for Save.",
 		"admin.system.unsaved": "Unsaved",
 		"admin.system.unsavedRow": "{label} has unsaved changes",
 		"admin.system.defaultLabel": "Default",
@@ -1288,19 +1287,6 @@ const settingsDict = {
 		"admin.system.unit.chars": "chars",
 		"admin.system.unit.tokens": "tok",
 		"admin.system.unit.words": "words",
-		"admin.system.save.allSaved": "All changes saved",
-		"admin.system.save.lastSaved": "Last saved {time}",
-		"admin.system.save.pendingOne": "1 unsaved change",
-		"admin.system.save.pendingMany": "{count} unsaved changes",
-		"admin.system.save.button": "Save {count} changes",
-		"admin.system.save.buttonOne": "Save 1 change",
-		"admin.system.save.nothing": "Save",
-		"admin.system.save.discard": "Discard",
-		"admin.system.save.savingOne": "Saving 1 change…",
-		"admin.system.save.savingMany": "Saving {count} changes…",
-		"admin.system.save.savingDetail":
-			"Writing admin_config, then reloading the shell",
-		"admin.system.save.pageBreakdown": "{page} · {count}",
 		"admin.system.leave.titleOne": "Leave 1 unsaved change?",
 		"admin.system.leave.titleMany": "Leave {count} unsaved changes?",
 		"admin.system.leave.description":
@@ -3123,7 +3109,6 @@ const settingsDict = {
 		settings_sectionPreferences: "Preferenciák",
 		// ADR-0043 slice 18c: 5th Profile section (personal analytics merged in).
 		settings_sectionYourActivity: "A tevékenységed",
-		settings_systemAnalyticsTab: "Rendszerstatisztika",
 		// ADR-0043 slice 18b: Skills summary card + full-screen manager.
 		settings_skillsManagerSummaryLabel: "Készségek",
 		settings_skillsManagerTitle: "Készségek",
@@ -3207,6 +3192,10 @@ const settingsDict = {
 		settings_showPassword: "Jelszó megjelenítése",
 		settings_system: "Rendszer",
 		settings_systemTab: "Rendszer",
+		"admin.analytics": "Statisztika",
+		"admin.unsaved": "Nem mentett módosítások",
+		"admin.discard": "Elvetés",
+		"admin.saveFailed": "Nem sikerült menteni. A módosítások megmaradtak.",
 		settings_theme: "Téma",
 		settings_titleLanguage: "Cím nyelve",
 		settings_user: "Felhasználó",
@@ -3466,9 +3455,7 @@ const settingsDict = {
 		// Admin System screen redesign. Appended as one block so the three
 		// redesign branches do not collide in the middle of the file.
 		// ---------------------------------------------------------------
-		"admin.system.nav.title": "Rendszerbeállítások",
 		"admin.system.nav.readOnly": "Csak olvasható",
-		"admin.system.nav.a11y": "Rendszerbeállítási oldalak",
 		"admin.system.pages.general": "Általános",
 		"admin.system.pages.models": "Modellek és szolgáltatók",
 		"admin.system.pages.aiTasks": "AI-feladatok",
@@ -3484,8 +3471,6 @@ const settingsDict = {
 		"admin.system.search.results": "{count} beállítás illeszkedik",
 		"admin.system.search.goTo": "Ugrás ide: {page}",
 		"admin.system.appliesImmediately": "Azonnal érvénybe lép",
-		"admin.system.appliesImmediatelyLegend":
-			"azokat a vezérlőket jelöli, amelyek azonnal mentenek — minden más a Mentésre vár.",
 		"admin.system.unsaved": "Nincs mentve",
 		"admin.system.unsavedRow": "{label}: nem mentett módosítás",
 		"admin.system.defaultLabel": "Alapérték",
@@ -3537,19 +3522,6 @@ const settingsDict = {
 		"admin.system.unit.chars": "karakter",
 		"admin.system.unit.tokens": "token",
 		"admin.system.unit.words": "szó",
-		"admin.system.save.allSaved": "Minden változás mentve",
-		"admin.system.save.lastSaved": "Utoljára mentve: {time}",
-		"admin.system.save.pendingOne": "1 nem mentett változás",
-		"admin.system.save.pendingMany": "{count} nem mentett változás",
-		"admin.system.save.button": "{count} változás mentése",
-		"admin.system.save.buttonOne": "1 változás mentése",
-		"admin.system.save.nothing": "Mentés",
-		"admin.system.save.discard": "Elvetés",
-		"admin.system.save.savingOne": "1 változás mentése…",
-		"admin.system.save.savingMany": "{count} változás mentése…",
-		"admin.system.save.savingDetail":
-			"admin_config írása, majd a felület újratöltése",
-		"admin.system.save.pageBreakdown": "{page} · {count}",
 		"admin.system.leave.titleOne": "Elhagyod az 1 nem mentett változást?",
 		"admin.system.leave.titleMany":
 			"Elhagyod a(z) {count} nem mentett változást?",

@@ -2,15 +2,12 @@ import type { ServerLoad } from "@sveltejs/kit";
 import { redirect } from "@sveltejs/kit";
 import { eq } from "drizzle-orm";
 import {
-	ADMIN_CONFIG_KEYS,
 	getAvailableModelsWithProviders,
 	getConfig,
-	getEnvDefaults,
 	getReadAloudUrl,
-	getResolvedAdminConfigValues,
 } from "$lib/server/config-store";
 import { db } from "$lib/server/db";
-import { adminConfig, users } from "$lib/server/db/schema";
+import { users } from "$lib/server/db/schema";
 import {
 	drivePilotEnabled,
 	gmailPilotEnabled,
@@ -30,7 +27,7 @@ export const load = async (event: Parameters<ServerLoad>[0]) => {
 
 	const legacy =
 		event.url.searchParams.get("section") ?? event.url.searchParams.get("tab");
-	if (event.url.pathname === "/settings" && legacy) {
+	if (legacy) {
 		const destination = legacySettingsDestination(
 			legacy,
 			event.url.searchParams,
@@ -42,8 +39,6 @@ export const load = async (event: Parameters<ServerLoad>[0]) => {
 		.from(users)
 		.where(eq(users.id, event.locals.user.id));
 	if (!userRow) throw redirect(302, "/login");
-	const isAdminRoute = event.url.pathname === "/admin";
-	if (isAdminRoute && userRow.role !== "admin") redirect(307, "/settings");
 
 	const runtime = getConfig();
 	const resolvedModelPreference = await resolveUserModelPreference(
@@ -95,7 +90,6 @@ export const load = async (event: Parameters<ServerLoad>[0]) => {
 					...(await readAloudSettingsFor(userRow.id)),
 				};
 
-	const isAdmin = isAdminRoute && userRow.role === "admin";
 	const availableModels = await getAvailableModelsWithProviders();
 	const modelNames: Record<string, string> = {
 		model1: runtime.model1.displayName,
@@ -105,31 +99,6 @@ export const load = async (event: Parameters<ServerLoad>[0]) => {
 		modelNames[m.id] = m.displayName;
 	}
 
-	if (!isAdmin) {
-		return {
-			userSettings,
-			drivePilotEnabled: drivePilotEnabled(userRow.id),
-			gmailPilotEnabled: gmailPilotEnabled(userRow.id),
-			googleCalendarWriteReviewEnabled: googleCalendarWriteReviewEnabled(
-				userRow.id,
-			),
-			twoStep,
-			modelNames,
-			availableModels,
-			composerCommandRegistryEnabled: runtime.composerCommandRegistryEnabled,
-			readAloudVoices,
-		};
-	}
-
-	// Admin: load config data
-	const configRows = await db.select().from(adminConfig);
-	const configOverrides: Record<string, string> = Object.fromEntries(
-		configRows.map((r) => [r.key, r.value]),
-	);
-
-	const envDefaults = getEnvDefaults();
-	const currentConfigValues = getResolvedAdminConfigValues(runtime);
-
 	return {
 		userSettings,
 		drivePilotEnabled: drivePilotEnabled(userRow.id),
@@ -138,10 +107,6 @@ export const load = async (event: Parameters<ServerLoad>[0]) => {
 			userRow.id,
 		),
 		twoStep,
-		adminConfigKeys: ADMIN_CONFIG_KEYS,
-		currentConfigValues,
-		configOverrides,
-		envDefaults,
 		modelNames,
 		availableModels,
 		composerCommandRegistryEnabled: runtime.composerCommandRegistryEnabled,

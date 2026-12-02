@@ -6,7 +6,11 @@
 import { existsSync, mkdirSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import Database from "better-sqlite3";
-import { login, waitForHydration } from "./helpers";
+import {
+	login,
+	selectAdministrationSection,
+	waitForHydration,
+} from "./helpers";
 import { keepAdminOnTodaysMemoryPage } from "./memory-helpers";
 
 const CAPTURE_DIR =
@@ -977,9 +981,7 @@ test.describe("everyday redesign screens", () => {
 			await expect(page).toHaveURL(/\/admin$/);
 			await expect(page.getByTestId("admin-system-screen")).toBeVisible();
 			await setTheme(page, theme);
-			await page
-				.getByRole("button", { name: "System analytics", exact: true })
-				.click();
+			await selectAdministrationSection(page, "overview");
 
 			// This panel owns the system hero and its cost split.
 			const hero = page

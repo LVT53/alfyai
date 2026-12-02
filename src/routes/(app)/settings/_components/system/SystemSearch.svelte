@@ -139,7 +139,7 @@ function onkeydown(event: KeyboardEvent) {
 					>
 						<span class="sys-grow sys-truncate">{item.label}</span>
 						{#if item.sub}
-							<span class="sys-key">{item.sub}</span>
+							<span class="setting-key">{item.sub}</span>
 						{/if}
 						<span class="sys-pill sys-pill-outline">
 							{$t(SYSTEM_PAGE_LABEL_KEY[item.page])}

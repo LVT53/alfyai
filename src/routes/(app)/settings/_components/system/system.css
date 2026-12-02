@@ -12,12 +12,6 @@
  */
 
 /* ---- layout ------------------------------------------------------------ */
-.sys-shell {
-	display: flex;
-	align-items: flex-start;
-	gap: var(--space-lg);
-}
-
 .sys-main {
 	flex: 1 1 auto;
 	min-width: 0;
@@ -31,139 +25,6 @@
 	display: flex;
 	flex-direction: column;
 	gap: var(--space-md);
-}
-
-@media (max-width: 900px) {
-	/* Stacked, the main column must be exactly as wide as the screen. With the
-	   desktop `align-items: flex-start` it would size to its own content, so a
-	   wide card header made it (and the sticky save bar in it) wider than a
-	   phone — and `.sys-grow` pins the save bar's buttons to that off-screen
-	   right edge. */
-	.sys-shell {
-		flex-direction: column;
-		align-items: stretch;
-	}
-}
-
-/* ---- navigator --------------------------------------------------------- */
-.sys-nav {
-	width: 236px;
-	flex: 0 0 236px;
-	display: flex;
-	flex-direction: column;
-	gap: 2px;
-	position: sticky;
-	top: var(--space-md);
-}
-
-@media (max-width: 900px) {
-	.sys-nav {
-		width: 100%;
-		flex: 1 1 auto;
-		position: static;
-		flex-direction: row;
-		flex-wrap: wrap;
-	}
-}
-
-.sys-nav-group {
-	font-size: 0.625rem;
-	font-weight: 600;
-	text-transform: uppercase;
-	letter-spacing: 0.08em;
-	color: var(--text-muted);
-	padding: 12px 10px 6px;
-}
-
-@media (max-width: 900px) {
-	.sys-nav-group {
-		width: 100%;
-		padding-bottom: 2px;
-	}
-}
-
-.sys-nav-item {
-	display: flex;
-	align-items: center;
-	gap: 9px;
-	width: 100%;
-	padding: 8px 10px;
-	border: none;
-	border-radius: var(--radius-md);
-	background: transparent;
-	font-size: 0.84rem;
-	color: var(--text-muted);
-	text-align: left;
-	cursor: pointer;
-	transition:
-		background var(--duration-standard) var(--ease-out),
-		color var(--duration-standard) var(--ease-out);
-}
-
-.sys-nav-item:hover {
-	background: var(--surface-elevated);
-	color: var(--text-primary);
-}
-
-.sys-nav-item:focus-visible {
-	outline: none;
-	box-shadow: 0 0 0 2px var(--focus-ring);
-}
-
-.sys-nav-item .sys-nav-icon {
-	display: inline-flex;
-	color: var(--icon-muted);
-	opacity: 0.8;
-	flex-shrink: 0;
-}
-
-.sys-nav-item .sys-nav-name {
-	flex: 1 1 auto;
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.sys-nav-item[aria-current="page"] {
-	background: var(--surface-overlay);
-	color: var(--text-primary);
-	font-weight: 600;
-	box-shadow: inset 2px 0 0 var(--accent);
-}
-
-.sys-nav-item[aria-current="page"] .sys-nav-icon {
-	color: var(--accent);
-	opacity: 1;
-}
-
-.sys-nav-badge {
-	font-size: 0.66rem;
-	font-weight: 600;
-	color: var(--text-muted);
-	font-variant-numeric: tabular-nums;
-}
-
-.sys-nav-badge.sys-nav-badge-dirty {
-	color: var(--accent);
-	background: color-mix(in srgb, var(--accent) 12%, transparent);
-	border-radius: var(--radius-full);
-	padding: 1px 6px;
-}
-
-.sys-nav-foot {
-	margin-top: 14px;
-	padding: 10px;
-	border-top: 1px solid var(--border-subtle);
-	font-size: 0.7rem;
-	color: var(--text-muted);
-	line-height: 1.55;
-}
-
-@media (max-width: 900px) {
-	.sys-nav-foot {
-		width: 100%;
-	}
 }
 
 /* ---- cards ------------------------------------------------------------- */
@@ -320,16 +181,6 @@
 	color: var(--text-muted);
 	line-height: 1.5;
 	margin: 3px 0 0;
-}
-
-.sys-key {
-	font-family: var(--font-mono);
-	font-size: 0.66rem;
-	color: var(--text-muted);
-	opacity: 0.75;
-	margin-top: 3px;
-	display: block;
-	word-break: break-all;
 }
 
 .sys-row-control {
@@ -571,53 +422,6 @@
 
 .sys-banner-danger .sys-banner-icon {
 	color: var(--danger);
-}
-
-/* ---- tabs -------------------------------------------------------------- */
-.sys-tabs {
-	display: flex;
-	gap: 2px;
-	border-bottom: 1px solid var(--border-default);
-	margin-bottom: 14px;
-	overflow-x: auto;
-}
-
-.sys-tab {
-	padding: 6px 10px 8px;
-	font-size: 0.84rem;
-	font-family: inherit;
-	color: var(--text-muted);
-	background: transparent;
-	border: none;
-	border-bottom: 2px solid transparent;
-	margin-bottom: -1px;
-	cursor: pointer;
-	white-space: nowrap;
-	transition:
-		color var(--duration-standard) var(--ease-out),
-		border-color var(--duration-standard) var(--ease-out);
-}
-
-.sys-tab:hover {
-	color: var(--text-primary);
-}
-
-.sys-tab:focus-visible {
-	outline: none;
-	box-shadow: 0 0 0 2px var(--focus-ring);
-	border-radius: var(--radius-sm);
-}
-
-.sys-tab[aria-selected="true"] {
-	color: var(--text-primary);
-	border-bottom-color: var(--accent);
-	font-weight: 600;
-}
-
-.sys-tab-badge {
-	font-size: 0.66rem;
-	margin-left: 5px;
-	color: var(--text-muted);
 }
 
 /* ---- tables ------------------------------------------------------------ */
@@ -877,60 +681,6 @@
 	color: var(--text-muted);
 }
 
-/* ---- save bar ---------------------------------------------------------- */
-.sys-savebar {
-	position: sticky;
-	bottom: 0;
-	z-index: 20;
-	display: flex;
-	align-items: center;
-	gap: 12px;
-	flex-wrap: wrap;
-	padding: 12px 20px;
-	margin-top: var(--space-md);
-	background: var(--surface-overlay);
-	border: 1px solid var(--border-default);
-	border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-	box-shadow: 0 -4px 16px rgb(0 0 0 / 5%);
-}
-
-/* The app switches themes with a `.dark` class on <html> (see stores/theme.ts). */
-.dark .sys-savebar {
-	box-shadow: 0 -4px 16px rgb(0 0 0 / 30%);
-}
-
-.sys-savebar-lead {
-	font-size: 0.84rem;
-	font-weight: 500;
-	color: var(--text-primary);
-	display: flex;
-	align-items: center;
-	gap: 8px;
-}
-
-.sys-savebar-detail {
-	font-size: 0.72rem;
-	color: var(--text-muted);
-}
-
-.sys-savebar-spin {
-	display: inline-flex;
-	color: var(--accent);
-	animation: sys-spin 900ms linear infinite;
-}
-
-@keyframes sys-spin {
-	to {
-		transform: rotate(360deg);
-	}
-}
-
-@media (prefers-reduced-motion: reduce) {
-	.sys-savebar-spin {
-		animation: none;
-	}
-}
-
 /* ---- search ------------------------------------------------------------ */
 .sys-search {
 	position: relative;
@@ -977,7 +727,7 @@
 	background: var(--surface-elevated);
 }
 
-.sys-search-result .sys-key {
+.sys-search-result .setting-key {
 	margin: 0;
 	flex-shrink: 0;
 }

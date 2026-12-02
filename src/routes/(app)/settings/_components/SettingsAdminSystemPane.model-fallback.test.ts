@@ -154,18 +154,24 @@ describe("SettingsAdminSystemPane model fallback UI", () => {
 	});
 
 	it("shows fallback compatibility warnings and disables incompatible fallback targets", async () => {
-		const { getByRole, getByText, getByTitle, getAllByTitle, getByTestId } =
-			render(SettingsAdminSystemPane, {
-				adminConfig: {
-					COMPOSER_COMMAND_REGISTRY_ENABLED: "false",
-					MODEL_2_ENABLED: "true",
-				},
-				envDefaults: {},
-				availableModels: [{ id: "model1", displayName: "Model 1" }],
-				onSaveAdminConfig: vi.fn(),
-			});
+		const {
+			rerender,
+			getByRole,
+			getByText,
+			getByTitle,
+			getAllByTitle,
+			getByTestId,
+		} = render(SettingsAdminSystemPane, {
+			adminConfig: {
+				COMPOSER_COMMAND_REGISTRY_ENABLED: "false",
+				MODEL_2_ENABLED: "true",
+			},
+			envDefaults: {},
+			availableModels: [{ id: "model1", displayName: "Model 1" }],
+			onSaveAdminConfig: vi.fn(),
+		});
 
-		await fireEvent.click(getByTestId("system-nav-models"));
+		await rerender({ current: "models" });
 
 		await waitFor(() => {
 			expect(
@@ -204,26 +210,29 @@ describe("SettingsAdminSystemPane model fallback UI", () => {
 	});
 
 	it("does not render provider-only timeout failover options when provider models exist", async () => {
-		const { getByRole, getByTestId } = render(SettingsAdminSystemPane, {
-			adminConfig: {
-				COMPOSER_COMMAND_REGISTRY_ENABLED: "false",
-				MODEL_2_ENABLED: "true",
-				MODEL_TIMEOUT_FAILOVER_TARGET_MODEL: "provider:provider-1:model-1",
-			},
-			envDefaults: {},
-			availableModels: [
-				{ id: "model1", displayName: "Model 1" },
-				{ id: "model2", displayName: "Model 2" },
-				{ id: "provider:provider-1", displayName: "Provider 1" },
-				{
-					id: "provider:provider-1:model-1",
-					displayName: "Provider 1 - Model 1",
+		const { rerender, getByRole, getByTestId } = render(
+			SettingsAdminSystemPane,
+			{
+				adminConfig: {
+					COMPOSER_COMMAND_REGISTRY_ENABLED: "false",
+					MODEL_2_ENABLED: "true",
+					MODEL_TIMEOUT_FAILOVER_TARGET_MODEL: "provider:provider-1:model-1",
 				},
-			],
-			onSaveAdminConfig: vi.fn(),
-		});
+				envDefaults: {},
+				availableModels: [
+					{ id: "model1", displayName: "Model 1" },
+					{ id: "model2", displayName: "Model 2" },
+					{ id: "provider:provider-1", displayName: "Provider 1" },
+					{
+						id: "provider:provider-1:model-1",
+						displayName: "Provider 1 - Model 1",
+					},
+				],
+				onSaveAdminConfig: vi.fn(),
+			},
+		);
 
-		await fireEvent.click(getByTestId("system-nav-models"));
+		await rerender({ current: "models" });
 		await waitFor(() => {
 			expect(getByTestId("provider-models-provider-1")).toBeInTheDocument();
 		});
@@ -253,27 +262,30 @@ describe("SettingsAdminSystemPane model fallback UI", () => {
 	});
 
 	it("renders the memory judge and consolidation model selectors with the failover option set", async () => {
-		const { getByRole, getByTestId } = render(SettingsAdminSystemPane, {
-			adminConfig: {
-				COMPOSER_COMMAND_REGISTRY_ENABLED: "false",
-				MODEL_2_ENABLED: "true",
-				MEMORY_JUDGE_MODEL: "provider:provider-1:model-1",
-				MEMORY_CONSOLIDATION_MODEL: "model2",
-			},
-			envDefaults: {},
-			availableModels: [
-				{ id: "model1", displayName: "Model 1" },
-				{ id: "model2", displayName: "Model 2" },
-				{ id: "provider:provider-1", displayName: "Provider 1" },
-				{
-					id: "provider:provider-1:model-1",
-					displayName: "Provider 1 - Model 1",
+		const { rerender, getByRole, getByTestId } = render(
+			SettingsAdminSystemPane,
+			{
+				adminConfig: {
+					COMPOSER_COMMAND_REGISTRY_ENABLED: "false",
+					MODEL_2_ENABLED: "true",
+					MEMORY_JUDGE_MODEL: "provider:provider-1:model-1",
+					MEMORY_CONSOLIDATION_MODEL: "model2",
 				},
-			],
-			onSaveAdminConfig: vi.fn(),
-		});
+				envDefaults: {},
+				availableModels: [
+					{ id: "model1", displayName: "Model 1" },
+					{ id: "model2", displayName: "Model 2" },
+					{ id: "provider:provider-1", displayName: "Provider 1" },
+					{
+						id: "provider:provider-1:model-1",
+						displayName: "Provider 1 - Model 1",
+					},
+				],
+				onSaveAdminConfig: vi.fn(),
+			},
+		);
 
-		await fireEvent.click(getByTestId("system-nav-aiTasks"));
+		await rerender({ current: "aiTasks" });
 		await waitFor(() => {
 			expect(getByTestId("system-page-ai-tasks")).toBeInTheDocument();
 		});
@@ -304,17 +316,20 @@ describe("SettingsAdminSystemPane model fallback UI", () => {
 			MEMORY_JUDGE_MODEL: "provider:stale-provider:stale-model",
 		};
 
-		const { getByRole, getByTestId } = render(SettingsAdminSystemPane, {
-			adminConfig,
-			envDefaults: {},
-			availableModels: [
-				{ id: "model1", displayName: "Model 1" },
-				{ id: "model2", displayName: "Model 2" },
-			],
-			onSaveAdminConfig: vi.fn(),
-		});
+		const { rerender, getByRole, getByTestId } = render(
+			SettingsAdminSystemPane,
+			{
+				adminConfig,
+				envDefaults: {},
+				availableModels: [
+					{ id: "model1", displayName: "Model 1" },
+					{ id: "model2", displayName: "Model 2" },
+				],
+				onSaveAdminConfig: vi.fn(),
+			},
+		);
 
-		await fireEvent.click(getByTestId("system-nav-aiTasks"));
+		await rerender({ current: "aiTasks" });
 		await waitFor(() => {
 			expect(getByTestId("system-page-ai-tasks")).toBeInTheDocument();
 		});
@@ -344,17 +359,20 @@ describe("SettingsAdminSystemPane model fallback UI", () => {
 			MODEL_TIMEOUT_FAILOVER_TARGET_MODEL: "provider:gone:failover-model",
 		};
 
-		const { getByRole, getByTestId } = render(SettingsAdminSystemPane, {
-			adminConfig,
-			envDefaults: {},
-			availableModels: [
-				{ id: "model1", displayName: "Model 1" },
-				{ id: "model2", displayName: "Model 2" },
-			],
-			onSaveAdminConfig: vi.fn(),
-		});
+		const { rerender, getByRole, getByTestId } = render(
+			SettingsAdminSystemPane,
+			{
+				adminConfig,
+				envDefaults: {},
+				availableModels: [
+					{ id: "model1", displayName: "Model 1" },
+					{ id: "model2", displayName: "Model 2" },
+				],
+				onSaveAdminConfig: vi.fn(),
+			},
+		);
 
-		await fireEvent.click(getByTestId("system-nav-aiTasks"));
+		await rerender({ current: "aiTasks" });
 		await waitFor(() => {
 			expect(getByTestId("system-page-ai-tasks")).toBeInTheDocument();
 		});
@@ -364,7 +382,7 @@ describe("SettingsAdminSystemPane model fallback UI", () => {
 		}) as HTMLSelectElement;
 		expect(consolidationSelect.value).toBe("provider:gone:consolidation-model");
 
-		await fireEvent.click(getByTestId("system-nav-models"));
+		await rerender({ current: "models" });
 		await waitFor(() => {
 			expect(getByTestId("system-page-models")).toBeInTheDocument();
 		});

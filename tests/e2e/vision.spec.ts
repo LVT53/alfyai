@@ -18,9 +18,9 @@ import {
 	configureFakeNormalChatCapacity,
 	deleteProvidersWithPrefix,
 	login,
+	openAdministration,
 	openConversationComposer,
 	sendMessage,
-	waitForHydration,
 } from "./helpers";
 
 // Alfy can see (docs/plans/image-generation, part 1), end to end: a model the
@@ -164,11 +164,7 @@ async function openModelForm(
 	page: Page,
 	model: TemporaryModel,
 ): Promise<Locator> {
-	await page.goto("/settings", { waitUntil: "domcontentloaded" });
-	await waitForHydration(page);
-	await page.getByRole("link", { name: "Administration" }).click();
-	await expect(page.getByTestId("admin-system-screen")).toBeVisible();
-	await page.getByTestId("system-nav-models").click();
+	await openAdministration(page, "models");
 	await page.getByTestId(`provider-models-${model.providerId}`).click();
 	await page.getByRole("button", { name: `Edit ${model.displayName}` }).click();
 	const form = page.getByRole("dialog", { name: "Edit Model" });

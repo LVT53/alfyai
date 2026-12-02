@@ -5,7 +5,7 @@ import {
 	AI_SMOKE_MODEL_ID,
 } from "../fixtures/ai/openai-compatible-scenarios";
 import { createOpenAICompatibleProviderHarness } from "../mocks/ai-provider/openai-compatible-provider";
-import { waitForHydration } from "./helpers";
+import { selectAdministrationSection, waitForHydration } from "./helpers";
 
 // Smoke coverage for the redesigned admin System screen: every page in the
 // navigator opens and shows the card that belongs to it, the save bar reports
@@ -60,22 +60,57 @@ test.describe("Admin System screen", () => {
 		page,
 	}) => {
 		for (const entry of PAGES) {
-			await page.getByTestId(`system-nav-${entry.id}`).click();
+			await selectAdministrationSection(page, entry.id);
 			await expect(page.getByTestId(entry.card)).toBeVisible();
 		}
 
 		// Nothing was touched, so nothing is pending.
-		await expect(page.getByTestId("system-save-bar")).toHaveAttribute(
-			"data-pending",
-			"0",
-		);
-		await expect(page.getByTestId("system-save")).toBeDisabled();
+		await expect(page.getByTestId("system-save-bar")).toHaveCount(0);
+	});
+
+	test("opens hash links and steps through selected panes with browser history", async ({
+		page,
+	}) => {
+		await page.goto("/settings?section=tool-health");
+		await waitForHydration(page);
+		const diagnostics = page.getByTestId("admin-section-diagnostics");
+		await expect(page).toHaveURL(/\/admin#diagnostics$/);
+		await expect(diagnostics).toHaveAttribute("aria-current", "true");
+		await expect(page.getByTestId("tool-health-section")).toBeVisible();
+
+		await diagnostics.focus();
+		await page.keyboard.press("Home");
+		const general = page.getByTestId("admin-section-general");
+		await expect(general).toBeFocused();
+		await page.keyboard.press("Enter");
+		await expect(page).toHaveURL(/\/admin#general$/);
+		await expect(page.getByTestId("system-page-general")).toBeVisible();
+		await page.goBack();
+		await expect(diagnostics).toHaveAttribute("aria-current", "true");
+		await expect(
+			page.getByRole("link", { name: "Settings", exact: true }),
+		).toBeVisible();
+	});
+
+	test("closes the narrow Administration index with Escape and returns focus", async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 390, height: 844 });
+		const trigger = page
+			.getByTestId("admin-scroller")
+			.locator("nav[data-mode=switch]")
+			.getByRole("button");
+		await trigger.click();
+		await expect(page.getByRole("dialog", { name: "Sections" })).toBeVisible();
+		await page.keyboard.press("Escape");
+		await expect(page.getByRole("dialog", { name: "Sections" })).toBeHidden();
+		await expect(trigger).toBeFocused();
 	});
 
 	test("shows the Advanced page's groups, defaults and effect badges", async ({
 		page,
 	}) => {
-		await page.getByTestId("system-nav-advanced").click();
+		await selectAdministrationSection(page, "advanced");
 		await expect(page.getByTestId("advanced-group-limits")).toBeVisible();
 		await expect(page.getByTestId("advanced-group-atlas")).toBeVisible();
 		await expect(page.getByTestId("advanced-group-debug")).toBeVisible();
@@ -132,7 +167,7 @@ test.describe("Admin System screen", () => {
 			expect(edited.ok()).toBe(true);
 
 			await openSystemScreen(page);
-			await page.getByTestId("system-nav-aiTasks").click();
+			await selectAdministrationSection(page, "aiTasks");
 			const field = page.getByRole("combobox", {
 				name: /^Title Generator Model/,
 			});
@@ -141,7 +176,7 @@ test.describe("Admin System screen", () => {
 
 			const bar = page.getByTestId("system-save-bar");
 			await expect(bar.getByRole("alert")).toHaveText(
-				"Choose an AlfyAI model for background processing.",
+				"Couldn't save. Your changes are still here.",
 			);
 			await expect(bar).toHaveAttribute("data-pending", "1");
 			await expect(field).toHaveValue(`provider:${providerId}`);
@@ -158,7 +193,7 @@ test.describe("Admin System screen", () => {
 	});
 
 	test("filters the Advanced page down to one group", async ({ page }) => {
-		await page.getByTestId("system-nav-advanced").click();
+		await selectAdministrationSection(page, "advanced");
 		await page.getByTestId("advanced-filter").fill("TEI_");
 
 		await expect(page.getByTestId("advanced-group-embeddings")).toBeVisible();
@@ -166,7 +201,7 @@ test.describe("Admin System screen", () => {
 	});
 
 	test("opens all three read-only Diagnostics surfaces", async ({ page }) => {
-		await page.getByTestId("system-nav-diagnostics").click();
+		await selectAdministrationSection(page, "diagnostics");
 		await expect(page.getByTestId("tool-health-section")).toBeVisible();
 		await expect(page.getByTestId("tool-health-table")).toBeVisible();
 
@@ -180,28 +215,27 @@ test.describe("Admin System screen", () => {
 	test("counts a pending edit, names its page, and discards it", async ({
 		page,
 	}) => {
-		await page.getByTestId("system-nav-limits").click();
+		await selectAdministrationSection(page, "limits");
 		const field = page.locator("#MAX_MESSAGE_LENGTH");
 		const original = await field.inputValue();
 		await field.fill("31000");
 
 		const bar = page.getByTestId("system-save-bar");
 		await expect(bar).toHaveAttribute("data-pending", "1");
-		await expect(bar).toContainText("Limits");
-		await expect(page.getByTestId("system-nav-dirty-limits")).toHaveText("1");
+		await expect(bar).toContainText("Unsaved changes");
+		await expect(page.getByTestId("admin-section-limits")).toContainText("1");
 
 		await page.getByRole("button", { name: "Discard" }).click();
-		await expect(bar).toHaveAttribute("data-pending", "0");
+		await expect(bar).toHaveCount(0);
 		await expect(field).toHaveValue(original);
 	});
 
 	test("keeps a pending edit through a trip to another sub-tab", async ({
 		page,
 	}) => {
-		// Opening Users unmounts the whole System pane. The pending edit has to
-		// come back with it, still counted and still saveable — re-reading the
-		// baseline from the edited values would report it as saved and lose it.
-		await page.getByTestId("system-nav-limits").click();
+		// Opening Users hides the System pane. Its draft stays pending when the
+		// admin returns to the edited section.
+		await selectAdministrationSection(page, "limits");
 		const field = page.locator("#MAX_MESSAGE_LENGTH");
 		const original = await field.inputValue();
 		await field.fill("31234");
@@ -209,19 +243,19 @@ test.describe("Admin System screen", () => {
 		const bar = page.getByTestId("system-save-bar");
 		await expect(bar).toHaveAttribute("data-pending", "1");
 
-		await page.getByRole("button", { name: "Users", exact: true }).click();
+		await selectAdministrationSection(page, "users");
 		await expect(page.getByTestId("admin-system-screen")).toBeHidden();
-		await page.getByRole("button", { name: "System", exact: true }).click();
+		await selectAdministrationSection(page, "limits");
 		await expect(page.getByTestId("admin-system-screen")).toBeVisible();
 
 		await expect(bar).toHaveAttribute("data-pending", "1");
 		await expect(page.getByTestId("system-save")).toBeEnabled();
 
-		await page.getByTestId("system-nav-limits").click();
+		await selectAdministrationSection(page, "limits");
 		await expect(page.locator("#MAX_MESSAGE_LENGTH")).toHaveValue("31234");
 
 		await page.getByRole("button", { name: "Discard" }).click();
-		await expect(bar).toHaveAttribute("data-pending", "0");
+		await expect(bar).toHaveCount(0);
 		await expect(page.locator("#MAX_MESSAGE_LENGTH")).toHaveValue(original);
 	});
 
@@ -250,7 +284,7 @@ test.describe("Admin System screen", () => {
 	test("edits the Parallel free allowance under the Parallel API key", async ({
 		page,
 	}) => {
-		await page.getByTestId("system-nav-integrations").click();
+		await selectAdministrationSection(page, "integrations");
 
 		// The pane reads its config asynchronously, so nothing here is on screen
 		// until that lands — and a field read before then is empty, not wrong.
@@ -276,15 +310,12 @@ test.describe("Admin System screen", () => {
 
 		await field.fill("0");
 		await page.getByTestId("system-save").click();
-		await expect(page.getByTestId("system-save-bar")).toHaveAttribute(
-			"data-pending",
-			"0",
-		);
+		await expect(page.getByTestId("system-save-bar")).toHaveCount(0);
 
 		// The allowance is a stored override, so it has to survive a reload.
 		await page.reload();
 		await openSystemScreen(page);
-		await page.getByTestId("system-nav-integrations").click();
+		await selectAdministrationSection(page, "integrations");
 		await expect(page.locator("#PARALLEL_FREE_MONTHLY_USD")).toHaveValue(
 			"0.00",
 		);
@@ -297,14 +328,11 @@ test.describe("Admin System screen", () => {
 			.getByRole("button", { name: /reset/i })
 			.click();
 		await page.getByTestId("system-save").click();
-		await expect(page.getByTestId("system-save-bar")).toHaveAttribute(
-			"data-pending",
-			"0",
-		);
+		await expect(page.getByTestId("system-save-bar")).toHaveCount(0);
 
 		await page.reload();
 		await openSystemScreen(page);
-		await page.getByTestId("system-nav-integrations").click();
+		await selectAdministrationSection(page, "integrations");
 		await expect(page.locator("#PARALLEL_FREE_MONTHLY_USD")).toHaveValue(
 			original,
 		);
@@ -317,7 +345,7 @@ test.describe("Admin System screen", () => {
 	test("types a fractional allowance without rewriting the digits", async ({
 		page,
 	}) => {
-		await page.getByTestId("system-nav-integrations").click();
+		await selectAdministrationSection(page, "integrations");
 		const field = page.locator("#PARALLEL_FREE_MONTHLY_USD");
 		await expect(field).toHaveValue(/\d/);
 
@@ -328,13 +356,10 @@ test.describe("Admin System screen", () => {
 		// The typed number is the one the server ends up applying, and once it
 		// is saved (not a draft) the money formatter takes over again.
 		await page.getByTestId("system-save").click();
-		await expect(page.getByTestId("system-save-bar")).toHaveAttribute(
-			"data-pending",
-			"0",
-		);
+		await expect(page.getByTestId("system-save-bar")).toHaveCount(0);
 		await page.reload();
 		await openSystemScreen(page);
-		await page.getByTestId("system-nav-integrations").click();
+		await selectAdministrationSection(page, "integrations");
 		await expect(page.locator("#PARALLEL_FREE_MONTHLY_USD")).toHaveValue(
 			"2.50",
 		);
@@ -345,10 +370,7 @@ test.describe("Admin System screen", () => {
 			.getByRole("button", { name: /reset/i })
 			.click();
 		await page.getByTestId("system-save").click();
-		await expect(page.getByTestId("system-save-bar")).toHaveAttribute(
-			"data-pending",
-			"0",
-		);
+		await expect(page.getByTestId("system-save-bar")).toHaveCount(0);
 	});
 });
 
@@ -399,8 +421,7 @@ test.describe("Admin Parallel allowance meter", () => {
 	test("shows the allowance meter, the counted-cost tile and the month columns", async ({
 		page,
 	}) => {
-		await page.getByRole("button", { name: "System analytics" }).click();
-		await page.getByRole("tab", { name: "Parallel API" }).click();
+		await selectAdministrationSection(page, "parallel");
 
 		// The meter reads the month's list price against the allowance, and
 		// names what users were charged beside it.
@@ -490,11 +511,6 @@ test("monthly picture searches, load reports and shared costs reach the admin in
 				.run(language, admin.id);
 			const hu = language === "hu";
 			await openSystemScreen(page);
-			await page
-				.getByRole("button", {
-					name: hu ? "Rendszerstatisztika" : "System analytics",
-				})
-				.click();
 			const heading = page.getByRole("heading", {
 				name: hu ? "Adminisztráció" : "Administration",
 				exact: true,
@@ -504,18 +520,21 @@ test("monthly picture searches, load reports and shared costs reach the admin in
 			);
 			expect(headingLeft).toBeGreaterThan(0);
 
-			for (const name of [
-				hu ? "Eszközök és késleltetés" : "Tools & latency",
-				hu ? "Felhasználónként" : "By user",
-				"Parallel API",
+			for (const [section, label] of [
+				["tools", hu ? "Eszközök és késleltetés" : "Tools & latency"],
+				["by-user", hu ? "Felhasználónként" : "By user"],
+				["parallel", "Parallel API"],
 			]) {
-				const tab = page.getByRole("tab", { name, exact: true });
-				await tab.click();
-				await expect(tab).toHaveAttribute("aria-selected", "true");
+				await selectAdministrationSection(page, section);
+				const trigger = page
+					.getByTestId("admin-scroller")
+					.locator("nav[data-mode=switch]")
+					.getByRole("button");
+				await expect(trigger).toHaveText(label);
 				expect(
-					await tab
-						.locator("span")
-						.evaluate((label) => label.scrollWidth <= label.clientWidth),
+					await trigger.evaluate(
+						(button) => button.scrollWidth <= button.clientWidth,
+					),
 				).toBe(true);
 				expect(
 					await heading.evaluate(

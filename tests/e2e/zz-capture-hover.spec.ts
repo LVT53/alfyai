@@ -1,5 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { openAdministration } from "./helpers";
 
 // Visual capture for the hover-affordance audit: it hovers one representative
 // element per redesigned surface and photographs it in both themes, so a
@@ -138,20 +139,6 @@ test.describe(() => {
 		console.log(`[hover-capture] wrote ${name}-${theme}.png`);
 	}
 
-	async function openAdministration(page: Page) {
-		const tabs = page.getByRole("tab");
-		const count = await tabs.count();
-		for (let i = 0; i < count; i += 1) {
-			const label = (await tabs.nth(i).textContent())?.toLowerCase() ?? "";
-			if (label.includes("admin")) {
-				await tabs.nth(i).click();
-				await page.waitForTimeout(600);
-				return true;
-			}
-		}
-		return false;
-	}
-
 	for (const theme of ["light", "dark"] as const) {
 		test(`hover states across the redesigned surfaces (${theme})`, async ({
 			page,
@@ -180,17 +167,18 @@ test.describe(() => {
 			);
 
 			// ---- Settings › Administration › System ---------------------------
-			if (await openAdministration(page)) {
+			await openAdministration(page);
+			{
 				await shoot(
 					page,
-					page.locator(".sys-nav-item"),
-					"03-sys-nav-item",
+					page.getByTestId("admin-section-general"),
+					"03-admin-section",
 					theme,
 				);
 
 				// Diagnostics carries the tool-health and effective-config tables:
 				// the rows whose hover fill used to be a square band.
-				const diagnostics = page.getByTestId("system-nav-diagnostics");
+				const diagnostics = page.getByTestId("admin-section-diagnostics");
 				if ((await diagnostics.count()) > 0) {
 					await diagnostics.click();
 					await page.waitForTimeout(700);
@@ -203,7 +191,7 @@ test.describe(() => {
 				}
 
 				// Advanced carries the collapsible group headers.
-				const advanced = page.getByTestId("system-nav-advanced");
+				const advanced = page.getByTestId("admin-section-advanced");
 				if ((await advanced.count()) > 0) {
 					await advanced.click();
 					await page.waitForTimeout(700);
@@ -222,7 +210,7 @@ test.describe(() => {
 				}
 
 				// ---- Settings › Administration › Users ------------------------
-				const usersTab = page.getByRole("button", { name: /users/i });
+				const usersTab = page.getByTestId("admin-section-users");
 				if ((await usersTab.count()) > 0) {
 					await usersTab.first().click();
 					await page.waitForTimeout(900);

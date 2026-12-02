@@ -189,7 +189,7 @@ describe("SettingsAdminSystemPane", () => {
 			SYSTEM_PROMPT: "untouched",
 		};
 
-		const { getByLabelText, getByRole, getByTestId } = render(
+		const { queryByTestId, getByLabelText, getByRole, getByTestId } = render(
 			SettingsAdminSystemPane,
 			{
 				adminConfig,
@@ -200,7 +200,7 @@ describe("SettingsAdminSystemPane", () => {
 		);
 
 		// Nothing pending: the bar says so and both buttons are disabled.
-		expect(getByTestId("system-save")).toBeDisabled();
+		expect(queryByTestId("system-save-bar")).not.toBeInTheDocument();
 
 		await fireEvent.input(getByLabelText("App version override"), {
 			target: { value: "2026.05-admin" },
@@ -212,9 +212,8 @@ describe("SettingsAdminSystemPane", () => {
 				"1",
 			);
 		});
-		expect(getByTestId("system-nav-dirty-general")).toHaveTextContent("1");
 
-		await fireEvent.click(getByRole("button", { name: "Save 1 change" }));
+		await fireEvent.click(getByRole("button", { name: "Save" }));
 
 		expect(adminConfig.APP_VERSION_OVERRIDE).toBe("2026.05-admin");
 		// The untouched keys are NOT written: an admin_config row is only created
@@ -232,7 +231,7 @@ describe("SettingsAdminSystemPane", () => {
 			MODEL_2_ENABLED: "true",
 		};
 
-		const { getByLabelText, getByRole, getByTestId } = render(
+		const { queryByTestId, getByLabelText, getByRole, getByTestId } = render(
 			SettingsAdminSystemPane,
 			{
 				adminConfig,
@@ -256,10 +255,7 @@ describe("SettingsAdminSystemPane", () => {
 
 		expect(adminConfig.APP_VERSION_OVERRIDE).toBe("2026.01");
 		await waitFor(() => {
-			expect(getByTestId("system-save-bar")).toHaveAttribute(
-				"data-pending",
-				"0",
-			);
+			expect(queryByTestId("system-save-bar")).not.toBeInTheDocument();
 		});
 	});
 
@@ -270,14 +266,17 @@ describe("SettingsAdminSystemPane", () => {
 			TEI_EMBEDDER_BATCH_SIZE: "16",
 		};
 
-		const { getByRole, getByTestId } = render(SettingsAdminSystemPane, {
-			adminConfig,
-			envDefaults: { TEI_EMBEDDER_BATCH_SIZE: "8" },
-			availableModels: [{ id: "model1", displayName: "Model 1" }],
-			onSaveAdminConfig: vi.fn(),
-		});
+		const { rerender, getByRole, getByTestId } = render(
+			SettingsAdminSystemPane,
+			{
+				adminConfig,
+				envDefaults: { TEI_EMBEDDER_BATCH_SIZE: "8" },
+				availableModels: [{ id: "model1", displayName: "Model 1" }],
+				onSaveAdminConfig: vi.fn(),
+			},
+		);
 
-		await fireEvent.click(getByTestId("system-nav-advanced"));
+		await rerender({ current: "advanced" });
 		await waitFor(() => {
 			expect(
 				getByTestId("advanced-row-TEI_EMBEDDER_BATCH_SIZE"),
@@ -303,14 +302,17 @@ describe("SettingsAdminSystemPane", () => {
 			DOCUMENT_EXTRACTION_MAX_ATTEMPTS: "5",
 		};
 
-		const { getByLabelText, getByTestId } = render(SettingsAdminSystemPane, {
-			adminConfig,
-			envDefaults: { DOCUMENT_EXTRACTION_MAX_ATTEMPTS: "5" },
-			availableModels: [{ id: "model1", displayName: "Model 1" }],
-			onSaveAdminConfig,
-		});
+		const { rerender, getByLabelText, getByTestId } = render(
+			SettingsAdminSystemPane,
+			{
+				adminConfig,
+				envDefaults: { DOCUMENT_EXTRACTION_MAX_ATTEMPTS: "5" },
+				availableModels: [{ id: "model1", displayName: "Model 1" }],
+				onSaveAdminConfig,
+			},
+		);
 
-		await fireEvent.click(getByTestId("system-nav-advanced"));
+		await rerender({ current: "advanced" });
 		await waitFor(() => {
 			expect(
 				getByTestId("advanced-row-DOCUMENT_EXTRACTION_MAX_ATTEMPTS"),
@@ -340,9 +342,8 @@ describe("SettingsAdminSystemPane", () => {
 			MODEL_2_ENABLED: "true",
 		};
 
-		const { getByLabelText, getByRole, getByTestId, getByText } = render(
-			SettingsAdminSystemPane,
-			{
+		const { rerender, getByLabelText, getByRole, getByTestId, getByText } =
+			render(SettingsAdminSystemPane, {
 				adminConfig,
 				envDefaults: {
 					ATLAS_WORKER_ENABLED: "true",
@@ -366,10 +367,9 @@ describe("SettingsAdminSystemPane", () => {
 					},
 				],
 				onSaveAdminConfig: vi.fn(),
-			},
-		);
+			});
 
-		await fireEvent.click(getByTestId("system-nav-aiTasks"));
+		await rerender({ current: "aiTasks" });
 		await waitFor(() => {
 			expect(getByTestId("system-atlas-card")).toBeInTheDocument();
 		});
@@ -405,7 +405,7 @@ describe("SettingsAdminSystemPane", () => {
 
 		// The Web-Push keys are no longer on the Atlas card: they are secrets, so
 		// they live with the other secrets on Integrations & keys.
-		await fireEvent.click(getByTestId("system-nav-integrations"));
+		await rerender({ current: "integrations" });
 		await waitFor(() => {
 			expect(getByTestId("system-page-integrations")).toBeInTheDocument();
 		});
@@ -436,7 +436,7 @@ describe("SettingsAdminSystemPane", () => {
 			ATLAS_AUDIT_MODEL: "model2",
 		};
 
-		const { getByLabelText, getByRole, getByTestId } = render(
+		const { rerender, getByLabelText, getByRole, getByTestId } = render(
 			SettingsAdminSystemPane,
 			{
 				adminConfig,
@@ -449,7 +449,7 @@ describe("SettingsAdminSystemPane", () => {
 			},
 		);
 
-		await fireEvent.click(getByTestId("system-nav-aiTasks"));
+		await rerender({ current: "aiTasks" });
 		await waitFor(() => {
 			expect(getByTestId("system-atlas-card")).toBeInTheDocument();
 		});
@@ -488,17 +488,22 @@ describe("SettingsAdminSystemPane", () => {
 			MODEL_2_ENABLED: "true",
 		};
 
-		const { getAllByRole, getByLabelText, getByTestId, queryByLabelText } =
-			render(SettingsAdminSystemPane, {
-				adminConfig,
-				envDefaults: {
-					PARALLEL_API_KEY: "",
-				},
-				availableModels: [{ id: "model1", displayName: "Model 1" }],
-				onSaveAdminConfig: vi.fn(),
-			});
+		const {
+			rerender,
+			getAllByRole,
+			getByLabelText,
+			getByTestId,
+			queryByLabelText,
+		} = render(SettingsAdminSystemPane, {
+			adminConfig,
+			envDefaults: {
+				PARALLEL_API_KEY: "",
+			},
+			availableModels: [{ id: "model1", displayName: "Model 1" }],
+			onSaveAdminConfig: vi.fn(),
+		});
 
-		await fireEvent.click(getByTestId("system-nav-integrations"));
+		await rerender({ current: "integrations" });
 		await waitFor(() => {
 			expect(getByTestId("system-page-integrations")).toBeInTheDocument();
 		});
@@ -544,19 +549,16 @@ describe("SettingsAdminSystemPane", () => {
 			enabled: true,
 		});
 
-		const { getByRole, getByTestId, getByText } = render(
-			SettingsAdminSystemPane,
-			{
-				adminConfig: {
-					COMPOSER_COMMAND_REGISTRY_ENABLED: "true",
-					MODEL_2_ENABLED: "true",
-				},
-				availableModels: [{ id: "model1", displayName: "Model 1" }],
-				onSaveAdminConfig: vi.fn(),
+		const { rerender, getByRole, getByText } = render(SettingsAdminSystemPane, {
+			adminConfig: {
+				COMPOSER_COMMAND_REGISTRY_ENABLED: "true",
+				MODEL_2_ENABLED: "true",
 			},
-		);
+			availableModels: [{ id: "model1", displayName: "Model 1" }],
+			onSaveAdminConfig: vi.fn(),
+		});
 
-		await fireEvent.click(getByTestId("system-nav-skills"));
+		await rerender({ current: "skills" });
 		await waitFor(() => {
 			expect(getByText("Interview")).toBeInTheDocument();
 		});
@@ -578,7 +580,7 @@ describe("SettingsAdminSystemPane", () => {
 	it("surfaces the four skill policies the old form posted as silent defaults", async () => {
 		mockFetchAdminSystemSkills.mockResolvedValue([]);
 
-		const { getByLabelText, getByRole, getByTestId } = render(
+		const { rerender, getByLabelText, getByRole } = render(
 			SettingsAdminSystemPane,
 			{
 				adminConfig: {
@@ -590,7 +592,7 @@ describe("SettingsAdminSystemPane", () => {
 			},
 		);
 
-		await fireEvent.click(getByTestId("system-nav-skills"));
+		await rerender({ current: "skills" });
 		await fireEvent.click(getByRole("button", { name: "New skill" }));
 
 		await waitFor(() => {
@@ -649,9 +651,6 @@ describe("admin System pane — pending edits survive the sub-tab round trip", (
 				"1",
 			);
 		});
-		expect(second.getByTestId("system-nav-dirty-general")).toHaveTextContent(
-			"1",
-		);
 		expect(second.getByTestId("system-save")).toBeEnabled();
 	});
 
@@ -685,12 +684,12 @@ describe("admin System pane — pending edits survive the sub-tab round trip", (
 			);
 		});
 
-		await fireEvent.click(getByRole("button", { name: "Save 1 change" }));
+		await fireEvent.click(getByRole("button", { name: "Save" }));
 		// A refused write must not become the new baseline: the same patch is
 		// still there to send again.
 		expect(adminConfigSaved.APP_VERSION_OVERRIDE).toBe("2026.01");
 
-		await fireEvent.click(getByRole("button", { name: "Save 1 change" }));
+		await fireEvent.click(getByRole("button", { name: "Save" }));
 		expect(onSaveAdminConfig).toHaveBeenCalledTimes(2);
 		expect(onSaveAdminConfig).toHaveBeenLastCalledWith({
 			APP_VERSION_OVERRIDE: "2026.05-admin",
@@ -700,22 +699,25 @@ describe("admin System pane — pending edits survive the sub-tab round trip", (
 	it("offers Reset on a named page for a saved override with no pending edit", async () => {
 		// The row is at an overridden value, not at its default, and nothing is
 		// pending — the exact case an admin needs "Reset to default" for.
-		const { getByRole, getByTestId } = render(SettingsAdminSystemPane, {
-			adminConfig: {
-				APP_VERSION_OVERRIDE: "2026.05-admin",
-				COMPOSER_COMMAND_REGISTRY_ENABLED: "true",
-				MODEL_2_ENABLED: "true",
+		const { queryByTestId, getByRole, getByTestId } = render(
+			SettingsAdminSystemPane,
+			{
+				adminConfig: {
+					APP_VERSION_OVERRIDE: "2026.05-admin",
+					COMPOSER_COMMAND_REGISTRY_ENABLED: "true",
+					MODEL_2_ENABLED: "true",
+				},
+				adminConfigSaved: {},
+				envDefaults: { APP_VERSION_OVERRIDE: "" },
+				availableModels: [{ id: "model1", displayName: "Model 1" }],
+				onSaveAdminConfig: vi.fn(),
 			},
-			adminConfigSaved: {},
-			envDefaults: { APP_VERSION_OVERRIDE: "" },
-			availableModels: [{ id: "model1", displayName: "Model 1" }],
-			onSaveAdminConfig: vi.fn(),
-		});
+		);
 
 		await waitFor(() => {
 			expect(getByTestId("system-page-general")).toBeInTheDocument();
 		});
-		expect(getByTestId("system-save-bar")).toHaveAttribute("data-pending", "0");
+		expect(queryByTestId("system-save-bar")).not.toBeInTheDocument();
 		expect(
 			getByRole("button", {
 				name: "Reset App version override to its default",

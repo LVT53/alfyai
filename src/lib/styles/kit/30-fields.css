@@ -620,6 +620,15 @@
 	color: var(--text-muted);
 }
 
+.setting-key {
+	display: block;
+	margin-top: 3px;
+	color: var(--text-muted);
+	font-family: var(--font-mono);
+	font-size: var(--text-xs);
+	overflow-wrap: anywhere;
+}
+
 .setting-control {
 	display: flex;
 	flex-wrap: wrap;

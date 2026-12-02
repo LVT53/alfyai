@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import {
 	buildAiSdkUiStreamBody,
 	login,
+	openAdministration,
 	openConversationComposer,
 	sendMessage,
 } from "./helpers";
@@ -108,18 +109,10 @@ test.describe("Big Patch integration — cross-feature workflow", () => {
 			adminUser.lastActiveAt,
 		);
 
-		await expect(async () => {
-			await page.getByRole("link", { name: "Administration" }).click();
-			await expect(page.getByTestId("admin-system-screen")).toBeVisible({
-				timeout: 1000,
-			});
-		}).toPass({ timeout: 10000 });
-		await expect(async () => {
-			await page.getByRole("button", { name: "Users" }).click();
-			await expect(
-				page.getByRole("button", { name: "Create User" }),
-			).toBeVisible({ timeout: 1000 });
-		}).toPass({ timeout: 10000 });
+		await openAdministration(page, "users");
+		await expect(
+			page.getByRole("button", { name: "Create User" }),
+		).toBeVisible();
 		const userRows = page.locator('[data-testid="admin-user-row"]');
 		await expect(userRows.first()).toBeVisible();
 	});
