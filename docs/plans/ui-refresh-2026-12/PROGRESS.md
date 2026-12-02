@@ -4,7 +4,7 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 
 **Current working rules (owner, quota-saving mode).** At most two Sol workers. One isolated slice per worktree, small local commits with deletion inventories. Read only the slice and targeted source/rule ranges. Use typecheck, slice unit tests and focused checks of changed behavior; run only affected cases when a known failure needs verification. No more grouped gates. Run the full release gate once at the end, including pinned Fallow, and validate both dictionaries. One English/light visual comparison per surface group at desktop and phone; dark and Hungarian at Z2. Keep the final acceptance and difference list. Nothing ships.
 
-**Current handoff.** 28/54 complete. S17 chat errors/drop and S21 slides/lightbox are active; S19 awaits an owner ruling. All observed failures from the two former grouped runs were resolved with focused checks. Release-wide verification remains pending.
+**Current handoff.** 29/54 complete. S17 chat errors/drop and P1 public layout/language are active; S19 awaits an owner ruling. All observed failures from the two former grouped runs were resolved with focused checks. Release-wide verification remains pending.
 
 | Slice | State | Commits | Gate | Owner question |
 | --- | --- | --- | --- | --- |
@@ -38,7 +38,7 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | S18. File card in chat | done | c19e9984d; merged 36fd9cd6c | Check 0/0; 11 affected suites passed across focused runs. Phone 44px targets covered by release spec. | — |
 | S19. File panel and viewer | parked | a2bfa1387, 7aede1d33; merged 6762d3d13 | Independent viewer work complete: 448 and 344 focused unit passes, 10 report and two PDF browser cases. Isolated script-free HTML uses outside controls; all other applicable surfaces support gestures. Approval review rejected File History under Knowledge Library rules (lines 175, 184). | Owner asked whether generated families may restore an earlier immutable output as a new current copy. |
 | S20. Search palette | done | 56ae63b61; integrated 97ed63fb7 | Merge check 0/0, 305 focused tests. Corrected sheet and six Search browser regressions passed on integrated build; real Upload and Memory clicks verified. | — |
-| S21. Welcome and release slides, and the picture lightbox | building | — | Lane E, port 4900. | — |
+| S21. Welcome and release slides, and the picture lightbox | done | 0b874c5d1; merged 4806a3a2e | Check 0/0, 234 focused units, build/chunk check; 28 targeted browser cases and Guide smoke passed, 9 pre-existing reel skips. Desktop/phone EN light compared. | — |
 | S22. Home | todo | — | Pending. Lane D after S2, S3, S15 and S16. Reference: [Home mockup](../../design/ui-refresh-2026-12/mockups/home/index.html) | — |
 | D1. Ask Alfy through the composer | todo | — | Pending | — |
 | D2. Notes | todo | — | Pending | — |
@@ -50,7 +50,7 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | B3. Board: notes | todo | — | Pending | — |
 | B4. Board: History | todo | — | Pending | — |
 | B5. Board: your undo steps survive a landing | todo | — | Pending | — |
-| P1. The public family, and the language you chose | todo | — | Pending | — |
+| P1. The public family, and the language you chose | building | — | Lane G, port 5000. | — |
 | P2. Sign in | todo | — | Pending | — |
 | P3. Errors | todo | — | Pending | — |
 | P4. About and Privacy | todo | — | Pending | New privacy wording awaits approval (R22). |
@@ -172,3 +172,5 @@ S15 removed ModelSelector.svelte, Direction B face/count/send styles, queue stri
 S10 removed AnalyticsCard, AnalyticsChart, Chart.js admin palette and motion adapter, PageSwitcher and their obsolete exports/tests, inline latency bars, duplicate retired-model cells, nested picture-budget CSS and superseded translations. Chart.js still serves chat charts. Admin Analytics keeps full chart labels accessible on focus/hover and uses live data in the existing shell.
 
 S16 removed bespoke Style picker/styles, token-first command layout and dark background, drawing-only Thinking switch, duplicate Connections footer, obsolete Thinking tooltip keys, and stale phone pseudo-element assertions. The skill tray uses actual kind labels; trays open below when space above is insufficient.
+
+S21 removed separate Skip/onSkip, numeric progress and its keys, empty-image box, two fallback branding PNGs and their preload, old modal chrome, segmented progress bars, shimmer, custom controls, stale early-load exception and obsolete fallback/Skip tests. Default setup has three rows; explicitly authored model controls remain. Phone uses labelled Close with no decorative grabber, and desktop dialog height follows content.
