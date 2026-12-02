@@ -29,7 +29,7 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | S9. Administration: Users and Campaigns | todo | — | Pending | — |
 | S10. Admin Analytics | todo | — | Pending | — |
 | S11. Knowledge Base: the Documents toolbar | done | 3551c456c, 754957f3a, c1bff4d26 | Corrected project facets, bounded Show more, Back and legacy page links. Verified against 425 items, including one-request restore bound on deep links. Full branch gate run-7Lzn8f passed 31,019 unit and 259 browser; ten skipped in each. Reconciliation cc333f909 passed all five affected captures/allowance cases. Integrated 5c29bc29a. S11 coverage passed in run-XjfCX5. | — |
-| S12. Knowledge Base: rows, selection, Table view | building | — | Lane C, port 4800, builds on verified S11. | — |
+| S12. Knowledge Base: rows, selection, Table view | verifying | c84dc98e2; integrated 327e6eaae | 291 focused units, check 0/0. Selection and server-backed sorting verified at 1440/390. Group gate running. | — |
 | S13. Model chip and model guide | verifying | a2af1b2f5; integrated 0b00f84fc | 601 focused tests and check 0/0. Grouped gate run-XjfCX5: spotlight count and keyboard sequence still expect the pre-S13 guide. Assertions corrected in 3ca70a2b4, integrated 6f05dbd2f. Four focused unit tests passed; keyboard case runs in batch 2. | — |
 | S14. Room used: the Meter card | todo | — | Pending | — |
 | S15. Composer: field, chip row, Send and Stop | todo | — | Pending | — |
@@ -156,3 +156,5 @@ S3 removed the quiet-line controls and label helpers, divider, counted-list head
 S20 removed the blurred modal layout, separate Recent headings, spinner-first loading panel, generic match/memory labels and four screenshot baselines for the replaced layout; the replacement spec asserts responsive geometry, focus and real Upload. Search, Home and Project Guide drawings reconciled at c74dbaea5.
 
 S5 removed the combined AccountBaseline, save planner, dirty/timestamp helpers, Save/Discard handlers and props, inline optional password fields, identity styles, dead bilingual keys and combined-save assertions. The real photo picker/crop and backup-code regeneration remain; the example password-change date has no stored source. S12 follows the approved five-column Documents table: four sortable data headers and an actions column.
+
+S12 removed the old responsive table markup and sticky-header observer, per-row action strip and disabled Eye placeholder, custom export/re-extraction menus, duplicate desktop/phone extraction controls, retired strings, styles and test selectors. English/light comparison in /tmp/alfy-s12-{desktop,phone,table,mock-desktop,mock-phone}.png. Live rows retain extraction verdicts and recovery actions, and the app uses Type/Date labels. Batch 2 at 327e6eaae covers 36 full spec files; i18n 5,679 keys each, zero errors and the same 84 warnings.
