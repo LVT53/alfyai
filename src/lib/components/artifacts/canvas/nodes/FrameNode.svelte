@@ -63,7 +63,7 @@ function handleKeydown(event: KeyboardEvent): void {
 
 {#snippet chip()}
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
-	<span class="chip" ondblclick={startEditing} data-testid="canvas-frame-label">
+	<span class="frame-label" ondblclick={startEditing} data-testid="canvas-frame-label">
 		{#if editing}
 			<input
 				bind:this={input}
@@ -103,7 +103,7 @@ function handleKeydown(event: KeyboardEvent): void {
 </NodeShell>
 
 <style>
-	.chip {
+	.frame-label {
 		display: inline-flex;
 		align-items: center;
 		max-width: 100%;

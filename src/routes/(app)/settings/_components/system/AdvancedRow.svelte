@@ -10,7 +10,7 @@ import {
 } from "$lib/config/admin-config-registry";
 import { t, type I18nKey } from "$lib/i18n";
 import SecretField from "./SecretField.svelte";
-import SystemToggle from "./SystemToggle.svelte";
+import Toggle from "$lib/components/ui/Toggle.svelte";
 import ValueField from "./ValueField.svelte";
 import "./system.css";
 
@@ -149,12 +149,12 @@ const localError = $derived.by(() => {
 	<td style="width: 320px">
 		<div class="sys-row-control">
 			{#if spec.control.kind === 'bool'}
-				<SystemToggle
+				<Toggle
 					id={`adv-${spec.key}`}
-					label={label}
+					ariaLabel={label}
 					checked={value === 'true'}
 					disabled={inert}
-					onchange={(next) => onchange(next ? 'true' : 'false')}
+					onChange={(next) => onchange(next ? 'true' : 'false')}
 				/>
 				<span class="sys-xs sys-muted">
 					{value === 'true' ? $t('admin.enabled') : $t('admin.disabled')}

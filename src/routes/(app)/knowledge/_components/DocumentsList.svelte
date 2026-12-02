@@ -35,7 +35,7 @@ import {
 	maxFileUploadSizeBytes,
 	maxFileUploadSizeMb,
 } from "$lib/stores/upload-limits";
-import { formatByteSize } from "$lib/utils/format";
+import { formatByteSize, formatCountBadge } from "$lib/utils/format";
 import { portalToBody } from "$lib/utils/portal";
 import { formatMediumDateTime } from "$lib/utils/time";
 import { readErrorPayload } from "$lib/client/api/http";
@@ -1719,8 +1719,7 @@ async function handleBulkDelete(): Promise<boolean> {
 			     dispatched click event (only real, hit-tested pointer input). -->
 			<button
 				type="button"
-				class="documents-filter-chip"
-				class:active={typeFilter === filter}
+				class="chip"
 				aria-pressed={typeFilter === filter}
 				disabled={isZero}
 				title={isZero ? $t(chipEmptyReasonKey(filter)) : undefined}
@@ -1735,7 +1734,7 @@ async function handleBulkDelete(): Promise<boolean> {
 				{#if Icon}
 					<Icon size={14} strokeWidth={2} aria-hidden="true" />
 				{/if}
-				{$t(chipLabelKey(filter))} {count}
+				<span class="chip-label">{$t(chipLabelKey(filter))}</span>{" "}<span class="count-badge count-badge--inline" aria-hidden="true">{formatCountBadge(count)}</span>
 			</button>
 			{#if isZero}
 				<span id={reasonId} class="sr-only">{$t(chipEmptyReasonKey(filter))}</span>
@@ -1757,8 +1756,7 @@ async function handleBulkDelete(): Promise<boolean> {
 			     family (clicking it again, or switching kind chips) lands here. -->
 			<button
 				type="button"
-				class="documents-filter-chip documents-filter-chip-secondary"
-				class:active={!fileFamilyFilter}
+				class="chip chip--sm"
 				aria-pressed={!fileFamilyFilter}
 				aria-label={$t('knowledge.documents.filter.optionA11y', {
 					label: $t('knowledge.documents.fileFamily.all'),
@@ -1767,13 +1765,12 @@ async function handleBulkDelete(): Promise<boolean> {
 				data-testid="documents-file-family-chip-all"
 				onclick={() => onFileFamilyFilterChange?.(null)}
 			>
-				{$t('knowledge.documents.fileFamily.all')} {countsByKind?.uploaded ?? 0}
+				<span class="chip-label">{$t('knowledge.documents.fileFamily.all')}</span>{" "}<span class="count-badge count-badge--inline" aria-hidden="true">{formatCountBadge(countsByKind?.uploaded ?? 0)}</span>
 			</button>
 			{#each visibleFileFamilies as family (family)}
 				<button
 					type="button"
-					class="documents-filter-chip documents-filter-chip-secondary"
-					class:active={fileFamilyFilter === family}
+					class="chip chip--sm"
 					aria-pressed={fileFamilyFilter === family}
 					aria-label={$t('knowledge.documents.filter.optionA11y', {
 						label: $t(fileFamilyLabelKey(family)),
@@ -1782,7 +1779,7 @@ async function handleBulkDelete(): Promise<boolean> {
 					data-testid="documents-file-family-chip-{family}"
 					onclick={() => handleFileFamilyChipClick(family)}
 				>
-					{$t(fileFamilyLabelKey(family))} {countsByFileFamily?.[family] ?? 0}
+					<span class="chip-label">{$t(fileFamilyLabelKey(family))}</span>{" "}<span class="count-badge count-badge--inline" aria-hidden="true">{formatCountBadge(countsByFileFamily?.[family] ?? 0)}</span>
 				</button>
 			{/each}
 		</div>
@@ -3242,70 +3239,6 @@ async function handleBulkDelete(): Promise<boolean> {
 		gap: var(--space-xs);
 	}
 
-	.documents-filter-chip {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.25rem;
-		padding: var(--space-xs) var(--space-sm);
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-full);
-		background: var(--surface-page);
-		color: var(--text-muted);
-		font-size: var(--text-xs);
-		font-family: inherit;
-		cursor: pointer;
-		transition: all var(--duration-standard) var(--ease-out);
-	}
-
-	.documents-filter-chip:hover {
-		border-color: var(--accent);
-		color: var(--text-primary);
-	}
-
-	.documents-filter-chip.active {
-		background: var(--surface-elevated);
-		color: var(--text-primary);
-		font-weight: 600;
-		border-color: var(--accent);
-	}
-
-	.documents-filter-chip:focus-visible {
-		outline: 2px solid var(--focus-ring);
-		outline-offset: 2px;
-	}
-
-	/* Redesign §6.2/§6.4: a zero-count chip is dimmed, dashed and disabled
-	   rather than hidden — the reason lives in `title`/`aria-describedby`. */
-	.documents-filter-chip:disabled {
-		opacity: 0.5;
-		border-style: dashed;
-		cursor: not-allowed;
-	}
-
-	.documents-filter-chip:disabled:hover {
-		border-color: var(--border-default);
-		color: var(--text-muted);
-	}
-
-	/* Redesign §6.4 (Wave 2.5 review F2): 36px chips with a 44px hit area on
-	   phones, matching AppBody.svelte's own phone breakpoint. The ::after
-	   inset is the same trick ArtifactPanelHeader.svelte/ChangeBar.svelte use
-	   for their own phone controls. */
-	@media (max-width: 639px) {
-		.documents-filter-chip {
-			position: relative;
-			height: 2.25rem;
-		}
-
-		.documents-filter-chip::after {
-			content: "";
-			position: absolute;
-			/* 36px visible height + 2*4px = 44px; 4px each side widens the hit
-			   area without the chip row itself getting visibly wider. */
-			inset: -0.25rem;
-		}
-	}
-
 	/* The file family row (ruling 60): a visually subordinate second tier,
 	   live only under the Files chip. Same wrap-not-scroll rule as the row
 	   above it, so it never overflows at narrow widths either. Redesign §7.2
@@ -3336,10 +3269,6 @@ async function handleBulkDelete(): Promise<boolean> {
 		margin-right: var(--space-xs);
 	}
 
-	.documents-filter-chip-secondary {
-		padding: 0.1875rem var(--space-sm);
-		font-size: 0.6875rem;
-	}
 
 	.documents-table td.col-size,
 	.documents-table td.col-date {

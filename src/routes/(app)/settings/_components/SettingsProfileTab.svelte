@@ -42,6 +42,7 @@ import {
 import { spotlightTarget } from "$lib/actions/spotlight";
 import AvatarCircle from "$lib/components/ui/AvatarCircle.svelte";
 import MemoryCleanupStatus from "$lib/components/ui/MemoryCleanupStatus.svelte";
+import SegmentedControl from "$lib/components/ui/SegmentedControl.svelte";
 import Toggle from "$lib/components/ui/Toggle.svelte";
 import { type I18nKey, t } from "$lib/i18n";
 import { MIN_PASSWORD_LENGTH } from "$lib/shared/password-policy";
@@ -380,20 +381,20 @@ function scrollToSection(event: MouseEvent, id: string) {
 }
 
 const themeOptions = $derived([
-	{ value: "system" as const, label: $t("settings_system") },
-	{ value: "light" as const, label: $t("settings_light") },
-	{ value: "dark" as const, label: $t("settings_dark") },
+	{ id: "system" as const, label: $t("settings_system") },
+	{ id: "light" as const, label: $t("settings_light") },
+	{ id: "dark" as const, label: $t("settings_dark") },
 ]);
 // Language names in their own language, in both dictionaries — see
 // profileTab.langHungarian.
 const uiLanguageOptions = $derived([
-	{ value: "en" as const, label: $t("profileTab.langEnglish") },
-	{ value: "hu" as const, label: $t("profileTab.langHungarian") },
+	{ id: "en" as const, label: $t("profileTab.langEnglish") },
+	{ id: "hu" as const, label: $t("profileTab.langHungarian") },
 ]);
 const titleLanguageOptions = $derived([
-	{ value: "auto" as const, label: $t("settings_autoDetect") },
-	{ value: "en" as const, label: $t("profileTab.langEnglish") },
-	{ value: "hu" as const, label: $t("profileTab.langHungarian") },
+	{ id: "auto" as const, label: $t("settings_autoDetect") },
+	{ id: "en" as const, label: $t("profileTab.langEnglish") },
+	{ id: "hu" as const, label: $t("profileTab.langHungarian") },
 ]);
 
 // The time zone row: the stored zone (or, until one is saved, the device's) is
@@ -750,16 +751,12 @@ function handlePersonalitySelect(event: Event) {
 						<p class="settings-row-help">{$t('profileTab.appearanceHelp')}</p>
 					</div>
 					<div class="settings-row-control">
-						<div class="settings-seg" role="group" aria-label={$t('settings_appearance')}>
-							{#each themeOptions as option (option.value)}
-								<button
-									type="button"
-									class="settings-seg-option"
-									aria-pressed={selectedTheme === option.value}
-									onclick={() => onChangeTheme(option.value)}
-								>{option.label}</button>
-							{/each}
-						</div>
+						<SegmentedControl
+							items={themeOptions}
+							value={selectedTheme}
+							ariaLabel={$t('settings_appearance')}
+							onChange={onChangeTheme}
+						/>
 					</div>
 				</div>
 
@@ -769,21 +766,13 @@ function handlePersonalitySelect(event: Event) {
 						<p class="settings-row-help">{$t('settings_interfaceLanguageNote')}</p>
 					</div>
 					<div class="settings-row-control">
-						<div
-							class="settings-seg"
-							role="group"
-							aria-label={$t('settings_interfaceLanguage')}
-							use:spotlightTarget={"settings.language"}
-						>
-							{#each uiLanguageOptions as option (option.value)}
-								<button
-									type="button"
-									class="settings-seg-option"
-									aria-pressed={selectedUiLanguage === option.value}
-									onclick={() => onChangeUiLanguage(option.value)}
-								>{option.label}</button>
-							{/each}
-						</div>
+						<SegmentedControl
+							items={uiLanguageOptions}
+							value={selectedUiLanguage}
+							ariaLabel={$t('settings_interfaceLanguage')}
+							onChange={onChangeUiLanguage}
+							spotlight="settings.language"
+						/>
 					</div>
 				</div>
 
@@ -793,16 +782,12 @@ function handlePersonalitySelect(event: Event) {
 						<p class="settings-row-help">{$t('profileTab.titleLanguageHelp')}</p>
 					</div>
 					<div class="settings-row-control">
-						<div class="settings-seg" role="group" aria-label={$t('settings_titleLanguage')}>
-							{#each titleLanguageOptions as option (option.value)}
-								<button
-									type="button"
-									class="settings-seg-option"
-									aria-pressed={selectedTitleLanguage === option.value}
-									onclick={() => onChangeTitleLanguage(option.value)}
-								>{option.label}</button>
-							{/each}
-						</div>
+						<SegmentedControl
+							items={titleLanguageOptions}
+							value={selectedTitleLanguage}
+							ariaLabel={$t('settings_titleLanguage')}
+							onChange={onChangeTitleLanguage}
+						/>
 					</div>
 				</div>
 

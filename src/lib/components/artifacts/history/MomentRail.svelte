@@ -180,7 +180,7 @@ function fromChat(entry: RailEntry): boolean {
 		<div class="rail-filter" role="group" aria-label={$t('artifacts.history.filterA11y')}>
 			<button
 				type="button"
-				class="chip"
+				class="history-filter"
 				data-testid="history-filter-all"
 				aria-pressed={filter === 'all'}
 				onclick={() => onFilter('all')}
@@ -189,7 +189,7 @@ function fromChat(entry: RailEntry): boolean {
 			</button>
 			<button
 				type="button"
-				class="chip"
+				class="history-filter"
 				data-testid="history-filter-named"
 				aria-pressed={filter === 'named'}
 				onclick={() => onFilter('named')}
@@ -366,7 +366,7 @@ function fromChat(entry: RailEntry): boolean {
 		padding: 0.75rem 0.75rem 0;
 	}
 
-	.chip {
+	.history-filter {
 		display: inline-flex;
 		align-items: center;
 		gap: 0.25rem;
@@ -382,12 +382,12 @@ function fromChat(entry: RailEntry): boolean {
 		cursor: pointer;
 	}
 
-	.chip[aria-pressed='true'] {
+	.history-filter[aria-pressed='true'] {
 		background: var(--surface-elevated);
 		color: var(--text-primary);
 	}
 
-	.chip:focus-visible {
+	.history-filter:focus-visible {
 		outline: none;
 		box-shadow: 0 0 0 2px var(--focus-ring);
 	}
@@ -708,7 +708,7 @@ function fromChat(entry: RailEntry): boolean {
 			min-width: 2.75rem;
 		}
 
-		.chip {
+		.history-filter {
 			height: 2rem;
 		}
 

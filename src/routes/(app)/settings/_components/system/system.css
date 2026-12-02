@@ -388,59 +388,6 @@
 	margin: 0;
 }
 
-/* ---- toggle ------------------------------------------------------------ */
-.sys-toggle {
-	position: relative;
-	display: inline-flex;
-	align-items: center;
-	width: 42px;
-	height: 24px;
-	flex-shrink: 0;
-	border-radius: var(--radius-full);
-	border: none;
-	padding: 0;
-	background: color-mix(in srgb, var(--text-muted) 32%, transparent);
-	cursor: pointer;
-	transition: background var(--duration-standard) var(--ease-out);
-}
-
-.sys-toggle:hover:not(:disabled) {
-	background: color-mix(in srgb, var(--text-muted) 45%, transparent);
-}
-
-.sys-toggle[aria-checked="true"] {
-	background: var(--accent);
-}
-
-.sys-toggle[aria-checked="true"]:hover:not(:disabled) {
-	background: var(--accent-hover);
-}
-
-.sys-toggle:focus-visible {
-	outline: none;
-	box-shadow: 0 0 0 2px var(--focus-ring);
-}
-
-.sys-toggle:disabled {
-	opacity: 0.5;
-	cursor: not-allowed;
-}
-
-.sys-toggle-thumb {
-	position: absolute;
-	left: 2px;
-	width: 20px;
-	height: 20px;
-	border-radius: 50%;
-	background: #fff;
-	box-shadow: var(--shadow-sm);
-	transition: transform var(--duration-standard) var(--ease-out);
-}
-
-.sys-toggle[aria-checked="true"] .sys-toggle-thumb {
-	transform: translateX(18px);
-}
-
 /* ---- chips and pills --------------------------------------------------- */
 .sys-chip {
 	display: inline-flex;

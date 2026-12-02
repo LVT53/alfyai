@@ -21,105 +21,156 @@ let {
 	children?: Snippet;
 } = $props();
 
-let open = $state(false);
-let tooltipId = `info-tooltip-${Math.random().toString(36).slice(2, 9)}`;
+const tooltipId = $props.id();
 
-function show() {
-	open = true;
+let root = $state<HTMLSpanElement>();
+let bubble = $state<HTMLSpanElement>();
+let hovered = $state(false);
+let focused = $state(false);
+let tapped = $state(false);
+let dismissed = $state(false);
+let touch = $state(false);
+const open = $derived(!dismissed && (hovered || focused || tapped));
+
+function dismiss() {
+	tapped = false;
+	dismissed = true;
 }
 
-function hide() {
-	open = false;
-}
+$effect(() => {
+	const anchor = root;
+	if (!anchor) return;
 
-function onKeydown(event: KeyboardEvent) {
-	if (event.key === "Escape" && open) {
-		event.stopPropagation();
-		hide();
+	function enter(event: PointerEvent) {
+		if (event.pointerType !== "mouse") return;
+		hovered = true;
+		dismissed = false;
 	}
-}
+	function leave() {
+		hovered = false;
+	}
+
+	anchor.addEventListener("pointerenter", enter);
+	anchor.addEventListener("pointerleave", leave);
+	return () => {
+		anchor.removeEventListener("pointerenter", enter);
+		anchor.removeEventListener("pointerleave", leave);
+	};
+});
+
+$effect(() => {
+	if (!open || !root || !bubble) return;
+	const anchor = root;
+	const tip = bubble;
+	const viewport = window.visualViewport;
+
+	function place() {
+		tip.style.removeProperty("--tip-dx");
+		tip.classList.remove("tooltip-bubble--above");
+		// DOM bounds are in viewport pixels even when the anchor is CSS-zoomed.
+		const scale = tip.getBoundingClientRect().width / tip.offsetWidth || 1;
+		const left = viewport?.offsetLeft ?? 0;
+		const right =
+			left + (viewport?.width ?? document.documentElement.clientWidth);
+		const top = viewport?.offsetTop ?? 0;
+		const bottom =
+			top + (viewport?.height ?? document.documentElement.clientHeight);
+		const gutter = 8;
+		tip.style.setProperty(
+			"--tip-viewport-w",
+			`${(right - left - 2 * gutter) / scale}px`,
+		);
+		const rect = tip.getBoundingClientRect();
+		const x = Math.max(
+			left + gutter,
+			Math.min(rect.left, right - gutter - rect.width),
+		);
+		tip.style.setProperty("--tip-dx", `${(x - rect.left) / scale}px`);
+		if (
+			rect.bottom > bottom - gutter &&
+			anchor.getBoundingClientRect().top - top > rect.height + gutter
+		) {
+			tip.classList.add("tooltip-bubble--above");
+		}
+	}
+
+	function onOutsidePointer(event: PointerEvent) {
+		if (!event.composedPath().includes(anchor)) dismiss();
+	}
+
+	function onEscape(event: KeyboardEvent) {
+		if (event.key !== "Escape") return;
+		event.stopPropagation();
+		dismiss();
+	}
+
+	place();
+	window.addEventListener("scroll", place, true);
+	window.addEventListener("resize", place);
+	viewport?.addEventListener("resize", place);
+	viewport?.addEventListener("scroll", place);
+	window.addEventListener("pointerdown", onOutsidePointer, true);
+	window.addEventListener("keydown", onEscape, true);
+	return () => {
+		window.removeEventListener("scroll", place, true);
+		window.removeEventListener("resize", place);
+		viewport?.removeEventListener("resize", place);
+		viewport?.removeEventListener("scroll", place);
+		window.removeEventListener("pointerdown", onOutsidePointer, true);
+		window.removeEventListener("keydown", onEscape, true);
+	};
+});
 </script>
 
-<span class="info-tooltip">
+<span
+	bind:this={root}
+	class="tooltip"
+	class:tooltip--open={open}
+>
 	<button
 		type="button"
-		class="btn-icon-bare info-tooltip-trigger h-7 w-7 min-h-0 min-w-0 cursor-help rounded-full text-icon-muted hover:text-text-primary"
+		class="btn-icon-bare tooltip-trigger"
 		aria-label={label ?? text}
 		aria-describedby={open ? tooltipId : undefined}
 		aria-expanded={open}
-		onmouseenter={show}
-		onmouseleave={hide}
-		onfocus={show}
-		onblur={hide}
-		onkeydown={onKeydown}
+		onpointerdown={(event) => { touch = event.pointerType !== "mouse"; }}
+		onpointercancel={() => { touch = false; }}
+		onfocus={() => {
+			if (touch) return;
+			focused = true;
+			dismissed = false;
+		}}
+		onblur={() => {
+			focused = false;
+			tapped = false;
+			touch = false;
+		}}
+		onclick={(event) => {
+			const wasTouch = touch;
+			touch = false;
+			if (!wasTouch && event.detail > 0) return;
+			if (tapped) {
+				dismiss();
+			} else {
+				tapped = true;
+				dismissed = false;
+			}
+		}}
 	>
 		<Icon size={size} strokeWidth={2.1} aria-hidden="true" />
 	</button>
-	{#if open}
-		<span
-			id={tooltipId}
-			role="tooltip"
-			class="info-tooltip-bubble"
-			class:info-tooltip-bubble--rich={children}
-		>
-			{#if children}
-				{@render children()}
-			{:else}
-				{text}
-			{/if}
-		</span>
-	{/if}
+	<span
+		bind:this={bubble}
+		id={tooltipId}
+		role="tooltip"
+		aria-hidden={!open}
+		class="tooltip-bubble"
+		class:tooltip-bubble--rich={children}
+	>
+		{#if children}
+			{@render children()}
+		{:else}
+			{text}
+		{/if}
+	</span>
 </span>
-
-<style>
-	.info-tooltip {
-		position: relative;
-		display: inline-flex;
-		align-items: center;
-	}
-
-	.info-tooltip-trigger {
-		min-width: var(--hit);
-		min-height: var(--hit);
-	}
-
-	.info-tooltip-bubble {
-		position: absolute;
-		top: calc(100% + 0.4rem);
-		left: 50%;
-		transform: translateX(-50%);
-		z-index: var(--z-tooltip);
-		width: max-content;
-		max-width: min(18rem, 78vw);
-		padding: 0.5rem 0.65rem;
-		border-radius: 0.5rem;
-		border: 1px solid var(--border-default);
-		background: var(--surface-overlay);
-		color: var(--text-primary);
-		font-size: 0.75rem;
-		line-height: 1.45;
-		font-weight: 400;
-		text-align: left;
-		white-space: normal;
-		box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
-		pointer-events: none;
-	}
-
-	/* A bubble drawing its own rows rather than a sentence: a little wider,
-	   a block flow so those rows stack, and anchored to the trigger's left
-	   edge — a wide bubble centred on a trigger near the left of a card hangs
-	   off the side of the page on a phone. */
-	.info-tooltip-bubble--rich {
-		display: block;
-		left: 0;
-		transform: none;
-		max-width: min(18rem, 80vw);
-		padding: 0.65rem 0.75rem;
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.info-tooltip-trigger {
-			transition: none;
-		}
-	}
-</style>

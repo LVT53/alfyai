@@ -2,6 +2,8 @@
 @import "./lib/styles/kit/10-base.css" layer(components);
 @import "./lib/styles/kit/20-buttons.css" layer(components);
 @import "./lib/styles/kit/30-fields.css" layer(components);
+@import "./lib/styles/kit/40-menus.css" layer(components);
+@import "./lib/styles/kit/60-feedback.css" layer(components);
 @config "../tailwind.config.ts";
 @source "./**/*.{svelte,ts,js}";
 
@@ -133,6 +135,18 @@
 		--icon-btn: 38px;
 		--hit: 0px;
 		--field-font: 14px;
+		--soft-track: color-mix(in srgb, var(--text-primary) 6%, transparent);
+		--switch-track-off: color-mix(
+			in srgb,
+			var(--text-primary) 16%,
+			transparent
+		);
+		--switch-track-hover: color-mix(
+			in srgb,
+			var(--text-primary) 23%,
+			transparent
+		);
+		--chip-hover: color-mix(in srgb, var(--text-primary) 10%, transparent);
 		--z-scrim: 50;
 		--z-drawer: 55;
 		--z-dialog: 60;

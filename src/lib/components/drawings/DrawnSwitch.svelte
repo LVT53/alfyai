@@ -1,7 +1,7 @@
 <script lang="ts">
 /**
  * The on and off switch of `Toggle.svelte`: a track and its thumb, in the
- * accent while on and in the border colour while off.
+ * accent while on and on the Soft off track.
  */
 let { on = true }: { on?: boolean } = $props();
 </script>
@@ -16,11 +16,11 @@ let { on = true }: { on?: boolean } = $props();
 		width: calc(var(--u) * 22);
 		height: calc(var(--u) * 12);
 		border-radius: calc(var(--u) * 12);
-		background: var(--border-default);
+		background: var(--switch-track-off);
 	}
 
 	.drawn-switch.on {
-		background: var(--accent);
+		background: var(--accent-fill);
 	}
 
 	.thumb {

@@ -5,7 +5,7 @@ import type { AdminSystemSkill } from "$lib/client/api/admin";
 import { t } from "$lib/i18n";
 import { reducedMotionAware } from "$lib/utils/motion";
 import SystemCard from "./SystemCard.svelte";
-import SystemToggle from "./SystemToggle.svelte";
+import Toggle from "$lib/components/ui/Toggle.svelte";
 import "./system.css";
 
 const menuSlide = reducedMotionAware(slide);
@@ -82,12 +82,12 @@ let menuSkillId = $state<string | null>(null);
 						<p class="sys-help">{skill.description}</p>
 					</span>
 
-					<SystemToggle
-						label={skill.enabled
+					<Toggle
+						ariaLabel={skill.enabled
 							? $t('skills.disableA11y', { name: skill.displayName })
 							: $t('skills.enableA11y', { name: skill.displayName })}
 						checked={skill.enabled}
-						onchange={(next) => onToggleEnabled(skill, next)}
+						onChange={(next) => onToggleEnabled(skill, next)}
 					/>
 					<span
 						class="sys-chip sys-chip-live"

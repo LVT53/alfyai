@@ -2,7 +2,7 @@
 import { t } from "$lib/i18n";
 import SettingRow from "./SettingRow.svelte";
 import SystemCard from "./SystemCard.svelte";
-import SystemToggle from "./SystemToggle.svelte";
+import Toggle from "$lib/components/ui/Toggle.svelte";
 import ValueField from "./ValueField.svelte";
 import "./system.css";
 
@@ -46,11 +46,11 @@ function canResetKey(key: string): boolean {
 			canReset={canResetKey('COMPOSER_COMMAND_REGISTRY_ENABLED')}
 		>
 			{#snippet control()}
-				<SystemToggle
+				<Toggle
 					id="COMPOSER_COMMAND_REGISTRY_ENABLED"
-					label={$t('admin.composerCommandRegistryEnabled')}
+					ariaLabel={$t('admin.composerCommandRegistryEnabled')}
 					checked={adminConfig.COMPOSER_COMMAND_REGISTRY_ENABLED === 'true'}
-					onchange={(next) =>
+					onChange={(next) =>
 						setValue('COMPOSER_COMMAND_REGISTRY_ENABLED', next ? 'true' : 'false')}
 				/>
 			{/snippet}

@@ -13,13 +13,7 @@ import { describe, expect, it } from "vitest";
 // `code`) — so the class compiled to nothing and the off track was fully
 // transparent.
 //
-// The admin System redesign removed the hand-rolled toggles from the System
-// pane and the provider list entirely: both now use `system/SystemToggle`,
-// whose track is painted from design tokens in `system/system.css`. The guard
-// therefore has two halves — the surviving hand-rolled toggle must still use a
-// defined token, and the shared toggle must paint BOTH states from tokens that
-// exist in light and dark themes.
-
+// The shared kit switch paints both states from theme-aware tokens.
 const settingsComponentsDir = dirname(fileURLToPath(import.meta.url));
 
 function readComponent(fileName: string): string {
@@ -55,7 +49,7 @@ describe("Hand-rolled toggle off-state track uses a defined token", () => {
 	}
 });
 
-describe("Migrated toggles use the shared System toggle", () => {
+describe("Migrated toggles use the shared switch", () => {
 	for (const { file, label } of migratedSites) {
 		it(`${label}: no undefined surface token, and no hand-rolled peer track`, () => {
 			const source = readComponent(file);
@@ -64,18 +58,26 @@ describe("Migrated toggles use the shared System toggle", () => {
 		});
 	}
 
-	it("SystemToggle paints both states from tokens defined in app.css", () => {
+	it("paints the off track and eases the thumb through the kit", () => {
 		const css = readFileSync(
-			join(settingsComponentsDir, "system/system.css"),
+			new URL("../../../../lib/styles/kit/30-fields.css", import.meta.url),
 			"utf-8",
 		);
-		// Off state: a mix of --text-muted, which every theme defines.
-		expect(css).toMatch(
-			/\.sys-toggle \{[\s\S]*background: color-mix\(in srgb, var\(--text-muted\)/,
+		const tokens = readFileSync(
+			new URL("../../../../app.css", import.meta.url),
+			"utf-8",
 		);
-		// On state: the accent, same as the old peer-checked rule.
+		expect(tokens).toMatch(
+			/--switch-track-off: color-mix\(\s*in srgb,\s*var\(--text-primary\) 16%,\s*transparent\s*\)/,
+		);
 		expect(css).toMatch(
-			/\.sys-toggle\[aria-checked="true"\] \{[\s\S]*background: var\(--accent\)/,
+			/\.switch::before \{[^}]*background-color: var\(--switch-track-off\)/,
+		);
+		expect(css).toMatch(
+			/\.switch\[aria-checked="true"\]::before \{[^}]*background-color: var\(--accent-fill\)/,
+		);
+		expect(css).toMatch(
+			/\.switch::after \{[^}]*transition: translate var\(--duration-standard\)/,
 		);
 	});
 });

@@ -7,7 +7,7 @@ import type { AdminSystemSkillDraft } from "$lib/client/api/admin";
 import DialogShell from "$lib/components/ui/DialogShell.svelte";
 import { t } from "$lib/i18n";
 import ValueField from "./ValueField.svelte";
-import SystemToggle from "./SystemToggle.svelte";
+import Toggle from "$lib/components/ui/Toggle.svelte";
 import "./system.css";
 
 type Draft = AdminSystemSkillDraft & { activationExamplesText: string };
@@ -216,18 +216,18 @@ const SCOPE = [
 		class="sys-row-control"
 		style="margin-top: var(--space-lg); padding-top: var(--space-md); border-top: 1px solid var(--border-subtle)"
 	>
-		<SystemToggle
+		<Toggle
 			id="SYSTEM_SKILL_ENABLED"
-			label={$t('skills.enabled')}
+			ariaLabel={$t('skills.enabled')}
 			checked={draft.enabled ?? true}
-			onchange={(next) => (draft.enabled = next)}
+			onChange={(next) => (draft.enabled = next)}
 		/>
 		<span class="sys-xs sys-muted">{$t('skills.enabled')}</span>
-		<SystemToggle
+		<Toggle
 			id="SYSTEM_SKILL_PUBLISHED"
-			label={$t('admin.systemSkills.published')}
+			ariaLabel={$t('admin.systemSkills.published')}
 			checked={draft.published ?? false}
-			onchange={(next) => (draft.published = next)}
+			onChange={(next) => (draft.published = next)}
 		/>
 		<span class="sys-xs sys-muted">{$t('admin.systemSkills.published')}</span>
 

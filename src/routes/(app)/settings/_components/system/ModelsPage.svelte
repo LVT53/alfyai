@@ -8,7 +8,7 @@ import { t } from "$lib/i18n";
 import ModelSelect from "./ModelSelect.svelte";
 import SettingRow from "./SettingRow.svelte";
 import SystemCard from "./SystemCard.svelte";
-import SystemToggle from "./SystemToggle.svelte";
+import Toggle from "$lib/components/ui/Toggle.svelte";
 import ValueField from "./ValueField.svelte";
 import {
 	type ModelOptionGroup,
@@ -113,11 +113,11 @@ function canResetKey(key: string): boolean {
 				canReset={canResetKey('MODEL_TIMEOUT_FAILOVER_ENABLED')}
 			>
 				{#snippet control()}
-					<SystemToggle
+					<Toggle
 						id="MODEL_TIMEOUT_FAILOVER_ENABLED"
-						label={$t('admin.modelTimeoutFailoverEnabled')}
+						ariaLabel={$t('admin.modelTimeoutFailoverEnabled')}
 						checked={failoverEnabled}
-						onchange={(next) =>
+						onChange={(next) =>
 							setValue('MODEL_TIMEOUT_FAILOVER_ENABLED', next ? 'true' : 'false')}
 					/>
 				{/snippet}

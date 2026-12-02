@@ -1901,6 +1901,29 @@ describe("DocumentsList", () => {
 			).toBe("Files 12");
 		});
 
+		it("caps the visible badge beyond 999 while retaining the exact accessible count", () => {
+			render(DocumentsList, {
+				props: {
+					documents: [mockUploadedDocument],
+					countsByKind: {
+						document: 999,
+						app: 0,
+						canvas: 0,
+						slides: 0,
+						image: 0,
+						video: 0,
+						uploaded: 1000,
+					},
+				},
+			});
+
+			const documents = screen.getByTestId("documents-filter-chip-document");
+			const files = screen.getByTestId("documents-filter-chip-uploaded");
+			expect(documents).toHaveTextContent("Documents 999");
+			expect(files).toHaveTextContent("Files 999+");
+			expect(files).toHaveAccessibleName("Filter: Files, 1000 items");
+		});
+
 		// Wave 2.5 review (F2, redesign §6.2): the mockup gives every kind chip
 		// its own icon ("all" excepted) — see index.html's `renderKb`'s own
 		// `kinds` array (square-pen/app-window/shapes/presentation/paperclip).

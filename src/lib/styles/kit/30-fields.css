@@ -402,3 +402,179 @@
 	outline: 2px solid var(--focus-ring);
 	outline-offset: 2px;
 }
+
+/* The visible switch stays compact inside a full-size touch target. */
+.switch {
+	position: relative;
+	flex: none;
+	width: 44px;
+	height: 24px;
+	min-height: var(--hit);
+	border: 0;
+	padding: 0;
+	border-radius: var(--radius-full);
+	background: none;
+	cursor: pointer;
+}
+
+.switch::before,
+.switch::after {
+	content: "";
+	position: absolute;
+	top: 50%;
+	pointer-events: none;
+}
+
+.switch::before {
+	inset-inline: 0;
+	height: 24px;
+	border-radius: inherit;
+	background-color: var(--switch-track-off);
+	translate: 0 -50%;
+	transition: background-color var(--duration-standard) var(--ease-out);
+}
+
+.switch::after {
+	inset-inline-start: 2px;
+	width: 20px;
+	height: 20px;
+	border-radius: var(--radius-full);
+	background-color: var(--accent-contrast);
+	box-shadow: var(--shadow-sm);
+	translate: var(--switch-thumb-x, 0) -50%;
+	transition: translate var(--duration-standard) var(--ease-out);
+}
+
+.switch[aria-checked="true"] {
+	--switch-thumb-x: 20px;
+}
+
+.switch[aria-checked="true"]::before {
+	background-color: var(--accent-fill);
+}
+
+.switch:disabled {
+	opacity: 0.55;
+	cursor: not-allowed;
+}
+
+@media (hover: hover) {
+	.switch:hover:not(:disabled)::before {
+		background-color: var(--switch-track-hover);
+	}
+
+	.switch[aria-checked="true"]:hover:not(:disabled)::before {
+		background-color: color-mix(
+			in srgb,
+			var(--accent-fill) 86%,
+			var(--text-primary)
+		);
+	}
+}
+
+.seg {
+	position: relative;
+	isolation: isolate;
+	display: inline-flex;
+	max-width: 100%;
+	padding: 3px;
+	border: 1px solid transparent;
+	border-radius: var(--radius-control);
+	background-color: var(--soft-track);
+}
+
+.seg-option {
+	position: relative;
+	flex: 0 1 auto;
+	min-width: 0;
+	min-height: max(32px, var(--hit));
+	padding: 0.25rem 0.75rem;
+	border: 0;
+	border-radius: var(--radius-control-sm);
+	background-color: transparent;
+	color: var(--text-secondary);
+	font-size: var(--text-sm);
+	line-height: 1.25;
+	hyphens: auto;
+	overflow-wrap: anywhere;
+	cursor: pointer;
+	transition:
+		background-color var(--duration-micro) var(--ease-out),
+		color var(--duration-standard) var(--ease-out);
+}
+
+.seg--sm .seg-option {
+	min-height: max(26px, var(--hit));
+	padding: 0.15rem 0.6rem;
+	font-size: var(--text-xs);
+}
+
+.seg-option:focus-visible {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: -2px;
+}
+
+.switch:focus-visible {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: 2px;
+}
+
+@media (hover: hover) {
+	.seg-option:hover:not([aria-pressed="true"]) {
+		background-color: var(--surface-hover);
+		color: var(--text-primary);
+	}
+}
+
+.seg-option[aria-pressed="true"] {
+	color: var(--text-primary);
+	font-weight: 700;
+}
+
+.seg:not(.seg--sliding) .seg-option[aria-pressed="true"]::before,
+.seg--sliding::before {
+	background-color: var(--surface-raised);
+	box-shadow: var(--shadow-sm);
+}
+
+.seg:not(.seg--sliding) .seg-option[aria-pressed="true"]::before {
+	content: "";
+	position: absolute;
+	inset: var(--seg-option-inset, 0) 0;
+	z-index: -1;
+	border-radius: inherit;
+	pointer-events: none;
+}
+
+.seg--sliding::before {
+	content: "";
+	position: absolute;
+	inset: 3px auto 3px 0;
+	width: var(--seg-w);
+	border-radius: var(--radius-control-sm);
+	transform: translateX(var(--seg-x));
+	pointer-events: none;
+	transition:
+		transform var(--duration-standard) var(--ease-out),
+		width var(--duration-standard) var(--ease-out);
+}
+
+@media (max-width: 639px), (pointer: coarse) {
+	.seg-option {
+		/* Keep the 44px button while the raised face fits the Soft track. */
+		--seg-option-inset: 3px;
+		margin-block: -3px;
+	}
+}
+
+@media (max-width: 639px) {
+	.seg {
+		display: flex;
+		width: 100%;
+	}
+
+	.seg-option {
+		flex: 1 1 0;
+		padding-inline: clamp(0.25rem, 2vw, 0.75rem);
+	}
+}
