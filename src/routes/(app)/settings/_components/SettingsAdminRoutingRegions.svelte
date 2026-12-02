@@ -1,4 +1,5 @@
 <script lang="ts">
+import Toggle from "$lib/components/ui/Toggle.svelte";
 import { onMount } from "svelte";
 import {
 	ChevronDown,
@@ -313,17 +314,12 @@ onMount(() => {
 							</td>
 							<td>
 								{#if region.managed}
-									<button
-										type="button"
-										role="switch"
-										class="sys-toggle"
-										aria-checked={region.resident}
-										aria-label={$t('admin.routingRegions.colResident')}
+									<Toggle
+										checked={region.resident}
+										ariaLabel={$t('admin.routingRegions.colResident')}
 										disabled={busyId === region.id}
-										onclick={() => void toggleResident(region)}
-									>
-										<span class="sys-toggle-thumb"></span>
-									</button>
+										onChange={() => void toggleResident(region)}
+									/>
 								{:else}
 									—
 								{/if}

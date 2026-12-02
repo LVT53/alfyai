@@ -268,7 +268,7 @@ const note = $derived(
 	data-kind="app"
 >
 	<div class="bar">
-		<div class="seg" role="tablist" aria-label={$t('artifacts.app.tabs.a11y')}>
+		<div class="preview-tabs" role="tablist" aria-label={$t('artifacts.app.tabs.a11y')}>
 			<button
 				type="button"
 				role="tab"
@@ -427,7 +427,7 @@ const note = $derived(
 	/* The App's own segmented control, as small. W11 (UI wishes, 2026-11):
 	   the same equal 1fr tracks as AppBody's control, so both segments are one
 	   width and the selected Preview keeps its right padding too. */
-	.seg {
+	.preview-tabs {
 		display: inline-grid;
 		grid-auto-flow: column;
 		grid-auto-columns: 1fr;

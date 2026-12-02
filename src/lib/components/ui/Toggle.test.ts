@@ -26,6 +26,7 @@ describe("Toggle", () => {
 
 		const toggle = screen.getByRole("switch", { name: "Allow writes" });
 		expect(toggle).toHaveAttribute("aria-checked", "false");
+		expect(toggle).toHaveClass("switch");
 	});
 
 	it("calls onChange with the negation of checked when clicked", async () => {

@@ -346,13 +346,6 @@ onMount(() => {
 		min-height: 44px;
 	}
 
-	/* The switch stays 44×24 to the eye; its tap target is the full row
-	   height. */
-	.connections-popover--sheet :global(.toggle-btn)::before {
-		content: "";
-		position: absolute;
-		inset: -10px -4px;
-	}
 
 	.connections-popover--sheet .attention-manage {
 		min-height: 44px;

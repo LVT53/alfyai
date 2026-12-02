@@ -13,7 +13,7 @@ import MineruStatusCard from "./MineruStatusCard.svelte";
 import SecretField from "./SecretField.svelte";
 import SettingRow from "./SettingRow.svelte";
 import SystemCard from "./SystemCard.svelte";
-import SystemToggle from "./SystemToggle.svelte";
+import Toggle from "$lib/components/ui/Toggle.svelte";
 import ValueField from "./ValueField.svelte";
 import "./system.css";
 
@@ -254,11 +254,11 @@ function allowanceFieldValue(): string {
 							onCancelReplace={() => revertValue(row.key)}
 						/>
 					{:else if spec.control.kind === 'bool'}
-						<SystemToggle
+						<Toggle
 							id={row.key}
-							label={$t(row.label)}
+							ariaLabel={$t(row.label)}
 							checked={(adminConfig[row.key] ?? envDefaults[row.key]) !== 'false'}
-							onchange={(next) => setValue(row.key, next ? 'true' : 'false')}
+							onChange={(next) => setValue(row.key, next ? 'true' : 'false')}
 						/>
 					{:else if spec.control.kind === 'select'}
 						<div class="select sys-input-md">
@@ -379,12 +379,12 @@ function allowanceFieldValue(): string {
 			canReset={canResetKey('IMAGE_EXPLICIT_FILTER_ENABLED')}
 		>
 			{#snippet control()}
-				<SystemToggle
+				<Toggle
 					id="IMAGE_EXPLICIT_FILTER_ENABLED"
-					label={$t('admin.system.keys.IMAGE_EXPLICIT_FILTER_ENABLED.label')}
+					ariaLabel={$t('admin.system.keys.IMAGE_EXPLICIT_FILTER_ENABLED.label')}
 					checked={(adminConfig.IMAGE_EXPLICIT_FILTER_ENABLED ??
 						envDefaults.IMAGE_EXPLICIT_FILTER_ENABLED) !== 'false'}
-					onchange={(next) =>
+					onChange={(next) =>
 						setValue('IMAGE_EXPLICIT_FILTER_ENABLED', next ? 'true' : 'false')}
 				/>
 			{/snippet}

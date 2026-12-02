@@ -1,4 +1,5 @@
 <script lang="ts">
+import Toggle from "$lib/components/ui/Toggle.svelte";
 // The provider list, rebuilt to the board: one row per provider with three
 // controls instead of nine — models, on/off, and a menu holding Discover,
 // Manage, Edit, Test and Delete — and the models themselves in a drawer on the
@@ -259,20 +260,15 @@ function closeMenu() {
 							{/if}
 						</button>
 
-						<button
-							type="button"
-							role="switch"
-							class="sys-toggle"
-							aria-checked={provider.enabled}
-							aria-label={$t('admin.system.providers.toggleA11y', {
+						<Toggle
+							checked={provider.enabled}
+							ariaLabel={$t('admin.system.providers.toggleA11y', {
 								provider: provider.displayName,
 							})}
 							disabled={togglingId === provider.id || busyProviderId === provider.id}
 							data-testid={`provider-toggle-${provider.id}`}
-							onclick={() => handleToggle(provider)}
-						>
-							<span class="sys-toggle-thumb"></span>
-						</button>
+							onChange={() => handleToggle(provider)}
+						/>
 						<span
 							class="sys-chip sys-chip-live"
 							title={$t('admin.system.appliesImmediately')}

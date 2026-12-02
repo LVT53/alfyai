@@ -23,7 +23,11 @@ describe("InfoTooltip", () => {
 		renderTooltip();
 		const trigger = screen.getByRole("button");
 
-		await fireEvent.mouseEnter(trigger);
+		// jsdom does not expose PointerEvent on all supported versions.
+		const hover = new Event("pointerenter");
+		Object.defineProperty(hover, "pointerType", { value: "mouse" });
+		expect(trigger.parentElement).not.toBeNull();
+		if (trigger.parentElement) await fireEvent(trigger.parentElement, hover);
 		expect(screen.getByRole("tooltip")).toHaveTextContent(
 			"This is what AlfyAI reads to personalize replies.",
 		);
@@ -32,7 +36,8 @@ describe("InfoTooltip", () => {
 			screen.getByRole("tooltip").id,
 		);
 
-		await fireEvent.mouseLeave(trigger);
+		if (trigger.parentElement)
+			await fireEvent.pointerLeave(trigger.parentElement);
 		expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
 	});
 
@@ -56,6 +61,30 @@ describe("InfoTooltip", () => {
 
 		await fireEvent.keyDown(trigger, { key: "Escape" });
 		expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+	});
+
+	it("toggles the hint on taps and dismisses it on another tap", async () => {
+		renderTooltip();
+		const trigger = screen.getByRole("button");
+
+		await fireEvent.pointerDown(trigger, { pointerType: "touch" });
+		await fireEvent.click(trigger);
+		expect(screen.getByRole("tooltip")).toBeInTheDocument();
+
+		await fireEvent.pointerDown(trigger, { pointerType: "touch" });
+		await fireEvent.click(trigger);
+		expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+	});
+
+	it("shows on keyboard focus after a touch tap that did not focus it", async () => {
+		renderTooltip();
+		const trigger = screen.getByRole("button");
+		await fireEvent.pointerDown(trigger, { pointerType: "touch" });
+		await fireEvent.click(trigger);
+		await fireEvent.keyDown(trigger, { key: "Escape" });
+
+		await fireEvent.focus(trigger);
+		expect(screen.getByRole("tooltip")).toBeInTheDocument();
 	});
 
 	it("uses the label prop as the accessible name when provided", () => {

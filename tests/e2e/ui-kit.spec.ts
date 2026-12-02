@@ -26,7 +26,7 @@ test.describe("Fields", () => {
 				deviceScaleFactor: zoom ? 2 : 1,
 			});
 
-			test("text and select controls fit, and the eye is a keyboard target", async ({
+			test("fields and Soft controls fit and keep their keyboard targets", async ({
 				page,
 			}) => {
 				await page.emulateMedia({
@@ -114,6 +114,54 @@ test.describe("Fields", () => {
 				await expect(eye).toHaveAttribute("aria-pressed", "true");
 				await expect(password).toHaveAttribute("type", "text");
 				await expect(password).toHaveValue("secret");
+
+				const appearance = page.getByRole("group", {
+					name: hungarian ? "Megjelenés" : "Appearance",
+					exact: true,
+				});
+				const options = appearance.getByRole("button");
+				await expect(options).toHaveCount(3);
+				const chosen = appearance.getByRole("button", { pressed: true });
+				await expect(chosen).toHaveCount(1);
+				await expect(chosen).toHaveAttribute("tabindex", "0");
+				await expect(appearance.locator("button[tabindex='-1']")).toHaveCount(
+					2,
+				);
+				await chosen.focus();
+				await expect(chosen).toHaveCSS("outline-style", "solid");
+				await waitForMotionToSettle(page);
+
+				const track = await appearance.boundingBox();
+				if (!track) throw new Error("The appearance track has no bounds");
+				expect(track.x).toBeGreaterThanOrEqual(0);
+				expect(track.x + track.width).toBeLessThanOrEqual(width + 1);
+				if (width < 640) {
+					const rowWidth = await appearance.evaluate(
+						(el) => el.parentElement?.clientWidth,
+					);
+					expect(track.width).toBeCloseTo(rowWidth ?? 0, 0);
+					for (const option of await options.all()) {
+						const box = await option.boundingBox();
+						expect(box?.height).toBeGreaterThanOrEqual(44);
+						expect(box?.width).toBeGreaterThanOrEqual(44);
+					}
+				}
+
+				const sendWithEnter = page.getByRole("switch", {
+					name: hungarian ? "Küldés Enterrel" : "Send with Enter",
+					exact: true,
+				});
+				await expect(sendWithEnter).toBeVisible();
+				await expect(sendWithEnter).toHaveCSS("width", "44px");
+				await expect(sendWithEnter).toHaveCSS(
+					"height",
+					width < 640 ? "44px" : "24px",
+				);
+				expect(
+					await sendWithEnter.evaluate(
+						(el) => getComputedStyle(el, "::before").height,
+					),
+				).toBe("24px");
 			});
 		});
 	}

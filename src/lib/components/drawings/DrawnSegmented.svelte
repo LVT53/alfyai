@@ -1,7 +1,7 @@
 <script lang="ts">
 /**
- * A Settings choice between a few words (`.settings-seg`): the options side by
- * side in one bordered box, the chosen one lifted.
+ * A Settings choice between a few words (`.seg`): the options side by
+ * side in one soft track, the chosen one lifted.
  */
 import { type I18nKey, t } from "$lib/i18n";
 
@@ -26,9 +26,8 @@ let {
 	.drawn-segmented {
 		display: inline-flex;
 		padding: calc(var(--u) * 1.5);
-		border: 1px solid var(--border-default);
 		border-radius: calc(var(--u) * 4);
-		background: var(--surface-page);
+		background: var(--soft-track);
 	}
 
 	.option {
@@ -43,9 +42,9 @@ let {
 	}
 
 	.option.on {
-		background: var(--surface-overlay);
+		background: var(--surface-raised);
 		box-shadow: var(--shadow-sm);
 		color: var(--text-primary);
-		font-weight: 600;
+		font-weight: 700;
 	}
 </style>

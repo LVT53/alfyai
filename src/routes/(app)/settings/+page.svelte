@@ -1614,61 +1614,7 @@ $effect(() => {
 		}
 	}
 
-	/* Segmented choice — the pill row, given one shape. */
-	:global(.settings-seg) {
-		display: inline-flex;
-		padding: 2px;
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-md);
-		background: var(--surface-page);
-	}
-
-	:global(.settings-seg-option) {
-		min-height: 30px;
-		padding: 0.25rem 0.75rem;
-		border: none;
-		border-radius: calc(var(--radius-md) - 1px);
-		background: transparent;
-		font-family: inherit;
-		font-size: 0.8125rem;
-		color: var(--text-secondary);
-		cursor: pointer;
-		white-space: nowrap;
-		transition:
-			background var(--duration-standard) var(--ease-out),
-			color var(--duration-standard) var(--ease-out);
-	}
-
-	:global(.settings-seg-option:hover) {
-		color: var(--text-primary);
-		background: var(--surface-elevated);
-	}
-
-	:global(.settings-seg-option[aria-pressed='true']) {
-		background: var(--surface-overlay);
-		color: var(--text-primary);
-		font-weight: 600;
-		box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-	}
-
-	:global(.settings-seg-option:focus-visible) {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
-	}
-
 	@media (max-width: 640px) {
-		:global(.settings-seg-option) {
-			min-height: 44px;
-		}
-
-		:global(.settings-seg) {
-			width: 100%;
-		}
-
-		:global(.settings-seg-option) {
-			flex: 1 1 0;
-		}
-
 		/* Rows whose control is a select or a segmented choice put the control
 		   on its own full-width line on a phone; rows whose control is a
 		   switch or a single button keep it at the right, where the label and
@@ -1690,8 +1636,7 @@ $effect(() => {
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		:global(.settings-row),
-		:global(.settings-seg-option) {
+		:global(.settings-row) {
 			transition: none;
 		}
 	}
@@ -1740,37 +1685,6 @@ $effect(() => {
 		transition: box-shadow var(--duration-standard) var(--ease-out);
 	}
 
-	:global(.toggle-btn) {
-		position: relative;
-		width: 44px;
-		height: 24px;
-		background: var(--border-default);
-		border-radius: 9999px;
-		border: none;
-		cursor: pointer;
-		transition: background var(--duration-standard);
-		flex-shrink: 0;
-	}
-
-	:global(.toggle-btn.toggle-on) {
-		background: var(--accent);
-	}
-
-	:global(.toggle-thumb) {
-		position: absolute;
-		top: 2px;
-		left: 2px;
-		width: 20px;
-		height: 20px;
-		background: white;
-		border-radius: 9999px;
-		transition: transform var(--duration-standard);
-		box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
-	}
-
-	:global(.toggle-on .toggle-thumb) {
-		transform: translateX(20px);
-	}
 
 	:global(.stat-card) {
 		background: var(--surface-page);

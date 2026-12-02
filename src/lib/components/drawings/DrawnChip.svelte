@@ -1,7 +1,7 @@
 <script lang="ts">
 /**
- * A filter chip of the Knowledge Base (`.documents-filter-chip`): a pill with
- * the kind's icon and its word. The open one has the accent for a border.
+ * A filter chip of the Knowledge Base (`.chip`): a pill with
+ * the kind's icon and its word. The selected chip has a clay tint.
  */
 import type { Component } from "svelte";
 import { type I18nKey, t } from "$lib/i18n";
@@ -35,18 +35,15 @@ let Icon = $derived(icon);
 		gap: calc(var(--u) * 2.5);
 		height: calc(var(--u) * 11);
 		padding: 0 calc(var(--u) * 4.5);
-		border: 1px solid var(--border-default);
 		border-radius: calc(var(--u) * 11);
-		background: var(--surface-page);
-		color: var(--text-muted);
+		background: var(--soft-track);
+		color: var(--text-primary);
 		font-size: calc(var(--u) * 7);
 		white-space: nowrap;
 	}
 
 	.drawn-chip.active {
-		border-color: var(--accent);
-		background: var(--surface-elevated);
-		color: var(--text-primary);
-		font-weight: 600;
+		background: var(--accent-tint);
+		color: var(--accent-text);
 	}
 </style>

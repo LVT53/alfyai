@@ -26,3 +26,8 @@ export function formatRoundedKilobytes(
 	if (!bytes) return emptyLabel;
 	return `${Math.ceil(bytes / 1024)} KB`;
 }
+
+/** The full number remains available to the description accompanying the badge. */
+export function formatCountBadge(count: number): string {
+	return count > 999 ? "999+" : String(count);
+}

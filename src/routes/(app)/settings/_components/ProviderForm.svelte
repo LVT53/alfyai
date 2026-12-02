@@ -14,7 +14,7 @@ import {
 	regionDisplayName,
 } from "$lib/services/processing-region";
 import SecretField from "./system/SecretField.svelte";
-import SystemToggle from "./system/SystemToggle.svelte";
+import Toggle from "$lib/components/ui/Toggle.svelte";
 import "./system/system.css";
 
 let {
@@ -338,11 +338,11 @@ function handleTest() {
 		<div>
 			<span class="sys-label">{$t('admin.system.dialog.availability')}</span>
 			<div class="sys-row-control">
-				<SystemToggle
+				<Toggle
 					id="provider-form-enabled"
-					label={$t('admin.system.dialog.enabledForEveryone')}
+					ariaLabel={$t('admin.system.dialog.enabledForEveryone')}
 					checked={formEnabled}
-					onchange={(next) => (formEnabled = next)}
+					onChange={(next) => (formEnabled = next)}
 				/>
 				<span class="sys-xs sys-muted">{$t('admin.system.dialog.enabledForEveryone')}</span>
 			</div>
@@ -356,11 +356,11 @@ function handleTest() {
 				<p class="sys-card-desc">{$t('admin.system.dialog.fallbackDescription')}</p>
 			</span>
 			<span class="sys-card-actions">
-				<SystemToggle
+				<Toggle
 					id="provider-form-fallback-enabled"
-					label={$t('admin.rateLimitFallbackEnabled')}
+					ariaLabel={$t('admin.rateLimitFallbackEnabled')}
 					checked={formRateLimitFallbackEnabled}
-					onchange={(next) => (formRateLimitFallbackEnabled = next)}
+					onChange={(next) => (formRateLimitFallbackEnabled = next)}
 				/>
 			</span>
 		</div>

@@ -8,7 +8,7 @@ import ModelSelect from "./ModelSelect.svelte";
 import SettingRow from "./SettingRow.svelte";
 import SystemCard from "./SystemCard.svelte";
 import SystemTabs from "./SystemTabs.svelte";
-import SystemToggle from "./SystemToggle.svelte";
+import Toggle from "$lib/components/ui/Toggle.svelte";
 import ValueField from "./ValueField.svelte";
 import {
 	type ModelOptionGroup,
@@ -114,11 +114,11 @@ function canResetKey(key: string): boolean {
 	>
 		{#snippet actions()}
 			<span class="sys-row-control">
-				<SystemToggle
+				<Toggle
 					id="ATLAS_WORKER_ENABLED"
-					label={$t('admin.atlasWorkerEnabled')}
+					ariaLabel={$t('admin.atlasWorkerEnabled')}
 					checked={adminConfig.ATLAS_WORKER_ENABLED !== 'false'}
-					onchange={(next) => setValue('ATLAS_WORKER_ENABLED', next ? 'true' : 'false')}
+					onChange={(next) => setValue('ATLAS_WORKER_ENABLED', next ? 'true' : 'false')}
 				/>
 				<span class="sys-xs sys-muted">{$t('admin.system.atlas.workerEnabled')}</span>
 				{#if isDirty('ATLAS_WORKER_ENABLED')}
@@ -298,11 +298,11 @@ function canResetKey(key: string): boolean {
 					canReset={canResetKey('ATLAS_V3_LANGUAGE_STANDARD_HU')}
 				>
 					{#snippet control()}
-						<SystemToggle
+						<Toggle
 							id="ATLAS_V3_LANGUAGE_STANDARD_HU"
-							label={$t('admin.system.keys.ATLAS_V3_LANGUAGE_STANDARD_HU.label')}
+							ariaLabel={$t('admin.system.keys.ATLAS_V3_LANGUAGE_STANDARD_HU.label')}
 							checked={adminConfig.ATLAS_V3_LANGUAGE_STANDARD_HU !== 'false'}
-							onchange={(next) =>
+							onChange={(next) =>
 								setValue('ATLAS_V3_LANGUAGE_STANDARD_HU', next ? 'true' : 'false')}
 						/>
 					{/snippet}

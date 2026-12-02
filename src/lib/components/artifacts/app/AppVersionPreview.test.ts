@@ -48,13 +48,13 @@ describe("AppVersionPreview — the Preview/Code control", () => {
 	it("gives both segments equal inner padding in one equal-track control", async () => {
 		const { container } = render(AppVersionPreview, props);
 		await screen.findByRole("tab", { name: /Preview/ });
-		expect(container.querySelector(".seg")).not.toBeNull();
+		expect(container.querySelector(".preview-tabs")).not.toBeNull();
 		expect(container.querySelectorAll(".seg-tab")).toHaveLength(2);
 
 		const source = await import("./AppVersionPreview.svelte?raw");
 		const styleText =
 			source.default.match(/<style>([\s\S]*)<\/style>/)?.[1] ?? "";
-		const segRule = styleText.match(/\.seg\s*\{([^}]*)\}/)?.[1] ?? "";
+		const segRule = styleText.match(/\.preview-tabs\s*\{([^}]*)\}/)?.[1] ?? "";
 		expect(segRule).toMatch(/display:\s*inline-grid/);
 		expect(segRule).toMatch(/grid-auto-flow:\s*column/);
 		expect(segRule).toMatch(/grid-auto-columns:\s*1fr/);

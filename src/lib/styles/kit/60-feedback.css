@@ -1,0 +1,112 @@
+.chip {
+	--chip-face-height: 32px;
+	--chip-fill: var(--soft-track);
+	--chip-border: transparent;
+	position: relative;
+	isolation: isolate;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	max-width: 100%;
+	min-width: 0;
+	min-height: max(var(--chip-face-height), var(--hit));
+	padding: 0 10px;
+	border: 0;
+	border-radius: var(--radius-full);
+	background-color: transparent;
+	color: var(--text-primary);
+	font-family: var(--font-sans);
+	font-size: var(--text-xs);
+	font-weight: 400;
+	line-height: 1.2;
+	white-space: nowrap;
+	transition:
+		color var(--duration-micro) var(--ease-out),
+		opacity var(--duration-micro) var(--ease-out);
+}
+
+.chip::before {
+	content: "";
+	position: absolute;
+	inset: max(0px, calc((var(--hit) - var(--chip-face-height)) / 2)) 0;
+	z-index: -1;
+	border: 1px solid var(--chip-border);
+	border-radius: inherit;
+	background-color: var(--chip-fill);
+	pointer-events: none;
+	transition:
+		background-color var(--duration-micro) var(--ease-out),
+		border-color var(--duration-micro) var(--ease-out);
+}
+
+button.chip {
+	cursor: pointer;
+}
+
+@media (hover: hover) {
+	button.chip:hover:not(:disabled, [aria-pressed="true"]) {
+		--chip-fill: var(--chip-hover);
+	}
+}
+
+.chip[aria-pressed="true"] {
+	--chip-fill: var(--accent-tint);
+	color: var(--accent-text);
+}
+
+.chip:focus-visible {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: 2px;
+}
+
+.chip:disabled {
+	--chip-border: var(--border-default);
+	opacity: 0.5;
+	cursor: not-allowed;
+}
+
+.chip:disabled::before {
+	border-style: dashed;
+}
+
+.chip > svg {
+	flex: none;
+}
+
+.chip-label {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.chip--sm {
+	--chip-face-height: 26px;
+	padding-inline: var(--space-sm);
+}
+
+.count-badge {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	min-width: 1.35rem;
+	min-height: 1.35rem;
+	padding-inline: 0.35rem;
+	border-radius: var(--radius-full);
+	background-color: var(--accent-fill);
+	color: var(--on-accent);
+	font-size: 0.72rem;
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+	line-height: 1;
+}
+
+.count-badge--inline {
+	min-width: 0;
+	min-height: 0;
+	padding: 0;
+	background: transparent;
+	color: var(--text-muted);
+	font-size: var(--text-2xs);
+	font-weight: 400;
+}
