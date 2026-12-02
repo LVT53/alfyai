@@ -116,7 +116,7 @@ async function submit(event: SubmitEvent) {
 	<div>
 		<label for={id} class="settings-label">{label}</label>
 		<div class="address">
-			<input {id} class="settings-input" readonly {value} onclick={(event) => event.currentTarget.select()} />
+			<input {id} class="input" readonly {value} onclick={(event) => event.currentTarget.select()} />
 			<button type="button" class="btn-secondary" aria-label={`${$t("connections.wizard.bosch.copy")} ${label}`} onclick={() => copyAddress(id)}>
 				<Copy size={14} aria-hidden="true" />
 				<span aria-live="polite">{copied === id ? $t("connections.wizard.bosch.copied") : $t("connections.wizard.bosch.copy")}</span>
@@ -153,9 +153,9 @@ async function submit(event: SubmitEvent) {
 				<BoschSetupSteps/>
 				<div>
 					<label for="bosch-client-id" class="settings-label">{$t("connections.wizard.bosch.clientId")}</label>
-					<input id="bosch-client-id" class="settings-input" required bind:value={clientId} autocomplete="off" spellcheck={false}/>
+					<input id="bosch-client-id" class="input" required bind:value={clientId} autocomplete="off" spellcheck={false}/>
 				</div>
-				<label class="check"><input type="checkbox" bind:checked={confidential}/>{$t("connections.wizard.bosch.confidential")}</label>
+				<label class="check"><input class="checkbox" type="checkbox" bind:checked={confidential}/>{$t("connections.wizard.bosch.confidential")}</label>
 				{#if confidential}
 					<PasswordField id="bosch-client-secret" label={$t("connections.wizard.bosch.secret")} bind:value={clientSecret} bind:shown autocomplete="off"/>
 				{/if}
@@ -167,7 +167,7 @@ async function submit(event: SubmitEvent) {
 			<button type="button" class="btn-secondary" disabled={grants.length === groups.length} onclick={() => grants = [...groups]}>{$t("connections.wizard.bosch.allowAll")}</button>
 			{#each groups as group (group)}
 				<div class="grant">
-					<label class="check"><input type="checkbox" bind:group={grants} value={group} aria-describedby={`bosch-${group}-hint`}/>{$t(`connections.wizard.bosch.${group}`)}</label>
+					<label class="check"><input class="checkbox" type="checkbox" bind:group={grants} value={group} aria-describedby={`bosch-${group}-hint`}/>{$t(`connections.wizard.bosch.${group}`)}</label>
 					<p id={`bosch-${group}-hint`}>{$t(`connections.wizard.bosch.${group}Hint`)}</p>
 				</div>
 			{/each}
@@ -211,11 +211,10 @@ async function submit(event: SubmitEvent) {
 	h3,legend { font-size:1rem; font-weight:600; }
 	legend { margin-bottom:var(--space-sm); }
 	p { font-size:.875rem; line-height:1.5; color:var(--text-secondary); }
-	.address,.actions,.check,.portal { display:flex; align-items:center; gap:var(--space-sm); }
+	.address,.actions,.portal { display:flex; align-items:center; gap:var(--space-sm); }
 	.address input { min-width:0; flex:1; }
 	.address button { display:flex; align-items:center; gap:.35rem; }
 	.actions { justify-content:flex-end; flex-wrap:wrap; }
-	.check { font-size:.875rem; cursor:pointer; }
 	.grant p { margin-inline-start:1.5rem; }
 	.portal { text-decoration:underline; text-underline-offset:.15em; font-size:.875rem; }
 	.chat-access { margin-block-start:var(--space-md); }

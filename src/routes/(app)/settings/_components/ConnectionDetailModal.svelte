@@ -767,7 +767,7 @@ function capabilityAbout(capability: string): string {
 									<div class="folder-combobox">
 										<input
 											type="text"
-											class="settings-input"
+											class="input"
 											placeholder={$t('connections.writeAllowlist.addPlaceholder')}
 											aria-label={$t('connections.detail.foldersLabel')}
 											role="combobox"
@@ -857,7 +857,7 @@ function capabilityAbout(capability: string): string {
 							<span class="home-field-label">{$t('connections.ownTracksHome.latLabel')}</span>
 							<input
 								type="number"
-								class="settings-input"
+								class="input"
 								step="any"
 								min="-90"
 								max="90"
@@ -871,7 +871,7 @@ function capabilityAbout(capability: string): string {
 							<span class="home-field-label">{$t('connections.ownTracksHome.lonLabel')}</span>
 							<input
 								type="number"
-								class="settings-input"
+								class="input"
 								step="any"
 								min="-180"
 								max="180"

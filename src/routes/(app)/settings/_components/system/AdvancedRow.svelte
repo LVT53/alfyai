@@ -1,7 +1,7 @@
 <script lang="ts">
 // One Advanced row, saying the same four things every time: what it is in
 // plain words, the value, the default, and when the change takes effect.
-import { Bolt, Clock, Pencil, RotateCcw } from "@lucide/svelte";
+import { ChevronDown, Bolt, Clock, Pencil, RotateCcw } from "@lucide/svelte";
 import {
 	type AdminConfigKeySpec,
 	fromDisplayNumber,
@@ -169,20 +169,22 @@ const localError = $derived.by(() => {
 					onCancelReplace={onRevert}
 				/>
 			{:else if spec.control.kind === 'select'}
-				<select
-					id={`adv-${spec.key}`}
-					class="sys-input sys-input-md"
-					aria-label={label}
-					disabled={inert}
-					value={value ?? ''}
-					onchange={(event) => onchange(event.currentTarget.value)}
-				>
-					{#each spec.control.options as option (option)}
-						<option value={option}>
-							{option === '' ? $t('admin.system.emptyValue') : option}
-						</option>
-					{/each}
-				</select>
+				<div class="select sys-input-md">
+					<select
+						id={`adv-${spec.key}`}
+						aria-label={label}
+						disabled={inert}
+						value={value ?? ''}
+						onchange={(event) => onchange(event.currentTarget.value)}
+					>
+						{#each spec.control.options as option (option)}
+							<option value={option}>
+								{option === '' ? $t('admin.system.emptyValue') : option}
+							</option>
+						{/each}
+					</select>
+					<ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
+				</div>
 			{:else if spec.control.kind === 'int' || spec.control.kind === 'number'}
 				<ValueField
 					id={`adv-${spec.key}`}

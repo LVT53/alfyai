@@ -153,7 +153,7 @@ const unwiredCount = unwiredKeys.length;
 			<Search size={14} strokeWidth={2} aria-hidden="true" />
 		</span>
 		<input
-			class="sys-input sys-input-wide"
+			class="input sys-input-wide"
 			type="search"
 			data-testid="advanced-filter"
 			aria-label={$t('admin.system.advanced.search')}

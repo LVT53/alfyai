@@ -2,7 +2,7 @@
 // Editing a skill opens the dialog chassis rather than growing a form inside
 // the list, so the list never moves under you — and the four policy fields the
 // old form posted as invisible defaults finally have controls.
-import { AlertTriangle } from "@lucide/svelte";
+import { ChevronDown, AlertTriangle } from "@lucide/svelte";
 import type { AdminSystemSkillDraft } from "$lib/client/api/admin";
 import DialogShell from "$lib/components/ui/DialogShell.svelte";
 import { t } from "$lib/i18n";
@@ -107,89 +107,97 @@ const SCOPE = [
 			<label class="sys-label" for="SYSTEM_SKILL_DURATION">
 				{$t('admin.system.skills.durationPolicy')}
 			</label>
-			<select
-				id="SYSTEM_SKILL_DURATION"
-				class="sys-input sys-input-wide"
-				value={draft.durationPolicy ?? 'next_message'}
-				onchange={(event) => {
-					draft.durationPolicy = event.currentTarget
-						.value as Draft['durationPolicy'];
-				}}
-			>
-				{#each DURATION as option (option)}
-					<option value={option}>
-						{option === 'next_message'
-							? $t('admin.system.skills.duration.next_message')
-							: $t('admin.system.skills.duration.session')}
-					</option>
-				{/each}
-			</select>
+			<div class="select">
+				<select
+					id="SYSTEM_SKILL_DURATION"
+					value={draft.durationPolicy ?? 'next_message'}
+					onchange={(event) => {
+						draft.durationPolicy = event.currentTarget
+							.value as Draft['durationPolicy'];
+					}}
+				>
+					{#each DURATION as option (option)}
+						<option value={option}>
+							{option === 'next_message'
+								? $t('admin.system.skills.duration.next_message')
+								: $t('admin.system.skills.duration.session')}
+						</option>
+					{/each}
+				</select>
+				<ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
+			</div>
 		</div>
 		<div>
 			<label class="sys-label" for="SYSTEM_SKILL_QUESTION">
 				{$t('admin.system.skills.questionPolicy')}
 			</label>
-			<select
-				id="SYSTEM_SKILL_QUESTION"
-				class="sys-input sys-input-wide"
-				value={draft.questionPolicy ?? 'ask_when_needed'}
-				onchange={(event) => {
-					draft.questionPolicy = event.currentTarget
-						.value as Draft['questionPolicy'];
-				}}
-			>
-				{#each QUESTION as option (option)}
-					<option value={option}>
-						{option === 'none'
-							? $t('admin.system.skills.question.none')
-							: $t('admin.system.skills.question.ask_when_needed')}
-					</option>
-				{/each}
-			</select>
+			<div class="select">
+				<select
+					id="SYSTEM_SKILL_QUESTION"
+					value={draft.questionPolicy ?? 'ask_when_needed'}
+					onchange={(event) => {
+						draft.questionPolicy = event.currentTarget
+							.value as Draft['questionPolicy'];
+					}}
+				>
+					{#each QUESTION as option (option)}
+						<option value={option}>
+							{option === 'none'
+								? $t('admin.system.skills.question.none')
+								: $t('admin.system.skills.question.ask_when_needed')}
+						</option>
+					{/each}
+				</select>
+				<ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
+			</div>
 		</div>
 		<div>
 			<label class="sys-label" for="SYSTEM_SKILL_NOTES">
 				{$t('admin.system.skills.notesPolicy')}
 			</label>
-			<select
-				id="SYSTEM_SKILL_NOTES"
-				class="sys-input sys-input-wide"
-				value={draft.notesPolicy ?? 'none'}
-				onchange={(event) => {
-					draft.notesPolicy = event.currentTarget.value as Draft['notesPolicy'];
-				}}
-			>
-				{#each NOTES as option (option)}
-					<option value={option}>
-						{option === 'none'
-							? $t('admin.system.skills.notes.none')
-							: $t('admin.system.skills.notes.create_private_notes')}
-					</option>
-				{/each}
-			</select>
+			<div class="select">
+				<select
+					id="SYSTEM_SKILL_NOTES"
+					value={draft.notesPolicy ?? 'none'}
+					onchange={(event) => {
+						draft.notesPolicy = event.currentTarget.value as Draft['notesPolicy'];
+					}}
+				>
+					{#each NOTES as option (option)}
+						<option value={option}>
+							{option === 'none'
+								? $t('admin.system.skills.notes.none')
+								: $t('admin.system.skills.notes.create_private_notes')}
+						</option>
+					{/each}
+				</select>
+				<ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
+			</div>
 		</div>
 		<div>
 			<label class="sys-label" for="SYSTEM_SKILL_SCOPE">
 				{$t('admin.system.skills.sourceScope')}
 			</label>
-			<select
-				id="SYSTEM_SKILL_SCOPE"
-				class="sys-input sys-input-wide"
-				value={draft.sourceScope ?? 'selected_sources_only'}
-				onchange={(event) => {
-					draft.sourceScope = event.currentTarget.value as Draft['sourceScope'];
-				}}
-			>
-				{#each SCOPE as option (option)}
-					<option value={option}>
-						{option === 'selected_sources_only'
-							? $t('admin.system.skills.scope.selected_sources_only')
-							: option === 'all_sources'
-								? $t('admin.system.skills.scope.all_sources')
-								: $t('admin.system.skills.scope.web_and_files')}
-					</option>
-				{/each}
-			</select>
+			<div class="select">
+				<select
+					id="SYSTEM_SKILL_SCOPE"
+					value={draft.sourceScope ?? 'selected_sources_only'}
+					onchange={(event) => {
+						draft.sourceScope = event.currentTarget.value as Draft['sourceScope'];
+					}}
+				>
+					{#each SCOPE as option (option)}
+						<option value={option}>
+							{option === 'selected_sources_only'
+								? $t('admin.system.skills.scope.selected_sources_only')
+								: option === 'all_sources'
+									? $t('admin.system.skills.scope.all_sources')
+									: $t('admin.system.skills.scope.web_and_files')}
+						</option>
+					{/each}
+				</select>
+				<ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
+			</div>
 		</div>
 	</div>
 

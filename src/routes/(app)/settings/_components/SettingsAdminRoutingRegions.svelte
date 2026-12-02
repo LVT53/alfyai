@@ -243,7 +243,7 @@ onMount(() => {
 	{:else}
 		<div class="sys-row-control" style="margin-bottom: 10px">
 			<input
-				class="sys-input sys-input-md"
+				class="input sys-input-md"
 				placeholder={$t('admin.routingRegions.idPlaceholder')}
 				aria-label={$t('admin.routingRegions.idPlaceholder')}
 				bind:value={newRegionId}

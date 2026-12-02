@@ -81,7 +81,7 @@ function confirm() {
 			<label class="settings-label" for="campaign-dialog-name">{$t('admin.campaigns.name')}</label>
 			<input
 				id="campaign-dialog-name"
-				class="settings-input"
+				class="input"
 				bind:value={draftName}
 				placeholder={$t('admin.campaigns.createNamePlaceholder')}
 			/>
@@ -123,7 +123,7 @@ function confirm() {
 				</label>
 				<input
 					id="campaign-dialog-release"
-					class="settings-input"
+					class="input"
 					bind:value={draftRelease}
 					placeholder="1.0.0"
 				/>

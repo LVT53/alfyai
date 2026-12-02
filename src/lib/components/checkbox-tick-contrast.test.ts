@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-// The shared `.custom-checkbox` paints its tick as an inline SVG data URI, and
+// The shared `.checkbox` paints its tick as an inline SVG data URI, and
 // a data: URI cannot read a CSS custom property — the stroke colour has to be
 // written out as a literal. That makes it the one place in the app where a
 // colour is not a token reference, and therefore the one place where a token
@@ -17,13 +17,17 @@ import { describe, expect, it } from "vitest";
 // thing distinguishing a checked box from an unchecked one).
 //
 // So this test does what the CSS cannot: it reads src/app.css, resolves
-// `--accent` per theme and the stroke literal per theme from the actual rules,
+// `--accent-fill` per theme and the stroke literal from the field stylesheet,
 // and recomputes the ratio. Change either side and this fails.
 
 const componentsDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(componentsDir, "..", "..", "..");
 const cssPath = join(repoRoot, "src", "app.css");
 const css = readFileSync(cssPath, "utf8");
+const fields = readFileSync(
+	join(repoRoot, "src/lib/styles/kit/30-fields.css"),
+	"utf8",
+);
 
 /** WCAG 1.4.11: non-text contrast for graphical objects. */
 const MIN_RATIO = 3;
@@ -77,14 +81,17 @@ function tokenValue(selector: ":root" | ".dark", token: string): string {
 }
 
 /**
- * Pull the `stroke='…'` literal out of a `.custom-checkbox` data-URI rule.
+ * Pull the `stroke='…'` literal out of a `.checkbox` data-URI rule.
  * `%23` is the percent-encoded `#` a data: URI requires.
  */
 function tickStroke(rule: string): string {
-	const start = css.indexOf(`\n\t${rule} {`);
-	expect(start, `rule ${rule} not found in app.css`).toBeGreaterThan(-1);
-	const end = css.indexOf("\n\t}", start);
-	const body = css.slice(start, end);
+	const start = fields.indexOf(`\n${rule} {`);
+	expect(
+		start,
+		`rule ${rule} not found in the field stylesheet`,
+	).toBeGreaterThan(-1);
+	const end = fields.indexOf("\n}", start);
+	const body = fields.slice(start, end);
 	const m = /stroke='%23([0-9a-fA-F]{6})'/.exec(body);
 	if (!m) {
 		throw new Error(
@@ -100,14 +107,14 @@ describe("custom checkbox tick contrast", () => {
 		{
 			theme: "light",
 			accent: tokenValue(":root", "accent-fill"),
-			checked: tickStroke(".custom-checkbox:checked"),
-			indeterminate: tickStroke(".custom-checkbox:indeterminate"),
+			checked: tickStroke(".checkbox:checked"),
+			indeterminate: tickStroke(".checkbox:indeterminate"),
 		},
 		{
 			theme: "dark",
 			accent: tokenValue(".dark", "accent-fill"),
-			checked: tickStroke(".custom-checkbox:checked"),
-			indeterminate: tickStroke(".custom-checkbox:indeterminate"),
+			checked: tickStroke(".checkbox:checked"),
+			indeterminate: tickStroke(".checkbox:indeterminate"),
 		},
 	] as const;
 
@@ -130,12 +137,8 @@ describe("custom checkbox tick contrast", () => {
 	}
 
 	it("the shared rule paints a white tick in both themes", () => {
-		expect(tickStroke(".custom-checkbox:checked").toLowerCase()).toBe(
-			"#ffffff",
-		);
-		expect(tickStroke(".custom-checkbox:indeterminate").toLowerCase()).toBe(
-			"#ffffff",
-		);
+		expect(tickStroke(".checkbox:checked").toLowerCase()).toBe("#ffffff");
+		expect(tickStroke(".checkbox:indeterminate").toLowerCase()).toBe("#ffffff");
 	});
 
 	it("the ratio maths agrees with the documented values", () => {

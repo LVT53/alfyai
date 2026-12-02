@@ -1,4 +1,5 @@
 <script lang="ts">
+import { ChevronDown } from "@lucide/svelte";
 // ============================================================================
 // The Profile tab, streamlined to one screen (everyday-redesign, board Main +
 // ProfileMobile).
@@ -559,7 +560,7 @@ function handlePersonalitySelect(event: Event) {
 					<input
 						id="name"
 						type="text"
-						class="settings-input"
+						class="input"
 						bind:value={name}
 						placeholder={$t('settings_yourName')}
 						autocomplete="name"
@@ -570,7 +571,7 @@ function handlePersonalitySelect(event: Event) {
 					<input
 						id="email"
 						type="email"
-						class="settings-input"
+						class="input"
 						bind:value={email}
 						placeholder={$t('settings_emailExample')}
 						autocomplete="email"
@@ -690,20 +691,22 @@ function handlePersonalitySelect(event: Event) {
 							<p class="settings-row-help">{$t('profileTab.defaultModelHelp')}</p>
 						</div>
 						<div class="settings-row-control">
-							<select
-								class="settings-select"
-								data-testid="settings-default-model-select"
-								aria-label={$t('settings_defaultModel')}
-								value={selectedModel ?? ''}
-								onchange={handleModelSelect}
-							>
-								<option value="">
-									{$t('settings.systemDefaultModelResolved', { model: systemDefaultModelDisplayName })}
-								</option>
-								{#each explicitModelOptions as model (model.id)}
-									<option value={model.id}>{model.displayName}</option>
-								{/each}
-							</select>
+							<div class="select settings-row-select">
+								<select
+									data-testid="settings-default-model-select"
+									aria-label={$t('settings_defaultModel')}
+									value={selectedModel ?? ''}
+									onchange={handleModelSelect}
+								>
+									<option value="">
+										{$t('settings.systemDefaultModelResolved', { model: systemDefaultModelDisplayName })}
+									</option>
+									{#each explicitModelOptions as model (model.id)}
+										<option value={model.id}>{model.displayName}</option>
+									{/each}
+								</select>
+								<ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
+							</div>
 							{#if explicitModelOptions.length > 0}
 								<span class="settings-row-hint">
 									{$t('profileTab.otherModelsAvailable', { count: explicitModelOptions.length })}
@@ -719,21 +722,23 @@ function handlePersonalitySelect(event: Event) {
 								<p class="settings-row-help">{$t('settings_conversationStyleNote')}</p>
 							</div>
 							<div class="settings-row-control">
-								<select
-									class="settings-select"
-									data-testid="settings-conversation-style-select"
-									aria-label={$t('settings_conversationStyle')}
-									value={selectedPersonalityId ?? ''}
-									onchange={handlePersonalitySelect}
-								>
-									<option value="">{$t('composerTools.defaultStyle')}</option>
-									{#each personalityProfiles as profile (profile.id)}
-										<option
-											value={profile.id}
-											title={getPersonalityProfileDisplayDescription(profile, $t)}
-										>{getPersonalityProfileDisplayName(profile, $t)}</option>
-									{/each}
-								</select>
+								<div class="select settings-row-select">
+									<select
+										data-testid="settings-conversation-style-select"
+										aria-label={$t('settings_conversationStyle')}
+										value={selectedPersonalityId ?? ''}
+										onchange={handlePersonalitySelect}
+									>
+										<option value="">{$t('composerTools.defaultStyle')}</option>
+										{#each personalityProfiles as profile (profile.id)}
+											<option
+												value={profile.id}
+												title={getPersonalityProfileDisplayDescription(profile, $t)}
+											>{getPersonalityProfileDisplayName(profile, $t)}</option>
+										{/each}
+									</select>
+									<ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
+								</div>
 							</div>
 						</div>
 					{/if}
@@ -807,31 +812,33 @@ function handlePersonalitySelect(event: Event) {
 						<p class="settings-row-help">{$t('profileTab.timeZoneHelp')}</p>
 					</div>
 					<div class="settings-row-control">
-						<select
-							class="settings-select"
-							data-testid="settings-time-zone-select"
-							aria-label={$t('profileTab.timeZone')}
-							value={shownTimeZone ?? ''}
-							onchange={handleTimeZoneSelect}
-						>
-							{#if shownTimeZone === null}
-								<option value="" disabled>—</option>
-							{/if}
-							{#if timeZoneGroups.device}
-								<optgroup label={$t('profileTab.timeZoneThisDevice')}>
-									<option value={timeZoneGroups.device.value}>{timeZoneGroups.device.label}</option>
-								</optgroup>
-								<optgroup label={$t('profileTab.timeZoneOthers')}>
+						<div class="select settings-row-select">
+							<select
+								data-testid="settings-time-zone-select"
+								aria-label={$t('profileTab.timeZone')}
+								value={shownTimeZone ?? ''}
+								onchange={handleTimeZoneSelect}
+							>
+								{#if shownTimeZone === null}
+									<option value="" disabled>—</option>
+								{/if}
+								{#if timeZoneGroups.device}
+									<optgroup label={$t('profileTab.timeZoneThisDevice')}>
+										<option value={timeZoneGroups.device.value}>{timeZoneGroups.device.label}</option>
+									</optgroup>
+									<optgroup label={$t('profileTab.timeZoneOthers')}>
+										{#each timeZoneGroups.others as option (option.value)}
+											<option value={option.value}>{option.label}</option>
+										{/each}
+									</optgroup>
+								{:else}
 									{#each timeZoneGroups.others as option (option.value)}
 										<option value={option.value}>{option.label}</option>
 									{/each}
-								</optgroup>
-							{:else}
-								{#each timeZoneGroups.others as option (option.value)}
-									<option value={option.value}>{option.label}</option>
-								{/each}
-							{/if}
-						</select>
+								{/if}
+							</select>
+							<ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
+						</div>
 					</div>
 				</div>
 

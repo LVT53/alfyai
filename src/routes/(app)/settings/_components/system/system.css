@@ -347,35 +347,8 @@
 }
 
 /* ---- controls ---------------------------------------------------------- */
-.sys-input {
-	width: 100%;
+.sys-input-lg {
 	max-width: 360px;
-	background: var(--surface-page);
-	border: 1px solid var(--border-default);
-	border-radius: var(--radius-md);
-	padding: 0.5rem 0.75rem;
-	font-size: 0.875rem;
-	font-family: inherit;
-	color: var(--text-primary);
-	min-height: 34px;
-	transition:
-		border-color var(--duration-standard) var(--ease-out),
-		box-shadow var(--duration-standard) var(--ease-out);
-}
-
-.sys-input:hover:not(:disabled):not(:focus) {
-	border-color: color-mix(in srgb, var(--text-primary) 22%, transparent);
-}
-
-.sys-input:focus {
-	outline: none;
-	border-color: var(--border-focus);
-	box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 28%, transparent);
-}
-
-.sys-input:disabled {
-	opacity: 0.55;
-	cursor: not-allowed;
 }
 
 .sys-input-sm {
@@ -390,17 +363,6 @@
 	max-width: 100%;
 }
 
-.sys-input-mono {
-	font-family: var(--font-mono);
-	font-size: 0.78rem;
-}
-
-.sys-input-invalid,
-.sys-input-invalid:focus {
-	border-color: var(--danger);
-	box-shadow: 0 0 0 2px color-mix(in srgb, var(--danger) 24%, transparent);
-}
-
 .sys-field {
 	display: inline-flex;
 	align-items: center;
@@ -412,12 +374,6 @@
 	font-size: 0.72rem;
 	color: var(--text-muted);
 	white-space: nowrap;
-}
-
-.sys-textarea {
-	min-height: 104px;
-	resize: vertical;
-	line-height: 1.55;
 }
 
 .sys-count {
@@ -1031,22 +987,7 @@
 /* ---- search ------------------------------------------------------------ */
 .sys-search {
 	position: relative;
-	display: flex;
-	align-items: center;
-	gap: 8px;
 	max-width: 420px;
-}
-
-.sys-search-icon {
-	position: absolute;
-	left: 10px;
-	color: var(--icon-muted);
-	pointer-events: none;
-	display: inline-flex;
-}
-
-.sys-search input {
-	padding-left: 32px;
 }
 
 .sys-search-results {

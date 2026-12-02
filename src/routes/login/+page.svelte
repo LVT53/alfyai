@@ -290,10 +290,8 @@ async function verifySecondStep(event?: SubmitEvent) {
 
       <form bind:this={formRef} method="post" action="/api/auth/login" onsubmit={handleSubmit} class="flex flex-col">
         <div class="flex flex-col gap-md">
-          <div class="space-y-2">
-            <label for="email" class="block text-sm font-medium text-text-primary">
-              {$t('login.emailAddress')}
-            </label>
+          <div class="field">
+            <label for="email" class="field-label">{$t('login.emailAddress')}</label>
             <input
               id="email"
               name="email"
@@ -303,59 +301,52 @@ async function verifySecondStep(event?: SubmitEvent) {
               disabled={loading}
               oninput={() => error = ''}
               onkeydown={handleFormKeydown}
-              class="box-border block w-full min-h-[44px] rounded-md border border-border bg-surface-page px-md py-sm font-sans text-base text-text-primary shadow-sm transition-shadow focus:border-focus-ring focus:bg-surface-overlay focus:outline-none focus:ring-2 focus:ring-focus-ring disabled:opacity-50"
+              class="input"
               placeholder="you@example.com"
             />
           </div>
 
-          <div class="space-y-2">
-            <div class="flex items-center justify-between">
-              <label for="password" class="block text-sm font-medium text-text-primary">
-                {$t('login.password')}
-              </label>
+          <div class="field">
+            <label for="password" class="field-label">{$t('login.password')}</label>
+            <div class="input-wrap">
+              <input
+                id="password"
+                name="password"
+                type={showPassword ? 'text' : 'password'}
+                autocomplete="current-password"
+                bind:value={password}
+                disabled={loading}
+                oninput={() => error = ''}
+                onkeydown={handleFormKeydown}
+                class="input"
+                placeholder="••••••••"
+              />
               <button
                 type="button"
-                class="flex items-center gap-1 text-xs text-text-muted hover:text-text-primary transition-colors"
+                class="btn-icon-bare input-trailing"
                 onclick={() => showPassword = !showPassword}
-                tabindex="-1"
-                aria-label={showPassword ? $t('login.hidePassword') : $t('login.showPassword')}
+                aria-pressed={showPassword}
+                aria-label={$t('login.showPassword')}
+                title={showPassword ? $t('login.hidePassword') : $t('login.showPassword')}
               >
                 {#if showPassword}
-                  <EyeOff size={14} strokeWidth={2} aria-hidden="true" />
+                  <EyeOff size={18} strokeWidth={2} aria-hidden="true" />
                 {:else}
-                  <Eye size={14} strokeWidth={2} aria-hidden="true" />
+                  <Eye size={18} strokeWidth={2} aria-hidden="true" />
                 {/if}
               </button>
             </div>
-            <input
-              id="password"
-              name="password"
-              type={showPassword ? 'text' : 'password'}
-              autocomplete="current-password"
-              bind:value={password}
-              disabled={loading}
-              oninput={() => error = ''}
-              onkeydown={handleFormKeydown}
-              class="box-border block w-full min-h-[44px] rounded-md border border-border bg-surface-page px-md py-sm font-sans text-base text-text-primary shadow-sm transition-shadow focus:border-focus-ring focus:bg-surface-overlay focus:outline-none focus:ring-2 focus:ring-focus-ring disabled:opacity-50"
-              placeholder="••••••••"
-            />
           </div>
         </div>
 
-        <!-- The app's own tick box (`.custom-checkbox`, src/app.css) on a real
-             checkbox input. The label is the touch target: 44px tall on phones,
-             and it centres its text on the box. -->
-        <label
-          class="mt-md flex min-h-[44px] cursor-pointer items-center gap-sm text-sm text-text-primary md:min-h-[32px]"
-          data-testid="login-remember"
-        >
+        <label class="check mt-md" data-testid="login-remember">
           <input
             name="rememberMe"
             type="checkbox"
             value="true"
             bind:checked={rememberMe}
             disabled={loading}
-            class="custom-checkbox"
+            class="checkbox"
           />
           <span>{$t('login.rememberMe')}</span>
         </label>
@@ -387,10 +378,10 @@ async function verifySecondStep(event?: SubmitEvent) {
            or a phone's one-time-code autofill can fill it; the sixth digit
            submits by itself, and Verify submits too. -->
       <form class="flex flex-col" onsubmit={verifySecondStep}>
-        <div class="space-y-2">
+        <div class="field">
           <label
             for={step === 'backup' ? 'backup-code' : 'two-step-code'}
-            class="block text-sm font-medium text-text-primary"
+            class="field-label"
           >
             {step === 'backup' ? $t('login.twoStepBackupLabel') : $t('login.twoStepCodeLabel')}
           </label>
@@ -411,7 +402,7 @@ async function verifySecondStep(event?: SubmitEvent) {
               }}
               onkeydown={handleFormKeydown}
               disabled={verifying}
-              class="login-code-input"
+              class="input input--code input--code-lg"
               placeholder="XXXXX-XXXXX"
             />
           {:else}
@@ -429,7 +420,7 @@ async function verifySecondStep(event?: SubmitEvent) {
               oninput={handleCodeInput}
               onkeydown={handleFormKeydown}
               disabled={verifying}
-              class="login-code-input login-code-input--digits"
+              class="input input--code input--code-lg input--code-centered"
               placeholder="000000"
             />
           {/if}
@@ -505,46 +496,6 @@ async function verifySecondStep(event?: SubmitEvent) {
 		font-size: 0.8125rem;
 		line-height: 1.55;
 		color: var(--text-muted);
-	}
-
-	/* One field for six digits (never six boxes): a password manager and a
-	   phone's autofill both fill one input. More space below the card's
-	   elements than the first mockup had, per the owner's note. */
-	.login-code-input {
-		box-sizing: border-box;
-		display: block;
-		width: 100%;
-		min-height: 48px;
-		margin-top: 0.5rem;
-		padding: 0.65rem 0.9rem;
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-md);
-		background: var(--surface-page);
-		font-family: var(--font-mono, Menlo, monospace);
-		font-size: 1.05rem;
-		letter-spacing: 0.12em;
-		color: var(--text-primary);
-		box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
-		transition: border-color var(--duration-standard) var(--ease-out), box-shadow var(--duration-standard) var(--ease-out);
-	}
-
-	.login-code-input:focus {
-		outline: none;
-		border-color: var(--focus-ring);
-		box-shadow: 0 0 0 2px color-mix(in srgb, var(--focus-ring) 35%, transparent);
-	}
-
-	.login-code-input::placeholder {
-		letter-spacing: 0.18em;
-		color: var(--text-faint, var(--text-muted));
-		opacity: 0.55;
-	}
-
-	.login-code-input--digits {
-		text-align: center;
-		font-size: 1.35rem;
-		letter-spacing: 0.3em;
-		padding-left: 0.9em;
 	}
 
 	/* The rejected state: a tinted line, not a bare red sentence, so it

@@ -1939,7 +1939,7 @@ async function handleBulkDelete(): Promise<boolean> {
 								<label class="checkbox-label">
 									<input
 										type="checkbox"
-										class="custom-checkbox"
+										class="checkbox"
 										checked={isAllSelected}
 										indeterminate={isIndeterminate}
 										onchange={toggleSelectAll}
@@ -2030,7 +2030,7 @@ async function handleBulkDelete(): Promise<boolean> {
 									<label class="checkbox-label">
 										<input
 											type="checkbox"
-											class="custom-checkbox"
+											class="checkbox"
 											checked={selectedIds.has(document.id)}
 											onchange={() => toggleSelection(document.id)}
 											onclick={(e) => e.stopPropagation()}
@@ -3711,7 +3711,7 @@ async function handleBulkDelete(): Promise<boolean> {
 		cursor: pointer;
 	}
 
-	/* `.custom-checkbox` itself is the app-wide tick box: src/app.css. */
+	/* `.checkbox` draws the shared tick box. */
 
 	/* Selected row highlight */
 	.document-row.selected {

@@ -59,6 +59,17 @@ beforeEach(() => {
 	});
 });
 
+it("exposes the password eye in the tab order with a pressed state", async () => {
+	renderPage();
+	const eye = screen.getByRole("button", { name: "Show password" });
+	expect(eye.tabIndex).toBe(0);
+	expect(eye).toHaveAttribute("aria-pressed", "false");
+
+	await fireEvent.click(eye);
+	expect(eye).toHaveAttribute("aria-pressed", "true");
+	expect(screen.getByLabelText("Password")).toHaveAttribute("type", "text");
+});
+
 describe("the sign-in card's second step", () => {
 	it("after a twoStep answer the card asks for the code", async () => {
 		mockLogin.mockResolvedValue({ twoStep: true });

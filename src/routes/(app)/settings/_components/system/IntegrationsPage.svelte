@@ -1,4 +1,5 @@
 <script lang="ts">
+import { ChevronDown } from "@lucide/svelte";
 // Every secret in the product, in one place and one idiom. Two of these — the
 // VAPID keys — used to live inside the Atlas card, which they never belonged to.
 import {
@@ -260,17 +261,19 @@ function allowanceFieldValue(): string {
 							onchange={(next) => setValue(row.key, next ? 'true' : 'false')}
 						/>
 					{:else if spec.control.kind === 'select'}
-						<select
-							id={row.key}
-							class="sys-input sys-input-md"
-							aria-label={$t(row.label)}
-							value={adminConfig[row.key] ?? envDefaults[row.key] ?? ''}
-							onchange={(event) => setValue(row.key, event.currentTarget.value)}
-						>
-							{#each spec.control.options as option (option)}
-								<option value={option}>{option}</option>
-							{/each}
-						</select>
+						<div class="select sys-input-md">
+							<select
+								id={row.key}
+								aria-label={$t(row.label)}
+								value={adminConfig[row.key] ?? envDefaults[row.key] ?? ''}
+								onchange={(event) => setValue(row.key, event.currentTarget.value)}
+							>
+								{#each spec.control.options as option (option)}
+									<option value={option}>{option}</option>
+								{/each}
+							</select>
+							<ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
+						</div>
 					{:else if spec.control.kind === 'int' || spec.control.kind === 'number'}
 						<ValueField
 							id={row.key}
@@ -309,16 +312,18 @@ function allowanceFieldValue(): string {
 			canReset={canResetKey('IMAGE_MODEL')}
 		>
 			{#snippet control()}
-				<select
-					id="IMAGE_MODEL"
-					class="sys-input sys-input-md"
-					aria-label={$t('admin.system.keys.IMAGE_MODEL.label')}
-					value={adminConfig.IMAGE_MODEL || envDefaults.IMAGE_MODEL || 'qwen'}
-					onchange={(event) => setValue('IMAGE_MODEL', event.currentTarget.value)}
-				>
-					<option value="qwen">Qwen-Image-2.1</option>
-					<option value="h3">MiniMax-H3-Image</option>
-				</select>
+				<div class="select sys-input-md">
+					<select
+						id="IMAGE_MODEL"
+						aria-label={$t('admin.system.keys.IMAGE_MODEL.label')}
+						value={adminConfig.IMAGE_MODEL || envDefaults.IMAGE_MODEL || 'qwen'}
+						onchange={(event) => setValue('IMAGE_MODEL', event.currentTarget.value)}
+					>
+						<option value="qwen">Qwen-Image-2.1</option>
+						<option value="h3">MiniMax-H3-Image</option>
+					</select>
+					<ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
+				</div>
 			{/snippet}
 		</SettingRow>
 
