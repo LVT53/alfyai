@@ -17,7 +17,7 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | S1. Sidebar | done | 581a78ad5; merged at ce9e6d5de | Post-merge run-b0D3QV passed: 205 browser, 10,956 unit passed and one skipped, clean check/build, Fallow baseline | — |
 | S2. Phone header and drawer | building | — | Lane A, port 4400, based on verified sidebar | — |
 | S3. Project page | todo | — | Pending | — |
-| S4. Settings: one page | building | — | Pending | — |
+| S4. Settings: one page | verifying | 3e172d338; integrated at 5478342b5 | Branch fixes passed 21 focused browser cases, both Analytics captures, 139 overlap unit tests and static checks. Post-merge gate at /private/tmp/alfyai-ui-refresh-integration-s4. | — |
 | S5. Settings: Account | todo | — | Pending | — |
 | S6. Skills manager (Settings › Assistant › Skills) | todo | — | Pending | — |
 | S7. Your activity (and the shared data pieces) | todo | — | Pending | — |
@@ -138,3 +138,5 @@ Entries below are chronological. The table above is authoritative for each slice
 - S4/S11 coordination: S4 owns the Administration analytics capture navigation after the tab removal. S11 owns the Documents screenshot cases in the same spec. Merge S4 before S11, keep both sets of assertions, and rerun S11’s full suite including both admin captures.
 
 S11 cleanup at 3551c456c removed DrawnChip.svelte, the eyebrow and summary, fixed chip rows and tooltips, standalone sort controls, inline error banners, the pager and page-size controls, their obsolete tests and selectors, and 27 keys in each language. Translation validation found zero errors and the 84 baseline warnings. The static rerun passed Fallow. S11 remains open for review corrections.
+
+S4 cleanup removed the Settings PageSwitcher use, tab state and highlight effect, phone jump controls, two-column profile styles, local Skills overlay, page-global card/row/label styles and consumer overrides, eight bilingual keys, and assertions specific to retired controls. The protected admin and Skills routes serve their current interfaces until S8 and S6. Historical campaign links and OAuth returns remain covered. S4 branch visual comparison passed 16 combinations and five edge layouts.
