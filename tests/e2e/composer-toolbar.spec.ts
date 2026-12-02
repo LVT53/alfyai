@@ -24,36 +24,6 @@ const PHONE = { width: 390, height: 844 };
 /** The window the owner reported the "+" menu clipping on. */
 const SHORT_DESKTOP = { width: 1280, height: 720 };
 
-/** Every state of every bar icon paints nothing behind the glyph. */
-const NO_FILL = new Set(["rgba(0, 0, 0, 0)", "transparent"]);
-
-async function backgroundOf(locator: Locator): Promise<string> {
-	return locator.evaluate(
-		(element) => getComputedStyle(element).backgroundColor,
-	);
-}
-
-/**
- * A computed `color` comes back as `rgb(...)`, while the palette tokens are
- * authored as hex. Resolve the token through the browser so the two are
- * comparable — and read it off the live document, so the assertion holds in
- * whichever theme the run is in.
- */
-async function tokenRgb(page: Page, token: string): Promise<string> {
-	return page.evaluate((name) => {
-		const raw = getComputedStyle(document.documentElement)
-			.getPropertyValue(name)
-			.trim();
-		if (raw === "") throw new Error(`${name} is not defined`);
-		const probe = document.createElement("span");
-		probe.style.color = raw;
-		document.body.appendChild(probe);
-		const resolved = getComputedStyle(probe).color;
-		probe.remove();
-		return resolved;
-	}, token);
-}
-
 /**
  * A conversation with enough in it that the page scrolls and the composer
  * sits on the bottom edge of the window — which is the whole condition for
@@ -195,27 +165,24 @@ test("the landing connections popover keeps a long account list on screen", asyn
 	await expect(trigger).toBeFocused();
 });
 
-test.describe("Composer Direction B — desktop", () => {
+test.describe("Composer — desktop", () => {
 	test.beforeEach(async ({ page }) => {
 		await login(page);
 		await openConversationComposer(page);
 	});
 
-	test("the bar rests as plus, attach, accounts, thinking, send", async ({
-		page,
-	}) => {
+	test("the composer rests with its field and soft chips", async ({ page }) => {
 		await expect(page.getByTestId("composer-tools-trigger")).toBeVisible();
 		await expect(page.getByTestId("attach-toggle")).toBeVisible();
 		await expect(page.getByTestId("connections-toggle")).toBeVisible();
+		await expect(page.getByTestId("model-chip")).toBeVisible();
 		await expect(page.getByTestId("send-button")).toBeVisible();
 
 		// No bare "0": with nothing connected the accounts icon rests
 		// unfilled and carries no count at all.
 		const accounts = page.getByTestId("connections-toggle");
 		await expect(accounts).toHaveAttribute("aria-pressed", "false");
-		await expect(accounts.locator(".composer-connections-count")).toHaveCount(
-			0,
-		);
+		await expect(accounts.locator(".count-badge")).toHaveCount(0);
 
 		// Every control names itself AND its state, so one hover answers both
 		// "what is this" and "is it on".
@@ -226,6 +193,34 @@ test.describe("Composer Direction B — desktop", () => {
 		expect(await page.getByTestId("attach-toggle").getAttribute("title")).toBe(
 			attachLabel,
 		);
+	});
+
+	test("only keyboard focus rings the compact field", async ({ page }) => {
+		const surface = page.locator(".composer-input-surface");
+		const toolbar = page.getByTestId("composer-toolbar");
+		const textarea = page.getByTestId("message-input");
+		const plus = page.getByTestId("composer-tools-trigger");
+		await waitForStableBoundingBox(surface);
+		const resting = await surface.boundingBox();
+		expect(resting?.height).toBeGreaterThanOrEqual(46);
+		expect(resting?.height).toBeLessThanOrEqual(52);
+		const restingToolbar = await toolbar.boundingBox();
+		expect(restingToolbar?.height).toBeLessThanOrEqual(40);
+
+		await textarea.click();
+		await expect(surface).toHaveCSS("outline-style", "none");
+		await plus.click();
+		await expect(surface).toHaveCSS("outline-style", "none");
+		await page.keyboard.press("Escape");
+		await expect(plus).toBeFocused();
+		await page.keyboard.press("Shift+Tab");
+		await expect(textarea).toBeFocused();
+		await expect(surface).toHaveCSS("outline-style", "solid");
+
+		await textarea.fill("First line\nSecond line\nThird line");
+		await expect
+			.poll(async () => (await surface.boundingBox())?.height ?? 0)
+			.toBeGreaterThan((resting?.height ?? 0) + 32);
 	});
 
 	test("the plus opens a menu the arrow keys can walk", async ({ page }) => {
@@ -280,62 +275,11 @@ test.describe("Composer Direction B — desktop", () => {
 		);
 		await expect(page.getByTestId("composer-tools-menu")).toBeVisible();
 	});
-
-	// The owner: "the icons have a circle behind them, and I liked it better
-	// when the active colour accent was more low-key." Nothing paints a disc
-	// now — at rest, on hover, or on. And nothing paints a dot either: the
-	// 4px mark under an on glyph read as a fleck of dirt on a bar that sits
-	// a few pixels above the text you are typing. The accent glyph is the
-	// whole of "on".
-	test("no icon paints a disc or a dot, in any state", async ({ page }) => {
-		const attach = page.getByTestId("attach-toggle");
-		expect(NO_FILL.has(await backgroundOf(attach))).toBe(true);
-
-		await attach.hover();
-		expect(NO_FILL.has(await backgroundOf(attach))).toBe(true);
-
-		// The plus takes the same on-treatment while its menu is open.
-		const plus = page.getByTestId("composer-tools-trigger");
-		await plus.click();
-		await expect(page.getByTestId("composer-tools-menu")).toBeVisible();
-		await expect(plus).toHaveClass(/composer-face--on/);
-		expect(NO_FILL.has(await backgroundOf(plus))).toBe(true);
-
-		const after = await plus.evaluate((element) => {
-			const style = getComputedStyle(element, "::after");
-			return { content: style.content, background: style.backgroundColor };
-		});
-		// No generated dot: either the pseudo-element does not exist at all,
-		// or it paints nothing.
-		expect(after.content === "none" || NO_FILL.has(after.background)).toBe(
-			true,
-		);
-
-		// What is left is the glyph, in the accent. Polled rather than read
-		// once: the colour transitions in, and a single read right after the
-		// click catches it a frame or two along the way.
-		const box = await plus.boundingBox();
-		expect(box).not.toBeNull();
-		await page.mouse.move(0, 0);
-		await expect
-			.poll(() => plus.evaluate((element) => getComputedStyle(element).color))
-			.toBe(await tokenRgb(page, "--accent"));
-
-		// Hovering an on icon deepens it rather than dropping it back to the
-		// resting colour the plain :hover rule would give.
-		await page.mouse.move(
-			(box?.x ?? 0) + (box?.width ?? 0) / 2,
-			(box?.y ?? 0) + (box?.height ?? 0) / 2,
-		);
-		await expect
-			.poll(() => plus.evaluate((element) => getComputedStyle(element).color))
-			.toBe(await tokenRgb(page, "--accent-hover"));
-	});
 });
 
 // The two defects that only show up with the composer where it actually
 // lives: on the bottom edge of a short window, at the end of a real thread.
-test.describe("Composer Direction B — a short window with the composer at the bottom", () => {
+test.describe("Composer — a short window with the composer at the bottom", () => {
 	const CONVERSATION_ID = "conv-composer-short-window";
 
 	test.beforeEach(async () => {
@@ -418,7 +362,7 @@ test.describe("Composer Direction B — a short window with the composer at the 
 });
 
 // Style and Atlas share ComposerSubmenu and its option row.
-test.describe("Composer Direction B — the pickers the menu opens", () => {
+test.describe("Composer — the pickers the menu opens", () => {
 	const CONVERSATION_ID = "conv-composer-pickers";
 	const ATLAS_KEYS = ["ATLAS_WORKER_ENABLED", "PARALLEL_API_KEY"];
 	const PICKERS = [
@@ -589,7 +533,7 @@ test.describe("Composer Direction B — the pickers the menu opens", () => {
 	});
 });
 
-test.describe("Composer Direction B — phone sheets", () => {
+test.describe("Composer — phone sheets", () => {
 	test.beforeEach(async ({ page }) => {
 		await page.setViewportSize(PHONE);
 		await login(page);
@@ -644,7 +588,7 @@ test.describe("Composer Direction B — phone sheets", () => {
 	test("the Model row opens a bottom sheet with one active scrim", async ({
 		page,
 	}) => {
-		await expect(page.getByTestId("model-chip")).toBeHidden();
+		await expect(page.getByTestId("model-chip")).toBeVisible();
 		await page.getByTestId("composer-tools-trigger").click();
 		const row = page.getByTestId("model-selector-trigger");
 		const menuScrim = page.getByTestId("composer-tools-menu-scrim");

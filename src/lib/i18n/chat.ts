@@ -238,6 +238,9 @@ const chatDict = {
 			"Message will send automatically when file processing finishes.",
 		"chat.nextMessageQueued": "Next message queued.",
 		"chat.openComposerTools": "Open composer tools",
+		"chat.attachPill": "Attach",
+		"chat.connectionsPill": "Connections",
+		"chat.incognitoPill": "Incognito",
 		"chat.overLengthCounter": "{current} / {max} — too long to send",
 		// ── Phase 5 P5-C (paste-to-attach) — EN ────────────────────────────
 		// Spoken by the composer's attachment live region, because attaching
@@ -1270,14 +1273,13 @@ const chatDict = {
 		// vocabulary can be read — and revised — as a single piece of copy
 		// rather than being scattered alphabetically through the file.
 		"composerBar.accountsNone":
-			"Accounts — nothing connected yet. Connect one in Settings.",
-		"composerBar.accountsOff": "Accounts — none on for this message",
-		"composerBar.accountsOn": "Accounts — {on} of {total} on for this message",
+			"Connections — nothing connected yet. Connect an account in Settings.",
+		"composerBar.accountsOff": "Connections — none on for this message",
+		"composerBar.accountsOn":
+			"Connections — {on} of {total} on for this message",
 		"composerBar.attachOff": "Attach a file",
 		"composerBar.attachOn": "Attached — {count} on this message",
 		"composerBar.attachUnavailable": "File uploads are unavailable",
-		"composerBar.thinkingOff": "Think before answering",
-		"composerBar.thinkingOn": "Thinking — on for this message",
 		"composerMenu.atlasOff": "Off",
 		"composerMenu.atlasReport": "Atlas report",
 		"composerMenu.attachHint": "max {max} MB",
@@ -1317,8 +1319,6 @@ const chatDict = {
 		// chip metas, the phone disclosure, the queued strip, the assistant
 		// provenance line — reads and gets corrected together.
 		"composerChips.rowLabel": "Attached to this message",
-		"composerChips.more": "+{count}",
-		"composerChips.collapse": "Show fewer",
 		"composerChips.openAttachment": "Open {name}",
 		"composerChips.removeAttachment": "Remove {name}",
 		"composerChips.removeLinkedDocument": "Remove linked document {name}",
@@ -1552,6 +1552,9 @@ const chatDict = {
 			"Az üzenet automatikusan elküldődik, amikor a fájlfeldolgozás befejeződik.",
 		"chat.nextMessageQueued": "Következő üzenet várakozik.",
 		"chat.openComposerTools": "Szerkesztőeszközök megnyitása",
+		"chat.attachPill": "Csatolás",
+		"chat.connectionsPill": "Kapcsolatok",
+		"chat.incognitoPill": "Inkognitó",
 		"chat.overLengthCounter": "{current} / {max} — túl hosszú a küldéshez",
 		// ── Phase 5 P5-C (paste-to-attach) — HU ────────────────────────────
 		"chat.pasteAttached": "A(z) {name} csatolva a vágólapról.",
@@ -2508,16 +2511,14 @@ const chatDict = {
 		// amikké a választók válnak. Egy blokkban tartva, hogy az újratervezés
 		// szóhasználata egyben legyen olvasható és javítható.
 		"composerBar.accountsNone":
-			"Fiókok — még nincs csatlakoztatva egy sem. Csatlakoztass egyet a Beállításokban.",
+			"Kapcsolatok — még nincs csatlakoztatva egy fiók sem. Csatlakoztass egyet a Beállításokban.",
 		"composerBar.accountsOff":
-			"Fiókok — ehhez az üzenethez egy sincs bekapcsolva",
+			"Kapcsolatok — ehhez az üzenethez egy sincs bekapcsolva",
 		"composerBar.accountsOn":
-			"Fiókok — {total} közül {on} bekapcsolva ehhez az üzenethez",
+			"Kapcsolatok — {total} közül {on} bekapcsolva ehhez az üzenethez",
 		"composerBar.attachOff": "Fájl csatolása",
 		"composerBar.attachOn": "Csatolva — {count} ezen az üzeneten",
 		"composerBar.attachUnavailable": "A fájlfeltöltés nem érhető el",
-		"composerBar.thinkingOff": "Gondolkodjon válasz előtt",
-		"composerBar.thinkingOn": "Gondolkodás — bekapcsolva ehhez az üzenethez",
 		"composerMenu.atlasOff": "Ki",
 		"composerMenu.atlasReport": "Atlas jelentés",
 		"composerMenu.attachHint": "legfeljebb {max} MB",
@@ -2557,8 +2558,6 @@ const chatDict = {
 		// kiegészítők, telefonos feltárás, sorban álló csík, asszisztens-
 		// eredetsor — együtt legyen olvasható és javítható.
 		"composerChips.rowLabel": "Ehhez az üzenethez csatolva",
-		"composerChips.more": "+{count}",
-		"composerChips.collapse": "Kevesebb",
 		"composerChips.openAttachment": "{name} megnyitása",
 		"composerChips.removeAttachment": "{name} eltávolítása",
 		"composerChips.removeLinkedDocument":

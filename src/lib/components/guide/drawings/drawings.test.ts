@@ -126,6 +126,9 @@ describe("the guide's drawings", () => {
 	// and Data & privacy cards.
 	const WORDS: Record<GuideSectionId, readonly I18nKey[]> = {
 		ask: [
+			"chat.attachPill",
+			"chat.connectionsPill",
+			"composerMenu.thinking",
 			"messageEvidenceDetails.sourcesLabel",
 			"composerTools.attachFile",
 			"composerTools.fromLibrary",
@@ -162,6 +165,8 @@ describe("the guide's drawings", () => {
 			"settings_skillsManagerSummaryLabel",
 		],
 		yourThings: [
+			"chat.attachPill",
+			"chat.connectionsPill",
 			"memory.title",
 			"knowledge.documents",
 			"knowledge.searchPlaceholder",
@@ -179,6 +184,8 @@ describe("the guide's drawings", () => {
 			"connections.writeConfirm.approve.emailSend",
 		],
 		organized: [
+			"chat.attachPill",
+			"chat.connectionsPill",
 			"sidebar.newChat",
 			"sidebar.search",
 			"sidebar.knowledgeBase",

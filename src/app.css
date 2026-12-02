@@ -542,7 +542,7 @@
    what lets one rule dash the hairline without touching MessageInput.svelte
    itself. Width and colour still come from --border-default, already
    remapped above. */
-.stage--incognito .message-composer {
+.stage--incognito .composer-input-surface {
 	border-style: dashed;
 }
 

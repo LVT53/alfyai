@@ -804,9 +804,9 @@ test.describe("Alfy asks first, and the answer carries the reply on", () => {
 
 		const looks = await page.evaluate(() => {
 			const box = document.querySelector('[data-testid="composer-box"]');
-			const surface = box?.querySelector(".message-composer");
-			const field = surface?.querySelector(".composer-field");
-			const actions = surface?.querySelector(".composer-actions");
+			const surface = box?.querySelector(".composer-input-surface");
+			const field = surface?.querySelector(".composer-line");
+			const actions = box?.querySelector('[data-testid="composer-toolbar"]');
 			const opacityOf = (element: Element | null | undefined) =>
 				element ? getComputedStyle(element).opacity : null;
 			return {
@@ -816,7 +816,7 @@ test.describe("Alfy asks first, and the answer carries the reply on", () => {
 				actions: opacityOf(actions),
 				// every face that is off, as it is drawn
 				faces: [
-					...(surface?.querySelectorAll(".composer-face:disabled") ?? []),
+					...(box?.querySelectorAll(".composer-toolbar .chip:disabled") ?? []),
 				].map((face) => getComputedStyle(face).opacity),
 				background: surface ? getComputedStyle(surface).backgroundColor : "",
 			};

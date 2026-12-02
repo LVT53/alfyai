@@ -31,7 +31,7 @@ chat/
           ├── chat/ThinkingBlock.svelte       ← <thinking> content
           ├── chat/FileAttachment.svelte      ← inline attachment display
           └── chat/MessageEvidenceDetails.svelte  ← evidence summary panel
-  ModelSelector.svelte              ← desktop model chip
+  ComposerToolbar.svelte           ← composer chip row
   ErrorMessage.svelte               ← error display
   LogoMark.svelte                   ← animated brand logo (used by MessageBubble)
 
@@ -74,7 +74,7 @@ ui/
 - `chat/MessageArea.svelte` — message list
 - `document-workspace/DocumentWorkspace.svelte` — route-driven working-document workspace shell
 - `chat/MessageInput.svelte` — composer with queued follow-up
-- `chat/ModelSelector.svelte` and `chat/ModelSelectionGuideModal.svelte` — desktop model chip and provider-grouped model guide
+- `chat/ComposerToolbar.svelte` and `chat/ModelSelectionGuideModal.svelte` — chip row and provider-grouped model guide
 - `chat/ContextUsageRing.svelte` — context indicator
 - `chat/DropZoneOverlay.svelte` — drag-and-drop file upload overlay
 - Route-local `_components/` — `ChatComposerPanel`, `ChatMessagePane` (page scaffolding)

@@ -52,7 +52,7 @@ const guideDict = {
 		// ── Ask ────────────────────────────────────────────────────────────
 		"guide.entry.askAnything.name": "Ask anything",
 		"guide.entry.askAnything.line":
-			"Pick a style and switch Thinking on for harder questions.",
+			"Open + to pick a style or switch Thinking on for harder questions.",
 		"guide.entry.chooseModel.name": "Choose a model",
 		"guide.entry.chooseModel.line":
 			"Open Model from the + menu to compare speed, cost and who handles your messages.",
@@ -63,7 +63,7 @@ const guideDict = {
 			"How can I tell a USB-C plug from a Micro-USB plug at a glance?",
 		"guide.entry.pictureOrFile.name": "Show it a picture or a file",
 		"guide.entry.pictureOrFile.line":
-			"Drop in a photo, a PDF or a screenshot and ask about it.",
+			"Use Attach to add a photo, PDF or screenshot and ask about it.",
 		"guide.entry.mapsAndTravel.name": "Maps and travel",
 		"guide.entry.mapsAndTravel.line":
 			"Routes, travel times and public transport, on a map.",
@@ -236,7 +236,7 @@ const guideDict = {
 		// ── Ask ────────────────────────────────────────────────────────────
 		"guide.entry.askAnything.name": "Kérdezz bármit",
 		"guide.entry.askAnything.line":
-			"Válassz stílust, és nehezebb kérdéshez kapcsold be a Gondolkodást.",
+			"A + menüben választhatsz stílust, és nehezebb kérdéshez bekapcsolhatod a Gondolkodást.",
 		"guide.entry.chooseModel.name": "Modell kiválasztása",
 		"guide.entry.chooseModel.line":
 			"A + menü Modell pontjában összehasonlíthatod a sebességet, az árakat és azt, hogy ki dolgozza fel az üzeneteidet.",
@@ -247,7 +247,7 @@ const guideDict = {
 			"Honnan ismerem fel ránézésre, hogy egy csatlakozó USB-C vagy Micro-USB?",
 		"guide.entry.pictureOrFile.name": "Mutass képet vagy fájlt",
 		"guide.entry.pictureOrFile.line":
-			"Csatolj egy fotót, PDF-et vagy képernyőképet, és kérdezz róla.",
+			"A Csatolás gombbal adj hozzá egy fotót, PDF-et vagy képernyőképet, és kérdezz róla.",
 		"guide.entry.mapsAndTravel.name": "Térkép és utazás",
 		"guide.entry.mapsAndTravel.line":
 			"Útvonalak, utazási idők és tömegközlekedés, térképen.",

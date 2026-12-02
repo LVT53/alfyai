@@ -1337,10 +1337,12 @@ describe("MessageInput", () => {
 	it("clears pending composer state and restores it from the Undo toast", async () => {
 		const draftSpy = vi.fn();
 		const {
+			queryByTitle,
+			getByTitle,
 			getByPlaceholderText,
 			getByText,
 			getByRole,
-			findByText,
+			findByTitle,
 			queryByText,
 		} = render(MessageInput, {
 			composerCommandRegistryEnabled: true,
@@ -1385,7 +1387,7 @@ describe("MessageInput", () => {
 			"Type a message...",
 		) as HTMLTextAreaElement;
 
-		expect(await findByText("clear-attachment.pdf")).toBeInTheDocument();
+		expect(await findByTitle("clear-attachment.pdf")).toBeInTheDocument();
 		await fireEvent.input(input, {
 			target: { value: "/clear Keep this draft" },
 		});
@@ -1394,7 +1396,7 @@ describe("MessageInput", () => {
 		await fireEvent.click(getByRole("option", { name: /\/clear/i }));
 
 		expect(input.value).toBe("");
-		expect(queryByText("clear-attachment.pdf")).toBeNull();
+		expect(queryByTitle("clear-attachment.pdf")).toBeNull();
 		expect(queryByText("Clear source.md")).toBeNull();
 		expect(queryByText("Clear Skill")).toBeNull();
 		expect(draftSpy).toHaveBeenLastCalledWith(
@@ -1413,7 +1415,7 @@ describe("MessageInput", () => {
 		toast?.onAction?.();
 
 		await waitFor(() => expect(input).toHaveValue(" Keep this draft"));
-		expect(getByText("clear-attachment.pdf")).toBeInTheDocument();
+		expect(getByTitle("clear-attachment.pdf")).toBeInTheDocument();
 		expect(getByText("Clear source.md")).toBeInTheDocument();
 		expect(getByText("Clear Skill")).toBeInTheDocument();
 	});
@@ -1472,8 +1474,8 @@ describe("MessageInput", () => {
 		expect(input.value).toBe("");
 		done(result("first.txt"), 0);
 		await tick();
-		expect(view.queryByText("first.txt")).toBeNull();
-		expect(view.queryByText("second.txt")).toBeNull();
+		expect(view.queryByTitle("first.txt")).toBeNull();
+		expect(view.queryByTitle("second.txt")).toBeNull();
 
 		get(toasts)
 			.find((toast) => toast.message === "Draft cleared")
@@ -1524,33 +1526,7 @@ describe("MessageInput", () => {
 		reserve("late-home-reservation");
 		await tick();
 		expect(onUploadFiles).not.toHaveBeenCalled();
-		expect(view.queryByText("private.txt")).toBeNull();
-	});
-
-	// Everyday redesign, Direction B: thinking stays on the bar (it is one of
-	// the three reached for mid-sentence). On is the glyph in the accent and
-	// nothing else — no disc behind it, no dot under it — with a label that
-	// says the control AND its state.
-	it("shows the thinking toggle in the toolbar reflecting the current reasoningDepth", () => {
-		const { getByTestId } = render(MessageInput, {
-			reasoningDepth: "thorough",
-		});
-
-		const toggle = getByTestId("thinking-bar-toggle");
-		expect(toggle).toHaveAttribute("aria-pressed", "true");
-		expect(toggle).toHaveAttribute("title", "Thinking — on for this message");
-		expect(toggle).toHaveClass("composer-face--on");
-	});
-
-	it("shows Thinking off styling when reasoningDepth is quick", () => {
-		const { getByTestId } = render(MessageInput, {
-			reasoningDepth: "quick",
-		});
-
-		const toggle = getByTestId("thinking-bar-toggle");
-		expect(toggle).toHaveAttribute("aria-pressed", "false");
-		expect(toggle).toHaveAttribute("title", "Think before answering");
-		expect(toggle).not.toHaveClass("composer-face--on");
+		expect(view.queryByTitle("private.txt")).toBeNull();
 	});
 
 	it("hides the thinking toggle when the selected model does not support reasoning controls", async () => {
@@ -1587,12 +1563,13 @@ describe("MessageInput", () => {
 			modelAliases: {},
 		});
 
-		const { queryByTestId } = render(MessageInput, {
+		const { getByTestId, queryByTestId } = render(MessageInput, {
 			reasoningDepth: "thorough",
 		});
 
+		await openComposerMenu(getByTestId);
 		await waitFor(() => {
-			expect(queryByTestId("thinking-bar-toggle")).toBeNull();
+			expect(queryByTestId("thinking-toggle")).toBeNull();
 		});
 	});
 
@@ -1608,7 +1585,12 @@ describe("MessageInput", () => {
 			},
 		);
 
-		await fireEvent.click(getByTestId("thinking-bar-toggle"));
+		await openComposerMenu(getByTestId);
+		expect(getByTestId("thinking-toggle")).toHaveAttribute(
+			"aria-checked",
+			"true",
+		);
+		await fireEvent.click(getByTestId("thinking-toggle"));
 
 		expect(reasoningDepthChangeSpy).toHaveBeenCalledWith("quick");
 
@@ -2443,7 +2425,7 @@ describe("MessageInput", () => {
 
 	it("emits onUploadFiles with all selected files from one picker action", async () => {
 		const uploadFilesSpy = vi.fn();
-		const { container, findByText } = render(MessageInput, {
+		const { container, findByTitle } = render(MessageInput, {
 			conversationId: "conv-1",
 			attachmentsEnabled: true,
 			onUploadFiles: uploadFilesSpy,
@@ -2509,8 +2491,8 @@ describe("MessageInput", () => {
 			},
 		});
 
-		expect(await findByText("first.txt")).toBeDefined();
-		expect(await findByText("second.txt")).toBeDefined();
+		expect(await findByTitle("first.txt")).toBeDefined();
+		expect(await findByTitle("second.txt")).toBeDefined();
 	});
 
 	it("ignores stale async draft emissions after send clears the composer", async () => {
@@ -2718,7 +2700,7 @@ describe("MessageInput", () => {
 			doneCallback = payload.done;
 		});
 
-		const { findByText, queryByText } = render(MessageInput, {
+		const { findByTitle, findByText, queryByText } = render(MessageInput, {
 			conversationId: "conv-1",
 			attachmentsEnabled: true,
 			onUploadReady: (uploadFn: (files: FileList | null) => Promise<void>) => {
@@ -2768,7 +2750,7 @@ describe("MessageInput", () => {
 		await waitFor(() => {
 			expect(queryByText("Uploading file...")).toBeNull();
 		});
-		expect(await findByText("dropped.md")).toBeDefined();
+		expect(await findByTitle("dropped.md")).toBeDefined();
 	});
 
 	it("adds attachment to list when done callback is called with success", async () => {
@@ -2777,7 +2759,7 @@ describe("MessageInput", () => {
 			doneCallback = payload.done;
 		});
 
-		const { container, findByText } = render(MessageInput, {
+		const { container, findByTitle } = render(MessageInput, {
 			conversationId: "conv-1",
 			attachmentsEnabled: true,
 			onUploadFiles: uploadFilesHandler,
@@ -2813,11 +2795,11 @@ describe("MessageInput", () => {
 			},
 		});
 
-		expect(await findByText("report.pdf")).toBeDefined();
+		expect(await findByTitle("report.pdf")).toBeDefined();
 	});
 
 	it("does not reselect already attached conversation artifacts in the composer", async () => {
-		const { queryByText } = render(MessageInput, {
+		const { queryByTitle } = render(MessageInput, {
 			conversationId: "conv-1",
 			attachmentsEnabled: true,
 			attachedArtifacts: [
@@ -2838,11 +2820,11 @@ describe("MessageInput", () => {
 
 		await new Promise((resolve) => setTimeout(resolve, 0));
 
-		expect(queryByText("already-sent.pdf")).toBeNull();
+		expect(queryByTitle("already-sent.pdf")).toBeNull();
 	});
 
 	it("still restores explicitly saved draft attachments", async () => {
-		const { findByText } = render(MessageInput, {
+		const { findByTitle } = render(MessageInput, {
 			conversationId: "conv-1",
 			attachmentsEnabled: true,
 			draftVersion: 1,
@@ -2867,7 +2849,7 @@ describe("MessageInput", () => {
 			],
 		});
 
-		expect(await findByText("draft-attachment.pdf")).toBeDefined();
+		expect(await findByTitle("draft-attachment.pdf")).toBeDefined();
 	});
 
 	it("shows error when done callback is called with failure", async () => {
@@ -3291,23 +3273,19 @@ describe("MessageInput incognito indicator", () => {
 			renderIncognito();
 
 		const face = getByTestId("incognito-face");
-		expect(face).toHaveClass("composer-face");
-		expect(face).toHaveClass("composer-face--on");
-		expect(face).toHaveClass("composer-face--incognito");
+		expect(face).toHaveAttribute("aria-pressed", "true");
 		expect(face).toHaveAttribute("aria-label", "Incognito is on");
 		expect(face).toHaveAttribute("aria-expanded", "false");
-		// After thinking, before anything that is not a face.
-		const bar = face.closest(".composer-bar");
+		// Incognito appears after the standard toolbar chips.
+		const bar = face.closest("[data-testid=composer-toolbar]");
 		expect(bar).not.toBeNull();
-		const faces = Array.from(
-			(bar as HTMLElement).querySelectorAll(".composer-face"),
-		);
+		const faces = Array.from((bar as HTMLElement).querySelectorAll(".chip"));
 		expect(faces.at(-1)).toBe(face);
 		expect(faces.map((el) => el.getAttribute("data-testid"))).toEqual([
 			"composer-tools-trigger",
 			"attach-toggle",
+			"model-chip",
 			"connections-toggle",
-			"thinking-bar-toggle",
 			"incognito-face",
 		]);
 
@@ -3578,7 +3556,6 @@ describe("MessageInput Connections toggle", () => {
 		// Always shown now, but disabled + pointing the user to Settings.
 		expect(toggle).toBeInTheDocument();
 		expect(toggle).toHaveAttribute("aria-disabled", "true");
-		expect(toggle).toHaveClass("composer-face--muted");
 		expect(toggle.getAttribute("title") ?? "").toMatch(/settings/i);
 	});
 
@@ -3598,7 +3575,7 @@ describe("MessageInput Connections toggle", () => {
 			expect(fetchActiveCapabilitiesMock).toHaveBeenCalled();
 		});
 		const toggle = getByTestId("connections-toggle");
-		expect(toggle).toHaveClass("composer-face--on");
+		expect(toggle).toHaveAttribute("aria-pressed", "true");
 
 		await fireEvent.input(getByPlaceholderText("Type a message..."), {
 			target: { value: "What's on my calendar files today?" },
@@ -3629,7 +3606,7 @@ describe("MessageInput Connections toggle", () => {
 		});
 		const toggle = getByTestId("connections-toggle");
 		await flipConnections(toggle);
-		expect(toggle).not.toHaveClass("composer-face--on");
+		expect(toggle).toHaveAttribute("aria-pressed", "false");
 
 		await fireEvent.input(getByPlaceholderText("Type a message..."), {
 			target: { value: "Check my schedule" },
@@ -3658,11 +3635,14 @@ describe("MessageInput Connections toggle", () => {
 		});
 		const toggle = getByTestId("connections-toggle");
 		await flipConnections(toggle);
-		expect(toggle).not.toHaveClass("composer-face--on");
+		expect(toggle).toHaveAttribute("aria-pressed", "false");
 
 		await rerender({ conversationId: "conv-2" });
 
-		expect(getByTestId("connections-toggle")).toHaveClass("composer-face--on");
+		expect(getByTestId("connections-toggle")).toHaveAttribute(
+			"aria-pressed",
+			"true",
+		);
 	});
 
 	it("localizes the toggle tooltip copy in Hungarian", async () => {
@@ -3682,13 +3662,13 @@ describe("MessageInput Connections toggle", () => {
 		// counts what is actually reaching this message.
 		expect(toggle).toHaveAttribute(
 			"aria-label",
-			"Fiókok — 1 közül 1 bekapcsolva ehhez az üzenethez",
+			"Kapcsolatok — 1 közül 1 bekapcsolva ehhez az üzenethez",
 		);
 
 		await flipConnections(toggle);
 		expect(toggle).toHaveAttribute(
 			"aria-label",
-			"Fiókok — ehhez az üzenethez egy sincs bekapcsolva",
+			"Kapcsolatok — ehhez az üzenethez egy sincs bekapcsolva",
 		);
 	});
 
@@ -3705,14 +3685,15 @@ describe("MessageInput Connections toggle", () => {
 		});
 		const toggle = getByTestId("connections-toggle");
 		await flipConnections(toggle);
-		expect(toggle).not.toHaveClass("composer-face--on");
+		expect(toggle).toHaveAttribute("aria-pressed", "false");
 
 		// The draft becomes a real conversation (null -> id) — e.g. when a model
 		// switch or the first send creates it. The choice must not snap back on.
 		await rerender({ conversationId: "conv-created" });
 
-		expect(getByTestId("connections-toggle")).not.toHaveClass(
-			"composer-face--on",
+		expect(getByTestId("connections-toggle")).toHaveAttribute(
+			"aria-pressed",
+			"false",
 		);
 		expect(
 			localStorage.getItem("alfyai:composer:connectionsDisabled:conv-created"),
@@ -3738,8 +3719,9 @@ describe("MessageInput Connections toggle", () => {
 		await waitFor(() => {
 			expect(fetchActiveCapabilitiesMock).toHaveBeenCalled();
 		});
-		expect(getByTestId("connections-toggle")).not.toHaveClass(
-			"composer-face--on",
+		expect(getByTestId("connections-toggle")).toHaveAttribute(
+			"aria-pressed",
+			"false",
 		);
 
 		await fireEvent.input(getByPlaceholderText("Type a message..."), {
@@ -3767,15 +3749,19 @@ describe("MessageInput Connections toggle", () => {
 		});
 		const toggle = getByTestId("connections-toggle");
 		await flipConnections(toggle);
-		expect(toggle).not.toHaveClass("composer-face--on");
+		expect(toggle).toHaveAttribute("aria-pressed", "false");
 
 		// Switch to a different conversation (defaults on), then back to conv-a.
 		await rerender({ conversationId: "conv-b" });
-		expect(getByTestId("connections-toggle")).toHaveClass("composer-face--on");
+		expect(getByTestId("connections-toggle")).toHaveAttribute(
+			"aria-pressed",
+			"true",
+		);
 
 		await rerender({ conversationId: "conv-a" });
-		expect(getByTestId("connections-toggle")).not.toHaveClass(
-			"composer-face--on",
+		expect(getByTestId("connections-toggle")).toHaveAttribute(
+			"aria-pressed",
+			"false",
 		);
 	});
 
@@ -4359,7 +4345,7 @@ describe("MessageInput composer bar (Direction B)", () => {
 		expect(getByTestId("composer-tools-trigger")).toBeInTheDocument();
 		expect(getByTestId("attach-toggle")).toBeInTheDocument();
 		expect(getByTestId("connections-toggle")).toBeInTheDocument();
-		expect(getByTestId("thinking-bar-toggle")).toBeInTheDocument();
+		expect(getByTestId("model-chip")).toBeInTheDocument();
 		expect(getByTestId("send-button")).toBeInTheDocument();
 		expect(queryByTestId("incognito-toggle")).toBeNull();
 	});
@@ -4373,11 +4359,7 @@ describe("MessageInput composer bar (Direction B)", () => {
 	it("does not let a long press raise the browser's own context menu", () => {
 		const { getByTestId } = render(MessageInput, { reasoningDepth: "quick" });
 
-		for (const testId of [
-			"attach-toggle",
-			"connections-toggle",
-			"thinking-bar-toggle",
-		]) {
+		for (const testId of ["attach-toggle", "connections-toggle"]) {
 			const event = new MouseEvent("contextmenu", {
 				bubbles: true,
 				cancelable: true,
@@ -4439,8 +4421,8 @@ describe("MessageInput composer bar (Direction B)", () => {
 			expect(fetchActiveCapabilitiesMock).toHaveBeenCalled();
 		});
 		const accounts = getByTestId("connections-toggle");
-		expect(accounts.querySelector(".composer-connections-count")).toBeNull();
-		expect(accounts).not.toHaveClass("composer-face--on");
+		expect(accounts.querySelector(".count-badge")).toBeNull();
+		expect(accounts).toHaveAttribute("aria-pressed", "false");
 	});
 
 	it("shows the count, and the on-state, once accounts are on", async () => {
@@ -4452,12 +4434,14 @@ describe("MessageInput composer bar (Direction B)", () => {
 		const { getByTestId } = render(MessageInput);
 		await waitFor(() => {
 			expect(
-				getByTestId("connections-toggle").querySelector(
-					".composer-connections-count",
-				)?.textContent,
+				getByTestId("connections-toggle").querySelector(".count-badge")
+					?.textContent,
 			).toBe("2");
 		});
-		expect(getByTestId("connections-toggle")).toHaveClass("composer-face--on");
+		expect(getByTestId("connections-toggle")).toHaveAttribute(
+			"aria-pressed",
+			"true",
+		);
 	});
 
 	it("fills the attach icon while a file is on the message, and names it", () => {
@@ -4487,49 +4471,8 @@ describe("MessageInput composer bar (Direction B)", () => {
 		});
 
 		const attach = getByTestId("attach-toggle");
-		expect(attach).toHaveClass("composer-face--on");
+		expect(attach).toHaveAttribute("aria-pressed", "true");
 		expect(attach).toHaveAttribute("title", "Attached — 1 on this message");
-	});
-
-	// The owner's note: "the icons have a circle behind them, and I liked it
-	// better when the active colour accent was more low-key." Nothing paints
-	// a disc now, in any state — so the plus can take the same on-treatment
-	// as the three controls beside it while its menu is open, which it could
-	// not when "on" meant a filled accent circle under a white glyph.
-	it("gives the plus the same on-state as the bar while its menu is open", async () => {
-		const { getByTestId } = render(MessageInput);
-		const plus = getByTestId("composer-tools-trigger");
-		expect(plus).not.toHaveClass("composer-face--on");
-
-		await openComposerMenu(getByTestId);
-		expect(plus).toHaveClass("composer-face--on");
-	});
-
-	// The owner again, on the mark the first pass added instead of the fill:
-	// a 4px dot a few pixels above the text you are typing read as a fleck of
-	// dirt on the screen. The accent glyph carries "on" by itself now — so
-	// the component must generate nothing under an on icon, in either the
-	// desktop rule or the phone override. jsdom does not compute pseudo-
-	// elements, so the rule is read from the source the way the follow-up
-	// chip's is; the rendered counterpart lives in the Direction B e2e.
-	it("marks an on icon with the accent glyph alone — no dot under it", () => {
-		const source = readFileSync(
-			`${process.cwd()}/src/lib/components/chat/MessageInput.svelte`,
-			"utf-8",
-		);
-
-		expect(source).not.toContain(".composer-face--on::after");
-
-		const onRule =
-			source.match(/\n\t\.composer-face--on \{([\s\S]*?)\n\t\}/)?.[1] ?? "";
-		expect(onRule).not.toBe("");
-		expect(onRule).toMatch(/color:\s*var\(--accent\)/);
-
-		const hoverRule =
-			source.match(
-				/\n\t\.composer-face--on:hover:not\(:disabled\) \{([\s\S]*?)\n\t\}/,
-			)?.[1] ?? "";
-		expect(hoverRule).toMatch(/color:\s*var\(--accent-hover\)/);
 	});
 
 	it("names the attach control and its empty state at rest", () => {
@@ -7324,7 +7267,8 @@ describe("MessageInput editing a sent message", () => {
 			"Edit message",
 		);
 		expect(view.getByTestId("send-button")).not.toHaveClass(
-			"composer-send--destructive",
+			"btn-danger",
+			"btn-solid",
 		);
 	});
 
@@ -7336,7 +7280,8 @@ describe("MessageInput editing a sent message", () => {
 		expect(label).toHaveTextContent("3 later replies will be deleted.");
 		expect(label).toHaveClass("composer-edit-strip__label--warning");
 		expect(view.getByTestId("send-button")).toHaveClass(
-			"composer-send--destructive",
+			"btn-danger",
+			"btn-solid",
 		);
 	});
 
@@ -7546,7 +7491,7 @@ describe("MessageInput editing a sent message", () => {
 
 		const send = view.getByTestId("send-button");
 		expect(send).toBeDisabled();
-		expect(send).not.toHaveClass("composer-send--destructive");
+		expect(send).not.toHaveClass("btn-danger", "btn-solid");
 	});
 
 	it("says '1 later reply' for one", async () => {
@@ -7768,7 +7713,7 @@ describe("MessageInput taking a restored draft over what it holds", () => {
 			attachment: attachmentOf("held-1", "held.pdf"),
 		});
 		await fireEvent.input(view.textarea, { target: { value: "C typed" } });
-		await waitFor(() => expect(view.getByText("held.pdf")).toBeTruthy());
+		await waitFor(() => expect(view.getByTitle("held.pdf")).toBeTruthy());
 
 		await view.rerender({
 			draftText: "C typed\n\nB queued",
@@ -7780,8 +7725,8 @@ describe("MessageInput taking a restored draft over what it holds", () => {
 			draftTakeoverVersion: 5,
 		});
 
-		await waitFor(() => expect(view.getByText("restored.pdf")).toBeTruthy());
-		expect(view.getAllByText("held.pdf")).toHaveLength(1);
+		await waitFor(() => expect(view.getByTitle("restored.pdf")).toBeTruthy());
+		expect(view.getAllByTitle("held.pdf")).toHaveLength(1);
 	});
 
 	it("numbers the pictures it holds first, the restored ones after them", async () => {
@@ -8007,7 +7952,7 @@ describe("MessageInput when another chat replaces the one on screen", () => {
 			draftVersion: 1,
 		});
 		await waitFor(() => expect(view.textarea.value).toBe("for A"));
-		await waitFor(() => expect(view.getByText("a-file.pdf")).toBeTruthy());
+		await waitFor(() => expect(view.getByTitle("a-file.pdf")).toBeTruthy());
 		expect(view.getByText("Skill of A")).toBeTruthy();
 
 		await view.rerender({
@@ -8023,7 +7968,7 @@ describe("MessageInput when another chat replaces the one on screen", () => {
 		});
 
 		await waitFor(() => expect(view.textarea.value).toBe("B's own draft"));
-		expect(view.queryByText("a-file.pdf")).toBeNull();
+		expect(view.queryByTitle("a-file.pdf")).toBeNull();
 		expect(view.queryByText("Source of A.pdf")).toBeNull();
 		expect(view.queryByText("Skill of A")).toBeNull();
 		expect(view.queryByTestId("composer-chip-atlas")).toBeNull();
@@ -8055,7 +8000,7 @@ describe("MessageInput when another chat replaces the one on screen", () => {
 			draftVersion: 7,
 		});
 
-		await waitFor(() => expect(view.getByText("b-file.pdf")).toBeTruthy());
+		await waitFor(() => expect(view.getByTitle("b-file.pdf")).toBeTruthy());
 		expect(view.textarea.value).toBe("");
 	});
 
@@ -8099,7 +8044,7 @@ describe("MessageInput when another chat replaces the one on screen", () => {
 		});
 		await new Promise((resolve) => setTimeout(resolve, 30));
 
-		expect(view.queryByText("slow.pdf")).toBeNull();
+		expect(view.queryByTitle("slow.pdf")).toBeNull();
 	});
 
 	it("keeps counting right for the next chat's own uploads", async () => {
@@ -8314,13 +8259,13 @@ describe("MessageInput when another chat replaces the one on screen", () => {
 				draftAttachments: [attachmentOf("a-file", "a-file.pdf")],
 				draftVersion: 1,
 			});
-			await waitFor(() => expect(view.getByText("a-file.pdf")).toBeTruthy());
+			await waitFor(() => expect(view.getByTitle("a-file.pdf")).toBeTruthy());
 
 			currentConversationId.set("conv-1");
 			await tick();
 			await new Promise((resolve) => setTimeout(resolve, 30));
 
-			expect(view.getByText("a-file.pdf")).toBeTruthy();
+			expect(view.getByTitle("a-file.pdf")).toBeTruthy();
 		});
 
 		it("does not wipe the next chat's file-only draft when it names the chat after a switch", async () => {
@@ -8335,12 +8280,12 @@ describe("MessageInput when another chat replaces the one on screen", () => {
 				draftAttachments: [attachmentOf("b-file", "b-file.pdf")],
 				draftVersion: 7,
 			});
-			await waitFor(() => expect(view.getByText("b-file.pdf")).toBeTruthy());
+			await waitFor(() => expect(view.getByTitle("b-file.pdf")).toBeTruthy());
 			currentConversationId.set("conv-2");
 			await tick();
 			await new Promise((resolve) => setTimeout(resolve, 30));
 
-			expect(view.getByText("b-file.pdf")).toBeTruthy();
+			expect(view.getByTitle("b-file.pdf")).toBeTruthy();
 		});
 
 		it("saves the next keystroke with the file the draft held", async () => {
@@ -8350,7 +8295,7 @@ describe("MessageInput when another chat replaces the one on screen", () => {
 				draftAttachments: [attachmentOf("a-file", "a-file.pdf")],
 				draftVersion: 1,
 			});
-			await waitFor(() => expect(view.getByText("a-file.pdf")).toBeTruthy());
+			await waitFor(() => expect(view.getByTitle("a-file.pdf")).toBeTruthy());
 			currentConversationId.set("conv-1");
 			await tick();
 
@@ -8382,11 +8327,11 @@ describe("MessageInput when another chat replaces the one on screen", () => {
 				success: true,
 				attachment: attachmentOf("a-file", "a-file.pdf"),
 			});
-			await waitFor(() => expect(view.getByText("a-file.pdf")).toBeTruthy());
+			await waitFor(() => expect(view.getByTitle("a-file.pdf")).toBeTruthy());
 
 			currentConversationId.set("conv-1");
 
-			await waitFor(() => expect(view.queryByText("a-file.pdf")).toBeNull());
+			await waitFor(() => expect(view.queryByTitle("a-file.pdf")).toBeNull());
 		});
 	});
 });
@@ -8487,7 +8432,7 @@ describe("MessageInput and the guide's Show me", () => {
 	});
 
 	it.each([
-		["composer.attach", "composer-menu-attach"],
+		["composer.thinking", "thinking-toggle"],
 		["composer.library", "composer-menu-library"],
 		["composer.atlas", "composer-menu-atlas"],
 	] as const)(
@@ -8508,32 +8453,30 @@ describe("MessageInput and the guide's Show me", () => {
 		},
 	);
 
-	it("rings the Thinking button on the bar and opens no menu", async () => {
+	it("rings the Attach pill and opens no menu", async () => {
 		withLayout();
-		requestSpotlight("composer.thinking");
+		requestSpotlight("composer.attach");
 
 		const view = render(MessageInput);
 		await tick();
 
 		expect(get(spotlightRequest)).toBeNull();
 		vi.advanceTimersToNextFrame();
-		expect(view.getByTestId("thinking-bar-toggle")).toHaveClass(
-			"spotlight-ring",
-		);
+		expect(view.getByTestId("attach-toggle")).toHaveClass("spotlight-ring");
 		expect(menuIsOpen(view)).toBe(false);
 		expect(view.queryByTestId("composer-tools-menu")).toBeNull();
 	});
 
 	it("does not open the menu for a control that is not in it", async () => {
-		// No layout, so the Thinking request stays pending: the composer had every
+		// No layout, so the Attach request stays pending: the composer had every
 		// chance to open the menu for it and must not.
-		requestSpotlight("composer.thinking");
+		requestSpotlight("composer.attach");
 
 		const view = render(MessageInput);
 		await settle();
 
 		expect(menuIsOpen(view)).toBe(false);
-		expect(pendingSpotlight(get(spotlightRequest))).toBe("composer.thinking");
+		expect(pendingSpotlight(get(spotlightRequest))).toBe("composer.attach");
 
 		requestSpotlight("sidebar.search");
 		await settle();
@@ -8586,7 +8529,7 @@ describe("MessageInput and the guide's Show me", () => {
 	});
 
 	it("opens the menu again for the next request", async () => {
-		requestSpotlight("composer.attach");
+		requestSpotlight("composer.thinking");
 		const view = render(MessageInput);
 		await waitFor(() => expect(menuIsOpen(view)).toBe(true));
 		pressEscape();

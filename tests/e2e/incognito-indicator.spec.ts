@@ -159,7 +159,7 @@ test.describe("Incognito, one-way — desktop", () => {
 			/stage--incognito/,
 		);
 		// The composer's own hairline is solid until armed.
-		await expect(page.locator(".message-composer")).toHaveCSS(
+		await expect(page.locator(".composer-input-surface")).toHaveCSS(
 			"border-style",
 			"solid",
 		);
@@ -168,7 +168,7 @@ test.describe("Incognito, one-way — desktop", () => {
 
 		await expect(arm).toHaveCount(0);
 		await expect(page.locator(".chat-stage")).toHaveClass(/stage--incognito/);
-		await expect(page.locator(".message-composer")).toHaveCSS(
+		await expect(page.locator(".composer-input-surface")).toHaveCSS(
 			"border-style",
 			"dashed",
 		);

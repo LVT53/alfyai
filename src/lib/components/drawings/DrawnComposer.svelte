@@ -1,100 +1,113 @@
 <script lang="ts">
-/**
- * The composer, as one row: the "+", a line for the message, the accounts
- * plug, the Thinking brain and Send. These are the faces of `MessageInput.svelte`'s
- * bar, drawn as it draws them: a bare icon on the bar, the "+" in the accent
- * while its menu is open, Send as the primary button.
- */
-import { Brain, Plug, Plus, Send } from "@lucide/svelte";
+import {
+	ChevronDown,
+	Circle,
+	Cpu,
+	Paperclip,
+	Plug,
+	Plus,
+	Send,
+} from "@lucide/svelte";
+import { t } from "$lib/i18n";
 import DrawnBar from "./DrawnBar.svelte";
 import { isLit } from "./drawing-spot";
 
 let {
 	lit = null,
-	spots = {},
+	attachSpot,
 	menuOpen = false,
 }: {
 	lit?: string | null;
-	/** The spot id the Thinking brain carries. */
-	spots?: { thinking?: string };
-	/** The "+" menu is open, so the "+" is in the accent. */
+	attachSpot?: string;
 	menuOpen?: boolean;
 } = $props();
 </script>
 
 <div class="drawn-composer">
-	<span class="face plus" class:on={menuOpen}>
-		<span class="drawn-ic"><Plus size="100%" strokeWidth={2.2} aria-hidden="true" /></span>
-	</span>
-	<span class="drawn-field"><DrawnBar width="55%" tone="soft" /></span>
-	<span class="face">
-		<span class="drawn-ic"><Plug size="100%" strokeWidth={2.1} aria-hidden="true" /></span>
-	</span>
-	<span
-		class="face"
-		data-drawing-spot={spots.thinking}
-		class:drawing-spot-lit={isLit(spots.thinking, lit)}
-	>
-		<span class="drawn-ic"><Brain size="100%" strokeWidth={2.1} aria-hidden="true" /></span>
-	</span>
-	<span class="send">
-		<span class="drawn-ic"><Send size="100%" strokeWidth={2} aria-hidden="true" /></span>
-	</span>
+	<div class="field">
+		<DrawnBar width="38%" tone="soft" />
+		<span class="send"><span class="drawn-ic"><Send size="100%" aria-hidden="true" /></span></span>
+	</div>
+	<div class="tools">
+		<span class="pill" class:on={menuOpen}>
+			<span class="drawn-ic"><Plus size="100%" aria-hidden="true" /></span>
+		</span>
+		<span class="pill" data-drawing-spot={attachSpot} class:drawing-spot-lit={isLit(attachSpot, lit)}>
+			<span class="drawn-ic"><Paperclip size="100%" aria-hidden="true" /></span>
+			{$t('chat.attachPill')}
+		</span>
+		<span class="pill model">
+			<span class="drawn-ic"><Cpu size="100%" aria-hidden="true" /></span>
+			<span class="drawn-ic"><ChevronDown size="100%" aria-hidden="true" /></span>
+		</span>
+		<span class="pill">
+			<span class="drawn-ic"><Plug size="100%" aria-hidden="true" /></span>
+			{$t('chat.connectionsPill')}
+		</span>
+		<span class="ring drawn-ic"><Circle size="100%" aria-hidden="true" /></span>
+	</div>
 </div>
 
 <style>
 	.drawn-composer {
+		display: grid;
+		gap: calc(var(--u) * 4);
+	}
+
+	.field {
 		display: flex;
 		align-items: center;
-		gap: calc(var(--u) * 4);
-		height: calc(var(--u) * 32);
-		padding: 0 calc(var(--u) * 6);
-		border: 1px solid var(--border-default);
-		border-radius: calc(var(--u) * 11);
-		background: color-mix(in srgb, var(--surface-elevated) 82%, var(--surface-page) 18%);
-		box-shadow: var(--shadow-md);
+		justify-content: space-between;
+		height: calc(var(--u) * 27);
+		padding: 0 calc(var(--u) * 4) 0 calc(var(--u) * 8);
+		border: 1px solid var(--field-line);
+		border-radius: calc(var(--u) * 7);
+		background: var(--field-fill);
 	}
 
-	.drawn-field {
+	.tools {
 		display: flex;
-		flex: 1;
-		min-width: 0;
-		padding-left: calc(var(--u) * 2);
+		align-items: center;
+		gap: calc(var(--u) * 3);
 	}
 
-	/* One face: a bare icon on the bar, in the muted colour. */
-	.face {
+	.pill, .send {
 		display: inline-flex;
 		flex: none;
 		align-items: center;
 		justify-content: center;
+	}
+
+	.pill {
+		--ic: 9;
+		gap: calc(var(--u) * 3);
+		min-height: calc(var(--u) * 16);
+		padding-inline: calc(var(--u) * 4);
+		border-radius: var(--radius-full);
+		background: var(--soft-track);
+	}
+
+	.on {
+		background: var(--accent-tint);
+		color: var(--accent-text);
+	}
+
+	.send {
 		width: calc(var(--u) * 19);
 		height: calc(var(--u) * 19);
-		border-radius: 50%;
-		color: var(--icon-muted);
+		border-radius: calc(var(--u) * 5);
+		background: var(--accent-fill);
+		color: var(--on-accent);
 	}
 
-	/* The "+" rests a shade quieter and takes the accent while its menu is open. */
-	.plus {
-		color: var(--text-muted);
-	}
-
-	.plus.on {
+	.ring {
+		margin-inline-start: auto;
 		color: var(--accent);
 	}
 
-	/* Send is the primary button: the accent tint, its text colour and border. */
-	.send {
-		display: inline-flex;
-		flex: none;
-		align-items: center;
-		justify-content: center;
-		width: calc(var(--u) * 21);
-		height: calc(var(--u) * 21);
-		margin-left: calc(var(--u) * 2);
-		border: 1px solid color-mix(in srgb, var(--accent) 38%, transparent);
-		border-radius: calc(var(--u) * 7);
-		background: var(--accent-tint);
-		color: var(--accent-text);
+	@container (max-width: 220px) {
+		.model {
+			display: none;
+		}
 	}
 </style>

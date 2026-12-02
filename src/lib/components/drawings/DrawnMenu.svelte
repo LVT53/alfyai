@@ -9,6 +9,7 @@
  * `guide/drawings/drawings.test.ts` holds.
  */
 import {
+	Brain,
 	ChevronRight,
 	Cpu,
 	Library,
@@ -20,7 +21,7 @@ import type { Component } from "svelte";
 import { type I18nKey, t } from "$lib/i18n";
 import { isLit } from "./drawing-spot";
 
-type Row = "attach" | "library" | "skills" | "atlas" | "model";
+type Row = "attach" | "library" | "skills" | "atlas" | "thinking" | "model";
 
 const ROWS: Record<
 	Row,
@@ -38,6 +39,7 @@ const ROWS: Record<
 	},
 	skills: { icon: Sparkles, word: "composerMenu.skills", opensPicker: true },
 	atlas: { icon: Orbit, word: "composerMenu.atlasReport", opensPicker: true },
+	thinking: { icon: Brain, word: "composerMenu.thinking", opensPicker: false },
 	model: { icon: Cpu, word: "composerTools.model", opensPicker: true },
 };
 
@@ -64,7 +66,9 @@ let drawn = $derived(rows.map((row) => ({ row, ...ROWS[row] })));
 		>
 			<span class="drawn-ic icon"><Icon size="100%" strokeWidth={2} aria-hidden="true" /></span>
 			<span class="word">{$t(word)}</span>
-			{#if opensPicker}
+			{#if row === "thinking"}
+				<span class="switch-face" aria-hidden="true"></span>
+			{:else if opensPicker}
 				<span class="drawn-ic chevron"><ChevronRight size="100%" strokeWidth={2} aria-hidden="true" /></span>
 			{/if}
 		</span>
@@ -99,6 +103,13 @@ let drawn = $derived(rows.map((row) => ({ row, ...ROWS[row] })));
 		flex: 1;
 		min-width: 0;
 		white-space: nowrap;
+	}
+
+	.switch-face {
+		width: calc(var(--u) * 14);
+		height: calc(var(--u) * 8);
+		border-radius: var(--radius-full);
+		background: var(--accent-fill);
 	}
 
 	.chevron {
