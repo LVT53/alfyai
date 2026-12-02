@@ -421,7 +421,7 @@ test.describe("Phone selection composer sheet is topmost (Wave 2.5 review fix)",
 
 		const sheet = page.getByRole("dialog", { name: /Comment on/ });
 		await expect(sheet).toBeVisible();
-		// The sheet's own entrance transition (DialogShell's `dialog-sheet`
+		// The sheet's own entrance transition (DialogShell's sheet
 		// slide-up) still has an in-flight `getBoundingClientRect()` for a few
 		// frames after `toBeVisible()` resolves — that check only looks at
 		// CSS visibility, not whether the element has finished animating into

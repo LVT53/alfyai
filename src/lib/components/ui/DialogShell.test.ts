@@ -674,7 +674,10 @@ describe("DialogShell phone presentation", () => {
 		const { getByRole, queryByTestId } = render(DialogShell, {
 			props: { title: "Centred", children: focusableChildren },
 		});
-		expect(getByRole("dialog").className).not.toContain("dialog-sheet");
+		expect(getByRole("dialog").closest(".layer")).toHaveAttribute(
+			"data-presentation",
+			"centered",
+		);
 		expect(queryByTestId("dialog-sheet-grabber")).toBeNull();
 	});
 
@@ -688,8 +691,10 @@ describe("DialogShell phone presentation", () => {
 			},
 		});
 		const dialog = getByRole("dialog");
-		expect(dialog.className).toContain("dialog-sheet");
-		expect(dialog.className).not.toContain("dialog-sheet--full");
+		expect(dialog.closest(".layer")).toHaveAttribute(
+			"data-presentation",
+			"sheet",
+		);
 		expect(getByTestId("dialog-sheet-grabber")).toBeTruthy();
 	});
 
@@ -702,7 +707,10 @@ describe("DialogShell phone presentation", () => {
 				children: focusableChildren,
 			},
 		});
-		expect(getByRole("dialog").className).not.toContain("dialog-sheet");
+		expect(getByRole("dialog").closest(".layer")).toHaveAttribute(
+			"data-presentation",
+			"centered",
+		);
 		expect(queryByTestId("dialog-sheet-grabber")).toBeNull();
 	});
 
@@ -715,7 +723,10 @@ describe("DialogShell phone presentation", () => {
 				children: focusableChildren,
 			},
 		});
-		expect(getByRole("dialog").className).toContain("dialog-sheet--full");
+		expect(getByRole("dialog").closest(".layer")).toHaveAttribute(
+			"data-presentation",
+			"fullSheet",
+		);
 	});
 
 	it("closes from the grabber — the sheet's first dismissal", async () => {

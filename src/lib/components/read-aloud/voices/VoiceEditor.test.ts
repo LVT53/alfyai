@@ -402,7 +402,10 @@ describe("VoiceEditor", () => {
 		vi.stubGlobal("innerWidth", 390);
 		editor();
 		const dialog = screen.getByRole("dialog", { name: "New voice" });
-		expect(dialog.className).toContain("dialog-sheet--full");
+		expect(dialog.closest(".layer")).toHaveAttribute(
+			"data-presentation",
+			"fullSheet",
+		);
 		expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
 		expect(screen.getByRole("button", { name: "Save voice" })).toBeTruthy();
 	});
