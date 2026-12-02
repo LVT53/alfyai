@@ -36,6 +36,7 @@ test.describe("Errors", { tag: "@public" }, () => {
 
 	test("shows a real chat 404 at the original address", async ({ page }) => {
 		await login(page);
+		await page.setViewportSize({ width: 390, height: 844 });
 		const path = "/chat/unknown-conversation";
 		const response = await page.goto(path);
 		expect(response?.status()).toBe(404);
@@ -44,6 +45,32 @@ test.describe("Errors", { tag: "@public" }, () => {
 			page.getByRole("heading", { name: "This chat doesn't exist" }),
 		).toBeVisible();
 		await expect(page.getByText("It may have been deleted.")).toBeVisible();
+		await waitForHydration(page);
+		await expect(
+			page.getByRole("button", { name: "Toggle sidebar" }),
+		).toBeVisible();
+		await expect(
+			page.getByRole("button", { name: "Chat options" }),
+		).toHaveCount(0);
+		await expect(
+			page.getByRole("button", { name: "Start an incognito chat" }),
+		).toHaveCount(0);
+	});
+
+	test("returns genuine HTTP statuses on direct authenticated requests", async ({
+		page,
+	}) => {
+		await login(page);
+		for (const [path, status] of [
+			["/", 200],
+			[unknownPath, 404],
+			["/chat/unknown-conversation", 404],
+			["/projects/unknown-project", 404],
+		] as const) {
+			const response = await page.request.get(path, { maxRedirects: 0 });
+			expect(response.status(), path).toBe(status);
+			expect(response.headers()["cache-control"]).toContain("no-store");
+		}
 	});
 
 	test("keeps the original address through sign-in", async ({ page }) => {

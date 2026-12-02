@@ -507,11 +507,35 @@ const appHandle: Handle = async ({ event, resolve }) => {
 	const language = isUiLanguage(accountLanguage)
 		? accountLanguage
 		: readUiLanguage(event.cookies);
-	const response = await resolve(event, {
+	let renderedErrorStatus: number | undefined;
+	let response = await resolve(event, {
 		preload: ({ type }) => type === "js",
-		transformPageChunk: ({ html }) =>
-			html.replace('<html lang="en">', `<html lang="${language}">`),
+		transformPageChunk: ({ html }) => {
+			// SvelteKit 2.70.4 drops the computed status when server load data
+			// streams. The error boundary puts its status in the initial head,
+			// before SvelteKit constructs the response and sends any bytes.
+			const headEnd = html.indexOf("</head>");
+			if (headEnd !== -1) {
+				const status = html
+					.slice(0, headEnd)
+					.match(
+						/<meta name="alfyai-route-error-status" content="([45]\d{2})"\s*\/?>/,
+					)?.[1];
+				if (status) renderedErrorStatus = Number(status);
+			}
+			return html.replace('<html lang="en">', `<html lang="${language}">`);
+		},
 	});
+	if (
+		renderedErrorStatus !== undefined &&
+		response.status === 200 &&
+		response.headers.get("x-sveltekit-page") === "true"
+	) {
+		response = new Response(response.body, {
+			headers: response.headers,
+			status: renderedErrorStatus,
+		});
+	}
 	if (
 		response.headers.get("content-type")?.includes("text/html") &&
 		!event.url.pathname.startsWith("/api/")

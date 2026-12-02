@@ -212,7 +212,7 @@ function confirmDelete() {
 					aria-label={$t('header.newIncognitoChat')} title={$t('header.newIncognitoChat')}>
 					<VenetianMask size={20} strokeWidth={1.8} aria-hidden="true" />
 				</button>
-			{:else if $landingIncognitoArmVisible}
+			{:else if page.status < 400 && $landingIncognitoArmVisible}
 				<button type="button" class="btn-icon-bare col-start-3"
 					data-testid="incognito-arm-phone" use:spotlightTarget={"home.incognito"}
 					onclick={() => landingIncognitoArmed.set(true)}

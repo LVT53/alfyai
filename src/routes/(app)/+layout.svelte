@@ -216,7 +216,9 @@ const ROUTE_PROGRESS_STUCK_TIMEOUT_MS = 12000;
 let twoStepBackupNoticeSeen = "";
 
 const routeConversationId = $derived(
-	page.url.pathname.match(/^\/chat\/([^/]+)$/)?.[1] ?? null,
+	page.status >= 400
+		? null
+		: (page.url.pathname.match(/^\/chat\/([^/]+)$/)?.[1] ?? null),
 );
 const activeConversation = $derived(
 	$conversations.find(
