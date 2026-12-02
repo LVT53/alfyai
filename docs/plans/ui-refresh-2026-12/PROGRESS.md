@@ -4,7 +4,7 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 
 **Current working rules (owner, lean mode).** At most two workers, one slice and worktree each. Read only the current slice, the SPEC sections it names, and relevant line ranges in its files and applicable folder rules. Build with typecheck and slice unit tests. Keep precommit removal searches and deletion inventories. Merge serially; run one integration agent gate per 3–4 slices with the union of their named specs, pinned Fallow and a grouped i18n validation. Record which slices share each gate. Compare each surface group once at desktop and phone width in English/light; cover Hungarian and dark in Z2. Run one release gate at the end.
 
-**Current batch.** The already-running S4 correction gate finishes separately. The next batch is S11 Documents, S2 phone header and S13 model guide. Completed branch evidence carries forward.
+**Current batch.** The first lean batch covers S4 Settings, S11 Documents, S2 phone header and S13 model guide. Base d34eca324. Completed branch evidence carries forward.
 
 | Slice | State | Commits | Gate | Owner question |
 | --- | --- | --- | --- | --- |
@@ -19,16 +19,16 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | X1. No browser pop-ups | done | b9674d659; merged at 110113fda | Post-merge passed in 5m28s: 12,231 unit tests passed (1 skipped), 254 browser tests passed, check 0/0, clean build and Fallow. Logs: /private/tmp/alfyai-ui-refresh-integration-x1/run-p2bTZV | — |
 | X2. System notices | done | d8d37fe42 + ebeed5c0f; merged at 4c3f1595e | Post-merge passed in 4m05s: 12,169 unit tests passed (1 skipped), 126 browser tests passed, check 0/0, clean build and Fallow. Logs: /private/tmp/alfyai-ui-refresh-integration-x2/run-xDbDAm | — |
 | S1. Sidebar | done | 581a78ad5; merged at ce9e6d5de | Post-merge run-b0D3QV passed: 205 browser, 10,956 unit passed and one skipped, clean check/build, Fallow baseline | — |
-| S2. Phone header and drawer | building | — | Lane A, port 4400, based on verified sidebar | — |
+| S2. Phone header and drawer | verifying | f659e294e; integrated 4a3a4dc64 | 257 focused units, check 0/0. Drawer keyboard and fresh-incognito draft preservation tested. Group gate pending. | — |
 | S3. Project page | todo | — | Pending | — |
-| S4. Settings: one page | verifying | 3e172d338; integrated at 5478342b5 | Branch fixes passed 21 focused browser cases, both Analytics captures, 139 overlap unit tests and static checks. Post-merge run-W80iDF: all static gates passed, 11,259 unit passed/one skipped, 225 browser passed/three skipped/three failed. Both Analytics captures passed. Corrected at c2bc8da53, integrated at a3f5cbefe; three focused cases passed. Corrected post-merge gate queued. | — |
+| S4. Settings: one page | verifying | 3e172d338; integrated at 5478342b5 | Branch fixes passed 21 focused browser cases, both Analytics captures, 139 overlap unit tests and static checks. Post-merge run-W80iDF: all static gates passed, 11,259 unit passed/one skipped, 225 browser passed/three skipped/three failed. Both Analytics captures passed. Corrected at c2bc8da53, integrated at a3f5cbefe; three focused cases passed. Corrected post-merge run-b1QIgU: 228 browser passed/three skipped, no flaky; one unrelated deploy test exhausted its timeout across three shell fixtures. Targeted correction open; included in group gate. | — |
 | S5. Settings: Account | todo | — | Pending | — |
 | S6. Skills manager (Settings › Assistant › Skills) | todo | — | Pending | — |
 | S7. Your activity (and the shared data pieces) | todo | — | Pending | — |
 | S8. Administration: its own page | todo | — | Pending | — |
 | S9. Administration: Users and Campaigns | todo | — | Pending | — |
 | S10. Admin Analytics | todo | — | Pending | — |
-| S11. Knowledge Base: the Documents toolbar | verifying | 3551c456c, 754957f3a, c1bff4d26 | Corrected project facets, bounded Show more, Back and legacy page links. Verified against 425 items, including one-request restore bound on deep links. Full branch gate run-7Lzn8f passed 31,019 unit and 259 browser; ten skipped in each. Test-only reconciliation cc333f909 passed all five affected captures/allowance cases. Post-merge gate waits for S4. | — |
+| S11. Knowledge Base: the Documents toolbar | verifying | 3551c456c, 754957f3a, c1bff4d26 | Corrected project facets, bounded Show more, Back and legacy page links. Verified against 425 items, including one-request restore bound on deep links. Full branch gate run-7Lzn8f passed 31,019 unit and 259 browser; ten skipped in each. Reconciliation cc333f909 passed all five affected captures/allowance cases. Integrated 5c29bc29a; group gate pending. | — |
 | S12. Knowledge Base: rows, selection, Table view | todo | — | Pending | — |
 | S13. Model chip and model guide | building | — | Lane D opened after A/B/C, from a3f5cbefe on 4700. All kit prerequisites verified. | — |
 | S14. Room used: the Meter card | todo | — | Pending | — |
@@ -144,3 +144,5 @@ Entries below are chronological. The table above is authoritative for each slice
 S11 cleanup at 3551c456c removed DrawnChip.svelte, the eyebrow and summary, fixed chip rows and tooltips, standalone sort controls, inline error banners, the pager and page-size controls, their obsolete tests and selectors, and 27 keys in each language. Translation validation found zero errors and the 84 baseline warnings. The static rerun passed Fallow. S11 remains open for review corrections.
 
 S4 cleanup removed the Settings PageSwitcher use, tab state and highlight effect, phone jump controls, two-column profile styles, local Skills overlay, page-global card/row/label styles and consumer overrides, eight bilingual keys, and assertions specific to retired controls. The protected admin and Skills routes serve their current interfaces until S8 and S6. Historical campaign links and OAuth returns remain covered. S4 branch visual comparison passed 16 combinations and five edge layouts.
+
+S2 removed the mobile user trigger and wordmark, header menu and its scoped styles, duplicated account actions, orphan popup-menu.ts and its unit test, and seven header keys in each language. Retired-name search clean; branch Fallow unchanged. The phone mask in an existing chat opens a fresh incognito chat and preserves the previous draft and privacy.
