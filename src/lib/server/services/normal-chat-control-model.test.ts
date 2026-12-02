@@ -62,6 +62,39 @@ describe("Normal Chat JSON control model sender", () => {
 		mockConfig();
 	});
 
+	it("compacts cloud-chat history with the configured local summary endpoint", async () => {
+		mocks.getConfig.mockReturnValue({
+			...mocks.getConfig(),
+			contextSummarizerUrl: "http://127.0.0.1:8137/v1",
+			contextSummarizerModel: "synthetic-summarizer",
+			contextSummarizerApiKey: "local-key",
+		});
+		const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+			Response.json({
+				choices: [
+					{
+						message: { content: '{"summary":"fixture"}' },
+						finish_reason: "stop",
+					},
+				],
+			}),
+		);
+		await expect(
+			sendJsonControlMessage("Synthetic history", "model1", {
+				systemPrompt: "Summarize in JSON.",
+				fetch,
+				localOnly: "summary-fallback",
+			}),
+		).resolves.toMatchObject({ text: '{"summary":"fixture"}' });
+		expect(fetch).toHaveBeenCalledExactlyOnceWith(
+			"http://127.0.0.1:8137/v1/chat/completions",
+			expect.objectContaining({
+				redirect: "error",
+				dispatcher: expect.anything(),
+			}),
+		);
+	});
+
 	it("sends schema-guided JSON through the selected OpenAI-compatible normal-chat provider", async () => {
 		const fetch = vi.fn<typeof globalThis.fetch>(
 			async () =>

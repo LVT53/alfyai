@@ -1,16 +1,17 @@
 import { APICallError, generateText, Output } from "ai";
 import { getConfig } from "$lib/server/config-store";
 import {
+	fetchLocalModel,
+	isLocalModelUrl,
+} from "$lib/server/outbound/private-model";
+import type { NormalChatModelRunProvider } from "$lib/server/services/normal-chat-model";
+import {
 	isHelperProviderModelId,
-	resolveLocalHelperProvider,
+	resolveConfiguredLocalSummaryProvider,
 } from "$lib/server/services/normal-chat-model/local-helper-provider";
 import { createOpenAICompatibleProviderForNormalChatModelRun } from "$lib/server/services/normal-chat-model/openai-compatible-provider";
 import { resolveModelCallSampling } from "$lib/server/services/normal-chat-model/sampling";
 import { CONTROL_MODEL_TEMPERATURE } from "$lib/server/services/normal-chat-model-config";
-import {
-	fetchLocalModel,
-	isLocalServiceUrl,
-} from "../connections/host-locality";
 
 /**
  * System prompt for batch classification of persona memory facts.
@@ -134,7 +135,7 @@ export function canUseContextSummarizer(): boolean {
 	return Boolean(
 		config.contextSummarizerModel &&
 			(isHelperProviderModelId(config.contextSummarizerModel) ||
-				isLocalServiceUrl(config.contextSummarizerUrl)),
+				isLocalModelUrl(config.contextSummarizerUrl)),
 	);
 }
 
@@ -156,48 +157,13 @@ export function parseJsonFromModel(
 	}
 }
 
-function createContextSummarizerProvider(
-	config: ReturnType<typeof getConfig>,
-	resolvedModelName: string,
-	overrideProvider?: { baseUrl: string; apiKey?: string },
-) {
-	const apiKey = overrideProvider
-		? overrideProvider.apiKey
-		: config.contextSummarizerApiKey || undefined;
-	const provider = {
-		name: "context-summarizer",
-		displayName: "Context Summarizer",
-		baseUrl: overrideProvider?.baseUrl ?? config.contextSummarizerUrl,
-		modelName: resolvedModelName,
-		apiKey,
-	};
-	return {
-		openaiCompatible: createOpenAICompatibleProviderForNormalChatModelRun({
-			provider,
-			fetch: fetchLocalModel,
-			includeUsage: false,
-			normalizeStreaming: false,
-		}),
-		// The provider the one sampling route (normal-chat-model/sampling.ts)
-		// reads the family from; each request below names its own machine-read
-		// temperature, if any. top_k reaches the wire for free via the provider
-		// builder's transformRequestBody.
+function createContextSummarizerProvider(provider: NormalChatModelRunProvider) {
+	return createOpenAICompatibleProviderForNormalChatModelRun({
 		provider,
-	};
-}
-
-async function resolveContextSummarizer(config: ReturnType<typeof getConfig>) {
-	const modelId = config.contextSummarizerModel;
-	if (!modelId) return null;
-	if (isHelperProviderModelId(modelId)) {
-		const provider = await resolveLocalHelperProvider(modelId, config);
-		return provider
-			? createContextSummarizerProvider(config, provider.modelName, provider)
-			: null;
-	}
-	return isLocalServiceUrl(config.contextSummarizerUrl)
-		? createContextSummarizerProvider(config, modelId)
-		: null;
+		fetch: fetchLocalModel,
+		includeUsage: false,
+		normalizeStreaming: false,
+	});
 }
 
 /** Shared error handler for context summarizer API call failures */
@@ -220,9 +186,9 @@ export async function requestContextSummarizer(params: {
 	temperature?: number;
 }): Promise<string | null> {
 	const config = getConfig();
-	const resolved = await resolveContextSummarizer(config);
-	if (!resolved) return null;
-	const { openaiCompatible, provider } = resolved;
+	const provider = await resolveConfiguredLocalSummaryProvider(config);
+	if (!provider) return null;
+	const openaiCompatible = createContextSummarizerProvider(provider);
 	// A caller's own temperature is for a deterministic machine-read answer
 	// (JSON, a digest the model re-reads); anything else takes the family
 	// profile, and a family without one keeps the flat control temperature.
@@ -260,9 +226,9 @@ export async function requestStructuredControlModel<
 	temperature?: number;
 }): Promise<T | null> {
 	const config = getConfig();
-	const resolved = await resolveContextSummarizer(config);
-	if (!resolved) return null;
-	const { openaiCompatible, provider } = resolved;
+	const provider = await resolveConfiguredLocalSummaryProvider(config);
+	if (!provider) return null;
+	const openaiCompatible = createContextSummarizerProvider(provider);
 	// A caller's own temperature is for a deterministic machine-read answer
 	// (JSON, a digest the model re-reads); anything else takes the family
 	// profile, and a family without one keeps the flat control temperature.

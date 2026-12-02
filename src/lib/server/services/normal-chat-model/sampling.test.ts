@@ -119,8 +119,8 @@ describe("every model call takes its sampling from the one route", () => {
 			// ADR-0071 requires this exact private admission path. The shared
 			// control-model sender still builds the request and applies sampling.
 			{
-				file: "lib/server/services/memory-profile/curation.ts",
-				line: `![gateway.pathname, \`\${gateway.pathname}/chat/completions\`].includes(`,
+				file: "lib/server/services/memory-profile/private-endpoint.ts",
+				line: `[gateway.pathname, \`\${gateway.pathname}/chat/completions\`].includes(`,
 			},
 			// The provider key check: a one-token liveness ping nobody reads.
 			{

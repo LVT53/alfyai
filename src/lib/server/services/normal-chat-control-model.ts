@@ -7,19 +7,23 @@ import {
 } from "ai";
 import type { ModelId } from "$lib/model-types";
 import type { ThinkingMode } from "$lib/reasoning-depth-types";
+import {
+	fetchLocalModel,
+	isLocalModelUrl,
+} from "$lib/server/outbound/private-model";
 import { getConfig } from "../config-store";
 import { getSystemPrompt } from "../prompts";
 import { buildOutboundSystemPrompt } from "./chat-turn/outbound-system-prompt";
-import {
-	fetchLocalModel,
-	isLocalServiceUrl,
-} from "./connections/host-locality";
 import {
 	buildNormalChatModelRunProviderOptions,
 	createOpenAICompatibleProviderForNormalChatModelRun,
 	type NormalChatModelRunProvider,
 	resolveNormalChatModelRunProvider,
 } from "./normal-chat-model";
+import {
+	resolveConfiguredLocalSummaryProvider,
+	resolveLocalHelperProvider,
+} from "./normal-chat-model/local-helper-provider";
 import { resolveModelCallSampling } from "./normal-chat-model/sampling";
 import {
 	CONTROL_MODEL_DEFAULT_MAX_TOKENS,
@@ -78,7 +82,7 @@ export type JsonControlMessageOptions = {
 	allowEmptyTextOnLengthFinish?: boolean;
 	skipStructuredOutputs?: boolean;
 	fetch?: typeof fetch;
-	localOnly?: boolean;
+	localOnly?: true | "summary-fallback";
 	/**
 	 * The whole call's timeout for `sendJsonControlMessage`, instead of the
 	 * configured REQUEST_TIMEOUT_MS: a memory call that may wait in the
@@ -364,10 +368,16 @@ export async function sendJsonControlMessage(
 ): Promise<JsonControlMessageResult> {
 	const config = getConfig();
 	const selectedModelId = modelId ?? "model1";
-	const provider = await resolveNormalChatModelRunProvider(
-		selectedModelId,
-		config,
-	);
+	const provider =
+		options.localOnly === "summary-fallback"
+			? ((await resolveLocalHelperProvider(selectedModelId, config)) ??
+				(await resolveConfiguredLocalSummaryProvider(config)) ??
+				(await resolveLocalHelperProvider(
+					config.memoryConsolidationModel,
+					config,
+				)))
+			: await resolveNormalChatModelRunProvider(selectedModelId, config);
+	if (!provider) throw new Error("No local summary model is configured");
 	return {
 		...(await sendJsonControlMessageViaProvider(
 			message,
@@ -375,7 +385,10 @@ export async function sendJsonControlMessage(
 			options,
 			options.requestTimeoutMs ?? config.requestTimeoutMs,
 		)),
-		modelId: selectedModelId,
+		modelId:
+			options.localOnly === "summary-fallback"
+				? (provider.modelId ?? selectedModelId)
+				: selectedModelId,
 	};
 }
 
@@ -390,7 +403,7 @@ export async function sendJsonControlMessageViaProvider(
 		throw new Error("Selected control model is not configured");
 	}
 
-	if (options.localOnly && !isLocalServiceUrl(provider.baseUrl)) {
+	if (options.localOnly && !isLocalModelUrl(provider.baseUrl)) {
 		throw new Error("Background processing requires a local model");
 	}
 

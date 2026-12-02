@@ -1,8 +1,11 @@
 import { generateText } from "ai";
 import { getConfig } from "$lib/server/config-store";
+import {
+	fetchLocalModel,
+	isLocalModelUrl,
+} from "$lib/server/outbound/private-model";
 import { getAvailableModelProviderGroups } from "$lib/server/services/available-models";
 import { normalizeAssistantOutput } from "$lib/server/services/chat-turn/normalizer";
-import { fetchLocalModel } from "$lib/server/services/connections/host-locality";
 import {
 	buildNormalChatModelRunProviderOptions,
 	createOpenAICompatibleProviderForNormalChatModelRun,
@@ -17,7 +20,7 @@ import {
 	saveImageDescription,
 } from "./descriptions-store";
 import type { PreparedImage } from "./prepare-image";
-import { providerCanSeeImages, providerRunsLocally } from "./provider-vision";
+import { providerCanSeeImages } from "./provider-vision";
 import type { TurnImage } from "./turn-images";
 
 // What a picture shows, in a few words, so a later turn carries the words and
@@ -61,7 +64,7 @@ export async function describeImage(params: {
 	signal?: AbortSignal;
 }): Promise<string> {
 	const { provider, image } = params;
-	if (!providerRunsLocally(provider)) {
+	if (!isLocalModelUrl(provider.baseUrl)) {
 		throw new Error("Image descriptions require a local model");
 	}
 	const openaiCompatible = createOpenAICompatibleProviderForNormalChatModelRun({
@@ -128,7 +131,10 @@ function enqueue(userId: string, task: () => Promise<void>): void {
 async function resolveDescriptionProvider(
 	chatProvider: NormalChatModelRunProvider,
 ): Promise<NormalChatModelRunProvider | null> {
-	if (providerRunsLocally(chatProvider) && providerCanSeeImages(chatProvider)) {
+	if (
+		isLocalModelUrl(chatProvider.baseUrl) &&
+		providerCanSeeImages(chatProvider)
+	) {
 		return chatProvider;
 	}
 
@@ -144,7 +150,7 @@ async function resolveDescriptionProvider(
 		for (const model of models) {
 			if (!model.supportsImages || model.id === config.memoryConsolidationModel)
 				continue;
-			const provider = await resolveLocalHelperProvider(model.id);
+			const provider = await resolveLocalHelperProvider(model.id, config);
 			if (provider && providerCanSeeImages(provider)) return provider;
 		}
 	}

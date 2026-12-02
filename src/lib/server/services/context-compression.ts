@@ -64,7 +64,7 @@ export type ContextCompressionControlSender = (
 	modelId: ModelId | undefined,
 	options: {
 		systemPrompt: string;
-		localOnly?: true;
+		localOnly?: "summary-fallback";
 		thinkingMode?: ThinkingMode;
 		maxTokens?: number;
 		temperature?: number;
@@ -1245,7 +1245,7 @@ export async function runContextCompression(
 				input.selectedModelId,
 				{
 					systemPrompt: CONTEXT_COMPRESSION_SYSTEM_APPENDIX,
-					localOnly: true,
+					localOnly: "summary-fallback",
 					thinkingMode: "on",
 					maxTokens: CONTEXT_COMPRESSION_CONTROL_MAX_TOKENS,
 					jsonSchema: {

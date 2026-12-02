@@ -872,6 +872,7 @@ export async function classifyThoughtStepChunk(params: {
 			params.signal,
 		);
 		const result = await sendJsonControlMessage(params.chunkText, "model2", {
+			localOnly: true,
 			systemPrompt: buildThoughtStepClassifierSystemPrompt(
 				params.currentActivityClass,
 				params.targetLanguage,

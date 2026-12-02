@@ -2,7 +2,7 @@ import { isModelCapabilitySupported } from "$lib/model-capabilities";
 // The same classifier locality.ts asks of a model's provider (`isCloudModel`),
 // from the leaf it lives in: this file is imported by the model run, so it can
 // not import locality.ts, which imports the run.
-import { isLocalServiceUrl } from "$lib/server/services/connections/host-locality";
+import { isPrivateHostname } from "$lib/server/services/connections/host-locality";
 // A type only, on purpose. The model run imports this file (it asks before
 // every attempt whether the model may be sent pictures), so this file must
 // never import the run's values back: that would be a circular dependency, and
@@ -33,5 +33,9 @@ export function providerCanSeeImages(
 export function providerRunsLocally(
 	provider: Pick<NormalChatModelRunProvider, "baseUrl">,
 ): boolean {
-	return isLocalServiceUrl(provider.baseUrl);
+	try {
+		return isPrivateHostname(new URL(provider.baseUrl).hostname);
+	} catch {
+		return false;
+	}
 }

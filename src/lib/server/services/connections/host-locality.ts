@@ -105,31 +105,3 @@ export function assertPublicHttpsUrl(value: string): string {
 
 	return withScheme.replace(/\/+$/, "");
 }
-
-/** Local model endpoints use HTTP(S) on the deployment's private network. */
-export function isLocalServiceUrl(value: string): boolean {
-	try {
-		const url = new URL(value);
-		return (
-			(url.protocol === "http:" || url.protocol === "https:") &&
-			isPrivateHostname(url.hostname)
-		);
-	} catch {
-		return false;
-	}
-}
-
-/** Keep background model payloads off public endpoints, including redirects. */
-export function fetchLocalModel(
-	input: RequestInfo | URL,
-	init?: RequestInit,
-	fetchImpl: typeof fetch = fetch,
-): Promise<Response> {
-	const url = input instanceof Request ? input.url : String(input);
-	if (!isLocalServiceUrl(url)) {
-		return Promise.reject(
-			new Error("Background processing requires a local model"),
-		);
-	}
-	return fetchImpl(input, { ...init, redirect: "error" });
-}

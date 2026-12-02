@@ -28,13 +28,13 @@ import {
 	getLtxCaptionUrl,
 	isVideoCaptionConfigured,
 } from "$lib/server/config-store";
+import {
+	fetchLocalModel,
+	isLocalModelUrl,
+} from "$lib/server/outbound/private-model";
 import type { LtxVideoVariant } from "$lib/server/services/images/comfyui/ltx-spec";
 import type { VideoDurationSeconds } from "$lib/server/services/images/video/request";
 import { buildOpenAICompatibleUrl } from "$lib/server/services/openai-compatible-url";
-import {
-	fetchLocalModel,
-	isLocalServiceUrl,
-} from "./connections/host-locality";
 
 /**
  * ComfyUI's LTX-2.5 image-to-video instruction, verbatim (the trailing newline
@@ -211,8 +211,7 @@ export async function buildVideoPrompt(
 ): Promise<string> {
 	const motion = idea.trim();
 	const endpoint = getLtxCaptionUrl();
-	if (!isVideoCaptionConfigured() || !isLocalServiceUrl(endpoint))
-		return motion;
+	if (!isVideoCaptionConfigured() || !isLocalModelUrl(endpoint)) return motion;
 	try {
 		const caption = await requestCaption(endpoint, motion, options);
 		if (caption && UNSEEN_IMAGE.test(caption)) {

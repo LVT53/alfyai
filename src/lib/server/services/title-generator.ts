@@ -1,5 +1,9 @@
 // src/lib/server/services/title-generator.ts
 import { APICallError, generateText } from "ai";
+import {
+	fetchLocalModel,
+	isLocalModelUrl,
+} from "$lib/server/outbound/private-model";
 import { DEFAULT_CONVERSATION_TITLE } from "$lib/shared/conversation-title";
 import { getConfig } from "../config-store";
 import { normalizeAssistantOutput } from "./chat-turn/normalizer";
@@ -7,10 +11,6 @@ import {
 	askWithThinkingRetry,
 	isPlausibleShortText,
 } from "./chat-turn/short-local-text";
-import {
-	fetchLocalModel,
-	isLocalServiceUrl,
-} from "./connections/host-locality";
 import { afterReplyLanguage, readShortTextLanguage } from "./language";
 import {
 	isHelperProviderModelId,
@@ -80,7 +80,7 @@ async function generateTitleWithAiSdk(
 		: null;
 	if (
 		(usesProviderModel && !overrideProvider) ||
-		!isLocalServiceUrl(overrideProvider?.baseUrl ?? config.titleGenUrl)
+		!isLocalModelUrl(overrideProvider?.baseUrl ?? config.titleGenUrl)
 	) {
 		return "";
 	}

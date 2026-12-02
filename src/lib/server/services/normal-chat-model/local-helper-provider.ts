@@ -5,7 +5,12 @@ import {
 	getResolvedAdminConfigValues,
 	type RuntimeConfig,
 } from "$lib/server/config-store";
-import { isLocalServiceUrl } from "../connections/host-locality";
+import { isLocalModelUrl } from "$lib/server/outbound/private-model";
+import {
+	approvedMemoryBase,
+	isMemoryInferenceGatewayPath,
+	privateMemoryUrl,
+} from "../memory-profile/private-endpoint";
 import type { NormalChatModelRunProvider } from "./index";
 
 /** Dedicated helpers also accept a served model name on their own endpoint. */
@@ -24,9 +29,46 @@ export async function resolveLocalHelperProvider(
 	try {
 		const { resolveNormalChatModelRunProvider } = await import("./index");
 		const provider = await resolveNormalChatModelRunProvider(modelId, config);
-		return isLocalServiceUrl(provider.baseUrl) ? provider : null;
+		return isLocalModelUrl(provider.baseUrl) ? provider : null;
 	} catch {
 		return null;
+	}
+}
+
+/** The dedicated summary setting accepts either a registered model or a served name. */
+export async function resolveConfiguredLocalSummaryProvider(
+	config: RuntimeConfig,
+): Promise<NormalChatModelRunProvider | null> {
+	const modelName = config.contextSummarizerModel?.trim();
+	if (!modelName) return null;
+	if (isHelperProviderModelId(modelName))
+		return resolveLocalHelperProvider(modelName, config);
+	if (!isLocalModelUrl(config.contextSummarizerUrl)) return null;
+	return {
+		id: "context-summarizer",
+		name: "context-summarizer",
+		displayName: "Context Summarizer",
+		baseUrl: config.contextSummarizerUrl,
+		apiKey: config.contextSummarizerApiKey,
+		modelName,
+	};
+}
+
+function isBoundNativeCurationProvider(
+	provider: NormalChatModelRunProvider,
+	base: string,
+	allowed: readonly string[],
+): boolean {
+	try {
+		const gateway = new URL(
+			`${approvedMemoryBase(base, allowed)}/ext/alfyai/inference/v1`,
+		);
+		return isMemoryInferenceGatewayPath(
+			privateMemoryUrl(provider.baseUrl),
+			gateway,
+		);
+	} catch {
+		return false;
 	}
 }
 
@@ -86,24 +128,29 @@ export async function invalidLocalHelperSettings(
 		const registeredModel =
 			urlKey !== "LTX_CAPTION_URL" && isHelperProviderModelId(model);
 
-		if (urlChanged && url && !isLocalServiceUrl(url)) invalid.add(urlKey);
-		if (
-			modelChanged &&
-			model &&
-			(registeredModel
-				? !(await resolveLocalHelperProvider(model, modelConfig))
-				: url && !isLocalServiceUrl(url))
-		)
-			invalid.add(modelKey);
+		const endpointInvalid = Boolean(url && !isLocalModelUrl(url));
+		if (urlChanged && endpointInvalid) invalid.add(urlKey);
+		const selectionInvalid = registeredModel
+			? !(await resolveLocalHelperProvider(model, modelConfig))
+			: Boolean(model && endpointInvalid);
+		if (selectionInvalid) invalid.add(modelChanged ? modelKey : urlKey);
 	}
 
 	for (const key of memoryModels) {
 		if (!changes.has(key)) continue;
 		const model = effectiveValue(key);
 		if (!model && key === "HINDSIGHT_CURATION_MODEL") continue;
+		const provider = /^(model[12]|provider:[^:]+:[^:]+)$/.test(model)
+			? await resolveLocalHelperProvider(model, modelConfig)
+			: null;
 		if (
-			!/^(model[12]|provider:[^:]+:[^:]+)$/.test(model) ||
-			!(await resolveLocalHelperProvider(model, modelConfig))
+			!provider ||
+			(key === "HINDSIGHT_CURATION_MODEL" &&
+				!isBoundNativeCurationProvider(
+					provider,
+					effectiveValue("HINDSIGHT_URL"),
+					config.hindsightAllowedUrls,
+				))
 		)
 			invalid.add(key);
 	}
