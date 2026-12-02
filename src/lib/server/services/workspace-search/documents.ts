@@ -22,6 +22,7 @@ import type { ArtifactKind } from "$lib/shared/artifacts/kinds";
 import { parseVideoVersionBody } from "$lib/shared/artifacts/video-body";
 import {
 	foldForSearch,
+	plainSearchSnippet,
 	searchSnippet,
 } from "$lib/shared/workspace-search-text";
 import { buildChatHref } from "./chats";
@@ -643,7 +644,7 @@ async function loadBodySnippets(
 			const snippet =
 				searchSnippet(cut, terms, SNIPPET_CHARS) ??
 				(await foldedBodySnippet(rowId, terms)) ??
-				cut.replace(/\s+/g, " ").trim().slice(0, SNIPPET_CHARS);
+				plainSearchSnippet(cut).slice(0, SNIPPET_CHARS);
 			if (snippet) snippets.set(rowId, snippet);
 		}),
 	);
@@ -712,6 +713,24 @@ async function toResults(
 			)
 		: new Map<string, string>();
 
+	const openingIds = query
+		? items.filter((item) => item.kind === "document").map((item) => item.id)
+		: [];
+	const openings = openingIds.length
+		? await db
+				.select({
+					id: artifacts.id,
+					text: sql<
+						string | null
+					>`substr(${artifacts.contentText}, 1, ${SNIPPET_CUT_CHARS})`,
+				})
+				.from(artifacts)
+				.where(
+					and(eq(artifacts.userId, userId), inArray(artifacts.id, openingIds)),
+				)
+		: [];
+	const openingById = new Map(openings.map(({ id, text }) => [id, text]));
+
 	return entries.map((entry) => {
 		const item = itemById.get(entry.item.id) ?? entry.item;
 		const video = videoBodies.get(item.id) ?? null;
@@ -747,6 +766,7 @@ async function toResults(
 			sizeBytes: item.sizeBytes,
 			conversationId: item.conversationId,
 			summary: item.summary,
+			openingText: openingById.get(item.id) ?? null,
 			documentOrigin: item.documentOrigin,
 			documentFamilyId: item.documentFamilyId,
 			documentFamilyStatus: item.documentFamilyStatus,

@@ -303,6 +303,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
 	{
 		id: "search",
 		section: "organized",
+		// Show me still rings the sidebar opener; its drawing also previews the palette.
 		drawingSpot: "search",
 		action: { kind: "showMe", place: null, spotlight: "sidebar.search" },
 		added: BEFORE_THE_GUIDE,

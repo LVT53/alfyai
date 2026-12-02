@@ -225,6 +225,17 @@ describe("the guide's drawings", () => {
 		},
 	);
 
+	it.each(["en", "hu"] as const)(
+		"draws the palette when Search is highlighted in %s",
+		(language) => {
+			uiLanguage.set(language);
+			render(SectionDrawing, {
+				props: { section: "organized", lit: "search" },
+			});
+			expect(screen.getByText(get(t)("search.topResult"))).toBeInTheDocument();
+		},
+	);
+
 	// The reply's row of actions in `MessageBubble.svelte`: regenerate, fork,
 	// copy, and then, while read aloud is on, the speaker (spec 4.1). The speaker
 	// is a spot of its own (the guide's Listen to a reply lights it), inside the

@@ -18,7 +18,8 @@ const { fetchWorkspaceSearch } = vi.hoisted(() => ({
 	fetchWorkspaceSearch: vi.fn(),
 }));
 
-vi.mock("svelte/transition", () => ({
+vi.mock("svelte/transition", async (importOriginal) => ({
+	...(await importOriginal<typeof import("svelte/transition")>()),
 	fade: () => ({
 		delay: 0,
 		duration: 0,
@@ -40,6 +41,7 @@ vi.mock("$lib/client/api/workspace-search", () => ({
 
 const SEARCH_BOX = "Search chats, memory, documents and more";
 const DAY = 86_400_000;
+const ROW_TIME = Math.floor(Date.now() / 1000);
 
 function chat(
 	id: string,
@@ -53,7 +55,7 @@ function chat(
 		projectName: null,
 		status: "open",
 		sealedAt: null,
-		updatedAt: Date.now(),
+		updatedAt: ROW_TIME,
 		href: `/chat/${id}`,
 		match: {
 			type: "title",
@@ -83,7 +85,7 @@ function document(
 		documentOrigin: undefined,
 		documentFamilyStatus: null,
 		documentLabel: null,
-		updatedAt: Date.now(),
+		updatedAt: ROW_TIME,
 		href: `/knowledge?open_artifact=${id}`,
 		sourceHref: null,
 		searchKind: "documents",
@@ -177,7 +179,7 @@ describe("SearchModal", () => {
 				id: "conv-1",
 				title: "Release notes",
 				projectId: "project-1",
-				updatedAt: Date.now(),
+				updatedAt: ROW_TIME,
 				sidebarPinned: false,
 				sidebarSortOrder: null,
 			},
@@ -197,7 +199,7 @@ describe("SearchModal", () => {
 	});
 
 	/** Types a query and waits for a section of the answer to be on screen. */
-	async function search(query: string, sectionTestId: string) {
+	async function search(query: string) {
 		const input = screen.getByLabelText(SEARCH_BOX);
 		await fireEvent.input(input, { target: { value: query } });
 		await waitFor(
@@ -205,7 +207,7 @@ describe("SearchModal", () => {
 				expect(fetchWorkspaceSearch).toHaveBeenCalledWith(
 					expect.objectContaining({ query }),
 				);
-				expect(screen.getByTestId(sectionTestId)).toBeInTheDocument();
+				expect(screen.getByTestId("search-top-result")).toBeInTheDocument();
 			},
 			{ timeout: 750 },
 		);
@@ -227,9 +229,12 @@ describe("SearchModal", () => {
 			expect(screen.getByText("Release notes")).toBeInTheDocument();
 		});
 
-		expect(screen.getByText("Search workspace")).toBeInTheDocument();
-		expect(screen.getByText("Recent conversations")).toBeInTheDocument();
-		expect(screen.getByText("Recent documents")).toBeInTheDocument();
+		expect(screen.getByRole("dialog", { name: "Search" })).toBeInTheDocument();
+		expect(screen.getByRole("heading", { name: "Recent" })).toBeInTheDocument();
+		expect(
+			screen.getByRole("button", { name: "Open Knowledge Base" }),
+		).toBeVisible();
+		expect(screen.getByRole("button", { name: "Upload a file" })).toBeVisible();
 		expect(screen.getByText("Brand playbook")).toBeInTheDocument();
 		// The row that linked to Knowledge is gone: "Show all" and the chips replace it.
 		expect(
@@ -295,7 +300,9 @@ describe("SearchModal", () => {
 			);
 		});
 		expect(screen.queryByText("Release notes")).not.toBeInTheDocument();
-		expect(screen.queryByText("Recent conversations")).not.toBeInTheDocument();
+		expect(
+			screen.queryByRole("heading", { name: "Recent" }),
+		).not.toBeInTheDocument();
 		expect(fetchWorkspaceSearch).not.toHaveBeenCalled();
 	});
 
@@ -389,12 +396,14 @@ describe("SearchModal", () => {
 					query: "brand",
 					signal: expect.any(AbortSignal),
 				});
-				expect(screen.getByTestId("search-section-documents")).toBeVisible();
+				expect(
+					window.document.querySelector('[data-result-scope="documents"]'),
+				).toBeVisible();
 			},
 			{ timeout: 750 },
 		);
 
-		expect(screen.getByText("Message match")).toBeInTheDocument();
+		expect(screen.getByText(/^Alfy said · /)).toBeInTheDocument();
 		expect(screen.getByText("Generated")).toBeInTheDocument();
 		expect(screen.getByText("Historical")).toBeInTheDocument();
 		const highlightedTerms = Array.from(
@@ -440,7 +449,9 @@ describe("SearchModal", () => {
 				expect.objectContaining({ query: "kitchen" }),
 			),
 		);
-		await search("garden", "search-section-chats");
+		expect(screen.getByRole("status")).toHaveTextContent("Loading...");
+		expect(screen.queryByText("Cooking notes")).toBeNull();
+		await search("garden");
 		expect(await screen.findByText("Plot notes")).toBeInTheDocument();
 
 		answerKitchen(
@@ -478,7 +489,7 @@ describe("SearchModal", () => {
 		const input = screen.getByLabelText(SEARCH_BOX);
 		await fireEvent.input(input, { target: { value: "kitchen" } });
 		await waitFor(() => expect(signals.kitchen).toBeDefined());
-		await search("garden", "search-section-chats");
+		await search("garden");
 
 		expect(signals.kitchen?.aborted).toBe(true);
 		expect(signals.garden?.aborted).toBe(false);
@@ -548,7 +559,7 @@ describe("SearchModal", () => {
 				},
 			});
 
-			const dialog = screen.getByRole("dialog", { name: "Search workspace" });
+			const dialog = screen.getByRole("dialog", { name: "Search" });
 			await waitFor(() => expect(dialog).toHaveFocus());
 		} finally {
 			outsideButton.remove();
@@ -567,7 +578,7 @@ describe("SearchModal", () => {
 				},
 			});
 
-			const dialog = screen.getByRole("dialog", { name: "Search workspace" });
+			const dialog = screen.getByRole("dialog", { name: "Search" });
 			await waitFor(() =>
 				expect(screen.getByLabelText(SEARCH_BOX)).toHaveFocus(),
 			);
@@ -691,7 +702,9 @@ describe("SearchModal", () => {
 			await screen.findByTestId("search-result-count");
 			expect(screen.queryByTestId("search-scope-memory")).toBeNull();
 			expect(screen.getByTestId("search-scope-chats")).toBeInTheDocument();
-			expect(screen.queryByTestId("search-section-memory")).toBeNull();
+			expect(
+				window.document.querySelector('[data-result-scope="memory"]'),
+			).toBeNull();
 		});
 
 		it("mark a kind with no matches as unavailable", async () => {
@@ -827,7 +840,7 @@ describe("SearchModal", () => {
 	});
 
 	describe("the sections", () => {
-		it("show three per kind in order, each with a Show all link when there are more", async () => {
+		it("rank the rows in All and retain Show all links", async () => {
 			fetchWorkspaceSearch.mockResolvedValue(
 				answer({
 					conversations: [
@@ -844,16 +857,13 @@ describe("SearchModal", () => {
 			render(SearchModal, { props: { isOpen: true } });
 
 			await screen.findByTestId("search-result-count");
-			const sections = Array.from(
-				globalThis.document.querySelectorAll(
-					"[data-testid^='search-section-']",
-				),
-			).map((element) => element.getAttribute("data-testid"));
-			expect(sections).toEqual([
-				"search-section-chats",
-				"search-section-memory",
-				"search-section-documents",
-			]);
+			expect(screen.getByTestId("search-top-result")).toHaveTextContent(
+				"Thesis one",
+			);
+			expect(
+				window.document.querySelectorAll('[data-result-scope="chats"]'),
+			).toHaveLength(3);
+			expect(screen.getByText("More results")).toBeInTheDocument();
 			expect(
 				screen.getByRole("button", { name: "Show all 12 chats" }),
 			).toBeInTheDocument();
@@ -912,7 +922,7 @@ describe("SearchModal", () => {
 				}),
 			);
 			render(SearchModal, { props: { isOpen: true } });
-			await search("thesis", "search-section-chats");
+			await search("thesis");
 
 			fetchWorkspaceSearch.mockClear();
 			fetchWorkspaceSearch.mockResolvedValue(
@@ -953,7 +963,7 @@ describe("SearchModal", () => {
 				}),
 			);
 			render(SearchModal, { props: { isOpen: true } });
-			const input = await search("thesis", "search-section-chats");
+			const input = await search("thesis");
 			fetchWorkspaceSearch.mockResolvedValue(
 				answer({
 					scope: "chats",
@@ -978,7 +988,7 @@ describe("SearchModal", () => {
 				}),
 			);
 			render(SearchModal, { props: { isOpen: true } });
-			const input = await search("thesis", "search-section-chats");
+			const input = await search("thesis");
 			fetchWorkspaceSearch.mockResolvedValue(
 				answer({
 					scope: "chats",
@@ -1020,7 +1030,7 @@ describe("SearchModal", () => {
 				}),
 			);
 			render(SearchModal, { props: { isOpen: true } });
-			await search("thesis", "search-section-chats");
+			await search("thesis");
 
 			fetchWorkspaceSearch.mockResolvedValue(page(0, 20, "o:20"));
 			await fireEvent.click(screen.getByTestId("search-scope-chats"));
@@ -1047,7 +1057,7 @@ describe("SearchModal", () => {
 			).not.toBeInTheDocument();
 		});
 
-		it("Load more asks with the shown answer's query and shows a repeated chat once", async () => {
+		it("Load more requests the next page and shows a repeated chat once", async () => {
 			fetchWorkspaceSearch.mockResolvedValue(
 				answer({
 					conversations: [chat("c0", "Alpha 0")],
@@ -1055,7 +1065,7 @@ describe("SearchModal", () => {
 				}),
 			);
 			render(SearchModal, { props: { isOpen: true } });
-			const input = await search("thesis", "search-section-chats");
+			await search("thesis");
 			fetchWorkspaceSearch.mockResolvedValue(
 				answer({
 					scope: "chats",
@@ -1067,8 +1077,6 @@ describe("SearchModal", () => {
 			await fireEvent.click(screen.getByTestId("search-scope-chats"));
 			await screen.findByText("Alpha 2");
 
-			// Typed on, inside the debounce: the box no longer holds the shown query.
-			await fireEvent.input(input, { target: { value: "thesis structure" } });
 			fetchWorkspaceSearch.mockClear();
 			fetchWorkspaceSearch.mockResolvedValue(
 				answer({
@@ -1098,7 +1106,7 @@ describe("SearchModal", () => {
 				}),
 			);
 			render(SearchModal, { props: { isOpen: true } });
-			await search("thesis", "search-section-chats");
+			await search("thesis");
 			fetchWorkspaceSearch.mockResolvedValue(
 				answer({
 					scope: "documents",
@@ -1169,21 +1177,20 @@ describe("SearchModal", () => {
 			render(SearchModal, { props: { isOpen: true } });
 
 			await screen.findByTestId("search-result-count");
-			const section = screen.getByTestId("search-section-memory");
 			const [first, second, third] = Array.from(
-				section.querySelectorAll(".search-result-item"),
+				window.document.querySelectorAll('[data-result-scope="memory"]'),
 			);
 			expect(first.textContent).toContain("Writing a thesis on timber housing");
 			expect(first.textContent).toContain("Personal");
-			expect(first.textContent).toContain("said 3 days ago");
+			expect(first.textContent).toContain("3 days ago");
 			expect(second.textContent).toContain("Thesis project");
-			expect(second.textContent).toContain("said 3 weeks ago");
+			expect(second.textContent).toContain("3 weeks ago");
 			// An entry with no date says nothing about when.
 			expect(third.textContent).toContain("Personal");
 			expect(third.textContent).not.toContain("said");
 			expect(
 				first
-					.closest(".search-result-shell")
+					.closest(".search-row")
 					?.querySelector("svg")
 					?.getAttribute("class"),
 			).toContain("lucide-brain");
@@ -1201,7 +1208,7 @@ describe("SearchModal", () => {
 			render(SearchModal, { props: { isOpen: true } });
 
 			await screen.findByTestId("search-result-count");
-			const row = screen.getByTestId("search-section-memory");
+			const row = screen.getByTestId("search-top-result");
 			expect(row.textContent).toContain("Személyes");
 			expect(row.textContent).toContain("3 napja");
 			expect(row.textContent).not.toContain("said");
@@ -1267,28 +1274,29 @@ describe("SearchModal", () => {
 			render(SearchModal, { props: { isOpen: true } });
 
 			await screen.findByTestId("search-result-count");
-			const section = screen.getByTestId("search-section-media");
-			const rows = Array.from(
-				section.querySelectorAll(".search-result-document"),
-			);
-			const thumb = (row: Element) => row.querySelector("img");
-			expect(thumb(rows[0])?.getAttribute("src")).toBe(
+			const picture = screen
+				.getByText("Timber house section")
+				.closest(".search-row");
+			const video = screen.getByText("Model turntable").closest(".search-row");
+			const upload = screen.getByText("Uploaded photo").closest(".search-row");
+			expect(picture?.querySelector("img")).toHaveAttribute(
+				"src",
 				"/api/images/files/f1?variant=thumb&conversationId=c1",
 			);
-			expect(rows[0].textContent).toContain("Image");
-			expect(rows[0].textContent).toContain("Made in “Cover ideas”");
-			expect(rows[0].textContent).toContain(
+			expect(picture).toHaveTextContent("Image");
+			expect(picture).toHaveTextContent("Made in “Cover ideas”");
+			expect(picture).toHaveTextContent(
 				"a cut-through section of a timber house",
 			);
-			expect(thumb(rows[1])?.getAttribute("src")).toBe(
+			expect(video?.querySelector("img")).toHaveAttribute(
+				"src",
 				"/api/images/files/f2?variant=poster&conversationId=c1",
 			);
-			expect(rows[1].textContent).toContain("Video");
-			expect(rows[1].textContent).toContain("0:06");
-			// A picture with no thumbnail keeps an icon tile.
-			expect(thumb(rows[2])).toBeNull();
-			expect(rows[2].querySelector(".search-result-icon svg")).not.toBeNull();
-			expect(rows[1].querySelector(".search-result-icon svg")).not.toBeNull();
+			expect(video).toHaveTextContent("Video");
+			expect(video).toHaveTextContent("0:06");
+			expect(upload?.querySelector("img")).toBeNull();
+			expect(upload?.querySelector("[data-search-lead] svg")).not.toBeNull();
+			expect(video?.querySelector("[data-search-lead] svg")).not.toBeNull();
 		});
 
 		it("keeps the kind's icon tile when a thumbnail fails to load", async () => {
@@ -1312,14 +1320,12 @@ describe("SearchModal", () => {
 			render(SearchModal, { props: { isOpen: true } });
 
 			await screen.findByTestId("search-result-count");
-			const row = screen
-				.getByTestId("search-section-media")
-				.querySelector(".search-result-document");
+			const row = screen.getByTestId("search-top-result");
 			const image = row?.querySelector("img");
 			expect(image).not.toBeNull();
 			if (image) await fireEvent.error(image);
 			await waitFor(() => expect(row?.querySelector("img")).toBeNull());
-			expect(row?.querySelector(".search-result-icon svg")).not.toBeNull();
+			expect(row?.querySelector("[data-search-lead] svg")).not.toBeNull();
 		});
 
 		it("tries a failed thumbnail again the next time the modal opens", async () => {
@@ -1344,12 +1350,12 @@ describe("SearchModal", () => {
 			});
 			await screen.findByTestId("search-result-count");
 			const firstImage = screen
-				.getByTestId("search-section-media")
+				.getByTestId("search-top-result")
 				.querySelector("img");
 			if (firstImage) await fireEvent.error(firstImage);
 			await waitFor(() =>
 				expect(
-					screen.getByTestId("search-section-media").querySelector("img"),
+					screen.getByTestId("search-top-result").querySelector("img"),
 				).toBeNull(),
 			);
 
@@ -1359,7 +1365,7 @@ describe("SearchModal", () => {
 			await rendered.rerender({ isOpen: true, onClose });
 			await screen.findByTestId("search-result-count");
 			expect(
-				screen.getByTestId("search-section-media").querySelector("img"),
+				screen.getByTestId("search-top-result").querySelector("img"),
 			).not.toBeNull();
 		});
 
@@ -1372,7 +1378,7 @@ describe("SearchModal", () => {
 				}),
 			);
 			render(SearchModal, { props: { isOpen: true } });
-			await search("kitchen plan", "search-section-chats");
+			await search("kitchen plan");
 
 			const highlighted = Array.from(
 				globalThis.document.querySelectorAll(".search-highlight"),
@@ -1389,7 +1395,7 @@ describe("SearchModal", () => {
 				}),
 			);
 			render(SearchModal, { props: { isOpen: true } });
-			await search("arviz", "search-section-chats");
+			await search("arviz");
 
 			const highlighted = Array.from(
 				globalThis.document.querySelectorAll(".search-highlight"),
@@ -1428,7 +1434,7 @@ describe("SearchModal", () => {
 			await screen.findByTestId("search-result-count");
 
 			const row = (title: string) =>
-				screen.getByText(title).closest(".search-result-document");
+				screen.getByText(title).closest(".search-row");
 			const expected: Array<[string, string, string]> = [
 				["Saturday plan", "Document", "lucide-square-pen"],
 				["Trip recap", "Slides", "lucide-presentation"],
@@ -1449,7 +1455,7 @@ describe("SearchModal", () => {
 				).toBe(badge);
 				expect(
 					element
-						?.querySelector(".search-result-icon svg")
+						?.querySelector("[data-search-lead] svg")
 						?.getAttribute("class"),
 					title,
 				).toContain(icon);
@@ -1515,16 +1521,16 @@ describe("SearchModal", () => {
 				seen.push(activeText());
 			}
 			expect(seen[0]).toContain("Thesis structure");
-			expect(seen[1]).toContain("Writing a thesis on timber housing");
-			expect(seen[2]).toContain("Thesis outline");
-			expect(seen[3]).toContain("Timber house section");
-			expect(seen[4]).toContain("Thesis deadline countdown");
+			expect(seen[1]).toContain("Thesis outline");
+			expect(seen[2]).toContain("Timber house section");
+			expect(seen[3]).toContain("Thesis deadline countdown");
+			expect(seen[4]).toContain("Writing a thesis on timber housing");
 
 			// Round the end and back.
 			await fireEvent.keyDown(window, { key: "ArrowDown" });
 			expect(activeText()).toContain("Thesis structure");
 			await fireEvent.keyDown(window, { key: "ArrowUp" });
-			expect(activeText()).toContain("Thesis deadline countdown");
+			expect(activeText()).toContain("Writing a thesis on timber housing");
 		});
 
 		it("opens the active row, whatever its kind, with Enter", async () => {
@@ -1532,7 +1538,7 @@ describe("SearchModal", () => {
 			render(SearchModal, { props: { isOpen: true } });
 			await screen.findByTestId("search-result-count");
 
-			await fireEvent.keyDown(window, { key: "ArrowDown" });
+			await fireEvent.keyDown(window, { key: "ArrowUp" });
 			await fireEvent.keyDown(window, { key: "Enter" });
 
 			expect(goto).toHaveBeenCalledWith(

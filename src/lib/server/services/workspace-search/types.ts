@@ -115,6 +115,8 @@ export interface WorkspaceSearchDocumentResult {
 	sizeBytes: number | null;
 	conversationId: string | null;
 	summary: string | null;
+	/** Bounded opening text for a Document shown as the top result. */
+	openingText?: string | null;
 	documentOrigin?: KnowledgeDocumentItem["documentOrigin"];
 	documentFamilyId?: string | null;
 	documentFamilyStatus?: WorkingDocumentFamilyStatus | null;

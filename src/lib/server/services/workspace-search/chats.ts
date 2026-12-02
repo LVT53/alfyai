@@ -3,6 +3,7 @@ import { db } from "$lib/server/db";
 import { conversations, messages, projects } from "$lib/server/db/schema";
 import {
 	foldForSearch,
+	plainSearchSnippet,
 	searchSnippet,
 } from "$lib/shared/workspace-search-text";
 import {
@@ -235,7 +236,7 @@ function rankChat(row: ConversationRow, terms: readonly string[]): RankedChat {
 }
 
 function clipPlain(text: string): string {
-	const flat = text.replace(/\s+/g, " ").trim();
+	const flat = plainSearchSnippet(text);
 	return flat.length > SNIPPET_CHARS
 		? `${flat.slice(0, SNIPPET_CHARS).trimEnd()}…`
 		: flat;

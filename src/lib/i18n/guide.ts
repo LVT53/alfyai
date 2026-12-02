@@ -163,7 +163,7 @@ const guideDict = {
 			"Choose New project at the end of Projects. Each folder has its own instructions and files.",
 		"guide.entry.search.name": "Search",
 		"guide.entry.search.line":
-			"Choose Search under New chat to find chats, memories, documents, media or apps.",
+			"Choose Search under New chat. Search shows your top match first. Narrow the results with the chips, or use a quick action before you type.",
 		"guide.entry.tidySidebar.name": "Tidy the sidebar",
 		"guide.entry.tidySidebar.line":
 			"Pin, drag into folders, or select many at once. In Recent, choose Show more to see older chats. On a phone, tap the chat title for its options.",
@@ -353,7 +353,7 @@ const guideDict = {
 			"A Projektek végén válaszd az Új projektet. Minden mappának saját utasításai és fájljai vannak.",
 		"guide.entry.search.name": "Keresés",
 		"guide.entry.search.line":
-			"Az Új beszélgetés alatti Kereséssel beszélgetéseket, emlékeket, dokumentumokat, képeket, videókat és alkalmazásokat találhatsz.",
+			"Válaszd az Új beszélgetés alatti Keresést. A legjobb találat kerül előre. A szűrőkkel szűkítheted a találatokat, gépelés előtt pedig gyorsműveletet választhatsz.",
 		"guide.entry.tidySidebar.name": "Rendezd az oldalsávot",
 		"guide.entry.tidySidebar.line":
 			"Rögzíts, húzz mappákba, vagy jelölj ki egyszerre többet. A Legutóbbiak alatt a Továbbiak régebbi beszélgetéseket mutat. Telefonon a beszélgetés címére koppintva nyithatod meg a beállításait.",

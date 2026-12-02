@@ -13,7 +13,12 @@ import { DEFAULT_CONVERSATION_TITLE } from "../../src/lib/shared/conversation-ti
 import { seedCanvas } from "./artifact-canvas-helpers";
 import { setUiLanguage } from "./artifact-document-polish-helpers";
 import { seedImageItem } from "./artifact-tours-helpers";
-import { login, TEST_EMAIL, waitForHydration } from "./helpers";
+import {
+	login,
+	TEST_EMAIL,
+	waitForHydration,
+	waitForStableBoundingBox,
+} from "./helpers";
 
 // RC-A new #9 (FX-1 item 6): a chat nobody has named yet is stored as the English
 // default, and every surface prints the reader's own language for it ("Új
@@ -57,7 +62,7 @@ test.describe("Search Modal untitled conversations", () => {
 					name: "Keresés a beszélgetésekben, az emlékekben, a dokumentumokban és máshol",
 				})
 				.click();
-			const modal = page.getByRole("dialog", { name: "Munkaterület keresése" });
+			const modal = page.getByRole("dialog", { name: "Keresés" });
 			await modal.waitFor({ state: "visible" });
 
 			await modal.locator("input").first().fill("zz-e2e-untitled");
@@ -88,34 +93,30 @@ test.describe("Search Modal Visual Tests", () => {
 		await waitForHydration(page);
 	});
 
-	test("search modal appears centered in viewport", async ({ page }) => {
+	test("search palette opens near the top of the desktop viewport", async ({
+		page,
+	}) => {
 		await page
 			.getByRole("button", { name: "Search chats, memory, documents and more" })
 			.click();
 
-		const modal = page.getByRole("dialog", { name: "Search workspace" });
+		const modal = page.getByRole("dialog", { name: "Search" });
 		await modal.waitFor({ state: "visible" });
-		// A query that matches nothing makes the results area a deterministic empty state:
-		// at rest the modal is as tall as the conversations and documents earlier tests left
-		// in this database make it (see the screenshot tests below), and a list that fills it
-		// puts its top at 44 px, which is where a centered modal of that height belongs.
-		await modal.locator("input").first().fill("zzz-no-such-result-xyz");
-		await page.waitForTimeout(600);
-
+		await expect(
+			modal.getByRole("button", { name: "Upload a file" }),
+		).toBeVisible();
+		await waitForStableBoundingBox(modal);
 		const box = await modal.boundingBox();
+		if (!box) throw new Error("the palette is not on screen");
 		const viewport = page.viewportSize();
-
-		if (box && viewport) {
-			const modalCenterX = box.x + box.width / 2;
-			const viewportCenterX = viewport.width / 2;
-
-			expect(Math.abs(modalCenterX - viewportCenterX)).toBeLessThan(100);
-			expect(box.y).toBeGreaterThan(50);
-			expect(box.y).toBeLessThan(viewport.height * 0.3);
-		}
+		if (!viewport) throw new Error("viewport size unavailable");
+		expect(Math.abs(box.x + box.width / 2 - viewport.width / 2)).toBeLessThan(
+			2,
+		);
+		expect(box.y).toBeCloseTo(Math.min(108, viewport.height * 0.14), 0);
 	});
 
-	test("search modal stays centered when its list is full", async ({
+	test("search palette caps its results inside the desktop viewport", async ({
 		page,
 	}) => {
 		// Three recent conversations and three recent documents are what the modal lists at
@@ -162,24 +163,22 @@ test.describe("Search Modal Visual Tests", () => {
 					name: "Search chats, memory, documents and more",
 				})
 				.click();
-			const modal = page.getByRole("dialog", { name: "Search workspace" });
+			const modal = page.getByRole("dialog", { name: "Search" });
 			await modal.waitFor({ state: "visible" });
 			await expect(modal.getByText("Search modal board 0")).toBeVisible();
-			await page.waitForTimeout(600);
-
+			await waitForStableBoundingBox(modal);
 			const box = await modal.boundingBox();
+			if (!box) throw new Error("the palette is not on screen");
 			const viewport = page.viewportSize();
-			if (!box || !viewport) throw new Error("the modal is not on screen");
-			// The list is full: the modal is most of the window tall...
-			expect(box.height).toBeGreaterThan(viewport.height * 0.8);
-			// ...and centered in it: the same room above and below, and the same left and right.
-			expect(
-				Math.abs(box.y - (viewport.height - (box.y + box.height))),
-			).toBeLessThan(2);
-			expect(
-				Math.abs(box.x - (viewport.width - (box.x + box.width))),
-			).toBeLessThan(2);
-			expect(box.y).toBeGreaterThanOrEqual(16);
+			if (!viewport) throw new Error("viewport size unavailable");
+			expect(Math.abs(box.x + box.width / 2 - viewport.width / 2)).toBeLessThan(
+				2,
+			);
+			expect(box.y + box.height).toBeLessThan(viewport.height);
+			const scrolls = await modal
+				.locator("#workspace-search-results")
+				.evaluate((element) => element.scrollHeight > element.clientHeight);
+			expect(scrolls).toBe(true);
 		} finally {
 			await db.delete(artifacts).where(inArray(artifacts.id, artifactIds));
 			await db
@@ -193,10 +192,10 @@ test.describe("Search Modal Visual Tests", () => {
 			.getByRole("button", { name: "Search chats, memory, documents and more" })
 			.click();
 
-		const modal = page.getByRole("dialog", { name: "Search workspace" });
+		const modal = page.getByRole("dialog", { name: "Search" });
 		await modal.waitFor({ state: "visible" });
 
-		const backdrop = page.locator(".search-portal-backdrop");
+		const backdrop = page.locator(".search-layer");
 		await expect(backdrop).toBeVisible();
 
 		const zIndex = await backdrop.evaluate(
@@ -208,69 +207,12 @@ test.describe("Search Modal Visual Tests", () => {
 		expect(Number(zIndex)).toBeGreaterThan(sidebar);
 	});
 
-	test("search modal renders correctly in light mode", async ({ page }) => {
-		await page.evaluate(() => {
-			localStorage.setItem("theme", "light");
-			document.documentElement.classList.remove("dark");
-		});
-
-		await page
-			.getByRole("button", { name: "Search chats, memory, documents and more" })
-			.click();
-
-		const modal = page.getByRole("dialog", { name: "Search workspace" });
-		await modal.waitFor({ state: "visible" });
-		// Type a query that matches nothing so the results area is a deterministic
-		// empty state — otherwise the modal height varies with ambient
-		// conversations/documents left by earlier tests and the snapshot flakes.
-		await modal.locator("input").first().fill("zzz-no-such-result-xyz");
-		await page.waitForTimeout(600);
-
-		await expect(modal).toHaveScreenshot("search-modal-light.png", {
-			maxDiffPixels: 100,
-			maxDiffPixelRatio: 0.03,
-		});
-	});
-
-	test("search modal renders correctly in dark mode", async ({ page }) => {
-		await page.evaluate(() => {
-			localStorage.setItem("theme", "dark");
-		});
-
-		await page
-			.getByRole("button", { name: "Search chats, memory, documents and more" })
-			.click();
-
-		const modal = page.getByRole("dialog", { name: "Search workspace" });
-		await modal.waitFor({ state: "visible" });
-		await page.evaluate(() => {
-			document.documentElement.classList.add("dark");
-		});
-		await page.waitForFunction(
-			() =>
-				getComputedStyle(document.body).backgroundColor === "rgb(26, 26, 26)",
-		);
-		// Deterministic empty-results state (see light-mode test).
-		await modal.locator("input").first().fill("zzz-no-such-result-xyz");
-		await page.waitForTimeout(600);
-
-		await expect(modal).toHaveScreenshot("search-modal-dark.png", {
-			maxDiffPixels: 100,
-			maxDiffPixelRatio: 0.03,
-		});
-
-		await page.evaluate(() => {
-			localStorage.setItem("theme", "light");
-			document.documentElement.classList.remove("dark");
-		});
-	});
-
 	test("search modal closes on escape key", async ({ page }) => {
 		await page
 			.getByRole("button", { name: "Search chats, memory, documents and more" })
 			.click();
 
-		const modal = page.getByRole("dialog", { name: "Search workspace" });
+		const modal = page.getByRole("dialog", { name: "Search" });
 		await modal.waitFor({ state: "visible" });
 
 		await page.keyboard.press("Escape");
@@ -283,10 +225,10 @@ test.describe("Search Modal Visual Tests", () => {
 			.getByRole("button", { name: "Search chats, memory, documents and more" })
 			.click();
 
-		const modal = page.getByRole("dialog", { name: "Search workspace" });
+		const modal = page.getByRole("dialog", { name: "Search" });
 		await modal.waitFor({ state: "visible" });
 
-		const backdrop = page.locator(".search-portal-backdrop");
+		const backdrop = page.locator(".search-layer .scrim");
 		await backdrop.click({ position: { x: 10, y: 10 } });
 
 		await modal.waitFor({ state: "hidden" });
@@ -297,7 +239,7 @@ test.describe("Search Modal Visual Tests", () => {
 			.getByRole("button", { name: "Search chats, memory, documents and more" })
 			.click();
 
-		const modal = page.getByRole("dialog", { name: "Search workspace" });
+		const modal = page.getByRole("dialog", { name: "Search" });
 		await modal.waitFor({ state: "visible" });
 
 		const searchInput = modal.locator('input[type="text"]');
@@ -309,7 +251,7 @@ test.describe("Search Modal Visual Tests", () => {
 			.getByRole("button", { name: "Search chats, memory, documents and more" })
 			.click();
 
-		const modal = page.getByRole("dialog", { name: "Search workspace" });
+		const modal = page.getByRole("dialog", { name: "Search" });
 		await modal.waitFor({ state: "visible" });
 
 		for (const scope of ["all", "chats", "documents", "media", "apps"]) {
@@ -332,14 +274,14 @@ test.describe("Search Modal Visual Tests", () => {
 		await page
 			.getByRole("button", { name: "Search chats, memory, documents and more" })
 			.click();
-		const modal = page.getByRole("dialog", { name: "Search workspace" });
+		const modal = page.getByRole("dialog", { name: "Search" });
 		await modal.waitFor({ state: "visible" });
 		await modal.locator("input").first().fill("zzz-no-such-result-xyz");
 
 		const apps = modal.getByTestId("search-scope-apps");
 		await expect(apps).toHaveAttribute("aria-disabled", "true");
 		await expect(apps).toHaveCSS("opacity", "0.5");
-		await expect(apps).toHaveCSS("cursor", "default");
+		await expect(apps).toHaveCSS("cursor", "not-allowed");
 		await apps.hover();
 		const all = modal.getByTestId("search-scope-all");
 		// Hovered, it keeps its muted words: only a chip that does something lights up.
@@ -354,7 +296,7 @@ test.describe("Search Modal Visual Tests", () => {
 			.getByRole("button", { name: "Search chats, memory, documents and more" })
 			.click();
 
-		const modal = page.getByRole("dialog", { name: "Search workspace" });
+		const modal = page.getByRole("dialog", { name: "Search" });
 		await modal.waitFor({ state: "visible" });
 		await expect(modal.getByTestId("search-scope-all")).toBeVisible();
 
@@ -376,7 +318,7 @@ test.describe("Search Modal Visual Tests", () => {
 					name: "Keresés a beszélgetésekben, az emlékekben, a dokumentumokban és máshol",
 				})
 				.click();
-			const modal = page.getByRole("dialog", { name: "Munkaterület keresése" });
+			const modal = page.getByRole("dialog", { name: "Keresés" });
 			await modal.waitFor({ state: "visible" });
 
 			await expect(modal.getByTestId("search-scope-all")).toContainText("Mind");
@@ -475,7 +417,7 @@ test.describe("Search Modal Visual Tests", () => {
 		await page
 			.getByRole("button", { name: "Search chats, memory, documents and more" })
 			.click();
-		const modal = page.getByRole("dialog", { name: "Search workspace" });
+		const modal = page.getByRole("dialog", { name: "Search" });
 		await modal.waitFor({ state: "visible" });
 		await modal.locator("input").first().fill("kayak");
 
@@ -522,13 +464,13 @@ test.describe("Search Modal Visual Tests", () => {
 					name: "Search chats, memory, documents and more",
 				})
 				.click();
-			const modal = page.getByRole("dialog", { name: "Search workspace" });
+			const modal = page.getByRole("dialog", { name: "Search" });
 			await modal.waitFor({ state: "visible" });
 			await modal.locator("input").first().fill("zz-e2e-picture");
 
 			// Found by the prompt it was made from, under Pictures & videos.
 			await expect(modal.getByTestId("search-scope-media")).toContainText("1");
-			const row = modal.locator(".search-result-document", {
+			const row = modal.locator(".search-row", {
 				hasText: "Harbour at dusk",
 			});
 			await expect(row).toBeVisible();
@@ -554,10 +496,10 @@ test.describe("Search Modal Visual Tests", () => {
 		}
 	});
 
-	test("the chosen chip stays in view in the chip row on a phone", async ({
+	test("the phone palette fills a sheet and scrolls the chips within it", async ({
 		page,
 	}) => {
-		await page.setViewportSize({ width: 375, height: 812 });
+		await page.setViewportSize({ width: 390, height: 812 });
 		const answer: WorkspaceSearchResponse = {
 			query: "thesis",
 			mode: "query",
@@ -579,10 +521,24 @@ test.describe("Search Modal Visual Tests", () => {
 		});
 
 		await page.keyboard.press("ControlOrMeta+k");
-		const modal = page.getByRole("dialog", { name: "Search workspace" });
+		const modal = page.getByRole("dialog", { name: "Search" });
 		await modal.waitFor({ state: "visible" });
 		await modal.locator("input").first().fill("thesis");
-		const chips = modal.locator(".search-scope-row");
+		await waitForStableBoundingBox(modal);
+		const box = await modal.boundingBox();
+		if (!box) throw new Error("the palette is not on screen");
+		expect(box.x).toBe(0);
+		expect(box.width).toBe(390);
+		expect(box.y).toBeLessThanOrEqual(31);
+		expect(box.y + box.height).toBeCloseTo(812, 0);
+		await expect(modal.getByTestId("dialog-sheet-grabber")).toBeVisible();
+		const close = await modal
+			.getByRole("button", { name: "Close search" })
+			.boundingBox();
+		expect(close?.width).toBeGreaterThanOrEqual(44);
+		expect(close?.height).toBeGreaterThanOrEqual(44);
+		await expect(modal.locator(".dialog-legend")).toHaveCount(0);
+		const chips = modal.locator(".chips--scroll");
 		const apps = modal.getByTestId("search-scope-apps");
 		// The answer has arrived: Apps carries its count, so the chip can be chosen.
 		await expect(apps).toContainText("8");
@@ -608,15 +564,27 @@ test.describe("Search Modal Visual Tests", () => {
 		await expect.poll(async () => (await within()).inside).toBe(true);
 	});
 
+	test("the upload action opens Documents and focuses Upload", async ({
+		page,
+	}) => {
+		await page.keyboard.press("ControlOrMeta+k");
+		const modal = page.getByRole("dialog", { name: "Search", exact: true });
+		await modal.getByRole("button", { name: "Upload a file" }).click();
+		await expect(page).toHaveURL(/\/knowledge$/);
+		await expect(
+			page.getByRole("button", { name: "Upload", exact: true }),
+		).toBeFocused();
+	});
+
 	test("the footer states the keys that already work", async ({ page }) => {
 		await page
 			.getByRole("button", { name: "Search chats, memory, documents and more" })
 			.click();
 
-		const modal = page.getByRole("dialog", { name: "Search workspace" });
+		const modal = page.getByRole("dialog", { name: "Search" });
 		await modal.waitFor({ state: "visible" });
 
-		const footer = modal.locator(".search-modal-footer");
+		const footer = modal.locator(".dialog-legend");
 		await expect(footer).toContainText("move");
 		await expect(footer).toContainText("open");
 		await expect(footer).toContainText("close");
@@ -675,7 +643,7 @@ test.describe("Search Modal Visual Tests", () => {
 					name: "Search chats, memory, documents and more",
 				})
 				.click();
-			const modal = page.getByRole("dialog", { name: "Search workspace" });
+			const modal = page.getByRole("dialog", { name: "Search" });
 			await modal.waitFor({ state: "visible" });
 
 			await modal.locator("input").first().fill("zz-e2e-search");

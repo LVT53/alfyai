@@ -32,7 +32,8 @@ const mockViewportStore = { touch: false, tier: "desktop" };
 const { initViewportTrackingMock } = vi.hoisted(() => ({
 	initViewportTrackingMock: vi.fn(),
 }));
-vi.mock("$lib/utils/viewport.svelte", () => ({
+vi.mock("$lib/utils/viewport.svelte", async (importOriginal) => ({
+	...(await importOriginal<typeof import("$lib/utils/viewport.svelte")>()),
 	get viewportStore() {
 		return mockViewportStore;
 	},
@@ -91,9 +92,7 @@ describe("Sidebar — Cmd/Ctrl+K Workspace Search shortcut (Task 6 / A3)", () =>
 
 		await fireEvent.keyDown(window, { key: "k", ctrlKey: true });
 
-		expect(
-			screen.getByRole("dialog", { name: "Search workspace" }),
-		).toBeInTheDocument();
+		expect(screen.getByRole("dialog", { name: "Search" })).toBeInTheDocument();
 	});
 
 	it("opens Workspace Search on Cmd+K (metaKey, mac)", async () => {
@@ -101,9 +100,7 @@ describe("Sidebar — Cmd/Ctrl+K Workspace Search shortcut (Task 6 / A3)", () =>
 
 		await fireEvent.keyDown(window, { key: "k", metaKey: true });
 
-		expect(
-			screen.getByRole("dialog", { name: "Search workspace" }),
-		).toBeInTheDocument();
+		expect(screen.getByRole("dialog", { name: "Search" })).toBeInTheDocument();
 	});
 
 	it("opens Workspace Search on Ctrl+K even when a text input is focused", async () => {
@@ -118,9 +115,7 @@ describe("Sidebar — Cmd/Ctrl+K Workspace Search shortcut (Task 6 / A3)", () =>
 
 		await fireEvent.keyDown(input, { key: "k", ctrlKey: true });
 
-		expect(
-			screen.getByRole("dialog", { name: "Search workspace" }),
-		).toBeInTheDocument();
+		expect(screen.getByRole("dialog", { name: "Search" })).toBeInTheDocument();
 		document.body.removeChild(input);
 	});
 
@@ -139,9 +134,7 @@ describe("Sidebar — Cmd/Ctrl+K Workspace Search shortcut (Task 6 / A3)", () =>
 
 		await fireEvent.keyDown(editable, { key: "k", ctrlKey: true });
 
-		expect(
-			screen.getByRole("dialog", { name: "Search workspace" }),
-		).toBeInTheDocument();
+		expect(screen.getByRole("dialog", { name: "Search" })).toBeInTheDocument();
 		document.body.removeChild(editable);
 	});
 

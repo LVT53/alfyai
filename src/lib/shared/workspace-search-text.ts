@@ -200,15 +200,14 @@ function isLowSurrogate(code: number): boolean {
 }
 
 /**
- * Up to `maxChars` characters of the original text around its earliest match,
- * whitespace folded, with "…" where the text is cut; null when nothing matches.
+ * Up to `maxChars` characters of plain text around its earliest match, with "…" where the text is cut; null when nothing matches.
  */
 export function searchSnippet(
 	text: string,
 	terms: readonly string[],
 	maxChars = SNIPPET_DEFAULT_CHARS,
 ): string | null {
-	const flat = text.replace(/\s+/g, " ").trim();
+	const flat = plainSearchSnippet(text);
 	const [first] = matchRanges(flat, terms);
 	if (!first) return null;
 	if (flat.length <= maxChars) return flat;
@@ -223,4 +222,16 @@ export function searchSnippet(
 	if (to < flat.length && isHighSurrogate(flat.charCodeAt(to - 1))) to -= 1;
 	const cut = flat.slice(from, to).trim();
 	return `${from > 0 ? "…" : ""}${cut}${to < flat.length ? "…" : ""}`;
+}
+
+/** Render prose from a short source excerpt without its Markdown punctuation. */
+export function plainSearchSnippet(value: string | null | undefined): string {
+	return (value ?? "")
+		.replace(/^\s{0,3}(?:#{1,6}\s+|>\s*|(?:[-*+]|\d+[.)])\s+)/gmu, "")
+		.replace(/!?\[([^\]]*)\]\([^\n)]*\)/gu, "$1")
+		.replace(/(\*\*\*|___|\*\*|__|~~)(.+?)\1/gu, "$2")
+		.replace(/(?<![\p{L}\p{N}])([*_])([^*_\n]+)\1(?![\p{L}\p{N}])/gu, "$2")
+		.replace(/`+/gu, "")
+		.replace(/\s+/gu, " ")
+		.trim();
 }

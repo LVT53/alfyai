@@ -135,6 +135,14 @@ describe("workspace search text", () => {
 		expect(searchSnippet("Árvíz", searchTerms("arviz"))).toBe("Árvíz");
 	});
 
+	it("removes Markdown before flattening and cutting a snippet", () => {
+		const source =
+			"# Board report\n\nRevenue **$4.2M**\n\n## Segments\n- [Enterprise](https://example.test/ent)";
+		expect(searchSnippet(source, ["revenue"])).toBe(
+			"Board report Revenue $4.2M Segments Enterprise",
+		);
+	});
+
 	it("cuts to the width it is given, without the cut marks in the count", () => {
 		const text = `${"x ".repeat(60)}needle ${"y ".repeat(60)}`;
 		const snippet = searchSnippet(text, ["needle"], 40);
