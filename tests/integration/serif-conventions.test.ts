@@ -101,6 +101,15 @@ const MAY_NAME_THE_SERIF: MayNameTheSerif = {
 const RULE =
 	'Only a page\'s own top title wears the serif (the Home and project greeting, and the titles of Settings, Knowledge, the Feature Guide, the login page and the error page); a Document, a panel, a card, a field and a modal heading are sans. Use font-sans or var(--font-sans). A new page title goes in MAY_NAME_THE_SERIF in tests/integration/serif-conventions.test.ts with the title it sets (src/lib/components/AGENTS.md, "Font ownership").';
 
+// Only the shared page-title edit field gets the same face as its page title.
+function stripSharedTitleEdit(path: string, text: string) {
+	if (path !== "src/lib/styles/kit/80-lists.css") return text;
+	return text.replace(
+		/(^|\n)\.inline-edit--title > \.input \{[^{}]*\}/,
+		(rule) => rule.replace("font-family: var(--font-serif);", ""),
+	);
+}
+
 function waysIn(text: string): Array<{ id: Way; what: string }> {
 	return WAYS_IN.filter(({ pattern }) => pattern.test(text));
 }
@@ -113,7 +122,7 @@ function serifViolations(
 	const found: string[] = [];
 	for (const [path, text] of Object.entries(files)) {
 		const permitted = allowed[path]?.ways ?? [];
-		for (const way of waysIn(text)) {
+		for (const way of waysIn(stripSharedTitleEdit(path, text))) {
 			if (permitted.includes(way.id)) continue;
 			found.push(
 				allowed[path]

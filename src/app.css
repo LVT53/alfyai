@@ -5,6 +5,8 @@
 @import "./lib/styles/kit/40-menus.css" layer(components);
 @import "./lib/styles/kit/50-dialogs.css" layer(components);
 @import "./lib/styles/kit/60-feedback.css" layer(components);
+@import "./lib/styles/kit/70-states.css" layer(components);
+@import "./lib/styles/kit/80-lists.css" layer(components);
 @config "../tailwind.config.ts";
 @source "./**/*.{svelte,ts,js}";
 
@@ -287,6 +289,8 @@
 		--accent-fill: #ae5630;
 		--accent-fill-hover: color-mix(in srgb, var(--accent-fill) 86%, #000000);
 		--on-accent: #ffffff;
+		--kit-avatar-bg: #c4936b;
+		--kit-avatar-ink: #1a1a1a;
 
 		--accent-tint: color-mix(in srgb, var(--accent) 12%, transparent);
 		--accent-tint-strong: color-mix(in srgb, var(--accent) 22%, transparent);
