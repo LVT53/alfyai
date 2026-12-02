@@ -17,13 +17,17 @@ function setSkillHidden(id: string, hidden: boolean): void {
 </script>
 
 <script lang="ts">
-import { ChevronDown } from "@lucide/svelte";
+import { ChevronDown, ChevronRight, Copy, Ellipsis, Pencil, Plus, Sparkles, Trash2, WandSparkles } from "@lucide/svelte";
+import { onMount, untrack } from "svelte";
+import { get } from "svelte/store";
 import { confirmAction } from "$lib/client/confirm-dialog";
 import { runUndoable } from "$lib/client/undoable";
-import { showToast } from "$lib/stores/toast";
-import { onMount } from "svelte";
-import { get } from "svelte/store";
+import DialogShell from "$lib/components/ui/DialogShell.svelte";
+import Menu from "$lib/components/ui/Menu.svelte";
+import Toggle from "$lib/components/ui/Toggle.svelte";
 import { t } from "$lib/i18n";
+import { uiLanguage } from "$lib/stores/settings";
+import { showToast } from "$lib/stores/toast";
 import {
 	createUserSkill,
 	createUserSkillVariant,
@@ -43,7 +47,8 @@ import {
 	type UserSkillVariant,
 } from "$lib/client/api/skills";
 
-let { skillsEnabled = true }: { skillsEnabled?: boolean } = $props();
+
+let { skillsEnabled = true, skillId = null }: { skillsEnabled?: boolean; skillId?: string | null } = $props();
 
 // `durationPolicy` and `notesPolicy` stay on the draft (and on the create /
 // update payloads) so the persisted skill definition contract keeps its
@@ -52,7 +57,6 @@ let { skillsEnabled = true }: { skillsEnabled?: boolean } = $props();
 // (drizzle/1777140000088_drop_skill_sessions_and_notes.sql), so the form no
 // longer lets the user pick either policy — both stay at their defaults.
 type Draft = {
-	skillKind: "user_skill" | "skill_variant";
 	baseSkillId: string;
 	displayName: string;
 	description: string;
@@ -66,7 +70,6 @@ type Draft = {
 };
 
 const emptyDraft = (): Draft => ({
-	skillKind: "user_skill",
 	baseSkillId: "",
 	displayName: "",
 	description: "",
@@ -79,176 +82,47 @@ const emptyDraft = (): Draft => ({
 	sourceScope: "current_conversation",
 });
 
-let skills = $state<UserSkill[]>([]);
-let variants = $state<UserSkillVariant[]>([]);
-let packs = $state<SystemSkillSummary[]>([]);
+
+let skills = $state<(UserSkill | UserSkillVariant)[]>([]);
+let helpers = $state<SystemSkillSummary[]>([]);
 let draft = $state<Draft>(emptyDraft());
+let editor = $state<"new" | "edit" | "helper" | null>(null);
 let editingId = $state<string | null>(null);
+let editorTitle = $derived(editor === "edit" ? $t("skills.editTitle") : editor === "helper" ? $t("skills.makeMine") : $t("skills.newSkill"));
 let loading = $state(false);
+let loadFailed = $state(false);
 let saving = $state(false);
-let visibleSkills = $derived(skills.filter((skill) => !$hiddenSkillIds.has(skill.id)));
-let visibleVariants = $derived(variants.filter((variant) => !$hiddenSkillIds.has(variant.id)));
-let message = $state("");
-let error = $state("");
+let moreOptions = $state(false);
+let saveFailed = $state(false);
 let validationError = $state("");
-let editingKind = $state<"user_skill" | "skill_variant">("user_skill");
+let pendingRows = $state<string[]>([]);
+let menuOpen = $state(false);
+let menu = $state<{ item: UserSkill | UserSkillVariant; trigger: HTMLButtonElement }>();
+let newButton = $state<HTMLButtonElement>();
+let lastOpenedId = $state<string | null>(null);
+const formId = $props.id();
 
-const selectedPack = $derived(
-	packs.find((pack) => pack.id === draft.baseSkillId) ?? null,
+const personalSkills = $derived(
+	skills.filter((skill) => !$hiddenSkillIds.has(skill.id)),
 );
+const count = $derived(new Intl.NumberFormat($uiLanguage));
 
-function resetForm() {
-	draft = emptyDraft();
-	editingId = null;
-	editingKind = "user_skill";
+function helperLabel(helper: SystemSkillSummary) {
+	return helper.localizedDefaults?.[$uiLanguage] ?? helper;
+}
+
+function openEditor(mode: NonNullable<typeof editor>, nextDraft: Draft, id: string | null = null) {
+	draft = nextDraft;
+	editingId = id;
+	saveFailed = false;
 	validationError = "";
+	moreOptions = nextDraft.questionPolicy !== "none" || nextDraft.sourceScope !== "current_conversation";
+	editor = mode;
 }
 
-function startNewVariant() {
-	draft = { ...emptyDraft(), skillKind: "skill_variant" };
-	editingId = null;
-	editingKind = "skill_variant";
-	validationError = "";
-	message = "";
-	error = "";
-}
-
-function startNewUserSkill() {
-	resetForm();
-}
-
-function selectDraftKind(skillKind: "user_skill" | "skill_variant") {
-	if (draft.skillKind === skillKind) return;
-	draft = {
-		...draft,
-		skillKind,
-		baseSkillId: skillKind === "skill_variant" ? draft.baseSkillId : "",
-	};
-	editingId = null;
-	editingKind = skillKind;
-	validationError = "";
-	message = "";
-	error = "";
-}
-
-function examplesFromText(text: string): string[] {
-	return text
-		.split("\n")
-		.map((item) => item.trim())
-		.filter(Boolean);
-}
-
-function duplicateName(): boolean {
-	const normalized = draft.displayName.trim().toLocaleLowerCase();
-	if (!normalized) return false;
-	return [...skills, ...variants].some(
-		(skill) =>
-			skill.id !== editingId &&
-			skill.displayName.trim().toLocaleLowerCase() === normalized,
-	);
-}
-
-function validateDraft(): boolean {
-	validationError = "";
-	if (!draft.displayName.trim()) {
-		validationError = $t("skills.validation.displayNameRequired");
-		return false;
-	}
-	if (draft.skillKind === "skill_variant" && !draft.baseSkillId) {
-		validationError = $t("skills.variant.validation.packRequired");
-		return false;
-	}
-	if (draft.skillKind === "user_skill" && !draft.instructions.trim()) {
-		validationError = $t("skills.validation.instructionsRequired");
-		return false;
-	}
-	return true;
-}
-
-let loadVersion = 0;
-
-async function loadSkills() {
-	if (!skillsEnabled) return;
-	const version = ++loadVersion;
-	loading = true;
-	error = "";
-	try {
-		const [loadedSkills, loadedVariants, loadedPacks] = await Promise.all([
-			fetchUserSkills(),
-			fetchUserSkillVariants(),
-			fetchSystemSkillSummaries(),
-		]);
-		if (loadVersion !== version) return;
-		skills = loadedSkills;
-		variants = loadedVariants;
-		packs = loadedPacks;
-	} catch (loadError) {
-		if (loadVersion !== version) return;
-		error =
-			loadError instanceof Error ? loadError.message : $t("skills.errors.load");
-	} finally {
-		if (loadVersion === version) loading = false;
-	}
-}
-
-async function saveSkill() {
-	message = "";
-	error = "";
-	if (!validateDraft()) return;
-
-	saving = true;
-	const input = {
-		displayName: draft.displayName,
-		description: draft.description,
-		instructions: draft.instructions,
-		activationExamples: examplesFromText(draft.activationExamplesText),
-		enabled: draft.enabled,
-		durationPolicy: draft.durationPolicy,
-		questionPolicy: draft.questionPolicy,
-		notesPolicy: draft.notesPolicy,
-		sourceScope: draft.sourceScope,
-	};
-
-	try {
-		if (draft.skillKind === "skill_variant") {
-			const variantInput = {
-				baseSkillId: draft.baseSkillId,
-				displayName: draft.displayName,
-				description: draft.description,
-				instructions: draft.instructions,
-				activationExamples: examplesFromText(draft.activationExamplesText),
-				enabled: draft.enabled,
-			};
-			const saved = editingId
-				? await updateUserSkillVariant(editingId, variantInput)
-				: await createUserSkillVariant(variantInput);
-			variants = editingId
-				? variants.map((variant) => (variant.id === saved.id ? saved : variant))
-				: [saved, ...variants];
-		} else {
-			const saved = editingId
-				? await updateUserSkill(editingId, input)
-				: await createUserSkill(input);
-			skills = editingId
-				? skills.map((skill) => (skill.id === saved.id ? saved : skill))
-				: [saved, ...skills];
-		}
-		message = $t(editingId ? "skills.updated" : "skills.created");
-		resetForm();
-	} catch (saveError) {
-		error =
-			saveError instanceof Error ? saveError.message : $t("skills.errors.save");
-	} finally {
-		saving = false;
-	}
-}
-
-function editSkill(skill: UserSkill) {
-	editingId = skill.id;
-	editingKind = "user_skill";
-	draft = {
-		skillKind: "user_skill",
-		baseSkillId: "",
+function editSkill(skill: UserSkill | UserSkillVariant) {
+	openEditor("edit", {
+		baseSkillId: skill.baseSkillId ?? "",
 		displayName: skill.displayName,
 		description: skill.description,
 		instructions: skill.instructions,
@@ -258,69 +132,164 @@ function editSkill(skill: UserSkill) {
 		questionPolicy: skill.questionPolicy,
 		notesPolicy: skill.notesPolicy,
 		sourceScope: skill.sourceScope,
-	};
-	validationError = "";
-	message = "";
-	error = "";
+	}, skill.id);
 }
 
-function editVariant(variant: UserSkillVariant) {
-	editingId = variant.id;
-	editingKind = "skill_variant";
-	draft = {
+function makeVersion(helper: SystemSkillSummary) {
+	const label = helperLabel(helper);
+	openEditor("helper", {
 		...emptyDraft(),
-		skillKind: "skill_variant",
-		baseSkillId: variant.baseSkillId,
-		displayName: variant.displayName,
-		description: variant.description,
-		instructions: variant.instructions,
-		activationExamplesText: variant.activationExamples.join("\n"),
-		enabled: variant.enabled,
-	};
+		baseSkillId: helper.id,
+		displayName: $t("skills.myVersionName", { name: label.displayName }),
+		description: label.description,
+		activationExamplesText: helper.activationExamples.join("\n"),
+	});
+}
+
+function closeEditor() {
+	if (!saving) editor = null;
+}
+
+let loadVersion = 0;
+
+async function loadSkills() {
+	if (!skillsEnabled) return;
+	const version = ++loadVersion;
+	loading = true;
+	loadFailed = false;
+	try {
+		const [loadedSkills, loadedVariants, loadedHelpers] = await Promise.all([
+			fetchUserSkills(),
+			fetchUserSkillVariants(),
+			fetchSystemSkillSummaries(),
+		]);
+		if (loadVersion !== version) return;
+		skills = [...loadedSkills, ...loadedVariants];
+		helpers = loadedHelpers.filter((helper) => helper.enabled && helper.published);
+	} catch {
+		if (loadVersion === version) loadFailed = true;
+	} finally {
+		if (loadVersion === version) loading = false;
+	}
+}
+
+function storeSkill(skill: UserSkill | UserSkillVariant, replace: boolean) {
+	skills = replace
+		? skills.map((item) => item.id === skill.id ? skill : item)
+		: [skill, ...skills];
+}
+
+async function saveSkill() {
+	if (saving) return;
+	saveFailed = false;
 	validationError = "";
-	message = "";
-	error = "";
-}
+	const name = draft.displayName.trim();
+	if (!name) {
+		validationError = $t("skills.validation.displayNameRequired");
+		return;
+	}
+	if (skills.some((skill) => skill.id !== editingId && skill.displayName.trim().toLocaleLowerCase() === name.toLocaleLowerCase())) {
+		validationError = $t("skills.duplicateWarning");
+		return;
+	}
+	if (!draft.baseSkillId && !draft.instructions.trim()) {
+		validationError = $t("skills.validation.instructionsRequired");
+		return;
+	}
 
-async function toggleSkill(skill: UserSkill) {
-	error = "";
-	const updated = await updateUserSkill(skill.id, {
-		enabled: !skill.enabled,
-	}).catch((toggleError) => {
-		error =
-			toggleError instanceof Error
-				? toggleError.message
-				: $t("skills.errors.save");
-		return null;
-	});
-	if (updated) {
-		skills = skills.map((item) => (item.id === updated.id ? updated : item));
+	const id = editingId;
+	const input = {
+		displayName: name,
+		description: draft.description,
+		instructions: draft.instructions,
+		activationExamples: draft.activationExamplesText.split("\n").map((item) => item.trim()).filter(Boolean),
+		enabled: draft.enabled,
+	};
+	saving = true;
+	try {
+		let saved: UserSkill | UserSkillVariant;
+		if (draft.baseSkillId) {
+			saved = id
+				? await updateUserSkillVariant(id, input)
+				: await createUserSkillVariant({ ...input, baseSkillId: draft.baseSkillId });
+		} else {
+			const policies = {
+				durationPolicy: draft.durationPolicy,
+				questionPolicy: draft.questionPolicy,
+				notesPolicy: draft.notesPolicy,
+				sourceScope: draft.sourceScope,
+			};
+			saved = id
+				? await updateUserSkill(id, { ...input, ...policies })
+				: await createUserSkill({ ...input, ...policies });
+		}
+		storeSkill(saved, Boolean(id));
+		editor = null;
+		showToast({ type: "success", message: $t(id ? "skills.updated" : "skills.created") });
+	} catch {
+		saveFailed = true;
+	} finally {
+		saving = false;
 	}
 }
 
-async function toggleVariant(variant: UserSkillVariant) {
-	error = "";
-	const updated = await updateUserSkillVariant(variant.id, {
-		enabled: !variant.enabled,
-	}).catch((toggleError) => {
-		error =
-			toggleError instanceof Error
-				? toggleError.message
-				: $t("skills.errors.save");
-		return null;
-	});
-	if (updated) {
-		variants = variants.map((item) =>
-			item.id === updated.id ? updated : item,
-		);
+async function toggleSkill(item: UserSkill | UserSkillVariant, enabled: boolean) {
+	if (pendingRows.includes(item.id) || !personalSkills.some((skill) => skill.id === item.id)) return;
+	pendingRows = [...pendingRows, item.id];
+	try {
+		const update = item.skillKind === "skill_variant" ? updateUserSkillVariant : updateUserSkill;
+		storeSkill(await update(item.id, { enabled }), true);
+	} catch {
+		showToast({
+			type: "error",
+			message: $t("skills.errors.toggle"),
+			actionLabel: $t("common.tryAgain"),
+			onAction: () => void toggleSkill(item, enabled),
+		});
+	} finally {
+		pendingRows = pendingRows.filter((id) => id !== item.id);
 	}
 }
 
-async function removeSkill(item: UserSkill | UserSkillVariant, variant = false) {
+async function duplicateSkill(item: UserSkill | UserSkillVariant) {
+	if (pendingRows.includes(item.id) || !personalSkills.some((skill) => skill.id === item.id)) return;
+	const existingNames = new Set(skills.map((skill) => skill.displayName.trim().toLocaleLowerCase()));
+	const copyName = $t("skills.copyName", { name: item.displayName.slice(0, 100) });
+	let displayName = copyName;
+	for (let sequence = 2; existingNames.has(displayName.toLocaleLowerCase()); sequence++) {
+		displayName = `${copyName} ${count.format(sequence)}`;
+	}
+	const { description, instructions, activationExamples, enabled } = item;
+	const copy = { displayName, description, instructions, activationExamples, enabled };
+	pendingRows = [...pendingRows, item.id];
+	try {
+		const saved = item.baseSkillId
+			? await createUserSkillVariant({ ...copy, baseSkillId: item.baseSkillId })
+			: await createUserSkill({
+					...copy,
+					durationPolicy: item.durationPolicy,
+					questionPolicy: item.questionPolicy,
+					notesPolicy: item.notesPolicy,
+					sourceScope: item.sourceScope,
+				});
+		storeSkill(saved, false);
+		showToast({ type: "success", message: $t("skills.duplicated") });
+	} catch {
+		showToast({
+			type: "error",
+			message: $t("skills.errors.duplicate"),
+			actionLabel: $t("common.tryAgain"),
+			onAction: () => void duplicateSkill(item),
+		});
+	} finally {
+		pendingRows = pendingRows.filter((id) => id !== item.id);
+	}
+}
+
+async function removeSkill(item: UserSkill | UserSkillVariant) {
+	if (get(hiddenSkillIds).has(item.id) || !personalSkills.some((skill) => skill.id === item.id)) return;
 	const confirmed = await confirmAction({
-		title: $t(variant ? "skills.variant.deleteConfirm" : "skills.deleteConfirm", {
-			name: item.displayName,
-		}),
+		title: $t("skills.deleteConfirm", { name: item.displayName }),
 		message: $t("skills.deleteUndoHint"),
 		confirmText: $t("common.delete"),
 		danger: true,
@@ -328,15 +297,11 @@ async function removeSkill(item: UserSkill | UserSkillVariant, variant = false) 
 	if (!confirmed) return;
 
 	setSkillHidden(item.id, true);
-	if (editingId === item.id) resetForm();
-	message = "";
-	error = "";
-	const remove = variant ? deleteUserSkillVariant : deleteUserSkill;
+	newButton?.focus({ preventScroll: true });
+	const remove = item.skillKind === "skill_variant" ? deleteUserSkillVariant : deleteUserSkill;
 	runUndoable({
-		message: $t(variant ? "skills.variant.deleted" : "skills.deleted"),
+		message: $t("skills.deleted"),
 		commit: async () => {
-			// The deadline can land just before pagehide. Keep both paths alive
-			// without starting a second DELETE in the unload handler.
 			await remove(item.id, undefined, true);
 			removedSkill.set(item.id);
 			setSkillHidden(item.id, false);
@@ -348,10 +313,20 @@ async function removeSkill(item: UserSkill | UserSkillVariant, variant = false) 
 				type: "error",
 				message: $t("skills.errors.delete"),
 				actionLabel: $t("common.tryAgain"),
-				onAction: () => void removeSkill(item, variant),
+				onAction: () => void removeSkill(item),
 			});
 		},
 	});
+}
+
+function chooseAction(action: "edit" | "copy" | "delete") {
+	if (!menu) return;
+	const { item, trigger } = menu;
+	trigger.focus({ preventScroll: true });
+	menuOpen = false;
+	if (action === "delete") void removeSkill(item);
+	else if (action === "copy") void duplicateSkill(item);
+	else editSkill(item);
 }
 
 onMount(() => {
@@ -360,103 +335,154 @@ onMount(() => {
 		if (!id || id === observedRemoval) return;
 		observedRemoval = id;
 		skills = skills.filter((skill) => skill.id !== id);
-		variants = variants.filter((variant) => variant.id !== id);
-		// If a load read the old list, discard that response and read anew.
 		if (loading) void loadSkills();
 	});
-	void loadSkills().then(() => {
-		// &skill=<id>: a chat draft's Open in Skills opens the skill it was
-		// saved as, if it is one of this person's.
-		const skillId = new URLSearchParams(window.location.search).get("skill");
-		const named = skillId ? skills.find((skill) => skill.id === skillId) : null;
-		if (named && !get(hiddenSkillIds).has(named.id)) editSkill(named);
-	});
+	void loadSkills();
 	return unsubscribe;
+});
+
+$effect(() => {
+	if (!skillId) {
+		lastOpenedId = null;
+		return;
+	}
+	if (skillId === lastOpenedId) return;
+	const item = personalSkills.find((skill) => skill.id === skillId);
+	if (item) {
+		lastOpenedId = skillId;
+		untrack(() => editSkill(item));
+	}
 });
 </script>
 
-<section data-kit class="card mb-4">
-	<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-		<h2 class="card-title mb-0">{$t("skills.title")}</h2>
+<div data-testid="skills-manager">
+	<header class="skills-heading">
+		<div>
+			<h1 class="page-title mb-2">{$t("settings_skillsManagerTitle")}</h1>
+			{#if skillsEnabled}<p class="text-sm text-text-secondary hyphens-auto">{$t("skills.pageHelp")}</p>{/if}
+		</div>
 		{#if skillsEnabled}
-			<div class="flex flex-wrap gap-2">
-				<button class="btn-secondary" type="button" onclick={startNewUserSkill}>
-					{$t("skills.newSkill")}
-				</button>
-				<button class="btn-secondary" type="button" onclick={startNewVariant}>
-					{$t("skills.variant.new")}
-				</button>
-			</div>
+			<button bind:this={newButton} class="btn-primary" type="button" disabled={loading || loadFailed} onclick={() => openEditor("new", emptyDraft())}>
+				<Plus size={16} strokeWidth={2} aria-hidden="true" />
+				{$t("skills.newSkill")}
+			</button>
 		{/if}
-	</div>
+	</header>
 
 	{#if !skillsEnabled}
 		<p class="text-sm text-text-secondary">{$t("skills.disabled")}</p>
+	{:else if loading}
+		<p class="text-sm text-text-secondary" role="status">{$t("skills.loading")}</p>
+	{:else if loadFailed}
+		<div class="flex flex-wrap items-center gap-3">
+			<p class="text-sm text-danger" role="alert">{$t("skills.errors.load")}</p>
+			<button class="btn-secondary" type="button" onclick={loadSkills}>{$t("common.tryAgain")}</button>
+		</div>
 	{:else}
-		<div class="skills-grid">
-			<form
-				class="flex flex-col gap-3"
-				onsubmit={(event) => {
-					event.preventDefault();
-					void saveSkill();
-				}}
-			>
-				<div class="skill-kind-tabs" role="group" aria-label={$t("skills.kindTabs")}>
-					<button
-						type="button"
-						class:active={draft.skillKind === "user_skill"}
-						aria-pressed={draft.skillKind === "user_skill"}
-						onclick={() => selectDraftKind("user_skill")}
-					>
-						{$t("skills.kind.userSkill")}
-					</button>
-					<button
-						type="button"
-						class:active={draft.skillKind === "skill_variant"}
-						aria-pressed={draft.skillKind === "skill_variant"}
-						onclick={() => selectDraftKind("skill_variant")}
-					>
-						{$t("skills.kind.variant")}
-					</button>
-				</div>
-
-				{#if draft.skillKind === "skill_variant"}
-					<div>
-						<label class="field-label" for="skill-base-pack">{$t("skills.variant.pack")}</label>
-						<div class="select">
-							<select
-								id="skill-base-pack"
-								bind:value={draft.baseSkillId}
-								disabled={editingKind === "skill_variant" && Boolean(editingId)}
-							>
-								<option value="">{$t("skills.variant.packPlaceholder")}</option>
-								{#each packs as pack (pack.id)}
-									<option value={pack.id}>{pack.displayName}</option>
-								{/each}
-							</select>
-							<ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
-						</div>
-						{#if loading}
-							<p class="mt-1 text-sm text-text-secondary">{$t("skills.variant.packsLoading")}</p>
-						{:else if packs.length === 0}
-							<p class="mt-1 text-sm text-text-secondary">{$t("skills.variant.noPacks")}</p>
-						{:else if draft.baseSkillId && !selectedPack}
-							<p class="mt-1 text-sm text-danger">{$t("skills.variant.packUnavailable")}</p>
-						{/if}
+		<section class="mb-6" aria-labelledby="{formId}-personal">
+			<div class="section-head mb-2">
+				<h2 id="{formId}-personal" class="section-title">{$t("skills.yourSkills")}</h2>
+				<span class="section-count">{count.format(personalSkills.length)}</span>
+			</div>
+			<div class="card card--flush" data-kit>
+				{#if personalSkills.length === 0}
+					<div class="empty empty--compact" data-kit>
+						<span class="empty-icon"><WandSparkles size={20} strokeWidth={1.75} aria-hidden="true" /></span>
+						<p class="empty-title">{$t("skills.empty")}</p>
+						<p class="empty-text">{$t("skills.emptyHelp")}</p>
 					</div>
-					{#if selectedPack}
-						<div class="skill-pack-info">
-							<p class="text-sm font-semibold text-text-primary">{selectedPack.displayName}</p>
-							<p class="text-sm text-text-secondary">{selectedPack.description}</p>
-							<p class="text-xs text-text-muted">{$t("skills.variant.inheritedPolicies")}</p>
-						</div>
-					{/if}
+				{:else}
+					<ul class="list" data-kit>
+						{#each personalSkills as item (item.id)}
+							<li class="list-row">
+								<button type="button" class="list-main" aria-label={$t("skills.editA11y", { name: item.displayName })} disabled={pendingRows.includes(item.id)} onclick={() => editSkill(item)}>
+									<span class="list-lead"><WandSparkles size={18} strokeWidth={1.75} aria-hidden="true" /></span>
+									<span class="list-text">
+										<span class="list-title">{item.displayName}</span>
+										{#if item.skillKind === "skill_variant"}
+											<span class="list-meta">{$t("skills.variant.basedOn", { name: item.baseSkillDisplayName ?? $t("skills.variant.unknownPack") })}</span>
+										{/if}
+										{#if "baseSkillAvailable" in item && item.baseSkillAvailable === false}
+											<span class="list-meta text-danger whitespace-normal">{$t("skills.variant.packUnavailable")}</span>
+										{:else if item.description}
+											<span class="list-meta">{item.description}</span>
+										{/if}
+									</span>
+								</button>
+								<div class="list-trail">
+									<Toggle checked={item.enabled} disabled={pendingRows.includes(item.id)} ariaLabel={item.displayName} onChange={(enabled) => void toggleSkill(item, enabled)} />
+									<button type="button" class="btn-icon-bare btn-sm" aria-label={$t("skills.options", { name: item.displayName })} aria-haspopup="menu" aria-expanded={menuOpen && menu?.item.id === item.id} disabled={pendingRows.includes(item.id)} onclick={(event) => {
+										menuOpen = !menuOpen || menu?.item.id !== item.id;
+										menu = { item, trigger: event.currentTarget };
+									}}>
+										<Ellipsis size={18} strokeWidth={2} aria-hidden="true" />
+									</button>
+								</div>
+							</li>
+						{/each}
+					</ul>
 				{/if}
+			</div>
+		</section>
+		<section aria-labelledby="{formId}-helpers">
+			<div class="section-head mb-2">
+				<h2 id="{formId}-helpers" class="section-title">{$t("skills.builtIn")}</h2>
+				<span class="section-count">{count.format(helpers.length)}</span>
+			</div>
+			<div class="card card--flush" data-kit>
+				{#if helpers.length === 0}
+					<div class="empty empty--compact" data-kit><p class="empty-title">{$t("skills.helpersEmpty")}</p></div>
+				{:else}
+					<ul class="list" data-kit>
+						{#each helpers as helper (helper.id)}
+							{@const label = helperLabel(helper)}
+							<li class="list-row helper-row">
+								<div class="list-main list-main--static">
+									<span class="list-lead"><Sparkles size={18} strokeWidth={1.75} aria-hidden="true" /></span>
+									<div class="list-text">
+										<span class="list-title">{label.displayName}</span>
+										<span class="list-meta">{label.description}</span>
+									</div>
+								</div>
+								<div class="list-trail">
+									<button type="button" class="btn-secondary btn-sm" aria-label={$t("skills.makeMineA11y", { name: label.displayName })} onclick={() => makeVersion(helper)}>
+										{$t("skills.makeMine")}
+									</button>
+								</div>
+							</li>
+						{/each}
+					</ul>
+				{/if}
+			</div>
+		</section>
+	{/if}
+</div>
 
+{#if menu}
+	<Menu open={menuOpen} trigger={menu.trigger} label={$t("skills.options", { name: menu.item.displayName })} align="end" onClose={() => (menuOpen = false)}>
+		<button class="menu-item" type="button" role="menuitem" onclick={() => chooseAction("edit")}>
+			<Pencil size={16} strokeWidth={2} aria-hidden="true" />{$t("skills.edit")}
+		</button>
+		<button class="menu-item" type="button" role="menuitem" disabled={"baseSkillAvailable" in menu.item && menu.item.baseSkillAvailable === false} onclick={() => chooseAction("copy")}>
+			<Copy size={16} strokeWidth={2} aria-hidden="true" />{$t("skills.duplicate")}
+		</button>
+		<button class="menu-item menu-item--danger" type="button" role="menuitem" onclick={() => chooseAction("delete")}>
+			<Trash2 size={16} strokeWidth={2} aria-hidden="true" />{$t("common.delete")}
+		</button>
+	</Menu>
+{/if}
+
+{#if editor}
+	<DialogShell title={editorTitle} onClose={closeEditor} phonePresentation="sheet" fixedHeader scrollPanel>
+		<form id={formId} class="flex flex-col gap-3" onsubmit={(event) => {
+			event.preventDefault();
+			void saveSkill();
+		}}>
+			<fieldset disabled={saving} class="flex min-w-0 flex-col gap-3">
 				<div>
 					<label class="field-label" for="skill-display-name">{$t("skills.displayName")}</label>
 					<input
-						id="skill-display-name"
+						id="skill-display-name" maxlength={120}
 						class="input"
 						type="text"
 						bind:value={draft.displayName}
@@ -467,7 +493,7 @@ onMount(() => {
 				<div>
 					<label class="field-label" for="skill-description">{$t("skills.description")}</label>
 					<textarea
-						id="skill-description"
+						id="skill-description" maxlength={600}
 						class="textarea"
 						bind:value={draft.description}
 						placeholder={$t("skills.descriptionPlaceholder")}
@@ -476,13 +502,13 @@ onMount(() => {
 
 				<div>
 					<label class="field-label" for="skill-instructions">
-						{draft.skillKind === "skill_variant" ? $t("skills.variant.overlay") : $t("skills.instructions")}
+						{draft.baseSkillId ? $t("skills.variant.overlay") : $t("skills.instructions")}
 					</label>
 					<textarea
-						id="skill-instructions"
+						id="skill-instructions" maxlength={8000}
 						class="textarea"
 						bind:value={draft.instructions}
-						placeholder={draft.skillKind === "skill_variant" ? $t("skills.variant.overlayPlaceholder") : $t("skills.instructionsPlaceholder")}
+						placeholder={draft.baseSkillId ? $t("skills.variant.overlayPlaceholder") : $t("skills.instructionsPlaceholder")}
 					></textarea>
 				</div>
 
@@ -498,258 +524,87 @@ onMount(() => {
 					></textarea>
 				</div>
 
-				<label class="flex items-center gap-2 text-sm text-text-secondary">
-					<input type="checkbox" bind:checked={draft.enabled} />
-					{$t("skills.enabled")}
-				</label>
-
-				{#if draft.skillKind === "user_skill"}
-				<div class="skills-policy-grid">
-					<label class="field-label" for="skill-question-policy">
-						{$t("skills.questionPolicy")}
-						<span class="select mt-1">
-							<select id="skill-question-policy" bind:value={draft.questionPolicy}>
-								<option value="none">{$t("skills.question.none")}</option>
-								<option value="ask_when_needed">{$t("skills.question.askWhenNeeded")}</option>
-							</select>
-							<ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
-						</span>
-					</label>
-					<label class="field-label" for="skill-source-scope">
-						{$t("skills.sourceScope")}
-						<span class="select mt-1">
-							<select id="skill-source-scope" bind:value={draft.sourceScope}>
-								<option value="current_conversation">{$t("skills.source.currentConversation")}</option>
-								<option value="selected_sources_only">{$t("skills.source.selectedSourcesOnly")}</option>
-							</select>
-							<ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
-						</span>
-					</label>
-				</div>
+				{#if !draft.baseSkillId}
+					<button class="link link--muted self-start" type="button" aria-expanded={moreOptions} aria-controls="{formId}-policies" onclick={() => (moreOptions = !moreOptions)}>
+						<ChevronRight size={16} strokeWidth={2} class={moreOptions ? "rotate-90" : ""} aria-hidden="true" />
+						{$t("skills.moreOptions")}
+					</button>
+					<div id="{formId}-policies" class="skills-policy-grid" class:hidden={!moreOptions}>
+						<label class="field-label" for="skill-question-policy">
+							{$t("skills.beforeActing")}
+							<span class="select mt-1">
+								<select id="skill-question-policy" bind:value={draft.questionPolicy}>
+									<option value="none">{$t("skills.question.none")}</option>
+									<option value="ask_when_needed">{$t("skills.question.askWhenNeeded")}</option>
+								</select>
+								<ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
+							</span>
+						</label>
+						<label class="field-label" for="skill-source-scope">
+							{$t("skills.canRead")}
+							<span class="select mt-1">
+								<select id="skill-source-scope" bind:value={draft.sourceScope}>
+									<option value="current_conversation">{$t("skills.source.currentConversation")}</option>
+									<option value="selected_sources_only">{$t("skills.source.selectedSourcesOnly")}</option>
+								</select>
+								<ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
+							</span>
+						</label>
+					</div>
 				{:else}
 					<p class="text-sm text-text-secondary">{$t("skills.variant.inheritedPolicyCopy")}</p>
 				{/if}
-
-				{#if duplicateName()}
-					<p class="skill-warning text-sm">{$t("skills.duplicateWarning")}</p>
-				{/if}
-				{#if validationError}
-					<p class="text-sm text-danger">{validationError}</p>
-				{/if}
-				{#if message}
-					<p class="text-sm text-success">{message}</p>
-				{/if}
-				{#if error}
-					<p class="text-sm text-danger">{error}</p>
-				{/if}
-
-				<button class="btn-primary self-start" type="submit" disabled={saving || (draft.skillKind === "skill_variant" && packs.length === 0)}>
-					{saving ? $t("skills.saving") : $t("skills.save")}
-				</button>
-			</form>
-
-			<div class="skills-list" aria-live="polite">
-				{#if loading}
-					<p class="text-sm text-text-secondary">{$t("skills.loading")}</p>
-				{:else if visibleSkills.length === 0 && visibleVariants.length === 0}
-					<p class="text-sm text-text-secondary">{$t("skills.empty")}</p>
-				{:else}
-					{#each visibleSkills as skill (skill.id)}
-						<article class="skill-row">
-							<div class="min-w-0">
-								<div class="flex flex-wrap items-center gap-2">
-									<h3 class="truncate text-sm font-semibold text-text-primary">{skill.displayName}</h3>
-									<span class="skill-status" class:skill-status-disabled={!skill.enabled}>
-										{skill.enabled ? $t("skills.status.enabled") : $t("skills.status.disabled")}
-									</span>
-								</div>
-								{#if skill.description}
-									<p class="mt-1 line-clamp-2 text-sm text-text-secondary">{skill.description}</p>
-								{/if}
-							</div>
-							<div class="flex flex-wrap gap-2">
-								<button
-									class="btn-secondary"
-									type="button"
-									aria-label={$t("skills.editA11y", { name: skill.displayName })}
-									onclick={() => editSkill(skill)}
-								>
-									{$t("skills.edit")}
-								</button>
-								<button
-									class="btn-secondary"
-									type="button"
-									aria-label={$t(skill.enabled ? "skills.disableA11y" : "skills.enableA11y", {
-										name: skill.displayName,
-									})}
-									onclick={() => void toggleSkill(skill)}
-								>
-									{skill.enabled ? $t("skills.disable") : $t("skills.enable")}
-								</button>
-								<button
-									class="btn-ghost"
-									style="color: var(--danger);"
-									type="button"
-									aria-label={$t("skills.deleteA11y", { name: skill.displayName })}
-									onclick={() => void removeSkill(skill)}
-								>
-									{$t("skills.delete")}
-								</button>
-							</div>
-						</article>
-					{/each}
-					{#each visibleVariants as variant (variant.id)}
-						<article class="skill-row">
-							<div class="min-w-0">
-								<div class="flex flex-wrap items-center gap-2">
-									<h3 class="truncate text-sm font-semibold text-text-primary">{variant.displayName}</h3>
-									<span class="skill-kind-badge">{$t("skills.kind.variant")}</span>
-									<span class="skill-status" class:skill-status-disabled={!variant.enabled}>
-										{variant.enabled ? $t("skills.status.enabled") : $t("skills.status.disabled")}
-									</span>
-								</div>
-								<p class="mt-1 text-sm text-text-secondary">
-									{$t("skills.variant.basedOn", { name: variant.baseSkillDisplayName ?? $t("skills.variant.unknownPack") })}
-								</p>
-								{#if variant.baseSkillAvailable === false}
-									<p class="mt-1 text-sm text-danger">{$t("skills.variant.packUnavailable")}</p>
-								{/if}
-								{#if variant.description}
-									<p class="mt-1 line-clamp-2 text-sm text-text-secondary">{variant.description}</p>
-								{/if}
-							</div>
-							<div class="flex flex-wrap gap-2">
-								<button
-									class="btn-secondary"
-									type="button"
-									aria-label={$t("skills.editA11y", { name: variant.displayName })}
-									onclick={() => editVariant(variant)}
-								>
-									{$t("skills.edit")}
-								</button>
-								<button
-									class="btn-secondary"
-									type="button"
-									aria-label={$t(variant.enabled ? "skills.disableA11y" : "skills.enableA11y", {
-										name: variant.displayName,
-									})}
-									onclick={() => void toggleVariant(variant)}
-								>
-									{variant.enabled ? $t("skills.disable") : $t("skills.enable")}
-								</button>
-								<button
-									class="btn-ghost"
-									style="color: var(--danger);"
-									type="button"
-									aria-label={$t("skills.deleteA11y", { name: variant.displayName })}
-									onclick={() => void removeSkill(variant, true)}
-								>
-									{$t("skills.delete")}
-								</button>
-							</div>
-						</article>
-					{/each}
-				{/if}
-			</div>
-		</div>
-	{/if}
-</section>
+			</fieldset>
+			{#if validationError}<p class="text-sm text-danger" role="alert">{validationError}</p>{/if}
+			{#if saveFailed}<p class="text-sm text-danger" role="alert">{$t("skills.errors.save")}</p>{/if}
+		</form>
+		{#snippet footer()}
+			<button type="button" class="btn-secondary" disabled={saving} onclick={closeEditor}>{$t("common.cancel")}</button>
+			<button type="submit" form={formId} class="btn-primary" disabled={saving}>
+				{$t(saving ? "skills.saving" : saveFailed ? "common.tryAgain" : "skills.save")}
+			</button>
+		{/snippet}
+	</DialogShell>
+{/if}
 
 <style>
-	.skills-grid {
-		display: grid;
-		grid-template-columns: minmax(0, 1.1fr) minmax(18rem, 0.9fr);
-		gap: 1rem;
-	}
-
-	.skills-policy-grid {
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 0.75rem;
-	}
-
-	.skill-kind-tabs {
-		display: inline-flex;
-		width: fit-content;
-		gap: 0.25rem;
-		padding: 0.25rem;
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-md);
-		background: var(--surface-page);
-	}
-
-	.skill-kind-tabs button {
-		border-radius: var(--radius-sm);
-		padding: 0.375rem 0.625rem;
-		font-size: 0.875rem;
-		color: var(--text-secondary);
-	}
-
-	.skill-kind-tabs button.active {
-		background: var(--surface-elevated);
-		color: var(--text-primary);
-	}
-
-	.skill-pack-info {
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-md);
-		background: var(--surface-page);
-		padding: 0.75rem;
-	}
-
-	.skills-list {
+	.skills-heading {
 		display: flex;
-		flex-direction: column;
-		gap: 0.75rem;
-		min-height: 4rem;
-	}
-
-	.skill-row {
-		display: flex;
-		align-items: flex-start;
+		flex-wrap: wrap;
+		align-items: end;
 		justify-content: space-between;
-		gap: 0.75rem;
-		padding: 0.75rem;
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-md);
-		background: var(--surface-page);
+		gap: var(--space-md);
+		margin-block-end: var(--space-xl);
 	}
 
-	.skill-status {
-		border: 1px solid var(--success);
-		border-radius: var(--radius-full);
-		color: var(--success);
-		font-size: 0.6875rem;
-		line-height: 1;
-		padding: 0.1875rem 0.4375rem;
+	.helper-row .list-trail {
+		padding-inline-end: var(--space-sm);
 	}
 
-	.skill-status-disabled {
-		border-color: color-mix(in srgb, var(--text-muted) 72%, transparent 28%);
-		color: var(--text-muted);
+	.helper-row .btn-secondary {
+		white-space: normal;
+		overflow-wrap: anywhere;
+		hyphens: auto;
 	}
 
-	.skill-kind-badge {
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-full);
-		color: var(--text-secondary);
-		font-size: 0.6875rem;
-		line-height: 1;
-		padding: 0.1875rem 0.4375rem;
+	.skills-policy-grid:not(.hidden) {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+		gap: var(--space-sm);
 	}
 
-	.skill-warning {
-		color: var(--accent);
-	}
-
-	@media (max-width: 820px) {
-		.skills-grid,
-		.skills-policy-grid {
-			grid-template-columns: 1fr;
+	@container (max-width: 420px) {
+		.helper-row {
+			flex-wrap: wrap;
 		}
 
-		.skill-row {
-			flex-direction: column;
+		.helper-row .list-main {
+			flex-basis: 100%;
+		}
+
+		.helper-row .list-trail {
+			margin-inline-start: 62px;
+			padding-block-end: var(--space-sm);
 		}
 	}
 </style>

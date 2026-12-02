@@ -870,9 +870,6 @@ const settingsDict = {
 		settings_sectionYourActivity: "Your activity",
 		settings_systemAnalyticsTab: "System analytics",
 		// ADR-0043 slice 18b: Skills summary card + full-screen manager.
-		settings_skillsManagerBack: "Back to settings",
-		settings_skillsManagerOpenA11y: "Open skills manager",
-		settings_skillsManagerStatus: "{active} enabled · {disabled} disabled",
 		settings_skillsManagerSummaryLabel: "Skills",
 		settings_skillsManagerTitle: "Skills",
 		settings_campaignsTab: "Campaigns",
@@ -2166,9 +2163,7 @@ const settingsDict = {
 		"profileTab.picturesAndVideosOff": "Off",
 		"profileTab.skillsHelp":
 			"Short instructions AlfyAI follows for a kind of task. Opens the full manager.",
-		"profileTab.manageSkills": "Manage skills",
-		"profileTab.skillsCountEnabled": "{count} enabled",
-		"profileTab.skillsCountDisabled": "{count} disabled",
+		"profileTab.skillsSummary": "Your skills · {count} on",
 
 		// Data & privacy.
 		"profileTab.dataPrivacyDesc":
@@ -3110,9 +3105,6 @@ const settingsDict = {
 		settings_sectionYourActivity: "A tevékenységed",
 		settings_systemAnalyticsTab: "Rendszerstatisztika",
 		// ADR-0043 slice 18b: Skills summary card + full-screen manager.
-		settings_skillsManagerBack: "Vissza a beállításokhoz",
-		settings_skillsManagerOpenA11y: "Készségkezelő megnyitása",
-		settings_skillsManagerStatus: "{active} engedélyezve · {disabled} letiltva",
 		settings_skillsManagerSummaryLabel: "Készségek",
 		settings_skillsManagerTitle: "Készségek",
 		settings_campaignsTab: "Kampányok",
@@ -4418,9 +4410,7 @@ const settingsDict = {
 		"profileTab.picturesAndVideosOff": "Ki",
 		"profileTab.skillsHelp":
 			"Rövid utasítások, amelyeket az AlfyAI egy-egy feladattípusnál követ. A teljes kezelőt nyitja meg.",
-		"profileTab.manageSkills": "Készségek kezelése",
-		"profileTab.skillsCountEnabled": "{count} engedélyezve",
-		"profileTab.skillsCountDisabled": "{count} letiltva",
+		"profileTab.skillsSummary": "Saját készségeid · {count} bekapcsolva",
 
 		// Adatok és adatvédelem.
 		"profileTab.dataPrivacyDesc":

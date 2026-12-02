@@ -146,7 +146,7 @@ describe("SkillDraftCard", () => {
 		expect(screen.getByText("Saved")).toBeInTheDocument();
 		expect(
 			screen.getByRole("link", { name: "Open in Skills" }),
-		).toHaveAttribute("href", "/settings?section=skills&skill=skill%207");
+		).toHaveAttribute("href", "/settings/skills?skill=skill%207");
 		expect(
 			screen.queryByRole("button", { name: "Save private skill" }),
 		).not.toBeInTheDocument();

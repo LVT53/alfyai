@@ -216,6 +216,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
 		added: BEFORE_THE_GUIDE,
 	},
 	{
+		// Show me points to the Assistant row that opens the Skills page.
 		id: "skills",
 		section: "knowsYou",
 		drawingSpot: "skills",

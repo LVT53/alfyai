@@ -306,21 +306,35 @@ test.describe("Composer Command V1", () => {
 		const {
 			skill: { id },
 		} = await created.json();
-		const skillsUrl = "/settings?tab=profile&section=skills";
-		const deleteButton = page.getByRole("button", { name: `Delete ${name}` });
+		const row = page.getByRole("button", { name: `Options for ${name}` });
+		async function openDelete() {
+			await row.click();
+			await page.getByRole("menuitem", { name: "Delete" }).click();
+		}
 		const dialog = page.getByRole("dialog", { name: `Delete ${name}?` });
 		const toast = page
 			.getByTestId("toast-entry")
 			.filter({ hasText: "Skill deleted." });
 
 		try {
-			await page.goto(skillsUrl);
-			await deleteButton.click();
+			await page.goto("/settings#assistant");
+			const skillsLink = page.getByTestId("skills-summary-card");
+			await skillsLink.click();
+			await expect(page).toHaveURL(/\/settings\/skills$/);
+			await page
+				.getByTestId("skills-fullview")
+				.getByRole("link", { name: "Settings" })
+				.click();
+			await expect(page).toHaveURL(/\/settings#assistant$/);
+			await expect(skillsLink).toBeInViewport();
+			await skillsLink.click();
+
+			await openDelete();
 			await expect(
 				dialog.getByRole("button", { name: "Cancel" }),
 			).toBeFocused();
 			await dialog.getByRole("button", { name: "Delete" }).click();
-			await expect(deleteButton).toBeHidden();
+			await expect(row).toBeHidden();
 
 			await page.getByRole("button", { name: "New chat", exact: true }).click();
 			await expect(page).toHaveURL("/");
@@ -328,8 +342,8 @@ test.describe("Composer Command V1", () => {
 			await expect(toast).toHaveCount(0);
 
 			await page.goBack();
-			await expect(deleteButton).toBeVisible();
-			await deleteButton.click();
+			await expect(row).toBeVisible();
+			await openDelete();
 			await dialog.getByRole("button", { name: "Delete" }).click();
 			await expect(toast).toBeVisible();
 			const deleted = page.waitForRequest(
@@ -347,7 +361,7 @@ test.describe("Composer Command V1", () => {
 					);
 				})
 				.toBe(false);
-			await expect(deleteButton).toBeHidden();
+			await expect(row).toBeHidden();
 		} finally {
 			await page.request.delete(`/api/skills/${id}`);
 		}

@@ -21,14 +21,16 @@ import { describeLocalMoment, timeZoneChoices } from "$lib/shared/time-zone";
 import {
 	fetchUserSkills,
 	fetchUserSkillVariants,
-	type UserSkill,
-	type UserSkillVariant,
 } from "$lib/client/api/skills";
 import {
 	getPersonalityProfileDisplayDescription,
 	getPersonalityProfileDisplayName,
 } from "$lib/utils/personality-profile-labels";
-import { formatCompactCount, isEmailChanged, validatePasswordChange } from "./account-form";
+import {
+	formatCompactCount,
+	isEmailChanged,
+	validatePasswordChange,
+} from "./account-form";
 import PasswordField from "./PasswordField.svelte";
 import type { ReadAloudVoiceSettings } from "$lib/client/api/read-aloud-voices";
 import ReadAloudSettingsCard from "$lib/components/read-aloud/voices/ReadAloudSettingsCard.svelte";
@@ -131,7 +133,10 @@ let {
 	onOpenPictureEditor: () => void;
 	onSaveName: (name: string) => Promise<void>;
 	onSaveEmail: (email: string, currentPassword: string) => Promise<void>;
-	onChangePassword: (values: { currentPassword: string; newPassword: string }) => Promise<{ signedOutOtherDevices: number }>;
+	onChangePassword: (values: {
+		currentPassword: string;
+		newPassword: string;
+	}) => Promise<{ signedOutOtherDevices: number }>;
 	accountErrorMessage: (error: unknown) => string;
 	twoStep?: TwoStepStatus;
 	onTwoStepChanged?: (status: TwoStepStatus) => void;
@@ -276,7 +281,11 @@ async function submitAccountSheet(event: SubmitEvent) {
 			return;
 		}
 	} else {
-		const error = validatePasswordChange(currentPassword, newPassword, confirmPassword);
+		const error = validatePasswordChange(
+			currentPassword,
+			newPassword,
+			confirmPassword,
+		);
 		if (error) {
 			sheetError = $t(error, { count: MIN_PASSWORD_LENGTH });
 			return;
@@ -322,18 +331,14 @@ async function toggleActivity(open: boolean) {
 	});
 }
 
-// ── Full-view overlays ───────────────────────────────────────────────
-// Client-only view state; NOT a route change. Each one replaces the Profile
-// content and returns via a back chevron.
-
-// Summary counts are lifted up here so the Skills row can read "N active ·
-// M disabled" without rendering the full editor. The
-// UserSkillsSettingsSurface is re-homed (rendered unchanged) inside the
-// manager — its data loading is NOT duplicated beyond the summary.
-let skillsSummary = $state<{ active: number; disabled: number }>({
-	active: 0,
-	disabled: 0,
-});
+let activeSkills = $state<number | null>(null);
+const activeSkillsSummary = $derived(
+	activeSkills === null
+		? $t("profileTab.skillsHelp")
+		: $t("profileTab.skillsSummary", {
+				count: new Intl.NumberFormat(selectedUiLanguage).format(activeSkills),
+			}),
+);
 
 async function loadSkillsSummary() {
 	if (!skillsEnabled) return;
@@ -342,13 +347,11 @@ async function loadSkillsSummary() {
 			fetchUserSkills(),
 			fetchUserSkillVariants(),
 		]);
-		const all: Array<UserSkill | UserSkillVariant> = [...skills, ...variants];
-		skillsSummary = {
-			active: all.filter((skill) => skill.enabled).length,
-			disabled: all.filter((skill) => !skill.enabled).length,
-		};
+		activeSkills = [...skills, ...variants].filter(
+			(skill) => skill.enabled,
+		).length;
 	} catch {
-		// Non-fatal: keep the zeroed summary. The manager surfaces real errors.
+		// The link remains usable when the summary is unavailable.
 	}
 }
 
@@ -856,33 +859,24 @@ function handlePersonalitySelect(event: Event) {
 					</div>
 				</div>
 
-				<div class="setting setting--stack" use:spotlightTarget={"settings.skills"}>
-					<div class="setting-text">
-						<p class="setting-label">{$t('settings_skillsManagerSummaryLabel')}</p>
-						<p class="setting-help">
-							{skillsEnabled ? $t('profileTab.skillsHelp') : $t('skills.disabled')}
-						</p>
+				{#if skillsEnabled}
+					<div class="setting" use:spotlightTarget={"settings.skills"}>
+						<a href="/settings/skills" data-testid="skills-summary-card" class="skills-settings-link">
+							<span class="setting-text">
+								<span class="setting-label">{$t('settings_skillsManagerSummaryLabel')}</span>
+								<span class="setting-help">{activeSkillsSummary}</span>
+							</span>
+							<ChevronRight size={18} strokeWidth={2} class="shrink-0 text-text-muted" aria-hidden="true" />
+						</a>
 					</div>
-					{#if skillsEnabled}
-						<div class="setting-control">
-							<span class="settings-pill settings-pill-active">
-								{$t('profileTab.skillsCountEnabled', { count: skillsSummary.active })}
-							</span>
-							<span class="settings-pill">
-								{$t('profileTab.skillsCountDisabled', { count: skillsSummary.disabled })}
-							</span>
-							<a
-								href="/settings/skills"
-								class="link link--sm link--control"
-								data-testid="skills-summary-card"
-								aria-label={$t('settings_skillsManagerOpenA11y')}
-							>
-								{$t('profileTab.manageSkills')}
-								<ChevronRight size={13} strokeWidth={2} aria-hidden="true" />
-							</a>
+				{:else}
+					<div class="setting" use:spotlightTarget={"settings.skills"}>
+						<div class="setting-text">
+							<p class="setting-label">{$t('settings_skillsManagerSummaryLabel')}</p>
+							<p class="setting-help">{$t('skills.disabled')}</p>
 						</div>
-					{/if}
-				</div>
+					</div>
+				{/if}
 
 			</div>
 		</div>
@@ -1156,22 +1150,24 @@ function handlePersonalitySelect(event: Event) {
 		color: var(--text-muted);
 	}
 
-	.settings-pill {
-		display: inline-flex;
+	.skills-settings-link {
+		display: flex;
+		flex: 1;
 		align-items: center;
-		padding: 0.1875rem 0.5rem;
-		border-radius: var(--radius-full);
-		border: 1px solid var(--border-default);
-		font-size: 0.6875rem;
-		font-weight: 600;
-		color: var(--text-muted);
-		white-space: nowrap;
+		justify-content: space-between;
+		gap: var(--space-sm);
+		min-height: 44px;
+		border-radius: var(--radius-sm);
+		color: inherit;
+		text-decoration: none;
 	}
 
-	.settings-pill-active {
+	.skills-settings-link .setting-text > span {
+		display: block;
+	}
+
+	.skills-settings-link:hover .setting-label {
 		color: var(--accent);
-		border-color: color-mix(in srgb, var(--accent) 38%, transparent);
-		background: color-mix(in srgb, var(--accent) 10%, transparent);
 	}
 
 	.privacy-feedback {
@@ -1267,7 +1263,7 @@ function handlePersonalitySelect(event: Event) {
 		flex-shrink: 0;
 	}
 
-	/* ── Full-view overlays (Skills, Your activity) ────────────────────── */
+	/* ── Your activity full view ────────────────────── */
 	.profile-fullview {
 		display: flex;
 		flex-direction: column;
