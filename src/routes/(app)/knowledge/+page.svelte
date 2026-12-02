@@ -171,6 +171,7 @@ const initialDocumentPaginationLimit =
 	initialLibrary?.pagination.pageSize ?? 20;
 let documentPaginationLimit = $state(initialDocumentPaginationLimit);
 let documentStartPage = $derived(data.library?.startPage ?? 1);
+let documentVisibleStartPage = $state(initialLibrary?.windowStartPage ?? 1);
 let documentCurrentPage = $state(initialLibrary?.pagination.page ?? 1);
 let documentTotalItems = $state(
 	initialLibrary?.pagination.totalItems ?? initialDocuments.length,
@@ -420,7 +421,7 @@ function handlePageSwitcherChange(tab: string) {
 }
 
 async function handleDocumentPageChange(page: number) {
-	const backwards = page < documentStartPage;
+	const backwards = page < documentVisibleStartPage;
 	const startPage = backwards ? page : documentStartPage;
 	await updateKnowledgeLibraryParams({ page, startPage });
 	if (backwards && data.library.pagination.page === page) {
@@ -936,14 +937,19 @@ $effect(() => {
 	documentFileFamilyFilter = getFileFamilyFilterFromUrl(kitPage.url);
 });
 
-// Each server response contains a bounded trailing window. Retain the prefix
-// already on screen on Show more. A deep link or reload fills any missing
-// prefix through the same authenticated route, one bounded window at a time.
+// Keep rows the reader already loaded. A cold history restore can ask for one
+// preceding window; more distant results remain reachable via Earlier results.
 let rangeRequest = 0;
 let rangeLoading = $state(false);
-let installedRange: { key: string; first: number; page: number } | null = null;
+let installedRange: {
+	key: string;
+	first: number;
+	visibleStart: number;
+	page: number;
+} | null = null;
 onDestroy(() => {
 	rangeRequest += 1;
+	linkedProjectsRequest += 1;
 });
 
 async function installDocumentRange(
@@ -958,27 +964,33 @@ async function installDocumentRange(
 	const page = library.pagination.page;
 	const first = library.startPage ?? page;
 	const windowStart = library.windowStartPage ?? page;
+	const windowPages = page - windowStart + 1;
 	const pageSize = library.pagination.pageSize;
 	const trailing = library.documents ?? [];
 	const previous = installedRange;
 	const mayReuse =
-		previous?.key === key && previous.first === first && previous.page !== page;
-	const prefixCount = (windowStart - first) * pageSize;
-	const prefix = mayReuse ? documents.slice(0, prefixCount) : [];
+		previous?.key === key &&
+		previous.first === first &&
+		previous.page !== page &&
+		previous.visibleStart <= windowStart &&
+		previous.page >= windowStart - 1;
+	const visibleStart = mayReuse
+		? previous.visibleStart
+		: Math.max(first, windowStart - windowPages);
+	const prefixCount = (windowStart - visibleStart) * pageSize;
+	let prefix = mayReuse ? documents.slice(0, prefixCount) : [];
+	const restorePrefix = !mayReuse && prefixCount > 0;
 
 	if (!mayReuse) {
 		documents = trailing;
+		documentVisibleStartPage = windowStart;
 		installedRange = null;
 	}
-	rangeLoading = prefix.length < prefixCount;
+	rangeLoading = restorePrefix;
 	try {
-		const windowPages = page - windowStart + 1;
-		let nextStart = first + Math.floor(prefix.length / pageSize);
-		prefix.length = (nextStart - first) * pageSize;
-		while (nextStart < windowStart) {
-			const nextEnd = Math.min(windowStart - 1, nextStart + windowPages - 1);
-			params.set("page", String(nextEnd));
-			params.set("more", String(nextStart));
+		if (restorePrefix) {
+			params.set("page", String(windowStart - 1));
+			params.set("more", String(visibleStart));
 			const result = await preloadData(`/knowledge?${params}`);
 			if (request !== rangeRequest) return;
 			if (
@@ -989,15 +1001,15 @@ async function installDocumentRange(
 				throw new Error("Could not restore the Documents range");
 			}
 			const earlier: PageProps["data"]["library"] = result.data.library;
-			prefix.push(...earlier.documents);
-			nextStart = nextEnd + 1;
+			prefix = earlier.documents;
 		}
 		const trailingIds = new Set(trailing.map((document) => document.id));
 		documents = [
 			...prefix.filter((document) => !trailingIds.has(document.id)),
 			...trailing,
 		];
-		installedRange = { key, first, page };
+		documentVisibleStartPage = visibleStart;
+		installedRange = { key, first, visibleStart, page };
 	} catch {
 		if (request === rangeRequest) {
 			reportDocumentFailure($t("knowledge.loadDocumentsFailed"), async () => {
@@ -1068,7 +1080,7 @@ $effect(() => {
 							loading={documentsNavigating || rangeLoading}
 							paginationLimit={documentPaginationLimit}
 							currentPage={documentCurrentPage}
-							startPage={documentStartPage}
+							startPage={documentVisibleStartPage}
 							totalDocuments={documentTotalItems}
 							totalPages={documentTotalPages}
 							searchQuery={documentSearchQuery}

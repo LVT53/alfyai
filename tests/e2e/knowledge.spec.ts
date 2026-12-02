@@ -166,7 +166,7 @@ test.describe("Knowledge page", () => {
 			.where(eq(users.email, TEST_EMAIL));
 		const token = `s11batch${randomUUID().replaceAll("-", "")}`;
 		const now = new Date();
-		const seeds = Array.from({ length: 205 }, (_, index) => ({
+		const seeds = Array.from({ length: 425 }, (_, index) => ({
 			id: `${token}-${index}`,
 			userId: user.id,
 			type: "source_document" as const,
@@ -199,7 +199,7 @@ test.describe("Knowledge page", () => {
 			const legacyFirst = page.getByText(seeds[20].name, { exact: true });
 			await expect(legacyFirst).toBeVisible();
 			await expect(
-				page.getByRole("button", { name: "Show more 165 left" }),
+				page.getByRole("button", { name: "Show more 385 left" }),
 			).toBeVisible();
 			await page.getByRole("button", { name: /^Show more/ }).click();
 			await expect(rows).toHaveCount(40);
@@ -211,20 +211,39 @@ test.describe("Knowledge page", () => {
 			await waitForHydration(page);
 			await expect(rows).toHaveCount(200);
 			const capFirst = await rows.first().elementHandle();
-			await page.getByRole("button", { name: "Show more 5 left" }).click();
-			await expect(rows).toHaveCount(205);
+			await page.getByRole("button", { name: "Show more 225 left" }).click();
+			await expect(rows).toHaveCount(220);
 			expect(await capFirst?.evaluate((row) => row.isConnected)).toBe(true);
 			await page.reload();
 			await waitForHydration(page);
-			await expect(rows).toHaveCount(205);
+			await expect(rows).toHaveCount(220);
 			await expect(rows.first()).toContainText(seeds[0].name);
 			await page.goBack();
 			await expect(rows).toHaveCount(200);
 
-			await page.goto(`${libraryUrl}&page=11`);
+			const coldRequests: URL[] = [];
+			page.on("request", (request) => {
+				const url = new URL(request.url());
+				if (
+					url.pathname === "/knowledge/__data.json" &&
+					url.searchParams.get("q") === token
+				) {
+					coldRequests.push(url);
+				}
+			});
+			await page.goto(`${libraryUrl}&page=999999&more=1`);
+			await waitForHydration(page);
+			await expect(rows).toHaveCount(385);
+			await expect(rows.first()).toContainText(seeds[40].name);
+			expect(coldRequests).toHaveLength(1);
+			await expect(
+				page.getByRole("button", { name: "Earlier results" }),
+			).toBeVisible();
+
+			await page.goto(`${libraryUrl}&page=22`);
 			await waitForHydration(page);
 			await expect(rows).toHaveCount(5);
-			await expect(rows.first()).toContainText(seeds[200].name);
+			await expect(rows.first()).toContainText(seeds[420].name);
 			await page.getByRole("button", { name: "Earlier results" }).click();
 			await expect(rows).toHaveCount(20);
 			await page.goBack();
