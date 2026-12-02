@@ -227,13 +227,10 @@ function onDeleted(id: string, choice: VoiceChoice) {
 </script>
 
 {#if available}
-	<section class="settings-card read-aloud-card" id="settings-section-read-aloud">
-		<div class="settings-card-head">
-			<div class="settings-card-head-text">
-				<h2 class="settings-card-title">{$t("readAloud.settings.title")}</h2>
-				<p class="settings-card-desc">{$t("readAloud.settings.desc")}</p>
-			</div>
-		</div>
+	<section id="readaloud" data-section="readaloud" aria-labelledby="readaloud-heading">
+		<h2 id="readaloud-heading" class="section-heading">{$t("readAloud.settings.title")}</h2>
+		<p class="section-lede">{$t("readAloud.settings.desc")}</p>
+		<div data-kit class="card read-aloud-card">
 
 		{#if loadFailed}
 			<ReadAloudNote
@@ -245,14 +242,10 @@ function onDeleted(id: string, choice: VoiceChoice) {
 				placement="inline"
 			/>
 		{:else}
-			<div class="settings-rows">
-				<!-- The two voice pickers are one wrapper, so that the feature guide's
-				     Show me can ring both ("Voices that read to you"); see
-				     `.settings-row-group` below for how it keeps looking like the rows
-				     it holds. Its class is static: the ring is a class the action adds,
-				     and an attribute Svelte wrote again while it was on would drop it. -->
+			<div class="setting-list">
+				<!-- Show me rings both voice pickers together. -->
 				<div
-					class="settings-row-group"
+					class="setting-group"
 					data-testid="read-aloud-voice-rows"
 					use:spotlightTarget={"settings.readAloud"}
 				>
@@ -260,12 +253,12 @@ function onDeleted(id: string, choice: VoiceChoice) {
 					{@const label = $t(
 						language === "en" ? "readAloud.settings.englishVoice" : "readAloud.settings.hungarianVoice",
 					)}
-					<div class="settings-row settings-row--stack">
-						<div class="settings-row-text">
-							<p class="settings-row-label">{label}</p>
+					<div class="setting setting--center setting--stack">
+						<div class="setting-text">
+							<p class="setting-label">{label}</p>
 						</div>
-						<div class="settings-row-control">
-							<div class="select read-aloud-voice-select settings-row-select">
+						<div class="setting-control">
+							<div class="select">
 								<select
 									aria-label={label}
 									disabled={!settings}
@@ -295,13 +288,13 @@ function onDeleted(id: string, choice: VoiceChoice) {
 					</div>
 				{/each}
 				</div>
-				<div class="settings-row settings-row--stack">
-					<div class="settings-row-text">
-						<p class="settings-row-label">{$t("readAloud.settings.defaultSpeed")}</p>
-						<p class="settings-row-help">{$t("readAloud.settings.defaultSpeedHelp")}</p>
+				<div class="setting setting--center setting--stack">
+					<div class="setting-text">
+						<p class="setting-label">{$t("readAloud.settings.defaultSpeed")}</p>
+						<p class="setting-help">{$t("readAloud.settings.defaultSpeedHelp")}</p>
 					</div>
-					<div class="settings-row-control">
-						<div class="select settings-row-select">
+					<div class="setting-control">
+						<div class="select">
 							<select
 								aria-label={$t("readAloud.settings.defaultSpeed")}
 								disabled={!settings}
@@ -396,6 +389,7 @@ function onDeleted(id: string, choice: VoiceChoice) {
 				{/if}
 			</div>
 		{/if}
+		</div>
 	</section>
 
 	{#if editor && settings}
@@ -412,42 +406,6 @@ function onDeleted(id: string, choice: VoiceChoice) {
 {/if}
 
 <style>
-	/* The two voice pickers the guide's Show me rings together. They sit in one
-	   wrapper where they sat in the list directly, so it has to read as the rows
-	   it holds (the Preferences card's "Style and model" group does the same):
-	   - the row's own bleed (`margin: 0 -0.5rem`) and side padding, so the ring
-	     is drawn around what a row's hover is, and the rows inside keep their
-	     bleed to the wrapper's edge;
-	   - the row's radius, or the ring is a square;
-	   - the rule above the next row, which the list draws as
-	     `.settings-row + .settings-row` and a wrapper in between breaks. */
-	.settings-row-group {
-		margin: 0 -0.5rem;
-		padding: 0 0.5rem;
-		border-radius: var(--radius-md);
-	}
-
-	.settings-row-group + .settings-row {
-		border-top: 1px solid var(--border-default);
-	}
-
-	/* The voice rows have no help line: their label sits level with the picker,
-	   side by side. A phone stacks them, where the label starts at the left. */
-	@media (min-width: 641px) {
-		.settings-row-group .settings-row {
-			align-items: center;
-		}
-	}
-
-	/* A picker keeps its width while its voices load (an empty one is 46 px): the
-	   widest a settings select grows. On a phone it is a full-width line anyway
-	   (the settings page's `.settings-row--stack`, below 641 px). */
-	@media (min-width: 641px) {
-		.read-aloud-voice-select {
-			min-width: 280px;
-		}
-	}
-
 	.read-aloud-voices-waiting {
 		visibility: hidden;
 	}

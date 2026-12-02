@@ -578,3 +578,110 @@
 		padding-inline: clamp(0.25rem, 2vw, 0.75rem);
 	}
 }
+
+/* ---- settings row: label and one line of meaning on the left, the control on the right ---- */
+.setting {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 1rem;
+	margin: 0 -0.5rem;
+	padding: 0.75rem 0.5rem;
+	border-radius: var(--radius-md);
+	transition: background-color var(--duration-micro) var(--ease-out);
+}
+.setting:hover {
+	background-color: var(--surface-elevated);
+}
+.setting + .setting,
+.setting-group + .setting,
+.setting + .setting-group > .setting:first-child {
+	border-top: 1px solid var(--border-default);
+	border-top-left-radius: 0;
+	border-top-right-radius: 0;
+}
+.setting-text {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+.setting-label {
+	font-size: 0.8125rem;
+	font-weight: 500;
+	line-height: 1.35;
+	color: var(--text-primary);
+}
+.setting-label--danger {
+	color: var(--danger);
+}
+.setting-help {
+	margin-top: 3px;
+	font-size: 0.75rem;
+	line-height: 1.45;
+	color: var(--text-muted);
+}
+
+.setting-control {
+	display: flex;
+	flex-wrap: wrap;
+	flex-shrink: 0;
+	max-width: 100%;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 0.5rem;
+}
+/* A row whose control is a switch or a button: centre the row on it (a phone row is 56px). */
+.setting--center {
+	align-items: center;
+}
+@media (max-width: 639px) {
+	.setting--center {
+		min-height: 56px;
+	}
+}
+/* A field in a row has a width of its own: 17.5rem, or whatever the page passes as --control-w
+   (style="--control-w: 200px"). It never overflows a narrow row. */
+.setting-control > :is(.select, .select-btn, .input, .input-wrap, .search) {
+	width: var(--control-w, 17.5rem);
+	max-width: 100%;
+}
+/* On a phone a select or a segmented control takes its own line under the label. */
+@media (max-width: 639px) {
+	.setting--stack {
+		flex-direction: column;
+		align-items: stretch;
+	}
+}
+@media (max-width: 639px) {
+	.setting--stack .setting-control {
+		width: 100%;
+		justify-content: flex-start;
+	}
+}
+@media (max-width: 639px) {
+	.setting--stack
+		.setting-control
+		> :is(.select, .select-btn, .input, .input-wrap, .search, .seg) {
+		width: 100%; /* a field fills the line there, whatever --control-w says (that is the desktop width) */
+	}
+}
+
+.setting-list {
+	container-type: inline-size;
+}
+.setting-group {
+	border-radius: var(--radius-md);
+}
+.setting-label,
+.setting-help {
+	hyphens: auto;
+	overflow-wrap: anywhere;
+}
+@container (max-width: 38rem) {
+	.setting--stack {
+		flex-direction: column;
+		align-items: stretch;
+	}
+	.setting--stack .setting-control {
+		justify-content: flex-start;
+	}
+}

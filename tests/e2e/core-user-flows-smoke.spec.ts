@@ -266,7 +266,7 @@ test.describe("Core user flows smoke", () => {
 
 			await page.goto("/settings", { waitUntil: "domcontentloaded" });
 			await page.waitForLoadState("networkidle");
-			await page.getByRole("tab", { name: "Administration" }).click();
+			await page.getByRole("link", { name: "Administration" }).click();
 			await expect(page.getByTestId("admin-system-screen")).toBeVisible({
 				timeout: 10000,
 			});

@@ -32,7 +32,7 @@ import toolRowsDict from "./tool-rows";
  *   - sidebar, header, layout (navigation/layout)
  *   - chat, messageArea, messageInput (chat components)
  *   - knowledge, filePreview (knowledge components)
- *   - settings, settingsProfile, settingsAnalytics, settingsAdministration (settings)
+ *   - settings, settingsAnalytics, settingsAdministration (settings)
  *   - admin (admin panel)
  *   - analytics (analytics tab)
  *   - login (login page)

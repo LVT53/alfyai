@@ -149,7 +149,7 @@ const guideDict = {
 			"Choose Gmail in the Google connection to search your mail and read threads. You can also request Gmail management, then turn on writes and confirm each change in chat.",
 		"guide.entry.connectedAccounts.name": "Connected accounts",
 		"guide.entry.connectedAccounts.line":
-			"Connect email, files, photos and calendars for Alfy to read. Choose what Alfy can use from each Microsoft account. With work or school Teams, read chats, channel posts and replies, or find channel files. Sending, reacting and changing files each need your confirmation. Ask when you are free across calendars, find an Outlook contact by name or email, or confirm a file or event change. In Outlook you can create or edit drafts and choose when to send them. When available, request Google Calendar editing during connection or add it later. Found Nextcloud files come back under the reply: pictures open in the app, and every file opens in Nextcloud. Choose Apple to connect iCloud Mail, Calendar or Contacts. Select just the services you need. Set up your Bosch eBike Flow account in Connections and choose which bike data Alfy can read. After you allow a bike in Flow, it appears automatically in the connection details. Name it there, then ask Alfy about your bikes, rides and distance. With your separate permission, Alfy can also read a bike’s components, service records or battery tests, or a ride’s measurements and route. If the service is offline, Alfy gives the time of the saved data. Choose your OwnTracks device by recorder username and device name.",
+			"In Settings › Connections, connect email, files, photos and calendars for Alfy to read. Choose what Alfy can use from each Microsoft account. With work or school Teams, read chats, channel posts and replies, or find channel files. Sending, reacting and changing files each need your confirmation. Ask when you are free across calendars, find an Outlook contact by name or email, or confirm a file or event change. In Outlook you can create or edit drafts and choose when to send them. When available, request Google Calendar editing during connection or add it later. Found Nextcloud files come back under the reply: pictures open in the app, and every file opens in Nextcloud. Choose Apple to connect iCloud Mail, Calendar or Contacts. Select just the services you need. Set up your Bosch eBike Flow account in Connections and choose which bike data Alfy can read. After you allow a bike in Flow, it appears automatically in the connection details. Name it there, then ask Alfy about your bikes, rides and distance. With your separate permission, Alfy can also read a bike’s components, service records or battery tests, or a ride’s measurements and route. If the service is offline, Alfy gives the time of the saved data. Choose your OwnTracks device by recorder username and device name.",
 		"guide.entry.yourOk.name": "Nothing changes without your OK",
 		"guide.entry.yourOk.line":
 			"Alfy asks before it changes anything in your accounts.",
@@ -173,19 +173,19 @@ const guideDict = {
 		// ── Your account ───────────────────────────────────────────────────
 		"guide.entry.languageAndLook.name": "Language and look",
 		"guide.entry.languageAndLook.line":
-			"Interface and title language, time zone, light or dark.",
+			"In Preferences, choose your languages, time zone and appearance.",
 		"guide.entry.sendWithEnter.name": "Send with Enter",
 		"guide.entry.sendWithEnter.line":
-			"Enter sends your message and Shift+Enter starts a new line.",
+			"On a computer, Enter sends your message and Shift+Enter starts a new line.",
 		"guide.entry.twoStep.name": "Two-step sign-in",
 		"guide.entry.twoStep.line":
-			"A code from your phone as well as your password.",
+			"In Account, require a code from your phone as well as your password.",
 		"guide.entry.yourData.name": "Your data",
 		"guide.entry.yourData.line":
-			"Download everything, bring in your ChatGPT history, or delete your account.",
+			"In Data & privacy, download your data, bring in your ChatGPT history, or delete your account.",
 		"guide.entry.yourActivity.name": "Your activity",
 		"guide.entry.yourActivity.line":
-			"Messages, tokens and estimated cost over time.",
+			"In Settings, see your messages, tokens and estimated cost over time.",
 
 		// ── Shortcuts and commands (the box at the end) ────────────────────
 		"guide.shortcuts.title": "Shortcuts and commands",
@@ -335,7 +335,7 @@ const guideDict = {
 			"A Google-kapcsolatban a Gmail kiválasztásával leveleket kereshetsz és levélváltásokat olvashatsz. Ha kezelési engedélyt is kérsz és bekapcsolod az írást, minden módosítást a csevegésben hagysz jóvá.",
 		"guide.entry.connectedAccounts.name": "Csatlakoztatott fiókok",
 		"guide.entry.connectedAccounts.line":
-			"Te döntöd el, mi az, amit Alfy elolvashat a leveleidből, fájljaidból, fotóidból és naptáraidból. Microsoft-fiókonként választhatod ki a szolgáltatásokat. A munkahelyi vagy iskolai Teamsben csevegéseket, csatornabejegyzéseket és válaszokat olvashatsz, vagy fájlokat kereshetsz. Az üzenetküldést, a reakciókat és a fájlmódosításokat jóvá kell hagynod. Kereshetsz szabad időpontot az összes naptáradban, Outlook-névjegyet név vagy e-mail-cím alapján, és jóváhagyhatod a fájlok vagy események módosítását. Az Outlookban piszkozatot hozhatsz létre vagy szerkeszthetsz, és te döntöd el, mikor küldöd el. Ha elérhető, a Google Naptár szerkesztési engedélyét csatlakozáskor vagy később is kérheted. A megtalált Nextcloud-fájlok a válasz alatt jelennek meg: a képek az alkalmazásban nyílnak meg, és minden fájl a Nextcloudban nyílik meg. Az Apple-kapcsolatban kiválaszthatod, hogy az iCloud Mailt, a Naptárat vagy a Névjegyeket szeretnéd használni. Állítsd be a Bosch eBike Flow-fiókodat a Kapcsolatok oldalon, és válaszd ki, milyen kerékpáros adatokat olvashat Alfy. A Flow-ban megosztott kerékpár automatikusan megjelenik a kapcsolat részleteinél. Itt elnevezheted, majd kérdezhetsz Alfytól a kerékpárjaidról, az útjaidról és a megtett távolságról. Külön engedélyeddel Alfy az alkatrészek, a szervizelések és az akkumulátortesztek adatait, valamint egy út mérési adatait és útvonalát is lekérheti. Ha a szolgáltatás nem érhető el, jelzi a mentett adatok időpontját. Az OwnTracks-eszközt a rögzítőn szereplő felhasználó- és eszköznév alapján választhatod ki.",
+			"A Beállítások › Kapcsolatok szakaszában válaszd ki a leveleidből, fájljaidból, fotóidból és naptáraidból azt, amit Alfy elolvashat. Microsoft-fiókonként választhatod ki a szolgáltatásokat. A munkahelyi vagy iskolai Teamsben csevegéseket, csatornabejegyzéseket és válaszokat olvashatsz, vagy fájlokat kereshetsz. Az üzenetküldést, a reakciókat és a fájlmódosításokat jóvá kell hagynod. Kereshetsz szabad időpontot az összes naptáradban, Outlook-névjegyet név vagy e-mail-cím alapján, és jóváhagyhatod a fájlok vagy események módosítását. Az Outlookban piszkozatot hozhatsz létre vagy szerkeszthetsz, és te döntöd el, mikor küldöd el. Ha elérhető, a Google Naptár szerkesztési engedélyét csatlakozáskor vagy később is kérheted. A megtalált Nextcloud-fájlok a válasz alatt jelennek meg: a képek az alkalmazásban nyílnak meg, és minden fájl a Nextcloudban nyílik meg. Az Apple-kapcsolatban kiválaszthatod, hogy az iCloud Mailt, a Naptárat vagy a Névjegyeket szeretnéd használni. Állítsd be a Bosch eBike Flow-fiókodat a Kapcsolatok oldalon, és válaszd ki, milyen kerékpáros adatokat olvashat Alfy. A Flow-ban megosztott kerékpár automatikusan megjelenik a kapcsolat részleteinél. Itt elnevezheted, majd kérdezhetsz Alfytól a kerékpárjaidról, az útjaidról és a megtett távolságról. Külön engedélyeddel Alfy az alkatrészek, a szervizelések és az akkumulátortesztek adatait, valamint egy út mérési adatait és útvonalát is lekérheti. Ha a szolgáltatás nem érhető el, jelzi a mentett adatok időpontját. Az OwnTracks-eszközt a rögzítőn szereplő felhasználó- és eszköznév alapján választhatod ki.",
 		"guide.entry.yourOk.name": "Jóváhagyásod nélkül semmi sem változik",
 		"guide.entry.yourOk.line":
 			"Alfy megkérdezi, mielőtt bármit módosít a fiókjaidban.",
@@ -360,19 +360,19 @@ const guideDict = {
 		// ── Your account ───────────────────────────────────────────────────
 		"guide.entry.languageAndLook.name": "Nyelv és megjelenés",
 		"guide.entry.languageAndLook.line":
-			"A felület és a címek nyelve, időzóna, világos vagy sötét.",
+			"A Preferenciákban állítsd be a nyelveket, az időzónát és a megjelenést.",
 		"guide.entry.sendWithEnter.name": "Küldés Enterrel",
 		"guide.entry.sendWithEnter.line":
-			"Az Enter elküldi az üzenetet, a Shift+Enter új sort kezd.",
+			"Számítógépen az Enter elküldi az üzenetet, a Shift+Enter új sort kezd.",
 		"guide.entry.twoStep.name": "Kétlépcsős bejelentkezés",
 		"guide.entry.twoStep.line":
-			"A jelszó mellett egy kód is kell a telefonodról.",
+			"A Fiók szakaszban beállíthatod, hogy a jelszó mellé kód is kelljen a telefonodról.",
 		"guide.entry.yourData.name": "Az adataid",
 		"guide.entry.yourData.line":
-			"Tölts le mindent, importáld a ChatGPT-beszélgetéseidet, vagy töröld a fiókodat.",
+			"Az Adatok és adatvédelem szakaszban letöltheted az adataidat, importálhatod a ChatGPT-beszélgetéseidet vagy törölheted a fiókodat.",
 		"guide.entry.yourActivity.name": "A tevékenységed",
 		"guide.entry.yourActivity.line":
-			"Üzenetek, tokenek és becsült költség az idő során.",
+			"A Beállításokban megnézheted az üzenetek, a tokenek és a becsült költség alakulását.",
 
 		// ── Shortcuts and commands (the box at the end) ────────────────────
 		"guide.shortcuts.title": "Gyorsbillentyűk és parancsok",

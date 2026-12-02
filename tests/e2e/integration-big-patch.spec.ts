@@ -109,7 +109,7 @@ test.describe("Big Patch integration — cross-feature workflow", () => {
 		);
 
 		await expect(async () => {
-			await page.getByRole("tab", { name: "Administration" }).click();
+			await page.getByRole("link", { name: "Administration" }).click();
 			await expect(page.getByTestId("admin-system-screen")).toBeVisible({
 				timeout: 1000,
 			});

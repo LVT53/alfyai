@@ -59,3 +59,24 @@ button.link::after {
 .link[aria-expanded="true"] .link-chevron {
 	transform: rotate(90deg);
 }
+
+.page-title {
+	margin: 0;
+	font-family: var(--font-serif);
+	font-size: 1.75rem;
+	font-weight: 400;
+	line-height: 1.2;
+	letter-spacing: -0.02em;
+	color: var(--text-primary);
+}
+@media (max-width: 639px) {
+	.page-title {
+		font-size: 1.5rem;
+	}
+}
+
+/* A Settings row can use a link as its complete touch control. */
+.link--control {
+	min-block-size: var(--hit);
+	min-inline-size: var(--hit);
+}

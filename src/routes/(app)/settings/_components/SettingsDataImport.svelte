@@ -21,8 +21,8 @@ let {
 		{$t('profileTab.importChooseZip')}
 	</button>
 {:else}
-	<section class="settings-card mb-4">
-		<h2 class="settings-section-title">{$t('chatgptImport.settingsTitle')}</h2>
+	<section data-kit class="card mb-4">
+		<h2 class="card-title">{$t('chatgptImport.settingsTitle')}</h2>
 		<p class="text-sm text-text-secondary mb-3">
 			{$t('chatgptImport.settingsDescription')}
 		</p>

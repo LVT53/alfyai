@@ -275,13 +275,13 @@
 	gap: 1rem;
 	margin-bottom: var(--space-md);
 }
-:where(.card[data-kit], .card[data-kit] > .card-head) > .card-title {
+:where(.card[data-kit]) :where(.card-title) {
 	font-size: 0.9375rem;
 	font-weight: 700;
 	line-height: 1.3;
 	color: var(--text-primary);
 }
-:where(.card[data-kit], .card[data-kit] > .card-head) > .card-desc {
+:where(.card[data-kit]) :where(.card-desc) {
 	margin-top: 0.25rem;
 	font-size: 0.8125rem;
 	line-height: 1.5;

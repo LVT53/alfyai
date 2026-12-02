@@ -1030,24 +1030,20 @@ test.describe("everyday redesign screens", () => {
 			await stubAnalytics(page);
 			await page.goto("/settings", { waitUntil: "domcontentloaded" });
 			await waitForHydration(page);
-			await setTheme(page, theme);
 
-			const administration = page.getByRole("tab", { name: "Administration" });
-			if ((await administration.count()) === 0) {
-				test.skip(true, "signed-in user is not an administrator");
-				return;
-			}
+			const administration = page
+				.getByRole("navigation", { name: "Settings sections" })
+				.getByRole("link", { name: "Administration" });
+			await expect(administration).toHaveAttribute("href", "/admin");
 			await administration.click();
+			await expect(page).toHaveURL(/\/admin$/);
+			await expect(page.getByTestId("admin-system-screen")).toBeVisible();
+			await setTheme(page, theme);
+			await page
+				.getByRole("button", { name: "System analytics", exact: true })
+				.click();
 
-			const systemAnalytics = page
-				.getByRole("button", { name: /System analytics|Analytics/ })
-				.first();
-			if (await systemAnalytics.isVisible().catch(() => false)) {
-				await systemAnalytics.click();
-			}
-
-			// Scoped to the system panel: the personal hero may still be mounted
-			// behind the Profile tab, and `.first()` would pick that one.
+			// This panel owns the system hero and its cost split.
 			const hero = page
 				.locator("#system-analytics-overview-panel")
 				.getByTestId("analytics-hero");

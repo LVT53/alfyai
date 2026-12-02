@@ -95,7 +95,7 @@ async function save(event: SubmitEvent, bike: BikeRow) {
 		<p>{$t("connections.bosch.bikesHint")}</p>
 		{#each bikes as bike, index (bike.id)}
 			<form aria-labelledby={`bosch-bike-label-${index}`} onsubmit={(event) => save(event, bike)}>
-				<label class="settings-label" id={`bosch-bike-label-${index}`} for={`bosch-bike-name-${index}`}>{$t("connections.bosch.bikeLabel", { id: bike.id })}</label>
+				<label class="field-label" id={`bosch-bike-label-${index}`} for={`bosch-bike-name-${index}`}>{$t("connections.bosch.bikeLabel", { id: bike.id })}</label>
 				<div class="name-row">
 					<input id={`bosch-bike-name-${index}`} class="input" maxlength="80" bind:value={bike.draft} oninput={() => bike.status = "idle"} disabled={bike.status === "saving"} />
 					<button class="btn-secondary" type="submit" disabled={bike.status === "saving" || bike.draft.trim() === bike.saved}>

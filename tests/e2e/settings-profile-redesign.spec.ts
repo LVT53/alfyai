@@ -1,26 +1,23 @@
 import { expect, type Page, test } from "@playwright/test";
 
+import { createTourUser } from "./artifact-tours-helpers";
 import { login } from "./helpers";
 
-// Smoke coverage for the redesigned Profile tab: the shell no longer resizes
-// between tabs, the desktop lays the six cards into two columns, and the phone
-// stacks them with the jump-list and 44px targets.
-
 const CARD_TITLES = [
-	"Your account",
+	"Account",
 	"Preferences",
-	"Assistant behaviour",
+	"Assistant",
+	"Your activity",
+	"Connections",
 	"Data & privacy",
-	"Your Activity",
-	"Things that cannot be undone",
 ];
 
 async function openSettings(page: Page) {
 	await page.goto("/settings", { waitUntil: "domcontentloaded" });
 	await page.waitForLoadState("networkidle");
-	await expect(page.getByRole("heading", { name: "Your account" })).toBeVisible(
-		{ timeout: 15000 },
-	);
+	await expect(page.getByRole("heading", { name: "Account" })).toBeVisible({
+		timeout: 15000,
+	});
 }
 
 function cardBox(page: Page, title: string) {
@@ -32,7 +29,7 @@ function cardBox(page: Page, title: string) {
 
 function assistantCard(page: Page) {
 	return page
-		.getByRole("heading", { name: "Assistant behaviour", exact: true })
+		.getByRole("heading", { name: "Assistant", exact: true })
 		.locator("xpath=ancestor::section[1]");
 }
 
@@ -41,64 +38,92 @@ function assistantCard(page: Page) {
 const LONG_INSTRUCTIONS =
 	"Answer briefly unless I ask for detail. Metric units and 24-hour time. No emoji, no exclamation marks.";
 
-test.describe("Profile tab — desktop", () => {
+test.describe("Settings — desktop", () => {
 	test.beforeEach(async ({ page }) => {
 		await page.setViewportSize({ width: 1440, height: 1000 });
 		await login(page);
 	});
 
-	test("shows all six cards in two columns, with no sub-tab pills", async ({
+	test("scrolls between mounted sections without adding history", async ({
 		page,
 	}) => {
 		await openSettings(page);
-
-		for (const title of CARD_TITLES) {
-			await expect(
-				page.getByRole("heading", { name: title, exact: true }),
-			).toBeVisible();
-		}
-
-		// The five anchor pills are gone at this width.
+		const nav = page.getByRole("navigation", { name: "Settings sections" });
+		const account = nav.getByRole("link", { name: "Account", exact: true });
+		const assistant = nav.getByRole("link", { name: "Assistant", exact: true });
+		await expect(account).toHaveAttribute("aria-current", "true");
+		const initialHistory = await page.evaluate(() => history.length);
+		await assistant.click();
+		await expect(page).toHaveURL(/#assistant$/);
+		await expect(assistant).toHaveAttribute("aria-current", "true");
+		await expect(page.locator("#assistant-heading")).toBeInViewport();
+		await expect(page.locator("#account-heading")).toBeAttached();
+		await page.getByTestId("settings-scroller").evaluate((scroller) => {
+			scroller.scrollTo({ top: scroller.scrollHeight, behavior: "instant" });
+		});
 		await expect(
-			page.getByRole("navigation", { name: "Profile sections" }),
-		).toHaveCount(0);
-		await expect(
-			page.getByRole("navigation", { name: "Jump to a section" }),
-		).toBeHidden();
-
-		// Two columns: the identity card sits to the LEFT of Preferences, and
-		// the two share a top edge.
-		const account = await cardBox(page, "Your account");
-		const preferences = await cardBox(page, "Preferences");
-		if (!account || !preferences) throw new Error("Cards did not lay out");
-		expect(account.x + account.width).toBeLessThanOrEqual(preferences.x + 1);
-		expect(Math.abs(account.y - preferences.y)).toBeLessThan(4);
-
-		// The irreversible actions are below everything in the left column.
-		const danger = await cardBox(page, "Things that cannot be undone");
-		if (!danger) throw new Error("Danger card did not lay out");
-		expect(danger.y).toBeGreaterThan(account.y + account.height);
+			nav.getByRole("link", { name: "Data & privacy" }),
+		).toHaveAttribute("aria-current", "true");
+		expect(await page.evaluate(() => history.length)).toBe(initialHistory);
+		await expect(page).toHaveURL(/#assistant$/);
 	});
 
-	test("keeps one shell width across the three tabs, so the switcher never moves", async ({
+	test("opens Administration from the last index row", async ({ page }) => {
+		await openSettings(page);
+		const nav = page.getByRole("navigation", { name: "Settings sections" });
+		await nav.getByRole("link", { name: "Administration" }).click();
+		await expect(page).toHaveURL(/\/admin$/);
+		await page
+			.getByRole("link", { name: "Settings", exact: true })
+			.last()
+			.click();
+		await expect(page).toHaveURL(/\/settings$/);
+	});
+
+	test("preserves direct hashes and legacy destinations", async ({ page }) => {
+		for (const [incoming, expected, selector] of [
+			["/settings#preferences", /#preferences$/, "#preferences-heading"],
+			["/settings?section=memory", /#assistant$/, "#assistant-heading"],
+			[
+				"/settings?section=connections",
+				/#connections$/,
+				"#connections-heading",
+			],
+			["/settings/profile", /\/settings$/, "#account-heading"],
+			[
+				"/settings?section=skills&skill=example",
+				/\/settings\/skills\?skill=example$/,
+				"h1",
+			],
+			["/settings/admin", /\/admin$/, '[data-testid="admin-system-screen"]'],
+			[
+				"/settings?section=integrations",
+				/\/admin#integrations$/,
+				'[data-testid="system-page-integrations"]',
+			],
+			[
+				"/settings?section=tool-health",
+				/\/admin#diagnostics$/,
+				'[data-testid="admin-system-screen"]',
+			],
+		] as const) {
+			await page.goto(incoming);
+			await expect(page).toHaveURL(expected);
+			await expect(page.locator(selector)).toBeInViewport();
+		}
+	});
+
+	test("keeps the OAuth return notice and consumes only its result", async ({
 		page,
 	}) => {
-		await openSettings(page);
-
-		const switcher = page.getByRole("tablist", { name: "Settings" });
-		const onProfile = await switcher.boundingBox();
-
-		await page.getByRole("tab", { name: "Connections" }).click();
-		await expect(
-			page.getByRole("tab", { name: "Connections" }),
-		).toHaveAttribute("aria-selected", "true");
-		const onConnections = await switcher.boundingBox();
-
-		if (!onProfile || !onConnections) {
-			throw new Error("Expected the switcher to be laid out on both tabs");
-		}
-		expect(Math.abs(onProfile.width - onConnections.width)).toBeLessThan(2);
-		expect(Math.abs(onProfile.x - onConnections.x)).toBeLessThan(2);
+		await page.goto(
+			"/settings?section=connections&connected=google&ref=example",
+		);
+		await expect(page.getByText("Connected to Google.")).toBeVisible();
+		await expect(page).toHaveURL(/\/settings\?ref=example#connections$/);
+		await expect(page.locator("#connections-heading")).toBeInViewport();
+		await page.reload();
+		await expect(page.getByText("Connected to Google.")).toHaveCount(0);
 	});
 
 	test("one Save, with Discard inert until something is dirty", async ({
@@ -126,68 +151,17 @@ test.describe("Profile tab — desktop", () => {
 		await expect(discard).toBeDisabled();
 	});
 
-	test("keeps the password eyebrow and drops the duplicate page intros", async ({
-		page,
-	}) => {
-		await openSettings(page);
-		const passwordLabel = page.getByText("Change password — optional");
-		await expect(passwordLabel).toHaveCSS("text-transform", "uppercase");
-		await expect(passwordLabel).toHaveCSS("font-size", "11px");
-		await expect(
-			page.locator("p.settings-group-label").filter({ hasText: /^Profile$/ }),
-		).toHaveCount(0);
-
-		await page.getByRole("tab", { name: "Connections" }).click();
-		await expect(page.getByTestId("connections-overview")).toBeVisible();
-		await expect(
-			page
-				.locator("p.settings-group-label")
-				.filter({ hasText: /^Connections$/ }),
-		).toHaveCount(0);
-	});
-
-	test("restores the selected settings tab on reload, Back, and Forward", async ({
-		page,
-	}) => {
-		await openSettings(page);
-		const tab = (name: string) => page.getByRole("tab", { name, exact: true });
-		await tab("Connections").click();
-		await expect(page).toHaveURL(/section=connections$/);
-		await page.reload();
-		await expect(tab("Connections")).toHaveAttribute("aria-selected", "true");
-		await tab("Administration").click();
-		await expect(page).toHaveURL(/section=administration$/);
-		await expect(tab("Administration")).toHaveAttribute(
-			"aria-selected",
-			"true",
-		);
-		await page.goBack();
-		await expect(tab("Connections")).toHaveAttribute("aria-selected", "true");
-		await page.goForward();
-		await expect(tab("Administration")).toHaveAttribute(
-			"aria-selected",
-			"true",
-		);
-		await tab("Profile").click();
-		await expect(page).toHaveURL(/\/settings$/);
-		await expect(tab("Profile")).toHaveAttribute("aria-selected", "true");
-		await page.goto("/settings/admin");
-		await expect(tab("Administration")).toHaveAttribute(
-			"aria-selected",
-			"true",
-		);
-	});
-
 	test("rows light up on hover without moving", async ({ page }) => {
 		await openSettings(page);
 
-		// Match the `settings-row` class TOKEN: `settings-row-text` and
-		// `settings-rows` would both satisfy a naive contains().
+		// Match the `setting` class TOKEN: `setting-text` and
+		// `settings` would both satisfy a naive contains().
 		const row = page
 			.getByText("Appearance", { exact: true })
 			.locator(
-				"xpath=ancestor::div[contains(concat(' ', normalize-space(@class), ' '), ' settings-row ')][1]",
+				"xpath=ancestor::div[contains(concat(' ', normalize-space(@class), ' '), ' setting ')][1]",
 			);
+		await row.scrollIntoViewIfNeeded();
 		const before = await row.boundingBox();
 		const restingBackground = await row.evaluate(
 			(el) => getComputedStyle(el).backgroundColor,
@@ -207,21 +181,34 @@ test.describe("Profile tab — desktop", () => {
 	});
 });
 
-test.describe("Assistant behaviour — personal instructions", () => {
+test("a member cannot open Administration directly or from Settings", async ({
+	page,
+}) => {
+	const user = await createTourUser("en");
+	await login(page, user.email, user.password);
+	await page.goto("/admin");
+	await expect(page).toHaveURL(/\/settings$/);
+	const nav = page.getByRole("navigation", { name: "Settings sections" });
+	await expect(nav.getByRole("link", { name: "Administration" })).toHaveCount(
+		0,
+	);
+	await expect(page.getByTestId("admin-system-screen")).toHaveCount(0);
+});
+
+test.describe("Assistant — personal instructions", () => {
 	test.beforeEach(async ({ page }) => {
 		await page.setViewportSize({ width: 1440, height: 1000 });
 		await login(page);
 	});
 
-	test("is the first row above Memory, and one dialog is the only way to change it", async ({
+	test("keeps personal instructions in Assistant and opens one dialog", async ({
 		page,
 	}) => {
 		await openSettings(page);
 
 		const card = assistantCard(page);
-		const rows = card.locator("div.settings-row");
+		const rows = card.locator("div.setting");
 		await expect(rows.first()).toContainText("Personal instructions");
-		await expect(rows.nth(1)).toContainText("Memory");
 
 		// Whatever a previous run left behind is cleared first, so "nothing is
 		// set" is a state this test makes rather than one it hopes for.
@@ -279,7 +266,7 @@ test.describe("Assistant behaviour — personal instructions", () => {
 	});
 });
 
-test.describe("Profile tab — 390px", () => {
+test.describe("Settings — 390px", () => {
 	test.beforeEach(async ({ page }) => {
 		await page.setViewportSize({ width: 390, height: 844 });
 		await login(page);
@@ -342,35 +329,123 @@ test.describe("Profile tab — 390px", () => {
 		expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth + 1);
 	});
 
-	test("offers a four-chip jump-list that scrolls to a card and hides nothing", async ({
+	test("opens the current section sheet and closes it from keyboard or selection", async ({
 		page,
 	}) => {
 		await openSettings(page);
+		const nav = page.getByRole("navigation", { name: "Settings sections" });
+		const current = nav.getByRole("button", { name: "Account" });
+		expect((await current.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+		await current.click();
+		const sheet = page.getByRole("dialog", { name: "Sections" });
+		await expect(sheet).toBeVisible();
+		await page.keyboard.press("Escape");
+		await expect(sheet).toBeHidden();
+		await expect(current).toBeFocused();
+		await current.click();
+		await sheet.getByRole("link", { name: "Connections" }).click();
+		await expect(sheet).toBeHidden();
+		await expect(
+			nav.getByRole("button", { name: "Connections" }),
+		).toBeVisible();
+		await expect(page.locator("#connections-heading")).toBeInViewport();
+		await expect(
+			page.getByRole("switch", { name: "Send with Enter" }),
+		).toBeHidden();
+	});
 
-		const nav = page.getByRole("navigation", { name: "Jump to a section" });
-		await expect(nav).toBeVisible();
-		const chips = nav.getByRole("link");
-		await expect(chips).toHaveCount(4);
-
-		// Every chip is a 44px target.
-		for (const chip of await chips.all()) {
-			const box = await chip.boundingBox();
-			if (!box) throw new Error("Chip did not lay out");
-			expect(box.height).toBeGreaterThanOrEqual(44);
+	test("reflows at 320px and 200 percent zoom", async ({ page }) => {
+		for (const width of [320, 720]) {
+			await page.setViewportSize({ width, height: 640 });
+			await openSettings(page);
+			if (width === 720)
+				await page.evaluate(() => {
+					document.documentElement.style.zoom = "200%";
+				});
+			const nav = page.getByRole("navigation", { name: "Settings sections" });
+			await expect(nav.getByRole("button")).toBeVisible();
+			expect(
+				await page
+					.getByTestId("settings-scroller")
+					.evaluate((element) => element.scrollWidth - element.clientWidth),
+			).toBeLessThanOrEqual(1);
 		}
+	});
 
-		// Jumping is a shortcut, not a filter: the card it skips past is still
-		// on the page before AND after the jump.
-		await expect(
-			page.getByRole("heading", { name: "Data & privacy", exact: true }),
-		).toBeAttached();
-		await chips.nth(3).click();
-		await expect(
-			page.getByRole("heading", { name: "Data & privacy", exact: true }),
-		).toBeInViewport({ timeout: 5000 });
-		await expect(
-			page.getByRole("heading", { name: "Your account", exact: true }),
-		).toBeAttached();
+	test("keeps the private processing tooltip in bounds in Hungarian", async ({
+		page,
+	}) => {
+		const user = await createTourUser("hu");
+		await login(page, user.email, user.password);
+		await page.goto("/settings#connections");
+		await expect(page.locator(".section-index-current")).toBeVisible();
+		const card = page.getByTestId("connections-locality");
+		const trigger = card.locator(".tooltip-trigger");
+		await trigger.focus();
+		const tip = card.getByRole("tooltip");
+		await expect(tip).toBeVisible();
+		const box = await tip.boundingBox();
+		expect(box?.x).toBeGreaterThanOrEqual(0);
+		expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(390);
+		await page.keyboard.press("Escape");
+		await expect(tip).toBeHidden();
+		await expect(trigger).toBeFocused();
+		expect(
+			await page
+				.getByTestId("settings-scroller")
+				.evaluate((element) => element.scrollWidth - element.clientWidth),
+		).toBeLessThanOrEqual(1);
+	});
+
+	test("returns to the Activity heading after closing the detail view", async ({
+		page,
+	}) => {
+		await page.goto("/settings#activity");
+		await expect(page.locator(".section-index-current")).toBeVisible();
+		const open = page.getByTestId("activity-open");
+		await open.click();
+		const back = page.getByRole("button", { name: "Back to Settings" });
+		await expect(back).toBeFocused();
+		await expect(back).toBeInViewport();
+		await back.click();
+		await expect(open).toBeFocused();
+		await expect(page.locator("#activity-heading")).toBeInViewport();
+		await expect(page).toHaveURL(/#activity$/);
+	});
+
+	test("keeps a direct Connections jump in place as Activity loads", async ({
+		page,
+	}) => {
+		let releaseActivity = () => {};
+		const activityReady = new Promise<void>((resolve) => {
+			releaseActivity = resolve;
+		});
+		await page.route("**/api/analytics*", async (route) => {
+			await activityReady;
+			await route.continue();
+		});
+		try {
+			await page.goto("/settings#connections");
+			const heading = page.locator("#connections-heading");
+			const current = page.locator(".section-index-current");
+			await expect(current).toHaveText("Connections");
+			await expect(heading).toBeInViewport();
+			const initial = await heading.boundingBox();
+			if (!initial) throw new Error("Connections has no layout");
+			releaseActivity();
+			await expect(page.locator("#activity .activity-stats")).toBeAttached();
+			await expect
+				.poll(async () =>
+					Math.abs(
+						((await heading.boundingBox())?.y ?? Number.POSITIVE_INFINITY) -
+							initial.y,
+					),
+				)
+				.toBeLessThan(2);
+			await expect(current).toHaveText("Connections");
+		} finally {
+			releaseActivity();
+		}
 	});
 
 	test("every control in the identity card is at least 44px tall", async ({

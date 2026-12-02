@@ -14,7 +14,7 @@ interface AnalyticsCardProps {
 let { title, header, children }: AnalyticsCardProps = $props();
 </script>
 
-<section class="settings-card">
+<section data-kit class="card">
 	{#if title || header}
 		<header class="mb-4 flex items-center justify-between gap-3">
 			{#if title}

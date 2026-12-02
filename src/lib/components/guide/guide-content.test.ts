@@ -78,8 +78,7 @@ describe("the feature guide's content", () => {
 		}
 	});
 
-	// The person's own Send with Enter switch (Settings > Profile, the last row of
-	// the Preferences card): Show me rings its row. The Your account drawing
+	// The person's own Send with Enter switch (Preferences, available on computers): Show me rings its row. The Your account drawing
 	// shows only that card's first two rows, so the entry lights nothing.
 	it("lists Send with Enter in Your account, after Language and look, with Show me on its Settings row", () => {
 		const account = guideEntriesFor("account");
@@ -102,12 +101,12 @@ describe("the feature guide's content", () => {
 			en: {
 				"guide.entry.sendWithEnter.name": "Send with Enter",
 				"guide.entry.sendWithEnter.line":
-					"Enter sends your message and Shift+Enter starts a new line.",
+					"On a computer, Enter sends your message and Shift+Enter starts a new line.",
 			},
 			hu: {
 				"guide.entry.sendWithEnter.name": "Küldés Enterrel",
 				"guide.entry.sendWithEnter.line":
-					"Az Enter elküldi az üzenetet, a Shift+Enter új sort kezd.",
+					"Számítógépen az Enter elküldi az üzenetet, a Shift+Enter új sort kezd.",
 			},
 		} as const;
 		for (const lang of LANGUAGES) {

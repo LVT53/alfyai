@@ -313,7 +313,7 @@ export async function resetReadAloudVoices(page: Page): Promise<void> {
 export async function openReadAloudSettings(page: Page) {
 	await page.goto("/settings", { waitUntil: "domcontentloaded" });
 	await waitForHydration(page);
-	const card = page.locator("#settings-section-read-aloud");
+	const card = page.locator("#readaloud");
 	await expect(card).toBeVisible({ timeout: 15_000 });
 	await expect(
 		card.getByRole("combobox", { name: "English voice" }),

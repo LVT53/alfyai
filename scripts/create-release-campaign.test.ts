@@ -63,6 +63,18 @@ function png(width: number, height: number): Buffer {
 	return Buffer.concat([signature, ihdr]);
 }
 
+// The published 2.2 decks describe the navigation people saw in 2.2.
+const archivedNavigationLabels: Record<string, { en: string; hu: string }> = {
+	"sidebar.knowledgeBase": { en: "Knowledge base", hu: "Tudásbázis" },
+	"sidebar.settings": { en: "Profile & Settings", hu: "Profil és beállítások" },
+	settingsProfile: { en: "Profile", hu: "Profil" },
+	settings_sectionPreferences: { en: "Preferences", hu: "Beállítások" },
+	"profileTab.assistantTitle": {
+		en: "Assistant behaviour",
+		hu: "Az asszisztens viselkedése",
+	},
+};
+
 const SLIDE_SPECS = [
 	{ slug: "01-redesigned-ui", action: null },
 	{ slug: "02-chat-tools-and-rows", action: "/settings" },
@@ -200,18 +212,6 @@ function options(overrides: Partial<CliOptions> = {}): CliOptions {
 		replaceDraft: false,
 		...overrides,
 	};
-}
-
-// These published 2.2 decks describe the navigation people saw in 2.2.
-const release22SidebarLabels = {
-	"sidebar.knowledgeBase": { en: "Knowledge base", hu: "Tudásbázis" },
-	"sidebar.settings": { en: "Profile & Settings", hu: "Profil és beállítások" },
-} satisfies Record<string, Record<"en" | "hu", string>>;
-
-function release22SidebarLabel(key: string, language: "en" | "hu") {
-	if (key === "sidebar.knowledgeBase" || key === "sidebar.settings") {
-		return release22SidebarLabels[key][language];
-	}
 }
 
 describe("create-release-campaign", () => {
@@ -985,8 +985,8 @@ describe("create-release-campaign", () => {
 				settingsDict,
 			];
 			const label = (key: string, language: "en" | "hu"): string => {
-				const historical = release22SidebarLabel(key, language);
-				if (historical) return historical;
+				const archivedLabel = archivedNavigationLabels[key]?.[language];
+				if (archivedLabel) return archivedLabel;
 				for (const dictionary of dictionaries) {
 					const value = (
 						dictionary[language] as Record<string, string | undefined>
@@ -1274,8 +1274,8 @@ describe("create-release-campaign", () => {
 				settingsDict,
 			];
 			const label = (key: string, language: "en" | "hu"): string => {
-				const historical = release22SidebarLabel(key, language);
-				if (historical) return historical;
+				const archivedLabel = archivedNavigationLabels[key]?.[language];
+				if (archivedLabel) return archivedLabel;
 				for (const dictionary of dictionaries) {
 					const value = (
 						dictionary[language] as Record<string, string | undefined>

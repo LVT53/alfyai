@@ -153,10 +153,10 @@ function confirmDelete() {
 }
 </script>
 
-<section class="settings-card mb-4" data-testid="admin-users-pane">
+<section data-kit class="card mb-4" data-testid="admin-users-pane">
 	<div class="users-header">
 		<div class="min-w-0">
-			<h2 class="settings-section-title !mb-1">{$t('admin.users')}</h2>
+			<h2 class="card-title !mb-1">{$t('admin.users')}</h2>
 			<p class="users-summary">
 				{$t('admin.users.accountSummary', {
 					total: accounts.total,

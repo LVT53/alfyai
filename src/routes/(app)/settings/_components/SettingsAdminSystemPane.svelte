@@ -868,13 +868,15 @@ $effect(() => {
 	void loadEffectiveConfig();
 });
 
-// The Knowledge/tool deep link (/settings?section=tool-health) opens the
+// The Knowledge/tool deep link (/admin#diagnostics) opens the
 // read-only page rather than scrolling a card into the middle of a form.
 $effect(() => {
-	const section = page.url?.searchParams.get("section");
-	if (section === "tool-health") {
+	const section = page.url?.hash;
+	if (section === "#diagnostics") {
 		activePage = "diagnostics";
 		diagnosticsTab = "toolHealth";
+	} else if (section === "#integrations") {
+		activePage = "integrations";
 	}
 });
 
