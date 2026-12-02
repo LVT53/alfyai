@@ -197,6 +197,11 @@ function handleBodyKeydown(event: KeyboardEvent) {
 	event.preventDefault();
 	onActivate?.();
 }
+// Preserve a file extension when the name has to fit a narrow chip.
+let extensionStart = $derived(
+	!tile && (kind === "file" || kind === "queued") ? label.lastIndexOf(".") : -1,
+);
+let extension = $derived(extensionStart > 0 ? label.slice(extensionStart) : "");
 </script>
 
 <span
@@ -281,7 +286,9 @@ function handleBodyKeydown(event: KeyboardEvent) {
 				<span class="composer-chip__tile-status">{status}</span>
 			{/if}
 		{:else}
-			<span class="composer-chip__label">{label}</span>
+			<span class="composer-chip__filename" title={extension ? label : undefined}>
+				<span class="composer-chip__label">{extension ? label.slice(0, extensionStart) : label}</span>{#if extension}<span class="composer-chip__extension">{extension}</span>{/if}
+			</span>
 			{#if meta}
 				<span class="composer-chip__meta" data-testid="composer-chip-meta">· {meta}</span>
 			{/if}
@@ -333,7 +340,7 @@ function handleBodyKeydown(event: KeyboardEvent) {
 		padding: 0 4px 0 9px;
 		border: 1px solid color-mix(in srgb, var(--chip-ink) 26%, var(--border-default) 74%);
 		border-radius: var(--radius-full);
-		background: color-mix(in srgb, var(--chip-ink) 7%, var(--surface-page) 93%);
+		background: var(--soft-track);
 		color: var(--text-primary);
 		font-family: var(--font-sans);
 		font-size: var(--text-xs);
@@ -346,6 +353,7 @@ function handleBodyKeydown(event: KeyboardEvent) {
 
 	.composer-chip--accent {
 		--chip-ink: var(--accent);
+		background: var(--accent-tint);
 	}
 
 	.composer-chip--warning {
@@ -371,7 +379,7 @@ function handleBodyKeydown(event: KeyboardEvent) {
 	}
 
 	.composer-chip--disabled:hover {
-		background: color-mix(in srgb, var(--chip-ink) 7%, var(--surface-page) 93%);
+		background: var(--soft-track);
 	}
 
 	/* The body holds the mark, the label and the meta. It is a <span> for a
@@ -453,6 +461,17 @@ function handleBodyKeydown(event: KeyboardEvent) {
 		min-width: 12px;
 		height: 12px;
 		font-size: 8px;
+	}
+
+	.composer-chip__filename {
+		display: inline-flex;
+		min-width: 0;
+		max-width: 100%;
+	}
+
+	.composer-chip__extension {
+		flex: none;
+		font-weight: 600;
 	}
 
 	.composer-chip__label {

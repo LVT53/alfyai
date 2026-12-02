@@ -429,11 +429,11 @@ const reading = $derived(
 	   queued-message strip, which says something the person still needs to know. A face
 	   that is off carries a dim of its own (MessageInput), which would be halved twice
 	   here: it is let go, and the group's half is its only one. */
-	.composer-box[data-waiting-for-answer] :global(.message-composer > :not(.composer-queued-strip)) {
+	.composer-box[data-waiting-for-answer] :global(:is(.message-composer > :not(.queued-next, .composer-input-surface), .composer-input-surface > *)) {
 		opacity: 0.5;
 	}
 
-	.composer-box[data-waiting-for-answer] :global(.composer-face:disabled) {
+	.composer-box[data-waiting-for-answer] :global(:is(.composer-toolbar .chip:disabled, .submit-action:disabled)) {
 		opacity: 1;
 	}
 

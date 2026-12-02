@@ -1,8 +1,11 @@
 import { expect, type Page, test } from "@playwright/test";
+import { eq } from "drizzle-orm";
 import type {
 	AvailableModelsResponse,
 	ProviderModel,
 } from "../../src/lib/client/api/models";
+import { db } from "../../src/lib/server/db";
+import { users } from "../../src/lib/server/db/schema";
 import {
 	login,
 	openConversationComposer,
@@ -215,4 +218,68 @@ test("an empty or failed catalog remains dismissible and can retry", async ({
 	await guide.getByRole("button", { name: "Close" }).click();
 	await expect(guide).toBeHidden();
 	await expect(page.getByTestId("model-chip")).toBeFocused();
+});
+
+test("the Hungarian toolbar folds its long labels on 390px and 320px phones", async ({
+	page,
+}) => {
+	const name = "Hosszú modellnév a beszélgetés tetejéhez";
+	await db
+		.update(users)
+		.set({ uiLanguage: "hu" })
+		.where(eq(users.email, "admin@local"));
+	try {
+		await page.setViewportSize(phone);
+		await login(page);
+		const models = catalog();
+		models.providers[0].models[0].displayName = name;
+		await page.route("**/api/models", (route) =>
+			route.fulfill({ json: models }),
+		);
+		await page.route("**/api/connections/active-capabilities", (route) =>
+			route.fulfill({
+				json: { served: ["calendar"], defaultOn: ["calendar"], accounts: [] },
+			}),
+		);
+		await startChat(page);
+
+		const toolbar = page.getByTestId("composer-toolbar");
+		const attach = page.getByTestId("attach-toggle");
+		const model = page.getByTestId("model-chip");
+		const connections = page.getByTestId("connections-toggle");
+
+		await expect(model).toHaveAttribute("title", name);
+		await expect(connections.locator(".count-badge")).toHaveText("1");
+		await expect(connections.locator(".chip-label")).toHaveText("Kapcsolatok");
+		await expect(connections.locator(".chip-label")).toBeHidden();
+		await expect(attach.locator(".chip-label")).toBeVisible();
+
+		for (const width of [390, 320]) {
+			await page.setViewportSize({ width, height: 844 });
+			if (width === 320) {
+				await expect(attach.locator(".chip-label")).toBeHidden();
+				await expect(model.locator(".chip-label")).toBeHidden();
+			}
+			await expect
+				.poll(() =>
+					toolbar.evaluate((node) => {
+						const buttons = [...node.querySelectorAll("button.chip")];
+						const tops = buttons.map((button) =>
+							Math.round(button.getBoundingClientRect().top),
+						);
+						return (
+							new Set(tops).size === 1 && node.scrollWidth <= node.clientWidth
+						);
+					}),
+				)
+				.toBe(true);
+		}
+		await model.click();
+		await expect(page.getByRole("dialog")).toBeVisible();
+	} finally {
+		await db
+			.update(users)
+			.set({ uiLanguage: "en" })
+			.where(eq(users.email, "admin@local"));
+	}
 });

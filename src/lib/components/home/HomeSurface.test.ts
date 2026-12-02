@@ -643,17 +643,15 @@ describe("HomeSurface and the guide's Show me", () => {
 		expect(get(spotlightRequest)).toBeNull();
 	});
 
-	it("rings the Thinking button on the bar without opening the menu", async () => {
-		requestSpotlight("composer.thinking");
+	it("rings the Attach pill without opening the menu", async () => {
+		requestSpotlight("composer.attach");
 
 		renderHome();
 		await tick();
 
 		expect(get(spotlightRequest)).toBeNull();
 		vi.advanceTimersToNextFrame();
-		expect(screen.getByTestId("thinking-bar-toggle")).toHaveClass(
-			"spotlight-ring",
-		);
+		expect(screen.getByTestId("attach-toggle")).toHaveClass("spotlight-ring");
 		expect(screen.getByTestId("composer-tools-trigger")).toHaveAttribute(
 			"aria-expanded",
 			"false",

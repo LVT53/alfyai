@@ -501,7 +501,7 @@ test.describe("chat home — Compact", () => {
 		// upwards out of its own footer — the "+" menu, the accounts popover,
 		// the model picker — which is how the menu went unclickable on this
 		// page. (That the menu itself still works here is what
-		// composer-direction-b.spec.ts asserts, on the landing page.)
+		// composer-toolbar.spec.ts asserts, on the landing page.)
 		expect(
 			await page
 				.locator(".home-column")

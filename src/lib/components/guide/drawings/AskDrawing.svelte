@@ -28,10 +28,10 @@ let { lit = null }: { lit?: string | null } = $props();
 			/>
 		</div>
 		<div class="menu">
-			<DrawnMenu {lit} rows={['attach', 'library', 'skills', 'atlas', 'model']} spots={{ attach: 'attach', atlas: 'atlas', model: 'model' }} />
+			<DrawnMenu {lit} rows={['attach', 'library', 'skills', 'atlas', 'thinking', 'model']} spots={{ atlas: 'atlas', thinking: 'thinking', model: 'model' }} />
 		</div>
 		<div class="composer">
-			<DrawnComposer {lit} menuOpen spots={{ thinking: 'thinking' }} />
+			<DrawnComposer {lit} menuOpen attachSpot="attach" />
 		</div>
 	</div>
 </DrawingFrame>
@@ -59,7 +59,7 @@ let { lit = null }: { lit?: string | null } = $props();
 
 	.menu {
 		position: absolute;
-		bottom: calc(var(--u) * 46);
+		bottom: calc(var(--u) * 62);
 		left: calc(var(--u) * 12);
 		width: calc(var(--u) * 150);
 	}

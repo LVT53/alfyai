@@ -2,19 +2,20 @@
 import type { StopHostCallback } from "$lib/client/normal-chat-client-turn-runtime";
 import { runUndoable } from "$lib/client/undoable";
 import { onMount, tick, untrack } from "svelte";
+import { slide } from "svelte/transition";
+import {
+	MOTION_DURATION,
+	MOTION_EASE,
+	reducedMotionAware,
+} from "$lib/utils/motion";
 import {
 	Ban,
 	Bell,
-	Brain,
 	Clock,
-	Paperclip,
 	Pencil,
-	Plug,
-	Plus,
 	RotateCw,
 	Send,
 	Square,
-	VenetianMask,
 	X,
 } from "@lucide/svelte";
 import { goto } from "$app/navigation";
@@ -115,14 +116,13 @@ import {
 	clearComposerQuoteRequest,
 	composerQuoteRequest,
 } from "$lib/stores/composer-quote";
-import { spotlightTarget } from "$lib/actions/spotlight";
 import { pendingSpotlight, spotlightRequest } from "$lib/stores/spotlight";
 import ContextUsageRing from "./ContextUsageRing.svelte";
 import { followAnchor } from "./anchored-popup";
 import AttachmentOutline from "./AttachmentOutline.svelte";
 import AttachmentPickerSheet from "./AttachmentPickerSheet.svelte";
 import ComposerToolsMenu from "./ComposerToolsMenu.svelte";
-import ModelSelector from "./ModelSelector.svelte";
+import ComposerToolbar from "./ComposerToolbar.svelte";
 import ModelSelectionGuideModal from "./ModelSelectionGuideModal.svelte";
 import IncognitoPopover, {
 	type IncognitoPopoverCloseReason,
@@ -136,7 +136,6 @@ import {
 	attachTooltip,
 	type ComposerTooltip,
 	opensComposerMenu,
-	thinkingTooltip,
 } from "./composer-bar";
 import {
 	attachmentReadinessReasonKey,
@@ -1160,6 +1159,7 @@ let hasComposerChips = $derived(
 const SLASH_SHORTCUT_HINT_KEY = "alfyai:composer:slashHintDismissed";
 let slashHintDismissed = $state(false);
 let isComposerFocused = $state(false);
+let fieldPointerFocus = $state(false);
 // Not on a touch screen (FB-9): there is no "/" key to press, only wasted space.
 let showSlashHint = $derived(
 	showSlashHintProp &&
@@ -1323,6 +1323,10 @@ let composerPlaceholder = $derived(
 // animates it) or the fonts arrive. Without a width or a canvas (a test renderer)
 // it is left as it is.
 let textareaWidth = $state(0);
+let textareaHeight = $state<number | null>(null);
+let textareaWrapsOnPhone = $state(false);
+let submitActions = $state<HTMLDivElement>();
+const queuedSlide = reducedMotionAware(slide);
 let placeholderFontEpoch = $state(0);
 let fittedPlaceholder = $state<string | null>(null);
 $effect(() => {
@@ -1566,7 +1570,7 @@ const totalConnectionCount = $derived(
 		: availableCapabilities.length,
 );
 
-// ── Direction B: the three icons on the bar ──────────────────────────
+// Toolbar state and labels
 //
 // Everything the bar draws comes from composer-bar.ts, so the on-states, the
 // badge and the wording are one set of rules rather than three sets of
@@ -1599,7 +1603,6 @@ let accountsLabel = $derived(
 		),
 	),
 );
-let thinkingLabel = $derived(resolveTooltip(thinkingTooltip(thinkingIsOn)));
 
 // The ring is a measurement, not a switch — so it appears once there is
 // something to measure and stays away until then. A ring reading "0" with a
@@ -1931,16 +1934,38 @@ function adjustHeight() {
 	if (!textarea) return;
 	requestAnimationFrame(() => {
 		if (!textarea) return;
-		// Map the legacy `innerWidth < 768` rule onto the shared viewport tier.
-		// "phone" (< 640) is the closest bucket; 768 sits inside the phone/tablet
-		// transition but historically only sub-768 widths got the compact layout.
-		const isMobileDevice = viewportStore.tier === "phone";
-		const minHeight = isMobileDevice ? 72 : 88;
+		const phone = viewportStore.tier === "phone";
+		const minHeight = phone ? 44 : 40;
+		const keyboardVisible =
+			phone &&
+			window.visualViewport != null &&
+			window.innerHeight - window.visualViewport.height > 120;
+		const maxHeight = phone ? (keyboardVisible ? 92 : 140) : 212;
+		const scrollTop = textarea.scrollTop;
 		textarea.style.height = `${minHeight}px`;
-		const maxHeight = isMobileDevice ? 112 : 240;
-		textarea.style.height = `${Math.max(minHeight, Math.min(textarea.scrollHeight, maxHeight))}px`;
-		// The height just changed, so the scrollbar may have appeared or gone.
-		// Re-read the client box here instead of waiting on a resize callback.
+		const fieldWidth =
+			textarea.parentElement?.clientWidth ?? textarea.clientWidth;
+		const buttonWidth = submitActions?.offsetWidth ?? 0;
+		const inlineWidth =
+			textareaWrapsOnPhone && buttonWidth > 0
+				? Math.max(0, fieldWidth - buttonWidth - 6)
+				: fieldWidth;
+		if (phone && inlineWidth > 0) textarea.style.width = `${inlineWidth}px`;
+		const wraps = phone && textarea.scrollHeight > minHeight;
+		if (wraps && !textareaWrapsOnPhone && buttonWidth > 0) {
+			textarea.style.width = `${fieldWidth + buttonWidth + 6}px`;
+		} else if (wraps) {
+			textarea.style.width = "";
+		}
+		const measuredHeight = Math.max(
+			minHeight,
+			Math.min(textarea.scrollHeight, maxHeight),
+		);
+		textarea.style.width = "";
+		textareaWrapsOnPhone = wraps;
+		textarea.style.height = `${measuredHeight}px`;
+		textarea.scrollTop = scrollTop;
+		textareaHeight = measuredHeight;
 		textareaWidth = textarea.clientWidth;
 	});
 }
@@ -2122,6 +2147,7 @@ function handleTextareaFocus() {
 
 function handleTextareaBlur() {
 	isComposerFocused = false;
+	fieldPointerFocus = false;
 }
 
 function dismissSlashHint() {
@@ -2573,6 +2599,7 @@ onMount(() => {
 	// draft on every reload.
 	if (textarea?.value) syncTextareaValueFromDom();
 	window.addEventListener("resize", adjustHeight);
+	window.visualViewport?.addEventListener("resize", adjustHeight);
 	onUploadReady?.(uploadFiles);
 	onCapabilitiesReady?.(ensureCapabilitiesLoaded, enabledCapabilitiesForSend);
 	// One poller for the composer's whole attachment list, armed by the
@@ -2603,6 +2630,7 @@ onMount(() => {
 	return () => {
 		dismissDraftClearToasts();
 		window.removeEventListener("resize", adjustHeight);
+		window.visualViewport?.removeEventListener("resize", adjustHeight);
 		stopWatchingPhoneViewport();
 		clearLongPress();
 		extractionPoller?.stop();
@@ -4405,30 +4433,36 @@ async function emitDraftChange(
 		</div>
 	{/if}
 
-	<div bind:this={composerBox} class="message-composer relative z-[2] flex min-h-[70px] flex-col rounded-[1.25rem] border border-border px-[8px] pt-[8px] pb-0 transition-all duration-150 focus-within:border-focus-ring md:min-h-[78px] md:px-[10px] md:pt-[10px]">
-		{#if editing}
-			<!-- Editing a sent message: one quiet line at the top of the box. With
-			     later replies the label becomes the one thing worth reading. -->
-			<div class="composer-edit-strip" data-testid="composer-edit-strip">
-				<Pencil size={14} strokeWidth={2} aria-hidden="true" />
-				<span
-					class="composer-edit-strip__label"
-					class:composer-edit-strip__label--warning={editing.laterReplies > 0}
-					role="status"
-					data-testid="composer-edit-label"
-				>
-					{editing.laterReplies > 0
-						? $t('chat.editLaterReplies', { count: editing.laterReplies })
-						: $t('messageBubble.editMessage')}
+	<div bind:this={composerBox} class="message-composer relative z-[2] flex flex-col">
+		{#if hasQueuedMessage}
+			<div
+				class="queued-next"
+				data-testid="queued-message-banner"
+				in:queuedSlide={{ duration: MOTION_DURATION.standard, easing: MOTION_EASE.out }}
+				out:queuedSlide={{ duration: MOTION_DURATION.micro, easing: MOTION_EASE.in }}
+			>
+				<span class="queued-next-icon" aria-hidden="true">
+					<Clock size={14} strokeWidth={2} />
+				</span>
+				<span class="queued-next-label">{$t('chat.queuedNext')}</span>
+				<span class="queued-next-preview">
+					{queuedMessagePreview || $t('chat.nextMessageQueued')}
 				</span>
 				<button
+					data-testid="delete-queued-button"
 					type="button"
-					class="composer-edit-strip__cancel"
-					data-testid="composer-edit-cancel"
-					disabled={disabled && isGenerating}
-					onclick={cancelEdit}
+					class="btn-ghost btn-sm"
+					onclick={deleteQueuedMessage}
 				>
-					{$t('common.cancel')}
+					{$t('chat.delete')}
+				</button>
+				<button
+					data-testid="edit-queued-button"
+					type="button"
+					class="btn-ghost btn-sm"
+					onclick={editQueuedMessage}
+				>
+					{$t('chat.edit')}
 				</button>
 			</div>
 		{/if}
@@ -4441,314 +4475,254 @@ async function emitDraftChange(
 			disabled={isComposerDisabled}
 			onchange={(event) => uploadFiles((event.currentTarget as HTMLInputElement).files)}
 		/>
-		<!-- The field wrapper exactly matches the textarea's border box, so the
-		     clipping viewport can be pinned to it and never move. Only the
-		     mirrored content INSIDE the viewport follows the scroll; moving the
-		     clipping box itself is what blanked a full, scrolled composer. -->
-		<div class="composer-field">
-			<textarea
-				data-testid="message-input"
-				bind:this={textarea}
-				bind:value={message}
-				oninput={handleInput}
-				onselect={handleSelect}
-				onscroll={handleTextareaScroll}
-				onkeydown={handleKeydown}
-				onkeyup={handleKeyup}
-				onpaste={handlePaste}
-				onfocus={handleTextareaFocus}
-				onblur={handleTextareaBlur}
-				disabled={isComposerDisabled}
-				aria-controls={showCommandTray ? 'composer-command-tray' : undefined}
-				aria-activedescendant={activeCommandRow ? `composer-command-${activeCommandRow.id}` : undefined}
-				placeholder={fittedPlaceholder ?? composerPlaceholder}
-				class="composer-textarea min-h-[72px] w-full resize-none overflow-y-auto border-0 bg-transparent px-[13px] py-[7px] text-left text-[14px] leading-[1.5] font-sans text-text-primary placeholder:font-sans placeholder:text-[14px] placeholder:text-text-muted focus:outline-none focus:ring-0 md:min-h-[88px] md:px-[16px] md:py-[8px]"
-				class:composer-textarea--link-overlay-active={composerTextSegments.length > 0}
-				rows="1"
-			></textarea>
-			{#if composerTextSegments.length > 0}
-				<!-- The viewport's width is the textarea's clientWidth, so when a
-				     scrollbar takes space the mirrored lines wrap where the real
-				     ones do. `width: 100%` is the pre-measurement fallback. -->
-				<div
-					class="composer-link-overlay"
-					data-testid="composer-link-overlay"
-					style:width={textareaWidth > 0 ? `${textareaWidth}px` : undefined}
-				>
-					<div
-						class="composer-link-highlights"
-						style={`transform: translateY(-${linkHighlightScrollTop}px);`}
-					>
-						{#each composerTextSegments as segment}
-							{#if segment.kind === 'link'}
-								<a href={segment.href} target="_blank" rel="noopener noreferrer">{segment.text}</a>
-							{:else}
-								<span>{segment.text}</span>
-							{/if}
-						{/each}
-					</div>
-				</div>
-			{/if}
-		</div>
 
-	<!-- Chips redesign (owner-approved boards, 2026-09-15). Five stacked
-	     lists — one per feature — become ONE wrapping row between the
-	     textarea and the action row. The order is stable and deliberate:
-	     behaviour chips (skill, web, Atlas) lead, material (files, images,
-	     quotes, linked Library documents) follows, so removing one chip
-	     never moves another, and on a phone the expensive, turn-changing
-	     ones are the chips you can always see without scrolling.
-
-	     Each chip carries exactly one control, its ×. The Atlas notify bell,
-	     which used to be a second, identical-looking button INSIDE the chip,
-	     is now a disclosure beside it; so is a document's outline. -->
-	{#if (hasComposerChips && !editing) || isOverMaxLength}
-		<ComposerChipRow
-			label={$t('composerChips.rowLabel')}
-			scrollOnPhone={isPhone}
-			focusFallback={() => textarea?.focus()}
-		>
-			{#snippet children()}
-				{#if !editing}
-				{#if composerCommandRegistryEnabled && pendingSkill}
-					<li class="composer-chip-item">
-						<ComposerChip
-							kind="skill"
-							label={pendingSkill.displayName}
-							status={pendingSkill.unavailable ? $t('pendingSkill.unavailable') : null}
-							removable
-							removeLabel={$t('pendingSkill.removeA11y', { name: pendingSkill.displayName })}
-							onRemove={removePendingSkill}
-							testId="composer-chip-skill"
-						/>
-					</li>
-				{/if}
-
-				<!-- Owner decision (1): with an Atlas profile selected the server
-				     ignores web search entirely, so the composer stops promising
-				     it rather than drawing a chip that means nothing. -->
-				{#if forceWebSearch && !selectedAtlasProfile}
-					<li class="composer-chip-item">
-						<ComposerChip
-							kind="web"
-							label={$t('composerTools.webSearch')}
-							removable
-							removeLabel={$t('composerTools.removeWebSearch')}
-							onRemove={() => setForceWebSearch(false)}
-							testId="composer-chip-web"
-						/>
-					</li>
-				{/if}
-
-				{#if selectedAtlasProfile}
-					<li class="composer-chip-item">
-						<ComposerChip
-							kind="atlas"
-							label={$t('composerTools.atlas')}
-							meta={atlasChipMeta}
-							status={atlasPushStatus !== 'idle' ? atlasPushStatusLabel() : null}
-							removable
-							removeLabel={$t('composerTools.removeAtlas')}
-							onRemove={removeAtlasProfile}
-							testId="composer-chip-atlas"
-						/>
-						<button
-							type="button"
-							class="composer-chip-disclosure"
-							data-testid="composer-chip-atlas-notify"
-							aria-label={$t('browserPush.enableAtlasA11y')}
-							title={$t('browserPush.enableAtlasA11y')}
-							onclick={enableAtlasPushNotifications}
-						>
-							<Bell size={13} strokeWidth={2} aria-hidden="true" />
-						</button>
-					</li>
-				{/if}
-
-				<!-- The extraction ledger speaks here. A running job's clause is
-				     the MUTED meta after the middle dot, because nothing has
-				     gone wrong; only a failure takes the chip's danger slot.
-				     Retry and Cancel stand BESIDE the pill, like the Atlas
-				     bell and the outline disclosure — a chip still has exactly
-				     one control of its own, its ×.
-				     While the file cannot be sent yet — bytes still moving, or
-				     the read pending — the ×'s slot wears a spinner instead:
-				     there is nothing useful to remove. A failed chip keeps its
-				     ×, wears a short danger clause, and reveals the full
-				     explanation on hover/focus. -->
-				{#each pictureChipSlots as slot (slot.type === 'ref' ? `ref:${pictureRefs[slot.index].imageFileId}` : `att:${pendingAttachments[slot.index].artifact.id}`)}
-				{#if slot.type === 'ref'}
-					{@const pictureRef = pictureRefs[slot.index]}
-					<li class="composer-chip-item">
-						<ComposerChip
-							kind="image"
-							label={pictureRefNames.get(pictureRef.imageFileId) ?? pictureRef.name}
-							thumbnailUrl={imageFileUrl(pictureRef.imageFileId, { variant: 'thumb', conversationId: resolvedConversationId })}
-							number={pictureNumbers.get(pictureKey({ kind: 'ref', imageFileId: pictureRef.imageFileId })) ?? null}
-							tile
-							removable
-							removeLabel={$t('composerChips.removePicture', { name: pictureRefNames.get(pictureRef.imageFileId) ?? pictureRef.name })}
-							onRemove={() => onRemovePictureRef?.(pictureRef.imageFileId)}
-							testId="composer-chip-picture"
-						/>
-					</li>
-				{:else}
-					{@const attachment = pendingAttachments[slot.index]}
-					{@const extraction = extractionJobs[attachment.artifact.id] ?? null}
-					{@const chip = extractionChipState(extraction, {
-						picture: isPictureForModel(attachment.artifact, pictureOptionsFor(attachment.artifact)),
-					})}
-					{@const failure = attachmentChipFailure(extraction, attachment, pictureOptionsFor(attachment.artifact))}
-					{@const attachmentBusy = failure.kind === 'busy'}
-					{@const extractionBusy = extractionActionIds.has(attachment.artifact.id)}
-					{@const failureDetail = attachmentFailureDetail(attachment, failure, $t)}
-					<li class="composer-chip-item">
-						<ComposerChipFailureDetails detail={failureDetail}>
-							{#snippet children(detailsId)}
-								<ComposerChip
-									kind={attachmentChipKind(attachment.artifact)}
-									label={attachment.artifact.name}
-									meta={chip.progressKey
-										? $t(asI18nKey(chip.progressKey))
-										: chipMetaText(attachment.artifact)}
-									status={attachmentChipStatus(failure)}
-									dashed={chip.dashed || attachmentBusy}
-									busy={attachmentBusy}
-									busyLabel={attachmentBusy
-										? $t('composerChips.busyPreparing', { name: attachment.artifact.name })
-										: ''}
-									detailsId={detailsId}
-									thumbnailUrl={attachmentThumbnailUrl(attachment.artifact)}
-									number={pictureNumbers.get(pictureKey({ kind: 'upload', artifactId: attachment.artifact.id })) ?? null}
-									tile={attachmentChipKind(attachment.artifact) === 'image'}
-									markLetters={imageMarks?.uploadArtifactId === attachment.artifact.id ? imageMarks.marks.map((mark) => mark.letter) : null}
-									onActivate={onOpenAttachment && attachmentChipKind(attachment.artifact) === 'image' ? () => onOpenAttachment(attachment.artifact) : undefined}
-									activateLabel={$t('composerChips.openAttachment', { name: attachment.artifact.name })}
-									removable
-									removeLabel={$t('composerChips.removeAttachment', { name: attachment.artifact.name })}
-									onRemove={() => removePendingAttachment(attachment.artifact.id)}
-									testId="composer-chip-attachment"
-								/>
-							{/snippet}
-						</ComposerChipFailureDetails>
-						{#if chip.canRetry}
-							<button
-								type="button"
-								class="composer-chip-disclosure"
-								data-testid="composer-chip-extraction-retry"
-								aria-label={$t('chat.extraction.retryA11y', { name: attachment.artifact.name })}
-								title={extractionBusy ? $t('chat.extraction.busy') : $t('chat.extraction.retry')}
-								disabled={extractionBusy}
-								aria-busy={extractionBusy}
-								onclick={(event) => void retryAttachmentExtraction(event, attachment.artifact.id, attachment.artifact.name)}
-							>
-								<RotateCw size={13} strokeWidth={2} aria-hidden="true" />
-							</button>
-						{/if}
-						{#if chip.canCancel}
-							<button
-								type="button"
-								class="composer-chip-disclosure"
-								data-testid="composer-chip-extraction-cancel"
-								aria-label={$t('chat.extraction.cancelA11y', { name: attachment.artifact.name })}
-								title={extractionBusy ? $t('chat.extraction.busy') : $t('chat.extraction.cancel')}
-								disabled={extractionBusy}
-								aria-busy={extractionBusy}
-								onclick={(event) => void cancelAttachmentExtraction(event, attachment.artifact.id, attachment.artifact.name)}
-							>
-								<Ban size={13} strokeWidth={2} aria-hidden="true" />
-							</button>
-						{/if}
-						{#if attachment.artifact.outline && attachment.artifact.outline.length > 0}
-							<AttachmentOutline
-								outline={attachment.artifact.outline}
-								onQuote={insertQuoteAtCursor}
-								variant="disclosure"
-								disclosureLabel={$t('composerChips.outlineDisclosure', { name: attachment.artifact.name })}
-							/>
-						{/if}
-					</li>
-				{/if}
-				{/each}
-
-				<!-- Plan 2b T6 — the marks drawn on one picture: ONE image chip,
-				     named by its letters, with the picture's thumbnail and the
-				     number the picture goes by in this message. -->
-				{#if imageMarks}
-					{@const markLabel = $t('composerChips.marks', { letters: imageMarks.marks.map((mark) => mark.letter).join(', ') })}
-					<li class="composer-chip-item">
-						<ComposerChip
-							kind="image"
-							label={markLabel}
-							thumbnailUrl={imageMarks.imageFileId ? imageFileUrl(imageMarks.imageFileId, { variant: 'thumb', conversationId: resolvedConversationId }) : attachmentThumbnailUrl({ id: imageMarks.uploadArtifactId, name: imageMarks.name })}
-							number={null}
-							removable
-							removeLabel={$t('composerChips.removeMarks')}
-							onRemove={() => onClearMarks?.()}
-							testId="composer-chip-marks"
-						/>
-					</li>
-				{/if}
-
-				<!-- OQ6 — a file whose bytes are still moving. No artifact id
-				     exists yet, so it cannot be removed or cancelled; it is a
-				     promise that a real chip is coming, in the place the real
-				     chip will take. The spinner stands where the × will be. -->
-				{#each optimisticUploads as upload (upload.id)}
-					<li class="composer-chip-item">
-						<ComposerChip
-							kind="queued"
-							label={upload.name}
-							meta={$t('chat.extraction.uploading')}
-							dashed
-							busy
-							busyLabel={$t('composerChips.busyUploading', { name: upload.name })}
-							testId="composer-chip-upload"
-						/>
-					</li>
-				{/each}
-
-				{#each pendingQuotes as quote (quote.id)}
-					<li class="composer-chip-item">
-						<ComposerChip
-							kind="quote"
-							label={quote.label}
-							removable
-							removeLabel={$t('composerChips.removeQuote', { name: quote.label })}
-							onRemove={() => removePendingQuote(quote.id)}
-							testId="composer-chip-quote"
-						/>
-					</li>
-				{/each}
-
-				{#if composerCommandRegistryEnabled}
-					{#each effectiveLinkedSources as source (source.displayArtifactId)}
+		{#if (hasComposerChips && !editing) || isOverMaxLength}
+			<ComposerChipRow
+				label={$t('composerChips.rowLabel')}
+				twoRowsOnPhone={isPhone}
+				focusFallback={() => textarea?.focus()}
+			>
+				{#snippet children()}
+					{#if !editing}
+					{#if composerCommandRegistryEnabled && pendingSkill}
 						<li class="composer-chip-item">
 							<ComposerChip
-								kind="library"
-								label={source.name}
+								kind="skill"
+								label={pendingSkill.displayName}
+								status={pendingSkill.unavailable ? $t('pendingSkill.unavailable') : null}
 								removable
-								removeLabel={$t('composerChips.removeLinkedDocument', { name: source.name })}
-								onRemove={() => removeLinkedSource(source.displayArtifactId)}
-								testId="composer-chip-linked"
+								removeLabel={$t('pendingSkill.removeA11y', { name: pendingSkill.displayName })}
+								onRemove={removePendingSkill}
+								testId="composer-chip-skill"
+							/>
+						</li>
+					{/if}
+
+					<!-- Owner decision (1): with an Atlas profile selected the server
+					     ignores web search entirely, so the composer stops promising
+					     it rather than drawing a chip that means nothing. -->
+					{#if forceWebSearch && !selectedAtlasProfile}
+						<li class="composer-chip-item">
+							<ComposerChip
+								kind="web"
+								label={$t('composerTools.webSearch')}
+								removable
+								removeLabel={$t('composerTools.removeWebSearch')}
+								onRemove={() => setForceWebSearch(false)}
+								testId="composer-chip-web"
+							/>
+						</li>
+					{/if}
+
+					{#if selectedAtlasProfile}
+						<li class="composer-chip-item">
+							<ComposerChip
+								kind="atlas"
+								label={$t('composerTools.atlas')}
+								meta={atlasChipMeta}
+								status={atlasPushStatus !== 'idle' ? atlasPushStatusLabel() : null}
+								removable
+								removeLabel={$t('composerTools.removeAtlas')}
+								onRemove={removeAtlasProfile}
+								testId="composer-chip-atlas"
+							/>
+							<button
+								type="button"
+								class="composer-chip-disclosure"
+								data-testid="composer-chip-atlas-notify"
+								aria-label={$t('browserPush.enableAtlasA11y')}
+								title={$t('browserPush.enableAtlasA11y')}
+								onclick={enableAtlasPushNotifications}
+							>
+								<Bell size={13} strokeWidth={2} aria-hidden="true" />
+							</button>
+						</li>
+					{/if}
+
+					<!-- The extraction ledger speaks here. A running job's clause is
+					     the MUTED meta after the middle dot, because nothing has
+					     gone wrong; only a failure takes the chip's danger slot.
+					     Retry and Cancel stand BESIDE the pill, like the Atlas
+					     bell and the outline disclosure — a chip still has exactly
+					     one control of its own, its ×.
+					     While the file cannot be sent yet — bytes still moving, or
+					     the read pending — the ×'s slot wears a spinner instead:
+					     there is nothing useful to remove. A failed chip keeps its
+					     ×, wears a short danger clause, and reveals the full
+					     explanation on hover/focus. -->
+					{#each pictureChipSlots as slot (slot.type === 'ref' ? `ref:${pictureRefs[slot.index].imageFileId}` : `att:${pendingAttachments[slot.index].artifact.id}`)}
+					{#if slot.type === 'ref'}
+						{@const pictureRef = pictureRefs[slot.index]}
+						<li class="composer-chip-item">
+							<ComposerChip
+								kind="image"
+								label={pictureRefNames.get(pictureRef.imageFileId) ?? pictureRef.name}
+								thumbnailUrl={imageFileUrl(pictureRef.imageFileId, { variant: 'thumb', conversationId: resolvedConversationId })}
+								number={pictureNumbers.get(pictureKey({ kind: 'ref', imageFileId: pictureRef.imageFileId })) ?? null}
+								tile
+								removable
+								removeLabel={$t('composerChips.removePicture', { name: pictureRefNames.get(pictureRef.imageFileId) ?? pictureRef.name })}
+								onRemove={() => onRemovePictureRef?.(pictureRef.imageFileId)}
+								testId="composer-chip-picture"
+							/>
+						</li>
+					{:else}
+						{@const attachment = pendingAttachments[slot.index]}
+						{@const extraction = extractionJobs[attachment.artifact.id] ?? null}
+						{@const chip = extractionChipState(extraction, {
+							picture: isPictureForModel(attachment.artifact, pictureOptionsFor(attachment.artifact)),
+						})}
+						{@const failure = attachmentChipFailure(extraction, attachment, pictureOptionsFor(attachment.artifact))}
+						{@const attachmentBusy = failure.kind === 'busy'}
+						{@const extractionBusy = extractionActionIds.has(attachment.artifact.id)}
+						{@const failureDetail = attachmentFailureDetail(attachment, failure, $t)}
+						<li class="composer-chip-item">
+							<ComposerChipFailureDetails detail={failureDetail}>
+								{#snippet children(detailsId)}
+									<ComposerChip
+										kind={attachmentChipKind(attachment.artifact)}
+										label={attachment.artifact.name}
+										meta={chip.progressKey
+											? $t(asI18nKey(chip.progressKey))
+											: chipMetaText(attachment.artifact)}
+										status={attachmentChipStatus(failure)}
+										dashed={chip.dashed || attachmentBusy}
+										busy={attachmentBusy}
+										busyLabel={attachmentBusy
+											? $t('composerChips.busyPreparing', { name: attachment.artifact.name })
+											: ''}
+										detailsId={detailsId}
+										thumbnailUrl={attachmentThumbnailUrl(attachment.artifact)}
+										number={pictureNumbers.get(pictureKey({ kind: 'upload', artifactId: attachment.artifact.id })) ?? null}
+										tile={attachmentChipKind(attachment.artifact) === 'image'}
+										markLetters={imageMarks?.uploadArtifactId === attachment.artifact.id ? imageMarks.marks.map((mark) => mark.letter) : null}
+										onActivate={onOpenAttachment && attachmentChipKind(attachment.artifact) === 'image' ? () => onOpenAttachment(attachment.artifact) : undefined}
+										activateLabel={$t('composerChips.openAttachment', { name: attachment.artifact.name })}
+										removable
+										removeLabel={$t('composerChips.removeAttachment', { name: attachment.artifact.name })}
+										onRemove={() => removePendingAttachment(attachment.artifact.id)}
+										testId="composer-chip-attachment"
+									/>
+								{/snippet}
+							</ComposerChipFailureDetails>
+							{#if chip.canRetry}
+								<button
+									type="button"
+									class="composer-chip-disclosure"
+									data-testid="composer-chip-extraction-retry"
+									aria-label={$t('chat.extraction.retryA11y', { name: attachment.artifact.name })}
+									title={extractionBusy ? $t('chat.extraction.busy') : $t('chat.extraction.retry')}
+									disabled={extractionBusy}
+									aria-busy={extractionBusy}
+									onclick={(event) => void retryAttachmentExtraction(event, attachment.artifact.id, attachment.artifact.name)}
+								>
+									<RotateCw size={13} strokeWidth={2} aria-hidden="true" />
+								</button>
+							{/if}
+							{#if chip.canCancel}
+								<button
+									type="button"
+									class="composer-chip-disclosure"
+									data-testid="composer-chip-extraction-cancel"
+									aria-label={$t('chat.extraction.cancelA11y', { name: attachment.artifact.name })}
+									title={extractionBusy ? $t('chat.extraction.busy') : $t('chat.extraction.cancel')}
+									disabled={extractionBusy}
+									aria-busy={extractionBusy}
+									onclick={(event) => void cancelAttachmentExtraction(event, attachment.artifact.id, attachment.artifact.name)}
+								>
+									<Ban size={13} strokeWidth={2} aria-hidden="true" />
+								</button>
+							{/if}
+							{#if attachment.artifact.outline && attachment.artifact.outline.length > 0}
+								<AttachmentOutline
+									outline={attachment.artifact.outline}
+									onQuote={insertQuoteAtCursor}
+									variant="disclosure"
+									disclosureLabel={$t('composerChips.outlineDisclosure', { name: attachment.artifact.name })}
+								/>
+							{/if}
+						</li>
+					{/if}
+					{/each}
+
+					<!-- Plan 2b T6 — the marks drawn on one picture: ONE image chip,
+					     named by its letters, with the picture's thumbnail and the
+					     number the picture goes by in this message. -->
+					{#if imageMarks}
+						{@const markLabel = $t('composerChips.marks', { letters: imageMarks.marks.map((mark) => mark.letter).join(', ') })}
+						<li class="composer-chip-item">
+							<ComposerChip
+								kind="image"
+								label={markLabel}
+								thumbnailUrl={imageMarks.imageFileId ? imageFileUrl(imageMarks.imageFileId, { variant: 'thumb', conversationId: resolvedConversationId }) : attachmentThumbnailUrl({ id: imageMarks.uploadArtifactId, name: imageMarks.name })}
+								number={null}
+								removable
+								removeLabel={$t('composerChips.removeMarks')}
+								onRemove={() => onClearMarks?.()}
+								testId="composer-chip-marks"
+							/>
+						</li>
+					{/if}
+
+					<!-- OQ6 — a file whose bytes are still moving. No artifact id
+					     exists yet, so it cannot be removed or cancelled; it is a
+					     promise that a real chip is coming, in the place the real
+					     chip will take. The spinner stands where the × will be. -->
+					{#each optimisticUploads as upload (upload.id)}
+						<li class="composer-chip-item">
+							<ComposerChip
+								kind="queued"
+								label={upload.name}
+								meta={$t('chat.extraction.uploading')}
+								dashed
+								busy
+								busyLabel={$t('composerChips.busyUploading', { name: upload.name })}
+								testId="composer-chip-upload"
 							/>
 						</li>
 					{/each}
-				{/if}
-				{/if}
-			{/snippet}
-			{#snippet counter()}
-				{#if isOverMaxLength}
-					<span class="composer-chip-counter" data-testid="over-length-counter">
-						{$t('chat.overLengthCounter', {
-							current: message.length.toLocaleString(),
-							max: maxLength.toLocaleString(),
-						})}
-					</span>
-				{/if}
-			{/snippet}
-		</ComposerChipRow>
-	{/if}
+
+					{#each pendingQuotes as quote (quote.id)}
+						<li class="composer-chip-item">
+							<ComposerChip
+								kind="quote"
+								label={quote.label}
+								removable
+								removeLabel={$t('composerChips.removeQuote', { name: quote.label })}
+								onRemove={() => removePendingQuote(quote.id)}
+								testId="composer-chip-quote"
+							/>
+						</li>
+					{/each}
+
+					{#if composerCommandRegistryEnabled}
+						{#each effectiveLinkedSources as source (source.displayArtifactId)}
+							<li class="composer-chip-item">
+								<ComposerChip
+									kind="library"
+									label={source.name}
+									removable
+									removeLabel={$t('composerChips.removeLinkedDocument', { name: source.name })}
+									onRemove={() => removeLinkedSource(source.displayArtifactId)}
+									testId="composer-chip-linked"
+								/>
+							</li>
+						{/each}
+					{/if}
+					{/if}
+				{/snippet}
+				{#snippet counter()}
+					{#if isOverMaxLength}
+						<span class="field-count is-over" data-testid="over-length-counter">
+							{$t('chat.overLengthCounter', {
+								current: message.length.toLocaleString($uiLanguage),
+								max: maxLength.toLocaleString($uiLanguage),
+							})}
+						</span>
+					{/if}
+				{/snippet}
+			</ComposerChipRow>
+		{/if}
 
 		<!-- The chips' extraction state, spoken once per real change. A chip
 		     that says "Reading…" is invisible to a screen reader otherwise,
@@ -4775,228 +4749,222 @@ async function emitDraftChange(
 			{pasteAnnouncement}
 		</div>
 
-		<!-- The queued-message banner keeps its own shape, because it has a
-		     sentence to hold, but inherits the chip's dashed edge, 999px
-		     radius and clock mark — "a chip with a sentence in it" rather
-		     than a separate card. -->
-		{#if hasQueuedMessage}
-			<div class="composer-queued-strip" data-testid="queued-message-banner">
-				<span class="composer-queued-strip__icon" aria-hidden="true">
-					<Clock size={14} strokeWidth={2} />
-				</span>
-				<span class="composer-queued-strip__label">{$t('chat.queuedNext')}</span>
-				<span class="composer-queued-strip__preview">
-					{queuedMessagePreview || $t('chat.nextMessageQueued')}
-				</span>
-				<button
-					data-testid="delete-queued-button"
-					type="button"
-					class="composer-queued-strip__btn composer-queued-strip__btn--quiet"
-					onclick={deleteQueuedMessage}
-				>
-					{$t('chat.delete')}
-				</button>
-				<button
-					data-testid="edit-queued-button"
-					type="button"
-					class="composer-queued-strip__btn"
-					onclick={editQueuedMessage}
-				>
-					{$t('chat.edit')}
-				</button>
-			</div>
-		{/if}
-
-		<!-- Everyday redesign, Direction B — "+", attach, accounts, thinking,
-		     send. The three in the middle are the ones reached for
-		     mid-sentence; everything else lives behind the plus, incognito
-		     included. An icon that is on is a filled accent disc, and the
-		     count appears only above zero. -->
-		<div class="composer-actions flex items-center justify-between gap-2 pt-[3px] pb-[4px] md:gap-3 md:pt-[4px] md:pb-[5px]">
-			<div class="composer-bar flex items-center gap-1 md:gap-1.5">
-				<div class="relative flex items-center">
+		<div class="field-surface composer-input-surface" class:pointer-focus={fieldPointerFocus}>
+			{#if editing}
+				<!-- Editing a sent message: one quiet line at the top of the box. With
+				     later replies the label becomes the one thing worth reading. -->
+				<div class="composer-edit-strip" data-testid="composer-edit-strip">
+					<Pencil size={14} strokeWidth={2} aria-hidden="true" />
+					<span
+						class="composer-edit-strip__label"
+						class:composer-edit-strip__label--warning={editing.laterReplies > 0}
+						role="status"
+						data-testid="composer-edit-label"
+					>
+						{editing.laterReplies > 0
+							? $t('chat.editLaterReplies', { count: editing.laterReplies })
+							: $t('messageBubble.editMessage')}
+					</span>
 					<button
 						type="button"
-						bind:this={toolsMenuTrigger}
-						data-testid="composer-tools-trigger"
-						class="composer-face composer-face--plus"
-						class:composer-face--on={showToolsMenu}
-						onclick={toggleToolsMenu}
-						disabled={isComposerDisabled || Boolean(editing)}
-						aria-label={$t('chat.openComposerTools')}
-						aria-haspopup="menu"
-						aria-expanded={showToolsMenu}
+						class="composer-edit-strip__cancel"
+						data-testid="composer-edit-cancel"
+						disabled={disabled && isGenerating}
+						onclick={cancelEdit}
 					>
-						<Plus size={isPhone ? 18 : 20} strokeWidth={2.2} aria-hidden="true" />
+						{$t('common.cancel')}
 					</button>
-
-					{#if showToolsMenu}
-						<ComposerToolsMenu
-							triggerElement={toolsMenuTrigger}
-							{canAttach}
-							{attachmentsEnabled}
-							onClose={closeToolsMenu}
-							onAttach={openFilePicker}
-							onOpenLibrary={() => void openDocumentPicker()}
-							{personalityProfiles}
-							{selectedPersonalityId}
-							{onPersonalityChange}
-							onOpenModelGuide={openModelGuide}
-							modelGuideOpen={modelGuideOpen}
-							modelName={selectedModelName}
-							modelIconUrl={selectedModelIcon}
-							initialOpen={toolsMenuInitialOpen}
-							{atlasAvailability}
-							atlasProfile={selectedAtlasProfile}
-							onAtlasProfileChange={setAtlasProfile}
-							thinkingAvailable={currentModelSupportsReasoningControls}
-							thinkingOn={thinkingIsOn}
-							onToggleThinking={toggleThinking}
-							{skillCount}
-							pendingSkillName={pendingSkill?.displayName ?? null}
-							onOpenSkills={openSkillsPicker}
-						/>
+				</div>
+			{/if}
+			<div class="composer-line" class:wraps-on-phone={textareaWrapsOnPhone}>
+				<!-- The field wrapper exactly matches the textarea's border box, so the
+				     clipping viewport can be pinned to it and never move. Only the
+				     mirrored content INSIDE the viewport follows the scroll; moving the
+				     clipping box itself is what blanked a full, scrolled composer. -->
+				<div class="composer-field" style:height={textareaHeight === null ? undefined : `${textareaHeight}px`}>
+					<textarea
+						data-testid="message-input"
+						bind:this={textarea}
+						bind:value={message}
+						oninput={handleInput}
+						onselect={handleSelect}
+						onscroll={handleTextareaScroll}
+						onkeydown={(event) => {
+							fieldPointerFocus = false;
+							handleKeydown(event);
+						}}
+						onkeyup={handleKeyup}
+						onpaste={handlePaste}
+						onpointerdown={() => (fieldPointerFocus = true)}
+						onfocus={handleTextareaFocus}
+						onblur={handleTextareaBlur}
+						disabled={isComposerDisabled}
+						aria-controls={showCommandTray ? 'composer-command-tray' : undefined}
+						aria-activedescendant={activeCommandRow ? `composer-command-${activeCommandRow.id}` : undefined}
+						placeholder={fittedPlaceholder ?? composerPlaceholder}
+						class="input--bare composer-textarea"
+						class:composer-textarea--link-overlay-active={composerTextSegments.length > 0}
+						rows="1"
+					></textarea>
+					{#if composerTextSegments.length > 0}
+						<!-- The viewport's width is the textarea's clientWidth, so when a
+						     scrollbar takes space the mirrored lines wrap where the real
+						     ones do. `width: 100%` is the pre-measurement fallback. -->
+						<div
+							class="composer-link-overlay"
+							data-testid="composer-link-overlay"
+							style:width={textareaWidth > 0 ? `${textareaWidth}px` : undefined}
+						>
+							<div
+								class="composer-link-highlights"
+								style={`transform: translateY(-${linkHighlightScrollTop}px);`}
+							>
+								{#each composerTextSegments as segment}
+									{#if segment.kind === 'link'}
+										<a href={segment.href} target="_blank" rel="noopener noreferrer">{segment.text}</a>
+									{:else}
+										<span>{segment.text}</span>
+									{/if}
+								{/each}
+							</div>
+						</div>
 					{/if}
 				</div>
 
-				<button
-					type="button"
-					data-testid="attach-toggle"
-					class="composer-face"
-					class:composer-face--on={attachOn}
-					onclick={openFilePicker}
-					disabled={isComposerDisabled || !canAttach || Boolean(editing)}
-					aria-pressed={attachOn}
-					aria-label={attachLabel}
-					title={attachLabel}
-					onpointerdown={() => startLongPress(attachLabel)}
-					onpointerup={clearLongPress}
-					onpointerleave={clearLongPress}
-					onpointercancel={clearLongPress}
-					oncontextmenu={suppressLongPressMenu}
-				>
-					<Paperclip size={isPhone ? 16 : 18} strokeWidth={2.1} aria-hidden="true" />
-				</button>
+				<div class="composer-submit" bind:this={submitActions}>
+					{#if isGenerating && waitingForServerUpdate && canQueue && canStop}
+						<button
+							data-testid="stop-button"
+							type="button"
+							onclick={() => void stop()}
+							disabled={isComposerDisabled}
+							aria-label={$t('chat.stop')}
+							title={$t('chat.stop')}
+							class="btn-icon submit-action"
+						>
+							<Square size={18} fill="currentColor" aria-hidden="true" />
+						</button>
+					{/if}
+					{#if !isGenerating || canQueue || canStop}
+						{@const stopping = isGenerating && !canQueue}
+						{@const label = $t(stopping ? 'chat.stop' : isGenerating ? 'chat.queueMessage' : 'chat.sendMessage')}
+						<button
+							data-testid={stopping ? 'stop-button' : isGenerating ? 'queue-button' : 'send-button'}
+							type="button"
+							onclick={() => {
+								if (stopping) void stop();
+								else if (isGenerating) queue();
+								else handleComposerSendClick();
+							}}
+							disabled={isGenerating
+								? isComposerDisabled
+								: editing ? !canEditSubmit : (!choosingClear && !canSend) || isComposerDisabled}
+							aria-label={label}
+							title={label}
+							class="btn-icon submit-action"
+							class:btn-danger={Boolean(editing && editing.laterReplies > 0 && canEditSubmit)}
+							class:btn-solid={Boolean(editing && editing.laterReplies > 0 && canEditSubmit)}
+						>
+							<span class="composer-stream-icon" class:composer-stream-icon--visible={stopping} aria-hidden="true">
+								<Square size={18} fill="currentColor" />
+							</span>
+							<span class="composer-stream-icon" class:composer-stream-icon--visible={!stopping} aria-hidden="true">
+								<Send size={18} strokeWidth={2} />
+							</span>
+						</button>
+					{/if}
+				</div>
+			</div>
+		</div>
 
-				{#if !isPhone}
-					<ModelSelector
-						name={selectedModelName}
-						iconUrl={selectedModelIcon}
-						disabled={isComposerDisabled || Boolean(editing)}
-						open={modelGuideOpen}
-						onOpen={openModelGuide}
+		<ComposerToolbar
+			editing={Boolean(editing)}
+			disabled={isComposerDisabled || Boolean(editing)}
+			toolsOpen={showToolsMenu}
+			onTools={toggleToolsMenu}
+			attachDisabled={!canAttach}
+			{attachOn}
+			{attachLabel}
+			onAttach={openFilePicker}
+			modelName={selectedModelName}
+			modelIcon={selectedModelIcon}
+			modelOpen={modelGuideOpen}
+			onModel={openModelGuide}
+			{hasConnections}
+			{accountsOn}
+			connectionCount={accountsCountBadge}
+			connectionsLabel={accountsLabel}
+			connectionsOpen={showConnectionsPopover}
+			onConnections={openConnectionsPopover}
+			{incognitoOn}
+			incognitoOpen={showIncognitoPopover}
+			onIncognito={toggleIncognitoPopover}
+			{longPressLabel}
+			onLongPress={startLongPress}
+			onRelease={clearLongPress}
+			onContextMenu={suppressLongPressMenu}
+			bind:toolsMenuTrigger
+			bind:connectionsTrigger
+			bind:incognitoFaceTrigger
+		>
+			{#snippet tools()}
+				{#if showToolsMenu}
+					<ComposerToolsMenu
+						triggerElement={toolsMenuTrigger}
+						{canAttach}
+						{attachmentsEnabled}
+						onClose={closeToolsMenu}
+						onAttach={openFilePicker}
+						onOpenLibrary={() => void openDocumentPicker()}
+						{personalityProfiles}
+						{selectedPersonalityId}
+						{onPersonalityChange}
+						onOpenModelGuide={openModelGuide}
+						modelGuideOpen={modelGuideOpen}
+						modelName={selectedModelName}
+						modelIconUrl={selectedModelIcon}
+						initialOpen={toolsMenuInitialOpen}
+						{atlasAvailability}
+						atlasProfile={selectedAtlasProfile}
+						onAtlasProfileChange={setAtlasProfile}
+						thinkingAvailable={currentModelSupportsReasoningControls}
+						thinkingOn={thinkingIsOn}
+						onToggleThinking={toggleThinking}
+						{skillCount}
+						pendingSkillName={pendingSkill?.displayName ?? null}
+						onOpenSkills={openSkillsPicker}
 					/>
 				{/if}
-
-				<!-- Connections redesign — the plug opens the account list instead of
-				     being an all-or-nothing switch, and carries the count so the
-				     composer says how much is reaching this message. -->
-				<div class="relative flex items-center">
-					<button
-						type="button"
-						bind:this={connectionsTrigger}
-						data-testid="connections-toggle"
-						class="composer-face"
-						class:composer-face--on={accountsOn}
-						class:composer-face--muted={!hasConnections}
-						onclick={openConnectionsPopover}
-						disabled={Boolean(editing)}
-						aria-disabled={!hasConnections}
-						aria-pressed={accountsOn}
-						aria-expanded={hasConnections ? showConnectionsPopover : undefined}
-						aria-label={accountsLabel}
-						title={accountsLabel}
-						onpointerdown={() => startLongPress(accountsLabel)}
-						onpointerup={clearLongPress}
-						onpointerleave={clearLongPress}
-						onpointercancel={clearLongPress}
-						oncontextmenu={suppressLongPressMenu}
-					>
-						<Plug size={isPhone ? 16 : 18} strokeWidth={2.1} aria-hidden="true" />
-						{#if accountsCountBadge !== null}
-							<span class="composer-connections-count" aria-hidden="true">
-								{accountsCountBadge}
-							</span>
-						{/if}
-					</button>
-
-					{#if showConnectionsPopover}
-						<ConnectionsPopover
-							triggerElement={connectionsTrigger}
-							connections={connectionAccounts}
-							flippedIds={connectionsFlippedIds}
-							masterOn={connectionAccounts.length > 0
-								? masterIsOn(connectionAccounts, connectionsFlippedIds)
-								: connectionsEnabled}
-							onToggleMaster={handleToggleConnectionsMaster}
-							onToggleAccount={handleToggleConnectionAccount}
-							onManage={() => {
-								showConnectionsPopover = false;
-								goto('/settings?section=connections');
-							}}
-							onClose={() => (showConnectionsPopover = false)}
-						/>
-					{/if}
-				</div>
-
-				{#if currentModelSupportsReasoningControls}
-					<button
-						type="button"
-						data-testid="thinking-bar-toggle"
-						class="composer-face"
-						class:composer-face--on={thinkingIsOn}
-						use:spotlightTarget={"composer.thinking"}
-						onclick={toggleThinking}
-						aria-pressed={thinkingIsOn}
-						aria-label={thinkingLabel}
-						title={thinkingLabel}
-						onpointerdown={() => startLongPress(thinkingLabel)}
-						onpointerup={clearLongPress}
-						onpointerleave={clearLongPress}
-						onpointercancel={clearLongPress}
-						oncontextmenu={suppressLongPressMenu}
-					>
-						<Brain size={isPhone ? 16 : 18} strokeWidth={2.1} aria-hidden="true" />
-					</button>
+			{/snippet}
+			{#snippet connections()}
+				{#if showConnectionsPopover}
+					<ConnectionsPopover
+						triggerElement={connectionsTrigger}
+						connections={connectionAccounts}
+						flippedIds={connectionsFlippedIds}
+						masterOn={connectionAccounts.length > 0
+							? masterIsOn(connectionAccounts, connectionsFlippedIds)
+							: connectionsEnabled}
+						onToggleMaster={handleToggleConnectionsMaster}
+						onToggleAccount={handleToggleConnectionAccount}
+						onManage={() => {
+							showConnectionsPopover = false;
+							goto('/settings?section=connections');
+						}}
+						onClose={() => (showConnectionsPopover = false)}
+					/>
 				{/if}
-
-				<!-- Incognito redesign — the fifth face, only while the flag is on
-				     (one-way: it can never turn back off for this conversation).
-				     Drawn with a dashed ring rather than the other faces' filled
-				     accent-on-nothing, so the composer's own dashed hairline and
-				     this face read as the same idea. -->
-				{#if incognitoOn}
-					<div class="relative flex items-center">
-						<button
-							type="button"
-							bind:this={incognitoFaceTrigger}
-							data-testid="incognito-face"
-							class="composer-face composer-face--on composer-face--incognito"
-							onclick={toggleIncognitoPopover}
-							aria-label={$t('chat.incognitoOn')}
-							title={$t('chat.incognitoOn')}
-							aria-haspopup="dialog"
-							aria-expanded={showIncognitoPopover}
-							aria-controls={showIncognitoPopover ? 'incognito-popover' : undefined}
-							onpointerdown={() => startLongPress($t('chat.incognitoOn'))}
-							onpointerup={clearLongPress}
-							onpointerleave={clearLongPress}
-							onpointercancel={clearLongPress}
-							oncontextmenu={suppressLongPressMenu}
-						>
-							<VenetianMask size={isPhone ? 16 : 18} strokeWidth={2.1} aria-hidden="true" />
-						</button>
-
-						{#if showIncognitoPopover}
-							<IncognitoPopover
-								triggerElement={incognitoFaceTrigger}
-								onNewChat={startNewChatFromIncognito}
-								onClose={closeIncognitoPopover}
-							/>
-						{/if}
-					</div>
+			{/snippet}
+			{#snippet incognito()}
+				{#if showIncognitoPopover}
+					<IncognitoPopover
+						triggerElement={incognitoFaceTrigger}
+						onNewChat={startNewChatFromIncognito}
+						onClose={closeIncognitoPopover}
+					/>
 				{/if}
-
+			{/snippet}
+			{#snippet ring()}
 				{#if hasContextToShow}
 					<ContextUsageRing
 						{contextStatus}
@@ -5007,64 +4975,8 @@ async function emitDraftChange(
 						{totalTokens}
 					/>
 				{/if}
-
-				{#if longPressLabel}
-					<!-- The hover sentence, on a device that has no hover. -->
-					<span class="composer-longpress-label" role="status">{longPressLabel}</span>
-				{/if}
-			</div>
-
-			<div class="action-button-container flex min-h-[42px] items-center justify-end gap-2 flex-shrink-0">
-				{#if isGenerating}
-					{#if waitingForServerUpdate && canQueue && canStop}
-						<button
-							data-testid="stop-button"
-							type="button"
-							onclick={() => void stop()}
-							disabled={isComposerDisabled}
-							aria-label={$t('chat.stop')}
-							title={$t('chat.stop')}
-							class="composer-stop-accent flex h-[40px] w-[40px] items-center justify-center rounded-[10px] shadow-sm"
-						>
-							<Square size={18} fill="currentColor" aria-hidden="true" />
-						</button>
-					{/if}
-					{#if canQueue || canStop}
-						<button
-							data-testid={canQueue ? 'queue-button' : 'stop-button'}
-							type="button"
-							onclick={() => {
-								if (canQueue) queue();
-								else void stop();
-							}}
-							disabled={isComposerDisabled}
-							aria-label={canQueue ? $t('chat.queueMessage') : $t('chat.stop')}
-							title={canQueue ? $t('chat.queueMessage') : $t('chat.stop')}
-							class="composer-stop-accent composer-stream-action h-[40px] w-[40px] rounded-[10px] shadow-sm animate-in"
-						>
-							<span class="composer-stream-icon" class:composer-stream-icon--visible={!canQueue} aria-hidden="true">
-								<Square size={18} fill="currentColor" />
-							</span>
-							<span class="composer-stream-icon" class:composer-stream-icon--visible={canQueue} aria-hidden="true">
-								<Send size={18} strokeWidth={2} />
-							</span>
-						</button>
-					{/if}
-				{:else}
-					<button
-						data-testid="send-button"
-						type="button"
-						onclick={handleComposerSendClick}
-						disabled={editing ? !canEditSubmit : (!choosingClear && !canSend) || isComposerDisabled}
-						class:composer-send--destructive={Boolean(editing && editing.laterReplies > 0 && canEditSubmit)}
-						aria-label={$t('chat.sendMessage')}
-						class="btn-primary composer-send flex h-[40px] w-[40px] items-center justify-center rounded-[10px] shadow-sm disabled:cursor-not-allowed disabled:border-border disabled:bg-surface-elevated disabled:text-icon-muted animate-in"
-					>
-					<Send size={18} strokeWidth={2} aria-hidden="true" />
-					</button>
-				{/if}
-			</div>
-		</div>
+			{/snippet}
+		</ComposerToolbar>
 	</div>
 
 	{#if sendDisabledHint}
@@ -5143,14 +5055,6 @@ async function emitDraftChange(
 </div>
 
 <style>
-	.message-composer {
-		background: color-mix(in srgb, var(--surface-elevated) 82%, var(--surface-page) 18%);
-		box-shadow:
-			0 1px 0 color-mix(in srgb, var(--border-default) 88%, transparent 12%),
-			0 14px 30px color-mix(in srgb, var(--accent) 7%, transparent 93%),
-			var(--shadow-lg);
-	}
-
 	.composer-root {
 		background: transparent;
 		border: 0;
@@ -5192,14 +5096,13 @@ async function emitDraftChange(
 		width: 24px;
 		height: 24px;
 		padding: 0;
-		border: 1px solid var(--border-default);
+		border: 0;
 		border-radius: var(--radius-full);
-		background: transparent;
+		background: var(--soft-track);
 		color: var(--icon-muted);
 		cursor: pointer;
 		transition:
 			background-color var(--duration-standard) var(--ease-out),
-			border-color var(--duration-standard) var(--ease-out),
 			color var(--duration-standard) var(--ease-out);
 	}
 
@@ -5224,105 +5127,12 @@ async function emitDraftChange(
 	.composer-chip-disclosure:hover {
 		border-radius: var(--radius-full);
 		background: color-mix(in srgb, var(--warning) 14%, var(--surface-page) 86%);
-		border-color: color-mix(in srgb, var(--warning) 40%, transparent);
 		color: var(--warning);
 	}
 
 	.composer-chip-disclosure:focus-visible {
 		outline: none;
 		box-shadow: 0 0 0 2px var(--focus-ring);
-	}
-
-	.composer-chip-counter {
-		font-family: var(--font-sans);
-		font-size: var(--text-2xs);
-		font-weight: 600;
-		color: var(--danger);
-	}
-
-	/* The queued strip: the chip grammar stretched to hold a preview. Same
-	   dashed edge, same 999px radius, same clock mark as the queued chip on
-	   the system sheet — it is not attached to this turn, it is waiting for
-	   the next one. */
-	.composer-queued-strip {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		box-sizing: border-box;
-		margin: 2px 6px 8px;
-		min-height: 34px;
-		padding: 3px 4px 3px 10px;
-		border: 1px dashed color-mix(in srgb, var(--text-muted) 34%, var(--border-default) 66%);
-		border-radius: var(--radius-full);
-		background: transparent;
-	}
-
-	.composer-queued-strip__icon {
-		display: inline-flex;
-		flex: 0 0 auto;
-		color: var(--text-muted);
-	}
-
-	.composer-queued-strip__label {
-		flex: 0 0 auto;
-		font-family: var(--font-sans);
-		font-size: var(--text-xs);
-		font-weight: 600;
-		white-space: nowrap;
-		color: var(--text-primary);
-	}
-
-	.composer-queued-strip__preview {
-		flex: 1 1 auto;
-		min-width: 0;
-		overflow: hidden;
-		white-space: nowrap;
-		text-overflow: ellipsis;
-		font-family: var(--font-sans);
-		font-size: var(--text-2xs);
-		color: var(--text-muted);
-	}
-
-	.composer-queued-strip__btn {
-		display: inline-grid;
-		place-items: center;
-		flex: 0 0 auto;
-		height: 26px;
-		padding: 0 11px;
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-full);
-		background: var(--surface-page);
-		color: var(--text-primary);
-		font-family: var(--font-sans);
-		font-size: var(--text-2xs);
-		font-weight: 500;
-		cursor: pointer;
-		transition:
-			background-color var(--duration-standard) var(--ease-out),
-			color var(--duration-standard) var(--ease-out);
-	}
-
-	.composer-queued-strip__btn--quiet {
-		color: var(--text-muted);
-	}
-
-	.composer-queued-strip__btn:hover {
-		border-radius: var(--radius-full);
-		background: var(--surface-elevated);
-		color: var(--text-primary);
-	}
-
-	.composer-queued-strip__btn:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
-	}
-
-	@media (max-width: 767px) {
-		/* Phone: the row's controls keep the app's 44px minimum. */
-		.composer-queued-strip__btn {
-			min-height: 34px;
-			min-width: 44px;
-		}
 	}
 
 	/* Painted in <body> and placed from the composer's rectangle at every
@@ -5473,176 +5283,97 @@ async function emitDraftChange(
 		}
 	}
 
-	:global(.dark) .message-composer {
-		background: var(--surface-elevated);
-		box-shadow:
-			0 1px 0 color-mix(in srgb, var(--border-default) 92%, transparent 8%),
-			0 18px 38px rgba(0, 0, 0, 0.4),
-			0 0 0 1px color-mix(in srgb, var(--accent) 10%, transparent 90%);
+	.composer-input-surface {
+		--composer-control: 40px;
+		--composer-text-padding: calc((var(--composer-control) - 1.5 * var(--field-font)) / 2);
+		background-color: var(--field-fill);
 	}
 
-	.composer-bar {
-		position: relative;
-	}
-
-	/* ── Direction B: one face, three states ──────────────────────────
-	   Every icon on the bar is the same object: a glyph on nothing, in a
-	   34px box (44px on a phone, which is the hit area). Nothing paints a
-	   disc behind it in any state — the accent-tinted hover disc and the
-	   filled accent on-state were two solid shapes competing with the text
-	   you are writing, for a row of controls that is mostly at rest.
-
-	   So the state is carried by the glyph alone:
-
-	     rest   the muted icon colour
-	     hover  the icon colour goes to full strength, nothing else moves
-	     ON     the glyph is the accent; hovering an on icon deepens it
-
-	   There used to be a 4px dot under an on glyph as well. On a bar whose
-	   icons sit a few pixels above the text you are typing it read as a
-	   fleck of dirt on the screen, and with the accounts count badge beside
-	   it the same icon could carry two marks at once. The accent glyph is
-	   the whole of "on" now. */
-	.composer-face {
-		position: relative;
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		align-self: center;
-		flex-shrink: 0;
-		width: 34px;
-		height: 34px;
-		min-width: var(--hit);
-		min-height: var(--hit);
-		border: 0;
-		border-radius: 999px;
-		background: transparent;
-		color: var(--icon-muted);
-		cursor: pointer;
-		/* Paired with `oncontextmenu`: the hold that asks for the label must
-		   not also raise iOS's callout, start a selection, or flash the
-		   Android tap highlight over the icon. */
-		-webkit-touch-callout: none;
-		user-select: none;
-		-webkit-tap-highlight-color: transparent;
-		transition: color var(--duration-standard) var(--ease-out);
-	}
-
-	.composer-face:hover:not(:disabled) {
-		color: var(--icon-primary);
-	}
-
-	.composer-face:focus-visible {
+	.composer-input-surface.pointer-focus:has(textarea:focus-visible) {
+		border-color: var(--field-line);
 		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
 	}
 
-	/* ON: the glyph in the accent. No fill, no dot. */
-	.composer-face--on {
-		color: var(--accent);
+	.composer-line {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: end;
+		gap: 6px;
+		min-height: calc(var(--composer-control) + 6px);
+		padding: 3px 3px 3px 12px;
 	}
 
-	.composer-face--on:hover:not(:disabled) {
-		color: var(--accent-hover);
+	.composer-submit {
+		display: flex;
+		gap: 4px;
 	}
 
-	/* The plus rests a shade quieter than the three controls beside it — it
-	   is a way in, not a state — but it takes the same on-treatment while
-	   its menu is open, so the bar says which surface you are looking at. */
-	.composer-face--plus {
+	.submit-action {
+		display: grid;
+		place-items: center;
+		min-width: var(--composer-control);
+		min-height: var(--composer-control);
+		padding: 0;
+	}
+
+	.submit-action:not(.btn-danger, :disabled) {
+		background: var(--accent-fill);
+		color: var(--on-accent);
+	}
+
+	.submit-action:not(.btn-danger, :disabled):hover {
+		background: var(--accent-fill-hover);
+	}
+
+	.queued-next {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-height: 36px;
+		margin-bottom: 6px;
+		padding: 0 4px 0 12px;
+		border: 1px dashed var(--border-default);
+		border-radius: var(--radius-full);
 		color: var(--text-muted);
+		font-size: var(--text-sm);
+
 	}
 
-	.composer-face--plus.composer-face--on {
-		color: var(--accent);
+	.queued-next-icon, .queued-next-label {
+		flex: none;
 	}
 
-	/* The incognito face draws a dashed ring rather than sitting on bare
-	   nothing like every other face — it echoes the composer's own dashed
-	   hairline, so the one face that can never turn off reads differently
-	   from the ones that can. */
-	.composer-face--incognito {
-		border: 1px dashed var(--accent);
+	.queued-next-label {
+		color: var(--text-primary);
 	}
 
-	.composer-face--incognito[aria-expanded='true'] {
-		background: color-mix(in srgb, var(--accent) 8%, transparent);
-	}
-
-	/* Shown but greyed for users with no connections yet — the tooltip
-	   points them to Settings. Still hoverable (aria-disabled, not native
-	   disabled) so the label surfaces. */
-	.composer-face--muted {
-		opacity: 0.42;
-		cursor: default;
-	}
-
-	.composer-face--muted:hover {
-		color: var(--icon-muted);
-		opacity: 0.42;
-	}
-
-	.composer-face:disabled {
-		cursor: not-allowed;
-		opacity: 0.42;
-	}
-
-	/* The hover sentence, on a device with no hover: held for ~450ms, the
-	   same words the tooltip would have said. */
-	.composer-longpress-label {
-		position: absolute;
-		bottom: calc(100% + 6px);
-		left: 0;
-		z-index: 30;
-		max-width: calc(100vw - 3rem);
-		border-radius: 0.4rem;
-		background: var(--text-primary);
-		color: var(--surface-page);
-		padding: 0.3rem 0.5rem;
-		font-family: var(--font-sans);
-		font-size: 0.75rem;
-		line-height: 1.25;
-		pointer-events: none;
-		white-space: nowrap;
+	.queued-next-preview {
+		flex: 1 1 auto;
+		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 
-	/* Connections redesign — how many accounts are reaching this message.
-	   Decorative (aria-hidden): the button's own label already says what the
-	   state is, and a screen reader shouldn't hear a bare number. */
-	.composer-connections-count {
-		position: absolute;
-		top: 1px;
-		right: 1px;
-		z-index: 1;
-		min-width: 0.875rem;
-		padding: 0 0.1875rem;
-		border-radius: 9999px;
-		border: 1.5px solid var(--surface-elevated);
-		background: var(--accent);
-		color: var(--accent-contrast);
-		font-size: 0.5625rem;
-		font-weight: 700;
-		line-height: 0.875rem;
-		text-align: center;
-		pointer-events: none;
-	}
-
-	/* The badge reads the same in both states now that nothing is painted
-	   behind the glyph — it always sits on the composer's own surface. */
 
 	@media (max-width: 639px) {
-		/* The face is the full 44px target here, so the badge tucks in to
-		   the glyph rather than floating at the corner of the hit area. */
-		.composer-connections-count {
-			top: 7px;
-			right: 7px;
+		.composer-input-surface { --composer-control: 44px; }
+
+		.composer-line.wraps-on-phone {
+			grid-template-columns: minmax(0, 1fr);
+			row-gap: 0;
+		}
+
+		.wraps-on-phone .composer-submit {
+			justify-self: end;
 		}
 	}
 
 	.composer-field {
 		position: relative;
+		min-height: var(--composer-control);
+		overflow: clip;
+		transition: height var(--duration-standard) var(--ease-out);
 	}
 
 	.composer-textarea {
@@ -5655,6 +5386,9 @@ async function emitDraftChange(
 		   of relying on each browser's textarea defaults. */
 		overflow-wrap: break-word;
 		white-space: pre-wrap;
+		min-height: var(--composer-control);
+		resize: none;
+		padding: var(--composer-text-padding) 0;
 	}
 
 	.composer-textarea--link-overlay-active {
@@ -5690,7 +5424,7 @@ async function emitDraftChange(
 	.composer-link-highlights {
 		width: 100%;
 		box-sizing: border-box;
-		padding: 7px 13px;
+		padding: var(--composer-text-padding) 0;
 		overflow-wrap: break-word;
 		pointer-events: none;
 		white-space: pre-wrap;
@@ -5713,42 +5447,6 @@ async function emitDraftChange(
 		border-radius: 0.18rem;
 		box-shadow: 0 0 0 2px color-mix(in srgb, var(--focus-ring) 40%, transparent 60%);
 		outline: none;
-	}
-
-	@media (min-width: 768px) {
-		.composer-link-highlights {
-			padding: 8px 16px;
-		}
-	}
-
-	.composer-actions {
-		border-top: 1px solid color-mix(in srgb, var(--border-default) 72%, transparent 28%);
-	}
-
-	.composer-send,
-	.composer-stop-accent {
-		min-width: var(--hit);
-		min-height: var(--hit);
-	}
-
-	.composer-send {
-		padding: 0;
-		aspect-ratio: 1 / 1;
-		align-self: center;
-		overflow: hidden;
-	}
-
-	/* Sending an edit that deletes later replies: the same tint as a danger
-	   button, so the press reads as the destructive thing it is. */
-	.composer-send--destructive,
-	.composer-send--destructive:hover:not(:disabled) {
-		background-color: color-mix(in srgb, var(--danger) 12%, transparent);
-		color: var(--danger);
-		border-color: color-mix(in srgb, var(--danger) 38%, transparent);
-	}
-
-	.composer-send--destructive:hover:not(:disabled) {
-		border-color: color-mix(in srgb, var(--danger) 55%, transparent);
 	}
 
 	/* The edit strip: no box and no dashed line, just a line of the box it
@@ -5819,37 +5517,6 @@ async function emitDraftChange(
 		box-shadow: 0 0 0 2px var(--focus-ring);
 	}
 
-	.action-button-container {
-		align-self: center;
-	}
-
-	.composer-stop-accent {
-		aspect-ratio: 1 / 1;
-		align-self: center;
-		overflow: hidden;
-		background-color: var(--accent-fill);
-		color: var(--on-accent);
-		border: 1px solid transparent;
-		cursor: pointer;
-		transition:
-			background-color var(--duration-standard) var(--ease-out),
-			transform var(--duration-standard) var(--ease-out);
-	}
-
-	.composer-stop-accent:hover {
-		background-color: var(--accent-fill-hover);
-		transform: scale(1.02);
-	}
-
-	.composer-stop-accent:focus-visible {
-		box-shadow: 0 0 0 2px var(--focus-ring);
-	}
-
-	.composer-stream-action {
-		display: grid;
-		place-items: center;
-	}
-
 	.composer-stream-icon {
 		grid-area: 1 / 1;
 		opacity: 0;
@@ -5872,48 +5539,11 @@ async function emitDraftChange(
 	}
 
 
-	.animate-in {
-		animation: buttonFadeIn 200ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-	}
-
-	@keyframes buttonFadeIn {
-		from {
-			opacity: 0;
-			transform: scale(0.85) rotate(-8deg);
-		}
-		to {
-			opacity: 1;
-			transform: scale(1) rotate(0deg);
-		}
-	}
-
 	@media (prefers-reduced-motion: reduce) {
-		.composer-face {
-			transition: none;
-		}
-
-		.command-tray {
-			animation: none;
-		}
-
-		.command-tray[data-state="closing"] {
-			animation: none;
-		}
-
-		.animate-in {
-			animation: none;
-			opacity: 1;
-		}
-
+		.command-tray, .command-tray[data-state="closing"] { animation: none; }
 	}
 
 	@media (max-width: 767px) {
-		.animate-in {
-			animation: none;
-			opacity: 1;
-			transform: none;
-		}
-
 		.command-row {
 			grid-template-columns: minmax(4.4rem, auto) minmax(0, 1fr);
 		}

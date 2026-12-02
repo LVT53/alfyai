@@ -12,7 +12,6 @@ import {
 	groupComposerMenuRows,
 	nextMenuIndex,
 	opensComposerMenu,
-	thinkingTooltip,
 } from "./composer-bar";
 
 describe("accountsBadge", () => {
@@ -68,11 +67,6 @@ describe("tooltips name the control and its state", () => {
 			key: "composerBar.accountsOn",
 			params: { on: 2, total: 3 },
 		});
-	});
-
-	it("states thinking either way rather than only when it is on", () => {
-		expect(thinkingTooltip(true)).toEqual({ key: "composerBar.thinkingOn" });
-		expect(thinkingTooltip(false)).toEqual({ key: "composerBar.thinkingOff" });
 	});
 });
 
@@ -269,7 +263,7 @@ describe("nextMenuIndex", () => {
 describe("opensComposerMenu", () => {
 	it("opens the + menu only for the controls that live in it", () => {
 		expect(COMPOSER_MENU_SPOTLIGHTS.every(opensComposerMenu)).toBe(true);
-		expect(opensComposerMenu("composer.thinking")).toBe(false);
+		expect(opensComposerMenu("composer.attach")).toBe(false);
 		expect(opensComposerMenu(null)).toBe(false);
 	});
 

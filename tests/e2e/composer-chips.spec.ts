@@ -652,12 +652,25 @@ test.describe("composer chips on a phone", () => {
 	// has to report touch for the assertion to mean anything.
 	test.use({ viewport: PHONE, hasTouch: true, isMobile: true });
 
-	test("the row scrolls sideways, one line high, with 44px hit areas", async ({
+	test("the rail scrolls sideways after two rows with 44px hit areas", async ({
 		page,
 	}) => {
 		const routes = await bootstrap(page);
 		await addSkillChip(page);
 		await addWebChip(page);
+		for (let index = 0; index < 3; index += 1) {
+			await attach(
+				page,
+				routes.queueUpload,
+				{
+					...PDF_ARTIFACT,
+					id: `rail-file-${index}`,
+					name: `Long attachment number ${index} for the narrow composer.pdf`,
+					outline: undefined,
+				},
+				Buffer.from("%PDF-1.4"),
+			);
+		}
 		await attach(
 			page,
 			routes.queueUpload,
@@ -669,18 +682,17 @@ test.describe("composer chips on a phone", () => {
 		await expect(row).toHaveCount(1);
 		await expect(row).toHaveClass(/composer-chip-row--scroll/);
 
-		// One line high: every chip shares the first chip's top edge.
+		// Two rows of chips before horizontal scrolling.
 		const tops = await page
 			.locator(".composer-chip")
 			.evaluateAll((nodes) =>
 				nodes.map((node) => Math.round(node.getBoundingClientRect().top)),
 			);
-		expect(new Set(tops).size).toBe(1);
+		expect(new Set(tops).size).toBe(2);
 
 		// Sideways means the chips keep their width and the OVERFLOW scrolls —
 		// not that every label is squeezed to a letter and an ellipsis so the
-		// row fits. The rail is wider than its box, the first chip's label is
-		// still whole, and the `+N` disclosure counts what sits past the fade.
+		// row fits. The rail is wider than its box and the first label is whole.
 		const overflow = await row.evaluate((element) => ({
 			scrollWidth: element.scrollWidth,
 			clientWidth: element.clientWidth,
@@ -695,10 +707,6 @@ test.describe("composer chips on a phone", () => {
 			clientWidth: element.clientWidth,
 		}));
 		expect(labelFit.scrollWidth).toBeLessThanOrEqual(labelFit.clientWidth + 1);
-		const more = page.getByTestId("composer-chip-row-more");
-		await expect(more).toBeVisible();
-		await expect(more).toHaveText(/^\+[1-9]\d*$/);
-
 		// The remove control keeps a 44px target without growing the pill.
 		const remove = page.getByRole("button", {
 			name: "Remove pending skill Invoice reply",
@@ -715,22 +723,16 @@ test.describe("composer chips on a phone", () => {
 		expect(target.width).toBeGreaterThanOrEqual(44);
 		expect(target.height).toBeGreaterThanOrEqual(44);
 
-		// The composer stays short: chips cost one row, not one row each.
+		// The composer stays short: chips cost at most two rows.
 		const composerBox = await page
 			.locator(".message-composer")
 			.first()
 			.boundingBox();
 		expect(composerBox?.height ?? 0).toBeLessThan(220);
 
-		// Scrolled to the end, nothing is hidden any more: the fade and the
-		// `+N` lift, and the last chip's × is under the thumb rather than under
-		// the counter. (The last chip's right edge sits inside the fade's band
-		// whenever the rail is at its end, so a count that only measured edges
-		// would say "+1" forever and park the counter on top of that ×.)
 		await row.evaluate((element) => {
 			element.scrollLeft = element.scrollWidth;
 		});
-		await expect(more).toBeHidden();
 		const lastRemove = page.getByRole("button", {
 			name: `Remove ${PDF_ARTIFACT.name}`,
 		});

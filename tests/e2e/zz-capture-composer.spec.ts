@@ -113,16 +113,6 @@ for (const theme of ["light", "dark"] as const) {
 		await page.keyboard.press("Escape");
 		await expect(page.getByTestId("composer-tools-menu")).toBeHidden();
 
-		const thinking = page.getByTestId("thinking-bar-toggle");
-		if (await thinking.isVisible().catch(() => false)) {
-			if ((await thinking.getAttribute("aria-pressed")) !== "true") {
-				await thinking.click();
-			}
-			await expect(thinking).toHaveAttribute("aria-pressed", "true");
-		}
-		await settle(page);
-		await shotComposer(page, `desktop-${theme}-thinking-on`);
-
 		await page.locator('input[type="file"]').setInputFiles({
 			name: "battery-rules-draft.txt",
 			mimeType: "text/plain",

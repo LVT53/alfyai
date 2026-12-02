@@ -215,7 +215,7 @@ const SHOW_ME: readonly ShowMeRow[] = [
 		entry: "askAnything",
 		name: "Ask anything",
 		spotlight: "composer.thinking",
-		control: (page) => page.getByTestId("thinking-bar-toggle"),
+		control: (page) => page.getByTestId("thinking-toggle"),
 	},
 	{
 		entry: "chooseModel",
@@ -227,7 +227,7 @@ const SHOW_ME: readonly ShowMeRow[] = [
 		entry: "pictureOrFile",
 		name: "Show it a picture or a file",
 		spotlight: "composer.attach",
-		control: (page) => page.getByTestId("composer-menu-attach"),
+		control: (page) => page.getByTestId("attach-toggle"),
 	},
 	{
 		entry: "atlasResearch",

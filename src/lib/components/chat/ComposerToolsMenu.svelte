@@ -502,7 +502,6 @@ onMount(() => {
 				role="menuitem"
 				tabindex={focusedIndex === index ? 0 : -1}
 				use:registerRow={row.id}
-				use:spotlightTarget={"composer.attach"}
 				data-testid="composer-menu-attach"
 				disabled={!canAttach}
 				title={attachmentsEnabled ? $t('composerTools.attachFileMaxSize', { max: maxUploadMb ?? $maxFileUploadSizeMb }) : $t('composerTools.uploadsUnavailable')}
@@ -623,6 +622,7 @@ onMount(() => {
 				aria-checked={thinkingOn}
 				tabindex={focusedIndex === index ? 0 : -1}
 				use:registerRow={row.id}
+				use:spotlightTarget={"composer.thinking"}
 				data-testid="thinking-toggle"
 				onfocus={() => (focusedIndex = index)}
 				onclick={() => onToggleThinking?.()}

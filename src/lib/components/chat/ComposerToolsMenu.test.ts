@@ -457,7 +457,7 @@ describe("ComposerToolsMenu and the guide's Show me", () => {
 	}
 
 	const ROWS = {
-		"composer.attach": "composer-menu-attach",
+		"composer.thinking": "thinking-toggle",
 		"composer.library": "composer-menu-library",
 		"composer.atlas": "composer-menu-atlas",
 	} as const;
@@ -485,16 +485,14 @@ describe("ComposerToolsMenu and the guide's Show me", () => {
 		);
 	});
 
-	it("rings the Attach file row when Show me asks for it", () => {
-		requestSpotlight("composer.attach");
+	it("rings the Thinking switch when Show me asks for it", () => {
+		requestSpotlight("composer.thinking");
 
 		renderMenu();
 		vi.advanceTimersToNextFrame();
 
 		expect(get(spotlightRequest)).toBeNull();
-		expect(screen.getByTestId("composer-menu-attach")).toHaveClass(
-			"spotlight-ring",
-		);
+		expect(screen.getByTestId("thinking-toggle")).toHaveClass("spotlight-ring");
 	});
 
 	it("rings the From your Library row when Show me asks for it", () => {
@@ -530,22 +528,6 @@ describe("ComposerToolsMenu and the guide's Show me", () => {
 
 		expect(get(spotlightRequest)).toBeNull();
 		expect(ringed()).toEqual(["composer-menu-library"]);
-	});
-
-	// Thinking is on the bar, and that is the control Show me points at; the
-	// menu's own Thinking switch carries no marker, or one press would ring
-	// whichever of the two mounted last.
-	it("leaves the Thinking request to the bar's own button", () => {
-		requestSpotlight("composer.thinking");
-
-		renderMenu();
-		vi.advanceTimersToNextFrame();
-
-		expect(pendingSpotlight(get(spotlightRequest))).toBe("composer.thinking");
-		expect(ringed()).toEqual([]);
-		expect(screen.getByTestId("thinking-toggle")).not.toHaveClass(
-			"spotlight-ring",
-		);
 	});
 
 	it("leaves a request for a control elsewhere in the app alone", () => {

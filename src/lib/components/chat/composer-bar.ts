@@ -1,26 +1,4 @@
-/**
- * The composer bar and the "+" menu, as arithmetic.
- *
- * Everyday redesign, Composer board — Direction B ("three icons, honest
- * states") for the bar, with Direction A's menu behind the plus. Three things
- * stay on the bar because they are the three you reach for mid-sentence —
- * attach, accounts, thinking — and everything else moved into the menu.
- *
- * Two rules govern what the bar draws, and both live here rather than in the
- * markup so they can be stated once and tested without a DOM:
- *
- *  1. An icon that is ON is a filled accent disc, not a tinted glyph. The old
- *     bar recoloured a 19px outline, which is a hue shift on a hairline —
- *     unreadable at a glance and invisible to anyone who does not already
- *     know what the resting colour was.
- *  2. A count appears only when there is one to show. The bare "0" bubble on
- *     the accounts plug was the clearest symptom of the old bar: a number
- *     that existed in order to say nothing.
- *
- * The tooltips follow from the same state: each names the control AND what it
- * is currently doing ("Accounts — 2 of 3 on for this message"), so one hover
- * answers both "what is this" and "is it on".
- */
+/** Toolbar chip state, labels, and the rows and keyboard order of the + menu. */
 
 import type { SpotlightId } from "$lib/app-places";
 import type { I18nKey } from "$lib/i18n";
@@ -42,13 +20,7 @@ export interface ComposerTooltip {
 	params?: Record<string, string | number>;
 }
 
-/**
- * The count badge on the accounts icon — or nothing.
- *
- * Zero is not a badge. With no accounts on, the icon is already in its
- * resting (unfilled) state, which says the same thing without asking anyone
- * to read a digit.
- */
+/** The Connections chip shows a count only when an account is on. */
 export function accountsBadge(onCount: number): number | null {
 	return onCount > 0 ? onCount : null;
 }
@@ -97,10 +69,6 @@ export function accountsTooltip(
 		key: "composerBar.accountsOn",
 		params: { on: onCount, total: totalCount },
 	};
-}
-
-export function thinkingTooltip(on: boolean): ComposerTooltip {
-	return { key: on ? "composerBar.thinkingOn" : "composerBar.thinkingOff" };
 }
 
 // ── The "+" menu ─────────────────────────────────────────────────────
@@ -273,16 +241,9 @@ export function nextMenuIndex(
 
 // ── Show me ──────────────────────────────────────────────────────────
 //
-// The feature guide's Show me rings a real control (`spotlightTarget`,
-// `src/lib/actions/spotlight.ts`). Most are always on screen. These three are
-// rows of the "+" menu, which is shut until someone opens it, so the composer
-// opens it for them and each row takes the request as it mounts. The thinking
-// switch is a row of the menu too, but the id `composer.thinking` points at the
-// button on the bar, so it is not here.
-
 /** The controls Show me can ring that live inside the "+" menu. */
 export const COMPOSER_MENU_SPOTLIGHTS = [
-	"composer.attach",
+	"composer.thinking",
 	"composer.model",
 	"composer.library",
 	"composer.atlas",

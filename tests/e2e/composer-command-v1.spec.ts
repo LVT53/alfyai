@@ -497,18 +497,22 @@ test.describe("Composer Command V1", () => {
 		// toggle. "/depth" survives only as a hidden alias for "/think", so it
 		// no longer opens a picker to choose "Off" from — it flips thinking
 		// directly, and the two remaining depths are "thorough" and "quick".
-		// The bar's thinking icon is where that state is now readable.
-		await expect(page.getByTestId("thinking-bar-toggle")).toHaveAttribute(
-			"aria-pressed",
+		// The menu switch reflects the command's state.
+		await page.getByTestId("composer-tools-trigger").click();
+		await expect(page.getByTestId("thinking-toggle")).toHaveAttribute(
+			"aria-checked",
 			"true",
 		);
+		await page.keyboard.press("Escape");
 		await typeComposerCommand(page, "/depth");
 		await page.getByRole("option", { name: /\/depth/i }).click();
-		await expect(page.getByTestId("thinking-bar-toggle")).toHaveAttribute(
-			"aria-pressed",
+		await page.getByTestId("composer-tools-trigger").click();
+		await expect(page.getByTestId("thinking-toggle")).toHaveAttribute(
+			"aria-checked",
 			"false",
 		);
 
+		await page.keyboard.press("Escape");
 		await typeComposerCommand(page, "/attach");
 		await page.getByRole("option", { name: /\/attach/i }).click();
 		await page.locator('input[type="file"]').setInputFiles({

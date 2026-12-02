@@ -262,12 +262,14 @@ describe("ChatComposerPanel", () => {
 		);
 		// What the surface holds is at half strength, the queued-message strip aside.
 		const held = ruleOf(
-			String.raw`${WAITING} :global\(\.message-composer > :not\(\.composer-queued-strip\)\)`,
+			String.raw`${WAITING} :global\(:is\(\.message-composer > :not\(\.queued-next, \.composer-input-surface\), \.composer-input-surface > \*\)\)`,
 		);
 		expect(held).toMatch(/opacity:\s*0\.5\s*;/);
 		// The faces that are off carry their own dim; it is not taken twice.
 		expect(
-			ruleOf(String.raw`${WAITING} :global\(\.composer-face:disabled\)`),
+			ruleOf(
+				String.raw`${WAITING} :global\(:is\(\.composer-toolbar \.chip:disabled, \.submit-action:disabled\)\)`,
+			),
 		).toMatch(/opacity:\s*1\s*;/);
 
 		await rerender({ waitingForAnswer: false, disabled: false });
