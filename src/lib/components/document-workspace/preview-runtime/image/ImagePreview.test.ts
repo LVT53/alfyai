@@ -301,7 +301,7 @@ describe("ImagePreview", () => {
 		).not.toBeInTheDocument();
 	});
 
-	it("lets normal wheel scrolling pass through until the image is zoomed", async () => {
+	it("only zooms with the Control or Command modifier, including when zoomed", async () => {
 		vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:image-preview");
 		vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
 
@@ -348,7 +348,7 @@ describe("ImagePreview", () => {
 		await waitFor(() => {
 			expect(getByAltText("wheel.png")).toHaveAttribute(
 				"style",
-				expect.stringContaining("scale(1.25)"),
+				expect.stringContaining("scale(1.12)"),
 			);
 		});
 		expect(imageStage).toHaveClass("image-preview-stage-pannable");
@@ -361,11 +361,11 @@ describe("ImagePreview", () => {
 		const zoomedWheelPreventDefault = vi.spyOn(zoomedWheel, "preventDefault");
 		imageStage.dispatchEvent(zoomedWheel);
 
-		expect(zoomedWheelPreventDefault).toHaveBeenCalled();
+		expect(zoomedWheelPreventDefault).not.toHaveBeenCalled();
 		await waitFor(() => {
 			expect(getByAltText("wheel.png")).toHaveAttribute(
 				"style",
-				expect.stringContaining("scale(1.5)"),
+				expect.stringContaining("scale(1.12)"),
 			);
 		});
 	});
@@ -387,7 +387,7 @@ describe("ImagePreview", () => {
 			expect(image).toHaveAttribute("src", "blob:image-preview");
 		});
 
-		for (let index = 0; index < 12; index += 1) {
+		for (let index = 0; index < 20; index += 1) {
 			imageStage.dispatchEvent(
 				new WheelEvent("wheel", {
 					bubbles: true,
@@ -650,9 +650,7 @@ describe("ImagePreview", () => {
 
 		await fireEvent.error(getByAltText("broken.png"));
 
-		expect(getByRole("alert")).toHaveTextContent(
-			"Failed to load document preview.",
-		);
+		expect(getByRole("alert")).toHaveTextContent("Couldn't open this file.");
 		expect(queryByAltText("broken.png")).not.toBeInTheDocument();
 
 		await rerender({
@@ -688,18 +686,12 @@ describe("ImagePreview", () => {
 		});
 
 		await fireEvent.error(getByAltText("broken.png"));
-		expect(getByRole("alert")).toHaveTextContent(
-			"Failed to load document preview.",
-		);
+		expect(getByRole("alert")).toHaveTextContent("Couldn't open this file.");
 
 		await fireEvent.click(getByLabelText("Reset zoom"));
-		expect(getByRole("alert")).toHaveTextContent(
-			"Failed to load document preview.",
-		);
+		expect(getByRole("alert")).toHaveTextContent("Couldn't open this file.");
 
 		await fireEvent.click(getByLabelText("Fit image"));
-		expect(getByRole("alert")).toHaveTextContent(
-			"Failed to load document preview.",
-		);
+		expect(getByRole("alert")).toHaveTextContent("Couldn't open this file.");
 	});
 });

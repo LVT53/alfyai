@@ -17,7 +17,8 @@ import { browser } from "$app/environment";
 import { t } from "$lib/i18n";
 import { tick } from "svelte";
 import DocumentPreviewToolbar from "../../DocumentPreviewToolbar.svelte";
-import Spinner from "$lib/components/ui/Spinner.svelte";
+import PreviewLoading from "../../PreviewLoading.svelte";
+import { previewZoomGestures } from "../preview-zoom-gestures";
 
 type PdfRenderTask = {
 	promise: Promise<void>;
@@ -94,8 +95,6 @@ let activeRenderTasks = new Map<number, PdfRenderTask>();
 let pageObserver: IntersectionObserver | null = null;
 let isProgrammaticScroll = $state(false);
 let programmaticScrollResetTimeout: ReturnType<typeof setTimeout> | null = null;
-let pinchZoomFrame: number | null = null;
-let pendingPinchZoom = 1;
 
 $effect(() => {
 	const activeBlob = blob;
@@ -151,80 +150,6 @@ $effect(() => {
 			programmaticScrollResetTimeout = null;
 		}
 		isProgrammaticScroll = false;
-	};
-});
-
-$effect(() => {
-	if (!(browser && scrollContainerRef)) {
-		if (pinchZoomFrame !== null) {
-			cancelAnimationFrame(pinchZoomFrame);
-			pinchZoomFrame = null;
-		}
-		return;
-	}
-
-	const node = scrollContainerRef;
-	let pinchActive = false;
-	let pinchStartDistance = 0;
-	let pinchStartZoom = 1;
-
-	const flushPendingPinchZoom = () => {
-		pinchZoomFrame = null;
-		setZoomLevel(pendingPinchZoom);
-	};
-
-	const stopPinch = () => {
-		pinchActive = false;
-		pinchStartDistance = 0;
-		pinchStartZoom = 1;
-	};
-
-	const handleTouchStart = (event: TouchEvent) => {
-		if (event.touches.length !== 2) return;
-		pinchActive = true;
-		pinchStartDistance = getTouchDistance(event.touches);
-		pinchStartZoom = zoom;
-		if (pinchZoomFrame !== null) {
-			cancelAnimationFrame(pinchZoomFrame);
-			pinchZoomFrame = null;
-		}
-	};
-
-	const handleTouchMove = (event: TouchEvent) => {
-		if (!pinchActive || event.touches.length !== 2 || pinchStartDistance <= 0) {
-			return;
-		}
-
-		event.preventDefault();
-		pendingPinchZoom =
-			pinchStartZoom * (getTouchDistance(event.touches) / pinchStartDistance);
-
-		if (pinchZoomFrame === null) {
-			pinchZoomFrame = requestAnimationFrame(flushPendingPinchZoom);
-		}
-	};
-
-	const handleTouchEnd = (event: TouchEvent) => {
-		if (event.touches.length < 2) {
-			stopPinch();
-		}
-	};
-
-	node.addEventListener("touchstart", handleTouchStart, { passive: true });
-	node.addEventListener("touchmove", handleTouchMove, { passive: false });
-	node.addEventListener("touchend", handleTouchEnd);
-	node.addEventListener("touchcancel", handleTouchEnd);
-
-	return () => {
-		node.removeEventListener("touchstart", handleTouchStart);
-		node.removeEventListener("touchmove", handleTouchMove);
-		node.removeEventListener("touchend", handleTouchEnd);
-		node.removeEventListener("touchcancel", handleTouchEnd);
-		stopPinch();
-		if (pinchZoomFrame !== null) {
-			cancelAnimationFrame(pinchZoomFrame);
-			pinchZoomFrame = null;
-		}
 	};
 });
 
@@ -290,10 +215,10 @@ async function renderPdf(nextBlob: Blob) {
 		// The size every page will have, from the first page and the width the region
 		// has, BEFORE the canvases are in the document (F25: they used to appear as a
 		// default-sized box and jump when the first render began).
-		const firstPage =
-			nextPdfDoc.numPages > 0 ? await nextPdfDoc.getPage(1) : null;
+		if (nextPdfDoc.numPages === 0) throw new Error("The PDF has no pages");
+		const firstPage = await nextPdfDoc.getPage(1);
 		if (pdfRenderVersion !== currentVersion) return;
-		if (scrollContainerRef && firstPage) {
+		if (scrollContainerRef) {
 			const unscaledViewport = firstPage.getViewport({ scale: 1.0 });
 			const containerWidth = scrollContainerRef.clientWidth - 48;
 			baseScale =
@@ -485,13 +410,6 @@ function resetZoom() {
 	setZoomLevel(1.0);
 }
 
-function getTouchDistance(touches: TouchList): number {
-	if (touches.length < 2) return 0;
-	const deltaX = touches[0].clientX - touches[1].clientX;
-	const deltaY = touches[0].clientY - touches[1].clientY;
-	return Math.hypot(deltaX, deltaY);
-}
-
 function clampPdfScrollTop(nextScrollTop: number): number {
 	if (!scrollContainerRef) return nextScrollTop;
 	const maxScrollTop = Math.max(
@@ -518,14 +436,6 @@ function scrollPdfBy(deltaX: number, deltaY: number) {
 	scrollContainerRef.scrollTop = clampPdfScrollTop(
 		scrollContainerRef.scrollTop + deltaY,
 	);
-}
-
-function handlePdfWheel(event: WheelEvent) {
-	if (!scrollContainerRef) return;
-	if (event.ctrlKey || event.metaKey) {
-		event.preventDefault();
-		setZoomLevel(zoom + (event.deltaY < 0 ? 0.12 : -0.12));
-	}
 }
 
 function handlePdfScrollKeydown(event: KeyboardEvent) {
@@ -638,6 +548,8 @@ function setupPageObserver() {
 			onZoomIn={zoomIn}
 			onZoomOut={zoomOut}
 			onResetZoom={resetZoom}
+			onFit={resetZoom}
+			fitLabel={$t("filePreview.fitWidth")}
 		/>
 	{/if}
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
@@ -650,7 +562,7 @@ function setupPageObserver() {
 		tabindex="0"
 		aria-label={ariaLabel ?? $t("filePreview.pdfPagesRegion")}
 		data-testid="pdf-scroll-region"
-		onwheel={handlePdfWheel}
+		use:previewZoomGestures={{ getZoom: () => zoom, setZoom: setZoomLevel }}
 		onkeydown={handlePdfScrollKeydown}
 		onpointerdown={handlePdfPointerDown}
 		onpointermove={handlePdfPointerMove}
@@ -659,7 +571,7 @@ function setupPageObserver() {
 	>
 		{#if isRendering}
 			<div class="pdf-rendering-overlay">
-				<Spinner class="text-accent" size={24} />
+				<PreviewLoading />
 			</div>
 		{/if}
 		<div class="pdf-pages-scroll">
@@ -682,6 +594,7 @@ function setupPageObserver() {
 
 <style>
 	.pdf-viewer {
+		position: relative;
 		display: flex;
 		flex: 1 1 auto;
 		min-width: 0;
@@ -699,7 +612,7 @@ function setupPageObserver() {
 		flex-direction: column;
 		align-items: stretch;
 		overflow: auto;
-		padding: 1rem;
+		padding: 1rem 1rem 5rem;
 		overscroll-behavior: auto;
 		-webkit-overflow-scrolling: touch;
 		touch-action: pan-y;
@@ -753,9 +666,9 @@ function setupPageObserver() {
 		z-index: 10;
 		inset: 0;
 		display: flex;
-		align-items: center;
-		justify-content: center;
-		background: rgb(255 255 255 / 80%);
+		align-items: flex-start;
+		overflow: hidden;
+		background: var(--surface-page);
 	}
 
 </style>

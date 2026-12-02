@@ -1123,6 +1123,7 @@ $effect(() => {
 		{documents}
 		openRequest={workspaceOpenRequest}
 		onJumpToSource={jumpToWorkspaceSource}
+		onDeleteDocument={handleDocumentDelete}
 		currentUser={data.user}
 	/>
 </div>

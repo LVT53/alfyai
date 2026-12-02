@@ -91,6 +91,7 @@ export {
 	listConversationSourceArtifactIds,
 	listConversationSourceArtifactNames,
 	listMessageAttachments,
+	renameFileDisplayName,
 	resolvePromptAttachmentArtifacts,
 	saveUploadedArtifact,
 	saveUploadedArtifactFromStoredFile,

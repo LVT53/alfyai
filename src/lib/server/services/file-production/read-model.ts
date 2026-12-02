@@ -171,7 +171,11 @@ async function listGeneratedOutputArtifactIdsByChatFile(
 				artifactId: row.id,
 				documentFamilyId: documentMetadata.documentFamilyId ?? null,
 				documentFamilyStatus: documentMetadata.documentFamilyStatus ?? null,
-				documentLabel: documentMetadata.documentLabel ?? null,
+				documentLabel:
+					(typeof metadata?.fileDisplayName === "string" &&
+					metadata.fileDisplayName.trim()
+						? metadata.fileDisplayName
+						: documentMetadata.documentLabel) ?? null,
 				documentRole: documentMetadata.documentRole ?? null,
 				versionNumber:
 					typeof documentMetadata.versionNumber === "number" &&

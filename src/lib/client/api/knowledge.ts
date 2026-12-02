@@ -748,6 +748,36 @@ export async function fetchKnowledgeWorkspaceDocument(
 	return payload.document ?? null;
 }
 
+export async function renameKnowledgeFile(
+	artifactId: string,
+	displayName: string,
+): Promise<string> {
+	const payload = await requestJson<{ displayName: string }>(
+		`/api/knowledge/${encodeURIComponent(artifactId)}`,
+		{
+			method: "PATCH",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({ displayName }),
+		},
+		"Failed to rename file",
+	);
+	return payload.displayName;
+}
+
+export async function readKnowledgeText(
+	artifactId: string,
+	signal?: AbortSignal,
+): Promise<string | null> {
+	const payload = await requestJson<{
+		artifact?: { contentText?: string | null };
+	}>(
+		`/api/knowledge/${encodeURIComponent(artifactId)}`,
+		{ signal },
+		"Failed to load extracted text",
+	);
+	return payload.artifact?.contentText ?? null;
+}
+
 export async function fetchDocumentPreviewText(url: string): Promise<string> {
 	return requestText(url, undefined, "Failed to load document preview.");
 }

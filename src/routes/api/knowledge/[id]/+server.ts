@@ -4,6 +4,7 @@ import { deleteLibraryArtifact } from "$lib/server/services/artifacts";
 import {
 	getArtifactForUser,
 	listArtifactLinksForUser,
+	renameFileDisplayName,
 } from "$lib/server/services/knowledge";
 import type { RequestHandler } from "./$types";
 
@@ -17,6 +18,31 @@ export const GET: RequestHandler = async (event) => {
 
 	const links = await listArtifactLinksForUser(user.id, artifact.id);
 	return json({ artifact, links });
+};
+
+export const PATCH: RequestHandler = async (event) => {
+	requireAuth(event);
+	const body: { displayName?: unknown } | null = await event.request
+		.json()
+		.catch(() => null);
+	const displayName =
+		typeof body?.displayName === "string" ? body.displayName.trim() : "";
+	if (
+		!displayName ||
+		displayName.length > 200 ||
+		displayName
+			.split("")
+			.some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)
+	) {
+		return json({ error: "Invalid file display name" }, { status: 400 });
+	}
+	const renamed = await renameFileDisplayName(
+		event.locals.user.id,
+		event.params.id,
+		displayName,
+	);
+	if (!renamed) return json({ error: "File not found" }, { status: 404 });
+	return json({ displayName });
 };
 
 export const DELETE: RequestHandler = async (event) => {

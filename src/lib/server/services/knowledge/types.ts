@@ -67,6 +67,7 @@ export interface DocumentOutlineEntry {
 }
 
 export interface ArtifactSummary {
+	fileDisplayName?: string;
 	id: string;
 	type: ArtifactType;
 	retrievalClass: ArtifactRetrievalClass;
@@ -97,6 +98,7 @@ export interface ArtifactSummary {
 export type WorkingDocumentFamilyStatus = "active" | "historical";
 
 export interface KnowledgeDocumentItem {
+	fileDisplayName?: string;
 	id: string;
 	type?: ArtifactType;
 	displayArtifactId: string;
@@ -284,6 +286,8 @@ export type DocumentWorkspaceSource =
 	| "knowledge_artifact";
 
 export interface DocumentWorkspaceItem {
+	/** The normalized Knowledge artifact that contains what Alfy read. */
+	extractedTextId?: string | null;
 	id: string;
 	source: DocumentWorkspaceSource;
 	filename: string;

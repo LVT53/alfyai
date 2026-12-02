@@ -1,6 +1,16 @@
 import { createHash, randomUUID } from "node:crypto";
 import { basename, extname, join } from "node:path";
-import { and, asc, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import {
+	and,
+	asc,
+	desc,
+	eq,
+	inArray,
+	isNotNull,
+	isNull,
+	or,
+	sql,
+} from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { db } from "$lib/server/db";
 import { artifactLinks, artifacts } from "$lib/server/db/schema";
@@ -157,6 +167,10 @@ export function mapArtifactSummary(row: ArtifactSummaryRow): ArtifactSummary {
 		retrievalClass: (row.retrievalClass ??
 			"durable") as ArtifactSummary["retrievalClass"],
 		name: row.name,
+		...(typeof metadata?.fileDisplayName === "string" &&
+		metadata.fileDisplayName.trim()
+			? { fileDisplayName: metadata.fileDisplayName }
+			: {}),
 		mimeType: row.mimeType,
 		sizeBytes: row.sizeBytes ?? null,
 		conversationId: row.conversationId ?? null,
@@ -496,6 +510,38 @@ export async function getArtifactForUser(
 		return null;
 	}
 	return mapArtifact(row);
+}
+
+/** Changes the label without touching the original name, bytes, timestamps or lineage. */
+export async function renameFileDisplayName(
+	userId: string,
+	artifactId: string,
+	displayName: string,
+): Promise<boolean> {
+	const ownershipScope = await getArtifactOwnershipScope(userId);
+	const metadata = sql`case when json_valid(${artifacts.metadataJson}) then case when json_type(${artifacts.metadataJson}) = 'object' then ${artifacts.metadataJson} else '{}' end else '{}' end`;
+	const [updated] = await db
+		.update(artifacts)
+		.set({
+			metadataJson: sql`json_set(${metadata}, '$.fileDisplayName', ${displayName})`,
+		})
+		.where(
+			and(
+				eq(artifacts.id, artifactId),
+				eq(artifacts.userId, userId),
+				buildArtifactCanonicalOwnershipCondition({ userId, ownershipScope }),
+				or(
+					eq(artifacts.type, "source_document"),
+					and(
+						eq(artifacts.type, "generated_output"),
+						sql`nullif(trim(json_extract(${metadata}, '$.sourceChatFileId')), '') is not null`,
+						sql`json_extract(${metadata}, '$.artifactExport') is not 1`,
+					),
+				),
+			),
+		)
+		.returning({ id: artifacts.id });
+	return Boolean(updated);
 }
 
 /**

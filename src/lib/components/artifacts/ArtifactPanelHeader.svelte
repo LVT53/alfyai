@@ -30,6 +30,7 @@ let {
 	kind,
 	title,
 	phrase = null,
+	fileMeta,
 	onHistory = undefined,
 	historyOpen = false,
 	avoidToast = false,
@@ -40,6 +41,7 @@ let {
 	title: string;
 	/** The latest moment in words ("Changed by Alfy · 12 min ago"), already localised. `null`/omitted renders no moment segment at all: the header says nothing rather than something false. */
 	phrase?: MomentPhrase | null;
+	fileMeta?: string;
 	/** Turns the panel into History (and back). Given without a handler, the phrase renders as plain text instead of a button: the kind has no History yet. */
 	onHistory?: (() => void) | undefined;
 	/** History is showing: the button is the way out of it. */
@@ -54,17 +56,17 @@ let {
 let KindIcon = $derived(ARTIFACT_KIND_ICONS[kind]);
 </script>
 
-<header class="artifact-panel-header" data-toast-avoid={avoidToast ? "" : undefined}>
+<header class="artifact-panel-header" class:file-header={kind === "file"} data-toast-avoid={avoidToast ? "" : undefined}>
 	<div class="artifact-panel-header-top">
 		{#if onBack}
 			<button
 				type="button"
 				class="artifact-panel-header-crumb"
 				onclick={onBack}
-				aria-label={$t('artifacts.panel.backA11y')}
+				aria-label={$t(kind === "file" ? 'artifacts.panel.fileBack' : 'artifacts.panel.backA11y')}
 			>
 				<ChevronLeft size={14} strokeWidth={2.2} aria-hidden="true" />
-				<span>{$t('artifacts.panel.crumb')}</span>
+				<span>{$t(kind === "file" ? 'artifacts.panel.fileBack' : 'artifacts.panel.crumb')}</span>
 			</button>
 		{/if}
 		{#if actions}
@@ -87,7 +89,10 @@ let KindIcon = $derived(ARTIFACT_KIND_ICONS[kind]);
 			<KindIcon size={14} strokeWidth={2} aria-hidden="true" />
 			<span>{$t(`artifacts.type.${kind}` as I18nKey)}</span>
 		</span>
-		{#if onHistory && (phrase || historyOpen)}
+		{#if kind === "file" && fileMeta}
+			<span class="artifact-panel-header-sep" aria-hidden="true">·</span>
+			<span class="file-meta" title={fileMeta}>{fileMeta}</span>
+		{:else if onHistory && (phrase || historyOpen)}
 			<span class="artifact-panel-header-sep" aria-hidden="true">·</span>
 			<!-- The old test id stays on the button's own wrapper for one release
 			     (ruling 76's build brief): the wrapper is as big as the button, so
@@ -310,4 +315,58 @@ let KindIcon = $derived(ARTIFACT_KIND_ICONS[kind]);
 			inset: -0.625rem -0.25rem;
 		}
 	}
+	.file-header {
+		display: grid;
+		grid-template: "back title actions" auto ". meta actions" auto / auto minmax(0, 1fr) auto;
+		align-items: center;
+		gap: 0.2rem 0.5rem;
+	}
+
+	.file-header .artifact-panel-header-top {
+		display: contents;
+	}
+
+	.file-header .artifact-panel-header-crumb {
+		grid-area: back;
+		text-transform: none;
+		letter-spacing: normal;
+		font-size: 0.8125rem;
+	}
+
+	.file-header .artifact-panel-header-title {
+		grid-area: title;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.file-header .artifact-panel-header-meta {
+		grid-area: meta;
+		min-width: 0;
+		flex-wrap: nowrap;
+		font-size: 0.78125rem;
+	}
+
+	.file-header .artifact-panel-header-actions {
+		grid-area: actions;
+	}
+
+	@media (max-width: 639px) {
+		.file-header {
+			padding-inline: 0.75rem;
+			column-gap: 0.375rem;
+		}
+
+		.file-header .artifact-panel-header-title {
+			font-size: 1.0625rem;
+		}
+	}
+
+	.file-meta {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
 </style>

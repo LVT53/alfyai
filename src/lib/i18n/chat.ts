@@ -730,7 +730,6 @@ const chatDict = {
 		"documentWorkspace.expandWorkspace": "Expand document workspace",
 		"documentWorkspace.expandWorkspaceLabel":
 			"Expand document workspace for {title}",
-		"documentWorkspace.fit": "Fit",
 		"documentWorkspace.fitImage": "Fit image",
 		"documentWorkspace.fromKnowledgeBase": "Knowledge Base",
 		"documentWorkspace.historical": "Historical",
@@ -764,7 +763,6 @@ const chatDict = {
 		"documentWorkspace.version": "Version",
 		"documentWorkspace.versionHistory": "Version History",
 		"documentWorkspace.viewSourceMessage": "View source message",
-		"documentWorkspace.workingDocument": "Active document",
 		"fileProduction.cancelledDescription": "This request was cancelled.",
 		"fileProduction.dismiss": "Dismiss",
 		"fileProduction.dismissLabel": "Dismiss file production",
@@ -2009,7 +2007,6 @@ const chatDict = {
 		"documentWorkspace.expandWorkspace": "Dokumentum-munkaterület kibontása",
 		"documentWorkspace.expandWorkspaceLabel":
 			"{title} kibontása a dokumentum-munkaterületen",
-		"documentWorkspace.fit": "Illesztés",
 		"documentWorkspace.fitImage": "Kép illesztése",
 		"documentWorkspace.fromKnowledgeBase": "Tudásbázis",
 		"documentWorkspace.historical": "Korábbi",
@@ -2038,7 +2035,6 @@ const chatDict = {
 		"documentWorkspace.version": "Verzió",
 		"documentWorkspace.versionHistory": "Verziótörténet",
 		"documentWorkspace.viewSourceMessage": "Forrásüzenet megtekintése",
-		"documentWorkspace.workingDocument": "Aktív dokumentum",
 		"fileProduction.cancelledDescription": "Ezt a kérést megszakítottad.",
 		"fileProduction.dismiss": "Eltávolítás",
 		"fileProduction.dismissLabel": "Fájlkészítés eltávolítása",
