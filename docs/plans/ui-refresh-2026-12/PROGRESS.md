@@ -50,7 +50,7 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | P2. Sign in | todo | — | Pending | — |
 | P3. Errors | todo | — | Pending | — |
 | P4. About and Privacy | todo | — | Pending | New privacy wording awaits approval (R22). |
-| H1. Less to cloud models: no email, helpers at home | todo | — | Pending | — |
+| H1. Less to cloud models: no email, helpers at home | building | — | Pending | — |
 | H2. Providers that keep no data | todo | — | Pending | — |
 | H3. Private processing on by default | todo | — | Pending | — |
 | H4. Disconnecting revokes access | todo | — | Pending | — |
@@ -62,6 +62,15 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 ## Home ownership until S22
 
 Design commit `6298615cd` adds SPEC §2.15 and PLAN S22. Keep the greeting and weekly bars, project cards, running line, admin tool-health strip and incognito button in their current Home implementation until S22. S3 edits project mode only. S22 removes Home’s recent-chats row and “All conversations ›”, redesigns the cards with the kit and moves incognito into the composer chip row. Keep the phone header mask per PLAN. Home mockup and kit commits `d20ea2532`, `fe5468ed1` and `f1aebf9a5` are integrated. Build S22 against `mockups/home/` and kit README §§7.5–7.5a (home-stage, stage--incognito, week, project-card and running-line). Center the entire block on desktop and phone; ease back to center when a part appears or disappears, reposition immediately under reduced motion, and top-align and scroll when taller than the viewport. The design kit check includes 703 checks.
+
+## Parallel delivery order (owner update)
+
+At most three active agents. Allocate slice owners separate worktrees, branches and gate port ranges. H1 is independent server work and starts alongside X1 now that K1–K8 have passed. After X1 and X2, fill lanes A, B and C first; then D, E, G and the rest of H as dependencies clear. Keep lane F last (D1–D5 then B1–B5). Merge and verify one finished slice at a time on `codex/ui-refresh`. S22 still waits for S2, S3, S15 and S16; Z1/Z2 remain the final sweep.
+
+Active slices based on `9346e4f49`:
+- X1, `codex/ui-refresh-x1`, `~/.codex/worktrees/ui-refresh-x1/alfyai`, gate 4400. Undo/upload race under review; popup baseline evidence `/private/tmp/alfyai-x1-visual/baseline.jsonl`.
+- H1, `codex/ui-refresh-h1`, `~/.codex/worktrees/ui-refresh-h1/alfyai`, gate 4700. No UI redesign; use synthetic accounts and providers for privacy verification.
+- Integration gate port 4500. A shared visual reviewer is active for X1; reassess capacity when the parallel surface lanes start.
 
 ## Current handoff
 
