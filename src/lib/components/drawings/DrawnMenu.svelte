@@ -16,12 +16,21 @@ import {
 	Orbit,
 	Paperclip,
 	Sparkles,
+	WandSparkles,
 } from "@lucide/svelte";
 import type { Component } from "svelte";
 import { type I18nKey, t } from "$lib/i18n";
+import DrawnSwitch from "./DrawnSwitch.svelte";
 import { isLit } from "./drawing-spot";
 
-type Row = "attach" | "library" | "skills" | "atlas" | "thinking" | "model";
+type Row =
+	| "attach"
+	| "library"
+	| "skills"
+	| "atlas"
+	| "thinking"
+	| "model"
+	| "style";
 
 const ROWS: Record<
 	Row,
@@ -41,6 +50,7 @@ const ROWS: Record<
 	atlas: { icon: Orbit, word: "composerMenu.atlasReport", opensPicker: true },
 	thinking: { icon: Brain, word: "composerMenu.thinking", opensPicker: false },
 	model: { icon: Cpu, word: "composerTools.model", opensPicker: true },
+	style: { icon: WandSparkles, word: "composerTools.style", opensPicker: true },
 };
 
 let {
@@ -54,11 +64,32 @@ let {
 	spots?: Partial<Record<Row, string>>;
 } = $props();
 
-let drawn = $derived(rows.map((row) => ({ row, ...ROWS[row] })));
+const sections = [
+	{
+		label: "composerMenu.sectionMessage",
+		rows: ["attach", "library", "skills", "atlas"],
+	},
+	{ label: "composerMenu.sectionSwitches", rows: ["thinking"] },
+	{ label: "composerMenu.sectionConversation", rows: ["model", "style"] },
+] as const;
+
+let drawn = $derived(
+	sections
+		.map((section) => ({
+			label: section.label,
+			rows: rows
+				.filter((row) => section.rows.some((candidate) => candidate === row))
+				.map((row) => ({ row, ...ROWS[row] })),
+		}))
+		.filter((section) => section.rows.length > 0),
+);
 </script>
 
 <div class="drawn-menu">
-	{#each drawn as { row, icon: Icon, word, opensPicker } (row)}
+	{#each drawn as section (section.label)}
+		<span class="section-label">{$t(section.label)}</span>
+		<div class="section-rows" class:message={section.label === "composerMenu.sectionMessage"}>
+		{#each section.rows as { row, icon: Icon, word, opensPicker } (row)}
 		<span
 			class="row"
 			data-drawing-spot={spots[row]}
@@ -67,11 +98,13 @@ let drawn = $derived(rows.map((row) => ({ row, ...ROWS[row] })));
 			<span class="drawn-ic icon"><Icon size="100%" strokeWidth={2} aria-hidden="true" /></span>
 			<span class="word">{$t(word)}</span>
 			{#if row === "thinking"}
-				<span class="switch-face" aria-hidden="true"></span>
+				<DrawnSwitch on />
 			{:else if opensPicker}
 				<span class="drawn-ic chevron"><ChevronRight size="100%" strokeWidth={2} aria-hidden="true" /></span>
 			{/if}
 		</span>
+		{/each}
+		</div>
 	{/each}
 </div>
 
@@ -86,11 +119,29 @@ let drawn = $derived(rows.map((row) => ({ row, ...ROWS[row] })));
 		box-shadow: var(--shadow-lg);
 	}
 
+	.section-label {
+		padding: calc(var(--u) * 2) calc(var(--u) * 4);
+		color: var(--text-muted);
+		font-size: calc(var(--u) * 7);
+		font-weight: 700;
+		text-transform: uppercase;
+	}
+
+	.section-rows.message {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: calc(var(--u) * 2);
+	}
+
+	.message .row {
+		background: var(--surface-page);
+	}
+
 	.row {
 		display: flex;
 		align-items: center;
-		gap: calc(var(--u) * 6);
-		padding: calc(var(--u) * 4) calc(var(--u) * 6);
+		gap: calc(var(--u) * 3);
+		padding: calc(var(--u) * 2) calc(var(--u) * 4);
 		border-radius: calc(var(--u) * 6);
 		color: var(--text-primary);
 	}
@@ -102,15 +153,8 @@ let drawn = $derived(rows.map((row) => ({ row, ...ROWS[row] })));
 	.word {
 		flex: 1;
 		min-width: 0;
-		white-space: nowrap;
 	}
 
-	.switch-face {
-		width: calc(var(--u) * 14);
-		height: calc(var(--u) * 8);
-		border-radius: var(--radius-full);
-		background: var(--accent-fill);
-	}
 
 	.chevron {
 		--ic: 10;

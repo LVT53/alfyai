@@ -1,7 +1,7 @@
 <script lang="ts">
 import type { StopHostCallback } from "$lib/client/normal-chat-client-turn-runtime";
 import { runUndoable } from "$lib/client/undoable";
-import { onMount, tick, untrack } from "svelte";
+import { type Component, onMount, tick, untrack } from "svelte";
 import { slide } from "svelte/transition";
 import {
 	MOTION_DURATION,
@@ -10,6 +10,20 @@ import {
 } from "$lib/utils/motion";
 import {
 	Ban,
+	Brain,
+	CircleX,
+	Cpu,
+	Download,
+	Globe,
+	Library,
+	ListCollapse,
+	NotebookPen,
+	Paperclip,
+	Plus,
+	Settings,
+	Sparkles,
+	WandSparkles,
+	Zap,
 	Bell,
 	Clock,
 	Pencil,
@@ -676,10 +690,8 @@ let modelGuideOpen = $state(false);
 let modelListStatus = $state<"loading" | "ready" | "failed">("loading");
 let modelListRequest: Promise<void> | null = null;
 let forceWebSearch = $state(false);
-// ADR-0061 — the thinking toggle hides itself for a model whose recorded
-// capabilities explicitly mark reasoning controls unsupported. Both the
-// toggle and model chip resolve the selected id against the same catalog,
-// including any server alias for a legacy id.
+// Both the Thinking switch and the model chip resolve aliases through the
+// same catalog so they reflect the capabilities of the model on the chip.
 let availableModels = $state<AvailableModelsResponse>({
 	providers: [],
 	modelAliases: {},
@@ -2968,6 +2980,32 @@ function commandRowRef(node: HTMLElement, id: string) {
 	};
 }
 
+const commandIcons: Record<
+	ComposerCommandDefinition["token"] | "$",
+	Component<{
+		size: number;
+		strokeWidth: number;
+	}>
+> = {
+	"/model": Cpu,
+	"/style": WandSparkles,
+	"/think": Brain,
+	"/attach": Paperclip,
+	"/document": Library,
+	"/skill": Sparkles,
+	"/settings": Settings,
+	"/clear": CircleX,
+	"/compact": ListCollapse,
+	"/web": Globe,
+	"/quick": Zap,
+	"/thorough": Brain,
+	"/new": Plus,
+	"/remember": NotebookPen,
+	"/instruction": NotebookPen,
+	"/export": Download,
+	$: Sparkles,
+};
+
 type CommandTrayRow = Omit<
 	ComposerCommandDefinition,
 	"id" | "labelKey" | "descriptionKey" | "token"
@@ -4396,6 +4434,7 @@ async function emitDraftChange(
 					{activeCommandAnnouncement}
 				</div>
 				{#each visibleCommandTrayRows as command, index (command.id)}
+					{@const Icon = commandIcons[command.token]}
 					<button
 						type="button"
 						id={`composer-command-${command.id}`}
@@ -4409,14 +4448,15 @@ async function emitDraftChange(
 						onmouseenter={() => highlightedCommandIndex = index}
 						onclick={() => selectCommand(command)}
 					>
-						<span class="command-token">{command.tokenLabel ?? command.token}</span>
+						<span class="command-icon" aria-hidden="true"><Icon size={16} strokeWidth={2} /></span>
 						<span class="command-copy">
 							<span class="command-label">{command.label ?? $t(command.labelKey)}</span>
-							<span class="command-description">{command.description ?? $t(command.descriptionKey)}</span>
+							<span class="command-token">{command.tokenLabel ?? command.token}</span>
+							{#if command.argumentPlaceholderKey}
+								<span class="command-argument-hint">{$t(command.argumentPlaceholderKey)}</span>
+							{/if}
 						</span>
-						{#if command.argumentPlaceholderKey}
-							<span class="command-argument-hint">{$t(command.argumentPlaceholderKey)}</span>
-						{/if}
+						<span class="command-description">{command.description ?? $t(command.descriptionKey)}</span>
 						{#if command.statusKey}
 							<span class="command-status">{$t(command.statusKey)}</span>
 						{/if}
@@ -5148,13 +5188,11 @@ async function emitDraftChange(
 		max-height: 23rem;
 		overflow-y: auto;
 		overscroll-behavior: contain;
-		border: 1px solid color-mix(in srgb, var(--border-default) 76%, transparent 24%);
-		border-radius: 1rem;
-		background: color-mix(in srgb, var(--surface-page) 80%, #000 20%);
-		box-shadow:
-			0 18px 42px rgba(0, 0, 0, 0.28),
-			0 0 0 1px color-mix(in srgb, var(--accent) 8%, transparent 92%);
-		padding: 0.45rem;
+		border: 1px solid var(--menu-border);
+		border-radius: var(--radius-lg);
+		background: var(--menu-surface);
+		box-shadow: var(--menu-shadow);
+		padding: 4px;
 		animation: commandTrayIn 150ms cubic-bezier(0.22, 1, 0.36, 1);
 		backdrop-filter: blur(16px);
 	}
@@ -5164,21 +5202,18 @@ async function emitDraftChange(
 		animation: commandTrayOut 150ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 	}
 
-	:global(.dark) .command-tray {
-		background: color-mix(in srgb, var(--surface-page) 90%, #000 10%);
-		border-color: color-mix(in srgb, var(--border-default) 84%, transparent 16%);
-	}
-
 	.command-row {
 		display: grid;
 		width: 100%;
-		grid-template-columns: minmax(4.8rem, auto) minmax(0, 1fr) auto;
+		grid-template-columns: 16px minmax(0, auto) minmax(0, 1fr);
+		grid-auto-columns: max-content;
+		grid-auto-flow: column;
 		align-items: center;
-		gap: 0.75rem;
+		gap: 8px;
 		border: 0;
-		border-radius: 0.72rem;
+		border-radius: var(--radius-md);
 		background: transparent;
-		padding: 0.62rem 0.72rem;
+		padding: 8px;
 		text-align: left;
 		color: var(--text-primary);
 		cursor: pointer;
@@ -5192,7 +5227,7 @@ async function emitDraftChange(
 	}
 
 	.command-row--active {
-		background: color-mix(in srgb, var(--accent) 13%, var(--surface-elevated) 87%);
+		background: var(--surface-elevated);
 	}
 
 	.command-row--disabled {
@@ -5200,29 +5235,30 @@ async function emitDraftChange(
 		opacity: 0.62;
 	}
 
+	.command-icon {
+		display: inline-flex;
+		color: var(--text-secondary);
+	}
+
 	.command-token {
-		font-family: var(--font-sans);
-		font-size: var(--text-sm);
-		font-weight: 700;
-		color: var(--accent);
+		font-family: var(--font-mono);
+		font-size: var(--text-xs);
+		color: var(--text-muted);
 		white-space: nowrap;
 	}
 
 	.command-copy {
 		display: flex;
 		min-width: 0;
-		flex-direction: column;
-		gap: 0.12rem;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 2px 6px;
 	}
 
 	.command-label {
-		font-family: var(--font-sans);
-		font-size: var(--text-md);
 		font-weight: 650;
 		line-height: 1.2;
-		color: var(--text-primary);
 	}
-
 	.command-description,
 	.command-status,
 	.command-empty,
@@ -5237,6 +5273,17 @@ async function emitDraftChange(
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+
+	@media (max-width: 639px) {
+		.command-row {
+			min-height: 44px;
+			grid-template-columns: 16px minmax(0, 1fr);
+		}
+
+		.command-description {
+			display: none;
+		}
 	}
 
 	.command-status {
@@ -5548,7 +5595,18 @@ async function emitDraftChange(
 			grid-template-columns: minmax(4.4rem, auto) minmax(0, 1fr);
 		}
 
-		.command-status {
+		@media (max-width: 639px) {
+		.command-row {
+			min-height: 44px;
+			grid-template-columns: 16px minmax(0, 1fr);
+		}
+
+		.command-description {
+			display: none;
+		}
+	}
+
+	.command-status {
 			grid-column: 2;
 		}
 	}

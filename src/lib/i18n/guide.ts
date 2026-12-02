@@ -52,7 +52,7 @@ const guideDict = {
 		// ── Ask ────────────────────────────────────────────────────────────
 		"guide.entry.askAnything.name": "Ask anything",
 		"guide.entry.askAnything.line":
-			"Open + to pick a style or switch Thinking on for harder questions.",
+			"Pick a model and a style under the box. Thinking is on; switch it off in the + menu.",
 		"guide.entry.chooseModel.name": "Choose a model",
 		"guide.entry.chooseModel.line":
 			"Open Model from the + menu to compare speed, cost and who handles your messages.",
@@ -236,7 +236,7 @@ const guideDict = {
 		// ── Ask ────────────────────────────────────────────────────────────
 		"guide.entry.askAnything.name": "Kérdezz bármit",
 		"guide.entry.askAnything.line":
-			"A + menüben választhatsz stílust, és nehezebb kérdéshez bekapcsolhatod a Gondolkodást.",
+			"Válassz modellt és stílust a mező alatt. A Gondolkodás be van kapcsolva; a + menüben kikapcsolhatod.",
 		"guide.entry.chooseModel.name": "Modell kiválasztása",
 		"guide.entry.chooseModel.line":
 			"A + menü Modell pontjában összehasonlíthatod a sebességet, az árakat és azt, hogy ki dolgozza fel az üzeneteidet.",

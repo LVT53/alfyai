@@ -28,13 +28,13 @@
 import { onMount, tick } from "svelte";
 import {
 	Brain,
-	ChevronDown,
 	ChevronRight,
 	Cpu,
 	Library,
 	Orbit,
 	Paperclip,
 	Sparkles,
+	WandSparkles,
 } from "@lucide/svelte";
 import ComposerSubmenu from "./ComposerSubmenu.svelte";
 import ComposerSubmenuOption from "./ComposerSubmenuOption.svelte";
@@ -142,6 +142,8 @@ let {
 
 let root = $state<HTMLDivElement | undefined>(undefined);
 let activeDropdown = $state<"style" | "atlas" | null>(null);
+const componentId = $props.id();
+const thinkingReasonId = `${componentId}-thinking-unavailable`;
 let appliedInitialOpen = $state<"style" | null>(null);
 let focusedIndex = $state(-1);
 let isPhone = $state(isPhoneViewport());
@@ -364,7 +366,7 @@ function handleMenuKeydown(event: KeyboardEvent) {
 		return; // the composer's own handler closes and returns focus
 	}
 	if (activeDropdown) return;
-	const next = nextMenuIndex(rows, focusedIndex, event.key);
+	const next = nextMenuIndex(rows, focusedIndex, event.key, !isPhone);
 	if (next === null) return;
 	event.preventDefault();
 	void focusRow(next);
@@ -615,22 +617,29 @@ onMount(() => {
 			</div>
 
 		{:else if row.id === 'thinking'}
+			<div>
 			<button
 				type="button"
 				class="menu-row"
 				role="menuitemcheckbox"
-				aria-checked={thinkingOn}
+				aria-checked={!row.disabled && thinkingOn}
+				aria-disabled={row.disabled}
+				aria-describedby={row.disabled ? thinkingReasonId : undefined}
 				tabindex={focusedIndex === index ? 0 : -1}
 				use:registerRow={row.id}
 				use:spotlightTarget={"composer.thinking"}
 				data-testid="thinking-toggle"
 				onfocus={() => (focusedIndex = index)}
-				onclick={() => onToggleThinking?.()}
+				onclick={() => { if (!row.disabled) onToggleThinking?.(); }}
 			>
 				<span class="menu-row__icon" aria-hidden="true"><Brain size={16} strokeWidth={2} /></span>
 				<span class="menu-row__label">{$t('composerMenu.thinking')}</span>
-				{@render switchFace(thinkingOn)}
+				{@render switchFace(!row.disabled && thinkingOn)}
 			</button>
+			{#if row.disabled}
+				<p id={thinkingReasonId} class="menu-row__hint">{$t('composerMenu.thinkingUnavailable')}</p>
+			{/if}
+			</div>
 
 		{:else if row.id === 'model'}
 			<button
@@ -658,59 +667,60 @@ onMount(() => {
 			</button>
 
 		{:else if row.id === 'style'}
-			<div class="menu-row-wrap menu-row-wrap--static">
-				<div class="style-picker">
-					<button
-						type="button"
-						class="style-picker__trigger"
-						data-testid="composer-menu-style"
-						use:registerRow={'style'}
-						onclick={() => activeDropdown = styleOpen ? null : 'style'}
-						aria-haspopup="listbox"
-						aria-expanded={styleOpen}
+			<div class="menu-row-wrap">
+				<button
+					type="button"
+					role="menuitem"
+					class="menu-row"
+					class:menu-row--selected={styleOpen}
+					tabindex={focusedIndex === index ? 0 : -1}
+					data-testid="composer-menu-style"
+					use:registerRow={row.id}
+					onfocus={() => (focusedIndex = index)}
+					onclick={() => activeDropdown = styleOpen ? null : 'style'}
+					aria-haspopup="listbox"
+					aria-expanded={styleOpen}
+				>
+					<span class="menu-row__icon" aria-hidden="true"><WandSparkles size={16} strokeWidth={2} /></span>
+					<span class="menu-row__label">{$t('composerTools.style')}</span>
+					<span class="menu-row__value">
+						{selectedProfile
+							? getPersonalityProfileDisplayName(selectedProfile, $t)
+							: $t('composerTools.defaultStyle')}
+					</span>
+					<span class="menu-row__chevron" aria-hidden="true"><ChevronRight size={14} strokeWidth={2} /></span>
+				</button>
+				{#if styleOpen}
+					<ComposerSubmenu
+						title={$t('composerTools.styleTitle')}
+						subtitle={$t('composerTools.styleSubtitle')}
+						listLabel={$t('composerTools.style')}
+						sheet={isPhone}
+						rowElement={rowElements.get('style') ?? null}
+						surfaceElement={root ?? null}
+						onDismiss={() => closeSubmenu('style')}
+						testId="composer-submenu-style"
 					>
-						<span class="style-picker__lead">{$t('composerTools.style')}</span>
-						<span class="style-picker__text">
-							{selectedProfile
-								? getPersonalityProfileDisplayName(selectedProfile, $t)
-								: $t('composerTools.defaultStyle')}
-						</span>
-						<span class="style-picker__chevron" aria-hidden="true">
-							<ChevronDown size={15} strokeWidth={2} />
-						</span>
-					</button>
-					{#if styleOpen}
-						<ComposerSubmenu
-							title={$t('composerTools.styleTitle')}
-							subtitle={$t('composerTools.styleSubtitle')}
-							listLabel={$t('composerTools.style')}
-							sheet={isPhone}
-							rowElement={rowElements.get('style') ?? null}
-							surfaceElement={root ?? null}
-							onDismiss={() => closeSubmenu('style')}
-							testId="composer-submenu-style"
-						>
-							<!-- What a style does is said on its row: a tooltip
-							     never reaches a phone, and the names alone
-							     ("Warm", "Technical") leave the user guessing. -->
+						<!-- What a style does is said on its row: a tooltip
+						     never reaches a phone, and the names alone
+						     ("Warm", "Technical") leave the user guessing. -->
+						<ComposerSubmenuOption
+							label={$t('composerTools.defaultStyle')}
+							description={$t('personalityProfile.default.description')}
+							selected={!selectedPersonalityId}
+							onSelect={() => selectPersonality(null)}
+						/>
+						{#each personalityProfiles as profile (profile.id)}
 							<ComposerSubmenuOption
-								label={$t('composerTools.defaultStyle')}
-								description={$t('personalityProfile.default.description')}
-								selected={!selectedPersonalityId}
-								onSelect={() => selectPersonality(null)}
+								label={getPersonalityProfileDisplayName(profile, $t)}
+								description={getPersonalityProfileDisplayDescription(profile, $t) || null}
+								selected={selectedPersonalityId === profile.id}
+								onSelect={() => selectPersonality(profile.id)}
+								optionId={profile.id}
 							/>
-							{#each personalityProfiles as profile (profile.id)}
-								<ComposerSubmenuOption
-									label={getPersonalityProfileDisplayName(profile, $t)}
-									description={getPersonalityProfileDisplayDescription(profile, $t) || null}
-									selected={selectedPersonalityId === profile.id}
-									onSelect={() => selectPersonality(profile.id)}
-									optionId={profile.id}
-								/>
-							{/each}
-						</ComposerSubmenu>
-					{/if}
-				</div>
+						{/each}
+					</ComposerSubmenu>
+				{/if}
 			</div>
 		{/if}
 		{/each}
@@ -728,7 +738,7 @@ onMount(() => {
 		width: min(22rem, calc(100vw - 2rem));
 		/* The surface the pickers it opens share (ComposerSubmenu). */
 		border: 1px solid var(--menu-border);
-		border-radius: 0.72rem;
+		border-radius: var(--radius-lg);
 		background: var(--menu-surface);
 		box-shadow: var(--menu-shadow);
 		padding: 0.32rem;
@@ -841,8 +851,7 @@ onMount(() => {
 		margin-block: -0.25em;
 	}
 
-	.menu-row,
-	.menu-row-wrap--static {
+	.menu-row {
 		display: grid;
 		grid-template-columns: 1.15rem minmax(0, 1fr) auto auto;
 		align-items: center;
@@ -913,19 +922,11 @@ onMount(() => {
 		grid-area: 1 / 3 / span 2;
 	}
 
-	/* Style keeps its dedicated full-width trigger. */
-	.menu-row-wrap--static {
-		display: flex;
-		gap: 0.35rem;
-		cursor: default;
-	}
-
-	.tools-menu--sheet .menu-row,
-	.tools-menu--sheet .menu-row-wrap--static {
+	.tools-menu--sheet .menu-row {
 		min-height: 44px;
 	}
 
-	.menu-row:hover:not(:disabled),
+	.menu-row:hover:not(:disabled, [aria-disabled="true"]),
 	.menu-row:focus-visible {
 		background: color-mix(in srgb, var(--accent) 14%, transparent);
 		outline: none;
@@ -939,7 +940,7 @@ onMount(() => {
 		background: color-mix(in srgb, var(--accent) 10%, transparent);
 	}
 
-	.menu-row:disabled {
+	.menu-row:is(:disabled, [aria-disabled="true"]) {
 		cursor: not-allowed;
 		opacity: 0.5;
 	}
@@ -955,7 +956,7 @@ onMount(() => {
 		color: var(--text-secondary);
 	}
 
-	.menu-row:hover:not(:disabled) .menu-row__icon,
+	.menu-row:hover:not(:disabled, [aria-disabled="true"]) .menu-row__icon,
 	.menu-row:focus-visible .menu-row__icon {
 		color: var(--accent);
 	}
@@ -1056,83 +1057,11 @@ onMount(() => {
 		text-overflow: ellipsis;
 	}
 
-	.style-picker {
-		position: relative;
-		display: flex;
-		min-width: 0;
-	}
-
-	.style-picker__trigger {
-		display: flex;
-		align-items: center;
-		gap: var(--space-xs, 4px);
-		padding: 0.3rem 0.48rem;
-		background: transparent;
-		border: 1px solid color-mix(in srgb, var(--border-default) 78%, transparent 22%);
-		border-radius: 0.5rem;
-		color: var(--text-primary);
-		font-family: var(--font-sans);
-		font-size: var(--text-2xs);
-		cursor: pointer;
-		transition: all 150ms ease-out;
-		min-height: 30px;
-	}
-
-	.tools-menu--sheet .style-picker__trigger {
-		min-height: 34px;
-	}
-
-	.style-picker__trigger:hover:not(:disabled) {
-		background: color-mix(in srgb, var(--accent) 18%, transparent);
-		border-color: color-mix(in srgb, var(--accent) 30%, var(--border-default) 70%);
-	}
-
-	.style-picker__trigger:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px color-mix(in srgb, var(--focus-ring) 34%, transparent 66%);
-	}
-
-	/* The row's name, now the trigger's leading text. `margin-right: auto`
-	   is what makes the row read as one control: the label sits at the left
-	   edge, the current value and its chevron at the right, and the gap
-	   between them belongs to the button. */
-	.style-picker__lead {
-		flex: 0 0 auto;
-		margin-right: auto;
-		padding-right: 0.5rem;
-		white-space: nowrap;
-		color: var(--text-primary);
-	}
-
-	.style-picker__text {
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		max-width: 108px;
-		color: var(--text-secondary);
-	}
-
-	.style-picker__chevron {
-		flex-shrink: 0;
-		display: inline-flex;
-		color: var(--text-secondary);
-	}
-
-	:global(.dark) .style-picker__trigger {
-		color: var(--text-primary);
-		border-color: color-mix(in srgb, var(--border-default) 84%, transparent 16%);
-	}
-
-	:global(.dark) .style-picker__trigger:hover:not(:disabled) {
-		background: color-mix(in srgb, var(--accent) 26%, transparent);
-	}
-
 	@media (prefers-reduced-motion: reduce) {
 		.menu-row,
 		.menu-row__icon,
 		.switch-face,
-		.switch-face__thumb,
-		.style-picker__trigger {
+		.switch-face__thumb {
 			transition: none;
 		}
 	}

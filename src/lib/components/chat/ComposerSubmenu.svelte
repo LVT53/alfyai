@@ -248,7 +248,7 @@ onMount(() => {
 		margin: 0;
 		padding: 0.32rem;
 		border: 1px solid var(--menu-border);
-		border-radius: 0.72rem;
+		border-radius: var(--radius-lg);
 		background: var(--menu-surface);
 		box-shadow: var(--menu-shadow);
 		backdrop-filter: blur(14px);

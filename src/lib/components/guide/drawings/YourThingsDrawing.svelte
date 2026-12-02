@@ -120,7 +120,7 @@ let { lit = null }: { lit?: string | null } = $props();
 		position: absolute;
 		bottom: calc(var(--u) * 46);
 		left: calc(var(--u) * 10);
-		width: calc(var(--u) * 118);
+		width: calc(var(--u) * 167);
 	}
 
 	.composer {

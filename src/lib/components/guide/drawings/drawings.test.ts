@@ -135,6 +135,13 @@ describe("the guide's drawings", () => {
 			"composerTools.model",
 			"composerMenu.skills",
 			"composerMenu.atlasReport",
+			"composerMenu.sectionMessage",
+			"composerMenu.sectionSwitches",
+			"composerMenu.sectionConversation",
+			"composerTools.style",
+			"connections.actions.manage",
+			"connections.chat.needsAttention",
+			"connections.chat.useMyConnections",
 		],
 		make: [
 			"artifacts.panel.crumb",
@@ -182,6 +189,7 @@ describe("the guide's drawings", () => {
 			"connections.writeConfirm.question.emailSend",
 			"connections.writeConfirm.cancel",
 			"connections.writeConfirm.approve.emailSend",
+			"composerMenu.sectionMessage",
 		],
 		organized: [
 			"chat.attachPill",
@@ -236,7 +244,13 @@ describe("the guide's drawings", () => {
 			render(SectionDrawing, { props: { section, lit: null } });
 			expect([...asked].sort()).toEqual([...WORDS[section]].sort());
 			for (const key of WORDS[section]) {
-				expect(screen.getAllByText(get(t)(key)).length).toBeGreaterThan(0);
+				const words = get(t)(
+					key,
+					key === "connections.chat.needsAttention"
+						? { provider: "Plex" }
+						: undefined,
+				);
+				expect(screen.getAllByText(words).length).toBeGreaterThan(0);
 			}
 		},
 	);
@@ -426,23 +440,24 @@ describe("the guide's drawings", () => {
 		}
 	});
 
-	// The rows of the real "+" menu's "This message" section, in its order.
+	// The rows of the real "+" menu in visual order.
 	const realMenuRows = () =>
 		buildComposerMenuRows({
 			canAttach: true,
 			skillsEnabled: true,
 			atlasVisible: true,
 			atlasAvailable: true,
-			thinkingAvailable: false,
-			personalityCount: 0,
-		})
-			.filter((row) => row.section === "message")
-			.map((row) => row.id);
+			thinkingAvailable: true,
+			personalityCount: 1,
+		}).map((row) => row.id);
 	const MENU_ROW_KEYS: Record<string, I18nKey> = {
 		attach: "composerTools.attachFile",
 		library: "composerTools.fromLibrary",
 		skills: "composerMenu.skills",
 		atlas: "composerMenu.atlasReport",
+		thinking: "composerMenu.thinking",
+		model: "composerTools.model",
+		style: "composerTools.style",
 	};
 
 	it("lists the + menu's rows in the order the real menu does", () => {

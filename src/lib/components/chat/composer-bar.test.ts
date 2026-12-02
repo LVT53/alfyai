@@ -135,12 +135,12 @@ describe("buildComposerMenuRows", () => {
 		}
 	});
 
-	it("drops thinking where the model has no reasoning controls", () => {
+	it("keeps Thinking visible and disabled where a model lacks reasoning controls", () => {
 		const rows = buildComposerMenuRows({
 			...fullMenu,
 			thinkingAvailable: false,
 		});
-		expect(rows.some((row) => row.id === "thinking")).toBe(false);
+		expect(rows.find((row) => row.id === "thinking")?.disabled).toBe(true);
 	});
 
 	it("drops style when there are no profiles to choose between", () => {

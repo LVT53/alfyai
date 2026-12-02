@@ -76,9 +76,7 @@ export function accountsTooltip(
 // One menu holds everything the composer can do, in the order the board
 // draws it: the actions this message can take, then the switches, then the
 // two settings that are about the conversation rather than the message. The
-// switches are the ones that are genuinely off until you flip them —
-// Thinking and Incognito. Web search is not one of them and no longer has a
-// row here; see `buildComposerMenuRows`. The
+// Thinking switch comes on by default for supported models. The
 // row list is built here so the markup and the keyboard navigation are driven
 // by the same array — a menu whose arrow keys walk a different list than the
 // one on screen is the classic way this breaks.
@@ -93,7 +91,7 @@ export type ComposerMenuRowKind =
 	| "action"
 	/** Opens a picker of its own (Skills, Atlas report, Model, Style). */
 	| "nav"
-	/** Flips in place; the menu stays open (Thinking, Incognito). */
+	/** Flips in place; the menu stays open (Thinking). */
 	| "switch";
 
 /** The three headings the menu draws, in the order it draws them. */
@@ -106,7 +104,7 @@ export interface ComposerMenuRow {
 	kind: ComposerMenuRowKind;
 	/** Rows sharing a section are drawn under one heading. */
 	section: ComposerMenuSectionId;
-	/** A row that is visible but cannot be chosen (Atlas while unconfigured). */
+	/** A row that is visible but cannot be chosen (Atlas or Thinking when unavailable). */
 	disabled?: boolean;
 }
 
@@ -119,14 +117,7 @@ export interface ComposerMenuInput {
 	personalityCount: number;
 }
 
-/**
- * The rows the menu shows, in order.
- *
- * Everything that can be absent is absent rather than disabled, with one
- * exception: Atlas, which stays visible and disabled when the deployment has
- * not configured it, because the reason ("no Parallel key") is worth stating
- * and a missing row cannot state anything.
- */
+/** Rows in visual and keyboard order. Disabled rows may explain why. */
 export function buildComposerMenuRows(
 	input: ComposerMenuInput,
 ): ComposerMenuRow[] {
@@ -160,9 +151,12 @@ export function buildComposerMenuRows(
 	// conversation exists, and stays for that conversation's whole life. The
 	// only place left to arm it is the landing page's mask button; this menu
 	// no longer mentions it at all.
-	if (input.thinkingAvailable) {
-		rows.push({ id: "thinking", kind: "switch", section: "switches" });
-	}
+	rows.push({
+		id: "thinking",
+		kind: "switch",
+		section: "switches",
+		disabled: !input.thinkingAvailable,
+	});
 
 	rows.push({ id: "model", kind: "nav", section: "conversation" });
 	if (input.personalityCount > 0) {
@@ -212,10 +206,23 @@ export function groupComposerMenuRows(
  * cannot swallow focus while it is unconfigured.
  */
 export function nextMenuIndex(
-	rows: readonly { disabled?: boolean }[],
+	rows: readonly { disabled?: boolean; section?: ComposerMenuSectionId }[],
 	current: number,
 	key: string,
+	twoColumns = false,
 ): number | null {
+	if (twoColumns && (key === "ArrowLeft" || key === "ArrowRight")) {
+		const row = rows[current];
+		if (row?.section !== "message") return null;
+		const first = rows.findIndex((entry) => entry.section === "message");
+		const isLeft = (current - first) % 2 === 0;
+		const next = current + (isLeft ? 1 : -1);
+		return isLeft === (key === "ArrowRight") &&
+			rows[next]?.section === "message" &&
+			!rows[next].disabled
+			? next
+			: null;
+	}
 	const selectable = rows
 		.map((row, index) => ({ row, index }))
 		.filter((entry) => !entry.row.disabled)

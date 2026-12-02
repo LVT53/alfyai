@@ -224,8 +224,7 @@ const chatDict = {
 			"Nothing in this chat is remembered. It stays that way for the whole conversation.",
 		"chat.incognitoNewChat": "New chat",
 		"chat.incognitoNewChatHint": "To be remembered again",
-		"chat.thinkingToggleOn": "Thinking on",
-		"chat.thinkingToggleOff": "Thinking off",
+
 		"chat.jumpRailA11yLabel": "Conversation navigation",
 		"chat.jumpRailMobileOpen": "Jump to a turn",
 		"chat.jumpRailMobileTitle": "Jump to turn",
@@ -1291,6 +1290,7 @@ const chatDict = {
 		"composerMenu.skillsAvailable": "{count} available",
 		"composerMenu.skillsNone": "None yet",
 		"composerMenu.thinking": "Thinking",
+		"composerMenu.thinkingUnavailable": "This model does not support Thinking.",
 		"attachmentPicker.camera": "Take a photo",
 		"attachmentPicker.cameraHint": "Opens the camera.",
 		"attachmentPicker.cancel": "Cancel",
@@ -1537,8 +1537,7 @@ const chatDict = {
 			"Ebből a beszélgetésből semmi nem kerül a memóriába. Ez végig így marad.",
 		"chat.incognitoNewChat": "Új beszélgetés",
 		"chat.incognitoNewChatHint": "Hogy újra megjegyezhető legyen",
-		"chat.thinkingToggleOn": "Gondolkodás bekapcsolva",
-		"chat.thinkingToggleOff": "Gondolkodás kikapcsolva",
+
 		"chat.jumpRailA11yLabel": "Beszélgetés navigáció",
 		"chat.jumpRailMobileOpen": "Ugrás egy válaszra",
 		"chat.jumpRailMobileTitle": "Ugrás válaszra",
@@ -1562,7 +1561,7 @@ const chatDict = {
 		// ── end Phase 5 P5-C (HU) ──────────────────────────────────────────
 		"chat.preparingResponse": "Válasz előkészítése...",
 		"chat.queueMessage": "Következő üzenet küldése",
-		"chat.queuedNext": "Következő üzenet várakozik",
+		"chat.queuedNext": "Következő a sorban",
 		"chat.responseActivity.acknowledgment.analyze": "Alaposabban megnézem...",
 		"chat.responseActivity.acknowledgment.analyzeTopic":
 			"Alaposabban megnézem: {topic}...",
@@ -2530,6 +2529,8 @@ const chatDict = {
 		"composerMenu.skillsAvailable": "{count} elérhető",
 		"composerMenu.skillsNone": "Még egy sincs",
 		"composerMenu.thinking": "Gondolkodás",
+		"composerMenu.thinkingUnavailable":
+			"Ez a modell nem támogatja a Gondolkodást.",
 		"attachmentPicker.camera": "Fénykép készítése",
 		"attachmentPicker.cameraHint": "Megnyitja a kamerát.",
 		"attachmentPicker.cancel": "Mégse",
