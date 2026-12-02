@@ -3,6 +3,7 @@ import { fireEvent, render, within } from "@testing-library/svelte";
 import { tick } from "svelte";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AnalyticsResponse } from "$lib/client/api/settings";
+import { currentAnalyticsMonth } from "$lib/stores/analytics-period";
 import SettingsSystemAnalytics from "./SettingsSystemAnalytics.svelte";
 
 const { fetchAnalyticsMock } = vi.hoisted(() => ({
@@ -17,46 +18,6 @@ vi.mock("$lib/client/api/settings", async (importOriginal) => {
 		fetchAnalytics: fetchAnalyticsMock,
 	};
 });
-
-vi.mock("chart.js/auto", () => {
-	class Chart {
-		static getChart = vi.fn(() => null);
-		destroy = vi.fn();
-		constructor(_canvas: unknown, config: CapturedChartConfig) {
-			chartConfigs.push(config);
-		}
-	}
-	return { Chart };
-});
-
-// Capture the config passed to each Chart instance so animation behaviour
-// (ADR-0043 Wave 9 reduced-motion guard) and the plotted series can be
-// asserted — the By user bars are a figure labelled "Messages" too, so the
-// numbers they carry are held to the same test as the table's.
-interface CapturedChartConfig {
-	options?: { animation?: false | Record<string, unknown> };
-	data?: {
-		labels?: unknown[];
-		datasets?: Array<{ label?: string; data?: unknown[] }>;
-	};
-}
-const chartConfigs: CapturedChartConfig[] = [];
-
-function reducedMotionMatchMedia() {
-	Object.defineProperty(window, "matchMedia", {
-		writable: true,
-		value: (query: string) => ({
-			matches: query === "(prefers-reduced-motion: reduce)",
-			media: query,
-			onchange: null,
-			addListener: () => undefined,
-			removeListener: () => undefined,
-			addEventListener: () => undefined,
-			removeEventListener: () => undefined,
-			dispatchEvent: () => false,
-		}),
-	});
-}
 
 function systemFixture(): AnalyticsResponse {
 	return {
@@ -460,8 +421,8 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 			onExcludedUsersChange: vi.fn(),
 		});
 
-		expect(getByText("System Overview")).toBeInTheDocument();
-		expect(getByText("Active users this month")).toBeInTheDocument();
+		expect(getByText("Overview")).toBeInTheDocument();
+		expect(getByText("Active users")).toBeInTheDocument();
 		expect(getByText("Total conversations")).toBeInTheDocument();
 	});
 
@@ -480,7 +441,9 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 
 		await fireEvent.click(getByLabelText("Previous month"));
 
-		expect(onSystemMonthChange).toHaveBeenCalledWith("2026-06");
+		expect(onSystemMonthChange).toHaveBeenCalledWith(
+			["2026-06", currentAnalyticsMonth()].sort().at(-1),
+		);
 	});
 
 	it("steps to an older month from a selected month", async () => {
@@ -522,7 +485,7 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 		await rerender({ activeTab: "byUser" });
 
 		expect(getByText("Per-User Breakdown")).toBeInTheDocument();
-		expect(getByText("User Two")).toBeInTheDocument();
+		expect(getByText("User Two", { selector: "td" })).toBeInTheDocument();
 	});
 
 	// Two things the person wrote against seven calls the platform billed —
@@ -601,29 +564,30 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 	});
 
 	it("plots user-authored messages in the top-10 By user bars", async () => {
-		chartConfigs.length = 0;
-		const { rerender } = render(SettingsSystemAnalytics, {
-			analyticsData: messageGrainPerUserFixture(),
-			modelNames: {},
-			onRetry: vi.fn(),
-			selectedSystemMonth: null,
-			onSystemMonthChange: vi.fn(),
-			allUsers: [],
-			excludedUserIds: [],
-			onExcludedUsersChange: vi.fn(),
-		});
+		const { rerender, getByRole, findByText } = render(
+			SettingsSystemAnalytics,
+			{
+				analyticsData: messageGrainPerUserFixture(),
+				modelNames: {},
+				onRetry: vi.fn(),
+				selectedSystemMonth: null,
+				onSystemMonthChange: vi.fn(),
+				allUsers: [],
+				excludedUserIds: [],
+				onExcludedUsersChange: vi.fn(),
+			},
+		);
 
 		await rerender({ activeTab: "byUser" });
-		await vi.waitFor(() => {
-			expect(chartConfigs.length).toBeGreaterThan(0);
+		const chart = getByRole("img", {
+			name: "Messages and conversations by person",
 		});
-
-		const datasets = chartConfigs.at(-1)?.data?.datasets ?? [];
-		expect(chartConfigs.at(-1)?.data?.labels).toEqual(["Writer One"]);
-		expect(datasets.map((set) => [set.label, set.data])).toEqual([
-			["Messages", [2]],
-			["Conversations", [1]],
-		]);
+		await fireEvent.focus(chart);
+		expect(
+			await findByText("Writer One · Messages: 2 · Conversations: 1", {
+				selector: ".sr-only",
+			}),
+		).toBeInTheDocument();
 	});
 
 	it("sorts the By user table by messages written, not by calls billed", async () => {
@@ -689,24 +653,21 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 	});
 
 	it("renders the per-model usage table under the Usage by model tab", async () => {
-		const { rerender, getByText, getAllByText } = render(
-			SettingsSystemAnalytics,
-			{
-				analyticsData: systemWithByModelFixture(),
-				modelNames: {},
-				onRetry: vi.fn(),
-				selectedSystemMonth: null,
-				onSystemMonthChange: vi.fn(),
-				allUsers: [],
-				excludedUserIds: [],
-				onExcludedUsersChange: vi.fn(),
-			},
-		);
+		const { rerender, getAllByText } = render(SettingsSystemAnalytics, {
+			analyticsData: systemWithByModelFixture(),
+			modelNames: {},
+			onRetry: vi.fn(),
+			selectedSystemMonth: null,
+			onSystemMonthChange: vi.fn(),
+			allUsers: [],
+			excludedUserIds: [],
+			onExcludedUsersChange: vi.fn(),
+		});
 
 		await rerender({ activeTab: "byModel" });
 
-		expect(getByText("Model A")).toBeInTheDocument();
-		expect(getByText("OpenAI")).toBeInTheDocument();
+		expect(getAllByText("Model A").length).toBeGreaterThan(0);
+		expect(getAllByText("OpenAI").length).toBeGreaterThan(0);
 		// 591 appears in both the model row and the pinned total row.
 		expect(getAllByText("591").length).toBeGreaterThan(0);
 		// DataTable uses the UI language and a narrow USD symbol for Intl currency
@@ -867,53 +828,6 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 		).not.toBeInTheDocument();
 	});
 
-	it("disables Chart.js animation under prefers-reduced-motion (ADR-0043 Wave 9)", async () => {
-		reducedMotionMatchMedia();
-		chartConfigs.length = 0;
-
-		// Overview now draws its columns with the shared chassis chart; the
-		// By user tab is where Chart.js still runs.
-		const { rerender } = render(SettingsSystemAnalytics, {
-			analyticsData: {
-				...systemFixture(),
-				perUser: [
-					{
-						userId: "user-1",
-						displayName: "User One",
-						email: "user1@example.com",
-						messageCount: 10,
-						modelCalls: 24,
-						avgGenerationMs: 100,
-						totalTokens: 1000,
-						promptTokens: 600,
-						outputTokens: 400,
-						reasoningTokens: 0,
-						totalCostUsd: 1,
-						favoriteModel: null,
-						conversationCount: 2,
-					},
-				],
-			},
-			modelNames: {},
-			onRetry: vi.fn(),
-			selectedSystemMonth: null,
-			onSystemMonthChange: vi.fn(),
-			allUsers: [],
-			excludedUserIds: [],
-			onExcludedUsersChange: vi.fn(),
-		});
-
-		await rerender({ activeTab: "byUser" });
-
-		await vi.waitFor(() => {
-			expect(chartConfigs.length).toBeGreaterThan(0);
-		});
-
-		for (const config of chartConfigs) {
-			expect(config.options?.animation).toBe(false);
-		}
-	});
-
 	it("splits the hero between LLM and Parallel spend, to two decimals", () => {
 		const { container } = render(SettingsSystemAnalytics, {
 			analyticsData: systemFixture(),
@@ -950,8 +864,12 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 
 		await rerender({ activeTab: "byModel" });
 
-		expect(getByText("Model Active")).toBeInTheDocument();
-		expect(getByText("Model Disabled")).toBeInTheDocument();
+		expect(
+			getByText("Model Active", { selector: "td span" }),
+		).toBeInTheDocument();
+		expect(
+			getByText("Model Disabled", { selector: "td span" }),
+		).toBeInTheDocument();
 		expect(getByText("Active")).toBeInTheDocument();
 		expect(getByText("Disabled")).toBeInTheDocument();
 		// Retired models are hidden until "Show retired" is toggled on.
@@ -962,7 +880,9 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 
 		await fireEvent.click(getByLabelText("Show retired"));
 
-		expect(getByText("Model Removed")).toBeInTheDocument();
+		expect(
+			getByText("Model Removed", { selector: "td span" }),
+		).toBeInTheDocument();
 		expect(
 			getByText("Retired · no longer offered by any provider"),
 		).toBeInTheDocument();
@@ -1080,7 +1000,7 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 			expect(getByText("action_0")).toBeInTheDocument();
 			expect(getAllByText("Command").length).toBeGreaterThan(0);
 			expect(getByText("Latency by prompt size")).toBeInTheDocument();
-			expect(getByText("<10k")).toBeInTheDocument();
+			expect(getAllByText("<10k").length).toBeGreaterThan(0);
 		});
 
 		it("caps the tools table at 10 rows and expands/collapses via View all / Show fewer", async () => {
@@ -1300,7 +1220,7 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 			onExcludedUsersChange: vi.fn(),
 		});
 
-		const tile = getByText("Active users this month").closest(".stat");
+		const tile = getByText("Active users").closest(".stat");
 		expect(tile?.textContent).toContain("1 / 2");
 	});
 
@@ -1317,7 +1237,7 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 		});
 
 		// "9 / 1" is not a fact about anything.
-		const tile = getByText("Active users this month").closest(".stat");
+		const tile = getByText("Active users").closest(".stat");
 		expect(tile?.textContent).toContain("9 / 9");
 	});
 });

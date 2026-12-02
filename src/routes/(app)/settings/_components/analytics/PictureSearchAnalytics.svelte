@@ -1,5 +1,5 @@
 <script lang="ts">
-import { AnalyticsCard } from "$lib/components/analytics";
+import { DataTable, type TableColumn } from "$lib/components/analytics";
 import { t } from "$lib/i18n";
 import type { PictureSearchMonth } from "$lib/server/services/image-search-analytics/monthly";
 import { uiLanguage } from "$lib/stores/settings";
@@ -59,14 +59,41 @@ const budgetRows = $derived([
 	},
 ]);
 
+const budgetColumns = $derived<TableColumn[]>([
+	{
+		key: "label",
+		label: $t("analytics.pictureGroup"),
+		type: "text",
+		sortable: false,
+	},
+	{
+		key: "list",
+		label: $t("analytics.pictureList"),
+		type: "usd",
+		sortable: false,
+	},
+	{
+		key: "covered",
+		label: $t("analytics.pictureCovered"),
+		type: "usd",
+		sortable: false,
+	},
+	{
+		key: "billed",
+		label: $t("analytics.pictureBilled"),
+		type: "usd",
+		sortable: false,
+	},
+]);
+
 function dollars(micros: number) {
 	return currency.format(micros / 1_000_000);
 }
 </script>
 
-<div class="mt-4" data-testid="picture-search-analytics">
-	<AnalyticsCard title={$t("analytics.pictureTitle", {month})}>
-		<p class="mb-3 text-xs text-text-muted">{$t("analytics.pictureScope")}</p>
+<section data-testid="picture-search-analytics">
+	<h3 class="block-title mb-2">{$t("analytics.pictureTitle", {month})}</h3>
+		<p class="mb-3 text-[0.8rem] text-text-muted">{$t("analytics.pictureScope")}</p>
 		{#if data.coverage === "none"}
 			<p class="mb-4 text-sm text-text-muted">{$t("analytics.pictureHistorical")}</p>
 		{:else}
@@ -98,28 +125,21 @@ function dollars(micros: number) {
 						<dt>{$t("analytics.pictureLoadFailed")}</dt><dd>{number.format(data.loadFailed)}</dd>
 						<dt>{$t("analytics.pictureUnknown")}</dt><dd>{number.format(data.shown - data.loaded - data.loadFailed)}</dd>
 					</dl>
-					<p class="mt-3 text-xs text-text-muted">{$t("analytics.pictureOutcomeNote")}</p>
+					<p class="mt-3 text-[0.8rem] text-text-muted">{$t("analytics.pictureOutcomeNote")}</p>
 				</div>
 			</div>
 		{/if}
-		<h4 class="field-label mt-5 mb-2">{$t("analytics.pictureSpend")}</h4>
-		<div class="overflow-x-auto">
-			<table class="budget w-full text-sm" aria-label={$t("analytics.pictureSpend")}>
-				<thead><tr>
-					<th scope="col">{$t("analytics.pictureGroup")}</th>
-					<th scope="col">{$t("analytics.pictureList")}</th>
-					<th scope="col">{$t("analytics.pictureCovered")}</th>
-					<th scope="col">{$t("analytics.pictureBilled")}</th>
-				</tr></thead>
-				<tbody>
-					{#each budgetRows as row (row.label)}
-						<tr><th scope="row">{row.label}</th><td>{dollars(row.list)}</td><td>{dollars(row.list - row.billed)}</td><td>{dollars(row.billed)}</td></tr>
-					{/each}
-				</tbody>
-			</table>
-		</div>
+		<h4 class="block-title mt-5 mb-2">{$t("analytics.pictureSpend")}</h4>
+		{#snippet moneyCell(_row: Record<string, unknown>, value: unknown)}{dollars(Number(value))}{/snippet}
+		<DataTable
+			label={$t("analytics.pictureSpend")}
+			rowHeaders
+			columns={budgetColumns}
+			rows={budgetRows.map((row) => ({...row, covered: row.list - row.billed}))}
+			cells={{list: moneyCell, covered: moneyCell, billed: moneyCell}}
+		/>
 		{#if data.coverage !== "none" && data.imageCalls > 0}
-			<p class="mt-2 text-xs text-text-muted">{$t("analytics.pictureExtraMetered", {all: number.format(data.imageCalls), extra: number.format(data.meteredExtraCalls)})}</p>
+			<p class="mt-2 text-[0.8rem] text-text-muted">{$t("analytics.pictureExtraMetered", {all: number.format(data.imageCalls), extra: number.format(data.meteredExtraCalls)})}</p>
 		{/if}
 		{#if currentAllowance !== undefined}
 			<p class="mt-3 text-sm">{$t("analytics.pictureRemaining", {
@@ -127,15 +147,10 @@ function dollars(micros: number) {
 				allowance: dollars(currentAllowance)
 			})}</p>
 		{/if}
-	</AnalyticsCard>
-</div>
+</section>
 
 <style>
 	.outcomes { display: grid; grid-template-columns: 1fr auto; gap: .35rem 1rem; font-size: .875rem; }
-	.outcomes dt, .budget thead { color: var(--text-muted); }
-	.outcomes dd, .budget td { text-align: right; font-variant-numeric: tabular-nums; }
-	.budget :is(th, td) { padding: .4rem .5rem; }
-	.budget th { font-weight: 500; text-align: right; }
-	.budget th:first-child { padding-left: 0; text-align: left; }
-	.budget tr { border-bottom: 1px solid var(--border-default); }
+	.outcomes dt { color: var(--text-muted); }
+	.outcomes dd { text-align: right; font-variant-numeric: tabular-nums; }
 </style>

@@ -411,7 +411,14 @@ test.describe("Admin Parallel allowance meter", () => {
 			route.fulfill({
 				json: {
 					...body,
-					system: { ...body.system, parallel: ALLOWANCE_PARALLEL },
+					system: {
+						...body.system,
+						parallel: ALLOWANCE_PARALLEL,
+						history: {
+							cost: body.system?.history?.cost ?? [],
+							parallel: ALLOWANCE_PARALLEL,
+						},
+					},
 				},
 			}),
 		);
@@ -427,12 +434,13 @@ test.describe("Admin Parallel allowance meter", () => {
 		// names what users were charged beside it.
 		const meter = page.getByTestId("parallel-allowance-meter");
 		await expect(meter).toBeVisible();
-		await expect(meter).toContainText("$0.12 of $5.00 free allowance used");
+		await expect(meter.getByText("$0.12", { exact: true })).toBeVisible();
+		await expect(meter).toContainText("of $5.00 free allowance used");
 		await expect(meter).toContainText("users are charged $0.00");
 
 		await expect(page.getByText("Counted as cost")).toBeVisible();
 
-		const table = page.locator("#system-analytics-parallel-panel table");
+		const table = page.getByRole("table", { name: "Monthly breakdown" });
 		await expect(
 			table.getByRole("columnheader", { name: "Free usage" }),
 		).toBeVisible();

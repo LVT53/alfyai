@@ -149,6 +149,13 @@ interface SystemAnalytics {
 	byModel: AnalyticsByModelRow[];
 	byProvider: AnalyticsByProviderRow[];
 	monthly?: MonthlyAnalyticsRow[];
+	history?: {
+		cost: MonthlyAnalyticsRow[];
+		parallel: Pick<
+			NonNullable<SystemAnalytics["parallel"]>,
+			"monthly" | "monthRows"
+		>;
+	};
 	parallel?: {
 		pictureMonths?: PictureSearchMonth[];
 		pictureTrackingSince?: string;

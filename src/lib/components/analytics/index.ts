@@ -1,6 +1,3 @@
-export { default as AnalyticsCard } from "./AnalyticsCard.svelte";
-export { default as AnalyticsChart } from "./AnalyticsChart.svelte";
-export { SERIES } from "./chart-palette";
 export { default as DataChart } from "./DataChart.svelte";
 export { default as DataTable } from "./DataTable.svelte";
 export { default as Legend } from "./Legend.svelte";
