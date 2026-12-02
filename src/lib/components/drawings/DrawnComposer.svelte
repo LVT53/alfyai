@@ -26,7 +26,7 @@ let {
 	<span class="face plus" class:on={menuOpen}>
 		<span class="drawn-ic"><Plus size="100%" strokeWidth={2.2} aria-hidden="true" /></span>
 	</span>
-	<span class="field"><DrawnBar width="55%" tone="soft" /></span>
+	<span class="drawn-field"><DrawnBar width="55%" tone="soft" /></span>
 	<span class="face">
 		<span class="drawn-ic"><Plug size="100%" strokeWidth={2.1} aria-hidden="true" /></span>
 	</span>
@@ -55,7 +55,7 @@ let {
 		box-shadow: var(--shadow-md);
 	}
 
-	.field {
+	.drawn-field {
 		display: flex;
 		flex: 1;
 		min-width: 0;

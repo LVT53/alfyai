@@ -1,4 +1,5 @@
 <script lang="ts">
+import { ChevronDown } from "@lucide/svelte";
 import { onMount } from "svelte";
 import { t } from "$lib/i18n";
 import {
@@ -387,17 +388,19 @@ onMount(() => {
 				{#if draft.skillKind === "skill_variant"}
 					<div>
 						<label class="settings-label" for="skill-base-pack">{$t("skills.variant.pack")}</label>
-						<select
-							id="skill-base-pack"
-							class="settings-input"
-							bind:value={draft.baseSkillId}
-							disabled={editingKind === "skill_variant" && Boolean(editingId)}
-						>
-							<option value="">{$t("skills.variant.packPlaceholder")}</option>
-							{#each packs as pack (pack.id)}
-								<option value={pack.id}>{pack.displayName}</option>
-							{/each}
-						</select>
+						<div class="select">
+							<select
+								id="skill-base-pack"
+								bind:value={draft.baseSkillId}
+								disabled={editingKind === "skill_variant" && Boolean(editingId)}
+							>
+								<option value="">{$t("skills.variant.packPlaceholder")}</option>
+								{#each packs as pack (pack.id)}
+									<option value={pack.id}>{pack.displayName}</option>
+								{/each}
+							</select>
+							<ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
+						</div>
 						{#if loading}
 							<p class="mt-1 text-sm text-text-secondary">{$t("skills.variant.packsLoading")}</p>
 						{:else if packs.length === 0}
@@ -419,7 +422,7 @@ onMount(() => {
 					<label class="settings-label" for="skill-display-name">{$t("skills.displayName")}</label>
 					<input
 						id="skill-display-name"
-						class="settings-input"
+						class="input"
 						type="text"
 						bind:value={draft.displayName}
 						placeholder={$t("skills.displayNamePlaceholder")}
@@ -430,7 +433,7 @@ onMount(() => {
 					<label class="settings-label" for="skill-description">{$t("skills.description")}</label>
 					<textarea
 						id="skill-description"
-						class="settings-input min-h-20"
+						class="textarea"
 						bind:value={draft.description}
 						placeholder={$t("skills.descriptionPlaceholder")}
 					></textarea>
@@ -442,7 +445,7 @@ onMount(() => {
 					</label>
 					<textarea
 						id="skill-instructions"
-						class="settings-input min-h-28"
+						class="textarea"
 						bind:value={draft.instructions}
 						placeholder={draft.skillKind === "skill_variant" ? $t("skills.variant.overlayPlaceholder") : $t("skills.instructionsPlaceholder")}
 					></textarea>
@@ -454,7 +457,7 @@ onMount(() => {
 					</label>
 					<textarea
 						id="skill-activation-examples"
-						class="settings-input min-h-20"
+						class="textarea"
 						bind:value={draft.activationExamplesText}
 						placeholder={$t("skills.activationExamplesPlaceholder")}
 					></textarea>
@@ -469,17 +472,23 @@ onMount(() => {
 				<div class="skills-policy-grid">
 					<label class="settings-label" for="skill-question-policy">
 						{$t("skills.questionPolicy")}
-						<select id="skill-question-policy" class="settings-input mt-1" bind:value={draft.questionPolicy}>
-							<option value="none">{$t("skills.question.none")}</option>
-							<option value="ask_when_needed">{$t("skills.question.askWhenNeeded")}</option>
-						</select>
+						<span class="select mt-1">
+							<select id="skill-question-policy" bind:value={draft.questionPolicy}>
+								<option value="none">{$t("skills.question.none")}</option>
+								<option value="ask_when_needed">{$t("skills.question.askWhenNeeded")}</option>
+							</select>
+							<ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
+						</span>
 					</label>
 					<label class="settings-label" for="skill-source-scope">
 						{$t("skills.sourceScope")}
-						<select id="skill-source-scope" class="settings-input mt-1" bind:value={draft.sourceScope}>
-							<option value="current_conversation">{$t("skills.source.currentConversation")}</option>
-							<option value="selected_sources_only">{$t("skills.source.selectedSourcesOnly")}</option>
-						</select>
+						<span class="select mt-1">
+							<select id="skill-source-scope" bind:value={draft.sourceScope}>
+								<option value="current_conversation">{$t("skills.source.currentConversation")}</option>
+								<option value="selected_sources_only">{$t("skills.source.selectedSourcesOnly")}</option>
+							</select>
+							<ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
+						</span>
 					</label>
 				</div>
 				{:else}

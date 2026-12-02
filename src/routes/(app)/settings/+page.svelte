@@ -1590,40 +1590,28 @@ $effect(() => {
 		justify-content: flex-end;
 	}
 
-	/* Control chassis: radius 6px, min-height 34px, 44px hit area on phones. */
-	:global(.settings-select) {
-		appearance: none;
-		min-height: 34px;
-		/* A select is as wide as its longest option unless told otherwise, and
-		   a workspace with fifteen long model names would push the control
-		   straight out of its row. */
-		width: 100%;
-		max-width: 280px;
-		min-width: 0;
-		padding: 0.375rem 2rem 0.375rem 0.75rem;
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-md);
-		background-color: var(--surface-page);
-		background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236b6b6b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-		background-repeat: no-repeat;
-		background-position: right 0.5rem center;
-		font-family: inherit;
-		font-size: 0.8125rem;
-		color: var(--text-primary);
-		cursor: pointer;
-		transition:
-			border-color var(--duration-standard) var(--ease-out),
-			background-color var(--duration-standard) var(--ease-out);
+	:global(.settings-row-control:has(.settings-row-select)) {
+		max-width: 100%;
 	}
 
-	:global(.settings-select:hover) {
-		border-color: var(--accent);
+	:global(.settings-row-select) {
+		max-width: 17.5rem;
 	}
 
-	:global(.settings-select:focus-visible) {
-		outline: none;
-		border-color: var(--accent);
-		box-shadow: 0 0 0 2px var(--focus-ring);
+	@container settings-shell (max-width: 640px) {
+		:global(.settings-row--stack:has(.settings-row-select)) {
+			flex-direction: column;
+			align-items: stretch;
+		}
+
+		:global(.settings-row--stack .settings-row-control:has(.settings-row-select)) {
+			width: 100%;
+			justify-content: flex-start;
+		}
+
+		:global(.settings-row-select) {
+			max-width: none;
+		}
 	}
 
 	/* Segmented choice — the pill row, given one shape. */
@@ -1669,8 +1657,6 @@ $effect(() => {
 	}
 
 	@media (max-width: 640px) {
-		:global(.settings-select),
-		:global(.settings-input),
 		:global(.settings-seg-option) {
 			min-height: 44px;
 		}
@@ -1698,14 +1684,13 @@ $effect(() => {
 			margin-top: 0.5rem;
 		}
 
-		:global(.settings-row--stack .settings-select) {
+		:global(.settings-row--stack .settings-row-select) {
 			max-width: none;
 		}
 	}
 
 	@media (prefers-reduced-motion: reduce) {
 		:global(.settings-row),
-		:global(.settings-select),
 		:global(.settings-seg-option) {
 			transition: none;
 		}
@@ -1726,22 +1711,6 @@ $effect(() => {
 		margin-bottom: 0.25rem;
 	}
 
-	:global(.settings-input) {
-		width: 100%;
-		background: var(--surface-page);
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-md);
-		padding: 0.5rem 0.75rem;
-		font-size: 0.875rem;
-		color: var(--text-primary);
-		transition: border-color var(--duration-standard);
-		resize: vertical;
-	}
-
-	:global(.settings-input:focus) {
-		outline: none;
-		border-color: var(--accent);
-	}
 
 	:global(.pref-pill) {
 		padding: 0.375rem 0.875rem;
@@ -1916,6 +1885,7 @@ $effect(() => {
 	   sits inside this shell, so two widths meant the control resized under
 	   the cursor when you clicked it. */
 	.settings-shell {
+		container: settings-shell / inline-size;
 		max-width: 1440px;
 		padding-left: var(--space-lg);
 		padding-right: var(--space-lg);

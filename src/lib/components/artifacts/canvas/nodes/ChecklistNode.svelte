@@ -98,7 +98,7 @@ function add(): void {
 			<li class="row" class:row--done={item.done}>
 				<input
 					type="checkbox"
-					class="custom-checkbox nodrag"
+					class="checkbox nodrag"
 					checked={item.done}
 					disabled={!editable}
 					aria-label={$t("artifacts.canvas.checklistToggle", { name: item.text })}

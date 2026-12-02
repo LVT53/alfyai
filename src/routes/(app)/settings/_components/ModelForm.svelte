@@ -1,4 +1,5 @@
 <script lang="ts">
+import { ChevronDown } from "@lucide/svelte";
 import { untrack } from "svelte";
 import { get } from "svelte/store";
 import {
@@ -576,7 +577,7 @@ async function handleSavePriceWindows() {
 					<input
 						id="model-form-name"
 						type="text"
-						class="settings-input"
+						class="input"
 						bind:value={formName}
 						placeholder={$t('admin.modelNamePlaceholderProvider')}
 						disabled={!isCreate}
@@ -611,7 +612,7 @@ async function handleSavePriceWindows() {
 										<input
 											id={`model-form-alias-${index}`}
 											type="text"
-											class="settings-input"
+											class="input"
 											bind:value={formAliases[index]}
 											placeholder={$t('admin.modelAliasPlaceholder')}
 										/>
@@ -637,7 +638,7 @@ async function handleSavePriceWindows() {
 							<input
 								id="model-form-display-name"
 								type="text"
-								class="settings-input"
+								class="input"
 								bind:value={formDisplayName}
 								placeholder={$t('admin.displayNamePlaceholder')}
 							/>
@@ -675,7 +676,7 @@ async function handleSavePriceWindows() {
 								id="model-form-icon"
 								type="file"
 								accept="image/*"
-								class="settings-input"
+								class="input"
 								onchange={onIconFile}
 							/>
 						{/if}
@@ -688,22 +689,24 @@ async function handleSavePriceWindows() {
 					<div class="mt-3 grid gap-3 md:grid-cols-2">
 						<div>
 							<label class="settings-label" for="model-form-guide-badge">{$t('admin.modelGuideBadge')}</label>
-							<select
-								id="model-form-guide-badge"
-								class="settings-input"
-								bind:value={formGuideBadge}
-							>
-								<option value="">{$t('admin.none')}</option>
-								<option value="intelligent">{$t('modelSelector.badge.intelligent')}</option>
-								<option value="simple">{$t('modelSelector.badge.simple')}</option>
-							</select>
+							<div class="select">
+								<select
+									id="model-form-guide-badge"
+									bind:value={formGuideBadge}
+								>
+									<option value="">{$t('admin.none')}</option>
+									<option value="intelligent">{$t('modelSelector.badge.intelligent')}</option>
+									<option value="simple">{$t('modelSelector.badge.simple')}</option>
+								</select>
+								<ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
+							</div>
 						</div>
 						<div>
 							<label class="settings-label" for="model-form-estimated-speed">{$t('admin.modelEstimatedSpeed')}</label>
 							<input
 								id="model-form-estimated-speed"
 								type="number"
-								class="settings-input"
+								class="input"
 								bind:value={formEstimatedTokensPerSecond}
 								placeholder={$t('admin.modelEstimatedSpeedPlaceholder')}
 								min="0"
@@ -726,7 +729,7 @@ async function handleSavePriceWindows() {
 							<label class="settings-label" for="model-form-guide-note-en">{$t('admin.modelGuideNoteEn')}</label>
 							<textarea
 								id="model-form-guide-note-en"
-								class="settings-input min-h-20"
+								class="textarea"
 								bind:value={formGuideNoteEn}
 								maxlength="180"
 								placeholder={$t('admin.modelGuideNotePlaceholder')}
@@ -736,7 +739,7 @@ async function handleSavePriceWindows() {
 							<label class="settings-label" for="model-form-guide-note-hu">{$t('admin.modelGuideNoteHu')}</label>
 							<textarea
 								id="model-form-guide-note-hu"
-								class="settings-input min-h-20"
+								class="textarea"
 								bind:value={formGuideNoteHu}
 								maxlength="180"
 								placeholder={$t('admin.modelGuideNotePlaceholder')}
@@ -773,7 +776,7 @@ async function handleSavePriceWindows() {
 							<input
 								id="model-form-max-context"
 								type="number"
-								class="settings-input"
+								class="input"
 								bind:value={formMaxModelContext}
 								placeholder={$t('admin.maxModelContextRequired')}
 								min="0"
@@ -784,7 +787,7 @@ async function handleSavePriceWindows() {
 							<input
 								id="model-form-max-msg"
 								type="number"
-								class="settings-input"
+								class="input"
 								bind:value={formMaxMessageLength}
 								placeholder=""
 								min="0"
@@ -795,7 +798,7 @@ async function handleSavePriceWindows() {
 							<input
 								id="model-form-max-tokens"
 								type="number"
-								class="settings-input"
+								class="input"
 								bind:value={formMaxTokens}
 								placeholder={$t('admin.maxTokensPlaceholder')}
 								min="0"
@@ -809,32 +812,36 @@ async function handleSavePriceWindows() {
 					<div class="mt-3 grid gap-3 md:grid-cols-2">
 						<div>
 							<label class="settings-label" for="model-form-reasoning">{$t('admin.reasoningEffort')}</label>
-							<select
-								id="model-form-reasoning"
-								class="settings-input"
-								bind:value={formReasoningEffort}
-							>
-								<option value="">{$t('admin.providerDefault')}</option>
-								<option value="none">{$t('admin.none')}</option>
-								<option value="minimal">{$t('admin.minimal')}</option>
-								<option value="low">{$t('admin.low')}</option>
-								<option value="medium">{$t('admin.medium')}</option>
-								<option value="high">{$t('admin.high')}</option>
-								<option value="max">{$t('admin.max')}</option>
-								<option value="xhigh">{$t('admin.xHigh')}</option>
-							</select>
+							<div class="select">
+								<select
+									id="model-form-reasoning"
+									bind:value={formReasoningEffort}
+								>
+									<option value="">{$t('admin.providerDefault')}</option>
+									<option value="none">{$t('admin.none')}</option>
+									<option value="minimal">{$t('admin.minimal')}</option>
+									<option value="low">{$t('admin.low')}</option>
+									<option value="medium">{$t('admin.medium')}</option>
+									<option value="high">{$t('admin.high')}</option>
+									<option value="max">{$t('admin.max')}</option>
+									<option value="xhigh">{$t('admin.xHigh')}</option>
+								</select>
+								<ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
+							</div>
 						</div>
 						<div>
 							<label class="settings-label" for="model-form-thinking">{$t('admin.thinkingType')}</label>
-							<select
-								id="model-form-thinking"
-								class="settings-input"
-								bind:value={formThinkingType}
-							>
-								<option value="">{$t('admin.none')}</option>
-								<option value="enabled">{$t('admin.enabled')}</option>
-								<option value="disabled">{$t('admin.disabled')}</option>
-							</select>
+							<div class="select">
+								<select
+									id="model-form-thinking"
+									bind:value={formThinkingType}
+								>
+									<option value="">{$t('admin.none')}</option>
+									<option value="enabled">{$t('admin.enabled')}</option>
+									<option value="disabled">{$t('admin.disabled')}</option>
+								</select>
+								<ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
+							</div>
 						</div>
 					</div>
 				</div>
@@ -842,30 +849,32 @@ async function handleSavePriceWindows() {
 				{#if !isCreate}
 					<div class="mt-2 border-t border-border pt-3">
 						<label class="settings-label" for="model-form-fallback">{$t('admin.modelFallbackLabel')}</label>
-						<select
-							id="model-form-fallback"
-							class="settings-input"
-							bind:value={formFallbackProviderModelId}
-						>
-							<option value="">{ $t('admin.modelFallbackNone') }</option>
-							{#each fallbackOptions() as fallbackOption (fallbackOption.model.id)}
-								<option
-									value={fallbackOption.model.id}
-									disabled={!fallbackOption.compatible}
-								>
-									{fallbackOptionLabel(fallbackOption.model)}
-									{#if !fallbackOption.compatible}
-										{" — "}
-										{fallbackReasonLabel(
-											fallbackOption.reason ?? {
-												kind: "unparsed",
-												message: $t("admin.modelFallbackReasonGeneric"),
-											},
-										)}
-									{/if}
-								</option>
-							{/each}
-						</select>
+						<div class="select">
+							<select
+								id="model-form-fallback"
+								bind:value={formFallbackProviderModelId}
+							>
+								<option value="">{ $t('admin.modelFallbackNone') }</option>
+								{#each fallbackOptions() as fallbackOption (fallbackOption.model.id)}
+									<option
+										value={fallbackOption.model.id}
+										disabled={!fallbackOption.compatible}
+									>
+										{fallbackOptionLabel(fallbackOption.model)}
+										{#if !fallbackOption.compatible}
+											{" — "}
+											{fallbackReasonLabel(
+												fallbackOption.reason ?? {
+													kind: "unparsed",
+													message: $t("admin.modelFallbackReasonGeneric"),
+												},
+											)}
+										{/if}
+									</option>
+								{/each}
+							</select>
+							<ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
+						</div>
 						{#if !hasCompatibleFallbackOption()}
 							<p class="mt-1 text-xs text-danger">
 								{$t('admin.modelFallbackNoCompatibleOptions')}
@@ -883,7 +892,7 @@ async function handleSavePriceWindows() {
 							<input
 								id="model-form-input-price"
 								type="number"
-								class="settings-input"
+								class="input"
 								bind:value={formInputUsdPer1m}
 								placeholder="0"
 								min="0"
@@ -895,7 +904,7 @@ async function handleSavePriceWindows() {
 							<input
 								id="model-form-cached-input"
 								type="number"
-								class="settings-input"
+								class="input"
 								bind:value={formCachedInputUsdPer1m}
 								placeholder="0"
 								min="0"
@@ -907,7 +916,7 @@ async function handleSavePriceWindows() {
 							<input
 								id="model-form-output-price"
 								type="number"
-								class="settings-input"
+								class="input"
 								bind:value={formOutputUsdPer1m}
 								placeholder="0"
 								min="0"
@@ -927,7 +936,7 @@ async function handleSavePriceWindows() {
 							<input
 								id="model-form-cache-miss"
 								type="number"
-								class="settings-input"
+								class="input"
 								bind:value={formCacheMissUsdPer1m}
 								placeholder={$t('admin.cacheWriteMissPlaceholder')}
 								min="0"
@@ -965,7 +974,7 @@ async function handleSavePriceWindows() {
 													<input
 														id={`price-window-label-${index}`}
 														type="text"
-														class="settings-input"
+														class="input"
 														bind:value={priceWindowRows[index].label}
 														placeholder="off-peak"
 													/>
@@ -1011,7 +1020,7 @@ async function handleSavePriceWindows() {
 													<input
 														id={`price-window-start-${index}`}
 														type="time"
-														class="settings-input"
+														class="input"
 														bind:value={priceWindowRows[index].start}
 													/>
 												</div>
@@ -1020,7 +1029,7 @@ async function handleSavePriceWindows() {
 													<input
 														id={`price-window-end-${index}`}
 														type="time"
-														class="settings-input"
+														class="input"
 														bind:value={priceWindowRows[index].end}
 													/>
 												</div>
@@ -1032,7 +1041,7 @@ async function handleSavePriceWindows() {
 													<input
 														id={`price-window-input-${index}`}
 														type="number"
-														class="settings-input"
+														class="input"
 														bind:value={priceWindowRows[index].inputUsd}
 														placeholder="inherit"
 														min="0"
@@ -1044,7 +1053,7 @@ async function handleSavePriceWindows() {
 													<input
 														id={`price-window-cached-${index}`}
 														type="number"
-														class="settings-input"
+														class="input"
 														bind:value={priceWindowRows[index].cachedInputUsd}
 														placeholder="inherit"
 														min="0"
@@ -1056,7 +1065,7 @@ async function handleSavePriceWindows() {
 													<input
 														id={`price-window-miss-${index}`}
 														type="number"
-														class="settings-input"
+														class="input"
 														bind:value={priceWindowRows[index].cacheMissUsd}
 														placeholder="inherit"
 														min="0"
@@ -1068,7 +1077,7 @@ async function handleSavePriceWindows() {
 													<input
 														id={`price-window-output-${index}`}
 														type="number"
-														class="settings-input"
+														class="input"
 														bind:value={priceWindowRows[index].outputUsd}
 														placeholder="inherit"
 														min="0"

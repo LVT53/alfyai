@@ -1,0 +1,404 @@
+/* Native controls use one chassis. The soft fill and faint line are shared
+   with the Feature Guide drawing. */
+.field {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	min-width: 0;
+}
+
+.field-label {
+	font-size: 0.8125rem;
+	font-weight: 500;
+	line-height: 1.35;
+	color: var(--text-muted);
+}
+
+.field-help,
+.field-error {
+	font-size: var(--text-xs);
+	line-height: 1.45;
+	hyphens: auto;
+	overflow-wrap: anywhere;
+}
+
+.field-help {
+	color: var(--text-muted);
+}
+
+.field-error {
+	display: none;
+	align-items: flex-start;
+	gap: 6px;
+	color: var(--danger);
+}
+
+.field.is-invalid .field-error {
+	display: flex;
+}
+
+.field.is-invalid .field-help {
+	display: none;
+}
+
+.input,
+.textarea,
+.select select,
+.search,
+.field-surface {
+	min-width: 0;
+	border: 1px solid var(--field-line);
+	border-radius: var(--radius-control);
+	background-color: var(--field-fill);
+	transition:
+		background-color var(--duration-micro) var(--ease-out),
+		border-color var(--duration-micro) var(--ease-out);
+}
+
+.input,
+.textarea,
+.select select {
+	display: block;
+	width: 100%;
+	min-height: var(--control-h);
+	padding: 0.4rem 0.75rem;
+	color: var(--text-primary);
+	font-family: var(--font-sans);
+	font-size: var(--field-font);
+	line-height: 1.4;
+	letter-spacing: 0.025em;
+	appearance: none;
+}
+
+.textarea {
+	min-height: 96px;
+	padding-block: 0.5rem;
+	line-height: 1.5;
+	resize: vertical;
+}
+
+.textarea--compact {
+	min-height: max(48px, var(--control-h));
+}
+
+.input-sm {
+	min-height: max(var(--control-h-sm), var(--hit));
+	padding: 0.2rem 0.5rem;
+}
+
+:is(.input, .textarea, .input--bare)::placeholder {
+	color: var(--text-muted);
+	opacity: 1;
+}
+
+:is(.input, .textarea, .select select, .search):hover:not(:disabled) {
+	border-color: color-mix(in srgb, var(--text-primary) 28%, var(--field-line));
+}
+
+:is(.input, .textarea, .select select):focus,
+.search:focus-within,
+.field-surface:focus-within {
+	background-color: var(--surface-page);
+}
+
+:is(.input, .textarea, .select select):focus,
+.search:has(input:focus),
+.field-surface:has(textarea:focus-visible, input:focus-visible) {
+	border-color: var(--accent);
+	outline: 2px solid var(--focus-ring);
+	outline-offset: 1px;
+}
+
+:is(.input, .textarea, .select select)[aria-invalid="true"],
+.field.is-invalid
+	:is(.input, .textarea, .select select, .search, .field-surface) {
+	border-color: var(--danger);
+}
+
+:is(.input, .textarea, .select select):disabled {
+	background-color: var(--surface-elevated);
+	opacity: 0.55;
+	cursor: not-allowed;
+}
+
+:is(.input, .textarea)[readonly]:not(:focus) {
+	background-color: var(--surface-elevated);
+}
+
+.select {
+	position: relative;
+	display: flex;
+	align-items: center;
+	width: 100%;
+	min-width: 0;
+	max-width: 100%;
+}
+
+.select select {
+	padding-inline-end: 2.25rem;
+	text-overflow: ellipsis;
+	cursor: pointer;
+}
+
+.select > svg {
+	position: absolute;
+	inset-inline-end: 0.6rem;
+	color: var(--icon-muted);
+	pointer-events: none;
+}
+
+.input-wrap {
+	position: relative;
+	min-width: 0;
+}
+
+.input-wrap:has(> .input-trailing) > .input {
+	padding-inline-end: calc(44px + var(--space-xs));
+}
+
+.input-trailing.btn-icon-bare {
+	position: absolute;
+	inset-block-start: 50%;
+	inset-inline-end: 0;
+	width: 44px;
+	height: 44px;
+	transform: translateY(-50%);
+}
+
+.input-status {
+	position: absolute;
+	inset-block-start: 50%;
+	inset-inline-end: 0.75rem;
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-xs);
+	max-width: calc(6rem - 0.75rem);
+	transform: translateY(-50%);
+	font-size: var(--text-xs);
+	color: var(--success-text);
+	visibility: hidden;
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity var(--duration-standard) var(--ease-out);
+}
+
+.input-status.is-shown {
+	visibility: visible;
+	opacity: 1;
+}
+
+.input-status.is-error,
+.field-count.is-over {
+	color: var(--danger);
+}
+
+.input-wrap:has(> .input-status) > .input {
+	padding-inline-end: 6rem;
+}
+
+.field-count {
+	margin-block-start: var(--space-xs);
+	font-size: var(--text-xs);
+	color: var(--text-muted);
+	text-align: end;
+	font-variant-numeric: tabular-nums;
+}
+
+.input--mono,
+.input--code {
+	font-family: var(--font-mono);
+}
+
+.input--code {
+	letter-spacing: 0.3em;
+}
+
+.input--code-lg {
+	min-height: max(48px, var(--control-h));
+	font-size: max(1.05rem, var(--field-font));
+}
+
+.input--code-centered {
+	font-size: max(1.35rem, var(--field-font));
+	text-align: center;
+	text-indent: 0.3em;
+}
+
+.range {
+	width: 100%;
+	min-height: max(24px, var(--hit));
+	accent-color: var(--accent);
+	cursor: pointer;
+}
+
+.field-surface.is-drop {
+	border-color: color-mix(in srgb, var(--accent) 50%, var(--border-default));
+	outline: 2px solid color-mix(in srgb, var(--accent) 28%, transparent);
+	outline-offset: 2px;
+}
+
+.input--bare {
+	display: block;
+	width: 100%;
+	min-width: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	outline: none;
+	background: transparent;
+	color: var(--text-primary);
+	font-family: var(--font-sans);
+	font-size: var(--field-font);
+	line-height: 1.5;
+	appearance: none;
+}
+
+.input--bare:focus-visible {
+	outline: none;
+}
+
+.search {
+	display: flex;
+	align-items: center;
+	gap: var(--space-sm);
+	min-height: var(--control-h);
+	padding-inline: 0.75rem;
+	color: var(--icon-muted);
+}
+
+.search > svg {
+	flex-shrink: 0;
+}
+
+.search .input--bare {
+	flex: 1 1 auto;
+	min-height: calc(var(--control-h) - 2px);
+}
+
+.search-clear {
+	margin-inline-end: calc(-1 * var(--space-sm));
+}
+
+.search:has(.search-clear) input::-webkit-search-cancel-button {
+	display: none;
+}
+
+.search input:placeholder-shown ~ .search-clear {
+	display: none;
+}
+
+.check {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-height: max(24px, var(--hit));
+	font-size: var(--field-font);
+	line-height: 1.35;
+	color: var(--text-primary);
+	hyphens: auto;
+	overflow-wrap: anywhere;
+	cursor: pointer;
+}
+
+.check:has(:disabled) {
+	cursor: not-allowed;
+}
+
+.checkbox {
+	appearance: none;
+	flex: none;
+	width: 20px;
+	height: 20px;
+	border: 1.5px solid var(--border-default);
+	border-radius: var(--radius-sm);
+	background: var(--surface-elevated);
+	cursor: pointer;
+	/* The two properties that change on hover and on check, and NOT `all`:
+	   `all` also animated the focus ring, so tabbing onto the box grew its
+	   outline in over 200ms instead of putting it there. A keyboard user
+	   wants to be told where they are, immediately. */
+	transition:
+		background-color var(--duration-standard) var(--ease-out),
+		border-color var(--duration-standard) var(--ease-out);
+	position: relative;
+}
+
+.checkbox:hover {
+	border-color: var(--accent);
+}
+
+/* A data-URI stroke cannot read CSS variables. Keep it white like
+   --on-accent and check its contrast against --accent-fill in both themes. */
+.checkbox:checked {
+	background-color: var(--accent-fill);
+	border-color: var(--accent-fill);
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+	background-repeat: no-repeat;
+	background-position: center;
+	background-size: 12px 12px;
+}
+
+/* `appearance: none` takes the indeterminate dash away with everything else,
+   so a partly-selected Documents table drew its "select all" box as plainly
+   EMPTY — the one state where the box has to say "some, not none". Declared
+   after :checked so that a box which is both paints the dash, which is what
+   the native control does. */
+.checkbox:indeterminate {
+	background-color: var(--accent-fill);
+	border-color: var(--accent-fill);
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M5 12h14'/%3E%3C/svg%3E");
+	background-repeat: no-repeat;
+	background-position: center;
+	background-size: 12px 12px;
+}
+
+.checkbox:disabled {
+	cursor: not-allowed;
+	opacity: 0.5;
+}
+
+.checkbox:disabled:hover:not(:checked):not(:indeterminate) {
+	border-color: var(--border-default);
+}
+
+.radio {
+	appearance: none;
+	flex: none;
+	width: 20px;
+	height: 20px;
+	border: 1.5px solid var(--border-default);
+	border-radius: 50%;
+	background-color: var(--surface-elevated);
+	cursor: pointer;
+	transition:
+		background-color var(--duration-standard) var(--ease-out),
+		border-color var(--duration-standard) var(--ease-out);
+}
+
+.radio:hover:not(:disabled),
+.radio:checked:not(:disabled) {
+	border-color: var(--accent-fill);
+}
+
+.radio:checked {
+	background: radial-gradient(
+		circle,
+		var(--accent-fill) 40%,
+		var(--surface-elevated) 44%
+	);
+}
+
+.radio:disabled {
+	cursor: not-allowed;
+	opacity: 0.5;
+}
+
+.range:disabled {
+	cursor: not-allowed;
+	opacity: 0.55;
+}
+
+:is(.checkbox, .radio, .range):focus-visible {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: 2px;
+}

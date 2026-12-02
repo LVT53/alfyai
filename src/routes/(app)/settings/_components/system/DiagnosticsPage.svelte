@@ -263,7 +263,7 @@ const filteredEffectiveConfig = $derived.by(() => {
 							<Search size={14} strokeWidth={2} aria-hidden="true" />
 						</span>
 						<input
-							class="sys-input sys-input-wide"
+							class="input sys-input-wide"
 							type="search"
 							placeholder={$t('admin.effectiveConfig.filter')}
 							aria-label={$t('admin.effectiveConfig.filterA11y')}

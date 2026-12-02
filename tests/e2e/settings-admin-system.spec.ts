@@ -162,7 +162,21 @@ test.describe("Admin System screen", () => {
 	});
 
 	test("finds a setting from the screen-wide search", async ({ page }) => {
-		await page.getByTestId("system-search").fill("summarizer");
+		const search = page.getByTestId("system-search");
+		const clear = page.getByRole("button", {
+			name: "Clear search",
+			exact: true,
+		});
+		await search.fill("summarizer");
+		await expect(search).toHaveAttribute("aria-expanded", "true");
+		await page.keyboard.press("Tab");
+		await expect(clear).toBeFocused();
+		await expect(search).toHaveAttribute("aria-expanded", "false");
+		await page.keyboard.press("Space");
+		await expect(search).toBeFocused();
+		await expect(search).toBeEmpty();
+
+		await search.fill("summarizer");
 		await page.getByRole("option").first().click();
 
 		await expect(page.getByTestId("system-page-ai-tasks")).toBeVisible();

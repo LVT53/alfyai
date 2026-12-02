@@ -51,15 +51,15 @@ const sizeClass = $derived(
 			? "sys-input-md"
 			: size === "wide"
 				? "sys-input-wide"
-				: "",
+				: "sys-input-lg",
 );
 </script>
 
 {#if type === 'textarea'}
 	<textarea
 		{id}
-		class={`sys-input sys-input-wide sys-textarea ${invalid ? 'sys-input-invalid' : ''}`}
-		class:sys-input-mono={mono}
+		class="textarea sys-input-wide"
+		class:input--mono={mono}
 		aria-label={label}
 		aria-invalid={invalid}
 		aria-describedby={describedBy}
@@ -77,8 +77,8 @@ const sizeClass = $derived(
 		{/if}
 		<input
 			{id}
-			class={`sys-input ${sizeClass} ${invalid ? 'sys-input-invalid' : ''}`}
-			class:sys-input-mono={mono}
+			class={["input", sizeClass]}
+			class:input--mono={mono}
 			type={type === 'number' ? 'number' : type}
 			inputmode={type === 'number' ? 'numeric' : undefined}
 			aria-label={label}

@@ -45,26 +45,28 @@ function cancelReplace() {
 </script>
 
 {#if replacing}
-	<span class="sys-field">
+	<span class="input-wrap sys-input-md">
 		<input
 			id={inputId}
-			class="sys-input sys-input-md"
+			class="input"
 			type={reveal ? 'text' : 'password'}
 			autocomplete="off"
 			aria-label={$t('admin.system.secret.newValue', { label })}
 			bind:value={draft}
-			oninput={() => onchange(draft)}
+			oninput={(event) => onchange(event.currentTarget.value)}
 		/>
 		<button
 			type="button"
-			class="sys-mini"
-			aria-label={reveal ? $t('admin.hide') : $t('admin.show')}
+			class="btn-icon-bare input-trailing"
+			aria-pressed={reveal}
+			aria-label={$t('admin.show')}
+			title={reveal ? $t('admin.hide') : $t('admin.show')}
 			onclick={() => (reveal = !reveal)}
 		>
 			{#if reveal}
-				<EyeOff size={12} strokeWidth={2} aria-hidden="true" />
+				<EyeOff size={18} strokeWidth={2} aria-hidden="true" />
 			{:else}
-				<Eye size={12} strokeWidth={2} aria-hidden="true" />
+				<Eye size={18} strokeWidth={2} aria-hidden="true" />
 			{/if}
 		</button>
 	</span>

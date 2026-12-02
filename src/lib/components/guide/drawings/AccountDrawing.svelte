@@ -28,7 +28,7 @@ let { lit = null }: { lit?: string | null } = $props();
 	<div class="page">
 		<div class="column">
 			<DrawnSettingsCard>
-				<span class="field"><DrawnBar width="50%" tone="soft" /></span>
+				<span class="drawn-field"><DrawnBar width="50%" tone="soft" /></span>
 				<div class="rule"></div>
 				<DrawnSpot spot="twoStep" {lit} bleed={4}>
 					<DrawnSettingsRow label="profileTab.twoStepTitle" help={['92%', '66%']} stacked>
@@ -95,7 +95,7 @@ let { lit = null }: { lit?: string | null } = $props();
 	}
 
 	/* The password's box above the rule that opens the two-step row. */
-	.field {
+	.drawn-field {
 		display: flex;
 		align-items: center;
 		height: calc(var(--u) * 13);

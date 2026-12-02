@@ -74,7 +74,7 @@ function generatePassword() {
 				<input
 					id="create-user-name"
 					type="text"
-					class="settings-input"
+					class="input"
 					bind:value={name}
 					placeholder={$t('admin.optionalDisplayName')}
 				/>
@@ -84,7 +84,7 @@ function generatePassword() {
 				<input
 					id="create-user-email"
 					type="email"
-					class="settings-input"
+					class="input"
 					bind:value={email}
 					placeholder={$t('admin.emailPlaceholder')}
 				/>

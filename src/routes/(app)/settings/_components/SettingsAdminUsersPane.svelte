@@ -1,4 +1,5 @@
 <script lang="ts">
+import { ChevronDown } from "@lucide/svelte";
 import {
 	ChevronLeft,
 	ChevronRight,
@@ -177,40 +178,45 @@ function confirmDelete() {
 	</div>
 
 	<div class="users-toolbar">
-		<div class="search-field">
-			<Search size={14} strokeWidth={2} aria-hidden="true" />
+		<div class="search search-field">
+			<Search size={16} strokeWidth={1.8} aria-hidden="true" />
 			<input
 				type="search"
+				class="input--bare"
 				bind:value={search}
 				oninput={resetPage}
 				placeholder={$t('admin.searchByNameOrEmail')}
 				aria-label={$t('admin.searchByNameOrEmail')}
 			/>
 		</div>
-		<select
-			class="settings-input toolbar-select"
-			bind:value={roleFilter}
-			onchange={resetPage}
-			aria-label={$t('admin.allRoles')}
-		>
-			<option value="all">{$t('admin.allRoles')}</option>
-			<option value="admin">{$t('admin.admins')}</option>
-			<option value="user">{$t('admin.usersRole')}</option>
-		</select>
-		<select
-			class="settings-input toolbar-select toolbar-select-wide"
-			value={legacySortValue}
-			onchange={handleSortSelect}
-			aria-label={$t('admin.users.sortLabel')}
-		>
-			<option value="recent">{$t('admin.mostRecent')}</option>
-			<option value="messages">{$t('admin.mostMessages')}</option>
-			<option value="conversations">{$t('admin.mostChats')}</option>
-			<option value="tokens">{$t('admin.mostTokens')}</option>
-			{#if legacySortValue === 'custom'}
-				<option value="custom">{$t('admin.users.sortCustom')}</option>
-			{/if}
-		</select>
+		<div class="select toolbar-select">
+			<select
+				bind:value={roleFilter}
+				onchange={resetPage}
+				aria-label={$t('admin.allRoles')}
+			>
+				<option value="all">{$t('admin.allRoles')}</option>
+				<option value="admin">{$t('admin.admins')}</option>
+				<option value="user">{$t('admin.usersRole')}</option>
+			</select>
+			<ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
+		</div>
+		<div class="select toolbar-select toolbar-select-wide">
+			<select
+				value={legacySortValue}
+				onchange={handleSortSelect}
+				aria-label={$t('admin.users.sortLabel')}
+			>
+				<option value="recent">{$t('admin.mostRecent')}</option>
+				<option value="messages">{$t('admin.mostMessages')}</option>
+				<option value="conversations">{$t('admin.mostChats')}</option>
+				<option value="tokens">{$t('admin.mostTokens')}</option>
+				{#if legacySortValue === 'custom'}
+					<option value="custom">{$t('admin.users.sortCustom')}</option>
+				{/if}
+			</select>
+			<ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
+		</div>
 		<span class="flex-1"></span>
 		<span class="showing-count">
 			{#if pageResult.total > 0}
@@ -246,15 +252,17 @@ function confirmDelete() {
 			<div class="pager">
 				<label class="pager-rows">
 					{$t('admin.users.rowsPerPage')}
-					<select
-						class="settings-input pager-select"
-						bind:value={rowsPerPage}
-						onchange={resetPage}
-					>
-						{#each ROWS_PER_PAGE_OPTIONS as option (option)}
-							<option value={option}>{option}</option>
-						{/each}
-					</select>
+					<span class="select pager-select">
+						<select
+							bind:value={rowsPerPage}
+							onchange={resetPage}
+						>
+							{#each ROWS_PER_PAGE_OPTIONS as option (option)}
+								<option value={option}>{option}</option>
+							{/each}
+						</select>
+						<ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
+					</span>
 				</label>
 				<span class="flex-1"></span>
 				<button
@@ -371,39 +379,14 @@ function confirmDelete() {
 	}
 
 	.search-field {
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
 		flex: 1 1 260px;
 		max-width: 300px;
-		min-height: 34px;
-		padding: 0.35rem 0.75rem;
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-md);
-		background: var(--surface-page);
-		color: var(--text-muted);
-		transition: border-color var(--duration-standard) var(--ease-out);
-	}
-
-	.search-field:focus-within {
-		border-color: var(--accent);
-	}
-
-	.search-field input {
-		flex: 1 1 auto;
-		min-width: 0;
-		border: none;
-		background: none;
-		outline: none;
-		color: var(--text-primary);
-		font-size: var(--text-md);
 	}
 
 	.toolbar-select {
 		width: auto;
 		min-width: 9rem;
-		min-height: 34px;
-		cursor: pointer;
+		max-width: 100%;
 	}
 
 	.toolbar-select-wide {
@@ -467,8 +450,6 @@ function confirmDelete() {
 	.pager-select {
 		width: auto;
 		min-width: 4.5rem;
-		padding: 0.25rem 0.5rem;
-		cursor: pointer;
 	}
 
 	.pager-page {

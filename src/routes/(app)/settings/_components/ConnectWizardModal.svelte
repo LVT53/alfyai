@@ -834,7 +834,7 @@ const providerName = $derived(
 							<label class="settings-label" for="bosch-pairing-token">{$t('connections.wizard.bosch.code')}</label>
 							<input
 								id="bosch-pairing-token"
-								class="settings-input"
+								class="input"
 								type="text"
 								readonly
 								value={boschToken}
@@ -992,7 +992,7 @@ const providerName = $derived(
 							type="text"
 							inputmode="url"
 							autocomplete="url"
-							class="settings-input"
+							class="input"
 							bind:value={ncServerUrl}
 							placeholder={$t('connections.wizard.nextcloud.serverUrlPlaceholder')}
 						/>
@@ -1172,17 +1172,17 @@ const providerName = $derived(
 							<legend class="sr-only">{$t('connections.wizard.owntracks.subtitle')}</legend>
 							{#each otDevices as device (deviceKey(device))}
 								{@const key = deviceKey(device)}
-								<label class="device-option" class:selected={otSelectedKey === key}>
+								<label class="check device-option" class:selected={otSelectedKey === key}>
 									<input
 										type="radio"
 										name="owntracks-device"
-										class="sr-only"
+										class="radio"
 										aria-label={$t("connections.wizard.owntracks.deviceOption", { otUser: device.otUser, otDevice: device.otDevice })}
 										value={key}
 										checked={otSelectedKey === key}
 										onchange={() => (otSelectedKey = key)}
 									/>
-									<span class="device-radio" class:checked={otSelectedKey === key} aria-hidden="true"></span>
+
 									<span class="device-copy">
 										<span class="device-name">{device.otUser}</span>
 										<span class="device-sub">
@@ -1233,7 +1233,7 @@ const providerName = $derived(
 								type="text"
 								inputmode="url"
 								autocomplete="url"
-								class="settings-input"
+								class="input"
 								bind:value={immichServerUrl}
 								placeholder={$t('connections.wizard.immich.serverUrlPlaceholder')}
 							/>
@@ -1242,7 +1242,7 @@ const providerName = $derived(
 							<label class="settings-label" for="wizard-immich-email">
 								{$t('connections.wizard.immich.emailLabel')}
 							</label>
-							<input id="wizard-immich-email" type="email" class="settings-input" bind:value={immichEmail} />
+							<input id="wizard-immich-email" type="email" class="input" bind:value={immichEmail} />
 						</div>
 						<PasswordField
 							id="wizard-immich-password"
@@ -1321,7 +1321,7 @@ const providerName = $derived(
 									type="text"
 									inputmode="url"
 									autocomplete="url"
-									class="settings-input"
+									class="input"
 									bind:value={githubBaseUrl}
 									placeholder={$t('connections.wizard.github.baseUrlPlaceholder')}
 								/>
@@ -1359,7 +1359,7 @@ const providerName = $derived(
 							<label class="settings-label" for="wizard-apple-id">
 								{$t('connections.wizard.apple.appleIdLabel')}
 							</label>
-							<input id="wizard-apple-id" type="email" class="settings-input" readonly={isReconnect} bind:value={appleId} />
+							<input id="wizard-apple-id" type="email" class="input" readonly={isReconnect} bind:value={appleId} />
 						</div>
 						<fieldset class="mb-3">
 							<legend class="settings-label">{$t('connections.capabilities.label')}</legend>
@@ -1369,7 +1369,7 @@ const providerName = $derived(
 						</fieldset>
 						{#if appleServices.includes('email')}
 							<label class="settings-label" for="wizard-icloud-mail">{$t('connections.wizard.apple.mailAddress')}</label>
-							<input id="wizard-icloud-mail" class="settings-input mb-3" type="email" placeholder={appleId} bind:value={appleMailAddress} />
+							<input id="wizard-icloud-mail" class="input mb-3" type="email" placeholder={appleId} bind:value={appleMailAddress} />
 						{/if}
 						<PasswordField
 							id="wizard-apple-app-password"
@@ -1426,7 +1426,7 @@ const providerName = $derived(
 								type="text"
 								inputmode="url"
 								autocomplete="url"
-								class="settings-input"
+								class="input"
 								bind:value={caldavServerUrl}
 								placeholder={$t('connections.wizard.caldav.serverUrlPlaceholder')}
 							/>
@@ -1439,7 +1439,7 @@ const providerName = $derived(
 								id="wizard-caldav-username"
 								type="text"
 								autocomplete="username"
-								class="settings-input"
+								class="input"
 								bind:value={caldavUsername}
 							/>
 						</div>
@@ -1519,7 +1519,7 @@ const providerName = $derived(
 							<label class="settings-label" for="wizard-alfy-email">
 								{$t('connections.wizard.email.emailLabel')}
 							</label>
-							<input id="wizard-alfy-email" type="email" class="settings-input" bind:value={alfyEmail} />
+							<input id="wizard-alfy-email" type="email" class="input" bind:value={alfyEmail} />
 						</div>
 						<PasswordField
 							id="wizard-alfy-password"
@@ -1558,14 +1558,14 @@ const providerName = $derived(
 							<label class="settings-label" for="wizard-email-address">
 								{$t('connections.wizard.email.emailLabel')}
 							</label>
-							<input id="wizard-email-address" type="email" class="settings-input" bind:value={emailAddress} />
+							<input id="wizard-email-address" type="email" class="input" bind:value={emailAddress} />
 						</div>
 						<div class="mb-3 grid grid-cols-[1fr_auto] gap-2">
 							<div>
 								<label class="settings-label" for="wizard-email-imap-host">
 									{$t('connections.wizard.email.imapHostLabel')}
 								</label>
-								<input id="wizard-email-imap-host" type="text" class="settings-input" bind:value={imapHost} />
+								<input id="wizard-email-imap-host" type="text" class="input" bind:value={imapHost} />
 							</div>
 							<div>
 								<label class="settings-label" for="wizard-email-imap-port">
@@ -1574,7 +1574,7 @@ const providerName = $derived(
 								<input
 									id="wizard-email-imap-port"
 									type="number"
-									class="settings-input w-20"
+									class="input w-20"
 									value={imapPort}
 									oninput={(e) => {
 										const raw = (e.currentTarget as HTMLInputElement).value;
@@ -1599,7 +1599,7 @@ const providerName = $derived(
 								<label class="settings-label" for="wizard-email-smtp-host">
 									{$t('connections.wizard.email.smtpHostLabel')}
 								</label>
-								<input id="wizard-email-smtp-host" type="text" class="settings-input" bind:value={smtpHost} />
+								<input id="wizard-email-smtp-host" type="text" class="input" bind:value={smtpHost} />
 							</div>
 							<div>
 								<label class="settings-label" for="wizard-email-smtp-port">
@@ -1608,7 +1608,7 @@ const providerName = $derived(
 								<input
 									id="wizard-email-smtp-port"
 									type="number"
-									class="settings-input w-20"
+									class="input w-20"
 									value={smtpPort}
 									oninput={(e) => {
 										const raw = (e.currentTarget as HTMLInputElement).value;
@@ -1981,34 +1981,8 @@ const providerName = $derived(
 	}
 
 	.device-option {
-		display: flex;
-		align-items: center;
-		gap: 0.625rem;
-		padding: 0.625rem 0;
+		padding-block: 0.625rem;
 		border-top: 1px solid var(--border-subtle);
-		cursor: pointer;
-	}
-
-	.device-radio {
-		width: 1rem;
-		height: 1rem;
-		flex-shrink: 0;
-		border-radius: 9999px;
-		border: 1px solid var(--border-default);
-		background: var(--surface-page);
-		transition: border-color var(--duration-standard) var(--ease-out);
-	}
-
-	.device-radio.checked {
-		border: 5px solid var(--accent);
-	}
-
-	.device-option:hover .device-radio:not(.checked) {
-		border-color: var(--accent);
-	}
-
-	.device-option input:focus-visible + .device-radio {
-		box-shadow: 0 0 0 2px var(--focus-ring);
 	}
 
 	.device-copy {

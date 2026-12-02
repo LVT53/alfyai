@@ -4,7 +4,7 @@
 // become two readable columns plus one grouped sub-card, and the rate-limit
 // fallback keeps every control it had — including the free-text escape hatch.
 import { untrack } from "svelte";
-import { Eye, EyeOff, TestTube } from "@lucide/svelte";
+import { ChevronDown, Eye, EyeOff, TestTube } from "@lucide/svelte";
 import { fetchProviderModels } from "$lib/client/api/admin";
 import type { Provider, ProviderModel } from "$lib/client/api/admin";
 import DialogShell from "$lib/components/ui/DialogShell.svelte";
@@ -184,7 +184,7 @@ function handleTest() {
 			<input
 				id="provider-form-display-name"
 				type="text"
-				class="sys-input sys-input-wide"
+				class="input sys-input-wide"
 				bind:value={formDisplayName}
 				placeholder={$t('admin.displayNamePlaceholder')}
 			/>
@@ -198,7 +198,7 @@ function handleTest() {
 				<input
 					id="provider-form-processing-region"
 					type="text"
-					class="sys-input sys-input-sm"
+					class="input sys-input-sm"
 					style="text-transform: uppercase"
 					bind:value={formProcessingRegionCode}
 					placeholder={$t('admin.providerProcessingRegionPlaceholder')}
@@ -218,7 +218,7 @@ function handleTest() {
 			<input
 				id="provider-form-name"
 				type="text"
-				class="sys-input sys-input-wide"
+				class="input sys-input-wide"
 				bind:value={formName}
 				placeholder={$t('admin.nameIdPlaceholder')}
 				disabled={!isCreate}
@@ -237,7 +237,7 @@ function handleTest() {
 			<input
 				id="provider-form-privacy-policy"
 				type="url"
-				class="sys-input sys-input-wide"
+				class="input sys-input-wide"
 				bind:value={formPrivacyPolicyUrl}
 				placeholder={$t('admin.providerPrivacyPolicyPlaceholder')}
 			/>
@@ -249,7 +249,7 @@ function handleTest() {
 			<input
 				id="provider-form-base-url"
 				type="url"
-				class="sys-input sys-input-wide sys-input-mono"
+				class="input sys-input-wide input--mono"
 				bind:value={formBaseUrl}
 				placeholder={$t('admin.baseUrlPlaceholder')}
 			/>
@@ -298,11 +298,11 @@ function handleTest() {
 			<span class="sys-label" id="provider-form-api-key-label">{$t('admin.apiKey')}</span>
 			<div class="sys-row-control">
 				{#if isCreate}
-					<span class="sys-field">
+					<span class="input-wrap sys-input-md">
 						<input
 							id="provider-form-api-key"
 							type={revealNewApiKey ? 'text' : 'password'}
-							class="sys-input sys-input-md"
+							class="input"
 							aria-labelledby="provider-form-api-key-label"
 							autocomplete="off"
 							bind:value={formApiKey}
@@ -310,14 +310,16 @@ function handleTest() {
 						/>
 						<button
 							type="button"
-							class="sys-mini"
-							aria-label={revealNewApiKey ? $t('admin.hide') : $t('admin.show')}
+							class="btn-icon-bare input-trailing"
+							aria-pressed={revealNewApiKey}
+							aria-label={$t('admin.show')}
+							title={revealNewApiKey ? $t('admin.hide') : $t('admin.show')}
 							onclick={() => (revealNewApiKey = !revealNewApiKey)}
 						>
 							{#if revealNewApiKey}
-								<EyeOff size={12} strokeWidth={2} aria-hidden="true" />
+								<EyeOff size={18} strokeWidth={2} aria-hidden="true" />
 							{:else}
-								<Eye size={12} strokeWidth={2} aria-hidden="true" />
+								<Eye size={18} strokeWidth={2} aria-hidden="true" />
 							{/if}
 						</button>
 					</span>
@@ -369,32 +371,34 @@ function handleTest() {
 					<label class="sys-label" for="provider-form-fallback-provider">
 						{$t('admin.rateLimitFallbackProvider')}
 					</label>
-					<select
-						id="provider-form-fallback-provider"
-						class="sys-input sys-input-wide"
-						bind:value={formRateLimitFallbackBaseUrl}
-						onchange={(event) => {
-							const selectedId = event.currentTarget.value;
-							const picked = allProviders.find((p) => p.baseUrl === selectedId);
-							if (picked) {
-								formRateLimitFallbackBaseUrl = picked.baseUrl;
-								formRateLimitFallbackApiKey = '';
-								formRateLimitFallbackModelName = '';
-								fallbackProviderModels = [];
-								fallbackFreeText = false;
-								fetchProviderModels(picked.id)
-									.then((models) => {
-										fallbackProviderModels = models;
-									})
-									.catch(() => {});
-							}
-						}}
-					>
-						<option value="">{$t('admin.selectProvider')}</option>
-						{#each allProviders.filter((p) => !provider || p.id !== provider.id) as p (p.id)}
-							<option value={p.baseUrl}>{p.displayName}</option>
-						{/each}
-					</select>
+					<div class="select">
+						<select
+							id="provider-form-fallback-provider"
+							bind:value={formRateLimitFallbackBaseUrl}
+							onchange={(event) => {
+								const selectedId = event.currentTarget.value;
+								const picked = allProviders.find((p) => p.baseUrl === selectedId);
+								if (picked) {
+									formRateLimitFallbackBaseUrl = picked.baseUrl;
+									formRateLimitFallbackApiKey = '';
+									formRateLimitFallbackModelName = '';
+									fallbackProviderModels = [];
+									fallbackFreeText = false;
+									fetchProviderModels(picked.id)
+										.then((models) => {
+											fallbackProviderModels = models;
+										})
+										.catch(() => {});
+								}
+							}}
+						>
+							<option value="">{$t('admin.selectProvider')}</option>
+							{#each allProviders.filter((p) => !provider || p.id !== provider.id) as p (p.id)}
+								<option value={p.baseUrl}>{p.displayName}</option>
+							{/each}
+						</select>
+						<ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
+					</div>
 					<p class="sys-help">{$t('admin.rateLimitFallbackProviderDesc')}</p>
 				</div>
 
@@ -403,19 +407,21 @@ function handleTest() {
 						{$t('admin.rateLimitFallbackModelName')}
 					</label>
 					{#if fallbackProviderModels.length > 0 && !fallbackFreeText}
-						<select
-							id="provider-form-fallback-model"
-							class="sys-input sys-input-wide"
-							value={formRateLimitFallbackModelName}
-							onchange={(event) => {
-								formRateLimitFallbackModelName = event.currentTarget.value;
-							}}
-						>
-							<option value="">{$t('admin.selectModel')}</option>
-							{#each fallbackProviderModels as m (m.id)}
-								<option value={m.name}>{m.displayName || m.name}</option>
-							{/each}
-						</select>
+						<div class="select">
+							<select
+								id="provider-form-fallback-model"
+								value={formRateLimitFallbackModelName}
+								onchange={(event) => {
+									formRateLimitFallbackModelName = event.currentTarget.value;
+								}}
+							>
+								<option value="">{$t('admin.selectModel')}</option>
+								{#each fallbackProviderModels as m (m.id)}
+									<option value={m.name}>{m.displayName || m.name}</option>
+								{/each}
+							</select>
+							<ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
+						</div>
 						<button
 							type="button"
 							class="sys-mini"
@@ -428,7 +434,7 @@ function handleTest() {
 						<input
 							id="provider-form-fallback-model"
 							type="text"
-							class="sys-input sys-input-wide"
+							class="input sys-input-wide"
 							bind:value={formRateLimitFallbackModelName}
 							placeholder={$t('admin.modelNamePlaceholderProvider')}
 						/>
@@ -453,7 +459,7 @@ function handleTest() {
 						<input
 							id="provider-form-fallback-timeout"
 							type="number"
-							class="sys-input sys-input-sm"
+							class="input sys-input-sm"
 							bind:value={formRateLimitFallbackTimeoutMs}
 							placeholder="30000"
 							min="1000"

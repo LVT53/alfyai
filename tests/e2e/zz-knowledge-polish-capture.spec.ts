@@ -568,16 +568,8 @@ test.describe("knowledge polish captures", () => {
 
 			// Bulk bar with two selected.
 			await page.mouse.move(5, 5);
-			await page
-				.locator(".document-row")
-				.nth(0)
-				.locator(".custom-checkbox")
-				.check();
-			await page
-				.locator(".document-row")
-				.nth(2)
-				.locator(".custom-checkbox")
-				.check();
+			await page.locator(".document-row").nth(0).getByRole("checkbox").check();
+			await page.locator(".document-row").nth(2).getByRole("checkbox").check();
 			await page.waitForTimeout(400);
 			await shoot(page, `doc-bulk-${theme}`, theme);
 			await shootEl(

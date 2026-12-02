@@ -24,6 +24,7 @@ export type AssetDetails = {
 </script>
 
 <script lang="ts">
+import { ChevronDown } from "@lucide/svelte";
 import { TriangleAlert } from "@lucide/svelte";
 import { INTERNAL_ACTION_PREFIX } from "$lib/campaign-action-destinations";
 import InfoTooltip from "$lib/components/ui/InfoTooltip.svelte";
@@ -217,13 +218,14 @@ function setLocalized(field: "title" | "body" | "alt" | "actionLabel", value: st
 	</header>
 
 	<div class="field-stack">
-		<div class="field">
+		<div class="field" class:is-invalid={fails('title')}>
 			<label class="field-label" for={`slide-title-${slide.localId}`}>
 				{$t('admin.campaigns.slideTitle')}
 			</label>
 			<input
 				id={`slide-title-${slide.localId}`}
-				class="settings-input"
+				class="input"
+				aria-invalid={fails('title')}
 				value={title}
 				disabled={!editable}
 				oninput={(event) => setLocalized('title', event.currentTarget.value)}
@@ -235,21 +237,23 @@ function setLocalized(field: "title" | "body" | "alt" | "actionLabel", value: st
 				</p>
 			{/if}
 			{#if tourSummary}
-				<p class="field-hint" data-testid="tour-summary-hint">
+				<p class="field-help" data-testid="tour-summary-hint">
 					{$t('admin.campaigns.tour.summaryHint')}
 				</p>
 			{/if}
 		</div>
 
 		{#if !tourSummary}
-		<div class="field">
+		<div class="field" class:is-invalid={fails('body')}>
 			<label class="field-label" for={`slide-body-${slide.localId}`}>
 				{$t('admin.campaigns.slideBody')}
 			</label>
 			<textarea
 				id={`slide-body-${slide.localId}`}
-				class="settings-input body-input"
-				class:body-input-note={note}
+				class="textarea"
+				class:textarea--compact={note}
+				aria-invalid={fails('body')}
+				rows={note ? 1 : 3}
 				value={body}
 				disabled={!editable}
 				oninput={(event) => setLocalized('body', event.currentTarget.value)}
@@ -261,12 +265,12 @@ function setLocalized(field: "title" | "body" | "alt" | "actionLabel", value: st
 						{$t('admin.campaigns.fieldError.body', { language: languageName })}
 					</p>
 				{/if}
-				<span class="char-count" class:char-count-over={body.length > bodyGuideLength}>
+				<span class="field-count" class:is-over={body.length > bodyGuideLength}>
 					{body.length} / {bodyGuideLength}
 				</span>
 			</div>
 			{#if note}
-				<p class="field-hint" data-testid="note-body-hint">
+				<p class="field-help" data-testid="note-body-hint">
 					{$t('admin.campaigns.note.bodyHint')}
 				</p>
 			{/if}
@@ -277,14 +281,15 @@ function setLocalized(field: "title" | "body" | "alt" | "actionLabel", value: st
 		     shows one, so neither is asked for. A note keeps the action, though;
 		     a tour does not (it has no button). -->
 		{#if !tour && !note}
-		<div class="field">
+		<div class="field" class:is-invalid={fails('alt')}>
 			<label class="field-label" for={`slide-alt-${slide.localId}`}>
 				{$t('admin.campaigns.slideAlt')}
 				<InfoTooltip text={$t('admin.campaigns.slideAltHelp')} size={13} />
 			</label>
 			<input
 				id={`slide-alt-${slide.localId}`}
-				class="settings-input"
+				class="input"
+				aria-invalid={fails('alt')}
 				value={altText}
 				disabled={!editable}
 				oninput={(event) => setLocalized('alt', event.currentTarget.value)}
@@ -310,28 +315,31 @@ function setLocalized(field: "title" | "body" | "alt" | "actionLabel", value: st
 				/>
 			</span>
 			<div class="action-grid">
-				<div>
-					<select
-						class="settings-input"
-						aria-label={$t('admin.campaigns.actionDestination')}
-						value={slide.actionUrl ?? ''}
-						disabled={!editable}
-						onchange={(event) => onUpdate({ actionUrl: event.currentTarget.value })}
-					>
-						<option value="">{$t('admin.campaigns.destination.none')}</option>
-						{#each destinationOptions as destination (destination)}
-							<option value={destination}>
-								{destination} — {$t(DESTINATION_LABELS[destination] as I18nKey)}
-							</option>
-						{/each}
-						{#if unknownDestination}
-							<option value={slide.actionUrl}>
-								{slide.actionUrl}{unknownDestinationAllowed
-									? ''
-									: ` — ${$t('admin.campaigns.destination.notAllowed')}`}
-							</option>
-						{/if}
-					</select>
+				<div class="field" class:is-invalid={failures.has('actionDestination')}>
+					<div class="select">
+						<select
+							aria-label={$t('admin.campaigns.actionDestination')}
+							aria-invalid={failures.has('actionDestination')}
+							value={slide.actionUrl ?? ''}
+							disabled={!editable}
+							onchange={(event) => onUpdate({ actionUrl: event.currentTarget.value })}
+						>
+							<option value="">{$t('admin.campaigns.destination.none')}</option>
+							{#each destinationOptions as destination (destination)}
+								<option value={destination}>
+									{destination} — {$t(DESTINATION_LABELS[destination] as I18nKey)}
+								</option>
+							{/each}
+							{#if unknownDestination}
+								<option value={slide.actionUrl}>
+									{slide.actionUrl}{unknownDestinationAllowed
+										? ''
+										: ` — ${$t('admin.campaigns.destination.notAllowed')}`}
+								</option>
+							{/if}
+						</select>
+						<ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
+					</div>
 					{#if failures.has('actionDestination')}
 						<p class="field-error">
 							<TriangleAlert size={12} strokeWidth={2.2} aria-hidden="true" />
@@ -343,10 +351,11 @@ function setLocalized(field: "title" | "body" | "alt" | "actionLabel", value: st
 						</p>
 					{/if}
 				</div>
-				<div>
+				<div class="field" class:is-invalid={fails('actionLabel')}>
 					<input
-						class="settings-input"
+						class="input"
 						aria-label={$t('admin.campaigns.actionLabel')}
+						aria-invalid={fails('actionLabel')}
 						placeholder={$t('admin.campaigns.actionLabelPlaceholder')}
 						value={actionLabel}
 						disabled={!editable}
@@ -471,28 +480,6 @@ function setLocalized(field: "title" | "body" | "alt" | "actionLabel", value: st
 		display: flex;
 		align-items: center;
 		gap: 0.15rem;
-		margin-bottom: 0.3rem;
-		font-size: 0.82rem;
-		font-weight: 500;
-		color: var(--text-primary);
-	}
-
-	.body-input {
-		min-height: 4.5rem;
-		line-height: 1.55;
-	}
-
-	/* A note is one short line; a slide's paragraph-sized box would suggest
-	   otherwise. */
-	.body-input-note {
-		min-height: 3rem;
-	}
-
-	/* A published campaign is read-only; the greying is the second cue after
-	   the banner above the editor. */
-	.settings-input:disabled {
-		opacity: 0.72;
-		cursor: not-allowed;
 	}
 
 	.field-foot {
@@ -502,36 +489,11 @@ function setLocalized(field: "title" | "body" | "alt" | "actionLabel", value: st
 		margin-top: 0.2rem;
 	}
 
-	.field-hint {
-		margin-top: 0.4rem;
-		font-size: var(--text-2xs);
-		line-height: 1.5;
-		color: var(--text-muted);
+
+	.field-foot .field-count {
+		margin-inline-start: auto;
 	}
 
-	.char-count {
-		margin-left: auto;
-		font-size: 0.66rem;
-		color: var(--text-muted);
-		font-variant-numeric: tabular-nums;
-	}
-
-	.char-count-over {
-		color: var(--warning);
-	}
-
-	.field-error {
-		display: flex;
-		align-items: center;
-		gap: 0.3rem;
-		margin-top: 0.3rem;
-		font-size: var(--text-2xs);
-		color: var(--danger);
-	}
-
-	.field-foot .field-error {
-		margin-top: 0;
-	}
 
 	.action-grid {
 		display: grid;

@@ -20,49 +20,30 @@ let {
 } = $props();
 </script>
 
-<div>
-	<div class="mb-1 flex items-center justify-between">
-		<label class="settings-label !mb-0" for={id}>{label}</label>
+<div class="field">
+	<label class="field-label" for={id}>{label}</label>
+	<div class="input-wrap">
+		<input
+			{id}
+			type={shown ? 'text' : 'password'}
+			class="input"
+			bind:value
+			{autocomplete}
+			{placeholder}
+		/>
 		<button
 			type="button"
-			class="pw-toggle"
+			class="btn-icon-bare input-trailing"
 			onclick={() => (shown = !shown)}
-			tabindex="-1"
-			aria-label={shown ? $t('settings_hidePassword') : $t('settings_showPassword')}
+			aria-pressed={shown}
+			aria-label={$t('settings_showPassword')}
+			title={shown ? $t('settings_hidePassword') : $t('settings_showPassword')}
 		>
 			{#if shown}
-				<EyeOff size={14} strokeWidth={2} aria-hidden="true" />
+				<EyeOff size={18} strokeWidth={2} aria-hidden="true" />
 			{:else}
-				<Eye size={14} strokeWidth={2} aria-hidden="true" />
+				<Eye size={18} strokeWidth={2} aria-hidden="true" />
 			{/if}
 		</button>
 	</div>
-	<input
-		{id}
-		type={shown ? 'text' : 'password'}
-		class="settings-input"
-		bind:value
-		{autocomplete}
-		{placeholder}
-	/>
 </div>
-
-<style>
-	.pw-toggle {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.25rem;
-		font-size: 0.75rem;
-		color: var(--text-muted);
-		background: none;
-		border: none;
-		cursor: pointer;
-		padding: 0;
-		font-family: inherit;
-		transition: color 150ms;
-	}
-
-	.pw-toggle:hover {
-		color: var(--text-primary);
-	}
-</style>

@@ -1,4 +1,5 @@
 <script lang="ts">
+import { ChevronDown } from "@lucide/svelte";
 /**
  * The Read aloud card in Settings (spec §4.6, §4.7): which voice reads each
  * language, the speed every reading starts at, and the person's own voices,
@@ -264,30 +265,32 @@ function onDeleted(id: string, choice: VoiceChoice) {
 							<p class="settings-row-label">{label}</p>
 						</div>
 						<div class="settings-row-control">
-							<select
-								class="settings-select read-aloud-voice-select"
-								aria-label={label}
-								disabled={!settings}
-								value={settings?.choice[language] ?? ""}
-								onchange={(event) => save({ [language]: event.currentTarget.value })}
-							>
-								{#if settings}
-									<optgroup label={$t("readAloud.settings.builtIn")}>
-										{#each builtInOf(language) as voice (voice.key)}
-											<option value={voice.key}>{optionLabel(voice.name, voice.key)}</option>
-										{/each}
-									</optgroup>
-									{#if voicesOf(language).length > 0}
-										<optgroup label={$t("readAloud.settings.yours")}>
-											{#each voicesOf(language) as voice (voice.id)}
-												<option value={voice.id}>{voice.name}</option>
+							<div class="select read-aloud-voice-select settings-row-select">
+								<select
+									aria-label={label}
+									disabled={!settings}
+									value={settings?.choice[language] ?? ""}
+									onchange={(event) => save({ [language]: event.currentTarget.value })}
+								>
+									{#if settings}
+										<optgroup label={$t("readAloud.settings.builtIn")}>
+											{#each builtInOf(language) as voice (voice.key)}
+												<option value={voice.key}>{optionLabel(voice.name, voice.key)}</option>
 											{/each}
 										</optgroup>
+										{#if voicesOf(language).length > 0}
+											<optgroup label={$t("readAloud.settings.yours")}>
+												{#each voicesOf(language) as voice (voice.id)}
+													<option value={voice.id}>{voice.name}</option>
+												{/each}
+											</optgroup>
+										{/if}
+									{:else}
+										<option value=""></option>
 									{/if}
-								{:else}
-									<option value=""></option>
-								{/if}
-							</select>
+								</select>
+								<ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
+							</div>
 						</div>
 					</div>
 				{/each}
@@ -298,17 +301,19 @@ function onDeleted(id: string, choice: VoiceChoice) {
 						<p class="settings-row-help">{$t("readAloud.settings.defaultSpeedHelp")}</p>
 					</div>
 					<div class="settings-row-control">
-						<select
-							class="settings-select"
-							aria-label={$t("readAloud.settings.defaultSpeed")}
-							disabled={!settings}
-							value={String(settings?.defaultSpeed ?? 1)}
-							onchange={(event) => save({ defaultSpeed: Number(event.currentTarget.value) })}
-						>
-							{#each READING_SPEEDS as speed (speed)}
-								<option value={String(speed)}>{formatSpeed(speed)}</option>
-							{/each}
-						</select>
+						<div class="select settings-row-select">
+							<select
+								aria-label={$t("readAloud.settings.defaultSpeed")}
+								disabled={!settings}
+								value={String(settings?.defaultSpeed ?? 1)}
+								onchange={(event) => save({ defaultSpeed: Number(event.currentTarget.value) })}
+							>
+								{#each READING_SPEEDS as speed (speed)}
+									<option value={String(speed)}>{formatSpeed(speed)}</option>
+								{/each}
+							</select>
+							<ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
+						</div>
 					</div>
 				</div>
 			</div>

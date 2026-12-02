@@ -365,7 +365,7 @@ const cropFocusTrap = focusTrap({
 				step="0.01"
 				value={zoom}
 				disabled={!imageReady || isSaving}
-				class="crop-slider"
+				class="range"
 				aria-label={$t('campaignCrop.zoom')}
 				oninput={handleZoomInput}
 			/>
@@ -413,38 +413,4 @@ const cropFocusTrap = focusTrap({
 		}
 	}
 
-	.crop-slider {
-		-webkit-appearance: none;
-		appearance: none;
-		height: 5px;
-		border-radius: 3px;
-		background: rgba(128, 128, 128, 0.28);
-		cursor: pointer;
-	}
-
-	.crop-slider::-webkit-slider-thumb {
-		-webkit-appearance: none;
-		appearance: none;
-		width: 16px;
-		height: 16px;
-		border-radius: 999px;
-		background: var(--accent);
-		cursor: pointer;
-		box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
-	}
-
-	.crop-slider::-moz-range-thumb {
-		width: 16px;
-		height: 16px;
-		border: none;
-		border-radius: 999px;
-		background: var(--accent);
-		cursor: pointer;
-		box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
-	}
-
-	.crop-slider:disabled {
-		cursor: not-allowed;
-		opacity: 0.45;
-	}
 </style>

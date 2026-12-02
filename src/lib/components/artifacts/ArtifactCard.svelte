@@ -507,7 +507,7 @@ function handleOpen(): void {
 						<label class="artifact-card-tick-row">
 							<input
 								type="checkbox"
-								class="custom-checkbox"
+								class="checkbox"
 								checked={tickItem.done}
 								onclick={(event) => {
 									// A checkbox's native click default action flips its own
