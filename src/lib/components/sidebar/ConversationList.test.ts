@@ -614,8 +614,7 @@ describe("ConversationList does not auto-expand folders on conversation move", (
 			}),
 		);
 		await fireEvent.click(screen.getByText("Move to project"));
-		const submenus = document.querySelectorAll(".conversation-menu");
-		const submenu = submenus[submenus.length - 1] as HTMLElement;
+		const submenu = screen.getByRole("menu", { name: "Move to project" });
 		await fireEvent.click(within(submenu).getByText("House tasks"));
 
 		await waitFor(() =>
@@ -1294,7 +1293,9 @@ describe("ConversationList multi-select", () => {
 				key: "Escape",
 			});
 
-			expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+			await waitFor(() =>
+				expect(screen.queryByRole("menu")).not.toBeInTheDocument(),
+			);
 			expect(bar()).toBeInTheDocument();
 
 			await fireEvent.keyDown(document.body, { key: "Escape" });

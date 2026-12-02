@@ -25,7 +25,7 @@ const TOUCHED_FILES = [
 	"layout/Header.svelte",
 	"sidebar/ProjectItem.svelte",
 	"sidebar/ConversationItem.svelte",
-	"sidebar/conversation-menu.css",
+	"../styles/kit/40-menus.css",
 	"ui/TypewriterText.svelte",
 ] as const;
 
@@ -76,56 +76,13 @@ describe("menu-hover backgrounds source their color from the accent/danger token
 		);
 	});
 
-	it("ProjectItem.svelte: option/danger hover backgrounds use color-mix(var(--accent|danger) …)", () => {
-		const source = readComponent("sidebar/ProjectItem.svelte");
-
+	it("shared kit menus use a grey hover and keep danger tokenized", () => {
+		const source = readComponent("../styles/kit/40-menus.css");
 		expect(source).toContain(
-			"background: color-mix(in srgb, var(--accent) 24%, transparent);",
+			"color-mix(in srgb, var(--text-primary) 6%, transparent)",
 		);
-		expect(source).toContain(
-			"background: color-mix(in srgb, var(--danger) 14%, transparent);",
-		);
-		expect(source).toContain(
-			"background: color-mix(in srgb, var(--accent) 30%, transparent);",
-		);
-		expect(source).toContain(
-			"background: color-mix(in srgb, var(--danger) 22%, transparent);",
-		);
-	});
-
-	// The row menu's plain option hover (light and dark) moved out of
-	// ConversationItem into the stylesheet it shares with the selection bar's
-	// Move menu; the rules only the row has (the open "Move to project" row, the
-	// current project, the danger option) stayed in the component.
-	it("conversation-menu.css: the option hover uses color-mix(var(--accent) …) in light and dark", () => {
-		const source = readComponent("sidebar/conversation-menu.css");
-
-		expect(source).toContain(
-			"background: color-mix(in srgb, var(--accent) 24%, transparent);",
-		);
-		expect(source).toContain(
-			"background: color-mix(in srgb, var(--accent) 30%, transparent);",
-		);
-	});
-
-	it("ConversationItem.svelte: active/current/danger backgrounds use color-mix(var(--accent|danger) …), state rules keep !important", () => {
-		const source = readComponent("sidebar/ConversationItem.svelte");
-
-		expect(source).toContain(
-			"background: color-mix(in srgb, var(--accent) 18%, transparent) !important;",
-		);
-		expect(source).toContain(
-			"background: color-mix(in srgb, var(--accent) 15%, transparent) !important;",
-		);
-		expect(source).toContain(
-			"background: color-mix(in srgb, var(--danger) 14%, transparent);",
-		);
-		expect(source).toContain(
-			"background: color-mix(in srgb, var(--accent) 25%, transparent) !important;",
-		);
-		expect(source).toContain(
-			"background: color-mix(in srgb, var(--danger) 22%, transparent);",
-		);
+		expect(source).toContain("background: var(--danger-tint)");
+		expect(source).toContain("color: var(--danger)");
 	});
 
 	it("TypewriterText.svelte: shimmer-in text-shadow glow uses color-mix(var(--accent) …)", () => {

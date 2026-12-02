@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { type ComponentProps, tick } from "svelte";
 import { get } from "svelte/store";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "$lib/i18n";
 import commonDict from "$lib/i18n/common";
 import type { Project } from "$lib/server/services/projects";
@@ -53,7 +53,16 @@ async function openMoveMenu() {
 	return screen.getByRole("menu");
 }
 
+beforeEach(() => {
+	vi.stubGlobal("matchMedia", (query: string) => ({
+		matches: query.includes("prefers-reduced-motion"),
+		addEventListener: () => {},
+		removeEventListener: () => {},
+	}));
+});
+
 afterEach(() => {
+	vi.unstubAllGlobals();
 	uiLanguage.set("en");
 });
 
@@ -714,7 +723,9 @@ describe("SidebarSelectionBar", () => {
 
 			expect(onMove).toHaveBeenCalledTimes(1);
 			expect(onMove).toHaveBeenCalledWith({ projectId: "p2" });
-			expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+			await waitFor(() =>
+				expect(screen.queryByRole("menu")).not.toBeInTheDocument(),
+			);
 		});
 
 		it("sends a null project for Remove from project and closes the menu", async () => {
@@ -727,7 +738,9 @@ describe("SidebarSelectionBar", () => {
 
 			expect(onMove).toHaveBeenCalledTimes(1);
 			expect(onMove).toHaveBeenCalledWith({ projectId: null });
-			expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+			await waitFor(() =>
+				expect(screen.queryByRole("menu")).not.toBeInTheDocument(),
+			);
 		});
 
 		it("sends nothing just for opening the menu", async () => {
@@ -778,7 +791,7 @@ describe("SidebarSelectionBar", () => {
 			renderBar();
 			const menu = await openMoveMenu();
 
-			expect(menu.parentElement).toBe(document.body);
+			expect(menu.parentElement?.parentElement).toBe(document.body);
 			expect(screen.getByTestId("sidebar-selection-bar")).not.toContainElement(
 				menu,
 			);
@@ -822,7 +835,7 @@ describe("SidebarSelectionBar", () => {
 				// It never leaves the viewport sideways.
 				expect(parseFloat(menu.style.left)).toBeGreaterThanOrEqual(0);
 				expect(
-					parseFloat(menu.style.left) + parseFloat(menu.style.width),
+					parseFloat(menu.style.left) + menu.offsetWidth,
 				).toBeLessThanOrEqual(window.innerWidth);
 			} finally {
 				rectSpy.mockRestore();
@@ -838,7 +851,9 @@ describe("SidebarSelectionBar", () => {
 				expect(screen.getByRole("menu")).toBeInTheDocument();
 
 				await fireEvent.click(document.body);
-				expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+				await waitFor(() =>
+					expect(screen.queryByRole("menu")).not.toBeInTheDocument(),
+				);
 				expect(screen.getByTestId("selection-move")).toHaveAttribute(
 					"aria-expanded",
 					"false",
@@ -854,7 +869,9 @@ describe("SidebarSelectionBar", () => {
 				document.body.appendChild(stopper);
 				try {
 					await fireEvent.click(stopper);
-					expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+					await waitFor(() =>
+						expect(screen.queryByRole("menu")).not.toBeInTheDocument(),
+					);
 				} finally {
 					stopper.remove();
 				}
@@ -865,7 +882,9 @@ describe("SidebarSelectionBar", () => {
 				await openMoveMenu();
 
 				await fireEvent.click(screen.getByTestId("selection-move"));
-				expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+				await waitFor(() =>
+					expect(screen.queryByRole("menu")).not.toBeInTheDocument(),
+				);
 			});
 
 			it("closes when another button of the bar is used, and that button still acts", async () => {
@@ -875,22 +894,30 @@ describe("SidebarSelectionBar", () => {
 				await fireEvent.click(screen.getByTestId("selection-delete"));
 
 				expect(onDelete).toHaveBeenCalledTimes(1);
-				expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+				await waitFor(() =>
+					expect(screen.queryByRole("menu")).not.toBeInTheDocument(),
+				);
 			});
 
 			it("closes when a bulk action starts or the bar loses its last way to move", async () => {
 				const { rerender } = renderBar({ canRemoveFromProject: true });
 				await openMoveMenu();
 				await rerender({ busy: true });
-				expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+				await waitFor(() =>
+					expect(screen.queryByRole("menu")).not.toBeInTheDocument(),
+				);
 
 				// ... and it does not come back by itself when the action ends.
 				await rerender({ busy: false });
-				expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+				await waitFor(() =>
+					expect(screen.queryByRole("menu")).not.toBeInTheDocument(),
+				);
 
 				await openMoveMenu();
 				await rerender({ projects: [], canRemoveFromProject: false });
-				expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+				await waitFor(() =>
+					expect(screen.queryByRole("menu")).not.toBeInTheDocument(),
+				);
 				expect(screen.queryByTestId("selection-move")).not.toBeInTheDocument();
 			});
 		});
@@ -925,7 +952,9 @@ describe("SidebarSelectionBar", () => {
 
 					expect(notCancelled).toBe(false);
 					expect(listEscape).not.toHaveBeenCalled();
-					expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+					await waitFor(() =>
+						expect(screen.queryByRole("menu")).not.toBeInTheDocument(),
+					);
 					expect(screen.getByTestId("selection-move")).toHaveFocus();
 				} finally {
 					window.removeEventListener("keydown", listEscape);
@@ -996,7 +1025,9 @@ describe("SidebarSelectionBar", () => {
 				const notCancelled = await fireEvent.keyDown(alpha, { key: "Tab" });
 
 				expect(notCancelled).toBe(true);
-				expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+				await waitFor(() =>
+					expect(screen.queryByRole("menu")).not.toBeInTheDocument(),
+				);
 				expect(screen.getByTestId("selection-move")).toHaveFocus();
 			});
 		});

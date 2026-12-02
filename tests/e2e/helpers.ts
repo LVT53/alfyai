@@ -107,7 +107,7 @@ export async function renameProjectInSidebar(
 	await row.hover();
 	await row.getByRole("button", { name: "Project options" }).click();
 	await page
-		.locator(".project-menu")
+		.getByRole("menu", { name: "Project options" })
 		.getByRole("menuitem", { name: "Rename", exact: true })
 		.click();
 	const input = row.locator("input");

@@ -1,5 +1,5 @@
 <script lang="ts">
-import { onMount, tick } from "svelte";
+import { tick } from "svelte";
 import { preloadData } from "$app/navigation";
 import {
 	Check,
@@ -10,6 +10,7 @@ import {
 	MessageCircleQuestionMark,
 	Pencil,
 	Pin,
+	PinOff,
 	SquareCheck,
 	Trash2,
 	VenetianMask,
@@ -18,15 +19,10 @@ import {
 import type { ConversationListItem } from "$lib/server/services/conversations";
 import type { Project } from "$lib/server/services/projects";
 import { t } from "$lib/i18n";
-import {
-	portal,
-	setMenuBaseBackground,
-	setupMenuSync,
-} from "$lib/utils/popup-menu";
+import Menu from "../ui/Menu.svelte";
 import { isKeyboardFocused } from "$lib/utils/focus-visible";
 import ConfirmDialog from "../ui/ConfirmDialog.svelte";
 import ConversationTitleText from "$lib/components/chat/ConversationTitleText.svelte";
-import "./conversation-menu.css";
 
 type SidebarConversation = ConversationListItem & {
 	sidebarPinned?: boolean;
@@ -84,26 +80,17 @@ let isEditing = $state(false);
 let editTitle = $state("");
 let rowRef = $state<HTMLDivElement | undefined>(undefined);
 let inputRef = $state<HTMLInputElement | undefined>(undefined);
-let menuRef = $state<HTMLDivElement | undefined>(undefined);
 let triggerRef = $state<HTMLButtonElement | undefined>(undefined);
 let showDeleteConfirm = $state(false);
-let menuPositionStyle = $state("");
-let menuBaseBackground = $state("var(--surface-elevated)");
 let showProjectSubmenu = $state(false);
-let submenuRef = $state<HTMLDivElement | undefined>(undefined);
-let submenuPositionStyle = $state("");
-let menuAnchor = $state<
-	{ kind: "trigger" } | { kind: "pointer"; x: number; y: number }
->({
-	kind: "trigger",
+let submenuTrigger = $state<HTMLButtonElement>();
+let point = $state<{ x: number; y: number } | null>(null);
+let focusLast = $state(false);
+let focusOnOpen = $state(false);
+
+$effect(() => {
+	if (!menuOpen) showProjectSubmenu = false;
 });
-// Wide enough for the longest Hungarian row ("Áthelyezés projektbe" and its chevron) on one line.
-const CONVERSATION_MENU_WIDTH = 200;
-const CONVERSATION_MENU_ESTIMATED_HEIGHT = 150;
-const PROJECT_SUBMENU_WIDTH = 184;
-const PROJECT_SUBMENU_ESTIMATED_HEIGHT = 220;
-const MENU_VIEWPORT_PADDING = 12;
-const MENU_VERTICAL_OFFSET = 6;
 
 function handleSelect() {
 	if (!isEditing && !menuOpen) {
@@ -238,6 +225,7 @@ function handleKeydown(e: KeyboardEvent) {
 function handleDelete(e: MouseEvent) {
 	e.stopPropagation();
 	showProjectSubmenu = false;
+	triggerRef?.focus({ preventScroll: true });
 	onMenuClose?.({ id: conversation.id });
 	showDeleteConfirm = true;
 }
@@ -245,6 +233,7 @@ function handleDelete(e: MouseEvent) {
 function handleTogglePin(e: MouseEvent) {
 	e.stopPropagation();
 	showProjectSubmenu = false;
+	triggerRef?.focus({ preventScroll: true });
 	onMenuClose?.({ id: conversation.id });
 	onTogglePin?.({ id: conversation.id, pinned: !conversation.sidebarPinned });
 }
@@ -258,236 +247,54 @@ function cancelDelete() {
 	showDeleteConfirm = false;
 }
 
-function doUpdatePosition() {
-	menuBaseBackground = setMenuBaseBackground() || "var(--surface-elevated)";
-	if (menuAnchor.kind === "pointer") {
-		updateMenuPositionFromPoint(
-			menuAnchor.x,
-			menuAnchor.y,
-			CONVERSATION_MENU_WIDTH,
-			menuRef?.offsetHeight || CONVERSATION_MENU_ESTIMATED_HEIGHT,
-		);
-		return;
-	}
-	if (!triggerRef) return;
-	updateMenuPositionFromTrigger(
-		triggerRef,
-		CONVERSATION_MENU_WIDTH,
-		menuRef?.offsetHeight || CONVERSATION_MENU_ESTIMATED_HEIGHT,
-	);
-}
-
-function clampMenuLeft(left: number, menuWidth: number): number {
-	return Math.min(
-		window.innerWidth - menuWidth - MENU_VIEWPORT_PADDING,
-		Math.max(MENU_VIEWPORT_PADDING, left),
-	);
-}
-
-function clampMenuTop(top: number, menuHeight: number): number {
-	const maxTop = Math.max(
-		MENU_VIEWPORT_PADDING,
-		window.innerHeight - menuHeight - MENU_VIEWPORT_PADDING,
-	);
-	return Math.min(maxTop, Math.max(MENU_VIEWPORT_PADDING, top));
-}
-
-function getTriggerMenuTop(rect: DOMRect, menuHeight: number): number {
-	const belowTop = rect.bottom + MENU_VERTICAL_OFFSET;
-	if (belowTop + menuHeight <= window.innerHeight - MENU_VIEWPORT_PADDING) {
-		return belowTop;
-	}
-	const aboveTop = rect.top - menuHeight - MENU_VERTICAL_OFFSET;
-	if (aboveTop >= MENU_VIEWPORT_PADDING) return aboveTop;
-	return clampMenuTop(belowTop, menuHeight);
-}
-
-function updateMenuPositionFromTrigger(
-	trigger: HTMLElement,
-	menuWidth: number,
-	menuHeight: number,
-) {
-	const rect = trigger.getBoundingClientRect();
-	const left = Math.min(
-		window.innerWidth - menuWidth - MENU_VIEWPORT_PADDING,
-		Math.max(MENU_VIEWPORT_PADDING, rect.right - menuWidth),
-	);
-	const top = getTriggerMenuTop(rect, menuHeight);
-	menuPositionStyle = `position: fixed; top: ${top}px; left: ${left}px; width: ${menuWidth}px;`;
-}
-
-function updateMenuPositionFromPoint(
-	x: number,
-	y: number,
-	menuWidth: number,
-	menuHeight: number,
-) {
-	const left = clampMenuLeft(x, menuWidth);
-	const top = clampMenuTop(y, menuHeight);
-	menuPositionStyle = `position: fixed; top: ${top}px; left: ${left}px; width: ${menuWidth}px;`;
-}
-
-function scheduleMenuPositionUpdate() {
-	const updateAfterLayout = () => {
-		if (!menuOpen) return;
-		doUpdatePosition();
-		if (showProjectSubmenu) updateSubmenuPosition();
-	};
-	if (typeof requestAnimationFrame === "function") {
-		requestAnimationFrame(updateAfterLayout);
-		return;
-	}
-	setTimeout(updateAfterLayout, 0);
-}
-
-function toggleMenu(e: Event) {
-	e.stopPropagation();
-	showProjectSubmenu = false;
-	menuAnchor = { kind: "trigger" };
-	if (!menuOpen) doUpdatePosition();
+function toggleMenu(event: Event) {
+	event.stopPropagation();
+	point = null;
+	focusLast = false;
+	focusOnOpen =
+		event instanceof KeyboardEvent ||
+		(event instanceof MouseEvent &&
+			event.detail === 0 &&
+			isKeyboardFocused(triggerRef ?? null));
 	onMenuToggle?.({ id: conversation.id, open: !menuOpen });
 }
 
-// The menu is portalled to <body>, after the rest of the page: Tab from the
-// trigger goes to the next row, so opening the menu from the keyboard moves the
-// focus into it. A pointer-opened menu leaves the focus where the person put it.
-async function focusFirstMenuItem() {
-	await tick();
-	menuButtons(menuRef)[0]?.focus();
-}
-
-function menuButtons(container: HTMLElement | undefined | null): HTMLElement[] {
-	if (!container) return [];
-	return Array.from(
-		container.querySelectorAll<HTMLElement>("button:not([disabled])"),
-	);
-}
-
-function closeMenu({ restoreFocus = false } = {}) {
-	showProjectSubmenu = false;
-	onMenuClose?.({ id: conversation.id });
-	// Asked before the menu goes: its items are what holds the focus now, and
-	// they are about to be removed.
-	if (restoreFocus) triggerRef?.focus();
-}
-
 function handleTriggerKeydown(event: KeyboardEvent) {
-	if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-		event.preventDefault();
-		event.stopPropagation();
-		if (!menuOpen) toggleMenu(event);
-		void focusFirstMenuItem();
-		return;
-	}
 	if (event.key === "Enter" || event.key === " ") {
-		// The button's own activation is taken over here so the menu opens (or
-		// closes) with the keyboard's focus moved into it.
 		event.preventDefault();
-		event.stopPropagation();
-		const wasOpen = menuOpen;
 		toggleMenu(event);
-		if (!wasOpen) void focusFirstMenuItem();
-	}
-}
-
-// A window capture listener while the menu is open, like the selection bar's
-// Move menu: the menu lives in <body>, away from the row, and Escape must close
-// it before anything else on the page sees that press.
-function handleMenuKeydown(event: KeyboardEvent) {
-	if (!menuOpen) return;
-	if (event.key === "Escape") {
-		event.preventDefault();
-		event.stopPropagation();
-		closeMenu({ restoreFocus: true });
 		return;
 	}
-	if (event.key === "Tab") {
-		// Focus goes back to the trigger and Tab goes on from there: the menu
-		// sits at the far end of the page, so leaving it by Tab would skip the
-		// rest of the list.
-		closeMenu({ restoreFocus: true });
-		return;
-	}
-	const inProjectSubmenu =
-		showProjectSubmenu && !!submenuRef?.contains(document.activeElement);
-	const items = menuButtons(inProjectSubmenu ? submenuRef : menuRef);
-	if (items.length === 0) return;
-	const current = items.indexOf(document.activeElement as HTMLElement);
-	let next: number;
-	if (event.key === "ArrowDown") next = (current + 1) % items.length;
-	else if (event.key === "ArrowUp")
-		next = current <= 0 ? items.length - 1 : current - 1;
-	else if (event.key === "Home") next = 0;
-	else if (event.key === "End") next = items.length - 1;
-	else return;
-	// The arrows and Home/End would scroll the list behind the menu.
+	if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
 	event.preventDefault();
-	items[next]?.focus();
-}
-
-function openContextMenu(e: MouseEvent) {
-	if (isEditing || selecting) return;
-	e.preventDefault();
-	e.stopPropagation();
-	showProjectSubmenu = false;
-	menuAnchor = { kind: "pointer", x: e.clientX, y: e.clientY };
-	doUpdatePosition();
+	event.stopPropagation();
+	point = null;
+	focusLast = event.key === "ArrowUp";
+	focusOnOpen = true;
 	onMenuToggle?.({ id: conversation.id, open: true });
 }
 
-function handleOutsideClick(e: MouseEvent) {
-	const target = e.target as Node;
-	if (
-		menuOpen &&
-		menuRef &&
-		triggerRef &&
-		!menuRef.contains(target) &&
-		!triggerRef.contains(target) &&
-		!submenuRef?.contains(target)
-	) {
-		e.preventDefault();
-		e.stopPropagation();
-		showProjectSubmenu = false;
-		onMenuClose?.({ id: conversation.id });
-	}
+function openContextMenu(event: MouseEvent) {
+	if (isEditing || selecting) return;
+	event.preventDefault();
+	event.stopPropagation();
+	showProjectSubmenu = false;
+	focusLast = false;
+	focusOnOpen = false;
+	point = { x: event.clientX, y: event.clientY };
+	onMenuToggle?.({ id: conversation.id, open: true });
 }
 
-async function toggleProjectSubmenu(e: MouseEvent) {
-	e.stopPropagation();
-	// Asked while the item still has the focus: a person on the keyboard gets
-	// taken into the submenu, which is portalled away from the rest of the page.
-	const byKeyboard = isKeyboardFocused(e.currentTarget as Element | null);
-	const opening = !showProjectSubmenu;
-	showProjectSubmenu = opening;
-	if (!opening) return;
-	updateSubmenuPosition();
-	if (!byKeyboard) return;
-	await tick();
-	menuButtons(submenuRef)[0]?.focus();
-}
-
-function updateSubmenuPosition() {
-	if (!menuRef) return;
-	const rect = menuRef.getBoundingClientRect();
-	// Try right side first, fall back to left
-	let left = rect.right + 4;
-	if (
-		left + PROJECT_SUBMENU_WIDTH >
-		window.innerWidth - MENU_VIEWPORT_PADDING
-	) {
-		left = rect.left - PROJECT_SUBMENU_WIDTH - 4;
-	}
-	left = clampMenuLeft(left, PROJECT_SUBMENU_WIDTH);
-	const top = clampMenuTop(
-		rect.top,
-		submenuRef?.offsetHeight || PROJECT_SUBMENU_ESTIMATED_HEIGHT,
-	);
-	submenuPositionStyle = `position: fixed; top: ${top}px; left: ${left}px; width: ${PROJECT_SUBMENU_WIDTH}px;`;
+function openSubmenuFromKeyboard(event: KeyboardEvent) {
+	if (event.key !== "ArrowRight") return;
+	event.preventDefault();
+	showProjectSubmenu = true;
 }
 
 function handleMoveToProject(e: MouseEvent, projectId: string | null) {
 	e.stopPropagation();
 	showProjectSubmenu = false;
+	triggerRef?.focus({ preventScroll: true });
 	onMenuClose?.({ id: conversation.id });
 	onMoveToProject?.({ id: conversation.id, projectId });
 }
@@ -537,18 +344,7 @@ let atlasBadgeLabel = $derived(
 let showAtlasCompletedBadge = $derived(
 	!active && conversation.atlasBadge?.status === "succeeded",
 );
-
-$effect(() => {
-	if (!menuOpen) return;
-	scheduleMenuPositionUpdate();
-});
-
-onMount(() => {
-	return setupMenuSync(() => menuOpen, doUpdatePosition);
-});
 </script>
-
-<svelte:window onclick={handleOutsideClick} onkeydowncapture={handleMenuKeydown} />
 
 <div
   bind:this={rowRef}
@@ -680,48 +476,50 @@ onMount(() => {
 		<EllipsisVertical size={16} strokeWidth={2} aria-hidden="true" />
 		</button>
 
-		{#if menuOpen}
-			<div
-				bind:this={menuRef}
-				use:portal
-				role="menu"
-				class="conversation-menu z-menu overflow-hidden rounded-lg border p-1"
-				style={`${menuPositionStyle} --conversation-menu-bg: ${menuBaseBackground};`}
-			>
+		<Menu open={menuOpen} trigger={triggerRef} {point} last={focusLast} {focusOnOpen} covered={showProjectSubmenu} align="end"
+			label={$t("sidebar.conversationOptions")}
+			onClose={() => onMenuClose?.({ id: conversation.id })}>
 				<button
 					role="menuitem"
 					data-testid="pin-option"
-					class="conversation-option flex min-h-[32px] max-md:min-h-[44px] w-full items-center text-left font-sans text-[12px] text-text-primary transition-colors duration-150 focus-visible:outline-none cursor-pointer"
+					class="menu-item"
 					onclick={handleTogglePin}
 				>
-				<span class="conversation-option-icon">
-					<Pin size={15} strokeWidth={2} aria-hidden="true" />
+				<span class="menu-icon">
+					{#if conversation.sidebarPinned}
+						<PinOff size={16} strokeWidth={2} aria-hidden="true" />
+					{:else}
+						<Pin size={16} strokeWidth={2} aria-hidden="true" />
+					{/if}
 				</span>
-					<span>{conversation.sidebarPinned ? $t('sidebar.unpinFromSidebar') : $t('sidebar.pinToSidebar')}</span>
+					<span class="menu-text">{conversation.sidebarPinned ? $t('sidebar.unpinFromSidebar') : $t('sidebar.pinToSidebar')}</span>
 				</button>
 				<button
 					role="menuitem"
 					data-testid="rename-option"
-					class="conversation-option flex min-h-[32px] max-md:min-h-[44px] w-full items-center text-left font-sans text-[12px] text-text-primary transition-colors duration-150 focus-visible:outline-none cursor-pointer"
+					class="menu-item"
 					onclick={startRename}
 				>
-				<span class="conversation-option-icon">
+				<span class="menu-icon">
 					<Pencil size={15} strokeWidth={2} aria-hidden="true" />
 				</span>
-					<span>{$t('sidebar.rename')}</span>
+					<span class="menu-text">{$t('sidebar.rename')}</span>
 				</button>
 
 				{#if projects.length > 0 || conversation.projectId}
 					<button
 						role="menuitem"
-						class="conversation-option flex min-h-[32px] max-md:min-h-[44px] w-full items-center text-left font-sans text-[12px] text-text-primary transition-colors duration-150 focus-visible:outline-none cursor-pointer"
-						class:conversation-option-active={showProjectSubmenu}
-						onclick={toggleProjectSubmenu}
+						class="menu-item"
+						bind:this={submenuTrigger}
+						aria-haspopup="menu"
+						aria-expanded={showProjectSubmenu}
+						onkeydown={openSubmenuFromKeyboard}
+						onclick={() => (showProjectSubmenu = !showProjectSubmenu)}
 					>
-						<span class="conversation-option-icon">
+						<span class="menu-icon">
 							<Folder size={15} strokeWidth={2} aria-hidden="true" />
 						</span>
-					<span class="flex-1">{$t('sidebar.moveToProject')}</span>
+					<span class="menu-text">{$t('sidebar.moveToProject')}</span>
 					<ChevronRight class="shrink-0 text-icon-muted mr-1" size={13} strokeWidth={2.5} aria-hidden="true" />
 					</button>
 				{/if}
@@ -729,66 +527,64 @@ onMount(() => {
 				<button
 					role="menuitem"
 					data-testid="select-option"
-					class="conversation-option flex min-h-[32px] max-md:min-h-[44px] w-full items-center text-left font-sans text-[12px] text-text-primary transition-colors duration-150 focus-visible:outline-none cursor-pointer"
+					class="menu-item"
 					onclick={handleSelectOption}
 				>
-				<span class="conversation-option-icon">
+				<span class="menu-icon">
 					<SquareCheck size={15} strokeWidth={2} aria-hidden="true" />
 				</span>
-					<span>{$t('sidebar.select')}</span>
+					<span class="menu-text">{$t('sidebar.select')}</span>
 				</button>
 
+				<div class="menu-sep" role="separator"></div>
 				<button
 					role="menuitem"
 					data-testid="delete-option"
-					class="conversation-option conversation-option-danger flex min-h-[32px] max-md:min-h-[44px] w-full items-center text-left font-sans text-[12px] text-text-primary transition-colors duration-150 focus-visible:outline-none cursor-pointer"
+					class="menu-item menu-item--danger"
 					onclick={handleDelete}
 				>
-				<span class="conversation-option-icon conversation-option-icon-danger">
+				<span class="menu-icon">
 					<Trash2 size={15} strokeWidth={2} aria-hidden="true" />
 				</span>
-					<span>{$t('sidebar.delete')}</span>
+					<span class="menu-text">{$t('sidebar.delete')}</span>
 				</button>
-			</div>
-		{/if}
+			</Menu>
 
 		<!-- Project submenu flyout -->
-		{#if menuOpen && showProjectSubmenu}
-			<div
-				bind:this={submenuRef}
-				use:portal
-				class="conversation-menu z-menu overflow-hidden rounded-lg border p-1"
-				style={`${submenuPositionStyle} --conversation-menu-bg: ${menuBaseBackground};`}
-			>
+		<Menu open={menuOpen && showProjectSubmenu} trigger={submenuTrigger} side="right" parentMenu
+			label={$t("sidebar.moveToProject")}
+			onClose={() => (showProjectSubmenu = false)}
+			onCloseBranch={() => onMenuClose?.({ id: conversation.id })}>
 				{#each projects as proj (proj.id)}
 					<button
-						class="conversation-option flex min-h-[30px] max-md:min-h-[44px] w-full items-center text-left font-sans text-[12px] text-text-primary transition-colors duration-150 focus-visible:outline-none cursor-pointer"
-						class:conversation-option-current={conversation.projectId === proj.id}
+						class="menu-item"
+						role="menuitemradio"
+						aria-checked={conversation.projectId === proj.id}
 						onclick={(event) => handleMoveToProject(event, proj.id)}
 					>
-						<span class="conversation-option-icon">
+						<span class="menu-icon">
 							<Folder size={15} strokeWidth={2} aria-hidden="true" />
 						</span>
-					<span class="truncate">{proj.name}</span>
+					<span class="menu-text" title={proj.name}>{proj.name}</span>
 					{#if conversation.projectId === proj.id}
 						<Check class="ml-auto shrink-0 text-accent" size={14} strokeWidth={2.5} aria-hidden="true" />
 						{/if}
 					</button>
 				{/each}
 				{#if conversation.projectId}
-					<div class="my-[3px] border-t border-border-subtle mx-1"></div>
+					<div class="menu-sep" role="separator"></div>
 					<button
-						class="conversation-option flex min-h-[30px] max-md:min-h-[44px] w-full items-center text-left font-sans text-[12px] text-text-muted transition-colors duration-150 focus-visible:outline-none cursor-pointer"
+						class="menu-item"
+						role="menuitem"
 						onclick={(event) => handleMoveToProject(event, null)}
 					>
-				<span class="conversation-option-icon opacity-60">
+				<span class="menu-icon">
 					<X size={15} strokeWidth={2} aria-hidden="true" />
 				</span>
-						<span>{$t('sidebar.removeFromProject')}</span>
+						<span class="menu-text">{$t('sidebar.removeFromProject')}</span>
 					</button>
 				{/if}
-			</div>
-		{/if}
+			</Menu>
 	</div>
 	{/if}
 </div>
@@ -806,22 +602,6 @@ onMount(() => {
 {/if}
 
 <style>
-	/* The menu and option look itself is shared with the selection bar's Move
-	   menu: conversation-menu.css. What follows is the row's own. */
-
-	/* !important: these persistent-state backgrounds must outrank the plain
-	   :hover rule in conversation-menu.css whatever the order of the two
-	   stylesheets and whatever their selector specificity (class + :hover vs.
-	   a single class) — without it, hovering an already-active/current menu
-	   item would flash the plain hover tint. */
-	.conversation-option-active {
-		background: color-mix(in srgb, var(--accent) 18%, transparent) !important;
-	}
-
-	.conversation-option-current {
-		background: color-mix(in srgb, var(--accent) 15%, transparent) !important;
-	}
-
 	.atlas-completed-badge {
 		width: 0.55rem;
 		height: 0.55rem;
@@ -829,28 +609,6 @@ onMount(() => {
 		border-radius: 999px;
 		background: var(--accent);
 		box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 20%, transparent);
-	}
-
-	.conversation-option-danger:hover,
-	.conversation-option-danger:focus-visible {
-		background: color-mix(in srgb, var(--danger) 14%, transparent);
-	}
-
-	.conversation-option-icon-danger {
-		color: color-mix(in srgb, var(--surface-overlay) 45%, var(--text-primary) 55%);
-	}
-
-	:global(.dark) .conversation-option-active {
-		background: color-mix(in srgb, var(--accent) 25%, transparent) !important;
-	}
-
-	:global(.dark) .conversation-option-danger:hover,
-	:global(.dark) .conversation-option-danger:focus-visible {
-		background: color-mix(in srgb, var(--danger) 22%, transparent);
-	}
-
-	:global(.dark) .conversation-option-icon-danger {
-		color: color-mix(in srgb, var(--surface-overlay) 62%, var(--text-primary) 38%);
 	}
 
 	.conversation-item-dragging {

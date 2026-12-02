@@ -40,6 +40,11 @@ type Case = {
 
 const CASES: Case[] = [
 	{
+		file: "src/lib/components/ui/Menu.svelte",
+		wrappedNames: ["surfaceMotion", "scrimMotion"],
+		bannedDirectives: [/in:fade=/, /out:fade=/, /transition:fly=/],
+	},
+	{
 		file: "src/lib/components/chat/ImageLightbox.svelte",
 		wrappedNames: ["backdropFade", "figureScale"],
 		bannedDirectives: [/transition:fade=/, /transition:scale=/],
@@ -292,6 +297,17 @@ it("kit button feedback uses the duration collapsed by reduced motion", () => {
 	);
 	const app = readFileSync(join(componentsDir, "../../app.css"), "utf8");
 	expect(buttons).toMatch(/background-color var\(--duration-micro\)/);
+	expect(app).toMatch(
+		/@media \(prefers-reduced-motion: reduce\)[\s\S]*--duration-micro: 0\.01ms/,
+	);
+});
+
+it("the kit menu's hover motion uses the duration collapsed by reduced motion", () => {
+	const menus = readComponent("src/lib/styles/kit/40-menus.css");
+	expect(menus).toContain(
+		"background-color var(--duration-micro) var(--ease-out)",
+	);
+	const app = readComponent("src/app.css");
 	expect(app).toMatch(
 		/@media \(prefers-reduced-motion: reduce\)[\s\S]*--duration-micro: 0\.01ms/,
 	);
