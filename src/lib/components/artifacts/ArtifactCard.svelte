@@ -9,16 +9,8 @@
 // renders only the kind's body — no title, icon, kind label or version pill
 // of its own — for a host that already draws its own header.
 //
-// The File kind hosted by ToolActivityRow is such a host: the row chrome
-// always renders its own icon and its own verb+object line (`item.object`)
-// before the body ever opens ("Produced budget.xlsx"), and chrome="body"
-// must never repeat that line — the File body (`FileProductionCard.svelte`,
-// moved here from ToolActivityRow, imported lazily so a chat page with no
-// file-producing turn never pays for its chunk) never has. Asserted by
-// ArtifactCard.test.ts and ToolActivityRow.test.ts: the composed row+body
-// markup shows a title exactly once, for the File kind.
-//
-// The other four kinds' in-chat card is chrome="full" instead (Wave 2.5 Step
+// Generated files use their own grouped File card in the chat. The other kinds'
+// in-chat card is chrome="full" (Wave 2.5 Step
 // 12 changed this from chrome="body"): the approved mockup's own `.a-card`
 // deliberately repeats the title — once on the tool row's compact status
 // line ("Created Weekend plan"), once on the card's own head — so a create_
@@ -37,9 +29,7 @@ import {
 import type { Snippet } from "svelte";
 import { t, type I18nKey } from "$lib/i18n";
 import type { ArtifactKind } from "$lib/shared/artifacts/kinds";
-import type { FileProductionJob } from "$lib/server/services/file-production/types";
 import type { ImageCardView } from "$lib/server/services/images/read-model";
-import type { DocumentWorkspaceItem } from "$lib/server/services/knowledge/types";
 import type { ImageCardActionHandler } from "./image/image-card-view";
 import type {
 	VideoCardActionHandler,
@@ -209,13 +199,8 @@ export interface ArtifactCardView {
 
 let {
 	view,
-	job = null,
 	chrome = "full",
 	onOpen = undefined,
-	onOpenDocument = undefined,
-	onRetry = undefined,
-	onCancel = undefined,
-	onDismiss = undefined,
 	onRegenerate = undefined,
 	rowMenu = undefined,
 	imageCard = null,
@@ -224,8 +209,6 @@ let {
 	onVideoAction = undefined,
 }: {
 	view: ArtifactCardView;
-	/** Live job state for the File kind in the chat. */
-	job?: FileProductionJob | null;
 	/**
 	 * "full" draws the header row (icon, title, kind label, version pill,
 	 * Open) for the in-chat card; "body" renders only the body, for a host
@@ -236,15 +219,6 @@ let {
 	 */
 	chrome?: "full" | "body" | "row";
 	onOpen?: ((artifactId: string) => void) | undefined;
-	/**
-	 * The File body's own per-file Open action (one job can produce several
-	 * files, each its own DocumentWorkspaceItem) — narrower than `onOpen`'s
-	 * one artifact id, so it is its own prop rather than overloading `onOpen`.
-	 */
-	onOpenDocument?: ((document: DocumentWorkspaceItem) => void) | undefined;
-	onRetry?: ((jobId: string) => void) | undefined;
-	onCancel?: ((jobId: string) => void) | undefined;
-	onDismiss?: ((jobId: string) => void) | undefined;
 	/** `deleted` cards: Regenerate, by the card's own id. Absent, the card offers none. */
 	onRegenerate?: ((artifactId: string) => void) | undefined;
 	/**
@@ -348,32 +322,7 @@ let rowAccessibleName = $derived.by(() => {
 		.join(", ");
 });
 
-// The File body is lazy: a chat page with no file-producing turn must not
-// pay for FileProductionCard's chunk. Cached so re-opening the same job
-// does not re-request the module.
-let FileProductionBody = $state<
-	typeof import("../chat/FileProductionCard.svelte").default | null
->(null);
-$effect(() => {
-	if (view.kind !== "file" || !job || FileProductionBody) return;
-	// Guard against setting state once this effect is no longer live: the
-	// card can unmount (row collapsed, panel closed) before the dynamic
-	// import resolves, and an unguarded `.then()` would still write to
-	// `FileProductionBody` after teardown. The cleanup below runs
-	// synchronously on unmount (and before any re-run of this effect), so
-	// `cancelled` is already true by the time a stale import settles.
-	let cancelled = false;
-	void import("../chat/FileProductionCard.svelte").then((module) => {
-		if (!cancelled) FileProductionBody = module.default;
-	});
-	return () => {
-		cancelled = true;
-	};
-});
-
-// The picture card's body is lazy for the same reason: a chat with no picture
-// never loads it, and none of it is in the chat route's first load
-// (`npm run check:image-chunks`).
+// Keep the picture card's body out of chat's first load.
 let ImageCardBody = $state<
 	typeof import("./image/ImageCardBody.svelte").default | null
 >(null);
@@ -421,11 +370,7 @@ function handleOpen(): void {
 }
 </script>
 
-{#if chrome === 'body' && view.kind === 'file'}
-	{#if job && FileProductionBody}
-		<FileProductionBody {job} {onOpenDocument} {onRetry} {onCancel} {onDismiss} />
-	{/if}
-{:else if waitingForImageBody}
+{#if waitingForImageBody}
 	<!-- The picture card's body is on its way: the card is drawn whole once it is here. -->
 {:else if waitingForVideoBody}
 	<!-- The video card's body is on its way: the card is drawn whole once it is here. -->

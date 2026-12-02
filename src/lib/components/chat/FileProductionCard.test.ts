@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
+
 import { fireEvent, render } from "@testing-library/svelte";
+import type { ComponentProps } from "svelte";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FileProductionJob } from "$lib/server/services/file-production/types";
 import { uiLanguage } from "$lib/stores/settings";
@@ -32,6 +34,16 @@ function makeJob(overrides: Partial<FileProductionJob>): FileProductionJob {
 	};
 }
 
+function renderCard({
+	job,
+	...actions
+}: { job: FileProductionJob } & Omit<
+	ComponentProps<typeof FileProductionCard>,
+	"jobs"
+>) {
+	return render(FileProductionCard, { jobs: [job], ...actions });
+}
+
 describe("FileProductionCard", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
@@ -39,37 +51,31 @@ describe("FileProductionCard", () => {
 	});
 
 	it("renders an active running job as a status line, progress sweep and a Stop action", async () => {
-		// Unified tool activity rows — this component is now only the BODY of a
-		// file-production activity row: the job title and its "Creating …" verb
-		// live on the row above it, so they are deliberately absent here.
 		const onCancel = vi.fn();
 		const created = 1_700_000_000_000;
 		vi.useFakeTimers();
 		vi.setSystemTime(created + 75_000);
 		try {
-			const { container, getByRole, getByText, queryByText } = render(
-				FileProductionCard,
-				{
-					job: makeJob({ status: "running", createdAt: created }),
-					onCancel,
-				},
-			);
+			const { container, getByRole, getByText, queryByText } = renderCard({
+				job: makeJob({ status: "running", createdAt: created }),
+				onCancel,
+			});
 
-			expect(queryByText("Quarterly report")).toBeNull();
+			expect(getByText("Quarterly report")).toBeInTheDocument();
 			expect(
 				getByText("Generating files in the background."),
 			).toBeInTheDocument();
 			// Elapsed timer formatted as m:ss (75s -> 1:15) with tabular-nums.
 			expect(getByText("1:15")).toBeInTheDocument();
 			// Animated sweep progress track present.
-			expect(container.querySelector(".track")).toBeInTheDocument();
+			expect(getByRole("progressbar")).toBeInTheDocument();
 			// Body is still marked busy.
 			expect(container.querySelector('[aria-busy="true"]')).toBeInTheDocument();
 			// No resolved-only copy leaks through.
 			expect(queryByText("No files yet")).toBeNull();
 			expect(queryByText("Waiting for the file worker.")).toBeNull();
 
-			// Cancel is a compact "Stop" mini-button.
+			// The Stop action targets this job.
 			await fireEvent.click(
 				getByRole("button", { name: "Stop file production" }),
 			);
@@ -84,12 +90,12 @@ describe("FileProductionCard", () => {
 		vi.useFakeTimers();
 		vi.setSystemTime(created + 91_000);
 		try {
-			const { getByText, queryByText } = render(FileProductionCard, {
+			const { getByText, queryByText } = renderCard({
 				job: makeJob({ status: "running", createdAt: created }),
 			});
 
 			expect(getByText("Still working… or stalled.")).toBeInTheDocument();
-			expect(getByText("We’ll know in a moment.")).toBeInTheDocument();
+			expect(getByText(/We’ll know in a moment\./)).toBeInTheDocument();
 			// Producing label is replaced by the stale honesty copy.
 			expect(queryByText("Producing")).toBeNull();
 		} finally {
@@ -99,7 +105,7 @@ describe("FileProductionCard", () => {
 
 	it("renders a retryable failed job with its safe error and retry action", async () => {
 		const onRetry = vi.fn();
-		const { getByRole, getByText } = render(FileProductionCard, {
+		const { getByRole, getByText } = renderCard({
 			job: makeJob({
 				status: "failed",
 				error: {
@@ -111,12 +117,9 @@ describe("FileProductionCard", () => {
 			onRetry,
 		});
 
-		// The "Couldn’t produce this file" eyebrow is gone: the failure now
-		// reads on the activity row itself (red cross + "Failed"), and the body
-		// carries only the reason.
 		expect(getByText("Making the file took too long.")).toBeInTheDocument();
 
-		await fireEvent.click(getByRole("button", { name: "Retry" }));
+		await fireEvent.click(getByRole("button", { name: "Try again" }));
 
 		expect(onRetry).toHaveBeenCalledWith("job-1");
 	});
@@ -124,7 +127,7 @@ describe("FileProductionCard", () => {
 	// A job the ledger reclaimed after a restart, a lost worker, or a queue
 	// timeout used to fall through ERROR_MESSAGE_KEYS and show the raw server
 	// string. All three write `retryable: true`, so the card must still offer
-	// Retry, exactly like any other retryable failure.
+	// Try again, exactly like any other retryable failure.
 	it.each([
 		[
 			"worker_heartbeat_timeout",
@@ -142,10 +145,10 @@ describe("FileProductionCard", () => {
 			"The file waited too long in the queue and could not be finished.",
 		],
 	])(
-		"localizes the %s worker-reclaim error and still offers Retry",
+		"localizes the %s worker-reclaim error and still offers Try again",
 		async (code, rawServerMessage, localizedMessage) => {
 			const onRetry = vi.fn();
-			const { getByRole, getByText, queryByText } = render(FileProductionCard, {
+			const { getByRole, getByText, queryByText } = renderCard({
 				job: makeJob({
 					status: "failed",
 					error: { code, message: rawServerMessage, retryable: true },
@@ -156,14 +159,14 @@ describe("FileProductionCard", () => {
 			expect(getByText(localizedMessage)).toBeInTheDocument();
 			expect(queryByText(rawServerMessage)).toBeNull();
 
-			await fireEvent.click(getByRole("button", { name: "Retry" }));
+			await fireEvent.click(getByRole("button", { name: "Try again" }));
 			expect(onRetry).toHaveBeenCalledWith("job-1");
 		},
 	);
 
 	it("renders a non-retryable failed job with the cause and a Dismiss action", async () => {
 		const onDismiss = vi.fn();
-		const { getByRole, getByText } = render(FileProductionCard, {
+		const { getByRole, getByText } = renderCard({
 			job: makeJob({
 				status: "failed",
 				error: {
@@ -185,7 +188,7 @@ describe("FileProductionCard", () => {
 	});
 
 	it("uses localized safe text for known limit errors instead of raw diagnostics", () => {
-		const { getByText, queryByText } = render(FileProductionCard, {
+		const { getByText, queryByText } = renderCard({
 			job: makeJob({
 				status: "failed",
 				error: {
@@ -226,13 +229,13 @@ describe("FileProductionCard", () => {
 				error: { code, message: serverMessage, retryable: false },
 			});
 
-			const en = render(FileProductionCard, { job });
+			const en = renderCard({ job });
 			expect(en.getByText(english)).toBeInTheDocument();
 			expect(en.queryByText(serverMessage)).toBeNull();
 			en.unmount();
 
 			uiLanguage.set("hu");
-			const hu = render(FileProductionCard, { job });
+			const hu = renderCard({ job });
 			expect(hu.getByText(hungarian)).toBeInTheDocument();
 			expect(hu.queryByText(serverMessage)).toBeNull();
 		},
@@ -259,12 +262,12 @@ describe("FileProductionCard", () => {
 		label: string,
 	) {
 		uiLanguage.set("en");
-		const en = render(FileProductionCard, { job });
+		const en = renderCard({ job });
 		expect(en.getByText(english), `${label} in English`).toBeInTheDocument();
 		expect(en.container.textContent).not.toContain("Traceback");
 		en.unmount();
 		uiLanguage.set("hu");
-		const hu = render(FileProductionCard, { job });
+		const hu = renderCard({ job });
 		expect(
 			hu.getByText(hungarian),
 			`${label} in Hungarian`,
@@ -511,7 +514,7 @@ describe("FileProductionCard", () => {
 	});
 
 	it("words the code even when the server sent no message with it", () => {
-		const { getByText } = render(FileProductionCard, {
+		const { getByText } = renderCard({
 			job: failedWith("too_many_outputs", ""),
 		});
 		expect(
@@ -520,14 +523,14 @@ describe("FileProductionCard", () => {
 	});
 
 	it("says the fallback for a failed job that carries no error at all", () => {
-		const { getByText } = render(FileProductionCard, {
+		const { getByText } = renderCard({
 			job: makeJob({ status: "failed", error: null }),
 		});
 		expect(getByText("The file couldn't be made.")).toBeInTheDocument();
 	});
 
 	it("says a cancelled job was cancelled", () => {
-		const { getByText } = render(FileProductionCard, {
+		const { getByText } = renderCard({
 			job: makeJob({ status: "cancelled", error: null }),
 		});
 		expect(getByText("This request was cancelled.")).toBeInTheDocument();
@@ -535,7 +538,7 @@ describe("FileProductionCard", () => {
 
 	it("opens produced files with version and source fallbacks while background metadata sync catches up", async () => {
 		const onOpenDocument = vi.fn();
-		const { getByRole } = render(FileProductionCard, {
+		const { getByRole } = renderCard({
 			job: makeJob({
 				status: "succeeded",
 				files: [
@@ -553,7 +556,7 @@ describe("FileProductionCard", () => {
 			onOpenDocument,
 		});
 
-		await fireEvent.click(getByRole("button", { name: "Preview report.pdf" }));
+		await fireEvent.click(getByRole("button", { name: "Open report.pdf" }));
 
 		expect(onOpenDocument).toHaveBeenCalledWith(
 			expect.objectContaining({
@@ -604,7 +607,7 @@ describe("FileProductionCard", () => {
 				}),
 			);
 			try {
-				const { getByRole } = render(FileProductionCard, { job: succeeded() });
+				const { getByRole } = renderCard({ job: succeeded() });
 				const anchor = getByRole("link", { name: "Download report.pdf" });
 				await fireEvent.click(anchor);
 				await vi.waitFor(() => expect(fetchSpy).toHaveBeenCalled());
@@ -635,7 +638,7 @@ describe("FileProductionCard", () => {
 				}),
 			);
 			try {
-				const { getByRole } = render(FileProductionCard, { job: succeeded() });
+				const { getByRole } = renderCard({ job: succeeded() });
 				await fireEvent.click(
 					getByRole("link", { name: "Download report.pdf" }),
 				);
@@ -660,7 +663,7 @@ describe("FileProductionCard", () => {
 			previewUrl: "/api/chat/files/file-1/preview",
 			versionNumber: null,
 		};
-		const { getByRole } = render(FileProductionCard, {
+		const { getByRole } = renderCard({
 			job: makeJob({
 				status: "succeeded",
 				files: [file],
@@ -668,7 +671,7 @@ describe("FileProductionCard", () => {
 			onOpenDocument,
 		});
 
-		const previewButton = getByRole("button", { name: "Preview report.pdf" });
+		const previewButton = getByRole("button", { name: "Open report.pdf" });
 
 		await fireEvent.pointerEnter(previewButton);
 		await fireEvent.focus(previewButton);
@@ -684,7 +687,7 @@ describe("FileProductionCard", () => {
 
 	it("uses Hungarian safe text for document render failures when the UI language is Hungarian", () => {
 		uiLanguage.set("hu");
-		const { getByText, queryByText, unmount } = render(FileProductionCard, {
+		const { getByText, queryByText, unmount } = renderCard({
 			job: makeJob({
 				status: "failed",
 				error: {
@@ -724,7 +727,7 @@ describe("FileProductionCard — a deleted file", () => {
 	}
 
 	it("names the file, says it was deleted, and offers no Open or Download", () => {
-		const { getByTestId, getByText, queryByRole } = render(FileProductionCard, {
+		const { getByTestId, getByText, queryByRole } = renderCard({
 			job: deletedJob(),
 		});
 
@@ -737,7 +740,7 @@ describe("FileProductionCard — a deleted file", () => {
 
 	it("asks for the file to be made again by job id", async () => {
 		const onRetry = vi.fn();
-		const { getByRole } = render(FileProductionCard, {
+		const { getByRole } = renderCard({
 			job: deletedJob(),
 			onRetry,
 		});
@@ -750,7 +753,7 @@ describe("FileProductionCard — a deleted file", () => {
 	});
 
 	it("says why it cannot be made again when the job kept no request", () => {
-		const { getByText, queryByRole } = render(FileProductionCard, {
+		const { getByText, queryByRole } = renderCard({
 			job: deletedJob(false),
 			onRetry: vi.fn(),
 		});
@@ -763,7 +766,7 @@ describe("FileProductionCard — a deleted file", () => {
 
 	it("speaks Hungarian", () => {
 		uiLanguage.set("hu");
-		const { getByText, getByRole } = render(FileProductionCard, {
+		const { getByText, getByRole } = renderCard({
 			job: deletedJob(),
 			onRetry: vi.fn(),
 		});
@@ -775,7 +778,7 @@ describe("FileProductionCard — a deleted file", () => {
 	});
 
 	it("leaves a job that still has its files exactly as it was", () => {
-		const { queryByTestId, getByTestId } = render(FileProductionCard, {
+		const { queryByTestId, getByTestId } = renderCard({
 			job: makeJob({
 				status: "succeeded",
 				files: [

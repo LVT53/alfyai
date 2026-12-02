@@ -109,7 +109,7 @@ const guideDict = {
 			"Animate this photo: the waves roll in slowly.",
 		"guide.entry.files.name": "Files",
 		"guide.entry.files.line":
-			"PDF, Word, Excel or PowerPoint, ready to download.",
+			"Open or download PDFs, Word documents, spreadsheets and presentations from the file card in chat.",
 		"guide.entry.files.example":
 			"Make an Excel sheet for our monthly household budget.",
 		"guide.entry.history.name": "History",
@@ -298,7 +298,7 @@ const guideDict = {
 			"Keltesd életre ezt a fotót: lassan begördülnek a hullámok.",
 		"guide.entry.files.name": "Fájlok",
 		"guide.entry.files.line":
-			"PDF, Word, Excel vagy PowerPoint, letöltésre készen.",
+			"Nyisd meg vagy töltsd le a PDF-eket, Word-dokumentumokat, táblázatokat és bemutatókat a chat fájlkártyájáról.",
 		"guide.entry.files.example":
 			"Készíts Excel-táblázatot a havi háztartási költségvetésünkhöz.",
 		"guide.entry.history.name": "Előzmények",

@@ -9,7 +9,6 @@ import type { DocumentAlfyActivity } from "$lib/components/artifacts/document/al
 import type { DeletedArtifacts } from "$lib/components/artifacts/deleted-artifacts";
 import type { ImageCardActionHandler } from "$lib/components/artifacts/image/image-card-view";
 import type { VideoCardActionHandler } from "$lib/components/artifacts/video/video-card-view";
-import type { FileProductionJob } from "$lib/server/services/file-production/types";
 import type { DocumentWorkspaceItem } from "$lib/server/services/knowledge/types";
 import type { ToolActivityItem } from "$lib/utils/tool-activity";
 import ToolActivityRow from "./ToolActivityRow.svelte";
@@ -18,11 +17,7 @@ let {
 	items,
 	openKeys,
 	onToggle,
-	jobsByKey = undefined,
 	onOpenDocument = undefined,
-	onRetryJob = undefined,
-	onCancelJob = undefined,
-	onDismissJob = undefined,
 	testId = "tool-activity-list",
 	// Rendered directly under a given row — the connector agenda peek / photo
 	// strip, which belong to their group's row rather than to the list.
@@ -38,11 +33,7 @@ let {
 	items: ToolActivityItem[];
 	openKeys: Set<string>;
 	onToggle: (key: string) => void;
-	jobsByKey?: Record<string, FileProductionJob> | undefined;
 	onOpenDocument?: ((document: DocumentWorkspaceItem) => void) | undefined;
-	onRetryJob?: ((jobId: string) => void) | undefined;
-	onCancelJob?: ((jobId: string) => void) | undefined;
-	onDismissJob?: ((jobId: string) => void) | undefined;
 	testId?: string;
 	afterItem?: Snippet<[ToolActivityItem]> | undefined;
 	/** Forwarded to each row's create_artifact/edit_artifact card (Feature 2, ruling 51). See ToolActivityRow's own prop doc. */
@@ -69,11 +60,7 @@ let {
 			{item}
 			open={openKeys.has(item.key)}
 			{onToggle}
-			job={jobsByKey?.[item.key]}
 			{onOpenDocument}
-			{onRetryJob}
-			{onCancelJob}
-			{onDismissJob}
 			{conversationId}
 			{onToggleDocumentTask}
 			{alfyActivity}

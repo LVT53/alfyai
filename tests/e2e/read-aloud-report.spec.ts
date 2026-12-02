@@ -285,7 +285,7 @@ async function openReport(
 	await waitForHydration(page);
 	await page
 		.getByTestId("file-production-card")
-		.getByRole("button", { name: /^Preview .*\.html$/ })
+		.getByRole("button", { name: /^Open .*\.html$/ })
 		.click({ timeout: 30_000 });
 	const phone = (page.viewportSize()?.width ?? 1440) < 768;
 	const shell = phone

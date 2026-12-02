@@ -176,7 +176,7 @@ async function headerParts(page: Page): Promise<{
 function fileCardButton(page: Page, filename: string): Locator {
 	return page
 		.getByTestId("file-production-card")
-		.getByRole("button", { name: `Preview ${filename}` });
+		.getByRole("button", { name: `Open ${filename}` });
 }
 
 test.describe("a File has one header wherever it is opened from (F21)", () => {

@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 import { t } from "$lib/i18n";
 import artifactsDict from "$lib/i18n/artifacts";
 import chatDict from "$lib/i18n/chat";
-import type { FileProductionJob } from "$lib/server/services/file-production/types";
 import { CONNECTOR_TOOL_NAMES } from "$lib/shared/tool-reasons";
 import { imageThumbnailRouteUrl } from "$lib/shared/url-provenance";
 import {
@@ -12,7 +11,6 @@ import {
 	atlasPlanProgress,
 	buildAtlasActivityItem,
 	buildConnectorActivityItem,
-	buildFileProductionActivityItem,
 	buildToolActivityItem,
 	buildToolActivitySummary,
 	getToolWebSources,
@@ -649,169 +647,6 @@ describe("tool activity row grammar", () => {
 				);
 			}
 		}
-	});
-});
-
-describe("file production activity rows", () => {
-	function job(overrides: Partial<FileProductionJob> = {}): FileProductionJob {
-		return {
-			id: "job-1",
-			conversationId: "conv-1",
-			assistantMessageId: "assistant-1",
-			title: "Cork weekend packing list",
-			status: "succeeded",
-			stage: null,
-			createdAt: Date.now(),
-			updatedAt: Date.now(),
-			files: [
-				{
-					id: "file-1",
-					filename: "Cork weekend packing list.xlsx",
-					mimeType:
-						"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-					sizeBytes: 12_288,
-					downloadUrl: "/d",
-					previewUrl: "/p",
-					versionNumber: 1,
-				},
-			],
-			warnings: [],
-			dismissed: false,
-			error: null,
-			...overrides,
-		} as FileProductionJob;
-	}
-
-	it("reads a produced file as 'Created <filename>' with its size, pinned as a deliverable", () => {
-		const item = buildFileProductionActivityItem(job(), translate);
-		expect(item.verb).toBe("Created");
-		expect(item.object).toBe("Cork weekend packing list.xlsx");
-		expect(item.meta).toBe("12 KB");
-		expect(item.pinned).toBe(true);
-		expect(item.alwaysOpen).toBe(false);
-	});
-
-	it("keeps a producing job's row open on its own so the row and body read as one element", () => {
-		const item = buildFileProductionActivityItem(
-			job({ status: "running", files: [] }),
-			translate,
-		);
-		expect(item.status).toBe("running");
-		expect(item.verb).toBe("Creating");
-		expect(item.object).toBe("Cork weekend packing list");
-		expect(item.alwaysOpen).toBe(true);
-	});
-
-	// Polish G2-A: a file that was deleted leaves its row (still "Created", still
-	// the job's title) with the deleted-file body pinned open, so the owner sees
-	// what happened and Regenerate without opening anything.
-	it("keeps a deleted file's row, named by its job, with the body open on its own", () => {
-		const item = buildFileProductionActivityItem(
-			job({
-				status: "succeeded",
-				files: [],
-				filesDeleted: { canRegenerate: true },
-			}),
-			translate,
-		);
-		expect(item.status).toBe("done");
-		expect(item.verb).toBe("Created");
-		expect(item.object).toBe("Cork weekend packing list");
-		expect(item.meta).toBe("");
-		expect(item.pinned).toBe(true);
-		expect(item.alwaysOpen).toBe(true);
-	});
-
-	it("maps a failed job onto the failed row + reason body", () => {
-		const item = buildFileProductionActivityItem(
-			job({ status: "failed", files: [] }),
-			translate,
-		);
-		expect(item.status).toBe("failed");
-		expect(item.meta).toBe("Failed");
-		expect(item.alwaysOpen).toBe(false);
-	});
-
-	// The glyph follows the code's kind, like every tool row's: the person's own
-	// stop, a limit on purpose and a kind of file that cannot be made here are the
-	// quiet dash (and say nothing is wrong); a breakage is the red cross.
-	const failedWith = (code: string | null) =>
-		buildFileProductionActivityItem(
-			job({
-				status: "failed",
-				files: [],
-				error: code
-					? { code, message: "RAW-SENTINEL-7f3a", retryable: false }
-					: null,
-			}),
-			translate,
-		);
-
-	it("reads a cancelled job as the quiet dash, with no Failed", () => {
-		const item = buildFileProductionActivityItem(
-			job({ status: "cancelled", files: [] }),
-			translate,
-		);
-		expect(item.status).toBe("skipped");
-		expect(item.meta).toBe("");
-		expect(item.summaryLabel).not.toContain("Failed");
-		expect(item.alwaysOpen).toBe(false);
-	});
-
-	it("reads a job that ended on a stop on purpose as the quiet dash, whatever its status says", () => {
-		for (const code of [
-			"render_cancelled",
-			"too_many_outputs",
-			"source_too_large",
-			"projection_too_large",
-			"page_limit_exceeded",
-			"table_limit_exceeded",
-			"chart_limit_exceeded",
-			"image_limit_exceeded",
-			"output_file_too_large",
-			"job_outputs_too_large",
-			"unsupported_output_type",
-			"unsupported_chart_type",
-			"unsupported_document_block",
-			"produce_file_turn_limit",
-		]) {
-			const item = failedWith(code);
-			expect(item.status, code).toBe("skipped");
-			expect(item.meta, code).toBe("");
-			expect(JSON.stringify(item), code).not.toContain("RAW-SENTINEL");
-			expect(JSON.stringify(item), code).not.toContain("Failed");
-		}
-	});
-
-	it("keeps the red cross for a breakage, a code it has no words for and a failure with no code", () => {
-		for (const code of [
-			"renderer_timeout",
-			"sandbox_timeout",
-			"worker_heartbeat_timeout",
-			"worker_state_lost",
-			"document_render_failed",
-			"program_execution_failed",
-			"pdf_font_missing",
-			"tool_failed",
-			"a_code_from_a_newer_server",
-			null,
-		]) {
-			const item = failedWith(code);
-			expect(item.status, String(code)).toBe("failed");
-			expect(item.meta, String(code)).toBe("Failed");
-		}
-	});
-
-	it("keeps a produced file's size and a running job's row as they were", () => {
-		expect(buildFileProductionActivityItem(job(), translate).meta).toBe(
-			"12 KB",
-		);
-		expect(
-			buildFileProductionActivityItem(
-				job({ status: "queued", files: [] }),
-				translate,
-			).status,
-		).toBe("running");
 	});
 });
 

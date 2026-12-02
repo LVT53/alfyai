@@ -137,6 +137,7 @@ describe("the guide's drawings", () => {
 			"artifacts.panel.crumb",
 			"artifacts.document.change.keep",
 			"artifacts.document.change.undo",
+			"fileProduction.open",
 		],
 		knowsYou: [
 			"memory.title",

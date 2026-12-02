@@ -78,7 +78,7 @@ test("a PDF's preview takes the page's final size at once, with no default-sized
 
 		const open = page
 			.getByTestId("file-production-card")
-			.getByRole("button", { name: /^Preview .*\.pdf$/ });
+			.getByRole("button", { name: /^Open .*\.pdf$/ });
 		await expect(open).toBeEnabled({ timeout: 30_000 });
 
 		// One sample per frame of the first page's box, kept when it changes.

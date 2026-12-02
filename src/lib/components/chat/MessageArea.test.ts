@@ -1244,10 +1244,6 @@ describe("MessageArea", () => {
 		});
 	});
 
-	// Unified tool activity rows — a file-production job now renders as a
-	// pinned activity ROW ("Creating <title>") whose body (the status line,
-	// the progress sweep and Stop) is a lazily imported component, so these
-	// assertions wait for that import rather than reading it synchronously.
 	it("renders a running file-production row instead of a temporary generated-file row", async () => {
 		const runningJob = makeFileProductionJob("assistant-1", {
 			id: "job-running",
@@ -1279,10 +1275,6 @@ describe("MessageArea", () => {
 			).toBeInTheDocument();
 		});
 		expect(container.querySelector('[aria-busy="true"]')).toBeInTheDocument();
-		// The title and the "Creating" verb are on the row; the body carries
-		// the progress copy.
-		const row = container.querySelector('[data-testid="tool-activity-row"]');
-		expect(row?.textContent).toContain("Creating");
 		expect(queryByText("Draft report")).toBeInTheDocument();
 		expect(
 			queryByText("Generating files in the background."),
@@ -1482,7 +1474,7 @@ describe("MessageArea", () => {
 		expect(assistantMessages[1]).not.toHaveTextContent("scope.txt");
 	});
 
-	it("renders file-production jobs as one pinned activity row for the assistant response", async () => {
+	it("renders a file job with multiple outputs in one card for the assistant response", async () => {
 		const messageTimestamp = Date.now();
 		const fileProductionJob: FileProductionJob = {
 			id: "job-grouped-1",
@@ -1539,14 +1531,8 @@ describe("MessageArea", () => {
 				container.querySelectorAll('[data-testid="file-production-card"]'),
 			).toHaveLength(1);
 		});
-		// One activity row for the job, its produced files listed in the body.
-		// The "2 files" count line is gone: the file rows themselves say it.
-		expect(
-			container.querySelectorAll('[data-testid="tool-activity-row"]'),
-		).toHaveLength(1);
-		// The first produced file names the row; both files are listed in the
-		// body, so the .pdf appears twice by design.
-		expect(getAllByText("quarterly-report.pdf")).toHaveLength(2);
+		expect(getByText("2 files")).toBeInTheDocument();
+		expect(getAllByText("quarterly-report.pdf")).toHaveLength(1);
 		expect(getByText("quarterly-report.html")).toBeInTheDocument();
 	});
 
@@ -1711,9 +1697,9 @@ describe("MessageArea", () => {
 		});
 
 		await waitFor(() => {
-			expect(getByRole("button", { name: "Retry" })).toBeInTheDocument();
+			expect(getByRole("button", { name: "Try again" })).toBeInTheDocument();
 		});
-		await fireEvent.click(getByRole("button", { name: "Retry" }));
+		await fireEvent.click(getByRole("button", { name: "Try again" }));
 		await fireEvent.click(
 			getByRole("button", { name: "Stop file production" }),
 		);

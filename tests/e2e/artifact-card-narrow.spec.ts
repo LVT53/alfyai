@@ -750,14 +750,13 @@ function expectTheActionBesideTheText(
 	}
 }
 
-/** Everything the File row draws stays inside the grey box that holds it (a row's own box bleeds a little for its hover). */
-async function fileRowFits(page: Page): Promise<string[]> {
+/** All controls and text stay within the File card when the chat column narrows. */
+async function fileCardFits(page: Page): Promise<string[]> {
 	return page
 		.getByTestId("file-production-card")
 		.first()
 		.evaluate((root) => {
-			const holder = root.closest("[data-testid=tool-activity-body]") ?? root;
-			const box = holder.getBoundingClientRect();
+			const box = root.getBoundingClientRect();
 			const out: string[] = [];
 			for (const el of Array.from(root.querySelectorAll<HTMLElement>("*"))) {
 				const rect = el.getBoundingClientRect();
@@ -855,7 +854,7 @@ test.describe("the in-chat artifact card at a docked panel's narrow chat column"
 			// The File kind's row (`chrome="body"`) is its own layout: it must still
 			// read in the same narrow column.
 			expect
-				.soft(await fileRowFits(page), `the File row at ${width} px`)
+				.soft(await fileCardFits(page), `the File card at ${width} px`)
 				.toEqual([]);
 		});
 	}
@@ -896,7 +895,9 @@ test.describe("the in-chat artifact card at a docked panel's narrow chat column"
 		await shootBothSchemes(page, "phone-390-hu");
 
 		await expectEveryCardOnItsOwnRow(page, "at 390 px");
-		expect.soft(await fileRowFits(page), "the File row at 390 px").toEqual([]);
+		expect
+			.soft(await fileCardFits(page), "the File card at 390 px")
+			.toEqual([]);
 	});
 
 	// A tablet (800 px) docks the panel too, and leaves the chat ~190 px for its

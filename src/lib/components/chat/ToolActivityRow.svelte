@@ -3,8 +3,7 @@
 // as, everywhere: the live stack while the model is thinking, the expanded
 // thinking rail, and a pinned deliverable under the collapsed summary strip.
 // It replaces the old pill family (.tool-call-row / .thought-rail-chip /
-// .tool-call-item) and the standalone MapRouteCard / FileProductionCard
-// shells.
+// .tool-call-item) and the standalone MapRouteCard shell.
 //
 // Anatomy (approved mockup):
 //   [status 14px] [tool icon 14px] verb  object …………………… meta  [chevron]
@@ -47,7 +46,6 @@ import {
 	type VideoCardView,
 	videoCardSubtitle,
 } from "$lib/components/artifacts/video/video-card-view";
-import type { FileProductionJob } from "$lib/server/services/file-production/types";
 import type { DocumentWorkspaceItem } from "$lib/server/services/knowledge/types";
 import { APP_VERIFY_LINE_KEYS } from "$lib/shared/artifacts/app-verify-labels";
 import {
@@ -69,11 +67,7 @@ let {
 	item,
 	open = false,
 	onToggle = undefined,
-	job = undefined,
 	onOpenDocument = undefined,
-	onRetryJob = undefined,
-	onCancelJob = undefined,
-	onDismissJob = undefined,
 	bodyContent = undefined,
 	conversationId = null,
 	onToggleDocumentTask = undefined,
@@ -86,11 +80,7 @@ let {
 	item: ToolActivityItem;
 	open?: boolean;
 	onToggle?: ((key: string) => void) | undefined;
-	job?: FileProductionJob | undefined;
 	onOpenDocument?: ((document: DocumentWorkspaceItem) => void) | undefined;
-	onRetryJob?: ((jobId: string) => void) | undefined;
-	onCancelJob?: ((jobId: string) => void) | undefined;
-	onDismissJob?: ((jobId: string) => void) | undefined;
 	/**
 	 * The panel for a body kind this component does not own: `atlas`, whose
 	 * body (AtlasActivityBody) needs the Atlas job and its lifecycle callbacks,
@@ -429,15 +419,12 @@ function handleOpenArtifact(body: ArtifactActivityBody): void {
 // that DOES already carry something real — the URLs a read was given, the
 // actions a connector group has already completed — keeps its disclosure.
 const hasBody = $derived(item.body !== null);
-// A file job that is still producing is pinned open: the owner's note is that
-// the row must carry the body's background so the two read as one element.
 const isOpen = $derived(hasBody && (item.alwaysOpen || open));
 const isInteractive = $derived(hasBody && !item.alwaysOpen);
 // Redesign §5.1 problem 7 / §5.2 (Wave 2.5 Step 12): a create_artifact/
 // edit_artifact card must "stand on its own, below the tool row and outside
 // the collapsible thinking area" instead of reading like another line inside
-// the grey `.act-body` box — unlike every other body kind (including
-// file-job, left exactly as it was), which still joins the row into one
+// the grey `.act-body` box. Other body kinds still join the row into one
 // shaded block. `isJoinedOpen` drives that shared box/join styling; the
 // artifact card renders through its own standalone wrapper below instead.
 const isStandaloneCard = $derived(
@@ -472,15 +459,6 @@ $effect(() => {
 		});
 	}
 });
-
-/**
- * The File kind's card view (Slice 0 Task S6): ArtifactCard's chrome="body"
- * mode owns the lazy FileProductionCard import itself now, so this row only
- * has to describe the job, not fetch its body's chunk.
- */
-function fileArtifactCardView(job: FileProductionJob): ArtifactCardView {
-	return { id: job.id, kind: "file", title: job.title };
-}
 
 function handleToggle() {
 	if (!isInteractive) return;
@@ -785,18 +763,6 @@ function handleToggle() {
 						{/if}
 					{/snippet}
 				</RouteItinerary>
-			{:else if body.kind === 'file-job'}
-				{#if job}
-					<ArtifactCard
-						view={fileArtifactCardView(job)}
-						{job}
-						chrome="body"
-						{onOpenDocument}
-						onRetry={onRetryJob}
-						onCancel={onCancelJob}
-						onDismiss={onDismissJob}
-					/>
-				{/if}
 			{:else if body.kind === 'atlas' || body.kind === 'write'}
 				{@render bodyContent?.()}
 			{:else if body.kind === 'ask'}

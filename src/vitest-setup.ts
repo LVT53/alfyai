@@ -11,7 +11,7 @@ process.env.IMAGE_CHECK_CLASSIFIER =
 	process.env.IMAGE_CHECK_CLASSIFIER || "stub";
 
 // Some components kick off a dynamic import() from inside an effect (e.g.
-// ArtifactCard's lazy FileProductionCard body). Testing Library's own
+// ArtifactCard's lazy picture body). Testing Library's own
 // afterEach unmounts the component, but the import's module-graph transform
 // keeps running in the background; if a test file's environment is torn
 // down before it settles, Vitest reports an "EnvironmentTeardownError" that

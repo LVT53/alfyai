@@ -56,7 +56,6 @@ import {
 } from "$lib/utils/tool-evidence-presentation";
 import {
 	buildConnectorActivityItem,
-	buildFileProductionActivityItem,
 	buildToolActivityItem,
 	buildToolActivitySummary,
 	type ToolActivityItem,
@@ -67,6 +66,7 @@ import type { ArtifactCardSummary } from "$lib/server/services/artifacts/types";
 import type { FileProductionJob } from "$lib/server/services/file-production/types";
 import type { DocumentWorkspaceItem } from "$lib/server/services/knowledge/types";
 import ToolActivityIcon from "./ToolActivityIcon.svelte";
+import FileProductionCard from "./FileProductionCard.svelte";
 import ToolActivityList from "./ToolActivityList.svelte";
 import ToolActivityRow from "./ToolActivityRow.svelte";
 import { thoughtStepIconTypeForClass } from "$lib/utils/activity-presentation";
@@ -359,19 +359,6 @@ const activityItems: ToolActivityItem[] = $derived(
 		entry.kind === "connector-group"
 			? buildConnectorItem(entry.tools, entry.key)
 			: buildEnrichedToolActivityItem(entry.tool, entry.key),
-	),
-);
-
-// File-production jobs never ride in `segments` (isVisibleThinkingToolCall
-// filters produce_file out), so they get their own list, rendered below the
-// block and always visible: a produced file is a deliverable, not a step.
-const fileActivityItems: ToolActivityItem[] = $derived(
-	fileProductionJobs.map((job) => buildFileProductionActivityItem(job, $t)),
-);
-
-const fileJobsByActivityKey = $derived(
-	Object.fromEntries(
-		fileProductionJobs.map((job) => [`file-job-${job.id}`, job]),
 	),
 );
 
@@ -703,15 +690,13 @@ function toggleActivityRow(key: string): void {
 	openActivityKeys = next;
 }
 
-// Deliverables (a route, a produced file) open themselves ONCE, the first
+// Pinned activity rows open themselves ONCE, the first
 // time they appear — that is the point of pinning them. Recorded in a plain
 // (non-reactive) set so re-opening is a one-time default, never a re-open
 // that fights the user closing the row.
 const autoOpenedActivityKeys = new Set<string>();
 $effect(() => {
-	const defaults = [...pinnedActivityItems, ...fileActivityItems].map(
-		(item) => item.key,
-	);
+	const defaults = pinnedActivityItems.map((item) => item.key);
 	const missing = defaults.filter((key) => !autoOpenedActivityKeys.has(key));
 	if (missing.length === 0) return;
 	const next = new Set(openActivityKeys);
@@ -1364,23 +1349,13 @@ function toggleFullReasoning(): void {
 		</div>
 	{/if}
 
-	<!--
-		Produced files are deliverables, not steps: they never fold into the
-		summary strip and never hide inside the collapsed block. They render as
-		pinned activity rows here — one component, one shape, replacing the old
-		standalone FileProductionCard list under the message body.
-	-->
-	{#if fileActivityItems.length > 0}
-		<ToolActivityList
-			items={fileActivityItems}
-			openKeys={openActivityKeys}
-			onToggle={toggleActivityRow}
-			jobsByKey={fileJobsByActivityKey}
+	{#if fileProductionJobs.length > 0}
+		<FileProductionCard
+			jobs={fileProductionJobs}
 			{onOpenDocument}
-			onRetryJob={onRetryFileProductionJob}
-			onCancelJob={onCancelFileProductionJob}
-			onDismissJob={onDismissFileProductionJob}
-			testId="tool-activity-files"
+			onRetry={onRetryFileProductionJob}
+			onCancel={onCancelFileProductionJob}
+			onDismiss={onDismissFileProductionJob}
 		/>
 	{/if}
 </div>

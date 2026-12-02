@@ -1,7 +1,7 @@
 <script lang="ts">
 /**
  * The Make section's drawing: the chat beside the side panel open on a
- * Document. The chat holds a Document card and a Picture card; the panel's
+ * Document. The chat holds a Document card, a Picture card and a File card; the panel's
  * header has the way back, History's clock and Download; one passage of the
  * page is Alfy's change, with the Keep and Undo it waits on.
  *
@@ -33,6 +33,7 @@ let { lit = null }: { lit?: string | null } = $props();
 		<DrawnBar width="84%" tone="soft" />
 		<DrawnBar width="60%" tone="soft" />
 		<div class="card"><DrawnChatCard kind="image" {lit} spot="picture" /></div>
+		<div class="card"><DrawnChatCard kind="file" {lit} spot="download" /></div>
 	</div>
 	<div class="panel">
 		<DrawnPanel {lit} spots={{ history: 'history', download: 'download' }}>

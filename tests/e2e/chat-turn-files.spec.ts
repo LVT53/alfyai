@@ -65,6 +65,29 @@ test.describe("a file the turn made", () => {
 		await fakeProvider.reset();
 	});
 
+	test("offers 44px Open and Download targets on a phone", async ({ page }) => {
+		test.setTimeout(120_000);
+		await page.setViewportSize({ width: 390, height: 844 });
+		const turn = await runPdfTurn(page, fakeProvider.baseURL);
+		try {
+			const card = page.getByTestId("file-production-card");
+			const open = card.getByRole("button", { name: /^Open / });
+			const download = card.getByRole("link", { name: /^Download / });
+			for (const action of [open, download]) {
+				await expect(action).toBeVisible();
+				const box = await action.boundingBox();
+				expect(box?.height).toBeGreaterThanOrEqual(44);
+				expect(box?.width).toBeGreaterThanOrEqual(44);
+			}
+			await open.click();
+			await expect(
+				page.getByTestId("document-workspace-mobile-shell"),
+			).toBeVisible();
+		} finally {
+			await turn.restore();
+		}
+	});
+
 	test("is in the header's count and the panel's list when the turn ends, with no reload", async ({
 		page,
 	}) => {

@@ -19,7 +19,6 @@ import type { I18nKey } from "$lib/i18n";
 // the artifacts service's own server code (client/api/artifacts.ts already
 // crosses this same boundary the same way).
 import type { ArtifactCardSummary } from "$lib/server/services/artifacts/types";
-import type { FileProductionJob } from "$lib/server/services/file-production/types";
 import type { ImageCardView } from "$lib/server/services/images/read-model";
 import type { ToolEvidenceCandidate } from "$lib/server/services/message-evidence";
 import type { ToolCallMapData } from "$lib/server/services/messages-types";
@@ -37,7 +36,6 @@ import {
 	connectorUnitKey,
 	localizedThingTitle,
 } from "$lib/utils/connector-row-words";
-import { formatByteSize } from "$lib/utils/format";
 import {
 	getConnectionToolLabelKey,
 	getHumanReadableToolNameKey,
@@ -147,10 +145,6 @@ export type ToolActivityBody =
 	// from `outputSummary`, `metadata.error` or anything else written for the model
 	// or the log): what happened, once.
 	| { kind: "reason"; text: string; openConnections?: true }
-	// The file-production body is rendered by FileProductionCard.svelte (the
-	// reduced, body-only component); the job itself is threaded through the
-	// component prop rather than flattened here.
-	| { kind: "file-job" }
 	// A successful create_artifact/edit_artifact call (Feature 2, the
 	// cross-kind in-chat card): ArtifactCard's own chrome="body" rendering for
 	// every kind but File. `preview` is never computed here — this module is
@@ -245,7 +239,6 @@ export type ToolActivityItem = {
 	summaryCount?: number;
 	/** A deliverable stays visible (with its body open) when the block collapses. */
 	pinned: boolean;
-	/** A file-production row is always open — row + body read as one element. */
 	alwaysOpen: boolean;
 	body: ToolActivityBody | null;
 	/** Full text for the row's native tooltip. */
@@ -2107,70 +2100,6 @@ export function buildToolActivitySummary(
 			label: summaryGroupLabel(group, translate),
 		};
 	});
-}
-
-/**
- * A file-production job as an activity row. This REPLACES the standalone
- * FileProductionCard shell: the row carries the grammar ("Creating …" /
- * "Created …" + size), and the (reduced) FileProductionCard renders only the
- * body.
- *
- * While the job is active the row is `alwaysOpen`, so row and body share one
- * background and read as a single element — the owner's explicit note.
- */
-export function buildFileProductionActivityItem(
-	job: FileProductionJob,
-	translate: Translate,
-): ToolActivityItem {
-	const isActive = job.status === "queued" || job.status === "running";
-	const isError = job.status === "failed" || job.status === "cancelled";
-	// How a job that ended reads comes from its code's kind, like every tool row:
-	// the person's own Cancel and a stop on purpose (a limit, a kind of file it will
-	// not make) are the quiet dash and say nothing broke; a breakage, a code it has
-	// no words for and a failure with no code are the red cross.
-	const endedKind: ReasonKind | null = isError
-		? resolveToolReason(
-				"produce_file",
-				job.status === "cancelled" ? "stopped" : (job.error?.code ?? null),
-			).kind
-		: null;
-	const status: ToolActivityStatus = isActive
-		? "running"
-		: endedKind === "stop"
-			? "skipped"
-			: isError
-				? "failed"
-				: "done";
-	const primaryFile = job.files[0];
-	const object = primaryFile?.filename ?? job.title ?? "";
-	const totalBytes = job.files.reduce(
-		(sum, file) => sum + (file.sizeBytes ?? 0),
-		0,
-	);
-	const createdVerb = verb(translate, "creating", "created", status);
-	return {
-		key: `file-job-${job.id}`,
-		status,
-		iconType: "file-production",
-		verb: createdVerb,
-		object,
-		meta: isError
-			? endedKind === "stop"
-				? ""
-				: translate("toolCalls.failed")
-			: totalBytes > 0
-				? formatByteSize(totalBytes, { trimWholeUnits: true })
-				: "",
-		summaryLabel: `${createdVerb} ${object}`.trim(),
-		// A produced file is a deliverable: it never folds into the summary
-		// strip, it stays a pinned row with its body open.
-		pinned: true,
-		// A deleted file's body (what happened, and Regenerate) is the whole point
-		// of its row: open on its own, never behind a chevron.
-		alwaysOpen: isActive || Boolean(job.filesDeleted),
-		title: object,
-		body: { kind: "file-job" },
-	};
 }
 
 // ---------------------------------------------------------------------------
