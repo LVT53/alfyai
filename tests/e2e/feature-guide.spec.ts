@@ -177,7 +177,7 @@ async function ringsThatHaveEnded(page: Page) {
 }
 
 // ---------------------------------------------------------------------------
-// The eighteen Show me rows: the row, the control it rings, and where that is.
+// Each Show me row, its control, and where the reader finds it.
 //
 // A Show me whose control moves keeps its marker, so it keeps ringing; a Show me
 // added to the guide without a line here fails the first test below.
@@ -234,6 +234,12 @@ const SHOW_ME: readonly ShowMeRow[] = [
 		name: "Atlas research",
 		spotlight: "composer.atlas",
 		control: (page) => page.getByTestId("composer-menu-atlas"),
+	},
+	{
+		entry: "roomUsed",
+		name: "Room used",
+		spotlight: "composer.room",
+		control: (page) => page.getByTestId("context-usage-ring"),
 	},
 	{
 		entry: "memory",
@@ -477,7 +483,7 @@ test.describe("the Feature Guide: the ways in", () => {
 		await expect(
 			page.getByTestId("guide-section").getByRole("heading", { level: 2 }),
 		).toHaveText(SECTION_NAMES);
-		await expect(page.getByTestId("guide-row")).toHaveCount(37);
+		await expect(page.getByTestId("guide-row")).toHaveCount(38);
 	});
 
 	test("the collapsed rail and the phone drawer open it too", async ({
@@ -585,6 +591,14 @@ test.describe("the Feature Guide: every Show me rings its control", () => {
 	for (const row of SHOW_ME) {
 		test(`${row.spotlight}: Show me ${row.name}`, async ({ page }) => {
 			await ensureSidebarExpanded(page);
+			if (row.spotlight === "composer.room") {
+				const response = await page.request.post("/api/conversations", {
+					data: { title: "Room used spotlight" },
+				});
+				expect(response.ok()).toBe(true);
+				const chat = (await response.json()) as { id: string };
+				await createMessage(chat.id, "user", "How much room is in this chat?");
+			}
 			const fake = row.readAloud ? await startFakeSpeechForSpec(page) : null;
 			try {
 				await expectShowMeRings(page, row, { narrow: false, rail: false });
@@ -928,6 +942,20 @@ test.describe("the Feature Guide: keyboard and theme", () => {
 		await expect(lit("thinking").first()).toBeVisible();
 		await expect(lit("model")).toHaveCount(0);
 		await expect(lit("sources")).toHaveCount(0);
+
+		await page.getByRole("button", { name: "Show me: Atlas research" }).focus();
+		await page.keyboard.press("Tab");
+		await expect(
+			page.getByRole("button", { name: "Show me: Room used" }),
+		).toBeFocused();
+		await expect(lit("room")).toBeVisible();
+		await expect(lit("atlas")).toHaveCount(0);
+
+		await page.keyboard.press("Tab");
+		await expect(
+			page.getByRole("button", { name: "Try it: Alfy asks first" }),
+		).toBeFocused();
+		await expect(lit("room")).toHaveCount(0);
 
 		// Focus leaves the section's rows: nothing stays lit.
 		await page.getByRole("link", { name: "Make" }).focus();
