@@ -159,6 +159,13 @@
 	--ramp-6: color-mix(in srgb, var(--text-primary) 36%, var(--surface-page));
 	--ramp-7: color-mix(in srgb, var(--text-primary) 18%, var(--surface-page));
 
+	/* ---- incognito: the grey stage (README 7.5a; the app's .stage--incognito). Only the stage swaps these in, so the
+	   sidebar keeps the warm palette and "this room" and "the rest of the app" stay apart on screen. ---- */
+	--incognito-surface-page: #ebecea;
+	--incognito-surface-elevated: #f3f4f2;
+	--incognito-surface-message-user: #e2e3e0;
+	--incognito-border: #c3c4c1;
+
 	/* ---- layers, lowest to highest ----
 	   Menus, popovers and tooltips sit ABOVE dialogs: a menu opened from inside a dialog
 	   (a select, a "more" menu) must never open under it. The drawer and dialogs stay below menus. */
@@ -182,6 +189,10 @@
 	--shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.2);
 	--shadow-md: 0 2px 8px rgba(0, 0, 0, 0.2);
 	--shadow-lg: 0 4px 16px rgba(0, 0, 0, 0.2);
+	--incognito-surface-page: #111214;
+	--incognito-surface-elevated: #1a1c1f;
+	--incognito-surface-message-user: #24272b;
+	--incognito-border: #3a3d41;
 
 	--surface-page: #1a1a1a;
 	--surface-elevated: #242424;

@@ -1,0 +1,157 @@
+/* =============================================================================
+   The Home page: page-local CSS. The kit is linked as it is and nothing here restyles one of its pieces.
+   This file only places kit pieces (the greeting band, the composer, the week's record, the project cards, the running line,
+   the notice) and styles the few parts that belong to this page, all under the page's own prefix:
+   .hm-*  the board that hangs below the composer, the hand-off moment, the close-up screens of the Cards topic
+   (the block's vertical centring, and its glide when what hangs below it comes and goes, belong to the kit's home-stage)
+   ============================================================================= */
+
+/* ---------- what hangs below the composer: the running line, the project cards, the notice ---------- */
+.hm-board {
+	display: flex;
+	flex-direction: column;
+	gap: 20px;
+}
+.hm-board:has(> .hm-slot:not(:empty)) {
+	margin-top: 20px;
+}
+.hm-slot:empty {
+	display: none;
+}
+/* the running line sits close under the composer, as part of it */
+.hm-slot--running {
+	margin-top: -8px;
+}
+/* the notice band keeps no margin of its own here: the board's gap places it */
+.hm-slot .notice--band {
+	margin: 0;
+}
+.hm-hint {
+	margin: 10px 4px 0;
+	font-size: var(--text-xs);
+	line-height: 1.5;
+	color: var(--text-muted);
+}
+.hm-hint[hidden] {
+	display: none;
+}
+
+/* ---------- the hand-off into a new chat: the greeting steps aside, the message shows with "Starting conversation" ---------- */
+.hm-pending,
+.hm-opening {
+	display: none;
+}
+.hm-stage.is-starting .hm-pending {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	margin: 0 4px 16px;
+}
+.hm-stage.is-starting .hm-opening {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 14px 4px 0;
+	font-size: var(--text-sm);
+	color: var(--text-muted);
+}
+.hm-stage.is-starting .home-band,
+.hm-stage.is-starting .hm-board,
+.hm-stage.is-starting .hm-hint {
+	display: none;
+}
+.hm-pending-label {
+	font-size: var(--text-xs);
+	color: var(--text-muted);
+}
+.hm-pending-body {
+	margin: 0;
+	font-size: var(--text-md);
+	line-height: 1.6;
+	color: var(--text-primary);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+/* ---------- the Cards topic: the row of cards up close, on a screen of its own ---------- */
+.hm-closeup {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 12px;
+}
+.hm-screen {
+	width: 100%;
+	max-width: 780px;
+	padding: 24px 20px;
+	overflow: hidden;
+	border: 1px solid var(--border-default);
+	border-radius: var(--radius-lg);
+	background-color: var(--surface-page);
+}
+[data-device="phone"] .hm-screen {
+	width: var(--hm-w, 390px);
+	max-width: 100%;
+	padding: 16px;
+	border-radius: 28px;
+}
+.hm-caption {
+	margin: 0;
+	font-size: var(--text-xs);
+	color: var(--text-muted);
+	text-align: center;
+}
+
+/* ---------- Where it went: three columns on a desktop, stacked rows on a phone (a word each: removed, kept, changed) ---------- */
+.hm-map {
+	display: flex;
+	flex-direction: column;
+	max-width: 1040px;
+}
+.hm-maphead,
+.hm-maprow {
+	display: grid;
+	grid-template-columns: minmax(0, 5fr) minmax(0, 2fr) minmax(0, 8fr);
+	gap: 4px 20px;
+	align-items: start;
+	padding: 14px 4px;
+	border-bottom: 1px solid var(--border-subtle);
+}
+.hm-maphead {
+	padding: 6px 4px;
+	font-size: var(--text-xs);
+	color: var(--text-muted);
+}
+.hm-mappiece {
+	font-size: var(--text-sm);
+	font-weight: 700;
+	line-height: 1.45;
+	overflow-wrap: anywhere;
+}
+.hm-maprow > .pill {
+	justify-self: start;
+}
+.hm-mapwhere {
+	margin: 0;
+	font-size: var(--text-sm);
+	line-height: 1.5;
+	color: var(--text-secondary);
+}
+[data-device="phone"] .hm-maphead {
+	display: none;
+}
+[data-device="phone"] .hm-maprow {
+	grid-template-columns: minmax(0, 1fr) auto;
+	grid-template-areas: "piece fate" "where where";
+	gap: 6px 12px;
+}
+[data-device="phone"] .hm-mappiece {
+	grid-area: piece;
+}
+[data-device="phone"] .hm-maprow > .pill {
+	grid-area: fate;
+	justify-self: end;
+}
+[data-device="phone"] .hm-mapwhere {
+	grid-area: where;
+}

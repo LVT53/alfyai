@@ -24,6 +24,7 @@ Open a page in Chrome straight from the checkout, for example `mockups/prefs/ind
 | `activity/` | Your activity and Admin › Analytics |
 | `slides/` | Welcome and release slides, the picture lightbox |
 | `notices/` | The updating screen, in-app notices, feature notes, and the maintenance page (`notices/maintenance/`) |
+| `home/` | Home, the landing page (SPEC 2.15): the greeting band with the week's bars, the composer with the Incognito chip, the project cards, what is running |
 | `board/` | The board's notes and review (SPEC 2.12): asking Alfy about blocks through the composer, a change landing with Undo and no Keep, note pins, History |
 | `public/` | Sign in, errors, About and Privacy (SPEC 2.13), one family with the updating page; the static error fallback is `public/fallback/error.html` |
 | `document/` | The Document editor (SPEC 2.11): asking Alfy through the composer, how a change lands (direction A, picked on 2026-12-02; B and C stay as the record of the choice), Notes, History, and where each of today's pieces went |
@@ -37,7 +38,7 @@ The kit's README has two sections every slice uses: 6.11 "Edge cases" (live on `
 The kit also holds the Document editor's pieces (`tools/src/css/91-document.css`, README 6.13; the app ports direction A's only, as 6.13 lists them), the board's (`92-board.css`, README 6.14) and the public frame (`94-public.css`, README 7.8). The D, B and P slices of PLAN.md port them.
 
 ## The kit's rule, as a tool
-`mockups/kit/tools/check-pages.mjs` fails when a mockup page restyles a kit class, including its `transition` or `animation`: the mockups' version of rule 1 in SPEC.md ("one kit, one source"). The idea carries over to the app (PLAN.md's last slice). The kit's tools load Playwright and the CSS tools from the repository's `node_modules` (run `npm ci` first in a fresh worktree); `node mockups/kit/tools/verify.mjs` is the kit's own check (687 checks, all passing, on 2026-12-02). The mockup pages' own test scripts stayed behind: they tested the mockups, not the app.
+`mockups/kit/tools/check-pages.mjs` fails when a mockup page restyles a kit class, including its `transition` or `animation`: the mockups' version of rule 1 in SPEC.md ("one kit, one source"). The idea carries over to the app (PLAN.md's last slice). The kit's tools load Playwright and the CSS tools from the repository's `node_modules` (run `npm ci` first in a fresh worktree); `node mockups/kit/tools/verify.mjs` is the kit's own check (703 checks, all passing, on 2026-12-02). The mockup pages' own test scripts stayed behind: they tested the mockups, not the app.
 
 **The composer is direction C everywhere.** Only `composer/` draws it. The composer inside the other pages' frames (Sidebar, Search, Chat, Files, Slides, Notices) is the kit's older stand-in partial, kept so those pages could be reviewed for their own topic: build SPEC 2.4's composer in every place it appears. That covers the model trigger too: it is the model chip in the chip row under the field, on desktop and on a phone, and it opens the model guide directly. The chat page draws an older trigger beside Send, reaching the guide on a phone only through +: follow `composer/` and SPEC 2.3 and 2.4, not that drawing.
 

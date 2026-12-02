@@ -10,6 +10,7 @@
  *           kitChipsFade(root)  (the edge fades of every .chips--fade row; runs at load and on scroll)
  *           kitGrow(root)  (sizes every .input--grow text control and marks it .is-capped at its line cap; runs at load and on input)
  *           kitEnter(el, rise) / kitLeave(el, done)  (a row or a line a page adds fades in; one it removes fades out first)
+ *           kitHomeStage(root)  (a .home-stage's .home-column glides to its new centre when what it holds changes height; runs at load and for a stage added later)
  *           kitCount(n)  ("999+" above 999)  kitCounts(root)  (fills every [data-kit-count] element; runs at load)
  *           kit  { state, set(key, value), log, toast, open, close, setState, lang, frames(), grow, count, counts }
  * Events (on window): kit:ready, kit:state {device, theme, lang, motion, view}
@@ -1443,6 +1444,57 @@
 		return last;
 	}
 
+	/* ---------------------------------------------------------------- Home's block glides to its new centre */
+	// .home-stage centres its .home-column vertically (CSS: auto margins, README 7.5). When what the column holds changes height
+	// (a line, the cards or a notice arrives or leaves; the composer field grows) its centre moves. The move is measured here,
+	// after layout and before paint, and the column glides from where it was shown to where it now is: --home-dy is the distance
+	// and .is-gliding runs the animation (--duration-emphasis, --ease-out; reduced motion collapses the token). A glide still
+	// running is continued from where the block is seen. A change of the stage's own height (a resized window, another
+	// topic) is not a move of the block, so it is not eased.
+	function kitHomeStage(scope) {
+		if (typeof global.ResizeObserver !== "function") return;
+		$$(".home-stage", scope || doc).forEach(function (stage) {
+			var col = $(":scope > .home-column", stage);
+			if (!col || stage.__homeCol === col) return; // none yet, or the one already watched
+			if (stage.__homeObs) stage.__homeObs.disconnect(); // a page drew a new column in the same stage
+			stage.__homeCol = col;
+			var last = null;
+			var lastH = 0;
+			// the translateY of a glide in progress, in the column's own pixels
+			function shown() {
+				var t = global.getComputedStyle(col).transform;
+				return t && t !== "none" ? new global.DOMMatrixReadOnly(t).m42 || 0 : 0;
+			}
+			// where the column's top is in the stage's scrolled content, in layout pixels (a frame is scaled to fit), without a glide in progress
+			function place(ty) {
+				var sr = stage.getBoundingClientRect();
+				var scale = stage.offsetHeight ? sr.height / stage.offsetHeight : 1;
+				return (col.getBoundingClientRect().top - sr.top) / scale + stage.scrollTop - ty;
+			}
+			stage.__homeObs = new global.ResizeObserver(function () {
+				if (!stage.offsetHeight || !col.offsetHeight) {
+					last = null; // hidden (another topic, another device): measure again when it is shown
+					return;
+				}
+				var ty = shown();
+				var now = place(ty);
+				var h = stage.offsetHeight;
+				if (last !== null && h === lastH && Math.abs(last - now) >= 1) {
+					col.classList.remove("is-gliding");
+					col.style.setProperty("--home-dy", last - now + ty + "px");
+					void col.offsetWidth; // restart the animation
+					col.classList.add("is-gliding");
+				}
+				last = now;
+				lastH = h;
+			});
+			stage.__homeObs.observe(col);
+			col.addEventListener("animationend", function (e) {
+				if (e.target === col) col.classList.remove("is-gliding");
+			});
+		});
+	}
+
 	/* ---------------------------------------------------------------- the soft fill moves */
 	// A segmented control, a tab row and a section index draw their chosen fill once, on the track, and ease it to the
 	// next option (README "Motion"). It follows the chosen option whenever one changes, a track resizes or one appears.
@@ -1495,6 +1547,7 @@
 				}
 			});
 		});
+		kitHomeStage(doc); // a page that draws a Home stage after load gets its glide too (the document observer below sees it arrive)
 	}
 	function queuePills() {
 		if (pillQueued) return;
@@ -1582,6 +1635,7 @@
 		kitChipsFade(doc);
 		kitGrow(doc);
 		kitCounts(doc);
+		kitHomeStage(doc);
 		wire();
 		initPills();
 		if (doc.fonts && doc.fonts.ready) {
@@ -1604,6 +1658,7 @@
 	global.kitGrow = kitGrow;
 	global.kitEnter = kitEnter;
 	global.kitLeave = kitLeave;
+	global.kitHomeStage = kitHomeStage;
 	global.kitCount = formatCount;
 	global.kitCounts = kitCounts;
 	global.kit = {
@@ -1627,6 +1682,7 @@
 		growField: growField,
 		enter: kitEnter,
 		leave: kitLeave,
+		homeStage: kitHomeStage,
 		count: formatCount,
 		counts: kitCounts,
 	};

@@ -1087,7 +1087,6 @@
 	display: flex;
 	flex: 1 1 auto;
 	flex-direction: column;
-	justify-content: center;
 	min-height: 0;
 	padding: var(--space-lg);
 	overflow-y: auto;
@@ -1095,6 +1094,26 @@
 /* a phone's stage pads 12px a side, as its composer dock does (the composer's pills need the room to stay on one row) */
 [data-device="phone"] .home-stage {
 	padding-inline: 12px;
+}
+/* The block (the greeting band, the composer and whatever hangs below it) is centred vertically in the stage: auto margins take
+   the free space above and below it equally. When the block is taller than the stage there is no free space, so it starts at the
+   top and the stage scrolls (justify-content: center would push the overflow above the top, out of reach). */
+.home-stage > .home-column {
+	margin-block: auto;
+}
+/* When what the block holds changes height (a line, the cards or a notice arrives or leaves; the composer field grows) its centre
+   moves. kit.js measures the move and sets --home-dy (how far the block was from where it now is); the block glides from there
+   to its new place. The duration is a token, so reduced motion collapses it. */
+.home-column.is-gliding {
+	animation: kit-home-glide var(--duration-emphasis) var(--ease-out);
+}
+@keyframes kit-home-glide {
+	from {
+		transform: translateY(var(--home-dy, 0px));
+	}
+	to {
+		transform: none;
+	}
 }
 
 /* ---- a page inside the main column (Settings, Knowledge Base): the serif title, then the content ---- */
@@ -1435,4 +1454,246 @@
 }
 .model-row-facts svg {
 	flex: none;
+}
+
+/* ==========================================================================
+   Home's parts (README 7.5a): the incognito stage, the week's record, the project card, the running line.
+   (the serif greeting, .home-band and .home-stage are above)
+   ========================================================================== */
+
+/* ---- the incognito stage: the grey room, the italic greeting, the dashed field ----
+   Put .stage--incognito on the stage (Home's .home-stage, or the chat's main column), never on the page or the sidebar:
+   it swaps four surface tokens for its subtree only, so everything inside already reads them. */
+.stage--incognito {
+	--surface-page: var(--incognito-surface-page);
+	--surface-elevated: var(--incognito-surface-elevated);
+	--surface-message-user: var(--incognito-surface-message-user);
+	--border-default: var(--incognito-border);
+	background-color: var(--surface-page);
+	transition: background-color var(--duration-standard) var(--ease-out);
+}
+.stage--incognito .field-surface {
+	border-style: dashed;
+	border-color: var(--border-default);
+}
+.greeting--incognito {
+	font-style: italic;
+	color: color-mix(in srgb, var(--text-primary) 88%, transparent 12%);
+}
+/* a phone: the greeting takes its line and the week's record drops under it (side by side they push the greeting to three lines) */
+[data-device="phone"] .home-band {
+	flex-wrap: wrap;
+	row-gap: 8px;
+}
+
+/* ---- the week's record: twelve 2px bars on a 3px gap, at most 14px tall, and the count ----
+   <span class="week"><span class="week-bars" role="img" aria-label="..."><i class="week-bar" style="--h: 9px" title="Week 49: 6"></i> ...</span><span class="week-count">11 messages this week</span></span>
+   A week with no messages is a 1px tick at 34% (class is-zero), never a gap: a gap would read as a missing week. */
+.week {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	gap: 8px;
+	padding-bottom: 6px;
+}
+[data-device="phone"] .week {
+	padding-bottom: 0;
+}
+.week-bars {
+	display: inline-flex;
+	align-items: flex-end;
+	gap: 3px;
+	height: 14px;
+}
+.week-bar {
+	position: relative;
+	display: block;
+	width: 2px;
+	height: var(--h, 1px);
+	border-radius: 1px;
+	background-color: var(--accent);
+	transition: height var(--duration-emphasis) var(--ease-emphasis);
+}
+.week-bar.is-zero {
+	opacity: 0.34;
+}
+/* the bar's hover title needs more than 2px to aim at: its whole 14px column is the target */
+.week-bar::after {
+	content: "";
+	position: absolute;
+	bottom: 0;
+	left: -0.5px;
+	right: -0.5px;
+	height: 14px;
+}
+.week-count {
+	font-size: var(--text-xs);
+	color: var(--text-muted);
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+
+/* ---- a card that is a link, and the project card ----
+   <a class="card card--link project-card" href="/projects/1" aria-label="Open Q3 Revenue Program">
+     <span class="project-card-name"><i class="icon--accent" data-icon="folder" ...></i><span class="project-card-title">Q3 Revenue Program</span></span>
+     <span class="project-card-line">1 chat · active 1 hour ago</span>
+     <span class="project-card-line"><i data-icon="pencil" ...></i><span>Instructions</span><span class="project-card-sep" aria-hidden="true">·</span><i data-icon="paperclip" ...></i><span>2 files</span></span>
+   </a>
+   Every text part is one line that ends in an ellipsis, never wider than the card (at 320px, in Hungarian too). */
+.card--link {
+	color: inherit;
+	text-decoration: none;
+	cursor: pointer;
+	transition:
+		background-color var(--duration-micro) var(--ease-out),
+		border-color var(--duration-micro) var(--ease-out),
+		transform var(--duration-micro) var(--ease-out);
+}
+.card--link:is(:hover, .is-hover) {
+	border-color: color-mix(in srgb, var(--text-primary) 18%, var(--border-default));
+	background-color: color-mix(in srgb, var(--text-primary) 3%, var(--surface-overlay));
+}
+.card--link:active {
+	transform: scale(0.985);
+}
+.card--link:focus-visible {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: 2px;
+}
+.card.project-card,
+[data-device="phone"] .card.project-card {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	justify-content: flex-start;
+	padding: 12px 14px;
+}
+.project-card-name {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+	margin-bottom: 2px;
+}
+.project-card-name > i,
+.project-card-name > svg {
+	flex: none;
+}
+.project-card-title {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: var(--text-md);
+	font-weight: 700;
+	line-height: 1.35;
+	color: var(--text-primary);
+}
+.project-card-line {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	min-width: 0;
+	overflow: hidden;
+	font-size: var(--text-xs);
+	line-height: 1.45;
+	white-space: nowrap;
+	color: var(--text-muted);
+}
+.project-card-line > i,
+.project-card-line > svg,
+.project-card-sep {
+	flex: none;
+}
+.project-card-line > span:not(.project-card-sep) {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.project-card-sep {
+	padding: 0 2px;
+}
+/* the row of cards: three columns on a desktop; a phone scrolls it sideways, a card 78% of the screen wide so the next one shows */
+.project-cards {
+	display: grid;
+	grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr));
+	gap: 12px;
+}
+[data-device="phone"] .project-cards {
+	display: flex;
+	margin-inline: -16px;
+	padding: 2px 16px;
+	overflow-x: auto;
+	overscroll-behavior-x: contain;
+	scroll-padding-inline: 16px;
+	scroll-snap-type: x proximity;
+	scrollbar-width: none;
+}
+[data-device="phone"] .project-cards::-webkit-scrollbar {
+	display: none;
+}
+[data-device="phone"] .project-cards > .project-card {
+	flex: none;
+	width: min(16.5rem, 78%);
+	scroll-snap-align: start;
+}
+
+/* ---- the running line: what is in flight, one line ----
+   <a class="running-line" href="/chat/..."><i class="spinner" data-icon="loader" ...></i><span class="running-title">Heat pump comparison</span>
+   <span class="running-phase">· Reading sources</span><div class="progress progress--sm" role="progressbar" ...></div><span class="running-time">4 min</span></a>
+   The title keeps its words and the phase is cut first; a phone packs it tighter (its progress track is 32px). */
+.running-line {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-width: 0;
+	min-height: 40px;
+	padding: 0 12px;
+	border-radius: var(--radius-control);
+	font-size: var(--text-sm);
+	text-decoration: none;
+	color: var(--text-muted);
+	transition: background-color var(--duration-micro) var(--ease-out);
+}
+a.running-line:is(:hover, .is-hover) {
+	background-color: var(--surface-hover);
+}
+a.running-line:focus-visible {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: 1px;
+}
+.running-line > .spinner {
+	color: var(--accent);
+}
+.running-title {
+	flex: 0 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-weight: 700;
+	color: var(--text-primary);
+}
+.running-phase {
+	flex: 1 1 0;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.running-line > .progress {
+	flex: none;
+	width: 84px;
+}
+.running-time {
+	flex: none;
+	font-variant-numeric: tabular-nums;
+}
+[data-device="phone"] .running-line {
+	gap: 8px;
+	min-height: 44px;
+	padding: 0 4px;
+}
+[data-device="phone"] .running-line > .progress {
+	width: 32px;
 }
