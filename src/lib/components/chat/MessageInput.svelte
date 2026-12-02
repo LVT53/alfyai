@@ -30,6 +30,7 @@ import {
 	RotateCw,
 	Send,
 	Square,
+	Upload,
 	X,
 } from "@lucide/svelte";
 import { goto } from "$app/navigation";
@@ -313,6 +314,7 @@ let {
 	focusRequest = 0,
 	typingRequest = 0,
 	onOpenAttachment = undefined,
+	dropState,
 	onSend = undefined,
 	onQueue = undefined,
 	onStop = undefined,
@@ -460,6 +462,7 @@ let {
 				mimeType?: string | null;
 		  }) => void)
 		| undefined;
+	dropState?: "ready" | "blocked";
 	onSend?: ((payload: SendPayload) => void) | undefined;
 	onQueue?: ((payload: SendPayload) => void) | undefined;
 	onStop?: StopHostCallback | undefined;
@@ -4789,7 +4792,16 @@ async function emitDraftChange(
 			{pasteAnnouncement}
 		</div>
 
-		<div class="field-surface composer-input-surface" class:pointer-focus={fieldPointerFocus}>
+		<div class="field-surface composer-input-surface" class:is-drop={dropState === "ready"} class:pointer-focus={fieldPointerFocus}>
+			{#if dropState}
+				<div class="composer-drop" role="status" data-testid="drop-zone-overlay">
+					<Upload size={24} strokeWidth={1.75} aria-hidden="true" />
+					<p class="composer-drop-title">{$t(dropState === "blocked" ? "chat.dropZone.blocked" : "chat.dropToAttach")}</p>
+					{#if dropState === "ready"}
+						<p class="composer-drop-note">{$t("chat.dropTypes", { max: $maxFileUploadSizeMb })}</p>
+					{/if}
+				</div>
+			{/if}
 			{#if editing}
 				<!-- Editing a sent message: one quiet line at the top of the box. With
 				     later replies the label becomes the one thing worth reading. -->

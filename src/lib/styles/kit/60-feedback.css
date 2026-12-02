@@ -443,3 +443,50 @@ button.chip {
 		margin: -4px -6px 0 0;
 	}
 }
+
+/* An in-flow notice fits beside the message text at every width. */
+.notice--inline {
+	grid-template-columns: 16px minmax(0, 1fr) auto;
+	grid-template-areas:
+		"icon title close"
+		"icon text close"
+		"icon action close";
+	gap: 0 var(--space-sm);
+	width: 100%;
+	padding: var(--space-sm) var(--space-md);
+	box-shadow: none;
+}
+
+.notice--inline.notice--error {
+	background: var(--danger-tint);
+}
+
+.notice--inline.notice--warning {
+	background: var(--warning-tint);
+}
+
+.notice--inline > .notice-icon {
+	width: 16px;
+	height: 16px;
+	margin-top: var(--space-xs);
+	background: none;
+}
+
+.notice--inline .notice-text {
+	margin-top: var(--space-xs);
+}
+
+.notice--inline .notice-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-xs);
+	margin-top: var(--space-sm);
+}
+
+.notice--inline .notice-actions:empty {
+	display: none;
+}
+
+.notice--inline > .notice-close {
+	margin: 0;
+}

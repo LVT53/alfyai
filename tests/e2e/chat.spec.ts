@@ -244,7 +244,7 @@ test.describe("Chat send/receive messages", () => {
 		await page.getByTestId("message-input").fill("Trigger error");
 		await page.getByTestId("send-button").click();
 
-		await expect(page.getByRole("button", { name: /retry/i })).toBeVisible({
+		await expect(page.getByRole("button", { name: "Try again" })).toBeVisible({
 			timeout: 15000,
 		});
 	});

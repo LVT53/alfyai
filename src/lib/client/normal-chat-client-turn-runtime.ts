@@ -149,6 +149,9 @@ export type NormalChatRuntimeSnapshot = {
 	streamInterruptedByBackground: boolean;
 	canRetry: boolean;
 	queuedTurn: NormalChatSendPayload | null;
+	offlineMessage: string | null;
+	canKeepPartialReply: boolean;
+	canEditFailedMessage: boolean;
 	queuedContextCompression: boolean;
 	lastUserMessage: string;
 	lastAssistantResponse: string;
@@ -268,6 +271,8 @@ export type NormalChatClientTurnRuntimeAdapters = {
 	 */
 	isEditOpen: () => boolean;
 	isBrowserHidden: () => boolean;
+	isOffline?: () => boolean;
+	hasDraft?: () => boolean;
 	randomId: () => string;
 	schedule: (
 		callback: () => void,
@@ -411,7 +416,7 @@ export type NormalChatClientTurnRuntimeAdapters = {
 	) => NormalChatSendPayload;
 	isPendingSkillUnavailableError: (error: unknown) => boolean;
 	isForkedSourceHistoryConfirmationRequired: (error: unknown) => boolean;
-	toFriendlySendError: (error: Error) => string;
+	toFriendlySendError: (error: Error, hasPartial?: boolean) => string;
 	setSendError: (message: string | null) => void;
 	onBackgroundInterrupted: () => void;
 	onBackgroundVisibilityRestore?: () => void;
@@ -734,6 +739,9 @@ export function createNormalChatClientTurnRuntime(
 	// What Retry sends again when the list ends in the message that failed. It goes
 	// with the chat (`reset`), and a turn that was not a send of this page holds none.
 	let lastSend: RememberedSend | null = null;
+	let offlineSend: RememberedSend | null = null;
+	let failedSend: { userMessageId: string; partialMessageId?: string } | null =
+		null;
 	// True while Retry reads the chat from the server: a second press is the same press.
 	let retryReading = false;
 	// The turn that waits for the server to come back from an update, if any.
@@ -793,6 +801,7 @@ export function createNormalChatClientTurnRuntime(
 				!detached &&
 				(canStopActiveStream() ||
 					Boolean(pendingObservation && activeStream) ||
+					Boolean(offlineSend) ||
 					Boolean(updateWait && !updateWait.detached) ||
 					cutReplyQuestion !== null),
 			isSending,
@@ -800,6 +809,9 @@ export function createNormalChatClientTurnRuntime(
 			streamInterruptedByBackground,
 			canRetry,
 			queuedTurn: queuedTurn ? cloneSendPayload(queuedTurn) : null,
+			offlineMessage: offlineSend?.payload.message ?? null,
+			canKeepPartialReply: Boolean(failedSend?.partialMessageId),
+			canEditFailedMessage: failedSend !== null,
 			queuedContextCompression,
 			lastUserMessage,
 			lastAssistantResponse,
@@ -838,6 +850,7 @@ export function createNormalChatClientTurnRuntime(
 
 	function beginTurn() {
 		cancelStopHandoff();
+		failedSend = null;
 		turnEpoch++;
 		isSending = true;
 		phase = "preparing";
@@ -1100,6 +1113,7 @@ export function createNormalChatClientTurnRuntime(
 			}
 			restoreQueuedTurnToDraft();
 		}
+		rememberFailedSend(params);
 		adapters.setSendError(message);
 		canRetry = true;
 		emitState();
@@ -1484,10 +1498,14 @@ export function createNormalChatClientTurnRuntime(
 			}
 			restoreQueuedTurnToDraft();
 		}
+		rememberFailedSend(params, Boolean(partial?.content));
 		adapters.setSendError(
 			options.cutByUpdate
 				? "chat.updateCutReply"
-				: adapters.toFriendlySendError(originalError),
+				: adapters.toFriendlySendError(
+						originalError,
+						Boolean(partial?.content),
+					),
 		);
 		canRetry = true;
 		emitState();
@@ -3010,7 +3028,10 @@ export function createNormalChatClientTurnRuntime(
 					return;
 				}
 
-				adapters.setSendError(adapters.toFriendlySendError(err));
+				rememberFailedSend(params, Boolean(partial?.content));
+				adapters.setSendError(
+					adapters.toFriendlySendError(err, Boolean(partial?.content)),
+				);
 				canRetry = true;
 				emitState();
 			},
@@ -3329,6 +3350,25 @@ export function createNormalChatClientTurnRuntime(
 		// captured once, up front. See `StartStreamParams.turnConversationId`.
 		const turnConversationId = adapters.getConversationId();
 
+		if (
+			adapters.isOffline?.() &&
+			!options.skipUserMessage &&
+			!options.retryAssistantMessageId &&
+			!options.retryUserMessageId &&
+			!payload.isEditResend
+		) {
+			offlineSend = {
+				conversationId: turnConversationId,
+				payload: copySendPayload(payload),
+				options: { ...options },
+			};
+			adapters.setSendError(null);
+			adapters.setInitialStreamPending?.(false);
+			beginTurn();
+			// The draft remains on disk while nothing has reached the server.
+			return;
+		}
+
 		const choices = turnChoicesFor(payload);
 		const reasoningDepthForTurn = choices.reasoningDepth;
 		adapters.setConversationModelSelection(choices.modelId);
@@ -3482,6 +3522,112 @@ export function createNormalChatClientTurnRuntime(
 				retryOrigin: "error_retry",
 			},
 		});
+	}
+
+	function rememberFailedSend(params: StartStreamParams, hasPartial = false) {
+		const tail = adapters.getMessages().at(-1);
+		failedSend = params.clientUserMessageId
+			? {
+					userMessageId: params.clientUserMessageId,
+					partialMessageId:
+						hasPartial && tail?.id === params.placeholderId
+							? tail.id
+							: undefined,
+				}
+			: null;
+	}
+
+	function keepPartialReply() {
+		if (
+			!failedSend?.partialMessageId ||
+			failedSend.partialMessageId !== adapters.getMessages().at(-1)?.id
+		)
+			return;
+		failedSend = null;
+		canRetry = false;
+		adapters.setSendError(null);
+		emitState();
+	}
+
+	async function failedMessageForEditing(): Promise<string | null> {
+		if (
+			!failedSend ||
+			!canRetry ||
+			isSending ||
+			adapters.isReadOnly() ||
+			retryReading
+		)
+			return null;
+		const failed = failedSend;
+		const remembered = lastSend;
+		const conversationId = adapters.getConversationId();
+		const epoch = turnEpoch;
+		const user = adapters
+			.getMessages()
+			.find(({ id }) => id === failed.userMessageId);
+		if (!user) return null;
+		retryReading = true;
+		try {
+			const stream = await findRunningStream(
+				conversationId,
+				STREAM_QUESTION_MAX_MS,
+			);
+			if (stream) return null;
+			const serverMessages = await adapters.readChatMessages?.();
+			if (
+				!serverMessages ||
+				detached ||
+				epoch !== turnEpoch ||
+				failedSend !== failed ||
+				!isTurnConversationActive(conversationId) ||
+				adapters.isEditOpen()
+			)
+				return null;
+
+			const saved = serverMessages.find(({ id }) => id === user.id);
+			const outcome = judgeServerMessages(
+				serverMessages,
+				user.content,
+				new Set(adapters.getMessages().map(({ id }) => id)),
+			);
+			if (saved || outcome.kind !== "unknown") {
+				await loadChatHoldingTheTurn();
+				if (detached || !isTurnConversationActive(conversationId)) return null;
+				adapters.setSendError(null);
+				return (
+					saved?.id ??
+					(outcome.kind === "unanswered" ? outcome.userMessageId : null)
+				);
+			}
+
+			// The request has no running stream or saved message. Its words and
+			// attachments return through the ordinary draft-restore path for editing.
+			if (failed.partialMessageId) {
+				adapters.applyMessageListEvent({
+					type: "remove",
+					messageId: failed.partialMessageId,
+				});
+			}
+			adapters.applyMessageListEvent({ type: "remove", messageId: user.id });
+			adapters.restorePayloadToDraft(
+				remembered?.payload ?? {
+					message: user.content,
+					attachmentIds: [],
+					attachments: [],
+					pendingAttachments: [],
+				},
+			);
+			failedSend = null;
+			lastSend = null;
+			canRetry = false;
+			adapters.setSendError(null);
+			emitState();
+			return null;
+		} catch {
+			return null;
+		} finally {
+			retryReading = false;
+		}
 	}
 
 	async function retry() {
@@ -4178,9 +4324,38 @@ export function createNormalChatClientTurnRuntime(
 		later(() => read(1), 0);
 	}
 
+	function sendWhenOnline() {
+		const pending = offlineSend;
+		if (!pending || detached || adapters.isOffline?.()) return;
+		offlineSend = null;
+		completeTurn();
+		if (!isTurnConversationActive(pending.conversationId)) return;
+		if (
+			adapters.isReadOnly() ||
+			adapters.isEditOpen() ||
+			adapters.isEditResendPending()
+		) {
+			adapters.restorePayloadToDraft(pending.payload);
+			restoreQueuedTurnToDraft();
+			return;
+		}
+		void send(pending.payload, {
+			...pending.options,
+			clearDraft: pending.options.clearDraft && !adapters.hasDraft?.(),
+		});
+	}
+
 	function stop() {
 		// No-op presses cannot invalidate a read already reconciling a prior Stop.
 		if (detached) return false;
+		if (offlineSend) {
+			const pending = offlineSend;
+			offlineSend = null;
+			completeTurn();
+			adapters.restorePayloadToDraft(pending.payload);
+			restoreQueuedTurnToDraft();
+			return true;
+		}
 		if (updateWait && !updateWait.detached) {
 			turnEpoch++;
 			endUpdateWait(updateWait, "stopped");
@@ -4285,6 +4460,12 @@ export function createNormalChatClientTurnRuntime(
 	 * update cut: there are no words to keep.
 	 */
 	function takeWaitingRequest(): NormalChatSendPayload | null {
+		if (offlineSend) {
+			const { payload } = offlineSend;
+			offlineSend = null;
+			emitState();
+			return cloneSendPayload(payload);
+		}
 		const wait = updateWait;
 		if (!wait) return null;
 		dropUpdateWait();
@@ -4292,6 +4473,8 @@ export function createNormalChatClientTurnRuntime(
 	}
 
 	function reset() {
+		offlineSend = null;
+		failedSend = null;
 		dropUpdateWait();
 		detach();
 		detached = "reset";
@@ -4537,6 +4720,9 @@ export function createNormalChatClientTurnRuntime(
 	return {
 		snapshot,
 		send,
+		sendWhenOnline,
+		failedMessageForEditing,
+		keepPartialReply,
 		retry,
 		answerQuestion,
 		queue,

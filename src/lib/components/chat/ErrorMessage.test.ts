@@ -4,6 +4,22 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import ErrorMessage from "./ErrorMessage.svelte";
 
 describe("ErrorMessage", () => {
+	it("offers the action appropriate to the failed reply", async () => {
+		const onEdit = vi.fn();
+		const onKeep = vi.fn();
+		const { getByRole } = render(ErrorMessage, {
+			error: "The reply stopped partway.",
+			canRetry: true,
+			onRetry: vi.fn(),
+			onEdit,
+			onKeep,
+		});
+		await fireEvent.click(getByRole("button", { name: "Edit message" }));
+		await fireEvent.click(getByRole("button", { name: "Keep what's there" }));
+		expect(onEdit).toHaveBeenCalledOnce();
+		expect(onKeep).toHaveBeenCalledOnce();
+	});
+
 	beforeEach(() => {
 		vi.clearAllMocks();
 	});
@@ -33,7 +49,7 @@ describe("ErrorMessage", () => {
 			},
 		});
 
-		const button = getByRole("button", { name: /retry/i });
+		const button = getByRole("button", { name: /try again/i });
 		expect(button).toBeInTheDocument();
 	});
 
@@ -48,7 +64,7 @@ describe("ErrorMessage", () => {
 			},
 		});
 
-		const button = getByRole("button", { name: /retry/i });
+		const button = getByRole("button", { name: /try again/i });
 		await fireEvent.click(button);
 
 		expect(onRetry).toHaveBeenCalledTimes(1);
@@ -64,7 +80,7 @@ describe("ErrorMessage", () => {
 			},
 		});
 
-		expect(container.querySelector(".error-icon svg")).toBeTruthy();
+		expect(container.querySelector(".notice-icon svg")).toBeTruthy();
 	});
 
 	it("renders the expected alert shell classes", () => {
@@ -77,8 +93,8 @@ describe("ErrorMessage", () => {
 			},
 		});
 
-		expect(getByRole("alert")).toHaveClass("error-toast");
-		expect(container.querySelector(".error-actions")).toBeTruthy();
+		expect(getByRole("alert")).toHaveClass("notice--inline");
+		expect(container.querySelector(".notice-actions")).toBeTruthy();
 	});
 
 	it("calls onClose when the dismiss button is clicked", async () => {
@@ -112,7 +128,7 @@ describe("ErrorMessage", () => {
 			},
 		});
 
-		expect(queryByRole("button", { name: /retry/i })).toBeNull();
+		expect(queryByRole("button", { name: /try again/i })).toBeNull();
 		// The dismiss control must still be offered — only retry is gated.
 		expect(getByRole("button", { name: /close/i })).toBeInTheDocument();
 	});

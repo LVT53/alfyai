@@ -1,5 +1,5 @@
 <script lang="ts">
-import { tick, untrack } from "svelte";
+import { type Snippet, tick, untrack } from "svelte";
 import { fade, fly } from "svelte/transition";
 import {
 	MOTION_DURATION,
@@ -58,6 +58,7 @@ import { MESSAGE_JUMP_GAP_PX, jumpOffset } from "./message-jump-offset";
 import { threadEndScrollTop, transformShiftYPx } from "./thread-end-target";
 
 let {
+	threadTail,
 	messages = [],
 	conversationId = null,
 	composerHeight = 0,
@@ -112,6 +113,7 @@ let {
 	askActionState = {},
 	onAnswerQuestion = undefined,
 }: {
+	threadTail?: Snippet;
 	messages?: ChatMessage[];
 	conversationId?: string | null;
 	/** Measured composer-layer height; the jump-to-latest button sits above it. */
@@ -1548,7 +1550,7 @@ async function scrollToMessage(messageId: string) {
 				<span class="incognito-opening__rule" aria-hidden="true"></span>
 			</div>
 		{/if}
-		{#if messages.length === 0}
+		{#if messages.length === 0 && !threadTail}
 			<div class="conversation-empty-state">
 				<span data-testid="empty-state-logo" class="conversation-empty-logo">
 					<LogoMark animated={false} size={64} />
@@ -1746,6 +1748,7 @@ async function scrollToMessage(messageId: string) {
 					</div>
 				{/each}
 			{/each}
+			{@render threadTail?.()}
 			<div class="scroll-clearance" style:min-height={composerHeight > 0 ? `${composerHeight}px` : undefined} aria-hidden="true"></div>
 			{/if}
 		</div>

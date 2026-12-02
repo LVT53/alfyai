@@ -63,7 +63,7 @@ const guideDict = {
 			"How can I tell a USB-C plug from a Micro-USB plug at a glance?",
 		"guide.entry.pictureOrFile.name": "Show it a picture or a file",
 		"guide.entry.pictureOrFile.line":
-			"Use Attach to add a photo, PDF or screenshot and ask about it.",
+			"Use Attach or drag a file onto the chat to add it, then ask Alfy about it.",
 		"guide.entry.mapsAndTravel.name": "Maps and travel",
 		"guide.entry.mapsAndTravel.line":
 			"Routes, travel times and public transport, on a map.",
@@ -250,7 +250,7 @@ const guideDict = {
 			"Honnan ismerem fel ránézésre, hogy egy csatlakozó USB-C vagy Micro-USB?",
 		"guide.entry.pictureOrFile.name": "Mutass képet vagy fájlt",
 		"guide.entry.pictureOrFile.line":
-			"A Csatolás gombbal adj hozzá egy fotót, PDF-et vagy képernyőképet, és kérdezz róla.",
+			"Csatolj egy fájlt a Csatolás gombbal, vagy húzd a beszélgetésre, majd kérdezz róla.",
 		"guide.entry.mapsAndTravel.name": "Térkép és utazás",
 		"guide.entry.mapsAndTravel.line":
 			"Útvonalak, utazási idők és tömegközlekedés, térképen.",

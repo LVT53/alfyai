@@ -58,7 +58,7 @@ test.describe("Big Patch integration — cross-feature workflow", () => {
 		await openConversationComposer(page);
 		await sendMessage(page, "This will fail");
 
-		const retryBtn = page.getByRole("button", { name: /retry/i });
+		const retryBtn = page.getByRole("button", { name: "Try again" });
 		await expect(retryBtn).toBeVisible({ timeout: 15000 });
 
 		await retryBtn.click();

@@ -35,10 +35,6 @@ const stylesheet = readFileSync(
 function renderComposerPanel(props: Record<string, unknown> = {}) {
 	return render(ChatComposerPanel, {
 		props: {
-			sendError: null,
-			canRetry: true,
-			onRetry: vi.fn(),
-			onErrorClose: vi.fn(),
 			onSend: vi.fn(),
 			onQueue: vi.fn(),
 			onStop: vi.fn(),
@@ -205,24 +201,11 @@ describe("ChatComposerPanel", () => {
 		expect(onSend.mock.calls[0]?.[0]).not.toHaveProperty(removedDepthKey);
 	});
 
-	// R1 (ADR-0060) — the composer must not offer a Retry affordance the
-	// runtime has already said it will refuse.
-	it("does not render a retry affordance when canRetry is false", () => {
-		const { queryByRole } = renderComposerPanel({
-			sendError: "Skill session could not be recovered",
-			canRetry: false,
-		});
-
-		expect(queryByRole("button", { name: /retry/i })).toBeNull();
-	});
-
-	it("renders a retry affordance when canRetry is true", () => {
-		const { getByRole } = renderComposerPanel({
-			sendError: "Something went wrong",
-			canRetry: true,
-		});
-
-		expect(getByRole("button", { name: /retry/i })).toBeInTheDocument();
+	it("shows the drop target inside the composer box", () => {
+		const { getByTestId } = renderComposerPanel({ dropState: "ready" });
+		const target = getByTestId("drop-zone-overlay");
+		expect(getByTestId("composer-box")).toContainElement(target);
+		expect(target).toHaveTextContent("Drop to attach");
 	});
 
 	// "Ask me first": while Alfy waits for an answer the message box is off, and what it
@@ -232,10 +215,9 @@ describe("ChatComposerPanel", () => {
 	// under the floating composer, and a surface at half strength showed them through it,
 	// text over text.
 	it("dims what the composer holds while a question waits, and keeps its surface opaque", async () => {
-		const { getByTestId, getByText, rerender } = renderComposerPanel({
+		const { getByTestId, rerender } = renderComposerPanel({
 			draftText: "Words typed meanwhile",
 			draftVersion: 1,
-			sendError: "Something went wrong",
 		});
 		const box = getByTestId("composer-box");
 		const textarea = getByTestId("message-input") as HTMLTextAreaElement;
@@ -248,8 +230,6 @@ describe("ChatComposerPanel", () => {
 		// Off, with the person's words still in it.
 		expect(textarea).toBeDisabled();
 		expect(textarea).toHaveValue("Words typed meanwhile");
-		// The error above the box is not part of what is dimmed.
-		expect(box).not.toContainElement(getByText("Something went wrong"));
 		// jsdom applies no component CSS, so the stylesheet that the attribute selects
 		// is the subject for the look.
 		const WAITING = String.raw`\.composer-box\[data-waiting-for-answer\]`;

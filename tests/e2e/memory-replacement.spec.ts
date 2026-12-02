@@ -156,7 +156,7 @@ test("partial removal keeps the draft after rejected verification and retries th
 	await expect(input).toHaveValue(
 		"You own a touring kayak and a white racing kayak.",
 	);
-	await page.getByRole("button", { name: "Retry" }).click();
+	await page.getByRole("button", { name: "Try again" }).click();
 	await expect.poll(() => sent.length).toBe(2);
 	expect(sent[1]).toEqual(sent[0]);
 });

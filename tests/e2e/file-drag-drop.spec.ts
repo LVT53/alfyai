@@ -52,7 +52,7 @@ test.describe("File Drag and Drop", () => {
 
 		await expect(page.getByTestId("drop-zone-overlay")).toBeVisible();
 		await expect(page.getByTestId("drop-zone-overlay")).toContainText(
-			"Drop files to attach",
+			"Drop to attach",
 		);
 
 		await dispatchChatDrag(page, "dragleave", ["Files"]);
@@ -99,7 +99,7 @@ test.describe("File Drag and Drop", () => {
 
 		await expect(page.getByTestId("drop-zone-overlay")).toBeVisible();
 		await expect(page.getByTestId("drop-zone-overlay")).toContainText(
-			"Drop files to attach",
+			"Drop to attach",
 		);
 	});
 

@@ -795,57 +795,6 @@ body {
 }
 
 /* Drop zone overlay for OS file drag-and-drop (Task 4) */
-.drop-zone-overlay {
-	position: fixed;
-	inset: 0;
-	z-index: var(--z-drawer);
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	background: color-mix(in srgb, var(--surface-page) 85%, transparent);
-	backdrop-filter: blur(4px);
-	border: 3px dashed var(--accent);
-	border-radius: var(--radius-lg);
-	margin: var(--space-sm);
-	pointer-events: auto;
-	animation: drop-zone-fade-in 150ms ease-out;
-}
-
-.drop-zone-content {
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	gap: var(--space-md);
-}
-
-.drop-zone-icon {
-	color: var(--accent);
-	opacity: 0.8;
-}
-
-.drop-zone-icon-rejected {
-	color: var(--danger);
-	opacity: 0.8;
-}
-
-.drop-zone-text {
-	font-family: var(--font-sans);
-	font-size: var(--text-lg);
-	font-weight: 500;
-	color: var(--text-primary);
-	letter-spacing: 0.025em;
-	margin: 0;
-}
-
-@keyframes drop-zone-fade-in {
-	from {
-		opacity: 0;
-	}
-	to {
-		opacity: 1;
-	}
-}
-
 /* The ring on the control the guide's Show me points at (src/lib/actions/spotlight.ts),
    and on the part of a guide drawing its hovered row points at (src/lib/components/drawings/):
    one look, so a row and its Show me ring the same way.
