@@ -1,9 +1,10 @@
-import { redirect } from "@sveltejs/kit";
+import { error, redirect } from "@sveltejs/kit";
 import { browser } from "$app/environment";
 import { hasPendingConversationMessage } from "$lib/client/conversation-session";
 import type { PendingWrite } from "$lib/server/services/connections/pending-write-dto";
 import type { ConversationDetail } from "$lib/server/services/conversation-detail/types";
 import type { AskQuestionDto } from "$lib/shared/ask-user";
+import { signInLocation } from "$lib/shared/sign-in-navigation";
 import type { PageLoad } from "./$types";
 
 // Issue 7.5 — pending writes are NOT part of ConversationDetail (a separate,
@@ -91,12 +92,19 @@ export const load: PageLoad = async ({
 		questionsPromise,
 	]);
 
-	if (res.status === 404 || res.status === 500) {
-		throw redirect(302, "/");
+	if (res.status === 401) {
+		redirect(
+			303,
+			signInLocation(url.pathname + url.search, url.origin, {
+				session: "expired",
+			}),
+		);
 	}
-
+	if (res.status === 404) {
+		error(404, { message: "Conversation not found", resource: "chat" });
+	}
 	if (!res.ok) {
-		throw redirect(302, "/");
+		error(res.status);
 	}
 
 	const detail: ConversationDetail = await res.json();

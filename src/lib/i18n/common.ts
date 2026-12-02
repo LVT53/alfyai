@@ -45,12 +45,16 @@ const commonDict = {
 		// E2 — src/routes/+error.svelte, the app-wide SvelteKit error boundary.
 		// Status-driven copy only: never interpolates the thrown error's raw
 		// message, which may be internal/untranslated provider or framework text.
+		"errorPage.chatNotFoundTitle": "This chat doesn't exist",
+		"errorPage.deletedMessage": "It may have been deleted.",
 		"errorPage.goHome": "Go home",
 		"errorPage.message":
-			"An unexpected error occurred. Try reloading the page, or go back home.",
+			"Reload the page. If it keeps happening, tell your admin.",
 		"errorPage.notFoundMessage":
-			"The page you're looking for doesn't exist, or may have been moved.",
-		"errorPage.notFoundTitle": "Page not found",
+			"It may have moved, or the address has a typo.",
+		"errorPage.notFoundTitle": "This page doesn't exist",
+		"errorPage.projectNotFoundTitle": "This project doesn't exist",
+		"errorPage.reload": "Reload",
 		"errorPage.title": "Something went wrong",
 		"header.chatMenu": "Chat options",
 		"header.newIncognitoChat": "Start an incognito chat",
@@ -395,12 +399,16 @@ const commonDict = {
 		"time.ago.months": "{count} hónapja",
 		"time.ago.years": "{count} éve",
 		english: "Angol",
+		"errorPage.chatNotFoundTitle": "Ez a beszélgetés nem létezik",
+		"errorPage.deletedMessage": "Lehet, hogy törölték.",
 		"errorPage.goHome": "Vissza a főoldalra",
 		"errorPage.message":
-			"Váratlan hiba történt. Próbáld újratölteni az oldalt, vagy térj vissza a főoldalra.",
+			"Töltsd újra az oldalt. Ha továbbra is előfordul, szólj az adminnak.",
 		"errorPage.notFoundMessage":
-			"A keresett oldal nem létezik, vagy áthelyezésre került.",
-		"errorPage.notFoundTitle": "Az oldal nem található",
+			"Lehet, hogy áthelyezték, vagy elírás van a címben.",
+		"errorPage.notFoundTitle": "Ez az oldal nem létezik",
+		"errorPage.projectNotFoundTitle": "Ez a projekt nem létezik",
+		"errorPage.reload": "Újratöltés",
 		"errorPage.title": "Hiba történt",
 		"header.chatMenu": "Beszélgetés beállításai",
 		"header.newIncognitoChat": "Új inkognitó beszélgetés indítása",
