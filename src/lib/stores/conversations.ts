@@ -1085,7 +1085,9 @@ export async function deleteConversationsByIds(
 
 	const results = await runConversationBatch(
 		{ action: "delete", ids },
-		options?.keepalive ? (input, init) => fetch(input, { ...init, keepalive: true }) : undefined,
+		options?.keepalive
+			? (input, init) => fetch(input, { ...init, keepalive: true })
+			: undefined,
 	);
 	return settleBulkResults({
 		ids,

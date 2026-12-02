@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { get } from "svelte/store";
-import { clearToasts, toasts } from "$lib/stores/toast";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { KnowledgeDocumentItem } from "$lib/server/services/knowledge/types";
 import { uiLanguage } from "$lib/stores/settings";
+import { clearToasts, toasts } from "$lib/stores/toast";
 
 // The picker's one browser call. The list it renders is the library's own
 // list, which is what these tests are about: which sentence an empty list
@@ -143,12 +143,18 @@ describe("Add from library actions", () => {
 		library.mockResolvedValue({
 			documents: [
 				libraryDocument(),
-				libraryDocument({ id: "document-2", displayArtifactId: "artifact-2", name: "Route.png", mimeType: "image/png" }),
+				libraryDocument({
+					id: "document-2",
+					displayArtifactId: "artifact-2",
+					name: "Route.png",
+					mimeType: "image/png",
+				}),
 			],
 			results: [],
 			workflows: [],
 		});
-		const onLink = vi.fn()
+		const onLink = vi
+			.fn()
 			.mockRejectedValueOnce(new Error("offline"))
 			.mockResolvedValueOnce(undefined);
 		const onLinked = vi.fn();
@@ -169,7 +175,9 @@ describe("Add from library actions", () => {
 		expect(linked).toBeDisabled();
 		if (!available) throw new Error("Missing file checkbox");
 		await fireEvent.click(available);
-		await fireEvent.click(screen.getByRole("button", { name: "Add 1 document" }));
+		await fireEvent.click(
+			screen.getByRole("button", { name: "Add 1 document" }),
+		);
 		const [failure] = get(toasts);
 		expect(failure).toMatchObject({ type: "error", actionLabel: "Retry" });
 		failure?.onAction?.();

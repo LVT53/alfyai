@@ -1,6 +1,15 @@
 <script lang="ts">
 /** The Documents toolbar and the first visible library rows. */
-import { Ellipsis, Image, LayoutList, ListFilter, Search, SquarePen, Table, Upload } from "@lucide/svelte";
+import {
+	Ellipsis,
+	Image,
+	LayoutList,
+	ListFilter,
+	Search,
+	SquarePen,
+	Table,
+	Upload,
+} from "@lucide/svelte";
 import type { Component } from "svelte";
 import { t } from "$lib/i18n";
 import DrawnBar from "./DrawnBar.svelte";

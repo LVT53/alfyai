@@ -255,7 +255,9 @@ export async function getProjectPageData(params: {
 		)
 		.groupBy(conversations.id)
 		.orderBy(desc(conversations.updatedAt), asc(conversations.id));
-	const chatRows = await (limit === undefined ? chatQuery : chatQuery.limit(limit));
+	const chatRows = await (limit === undefined
+		? chatQuery
+		: chatQuery.limit(limit));
 
 	return {
 		project: {

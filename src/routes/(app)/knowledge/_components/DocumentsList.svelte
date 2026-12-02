@@ -135,8 +135,8 @@ type DocumentSortKey = "name" | "size" | "type" | "date";
 type SortDirection = "asc" | "desc";
 
 /** The Name column's icon for a `kind`-bearing row — the mockup's own choice
-	*  throughout surfaces §4–§6. `LayoutDashboard` (Canvas) is verified against
-	*  the installed `@lucide/svelte` per this slice's own Global Constraints. */
+ *  throughout surfaces §4–§6. `LayoutDashboard` (Canvas) is verified against
+ *  the installed `@lucide/svelte` per this slice's own Global Constraints. */
 const ARTIFACT_KIND_ICONS: Partial<Record<ArtifactKind, Component>> = {
 	document: SquarePen,
 	app: AppWindow,
@@ -268,8 +268,14 @@ let tableRequested = $state(false);
 let paneWidth = $state(0);
 let documentsPane = $state<HTMLElement>();
 let selecting = $state(false);
-let rowMenu = $state<{ id: string; trigger: HTMLElement; panel: "actions" | "download" | "reextract" } | null>(null);
-const gridOffered = $derived(typeFilters.length === 1 && typeFilters[0] === "image");
+let rowMenu = $state<{
+	id: string;
+	trigger: HTMLElement;
+	panel: "actions" | "download" | "reextract";
+} | null>(null);
+const gridOffered = $derived(
+	typeFilters.length === 1 && typeFilters[0] === "image",
+);
 const tableOffered = $derived(!gridOffered && paneWidth >= 640);
 $effect(() => {
 	const pane = documentsPane;
@@ -281,7 +287,13 @@ $effect(() => {
 	observer.observe(pane);
 	return () => observer.disconnect();
 });
-const shownView = $derived(gridOffered ? picturesView : tableOffered && tableRequested ? "table" : "list");
+const shownView = $derived(
+	gridOffered
+		? picturesView
+		: tableOffered && tableRequested
+			? "table"
+			: "list",
+);
 
 function choosePicturesView(view: DocumentsView): void {
 	picturesView = view;
@@ -303,10 +315,10 @@ $effect(() => {
 });
 
 /**
-	* The projects that know one document. Names rather than a count, because the
-	* count is the visible words and the names are the only thing that can say
-	* *which* projects without the row growing a menu.
-	*/
+ * The projects that know one document. Names rather than a count, because the
+ * count is the visible words and the names are the only thing that can say
+ * *which* projects without the row growing a menu.
+ */
 function linkedProjectNames(displayArtifactId: string): string[] {
 	return linkedProjectsByArtifactId[displayArtifactId] ?? [];
 }
@@ -440,7 +452,6 @@ const isIndeterminate = $derived.by(() => {
 	return selectedOnPage > 0 && selectedOnPage < paginatedDocuments.length;
 });
 
-
 $effect(() => {
 	const query = searchQuery;
 	if (!searchDebounce) localSearchQuery = query;
@@ -534,19 +545,19 @@ function handleDragOver(event: DragEvent) {
 }
 
 /**
-	* What a fully refused drop says.
-	*
-	* A drop that failed for ONE reason gets that reason's own sentence — the
-	* same one the upload endpoint would have answered with, and the one that
-	* ends in what to do instead ("Unpack it and upload the files inside.").
-	* Anything else keeps the generic line: a batch refused for three different
-	* reasons has no single remedy, and presenting one file's problem as the
-	* batch's would be worse than saying less.
-	*
-	* The count matters because two of the four messages name a file: they are
-	* used for a batch only when every file in it also shares an extension, so
-	* "EPUB files aren't supported yet" is true of all of them.
-	*/
+ * What a fully refused drop says.
+ *
+ * A drop that failed for ONE reason gets that reason's own sentence — the
+ * same one the upload endpoint would have answered with, and the one that
+ * ends in what to do instead ("Unpack it and upload the files inside.").
+ * Anything else keeps the generic line: a batch refused for three different
+ * reasons has no single remedy, and presenting one file's problem as the
+ * batch's would be worse than saying less.
+ *
+ * The count matters because two of the four messages name a file: they are
+ * used for a batch only when every file in it also shares an extension, so
+ * "EPUB files aren't supported yet" is true of all of them.
+ */
 function dropRefusalMessage(refusals: readonly UploadTypeRefusal[]): string {
 	const first = refusals[0];
 	if (!first) return $t("knowledge.dropNoValidFiles");
@@ -763,10 +774,17 @@ const documentGroups = $derived.by(() => {
 		return [{ label: "", documents: paginatedDocuments }];
 	}
 	const now = new Date();
-	const weekStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+	const weekStart = new Date(
+		now.getFullYear(),
+		now.getMonth(),
+		now.getDate() - ((now.getDay() + 6) % 7),
+	);
 	const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-	const monthFormat = new Intl.DateTimeFormat($uiLanguage, {month: "long"});
-	const yearMonthFormat = new Intl.DateTimeFormat($uiLanguage, {month: "long", year: "numeric"});
+	const monthFormat = new Intl.DateTimeFormat($uiLanguage, { month: "long" });
+	const yearMonthFormat = new Intl.DateTimeFormat($uiLanguage, {
+		month: "long",
+		year: "numeric",
+	});
 	const groups = new Map<string, KnowledgeDocumentItem[]>();
 	for (const item of paginatedDocuments) {
 		const date = new Date(item.createdAt);
@@ -774,12 +792,15 @@ const documentGroups = $derived.by(() => {
 		if (date >= weekStart) label = $t("knowledge.thisWeek");
 		else if (date >= monthStart) label = $t("knowledge.earlierThisMonth");
 		else if (!Number.isFinite(date.getTime())) label = $t("knowledge.date");
-		else label = (date.getFullYear() === now.getFullYear() ? monthFormat : yearMonthFormat).format(date);
+		else
+			label = (
+				date.getFullYear() === now.getFullYear() ? monthFormat : yearMonthFormat
+			).format(date);
 		const items = groups.get(label);
 		if (items) items.push(item);
 		else groups.set(label, [item]);
 	}
-	return [...groups].map(([label, documents]) => ({label, documents}));
+	return [...groups].map(([label, documents]) => ({ label, documents }));
 });
 
 const hasResultFilters = $derived(
@@ -892,12 +913,12 @@ function getAriaSort(
 }
 
 /**
-	* The type badge. NOT the canonical extension: canonicalising would print
-	* "JPG" for a .jpeg and "MD" for a .markdown, which the old hand-written
-	* chain never did. The file's own extension is the label; the registry is
-	* consulted only for the one case the old code special-cased (.htm shows
-	* "HTML") and for a file with no extension at all.
-	*/
+ * The type badge. NOT the canonical extension: canonicalising would print
+ * "JPG" for a .jpeg and "MD" for a .markdown, which the old hand-written
+ * chain never did. The file's own extension is the label; the registry is
+ * consulted only for the one case the old code special-cased (.htm shows
+ * "HTML") and for a file with no extension at all.
+ */
 function formatFileType(mimeType: string | null, filename: string): string {
 	const extension = fileExtension(filename);
 	if (!extension) {
@@ -920,7 +941,9 @@ const gridTiles = $derived(
 	})),
 );
 
-function documentById(id: string | undefined): KnowledgeDocumentItem | undefined {
+function documentById(
+	id: string | undefined,
+): KnowledgeDocumentItem | undefined {
 	return paginatedDocuments.find((document) => document.id === id);
 }
 
@@ -932,8 +955,7 @@ function openDocumentById(id: string): void {
 /** A row's or tile's icon: its kind's, or its file type's. */
 function documentIcon(document: KnowledgeDocumentItem): Component {
 	return (
-		(document.kind ? ARTIFACT_KIND_ICONS[document.kind] : undefined) ??
-		FileText
+		(document.kind ? ARTIFACT_KIND_ICONS[document.kind] : undefined) ?? FileText
 	);
 }
 
@@ -957,10 +979,10 @@ function documentTypeLabel(document: KnowledgeDocumentItem): string {
 }
 
 /**
-	* A row's size: the bytes of the file it downloads, or a dash for a row with no
-	* size of its own (a Document, a Canvas and an App are live-edited, so "0 B"
-	* would claim a size they do not have; friction audit F23).
-	*/
+ * A row's size: the bytes of the file it downloads, or a dash for a row with no
+ * size of its own (a Document, a Canvas and an App are live-edited, so "0 B"
+ * would claim a size they do not have; friction audit F23).
+ */
 function sizeLabel(document: KnowledgeDocumentItem): string {
 	return document.sizeBytes == null
 		? "—"
@@ -987,7 +1009,9 @@ async function runExtractionAction(
 	// with the verdict that justified it. Remember the row: it is focusable in
 	// its own right, and it is where a keyboard user should land rather than
 	// on `<body>` at the top of the page.
-	const row = (event.currentTarget as HTMLElement | null)?.closest<HTMLElement>(".document-row");
+	const row = (event.currentTarget as HTMLElement | null)?.closest<HTMLElement>(
+		".document-row",
+	);
 	extractionActionIds = new Set(extractionActionIds).add(artifactId);
 	try {
 		await action(artifactId);
@@ -1003,11 +1027,11 @@ async function runExtractionAction(
 // ── Re-extract at a different quality ──────────────────────────────────────
 
 /**
-	* The tiers, worst to best. The menu is ordered by this rather than by the
-	* server's reply so the list reads as a ladder, and so "everything at or below
-	* where this document already is" is a prefix rather than a set membership
-	* test.
-	*/
+ * The tiers, worst to best. The menu is ordered by this rather than by the
+ * server's reply so the list reads as a ladder, and so "everything at or below
+ * where this document already is" is a prefix rather than a set membership
+ * test.
+ */
 const REEXTRACT_TIERS = ["flash", "basic", "standard", "advanced"] as const;
 const REEXTRACT_TIER_KEYS = {
 	flash: "knowledge.extraction.reextract.tier.flash",
@@ -1027,11 +1051,11 @@ type ReextractTierState =
 let reextractTiers = $state<Record<string, ReextractTierState>>({});
 
 /**
-	* Re-extraction is a MinerU-route promise: a direct-text upload has no tiers
-	* to choose between, and a generated output has no source bytes at all. A row
-	* with no producer recorded is a pre-Phase-4 document, which is exactly the
-	* case this action exists for (D12 — no automatic backfill).
-	*/
+ * Re-extraction is a MinerU-route promise: a direct-text upload has no tiers
+ * to choose between, and a generated output has no source bytes at all. A row
+ * with no producer recorded is a pre-Phase-4 document, which is exactly the
+ * case this action exists for (D12 — no automatic backfill).
+ */
 function canReextractDocument(document: KnowledgeDocumentItem): boolean {
 	const job = document.extraction;
 	if (!job || isExtractionInProgress(document)) return false;
@@ -1052,13 +1076,13 @@ function orderedReextractTiers(tiers: string[]): string[] {
 }
 
 /**
-	* A second guard, not the only one. `GET .../reextract` now filters the list
-	* down to tiers strictly ABOVE the document's own, and POST refuses a lower or
-	* equal one outright, so this normally has nothing left to disable. It stays
-	* for a row whose `extractionTier` is fresher than the tier list beside it —
-	* then the menu says "already at this quality" rather than offering a request
-	* the server will refuse.
-	*/
+ * A second guard, not the only one. `GET .../reextract` now filters the list
+ * down to tiers strictly ABOVE the document's own, and POST refuses a lower or
+ * equal one outright, so this normally has nothing left to disable. It stays
+ * for a row whose `extractionTier` is fresher than the tier list beside it —
+ * then the menu says "already at this quality" rather than offering a request
+ * the server will refuse.
+ */
 function isReextractTierDisabled(
 	document: KnowledgeDocumentItem,
 	tier: string,

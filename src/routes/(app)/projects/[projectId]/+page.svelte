@@ -16,7 +16,12 @@ import HomeSurface from "$lib/components/home/HomeSurface.svelte";
 import InstructionsDialog from "$lib/components/instructions/InstructionsDialog.svelte";
 import type { ProjectKnowledgeItem } from "$lib/server/services/knowledge";
 import { t } from "$lib/i18n";
-import { deleteProjectWithUndo, projectDeletionState, projects, renameProject } from "$lib/stores/projects";
+import {
+	deleteProjectWithUndo,
+	projectDeletionState,
+	projects,
+	renameProject,
+} from "$lib/stores/projects";
 import { onMount, tick, untrack } from "svelte";
 import {
 	type InstructionScope,
@@ -161,9 +166,10 @@ async function save(payload: {
 		showToast({ message: $t("projects.instructionsSaved"), type: "success" });
 		return { ok: true };
 	} catch (error) {
-		const message = error instanceof ApiError && error.status === 404
-			? $t("projects.missing")
-			: $t("instructions.saveFailed");
+		const message =
+			error instanceof ApiError && error.status === 404
+				? $t("projects.missing")
+				: $t("instructions.saveFailed");
 		return { ok: false, error: message };
 	}
 }
