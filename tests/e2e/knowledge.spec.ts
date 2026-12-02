@@ -919,10 +919,10 @@ test.describe("Knowledge page", () => {
 			await page.getByRole("button", { name: "Done" }).click();
 			await expect(row).toBeVisible();
 
-			// Actions column: Open and Delete, no Download (a board's picture is
-			// drawn by the open board, which Open reaches).
+			// A board opens by its title. Its menu offers Delete, while the board
+			// itself draws the picture to download.
 			await expect(
-				row.getByRole("button", { name: artifactName }),
+				row.getByRole("button", { name: artifactName, exact: true }),
 			).toBeVisible();
 			await row.getByTestId("knowledge-row-menu").click();
 			await expect(
@@ -1181,7 +1181,7 @@ test.describe("Knowledge page", () => {
 			);
 
 			// Its own Open, by name, opens the Document in the panel.
-			await row.getByRole("button", { name: title }).click();
+			await row.getByRole("button", { name: title, exact: true }).click();
 			await expect(
 				page.locator('[data-testid="artifact-panel-title"]:visible'),
 			).toHaveText(title, { timeout: 15_000 });

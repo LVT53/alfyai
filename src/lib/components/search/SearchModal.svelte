@@ -308,7 +308,9 @@ const resultRows = $derived(searchSections.flatMap((entry) => entry.rows));
 const rankedRows = $derived(
 	activeScope === "all" || !isQueryMode ? bestFirst(resultRows) : resultRows,
 );
-const topResult = $derived(isQueryMode && activeScope === "all" ? rankedRows[0] : undefined);
+const topResult = $derived(
+	isQueryMode && activeScope === "all" ? rankedRows[0] : undefined,
+);
 const visibleRows = $derived<readonly PaletteRow[]>(
 	waitingForQuery ||
 		searchLoading ||
@@ -316,10 +318,7 @@ const visibleRows = $derived<readonly PaletteRow[]>(
 		(trimmedSearchQuery.length > 0 &&
 			trimmedSearchQuery.length < SEARCH_MIN_QUERY_CHARS)
 		? []
-		: [
-				...rankedRows,
-				...(showActions ? ACTIONS : []),
-			],
+		: [...rankedRows, ...(showActions ? ACTIONS : [])],
 );
 const hasResults = $derived(resultRows.length > 0);
 const resultSummary = $derived(summariseTotals(totals));
@@ -663,7 +662,13 @@ function shouldLetFocusedButtonHandleEnter(event: KeyboardEvent) {
 }
 
 function handleKeydown(event: KeyboardEvent) {
-	if (!isOpen || !isTopmostDialog(layerId) || event.isComposing || event.defaultPrevented) return;
+	if (
+		!isOpen ||
+		!isTopmostDialog(layerId) ||
+		event.isComposing ||
+		event.defaultPrevented
+	)
+		return;
 
 	if (event.key === "Escape") {
 		event.preventDefault();

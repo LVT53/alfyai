@@ -7,15 +7,15 @@ import {
 	saveProjectSidebarOrder,
 } from "$lib/client/api/projects";
 import { runUndoable } from "$lib/client/undoable";
-import { t, type I18nKey } from "$lib/i18n";
-import { showToast } from "./toast";
+import { type I18nKey, t } from "$lib/i18n";
+import type { Project } from "$lib/server/services/projects";
 import {
 	clearProjectFromConversations,
 	conversations,
 	deleteConversationsByIds,
 } from "./conversations";
+import { showToast } from "./toast";
 import { clearProjectFolderExpanded } from "./ui";
-import type { Project } from "$lib/server/services/projects";
 
 export const projects = writable<Project[]>([]);
 
@@ -51,8 +51,12 @@ export function deleteProjectWithUndo(id: string, deleteChats: boolean): void {
 				const currentChats = new Map(
 					get(conversations).map((chat) => [chat.id, chat.projectId]),
 				);
-				const stillInProject = chatIds.filter((chatId) => currentChats.get(chatId) === id);
-				const outcome = await deleteConversationsByIds(stillInProject, { keepalive });
+				const stillInProject = chatIds.filter(
+					(chatId) => currentChats.get(chatId) === id,
+				);
+				const outcome = await deleteConversationsByIds(stillInProject, {
+					keepalive,
+				});
 				if (outcome.failedIds.length) {
 					failureMessage = "projects.deleteChatsFailed";
 					throw new Error("Project chats could not all be deleted");

@@ -81,26 +81,36 @@ describe("Knowledge page: confirming a delete", () => {
 		uiLanguage.set("en");
 	});
 
-	async function askToDeleteOne() {
+	async function openBudgetActions(menuLabel: string) {
+		await fireEvent.click(screen.getByRole("button", { name: menuLabel }));
+		return within(await screen.findByRole("menu"));
+	}
+
+	async function askToDeleteOne(menuLabel: string, deleteLabel: string) {
 		render(KnowledgePage, { data: pageData("Budget.pdf") });
-		await fireEvent.click(
-			screen.getByRole("button", { name: "Delete document?" }),
-		);
+		const menu = await openBudgetActions(menuLabel);
+		await fireEvent.click(menu.getByRole("menuitem", { name: deleteLabel }));
 		return screen.findByRole("dialog");
 	}
 
-	async function askToDeleteTwo(selectLabel: (name: string) => string) {
+	async function askToDeleteTwo(
+		menuLabel: string,
+		selectLabel: string,
+		selectedNoteLabel: string,
+		deleteLabel: string,
+	) {
 		render(KnowledgePage, { data: pageData("Budget.pdf", "Notes.pdf") });
+		const menu = await openBudgetActions(menuLabel);
+		await fireEvent.click(menu.getByRole("menuitem", { name: selectLabel }));
 		await fireEvent.click(
-			screen.getByRole("checkbox", { name: selectLabel("Budget.pdf") }),
+			screen.getByRole("checkbox", { name: selectedNoteLabel }),
 		);
-		await fireEvent.click(
-			screen.getByRole("checkbox", { name: selectLabel("Notes.pdf") }),
-		);
+		await fireEvent.click(screen.getByRole("button", { name: deleteLabel }));
+		return screen.findByRole("dialog");
 	}
 
 	it("names the document it will remove, in English", async () => {
-		const dialog = await askToDeleteOne();
+		const dialog = await askToDeleteOne("More for Budget.pdf", "Delete");
 
 		expect(
 			within(dialog).getByText("Remove “Budget.pdf” from the Knowledge Base?"),
@@ -109,12 +119,10 @@ describe("Knowledge page: confirming a delete", () => {
 
 	it("asks in Hungarian for a Hungarian reader", async () => {
 		uiLanguage.set("hu");
-		render(KnowledgePage, { data: pageData("Budget.pdf") });
-		await fireEvent.click(
-			screen.getByRole("button", { name: "Biztosan törlöd a dokumentumot?" }),
+		const dialog = await askToDeleteOne(
+			"További műveletek ehhez: Budget.pdf",
+			"Törlés",
 		);
-
-		const dialog = await screen.findByRole("dialog");
 		expect(
 			within(dialog).getByText(
 				"Eltávolítod a(z) „Budget.pdf” dokumentumot a Tudásbázisból?",
@@ -126,12 +134,12 @@ describe("Knowledge page: confirming a delete", () => {
 	});
 
 	it("counts the selected documents it will delete, in English", async () => {
-		await askToDeleteTwo((name) => `Select ${name}`);
-		await fireEvent.click(
-			screen.getByRole("button", { name: "Delete Selected" }),
+		const dialog = await askToDeleteTwo(
+			"More for Budget.pdf",
+			"Select",
+			"Select Notes.pdf",
+			"Delete Selected",
 		);
-
-		const dialog = await screen.findByRole("dialog");
 		expect(
 			within(dialog).getByText(
 				"Delete 2 selected documents? This cannot be undone.",
@@ -141,12 +149,12 @@ describe("Knowledge page: confirming a delete", () => {
 
 	it("counts the selected documents in Hungarian for a Hungarian reader", async () => {
 		uiLanguage.set("hu");
-		await askToDeleteTwo((name) => `${name} kijelölése`);
-		await fireEvent.click(
-			screen.getByRole("button", { name: "Kijelöltek törlése" }),
+		const dialog = await askToDeleteTwo(
+			"További műveletek ehhez: Budget.pdf",
+			"Kijelölés",
+			"Notes.pdf kijelölése",
+			"Kijelöltek törlése",
 		);
-
-		const dialog = await screen.findByRole("dialog");
 		expect(
 			within(dialog).getByText(
 				"Törlöd a kijelölt 2 dokumentumot? Ez nem vonható vissza.",

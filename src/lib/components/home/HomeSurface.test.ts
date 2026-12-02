@@ -178,8 +178,14 @@ describe("HomeSurface in project mode", () => {
 		const composer = getByTestId("message-input");
 		const chatList = getByTestId("home-recent");
 		expect(title).toHaveTextContent("Vienna trip");
-		expect(title.compareDocumentPosition(composer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-		expect(composer.compareDocumentPosition(chatList) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		expect(
+			title.compareDocumentPosition(composer) &
+				Node.DOCUMENT_POSITION_FOLLOWING,
+		).toBeTruthy();
+		expect(
+			composer.compareDocumentPosition(chatList) &
+				Node.DOCUMENT_POSITION_FOLLOWING,
+		).toBeTruthy();
 	});
 });
 

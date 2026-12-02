@@ -24,7 +24,8 @@ const projectsDict = {
 		"projects.deleted": "Project deleted",
 		"projects.deletedDescription": "“{name}” was deleted",
 		"projects.deleteAlsoDone": "Its chats were deleted too.",
-		"projects.deleteChatsFailed": "Some chats could not be deleted. The project was kept.",
+		"projects.deleteChatsFailed":
+			"Some chats could not be deleted. The project was kept.",
 		"projects.showAll": "Show all ({count})",
 		"projects.showFewer": "Show fewer",
 		"projects.chats": "Chats",
@@ -116,14 +117,17 @@ const projectsDict = {
 		"projects.filesLinked": "Fájlok hozzáadva a projekthez",
 		"projects.filesUnlinked": "Fájl eltávolítva a projektből",
 		"projects.deleteTitle": "Törlöd a projektet?",
-		"projects.deleteMoves": "A projekt {count} beszélgetése a Legutóbbiak közé kerül.",
-		"projects.deleteMovesOne": "A projekt beszélgetése a Legutóbbiak közé kerül.",
+		"projects.deleteMoves":
+			"A projekt {count} beszélgetése a Legutóbbiak közé kerül.",
+		"projects.deleteMovesOne":
+			"A projekt beszélgetése a Legutóbbiak közé kerül.",
 		"projects.deleteAlso": "A {count} beszélgetést is törlöm",
 		"projects.deleteAlsoOne": "A beszélgetést is törlöm",
 		"projects.deleted": "Projekt törölve",
 		"projects.deletedDescription": "A(z) „{name}” projekt törölve",
 		"projects.deleteAlsoDone": "A projekt beszélgetéseit is töröltük.",
-		"projects.deleteChatsFailed": "Néhány beszélgetést nem sikerült törölni. A projekt megmaradt.",
+		"projects.deleteChatsFailed":
+			"Néhány beszélgetést nem sikerült törölni. A projekt megmaradt.",
 		"projects.showAll": "Összes megjelenítése ({count})",
 		"projects.showFewer": "Kevesebb megjelenítése",
 		"projects.chats": "Beszélgetések",

@@ -28,7 +28,11 @@ import {
 	getPersonalityProfileDisplayDescription,
 	getPersonalityProfileDisplayName,
 } from "$lib/utils/personality-profile-labels";
-import { formatCompactCount, isEmailChanged, validatePasswordChange } from "./account-form";
+import {
+	formatCompactCount,
+	isEmailChanged,
+	validatePasswordChange,
+} from "./account-form";
 import PasswordField from "./PasswordField.svelte";
 import type { ReadAloudVoiceSettings } from "$lib/client/api/read-aloud-voices";
 import ReadAloudSettingsCard from "$lib/components/read-aloud/voices/ReadAloudSettingsCard.svelte";
@@ -131,7 +135,10 @@ let {
 	onOpenPictureEditor: () => void;
 	onSaveName: (name: string) => Promise<void>;
 	onSaveEmail: (email: string, currentPassword: string) => Promise<void>;
-	onChangePassword: (values: { currentPassword: string; newPassword: string }) => Promise<{ signedOutOtherDevices: number }>;
+	onChangePassword: (values: {
+		currentPassword: string;
+		newPassword: string;
+	}) => Promise<{ signedOutOtherDevices: number }>;
 	accountErrorMessage: (error: unknown) => string;
 	twoStep?: TwoStepStatus;
 	onTwoStepChanged?: (status: TwoStepStatus) => void;
@@ -276,7 +283,11 @@ async function submitAccountSheet(event: SubmitEvent) {
 			return;
 		}
 	} else {
-		const error = validatePasswordChange(currentPassword, newPassword, confirmPassword);
+		const error = validatePasswordChange(
+			currentPassword,
+			newPassword,
+			confirmPassword,
+		);
 		if (error) {
 			sheetError = $t(error, { count: MIN_PASSWORD_LENGTH });
 			return;

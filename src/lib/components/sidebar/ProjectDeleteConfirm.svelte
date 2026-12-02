@@ -2,7 +2,11 @@
 import { t } from "$lib/i18n";
 import DialogShell from "../ui/DialogShell.svelte";
 
-let { count, onConfirm, onCancel }: {
+let {
+	count,
+	onConfirm,
+	onCancel,
+}: {
 	count: number;
 	onConfirm: (deleteChats: boolean) => void;
 	onCancel: () => void;

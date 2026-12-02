@@ -159,9 +159,7 @@ test.describe("Project page", () => {
 		// newest chat's activity, not by the newest message.
 		await expect(page.getByTestId("project-stats")).toContainText("2 chats");
 		await expect(page.getByTestId("project-stats")).toContainText("active");
-		await expect(page.getByTestId("home-list-heading")).toHaveText(
-			"Chats",
-		);
+		await expect(page.getByTestId("home-list-heading")).toHaveText("Chats");
 		await expect(
 			page.getByTestId("home-recent-line").filter({
 				hasText: "Train options Budapest to Vienna",
@@ -217,8 +215,12 @@ test.describe("Project page", () => {
 
 		// The 0-chat project page is still the whole project page — its record,
 		// The empty list leaves the composer and both project controls available.
-		await expect(page.getByTestId("project-stats")).toContainText("0 chats · active");
-		await expect(page.getByText("This project has no chats yet.")).toBeVisible();
+		await expect(page.getByTestId("project-stats")).toContainText(
+			"0 chats · active",
+		);
+		await expect(
+			page.getByText("This project has no chats yet."),
+		).toBeVisible();
 		await expect(page.getByTestId("home-recent-line")).toHaveCount(0);
 		await expect(page.getByTestId("message-input")).toBeVisible();
 		await expect(page.getByTestId("project-controls")).toBeVisible();
@@ -716,7 +718,6 @@ test.describe("Project page — phone", () => {
 	test("keeps the project title type, target sizes and width at 390×844", async ({
 		page,
 	}) => {
-
 		const projectName = `Vienna trip ${randomUUID().slice(0, 8)}`;
 		const projectId = await createProject(page, projectName);
 		await openProjectPage(page, projectId);
@@ -748,10 +749,16 @@ test.describe("Project page — phone", () => {
 		await expect(page.getByTestId("project-instructions-button")).toContainText(
 			"Instructions · Not set",
 		);
-		const instructionsBox = await page.getByTestId("project-instructions-button").boundingBox();
-		const filesBox = await page.getByTestId("project-files-button").boundingBox();
+		const instructionsBox = await page
+			.getByTestId("project-instructions-button")
+			.boundingBox();
+		const filesBox = await page
+			.getByTestId("project-files-button")
+			.boundingBox();
 		expect(instructionsBox && filesBox).toBeTruthy();
-		expect(Math.abs((instructionsBox?.width ?? 0) - (filesBox?.width ?? 0))).toBeLessThan(1);
+		expect(
+			Math.abs((instructionsBox?.width ?? 0) - (filesBox?.width ?? 0)),
+		).toBeLessThan(1);
 		expect(instructionsBox?.y ?? Infinity).toBeLessThan(inputBox?.y ?? 0);
 
 		await page.getByTestId("project-instructions-button").click();
@@ -780,10 +787,16 @@ test.describe("project title actions", () => {
 	}
 
 	test("renames a project in its title", async ({ page }) => {
-		const projectId = await createProject(page, `Trip ${randomUUID().slice(0, 8)}`);
+		const projectId = await createProject(
+			page,
+			`Trip ${randomUUID().slice(0, 8)}`,
+		);
 		await openProjectPage(page, projectId);
-		await page.getByTestId("project-greeting").locator("..")
-			.getByRole("button", { name: "Project options" }).click();
+		await page
+			.getByTestId("project-greeting")
+			.locator("..")
+			.getByRole("button", { name: "Project options" })
+			.click();
 		await page.getByRole("menuitem", { name: "Rename" }).click();
 		const input = page.getByRole("textbox", { name: "Project name" });
 		await expect(input).toBeFocused();
@@ -791,20 +804,32 @@ test.describe("project title actions", () => {
 		await input.fill(renamed);
 		await input.press("Enter");
 		await expect(page.getByTestId("project-greeting")).toHaveText(renamed);
-		await expect(page.getByText("Project renamed", { exact: true })).toBeVisible();
+		await expect(
+			page.getByText("Project renamed", { exact: true }),
+		).toBeVisible();
 	});
 
-	test("moves the project's chats to Recent immediately and restores them on Undo", async ({ page }) => {
+	test("moves the project's chats to Recent immediately and restores them on Undo", async ({
+		page,
+	}) => {
 		const projectName = `Undo trip ${randomUUID().slice(0, 8)}`;
 		const projectId = await createProject(page, projectName);
-		const chatId = await seedChat({ projectId, title: `Trip chat ${randomUUID().slice(0, 8)}`, updatedAt: new Date() });
+		const chatId = await seedChat({
+			projectId,
+			title: `Trip chat ${randomUUID().slice(0, 8)}`,
+			updatedAt: new Date(),
+		});
 		await openProjectPage(page, projectId);
 		await ensureSidebarExpanded(page);
 
 		await confirmDelete(page);
-		await expect(page.getByText("Project deleted", { exact: true })).toBeVisible();
+		await expect(
+			page.getByText("Project deleted", { exact: true }),
+		).toBeVisible();
 		await expect(projectRow(page, projectName)).toHaveCount(0);
-		const recentChat = page.getByTestId("sidebar-recent").locator(`[data-conversation-id="${chatId}"]`);
+		const recentChat = page
+			.getByTestId("sidebar-recent")
+			.locator(`[data-conversation-id="${chatId}"]`);
 		await expect(recentChat).toBeVisible();
 		await page.getByRole("button", { name: "Undo", exact: true }).click();
 		await expect(page.getByTestId("project-greeting")).toHaveText(projectName);
@@ -812,23 +837,50 @@ test.describe("project title actions", () => {
 		await expect(recentChat).toHaveCount(0);
 
 		await confirmDelete(page);
-		await expect.poll(async () => (await db.select().from(projects).where(eq(projects.id, projectId))).length, {
-			timeout: 13_000,
-		}).toBe(0);
-		const [chat] = await db.select().from(conversations).where(eq(conversations.id, chatId));
+		await expect
+			.poll(
+				async () =>
+					(await db.select().from(projects).where(eq(projects.id, projectId)))
+						.length,
+				{
+					timeout: 13_000,
+				},
+			)
+			.toBe(0);
+		const [chat] = await db
+			.select()
+			.from(conversations)
+			.where(eq(conversations.id, chatId));
 		expect(chat?.projectId).toBeNull();
 	});
 
-	test("deletes the project's chats when included in the confirmation", async ({ page }) => {
+	test("deletes the project's chats when included in the confirmation", async ({
+		page,
+	}) => {
 		const projectName = `Delete trip ${randomUUID().slice(0, 8)}`;
 		const projectId = await createProject(page, projectName);
-		const chatId = await seedChat({ projectId, title: `Trip chat ${randomUUID().slice(0, 8)}`, updatedAt: new Date() });
+		const chatId = await seedChat({
+			projectId,
+			title: `Trip chat ${randomUUID().slice(0, 8)}`,
+			updatedAt: new Date(),
+		});
 		await openProjectPage(page, projectId);
 		await confirmDelete(page, true);
-		await expect(page.getByText("Its chats were deleted too.", { exact: true })).toBeVisible();
-		await expect.poll(async () => (await db.select().from(projects).where(eq(projects.id, projectId))).length, {
-			timeout: 13_000,
-		}).toBe(0);
-		expect(await db.select().from(conversations).where(eq(conversations.id, chatId))).toHaveLength(0);
+		await expect(
+			page.getByText("Its chats were deleted too.", { exact: true }),
+		).toBeVisible();
+		await expect
+			.poll(
+				async () =>
+					(await db.select().from(projects).where(eq(projects.id, projectId)))
+						.length,
+				{
+					timeout: 13_000,
+				},
+			)
+			.toBe(0);
+		expect(
+			await db.select().from(conversations).where(eq(conversations.id, chatId)),
+		).toHaveLength(0);
 	});
 });

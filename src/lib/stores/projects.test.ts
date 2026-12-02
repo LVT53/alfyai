@@ -1,20 +1,24 @@
 // @vitest-environment jsdom
 import { get } from "svelte/store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { clearConversationStore, conversations, upsertConversationLocal } from "./conversations";
-import { clearToasts, toasts } from "./toast";
 import { saveProjectSidebarOrder } from "$lib/client/api/projects";
+import {
+	clearConversationStore,
+	conversations,
+	upsertConversationLocal,
+} from "./conversations";
 import {
 	clearProjectStore,
 	createProject,
 	deleteProjectWithUndo,
-	projectDeletionState,
 	loadProjects,
+	projectDeletionState,
 	projects,
 	reconcileProjectSnapshot,
 	renameProject,
 	saveProjectOrder,
 } from "./projects";
+import { clearToasts, toasts } from "./toast";
 
 vi.mock("$lib/client/api/projects", async (importOriginal) => {
 	const actual =
@@ -195,7 +199,10 @@ describe("projects store", () => {
 
 		upsertConversationLocal("chat-1", "Trip chat", 1, "proj-1");
 		deleteProjectWithUndo("proj-1", false);
-		expect(get(projectDeletionState)["proj-1"]).toEqual({ deleteChats: false, count: 1 });
+		expect(get(projectDeletionState)["proj-1"]).toEqual({
+			deleteChats: false,
+			count: 1,
+		});
 		await vi.advanceTimersByTimeAsync(7999);
 		expect(fetch).not.toHaveBeenCalled();
 		await vi.advanceTimersByTimeAsync(1);
@@ -210,7 +217,9 @@ describe("projects store", () => {
 		upsertConversationLocal("chat-1", "Trip chat", 1, "proj-1");
 		deleteProjectWithUndo("proj-1", true);
 		expect(get(projectDeletionState)["proj-1"]?.deleteChats).toBe(true);
-		get(toasts).find((toast) => toast.actionLabel === "Undo")?.onAction?.();
+		get(toasts)
+			.find((toast) => toast.actionLabel === "Undo")
+			?.onAction?.();
 		await vi.advanceTimersByTimeAsync(8000);
 		expect(get(projectDeletionState)["proj-1"]).toBeUndefined();
 		expect(get(conversations)[0]?.projectId).toBe("proj-1");
@@ -220,14 +229,18 @@ describe("projects store", () => {
 	it("keeps the project when the chat batch fails", async () => {
 		vi.useFakeTimers();
 		upsertConversationLocal("chat-1", "Trip chat", 1, "proj-1");
-		vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({
-			results: [{ id: "chat-1", ok: false, error: "failed" }],
-		}));
+		vi.mocked(fetch).mockResolvedValueOnce(
+			jsonResponse({
+				results: [{ id: "chat-1", ok: false, error: "failed" }],
+			}),
+		);
 		deleteProjectWithUndo("proj-1", true);
 		await vi.advanceTimersByTimeAsync(8000);
 
 		expect(fetch).toHaveBeenCalledTimes(1);
-		expect(vi.mocked(fetch).mock.calls[0]?.[0]).toBe("/api/conversations/batch");
+		expect(vi.mocked(fetch).mock.calls[0]?.[0]).toBe(
+			"/api/conversations/batch",
+		);
 		expect(get(conversations)[0]?.projectId).toBe("proj-1");
 		expect(get(projectDeletionState)["proj-1"]).toBeUndefined();
 	});

@@ -155,17 +155,20 @@ let newProjectInputRef = $state<HTMLInputElement | undefined>(undefined);
 const visibleConversations: SidebarConversationListItem[] = $derived(
 	(conversationsStoreReady
 		? $conversations
-		: initialConversations as SidebarConversationListItem[])
-		.flatMap((chat) => {
-			const deletion = chat.projectId ? $projectDeletionState[chat.projectId] : undefined;
-			if (!deletion) return [chat];
-			return deletion.deleteChats ? [] : [{ ...chat, projectId: null }];
-		}),
+		: (initialConversations as SidebarConversationListItem[])
+	).flatMap((chat) => {
+		const deletion = chat.projectId
+			? $projectDeletionState[chat.projectId]
+			: undefined;
+		if (!deletion) return [chat];
+		return deletion.deleteChats ? [] : [{ ...chat, projectId: null }];
+	}),
 );
 
 const allProjects: SidebarProject[] = $derived(
-	(projectsStoreReady ? $projectsStore : initialProjects)
-		.filter((project) => !$projectDeletionState[project.id]) as SidebarProject[],
+	(projectsStoreReady ? $projectsStore : initialProjects).filter(
+		(project) => !$projectDeletionState[project.id],
+	) as SidebarProject[],
 );
 const activeDraggedConversation = $derived.by(() =>
 	draggedConversationId
@@ -1071,7 +1074,13 @@ async function handleProjectRename(payload: { id: string; name: string }) {
 	}
 }
 
-function handleProjectDelete({ id, deleteChats }: { id: string; deleteChats: boolean }) {
+function handleProjectDelete({
+	id,
+	deleteChats,
+}: {
+	id: string;
+	deleteChats: boolean;
+}) {
 	closeAllMenus();
 	deleteProjectWithUndo(id, deleteChats);
 }
