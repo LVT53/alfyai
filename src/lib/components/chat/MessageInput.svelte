@@ -690,14 +690,14 @@ let selectedListedModel = $derived(
 );
 let selectedModelName = $derived(
 	selectedListedModel?.displayName ??
-	(modelListStatus === "ready" ? $t("modelSelector.unavailable") : null),
+		(modelListStatus === "ready" ? $t("modelSelector.unavailable") : null),
 );
 let selectedModelIcon = $derived(
 	selectedListedModel?.iconUrl ??
-	availableModels.providers.find((group) =>
-		group.models.some((model) => model.id === selectedListedModel?.id),
-	)?.iconUrl ??
-	null,
+		availableModels.providers.find((group) =>
+			group.models.some((model) => model.id === selectedListedModel?.id),
+		)?.iconUrl ??
+		null,
 );
 
 function loadModelList() {

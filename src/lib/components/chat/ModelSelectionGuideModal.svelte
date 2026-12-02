@@ -4,7 +4,10 @@ import type { ModelProvider } from "$lib/client/api/models";
 import DialogShell from "$lib/components/ui/DialogShell.svelte";
 import ModelIcon from "$lib/components/ui/ModelIcon.svelte";
 import { t } from "$lib/i18n";
-import { regionCodeToFlag, regionDisplayName } from "$lib/services/processing-region";
+import {
+	regionCodeToFlag,
+	regionDisplayName,
+} from "$lib/services/processing-region";
 import { uiLanguage } from "$lib/stores/settings";
 import { modelReplyPrice, modelSpeed } from "./model-facts";
 
@@ -24,7 +27,9 @@ let {
 	onRetry?: () => void;
 } = $props();
 
-let groups = $derived(providers.filter((provider) => provider.models.length > 0));
+let groups = $derived(
+	providers.filter((provider) => provider.models.length > 0),
+);
 </script>
 
 <DialogShell
