@@ -188,6 +188,9 @@ describe("the guide's drawings", () => {
 			"home.runningNow",
 		],
 		account: [
+			"account.changePassword",
+			"account.password",
+			"account.twoStepOff",
 			"settings_sectionAccount",
 			"settings_sectionPreferences",
 			"profileTab.twoStepTitle",

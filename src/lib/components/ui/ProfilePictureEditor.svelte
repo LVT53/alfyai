@@ -14,9 +14,15 @@ import Spinner from "./Spinner.svelte";
 let {
 	onClose = undefined,
 	onUploaded = undefined,
+	phonePresentation = "centered",
+	onRemovePhoto = undefined,
+	removingPhoto = false,
 }: {
 	onClose?: (() => void) | undefined;
 	onUploaded?: (() => void) | undefined;
+	phonePresentation?: "centered" | "sheet";
+	onRemovePhoto?: (() => void) | undefined;
+	removingPhoto?: boolean;
 } = $props();
 
 // ── State ──────────────────────────────────────────────────────────────────
@@ -209,9 +215,32 @@ function onMouseDown(e: MouseEvent) {
 
 function onMouseMove(e: MouseEvent) {
 	if (!isDragging) return;
-	panX = dragStartPanX + (e.clientX - dragStartX);
-	panY = dragStartPanY + (e.clientY - dragStartY);
+	moveCrop(e.clientX, e.clientY);
 	drawCanvas();
+}
+
+function moveCrop(clientX: number, clientY: number) {
+	const displayedWidth = canvasEl?.getBoundingClientRect().width || CANVAS_SIZE;
+	const scale = CANVAS_SIZE / displayedWidth;
+	panX = dragStartPanX + (clientX - dragStartX) * scale;
+	panY = dragStartPanY + (clientY - dragStartY) * scale;
+}
+
+const cropDirections = new Map([
+	["ArrowLeft", [-1, 0]],
+	["ArrowRight", [1, 0]],
+	["ArrowUp", [0, -1]],
+	["ArrowDown", [0, 1]],
+]);
+
+function onCropKeydown(event: KeyboardEvent) {
+	const direction = cropDirections.get(event.key);
+	if (!direction || step !== "edit") return;
+	event.preventDefault();
+	const [x, y] = direction;
+	const distance = event.shiftKey ? 20 : 5;
+	panX += x * distance;
+	panY += y * distance;
 }
 
 function onMouseUp() {
@@ -231,8 +260,7 @@ function onTouchMove(e: TouchEvent) {
 	if (!isDragging) return;
 	e.preventDefault();
 	const t = e.touches[0];
-	panX = dragStartPanX + (t.clientX - dragStartX);
-	panY = dragStartPanY + (t.clientY - dragStartY);
+	moveCrop(t.clientX, t.clientY);
 	drawCanvas();
 }
 
@@ -348,7 +376,7 @@ function onFileInput(e: Event) {
  * being a dialog.
  */
 function requestClose() {
-	if (step !== "uploading") onClose?.();
+	if (step !== "uploading" && !removingPhoto) onClose?.();
 }
 
 function openSelectedFile() {
@@ -377,6 +405,8 @@ function chooseDifferentImage() {
 	title={$t('avatarEditor.title')}
 	onClose={requestClose}
 	maxWidthClass="max-w-[520px]"
+	{phonePresentation}
+	scrollPanel
 >
 		<!-- ── Step: Drop zone ───────────────────────────────────────────── -->
 		{#if step === 'drop'}
@@ -414,12 +444,15 @@ function chooseDifferentImage() {
 		{#if step === 'edit' || step === 'uploading'}
 			<div class="flex flex-col items-center gap-md">
 				<!-- Canvas editor -->
-				<div class="relative" style="width: {CANVAS_SIZE}px; height: {CANVAS_SIZE}px;">
+				<div class="relative w-full aspect-square" style:max-width="{CANVAS_SIZE}px">
 					<canvas
 						bind:this={canvasEl}
 						width={CANVAS_SIZE}
 						height={CANVAS_SIZE}
-						class="rounded-md"
+						class="block w-full rounded-md"
+						aria-label={$t('avatarEditor.cropKeyboard')}
+						tabindex={step === 'edit' ? 0 : -1}
+						onkeydown={onCropKeydown}
 						style="cursor: {isDragging ? 'grabbing' : 'grab'};"
 						onmousedown={onMouseDown}
 						onmousemove={onMouseMove}
@@ -463,7 +496,7 @@ function chooseDifferentImage() {
 							bind:value={rotation}
 							oninput={drawCanvas}
 							disabled={step === 'uploading'}
-							class="rotation-slider flex-1"
+							class="rotation-slider min-w-0 flex-1"
 							aria-label={$t('avatarEditor.rotation')}
 						/>
 
@@ -508,7 +541,7 @@ function chooseDifferentImage() {
 							bind:value={zoom}
 							oninput={drawCanvas}
 							disabled={step === 'uploading'}
-							class="zoom-slider flex-1"
+							class="zoom-slider min-w-0 flex-1"
 							aria-label={$t('avatarEditor.zoom')}
 						/>
 
@@ -560,15 +593,13 @@ function chooseDifferentImage() {
 			</div>
 		{/if}
 
-		<!-- Footer: negative on the left, positive on the right, above a
-		     hairline — the dialog chassis the rest of the app uses. -->
-		<div class="mt-lg flex justify-end gap-md border-t border-border pt-md">
-			<button
-				type="button"
-				class="btn-secondary"
-				onclick={() => onClose?.()}
-				disabled={step === 'uploading'}
-			>
+		{#if onRemovePhoto && step === 'drop'}
+			<button type="button" class="btn-ghost mt-md min-h-[44px]" onclick={onRemovePhoto} disabled={removingPhoto}>
+				{$t(removingPhoto ? 'settings_removing' : 'settings_removePhoto')}
+			</button>
+		{/if}
+		{#snippet footer()}
+			<button type="button" class="btn-secondary" onclick={requestClose} disabled={step === 'uploading' || removingPhoto}>
 				{$t('avatarEditor.cancel')}
 			</button>
 			{#if step === 'edit'}
@@ -576,7 +607,7 @@ function chooseDifferentImage() {
 					{$t('avatarEditor.upload')}
 				</button>
 			{/if}
-		</div>
+		{/snippet}
 </DialogShell>
 
 <style>

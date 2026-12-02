@@ -35,8 +35,7 @@ let {
 			type="button"
 			class="btn-icon-bare input-trailing"
 			onclick={() => (shown = !shown)}
-			aria-pressed={shown}
-			aria-label={$t('settings_showPassword')}
+			aria-label={shown ? $t('settings_hidePassword') : $t('settings_showPassword')}
 			title={shown ? $t('settings_hidePassword') : $t('settings_showPassword')}
 		>
 			{#if shown}

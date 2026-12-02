@@ -76,7 +76,6 @@ import {
 	setSendWithEnterAndSync,
 	setTitleLanguageAndSync,
 	setUiLanguageAndSync,
-	uiLanguage,
 	type TitleLanguage,
 	type UiLanguage,
 } from "$lib/stores/settings";
@@ -91,15 +90,6 @@ import PrivacyActionModal, {
 import SettingsAdministrationTab from "./_components/SettingsAdministrationTab.svelte";
 import SettingsConnectionsTab from "./_components/SettingsConnectionsTab.svelte";
 import SettingsProfileTab from "./_components/SettingsProfileTab.svelte";
-import {
-	formatSavedAt,
-	isAccountDirty,
-	isEmailPasswordRequired,
-	isEmailPasswordWanted,
-	needsEmailPassword,
-	planAccountSave,
-	type AccountBaseline,
-} from "./_components/account-form";
 import { getOAuthErrorReasonKey } from "./oauth-return";
 import type { ModelId, UserModelPreference } from "$lib/model-types";
 import type { ReadAloudVoiceSettings } from "$lib/client/api/read-aloud-voices";
@@ -229,61 +219,8 @@ const profileAvailableModels = $derived(
 	availableModels.filter((model) => model.isThirdParty !== false),
 );
 
-let name = $state(initialUserSettings.name ?? "");
-let email = $state(initialUserSettings.email);
-// The account password typed under the email box, which is shown only while
-// the email differs from the saved one: changing it asks for the password.
-let emailPassword = $state("");
-// The server answered that the email needs the password although this page saw
-// no change in the address (the address was changed from another tab, so the
-// saved one this page holds is stale). The box shows until a save lands or the
-// card is discarded, instead of an error about a box that is not there.
-let emailPasswordWanted = $state(false);
-
-let currentPassword = $state("");
-let newPassword = $state("");
-let confirmPassword = $state("");
-let showCurrentPw = $state(false);
-let showNewPw = $state(false);
-let showConfirmPw = $state(false);
-
-// Profile redesign — one identity card under one Save. The baseline is what
-// the server last confirmed; "dirty", "what would this Save do" and "when
-// did it last go clean" are all measured against it (see account-form.ts).
-// The page owns the baseline and the writes that change it.
-let accountBaseline = $state<AccountBaseline>({
-	name: initialUserSettings.name ?? "",
-	email: initialUserSettings.email,
-});
-let accountSaving = $state(false);
-let accountSavedAt = $state<Date | null>(null);
-// How many other devices the last password change signed out. The card names
-// it while it is above zero, so a phone that quietly stopped working is not a
-// surprise; the next Save or a Discard puts it away.
-let signedOutOtherDevices = $state(0);
-
-const accountValues = $derived({
-	name,
-	email,
-	emailPassword,
-	emailPasswordWanted,
-	currentPassword,
-	newPassword,
-	confirmPassword,
-});
-const accountDirty = $derived(isAccountDirty(accountValues, accountBaseline));
-const accountSavedAtLabel = $derived(
-	accountSavedAt ? formatSavedAt(accountSavedAt, $uiLanguage) : "",
-);
-// The identity card now PRINTS the name and the email above the boxes that
-// edit them, so they have to be the saved values, not the ones the server
-// load happened to ship with. `data.userSettings` is not re-fetched after a
-// PATCH, so reading it there left "Admin User / admin@local" standing over
-// an input that already said something else. The baseline is by definition
-// what the server last confirmed, so it is the right source for both.
-const savedDisplayName = $derived(
-	accountBaseline.name.trim() || accountBaseline.email,
-);
+let savedName = $state(initialUserSettings.name ?? "");
+let savedEmail = $state(initialUserSettings.email);
 
 let selectedModel = $state<UserModelPreference>(
 	initialPreferences.preferredModel,
@@ -567,40 +504,20 @@ async function handleExcludedUsersChange(userIds: string[]) {
 }
 
 async function removePhoto() {
+	if (removingPhoto) return;
 	removingPhoto = true;
 	try {
 		await deleteAvatar();
 		setAvatarRemoved();
+		showPictureEditor = false;
 	} catch {
-		// Non-fatal
+		showToast({ type: "error", message: $t("account.photoRemoveFailed") });
 	} finally {
 		removingPhoto = false;
 	}
 }
 
-/**
- * One Save for the whole identity card.
- *
- * Which of the two calls it makes is decided by planAccountSave, not by
- * which button was pressed: name/email go only when they changed, the
- * password goes only when the user actually typed into one of the three
- * boxes. Both requests are awaited so a half-applied save reports the half
- * that failed rather than claiming success.
- */
-function clearPasswordFields() {
-	currentPassword = "";
-	newPassword = "";
-	confirmPassword = "";
-}
-
-/**
- * The line for an account action the server refused: a Save on the identity
- * card, or one of the four actions that confirm with the password (the data
- * archive, clear memory, clear workspace, delete account). A refusal that
- * carries a key the dictionary knows (a wrong password, a throttled one) is
- * read in the reader's language; anything else is the server's own sentence,
- * as it always was.
- */
+/** Localize recognized account refusals, including password checks. */
 function accountErrorMessage(error: unknown): string {
 	if (error instanceof ApiError && error.errorKey) {
 		const key = error.errorKey as I18nKey;
@@ -611,75 +528,14 @@ function accountErrorMessage(error: unknown): string {
 	return errorMessage(error);
 }
 
-async function saveAccount() {
-	const plan = planAccountSave(
-		{
-			name,
-			email,
-			emailPassword,
-			emailPasswordWanted,
-			currentPassword,
-			newPassword,
-			confirmPassword,
-		},
-		accountBaseline,
-	);
-	if (!plan.ok) {
-		showToast({
-			type: "error",
-			message: $t(plan.errorKey, plan.errorParams),
-		});
-		return;
-	}
-
-	accountSaving = true;
-	signedOutOtherDevices = 0;
-	try {
-		if (plan.saveProfile) {
-			const saved = await updateProfile({
-				name: name.trim() || null,
-				email,
-				// Only a changed address carries the password (or one the server
-				// has said it wants one for); a rename sends none.
-				...(needsEmailPassword(accountValues, accountBaseline)
-					? { currentPassword: emailPassword }
-					: {}),
-			});
-			// What the server holds, not what was typed: it trims the name and
-			// lowercases the address, and keeps the stored address when only its
-			// letters changed. The card shows that, so it never claims an address
-			// the server does not have.
-			name = saved.name ?? "";
-			email = saved.email;
-			accountBaseline = { name, email };
-			emailPassword = "";
-			emailPasswordWanted = false;
-		}
-		if (plan.savePassword) {
-			const changed = await updatePassword({ currentPassword, newPassword });
-			signedOutOtherDevices = changed.signedOutOtherDevices;
-			clearPasswordFields();
-		}
-		accountSavedAt = new Date();
-		showToast({ type: "success", message: $t(plan.successKey) });
-	} catch (error: unknown) {
-		// The server wants the account password for the email although the page
-		// saw no change: show the box the message is about.
-		if (isEmailPasswordRequired(error)) emailPasswordWanted = true;
-		showToast({ type: "error", message: accountErrorMessage(error) });
-	} finally {
-		accountSaving = false;
-	}
+async function saveName(name: string) {
+	const saved = await updateProfile({ name });
+	savedName = saved.name ?? "";
 }
 
-/** Put the card back to what the server last confirmed. */
-function discardAccount() {
-	name = accountBaseline.name;
-	email = accountBaseline.email;
-	emailPassword = "";
-	emailPasswordWanted = false;
-	clearPasswordFields();
-	signedOutOtherDevices = 0;
+async function saveEmail(email: string, currentPassword: string) {
+	const saved = await updateProfile({ email, currentPassword });
+	savedEmail = saved.email;
 }
 
 async function changePersonality(id: string | null) {
@@ -1405,31 +1261,17 @@ $effect(() => {
 	<SettingsProfileTab
 				bind:activityViewOpen={() => activityViewOpen, setActivityView}
 		userId={data.userSettings.id}
-				userDisplayName={savedDisplayName}
-				userEmail={accountBaseline.email}
+				{savedName}
+				{savedEmail}
 				profilePicture={$avatarState.profilePicture}
 				cacheBuster={$avatarState.cacheBuster}
-				{removingPhoto}
 				onOpenPictureEditor={() => (showPictureEditor = true)}
-				onRemovePhoto={removePhoto}
-				bind:name
-				bind:email
-				bind:emailPassword
-				emailPasswordWanted={isEmailPasswordWanted(accountValues, accountBaseline)}
-				bind:currentPassword
-				bind:newPassword
-				bind:confirmPassword
-				bind:showCurrentPw
-				bind:showNewPw
-				bind:showConfirmPw
-				{accountSaving}
-				{accountDirty}
-				savedAtLabel={accountSavedAtLabel}
-				{signedOutOtherDevices}
+				onSaveName={saveName}
+				onSaveEmail={saveEmail}
+				onChangePassword={updatePassword}
+				{accountErrorMessage}
 				twoStep={twoStepStatus}
 				onTwoStepChanged={(next) => (twoStepStatus = next)}
-				onSaveAccount={saveAccount}
-				onDiscardAccount={discardAccount}
 				availableModels={profileAvailableModels}
 				{selectedModel}
 				{effectiveModel}
@@ -1485,6 +1327,9 @@ $effect(() => {
 
 {#if showPictureEditor}
 	<ProfilePictureEditor
+		phonePresentation="sheet"
+		onRemovePhoto={$avatarState.profilePicture ? removePhoto : undefined}
+		{removingPhoto}
 		onClose={() => (showPictureEditor = false)}
 		onUploaded={() => {
 			setAvatarUploaded(data.userSettings.id);

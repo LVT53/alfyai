@@ -126,29 +126,28 @@ test.describe("Settings — desktop", () => {
 		await expect(page.getByText("Connected to Google.")).toHaveCount(0);
 	});
 
-	test("one Save, with Discard inert until something is dirty", async ({
+	test("saves a name on blur and opens the password sheet independently", async ({
 		page,
 	}) => {
 		await openSettings(page);
-
-		const save = page.getByTestId("account-save");
-		const discard = page.getByTestId("account-discard");
-		await expect(save).toBeVisible();
-		await expect(discard).toBeDisabled();
-
-		// Two Saves became one.
-		await expect(
-			page.getByRole("button", { name: "Change Password", exact: true }),
-		).toHaveCount(0);
-
 		const nameField = page.getByRole("textbox", { name: "Display Name" });
 		const original = await nameField.inputValue();
-		await nameField.fill(`${original} edited`);
-		await expect(discard).toBeEnabled();
 
-		await discard.click();
-		await expect(nameField).toHaveValue(original);
-		await expect(discard).toBeDisabled();
+		try {
+			await nameField.fill(`${original} edited`);
+			await nameField.press("Tab");
+			await expect(page.getByTestId("account-name-status")).toHaveText("Saved");
+
+			await page.getByRole("button", { name: "Change password" }).click();
+			const sheet = page.getByRole("dialog", { name: "Change password" });
+			await expect(sheet.getByLabel("Current password")).toBeVisible();
+			await sheet.getByRole("button", { name: "Cancel" }).click();
+			await expect(sheet).toBeHidden();
+		} finally {
+			await nameField.fill(original);
+			await nameField.press("Tab");
+			await expect(page.getByTestId("account-name-status")).toHaveText("Saved");
+		}
 	});
 
 	test("rows light up on hover without moving", async ({ page }) => {
@@ -448,21 +447,32 @@ test.describe("Settings — 390px", () => {
 		}
 	});
 
-	test("every control in the identity card is at least 44px tall", async ({
+	test("every Account row action and password eye is at least 44px tall", async ({
 		page,
 	}) => {
 		await openSettings(page);
 
 		for (const target of [
-			page.getByTestId("account-save"),
-			page.getByTestId("account-discard"),
+			page.getByRole("button", { name: "Change photo" }),
+			page.getByRole("button", { name: "Change email" }),
+			page.getByRole("button", { name: "Change password" }),
 			page.getByRole("textbox", { name: "Display Name" }),
-			page.getByLabel("Current password"),
 		]) {
 			const box = await target.boundingBox();
 			if (!box) throw new Error("Control did not lay out");
 			expect(box.height).toBeGreaterThanOrEqual(44);
 		}
+
+		await page.getByRole("button", { name: "Change password" }).click();
+		const sheet = page.getByRole("dialog", { name: "Change password" });
+		const eyes = sheet.getByRole("button", { name: "Show password" });
+		await expect(eyes).toHaveCount(3);
+		for (const eye of await eyes.all()) {
+			const box = await eye.boundingBox();
+			expect(box?.height).toBeGreaterThanOrEqual(44);
+			expect(box?.width).toBeGreaterThanOrEqual(44);
+		}
+		await sheet.getByRole("button", { name: "Cancel" }).click();
 
 		const seg = page
 			.getByRole("group", { name: "Appearance" })

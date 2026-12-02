@@ -183,7 +183,7 @@ const guideDict = {
 			"On a computer, Enter sends your message and Shift+Enter starts a new line.",
 		"guide.entry.twoStep.name": "Two-step sign-in",
 		"guide.entry.twoStep.line":
-			"In Account, require a code from your phone as well as your password.",
+			"In Account, turn on two-step sign-in, scan the code with an authenticator app and save your backup codes.",
 		"guide.entry.yourData.name": "Your data",
 		"guide.entry.yourData.line":
 			"In Data & privacy, download your data, bring in your ChatGPT history, or delete your account.",
@@ -373,7 +373,7 @@ const guideDict = {
 			"Számítógépen az Enter elküldi az üzenetet, a Shift+Enter új sort kezd.",
 		"guide.entry.twoStep.name": "Kétlépcsős bejelentkezés",
 		"guide.entry.twoStep.line":
-			"A Fiók szakaszban beállíthatod, hogy a jelszó mellé kód is kelljen a telefonodról.",
+			"A Fiók szakaszban kapcsold be a kétlépcsős bejelentkezést, olvasd be a kódot egy hitelesítő alkalmazással, majd mentsd el a tartalék kódokat.",
 		"guide.entry.yourData.name": "Az adataid",
 		"guide.entry.yourData.line":
 			"Az Adatok és adatvédelem szakaszban letöltheted az adataidat, importálhatod a ChatGPT-beszélgetéseidet vagy törölheted a fiókodat.",

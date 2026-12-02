@@ -233,8 +233,8 @@ export async function fetchUserSettings(
 }
 
 interface ProfileUpdateParams {
-	name: string | null;
-	email: string;
+	name?: string;
+	email?: string;
 	/**
 	 * The account password. The server asks for it, and only it, when the
 	 * address differs from the saved one; a rename sends none.
@@ -332,12 +332,7 @@ export async function uploadAvatar(image: Blob): Promise<void> {
 	);
 }
 
-/**
- * Saves the name and the email, and hands back what the server now holds. That
- * is not always what was sent: the name is trimmed, the address is lowercased,
- * and an address that only differs in letters from the stored one is not a
- * change, so the stored one stands. The Profile card shows this answer.
- */
+/** Updates the supplied profile fields and returns their persisted values. */
 export async function updateProfile(
 	params: ProfileUpdateParams,
 ): Promise<{ name: string | null; email: string }> {

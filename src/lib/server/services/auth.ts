@@ -143,8 +143,8 @@ export type ProfileUpdateResult =
  * sign-in's comparison and limiter, so a stolen session alone cannot take over
  * the address), and the password is checked BEFORE the answer to "is this
  * address taken", so a session without it cannot learn which addresses have
- * accounts. The card sends the email along with a rename, so an address that
- * only differs in letters or spaces is not a change and needs no password.
+ * accounts. A name-only request leaves the email alone. Changes in the
+ * address's case or surrounding whitespace need no password.
  */
 export async function updateOwnProfile(
 	userId: string,

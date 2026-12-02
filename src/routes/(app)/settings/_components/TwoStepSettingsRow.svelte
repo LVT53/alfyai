@@ -108,18 +108,13 @@ function handleSetupConfirmed() {
 </script>
 
 <div
-	class="two-step-row"
+	class="setting setting--center two-step-row"
 	data-testid="two-step-row"
 	use:spotlightTarget={"settings.twoStep"}
 >
 	<div class="two-step-text">
 		<p class="two-step-title">
 			{$t('profileTab.twoStepTitle')}
-			{#if status.enabled}
-				<span class="two-step-badge" data-testid="two-step-on-badge">
-					{$t('profileTab.twoStepOnBadge')}
-				</span>
-			{/if}
 		</p>
 		<p class="two-step-help">{description}</p>
 		{#if status.enabled && status.backupCodesLeft <= 2}
@@ -130,6 +125,9 @@ function handleSetupConfirmed() {
 	</div>
 
 	<div class="two-step-actions">
+		<span class="two-step-badge" class:enabled={status.enabled} data-testid="two-step-status">
+			{$t(status.enabled ? 'account.twoStepOn' : 'account.twoStepOff')}
+		</span>
 		{#if status.enabled}
 			<button
 				type="button"
@@ -249,22 +247,11 @@ function handleSetupConfirmed() {
 
 <style>
 	.two-step-row {
-		display: flex;
 		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-md);
-		/* A box half a rem wider than the words on each side, the width given back
-		   by the negative margin, so the row lays out as it always did. The feature
-		   guide's Show me rings this row, and a ring that touches the words looks
-		   cramped. */
-		padding: var(--space-md) 0.5rem;
-		margin: 0 -0.5rem;
-		border-radius: var(--radius-md);
 	}
 
 	.two-step-text {
-		flex: 1 1 18rem;
+		flex: 1 1 12rem;
 		min-width: 0;
 	}
 
@@ -283,10 +270,15 @@ function handleSetupConfirmed() {
 		align-items: center;
 		padding: 0.05rem 0.45rem;
 		border-radius: var(--radius-sm);
-		background: color-mix(in srgb, var(--success) 14%, var(--surface-page));
-		color: color-mix(in srgb, var(--success) 72%, var(--text-primary));
+		background: var(--surface-page);
+		color: var(--text-muted);
+		border: 1px solid var(--border-default);
 		font-size: 0.6875rem;
 		font-weight: 600;
+	}
+
+	.two-step-badge.enabled {
+		color: var(--success-text);
 	}
 
 	.two-step-help {
@@ -305,7 +297,11 @@ function handleSetupConfirmed() {
 	.two-step-actions {
 		display: flex;
 		flex-wrap: wrap;
+		align-items: center;
 		gap: 0.5rem;
+	}
+	.two-step-actions > button {
+		min-height: 44px;
 	}
 
 	.two-step-prompt {

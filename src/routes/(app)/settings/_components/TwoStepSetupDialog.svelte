@@ -1,6 +1,6 @@
 <script lang="ts">
 import { Check, Copy, KeyRound } from "@lucide/svelte";
-import { onMount } from "svelte";
+import { onMount, tick } from "svelte";
 import DialogShell from "$lib/components/ui/DialogShell.svelte";
 import Spinner from "$lib/components/ui/Spinner.svelte";
 import { t } from "$lib/i18n";
@@ -36,6 +36,8 @@ let backupCodes = $state<string[]>([]);
 let signedOutOtherDevices = $state(0);
 let keyCopied = $state(false);
 let codeInput = $state<HTMLInputElement | null>(null);
+let stepLabel = $state<HTMLParagraphElement>();
+let nextButton = $state<HTMLButtonElement>();
 
 onMount(() => {
 	void (async () => {
@@ -47,10 +49,17 @@ onMount(() => {
 	})();
 });
 
-$effect(() => {
-	if (step !== 2) return;
-	void Promise.resolve().then(() => codeInput?.focus());
-});
+async function nextStep() {
+	step = 2;
+	await tick();
+	codeInput?.focus();
+}
+
+async function previousStep() {
+	step = 1;
+	await tick();
+	nextButton?.focus();
+}
 
 async function copyKey() {
 	if (!setup) return;
@@ -72,6 +81,8 @@ async function confirmCode() {
 		signedOutOtherDevices = result.signedOutOtherDevices;
 		step = 3;
 		onConfirmed(result);
+		await tick();
+		stepLabel?.focus();
 	} catch (error) {
 		confirmError = twoStepErrorMessage(error, $t);
 	} finally {
@@ -96,13 +107,14 @@ const keyCopyLabel = $derived(
 
 <DialogShell
 	{title}
-	onClose={step === 3 ? undefined : onClose}
+	onClose={step === 3 || confirming ? undefined : onClose}
 	maxWidthClass="max-w-[38rem]"
 	zIndexClass="z-panel-dialog"
 	phonePresentation="sheet"
+	scrollPanel
 >
 	<div class="two-step-dialog">
-		<p class="two-step-step" data-testid="two-step-setup-step">
+		<p class="two-step-step" data-testid="two-step-setup-step" aria-live="polite" tabindex="-1" bind:this={stepLabel}>
 			{$t('profileTab.twoStepStepOf', { step })}
 		</p>
 
@@ -152,7 +164,8 @@ const keyCopyLabel = $derived(
 					type="button"
 					class="btn-primary"
 					disabled={!setup}
-					onclick={() => (step = 2)}
+					bind:this={nextButton}
+					onclick={nextStep}
 				>
 					{$t('profileTab.twoStepNext')}
 				</button>
@@ -169,14 +182,13 @@ const keyCopyLabel = $derived(
 				autocomplete="one-time-code"
 				inputmode="numeric"
 				pattern="[0-9]*"
-				maxlength="6"
 				spellcheck="false"
 				bind:this={codeInput}
 				value={code}
 				oninput={(event) => {
-					code = (event.currentTarget as HTMLInputElement).value
-						.replace(/\D/g, "")
-						.slice(0, 6);
+					const input = event.currentTarget;
+					code = input.value.replace(/\D/g, "").slice(0, 6);
+					input.value = code;
 					confirmError = '';
 				}}
 				onkeydown={(event) => {
@@ -196,8 +208,8 @@ const keyCopyLabel = $derived(
 			{/if}
 
 			<div class="two-step-actions">
-				<button type="button" class="btn-secondary" onclick={onClose}>
-					{$t('common.cancel')}
+				<button type="button" class="btn-secondary" onclick={previousStep} disabled={confirming}>
+					{$t('account.twoStepBack')}
 				</button>
 				<button
 					type="button"
@@ -232,8 +244,6 @@ const keyCopyLabel = $derived(
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-md);
-		max-height: calc(100vh - 6rem);
-		overflow-y: auto;
 	}
 
 	.two-step-step {
@@ -325,6 +335,15 @@ const keyCopyLabel = $derived(
 		gap: var(--space-sm);
 		font-size: 0.875rem;
 		color: var(--text-muted);
+	}
+
+	.two-step-key .mini-btn,
+	.two-step-actions > button {
+		min-height: 44px;
+	}
+
+	.two-step-key .mini-btn {
+		min-width: 44px;
 	}
 
 	.two-step-actions {

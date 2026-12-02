@@ -19,11 +19,9 @@ it("tabs to the eye and announces whether the password is visible", async () => 
 	expect(password).toHaveFocus();
 	await user.tab();
 	expect(eye).toHaveFocus();
-	expect(eye).toHaveAttribute("aria-pressed", "false");
 
 	await user.keyboard("[Space]");
-	expect(eye).toHaveAttribute("aria-pressed", "true");
-	expect(eye).toHaveAccessibleName("Show password");
+	expect(eye).toHaveAccessibleName("Hide password");
 	expect(eye).toHaveAttribute("title", "Hide password");
 	expect(password).toHaveAttribute("type", "text");
 	expect(password).toHaveValue("secret");

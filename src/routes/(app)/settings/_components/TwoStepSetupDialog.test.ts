@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from "@testing-library/svelte";
+import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "$lib/client/api/http";
 
@@ -56,6 +56,21 @@ beforeEach(() => {
 });
 
 describe("TwoStepSetupDialog", () => {
+	it("returns to the QR and accepts a code pasted with separators", async () => {
+		renderDialog();
+		await screen.findByTestId("two-step-key");
+		await fireEvent.click(screen.getByRole("button", { name: "Next" }));
+		await fireEvent.click(screen.getByRole("button", { name: "Back" }));
+		expect(screen.getByText("Step 1 of 3")).toBeInTheDocument();
+		expect(screen.getByTestId("two-step-qr")).toBeInTheDocument();
+		await fireEvent.click(screen.getByRole("button", { name: "Next" }));
+		const code = screen.getByRole("textbox");
+		await fireEvent.input(code, { target: { value: "12 34-56" } });
+		expect(code).toHaveValue("123456");
+		await fireEvent.keyDown(code, { key: "Enter" });
+		await waitFor(() => expect(mockConfirm).toHaveBeenCalledWith("123456"));
+	});
+
 	it("step 1 shows the server's QR and the key in groups of four", async () => {
 		renderDialog();
 

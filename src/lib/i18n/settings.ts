@@ -861,7 +861,6 @@ const settingsDict = {
 		settings_interfaceLanguage: "Interface language",
 		settings_interfaceLanguageNote:
 			"The language used for menus and buttons. Title language can be set separately below.",
-		settings_removePhotoA11y: "Remove photo",
 		settings_sectionAccount: "Account",
 		settings_sectionAssistant: "Assistant",
 		settings_sectionDataPrivacy: "Data & privacy",
@@ -876,9 +875,7 @@ const settingsDict = {
 		settings_skillsManagerStatus: "{active} enabled · {disabled} disabled",
 		settings_skillsManagerSummaryLabel: "Skills",
 		settings_skillsManagerTitle: "Skills",
-		settings_uploadPhotoA11y: "Upload photo",
 		settings_campaignsTab: "Campaigns",
-		settings_changePassword: "Change Password",
 		settings_confirmNewPassword: "Confirm new password",
 		settings_createUserBtn: "Create User",
 		settings_createUserDescription:
@@ -943,7 +940,6 @@ const settingsDict = {
 		settings_downloadMyData: "Download my data",
 		settings_downloadingData: "Preparing download...",
 		settings_profileInformation: "Profile Information",
-		settings_profileUpdated: "Profile updated.",
 		settings_removePhoto: "Remove photo",
 		settings_removing: "Removing...",
 		settings_resetAccount: "Reset Account",
@@ -961,7 +957,6 @@ const settingsDict = {
 		settings_systemTab: "System",
 		settings_theme: "Theme",
 		settings_titleLanguage: "Title language",
-		settings_uploadPhoto: "Upload photo",
 		settings_user: "User",
 		settings_userEmailPlaceholder: "user@example.com",
 		settings_usersTab: "Users",
@@ -2024,16 +2019,21 @@ const settingsDict = {
 		"profileTab.learnFromChats": "Learn from our chats",
 		"profileTab.seeRemembers": "See what Alfy remembers",
 
-		// Identity card — one card, one Save.
-		"profileTab.passwordSectionLabel": "Change password — optional",
-		"profileTab.passwordOptionalNote":
-			"Leave the password boxes empty to keep your password. Changing your email asks for your current password.",
-		"profileTab.currentPasswordPlaceholder": "Your password",
+		"account.photo": "Photo",
+		"account.photoHelp": "Shown next to your name.",
+		"account.changePhoto": "Change photo",
+		"account.photoRemoveFailed": "Could not remove your photo. Try again.",
+		"account.nameHelp": "How Alfy greets you.",
+		"account.saved": "Saved",
+		"account.changeEmail": "Change email",
+		"account.saveEmail": "Save email",
+		"account.emailHelp": "Use the new address the next time you sign in.",
+		"account.password": "Password",
+		"account.changePassword": "Change password",
+		"account.twoStepOff": "Off",
+		"account.twoStepOn": "On",
+		"account.twoStepBack": "Back",
 		"profileTab.newPasswordPlaceholder": "At least {count} characters",
-		"profileTab.saveChanges": "Save changes",
-		"profileTab.discard": "Discard",
-		"profileTab.savedAt": "Saved {time}",
-		"profileTab.nothingToSave": "Nothing to save yet.",
 		"profileTab.passwordNeedsCurrent":
 			"Enter your current password to change it.",
 		"profileTab.passwordNeedsNew": "Enter a new password to change it.",
@@ -2042,16 +2042,14 @@ const settingsDict = {
 		"profileTab.currentPasswordWrong": "Current password is incorrect.",
 		"profileTab.currentPasswordTooManyAttempts":
 			"Too many wrong passwords. Please wait a moment and try again.",
-		"profileTab.accountUpdated": "Profile and password updated.",
 		"profileTab.signedOutOtherDevices":
 			"You were signed out on your other devices.",
 
 		// Account security — two-step sign-in (the Account card's row and its
 		// dialogs). Spec §3.4's copy is verbatim; the rest follows its voice.
 		"profileTab.twoStepTitle": "Two-step sign-in",
-		"profileTab.twoStepOnBadge": "On",
 		"profileTab.twoStepOffHelp":
-			"Off. Ask for a code from your phone when you sign in.",
+			"Ask for a code from your phone when you sign in.",
 		"profileTab.twoStepOnHelp":
 			"Since {date}. {count} of {total} backup codes left.",
 		"profileTab.twoStepFewLeft":
@@ -2212,6 +2210,8 @@ const settingsDict = {
 		"avatarEditor.zoomIn": "Zoom in",
 		"avatarEditor.zoomOut": "Zoom out",
 		"avatarEditor.preview": "Preview",
+		"avatarEditor.cropKeyboard":
+			"Photo crop. Use the arrow keys to move the photo.",
 		"avatarEditor.chooseDifferent": "Choose a different image",
 		"avatarEditor.cancel": "Cancel",
 		"avatarEditor.upload": "Upload",
@@ -3101,7 +3101,6 @@ const settingsDict = {
 		settings_interfaceLanguage: "Felület nyelve",
 		settings_interfaceLanguageNote:
 			"A menükben és gombokban használt nyelv. A cím nyelvét lent külön is beállíthatod.",
-		settings_removePhotoA11y: "Kép eltávolítása",
 		settings_sectionAccount: "Fiók",
 		settings_sectionAssistant: "Asszisztens",
 		settings_sectionDataPrivacy: "Adatok és adatvédelem",
@@ -3116,9 +3115,7 @@ const settingsDict = {
 		settings_skillsManagerStatus: "{active} engedélyezve · {disabled} letiltva",
 		settings_skillsManagerSummaryLabel: "Készségek",
 		settings_skillsManagerTitle: "Készségek",
-		settings_uploadPhotoA11y: "Kép feltöltése",
 		settings_campaignsTab: "Kampányok",
-		settings_changePassword: "Jelszó módosítása",
 		settings_confirmNewPassword: "Új jelszó megerősítése",
 		settings_createUserBtn: "Felhasználó létrehozása",
 		settings_createUserDescription:
@@ -3183,7 +3180,6 @@ const settingsDict = {
 		settings_downloadMyData: "Adataim letöltése",
 		settings_downloadingData: "Letöltés előkészítése...",
 		settings_profileInformation: "Profiladatok",
-		settings_profileUpdated: "Profil frissítve.",
 		settings_removePhoto: "Kép eltávolítása",
 		settings_removing: "Eltávolítás...",
 		settings_resetAccount: "Fiók visszaállítása",
@@ -3201,7 +3197,6 @@ const settingsDict = {
 		settings_systemTab: "Rendszer",
 		settings_theme: "Téma",
 		settings_titleLanguage: "Cím nyelve",
-		settings_uploadPhoto: "Kép feltöltése",
 		settings_user: "Felhasználó",
 		settings_userEmailPlaceholder: "felhasznalo@example.com",
 		settings_usersTab: "Felhasználók",
@@ -4294,16 +4289,22 @@ const settingsDict = {
 		"profileTab.learnFromChats": "Tanulás a beszélgetéseinkből",
 		"profileTab.seeRemembers": "Mit jegyzett meg Alfy",
 
-		// Fiókkártya — egy kártya, egy Mentés.
-		"profileTab.passwordSectionLabel": "Jelszócsere — nem kötelező",
-		"profileTab.passwordOptionalNote":
-			"Ha üresen hagyod a jelszómezőket, a jelszó nem változik. Az e-mail-cím módosításához a jelenlegi jelszavad kell.",
-		"profileTab.currentPasswordPlaceholder": "A jelszavad",
+		"account.photo": "Fotó",
+		"account.photoHelp": "A neved mellett jelenik meg.",
+		"account.changePhoto": "Fotó módosítása",
+		"account.photoRemoveFailed":
+			"Nem sikerült eltávolítani a fotót. Próbáld újra.",
+		"account.nameHelp": "Alfy így szólít meg.",
+		"account.saved": "Mentve",
+		"account.changeEmail": "E-mail módosítása",
+		"account.saveEmail": "E-mail mentése",
+		"account.emailHelp": "A következő bejelentkezéskor az új címet használd.",
+		"account.password": "Jelszó",
+		"account.changePassword": "Jelszó módosítása",
+		"account.twoStepOff": "Ki",
+		"account.twoStepOn": "Be",
+		"account.twoStepBack": "Vissza",
 		"profileTab.newPasswordPlaceholder": "Legalább {count} karakter",
-		"profileTab.saveChanges": "Változások mentése",
-		"profileTab.discard": "Elvetés",
-		"profileTab.savedAt": "Mentve {time}",
-		"profileTab.nothingToSave": "Egyelőre nincs mit menteni.",
 		"profileTab.passwordNeedsCurrent":
 			"Add meg a jelenlegi jelszavad a cseréhez.",
 		"profileTab.passwordNeedsNew": "Add meg az új jelszót a cseréhez.",
@@ -4312,16 +4313,13 @@ const settingsDict = {
 		"profileTab.currentPasswordWrong": "Hibás a jelenlegi jelszó.",
 		"profileTab.currentPasswordTooManyAttempts":
 			"Túl sok hibás jelszó. Várj egy pillanatot, majd próbáld újra.",
-		"profileTab.accountUpdated": "A profil és a jelszó frissült.",
 		"profileTab.signedOutOtherDevices":
 			"A többi eszközödön kijelentkeztettünk.",
 
 		// Fiókbiztonság — kétlépcsős bejelentkezés (a fiókkártya sora és a
 		// párbeszédei). A spec §3.4 szövege szó szerinti.
 		"profileTab.twoStepTitle": "Kétlépcsős bejelentkezés",
-		"profileTab.twoStepOnBadge": "Bekapcsolva",
-		"profileTab.twoStepOffHelp":
-			"Kikapcsolva. Bejelentkezéskor kérj kódot a telefonodról.",
+		"profileTab.twoStepOffHelp": "Bejelentkezéskor kérj kódot a telefonodról.",
 		"profileTab.twoStepOnHelp":
 			"Bekapcsolva: {date}. {count} / {total} tartalékkód maradt.",
 		"profileTab.twoStepFewLeft":
@@ -4470,6 +4468,8 @@ const settingsDict = {
 		"avatarEditor.zoomIn": "Nagyítás",
 		"avatarEditor.zoomOut": "Kicsinyítés",
 		"avatarEditor.preview": "Előnézet",
+		"avatarEditor.cropKeyboard":
+			"Fotó kivágása. A nyílbillentyűkkel mozgathatod a fotót.",
 		"avatarEditor.chooseDifferent": "Másik kép választása",
 		"avatarEditor.cancel": "Mégse",
 		"avatarEditor.upload": "Feltöltés",

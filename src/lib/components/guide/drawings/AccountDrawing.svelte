@@ -1,7 +1,6 @@
 <script lang="ts">
 /**
- * The Your account section's drawing: four sections from the Settings page. At the left, the account card's two-step row (under a rule and
- * the password's box) and the Your Activity card; at the right, the
+ * The Your account section's drawing: four sections from the Settings page. At the left, the account card's password and two-step rows and the Your Activity card; at the right, the
  * Preferences card's Appearance and Interface language and the Data & privacy
  * card's Import and Download rows.
  *
@@ -27,10 +26,12 @@ let { lit = null }: { lit?: string | null } = $props();
 	<div class="page">
 		<div class="column">
 			<DrawnSettingsCard title="settings_sectionAccount">
-				<span class="drawn-field"><DrawnBar width="50%" tone="soft" /></span>
-				<div class="rule"></div>
+				<DrawnSettingsRow label="account.password">
+					<DrawnButton variant="secondary" word="account.changePassword" />
+				</DrawnSettingsRow>
 				<DrawnSpot spot="twoStep" {lit} bleed={4}>
-					<DrawnSettingsRow label="profileTab.twoStepTitle" help={['92%', '66%']} stacked>
+					<DrawnSettingsRow label="profileTab.twoStepTitle" help={['92%', '66%']} stacked divider>
+						<span class="drawn-status">{$t('account.twoStepOff')}</span>
 						<DrawnButton variant="secondary" word="profileTab.twoStepTurnOn" icon={ShieldCheck} />
 					</DrawnSettingsRow>
 				</DrawnSpot>
@@ -93,21 +94,10 @@ let { lit = null }: { lit?: string | null } = $props();
 		min-width: 0;
 	}
 
-	/* The password's box above the rule that opens the two-step row. */
-	.drawn-field {
-		display: flex;
-		align-items: center;
-		height: calc(var(--u) * 13);
-		padding: 0 calc(var(--u) * 6);
-		border: 1px solid var(--border-default);
-		border-radius: calc(var(--u) * 4);
-		background: var(--surface-page);
-	}
-
-	.rule {
-		height: 1px;
-		margin: calc(var(--u) * 6) 0 calc(var(--u) * 2);
-		background: var(--border-default);
+	.drawn-status {
+		padding: 0 calc(var(--u) * 4);
+		color: var(--text-muted);
+		font-size: calc(var(--u) * 8);
 	}
 
 	/* The hero of Your Activity: its figure, what it counts and how it splits. */

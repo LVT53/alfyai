@@ -209,7 +209,7 @@ test("turns two-step sign-in on through all three steps", async ({ page }) => {
 	await turnOn(page);
 
 	// The Account card says it is on, since today, with all ten codes.
-	await expect(page.getByTestId("two-step-on-badge")).toBeVisible();
+	await expect(page.getByTestId("two-step-status")).toBeVisible();
 });
 
 test("signs out and signs in with a code", async ({ page }) => {
@@ -280,7 +280,7 @@ test("turns two-step sign-in off with a backup code", async ({ page }) => {
 	await dialog.getByRole("button", { name: "Confirm" }).click();
 
 	await expect(dialog).toBeHidden();
-	await expect(page.getByTestId("two-step-row")).toContainText("Off.");
+	await expect(page.getByTestId("two-step-status")).toHaveText("Off");
 	await expect(page.getByRole("button", { name: "Turn on" })).toBeVisible();
 });
 
