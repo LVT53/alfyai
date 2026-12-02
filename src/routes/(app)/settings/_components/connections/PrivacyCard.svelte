@@ -32,7 +32,7 @@ let {
 } = $props();
 </script>
 
-<section class="settings-card privacy-card" data-testid="connections-locality">
+<section data-kit class="card privacy-card" data-testid="connections-locality">
 	<Toggle
 		checked={localDistill}
 		disabled={loading || loadFailed}

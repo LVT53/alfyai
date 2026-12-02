@@ -1,7 +1,7 @@
 <script lang="ts">
-import { untrack } from "svelte";
+import { onDestroy, untrack } from "svelte";
 import { Brain, FileText } from "@lucide/svelte";
-import { goto, invalidateAll } from "$app/navigation";
+import { goto, invalidateAll, preloadData } from "$app/navigation";
 import { ApiError } from "$lib/client/api/http";
 import { browser } from "$app/environment";
 import { page as kitPage } from "$app/state";
@@ -37,6 +37,7 @@ import {
 	type SectionIndexItem,
 } from "$lib/components/ui/section-index";
 import { t } from "$lib/i18n";
+import { showToast } from "$lib/stores/toast";
 
 import KnowledgeMemoryView from "./_components/KnowledgeMemoryView.svelte";
 import DocumentsList from "./_components/DocumentsList.svelte";
@@ -54,7 +55,7 @@ import { toWorkspaceDocument } from "./_helpers";
 import {
 	type DocumentTypeFilter,
 	parseFileFamilyFilter,
-	parseKnowledgeKindFilter,
+	parseKnowledgeKindFilters,
 } from "./_components/documents-table";
 import type { Snapshot } from "@sveltejs/kit";
 import { readMemoryLink } from "./_components/memory-link";
@@ -102,7 +103,19 @@ let activeTab = $state<KnowledgeTab>(
 );
 let documents = $state<KnowledgeDocumentItem[]>(initialDocuments);
 let deletingArtifactIds = $state(new Set<string>());
-let manageError = $state("");
+function reportDocumentFailure(message: string, retry?: () => unknown) {
+	showToast({
+		type: "error",
+		message,
+		actionLabel: retry ? $t("common.tryAgain") : undefined,
+		onAction: retry
+			? () => {
+					void retry();
+				}
+			: undefined,
+		duration: retry ? 8000 : undefined,
+	});
+}
 
 /**
  * Which projects know each visible document (Slice E), asked once for the
@@ -114,14 +127,24 @@ let manageError = $state("");
  * key, so its row simply draws no token.
  */
 let linkedProjectsByArtifactId = $state<Record<string, string[]>>({});
+let linkedProjectsRequest = 0;
 
 async function loadLinkedProjects(artifactIds: string[]): Promise<void> {
+	const request = ++linkedProjectsRequest;
 	if (artifactIds.length === 0) {
 		linkedProjectsByArtifactId = {};
 		return;
 	}
 	try {
-		linkedProjectsByArtifactId = await fetchProjectKnowledgeLinks(artifactIds);
+		const links: Record<string, string[]> = {};
+		for (let start = 0; start < artifactIds.length; start += 200) {
+			const batch = await fetchProjectKnowledgeLinks(
+				artifactIds.slice(start, start + 200),
+			);
+			if (request !== linkedProjectsRequest) return;
+			Object.assign(links, batch);
+		}
+		linkedProjectsByArtifactId = links;
 	} catch {
 		// Left as it was.
 	}
@@ -144,18 +167,11 @@ let workspaceOpenRequest = $state<{
 	document: DocumentWorkspaceItem;
 } | null>(null);
 
-function coerceDocumentPaginationLimit(
-	value: number | null | undefined,
-): 20 | 50 | 100 {
-	return value === 50 || value === 100 ? value : 20;
-}
-
-const initialDocumentPaginationLimit = coerceDocumentPaginationLimit(
-	initialLibrary?.pagination.pageSize,
-);
-let documentPaginationLimit = $state<20 | 50 | 100>(
-	initialDocumentPaginationLimit,
-);
+const initialDocumentPaginationLimit =
+	initialLibrary?.pagination.pageSize ?? 20;
+let documentPaginationLimit = $state(initialDocumentPaginationLimit);
+let documentStartPage = $derived(data.library?.startPage ?? 1);
+let documentVisibleStartPage = $state(initialLibrary?.windowStartPage ?? 1);
 let documentCurrentPage = $state(initialLibrary?.pagination.page ?? 1);
 let documentTotalItems = $state(
 	initialLibrary?.pagination.totalItems ?? initialDocuments.length,
@@ -171,8 +187,11 @@ let documentSortKey = $state<DocumentSortKey>(
 let documentSortDirection = $state<SortDirection>(
 	initialLibrary?.sort.direction ?? "desc",
 );
-let documentTypeFilter = $state<DocumentTypeFilter>(
-	getDocumentTypeFilterFromUrl(kitPage.url),
+let documentTypeFilters = $state(
+	parseKnowledgeKindFilters(kitPage.url.searchParams),
+);
+let documentProjectOnly = $state(
+	kitPage.url.searchParams.get("project") === "1",
 );
 let documentCountsByKind = $state<
 	Record<KnowledgeDocumentKindFilter, number> | undefined
@@ -193,12 +212,7 @@ let knowledgeSections = $derived<SectionIndexItem[]>([
 		label: $t("knowledge.documents"),
 		icon: FileText,
 		href: `${buildKnowledgeLibraryUrl({ tab: "documents" })}#documents`,
-		count: documentCountsByKind
-			? Object.values(documentCountsByKind).reduce(
-					(total, count) => total + count,
-					0,
-				)
-			: documentTotalItems,
+		count: data.library?.totalSearchMatches ?? documentTotalItems,
 		testId: "knowledge-section-documents",
 		spotlight: "knowledge.library",
 	},
@@ -223,7 +237,9 @@ function getKnowledgeTabFromUrl(url: URL, includeHash = browser): KnowledgeTab {
 		searchParams.has("page") ||
 		searchParams.has("pageSize") ||
 		searchParams.has("type") ||
-		searchParams.has("family");
+		searchParams.has("family") ||
+		searchParams.has("project") ||
+		searchParams.has("more");
 	// The page opens on Documents (friction audit F23, ruling 77): it is what most
 	// visits are for, and the Memory Profile is one explicit tab (`?tab=memory`,
 	// which the home notice's review link and the Settings link carry) away.
@@ -234,14 +250,6 @@ function getKnowledgeTabFromUrl(url: URL, includeHash = browser): KnowledgeTab {
 		sectionFromHash(url.hash, ["documents", "memory"]) === "memory"
 		? "memory"
 		: "documents";
-}
-
-// `?type=` / `?family=` read through the route's shared parsers (the server
-// load uses the same ones): module imports, so the `$state` initialisers above
-// can call them — a local `const` allowlist declared below its first use threw
-// "Cannot access … before initialization" on any `?type=` link (Task 20).
-function getDocumentTypeFilterFromUrl(url: URL): DocumentTypeFilter {
-	return parseKnowledgeKindFilter(url.searchParams.get("type")) ?? "all";
 }
 
 function getFileFamilyFilterFromUrl(url: URL): FileFamily | null {
@@ -269,7 +277,9 @@ function syncDocumentUrlState(
 		sortDirection: SortDirection;
 		page: number;
 		pageSize: number;
-		typeFilter: DocumentTypeFilter;
+		typeFilters: readonly DocumentTypeFilter[];
+		projectOnly: boolean;
+		startPage: number;
 		fileFamilyFilter: FileFamily | null;
 	},
 ) {
@@ -282,6 +292,8 @@ function syncDocumentUrlState(
 		searchParams.delete("pageSize");
 		searchParams.delete("type");
 		searchParams.delete("family");
+		searchParams.delete("project");
+		searchParams.delete("more");
 		return;
 	}
 
@@ -308,12 +320,15 @@ function syncDocumentUrlState(
 		"pageSize",
 		params.pageSize !== 20 ? String(params.pageSize) : null,
 	);
+	searchParams.delete("type");
+	for (const type of params.typeFilters) searchParams.append("type", type);
+	syncSearchParam(searchParams, "family", params.fileFamilyFilter);
+	syncSearchParam(searchParams, "project", params.projectOnly ? "1" : null);
 	syncSearchParam(
 		searchParams,
-		"type",
-		params.typeFilter === "all" ? null : params.typeFilter,
+		"more",
+		params.startPage < params.page ? String(params.startPage) : null,
 	);
-	syncSearchParam(searchParams, "family", params.fileFamilyFilter);
 }
 
 function buildKnowledgeLibraryUrl(params: {
@@ -321,9 +336,10 @@ function buildKnowledgeLibraryUrl(params: {
 	sortKey?: DocumentSortKey;
 	sortDirection?: SortDirection;
 	page?: number;
-	pageSize?: number;
 	tab?: KnowledgeTab;
-	typeFilter?: DocumentTypeFilter;
+	typeFilters?: readonly DocumentTypeFilter[];
+	projectOnly?: boolean;
+	startPage?: number;
 	/** `undefined` keeps the current family; `null` explicitly clears it — the
 	 *  same "not passed" vs "pass null to clear" distinction `fileFamilyFilter`
 	 *  needs everywhere else, since unlike `typeFilter` it has no "all" value
@@ -335,9 +351,10 @@ function buildKnowledgeLibraryUrl(params: {
 	const sortKey = params.sortKey ?? documentSortKey;
 	const sortDirection = params.sortDirection ?? documentSortDirection;
 	const page = params.page ?? documentCurrentPage;
-	const pageSize = params.pageSize ?? documentPaginationLimit;
 	const tab = params.tab ?? activeTab;
-	const typeFilter = params.typeFilter ?? documentTypeFilter;
+	const typeFilters = params.typeFilters ?? documentTypeFilters;
+	const projectOnly = params.projectOnly ?? documentProjectOnly;
+	const startPage = params.startPage ?? Math.min(documentStartPage, page);
 	const fileFamilyFilter =
 		params.fileFamilyFilter !== undefined
 			? params.fileFamilyFilter
@@ -349,8 +366,10 @@ function buildKnowledgeLibraryUrl(params: {
 		sortKey,
 		sortDirection,
 		page,
-		pageSize,
-		typeFilter,
+		pageSize: documentPaginationLimit,
+		typeFilters,
+		projectOnly,
+		startPage,
 		fileFamilyFilter,
 	});
 
@@ -358,24 +377,34 @@ function buildKnowledgeLibraryUrl(params: {
 	return queryString ? `/knowledge?${queryString}` : "/knowledge";
 }
 
+let documentsNavigationId = 0;
+
 async function updateKnowledgeLibraryParams(params: {
 	query?: string;
 	sortKey?: DocumentSortKey;
 	sortDirection?: SortDirection;
 	page?: number;
-	pageSize?: number;
-	typeFilter?: DocumentTypeFilter;
+	typeFilters?: readonly DocumentTypeFilter[];
+	projectOnly?: boolean;
+	startPage?: number;
 	fileFamilyFilter?: FileFamily | null;
 }) {
 	if (!browser) return;
+	const navigationId = ++documentsNavigationId;
 	documentsNavigating = true;
 	try {
 		await goto(buildKnowledgeLibraryUrl({ ...params, tab: "documents" }), {
 			keepFocus: true,
 			noScroll: true,
 		});
+	} catch {
+		if (navigationId === documentsNavigationId) {
+			reportDocumentFailure($t("knowledge.loadDocumentsFailed"), () =>
+				updateKnowledgeLibraryParams(params),
+			);
+		}
 	} finally {
-		documentsNavigating = false;
+		if (navigationId === documentsNavigationId) documentsNavigating = false;
 	}
 }
 
@@ -391,16 +420,13 @@ function handlePageSwitcherChange(tab: string) {
 	if (tab === "memory" || tab === "documents") return handleTabChange(tab);
 }
 
-function handleDocumentPaginationLimitChange(limit: number) {
-	const nextLimit = coerceDocumentPaginationLimit(limit);
-	documentPaginationLimit = nextLimit;
-	documentCurrentPage = 1;
-	void updateKnowledgeLibraryParams({ pageSize: nextLimit, page: 1 });
-}
-
-function handleDocumentPageChange(page: number) {
-	documentCurrentPage = page;
-	void updateKnowledgeLibraryParams({ page });
+async function handleDocumentPageChange(page: number) {
+	const backwards = page < documentVisibleStartPage;
+	const startPage = backwards ? page : documentStartPage;
+	await updateKnowledgeLibraryParams({ page, startPage });
+	if (backwards && data.library.pagination.page === page) {
+		document.getElementById("documents")?.scrollIntoView({ block: "start" });
+	}
 }
 
 function handleDocumentSearchQueryChange(query: string) {
@@ -419,17 +445,38 @@ function handleDocumentSortChange(
 	void updateKnowledgeLibraryParams({ sortKey, sortDirection, page: 1 });
 }
 
-function handleDocumentTypeFilterChange(filter: DocumentTypeFilter) {
-	documentTypeFilter = filter;
+function handleDocumentTypeFiltersChange(filters: DocumentTypeFilter[]) {
+	documentTypeFilters = filters;
 	documentCurrentPage = 1;
-	// Ruling 60: a family only ever means something under Files — switching to
-	// any other chip clears it in the SAME navigation (not a second `goto`),
-	// so the URL never has a moment of `type=document&family=pdf` in between.
-	const clearsFamily = filter !== "uploaded";
+	// Outside the Files bucket, a family no longer applies.
+	const clearsFamily = !filters.includes("uploaded");
 	if (clearsFamily) documentFileFamilyFilter = null;
 	void updateKnowledgeLibraryParams({
-		typeFilter: filter,
+		typeFilters: filters,
 		fileFamilyFilter: clearsFamily ? null : undefined,
+		page: 1,
+	});
+}
+
+function handleDocumentProjectOnlyChange(projectOnly: boolean) {
+	documentProjectOnly = projectOnly;
+	documentCurrentPage = 1;
+	void updateKnowledgeLibraryParams({ projectOnly, page: 1 });
+}
+
+function handleClearDocumentFilters() {
+	documentTypeFilters = [];
+	documentFileFamilyFilter = null;
+	documentProjectOnly = false;
+	documentSortKey = "date";
+	documentSortDirection = "desc";
+	documentCurrentPage = 1;
+	void updateKnowledgeLibraryParams({
+		typeFilters: [],
+		fileFamilyFilter: null,
+		projectOnly: false,
+		sortKey: "date",
+		sortDirection: "desc",
 		page: 1,
 	});
 }
@@ -465,14 +512,13 @@ function removeDeletingArtifact(id: string) {
  * A Document's or an App's row Download (friction audit F23): the same export
  * the panel's Download makes (`downloadProducedFile`: make the file, follow the
  * job, hand it to the browser), and the same words when it did not work, in the
- * page's own error banner. The library lists only what the reader's normal chats
+ * page's retry toast. The library lists only what the reader's normal chats
  * hold, so the export is read without a conversation scope.
  */
 async function handleArtifactDownload(
 	document: KnowledgeDocumentItem,
 	format: ExportArtifactDocumentFormat | "html",
 ) {
-	manageError = "";
 	const artifactId = document.displayArtifactId;
 	const result = await downloadProducedFile(() =>
 		format === "html"
@@ -480,15 +526,18 @@ async function handleArtifactDownload(
 			: exportArtifactDocument(artifactId, format, null),
 	);
 	if (result.ok) return;
-	manageError = $t(
-		exportFailureKey(
-			exportFailureOf(result.reason),
-			format === "html" ? "app" : "document",
+	reportDocumentFailure(
+		$t(
+			exportFailureKey(
+				exportFailureOf(result.reason),
+				format === "html" ? "app" : "document",
+			),
 		),
+		() => handleArtifactDownload(document, format),
 	);
 }
 
-function handleDocumentDownload(documentId: string) {
+async function handleDocumentDownload(documentId: string) {
 	if (!browser) return;
 	const document = documents.find((candidate) => candidate.id === documentId);
 	if (!document) return;
@@ -499,10 +548,14 @@ function handleDocumentDownload(documentId: string) {
 	// login screen where their file should have been, and nothing here noticed.
 	// The shared helper confirms the session first and then streams the file
 	// straight to disk.
-	void startAuthenticatedDownload(
+	const started = await startAuthenticatedDownload(
 		`/api/knowledge/${artifactId}/download`,
 		document.name,
 	);
+	if (!started)
+		reportDocumentFailure($t("knowledge.downloadDocumentFailed"), () =>
+			handleDocumentDownload(documentId),
+		);
 }
 
 async function handleDocumentDelete(documentId: string) {
@@ -546,14 +599,14 @@ async function deleteDocumentById(documentId: string): Promise<{
 async function executeBulkDocumentDelete(documentIds: string[]) {
 	if (documentIds.length === 0) return;
 
-	manageError = "";
-	const failures: string[] = [];
+	const failures: { id: string; name: string }[] = [];
 	const deletedDocuments: KnowledgeDocumentItem[] = [];
 
 	for (const documentId of documentIds) {
 		const result = await deleteDocumentById(documentId);
 		if (result.deletedDocument) deletedDocuments.push(result.deletedDocument);
-		if (result.failureName) failures.push(result.failureName);
+		if (result.failureName)
+			failures.push({ id: documentId, name: result.failureName });
 	}
 
 	await refreshKnowledgeLibrary();
@@ -562,7 +615,15 @@ async function executeBulkDocumentDelete(documentIds: string[]) {
 	}
 
 	if (failures.length > 0) {
-		manageError = `Failed to delete ${failures.length} document${failures.length === 1 ? "" : "s"}: ${failures.join(", ")}`;
+		reportDocumentFailure(
+			$t("knowledge.deleteDocumentsFailed", {
+				names: failures
+					.slice(0, 3)
+					.map((failure) => failure.name)
+					.join(", "),
+			}),
+			() => executeBulkDocumentDelete(failures.map((failure) => failure.id)),
+		);
 	}
 	bulkDeleteSuccessVersion += 1;
 }
@@ -604,8 +665,8 @@ function formatUploadFailures(files: File[], failures: string[]): string {
 async function handleDocumentsUpload(files: File[]) {
 	if (files.length === 0) return;
 
-	manageError = "";
 	const failures: string[] = [];
+	const retryFiles: File[] = [];
 
 	for (const file of files) {
 		try {
@@ -616,9 +677,8 @@ async function handleDocumentsUpload(files: File[]) {
 			const refusal = uploadRefusalFromError(error, file);
 			const reason = refusal
 				? $t(refusal.key, refusal.params)
-				: error instanceof Error
-					? error.message
-					: $t("knowledge.uploadFailedFallback");
+				: $t("knowledge.uploadFailedFallback");
+			if (!refusal) retryFiles.push(file);
 			failures.push(`${file.name}: ${reason}`);
 		}
 	}
@@ -626,7 +686,10 @@ async function handleDocumentsUpload(files: File[]) {
 	await refreshKnowledgeLibrary();
 
 	if (failures.length > 0) {
-		manageError = formatUploadFailures(files, failures);
+		reportDocumentFailure(
+			formatUploadFailures(files, failures),
+			retryFiles.length ? () => handleDocumentsUpload(retryFiles) : undefined,
+		);
 	}
 }
 
@@ -635,7 +698,14 @@ function isDeletingArtifact(id: string): boolean {
 }
 
 async function refreshKnowledgeLibrary() {
-	await invalidateAll();
+	try {
+		await invalidateAll();
+	} catch {
+		reportDocumentFailure(
+			$t("knowledge.loadDocumentsFailed"),
+			refreshKnowledgeLibrary,
+		);
+	}
 }
 
 // --- Extraction ledger -----------------------------------------------------
@@ -723,7 +793,6 @@ $effect(() => {
 $effect(() => () => extractionPoller.stop());
 
 async function handleExtractionRetry(artifactId: string) {
-	manageError = "";
 	try {
 		const job = await retryExtraction(artifactId);
 		applyExtractionJobs([job]);
@@ -732,7 +801,9 @@ async function handleExtractionRetry(artifactId: string) {
 		extractionPoller.observe(job);
 		extractionPoller.sync();
 	} catch (error) {
-		manageError = $t("knowledge.extraction.actionFailed");
+		reportDocumentFailure($t("knowledge.extraction.actionFailed"), () =>
+			handleExtractionRetry(artifactId),
+		);
 		console.warn("[KNOWLEDGE] Extraction retry failed", error);
 	}
 }
@@ -758,7 +829,6 @@ function reextractErrorMessage(error: unknown): string {
 }
 
 async function handleReextract(artifactId: string, tier: string) {
-	manageError = "";
 	try {
 		const job = await reextractDocument(artifactId, tier);
 		applyExtractionJobs([job]);
@@ -772,20 +842,27 @@ async function handleReextract(artifactId: string, tier: string) {
 		// have too many of these running" — say so in their own words, because
 		// both are recoverable by doing something different rather than by
 		// trying again.
-		manageError = reextractErrorMessage(error);
+		const message = reextractErrorMessage(error);
+		reportDocumentFailure(
+			message,
+			message === $t("knowledge.extraction.reextract.failed")
+				? () => handleReextract(artifactId, tier)
+				: undefined,
+		);
 		console.warn("[KNOWLEDGE] Re-extraction failed", error);
 	}
 }
 
 async function handleExtractionCancel(artifactId: string) {
-	manageError = "";
 	try {
 		const job = await cancelExtraction(artifactId);
 		applyExtractionJobs([job]);
 		extractionPoller.observe(job);
 		extractionPoller.sync();
 	} catch (error) {
-		manageError = $t("knowledge.extraction.actionFailed");
+		reportDocumentFailure($t("knowledge.extraction.actionFailed"), () =>
+			handleExtractionCancel(artifactId),
+		);
 		console.warn("[KNOWLEDGE] Extraction cancel failed", error);
 	}
 }
@@ -793,7 +870,6 @@ async function handleExtractionCancel(artifactId: string) {
 async function executeRemoveArtifact(id: string) {
 	if (isDeletingArtifact(id)) return;
 
-	manageError = "";
 	const deletedDocument =
 		documents.find((document) => document.id === id) ?? null;
 	addDeletingArtifact(id);
@@ -811,9 +887,10 @@ async function executeRemoveArtifact(id: string) {
 		if (deletedDocument) {
 			closeWorkspaceDocument(toWorkspaceDocument(deletedDocument).id);
 		}
-	} catch (error) {
-		manageError =
-			error instanceof Error ? error.message : "Failed to remove artifact.";
+	} catch {
+		reportDocumentFailure($t("knowledge.failedRemoveArtifact"), () =>
+			executeRemoveArtifact(id),
+		);
 	} finally {
 		removeDeletingArtifact(id);
 	}
@@ -852,19 +929,105 @@ $effect(() => {
 });
 
 $effect(() => {
-	documentTypeFilter = getDocumentTypeFilterFromUrl(kitPage.url);
+	documentTypeFilters = parseKnowledgeKindFilters(kitPage.url.searchParams);
+	documentProjectOnly = kitPage.url.searchParams.get("project") === "1";
 });
 
 $effect(() => {
 	documentFileFamilyFilter = getFileFamilyFilterFromUrl(kitPage.url);
 });
 
+// Keep rows the reader already loaded. A cold history restore can ask for one
+// preceding window; more distant results remain reachable via Earlier results.
+let rangeRequest = 0;
+let rangeLoading = $state(false);
+let installedRange: {
+	key: string;
+	first: number;
+	visibleStart: number;
+	page: number;
+} | null = null;
+onDestroy(() => {
+	rangeRequest += 1;
+	linkedProjectsRequest += 1;
+});
+
+async function installDocumentRange(
+	library: PageProps["data"]["library"],
+	url: URL,
+) {
+	const request = ++rangeRequest;
+	const params = new URLSearchParams(url.search);
+	params.delete("page");
+	params.delete("more");
+	const key = params.toString();
+	const page = library.pagination.page;
+	const first = library.startPage ?? page;
+	const windowStart = library.windowStartPage ?? page;
+	const windowPages = page - windowStart + 1;
+	const pageSize = library.pagination.pageSize;
+	const trailing = library.documents ?? [];
+	const previous = installedRange;
+	const mayReuse =
+		previous?.key === key &&
+		previous.first === first &&
+		previous.page !== page &&
+		previous.visibleStart <= windowStart &&
+		previous.page >= windowStart - 1;
+	const visibleStart = mayReuse
+		? previous.visibleStart
+		: Math.max(first, windowStart - windowPages);
+	const prefixCount = (windowStart - visibleStart) * pageSize;
+	let prefix = mayReuse ? documents.slice(0, prefixCount) : [];
+	const restorePrefix = !mayReuse && prefixCount > 0;
+
+	if (!mayReuse) {
+		documents = trailing;
+		documentVisibleStartPage = windowStart;
+		installedRange = null;
+	}
+	rangeLoading = restorePrefix;
+	try {
+		if (restorePrefix) {
+			params.set("page", String(windowStart - 1));
+			params.set("more", String(visibleStart));
+			const result = await preloadData(`/knowledge?${params}`);
+			if (request !== rangeRequest) return;
+			if (
+				result.type !== "loaded" ||
+				result.status !== 200 ||
+				!result.data.library
+			) {
+				throw new Error("Could not restore the Documents range");
+			}
+			const earlier: PageProps["data"]["library"] = result.data.library;
+			prefix = earlier.documents;
+		}
+		const trailingIds = new Set(trailing.map((document) => document.id));
+		documents = [
+			...prefix.filter((document) => !trailingIds.has(document.id)),
+			...trailing,
+		];
+		documentVisibleStartPage = visibleStart;
+		installedRange = { key, first, visibleStart, page };
+	} catch {
+		if (request === rangeRequest) {
+			reportDocumentFailure($t("knowledge.loadDocumentsFailed"), async () => {
+				if (request === rangeRequest) await installDocumentRange(library, url);
+			});
+		}
+	} finally {
+		if (request === rangeRequest) rangeLoading = false;
+	}
+}
+
 $effect(() => {
 	const library = data.library;
-	documents = library.documents ?? [];
-	documentPaginationLimit = coerceDocumentPaginationLimit(
-		library.pagination.pageSize,
-	);
+	const url = kitPage.url;
+	untrack(() => {
+		void installDocumentRange(library, url);
+	});
+	documentPaginationLimit = library.pagination.pageSize;
 	documentCurrentPage = library.pagination.page;
 	documentTotalItems = library.pagination.totalItems;
 	documentTotalPages = library.pagination.totalPages;
@@ -893,12 +1056,6 @@ $effect(() => {
 				</h1>
 			</div>
 
-			{#if manageError}
-				<div class="rounded-[0.75rem] border border-danger bg-surface-elevated px-4 py-3 text-sm font-sans text-danger shadow-sm" role="alert">
-					{manageError}
-				</div>
-			{/if}
-
 			<SectionLayout>
 				{#snippet index()}
 					<SectionIndex
@@ -917,38 +1074,29 @@ $effect(() => {
 					</div>
 				{/if}
 				{#if activeTab === "documents"}
-					<div id="documents" data-section="documents" class="documents-section space-y-3">
-						<!-- Step 14 (redesign §6.2, "one count source"): the eyebrow used to
-						     carry its own "{documentTotalItems} documents" pill here, which
-						     disagreed with DocumentsList's own chip-summed totals ("All 10")
-						     whenever a filter was active — the pill showed the CURRENT
-						     filtered count, the summary line always shows the unfiltered
-						     one. DocumentsList's summary line is now the one count source;
-						     this heading names the section only. -->
-						<div class="flex flex-wrap items-center gap-2.5">
-							<h2 id="documents-title" class="documents-eyebrow">
-								{$t('knowledge.documents')}
-							</h2>
-						</div>
+					<div id="documents" data-section="documents">
 						<DocumentsList
 							documents={documents}
-							loading={documentsNavigating}
+							loading={documentsNavigating || rangeLoading}
 							paginationLimit={documentPaginationLimit}
 							currentPage={documentCurrentPage}
+							startPage={documentVisibleStartPage}
 							totalDocuments={documentTotalItems}
 							totalPages={documentTotalPages}
 							searchQuery={documentSearchQuery}
 							sortKey={documentSortKey}
 							sortDirection={documentSortDirection}
 							serverManaged={true}
-							typeFilter={documentTypeFilter}
+							typeFilters={documentTypeFilters}
+							projectOnly={documentProjectOnly}
+							onProjectOnlyChange={handleDocumentProjectOnlyChange}
+							onClearFilters={handleClearDocumentFilters}
 							countsByKind={documentCountsByKind}
-							onTypeFilterChange={handleDocumentTypeFilterChange}
+							onTypeFiltersChange={handleDocumentTypeFiltersChange}
 							fileFamilyFilter={documentFileFamilyFilter}
 							countsByFileFamily={documentCountsByFileFamily}
 							onFileFamilyFilterChange={handleDocumentFileFamilyFilterChange}
 							bulkDeleteSuccessVersion={bulkDeleteSuccessVersion}
-							onPaginationLimitChange={handleDocumentPaginationLimitChange}
 							onPageChange={handleDocumentPageChange}
 							onSearchQueryChange={handleDocumentSearchQueryChange}
 							onSortChange={handleDocumentSortChange}
@@ -1031,13 +1179,4 @@ $effect(() => {
 		line-height: 1.2;
 	}
 
-	.documents-eyebrow {
-		margin: 0;
-		font-family: var(--font-sans);
-		font-size: 0.66rem;
-		font-weight: 600;
-		letter-spacing: 0.12em;
-		text-transform: uppercase;
-		color: var(--text-muted);
-	}
 </style>

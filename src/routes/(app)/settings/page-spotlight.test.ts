@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor } from "@testing-library/svelte";
+import { cleanup, render, screen, waitFor } from "@testing-library/svelte";
 import { tick } from "svelte";
 import { get } from "svelte/store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -93,6 +93,12 @@ describe("settings page — the guide's Show me", () => {
 	let restoreLayout: () => void = () => undefined;
 
 	beforeEach(() => {
+		vi.stubGlobal("requestIdleCallback", (callback: IdleRequestCallback) =>
+			setTimeout(() =>
+				callback({ didTimeout: false, timeRemaining: () => 10 }),
+			),
+		);
+		vi.stubGlobal("cancelIdleCallback", clearTimeout);
 		vi.clearAllMocks();
 		mockFetchConnections.mockResolvedValue([]);
 		window.history.pushState(null, "", "/settings");
@@ -105,80 +111,57 @@ describe("settings page — the guide's Show me", () => {
 	});
 
 	afterEach(() => {
+		cleanup();
+		vi.unstubAllGlobals();
 		restoreLayout();
 		vi.useRealTimers();
 		spotlightRequest.set(null);
 		window.history.pushState(null, "", "/");
 	});
 
-	it("opens the Connections tab when Show me asks for connected accounts", async () => {
+	it("rings the mounted Connections marker on request", async () => {
 		requestSpotlight("settings.connections");
 
-		renderAt("/settings?section=connections");
+		renderAt("/settings#connections");
 
 		await waitFor(() => {
 			expect(screen.getByTestId("connections-empty")).toBeInTheDocument();
 		});
-		// The tab was brought forward and its own marker took the request: the
-		// page only read it.
 		expect(get(spotlightRequest)).toBeNull();
 		vi.advanceTimersToNextFrame();
 		expect(ringing()).toEqual([screen.getByTestId("connections-overview")]);
-		// And it is the Connections tab that is selected.
-		expect(screen.getByRole("tab", { name: "Connections" })).toHaveAttribute(
-			"aria-selected",
-			"true",
-		);
-		expect(screen.queryByTestId("two-step-row")).toBeNull();
+		expect(screen.getByTestId("two-step-row")).toBeInTheDocument();
 	});
 
-	it("opens on Profile for every other request, and rings that control", async () => {
+	it("rings Data & privacy without hiding Connections", async () => {
 		requestSpotlight("settings.data");
 
 		renderAt("/settings");
 		await tick();
 
-		expect(screen.getByRole("tab", { name: "Profile" })).toHaveAttribute(
-			"aria-selected",
-			"true",
-		);
-		expect(screen.queryByTestId("connections-empty")).toBeNull();
 		expect(get(spotlightRequest)).toBeNull();
 		vi.advanceTimersToNextFrame();
-		expect(ringing()).toEqual([
-			document.getElementById("settings-section-data-privacy"),
-		]);
+		expect(ringing()).toEqual([document.getElementById("privacy")]);
 	});
 
-	it("stays on Profile for a request that no control on the page answers to", async () => {
-		// Nothing on Profile takes this one, so it is still waiting when the page
-		// has mounted and looks: only connected accounts bring the other tab.
+	it("leaves an unrelated request waiting", async () => {
 		requestSpotlight("knowledge.memory");
 
 		renderAt("/settings");
 		await tick();
 
-		expect(screen.getByRole("tab", { name: "Profile" })).toHaveAttribute(
-			"aria-selected",
-			"true",
-		);
-		expect(screen.queryByTestId("connections-empty")).toBeNull();
 		expect(pendingSpotlight(get(spotlightRequest))).toBe("knowledge.memory");
 	});
 
-	it("opens on Profile when nobody asked for anything", async () => {
+	it("does not ring on ordinary entry", async () => {
 		renderAt("/settings");
 		await tick();
 
-		expect(screen.getByRole("tab", { name: "Profile" })).toHaveAttribute(
-			"aria-selected",
-			"true",
-		);
 		vi.advanceTimersToNextFrame();
 		expect(ringing()).toEqual([]);
 	});
 
-	it("does not open the Connections tab for a request that has lapsed", async () => {
+	it("does not ring a lapsed request", async () => {
 		requestSpotlight(
 			"settings.connections",
 			Date.now() - SPOTLIGHT_REQUEST_TTL_MS - 1,
@@ -187,17 +170,12 @@ describe("settings page — the guide's Show me", () => {
 		renderAt("/settings");
 		await tick();
 
-		expect(screen.getByRole("tab", { name: "Profile" })).toHaveAttribute(
-			"aria-selected",
-			"true",
-		);
-		expect(screen.queryByTestId("connections-empty")).toBeNull();
 		vi.advanceTimersToNextFrame();
 		expect(ringing()).toEqual([]);
 	});
 
 	it("does not take the request itself", async () => {
-		// A Connections tab with no layout (it is not on screen) leaves the
+		// A Connections section with no layout (it is not on screen) leaves the
 		// request where it is, and the page that brought the tab forward
 		// does not take it in its place.
 		const withLayout = Element.prototype.getClientRects;
@@ -208,7 +186,7 @@ describe("settings page — the guide's Show me", () => {
 		};
 		requestSpotlight("settings.connections");
 
-		renderAt("/settings?section=connections");
+		renderAt("/settings#connections");
 		await waitFor(() => {
 			expect(screen.getByTestId("connections-empty")).toBeInTheDocument();
 		});
@@ -221,26 +199,13 @@ describe("settings page — the guide's Show me", () => {
 	});
 
 	// The page's own deep links are older than the guide and stay as they were.
-	it("keeps the ?section=connections deep link, and rings nothing for it", async () => {
-		renderAt("/settings?section=connections");
+	it("keeps the #connections deep link, and rings nothing for it", async () => {
+		renderAt("/settings#connections");
 
 		await waitFor(() => {
 			expect(screen.getByTestId("connections-empty")).toBeInTheDocument();
 		});
 		vi.advanceTimersToNextFrame();
 		expect(ringing()).toEqual([]);
-	});
-
-	it("keeps the ?section=memory deep link and its highlight", async () => {
-		// The memory row is rung by the page itself, a frame after it mounts,
-		// with `settings-card-highlight` for two seconds.
-		renderAt("/settings?section=memory");
-		await tick();
-
-		vi.advanceTimersToNextFrame();
-		const card = document.getElementById("settings-memory-card");
-		expect(card).not.toBeNull();
-		expect(card).toHaveClass("settings-card-highlight");
-		expect(card).not.toHaveClass("spotlight-ring");
 	});
 });

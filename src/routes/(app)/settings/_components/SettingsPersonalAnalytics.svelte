@@ -238,7 +238,7 @@ function setGranularity(next: "weekly" | "monthly" | "yearly") {
 {#if analyticsLoading && !analyticsData}
 	<div class="flex items-center justify-center py-16 text-text-muted">{$t('analytics.loadingAnalytics')}</div>
 {:else if analyticsError}
-	<div class="settings-card">
+	<div data-kit class="card">
 		<p class="text-danger text-sm">{analyticsError}</p>
 		<button class="btn-secondary mt-3" onclick={onRetry}>{$t('analytics.retry')}</button>
 	</div>
@@ -324,7 +324,7 @@ function setGranularity(next: "weekly" | "monthly" | "yearly") {
 
 				{#if modelRows.length > 0}
 					<div class="hr"></div>
-					<p class="settings-label mb-2">
+					<p class="field-label mb-2">
 						{$t('analytics.usageByModelPeriod', {
 							period: selectedMonth ? formatMonth(selectedMonth) : $t('analytics.allTime'),
 						})}

@@ -10,7 +10,6 @@ import { buildComposerMenuRows } from "$lib/components/chat/composer-bar";
 import { isLit } from "$lib/components/drawings/drawing-spot";
 import { type I18nKey, t } from "$lib/i18n";
 import { uiLanguage } from "$lib/stores/settings";
-import { DOCUMENT_TYPE_FILTER_ORDER } from "../../../../routes/(app)/knowledge/_components/documents-table";
 import {
 	GUIDE_ENTRIES,
 	GUIDE_SECTION_IDS,
@@ -154,7 +153,7 @@ describe("the guide's drawings", () => {
 			"settings_conversationStyle",
 			"profileTab.personalInstructions",
 			"profileTab.personalInstructionsEdit",
-			"settings_memory",
+			"profileTab.learnFromChats",
 			"profileTab.memoryOn",
 			"profileTab.picturesAndVideos",
 			"profileTab.picturesAndVideosOn",
@@ -164,14 +163,9 @@ describe("the guide's drawings", () => {
 		yourThings: [
 			"memory.title",
 			"knowledge.documents",
-			"knowledge.documents.filter.all",
-			"knowledge.documents.filter.document",
-			"knowledge.documents.filter.canvas",
-			"knowledge.documents.filter.app",
-			"knowledge.documents.filter.image",
-			"knowledge.documents.filter.video",
-			"knowledge.documents.filter.uploaded",
-			"settingsProfile",
+			"knowledge.searchPlaceholder",
+			"knowledge.filter",
+			"knowledge.upload",
 			"settingsConnections",
 			"connections.addConnection.title",
 			"composerTools.attachFile",
@@ -193,6 +187,8 @@ describe("the guide's drawings", () => {
 			"home.runningNow",
 		],
 		account: [
+			"settings_sectionAccount",
+			"settings_sectionPreferences",
 			"profileTab.twoStepTitle",
 			"profileTab.twoStepTurnOn",
 			"settings_sectionYourActivity",
@@ -269,8 +265,8 @@ describe("the guide's drawings", () => {
 		expect(speaker).toBeGreaterThan(copy);
 	});
 
-	// Settings > Profile's Assistant behaviour card, as `SettingsProfileTab`
-	// draws it: Personal instructions, the Memory switch, the Pictures and
+	// The Assistant section, as `SettingsProfileTab`
+	// draws it: Personal instructions, Pictures and
 	// videos switch, Skills. The Knows-you drawing draws that slice in that order.
 	it("draws the Assistant card's rows in the order Settings draws them", () => {
 		const { container } = render(SectionDrawing, {
@@ -284,7 +280,7 @@ describe("the guide's drawings", () => {
 			[
 				...(card?.querySelectorAll<HTMLElement>("[data-drawing-spot]") ?? []),
 			].map((n) => n.dataset.drawingSpot),
-		).toEqual(["instructions", "memory", "pictures", "skills"]);
+		).toEqual(["instructions", "pictures", "skills"]);
 
 		const tab = readFileSync(
 			join(
@@ -308,7 +304,6 @@ describe("the guide's drawings", () => {
 		};
 		const order = [
 			at("$t('profileTab.personalInstructions')"),
-			at("$t('settings_memory')"),
 			at("$t('profileTab.picturesAndVideos')"),
 			at("$t('settings_skillsManagerSummaryLabel')"),
 		];
@@ -455,14 +450,16 @@ describe("the guide's drawings", () => {
 		expect(drawn).toEqual(real);
 	});
 
-	it("draws the Knowledge Base's kind chips in the order its list does", () => {
-		const real = DOCUMENT_TYPE_FILTER_ORDER.map(
-			(kind) => `knowledge.documents.filter.${kind}`,
-		);
-		const drawn = keysDrawn("yourThings").filter((key) =>
-			key.startsWith("knowledge.documents.filter."),
-		);
-		expect(drawn).toEqual(real);
+	it("draws the Knowledge Base toolbar with search, Filter and Upload", () => {
+		const { container } = render(SectionDrawing, {
+			props: { section: "yourThings", lit: null },
+		});
+		const toolbar = container.querySelector(".drawn-documents .toolbar");
+		expect(
+			Array.from(toolbar?.children ?? [], (control) =>
+				control.textContent?.trim(),
+			),
+		).toEqual(["Search files", "Filter", "Upload"]);
 	});
 
 	it("draws the sidebar's sections in the order the real sidebar does", () => {

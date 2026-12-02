@@ -205,7 +205,6 @@ const commonDict = {
 		settingsAdministration: "Administration",
 		settingsAnalytics: "Analytics",
 		settingsConnections: "Connections",
-		settingsProfile: "Profile",
 		"sidebar.newActivityIndicator": "new activity",
 		"sidebar.bulkDeleteFailed":
 			"Couldn't delete {count} {count, plural, one {chat} other {chats}}. Try again.",
@@ -547,7 +546,6 @@ const commonDict = {
 		settingsAdministration: "Adminisztráció",
 		settingsAnalytics: "Analitika",
 		settingsConnections: "Kapcsolatok",
-		settingsProfile: "Profil",
 		"sidebar.newActivityIndicator": "új tevékenység",
 		"sidebar.bulkDeleteFailed":
 			"{count} beszélgetést nem sikerült törölni. Próbáld újra.",

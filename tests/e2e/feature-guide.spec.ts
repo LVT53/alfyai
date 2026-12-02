@@ -208,7 +208,7 @@ type ShowMeRow = {
 };
 
 const settingsRowWith = (page: Page, testId: string) =>
-	page.locator(".settings-row").filter({ has: page.getByTestId(testId) });
+	page.locator(".setting").filter({ has: page.getByTestId(testId) });
 
 const SHOW_ME: readonly ShowMeRow[] = [
 	{
@@ -258,7 +258,7 @@ const SHOW_ME: readonly ShowMeRow[] = [
 		name: "Pictures and videos",
 		spotlight: "settings.pictures",
 		control: (page) =>
-			page.locator(".settings-row").filter({
+			page.locator(".setting").filter({
 				has: page.getByRole("switch", { name: "Pictures and videos" }),
 			}),
 	},
@@ -329,7 +329,7 @@ const SHOW_ME: readonly ShowMeRow[] = [
 		name: "Send with Enter",
 		spotlight: "settings.sendWithEnter",
 		control: (page) =>
-			page.locator(".settings-row").filter({
+			page.locator(".setting").filter({
 				has: page.getByRole("switch", { name: "Send with Enter" }),
 			}),
 	},
@@ -343,13 +343,13 @@ const SHOW_ME: readonly ShowMeRow[] = [
 		entry: "yourData",
 		name: "Your data",
 		spotlight: "settings.data",
-		control: (page) => page.locator("#settings-section-data-privacy"),
+		control: (page) => page.locator("#privacy"),
 	},
 	{
 		entry: "yourActivity",
 		name: "Your activity",
 		spotlight: "settings.activity",
-		control: (page) => page.locator("#settings-section-your-activity"),
+		control: (page) => page.locator("#activity"),
 	},
 ];
 

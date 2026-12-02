@@ -126,6 +126,12 @@ function handleClick() {
 </li>
 
 <style>
+	@media (max-width: 639px), (hover: none) and (pointer: coarse) {
+		[data-entry-id="sendWithEnter"] .guide-row__action--show {
+			display: none;
+		}
+	}
+
 	.guide-row-item {
 		border-top: 1px solid var(--border-default);
 	}

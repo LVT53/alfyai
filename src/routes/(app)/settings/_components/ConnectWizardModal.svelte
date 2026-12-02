@@ -831,7 +831,7 @@ const providerName = $derived(
 							<code>node alfyai-bosch.mjs</code>
 						</div>
 						{#if boschToken}
-							<label class="settings-label" for="bosch-pairing-token">{$t('connections.wizard.bosch.code')}</label>
+							<label class="field-label" for="bosch-pairing-token">{$t('connections.wizard.bosch.code')}</label>
 							<input
 								id="bosch-pairing-token"
 								class="input"
@@ -984,7 +984,7 @@ const providerName = $derived(
 							title={$t('connections.wizard.titleConnect', { provider: providerName })}
 							subtitle={$t('connections.wizard.nextcloud.subtitle')}
 						/>
-						<label class="settings-label" for="wizard-nextcloud-server-url">
+						<label class="field-label" for="wizard-nextcloud-server-url">
 							{$t('connections.wizard.nextcloud.serverUrlLabel')}
 						</label>
 						<input
@@ -1225,7 +1225,7 @@ const providerName = $derived(
 				{:else}
 					<form onsubmit={submitImmich}>
 						<div class="mb-3">
-							<label class="settings-label" for="wizard-immich-server-url">
+							<label class="field-label" for="wizard-immich-server-url">
 								{$t('connections.wizard.immich.serverUrlLabel')}
 							</label>
 							<input
@@ -1239,7 +1239,7 @@ const providerName = $derived(
 							/>
 						</div>
 						<div class="mb-3">
-							<label class="settings-label" for="wizard-immich-email">
+							<label class="field-label" for="wizard-immich-email">
 								{$t('connections.wizard.immich.emailLabel')}
 							</label>
 							<input id="wizard-immich-email" type="email" class="input" bind:value={immichEmail} />
@@ -1313,7 +1313,7 @@ const providerName = $derived(
 								bind:open={githubShowAdvanced}
 								testId="wizard-github-advanced"
 							>
-								<label class="settings-label" for="wizard-github-base-url">
+								<label class="field-label" for="wizard-github-base-url">
 									{$t('connections.wizard.github.baseUrlLabel')}
 								</label>
 								<input
@@ -1356,19 +1356,19 @@ const providerName = $derived(
 				{:else}
 					<form onsubmit={submitApple}>
 						<div class="mb-3">
-							<label class="settings-label" for="wizard-apple-id">
+							<label class="field-label" for="wizard-apple-id">
 								{$t('connections.wizard.apple.appleIdLabel')}
 							</label>
 							<input id="wizard-apple-id" type="email" class="input" readonly={isReconnect} bind:value={appleId} />
 						</div>
 						<fieldset class="mb-3">
-							<legend class="settings-label">{$t('connections.capabilities.label')}</legend>
+							<legend class="field-label">{$t('connections.capabilities.label')}</legend>
 							{#each appleServiceChoices as service (service)}
 								<label class="flex items-center gap-2"><input type="checkbox" value={service} bind:group={appleServices} />{$t(`connections.capability.${service}`)}</label>
 							{/each}
 						</fieldset>
 						{#if appleServices.includes('email')}
-							<label class="settings-label" for="wizard-icloud-mail">{$t('connections.wizard.apple.mailAddress')}</label>
+							<label class="field-label" for="wizard-icloud-mail">{$t('connections.wizard.apple.mailAddress')}</label>
 							<input id="wizard-icloud-mail" class="input mb-3" type="email" placeholder={appleId} bind:value={appleMailAddress} />
 						{/if}
 						<PasswordField
@@ -1418,7 +1418,7 @@ const providerName = $derived(
 				{:else}
 					<form onsubmit={submitCalDav}>
 						<div class="mb-3">
-							<label class="settings-label" for="wizard-caldav-server-url">
+							<label class="field-label" for="wizard-caldav-server-url">
 								{$t('connections.wizard.caldav.serverUrlLabel')}
 							</label>
 							<input
@@ -1432,7 +1432,7 @@ const providerName = $derived(
 							/>
 						</div>
 						<div class="mb-3">
-							<label class="settings-label" for="wizard-caldav-username">
+							<label class="field-label" for="wizard-caldav-username">
 								{$t('connections.wizard.caldav.usernameLabel')}
 							</label>
 							<input
@@ -1516,7 +1516,7 @@ const providerName = $derived(
 							subtitle={$t('connections.wizard.email.path.alfy.description2')}
 						/>
 						<div class="mb-3">
-							<label class="settings-label" for="wizard-alfy-email">
+							<label class="field-label" for="wizard-alfy-email">
 								{$t('connections.wizard.email.emailLabel')}
 							</label>
 							<input id="wizard-alfy-email" type="email" class="input" bind:value={alfyEmail} />
@@ -1555,20 +1555,20 @@ const providerName = $derived(
 							subtitle={$t('connections.wizard.email.path.other.description2')}
 						/>
 						<div class="mb-3">
-							<label class="settings-label" for="wizard-email-address">
+							<label class="field-label" for="wizard-email-address">
 								{$t('connections.wizard.email.emailLabel')}
 							</label>
 							<input id="wizard-email-address" type="email" class="input" bind:value={emailAddress} />
 						</div>
 						<div class="mb-3 grid grid-cols-[1fr_auto] gap-2">
 							<div>
-								<label class="settings-label" for="wizard-email-imap-host">
+								<label class="field-label" for="wizard-email-imap-host">
 									{$t('connections.wizard.email.imapHostLabel')}
 								</label>
 								<input id="wizard-email-imap-host" type="text" class="input" bind:value={imapHost} />
 							</div>
 							<div>
-								<label class="settings-label" for="wizard-email-imap-port">
+								<label class="field-label" for="wizard-email-imap-port">
 									{$t('connections.wizard.email.imapPortLabel')}
 								</label>
 								<input
@@ -1596,13 +1596,13 @@ const providerName = $derived(
 						/>
 						<div class="mt-3 grid grid-cols-[1fr_auto] gap-2">
 							<div>
-								<label class="settings-label" for="wizard-email-smtp-host">
+								<label class="field-label" for="wizard-email-smtp-host">
 									{$t('connections.wizard.email.smtpHostLabel')}
 								</label>
 								<input id="wizard-email-smtp-host" type="text" class="input" bind:value={smtpHost} />
 							</div>
 							<div>
-								<label class="settings-label" for="wizard-email-smtp-port">
+								<label class="field-label" for="wizard-email-smtp-port">
 									{$t('connections.wizard.email.smtpPortLabel')}
 								</label>
 								<input

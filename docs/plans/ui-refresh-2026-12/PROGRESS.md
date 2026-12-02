@@ -14,17 +14,17 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | K8. Section index | done | 004922809; merged at fb42fbc4f | Post-merge passed in 7m41s: 31,019 unit tests passed, 10 skipped; 207 browser tests passed; typecheck 0/0, clean build and Fallow. Logs: /private/tmp/alfyai-ui-refresh-integration-k8/run-JLs5s2 | — |
 | X1. No browser pop-ups | done | b9674d659; merged at 110113fda | Post-merge passed in 5m28s: 12,231 unit tests passed (1 skipped), 254 browser tests passed, check 0/0, clean build and Fallow. Logs: /private/tmp/alfyai-ui-refresh-integration-x1/run-p2bTZV | — |
 | X2. System notices | done | d8d37fe42 + ebeed5c0f; merged at 4c3f1595e | Post-merge passed in 4m05s: 12,169 unit tests passed (1 skipped), 126 browser tests passed, check 0/0, clean build and Fallow. Logs: /private/tmp/alfyai-ui-refresh-integration-x2/run-xDbDAm | — |
-| S1. Sidebar | verifying | 581a78ad5; merged at ce9e6d5de | Branch fixes passed focused 57 unit and 30 browser tests; full post-merge gate at /private/tmp/alfyai-ui-refresh-integration-s1 | — |
-| S2. Phone header and drawer | todo | — | Pending | — |
+| S1. Sidebar | done | 581a78ad5; merged at ce9e6d5de | Post-merge run-b0D3QV passed: 205 browser, 10,956 unit passed and one skipped, clean check/build, Fallow baseline | — |
+| S2. Phone header and drawer | building | — | Lane A, port 4400, based on verified sidebar | — |
 | S3. Project page | todo | — | Pending | — |
-| S4. Settings: one page | building | — | Pending | — |
+| S4. Settings: one page | verifying | 3e172d338; integrated at 5478342b5 | Branch fixes passed 21 focused browser cases, both Analytics captures, 139 overlap unit tests and static checks. Post-merge run-W80iDF: all static gates passed, 11,259 unit passed/one skipped, 225 browser passed/three skipped/three failed. Both Analytics captures passed. Fixing stale CSV status in two Documents captures and the allowance-meter test's weekly timeline request. | — |
 | S5. Settings: Account | todo | — | Pending | — |
 | S6. Skills manager (Settings › Assistant › Skills) | todo | — | Pending | — |
 | S7. Your activity (and the shared data pieces) | todo | — | Pending | — |
 | S8. Administration: its own page | todo | — | Pending | — |
 | S9. Administration: Users and Campaigns | todo | — | Pending | — |
 | S10. Admin Analytics | todo | — | Pending | — |
-| S11. Knowledge Base: the Documents toolbar | building | — | Pending | — |
+| S11. Knowledge Base: the Documents toolbar | building | 3551c456c, 754957f3a, c1bff4d26 | Corrected project facets, bounded Show more, Back and legacy page links. Verified against 425 items, including one-request restore bound on deep links. Full branch gate pending; integrates after S4. | — |
 | S12. Knowledge Base: rows, selection, Table view | todo | — | Pending | — |
 | S13. Model chip and model guide | todo | — | Pending | — |
 | S14. Room used: the Meter card | todo | — | Pending | — |
@@ -136,3 +136,7 @@ Entries below are chronological. The table above is authoritative for each slice
 - S1 before final gate: 16 visual combinations plus five viewport cases; 240–480px resize and actual 200% zoom verified, Recent 7→27→30 with stable scroll. Evidence `/tmp/alfyai-s1-visual`. S4: the HU narrow viewport found a closed-tooltip overflow; addressing in the shared owner and rerunning full gate. S11: cumulative Show more tested with 200 rows and reload, multi-kind/zero-count/project filters and retry verified in seven focused browser tests and 18 visual combinations. Removing DrawnChip and obsolete key references restored Fallow to baseline. All three are still pre-merge.
 - S1 deletions: old glyph strip/standalone Logout and Guide icons, dashed empty-project card, duplicate Projects header/name-input branch, private row/reorder/count overlays, redundant drop predicate and five dead bilingual keys. No source refs remain. Fallow baseline unchanged, validator 5,661 keys/locale, zero errors and the same 84 baseline warnings. The existing brand mark is retained, Search shortcut hides at 240px and remaining count is written out.
 - S4/S11 coordination: S4 owns the Administration analytics capture navigation after the tab removal. S11 owns the Documents screenshot cases in the same spec. Merge S4 before S11, keep both sets of assertions, and rerun S11’s full suite including both admin captures.
+
+S11 cleanup at 3551c456c removed DrawnChip.svelte, the eyebrow and summary, fixed chip rows and tooltips, standalone sort controls, inline error banners, the pager and page-size controls, their obsolete tests and selectors, and 27 keys in each language. Translation validation found zero errors and the 84 baseline warnings. The static rerun passed Fallow. S11 remains open for review corrections.
+
+S4 cleanup removed the Settings PageSwitcher use, tab state and highlight effect, phone jump controls, two-column profile styles, local Skills overlay, page-global card/row/label styles and consumer overrides, eight bilingual keys, and assertions specific to retired controls. The protected admin and Skills routes serve their current interfaces until S8 and S6. Historical campaign links and OAuth returns remain covered. S4 branch visual comparison passed 16 combinations and five edge layouts.

@@ -31,7 +31,7 @@ let {
 } = $props();
 </script>
 
-<section class="settings-card analytics-chassis">
+<section data-kit class="card analytics-chassis">
 	<header class="analytics-chassis-head">
 		<div class="analytics-chassis-titles">
 			<h3 class="analytics-chassis-title">{title}</h3>

@@ -1,10 +1,24 @@
 <script lang="ts">
 import { isPlexCategory } from "$lib/shared/plex-categories";
-import { onMount, untrack } from "svelte";
+import { onMount, tick, untrack } from "svelte";
 import { get } from "svelte/store";
 import { goto, invalidate, replaceState } from "$app/navigation";
 import { page } from "$app/state";
-import PageSwitcher from "$lib/components/ui/PageSwitcher.svelte";
+import {
+	AudioLines,
+	ChartNoAxesColumn,
+	Fingerprint,
+	Link2,
+	Settings2,
+	ShieldCheck,
+	Sparkles,
+	UserRound,
+} from "@lucide/svelte";
+import SectionLayout from "$lib/components/ui/SectionLayout.svelte";
+import SectionIndex from "$lib/components/ui/SectionIndex.svelte";
+import type { SectionIndexItem } from "$lib/components/ui/section-index";
+import { readAloudAvailable } from "$lib/stores/read-aloud";
+import UserSkillsSettingsSurface from "./_components/UserSkillsSettingsSurface.svelte";
 import ProfilePictureEditor from "$lib/components/ui/ProfilePictureEditor.svelte";
 import InstructionsDialog from "$lib/components/instructions/InstructionsDialog.svelte";
 import {
@@ -131,10 +145,12 @@ interface SettingsPageData {
 	twoStep?: TwoStepStatus;
 }
 
-let { data }: PageProps = $props();
+let {
+	data,
+	surface = "settings",
+}: Pick<PageProps, "data"> & { surface?: "settings" | "admin" | "skills" } =
+	$props();
 const getData = () => data;
-
-type Tab = "profile" | "connections" | "administration";
 
 const initialUserSettings = getData().userSettings;
 const initialPreferences = initialUserSettings.preferences;
@@ -150,28 +166,49 @@ let twoStepStatus = $state<TwoStepStatus>(
 		backupCodesLeft: 0,
 	},
 );
-// ADR-0043 slice 18c: standalone Analytics tab removed for all users.
-// Personal analytics merged into Profile ("Your Activity"); system analytics
-// lives under Administration (admin-only). Only Profile is always shown.
-const settingsTabs = $derived.by(() => {
-	const tabs: Array<{ id: Tab; label: string; href: string }> = [
-		{ id: "profile", label: $t("settingsProfile"), href: "/settings" },
-		// Issue 7.1: visible to ALL users, not admin-gated (unlike Administration).
-		{
-			id: "connections",
-			label: $t("settingsConnections"),
-			href: "/settings?section=connections",
-		},
-	];
-	if (isAdmin) {
-		tabs.push({
-			id: "administration",
-			label: $t("settingsAdministration"),
-			href: "/settings?section=administration",
-		});
-	}
-	return tabs;
-});
+let activityViewOpen = $state(false);
+let activityScrollTop = 0;
+let scrollRoot = $state<HTMLDivElement>();
+let columnEl = $state<HTMLDivElement>();
+let items = $derived<SectionIndexItem[]>([
+	{ id: "account", label: $t("settings_sectionAccount"), icon: UserRound },
+	{
+		id: "preferences",
+		label: $t("settings_sectionPreferences"),
+		icon: Settings2,
+	},
+	...(data.readAloudVoices || $readAloudAvailable
+		? [
+				{
+					id: "readaloud",
+					label: $t("readAloud.settings.title"),
+					icon: AudioLines,
+				},
+			]
+		: []),
+	{ id: "assistant", label: $t("settings_sectionAssistant"), icon: Sparkles },
+	{
+		id: "activity",
+		label: $t("settings_sectionYourActivity"),
+		icon: ChartNoAxesColumn,
+	},
+	{ id: "connections", label: $t("settingsConnections"), icon: Link2 },
+	{
+		id: "privacy",
+		label: $t("settings_sectionDataPrivacy"),
+		icon: Fingerprint,
+	},
+	...(isAdmin
+		? [
+				{
+					id: "administration",
+					label: $t("settingsAdministration"),
+					icon: ShieldCheck,
+					href: "/admin",
+				},
+			]
+		: []),
+]);
 const modelNames = (getData() as SettingsPageData).modelNames ?? {
 	model1: "Model 1",
 	model2: "Model 2",
@@ -191,20 +228,6 @@ const modelIcons = Object.fromEntries(
 const profileAvailableModels = $derived(
 	availableModels.filter((model) => model.isThirdParty !== false),
 );
-
-const section = $derived(page.url?.searchParams.get("section"));
-const activeTab = $derived.by((): Tab => {
-	if (section === "connections") return "connections";
-	if (
-		isAdmin &&
-		(section === "administration" ||
-			section === "integrations" ||
-			section === "tool-health")
-	) {
-		return "administration";
-	}
-	return "profile";
-});
 
 let name = $state(initialUserSettings.name ?? "");
 let email = $state(initialUserSettings.email);
@@ -227,8 +250,7 @@ let showConfirmPw = $state(false);
 // Profile redesign — one identity card under one Save. The baseline is what
 // the server last confirmed; "dirty", "what would this Save do" and "when
 // did it last go clean" are all measured against it (see account-form.ts).
-// It lives here rather than in the tab because the tab is a dumb prop
-// component and the page owns the fetches that move it.
+// The page owns the baseline and the writes that change it.
 let accountBaseline = $state<AccountBaseline>({
 	name: initialUserSettings.name ?? "",
 	email: initialUserSettings.email,
@@ -384,8 +406,7 @@ let excludedUsersLoading = $state(false);
 let showPictureEditor = $state(false);
 let removingPhoto = $state(false);
 
-// Issue 7.1 — Connections tab. Loaded lazily on first visit (see the
-// $effect below), then mutated optimistically (mirrors changeMemoryEnabled).
+// Connections loads after the initial paint and updates optimistically.
 let connections = $state<ConnectionPublic[]>([]);
 let connectionsLoaded = $state(false);
 let connectionsLoading = $state(false);
@@ -393,9 +414,7 @@ let connectionsLoading = $state(false);
 // render the same "No connections yet" card as a genuinely empty account,
 // with a code comment saying the user could retry by revisiting the page.
 let connectionsLoadFailed = $state(false);
-// Issue 7.4 — Option A (local-distill) privacy toggle. Loaded alongside
-// connections in the same lazy-load effect below, but tracked independently
-// since it isn't part of the connections list.
+// Private processing can load or fail independently of the connection list.
 let localDistill = $state(false);
 let localityLoaded = $state(false);
 let localityLoading = $state(false);
@@ -420,9 +439,15 @@ const reconnectConnectionRecord = $derived(
 		? (connections.find((conn) => conn.id === reconnectConnectionId) ?? null)
 		: null,
 );
+async function setActivityView(open: boolean) {
+	if (open) activityScrollTop = scrollRoot?.scrollTop ?? 0;
+	activityViewOpen = open;
+	await tick();
+	if (scrollRoot) scrollRoot.scrollTop = open ? 0 : activityScrollTop;
+}
+
 // Issue 7.3 — transient notice shown after the Google OAuth callback
 // redirects back here (?connected=<provider> / ?error=<code>; see the
-// onMount handler below and
 // src/routes/api/oauth/google/callback/+server.ts).
 // B3: routed through the shared toast only (previously also rendered an
 // inline banner above the Connections tab, which duplicated the message).
@@ -698,53 +723,15 @@ async function changeTimeZone(zone: string) {
 	}
 }
 
-// Scroll to in-tab destinations on direct entry and when the URL changes.
+// These parameters come from the provider callbacks and are consumed once.
 $effect(() => {
-	const target = {
-		memory: { id: "settings-memory-card", block: "center" },
-		danger: { id: "settings-section-danger", block: "center" },
-		integrations: { id: "settings-integrations-card", block: "start" },
-		"tool-health": { id: "settings-tool-health-card", block: "start" },
-	} as const;
-	if (!section || !Object.hasOwn(target, section)) return;
-	if ((section === "integrations" || section === "tool-health") && !isAdmin)
-		return;
-	const { id, block } = target[section as keyof typeof target];
-	// The diagnostics pane can need a few frames to render its destination.
-	let framesLeft = section === "tool-health" ? 60 : 0;
-	let frame: number;
-	let highlight: ReturnType<typeof setTimeout> | undefined;
-	let card: HTMLElement | null;
-	const findAndHighlight = () => {
-		card = document.getElementById(id);
-		if (!card) {
-			if (framesLeft-- > 0) frame = requestAnimationFrame(findAndHighlight);
-			return;
-		}
-		card.scrollIntoView({ behavior: "smooth", block });
-		card.classList.add("settings-card-highlight");
-		highlight = setTimeout(
-			() => card?.classList.remove("settings-card-highlight"),
-			2000,
-		);
-	};
-	frame = requestAnimationFrame(findAndHighlight);
-	return () => {
-		cancelAnimationFrame(frame);
-		clearTimeout(highlight);
-		card?.classList.remove("settings-card-highlight");
-	};
-});
-
-// Keep the Connections URL when dropping the single-use OAuth result params.
-$effect(() => {
+	if (surface !== "settings") return;
 	const url = page.url;
-	if (!url || section !== "connections") return;
+	if (url?.hash !== "#connections") return;
 	const connectedProvider = url.searchParams.get("connected");
 	const oauthErrorCode = url.searchParams.get("error");
 	if (!connectedProvider && !oauthErrorCode) return;
 	if (connectedProvider) {
-		void loadConnections();
 		showConnectionsNotice({ type: "success", provider: connectedProvider });
 	} else if (oauthErrorCode) {
 		showConnectionsNotice({
@@ -840,6 +827,7 @@ async function savePersonalInstructions(payload: {
 // try it again. Swallowing was the single biggest source of silent failure on
 // this screen.
 async function loadConnections() {
+	if (connectionsLoading) return;
 	connectionsLoading = true;
 	try {
 		connections = await fetchConnections();
@@ -854,10 +842,9 @@ async function loadConnections() {
 	}
 }
 
-// Issue 7.4 — Option A. Loaded alongside connections (see the $effect
-// below); toggled optimistically with revert-on-failure (mirrors the
-// connection toggle handlers below).
+// Load this independently so a failed account list cannot hide the privacy setting.
 async function loadLocality() {
+	if (localityLoading) return;
 	localityLoading = true;
 	try {
 		const result = await fetchLocality();
@@ -1196,7 +1183,7 @@ async function saveAdminConfig(
 }
 
 $effect(() => {
-	if (activeTab !== "administration") return;
+	if (surface !== "admin") return;
 	untrack(() => {
 		void (async () => {
 			if (!analyticsData && !analyticsLoading) await loadAnalytics();
@@ -1205,24 +1192,89 @@ $effect(() => {
 	});
 });
 
+// Activity and Connections can grow substantially after a direct jump to a
+// later section. Hold its heading where it landed while the first reads settle.
+async function keepSectionPosition(load: () => Promise<unknown>) {
+	const scroller = scrollRoot;
+	const hash = window.location.hash;
+	const section = document.getElementById(hash.slice(1));
+	if (!scroller || !section?.hasAttribute("data-section")) {
+		await load();
+		return;
+	}
+
+	const top = section.getBoundingClientRect().top;
+	const viewport = scroller.getBoundingClientRect();
+	if (top < viewport.top || top >= viewport.bottom) {
+		await load();
+		return;
+	}
+
+	const interaction = new AbortController();
+	const cancel = () => interaction.abort();
+	for (const event of ["pointerdown", "wheel", "keydown", "resize"]) {
+		window.addEventListener(event, cancel, {
+			capture: true,
+			passive: true,
+			signal: interaction.signal,
+		});
+	}
+	try {
+		await load();
+		await tick();
+		if (
+			!interaction.signal.aborted &&
+			section.isConnected &&
+			window.location.hash === hash
+		) {
+			scroller.scrollTop +=
+				(section.getBoundingClientRect().top - top) /
+				(scroller.currentCSSZoom || 1);
+		}
+	} finally {
+		interaction.abort();
+	}
+}
+
+onMount(() => {
+	if (surface !== "settings") return;
+	const loadSections = () => {
+		void keepSectionPosition(() =>
+			Promise.all([loadConnections(), loadLocality(), loadAnalytics()]),
+		);
+	};
+	if (typeof requestIdleCallback === "function") {
+		const idle = requestIdleCallback(loadSections, { timeout: 500 });
+		return () => cancelIdleCallback(idle);
+	}
+	if (typeof IntersectionObserver !== "function" || !scrollRoot) {
+		const timer = setTimeout(loadSections);
+		return () => clearTimeout(timer);
+	}
+	const observer = new IntersectionObserver(
+		(entries) => {
+			const visible = entries.filter((entry) => entry.isIntersecting);
+			if (visible.length === 0) return;
+			void keepSectionPosition(() =>
+				Promise.all(
+					visible.flatMap(({ target }) => {
+						observer.unobserve(target);
+						return target.id === "activity"
+							? [loadAnalytics()]
+							: [loadConnections(), loadLocality()];
+					}),
+				),
+			);
+		},
+		{ root: scrollRoot, rootMargin: "300px" },
+	);
+	for (const target of scrollRoot.querySelectorAll("#activity, #connections"))
+		observer.observe(target);
+	return () => observer.disconnect();
+});
+
 $effect(() => {
-	if (
-		activeTab === "connections" &&
-		!connectionsLoaded &&
-		!connectionsLoading
-	) {
-		void loadConnections();
-	}
-	if (activeTab === "connections" && !localityLoaded && !localityLoading) {
-		void loadLocality();
-	}
-	// Both Profile branches below are gated on "have we asked", never on "did
-	// we get anything". loadAnalytics and the personality fetch write the very
-	// state this effect reads, so gating on the result made every unsuccessful
-	// answer — a failed analytics request, an empty style list — re-arm its own
-	// condition the moment the request settled, and the effect fired the next
-	// one at network speed for as long as the tab stayed open.
-	if (activeTab === "profile" && !personalityProfilesLoaded) {
+	if (surface === "settings" && !personalityProfilesLoaded) {
 		personalityProfilesLoaded = true;
 		void fetchPublicPersonalityProfiles()
 			.then((profiles) => {
@@ -1243,36 +1295,116 @@ $effect(() => {
 			// an error instead of with an empty list.
 			.catch(() => {});
 	}
-	// ADR-0043 slice 18c: personal analytics ("Your Activity") lives in Profile
-	// now — load it once on first Profile entry so the section has data.
-	if (activeTab === "profile" && !analyticsLoaded && !analyticsLoading) {
-		void loadAnalytics();
-	}
 });
 </script>
 
-<div class="flex h-full min-h-0 w-full flex-1 flex-col overflow-y-auto">
-	<!-- Consistency pass: ONE shell width for all three tabs. Profile used to
-	     render in a 672px shell while Connections and Administration used
-	     1440px, so the three-up switcher — which lives inside the shell —
-	     was drawn 640px wide on one tab and 1408px on the next, and moved
-	     under the cursor as a direct result of the click. -->
-	<div class="settings-shell mx-auto w-full py-8">
-		<h1 class="settings-page-title">{$t('settings')}</h1>
+{#snippet connectionsSection()}
+	<section id="connections" data-section="connections" aria-labelledby="connections-heading">
+		<h2 id="connections-heading" class="section-heading">{$t("settingsConnections")}</h2>
+		<p class="section-lede">{$t("settings.connectionsLede")}</p>
+		<SettingsConnectionsTab
+				{connections}
+				loading={connectionsLoading || !connectionsLoaded}
+				loadFailed={connectionsLoadFailed}
+				onRetryLoad={loadConnections}
+				onToggleCapability={toggleConnectionCapability}
+				onToggleAllowWrites={toggleConnectionAllowWrites}
+				gmailPilotEnabled={(data as SettingsPageData).gmailPilotEnabled ?? false}
+				drivePilotEnabled={(data as SettingsPageData).drivePilotEnabled ?? false}
+				onRequestGoogleCalendarWrites={(data as SettingsPageData).googleCalendarWriteReviewEnabled ? requestGoogleCalendarWrites : undefined}
+				onEnableImmichWrites={enableConnectionWriteKey}
+				onToggleDefaultOn={toggleConnectionDefaultOn}
+				onUpdateWriteAllowlist={updateConnectionWriteAllowlist}
+				onUpdateOwnTracksHome={updateConnectionOwnTracksHome}
+				onDisconnect={disconnectConnectionById}
+				onRecheck={recheckConnectionHealth}
+				onStartConnect={startConnect}
+				onReconnect={reconnectConnection}
+				onAskAgain={askAgainForCapability}
+				{localDistill}
+				localityLoading={localityLoading || !localityLoaded}
+				{localityLoadFailed}
+				onRetryLocality={loadLocality}
+				onToggleLocalDistill={toggleLocalDistill}
+			/>
+	</section>
+{/snippet}
 
-		{#if settingsTabs.length > 1}
-			<div class="mb-6">
-				<PageSwitcher
-					items={settingsTabs}
-					activeId={activeTab}
-					ariaLabel={$t('settings')}
-				/>
+<div class="flex h-full min-h-0 w-full flex-1 flex-col overflow-y-auto" bind:this={scrollRoot} data-testid="settings-scroller" data-page-column>
+	<div class="settings-shell mx-auto w-full" bind:this={columnEl}>
+		{#if surface === "admin" && isAdmin}
+			<a href="/settings" class="btn-ghost mb-4">{$t("settings")}</a>
+			<h1 class="page-title mb-5">{$t("settingsAdministration")}</h1>
+			<SettingsAdministrationTab
+				currentUserId={data.userSettings.id}
+				adminHasTwoStep={twoStepStatus.enabled}
+				{modelNames}
+				{availableModels}
+				bind:adminConfig
+				bind:adminConfigSaved
+				envDefaults={(data as SettingsPageData).envDefaults ?? {}}
+				{adminSaving}
+				{adminMessage}
+				{adminError}
+				onSaveAdminConfig={saveAdminConfig}
+				systemAnalyticsData={analyticsData}
+				systemAnalyticsLoading={analyticsLoading}
+				systemAnalyticsError={analyticsError}
+				{modelIcons}
+				onRetrySystemAnalytics={loadAnalytics}
+				selectedSystemMonth={systemAnalyticsMonth}
+				onSystemMonthChange={handleSystemMonthChange}
+				systemAnalyticsUsers={allAdminUsers}
+				excludedUserIds={excludedAnalyticsUserIds}
+				onExcludedUsersChange={handleExcludedUsersChange}
+			/>
+		{:else if surface === "skills"}
+			<a href="/settings#assistant" class="btn-ghost mb-4">{$t("settings_skillsManagerBack")}</a>
+			<h1 class="page-title mb-5">{$t("settings_skillsManagerTitle")}</h1>
+			<div data-testid="skills-fullview">
+				<UserSkillsSettingsSurface skillsEnabled={data.composerCommandRegistryEnabled ?? false} />
 			</div>
+		{:else}
+			<h1 class="page-title mb-5">{$t("settings")}</h1>
+			<div class:activity-open={activityViewOpen}>
+				<SectionLayout>
+					{#snippet index()}
+						<SectionIndex {items} mode="scroll" hash="replace" ariaLabel={$t("settings.sectionNavLabel")} {scrollRoot} {columnEl} />
+					{/snippet}
+					{@render profileSections()}
+				</SectionLayout>
+			</div>
+			<InstructionsDialog
+				open={instructionsDialogOpen}
+				scope={PERSONAL_INSTRUCTION_SCOPE}
+				scopes={PERSONAL_INSTRUCTION_SCOPES}
+				initialText={{ personal: personalInstructions ?? "" }}
+				onSave={savePersonalInstructions}
+				onClose={() => (instructionsDialogOpen = false)}
+			/>
+			{#if connectWizardProvider}
+			<ConnectWizardModal
+				provider={connectWizardProvider}
+				{reconnectConnectionId}
+				reconnectConnection={reconnectConnectionRecord}
+				gmailPilotEnabled={(data as SettingsPageData).gmailPilotEnabled ?? false}
+				drivePilotEnabled={(data as SettingsPageData).drivePilotEnabled ?? false}
+				canRequestGoogleCalendarEditing={(data as SettingsPageData).googleCalendarWriteReviewEnabled ?? false}
+				requestedCapabilities={wizardRequestedCapabilities}
+				{isAdmin}
+				onOpenAdminIntegrations={openAdminIntegrations}
+				onClose={closeConnectWizard}
+				onConnected={handleConnectWizardConnected}
+			/>
 		{/if}
+		{/if}
+	</div>
+</div>
 
-		{#if activeTab === 'profile'}
-			<SettingsProfileTab
-				userId={data.userSettings.id}
+{#snippet profileSections()}
+	<SettingsProfileTab
+				bind:activityViewOpen={() => activityViewOpen, setActivityView}
+		userId={data.userSettings.id}
 				userDisplayName={savedDisplayName}
 				userEmail={accountBaseline.email}
 				profilePicture={$avatarState.profilePicture}
@@ -1339,7 +1471,7 @@ $effect(() => {
 				projects={$projects}
 				readAloudVoices={(data as SettingsPageData).readAloudVoices ?? null}
 				personalAnalyticsData={analyticsData}
-				personalAnalyticsLoading={analyticsLoading}
+				personalAnalyticsLoading={!analyticsLoaded || analyticsLoading}
 				personalAnalyticsError={analyticsError}
 				{modelNames}
 				{modelIcons}
@@ -1347,89 +1479,9 @@ $effect(() => {
 				selectedPersonalMonth={analyticsMonth}
 				onPersonalMonthChange={handleMonthChange}
 				onPersonalTimelineChange={handleTimelineChange}
+				{connectionsSection}
 			/>
-
-			<InstructionsDialog
-				open={instructionsDialogOpen}
-				scope={PERSONAL_INSTRUCTION_SCOPE}
-				scopes={PERSONAL_INSTRUCTION_SCOPES}
-				initialText={{ personal: personalInstructions ?? "" }}
-				onSave={savePersonalInstructions}
-				onClose={() => (instructionsDialogOpen = false)}
-			/>
-		{/if}
-
-		{#if activeTab === 'connections'}
-			<SettingsConnectionsTab
-				{connections}
-				loading={connectionsLoading && !connectionsLoaded}
-				loadFailed={connectionsLoadFailed}
-				onRetryLoad={loadConnections}
-				onToggleCapability={toggleConnectionCapability}
-				onToggleAllowWrites={toggleConnectionAllowWrites}
-				gmailPilotEnabled={(data as SettingsPageData).gmailPilotEnabled ?? false}
-				drivePilotEnabled={(data as SettingsPageData).drivePilotEnabled ?? false}
-				onRequestGoogleCalendarWrites={(data as SettingsPageData).googleCalendarWriteReviewEnabled ? requestGoogleCalendarWrites : undefined}
-				onEnableImmichWrites={enableConnectionWriteKey}
-				onToggleDefaultOn={toggleConnectionDefaultOn}
-				onUpdateWriteAllowlist={updateConnectionWriteAllowlist}
-				onUpdateOwnTracksHome={updateConnectionOwnTracksHome}
-				onDisconnect={disconnectConnectionById}
-				onRecheck={recheckConnectionHealth}
-				onStartConnect={startConnect}
-				onReconnect={reconnectConnection}
-				onAskAgain={askAgainForCapability}
-				{localDistill}
-				localityLoading={localityLoading && !localityLoaded}
-				{localityLoadFailed}
-				onRetryLocality={loadLocality}
-				onToggleLocalDistill={toggleLocalDistill}
-			/>
-		{/if}
-
-		{#if connectWizardProvider}
-			<ConnectWizardModal
-				provider={connectWizardProvider}
-				{reconnectConnectionId}
-				reconnectConnection={reconnectConnectionRecord}
-				gmailPilotEnabled={(data as SettingsPageData).gmailPilotEnabled ?? false}
-				drivePilotEnabled={(data as SettingsPageData).drivePilotEnabled ?? false}
-				canRequestGoogleCalendarEditing={(data as SettingsPageData).googleCalendarWriteReviewEnabled ?? false}
-				requestedCapabilities={wizardRequestedCapabilities}
-				{isAdmin}
-				onOpenAdminIntegrations={openAdminIntegrations}
-				onClose={closeConnectWizard}
-				onConnected={handleConnectWizardConnected}
-			/>
-		{/if}
-
-		{#if activeTab === 'administration' && isAdmin}
-			<SettingsAdministrationTab
-				currentUserId={data.userSettings.id}
-				adminHasTwoStep={twoStepStatus.enabled}
-				{modelNames}
-				{availableModels}
-				bind:adminConfig
-				bind:adminConfigSaved
-				envDefaults={(data as SettingsPageData).envDefaults ?? {}}
-				{adminSaving}
-				{adminMessage}
-				{adminError}
-				onSaveAdminConfig={saveAdminConfig}
-				systemAnalyticsData={analyticsData}
-				systemAnalyticsLoading={analyticsLoading}
-				systemAnalyticsError={analyticsError}
-				{modelIcons}
-				onRetrySystemAnalytics={loadAnalytics}
-				selectedSystemMonth={systemAnalyticsMonth}
-				onSystemMonthChange={handleSystemMonthChange}
-				systemAnalyticsUsers={allAdminUsers}
-				excludedUserIds={excludedAnalyticsUserIds}
-				onExcludedUsersChange={handleExcludedUsersChange}
-			/>
-		{/if}
-	</div>
-</div>
+{/snippet}
 
 {#if showPictureEditor}
 	<ProfilePictureEditor
@@ -1455,207 +1507,12 @@ $effect(() => {
 {/if}
 
 <style>
-	:global(.settings-card) {
-		background: var(--surface-overlay);
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-lg);
-		padding: var(--space-lg);
-	}
-
-	:global(.settings-card-danger) {
-		border-color: color-mix(in srgb, var(--danger) 26%, var(--border-default));
-	}
-
-	/* ── Shared card grammar (consistency pass) ─────────────────────────
-	   One card header and one settings row for every settings tab. The
-	   Connections and Administration rebuilds already speak this grammar;
-	   these classes give it a name so Profile speaks it too instead of
-	   inventing a third card header. */
-
-	/* The eyebrow above a group of cards, and the one line under it. Both
-	   were scoped copies inside each tab, so a tab that stopped defining
-	   them kept the class and lost the look — which is exactly what the
-	   Profile rebuild did to its own "Profile" eyebrow and its "Change
-	   password — optional" sub-label. They live here now, once. */
-	:global(.settings-group-label) {
-		margin: 0 0 var(--space-sm) 0;
-		font-size: 0.6875rem;
-		font-weight: 600;
-		text-transform: uppercase;
-		letter-spacing: 0.08em;
-		color: var(--text-muted);
-	}
-
-	:global(.settings-help-text) {
-		font-size: 0.75rem;
-		color: var(--text-secondary);
-	}
-
-	:global(.settings-card-head) {
-		display: flex;
-		align-items: flex-start;
-		justify-content: space-between;
-		gap: 1rem;
-		margin-bottom: var(--space-md);
-	}
-
-	:global(.settings-card-head-text) {
-		min-width: 0;
-	}
-
-	:global(.settings-card-title) {
-		margin: 0;
-		font-size: 0.9375rem;
-		font-weight: 600;
-		color: var(--text-primary);
-		line-height: 1.3;
-	}
-
-	:global(.settings-card-desc) {
-		margin: 0.25rem 0 0 0;
-		font-size: 0.8125rem;
-		line-height: 1.5;
-		color: var(--text-secondary);
-	}
-
-	:global(.settings-card-actions) {
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-		flex-shrink: 0;
-	}
-
-	/* A settings row: label, one line of meaning, control at the right. */
-	:global(.settings-rows) {
-		display: flex;
-		flex-direction: column;
-		list-style: none;
-		margin: 0;
-		padding: 0;
-	}
-
-	:global(.settings-row) {
-		display: flex;
-		align-items: flex-start;
-		justify-content: space-between;
-		gap: 1rem;
-		padding: 0.75rem 0.5rem;
-		margin: 0 -0.5rem;
-		border-radius: var(--radius-md);
-		/* Hover raises the row background; nothing moves. */
-		transition: background var(--duration-standard) var(--ease-out);
-	}
-
-	:global(.settings-row:hover) {
-		background: var(--surface-elevated);
-	}
-
-	:global(.settings-row + .settings-row) {
-		border-top: 1px solid var(--border-default);
-	}
-
-	/* Takes the room the control does not, and is allowed to fall below its
-	   longest word — without min-width:0 a flex item refuses to shrink past
-	   its min-content width and the sentence turns into one word per line. */
-	:global(.settings-row-text) {
-		flex: 1 1 auto;
-		min-width: 0;
-	}
-
-	:global(.settings-row-label) {
-		margin: 0;
-		font-size: 0.8125rem;
-		font-weight: 500;
-		color: var(--text-primary);
-		line-height: 1.35;
-	}
-
-	:global(.settings-row-label-danger) {
-		color: var(--danger);
-	}
-
-	:global(.settings-row-help) {
-		margin: 0.1875rem 0 0 0;
-		font-size: 0.75rem;
-		line-height: 1.45;
-		color: var(--text-secondary);
-	}
-
-	:global(.settings-row-control) {
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-		flex-shrink: 0;
-		flex-wrap: wrap;
-		justify-content: flex-end;
-	}
-
-	:global(.settings-row-control:has(.settings-row-select)) {
-		max-width: 100%;
-	}
-
-	:global(.settings-row-select) {
-		max-width: 17.5rem;
-	}
-
-	@container settings-shell (max-width: 640px) {
-		:global(.settings-row--stack:has(.settings-row-select)) {
-			flex-direction: column;
-			align-items: stretch;
-		}
-
-		:global(.settings-row--stack .settings-row-control:has(.settings-row-select)) {
-			width: 100%;
-			justify-content: flex-start;
-		}
-
-		:global(.settings-row-select) {
-			max-width: none;
-		}
-	}
-
-	@media (max-width: 640px) {
-		/* Rows whose control is a select or a segmented choice put the control
-		   on its own full-width line on a phone; rows whose control is a
-		   switch or a single button keep it at the right, where the label and
-		   its one line of meaning still read as a sentence. */
-		:global(.settings-row--stack) {
-			flex-direction: column;
-			align-items: stretch;
-		}
-
-		:global(.settings-row--stack .settings-row-control) {
-			width: 100%;
-			justify-content: flex-start;
-			margin-top: 0.5rem;
-		}
-
-		:global(.settings-row--stack .settings-row-select) {
-			max-width: none;
-		}
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		:global(.settings-row) {
-			transition: none;
-		}
-	}
-
-	:global(.settings-section-title) {
-		font-size: 0.9375rem;
-		font-weight: 600;
-		color: var(--text-primary);
-		margin-bottom: var(--space-md);
-	}
-
-	:global(.settings-label) {
+	.activity-open :global(.section-layout) {
 		display: block;
-		font-size: 0.8125rem;
-		font-weight: 500;
-		color: var(--text-secondary);
-		margin-bottom: 0.25rem;
 	}
-
+	.activity-open :global(.section-index) {
+		display: none;
+	}
 
 	:global(.pref-pill) {
 		padding: 0.375rem 0.875rem;
@@ -1679,12 +1536,6 @@ $effect(() => {
 		background: color-mix(in srgb, var(--accent) 10%, var(--surface-page) 90%);
 		font-weight: 500;
 	}
-
-	:global(.settings-card-highlight) {
-		box-shadow: 0 0 0 2px var(--accent);
-		transition: box-shadow var(--duration-standard) var(--ease-out);
-	}
-
 
 	:global(.stat-card) {
 		background: var(--surface-page);
@@ -1800,26 +1651,14 @@ $effect(() => {
 	   the cursor when you clicked it. */
 	.settings-shell {
 		container: settings-shell / inline-size;
-		max-width: 1440px;
-		padding-left: var(--space-lg);
-		padding-right: var(--space-lg);
+		max-width: calc(224px + var(--space-xl) + 880px + 2 * var(--space-lg));
+		padding: var(--space-lg);
 	}
 
-	@media (max-width: 768px) {
+	@media (max-width: 639px) {
 		.settings-shell {
-			padding-left: var(--space-md);
-			padding-right: var(--space-md);
+			padding: var(--space-md);
 		}
 	}
 
-	/* One page title: 1.75rem Libre Baskerville at −0.02em, the ramp the
-	   consistency board sets for every page heading. */
-	.settings-page-title {
-		margin: 0 0 var(--space-lg) 0;
-		font-family: var(--font-serif);
-		font-size: 1.75rem;
-		font-weight: 400;
-		letter-spacing: -0.02em;
-		color: var(--text-primary);
-	}
 </style>

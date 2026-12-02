@@ -8,9 +8,11 @@ import type {
 	WorkCapsule,
 } from "$lib/server/services/knowledge/types";
 import type { DocumentExtractionJobDTO } from "$lib/shared/extraction-status";
+import { EXTRACTION_STATUS_BATCH_LIMIT } from "$lib/shared/extraction-status";
 import type { FileFamily } from "$lib/shared/file-types";
 import { getExtractionJobsForArtifacts } from "./extraction";
 import { mapWorkCapsuleFromArtifactRow } from "./knowledge/capsules";
+import { findProjectLibraryDocumentIds } from "./knowledge/project-knowledge";
 import type { KnowledgeDocumentKindFilter } from "./knowledge/store";
 import {
 	buildArtifactVisibilityCondition,
@@ -125,6 +127,9 @@ export interface KnowledgeLibraryPageOptions {
 	page?: number | null;
 	pageSize?: number | null;
 	kindFilter?: KnowledgeDocumentKindFilter | null;
+	kindFilters?: readonly KnowledgeDocumentKindFilter[];
+	startPage?: number | null;
+	projectOnly?: boolean;
 	/** Ruling 60: narrows the Files bucket to one file-type family. */
 	fileFamilyFilter?: FileFamily | null;
 }
@@ -142,6 +147,9 @@ export interface KnowledgeLibraryPage {
 		totalItems: number;
 		totalPages: number;
 	};
+	startPage: number;
+	windowStartPage: number;
+	totalSearchMatches: number;
 	countsByKind: Record<KnowledgeDocumentKindFilter, number>;
 	/** Ruling 60: the Files bucket's own file-type family breakdown. */
 	countsByFileFamily: Record<FileFamily, number>;
@@ -149,6 +157,7 @@ export interface KnowledgeLibraryPage {
 
 const KNOWLEDGE_LIBRARY_DEFAULT_PAGE_SIZE = 20;
 const KNOWLEDGE_LIBRARY_MAX_PAGE_SIZE = 100;
+const KNOWLEDGE_LIBRARY_MAX_VISIBLE_ROWS = 200;
 
 function queueKnowledgeReadMaintenance(userId: string): void {
 	void import("./memory-maintenance")
@@ -192,7 +201,13 @@ function resolveLibraryPageSize(value: number | null | undefined): number {
 
 function resolveLibraryPage(value: number | null | undefined): number {
 	if (typeof value !== "number" || !Number.isFinite(value)) return 1;
-	return Math.max(1, Math.floor(value));
+	return Math.max(
+		1,
+		Math.min(
+			Math.floor(value),
+			Math.floor(Number.MAX_SAFE_INTEGER / KNOWLEDGE_LIBRARY_MAX_PAGE_SIZE),
+		),
+	);
 }
 
 /**
@@ -209,9 +224,8 @@ function isExtractableLibraryDocument(
 }
 
 /**
- * One batched read model call for the whole page. The page size is capped at
- * KNOWLEDGE_LIBRARY_MAX_PAGE_SIZE (100), so this never exceeds the batch the
- * poll endpoint is allowed to ask for either.
+ * Resolve status in bounded batches for the visible range, including rows
+ * kept visible by Show more.
  *
  * A failure here degrades the Status column, not the page: the library is
  * still readable without a verdict, and throwing would turn a ledger hiccup
@@ -228,9 +242,23 @@ async function attachExtractionJobs(
 
 	if (artifactIds.length === 0) return documents;
 
-	let jobs: DocumentExtractionJobDTO[] = [];
+	const jobs: DocumentExtractionJobDTO[] = [];
 	try {
-		jobs = await getExtractionJobsForArtifacts({ userId, artifactIds });
+		for (
+			let start = 0;
+			start < artifactIds.length;
+			start += EXTRACTION_STATUS_BATCH_LIMIT
+		) {
+			jobs.push(
+				...(await getExtractionJobsForArtifacts({
+					userId,
+					artifactIds: artifactIds.slice(
+						start,
+						start + EXTRACTION_STATUS_BATCH_LIMIT,
+					),
+				})),
+			);
+		}
 	} catch (error) {
 		console.error("[KNOWLEDGE] Failed to resolve extraction status", {
 			userId,
@@ -262,36 +290,41 @@ export async function getKnowledgeLibraryPage(
 	const sortDirection = resolveLibrarySortDirection(options.sortDirection);
 	const pageSize = resolveLibraryPageSize(options.pageSize);
 	const requestedPage = resolveLibraryPage(options.page);
-	const requestedOffset = (requestedPage - 1) * pageSize;
-	const kindFilter = options.kindFilter ?? undefined;
-	const fileFamilyFilter = options.fileFamilyFilter ?? undefined;
+	// Legacy URLs show one offset page. Show more remembers where its range
+	// began and the server clamps the range even for a hand-edited address.
+	const requestedStart =
+		options.startPage == null
+			? requestedPage
+			: resolveLibraryPage(options.startPage);
+	const maxPages = Math.floor(KNOWLEDGE_LIBRARY_MAX_VISIBLE_ROWS / pageSize);
+	const startFor = (page: number) =>
+		Math.max(1, page - maxPages + 1, Math.min(requestedStart, page));
 
-	let libraryPage = await listLogicalDocumentsPage(userId, {
-		includeGeneratedOutputs: true,
-		query,
-		sortKey,
-		sortDirection,
-		offset: requestedOffset,
-		limit: pageSize,
-		kindFilter,
-		fileFamilyFilter,
-	});
-	const totalItems = libraryPage.totalItems;
-	const totalPages = Math.ceil(totalItems / pageSize);
-	const page = totalPages > 0 ? Math.min(requestedPage, totalPages) : 1;
-	const offset = (page - 1) * pageSize;
-
-	if (offset !== requestedOffset) {
-		libraryPage = await listLogicalDocumentsPage(userId, {
+	const readPage = (page: number, startPage: number) =>
+		listLogicalDocumentsPage(userId, {
 			includeGeneratedOutputs: true,
 			query,
 			sortKey,
 			sortDirection,
-			offset,
-			limit: pageSize,
-			kindFilter,
-			fileFamilyFilter,
+			offset: (startPage - 1) * pageSize,
+			limit: (page - startPage + 1) * pageSize,
+			kindFilter: options.kindFilter ?? undefined,
+			kindFilters: options.kindFilters,
+			fileFamilyFilter: options.fileFamilyFilter ?? undefined,
+			projectDocumentIds: options.projectOnly
+				? (documents) => findProjectLibraryDocumentIds(userId, documents)
+				: undefined,
 		});
+
+	const requestedFirst = startFor(requestedPage);
+	let libraryPage = await readPage(requestedPage, requestedFirst);
+	const totalItems = libraryPage.totalItems;
+	const totalPages = Math.ceil(totalItems / pageSize);
+	const page = totalPages > 0 ? Math.min(requestedPage, totalPages) : 1;
+	const startPage = startFor(page);
+
+	if (page !== requestedPage && totalItems > 0) {
+		libraryPage = await readPage(page, startPage);
 	}
 
 	return {
@@ -307,6 +340,9 @@ export async function getKnowledgeLibraryPage(
 			totalItems,
 			totalPages,
 		},
+		startPage: Math.min(page, requestedStart),
+		windowStartPage: startPage,
+		totalSearchMatches: libraryPage.totalSearchMatches,
 		countsByKind: libraryPage.countsByKind,
 		countsByFileFamily: libraryPage.countsByFileFamily,
 	};

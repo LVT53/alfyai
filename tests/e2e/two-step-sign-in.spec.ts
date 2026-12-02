@@ -170,7 +170,7 @@ async function turnOn(page: Page) {
 
 async function openAdministrationUsers(page: Page) {
 	await openSettings(page);
-	await page.getByRole("tab", { name: "Administration" }).click();
+	await page.getByRole("link", { name: "Administration" }).click();
 	await page.getByRole("button", { name: "Users" }).click();
 	await expect(page.getByRole("button", { name: "Create User" })).toBeVisible();
 }

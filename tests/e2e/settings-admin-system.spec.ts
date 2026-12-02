@@ -5,6 +5,7 @@ import {
 	AI_SMOKE_MODEL_ID,
 } from "../fixtures/ai/openai-compatible-scenarios";
 import { createOpenAICompatibleProviderHarness } from "../mocks/ai-provider/openai-compatible-provider";
+import { waitForHydration } from "./helpers";
 
 // Smoke coverage for the redesigned admin System screen: every page in the
 // navigator opens and shows the card that belongs to it, the save bar reports
@@ -43,20 +44,10 @@ const PAGES = [
 	{ id: "advanced", card: "system-page-advanced" },
 ] as const;
 
-async function openSystemScreen(page: Page, language: "en" | "hu" = "en") {
-	await page.goto("/settings");
-	await page.waitForLoadState("networkidle");
-	// The tab switch only takes once the page is hydrated.
-	await expect(async () => {
-		await page
-			.getByRole("tab", {
-				name: language === "hu" ? "Adminisztráció" : "Administration",
-			})
-			.click();
-		await expect(page.getByTestId("admin-system-screen")).toBeVisible({
-			timeout: 2000,
-		});
-	}).toPass({ timeout: 20000 });
+async function openSystemScreen(page: Page) {
+	await page.goto("/admin");
+	await waitForHydration(page);
+	await expect(page.getByTestId("admin-system-screen")).toBeVisible();
 }
 
 test.describe("Admin System screen", () => {
@@ -361,10 +352,7 @@ test.describe("Admin System screen", () => {
 	});
 });
 
-// The allowance meter on the System analytics Parallel API tab. The dev server
-// answers `/api/analytics` from its own mock payload, so the Parallel block is
-// added to that real response shape rather than seeded into SQLite — the pane
-// then renders against everything it actually reads.
+// Keep the real analytics response shape and supply a fixed allowance scenario.
 const ALLOWANCE_PARALLEL = {
 	monthly: [{ month: "2026-06", turboCalls: 70, extractCalls: 50, costUsd: 0 }],
 	totalTurboCalls: 70,
@@ -389,20 +377,22 @@ const ALLOWANCE_PARALLEL = {
 
 test.describe("Admin Parallel allowance meter", () => {
 	test.beforeEach(async ({ page }) => {
-		await page.route("**/api/analytics*", async (route) => {
-			const response = await route.fetch();
-			const body = (await response.json()) as {
-				system?: Record<string, unknown>;
-			};
-			await route.fulfill({
-				response,
+		await signIn(page);
+		// Read the base payload once. The initial and weekly reads from the pane
+		// can then finish locally, even when the browser closes after the assertions.
+		const response = await page.request.get("/api/analytics");
+		expect(response.ok()).toBe(true);
+		const body =
+			(await response.json()) as import("../../src/lib/client/api/settings").AnalyticsResponse;
+		expect(body.system).toBeDefined();
+		await page.route("**/api/analytics*", (route) =>
+			route.fulfill({
 				json: {
 					...body,
 					system: { ...body.system, parallel: ALLOWANCE_PARALLEL },
 				},
-			});
-		});
-		await signIn(page);
+			}),
+		);
 		await openSystemScreen(page);
 	});
 
@@ -499,14 +489,14 @@ test("monthly picture searches, load reports and shared costs reach the admin in
 				.prepare("UPDATE users SET ui_language=? WHERE id=?")
 				.run(language, admin.id);
 			const hu = language === "hu";
-			await openSystemScreen(page, language);
+			await openSystemScreen(page);
 			await page
 				.getByRole("button", {
 					name: hu ? "Rendszerstatisztika" : "System analytics",
 				})
 				.click();
 			const heading = page.getByRole("heading", {
-				name: hu ? "Beállítások" : "Settings",
+				name: hu ? "Adminisztráció" : "Administration",
 				exact: true,
 			});
 			const headingLeft = await heading.evaluate(

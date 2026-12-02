@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor } from "@testing-library/svelte";
+import { cleanup, render, screen, waitFor } from "@testing-library/svelte";
 import { get } from "svelte/store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ModelId } from "$lib/model-types";
@@ -39,6 +39,7 @@ vi.mock("$lib/client/api/settings", async (importOriginal) => {
 
 vi.mock("$lib/client/api/connections", () => ({
 	fetchConnections: vi.fn().mockResolvedValue([]),
+	fetchLocality: vi.fn().mockResolvedValue({ localDistill: false }),
 	updateConnection: vi.fn(),
 	disconnectConnection: vi.fn(),
 }));
@@ -79,6 +80,12 @@ function renderAt(url: string) {
 
 describe("settings page OAuth return handling", () => {
 	beforeEach(() => {
+		vi.stubGlobal("requestIdleCallback", (callback: IdleRequestCallback) =>
+			setTimeout(() =>
+				callback({ didTimeout: false, timeRemaining: () => 10 }),
+			),
+		);
+		vi.stubGlobal("cancelIdleCallback", clearTimeout);
 		vi.clearAllMocks();
 		mockFetchConnections.mockResolvedValue([]);
 		window.history.pushState(null, "", "/settings");
@@ -86,11 +93,13 @@ describe("settings page OAuth return handling", () => {
 	});
 
 	afterEach(() => {
+		cleanup();
+		vi.unstubAllGlobals();
 		clearToasts();
 	});
 
-	it("switches to the Connections tab, refetches, shows a success toast (no inline duplicate), and clears the query params on ?connected=", async () => {
-		renderAt("/settings?section=connections&connected=google");
+	it("switches to the Connections section, refetches, shows a success toast (no inline duplicate), and clears the query params on ?connected=", async () => {
+		renderAt("/settings?connected=google#connections");
 
 		await waitFor(() => {
 			expect(get(toasts)).toContainEqual(
@@ -103,13 +112,14 @@ describe("settings page OAuth return handling", () => {
 		await waitFor(() => {
 			expect(mockFetchConnections).toHaveBeenCalled();
 		});
-		expect(screen.getByTestId("connections-empty")).toBeInTheDocument();
+		expect(await screen.findByTestId("connections-empty")).toBeInTheDocument();
 		expect(screen.queryByText("Connected to Google.")).not.toBeInTheDocument();
-		expect(window.location.search).toBe("?section=connections");
+		expect(window.location.search).toBe("");
+		expect(window.location.hash).toBe("#connections");
 	});
 
-	it("switches to the Connections tab and shows a translated error toast on ?error=", async () => {
-		renderAt("/settings?section=connections&error=google_oauth_denied");
+	it("switches to the Connections section and shows a translated error toast on ?error=", async () => {
+		renderAt("/settings?error=google_oauth_denied#connections");
 
 		await waitFor(() => {
 			expect(get(toasts)).toContainEqual(
@@ -120,12 +130,13 @@ describe("settings page OAuth return handling", () => {
 				}),
 			);
 		});
-		expect(screen.getByTestId("connections-empty")).toBeInTheDocument();
-		expect(window.location.search).toBe("?section=connections");
+		expect(await screen.findByTestId("connections-empty")).toBeInTheDocument();
+		expect(window.location.search).toBe("");
+		expect(window.location.hash).toBe("#connections");
 	});
 
 	it("falls back to the generic reason for an unrecognized error code", async () => {
-		renderAt("/settings?section=connections&error=something_weird");
+		renderAt("/settings?error=something_weird#connections");
 
 		await waitFor(() => {
 			expect(get(toasts)).toContainEqual(
@@ -138,9 +149,7 @@ describe("settings page OAuth return handling", () => {
 	});
 
 	it("clears only the params it consumed, preserving unrelated query params", async () => {
-		renderAt(
-			"/settings?debug=1&section=connections&connected=google&ref=email",
-		);
+		renderAt("/settings?debug=1&connected=google&ref=email#connections");
 
 		await waitFor(() => {
 			expect(get(toasts)).toContainEqual(
@@ -152,19 +161,17 @@ describe("settings page OAuth return handling", () => {
 		});
 
 		const params = new URLSearchParams(window.location.search);
-		expect(params.get("section")).toBe("connections");
+		expect(window.location.hash).toBe("#connections");
 		expect(params.get("connected")).toBeNull();
 		expect(params.get("error")).toBeNull();
 		expect(params.get("debug")).toBe("1");
 		expect(params.get("ref")).toBe("email");
 	});
 
-	it("does nothing special for a bare ?section=connections (existing deep link)", async () => {
-		renderAt("/settings?section=connections");
+	it("does nothing special for a bare #connections (existing deep link)", async () => {
+		renderAt("/settings#connections");
 
-		await waitFor(() => {
-			expect(screen.getByTestId("connections-empty")).toBeInTheDocument();
-		});
+		expect(await screen.findByTestId("connections-empty")).toBeInTheDocument();
 		expect(get(toasts)).toHaveLength(0);
 	});
 });

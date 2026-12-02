@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import { db } from "../../src/lib/server/db";
 import { providerModels, providers } from "../../src/lib/server/db/schema";
 import { normalizeSystemPromptReference } from "../../src/lib/server/prompts";
-import { login } from "./helpers";
+import { login, waitForHydration } from "./helpers";
 import {
 	comfyRequests,
 	type FakePictureServers,
@@ -122,8 +122,20 @@ async function setAdminOverrideViaApi(page: Page, key: string, value: string) {
 // navigator click away.
 async function openAdministrationTab(page: Page, section = "general") {
 	await page.goto("/settings");
-	await page.waitForLoadState("networkidle");
-	await page.getByRole("tab", { name: "Administration" }).click();
+	await waitForHydration(page);
+	const index = page.getByRole("navigation", { name: "Settings sections" });
+	const trigger = index.getByRole("button");
+	const administration = index.getByRole("link", { name: "Administration" });
+	await expect(trigger.or(administration)).toBeVisible();
+	if (await trigger.isVisible()) {
+		await trigger.click();
+		await page
+			.getByRole("dialog", { name: "Sections" })
+			.getByRole("link", { name: "Administration" })
+			.click();
+	} else {
+		await administration.click();
+	}
 	await expect(page.getByTestId("admin-system-screen")).toBeVisible();
 	if (section !== "general") {
 		await page.getByTestId(`system-nav-${section}`).click();
@@ -133,7 +145,7 @@ async function openAdministrationTab(page: Page, section = "general") {
 async function openAdministrationUsersPane(page: Page) {
 	await page.goto("/settings");
 	await page.waitForLoadState("networkidle");
-	await page.getByRole("tab", { name: "Administration" }).click();
+	await page.getByRole("link", { name: "Administration" }).click();
 	await expect(page.getByTestId("admin-system-screen")).toBeVisible();
 	await page.getByRole("button", { name: "Users" }).click();
 	await expect(page.getByRole("button", { name: "Create User" })).toBeVisible();
@@ -161,7 +173,6 @@ async function savePromptFromUi(page: Page, value: string) {
 async function reloadAdministrationTab(page: Page, section = "general") {
 	await page.reload();
 	await page.waitForLoadState("networkidle");
-	await page.getByRole("tab", { name: "Administration" }).click();
 	await expect(page.getByTestId("admin-system-screen")).toBeVisible();
 	if (section !== "general") {
 		await page.getByTestId(`system-nav-${section}`).click();

@@ -562,7 +562,7 @@ interface SeedDocument {
 const SEED_CONVERSATION_ID = "seed-conversation-atlas";
 
 // The board's five rows: a current generated report at v3, a versioned skill
-// note, an original upload, an unversioned CSV (blank status, greyed eye), and
+// note, an original upload, an unversioned CSV without an extraction ledger, and
 // the superseded v1 of the report.
 const SEED_DOCUMENTS: SeedDocument[] = [
 	{
@@ -835,7 +835,9 @@ test.describe("everyday redesign screens", () => {
 			}
 		});
 		test(`knowledge documents tab (${theme})`, async ({ page }) => {
-			const seeded = seedDocuments();
+			expect(seedDocuments(), "the capture requires seeded documents").toBe(
+				true,
+			);
 			await stubMemory(page);
 			await page.goto("/knowledge?tab=documents", {
 				waitUntil: "domcontentloaded",
@@ -844,112 +846,116 @@ test.describe("everyday redesign screens", () => {
 			await setTheme(page, theme);
 
 			await expect(
-				page.getByRole("heading", { name: "Documents" }),
+				page.getByRole("searchbox", { name: "Search documents" }),
 			).toBeVisible();
 
-			if (seeded) {
-				const table = page.locator("table.documents-table");
-				await expect(table).toBeVisible();
+			const table = page.locator("table.documents-table");
+			await expect(table).toBeVisible();
 
-				// Name, Version, Type, Status — four columns in the approved order,
-				// with the two blank leading columns for selection and the glyph.
-				const headers = await table
-					.locator("thead th")
-					.evaluateAll((nodes) =>
-						nodes.map((node) =>
-							(node.textContent ?? "")
-								.replace(/[\u2195\u2191\u2193]/g, "")
-								.trim(),
-						),
-					);
-				expect(headers.slice(2, 6)).toEqual([
-					"Name",
-					"Version",
-					"Type",
-					"Status",
-				]);
-
-				// An upload with no version family is neither current nor
-				// historical, so its Status cell stays blank.
-				const csvRow = table.locator("tbody tr", {
-					hasText: "nextcloud-folder-audit.csv",
-				});
-				await expect(csvRow).toBeVisible();
-				await expect(csvRow.locator(".col-status")).toHaveText("\u2014");
-
-				// A generated report DOES carry both: its version and where in its
-				// family it sits, each in a column of its own rather than crowded
-				// into the name.
-				const currentReport = table.locator("tbody tr", {
-					hasText: "atlas-battery-rules-2026-09.pdf",
-				});
-				await expect(currentReport.locator(".col-version")).toHaveText("v3");
-				await expect(currentReport.locator(".col-status")).toHaveText(
-					"Current",
+			// Name, Version, Type, Status — four columns in the approved order,
+			// with the two blank leading columns for selection and the glyph.
+			const headers = await table
+				.locator("thead th")
+				.evaluateAll((nodes) =>
+					nodes.map((node) =>
+						(node.textContent ?? "")
+							.replace(/[\u2195\u2191\u2193]/g, "")
+							.trim(),
+					),
 				);
+			expect(headers.slice(2, 6)).toEqual([
+				"Name",
+				"Version",
+				"Type",
+				"Status",
+			]);
 
-				const supersededReport = table.locator("tbody tr", {
-					hasText: "atlas-battery-rules-2026-08.pdf",
-				});
-				await expect(supersededReport.locator(".col-version")).toHaveText("v1");
-				await expect(supersededReport.locator(".col-status")).toHaveText(
-					"Historical",
+			// The old CSV has no extraction ledger or normalized document.
+			// The legacy verdict prompts a fresh read without assigning a version.
+			const csvRow = table.locator("tbody tr", {
+				hasText: "nextcloud-folder-audit.csv",
+			});
+			await expect(csvRow).toBeVisible();
+			await expect(csvRow.locator(".col-version")).toHaveText("\u2014");
+			const csvStatus = csvRow.locator(".col-status");
+			await expect(csvStatus.getByTestId("extraction-status")).toHaveText(
+				"Failed",
+			);
+			await expect(
+				csvStatus.getByTestId("extraction-retry-status"),
+			).toBeVisible();
+
+			// A generated report DOES carry both: its version and where in its
+			// family it sits, each in a column of its own rather than crowded
+			// into the name.
+			const currentReport = table.locator("tbody tr", {
+				hasText: "atlas-battery-rules-2026-09.pdf",
+			});
+			await expect(currentReport.locator(".col-version")).toHaveText("v3");
+			await expect(currentReport.locator(".col-status")).toHaveText("Current");
+
+			const supersededReport = table.locator("tbody tr", {
+				hasText: "atlas-battery-rules-2026-08.pdf",
+			});
+			// The library numbers revisions from v2; history still marks the first.
+			await expect(supersededReport.locator(".col-version")).toHaveText(
+				"\u2014",
+			);
+			await expect(supersededReport.locator(".col-status")).toHaveText(
+				"Historical",
+			);
+
+			// The eye keeps its slot, greyed, where no normalised version exists.
+			await expect(
+				page.getByTestId("what-ai-sees-disabled").first(),
+			).toBeVisible();
+
+			// The file glyph still has room to be a glyph: a column squeezed to
+			// its padding renders the icon as a dot.
+			const glyphWidth = await page
+				.getByTestId("file-icon")
+				.first()
+				.evaluate(
+					(node) =>
+						node.querySelector("svg")?.getBoundingClientRect().width ?? 0,
 				);
+			expect(glyphWidth).toBeGreaterThan(12);
 
-				// The eye keeps its slot, greyed, where no normalised version exists.
-				await expect(
-					page.getByTestId("what-ai-sees-disabled").first(),
-				).toBeVisible();
-
-				// The file glyph still has room to be a glyph: a column squeezed to
-				// its padding renders the icon as a dot.
-				const glyphWidth = await page
-					.getByTestId("file-icon")
-					.first()
-					.evaluate(
-						(node) =>
-							node.querySelector("svg")?.getBoundingClientRect().width ?? 0,
+			// Nine columns still fit the card they sit in, at every width the
+			// table is drawn at — below 720px the rows become cards instead.
+			for (const width of [760, 900, 1024, 1280]) {
+				await page.setViewportSize({ width, height: 900 });
+				const fits = await table.evaluate((node) => {
+					const container = node.parentElement as HTMLElement;
+					return (
+						node.getBoundingClientRect().width <=
+						container.getBoundingClientRect().width + 1
 					);
-				expect(glyphWidth).toBeGreaterThan(12);
-
-				// Nine columns still fit the card they sit in, at every width the
-				// table is drawn at — below 720px the rows become cards instead.
-				for (const width of [760, 900, 1024, 1280]) {
-					await page.setViewportSize({ width, height: 900 });
-					const fits = await table.evaluate((node) => {
-						const container = node.parentElement as HTMLElement;
-						return (
-							node.getBoundingClientRect().width <=
-							container.getBoundingClientRect().width + 1
-						);
-					});
-					expect(fits, `documents table overflows its card at ${width}px`).toBe(
-						true,
-					);
-				}
-
-				// On a phone the row becomes a card and the columns it re-states
-				// inside the name cell stand down. A Version or Status cell left
-				// visible has no grid-area of its own, so it auto-places into a
-				// fresh row and the card draws its badges twice.
-				await page.setViewportSize({ width: 390, height: 844 });
-				await expect(
-					page.locator(".documents-table .col-version").first(),
-				).toBeHidden();
-				await expect(
-					page.locator(".documents-table .col-status").first(),
-				).toBeHidden();
-				await expect(
-					page.locator(".mobile-document-meta").first(),
-				).toBeVisible();
-				const rowsFit = await page
-					.locator(".document-list-item")
-					.first()
-					.evaluate((node) => node.scrollWidth <= node.clientWidth + 1);
-				expect(rowsFit, "a document card scrolls sideways at 390px").toBe(true);
-
-				await page.setViewportSize({ width: 1280, height: 720 });
+				});
+				expect(fits, `documents table overflows its card at ${width}px`).toBe(
+					true,
+				);
 			}
+
+			// On a phone the row becomes a card and the columns it re-states
+			// inside the name cell stand down. A Version or Status cell left
+			// visible has no grid-area of its own, so it auto-places into a
+			// fresh row and the card draws its badges twice.
+			await page.setViewportSize({ width: 390, height: 844 });
+			await expect(
+				page.locator(".documents-table .col-version").first(),
+			).toBeHidden();
+			await expect(
+				page.locator(".documents-table .col-status").first(),
+			).toBeHidden();
+			await expect(page.locator(".mobile-document-meta").first()).toBeVisible();
+			const rowsFit = await page
+				.locator(".document-list-item")
+				.first()
+				.evaluate((node) => node.scrollWidth <= node.clientWidth + 1);
+			expect(rowsFit, "a document card scrolls sideways at 390px").toBe(true);
+
+			await page.setViewportSize({ width: 1280, height: 720 });
 
 			await capture(page, `knowledge-documents-${theme}`, theme);
 		});
@@ -1030,24 +1036,20 @@ test.describe("everyday redesign screens", () => {
 			await stubAnalytics(page);
 			await page.goto("/settings", { waitUntil: "domcontentloaded" });
 			await waitForHydration(page);
-			await setTheme(page, theme);
 
-			const administration = page.getByRole("tab", { name: "Administration" });
-			if ((await administration.count()) === 0) {
-				test.skip(true, "signed-in user is not an administrator");
-				return;
-			}
+			const administration = page
+				.getByRole("navigation", { name: "Settings sections" })
+				.getByRole("link", { name: "Administration" });
+			await expect(administration).toHaveAttribute("href", "/admin");
 			await administration.click();
+			await expect(page).toHaveURL(/\/admin$/);
+			await expect(page.getByTestId("admin-system-screen")).toBeVisible();
+			await setTheme(page, theme);
+			await page
+				.getByRole("button", { name: "System analytics", exact: true })
+				.click();
 
-			const systemAnalytics = page
-				.getByRole("button", { name: /System analytics|Analytics/ })
-				.first();
-			if (await systemAnalytics.isVisible().catch(() => false)) {
-				await systemAnalytics.click();
-			}
-
-			// Scoped to the system panel: the personal hero may still be mounted
-			// behind the Profile tab, and `.first()` would pick that one.
+			// This panel owns the system hero and its cost split.
 			const hero = page
 				.locator("#system-analytics-overview-panel")
 				.getByTestId("analytics-hero");

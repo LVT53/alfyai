@@ -17,7 +17,7 @@ async function openDialog(page: Page) {
 	await waitForHydration(page);
 
 	await page
-		.getByRole("heading", { name: "Assistant behaviour", exact: true })
+		.getByRole("heading", { name: "Assistant", exact: true })
 		.locator("xpath=ancestor::section[1]")
 		.getByTestId("personal-instructions-open")
 		.click();
@@ -29,9 +29,9 @@ async function openDialog(page: Page) {
 
 async function openDialogFromSettings(page: Page) {
 	await page.goto("/settings", { waitUntil: "domcontentloaded" });
-	await expect(page.getByRole("heading", { name: "Your account" })).toBeVisible(
-		{ timeout: 15000 },
-	);
+	await expect(page.getByRole("heading", { name: "Account" })).toBeVisible({
+		timeout: 15000,
+	});
 	return openDialog(page);
 }
 

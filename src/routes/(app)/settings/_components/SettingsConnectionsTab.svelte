@@ -361,7 +361,7 @@ function nameList(capabilities: string[]): string {
 	{/if}
 
 	{#if loading}
-		<section class="settings-card">
+		<section data-kit class="card">
 			<p class="text-sm text-text-secondary">{$t('common.loading')}</p>
 		</section>
 	{:else if loadFailed}
@@ -376,11 +376,11 @@ function nameList(capabilities: string[]): string {
 			onPrimary={() => onRetryLoad?.()}
 		/>
 	{:else if connections.length === 0}
-		<section class="settings-card" data-testid="connections-empty">
+		<section data-kit class="card" data-testid="connections-empty">
 			<p class="text-sm text-text-secondary">{$t('connections.empty')}</p>
 		</section>
 	{:else}
-		<section class="settings-card list-card" data-testid="connections-list">
+		<section data-kit class="card list-card" data-testid="connections-list">
 			<header class="list-head">
 				<h3 class="list-title">{$t('connections.yourConnections')}</h3>
 				<span class="list-count">

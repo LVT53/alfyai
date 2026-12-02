@@ -260,10 +260,10 @@ async function capturePass(
 	await shot(page, `05-sidebar-${suffix}`);
 	await page.keyboard.press("Escape").catch(() => {});
 
-	// Shot 6: settings profile tab (default tab on load).
+	// Shot 6: Settings account section.
 	await page.goto(`${BASE_URL}/settings`, { waitUntil: "domcontentloaded" });
 	await page
-		.locator("#profile-tab")
+		.locator("#account")
 		.waitFor({ state: "visible", timeout: 10000 })
 		.catch(() => {});
 	await page.waitForTimeout(500);

@@ -302,7 +302,7 @@ test.describe("the person's time zone", () => {
 
 		await openSettings(page);
 		const select = page.getByTestId("settings-time-zone-select");
-		const preferences = page.locator("#settings-section-preferences");
+		const preferences = page.locator("#preferences");
 		await expect(
 			preferences.getByTestId("settings-time-zone-select"),
 		).toBeVisible();
@@ -381,7 +381,7 @@ test.describe("the person's time zone", () => {
 		expect(box).not.toBeNull();
 		expect((box?.x ?? -1) >= 0).toBe(true);
 		expect((box?.x ?? 0) + (box?.width ?? 999)).toBeLessThanOrEqual(360);
-		const row = page.locator(".settings-row", { has: select });
+		const row = page.locator(".setting", { has: select });
 		expect(
 			await row.evaluate((node) => node.scrollWidth <= node.clientWidth),
 		).toBe(true);

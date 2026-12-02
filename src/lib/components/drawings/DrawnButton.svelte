@@ -1,7 +1,7 @@
 <script lang="ts">
 /**
  * A button as the app draws one: its word and the icon it carries. `link` is
- * the quiet button of a Settings row (`.settings-row-link`), `secondary` the
+ * the quiet button of a Settings row (`.link--sm`), `secondary` the
  * Soft `.btn-secondary`, `dialog` a dialog's button and `positive` the one
  * of its two that answers yes (`DialogShell.svelte`).
  */

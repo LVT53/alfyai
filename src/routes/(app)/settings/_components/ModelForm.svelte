@@ -573,7 +573,7 @@ async function handleSavePriceWindows() {
 		<div class="modal-body">
 			<div class="flex flex-col gap-3">
 				<div>
-					<label class="settings-label" for="model-form-name">{$t('admin.modelName')}</label>
+					<label class="field-label" for="model-form-name">{$t('admin.modelName')}</label>
 					<input
 						id="model-form-name"
 						type="text"
@@ -634,7 +634,7 @@ async function handleSavePriceWindows() {
 				<div>
 					<div class="flex items-end gap-3">
 						<div class="min-w-0 flex-1">
-							<label class="settings-label" for="model-form-display-name">{$t('admin.displayName')}</label>
+							<label class="field-label" for="model-form-display-name">{$t('admin.displayName')}</label>
 							<input
 								id="model-form-display-name"
 								type="text"
@@ -662,7 +662,7 @@ async function handleSavePriceWindows() {
 				</div>
 
 				<div>
-					<label class="settings-label" for="model-form-icon">{$t('admin.modelIcon')}</label>
+					<label class="field-label" for="model-form-icon">{$t('admin.modelIcon')}</label>
 					<div class="flex items-center gap-3">
 						{#if formIconAssetId}
 							<img
@@ -688,7 +688,7 @@ async function handleSavePriceWindows() {
 					<p class="text-xs text-text-muted">{$t('admin.modelGuideDescription')}</p>
 					<div class="mt-3 grid gap-3 md:grid-cols-2">
 						<div>
-							<label class="settings-label" for="model-form-guide-badge">{$t('admin.modelGuideBadge')}</label>
+							<label class="field-label" for="model-form-guide-badge">{$t('admin.modelGuideBadge')}</label>
 							<div class="select">
 								<select
 									id="model-form-guide-badge"
@@ -702,7 +702,7 @@ async function handleSavePriceWindows() {
 							</div>
 						</div>
 						<div>
-							<label class="settings-label" for="model-form-estimated-speed">{$t('admin.modelEstimatedSpeed')}</label>
+							<label class="field-label" for="model-form-estimated-speed">{$t('admin.modelEstimatedSpeed')}</label>
 							<input
 								id="model-form-estimated-speed"
 								type="number"
@@ -726,7 +726,7 @@ async function handleSavePriceWindows() {
 							</span>
 						</label>
 						<div>
-							<label class="settings-label" for="model-form-guide-note-en">{$t('admin.modelGuideNoteEn')}</label>
+							<label class="field-label" for="model-form-guide-note-en">{$t('admin.modelGuideNoteEn')}</label>
 							<textarea
 								id="model-form-guide-note-en"
 								class="textarea"
@@ -736,7 +736,7 @@ async function handleSavePriceWindows() {
 							></textarea>
 						</div>
 						<div class="md:col-span-2">
-							<label class="settings-label" for="model-form-guide-note-hu">{$t('admin.modelGuideNoteHu')}</label>
+							<label class="field-label" for="model-form-guide-note-hu">{$t('admin.modelGuideNoteHu')}</label>
 							<textarea
 								id="model-form-guide-note-hu"
 								class="textarea"
@@ -772,7 +772,7 @@ async function handleSavePriceWindows() {
 					<p class="text-xs text-text-muted">{$t('admin.contextLimitsDescription')}</p>
 					<div class="mt-3 grid gap-3 md:grid-cols-2">
 						<div>
-							<label class="settings-label" for="model-form-max-context">{$t('admin.maxModelContextLabel')}</label>
+							<label class="field-label" for="model-form-max-context">{$t('admin.maxModelContextLabel')}</label>
 							<input
 								id="model-form-max-context"
 								type="number"
@@ -783,7 +783,7 @@ async function handleSavePriceWindows() {
 							/>
 						</div>
 						<div>
-							<label class="settings-label" for="model-form-max-msg">{$t('admin.maxMessageLengthLabel')}</label>
+							<label class="field-label" for="model-form-max-msg">{$t('admin.maxMessageLengthLabel')}</label>
 							<input
 								id="model-form-max-msg"
 								type="number"
@@ -794,7 +794,7 @@ async function handleSavePriceWindows() {
 							/>
 						</div>
 						<div>
-							<label class="settings-label" for="model-form-max-tokens">{$t('admin.maxTokens')}</label>
+							<label class="field-label" for="model-form-max-tokens">{$t('admin.maxTokens')}</label>
 							<input
 								id="model-form-max-tokens"
 								type="number"
@@ -811,7 +811,7 @@ async function handleSavePriceWindows() {
 					<h3 class="text-sm font-medium text-text-primary">{$t('admin.reasoningEffort')}</h3>
 					<div class="mt-3 grid gap-3 md:grid-cols-2">
 						<div>
-							<label class="settings-label" for="model-form-reasoning">{$t('admin.reasoningEffort')}</label>
+							<label class="field-label" for="model-form-reasoning">{$t('admin.reasoningEffort')}</label>
 							<div class="select">
 								<select
 									id="model-form-reasoning"
@@ -830,7 +830,7 @@ async function handleSavePriceWindows() {
 							</div>
 						</div>
 						<div>
-							<label class="settings-label" for="model-form-thinking">{$t('admin.thinkingType')}</label>
+							<label class="field-label" for="model-form-thinking">{$t('admin.thinkingType')}</label>
 							<div class="select">
 								<select
 									id="model-form-thinking"
@@ -848,7 +848,7 @@ async function handleSavePriceWindows() {
 
 				{#if !isCreate}
 					<div class="mt-2 border-t border-border pt-3">
-						<label class="settings-label" for="model-form-fallback">{$t('admin.modelFallbackLabel')}</label>
+						<label class="field-label" for="model-form-fallback">{$t('admin.modelFallbackLabel')}</label>
 						<div class="select">
 							<select
 								id="model-form-fallback"
@@ -888,7 +888,7 @@ async function handleSavePriceWindows() {
 					<p class="text-xs text-text-muted">{$t('admin.pricingPer1m')}</p>
 					<div class="mt-3 grid gap-3 md:grid-cols-2">
 						<div>
-							<label class="settings-label" for="model-form-input-price">{$t('admin.inputPrice')}</label>
+							<label class="field-label" for="model-form-input-price">{$t('admin.inputPrice')}</label>
 							<input
 								id="model-form-input-price"
 								type="number"
@@ -900,7 +900,7 @@ async function handleSavePriceWindows() {
 							/>
 						</div>
 						<div>
-							<label class="settings-label" for="model-form-cached-input">{$t('admin.cachedInputPrice')}</label>
+							<label class="field-label" for="model-form-cached-input">{$t('admin.cachedInputPrice')}</label>
 							<input
 								id="model-form-cached-input"
 								type="number"
@@ -912,7 +912,7 @@ async function handleSavePriceWindows() {
 							/>
 						</div>
 						<div>
-							<label class="settings-label" for="model-form-output-price">{$t('admin.outputPrice')}</label>
+							<label class="field-label" for="model-form-output-price">{$t('admin.outputPrice')}</label>
 							<input
 								id="model-form-output-price"
 								type="number"
@@ -932,7 +932,7 @@ async function handleSavePriceWindows() {
 							{$t('admin.advancedCachePricingDescription')}
 						</p>
 						<div class="mt-3">
-							<label class="settings-label" for="model-form-cache-miss">{$t('admin.cacheWriteMissPrice')}</label>
+							<label class="field-label" for="model-form-cache-miss">{$t('admin.cacheWriteMissPrice')}</label>
 							<input
 								id="model-form-cache-miss"
 								type="number"
@@ -970,7 +970,7 @@ async function handleSavePriceWindows() {
 										<div class="rounded border border-border p-3">
 											<div class="flex items-end gap-3">
 												<div class="min-w-0 flex-1">
-													<label class="settings-label" for={`price-window-label-${index}`}>Label</label>
+													<label class="field-label" for={`price-window-label-${index}`}>Label</label>
 													<input
 														id={`price-window-label-${index}`}
 														type="text"
@@ -999,7 +999,7 @@ async function handleSavePriceWindows() {
 											</div>
 
 											<div class="mt-2">
-												<span class="settings-label">Days (UTC)</span>
+												<span class="field-label">Days (UTC)</span>
 												<div class="flex flex-wrap gap-2">
 													{#each DAY_LABELS as dayLabel, day (day)}
 														<label class="inline-flex items-center gap-1 text-xs text-text-secondary">
@@ -1016,7 +1016,7 @@ async function handleSavePriceWindows() {
 
 											<div class="mt-2 grid gap-3 md:grid-cols-2">
 												<div>
-													<label class="settings-label" for={`price-window-start-${index}`}>Start (UTC)</label>
+													<label class="field-label" for={`price-window-start-${index}`}>Start (UTC)</label>
 													<input
 														id={`price-window-start-${index}`}
 														type="time"
@@ -1025,7 +1025,7 @@ async function handleSavePriceWindows() {
 													/>
 												</div>
 												<div>
-													<label class="settings-label" for={`price-window-end-${index}`}>End (UTC)</label>
+													<label class="field-label" for={`price-window-end-${index}`}>End (UTC)</label>
 													<input
 														id={`price-window-end-${index}`}
 														type="time"
@@ -1037,7 +1037,7 @@ async function handleSavePriceWindows() {
 
 											<div class="mt-2 grid gap-3 md:grid-cols-2">
 												<div>
-													<label class="settings-label" for={`price-window-input-${index}`}>Input override ($/1M)</label>
+													<label class="field-label" for={`price-window-input-${index}`}>Input override ($/1M)</label>
 													<input
 														id={`price-window-input-${index}`}
 														type="number"
@@ -1049,7 +1049,7 @@ async function handleSavePriceWindows() {
 													/>
 												</div>
 												<div>
-													<label class="settings-label" for={`price-window-cached-${index}`}>Cached input override ($/1M)</label>
+													<label class="field-label" for={`price-window-cached-${index}`}>Cached input override ($/1M)</label>
 													<input
 														id={`price-window-cached-${index}`}
 														type="number"
@@ -1061,7 +1061,7 @@ async function handleSavePriceWindows() {
 													/>
 												</div>
 												<div>
-													<label class="settings-label" for={`price-window-miss-${index}`}>Cache miss override ($/1M)</label>
+													<label class="field-label" for={`price-window-miss-${index}`}>Cache miss override ($/1M)</label>
 													<input
 														id={`price-window-miss-${index}`}
 														type="number"
@@ -1073,7 +1073,7 @@ async function handleSavePriceWindows() {
 													/>
 												</div>
 												<div>
-													<label class="settings-label" for={`price-window-output-${index}`}>Output override ($/1M)</label>
+													<label class="field-label" for={`price-window-output-${index}`}>Output override ($/1M)</label>
 													<input
 														id={`price-window-output-${index}`}
 														type="number"

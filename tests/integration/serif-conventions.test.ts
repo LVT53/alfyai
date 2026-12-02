@@ -72,8 +72,8 @@ const MAY_NAME_THE_SERIF: MayNameTheSerif = {
 		sets: "the Home and project greeting",
 		ways: ["token", "family"],
 	},
-	"src/routes/(app)/settings/+page.svelte": {
-		sets: "the Settings page title",
+	"src/lib/styles/kit/10-base.css": {
+		sets: "the shared .page-title styling",
 		ways: ["token"],
 	},
 	"src/routes/(app)/knowledge/+page.svelte": {
