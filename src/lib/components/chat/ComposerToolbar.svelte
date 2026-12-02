@@ -97,7 +97,9 @@ let {
 	>
 		<Plus size={18} strokeWidth={2.2} aria-hidden="true" />
 	</button>
-	{@render tools()}
+	<!-- A portalled menu can move the last node of its Svelte block. Keep
+	     each block's teardown range inside a host that owns no toolbar faces. -->
+	<div class="contents">{@render tools()}</div>
 
 	<button
 		type="button"
@@ -163,7 +165,7 @@ let {
 			<span class="count-badge" aria-hidden="true">{connectionCount.toLocaleString($uiLanguage)}</span>
 		{/if}
 	</button>
-	{@render connections()}
+	<div class="contents">{@render connections()}</div>
 
 	{#if incognitoOn}
 		<button
@@ -187,7 +189,7 @@ let {
 			<VenetianMask size={16} aria-hidden="true" />
 			<span class="chip-label">{$t('chat.incognitoPill')}</span>
 		</button>
-		{@render incognito()}
+		<div class="contents">{@render incognito()}</div>
 	{/if}
 
 	<div class="toolbar-end">{@render ring()}</div>
