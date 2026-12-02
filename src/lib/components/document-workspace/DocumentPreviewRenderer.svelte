@@ -18,6 +18,8 @@ import type { PreviewFileType } from "$lib/utils/file-preview";
 import { tick } from "svelte";
 import DocumentPreviewToolbar from "./DocumentPreviewToolbar.svelte";
 import { FileWarning } from "@lucide/svelte";
+import { previewZoomGestures } from "./preview-runtime/preview-zoom-gestures";
+import { readReportZoom } from "./preview-runtime/report-zoom";
 import PreviewLoading from "./PreviewLoading.svelte";
 import {
 	isOfficePreviewAdapter,
@@ -83,6 +85,26 @@ let officePreview = $state<OfficePreviewReady | null>(null);
 let isLoading = $state(false);
 let error = $state<string | null>(null);
 let fileType = $state<PreviewFileType>("unsupported");
+let previewZoom = $state(1);
+const previewZoomControls = {
+	getZoom: () => previewZoom,
+	setZoom: (scale: number) => {
+		previewZoom = Math.min(3, Math.max(0.5, scale));
+	},
+};
+
+function setZoomBy(delta: number) {
+	previewZoomControls.setZoom(previewZoom + delta);
+}
+
+function handleReportZoom(event: MessageEvent) {
+	if (!htmlFrame || reportFrameTripped || !trustedReport) return;
+	const gesture = readReportZoom(event, htmlFrame);
+	if (!gesture) return;
+	if (gesture.type === "wheel") setZoomBy(gesture.direction * 0.12);
+	else previewZoomControls.setZoom(previewZoom * gesture.ratio);
+}
+
 let officePreviewRef = $state<HTMLDivElement | null>(null);
 let missingPreviewSource = $derived(!resolvePreviewSourceUrl({ artifactId, previewUrl }));
 let PdfPreviewComponent = $state<PdfPreviewComponentType | null>(null);
@@ -99,6 +121,16 @@ let htmlFrame = $state<HTMLIFrameElement | null>(null);
 let trustedReport = $state<{ url: string; html: string } | null>(null);
 /** The report navigated itself (`frameLoadTripwire`): its frame is gone until Reload. */
 let reportFrameTripped = $state(false);
+
+let canZoomPreview = $derived(
+	!isLoading &&
+		!error &&
+		!missingPreviewSource &&
+		content?.size !== 0 &&
+		((fileType === "text" && Boolean(textPreview)) ||
+			(fileType === "html" && Boolean(textPreview) && !reportFrameTripped) ||
+			(isOfficePreviewKind(fileType) && Boolean(officePreview))),
+);
 /** Bumped by Reload: a new frame element, with its own first load. */
 let reportFrameGeneration = $state(0);
 let previewSource = $derived(
@@ -151,6 +183,7 @@ $effect(() => {
 });
 
 function resetPreviewState() {
+	previewZoom = 1;
 	content = null;
 	adapter = null;
 	textPreview = null;
@@ -287,6 +320,8 @@ function downloadFile() {
 }
 </script>
 
+<svelte:window onmessage={handleReportZoom} />
+
 {#if open}
 	{#snippet PreviewPanel()}
 		<div
@@ -294,11 +329,17 @@ function downloadFile() {
 			aria-label={filename}
 			class:preview-panel={true}
 			class:preview-panel-embedded={true}
+			use:previewZoomGestures={{
+				getZoom: previewZoomControls.getZoom,
+				setZoom: previewZoomControls.setZoom,
+				enabled: () => canZoomPreview,
+			}}
 		>
 			<div
 				class:preview-body={true}
 				class:preview-body-embedded={true}
 				class:preview-body-html={fileType === "html"}
+				class:preview-body-zoomable={canZoomPreview}
 				class:preview-body-visual={fileType === "pdf" || fileType === "image"}
 				style={fileType === "html"
 					? "overflow-x: hidden; overflow-y: hidden;"
@@ -358,7 +399,7 @@ function downloadFile() {
 					{/if}
 				{:else if fileType === "text"}
 					{#if textPreview}
-						<div class="p-6">
+						<div class="p-6" style:zoom={previewZoom}>
 							{#if textPreview.kind === "csv"}
 								<div class="csv-table-container">
 									{@html sanitizeHtml(textPreview.html)}
@@ -378,68 +419,76 @@ function downloadFile() {
 					{#if textPreview?.kind === "html"}
 						<div
 							class="html-preview-shell"
+							style:--html-preview-zoom={previewZoom}
 							style="height: 100%; padding: 0; background: rgba(0, 0, 0, 0);"
 						>
-							{#if textPreview.trustedRuntime}
-								<!-- A standard report, framed by its own preview address: it runs under the
-								     policy its response carries, never the page's, in an opaque origin.
-								     A load the page did not ask for means it navigated itself: the frame
-								     goes, and Reload frames it again as a new element. -->
-								{#if reportFrameTripped}
-									<div class="html-preview-tripwire" role="alert">
-										<p>{$t('documentWorkspace.reportFrame.tripwire')}</p>
-										<button type="button" class="btn-secondary" onclick={reloadReportFrame}>
-											{$t('documentWorkspace.reportFrame.reload')}
-										</button>
-									</div>
-								{:else if trustedReport}
-									{@const frameAddress = reportFrameAddress(trustedReport.url)}
-									{#key `${frameAddress}#${reportFrameGeneration}`}
-										<iframe
-											bind:this={htmlFrame}
-											use:frameLoadTripwire={tripReportFrame}
-											class="html-preview-frame"
-											title={$t('documentWorkspace.htmlPreviewLabel', { filename })}
-											sandbox={htmlPreviewSandbox(true)}
-											style="height: 100%; flex-grow: 1; border: 0; border-radius: 0; background: rgba(0, 0, 0, 0);"
-											src={frameAddress}
-										></iframe>
-									{/key}
-									{#if readAloudReport && reportAddress && htmlFrame}
-										<ReportReadAloud
-											frame={htmlFrame}
-											html={trustedReport.html}
-											report={reportAddress}
-											onSource={readAloudReport.onSource}
-										/>
+								<div class="html-preview-zoom">
+								{#if textPreview.trustedRuntime}
+									<!-- A standard report, framed by its own preview address: it runs under the
+									     policy its response carries, never the page's, in an opaque origin.
+									     A load the page did not ask for means it navigated itself: the frame
+									     goes, and Reload frames it again as a new element. -->
+									{#if reportFrameTripped}
+										<div class="html-preview-tripwire" role="alert">
+											<p>{$t('documentWorkspace.reportFrame.tripwire')}</p>
+											<button type="button" class="btn-secondary" onclick={reloadReportFrame}>
+												{$t('documentWorkspace.reportFrame.reload')}
+											</button>
+										</div>
+									{:else if trustedReport}
+										{@const frameAddress = reportFrameAddress(trustedReport.url)}
+										{#key `${frameAddress}#${reportFrameGeneration}`}
+											<iframe
+												bind:this={htmlFrame}
+												use:frameLoadTripwire={tripReportFrame}
+												class="html-preview-frame"
+												title={$t('documentWorkspace.htmlPreviewLabel', { filename })}
+												sandbox={htmlPreviewSandbox(true)}
+												style="height: 100%; flex-grow: 1; border: 0; border-radius: 0; background: rgba(0, 0, 0, 0);"
+												src={frameAddress}
+											></iframe>
+										{/key}
+										{#if readAloudReport && reportAddress && htmlFrame}
+											<ReportReadAloud
+												frame={htmlFrame}
+												html={trustedReport.html}
+												report={reportAddress}
+												onSource={readAloudReport.onSource}
+											/>
+										{/if}
 									{/if}
+								{:else}
+									<iframe
+										class="html-preview-frame"
+										title={$t('documentWorkspace.htmlPreviewLabel', { filename })}
+										sandbox={htmlPreviewSandbox(false)}
+										style="height: 100%; flex-grow: 1; border: 0; border-radius: 0; background: rgba(0, 0, 0, 0);"
+										srcdoc={textPreview.srcdoc}
+									></iframe>
 								{/if}
-							{:else}
-								<iframe
-									class="html-preview-frame"
-									title={$t('documentWorkspace.htmlPreviewLabel', { filename })}
-									sandbox={htmlPreviewSandbox(false)}
-									style="height: 100%; flex-grow: 1; border: 0; border-radius: 0; background: rgba(0, 0, 0, 0);"
-									srcdoc={textPreview.srcdoc}
-								></iframe>
-							{/if}
+							</div>
 						</div>
 					{/if}
 				{:else if isOfficePreviewKind(fileType)}
 					{#if officePreview}
-						{#if officePreview.kind === "pptx" && totalPages > 0}
-							<DocumentPreviewToolbar
-								pageKind="slide"
-								bind:currentPage
-								{totalPages}
-							/>
-						{/if}
-						<div class="p-6 docx-preview" bind:this={officePreviewRef}>
+
+						<div class="p-6 docx-preview" style:zoom={previewZoom} bind:this={officePreviewRef}>
 							{@html sanitizeHtml(officePreview.html)}
 						</div>
 					{/if}
 				{/if}
 			</div>
+			{#if canZoomPreview}
+				<DocumentPreviewToolbar
+					pageKind={officePreview?.kind === "pptx" ? "slide" : null}
+					bind:currentPage
+					{totalPages}
+					zoom={previewZoom}
+					onZoomIn={() => setZoomBy(0.25)}
+					onZoomOut={() => setZoomBy(-0.25)}
+					onResetZoom={() => previewZoomControls.setZoom(1)}
+				/>
+			{/if}
 		</div>
 	{/snippet}
 
@@ -875,6 +924,16 @@ function downloadFile() {
 		background: transparent;
 	}
 
+	.html-preview-zoom {
+		position: relative;
+		display: flex;
+		flex: none;
+		width: calc(100% / var(--html-preview-zoom));
+		height: calc(100% / var(--html-preview-zoom));
+		transform: scale(var(--html-preview-zoom));
+		transform-origin: left top;
+	}
+
 	.html-preview-tripwire {
 		display: flex;
 		flex-direction: column;
@@ -908,6 +967,7 @@ function downloadFile() {
 	}
 
 	.preview-panel {
+		position: relative;
 		display: flex;
 		flex-direction: column;
 		min-height: 0;
@@ -935,6 +995,11 @@ function downloadFile() {
 		flex: 1 1 auto;
 		overflow-y: auto;
 		touch-action: pan-y;
+	}
+
+	.preview-body-zoomable {
+		padding-bottom: 4.25rem;
+		touch-action: pan-x pan-y;
 	}
 
 	.preview-body-visual {
