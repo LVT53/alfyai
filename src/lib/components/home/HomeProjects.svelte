@@ -130,6 +130,7 @@ function filesLabel(project: HomeProjectCard): string {
 			overflow-x: auto;
 			scrollbar-width: thin;
 			scroll-snap-type: x proximity;
+			scroll-padding-inline: 2px;
 			overscroll-behavior-x: contain;
 			padding: 2px;
 		}
