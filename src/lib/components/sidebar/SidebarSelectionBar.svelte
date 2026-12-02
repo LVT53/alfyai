@@ -44,8 +44,7 @@ let {
 
 // Keep the toolbar compact enough for the count in a 240px sidebar and
 // let the kit's touch target grow the buttons on a coarse pointer.
-const buttonClass =
-	"btn-icon-bare [--icon-btn:max(28px,var(--hit))] flex shrink-0 cursor-pointer items-center justify-center rounded-md text-icon-muted transition-colors duration-150 enabled:hover:bg-surface-page enabled:hover:text-icon-primary enabled:hover:opacity-100 focus-visible:bg-surface-page focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40";
+const buttonClass = "btn-icon-bare sb-row-action";
 
 let toolbarRef = $state<HTMLDivElement | undefined>(undefined);
 let moveOpen = $state(false);
@@ -157,7 +156,7 @@ export function holdsKeyboardFocus(): boolean {
 	data-testid="sidebar-selection-bar"
 	role="toolbar"
 	aria-label={$t('sidebar.selectionToolbar')}
-	class="sticky -bottom-sm -mb-sm mt-auto flex items-center gap-px border-t border-border bg-surface-overlay py-1"
+	class="sb-selection-bar"
 >
 	<button
 		type="button"
@@ -177,7 +176,7 @@ export function holdsKeyboardFocus(): boolean {
 	     own, which is in the page before a selection starts. -->
 	<span
 		data-testid="selection-count"
-		class="min-w-0 flex-1 truncate font-sans text-[12px] text-text-primary"
+		class="sb-selection-count"
 	>{$t('sidebar.selectionCount', { count })}</span>
 
 	<button

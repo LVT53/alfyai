@@ -1058,3 +1058,35 @@ test.describe("Section index", () => {
 		await expect(trigger).toBeFocused();
 	});
 });
+
+test("the sidebar pair keeps a single row as the sidebar resizes", async ({
+	page,
+}) => {
+	await login(page);
+	for (const width of [240, 300, 480]) {
+		await page.evaluate((width) => {
+			localStorage.setItem("sidebarWidth", String(width));
+		}, width);
+		await page.reload({ waitUntil: "domcontentloaded" });
+		await ensureSidebarExpanded(page);
+		const pair = page.getByTestId("sidebar-link-pair");
+		const knowledge = pair.getByRole("button", { name: "Open knowledge base" });
+		const guide = pair.getByRole("button", { name: "Guide" });
+		const knowledgeBox = await knowledge.boundingBox();
+		const guideBox = await guide.boundingBox();
+		expect(knowledgeBox).not.toBeNull();
+		expect(guideBox).not.toBeNull();
+		expect(knowledgeBox?.y).toBe(guideBox?.y);
+		expect(knowledgeBox?.width).toBeCloseTo(guideBox?.width ?? 0, 0);
+		expect(await pair.evaluate((row) => row.scrollWidth)).toBe(
+			await pair.evaluate((row) => row.clientWidth),
+		);
+		if (width === 240) {
+			await expect(knowledge.locator("svg")).toBeHidden();
+			await expect(guide.locator("svg")).toBeHidden();
+		} else {
+			await expect(knowledge.locator("svg")).toBeVisible();
+			await expect(guide.locator("svg")).toBeVisible();
+		}
+	}
+});

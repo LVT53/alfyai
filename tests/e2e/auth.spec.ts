@@ -104,7 +104,8 @@ test.describe("Authentication", () => {
 	test("logs out successfully", async ({ page }) => {
 		await loginThroughForm(page);
 		await page.waitForURL("/");
-		await page.getByRole("button", { name: "Logout" }).click();
+		await page.getByRole("button", { name: "Account menu" }).click();
+		await page.getByRole("menuitem", { name: "Log out" }).click();
 		// ADR-0043 Slice 16: logout opens a ConfirmDialog before ending the
 		// session; confirm it to proceed to /login.
 		const confirmBtn = page.getByTestId("confirm-delete");

@@ -46,14 +46,19 @@ import { t, type I18nKey } from "$lib/i18n";
 import { hasOpenDialog } from "$lib/components/ui/DialogShell.svelte";
 import { conversationDisplayTitle } from "$lib/shared/conversation-title";
 import {
+	ChevronDown,
 	ChevronRight,
+	Clock,
 	Folder,
 	FolderPlus,
 	MessageSquare,
 	Pin,
-	Plus,
 	Trash2,
 } from "@lucide/svelte";
+import { recentWindow } from "./recent-window";
+import { formatCountBadge } from "$lib/utils/format";
+import { uiLanguage } from "$lib/stores/settings";
+import { viewportStore } from "$lib/utils/viewport.svelte";
 import { countProjectConversations } from "./project-count";
 import type { ConversationListItem } from "$lib/server/services/conversations";
 import type { Project } from "$lib/server/services/projects";
@@ -134,7 +139,13 @@ onMount(() => {
 
 let openSidebarMenu = $state<OpenSidebarMenu>(null);
 const expandedProjects = $derived($projectFolderExpanded);
-const projectsSectionExpanded = $derived($sidebarProjectsExpanded);
+let phoneProjectsExpanded = $state(false);
+const projectsSectionExpanded = $derived(
+	viewportStore.tier === "phone"
+		? phoneProjectsExpanded
+		: $sidebarProjectsExpanded,
+);
+let recentPresses = $state(0);
 const chatsSectionExpanded = $derived($sidebarChatsExpanded);
 const pinnedSectionExpanded = $derived($sidebarPinnedExpanded);
 let isCreatingProject = $state(false);
@@ -156,9 +167,6 @@ const activeDraggedConversation = $derived.by(() =>
 				(conversation) => conversation.id === draggedConversationId,
 			) ?? null)
 		: null,
-);
-const canDropIntoUnorganized = $derived(
-	activeDraggedConversation?.projectId != null,
 );
 const projectsById = $derived.by(
 	() => new Map(allProjects.map((project) => [project.id, project])),
@@ -211,6 +219,30 @@ const conversationsByProject = $derived.by(() => {
 	return { byProject: map, unorganized };
 });
 
+const recent = $derived(
+	recentWindow(conversationsByProject.unorganized.length, recentPresses),
+);
+const shownRecent = $derived(
+	conversationsByProject.unorganized.slice(0, recent.shown),
+);
+let showMoreRef = $state<HTMLButtonElement>();
+let revealedFromIndex = $state<number>();
+async function showMoreRecent() {
+	const firstNew = conversationsByProject.unorganized[recent.shown];
+	const keyboard = showMoreRef?.matches(":focus-visible");
+	revealedFromIndex = recent.shown;
+	recentPresses += 1;
+	if (keyboard && firstNew) {
+		await tick();
+		if (
+			document.activeElement === showMoreRef ||
+			document.activeElement === document.body
+		) {
+			rowElement(firstNew.id)?.focus();
+		}
+	}
+}
+
 // ── Selection ──────────────────────────────────────────────────────────────
 //
 // The list owns the selection: `ConversationItem` and `SidebarSelectionBar`
@@ -253,9 +285,7 @@ const shownOrder = $derived(
 		},
 		chats: {
 			expanded: chatsSectionExpanded,
-			ids: conversationsByProject.unorganized.map(
-				(conversation) => conversation.id,
-			),
+			ids: shownRecent.map((conversation) => conversation.id),
 		},
 	}),
 );
@@ -1009,7 +1039,7 @@ async function handleUnorganizedDropConversation(
 	conversationId?: string | null,
 ) {
 	if (dragCarriesSelection) {
-		await dropSelectionInto(null, $t("sidebar.chats"));
+		await dropSelectionInto(null, $t("sidebar.recent"));
 		return;
 	}
 	const resolvedConversationId = conversationId ?? draggedConversationId;
@@ -1182,10 +1212,15 @@ function handleProjectMenuClose(payload?: { id: string }) {
 
 function toggleProjectsSection() {
 	const next = !projectsSectionExpanded;
+	if (viewportStore.tier === "phone") {
+		phoneProjectsExpanded = next;
+		return;
+	}
 	void setSidebarProjectsExpandedAndSync(next);
 }
 
 function toggleChatsSection() {
+	revealedFromIndex = undefined;
 	const next = !chatsSectionExpanded;
 	void setSidebarChatsExpandedAndSync(next);
 }
@@ -1197,11 +1232,13 @@ function togglePinnedSection() {
 
 // ── Create project ─────────────────────────────────────────────────────────
 
-function startCreateProject(e: MouseEvent) {
-	e.stopPropagation();
+let createProjectButton = $state<HTMLButtonElement>();
+
+async function startCreateProject() {
 	isCreatingProject = true;
 	newProjectName = "";
-	setTimeout(() => newProjectInputRef?.focus(), 0);
+	await tick();
+	newProjectInputRef?.focus();
 }
 
 async function commitCreateProject() {
@@ -1224,12 +1261,16 @@ async function createNamedProject(name: string) {
 	}
 }
 
-function handleNewProjectKeydown(e: KeyboardEvent) {
+async function handleNewProjectKeydown(e: KeyboardEvent) {
 	if (e.key === "Enter") {
 		e.preventDefault();
-		commitCreateProject();
+		void commitCreateProject();
 	} else if (e.key === "Escape") {
+		e.stopPropagation();
+		newProjectName = "";
 		isCreatingProject = false;
+		await tick();
+		createProjectButton?.focus();
 	}
 }
 </script>
@@ -1253,7 +1294,7 @@ function handleNewProjectKeydown(e: KeyboardEvent) {
 		<!-- A drop target too: chats dragged here are pinned. -->
 		<div
 			data-testid="pinned-conversations-section"
-			class="pinned-drop-zone mb-1 rounded-xl"
+			class="sb-section pinned-drop-zone rounded-xl"
 			class:pinned-drop-zone-active={dropTarget?.kind === 'pinned'}
 			role="group"
 			aria-label={$t('sidebar.pinned')}
@@ -1261,22 +1302,18 @@ function handleNewProjectKeydown(e: KeyboardEvent) {
 			ondragleave={handlePinnedDragLeave}
 			ondrop={handlePinnedDrop}
 		>
-			<!-- Section header (collapsible, matches Projects/Chats headers) -->
-			<div class="px-2 py-1">
 				<button
-					class="flex items-center gap-1 cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+					class="sb-section-head"
+					aria-expanded={pinnedSectionExpanded}
 					aria-label={pinnedSectionExpanded ? $t('sidebar.collapsePinnedSection') : $t('sidebar.expandPinnedSection')}
 					onclick={togglePinnedSection}
 				>
-					<span class="flex h-4 w-4 shrink-0 items-center justify-center text-icon-muted transition-transform duration-150" class:rotate-90={pinnedSectionExpanded}>
-						<ChevronRight size={12} strokeWidth={2.5} aria-hidden="true" />
-					</span>
+					<ChevronRight size={14} strokeWidth={2.4} class="sb-caret" aria-hidden="true" />
 					<Pin size={12} strokeWidth={2.4} class="shrink-0 text-icon-muted" aria-hidden="true" />
-					<span class="text-[11px] font-medium uppercase tracking-wider text-text-muted">{$t('sidebar.pinned')}</span>
+					<span>{$t('sidebar.pinned')}</span>
 				</button>
-			</div>
 			{#if pinnedSectionExpanded}
-				<div class="flex flex-col gap-0 px-1" transition:sectionSlide={{ duration: 200 }}>
+				<div class="sb-group" transition:sectionSlide={{ duration: MOTION_DURATION.standard }}>
 					{#each pinnedConversations as conversation (conversation.id)}
 						<SidebarReorderRow
 							id={conversation.id}
@@ -1319,55 +1356,22 @@ function handleNewProjectKeydown(e: KeyboardEvent) {
 	{/if}
 
 	<!-- ── Projects section ──────────────────────────────────────────────── -->
-	{#if allProjects.length > 0 || isCreatingProject}
-		<div class="mb-0.5">
-			<!-- Section header. The feature guide's Show me rings this row, here and
-			     in the no-projects branch below; its class stays a static string. -->
-			<div
-				class="group flex items-center justify-between rounded-lg px-2 py-1"
-				data-testid="sidebar-projects-header"
-				use:spotlightTarget={"sidebar.projects"}
-			>
-				<button
-					class="flex items-center gap-1 cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-					aria-label={projectsSectionExpanded ? $t('sidebar.collapseProjectsSection') : $t('sidebar.expandProjectsSection')}
-					onclick={toggleProjectsSection}
-				>
-					<span class="flex h-4 w-4 shrink-0 items-center justify-center text-icon-muted transition-transform duration-150" class:rotate-90={projectsSectionExpanded}>
-						<ChevronRight size={12} strokeWidth={2.5} aria-hidden="true" />
-					</span>
-					<Folder size={12} strokeWidth={2.4} class="shrink-0 text-icon-muted" aria-hidden="true" />
-					<span class="text-[11px] font-medium uppercase tracking-wider text-text-muted">{$t('sidebar.projects')}</span>
-				</button>
-				<button
-					class="flex h-5 w-5 cursor-pointer items-center justify-center rounded text-icon-muted opacity-0 transition-opacity duration-100 hover:text-icon-primary group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none"
-					title={$t('sidebar.newProject')}
-					aria-label={$t('sidebar.createNewProject')}
-					onclick={startCreateProject}
-				>
-					<Plus size={13} strokeWidth={2.5} aria-hidden="true" />
-				</button>
-			</div>
-
-			<!-- Project list -->
-			{#if projectsSectionExpanded}
-				<div transition:sectionSlide={{ duration: 200 }}>
-				<!-- New project input -->
-				{#if isCreatingProject}
-					<div class="px-1 pb-1">
-						<input
-							bind:this={newProjectInputRef}
-							bind:value={newProjectName}
-							onblur={commitCreateProject}
-							onkeydown={handleNewProjectKeydown}
-							placeholder={$t('sidebar.projectName')}
-							class="w-full rounded-md border border-border bg-surface-page px-2.5 py-1.5 text-[13px] font-sans text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-accent placeholder:text-text-muted"
-						/>
-					</div>
-				{/if}
-
-				<!-- Project list -->
-				<div class="flex flex-col gap-0 px-1">
+	<div class="sb-section">
+		<button
+			type="button"
+			class="sb-section-head"
+			data-testid="sidebar-projects-header"
+			use:spotlightTarget={"sidebar.projects"}
+			aria-expanded={projectsSectionExpanded}
+			aria-label={projectsSectionExpanded ? $t('sidebar.collapseProjectsSection') : $t('sidebar.expandProjectsSection')}
+			onclick={toggleProjectsSection}
+		>
+			<ChevronRight size={14} strokeWidth={2.4} class="sb-caret" aria-hidden="true" />
+			<Folder size={12} strokeWidth={2.4} aria-hidden="true" />
+			<span>{$t('sidebar.projects')}</span>
+		</button>
+		{#if projectsSectionExpanded}
+			<div class="sb-group" transition:sectionSlide={{ duration: MOTION_DURATION.standard }}>
 				{#each sortedProjects as project, index (project.id)}
 					{@const previousProject = sortedProjects[index - 1] ?? null}
 					<div
@@ -1466,7 +1470,7 @@ function handleNewProjectKeydown(e: KeyboardEvent) {
 							<div
 								data-testid={`project-conversations-${project.id}`}
 								class="overflow-hidden"
-								transition:sectionSlide={{ duration: 200 }}
+								transition:sectionSlide={{ duration: MOTION_DURATION.standard }}
 							>
 								{#each conversationsByProject.byProject[project.id] ?? [] as conversation, i (conversation.id)}
 									<div class="pl-4" in:rowFade={{ duration: 150, delay: i * 35 }}>
@@ -1503,79 +1507,36 @@ function handleNewProjectKeydown(e: KeyboardEvent) {
 					class:project-reorder-insert-line-active={isProjectReorderEndLineActive()}
 					aria-hidden="true"
 				></div>
-			</div>
-			</div>
-			{/if}
-		</div>
-
-		<!-- Divider between projects and unorganized chats -->
-		{#if conversationsByProject.unorganized.length > 0}
-			<div class="my-1 border-t border-border-subtle mx-2"></div>
-		{/if}
-	{:else}
-		<!-- No projects yet: header + creative empty notice -->
-		<div
-			class="group flex items-center justify-between rounded-lg px-2 py-1"
-			data-testid="sidebar-projects-header"
-			use:spotlightTarget={"sidebar.projects"}
-		>
-			<button
-				class="flex items-center gap-1 cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-				aria-label={projectsSectionExpanded ? $t('sidebar.collapseProjectsSection') : $t('sidebar.expandProjectsSection')}
-				onclick={toggleProjectsSection}
-			>
-				<span class="flex h-4 w-4 shrink-0 items-center justify-center text-icon-muted transition-transform duration-150" class:rotate-90={projectsSectionExpanded}>
-					<ChevronRight size={12} strokeWidth={2.5} aria-hidden="true" />
-				</span>
-				<Folder size={12} strokeWidth={2.4} class="shrink-0 text-icon-muted" aria-hidden="true" />
-				<span class="text-[11px] font-medium uppercase tracking-wider text-text-muted">{$t('sidebar.projects')}</span>
-			</button>
-			<button
-				class="flex h-5 w-5 cursor-pointer items-center justify-center rounded text-icon-muted opacity-0 transition-opacity duration-100 hover:text-icon-primary group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none"
-				title={$t('sidebar.newProject')}
-				aria-label={$t('sidebar.createNewProject')}
-				onclick={startCreateProject}
-			>
-				<Plus size={13} strokeWidth={2.5} aria-hidden="true" />
-			</button>
-		</div>
-		{#if projectsSectionExpanded}
-			<div transition:sectionSlide={{ duration: 200 }}>
 				{#if isCreatingProject}
-					<div class="px-1 pb-1">
-						<input
-							bind:this={newProjectInputRef}
-							bind:value={newProjectName}
-							onblur={commitCreateProject}
-							onkeydown={handleNewProjectKeydown}
-							placeholder={$t('sidebar.projectName')}
-							class="w-full rounded-md border border-border bg-surface-page px-2.5 py-1.5 text-[13px] font-sans text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-accent placeholder:text-text-muted"
-						/>
-					</div>
+					<input
+						bind:this={newProjectInputRef}
+						bind:value={newProjectName}
+						onblur={commitCreateProject}
+						onkeydown={handleNewProjectKeydown}
+						placeholder={$t('sidebar.projectName')}
+						aria-label={$t('sidebar.projectName')}
+						class="input input-sm"
+					/>
 				{:else}
-					<!-- Creative empty state: dashed folder card -->
 					<button
-						class="empty-projects-btn mx-1 mb-2 flex w-[calc(100%-0.5rem)] cursor-pointer items-center gap-2.5 rounded-lg border border-dashed px-3 py-3 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-						onclick={startCreateProject}
+						type="button"
+						bind:this={createProjectButton}
+						class="sb-quiet-row"
 						aria-label={$t('sidebar.createNewProject')}
+						onclick={startCreateProject}
 					>
-						<div class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-surface-elevated text-icon-muted">
-							<FolderPlus size={14} strokeWidth={2} aria-hidden="true" />
-						</div>
-						<div>
-							<p class="text-[12px] font-medium text-text-secondary">{$t('sidebar.noProjectsYet')}</p>
-							<p class="text-[11px] text-text-muted">{$t('sidebar.groupChatsCreateOne')}</p>
-						</div>
+						<FolderPlus size={16} strokeWidth={1.9} aria-hidden="true" />
+						<span class="btn-label">{$t('sidebar.newProject')}</span>
 					</button>
 				{/if}
 			</div>
 		{/if}
-	{/if}
+	</div>
 
 	<!-- ── Unorganized conversations ─────────────────────────────────────── -->
 	<div
 		data-testid="unorganized-drop-target"
-		class="unorganized-drop-zone flex flex-col gap-0.5 rounded-xl border border-transparent px-1 transition-colors duration-150"
+		class="sb-section unorganized-drop-zone"
 		class:unorganized-drop-zone-active={dropTarget?.kind === 'unorganized'}
 		role="group"
 		aria-label={$t('sidebar.unorganizedDropArea')}
@@ -1603,36 +1564,24 @@ function handleNewProjectKeydown(e: KeyboardEvent) {
 			void handleUnorganizedDropConversation(getDraggedConversationId(event));
 		}}
 	>
-		{#if allProjects.length > 0 || conversationsByProject.unorganized.length > 0 || canDropIntoUnorganized || visibleConversations.length >= 0}
-				<div class="px-1 pb-1 pt-0.5">
-					<div class="flex items-center justify-between gap-2">
-						<button
-							class="flex items-center gap-1 cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-							aria-label={chatsSectionExpanded ? $t('sidebar.collapseChatsSection') : $t('sidebar.expandChatsSection')}
-							onclick={toggleChatsSection}
-						>
-							<span class="flex h-4 w-4 shrink-0 items-center justify-center text-icon-muted transition-transform duration-150" class:rotate-90={chatsSectionExpanded}>
-								<ChevronRight size={12} strokeWidth={2.5} aria-hidden="true" />
-							</span>
-							<MessageSquare size={12} strokeWidth={2.4} class="shrink-0 text-icon-muted" aria-hidden="true" />
-							<span class="text-[11px] font-medium uppercase tracking-wider text-text-muted">{$t('sidebar.chats')}</span>
-						</button>
-					</div>
-				</div>
-		{/if}
+		<button
+			type="button"
+			class="sb-section-head"
+			aria-expanded={chatsSectionExpanded}
+			aria-label={chatsSectionExpanded ? $t('sidebar.collapseRecentSection') : $t('sidebar.expandRecentSection')}
+			onclick={toggleChatsSection}
+		>
+			<ChevronRight size={14} strokeWidth={2.4} class="sb-caret" aria-hidden="true" />
+			<Clock size={12} strokeWidth={2.4} aria-hidden="true" />
+			<span>{$t('sidebar.recent')}</span>
+		</button>
 		{#if chatsSectionExpanded}
-			<div transition:sectionSlide={{ duration: 200 }}>
-				{#if visibleConversations.length === 0}
-					<div class="flex h-20 items-center justify-center p-4 text-sm text-text-muted">
-						{$t('sidebar.noConversationsYet')}
-					</div>
-				{:else if conversationsByProject.unorganized.length === 0}
-					<!-- All conversations are inside projects/pinned; keep an empty-state inside Chats so the section never vanishes. -->
-					<div class="flex h-20 items-center justify-center p-4 text-sm text-text-muted">
-						{$t('sidebar.noConversationsYet')}
-					</div>
-				{:else}
-					{#each conversationsByProject.unorganized as conversation (conversation.id)}
+			<div class="sb-group" data-testid="sidebar-recent" transition:sectionSlide={{ duration: MOTION_DURATION.standard }}>
+				{#if shownRecent.length === 0}
+					<p class="sb-empty">{$t('sidebar.noConversationsYet')}</p>
+				{/if}
+				{#each shownRecent as conversation, index (conversation.id)}
+					<div in:rowFade={{ duration: revealedFromIndex !== undefined && index >= revealedFromIndex ? MOTION_DURATION.standard : 0 }}>
 						<ConversationItem
 							{conversation}
 							active={$currentConversationId === conversation.id}
@@ -1654,10 +1603,20 @@ function handleNewProjectKeydown(e: KeyboardEvent) {
 							onMenuToggle={handleMenuToggle}
 							onMenuClose={handleMenuClose}
 						/>
-					{/each}
+					</div>
+				{/each}
+				{#if recent.left > 0}
+					<button type="button" class="sb-quiet-row" bind:this={showMoreRef} onclick={showMoreRecent}>
+						<ChevronDown size={14} strokeWidth={2.2} aria-hidden="true" />
+						<span class="btn-label">{$t('sidebar.showMore')}</span>
+						<span class="sb-left-count" title={recent.left.toLocaleString($uiLanguage)}>
+							{$t('sidebar.showMoreLeft', { count: formatCountBadge(recent.left) })}
+						</span>
+					</button>
 				{/if}
 			</div>
 		{/if}
+
 	</div>
 
 	<!-- The bar of an open selection: the last child of the root, which sticks to
@@ -1746,8 +1705,7 @@ function handleNewProjectKeydown(e: KeyboardEvent) {
 {/if}
 
 <style>
-	.project-drop-zone-active,
-	.unorganized-drop-zone-active {
+	.project-drop-zone-active {
 		border-color: color-mix(in srgb, var(--accent) 72%, transparent 28%);
 		background:
 			linear-gradient(
@@ -1783,13 +1741,15 @@ function handleNewProjectKeydown(e: KeyboardEvent) {
 
 	/* Pinned had no border before it was a drop target, and one now would move
 	   it: the outline is an inset shadow, the fill the folders' own. */
-	.pinned-drop-zone {
+	.pinned-drop-zone,
+	.unorganized-drop-zone {
 		transition:
 			background-color var(--duration-standard) var(--ease-out),
 			box-shadow var(--duration-standard) var(--ease-out);
 	}
 
-	.pinned-drop-zone-active {
+	.pinned-drop-zone-active,
+	.unorganized-drop-zone-active {
 		box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 72%, transparent 28%);
 		background:
 			linear-gradient(
@@ -1852,14 +1812,5 @@ function handleNewProjectKeydown(e: KeyboardEvent) {
 		font-size: 12px;
 		pointer-events: none;
 		white-space: nowrap;
-	}
-
-	.empty-projects-btn {
-		border-color: color-mix(in srgb, var(--border-default) 50%, transparent 50%);
-	}
-
-	.empty-projects-btn:hover {
-		background: color-mix(in srgb, var(--surface-elevated) 60%, var(--surface-overlay) 40%);
-		border-color: var(--border-default);
 	}
 </style>

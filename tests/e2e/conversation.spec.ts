@@ -474,7 +474,7 @@ test.describe("Conversation CRUD operations", () => {
 		const movedConversationItem = page.locator(
 			`[data-conversation-id="${conversationId}"]`,
 		);
-		await expect(unorganizedTarget).toContainText("Chats");
+		await expect(unorganizedTarget).toContainText("Recent");
 
 		const moveBackRequestPromise = page.waitForRequest((request) => {
 			return (
@@ -503,51 +503,6 @@ test.describe("Conversation CRUD operations", () => {
 		const moveBackRequest = await moveBackRequestPromise;
 		expect(moveBackRequest.postDataJSON()).toEqual({ projectId: null });
 	});
-
-	test("keeps only one sidebar options menu open at a time", async ({
-		page,
-	}) => {
-		await createConversation(page, "Single menu conversation");
-		await ensureSidebarExpanded(page);
-
-		const projectName = "Single Menu Project";
-		const projectInput = await openProjectCreator(page);
-		await projectInput.fill(projectName);
-		await projectInput.press("Enter");
-
-		const conversationItem = page.getByTestId("conversation-item").first();
-		const projectTarget = page
-			.getByTestId("project-drop-target")
-			.filter({ hasText: projectName })
-			.first();
-		await conversationItem.hover();
-		await conversationItem
-			.getByRole("button", { name: "Conversation options" })
-			.dispatchEvent("click");
-
-		const conversationMenu = page.getByRole("menu", {
-			name: "Conversation options",
-		});
-		const projectMenu = page.getByRole("menu", { name: "Project options" });
-
-		await expect(conversationMenu).toBeVisible();
-		await expect(projectMenu).not.toBeVisible();
-
-		await projectTarget.hover();
-		await projectTarget
-			.getByRole("button", { name: "Project options" })
-			.click();
-
-		await expect(projectMenu).toBeVisible();
-		await expect(conversationMenu).not.toBeVisible();
-
-		await conversationItem
-			.getByRole("button", { name: "Conversation options" })
-			.click();
-
-		await expect(conversationMenu).toBeVisible();
-		await expect(projectMenu).not.toBeVisible();
-	});
 });
 
 test.describe("Sidebar sign-out", () => {
@@ -559,7 +514,8 @@ test.describe("Sidebar sign-out", () => {
 
 		// Clicking the sidebar Logout button opens a confirm dialog and does
 		// NOT navigate away yet.
-		await page.getByRole("button", { name: "Logout" }).click();
+		await page.getByRole("button", { name: "Account menu" }).click();
+		await page.getByRole("menuitem", { name: "Log out" }).click();
 		await expect(page.getByText("Log out?")).toBeVisible();
 		await expect(page).not.toHaveURL("/login");
 

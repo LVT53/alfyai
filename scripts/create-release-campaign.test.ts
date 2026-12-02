@@ -202,6 +202,18 @@ function options(overrides: Partial<CliOptions> = {}): CliOptions {
 	};
 }
 
+// These published 2.2 decks describe the navigation people saw in 2.2.
+const release22SidebarLabels = {
+	"sidebar.knowledgeBase": { en: "Knowledge base", hu: "Tudásbázis" },
+	"sidebar.settings": { en: "Profile & Settings", hu: "Profil és beállítások" },
+} satisfies Record<string, Record<"en" | "hu", string>>;
+
+function release22SidebarLabel(key: string, language: "en" | "hu") {
+	if (key === "sidebar.knowledgeBase" || key === "sidebar.settings") {
+		return release22SidebarLabels[key][language];
+	}
+}
+
 describe("create-release-campaign", () => {
 	let memory: ReturnType<typeof createInMemoryDatabase>;
 	let db: ReturnType<typeof createInMemoryDatabase>["db"];
@@ -973,6 +985,8 @@ describe("create-release-campaign", () => {
 				settingsDict,
 			];
 			const label = (key: string, language: "en" | "hu"): string => {
+				const historical = release22SidebarLabel(key, language);
+				if (historical) return historical;
 				for (const dictionary of dictionaries) {
 					const value = (
 						dictionary[language] as Record<string, string | undefined>
@@ -1260,6 +1274,8 @@ describe("create-release-campaign", () => {
 				settingsDict,
 			];
 			const label = (key: string, language: "en" | "hu"): string => {
+				const historical = release22SidebarLabel(key, language);
+				if (historical) return historical;
 				for (const dictionary of dictionaries) {
 					const value = (
 						dictionary[language] as Record<string, string | undefined>

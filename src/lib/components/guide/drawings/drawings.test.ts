@@ -181,10 +181,13 @@ describe("the guide's drawings", () => {
 			"connections.writeConfirm.approve.emailSend",
 		],
 		organized: [
+			"sidebar.newChat",
 			"sidebar.search",
+			"sidebar.knowledgeBase",
+			"sidebar.guide",
 			"sidebar.pinned",
 			"sidebar.projects",
-			"sidebar.chats",
+			"sidebar.recent",
 			"home.projectsHeading",
 			"home.allConversations",
 			"home.runningNow",
@@ -463,8 +466,8 @@ describe("the guide's drawings", () => {
 	});
 
 	it("draws the sidebar's sections in the order the real sidebar does", () => {
-		// Pinned, then Projects, then Chats (`ConversationList.svelte`).
-		const sections = ["sidebar.pinned", "sidebar.projects", "sidebar.chats"];
+		// Pinned, then Projects, then Recent (`ConversationList.svelte`).
+		const sections = ["sidebar.pinned", "sidebar.projects", "sidebar.recent"];
 		const drawn = keysDrawn("organized").filter((key) =>
 			sections.includes(key),
 		);
