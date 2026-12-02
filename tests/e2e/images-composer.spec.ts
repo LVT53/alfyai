@@ -730,15 +730,13 @@ test.describe("Pictures in the composer", () => {
 		await page.getByTestId("documents-filter-option-image").check();
 		await expect(page).toHaveURL(/type=image/);
 		await page.getByRole("button", { name: "Done" }).click();
-		// A picture's row opens by the row itself (the kinds with a file or a source
-		// have an Open button as well). Earlier tests leave pictures of the same
-		// title in this worker's library; any of them opens with its picture.
-		const row = page
-			.getByRole("row")
-			.filter({ hasText: AI_SMOKE_LATE_PICTURE_TITLE })
+		// Earlier tests leave pictures with the same title in this worker's
+		// library. Opening any one of them from the grouped list shows its picture.
+		const picture = page
+			.getByRole("button", { name: AI_SMOKE_LATE_PICTURE_TITLE, exact: true })
 			.first();
-		await expect(row).toBeVisible();
-		await row.getByText(AI_SMOKE_LATE_PICTURE_TITLE).click();
+		await expect(picture).toBeVisible();
+		await picture.click();
 		await expect(
 			page
 				.locator(
