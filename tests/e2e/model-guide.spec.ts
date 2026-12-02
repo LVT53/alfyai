@@ -131,10 +131,14 @@ async function openPicker(page: Page, mobile: boolean) {
 }
 
 for (const mobile of [false, true]) {
-	test(`compares provider facts and changes model on ${mobile ? "phone" : "desktop"}`, async ({ page }) => {
+	test(`compares provider facts and changes model on ${mobile ? "phone" : "desktop"}`, async ({
+		page,
+	}) => {
 		await page.setViewportSize(mobile ? phone : desktop);
 		await login(page);
-		await page.route("**/api/models", (route) => route.fulfill({ json: catalog() }));
+		await page.route("**/api/models", (route) =>
+			route.fulfill({ json: catalog() }),
+		);
 		await startChat(page);
 
 		const guide = await openPicker(page, mobile);
@@ -142,11 +146,18 @@ for (const mobile of [false, true]) {
 		await expect(guide.getByText("Free", { exact: true })).toBeVisible();
 		await expect(guide.getByText(/\$0\.04/)).toBeVisible();
 		await expect(guide.getByText("In use")).toBeVisible();
-		await expect(guide.locator("a[href='https://example.com/privacy']")).toHaveAttribute("target", "_blank");
-		await guide.getByRole("article", { name: "Northwind Fast" }).getByRole("button").click();
+		await expect(
+			guide.locator("a[href='https://example.com/privacy']"),
+		).toHaveAttribute("target", "_blank");
+		await guide
+			.getByRole("article", { name: "Northwind Fast" })
+			.getByRole("button")
+			.click();
 		await expect(guide).toBeHidden();
 		if (mobile) await page.getByTestId("composer-tools-trigger").click();
-		await expect(page.getByTestId(mobile ? "model-selector-trigger" : "model-chip")).toContainText("Northwind Fast");
+		await expect(
+			page.getByTestId(mobile ? "model-selector-trigger" : "model-chip"),
+		).toContainText("Northwind Fast");
 	});
 }
 
