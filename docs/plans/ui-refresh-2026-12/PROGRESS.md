@@ -122,3 +122,5 @@ Completed parallel run based on `9346e4f49`:
 - X1 final independent review closed the in-flight reservation, per-project draft scope, retry-after-navigation and pagehide findings. Terminal /clear preserves the whitespace preceding the command; canonical Retry and revocable skill removal follow PLAN. Branch gate passed; post-merge passed. Visual evidence: `/private/tmp/alfyai-x1-visual/app-5461.jsonl` and `app-5464.jsonl` through `app-5466.jsonl`.
 
 - Current slice: X2, System notices, starting from integrated X1 and H1. Port 4400 in its own worktree. No open owner questions on X1 or H1.
+
+- X2 worker: `~/.codex/worktrees/ui-refresh-x2/alfyai`, `codex/ui-refresh-x2`, base 4d86bf517, gate 4400. One NoticeLayer reserves space only for the signed-out band. The approved 200-character note wraps to four lines at 390px in both languages; the no-JavaScript maintenance page matches the mockup bytes. Independent QA caught the feature note covering Send at 320px with Update visible on Home. Fix and final gates pending. Evidence: `/private/tmp/alfyai-x2-visual/app-5469.jsonl`.
