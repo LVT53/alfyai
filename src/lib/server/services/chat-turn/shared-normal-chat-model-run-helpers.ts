@@ -463,12 +463,13 @@ export async function prepareOutboundContext(
 	// catalogue is — it needs a DB read prepareOutboundChatContext does not
 	// perform. Fails open (see resolveArtifactCatalogueBlock) so a lookup
 	// error never blocks a turn.
-	const artifactCatalogueBlock = params.userId
-		? await resolveArtifactCatalogueBlock({
-				userId: params.userId,
-				conversationId: params.conversationId,
-			})
-		: null;
+	const artifactCatalogueBlock =
+		params.userId && allowPersonalData !== false
+			? await resolveArtifactCatalogueBlock({
+					userId: params.userId,
+					conversationId: params.conversationId,
+				})
+			: null;
 	params.signal?.throwIfAborted();
 	// Standing guidance is resolved here, once per turn, and passed in as
 	// data: prompt assembly renders it and never reads for it. Unlike the

@@ -1699,10 +1699,12 @@ async function buildShallowConstructedContext(params: {
 		projectFilesPromise,
 		// Cheap status-only query (no file hydration), so even the shallow
 		// latency tier can afford to stay truthful about a file it promised.
-		loadFileProductionJobStatusSection({
-			userId: params.userId,
-			conversationId: params.conversationId,
-		}),
+		params.allowPersonalData === false
+			? null
+			: loadFileProductionJobStatusSection({
+					userId: params.userId,
+					conversationId: params.conversationId,
+				}),
 		projectMentionSectionPromise,
 	]);
 	const {
@@ -2031,9 +2033,7 @@ export async function buildConstructedContext(params: {
 				}).catch(() => false)
 			: false,
 	);
-	const automaticEvidenceAllowed = (artifact: Artifact) =>
-		!restrictGeneratedOutput ||
-		isAutomaticEvidenceInConversation(artifact, params.conversationId);
+
 	const [
 		sessionContext,
 		resolvedAttachments,
@@ -2113,11 +2113,31 @@ export async function buildConstructedContext(params: {
 		projectIdPromise,
 		projectFilesPromise,
 		projectFilesSectionPromise,
-		loadFileProductionJobStatusSection({
-			userId: params.userId,
-			conversationId: params.conversationId,
-		}),
+		params.allowPersonalData === false
+			? null
+			: loadFileProductionJobStatusSection({
+					userId: params.userId,
+					conversationId: params.conversationId,
+				}),
 	]);
+	// Generated artifacts can embed earlier Memory or connector results. A
+	// work-set score or a retrieval match grants no permission to replay them.
+	const projectFileIds = new Set(projectFiles.map((file) => file.artifactId));
+	const automaticEvidenceAllowed = (artifact: Artifact) => {
+		if (
+			params.allowPersonalData === false &&
+			(artifact.type === "generated_output" ||
+				artifact.type === "artifact" ||
+				artifact.type === "work_capsule") &&
+			artifact.id !== params.activeDocumentArtifactId &&
+			!projectFileIds.has(artifact.id)
+		)
+			return false;
+		return (
+			!restrictGeneratedOutput ||
+			isAutomaticEvidenceInConversation(artifact, params.conversationId)
+		);
+	};
 	const workingSetArtifacts = workingSetCandidates.filter(
 		automaticEvidenceAllowed,
 	);
@@ -2308,20 +2328,23 @@ export async function buildConstructedContext(params: {
 		...carriedForwardAttachments.map((artifact) => artifact.id),
 	]);
 
-	const relevantArtifacts = params.reuseFrom
-		? params.reuseFrom.relevantArtifacts.filter(automaticEvidenceAllowed)
-		: await findRelevantKnowledgeArtifacts({
-				userId: params.userId,
-				query: params.message,
-				excludeConversationId: params.conversationId,
-				currentConversationId: params.conversationId,
-				limit: deriveRelevantKnowledgeArtifactLimit(targetBudget),
-				preferredArtifactId:
-					retrievalSelection.retrieval.preferredArtifactId ?? undefined,
-				preferredGeneratedFamilyId:
-					retrievalSelection.retrieval.preferredGeneratedFamilyId,
-				suppressGeneratedCarryover: suppressCarryover,
-			}).catch(() => [] as Artifact[]);
+	const relevantArtifacts = (
+		params.reuseFrom
+			? params.reuseFrom.relevantArtifacts
+			: await findRelevantKnowledgeArtifacts({
+					userId: params.userId,
+					query: params.message,
+					excludeConversationId: params.conversationId,
+					currentConversationId: params.conversationId,
+					limit: deriveRelevantKnowledgeArtifactLimit(targetBudget),
+					preferredArtifactId:
+						retrievalSelection.retrieval.preferredArtifactId ?? undefined,
+					preferredGeneratedFamilyId:
+						retrievalSelection.retrieval.preferredGeneratedFamilyId,
+					suppressGeneratedCarryover: suppressCarryover,
+					includeGeneratedOutput: params.allowPersonalData !== false,
+				}).catch(() => [] as Artifact[])
+	).filter(automaticEvidenceAllowed);
 	const contextSelection = resolveWorkingDocumentSelection({
 		artifacts: dedupeById([
 			...currentAttachments,
