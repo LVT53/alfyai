@@ -99,12 +99,12 @@ Words you will meet:
 
 ## 2. Order and lanes
 
-One thread builds in this order, which is also the numbering: **K1 to K8** (the kit), **X1, X2** (pop-ups, notices), **S1 to S21** (surfaces), **D1 to D5** (the Document editor), **B1 to B5** (the board's notes and review), **P1 to P4** (sign in, errors, About, Privacy), **H1 to H6** (privacy: less data leaves AlfyAI), **Z1, Z2** (rules and sweep).
+One thread builds in this order, which is also the numbering: **K1 to K8** (the kit), **X1, X2** (pop-ups, notices), **S1 to S22** (surfaces), **D1 to D5** (the Document editor), **B1 to B5** (the board's notes and review), **P1 to P4** (sign in, errors, About, Privacy), **H1 to H6** (privacy: less data leaves AlfyAI), **Z1, Z2** (rules and sweep).
 
 For parallel worktrees:
 - K1 first, then K2 to K8 (they may overlap once K1 is in), then **X1 and X2, one after the other**: X1 touches the chat page, the sidebar, the document tabs and the skills surface, X2 `src/routes/(app)/+layout.svelte`, and later lanes build on both. Then the lanes, each slice only once the slices it "Depends on" are merged:
   - **A:** S1 → S2 → S3. **B:** S4 → S5 → S6 → S7 → S8 → S9 → S10. **C:** S11 → S12; S18 → S19.
-  - **D:** S13 → S15 → S16 → S17, with S15 only after S3 (both change `home/HomeSurface.svelte`); S14 after S7 and S16 (both change `chat/MessageInput.svelte`). **E:** S20, S21.
+  - **D:** S13 → S15 → S16 → S17 → S22 (Home, after S2 and S3 too), with S15 only after S3 (both change `home/HomeSurface.svelte`); S14 after S7 and S16 (both change `chat/MessageInput.svelte`). **E:** S20, S21.
   - **F:** D1 → D2 → D3 → D4 → D5 → B1 → B2 → B3 → B4 → B5, one after another, starting once S14, S16, S17 and S19 are merged (D1 changes the composer, which S14 and S16 also change, and the side panel).
   - **G:** P1 → P2 → P3 → P4, once K8 and S2 are merged (P2 also waits for S5, P3 for S1 and S3; P4's text waits for the owner's approval, R22).
   - **H:** H1 → H2 → H3 → H4 → H5 → H6, server-side work that can start after K1 (H2 waits for S13, H3 for S4, H5 for S9, H6 for S5).
@@ -355,6 +355,7 @@ SPEC §4 is binding. Each line names the slice that builds the rule and the test
   - Deleting a project moves its chats to Recent. The confirm has a tick box to delete them too, and the toast offers Undo.
   - Add from library rows carry kind icons and "Already added" is a quiet pill. Saves and failures are toasts.
 - **Owner decisions:** SPEC §2.1 (open point: small times on project chat rows). **Mockup:** `mockups/nav/index.html` topic `project`.
+- **Home stays as it is here:** `home/HomeSurface.svelte` and `home/HomeRecent.svelte` also draw Home (mode `home`); this slice changes the project page's mode only, and S22 redesigns Home (SPEC §2.15).
 - **Files:**
   - `home/HomeSurface.svelte` (project mode: the title and the two buttons near `onOpenInstructions` and `onOpenFiles`), `home/HomeRecent.svelte`.
   - `projects/[projectId]/+page.svelte` and `+page.server.ts` (`PROJECT_PAGE_CHAT_LIMIT = 20`: list from `stores/conversations.ts`, which holds every chat, or raise the limit; the heading count is already the true count).
@@ -890,6 +891,20 @@ SPEC §4 is binding. Each line names the slice that builds the rule and the test
 - **Tests:** each touched module's tests; the account-lifecycle and archive tests; `english-request-purity.test.ts` is unaffected.
 - **Acceptance:** Delete a chat, then look at Admin › Analytics: its title is gone. Download everything: your pictures are in it.
 - **Depends on:** H5, S5 (the Delete account dialog).
+
+### S22. Home
+- **Goal:** Home in 3.0: the greeting band, the composer with the Incognito chip, the project cards redesigned with the kit, what is running, the admin strip; no recent-chats row.
+- **Owner decisions:** SPEC §2.15. **Mockup:** the composer page's `places` topic (Home as the composer's context) and kit README 7.5 (`home-stage`); the cards and the Incognito chip follow the kit's card and chip pieces. A Home mockup page (`mockups/home/`) follows in a later commit on this branch.
+- **Files:**
+  - `home/HomeSurface.svelte` (Home mode only; the project page's mode is S3's): remove the Home branch of `home/HomeRecent.svelte` and the "All conversations ›" link (`home-all-conversations`), keeping the running line, now placed under the composer; keep the weekly record (`home/HomeWeeklyBars.svelte`: twelve bars, the hover titles, the count line with a real singular, `chat.ts` near line 1251); `home/HomeProjects.svelte` on kit card pieces (two lines that never overflow on a phone); the tool-health strip (`DegradedCapabilitiesBanner.svelte`) as a kit notice, last.
+  - Incognito: the composer's chip row gets the Incognito chip on Home and in a new chat before the first message (it arms and disarms; the composer page draws the armed chip); remove the desktop mask button (`HomeSurface.svelte` near lines 1297-1332); keep `home.incognito`'s spotlight marker by moving it onto the chip, and keep the phone header's mask (`layout/Header.svelte` near lines 231-243, S2).
+  - Phone: the header's middle shows the mark on Home (only a chat shows the title block, S2); re-derive Home's half-header nudge (near lines 1870-1875) from the 60px header.
+- **Delete:** the Home branch of `HomeRecent.svelte` (the project page's list is S3's), `home.allConversations` and the keys only the row used; the dead `home.memoryReview.*` keys with their pin in `home-sources-removal.test.ts` (near lines 210-211).
+- **Strings:** `chat.homeWeekCount` with a singular, "{count} message this week" / "{count} üzenet a héten" (Hungarian needs no plural form); `chat.incognitoChip` "Incognito" / "Inkognitó"; the guide's `guide.entry.home.line` "What's running, your projects and your week." / "Ami most fut, a projektjeid és a heted."
+- **Guide:** entry `home` (the line above; its drawing drops the recent list and "All conversations": `guide/drawings/drawings.test.ts` near lines 183-191 pins `home.projectsHeading`, `home.allConversations`, `home.runningNow`); entry `incognito` (Show me now rings the chip).
+- **Tests:** `home/HomeSurface.test.ts`, `HomeProjects.test.ts`, `HomeRecent.test.ts`, `greeting.test.ts`, `landing-incognito.test.ts`, `layout/Header.test.ts`; e2e `home-compact.spec.ts` (it pins the recent rows, their hover and rename or delete following: rewrite those for the removed row, keep the rest), `home-projects.spec.ts`, `incognito-indicator.spec.ts` (near line 621 it uses the account menu S2 removes), `[guide]`, `branding.spec.ts` (the mark on `/`). These specs also key on `.home-band`, `.home-greeting-full`, `.home-column`, `.chat-stage`, `.stage--incognito`, `.message-composer`: keep those classes or change the specs in this slice.
+- **Acceptance:** Open Home: the greeting and the week's bars, the composer with an Incognito chip, your projects as cards, nothing below but what is running. Turn Incognito on: the chip turns accent and the field turns dashed. On a phone the cards scroll sideways and every line fits.
+- **Depends on:** S2, S3, S15, S16.
 
 ### Z1. The rules, and the check
 - **Goal:** SPEC §5 becomes AGENTS.md law, and a check keeps feature components from restyling kit pieces (the app's version of `mockups/kit/tools/check-pages.mjs`).
