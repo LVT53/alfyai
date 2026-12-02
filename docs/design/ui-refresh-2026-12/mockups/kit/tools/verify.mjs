@@ -1279,6 +1279,10 @@ section("motion: every piece of the README table moves in normal motion and does
 		rows["tabs fill"] = [tabs ? dur(tabs, "::before") : -1, null];
 		const sil = document.querySelector(".section-index-list.has-pill");
 		rows["section index fill"] = [sil ? dur(sil, "::before") : -1, null];
+		// Home's block glides to its new centre: the animation the column runs while it has .is-gliding
+		const hs = fixture('<div class="home-stage"><div class="home-column is-gliding" id="mx-home"></div></div>', "desktop");
+		rows["home block glide"] = [dur(hs.querySelector("#mx-home")), null];
+		hs.remove();
 		d.remove();
 		p.remove();
 		s.remove();
@@ -1302,6 +1306,77 @@ section("motion: every piece of the README table moves in normal motion and does
 	ok(Object.keys(n).length >= 30, `the motion table has ${Object.keys(n).length} rows checked`);
 	await normal.ctx.close();
 	await reduced.ctx.close();
+}
+
+section("home stage: the block is centred, starts at the top when it is taller, and glides to its new centre");
+{
+	const PROBE = async () => {
+		const frames = (n) => new Promise((resolve) => { const step = (i) => (i ? requestAnimationFrame(() => step(i - 1)) : resolve()); step(n); });
+		const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+		const host = document.createElement("div");
+		host.setAttribute("data-device", "desktop");
+		host.style.cssText = "position:fixed;left:0;top:0;width:900px;height:600px;display:flex;flex-direction:column;z-index:1";
+		host.innerHTML = '<div class="home-stage" id="hs"><div class="home-column" id="hc"><div id="hb" style="height:200px"></div></div></div>';
+		document.body.appendChild(host);
+		const hs = host.querySelector("#hs");
+		const hc = host.querySelector("#hc");
+		const hb = host.querySelector("#hb");
+		const centre = () => {
+			const s = hs.getBoundingClientRect();
+			const c = hc.getBoundingClientRect();
+			return Math.round(((c.top + c.height / 2) - (s.top + s.height / 2)) * 10) / 10;
+		};
+		const topGap = () => Math.round((hc.getBoundingClientRect().top - hs.getBoundingClientRect().top) * 10) / 10;
+		const out = {};
+		await frames(3);
+		out.centred = centre();
+		out.justify = getComputedStyle(hs).justifyContent;
+		// it grows by 100px: the centre moves 50px, and the block glides there
+		hb.style.height = "300px";
+		await frames(2);
+		out.glideClass = hc.classList.contains("is-gliding");
+		out.glideTransform = getComputedStyle(hc).transform;
+		out.glideDuration = parseFloat(getComputedStyle(hc).animationDuration) || 0;
+		await wait(500);
+		out.afterGrow = centre();
+		out.settled = getComputedStyle(hc).transform === "none" && !hc.classList.contains("is-gliding");
+		// taller than the stage: it starts at the top (24px of padding) and the stage scrolls to the end of it
+		hb.style.height = "900px";
+		await frames(2);
+		await wait(500);
+		out.tallTop = topGap();
+		out.scrolls = hs.scrollHeight > hs.clientHeight + 10;
+		hs.scrollTop = hs.scrollHeight;
+		await frames(2);
+		out.tallBottomGap = Math.round((hs.getBoundingClientRect().bottom - hc.getBoundingClientRect().bottom) * 10) / 10;
+		hs.scrollTop = 0;
+		// back to a short block: centred again
+		hb.style.height = "200px";
+		await frames(2);
+		await wait(500);
+		out.back = centre();
+		// the window resizes (the stage's own height): the block is centred at once, with no glide
+		host.style.height = "500px";
+		await frames(2);
+		out.resizeGlide = hc.classList.contains("is-gliding");
+		out.resized = centre();
+		host.remove();
+		return out;
+	};
+	for (const reduced of [false, true]) {
+		const { ctx, page } = await open("gallery.html", { w: 1440, h: 900, reduced });
+		const r = await page.evaluate(PROBE);
+		const tag = reduced ? "under reduced motion" : "in normal motion";
+		ok(Math.abs(r.centred) <= 1, `home stage ${tag}: the block is centred vertically (${r.centred}px off)`);
+		ok(Math.abs(r.afterGrow) <= 1 && r.settled, `home stage ${tag}: after it grows it is centred again, with no glide left (${r.afterGrow}px)`);
+		ok(Math.abs(r.tallTop - 24) <= 1 && r.scrolls, `home stage ${tag}: a block taller than the stage starts at the top and the stage scrolls (${r.tallTop}px from the top)`);
+		ok(Math.abs(r.tallBottomGap - 24) <= 1, `home stage ${tag}: the end of a tall block is reachable by scrolling (${r.tallBottomGap}px of padding below it)`);
+		ok(Math.abs(r.back) <= 1, `home stage ${tag}: back to a short block it is centred again (${r.back}px)`);
+		ok(Math.abs(r.resized) <= 1 && !r.resizeGlide, `home stage ${tag}: a resized stage re-centres the block at once, with no glide (${r.resized}px)`);
+		if (!reduced) ok(r.glideClass && r.glideTransform !== "none" && r.glideDuration > 0.05, `home stage ${tag}: the block glides to its new centre (${r.glideClass}, ${r.glideTransform}, ${r.glideDuration}s)`);
+		else ok(!r.glideClass || r.glideDuration <= 0.001, `home stage ${tag}: nothing moves (${r.glideClass}, ${r.glideDuration}s)`);
+		await ctx.close();
+	}
 }
 
 section("focus, reduced motion, contrast");
