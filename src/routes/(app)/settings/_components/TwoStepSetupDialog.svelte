@@ -98,7 +98,7 @@ const keyCopyLabel = $derived(
 	{title}
 	onClose={step === 3 ? undefined : onClose}
 	maxWidthClass="max-w-[38rem]"
-	zIndexClass="z-[9999]"
+	zIndexClass="z-panel-dialog"
 	phonePresentation="sheet"
 >
 	<div class="two-step-dialog">

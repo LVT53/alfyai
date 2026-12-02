@@ -383,7 +383,7 @@ function handleRetry(): void {
 		description={importState === "upload" ? $t("chatgptImport.description") : undefined}
 		onClose={handleClose}
 		maxWidthClass={importState === "preview" || importState === "config" ? "max-w-[640px]" : "max-w-[480px]"}
-		zIndexClass="z-50"
+		zIndexClass="z-dialog"
 	>
 		<div class="flex flex-col gap-4">
 			{#if importState === "upload"}

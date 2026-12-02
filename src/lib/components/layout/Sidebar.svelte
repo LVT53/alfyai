@@ -326,7 +326,7 @@ onMount(() => {
 	<!-- svelte-ignore a11y_click_events_have_key_events -->
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
 	<div
-		class="mobile-overlay fixed inset-0 z-40 bg-surface-overlay/50 backdrop-blur-sm"
+		class="mobile-overlay fixed inset-0 z-scrim bg-surface-overlay/50 backdrop-blur-sm"
 		transition:overlayFade={{ duration: 250 }}
 		onclick={() => sidebarOpen.set(false)}
 	></div>
@@ -334,7 +334,7 @@ onMount(() => {
 
 <!-- Sidebar -->
 <aside
-	class="sidebar-panel fixed inset-y-0 left-0 z-50 flex h-[100dvh] max-w-[100vw] flex-col border-r border-border bg-surface-overlay shadow-lg"
+	class="sidebar-panel fixed inset-y-0 left-0 z-drawer flex h-[100dvh] max-w-[100vw] flex-col border-r border-border bg-surface-overlay shadow-lg"
 	class:-translate-x-[105%]={!open}
 	class:translate-x-0={open}
 	class:opacity-0={!open && !isDesktop}
@@ -729,6 +729,8 @@ onMount(() => {
 	}
 
 	.compose-btn {
+		min-height: var(--hit);
+		min-width: var(--hit);
 		border: 1px solid transparent;
 	}
 
@@ -765,8 +767,7 @@ onMount(() => {
 	/* The feature guide's "?" beside the version badge (design 3.1): a quiet
 	   circle as tall as the badge (11px text, 2px padding and a 1px border either
 	   side: 17px), so it sits in the header's row without growing it. It is not
-	   `.btn-icon-bare` or `.compose-btn`: app.css stretches those to 44px under
-	   768px. */
+	   `.btn-icon-bare` or `.compose-btn`: the touch rule stretches those to 44px. */
 	.guide-link {
 		border: 1px solid transparent;
 	}

@@ -259,7 +259,7 @@ onMount(() => {
 	.connections-popover--anchored {
 		position: fixed;
 		bottom: auto;
-		z-index: 60;
+		z-index: var(--z-menu);
 	}
 
 	.connections-popover--wide {
@@ -285,7 +285,7 @@ onMount(() => {
 	.connections-scrim {
 		position: fixed;
 		inset: 0;
-		z-index: 59;
+		z-index: calc(var(--z-menu) - 1);
 		background: var(--scrim);
 	}
 
@@ -295,7 +295,7 @@ onMount(() => {
 		right: 0;
 		bottom: 0;
 		width: auto;
-		z-index: 60;
+		z-index: var(--z-menu);
 		max-height: min(76dvh, 34rem);
 		scroll-padding-block-start: 7rem;
 		border-radius: 1rem 1rem 0 0;

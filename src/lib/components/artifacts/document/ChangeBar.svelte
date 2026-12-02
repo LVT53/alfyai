@@ -216,12 +216,13 @@ $effect(() => {
 	}
 
 	.alfy-change-bar-keep {
+		transition: background-color var(--duration-micro) var(--ease-out);
 		background-color: var(--accent-fill);
 		color: var(--on-accent);
 	}
 
 	.alfy-change-bar-keep:hover {
-		filter: brightness(1.08);
+		background-color: var(--accent-fill-hover);
 	}
 
 	.alfy-change-bar-undo {

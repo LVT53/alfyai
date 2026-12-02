@@ -534,7 +534,7 @@ let isNearTrigger = $derived(
 	   card does. */
 	.ring-popover {
 		position: fixed;
-		z-index: 60;
+		z-index: var(--z-menu);
 		/* Wide enough that the cost hero ("$x · yK tokens") never wraps the
 		   "tokens" word onto its own line on a desktop; on a phone it is the
 		   window less 0.25rem from each side, as the phone sheet always was. */

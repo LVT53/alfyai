@@ -288,7 +288,7 @@ onMount(() => {
 
 	.composer-submenu--flyout {
 		position: fixed;
-		z-index: 140;
+		z-index: var(--z-menu);
 		width: min(19rem, calc(100vw - 24px));
 		overflow-y: auto;
 		overscroll-behavior: contain;
@@ -301,7 +301,7 @@ onMount(() => {
 		left: 0;
 		right: 0;
 		bottom: 0;
-		z-index: 70;
+		z-index: calc(var(--z-menu) - 1);
 		max-height: min(80dvh, 40rem);
 		padding: 0 0.5rem calc(0.5rem + env(safe-area-inset-bottom));
 		border-bottom: 0;

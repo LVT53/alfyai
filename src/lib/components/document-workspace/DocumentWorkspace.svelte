@@ -3596,7 +3596,7 @@ function clickOutside(node: HTMLElement, handler: () => void) {
 	.workspace-mobile-backdrop {
 		position: fixed;
 		inset: 0;
-		z-index: 95;
+		z-index: var(--z-panel);
 		display: flex;
 		align-items: stretch;
 		justify-content: stretch;
@@ -4405,7 +4405,7 @@ function clickOutside(node: HTMLElement, handler: () => void) {
 			right: max(1.25rem, calc((100vw - 1600px) / 2));
 			bottom: 1.25rem;
 			left: max(1.25rem, calc((100vw - 1600px) / 2));
-			z-index: 115;
+			z-index: var(--z-panel);
 			width: auto;
 			max-width: none;
 			min-width: 0;

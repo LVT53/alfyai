@@ -30,7 +30,7 @@ let {
 		: $t('admin.system.leave.titleMany', { count: String(pending) })}
 	description={$t('admin.system.leave.description')}
 	maxWidthClass="max-w-[520px]"
-	zIndexClass="z-[120]"
+	zIndexClass="z-panel-dialog"
 	onClose={onKeepEditing}
 >
 	<ul class="sys-list" data-testid="leave-guard-items">
@@ -51,7 +51,7 @@ let {
 		<button type="button" class="btn-secondary" onclick={onKeepEditing}>
 			{$t('admin.system.leave.keepEditing')}
 		</button>
-		<button type="button" class="btn-danger" onclick={onDiscard}>
+		<button type="button" class="btn-danger btn-solid" onclick={onDiscard}>
 			{$t('admin.system.leave.discardAndLeave')}
 		</button>
 		<button type="button" class="btn-primary" disabled={saving} onclick={onSave}>

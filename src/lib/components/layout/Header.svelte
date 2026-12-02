@@ -262,7 +262,7 @@ onMount(() => {
 				<div
 					bind:this={menuRef}
 					use:portal
-					class="header-menu z-[9999] overflow-hidden rounded-[0.75rem] border p-[5px]"
+					class="header-menu z-menu overflow-hidden rounded-[0.75rem] border p-[5px]"
 					style={`${menuPositionStyle} --header-menu-bg: ${menuBaseBackground};`}
 				>
 					<button
@@ -398,6 +398,10 @@ onMount(() => {
 	.header-option:hover,
 	.header-option:focus-visible {
 		background: color-mix(in srgb, var(--accent) 24%, transparent);
+	}
+
+	.header-option {
+		min-height: max(var(--control-h), var(--hit));
 	}
 
 	.header-option-accent:hover,

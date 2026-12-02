@@ -510,7 +510,7 @@ $effect(() => {
 	   strip renders inside the expanded panel too). */
 	.document-tab-menu {
 		position: fixed;
-		z-index: 130;
+		z-index: var(--z-menu);
 		display: grid;
 		min-width: 8rem;
 		gap: 0.1rem;

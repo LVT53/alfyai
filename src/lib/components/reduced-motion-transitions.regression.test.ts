@@ -284,3 +284,15 @@ describe("the chip's motion stays reachable by the reduced-motion reset", () => 
 		},
 	);
 });
+
+it("kit button feedback uses the duration collapsed by reduced motion", () => {
+	const buttons = readFileSync(
+		join(componentsDir, "../styles/kit/20-buttons.css"),
+		"utf8",
+	);
+	const app = readFileSync(join(componentsDir, "../../app.css"), "utf8");
+	expect(buttons).toMatch(/background-color var\(--duration-micro\)/);
+	expect(app).toMatch(
+		/@media \(prefers-reduced-motion: reduce\)[\s\S]*--duration-micro: 0\.01ms/,
+	);
+});

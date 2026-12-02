@@ -274,7 +274,7 @@ const cropFocusTrap = focusTrap({
 });
 </script>
 
-<div class="fixed inset-0 z-50 flex h-[100dvh] items-start justify-center overflow-y-auto overscroll-contain p-sm sm:items-center sm:p-md" transition:fade={{ duration: 120 }}>
+<div class="fixed inset-0 z-panel-dialog flex h-[100dvh] items-start justify-center overflow-y-auto overscroll-contain p-sm sm:items-center sm:p-md" transition:fade={{ duration: 120 }}>
 	<button
 		type="button"
 		class="absolute inset-0 cursor-pointer bg-surface-page opacity-80 backdrop-blur-sm"

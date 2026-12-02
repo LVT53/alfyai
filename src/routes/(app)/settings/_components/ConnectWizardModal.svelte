@@ -798,7 +798,7 @@ const providerName = $derived(
 			: $t('connections.wizard.titleConnect', { provider: providerName })}
 		onClose={onClose}
 		maxWidthClass="max-w-[32rem]"
-		zIndexClass="z-[9999]"
+		zIndexClass="z-panel-dialog"
 		titleVisuallyHidden
 	>
 		<div class="wizard">

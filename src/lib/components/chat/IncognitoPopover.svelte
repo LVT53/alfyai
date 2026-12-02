@@ -243,7 +243,7 @@ onMount(() => {
 	.incognito-popover--anchored {
 		position: fixed;
 		bottom: auto;
-		z-index: 60;
+		z-index: var(--z-menu);
 		overflow-y: auto;
 		overscroll-behavior: contain;
 	}
@@ -251,7 +251,7 @@ onMount(() => {
 	.incognito-popover__scrim {
 		position: fixed;
 		inset: 0;
-		z-index: 59;
+		z-index: calc(var(--z-menu) - 1);
 		border: 0;
 		padding: 0;
 		background: var(--scrim);
@@ -266,7 +266,7 @@ onMount(() => {
 		right: 0;
 		bottom: 0;
 		width: auto;
-		z-index: 60;
+		z-index: var(--z-menu);
 		max-height: min(72vh, 34rem);
 		overflow-y: auto;
 		padding: 0 1rem calc(0.75rem + env(safe-area-inset-bottom, 0px));

@@ -119,7 +119,7 @@ let {
 	onClose,
 	children,
 	maxWidthClass = "max-w-[480px]",
-	zIndexClass = "z-50",
+	zIndexClass = "z-dialog",
 	// Opt-in full-screen overlay mode: edge-to-edge on mobile, still a
 	// near-viewport-filling sheet (not width-capped) on wider screens, so it
 	// reads as "full screen" rather than "a bigger dialog". Overrides
@@ -545,75 +545,6 @@ function closeFromScrim(event: MouseEvent) {
     flex: 1 1 0;
     min-height: 44px;
     justify-content: center;
-  }
-
-  /* ── The dialog chassis's buttons ─────────────────────────────────
-     Declared :global so the two chat dialogs that are not always inside a
-     shell draw the same buttons as every dialog that is — the write
-     confirmation is an inline card in the conversation on a desktop and a
-     sheet on a phone. The positive button is a tinted OUTLINE, not a solid
-     accent fill: two dialogs that can be raised back to back ("save this
-     file" and "this would leave your machine") used two different
-     primaries, which taught people that the loud one is just what buttons
-     look like here. */
-  :global(.dialog-btn) {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.35rem;
-    min-height: 38px;
-    border-radius: 6px;
-    border: 1px solid var(--border-default);
-    background: var(--surface-page);
-    padding: 0 0.85rem;
-    color: var(--text-primary);
-    font-family: var(--font-sans);
-    font-size: var(--text-xs);
-    font-weight: 600;
-    cursor: pointer;
-    transition:
-      background-color var(--duration-standard) var(--ease-out),
-      border-color var(--duration-standard) var(--ease-out),
-      color var(--duration-standard) var(--ease-out);
-  }
-
-  :global(.dialog-btn:hover:not(:disabled)) {
-    background: var(--surface-elevated);
-  }
-
-  :global(.dialog-btn:focus-visible) {
-    outline: none;
-    box-shadow: 0 0 0 2px var(--focus-ring);
-  }
-
-  :global(.dialog-btn:disabled) {
-    cursor: not-allowed;
-    opacity: 0.6;
-  }
-
-  :global(.dialog-btn--positive) {
-    border-color: color-mix(in srgb, var(--accent) 42%, var(--border-default) 58%);
-    background: color-mix(in srgb, var(--accent) 10%, var(--surface-page) 90%);
-    color: var(--accent);
-  }
-
-  :global(.dialog-btn--positive:hover:not(:disabled)) {
-    background: color-mix(in srgb, var(--accent) 18%, var(--surface-page) 82%);
-    border-color: color-mix(in srgb, var(--accent) 62%, var(--border-default) 38%);
-  }
-
-  /* Only a genuinely destructive confirm turns red, and it says what it
-     does. A new file that replaces nothing must not wear the same colour as
-     deleting three photos. */
-  :global(.dialog-btn--destructive) {
-    border-color: color-mix(in srgb, var(--danger) 46%, var(--border-default) 54%);
-    background: color-mix(in srgb, var(--danger) 10%, var(--surface-page) 90%);
-    color: var(--danger);
-  }
-
-  :global(.dialog-btn--destructive:hover:not(:disabled)) {
-    background: color-mix(in srgb, var(--danger) 18%, var(--surface-page) 82%);
-    border-color: color-mix(in srgb, var(--danger) 66%, var(--border-default) 34%);
   }
 
   /* ── The chassis's head: a mark, the title, one muted qualifier ── */

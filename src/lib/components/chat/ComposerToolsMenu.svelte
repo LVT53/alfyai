@@ -771,7 +771,7 @@ onMount(() => {
 	.tools-menu--anchored {
 		position: fixed;
 		bottom: auto;
-		z-index: 60;
+		z-index: var(--z-menu);
 		overflow-y: auto;
 		overscroll-behavior: contain;
 	}
@@ -791,7 +791,7 @@ onMount(() => {
 		border-radius: 16px 16px 0 0;
 		border-bottom: 0;
 		padding: 0 0.5rem calc(0.5rem + env(safe-area-inset-bottom));
-		z-index: 60;
+		z-index: var(--z-menu);
 	}
 
 	/* Sits under the sheet (z 60) and the picker sheets (z 70) but over the
@@ -799,7 +799,7 @@ onMount(() => {
 	.tools-menu__scrim {
 		position: fixed;
 		inset: 0;
-		z-index: 59;
+		z-index: calc(var(--z-menu) - 1);
 		border: 0;
 		padding: 0;
 		background: var(--scrim);

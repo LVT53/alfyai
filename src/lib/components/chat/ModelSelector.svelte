@@ -557,7 +557,7 @@ function autoExpandProviders() {
 	.model-selector__scrim {
 		position: fixed;
 		inset: 0;
-		z-index: 69;
+		z-index: var(--z-menu);
 		border: 0;
 		background: var(--scrim);
 		cursor: pointer;

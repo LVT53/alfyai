@@ -2488,7 +2488,7 @@ function sendFollowUp(question: string) {
 			opacity var(--duration-standard) var(--ease-out),
 			transform var(--duration-standard) var(--ease-out),
 			visibility var(--duration-standard);
-		z-index: 50;
+		z-index: var(--z-tooltip);
 		pointer-events: none;
 		max-width: calc(100vw - 2rem);
 	}
@@ -2652,7 +2652,7 @@ function sendFollowUp(question: string) {
 			opacity var(--duration-standard) var(--ease-out),
 			transform var(--duration-standard) var(--ease-out),
 			visibility var(--duration-standard);
-		z-index: 50;
+		z-index: var(--z-tooltip);
 		pointer-events: none;
 	}
 
@@ -2667,7 +2667,7 @@ function sendFollowUp(question: string) {
 			opacity var(--duration-standard) var(--ease-out),
 			transform var(--duration-standard) var(--ease-out),
 			visibility var(--duration-standard);
-		z-index: 50;
+		z-index: var(--z-tooltip);
 		pointer-events: none;
 	}
 

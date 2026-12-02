@@ -74,7 +74,7 @@ function confirm() {
 		: $t('admin.campaigns.editCampaignDescription')}
 	onClose={onCancel}
 	maxWidthClass="max-w-[34rem]"
-	zIndexClass="z-[9999]"
+	zIndexClass="z-panel-dialog"
 >
 	<div class="dialog-stack">
 		<div>

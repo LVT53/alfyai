@@ -1908,7 +1908,7 @@ $effect(() => {
 	}
 
 	:global(.timeline-toggle-btn--active) {
-		background: var(--accent);
+		background: var(--accent-fill);
 		color: var(--on-accent);
 	}
 

@@ -90,7 +90,7 @@ let {
 		font-weight: 500;
 		min-height: 28px;
 		padding: var(--space-xs) var(--space-sm);
-		background: var(--danger);
+		background: var(--danger-fill);
 		color: var(--on-danger);
 		border: 1px solid transparent;
 		border-radius: var(--radius-sm);
@@ -101,7 +101,7 @@ let {
 	}
 
 	.error-retry:hover {
-		background: var(--danger-hover);
+		background: var(--danger-fill-hover);
 		transform: translateY(-1px);
 	}
 

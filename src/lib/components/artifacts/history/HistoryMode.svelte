@@ -1163,7 +1163,7 @@ const oneVersion = $derived(status === "ready" && allEntries.length === 1);
 		title={$t('artifacts.history.title')}
 		titleVisuallyHidden
 		phonePresentation="fullSheet"
-		zIndexClass="z-[150]"
+		zIndexClass="z-menu"
 		onClose={handleSheetClose}
 	>
 		<div class="sheet" data-testid="artifact-history" data-layout="phone">

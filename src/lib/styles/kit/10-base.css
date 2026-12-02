@@ -1,0 +1,61 @@
+/* Keep this viewport boundary aligned with utils/viewport.svelte.ts. */
+@media (max-width: 639px), (pointer: coarse) {
+	:root {
+		--hit: 44px;
+		--control-h: var(--hit);
+		--icon-btn: var(--hit);
+	}
+}
+
+@media (max-width: 639px) {
+	:root {
+		--field-font: 16px;
+	}
+}
+
+.link {
+	color: var(--accent-text);
+	text-decoration: underline;
+	text-underline-offset: 0.18em;
+	transition: color var(--duration-micro) var(--ease-out);
+}
+
+.link:hover {
+	color: var(--text-primary);
+}
+
+button.link,
+.link:has(> svg) {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-xs);
+}
+
+button.link {
+	position: relative;
+	text-align: inherit;
+	cursor: pointer;
+}
+
+button.link::after {
+	content: "";
+	position: absolute;
+	inset: min(0px, calc((100% - var(--hit)) / 2));
+}
+
+.link--sm {
+	font-size: var(--text-xs);
+}
+
+.link--muted {
+	color: var(--text-secondary);
+	text-decoration: none;
+}
+
+.link-chevron {
+	transition: transform var(--duration-standard) var(--ease-out);
+}
+
+.link[aria-expanded="true"] .link-chevron {
+	transform: rotate(90deg);
+}

@@ -629,7 +629,7 @@ function takeNumber(take: ImageTakeView): number {
 		width: 16px;
 		height: 16px;
 		border-radius: var(--radius-full);
-		background: var(--accent);
+		background: var(--accent-fill);
 		color: var(--on-accent);
 	}
 

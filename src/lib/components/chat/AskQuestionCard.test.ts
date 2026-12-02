@@ -1817,8 +1817,7 @@ describe("AskQuestionCard", () => {
 				/background:\s*var\(--surface-elevated\)/,
 			);
 			expect(answersHover?.body).toMatch(/border-color:\s*color-mix\(/);
-			// The filled Send buttons cannot go grey (their text is white): they shift their
-			// fill toward the text colour, lighter or darker as the theme needs.
+			// The filled Send buttons use the same contrast-preserving hover as the kit.
 			const sendHover = rules.find(({ selectors }) =>
 				selectors.includes(".btn-send:hover:not(:disabled)"),
 			);
@@ -1827,7 +1826,7 @@ describe("AskQuestionCard", () => {
 				".mini-send:hover:not(:disabled)",
 			]);
 			expect(sendHover?.body).toMatch(
-				/background:\s*color-mix\(in srgb, var\(--accent-fill\)[^;]*var\(--text-primary\)/,
+				/background:\s*var\(--accent-fill-hover\)/,
 			);
 		});
 

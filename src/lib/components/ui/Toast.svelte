@@ -35,7 +35,7 @@ const flyIn = reducedMotionAware(fly);
 </script>
 
 <div
-	class="pointer-events-none fixed right-md z-[10100] flex w-[calc(100%-2*var(--space-md))] max-w-[360px] flex-col gap-sm"
+	class="pointer-events-none fixed right-md z-toast flex w-[calc(100%-2*var(--space-md))] max-w-[360px] flex-col gap-sm"
 	style="top: calc(var(--space-md) + var(--app-top-row-height, 0px));"
 	data-testid="toast-region"
 >

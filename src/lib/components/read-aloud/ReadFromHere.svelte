@@ -244,7 +244,7 @@ function press() {
 <style>
 	.read-from-here {
 		position: fixed;
-		z-index: 60;
+		z-index: var(--z-menu);
 		display: inline-flex;
 		align-items: center;
 		gap: 6px;

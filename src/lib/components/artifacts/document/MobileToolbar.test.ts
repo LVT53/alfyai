@@ -197,7 +197,7 @@ describe("MobileToolbar", () => {
 			const layer = screen
 				.getByRole("dialog")
 				.closest<HTMLElement>("[data-presentation]");
-			expect(layer?.className).toContain("z-[150]");
+			expect(layer?.className).toContain("z-menu");
 			expect(layer?.className).toContain("fixed");
 		});
 

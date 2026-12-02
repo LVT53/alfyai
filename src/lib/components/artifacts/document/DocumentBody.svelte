@@ -928,7 +928,7 @@ async function handleSelectionSubmit(
 		backgroundColor: "var(--surface-overlay)",
 		boxShadow: "var(--shadow-lg, var(--shadow-md, 0 8px 24px rgba(0, 0, 0, 0.18)))",
 		pointerEvents: "none",
-		zIndex: "50",
+		zIndex: "var(--z-panel-dialog)",
 	});
 	document.body.appendChild(ghost);
 

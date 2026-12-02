@@ -78,12 +78,17 @@ function onKeydown(event: KeyboardEvent) {
 		align-items: center;
 	}
 
+	.info-tooltip-trigger {
+		min-width: var(--hit);
+		min-height: var(--hit);
+	}
+
 	.info-tooltip-bubble {
 		position: absolute;
 		top: calc(100% + 0.4rem);
 		left: 50%;
 		transform: translateX(-50%);
-		z-index: 60;
+		z-index: var(--z-tooltip);
 		width: max-content;
 		max-width: min(18rem, 78vw);
 		padding: 0.5rem 0.65rem;

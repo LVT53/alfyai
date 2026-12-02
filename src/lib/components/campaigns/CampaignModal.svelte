@@ -580,7 +580,7 @@ const campaignFocusTrap = focusTrap({
 	.campaign-shell {
 		position: fixed;
 		inset: 0;
-		z-index: 50;
+		z-index: var(--z-dialog);
 		display: flex;
 		align-items: center;
 		justify-content: center;
@@ -958,13 +958,12 @@ const campaignFocusTrap = focusTrap({
 	}
 
 	.campaign-primary-button {
-		background: var(--accent);
+		background: var(--accent-fill);
 		color: var(--on-accent);
 	}
 
 	.campaign-primary-button:hover {
-		background: var(--accent-hover);
-		color: var(--on-accent-hover);
+		background: var(--accent-fill-hover);
 	}
 
 	button:focus-visible,

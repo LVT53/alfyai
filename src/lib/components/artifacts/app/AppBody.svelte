@@ -741,7 +741,7 @@ const regeneratePopoverFocusTrap = focusTrap({
 			title={$t('artifacts.app.regenerate.prompt')}
 			phonePresentation="sheet"
 			onClose={closeRegeneratePopover}
-			zIndexClass="z-[150]"
+			zIndexClass="z-menu"
 		>
 			{@render regenerateFormContent()}
 		</DialogShell>
@@ -1168,7 +1168,7 @@ const regeneratePopoverFocusTrap = focusTrap({
 		position: fixed;
 		/* Above `.workspace-shell-expanded` (DocumentWorkspace.svelte: 115) —
 		   plain 60 painted this popover UNDER the expanded panel. */
-		z-index: 130;
+		z-index: var(--z-menu);
 		display: flex;
 		flex-direction: column;
 		overflow: hidden;

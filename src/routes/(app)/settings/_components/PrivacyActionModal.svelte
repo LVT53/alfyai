@@ -67,7 +67,7 @@ function handleConfirm() {
 	description={actionDescription($translationStore)}
 	onClose={onCancel}
 	maxWidthClass="max-w-[32rem]"
-	zIndexClass="z-[9999]"
+	zIndexClass="z-panel-dialog"
 >
 	<div class="max-h-[calc(100vh-2rem)] overflow-y-auto">
 		<form
@@ -110,7 +110,7 @@ function handleConfirm() {
 				{/if}
 				<button
 					type="submit"
-					class={action === 'deleteAccount' ? 'btn-danger w-full whitespace-nowrap sm:w-auto' : 'btn-secondary w-full whitespace-nowrap sm:w-auto'}
+					class={action === 'deleteAccount' ? 'btn-danger btn-solid w-full whitespace-nowrap sm:w-auto' : 'btn-secondary w-full whitespace-nowrap sm:w-auto'}
 					disabled={loading || !password}
 				>
 					{loading

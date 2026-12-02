@@ -1301,7 +1301,7 @@ function handleTabKeydown(event: KeyboardEvent) {
 	.atlas-sheet-scrim {
 		position: fixed;
 		inset: 0;
-		z-index: 99;
+		z-index: calc(var(--z-menu) - 1);
 		border: 0;
 		background: var(--scrim);
 		cursor: pointer;
@@ -1312,7 +1312,7 @@ function handleTabKeydown(event: KeyboardEvent) {
 		left: 0;
 		right: 0;
 		bottom: 0;
-		z-index: 100;
+		z-index: var(--z-menu);
 		display: flex;
 		flex-direction: column;
 		max-height: 80dvh;

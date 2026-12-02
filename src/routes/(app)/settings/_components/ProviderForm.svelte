@@ -173,7 +173,7 @@ function handleTest() {
 	title={isCreate ? $t('admin.addProvider') : $t('admin.editProvider')}
 	description={$t('admin.system.dialog.savedHere')}
 	maxWidthClass="max-w-[840px]"
-	zIndexClass="z-[100]"
+	zIndexClass="z-dialog"
 	{onClose}
 >
 	<div class="sys-grid2">

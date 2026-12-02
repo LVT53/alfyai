@@ -313,7 +313,7 @@ function showRemaining() {
 	   incognito card does. */
 	.attachment-outline-body--popover {
 		position: fixed;
-		z-index: 60;
+		z-index: var(--z-menu);
 		width: max-content;
 		min-width: 220px;
 		max-width: min(320px, calc(100vw - 2 * 16px));

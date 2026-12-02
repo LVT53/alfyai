@@ -508,7 +508,7 @@ function capabilityAbout(capability: string): string {
 		title={name}
 		onClose={onClose}
 		maxWidthClass="max-w-[30rem]"
-		zIndexClass="z-[100]"
+		zIndexClass="z-dialog"
 		titleVisuallyHidden
 	>
 		<div class="detail" data-testid={`connection-detail-${conn.id}`}>

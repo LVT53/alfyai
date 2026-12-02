@@ -202,7 +202,10 @@ test.describe("Search Modal Visual Tests", () => {
 		const zIndex = await backdrop.evaluate(
 			(el) => window.getComputedStyle(el).zIndex,
 		);
-		expect(parseInt(zIndex, 10)).toBeGreaterThanOrEqual(100);
+		const sidebar = await page
+			.locator(".sidebar-panel")
+			.evaluate((el) => Number(window.getComputedStyle(el).zIndex));
+		expect(Number(zIndex)).toBeGreaterThan(sidebar);
 	});
 
 	test("search modal renders correctly in light mode", async ({ page }) => {
