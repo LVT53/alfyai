@@ -352,6 +352,10 @@ interface SystemAnalytics {
 	totalUsers: number;
 	totalConversations: number;
 	monthly?: MonthlyAnalyticsRow[];
+	history?: {
+		cost: MonthlyAnalyticsRow[];
+		parallel: Pick<ParallelUsageBreakdown, "monthly" | "monthRows">;
+	};
 	favoriteModel?: string | null;
 	chatCount?: number;
 	// Admin-only rollup of Parallel API usage (web search, extraction and image search),
@@ -1751,9 +1755,7 @@ export async function getAnalyticsDashboardReadModel({
 	)?.totalCostUsd;
 
 	const excludedSet = new Set(excludedUserIds);
-	let systemFilteredUsage = systemMonthParam
-		? usageRows.filter((row) => row.billingMonth === systemMonthParam)
-		: usageRows;
+	let systemFilteredUsage = usageRows;
 	let systemFilteredConversations = systemMonthParam
 		? conversationRows.filter((row) => row.billingMonth === systemMonthParam)
 		: conversationRows;
@@ -1820,6 +1822,15 @@ export async function getAnalyticsDashboardReadModel({
 			}
 			return activityProviderIds.get(row.modelId) === providerIdFilter;
 		});
+	}
+
+	// Keep the same account and model scope for the trend as for the selected
+	// period. The current month's tiles still read the selected window only.
+	const systemHistoryUsage = systemFilteredUsage;
+	if (systemMonthParam) {
+		systemFilteredUsage = systemFilteredUsage.filter(
+			(row) => row.billingMonth === systemMonthParam,
+		);
 	}
 
 	// Only the usage rows that survived the filters above can ever join
@@ -1928,6 +1939,10 @@ export async function getAnalyticsDashboardReadModel({
 		parallel.allowance.monthListMicros = currentCredit.sharedListMicros;
 		parallel.allowance.monthBilledMicros = currentCredit.sharedBilledMicros;
 	}
+	const historicalParallel = systemMonthParam
+		? parallelBreakdown(systemHistoryUsage)
+		: parallel;
+
 	const system: SystemAnalytics = {
 		...systemSummary,
 		totalUsers: new Set([
@@ -1937,6 +1952,15 @@ export async function getAnalyticsDashboardReadModel({
 		// Conversations carrying at least one user message, not every
 		// conversation an analytics snapshot was ever written for.
 		totalConversations: totalConversationsIn(systemMessageTotals),
+		history: {
+			cost: systemMonthParam
+				? monthlyBreakdown(systemHistoryUsage)
+				: (systemSummary.monthly ?? []),
+			parallel: {
+				monthly: historicalParallel.monthly,
+				monthRows: historicalParallel.monthRows,
+			},
+		},
 		parallel: { ...parallel, ...pictures },
 	};
 	const tools = buildToolsSummary(systemFilteredActivity);

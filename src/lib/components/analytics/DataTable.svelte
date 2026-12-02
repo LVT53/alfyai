@@ -16,6 +16,8 @@ import {
 interface DataTableProps {
 	label?: string;
 	freeLabel?: string;
+	dense?: boolean;
+	rowHeaders?: boolean;
 	columns: TableColumn[];
 	rows: TableRow[];
 	/** Initial sort column + direction. */
@@ -54,6 +56,8 @@ interface DataTableProps {
 let {
 	label,
 	freeLabel,
+	dense = false,
+	rowHeaders = false,
 	columns,
 	rows,
 	initialSort,
@@ -69,21 +73,35 @@ let {
 
 // Capture the initial sort once; the input props are not meant to be reactive
 // after mount (the header buttons drive sortKey/sortDir thereafter).
-let sortKey = $state(untrack(() => initialSort?.key ?? columns[0]?.key ?? ""));
+let sortKey = $state(
+	untrack(
+		() =>
+			initialSort?.key ??
+			columns.find((column) => column.sortable !== false)?.key ??
+			"",
+	),
+);
 let sortDir = $state<SortDir>(untrack(() => initialSort?.dir ?? "desc"));
 let query = $state("");
 let expanded = $state(false);
 
-let columnType = $derived(
-	new Map(columns.map((c) => [c.key, c.type] as const)),
+const activeColumn = $derived(
+	columns.find((column) => column.key === sortKey && column.sortable !== false),
 );
 
 let visibleRows = $derived.by(() => {
 	const filtered = filterable
 		? filterRows(rows, query, filterKeys ?? columns.map((c) => c.key))
 		: rows;
-	const type = columnType.get(sortKey) ?? "text";
-	return sortRows(filtered, sortKey, sortDir, type, intlLocale($uiLanguage));
+	if (!activeColumn) return filtered;
+	const type = activeColumn.sortType ?? activeColumn.type;
+	return sortRows(
+		filtered,
+		activeColumn.sortKey ?? sortKey,
+		sortDir,
+		type,
+		intlLocale($uiLanguage),
+	);
 });
 
 // The cap only applies while the row set is actually longer than it, so a row
@@ -155,14 +173,15 @@ function isNumeric(type: ColumnType): boolean {
 
 {#if filterable}
 	<input
-		type="text"
+		type="search"
+		aria-label={filterPlaceholder}
 		bind:value={query}
 		placeholder={filterPlaceholder}
 		class="mb-3 w-full rounded-md border border-border bg-surface-page px-3 py-2 text-sm text-text-primary outline-none focus:border-accent"
 	/>
 {/if}
 
-<div class="table-wrap data-table data-table--records" class:has-total={totalRow} style:--record-cols={Math.min(4, Math.max(1, columns.length - 1))}>
+<div class="table-wrap data-table data-table--records" class:has-total={totalRow} class:is-dense={dense} style:--record-cols={Math.min(4, Math.max(1, columns.length - 1))}>
 	<!-- Explicit table roles preserve the accessible table when the narrow layout changes display. -->
  <!-- svelte-ignore a11y_no_redundant_roles -->
  <table class="table" aria-label={label} role="table">
@@ -172,12 +191,12 @@ function isNumeric(type: ColumnType): boolean {
    <tr role="row">
 				{#each columns as col (col.key)}
 					<th
- role="columnheader" scope="col" aria-sort={sortKey === col.key ? (sortDir === "asc" ? "ascending" : "descending") : undefined}
-						class="border-b border-border py-2 pr-3 text-xs font-medium text-text-muted {alignClass(
+ role="columnheader" scope="col" aria-sort={col.sortable !== false && sortKey === col.key ? (sortDir === "asc" ? "ascending" : "descending") : undefined}
+						class="border-b border-border py-2 pr-3 text-[0.8rem] font-medium text-text-muted {alignClass(
 							col.align ?? (isNumeric(col.type) ? 'right' : 'left'),
 						)}"
 					>
-						<button
+						{#if col.sortable !== false}<button
 							type="button"
 							class="table-sort"
 							onclick={() => toggleSort(col.key)}
@@ -186,7 +205,7 @@ function isNumeric(type: ColumnType): boolean {
 							{#if sortKey === col.key}
 								{#if sortDir === "asc"}<ChevronUp size={14} aria-hidden="true" />{:else}<ChevronDown size={14} aria-hidden="true" />{/if}
 							{/if}
-						</button>
+						</button>{:else}{col.label}{/if}
 					</th>
 				{/each}
 			</tr>
@@ -196,9 +215,13 @@ function isNumeric(type: ColumnType): boolean {
 			{#each displayRows as row (row)}
 				<!-- svelte-ignore a11y_no_redundant_roles -->
    <tr role="row">
-					{#each columns as col (col.key)}
-						<td
- role="cell" data-label={col.label}
+					{#each columns as col, index (col.key)}
+						{@const rowHeader = rowHeaders && index === 0}
+						<svelte:element
+							this={rowHeader ? "th" : "td"}
+							role={rowHeader ? "rowheader" : "cell"}
+							scope={rowHeader ? "row" : undefined}
+							data-label={rowHeader ? undefined : col.label}
 							class="border-b border-border py-2 pr-3 text-text-secondary {alignClass(
 								col.align ?? (isNumeric(col.type) ? 'right' : 'left'),
 							)} {isNumeric(col.type) ? 'table-num tabular-nums' : ''}"
@@ -208,7 +231,7 @@ function isNumeric(type: ColumnType): boolean {
 							{:else}
 								{formatCell(row[col.key], col.type)}
 							{/if}
-						</td>
+						</svelte:element>
 					{/each}
 				</tr>
 			{/each}
@@ -234,7 +257,7 @@ function isNumeric(type: ColumnType): boolean {
 	</table>
 </div>
 {#if isCappable}
-	<div class="mt-2 text-xs">
+	<div class="mt-2 text-[0.8rem]">
 		{#if expanded}
 			<button
 				type="button"

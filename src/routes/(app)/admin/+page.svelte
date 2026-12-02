@@ -13,6 +13,7 @@ import SectionIndex from "$lib/components/ui/SectionIndex.svelte";
 import SectionLayout from "$lib/components/ui/SectionLayout.svelte";
 import type { SectionIndexItem } from "$lib/components/ui/section-index";
 import { t } from "$lib/i18n";
+import { currentAnalyticsMonth } from "$lib/stores/analytics-period";
 import SettingsAdminSystemPane from "../settings/_components/SettingsAdminSystemPane.svelte";
 import SettingsAdminCampaignsPane from "../settings/_components/SettingsAdminCampaignsPane.svelte";
 import SettingsSystemAnalytics, {
@@ -135,7 +136,7 @@ let analyticsError = $state("");
 let analyticsRequested = false;
 let analyticsMounted = $state(false);
 let displayedAnalyticsTab = $state<SystemTab>("overview");
-let selectedSystemMonth = $state<string | null>(null);
+let selectedSystemMonth = $state<string | null>(currentAnalyticsMonth());
 let adminUsers = $state<
 	Array<{ id: string; email: string; name: string | null }>
 >([]);

@@ -83,7 +83,9 @@ export async function selectAdministrationSection(page: Page, section: string) {
 	const scroller = page.getByTestId("admin-scroller");
 	const trigger = scroller.locator("nav[data-mode=switch]").getByRole("button");
 	const link = page.getByTestId(`admin-section-${id}`);
-	await expect(trigger.or(link)).toBeVisible();
+	await expect(
+		trigger.or(link).filter({ visible: true }).first(),
+	).toBeVisible();
 	if (await trigger.isVisible()) await trigger.click();
 	await link.click();
 	await expect(page).toHaveURL(new RegExp(`/admin(?:\\?[^#]*)?#${id}$`));

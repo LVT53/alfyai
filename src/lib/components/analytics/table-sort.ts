@@ -17,6 +17,9 @@ export interface TableColumn {
 	key: string;
 	label: string;
 	type: ColumnType;
+	sortKey?: string;
+	sortType?: ColumnType;
+	sortable?: boolean;
 	align?: "left" | "right" | "center";
 }
 

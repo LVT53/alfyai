@@ -433,7 +433,12 @@
 .data-table :is(th, td):last-child {
 	padding-right: 0;
 }
+.data-table.is-dense .table {
+	table-layout: fixed;
+}
 .data-table.is-dense :is(th, td) {
+	overflow-wrap: anywhere;
+	white-space: normal;
 	padding-right: 8px;
 	padding-left: 8px;
 }

@@ -133,10 +133,10 @@ export interface ChartPoint {
  * the period still running and is drawn solid with a note that says so, which
  * is only true if the series actually runs forwards.
  */
-export function monthlyChartPoints<Row extends MonthlyRow>(
-	monthly: readonly Row[],
-	toPoint: (row: Row) => ChartPoint,
-): ChartPoint[] {
+export function monthlyChartPoints<
+	Row extends MonthlyRow,
+	Point extends ChartPoint,
+>(monthly: readonly Row[], toPoint: (row: Row) => Point): Point[] {
 	return [...monthly]
 		.sort((left, right) => left.month.localeCompare(right.month))
 		.map(toPoint);

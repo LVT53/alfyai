@@ -701,6 +701,13 @@ describe("analytics dashboard read model", () => {
 			totalUsers: 1,
 			totalConversations: 1,
 		});
+		expect(result.system?.monthly?.map(({ month }) => month)).toEqual([
+			"2026-06",
+		]);
+		expect(result.system?.history?.cost.map(({ month }) => month)).toEqual([
+			"2026-05",
+			"2026-06",
+		]);
 		expect(result.perUser).toEqual([
 			expect.objectContaining({
 				userId: "user-1",
