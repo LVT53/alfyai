@@ -4,7 +4,7 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 
 **Current working rules (owner, quota-saving mode).** At most two Sol workers. One isolated slice per worktree, small local commits with deletion inventories. Read only the slice and targeted source/rule ranges. Use typecheck, slice unit tests and focused checks of changed behavior; run only affected cases when a known failure needs verification. No more grouped gates. Run the full release gate once at the end, including pinned Fallow, and validate both dictionaries. One English/light visual comparison per surface group at desktop and phone; dark and Hungarian at Z2. Keep the final acceptance and difference list. Nothing ships.
 
-**Current handoff.** The previous four-slice gate run-LFqhmW surfaced 7 unit and 15 browser failures. S13's corrected keyboard assertion passed. Formatter fix a58115cea and Documents fixes a9ce5c5e3/4413587c6 merged at d86ed209a (98 targeted units passed). Search fix e8f839f22 corrects a real phone sheet height as well as obsolete motion/role and relative-time assertions. Focused group checks confirmed Upload, Memory navigation and the 30px phone lip; 106 units passed. S3 store 74/74 and all six S5 viewport regressions passed after targeted fixes. Nine corrected Search/Documents browser cases are being checked on the current integrated build. No rerun of broad gates before release.
+**Current handoff.** The previous four-slice gate run-LFqhmW surfaced 7 unit and 15 browser failures. S13's corrected keyboard assertion passed. Formatter fix a58115cea and Documents fixes a9ce5c5e3/4413587c6 merged at d86ed209a (98 targeted units passed). Search fix e8f839f22 corrects a real phone sheet height as well as obsolete motion/role and relative-time assertions. Focused group checks confirmed Upload, Memory navigation and the 30px phone lip; 106 units passed. S3 store 74/74 and all six S5 viewport regressions passed after targeted fixes. All nine corrected Search/Documents browser cases passed on integrated build 158123d41 (15.8s), closing all observed batch failures with focused checks. Log /private/tmp/alfyai-ui-targeted-batch2-browser.log. No rerun of broad gates before release.
 
 | Slice | State | Commits | Gate | Owner question |
 | --- | --- | --- | --- | --- |
@@ -29,7 +29,7 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | S9. Administration: Users and Campaigns | todo | — | Pending | — |
 | S10. Admin Analytics | todo | — | Pending | — |
 | S11. Knowledge Base: the Documents toolbar | done | 3551c456c, 754957f3a, c1bff4d26 | Corrected project facets, bounded Show more, Back and legacy page links. Verified against 425 items, including one-request restore bound on deep links. Full branch gate run-7Lzn8f passed 31,019 unit and 259 browser; ten skipped in each. Reconciliation cc333f909 passed all five affected captures/allowance cases. Integrated 5c29bc29a. S11 coverage passed in run-XjfCX5. | — |
-| S12. Knowledge Base: rows, selection, Table view | verifying | c84dc98e2; integrated 327e6eaae | 291 focused units, check 0/0. Selection and server-backed sorting verified at 1440/390. Group gate running. | — |
+| S12. Knowledge Base: rows, selection, Table view | done | c84dc98e2; integrated 327e6eaae | 291 focused units, check 0/0. Selection and server-backed sorting verified at 1440/390. Four delete cases fixed and three Documents/Pictures browser regressions passed on the integrated build. | — |
 | S13. Model chip and model guide | done | a2af1b2f5; integrated 0b00f84fc | 601 focused tests and check 0/0. Grouped gate run-XjfCX5: spotlight count and keyboard sequence still expect the pre-S13 guide. Assertions corrected in 3ca70a2b4, integrated 6f05dbd2f. Four focused unit tests passed; corrected keyboard case passed in run-LFqhmW. | — |
 | S14. Room used: the Meter card | todo | — | Pending | — |
 | S15. Composer: field, chip row, Send and Stop | todo | — | Pending | — |
@@ -37,7 +37,7 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | S17. Chat errors in the thread, and the drop area | todo | — | Pending | — |
 | S18. File card in chat | building | — | Lane C, port 4800, focused checks. | — |
 | S19. File panel and viewer | todo | — | Pending | — |
-| S20. Search palette | verifying | 56ae63b61; integrated 97ed63fb7 | Merge check 0/0, 305 focused tests. Dev preview failed before Search; compare built app to /tmp/alfy-s20-visual in batch 2 and click Upload. | — |
+| S20. Search palette | done | 56ae63b61; integrated 97ed63fb7 | Merge check 0/0, 305 focused tests. Corrected sheet and six Search browser regressions passed on integrated build; real Upload and Memory clicks verified. | — |
 | S21. Welcome and release slides, and the picture lightbox | todo | — | Pending | — |
 | S22. Home | todo | — | Pending. Lane D after S2, S3, S15 and S16. Reference: [Home mockup](../../design/ui-refresh-2026-12/mockups/home/index.html) | — |
 | D1. Ask Alfy through the composer | todo | — | Pending | — |
