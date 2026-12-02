@@ -9,7 +9,7 @@
  * document and links it in the same request (`uploadKnowledgeAttachment`'s
  * `projectId`), so the file is in the library before the project ever knows it.
  *
- * The dialog does not own the list. The route holds it — the quiet line under
+ * The dialog does not own the list. The route holds it — the Files button above
  * the composer counts the same list — and every mutation ends with `onRefresh`,
  * so what is rendered is always what the server last said. That is also why
  * the numbers here cannot drift from the chip behind the modal.
@@ -32,6 +32,7 @@ import { ARTIFACT_KIND_ICONS } from "$lib/components/artifacts/kind-icons";
 import FileTypeIcon from "$lib/components/ui/FileTypeIcon.svelte";
 import DialogShell from "$lib/components/ui/DialogShell.svelte";
 import ScopeToken from "$lib/components/instructions/ScopeToken.svelte";
+import { showToast } from "$lib/stores/toast";
 import { linkProjectFiles, unlinkProjectFile } from "$lib/client/api/projects";
 import {
 	recordDocumentWorkspaceOpen,
@@ -105,7 +106,6 @@ let {
 
 let searchQuery = $state("");
 let busyArtifactIds = $state<string[]>([]);
-let errorMessage = $state("");
 let addFromLibraryOpen = $state(false);
 let uploadInput: HTMLInputElement | null = $state(null);
 
@@ -259,14 +259,19 @@ function closeWorkspace(): void {
 async function unlink(file: ProjectKnowledgeItem): Promise<void> {
 	if (isBusy(file.artifactId)) return;
 	setBusy(file.artifactId, true);
-	errorMessage = "";
 	try {
 		await unlinkProjectFile(projectId, file.artifactId);
 		// The workspace is not told to close: the document is still a library
 		// document and the user may well be reading it. Only the link is gone.
 		await onRefresh();
+		showToast({ message: $t("projects.filesUnlinked"), type: "success" });
 	} catch {
-		errorMessage = $t("projects.filesUnlinkFailed");
+		showToast({
+			message: $t("projects.filesUnlinkFailed"),
+			type: "error",
+			actionLabel: $t("common.retry"),
+			onAction: () => void unlink(file),
+		});
 	} finally {
 		setBusy(file.artifactId, false);
 	}
@@ -276,27 +281,33 @@ function pickFiles(): void {
 	uploadInput?.click();
 }
 
-async function uploadFiles(selected: FileList | null): Promise<void> {
-	const queue = Array.from(selected ?? []);
+async function uploadFiles(queue: File[]): Promise<void> {
 	if (queue.length === 0) return;
-	errorMessage = "";
+	const failed: File[] = [];
 	for (const file of queue) {
 		try {
 			await uploadKnowledgeAttachment(file, null, fetch, projectId);
 		} catch {
-			// The upload either stored the file and linked it, or did neither —
-			// intake links strictly after the store. Either way the list is
-			// re-read below, so a partial failure never leaves the modal claiming
-			// a file that is not there.
-			errorMessage = $t("projects.filesUploadFailed");
+			failed.push(file);
 		}
-		await onRefresh();
+	}
+	await onRefresh();
+	if (failed.length < queue.length) {
+		showToast({ message: $t("projects.filesLinked"), type: "success" });
+	}
+	if (failed.length) {
+		showToast({
+			message: $t("projects.filesUploadFailed"),
+			type: "error",
+			actionLabel: $t("common.retry"),
+			onAction: () => void uploadFiles(failed),
+		});
 	}
 }
 
 function onUploadInputChange(event: Event): void {
 	const input = event.currentTarget as HTMLInputElement;
-	void uploadFiles(input.files);
+	void uploadFiles(Array.from(input.files ?? []));
 	// Allows re-selecting the same file after a failed attempt.
 	input.value = "";
 }
@@ -304,6 +315,7 @@ function onUploadInputChange(event: Event): void {
 async function onLinked(): Promise<void> {
 	addFromLibraryOpen = false;
 	await onRefresh();
+	showToast({ message: $t("projects.filesLinked"), type: "success" });
 }
 
 // The linked ids the picker greys out. Derived here rather than passed down as
@@ -318,7 +330,6 @@ $effect(() => {
 	if (!open) return;
 	untrack(() => {
 		searchQuery = "";
-		errorMessage = "";
 		addFromLibraryOpen = false;
 	});
 });
@@ -523,9 +534,6 @@ $effect(() => {
 			{/if}
 		</div>
 
-		{#if errorMessage}
-			<p class="files-error" role="alert">{errorMessage}</p>
-		{/if}
 
 		{#snippet footer()}
 			<span class="files-footer-count" data-testid="project-files-footer"
@@ -799,11 +807,6 @@ $effect(() => {
 		color: var(--danger);
 	}
 
-	.files-error {
-		margin: 10px 0 0;
-		font-size: 12.5px;
-		color: var(--danger);
-	}
 
 	.files-footer-count {
 		font-size: 12.5px;

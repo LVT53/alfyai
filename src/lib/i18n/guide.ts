@@ -160,7 +160,7 @@ const guideDict = {
 		// ── Stay organized ─────────────────────────────────────────────────
 		"guide.entry.projects.name": "Projects",
 		"guide.entry.projects.line":
-			"Choose New project at the end of Projects. Each folder has its own instructions and files.",
+			"Choose New project at the end of Projects. Open the project to set its instructions, add files, or search its chats. When you delete a project, its chats move to Recent unless you choose to delete them too. You can undo either choice.",
 		"guide.entry.search.name": "Search",
 		"guide.entry.search.line":
 			"Choose Search under New chat to find chats, memories, documents, media or apps.",
@@ -350,7 +350,7 @@ const guideDict = {
 		// ── Stay organized ─────────────────────────────────────────────────
 		"guide.entry.projects.name": "Projektek",
 		"guide.entry.projects.line":
-			"A Projektek végén válaszd az Új projektet. Minden mappának saját utasításai és fájljai vannak.",
+			"A Projektek végén válaszd az Új projektet. Nyisd meg a projektet az utasítások beállításához, a fájlok hozzáadásához vagy a beszélgetések kereséséhez. A projekt törlésekor a beszélgetések a Legutóbbiak közé kerülnek, hacsak nem törlöd őket is. Mindkét művelet visszavonható.",
 		"guide.entry.search.name": "Keresés",
 		"guide.entry.search.line":
 			"Az Új beszélgetés alatti Kereséssel beszélgetéseket, emlékeket, dokumentumokat, képeket, videókat és alkalmazásokat találhatsz.",

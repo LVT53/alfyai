@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
+import { get } from "svelte/store";
+import { clearToasts, toasts } from "$lib/stores/toast";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { KnowledgeDocumentItem } from "$lib/server/services/knowledge/types";
 import { uiLanguage } from "$lib/stores/settings";
@@ -131,5 +133,47 @@ describe("AddFromLibraryDialog search box", () => {
 
 		expect(search()).toHaveAttribute("placeholder", "Keresés a könyvtárban");
 		expect(search()).toHaveAttribute("aria-label", "Keresés a könyvtárban");
+	});
+});
+
+describe("Add from library actions", () => {
+	afterEach(() => clearToasts());
+
+	it("shows file-kind icons and marks linked rows while retrying a failed link", async () => {
+		library.mockResolvedValue({
+			documents: [
+				libraryDocument(),
+				libraryDocument({ id: "document-2", displayArtifactId: "artifact-2", name: "Route.png", mimeType: "image/png" }),
+			],
+			results: [],
+			workflows: [],
+		});
+		const onLink = vi.fn()
+			.mockRejectedValueOnce(new Error("offline"))
+			.mockResolvedValueOnce(undefined);
+		const onLinked = vi.fn();
+		render(AddFromLibraryDialog, {
+			open: true,
+			projectName: "Vienna trip",
+			linkedArtifactIds: ["artifact-1"],
+			onLink,
+			onLinked,
+			onClose: vi.fn(),
+		});
+
+		const [pdf, image] = await screen.findAllByTestId("add-from-library-row");
+		expect(pdf?.querySelector("svg.lucide-file-text")).toBeTruthy();
+		expect(image?.querySelector("svg.lucide-image")).toBeTruthy();
+		expect(screen.getByText("Already added")).toBeVisible();
+		const [linked, available] = screen.getAllByRole("checkbox");
+		expect(linked).toBeDisabled();
+		if (!available) throw new Error("Missing file checkbox");
+		await fireEvent.click(available);
+		await fireEvent.click(screen.getByRole("button", { name: "Add 1 document" }));
+		const [failure] = get(toasts);
+		expect(failure).toMatchObject({ type: "error", actionLabel: "Retry" });
+		failure?.onAction?.();
+		await waitFor(() => expect(onLinked).toHaveBeenCalledOnce());
+		expect(onLink).toHaveBeenNthCalledWith(2, ["artifact-2"]);
 	});
 });

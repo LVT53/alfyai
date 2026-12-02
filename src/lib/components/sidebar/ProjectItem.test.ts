@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from "@testing-library/svelte";
+import { fireEvent, render, screen, within } from "@testing-library/svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import ProjectItem from "./ProjectItem.svelte";
 import ProjectItemWrapper from "./ProjectItemWrapper.test.svelte";
@@ -31,6 +31,20 @@ describe("ProjectItem", () => {
 		expect(
 			screen.queryByRole("menuitem", { name: "Pin to sidebar" }),
 		).not.toBeInTheDocument();
+	});
+
+	it("lets the person include the project's chats in the deletion", async () => {
+		const onDelete = vi.fn();
+		render(ProjectItemWrapper, { project, chatCount: 2, onDelete });
+		await fireEvent.click(screen.getByRole("button", { name: "Project options" }));
+		await fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
+		const dialog = within(screen.getByRole("dialog"));
+		expect(dialog.getByText("Its 2 chats move to Recent.")).toBeTruthy();
+		const check = dialog.getByRole("checkbox", { name: "Also delete its 2 chats" });
+		expect(check).not.toBeChecked();
+		await fireEvent.click(check);
+		await fireEvent.click(dialog.getByRole("button", { name: "Delete" }));
+		expect(onDelete).toHaveBeenCalledWith({ id: "project-1", deleteChats: true });
 	});
 
 	it("opens the project menu on right-click without toggling the folder", async () => {

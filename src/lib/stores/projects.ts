@@ -1,4 +1,4 @@
-import { writable } from "svelte/store";
+import { get, writable } from "svelte/store";
 import {
 	createProject as createProjectRequest,
 	deleteProject as deleteProjectRequest,
@@ -6,9 +6,68 @@ import {
 	renameProject as renameProjectRequest,
 	saveProjectSidebarOrder,
 } from "$lib/client/api/projects";
+import { runUndoable } from "$lib/client/undoable";
+import { t, type I18nKey } from "$lib/i18n";
+import { showToast } from "./toast";
+import {
+	clearProjectFromConversations,
+	conversations,
+	deleteConversationsByIds,
+} from "./conversations";
+import { clearProjectFolderExpanded } from "./ui";
 import type { Project } from "$lib/server/services/projects";
 
 export const projects = writable<Project[]>([]);
+
+const projectDeletions = writable<
+	Record<string, { deleteChats: boolean; count: number } | undefined>
+>({});
+export const projectDeletionState = { subscribe: projectDeletions.subscribe };
+
+function clearProjectDeletion(id: string): void {
+	projectDeletions.update((state) => {
+		const next = { ...state };
+		delete next[id];
+		return next;
+	});
+}
+
+export function deleteProjectWithUndo(id: string, deleteChats: boolean): void {
+	if (get(projectDeletions)[id]) return;
+	const chatIds = get(conversations)
+		.filter((chat) => chat.projectId === id)
+		.map((chat) => chat.id);
+	projectDeletions.update((state) => ({
+		...state,
+		[id]: { deleteChats, count: chatIds.length },
+	}));
+
+	let failureMessage: I18nKey = "sidebar.failedDeleteProject";
+	runUndoable({
+		message: get(t)("projects.deleted"),
+		onUndo: () => clearProjectDeletion(id),
+		commit: async ({ keepalive }) => {
+			if (deleteChats && chatIds.length) {
+				const currentChats = new Map(
+					get(conversations).map((chat) => [chat.id, chat.projectId]),
+				);
+				const stillInProject = chatIds.filter((chatId) => currentChats.get(chatId) === id);
+				const outcome = await deleteConversationsByIds(stillInProject, { keepalive });
+				if (outcome.failedIds.length) {
+					failureMessage = "projects.deleteChatsFailed";
+					throw new Error("Project chats could not all be deleted");
+				}
+			}
+			await deleteProject(id, { keepalive });
+			clearProjectFromConversations(id);
+			clearProjectFolderExpanded(id);
+		},
+		onError: () => {
+			clearProjectDeletion(id);
+			showToast({ message: get(t)(failureMessage), type: "error" });
+		},
+	});
+}
 
 const optimisticProjectIds = new Set<string>();
 const localProjectSortOrders = new Map<string, number>();
@@ -65,6 +124,7 @@ export function reconcileProjectSnapshot(
 	projects.update((current) => {
 		if (shouldReset) {
 			optimisticProjectIds.clear();
+			projectDeletions.set({});
 			localProjectSortOrders.clear();
 			projectSnapshotUserId = options.userId ?? null;
 			return sortProjects(items);
@@ -100,6 +160,7 @@ export function reconcileProjectSnapshot(
 }
 
 export function clearProjectStore(): void {
+	projectDeletions.set({});
 	optimisticProjectIds.clear();
 	localProjectSortOrders.clear();
 	projectSnapshotUserId = null;
@@ -179,8 +240,11 @@ export async function saveProjectOrder(payload: {
 	}
 }
 
-export async function deleteProject(id: string): Promise<void> {
-	await deleteProjectRequest(id);
+async function deleteProject(
+	id: string,
+	options: { keepalive: boolean },
+): Promise<void> {
+	await deleteProjectRequest(id, options);
 	optimisticProjectIds.delete(id);
 	localProjectSortOrders.delete(id);
 	projects.update((list) => list.filter((p) => p.id !== id));

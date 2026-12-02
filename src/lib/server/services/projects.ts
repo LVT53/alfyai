@@ -211,7 +211,7 @@ export async function updateProject(
 export async function getProjectPageData(params: {
 	userId: string;
 	projectId: string;
-	limit: number;
+	limit?: number;
 }): Promise<ProjectPageData | null> {
 	const { userId, projectId, limit } = params;
 	const row = await db
@@ -235,7 +235,7 @@ export async function getProjectPageData(params: {
 			),
 		);
 
-	const chatRows = await db
+	const chatQuery = db
 		.select({
 			id: conversations.id,
 			title: conversations.title,
@@ -254,8 +254,8 @@ export async function getProjectPageData(params: {
 			),
 		)
 		.groupBy(conversations.id)
-		.orderBy(desc(conversations.updatedAt), asc(conversations.id))
-		.limit(limit);
+		.orderBy(desc(conversations.updatedAt), asc(conversations.id));
+	const chatRows = await (limit === undefined ? chatQuery : chatQuery.limit(limit));
 
 	return {
 		project: {

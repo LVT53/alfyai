@@ -1079,10 +1079,14 @@ async function settleBulkResults(params: {
  */
 export async function deleteConversationsByIds(
 	ids: string[],
+	options?: { keepalive: boolean },
 ): Promise<BulkConversationOutcome> {
 	if (ids.length === 0) return { failedIds: [] };
 
-	const results = await runConversationBatch({ action: "delete", ids });
+	const results = await runConversationBatch(
+		{ action: "delete", ids },
+		options?.keepalive ? (input, init) => fetch(input, { ...init, keepalive: true }) : undefined,
+	);
 	return settleBulkResults({
 		ids,
 		results,
