@@ -6,8 +6,8 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | --- | --- | --- | --- | --- |
 | K1. Tokens, layers and Soft buttons | done | fc41ee41d through e8f2da6c2; merged at 24c96603a | Post-merge gate passed in 4m24s: 11,373 unit tests passed, 5 skipped; 170 browser tests passed; typecheck 0/0, build clean, Fallow unchanged. Logs: /private/tmp/alfyai-ui-refresh-integration-k1/run-EGOjHx | — |
 | K2. Fields | done | 6dbc5f50a; merged at ace915675 | Post-merge passed in 3m15s: 7,133 unit tests passed, 1 skipped; 132 browser tests passed; typecheck 0/0, build clean, Fallow unchanged. Logs: /private/tmp/alfyai-ui-refresh-integration-k2/run-TwUiRB | — |
-| K3. Segmented control, switch, chips, count badge, tooltip | verifying | aff7e7421; merged at d6b9c8d55 | All branch legs passed: 30,998 unit and 145 browser tests. Post-merge gate at /private/tmp/alfyai-ui-refresh-integration-k3 | — |
-| K4. Menus, popovers, trays, sheets | todo | — | Pending | — |
+| K3. Segmented control, switch, chips, count badge, tooltip | done | aff7e7421; merged at d6b9c8d55 | Post-merge passed in 7m40s: 30,998 unit tests passed, 10 skipped; 145 browser tests passed; typecheck 0/0, clean build and Fallow. Logs: /private/tmp/alfyai-ui-refresh-integration-k3/run-aKPDeD | — |
+| K4. Menus, popovers, trays, sheets | building | — | Pending | — |
 | K5. Dialogs, sheets, confirms | todo | — | Pending | — |
 | K6. Toasts | todo | — | Pending | — |
 | K7. Lists, tables, tiles, toolbars, tab strip, inline edit; empty, loading, error states | todo | — | Pending | — |
