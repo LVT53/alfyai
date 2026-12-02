@@ -4,7 +4,7 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 
 **Current working rules (owner, quota-saving mode).** At most two Sol workers. One isolated slice per worktree, small local commits with deletion inventories. Read only the slice and targeted source/rule ranges. Use typecheck, slice unit tests and focused checks of changed behavior; run only affected cases when a known failure needs verification. No more grouped gates. Run the full release gate once at the end, including pinned Fallow, and validate both dictionaries. One English/light visual comparison per surface group at desktop and phone; dark and Hungarian at Z2. Keep the final acceptance and difference list. Nothing ships.
 
-**Current handoff.** The previous four-slice gate run-LFqhmW surfaced 7 unit and 15 browser failures. S13's corrected keyboard assertion passed. Formatter fix a58115cea and Documents fixes a9ce5c5e3/4413587c6 merged at d86ed209a (98 targeted units passed). Search fix e8f839f22 corrects a real phone sheet height as well as obsolete motion/role and relative-time assertions. Focused group checks confirmed Upload, Memory navigation and the 30px phone lip; 106 units passed. S3 store 74/74 and all six S5 viewport regressions passed after targeted fixes. All nine corrected Search/Documents browser cases passed on integrated build 158123d41 (15.8s), closing all observed batch failures with focused checks. Log /private/tmp/alfyai-ui-targeted-batch2-browser.log. No rerun of broad gates before release.
+**Current handoff.** 23/54 complete. S8 Administration and S19 File viewer are active. All observed failures from the two former grouped runs were resolved with focused checks. Release-wide verification remains pending.
 
 | Slice | State | Commits | Gate | Owner question |
 | --- | --- | --- | --- | --- |
@@ -24,8 +24,8 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | S4. Settings: one page | done | 3e172d338; integrated at 5478342b5 | Branch fixes passed 21 focused browser cases, both Analytics captures, 139 overlap unit tests and static checks. Post-merge run-W80iDF: all static gates passed, 11,259 unit passed/one skipped, 225 browser passed/three skipped/three failed. Both Analytics captures passed. Corrected at c2bc8da53, integrated at a3f5cbefe; three focused cases passed. Corrected post-merge run-b1QIgU: 228 browser passed/three skipped, no flaky; one unrelated deploy test exhausted its timeout across three shell fixtures. Separated those three fixture cases at 9ab8d9518, 116/116 focused passed. S4 coverage passed in run-XjfCX5. | — |
 | S5. Settings: Account | done | 2db32c2ec; integrated caa617c42 | Check 0/0 and 176 targeted tests passed. Six corrected UI-kit viewport cases passed on the grouped build (85c290b7f); typecheck 0/0. | — |
 | S6. Skills manager (Settings › Assistant › Skills) | done | ff2dd83a2; integrated f2fe366d5 | 173 focused tests, check 0/0. Release-wide checks pending. | — |
-| S7. Your activity (and the shared data pieces) | building | — | Lane B, port 4600, focused checks. | — |
-| S8. Administration: its own page | todo | — | Pending | — |
+| S7. Your activity (and the shared data pieces) | done | d21f467df; merged 9e4bcb4ef | Check 0/0, 288 focused tests passed. Period retention browser test in release gate. | — |
+| S8. Administration: its own page | building | — | Lane B, port 4600. | — |
 | S9. Administration: Users and Campaigns | todo | — | Pending | — |
 | S10. Admin Analytics | todo | — | Pending | — |
 | S11. Knowledge Base: the Documents toolbar | done | 3551c456c, 754957f3a, c1bff4d26 | Corrected project facets, bounded Show more, Back and legacy page links. Verified against 425 items, including one-request restore bound on deep links. Full branch gate run-7Lzn8f passed 31,019 unit and 259 browser; ten skipped in each. Reconciliation cc333f909 passed all five affected captures/allowance cases. Integrated 5c29bc29a. S11 coverage passed in run-XjfCX5. | — |
@@ -35,8 +35,8 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | S15. Composer: field, chip row, Send and Stop | todo | — | Pending | — |
 | S16. Composer menus, trays and follow-ups | todo | — | Pending | — |
 | S17. Chat errors in the thread, and the drop area | todo | — | Pending | — |
-| S18. File card in chat | building | — | Lane C, port 4800, focused checks. | — |
-| S19. File panel and viewer | todo | — | Pending | — |
+| S18. File card in chat | done | c19e9984d; merged 36fd9cd6c | Check 0/0; 11 affected suites passed across focused runs. Phone 44px targets covered by release spec. | — |
+| S19. File panel and viewer | building | — | Lane C, port 4800. | — |
 | S20. Search palette | done | 56ae63b61; integrated 97ed63fb7 | Merge check 0/0, 305 focused tests. Corrected sheet and six Search browser regressions passed on integrated build; real Upload and Memory clicks verified. | — |
 | S21. Welcome and release slides, and the picture lightbox | todo | — | Pending | — |
 | S22. Home | todo | — | Pending. Lane D after S2, S3, S15 and S16. Reference: [Home mockup](../../design/ui-refresh-2026-12/mockups/home/index.html) | — |
@@ -160,3 +160,5 @@ S5 removed the combined AccountBaseline, save planner, dirty/timestamp helpers, 
 S12 removed the old responsive table markup and sticky-header observer, per-row action strip and disabled Eye placeholder, custom export/re-extraction menus, duplicate desktop/phone extraction controls, retired strings, styles and test selectors. English/light comparison in /tmp/alfy-s12-{desktop,phone,table,mock-desktop,mock-phone}.png. Live rows retain extraction verdicts and recovery actions, and the app uses Type/Date labels. Batch 2 at 327e6eaae covers 36 full spec files; i18n 5,679 keys each, zero errors and the same 84 warnings.
 
 S6 removed inline Skills editor, type tabs, pack picker, duplicate controls, obsolete styles, translation keys and superseded tests. Preserved legacy Settings URL compatibility. S3 final corrected visual comparison /tmp/alfy-s20-visual/s3-comparison.png. S20 comparison /tmp/alfy-s20-visual/search-comparison.png: 640px desktop palette and phone header gap 30px; actual App icon, kind badges, new-tab hint and gray selected-row fill differ from mock.
+
+S7 removed AnalyticsChassis, AnalyticsHero, ColumnChart, analytics.css, duplicate tabs/table, inline view state/styles and retired keys; renamed MonthNav/SortableTable/StatCard/StatGrid into their shared owners. Narrow sort controls stay visible, the historical chart remains independent of the selected month, cost compares against the previous calendar month. S18 removed the file-only tool activity adapter and state, unused ArtifactCard File props/branch, sweep/minibutton styles, obsolete Preview/Retry keys and tests. Progress is indeterminate because the worker supplies no percentage; the file list shows actual aggregate bytes.
