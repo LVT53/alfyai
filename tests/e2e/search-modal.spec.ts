@@ -423,8 +423,9 @@ test.describe("Search Modal Visual Tests", () => {
 
 		const result = modal.getByRole("button", { name: /green touring kayak/ });
 		await expect(result).toBeVisible();
-		await expect(result).toContainText("Personal");
-		await expect(result).toContainText("said 3 days ago");
+		await expect(result.locator(".list-meta")).toHaveText(
+			"3 days ago · Personal",
+		);
 		await expect(modal.getByTestId("search-scope-memory")).toContainText("1");
 
 		await result.click();
@@ -529,7 +530,7 @@ test.describe("Search Modal Visual Tests", () => {
 		if (!box) throw new Error("the palette is not on screen");
 		expect(box.x).toBe(0);
 		expect(box.width).toBe(390);
-		expect(box.y).toBeLessThanOrEqual(31);
+		expect(box.y).toBeCloseTo(30, 0);
 		expect(box.y + box.height).toBeCloseTo(812, 0);
 		await expect(modal.getByTestId("dialog-sheet-grabber")).toBeVisible();
 		const close = await modal
