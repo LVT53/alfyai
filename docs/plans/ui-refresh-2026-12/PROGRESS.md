@@ -4,7 +4,7 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 
 **Current working rules (owner, quota-saving mode).** At most two Sol workers. One isolated slice per worktree, small local commits with deletion inventories. Read only the slice and targeted source/rule ranges. Use typecheck, slice unit tests and focused checks of changed behavior; run only affected cases when a known failure needs verification. No more grouped gates. Run the full release gate once at the end, including pinned Fallow, and validate both dictionaries. One English/light visual comparison per surface group at desktop and phone; dark and Hungarian at Z2. Keep the final acceptance and difference list. Nothing ships.
 
-**Current handoff.** 35/54 complete under current approved scope, including P4 layout. S22 Home and H2 provider privacy are active; S19 awaits an owner ruling. All observed failures from the two former grouped runs were resolved with focused checks. Release-wide verification remains pending.
+**Current handoff.** 36/54 complete under current approved scope, including P4 layout. H2 provider privacy is active; S19 awaits an owner ruling. All observed failures from the two former grouped runs were resolved with focused checks. Release-wide verification remains pending.
 
 | Slice | State | Commits | Gate | Owner question |
 | --- | --- | --- | --- | --- |
@@ -39,7 +39,7 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | S19. File panel and viewer | parked | a2bfa1387, 7aede1d33; merged 6762d3d13 | Independent viewer work complete: 448 and 344 focused unit passes, 10 report and two PDF browser cases. Isolated script-free HTML uses outside controls; all other applicable surfaces support gestures. Approval review rejected File History under Knowledge Library rules (lines 175, 184). | Owner asked whether generated families may restore an earlier immutable output as a new current copy. |
 | S20. Search palette | done | 56ae63b61; integrated 97ed63fb7 | Merge check 0/0, 305 focused tests. Corrected sheet and six Search browser regressions passed on integrated build; real Upload and Memory clicks verified. | — |
 | S21. Welcome and release slides, and the picture lightbox | done | 0b874c5d1; merged 4806a3a2e | Check 0/0, 234 focused units, build/chunk check; 28 targeted browser cases and Guide smoke passed, 9 pre-existing reel skips. Desktop/phone EN light compared. | — |
-| S22. Home | building | — | Lane D after verified S2, S3, S15, S16; port 4700. Reference: [Home mockup](../../design/ui-refresh-2026-12/mockups/home/index.html) | — |
+| S22. Home | done | f7142b61e through b24e94d50; integrated 8f1b05149 | Check 0/0, build, 36 Home/project/incognito browser tests incl genuine 1440/390 comparison, glide/reduced motion and pre/post-first-send guards. Separate Room drawing registry fix a090c39fc. | — |
 | D1. Ask Alfy through the composer | todo | — | Pending | — |
 | D2. Notes | todo | — | Pending | — |
 | D3. Changes land: direction A | todo | — | Pending | — |
@@ -184,3 +184,5 @@ S14 removed the former context tooltip/placement logic and controls, contextUsag
 P3 removed the root error card markup and utilities, oversized alert and visible status, obsolete generic EN/HU error text, chat/project redirect-home branches and superseded foreign-project redirect assertion. Missing/deleted/foreign resources share the same 404. The missing-project variant uses a folder icon.
 
 P4 removed legacy About wrappers/controls, hardcoded words and styles, standalone Privacy shell and old line renderer, and obsolete tests. Desktop/phone comparison /private/tmp/alfyai-p4-visual/comparison.png. R22 requires H1–H6, owner approval of revised bilingual text and owner confirmation of 30-day server log retention before replacement. §2.13 discretionary calls: ask the admin about a forgotten password, specific missing chat/project messages, bilingual static fallback chooses browser language with JS.
+
+S22 removed Home Recent and All conversations, Recent query/payload and row-only tests, old mask/tooltip/arming helper and strings, health-strip styles and guide artwork. Project mode retains its chat list. Real greeting, account data and health wording differ from mock fixtures. 19 incognito, nine Home compact and eight project-card browser cases passed.
