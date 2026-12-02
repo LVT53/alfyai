@@ -10,8 +10,8 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | K4. Menus, popovers, trays, sheets | done | 5754a1a8d through d18189fb9; merged at 174aadf88 | Post-merge passed in 6m45s: 31,000 unit tests passed, 10 skipped; 134 browser tests passed (including streaming and dialog focus), typecheck 0/0, clean build and Fallow. Logs: /private/tmp/alfyai-ui-refresh-integration-k4/run-vBRYNm | — |
 | K5. Dialogs, sheets, confirms | done | f758faaf3; merged at 530852d41 | Post-merge passed in 3m02s: 7,840 unit tests passed, 1 skipped; 83 browser tests passed; typecheck 0/0, clean build and Fallow. Logs: /private/tmp/alfyai-ui-refresh-integration-k5/run-PhNxOM | — |
 | K6. Toasts | done | 9ce2e01f0; merged at b3dfe0480 | Post-merge passed in 3m36s: 11,394 unit tests passed, 1 skipped; 70 browser tests passed; typecheck 0/0, clean build and Fallow. Logs: /private/tmp/alfyai-ui-refresh-integration-k6/run-m9ixPb | — |
-| K7. Lists, tables, tiles, toolbars, tab strip, inline edit; empty, loading, error states | verifying | f9ce312b5; merged at c289ba360 | Branch gate passed 5,608 unit tests, 1 skipped, 37 browser tests; integration gate at /private/tmp/alfyai-ui-refresh-integration-k7 | — |
-| K8. Section index | todo | — | Pending | — |
+| K7. Lists, tables, tiles, toolbars, tab strip, inline edit; empty, loading, error states | done | f9ce312b5; merged at c289ba360 | Post-merge passed in 2m14s: 5,608 unit tests passed, 1 skipped; 37 browser tests passed; typecheck 0/0, clean build and Fallow. Logs: /private/tmp/alfyai-ui-refresh-integration-k7/run-uaRZLR | — |
+| K8. Section index | building | — | Pending | — |
 | X1. No browser pop-ups | todo | — | Pending | — |
 | X2. System notices | todo | — | Pending | — |
 | S1. Sidebar | todo | — | Pending | — |
