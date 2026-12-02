@@ -57,3 +57,9 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | H6. What is deleted is gone, and the words are true | todo | — | Pending | — |
 | Z1. The rules, and the check | todo | — | Pending | — |
 | Z2. Sweep and release gate | todo | — | Pending | — |
+
+## Current handoff
+
+- Integration checkout: `~/.codex/worktrees/ui-refresh/alfyai` on `codex/ui-refresh`. K1 worker: `~/.codex/worktrees/ui-refresh-k1/alfyai` on `codex/ui-refresh-k1`, gate port 4400. Both use Node 22 and `PLAYWRIGHT_SKIP_BROWSER_GC=1`.
+- K1 gallery comparison baseline captured in 32 combinations. Temporary captures and the local-app comparison script are under `/private/tmp/alfyai-k1-visual`. Gallery captions describe older outline styles; SPEC §1 and the confirm-dialog example govern the buttons. The gallery button section itself overflows locally by 4px at its narrowest. Compare the real Settings Save and the conversation Delete dialog before marking done.
+- Next checkpoint: review the K1 diff and worker gate, integrate locally, rerun K1 gates, and record actual visual differences.
