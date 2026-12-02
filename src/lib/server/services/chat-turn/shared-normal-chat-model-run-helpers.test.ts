@@ -1059,6 +1059,34 @@ describe("prepareOutboundContext and a resume", () => {
 	});
 });
 
+describe("createToolPack provider retention policy", () => {
+	it.each([false, true])(
+		"offers connected Gmail, Google Calendar and Contacts tools only to an allowed attempt (%s)",
+		async (allowed) => {
+			const pack = await createToolPack(
+				{
+					userId: "user-1",
+					runtimeConfig,
+					message: "What is on my calendar?",
+					conversationId: "conv-1",
+					modelId: "model1",
+				},
+				"turn-1",
+				null,
+				"model1",
+				new Set(["email", "calendar", "contacts"]),
+				emptyTurnPictureIndex(),
+				undefined,
+				allowed,
+			);
+			for (const name of ["email", "calendar", "contacts"] as const) {
+				expect(Boolean(pack.tools?.[name])).toBe(allowed);
+			}
+			expect(pack.tools?.read_generated_file).toBeDefined();
+		},
+	);
+});
+
 describe("createToolPack and the permission to pause", () => {
 	const ask = {
 		questions: [

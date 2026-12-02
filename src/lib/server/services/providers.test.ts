@@ -21,6 +21,7 @@ function createProvidersTable() {
 			icon_asset_id TEXT,
 			processing_region_code TEXT,
 			privacy_policy_url TEXT,
+			keeps_no_data INTEGER NOT NULL DEFAULT 0,
 			rate_limit_fallback_enabled INTEGER NOT NULL DEFAULT 0,
 			rate_limit_fallback_base_url TEXT,
 			rate_limit_fallback_api_key_encrypted TEXT,
@@ -180,6 +181,7 @@ describe("Provider CRUD", () => {
 			expect(provider.baseUrl).toBe("https://api.openai.com/v1");
 			expect(provider.processingRegionCode).toBeNull();
 			expect(provider.privacyPolicyUrl).toBeNull();
+			expect(provider.keepsNoData).toBe(false);
 			expect(provider.enabled).toBe(true);
 			expect(provider.sortOrder).toBe(0);
 			expect(provider.createdAt).toBeInstanceOf(Date);
@@ -245,8 +247,10 @@ describe("Provider CRUD", () => {
 				apiKey: "pk-123",
 				processingRegionCode: " cn ",
 				privacyPolicyUrl: "https://privacy.example/policy",
+				keepsNoData: true,
 			});
 
+			expect(provider.keepsNoData).toBe(true);
 			expect(provider.processingRegionCode).toBe("CN");
 			expect(provider.privacyPolicyUrl).toBe("https://privacy.example/policy");
 		});

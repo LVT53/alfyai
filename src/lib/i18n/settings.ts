@@ -494,6 +494,9 @@ const settingsDict = {
 		"admin.providerDeleted": "Provider deleted.",
 		"admin.providerUpdated": "Provider updated.",
 		"admin.providerValid": '"{name}" is valid.',
+		"models.keepsNoData": "Keeps no data",
+		"models.keepsNoDataHelp":
+			"Its terms say it neither trains on nor keeps what it receives.",
 		"admin.providerPrivacyPolicy": "Privacy policy URL",
 		"admin.providerPrivacyPolicyDescription":
 			"Optional link shown from the model guide, not in the compact selector.",
@@ -2690,6 +2693,9 @@ const settingsDict = {
 		"admin.providerDeleted": "Szolgáltató törölve.",
 		"admin.providerUpdated": "Szolgáltató frissítve.",
 		"admin.providerValid": 'A(z) "{name}" érvényes.',
+		"models.keepsNoData": "Nem tárol adatot",
+		"models.keepsNoDataHelp":
+			"A feltételei szerint nem tanít rajta, és nem őrzi meg, amit kap.",
 		"admin.providerPrivacyPolicy": "Adatvédelmi irányelv URL",
 		"admin.providerPrivacyPolicyDescription":
 			"Opcionális link, amely a modellútmutatóból érhető el, nem a kompakt választóban.",

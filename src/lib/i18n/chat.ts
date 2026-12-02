@@ -1021,6 +1021,12 @@ const chatDict = {
 		"modelSelector.inUse": "In use",
 		"modelSelector.loadFailed": "Couldn’t load models. Try again.",
 		"modelSelector.loading": "Loading…",
+		"chat.responseActivity.personalDataWithheld":
+			"This model answers without your memory or connected accounts.",
+		"chat.modelGuide.personalYes":
+			"Gets your memory and connected accounts when enabled",
+		"chat.modelGuide.personalNo":
+			"Doesn't get your memory or connected accounts",
 		"modelSelector.privacyPolicy": "Privacy policy",
 		"modelSelector.replyPrice": "About {amount} a reply",
 		"modelSelector.selectModel": "Choose a model",
@@ -2256,6 +2262,12 @@ const chatDict = {
 		"modelSelector.loadFailed":
 			"Nem sikerült betölteni a modelleket. Próbáld újra.",
 		"modelSelector.loading": "Betöltés…",
+		"chat.responseActivity.personalDataWithheld":
+			"Ez a modell a memóriád és a kapcsolt fiókjaid nélkül válaszol.",
+		"chat.modelGuide.personalYes":
+			"Hozzáfér a memóriádhoz és a fiókjaidhoz, ha engedélyezed",
+		"chat.modelGuide.personalNo":
+			"Nem fér hozzá a memóriádhoz és a fiókjaidhoz",
 		"modelSelector.privacyPolicy": "Adatvédelem",
 		"modelSelector.replyPrice": "Kb. {amount} válaszonként",
 		"modelSelector.selectModel": "Válassz modellt",

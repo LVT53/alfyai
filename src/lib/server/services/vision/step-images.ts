@@ -22,6 +22,8 @@ const NAMELESS_FALLBACK_LABEL =
 export type StepImageEntry = {
 	label: string;
 	images: TurnImage[];
+	/** Source owned by the connector, including its names and labels. */
+	connectedAccount?: true;
 	/**
 	 * The pictures were cleared for a model on the person's own box only, because
 	 * the person keeps connector data local (local summarising on). The tool

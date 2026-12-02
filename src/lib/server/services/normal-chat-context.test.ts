@@ -4614,6 +4614,25 @@ describe("prepareOutboundChatContext", () => {
 			expect(prepared.inputValue).toContain("Team sync");
 		});
 
+		it("does not read connected calendars for a restricted destination", async () => {
+			mocks.buildConstructedContext.mockResolvedValueOnce(
+				createConstructedContextResult("Do I have any meetings today?"),
+			);
+			const prepared = await prepareOutboundChatContext({
+				message: "Do I have any meetings today?",
+				sessionId: "conv-1",
+				modelConfig,
+				user: { id: "user-1" },
+				modelId: "model1",
+				activeConnectionCapabilities: new Set(["calendar"]),
+				contextLimits: stageContextLimits,
+				allowPersonalData: false,
+				logLabel: "provider request",
+			});
+			expect(prepared.inputValue).toContain("Do I have any meetings today?");
+			expect(mocks.buildProactiveConnectorContext).not.toHaveBeenCalled();
+		});
+
 		it("does not call buildProactiveConnectorContext when no capability set is provided", async () => {
 			mocks.buildConstructedContext.mockResolvedValueOnce(
 				createConstructedContextResult("Do I have any meetings today?"),

@@ -604,6 +604,69 @@ describe("buildConstructedContext", () => {
 		expect(rebuilt.inputValue).not.toContain("FOREIGN_CHAT_EVIDENCE");
 	});
 
+	it("retains user and proven safe reply history, and drops unknown assistant text and historical tool results", async () => {
+		resetConstructedContextMocks();
+		mocks.getConfig.mockReturnValue({ nativeHistoryEnabled: true });
+		mocks.listMessages.mockResolvedValue([
+			{
+				id: "original",
+				role: "user",
+				content: "USER-AUTHORED-DETAIL",
+				timestamp: 1,
+			},
+			{
+				id: "old-reply",
+				role: "assistant",
+				content: "LEGACY-GOOGLE-DATA",
+				timestamp: 2,
+			},
+			{
+				id: "safe-reply",
+				role: "assistant",
+				content: "SAFE-ORDINARY-REPLY",
+				timestamp: 3,
+				personalDataWithheld: true,
+				thinkingSegments: [
+					{
+						type: "tool_call",
+						name: "calendar",
+						callId: "historical-call",
+						input: {},
+						resultDigest: "HISTORICAL-TOOL-RESULT",
+						status: "done",
+					},
+				],
+			},
+		]);
+		const result = await buildConstructedContext({
+			userId: "user-1",
+			conversationId: "conversation-1",
+			message: "Could you expand on that?",
+			allowPersonalData: false,
+		});
+		const request = JSON.stringify([result.inputValue, result.historyMessages]);
+		expect(request).toContain("USER-AUTHORED-DETAIL");
+		expect(request).toContain("SAFE-ORDINARY-REPLY");
+		expect(request).not.toContain("LEGACY-GOOGLE-DATA");
+		expect(request).not.toContain("HISTORICAL-TOOL-RESULT");
+		expect(request).not.toContain("Baseline Memory Profile");
+		expect(request).not.toContain("The session is about launch readiness.");
+		expect(mocks.recallMemory).not.toHaveBeenCalled();
+
+		const allowed = await buildConstructedContext({
+			userId: "user-1",
+			conversationId: "conversation-1",
+			message: "Could you expand on that?",
+			allowPersonalData: true,
+		});
+		const allowedRequest = JSON.stringify([
+			allowed.inputValue,
+			allowed.historyMessages,
+		]);
+		expect(allowedRequest).toContain("HISTORICAL-TOOL-RESULT");
+		expect(allowedRequest).toContain("LEGACY-GOOGLE-DATA");
+	});
+
 	it("uses a shallow latency tier for simple turns and skips deep retrieval work", async () => {
 		resetConstructedContextMocks();
 		mocks.getConversationProjectId.mockResolvedValue("project-1");

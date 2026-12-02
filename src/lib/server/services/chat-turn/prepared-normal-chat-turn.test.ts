@@ -302,6 +302,9 @@ it("runs a human-authorized second creation without replaying the first and bloc
 	const firstResult = await first.runPlain();
 	const paused = first.receipt.getSnapshot();
 	expect(paused?.completion?.outcome).toBe("paused");
+	expect(paused?.original.provenance).toMatchObject({
+		restrictedCapture: true,
+	});
 	expect(dispatches).toBe(1);
 	const capture = buildAskResumeCapture({
 		continuationGiven: [],
@@ -975,7 +978,7 @@ it("permits typed local-only image projection but refuses unprojectable original
 	await prepareNormalChatTurn(input);
 	const privateArgs = mocks.model.mock.calls.at(-1)?.[0];
 	const privateAttempt = await privateArgs.completionPolicy.forAttempt({
-		provider,
+		provider: { ...provider, keepsNoData: true },
 		modelId: "model1",
 		phase: "closing",
 		attemptId: "b",

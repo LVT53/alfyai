@@ -1372,6 +1372,7 @@ async function loadSessionPromptContext(params: {
 	userId: string;
 	conversationId: string;
 	historyBeforeMessageId?: string;
+	allowPersonalData?: boolean;
 }): Promise<SessionPromptContext> {
 	const [storedRows, sourceMessages, summary] = await Promise.all([
 		listMessages(params.conversationId).catch(() => []),
@@ -1381,7 +1382,18 @@ async function loadSessionPromptContext(params: {
 			conversationId: params.conversationId,
 		}).catch(() => null),
 	]);
-	const storedMessages = rowsBefore(storedRows, params.historyBeforeMessageId);
+	// Only the person's own words and replies with a server-stamped
+	// restricted run can be replayed to a restricted destination. Tool
+	// exchanges always stay outside this projection.
+	const storedMessages = rowsBefore(
+		storedRows,
+		params.historyBeforeMessageId,
+	).filter(
+		(message) =>
+			params.allowPersonalData !== false ||
+			message.role === "user" ||
+			message.personalDataWithheld === true,
+	);
 
 	const sequenceByMessageId = new Map(
 		sourceMessages.map((message) => [message.id, message.messageSequence]),
@@ -1394,7 +1406,10 @@ async function loadSessionPromptContext(params: {
 			createdAt: message.timestamp,
 			messageSequence: sequenceByMessageId.get(message.id),
 			forkCopy: message.forkCopy,
-			thinkingSegments: message.thinkingSegments,
+			thinkingSegments:
+				params.allowPersonalData === false
+					? undefined
+					: message.thinkingSegments,
 			pictures: message.pictures,
 			attachments: message.attachments?.map((attachment) => ({
 				name: attachment.name,
@@ -1411,7 +1426,8 @@ async function loadSessionPromptContext(params: {
 	return {
 		sessionMessages: describedMessages,
 		storedMessages: describedMessages,
-		summary: summary?.summary ?? null,
+		summary:
+			params.allowPersonalData === false ? null : (summary?.summary ?? null),
 	};
 }
 
@@ -1570,6 +1586,7 @@ async function buildShallowConstructedContext(params: {
 	maxModelContext: number;
 	historyToolMessages: HistoryToolMessagesMode;
 	historyBeforeMessageId?: string;
+	allowPersonalData?: boolean;
 	now: Date;
 }): Promise<{
 	inputValue: string;
@@ -1656,24 +1673,29 @@ async function buildShallowConstructedContext(params: {
 			userId: params.userId,
 			conversationId: params.conversationId,
 			historyBeforeMessageId: params.historyBeforeMessageId,
+			allowPersonalData: params.allowPersonalData,
 		}),
-		loadContextCompressionPromptSnapshot({
-			userId: params.userId,
-			conversationId: params.conversationId,
-		}).catch(() => null),
-		projectIdPromise.then((projectId) =>
-			buildActiveMemoryProfilePromptSection({
-				userId: params.userId,
-				conversationId: params.conversationId,
-				applicableScopes: buildApplicableMemoryProfileScopes({
+		params.allowPersonalData === false
+			? null
+			: loadContextCompressionPromptSnapshot({
+					userId: params.userId,
 					conversationId: params.conversationId,
-					projectId,
-				}),
-				modelContextBudget: params.modelContextBudget,
-				now: params.now,
-				message: params.message,
-			}),
-		),
+				}).catch(() => null),
+		params.allowPersonalData === false
+			? null
+			: projectIdPromise.then((projectId) =>
+					buildActiveMemoryProfilePromptSection({
+						userId: params.userId,
+						conversationId: params.conversationId,
+						applicableScopes: buildApplicableMemoryProfileScopes({
+							conversationId: params.conversationId,
+							projectId,
+						}),
+						modelContextBudget: params.modelContextBudget,
+						now: params.now,
+						message: params.message,
+					}),
+				),
 		projectFilesPromise,
 		// Cheap status-only query (no file hydration), so even the shallow
 		// latency tier can afford to stay truthful about a file it promised.
@@ -1917,6 +1939,7 @@ export async function buildConstructedContext(params: {
 	// message, which is the person's own. That message and every later row (the
 	// segments the reply was saved as) come back as the run's continuation.
 	historyBeforeMessageId?: string;
+	allowPersonalData?: boolean;
 	// The turn's one clock (normal-chat-context.ts reads it once per turn), so a
 	// rebuild after automatic compression writes the same memory ages. Without
 	// it the clock is read once here.
@@ -1977,6 +2000,7 @@ export async function buildConstructedContext(params: {
 			maxModelContext,
 			historyToolMessages,
 			historyBeforeMessageId: params.historyBeforeMessageId,
+			allowPersonalData: params.allowPersonalData,
 			now,
 		});
 	}
@@ -1996,6 +2020,7 @@ export async function buildConstructedContext(params: {
 	// A resumed reply may have received a later prohibition in an answer.
 	// Only its tool path has those authored answers available to veto a read.
 	const pastProjectLookupAllowed = projectLabelPromise.then((label) =>
+		params.allowPersonalData !== false &&
 		!params.historyBeforeMessageId &&
 		namedPastChatTitle(params.message) === null &&
 		label &&
@@ -2030,6 +2055,7 @@ export async function buildConstructedContext(params: {
 			userId: params.userId,
 			conversationId: params.conversationId,
 			historyBeforeMessageId: params.historyBeforeMessageId,
+			allowPersonalData: params.allowPersonalData,
 		}),
 		resolvePromptAttachmentArtifacts(params.userId, attachmentIds),
 		listConversationSourceArtifactIds(
@@ -2078,10 +2104,12 @@ export async function buildConstructedContext(params: {
 				: null,
 		),
 		getConversationForkOrigin(params.conversationId).catch(() => null),
-		loadContextCompressionPromptSnapshot({
-			userId: params.userId,
-			conversationId: params.conversationId,
-		}).catch(() => null),
+		params.allowPersonalData === false
+			? null
+			: loadContextCompressionPromptSnapshot({
+					userId: params.userId,
+					conversationId: params.conversationId,
+				}).catch(() => null),
 		projectIdPromise,
 		projectFilesPromise,
 		projectFilesSectionPromise,
@@ -2311,34 +2339,42 @@ export async function buildConstructedContext(params: {
 	const documentFocused = contextSelection.documentFocused;
 
 	const previousPreparation = params.reuseFrom?.preparedContext;
-	const preparedContext = previousPreparation?.selectedArtifacts.every(
-		(artifact) =>
-			allAttachmentContextIds.has(artifact.id) ||
-			automaticEvidenceAllowed(artifact),
-	)
-		? previousPreparation
-		: await prepareTaskContext({
-				userId: params.userId,
-				conversationId: params.conversationId,
-				message: params.message,
-				attachmentIds,
-				activeDocumentArtifactId: params.activeDocumentArtifactId,
-				targetConstructedContext: targetBudget,
-				currentAttachments,
-				workingSetArtifacts,
-				relevantArtifacts,
-			}).catch(() => ({
-				taskState: null as
-					| import("$lib/server/services/task-state/types").TaskState
-					| null,
-				routingStage: "deterministic" as const,
-				routingConfidence: 0,
-				verificationStatus: "fallback" as const,
-				selectedArtifacts: dedupeById([
-					...currentAttachments,
-					...workingSetArtifacts,
-				]),
-			}));
+	const deterministicPreparation = {
+		taskState: null,
+		routingStage: "deterministic" as const,
+		routingConfidence: 0,
+		verificationStatus: "fallback" as const,
+		selectedArtifacts: dedupeById([
+			...currentAttachments,
+			...workingSetArtifacts,
+		]),
+	};
+	const preparedContext =
+		params.allowPersonalData === false
+			? {
+					...deterministicPreparation,
+					selectedArtifacts: dedupeById([
+						...deterministicPreparation.selectedArtifacts,
+						...relevantArtifacts,
+					]),
+				}
+			: previousPreparation?.selectedArtifacts.every(
+						(artifact) =>
+							allAttachmentContextIds.has(artifact.id) ||
+							automaticEvidenceAllowed(artifact),
+					)
+				? previousPreparation
+				: await prepareTaskContext({
+						userId: params.userId,
+						conversationId: params.conversationId,
+						message: params.message,
+						attachmentIds,
+						activeDocumentArtifactId: params.activeDocumentArtifactId,
+						targetConstructedContext: targetBudget,
+						currentAttachments,
+						workingSetArtifacts,
+						relevantArtifacts,
+					}).catch(() => deterministicPreparation);
 	const taskState = preparedContext.taskState;
 	const selectedEvidence = preparedContext.selectedArtifacts.filter(
 		(artifact) =>
@@ -2381,21 +2417,23 @@ export async function buildConstructedContext(params: {
 					totalCharBudget: documentDepthBudget.totalCharBudget,
 					useFullContent: documentDepthBudget.useFullContent,
 				}).catch(() => new Map<string, string>()),
-		buildActiveMemoryProfilePromptSection({
-			userId: params.userId,
-			conversationId: params.conversationId,
-			applicableScopes: buildApplicableMemoryProfileScopes({
-				conversationId: params.conversationId,
-				projectId,
-				documentArtifactIds: [
-					params.activeDocumentArtifactId,
-					...promptArtifacts.keys(),
-				],
-			}),
-			modelContextBudget,
-			now,
-			message: params.message,
-		}),
+		params.allowPersonalData === false
+			? null
+			: buildActiveMemoryProfilePromptSection({
+					userId: params.userId,
+					conversationId: params.conversationId,
+					applicableScopes: buildApplicableMemoryProfileScopes({
+						conversationId: params.conversationId,
+						projectId,
+						documentArtifactIds: [
+							params.activeDocumentArtifactId,
+							...promptArtifacts.keys(),
+						],
+					}),
+					modelContextBudget,
+					now,
+					message: params.message,
+				}),
 	]);
 
 	const allTurns = selectRecentRoleTurns(

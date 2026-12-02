@@ -3,7 +3,7 @@ import { getConfig } from "$lib/server/config-store";
 import { db } from "$lib/server/db";
 import { users } from "$lib/server/db/schema";
 import { resolveNormalChatModelRunProvider } from "$lib/server/services/normal-chat-model";
-import { isPrivateHostname } from "./host-locality";
+import { isPrivateHostname, providerAllowsPersonalData } from "./host-locality";
 
 /**
  * True when `modelId` resolves to a provider whose base URL is NOT a
@@ -56,11 +56,16 @@ export async function shouldWarnCloudConnector(params: {
 	const hasActiveCapabilities = !isEmpty(params.activeCapabilities);
 	if (!hasActiveCapabilities) return false;
 
-	const [cloud, acked] = await Promise.all([
-		isCloudModel(params.modelId),
+	const [provider, acked] = await Promise.all([
+		resolveNormalChatModelRunProvider(params.modelId).catch(() => null),
 		hasCloudConnectorAck(params.userId),
 	]);
-	return cloud && !acked;
+	return Boolean(
+		provider?.keepsNoData === true &&
+			providerAllowsPersonalData(provider) &&
+			!isPrivateHostname(new URL(provider.baseUrl).hostname) &&
+			!acked,
+	);
 }
 
 function isEmpty(values: Iterable<string>): boolean {

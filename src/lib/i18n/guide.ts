@@ -55,7 +55,7 @@ const guideDict = {
 			"Pick a model and a style under the box. Thinking is on; switch it off in the + menu.",
 		"guide.entry.chooseModel.name": "Choose a model",
 		"guide.entry.chooseModel.line":
-			"Open Model from the + menu to compare speed, cost and who handles your messages.",
+			"Open Model from the + menu to compare speed and cost and see who gets your memory and connected accounts.",
 		"guide.entry.webAndLinks.name": "Web and links",
 		"guide.entry.webAndLinks.line":
 			"Alfy can find current information, cite its sources and show photos that help you tell things apart.",
@@ -244,7 +244,7 @@ const guideDict = {
 			"Válassz modellt és stílust a mező alatt. A Gondolkodás be van kapcsolva; a + menüben kikapcsolhatod.",
 		"guide.entry.chooseModel.name": "Modell kiválasztása",
 		"guide.entry.chooseModel.line":
-			"A + menü Modell pontjában összehasonlíthatod a sebességet, az árakat és azt, hogy ki dolgozza fel az üzeneteidet.",
+			"A + menü Modell pontjában láthatod a sebességet, az árat, és hogy melyik modell fér hozzá a memóriádhoz és a kapcsolt fiókjaidhoz.",
 		"guide.entry.webAndLinks.name": "Web és linkek",
 		"guide.entry.webAndLinks.line":
 			"Alfy friss információkat keres a weben, megadja a forrásait, és fotókon is megmutathatja a különbségeket.",

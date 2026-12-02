@@ -68,6 +68,7 @@ export {
 } from "$lib/shared/artifacts/artifact-calls";
 
 type PersistedMessageMetadata = SkillControlMessageMetadata & {
+	personalDataWithheld?: boolean;
 	normalChatFinalization?: NormalChatFinalizationFailure;
 	normalChatOutput?: NormalChatOutputMetadata;
 	completion?: TurnCompletionRecord;
@@ -395,6 +396,7 @@ function projectMessageMetadata(
 	ChatMessage,
 	| "evidenceSummary"
 	| "normalChatOutput"
+	| "personalDataWithheld"
 	| "normalChatFinalization"
 	| "webCitationAudit"
 	| "citationAudit"
@@ -430,6 +432,8 @@ function projectMessageMetadata(
 	const thoughtSteps = parseThoughtSteps(row.metadataJson);
 
 	return {
+		personalDataWithheld:
+			metadata?.personalDataWithheld === true ? true : undefined,
 		evidenceSummary,
 		normalChatFinalization: parseNormalChatFinalization(
 			metadata?.normalChatFinalization,

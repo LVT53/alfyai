@@ -1422,6 +1422,9 @@ function sendFollowUp(question: string) {
 				bind:this={proseContainer}
 				data-read-aloud-marked={readAloudMarked ? "" : undefined}
 			>
+			{#if message.personalDataWithheld || message.responseActivity?.some((entry) => entry.kind === "personal_data_withheld")}
+				<p class="text-sm text-text-muted" role="status">{$t("chat.responseActivity.personalDataWithheld")}</p>
+			{/if}
 			<!-- An Atlas turn is no longer a dead end: the v2 pipeline posts the
 			     report's executive summary as the assistant message, so it renders
 			     here like any other answer (the row below carries the document). -->

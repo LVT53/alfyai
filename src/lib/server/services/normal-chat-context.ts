@@ -1792,6 +1792,7 @@ type PrepareOutboundChatContextParams = {
 	// (older/partial call sites) is treated the same as an empty set — the
 	// stage simply injects nothing, never fails the turn.
 	activeConnectionCapabilities?: ReadonlySet<Capability>;
+	allowPersonalData?: boolean;
 	// How prior-turn tool activity is replayed in the history (provider
 	// capability, resolved by the caller). Defaults to native.
 	historyToolMessages?: "native" | "flatten";
@@ -2047,6 +2048,7 @@ async function runProactiveConnectorContextStage(input: {
 	const userId = params.user?.id;
 	const activeCapabilities = params.activeConnectionCapabilities;
 	if (
+		params.allowPersonalData === false ||
 		!userId ||
 		!activeCapabilities ||
 		(!activeCapabilities.has("calendar") && !activeCapabilities.has("email"))
@@ -2179,6 +2181,7 @@ export async function prepareOutboundChatContext(
 				pictureRefs: params.pictureRefs,
 				imageMarks: params.imageMarks,
 				historyBeforeMessageId: params.historyBeforeMessageId,
+				allowPersonalData: params.allowPersonalData,
 				now: turnNow,
 			}
 		: null;

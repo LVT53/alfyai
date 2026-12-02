@@ -105,3 +105,18 @@ export function assertPublicHttpsUrl(value: string): string {
 
 	return withScheme.replace(/\/+$/, "");
 }
+
+export function providerAllowsPersonalData(provider: {
+	baseUrl?: string;
+	keepsNoData?: boolean;
+}): boolean {
+	try {
+		const url = new URL(provider.baseUrl ?? "");
+		return (
+			(url.protocol === "http:" || url.protocol === "https:") &&
+			(provider.keepsNoData === true || isPrivateHostname(url.hostname))
+		);
+	} catch {
+		return false;
+	}
+}
