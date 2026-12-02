@@ -55,7 +55,7 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | P3. Errors | done | dfa5aebea, ac418629b, 02fc7575d; merged 918a7a8e0 | Fixed SvelteKit streamed error status and phantom phone chat header. Home 200, missing app/chat/project 404 verified without redirects. 122 focused units, 5/5 browser, check 0/0. | — |
 | P4. About and Privacy | done | f2db58a1c; merged 14752c1ff | Approved layout done: check 0/0, 158 focused units, build, 3 public-page and 11 sign-in browser tests. Current published text and date retained. R22 still separate. | New privacy wording awaits approval (R22). |
 | H1. Less to cloud models: no email, helpers at home | done | 1c9124d64 + 8b666f3f1; merged at 00a182011 | Post-merge passed in 6m53s: 31,026 unit tests passed (10 skipped), 102 browser tests passed, check 0/0, build clean, Fallow unchanged. Logs: /private/tmp/alfyai-ui-refresh-integration-h1/run-UxaOtL | — |
-| H2. Providers that keep no data | building | — | Lane H, port 5100. | — |
+| H2. Providers that keep no data | verifying | 3a3cf1e31, ed3e6e530; integrated 77dc8c813 | 520 focused units, migration/build/check clean and 3 local browser cases. Source review found automatic retrieval of generated output could reintroduce protected prior-turn data. Fix assigned. | — |
 | H3. Private processing on by default | todo | — | Pending | — |
 | H4. Disconnecting revokes access | todo | — | Pending | — |
 | H5. OwnTracks: only your own devices | todo | — | Pending | — |
@@ -186,3 +186,5 @@ P3 removed the root error card markup and utilities, oversized alert and visible
 P4 removed legacy About wrappers/controls, hardcoded words and styles, standalone Privacy shell and old line renderer, and obsolete tests. Desktop/phone comparison /private/tmp/alfyai-p4-visual/comparison.png. R22 requires H1–H6, owner approval of revised bilingual text and owner confirmation of 30-day server log retention before replacement. §2.13 discretionary calls: ask the admin about a forgotten password, specific missing chat/project messages, bilingual static fallback chooses browser language with JS.
 
 S22 removed Home Recent and All conversations, Recent query/payload and row-only tests, old mask/tooltip/arming helper and strings, health-strip styles and guide artwork. Project mode retains its chat list. Real greeting, account data and health wording differ from mock fixtures. 19 incognito, nine Home compact and eight project-card browser cases passed.
+
+H2 removed trusted-turn replay on an unmarked fallback and replaced the old whole-attempt refusal assertion with checks on actual outbound safe content. Safe replies now have server-owned provenance; older unlabelled replies/captures are withheld where necessary. H2 review distinguishes implicit generated-report carryover from the explicit user/project/KB exceptions.
