@@ -738,7 +738,7 @@ export function createNormalChatClientTurnRuntime(
 	let retryReading = false;
 	// The turn that waits for the server to come back from an update, if any.
 	let updateWait: UpdateWait | null = null;
-	// True from `detach()` (the page is going away, or the chat is switched) until the
+	// Set by `detach()` and `reset()` until the
 	// page calls an entry point again: `send` (a regenerate and an edit's resend are
 	// sends), `retry`, or `checkForOrphanedStreamOnMount`, each of which clears it
 	// synchronously, before it awaits anything. Nothing else clears it. A turn's
@@ -747,7 +747,9 @@ export function createNormalChatClientTurnRuntime(
 	// still set, and while it is set it starts nothing: no stream, no resend, no
 	// wait, no sign for the shell. `isTurnConversationActive` alone cannot say so: a
 	// destroyed page keeps its chat id.
-	let detached = false;
+	// A reset leaves the reused page available for an explicit action permit.
+	// Only the confirmed send may clear the guard on background work.
+	let detached: false | "reset" | "left" = false;
 	// The cut reply being asked about, if any (`CutReplyQuestion`).
 	let cutReplyQuestion: CutReplyQuestion | null = null;
 	// A resume the browser cut off while the tab was in the background. Its answer is
@@ -3822,7 +3824,7 @@ export function createNormalChatClientTurnRuntime(
 	function settleStoppedAction(
 		request: StoppedActionRequest,
 	): Promise<StoppedActionResult> {
-		if (detached) return Promise.resolve({ status: "superseded" });
+		if (detached === "left") return Promise.resolve({ status: "superseded" });
 		stoppedAction?.check();
 		if (stoppedAction) {
 			if (
@@ -3855,7 +3857,7 @@ export function createNormalChatClientTurnRuntime(
 				!released &&
 				stoppedAction === action &&
 				epoch === turnEpoch &&
-				!detached &&
+				detached !== "left" &&
 				isTurnConversationActive(conversationId) &&
 				(settledTargetId === undefined ||
 					(adapters
@@ -4266,7 +4268,7 @@ export function createNormalChatClientTurnRuntime(
 		if (updateWait) updateWait.detached = true;
 		// And nothing that is still out (a refusal, a cut reply, a question) starts a
 		// wait, a resend or a sign for the shell from here.
-		detached = true;
+		detached = "left";
 		cutReplyQuestion = null;
 		phase = "idle";
 		activePlaceholderId = null;
@@ -4292,6 +4294,7 @@ export function createNormalChatClientTurnRuntime(
 	function reset() {
 		dropUpdateWait();
 		detach();
+		detached = "reset";
 		isSending = false;
 		isPollingForCompletion = false;
 		streamInterruptedByBackground = false;

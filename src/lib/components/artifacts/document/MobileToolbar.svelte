@@ -55,11 +55,16 @@ const PRIMARY_MOBILE_ACTION_IDS: readonly DocumentToolbarActionId[] = [
 let {
 	activeActionIds = new Set<DocumentToolbarActionId>(),
 	disabled = false,
+	linkOpen = false,
 	onAction,
 }: {
 	activeActionIds?: ReadonlySet<DocumentToolbarActionId>;
 	disabled?: boolean;
-	onAction: (id: DocumentToolbarActionId) => void;
+	linkOpen?: boolean;
+	onAction: (
+		id: DocumentToolbarActionId,
+		linkTrigger?: HTMLButtonElement,
+	) => void;
 } = $props();
 
 const primaryActions = PRIMARY_MOBILE_ACTION_IDS.map((id) =>
@@ -105,8 +110,13 @@ function handleSheetAction(id: DocumentToolbarActionId): void {
 			aria-pressed={action.momentary ? undefined : isActive}
 			aria-label={text.label}
 			aria-keyshortcuts={text.ariaKeyShortcuts}
+			aria-haspopup={action.id === "link" ? "dialog" : undefined}
+			aria-expanded={action.id === "link" ? linkOpen : undefined}
 			title={text.label}
-			onclick={() => onAction(action.id)}
+			onclick={(event) => {
+				if (action.id === "link") onAction(action.id, event.currentTarget);
+				else onAction(action.id);
+			}}
 		>
 			<Icon size={18} strokeWidth={2} aria-hidden="true" />
 		</button>

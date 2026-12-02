@@ -32,6 +32,7 @@ let {
 	onCloseBranch,
 	covered = false,
 	variant = "menu",
+	phonePresentation = "sheet",
 	class: className = "",
 }: {
 	open: boolean;
@@ -48,6 +49,7 @@ let {
 	onCloseBranch?: () => void;
 	covered?: boolean;
 	variant?: "menu" | "popover" | "tray";
+	phonePresentation?: "sheet" | "anchored";
 	class?: string;
 } = $props();
 
@@ -57,7 +59,9 @@ const itemSelector =
 let phone = $state(false);
 let panel = $state<HTMLDivElement>();
 let layer = $state<HTMLDivElement>();
-let sheet = $derived(phone && variant !== "tray");
+let sheet = $derived(
+	phone && variant !== "tray" && phonePresentation === "sheet",
+);
 
 $effect.pre(() => {
 	if (!open) return;

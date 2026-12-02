@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { get } from "svelte/store";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { settleConfirmation } from "$lib/client/confirm-dialog";
+import { clearToasts, toasts } from "$lib/stores/toast";
 import UserSkillsSettingsSurface from "./UserSkillsSettingsSurface.svelte";
 
 vi.mock("$lib/client/api/skills", () => ({
@@ -68,12 +71,14 @@ const existingSkill = {
 describe("UserSkillsSettingsSurface", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
-		vi.stubGlobal(
-			"confirm",
-			vi.fn(() => true),
-		);
 		mockFetchUserSkillVariants.mockResolvedValue([]);
 		mockFetchSystemSkillSummaries.mockResolvedValue([]);
+	});
+
+	afterEach(() => {
+		settleConfirmation(false);
+		window.dispatchEvent(new Event("pagehide"));
+		clearToasts();
 	});
 
 	it("shows loading and empty states, then validates required fields", async () => {
@@ -269,7 +274,18 @@ describe("UserSkillsSettingsSurface", () => {
 		expect(mockUpdateUserSkill).toHaveBeenCalledWith("skill-2", {
 			enabled: false,
 		});
-		expect(mockDeleteUserSkill).toHaveBeenCalledWith("skill-2");
+		settleConfirmation(true);
+		await waitFor(() =>
+			expect(get(toasts).at(-1)?.message).toBe("Skill deleted."),
+		);
+		expect(mockDeleteUserSkill).not.toHaveBeenCalled();
+		get(toasts).at(-1)?.onAction?.();
+		await waitFor(() =>
+			expect(
+				screen.getAllByRole("button", { name: "Delete Meeting critic" }),
+			).toHaveLength(2),
+		);
+		expect(mockDeleteUserSkill).not.toHaveBeenCalled();
 	});
 
 	it("creates, edits, disables, and deletes a Skill Variant from an available pack", async () => {
@@ -374,6 +390,16 @@ describe("UserSkillsSettingsSurface", () => {
 		expect(mockUpdateUserSkillVariant).toHaveBeenCalledWith("variant-1", {
 			enabled: false,
 		});
-		expect(mockDeleteUserSkillVariant).toHaveBeenCalledWith("variant-1");
+		settleConfirmation(true);
+		await waitFor(() =>
+			expect(screen.queryByText("Based on Research Pack")).toBeNull(),
+		);
+		expect(mockDeleteUserSkillVariant).not.toHaveBeenCalled();
+		window.dispatchEvent(new Event("pagehide"));
+		expect(mockDeleteUserSkillVariant).toHaveBeenCalledWith(
+			"variant-1",
+			undefined,
+			true,
+		);
 	});
 });

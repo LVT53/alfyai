@@ -10,6 +10,7 @@ import { tick } from "svelte";
 import { get } from "svelte/store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatTurnCheck } from "$lib/client/api/chat-turn";
+import * as confirmation from "$lib/client/confirm-dialog";
 import { applyNormalChatOutputView } from "$lib/client/normal-chat-output-view";
 import {
 	card as imageCardFixture,
@@ -7169,7 +7170,9 @@ describe("chat page cloud-connector warning gate (Issue 7.4 fix pass)", () => {
 						code: FORKED_SOURCE_HISTORY_CONFIRMATION_REQUIRED_CODE,
 					}),
 				);
-			const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+			const confirm = vi
+				.spyOn(confirmation, "confirmAction")
+				.mockResolvedValue(false);
 			renderPage(cloudModelPageData({ messages: conversationTurnFixture() }));
 
 			await sendEditOfFirstMessage();
@@ -8688,8 +8691,8 @@ describe("chat page cloud-connector warning gate (Issue 7.4 fix pass)", () => {
 // use a single-turn fixture where the assistant is last, so they never
 // exercise the B1 later-turns confirm — regeneratreDropsLaterTurns()/
 // laterTurnCount() are covered by pure-helper unit tests in
-// lifecycle-guards.test.ts, but the actual wiring (window.confirm + the
-// single-prompt interaction with the fork warning) had no end-to-end
+// lifecycle-guards.test.ts, but the dialog wiring and its
+// single-prompt interaction with the fork warning had no end-to-end
 // coverage. This describe block renders the real page with a MULTI-turn
 // conversation so the non-latest-assistant branch actually runs.
 describe("chat page regenerate — later-turns confirm integration (B1)", () => {
@@ -8782,8 +8785,10 @@ describe("chat page regenerate — later-turns confirm integration (B1)", () => 
 		});
 	}
 
-	it("(a) calls window.confirm with the later-turns warning when regenerating a non-latest assistant message", async () => {
-		const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(false);
+	it("(a) opens a confirmation with the later-turns warning when regenerating a non-latest assistant message", async () => {
+		const confirmSpy = vi
+			.spyOn(confirmation, "confirmAction")
+			.mockResolvedValue(false);
 		renderPage(pageData({ messages: multiTurnConversationFixture() }));
 		// Markdown content renders through an async pipeline — wait for it so
 		// the click below lands on a fully-settled page.
@@ -8792,20 +8797,22 @@ describe("chat page regenerate — later-turns confirm integration (B1)", () => 
 		await fireEvent.click(regenerateButtonForAssistant(0));
 
 		await waitFor(() => {
-			expect(confirmSpy).toHaveBeenCalledWith(
-				"This removes 2 later messages in this conversation. Continue?",
-			);
+			expect(confirmSpy).toHaveBeenCalledWith({
+				title: "Regenerate this reply?",
+				message: "This removes 2 later messages in this chat.",
+				confirmText: "Regenerate",
+			});
 		});
 	});
 
 	it("(b) leaves the message list unchanged (no truncation) when the later-turns confirm is declined", async () => {
-		vi.spyOn(window, "confirm").mockReturnValue(false);
+		vi.spyOn(confirmation, "confirmAction").mockResolvedValue(false);
 		renderPage(pageData({ messages: multiTurnConversationFixture() }));
 		await screen.findByText("First answer");
 
 		await fireEvent.click(regenerateButtonForAssistant(0));
 		await waitFor(() => {
-			expect(window.confirm).toHaveBeenCalled();
+			expect(confirmation.confirmAction).toHaveBeenCalled();
 		});
 
 		expect(screen.getByText("First answer")).toBeInTheDocument();
@@ -8815,7 +8822,7 @@ describe("chat page regenerate — later-turns confirm integration (B1)", () => 
 	});
 
 	it("(c) proceeds with the regenerate, dropping later turns, once the confirm is accepted", async () => {
-		vi.spyOn(window, "confirm").mockReturnValue(true);
+		vi.spyOn(confirmation, "confirmAction").mockResolvedValue(true);
 		renderPage(pageData({ messages: multiTurnConversationFixture() }));
 		await screen.findByText("First answer");
 
@@ -8833,7 +8840,9 @@ describe("chat page regenerate — later-turns confirm integration (B1)", () => 
 	});
 
 	it("(d) prompts exactly once — the fork warning, not also the later-turns warning — when a forked assistant is in range", async () => {
-		const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
+		const confirmSpy = vi
+			.spyOn(confirmation, "confirmAction")
+			.mockResolvedValue(true);
 		// assistant-2 (a later turn, not the message being regenerated) carries
 		// the fork — hasForkedAssistantInRange looks at the whole slice from
 		// assistantIdx onward, not just the target message.
@@ -8864,9 +8873,12 @@ describe("chat page regenerate — later-turns confirm integration (B1)", () => 
 			expect(runtimeHarness.streamInvocations).toHaveLength(1);
 		});
 		expect(confirmSpy).toHaveBeenCalledTimes(1);
-		expect(confirmSpy).toHaveBeenCalledWith(
-			"Regenerating this response will replace source history that already has forks. Existing forks stay unchanged. Continue?",
-		);
+		expect(confirmSpy).toHaveBeenCalledWith({
+			title: "Regenerate this reply?",
+			message:
+				"Chats you branched from here keep their copy; this chat gets a new reply.",
+			confirmText: "Regenerate",
+		});
 	});
 
 	describe("pending write cards", () => {
@@ -9387,7 +9399,9 @@ describe("chat page: a question Alfy asked (Ask me first)", () => {
 			"$lib/client/api/knowledge"
 		);
 		vi.mocked(uploadKnowledgeAttachment).mockClear();
-		const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
+		const confirmSpy = vi
+			.spyOn(confirmation, "confirmAction")
+			.mockResolvedValue(true);
 		const earlier: ChatMessage[] = [
 			{ id: "user-0", role: "user", content: "Earlier", timestamp: 1 },
 			{
@@ -9682,7 +9696,9 @@ describe("chat page: a question Alfy asked (Ask me first)", () => {
 	});
 
 	it("regenerates a reply that asked from its first segment", async () => {
-		const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
+		const confirmSpy = vi
+			.spyOn(confirmation, "confirmAction")
+			.mockResolvedValue(true);
 		renderPage(
 			pageData({
 				messages: [
@@ -9737,9 +9753,11 @@ describe("chat page: a question Alfy asked (Ask me first)", () => {
 		});
 		// The turns it would drop are counted from the reply's last segment...
 		expect(confirmSpy).toHaveBeenCalledTimes(1);
-		expect(confirmSpy).toHaveBeenCalledWith(
-			"This removes 2 later messages in this conversation. Continue?",
-		);
+		expect(confirmSpy).toHaveBeenCalledWith({
+			title: "Regenerate this reply?",
+			message: "This removes 2 later messages in this chat.",
+			confirmText: "Regenerate",
+		});
 		// ...and it is the whole reply that is redone, from the person's message.
 		const regenerated = runtimeHarness.streamInvocations[0];
 		expect(regenerated.message).toBe(PLAN);

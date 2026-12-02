@@ -414,6 +414,7 @@ type MessageInputDraftPayload = {
 	atlasMode?: boolean;
 	atlasProfile?: AtlasProfile | null;
 	clientAtlasTurnId?: string | null;
+	retainPreparedConversation?: boolean;
 };
 
 let creating = $state(false);
@@ -433,7 +434,7 @@ let preparedConversationValidationPromise: Promise<void> | null = null;
 // a scope change, "New chat". A creation still in flight when that happens is
 // an answer for a composer that no longer exists, and must not be adopted
 // afterwards (see `createPreparedConversationForScope`).
-let preparedConversationEpoch = 0;
+let preparedConversationEpoch = $state(0);
 let conversationDraft: ConversationDraft | null = $state(null);
 const draftPersistence = createDraftPersistence();
 
@@ -772,11 +773,13 @@ async function uploadSingleFile(
 function handleUploadFiles(payload: {
 	files: File[];
 	conversationId: string;
-	done: (result: UploadFileResult) => void;
+	done: (result: UploadFileResult, index?: number) => void;
 }) {
-	for (const file of payload.files) {
-		uploadSingleFile(file, payload.conversationId).then(payload.done);
-	}
+	payload.files.forEach((file, index) => {
+		void uploadSingleFile(file, payload.conversationId).then((result) =>
+			payload.done(result, index),
+		);
+	});
 }
 
 function handleDragEnter(event: DragEvent) {
@@ -1246,6 +1249,21 @@ function handleDraftChange(payload: MessageInputDraftPayload) {
 		if (sendStarted || creating) {
 			return;
 		}
+		// During /clear Undo, remove the saved text while keeping the prepared
+		// chat that owns its uploaded files. The toast's expiry can release it.
+		if (payload.retainPreparedConversation) {
+			if (stalePreparedConversationId) {
+				void draftPersistence.persist(
+					{
+						conversationId: stalePreparedConversationId,
+						draftText: "",
+						selectedAttachmentIds: [],
+					},
+					true,
+				);
+			}
+			return;
+		}
 		preparedConversationId = null;
 		setLandingDraftConversationId(null);
 		if (stalePreparedConversationId) {
@@ -1399,6 +1417,7 @@ function handleDraftChange(payload: MessageInputDraftPayload) {
 				<MessageInput
 					onSend={handleSend}
 					onDraftChange={handleDraftChange}
+					draftUndoScope={preparedConversationEpoch}
 					disabled={creating}
 					maxLength={maxMessageLength}
 					showSlashHintProp={false}
@@ -1424,6 +1443,7 @@ function handleDraftChange(payload: MessageInputDraftPayload) {
 					onOpenAttachment={(artifact) => (markingPhoto = artifact)}
 					imageMarks={heldMarks}
 					onClearMarks={() => (heldMarks = null)}
+					onRestoreVisualDraft={(_, marks) => (heldMarks ??= marks)}
 					onUploadReady={handleUploadReady}
 					{personalityProfiles}
 					{selectedPersonalityId}

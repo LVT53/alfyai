@@ -128,6 +128,26 @@ test.describe("conversation forks", () => {
 			`/chat/${forkId}`,
 		);
 
+		await assistantMessage.hover();
+		const regenerate = page.getByRole("button", {
+			name: "Regenerate response",
+			exact: true,
+		});
+		await regenerate.click();
+		const confirmation = page.getByRole("dialog", {
+			name: "Regenerate this reply?",
+		});
+		await expect(confirmation).toContainText(
+			"Chats you branched from here keep their copy; this chat gets a new reply.",
+		);
+		await expect(
+			confirmation.getByRole("button", { name: "Regenerate" }),
+		).toBeFocused();
+		await page.keyboard.press("Escape");
+		await expect(confirmation).toBeHidden();
+		await expect(regenerate).toBeFocused();
+		await expect(assistantMessage).toContainText(AI_SMOKE_PLAIN_TEXT);
+
 		await page.goto(forkUrl, { waitUntil: "domcontentloaded" });
 		await mockForkLocalStream(page, "Fork local continuation response.");
 		await sendMessage(page, "Continue inside the fork");

@@ -1,9 +1,13 @@
+// @vitest-environment jsdom
 // @always-run: guards the shared tokens and class contracts consumed by CSS and Tailwind.
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+
 import { parse } from "postcss";
+import { compile } from "svelte/compiler";
+import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-const css = readFileSync(new URL("../../src/app.css", import.meta.url), "utf8");
+const css = readFileSync("src/app.css", "utf8");
 
 const themeTokens = [
 	"accent-fill",
@@ -98,9 +102,7 @@ describe("the shared UI kit lists and states", () => {
 				css.includes(`@import "${path}" layer(components);`),
 				`missing app.css import for ${file}`,
 			).toBe(true);
-			const sheet = parse(
-				readFileSync(new URL(`../../src/${path}`, import.meta.url), "utf8"),
-			);
+			const sheet = parse(readFileSync(`src/${path}`, "utf8"));
 			const classes = new Set<string>();
 			sheet.walkRules(({ selector }) => {
 				for (const match of selector.matchAll(/\.([a-z][\w-]*)/g)) {
@@ -117,10 +119,7 @@ describe("the shared UI kit lists and states", () => {
 
 	it("keeps the dock's entering transition interruptible by reduced motion", () => {
 		const sheet = parse(
-			readFileSync(
-				new URL("../../src/lib/styles/kit/80-lists.css", import.meta.url),
-				"utf8",
-			),
+			readFileSync("src/lib/styles/kit/80-lists.css", "utf8"),
 		);
 		const entering =
 			".toolbar:where([data-kit]).toolbar--dock:where(:not([hidden]))";
@@ -142,10 +141,7 @@ describe("the shared UI kit lists and states", () => {
 
 	it("gives listboxes a keyboard cursor while focus stays on the combobox", () => {
 		const sheet = parse(
-			readFileSync(
-				new URL("../../src/lib/styles/kit/80-lists.css", import.meta.url),
-				"utf8",
-			),
+			readFileSync("src/lib/styles/kit/80-lists.css", "utf8"),
 		);
 		const keyboardOption =
 			":where(.list[data-list-keyboard]) > .list-row--option.is-active";
@@ -158,11 +154,98 @@ describe("the shared UI kit lists and states", () => {
 	});
 
 	it("scopes highlighted text to result snippets", () => {
-		const sheet = readFileSync(
-			new URL("../../src/lib/styles/kit/80-lists.css", import.meta.url),
-			"utf8",
-		);
+		const sheet = readFileSync("src/lib/styles/kit/80-lists.css", "utf8");
 		expect(sheet).toMatch(/\.list-snip mark\s*{/);
 		expect(sheet).not.toMatch(/^mark\s*{/m);
+	});
+});
+
+const dialogNames = new Set(["alert", "confirm", "prompt"]);
+const dialogCallCandidate = /\b(?:alert|confirm|prompt)\s*(?:\?\.\s*)?\(/;
+
+function findNativeDialogs(source: string): string[] {
+	const options: ts.CompilerOptions = { noLib: true, noResolve: true };
+	const filename = "dialog-scan.ts";
+	const file = ts.createSourceFile(
+		filename,
+		source,
+		ts.ScriptTarget.Latest,
+		true,
+	);
+	const host = ts.createCompilerHost(options);
+	host.getSourceFile = (name) => (name === filename ? file : undefined);
+	const checker = ts.createProgram([filename], options, host).getTypeChecker();
+	const calls: string[] = [];
+
+	function visit(node: ts.Node) {
+		if (ts.isCallExpression(node)) {
+			const callee = node.expression;
+			if (
+				ts.isPropertyAccessExpression(callee) &&
+				ts.isIdentifier(callee.expression) &&
+				callee.expression.text === "window" &&
+				dialogNames.has(callee.name.text)
+			) {
+				calls.push(callee.getText(file));
+			}
+			if (
+				ts.isIdentifier(callee) &&
+				dialogNames.has(callee.text) &&
+				!checker.getSymbolAtLocation(callee)
+			) {
+				calls.push(callee.text);
+			}
+		}
+		ts.forEachChild(node, visit);
+	}
+	visit(file);
+	return calls;
+}
+
+describe("browser pop-ups", () => {
+	it("reads real calls and respects local bindings", () => {
+		expect(
+			findNativeDialogs(`
+			// alert("in a comment")
+			const sample = "prompt('in a string')";
+			window.confirm("global");
+			{ const confirm = () => true; confirm(); }
+			confirm("global");
+			function ask(prompt: () => void) { prompt(); }
+		`),
+		).toEqual(["window.confirm", "confirm"]);
+	});
+
+	it("uses Alfy's own dialogs and toasts in browser code", () => {
+		const violations: string[] = [];
+		for (const root of [
+			"src/lib/components",
+			"src/routes",
+			"src/lib/client",
+			"src/lib/stores",
+		]) {
+			for (const entry of readdirSync(root, {
+				recursive: true,
+				withFileTypes: true,
+			})) {
+				if (
+					!entry.isFile() ||
+					!/\.(?:js|ts|svelte)$/.test(entry.name) ||
+					/\.test\./.test(entry.name)
+				)
+					continue;
+				const path = `${entry.parentPath}/${entry.name}`;
+				const source = readFileSync(path, "utf8");
+				if (!dialogCallCandidate.test(source)) continue;
+				// The Svelte compiler preserves calls and local bindings from both
+				// the script and the template, including event-handler snippets.
+				const script = path.endsWith(".svelte")
+					? compile(source, { filename: path }).js.code
+					: source;
+				for (const call of findNativeDialogs(script))
+					violations.push(`${path}: ${call}()`);
+			}
+		}
+		expect(violations).toEqual([]);
 	});
 });

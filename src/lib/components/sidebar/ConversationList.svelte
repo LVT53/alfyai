@@ -747,6 +747,15 @@ async function handleSelect(payload: { id: string }) {
 	}
 }
 
+function showSidebarFailure(message: I18nKey, retry: () => Promise<void>) {
+	showToast({
+		type: "error",
+		message: $t(message),
+		actionLabel: $t("common.tryAgain"),
+		onAction: () => void retry(),
+	});
+}
+
 async function handleRename(payload: { id: string; title: string }) {
 	const { id, title } = payload;
 	closeAllMenus();
@@ -754,7 +763,9 @@ async function handleRename(payload: { id: string; title: string }) {
 		await renameConversation(id, title);
 	} catch (e) {
 		console.error("Rename failed", e);
-		alert($t("sidebar.failedRenameConversation"));
+		showSidebarFailure("sidebar.failedRenameConversation", () =>
+			handleRename(payload),
+		);
 	}
 }
 
@@ -769,7 +780,9 @@ async function handleDelete(payload: { id: string }) {
 		}
 	} catch (e) {
 		console.error("Delete failed", e);
-		alert($t("sidebar.failedDeleteConversation"));
+		showSidebarFailure("sidebar.failedDeleteConversation", () =>
+			handleDelete(payload),
+		);
 	}
 }
 
@@ -784,7 +797,9 @@ async function handleMoveToProject(payload: {
 		await moveConversationToProject(id, projectId);
 	} catch (e) {
 		console.error("Move to project failed", e);
-		alert($t("sidebar.failedMoveConversation"));
+		showSidebarFailure("sidebar.failedMoveConversation", () =>
+			handleMoveToProject(payload),
+		);
 	}
 }
 
@@ -799,7 +814,9 @@ async function handleConversationTogglePin(payload: {
 		await toggleConversationSidebarPin(id, pinned);
 	} catch (e) {
 		console.error("Conversation pin update failed", e);
-		alert($t("sidebar.failedUpdateConversationPin"));
+		showSidebarFailure("sidebar.failedUpdateConversationPin", () =>
+			handleConversationTogglePin(payload),
+		);
 	}
 }
 
@@ -828,7 +845,9 @@ async function persistPinnedConversationOrder(ids: string[]) {
 		await savePinnedConversationOrder(ids);
 	} catch (e) {
 		console.error("Pinned conversation reorder failed", e);
-		alert($t("sidebar.failedReorderSidebar"));
+		showSidebarFailure("sidebar.failedReorderSidebar", () =>
+			persistPinnedConversationOrder(ids),
+		);
 	}
 }
 
@@ -853,17 +872,25 @@ async function handlePinnedConversationDropToRegularArea(payload: {
 	const conversationId = activeSidebarReorder.id;
 	activeSidebarReorder = null;
 	dropTarget = null;
+	await movePinnedConversationToRegularArea(conversationId, payload.projectId);
+}
 
+async function movePinnedConversationToRegularArea(
+	conversationId: string,
+	projectId: string | null,
+) {
 	try {
 		const conversation = getConversationById(conversationId);
 		if (!conversation) return;
-		if (conversation?.projectId !== payload.projectId) {
-			await moveConversationToProject(conversationId, payload.projectId);
+		if (conversation.projectId !== projectId) {
+			await moveConversationToProject(conversationId, projectId);
 		}
 		await toggleConversationSidebarPin(conversationId, false);
 	} catch (e) {
 		console.error("Pinned conversation drop failed", e);
-		alert($t("sidebar.failedUpdateConversationPin"));
+		showSidebarFailure("sidebar.failedUpdateConversationPin", () =>
+			movePinnedConversationToRegularArea(conversationId, projectId),
+		);
 	}
 }
 
@@ -947,7 +974,9 @@ async function handleProjectDropConversation(payload: {
 		await moveConversationToProject(conversationId, payload.projectId);
 	} catch (e) {
 		console.error("Drag to project failed", e);
-		alert($t("sidebar.failedMoveConversation"));
+		showSidebarFailure("sidebar.failedMoveConversation", () =>
+			handleMoveToProject({ id: conversationId, projectId: payload.projectId }),
+		);
 	}
 }
 
@@ -998,7 +1027,9 @@ async function handleUnorganizedDropConversation(
 		await moveConversationToProject(resolvedConversationId, null);
 	} catch (e) {
 		console.error("Drag to unorganized failed", e);
-		alert($t("sidebar.failedMoveConversation"));
+		showSidebarFailure("sidebar.failedMoveConversation", () =>
+			handleMoveToProject({ id: resolvedConversationId, projectId: null }),
+		);
 	}
 }
 
@@ -1016,7 +1047,9 @@ async function handleProjectRename(payload: { id: string; name: string }) {
 		await renameProject(id, name);
 	} catch (e) {
 		console.error("Rename project failed", e);
-		alert($t("sidebar.failedRenameProject"));
+		showSidebarFailure("sidebar.failedRenameProject", () =>
+			handleProjectRename(payload),
+		);
 	}
 }
 
@@ -1024,12 +1057,14 @@ async function handleProjectDelete(payload: { id: string }) {
 	const { id } = payload;
 	closeAllMenus();
 	try {
+		await deleteProject(id);
 		clearProjectFromConversations(id);
 		clearProjectFolderExpanded(id);
-		await deleteProject(id);
 	} catch (e) {
 		console.error("Delete project failed", e);
-		alert($t("sidebar.failedDeleteProject"));
+		showSidebarFailure("sidebar.failedDeleteProject", () =>
+			handleProjectDelete(payload),
+		);
 	}
 }
 
@@ -1088,7 +1123,9 @@ async function persistProjectOrder(ids: string[]) {
 		await saveProjectOrder({ ids });
 	} catch (e) {
 		console.error("Project reorder failed", e);
-		alert($t("sidebar.failedReorderSidebar"));
+		showSidebarFailure("sidebar.failedReorderSidebar", () =>
+			persistProjectOrder(ids),
+		);
 	}
 }
 
@@ -1172,12 +1209,18 @@ async function commitCreateProject() {
 	isCreatingProject = false;
 	newProjectName = "";
 	if (!name) return;
+	await createNamedProject(name);
+}
+
+async function createNamedProject(name: string) {
 	try {
 		const project = await createProject(name);
 		setProjectFolderExpanded(project.id, true);
 	} catch (e) {
 		console.error("Create project failed", e);
-		alert($t("sidebar.failedCreateProject"));
+		showSidebarFailure("sidebar.failedCreateProject", () =>
+			createNamedProject(name),
+		);
 	}
 }
 

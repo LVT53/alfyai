@@ -321,6 +321,12 @@ const artifactsDict = {
 		"artifacts.document.toolbar.code": "Code",
 		"artifacts.document.toolbar.table": "Table",
 		"artifacts.document.toolbar.link": "Link",
+		"artifacts.document.toolbar.linkAddress": "Link address",
+		"artifacts.document.toolbar.addLink": "Add link",
+		"artifacts.document.toolbar.removeLink": "Remove link",
+		"artifacts.document.toolbar.linkInvalid": "Enter a valid link address.",
+		"artifacts.document.toolbar.linkSelectionChanged":
+			"The document changed. Close this and select the text again.",
 		"artifacts.document.toolbar.undo": "Undo",
 		"artifacts.document.toolbar.redo": "Redo",
 		// The tooltip and accessible name of those two buttons: the label and the
@@ -1451,6 +1457,13 @@ const artifactsDict = {
 		"artifacts.document.toolbar.code": "Kód",
 		"artifacts.document.toolbar.table": "Táblázat",
 		"artifacts.document.toolbar.link": "Hivatkozás",
+		"artifacts.document.toolbar.linkAddress": "Hivatkozás címe",
+		"artifacts.document.toolbar.addLink": "Hivatkozás hozzáadása",
+		"artifacts.document.toolbar.removeLink": "Hivatkozás eltávolítása",
+		"artifacts.document.toolbar.linkInvalid":
+			"Adj meg egy érvényes hivatkozást.",
+		"artifacts.document.toolbar.linkSelectionChanged":
+			"A dokumentum megváltozott. Zárd be ezt az ablakot, és jelöld ki újra a szöveget.",
 		"artifacts.document.toolbar.undo": "Visszavonás",
 		"artifacts.document.toolbar.redo": "Újra",
 		"artifacts.document.toolbar.undoWithShortcut": "Visszavonás ({shortcut})",

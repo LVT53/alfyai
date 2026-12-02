@@ -5,6 +5,7 @@ import { applyNormalChatOutputView } from "$lib/client/normal-chat-output-view";
 import { get, writable } from "svelte/store";
 import { onMount, onDestroy, tick, untrack } from "svelte";
 import { createMessageUsageRefresher } from "$lib/client/message-usage";
+import { confirmAction } from "$lib/client/confirm-dialog";
 import { t } from "$lib/i18n";
 import { showToast } from "$lib/stores/toast";
 import {
@@ -1367,7 +1368,7 @@ const normalChatRuntime = createBrowserNormalChatClientTurnRuntime({
 			return;
 		}
 		if (message === "fork.regenerateWarning") {
-			sendError = get(t)("fork.regenerateWarning");
+			sendError = get(t)("fork.regenerateBody");
 			return;
 		}
 		// The sentences for a server update: a wait that ran out, and a reply it cut.
@@ -4833,6 +4834,25 @@ async function handleRetry() {
 	void normalChatRuntime.retry();
 }
 
+function confirmRegenerate(laterMessages?: number) {
+	return confirmAction({
+		title: $t("fork.regenerateTitle"),
+		message:
+			laterMessages === undefined
+				? $t("fork.regenerateBody")
+				: $t("chat.regenerateLaterTurnsWarning", { count: laterMessages }),
+		confirmText: $t("chat.regenerate"),
+	});
+}
+
+function confirmEdit() {
+	return confirmAction({
+		title: $t("fork.editTitle"),
+		message: $t("fork.editBody"),
+		confirmText: $t("chat.edit"),
+	});
+}
+
 async function handleRegenerate(
 	payload: MessageRegeneratePayload,
 	confirmForkedSourceHistoryMutation = false,
@@ -4896,7 +4916,7 @@ async function handleRegenerate(
 		if (
 			hasKnownForks &&
 			!confirmForkedSourceHistoryMutation &&
-			!window.confirm(get(t)("fork.regenerateWarning"))
+			!(await confirmRegenerate())
 		) {
 			return;
 		}
@@ -4909,11 +4929,7 @@ async function handleRegenerate(
 			!hasKnownForks &&
 			!confirmForkedSourceHistoryMutation &&
 			regenerateDropsLaterTurns(msgs, assistantIdx) &&
-			!window.confirm(
-				get(t)("chat.regenerateLaterTurnsWarning", {
-					count: laterTurnCount(msgs, assistantIdx),
-				}),
-			)
+			!(await confirmRegenerate(laterTurnCount(msgs, assistantIdx)))
 		) {
 			return;
 		}
@@ -4942,7 +4958,16 @@ async function handleRegenerate(
 			updatedAt: a.createdAt,
 		}));
 
-		if (!action.isCurrent()) return;
+		if (
+			!action.isCurrent() ||
+			msgs !== $messages ||
+			isSending ||
+			isEditResendPending ||
+			isConversationReadOnlyForChat ||
+			editingMessage ||
+			questionOpen
+		)
+			return;
 		// Remove the assistant message(s) from in-memory state
 		messages.update((m) => m.slice(0, assistantIdx));
 
@@ -4965,9 +4990,9 @@ async function handleRegenerate(
 			confirmForkedSourceHistoryMutation || hasKnownForks,
 			() => {
 				messages.set(msgs);
-				if (window.confirm(get(t)("fork.regenerateWarning"))) {
-					handleRegenerate(payload, true);
-				}
+				void confirmRegenerate().then((confirmed) => {
+					if (confirmed) void handleRegenerate(payload, true);
+				});
 			},
 			assistantUserIntent,
 		);
@@ -5090,7 +5115,7 @@ async function handleEdit(
 	if (
 		hasKnownForks &&
 		!confirmForkedSourceHistoryMutation &&
-		!window.confirm(get(t)("fork.editWarning"))
+		!(await confirmEdit())
 	) {
 		return;
 	}
@@ -5204,7 +5229,7 @@ async function handleEdit(
 			!confirmForkedSourceHistoryMutation &&
 			isForkedSourceHistoryConfirmationRequired(deleteError)
 		) {
-			if (window.confirm(get(t)("fork.editWarning"))) {
+			if (await confirmEdit()) {
 				void handleEdit(payload, true);
 			}
 			return;
@@ -5511,11 +5536,13 @@ async function uploadSingleFile(
 function handleUploadFiles(payload: {
 	files: File[];
 	conversationId: string;
-	done: (result: UploadFileResult) => void;
+	done: (result: UploadFileResult, index?: number) => void;
 }) {
-	for (const file of payload.files) {
-		uploadSingleFile(file, payload.conversationId).then(payload.done);
-	}
+	payload.files.forEach((file, index) => {
+		void uploadSingleFile(file, payload.conversationId).then((result) =>
+			payload.done(result, index),
+		);
+	});
 }
 
 function handleDragEnter(event: DragEvent) {
@@ -5772,6 +5799,10 @@ function handleDrop(event: DragEvent) {
 				draftPictureOrder={composerPictureOrder}
 				imageMarks={heldMarks}
 				onClearMarks={() => (heldMarks = null)}
+				onRestoreVisualDraft={(pictures, marks) => {
+					composerPictures = composerPictures.reduce(addComposerPicture, pictures);
+					heldMarks ??= marks;
+				}}
 				focusRequest={composerFocusRequest}
 				typingRequest={composerTypingRequest}
 				onOpenAttachment={openComposerAttachment}

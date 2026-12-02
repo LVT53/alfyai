@@ -25,7 +25,7 @@ import {
 	requestSpotlight,
 	spotlightRequest,
 } from "$lib/stores/spotlight";
-import { clearToasts, toasts } from "$lib/stores/toast";
+import { clearToasts, dismissToast, toasts } from "$lib/stores/toast";
 import { currentConversationId } from "$lib/stores/ui";
 import {
 	resetDisabledFileTypeIds,
@@ -49,7 +49,7 @@ type UploadDoneResult =
 type UploadFilesPayload = {
 	files: File[];
 	conversationId: string;
-	done: (result: UploadDoneResult) => void;
+	done: (result: UploadDoneResult, index?: number) => void;
 };
 
 function completeUpload(
@@ -1334,51 +1334,53 @@ describe("MessageInput", () => {
 		);
 	});
 
-	it("keeps pending composer state when /clear confirmation is cancelled", async () => {
-		const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(false);
+	it("clears pending composer state and restores it from the Undo toast", async () => {
 		const draftSpy = vi.fn();
-		const { getByPlaceholderText, getByText, getByRole, findByText } = render(
-			MessageInput,
-			{
-				composerCommandRegistryEnabled: true,
-				draftText: "Keep this draft",
-				draftAttachments: [
-					{
-						artifact: {
-							id: "artifact-draft-clear",
-							type: "source_document",
-							retrievalClass: "durable",
-							name: "clear-attachment.pdf",
-							mimeType: "application/pdf",
-							sizeBytes: 7,
-							conversationId: "conv-1",
-							summary: null,
-							createdAt: Date.now(),
-							updatedAt: Date.now(),
-						},
-						promptReady: true,
-						promptArtifactId: "normalized-clear-attachment",
-						readinessError: null,
+		const {
+			getByPlaceholderText,
+			getByText,
+			getByRole,
+			findByText,
+			queryByText,
+		} = render(MessageInput, {
+			composerCommandRegistryEnabled: true,
+			draftText: "Keep this draft",
+			draftAttachments: [
+				{
+					artifact: {
+						id: "artifact-draft-clear",
+						type: "source_document",
+						retrievalClass: "durable",
+						name: "clear-attachment.pdf",
+						mimeType: "application/pdf",
+						sizeBytes: 7,
+						conversationId: "conv-1",
+						summary: null,
+						createdAt: Date.now(),
+						updatedAt: Date.now(),
 					},
-				],
-				draftLinkedSources: [
-					{
-						displayArtifactId: "display-clear",
-						promptArtifactId: "prompt-clear",
-						familyArtifactIds: ["display-clear", "prompt-clear"],
-						name: "Clear source.md",
-						type: "document",
-					},
-				],
-				draftPendingSkill: {
-					id: "skill-clear",
-					ownership: "user",
-					displayName: "Clear Skill",
+					promptReady: true,
+					promptArtifactId: "normalized-clear-attachment",
+					readinessError: null,
 				},
-				draftVersion: 1,
-				onDraftChange: draftSpy,
+			],
+			draftLinkedSources: [
+				{
+					displayArtifactId: "display-clear",
+					promptArtifactId: "prompt-clear",
+					familyArtifactIds: ["display-clear", "prompt-clear"],
+					name: "Clear source.md",
+					type: "document",
+				},
+			],
+			draftPendingSkill: {
+				id: "skill-clear",
+				ownership: "user",
+				displayName: "Clear Skill",
 			},
-		);
+			draftVersion: 1,
+			onDraftChange: draftSpy,
+		});
 		const input = getByPlaceholderText(
 			"Type a message...",
 		) as HTMLTextAreaElement;
@@ -1391,71 +1393,10 @@ describe("MessageInput", () => {
 		await fireEvent.select(input);
 		await fireEvent.click(getByRole("option", { name: /\/clear/i }));
 
-		expect(confirmSpy).toHaveBeenCalledWith(
-			"Clear the current draft and pending composer selections?",
-		);
-		expect(input.value).toBe("/clear Keep this draft");
-		expect(getByText("clear-attachment.pdf")).toBeInTheDocument();
-		expect(getByText("Clear source.md")).toBeInTheDocument();
-		expect(getByText("Clear Skill")).toBeInTheDocument();
-		expect(
-			getByRole("button", { name: "Remove pending skill Clear Skill" }),
-		).toBeInTheDocument();
-		expect(draftSpy).not.toHaveBeenLastCalledWith(
-			expect.objectContaining({
-				draftText: "",
-				selectedAttachmentIds: [],
-				selectedLinkedSources: [],
-				pendingSkill: null,
-			}),
-		);
-
-		confirmSpy.mockRestore();
-	});
-
-	it("clears pending composer state after /clear confirmation", async () => {
-		const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
-		const draftSpy = vi.fn();
-		const { getByPlaceholderText, getByRole, queryByText } = render(
-			MessageInput,
-			{
-				composerCommandRegistryEnabled: true,
-				draftText: "Remove this draft",
-				draftLinkedSources: [
-					{
-						displayArtifactId: "display-remove",
-						promptArtifactId: "prompt-remove",
-						familyArtifactIds: ["display-remove", "prompt-remove"],
-						name: "Remove source.md",
-						type: "document",
-					},
-				],
-				draftPendingSkill: {
-					id: "skill-remove",
-					ownership: "system",
-					displayName: "Remove Skill",
-				},
-				draftVersion: 1,
-				onDraftChange: draftSpy,
-			},
-		);
-		const input = getByPlaceholderText(
-			"Type a message...",
-		) as HTMLTextAreaElement;
-
-		await fireEvent.input(input, {
-			target: { value: "/clear Remove this draft" },
-		});
-		input.setSelectionRange("/clear".length, "/clear".length);
-		await fireEvent.select(input);
-		await fireEvent.click(getByRole("option", { name: /\/clear/i }));
-
-		expect(confirmSpy).toHaveBeenCalledWith(
-			"Clear the current draft and pending composer selections?",
-		);
 		expect(input.value).toBe("");
-		expect(queryByText("Remove source.md")).toBeNull();
-		expect(queryByText("Remove Skill")).toBeNull();
+		expect(queryByText("clear-attachment.pdf")).toBeNull();
+		expect(queryByText("Clear source.md")).toBeNull();
+		expect(queryByText("Clear Skill")).toBeNull();
 		expect(draftSpy).toHaveBeenLastCalledWith(
 			expect.objectContaining({
 				draftText: "",
@@ -1465,7 +1406,125 @@ describe("MessageInput", () => {
 			}),
 		);
 
-		confirmSpy.mockRestore();
+		const toast = get(toasts).find(
+			(entry) => entry.message === "Draft cleared",
+		);
+		expect(toast?.actionLabel).toBe("Undo");
+		toast?.onAction?.();
+
+		await waitFor(() => expect(input).toHaveValue(" Keep this draft"));
+		expect(getByText("clear-attachment.pdf")).toBeInTheDocument();
+		expect(getByText("Clear source.md")).toBeInTheDocument();
+		expect(getByText("Clear Skill")).toBeInTheDocument();
+	});
+
+	it("keeps an out-of-order upload off a cleared draft and restores it with Undo", async () => {
+		const onUploadFiles = vi.fn<(payload: UploadFilesPayload) => void>();
+		const view = render(MessageInput, {
+			conversationId: "conv-1",
+			attachmentsEnabled: true,
+			composerCommandRegistryEnabled: true,
+			onUploadFiles,
+		});
+		const input = view.getByPlaceholderText(
+			"Type a message...",
+		) as HTMLTextAreaElement;
+		const fileInput = view.container.querySelector(
+			'input[type="file"]',
+		) as HTMLInputElement;
+		const files = ["first.txt", "second.txt"].map(
+			(name) => new File(["draft"], name, { type: "text/plain" }),
+		);
+		await fireEvent.change(fileInput, { target: { files } });
+		const { done } = onUploadFiles.mock.calls[0][0];
+
+		const result = (name: string): UploadDoneResult => ({
+			success: true,
+			attachment: {
+				artifact: {
+					id: name,
+					name,
+					type: "source_document",
+					retrievalClass: "durable",
+					mimeType: "text/plain",
+					sizeBytes: 5,
+					conversationId: "conv-1",
+					summary: null,
+					createdAt: 1,
+					updatedAt: 1,
+				},
+				promptReady: true,
+				promptArtifactId: name,
+				readinessError: null,
+			},
+		});
+		done(result("second.txt"), 1);
+		await waitFor(() =>
+			expect(view.getByTestId("composer-chip-attachment")).toHaveTextContent(
+				"second.txt",
+			),
+		);
+
+		await fireEvent.input(input, { target: { value: "Notes /clear" } });
+		input.setSelectionRange(input.value.length, input.value.length);
+		await fireEvent.select(input);
+		await fireEvent.click(view.getByRole("option", { name: /\/clear/i }));
+		expect(input.value).toBe("");
+		done(result("first.txt"), 0);
+		await tick();
+		expect(view.queryByText("first.txt")).toBeNull();
+		expect(view.queryByText("second.txt")).toBeNull();
+
+		get(toasts)
+			.find((toast) => toast.message === "Draft cleared")
+			?.onAction?.();
+		await waitFor(() =>
+			expect(view.getAllByTestId("composer-chip-attachment")).toHaveLength(2),
+		);
+		expect(input.value).toBe("Notes ");
+		expect(view.getByRole("button", { name: "Send message" })).toBeEnabled();
+	});
+
+	it("does not upload a file discarded while Home was reserving its conversation", async () => {
+		let reserve = (_id: string) => {};
+		const ensureConversation = vi.fn(
+			() =>
+				new Promise<string>((resolve) => {
+					reserve = resolve;
+				}),
+		);
+		const onUploadFiles = vi.fn();
+		const view = render(MessageInput, {
+			composerCommandRegistryEnabled: true,
+			attachmentsEnabled: true,
+			ensureConversation,
+			onUploadFiles,
+		});
+		const field = view.getByPlaceholderText(
+			"Type a message...",
+		) as HTMLTextAreaElement;
+		const fileInput = view.container.querySelector(
+			'input[type="file"]',
+		) as HTMLInputElement;
+		await fireEvent.change(fileInput, {
+			target: {
+				files: [new File(["draft"], "private.txt", { type: "text/plain" })],
+			},
+		});
+		expect(ensureConversation).toHaveBeenCalled();
+		await fireEvent.input(field, { target: { value: "/clear" } });
+		field.setSelectionRange(field.value.length, field.value.length);
+		await fireEvent.select(field);
+		await fireEvent.click(view.getByRole("option", { name: /\/clear/i }));
+		const toast = get(toasts).find(
+			(entry) => entry.message === "Draft cleared",
+		);
+		if (!toast) throw new Error("Clear should offer Undo for the pending file");
+		dismissToast(toast.id);
+		reserve("late-home-reservation");
+		await tick();
+		expect(onUploadFiles).not.toHaveBeenCalled();
+		expect(view.queryByText("private.txt")).toBeNull();
 	});
 
 	// Everyday redesign, Direction B: thinking stays on the bar (it is one of

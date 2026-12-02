@@ -264,6 +264,95 @@ test.afterEach(async ({ page }) => {
 });
 
 test.describe("Composer Command V1", () => {
+	test("clears a draft and skill immediately and restores both from Undo", async ({
+		page,
+	}) => {
+		await login(page);
+		await setComposerCommandRegistry(page, true);
+		await mockComposerCommandRoutes(page, {});
+		const conversationId = await createEmptyConversation(page);
+		await page.goto(`/chat/${conversationId}`);
+		const input = page.getByTestId("message-input");
+		await typeComposerCommand(page, "$interview");
+		await page.getByRole("option", { name: /Interview coach/i }).click();
+		const skill = page.getByTestId("composer-chip-skill");
+		await expect(skill).toBeVisible();
+
+		await typeComposerCommand(page, "Keep this draft /clear");
+		const clear = page.getByRole("option", { name: /\/clear/i });
+		await expect(clear).toBeVisible();
+		await expect(input).toHaveValue("Keep this draft /clear");
+		await input.press("Enter");
+		await expect(input).toHaveValue("");
+		await expect(skill).toBeHidden();
+		const toast = page
+			.getByTestId("toast-entry")
+			.filter({ hasText: "Draft cleared" });
+		await toast.getByRole("button", { name: "Undo" }).click();
+		await expect(input).toHaveValue("Keep this draft ");
+		await expect(skill).toBeVisible();
+	});
+
+	test("skill Undo survives an in-app navigation and pagehide commits a later deletion", async ({
+		page,
+	}) => {
+		await login(page);
+		await setComposerCommandRegistry(page, true);
+		const name = "X1 Undo fixture";
+		const created = await page.request.post("/api/skills", {
+			data: { displayName: name, instructions: "Summarize the meeting." },
+		});
+		expect(created.ok()).toBe(true);
+		const {
+			skill: { id },
+		} = await created.json();
+		const skillsUrl = "/settings?tab=profile&section=skills";
+		const deleteButton = page.getByRole("button", { name: `Delete ${name}` });
+		const dialog = page.getByRole("dialog", { name: `Delete ${name}?` });
+		const toast = page
+			.getByTestId("toast-entry")
+			.filter({ hasText: "Skill deleted." });
+
+		try {
+			await page.goto(skillsUrl);
+			await deleteButton.click();
+			await expect(
+				dialog.getByRole("button", { name: "Cancel" }),
+			).toBeFocused();
+			await dialog.getByRole("button", { name: "Delete" }).click();
+			await expect(deleteButton).toBeHidden();
+
+			await page.getByRole("button", { name: "New chat", exact: true }).click();
+			await expect(page).toHaveURL("/");
+			await toast.getByRole("button", { name: "Undo" }).click();
+			await expect(toast).toHaveCount(0);
+
+			await page.goBack();
+			await expect(deleteButton).toBeVisible();
+			await deleteButton.click();
+			await dialog.getByRole("button", { name: "Delete" }).click();
+			await expect(toast).toBeVisible();
+			const deleted = page.waitForRequest(
+				(request) =>
+					request.method() === "DELETE" &&
+					request.url().endsWith(`/api/skills/${id}`),
+			);
+			await page.reload({ waitUntil: "domcontentloaded" });
+			await deleted;
+			await expect
+				.poll(async () => {
+					const response = await page.request.get("/api/skills");
+					return (await response.json()).skills.some(
+						(skill: { id: string }) => skill.id === id,
+					);
+				})
+				.toBe(false);
+			await expect(deleteButton).toBeHidden();
+		} finally {
+			await page.request.delete(`/api/skills/${id}`);
+		}
+	});
+
 	test("feature flag off hides the command tray and blocks skill discovery", async ({
 		page,
 	}) => {

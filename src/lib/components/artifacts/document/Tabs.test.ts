@@ -411,7 +411,6 @@ describe("Tabs", () => {
 
 		it("renaming persists the new title and leaves every other tab byte-identical", async () => {
 			const onChange = vi.fn();
-			const promptSpy = vi.spyOn(window, "prompt").mockReturnValue("Trip Plan");
 			render(Tabs, {
 				tabs: tabs("Plan", "Budget"),
 				activeTabId: "tab-0",
@@ -420,6 +419,11 @@ describe("Tabs", () => {
 			});
 			await openActiveTabMenu();
 			await fireEvent.click(screen.getByRole("menuitem", { name: "Rename" }));
+			const input = screen.getByRole("textbox", { name: "Rename this tab" });
+			expect(input).toHaveFocus();
+			expect(input).toHaveValue("Plan");
+			await fireEvent.input(input, { target: { value: " Trip Plan " } });
+			await fireEvent.click(screen.getByRole("button", { name: "Save" }));
 			expect(onChange).toHaveBeenCalledOnce();
 			const nextTabs = onChange.mock.calls[0][0] as DocumentTab[];
 			expect(nextTabs[0]).toEqual({
@@ -428,12 +432,10 @@ describe("Tabs", () => {
 				startBlockId: "p0",
 			});
 			expect(nextTabs[1]).toEqual(tabs("Plan", "Budget")[1]);
-			promptSpy.mockRestore();
 		});
 
-		it("double-clicking a tab renames it too", async () => {
+		it("double-clicking a tab opens rename, which Escape cancels", async () => {
 			const onChange = vi.fn();
-			const promptSpy = vi.spyOn(window, "prompt").mockReturnValue("Trip Plan");
 			render(Tabs, {
 				tabs: tabs("Plan", "Budget"),
 				activeTabId: "tab-0",
@@ -441,8 +443,11 @@ describe("Tabs", () => {
 				onChange,
 			});
 			await fireEvent.dblClick(screen.getByRole("tab", { name: "Plan" }));
-			expect(onChange).toHaveBeenCalledOnce();
-			promptSpy.mockRestore();
+			const input = screen.getByRole("textbox", { name: "Rename this tab" });
+			await fireEvent.input(input, { target: { value: "Trip Plan" } });
+			await fireEvent.keyDown(input, { key: "Escape" });
+			expect(screen.getByRole("tab", { name: "Plan" })).toHaveFocus();
+			expect(onChange).not.toHaveBeenCalled();
 		});
 
 		it("deleting a tab asks first, via the shared confirm dialog", async () => {

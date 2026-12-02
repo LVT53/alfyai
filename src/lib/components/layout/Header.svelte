@@ -5,6 +5,7 @@ import { spotlightTarget } from "$lib/actions/spotlight";
 import { appPlacePath } from "$lib/app-places";
 import { logout } from "$lib/client/api/auth";
 import { clearClientAccountState } from "$lib/client/session-boundary";
+import { showToast } from "$lib/stores/toast";
 import { t } from "$lib/i18n";
 import {
 	BookOpen,
@@ -99,7 +100,12 @@ async function handleNewConversation() {
 		await startNewChat((href) => goto(href));
 	} catch (error) {
 		console.error("Failed to create new conversation:", error);
-		alert($t("header.failedCreateConversation"));
+		showToast({
+			type: "error",
+			message: $t("header.failedCreateConversation"),
+			actionLabel: $t("common.tryAgain"),
+			onAction: () => void handleNewConversation(),
+		});
 	}
 }
 
