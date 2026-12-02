@@ -4,7 +4,7 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 
 **Current working rules (owner, quota-saving mode).** At most two Sol workers. One isolated slice per worktree, small local commits with deletion inventories. Read only the slice and targeted source/rule ranges. Use typecheck, slice unit tests and focused checks of changed behavior; run only affected cases when a known failure needs verification. No more grouped gates. Run the full release gate once at the end, including pinned Fallow, and validate both dictionaries. One English/light visual comparison per surface group at desktop and phone; dark and Hungarian at Z2. Keep the final acceptance and difference list. Nothing ships.
 
-**Current handoff.** 25/54 complete. S10 Admin Analytics and S19 File viewer are active. All observed failures from the two former grouped runs were resolved with focused checks. Release-wide verification remains pending.
+**Current handoff.** 25/54 complete. S10 Admin Analytics and S15 Composer are active; S19 awaits an owner ruling. All observed failures from the two former grouped runs were resolved with focused checks. Release-wide verification remains pending.
 
 | Slice | State | Commits | Gate | Owner question |
 | --- | --- | --- | --- | --- |
@@ -32,11 +32,11 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | S12. Knowledge Base: rows, selection, Table view | done | c84dc98e2; integrated 327e6eaae | 291 focused units, check 0/0. Selection and server-backed sorting verified at 1440/390. Four delete cases fixed and three Documents/Pictures browser regressions passed on the integrated build. | — |
 | S13. Model chip and model guide | done | a2af1b2f5; integrated 0b00f84fc | 601 focused tests and check 0/0. Grouped gate run-XjfCX5: spotlight count and keyboard sequence still expect the pre-S13 guide. Assertions corrected in 3ca70a2b4, integrated 6f05dbd2f. Four focused unit tests passed; corrected keyboard case passed in run-LFqhmW. | — |
 | S14. Room used: the Meter card | todo | — | Pending | — |
-| S15. Composer: field, chip row, Send and Stop | todo | — | Pending | — |
+| S15. Composer: field, chip row, Send and Stop | building | — | Lane D, port 4700. | — |
 | S16. Composer menus, trays and follow-ups | todo | — | Pending | — |
 | S17. Chat errors in the thread, and the drop area | todo | — | Pending | — |
 | S18. File card in chat | done | c19e9984d; merged 36fd9cd6c | Check 0/0; 11 affected suites passed across focused runs. Phone 44px targets covered by release spec. | — |
-| S19. File panel and viewer | building | a2bfa1387; partial integration f44271aa9 | Header, viewer and download passed 448 focused units and desktop/phone Chromium. Remaining gesture coverage is in progress. Approval review rejected File History under Knowledge Library rules (lines 175, 184). | Owner asked whether generated families may restore an earlier immutable output as a new current copy. |
+| S19. File panel and viewer | parked | a2bfa1387, 7aede1d33; merged 6762d3d13 | Independent viewer work complete: 448 and 344 focused unit passes, 10 report and two PDF browser cases. Isolated script-free HTML uses outside controls; all other applicable surfaces support gestures. Approval review rejected File History under Knowledge Library rules (lines 175, 184). | Owner asked whether generated families may restore an earlier immutable output as a new current copy. |
 | S20. Search palette | done | 56ae63b61; integrated 97ed63fb7 | Merge check 0/0, 305 focused tests. Corrected sheet and six Search browser regressions passed on integrated build; real Upload and Memory clicks verified. | — |
 | S21. Welcome and release slides, and the picture lightbox | todo | — | Pending | — |
 | S22. Home | todo | — | Pending. Lane D after S2, S3, S15 and S16. Reference: [Home mockup](../../design/ui-refresh-2026-12/mockups/home/index.html) | — |
