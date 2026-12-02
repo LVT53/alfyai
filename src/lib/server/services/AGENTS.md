@@ -142,7 +142,7 @@ knowledge.ts (facade — re-exports from below)
 **Capsule note**: `knowledge/capsules.ts` still summarizes workflow, but it is no longer the authority for document lineage. Keep document family/version continuity on artifact metadata plus links, not duplicated capsule payloads.
 
 **Normal Chat prompt note**: file-production workflow guidance belongs in the base prompt text (`src/lib/server/prompts.ts`, which `normal-chat-context.ts` assembles with the recorded prompt name and the turn guidance) and the app-owned AI SDK tool boundary (`normal-chat-tools/produce-file.ts` owns the model-facing `produce_file` contract). Keep its prompt contract aligned with the unified `produce_file` tool: source-first documents use `document_source`, program artifacts write final files to `/output`, successful work appears in chat as durable job-backed cards, and generic code-execution tools such as `run_python_repl` should not be used as a substitute when `produce_file` is available.
-Authenticated account-level personalization fields such as display name and email should also enter the model prompt through the Normal Chat context boundary, using the current request's authenticated user object instead of ad hoc route-local prompt fragments.
+The authenticated display name enters the model prompt through the Normal Chat context boundary. Never inject the account email into a model request.
 
 **Generated-file debug note**: when debugging missing chat files, the current server-side log prefixes are `[NORMAL_CHAT_CONTEXT]` for prompt-context preparation, `[FILE_PRODUCTION]` for production job lifecycle and validation, `[CHAT_STREAM]` for tool-call summaries and end-of-stream generated-file handling, `[CHAT_FILES]` for persistence/sync failures, plus `[MEMORY_MAINTENANCE]` for downstream continuity issues. Extend those prefixes instead of inventing new one-off log tags.
 **Selection-debug note**: document and memory observability should stay summary-level. `knowledge/context.ts` now emits `[CONTEXT] Working document selection` with the winning Working Document Selection signals and selected artifact ids, while projection-backed Memory Profile paths should use compact `[KNOWLEDGE_MEMORY]` and `[MEMORY_MAINTENANCE]` summaries. Extend those summaries instead of reintroducing noisy per-candidate logs.
@@ -253,7 +253,7 @@ task-state.ts (facade — 1,535 lines)
     - The route GET handler stays an auth/HTTP adapter that delegates to `getConversationDetail(...)` or `getConversationCards(...)`.
 - Upstream integrations:
   - [`src/lib/server/services/normal-chat-context.ts`](normal-chat-context.ts)
-    - Owns model-facing prompt assembly, outbound search/date guidance, context fit, and authenticated account-level prompt personalization fields such as display name and email.
+    - Owns model-facing prompt assembly, outbound search/date guidance, context fit, and authenticated display-name personalization in model prompts.
   - [`src/lib/server/services/normal-chat-model/`](normal-chat-model/)
     - Owns Vercel AI SDK/OpenAI-compatible plain and streaming model execution, provider-attempt/failover policy, provider usage mapping, tool-call events, and neutral model-run events.
   - [`src/lib/server/services/provider-model-runtime-defaults.ts`](provider-model-runtime-defaults.ts)

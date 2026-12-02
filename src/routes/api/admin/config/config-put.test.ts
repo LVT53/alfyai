@@ -76,14 +76,17 @@ import { GET, PUT } from "./+server";
 
 type RouteEvent = Parameters<typeof PUT>[0];
 
-function makeEvent(body: Record<string, unknown>): RouteEvent {
+function makeEvent(
+	body: Record<string, unknown>,
+	uiLanguage: "en" | "hu" = "en",
+): RouteEvent {
 	return {
 		request: new Request("http://localhost/api/admin/config", {
 			method: "PUT",
 			body: JSON.stringify(body),
 			headers: { "content-type": "application/json" },
 		}),
-		locals: { user: { id: "admin-1", role: "admin" } },
+		locals: { user: { id: "admin-1", role: "admin", uiLanguage } },
 		params: {},
 		url: new URL("http://localhost/api/admin/config"),
 		route: { id: "/api/admin/config" },
@@ -95,6 +98,50 @@ describe("PUT /api/admin/config validation", () => {
 		deleted.length = 0;
 		upserted.length = 0;
 		vi.clearAllMocks();
+	});
+
+	it("refuses a cloud title endpoint without saving any of the patch", async () => {
+		const response = await PUT(
+			makeEvent({
+				TITLE_GEN_URL: "https://cloud.example.invalid/v1",
+				TEI_TIMEOUT_MS: "5000",
+			}),
+		);
+
+		expect(response.status).toBe(400);
+		expect(await response.json()).toMatchObject({
+			error: "Choose an AlfyAI model for background processing.",
+			invalid: { TITLE_GEN_URL: { reason: "local-model-required" } },
+		});
+		expect(upserted).toEqual([]);
+		expect(deleted).toEqual([]);
+	});
+
+	it("explains the requirement in Hungarian when the admin saves a cloud caption endpoint", async () => {
+		const response = await PUT(
+			makeEvent({ LTX_CAPTION_URL: "https://cloud.example.invalid/v1" }, "hu"),
+		);
+		expect(response.status).toBe(400);
+		expect(await response.json()).toMatchObject({
+			error:
+				"A háttérben futó feladatokhoz válaszd az AlfyAI egyik saját modelljét.",
+			invalid: { LTX_CAPTION_URL: { reason: "local-model-required" } },
+		});
+		expect(upserted).toEqual([]);
+	});
+
+	it("accepts a paired local title endpoint and model", async () => {
+		const response = await PUT(
+			makeEvent({
+				TITLE_GEN_URL: "http://127.0.0.1:8133/v1",
+				TITLE_GEN_MODEL: "fake-title",
+			}),
+		);
+		expect(response.status).toBe(200);
+		expect(upserted).toEqual([
+			{ key: "TITLE_GEN_URL", value: "http://127.0.0.1:8133/v1" },
+			{ key: "TITLE_GEN_MODEL", value: "fake-title" },
+		]);
 	});
 
 	it("writes a value that is inside the registry's range", async () => {

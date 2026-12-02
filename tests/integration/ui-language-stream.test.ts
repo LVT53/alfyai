@@ -19,11 +19,11 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.hoisted(() => {
-	process.env.MODEL_1_BASEURL = "http://model1.fake/v1";
+	process.env.MODEL_1_BASEURL = "http://127.0.0.1:8131/v1";
 	process.env.MODEL_1_NAME = "fake-model-1";
 	process.env.MODEL_1_API_KEY = "k1";
 	process.env.MODEL_1_SYSTEM_PROMPT = "alfyai-nemotron";
-	process.env.MODEL_2_BASEURL = "http://model2.fake/v1";
+	process.env.MODEL_2_BASEURL = "http://127.0.0.1:8132/v1";
 	process.env.MODEL_2_NAME = "fake-model-2";
 	process.env.MODEL_2_API_KEY = "k2";
 	process.env.PARALLEL_API_KEY = "kp";

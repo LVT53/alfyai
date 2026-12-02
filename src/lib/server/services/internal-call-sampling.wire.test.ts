@@ -109,12 +109,12 @@ const qwenConfig = () =>
 		baseUrl: LOCAL_URL,
 		displayName: "Local Qwen",
 	});
-// A family the adapter has no sampling profile for.
+// A local model whose family has no sampling profile.
 const profilelessConfig = () =>
 	configFor({
 		modelName: "gpt-4.1",
-		baseUrl: CLOUD_URL,
-		displayName: "Cloud GPT",
+		baseUrl: LOCAL_URL,
+		displayName: "Local OpenAI-compatible model",
 	});
 
 function chatCompletion(content: string) {

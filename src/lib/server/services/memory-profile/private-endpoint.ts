@@ -1,21 +1,13 @@
 import { lookup } from "node:dns/promises";
 import { Agent as HttpAgent, request as httpRequest } from "node:http";
 import { Agent as HttpsAgent, request as httpsRequest } from "node:https";
-import { isIP } from "node:net";
-import { isPrivateHostname } from "../connections/host-locality";
+import { isPrivateServiceAddress } from "$lib/server/outbound/private-service-address";
 import { NativeMemoryError } from "./contracts";
 
 class PrivateMemoryEndpointError extends Error {
 	constructor() {
 		super("Memory destination is outside the deployment's private endpoints");
 	}
-}
-
-function isPrivateServiceAddress(host: string): boolean {
-	const family = isIP(host);
-	if (family === 4)
-		return isPrivateHostname(host) && !/^(?:0\.|169\.254\.)/.test(host);
-	return family === 6 && (host === "::1" || /^f[cd][a-f0-9]{2}:/i.test(host));
 }
 
 function hostOf(url: URL): string {
@@ -54,6 +46,20 @@ export function approvedMemoryBase(
 	)
 		throw new PrivateMemoryEndpointError();
 	return base;
+}
+
+/** Native curation must use its admission gateway at the configured origin. */
+export function isMemoryInferenceGatewayPath(
+	target: URL,
+	gateway: URL,
+): boolean {
+	return (
+		target.origin === gateway.origin &&
+		[gateway.pathname, `${gateway.pathname}/chat/completions`].includes(
+			target.pathname.replace(/\/+$/, ""),
+		) &&
+		!target.search
+	);
 }
 
 type BeforeDispatch = () => void | Promise<void>;

@@ -119,8 +119,8 @@ describe("every model call takes its sampling from the one route", () => {
 			// ADR-0071 requires this exact private admission path. The shared
 			// control-model sender still builds the request and applies sampling.
 			{
-				file: "lib/server/services/memory-profile/curation.ts",
-				line: `![gateway.pathname, \`\${gateway.pathname}/chat/completions\`].includes(`,
+				file: "lib/server/services/memory-profile/private-endpoint.ts",
+				line: `[gateway.pathname, \`\${gateway.pathname}/chat/completions\`].includes(`,
 			},
 			// The provider key check: a one-token liveness ping nobody reads.
 			{
@@ -129,11 +129,11 @@ describe("every model call takes its sampling from the one route", () => {
 			},
 			// The LTX caption rewrite (video-caption.ts): a fixed temperature-0
 			// machine rewrite of the person's own motion idea, sent to the
-			// admin-config-set caption endpoint — no streaming, no tools, and the
+			// admin-config-set local caption endpoint — no streaming, no tools, and the
 			// person never reads the request or the answer as prose.
 			{
 				file: "lib/server/services/video-caption.ts",
-				line: '"/v1/chat/completions",',
+				line: 'const url = buildOpenAICompatibleUrl(endpoint, "/v1/chat/completions");',
 			},
 		]);
 	});

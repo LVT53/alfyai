@@ -24,11 +24,11 @@ import {
 } from "vitest";
 
 vi.hoisted(() => {
-	process.env.MODEL_1_BASEURL = "http://model1.fake/v1";
+	process.env.MODEL_1_BASEURL = "http://127.0.0.1:8131/v1";
 	process.env.MODEL_1_NAME = "fake-model-1";
 	process.env.MODEL_1_API_KEY = "k1";
 	process.env.MODEL_1_SYSTEM_PROMPT = "alfyai-nemotron";
-	process.env.MODEL_2_BASEURL = "http://model2.fake/v1";
+	process.env.MODEL_2_BASEURL = "http://127.0.0.1:8132/v1";
 	process.env.MODEL_2_NAME = "fake-model-2";
 	process.env.MODEL_2_API_KEY = "k2";
 });
@@ -185,7 +185,7 @@ function provider(canSee: boolean) {
 		modelId: "model1" as const,
 		name: "fake",
 		displayName: "Fake Model",
-		baseUrl: "http://model1.fake/v1",
+		baseUrl: "http://127.0.0.1:8131/v1",
 		modelName: "fake-model-1",
 		apiKey: "k1",
 		...(canSee ? { capabilities: SEEING } : {}),

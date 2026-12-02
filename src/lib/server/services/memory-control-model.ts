@@ -90,6 +90,7 @@ export async function callMemoryControlModel(
 	const deterministicTemperature = params.temperature ?? 0;
 	const res = await sendJsonControlMessage(params.userMessage, params.modelId, {
 		systemPrompt: params.systemPrompt,
+		localOnly: true,
 		// A deterministic JSON extraction keeps its own temperature; prose a
 		// person reads takes the family sampling profile, and a family without
 		// one keeps the 0 this adapter always sent.

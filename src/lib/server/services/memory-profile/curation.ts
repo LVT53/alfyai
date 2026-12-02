@@ -17,6 +17,7 @@ import { NativeMemoryError } from "./hindsight-client";
 import {
 	approvedMemoryBase,
 	fetchPrivateMemory,
+	isMemoryInferenceGatewayPath,
 	privateMemoryUrl,
 } from "./private-endpoint";
 export interface EditIntent {
@@ -221,13 +222,7 @@ export function createCurationModel(
 			} catch {
 				throw new NativeMemoryError("memory_curation_model_not_local", true);
 			}
-			if (
-				target.origin !== gateway.origin ||
-				![gateway.pathname, `${gateway.pathname}/chat/completions`].includes(
-					target.pathname.replace(/\/+$/, ""),
-				) ||
-				target.search
-			)
+			if (!isMemoryInferenceGatewayPath(target, gateway))
 				throw new NativeMemoryError("memory_curation_admission_required", true);
 		};
 		const provider = modelId

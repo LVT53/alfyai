@@ -45,14 +45,14 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.hoisted(() => {
-	process.env.MODEL_1_BASEURL = "http://model1.fake/v1";
+	process.env.MODEL_1_BASEURL = "http://127.0.0.1:8131/v1";
 	process.env.MODEL_1_NAME = "fake-model-1";
 	process.env.MODEL_1_API_KEY = "k1";
 	process.env.MODEL_1_SYSTEM_PROMPT = "alfyai-nemotron";
-	process.env.MODEL_2_BASEURL = "http://model2.fake/v1";
+	process.env.MODEL_2_BASEURL = "http://127.0.0.1:8132/v1";
 	process.env.MODEL_2_NAME = "fake-model-2";
 	process.env.MODEL_2_API_KEY = "k2";
-	process.env.TITLE_GEN_URL = "http://title.fake/v1";
+	process.env.TITLE_GEN_URL = "http://127.0.0.1:8133/v1";
 	process.env.TITLE_GEN_MODEL = "fake-title";
 	process.env.TITLE_GEN_API_KEY = "kt";
 	process.env.PARALLEL_API_KEY = "kp";
@@ -478,6 +478,9 @@ describe("the app's requests hold no server-authored Hungarian, whatever the acc
 					return; // written in the UI language by design (above)
 				}
 				const seen = (await requestsOf(account, driver)).flat();
+				for (const { body } of seen) {
+					expect(JSON.stringify(body)).not.toContain(account.email);
+				}
 				// A driver that sent nothing proves nothing (the 60 s thought-step
 				// cap, a skipped consolidation): the call must have happened.
 				if (driver.name !== "memory consolidation")
@@ -573,6 +576,22 @@ describe("the UI language reaches no request but the status line's (I2)", () => 
 			expect(JSON.stringify(hungarian?.body), name).toContain("Hungarian");
 		}
 	}, 60_000);
+});
+
+it("keeps the account email out of a cloud chat even when it is the display-name fallback", async () => {
+	const message = "What is my email address?";
+	const unnamed = {
+		...en,
+		user: () => ({ ...en.user(), displayName: en.email }),
+	};
+	const requests = await capture("cloud chat with an unnamed account", () =>
+		driveChat(unnamed, message, en.fresh),
+	);
+	expect(requests.length).toBeGreaterThan(0);
+	for (const { body } of requests) {
+		expect(JSON.stringify(body)).not.toContain(en.email);
+		expect(JSON.stringify(body)).not.toContain("Display Name:");
+	}
 });
 
 // The resume of a reply that asked the person ("Ask me first", Review Focus 5):

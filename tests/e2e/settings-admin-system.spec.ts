@@ -1,4 +1,10 @@
+import { randomUUID } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
+import {
+	AI_SMOKE_API_KEY,
+	AI_SMOKE_MODEL_ID,
+} from "../fixtures/ai/openai-compatible-scenarios";
+import { createOpenAICompatibleProviderHarness } from "../mocks/ai-provider/openai-compatible-provider";
 
 // Smoke coverage for the redesigned admin System screen: every page in the
 // navigator opens and shows the card that belongs to it, the save bar reports
@@ -91,6 +97,73 @@ test.describe("Admin System screen", () => {
 		await expect(page.getByTestId("advanced-env-only")).toContainText(
 			"SESSION_SECRET",
 		);
+	});
+
+	test("refuses a cloud title model and keeps the edit pending", async ({
+		page,
+	}) => {
+		const fake = createOpenAICompatibleProviderHarness();
+		let providerId: string | undefined;
+		await fake.start();
+		try {
+			const created = await page.request.post("/api/admin/providers", {
+				data: {
+					name: `h1_cloud_${randomUUID()}`,
+					displayName: "Synthetic cloud provider",
+					baseUrl: fake.baseURL,
+					apiKey: AI_SMOKE_API_KEY,
+				},
+			});
+			expect(created.ok()).toBe(true);
+			const { provider } = (await created.json()) as {
+				provider: { id: string };
+			};
+			providerId = provider.id;
+			const createdModels = await page.request.post(
+				`/api/admin/providers/${providerId}/models/batch`,
+				{
+					data: {
+						models: [
+							{ name: AI_SMOKE_MODEL_ID, displayName: "Synthetic cloud model" },
+						],
+					},
+				},
+			);
+			expect(createdModels.ok()).toBe(true);
+			// Creation checks the local fake. Updating its address makes the stored
+			// provider cloud-classified without contacting an outside service.
+			const edited = await page.request.put(
+				`/api/admin/providers/${providerId}`,
+				{
+					data: { baseUrl: "https://cloud.example.invalid/v1" },
+				},
+			);
+			expect(edited.ok()).toBe(true);
+
+			await openSystemScreen(page);
+			await page.getByTestId("system-nav-aiTasks").click();
+			const field = page.getByRole("combobox", {
+				name: /^Title Generator Model/,
+			});
+			await field.selectOption(`provider:${providerId}`);
+			await page.getByTestId("system-save").click();
+
+			const bar = page.getByTestId("system-save-bar");
+			await expect(bar.getByRole("alert")).toHaveText(
+				"Choose an AlfyAI model for background processing.",
+			);
+			await expect(bar).toHaveAttribute("data-pending", "1");
+			await expect(field).toHaveValue(`provider:${providerId}`);
+			await expect(page.getByTestId("system-save")).toBeEnabled();
+		} finally {
+			await fake.stop();
+			if (providerId) {
+				const deleted = await page.request.delete(
+					`/api/admin/providers/${providerId}`,
+				);
+				expect(deleted.ok()).toBe(true);
+			}
+		}
 	});
 
 	test("filters the Advanced page down to one group", async ({ page }) => {

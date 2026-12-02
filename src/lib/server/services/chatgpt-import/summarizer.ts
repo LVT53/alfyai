@@ -1,9 +1,11 @@
 import { generateText } from "ai";
 import { getConfig } from "$lib/server/config-store";
+import { fetchLocalModel } from "$lib/server/outbound/private-model";
+import { createOpenAICompatibleProviderForNormalChatModelRun } from "$lib/server/services/normal-chat-model";
 import {
-	createOpenAICompatibleProviderForNormalChatModelRun,
-	resolveNormalChatModelRunProvider,
-} from "$lib/server/services/normal-chat-model";
+	resolveConfiguredLocalSummaryProvider,
+	resolveLocalHelperProvider,
+} from "$lib/server/services/normal-chat-model/local-helper-provider";
 import {
 	type ModelCallSampling,
 	resolveModelCallSampling,
@@ -26,10 +28,6 @@ type SummaryModelCall = {
 	model: SummaryLanguageModel;
 	sampling: ModelCallSampling;
 };
-type SummaryRuntimeConfig = NonNullable<
-	Parameters<typeof resolveNormalChatModelRunProvider>[1]
->;
-
 export function estimateChars(
 	messages: { role: string; content: string }[],
 ): number {
@@ -90,12 +88,15 @@ async function createSummaryModelProvider(): Promise<{
 	sampling: ModelCallSampling;
 }> {
 	const config = getConfig();
-	const modelProvider = await resolveNormalChatModelRunProvider(
-		"model1",
-		config as SummaryRuntimeConfig,
-	);
+	const modelProvider =
+		(await resolveLocalHelperProvider("model1", config)) ??
+		(await resolveConfiguredLocalSummaryProvider(config));
+	if (!modelProvider) {
+		throw new Error("Conversation import requires a local summary model");
+	}
 
 	const openaiCompatible = createOpenAICompatibleProviderForNormalChatModelRun({
+		fetch: fetchLocalModel,
 		provider: modelProvider,
 		includeUsage: true,
 		normalizeStreaming: false,

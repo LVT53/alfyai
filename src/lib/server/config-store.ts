@@ -8,6 +8,7 @@ import {
 } from "$lib/model-context-defaults";
 import { deriveMaxMessageLengthFromContextTokens } from "$lib/model-limit-presets";
 import type { ModelId } from "$lib/model-types";
+import { isLocalModelUrl } from "$lib/server/outbound/private-model";
 import { db } from "./db";
 import { adminConfig } from "./db/schema";
 import type { ImageModel, ModelConfig } from "./env";
@@ -1636,7 +1637,8 @@ export function isVideoCaptionConfigured(
 	> = runtimeConfig,
 ): boolean {
 	return (
-		config.ltxCaptionUrl.trim() !== "" && config.ltxCaptionModel.trim() !== ""
+		isLocalModelUrl(config.ltxCaptionUrl) &&
+		config.ltxCaptionModel.trim() !== ""
 	);
 }
 

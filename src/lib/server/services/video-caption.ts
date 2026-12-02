@@ -28,6 +28,10 @@ import {
 	getLtxCaptionUrl,
 	isVideoCaptionConfigured,
 } from "$lib/server/config-store";
+import {
+	fetchLocalModel,
+	isLocalModelUrl,
+} from "$lib/server/outbound/private-model";
 import type { LtxVideoVariant } from "$lib/server/services/images/comfyui/ltx-spec";
 import type { VideoDurationSeconds } from "$lib/server/services/images/video/request";
 import { buildOpenAICompatibleUrl } from "$lib/server/services/openai-compatible-url";
@@ -206,9 +210,10 @@ export async function buildVideoPrompt(
 	options: VideoCaptionOptions = {},
 ): Promise<string> {
 	const motion = idea.trim();
-	if (!isVideoCaptionConfigured()) return motion;
+	const endpoint = getLtxCaptionUrl();
+	if (!isVideoCaptionConfigured() || !isLocalModelUrl(endpoint)) return motion;
 	try {
-		const caption = await requestCaption(motion, options);
+		const caption = await requestCaption(endpoint, motion, options);
 		if (caption && UNSEEN_IMAGE.test(caption)) {
 			console.warn(
 				"[VIDEO] The caption spoke of an image it was not shown; using the motion idea",
@@ -226,53 +231,54 @@ export async function buildVideoPrompt(
 
 /** One OpenAI-compatible chat completion; the caption, or null for nothing usable. */
 async function requestCaption(
+	endpoint: string,
 	motion: string,
 	options: VideoCaptionOptions,
 ): Promise<string | null> {
-	const url = buildOpenAICompatibleUrl(
-		getLtxCaptionUrl(),
-		"/v1/chat/completions",
-	);
+	const url = buildOpenAICompatibleUrl(endpoint, "/v1/chat/completions");
 	const apiKey = getLtxCaptionApiKey().trim();
 	const timeout = AbortSignal.timeout(VIDEO_CAPTION_TIMEOUT_MS);
 	const signal = options.signal
 		? AbortSignal.any([options.signal, timeout])
 		: timeout;
-	const fetchImpl = options.fetchImpl ?? fetch;
-	const response = await fetchImpl(url, {
-		method: "POST",
-		headers: {
-			"content-type": "application/json",
-			...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}),
-		},
-		body: JSON.stringify({
-			model: getLtxCaptionModel(),
-			messages: [
-				{
-					role: "system",
-					content: captionSystemMessage(
-						captionRules(
-							options.variant ?? "standard",
-							options.fromText === true,
-							options.durationSeconds ?? 5,
+	const response = await fetchLocalModel(
+		url,
+		{
+			method: "POST",
+			headers: {
+				"content-type": "application/json",
+				...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}),
+			},
+			body: JSON.stringify({
+				model: getLtxCaptionModel(),
+				messages: [
+					{
+						role: "system",
+						content: captionSystemMessage(
+							captionRules(
+								options.variant ?? "standard",
+								options.fromText === true,
+								options.durationSeconds ?? 5,
+							),
 						),
-					),
-				},
-				{ role: "user", content: `User Raw Input Prompt: ${motion}.` },
-			],
-			temperature: 0,
-			stream: false,
-			// A reasoning model answers with its thinking and an empty `content`
-			// (measured: 2.8k tokens of reasoning, 0 characters of caption, and the
-			// token cap spent before the answer started), so the rewrite asks for
-			// the template without thinking. A server that does not know the field
-			// ignores it, and one that rejects it fails into the same fallback the
-			// person's own wording is.
-			chat_template_kwargs: { enable_thinking: false },
-			max_tokens: 1200,
-		}),
-		signal,
-	});
+					},
+					{ role: "user", content: `User Raw Input Prompt: ${motion}.` },
+				],
+				temperature: 0,
+				stream: false,
+				// A reasoning model answers with its thinking and an empty `content`
+				// (measured: 2.8k tokens of reasoning, 0 characters of caption, and the
+				// token cap spent before the answer started), so the rewrite asks for
+				// the template without thinking. A server that does not know the field
+				// ignores it, and one that rejects it fails into the same fallback the
+				// person's own wording is.
+				chat_template_kwargs: { enable_thinking: false },
+				max_tokens: 1200,
+			}),
+			signal,
+		},
+		options.fetchImpl,
+	);
 	if (!response.ok) {
 		throw new Error(`The caption endpoint answered ${response.status}.`);
 	}

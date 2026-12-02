@@ -45,6 +45,15 @@ function jsonResponse(content: unknown): Response {
 	});
 }
 
+it("uses the original motion without dispatching to a legacy cloud endpoint", async () => {
+	config.url = "https://cloud.example.invalid/v1";
+	const fetchImpl = vi.fn(async () => jsonResponse("A cloud caption."));
+	expect(await buildVideoPrompt("A cat jumps", { fetchImpl })).toBe(
+		"A cat jumps",
+	);
+	expect(fetchImpl).not.toHaveBeenCalled();
+});
+
 describe("the official LTX instruction", () => {
 	it("is the vendored ComfyUI LTX24_I2V_SYSTEM_PROMPT, byte for byte", () => {
 		// Pinned: the text is ComfyUI's (comfy_extras/nodes_textgen.py), not ours
