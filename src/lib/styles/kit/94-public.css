@@ -16,6 +16,8 @@
 	color: var(--text-primary);
 }
 .public-page--read {
+	--section-index-w: 19rem;
+	--section-body-w: 42rem;
 	--public-bar-w: calc(
 		var(--section-index-w, 224px) +
 		var(--space-xl) +
@@ -57,6 +59,12 @@
 	font-size: var(--text-base);
 	font-weight: 600;
 	letter-spacing: -0.02em;
+}
+.public-bar-end {
+	display: flex;
+	align-items: center;
+	gap: var(--space-xs);
+	min-width: 0;
 }
 /* the language switch: two plain links, the current one quiet and not underlined */
 .public-lang {
@@ -135,6 +143,10 @@
 	align-items: center;
 	text-align: center;
 }
+.public-head--start {
+	align-items: flex-start;
+	text-align: start;
+}
 .public-mark {
 	display: block;
 	flex: none;
@@ -155,6 +167,11 @@
 	color: var(--text-primary);
 	text-wrap: balance;
 }
+.public-title--hero {
+	font-size: 3.5rem;
+	line-height: 1.12;
+	letter-spacing: -0.02em;
+}
 .public-line {
 	max-width: 26rem;
 	margin: 12px auto 0;
@@ -162,6 +179,10 @@
 	line-height: 1.6;
 	color: var(--text-muted);
 	text-wrap: balance;
+}
+.public-head--start .public-line {
+	max-width: var(--section-body-w, 880px);
+	margin-left: 0;
 }
 .public-body {
 	display: flex;
@@ -198,6 +219,28 @@
 	.public-body .input:not(.public-code) {
 		font-size: 1rem;
 	}
+}
+
+.public-example {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-md);
+	box-sizing: border-box;
+	width: 100%;
+	max-width: 36rem;
+	margin: 0 auto;
+	padding: var(--space-lg);
+	border-radius: 20px;
+	background-color: var(--surface-overlay);
+	text-align: start;
+}
+.public-example-cap {
+	display: flex;
+	align-items: center;
+	gap: var(--space-sm);
+	margin: 0;
+	font-size: var(--text-sm);
+	color: var(--text-muted);
 }
 
 /* ---- the foot: About and Privacy ---- */
@@ -254,6 +297,28 @@
 
 	.public-title {
 		font-size: 1.625rem;
+	}
+
+	.public-title--hero {
+		font-size: 2.25rem;
+	}
+
+	.public-example {
+		padding: var(--space-md);
+		border-radius: 16px;
+	}
+
+	.public-sign-in {
+		min-height: 44px;
+	}
+
+	.public-bar-inner:has(.public-sign-in) {
+		flex-wrap: wrap;
+		column-gap: var(--space-xs);
+	}
+
+	.public-bar-inner:has(.public-sign-in) .public-lang-option {
+		padding-inline: var(--space-sm);
 	}
 }
 

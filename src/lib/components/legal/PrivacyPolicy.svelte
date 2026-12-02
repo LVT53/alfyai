@@ -1,77 +1,109 @@
 <script lang="ts">
-// Redesign R6 (ADR 0044 Decision 5) — the styled privacy policy, rendered at
-// the public /privacy route (src/routes/privacy/+page.svelte), the ONE
-// surface for the policy (no in-app modal — the Settings profile row just
-// links to /privacy). Content lives in src/lib/i18n/legal.ts (en+hu).
-import { t, type I18nKey } from "$lib/i18n";
+import SectionIndex from "$lib/components/ui/SectionIndex.svelte";
+import { t } from "$lib/i18n";
 import { PRIVACY_POLICY_SECTIONS } from "$lib/i18n/legal";
+
+let { scrollRoot }: { scrollRoot?: HTMLElement } = $props();
+
+type PolicyBlock = { paragraph: string } | { bullets: string[] };
+
+function policyBlocks(body: string): PolicyBlock[] {
+	const blocks: PolicyBlock[] = [];
+	for (const line of body.split("\n")) {
+		if (!line) continue;
+		if (line.startsWith("• ")) {
+			const previous = blocks.at(-1);
+			if (previous && "bullets" in previous)
+				previous.bullets.push(line.slice(2));
+			else blocks.push({ bullets: [line.slice(2)] });
+		} else {
+			blocks.push({ paragraph: line });
+		}
+	}
+	return blocks;
+}
+
+const sections = $derived(
+	PRIVACY_POLICY_SECTIONS.map((id) => ({
+		id,
+		label: $t(`legal.privacy.section.${id}.title`),
+		blocks: policyBlocks($t(`legal.privacy.section.${id}.body`)),
+	})),
+);
 </script>
 
-<div class="privacy-policy">
-  <h1 class="privacy-policy-title">{$t('legal.privacy.title')}</h1>
-  <p class="privacy-policy-updated">
-    {$t('legal.privacy.lastUpdatedLabel')}: {$t('legal.privacy.lastUpdatedDate')}
-  </p>
-  <p class="privacy-policy-intro">{$t('legal.privacy.intro')}</p>
+<div class="public-head public-head--start">
+	<h1 class="public-title">{$t("legal.privacy.title")}</h1>
+	<p class="public-line">{$t("legal.privacy.lastUpdatedLabel")}: {$t("legal.privacy.lastUpdatedDate")}</p>
+</div>
+<p class="policy-intro">{$t("legal.privacy.intro")}</p>
 
-  {#each PRIVACY_POLICY_SECTIONS as section (section)}
-    <section class="privacy-policy-section">
-      <h2 class="privacy-policy-section-title">
-        {$t(`legal.privacy.section.${section}.title` as I18nKey)}
-      </h2>
-      <p class="privacy-policy-section-body">
-        {$t(`legal.privacy.section.${section}.body` as I18nKey)}
-      </p>
-    </section>
-  {/each}
+<div class="section-layout policy-layout">
+	<SectionIndex mode="scroll" items={sections} ariaLabel={$t("legal.privacy.indexLabel")} {scrollRoot} columnEl={scrollRoot} />
+	<div class="section-body">
+		{#each sections as { id, label, blocks } (id)}
+			<section {id} data-section={id}>
+				<h2 class="section-heading">{label}</h2>
+				<div class="policy-text">
+					{#each blocks as block}
+						{#if "bullets" in block}
+							<ul>
+								{#each block.bullets as bullet}
+									<li>{bullet}</li>
+								{/each}
+							</ul>
+						{:else}
+							<p>{block.paragraph}</p>
+						{/if}
+					{/each}
+				</div>
+			</section>
+		{/each}
+	</div>
 </div>
 
 <style>
-	.privacy-policy {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-lg);
-		max-width: 720px;
+	.policy-intro,
+	.policy-text {
+		overflow-wrap: anywhere;
+		line-height: 1.7;
 	}
 
-	.privacy-policy-title {
-		font-size: 1.5rem;
-		font-weight: 600;
-		color: var(--text-primary);
-		margin: 0;
+	.policy-intro {
+		margin: var(--space-md) 0 0;
+		max-width: var(--section-body-w);
 	}
 
-	.privacy-policy-updated {
-		font-size: 0.8125rem;
-		color: var(--text-muted);
-		margin: 0;
+	.policy-layout {
+		margin-top: var(--space-xl);
 	}
 
-	.privacy-policy-intro {
+	.policy-text {
+		margin-top: var(--space-sm);
 		font-size: 0.9375rem;
-		line-height: 1.6;
-		color: var(--text-secondary);
-		margin: 0;
 	}
 
-	.privacy-policy-section {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-xs);
+	.policy-text p,
+	.policy-text ul {
+		margin: 0 0 var(--space-sm);
 	}
 
-	.privacy-policy-section-title {
-		font-size: 1rem;
-		font-weight: 600;
-		color: var(--text-primary);
-		margin: 0;
+	.policy-text ul {
+		padding-inline-start: var(--space-lg);
+		list-style: disc;
 	}
 
-	.privacy-policy-section-body {
-		font-size: 0.875rem;
-		line-height: 1.65;
-		color: var(--text-secondary);
-		margin: 0;
-		white-space: pre-line;
+	.policy-text li + li {
+		margin-top: var(--space-sm);
+	}
+
+	@media (width < 640px) {
+		.policy-layout {
+			margin-top: var(--space-lg);
+		}
+
+		.policy-text {
+			font-size: 1rem;
+		}
 	}
 </style>

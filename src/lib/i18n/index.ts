@@ -1,5 +1,6 @@
 import { derived } from "svelte/store";
 import { uiLanguage } from "$lib/stores/settings";
+import aboutDict from "./about";
 import artifactsDict from "./artifacts";
 import chatDict from "./chat";
 import commonDict from "./common";
@@ -48,6 +49,7 @@ import toolRowsDict from "./tool-rows";
 const dictionary = {
 	en: {
 		...commonDict.en,
+		...aboutDict.en,
 		...artifactsDict.en,
 		...chatDict.en,
 		...connectionsDict.en,
@@ -63,6 +65,7 @@ const dictionary = {
 	},
 	hu: {
 		...commonDict.hu,
+		...aboutDict.hu,
 		...artifactsDict.hu,
 		...chatDict.hu,
 		...connectionsDict.hu,

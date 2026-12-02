@@ -84,17 +84,17 @@ const MAY_NAME_THE_SERIF: MayNameTheSerif = {
 		sets: "the Feature Guide page title",
 		ways: ["class"],
 	},
-	"src/routes/about/+page.svelte": {
-		sets: "the public About page title",
-		ways: ["token"],
-	},
 	"src/lib/styles/kit/94-public.css": {
-		sets: "public page titles",
+		sets: "shared public page titles, including About and Privacy",
 		ways: ["token"],
 	},
-	"src/routes/+error.svelte": {
-		sets: "the error page title",
-		ways: ["class"],
+	"src/lib/styles/kit/70-states.css": {
+		sets: "the error title inside the app shell",
+		ways: ["token"],
+	},
+	"src/error.html": {
+		sets: "the standalone fallback error page title",
+		ways: ["family"],
 	},
 };
 

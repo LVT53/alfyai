@@ -5,6 +5,8 @@ import ts from "typescript";
 type I18nLanguage = "en" | "hu";
 
 const AUDITED_PREFIXES = [
+	"about.",
+	"legal.privacy.indexLabel",
 	"admin.composerCommandRegistry",
 	"admin.systemSkills.",
 	// The artifact family (Feature 2): the chat header's count button, the
