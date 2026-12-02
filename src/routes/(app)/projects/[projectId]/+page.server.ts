@@ -1,4 +1,4 @@
-import { redirect } from "@sveltejs/kit";
+import { error, redirect } from "@sveltejs/kit";
 import { getProjectPageData } from "$lib/server/services/projects";
 import type { PageServerLoad } from "./$types";
 
@@ -7,9 +7,7 @@ import type { PageServerLoad } from "./$types";
  * heading needs. Everything else the page renders (the composer's own limits,
  * the user, the personality) arrives from the `(app)` layout.
  *
- * A project that is not the user's is a redirect home rather than a 403 or a
- * 404 page: another user's project must be indistinguishable from one that
- * does not exist, so nothing here logs the id or names the project.
+ * Missing projects and projects owned by another user produce the same 404.
  */
 export const load: PageServerLoad = async (event) => {
 	const user = event.locals.user;
@@ -25,7 +23,7 @@ export const load: PageServerLoad = async (event) => {
 		projectId: event.params.projectId,
 	});
 	if (!pageData) {
-		throw redirect(302, "/");
+		error(404, { message: "Project not found", resource: "project" });
 	}
 
 	return pageData;

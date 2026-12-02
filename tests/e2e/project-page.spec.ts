@@ -642,10 +642,12 @@ test.describe("Project page", () => {
 		await expect(page.getByTestId("project-stats")).toContainText("1 chat");
 	});
 
-	test("redirects home for another user's project id", async ({ page }) => {
+	test("shows the same 404 for another user's project as for a missing project", async ({
+		page,
+	}) => {
 		// A project that exists and is somebody else's must be indistinguishable
 		// from one that does not exist: no name, no chats, no hint that it is
-		// real — just the landing page.
+		// real.
 		const otherUserId = `e2e-other-${randomUUID()}`;
 		const foreignName = `Someone else's trip ${randomUUID().slice(0, 8)}`;
 		const foreignProjectId = randomUUID();
@@ -660,15 +662,14 @@ test.describe("Project page", () => {
 			name: foreignName,
 		});
 
-		await page.goto(`/projects/${foreignProjectId}`, {
-			waitUntil: "domcontentloaded",
-		});
-
-		await expect(page).toHaveURL(/\/$/, { timeout: 15000 });
-		await expect(page.getByTestId("message-input")).toBeVisible({
-			timeout: 15000,
-		});
-		await expect(page.getByText(foreignName)).toHaveCount(0);
+		for (const projectId of [foreignProjectId, randomUUID()]) {
+			const response = await page.goto(`/projects/${projectId}`);
+			expect(response?.status()).toBe(404);
+			await expect(
+				page.getByRole("heading", { name: "This project doesn't exist" }),
+			).toBeVisible();
+			await expect(page.getByText(foreignName)).toHaveCount(0);
+		}
 	});
 
 	test("keeps the incognito arm on the project page and creates an incognito chat in the project", async ({

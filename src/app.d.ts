@@ -1,5 +1,9 @@
 declare global {
 	namespace App {
+		interface Error {
+			message: string;
+			resource?: "chat" | "project";
+		}
 		interface Locals {
 			user: import("$lib/server/services/auth-types").SessionUser | null;
 		}

@@ -140,7 +140,8 @@
 	line-height: 1.6;
 	color: var(--text-muted);
 }
-:where(.empty[data-kit]) > .empty-actions {
+:where(.empty[data-kit]) > .empty-actions,
+:where(.public-head) + .empty-actions {
 	display: flex;
 	flex-wrap: wrap;
 	justify-content: center;
@@ -149,6 +150,42 @@
 }
 .empty:where([data-kit]).empty--compact {
 	padding: var(--space-lg) var(--space-md);
+}
+
+/* ---- page-level empty state ---- */
+.empty:where([data-kit]).empty--page {
+	flex: 1 1 auto;
+	justify-content: safe center;
+	box-sizing: border-box;
+	width: 100%;
+	max-width: 32rem;
+	padding: var(--space-2xl) var(--space-md);
+	gap: var(--space-sm);
+}
+.empty--page .empty-icon {
+	width: 48px;
+	height: 48px;
+	border-radius: var(--radius-lg);
+	margin-bottom: var(--space-xs);
+}
+.empty--page .empty-title {
+	margin: 0;
+	font-family: var(--font-serif);
+	font-size: 1.75rem;
+	font-weight: 400;
+	line-height: 1.25;
+	letter-spacing: -0.02em;
+	text-wrap: balance;
+}
+@media (max-width: 639px) {
+	.empty--page .empty-title {
+		font-size: 1.5rem;
+	}
+}
+.empty--page .empty-text {
+	max-width: 24rem;
+	font-size: var(--text-base);
+	line-height: 1.6;
 }
 
 /* ---- "couldn't open": a quiet line and Try again, the same on every kind of body ---- */
