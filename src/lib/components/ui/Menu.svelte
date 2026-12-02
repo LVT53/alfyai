@@ -10,7 +10,7 @@ import {
 } from "$lib/utils/motion";
 import { t } from "$lib/i18n";
 import { portalToBody } from "$lib/utils/portal";
-import { isPhoneViewport } from "$lib/utils/viewport.svelte";
+import { isPhoneViewport, viewportTier } from "$lib/utils/viewport.svelte";
 import {
 	deregisterDialog,
 	isTopmostDialog,
@@ -68,13 +68,22 @@ $effect.pre(() => {
 	const landscape = window.matchMedia?.(
 		"(pointer: coarse) and (orientation: landscape) and (max-height: 480px)",
 	);
+	// Only switch the drawer to a sheet while a higher notice could cover
+	// its anchored options. The desktop and unobstructed drawer still anchor.
+	const drawer = trigger?.closest("[data-sidebar-drawer], .menu--sheet");
+	const notices = drawer ? document.querySelector(".notice-layer") : null;
 	const measure = () => {
-		phone = isPhoneViewport() || Boolean(landscape?.matches);
+		const noticeInDrawer =
+			viewportTier() !== "desktop" && Boolean(notices?.firstElementChild);
+		phone = isPhoneViewport() || Boolean(landscape?.matches) || noticeInDrawer;
 	};
+	const noticeChanges = notices ? new MutationObserver(measure) : null;
+	if (notices) noticeChanges?.observe(notices, { childList: true });
 	measure();
 	window.addEventListener("resize", measure);
 	landscape?.addEventListener?.("change", measure);
 	return () => {
+		noticeChanges?.disconnect();
 		window.removeEventListener("resize", measure);
 		landscape?.removeEventListener?.("change", measure);
 	};

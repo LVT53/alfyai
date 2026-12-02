@@ -1709,9 +1709,9 @@ describe("SettingsAdminCampaignsPane", () => {
 			await waitForEditor("Two-factor authentication");
 
 			expect(screen.getByTestId("note-body-hint")).toHaveTextContent(
-				"One short sentence: what this feature does for you. It appears on one line beside the action.",
+				"Briefly say what the feature does. Aim for 200 characters on a phone.",
 			);
-			expect(screen.getByText(/\/ 120$/)).toBeInTheDocument();
+			expect(screen.getByText(/\/ 200$/)).toBeInTheDocument();
 		});
 
 		it("previews the reader's strip, with no device toggle and no announcement modal", async () => {

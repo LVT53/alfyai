@@ -7,6 +7,7 @@ import { goto, replaceState } from "$app/navigation";
 import Header from "$lib/components/layout/Header.svelte";
 import Sidebar from "$lib/components/layout/Sidebar.svelte";
 import ConfirmHost from "$lib/components/ui/ConfirmHost.svelte";
+import NoticeLayer from "$lib/components/ui/NoticeLayer.svelte";
 import Toast from "$lib/components/ui/Toast.svelte";
 import CampaignModal from "$lib/components/campaigns/CampaignModal.svelte";
 import FeatureNoteStrip from "$lib/components/campaigns/FeatureNoteStrip.svelte";
@@ -164,12 +165,6 @@ const serverUpdateWatch = createServerUpdateWatch({
 		serverDraining = false;
 	},
 });
-// The session row and its announcement read the same store, which the browser
-// transports update from the server's own refusals (see $lib/stores/session).
-// Not $state: it is only ever compared against the store's counter inside the
-// effect below, and making it reactive would re-run that effect on its own
-// write.
-let announcedSessionAlertCount = 0;
 let activeCampaign: Campaign | null = $state(null);
 // The landing strip's one note for this arrival. It never renders beside the
 // campaign: the campaign check settles first, and any campaign opening while
@@ -379,17 +374,6 @@ $effect(() => {
 	if (!browser || sign === watchedUpdateSign) return;
 	watchedUpdateSign = sign;
 	untrack(() => serverUpdateWatch.sign());
-});
-
-// The row at the top says the session ended; this says it again at the moment
-// it bites, so pressing something that the server just refused is never
-// silent. Throttled in the store, so a page-load burst of refused calls is one
-// announcement, not one per call.
-$effect(() => {
-	const alertCount = $sessionExpiry.alertCount;
-	if (alertCount === 0 || alertCount === announcedSessionAlertCount) return;
-	announcedSessionAlertCount = alertCount;
-	showToast({ type: "error", message: $t("sessionExpired.alert") });
 });
 
 $effect(() => {
@@ -939,13 +923,6 @@ onDestroy(() => {
   - See SCROLL OWNERSHIP CONTRACT in src/app.css
 -->
 <div class="flex h-[100dvh] w-full flex-col overflow-hidden bg-primary text-text-primary">
-	<div class="shrink-0" data-toast-avoid>
-		<SessionExpiredNotice
-			visible={$sessionExpiry.expired}
-			onSignIn={goToLoginAfterSessionExpiry}
-		/>
-	</div>
-
 	<Header
 		conversationTitle={activeConversationTitle}
 		conversationIsIncognito={activeConversationIsIncognito}
@@ -967,26 +944,31 @@ onDestroy(() => {
 					<div class="route-progress h-full w-1/3 rounded-full bg-accent/80"></div>
 				</div>
 			{/if}
-			{#if isLandingRoute && activeFeatureNote && !noteHiddenForArrival && !activeCampaign && !$landingSendStarted}
-				<div class="feature-note-slot">
+			<NoticeLayer reserveBand={$sessionExpiry.expired}>
+				<ServerDrainingNotice visible={serverDraining} />
+				<!-- Reloading would lose a held message or a pending draft save. -->
+				<ServerUpdateNotice
+					visible={serverUpdateAvailable}
+					held={$turnWaitingForUpdate || $pendingDraftSaves > 0}
+					onRefresh={refreshForServerUpdate}
+				/>
+				<SessionExpiredNotice
+					visible={$sessionExpiry.expired}
+					alertCount={$sessionExpiry.alertCount}
+					onSignIn={goToLoginAfterSessionExpiry}
+				/>
+				{#if isLandingRoute && activeFeatureNote && !noteHiddenForArrival && !activeCampaign && !$landingSendStarted}
 					<FeatureNoteStrip
 						note={activeFeatureNote}
 						locale={$uiLanguage}
 						onDismiss={dismissFeatureNote}
 						onAction={followFeatureNoteAction}
 					/>
-				</div>
-			{/if}
+				{/if}
+			</NoticeLayer>
 			{@render children()}
 		</main>
 	</div>
-	<ServerDrainingNotice visible={serverDraining} />
-	<!-- Held while a message waits for the update, and while words a chat left behind (a save being sent again) have not reached the server: a reload now would lose them. It shows as soon as that is over. -->
-	<ServerUpdateNotice
-		visible={serverUpdateAvailable}
-		held={$turnWaitingForUpdate || $pendingDraftSaves > 0}
-		onRefresh={refreshForServerUpdate}
-	/>
 </div>
 
 <!-- B3: single shared toast mount point for the whole app shell. -->
@@ -1046,26 +1028,6 @@ onDestroy(() => {
 
 	.route-progress {
 		animation: route-progress-slide 1s ease-in-out infinite;
-	}
-
-	/*
-	 * The landing strip floats at the top of the main column, centered on the
-	 * desktop and 8px in from each edge on a phone (the width cap leaves that
-	 * margin). The slot itself is click-through so the landing under it stays
-	 * usable; only the card takes the pointer.
-	 */
-	.feature-note-slot {
-		position: absolute;
-		top: 20px;
-		left: 50%;
-		z-index: 10;
-		width: min(620px, calc(100% - 16px));
-		transform: translateX(-50%);
-		pointer-events: none;
-	}
-
-	.feature-note-slot :global(.feature-note) {
-		pointer-events: auto;
 	}
 
 	@media (prefers-reduced-motion: reduce) {

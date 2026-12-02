@@ -1,5 +1,4 @@
-const TOAST_OBSTACLES =
-	"[data-toast-avoid], .phone-header, .notice-layer > .notice, .side-panel-head";
+const TOAST_OBSTACLES = "[data-toast-avoid], .phone-header, .side-panel-head";
 
 /** Publish the lowest visible top-row edge in the fixed region's own CSS pixels. */
 export function observeToastOffset(region: HTMLElement): () => void {
@@ -46,7 +45,8 @@ export function observeToastOffset(region: HTMLElement): () => void {
 		}
 
 		const zoom = region.currentCSSZoom || 1;
-		const top = Math.ceil(bottom / zoom);
+		// Preserve half-pixel edges in CSS coordinates at 200% zoom.
+		const top = bottom / zoom;
 		region.style.setProperty("--app-top-row-height", `${top}px`);
 		// At normal scale CSS tracks layout resizes immediately. Only publish
 		// horizontal bounds when the visual viewport is smaller (e.g. pinch zoom).

@@ -1,5 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { loginThroughForm, waitForHydration } from "./helpers";
+import {
+	loginThroughForm,
+	waitForHydration,
+	waitForMotionToSettle,
+} from "./helpers";
 
 /**
  * What the app does once the server stops accepting this tab's session.
@@ -23,7 +27,7 @@ async function killSessionServerSide(page: import("@playwright/test").Page) {
 }
 
 test.describe("Expired session", () => {
-	test("puts a row at the top of the app and says so when an action is refused", async ({
+	test("shows only the signed-out band above the action that was refused", async ({
 		page,
 	}) => {
 		await loginThroughForm(page);
@@ -47,30 +51,26 @@ test.describe("Expired session", () => {
 			notice.getByRole("button", { name: /Sign in again/ }),
 		).toBeVisible();
 
-		// And the refusal is announced, not just implied by the row.
-		await expect(page.getByTestId("toast-entry")).toContainText(
-			"Your session has expired",
-		);
+		await expect(notice).toHaveAttribute("role", "alert");
+		await expect(
+			page.locator("main").getByTestId("session-expired-notice"),
+		).toHaveCount(1);
 
-		for (const width of [360, 375, 390, 1440]) {
+		for (const width of [320, 390, 1440]) {
 			await page.setViewportSize({ width, height: 900 });
-			const card = await page.getByTestId("toast-entry").boundingBox();
-			expect(card?.x, `left edge at ${width}px`).toBe(
-				width === 1440 ? 1064 : 16,
+			await waitForMotionToSettle(page);
+			const band = await notice.boundingBox();
+			const main = await page.locator("main").boundingBox();
+			const reserve = await page.locator("main .notice-reserve").boundingBox();
+			if (!band || !main || !reserve)
+				throw new Error("Missing signed-out band or main column");
+			expect(band.x).toBeGreaterThanOrEqual(main.x);
+			expect(band.x + band.width).toBeLessThanOrEqual(main.x + main.width);
+			expect(reserve.y + reserve.height).toBeGreaterThanOrEqual(
+				band.y + band.height - 1,
 			);
-			expect(card ? width - card.x - card.width : null).toBe(16);
 		}
-
-		// The announcement and the row both want the top of the screen. The
-		// toast region starts below the row, or it covers the one button the
-		// row exists to offer (this is how it first behaved).
-		const noticeBox = await notice.boundingBox();
-		const toastBox = await page.getByTestId("toast-region").boundingBox();
-		expect(noticeBox).not.toBeNull();
-		expect(toastBox).not.toBeNull();
-		if (noticeBox && toastBox) {
-			expect(toastBox.y).toBeGreaterThanOrEqual(noticeBox.y + noticeBox.height);
-		}
+		await expect(page.getByTestId("toast-entry")).toHaveCount(0);
 	});
 
 	// The other way in, and the other cause: no cookie at all rather than a bad
@@ -111,15 +111,8 @@ test.describe("Expired session", () => {
 			timeout: 15000,
 		});
 
-		// Back out of the search the refusal came from, the way the user would.
-		// Its backdrop covers the whole viewport, the row included, until the
-		// modal has actually gone.
-		await page.keyboard.press("Escape");
-		await expect(page.locator(".search-portal-backdrop")).toHaveCount(0);
-
-		// Pressed with the announcement still on screen, deliberately: the row's
-		// button has to stay clickable while a toast is up.
-		await expect(page.getByTestId("toast-entry")).toBeVisible();
+		// The band is actionable above the search it interrupted.
+		await expect(page.getByTestId("toast-entry")).toHaveCount(0);
 		await page.getByTestId("session-expired-sign-in").click();
 
 		await expect(page).toHaveURL(/\/login\?session=expired/);
@@ -152,7 +145,7 @@ test.describe("Expired session", () => {
 	});
 });
 
-test("an authenticated response held across expiry cannot re-arm its announcement", async ({
+test("an authenticated response held across expiry cannot clear the signed-out band", async ({
 	page,
 }) => {
 	await loginThroughForm(page);
@@ -187,7 +180,7 @@ test("an authenticated response held across expiry cannot re-arm its announcemen
 			.click();
 		const notice = page.getByTestId("session-expired-notice");
 		await expect(notice).toBeVisible();
-		await expect(page.getByTestId("toast-entry")).toHaveCount(1);
+		await expect(page.getByTestId("toast-entry")).toHaveCount(0);
 
 		const oldResponse = page.waitForResponse(
 			(response) =>
@@ -215,10 +208,7 @@ test("an authenticated response held across expiry cannot re-arm its announcemen
 			.fill("still signed out");
 		await (await refused).finished();
 		await expect(notice).toBeVisible();
-		await expect(page.getByTestId("toast-entry")).toHaveCount(1);
-		await expect(page.getByTestId("toast-entry")).toContainText(
-			"Your session has expired",
-		);
+		await expect(page.getByTestId("toast-entry")).toHaveCount(0);
 	} finally {
 		release();
 		await page.unrouteAll({ behavior: "wait" });

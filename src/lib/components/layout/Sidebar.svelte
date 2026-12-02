@@ -334,6 +334,7 @@ onMount(() => {
 
 <!-- Sidebar -->
 <aside
+	data-sidebar-drawer
 	class="sidebar-panel fixed inset-y-0 left-0 z-drawer flex h-[100dvh] max-w-[100vw] flex-col border-r border-border bg-surface-overlay shadow-lg"
 	class:-translate-x-[105%]={!open}
 	class:translate-x-0={open}

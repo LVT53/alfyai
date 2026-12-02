@@ -4294,7 +4294,7 @@ async function emitDraftChange(
 
 <svelte:window onkeydown={handleSlashShortcut} />
 
-<div class="composer-root relative flex w-full flex-col" use:closeCommandTrayOnOutsideInteraction>
+<div class="composer-root relative flex w-full flex-col" data-notice-clearance use:closeCommandTrayOnOutsideInteraction>
 	{#if showCommandTray}
 		<div
 			bind:this={commandTrayElement}

@@ -1,4 +1,6 @@
 <script lang="ts">
+import { RefreshCw } from "@lucide/svelte";
+import Notice from "$lib/components/ui/Notice.svelte";
 import { t } from "$lib/i18n";
 
 let {
@@ -17,25 +19,13 @@ let {
 </script>
 
 {#if visible && !held}
-	<div
-		role="dialog"
-		aria-modal="false"
-		aria-labelledby="server-update-title"
-		aria-describedby="server-update-description"
-		aria-live="polite"
-		class="fixed inset-x-md bottom-md z-notice ml-auto flex w-auto max-w-[400px] flex-col gap-sm rounded-lg border border-border bg-surface-page p-md shadow-lg sm:inset-x-auto sm:right-md sm:w-[360px]"
-		data-testid="server-update-notice"
-	>
-		<div class="space-y-xs">
-			<h2 id="server-update-title" class="text-base font-semibold text-text-primary">
-				{$t('serverUpdate.title')}
-			</h2>
-			<p id="server-update-description" class="text-sm leading-6 text-text-muted">
-				{$t('serverUpdate.description')}
-			</p>
-		</div>
-		<div class="flex justify-end">
-			<button type="button" class="btn-primary" onclick={onRefresh}>{$t('serverUpdate.refresh')}</button>
-		</div>
-	</div>
+	<Notice shape="float" tone="accent" role="status" testId="server-update-notice"
+		title={$t("serverUpdate.title")} text={$t("serverUpdate.description")}>
+		{#snippet icon()}<RefreshCw size={18} />{/snippet}
+		{#snippet action()}
+			<button type="button" class="btn-primary btn-sm" onclick={onRefresh}>
+				{$t("serverUpdate.refresh")}
+			</button>
+		{/snippet}
+	</Notice>
 {/if}

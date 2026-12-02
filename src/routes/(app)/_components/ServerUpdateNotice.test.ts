@@ -17,7 +17,7 @@ describe("ServerUpdateNotice", () => {
 		});
 
 		expect(
-			screen.queryByRole("dialog", { name: "Update available" }),
+			screen.queryByRole("status", { name: "Update available" }),
 		).not.toBeInTheDocument();
 	});
 
@@ -30,7 +30,7 @@ describe("ServerUpdateNotice", () => {
 		});
 
 		expect(
-			screen.getByRole("dialog", { name: "Update available" }),
+			screen.getByRole("status", { name: "Update available" }),
 		).toBeVisible();
 		expect(screen.getByText(/The server was updated/)).toBeVisible();
 
@@ -49,13 +49,13 @@ describe("ServerUpdateNotice", () => {
 		});
 
 		expect(
-			screen.queryByRole("dialog", { name: "Update available" }),
+			screen.queryByRole("status", { name: "Update available" }),
 		).not.toBeInTheDocument();
 
 		await rerender({ visible: true, held: false, onRefresh: vi.fn() });
 
 		expect(
-			screen.getByRole("dialog", { name: "Update available" }),
+			screen.getByRole("status", { name: "Update available" }),
 		).toBeVisible();
 	});
 
@@ -68,7 +68,7 @@ describe("ServerUpdateNotice", () => {
 		await rerender({ visible: false, held: false, onRefresh: vi.fn() });
 
 		expect(
-			screen.queryByRole("dialog", { name: "Update available" }),
+			screen.queryByRole("status", { name: "Update available" }),
 		).not.toBeInTheDocument();
 	});
 
@@ -81,7 +81,7 @@ describe("ServerUpdateNotice", () => {
 		});
 
 		expect(
-			screen.getByRole("dialog", { name: "Frissítés érhető el" }),
+			screen.getByRole("status", { name: "Frissítés érhető el" }),
 		).toBeVisible();
 		expect(screen.getByText(/A szerver frissült/)).toBeVisible();
 		expect(screen.getByRole("button", { name: "Frissítés" })).toBeVisible();

@@ -16,6 +16,7 @@ import {
 	createEmptyConversation,
 	login,
 	waitForAssistantResponse,
+	waitForMotionToSettle,
 } from "./helpers";
 
 // A feature note is the campaigns pipeline's light sibling: one short strip on
@@ -424,6 +425,74 @@ test.describe("Feature notes: the landing strip", () => {
 		await page.waitForLoadState("networkidle");
 		await expect(strip(page)).toHaveCount(0);
 		expect(requests.gets(), "Settings never asks for the note").toBe(0);
+	});
+
+	test("wraps a 200-character note across four lines with its action below at 390px", async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 390, height: 844 });
+		const reader = await createReader();
+		await login(page, reader.email, reader.password);
+		const text =
+			"Alfy can now read replies, Documents and reports aloud in a natural voice. Tap the speaker under a reply to start it, pause it or skip ahead, and pick the voice you like in Settings, under Read aloud.";
+		expect(text).toHaveLength(200);
+		const content = {
+			...noteContent(`E2E long note ${suffix()}`, {
+				actionDestination: "/settings",
+			}),
+			body: {
+				en: text,
+				hu: "Az AlfyAI most természetes hangon olvassa fel a válaszokat, dokumentumokat és jelentéseket. Koppints a hangszóróra a válasz alatt, állítsd le vagy ugorj tovább, és válassz hangot a Beállítások között.",
+			},
+		};
+		await publishFeatureNote(content);
+		await page.goto("/", { waitUntil: "domcontentloaded" });
+
+		const card = strip(page);
+		const body = card.getByText(text, { exact: true });
+		const action = card.getByRole("link");
+		await expect(body).toBeVisible();
+		await expect(action).toBeVisible();
+		await waitForMotionToSettle(page);
+		const lines = await body.evaluate((paragraph) => {
+			const range = document.createRange();
+			range.selectNodeContents(paragraph);
+			return range.getClientRects().length;
+		});
+		expect(lines).toBe(4);
+		const [textBox, actionBox] = await Promise.all([
+			body.boundingBox(),
+			action.boundingBox(),
+		]);
+		if (!textBox || !actionBox) throw new Error("Missing note text or action");
+		expect(actionBox.y).toBeGreaterThan(textBox.y + textBox.height);
+		await page.route("**/_app/version.json", (route) =>
+			route.fulfill({ json: { version: "a-newer-release" } }),
+		);
+		await page.setViewportSize({ width: 320, height: 760 });
+		await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+		await expect(page.getByTestId("server-update-notice")).toBeVisible();
+		const notices = page.getByTestId("notice-layer");
+		await expect
+			.poll(() =>
+				notices.evaluate((layer) => layer.scrollHeight > layer.clientHeight),
+			)
+			.toBe(true);
+		await expect
+			.poll(() =>
+				page.getByTestId("send-button").evaluate((send) => {
+					const box = send.getBoundingClientRect();
+					const hit = document.elementFromPoint(
+						box.x + box.width / 2,
+						box.y + box.height / 2,
+					);
+					return send.contains(hit);
+				}),
+			)
+			.toBe(true);
+
+		await card.getByRole("button", { name: "Dismiss" }).click();
+		await expect(card).toHaveCount(0);
 	});
 
 	test("shows the fourth arrival and offers none on the fifth, recording one showing per accepted arrival", async ({

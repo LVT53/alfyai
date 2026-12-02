@@ -77,7 +77,7 @@ describe("tourLead", () => {
 	});
 });
 
-// A feature note is one line, not a deck: the admin's lines count notes, never
+// The admin's rows count feature notes, never
 // slides, and name the campaign type before the count.
 describe("featureNoteLead", () => {
 	it("leads with the campaign type's own word", () => {

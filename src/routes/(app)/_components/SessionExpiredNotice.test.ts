@@ -30,7 +30,7 @@ describe("SessionExpiredNotice", () => {
 
 		expect(screen.getByTestId("session-expired-notice")).toBeVisible();
 		expect(
-			screen.getByRole("status", { name: "You have been signed out" }),
+			screen.getByRole("alert", { name: "You have been signed out" }),
 		).toBeVisible();
 		expect(
 			screen.getByText(/out of reach until you sign in again/),
@@ -56,7 +56,7 @@ describe("SessionExpiredNotice", () => {
 		});
 
 		expect(
-			screen.getByRole("status", { name: "Kiléptettünk a fiókodból" }),
+			screen.getByRole("alert", { name: "Kiléptettünk a fiókodból" }),
 		).toBeVisible();
 		expect(
 			screen.getByRole("button", { name: /Bejelentkezés újra/ }),

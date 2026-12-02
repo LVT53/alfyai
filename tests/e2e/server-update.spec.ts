@@ -6,6 +6,7 @@ import {
 	setDraining,
 	UPDATING_STATUS,
 	waitForHydration,
+	waitForMotionToSettle,
 } from "./helpers";
 
 // ADR-0054, "An Update During A Turn". A deploy drains the server (a new message is
@@ -77,6 +78,120 @@ test.describe("An update during a turn", () => {
 		// put-back that fails fails this test (setDraining asserts the answer), so the
 		// next file does not meet a server that turns its messages away.
 		await setDraining(page, false);
+	});
+
+	for (const width of [1440, 390]) {
+		test(`keeps the update cards on the main column above Send and toasts at ${width}px`, async ({
+			page,
+		}) => {
+			await page.setViewportSize({ width, height: 900 });
+			const reduced = width === 390;
+			await page.emulateMedia({
+				reducedMotion: reduced ? "reduce" : "no-preference",
+			});
+			await page.addInitScript(() => {
+				const animate = HTMLElement.prototype.animate;
+				HTMLElement.prototype.animate = function (keyframes, options) {
+					if (
+						this.dataset.testid === "server-draining-notice" &&
+						typeof options === "object" &&
+						options.duration
+					) {
+						const durations = document.body.dataset.noticeMotion ?? "";
+						document.body.dataset.noticeMotion = `${durations}${options.duration},`;
+					}
+					return animate.call(this, keyframes, options);
+				};
+			});
+			const id = await createEmptyConversation(page);
+			await setDraining(page, true);
+			await page.route("**/_app/version.json", (route) =>
+				route.fulfill({ json: { version: "a-newer-release" } }),
+			);
+			await page.goto(`/chat/${id}?twoStepBackupLeft=9`, {
+				waitUntil: "domcontentloaded",
+			});
+			await waitForHydration(page);
+
+			const update = page.getByRole("status", { name: "Update available" });
+			const draining = page.getByTestId("server-draining-notice");
+			const toast = page.getByTestId("toast-entry");
+			const sendButton = page.getByTestId("send-button");
+			await expect(update.getByRole("button", { name: "Refresh" })).toHaveClass(
+				/btn-primary/,
+			);
+			await expect(draining).toBeVisible();
+			await expect(toast).toBeVisible();
+			await expect(page.getByRole("button", { name: "Later" })).toHaveCount(0);
+			await waitForMotionToSettle(page);
+			const [mainBox, updateBox, drainBox, sendBox, layerBox] =
+				await Promise.all([
+					page.locator("main").boundingBox(),
+					update.boundingBox(),
+					draining.boundingBox(),
+					sendButton.boundingBox(),
+					page.getByTestId("notice-layer").boundingBox(),
+				]);
+			if (!mainBox || !updateBox || !drainBox || !sendBox || !layerBox) {
+				throw new Error("Missing main column, notice, or composer");
+			}
+			const centre = mainBox.x + mainBox.width / 2;
+			for (const box of [updateBox, drainBox]) {
+				expect(box.x + box.width / 2).toBeCloseTo(centre, 0);
+				expect(box.y + box.height).toBeLessThan(sendBox.y);
+			}
+			expect(drainBox.y + drainBox.height).toBeLessThan(updateBox.y);
+			await expect
+				.poll(async () => (await toast.boundingBox())?.y ?? 0)
+				.toBeGreaterThanOrEqual(layerBox.y + layerBox.height);
+			await setDraining(page, false);
+			await expect(draining).toHaveCount(0, { timeout: 15_000 });
+			const motion = await page
+				.locator("body")
+				.getAttribute("data-notice-motion");
+			expect(motion).toBe(reduced ? null : "250,150,");
+		});
+	}
+
+	test.describe("sidebar drawer at 200% zoom", () => {
+		test.use({ viewport: { width: 720, height: 450 }, deviceScaleFactor: 2 });
+
+		test("the update card leaves the drawer's Rename action clickable", async ({
+			page,
+		}) => {
+			const id = await createEmptyConversation(page, "Chat to rename at zoom");
+			await page.goto(`/chat/${id}`, { waitUntil: "domcontentloaded" });
+			await waitForHydration(page);
+			await page.getByRole("button", { name: "Toggle sidebar" }).click();
+			const row = page.locator(
+				`[data-testid="conversation-item"][data-conversation-id="${id}"]`,
+			);
+			const trigger = row.getByRole("button", { name: "Conversation options" });
+			await trigger.click();
+			const menu = page.getByRole("menu", { name: "Conversation options" });
+			await expect(menu).toBeVisible();
+			await expect(menu).not.toHaveClass(/menu--sheet/);
+			await page.route("**/_app/version.json", (route) =>
+				route.fulfill({ json: { version: "a-newer-release" } }),
+			);
+			await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+			await expect(page.getByTestId("server-update-notice")).toBeVisible();
+			const sheet = page.getByRole("dialog", { name: "Conversation options" });
+			await expect(sheet).toBeVisible();
+			await page.keyboard.press("Escape");
+			await expect(sheet).toBeHidden();
+			await expect(trigger).toBeFocused();
+
+			await trigger.click();
+			await sheet
+				.getByRole("menuitem", { name: "Rename", exact: true })
+				.click();
+			const input = page.getByTestId("title-input");
+			await expect(input).toBeFocused();
+			await input.fill("Renamed successfully at zoom");
+			await input.press("Enter");
+			await expect(row).toContainText("Renamed successfully at zoom");
+		});
 	});
 
 	test("a message sent while the server drains waits and says so, and Stop returns the words", {
