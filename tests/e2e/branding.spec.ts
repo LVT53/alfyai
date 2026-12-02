@@ -130,19 +130,14 @@ test.describe("Brand LogoMark placement (Slice 13)", () => {
 	});
 });
 
-test.describe("Mobile header brand mark (Slice 13)", () => {
-	test.beforeEach(async ({ page }) => {
-		await login(page);
-	});
+test("the mark stays in the drawer on a phone", async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await login(page);
+	const header = page.locator("header.header-bar");
+	await expect(header).toBeVisible();
+	await expect(header.getByRole("button")).toHaveCount(2);
+	await expect(header.locator("svg")).toHaveCount(2);
 
-	test("mobile header shows the LogoMark on a mobile viewport", async ({
-		page,
-	}) => {
-		// Header is lg:hidden; force a mobile viewport so it renders.
-		await page.setViewportSize({ width: 390, height: 844 });
-		await page.goto("/", { waitUntil: "domcontentloaded" });
-		const mobileLogo = page.getByTestId("mobile-header-logo");
-		await expect(mobileLogo).toBeVisible();
-		await expect(mobileLogo.locator("svg")).toBeVisible();
-	});
+	await header.getByRole("button", { name: "Toggle sidebar" }).click();
+	await expect(page.getByTestId("sidebar-logo").locator("svg")).toBeVisible();
 });

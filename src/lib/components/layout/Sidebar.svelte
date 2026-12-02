@@ -34,6 +34,7 @@ import {
 import { goto, invalidateAll } from "$app/navigation";
 import { navigating } from "$app/stores";
 import { fade } from "svelte/transition";
+import { focusTrap } from "$lib/utils/focus-trap";
 import { MOTION_DURATION, reducedMotionAware } from "$lib/utils/motion";
 import { startNewChat } from "$lib/client/new-chat";
 import ConversationList from "../sidebar/ConversationList.svelte";
@@ -41,6 +42,11 @@ import SearchModal from "../search/SearchModal.svelte";
 import AvatarCircle from "../ui/AvatarCircle.svelte";
 import Menu from "../ui/Menu.svelte";
 import ConfirmDialog from "../ui/ConfirmDialog.svelte";
+import {
+	deregisterDialog,
+	isTopmostDialog,
+	registerDialog,
+} from "../ui/DialogShell.svelte";
 import Spinner from "../ui/Spinner.svelte";
 import LogoMark from "../chat/LogoMark.svelte";
 import AppVersionBadge from "./AppVersionBadge.svelte";
@@ -86,6 +92,29 @@ let showLogoutConfirm = $state(false);
 let accountOpen = $state(false);
 let accountTrigger = $state<HTMLButtonElement>();
 const sidebarId = $props.id();
+const drawerId = Symbol();
+let drawer = $state<HTMLElement>();
+let closeDrawerButton = $state<HTMLButtonElement>();
+
+$effect(() => {
+	if (isDesktop || !open || !drawer) return;
+	registerDialog(drawerId);
+	const releaseFocus = focusTrap({
+		focus: { target: () => closeDrawerButton },
+		isTopmost: () => isTopmostDialog(drawerId),
+		onEscape: (event) => {
+			if (event.defaultPrevented) return;
+			event.preventDefault();
+			sidebarOpen.set(false);
+		},
+		preventScroll: true,
+		restoreFocusOnCleanup: true,
+	})(drawer);
+	return () => {
+		if (typeof releaseFocus === "function") releaseFocus();
+		deregisterDialog(drawerId);
+	};
+});
 
 $effect(() => {
 	if (!isDesktop && !open) accountOpen = false;
@@ -145,8 +174,7 @@ function closeSearchModal() {
 	showSearchModal = false;
 }
 
-// Drains cross-component open requests (e.g. Header's mobile menu Search
-// row, which has no direct access to this component's local modal state).
+// Drains Home's search request without exposing the modal's local state.
 $effect(() => {
 	if ($searchModalOpenRequested) {
 		searchModalOpenRequested.set(false);
@@ -338,13 +366,17 @@ onMount(() => {
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
 	<div
 		class="mobile-overlay fixed inset-0 z-scrim bg-surface-overlay/50 backdrop-blur-sm"
-		transition:overlayFade={{ duration: MOTION_DURATION.emphasis }}
+		in:overlayFade={{ duration: MOTION_DURATION.emphasis }}
+		out:overlayFade={{ duration: MOTION_DURATION.standard }}
 		onclick={() => sidebarOpen.set(false)}
 	></div>
 {/if}
 
 <!-- Sidebar -->
 <aside
+	id="app-sidebar"
+	bind:this={drawer}
+	inert={!isDesktop && !open}
 	data-sidebar-drawer
 	class="sidebar-panel fixed inset-y-0 left-0 z-drawer flex h-[100dvh] max-w-[100vw] flex-col border-r border-border bg-surface-overlay shadow-lg"
 	class:-translate-x-[105%]={!open}
@@ -415,6 +447,7 @@ onMount(() => {
 		<!-- Mobile: Close button -->
 		<button
 			class="mobile-only btn-icon-bare ml-auto"
+			bind:this={closeDrawerButton}
 			onclick={() => sidebarOpen.set(false)}
 			aria-label={$t('sidebar.closeSidebar')}
 		>
@@ -557,7 +590,10 @@ onMount(() => {
 	</div>
 
 	<Menu open={accountOpen} trigger={accountTrigger} label={$t('sidebar.accountMenu')}
-		onClose={() => (accountOpen = false)} side="above" phonePresentation="anchored">
+		onClose={() => (accountOpen = false)} side="above">
+		{#if !isDesktop && user?.email}
+			<div class="menu-label truncate" title={user.email}>{user.email}</div>
+		{/if}
 		<button type="button" class="menu-item" role="menuitem" onclick={() => navigateAndClose('/settings')}>
 			<Settings size={16} strokeWidth={2} aria-hidden="true" />
 			<span class="menu-text">{$t('sidebar.settings')}</span>
@@ -615,6 +651,13 @@ onMount(() => {
 	.sidebar-panel.sidebar-resizing {
 		transition: none;
 		user-select: none;
+	}
+
+	@media (max-width: 1023px) {
+		.sidebar-panel.transitions-enabled:not(.translate-x-0) {
+			transition-duration: var(--duration-standard);
+			transition-timing-function: var(--ease-in);
+		}
 	}
 
 	@media (prefers-reduced-motion: reduce) {

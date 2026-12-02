@@ -1,473 +1,356 @@
 <script lang="ts">
-import { goto, invalidateAll } from "$app/navigation";
-import { onMount } from "svelte";
+import { goto } from "$app/navigation";
+import { page } from "$app/state";
+import {
+	Check,
+	ChevronDown,
+	ChevronRight,
+	Folder,
+	Menu as MenuIcon,
+	Pencil,
+	Pin,
+	PinOff,
+	Trash2,
+	VenetianMask,
+	X,
+} from "@lucide/svelte";
+import { tick } from "svelte";
 import { spotlightTarget } from "$lib/actions/spotlight";
-import { appPlacePath } from "$lib/app-places";
-import { logout } from "$lib/client/api/auth";
-import { clearClientAccountState } from "$lib/client/session-boundary";
-import { showToast } from "$lib/stores/toast";
+import { startNewChat } from "$lib/client/new-chat";
+import ConversationTitleText from "$lib/components/chat/ConversationTitleText.svelte";
+import ConfirmDialog from "$lib/components/ui/ConfirmDialog.svelte";
+import Menu from "$lib/components/ui/Menu.svelte";
 import { t } from "$lib/i18n";
 import {
-	BookOpen,
-	CircleQuestionMark,
-	Menu,
-	User,
-	Plus,
-	Search,
-	LogOut,
-	VenetianMask,
-} from "@lucide/svelte";
-import { startNewChat } from "$lib/client/new-chat";
+	conversationDisplayTitle,
+	isUntitledConversationTitle,
+} from "$lib/shared/conversation-title";
 import {
-	portal,
-	setMenuBaseBackground,
-	updateMenuPosition,
-	setupMenuSync,
-} from "$lib/utils/popup-menu";
+	deleteConversationById,
+	moveConversationToProject,
+	renameConversation,
+	runConversationAction,
+	toggleConversationSidebarPin,
+} from "$lib/stores/conversations";
 import {
-	sidebarOpen,
-	toggleSidebarCollapsed,
 	currentConversationId,
 	landingIncognitoArmed,
 	landingIncognitoArmVisible,
-	requestSearchModalOpen,
+	sidebarOpen,
 } from "$lib/stores/ui";
-import { viewportStore } from "$lib/utils/viewport.svelte";
-import ConversationTitleText from "$lib/components/chat/ConversationTitleText.svelte";
-import { conversationDisplayTitle } from "$lib/shared/conversation-title";
-import LogoMark from "$lib/components/chat/LogoMark.svelte";
-import ConfirmDialog from "$lib/components/ui/ConfirmDialog.svelte";
 
 let {
+	conversationId = null,
 	conversationTitle = null,
 	conversationIsIncognito = false,
+	pinned = false,
+	projectId = null,
+	projectName = null,
+	projects = [],
 }: {
+	conversationId?: string | null;
 	conversationTitle?: string | null;
-	/** Incognito, one-way — draws the 16px mask mark before the title. */
 	conversationIsIncognito?: boolean;
+	pinned?: boolean;
+	projectId?: string | null;
+	projectName?: string | null;
+	projects?: ReadonlyArray<{ id: string; name: string }>;
 } = $props();
 
-let mobileMenuOpen = $state(false);
-let menuRef = $state<HTMLDivElement | undefined>(undefined);
-let triggerRef = $state<HTMLButtonElement | undefined>(undefined);
-let menuPositionStyle = $state("");
-let menuBaseBackground = $state("var(--surface-elevated)");
-let showLogoutConfirm = $state(false);
+let titleTrigger = $state<HTMLButtonElement>();
+let moveTrigger = $state<HTMLButtonElement>();
+let titleInput = $state<HTMLInputElement>();
+let menuOpen = $state(false);
+let moveOpen = $state(false);
+let renaming = $state(false);
+let renameDraft = $state("");
+let deleteOpen = $state(false);
+const titleDescriptionId = $props.id();
+const displayTitle = $derived(
+	conversationDisplayTitle(conversationTitle, $t("chat.untitledConversation")),
+);
 
-// ADR-0043: logging out asks first, here as in the sidebar (same words), and
-// the menu closes so the question is not drawn over an open menu.
-function requestLogout() {
-	mobileMenuOpen = false;
-	showLogoutConfirm = true;
+async function startIncognitoChat() {
+	await startNewChat((href) => goto(href));
+	// Home drains the New chat reset when it mounts before the new draft is armed.
+	await tick();
+	if (page.url.pathname === "/") landingIncognitoArmed.set(true);
 }
 
-function confirmLogout() {
-	showLogoutConfirm = false;
-	void handleLogout();
+function closeMenu() {
+	moveOpen = false;
+	menuOpen = false;
+	titleTrigger?.focus({ preventScroll: true });
 }
 
-function cancelLogout() {
-	showLogoutConfirm = false;
+async function startRename() {
+	closeMenu();
+	renameDraft = isUntitledConversationTitle(conversationTitle)
+		? ""
+		: (conversationTitle ?? "");
+	renaming = true;
+	await tick();
+	titleInput?.focus();
+	titleInput?.select();
 }
 
-async function handleLogout() {
-	try {
-		await logout();
-		clearClientAccountState();
-		mobileMenuOpen = false;
-		await goto("/login", { invalidateAll: true });
-		await invalidateAll();
-	} catch (error) {
-		console.error("Logout failed:", error);
+async function finishRename() {
+	renaming = false;
+	await tick();
+	titleTrigger?.focus({ preventScroll: true });
+}
+
+function saveRename(event: SubmitEvent) {
+	event.preventDefault();
+	const id = conversationId;
+	const title = renameDraft.trim();
+	if (!id || !title) return;
+	void finishRename();
+	if (title !== conversationTitle) {
+		void runConversationAction("sidebar.failedRenameConversation", () =>
+			renameConversation(id, title),
+		);
 	}
 }
 
-function toggleSidebar() {
-	if (viewportStore.tier === "desktop") {
-		toggleSidebarCollapsed();
-		return;
-	}
-
-	sidebarOpen.update((open) => !open);
-}
-
-async function handleNewConversation() {
-	try {
-		mobileMenuOpen = false;
-		if (viewportStore.tier !== "desktop") {
-			sidebarOpen.set(false);
-		}
-		await startNewChat((href) => goto(href));
-	} catch (error) {
-		console.error("Failed to create new conversation:", error);
-		showToast({
-			type: "error",
-			message: $t("header.failedCreateConversation"),
-			actionLabel: $t("common.tryAgain"),
-			onAction: () => void handleNewConversation(),
-		});
-	}
-}
-
-/**
- * Incognito, one-way (docs/plans/incognito-one-way-spec.md §2). Arms the
- * SAME shared flag the landing page's own desktop mask button arms — see
- * stores/ui.ts — rather than a second implementation of what arming does.
- */
-function armIncognito() {
-	landingIncognitoArmed.set(true);
-}
-
-async function handleOpenKnowledge() {
-	mobileMenuOpen = false;
-	await goto("/knowledge");
-}
-
-// The feature guide's way in on a phone (design 3.1); the sidebar's own ways in
-// are the "?" beside the version badge and the collapsed rail's button.
-async function handleOpenGuide() {
-	mobileMenuOpen = false;
-	await goto(appPlacePath("guide"));
-}
-
-function handleOpenSearch() {
-	mobileMenuOpen = false;
-	// Sidebar owns the actual Workspace Search modal state and isn't a
-	// parent/child of Header, so route the request through the shared `ui`
-	// store instead of reaching into Sidebar directly (see Task 6 / A3).
-	requestSearchModalOpen();
-}
-
-// The menu's width, in px. At the 188 it had, a row's label had 117px: "What
-// AlfyAI can do" (122px) wrapped with "do" alone on a second line, as the
-// Hungarian "Profil és beállítások" (125px) already did. At 200 it has 129px, and
-// those two are the longest labels the menu has in either language.
-const MENU_WIDTH = 200;
-
-function doUpdatePosition() {
-	if (!triggerRef) return;
-	menuBaseBackground = setMenuBaseBackground() || "var(--surface-elevated)";
-	updateMenuPosition(
-		triggerRef,
-		(style) => {
-			menuPositionStyle = style;
-		},
-		MENU_WIDTH,
+function move(destination: string | null) {
+	const id = conversationId;
+	closeMenu();
+	if (!id || destination === projectId) return;
+	void runConversationAction("sidebar.failedMoveConversation", () =>
+		moveConversationToProject(id, destination),
 	);
 }
 
-function toggleMobileMenu(event: MouseEvent) {
-	event.stopPropagation();
-	if (!mobileMenuOpen) {
-		doUpdatePosition();
-	}
-	mobileMenuOpen = !mobileMenuOpen;
+function togglePin() {
+	const id = conversationId;
+	const nextPinned = !pinned;
+	closeMenu();
+	if (!id) return;
+	void runConversationAction("sidebar.failedUpdateConversationPin", () =>
+		toggleConversationSidebarPin(id, nextPinned),
+	);
 }
 
-function closeMobileMenu() {
-	mobileMenuOpen = false;
+function confirmDelete() {
+	const id = conversationId;
+	deleteOpen = false;
+	if (!id) return;
+	void runConversationAction("sidebar.failedDeleteConversation", async () => {
+		await deleteConversationById(id);
+		if (page.url.pathname === `/chat/${id}`) {
+			currentConversationId.set(null);
+			await goto("/");
+		}
+	});
 }
-
-function handleOutsideClick(event: MouseEvent) {
-	const target = event.target as Node;
-	if (
-		mobileMenuOpen &&
-		menuRef &&
-		triggerRef &&
-		!menuRef.contains(target) &&
-		!triggerRef.contains(target)
-	) {
-		closeMobileMenu();
-	}
-}
-
-onMount(() => {
-	return setupMenuSync(() => mobileMenuOpen, doUpdatePosition);
-});
 </script>
-
-<svelte:window onclick={handleOutsideClick} />
 
 <header
 	data-toast-avoid
-	class="header-bar z-10 box-border grid h-[52px] w-full max-w-full flex-none grid-cols-[88px_minmax(0,1fr)_88px] items-center border-b border-border bg-surface-page pl-4 pr-4 pt-[max(0.35rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:hidden"
+	class="header-bar z-10 box-border w-full flex-none border-b border-border bg-surface-page lg:hidden"
 	class:stage--incognito={conversationIsIncognito}
 >
-	<div class="flex min-w-0 items-center justify-start">
-		<button
-			class="btn-icon-bare mobile-sidebar-toggle"
-			onclick={toggleSidebar}
-			aria-label={$t('header.toggleSidebar')}
-		>
-			<Menu size={24} strokeWidth={2} aria-hidden="true" />
-		</button>
-	</div>
-
-	<div class="pointer-events-none flex min-w-0 items-center justify-center gap-1.5 px-2">
-			<span data-testid="mobile-header-logo" class="flex shrink-0 items-center">
-				<LogoMark size={20} />
-			</span>
-			{#if conversationTitle}
-				{#if conversationIsIncognito}
-					<VenetianMask
-						size={16}
-						strokeWidth={1.8}
-						class="shrink-0 text-text-muted"
-						aria-label={$t('sidebar.incognitoMark')}
-					/>
-				{/if}
-				<div
-					class="max-w-full truncate text-center text-[13px] font-medium leading-5 text-text-primary"
-					title={conversationDisplayTitle(conversationTitle, $t('chat.untitledConversation'))}
-					aria-live="polite"
-				>
-					<ConversationTitleText title={conversationTitle} />
-				</div>
-			{/if}
-		</div>
-
-	<div class="flex min-w-0 items-center justify-end">
-
-		<!-- Incognito, one-way (spec §2) — the only other place the flag can be
-		     armed, mirroring the landing page's own desktop button and the same
-		     visibility rule. Its 44px slot is reserved whether or not the button
-		     is drawn (this column is 88px wide either way), so the wordmark
-		     stays exactly where it is once a conversation exists — and, because
-		     the side columns are the same width, stays centred in the bar. -->
-		<div class="flex items-center justify-center">
-			{#if $landingIncognitoArmVisible}
-				<button
-					class="btn-icon-bare hbtn"
-					data-testid="incognito-arm-phone"
-					use:spotlightTarget={"home.incognito"}
-					onclick={armIncognito}
-					aria-label={$t('chat.incognitoArm')}
-					title={$t('chat.incognitoArm')}
-				>
-					<VenetianMask size={20} strokeWidth={1.8} aria-hidden="true" />
-				</button>
-			{:else}
-				<span class="hbtn" aria-hidden="true"></span>
-			{/if}
-		</div>
-
-		<div class="hide-on-desktop-lg">
-			<button
-				bind:this={triggerRef}
-				class="btn-icon-bare mobile-user-trigger"
-				onclick={toggleMobileMenu}
-				aria-label={$t('header.openUserMenu')}
-				title={$t('header.openUserMenu')}
-				aria-expanded={mobileMenuOpen}
-			>
-				<span class="header-option-icon">
-					<User size={20} strokeWidth={2} aria-hidden="true" />
-				</span>
+	{#if renaming}
+		<form class="header-grid" onsubmit={saveRename}>
+			<button type="button" class="btn-icon-bare" aria-label={$t('common.cancel')} onclick={finishRename}>
+				<X size={20} aria-hidden="true" />
+			</button>
+			<input
+				class="input min-w-0 w-full"
+				bind:this={titleInput}
+				bind:value={renameDraft}
+				aria-label={$t('sidebar.rename')}
+				placeholder={$t('chat.untitledConversation')}
+				onkeydown={(event) => {
+					if (event.key === 'Escape') {
+						event.preventDefault();
+						void finishRename();
+					}
+				}}
+			/>
+			<button type="submit" class="btn-icon-bare" aria-label={$t('common.save')} disabled={!renameDraft.trim()}>
+				<Check size={20} aria-hidden="true" />
+			</button>
+		</form>
+	{:else}
+		<div class="header-grid">
+			<button type="button" class="btn-icon-bare mobile-sidebar-toggle" onclick={() => sidebarOpen.update((open) => !open)}
+				aria-label={$t('header.toggleSidebar')} aria-controls="app-sidebar" aria-expanded={$sidebarOpen}>
+				<MenuIcon size={24} strokeWidth={2} aria-hidden="true" />
 			</button>
 
-			{#if mobileMenuOpen}
-				<div
-					bind:this={menuRef}
-					use:portal
-					class="header-menu z-menu overflow-hidden rounded-[0.75rem] border p-[5px]"
-					style={`${menuPositionStyle} --header-menu-bg: ${menuBaseBackground};`}
-				>
-					<button
-						class="header-option header-option-accent flex min-h-[38px] w-full items-center px-[3px] py-[3px] text-left text-sm font-sans text-text-primary transition-colors duration-150 focus-visible:outline-none cursor-pointer"
-						onclick={handleNewConversation}
-					>
-						<span class="header-option-icon header-option-icon-accent">
-						<Plus size={18} strokeWidth={2.1} aria-hidden="true" />
+			{#if conversationId}
+				<button type="button" class="header-title" bind:this={titleTrigger}
+					aria-label={$t('header.chatMenu')}
+					aria-describedby={titleDescriptionId}
+					aria-haspopup="menu" aria-expanded={menuOpen}
+					onclick={() => (menuOpen ? closeMenu() : (menuOpen = true))}>
+					<span class="sr-only" id={titleDescriptionId}>
+						{projectName ? `${projectName} · ${displayTitle}` : displayTitle}
+						{conversationIsIncognito ? $t('sidebar.incognitoMark') : ''}
 					</span>
-						<span>{$t('header.newChat')}</span>
-					</button>
-					<button
-						class="header-option flex min-h-[38px] w-full items-center px-[3px] py-[3px] text-left text-sm font-sans text-text-primary transition-colors duration-150 focus-visible:outline-none cursor-pointer"
-						onclick={handleOpenSearch}
-					>
-						<span class="header-option-icon">
-						<Search size={18} strokeWidth={2.1} aria-hidden="true" />
-					</span>
-						<span>{$t('header.search')}</span>
-					</button>
-					<button
-						class="header-option flex min-h-[38px] w-full items-center px-[3px] py-[3px] text-left text-sm font-sans text-text-primary transition-colors duration-150 focus-visible:outline-none cursor-pointer"
-						onclick={handleOpenKnowledge}
-					>
-						<span class="header-option-icon">
-						<BookOpen size={18} strokeWidth={2.1} aria-hidden="true" />
-					</span>
-						<span>{$t('header.knowledgeBase')}</span>
-					</button>
-					<button
-						class="header-option flex min-h-[38px] w-full items-center px-[3px] py-[3px] text-left text-sm font-sans text-text-primary transition-colors duration-150 focus-visible:outline-none cursor-pointer"
-						onclick={handleOpenGuide}
-					>
-						<span class="header-option-icon">
-							<CircleQuestionMark size={18} strokeWidth={2.1} aria-hidden="true" />
+					{#if projectName}
+						<span class="header-project truncate" title={projectName}>{projectName}</span>
+					{/if}
+					<span class="header-title-line">
+						{#if conversationIsIncognito}
+							<VenetianMask size={16} strokeWidth={1.8} class="text-text-muted"
+								aria-label={$t('sidebar.incognitoMark')} />
+						{/if}
+						<span class="col-start-2 truncate" title={displayTitle} aria-live="polite">
+							<ConversationTitleText title={conversationTitle ?? ''} />
 						</span>
-						<span>{$t('guide.title')}</span>
-					</button>
-					<button
-						class="header-option flex min-h-[38px] w-full items-center px-[3px] py-[3px] text-left text-sm font-sans text-text-primary transition-colors duration-150 focus-visible:outline-none cursor-pointer"
-						onclick={() => {
-							mobileMenuOpen = false;
-							goto('/settings');
-						}}
-					>
-						<span class="header-option-icon">
-						<User size={18} strokeWidth={2.1} aria-hidden="true" />
+						<ChevronDown size={14} strokeWidth={2.2} class="text-icon-muted" aria-hidden="true" />
 					</span>
-						<span>{$t('header.profileAndSettings')}</span>
-					</button>
-					<button
-						class="header-option header-option-danger flex min-h-[38px] w-full items-center px-[3px] py-[3px] text-left text-sm font-sans text-text-primary transition-colors duration-150 focus-visible:outline-none cursor-pointer"
-						data-testid="header-logout"
-						onclick={requestLogout}
-					>
-						<span class="header-option-icon header-option-icon-danger">
-						<LogOut size={18} strokeWidth={2.1} aria-hidden="true" />
-					</span>
-						<span>{$t('header.logout')}</span>
-					</button>
-				</div>
+				</button>
+			{/if}
+
+			{#if conversationId}
+				<button type="button" class="btn-icon-bare col-start-3"
+					onclick={startIncognitoChat}
+					aria-label={$t('header.newIncognitoChat')} title={$t('header.newIncognitoChat')}>
+					<VenetianMask size={20} strokeWidth={1.8} aria-hidden="true" />
+				</button>
+			{:else if $landingIncognitoArmVisible}
+				<button type="button" class="btn-icon-bare col-start-3"
+					data-testid="incognito-arm-phone" use:spotlightTarget={"home.incognito"}
+					onclick={() => landingIncognitoArmed.set(true)}
+					aria-label={$t('chat.incognitoArm')} title={$t('chat.incognitoArm')}>
+					<VenetianMask size={20} strokeWidth={1.8} aria-hidden="true" />
+				</button>
 			{/if}
 		</div>
-	</div>
+	{/if}
 </header>
 
-{#if showLogoutConfirm}
-	<ConfirmDialog
-		title={$t('sidebar.logoutConfirmTitle')}
-		message={$t('sidebar.logoutConfirmBody')}
-		confirmText={$t('sidebar.logoutConfirmAction')}
-		cancelText={$t('common.cancel')}
-		confirmVariant="danger"
-		onConfirm={confirmLogout}
-		onCancel={cancelLogout}
-	/>
+<Menu open={menuOpen} trigger={titleTrigger} label={$t('header.chatMenu')} onClose={closeMenu} covered={moveOpen}>
+	<div class="menu-label truncate" title={displayTitle}>{displayTitle}</div>
+	<button type="button" class="menu-item" role="menuitem" onclick={startRename}>
+		<Pencil size={16} aria-hidden="true" />
+		<span class="menu-text">{$t('sidebar.rename')}</span>
+	</button>
+	{#if projects.length || projectId}
+		<button type="button" class="menu-item" role="menuitem" bind:this={moveTrigger}
+			aria-haspopup="menu" aria-expanded={moveOpen} onclick={() => (moveOpen = true)}
+			onkeydown={(event) => {
+				if (event.key === 'ArrowRight') {
+					event.preventDefault();
+					moveOpen = true;
+				}
+			}}>
+			<Folder size={16} aria-hidden="true" />
+			<span class="menu-text">{$t('sidebar.moveToProject')}</span>
+			<ChevronRight size={14} class="ml-auto" aria-hidden="true" />
+		</button>
+	{/if}
+	<button type="button" class="menu-item" role="menuitem" onclick={togglePin}>
+		{#if pinned}<PinOff size={16} aria-hidden="true" />{:else}<Pin size={16} aria-hidden="true" />{/if}
+		<span class="menu-text">{pinned ? $t('sidebar.unpinFromSidebar') : $t('sidebar.pinToSidebar')}</span>
+	</button>
+	<div class="menu-sep" role="separator"></div>
+	<button type="button" class="menu-item menu-item--danger" role="menuitem"
+		onclick={() => { closeMenu(); deleteOpen = true; }}>
+		<Trash2 size={16} aria-hidden="true" />
+		<span class="menu-text">{$t('sidebar.delete')}</span>
+	</button>
+</Menu>
+
+<Menu open={menuOpen && moveOpen} trigger={moveTrigger} label={$t('sidebar.moveToProject')}
+	onClose={() => (moveOpen = false)} onCloseBranch={closeMenu} side="right" parentMenu>
+	{#each projects as project (project.id)}
+		<button type="button" class="menu-item" role="menuitemradio" aria-checked={project.id === projectId}
+			onclick={() => move(project.id)}>
+			<Folder size={16} aria-hidden="true" />
+			<span class="menu-text" title={project.name}>{project.name}</span>
+			{#if project.id === projectId}<Check size={14} class="ml-auto text-accent" aria-hidden="true" />{/if}
+		</button>
+	{/each}
+	{#if projectId}
+		<div class="menu-sep" role="separator"></div>
+		<button type="button" class="menu-item" role="menuitem" onclick={() => move(null)}>
+			<X size={16} aria-hidden="true" />
+			<span class="menu-text">{$t('sidebar.removeFromProject')}</span>
+		</button>
+	{/if}
+</Menu>
+
+{#if deleteOpen}
+	<ConfirmDialog title={$t('sidebar.deleteConversationTitle')} message={$t('sidebar.deleteConversationMessage')}
+		confirmText={$t('common.delete')} confirmVariant="danger" initialFocus="cancel"
+		onConfirm={confirmDelete}
+		onCancel={() => { deleteOpen = false; titleTrigger?.focus({ preventScroll: true }); }} />
 {/if}
 
 <style>
-	/* Incognito, one-way (spec §2) — the phone header's own tint. Everything
-	   else the stage-scoped variables touch (message bubbles, the composer)
-	   lives inside the chat page's own .stage--incognito element; the header
-	   is a layout-level sibling of that, so it carries its own copy of the
-	   class when the route's conversation is incognito. */
+	.header-grid > .btn-icon-bare {
+		min-width: 44px;
+		min-height: 44px;
+	}
+
+	.header-grid {
+		display: grid;
+		grid-template-columns: 44px minmax(0, 1fr) 44px;
+		align-items: center;
+		height: 100%;
+		padding-inline: max(8px, env(safe-area-inset-left), env(safe-area-inset-right));
+		gap: 8px;
+	}
+
+	.header-bar {
+		height: calc(60px + env(safe-area-inset-top));
+		padding-top: env(safe-area-inset-top);
+	}
+
 	.header-bar.stage--incognito {
 		border-bottom-style: dashed;
 	}
 
-	/* The phone incognito arm button — same 44px hit area as every other
-	   header icon, drawn with the same bare-icon treatment. */
-	.hbtn {
+	.header-title {
 		display: flex;
+		flex-direction: column;
 		align-items: center;
 		justify-content: center;
-		width: 44px;
-		height: 44px;
+		justify-self: center;
+		max-width: 100%;
+		min-height: 44px;
+		padding-inline: 8px;
+		gap: 2px;
+		border-radius: var(--radius-md);
+		color: var(--text-primary);
+		cursor: pointer;
+		transition: background-color var(--duration-micro) var(--ease-out);
 	}
 
-	.mobile-user-trigger {
-		color: var(--accent);
+	.header-title:hover {
+		background: var(--surface-hover);
 	}
 
-	.mobile-user-trigger:hover,
-	.mobile-user-trigger:focus-visible {
-		color: var(--accent-hover);
+	.header-title:focus-visible {
+		outline: 2px solid var(--focus-ring);
+		outline-offset: 2px;
 	}
 
-	.header-menu {
-		background: var(--header-menu-bg, var(--surface-elevated));
-		border-color: color-mix(in srgb, var(--border-default) 76%, var(--surface-page) 24%);
-		isolation: isolate;
-		pointer-events: auto;
-		box-shadow:
-			0 14px 30px rgba(0, 0, 0, 0.14),
-			0 1px 0 color-mix(in srgb, var(--border-default) 88%, transparent 12%);
+	.header-project {
+		max-width: 100%;
+		color: var(--text-muted);
+		font-size: 0.6875rem;
+		line-height: 0.8125rem;
 	}
 
-	:global(.dark) .header-menu {
-		border-color: color-mix(in srgb, var(--border-default) 84%, transparent 16%);
-		box-shadow:
-			0 16px 32px rgba(0, 0, 0, 0.4),
-			0 0 0 1px color-mix(in srgb, var(--border-default) 88%, transparent 12%);
+	.header-title-line {
+		display: grid;
+		grid-template-columns: 16px minmax(0, 1fr) 16px;
+		align-items: center;
+		justify-items: center;
+		gap: 4px;
+		max-width: 100%;
+		font-size: 0.9375rem;
+		font-weight: 500;
+		line-height: 1.25rem;
 	}
 
-	.header-option {
-		border: 0;
-		border-radius: 0.75rem;
-		background: var(--header-menu-bg);
-		padding-inline: 0.65rem;
-		gap: 0.8rem;
+	.header-title-line > span {
+		max-width: 100%;
 	}
-
-	.header-option:hover,
-	.header-option:focus-visible {
-		background: color-mix(in srgb, var(--accent) 24%, transparent);
-	}
-
-	.header-option {
-		min-height: max(var(--control-h), var(--hit));
-	}
-
-	.header-option-accent:hover,
-	.header-option-accent:focus-visible {
-		background: color-mix(in srgb, var(--accent) 28%, transparent);
-	}
-
-	.header-option-danger:hover,
-	.header-option-danger:focus-visible {
-		background: color-mix(in srgb, var(--danger) 14%, transparent);
-	}
-
-	.header-option-icon {
-		margin-right: 7px;
-		color: color-mix(in srgb, var(--surface-overlay) 45%, var(--text-primary) 55%);
-	}
-
-	.header-option-icon-accent {
-		color: var(--accent);
-	}
-
-	.header-option-icon-danger {
-		color: color-mix(in srgb, var(--surface-overlay) 45%, var(--text-primary) 55%);
-	}
-
-	:global(.dark) .header-option:hover,
-	:global(.dark) .header-option:focus-visible {
-		background: color-mix(in srgb, var(--accent) 30%, transparent);
-	}
-
-	:global(.dark) .header-option-accent:hover,
-	:global(.dark) .header-option-accent:focus-visible {
-		background: color-mix(in srgb, var(--accent) 30%, transparent);
-	}
-
-	:global(.dark) .header-option-danger:hover,
-	:global(.dark) .header-option-danger:focus-visible {
-		background: color-mix(in srgb, var(--danger) 22%, transparent);
-	}
-
-	:global(.dark) .header-option-icon,
-	:global(.dark) .header-option-icon-danger {
-		color: color-mix(in srgb, var(--surface-overlay) 62%, var(--text-primary) 38%);
-	}
-
-	:global(.dark) .header-option-icon-accent {
-		color: var(--accent);
-	}
-
-	@media (min-width: 1024px) {
-		.mobile-sidebar-toggle {
-			display: none !important;
-		}
-	}
-
-	@media (min-width: 1024px) {
-		.hide-on-desktop-lg {
-			display: none !important;
-		}
-	}
-
 </style>

@@ -136,6 +136,149 @@ async function placeholderFit(
 	});
 }
 
+test.describe("phone chat title and options", () => {
+	test.use({
+		hasTouch: true,
+		isMobile: true,
+		deviceScaleFactor: 2,
+		viewport: { width: 390, height: 844 },
+	});
+
+	for (const language of ["en", "hu"] as const) {
+		test(`keeps both title lines centered and the sheet reachable in ${language}`, async ({
+			page,
+		}) => {
+			const words = commonDict[language];
+			const user = await createTourUser(language);
+			const projectName = "Hétvégiprogramok".repeat(6);
+			const title = "Budapestiközlekedés".repeat(5);
+			const project = await createProject(user.id, projectName);
+			const id = await seedChat(user.id, title, project.id, 0);
+			await markToursSeen(user);
+			await login(page, user.email, user.password);
+			await page.goto(`/chat/${id}`, { waitUntil: "networkidle" });
+
+			const header = page.locator("header.header-bar");
+			const options = header.getByRole("button", {
+				name: words["header.chatMenu"],
+			});
+			const sheet = page.getByRole("dialog", {
+				name: words["header.chatMenu"],
+			});
+			for (const colorScheme of ["light", "dark"] as const) {
+				for (const reducedMotion of ["no-preference", "reduce"] as const) {
+					await page.emulateMedia({ colorScheme, reducedMotion });
+					await page.setViewportSize({ width: 1440, height: 900 });
+					await expect(header).toBeHidden();
+					await page.setViewportSize({ width: 390, height: 844 });
+					await expect(options).toBeVisible();
+					await expect(header.getByRole("button")).toHaveCount(3);
+					const headerBox = await boxOf(header);
+					const optionsBox = await boxOf(options);
+					expect(headerBox.height).toBe(60);
+					expect(optionsBox.height).toBeGreaterThanOrEqual(44);
+					expect(
+						Math.abs(
+							optionsBox.x +
+								optionsBox.width / 2 -
+								(headerBox.x + headerBox.width / 2),
+						),
+					).toBeLessThanOrEqual(1);
+					await expect(options).toHaveAccessibleDescription(
+						`${projectName} · ${title}`,
+					);
+					for (const line of [projectName, title]) {
+						const box = options.locator("[title]").filter({ hasText: line });
+						expect(
+							await box.evaluate((el) => getComputedStyle(el).textOverflow),
+						).toBe("ellipsis");
+						expect(
+							await box.evaluate((el) => el.scrollWidth > el.clientWidth),
+						).toBe(true);
+					}
+					await options.click();
+					await expect(sheet).toBeVisible();
+					await waitForMotionToSettle(page);
+					const sheetBox = await boxOf(sheet.getByRole("menu"));
+					expect(sheetBox.y + sheetBox.height).toBeCloseTo(844, 0);
+					await page.keyboard.press("Escape");
+					await expect(sheet).toBeHidden();
+					await expect(options).toBeFocused();
+				}
+			}
+
+			await page.setViewportSize({
+				width: language === "hu" ? 360 : 320,
+				height: 640,
+			});
+			await options.click();
+			await expect(
+				sheet.getByRole("menuitem", { name: words["sidebar.moveToProject"] }),
+			).toBeVisible();
+			await page.keyboard.press("Escape");
+			await page.setViewportSize({ width: 620, height: 720 });
+			await page.locator("html").evaluate((root) => {
+				root.style.zoom = "200%";
+			});
+			await options.click();
+			await expect(
+				sheet.getByRole("menuitem", { name: words["sidebar.delete"] }),
+			).toBeVisible();
+			const zoomedTitleBox = await boxOf(options);
+			expect(zoomedTitleBox.height).toBeGreaterThanOrEqual(88);
+		});
+	}
+
+	test("renames, moves, pins and confirms before deleting this chat", async ({
+		page,
+	}) => {
+		const user = await createTourUser();
+		const destination = await createProject(user.id, "Destination");
+		const id = await seedChat(user.id, "Original chat", null, 0);
+		await markToursSeen(user);
+		await login(page, user.email, user.password);
+		await page.goto(`/chat/${id}`, { waitUntil: "networkidle" });
+
+		const title = page.getByRole("button", { name: "Chat options" });
+		await title.click();
+		await page.getByRole("menuitem", { name: "Rename" }).click();
+		const rename = page.getByRole("textbox", { name: "Rename" });
+		await expect(rename).toBeFocused();
+		await rename.fill("Renamed on the phone");
+		await page.getByRole("button", { name: "Save", exact: true }).click();
+		await expect(title).toHaveAccessibleDescription("Renamed on the phone");
+
+		await title.click();
+		const move = page.getByRole("menuitem", { name: "Move to project" });
+		await move.click();
+		await page.keyboard.press("Escape");
+		await expect(move).toBeFocused();
+		await move.click();
+		await page.getByRole("menuitemradio", { name: destination.name }).click();
+		await expect(title).toHaveAccessibleDescription(
+			"Destination · Renamed on the phone",
+		);
+
+		await title.click();
+		await page.getByRole("menuitem", { name: "Pin to sidebar" }).click();
+		await title.click();
+		await expect(
+			page.getByRole("menuitem", { name: "Unpin from sidebar" }),
+		).toBeVisible();
+		await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
+		await expect(
+			page.getByRole("dialog").getByRole("button", { name: "Cancel" }),
+		).toBeFocused();
+		await page.keyboard.press("Escape");
+		await expect(title).toBeFocused();
+		await expect(page).toHaveURL(`/chat/${id}`);
+		await title.click();
+		await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
+		await page.getByTestId("confirm-delete").click();
+		await expect(page).toHaveURL("/");
+	});
+});
+
 for (const width of PHONE_WIDTHS) {
 	test.describe(`the sidebar on a phone, ${width} px wide (touch)`, () => {
 		test.use({

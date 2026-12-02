@@ -163,9 +163,10 @@ const guideDict = {
 			"Choose Search under New chat to find chats, memories, documents, media or apps.",
 		"guide.entry.tidySidebar.name": "Tidy the sidebar",
 		"guide.entry.tidySidebar.line":
-			"Pin, drag into folders, or select many at once. In Recent, choose Show more to see older chats.",
+			"Pin, drag into folders, or select many at once. In Recent, choose Show more to see older chats. On a phone, tap the chat title for its options.",
 		"guide.entry.incognito.name": "Incognito",
-		"guide.entry.incognito.line": "A chat Alfy learns nothing from.",
+		"guide.entry.incognito.line":
+			"A chat Alfy learns nothing from. On a phone, tap the mask to start one.",
 		"guide.entry.home.name": "Home",
 		"guide.entry.home.line":
 			"Recent chats, what's running, your projects and your week.",
@@ -173,7 +174,7 @@ const guideDict = {
 		// ── Your account ───────────────────────────────────────────────────
 		"guide.entry.languageAndLook.name": "Language and look",
 		"guide.entry.languageAndLook.line":
-			"In Preferences, choose your languages, time zone and appearance.",
+			"In Preferences, choose your languages, time zone and appearance. On a phone, open Settings from the sidebar.",
 		"guide.entry.sendWithEnter.name": "Send with Enter",
 		"guide.entry.sendWithEnter.line":
 			"On a computer, Enter sends your message and Shift+Enter starts a new line.",
@@ -349,10 +350,10 @@ const guideDict = {
 			"Az Új beszélgetés alatti Kereséssel beszélgetéseket, emlékeket, dokumentumokat, képeket, videókat és alkalmazásokat találhatsz.",
 		"guide.entry.tidySidebar.name": "Rendezd az oldalsávot",
 		"guide.entry.tidySidebar.line":
-			"Rögzíts, húzz mappákba, vagy jelölj ki egyszerre többet. A Legutóbbiak alatt a Továbbiak régebbi beszélgetéseket mutat.",
+			"Rögzíts, húzz mappákba, vagy jelölj ki egyszerre többet. A Legutóbbiak alatt a Továbbiak régebbi beszélgetéseket mutat. Telefonon a beszélgetés címére koppintva nyithatod meg a beállításait.",
 		"guide.entry.incognito.name": "Inkognitó",
 		"guide.entry.incognito.line":
-			"Olyan beszélgetés, amiből Alfy semmit sem tanul.",
+			"Olyan beszélgetés, amiből Alfy semmit sem tanul. Telefonon a maszkra koppintva indíthatsz ilyet.",
 		"guide.entry.home.name": "Kezdőlap",
 		"guide.entry.home.line":
 			"Legutóbbi beszélgetések, ami most fut, a projektjeid és a heted.",
@@ -360,7 +361,7 @@ const guideDict = {
 		// ── Your account ───────────────────────────────────────────────────
 		"guide.entry.languageAndLook.name": "Nyelv és megjelenés",
 		"guide.entry.languageAndLook.line":
-			"A Preferenciákban állítsd be a nyelveket, az időzónát és a megjelenést.",
+			"A Preferenciákban állítsd be a nyelveket, az időzónát és a megjelenést. Telefonon az oldalsávról nyithatod meg a Beállításokat.",
 		"guide.entry.sendWithEnter.name": "Küldés Enterrel",
 		"guide.entry.sendWithEnter.line":
 			"Számítógépen az Enter elküldi az üzenetet, a Shift+Enter új sort kezd.",

@@ -474,7 +474,7 @@ test.describe("the Feature Guide: the ways in", () => {
 		await expect(page.getByTestId("guide-row")).toHaveCount(35);
 	});
 
-	test("the collapsed rail and the phone menu open it too", async ({
+	test("the collapsed rail and the phone drawer open it too", async ({
 		page,
 	}) => {
 		await ensureSidebarExpanded(page);
@@ -488,18 +488,15 @@ test.describe("the Feature Guide: the ways in", () => {
 			page.getByRole("heading", { level: 1, name: GUIDE_TITLE }),
 		).toBeVisible();
 
-		// A phone: the "?" is a row of the header's user menu.
 		await page.setViewportSize({ width: 390, height: 844 });
 		await page.goto("/", { waitUntil: "domcontentloaded" });
 		await waitForHydration(page);
-		await page.locator('button[aria-label="Open user menu"]').click();
-		const menu = page.locator(".header-menu");
-		await expect(menu).toBeVisible();
-		// Scoped to the menu: the shut drawer has a "?" of its own.
-		await menu.getByRole("button", { name: GUIDE_TITLE }).click();
+		const toggle = page.getByRole("button", { name: "Toggle sidebar" });
+		await toggle.click();
+		await page.locator("aside").getByRole("button", { name: "Guide" }).click();
 
 		await expect(page).toHaveURL(/\/guide$/);
-		await expect(menu).toHaveCount(0);
+		await expect(toggle).toHaveAttribute("aria-expanded", "false");
 		await expect(
 			page.getByRole("heading", { level: 1, name: GUIDE_TITLE }),
 		).toBeVisible();

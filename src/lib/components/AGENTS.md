@@ -12,7 +12,7 @@ layout/
           ├── sidebar/ProjectItem.svelte      ← folder row (event emitter only)
           ├── sidebar/ConversationItem.svelte  ← conversation row (event emitter only)
           └── sidebar/SidebarSelectionBar.svelte  ← bar of an open selection: count, Select all, Pin, Move, Delete (event emitter only)
-  Header.svelte                     ← mobile header, sidebar toggle, user menu
+  Header.svelte                     ← phone header, sidebar toggle, chat options
 
 chat/
   MessageInput.svelte               ← composer UI, attachments, local draft, onUploadReady callback
@@ -53,7 +53,7 @@ ui/
 | `Sidebar.svelte` | `spotlight` | `spotlightRequest`, `pendingSpotlight`: a subscription made at init (not an `$effect`) that opens the drawer below desktop, or expands a collapsed rail for Projects, when the guide's Show me asks for Search or Projects; the search pill and the Projects header carry the markers (`src/lib/components/guide/AGENTS.md`, "Show me") |
 | `Sidebar.svelte` | `viewport` (`utils/viewport.svelte.ts`) | `viewportStore.tier` (drawer or desktop sidebar); `initViewportTracking()` on mount, since a page without a composer would never start it |
 | `AvatarCircle.svelte` | props | `src` prop passed from parent; no store dependency |
-| `Header.svelte` | `ui` | `sidebarOpen`, `sidebarCollapsed`, `currentConversationId`, `requestSearchModalOpen()` (mobile menu Search row) |
+| `Header.svelte` | `ui` | `sidebarOpen`, `currentConversationId`, `landingIncognitoArmVisible`, `landingIncognitoArmed` |
 | `ConversationList.svelte` | `conversations` | `conversations`, CRUD actions |
 | `ConversationList.svelte` | `projects` | `projects`, CRUD actions |
 | `ConversationList.svelte` | `ui` | `currentConversationId`, `sidebarOpen` |
