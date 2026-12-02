@@ -17,14 +17,14 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | S1. Sidebar | done | 581a78ad5; merged at ce9e6d5de | Post-merge run-b0D3QV passed: 205 browser, 10,956 unit passed and one skipped, clean check/build, Fallow baseline | — |
 | S2. Phone header and drawer | building | — | Lane A, port 4400, based on verified sidebar | — |
 | S3. Project page | todo | — | Pending | — |
-| S4. Settings: one page | verifying | 3e172d338; integrated at 5478342b5 | Branch fixes passed 21 focused browser cases, both Analytics captures, 139 overlap unit tests and static checks. Post-merge gate at /private/tmp/alfyai-ui-refresh-integration-s4. | — |
+| S4. Settings: one page | verifying | 3e172d338; integrated at 5478342b5 | Branch fixes passed 21 focused browser cases, both Analytics captures, 139 overlap unit tests and static checks. Post-merge run-W80iDF: all static gates passed, 11,259 unit passed/one skipped, 225 browser passed/three skipped/three failed. Both Analytics captures passed. Fixing stale CSV status in two Documents captures and the allowance-meter test's weekly timeline request. | — |
 | S5. Settings: Account | todo | — | Pending | — |
 | S6. Skills manager (Settings › Assistant › Skills) | todo | — | Pending | — |
 | S7. Your activity (and the shared data pieces) | todo | — | Pending | — |
 | S8. Administration: its own page | todo | — | Pending | — |
 | S9. Administration: Users and Campaigns | todo | — | Pending | — |
 | S10. Admin Analytics | todo | — | Pending | — |
-| S11. Knowledge Base: the Documents toolbar | building | 3551c456c | Review corrections underway for library pagination bounds, project facet counts and compatibility with saved page links. Integration waits for S4 Analytics coverage. | — |
+| S11. Knowledge Base: the Documents toolbar | building | 3551c456c, 754957f3a, c1bff4d26 | Corrected project facets, bounded Show more, Back and legacy page links. Verified against 425 items, including one-request restore bound on deep links. Full branch gate pending; integrates after S4. | — |
 | S12. Knowledge Base: rows, selection, Table view | todo | — | Pending | — |
 | S13. Model chip and model guide | todo | — | Pending | — |
 | S14. Room used: the Meter card | todo | — | Pending | — |
