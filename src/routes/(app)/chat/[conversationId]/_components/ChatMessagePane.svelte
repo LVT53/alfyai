@@ -1,4 +1,5 @@
 <script lang="ts">
+import type { Snippet } from "svelte";
 import MessageArea from "$lib/components/chat/MessageArea.svelte";
 import WriteConfirmSheet from "$lib/components/chat/WriteConfirmSheet.svelte";
 import type { DocumentAlfyActivity } from "$lib/components/artifacts/document/alfy-activity";
@@ -25,6 +26,7 @@ import type { InstructionSuggestion } from "$lib/shared/instructions";
 import type { MessageRegeneratePayload } from "../_helpers";
 
 let {
+	threadTail,
 	messages,
 	conversationId,
 	composerHeight = 0,
@@ -80,6 +82,7 @@ let {
 	askActionState = {},
 	onAnswerQuestion = undefined,
 }: {
+	threadTail?: Snippet;
 	messages: ChatMessage[];
 	conversationId: string;
 	/** The composer layer's measured height; keeps the jump-to-latest button above it. */
@@ -187,6 +190,7 @@ let {
 	aria-busy={forkOpening ? 'true' : undefined}
 >
 	<MessageArea
+		{threadTail}
 		{messages}
 		{conversationId}
 		{composerHeight}

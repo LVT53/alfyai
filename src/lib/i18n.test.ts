@@ -72,8 +72,8 @@ describe("i18n composer and skills namespaces", () => {
 		for (const value of [
 			knowledgeDict.en["knowledge.dropFiles"],
 			knowledgeDict.hu["knowledge.dropFiles"],
-			chatDict.en["chat.dropZone.attach"],
-			chatDict.hu["chat.dropZone.attach"],
+			chatDict.en["chat.dropTypes"],
+			chatDict.hu["chat.dropTypes"],
 		]) {
 			expect(value).toContain("{max}");
 			expect(value).not.toContain("100");

@@ -104,7 +104,9 @@ test.describe("A reload while a turn is still failing", () => {
 				page.getByText(`${AI_SMOKE_REFUSE_SLOWLY_MARKER} Hello`),
 			).toBeVisible();
 			await expect(page.getByRole("alert")).toBeVisible();
-			await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
+			await expect(
+				page.getByRole("button", { name: "Try again" }),
+			).toBeVisible();
 			const response = await page.request.get(
 				`/api/conversations/${conversationId}`,
 			);

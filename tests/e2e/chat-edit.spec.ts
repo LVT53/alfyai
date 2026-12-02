@@ -1132,7 +1132,7 @@ test.describe("Editing a message in the composer", () => {
 				);
 				await page.getByTestId("message-input").fill(question);
 				await page.getByTestId("send-button").click();
-				const retry = page.getByRole("button", { name: "Retry" });
+				const retry = page.getByRole("button", { name: "Try again" });
 				await expect(retry).toBeVisible();
 				await page.unroute("**/api/chat/stream");
 
@@ -1375,7 +1375,9 @@ test.describe("Editing a message in the composer", () => {
 				).toEqual(before.map((message) => message.id));
 
 				// The other reply ends (the model refused it): the same edit goes.
-				await expect(page.getByRole("button", { name: "Retry" })).toBeVisible({
+				await expect(
+					page.getByRole("button", { name: "Try again" }),
+				).toBeVisible({
 					timeout: 30_000,
 				});
 				await other.getByTestId("send-button").click();
@@ -1431,7 +1433,9 @@ test.describe("Editing a message in the composer", () => {
 				// The model is down: its address is one nothing listens on.
 				await setProviderBaseUrl(page, providerId, "http://127.0.0.1:1/v1");
 				await page.getByRole("button", { name: "Regenerate" }).last().click();
-				await expect(page.getByRole("button", { name: "Retry" })).toBeVisible({
+				await expect(
+					page.getByRole("button", { name: "Try again" }),
+				).toBeVisible({
 					timeout: 30_000,
 				});
 
@@ -1476,7 +1480,7 @@ test.describe("Editing a message in the composer", () => {
 						response.request().postDataJSON()?.retryOrigin === "error_retry",
 					{ timeout: 10_000 },
 				);
-				await page.getByRole("button", { name: "Retry" }).click();
+				await page.getByRole("button", { name: "Try again" }).click();
 				expect((await answered).status()).toBe(200);
 				await expect(
 					page
@@ -1555,7 +1559,7 @@ test.describe("Editing a message in the composer", () => {
 				});
 				await page.getByTestId("message-input").fill(question);
 				await page.getByTestId("send-button").click();
-				const retry = page.getByRole("button", { name: "Retry" });
+				const retry = page.getByRole("button", { name: "Try again" });
 				await expect(retry).toBeVisible({ timeout: 30_000 });
 				await page.unroute("**/api/chat/stream");
 				await expect(page.getByTestId("assistant-message")).toHaveCount(1);
@@ -1581,7 +1585,7 @@ test.describe("Editing a message in the composer", () => {
 					timeout: 30_000,
 				});
 				await expect(retry).toHaveCount(0);
-				await expect(page.locator(".error-toast")).toHaveCount(0);
+				await expect(page.getByTestId("chat-thread-error")).toHaveCount(0);
 				await expect(page.getByTestId("user-message")).toHaveCount(2);
 				await expect(page.getByTestId("assistant-message")).toHaveCount(2);
 				expect(
@@ -1654,7 +1658,7 @@ test.describe("Editing a message in the composer", () => {
 				});
 				await page.getByTestId("message-input").fill(question);
 				await page.getByTestId("send-button").click();
-				const retry = page.getByRole("button", { name: "Retry" });
+				const retry = page.getByRole("button", { name: "Try again" });
 				await expect(retry).toBeVisible({ timeout: 30_000 });
 				await page.unroute("**/api/chat/stream");
 

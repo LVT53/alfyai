@@ -59,7 +59,7 @@ test.describe("Atomic retry with cleanup", () => {
 		);
 
 		await sendMessage(page, "Second message triggers error");
-		const retryBtn = page.getByRole("button", { name: /retry/i });
+		const retryBtn = page.getByRole("button", { name: "Try again" });
 		await expect(retryBtn).toBeVisible({ timeout: 15000 });
 		await retryBtn.click();
 
@@ -254,7 +254,7 @@ test.describe("Atomic retry with cleanup", () => {
 		await openConversationComposer(page);
 		await sendMessage(page, "Trigger error then retry");
 
-		const retryBtn = page.getByRole("button", { name: /retry/i });
+		const retryBtn = page.getByRole("button", { name: "Try again" });
 		await expect(retryBtn).toBeVisible({ timeout: 15000 });
 		await retryBtn.click();
 

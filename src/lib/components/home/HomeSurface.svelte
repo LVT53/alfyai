@@ -102,7 +102,6 @@ import { t } from "$lib/i18n";
 import DegradedCapabilitiesBanner from "$lib/components/chat/DegradedCapabilitiesBanner.svelte";
 import MessageInput from "$lib/components/chat/MessageInput.svelte";
 import InstructionCommandDialog from "$lib/components/instructions/InstructionCommandDialog.svelte";
-import DropZoneOverlay from "$lib/components/chat/DropZoneOverlay.svelte";
 import { fetchPublicPersonalityProfiles } from "$lib/client/api/admin";
 import { isOsFileDropEvent } from "$lib/utils/file-drag";
 import type { ModelId } from "$lib/model-types";
@@ -620,7 +619,6 @@ $effect(() => {
 });
 
 let fileDragActive = $state(false);
-let fileDragRejected = $state(false);
 let personalityProfiles: Array<{
 	id: string;
 	name: string;
@@ -721,7 +719,6 @@ function handleDragEnter(event: DragEvent) {
 	event.preventDefault();
 	dragEnterCount += 1;
 	fileDragActive = true;
-	fileDragRejected = false;
 }
 
 function handleDragOver(event: DragEvent) {
@@ -738,14 +735,12 @@ function handleDragLeave(event: DragEvent) {
 	if (dragEnterCount <= 0) {
 		dragEnterCount = 0;
 		fileDragActive = false;
-		fileDragRejected = false;
 	}
 }
 
 function handleDrop(event: DragEvent) {
 	dragEnterCount = 0;
 	fileDragActive = false;
-	fileDragRejected = false;
 	if (!isOsFileDropEvent(event)) return;
 	event.preventDefault();
 	const files = event.dataTransfer?.files;
@@ -1227,7 +1222,7 @@ function handleDraftChange(payload: MessageInputDraftPayload) {
 </script>
 
 <div
-	class="chat-page flex h-full min-w-0 flex-col bg-surface-page"
+	class="chat-page flex h-full min-w-0 flex-col bg-surface-page" class:composer-drop-active={fileDragActive}
 	role="region"
 	aria-label={$t('chat.landingRegionLabel')}
 	ondragenter={handleDragEnter}
@@ -1235,7 +1230,6 @@ function handleDraftChange(payload: MessageInputDraftPayload) {
 	ondragleave={handleDragLeave}
 	ondrop={handleDrop}
 >
-	<DropZoneOverlay active={fileDragActive} rejected={fileDragRejected} />
 	<div
 		class="chat-stage relative flex min-h-0 flex-1 overflow-hidden rounded-lg"
 		class:stage--incognito={$landingIncognitoArmed}
@@ -1343,6 +1337,7 @@ function handleDraftChange(payload: MessageInputDraftPayload) {
 				{/if}
 
 				<MessageInput
+					dropState={fileDragActive ? "ready" : undefined}
 					onSend={handleSend}
 					onDraftChange={handleDraftChange}
 					draftUndoScope={preparedConversationEpoch}

@@ -250,7 +250,8 @@ import {
 import ChatComposerPanel from "./_components/ChatComposerPanel.svelte";
 import DegradedCapabilitiesBanner from "$lib/components/chat/DegradedCapabilitiesBanner.svelte";
 import ChatMessagePane from "./_components/ChatMessagePane.svelte";
-import DropZoneOverlay from "$lib/components/chat/DropZoneOverlay.svelte";
+import ErrorMessage from "$lib/components/chat/ErrorMessage.svelte";
+import { chatErrorKind } from "$lib/components/chat/chat-error-kind";
 import ConversationTitleText from "$lib/components/chat/ConversationTitleText.svelte";
 import DocumentWorkspace from "$lib/components/document-workspace/DocumentWorkspace.svelte";
 import { LayoutGrid } from "@lucide/svelte";
@@ -495,6 +496,9 @@ let openInstructionDialog: OpenInstructionDialog | null = $state(null);
 const messages = writable<ChatMessage[]>(initialMessages);
 const draftPersistence = createDraftPersistence();
 let sendError = $state<string | null>(null);
+let offlineMessage = $state<string | null>(null);
+let canKeepPartialReply = $state(false);
+let canEditFailedMessage = $state(false);
 let isSending = $state(false);
 let isEditResendPending = $state(false);
 // A sent message being edited in the composer (the pencil on its bubble). The
@@ -1082,6 +1086,9 @@ function applyNormalChatRuntimeSnapshot(snapshot: NormalChatRuntimeSnapshot) {
 	normalChatRuntimeCanStop = snapshot.canStop;
 	isSending = snapshot.isSending;
 	queuedTurn = snapshot.queuedTurn;
+	offlineMessage = snapshot.offlineMessage;
+	canKeepPartialReply = snapshot.canKeepPartialReply;
+	canEditFailedMessage = snapshot.canEditFailedMessage;
 }
 
 const normalChatRuntime = createBrowserNormalChatClientTurnRuntime({
@@ -1095,6 +1102,15 @@ const normalChatRuntime = createBrowserNormalChatClientTurnRuntime({
 	isReadOnly: () => isConversationReadOnlyForChat,
 	isEditResendPending: () => isEditResendPending,
 	isEditOpen: () => editingMessage !== null,
+	isOffline: () => browser && navigator.onLine === false,
+	hasDraft: () =>
+		Boolean(
+			heldDraft?.draftText.trim() ||
+				heldDraft?.selectedAttachments.length ||
+				heldDraft?.selectedLinkedSources.length ||
+				heldDraft?.pendingSkill ||
+				heldDraft?.atlasMode,
+		),
 	isBrowserHidden: () =>
 		browser && typeof document !== "undefined"
 			? document.visibilityState === "hidden"
@@ -1361,7 +1377,12 @@ const normalChatRuntime = createBrowserNormalChatClientTurnRuntime({
 	markPendingSkillUnavailable,
 	isPendingSkillUnavailableError,
 	isForkedSourceHistoryConfirmationRequired,
-	toFriendlySendError: (error) => toFriendlySendError(error, $t),
+	toFriendlySendError: (error, hasPartial) => {
+		const kind = chatErrorKind({ error, hasPartial });
+		if (kind === "timeout") return $t("chat.error.timeout");
+		if (kind === "interrupted") return $t("chat.error.interrupted");
+		return toFriendlySendError(error, $t);
+	},
 	setSendError: (message) => {
 		if (message === "pendingSkill.recoveryError") {
 			sendError = $t("pendingSkill.recoveryError");
@@ -1426,7 +1447,9 @@ let liveDocumentAlfyActivity = $derived(
 );
 // Show loading state when waiting for the first response (either from pending message or new send)
 let showInitialLoading = $derived(
-	(isSending || initialStreamPending) && $messages.length === 0,
+	!offlineMessage &&
+		(isSending || initialStreamPending) &&
+		$messages.length === 0,
 );
 let availableWorkspaceDocuments = $derived(
 	generatedFiles.map((file) => ({
@@ -5422,6 +5445,12 @@ function handleSendFollowUp(payload: { text: string }) {
 	void handleSend(minimalPayload);
 }
 
+async function handleEditFailedMessage() {
+	const messageId = await normalChatRuntime.failedMessageForEditing();
+	if (messageId) handleStartEdit({ messageId });
+	composerFocusRequest += 1;
+}
+
 function handleErrorClose() {
 	sendError = null;
 }
@@ -5441,6 +5470,17 @@ function handleDraftChange(payload: DraftChangePayload) {
 	});
 	setConversationDraft(nextDraft);
 	heldDraft = nextDraft;
+	// Clearing the field to display the waiting bubble must not delete the
+	// saved copy of the message before its request is actually dispatched.
+	if (
+		offlineMessage &&
+		!payload.draftText.trim() &&
+		payload.selectedAttachmentIds.length === 0 &&
+		payload.selectedLinkedSources.length === 0 &&
+		!payload.pendingSkill &&
+		!payload.atlasMode
+	)
+		return;
 	void draftPersistence.persist({
 		conversationId: nextConversationId,
 		draftText: payload.draftText,
@@ -5549,7 +5589,11 @@ function handleDragEnter(event: DragEvent) {
 	if (!isOsFileDropEvent(event)) return;
 	event.preventDefault();
 	dragEnterCount += 1;
-	fileDragRejected = isConversationReadOnlyForChat || isSending || questionOpen;
+	fileDragRejected =
+		isConversationReadOnlyForChat ||
+		isSending ||
+		isEditResendPending ||
+		questionOpen;
 	fileDragActive = true;
 }
 
@@ -5557,7 +5601,7 @@ function handleDragOver(event: DragEvent) {
 	if (!isOsFileDropEvent(event)) return;
 	event.preventDefault();
 	if (event.dataTransfer) {
-		event.dataTransfer.dropEffect = "copy";
+		event.dataTransfer.dropEffect = fileDragRejected ? "none" : "copy";
 	}
 }
 
@@ -5591,14 +5635,14 @@ function handleDrop(event: DragEvent) {
 }
 </script>
 
-<svelte:window bind:innerWidth={windowWidth} />
+<svelte:window bind:innerWidth={windowWidth} ononline={normalChatRuntime.sendWhenOnline} />
 
 <svelte:head>
 	<title>{displayConversationTitle}</title>
 </svelte:head>
 
 <div
-	class="chat-page flex h-full min-w-0 flex-col"
+	class="chat-page flex h-full min-w-0 flex-col" class:composer-drop-active={fileDragActive}
 	role="region"
 	aria-label={$t('chat.pageRegionLabel')}
 	ondragenter={handleDragEnter}
@@ -5606,7 +5650,6 @@ function handleDrop(event: DragEvent) {
 	ondragleave={handleDragLeave}
 	ondrop={handleDrop}
 >
-	<DropZoneOverlay active={fileDragActive} rejected={fileDragRejected} />
 	<div
 		class="chat-stage relative flex min-h-0 flex-1 overflow-hidden rounded-lg"
 		class:chat-stage-workspace-open={workspaceOpen && workspaceDocuments.length > 0}
@@ -5783,15 +5826,34 @@ function handleDrop(event: DragEvent) {
 						{writeActionState}
 						onConfirmWrite={handleConfirmWrite}
 						onCancelWrite={handleCancelWrite}
+						threadTail={sendError || offlineMessage ? threadFailure : undefined}
 					/>
 				{/if}
 			</div>
 
+			{#snippet threadFailure()}
+				{#if offlineMessage}
+					<div class="chat-offline-message" data-testid="offline-message">
+						<p>{offlineMessage}</p>
+						<span>{$t("chat.waitingToSend")}</span>
+					</div>
+					<ErrorMessage error={$t("chat.error.offline")} offline canRetry={false} testId="chat-thread-error" />
+				{:else if sendError}
+					{@const canRetry = normalChatRuntimeCanRetry && !editingMessage && !questionOpen && !isSending}
+					<ErrorMessage
+						error={sendError}
+						{canRetry}
+						onRetry={handleRetry}
+						onClose={handleErrorClose}
+						onEdit={canRetry && canEditFailedMessage && !canKeepPartialReply ? handleEditFailedMessage : undefined}
+						onKeep={canKeepPartialReply ? normalChatRuntime.keepPartialReply : undefined}
+						testId="chat-thread-error"
+					/>
+				{/if}
+			{/snippet}
+
 			<ChatComposerPanel
-				{sendError}
-				canRetry={normalChatRuntimeCanRetry && !editingMessage && !questionOpen}
-				onRetry={handleRetry}
-				onErrorClose={handleErrorClose}
+				dropState={fileDragActive ? (fileDragRejected ? "blocked" : "ready") : undefined}
 				onSend={handleComposerSend}
 				onQueue={handleComposerQueue}
 				pictureRefs={composerPictures}

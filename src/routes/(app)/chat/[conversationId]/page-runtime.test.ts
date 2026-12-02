@@ -803,7 +803,7 @@ describe("chat page runtime integration", () => {
 		Object.defineProperty(window, "matchMedia", {
 			writable: true,
 			value: vi.fn().mockImplementation((query: string) => ({
-				matches: false,
+				matches: query === "(prefers-reduced-motion: reduce)",
 				media: query,
 				onchange: null,
 				addListener: vi.fn(),
@@ -1356,7 +1356,7 @@ describe("chat page runtime integration", () => {
 				target: { value: "a thought for later" },
 			});
 			await fireEvent.click(
-				await screen.findByRole("button", { name: "Retry" }),
+				await screen.findByRole("button", { name: "Try again" }),
 			);
 
 			await waitFor(() => {
@@ -1434,7 +1434,7 @@ describe("chat page runtime integration", () => {
 
 			runtimeHarness.streamInvocations[0].callbacks.onError(new Error("boom"));
 			await fireEvent.click(
-				await screen.findByRole("button", { name: "Retry" }),
+				await screen.findByRole("button", { name: "Try again" }),
 			);
 
 			await waitFor(() => {
@@ -1482,7 +1482,7 @@ describe("chat page runtime integration", () => {
 			});
 			runtimeHarness.streamInvocations[0].callbacks.onError(new Error("boom"));
 			await fireEvent.click(
-				await screen.findByRole("button", { name: "Retry" }),
+				await screen.findByRole("button", { name: "Try again" }),
 			);
 
 			await waitFor(() => {
@@ -1499,7 +1499,7 @@ describe("chat page runtime integration", () => {
 		const askedWords = "And what about tomorrow?";
 
 		/** A send that failed in the page: the stream ended in an error, so the bubble stands with the error and a Retry. */
-		async function failASend() {
+		async function failASend(error = new Error("boom")) {
 			renderPage(pageData({ messages: earlierTurn }));
 			const composer = screen.getByTestId("message-input");
 			await fireEvent.input(composer, { target: { value: askedWords } });
@@ -1509,9 +1509,31 @@ describe("chat page runtime integration", () => {
 			await waitFor(() => {
 				expect(runtimeHarness.streamInvocations).toHaveLength(1);
 			});
-			runtimeHarness.streamInvocations[0].callbacks.onError(new Error("boom"));
-			return await screen.findByRole("button", { name: "Retry" });
+			runtimeHarness.streamInvocations[0].callbacks.onError(error);
+			return await screen.findByRole("button", { name: "Try again" });
 		}
+
+		it("puts a timed-out reply in the thread with a way to edit and retry", async () => {
+			await failASend(
+				Object.assign(new Error("Provider detail"), { code: "timeout" }),
+			);
+			const notice = screen.getByTestId("chat-thread-error");
+			expect(notice).toHaveTextContent("Alfy didn't answer in time.");
+			expect(screen.getByTestId("composer-box")).not.toContainElement(notice);
+			expect(
+				within(notice).getByRole("button", { name: "Try again" }),
+			).toBeVisible();
+			vi.mocked(fetchConversationDetail).mockResolvedValue(
+				conversationDetailFixture({ messages: earlierTurn }),
+			);
+			await fireEvent.click(
+				within(notice).getByRole("button", { name: "Edit message" }),
+			);
+			await waitFor(() =>
+				expect(screen.getByTestId("message-input")).toHaveValue(askedWords),
+			);
+			expect(runtimeHarness.streamInvocations).toHaveLength(1);
+		});
 
 		// A dropped connection does not end the turn: the server keeps running it and
 		// can save the message and its reply while the page shows an error and a Retry.
@@ -1545,9 +1567,11 @@ describe("chat page runtime integration", () => {
 				// Nothing was sent a second time, the error is gone, and nothing is left
 				// to retry; every message is on the page once.
 				expect(runtimeHarness.streamInvocations).toHaveLength(1);
-				expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+				await waitFor(() =>
+					expect(screen.queryByRole("alert")).not.toBeInTheDocument(),
+				);
 				expect(
-					screen.queryByRole("button", { name: "Retry" }),
+					screen.queryByRole("button", { name: "Try again" }),
 				).not.toBeInTheDocument();
 				expect(screen.getAllByTestId("user-message")).toHaveLength(2);
 			});
@@ -1598,7 +1622,9 @@ describe("chat page runtime integration", () => {
 				expect(joined.options?.retryAssistantMessageId).toBeUndefined();
 				// The message on screen is still the one bubble, and the error is gone.
 				expect(screen.getAllByTestId("user-message")).toHaveLength(2);
-				expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+				await waitFor(() =>
+					expect(screen.queryByRole("alert")).not.toBeInTheDocument(),
+				);
 			});
 
 			it("sends the message as it always did when the server cannot be read", async () => {
@@ -1765,8 +1791,13 @@ describe("chat page runtime integration", () => {
 				// The read can take seconds and the page is live: the person opens an edit
 				// of the failed message. The Retry that lands after it would send the old
 				// words and give that bubble the server's id, which the edit cannot find.
-				const pencils = screen.getAllByRole("button", { name: "Edit message" });
-				await fireEvent.click(pencils[pencils.length - 1]);
+				const failedBubble = screen
+					.getAllByTestId("user-message")
+					.at(-1)?.parentElement;
+				if (!failedBubble) throw new Error("Missing failed message bubble");
+				await fireEvent.click(
+					within(failedBubble).getByRole("button", { name: "Edit message" }),
+				);
 				const composer = screen.getByTestId("message-input");
 				await waitFor(() => {
 					expect(composer).toHaveValue(askedWords);
@@ -1817,7 +1848,7 @@ describe("chat page runtime integration", () => {
 			vi.mocked(persistConversationDraft).mockClear();
 
 			runtimeHarness.streamInvocations[0].callbacks.onError(new Error("boom"));
-			await screen.findByRole("button", { name: "Retry" });
+			await screen.findByRole("button", { name: "Try again" });
 			await new Promise((resolve) => setTimeout(resolve, 0));
 
 			expect(persistConversationDraft).not.toHaveBeenCalled();
@@ -2257,9 +2288,9 @@ describe("chat page runtime integration", () => {
 			await waitFor(() => {
 				expect(composer).toHaveValue(JOINED);
 			});
-			expect(
-				screen.queryByTestId("queued-message-banner"),
-			).not.toBeInTheDocument();
+			await waitFor(() =>
+				expect(screen.queryByTestId("queued-message-banner")).toBeNull(),
+			);
 			await waitFor(() => {
 				expect(persistConversationDraft).toHaveBeenLastCalledWith(
 					"conv-1",
@@ -2285,9 +2316,9 @@ describe("chat page runtime integration", () => {
 			await waitFor(() => {
 				expect(composer).toHaveValue(JOINED);
 			});
-			expect(
-				screen.queryByTestId("queued-message-banner"),
-			).not.toBeInTheDocument();
+			await waitFor(() =>
+				expect(screen.queryByTestId("queued-message-banner")).toBeNull(),
+			);
 		});
 
 		it("a turn that fails does the same", async () => {
@@ -2300,9 +2331,9 @@ describe("chat page runtime integration", () => {
 			await waitFor(() => {
 				expect(composer).toHaveValue(JOINED);
 			});
-			expect(
-				screen.queryByTestId("queued-message-banner"),
-			).not.toBeInTheDocument();
+			await waitFor(() =>
+				expect(screen.queryByTestId("queued-message-banner")).toBeNull(),
+			);
 		});
 
 		it("adds nothing to an empty composer", async () => {
@@ -2321,9 +2352,7 @@ describe("chat page runtime integration", () => {
 			await stopTheTurn();
 
 			await waitFor(() => {
-				expect(
-					screen.queryByTestId("queued-message-banner"),
-				).not.toBeInTheDocument();
+				expect(screen.queryByTestId("queued-message-banner")).toBeNull();
 			});
 			expect(composer).toHaveValue("B queued ");
 		});
@@ -2458,9 +2487,9 @@ describe("chat page runtime integration", () => {
 				await waitFor(() => {
 					expect(composer).toHaveValue("C typed since\n\nB queued");
 				});
-				expect(
-					screen.queryByTestId("queued-message-banner"),
-				).not.toBeInTheDocument();
+				await waitFor(() =>
+					expect(screen.queryByTestId("queued-message-banner")).toBeNull(),
+				);
 			});
 
 			it("when a read has set an older copy than the typing", async () => {
@@ -2887,9 +2916,9 @@ describe("chat page runtime integration", () => {
 					expect.anything(),
 					expect.anything(),
 				);
-				expect(
-					screen.queryByTestId("queued-message-banner"),
-				).not.toBeInTheDocument();
+				await waitFor(() =>
+					expect(screen.queryByTestId("queued-message-banner")).toBeNull(),
+				);
 				// The first reply ending finds nothing queued, here or anywhere.
 				runtimeHarness.streamInvocations[0].callbacks.onEnd("Done", {
 					assistantMessageId: "assistant-1",
@@ -3017,7 +3046,7 @@ describe("chat page runtime integration", () => {
 				expect(screen.getAllByTestId("user-message")).toHaveLength(1);
 				// No error and no Retry: nothing failed, it is waiting.
 				expect(
-					screen.queryByRole("button", { name: /retry/i }),
+					screen.queryByRole("button", { name: /try again/i }),
 				).not.toBeInTheDocument();
 				expect(runtimeHarness.streamInvocations).toHaveLength(1);
 			});
@@ -6605,7 +6634,7 @@ describe("chat page cloud-connector warning gate (Issue 7.4 fix pass)", () => {
 		Object.defineProperty(window, "matchMedia", {
 			writable: true,
 			value: vi.fn().mockImplementation((query: string) => ({
-				matches: false,
+				matches: query === "(prefers-reduced-motion: reduce)",
 				media: query,
 				onchange: null,
 				addListener: vi.fn(),
@@ -8056,7 +8085,7 @@ describe("chat page cloud-connector warning gate (Issue 7.4 fix pass)", () => {
 			runtimeHarness.streamInvocations[0].callbacks.onError(new Error("boom"));
 
 			await fireEvent.click(
-				await screen.findByRole("button", { name: "Retry" }),
+				await screen.findByRole("button", { name: "Try again" }),
 			);
 
 			await waitFor(() => {
@@ -8372,7 +8401,9 @@ describe("chat page cloud-connector warning gate (Issue 7.4 fix pass)", () => {
 
 		runtimeHarness.streamInvocations[0].callbacks.onError(new Error("boom"));
 
-		const retryButton = await screen.findByRole("button", { name: "Retry" });
+		const retryButton = await screen.findByRole("button", {
+			name: "Try again",
+		});
 
 		// A later send is already acknowledged for the rest of the session, so
 		// Retry dispatches without a second modal.
@@ -8403,7 +8434,9 @@ describe("chat page cloud-connector warning gate (Issue 7.4 fix pass)", () => {
 		});
 
 		runtimeHarness.streamInvocations[0].callbacks.onError(new Error("boom"));
-		const retryButton = await screen.findByRole("button", { name: "Retry" });
+		const retryButton = await screen.findByRole("button", {
+			name: "Try again",
+		});
 
 		// Not acknowledged yet (the first send's check happened to report
 		// shouldWarn:false, so no modal was shown and no ack was recorded) —
@@ -8714,7 +8747,7 @@ describe("chat page regenerate — later-turns confirm integration (B1)", () => 
 		Object.defineProperty(window, "matchMedia", {
 			writable: true,
 			value: vi.fn().mockImplementation((query: string) => ({
-				matches: false,
+				matches: query === "(prefers-reduced-motion: reduce)",
 				media: query,
 				onchange: null,
 				addListener: vi.fn(),
@@ -9190,7 +9223,7 @@ describe("chat page: a question Alfy asked (Ask me first)", () => {
 		Object.defineProperty(window, "matchMedia", {
 			writable: true,
 			value: vi.fn().mockImplementation((query: string) => ({
-				matches: false,
+				matches: query === "(prefers-reduced-motion: reduce)",
 				media: query,
 				onchange: null,
 				addListener: vi.fn(),
@@ -9522,13 +9555,15 @@ describe("chat page: a question Alfy asked (Ask me first)", () => {
 			expect(runtimeHarness.streamInvocations).toHaveLength(1),
 		);
 		runtimeHarness.streamInvocations[0].callbacks.onError(new Error("boom"));
-		await screen.findByRole("button", { name: "Retry" });
+		const retryButton = await screen.findByRole("button", {
+			name: "Try again",
+		});
 		await hearOfAQuestionOn("assistant-0");
 		// The button is gone with the question: a press could only be turned away.
-		expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+		expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
 
 		const gateReadsBeforeRetry = checkCloudWarningMock.mock.calls.length;
-		await fromComposer("onRetry");
+		await fireEvent.click(retryButton);
 		await new Promise((resolve) => setTimeout(resolve, 20));
 		expect(runtimeHarness.streamInvocations).toHaveLength(1);
 		expect(checkCloudWarningMock.mock.calls.length).toBe(gateReadsBeforeRetry);
@@ -9555,18 +9590,18 @@ describe("chat page: a question Alfy asked (Ask me first)", () => {
 		);
 		runtimeHarness.streamInvocations[0].callbacks.onError(new Error("boom"));
 		expect(
-			await screen.findByRole("button", { name: "Retry" }),
+			await screen.findByRole("button", { name: "Try again" }),
 		).toBeInTheDocument();
 
 		// A question is read for the reply before: a Retry would be turned away.
 		await hearOfAQuestionOn("assistant-0");
-		expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+		expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
 
 		// Another device answered it and the reply went on: nothing waits, Retry is back.
 		vi.mocked(fetchConversationQuestions).mockResolvedValue([]);
 		runtimeHarness.adapters?.refreshQuestions?.();
 		expect(
-			await screen.findByRole("button", { name: "Retry" }),
+			await screen.findByRole("button", { name: "Try again" }),
 		).toBeInTheDocument();
 	});
 
@@ -9593,7 +9628,9 @@ describe("chat page: a question Alfy asked (Ask me first)", () => {
 
 		await fromPane("onSendFollowUp", { text: "Another chip" });
 
-		expect(screen.queryByTestId("queued-message-banner")).toBeNull();
+		await waitFor(() =>
+			expect(screen.queryByTestId("queued-message-banner")).toBeNull(),
+		);
 		expect(runtimeHarness.streamInvocations).toHaveLength(1);
 	});
 
@@ -9667,7 +9704,7 @@ describe("chat page: a question Alfy asked (Ask me first)", () => {
 		};
 		await fireEvent.dragEnter(page, drag);
 		expect(await screen.findByTestId("drop-zone-overlay")).toHaveTextContent(
-			"Drop files to attach",
+			"Drop to attach",
 		);
 		await fireEvent.dragLeave(page, drag);
 
@@ -9801,7 +9838,9 @@ describe("chat page: a question Alfy asked (Ask me first)", () => {
 				"Queued after waiting",
 			);
 		});
-		expect(screen.queryByTestId("queued-message-banner")).toBeNull();
+		await waitFor(() =>
+			expect(screen.queryByTestId("queued-message-banner")).toBeNull(),
+		);
 		expect(runtimeHarness.streamInvocations).toHaveLength(1);
 		expect(screen.getByTestId("message-input")).toBeDisabled();
 		expect(sidebarMark()).toBe(true);
@@ -9896,7 +9935,7 @@ describe("chat page: a question Alfy asked (Ask me first)", () => {
 			vi.mocked(fetchConversationDetail).mock.calls.length,
 		).toBeGreaterThan(chatReadsBefore);
 		// ...no sentence blames the model, and the words are back where they were typed.
-		expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+		expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
 		expect(screen.getByTestId("message-input")).toHaveValue("Another thought");
 		expect(screen.getByTestId("message-input")).toBeDisabled();
 		expect(sidebarMark()).toBe(true);
@@ -9959,7 +9998,7 @@ describe("chat page: a question Alfy asked (Ask me first)", () => {
 		// It fails before it paused: the server never saved the question, and the page's
 		// copy of it must not keep the box off with no card to answer.
 		first.callbacks.onError(new Error("boom"));
-		const retry = await screen.findByRole("button", { name: "Retry" });
+		const retry = await screen.findByRole("button", { name: "Try again" });
 		expect(composer).toBeEnabled();
 		expect(sidebarMark()).toBe(false);
 
@@ -10268,7 +10307,7 @@ describe("chat page: a question Alfy asked (Ask me first)", () => {
 			// Not a send: no bubble of the person's, no draft touched, nothing to retry.
 			expect(screen.getAllByTestId("user-message")).toHaveLength(1);
 			expect(deleteConversationDraft).not.toHaveBeenCalled();
-			expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+			expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
 		});
 
 		it("passes the page's gate first, like every fresh turn, and a cancelled warning leaves the card answerable", async () => {
@@ -10791,7 +10830,7 @@ describe("chat page: a question Alfy asked (Ask me first)", () => {
 
 			checkCloudWarningMock.mockResolvedValue({ shouldWarn: true });
 			await fireEvent.click(
-				await screen.findByRole("button", { name: "Retry" }),
+				await screen.findByRole("button", { name: "Try again" }),
 			);
 			await screen.findByTestId("cloud-connector-warning");
 			await hearOfAQuestionOn("assistant-0");
@@ -10919,7 +10958,9 @@ describe("chat page: a question Alfy asked (Ask me first)", () => {
 			expect(runtimeHarness.streamInvocations).toHaveLength(0);
 			expect(runtimeHarness.atlasSubmissions).toHaveLength(0);
 			expect(screen.queryByTestId("composer-edit-strip")).toBeNull();
-			expect(screen.queryByTestId("queued-message-banner")).toBeNull();
+			await waitFor(() =>
+				expect(screen.queryByTestId("queued-message-banner")).toBeNull(),
+			);
 
 			connectionsLoad();
 			await waitFor(() =>

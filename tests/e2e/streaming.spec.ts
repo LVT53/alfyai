@@ -102,7 +102,7 @@ test.describe("SSE streaming verification", () => {
 				},
 				body: `data: ${JSON.stringify({
 					type: "data-stream-error",
-					data: { message: "Stream timeout" },
+					data: { message: "Stream timeout", code: "timeout" },
 					transient: true,
 				})}\n\n`,
 			});
@@ -112,9 +112,16 @@ test.describe("SSE streaming verification", () => {
 		await page.getByTestId("message-input").fill("Trigger stream error");
 		await page.getByTestId("send-button").click();
 
-		await expect(page.getByRole("button", { name: /retry/i })).toBeVisible({
+		const notice = page.getByTestId("chat-thread-error");
+		await expect(notice).toContainText("Alfy didn't answer in time.", {
 			timeout: 15000,
 		});
+		await expect(
+			notice.getByRole("button", { name: "Try again" }),
+		).toBeVisible();
+		await expect(
+			notice.getByRole("button", { name: "Edit message" }),
+		).toBeVisible();
 	});
 
 	test("retry after error resends last message", async ({ page }) => {
@@ -144,7 +151,7 @@ test.describe("SSE streaming verification", () => {
 		await page.getByTestId("message-input").fill("Test retry flow");
 		await page.getByTestId("send-button").click();
 
-		const retryBtn = page.getByRole("button", { name: /retry/i });
+		const retryBtn = page.getByRole("button", { name: "Try again" });
 		await expect(retryBtn).toBeVisible({ timeout: 15000 });
 		await retryBtn.click();
 
@@ -430,7 +437,7 @@ test.describe("SSE streaming verification", () => {
 		expect(callCount).toBe(1);
 
 		releaseFailure?.();
-		await expect(page.getByRole("button", { name: /retry/i })).toBeVisible({
+		await expect(page.getByRole("button", { name: "Try again" })).toBeVisible({
 			timeout: 15000,
 		});
 		await expect(page.getByTestId("queued-message-banner")).toHaveCount(0);
@@ -520,7 +527,9 @@ test.describe("SSE streaming verification", () => {
 
 		// The capacity rejection degrades to an automatic retry — no hard
 		// error/manual-retry affordance appears while the client backs off.
-		await expect(page.getByRole("button", { name: /retry/i })).toHaveCount(0);
+		await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(
+			0,
+		);
 
 		await expect(page.getByTestId("assistant-message").nth(1)).toContainText(
 			"Retried once the drain window cleared",

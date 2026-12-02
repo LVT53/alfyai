@@ -18,8 +18,7 @@ chat/
   MessageInput.svelte               ← composer UI, attachments, local draft, onUploadReady callback
     ├── chat/ContextUsageRing.svelte     ← context usage % ring
     ├── chat/ComposerToolsMenu.svelte    ← model selector, personality style picker, attach action
-    ├── chat/FileAttachment.svelte       ← attachment chip (viewable prop, onView callback)
-    └── chat/DropZoneOverlay.svelte      ← full-page drag-and-drop overlay for file uploads
+    └── chat/FileAttachment.svelte       ← attachment chip (viewable prop, onView callback)
   MessageArea.svelte                ← message list scroll container (OWNS scroll)
     ├── chat/FileProductionCard.svelte  ← generated-file preview, retry/cancel, and download actions
     ├── chat/DocumentWorkspace.svelte   ← route-driven working-document pane using shared preview
@@ -73,10 +72,9 @@ ui/
 ### Chat (`src/routes/(app)/chat/[conversationId]/+page.svelte`)
 - `chat/MessageArea.svelte` — message list
 - `document-workspace/DocumentWorkspace.svelte` — route-driven working-document workspace shell
-- `chat/MessageInput.svelte` — composer with queued follow-up
+- `chat/MessageInput.svelte` — composer with queued follow-up and file drop target
 - `chat/ComposerToolbar.svelte` and `chat/ModelSelectionGuideModal.svelte` — chip row and provider-grouped model guide
 - `chat/ContextUsageRing.svelte` — context indicator
-- `chat/DropZoneOverlay.svelte` — drag-and-drop file upload overlay
 - Route-local `_components/` — `ChatComposerPanel`, `ChatMessagePane` (page scaffolding)
 
 ### Knowledge (`src/routes/(app)/knowledge/+page.svelte`)
@@ -117,7 +115,7 @@ ui/
 - `MessageInput.svelte` accepts `onUploadReady` callback for external upload handling
 - `FileAttachment.svelte` accepts `viewable` boolean and `onView` callback for document opening
 - `SearchModal.svelte` queries server-backed Workspace Search through `client/api/workspace-search.ts` and hands document opens off to the knowledge-page workspace instead of owning a parallel preview modal
-- `DropZoneOverlay.svelte` provides visual feedback during OS file manager drag operations
+- `MessageInput.svelte` shows the composer drop target while its host handles OS file drags
 - `FileProductionCard.svelte` owns the generated-file job card layout, grouped output rows, preview/download UI, retry/cancel controls, and queued/running/failed/succeeded states
 - `FileProductionCard.svelte` may delegate preview opening upward to the chat route so the route owns active-document selection for the working-document workspace
 - Generated-file preview should open through `document-workspace/DocumentWorkspace.svelte` and `DocumentPreviewRenderer.svelte` instead of maintaining a second lightweight preview modal.

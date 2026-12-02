@@ -2320,7 +2320,7 @@ function sendFollowUp(question: string) {
 	}
 
 	/* E2 — completion-warning notice (E1's completionWarningCodes). Deliberately
-	   lighter than ErrorMessage.svelte's toast: the turn did complete, just
+	   lighter than the thread's failure notice: the turn did complete, just
 	   with a caveat, so this reads as a warning, not a hard failure. */
 	.completion-warning-notice {
 		display: flex;

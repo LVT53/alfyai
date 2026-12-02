@@ -25,7 +25,7 @@ let {
 	children,
 	testId,
 }: {
-	shape: "card" | "float" | "band" | "note";
+	shape: "card" | "float" | "band" | "note" | "inline";
 	tone?: "accent" | "warning" | "error" | "success";
 	role: "alert" | "region" | "status";
 	title: string;
@@ -41,6 +41,7 @@ let {
 } = $props();
 
 const id = $props.id();
+const actionsBelow = $derived(shape === "note" || shape === "inline");
 const move = reducedMotionAware(fly);
 const enter = {
 	y: 12,
@@ -80,7 +81,8 @@ $effect(() => {
 		"notice",
 		shape === "band" ? "notice--band" : "notice--card",
 		shape === "float" && "notice--float",
-		shape === "note" && "notice--note",
+		actionsBelow && "notice--note",
+		shape === "inline" && "notice--inline",
 		tone && `notice--${tone}`,
 	]}
 	{role}
@@ -103,11 +105,11 @@ $effect(() => {
 			<h2 class="notice-title" id={`${id}-title`}>{title}</h2>
 		{/if}
 		{#if text}<p class="notice-text" id={`${id}-text`}>{text}</p>{/if}
-		{#if shape === "note" && action}
+		{#if actionsBelow && action}
 			<div class="notice-actions">{@render action()}</div>
 		{/if}
 	</div>
-	{#if shape !== "note"}{@render action?.()}{/if}
+	{#if !actionsBelow}{@render action?.()}{/if}
 	{#if close}
 		<button
 			type="button"

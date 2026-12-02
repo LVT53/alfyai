@@ -380,6 +380,94 @@ describe("Normal Chat Client Turn Runtime", () => {
 		vi.useRealTimers();
 	});
 
+	it("dispatches a message held offline once, after the browser is online", async () => {
+		let offline = true;
+		const { adapters, streamInvocations } = makeAdapters();
+		adapters.isOffline = () => offline;
+		const runtime = createNormalChatClientTurnRuntime(adapters);
+
+		await runtime.send(
+			{
+				message: "Unread while offline",
+				attachmentIds: ["a"],
+				attachments: [],
+				pendingAttachments: [],
+			},
+			{ clearDraft: true },
+		);
+		expect(runtime.snapshot()).toMatchObject({
+			offlineMessage: "Unread while offline",
+			canStop: true,
+		});
+		expect(streamInvocations).toHaveLength(0);
+		expect(adapters.clearDraft).not.toHaveBeenCalled();
+		runtime.sendWhenOnline();
+		expect(streamInvocations).toHaveLength(0);
+
+		offline = false;
+		runtime.sendWhenOnline();
+		runtime.sendWhenOnline();
+		expect(streamInvocations).toHaveLength(1);
+		expect(runtime.snapshot().offlineMessage).toBeNull();
+		expect(adapters.clearDraft).toHaveBeenCalledOnce();
+	});
+
+	it("gives a waiting offline message to its own draft on leaving", async () => {
+		const { adapters, streamInvocations } = makeAdapters();
+		adapters.isOffline = () => true;
+		const runtime = createNormalChatClientTurnRuntime(adapters);
+		await runtime.send({
+			message: "Keep these words",
+			attachmentIds: ["a"],
+			attachments: [],
+			pendingAttachments: [],
+		});
+		runtime.detach();
+		expect(runtime.takeWaitingRequest()).toMatchObject({
+			message: "Keep these words",
+			attachmentIds: ["a"],
+		});
+		expect(runtime.takeWaitingRequest()).toBeNull();
+		adapters.isOffline = () => false;
+		runtime.sendWhenOnline();
+		expect(streamInvocations).toHaveLength(0);
+	});
+
+	it("keeps the visible part of an interrupted reply and retires the retry", async () => {
+		vi.useFakeTimers();
+		const { adapters, messages, streamInvocations } = makeAdapters();
+		const runtime = createNormalChatClientTurnRuntime(adapters);
+		await runtime.send({
+			message: "Tell me a story",
+			attachmentIds: [],
+			attachments: [],
+			pendingAttachments: [],
+		});
+		const { callbacks } = streamInvocations[0];
+		callbacks.onNormalChatOutput?.({
+			answer: "Once upon a time",
+			activity: [],
+			blocks: [],
+		});
+		callbacks.onError(
+			Object.assign(new Error("Timed out"), { code: "timeout" }),
+		);
+		await vi.runAllTimersAsync();
+		expect(runtime.snapshot()).toMatchObject({
+			canKeepPartialReply: true,
+			canRetry: true,
+		});
+
+		runtime.keepPartialReply();
+		expect(messages.at(-1)?.content).toContain("Once upon a time");
+		expect(runtime.snapshot()).toMatchObject({
+			canKeepPartialReply: false,
+			canRetry: false,
+		});
+		await runtime.retry();
+		expect(streamInvocations).toHaveLength(1);
+	});
+
 	it("keeps an attachment's outline and cost fields on the optimistic user message", () => {
 		// Chips redesign: the sent bubble splits a quote back out of the text
 		// only against THIS message's outline headings, and draws the file

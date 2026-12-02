@@ -208,7 +208,9 @@ test.describe("An update during a turn", () => {
 			UPDATING_STATUS,
 		);
 		await expect(page.getByTestId("server-draining-notice")).toBeVisible();
-		await expect(page.getByRole("button", { name: /retry/i })).toHaveCount(0);
+		await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(
+			0,
+		);
 		await expect(page.getByTestId("user-message")).toHaveCount(1);
 
 		// A follow-up can be queued without taking Stop away during the update.
@@ -223,7 +225,9 @@ test.describe("An update during a turn", () => {
 		);
 		await expect(page.getByTestId("user-message")).toHaveCount(0);
 		await expect(page.getByTestId("awaiting-update-status")).toHaveCount(0);
-		await expect(page.getByRole("button", { name: /retry/i })).toHaveCount(0);
+		await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(
+			0,
+		);
 	});
 
 	test("a message sent while the server drains is sent by itself when the update is done", async ({
@@ -248,7 +252,9 @@ test.describe("An update during a turn", () => {
 		// The shell was told, and shows the banner without a reload or a focus.
 		await expect(page.getByTestId("server-draining-notice")).toBeVisible();
 		await expect(page.getByTestId("user-message")).toHaveCount(2);
-		await expect(page.getByRole("button", { name: /retry/i })).toHaveCount(0);
+		await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(
+			0,
+		);
 
 		// The update is done: the same message goes by itself, with no press.
 		turns.draining = false;
@@ -258,7 +264,9 @@ test.describe("An update during a turn", () => {
 			{ timeout: 20_000 },
 		);
 		await expect(page.getByTestId("awaiting-update-status")).toHaveCount(0);
-		await expect(page.getByRole("button", { name: /retry/i })).toHaveCount(0);
+		await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(
+			0,
+		);
 		await expect(page.getByTestId("user-message")).toHaveCount(2);
 		await expect(page.getByTestId("assistant-message")).toHaveCount(2);
 		// The first message, the refusal, and the same message again.
@@ -407,7 +415,9 @@ test.describe("An update during a turn", () => {
 		await expect(page.getByTestId("awaiting-update-status")).toHaveText(
 			UPDATING_STATUS,
 		);
-		await expect(page.getByRole("button", { name: /retry/i })).toHaveCount(0);
+		await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(
+			0,
+		);
 		// The server answers its health route (it is the real one), so the message
 		// goes again at the next look.
 		await expect(page.getByTestId("assistant-message").first()).toContainText(
@@ -415,7 +425,9 @@ test.describe("An update during a turn", () => {
 			{ timeout: 20_000 },
 		);
 		expect(calls).toBe(2);
-		await expect(page.getByRole("button", { name: /retry/i })).toHaveCount(0);
+		await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(
+			0,
+		);
 	});
 
 	// A reply is cut when the connection fails: some of the reply, and then the
@@ -469,13 +481,15 @@ test.describe("An update during a turn", () => {
 		await expect(page.getByTestId("assistant-message")).toContainText(
 			"The report begins",
 		);
-		await expect(page.getByRole("button", { name: /retry/i })).toHaveCount(0);
+		await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(
+			0,
+		);
 
 		// The server is back and holds nothing of the turn: the sentence for it,
 		// and Retry, which is the person's to press.
 		restart.on = false;
 		await expect(page.getByText(CUT)).toBeVisible({ timeout: 20_000 });
-		await expect(page.getByRole("button", { name: /retry/i })).toBeVisible();
+		await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
 		await expect(page.getByTestId("user-message")).toHaveCount(1);
 		await expect(page.getByTestId("assistant-message")).toHaveCount(0);
 		// Nothing was sent again, however long the server has been back.
@@ -499,7 +513,7 @@ test.describe("An update during a turn", () => {
 		// Retry is on the screen within seconds. Had the page waited for an update
 		// it would be on the screen eight minutes from now, and the server is still
 		// draining.
-		await expect(page.getByRole("button", { name: /retry/i })).toBeVisible({
+		await expect(page.getByRole("button", { name: "Try again" })).toBeVisible({
 			timeout: 20_000,
 		});
 		// The error it always was, not the sentence for an update.
@@ -532,7 +546,7 @@ test.describe("An update during a turn", () => {
 
 		await send(page, "Write the report");
 
-		await expect(page.getByRole("button", { name: /retry/i })).toBeVisible({
+		await expect(page.getByRole("button", { name: "Try again" })).toBeVisible({
 			timeout: 20_000,
 		});
 		await expect(page.getByText(CUT)).toHaveCount(0);

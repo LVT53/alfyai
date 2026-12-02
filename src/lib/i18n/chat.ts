@@ -57,10 +57,16 @@ const chatDict = {
 			"AlfyAI is being updated. Waiting for it to come back…",
 		"chat.checkingPrivacy": "Checking privacy…",
 		"chat.delete": "Delete",
-		// The drag-and-drop overlay over the whole chat page
-		// (DropZoneOverlay.svelte). Both lines are the largest text on screen
-		// while a drag is in flight, and both were English for everyone.
-		"chat.dropZone.attach": "Drop files to attach (max {max}MB per file)",
+		"chat.dropToAttach": "Drop to attach",
+		"chat.dropTypes":
+			"PDF, Office files, images and text · up to {max} MB each",
+		"chat.error.timeout":
+			"Alfy didn't answer in time. Try again, or pick a faster model.",
+		"chat.error.offline":
+			"You're offline. Your message is kept and will send when you're back.",
+		"chat.error.interrupted": "The reply stopped partway.",
+		"chat.keepWhatsThere": "Keep what's there",
+		"chat.waitingToSend": "Waiting to send",
 		"chat.dropZone.blocked": "Cannot upload while generating",
 		// Landmark labels for the two chat pages. A region with a role and no
 		// name is announced as an unnamed region, so these carry real weight.
@@ -108,7 +114,6 @@ const chatDict = {
 			"That message is longer than the configured model input limit. Shorten it or split the request into smaller parts.",
 		"chat.error.network": `The chat service lost its connection to the model provider. Retry the message; if it keeps happening, the provider may be temporarily unavailable.`,
 		"chat.error.providerToolRounds": `The provider needed too many tool-call rounds and the turn was stopped to avoid looping. Retry with a narrower request or fewer required sources.`,
-		"chat.error.timeout": `The model stopped sending updates before it finished. This usually means the provider stream stalled or the request ran too long. Retry the message; if it repeats, try a shorter prompt or another model.`,
 		"chat.completionWarning.contentFiltered":
 			"The response was stopped by content filtering. Try rephrasing your message.",
 		"chat.completionWarning.fileProductionFailed":
@@ -1398,8 +1403,16 @@ const chatDict = {
 		"chat.awaitingUpdate": "Az AlfyAI frissül. Várunk, amíg újra elérhető…",
 		"chat.checkingPrivacy": "Adatvédelem ellenőrzése…",
 		"chat.delete": "Törlés",
-		"chat.dropZone.attach":
-			"Húzd ide a fájlokat csatoláshoz (max. {max} MB/fájl)",
+		"chat.dropToAttach": "Engedd el a csatoláshoz",
+		"chat.dropTypes":
+			"PDF, Office-fájl, kép és szöveg · fájlonként legfeljebb {max} MB",
+		"chat.error.timeout":
+			"Alfy nem válaszolt időben. Próbáld újra, vagy válassz gyorsabb modellt.",
+		"chat.error.offline":
+			"Nincs kapcsolat. Az üzeneted megmarad, és elküldjük, amint újra van kapcsolat.",
+		"chat.error.interrupted": "A válasz félbeszakadt.",
+		"chat.keepWhatsThere": "Megtartom, ami megvan",
+		"chat.waitingToSend": "Küldésre vár",
 		"chat.dropZone.blocked": "Válaszírás közben nem tudsz feltölteni",
 		"chat.landingRegionLabel": "Kezdőoldal",
 		"chat.pageRegionLabel": "Beszélgetés oldala",
@@ -1440,7 +1453,6 @@ const chatDict = {
 			"Az üzenet hosszabb a beállított modellbemeneti korlátnál. Rövidítsd le, vagy bontsd kisebb részekre a kérést.",
 		"chat.error.network": `A chatszolgáltatás elvesztette a kapcsolatot a modellszolgáltatóval. Próbáld újra az üzenetet; ha ismétlődik, előfordulhat, hogy a szolgáltatás átmenetileg nem elérhető.`,
 		"chat.error.providerToolRounds": `A szolgáltatónak túl sok eszközhívási körre volt szüksége, ezért a rendszer leállította a választ, hogy ne fusson végtelen ciklusba. Próbáld újra szűkebb kéréssel vagy kevesebb kötelező forrással.`,
-		"chat.error.timeout": `A modell a befejezés előtt nem küldött több frissítést. Ez általában szolgáltatói stream-elakadást vagy túl hosszú kérést jelez. Próbáld újra az üzenetet; ha megismétlődik, használj rövidebb promptot vagy másik modellt.`,
 		"chat.completionWarning.contentFiltered":
 			"A válaszot a tartalomszűrés leállította. Próbáld átfogalmazni az üzeneted.",
 		"chat.completionWarning.fileProductionFailed":

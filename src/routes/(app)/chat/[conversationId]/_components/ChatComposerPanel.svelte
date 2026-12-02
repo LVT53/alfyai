@@ -1,7 +1,6 @@
 <script lang='ts'>
 import type { StopHostCallback } from "$lib/client/normal-chat-client-turn-runtime";
 import type { Snippet } from "svelte";
-import ErrorMessage from "$lib/components/chat/ErrorMessage.svelte";
 import type {
 	ComposerMarks,
 	ComposerPictureRef,
@@ -32,10 +31,7 @@ import {
 import type { DraftChangePayload, SendPayload } from "../_helpers";
 
 let {
-	sendError,
-	canRetry = true,
-	onRetry,
-	onErrorClose,
+	dropState,
 	onSend,
 	onQueue,
 	pictureRefs = [],
@@ -101,13 +97,7 @@ let {
 	placeholder = null,
 	onLayerHeightChange = undefined,
 }: {
-	sendError: string | null;
-	// R1 (ADR-0060) — defaults to true so existing callers that never show a
-	// non-retryable error keep today's behaviour; the chat page always
-	// passes the runtime's real value.
-	canRetry?: boolean;
-	onRetry: () => void;
-	onErrorClose: () => void;
+	dropState?: "ready" | "blocked";
 	onSend: (payload: SendPayload) => void;
 	onQueue: (payload: SendPayload) => void;
 	/** Card, strip and History pictures waiting in the message (Attach), numbered by the composer. */
@@ -279,15 +269,6 @@ const reading = $derived(
 		class='composer-shell mx-auto flex w-full max-w-[780px] flex-col gap-3'
 		data-reading={reading ? '' : undefined}
 	>
-		{#if sendError}
-			<ErrorMessage
-				error={sendError}
-				{canRetry}
-				onRetry={onRetry}
-				onClose={onErrorClose}
-			/>
-		{/if}
-
 		{@render children?.()}
 
 		{#if $readAloudAvailable}
@@ -302,6 +283,7 @@ const reading = $derived(
 			data-waiting-for-answer={waitingForAnswer ? 'true' : undefined}
 		>
 			<MessageInput
+				{dropState}
 				{onSend}
 				{onQueue}
 				{pictureRefs}

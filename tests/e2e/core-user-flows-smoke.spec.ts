@@ -138,7 +138,7 @@ test.describe("Core user flows smoke", () => {
 		await openConversationComposer(page, { skipIfAlreadyOpen: true });
 		await sendMessage(page, "Trigger a retryable failure.");
 
-		const retryButton = page.getByRole("button", { name: /retry/i });
+		const retryButton = page.getByRole("button", { name: "Try again" });
 		await expect(retryButton).toBeVisible({ timeout: 15000 });
 		await retryButton.click();
 
