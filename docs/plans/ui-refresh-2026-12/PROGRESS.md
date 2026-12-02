@@ -12,8 +12,8 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | K6. Toasts | done | 9ce2e01f0; merged at b3dfe0480 | Post-merge passed in 3m36s: 11,394 unit tests passed, 1 skipped; 70 browser tests passed; typecheck 0/0, clean build and Fallow. Logs: /private/tmp/alfyai-ui-refresh-integration-k6/run-m9ixPb | — |
 | K7. Lists, tables, tiles, toolbars, tab strip, inline edit; empty, loading, error states | done | f9ce312b5; merged at c289ba360 | Post-merge passed in 2m14s: 5,608 unit tests passed, 1 skipped; 37 browser tests passed; typecheck 0/0, clean build and Fallow. Logs: /private/tmp/alfyai-ui-refresh-integration-k7/run-uaRZLR | — |
 | K8. Section index | done | 004922809; merged at fb42fbc4f | Post-merge passed in 7m41s: 31,019 unit tests passed, 10 skipped; 207 browser tests passed; typecheck 0/0, clean build and Fallow. Logs: /private/tmp/alfyai-ui-refresh-integration-k8/run-JLs5s2 | — |
-| X1. No browser pop-ups | verifying | b9674d659 | Branch gate passed 12,230 unit tests (1 skipped), 222 browser tests, pinned Fallow unchanged. Awaiting serialized post-merge check | — |
-| X2. System notices | todo | — | Pending | — |
+| X1. No browser pop-ups | done | b9674d659; merged at 110113fda | Post-merge passed in 5m28s: 12,231 unit tests passed (1 skipped), 254 browser tests passed, check 0/0, clean build and Fallow. Logs: /private/tmp/alfyai-ui-refresh-integration-x1/run-p2bTZV | — |
+| X2. System notices | building | — | Pending | — |
 | S1. Sidebar | todo | — | Pending | — |
 | S2. Phone header and drawer | todo | — | Pending | — |
 | S3. Project page | todo | — | Pending | — |
@@ -88,10 +88,10 @@ On the integrated K8 revision the validator reported 5,650 keys per language, 10
 
 At most three active agents. Allocate slice owners separate worktrees, branches and gate port ranges. H1 is independent server work and starts alongside X1 now that K1–K8 have passed. After X1 and X2, fill lanes A, B and C first; then D, E, G and the rest of H as dependencies clear. Keep lane F last (D1–D5 then B1–B5). Merge and verify one finished slice at a time on `codex/ui-refresh`. S22 still waits for S2, S3, S15 and S16; Z1/Z2 remain the final sweep.
 
-Active slices based on `9346e4f49`:
+Completed parallel run based on `9346e4f49`:
 - X1, `codex/ui-refresh-x1`, `~/.codex/worktrees/ui-refresh-x1/alfyai`, gate 4400. Undo/upload race under review; popup baseline evidence `/private/tmp/alfyai-x1-visual/baseline.jsonl`.
 - H1, `codex/ui-refresh-h1`, `~/.codex/worktrees/ui-refresh-h1/alfyai`, gate 4700. No UI redesign; use synthetic accounts and providers for privacy verification.
-- Integration gate port 4500. A shared visual reviewer is active for X1; reassess capacity when the parallel surface lanes start.
+- Integration gate port 4500. Visual reviewer used `codex/ui-refresh-visual` and ports 5400–5499; reassess capacity when the parallel surface lanes start.
 
 ## Current handoff
 
@@ -119,4 +119,6 @@ Active slices based on `9346e4f49`:
 - H1 deletion inventory before commit: account email model line and its dual-field scaffold, fail-open raw model ID fallback, duplicated provider lookup and parsing, unconditional chat-provider image caption route, and obsolete helper-positive fixtures. Internal email comparison remains to suppress email-as-display-name. Validator: 5,651 EN and HU keys, 0 errors, 84 warnings. Fallow baseline unchanged and 412 focused tests passed. Full gate queued.
 - Parallel checkpoint: X1 terminal /clear and four other real flows passed the visual matrix. Branch gate isolated a retained-chat runtime issue on client-side navigation; worker is fixing and rerunning the lineage scenario. H1 worker commit `1c9124d64` is under further independent review; tightening local transport verification and local summarizer fallback before merging. Neither is counted done.
 - H1 second commit removes the old text-only local-host check/default fetch path, duplicate summarizer resolution, Model 1-only import summary and foreground-only compression. Uses existing pinned Undici directly to send helper requests to a verified private destination and disables proxy interception and redirects. Native curation still requires its specific gateway. Old image descriptions lack verified provider provenance and were preserved. Synthetic local socket/DNS tests exercised this behavior; no live Docker or TLS validation. Branch gate: `/tmp/alfyai-gates-ui-refresh-h1-private/run-QW4IHj/summary.txt`; validator 0 errors, baseline 84 warnings. Post-merge passed. In Admin → System choose a cloud model for titles and try to save: the choice is refused with a local-model explanation.
-- X1 final independent review closed the in-flight reservation, per-project draft scope, retry-after-navigation and pagehide findings. Terminal /clear preserves the whitespace preceding the command; canonical Retry and revocable skill removal follow PLAN. Full branch gate remains pending. Visual evidence: `/private/tmp/alfyai-x1-visual/app-5461.jsonl` and `app-5464.jsonl` through `app-5466.jsonl`.
+- X1 final independent review closed the in-flight reservation, per-project draft scope, retry-after-navigation and pagehide findings. Terminal /clear preserves the whitespace preceding the command; canonical Retry and revocable skill removal follow PLAN. Branch gate passed; post-merge passed. Visual evidence: `/private/tmp/alfyai-x1-visual/app-5461.jsonl` and `app-5464.jsonl` through `app-5466.jsonl`.
+
+- Current slice: X2, System notices, starting from integrated X1 and H1. Port 4400 in its own worktree. No open owner questions on X1 or H1.
