@@ -20,14 +20,14 @@ let {
 </script>
 
 <div
-	class="list-grid-toggle"
+	class="seg pictures-seg" data-kit
 	role="group"
 	aria-label={$t('common.view.label')}
 	data-testid="{testIdPrefix}-toggle"
 >
 	<button
 		type="button"
-		class="list-grid-toggle-button"
+		class="seg-option pictures-seg-option"
 		aria-pressed={view === 'list'}
 		aria-label={$t('common.view.list')}
 		title={$t('common.view.list')}
@@ -38,7 +38,7 @@ let {
 	</button>
 	<button
 		type="button"
-		class="list-grid-toggle-button"
+		class="seg-option pictures-seg-option"
 		aria-pressed={view === 'grid'}
 		aria-label={$t('common.view.grid')}
 		title={$t('common.view.grid')}
@@ -50,48 +50,9 @@ let {
 </div>
 
 <style>
-	.list-grid-toggle {
-		display: inline-flex;
-		align-items: center;
-		flex: none;
-		padding: 2px;
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-md);
-	}
-
-	.list-grid-toggle-button {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 1.75rem;
-		height: 1.75rem;
-		padding: 0;
-		border: 0;
-		border-radius: calc(var(--radius-md) - 2px);
-		background: transparent;
-		color: var(--text-secondary);
-		cursor: pointer;
-	}
-
-	.list-grid-toggle-button:hover {
-		color: var(--accent);
-	}
-
-	.list-grid-toggle-button[aria-pressed='true'] {
-		background: var(--accent-tint);
-		color: var(--accent-text);
-	}
-
-	.list-grid-toggle-button:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
-	}
-
-	/* 44 px targets where the finger is the pointer (MOTION-PARITY 8). */
-	@media (hover: none) and (pointer: coarse) {
-		.list-grid-toggle-button {
-			width: 44px;
-			height: 44px;
-		}
-	}
+ .pictures-seg { flex: none; }
+ .pictures-seg-option { min-width: var(--control-h); }
+ @media (pointer: coarse) {
+  .pictures-seg-option { min-width: 44px; }
+ }
 </style>

@@ -138,7 +138,7 @@ const guideDict = {
 		// ── Your things ────────────────────────────────────────────────────
 		"guide.entry.knowledgeBase.name": "Knowledge Base",
 		"guide.entry.knowledgeBase.line":
-			"Open Knowledge Base beside Guide in the sidebar. Search, filter or upload files in Documents. On desktop, dock an open file beside the list.",
+			"Open Knowledge Base beside Guide in the sidebar. Search, filter or upload files in Documents. Open a row’s menu to select items. On desktop, switch to Table to sort by a column or dock an open file beside the list.",
 		"guide.entry.useADocument.name": "Use a document in a chat",
 		"guide.entry.useADocument.line":
 			"Pick a file from your Library and ask about it.",
@@ -328,7 +328,7 @@ const guideDict = {
 		// ── Your things ────────────────────────────────────────────────────
 		"guide.entry.knowledgeBase.name": "Tudásbázis",
 		"guide.entry.knowledgeBase.line":
-			"Az oldalsávon, az Útmutató mellett nyisd meg a Tudásbázist. A Dokumentumok szakaszban kereshetsz, szűrhetsz és fájlokat tölthetsz fel. Asztali nézetben a megnyitott fájlt a lista mellé dokkolhatod.",
+			"Az oldalsávon, az Útmutató mellett nyisd meg a Tudásbázist. A Dokumentumok szakaszban kereshetsz, szűrhetsz és fájlokat tölthetsz fel. A sor menüjéből kijelölheted az elemeket. Asztali nézetben a Táblázat oszlopai szerint rendezhetsz, és a megnyitott fájlt a lista mellé dokkolhatod.",
 		"guide.entry.useADocument.name": "Dokumentum a beszélgetésben",
 		"guide.entry.useADocument.line":
 			"Válassz egy fájlt a Könyvtáradból, és kérdezz róla.",

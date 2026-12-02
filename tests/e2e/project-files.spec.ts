@@ -528,7 +528,9 @@ test.describe("Project files", () => {
 		).toBe(true);
 
 		await dialog.getByRole("button", { name: "Done" }).click();
-		await expect(page.getByTestId("project-files-button")).toHaveText("Files · 1");
+		await expect(page.getByTestId("project-files-button")).toHaveText(
+			"Files · 1",
+		);
 	});
 
 	test("adds from the library, with already-added documents greyed out", async ({
@@ -592,7 +594,9 @@ test.describe("Project files", () => {
 
 		await linkArtifacts(page, projectId, [first]);
 		await page.reload({ waitUntil: "domcontentloaded" });
-		await expect(page.getByTestId("project-files-button")).toHaveText("Files · 1");
+		await expect(page.getByTestId("project-files-button")).toHaveText(
+			"Files · 1",
+		);
 
 		const second = await uploadLibraryDocument(page, {
 			name: `Second ${randomUUID().slice(0, 6)}.txt`,
@@ -627,7 +631,9 @@ test.describe("Project files", () => {
 		await expect(page.getByTestId("project-instructions-button")).toHaveText(
 			"Instructions · Set",
 		);
-		await expect(page.getByTestId("project-files-button")).toHaveText("Files · 1");
+		await expect(page.getByTestId("project-files-button")).toHaveText(
+			"Files · 1",
+		);
 	});
 
 	test("previews a file from a row without leaving the project page", async ({
@@ -687,7 +693,7 @@ test.describe("Project files", () => {
 		await openKnowledgeSection(page, "documents");
 
 		const singleRow = page
-			.locator("tbody tr")
+			.locator(".document-row")
 			.filter({ hasText: documentName });
 		await expect(singleRow.getByTestId("project-link-token")).toHaveText(
 			"In 1 project",
@@ -705,7 +711,9 @@ test.describe("Project files", () => {
 			).toBeGreaterThan(40);
 		}
 
-		const sharedRow = page.locator("tbody tr").filter({ hasText: sharedName });
+		const sharedRow = page
+			.locator(".document-row")
+			.filter({ hasText: sharedName });
 		await expect(sharedRow.getByTestId("project-link-token")).toHaveText(
 			"In 2 projects",
 		);
@@ -715,7 +723,9 @@ test.describe("Project files", () => {
 		await uploadLibraryDocument(page, { name: looseName });
 		await page.reload({ waitUntil: "domcontentloaded" });
 		await openKnowledgeSection(page, "documents");
-		const looseRow = page.locator("tbody tr").filter({ hasText: looseName });
+		const looseRow = page
+			.locator(".document-row")
+			.filter({ hasText: looseName });
 		await expect(looseRow).toBeVisible({ timeout: 15000 });
 		await expect(looseRow.getByTestId("project-link-token")).toHaveCount(0);
 	});

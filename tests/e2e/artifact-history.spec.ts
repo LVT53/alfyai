@@ -1676,22 +1676,24 @@ test.describe("The library says what changed last", () => {
 		await waitForHydration(page);
 		await openKnowledgeSection(page, "documents");
 
-		const readerRow = page.locator("tbody tr", {
+		const readerRow = page.locator(".document-row", {
 			hasText: "Library plan reader",
 		});
-		await expect(readerRow.locator(".col-version")).toContainText(
+		await expect(readerRow.locator(".document-facts")).toContainText(
 			"Edited by you",
 		);
-		await expect(readerRow.locator(".col-version")).toContainText(
+		await expect(readerRow.locator(".document-facts")).toContainText(
 			/just now|min ago/,
 		);
-		const alfyRow = page.locator("tbody tr", { hasText: "Library plan alfy" });
-		await expect(alfyRow.locator(".col-version")).toContainText(
+		const alfyRow = page.locator(".document-row", {
+			hasText: "Library plan alfy",
+		});
+		await expect(alfyRow.locator(".document-facts")).toContainText(
 			"Changed by Alfy",
 		);
-		// No number anywhere in either row's Version cell.
+		// No number anywhere in either row’s facts.
 		for (const row of [readerRow, alfyRow]) {
-			await expect(row.locator(".col-version")).not.toContainText(/\bv\d/);
+			await expect(row.locator(".document-facts")).not.toContainText(/\bv\d/);
 		}
 	});
 });

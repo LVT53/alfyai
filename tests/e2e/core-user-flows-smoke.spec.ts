@@ -170,10 +170,10 @@ test.describe("Core user flows smoke", () => {
 		await page.waitForLoadState("networkidle");
 		await searchBox.fill(documentName);
 		const filteredDocumentRow = page
-			.locator("tbody tr", { hasText: documentName })
+			.locator(".document-row", { hasText: documentName })
 			.first();
 		await expect(filteredDocumentRow).toBeVisible({ timeout: 10000 });
-		await filteredDocumentRow.click();
+		await filteredDocumentRow.locator(".document-open").click();
 		await expect(page.getByTestId("workspace-main")).toBeVisible({
 			timeout: 15000,
 		});
