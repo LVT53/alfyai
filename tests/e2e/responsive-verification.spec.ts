@@ -68,8 +68,15 @@ test.describe("Responsive Design Verification - Task 12", () => {
 					`Horizontal scrollbar detected at ${viewport.name}`,
 				).toBe(false);
 				await expect(
-					page.getByRole("tab", { name: "Documents" }),
-				).toHaveAttribute("aria-selected", "true");
+					page
+						.locator('[data-testid="knowledge-scroller"] .section-index')
+						.getByRole("button", { name: "Documents", exact: true })
+						.or(
+							page
+								.getByTestId("knowledge-section-documents")
+								.and(page.locator('[aria-current="true"]')),
+						),
+				).toBeVisible();
 				await expect(
 					page.getByRole("heading", { name: "Documents" }),
 				).toBeVisible();
@@ -106,8 +113,15 @@ test.describe("Responsive Design Verification - Task 12", () => {
 					}),
 				).toBeVisible({ timeout: 10000 });
 				await expect(
-					page.getByRole("tab", { name: "Memory", exact: true }),
-				).toHaveAttribute("aria-selected", "true");
+					page
+						.locator('[data-testid="knowledge-scroller"] .section-index')
+						.getByRole("button", { name: "Memory", exact: true })
+						.or(
+							page
+								.getByTestId("knowledge-section-memory")
+								.and(page.locator('[aria-current="true"]')),
+						),
+				).toBeVisible();
 
 				const screenshotPath = await captureScreenshot(
 					page,

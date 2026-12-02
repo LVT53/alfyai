@@ -16,6 +16,7 @@ import {
 	clearAdminConfig,
 	createEmptyConversation,
 	login,
+	openKnowledgeSection,
 	sendMessage,
 	waitForHydration,
 } from "./helpers";
@@ -724,7 +725,7 @@ test.describe("Pictures in the composer", () => {
 
 		await page.goto("/knowledge", { waitUntil: "domcontentloaded" });
 		await waitForHydration(page);
-		await page.getByRole("tab", { name: "Documents" }).click();
+		await openKnowledgeSection(page, "documents");
 		const chip = page.getByTestId("documents-filter-chip-image");
 		await expect(chip).toBeEnabled({ timeout: 20_000 });
 		await chip.click();

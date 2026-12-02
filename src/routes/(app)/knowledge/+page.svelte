@@ -1,5 +1,6 @@
 <script lang="ts">
 import { untrack } from "svelte";
+import { Brain, FileText } from "@lucide/svelte";
 import { goto, invalidateAll } from "$app/navigation";
 import { ApiError } from "$lib/client/api/http";
 import { browser } from "$app/environment";
@@ -29,13 +30,17 @@ import {
 } from "$lib/components/artifacts/document/download-failures";
 import { buildChatSourceMessageHref } from "$lib/client/document-workspace-navigation";
 import ConfirmDialog from "$lib/components/ui/ConfirmDialog.svelte";
-import PageSwitcher from "$lib/components/ui/PageSwitcher.svelte";
+import SectionIndex from "$lib/components/ui/SectionIndex.svelte";
+import SectionLayout from "$lib/components/ui/SectionLayout.svelte";
+import {
+	sectionFromHash,
+	type SectionIndexItem,
+} from "$lib/components/ui/section-index";
 import { t } from "$lib/i18n";
 
 import KnowledgeMemoryView from "./_components/KnowledgeMemoryView.svelte";
 import DocumentsList from "./_components/DocumentsList.svelte";
 import KnowledgeWorkspaceCoordinatorComponent from "./_components/KnowledgeWorkspaceCoordinator.svelte";
-import type { SpotlightId } from "$lib/app-places";
 import type {
 	KnowledgeDocumentKindFilter,
 	KnowledgeLibraryDocumentItem,
@@ -92,7 +97,9 @@ $effect(() => {
 		void memoryView.restore(restore);
 	}
 });
-let activeTab = $state<KnowledgeTab>(getKnowledgeTabFromUrl(kitPage.url));
+let activeTab = $state<KnowledgeTab>(
+	getKnowledgeTabFromUrl(kitPage.url, false),
+);
 let documents = $state<KnowledgeDocumentItem[]>(initialDocuments);
 let deletingArtifactIds = $state(new Set<string>());
 let manageError = $state("");
@@ -179,38 +186,34 @@ let documentCountsByFileFamily = $state<Record<FileFamily, number> | undefined>(
 let documentDeleteCandidateId = $state<string | null>(null);
 let bulkDeleteCandidateIds = $state<string[] | null>(null);
 let bulkDeleteSuccessVersion = $state(0);
-let knowledgeTabs = $derived<
-	Array<{
-		id: KnowledgeTab;
-		label: string;
-		href: string;
-		tabId: string;
-		panelId: string;
-		badge?: string | number | null;
-		badgeLabel?: string;
-		spotlight?: SpotlightId;
-	}>
->([
-	{
-		id: "memory",
-		label: $t("memory.title"),
-		href: buildKnowledgeLibraryUrl({ tab: "memory" }),
-		tabId: "memory-profile-tab",
-		panelId: "memory-profile-panel",
-		// The feature guide's Show me rings the two tabs.
-		spotlight: "knowledge.memory",
-	},
+let personalMemoryCount = $derived(data.memoryCount ?? undefined);
+let knowledgeSections = $derived<SectionIndexItem[]>([
 	{
 		id: "documents",
 		label: $t("knowledge.documents"),
-		href: buildKnowledgeLibraryUrl({ tab: "documents" }),
-		tabId: "documents-tab",
-		panelId: "documents-panel",
+		icon: FileText,
+		href: `${buildKnowledgeLibraryUrl({ tab: "documents" })}#documents`,
+		count: documentCountsByKind
+			? Object.values(documentCountsByKind).reduce(
+					(total, count) => total + count,
+					0,
+				)
+			: documentTotalItems,
+		testId: "knowledge-section-documents",
 		spotlight: "knowledge.library",
+	},
+	{
+		id: "memory",
+		label: $t("memory.title"),
+		icon: Brain,
+		href: "/knowledge?tab=memory#memory",
+		count: personalMemoryCount,
+		testId: "knowledge-section-memory",
+		spotlight: "knowledge.memory",
 	},
 ]);
 
-function getKnowledgeTabFromUrl(url: URL): KnowledgeTab {
+function getKnowledgeTabFromUrl(url: URL, includeHash = browser): KnowledgeTab {
 	const searchParams = url.searchParams;
 	const requestedTab = searchParams.get("tab");
 	const hasDocumentQuery =
@@ -224,7 +227,11 @@ function getKnowledgeTabFromUrl(url: URL): KnowledgeTab {
 	// The page opens on Documents (friction audit F23, ruling 77): it is what most
 	// visits are for, and the Memory Profile is one explicit tab (`?tab=memory`,
 	// which the home notice's review link and the Settings link carry) away.
-	return requestedTab === "memory" && !hasDocumentQuery
+	if (hasDocumentQuery) return "documents";
+	if (requestedTab === "memory" || requestedTab === "documents")
+		return requestedTab;
+	return includeHash &&
+		sectionFromHash(url.hash, ["documents", "memory"]) === "memory"
 		? "memory"
 		: "documents";
 }
@@ -373,18 +380,15 @@ async function updateKnowledgeLibraryParams(params: {
 }
 
 function handleTabChange(tab: KnowledgeTab) {
-	activeTab = tab;
-	if (!browser) return;
-	void goto(buildKnowledgeLibraryUrl({ tab }), {
+	if (getKnowledgeTabFromUrl(kitPage.url) === tab || !browser) return;
+	return goto(`${buildKnowledgeLibraryUrl({ tab })}#${tab}`, {
 		keepFocus: true,
 		noScroll: true,
 	});
 }
 
 function handlePageSwitcherChange(tab: string) {
-	if (tab === "memory" || tab === "documents") {
-		handleTabChange(tab);
-	}
+	if (tab === "memory" || tab === "documents") return handleTabChange(tab);
 }
 
 function handleDocumentPaginationLimitChange(limit: number) {
@@ -876,18 +880,12 @@ $effect(() => {
 	<title>{$t('knowledge.title')}</title>
 </svelte:head>
 
-<div class="knowledge-page flex h-full min-h-0 flex-col overflow-hidden bg-surface-page">
+<div class="knowledge-page flex h-full min-h-0 overflow-hidden bg-surface-page">
 	<!-- The padding lives on the inner column, not on the scroll container: a
 	     sticky header stops at its scroll container's padding edge, so 24px of
 	     padding here left the Documents header pinned 24px below the top. -->
-	<div data-testid="knowledge-scroller" class="main-content flex flex-1 flex-col overflow-y-auto">
-		<!-- A border box at every width: its content is at most 65rem (1040px) beside its padding,
-		     which is named once (`--column-pad`) and used for both. A content box with `w-full` is
-		     its scroller's width PLUS its padding, so wherever the column is narrower than its
-		     maximum (a phone, FX-2; a desktop window with the sidebar open or a browser side panel
-		     showing, Task 9b) the page ran 40-64px past its scroller and cut off Upload, the page
-		     switcher and each row's actions. -->
-		<div class="mx-auto box-border flex w-full max-w-[calc(65rem+2*var(--column-pad))] flex-col gap-6 px-(--column-pad) py-6 [--column-pad:--spacing(5)] md:[--column-pad:--spacing(8)]">
+	<div data-page-column data-testid="knowledge-scroller" class="main-content min-w-0 flex flex-1 flex-col overflow-y-auto">
+		<div class="knowledge-column mx-auto box-border flex w-full flex-col gap-6 px-(--section-gutter) py-6 [--section-gutter:--spacing(4)] md:[--section-gutter:--spacing(6)]">
 			<div class="px-1">
 				<!-- One page title across the app: 1.75rem serif, not a per-page size. -->
 				<h1 class="page-title font-serif text-text-primary">
@@ -901,68 +899,74 @@ $effect(() => {
 				</div>
 			{/if}
 
-			<PageSwitcher
-				items={knowledgeTabs}
-				activeId={activeTab}
-				ariaLabel={$t("knowledge.sections")}
-				onChange={handlePageSwitcherChange}
-			/>
-
-			{#if activeTab === "memory" || memoryVisited}
-				<div hidden={activeTab!=="memory"} id="memory-profile-panel" role="tabpanel" aria-labelledby="memory-profile-tab">
-					<KnowledgeMemoryView bind:this={memoryView} memoryEnabled={data.memoryEnabled ?? null} layout={data.memoryLayout ?? "list"} initialScope={memoryLink?.scope} initialEntryId={memoryLink?.entryId ?? undefined} initialQuery={memoryLink?.query} />
-				</div>
-			{/if}
-			{#if activeTab === "documents"}
-				<div id="documents-panel" role="tabpanel" aria-labelledby="documents-tab" class="documents-section space-y-3">
-					<!-- Step 14 (redesign §6.2, "one count source"): the eyebrow used to
-					     carry its own "{documentTotalItems} documents" pill here, which
-					     disagreed with DocumentsList's own chip-summed totals ("All 10")
-					     whenever a filter was active — the pill showed the CURRENT
-					     filtered count, the summary line always shows the unfiltered
-					     one. DocumentsList's summary line is now the one count source;
-					     this heading names the section only. -->
-					<div class="flex flex-wrap items-center gap-2.5">
-						<h2 id="documents-title" class="documents-eyebrow">
-							{$t('knowledge.documents')}
-						</h2>
-					</div>
-					<DocumentsList
-						documents={documents}
-						loading={documentsNavigating}
-						paginationLimit={documentPaginationLimit}
-						currentPage={documentCurrentPage}
-						totalDocuments={documentTotalItems}
-						totalPages={documentTotalPages}
-						searchQuery={documentSearchQuery}
-						sortKey={documentSortKey}
-						sortDirection={documentSortDirection}
-						serverManaged={true}
-						typeFilter={documentTypeFilter}
-						countsByKind={documentCountsByKind}
-						onTypeFilterChange={handleDocumentTypeFilterChange}
-						fileFamilyFilter={documentFileFamilyFilter}
-						countsByFileFamily={documentCountsByFileFamily}
-						onFileFamilyFilterChange={handleDocumentFileFamilyFilterChange}
-						bulkDeleteSuccessVersion={bulkDeleteSuccessVersion}
-						onPaginationLimitChange={handleDocumentPaginationLimitChange}
-						onPageChange={handleDocumentPageChange}
-						onSearchQueryChange={handleDocumentSearchQueryChange}
-						onSortChange={handleDocumentSortChange}
-						onSelect={handleDocumentSelect}
-						onDelete={handleDocumentDelete}
-						onBulkDelete={handleBulkDocumentDelete}
-						onDownload={handleDocumentDownload}
-						onDownloadArtifact={handleArtifactDownload}
-						onUpload={handleDocumentsUpload}
-						onRetryExtraction={handleExtractionRetry}
-						onCancelExtraction={handleExtractionCancel}
-						onReextract={handleReextract}
-						onLoadReextractTiers={fetchReextractTiers}
-						{linkedProjectsByArtifactId}
+			<SectionLayout>
+				{#snippet index()}
+					<SectionIndex
+						items={knowledgeSections}
+						current={activeTab}
+						mode="switch"
+						hash="none"
+						ariaLabel={$t("sectionIndex.knowledge")}
+						onSelect={handlePageSwitcherChange}
 					/>
-				</div>
-			{/if}
+				{/snippet}
+
+				{#if activeTab === "memory" || memoryVisited}
+					<div hidden={activeTab!=="memory"} id="memory" data-section="memory">
+						<KnowledgeMemoryView bind:this={memoryView} memoryEnabled={data.memoryEnabled ?? null} layout={data.memoryLayout ?? "list"} initialScope={memoryLink?.scope} initialEntryId={memoryLink?.entryId ?? undefined} initialQuery={memoryLink?.query} onPersonalCount={(count) => (personalMemoryCount = count)} />
+					</div>
+				{/if}
+				{#if activeTab === "documents"}
+					<div id="documents" data-section="documents" class="documents-section space-y-3">
+						<!-- Step 14 (redesign §6.2, "one count source"): the eyebrow used to
+						     carry its own "{documentTotalItems} documents" pill here, which
+						     disagreed with DocumentsList's own chip-summed totals ("All 10")
+						     whenever a filter was active — the pill showed the CURRENT
+						     filtered count, the summary line always shows the unfiltered
+						     one. DocumentsList's summary line is now the one count source;
+						     this heading names the section only. -->
+						<div class="flex flex-wrap items-center gap-2.5">
+							<h2 id="documents-title" class="documents-eyebrow">
+								{$t('knowledge.documents')}
+							</h2>
+						</div>
+						<DocumentsList
+							documents={documents}
+							loading={documentsNavigating}
+							paginationLimit={documentPaginationLimit}
+							currentPage={documentCurrentPage}
+							totalDocuments={documentTotalItems}
+							totalPages={documentTotalPages}
+							searchQuery={documentSearchQuery}
+							sortKey={documentSortKey}
+							sortDirection={documentSortDirection}
+							serverManaged={true}
+							typeFilter={documentTypeFilter}
+							countsByKind={documentCountsByKind}
+							onTypeFilterChange={handleDocumentTypeFilterChange}
+							fileFamilyFilter={documentFileFamilyFilter}
+							countsByFileFamily={documentCountsByFileFamily}
+							onFileFamilyFilterChange={handleDocumentFileFamilyFilterChange}
+							bulkDeleteSuccessVersion={bulkDeleteSuccessVersion}
+							onPaginationLimitChange={handleDocumentPaginationLimitChange}
+							onPageChange={handleDocumentPageChange}
+							onSearchQueryChange={handleDocumentSearchQueryChange}
+							onSortChange={handleDocumentSortChange}
+							onSelect={handleDocumentSelect}
+							onDelete={handleDocumentDelete}
+							onBulkDelete={handleBulkDocumentDelete}
+							onDownload={handleDocumentDownload}
+							onDownloadArtifact={handleArtifactDownload}
+							onUpload={handleDocumentsUpload}
+							onRetryExtraction={handleExtractionRetry}
+							onCancelExtraction={handleExtractionCancel}
+							onReextract={handleReextract}
+							onLoadReextractTiers={fetchReextractTiers}
+							{linkedProjectsByArtifactId}
+						/>
+					</div>
+				{/if}
+			</SectionLayout>
 		</div>
 	</div>
 
@@ -1017,6 +1021,10 @@ $effect(() => {
 {/if}
 
 <style>
+	.knowledge-column {
+		max-width: calc(var(--section-index-w, 224px) + var(--space-xl) + var(--section-body-w, 880px) + 2 * var(--section-gutter));
+	}
+
 	.page-title {
 		font-size: 1.75rem;
 		letter-spacing: -0.02em;

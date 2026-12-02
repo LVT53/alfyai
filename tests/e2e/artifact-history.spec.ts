@@ -26,6 +26,7 @@ import { openCanvasPanel, openChatAndReload } from "./artifact-canvas-helpers";
 import {
 	createEmptyConversation,
 	login,
+	openKnowledgeSection,
 	waitForHydration,
 	workspacePanel,
 } from "./helpers";
@@ -1673,7 +1674,7 @@ test.describe("The library says what changed last", () => {
 
 		await page.goto("/knowledge", { waitUntil: "domcontentloaded" });
 		await waitForHydration(page);
-		await page.getByRole("tab", { name: "Documents" }).click();
+		await openKnowledgeSection(page, "documents");
 
 		const readerRow = page.locator("tbody tr", {
 			hasText: "Library plan reader",

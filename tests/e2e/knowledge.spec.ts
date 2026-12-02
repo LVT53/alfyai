@@ -35,6 +35,7 @@ import {
 } from "./artifact-download-helpers";
 import {
 	login,
+	openKnowledgeSection,
 	TEST_EMAIL,
 	waitForHydration,
 	waitForStableBoundingBox,
@@ -45,7 +46,7 @@ import {
  * Profile is its first tab and one real click away.
  */
 async function openMemoryProfile(page: Page) {
-	await page.getByRole("tab", { name: "Memory", exact: true }).click();
+	await openKnowledgeSection(page, "memory");
 	await expect(page).toHaveURL(/tab=memory/);
 	await expect(
 		page.getByRole("heading", { name: "What Alfy remembers", exact: true }),
@@ -115,14 +116,14 @@ test.describe("Knowledge page", () => {
 	test("opens on Documents, and the Memory Profile is one click away and reopens on a reload", {
 		tag: "@smoke",
 	}, async ({ page }) => {
-		const documentsTab = page.getByRole("tab", { name: "Documents" });
-		const memoryTab = page.getByRole("tab", { name: "Memory", exact: true });
-		await expect(documentsTab).toHaveAttribute("aria-selected", "true");
-		await expect(memoryTab).toHaveAttribute("aria-selected", "false");
+		const documentsSection = page.getByTestId("knowledge-section-documents");
+		const memorySection = page.getByTestId("knowledge-section-memory");
+		await expect(documentsSection).toHaveAttribute("aria-current", "true");
+		await expect(memorySection).not.toHaveAttribute("aria-current", "true");
 		await expect(page.getByRole("region", { name: "Documents" })).toBeVisible();
 		await expect(page).not.toHaveURL(/[?&]tab=/);
 
-		await memoryTab.click();
+		await openKnowledgeSection(page, "memory");
 		await expect(page).toHaveURL(/tab=memory/);
 		await expect(
 			page.getByRole("heading", { name: "What Alfy remembers", exact: true }),
@@ -131,15 +132,15 @@ test.describe("Knowledge page", () => {
 		// The URL is the page's own state: the reload opens where the reader was.
 		await page.reload({ waitUntil: "domcontentloaded" });
 		await waitForHydration(page);
-		await expect(memoryTab).toHaveAttribute("aria-selected", "true");
+		await expect(memorySection).toHaveAttribute("aria-current", "true");
 
-		await documentsTab.click();
-		await expect(documentsTab).toHaveAttribute("aria-selected", "true");
+		await openKnowledgeSection(page, "documents");
+		await expect(documentsSection).toHaveAttribute("aria-current", "true");
 		await expect(page).not.toHaveURL(/[?&]tab=/);
 	});
 
 	test("documents section is visible", { tag: "@smoke" }, async ({ page }) => {
-		await page.getByRole("tab", { name: "Documents" }).click();
+		await openKnowledgeSection(page, "documents");
 		await expect(
 			page.getByRole("heading", { name: "Documents" }),
 		).toBeVisible();
@@ -159,9 +160,7 @@ test.describe("Knowledge page", () => {
 
 	test("memory profile section is visible", async ({ page }) => {
 		await openMemoryProfile(page);
-		await expect(
-			page.getByRole("tab", { name: "Memory", exact: true }),
-		).toBeVisible();
+		await expect(page.getByTestId("knowledge-section-memory")).toBeVisible();
 		// exact: true — the persona summary card heading ("What I remember about
 		// you") otherwise also matches the "About You" substring.
 		await expect(
@@ -218,7 +217,7 @@ test.describe("Knowledge page", () => {
 	});
 
 	test("document list does not render filter pills", async ({ page }) => {
-		await page.getByRole("tab", { name: "Documents" }).click();
+		await openKnowledgeSection(page, "documents");
 		await expect(
 			page.getByRole("radiogroup", { name: "Document filter" }),
 		).toHaveCount(0);
@@ -236,7 +235,7 @@ test.describe("Knowledge page", () => {
 			pageErrors.push(error.message);
 		});
 
-		await page.getByRole("tab", { name: "Documents" }).click();
+		await openKnowledgeSection(page, "documents");
 		const firstDocumentRow = page.locator("tbody tr").first();
 		if ((await firstDocumentRow.count()) === 0) {
 			// Exact: see the note in "documents section is visible" above.
@@ -272,7 +271,7 @@ test.describe("Knowledge page", () => {
 	test("documents give version and status columns of their own", async ({
 		page,
 	}) => {
-		await page.getByRole("tab", { name: "Documents" }).click();
+		await openKnowledgeSection(page, "documents");
 
 		const table = page.locator("table.documents-table");
 		if ((await table.count()) === 0) {
@@ -305,7 +304,7 @@ test.describe("Knowledge page", () => {
 	test("documents keep their sort control, direction and drop zone", async ({
 		page,
 	}) => {
-		await page.getByRole("tab", { name: "Documents" }).click();
+		await openKnowledgeSection(page, "documents");
 
 		const sortSelect = page.getByLabel("Sort documents by");
 		if ((await sortSelect.count()) === 0) {
@@ -348,7 +347,7 @@ test.describe("Knowledge page", () => {
 	}) => {
 		await page.goto("/knowledge", { waitUntil: "domcontentloaded" });
 		await waitForHydration(page);
-		await page.getByRole("tab", { name: "Documents" }).click();
+		await openKnowledgeSection(page, "documents");
 
 		const chips = page.getByTestId("documents-filter-chips");
 		await expect(chips).toBeVisible();
@@ -509,7 +508,7 @@ test.describe("Knowledge page", () => {
 		try {
 			await page.goto("/knowledge", { waitUntil: "domcontentloaded" });
 			await waitForHydration(page);
-			await page.getByRole("tab", { name: "Documents" }).click();
+			await openKnowledgeSection(page, "documents");
 
 			const row = page.locator("tbody tr", { hasText: artifactName });
 			await expect(row).toBeVisible();
@@ -927,7 +926,7 @@ test.describe("Knowledge page", () => {
 		try {
 			await page.goto("/knowledge", { waitUntil: "domcontentloaded" });
 			await waitForHydration(page);
-			await page.getByRole("tab", { name: "Documents" }).click();
+			await openKnowledgeSection(page, "documents");
 			await page.locator("tbody tr", { hasText: title }).click();
 
 			const historyButton = page
@@ -1055,7 +1054,7 @@ test.describe("Knowledge page", () => {
 		try {
 			await page.goto("/knowledge", { waitUntil: "domcontentloaded" });
 			await waitForHydration(page);
-			await page.getByRole("tab", { name: "Documents" }).click();
+			await openKnowledgeSection(page, "documents");
 
 			const filesChip = page.getByTestId("documents-filter-chip-uploaded");
 			await expect(filesChip).toContainText("Files");
@@ -1182,7 +1181,8 @@ test.describe("Knowledge page", () => {
 
 				// Above it they are the table's Actions column; the touch target
 				// must not shrink just because the window grew.
-				await page.setViewportSize({ width: 1024, height: 900 });
+				await page.setViewportSize({ width: 1440, height: 900 });
+				await expect(page.getByTestId("documents-table-head")).toBeVisible();
 				await expect(row).toHaveCount(1);
 				await expectOneControlFamily(row);
 			} finally {

@@ -179,7 +179,7 @@
 	max-height: calc(var(--dialog-visible-height, 100dvh) - 30px);
 }
 
-.dialog > .sheet-grabber {
+:is(.dialog, .section-index-sheet) > .sheet-grabber {
 	display: grid;
 	flex: none;
 	place-items: center;
@@ -192,7 +192,7 @@
 	-webkit-tap-highlight-color: transparent;
 }
 
-.dialog > .sheet-grabber::before {
+:is(.dialog, .section-index-sheet) > .sheet-grabber::before {
 	content: "";
 	width: 36px;
 	height: 4px;
@@ -201,12 +201,12 @@
 	transition: background-color var(--duration-micro) var(--ease-out);
 }
 
-.dialog > .sheet-grabber:hover::before,
-.dialog > .sheet-grabber:focus-visible::before {
+:is(.dialog, .section-index-sheet) > .sheet-grabber:hover::before,
+:is(.dialog, .section-index-sheet) > .sheet-grabber:focus-visible::before {
 	background: color-mix(in srgb, var(--text-muted) 78%, transparent);
 }
 
-.dialog > .sheet-grabber:focus-visible {
+:is(.dialog, .section-index-sheet) > .sheet-grabber:focus-visible {
 	outline-offset: -2px;
 }
 

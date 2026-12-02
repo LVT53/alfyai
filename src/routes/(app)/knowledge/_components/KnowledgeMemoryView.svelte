@@ -49,6 +49,7 @@ let {
 	initialScope,
 	initialEntryId,
 	initialQuery,
+	onPersonalCount,
 }: {
 	memoryEnabled: boolean | null;
 	/** The subject index once the account's labels are verified; today's list until then. */
@@ -57,6 +58,7 @@ let {
 	initialScope?: MemoryScope;
 	initialEntryId?: string;
 	initialQuery?: string;
+	onPersonalCount?: (count: number | undefined) => void;
 } = $props();
 const linked = untrack(() =>
 	initialScope
@@ -334,6 +336,13 @@ async function loadSubjects() {
 		const next = await fetchMemorySubjectIndex(scope, indexAbort.signal);
 		if (!alive || seq !== indexSequence || key !== scopeValue) return;
 		subjectIndex = next;
+		if (next.scope.kind === "personal") {
+			onPersonalCount?.(
+				next.authority === "hindsight" || next.status === "off"
+					? next.currentCount + next.earlier.count
+					: undefined,
+			);
+		}
 		indexFailed = false;
 		refreshOpenedSubject(next);
 	} catch (cause) {
@@ -421,6 +430,13 @@ async function load(mode: "replace" | "more" | "refresh" = "replace") {
 		}
 		if (!alive || seq !== loadSequence) return;
 		page = { ...result, rows };
+		if (requestedScope.kind === "personal" && !requestedQuery.trim()) {
+			onPersonalCount?.(
+				result.authority === "hindsight" || result.status === "off"
+					? result.total
+					: undefined,
+			);
+		}
 		pagesLoaded = count;
 		clearError("list");
 		scheduleBackground();

@@ -7,7 +7,7 @@
  * in an account.
  *
  * The spot ids are the guide's `drawingSpot`s for this section
- * (`section-drawing-spots.ts`): `library` is the Documents view (the chips and
+ * (`section-drawing-spots.ts`): `library` is the Documents view (the section index, chips and
  * the list), `connections` the Connections tab's content, `fromLibrary` the
  * menu's row and `okCard` the card. Show me rings the Documents tab and the
  * Connections tab's content; the drawing lights the Documents view the tab opens.
@@ -19,7 +19,8 @@ import DrawnConnections from "$lib/components/drawings/DrawnConnections.svelte";
 import DrawnDocuments from "$lib/components/drawings/DrawnDocuments.svelte";
 import DrawnMenu from "$lib/components/drawings/DrawnMenu.svelte";
 import DrawnSpot from "$lib/components/drawings/DrawnSpot.svelte";
-import DrawnSwitcher from "$lib/components/drawings/DrawnSwitcher.svelte";
+import DrawnSegmented from "$lib/components/drawings/DrawnSegmented.svelte";
+import DrawnIndex from "$lib/components/drawings/DrawnIndex.svelte";
 import DrawnWriteCard from "$lib/components/drawings/DrawnWriteCard.svelte";
 
 let { lit = null }: { lit?: string | null } = $props();
@@ -27,11 +28,11 @@ let { lit = null }: { lit?: string | null } = $props();
 
 <DrawingFrame>
 	<div class="knowledge">
-		<DrawnSwitcher items={[{ word: 'memory.title' }, { word: 'knowledge.documents' }]} active={1} />
+		<DrawnIndex active="documents" {lit} spot="library" />
 		<DrawnSpot spot="library" {lit}><DrawnDocuments /></DrawnSpot>
 	</div>
 	<div class="settings">
-		<DrawnSwitcher items={[{ word: 'settingsProfile' }, { word: 'settingsConnections' }]} active={1} />
+		<DrawnSegmented options={['settingsProfile', 'settingsConnections']} active={1} />
 		<DrawnSpot spot="connections" {lit}><DrawnConnections /></DrawnSpot>
 	</div>
 	<div class="menu-chat">
@@ -59,7 +60,7 @@ let { lit = null }: { lit?: string | null } = $props();
 	   the bottom row is two pieces of the chat. Every cell is its own box, split
 	   by one line down the frame and one under the pages. The split is 58/42
 	   rather than half: the Knowledge Base's seven kind chips need the extra
-	   width to stay on two lines in English (three in Hungarian), and the
+	   width to keep the chips readable beside the rail, and the
 	   bottom row shares it so the divider stays one line. */
 	.knowledge,
 	.settings,
@@ -79,6 +80,11 @@ let { lit = null }: { lit?: string | null } = $props();
 		flex-direction: column;
 		gap: calc(var(--u) * 5);
 		padding: calc(var(--u) * 8) calc(var(--u) * 9) 0;
+	}
+
+	.knowledge {
+		flex-direction: row;
+		align-items: flex-start;
 	}
 
 	.knowledge,

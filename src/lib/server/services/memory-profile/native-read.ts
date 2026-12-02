@@ -210,6 +210,18 @@ interface Cursor {
 	date: number;
 	id: string;
 }
+/** The personal Knowledge section's count, using the same revocation-aware rows as the list. */
+export function countVisiblePersonalMemory(userId: string): number | null {
+	return db.transaction(() => {
+		const { user, account, bank } = readMemoryScope(userId, {
+			kind: "personal",
+		});
+		if (!user.memoryEnabled) return 0;
+		if (authorityOf(account) !== "hindsight") return null;
+		return bank ? rowsFor(userId, bank.id).length : 0;
+	});
+}
+
 export function listMemory(
 	userId: string,
 	options: { scope: MemoryScope; query?: string; cursor?: string },

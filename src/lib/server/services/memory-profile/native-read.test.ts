@@ -51,6 +51,7 @@ it("pins pagination and searches only current display text", async () => {
 	await fixture();
 	const read = await import("./native-read");
 	const p = read.listMemory(h.userId, { scope: { kind: "personal" } });
+	expect(read.countVisiblePersonalMemory(h.userId)).toBe(55);
 	expect(p.rows).toHaveLength(50);
 	expect(p.nextCursor).toBeTruthy();
 	const p2 = read.listMemory(h.userId, {
@@ -141,6 +142,7 @@ it("old cursors and detail cannot resurrect revoked information", async () => {
 	const read = await import("./native-read");
 	const p = read.listMemory(h.userId, { scope: { kind: "personal" } });
 	f.r.revokeMemorySources(h.userId, [f.source.id]);
+	expect(read.countVisiblePersonalMemory(h.userId)).toBe(0);
 	expect(
 		read.listMemory(h.userId, {
 			scope: { kind: "personal" },
@@ -161,6 +163,7 @@ it("does not enroll legacy users, exposes no cross-user or foreign project rows"
 		}),
 	).toThrow();
 	f.db.update(f.s.memoryAccounts).set({ authority: "legacy" }).run();
+	expect(read.countVisiblePersonalMemory(h.userId)).toBeNull();
 	expect(
 		read.listMemory(h.userId, { scope: { kind: "personal" } }),
 	).toMatchObject({ authority: "legacy", rows: [] });

@@ -15,7 +15,7 @@ import DrawnSettingsCard from "$lib/components/drawings/DrawnSettingsCard.svelte
 import DrawnSettingsRow from "$lib/components/drawings/DrawnSettingsRow.svelte";
 import DrawnSpot from "$lib/components/drawings/DrawnSpot.svelte";
 import DrawnSwitch from "$lib/components/drawings/DrawnSwitch.svelte";
-import DrawnSwitcher from "$lib/components/drawings/DrawnSwitcher.svelte";
+import DrawnIndex from "$lib/components/drawings/DrawnIndex.svelte";
 import { t } from "$lib/i18n";
 
 let { lit = null }: { lit?: string | null } = $props();
@@ -23,7 +23,7 @@ let { lit = null }: { lit?: string | null } = $props();
 
 <DrawingFrame>
 	<div class="knowledge">
-		<DrawnSwitcher items={[{ word: 'memory.title' }, { word: 'knowledge.documents' }]} />
+		<DrawnIndex active="memory" {lit} spot="memory" />
 		<DrawnMemoryProfile {lit} spot="memory" />
 	</div>
 	<div class="settings">
@@ -83,6 +83,8 @@ let { lit = null }: { lit?: string | null } = $props();
 	}
 
 	.knowledge {
+		flex-direction: row;
+		align-items: flex-start;
 		left: 0;
 		width: 50%;
 		border-right: 1px solid var(--border-default);
