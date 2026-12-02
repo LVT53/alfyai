@@ -322,14 +322,26 @@ function colourOf(number: number): string {
 		.join("")}`;
 }
 
-/** The provider of the attempt: by default a model of the fake provider's. */
-function provider(canSee: boolean, baseUrl = "http://model1.fake/v1") {
+const photoProviders = {
+	local: { baseUrl: "http://127.0.0.1:18081/v1", keepsNoData: false },
+	"trusted-cloud": {
+		baseUrl: "https://api.cloud.example/v1",
+		keepsNoData: true,
+	},
+	"unmarked-cloud": {
+		baseUrl: "https://api.cloud.example/v1",
+		keepsNoData: false,
+	},
+};
+
+/** The provider of the attempt, with an explicit connected-data policy. */
+function provider(canSee: boolean, policy: keyof typeof photoProviders) {
 	return {
 		id: "fake",
 		modelId: "model1" as const,
 		name: "fake",
 		displayName: "Fake Model",
-		baseUrl,
+		...photoProviders[policy],
 		modelName: "fake-model-1",
 		apiKey: "k1",
 		...(canSee ? { capabilities: SEEING } : {}),
@@ -339,7 +351,7 @@ function provider(canSee: boolean, baseUrl = "http://model1.fake/v1") {
 /** One plain chat turn in which the model looks at the photos it finds. */
 async function askToLook(params: {
 	chatModelCanSee: boolean;
-	baseUrl?: string;
+	policy: keyof typeof photoProviders;
 }) {
 	const conversationId = (await createConversation(userId, "Beach photos")).id;
 	const result = await runPlainNormalChatSendModel({
@@ -351,7 +363,7 @@ async function askToLook(params: {
 		user: { id: userId, displayName: "Alex Morgan", email },
 		depthMetadata: buildBaselineDepthMetadata({ reasoningDepth: "thorough" }),
 		enabledConnectionCapabilities: ["photos"],
-		overrideProvider: provider(params.chatModelCanSee, params.baseUrl),
+		overrideProvider: provider(params.chatModelCanSee, params.policy),
 	});
 	// The requests the chat model had: before the tool ran, and after.
 	const chat = requests.filter(
@@ -372,7 +384,10 @@ describe("the model asks to look at the photos it found", () => {
 		mocks.hasLocalDistillEnabled.mockResolvedValue(false);
 		mocks.isCloudModel.mockResolvedValue(false);
 
-		const { result, chat } = await askToLook({ chatModelCanSee: true });
+		const { result, chat } = await askToLook({
+			chatModelCanSee: true,
+			policy: "local",
+		});
 
 		expect(chat).toHaveLength(2);
 		const [before, after] = chat;
@@ -425,7 +440,10 @@ describe("the model asks to look at the photos it found", () => {
 		mocks.hasLocalDistillEnabled.mockResolvedValue(false);
 		mocks.isCloudModel.mockResolvedValue(false);
 
-		const { result } = await askToLook({ chatModelCanSee: true });
+		const { result } = await askToLook({
+			chatModelCanSee: true,
+			policy: "local",
+		});
 
 		const sent = requests
 			.flatMap((request) => partsOf(request.body.messages.at(-1)))
@@ -457,7 +475,10 @@ describe("the model asks to look at the photos it found", () => {
 		mocks.hasLocalDistillEnabled.mockResolvedValue(false);
 		mocks.isCloudModel.mockResolvedValue(false);
 
-		const { chat } = await askToLook({ chatModelCanSee: false });
+		const { chat } = await askToLook({
+			chatModelCanSee: false,
+			policy: "local",
+		});
 
 		const after = chat.at(-1);
 		expect(JSON.stringify(after?.body)).not.toContain("image_url");
@@ -479,7 +500,10 @@ describe("the model asks to look at the photos it found", () => {
 		// The cloud model itself could see; it is not asked to.
 		mocks.modelIdCanSeeImages.mockResolvedValue(true);
 
-		const { result, chat } = await askToLook({ chatModelCanSee: true });
+		const { result, chat } = await askToLook({
+			chatModelCanSee: true,
+			policy: "trusted-cloud",
+		});
 
 		// Every request to the cloud model, whole: no picture, no thumbnail bytes,
 		// no file name, no word the local model said.
@@ -517,7 +541,10 @@ describe("the model asks to look at the photos it found", () => {
 		);
 		mocks.modelIdCanSeeImages.mockResolvedValue(false);
 
-		const { chat } = await askToLook({ chatModelCanSee: true });
+		const { chat } = await askToLook({
+			chatModelCanSee: true,
+			policy: "trusted-cloud",
+		});
 
 		expect(mocks.immichThumbnail).not.toHaveBeenCalled();
 		expect(
@@ -536,9 +563,6 @@ describe("the model asks to look at the photos it found", () => {
 // that is sent them can be on another host (a failover to a cloud model that is
 // ticked "Can see images"), and then it gets neither pictures nor names.
 describe("the attempt that is sent the pictures of a person who keeps summarising local", () => {
-	const cloud = "https://api.cloud.example/v1";
-	const onTheBox = "http://127.0.0.1:18081/v1";
-
 	function keepLocalWithALocalModel() {
 		mocks.hasLocalDistillEnabled.mockResolvedValue(true);
 		// The model the tool decides for is local: pixels are the answer.
@@ -551,7 +575,7 @@ describe("the attempt that is sent the pictures of a person who keeps summarisin
 
 		const { chat } = await askToLook({
 			chatModelCanSee: true,
-			baseUrl: onTheBox,
+			policy: "local",
 		});
 
 		const parts = partsOf(chat.at(-1)?.body.messages.at(-1));
@@ -567,7 +591,10 @@ describe("the attempt that is sent the pictures of a person who keeps summarisin
 	it("sends a cloud model that can see no picture and no name in the step that follows the tool", async () => {
 		keepLocalWithALocalModel();
 
-		const { chat } = await askToLook({ chatModelCanSee: true, baseUrl: cloud });
+		const { chat } = await askToLook({
+			chatModelCanSee: true,
+			policy: "trusted-cloud",
+		});
 
 		const wire = JSON.stringify(chat.map((request) => request.body));
 		expect(wire).not.toContain("image_url");
@@ -609,7 +636,10 @@ describe("the turn's eight thumbnails", () => {
 		foundPhotos(8);
 		rounds = 2;
 
-		const { result, chat } = await askToLook({ chatModelCanSee: true });
+		const { result, chat } = await askToLook({
+			chatModelCanSee: true,
+			policy: "local",
+		});
 
 		// Three steps: the first look, the second, the answer.
 		expect(chat).toHaveLength(3);
@@ -637,7 +667,10 @@ describe("the turn's eight thumbnails", () => {
 		foundPhotos(5);
 		callsPerRound = 2;
 
-		const { result, chat } = await askToLook({ chatModelCanSee: true });
+		const { result, chat } = await askToLook({
+			chatModelCanSee: true,
+			policy: "local",
+		});
 
 		expect(chat).toHaveLength(2);
 		const messages = chat[1]?.body.messages ?? [];
@@ -662,4 +695,24 @@ describe("the turn's eight thumbnails", () => {
 				.sort(),
 		).toEqual([3, 5]);
 	});
+});
+
+it("withholds the photos tool from an unmarked cloud provider", async () => {
+	mocks.hasLocalDistillEnabled.mockResolvedValue(false);
+	mocks.isCloudModel.mockResolvedValue(true);
+	mocks.modelIdCanSeeImages.mockResolvedValue(true);
+
+	const { chat } = await askToLook({
+		chatModelCanSee: true,
+		policy: "unmarked-cloud",
+	});
+
+	expect(
+		requests.some((request) =>
+			request.url.startsWith("https://api.cloud.example/"),
+		),
+	).toBe(true);
+	expect(chat).toHaveLength(0);
+	expect(mocks.immichSmartSearch).not.toHaveBeenCalled();
+	expect(mocks.immichThumbnail).not.toHaveBeenCalled();
 });
