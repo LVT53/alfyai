@@ -10,6 +10,7 @@
  * and Skills rows, are drawn but no row of Ask points at them.
  */
 import DrawingFrame from "$lib/components/drawings/DrawingFrame.svelte";
+import DrawnConnections from "$lib/components/drawings/DrawnConnections.svelte";
 import DrawnComposer from "$lib/components/drawings/DrawnComposer.svelte";
 import DrawnMenu from "$lib/components/drawings/DrawnMenu.svelte";
 import DrawnReply from "$lib/components/drawings/DrawnReply.svelte";
@@ -28,8 +29,9 @@ let { lit = null }: { lit?: string | null } = $props();
 			/>
 		</div>
 		<div class="menu">
-			<DrawnMenu {lit} rows={['attach', 'library', 'skills', 'atlas', 'thinking', 'model']} spots={{ atlas: 'atlas', thinking: 'thinking', model: 'model' }} />
+			<DrawnMenu {lit} rows={['attach', 'library', 'skills', 'atlas', 'thinking', 'model', 'style']} spots={{ atlas: 'atlas', thinking: 'thinking', model: 'model' }} />
 		</div>
+		<div class="connections"><DrawnConnections composer /></div>
 		<div class="composer">
 			<DrawnComposer {lit} menuOpen attachSpot="attach" />
 		</div>
@@ -61,7 +63,14 @@ let { lit = null }: { lit?: string | null } = $props();
 		position: absolute;
 		bottom: calc(var(--u) * 62);
 		left: calc(var(--u) * 12);
-		width: calc(var(--u) * 150);
+		width: calc(var(--u) * 196);
+	}
+
+	.connections {
+		position: absolute;
+		right: calc(var(--u) * 10);
+		bottom: calc(var(--u) * 62);
+		width: calc(var(--u) * 104);
 	}
 
 	.composer {

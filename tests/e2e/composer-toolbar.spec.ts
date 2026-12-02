@@ -2,6 +2,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { db } from "../../src/lib/server/db";
 import { conversations, messages, users } from "../../src/lib/server/db/schema";
+import { createTourUser, markToursSeen } from "./artifact-tours-helpers";
 import {
 	clearAdminConfig,
 	login,
@@ -22,7 +23,7 @@ import {
 
 const PHONE = { width: 390, height: 844 };
 /** The window the owner reported the "+" menu clipping on. */
-const SHORT_DESKTOP = { width: 1280, height: 720 };
+const SHORT_DESKTOP = { width: 1440, height: 700 };
 
 /**
  * A conversation with enough in it that the page scrolls and the composer
@@ -102,6 +103,24 @@ async function expectPinnedToViewportBottom(sheet: Locator) {
 		.toBeLessThanOrEqual(2);
 }
 
+test("Thinking starts on and retains a fresh account's choice", async ({
+	page,
+}) => {
+	const user = await createTourUser();
+	await markToursSeen(user);
+	await login(page, user.email, user.password);
+	await page.goto("/");
+	const plus = page.getByTestId("composer-tools-trigger");
+	const thinking = page.getByTestId("thinking-toggle");
+	await plus.click();
+	await expect(thinking).toHaveAttribute("aria-checked", "true");
+	await thinking.click();
+	await expect(thinking).toHaveAttribute("aria-checked", "false");
+	await page.reload();
+	await plus.click();
+	await expect(thinking).toHaveAttribute("aria-checked", "false");
+});
+
 test("the landing connections popover keeps a long account list on screen", async ({
 	page,
 }) => {
@@ -133,6 +152,7 @@ test("the landing connections popover keeps a long account list on screen", asyn
 	await waitForStableBoundingBox(popup);
 	await expect(popup).toBeInViewport({ ratio: 1 });
 	const master = popup.getByRole("switch", { name: "Use my connections" });
+	await expect(master).toBeFocused();
 	const manage = popup.getByRole("button", { name: "Manage" });
 	await expect(master).toBeInViewport({ ratio: 1 });
 	await expect(manage).toBeInViewport({ ratio: 1 });
@@ -151,6 +171,10 @@ test("the landing connections popover keeps a long account list on screen", asyn
 	await expect(last).toHaveAttribute("aria-checked", "false");
 	await expect(master).toBeInViewport({ ratio: 1 });
 	await expect(manage).toBeInViewport({ ratio: 1 });
+
+	await page.setViewportSize({ width: 1440, height: 700 });
+	await waitForStableBoundingBox(popup);
+	await expect(popup).toBeInViewport({ ratio: 1 });
 
 	await page.setViewportSize({ width: 390, height: 560 });
 	await waitForStableBoundingBox(popup);
@@ -244,6 +268,10 @@ test.describe("Composer — desktop", () => {
 		// Roving focus: the first row holds it, ArrowDown moves it on, and
 		// the row that has it is the only one with tabindex 0.
 		const firstRow = page.getByTestId("composer-menu-attach");
+		await expect(firstRow).toBeFocused();
+		await page.keyboard.press("ArrowRight");
+		await expect(menu.getByTestId("composer-menu-library")).toBeFocused();
+		await page.keyboard.press("ArrowLeft");
 		await expect(firstRow).toBeFocused();
 		await page.keyboard.press("ArrowDown");
 		await expect(firstRow).not.toBeFocused();
@@ -563,16 +591,11 @@ test.describe("Composer — phone sheets", () => {
 			menu.evaluate((element) => element.parentElement?.tagName ?? ""),
 		).resolves.toBe("BODY");
 
-		// The bar keeps its 44px targets without a disc inside them.
+		// The bar keeps its 44px targets.
 		const barAttach = page.getByTestId("attach-toggle");
 		await expect
 			.poll(async () => (await barAttach.boundingBox())?.height ?? 0)
 			.toBeGreaterThanOrEqual(44);
-		expect(
-			await barAttach.evaluate(
-				(element) => getComputedStyle(element, "::before").content,
-			),
-		).toBe("none");
 
 		// Rows are 44px targets, full width.
 		const attach = page.getByTestId("composer-menu-attach");

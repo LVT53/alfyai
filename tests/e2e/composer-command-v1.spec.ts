@@ -699,7 +699,15 @@ test.describe("Composer Command V1", () => {
 				// ...with the highlighted row on screen, and the last one a scroll
 				// inside the tray away.
 				const options = tray.getByRole("option");
-				await expect(options.first()).toHaveAttribute("aria-selected", "true");
+				const first = options.first();
+				await expect(first.locator(".command-icon")).toBeVisible();
+				await expect(first.locator(".command-token")).toBeVisible();
+				if (size.viewport.width < 640) {
+					await expect(first.locator(".command-description")).toBeHidden();
+				} else {
+					await expect(first.locator(".command-description")).toBeVisible();
+				}
+				await expect(first).toHaveAttribute("aria-selected", "true");
 				await expect(options.first()).toBeInViewport({ ratio: 1 });
 				await options.last().scrollIntoViewIfNeeded();
 				await expect(options.last()).toBeInViewport({ ratio: 1 });

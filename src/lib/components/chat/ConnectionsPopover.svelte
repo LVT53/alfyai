@@ -23,6 +23,7 @@ import {
 	readyCount,
 } from "$lib/client/connections/composer-selection";
 import BrandIcon from "$lib/components/ui/BrandIcon.svelte";
+import { hasOpenDialog } from "$lib/components/ui/DialogShell.svelte";
 import Toggle from "$lib/components/ui/Toggle.svelte";
 import { t } from "$lib/i18n";
 import { portalToBody } from "$lib/utils/portal";
@@ -98,6 +99,27 @@ function capabilityList(conn: ActiveCapabilitiesConnection): string {
 		.join(", ");
 }
 
+function closeWithFocus() {
+	onClose();
+	triggerElement?.focus({ preventScroll: true });
+}
+
+let initialFocusApplied = false;
+$effect(() => {
+	if (!root || (anchored && !placement) || initialFocusApplied) return;
+	const panel = root;
+	// Focus after placement has made the portalled panel visible.
+	const frame = requestAnimationFrame(() => {
+		initialFocusApplied = true;
+		panel
+			.querySelector<HTMLButtonElement>(
+				".master-row button:not(:disabled), .attention-manage",
+			)
+			?.focus({ preventScroll: true });
+	});
+	return () => cancelAnimationFrame(frame);
+});
+
 onMount(() => {
 	const stopWatchingViewport = watchPhoneViewport((phone) => (isSheet = phone));
 	const handlePointerDown = (event: MouseEvent | TouchEvent) => {
@@ -106,9 +128,9 @@ onMount(() => {
 			onClose();
 	};
 	const handleKeyDown = (event: KeyboardEvent) => {
-		if (event.key === "Escape") {
-			onClose();
-			triggerElement?.focus();
+		if (event.key === "Escape" && !event.defaultPrevented && !hasOpenDialog()) {
+			event.preventDefault();
+			closeWithFocus();
 		}
 	};
 	document.addEventListener("mousedown", handlePointerDown);
@@ -156,7 +178,7 @@ onMount(() => {
 				class="sheet-grip"
 				data-testid="connections-popover-grabber"
 				aria-label={$t('composerSheet.close')}
-				onclick={onClose}
+				onclick={closeWithFocus}
 			><span></span></button>
 		{/if}
 		<div class="master-row">
@@ -209,32 +231,25 @@ onMount(() => {
 		</div>
 	{/if}
 
-	{#if attention.length > 0}
-		<div class="attention-row">
+	<div class="attention-row">
+		{#if attention.length > 0}
 			<span class="attention-icon" aria-hidden="true">
 				<AlertTriangle size={12} strokeWidth={2} />
 			</span>
-			<span class="attention-text">
-				{$t('connections.chat.needsAttention', {
+		{/if}
+		<span class="attention-text">
+			{attention.length > 0
+				? $t('connections.chat.needsAttention', {
 					provider: providerDisplayName(attention[0].provider, $t),
-				})}
-			</span>
-			<button type="button" class="attention-manage" onclick={onManage}>
-				{$t('connections.actions.manage')}
-			</button>
-		</div>
-	{:else}
-		<div class="attention-row">
-			<span class="attention-text">
-				{connections.length === 0
+				})
+				: connections.length === 0
 					? $t('connections.chat.noAccounts')
 					: $t('connections.title')}
-			</span>
-			<button type="button" class="attention-manage" onclick={onManage}>
-				{$t('connections.actions.manage')}
-			</button>
-		</div>
-	{/if}
+		</span>
+		<button type="button" class="attention-manage" onclick={onManage}>
+			{$t('connections.actions.manage')}
+		</button>
+	</div>
 </div>
 
 <style>
@@ -248,11 +263,10 @@ onMount(() => {
 		overflow-y: auto;
 		overscroll-behavior: contain;
 		scroll-padding-block: 4.5rem 3.5rem;
-		border: 1px solid
-			color-mix(in srgb, var(--border-default) 76%, var(--surface-page) 24%);
+		border: 1px solid var(--menu-border);
 		border-radius: 0.72rem;
 		background: var(--menu-surface);
-		box-shadow: 0 14px 30px rgba(0, 0, 0, 0.14);
+		box-shadow: var(--menu-shadow);
 		backdrop-filter: blur(14px);
 	}
 

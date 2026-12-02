@@ -60,7 +60,7 @@ let describedBy = $derived(
 
 <style>
 	/* The menu row's metrics (ComposerToolsMenu's `.menu-row`): 2.2rem tall,
-	   0.34rem / 0.5rem padding, a 0.5rem radius, and the accent wash on
+	   0.34rem / 0.5rem padding, the Soft row radius, and the accent wash on
 	   hover and keyboard focus. */
 	.submenu-option {
 		display: flex;
@@ -71,7 +71,7 @@ let describedBy = $derived(
 		margin: 0;
 		padding: 0.34rem 0.5rem;
 		border: 0;
-		border-radius: 0.5rem;
+		border-radius: var(--radius-md);
 		background: transparent;
 		color: var(--text-primary);
 		font-family: var(--font-sans);
@@ -90,7 +90,6 @@ let describedBy = $derived(
 	.submenu-option:hover,
 	.submenu-option:focus-visible {
 		background: color-mix(in srgb, var(--accent) 14%, transparent);
-		border-radius: 0.5rem;
 		outline: none;
 	}
 

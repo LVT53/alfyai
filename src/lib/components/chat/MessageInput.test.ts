@@ -1182,7 +1182,7 @@ describe("MessageInput", () => {
 		await fireEvent.keyDown(input, { key: "ArrowDown" });
 		expect(
 			await findByRole("option", {
-				name: /Skill Variant Research Pack, concise Use concise answers.*Based on Research Pack/i,
+				name: /Research Pack, concise Skill Variant Use concise answers.*Based on Research Pack/i,
 			}),
 		).toBeInTheDocument();
 		await fireEvent.click(
@@ -1529,7 +1529,7 @@ describe("MessageInput", () => {
 		expect(view.queryByTitle("private.txt")).toBeNull();
 	});
 
-	it("hides the thinking toggle when the selected model does not support reasoning controls", async () => {
+	it("disables the thinking toggle when the selected model does not support reasoning controls", async () => {
 		selectedModel.set("provider:p1:no-thinking");
 		fetchAvailableModelsMock.mockResolvedValueOnce({
 			providers: [
@@ -1563,13 +1563,18 @@ describe("MessageInput", () => {
 			modelAliases: {},
 		});
 
-		const { getByTestId, queryByTestId } = render(MessageInput, {
+		const { getByTestId } = render(MessageInput, {
 			reasoningDepth: "thorough",
 		});
 
 		await openComposerMenu(getByTestId);
 		await waitFor(() => {
-			expect(queryByTestId("thinking-toggle")).toBeNull();
+			const thinking = getByTestId("thinking-toggle");
+			expect(thinking).toHaveAttribute("aria-disabled", "true");
+			expect(thinking).toHaveAttribute("aria-checked", "false");
+			expect(thinking).toHaveAccessibleDescription(
+				"This model does not support Thinking.",
+			);
 		});
 	});
 
