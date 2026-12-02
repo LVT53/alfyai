@@ -4,7 +4,7 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 
 **Current working rules (owner, quota-saving mode).** At most two Sol workers. One isolated slice per worktree, small local commits with deletion inventories. Read only the slice and targeted source/rule ranges. Use typecheck, slice unit tests and focused checks of changed behavior; run only affected cases when a known failure needs verification. No more grouped gates. Run the full release gate once at the end, including pinned Fallow, and validate both dictionaries. One English/light visual comparison per surface group at desktop and phone; dark and Hungarian at Z2. Keep the final acceptance and difference list. Nothing ships.
 
-**Current handoff.** The previous four-slice gate run-LFqhmW surfaced 7 unit and 15 browser failures. S13's corrected keyboard assertion passed. Formatter fix a58115cea and Documents fixes a9ce5c5e3/4413587c6 merged at d86ed209a (98 targeted units passed). Search fix e8f839f22 corrects a real phone sheet height as well as obsolete motion/role and relative-time assertions. Focused group checks confirmed Upload, Memory navigation and the 30px phone lip; 106 units passed. S3 store test and S5 password field geometry/focus remain assigned. No rerun of broad gates before release.
+**Current handoff.** The previous four-slice gate run-LFqhmW surfaced 7 unit and 15 browser failures. S13's corrected keyboard assertion passed. Formatter fix a58115cea and Documents fixes a9ce5c5e3/4413587c6 merged at d86ed209a (98 targeted units passed). Search fix e8f839f22 corrects a real phone sheet height as well as obsolete motion/role and relative-time assertions. Focused group checks confirmed Upload, Memory navigation and the 30px phone lip; 106 units passed. S3 store 74/74 and all six S5 viewport regressions passed after targeted fixes. Nine corrected Search/Documents browser cases are being checked on the current integrated build. No rerun of broad gates before release.
 
 | Slice | State | Commits | Gate | Owner question |
 | --- | --- | --- | --- | --- |
@@ -20,11 +20,11 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | X2. System notices | done | d8d37fe42 + ebeed5c0f; merged at 4c3f1595e | Post-merge passed in 4m05s: 12,169 unit tests passed (1 skipped), 126 browser tests passed, check 0/0, clean build and Fallow. Logs: /private/tmp/alfyai-ui-refresh-integration-x2/run-xDbDAm | — |
 | S1. Sidebar | done | 581a78ad5; merged at ce9e6d5de | Post-merge run-b0D3QV passed: 205 browser, 10,956 unit passed and one skipped, clean check/build, Fallow baseline | — |
 | S2. Phone header and drawer | done | f659e294e; integrated 4a3a4dc64 | 257 focused units, check 0/0. Drawer keyboard and fresh-incognito draft preservation passed in run-XjfCX5. Both outstanding group assertions belong to S13. | — |
-| S3. Project page | verifying | 264c603eb; integrated f33564458 | Check 0/0, 118 focused units; desktop and phone EN/light comparisons at /private/tmp/alfyai-s3-visual. Await next batch. | — |
+| S3. Project page | done | 264c603eb; integrated f33564458 | Check 0/0, 118 focused units; desktop and phone EN/light comparisons at /private/tmp/alfyai-s3-visual. Project acceptance specs passed; c9dc21279 retains ordinary delete API call, 74/74 store tests passed. | — |
 | S4. Settings: one page | done | 3e172d338; integrated at 5478342b5 | Branch fixes passed 21 focused browser cases, both Analytics captures, 139 overlap unit tests and static checks. Post-merge run-W80iDF: all static gates passed, 11,259 unit passed/one skipped, 225 browser passed/three skipped/three failed. Both Analytics captures passed. Corrected at c2bc8da53, integrated at a3f5cbefe; three focused cases passed. Corrected post-merge run-b1QIgU: 228 browser passed/three skipped, no flaky; one unrelated deploy test exhausted its timeout across three shell fixtures. Separated those three fixture cases at 9ab8d9518, 116/116 focused passed. S4 coverage passed in run-XjfCX5. | — |
-| S5. Settings: Account | verifying | 2db32c2ec; integrated caa617c42 | Check 0/0 and 176 targeted tests passed. Batch 2 includes ui-kit, login, two-step-sign-in and settings-profile-redesign. | — |
+| S5. Settings: Account | done | 2db32c2ec; integrated caa617c42 | Check 0/0 and 176 targeted tests passed. Six corrected UI-kit viewport cases passed on the grouped build (85c290b7f); typecheck 0/0. | — |
 | S6. Skills manager (Settings › Assistant › Skills) | done | ff2dd83a2; integrated f2fe366d5 | 173 focused tests, check 0/0. Release-wide checks pending. | — |
-| S7. Your activity (and the shared data pieces) | todo | — | Pending | — |
+| S7. Your activity (and the shared data pieces) | building | — | Lane B, port 4600, focused checks. | — |
 | S8. Administration: its own page | todo | — | Pending | — |
 | S9. Administration: Users and Campaigns | todo | — | Pending | — |
 | S10. Admin Analytics | todo | — | Pending | — |
@@ -35,7 +35,7 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | S15. Composer: field, chip row, Send and Stop | todo | — | Pending | — |
 | S16. Composer menus, trays and follow-ups | todo | — | Pending | — |
 | S17. Chat errors in the thread, and the drop area | todo | — | Pending | — |
-| S18. File card in chat | todo | — | Pending | — |
+| S18. File card in chat | building | — | Lane C, port 4800, focused checks. | — |
 | S19. File panel and viewer | todo | — | Pending | — |
 | S20. Search palette | verifying | 56ae63b61; integrated 97ed63fb7 | Merge check 0/0, 305 focused tests. Dev preview failed before Search; compare built app to /tmp/alfy-s20-visual in batch 2 and click Upload. | — |
 | S21. Welcome and release slides, and the picture lightbox | todo | — | Pending | — |
