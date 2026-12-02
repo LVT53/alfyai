@@ -285,28 +285,24 @@ function startChatInProject(e: MouseEvent) {
 
 <style>
 	.project-row-actions {
-		height: 28px;
+		--project-action-size: max(28px, var(--hit));
+
+		height: var(--project-action-size);
 	}
 
-	/* A finger's size: the buttons are 44 px below md (app.css), and the row they
-	   sit in is as tall as they are, so no hit area spills onto the next row. */
+	/* The row and its buttons share the same size, so hit areas do not
+	   spill onto neighboring rows. */
 	@media (max-width: 767px) {
 		.project-row-actions {
-			height: 44px;
-		}
-
-		.project-row-action-button {
-			height: 44px;
-			width: 44px;
+			--project-action-size: 44px;
 		}
 	}
 
 	.project-row-action-button {
-		height: 28px;
-		min-height: 28px;
-		width: 28px;
-		min-width: 28px;
-		padding: 0;
+		--icon-btn: var(--project-action-size);
+
+		min-height: var(--project-action-size);
+		min-width: var(--project-action-size);
 	}
 
 	.project-row-drop-active,

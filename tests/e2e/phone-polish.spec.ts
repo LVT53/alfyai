@@ -243,7 +243,7 @@ for (const width of PHONE_WIDTHS) {
 				optionsBox.y + optionsBox.height / 2,
 			);
 			await expect(
-				page.getByRole("menu", { name: "Project options" }),
+				page.getByRole("menu", { name: "Projekt beállításai" }),
 			).toBeVisible();
 		});
 	});

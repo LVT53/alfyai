@@ -471,6 +471,18 @@ async function confirmBulkDelete() {
 	if (bulkBusy) return;
 	const ids = selectedConversations.map((conversation) => conversation.id);
 	if (ids.length === 0) return;
+	// The sticky toolbar adds scrollable height even when the last chat is
+	// already visible. Keep pointer deletion at the end of the chats when
+	// removing the toolbar and rows changes that height.
+	const scroller = listRoot?.parentElement;
+	const toolbarHeight =
+		listRoot?.querySelector<HTMLElement>('[role="toolbar"]')?.offsetHeight ?? 0;
+	const nearListEnd = () =>
+		scroller &&
+		scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop <=
+			toolbarHeight;
+	const keepListAtEnd =
+		!deleteStartedByKeyboard && toolbarHeight > 0 && nearListEnd();
 	const openChatId = $currentConversationId;
 	if (openChatId !== null && ids.includes(openChatId)) {
 		// Home first, then the batch: the server ends a deleted chat's streaming
@@ -479,12 +491,17 @@ async function confirmBulkDelete() {
 		currentConversationId.set(null);
 		void goto("/");
 	}
-	await runBulkAction(
+	const failed = await runBulkAction(
 		ids,
 		() => deleteConversationsByIds(ids),
 		"sidebar.bulkDeleteFailed",
 		deleteStartedByKeyboard,
 	);
+	if (!keepListAtEnd || failed.length > 0) return;
+	await tick();
+	// Leave room for someone who scrolled away while the requests were in flight.
+	if (scroller?.isConnected && nearListEnd())
+		scroller.scrollTop = scroller.scrollHeight;
 }
 
 async function handleBulkPin() {

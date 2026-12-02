@@ -42,11 +42,10 @@ let {
 	onDelete?: () => void;
 } = $props();
 
-// 28px boxes (the app's 44px touch size takes over below 768px through
-// `.btn-icon-bare`), shrink-proof so the count is what gives way in a narrow
-// sidebar, and dimmed while a bulk action runs.
+// Keep the toolbar compact enough for the count in a 240px sidebar and
+// let the kit's touch target grow the buttons on a coarse pointer.
 const buttonClass =
-	"btn-icon-bare flex min-h-[28px] min-w-[28px] shrink-0 cursor-pointer items-center justify-center rounded-md text-icon-muted transition-colors duration-150 enabled:hover:bg-surface-page enabled:hover:text-icon-primary enabled:hover:opacity-100 focus-visible:bg-surface-page focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40";
+	"btn-icon-bare [--icon-btn:max(28px,var(--hit))] flex shrink-0 cursor-pointer items-center justify-center rounded-md text-icon-muted transition-colors duration-150 enabled:hover:bg-surface-page enabled:hover:text-icon-primary enabled:hover:opacity-100 focus-visible:bg-surface-page focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40";
 
 let toolbarRef = $state<HTMLDivElement | undefined>(undefined);
 let moveOpen = $state(false);
