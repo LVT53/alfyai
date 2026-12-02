@@ -1,8 +1,12 @@
 <script module lang="ts">
-import { cubicIn, cubicOut } from "svelte/easing";
-import { fade, fly, scale } from "svelte/transition";
+import { fade, scale } from "svelte/transition";
+import { writable } from "svelte/store";
 import { createFocusTrapStack } from "$lib/utils/focus-trap";
-import { MOTION_DURATION, reducedMotionAware } from "$lib/utils/motion";
+import {
+	MOTION_DURATION,
+	MOTION_EASE,
+	reducedMotionAware,
+} from "$lib/utils/motion";
 
 // Backdrop/panel transitions, wrapped once per module (not per instance) so
 // every DialogShell shares the same reduced-motion-aware functions — mirrors
@@ -13,27 +17,17 @@ import { MOTION_DURATION, reducedMotionAware } from "$lib/utils/motion";
 // which the app-wide CSS reduced-motion override (app.css) cannot reach.
 export const backdropFade = reducedMotionAware(fade);
 export const panelScale = reducedMotionAware(scale);
-// The phone presentation (see `phonePresentation`) slides the panel up from
-// the bottom edge and back down again rather than scaling it in the middle
-// of the screen. Same wrapper, so a sheet is as instant under
-// prefers-reduced-motion as the centred dialog is — a sheet that flies 400px
-// is exactly the kind of motion that setting is asking us not to make.
-export const panelSlide = reducedMotionAware(fly);
-
-/**
- * The parameters either panel transition understands — `start` belongs to
- * scale, `y` to fly, and both are optional, so one object type can be handed
- * to whichever function the current presentation selected without the call
- * site having to know which one that is.
- */
-export type PanelTransitionParams = {
-	duration?: number;
-	delay?: number;
-	opacity?: number;
-	start?: number;
-	y?: number;
-	easing?: (t: number) => number;
-};
+// A sheet enters from fully below the viewport regardless of its height.
+export const panelSlide = reducedMotionAware(
+	(
+		_node: Element,
+		{ duration, easing }: { duration: number; easing?: (t: number) => number },
+	) => ({
+		duration,
+		easing,
+		css: (_t: number, u: number) => `transform: translateY(${u * 100}%)`,
+	}),
+);
 
 // Mount-order stack of currently-open DialogShell instances. The topmost
 // dialog is whichever registered last. Nested dialogs (e.g. a ConfirmDialog
@@ -52,6 +46,7 @@ export type PanelTransitionParams = {
 // topmost" — moving it elsewhere would fork the stack and let a DialogShell
 // and one of those dialogs fight over focus again.
 const dialogStack = createFocusTrapStack();
+const activeDialog = writable<symbol | undefined>();
 
 // The page's scroll lock belongs to the stack, not to the dialog that took it.
 // The first DialogShell on an empty stack locks the page; it is released when
@@ -69,10 +64,12 @@ function lockPageScroll(): void {
 
 export function registerDialog(id: symbol): void {
 	dialogStack.register(id);
+	activeDialog.set(dialogStack.top());
 }
 
 export function deregisterDialog(id: symbol): void {
 	dialogStack.deregister(id);
+	activeDialog.set(dialogStack.top());
 	if (pageScrollLocked && dialogStack.size() === 0) {
 		document.body.style.overflow = "";
 		pageScrollLocked = false;
@@ -119,7 +116,7 @@ let {
 	onClose,
 	children,
 	maxWidthClass = "max-w-[480px]",
-	zIndexClass = "z-dialog",
+	zIndexClass,
 	// Opt-in full-screen overlay mode: edge-to-edge on mobile, still a
 	// near-viewport-filling sheet (not width-capped) on wider screens, so it
 	// reads as "full screen" rather than "a bigger dialog". Overrides
@@ -144,13 +141,12 @@ let {
 	//   "centered"  — unchanged; a centred panel at every width. The default,
 	//                 so no existing dialog changes shape until its owner
 	//                 opts in.
-	//   "sheet"     — a bottom sheet on phones, centred panel above 640px.
+	//   "sheet"     — a bottom sheet on phones, centred panel on larger viewports.
 	//   "fullSheet" — a sheet that fills the screen under a 30px lip, for
 	//                 pickers whose list has its own scroll. Still a sheet:
 	//                 same grabber, same three dismissals.
 	//
-	// Above the breakpoint every value resolves back to "centered", so a
-	// caller never has to ask what width it is on.
+	// Short touch landscape viewports also use the sheet.
 	phonePresentation = "centered",
 	// Optional footer, rendered below a hairline at the foot of the panel.
 	// The redesign's one rule for a dialog's buttons is negative LEFT,
@@ -166,12 +162,7 @@ let {
 	// stops claiming to be modal until the layer is gone and the layer above
 	// is the one modal. A host with such a layer says so here.
 	covered = false,
-	// Opt-in: the centred panel scrolls inside itself, its footer stuck to its foot,
-	// and focus never lands under that footer. For a dialog taller than any window
-	// whose footer must stay in view (the voice editor). Off by default: a taller
-	// panel grows and the layer behind it scrolls, which cuts off none of the popups
-	// that paint past a panel's edge (the Nextcloud folder list, InfoTooltip); a
-	// scrolling panel would clip them.
+	// Opt-in for a centred dialog with a scrollable body and fixed footer.
 	scrollPanel = false,
 }: {
 	title: string;
@@ -198,58 +189,59 @@ const dialogId = Symbol("dialog-shell");
 // across SSR and hydration, which a module-level counter is not.
 const titleId = $props.id();
 
-let stopWatchingViewport: (() => void) | null = null;
-
-// Re-evaluated whenever the viewport crosses the breakpoint (a rotation, or a
-// desktop window dragged narrow) so the presentation — and the transition
-// that goes with it — follows the viewport instead of being decided once at
-// mount and then being wrong.
+const descriptionId = `${titleId}-description`;
+let layer = $state<HTMLDivElement>();
 let isPhone = $state(isPhoneViewport());
+const shortLandscape =
+	typeof window === "undefined"
+		? undefined
+		: window.matchMedia?.(
+				"(pointer: coarse) and (orientation: landscape) and (max-height: 480px)",
+			);
+let shortTouchLandscape = $state(shortLandscape?.matches ?? false);
 let presentation = $derived(
-	resolveDialogPresentation(phonePresentation, isPhone),
+	resolveDialogPresentation(phonePresentation, isPhone || shortTouchLandscape),
 );
 let isSheet = $derived(presentation !== "centered");
-
-// A centred panel scales into the middle of the screen; a sheet slides up
-// from the bottom edge and back down on the way out. Both go through
-// reducedMotionAware, so both collapse to an instant appearance under
-// prefers-reduced-motion. Selected as a value rather than with two `{#if}`
-// branches so the panel element — and the focus trap bound to it — is the
-// same node in both presentations.
+let scrollBody = $derived(scrollPanel || isSheet);
+let isModal = $derived(!covered && (!$activeDialog || $activeDialog === dialogId));
 let panelTransition = $derived(isSheet ? panelSlide : panelScale);
-// Wave 2.5 review (F2), redesign §7.2 #24 ("Phone sheets... in emphasis ·
-// ease-emphasis; out standard · ease-in"): the sheet used the SAME 250ms for
-// both directions — asymmetric now, in/out split through in:/out: below. The
-// centred dialog's own scale (not one of the review's cited "popovers/
-// drawer" instances) is left symmetric, unchanged.
-let panelTransitionInParams: PanelTransitionParams = $derived(
-	isSheet
-		? {
-				duration: MOTION_DURATION.emphasis,
-				y: 360,
-				opacity: 1,
-				easing: cubicOut,
-			}
-		: { duration: 150, start: 0.95 },
-);
-let panelTransitionOutParams: PanelTransitionParams = $derived(
-	isSheet
-		? {
-				duration: MOTION_DURATION.standard,
-				y: 360,
-				opacity: 1,
-				easing: cubicIn,
-			}
-		: { duration: 150, start: 0.95 },
-);
+let panelIntro = $derived({
+	duration: isSheet ? MOTION_DURATION.emphasis : MOTION_DURATION.standard,
+	easing: isSheet ? MOTION_EASE.emphasis : MOTION_EASE.out,
+	start: 0.95,
+});
+let panelOutro = $derived({
+	duration: isSheet ? MOTION_DURATION.standard : MOTION_DURATION.micro,
+	easing: MOTION_EASE.in,
+	start: 0.95,
+});
 
-let dialogSizeClass = $derived(
-	isSheet
-		? `dialog-sheet ${presentation === "fullSheet" ? "dialog-sheet--full" : ""} max-w-full border`
-		: fullScreen
-			? "h-full max-w-full rounded-none border-0 sm:max-w-3xl sm:rounded-lg sm:border"
-			: `${maxWidthClass} rounded-lg border`,
-);
+$effect(() => {
+	const node = layer;
+	if (!isSheet || !node) return;
+	const viewport = window.visualViewport;
+	const measure = () => {
+		const zoom = node.currentCSSZoom || 1;
+		const height = viewport?.height ?? window.innerHeight;
+		const bottom = window.innerHeight - height - (viewport?.offsetTop ?? 0);
+		const width = viewport?.width ?? window.innerWidth;
+		const left = viewport?.offsetLeft ?? 0;
+		node.style.setProperty("--dialog-visible-height", `${height / zoom}px`);
+		node.style.setProperty("--dialog-visible-bottom", `${Math.max(0, bottom) / zoom}px`);
+		node.style.setProperty("--dialog-visible-width", `${width / zoom}px`);
+		node.style.setProperty("--dialog-visible-left", `${left / zoom}px`);
+	};
+	measure();
+	window.addEventListener("resize", measure);
+	viewport?.addEventListener("resize", measure);
+	viewport?.addEventListener("scroll", measure);
+	return () => {
+		window.removeEventListener("resize", measure);
+		viewport?.removeEventListener("resize", measure);
+		viewport?.removeEventListener("scroll", measure);
+	};
+});
 
 // Tab/Shift+Tab wrapping, the "focus escaped -> pull back to the first
 // element" rule, and the topmost-only gate all live in the shared utility
@@ -283,9 +275,13 @@ const dialogFocusTrap = focusTrap({
 
 onMount(() => {
 	registerDialog(dialogId);
-	stopWatchingViewport = watchPhoneViewport((phone) => {
+	const stopWatchingViewport = watchPhoneViewport((phone) => {
 		isPhone = phone;
 	});
+	const updateLandscape = (event: MediaQueryListEvent) => {
+		shortTouchLandscape = event.matches;
+	};
+	shortLandscape?.addEventListener?.("change", updateLandscape);
 	// Ref-count the body-scroll lock against the open-dialog stack: only the
 	// FIRST dialog locks the page. A nested dialog registers while the page is
 	// already locked, so re-setting overflow here would be redundant — and,
@@ -294,10 +290,13 @@ onMount(() => {
 	if (dialogStack.size() === 1) {
 		lockPageScroll();
 	}
+	return () => {
+		stopWatchingViewport();
+		shortLandscape?.removeEventListener?.("change", updateLandscape);
+	};
 });
 
 onDestroy(() => {
-	stopWatchingViewport?.();
 	// Deregistering releases the page lock once the LAST layer is gone. A nested
 	// dialog closing while its parent is still open must leave the page locked
 	// behind the parent, and so must this one while a layer over it stays open.
@@ -333,259 +332,63 @@ function closeFromScrim(event: MouseEvent) {
 }
 </script>
 
-<!-- A centred dialog taller than the window scrolls the layer it sits on, not
-     itself: the stage is at least the window's height, centres a panel that
-     fits, and grows with one that does not (see `.dialog-shell__scroller`). -->
 <div
-  class={`fixed inset-0 ${zIndexClass}`}
-  class:dialog-shell__scroller={!isSheet}
+  bind:this={layer}
+  class={['layer', zIndexClass]}
   data-presentation={presentation}
   use:portalToBody
-  transition:backdropFade={{ duration: MOTION_DURATION.standard }}
 >
-  <div
-    class={`relative flex min-h-full justify-center ${isSheet ? 'items-end p-0' : 'items-center'} ${isSheet ? '' : fullScreen ? 'h-full p-0 sm:p-lg' : 'p-md'}`}
-    style={isSheet
-      ? 'padding: 0;'
-      : `padding-top: max(1rem, env(safe-area-inset-top)); padding-bottom: max(1rem, env(safe-area-inset-bottom)); padding-left: max(1rem, env(safe-area-inset-left)); padding-right: max(1rem, env(safe-area-inset-right));`}
-  >
-    <!-- A sheet gets the system scrim (the one --scrim token every other sheet
-         reads); a centred dialog keeps the frosted page it has always had. The
-         two presentations are different objects, but the SHEETS now all agree
-         with each other, which is what they did not do before. The scrim covers
-         the whole stage, so a press beside a tall panel scrolled to its foot is
-         still a press on it. -->
+  <div class="layer-stage">
     <button
       type="button"
-      class={isSheet
-        ? 'dialog-sheet__scrim absolute inset-0'
-        : 'absolute inset-0 bg-surface-page opacity-80 backdrop-blur-sm'}
+      class={['scrim', isSheet && 'dialog-sheet__scrim']}
       aria-label={$t('common.close')}
       onpointerdowncapture={notePress}
       onmousedown={keepFocus}
       onclick={closeFromScrim}
+      in:backdropFade={{ duration: MOTION_DURATION.standard, easing: MOTION_EASE.out }}
+      out:backdropFade={{ duration: isSheet ? MOTION_DURATION.standard : MOTION_DURATION.micro, easing: MOTION_EASE.in }}
     ></button>
 
     <div
       {@attach dialogFocusTrap}
       role="dialog"
-      aria-modal={covered ? 'false' : 'true'}
+      aria-modal={isModal}
       aria-labelledby={titleId}
-      aria-describedby={description ? 'dialog-shell-description' : undefined}
+      aria-describedby={description ? descriptionId : undefined}
       tabindex="-1"
-      class={`relative w-full ${dialogSizeClass} border-border bg-surface-page shadow-lg ${isSheet ? '' : scrollPanel ? 'p-lg dialog-shell__panel' : 'p-lg'}`}
-      in:panelTransition={panelTransitionInParams}
-      out:panelTransition={panelTransitionOutParams}
-      style={isSheet ? '' : scrollPanel ? (fullScreen ? 'max-height: 100dvh;' : 'max-height: 85dvh;') : fullScreen ? 'max-height: 100dvh; overflow-y: auto;' : undefined}
+      class={[
+        'dialog',
+        !isSheet && !fullScreen && maxWidthClass,
+        scrollBody && 'dialog--sheet',
+        isSheet && 'dialog-sheet',
+        presentation === 'fullSheet' && 'dialog--full dialog-sheet--full',
+        fullScreen && 'dialog--fullscreen',
+      ]}
+      in:panelTransition={panelIntro}
+      out:panelTransition={panelOutro}
     >
       {#if isSheet}
-        <!-- Dismissal #1 of three. Drawn as the 36x4 bar the board specifies,
-             inside a 44px strip so the thing you actually aim at is a real
-             touch target rather than a 4px line. -->
         <button
           type="button"
-          class="dialog-sheet__grabber"
+          class="sheet-grabber"
           data-testid="dialog-sheet-grabber"
           aria-label={$t('common.close')}
           onclick={() => onClose?.()}
-        ><span class="dialog-sheet__grabber-bar"></span></button>
+        ></button>
       {/if}
-      <div class={isSheet ? 'dialog-sheet__body' : ''}>
-        <h2
-          id={titleId}
-          class={titleVisuallyHidden ? 'sr-only' : 'mb-sm text-xl font-semibold text-text-primary'}
-        >{title}</h2>
+      <div class="dialog-main">
+        <h2 id={titleId} class={titleVisuallyHidden ? 'sr-only' : 'dialog-title'}>{title}</h2>
         {#if description}
-          <p id="dialog-shell-description" class="mb-lg text-text-muted">{description}</p>
+          <p id={descriptionId} class="dialog-desc">{description}</p>
         {/if}
         {@render children()}
       </div>
       {#if footer}
-        <div class="dialog-shell__footer" data-testid="dialog-shell-footer">
+        <div class="dialog-footer dialog-shell__footer" data-testid="dialog-shell-footer">
           {@render footer()}
         </div>
       {/if}
     </div>
   </div>
 </div>
-
-<style>
-  /* A centred dialog taller than the window. The panel grows with what it holds
-     and the layer it sits on scrolls, the way a page would: the panel itself is
-     no scroll box, so a popup that paints past its edge (the Nextcloud folder
-     list, InfoTooltip) is not cut off, focus is never under a sticky footer, and
-     the window's own edge is the only one that clips. Sideways it never scrolls.
-     A class, not the style attribute: Svelte's transition saves an element's
-     inline `overflow` before that attribute is set and writes the empty value
-     back when the intro ends, which clears an inline `overflow-y` too (that is
-     how a tall panel used to stop scrolling and spill past the window). A sheet
-     keeps its own scrolling body. */
-  .dialog-shell__scroller {
-    overflow-x: hidden;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
-
-  /* `scrollPanel`: the centred panel scrolls inside itself, under a footer stuck
-     to its foot (the voice editor, which is taller than any window). A class for
-     the same reason as above. Its sideways overflow is hidden, so a long unbroken
-     word cannot add a horizontal scrollbar. */
-  .dialog-shell__panel {
-    overflow-x: hidden;
-    overflow-y: auto;
-  }
-
-  /* Focus never lands under the sticky footer (WCAG 2.2 SC 2.4.11): a control
-     the browser would leave under it is scrolled clear. The footer is about
-     80 px tall. */
-  .dialog-shell__panel:has(> .dialog-shell__footer) {
-    scroll-padding-bottom: 6rem;
-  }
-
-  /* ── The phone sheet ──────────────────────────────────────────────
-     Radius on the top corners only (Consistency board: "bottom sheet —
-     radius 16px top corners only"), flush to the bottom edge, and the page
-     stays visible behind it so you can still read what you are approving. */
-  .dialog-sheet {
-    border-bottom: 0;
-    border-radius: 16px 16px 0 0;
-    max-height: 88dvh;
-    display: flex;
-    flex-direction: column;
-    padding-bottom: env(safe-area-inset-bottom);
-  }
-
-  /* The picker variant: everything below a 30px lip, so the sheet still
-     reads as a sheet (and is still dismissible by tapping the page above
-     it) rather than as an opaque second app. */
-  .dialog-sheet--full {
-    height: calc(100dvh - 30px);
-    max-height: calc(100dvh - 30px);
-  }
-
-  .dialog-sheet__scrim {
-    background: var(--scrim);
-  }
-
-  .dialog-sheet__grabber {
-    flex: 0 0 auto;
-    display: grid;
-    place-items: center;
-    width: 100%;
-    height: 44px;
-    border: 0;
-    border-radius: 16px 16px 0 0;
-    background: transparent;
-    cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
-  }
-
-  .dialog-sheet__grabber-bar {
-    width: 36px;
-    height: 4px;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--text-muted) 42%, transparent 58%);
-    transition: background-color var(--duration-standard) var(--ease-out);
-  }
-
-  .dialog-sheet__grabber:hover .dialog-sheet__grabber-bar,
-  .dialog-sheet__grabber:focus-visible .dialog-sheet__grabber-bar {
-    background: color-mix(in srgb, var(--text-muted) 78%, transparent 22%);
-  }
-
-  .dialog-sheet__grabber:focus-visible {
-    outline: none;
-    box-shadow: inset 0 0 0 2px var(--focus-ring);
-  }
-
-  .dialog-sheet__body {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding: 0 var(--space-lg, 1rem) var(--space-lg, 1rem);
-  }
-
-  /* ── The footer ───────────────────────────────────────────────────
-     One rule, everywhere: negative left, positive right, above a hairline.
-     The consumer writes its buttons in that order; this lays them out. */
-  .dialog-shell__footer {
-    flex: 0 0 auto;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    margin-top: var(--space-md, 0.75rem);
-    padding-top: var(--space-md, 0.75rem);
-    border-top: 1px solid var(--border-subtle);
-  }
-
-  /* A centred panel that scrolls keeps its footer in view: it sticks to the
-     panel's foot and covers the panel's bottom padding, so content scrolls
-     under it. A panel that does not scroll looks as it did. (A sheet's footer
-     is already outside its scrolling body.) */
-  .dialog-shell__panel .dialog-shell__footer {
-    position: sticky;
-    bottom: calc(-1 * var(--space-lg));
-    z-index: 2;
-    margin-bottom: calc(-1 * var(--space-lg));
-    padding-bottom: var(--space-lg);
-    background: var(--surface-page);
-  }
-
-  .dialog-sheet .dialog-shell__footer {
-    margin-top: 0;
-    padding: var(--space-md, 0.75rem) var(--space-lg, 1rem);
-  }
-
-  /* "Nothing you tap here is smaller than 44px" — on a sheet the two
-     buttons are equal-width and full-height, which is what stops the
-     accidental confirm the stacked inline pair invites. */
-  .dialog-sheet .dialog-shell__footer :global(> button) {
-    flex: 1 1 0;
-    min-height: 44px;
-    justify-content: center;
-  }
-
-  /* ── The chassis's head: a mark, the title, one muted qualifier ── */
-  :global(.dialog-head) {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.6rem;
-    margin-bottom: 0.6rem;
-  }
-
-  :global(.dialog-head__mark) {
-    display: inline-grid;
-    place-items: center;
-    flex: 0 0 auto;
-    width: 1.75rem;
-    height: 1.75rem;
-    margin-top: 0.05rem;
-    border-radius: 0.5rem;
-    background: var(--surface-elevated);
-  }
-
-  :global(.dialog-head__title) {
-    margin: 0;
-    font-family: var(--font-sans);
-    font-size: 1rem;
-    font-weight: 700;
-    line-height: 1.25;
-    color: var(--text-primary);
-  }
-
-  :global(.dialog-head__qualifier) {
-    margin: 0.1rem 0 0;
-    font-family: var(--font-sans);
-    font-size: var(--text-xs);
-    line-height: 1.3;
-    color: var(--text-muted);
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    :global(.dialog-btn) {
-      transition: none;
-    }
-  }
-</style>

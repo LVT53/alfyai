@@ -3,6 +3,7 @@
 @import "./lib/styles/kit/20-buttons.css" layer(components);
 @import "./lib/styles/kit/30-fields.css" layer(components);
 @import "./lib/styles/kit/40-menus.css" layer(components);
+@import "./lib/styles/kit/50-dialogs.css" layer(components);
 @import "./lib/styles/kit/60-feedback.css" layer(components);
 @config "../tailwind.config.ts";
 @source "./**/*.{svelte,ts,js}";
@@ -122,6 +123,7 @@
 		--ramp-6: color-mix(in srgb, var(--text-primary) 36%, var(--surface-page));
 		--ramp-7: color-mix(in srgb, var(--text-primary) 18%, var(--surface-page));
 
+		--radius-dialog: 16px;
 		--radius-control: 10px;
 		--radius-control-sm: 8px;
 		--control-h: 38px;

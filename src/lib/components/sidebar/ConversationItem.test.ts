@@ -806,14 +806,14 @@ describe("ConversationItem Component", () => {
 			).toBeInTheDocument();
 		});
 
-		it("opens the single delete dialog with the focus on Delete, as it always has", async () => {
+		it("opens the single delete dialog with the focus on Cancel", async () => {
 			render(ConversationItemWrapper, { conversation: mockConversation });
 
 			await fireEvent.click(screen.getByLabelText("Conversation options"));
 			await fireEvent.click(screen.getByText("Delete"));
 
 			await waitFor(() =>
-				expect(screen.getByTestId("confirm-delete")).toHaveFocus(),
+				expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus(),
 			);
 		});
 

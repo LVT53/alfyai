@@ -198,7 +198,7 @@ describe("MobileToolbar", () => {
 				.getByRole("dialog")
 				.closest<HTMLElement>("[data-presentation]");
 			expect(layer?.className).toContain("z-menu");
-			expect(layer?.className).toContain("fixed");
+			expect(layer).toHaveClass("layer");
 		});
 
 		it("renders as a bottom sheet with a grabber (a real close affordance) on a phone", async () => {

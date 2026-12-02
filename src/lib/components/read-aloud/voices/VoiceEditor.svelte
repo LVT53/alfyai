@@ -464,17 +464,9 @@ onMount(() => {
 		background: var(--surface-page);
 	}
 
-	/* Focus never lands under the sticky head (WCAG 2.2 SC 2.4.11): its scroll box
-	   (the centred panel, or the sheet's body) keeps the head's height clear. */
-	:global(.dialog-shell__panel:has(.voice-editor-head)),
-	:global(.dialog-sheet__body:has(.voice-editor-head)) {
+	/* Keep keyboard focus clear of the sticky header. */
+	:global(.dialog-main:has(.voice-editor-head)) {
 		scroll-padding-top: 4.5rem;
-	}
-
-	:global(.dialog-shell__panel) .voice-editor-head {
-		top: calc(-1 * var(--space-lg));
-		margin-top: calc(-1 * var(--space-lg));
-		padding-top: calc(var(--space-lg) - 4px);
 	}
 
 	.voice-editor-title {

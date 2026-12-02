@@ -52,6 +52,19 @@ describe("ConfirmDialog initial focus", () => {
 		expect(screen.getByRole("button", { name: "Delete" })).not.toHaveFocus();
 	});
 
+	it("exposes the message as the accessible description and uses the danger action", () => {
+		render(ConfirmDialog, { props });
+		const dialog = screen.getByRole("dialog", { name: props.title });
+		expect(dialog).toHaveAccessibleDescription(props.message);
+		expect(screen.getByRole("button", { name: "Delete" })).toHaveClass(
+			"btn-danger",
+			"btn-solid",
+		);
+		expect(screen.getByRole("button", { name: "Keep" })).toHaveClass(
+			"btn-secondary",
+		);
+	});
+
 	it("still confirms and cancels from either button", async () => {
 		const onConfirm = vi.fn();
 		const onCancel = vi.fn();

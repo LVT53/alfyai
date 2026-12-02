@@ -1,8 +1,11 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { createMessage } from "../../src/lib/server/services/messages";
 import { createProject } from "../../src/lib/server/services/projects";
 import { createTourUser, markToursSeen } from "./artifact-tours-helpers";
 import {
+	createEmptyConversation,
 	ensureSidebarExpanded,
+	expectTopmost,
 	login,
 	waitForHydration,
 	waitForMotionToSettle,
@@ -331,3 +334,344 @@ test.describe("Sidebar kit menus", () => {
 		});
 	}
 });
+
+async function narrowVisibleWidth(page: Page) {
+	await page.evaluate(() => {
+		const viewport = window.visualViewport;
+		if (!viewport) throw new Error("Missing visual viewport");
+		Object.defineProperties(viewport, {
+			width: { configurable: true, value: window.innerWidth - 40 },
+			offsetLeft: { configurable: true, value: 20 },
+		});
+		viewport.dispatchEvent(new Event("scroll"));
+	});
+}
+
+async function trackDialogMotion(page: Page) {
+	await page.evaluate(() => {
+		const animate = Element.prototype.animate;
+		const motion: Array<{
+			duration: number;
+			fade: boolean;
+			transform: boolean;
+		}> = [];
+		Element.prototype.animate = function (keyframes, options) {
+			const duration = Number(
+				typeof options === "number" ? options : (options?.duration ?? 0),
+			);
+			if (
+				duration > 0 &&
+				this.matches(".layer .dialog") &&
+				Array.isArray(keyframes)
+			) {
+				const first = keyframes[0];
+				const last = keyframes.at(-1);
+				motion.push({
+					duration,
+					fade: first?.opacity !== last?.opacity,
+					transform: first?.transform !== last?.transform,
+				});
+				document.body.dataset.dialogMotion = JSON.stringify(motion);
+			}
+			return animate.call(this, keyframes, options);
+		};
+	});
+}
+
+async function dialogMotion(page: Page) {
+	return page.evaluate(() => {
+		const motion: Array<{
+			duration: number;
+			fade: boolean;
+			transform: boolean;
+		}> = JSON.parse(document.body.dataset.dialogMotion ?? "[]");
+		return motion;
+	});
+}
+
+const dialogMotionStep = (duration: number, fade: boolean) => ({
+	duration,
+	fade,
+	transform: true,
+});
+
+test("chat delete opens a Soft confirm, focuses Cancel and returns focus", async ({
+	page,
+}) => {
+	await page.emulateMedia({ reducedMotion: "no-preference" });
+	await login(page);
+	const title = "K5 confirmation";
+	const conversationId = await createEmptyConversation(page, title);
+	// The sidebar only lists chats with messages. Seed one without a model turn.
+	await createMessage(conversationId, "user", title);
+	await page.goto("/settings");
+	await waitForHydration(page);
+	await ensureSidebarExpanded(page);
+
+	const row = page.getByTestId("conversation-item").filter({ hasText: title });
+	await row.hover();
+	const trigger = row.getByRole("button", { name: "Conversation options" });
+	await trigger.click();
+	await trackDialogMotion(page);
+	await page.getByTestId("delete-option").click();
+
+	const dialog = page.getByRole("dialog", {
+		name: "Delete this conversation?",
+	});
+	const cancel = dialog.getByRole("button", { name: "Cancel" });
+	const deleteButton = dialog.getByTestId("confirm-delete");
+	await expect(cancel).toBeFocused();
+	await expectTopmost(dialog, {
+		message: "The confirmation paints over the app",
+	});
+	await expect(dialog).toHaveCSS("border-top-left-radius", "16px");
+	await expect(deleteButton).toHaveCSS("color", "rgb(255, 255, 255)");
+	const fills = await deleteButton.evaluate((button) => {
+		const style = getComputedStyle(button);
+		const reference = document.createElement("span");
+		reference.style.backgroundColor = "var(--danger-fill)";
+		button.appendChild(reference);
+		const expected = getComputedStyle(reference).backgroundColor;
+		reference.remove();
+		return [style.backgroundColor, expected];
+	});
+	expect(fills[0]).toBe(fills[1]);
+	expect(await dialogMotion(page)).toEqual([dialogMotionStep(150, true)]);
+
+	await page.keyboard.press("Escape");
+	await expect(dialog).toBeHidden();
+	await expect(trigger).toBeFocused();
+	expect(await dialogMotion(page)).toEqual([
+		dialogMotionStep(150, true),
+		dialogMotionStep(100, true),
+	]);
+});
+
+for (const { width, height, phone, hu, zoom, reduced } of [
+	{ width: 390, height: 844, phone: true, reduced: false },
+	{ width: 360, height: 780, phone: true, reduced: true, hu: true },
+	{ width: 320, height: 640, phone: true, reduced: true, hu: true },
+	{ width: 844, height: 390, phone: true, reduced: false },
+	{ width: 720, height: 450, phone: false, reduced: true, zoom: true },
+]) {
+	test.describe(`Instructions form at ${width} × ${height}${zoom ? " at 200% zoom" : ""}`, () => {
+		test.use({
+			viewport: { width, height },
+			hasTouch: phone,
+			deviceScaleFactor: zoom ? 2 : 1,
+		});
+
+		test("keeps actions visible and keyboard reachable when space runs out", async ({
+			page,
+		}) => {
+			await page.emulateMedia({
+				colorScheme: hu ? "dark" : "light",
+				reducedMotion: reduced ? "reduce" : "no-preference",
+			});
+			const user = await createTourUser(hu ? "hu" : "en");
+			await markToursSeen(user);
+			const longProjectName =
+				width === 320 ? "Árvíztűrő tükörfúrógép ".repeat(4).trim() : undefined;
+			const project = longProjectName
+				? await createProject(user.id, longProjectName)
+				: undefined;
+			await login(page, user.email, user.password);
+			await page.goto(project ? `/projects/${project.id}` : "/settings");
+			await waitForHydration(page);
+			await expect(page.locator("html")).toHaveAttribute(
+				"lang",
+				hu ? "hu" : "en",
+			);
+			if (zoom)
+				await page.locator("html").evaluate((root) => {
+					root.style.zoom = "200%";
+				});
+
+			await trackDialogMotion(page);
+			const trigger = page.getByTestId(
+				project ? "project-instructions-button" : "personal-instructions-open",
+			);
+			await trigger.focus();
+			await trigger.press("Enter");
+			const dialog = page.getByRole("dialog", {
+				name: hu ? "Utasítások" : "Instructions",
+			});
+			const footer = dialog.getByTestId("dialog-shell-footer");
+			const cancel = footer.getByRole("button", {
+				name: hu ? "Mégse" : "Cancel",
+			});
+			const save = footer.getByRole("button", { name: hu ? "Mentés" : "Save" });
+			await expect(dialog).toBeVisible();
+			await waitForMotionToSettle(page);
+			expect(await dialogMotion(page)).toEqual(
+				reduced ? [] : [dialogMotionStep(250, false)],
+			);
+
+			if (phone) {
+				const grabber = dialog.getByTestId("dialog-sheet-grabber");
+				await expect(grabber).toHaveCSS("height", "44px");
+				await starveVisibleHeight(page);
+				await narrowVisibleWidth(page);
+				await expect
+					.poll(async () => {
+						const box = await dialog.boundingBox();
+						return box ? [Math.round(box.x), Math.round(box.width)] : null;
+					})
+					.toEqual([20, width - 40]);
+				await expect
+					.poll(async () => {
+						const box = await dialog.boundingBox();
+						return box ? Math.round(box.y + box.height) : null;
+					})
+					.toBe(Math.round(height / 2));
+			}
+			const before = await footer.boundingBox();
+			if (!before) throw new Error("Missing dialog actions");
+			const body = dialog.locator(".dialog-main");
+			if (longProjectName) {
+				const scope = dialog.getByTestId("scope-token");
+				await expect(scope).toHaveAccessibleName(new RegExp(longProjectName));
+				expect(
+					await scope.evaluate((node) => {
+						const label = node.querySelector("span");
+						return !!label && label.scrollWidth > label.clientWidth;
+					}),
+				).toBe(true);
+				await expect
+					.poll(() =>
+						body.evaluate((node) => node.scrollWidth - node.clientWidth),
+					)
+					.toBe(0);
+				await expect
+					.poll(() =>
+						body.evaluate((node) => {
+							const textarea = node.querySelector("textarea");
+							const mirror = node.querySelector<HTMLElement>(
+								".instructions-mirror",
+							);
+							return textarea && mirror
+								? mirror.offsetWidth - textarea.clientWidth
+								: null;
+						}),
+					)
+					.toBe(2);
+			}
+			const bodyScrolled = await body.evaluate((node) => {
+				node.scrollTop = node.scrollHeight;
+				return node.scrollTop > 0;
+			});
+			if (width === 844) expect(bodyScrolled).toBe(true);
+			const after = await footer.boundingBox();
+			expect(after).toEqual(before);
+			for (const action of [cancel, save]) {
+				const box = await action.boundingBox();
+				if (!box) throw new Error("A dialog action is outside the viewport");
+				expect(box.x).toBeGreaterThanOrEqual(0);
+				expect(box.x + box.width).toBeLessThanOrEqual(width + 1);
+				expect(box.y + box.height).toBeLessThanOrEqual(
+					(phone ? Math.round(height / 2) : height) + 1,
+				);
+				expect(box.height).toBeGreaterThanOrEqual(phone ? 44 : 76);
+			}
+			if (phone) {
+				expect((await cancel.boundingBox())?.width).toBeCloseTo(
+					(await save.boundingBox())?.width ?? 0,
+					0,
+				);
+			}
+
+			await page.keyboard.press("Escape");
+			await expect(dialog).toBeHidden();
+			await expect(trigger).toBeFocused();
+			expect(await dialogMotion(page)).toEqual(
+				reduced
+					? []
+					: [dialogMotionStep(250, false), dialogMotionStep(150, false)],
+			);
+		});
+	});
+}
+
+for (const phone of [false, true]) {
+	test.describe(
+		phone ? "Phone menu above a dialog" : "Desktop menu above a dialog",
+		() => {
+			test.use({
+				viewport: phone
+					? { width: 390, height: 844 }
+					: { width: 1440, height: 900 },
+				hasTouch: phone,
+			});
+			test("the portaled kit menu paints above its owning dialog and closes first", async ({
+				page,
+			}) => {
+				await login(page);
+				await page.goto("/settings");
+				await waitForHydration(page);
+				const styles = await page
+					.locator('link[rel="stylesheet"], style[data-vite-dev-id]')
+					.evaluateAll((nodes) => nodes.map((node) => node.outerHTML).join(""));
+				const { buildDialogKitFixture } = await import("./dialog-kit-fixture");
+				const bundle = await buildDialogKitFixture();
+				await page.route("**/__dialog-kit-fixture.js", (route) =>
+					route.fulfill({ contentType: "text/javascript", body: bundle }),
+				);
+				await page.route("**/__dialog-kit-fixture", (route) =>
+					route.fulfill({
+						contentType: "text/html",
+						body: `<!doctype html><html lang="en"><meta charset="utf-8">${styles}<body><script type="module" src="/__dialog-kit-fixture.js"></script></body></html>`,
+					}),
+				);
+				await page.goto("/__dialog-kit-fixture");
+				const open = page.getByRole("button", { name: "Open the dialog" });
+				await open.click();
+				const dialog = page.getByRole("dialog", { name: "Menu in a dialog" });
+				const trigger = dialog.getByRole("button", { name: "Project options" });
+				if (phone) {
+					await expect(
+						dialog.getByTestId("dialog-sheet-grabber"),
+					).toBeFocused();
+					await page.keyboard.press("Tab");
+				}
+				await expect(trigger).toBeFocused();
+				await trigger.press("Enter");
+				const menu = page.getByRole("menu", { name: "Project options" });
+				const item = menu.getByRole("menuitem", { name: "Choose project" });
+				await expect(item).toBeFocused();
+				await expect(dialog).toHaveAttribute("aria-modal", "false");
+				if (phone) {
+					const menuSheet = page.getByRole("dialog", {
+						name: "Project options",
+					});
+					await expect(menuSheet).toHaveAttribute("aria-modal", "true");
+				}
+				await expectTopmost(item, {
+					probe: "center",
+					message: "The menu row receives pointer input above the dialog",
+				});
+				const [menuItem, panel] = await Promise.all([
+					item.boundingBox(),
+					dialog.boundingBox(),
+				]);
+				if (!menuItem || !panel) throw new Error("Missing menu or dialog");
+				const rowCenter = menuItem.y + menuItem.height / 2;
+				expect(rowCenter).toBeGreaterThan(panel.y);
+				expect(rowCenter).toBeLessThan(panel.y + panel.height);
+
+				await page.keyboard.press("Escape");
+				await expect(menu).toBeHidden();
+				await expect(dialog).toBeVisible();
+				await expect(dialog).toHaveAttribute("aria-modal", "true");
+				await expect(trigger).toBeFocused();
+
+				await trigger.press("Enter");
+				await item.click();
+				await expect(dialog.getByRole("status")).toHaveText("Project selected");
+				await expect(trigger).toBeFocused();
+				await page.keyboard.press("Escape");
+				await expect(dialog).toBeHidden();
+				await expect(open).toBeFocused();
+			});
+		},
+	);
+}

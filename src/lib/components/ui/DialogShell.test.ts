@@ -609,15 +609,12 @@ describe("DialogShell reduced-motion transitions", () => {
 		expect(panelConfig).toEqual({ duration: 0 });
 	});
 
-	// The sheet is the path that actually flies 360px up the screen, and it
-	// was the one transition here nothing asserted.
+	// The sheet slides from below its own full height.
 	it("collapses the sheet's slide to instant under prefers-reduced-motion", () => {
 		stubMatchMedia(true);
 
 		const sheetConfig = panelSlide(document.createElement("div"), {
 			duration: 250,
-			y: 360,
-			opacity: 1,
 		});
 
 		expect(sheetConfig).toEqual({ duration: 0 });
@@ -628,12 +625,11 @@ describe("DialogShell reduced-motion transitions", () => {
 
 		const sheetConfig = panelSlide(document.createElement("div"), {
 			duration: 250,
-			y: 360,
-			opacity: 1,
 		});
 
 		expect(sheetConfig.duration).toBe(250);
-		expect(typeof sheetConfig.css).toBe("function");
+		expect(sheetConfig.css?.(0, 1)).toContain("translateY(100%)");
+		expect(sheetConfig.css?.(1, 0)).toContain("translateY(0%)");
 	});
 
 	it("retains the full fade/scale motion when reduced motion is not requested", () => {
@@ -768,10 +764,8 @@ describe("DialogShell phone presentation", () => {
 	});
 });
 
-// A centred panel that scrolls inside itself, with its footer stuck to its foot,
-// is the voice editor's (taller than any window). Others keep the panel they always
-// had: their popups (the Nextcloud folder list, InfoTooltip) paint past its edge,
-// which a scrolling panel would clip (Plan 3 fix verification, D1 and D3).
+// Plain dialogs scroll the layer. The voice editor and sheet forms keep the
+// footer outside their scrolling body.
 describe("DialogShell scroll panel", () => {
 	afterEach(() => {
 		vi.unstubAllGlobals();
@@ -787,13 +781,11 @@ describe("DialogShell scroll panel", () => {
 			props: { title: "Plain", children: focusableChildren },
 		});
 		const panel = getByRole("dialog");
-		expect(panel.classList.contains("dialog-shell__panel")).toBe(false);
+		expect(panel).not.toHaveClass("dialog--sheet");
 		expect(panel.getAttribute("style")).toBeNull();
 		expect(
-			panel
-				.closest("[data-presentation]")
-				?.classList.contains("dialog-shell__scroller"),
-		).toBe(true);
+			panel.closest("[data-presentation]")?.getAttribute("data-presentation"),
+		).toBe("centered");
 	});
 
 	it("covers the whole stage the panel sits on with its scrim, however far it is scrolled", () => {
@@ -804,7 +796,7 @@ describe("DialogShell scroll panel", () => {
 		const panel = getByRole("dialog");
 		const scrim = getByRole("button", { name: "Close" });
 		expect(scrim.parentElement).toBe(panel.parentElement);
-		expect(panel.parentElement?.classList.contains("min-h-full")).toBe(true);
+		expect(panel.parentElement).toHaveClass("layer-stage");
 	});
 
 	it("leaves a phone's sheet to scroll its own body", () => {
@@ -819,17 +811,24 @@ describe("DialogShell scroll panel", () => {
 		expect(
 			getByRole("dialog")
 				.closest("[data-presentation]")
-				?.classList.contains("dialog-shell__scroller"),
-		).toBe(false);
+				?.getAttribute("data-presentation"),
+		).toBe("sheet");
 	});
 
-	it("scrolls inside itself, from a class, when the dialog opts in", () => {
+	it("separates the scrolling body from its footer when the dialog opts in", () => {
 		vi.stubGlobal("innerWidth", 1200);
 		const { getByRole } = render(DialogShell, {
-			props: { title: "Tall", scrollPanel: true, children: focusableChildren },
+			props: {
+				title: "Tall",
+				scrollPanel: true,
+				children: focusableChildren,
+				footer: twoButtonChildren("footer"),
+			},
 		});
 		const panel = getByRole("dialog");
-		expect(panel.classList.contains("dialog-shell__panel")).toBe(true);
-		expect(panel.getAttribute("style")).toBe("max-height: 85dvh;");
+		expect(panel).toHaveClass("dialog--sheet");
+		expect(panel.querySelector(".dialog-main")).not.toContainElement(
+			panel.querySelector(".dialog-footer"),
+		);
 	});
 });

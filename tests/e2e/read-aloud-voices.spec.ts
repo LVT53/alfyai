@@ -100,13 +100,10 @@ async function newVoice(page: Page) {
 	await card.getByRole("button", { name: "New voice" }).click();
 	const editor = page.getByRole("dialog", { name: "New voice" });
 	await expect(editor).toBeVisible();
-	// Taller than the window, it scrolls inside itself once its intro has ended
-	// (a centred DialogShell lost its overflow to that intro until Plan 3).
+	// The body remains a scroll box after the dialog's intro, with the
+	// footer outside it on both desktop and phone.
 	await waitForMotionToSettle(page);
-	if (!(await editor.getAttribute("class"))?.includes("dialog-sheet"))
-		expect(
-			await editor.evaluate((element) => getComputedStyle(element).overflowY),
-		).toBe("auto");
+	await expect(editor.locator(".dialog-main")).toHaveCSS("overflow-y", "auto");
 	return { card, editor };
 }
 

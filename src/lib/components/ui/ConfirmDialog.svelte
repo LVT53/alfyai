@@ -49,7 +49,7 @@ $effect(() => {
 </script>
 
 <DialogShell title={title} description={message} onClose={handleCancel} {zIndexClass}>
-	<div class="flex justify-end gap-md">
+	<div class="dialog-actions">
 		<button
 			bind:this={cancelBtnRef}
 			type="button"
