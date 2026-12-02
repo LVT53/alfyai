@@ -1,0 +1,78 @@
+<section data-topic="buttons" data-title="Buttons" data-hu-title="Gombok">
+	<p class="kit-intro">Four variants, two sizes, two icon buttons. A small control keeps its look and gets a 44px hit area on touch from a pseudo-element, so a row never grows. The dashed outline in the phone card below is that hit area.</p>
+	<div class="kit-pane" data-view="after">
+		<div class="kit-sheet">
+			<h2 class="kit-h2">Variants and sizes</h2>
+			<div class="kit-grid" style="--col: 150px">
+				<div class="g-cell"><div class="spec-row"><button type="button" class="btn-primary btn-md" data-hu="Mentés">Save</button><button type="button" class="btn-primary btn-sm" data-hu="Mentés">Save</button></div><div class="kit-label">btn-primary: a tinted outline, never a solid fill</div></div>
+				<div class="g-cell"><div class="spec-row"><button type="button" class="btn-secondary btn-md" data-hu="Mégse">Cancel</button><button type="button" class="btn-secondary btn-sm" data-hu="Mégse">Cancel</button></div><div class="kit-label">btn-secondary: outline</div></div>
+				<div class="g-cell"><div class="spec-row"><button type="button" class="btn-ghost btn-md" data-hu="Részletek">Details</button><button type="button" class="btn-ghost btn-sm" data-hu="Részletek">Details</button></div><div class="kit-label">btn-ghost: no box</div></div>
+				<div class="g-cell"><div class="spec-row"><button type="button" class="btn-danger btn-md" data-hu="Törlés">Delete</button><button type="button" class="btn-danger btn-sm" data-hu="Törlés">Delete</button></div><div class="kit-label">btn-danger: red tint</div></div>
+			</div>
+
+			<h2 class="kit-h2">With an icon, busy, disabled</h2>
+			<div class="spec-row">
+				<button type="button" class="btn-secondary"><i data-icon="plus" data-size="16" data-stroke="2"></i><span data-hu="Hozzáadás">Add</span></button>
+				<button type="button" class="btn-primary"><i data-icon="upload" data-size="16" data-stroke="2"></i><span data-hu="Feltöltés">Upload</span></button>
+				<button type="button" class="btn-secondary btn-sm"><i data-icon="download" data-size="14" data-stroke="2"></i><span data-hu="Letöltés">Download</span></button>
+				<button type="button" class="btn-primary" aria-busy="true"><i class="spinner" data-icon="loader" data-size="16" data-stroke="2"></i><span data-hu="Mentés…">Saving…</span></button>
+				<button type="button" class="btn-primary" disabled data-hu="Mentés">Save</button>
+				<button type="button" class="btn-secondary" disabled data-hu="Mégse">Cancel</button>
+				<button type="button" class="btn-danger" disabled data-hu="Törlés">Delete</button>
+			</div>
+
+			<h2 class="kit-h2">Hover and focus (forced, so they can be seen)</h2>
+			<div class="spec-row">
+				<button type="button" class="btn-primary is-hover" data-hu="Mentés">Save</button>
+				<button type="button" class="btn-secondary is-hover" data-hu="Mégse">Cancel</button>
+				<button type="button" class="btn-ghost is-hover" data-hu="Részletek">Details</button>
+				<button type="button" class="btn-danger is-hover" data-hu="Törlés">Delete</button>
+				<button type="button" class="btn-primary is-focus" data-hu="Mentés">Save</button>
+				<button type="button" class="btn-icon is-hover" aria-label="More"><i data-icon="ellipsis" data-size="16" data-stroke="2"></i></button>
+				<button type="button" class="btn-icon is-focus" aria-label="More"><i data-icon="ellipsis" data-size="16" data-stroke="2"></i></button>
+			</div>
+
+			<h2 class="kit-h2">Icon buttons</h2>
+			<div class="spec-row">
+				<div class="g-cell"><div class="spec-row"><button type="button" class="btn-icon" aria-label="Settings"><i data-icon="settings" data-size="18" data-stroke="2"></i></button><button type="button" class="btn-icon btn-sm" aria-label="Settings"><i data-icon="settings" data-size="16" data-stroke="2"></i></button></div><div class="kit-label">btn-icon: a wash on hover</div></div>
+				<div class="g-cell"><div class="spec-row"><button type="button" class="btn-icon-bare" aria-label="Close"><i data-icon="x" data-size="18" data-stroke="2"></i></button><button type="button" class="btn-icon-bare btn-sm" aria-label="Close"><i data-icon="x" data-size="16" data-stroke="2"></i></button></div><div class="kit-label">btn-icon-bare: colour only</div></div>
+				<div class="g-cell"><div class="spec-row"><button type="button" class="btn-icon-bare is-on" aria-label="Pinned"><i data-icon="pin" data-size="18" data-stroke="2"></i></button></div><div class="kit-label">.is-on: the accent</div></div>
+				<div class="g-cell"><div class="spec-row"><button type="button" class="btn-icon-bare is-danger" aria-label="Delete"><i data-icon="trash-2" data-size="18" data-stroke="2"></i></button><button type="button" class="btn-icon-bare is-danger is-hover" aria-label="Delete"><i data-icon="trash-2" data-size="18" data-stroke="2"></i></button><button type="button" class="btn-icon is-danger is-hover" aria-label="Delete"><i data-icon="trash-2" data-size="18" data-stroke="2"></i></button></div><div class="kit-label">.is-danger: quiet, red on hover (second and third forced)</div></div>
+				<div class="g-cell"><div class="spec-row"><button type="button" class="btn-secondary btn-sm" style="max-width: 8rem"><i data-icon="folder" data-size="14" data-stroke="2"></i><span class="btn-label" data-hu="Egy nagyon hosszú projektnév">A very long project name</span></button></div><div class="kit-label">btn-label: truncates inside a max-width button</div></div>
+			</div>
+
+			<h2 class="kit-h2">Links</h2>
+			<div class="spec-row">
+				<div class="g-cell"><a class="link" href="#" data-hu="Részletek megtekintése">See details</a><div class="kit-label">link: an anchor</div></div>
+				<div class="g-cell"><button type="button" class="link" data-hu="Összegzés">See summary</button><div class="kit-label">button.link: a button that looks like a link; 44px hit area on touch</div></div>
+				<div class="g-cell"><button type="button" class="link link--sm" data-hu="Módosítás">Change</button><div class="kit-label">link--sm</div></div>
+				<div class="g-cell"><button type="button" class="link link--muted" aria-expanded="true"><span data-hu="További beállítások">More options</span><i class="link-chevron" data-icon="chevron-right" data-size="14" data-stroke="2"></i></button><div class="kit-label">link--muted + link-chevron (aria-expanded turns it down)</div></div>
+				<div class="g-cell"><p class="small" style="max-width: 18rem"><span data-hu="A találat:">The match:</span> <mark data-hu="kiemelt">highlighted</mark></p><div class="kit-label">mark: the matched part of a result</div></div>
+			</div>
+
+			<h2 class="kit-h2">On a phone: 44px</h2>
+			<div class="kit-grid" style="--col: 300px">
+				<div class="kit-card show-hit" data-device="phone">
+					<p class="kit-h3">Phone (hit areas outlined)</p>
+					<div class="spec-row" style="margin-bottom: 14px">
+						<button type="button" class="btn-primary" data-hu="Mentés">Save</button>
+						<button type="button" class="btn-secondary btn-sm" data-hu="Mégse">Cancel</button>
+						<button type="button" class="btn-icon" aria-label="More"><i data-icon="ellipsis" data-size="18" data-stroke="2"></i></button>
+						<button type="button" class="btn-icon-bare btn-sm" aria-label="More"><i data-icon="ellipsis-vertical" data-size="16" data-stroke="2"></i></button>
+						<button type="button" class="switch" role="switch" aria-checked="true" aria-label="Example switch"></button>
+					</div>
+					<div class="chips"><button type="button" class="chip" aria-pressed="true"><span class="chip-label" data-hu="Mind">All</span><span class="chip-count">15</span></button><button type="button" class="chip" aria-pressed="false"><span class="chip-label" data-hu="Képek">Pictures</span><span class="chip-count">0</span></button></div>
+				</div>
+				<div class="kit-card" data-device="desktop" data-only="desktop">
+					<p class="kit-h3">Desktop (the same markup)</p>
+					<div class="spec-row">
+						<button type="button" class="btn-primary" data-hu="Mentés">Save</button>
+						<button type="button" class="btn-secondary btn-sm" data-hu="Mégse">Cancel</button>
+						<button type="button" class="btn-icon" aria-label="More"><i data-icon="ellipsis" data-size="18" data-stroke="2"></i></button>
+						<button type="button" class="btn-icon-bare btn-sm" aria-label="More"><i data-icon="ellipsis-vertical" data-size="16" data-stroke="2"></i></button>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+</section>

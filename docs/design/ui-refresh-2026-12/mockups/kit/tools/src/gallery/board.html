@@ -1,0 +1,59 @@
+<section data-topic="board" data-title="Board review and notes" data-hu-title="Tábla: változások és jegyzetek">
+	<p class="kit-intro">The Document's flow on a board: a change from Alfy lands at once, the touched blocks wear a ring, a removed block stays as a ghost until Done, and a note has a pin. The bar, the popover, the quote chip, the bubble and the notes are the Document's own pieces (see Document editing); this topic shows the board's twins. The Board page (<code>board/</code>) is built on them.</p>
+	<div class="kit-pane" data-view="after">
+		<div class="kit-sheet">
+
+			<h2 class="kit-h2">Ring, ghost, pin and the working frame</h2>
+			<p class="kit-note"><code>board-ring</code> is an outline on the block's own box (the soft clay ring; <code>is-current</code> is the block the bar's stepper is on; <code>board-ring--left</code> is dashed, a block Alfy left alone). <code>board-ghost</code> is the dashed ghost of a removed block, its words struck; it is a button. <code>board-pin</code> is a note's pin: its centre is the point it marks, 22px drawn and a 44px hit area. <code>board-work</code> is the dashed frame round the blocks Alfy's call names. The blocks here are the page's own (a note card is not a kit piece).</p>
+			<div class="gd-col">
+				<div class="gd-box" id="gb-stage" style="min-height: 250px; padding: 0">
+					<div style="position: absolute; left: 16px; top: 20px; width: 132px; padding: 10px 12px; border-radius: var(--radius-lg); background-color: var(--warning-tint); font-size: 13px" id="gb-n1">Trains at 9</div>
+					<button type="button" class="board-pin is-current" aria-label="Note on Trains at 9" style="left: 148px; top: 20px"><i data-icon="message-square" data-size="12" data-stroke="2"></i></button>
+					<div class="board-ring is-current" tabindex="0" role="button" aria-haspopup="dialog" data-menu="gb-pop" style="position: absolute; left: 172px; top: 20px; width: 132px; padding: 10px 12px; border-radius: var(--radius-lg); background-color: var(--success-tint); font-size: 13px; cursor: pointer">Lunch at the harbour</div>
+					<div class="board-ring board-ring--left" style="position: absolute; left: 16px; top: 100px; width: 132px; padding: 10px 12px; border-radius: var(--radius-lg); background-color: var(--accent-tint); font-size: 13px">Boat to Balatonfüred</div>
+					<div class="board-ghost" tabindex="0" role="button" aria-haspopup="dialog" style="position: absolute; left: 172px; top: 100px; width: 132px; height: 46px; font-size: 13px"><span class="board-ghost-text">Check the weather</span></div>
+					<button type="button" class="board-pin is-draft" aria-label="A note being written" style="left: 300px; top: 196px"><i data-icon="message-square" data-size="12" data-stroke="2"></i></button>
+					<div class="board-pin" role="img" aria-label="A note on a spot" style="left: 312px; top: 66px"><i data-icon="message-square" data-size="12" data-stroke="2"></i></div>
+					<div class="board-work" style="left: 8px; top: 164px; width: 270px; height: 74px"></div>
+				</div>
+				<div class="row" style="--gap: 8px; flex-wrap: wrap">
+					<button type="button" class="btn-secondary btn-sm" data-gd-class="is-clearing" data-gd-target="#gb-stage .board-ring, #gb-stage .board-ghost">Clear the rings and the ghost (fade)</button>
+					<button type="button" class="btn-ghost btn-sm" data-gd-class="is-current" data-gd-target="#gb-stage .board-ghost">Toggle the stepper on the ghost</button>
+				</div>
+			</div>
+			<div class="popover change-pop" id="gb-pop" role="dialog" aria-label="Alfy's change" hidden>
+				<p class="change-pop-summary"><i data-icon="sparkles" data-size="14" data-stroke="2"></i><span>Put lunch next to the boat, added the ferry time</span></p>
+				<p class="change-pop-label">Moved</p>
+				<p class="change-pop-before">It was under the photo.</p>
+				<div class="change-pop-actions"><button type="button" class="btn-primary" data-close data-toast="Put the block back">Undo this change</button></div>
+			</div>
+
+			<h2 class="kit-h2">The bar's lines</h2>
+			<p class="kit-note">The changes bar is the Document's, with the board's noun. Its second line is a refusal ("Left 1 block alone", a warning) or, with <code>changes-bar-note--info</code>, a fact ("Kept your version of 2 blocks").</p>
+			<div class="gd-col">
+				<div class="gd-stage">
+					<div class="changes-bar" role="region" aria-label="Alfy's changes (board)">
+						<div class="changes-bar-row">
+							<i class="changes-bar-icon" data-icon="sparkles" data-size="16" data-stroke="2"></i>
+							<p class="changes-bar-text"><strong class="changes-bar-title">Alfy changed <span data-kit-count="4">4</span> blocks</strong><span class="changes-bar-summary">Put lunch next to the boat, added the ferry time</span></p>
+							<div class="changes-bar-step" role="group" aria-label="Go to a block"><button type="button" class="btn-icon-bare btn-sm" aria-label="Previous block"><i data-icon="arrow-up" data-size="16" data-stroke="2"></i></button><span class="changes-bar-count">1/4</span><button type="button" class="btn-icon-bare btn-sm" aria-label="Next block"><i data-icon="arrow-down" data-size="16" data-stroke="2"></i></button></div>
+							<div class="changes-bar-actions"><button type="button" class="btn-secondary btn-sm">Undo all</button><button type="button" class="btn-primary btn-sm">Done</button></div>
+						</div>
+						<div class="changes-bar-note"><i data-icon="triangle-alert" data-size="14" data-stroke="2"></i><span>Left 1 block alone: you changed it after Alfy read it</span><button type="button" class="btn-ghost btn-sm">Show</button></div>
+					</div>
+				</div>
+				<div class="gd-stage">
+					<div class="changes-bar" role="region" aria-label="Alfy's changes (a fact)">
+						<div class="changes-bar-row">
+							<i class="changes-bar-icon" data-icon="sparkles" data-size="16" data-stroke="2"></i>
+							<p class="changes-bar-text"><strong class="changes-bar-title">Alfy changed <span data-kit-count="2">2</span> blocks</strong><span class="changes-bar-summary">Added the ferry time</span></p>
+							<div class="changes-bar-actions"><button type="button" class="btn-secondary btn-sm">Undo all</button><button type="button" class="btn-primary btn-sm">Done</button></div>
+						</div>
+						<div class="changes-bar-note changes-bar-note--info"><i data-icon="info" data-size="14" data-stroke="2"></i><span>Kept your version of 2 blocks</span></div>
+					</div>
+				</div>
+			</div>
+
+		</div>
+	</div>
+</section>

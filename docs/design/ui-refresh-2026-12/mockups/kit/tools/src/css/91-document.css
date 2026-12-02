@@ -1,0 +1,799 @@
+/* ==========================================================================
+   DOCUMENT EDITING (3.0): how a change from Alfy lands in a Document, and how you ask for one.
+   One phrase everywhere: "Alfy changed N parts". The pieces, in the order a person meets them:
+     sel-mark, sel-bubble     the selected passage and the bubble over it ([Ask Alfy] [Note]; a docked bar on a phone)
+     composer-quote, msg-quote the passage as a quote chip in the composer (two lines at most, an x to drop it), and in the sent message
+     composer-stack/-line     the 3.0 composer (direction C): a slim field, the tools as pills under it
+     composer-docked, -peek   the composer docked at a Document's foot, and the reply that rises above it
+     work-strip, block-lock   "Alfy is working on the document" and the block about to change, locked
+     change-mark, change-rule the words Alfy changed (applied, tracked, suggestion, removed) and a part it left alone
+     change-pop               the popover on a change: what it was, and what you can do
+     changes-bar              the bar at the foot: "Alfy changed 3 parts", the stepper, Undo all, Done (a second line: changes-bar-note, --info for a fact)
+     note-card, note-list     your own margin notes
+   Colours are tokens only (the suggestion colour is --suggest). Every piece that arrives or leaves has its row in the
+   README's motion table; a page never writes its own transition.
+   ========================================================================== */
+
+/* ---- sel-mark: the passage that is selected (or quoted, or carries a note) ---- */
+.sel-mark {
+	border-radius: 3px;
+	background-color: var(--accent-tint-strong);
+	-webkit-box-decoration-break: clone;
+	box-decoration-break: clone;
+	transition: background-color var(--duration-standard) var(--ease-out);
+}
+/* the passage is in the composer now: it keeps a dashed line under it, so you can see what the quote points at */
+.sel-mark.is-quoted {
+	background-color: var(--accent-tint);
+	text-decoration: underline dashed;
+	text-decoration-color: var(--accent);
+	text-decoration-thickness: 1.5px;
+	text-underline-offset: 0.2em;
+}
+/* a passage that carries a note */
+.note-mark {
+	border-radius: 3px;
+	background-color: var(--surface-hover);
+	text-decoration: underline dotted;
+	text-decoration-color: var(--text-muted);
+	text-underline-offset: 0.2em;
+	-webkit-box-decoration-break: clone;
+	box-decoration-break: clone;
+	cursor: pointer;
+	transition: background-color var(--duration-standard) var(--ease-out);
+}
+.note-mark:is(:hover, .is-hover, .is-current) {
+	background-color: var(--accent-tint);
+}
+.note-mark:focus-visible {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: 1px;
+}
+
+/* ---- sel-bubble: [Ask Alfy] [Note] over the selection ----
+   Put it in the positioned box that holds the text; the script sets --sel-x and --sel-y (the centre of its top edge).
+   On a phone it is a docked bar at the foot of that box instead (the buttons share its width, 44px high). */
+.sel-bubble {
+	position: absolute;
+	z-index: 6;
+	top: var(--sel-y, 0px);
+	left: var(--sel-x, 0px);
+	display: inline-flex;
+	align-items: center;
+	gap: 2px;
+	max-width: calc(100% - 16px);
+	padding: 4px;
+	border: 1px solid var(--menu-border);
+	border-radius: var(--radius-full);
+	background-color: var(--menu-surface);
+	box-shadow: var(--menu-shadow);
+	transform: translateX(-50%);
+	transform-origin: var(--origin, 50% 100%);
+	transition:
+		opacity var(--duration-micro) var(--ease-in),
+		transform var(--duration-micro) var(--ease-in),
+		display var(--duration-micro) allow-discrete;
+}
+.sel-bubble:not([hidden]) {
+	transition:
+		opacity var(--duration-standard) var(--ease-out),
+		transform var(--duration-standard) var(--ease-out),
+		display var(--duration-standard) allow-discrete;
+}
+.sel-bubble[hidden] {
+	opacity: 0;
+	transform: translateX(-50%) scale(0.96);
+}
+.sel-bubble > :is(.btn-ghost, .btn-secondary) {
+	flex: none;
+	border-radius: var(--radius-full);
+}
+.sel-bubble .btn-label {
+	max-width: 11rem;
+}
+[data-device="phone"] .sel-bubble {
+	top: auto;
+	right: 8px;
+	bottom: 8px;
+	left: 8px;
+	max-width: none;
+	border-radius: 16px;
+	transform: none;
+}
+[data-device="phone"] .sel-bubble > :is(.btn-ghost, .btn-secondary) {
+	flex: 1 1 auto;
+	min-width: 0;
+	padding-inline: 10px;
+	border-radius: 12px;
+}
+/* three buttons (read aloud is on) share a phone's bar by their words alone: the icons give way */
+[data-device="phone"] .sel-bubble:has(> :nth-child(3)) > :is(.btn-ghost, .btn-secondary) > svg {
+	display: none;
+}
+[data-device="phone"] .sel-bubble[hidden] {
+	transform: translateY(12px);
+}
+@starting-style {
+	.sel-bubble {
+		opacity: 0;
+		transform: translateX(-50%) scale(0.96);
+	}
+	[data-device="phone"] .sel-bubble {
+		transform: translateY(12px);
+	}
+}
+
+/* ---- composer-quote: the passage you asked about, above the field ----
+   <div class="composer-quote"><i data-icon="quote"></i><p class="composer-quote-text">“…”</p><button class="btn-icon-bare btn-sm composer-quote-remove">x</button></div>
+   Two lines at most (the rest ends in an ellipsis); the whole passage is the button's accessible name's job: its title. */
+.composer-quote {
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
+	min-width: 0;
+	margin: 0 0 8px;
+	padding: 6px 4px 6px 12px;
+	border-radius: var(--radius-control);
+	background-color: color-mix(in srgb, var(--text-primary) 5%, transparent);
+	color: var(--text-secondary);
+	font-size: var(--text-sm);
+	line-height: 1.45;
+}
+.composer-quote > svg,
+.composer-quote > i {
+	flex: none;
+	margin-top: 3px;
+	color: var(--icon-muted);
+}
+.composer-quote-text {
+	display: -webkit-box;
+	flex: 1 1 auto;
+	min-width: 0;
+	margin: 2px 0 0;
+	padding: 0;
+	overflow: hidden;
+	overflow-wrap: anywhere;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+}
+.composer-quote-remove {
+	align-self: flex-start;
+}
+
+/* the same passage in the sent message: inside the user's bubble, two lines at most */
+.msg-quote {
+	display: -webkit-box;
+	margin: 0 0 8px;
+	padding: 0;
+	border: solid transparent; /* the room round the text is a border, not padding: a clamped box shows the next line in its padding */
+	border-width: 6px 10px;
+	overflow: hidden;
+	border-radius: var(--radius-control-sm);
+	background-color: color-mix(in srgb, var(--text-primary) 6%, transparent);
+	color: var(--text-secondary);
+	font-size: var(--text-sm);
+	line-height: 1.45;
+	overflow-wrap: anywhere;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+}
+
+/* ---- composer-stack: the 3.0 composer (direction C) ----
+   A slim field that holds the words and one button, and the tools as pills under it (composer-toolbar, README 6.11). It
+   sits in a composer-dock. The attachments row (composer-chips) and the quote chip go above the field.
+   .composer-line is the field's one row: the text control and composer-end (Send, or Stop). On a phone, once the text
+   needs a second line, add .is-grown: the button drops under it, at the right (kit.growField says how many lines).
+   .composer-line--lead has a leading button too (a docked composer's +). */
+.composer-stack {
+	--stack-row: 40px; /* one row of controls: Send is 40px, 44px on a phone */
+	--stack-lines: 8; /* the field grows to this many lines, then scrolls */
+	min-width: 0;
+}
+[data-device="phone"] .composer-stack,
+[data-device="phone"] .composer-docked {
+	--stack-row: 44px;
+	--stack-lines: 5;
+}
+.composer-stack.has-keyboard,
+.composer-docked.has-keyboard {
+	--stack-lines: 3; /* with the keyboard up the field may only take a few lines */
+}
+.composer-line {
+	--stack-pad-y: calc((var(--stack-row, 40px) - 1.5em) / 2); /* a line of text centred in the row */
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	grid-template-areas: "input end";
+	align-items: end;
+	column-gap: 6px;
+	padding: 4px 4px 4px 12px;
+}
+.composer-line--lead {
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	grid-template-areas: "lead input end";
+	padding-left: 4px;
+}
+[data-device="phone"] .composer-line.is-grown {
+	--stack-pad-y: 10px; /* one line of 16px text is still a 44px target */
+	grid-template-areas: "input input" ". end";
+}
+[data-device="phone"] .composer-line--lead.is-grown {
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	grid-template-areas: "input input input" "lead . end";
+}
+.composer-line > .input--grow {
+	grid-area: input;
+	--lines: var(--stack-lines, 8);
+	--grow-pad: var(--stack-pad-y);
+}
+.composer-line > .composer-end {
+	grid-area: end;
+	height: var(--stack-row, 40px);
+}
+.composer-line > .composer-lead {
+	grid-area: lead;
+	display: flex;
+	align-items: center;
+	height: var(--stack-row, 40px);
+}
+
+/* ---- composer-docked: the composer at a Document's foot, when the chat is not beside it ----
+   One line, "Ask Alfy about {title}...": + at the left, Send at the right. A reply peek rises above it, then the quote chip. */
+.composer-docked {
+	--stack-row: 40px;
+	--stack-lines: 4;
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	min-width: 0;
+	padding: 8px 12px 12px;
+	border-top: 1px solid var(--border-subtle);
+	background-color: var(--surface-page);
+}
+[data-device="phone"] .composer-docked {
+	padding: 8px 8px 10px;
+}
+/* the reply peek: Alfy's answer in a line or two, with a way into the chat. It rises in and sinks out again. */
+.composer-peek {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+	margin: 0 0 8px;
+	padding: 4px 4px 4px 12px;
+	border: 1px solid var(--menu-border);
+	border-radius: var(--radius-control);
+	background-color: var(--menu-surface);
+	box-shadow: var(--shadow-md);
+	font-size: var(--text-sm);
+	line-height: 1.45;
+	transition:
+		opacity var(--duration-micro) var(--ease-in),
+		transform var(--duration-micro) var(--ease-in),
+		display var(--duration-micro) allow-discrete;
+}
+.composer-peek:not([hidden]) {
+	transition:
+		opacity var(--duration-standard) var(--ease-out),
+		transform var(--duration-standard) var(--ease-out),
+		display var(--duration-standard) allow-discrete;
+}
+.composer-peek[hidden] {
+	opacity: 0;
+	transform: translateY(8px);
+}
+@starting-style {
+	.composer-peek {
+		opacity: 0;
+		transform: translateY(8px);
+	}
+}
+.composer-peek > svg,
+.composer-peek > i {
+	flex: none;
+	color: var(--accent-text);
+}
+.composer-peek.is-error > svg,
+.composer-peek.is-error > i {
+	color: var(--danger);
+}
+.composer-peek-text {
+	display: -webkit-box;
+	flex: 1 1 auto;
+	min-width: 0;
+	margin: 4px 0;
+	padding: 0;
+	overflow: hidden;
+	overflow-wrap: anywhere;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+	color: var(--text-primary);
+}
+.composer-peek-actions {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	gap: 2px;
+}
+
+/* ---- work-strip and block-lock: while Alfy writes ----
+   The strip stays at the top of the Document ("Alfy is working on the document"); the block about to change is
+   locked, shaded, and says "Alfy is writing...". Both fade in and out. */
+.work-strip {
+	position: sticky;
+	z-index: 4;
+	top: 0;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 36px;
+	padding: 0 16px;
+	border-bottom: 1px solid var(--border-subtle);
+	background-color: color-mix(in srgb, var(--accent) 7%, var(--surface-page));
+	color: var(--text-secondary);
+	font-size: var(--text-sm);
+	transition:
+		opacity var(--duration-micro) var(--ease-in),
+		display var(--duration-micro) allow-discrete;
+}
+.work-strip:not([hidden]) {
+	transition:
+		opacity var(--duration-standard) var(--ease-out),
+		display var(--duration-standard) allow-discrete;
+}
+.work-strip[hidden] {
+	opacity: 0;
+}
+@starting-style {
+	.work-strip {
+		opacity: 0;
+	}
+}
+.work-strip .dots {
+	flex: none;
+	padding: 0;
+}
+.work-strip-text {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.block-lock {
+	position: relative;
+	margin-inline: -8px; /* the shade reaches a little past the text: the block sits in a column with at least 8px of room */
+	padding-inline: 8px;
+	border-radius: 6px;
+	transition:
+		background-color var(--duration-micro) var(--ease-in),
+		color var(--duration-micro) var(--ease-in);
+}
+.block-lock.is-locked {
+	background-color: var(--surface-hover);
+	color: var(--text-muted);
+	pointer-events: none;
+	-webkit-user-select: none;
+	user-select: none;
+	transition:
+		background-color var(--duration-standard) var(--ease-out),
+		color var(--duration-standard) var(--ease-out);
+}
+.block-lock-tag {
+	position: absolute;
+	z-index: 1;
+	bottom: -13px;
+	right: 8px;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	max-width: calc(100% - 16px);
+	padding: 2px 10px;
+	border: 1px solid var(--menu-border);
+	border-radius: var(--radius-full);
+	background-color: var(--menu-surface);
+	box-shadow: var(--shadow-sm);
+	color: var(--text-secondary);
+	font-size: var(--text-xs);
+	line-height: 1.5;
+	white-space: nowrap;
+	opacity: 0;
+	visibility: hidden;
+	transition:
+		opacity var(--duration-micro) var(--ease-in),
+		visibility 0s linear var(--duration-micro);
+}
+.block-lock.is-locked > .block-lock-tag {
+	opacity: 1;
+	visibility: visible;
+	transition:
+		opacity var(--duration-standard) var(--ease-out),
+		visibility 0s;
+}
+.block-lock-tag .dots {
+	padding: 0;
+	gap: 3px;
+}
+.block-lock-tag .dots > span {
+	width: 4px;
+	height: 4px;
+}
+
+/* ---- change-mark: the words Alfy changed ----
+   <span class="change-mark" tabindex="0" role="button" aria-haspopup="dialog">new words</span>
+   Applied (the default) is the soft accent wash on the new words. --tracked adds an underline (the tracked-change look).
+   --suggestion is the same in the suggestion colour, for text that is not in the Document yet. --removed is the old
+   words, struck: beside new words in a tracked change or a suggestion (an applied change shows its old words in the
+   popover instead). .is-current is the one the bar's stepper is on; .is-clearing fades the mark out before the script
+   takes it off. */
+.change-mark {
+	--wash: var(--accent-tint);
+	--wash-strong: var(--accent-tint-strong);
+	--line: var(--accent);
+	margin: 0 -0.14em;
+	padding: 0.04em 0.14em;
+	border-radius: 4px;
+	background-color: var(--wash);
+	color: inherit;
+	text-decoration: none;
+	-webkit-box-decoration-break: clone;
+	box-decoration-break: clone;
+	cursor: pointer;
+	transition:
+		background-color var(--duration-standard) var(--ease-out),
+		box-shadow var(--duration-standard) var(--ease-out),
+		text-decoration-color var(--duration-standard) var(--ease-out),
+		opacity var(--duration-standard) var(--ease-out);
+}
+.change-mark:is(:hover, .is-hover) {
+	background-color: var(--wash-strong);
+}
+.change-mark:focus-visible {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: 1px;
+}
+.change-mark--tracked,
+.change-mark--suggestion {
+	text-decoration: underline;
+	text-decoration-color: var(--line);
+	text-decoration-thickness: 1.5px;
+	text-underline-offset: 0.2em;
+}
+.change-mark--suggestion {
+	--wash: var(--suggest-tint);
+	--wash-strong: var(--suggest-tint-strong);
+	--line: var(--suggest);
+}
+.change-mark--removed {
+	--wash: var(--danger-tint);
+	--wash-strong: color-mix(in srgb, var(--danger) 18%, transparent);
+	--line: var(--danger);
+	color: var(--text-muted);
+	text-decoration: line-through;
+	text-decoration-color: var(--line);
+	text-decoration-thickness: 1.5px;
+}
+.change-mark--suggestion.change-mark--removed {
+	--wash: color-mix(in srgb, var(--suggest) 7%, transparent);
+	--wash-strong: var(--suggest-tint);
+	--line: var(--suggest);
+}
+.change-mark.is-current {
+	background-color: var(--wash-strong);
+	box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--line) 55%, transparent);
+}
+.change-mark.is-clearing {
+	background-color: transparent;
+	box-shadow: none;
+	text-decoration-color: transparent;
+}
+.change-mark--removed.is-clearing {
+	opacity: 0;
+}
+
+/* a part Alfy left alone: a dashed rule under the block */
+.change-rule {
+	padding-bottom: 3px;
+	border-bottom: 2px dashed color-mix(in srgb, var(--warning) 75%, transparent);
+	border-radius: 2px;
+	cursor: pointer;
+	transition:
+		background-color var(--duration-standard) var(--ease-out),
+		border-color var(--duration-standard) var(--ease-out);
+}
+.change-rule:is(:hover, .is-hover, .is-current) {
+	background-color: var(--warning-tint);
+}
+.change-rule:focus-visible {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: 1px;
+}
+.change-rule.is-clearing {
+	border-bottom-color: transparent;
+}
+
+/* ---- change-pop: the popover on a change ----
+   A popover (opens from the mark, a bottom sheet on a phone). Alfy's summary whole, what it was, and the decision. */
+.change-pop {
+	--popover-w: 20rem;
+}
+.change-pop-summary {
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
+	margin: 0 0 var(--space-sm);
+	font-size: var(--text-sm);
+	line-height: 1.45;
+	overflow-wrap: anywhere;
+}
+.change-pop-summary > svg,
+.change-pop-summary > i {
+	flex: none;
+	margin-top: 2px;
+	color: var(--accent-text);
+}
+.change-pop-label {
+	margin: 0 0 2px;
+	font-size: var(--text-xs);
+	line-height: 1.4;
+	color: var(--text-muted);
+}
+.change-pop-before {
+	max-height: 7.5rem;
+	margin: 0 0 var(--space-md);
+	padding: 6px 10px;
+	overflow: auto;
+	border-radius: var(--radius-control-sm);
+	background-color: var(--surface-hover);
+	color: var(--text-muted);
+	font-size: var(--text-sm);
+	line-height: 1.5;
+	overflow-wrap: anywhere;
+	text-decoration: line-through;
+	text-decoration-color: color-mix(in srgb, var(--text-muted) 60%, transparent);
+}
+.change-pop-note {
+	margin: 0 0 var(--space-md);
+	font-size: var(--text-sm);
+	line-height: 1.5;
+	overflow-wrap: anywhere;
+}
+.change-pop-actions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: var(--space-sm);
+}
+[data-device="phone"] .change-pop-actions > * {
+	flex: 1 1 0;
+}
+
+/* ---- changes-bar: the quiet bar at the foot of the Document ----
+   <div class="changes-bar"><div class="changes-bar-row"> icon, text (title + summary), stepper, actions </div> [<div class="changes-bar-note">...</div>] </div>
+   Sticky at the foot of the scrolling text; it rises in and sinks out ([hidden]). The summary truncates; the popover shows
+   it whole. On a phone it is one row: the title, the stepper, Undo all, Done (the summary and the icon give way). */
+.changes-bar {
+	position: sticky;
+	z-index: 3;
+	bottom: var(--space-md);
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	margin: var(--space-md) var(--space-md) 0;
+	border: 1px solid var(--menu-border);
+	border-radius: 14px;
+	background-color: var(--menu-surface);
+	box-shadow: var(--shadow-md);
+	transition:
+		opacity var(--duration-micro) var(--ease-in),
+		transform var(--duration-micro) var(--ease-in),
+		display var(--duration-micro) allow-discrete;
+}
+.changes-bar:not([hidden]) {
+	transition:
+		opacity var(--duration-standard) var(--ease-out),
+		transform var(--duration-standard) var(--ease-out),
+		display var(--duration-standard) allow-discrete;
+}
+.changes-bar[hidden] {
+	opacity: 0;
+	transform: translateY(12px);
+}
+@starting-style {
+	.changes-bar {
+		opacity: 0;
+		transform: translateY(12px);
+	}
+}
+[data-device="phone"] .changes-bar {
+	bottom: 8px;
+	margin: 8px 8px 0;
+}
+.changes-bar-row,
+.changes-bar-note {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+	padding: 6px 6px 6px 12px;
+}
+.changes-bar-row {
+	flex-wrap: wrap; /* long labels (Hungarian): the buttons take a second line, at the right, and nothing shrinks or sticks out */
+	row-gap: 4px;
+}
+.changes-bar-note {
+	border-top: 1px solid var(--border-subtle);
+	font-size: var(--text-sm);
+	line-height: 1.4;
+}
+.changes-bar-note > svg,
+.changes-bar-note > i {
+	flex: none;
+	color: var(--warning-text);
+}
+.changes-bar-note > span {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+/* the second line when it is only a fact and not a warning ("Kept your version of 2 blocks" on a board): the info colour on its icon */
+.changes-bar-note--info > svg,
+.changes-bar-note--info > i {
+	color: var(--info);
+}
+.changes-bar-icon {
+	flex: none;
+	color: var(--accent-text);
+}
+.changes-bar-text {
+	display: flex;
+	flex: 1 1 0;
+	align-items: baseline;
+	min-width: 4.5rem;
+	margin: 0;
+	font-size: var(--text-sm);
+	line-height: 1.4;
+}
+.changes-bar-title {
+	flex: 0 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	font-weight: 700;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.changes-bar-summary {
+	flex: 1 1 0;
+	min-width: 0;
+	overflow: hidden;
+	color: var(--text-muted);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.changes-bar-summary::before {
+	content: "·";
+	margin: 0 6px;
+}
+.changes-bar-step {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+}
+.changes-bar-count {
+	min-width: 3.2ch;
+	color: var(--text-muted);
+	font-size: var(--text-xs);
+	font-variant-numeric: tabular-nums;
+	text-align: center;
+}
+.changes-bar-actions {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	gap: 4px;
+	margin-left: auto;
+}
+[data-device="phone"] .changes-bar-row {
+	gap: 6px;
+	padding-left: 12px;
+}
+[data-device="phone"] .changes-bar-icon,
+[data-device="phone"] .changes-bar-summary {
+	display: none;
+}
+[data-device="phone"] .changes-bar-count {
+	display: none; /* the stepper's two arrows stay; the count is in the bar's accessible name */
+}
+[data-device="phone"] .changes-bar-actions .btn-sm {
+	padding-inline: 8px;
+}
+
+/* ---- note-card and note-list: your own margin notes ----
+   A note is one text you can edit or delete: no Alfy, no replies. It quotes the passage (one line), holds the text, and
+   keeps its time and two icon buttons (always there: nothing appears only on hover). A note that was a thread with Alfy
+   keeps Alfy's old answers, readable, in note-card-reply. note-card-edit is the card while its text is being changed. */
+.note-list {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-sm);
+	min-width: 0;
+}
+.note-card {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	min-width: 0;
+	padding: 10px 6px 6px 12px;
+	border: 1px solid color-mix(in srgb, var(--text-primary) 7%, transparent);
+	border-radius: 12px;
+	background-color: color-mix(in srgb, var(--text-primary) 4%, var(--surface-page));
+	font-size: var(--text-sm);
+	line-height: 1.5;
+	transition:
+		background-color var(--duration-micro) var(--ease-out),
+		border-color var(--duration-micro) var(--ease-out);
+}
+.note-card.is-current {
+	border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+	background-color: var(--accent-tint);
+}
+.note-card-quote {
+	margin: 0;
+	overflow: hidden;
+	color: var(--text-muted);
+	font-size: var(--text-xs);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.note-card-text {
+	margin: 0;
+	padding-right: 6px;
+	color: var(--text-primary);
+	overflow-wrap: anywhere;
+}
+.note-card-reply {
+	margin: 0 6px 0 0;
+	padding: 6px 10px;
+	border-radius: var(--radius-control-sm);
+	background-color: var(--surface-hover);
+	color: var(--text-secondary);
+	font-size: var(--text-xs);
+	line-height: 1.5;
+	overflow-wrap: anywhere;
+}
+.note-card-reply > strong {
+	color: var(--text-primary);
+	font-weight: 700;
+}
+.note-card-foot {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	min-width: 0;
+}
+.note-card-meta {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	color: var(--text-muted);
+	font-size: var(--text-xs);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.note-card-actions {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+}
+.note-card-edit {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-sm);
+	padding-right: 6px;
+}
+.note-card-edit-actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: var(--space-sm);
+}

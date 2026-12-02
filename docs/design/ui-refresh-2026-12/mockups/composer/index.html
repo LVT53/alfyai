@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The composer</title>
+<!-- The composer, the owner's pick (direction C, "Toolbar under"). The kit is linked as it is; everything
+     page-local is in composer.css. The markup of the composer, the ring and the menus lives in the <template>s at
+     the bottom of this file, the app chrome around it (sidebar, phone header, account menu) in composer-chrome.js,
+     behaviour in composer.js, demo content in composer-data.js. -->
+<link rel="stylesheet" href="../kit/kit.css">
+<link rel="stylesheet" href="composer.css">
+</head>
+<body data-kit-name="The composer">
+<main class="kit-main">
+
+	<!-- ====================================================================== -->
+	<!-- TOPIC 1: the composer in a chat, in its states                          -->
+	<!-- ====================================================================== -->
+	<section data-topic="composer" data-title="Composer">
+		<p class="kit-intro">The composer, as the owner chose it: a slim field that holds only the words and Send, and the tools as soft pills under it. Click around: type, press + for the menu, attach, queue a follow-up while a reply streams, press the pencil on your message to edit it, press the model's name to choose another.</p>
+
+		<h2 class="kit-h2">What changes</h2>
+		<ul class="kit-changes">
+			<li>A heavy box (border, shadow, hairline divider, 20px corners) sits next to Soft fields and buttons → a soft field with the fields' own fill, no shadow and no divider; about 150px tall at rest becomes a 48px field and a 32px row of pills.</li>
+			<li>Five icons always in view (+, paperclip, plug, brain, ring) → three pills (Attach, the model, Connections), the + and the ring. Each pill shows its state.</li>
+			<li>Thinking was one more icon → it is a switch in the + menu, on by default.</li>
+			<li>While a reply streams, one button is Stop; once you type a follow-up it becomes Send follow-up. The follow-up waits above the field and goes out when the reply ends; Stop gives it back to the field.</li>
+			<li>The + menu keeps today's two columns for "This message", and Connections keeps its two columns from four accounts up. On a phone both are sheets of one column.</li>
+			<li>The model is one pill with its icon; it opens the guide, grouped by provider, with each country's flag and the privacy link.</li>
+		</ul>
+
+		<div class="kit-controls">
+			<span class="small muted">State</span>
+			<div class="chips" role="group" aria-label="State" data-single data-cmp-preset-switch>
+				<button type="button" class="chip" aria-pressed="true" data-preset="empty"><span class="chip-label">Empty</span></button>
+				<button type="button" class="chip" aria-pressed="false" data-preset="typing"><span class="chip-label">Three lines</span></button>
+				<button type="button" class="chip" aria-pressed="false" data-preset="files"><span class="chip-label">Files and a skill</span></button>
+				<button type="button" class="chip" aria-pressed="false" data-preset="streaming"><span class="chip-label">Reply streaming</span></button>
+				<button type="button" class="chip" aria-pressed="false" data-preset="queued"><span class="chip-label">Follow-up queued</span></button>
+				<button type="button" class="chip" aria-pressed="false" data-preset="editing"><span class="chip-label">Editing a message</span></button>
+				<button type="button" class="chip" aria-pressed="false" data-preset="keyboard" data-only="phone"><span class="chip-label">Keyboard up</span></button>
+			</div>
+		</div>
+		<div class="kit-controls">
+			<label class="check"><input type="checkbox" class="checkbox" data-cmp-incognito><span>Incognito chat</span></label>
+			<label class="check"><input type="checkbox" class="checkbox" data-cmp-update-wait><span>An update is running</span></label>
+			<label class="check" data-only="desktop"><input type="checkbox" class="checkbox" data-cmp-send-enter checked><span>Send with Enter</span></label>
+			<span class="small muted">Room used</span>
+			<div class="seg seg--sm" role="group" aria-label="Room used" data-cmp-ring-switch>
+				<button type="button" class="seg-option" aria-pressed="false" data-value="12">12%</button>
+				<button type="button" class="seg-option" aria-pressed="true" data-value="64">64%</button>
+				<button type="button" class="seg-option" aria-pressed="false" data-value="92">92%</button>
+			</div>
+		</div>
+		<p class="kit-note">Enter sends on desktop and writes a new line on a phone; while a reply streams it sends the follow-up. Type / or $ in the empty field for the command and skill trays. You can also paste a picture or drop a file on the field. While an update is running, Stop stays beside Send follow-up. The ring opens the Room used card chosen on the Chat page: click it, and move the Room used switch to see 12, 64 and 92%.</p>
+
+		<!-- BEFORE: today's composer (screenshots of the running app) -->
+		<div class="kit-pane" data-view="before">
+			<div class="kit-figs">
+				<figure class="kit-fig" style="--fw: 1.35" data-only="desktop"><img class="shot" src="img/before-rest-desktop.png" alt="Today, desktop: the composer under a chat, a bordered box with a shadow, a divider and five icons"><figcaption>Today at rest: a 20px-cornered box, a hairline divider, + paperclip plug brain, the ring and an outlined Send.</figcaption></figure>
+				<figure class="kit-fig" data-only="desktop"><img class="shot" src="img/before-menu-desktop.png" alt="Today, desktop: the + menu"><figcaption>The + menu: attach, Library, skills, Atlas in two columns, then Thinking, Model and Style.</figcaption></figure>
+				<figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" src="img/before-rest-phone.png" alt="Today, phone: the composer"><figcaption>Today on a phone: the same box, 70px of empty field above the divider.</figcaption></figure>
+				<figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" src="img/before-menu-phone.png" alt="Today, phone: the + sheet"><figcaption>The + sheet.</figcaption></figure>
+			</div>
+			<p class="kit-note">Streaming, queued and editing states could not be captured: no model is reachable where the screenshots were taken. Their code is in the app's current commit and the After view draws it.</p>
+		</div>
+
+		<!-- AFTER: a chat page (desktop) and a phone chat. The composer is mounted by composer.js; the sidebar, the phone header
+	     and their menus by composer-chrome.js. -->
+		<div class="kit-pane" data-view="after">
+			<div class="frame-desktop">
+				<div class="app" data-cmp-app data-cmp-prefix="d1">
+					<div data-slot="sidebar"></div>
+					<div class="main">
+						<div class="main-top"><span>Q3 Revenue Program</span><span>/</span><strong>Q3 Revenue Deep-Dive</strong></div>
+						<div class="thread" data-slot="thread"><div class="thread-inner" data-slot="thread-inner"></div></div>
+						<div class="composer-dock" data-slot="host"></div>
+					</div>
+				</div>
+			</div>
+			<div class="frame-phone">
+				<div class="app app--col" data-cmp-app data-cmp-prefix="p1">
+					<div data-slot="phone-header"></div>
+					<div class="main">
+						<div class="thread" data-slot="thread"><div class="thread-inner" data-slot="thread-inner"></div></div>
+						<div class="composer-dock" data-slot="host"></div>
+					</div>
+					<div class="cmp-keyboard" data-slot="keyboard" aria-hidden="true"></div>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<!-- ====================================================================== -->
+	<!-- TOPIC 2: under the Home greeting and on a project page                  -->
+	<!-- ====================================================================== -->
+	<section data-topic="places" data-title="Placement">
+		<p class="kit-intro">The same composer sits in two other places: under the serif greeting on Home, and at the top of a project page, where it starts a new chat in that project.</p>
+
+		<h2 class="kit-h2">What changes</h2>
+		<ul class="kit-changes">
+			<li>On Home the heavy box competes with the greeting for attention → the soft field sits under it and lets the greeting lead.</li>
+			<li>On a project page the composer is the project's door: it keeps the project's name in the placeholder and starts the chat inside the project (the page around it is the Navigation tab's business).</li>
+			<li>Home and project composers start empty: a 48px field and a row of pills, so the page above and below gets the room back.</li>
+		</ul>
+
+		<div class="kit-controls">
+			<span class="small muted">Page</span>
+			<div class="seg seg--sm" role="group" aria-label="Page" data-cmp-page-switch>
+				<button type="button" class="seg-option" aria-pressed="true" data-value="home">Home</button>
+				<button type="button" class="seg-option" aria-pressed="false" data-value="project">A project</button>
+			</div>
+		</div>
+
+		<div class="kit-pane" data-view="before">
+			<div class="kit-figs">
+				<figure class="kit-fig" data-only="desktop"><img class="shot" src="img/before-home-desktop.png" alt="Today, desktop: Home with the serif greeting and the composer"><figcaption>Today, Home.</figcaption></figure>
+				<figure class="kit-fig" data-only="desktop"><img class="shot" src="img/before-project-desktop.png" alt="Today, desktop: a project page with its composer"><figcaption>Today, a project page.</figcaption></figure>
+				<figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" src="img/before-home-phone.png" alt="Today, phone: Home"><figcaption>Today, Home on a phone.</figcaption></figure>
+				<figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" src="img/before-project-phone.png" alt="Today, phone: a project page"><figcaption>Today, a project page on a phone.</figcaption></figure>
+			</div>
+		</div>
+
+		<div class="kit-pane" data-view="after">
+			<div class="frame-desktop">
+				<div class="app" data-cmp-app data-cmp-prefix="d2" data-cmp-place="home">
+					<div data-slot="sidebar"></div>
+					<div class="main">
+						<div class="home-stage cmp-stage" data-slot="place"></div>
+					</div>
+				</div>
+			</div>
+			<div class="frame-phone">
+				<div class="app app--col" data-cmp-app data-cmp-prefix="p2" data-cmp-place="home">
+					<div data-slot="phone-header"></div>
+					<div class="main">
+						<div class="home-stage cmp-stage" data-slot="place"></div>
+					</div>
+				</div>
+			</div>
+		</div>
+
+	</section>
+
+	<!-- ====================================================================== -->
+	<!-- TOPIC 3: where each function went                                       -->
+	<!-- ====================================================================== -->
+	<section data-topic="map" data-title="Where it went">
+		<p class="kit-intro">Every function the composer has today, and where it lives now. Nothing is removed. "Same" means it works as it does now.</p>
+		<div class="table-wrap"><div class="cmp-map">
+			<table class="table">
+				<thead><tr><th>Function today</th><th>In the new composer</th></tr></thead>
+				<tbody>
+					<tr><th scope="row">Attach a file; paste or drop pictures and files</th><td>The Attach pill, or + menu › Attach file (a sheet of four choices on a phone). Paste and drop on the field: same</td></tr>
+					<tr><th scope="row">From your Library</th><td>+ menu, in "This message"</td></tr>
+					<tr><th scope="row">Skills ($) and their chip</th><td>+ menu › Skills, or type $; the chip sits above the field</td></tr>
+					<tr><th scope="row">Commands (/) and the tray</th><td>Type /; the tray opens above the field: same</td></tr>
+					<tr><th scope="row">Atlas report and its chip</th><td>+ menu › Atlas report; the chip sits above the field</td></tr>
+					<tr><th scope="row">Thinking on or off (the brain icon)</th><td>A switch in the + menu, on by default. The brain icon is gone from the bar</td></tr>
+					<tr><th scope="row">Connections (the plug and its count)</th><td>The "Connections" pill with its count; it opens today's popover: a master switch, a switch per account, two columns from four accounts, "needs attention" with Manage at the foot</td></tr>
+					<tr><th scope="row">Model, and the model guide behind the "?"</th><td>The model's pill (its icon and name) and + menu › Model open one guide, grouped by provider with flags and privacy links</td></tr>
+					<tr><th scope="row">Style</th><td>+ menu › Style</td></tr>
+					<tr><th scope="row">Incognito (shown only when on)</th><td>An "Incognito" pill beside the others; it opens its note</td></tr>
+					<tr><th scope="row">Room-used ring</th><td>Right end of the pill row; a click opens the Room used card (the bar, its legend and the cost), as chosen on the Chat page</td></tr>
+					<tr><th scope="row">Send, Stop and Send follow-up</th><td>One button inside the field: Send; while a reply streams it is Stop, and becomes Send follow-up when words are typed. Same rules as today: one follow-up at a time, none while editing</td></tr>
+					<tr><th scope="row">The queued follow-up ("Queued next", Delete, Edit)</th><td>A strip above the field. It is sent when the reply ends; Stop or Edit gives it back to the field, after what is typed there; Delete drops it</td></tr>
+					<tr><th scope="row">While an update is running</th><td>Stop stays beside Send follow-up (two buttons): same</td></tr>
+					<tr><th scope="row">Draft kept across a reload</th><td>Same</td></tr>
+					<tr><th scope="row">Editing a sent message</th><td>"Editing message · Cancel" (or "N later replies will be deleted" with a red Send) above the field; + and the pills are off</td></tr>
+					<tr><th scope="row">Send with Enter (desktop)</th><td>Same</td></tr>
+					<tr><th scope="row">Home greeting; a project page</th><td>The same composer under the greeting; the project's name in the placeholder</td></tr>
+				</tbody>
+			</table>
+		</div></div>
+	</section>
+
+</main>
+
+<!-- ======================================================================== -->
+<!-- Markup of the composer, the ring and the menus. composer.js clones these   -->
+<!-- into each frame. Each part carries a data-slot that the script fills.      -->
+<!-- ======================================================================== -->
+
+<!-- the room-used ring (the kit's ctx-ring: a 22px arc, muted below 50%, clay up to 80%, amber above) -->
+<template id="tpl-ring">
+	<button type="button" class="composer-face ctx-ring" data-slot="ring" data-level="mid" aria-haspopup="dialog" aria-expanded="false" aria-label="64% of this chat's room used">
+		<svg class="ring-svg" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+			<circle class="ring-track" cx="12" cy="12" r="9"/>
+			<circle class="ring-arc" cx="12" cy="12" r="9" pathLength="100" stroke-dasharray="64 100"/>
+		</svg>
+		<span class="ring-tip" role="tooltip">64% of this chat's room used</span>
+	</button>
+</template>
+
+<!-- The composer: a slim field that holds the words and one button, and the tools as pills under it. -->
+<template id="tpl-composer">
+	<div class="cmp">
+		<!-- the "/" and "$" tray: a kit menu pinned above the composer (the dock is its positioned container) -->
+		<div class="menu menu--tray" data-slot="tray" role="listbox" aria-label="Commands" hidden></div>
+		<div class="cmp-strips" data-slot="strips"></div>
+		<div class="composer-chips" data-slot="rail" role="group" aria-label="Attached to this message" hidden></div>
+		<div class="field-surface" data-slot="surface">
+			<div class="cmp-line">
+				<textarea class="input--bare input--grow cmp-input" data-slot="input" rows="1" aria-label="Message"></textarea>
+				<div class="cmp-end">
+					<!-- while an update is running Stop stays beside the follow-up button (two buttons) -->
+					<button type="button" class="btn-primary composer-send is-stop" data-slot="stop" data-cmp-action="stop" aria-label="Stop" title="Stop" hidden><i data-icon="square" data-size="14" data-stroke="2.5"></i></button>
+					<!-- the one button: Send; Stop while a reply streams; Send follow-up when words are typed meanwhile -->
+					<button type="button" class="btn-primary composer-send" data-slot="send" data-cmp-action="send" aria-label="Send message" disabled>
+						<span class="composer-send-icon is-visible" data-slot="icon-send"><i data-icon="send" data-size="18" data-stroke="2"></i></span>
+						<span class="composer-send-icon" data-slot="icon-stop"><i data-icon="square" data-size="14" data-stroke="2.5"></i></span>
+					</button>
+				</div>
+			</div>
+		</div>
+		<div class="composer-toolbar">
+			<div class="chips composer-toolchips" data-slot="toolchips" role="group" aria-label="Composer tools">
+				<button type="button" class="chip" data-slot="tools" aria-haspopup="menu" aria-expanded="false" aria-label="Open composer tools"><i data-icon="plus" data-size="16" data-stroke="2.2"></i></button>
+				<button type="button" class="chip chip--fold-2" data-slot="attach" data-cmp-action="attach" aria-label="Attach file"><i data-icon="paperclip" data-size="14" data-stroke="2"></i><span class="chip-label">Attach</span></button>
+				<!-- the model selector: a chip (like its neighbours) with the kit's model icon, opening the guide -->
+				<button type="button" class="chip model-chip" data-slot="model" aria-haspopup="dialog" aria-label="Model: Alfy 1. Change model"><span class="model-icon-slot" data-model-icon-slot></span><span class="chip-label" data-slot="model-name">Alfy 1</span><i data-icon="chevron-down" data-size="14" data-stroke="2"></i></button>
+				<button type="button" class="chip chip--fold-1" data-slot="conn" aria-haspopup="dialog" aria-expanded="false"><i data-icon="plug" data-size="14" data-stroke="2"></i><span class="chip-label">Connections</span><span class="chip-count" data-slot="conn-count">4</span></button>
+				<button type="button" class="chip chip--accent chip--fold-1" data-slot="incognito" aria-haspopup="dialog" aria-expanded="false" hidden><i data-icon="venetian-mask" data-size="14" data-stroke="2"></i><span class="chip-label">Incognito</span></button>
+			</div>
+			<span data-slot="ring-host"></span>
+		</div>
+		<p class="cmp-hint" data-slot="hint" role="status" hidden></p>
+	</div>
+</template>
+
+<!-- The menus, sheets and popovers of one frame. composer.js clones this into each frame and swaps __P__
+     for the frame's prefix, so ids stay unique. Parts marked data-fill are filled from composer-data.js. -->
+<template id="tpl-menus">
+	<!-- the + menu, as today's: "This message" in two columns (menu-cols), then Thinking, then Model and Style.
+	     A bottom sheet of one column on a phone. -->
+	<div class="menu menu--sheet menu--cols" id="__P__-tools" role="menu" aria-label="Composer menu" hidden>
+		<div class="menu-label">This message</div>
+		<div class="menu-cols" role="presentation">
+			<button type="button" class="menu-item menu-tile" role="menuitem" data-cmp-action="attach" title="Attach file (max 100 MB)"><i class="menu-tile-lead" data-icon="paperclip" data-size="16" data-stroke="2"></i><span class="menu-tile-label">Attach file</span><span class="menu-tile-value">max 100 MB</span></button>
+			<button type="button" class="menu-item menu-tile" role="menuitem" data-cmp-action="library"><i class="menu-tile-lead" data-icon="library" data-size="16" data-stroke="2"></i><span class="menu-tile-label">From your Library</span></button>
+			<button type="button" class="menu-item menu-tile" role="menuitem" data-submenu="__P__-skills" aria-haspopup="menu" data-slot="skills-tile"><i class="menu-tile-lead" data-icon="sparkles" data-size="16" data-stroke="2"></i><span class="menu-tile-label">Skills</span><span class="menu-tile-value" data-fill="skills-value"></span><i class="menu-tile-end" data-icon="chevron-right" data-size="15" data-stroke="2"></i></button>
+			<button type="button" class="menu-item menu-tile" role="menuitem" data-submenu="__P__-atlas" aria-haspopup="menu" data-slot="atlas-tile"><i class="menu-tile-lead" data-icon="orbit" data-size="16" data-stroke="2"></i><span class="menu-tile-label">Atlas report</span><span class="menu-tile-value" data-fill="atlas-value"></span><i class="menu-tile-end" data-icon="chevron-right" data-size="15" data-stroke="2"></i></button>
+		</div>
+		<div class="menu-label">Switches</div>
+		<button type="button" class="menu-item" role="menuitemcheckbox" aria-checked="true" data-cmp-action="thinking" data-keep-open><i data-icon="brain" data-size="16" data-stroke="2"></i><span class="menu-text">Thinking</span><span class="switch switch--sm switch--face" aria-hidden="true"></span></button>
+		<div class="menu-label">This conversation</div>
+		<button type="button" class="menu-item" role="menuitem" data-open="__P__-guide" aria-haspopup="dialog"><i data-icon="cpu" data-size="16" data-stroke="2"></i><span class="menu-text">Model</span><span class="menu-hint model-hint"><span class="model-icon-slot" data-model-icon-slot></span><span data-model-hint></span></span><i class="menu-chevron" data-icon="chevron-right" data-size="15" data-stroke="2"></i></button>
+		<button type="button" class="menu-item" role="menuitem" data-submenu="__P__-style" aria-haspopup="menu"><i data-icon="wand-sparkles" data-size="16" data-stroke="2"></i><span class="menu-text">Style</span><span class="menu-hint" data-fill="style-value"></span><i class="menu-chevron" data-icon="chevron-right" data-size="15" data-stroke="2"></i></button>
+	</div>
+
+	<div class="menu menu--sheet" id="__P__-skills" role="menu" aria-label="Skills" hidden data-fill="skills"></div>
+	<div class="menu menu--sheet" id="__P__-atlas" role="menu" aria-label="Atlas report" hidden data-fill="atlas"></div>
+	<div class="menu menu--sheet" id="__P__-style" role="menu" aria-label="Choose a style" hidden data-fill="style"></div>
+
+	<!-- Connections, as today's popover: a master switch, a switch per account (two columns from four accounts up),
+	     and "needs attention" or "Manage" at the foot. A bottom sheet on a phone. composer.js fills it and sets
+	     --popover-w and --cols. -->
+	<div class="popover menu--sheet menu--up popover--flush popover--cols" id="__P__-conn" role="group" aria-label="Use my connections" hidden data-fill="conn"></div>
+
+	<!-- the ring's card (the Chat page's "Meter card"): a bar split into what fills the room, its legend, the
+	     summed-up line, the Almost full notice (92% only) and the cost. A popover above the ring on desktop, a
+	     bottom sheet on a phone. composer.js (syncRing) fills every data-room hook. The bar's parts are the kit's
+	     ramps: two clays for the conversation, three greys for what was added to it. -->
+	<div class="popover popover--card menu--sheet menu--up menu--end" id="__P__-ring" role="dialog" aria-label="Room used in this chat" hidden>
+		<p class="room-head">This chat has used <span data-room="pct">64%</span> of its room</p>
+		<div class="meter room-meter" aria-hidden="true">
+			<span class="meter-seg ramp-1" data-room-seg="you"></span><span class="meter-seg ramp-2" data-room-seg="alfy"></span><span class="meter-seg ramp-5" data-room-seg="docs"></span><span class="meter-seg ramp-6" data-room-seg="files"></span><span class="meter-seg ramp-7" data-room-seg="memory"></span>
+		</div>
+		<ul class="legend room-legend">
+			<li class="ramp-1" data-room-row="you"><span class="swatch" aria-hidden="true"></span><span class="legend-name">Your messages</span><span class="legend-val" data-room-val="you">0%</span></li>
+			<li class="ramp-2" data-room-row="alfy"><span class="swatch" aria-hidden="true"></span><span class="legend-name">Alfy's replies</span><span class="legend-val" data-room-val="alfy">0%</span></li>
+			<li class="ramp-5" data-room-row="docs"><span class="swatch" aria-hidden="true"></span><span class="legend-name">Documents</span><span class="legend-val" data-room-val="docs">0%</span></li>
+			<li class="ramp-6" data-room-row="files"><span class="swatch" aria-hidden="true"></span><span class="legend-name">Files Alfy made</span><span class="legend-val" data-room-val="files">0%</span></li>
+			<li class="ramp-7" data-room-row="memory"><span class="swatch" aria-hidden="true"></span><span class="legend-name">Memory</span><span class="legend-val" data-room-val="memory">0%</span></li>
+		</ul>
+		<p class="room-summed" data-room-summed><span data-room="summed">6</span> earlier messages are summed up. <button type="button" class="link" data-toast="In the app this scrolls to the summary line in the chat.">See summary</button></p>
+		<div class="notice notice--warning room-warning" role="status" data-show-at="high">
+			<i class="notice-icon" data-icon="triangle-alert" data-size="16" data-stroke="2"></i>
+			<div class="notice-body">
+				<p class="notice-title">Almost full</p>
+				<p class="notice-text">After the next reply, Alfy will sum up the older messages so the chat can keep going. You can keep chatting, or start a new chat.</p>
+				<div class="notice-actions"><button type="button" class="btn-secondary btn-sm" data-close data-toast="New chat started, with a summary of&nbsp;this&nbsp;one" data-toast-type="success">Start a new chat</button></div>
+			</div>
+		</div>
+		<p class="room-cost">So far <strong data-room="cost">$2.55</strong> · last reply <span data-room="last-reply">$0.18</span></p>
+	</div>
+
+	<!-- incognito's note -->
+	<div class="popover popover--sm menu--sheet menu--up" id="__P__-incog" role="dialog" aria-label="Incognito" hidden>
+		<p class="popover-title">Incognito is on</p>
+		<p class="popover-text">Nothing in this chat is remembered. It stays that way for the whole conversation.</p>
+		<button type="button" class="btn-secondary btn-sm" data-cmp-action="new-chat" data-close>New chat <span class="muted">to be remembered again</span></button>
+	</div>
+
+	<!-- on a phone, "Attach file" opens today's sheet of four choices -->
+	<div class="menu menu--sheet" id="__P__-attach" role="menu" aria-label="Attach to this message" hidden>
+		<div class="menu-label">Attach to this message · up to 100 MB per file</div>
+		<button type="button" class="menu-item" role="menuitem" data-cmp-action="attach-pick"><i data-icon="image" data-size="18" data-stroke="2"></i><span class="menu-text">Photo library</span></button>
+		<button type="button" class="menu-item" role="menuitem" data-cmp-action="attach-pick"><i data-icon="camera" data-size="18" data-stroke="2"></i><span class="menu-text">Take a photo</span></button>
+		<button type="button" class="menu-item" role="menuitem" data-cmp-action="attach-pick"><i data-icon="folder" data-size="18" data-stroke="2"></i><span class="menu-text">Files on this phone</span></button>
+		<button type="button" class="menu-item" role="menuitem" data-cmp-action="library"><i data-icon="library" data-size="18" data-stroke="2"></i><span class="menu-text">From your Library</span><i class="menu-chevron" data-icon="chevron-right" data-size="15" data-stroke="2"></i></button>
+	</div>
+
+	<!-- From your Library: a list of rows you tick -->
+	<div class="layer" id="__P__-library" hidden>
+		<div class="layer-stage">
+			<button type="button" class="scrim" aria-label="Close"></button>
+			<div class="dialog dialog--sheet" role="dialog" aria-modal="true" aria-labelledby="__P__-library-t" tabindex="-1">
+				<button type="button" class="sheet-grabber" aria-label="Close"></button>
+				<div class="dialog-main">
+					<h2 class="dialog-title" id="__P__-library-t">From your Library</h2>
+					<p class="dialog-desc">Nothing is uploaded twice. The files go with this message.</p>
+					<div class="dialog-body"><div class="list" data-fill="library"></div></div>
+				</div>
+				<div class="dialog-footer"><button type="button" class="btn-secondary" data-close>Cancel</button><button type="button" class="btn-primary" data-close data-cmp-action="library-add">Add</button></div>
+			</div>
+		</div>
+	</div>
+
+	<!-- the model guide, as on the Chat page: one dialog that compares and chooses, grouped by provider (the kit's model-guide) -->
+	<div class="layer" id="__P__-guide" hidden>
+		<div class="layer-stage">
+			<button type="button" class="scrim" aria-label="Close"></button>
+			<div class="dialog dialog--sheet" style="--dialog-w: 600px" role="dialog" aria-modal="true" aria-labelledby="__P__-guide-t" tabindex="-1">
+				<button type="button" class="sheet-grabber" aria-label="Close"></button>
+				<div class="dialog-main">
+					<h2 class="dialog-title" id="__P__-guide-t">Which model should I use?</h2>
+					<p class="dialog-desc">Pick one for this chat. You can change it any time.</p>
+					<div class="dialog-body"><div class="model-guide" data-fill="guide"></div></div>
+				</div>
+				<div class="dialog-actions"><button type="button" class="btn-secondary" data-close>Close</button></div>
+			</div>
+		</div>
+	</div>
+</template>
+
+<script src="../kit/icons.js"></script>
+<script src="../kit/kit.js"></script>
+<script src="composer-data.js"></script>
+<script src="composer-chrome.js"></script>
+<script src="composer.js"></script>
+</body>
+</html>

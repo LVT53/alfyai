@@ -1,0 +1,657 @@
+/* ==========================================================================
+   10. FEEDBACK (decision D): toast, notice, inline error
+   ========================================================================== */
+
+/* ---- toast (ui/Toast.svelte) ----
+   The region is anchored top-right and is never wider than the screen less a 16px gutter on
+   each side. (Today's is `fixed right-md w-full max-w-[360px]`: on a 360px screen its width is
+   360px and it sits 16px off the left edge.) It steps down under a visible header or notice:
+   kit.js sets --app-top-row from the bottom edge of every visible [data-toast-avoid] element
+   (the phone header, a notice in the notice layer, a side panel's head carry it). */
+.toast-region {
+	position: fixed;
+	z-index: var(--z-toast);
+	top: calc(var(--space-md) + var(--app-top-row, 0px));
+	right: var(--space-md);
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-sm);
+	width: min(360px, calc(100% - 2 * var(--space-md)));
+	pointer-events: none;
+}
+/* ONE axis: the icon, the text, the action and the X centre against the whole block, a toast of
+   two lines included (nothing is top-aligned). The action and the X are 32px, but they carry a
+   -6px block margin, so a one-line toast stays as tall as its text (52px). */
+.toast {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: var(--space-sm);
+	min-width: 0;
+	padding: var(--space-md);
+	border: 1px solid var(--border-default);
+	border-radius: var(--radius-lg);
+	background-color: var(--surface-elevated);
+	box-shadow: var(--shadow-lg);
+	pointer-events: auto;
+	animation: kit-rise-in var(--duration-emphasis) var(--ease-emphasis);
+}
+.toast.is-leaving {
+	opacity: 0;
+	transform: translateY(12px);
+	transition:
+		opacity var(--duration-standard) var(--ease-in),
+		transform var(--duration-standard) var(--ease-in);
+}
+.toast--success {
+	border-color: color-mix(in srgb, var(--success) 45%, transparent);
+}
+.toast--error {
+	border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+}
+.toast-icon {
+	flex: none;
+	color: var(--icon-muted);
+}
+.toast--success .toast-icon {
+	color: var(--success);
+}
+.toast--error .toast-icon {
+	color: var(--danger);
+}
+.toast-text {
+	flex: 1 1 auto;
+	min-width: 0;
+	font-size: var(--text-sm);
+	line-height: 1.25rem;
+	color: var(--text-primary);
+	overflow-wrap: anywhere;
+}
+/* the action: a small soft button, 32px */
+.toast-action {
+	position: relative;
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	min-height: 32px;
+	margin-block: -6px;
+	padding: 0 12px;
+	border: 0;
+	border-radius: var(--radius-control-sm);
+	background-color: color-mix(in srgb, var(--text-primary) 6%, transparent);
+	color: var(--text-primary);
+	font-size: var(--text-sm);
+	font-weight: 700;
+	line-height: 1.25rem;
+	text-decoration: none;
+	cursor: pointer;
+}
+.toast-action:is(:hover, .is-hover) {
+	background-color: color-mix(in srgb, var(--text-primary) 10%, transparent);
+}
+.toast-action::after {
+	content: "";
+	position: absolute;
+	top: min(0px, calc((100% - var(--hit)) / 2));
+	bottom: min(0px, calc((100% - var(--hit)) / 2));
+	left: -8px;
+	right: -8px;
+}
+/* the X of a toast and of a notice: a 16px glyph in a 32px button (btn-icon-bare gives it the
+   44px hit area on touch). It sits 8px into the padding so the glyph, not the button, is 16px from the edge. */
+.btn-icon-bare:is(.toast-close, .notice-close) {
+	width: 32px;
+	height: 32px;
+	min-width: 32px;
+	min-height: 32px;
+	margin: -6px -8px -6px 0;
+}
+:is(.toast-close, .notice-close) svg {
+	width: 16px;
+	height: 16px;
+}
+
+/* ---- notice: a message that stays until it is dealt with ----
+   A notice has a TONE (none, accent, warning, error, success) and a SHAPE:
+     the plain box (default)  in the flow, tinted by its tone: a note in a message, a warning in a card
+     notice--card             a raised soft card with a 32px tone tile (the icon sits in .notice-icon)
+     notice--float            a card of --notice-w (520px) inside a .notice-layer; a phone's action takes its own row
+     notice--band             an in-flow tinted band across the top of a column; a phone drops its .notice-text
+     notice--note             a card with a title row and a pill, the text, the action under it, the X at the right
+   Parts: .notice-icon .notice-body (.notice-head .notice-title .notice-text .notice-actions) .notice-action .notice-close */
+.notice {
+	--notice-ink: var(--accent-text);
+	--tile-bg: var(--surface-hover);
+	--tile-ink: var(--text-secondary);
+	display: flex;
+	align-items: flex-start;
+	gap: 0.625rem;
+	min-width: 0;
+	padding: 0.75rem 0.875rem;
+	border: 1px solid transparent;
+	border-radius: 12px;
+	background-color: var(--surface-overlay);
+	color: var(--text-muted);
+}
+.notice-icon {
+	flex: none;
+	margin-top: 0.125rem;
+	color: var(--text-muted);
+}
+.notice-body {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+.notice-title {
+	margin: 0 0 2px;
+	font-size: 0.8125rem;
+	font-weight: 700;
+	line-height: 1.5;
+	color: var(--text-primary);
+}
+.notice-text {
+	margin: 0;
+	font-size: 0.8125rem;
+	line-height: 1.5;
+	overflow-wrap: anywhere;
+}
+.notice-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-sm);
+	margin-top: 0.625rem;
+}
+/* the single action sits at the right of the line, as NotSetUpNotice's "Open" does: a small soft button in the tone's ink */
+.notice-action {
+	position: relative;
+	flex: none;
+	align-self: center;
+	padding: 4px 12px;
+	border: 0;
+	border-radius: var(--radius-control-sm);
+	background-color: color-mix(in srgb, currentColor 10%, transparent);
+	color: var(--notice-ink);
+	font-size: 0.75rem;
+	line-height: 1.25;
+	text-decoration: none;
+	cursor: pointer;
+	transition: background-color var(--duration-micro) var(--ease-out);
+}
+.notice-action:is(:hover, .is-hover) {
+	background-color: color-mix(in srgb, currentColor 16%, transparent);
+}
+.notice-action::after {
+	content: "";
+	position: absolute;
+	top: min(0px, calc((100% - var(--hit)) / 2));
+	bottom: min(0px, calc((100% - var(--hit)) / 2));
+	left: min(0px, calc((100% - var(--hit)) / 2));
+	right: min(0px, calc((100% - var(--hit)) / 2));
+}
+/* tones: the plain box is tinted; a card or a band keeps its own surface and tints its tile */
+.notice--accent {
+	--notice-ink: var(--accent-text);
+	--tile-bg: var(--accent-tint);
+	--tile-ink: var(--accent-text);
+	background-color: var(--accent-tint);
+	color: var(--text-primary);
+}
+.notice--accent .notice-icon {
+	color: var(--accent-text);
+}
+.notice--warning {
+	--notice-ink: var(--warning-text);
+	--tile-bg: color-mix(in srgb, var(--warning) 16%, transparent);
+	--tile-ink: var(--warning-text);
+	background-color: var(--warning-tint);
+	color: var(--text-primary);
+}
+.notice--warning .notice-icon {
+	color: var(--warning-text);
+}
+.notice--error {
+	--notice-ink: var(--danger);
+	--tile-bg: color-mix(in srgb, var(--danger) 16%, transparent);
+	--tile-ink: var(--danger);
+	background-color: var(--danger-tint);
+	color: var(--text-primary);
+}
+.notice--error .notice-icon {
+	color: var(--danger);
+}
+.notice--success {
+	--notice-ink: var(--success-text);
+	--tile-bg: color-mix(in srgb, var(--success) 16%, transparent);
+	--tile-ink: var(--success-text);
+	background-color: var(--success-tint);
+	color: var(--text-primary);
+}
+.notice--success .notice-icon {
+	color: var(--success-text);
+}
+
+/* shape: card. The icon is a tile: <span class="notice-icon"><i data-icon="shield-alert"></i></span> */
+.notice--card,
+.notice--band {
+	align-items: center;
+	gap: 12px;
+}
+.notice--card {
+	padding: 14px 16px;
+	border-radius: 14px;
+	background-color: var(--surface-raised);
+	color: var(--text-primary);
+	box-shadow: var(--shadow-pop);
+}
+/* a notice that is shown rises in; when its [hidden] comes back it fades and sinks a little, quicker */
+.notice:is(.notice--card, .notice--band) {
+	animation: kit-rise-in var(--duration-emphasis) var(--ease-emphasis);
+	transition:
+		opacity var(--duration-standard) var(--ease-in),
+		transform var(--duration-standard) var(--ease-in),
+		display var(--duration-standard) allow-discrete;
+}
+.notice:is(.notice--card, .notice--band)[hidden] {
+	opacity: 0;
+	transform: translateY(8px);
+}
+:is(.notice--card, .notice--band) > .notice-icon {
+	display: grid;
+	place-items: center;
+	width: 32px;
+	height: 32px;
+	margin: 0;
+	border-radius: var(--radius-control);
+	background-color: var(--tile-bg);
+	color: var(--tile-ink);
+}
+:is(.notice--card, .notice--band) .notice-title {
+	margin: 0;
+	font-size: var(--text-md);
+	line-height: 1.35;
+	text-wrap: balance; /* "You have been / signed out", never a lone "out" */
+}
+:is(.notice--card, .notice--band) .notice-text {
+	margin: 2px 0 0;
+	font-size: var(--text-sm);
+	line-height: 1.45;
+	color: var(--text-secondary);
+	text-wrap: pretty;
+}
+/* a pill on a raised card has a lighter tint, so its small text keeps 4.5:1 on the dark card too */
+.notice--card .pill--accent {
+	background-color: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+/* shape: float. A card of a fixed width, put inside a .notice-layer */
+.notice--float {
+	width: min(var(--notice-w), 100%);
+}
+/* a phone: the card spans the screen and its action drops to its own 44px row */
+[data-device="phone"] .notice--float {
+	flex-wrap: wrap;
+	align-items: flex-start;
+}
+/* the body's basis is 0, not its content's: a long line wraps inside the body, beside the tile, and does not push the
+   body under it (the action, 100% wide, is what takes the next row) */
+[data-device="phone"] .notice--float > .notice-body {
+	flex-basis: 0;
+}
+[data-device="phone"] .notice--float > :is(.btn-primary, .btn-secondary, .btn-ghost, .notice-action) {
+	flex: 1 1 100%;
+	min-height: 44px;
+}
+/* shape: band. In the flow, across the top of the main column: it takes room and covers nothing */
+.notice--band {
+	margin: 12px 12px 0;
+	padding: 10px 12px 10px 14px;
+}
+[data-device="phone"] .notice--band {
+	margin: 8px max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left));
+	padding: 10px 10px 10px 12px;
+}
+/* as today, a phone keeps the title and the action and drops the longer line */
+[data-device="phone"] .notice--band .notice-text {
+	display: none;
+}
+/* shape: note (a feature note). A card with a title row (title and a pill), the text, the action
+   under it and the X at the right; a phone lets the text run under the tile. The body's children
+   are placed straight into the card's grid. */
+.notice--note {
+	display: grid;
+	grid-template-columns: 36px minmax(0, 1fr) auto;
+	grid-template-areas:
+		"icon head close"
+		"icon text close"
+		"icon action close";
+	align-items: start;
+	gap: 0 12px;
+}
+.notice--note > .notice-body {
+	display: contents;
+}
+.notice--note > .notice-icon {
+	grid-area: icon;
+	width: 36px;
+	height: 36px;
+}
+.notice--note .notice-head {
+	grid-area: head;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+	min-height: 36px;
+}
+.notice--note .notice-title {
+	font-size: var(--text-base);
+	line-height: 1.3;
+}
+.notice--note .notice-text {
+	grid-area: text;
+	margin: -2px 0 0;
+}
+.notice--note .notice-actions {
+	grid-area: action;
+	justify-self: start;
+	margin-top: 10px;
+}
+.notice--note > .notice-close {
+	grid-area: close;
+	margin: -6px -8px 0 0;
+}
+[data-device="phone"] .notice--note {
+	padding: 12px 12px 12px 14px;
+	grid-template-areas:
+		"icon head close"
+		"text text text"
+		"action action action";
+}
+[data-device="phone"] .notice--note .notice-text {
+	margin-top: 8px;
+}
+[data-device="phone"] .notice--note > .notice-close {
+	margin: -4px -6px 0 0;
+}
+/* The notice layer: a click-through strip at the top of the MAIN column (absolute inside <main>, so
+   it centres on the column, not on the screen) that stacks floating notices. Above toasts. */
+.notice-layer {
+	position: absolute;
+	inset: 0 0 auto 0;
+	z-index: var(--z-notice);
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 8px;
+	padding: 16px 16px 0;
+	pointer-events: none;
+}
+.notice-layer > .notice {
+	pointer-events: auto; /* the layer lets clicks through; the card does not */
+}
+[data-device="phone"] .notice-layer {
+	padding: 8px max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
+}
+
+/* ==========================================================================
+   11. CHIPS, PILLS, BADGES (decision D)
+   chip   : something you press (a filter) or a thing attached to a message (removable)
+   pill   : a status word, never pressed
+   badge  : the kind of a thing (Document, Canvas), sentence case, never uppercase
+   ========================================================================== */
+.chip {
+	--chip-ink: var(--text-muted);
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+	max-width: 280px;
+	height: 32px;
+	padding: 0 10px;
+	border: 1px solid color-mix(in srgb, var(--chip-ink) 26%, var(--border-default) 74%);
+	border-radius: var(--radius-full);
+	background-color: color-mix(in srgb, var(--chip-ink) 7%, var(--surface-page) 93%);
+	color: var(--text-primary);
+	font-family: var(--font-sans);
+	font-size: var(--text-xs);
+	line-height: 1;
+	white-space: nowrap;
+	transition:
+		background-color var(--duration-micro) var(--ease-out),
+		border-color var(--duration-micro) var(--ease-out),
+		opacity var(--duration-micro) var(--ease-out);
+}
+button.chip,
+a.chip {
+	cursor: pointer;
+}
+.chip:is(:hover, .is-hover):not(span):not(:disabled) {
+	background-color: color-mix(in srgb, var(--chip-ink) 13%, var(--surface-page) 87%);
+}
+.chip:is([aria-pressed="true"], [aria-selected="true"], .is-selected) {
+	--chip-ink: var(--accent);
+	border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+	background-color: color-mix(in srgb, var(--accent) 10%, var(--surface-page) 90%);
+}
+.chip:is([aria-pressed="true"], [aria-selected="true"], .is-selected) .chip-label {
+	color: var(--accent-text);
+}
+.chip:disabled,
+.chip.is-disabled {
+	opacity: 0.45;
+	cursor: not-allowed;
+}
+.chip--accent {
+	--chip-ink: var(--accent);
+}
+.chip--warning {
+	--chip-ink: var(--warning);
+}
+.chip--dashed {
+	border-style: dashed;
+	background-color: transparent;
+}
+.chip .icon {
+	color: var(--chip-ink);
+}
+.chip-label {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	font-weight: 700;
+}
+/* a file chip keeps the start of its name and its extension: <span class="chip-label chip-label--file"><span class="chip-name">q3-board-summary</span><span class="chip-ext">.md</span></span> */
+.chip-label--file {
+	display: flex;
+}
+.chip-name {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.chip-ext {
+	flex: none;
+}
+.chip-count {
+	flex: none;
+	font-size: var(--text-2xs);
+	font-weight: 400;
+	color: var(--text-muted);
+	font-variant-numeric: tabular-nums;
+}
+.chip-meta {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	font-size: var(--text-2xs);
+	color: var(--text-muted);
+}
+.chip--removable {
+	padding-right: 4px;
+}
+.chip-remove {
+	position: relative;
+	display: inline-grid;
+	flex: none;
+	place-items: center;
+	width: 20px;
+	height: 20px;
+	padding: 0;
+	border: 0;
+	border-radius: var(--radius-full);
+	background: transparent;
+	color: var(--text-muted);
+	cursor: pointer;
+	transition:
+		background-color var(--duration-micro) var(--ease-out),
+		color var(--duration-micro) var(--ease-out);
+}
+.chip-remove:is(:hover, :focus-visible) {
+	background-color: color-mix(in srgb, var(--chip-ink) 16%, transparent);
+	color: var(--chip-ink);
+}
+/* the drawn size stays small; the touch target is 44px */
+:is(.chip, .chip-remove)::after {
+	content: "";
+	position: absolute;
+	top: min(0px, calc((100% - var(--hit)) / 2));
+	bottom: min(0px, calc((100% - var(--hit)) / 2));
+	left: min(0px, calc((100% - var(--hit)) / 2));
+	right: min(0px, calc((100% - var(--hit)) / 2));
+}
+span.chip::after {
+	content: none;
+}
+.chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	min-width: 0;
+}
+/* a chip row that is busy (results are loading): the whole row dims */
+.chips.is-busy {
+	opacity: 0.6;
+}
+/* a chip row can scroll sideways inside itself instead of wrapping. It pads itself so the 44px
+   hit area of a touch chip is not clipped by the scroll box. */
+.chips--scroll {
+	flex-wrap: nowrap;
+	overflow-x: auto;
+	padding-block: max(2px, calc((var(--hit) - 32px) / 2));
+	scrollbar-width: none;
+}
+/* the edges of a scrolling row fade where more chips are hidden (kit.js sets --fl and --fr from the scroll position) */
+.chips--fade {
+	--fl: 0px;
+	--fr: 0px;
+	-webkit-mask-image: linear-gradient(90deg, transparent 0, currentColor var(--fl), currentColor calc(100% - var(--fr)), transparent 100%);
+	mask-image: linear-gradient(90deg, transparent 0, currentColor var(--fl), currentColor calc(100% - var(--fr)), transparent 100%);
+}
+.chips--scroll::-webkit-scrollbar {
+	display: none;
+}
+.chips--scroll .chip {
+	flex: none;
+}
+
+.pill {
+	--pill-ink: var(--text-muted);
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 1px 9px;
+	border-radius: var(--radius-full);
+	background-color: transparent;
+	box-shadow: inset 0 0 0 1px var(--border-default);
+	color: var(--pill-ink);
+	font-size: 0.75rem;
+	font-weight: 500;
+	line-height: 1.5;
+	white-space: nowrap;
+}
+.pill-dot {
+	flex: none;
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background-color: currentColor;
+}
+.pill--neutral {
+	background-color: var(--surface-hover);
+	box-shadow: none;
+	color: var(--text-muted);
+}
+.pill--accent {
+	background-color: var(--accent-tint);
+	box-shadow: none;
+	color: var(--accent-text);
+}
+.pill--success {
+	background-color: var(--success-tint);
+	box-shadow: none;
+	color: var(--success-text);
+}
+.pill--warning {
+	background-color: var(--warning-tint);
+	box-shadow: none;
+	color: var(--warning-text);
+}
+.pill--danger {
+	background-color: var(--danger-tint);
+	box-shadow: none;
+	color: var(--danger);
+}
+
+.badge {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	height: 20px;
+	padding: 0 7px;
+	border-radius: var(--radius-sm);
+	background-color: var(--surface-hover);
+	color: var(--text-muted);
+	font-size: var(--text-2xs);
+	font-weight: 700;
+	line-height: 1;
+	white-space: nowrap;
+	text-transform: none;
+}
+.badge--accent {
+	background-color: var(--accent-tint);
+	color: var(--accent-text);
+}
+
+/* a count: "3" on a tab, "12" on a filter. The accent fill is for what needs attention; --tint is
+   the quiet one (a tinted fill, accent text); --sm is the 14px one that sits on a button's corner. */
+.count-badge,
+.tab-badge {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	min-width: 1.35rem;
+	height: 1.35rem;
+	padding: 0 0.35rem;
+	border-radius: 999px;
+	background-color: var(--accent);
+	color: var(--accent-contrast);
+	font-size: 0.72rem;
+	font-weight: 700;
+	line-height: 1;
+	font-variant-numeric: tabular-nums;
+}
+.count-badge--tint {
+	min-width: 18px;
+	height: 18px;
+	padding: 0 5px;
+	background-color: var(--accent-tint-strong);
+	color: var(--accent-text);
+	font-size: 0.6875rem;
+}
+.count-badge--sm {
+	min-width: 0.875rem;
+	height: 0.875rem;
+	padding: 0 0.1875rem;
+	font-size: 0.5625rem;
+}

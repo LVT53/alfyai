@@ -1,0 +1,93 @@
+<section data-topic="lists" data-title="Lists and tabs" data-hu-title="Listák és fülek">
+	<p class="kit-intro">A quiet list row (an icon or a thumbnail, a title, one meta line, a trailing menu), a section header in sentence case, tabs in the page switcher's look, and the other quiet furniture: a table, a card, a bulk bar. Modelled on the Knowledge Memory redesign: hairlines, a wash on hover, nothing shouty.</p>
+	<div class="kit-pane" data-view="before">
+		<img class="shot" data-only="desktop" src="img/051-knowledge-memory-index-desktop.png" alt="Today, desktop: the Knowledge Memory page">
+		<img class="shot" data-only="phone" src="img/051-knowledge-memory-index-phone.png" alt="Today, phone: the Knowledge Memory page">
+	</div>
+	<div class="kit-pane" data-view="after">
+		<div class="kit-sheet">
+			<h2 class="kit-h2">Tabs</h2>
+			<div class="tabs" role="tablist" aria-label="Knowledge Base" style="max-width: 560px">
+				<button type="button" class="tab" role="tab" id="g-tab-1" aria-selected="true" aria-controls="g-panel-1" data-hu="Emlékek">Memory</button>
+				<button type="button" class="tab" role="tab" id="g-tab-2" aria-selected="false" aria-controls="g-panel-2" tabindex="-1" data-hu="Dokumentumok">Documents</button>
+				<button type="button" class="tab" role="tab" id="g-tab-3" aria-selected="false" aria-controls="g-panel-3" tabindex="-1"><span data-hu="Áttekintés">Review</span><span class="tab-badge">3</span></button>
+			</div>
+			<div class="tab-panel kit-note" id="g-panel-1" role="tabpanel" aria-labelledby="g-tab-1" style="padding: 12px 4px" data-hu="Az Alfy által megjegyzett dolgok.">What Alfy remembers.</div>
+			<div class="tab-panel kit-note" id="g-panel-2" role="tabpanel" aria-labelledby="g-tab-2" style="padding: 12px 4px" hidden data-hu="A feltöltött és az Alfy által készített fájlok.">Files you uploaded and files Alfy made.</div>
+			<div class="tab-panel kit-note" id="g-panel-3" role="tabpanel" aria-labelledby="g-tab-3" style="padding: 12px 4px" hidden data-hu="Három emlék vár a jóváhagyásodra.">Three memories wait for you to look at them.</div>
+
+			<h2 class="kit-h2" data-hu="Szakaszfejléc és sorok">Section header and rows</h2>
+			<div class="card" style="max-width: 680px; padding: 8px 8px 4px">
+				<div class="section-head" style="padding: 8px 12px 4px"><span class="section-title" data-hu="Legutóbbi">Recent</span><span class="section-count">4</span></div>
+				<div class="list">
+					<div class="list-row hover-host"><button type="button" class="list-main"><span class="list-lead"><i data-icon="file-text" data-size="18" data-stroke="1.75"></i></span><span class="list-text"><span class="list-title">Q3 board summary</span><span class="list-meta" data-hu="Dokumentum · szerkesztve 2 napja">Document · edited 2 days ago</span></span></button><div class="list-trail"><button type="button" class="btn-icon-bare btn-sm hover-show" data-menu="g-list-menu" aria-haspopup="menu" aria-expanded="false" aria-label="More"><i data-icon="ellipsis" data-size="16" data-stroke="2"></i></button></div></div>
+					<div class="list-row hover-host"><button type="button" class="list-main"><span class="list-lead"><i data-icon="file-spreadsheet" data-size="18" data-stroke="1.75"></i></span><span class="list-text"><span class="list-title">revenue-by-segment.csv</span><span class="list-meta" data-hu="CSV · 1,2 KB · most készült">CSV · 1.2 KB · made just now</span></span></button><div class="list-trail"><span class="pill pill--accent" data-hu="Új">New</span><button type="button" class="btn-icon-bare btn-sm hover-show" data-menu="g-list-menu" aria-haspopup="menu" aria-expanded="false" aria-label="More"><i data-icon="ellipsis" data-size="16" data-stroke="2"></i></button></div></div>
+					<div class="list-row hover-host"><button type="button" class="list-main"><img class="list-thumb" src="img/home-phone.png" alt=""><span class="list-text"><span class="list-title">Kitchen plan v2</span><span class="list-meta" data-hu="Kép · 840 KB">Picture · 840 KB</span></span></button><div class="list-trail"><button type="button" class="btn-icon-bare btn-sm hover-show" data-menu="g-list-menu" aria-haspopup="menu" aria-expanded="false" aria-label="More"><i data-icon="ellipsis" data-size="16" data-stroke="2"></i></button></div></div>
+					<div class="list-row hover-host"><button type="button" class="list-main"><span class="list-lead"><i data-icon="sparkles" data-size="18" data-stroke="1.75"></i></span><span class="list-text"><span class="list-title" data-hu="Terv-kritikus">Plan Critic</span><span class="list-meta" data-hu="Átnézi a terveidet, és megmondja, mi hiányzik.">Reads your plan and says what is missing.</span></span></button><div class="list-trail"><button type="button" class="switch switch--sm" role="switch" aria-checked="true" aria-label="Plan Critic"></button><button type="button" class="btn-icon-bare btn-sm hover-show" data-menu="g-list-menu" aria-haspopup="menu" aria-expanded="false" aria-label="More"><i data-icon="ellipsis" data-size="16" data-stroke="2"></i></button></div></div>
+				</div>
+			</div>
+			<p class="kit-note" style="margin-top: 6px" data-hu="Az ⋯ gomb asztalon csak fölé víve vagy fókuszban látszik; érintőn mindig látszik.">The ⋯ shows on hover or focus on desktop and is always shown on touch. Put .hover-host on the row and .hover-show on the control.</p>
+			<div class="menu" id="g-list-menu" role="menu" aria-label="Row options" hidden>
+				<button type="button" class="menu-item" role="menuitem"><i data-icon="pencil" data-size="16" data-stroke="2"></i><span class="menu-text" data-hu="Átnevezés">Rename</span></button>
+				<button type="button" class="menu-item" role="menuitem"><i data-icon="download" data-size="16" data-stroke="2"></i><span class="menu-text" data-hu="Letöltés">Download</span></button>
+				<div class="menu-sep" role="separator"></div>
+				<button type="button" class="menu-item menu-item--danger" role="menuitem"><i data-icon="trash-2" data-size="16" data-stroke="2"></i><span class="menu-text" data-hu="Törlés">Delete</span></button>
+			</div>
+
+			<h2 class="kit-h2" data-hu="Tömeges sáv">Bulk bar</h2>
+			<div class="toolbar toolbar--floating" role="toolbar" aria-label="Selection" style="max-width: 560px"><span class="toolbar-count" data-hu="3 kijelölve">3 selected</span><button type="button" class="btn-secondary btn-sm"><i data-icon="download" data-size="14" data-stroke="2"></i><span data-hu="Letöltés">Download</span></button><button type="button" class="btn-secondary btn-sm"><i data-icon="folder-plus" data-size="14" data-stroke="2"></i><span data-hu="Projekthez">Add to project</span></button><button type="button" class="btn-danger btn-sm"><i data-icon="trash-2" data-size="14" data-stroke="2"></i><span data-hu="Törlés">Delete</span></button></div>
+
+			<h2 class="kit-h2" data-hu="A sor-család: egy felépítés, néhány módosító">The list-row family: one anatomy, a few modifiers</h2>
+			<div class="kit-grid" style="--col: 380px">
+				<div class="g-cell"><div class="card card--flush">
+					<label class="list-row list-row--pick"><span class="list-check"><input type="checkbox" class="checkbox" aria-label="Select"></span><span class="list-main"><span class="list-lead"><i data-icon="file-text" data-size="18" data-stroke="1.75"></i></span><span class="list-text"><span class="list-title clamp" data-hu="Egy nagyon hosszú fájlnév, amely két sorba törik, mert a clamp két sorban vágja le.pdf">A very long file name that wraps to two lines because clamp cuts it at two lines.pdf</span><span class="list-meta" data-hu="PDF · 2,4 MB">PDF · 2.4 MB</span></span><span class="list-time">12:40</span></span></label>
+					<label class="list-row list-row--pick is-selected"><span class="list-check"><input type="checkbox" class="checkbox" checked aria-label="Select"></span><span class="list-main"><span class="list-lead"><i data-icon="file-spreadsheet" data-size="18" data-stroke="1.75"></i></span><span class="list-text"><span class="list-title" data-hu="Q3 bevétel.xlsx">Q3 revenue.xlsx</span><span class="list-meta" data-hu="Kijelölve">Selected</span></span></span></label>
+					<div class="list-row"><div class="list-main list-main--static"><span class="list-lead"><i data-icon="sparkles" data-size="18" data-stroke="1.75"></i></span><span class="list-text"><span class="list-title" data-hu="Csak olvasható sor">A read-only row</span><span class="list-meta">list-main--static</span></span></div></div>
+					<div class="list-row is-off"><div class="list-main"><span class="list-lead"><i data-icon="plug" data-size="18" data-stroke="1.75"></i></span><span class="list-text"><span class="list-title" data-hu="Kikapcsolt elem">A switched-off item</span><span class="list-meta">.is-off</span></span></div></div>
+					<div class="list-row list-row--child"><div class="list-main"><span class="list-text"><span class="list-title" data-hu="Egy változat a fenti alatt">A variant under its parent</span><span class="list-meta">list-row--child</span></span></div></div>
+					<div class="list-more"><button type="button" class="btn-ghost btn-sm"><span data-hu="Továbbiak megjelenítése">Show more</span><span class="list-more-count">4</span></button></div>
+				</div><div class="kit-label">list-row--pick (is-selected), list-main--static, is-off, list-row--child, list-more</div></div>
+				<div class="g-cell"><div class="card card--flush" style="padding: 6px !important">
+					<div class="section-head section-head--inset"><span class="section-title" data-hu="Fájlok">Files</span><span class="section-count">3</span></div>
+					<div class="list-row list-row--option list-row--lg is-active" role="option" aria-selected="true"><span class="list-lead list-lead--thumb"><i data-icon="image" data-size="22" data-stroke="1.75"></i><span class="list-dur">0:42</span></span><span class="list-text"><span class="list-title" data-hu="Balatoni nyaralás">Balaton holiday</span><span class="list-meta" data-hu="Videó · tegnap">Video · yesterday</span><span class="list-snip" data-hu="A <mark>nyaralás</mark> legjobb pillanatai">The best moments of the <mark>holiday</mark></span></span></div>
+					<div class="list-row list-row--option" role="option"><span class="list-lead"><i data-icon="file-text" data-size="18" data-stroke="1.75"></i></span><span class="list-text"><span class="list-title" data-hu="Éves jelentés">Annual report</span><span class="list-meta" data-hu="Dokumentum">Document</span></span><span class="list-trail"><kbd class="kbd">Enter</kbd></span></div>
+					<div class="list-more list-more--start" style="--list-more-indent: 64px"><button type="button" class="btn-ghost btn-sm"><span data-hu="Összes megjelenítése">Show all</span><span class="list-more-count">12</span></button></div>
+				</div><div class="kit-label">list-row--option + --lg (is-active = the keyboard cursor), list-lead--thumb + list-dur, list-snip, section-head--inset, list-more--start</div></div>
+			</div>
+
+			<h2 class="kit-h2" data-hu="Eszköztárak">Toolbars</h2>
+			<div class="kit-grid" style="--col: 420px">
+				<div class="g-cell"><div class="list-tools"><div class="search"><i data-icon="search" data-size="16" data-stroke="1.8"></i><input type="search" placeholder="Search" data-hu-placeholder="Keresés" aria-label="Search"></div><button type="button" class="btn-secondary btn-sm"><i data-icon="filter" data-size="14" data-stroke="2"></i><span data-hu="Szűrő">Filter</span></button></div><div class="kit-label">list-tools: the search grows, the buttons keep their size</div></div>
+				<div class="g-cell"><div class="toolbar toolbar--dock" style="position: relative; bottom: auto; margin-top: 0"><span class="toolbar-count" data-hu="3 kijelölve">3 selected</span><button type="button" class="btn-ghost btn-sm"><i data-icon="download" data-size="14" data-stroke="2"></i><span data-hu="Letöltés">Download</span></button><button type="button" class="btn-danger btn-sm"><i data-icon="trash-2" data-size="14" data-stroke="2"></i><span data-hu="Törlés">Delete</span></button></div><div class="kit-label">toolbar--dock (sticky at the bottom; the count is at the left by default)</div></div>
+				<div class="g-cell"><div class="toolbar toolbar--pill" style="width: max-content"><button type="button" class="btn-icon btn-sm" aria-label="Zoom out"><i data-icon="zoom-out" data-size="16" data-stroke="2"></i></button><span class="toolbar-value">120%</span><button type="button" class="btn-icon btn-sm" aria-label="Zoom in"><i data-icon="zoom-in" data-size="16" data-stroke="2"></i></button><span class="toolbar-sep"></span><button type="button" class="btn-icon btn-sm" aria-label="Fit"><i data-icon="maximize-2" data-size="16" data-stroke="2"></i></button></div><div class="kit-label">toolbar--pill + toolbar-value + toolbar-sep (toolbar--overlay puts it over a viewer)</div></div>
+				<div class="g-cell"><div class="toolbar toolbar--bar" style="width: 100%"><button type="button" class="btn-icon-bare btn-sm" aria-label="Bold"><i data-icon="bold" data-size="16" data-stroke="2"></i></button><button type="button" class="btn-icon-bare btn-sm" aria-label="Italic"><i data-icon="italic" data-size="16" data-stroke="2"></i></button><span class="toolbar-sep"></span><button type="button" class="btn-icon-bare btn-sm" aria-label="List"><i data-icon="list" data-size="16" data-stroke="2"></i></button></div><div class="kit-label">toolbar--bar: a flat row under a header</div></div>
+			</div>
+
+			<h2 class="kit-h2" data-hu="Átnevezés a helyén, fülsáv, táblázat-változatok">Inline edit, the tab strip, table variants</h2>
+			<div class="kit-grid" style="--col: 380px">
+				<div class="g-cell"><div class="inline-edit"><input class="input input-sm" value="Balaton holiday" aria-label="Name"><button type="button" class="btn-icon-bare btn-sm is-on" aria-label="Save"><i data-icon="check" data-size="16" data-stroke="2"></i></button><button type="button" class="btn-icon-bare btn-sm" aria-label="Cancel"><i data-icon="x" data-size="16" data-stroke="2"></i></button></div><div class="kit-label">inline-edit</div><div class="inline-edit inline-edit--title" style="margin-top: 10px"><input class="input input-sm" value="Q3 Revenue Program" aria-label="Title"><button type="button" class="btn-icon-bare btn-sm is-on" aria-label="Save"><i data-icon="check" data-size="16" data-stroke="2"></i></button></div><div class="kit-label">inline-edit--title (serif)</div></div>
+				<div class="g-cell"><div class="tab-strip"><div class="tab-strip-item" aria-current="true"><button type="button" class="tab-strip-main" data-hu="Éves jelentés">Annual report</button><button type="button" class="btn-icon-bare btn-sm tab-strip-more" aria-label="More"><i data-icon="x" data-size="14" data-stroke="2"></i></button></div><div class="tab-strip-item"><button type="button" class="tab-strip-main" data-hu="Jegyzetek">Notes</button><button type="button" class="btn-icon-bare btn-sm tab-strip-more" aria-label="More"><i data-icon="x" data-size="14" data-stroke="2"></i></button></div></div><div class="kit-label">tab-strip (closable, scrolls inside itself)</div></div>
+				<div class="g-cell"><div class="table-wrap table-wrap--framed"><table class="table table--fixed table--compact"><col style="--w: 130px"><col><col style="--w: 70px"><thead><tr><th><button type="button" class="table-sort" aria-sort="ascending"><span data-hu="Név">Name</span><i data-icon="arrow-up" data-size="12" data-stroke="2"></i></button></th><th data-hu="Fajta">Kind</th><th class="table-num" data-hu="Méret">Size</th></tr></thead><tbody><tr><td>q3.xlsx</td><td class="is-muted" data-hu="Táblázat">Sheet</td><td class="table-num">2 MB</td></tr><tr><td>plan.md</td><td class="is-muted" data-hu="Dokumentum">Document</td><td class="table-num">8 KB</td></tr></tbody></table></div><div class="kit-label">table-wrap--framed, table--fixed (&lt;col style="--w"&gt;), table--compact, td.is-muted</div></div>
+				<div class="g-cell"><div class="spec-row"><span class="tile tile--md tile--danger"><i data-icon="circle-alert" data-size="16" data-stroke="2"></i></span><span class="tile tile--md tile--warning"><i data-icon="triangle-alert" data-size="16" data-stroke="2"></i></span><span class="tile tile--md tile--success"><i data-icon="check" data-size="16" data-stroke="2"></i></span><span class="tile tile--md tile--ghost"><i data-icon="file" data-size="16" data-stroke="2"></i></span><span class="avatar avatar--md">AL</span></div><div class="kit-label">tile--md, --danger, --warning, --success, --ghost; avatar--md</div></div>
+			</div>
+
+			<h2 class="kit-h2" data-hu="Táblázat">Table</h2>
+			<div class="card" style="padding: 4px 8px; max-width: 760px">
+				<div class="table-wrap"><table class="table">
+					<thead><tr>
+						<th><button type="button" class="table-sort"><span data-hu="Név">Name</span><i data-icon="arrow-up-down" data-size="13" data-stroke="2"></i></button></th>
+						<th data-hu="Fajta">Kind</th>
+						<th><button type="button" class="table-sort"><span data-hu="Módosítva">Changed</span><i data-icon="arrow-down" data-size="13" data-stroke="2"></i></button></th>
+						<th class="table-num" data-hu="Méret">Size</th>
+						<th><span class="sr-only">Actions</span></th>
+					</tr></thead>
+					<tbody>
+						<tr><td>q3-board-summary.md</td><td><span class="badge">Document</span></td><td class="muted">Nov 30</td><td class="table-num muted">160 B</td><td><button type="button" class="btn-icon-bare btn-sm" aria-label="More"><i data-icon="ellipsis" data-size="16" data-stroke="2"></i></button></td></tr>
+						<tr><td>revenue-by-segment.csv</td><td><span class="badge">CSV</span></td><td class="muted">Nov 30</td><td class="table-num muted">1.2 KB</td><td><button type="button" class="btn-icon-bare btn-sm" aria-label="More"><i data-icon="ellipsis" data-size="16" data-stroke="2"></i></button></td></tr>
+						<tr><td>balatoni-koltsegvetes.csv</td><td><span class="badge">CSV</span></td><td class="muted">Nov 28</td><td class="table-num muted">2.4 KB</td><td><button type="button" class="btn-icon-bare btn-sm" aria-label="More"><i data-icon="ellipsis" data-size="16" data-stroke="2"></i></button></td></tr>
+					</tbody>
+				</table></div>
+			</div>
+		</div>
+	</div>
+</section>

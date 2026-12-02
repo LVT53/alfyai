@@ -1,0 +1,294 @@
+/* =============================================================================
+   The composer page: page-local CSS. The kit is linked as it is and nothing here restyles one of its pieces.
+   This file places kit pieces and styles the few pieces that belong to this page:
+   .cmp-*  the composer's layout (the field, the strips above it, the toolbar under it) and the demo around it
+   .room-* the text lines of the room-used card (named as on the Chat page)
+   ============================================================================= */
+
+/* ---------- the composer ---------- */
+.cmp {
+	/* one row of controls: Send is 40px, 44px on a phone */
+	--cmp-row: 40px;
+	--cmp-lines: 8; /* the field grows to this many lines, then scrolls */
+}
+[data-device="phone"] .cmp {
+	--cmp-row: 44px;
+	--cmp-lines: 5;
+}
+/* with the keyboard up the field may only take a few lines */
+[data-kb="on"] .cmp {
+	--cmp-lines: 3;
+}
+
+/* the field: the words on the left, the one button on the right. Its box is the kit's field-surface around it. */
+.cmp-line {
+	--cmp-pad-y: calc((var(--cmp-row) - 1.5em) / 2); /* a line of text centred in the row */
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	grid-template-areas: "input end";
+	align-items: end;
+	column-gap: 6px;
+	padding: 4px 4px 4px 12px;
+}
+/* a phone is narrow: once the text needs a second line, the button drops under it, at the right */
+[data-device="phone"] .cmp-line.is-grown {
+	--cmp-pad-y: 10px; /* one line of 16px text is still a 44px target */
+	grid-template-areas: "input input" ". end";
+}
+
+/* the text control is the kit's input--grow: it takes its line cap and the room above and below one line as parameters */
+.cmp-input {
+	grid-area: input;
+	--lines: var(--cmp-lines);
+	--grow-pad: var(--cmp-pad-y);
+}
+
+/* Send, Stop and Send follow-up: one button (or two while an update is running) */
+.cmp-end {
+	grid-area: end;
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	height: var(--cmp-row);
+}
+
+/* the queued follow-up and the edit line: quiet lines above the field (the attachments are the kit's composer-chips) */
+.cmp-strips {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	margin-bottom: 8px;
+}
+.cmp-strips:empty {
+	display: none;
+}
+/* a picture chip carries its own small thumbnail */
+.cmp-thumb {
+	flex: none;
+	width: 20px;
+	height: 20px;
+	border-radius: 6px;
+	object-fit: cover;
+}
+/* one quiet line with words and a button or two: "Queued next" and "Editing" */
+.cmp-strip {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 36px;
+	padding: 0 4px 0 12px;
+	font-size: var(--text-sm);
+	color: var(--text-muted);
+}
+.cmp-strip > i,
+.cmp-strip > svg {
+	flex: none;
+}
+.cmp-strip-label {
+	flex: none;
+	color: var(--text-primary);
+}
+.cmp-strip-preview {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+/* the queued follow-up: a pill with the queued chip's dashed edge (it is waiting for the next turn, not part of this one) */
+.cmp-strip--queued {
+	border: 1px dashed color-mix(in srgb, var(--text-muted) 34%, var(--border-default) 66%);
+	border-radius: 999px;
+}
+/* the edit line has no box: a muted pencil, a bold label, a quiet Cancel */
+.cmp-strip--edit {
+	padding-left: 4px;
+}
+.cmp-strip--edit .cmp-strip-label {
+	flex: 1 1 auto;
+	min-width: 0;
+	font-weight: 700;
+}
+.cmp-strip-label.is-warning {
+	color: var(--danger);
+}
+
+/* the pills under the field and the ring at the end of the row are the kit's composer-toolbar */
+.cmp-hint {
+	margin: 6px 4px 0;
+	text-align: right;
+	font-size: var(--text-xs);
+	color: var(--text-muted);
+}
+
+/* ---------- the room-used card the ring opens: its text lines (the bar, legend and notice are the kit's) ---------- */
+.room-head {
+	margin: 0 0 var(--space-md);
+	font-size: var(--text-base);
+	font-weight: 700;
+	line-height: 1.35;
+	color: var(--text-primary);
+}
+.room-meter,
+.room-legend,
+.room-warning {
+	margin: 0 0 var(--space-md);
+}
+.room-summed {
+	margin: 0 0 var(--space-md);
+	font-size: var(--text-xs);
+	line-height: 1.5;
+	color: var(--text-muted);
+}
+.room-cost {
+	margin: 0;
+	padding-top: var(--space-sm);
+	border-top: 1px solid var(--border-subtle);
+	font-size: var(--text-sm);
+	line-height: 1.5;
+	color: var(--text-muted);
+}
+.room-cost strong {
+	color: var(--text-primary);
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+}
+
+/* ---------- the pretend chat: a caret while words arrive, the message held for editing ---------- */
+.cmp-caret::after {
+	content: "";
+	display: inline-block;
+	width: 2px;
+	height: 1.1em;
+	margin-left: 2px;
+	vertical-align: text-bottom;
+	background-color: var(--text-muted);
+	animation: cmp-blink 1s steps(2, start) infinite;
+}
+@keyframes cmp-blink {
+	to {
+		visibility: hidden;
+	}
+}
+.cmp-faded {
+	opacity: 0.45;
+}
+
+/* ---------- the phone's keyboard, drawn only to check what is left of the screen ---------- */
+.cmp-keyboard {
+	display: none;
+	flex: none;
+	flex-direction: column;
+	gap: 8px;
+	height: 344px;
+	padding: 6px 4px 30px;
+	background-color: color-mix(in srgb, var(--text-primary) 12%, var(--surface-page));
+}
+[data-kb="on"] .cmp-keyboard {
+	display: flex;
+}
+.cmp-keys {
+	display: flex;
+	justify-content: center;
+	gap: 5px;
+}
+.cmp-key {
+	flex: 1 1 0;
+	max-width: 34px;
+	height: 44px;
+	border-radius: 6px;
+	background-color: var(--surface-raised);
+	box-shadow: var(--shadow-sm);
+}
+.cmp-key--wide {
+	flex: 0 0 44px;
+	max-width: none;
+	background-color: color-mix(in srgb, var(--text-primary) 14%, var(--surface-page));
+}
+.cmp-key--space {
+	flex: 1 1 auto;
+	max-width: none;
+}
+.cmp-key--action {
+	flex: 0 0 84px;
+	max-width: none;
+}
+.cmp-suggest {
+	display: flex;
+	justify-content: space-around;
+	align-items: center;
+	height: 36px;
+	font-size: var(--text-sm);
+	color: var(--text-secondary);
+}
+
+/* ---------- Home and a project page: the context around the composer ---------- */
+.cmp-incog-arm {
+	position: absolute;
+	top: 12px;
+	right: 16px;
+}
+.cmp-spark {
+	flex: none;
+	font-size: var(--text-xs);
+	color: var(--text-muted);
+}
+[data-device="phone"] .cmp-spark {
+	display: none;
+}
+.cmp-below {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-md);
+	margin-top: var(--space-lg);
+}
+.cmp-pcards {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 12px;
+}
+[data-device="phone"] .cmp-pcards {
+	display: flex;
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+[data-device="phone"] .cmp-pcards::-webkit-scrollbar {
+	display: none;
+}
+[data-device="phone"] .cmp-pcards > * {
+	flex: none;
+	width: 70%;
+}
+.cmp-pcard-name {
+	font-size: var(--text-md);
+	font-weight: 700;
+}
+.cmp-pcard-meta {
+	font-size: var(--text-xs);
+	color: var(--text-muted);
+}
+.cmp-project-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	margin: 8px 0 0;
+}
+.cmp-place-head {
+	display: flex;
+	align-items: flex-end;
+	justify-content: space-between;
+	gap: 16px;
+	margin-bottom: 20px;
+}
+
+/* ---------- "Where it went": the table keeps its width on a phone (the kit's table-wrap scrolls it) ---------- */
+.cmp-map {
+	min-width: 640px;
+}
+.cmp-map th,
+.cmp-map td {
+	vertical-align: top;
+}
+.cmp-map tbody th {
+	width: 30%;
+}

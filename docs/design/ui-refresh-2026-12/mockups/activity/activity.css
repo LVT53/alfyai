@@ -1,0 +1,37 @@
+/* Page-local CSS for the "activity" mockup: Your activity (the full view behind Settings > Your activity)
+   and Administration > Analytics.
+
+   Every piece here is the kit's (README 6.10): stat, meter and legend, chart, data table, period nav, block head.
+   This file only places them and styles the few parts that belong to this page alone, under the act- prefix.
+   Tokens from the kit only; nothing literal for colour. */
+
+/* a column of blocks: the headline, the tiles, the chart, the table */
+.act-stack { display: flex; flex-direction: column; gap: var(--space-xl); min-width: 0; }
+.act-stack > * { min-width: 0; }
+/* a second block under the first in one pane (the retired models under the live ones) */
+.act-gap { margin-top: var(--space-xl); }
+/* the full view is a sub-page: one narrow column */
+.act-col { max-width: 760px; }
+
+/* the kit's stat-row takes its column count as a parameter (--cols): six tiles are three across (two on a phone), and the
+   Settings card's three stats always three across */
+.act-tiles > .stat-row[data-count="6"] { --cols: 3; }
+[data-device="phone"] .act-tiles > .stat-row[data-count="6"] { --cols: 2; }
+.act-summary-stats { --cols: 3; margin-bottom: var(--space-md); }
+
+/* the filters of Usage by model and Tools & latency: the selects share the row, the tick keeps its size */
+.act-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.act-filters > .act-field { flex: 1 1 150px; min-width: 0; }
+.act-filters > .check { flex: none; }
+/* the search above a table is a kit list-tools row; it only needs room under it */
+.act-tools { margin-bottom: var(--space-sm); }
+
+/* "Saved" beside the Excluded users heading */
+.act-save { font-size: var(--text-sm); color: var(--text-muted); }
+.act-save.is-saved { color: var(--success-text); }
+/* the people left out of the numbers: one tick each, in as many columns as fit */
+.act-leftout { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 0 var(--space-md); }
+.act-leftout small { margin-left: 6px; font-size: var(--text-xs); color: var(--text-muted); }
+
+/* a section that another page draws: the index still has to land somewhere */
+.act-stub { margin: 0; padding: var(--space-md); border: 1px dashed var(--border-default); border-radius: var(--radius-lg); font-size: var(--text-sm); color: var(--text-muted); }

@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in and public pages</title>
+<!-- The pages a visitor can open without signing in, as one family: sign in, the error page, About and Privacy. They are the
+     siblings of the drawn "AlfyAI is updating" page (no boxed card: the page ground, the gold mark, a serif title, one muted line).
+     The kit is linked as it is; the public frame (top bar, language switch, foot, column) is the kit's (94-public.css). The frames are
+     filled by public.js (behaviour) from public-data.js (every word) and public-chrome.js (the sidebar around a signed-in error).
+     Everything page-local is in public.css. -->
+<link rel="stylesheet" href="../kit/kit.css">
+<link rel="stylesheet" href="public.css">
+</head>
+<body data-kit-name="Sign in and public pages">
+<main class="kit-main">
+
+	<!-- ====================================================================== -->
+	<!-- TOPIC 1: Sign in                                                        -->
+	<!-- ====================================================================== -->
+	<section data-topic="signin" data-title="Sign in">
+		<p class="kit-intro">The sign-in page, in the family of the drawn “AlfyAI is updating” page: no card, the gold mark, a serif title, one muted line, then the fields. Everything is live: type, press Sign in, try the code step. The State switch jumps to any state, and the foot's links and the mark take you to the other pages.</p>
+
+		<h2 class="kit-h2">What changes</h2>
+		<ul class="kit-changes">
+			<li>A boxed 448px card with a border and a shadow → no card: the gold mark, a serif “Sign in” and one muted line on the page ground, like the updating page.</li>
+			<li>A tinted-outline button and 15.2px fields (iOS likely zooms in) → the Soft kit's solid clay button and soft fields, 44px high and 16px on a phone.</li>
+			<li>The password eye is 14px and skipped by Tab → a real 44px button you can tab to. The code step's two 28px links become 44px text buttons.</li>
+			<li>Outlined error lines, and “Invalid email or password” in English even on a Hungarian card → kit notices under the fields: “Wrong email or password.”, the session line, “Too many tries. Wait 8 seconds, then try again.” (the real wait; today “wait a moment”) and “AlfyAI is restarting. Try again in a minute.” instead of a proxy page's HTML.</li>
+			<li>A pasted “123 456” is likely cut to five digits and a wrong code likely loses the caret → one large code field that sends itself on the sixth digit and takes “123 456”. A wrong code says “4 tries left.” and clears the field; the fifth sends you back to the password.</li>
+			<li>A card that links nowhere, English on every hard load → “Forgot your password? Ask your admin.”, a foot (About, Privacy) and “English | Magyar”: English is the default, and your choice is remembered on this device (a cookie), outside your account. After sign-in you land on the address you came for (try the switch).</li>
+		</ul>
+
+		<div class="kit-controls">
+			<span class="small muted">State</span>
+			<div class="chips" role="group" aria-label="State" data-single data-pb-seg="signin-state"></div>
+			<span class="row" style="--gap: 8px"><button type="button" class="switch switch--sm" role="switch" aria-checked="false" aria-label="Came from a link to a chat" data-pb-toggle="chatlink"></button><span class="small">Came from a link to a chat</span></span>
+		</div>
+		<p class="kit-note">Try it: type any email and any password to reach the code step; the password “wrong” shows the error. The right code is 123456 (a pasted “123 456” works too); any other code counts down five tries. The backup code is ABCDE-12345. The switch decides where a successful sign-in lands: Home, or the chat you came for.</p>
+
+		<div class="kit-pane" data-view="before">
+			<div class="shot-wrap">
+				<div class="kit-figs"><figure class="kit-fig" data-only="desktop"><img class="shot" src="img/pub-signin-before-desktop.png" alt="Today, desktop: the sign-in card, with a tinted-outline Sign in button"><figcaption>Today: a bordered, shadowed card. A signed-out visitor to any unknown address lands here too (a 404 is never shown signed out).</figcaption></figure><figure class="kit-fig" data-only="desktop" style="--fw: 0.55"><img class="shot" src="img/pub-signin-error-before-desktop.png" alt="Today, desktop: the sign-in card with the error line Invalid email or password"><figcaption>Today: “Invalid email or password”, English only, in an outlined line.</figcaption></figure></div>
+				<div class="kit-figs"><figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" src="img/pub-signin-before-phone.png" alt="Today, phone: the sign-in card"><figcaption>Today, phone: the same card, with no safe-area padding and 15.2px fields.</figcaption></figure><figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" src="img/pub-signin-error-before-phone.png" alt="Today, phone: the card with the error line"><figcaption>Today, phone: the outlined error line.</figcaption></figure></div>
+			</div>
+		</div>
+
+		<div class="kit-pane" data-view="after">
+			<div class="frame-desktop"><div class="pb-stage" data-pb-scene="signin:desktop"></div></div>
+			<div class="frame-phone"><div class="pb-stage" data-pb-scene="signin:phone"></div></div>
+		</div>
+
+		<h2 class="kit-h2">Decided on 2 December</h2>
+		<ul class="kit-changes" data-pb-decisions="signin"></ul>
+	</section>
+
+	<!-- ====================================================================== -->
+	<!-- TOPIC 2: Errors                                                         -->
+	<!-- ====================================================================== -->
+	<section data-topic="errors" data-title="Errors">
+		<p class="kit-intro">The error page. Inside the app an error keeps the sidebar exactly as it was (closed here by default; an error never opens or closes it) and shows the kit's empty state in the main column: an icon, a serif title, one line, actions. Signed out it is the public family's frame. When SvelteKit itself fails, a static page in the same family is the last resort. No code is on screen.</p>
+
+		<h2 class="kit-h2">What changes</h2>
+		<ul class="kit-changes">
+			<li>A bare “Page not found”, “404” and Go home card → the empty state in the main column: “This page doesn't exist”, one line, Go home. No number on screen.</li>
+			<li>An error page that replaces the whole shell, sidebar included → the error keeps the sidebar exactly as it was and never opens or closes it: closed looks better here, but an open one stays open (the Sidebar switch; a phone keeps its drawer).</li>
+			<li>“Try reloading the page” with no Reload button → “Reload the page. If it keeps happening, tell your admin.” with Reload and Go home.</li>
+			<li>An unknown chat or project jumps Home without a word → “This chat doesn't exist”, “It may have been deleted.”, Go home (a project says the same).</li>
+			<li>SvelteKit's bare “500 / Internal Error” when the server itself fails → a static src/error.html in the family: the mark, “Something went wrong”, Reload. It has no server, so it is the one page that follows the browser's language.</li>
+			<li>A signed-out visitor never sees a 404 (they are sent to sign in) → unchanged. If a public page itself fails, the family frame shows “Something went wrong”.</li>
+		</ul>
+
+		<div class="kit-controls">
+			<span class="small muted">State</span>
+			<div class="chips" role="group" aria-label="State" data-single data-pb-seg="errors-state"></div>
+			<span class="row phone-hide" style="--gap: 8px"><span class="small muted">Sidebar (desktop)</span>
+				<div class="seg seg--sm" role="group" aria-label="Sidebar" data-pb-sidebar>
+					<button type="button" class="seg-option" aria-pressed="true" data-value="closed">Closed</button>
+					<button type="button" class="seg-option" aria-pressed="false" data-value="open">Open</button>
+				</div></span>
+			<button type="button" class="btn-ghost btn-sm" data-pb-act="unhome" hidden><i data-icon="rotate-ccw" data-size="16" data-stroke="2"></i>Back to the error</button>
+		</div>
+		<p class="kit-note">Press Go home to see Home with the sidebar as it was, Reload for the reload, or the State switch for another case. The Sidebar switch opens and closes the sidebar, as a person would (so does the rail's expand button): the error never does. The last case is the real file, fallback/error.html, in a frame.</p>
+
+		<div class="kit-pane" data-view="before">
+			<div class="shot-wrap">
+				<div class="kit-figs"><figure class="kit-fig" data-only="desktop" style="--fw: 0.7"><img class="shot" src="img/pub-404-before-desktop.png" alt="Today, desktop: the Page not found card with 404 and Go home, no sidebar"><figcaption>Today: a signed-in 404 is a card with the number 404 and one button, with no sidebar (the error page replaces the whole shell).</figcaption></figure></div>
+				<div class="kit-figs"><figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" src="img/pub-404-before-phone.png" alt="Today, phone: the Page not found card"><figcaption>Today, phone: the same card, no header and no menu.</figcaption></figure></div>
+			</div>
+		</div>
+
+		<div class="kit-pane" data-view="after">
+			<div class="frame-desktop"><div class="pb-stage"><div class="pb-view" data-pb-scene="errors:desktop"></div><iframe class="pb-frame" src="fallback/error.html?lang=en" title="The static fallback page, src/error.html (desktop)" hidden></iframe></div></div>
+			<div class="frame-phone"><div class="pb-stage"><div class="pb-view" data-pb-scene="errors:phone"></div><iframe class="pb-frame" src="fallback/error.html?lang=en" title="The static fallback page, src/error.html (phone)" hidden></iframe></div></div>
+		</div>
+
+		<h2 class="kit-h2">Decided on 2 December</h2>
+		<ul class="kit-changes" data-pb-decisions="errors"></ul>
+	</section>
+
+	<!-- ====================================================================== -->
+	<!-- TOPIC 3: About                                                          -->
+	<!-- ====================================================================== -->
+	<section data-topic="about" data-title="About">
+		<p class="kit-intro">The public page Google's OAuth review reads: its content and its purpose stay, and the path stays public. It is restyled in the family: the top bar with Sign in, the hero, the example chat, the three uses, Google access, the foot.</p>
+
+		<h2 class="kit-h2">What changes</h2>
+		<ul class="kit-changes">
+			<li>A header with its own wordmark style, a plain “Magyar” and an outlined “Sign in →” → the family's top bar with a Soft “Sign in”.</li>
+			<li>A black “Open AlfyAI →” → the Soft solid clay button, as everywhere.</li>
+			<li>The example chat reads as a real conversation to a screen reader → drawn with the kit's chat pieces, in a figure named “Example conversation, not a real chat”.</li>
+			<li>A 100svh scroller of its own, 20px links, and “Privacy policy” links that drop the language → normal page scrolling, a foot with About and Privacy (44px on a phone), and every link keeps the language.</li>
+			<li>Its words sit in the page file, with no parity test → they move into the i18n files, English and Hungarian, with the parity test. The words, the three uses and “Google access” stay.</li>
+		</ul>
+
+		<div class="kit-controls">
+			<span class="small muted">Try</span>
+			<span class="small">Open AlfyAI, Sign in, the foot's links and “Privacy policy →”</span>
+		</div>
+
+		<div class="kit-pane" data-view="before">
+			<div class="shot-wrap">
+				<div class="kit-figs"><figure class="kit-fig" data-only="desktop"><img class="shot" src="img/pub-about-before-desktop.png" alt="Today, desktop: the About page, the hero and the example chat"><figcaption>Today: a black “Open AlfyAI →”, an outlined “Sign in →” and the example chat.</figcaption></figure><figure class="kit-fig" data-only="desktop"><img class="shot" src="img/pub-about-lower-before-desktop.png" alt="Today, desktop: the three uses, Google access and the foot"><figcaption>Today: the three uses, “Google access” and a foot with one muted link.</figcaption></figure></div>
+				<div class="kit-figs"><figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" src="img/pub-about-before-phone.png" alt="Today, phone: the About page"><figcaption>Today, phone: one column.</figcaption></figure><figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" src="img/pub-about-lower-before-phone.png" alt="Today, phone: Google access and the foot"><figcaption>Today, phone: the foot's links are about 20px high.</figcaption></figure></div>
+			</div>
+		</div>
+
+		<div class="kit-pane" data-view="after">
+			<div class="frame-desktop"><div class="pb-stage" data-pb-scene="about:desktop"></div></div>
+			<div class="frame-phone"><div class="pb-stage" data-pb-scene="about:phone"></div></div>
+		</div>
+	</section>
+
+	<!-- ====================================================================== -->
+	<!-- TOPIC 4: Privacy                                                        -->
+	<!-- ====================================================================== -->
+	<section data-topic="privacy" data-title="Privacy">
+		<p class="kit-intro">The revised, much longer privacy policy for 3.0: 22 sections, each with an anchor, in the kit's section index (a list on the left on desktop; on a phone the “current section” button opens them as a sheet). Scroll, click the index, or open <code>#privacy/security</code>.</p>
+
+		<h2 class="kit-h2">What changes</h2>
+		<ul class="kit-changes">
+			<li>A sans heading and a header at the page's left edge while the text is centred → a serif “Privacy policy” (sentence case, as About's link says), the family's bar and foot, and one shared left edge.</li>
+			<li>A short policy that says less than the app does → the revised, much longer policy: the gaps filled in and the other services covered (cookies, uploads, memory, web search, each kind of connection, usage records, backups, who else sees your data).</li>
+			<li>Thirteen sections in one scroll (2,907px on desktop, 5,508px on a phone) with no way to jump → the section index for twenty-two long sections: the list on the left follows the scroll and keeps the current one in view; on a phone the “current section” button opens them as a sheet.</li>
+			<li>No anchors → an anchor on every section (<code>/privacy#security</code>, <code>#google-user-data</code>, …).</li>
+			<li>Bullets typed as “• ” lines in one paragraph → real lists, and the short lines that lead a list are set as lead-ins.</li>
+			<li>A header with no safe-area inset and its own 100svh scroller → normal scrolling and safe-area padding.</li>
+		</ul>
+
+		<div class="kit-controls">
+			<span class="small muted">Words</span>
+			<span class="small" data-pb-privacy-note></span>
+		</div>
+
+		<div class="kit-pane" data-view="before">
+			<div class="shot-wrap">
+				<div class="kit-figs"><figure class="kit-fig" data-only="desktop"><img class="shot" src="img/pub-privacy-before-desktop.png" alt="Today, desktop: the privacy policy, a sans heading and the first sections"><figcaption>Today: a sans heading, the header at the left edge, thirteen sections in one scroll.</figcaption></figure><figure class="kit-fig" data-only="desktop"><img class="shot" src="img/pub-privacy-lower-before-desktop.png" alt="Today, desktop: sections with bullets typed as text"><figcaption>Today: bullets are “• ” text lines in one paragraph; no contents, no anchors.</figcaption></figure></div>
+				<div class="kit-figs"><figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" src="img/pub-privacy-before-phone.png" alt="Today, phone: the privacy policy"><figcaption>Today, phone: 5,508px of text.</figcaption></figure><figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" src="img/pub-privacy-lower-before-phone.png" alt="Today, phone: further down the policy"><figcaption>Today, phone: no way to jump to a section.</figcaption></figure></div>
+			</div>
+		</div>
+
+		<div class="kit-pane" data-view="after">
+			<div class="frame-desktop"><div class="pb-stage" data-pb-scene="privacy:desktop"></div></div>
+			<div class="frame-phone"><div class="pb-stage" data-pb-scene="privacy:phone"></div></div>
+		</div>
+
+		<h2 class="kit-h2">Decided on 2 December</h2>
+		<ul class="kit-changes" data-pb-decisions="privacy"></ul>
+	</section>
+
+	<!-- ====================================================================== -->
+	<!-- TOPIC 5: Where it went                                                  -->
+	<!-- ====================================================================== -->
+	<section data-topic="map" data-title="Where it went">
+		<p class="kit-intro">Every piece of today's sign-in, error, About and Privacy pages, and where it went. Nothing is left without an owner: each is changed, moved, removed or new.</p>
+
+		<h2 class="kit-h2">What changes</h2>
+		<ul class="kit-changes">
+			<li>Four hand-made looks, three wordmark styles, widths of 448, 448, 1080 and 760px → one family: one top bar, one foot, one column, the updating page's mark, serif title and Soft pieces.</li>
+			<li>English on every hard load, even right after a Hungarian reader's session ends → English stays the default, and your English | Magyar choice is remembered on this device (a cookie), outside your account, so it holds before sign-in.</li>
+			<li>Dead ends (a card that links nowhere, an error with one button, a policy with one muted link) → “Forgot your password? Ask your admin.”, a foot with About and Privacy on every page, and Reload next to Go home.</li>
+			<li>Codes, English-only words and silent jumps → words in both languages: no number on screen, “Wrong email or password.”, “This chat doesn't exist”.</li>
+		</ul>
+
+		<div class="kit-pane" data-view="after">
+			<div id="pb-map"></div>
+
+			<h2 class="kit-h2">Server changes, plainly</h2>
+			<p class="kit-note">The 3.0 deck says no new back-end. These are the small server changes the pages above need, and nothing else.</p>
+			<ul class="kit-changes" id="pb-server"></ul>
+		</div>
+
+		<h2 class="kit-h2">Decided on 2 December</h2>
+		<p class="kit-note">The owner's answers to the four questions. The same decisions sit at the end of the topic they belong to.</p>
+		<ul class="kit-changes" data-pb-decisions="all"></ul>
+	</section>
+
+</main>
+
+<script src="../kit/icons.js"></script>
+<script src="public-data.js"></script>
+<script src="public-chrome.js"></script>
+<script src="public.js"></script>
+<script src="../kit/kit.js"></script>
+</body>
+</html>

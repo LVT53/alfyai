@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Search palette</title>
+<link rel="stylesheet" href="../kit/kit.css">
+<style>
+	/* Page-local CSS for the Search palette: its own composition (the input row, the chip row, the results area) around the
+	   kit's dialog, list rows, chips and key legend, which this file only places. Tokens only. */
+
+	/* the input row: the search icon, the bare input, the clear button, the Esc hint; on a phone the close button */
+	.pal-top { display: flex; flex: none; align-items: center; gap: var(--space-xs); padding: 0 var(--space-md); border-bottom: 1px solid var(--border-default); }
+	.pal-field { display: flex; flex: 1 1 auto; align-items: center; gap: 12px; min-width: 0; min-height: 56px; color: var(--icon-muted); transition: color var(--duration-micro) var(--ease-out); }
+	.pal-field:focus-within { color: var(--accent-text); }
+	.pal-field .icon { flex: none; }
+	.pal-input { flex: 1 1 auto; align-self: stretch; }
+	.pal-field .kbd { flex: none; margin-left: var(--space-xs); }
+
+	/* the scope chips: one row that scrolls inside itself and fades at its edges (the kit's chips--scroll chips--fade);
+	   the first and last chip carry the 16px inset, so chips scroll right up to the dialog's edge */
+	.pal-chiprow { flex: none; border-bottom: 1px solid var(--border-default); }
+	[data-device="desktop"] .pal-chiprow { padding-block: 4px; }
+	.pal-chips > .chip:first-child { margin-left: var(--space-md); }
+	.pal-chips > .chip:last-child { margin-right: var(--space-md); }
+
+	/* the results */
+	.pal-body { position: relative; flex: 1 1 auto; min-height: 0; padding: 6px 8px 8px; overflow-y: auto; overscroll-behavior: contain; }
+	[data-device="desktop"] .pal-body { flex: 0 1 auto; min-height: 280px; max-height: 520px; }
+	.pal-list .section-head { margin-top: 6px; }
+	.pal-list > .section-head:first-child, .pal-list > [role="group"]:first-child > .section-head { margin-top: 0; }
+	.list-row--option:not(.is-active) .pal-enter { visibility: hidden; } /* the Enter hint shows on the row under the cursor only */
+	.pal-skel { padding: 4px 0; }
+
+	.try-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+</style>
+</head>
+<body data-kit-name="Search">
+<main class="kit-main">
+
+	<section data-topic="search" data-title="Search" data-hu-title="Keresés">
+
+		<p class="kit-intro">Search becomes a ⌘K palette: one input row, scope chips, and results that say when, who and where. On a phone it is a full-height sheet. Open it from the Search pill in the window, or click the window and press Ctrl K (⌘K on a Mac). On the phone, open the menu, then Search.</p>
+
+		<h2 class="kit-h2">What changes</h2>
+		<ul class="kit-changes">
+			<li>A window of stacked bordered bands called “Search workspace” becomes a ⌘K palette on the app's one dialog surface: an input row, scope chips and results. It is named just “Search”, like the Guide.</li>
+			<li>On a phone it is a floating card over a blurred page, with the chips cut off (“Pictures &”). It becomes a full-height bottom sheet with a grab handle, a 44px Close, and a chip row that scrolls inside itself with a fade at the edge.</li>
+			<li>Snippets show raw Markdown (“# Q3 board summary Revenue: $4.2M … ## Segments”). They become one plain-text line with the match highlighted.</li>
+			<li>“All” is five fixed sections, so an exact App title can sit under three weak chat matches. Results now come best first, with a larger Top result: an App's icon and description, a Document's first two lines, or a 64px picture.</li>
+			<li>Chat results show no date and no speaker, though the server sends both. Every row now has one meta line: who, when, where (“You said · 2 days ago · Q3 Revenue Program”).</li>
+			<li>Before you type there is nothing to see, and loading is a spinner. Now you get Recent items and three quick actions, then skeleton rows while results load. The chips grow from 26px to 32px, with a 44px hit area on touch and a count once you type.</li>
+		</ul>
+
+		<div class="kit-controls">
+			<span class="cluster" style="--gap: 8px"><button type="button" class="switch" role="switch" aria-checked="false" aria-labelledby="srch-slow-l" id="srch-slow"></button><span class="small" id="srch-slow-l">Slow network</span></span>
+		</div>
+		<p class="kit-note">Best first: the Top result, then one list of everything, mixed by relevance.</p>
+		<div class="kit-controls" style="margin-top: var(--space-sm)">
+			<span class="small muted">Try</span>
+			<div class="try-row">
+				<button type="button" class="btn-secondary btn-sm" data-try="">Open search</button>
+				<button type="button" class="btn-secondary btn-sm" data-try="revenue">revenue</button>
+				<button type="button" class="btn-secondary btn-sm" data-try="weekly menu">weekly menu</button>
+				<button type="button" class="btn-secondary btn-sm" data-try="sunset">sunset</button>
+				<button type="button" class="btn-secondary btn-sm" data-try="q3">q3</button>
+				<button type="button" class="btn-secondary btn-sm" data-try="zzz">zzz</button>
+				<button type="button" class="btn-secondary btn-sm" data-try="weekly menu" data-scope="apps">weekly menu in Apps</button>
+			</div>
+		</div>
+
+		<div class="kit-pane" data-view="before">
+			<div class="kit-controls">
+				<span class="small muted">Today's search</span>
+				<div class="seg seg--sm" role="group" aria-label="Which state" data-switches="srch-bstate">
+					<button type="button" class="seg-option" aria-pressed="true" data-value="empty">Nothing typed</button>
+					<button type="button" class="seg-option" aria-pressed="false" data-value="query">“revenue”</button>
+					<button type="button" class="seg-option" aria-pressed="false" data-value="scope">Memory only</button>
+				</div>
+				<div class="seg seg--sm" role="group" aria-label="Size" data-switches="srch-bfit">
+					<button type="button" class="seg-option" aria-pressed="true" data-value="crop">Close-up</button>
+					<button type="button" class="seg-option" aria-pressed="false" data-value="full">Full frame</button>
+				</div>
+			</div>
+			<div data-switch="srch-bstate" data-case="empty">
+				<div data-switch="srch-bfit" data-case="crop">
+					<img class="shot" data-only="desktop" style="max-width: 760px" src="img/before-empty-desktop-crop.png" alt="Today, desktop: Search workspace with nothing typed">
+					<img class="shot" data-only="phone" src="img/before-empty-phone-crop.png" alt="Today, phone: Search workspace with nothing typed">
+				</div>
+				<div data-switch="srch-bfit" data-case="full" hidden>
+					<img class="shot" data-only="desktop" src="img/before-empty-desktop-full.png" alt="Today, desktop, full frame: Search workspace with nothing typed">
+					<img class="shot" data-only="phone" src="img/before-empty-phone-full.png" alt="Today, phone, full frame: Search workspace with nothing typed">
+				</div>
+			</div>
+			<div data-switch="srch-bstate" data-case="query" hidden>
+				<div data-switch="srch-bfit" data-case="crop">
+					<img class="shot" data-only="desktop" style="max-width: 760px" src="img/before-query-desktop-crop.png" alt="Today, desktop: Search workspace with the query revenue">
+					<img class="shot" data-only="phone" src="img/before-query-phone-crop.png" alt="Today, phone: Search workspace with the query revenue">
+				</div>
+				<div data-switch="srch-bfit" data-case="full" hidden>
+					<img class="shot" data-only="desktop" src="img/before-query-desktop-full.png" alt="Today, desktop, full frame: Search workspace with the query revenue">
+					<img class="shot" data-only="phone" src="img/before-query-phone-full.png" alt="Today, phone, full frame: Search workspace with the query revenue">
+				</div>
+			</div>
+			<div data-switch="srch-bstate" data-case="scope" hidden>
+				<div data-switch="srch-bfit" data-case="crop">
+					<img class="shot" data-only="desktop" style="max-width: 760px" src="img/before-scope-desktop-crop.png" alt="Today, desktop: Search workspace narrowed to Memory">
+					<img class="shot" data-only="phone" src="img/before-scope-phone-crop.png" alt="Today, phone: Search workspace narrowed to Memory">
+				</div>
+				<div data-switch="srch-bfit" data-case="full" hidden>
+					<img class="shot" data-only="desktop" src="img/before-scope-desktop-full.png" alt="Today, desktop, full frame: Search workspace narrowed to Memory">
+					<img class="shot" data-only="phone" src="img/before-scope-phone-full.png" alt="Today, phone, full frame: Search workspace narrowed to Memory">
+				</div>
+			</div>
+		</div>
+
+		<div class="kit-pane" data-view="after">
+			<div class="frame-desktop"><div class="app" id="d-app" tabindex="0" role="group" aria-label="Demo window. Press Control K or Command K to search."></div></div>
+			<div class="frame-phone"><div class="app app--col" id="m-app" tabindex="0" role="group" aria-label="Demo window. Open the menu, then Search."></div></div>
+		</div>
+
+		<h2 class="kit-h2">Open questions for the owner</h2>
+		<p class="kit-note">A kind with no results (&ldquo;Files 0&rdquo;) shows its chip in the disabled look, with a not-allowed cursor. Should it stay clickable and quiet instead?</p>
+
+	</section>
+
+</main>
+
+<div hidden aria-hidden="true">
+	<img data-thumb="revenue-chart" src="img/revenue-chart.png" alt="">
+	<img data-thumb="balaton-sunset" src="img/balaton-sunset.png" alt="">
+	<img data-thumb="birthday-invite" src="img/birthday-invite.png" alt="">
+	<img data-thumb="q3-walkthrough" src="img/q3-walkthrough.png" alt="">
+	<img data-thumb="sourdough-timelapse" src="img/sourdough-timelapse.png" alt="">
+</div>
+
+<script src="../kit/icons.js"></script>
+<script src="../kit/kit.js"></script>
+<script src="data.js"></script>
+<script src="chrome.js"></script>
+<script src="palette.js"></script>
+</body>
+</html>

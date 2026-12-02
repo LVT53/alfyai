@@ -1,0 +1,298 @@
+/* ==========================================================================
+   1. TOKENS
+   Ported from the app (src/app.css :root and .dark) with the same names.
+   Every colour in the kit lives in this block (and the dark block below);
+   no component rule uses a literal colour.
+
+   The dark values are written once, in @kit-dark. The build turns them into
+     @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { ... } }
+     :root[data-theme="dark"] { ... }
+   and, whole, into [data-theme-scope="dark"|"light"] so one frame can be forced.
+   ========================================================================== */
+:root {
+	color-scheme: light;
+
+	/* spacing: the 4px scale */
+	--space-xs: 4px;
+	--space-sm: 8px;
+	--space-md: 16px;
+	--space-lg: 24px;
+	--space-xl: 32px;
+	--space-2xl: 48px;
+
+	/* motion */
+	--ease-out: cubic-bezier(0.4, 0, 0.2, 1);
+	--ease-emphasis: cubic-bezier(0.2, 0, 0, 1);
+	--ease-in: cubic-bezier(0.4, 0, 1, 1);
+	--duration-micro: 100ms;
+	--duration-standard: 150ms;
+	--duration-emphasis: 250ms;
+	--duration-settle: 700ms;
+	--duration-shimmer: 2000ms;
+
+	/* shared tokens without semantic equivalents */
+	--bg-primary: #fafaf8;
+	--text-secondary: #6b6b6b;
+	--border: rgba(0, 0, 0, 0.08);
+	--shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
+	--shadow-md: 0 2px 8px rgba(0, 0, 0, 0.06);
+	--shadow-lg: 0 4px 16px rgba(0, 0, 0, 0.08);
+
+	/* surfaces */
+	--surface-page: #fafaf8;
+	--surface-elevated: #f4f3ee;
+	--surface-overlay: #f7f6f2;
+	--surface-code: #f5f5f0;
+	--surface-message-user: #f4f3ee;
+
+	/* the dimmed page behind a dialog or a sheet: one value for all of them */
+	--scrim: rgba(0, 0, 0, 0.32);
+
+	/* the one menu and popover surface (the composer's "+" menu and its pickers) */
+	--menu-surface: color-mix(in srgb, var(--surface-overlay) 88%, var(--surface-page) 12%);
+	--menu-border: color-mix(in srgb, var(--border-default) 76%, var(--surface-page) 24%);
+	--menu-shadow:
+		0 14px 30px rgba(0, 0, 0, 0.14),
+		0 1px 0 color-mix(in srgb, var(--border-default) 88%, transparent 12%);
+
+	/* text and icons */
+	--text-primary: #1a1a1a;
+	--text-muted: #6b6b6b;
+	--icon-primary: #1a1a1a;
+	--icon-muted: #6b6b6b;
+
+	/* borders */
+	--border-default: rgba(0, 0, 0, 0.08);
+	--border-subtle: rgba(0, 0, 0, 0.04);
+	--border-focus: #c15f3c;
+
+	/* status */
+	--danger: #b91c1c;
+	--danger-hover: #991b1b;
+	--success: #15803d;
+	--success-hover: #166534;
+	--warning: #d97706;
+	--warning-hover: #b45309;
+	--caution: #eab308;
+	--info: #2563eb;
+
+	/* interactive */
+	--accent: #c15f3c;
+	--accent-hover: #ae5630;
+	--accent-contrast: #ffffff;
+	--focus-ring: #c15f3c;
+
+	/* type */
+	--font-sans: "Nimbus Sans L", "Helvetica Neue", Helvetica, Arial, sans-serif;
+	--font-serif: "Libre Baskerville", Georgia, "Times New Roman", serif;
+	--font-mono: "JetBrains Mono", "Fira Code", "Consolas", monospace;
+	--text-2xs: 0.72rem;
+	--text-xs: 0.78rem;
+	--text-sm: 0.84rem;
+	--text-md: 0.875rem;
+	--text-base: 0.95rem;
+	--text-lg: 1.125rem;
+
+	/* radius */
+	--radius-sm: 5px;
+	--radius-md: 0.375rem;
+	--radius-lg: 0.5rem;
+	--radius-full: 9999px;
+
+	/* accent text and fills that clear 4.5:1 (the raw --accent is 4.0:1 on the page in light) */
+	--accent-text: #9f5135;
+	--accent-fill: #ae5630;
+	--on-accent: #ffffff;
+	--on-danger: #ffffff; /* text on a solid danger fill */
+	--danger-fill: #b91c1c; /* the solid red of a dialog's confirm */
+	--surface-raised: #ffffff; /* the chosen part of a soft track (segments, tabs) */
+	--radius-control: 10px; /* buttons, fields, selects, segmented tracks (Soft buttons, owner 2026-12-01) */
+	--radius-control-sm: 8px; /* btn-sm, chips, menu rows, segment options */
+	--accent-tint: color-mix(in srgb, var(--accent) 12%, transparent);
+	--accent-tint-strong: color-mix(in srgb, var(--accent) 22%, transparent);
+	/* a suggestion (Alfy proposes, you accept): the info blue, so it never reads as the clay of a change that is already in */
+	--suggest: var(--info);
+	--suggest-tint: color-mix(in srgb, var(--suggest) 13%, transparent);
+	--suggest-tint-strong: color-mix(in srgb, var(--suggest) 24%, transparent);
+	--warning-text: #8a4b06;
+	--warning-tint: color-mix(in srgb, var(--warning) 11%, transparent);
+	--success-text: #166534;
+	--success-tint: color-mix(in srgb, var(--success) 11%, transparent);
+	--shimmer-highlight: color-mix(in srgb, #ffffff 70%, transparent);
+
+	/* ---- kit additions: not in the app today, so each one is named for what it does ---- */
+	--danger-tint: color-mix(in srgb, var(--danger) 11%, transparent);
+	--surface-hover: color-mix(in srgb, var(--text-primary) 5%, transparent);
+	--surface-selected: color-mix(in srgb, var(--text-primary) 5%, var(--surface-elevated));
+	--menu-hover: color-mix(in srgb, var(--accent) 14%, transparent);
+	--menu-active: color-mix(in srgb, var(--accent) 10%, transparent);
+	--menu-icon: color-mix(in srgb, var(--surface-overlay) 45%, var(--text-primary) 55%);
+	--brand-mark: #c8a882;
+	--avatar-bg: #c4936b;
+	--switch-thumb: #ffffff;
+	--shadow-active: 0 1px 3px rgba(0, 0, 0, 0.08);
+	--shadow-thumb: 0 1px 3px rgba(0, 0, 0, 0.2);
+	--shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.18);
+	--composer-bg: color-mix(in srgb, var(--surface-elevated) 82%, var(--surface-page) 18%);
+	--composer-shadow:
+		0 1px 0 color-mix(in srgb, var(--border-default) 88%, transparent 12%),
+		0 14px 30px color-mix(in srgb, var(--accent) 7%, transparent 93%),
+		0 4px 16px rgba(0, 0, 0, 0.08);
+	--bezel: color-mix(in srgb, var(--text-primary) 14%, var(--surface-page));
+
+	/* ---- data: the chart palette and the ramps ----
+	   Five series colours, led by clay and otherwise muted. They differ in lightness as well as hue (a deep slate
+	   blue, clay, a teal, a plum, a stone grey), so a chart reads for a colour-blind person; each clears 3:1 against
+	   the page. They are NOT the status colours: a data series is never green, orange or blue for its own sake. */
+	--chart-1: var(--accent);
+	--chart-2: #34506b;
+	--chart-3: #4f8f8b;
+	--chart-4: #7a5c85;
+	--chart-5: #8a8780;
+	--chart-grid: color-mix(in srgb, var(--text-primary) 9%, transparent);
+	/* the parts of a whole: clay in four strengths, then three greys (the room meter's conversation and what was added to it) */
+	--ramp-1: var(--accent);
+	--ramp-2: color-mix(in srgb, var(--accent) 60%, transparent);
+	--ramp-3: color-mix(in srgb, var(--accent) 36%, transparent);
+	--ramp-4: color-mix(in srgb, var(--accent) 20%, transparent);
+	--ramp-5: color-mix(in srgb, var(--text-primary) 58%, var(--surface-page));
+	--ramp-6: color-mix(in srgb, var(--text-primary) 36%, var(--surface-page));
+	--ramp-7: color-mix(in srgb, var(--text-primary) 18%, var(--surface-page));
+
+	/* ---- layers, lowest to highest ----
+	   Menus, popovers and tooltips sit ABOVE dialogs: a menu opened from inside a dialog
+	   (a select, a "more" menu) must never open under it. The drawer and dialogs stay below menus. */
+	--z-scrim: 50;
+	--z-drawer: 55;
+	--z-dialog: 60;
+	--z-menu: 65; /* menu, popover and a phone sheet; the sheet's scrim is --z-menu - 1 */
+	--z-tooltip: 67;
+	--z-toast: 70;
+	--z-notice: 75; /* the system-notice layer: above toasts, so a toast never covers it */
+
+	/* ---- layout parameters a page may set on the element (README 6.x lists each) ---- */
+	--notice-w: 520px; /* width of a floating notice (notice--float) */
+	--panel-w: 620px; /* width of the docked side panel (.side-panel); a page sets it on .app */
+}
+
+@kit-dark {
+	--bg-primary: #1a1a1a;
+	--text-secondary: #8a8a8a;
+	--border: rgba(255, 255, 255, 0.08);
+	--shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.2);
+	--shadow-md: 0 2px 8px rgba(0, 0, 0, 0.2);
+	--shadow-lg: 0 4px 16px rgba(0, 0, 0, 0.2);
+
+	--surface-page: #1a1a1a;
+	--surface-elevated: #242424;
+	--surface-overlay: #2a2a2a;
+	--surface-code: #2a2a2a;
+	--surface-message-user: #2f2f2f;
+	--shimmer-highlight: color-mix(in srgb, #ffffff 7%, transparent);
+
+	--scrim: rgba(0, 0, 0, 0.55);
+
+	--menu-surface: color-mix(in srgb, var(--surface-page) 90%, #000 10%);
+	--menu-border: color-mix(in srgb, var(--border-default) 84%, transparent 16%);
+	--menu-shadow:
+		0 16px 32px rgba(0, 0, 0, 0.4),
+		0 0 0 1px color-mix(in srgb, var(--border-default) 88%, transparent 12%);
+
+	--text-primary: #ececec;
+	--text-muted: #a0a0a0;
+	--icon-primary: #ececec;
+	--icon-muted: #a0a0a0;
+
+	--border-default: rgba(255, 255, 255, 0.08);
+	--border-subtle: rgba(255, 255, 255, 0.04);
+	--border-focus: #d4836b;
+
+	--danger: #ff6b6b;
+	--danger-hover: #ff5757;
+	--success: #22c55e;
+	--success-hover: #4ade80;
+	--warning: #f59e0b;
+	--warning-hover: #d97706;
+	--caution: #facc15;
+	--info: #60a5fa;
+
+	--accent: #d4836b;
+	--accent-hover: #c15f3c;
+	--accent-contrast: #ffffff;
+	--focus-ring: #d4836b;
+
+	--accent-text: #e0937c;
+	--accent-fill: #b85a33; /* parity: the same clay as light, a hair brighter on dark, with white text */
+	--on-accent: #ffffff;
+	--on-danger: #ffffff;
+	--danger-fill: #c62828;
+	--surface-raised: #323232;
+	--warning-text: #f5b04a;
+	--warning-tint: color-mix(in srgb, var(--warning) 15%, transparent);
+	--success-text: #4ade80;
+	--success-tint: color-mix(in srgb, var(--success) 14%, transparent);
+
+	--chart-2: #6f97bb;
+	--chart-3: #86cbc4;
+	--chart-4: #c4a8d1;
+	--chart-5: #8f8c85;
+
+	--danger-tint: color-mix(in srgb, var(--danger) 15%, transparent);
+	--surface-hover: color-mix(in srgb, var(--text-primary) 7%, transparent);
+	--menu-hover: color-mix(in srgb, var(--accent) 18%, transparent);
+	--menu-active: color-mix(in srgb, var(--accent) 14%, transparent);
+	--menu-icon: color-mix(in srgb, var(--surface-overlay) 62%, var(--text-primary) 38%);
+	--shadow-active: 0 1px 3px rgba(0, 0, 0, 0.3);
+	--shadow-thumb: 0 1px 3px rgba(0, 0, 0, 0.4);
+	--shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.45);
+	--composer-bg: var(--surface-elevated);
+	--composer-shadow:
+		0 1px 0 color-mix(in srgb, var(--border-default) 92%, transparent 8%),
+		0 18px 38px rgba(0, 0, 0, 0.4),
+		0 0 0 1px color-mix(in srgb, var(--accent) 10%, transparent 90%);
+}
+
+/* ==========================================================================
+   2. DEVICE TOKENS
+   Not colours. The harness sets data-device="desktop|phone" on <main class="kit-main">
+   and on every frame screen, so a phone frame is a phone on a desktop browser too.
+   On a real touch screen the root falls back to the coarse-pointer rule.
+   ========================================================================== */
+:root {
+	--hit: 0px; /* the touch target a small control must reach: 44px on touch */
+	--control-h: 38px; /* buttons, fields, selects, segmented controls */
+	--control-h-sm: 32px; /* btn-sm: stays small, its hit area grows by a pseudo-element */
+	--icon-btn: 38px; /* btn-icon, btn-icon-bare */
+	--field-font: 14px; /* fields: 16px on a phone, or iOS zooms on focus */
+	--chat-font: 14px; /* chat text: 14px/1.6 on desktop, 15px on a phone */
+	--menu-font: var(--text-sm);
+	--menu-row-h: 2.2rem;
+	--seg-font: 0.8125rem;
+}
+@media (pointer: coarse) {
+	:root {
+		--hit: 44px;
+	}
+}
+[data-device="desktop"] {
+	--hit: 0px;
+	--control-h: 38px;
+	--control-h-sm: 32px;
+	--icon-btn: 38px;
+	--field-font: 14px;
+	--chat-font: 14px;
+	--menu-font: var(--text-sm);
+	--menu-row-h: 2.2rem;
+	--seg-font: 0.8125rem;
+}
+[data-device="phone"] {
+	--hit: 44px;
+	--control-h: 44px;
+	--control-h-sm: 32px;
+	--icon-btn: 44px;
+	--field-font: 16px;
+	--chat-font: 15px;
+	--menu-font: 15px;
+	--menu-row-h: 44px;
+	--seg-font: 0.875rem;
+}

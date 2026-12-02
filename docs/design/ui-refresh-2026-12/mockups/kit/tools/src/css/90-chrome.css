@@ -1,0 +1,1438 @@
+/* ==========================================================================
+   14. APP CHROME PARTIALS (faithful to today's app; page agents redesign parts on top)
+   desktop shell = 300px .sidebar + .main; phone = .phone-header + .main (+ a drawer layer)
+   Sources: Sidebar.svelte, Header.svelte, ConversationList/Item, MessageInput.svelte,
+   MessageBubble.svelte, HomeSurface.svelte.
+   ========================================================================== */
+.app {
+	position: relative;
+	display: flex;
+	width: 100%;
+	height: 100%;
+	min-height: 0;
+	overflow: hidden;
+	background-color: var(--surface-page);
+	color: var(--text-primary);
+}
+.app--col {
+	flex-direction: column;
+}
+
+/* ---- sidebar ---- */
+.sidebar {
+	position: relative;
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	width: var(--sidebar-w, 300px); /* resizable 240-480px in the app: a page sets --sidebar-w on the sidebar or its .app */
+	height: 100%;
+	min-height: 0;
+	border-right: 1px solid var(--border-default);
+	background-color: var(--surface-overlay);
+	box-shadow: var(--shadow-lg);
+	z-index: 1;
+}
+.sidebar-head {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 8px;
+	height: 64px;
+	padding: 0 12px;
+	border-bottom: 1px solid var(--border-default);
+}
+.logo-mark {
+	flex: none;
+	color: var(--brand-mark);
+}
+.wordmark {
+	font-size: 20px;
+	font-weight: 700;
+	line-height: 1;
+	letter-spacing: -0.03em;
+	white-space: nowrap;
+	opacity: 0.9;
+}
+.ver-badge {
+	flex: none;
+	padding: 2px 6px;
+	border: 1px solid var(--border-default);
+	border-radius: 4px;
+	color: var(--text-muted);
+	font-size: 11px;
+	line-height: 1;
+	cursor: pointer;
+	transition:
+		border-color var(--duration-micro) var(--ease-out),
+		color var(--duration-micro) var(--ease-out);
+}
+.ver-badge:hover {
+	border-color: var(--border-focus);
+	color: var(--text-secondary);
+}
+/* the badge is small; on a phone it gets the 44px touch area */
+.sidebar-head .ver-badge {
+	position: relative;
+}
+[data-device="phone"] .sidebar-head .ver-badge::after {
+	content: "";
+	position: absolute;
+	inset: -15px -6px;
+}
+.search-pill {
+	display: flex;
+	flex: 1 1 auto;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+	padding: 8px 12px;
+	border: 1px solid var(--border-default);
+	border-radius: var(--radius-lg);
+	background-color: color-mix(in srgb, var(--surface-elevated) 60%, var(--surface-overlay) 40%);
+	color: var(--text-muted);
+	font-size: var(--text-sm);
+	line-height: 1.25;
+	text-align: left;
+	cursor: pointer;
+	transition:
+		background-color var(--duration-micro) var(--ease-out),
+		border-color var(--duration-micro) var(--ease-out);
+}
+.search-pill:hover {
+	border-color: var(--border-focus);
+	background-color: var(--surface-page);
+}
+.search-pill .icon {
+	color: var(--icon-muted);
+}
+.search-pill > span {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+[data-device="phone"] .search-pill {
+	min-height: 44px; /* touch needs 44px and the drawer's 15px type */
+	font-size: 15px;
+}
+/* The block under the header: New chat, Search, then Knowledge Base and Guide as one row of two. */
+.sidebar-actions {
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	gap: 8px;
+	padding: 12px 12px 4px;
+}
+[data-device="phone"] .sidebar-actions {
+	padding-top: 8px;
+}
+/* Two equal half-width buttons. A btn-sm has 12px side padding and a 7px icon gap, too wide for an icon and
+   "Knowledge Base" in half of the 300px sidebar (133px): the pair takes 4px and 5px. On a phone each half is
+   180px and the regular 44px button fits, so the markup uses btn-secondary there. */
+.sb-pair {
+	container: sb-pair / inline-size;
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 6px;
+}
+.sb-pair > * {
+	min-width: 0;
+}
+.sb-pair > .btn-sm {
+	padding: 0 4px;
+	gap: 5px;
+}
+/* a label that is too long for its half ends in an ellipsis: the pair never wraps to two rows */
+.sb-pair > * > span {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+/* Each half keeps icon and label while it is at least about 120px wide (the pair is two halves and a 6px gap, so 246px);
+   below that the icons go and the labels stay. In the rail both are icon buttons with their names as labels. */
+@container sb-pair (max-width: 245px) {
+	.sb-pair > * > :is(svg, i) {
+		display: none;
+	}
+	.sb-pair > .btn-sm {
+		padding-inline: 0; /* "Knowledge Base" needs every pixel of a 105px half */
+	}
+}
+.sidebar-scroll {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	gap: 2px;
+	min-height: 0;
+	padding: 8px;
+	overflow-y: auto;
+}
+.sb-section-head {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	width: 100%;
+	padding: 4px 8px;
+	border: 0;
+	border-radius: 4px;
+	background: none;
+	color: var(--text-muted);
+	text-align: left;
+	cursor: pointer;
+}
+.sb-section-head .icon {
+	flex: none;
+	color: var(--icon-muted);
+}
+.sb-section-head > .sb-caret {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 16px;
+	height: 16px;
+	color: var(--icon-muted);
+	transition: transform var(--duration-standard) var(--ease-out);
+}
+.sb-section-head[aria-expanded="false"] > .sb-caret {
+	transform: rotate(-90deg);
+}
+/* a section's label: sentence case, never uppercase */
+.sb-label {
+	font-size: 0.8125rem;
+	font-weight: 700;
+	line-height: 1.2;
+	letter-spacing: 0.025em;
+}
+/* the groups must not run together (owner: "sandwiched"): 12px above each header, 8px on a phone, none for the first */
+.sb-section-head {
+	margin-top: 12px;
+}
+[data-device="phone"] .sb-section-head {
+	margin-top: 8px;
+}
+.sidebar-scroll > .sb-section-head:first-child {
+	margin-top: 0;
+}
+.sb-group {
+	display: flex;
+	flex-direction: column;
+	gap: 0;
+	padding: 0 4px;
+}
+.sb-group[hidden] {
+	display: none;
+}
+.sb-row {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	min-height: 32px;
+	border: 1px solid transparent;
+	border-radius: var(--radius-lg);
+	cursor: pointer;
+	transition:
+		background-color var(--duration-micro) var(--ease-out),
+		border-color var(--duration-micro) var(--ease-out);
+}
+.sb-row:is(:hover, .is-hover, .is-current) {
+	border-color: var(--border-subtle);
+	background-color: var(--surface-elevated);
+}
+.sb-main {
+	display: flex;
+	flex: 1 1 auto;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+	min-height: inherit;
+	padding: 0 6px;
+	border: 0;
+	background: none;
+	color: var(--text-primary);
+	text-align: left;
+	text-decoration: none;
+}
+/* a chat row's title starts a little in, as in the app; a project row starts with its chevron */
+.sb-row:not(.sb-row--project) > .sb-main {
+	padding-left: 12px;
+}
+.sb-main:focus-visible {
+	outline-offset: -2px;
+	border-radius: var(--radius-lg);
+}
+.sb-main .icon {
+	color: var(--icon-muted);
+}
+.sb-text {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	min-width: 0;
+}
+.sb-title {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 13px;
+	line-height: 1.4;
+}
+.sb-sub {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 10px;
+	line-height: 12px;
+	color: var(--text-muted);
+}
+.sb-count {
+	flex: none;
+	padding-right: 4px;
+	font-size: 11px;
+	color: var(--text-muted);
+	font-variant-numeric: tabular-nums;
+}
+.sb-more {
+	flex: none;
+}
+/* A project row is a little taller than a chat row. */
+.sb-row--project {
+	min-height: 34px;
+}
+.sb-row--project + .sb-row--project {
+	margin-top: 4px;
+}
+[data-device="phone"] .sb-row--project {
+	min-height: 46px;
+}
+/* On desktop the chat count sits where the row's controls appear on hover, and gives way to them. */
+[data-device="desktop"] .sb-count:not([data-device="phone"] *) {
+	position: absolute;
+	top: 50%;
+	right: 9px;
+	padding: 0;
+	transform: translateY(-50%);
+	pointer-events: none;
+}
+@media (hover: hover) and (pointer: fine) {
+	[data-device="desktop"] .sb-row:not([data-device="phone"] *):is(:hover, :focus-within) .sb-count {
+		opacity: 0;
+	}
+}
+.sb-sep {
+	height: 1px;
+	margin: 4px 8px;
+	background-color: var(--border-subtle);
+}
+/* nothing under a heading yet */
+.sb-empty {
+	padding: 6px 10px 2px 14px;
+	font-size: var(--text-2xs);
+	line-height: 1.3;
+	color: var(--text-muted);
+}
+[data-device="phone"] .sb-empty {
+	padding: 10px 10px 4px 14px;
+	font-size: 12.5px;
+}
+/* quiet rows: "New project" and "Show more" read as actions, not as chats */
+.sb-row--quiet > .sb-main,
+.sb-row--quiet .sb-title {
+	color: var(--text-secondary);
+}
+.sb-row--quiet:hover .sb-title {
+	color: var(--text-primary);
+}
+.sb-row--add > .sb-main {
+	padding-left: 26px; /* lines the icon up with the project folders above */
+}
+/* how many chats are still hidden behind "Show more" */
+.sb-hidden-count {
+	flex: none;
+	margin-left: auto;
+	font-size: 11px;
+	color: var(--text-muted);
+	font-variant-numeric: tabular-nums;
+}
+[data-device="phone"] .sb-hidden-count {
+	font-size: 12.5px;
+}
+/* a project's chats, indented under it */
+.sb-kids {
+	display: flex;
+	flex-direction: column;
+	margin: 0 0 4px;
+	padding-left: 18px;
+}
+.sb-kids .sb-row > .sb-main {
+	padding-left: 10px;
+}
+/* rename in place: the row holds an .inline-edit (an input, a tick, a close) */
+.sb-row--edit {
+	gap: 2px;
+	padding: 2px 2px 2px 8px;
+	border-color: var(--border-default);
+	background-color: var(--surface-page);
+	cursor: default;
+}
+.sb-row--edit > .sb-row-icon {
+	flex: none;
+	color: var(--icon-muted);
+}
+[data-device="phone"] .sb-row--edit {
+	padding-left: 10px;
+}
+/* select mode: a checkbox in front of each row, and a bar above the profile row */
+.sb-check {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 34px;
+	min-height: inherit;
+	margin-left: 2px;
+	cursor: pointer;
+}
+[data-device="phone"] .sb-check {
+	width: 44px;
+}
+.sb-row.sb-row--sel > .sb-main {
+	padding-left: 2px;
+}
+.sb-selbar {
+	margin: 4px 12px 8px;
+}
+[data-device="phone"] .sb-row {
+	min-height: 44px;
+}
+[data-device="phone"] .sb-title {
+	font-size: 14px;
+}
+[data-device="phone"] .sb-sub {
+	font-size: 12px; /* the project under a pinned chat: 10px is too small to read on a phone */
+	line-height: 15px;
+}
+[data-device="phone"] .sb-section-head {
+	min-height: 44px;
+}
+[data-device="phone"] .sb-label {
+	font-size: 12px;
+}
+.sidebar-foot {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 8px;
+	padding: 8px 12px;
+	border-top: 1px solid var(--border-default);
+}
+.profile-btn {
+	display: flex;
+	flex: 1 1 auto;
+	align-items: center;
+	gap: 12px;
+	min-width: 0;
+	padding: 6px;
+	border: 1px solid transparent;
+	border-radius: var(--radius-lg);
+	background: none;
+	color: var(--text-muted);
+	text-align: left;
+	cursor: pointer;
+}
+.profile-btn:hover {
+	border-color: var(--border-default);
+	background-color: color-mix(in srgb, var(--border-default) 18%, transparent 82%);
+	color: var(--text-primary);
+}
+.profile-text {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	min-width: 0;
+}
+.profile-name,
+.profile-mail {
+	display: block;
+}
+.profile-name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: var(--text-sm);
+	line-height: 1.3;
+	color: var(--text-primary);
+}
+.profile-mail {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 0.75rem;
+	line-height: 1.3;
+	color: var(--text-muted);
+}
+
+/* ---- the collapsed sidebar: a 64px rail of icon buttons with tooltips, then the avatar ----
+   <nav class="sidebar sidebar--rail"><div class="rail-head">[expand]</div> [buttons] <span class="grow"></span> [Settings] [avatar button]</nav> */
+.sidebar--rail {
+	z-index: 2;
+	align-items: center;
+	gap: 4px;
+	width: 64px;
+	padding: 0 0 12px;
+}
+.rail-head {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 100%;
+	height: 64px;
+	margin-bottom: 8px;
+	border-bottom: 1px solid var(--border-default);
+}
+.rail-avatar {
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: none;
+	cursor: pointer;
+}
+.rail-avatar:focus-visible {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: 2px;
+}
+
+/* ---- the phone header: menu button, then the mark or the chat's title, then incognito ---- */
+.phone-header {
+	display: grid;
+	flex: none;
+	grid-template-columns: 44px minmax(0, 1fr) 44px;
+	align-items: center;
+	width: 100%;
+	height: 60px; /* tall enough for a centred two-line title */
+	padding: 0 8px;
+	border-bottom: 1px solid var(--border-default);
+	background-color: var(--surface-page);
+}
+.phone-header > div {
+	display: flex;
+	align-items: center;
+	min-width: 0;
+}
+.ph-left {
+	justify-content: flex-start;
+}
+.ph-center {
+	justify-content: center;
+	gap: 6px;
+	padding: 0 8px;
+}
+.ph-right {
+	justify-content: flex-end;
+}
+.ph-title {
+	max-width: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 13px;
+	font-weight: 500;
+	line-height: 20px;
+	color: var(--text-primary);
+}
+/* a chat's title is a button (it opens the chat's menu): the project above it in small muted type, the title below,
+   both centred between the menu and incognito buttons and both cut with an ellipsis */
+.ph-titlebtn {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 2px;
+	min-width: 0;
+	max-width: 100%;
+	min-height: 44px;
+	padding: 0 8px;
+	border: 0;
+	border-radius: var(--radius-md);
+	background: none;
+	color: var(--text-primary);
+	text-align: center;
+	cursor: pointer;
+}
+.ph-titlebtn:hover {
+	background-color: var(--surface-hover);
+}
+.ph-proj {
+	max-width: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 11px;
+	line-height: 13px;
+	color: var(--text-muted);
+}
+.ph-t {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	min-width: 0;
+	max-width: 100%;
+	font-size: 15px;
+	font-weight: 500;
+	line-height: 20px;
+}
+/* an empty box as wide as the chevron, on the left, keeps the title's text centred under the project line */
+.ph-t::before {
+	content: "";
+	flex: none;
+	width: 14px;
+}
+.ph-t-text {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.ph-chevron {
+	flex: none;
+	color: var(--icon-muted);
+}
+/* renaming in the header: the title becomes a field between a cancel and a save button */
+.ph-center > .input {
+	width: 100%;
+}
+
+/* ---- main column, chat header, thread ---- */
+.main {
+	position: relative;
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+	height: 100%;
+	background-color: var(--surface-page);
+}
+.main-top {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	height: 40px;
+	padding: 0 16px;
+	border-bottom: 1px solid var(--border-default);
+	font-size: 0.8125rem;
+	color: var(--text-muted);
+}
+.main-top strong {
+	font-weight: 400;
+	color: var(--text-primary);
+}
+.main-scroll {
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow-y: auto;
+}
+.thread {
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow-y: auto;
+}
+.thread-inner {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-lg);
+	width: 100%;
+	max-width: 780px;
+	margin: 0 auto;
+	padding: var(--space-lg) var(--space-lg) var(--space-md);
+}
+[data-device="phone"] .thread-inner {
+	padding: var(--space-md) var(--space-md);
+	gap: var(--space-md);
+}
+.msg {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--space-md);
+	min-width: 0;
+}
+.msg--user {
+	align-items: flex-end;
+}
+/* a message whose parts sit close (a reply with a status line or a notice under it) */
+.msg--tight {
+	gap: var(--space-sm);
+}
+/* a notice inside a message stretches to the message's width instead of hugging its content */
+.msg > .notice {
+	align-self: stretch;
+}
+/* so does a card (a Document's or an App's row in the chat): full width, like the file card (the owner, 2026-12-02) */
+.msg > .card {
+	align-self: stretch;
+}
+/* a group of messages that belong together (a user message, then its reply and what failed) */
+.turn {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-lg);
+}
+[data-device="phone"] .turn {
+	gap: var(--space-md);
+}
+.msg-meta {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 0 8px;
+	font-size: var(--text-xs);
+	color: var(--text-muted);
+}
+.msg-user {
+	max-width: 80%;
+	padding: var(--space-md);
+	border-radius: var(--radius-md);
+	background-color: var(--surface-message-user);
+	font-size: var(--chat-font);
+	line-height: 1.6;
+	color: var(--text-primary);
+	overflow-wrap: anywhere;
+}
+[data-device="phone"] .msg-user {
+	max-width: 85%;
+}
+.msg-assistant {
+	width: 100%;
+	padding: var(--space-sm);
+	font-size: var(--chat-font);
+	line-height: 1.6;
+	color: var(--text-primary);
+}
+.msg-assistant p {
+	margin-bottom: var(--space-md);
+}
+.msg-assistant p:last-child {
+	margin-bottom: 0;
+}
+.msg-assistant ul {
+	margin: 0 0 var(--space-md);
+	padding-left: 1.25rem;
+	list-style: disc;
+}
+.msg-assistant ol {
+	margin: 0 0 var(--space-md);
+	padding-left: 1.25rem;
+	list-style: decimal;
+}
+.msg-assistant li::marker {
+	color: var(--text-muted);
+}
+.msg-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px;
+	color: var(--icon-muted);
+}
+.msg-time {
+	padding: 0 8px;
+	font-family: var(--font-mono);
+	font-size: 13px;
+	color: var(--text-muted);
+}
+
+/* ---- composer ---- */
+.composer-dock {
+	position: relative; /* a positioned container, so a command tray (.menu--tray) can sit on its top edge */
+	flex: none;
+	width: calc(100% - 2 * var(--space-lg));
+	max-width: 780px;
+	margin: 0 auto var(--space-md);
+}
+[data-device="phone"] .composer-dock:not(.composer-dock--inline) {
+	width: calc(100% - 24px);
+	margin-bottom: 12px;
+}
+/* the composer inside the Home column (or a project page), which already sets the width */
+.composer-dock--inline {
+	width: 100%;
+	max-width: none;
+	margin: 0;
+}
+.composer {
+	position: relative;
+	z-index: 2;
+	display: flex;
+	flex-direction: column;
+	min-height: 78px;
+	padding: 10px 10px 0;
+	border-radius: 1.25rem; /* the soft fill, the line and the ring are .field-surface's (30-fields.css) */
+	box-shadow: var(--composer-shadow);
+}
+[data-device="phone"] .composer {
+	min-height: 70px;
+	padding: 8px 8px 0;
+}
+.composer-input {
+	/* the bare text control is .input--bare's (30-fields.css); here only the composer's room for it */
+	min-height: 88px;
+	padding: 8px 16px;
+	text-align: left;
+	resize: none;
+}
+[data-device="phone"] .composer-input {
+	min-height: 72px;
+	padding: 7px 13px;
+}
+.composer-bar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 4px 0 5px;
+	border-top: 1px solid color-mix(in srgb, var(--border-default) 72%, transparent 28%);
+}
+.composer-tools {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+/* the right-hand group of the bar: a model chip, then Send. min-width 0 lets the chip shrink and truncate first. */
+.composer-end {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+}
+[data-device="phone"] .composer-end {
+	gap: 4px;
+}
+/* what is attached to the message, above the field: wraps; a phone shows two rows, then scrolls sideways */
+.composer-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	padding: 0 6px 8px;
+}
+[data-device="phone"] .composer-chips {
+	flex-flow: column wrap;
+	align-content: flex-start;
+	max-height: calc(2 * 32px + 6px + 8px);
+	overflow: auto hidden;
+}
+/* ---- the chip row under the field: ONE line at any width, 320px phones and long Hungarian labels included ----
+   <div class="composer-toolbar"><div class="chips composer-toolchips"> [+] [Attach] [model] [Connections] </div> [ring] </div>
+   The + and the ring never hide. When the toolbar's own width runs out (not the screen's) the chips give up their words
+   in this order: Connections shows only its icon and count (chip--fold-1), then Attach only its icon (chip--fold-2), then
+   the model name ends in an ellipsis, and below 20rem only the model's icon and chevron remain. A folded label stays in
+   the page for screen readers. */
+.composer-toolbar {
+	container: composer-toolbar / inline-size;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	min-width: 0;
+	padding-top: 8px;
+}
+.composer-toolbar > :not(.composer-toolchips) {
+	flex: none;
+}
+.composer-toolchips {
+	flex: 1 1 auto;
+	flex-wrap: nowrap;
+	min-width: 0;
+	gap: 6px;
+}
+.composer-toolchips > .chip {
+	flex: none;
+}
+.composer-toolchips > .model-chip {
+	flex: 0 1 auto;
+	min-width: 0;
+}
+@container composer-toolbar (max-width: 28rem) {
+	.composer-toolchips > .chip--fold-1 > .chip-label {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		margin: -1px;
+		overflow: hidden;
+		clip: rect(0, 0, 0, 0);
+		white-space: nowrap;
+	}
+}
+@container composer-toolbar (max-width: 22rem) {
+	.composer-toolchips > .chip--fold-2 > .chip-label {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		margin: -1px;
+		overflow: hidden;
+		clip: rect(0, 0, 0, 0);
+		white-space: nowrap;
+	}
+}
+@container composer-toolbar (max-width: 20rem) {
+	.composer-toolchips > .model-chip > .chip-label {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		margin: -1px;
+		overflow: hidden;
+		clip: rect(0, 0, 0, 0);
+		white-space: nowrap;
+	}
+}
+/* a file dragged over the composer: the text field gives way to a dashed drop area, the border turns clay
+   (.is-drop on the composer; the page-wide dim while dragging is the page's own) */
+.composer.is-drop .composer-input {
+	display: none;
+}
+.composer-drop {
+	display: none;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 4px;
+	min-height: 124px;
+	margin: 0 0 8px;
+	padding: 14px 16px;
+	border: 1.5px dashed color-mix(in srgb, var(--accent) 55%, transparent);
+	border-radius: calc(1.25rem - 8px);
+	background-color: var(--accent-tint);
+	color: var(--text-primary);
+	text-align: center;
+}
+.composer.is-drop .composer-drop {
+	display: flex;
+	animation: kit-rise-in var(--duration-standard) var(--ease-out);
+}
+.composer-drop svg {
+	color: var(--accent-text);
+}
+.composer-drop-title {
+	margin: 2px 0 0;
+	font-size: var(--text-md);
+	font-weight: 700;
+	line-height: 1.3;
+}
+.composer-drop-note {
+	margin: 0;
+	font-size: var(--text-xs);
+	line-height: 1.4;
+	color: var(--text-muted);
+}
+[data-device="phone"] .composer-drop {
+	min-height: 108px;
+}
+[data-device="phone"] .composer-tools {
+	gap: 4px;
+}
+.composer-face {
+	position: relative;
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 34px;
+	height: 34px;
+	padding: 0;
+	border: 0;
+	border-radius: 999px;
+	background: transparent;
+	color: var(--icon-muted);
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+	transition: color var(--duration-micro) var(--ease-out);
+}
+[data-device="phone"] .composer-face {
+	width: 44px;
+	height: 44px;
+}
+.composer-face:hover:not(:disabled) {
+	color: var(--icon-primary);
+}
+/* off while a sent message is being edited (the + and the pills) */
+.composer-face:disabled {
+	opacity: 0.4;
+	cursor: not-allowed;
+}
+.composer-face--plus {
+	color: var(--text-muted);
+}
+.composer-face--on,
+.composer-face--plus.composer-face--on {
+	color: var(--accent);
+}
+.composer-face--on:hover:not(:disabled) {
+	color: var(--accent-hover);
+}
+.composer-face--muted {
+	opacity: 0.42;
+}
+.composer-count {
+	position: absolute;
+	top: 1px;
+	right: 1px;
+	min-width: 0.875rem;
+	padding: 0 0.1875rem;
+	border: 1.5px solid var(--surface-elevated);
+	border-radius: 9999px;
+	background-color: var(--accent);
+	color: var(--accent-contrast);
+	font-size: 0.5625rem;
+	font-weight: 700;
+	line-height: 0.875rem;
+	text-align: center;
+	pointer-events: none;
+}
+.composer-send {
+	position: relative;
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 40px;
+	height: 40px;
+	min-width: 40px;
+	min-height: 40px;
+	padding: 0;
+	border: 0;
+	border-radius: var(--radius-control);
+}
+/* One button that is Send, then Stop while a reply streams, then Send again: it holds both glyphs, each in a
+   .composer-send-icon, and the one with .is-visible shows (a cross-fade with a small scale). */
+.composer-send-icon {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	opacity: 0;
+	transform: scale(0.7);
+	transition:
+		opacity var(--duration-standard) var(--ease-out),
+		transform var(--duration-standard) var(--ease-out);
+}
+.composer-send-icon.is-visible {
+	opacity: 1;
+	transform: scale(1);
+}
+/* Soft (owner, 2026-12-01): solid clay while there is something to send, a soft grey fill
+   while there is nothing. While a reply streams the same button is Stop: same clay shape,
+   a filled square. */
+.composer-send:disabled {
+	border-color: transparent;
+	background-color: color-mix(in srgb, var(--text-primary) 6%, transparent);
+	color: var(--icon-muted);
+	cursor: not-allowed;
+	opacity: 1;
+}
+.composer-send.is-stop svg {
+	fill: currentColor;
+}
+[data-device="phone"] .composer-send {
+	width: 44px;
+	height: 44px;
+	min-width: 44px;
+	min-height: 44px;
+}
+
+/* ---- home: the serif greeting ---- */
+.home-band {
+	display: flex;
+	align-items: flex-end;
+	justify-content: space-between;
+	gap: 26px;
+	margin-bottom: 20px;
+	padding: 0 2px;
+}
+.greeting {
+	min-width: 0;
+	margin: 0;
+	font-family: var(--font-serif);
+	font-size: 1.75rem;
+	font-weight: 500;
+	line-height: 1.2;
+	letter-spacing: -0.02em;
+	text-wrap: balance;
+	color: color-mix(in srgb, var(--text-primary) 60%, var(--accent) 40%);
+}
+[data-device="phone"] .greeting {
+	font-size: 1.4rem;
+}
+/* on a phone even a first name pushes the greeting to a third line: it drops the name */
+.greeting-plain {
+	display: none;
+}
+[data-device="phone"] .greeting-full {
+	display: none;
+}
+[data-device="phone"] .greeting-plain {
+	display: inline;
+}
+.home-column {
+	width: 100%;
+	max-width: 780px;
+	margin: 0 auto;
+	padding: 0 var(--space-xs);
+}
+.home-stage {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	justify-content: center;
+	min-height: 0;
+	padding: var(--space-lg);
+	overflow-y: auto;
+}
+/* a phone's stage pads 12px a side, as its composer dock does (the composer's pills need the room to stay on one row) */
+[data-device="phone"] .home-stage {
+	padding-inline: 12px;
+}
+
+/* ---- a page inside the main column (Settings, Knowledge Base): the serif title, then the content ---- */
+.page-shell {
+	width: 100%;
+	max-width: 1440px;
+	margin: 0 auto;
+	padding: var(--space-lg);
+}
+.page-shell--narrow {
+	max-width: 960px;
+}
+/* a page with a section index (Settings, Administration, the Knowledge Base): ONE content column for all of them,
+   so their left edges line up. It is the index, the gap and --section-body-w (880px) wide, plus the page's padding,
+   and it shrinks on a narrower screen. */
+.page-shell--index,
+.page-shell--sub {
+	max-width: calc(var(--section-index-w, 224px) + var(--space-xl) + var(--section-body-w, 880px) + 2 * var(--space-lg));
+}
+/* a sub-page (Settings > Skills, the full Your activity view) has the outer box of an index page, so its left edge lines
+   up with Settings and Administration at any width, and one column of at most --section-body-w inside it */
+.page-shell--sub > * {
+	max-width: var(--section-body-w, 880px);
+}
+/* the back row of a sub-page: a ghost button, nudged so its chevron lines up with the page edge */
+.page-back {
+	margin: 0 0 var(--space-sm) -10px;
+}
+/* a page's head: the title on the left, its main action on the right (a control that wraps under the title on a
+   narrow screen); it owns the space under the title, so the title needs no margin of its own */
+.page-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: var(--space-sm) var(--space-md);
+	margin-bottom: var(--space-lg);
+}
+.page-head-text {
+	flex: 1 1 280px;
+	min-width: 0;
+}
+.page-head .page-title,
+.page-head .section-lede {
+	margin-bottom: 0;
+}
+.page-head > :last-child:not(.page-head-text) {
+	flex: none;
+}
+[data-device="phone"] .page-head {
+	display: block;
+}
+[data-device="phone"] .page-head > :last-child:not(.page-head-text) {
+	margin-top: var(--space-md);
+}
+.page-shell > .page-title {
+	margin-bottom: var(--space-lg);
+}
+.page-head > .page-title {
+	margin-bottom: 0;
+}
+[data-device="phone"] .page-shell {
+	padding: var(--space-md);
+}
+
+/* ==========================================================================
+   SIDE PANEL: a panel docked at the right edge of the app (a file, a document, a version history).
+   It slides in over the page; .has-panel on the .app makes room for it, so the page column narrows by
+   --panel-w (620px; a page sets another width on the .app). On a phone it is the whole screen.
+   Inside the narrowed column the section index collapses by itself (85-section-index.css).
+   <div class="app has-panel"> sidebar, <div class="main">...</div>, <aside class="side-panel is-open"> ...
+   ========================================================================== */
+.app > .main {
+	transition: margin-right var(--duration-standard) var(--ease-in); /* the panel leaves */
+}
+.app.has-panel > .main {
+	transition: margin-right var(--duration-emphasis) var(--ease-emphasis); /* the panel arrives */
+	margin-right: var(--panel-w);
+	contain: layout; /* the column is the containing block of a fixed sheet and scrim inside it (container-type alone is not enough) */
+}
+[data-device="phone"] .app.has-panel > .main {
+	margin-right: 0;
+}
+.side-panel {
+	position: absolute;
+	z-index: 30;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	display: flex;
+	flex-direction: column;
+	width: var(--panel-w);
+	max-width: 100%;
+	border-left: 1px solid var(--border-default);
+	background-color: var(--surface-page);
+	box-shadow: var(--shadow-lg);
+	transform: translateX(104%);
+	visibility: hidden;
+	transition:
+		transform var(--duration-standard) var(--ease-in),
+		visibility 0s linear var(--duration-standard); /* leaving: quicker */
+}
+.side-panel.is-open {
+	transform: none;
+	visibility: visible;
+	transition:
+		transform var(--duration-emphasis) var(--ease-emphasis),
+		visibility 0s;
+}
+/* in the flow (a panel that is always there, a frame's picture of one) */
+.side-panel--static {
+	position: relative;
+	z-index: auto;
+	flex: 0 0 var(--panel-w);
+	width: var(--panel-w);
+	min-width: 0;
+	box-shadow: none;
+	transform: none;
+	visibility: visible;
+}
+[data-device="phone"] .side-panel {
+	width: 100%;
+	border-left: 0;
+}
+[data-device="phone"] .side-panel--static {
+	flex: 1 1 auto;
+	width: auto;
+	min-height: 0;
+}
+/* the head: a row of controls (a breadcrumb back, actions), then the title and one line of meta */
+.side-panel-head {
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	gap: 4px;
+	padding: 10px 12px 12px 20px;
+	border-bottom: 1px solid var(--border-default);
+}
+[data-device="phone"] .side-panel-head {
+	padding: 6px 4px 12px 16px;
+}
+/* the head's title (22px regular, 20px on a phone) and its one line of meta (muted, cut with an ellipsis) */
+.side-panel-title {
+	margin: 0;
+	font-size: 1.375rem;
+	font-weight: 400;
+	line-height: 1.25;
+	overflow-wrap: anywhere;
+	text-wrap: balance;
+}
+.side-panel-meta {
+	margin: 0;
+	overflow: hidden;
+	font-size: 0.78rem;
+	line-height: 1.5;
+	color: var(--text-muted);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+[data-device="phone"] .side-panel-title {
+	padding-right: 12px;
+	font-size: 1.25rem;
+}
+[data-device="phone"] .side-panel-meta {
+	padding-right: 12px;
+}
+.side-panel-body {
+	flex: 1 1 auto;
+	min-height: 0;
+	padding: 20px 20px 24px;
+	overflow: auto;
+	overscroll-behavior: contain;
+}
+[data-device="phone"] .side-panel-body {
+	padding: 16px;
+}
+/* a body that is a viewer (a document, a picture): no padding, the viewer fills it */
+.side-panel-body--flush {
+	display: flex;
+	flex-direction: column;
+	padding: 0;
+	overflow: hidden;
+}
+
+/* ==========================================================================
+   MODEL SELECTOR: a chip with the model's icon that opens the provider-grouped model guide.
+   The chip is a .chip (the name is a .chip-label, so it truncates); the guide is a dialog--sheet on desktop
+   and a bottom sheet on a phone, in groups: a provider (icon, name, region, privacy link), then its models.
+   Flags are the emoji of the region code, icons are admin uploads: content, not kit.
+   <button class="chip model-chip"><span class="model-icon">...</span><span class="chip-label">Qwen 3</span>[chevron]</button>
+   <div class="model-guide"><section class="model-group"><div class="model-group-head">...</div><div class="model-rows"><div class="model-row">...
+   ========================================================================== */
+.model-chip {
+	--icon-size: 18px;
+	gap: 6px;
+	max-width: 12rem;
+}
+.model-chip svg {
+	flex: none;
+}
+/* a model's or provider's icon: the image, or else the name's first letter, in a small bordered box; the size comes
+   from whatever holds it (--icon-size) */
+.model-icon {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: var(--icon-size, 24px);
+	height: var(--icon-size, 24px);
+	overflow: hidden;
+	border: 1px solid var(--border-default);
+	border-radius: 7px;
+	background-color: var(--surface-overlay);
+	color: var(--text-muted);
+	font-size: calc(var(--icon-size, 24px) * 0.46);
+	font-weight: 700;
+	line-height: 1;
+}
+.model-icon img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: contain;
+}
+.model-icon-fallback {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 100%;
+	height: 100%;
+}
+.model-icon-slot {
+	display: inline-flex;
+	flex: none;
+}
+/* the model named at the end of a menu row ("Model  [icon] Qwen 3  >") */
+.model-hint {
+	--icon-size: 16px;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+/* the guide: the provider groups, one under the other */
+.model-guide {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+.model-group + .model-group {
+	margin-top: var(--space-lg);
+}
+.model-group-head {
+	--icon-size: 22px;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 44px;
+}
+.model-group-title {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	gap: 1px;
+	min-width: 0;
+}
+.model-group-name {
+	font-size: var(--text-sm);
+	font-weight: 700;
+	line-height: 1.3;
+	color: var(--text-primary);
+}
+.model-group-region {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-size: var(--text-xs);
+	line-height: 1.3;
+	color: var(--text-muted);
+}
+.flag {
+	font-size: 14px;
+	line-height: 1;
+}
+.model-group-link {
+	flex: none;
+}
+.model-rows {
+	display: flex;
+	flex-direction: column;
+}
+/* a model row is a grid: icon, name, the Use button on the first line; what it is good at and its facts run under the name */
+.model-row {
+	--icon-size: 28px;
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	align-items: center;
+	column-gap: 12px;
+	padding: var(--space-md) 0;
+	border-top: 1px solid var(--border-subtle);
+}
+.model-rows > .model-row:first-child {
+	padding-top: var(--space-sm); /* the provider's header sits right above it */
+	border-top: 0;
+}
+.model-row-top {
+	display: flex;
+	align-items: center;
+	gap: var(--space-sm);
+	min-width: 0;
+}
+.model-row-name {
+	font-size: var(--text-base);
+	font-weight: 700;
+	line-height: 1.3;
+	color: var(--text-primary);
+}
+.model-row-good {
+	grid-column: 2 / -1;
+	margin: 6px 0 0;
+	font-size: var(--text-sm);
+	line-height: 1.5;
+	color: var(--text-primary);
+}
+.model-row-facts {
+	grid-column: 2 / -1;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 18px;
+	margin: 4px 0 0;
+	font-size: var(--text-xs);
+	line-height: 1.4;
+	color: var(--text-muted);
+}
+.model-row-facts span {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+.model-row-facts svg {
+	flex: none;
+}

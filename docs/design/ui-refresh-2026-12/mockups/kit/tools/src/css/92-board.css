@@ -1,0 +1,167 @@
+/* ==========================================================================
+   BOARD REVIEW AND NOTES (3.0): the Document's flow, drawn on a board (README 6.14).
+   A change from Alfy lands on the board at once ("applied, undo any time"); you see it, tap it, undo it. The board has no
+   passage of text to mark, so its parts are blocks, and the Document's pieces get twins that mark a BOX:
+     board-ring        the soft clay ring on a block Alfy changed (board-ring--left: dashed, a block it left alone)
+     board-ghost       the dashed ghost of a block Alfy removed, at its old place, until the change is done
+     board-pin         a note's pin on a block's corner, or on a spot of the board
+     board-work        the dashed frame round the blocks Alfy's call names while it works
+   The rest of the flow is the Document's own pieces (sel-bubble, composer-quote, work-strip, changes-bar, change-pop,
+   note-card, note-list). Colours are tokens only; every piece that arrives or leaves has its recipe (README 6.14).
+   ========================================================================== */
+
+/* ---- board-ring: a block Alfy changed ----
+   Put it on the block's own box: it draws an outline, so the block's own shadow and fill stay. Arrive: add the class together
+   with is-clearing, then take is-clearing off on the next frame (the ring fades in); leave: add is-clearing, and the script
+   takes the class off when it ends. is-current is the block the bar's stepper is on. */
+.board-ring {
+	--ring: var(--accent);
+	outline: 3px solid color-mix(in srgb, var(--ring) 38%, transparent);
+	outline-offset: 2px;
+	transition: outline-color var(--duration-standard) var(--ease-out);
+}
+.board-ring.is-current {
+	outline-color: color-mix(in srgb, var(--ring) 85%, transparent);
+}
+.board-ring.is-clearing {
+	outline-color: transparent;
+}
+.board-ring--left {
+	--ring: var(--warning);
+	outline-style: dashed;
+	outline-width: 2px;
+}
+
+/* ---- board-ghost: a block Alfy removed ----
+   <div class="board-ghost" tabindex="0" role="button" aria-haspopup="dialog"><span class="board-ghost-text">Check the weather</span></div>
+   It sits at the block's old place with its old words struck, until Done (or the next message, or closing the board).
+   A button: tap it for the popover ("Removed", Undo this change). It fades in when it is added and out with is-clearing. */
+.board-ghost {
+	display: flex;
+	align-items: center;
+	box-sizing: border-box;
+	padding: 6px 10px;
+	border: 2px dashed color-mix(in srgb, var(--danger) 55%, transparent);
+	border-radius: var(--radius-lg);
+	background-color: color-mix(in srgb, var(--danger) 5%, transparent);
+	color: var(--text-muted);
+	cursor: pointer;
+	transition:
+		opacity var(--duration-standard) var(--ease-out),
+		border-color var(--duration-standard) var(--ease-out),
+		background-color var(--duration-standard) var(--ease-out);
+}
+.board-ghost:is(:hover, .is-hover, .is-current) {
+	border-color: var(--danger);
+	background-color: var(--danger-tint);
+}
+.board-ghost:focus-visible {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: 2px;
+}
+.board-ghost.is-clearing {
+	opacity: 0;
+}
+.board-ghost-text {
+	min-width: 0;
+	overflow: hidden;
+	overflow-wrap: anywhere;
+	text-decoration: line-through;
+	text-decoration-color: color-mix(in srgb, var(--danger) 60%, transparent);
+	text-decoration-thickness: 1.5px;
+}
+@starting-style {
+	.board-ghost {
+		opacity: 0;
+	}
+}
+
+/* ---- board-pin: a note's pin ----
+   <button type="button" class="board-pin" aria-label="Note on Trains at 9" style="left: 196px; top: 8px"><i data-icon="message-square" data-size="12" data-stroke="2"></i></button>
+   The pin's CENTRE is the point it marks (a block's top-right corner, or a spot), so the script gives left and top and nothing
+   else. It is not a number: the note is in the list. 22px drawn, a 44px hit area on every device. is-current is the note that
+   is open; is-draft (dashed) is the note being written. Put the pins in a layer above the board, not inside the zoomed
+   world, so a pin keeps its size and its hit area at any zoom. */
+.board-pin {
+	position: absolute;
+	pointer-events: auto; /* a pin sits in a layer that lets taps through to the board; the pin itself takes them */
+	z-index: 2;
+	display: inline-grid;
+	place-items: center;
+	width: 22px;
+	height: 22px;
+	padding: 0;
+	border: 1px solid var(--border-default);
+	border-radius: var(--radius-full);
+	background-color: var(--surface-elevated);
+	box-shadow: var(--shadow-sm);
+	color: var(--icon-muted);
+	cursor: pointer;
+	transform: translate(-50%, -50%);
+	transition:
+		background-color var(--duration-micro) var(--ease-out),
+		border-color var(--duration-micro) var(--ease-out),
+		color var(--duration-micro) var(--ease-out),
+		opacity var(--duration-standard) var(--ease-out);
+}
+.board-pin::before {
+	content: "";
+	position: absolute;
+	inset: -12px;
+	border-radius: var(--radius-full);
+}
+.board-pin:is(:hover, .is-hover) {
+	border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+	background-color: var(--accent-tint);
+}
+.board-pin.is-current {
+	border-color: var(--accent);
+	background-color: var(--accent-tint-strong);
+	color: var(--accent-text);
+}
+.board-pin.is-draft {
+	border-style: dashed;
+	border-color: var(--accent);
+	color: var(--accent-text);
+}
+.board-pin:focus-visible {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: 2px;
+}
+.board-pin.is-clearing {
+	opacity: 0;
+}
+@starting-style {
+	.board-pin {
+		opacity: 0;
+	}
+}
+
+/* ---- board-work: while Alfy arranges ----
+   The dashed frame round the blocks the call names (the script gives left, top, width and height), with the work-strip
+   "Alfy is arranging the board" at the top of the board. It fades in and out with [hidden]. It lets every tap through. */
+.board-work {
+	position: absolute;
+	z-index: 1;
+	box-sizing: border-box;
+	border: 2px dashed color-mix(in srgb, var(--accent) 70%, transparent);
+	border-radius: 12px;
+	background-color: color-mix(in srgb, var(--accent) 5%, transparent);
+	pointer-events: none;
+	transition:
+		opacity var(--duration-micro) var(--ease-in),
+		display var(--duration-micro) allow-discrete;
+}
+.board-work:not([hidden]) {
+	transition:
+		opacity var(--duration-standard) var(--ease-out),
+		display var(--duration-standard) allow-discrete;
+}
+.board-work[hidden] {
+	opacity: 0;
+}
+@starting-style {
+	.board-work {
+		opacity: 0;
+	}
+}

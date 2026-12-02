@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Welcome and release slides</title>
+<link rel="stylesheet" href="../kit/kit.css">
+<link rel="stylesheet" href="slides.css">
+</head>
+<body data-kit-name="Welcome and release slides">
+<main class="kit-main">
+
+	<!-- ================================================================ the slides dialog -->
+	<section data-topic="slides" data-title="Slides dialog">
+		<p class="kit-intro">The welcome and release slides open by themselves on arrival. Today they are a one-off card; here they become the app's own dialog (a bottom sheet on a phone), and the pictures can be enlarged. The deck is the published AlfyAI 2.4 release, with the first-run setup step in front.</p>
+
+		<h2 class="kit-h2">What changes</h2>
+		<ul class="kit-changes">
+			<li>The pictures are detailed drawings of real screens, but they sit at 520 × 325 px and a click does nothing. Now they are 712 px wide, with a quiet enlarge button, and a click on the picture opens it full size.</li>
+			<li>The card is its own design: 680 px, a typed “×”, 34 px bold buttons, 4 px step bars that change colour only on hover. Now it is one dialog (760 px) with a real close button, the app's buttons, and step dots that are 44 px buttons labelled “Slide 2 of 7”.</li>
+			<li>On a phone it is a 430 px card around a 190 px picture. Now it is a nearly full-height sheet: swipe left and right to move, and one full-width Next button.</li>
+			<li>“Skip” and “1 of 3” take room and say what the close button and the dots already say. Both are gone.</li>
+			<li>The setup step scrolls inside the card and uses native selects with capital-letter labels. Now it is three rows you tap (Language, Appearance, Conversation style) that fit without scrolling.</li>
+			<li>Slides fade across in 200 ms, and switch at once with reduced motion. ← and → step through the slides and Esc closes.</li>
+		</ul>
+
+		<div class="kit-controls">
+			<button type="button" class="btn-secondary btn-sm" data-replay="slides"><i data-icon="rotate-ccw" data-size="14" data-stroke="2"></i>Replay the slides</button>
+			<span class="small muted">Try Next, Back, the dots, ← →, Esc. Swipe the slide on the phone frame. Click a picture to enlarge it. On the first slide (setup), Appearance really switches the theme.</span>
+		</div>
+
+		<div class="kit-pane" data-view="before">
+			<div class="kit-figs">
+				<figure class="kit-fig" style="--fw:760" data-only="desktop"><img class="shot" src="img/today-slide-desktop.png" alt="Today, desktop: the first release slide in a 680 px card with a 520 by 325 picture"><figcaption>Today, first slide. The card is 680 px wide and the picture 520 × 325 px. A click on the picture does nothing.</figcaption></figure>
+				<figure class="kit-fig" style="--fw:760" data-only="desktop"><img class="shot" src="img/today-setup-desktop.png" alt="Today, desktop: the first-run setup step with native selects"><figcaption>Today, setup step. Capital-letter labels, native selects, and the card scrolls.</figcaption></figure>
+				<figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" src="img/today-slide-phone.png" alt="Today, phone: the first release slide as a narrow card around a small picture"><figcaption>Today, first slide. A card with a 190 px picture, not a sheet.</figcaption></figure>
+				<figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" src="img/today-setup-phone.png" alt="Today, phone: the setup step cut off by the card"><figcaption>Today, setup step. The controls sit under the picture and the card scrolls.</figcaption></figure>
+			</div>
+			<details class="kit-fig-full" data-only="desktop"><summary>Full frame, first slide</summary><img class="shot" src="img/today-slide-desktop-full.png" alt="Today, desktop: the whole page with the first release slide open"></details>
+			<details class="kit-fig-full" data-only="desktop"><summary>Full frame, setup step</summary><img class="shot" src="img/today-setup-desktop-full.png" alt="Today, desktop: the whole page with the setup step open"></details>
+		</div>
+
+		<div class="kit-pane" data-view="after">
+			<div class="frame-desktop"><div class="app" data-deck-host="slides"></div></div>
+			<div class="frame-phone"><div class="app app--col" data-deck-host="slides"></div></div>
+		</div>
+
+	</section>
+
+	<!-- ================================================================ the lightbox -->
+	<section data-topic="lightbox" data-title="Picture lightbox">
+		<p class="kit-intro">A click on a slide's picture opens it full size on a dark scrim, in the light theme too, because pictures read best on dark. This one is built to ship: zoom, pan and the touch gestures are real. Both frames start with the viewer open.</p>
+
+		<h2 class="kit-h2">What changes</h2>
+		<ul class="kit-changes">
+			<li>On desktop the picture cannot be enlarged. Now it grows out of its place to fit the window, with the slide's title as the caption.</li>
+			<li>There is no zoom. Now − and + zoom, Fit goes back, and the percentage is a button for actual size. Ctrl or ⌘ with the wheel, or a trackpad pinch, zooms around the pointer; a double-click or double-tap toggles Fit and 100% at that spot. The limit is 400%.</li>
+			<li>Drag to move when zoomed in, or use a plain wheel or the arrow keys. The picture can never be pushed off the screen.</li>
+			<li>Keys: + and − zoom, 0 fits, the arrows move, Esc closes and puts the focus back on the enlarge button.</li>
+			<li>On a phone the viewer fills the screen with its buttons at the bottom, in thumb reach. Pinch with two fingers, double-tap, and swipe down at Fit to close.</li>
+			<li>It opens from, and closes back into, the picture's place with a short scale and fade. With reduced motion it just appears.</li>
+		</ul>
+
+		<div class="kit-controls">
+			<button type="button" class="btn-secondary btn-sm" data-replay="lightbox"><i data-icon="rotate-ccw" data-size="14" data-stroke="2"></i>Reopen the viewer</button>
+			<span class="cluster" style="--gap: 8px"><button type="button" class="switch" role="switch" aria-checked="false" aria-label="Step between the deck's pictures" id="lb-step-switch"></button><span class="small">Step between the deck's pictures (← →)</span></span>
+		</div>
+		<p class="kit-note">Try it: scroll with Ctrl or ⌘ held to zoom, drag to move, double-click to jump between Fit and 100%, press + − 0 and the arrows. On the phone frame: pinch, double-tap, drag, and swipe down at Fit.</p>
+
+		<div class="kit-pane" data-view="before">
+			<div class="kit-figs">
+				<figure class="kit-fig" style="--fw:760" data-only="desktop"><img class="shot" src="img/today-slide-desktop.png" alt="Today, desktop: the picture in the release card cannot be clicked"><figcaption>Today, the picture is 520 × 325 px and a click does nothing, so a detailed drawing cannot be read at full size.</figcaption></figure>
+				<figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" src="img/today-slide-phone.png" alt="Today, phone: the picture is small and a tap does nothing"><figcaption>Today, a tap on the 190 px picture does nothing either.</figcaption></figure>
+			</div>
+			<details class="kit-fig-full" data-only="desktop"><summary>Full frame</summary><img class="shot" src="img/today-slide-desktop-full.png" alt="Today, desktop: the whole page with the first release slide open"></details>
+		</div>
+
+		<div class="kit-pane" data-view="after">
+			<div class="frame-desktop"><div class="app" data-deck-host="lightbox"></div></div>
+			<div class="frame-phone"><div class="app app--col" data-deck-host="lightbox"></div></div>
+		</div>
+
+	</section>
+
+</main>
+
+<!-- The deck pictures sit here as plain <img>, so a single-file bundle (kit/tools/bundle.mjs) inlines them; slides.js reads their src. -->
+<div hidden id="picture-store" aria-hidden="true">
+	<img src="img/01-read-aloud-desktop.png" data-pic="img/01-read-aloud-desktop.png" alt="">
+	<img src="img/01-read-aloud-mobile.png" data-pic="img/01-read-aloud-mobile.png" alt="">
+	<img src="img/02-voices-desktop.png" data-pic="img/02-voices-desktop.png" alt="">
+	<img src="img/02-voices-mobile.png" data-pic="img/02-voices-mobile.png" alt="">
+	<img src="img/03-asks-first-desktop.png" data-pic="img/03-asks-first-desktop.png" alt="">
+	<img src="img/03-asks-first-mobile.png" data-pic="img/03-asks-first-mobile.png" alt="">
+	<img src="img/04-videos-desktop.png" data-pic="img/04-videos-desktop.png" alt="">
+	<img src="img/04-videos-mobile.png" data-pic="img/04-videos-mobile.png" alt="">
+	<img src="img/05-new-desktop.png" data-pic="img/05-new-desktop.png" alt="">
+	<img src="img/05-new-mobile.png" data-pic="img/05-new-mobile.png" alt="">
+	<img src="img/06-smaller-desktop.png" data-pic="img/06-smaller-desktop.png" alt="">
+	<img src="img/06-smaller-mobile.png" data-pic="img/06-smaller-mobile.png" alt="">
+</div>
+
+<script src="../kit/icons.js"></script>
+<script src="../kit/kit.js"></script>
+<script src="data.js"></script>
+<script src="chrome.js"></script>
+<script src="slides.js"></script>
+</body>
+</html>

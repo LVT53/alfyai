@@ -1,0 +1,110 @@
+/* Page-local CSS for the Files and Documents mockup. Tokens only: no literal colours.
+   The kit owns every shared piece (side panel, list rows, toolbars, tables, tiles, progress, chips, toasts,
+   the section index). This file places those pieces and styles what belongs to this page alone:
+   the file card, the page drawings (a PDF sheet, a picture), the viewer stage, History and the compare. */
+
+/* ---------- placing kit pieces ---------- */
+/* skeleton: bars inside the page-shaped skeleton must not shrink in the column */
+.fl-skelpage .skeleton { flex: none; }
+/* a column narrower than 640px (a phone, or the page beside a docked panel: the kit's section index collapses at the
+   same width) hides what needs room: the List | Table switch, the Upload and bulk-bar labels */
+@container main (max-width: 640px) { .fl-wide-only { display: none; } }
+
+/* ---------- Before figures: the legend of the file tiles ---------- */
+.fl-legend { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; font-size: 0.8125rem; color: var(--text-secondary); }
+.fl-legend-item { display: inline-flex; align-items: center; gap: 8px; }
+
+/* ---------- the file card (same family as ArtifactCard) ---------- */
+.fl-slot { width: 100%; }
+/* full width, the message column (as today's FileProductionCard); Soft: a soft fill, a faint line, no shadow */
+.fl-card { container-type: inline-size; overflow: hidden; width: 100%; border: 1px solid color-mix(in srgb, var(--text-primary) 7%, transparent); border-radius: calc(var(--radius-control) + 2px); background-color: color-mix(in srgb, var(--text-primary) 4%, var(--surface-page)); box-shadow: none; }
+.fl-card[data-state="deleted"] { border-style: dashed; background-color: transparent; }
+.fl-card-head { display: flex; align-items: center; gap: 4px; padding: 6px 6px 6px 0; }
+.fl-card-head--plain { padding: 12px 14px; gap: 12px; }
+.fl-card-open { display: flex; flex: 1 1 auto; align-items: center; gap: 12px; min-width: 0; min-height: 56px; padding: 8px 8px 8px 14px; border: 0; border-radius: var(--radius-md); background-color: transparent; color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; transition: background-color var(--duration-micro) var(--ease-out); }
+button.fl-card-open:hover { background-color: var(--surface-hover); }
+.fl-card-static { cursor: default; }
+.fl-card-text { display: flex; flex: 1 1 auto; flex-direction: column; gap: 2px; min-width: 0; }
+.fl-card-title { overflow: hidden; font-size: var(--chat-font); font-weight: 700; letter-spacing: 0.01em; line-height: 1.35; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+.fl-card[data-state="deleted"] .fl-card-title { color: var(--text-muted); font-weight: 400; }
+.fl-card-meta { overflow: hidden; font-size: 0.78rem; line-height: 1.4; color: var(--text-muted); text-overflow: ellipsis; white-space: nowrap; }
+.fl-cta { display: inline-flex; flex: none; align-items: center; gap: 2px; padding: 0 2px 0 8px; color: var(--accent-text); font-size: 0.78rem; font-weight: 700; white-space: nowrap; }
+.fl-card-act { flex: none; margin-right: 6px; }
+.fl-card-body { padding: 0 16px 14px 62px; }
+.fl-card-fail { margin: 0; font-size: 0.8125rem; line-height: 1.45; color: var(--text-muted); }
+.fl-card-fail strong { color: var(--text-primary); font-weight: 600; }
+/* the rows of a "3 files" card are the kit's compact list rows (hairline, trailing download) */
+.fl-card-rows { border-top: 1px solid color-mix(in srgb, var(--text-primary) 7%, transparent); }
+.fl-card-rows .list-trail { margin-right: 2px; }
+.fl-chat-note { margin: 0 0 var(--space-sm); font-size: var(--chat-font); line-height: 1.6; }
+
+/* ---------- the side panel: the kit's .side-panel, its head's title and meta line included ---------- */
+/* the crumb is a ghost button nudged left so its chevron lines up with the title */
+.fl-crumb { margin-left: -10px; }
+.fl-doc h3 { margin: 0 0 8px; font-size: 1.0625rem; font-weight: 700; line-height: 1.3; }
+.fl-doc p { margin: 0 0 12px; font-size: var(--chat-font); line-height: 1.6; color: var(--text-primary); }
+.fl-doc ul { margin: 0 0 12px; padding-left: 20px; font-size: var(--chat-font); line-height: 1.6; list-style: disc; }
+.fl-doc-pic { display: block; width: 100%; height: auto; border-radius: var(--radius-lg); }
+.fl-placeholder { display: flex; flex-direction: column; gap: 12px; }
+
+/* History and the two-column compare */
+.fl-hist { display: flex; flex-direction: column; margin-top: 4px; }
+.fl-ver { display: flex; flex-direction: column; gap: 6px; padding: 14px 2px; border-bottom: 1px solid var(--border-default); }
+.fl-ver:last-child { border-bottom: 0; }
+.fl-ver-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.fl-ver-title { font-size: var(--chat-font); font-weight: 700; }
+.fl-ver-meta { font-size: 0.78rem; color: var(--text-muted); }
+.fl-ver-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.fl-diff { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); overflow: hidden; border: 1px solid var(--border-default); border-radius: var(--radius-lg); font-size: 0.75rem; }
+.fl-diff-h { padding: 8px 10px; border-bottom: 1px solid var(--border-default); background-color: var(--surface-overlay); color: var(--text-muted); font-size: 0.75rem; font-weight: 700; }
+.fl-diff-c { min-height: 30px; padding: 7px 10px; border-bottom: 1px solid var(--border-subtle); font-family: var(--font-mono); line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.fl-diff > :nth-child(odd) { border-right: 1px solid var(--border-default); }
+.fl-diff-c.is-del { background-color: var(--danger-tint); }
+.fl-diff-c.is-add { background-color: var(--success-tint); }
+.fl-diff-c.is-gap { background-color: var(--surface-elevated); }
+.fl-diff-sum { margin: 12px 0; font-size: 0.8125rem; color: var(--text-muted); }
+
+/* ---------- the viewer: a panel body that is one stage with a zoom pill over it ---------- */
+/* the host fills the flush panel body; its three states (loading, error, ready) and the stage fill the host */
+.fl-vhost { position: relative; flex: 1 1 auto; min-height: 0; background-color: var(--surface-elevated); }
+.fl-vhost > .state-host { position: absolute; inset: 0; }
+.fl-vhost [data-when] { position: absolute; inset: 0; }
+.fl-stage { position: absolute; inset: 0; padding: 20px 20px 84px; overflow: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; }
+[data-device="phone"] .fl-stage { padding: 14px 14px 84px; }
+.fl-pagebox { position: relative; flex: none; margin: 0 auto; }
+.fl-sheet { position: absolute; top: 0; left: 0; display: flex; flex-direction: column; gap: 14px; width: 794px; height: 1123px; padding: 80px 72px; border-radius: 2px; background-color: var(--surface-page); box-shadow: var(--shadow-md); color: var(--text-primary); transform: scale(var(--z, 1)); transform-origin: 0 0; user-select: none; }
+.fl-sheet-title { font-size: 34px; line-height: 1.2; }
+.fl-sheet-text { font-size: 19px; line-height: 1.5; }
+.fl-bar { flex: none; height: 11px; border-radius: 3px; background-color: var(--text-muted); opacity: 0.26; }
+.fl-bar--h { height: 20px; opacity: 0.55; }
+.fl-bars { display: flex; flex-direction: column; gap: 10px; }
+.fl-figbox { display: flex; align-items: flex-end; gap: 14px; height: 230px; padding: 24px 28px 0; border: 1px solid var(--border-default); border-radius: var(--radius-md); background-color: var(--surface-elevated); }
+.fl-figbox span { flex: 1 1 0; border-radius: 3px 3px 0 0; background-color: var(--accent); opacity: 0.55; }
+.fl-tbl { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 10px 20px; padding: 14px 16px; border: 1px solid var(--border-default); border-radius: var(--radius-md); }
+.fl-pic { position: absolute; top: 0; left: 0; display: block; width: 1600px; height: 1067px; max-width: none; border-radius: 4px; box-shadow: var(--shadow-md); transform: scale(var(--z, 1)); transform-origin: 0 0; -webkit-user-drag: none; user-select: none; }
+/* "couldn't open" and the skeleton sit centred over the viewer */
+.fl-vcenter { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px; }
+.fl-skelpage { display: flex; flex-direction: column; gap: 14px; width: min(100%, 460px); aspect-ratio: 794 / 1123; padding: 12% 10%; border-radius: 2px; background-color: var(--surface-page); box-shadow: var(--shadow-md); }
+
+/* ---------- Knowledge → Documents ---------- */
+/* the toolbar: the search keeps its room next to Filter and Upload even on a phone (the kit asks for 220px) */
+.fl-tools > .search { flex-basis: 140px; }
+/* the active filters under the toolbar */
+.fl-chiprow { margin-top: 10px; }
+.fl-chiprow:empty { display: none; }
+.fl-chiprow .fl-clear { margin-left: 4px; }
+/* the list: rows are 60px high (the kit's --row-h), groups 18px apart */
+.fl-results { --row-h: 60px; margin-top: 12px; }
+.fl-group + .fl-group { margin-top: 18px; }
+/* the Table view: the name opens the file (a ticked row's fill is the kit's tr.is-selected) */
+.fl-namecell { display: flex; align-items: center; gap: 12px; width: 100%; min-width: 0; padding: 0; border: 0; background-color: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+/* the Filter popover: its rows sit 10px apart, and on a phone the kinds and the sorts are two columns */
+.fl-pop .row { margin-top: 10px; }
+.fl-pop-grid { display: block; }
+[data-device="phone"] .fl-pop-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 8px; }
+[data-device="phone"] .fl-pop .row { margin-top: 12px; }
+/* "What Alfy read": the kit's code block (pre) that wraps and scrolls */
+.fl-mono { max-height: 46vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* on a phone the facts may wrap, so "made just now" is not cut */
+[data-device="phone"] .fl-card-meta { white-space: normal; }

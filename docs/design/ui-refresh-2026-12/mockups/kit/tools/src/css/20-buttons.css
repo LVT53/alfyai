@@ -1,0 +1,203 @@
+/* ==========================================================================
+   6. BUTTONS — direction C, "Soft" (chosen by the owner on 2026-12-01)
+   The main action is solid clay; secondary is a soft grey fill with no outline; ghost has
+   no box until hover; danger is a red tint, and solid red only as a dialog's confirm.
+   Plain labels (no letter-spacing), 10px corners, 38px tall (32px for btn-sm).
+   A small control keeps its look and gets a 44px hit area on touch from a pseudo-element,
+   so a row never grows. Phones: 44px buttons via the touch rules below.
+   ========================================================================== */
+.btn-primary,
+.btn-secondary,
+.btn-ghost,
+.btn-danger {
+	position: relative;
+	display: inline-flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	gap: 7px;
+	min-height: var(--control-h);
+	padding: 0 16px;
+	border: 1px solid transparent;
+	border-radius: var(--radius-control);
+	background-color: transparent;
+	font-family: var(--font-sans);
+	font-size: 0.875rem;
+	font-weight: 400;
+	line-height: 1.25;
+	letter-spacing: 0;
+	text-decoration: none;
+	cursor: pointer;
+	/* never wider than the container: a label too long for it wraps (hyphenated with the page's lang) instead of
+	   pushing the button out; a label that must stay on one line is a .btn-label (it ends in an ellipsis) */
+	max-width: 100%;
+	text-align: center;
+	hyphens: auto;
+	overflow-wrap: anywhere;
+	transition:
+		color var(--duration-micro) var(--ease-out),
+		background-color var(--duration-micro) var(--ease-out),
+		opacity var(--duration-micro) var(--ease-out),
+		transform var(--duration-micro) var(--ease-out);
+}
+.btn-md {
+	min-height: var(--control-h);
+}
+.btn-sm {
+	min-height: var(--control-h-sm);
+	padding: 0 12px;
+	font-size: 0.8125rem;
+	border-radius: var(--radius-control-sm);
+}
+.btn-block {
+	display: flex;
+	width: 100%;
+}
+
+.btn-primary {
+	background-color: var(--accent-fill);
+	color: var(--on-accent);
+}
+.btn-primary:is(:hover, .is-hover) {
+	background-color: color-mix(in srgb, var(--accent-fill) 86%, var(--text-primary));
+}
+.btn-secondary {
+	background-color: color-mix(in srgb, var(--text-primary) 6%, transparent);
+	color: var(--text-primary);
+}
+.btn-secondary:is(:hover, .is-hover) {
+	background-color: color-mix(in srgb, var(--text-primary) 10%, transparent);
+}
+.btn-ghost {
+	color: var(--text-primary);
+}
+.btn-ghost:is(:hover, .is-hover) {
+	background-color: var(--surface-hover);
+}
+.btn-danger {
+	background-color: var(--danger-tint);
+	color: var(--danger);
+}
+.btn-danger:is(:hover, .is-hover) {
+	background-color: color-mix(in srgb, var(--danger) 16%, transparent);
+}
+/* A dialog's or sheet's confirm is the one place danger is a solid fill. */
+:is(.dialog, .dialog-footer, .dialog-actions, .layer) .btn-danger,
+.btn-danger.btn-solid {
+	background-color: var(--danger-fill);
+	color: var(--on-danger);
+}
+:is(.dialog, .dialog-footer, .dialog-actions, .layer) .btn-danger:is(:hover, .is-hover),
+.btn-danger.btn-solid:is(:hover, .is-hover) {
+	background-color: color-mix(in srgb, var(--danger-fill) 86%, var(--text-primary));
+}
+.btn-primary:active,
+.btn-secondary:active,
+.btn-danger:active,
+.btn-ghost:active {
+	transform: scale(0.985);
+}
+:is(.btn-primary, .btn-secondary, .btn-ghost, .btn-danger, .btn-icon, .btn-icon-bare):is(:disabled, [aria-disabled="true"], .is-disabled) {
+	opacity: 0.5;
+	cursor: not-allowed;
+	pointer-events: none;
+}
+
+/* A label that truncates when the button is narrower than its text (a model name, a project
+   name): <button class="btn-secondary btn-sm"><span class="btn-label">Name</span></button>.
+   Give the button a max-width (or let it sit in a narrow flex row) and the text ends in an ellipsis. */
+:is(.btn-primary, .btn-secondary, .btn-ghost, .btn-danger):has(> .btn-label) {
+	flex-shrink: 1;
+	min-width: 0;
+}
+.btn-label {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* On a phone (--control-h is 44px in the phone scope) labels go up a step. */
+[data-device="phone"] :is(.btn-primary, .btn-secondary, .btn-ghost, .btn-danger):not(.btn-sm) {
+	font-size: 0.9375rem;
+}
+
+/* Icon buttons. btn-icon gets the same soft wash on hover; btn-icon-bare changes colour only. */
+.btn-icon,
+.btn-icon-bare {
+	position: relative;
+	display: inline-flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	width: var(--icon-btn);
+	height: var(--icon-btn);
+	min-width: var(--icon-btn);
+	padding: 0;
+	border: 0;
+	border-radius: var(--radius-control);
+	background-color: transparent;
+	color: var(--icon-muted);
+	line-height: 0;
+	cursor: pointer;
+	transition:
+		color var(--duration-micro) var(--ease-out),
+		background-color var(--duration-micro) var(--ease-out),
+		opacity var(--duration-micro) var(--ease-out);
+}
+.btn-icon:is(:hover, .is-hover) {
+	background-color: color-mix(in srgb, var(--text-primary) 6%, transparent);
+	color: var(--icon-primary);
+}
+.btn-icon-bare:is(:hover, .is-hover) {
+	color: var(--icon-primary);
+}
+.btn-icon.btn-sm,
+.btn-icon-bare.btn-sm {
+	width: 30px;
+	height: 30px;
+	min-width: 30px;
+	min-height: 30px;
+	padding: 0;
+	border-radius: var(--radius-control-sm);
+}
+.btn-icon.is-on,
+.btn-icon-bare.is-on {
+	color: var(--accent);
+}
+.btn-icon.is-on {
+	background-color: var(--accent-tint);
+}
+/* A destructive icon button (delete, remove): quiet until hover or focus, then red. */
+.btn-icon.is-danger:is(:hover, .is-hover, :focus-visible),
+.btn-icon-bare.is-danger:is(:hover, .is-hover, :focus-visible) {
+	color: var(--danger);
+}
+.btn-icon.is-danger:is(:hover, .is-hover) {
+	background-color: var(--danger-tint);
+}
+/* touch has no hover: there the destructive icon button is red all the time (a phone frame, or a real touch screen) */
+[data-device="phone"] :is(.btn-icon, .btn-icon-bare).is-danger {
+	color: var(--danger);
+}
+@media (hover: none) {
+	:is(.btn-icon, .btn-icon-bare).is-danger {
+		color: var(--danger);
+	}
+}
+
+/* The hit area: the control's own size, or 44px on touch, whichever is bigger. */
+:is(.btn-primary, .btn-secondary, .btn-ghost, .btn-danger, .btn-icon, .btn-icon-bare)::after {
+	content: "";
+	position: absolute;
+	top: min(0px, calc((100% - var(--hit)) / 2));
+	bottom: min(0px, calc((100% - var(--hit)) / 2));
+	left: min(0px, calc((100% - var(--hit)) / 2));
+	right: min(0px, calc((100% - var(--hit)) / 2));
+}
+
+/* Spinner (ui/Spinner.svelte is Lucide's loader turning). Put it in a button for a busy state. */
+.spinner {
+	flex: none;
+	animation: kit-spin 1s linear infinite;
+}

@@ -1,0 +1,152 @@
+/* ==========================================================================
+   Soft companions (owner, 2026-12-01): the pieces that sit next to the Soft buttons follow
+   them. Fields get a soft fill and a faint line; segmented controls and tabs a soft track
+   with a raised chosen part; chips soft fills with a clay tint when chosen; menus inset
+   rows with the buttons' grey hover; dialogs 16px corners; the switch a clearer off track.
+   (The toast and notice soft looks now live in 60-feedback.css, where those pieces are defined.)
+   Written as one layer after the components (`:root` raises each rule one step, so it
+   wins over the rule it restyles without touching the device and invalid-state rules).
+   ========================================================================== */
+
+/* 1. Fields: text, textarea, select, search, and the sidebar's search pill. */
+:root :is(.input, .textarea, .select select, .search, .search-pill) {
+	background-color: color-mix(in srgb, var(--text-primary) 4%, var(--surface-page));
+	border-color: color-mix(in srgb, var(--text-primary) 7%, transparent);
+	border-radius: var(--radius-control);
+}
+:root :is(.input, .textarea, .select select):focus-visible,
+:root .search:focus-within {
+	background-color: var(--surface-page);
+}
+:root .search-pill:hover {
+	border-color: color-mix(in srgb, var(--text-primary) 12%, transparent);
+	background-color: color-mix(in srgb, var(--text-primary) 6%, var(--surface-page));
+}
+
+/* 2. Segmented controls and tabs: a soft track, the chosen part raised. */
+:root :is(.seg, .tabs) {
+	border-color: transparent;
+	background-color: color-mix(in srgb, var(--text-primary) 6%, transparent);
+	border-radius: var(--radius-control);
+	padding: 3px;
+}
+:root :is(.seg-option, .tab) {
+	border-radius: var(--radius-control-sm);
+}
+:root .seg-option:is(:hover, .is-hover):not([aria-pressed="true"]),
+:root .tab:is(:hover, .is-hover):not([aria-selected="true"]) {
+	background-color: color-mix(in srgb, var(--text-primary) 5%, transparent);
+	color: var(--text-primary);
+}
+:root .seg-option[aria-pressed="true"],
+:root .tab[aria-selected="true"] {
+	border-color: transparent;
+	background-color: var(--surface-raised);
+	color: var(--text-primary);
+	box-shadow: var(--shadow-sm);
+}
+
+/* 2b. The soft fill moves (README "Motion"). kit.js measures the chosen option of a .seg, a .tabs and a section index and puts
+   its box in --pill-x, --pill-y, --pill-w and --pill-h on the track; the track draws the fill (::before) and eases it to the
+   next option. The chosen option gives up its own fill while the track draws it; without the script the options keep theirs. */
+:root :is(.seg, .tabs).has-pill {
+	position: relative; /* the section index's list is positioned by its own rules (relative, or fixed as a phone's sheet) */
+}
+:root :is(.seg, .tabs, .section-index-list).has-pill::before {
+	content: "";
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: var(--pill-w, 0px);
+	height: var(--pill-h, 0px);
+	border-radius: var(--pill-r, var(--radius-control-sm));
+	background-color: var(--pill-bg);
+	box-shadow: var(--pill-shadow, none);
+	transform: translate(var(--pill-x, 0px), var(--pill-y, 0px));
+	pointer-events: none;
+	transition:
+		transform var(--duration-standard) var(--ease-out),
+		width var(--duration-standard) var(--ease-out),
+		height var(--duration-standard) var(--ease-out);
+}
+:root :is(.seg, .tabs, .section-index-list).has-pill.pill-init::before {
+	transition: none;
+}
+:root :is(.seg, .tabs).has-pill {
+	--pill-bg: var(--surface-raised);
+	--pill-shadow: var(--shadow-sm);
+}
+:root .section-index-list.has-pill {
+	--pill-bg: color-mix(in srgb, var(--text-primary) 7%, transparent);
+	--pill-r: var(--radius-control);
+}
+:root :is(.seg, .tabs, .section-index-list).has-pill :is(.seg-option, .tab, .section-index-item) {
+	position: relative;
+	z-index: 1;
+}
+:root :is(.seg, .tabs, .section-index-list).has-pill :is(.seg-option[aria-pressed="true"], .seg-option[aria-checked="true"], .seg-option.is-on, .tab[aria-selected="true"], .tab.is-on, .section-index-item[aria-current="true"], .section-index-item[aria-current="page"], .section-index-item[aria-current="location"], .section-index-item.is-current) {
+	background-color: transparent;
+	box-shadow: none;
+}
+
+/* 2c. The section index's phone sheet. 85-section-index.css draws the sheet's grabber on the list's ::before, and the fill above
+   draws the current row's fill on the same ::before (it wins), so the grabber's 20px margin stayed on the fill and the current
+   row's fill sat 20px low in every phone sheet (Settings, Administration, the Knowledge Base, Privacy). The fill takes the margin
+   off, and the sheet keeps the room the grabber would have had as padding. */
+:root .section-index-list.has-pill::before {
+	margin: 0;
+}
+@container main (max-width: 640px) {
+	:root .section-index-list.has-pill {
+		padding-top: var(--space-md);
+	}
+}
+
+/* 3. Chips: soft fills, regular weight; the chosen chip is a clay tint. Kind, queued and
+   warning chips keep their own tints. */
+:root .chip:not(.chip--accent, .chip--dashed, .chip--warning) {
+	border-color: transparent;
+	background-color: color-mix(in srgb, var(--text-primary) 6%, transparent);
+	font-weight: 400;
+}
+:root .chip .chip-label {
+	font-weight: 400;
+}
+:root .chip:not(.chip--accent, .chip--dashed, .chip--warning):is(:hover, .is-hover):not([aria-pressed="true"], :disabled) {
+	background-color: color-mix(in srgb, var(--text-primary) 10%, transparent);
+}
+:root .chip[aria-pressed="true"] {
+	border-color: transparent;
+	background-color: var(--accent-tint);
+	color: var(--accent-text);
+}
+
+/* 4. Menus and popovers: inset rows with 8px corners and the buttons' grey hover. */
+:root :is(.menu, .popover) {
+	border-radius: 12px;
+}
+:root .menu {
+	padding: 4px;
+}
+:root .menu-item {
+	border-radius: var(--radius-control-sm);
+}
+:root .menu-item:is(:hover, .is-hover, :focus-visible) {
+	background-color: color-mix(in srgb, var(--text-primary) 6%, transparent);
+}
+:root .menu-item.menu-item--danger:is(:hover, .is-hover, :focus-visible) {
+	background-color: var(--danger-tint);
+}
+
+/* 5. Dialogs: 16px corners; a phone's bottom sheet keeps square bottom corners. */
+:root .dialog {
+	border-radius: 16px;
+}
+:root [data-device="phone"] .dialog.dialog--sheet {
+	border-radius: 16px 16px 0 0;
+}
+
+/* The switch's off track, a little clearer beside the soft fills. */
+:root .switch[aria-checked="false"] {
+	background-color: color-mix(in srgb, var(--text-primary) 16%, transparent);
+}

@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Document editor</title>
+<!-- The Document editor, rethought: one Alfy and one place to ask (the composer), notes instead of comments, and three ways a
+     change from Alfy can land (A applied, B one check, C suggestions). The kit is linked as it is; everything page-local is in
+     document.css. The frames are filled by document.js (behaviour) from document-data.js (content and words) and
+     document-chrome.js (the sidebar around the chat). -->
+<link rel="stylesheet" href="../kit/kit.css">
+<link rel="stylesheet" href="document.css">
+</head>
+<body data-kit-name="Document editor">
+<main class="kit-main">
+
+	<!-- ====================================================================== -->
+	<!-- TOPIC 1: Ask Alfy                                                       -->
+	<!-- ====================================================================== -->
+	<section data-topic="ask" data-title="Ask Alfy">
+		<p class="kit-intro">One Alfy and one place to ask: the composer. Select a passage, press Ask Alfy, and it goes into the composer as a quote chip. Send goes to the chat Alfy, the one that sees the whole Document. On a phone the composer is docked at the Document's foot, so the Document and the composer share the screen.</p>
+
+		<h2 class="kit-h2">What changes</h2>
+		<ul class="kit-changes">
+			<li>The bubble's “Ask Alfy” goes to a second, weaker Alfy that sees one block and answers in the margin → it puts the passage into the composer as a quote chip (two lines at most, an ✕ to drop it), and Send goes to the chat Alfy.</li>
+			<li>Asking about a passage means a comment box with its own quick phrases and a Cancel → you use the composer you use for everything else, and the field takes focus.</li>
+			<li>On a phone the Document covers the chat, so the Document and the composer never share the screen → the composer is docked at the Document's foot: one line, “Ask Alfy about Balaton trip plan…”, + and Send. A reply peek rises above it: “Alfy: Shortened the intro…” · “Open chat”.</li>
+			<li>While Alfy works there is no sign of which text will change, and typing there can overwrite Alfy's change → the strip “Alfy is working on the document” stays, and the block about to change is locked, “Alfy is writing…”.</li>
+			<li>A failed @Alfy comment just stops saying “Alfy is replying…” → a failed Ask says so in the reply peek, with “Try again”, which sends the same message again; the message stays in the chat.</li>
+		</ul>
+
+		<div class="kit-controls">
+			<span class="small muted">Direction</span>
+			<div class="seg seg--sm" role="group" aria-label="Direction" data-dc-seg="direction">
+				<button type="button" class="seg-option" aria-pressed="true" data-value="a">A: Applied</button>
+				<button type="button" class="seg-option" aria-pressed="false" data-value="b">B: One check</button>
+				<button type="button" class="seg-option" aria-pressed="false" data-value="c">C: Suggestions</button>
+			</div>
+		</div>
+		<div class="kit-controls">
+			<button type="button" class="btn-secondary btn-sm" data-dc-ctl="select" data-dc-scope="ask"><i data-icon="mouse-pointer-click" data-size="16" data-stroke="2"></i>Select a passage</button>
+			<button type="button" class="btn-secondary btn-sm" data-dc-ctl="type" data-dc-scope="ask"><i data-icon="pen-line" data-size="16" data-stroke="2"></i>Type the request for me</button>
+			<button type="button" class="btn-ghost btn-sm" data-dc-ctl="reset" data-dc-scope="ask"><i data-icon="rotate-ccw" data-size="16" data-stroke="2"></i>Start again</button>
+			<span class="row" style="--gap: 8px"><button type="button" class="switch switch--sm" role="switch" aria-checked="false" aria-label="Read aloud is on" data-dc-toggle="read"></button><span class="small">Read aloud is on</span></span>
+			<span class="row" style="--gap: 8px"><button type="button" class="switch switch--sm" role="switch" aria-checked="false" aria-label="The next Ask fails" data-dc-toggle="fail"></button><span class="small">The next Ask fails</span></span>
+		</div>
+		<p class="kit-note">Press “Select a passage” to select a passage in the Document, then Ask Alfy in the bubble. Type a request, or let the page type one, and press Send. The landing follows the Direction you picked. <span data-dc-dirnote></span></p>
+
+		<div class="kit-pane" data-view="before">
+			<div class="shot-wrap">
+				<div class="kit-figs"><figure class="kit-fig" data-only="desktop"><img class="shot" src="img/doc-bubble-before-desktop.png" alt="Today, desktop: the selection bubble with Ask Alfy, Comment and Read from here"><figcaption>Today: select text and the bubble offers Ask Alfy, Comment and Read from here.</figcaption></figure><figure class="kit-fig" data-only="desktop"><img class="shot" src="img/doc-ask-before-desktop.png" alt="Today, desktop: the Ask Alfy box with a text field and four quick phrases"><figcaption>Today: Ask Alfy opens a comment box with a text field, four quick phrases, Cancel and Ask Alfy.</figcaption></figure></div>
+				<div class="kit-figs"><figure class="kit-fig" data-only="desktop" style="--fw: 0.5"><img class="shot" src="img/doc-thread-before-desktop.png" alt="Today, desktop: the answer in the comment thread, and the change marked in the text"><figcaption>Today: the answer arrives in a comment thread (“Edited · waiting for you”), and the change is marked in the text.</figcaption></figure></div>
+				<div class="kit-figs"><figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" src="img/doc-bubble-before-phone.png" alt="Today, phone: the selection as a bar at the foot with Ask Alfy, Comment and Read from here"><figcaption>Today, phone: the bubble is a bar at the foot.</figcaption></figure><figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" src="img/doc-ask-before-phone.png" alt="Today, phone: the Ask Alfy sheet"><figcaption>Today, phone: Ask Alfy opens a sheet over the text.</figcaption></figure><figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" src="img/doc-thread-before-phone.png" alt="Today, phone: the comments sheet with the thread"><figcaption>Today, phone: the answer is in the comments sheet, with “Edited · waiting for you”.</figcaption></figure></div>
+			</div>
+		</div>
+
+		<div class="kit-pane" data-view="after">
+			<div class="frame-desktop"><div class="app" data-dc-scene="ask:desktop"></div></div>
+			<div class="frame-phone"><div class="app app--col" data-dc-scene="ask:phone"></div></div>
+		</div>
+
+		<h2 class="kit-h2">Decided on 2 December</h2>
+		<ul class="kit-changes" data-dc-decisions="ask"></ul>
+	</section>
+
+	<!-- ====================================================================== -->
+	<!-- TOPIC 2: Changes land                                                   -->
+	<!-- ====================================================================== -->
+	<section data-topic="landing" data-title="Changes land">
+		<p class="kit-intro">When Alfy has changed the Document: how you see it, and what you can do. Three ways, one switch. The words are the same in all three: “Alfy changed N parts”, in the bar, on the chat card and in History.</p>
+
+		<h2 class="kit-h2">What changes</h2>
+		<ul class="kit-changes">
+			<li>Keep confirms text the server has already saved, and “pending” never expires → A has no Keep: the change is in the Document at once, and a quiet bar at the foot says so. B keeps what you leave unanswered when you send your next message or close the Document. C changes nothing until you accept.</li>
+			<li>One decision is shown in five places with six phrasings (the pill, the bar, “N changes to review”, the header dot, “Waiting for you”) → one phrase, “Alfy changed N parts”, and Alfy's own one-line summary in the bar. No dot in the header.</li>
+			<li>“Undo” means four things, and Redo lasts five seconds (“Undone · Redo”) → the toolbar's Undo and Redo undo your own typing only. Alfy's changes get “Undo this change” and “Undo all” (A, B), or “Reject” (C). Tap a marked change for a small popover: what it was, and the choice.</li>
+			<li>Opened later from the chat card, today's marks cover whole paragraphs and the count can change → the same words are marked every time.</li>
+			<li>A refusal hides in the comment column, and on a phone its card shows only if the comments sheet is already open when the edit lands → it is a line in the same bar, on every size: “Left 1 part alone: you changed it after Alfy read it” · Show. Show scrolls to the dashed rule and offers “Ask again”, which puts that passage in the composer.</li>
+			<li>On a phone the bar's buttons are “Undo” and “Keep”, the same words as the pill, so Undo could mean one change or all of them → the bar is one row above the docked composer: “3 parts changed” · ↑ ↓ · Undo all · Done.</li>
+		</ul>
+
+		<div class="kit-controls">
+			<span class="small muted">Direction</span>
+			<div class="seg seg--sm" role="group" aria-label="Direction" data-dc-seg="direction">
+				<button type="button" class="seg-option" aria-pressed="true" data-value="a">A: Applied</button>
+				<button type="button" class="seg-option" aria-pressed="false" data-value="b">B: One check</button>
+				<button type="button" class="seg-option" aria-pressed="false" data-value="c">C: Suggestions</button>
+			</div>
+			<span class="small muted">State</span>
+			<div class="chips" role="group" aria-label="State" data-single data-dc-seg="state"></div>
+			<button type="button" class="btn-ghost btn-sm" data-dc-ctl="replay" data-dc-scope="landing"><i data-icon="rotate-ccw" data-size="16" data-stroke="2"></i>Replay the landing</button>
+		</div>
+		<p class="kit-note"><span data-dc-dirnote></span> Everything in the frames is live: tap a marked change, step through with the arrows, press the bar's buttons.</p>
+
+		<div class="kit-pane" data-view="before">
+			<div class="shot-wrap">
+				<div class="kit-figs"><figure class="kit-fig" data-only="desktop"><img class="shot" src="img/doc-landing-before-desktop.png" alt="Today, desktop: marked changes with a Keep and Undo pill, and the review bar"><figcaption>Today: each change has a pill (“Alfy · Keep · Undo”); the bar says “Alfy changed 3 parts.” with ↑ 1/3 ↓, Undo all and Keep all.</figcaption></figure><figure class="kit-fig" data-only="desktop"><img class="shot" src="img/doc-refusal-before-desktop.png" alt="Today, desktop: a refusal card in the comment column and a dashed rule in the text"><figcaption>Today: a refused change is a card in the comment column, a dashed rule in the text and “Left 1 alone.” in the bar.</figcaption></figure></div>
+				<div class="kit-figs"><figure class="kit-fig" data-only="desktop"><img class="shot" src="img/doc-undone-before-desktop.png" alt="Today, desktop: Undone and Redo after pressing Undo"><figcaption>Today: after Undo the pill says “Undone · Redo” for five seconds.</figcaption></figure><figure class="kit-fig" data-only="desktop"><img class="shot" src="img/doc-panel-before-desktop.png" alt="Today, desktop: a Document opened from the chat card, whole paragraphs marked"><figcaption>Today: opened later from the chat card, the marks cover whole paragraphs, not the words that changed.</figcaption></figure></div>
+				<div class="kit-figs"><figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" src="img/doc-landing-before-phone.png" alt="Today, phone: marked changes and the bar with Undo and Keep"><figcaption>Today, phone: the bar's buttons are “Undo” and “Keep”, the same words as the pill.</figcaption></figure><figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" src="img/doc-landing-chat-before-phone.png" alt="Today, phone: the chat with the card N changes to review"><figcaption>Today, phone: in the chat the card says “3 changes to review”, and the header count button has a dot.</figcaption></figure><figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" src="img/doc-refusal-before-phone.png" alt="Today, phone: a dashed rule and Left 1 alone in the bar"><figcaption>Today, phone: a refused change leaves a dashed rule and “Left 1 alone.”.</figcaption></figure></div>
+				<div class="kit-figs"><figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" src="img/doc-refusal-sheet-before-phone.png" alt="Today, phone: the refusal card, shown only in the open comments sheet"><figcaption>Today, phone: the refusal card appears only if the comments sheet is already open when the edit lands.</figcaption></figure><figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" src="img/doc-refusal-chat-before-phone.png" alt="Today, phone: the chat card with 1 part left alone"><figcaption>Today, phone: in the chat, “2 changes to review” and “1 part left alone”.</figcaption></figure><figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" src="img/doc-panel-before-phone.png" alt="Today, phone: a Document opened from the chat card, whole paragraphs marked"><figcaption>Today, phone: opened from the chat card, whole paragraphs are marked.</figcaption></figure></div>
+			</div>
+		</div>
+
+		<div class="kit-pane" data-view="after">
+			<div class="frame-desktop"><div class="app" data-dc-scene="landing:desktop"></div></div>
+			<div class="frame-phone"><div class="app app--col" data-dc-scene="landing:phone"></div></div>
+		</div>
+
+		<h2 class="kit-h2">Decided on 2 December</h2>
+		<ul class="kit-changes" data-dc-decisions="landing"></ul>
+	</section>
+
+	<!-- ====================================================================== -->
+	<!-- TOPIC 3: Notes                                                          -->
+	<!-- ====================================================================== -->
+	<section data-topic="notes" data-title="Notes">
+		<p class="kit-intro">Comments become Notes: your own margin notes. There is no Alfy in them, no @Alfy and no replies. A note is one text you can edit or delete. Threads that exist today show as notes, and Alfy's old answers stay readable.</p>
+
+		<h2 class="kit-h2">What changes</h2>
+		<ul class="kit-changes">
+			<li>A comment is a thread, and “@Alfy” in it starts a second Alfy → a note is one text. Ask Alfy is in the composer, in one place.</li>
+			<li>Reply and Resolve show only on hover → a note's two buttons, edit and delete, are always there, 44px on a phone.</li>
+			<li>The comment column exists only once there is a comment, and narrower panels use a drawer or a bottom sheet → desktop shows a margin beside the text when the Document is wide; a phone has one sheet, “Notes”.</li>
+			<li>The bubble offers “Ask Alfy” and “Comment” → “Ask Alfy” and “Note”, and “Read from here” when read aloud is on.</li>
+			<li>Existing threads keep their words: the note shows what you wrote, and Alfy's earlier answer stays under it, readable.</li>
+		</ul>
+
+		<div class="kit-controls">
+			<button type="button" class="btn-secondary btn-sm" data-dc-ctl="select" data-dc-scope="notes"><i data-icon="mouse-pointer-click" data-size="16" data-stroke="2"></i>Select a passage</button>
+			<button type="button" class="btn-ghost btn-sm" data-dc-ctl="reset" data-dc-scope="notes"><i data-icon="rotate-ccw" data-size="16" data-stroke="2"></i>Start again</button>
+		</div>
+		<p class="kit-note">Select a passage, press Note, write, and add it. Edit and delete a note (delete has an Undo). Tap a highlighted passage to find its note. On desktop the Document is shown expanded, so the composer is docked at its foot.</p>
+
+		<div class="kit-pane" data-view="before">
+			<div class="shot-wrap">
+				<div class="kit-figs"><figure class="kit-fig" data-only="desktop" style="--fw: 0.5"><img class="shot" src="img/doc-comments-before-desktop.png" alt="Today, desktop: the comment column with three threads"><figcaption>Today: threads with Reply and Resolve (shown on hover), and “@Alfy” in them starts the second Alfy.</figcaption></figure></div>
+				<div class="kit-figs"><figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" src="img/doc-comments-before-phone.png" alt="Today, phone: the comments sheet"><figcaption>Today, phone: the comments sheet.</figcaption></figure></div>
+			</div>
+		</div>
+
+		<div class="kit-pane" data-view="after">
+			<div class="frame-desktop"><div class="app" data-dc-scene="notes:desktop"></div></div>
+			<div class="frame-phone"><div class="app app--col" data-dc-scene="notes:phone"></div></div>
+		</div>
+
+		<h2 class="kit-h2">Decided on 2 December</h2>
+		<ul class="kit-changes" data-dc-decisions="notes"></ul>
+	</section>
+
+	<!-- ====================================================================== -->
+	<!-- TOPIC 4: History                                                        -->
+	<!-- ====================================================================== -->
+	<section data-topic="history" data-title="History">
+		<p class="kit-intro">History keeps one phrase for Alfy's work, “Alfy changed N parts”, and puts “Undo this change” on each Alfy moment. “Restore” becomes “Restore this version”.</p>
+
+		<h2 class="kit-h2">What changes</h2>
+		<ul class="kit-changes">
+			<li>An Alfy moment reads “Alfy: {summary}”, then a status such as “Waiting for you”, “Kept”, “Undone” or “Partly kept” → “Alfy changed 3 parts”, with Alfy's summary under it. Nothing waits, so no status.</li>
+			<li>To take back one Alfy change you restore a whole version, which also takes back your own later work → “Undo this change” undoes just that change.</li>
+			<li>If you have changed those parts since, Undo says so and does nothing: “This part changed since. Use Restore.”</li>
+			<li>“Restore” → “Restore this version”. The confirm is the same: what you have now stays in History.</li>
+		</ul>
+
+		<div class="kit-controls">
+			<button type="button" class="btn-ghost btn-sm" data-dc-ctl="reset" data-dc-scope="history"><i data-icon="rotate-ccw" data-size="16" data-stroke="2"></i>Start again</button>
+		</div>
+		<p class="kit-note">Try “Undo this change” on the newest Alfy moment (it works) and on the older one (those parts changed since). Close History with the clock or the back arrow to see the text.</p>
+
+		<div class="kit-pane" data-view="before">
+			<div class="shot-wrap">
+				<div class="kit-figs"><figure class="kit-fig" data-only="desktop" style="--fw: 0.5"><img class="shot" src="img/doc-history-before-desktop.png" alt="Today, desktop: History with Waiting for you, Review and From the chat"><figcaption>Today: “Alfy: {summary}”, “Waiting for you”, Review › and From the chat ›. Restore brings back a whole version.</figcaption></figure></div>
+				<div class="kit-figs"><figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" src="img/doc-history-before-phone.png" alt="Today, phone: History as a sheet"><figcaption>Today, phone: History as a sheet.</figcaption></figure></div>
+			</div>
+		</div>
+
+		<div class="kit-pane" data-view="after">
+			<div class="frame-desktop"><div class="app" data-dc-scene="history:desktop"></div></div>
+			<div class="frame-phone"><div class="app app--col" data-dc-scene="history:phone"></div></div>
+		</div>
+
+		<h2 class="kit-h2">Decided on 2 December</h2>
+		<ul class="kit-changes" data-dc-decisions="history"></ul>
+	</section>
+
+	<!-- ====================================================================== -->
+	<!-- TOPIC 5: Where it went                                                  -->
+	<!-- ====================================================================== -->
+	<section data-topic="map" data-title="Where it went">
+		<p class="kit-intro">Every piece of today's Document editing, and where it went. Nothing is left without an owner: each is moved, renamed, removed or new.</p>
+
+		<h2 class="kit-h2">What changes</h2>
+		<ul class="kit-changes">
+			<li>Two doors, two Alfys (the chat, and the comment thread) → one Alfy and one place to ask, the composer.</li>
+			<li>Five surfaces and six phrasings for one decision → one bar, one phrase, “Alfy changed N parts”.</li>
+			<li>Keep, a step that confirmed what was already saved → gone in A, automatic in B, replaced by Accept in C.</li>
+			<li>Refusals in a comment column, silent failures and a banner with no button → a line in the bar, a peek that says so, and a “Reload” that copies your unsaved words first.</li>
+		</ul>
+
+		<div class="kit-pane" data-view="after">
+			<div id="dc-map"></div>
+
+			<h2 class="kit-h2">Small fixes</h2>
+			<p class="kit-note">Three small things the design fixes on the way. A failed Ask says so in the reply peek (try it on the Ask Alfy topic). The conflict banner gets a button, and the tab's delete confirm says what really happens.</p>
+			<div class="stack" style="--gap: 16px">
+				<div class="notice notice--warning" role="alert" id="dc-conflict">
+					<i class="notice-icon" data-icon="triangle-alert" data-size="14" data-stroke="2"></i>
+					<div class="notice-body"><p class="notice-title">This document changed elsewhere</p><p class="notice-text">Reload to see the current text. Your unsaved words are copied to the clipboard first.</p></div>
+					<button type="button" class="notice-action" data-dc-reload>Reload</button>
+				</div>
+				<div class="row" style="--gap: 8px"><button type="button" class="btn-secondary btn-sm" data-open="dc-del-tab"><i data-icon="trash-2" data-size="16" data-stroke="2"></i>Delete the tab “Getting there”</button></div>
+			</div>
+		</div>
+
+		<h2 class="kit-h2">Decided on 2 December</h2>
+		<p class="kit-note">What the owner decided on 2 December, and the points marked “my call” that Claude settled. Each also sits at the end of the topic it belongs to.</p>
+		<ul class="kit-changes" data-dc-decisions="all"></ul>
+	</section>
+
+	<div class="layer" id="dc-del-tab" hidden>
+		<div class="layer-stage">
+			<button type="button" class="scrim" aria-label="Close"></button>
+			<div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="dc-del-tab-t" aria-describedby="dc-del-tab-d" tabindex="-1">
+				<h2 class="dialog-title" id="dc-del-tab-t">Delete tab</h2>
+				<p class="dialog-desc" id="dc-del-tab-d">Delete the tab “Getting there”? Its text joins the tab before it.</p>
+				<div class="dialog-actions"><button type="button" class="btn-secondary" data-close data-initial-focus>Cancel</button><button type="button" class="btn-danger" data-close data-toast="Tab deleted. Its text is now in the tab before it." data-toast-type="success">Delete</button></div>
+			</div>
+		</div>
+	</div>
+
+</main>
+
+<script src="../kit/icons.js"></script>
+<script src="document-data.js"></script>
+<script src="document-chrome.js"></script>
+<script src="document.js"></script>
+<script src="../kit/kit.js"></script>
+</body>
+</html>

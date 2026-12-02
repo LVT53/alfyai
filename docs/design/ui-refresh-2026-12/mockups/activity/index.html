@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your activity and Analytics</title>
+<link rel="stylesheet" href="../kit/kit.css">
+<link rel="stylesheet" href="activity.css">
+</head>
+<body data-kit-name="Your activity and Analytics">
+<main class="kit-main">
+
+	<!-- ============================================================ your-activity -->
+	<section data-topic="your-activity" data-title="Your activity">
+		<p class="kit-intro">The full view behind Settings, Your activity, See details: one flat page with a headline number, four tiles, one chart and one model table. The Settings summary beside it reads the same period.</p>
+
+		<h2 class="kit-h2">What changes</h2>
+		<ul class="kit-changes">
+			<li>A card holds a bordered hero number, bordered tiles and a table, so there are boxes inside a box. It is one flat page now: a headline number, four soft tiles with no border, one chart, one table.</li>
+			<li>The model table is on the screen twice, once under Overview and once under Usage by model. There is one table and no tab strip.</li>
+			<li>The chart's period is a pill of letters, "W M Y". It is a segmented control with the words Week, Month and Year, 44px tall on a phone.</li>
+			<li>The tables write numbers in American style and the tiles in the reader's, and the chart's weeks read "2026-W49". Every number and date now goes through one helper that follows the page's language: switch Language in the bar and watch 1,234 become 1 234, "$3.40" become "3,40 $", "This month" keep its name and "November 2026" become "2026. november".</li>
+			<li>The Settings summary says "Tokens, all time" while it follows the month chosen in the full view. Both now read one period and name it: the summary's card title is "This month", "November 2026" or "All time". Press "‹ Settings" after changing the period.</li>
+			<li>On a phone the table's Cost column is cut off and the week labels read "2…". The table fits 358px, and chart labels are thinned to fit, always ending on the latest period.</li>
+		</ul>
+
+		<div class="kit-controls"><span class="small muted">Try it: step the period with the arrows or open its menu, switch Week, Month and Year, sort the table by a heading, press or tab to a column for its numbers, then press ‹ Settings to see the summary. Language in the bar changes every number and date.</span></div>
+
+		<div class="kit-pane" data-view="before">
+			<img class="shot" data-only="desktop" src="img/me-before-desktop.png" alt="Today, desktop: Your Activity inside a card, with Overview and Usage by model tabs, a bordered hero, bordered tiles, W M Y letters and a model table">
+			<img class="shot" data-only="phone" src="img/me-before-phone.png" alt="Today, phone: boxes inside a box, the week labels cut to 2 dots">
+			<img class="shot" data-only="phone" src="img/me-before-lower-phone.png" alt="Today, phone: the model table with its Cost column cut off">
+		</div>
+
+		<div class="kit-pane" data-view="after">
+			<div class="frame-desktop"><div class="app" data-build data-ctx="ya-d" data-dev="desktop" data-page="activity"></div></div>
+			<div class="frame-phone"><div class="app app--col" data-build data-ctx="ya-m" data-dev="phone" data-page="activity"></div></div>
+		</div>
+
+	</section>
+
+	<!-- ============================================================ admin-analytics -->
+	<section data-topic="admin-analytics" data-title="Admin analytics">
+		<p class="kit-intro">Administration, Analytics: the same pieces as Your activity. The five panes are now a group in the Administration index, the way System's eight are, so there is one index and no tab strip. Every pane opens with a headline, tiles and one chart.</p>
+
+		<h2 class="kit-h2">What changes</h2>
+		<ul class="kit-changes">
+			<li>Analytics sat under a strip of five tabs, inside Administration tabs, inside Settings tabs, and on a phone the strip pushed the whole page sideways. The five panes are a group of the Administration index (Overview, Usage by model, Tools &amp; latency, Parallel API, By user). On a phone it is the index's sheet.</li>
+			<li>Charts were hand-built columns on one tab and Chart.js, drawn in Arial, on two others. Every chart is now the same plain SVG in the kit's type and colours: columns for time, bars for people and models, with gridlines, a number on the period in progress, a tooltip, and a text summary for screen readers.</li>
+			<li>The picture-search stats were a bordered card inside the Parallel card inside the panel. They are flat now: a heading, two short lists and one table.</li>
+			<li>Labels were 11 and 12px and the chart ticks 10.5px. Nothing is smaller than 12.5px now; tile labels are 13.4px and tables 14px.</li>
+			<li>Usage by model and Tools &amp; latency had no chart. They now have cost by model and first-token time by prompt size. Prompt sizes were sorted as text (&lt;10k, &gt;120k, 10-30k); they run in size order.</li>
+			<li>Nine-column tables were cut off at the right on a phone. Below 36rem each row becomes a name and a grid of labelled numbers, so nothing scrolls sideways.</li>
+		</ul>
+
+		<div class="kit-controls"><span class="small muted">Try it: pick a pane in the index (on a phone, the button opens a sheet), change the period, filter by provider in Usage by model, tick Show retired, sort a table, press Show all under Tools, and tick a person under By user. Parallel API is the fullest pane.</span></div>
+
+		<div class="kit-pane" data-view="before">
+			<img class="shot" data-only="desktop" src="img/admin-overview-before-desktop.png" alt="Today, desktop: System Overview, a five-tab strip, a bordered hero, bordered tiles, hand-built columns">
+			<img class="shot" data-only="desktop" src="img/admin-parallel-before-desktop.png" alt="Today, desktop: Parallel API, a card inside a card">
+			<img class="shot" data-only="desktop" src="img/admin-byuser-before-desktop.png" alt="Today, desktop: By user, a Chart.js chart in another font">
+			<img class="shot" data-only="phone" src="img/admin-overview-before-phone.png" alt="Today, phone: three tab strips above the overview">
+			<img class="shot" data-only="phone" src="img/admin-tools-before-phone.png" alt="Today, phone: Tools and latency, the tab strip wider than its card">
+			<img class="shot" data-only="phone" src="img/admin-parallel-before-phone.png" alt="Today, phone: Parallel API with the whole page pushed sideways">
+		</div>
+
+		<div class="kit-pane" data-view="after">
+			<div class="frame-desktop"><div class="app" data-build data-ctx="aa-d" data-dev="desktop" data-page="admin"></div></div>
+			<div class="frame-phone"><div class="app app--col" data-build data-ctx="aa-m" data-dev="phone" data-page="admin"></div></div>
+		</div>
+
+	</section>
+
+</main>
+
+<script src="../kit/icons.js"></script>
+<script src="../kit/kit.js"></script>
+<script src="activity-data.js"></script>
+<script src="activity.js"></script>
+</body>
+</html>

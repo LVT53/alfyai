@@ -1,0 +1,101 @@
+<!--defaults p="" current="is-current" end-icon="chevron-left" end-label="Collapse sidebar" end-attrs="" pair="btn-secondary btn-sm"-->
+<aside class="sidebar" aria-label="Sidebar">
+	<div class="sidebar-head">
+		<!--@partial logo-->
+		<span class="wordmark">AlfyAI</span>
+		<button type="button" class="ver-badge" aria-label="Version 2.3.0">v2.3.0</button>
+		<span class="grow"></span>
+		<button type="button" class="btn-icon-bare" aria-label="{{end-label}}"{{end-attrs}}><i data-icon="{{end-icon}}" data-size="18" data-stroke="2"></i></button>
+	</div>
+	<div class="sidebar-actions">
+		<button type="button" class="btn-secondary btn-block"><i class="icon--accent" data-icon="message-square-plus" data-size="18" data-stroke="2"></i><span>New chat</span></button>
+		<button type="button" class="search-pill" aria-label="Search"><i data-icon="search" data-size="15" data-stroke="2.1"></i><span>Search</span><kbd class="kbd">⌘K</kbd></button>
+		<div class="sb-pair">
+			<button type="button" class="{{pair}}"><i data-icon="book-open" data-size="16" data-stroke="1.9"></i><span>Knowledge Base</span></button>
+			<button type="button" class="{{pair}}"><i data-icon="circle-question-mark" data-size="16" data-stroke="1.9"></i><span>Guide</span></button>
+		</div>
+	</div>
+	<div class="sidebar-scroll">
+		<button type="button" class="sb-section-head" aria-expanded="true" aria-controls="{{p}}sb-pinned"><span class="sb-caret"><i data-icon="chevron-down" data-size="14" data-stroke="2.4"></i></span><i data-icon="pin" data-size="12" data-stroke="2.4"></i><span class="sb-label">Pinned</span></button>
+		<div class="sb-group" id="{{p}}sb-pinned">
+			<div class="sb-row hover-host">
+				<button type="button" class="sb-main"><span class="sb-text"><span class="sb-title">Heti menü és bevásárlólista</span></span></button>
+				<button type="button" class="btn-icon-bare btn-sm sb-more hover-show" data-menu="{{p}}row-menu" aria-haspopup="menu" aria-expanded="false" aria-label="Chat options"><i data-icon="ellipsis-vertical" data-size="16" data-stroke="2"></i></button>
+			</div>
+			<div class="sb-row hover-host {{current}}">
+				<button type="button" class="sb-main"><span class="sb-text"><span class="sb-title">Q3 Revenue Deep-Dive</span><span class="sb-sub">Q3 Revenue Program</span></span></button>
+				<button type="button" class="btn-icon-bare btn-sm sb-more hover-show" data-menu="{{p}}row-menu" aria-haspopup="menu" aria-expanded="false" aria-label="Chat options"><i data-icon="ellipsis-vertical" data-size="16" data-stroke="2"></i></button>
+			</div>
+		</div>
+		<button type="button" class="sb-section-head" aria-expanded="true" aria-controls="{{p}}sb-projects"><span class="sb-caret"><i data-icon="chevron-down" data-size="14" data-stroke="2.4"></i></span><i data-icon="folder" data-size="12" data-stroke="2.4"></i><span class="sb-label">Projects</span></button>
+		<div class="sb-group" id="{{p}}sb-projects">
+			<div class="sb-row sb-row--project hover-host">
+				<button type="button" class="sb-main"><i data-icon="chevron-right" data-size="14" data-stroke="2.4"></i><i data-icon="folder" data-size="16" data-stroke="1.9"></i><span class="sb-text"><span class="sb-title">Balatoni nyaralás</span></span><span class="sb-count">4</span></button>
+				<button type="button" class="btn-icon-bare btn-sm sb-more hover-show" aria-label="New chat in this project"><i data-icon="message-square-plus" data-size="16" data-stroke="2"></i></button>
+				<button type="button" class="btn-icon-bare btn-sm sb-more hover-show" data-menu="{{p}}row-menu" aria-haspopup="menu" aria-expanded="false" aria-label="Project options"><i data-icon="ellipsis-vertical" data-size="16" data-stroke="2"></i></button>
+			</div>
+			<!--readme-skip-->
+			<div class="sb-row sb-row--project hover-host">
+				<button type="button" class="sb-main"><i data-icon="chevron-right" data-size="14" data-stroke="2.4"></i><i data-icon="folder" data-size="16" data-stroke="1.9"></i><span class="sb-text"><span class="sb-title">Lakásfelújítás</span></span><span class="sb-count">1</span></button>
+				<button type="button" class="btn-icon-bare btn-sm sb-more hover-show" aria-label="New chat in this project"><i data-icon="message-square-plus" data-size="16" data-stroke="2"></i></button>
+				<button type="button" class="btn-icon-bare btn-sm sb-more hover-show" data-menu="{{p}}row-menu" aria-haspopup="menu" aria-expanded="false" aria-label="Project options"><i data-icon="ellipsis-vertical" data-size="16" data-stroke="2"></i></button>
+			</div>
+			<div class="sb-row sb-row--project hover-host">
+				<button type="button" class="sb-main"><i data-icon="chevron-right" data-size="14" data-stroke="2.4"></i><i data-icon="folder" data-size="16" data-stroke="1.9"></i><span class="sb-text"><span class="sb-title">Q3 Revenue Program</span></span></button>
+				<button type="button" class="btn-icon-bare btn-sm sb-more hover-show" aria-label="New chat in this project"><i data-icon="message-square-plus" data-size="16" data-stroke="2"></i></button>
+				<button type="button" class="btn-icon-bare btn-sm sb-more hover-show" data-menu="{{p}}row-menu" aria-haspopup="menu" aria-expanded="false" aria-label="Project options"><i data-icon="ellipsis-vertical" data-size="16" data-stroke="2"></i></button>
+			</div>
+			<!--/readme-skip-->
+			<div class="sb-row sb-row--quiet sb-row--add">
+				<button type="button" class="sb-main"><i data-icon="folder-plus" data-size="16" data-stroke="1.9"></i><span class="sb-text"><span class="sb-title">New project</span></span></button>
+			</div>
+		</div>
+		<button type="button" class="sb-section-head" aria-expanded="true" aria-controls="{{p}}sb-recent"><span class="sb-caret"><i data-icon="chevron-down" data-size="14" data-stroke="2.4"></i></span><i data-icon="clock" data-size="12" data-stroke="2.4"></i><span class="sb-label">Recent</span></button>
+		<div class="sb-group" id="{{p}}sb-recent">
+			<div class="sb-row hover-host">
+				<button type="button" class="sb-main"><i data-icon="venetian-mask" data-size="14" data-stroke="1.8"></i><span class="sb-text"><span class="sb-title">Surprise gift ideas</span></span></button>
+				<button type="button" class="btn-icon-bare btn-sm sb-more hover-show" data-menu="{{p}}row-menu" aria-haspopup="menu" aria-expanded="false" aria-label="Chat options"><i data-icon="ellipsis-vertical" data-size="16" data-stroke="2"></i></button>
+			</div>
+			<div class="sb-row hover-host">
+				<button type="button" class="sb-main"><span class="sb-text"><span class="sb-title">Explain gradient descent simply</span></span></button>
+				<button type="button" class="btn-icon-bare btn-sm sb-more hover-show" data-menu="{{p}}row-menu" aria-haspopup="menu" aria-expanded="false" aria-label="Chat options"><i data-icon="ellipsis-vertical" data-size="16" data-stroke="2"></i></button>
+			</div>
+			<div class="sb-row hover-host">
+				<button type="button" class="sb-main"><span class="sb-text"><span class="sb-title">Regex for Hungarian phone numbers</span></span></button>
+				<button type="button" class="btn-icon-bare btn-sm sb-more hover-show" data-menu="{{p}}row-menu" aria-haspopup="menu" aria-expanded="false" aria-label="Chat options"><i data-icon="ellipsis-vertical" data-size="16" data-stroke="2"></i></button>
+			</div>
+			<!--readme-skip-->
+			<div class="sb-row hover-host">
+				<button type="button" class="sb-main"><span class="sb-text"><span class="sb-title">A mosógép hibakódja</span></span></button>
+				<button type="button" class="btn-icon-bare btn-sm sb-more hover-show" data-menu="{{p}}row-menu" aria-haspopup="menu" aria-expanded="false" aria-label="Chat options"><i data-icon="ellipsis-vertical" data-size="16" data-stroke="2"></i></button>
+			</div>
+			<div class="sb-row hover-host">
+				<button type="button" class="sb-main"><span class="sb-text"><span class="sb-title">Sourdough starter troubleshooting</span></span></button>
+				<button type="button" class="btn-icon-bare btn-sm sb-more hover-show" data-menu="{{p}}row-menu" aria-haspopup="menu" aria-expanded="false" aria-label="Chat options"><i data-icon="ellipsis-vertical" data-size="16" data-stroke="2"></i></button>
+			</div>
+			<div class="sb-row hover-host">
+				<button type="button" class="sb-main"><span class="sb-text"><span class="sb-title">Birthday party checklist</span></span></button>
+				<button type="button" class="btn-icon-bare btn-sm sb-more hover-show" data-menu="{{p}}row-menu" aria-haspopup="menu" aria-expanded="false" aria-label="Chat options"><i data-icon="ellipsis-vertical" data-size="16" data-stroke="2"></i></button>
+			</div>
+			<div class="sb-row hover-host">
+				<button type="button" class="sb-main"><span class="sb-text"><span class="sb-title">Energy bill comparison</span></span></button>
+				<button type="button" class="btn-icon-bare btn-sm sb-more hover-show" data-menu="{{p}}row-menu" aria-haspopup="menu" aria-expanded="false" aria-label="Chat options"><i data-icon="ellipsis-vertical" data-size="16" data-stroke="2"></i></button>
+			</div>
+			<div class="sb-row hover-host">
+				<button type="button" class="sb-main"><span class="sb-text"><span class="sb-title">Kids' book recommendations</span></span></button>
+				<button type="button" class="btn-icon-bare btn-sm sb-more hover-show" data-menu="{{p}}row-menu" aria-haspopup="menu" aria-expanded="false" aria-label="Chat options"><i data-icon="ellipsis-vertical" data-size="16" data-stroke="2"></i></button>
+			</div>
+			<!--/readme-skip-->
+			<div class="sb-row sb-row--quiet">
+				<button type="button" class="sb-main"><i data-icon="chevron-down" data-size="14" data-stroke="2.2"></i><span class="sb-text"><span class="sb-title">Show more</span></span><span class="sb-hidden-count">5</span></button>
+			</div>
+		</div>
+	</div>
+	<div class="sidebar-foot">
+		<button type="button" class="profile-btn" data-menu="{{p}}account-menu" aria-haspopup="menu" aria-expanded="false" aria-label="Account menu">
+			<span class="avatar">A</span>
+			<span class="profile-text"><span class="profile-name">Anna Kovács</span><span class="profile-mail">anna.kovacs@example.com</span></span>
+		</button>
+		<button type="button" class="btn-icon-bare" aria-label="Settings"><i data-icon="settings" data-size="18" data-stroke="2"></i></button>
+	</div>
+</aside>

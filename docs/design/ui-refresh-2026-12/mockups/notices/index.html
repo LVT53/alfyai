@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>System notices</title>
+<link rel="stylesheet" href="../kit/kit.css">
+<link rel="stylesheet" href="notices.css">
+</head>
+<body data-kit-name="System notices">
+<main class="kit-main">
+
+	<!-- ====================================================================== UPDATING -->
+	<section data-topic="updating" data-title="Updating screen">
+		<p class="kit-intro">The full-page screen Apache shows while a deploy restarts the app. It cannot load the app's CSS or fonts, so it is one file with every style inline. The After below is that real file, <code>maintenance/index.html</code>, in a frame. Try again runs a real check against <code>/api/health</code>; here there is no server, so it says it is still updating and starts the 20 seconds again.</p>
+
+		<h2 class="kit-h2">What changes</h2>
+		<ul class="kit-changes">
+			<li>A boxed card with a small sans title, a spinner, and English and Hungarian stacked in it. It becomes one calm screen: the mark, a serif title, one line, in the browser's language. With scripts off, both languages stay.</li>
+			<li>A spinner that says nothing about when. It becomes a thin progress line that fills over the 20 seconds until the next check, with the seconds written under it.</li>
+			<li>No way to ask now. A soft Try again checks right away (with scripts off it is a plain link back to the app).</li>
+			<li>With scripts off the page never retried. It now refreshes itself every 20 seconds, which is what the page already tells Apache with Retry-After.</li>
+			<li>Light and dark follow the system. Reduced motion drops the progress animation. A phone gets safe-area padding and a 44px button.</li>
+		</ul>
+
+		<div class="kit-controls">
+			<span class="small muted">Browser language</span>
+			<div class="seg seg--sm" role="group" aria-label="Browser language" data-switches="mt-lang">
+				<button type="button" class="seg-option" aria-pressed="true" data-value="en">English</button>
+				<button type="button" class="seg-option" aria-pressed="false" data-value="hu">Magyar</button>
+			</div>
+		</div>
+
+		<div class="kit-pane" data-view="before">
+			<img class="shot" data-only="desktop" src="img/maintenance-before-desktop.png" alt="Today's updating page, desktop">
+			<img class="shot" data-only="phone" src="img/maintenance-before-phone.png" alt="Today's updating page, phone">
+		</div>
+
+		<div class="kit-pane" data-view="after">
+			<div class="frame-desktop"><div class="app"><iframe class="maintenance-frame" src="maintenance/index.html?lang=en" title="AlfyAI is updating, desktop"></iframe></div></div>
+			<div class="frame-phone"><div class="app app--col"><iframe class="maintenance-frame" src="maintenance/index.html?lang=en" title="AlfyAI is updating, phone"></iframe></div></div>
+		</div>
+
+	</section>
+
+	<!-- ====================================================================== POPUPS -->
+	<section data-topic="popups" data-title="In-app notices">
+		<p class="kit-intro">Three notices the app puts up by itself: a new version is ready, AlfyAI is updating, and your session ended. Pick one below, collapse the sidebar, hold a message, fire a toast.</p>
+
+		<div class="kit-callout">
+			<p><strong>Why they look unstyled.</strong> The classes all work (checked on a real build). <code>ServerUpdateNotice.svelte:26</code> and <code>ServerDrainingNotice.svelte:21</code> ask for <code>bg-surface-page border border-border shadow-lg</code>. In light those are <code>#fafaf8</code>, the page's own colour, an 8% black hairline and an 8% black shadow (<code>app.css:105, 110, 113, 149</code>). The card has nothing to stand out against, so it reads as bare text, and its button is the old tinted outline (<code>app.css:723</code>).</p>
+			<p><strong>Why they are off-centre.</strong> All three are placed against the screen and mounted outside <code>&lt;main&gt;</code> (<code>+layout.svelte:958, 998, 1000</code>; the classes are <code>fixed inset-x-0</code> at <code>ServerDrainingNotice.svelte:17</code> and <code>fixed bottom-md right-md</code> at <code>ServerUpdateNotice.svelte:26</code>). With the sidebar open, "AlfyAI is updating" is centred on the screen, 150px left of the column's middle. "Update available" sits bottom-right on top of the composer's Send. The signed-out row runs full width above the sidebar.</p>
+		</div>
+
+		<h2 class="kit-h2">What changes</h2>
+		<ul class="kit-changes">
+			<li>"Update available" sat bottom-right and covered Send. It becomes a card at the top, centred on the main column, with a short title, one line and a solid Refresh. A held message still keeps it hidden.</li>
+			<li>"AlfyAI is updating" was plain text centred on the screen. It is now the same card, centred on the main column (the screen, on a phone), with a spinner tile.</li>
+			<li>The signed-out row was a full-width strip over the sidebar. It becomes a soft band inside the main column: it takes room and covers nothing, and "Sign in again" is its one solid button.</li>
+			<li>One family with the feature note: tile, title, one line, one action. No outline; a real shadow; above toasts, which step down under a notice instead of hiding behind it.</li>
+			<li>Phone: safe-area padding, a 44px button on its own row.</li>
+		</ul>
+
+		<div class="kit-controls">
+			<span class="small muted">Notice</span>
+			<div class="seg seg--sm" role="group" aria-label="Notice" data-switches="notice">
+				<button type="button" class="seg-option" aria-pressed="true" data-value="update">Update available</button>
+				<button type="button" class="seg-option" aria-pressed="false" data-value="draining">Updating</button>
+				<button type="button" class="seg-option" aria-pressed="false" data-value="expired">Signed out</button>
+			</div>
+			<span class="small muted">Sidebar (desktop)</span>
+			<div class="seg seg--sm" role="group" aria-label="Sidebar" data-switches="sidebar">
+				<button type="button" class="seg-option" aria-pressed="true" data-value="open">Open</button>
+				<button type="button" class="seg-option" aria-pressed="false" data-value="rail">Collapsed</button>
+			</div>
+			<label class="check"><input type="checkbox" class="checkbox" id="held-switch"> <span>A message is waiting</span></label>
+			<label class="check"><input type="checkbox" class="checkbox" data-guides-toggle> <span>Centre guides</span></label>
+			<button type="button" class="btn-secondary btn-sm" id="fire-toast">Show a toast</button>
+			<button type="button" class="btn-secondary btn-sm" id="finish-update">Finish the update</button>
+		</div>
+		<p class="kit-note demo-held-note">While a message waits for the update, "Update available" stays hidden: reloading would lose the message. It shows as soon as the message is out. "AlfyAI is updating" clears itself when the restart is done. Neither notice can be dismissed today, and none is added here.</p>
+
+		<div class="kit-pane" data-view="before">
+			<img class="shot" data-only="desktop" data-switch="notice" data-case="update" src="img/popups-update-desktop.png" alt="Today's update notice, desktop: bottom-right, over the Send button">
+			<img class="shot" data-only="desktop" data-switch="notice" data-case="draining" src="img/popups-draining-desktop.png" alt="Today's updating notice, desktop: centred on the screen" hidden>
+			<img class="shot" data-only="desktop" data-switch="notice" data-case="expired" src="img/popups-expired-desktop.png" alt="Today's signed-out row, desktop: full width above the sidebar" hidden>
+			<img class="shot" data-only="phone" data-switch="notice" data-case="update" src="img/popups-update-phone.png" alt="Today's update notice, phone">
+			<img class="shot" data-only="phone" data-switch="notice" data-case="draining" src="img/popups-draining-phone.png" alt="Today's updating notice, phone" hidden>
+			<img class="shot" data-only="phone" data-switch="notice" data-case="expired" src="img/popups-expired-phone.png" alt="Today's signed-out row, phone" hidden>
+		</div>
+
+		<div class="kit-pane" data-view="after">
+			<div class="frame-desktop"><div class="app" data-build="chat-desktop"></div></div>
+			<div class="frame-phone"><div class="app app--col" data-build="chat-phone"></div></div>
+		</div>
+
+	</section>
+
+	<!-- ====================================================================== FEATURE NOTES -->
+	<section data-topic="feature-notes" data-title="Feature notes">
+		<p class="kit-intro">The note over Home or the chat that tells everyone about a new feature. An admin writes it in Settings, Administration, Campaigns. The owner has set its maximum length to 200 characters.</p>
+
+		<div class="kit-callout">
+			<p><strong>Where the limit lives.</strong> <code>NOTE_BODY_GUIDE_LENGTH = 120</code> at <code>src/routes/(app)/settings/_components/campaigns/SlideEditor.svelte:48</code>. It sets the counter under the body field ("n / 120", turning amber past it, line 264). It is a guide, not a cap: the field has no <code>maxlength</code>, and the server only checks that title and body are not empty. New limit: <strong>200</strong>. The hint under the field (<code>admin.campaigns.note.bodyHint</code>, <code>settings.ts:1160</code>) says "one short sentence ... on one line" and needs new words.</p>
+		</div>
+
+		<h2 class="kit-h2">What changes</h2>
+		<ul class="kit-changes">
+			<li>Today the body shares a row with the action. At 200 characters the desktop card runs to four lines. On a phone the action leaves the text 144px: 120 characters take five lines and 200 take ten. The new row puts the title first, then the text at full width, then the action.</li>
+			<li>The sparkle in a dotted box becomes a soft icon tile with a "New" pill beside the title.</li>
+			<li>A 32px dismiss and a text link become a dismiss that is 44px on touch and a soft button for the action.</li>
+			<li>Border and shadow become the notice family above: a soft raised card, centred on the main column as today.</li>
+		</ul>
+
+		<div class="kit-controls">
+			<span class="small muted">Note length</span>
+			<div class="seg seg--sm" role="group" aria-label="Note length" data-switches="note-len">
+				<button type="button" class="seg-option" aria-pressed="false" data-value="short">120</button>
+				<button type="button" class="seg-option" aria-pressed="true" data-value="long">200</button>
+			</div>
+			<span class="small muted">Characters <span class="tabular" id="note-count"></span></span>
+			<label class="check"><input type="checkbox" class="checkbox" data-guides-toggle> <span>Centre guides</span></label>
+			<button type="button" class="btn-secondary btn-sm" id="note-again">Show the note again</button>
+		</div>
+
+		<div class="kit-pane" data-view="before">
+			<img class="shot" data-only="desktop" data-switch="note-len" data-case="short" src="img/feature-note-120-desktop.png" alt="Today's note at 120 characters, desktop" hidden>
+			<img class="shot" data-only="desktop" data-switch="note-len" data-case="long" src="img/feature-note-200-desktop.png" alt="Today's note at 200 characters, desktop">
+			<img class="shot" data-only="phone" data-switch="note-len" data-case="short" src="img/feature-note-120-phone.png" alt="Today's note at 120 characters, phone" hidden>
+			<img class="shot" data-only="phone" data-switch="note-len" data-case="long" src="img/feature-note-200-phone.png" alt="Today's note at 200 characters, phone">
+		</div>
+
+		<div class="kit-pane" data-view="after">
+			<div class="frame-desktop"><div class="app" data-build="home-desktop"></div></div>
+			<div class="frame-phone"><div class="app app--col" data-build="home-phone"></div></div>
+		</div>
+
+	</section>
+
+</main>
+
+<script src="../kit/icons.js"></script>
+<script src="../kit/kit.js"></script>
+<script src="notices.data.js"></script>
+<script src="notices.js"></script>
+</body>
+</html>

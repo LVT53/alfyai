@@ -1,0 +1,157 @@
+<section data-topic="chrome" data-title="App chrome" data-hu-title="Alkalmazáskeret">
+	<p class="kit-intro">The partials page agents copy, faithful to today's app: the 300px sidebar and main column, the phone header and drawer, the chat composer, a user bubble and assistant text, and the serif greeting. The README holds the same markup as snippets.</p>
+	<div class="kit-pane" data-view="before">
+		<img class="shot" data-only="desktop" src="img/007-home-desktop.png" alt="Today, desktop: the home page">
+		<img class="shot" data-only="desktop" src="img/022-chat-q3-bottom-desktop.png" alt="Today, desktop: a chat" style="margin-top: 16px">
+		<img class="shot" data-only="phone" src="img/007-home-phone.png" alt="Today, phone: the home page">
+		<img class="shot" data-only="phone" src="img/022-chat-q3-bottom-phone.png" alt="Today, phone: a chat" style="margin-top: 16px">
+	</div>
+	<div class="kit-pane" data-view="after">
+		<h2 class="kit-h2">Home</h2>
+		<div class="frame-desktop">
+			<div class="app">
+				<!--@partial sidebar p="gh-d-" current=""-->
+				<div class="main">
+					<!--@partial home-stage-->
+				</div>
+				<!--@partial row-menu p="gh-d-"-->
+				<!--@partial confirm-delete p="gh-d-"-->
+					<!--@partial account-menu p="gh-d-"-->
+					<!--@partial logout-confirm p="gh-d-"-->
+			</div>
+		</div>
+		<div class="frame-phone">
+			<div class="app app--col">
+				<!--@partial phone-header p="gh-m-"-->
+				<div class="main">
+					<!--@partial home-stage-->
+				</div>
+				<!--@partial account-menu p="gh-m-"-->
+					<!--@partial logout-confirm p="gh-m-"-->
+				<!--@partial row-menu p="gh-m-"-->
+				<!--@partial confirm-delete p="gh-m-"-->
+				<!--@partial drawer p="gh-m-" current=""-->
+			</div>
+		</div>
+		<h2 class="kit-h2" style="margin-top: 32px">The collapsed sidebar</h2>
+		<div class="frame-desktop">
+			<div class="app">
+				<!--@partial sidebar-rail p="gr-d-"-->
+				<div class="main">
+					<!--@partial home-stage-->
+				</div>
+				<!--@partial account-menu p="gr-d-"-->
+				<!--@partial logout-confirm p="gr-d-"-->
+			</div>
+		</div>
+		<h2 class="kit-h2" style="margin-top: 32px">Chat</h2>
+		<div class="frame-desktop">
+			<div class="app">
+				<!--@partial sidebar p="gc-d-"-->
+				<div class="main">
+					<div class="main-top"><span>Q3 Revenue Program</span><span>/</span><strong>Q3 Revenue Deep-Dive</strong></div>
+					<!--@partial chat-thread-->
+					<!--@partial composer-->
+				</div>
+				<!--@partial row-menu p="gc-d-"-->
+				<!--@partial confirm-delete p="gc-d-"-->
+					<!--@partial account-menu p="gc-d-"-->
+					<!--@partial logout-confirm p="gc-d-"-->
+			</div>
+		</div>
+		<div class="frame-phone">
+			<div class="app app--col">
+				<!--@partial phone-header p="gc-m-"-->
+				<div class="main">
+					<!--@partial chat-thread-->
+					<!--@partial composer-->
+				</div>
+				<!--@partial account-menu p="gc-m-"-->
+					<!--@partial logout-confirm p="gc-m-"-->
+				<!--@partial row-menu p="gc-m-"-->
+				<!--@partial confirm-delete p="gc-m-"-->
+				<!--@partial drawer p="gc-m-"-->
+			</div>
+		</div>
+		<h2 class="kit-h2" style="margin-top: 32px" data-hu="Írómező: fájl húzása, csatolmányok, kikapcsolt gomb">Composer: a file dragged over it, attachments, a disabled button</h2>
+		<div class="kit-grid" style="--col: 420px">
+			<div class="g-cell">
+				<div class="composer-dock composer-dock--inline">
+					<div class="composer is-drop">
+						<div class="composer-drop"><i data-icon="cloud-upload" data-size="22" data-stroke="1.75"></i><p class="composer-drop-title" data-hu="Húzd ide a fájlokat">Drop files to attach them</p><p class="composer-drop-note" data-hu="Legfeljebb 100 MB fájlonként">Up to 100 MB each</p></div>
+						<textarea class="composer-input" rows="2" placeholder="Type a message..." data-hu-placeholder="Írj egy üzenetet..." aria-label="Message"></textarea>
+						<div class="composer-bar"><div class="composer-tools"><button type="button" class="composer-face" aria-label="Attach"><i data-icon="paperclip" data-size="18" data-stroke="2"></i></button></div></div>
+					</div>
+				</div>
+				<div class="kit-label">composer.is-drop + composer-drop (the text field gives way, the border turns clay)</div>
+			</div>
+			<div class="g-cell">
+				<div class="composer-dock composer-dock--inline">
+					<div class="composer">
+						<div class="composer-chips"><span class="chip chip--removable"><i data-icon="file-text" data-size="14" data-stroke="2"></i><span class="chip-label">q3-board-summary.md</span><button type="button" class="chip-remove" aria-label="Remove"><i data-icon="x" data-size="13" data-stroke="2"></i></button></span><span class="chip chip--removable"><i data-icon="file-spreadsheet" data-size="14" data-stroke="2"></i><span class="chip-label">revenue.xlsx</span><button type="button" class="chip-remove" aria-label="Remove"><i data-icon="x" data-size="13" data-stroke="2"></i></button></span></div>
+						<textarea class="composer-input" rows="2" placeholder="Type a message..." data-hu-placeholder="Írj egy üzenetet..." aria-label="Message"></textarea>
+						<div class="composer-bar"><div class="composer-tools"><button type="button" class="composer-face" aria-label="Attach" disabled><i data-icon="paperclip" data-size="18" data-stroke="2"></i></button><button type="button" class="composer-face composer-face--on" aria-label="Thinking"><i data-icon="brain" data-size="18" data-stroke="2"></i></button></div></div>
+					</div>
+				</div>
+				<div class="kit-label">composer-chips, composer-face:disabled (click a button: no ring; click the text: ring)</div>
+			</div>
+		</div>
+
+		<h2 class="kit-h2" style="margin-top: 32px" data-hu="Oldalpanel: az oldal oszlopa szűkül, a tartalomjegyzék összecsukódik">Side panel: the page column narrows and the section index collapses</h2>
+		<div class="kit-stage" style="--stage-w: 880px; --stage-h: 360px">
+			<div class="app has-panel" style="--panel-w: 340px">
+				<div class="main">
+					<div class="main-scroll">
+						<div class="page-shell page-shell--index">
+							<div class="page-head"><h1 class="page-title" data-hu="Tudásbázis">Knowledge Base</h1></div>
+							<div class="section-layout">
+								<nav class="section-index" data-section-index data-mode="switch" aria-label="Knowledge Base">
+									<button type="button" class="section-index-current" aria-haspopup="true" aria-expanded="false"><span class="section-index-current-label" data-hu="Dokumentumok">Documents</span><i data-icon="chevron-down" data-size="16" data-stroke="2"></i></button>
+									<button type="button" class="section-index-scrim" aria-label="Close"></button>
+									<div class="section-index-list">
+										<a href="#sp-docs" class="section-index-item" aria-current="true"><i data-icon="file-text" data-size="18" data-stroke="1.75"></i><span class="section-index-label" data-hu="Dokumentumok">Documents</span></a>
+										<a href="#sp-mem" class="section-index-item"><i data-icon="brain" data-size="18" data-stroke="1.75"></i><span class="section-index-label" data-hu="Memória">Memory</span></a>
+									</div>
+								</nav>
+								<div class="section-body">
+									<section data-section="sp-docs"><h2 class="section-heading" data-hu="Dokumentumok">Documents</h2><p class="section-lede" data-hu="Az oszlop 540 px: 640 px alatt a tartalomjegyzék gombbá válik.">The column is 540px: below 640px the index becomes a button.</p></section>
+									<section data-section="sp-mem" hidden><h2 class="section-heading" data-hu="Memória">Memory</h2></section>
+								</div>
+							</div>
+						</div>
+					</div>
+				</div>
+				<aside class="side-panel is-open" aria-label="File">
+					<div class="side-panel-head"><div class="row between"><button type="button" class="btn-ghost btn-sm" data-hu="Vissza">Back</button><button type="button" class="btn-icon-bare btn-sm" aria-label="Close"><i data-icon="x" data-size="16" data-stroke="2"></i></button></div><p class="small strong" data-hu="Q3 bevétel összefoglaló">Q3 revenue summary</p></div>
+					<div class="side-panel-body"><p class="muted small" data-hu="side-panel: a --panel-w széles oldalpanel; .app.has-panel szűkíti az oldalt.">side-panel: a --panel-w wide docked panel; .app.has-panel narrows the page.</p></div>
+				</aside>
+			</div>
+		</div>
+
+		<h2 class="kit-h2" style="margin-top: 32px" data-hu="Modellválasztó">The model selector</h2>
+		<div class="kit-grid" style="--col: 380px">
+			<div class="g-cell">
+				<button type="button" class="chip model-chip" aria-haspopup="dialog"><span class="model-icon"><span class="model-icon-fallback">Q</span></span><span class="chip-label">Qwen 3 Max Thinking</span><i data-icon="chevron-down" data-size="14" data-stroke="2"></i></button>
+				<div class="kit-label">chip model-chip: the model's icon, a truncating name (it opens the guide: a dialog--sheet on desktop, a bottom sheet on a phone)</div>
+			</div>
+			<div class="g-cell">
+				<div class="popover popover--static popover--card model-guide">
+					<section class="model-group">
+						<div class="model-group-head"><span class="model-icon"><span class="model-icon-fallback">N</span></span><div class="model-group-title"><span class="model-group-name">Northwind</span><span class="model-group-region"><span class="flag" aria-hidden="true">🇭🇺</span><span data-hu="Magyarország">Hungary</span></span></div><a class="link link--sm model-group-link" href="#" data-hu="Adatvédelem">Privacy policy</a></div>
+						<div class="model-rows">
+							<div class="model-row"><span class="model-icon"><span class="model-icon-fallback">N</span></span><div class="model-row-top"><span class="model-row-name">Northwind Large</span></div><button type="button" class="btn-secondary btn-sm" data-hu="Használat">Use</button><p class="model-row-good" data-hu="Hosszú, részletes válaszok.">Long, careful answers.</p><p class="model-row-facts"><span>128k</span><span data-hu="Képeket lát">Sees images</span></p></div>
+							<div class="model-row"><span class="model-icon"><span class="model-icon-fallback">N</span></span><div class="model-row-top"><span class="model-row-name">Northwind Small</span></div><button type="button" class="btn-primary btn-sm" data-hu="Használatban">In use</button><p class="model-row-good" data-hu="Gyors, rövid válaszok.">Quick, short answers.</p></div>
+						</div>
+					</section>
+				</div>
+				<div class="kit-label">model-guide > model-group (-head, -title, -name, -region, -link, model-rows) > model-row (-top, -name, -good, -facts): the body of the guide's dialog--sheet, drawn here on a card</div>
+			</div>
+		</div>
+		<h2 class="kit-h2" style="margin-top: 32px">Harness furniture (not for the app)</h2>
+		<div class="kit-callout"><p>kit-callout: a quiet block for a finding. It says what was wrong and why, in one or two lines, and wraps a long path such as <code>src/lib/components/chat/MessageInput.svelte</code> instead of pushing the page sideways.</p></div>
+		<div class="kit-figs">
+			<figure class="kit-fig"><img class="shot" src="img/007-home-desktop.png" alt="Today, desktop: the home page"><figcaption>kit-fig: a Before picture with its caption</figcaption></figure>
+			<figure class="kit-fig kit-fig--phone"><img class="shot" src="img/007-home-phone.png" alt="Today, phone: the home page"><figcaption>kit-fig--phone: 390px, a phone's corners</figcaption></figure>
+		</div>
+	</div>
+</section>

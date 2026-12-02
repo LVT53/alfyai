@@ -1,0 +1,64 @@
+<section data-topic="tokens" data-title="Tokens and type" data-hu-title="Tokenek és betűk">
+	<p class="kit-intro">Every colour in the kit is a token on <code>:root</code>, ported from the app with the same names. A component never writes a hex. Dark redefines the same tokens, so switch Theme in the bar and watch everything follow.</p>
+	<div class="kit-pane" data-view="after">
+		<div class="kit-sheet">
+			<h2 class="kit-h2">Colours</h2>
+			<div class="kit-grid g-swatch-grid" style="--col: 132px" data-swatches="--surface-page --surface-elevated --surface-overlay --surface-code --surface-message-user --text-primary --text-secondary --text-muted --icon-muted --border-default --border-subtle --accent --accent-hover --accent-text --accent-fill --accent-tint --on-accent --danger --danger-tint --success --success-text --success-tint --warning --warning-text --warning-tint --info --menu-surface --menu-border --scrim"></div>
+			<p class="kit-note" style="margin-top: 8px">New in the kit (not in the app today): <code>--danger-tint</code>, <code>--surface-hover</code>, <code>--surface-selected</code>, <code>--menu-hover</code>, <code>--menu-active</code>, <code>--menu-icon</code>, <code>--brand-mark</code>, <code>--avatar-bg</code>, <code>--switch-thumb</code>, <code>--shadow-active</code>, <code>--shadow-thumb</code>, <code>--shadow-pop</code>, <code>--composer-bg</code>, <code>--composer-shadow</code>, <code>--bezel</code>.</p>
+
+			<h2 class="kit-h2">Type</h2>
+			<div class="stack" style="--gap: 4px">
+				<div class="g-type-row"><span class="kit-code">page title</span><span class="page-title">Knowledge Base</span></div>
+				<div class="g-type-row"><span class="kit-code">dialog title</span><span style="font-size: 1.25rem; font-weight: 700">Delete chat</span></div>
+				<div class="g-type-row"><span class="kit-code">card title</span><span style="font-size: 0.9375rem; font-weight: 700">Preferences</span></div>
+				<div class="g-type-row"><span class="kit-code">body / field</span><span style="font-size: 14px">Applies to every new conversation.</span></div>
+				<div class="g-type-row"><span class="kit-code">help line</span><span style="font-size: 0.75rem; color: var(--text-secondary)">Which model answers when you have not picked one.</span></div>
+				<div class="g-type-row"><span class="kit-code">mono</span><code>revenue-by-segment.csv</code></div>
+			</div>
+			<p class="kit-note" style="margin: 6px 0 12px">Serif (Libre Baskerville) is for a page's own top title only. Everything else is Nimbus Sans L at 400 and 700, tracked 0.025em.</p>
+			<div class="kit-grid" style="--col: 300px">
+				<div class="kit-card" data-device="desktop" data-only="desktop">
+					<p class="kit-h3">Desktop: chat 14px / 1.6, fields 14px</p>
+					<p class="chat-text">Done. I removed the line about the attached pack and merged the retention sentence into the first paragraph. Árvíztűrő tükörfúrógép, ő és ű.</p>
+					<div class="field" style="margin-top: 12px"><input class="input" value="Field text at 14px" aria-label="Desktop field"></div>
+				</div>
+				<div class="kit-card" data-device="phone">
+					<p class="kit-h3">Phone: chat 15px / 1.6, fields 16px</p>
+					<p class="chat-text">Done. I removed the line about the attached pack and merged the retention sentence into the first paragraph. Árvíztűrő tükörfúrógép, ő és ű.</p>
+					<div class="field" style="margin-top: 12px"><input class="input" value="Field text at 16px" aria-label="Phone field"></div>
+				</div>
+			</div>
+
+			<h2 class="kit-h2">Sizes</h2>
+			<div class="stack" style="--gap: 0">
+				<div class="g-type-row"><span class="kit-code">--text-2xs</span><span style="font-size: var(--text-2xs)">0.72rem · 11.5px · captions, hints, counts</span></div>
+				<div class="g-type-row"><span class="kit-code">--text-xs</span><span style="font-size: var(--text-xs)">0.78rem · 12.5px · chips, small buttons</span></div>
+				<div class="g-type-row"><span class="kit-code">--text-sm</span><span style="font-size: var(--text-sm)">0.84rem · 13.4px · buttons, menu rows, toasts</span></div>
+				<div class="g-type-row"><span class="kit-code">--text-md</span><span style="font-size: var(--text-md)">0.875rem · 14px · body, chat, fields</span></div>
+				<div class="g-type-row"><span class="kit-code">--text-base</span><span style="font-size: var(--text-base)">0.95rem · 15.2px · dialog description</span></div>
+				<div class="g-type-row"><span class="kit-code">--text-lg</span><span style="font-size: var(--text-lg)">1.125rem · 18px</span></div>
+			</div>
+
+			<h2 class="kit-h2">Radius, shadow, spacing, motion</h2>
+			<div class="kit-grid" style="--col: 120px">
+				<div class="g-cell"><div class="g-box" style="border-radius: var(--radius-sm)">5px</div><div class="kit-code">--radius-sm</div></div>
+				<div class="g-cell"><div class="g-box" style="border-radius: var(--radius-md)">6px</div><div class="kit-code">--radius-md</div></div>
+				<div class="g-cell"><div class="g-box" style="border-radius: var(--radius-lg)">8px</div><div class="kit-code">--radius-lg</div></div>
+				<div class="g-cell"><div class="g-box" style="border-radius: var(--radius-full)">full</div><div class="kit-code">--radius-full</div></div>
+				<div class="g-cell"><div class="g-box" style="border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); background-color: var(--surface-page)">sm</div><div class="kit-code">--shadow-sm</div></div>
+				<div class="g-cell"><div class="g-box" style="border-radius: var(--radius-lg); box-shadow: var(--shadow-md); background-color: var(--surface-page)">md</div><div class="kit-code">--shadow-md</div></div>
+				<div class="g-cell"><div class="g-box" style="border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); background-color: var(--surface-page)">lg</div><div class="kit-code">--shadow-lg</div></div>
+				<div class="g-cell"><div class="g-box" style="border-radius: 0.72rem; box-shadow: var(--menu-shadow); background-color: var(--menu-surface); border-color: var(--menu-border)">menu</div><div class="kit-code">--menu-shadow</div></div>
+			</div>
+			<div class="stack" style="--gap: 6px; margin-top: 16px; max-width: 360px">
+				<div class="row"><div class="g-bar" style="width: var(--space-xs)"></div><span class="kit-code">--space-xs 4</span></div>
+				<div class="row"><div class="g-bar" style="width: var(--space-sm)"></div><span class="kit-code">--space-sm 8</span></div>
+				<div class="row"><div class="g-bar" style="width: var(--space-md)"></div><span class="kit-code">--space-md 16</span></div>
+				<div class="row"><div class="g-bar" style="width: var(--space-lg)"></div><span class="kit-code">--space-lg 24</span></div>
+				<div class="row"><div class="g-bar" style="width: var(--space-xl)"></div><span class="kit-code">--space-xl 32</span></div>
+				<div class="row"><div class="g-bar" style="width: var(--space-2xl)"></div><span class="kit-code">--space-2xl 48</span></div>
+			</div>
+			<p class="kit-note" style="margin-top: 12px">Motion: <code>--duration-micro</code> 100ms, <code>--duration-standard</code> 150ms, <code>--duration-emphasis</code> 250ms, <code>--duration-settle</code> 700ms, <code>--duration-shimmer</code> 2000ms; easings <code>--ease-out</code>, <code>--ease-emphasis</code>, <code>--ease-in</code>. All collapse to 0.01ms under Reduced motion.</p>
+		</div>
+	</div>
+</section>

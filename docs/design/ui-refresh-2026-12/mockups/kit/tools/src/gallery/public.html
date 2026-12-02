@@ -1,0 +1,48 @@
+<section data-topic="public-frame" data-title="Public frame">
+	<p class="kit-intro">The frame of every page a visitor can open without signing in: sign in, the error page (signed out), About and Privacy. It is the sibling of the drawn "AlfyAI is updating" page: no card, the page ground, the gold mark, a serif title, one muted line. One top bar (the mark and wordmark, "English | Magyar") and one foot (About, Privacy) on every page. The fields, notice and button inside are the kit's own. The page scrolls normally in the app; here its stage is the scroller.</p>
+	<div class="kit-pane" data-view="after">
+		<div class="kit-sheet">
+			<h2 class="kit-h2">The page: sign in, with a notice under the fields</h2>
+			<p class="kit-note">A form page (public-main--top) hangs its column a fixed distance under the bar, so the title does not jump when a notice appears; a short page (the error, public-main--center) sits a little above the middle. The bar's width is the foot's width. On a phone the bar and the foot keep 16px gutters, the fields are 16px, and every link is 44px high.</p>
+			<div class="kit-stage" style="--stage-h: 780px">
+				<!--@partial public-page p="gp-d-"-->
+			</div>
+			<div class="kit-stage" data-device="phone" style="--stage-w: 390px; --stage-h: 800px; margin-top: 16px">
+				<!--@partial public-page p="gp-m-"-->
+			</div>
+
+			<h2 class="kit-h2">Parts</h2>
+			<p class="kit-note">The language switch has two plain links: the current one is quiet and not underlined, the other is underlined. The foot's current page takes aria-current="page". The code field is the kit's input--code, made large with public-code.</p>
+			<div class="kit-grid" style="--col: 280px">
+				<div class="kit-card"><p class="kit-label">Language switch</p>
+					<div class="public-lang" role="group" aria-label="Language (English)"><a class="public-lang-option" href="#public-frame" lang="en" hreflang="en" aria-current="true">English</a><a class="public-lang-option" href="#public-frame" lang="hu" hreflang="hu">Magyar</a></div>
+					<div class="public-lang" role="group" aria-label="Language (Magyar)"><a class="public-lang-option" href="#public-frame" lang="en" hreflang="en">English</a><a class="public-lang-option" href="#public-frame" lang="hu" hreflang="hu" aria-current="true">Magyar</a></div>
+				</div>
+				<div class="kit-card"><p class="kit-label">Foot</p>
+					<nav class="public-foot-inner" aria-label="About and privacy (demo)"><a class="public-foot-link" href="#public-frame" aria-current="page">About</a><a class="public-foot-link" href="#public-frame">Privacy</a></nav>
+				</div>
+				<div class="kit-card"><p class="kit-label">Code field (large)</p>
+					<div class="field"><label class="field-label" for="gp-code">Code</label><input class="input input--code public-code" id="gp-code" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="000000" value="482913"></div>
+				</div>
+			</div>
+
+			<h2 class="kit-h2">About's example chat: public-example</h2>
+			<p class="kit-note">A quiet panel, with no outline, for the kit's chat pieces. It is a figure named as an example, so a screen reader does not take it for a real conversation.</p>
+			<figure class="public-example" aria-label="Example conversation, not a real chat">
+				<figcaption class="public-example-cap">
+					<!--@partial logo size="18" readme="the logo mark"-->
+					<span>Example</span>
+				</figcaption>
+				<div class="msg msg--user"><div class="msg-user">Where should we walk in Budapest?</div></div>
+				<div class="msg"><div class="msg-assistant"><p>Cross Liberty Bridge for a view along the Danube.</p></div></div>
+				<div class="card card--flush"><div class="list-row"><div class="list-main list-main--static"><span class="list-lead"><i data-icon="file-text" data-size="18" data-stroke="1.75"></i></span><span class="list-text"><span class="list-title">A riverside walk</span><span class="list-meta">Fővám tér · Liberty Bridge · Gellért tér</span></span></div></div></div>
+			</figure>
+
+			<h2 class="kit-h2">The error inside the app: empty--page</h2>
+			<p class="kit-note">An empty state that is the page's own top title (serif), in the main column, with the sidebar beside it as it was and no composer. Signed out, the same words sit in the public page above.</p>
+			<div class="kit-stage" style="--stage-h: 360px"><div class="kit-stage-body">
+				<div class="empty empty--page"><span class="empty-icon"><i data-icon="circle-help" data-size="22" data-stroke="1.75"></i></span><h1 class="empty-title">This page doesn't exist</h1><p class="empty-text">It may have moved, or the address has a typo.</p><div class="empty-actions"><button type="button" class="btn-primary">Go home</button></div></div>
+			</div></div>
+		</div>
+	</div>
+</section>

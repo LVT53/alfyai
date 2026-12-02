@@ -1,0 +1,60 @@
+/* notices.css: page-local styles for the System notices mockup (topics: updating, popups, feature-notes).
+   The kit owns every piece on this page: the notice family and its layer, the sidebar and its rail, the phone
+   header, the menus, the toasts and the harness callout. This file only holds what exists here alone:
+   the held message, the demo centre guides, the demo note and the frame around the maintenance page.
+   Everything reads the kit's tokens. */
+
+/* A held message keeps the update notice down (today's `held` prop): a reload would lose the message.
+   The notice's own `hidden` belongs to the Notice switch, so the held state is a class of its own. */
+.notice.nt-held {
+	display: none;
+}
+
+/* ---- Centre guides (demo only): dashed lines that mark the screen's centre and the main column's centre,
+   to prove the centring. The script sets `left` on each. ---- */
+.guide-line {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	z-index: 90;
+	width: 0;
+	border-left: 1px dashed var(--text-muted);
+	pointer-events: none;
+	display: none;
+}
+.guide-line--main {
+	border-left-color: var(--accent);
+}
+.app[data-guides="on"] > .guide-line {
+	display: block;
+}
+.guide-tag {
+	position: absolute;
+	top: 4px;
+	left: 4px;
+	padding: 1px 6px;
+	border-radius: 6px;
+	background-color: var(--surface-page);
+	color: var(--text-muted);
+	font-size: var(--text-2xs);
+	white-space: nowrap;
+}
+.guide-line--main .guide-tag {
+	color: var(--accent-text);
+}
+.guide-line--screen .guide-tag {
+	top: 24px;
+}
+
+/* ---- Demo scaffolding for the three topics ---- */
+.demo-held-note {
+	margin: 0 0 var(--space-md);
+}
+/* The full-page "AlfyAI is updating" screen is the real file in an iframe, so it renders exactly as shipped. */
+.maintenance-frame {
+	display: block;
+	width: 100%;
+	height: 100%;
+	border: 0;
+	background-color: var(--surface-page);
+}

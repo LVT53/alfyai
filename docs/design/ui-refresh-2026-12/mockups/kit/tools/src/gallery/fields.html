@@ -1,0 +1,164 @@
+<section data-topic="fields" data-title="B · Form fields" data-hu-title="B · Űrlapmezők">
+	<p class="kit-intro">Decision B: one form-field kit. Label, help line and error line; text input, textarea, select, checkbox, radio, switch, segmented control and search field. One border, one radius, one focus ring; 14px on desktop and 16px on a phone, so iOS does not zoom.</p>
+	<div class="kit-pane" data-view="before">
+		<img class="shot" data-only="desktop" src="img/069-settings-profile-desktop.png" alt="Today, desktop: Settings, Profile, with its inputs, selects, segmented controls and switch">
+		<img class="shot" data-only="phone" src="img/069-settings-profile-phone.png" alt="Today, phone: Settings, Profile">
+	</div>
+	<div class="kit-pane" data-view="after">
+		<div class="kit-sheet">
+
+			<div class="compare">
+				<div class="compare-what">
+					<div class="today"><span class="today-tag">Today</span>
+						<ul>
+							<li><strong>118</strong> text fields: 57 <code>settings-input</code>, 15 <code>sys-input</code>, 46 one-offs.</li>
+							<li>Fields at 13–14px make iPhones zoom.</li>
+						</ul>
+					</div>
+					<p class="kit-note">One <code>.input</code> and one <code>.textarea</code>. Hover, focus, error and disabled are the same for every field.</p>
+				</div>
+				<div class="spec-col">
+					<span class="unified-tag">Unified: text field</span>
+					<div class="kit-grid" style="--col: 230px; --gap: 20px">
+						<div class="field"><label class="field-label" for="f-name" data-hu="Megjelenített név">Display name</label><input class="input" id="f-name" value="Anna Kovács"><p class="field-help" data-hu="A sávban és a köszöntésben látszik.">Shown in the sidebar and in greetings.</p></div>
+						<div class="field"><label class="field-label" for="f-mail" data-hu="E-mail-cím">Email address</label><input class="input" id="f-mail" type="email" placeholder="name@example.com" data-hu-placeholder="nev@pelda.hu"></div>
+						<div class="field"><label class="field-label" data-hu="Fókuszban (kényszerítve)">Focused (forced)</label><input class="input is-focus" value="Q3 Revenue" aria-label="Focused field"></div>
+						<div class="field"><label class="field-label" data-hu="Fölötte az egér (kényszerítve)">Hovered (forced)</label><input class="input is-hover" value="Q3 Revenue" aria-label="Hovered field"></div>
+						<div class="field is-invalid"><label class="field-label" for="f-err" data-hu="Új jelszó">New password</label><input class="input" id="f-err" type="password" value="abc" aria-invalid="true" aria-describedby="f-err-msg"><p class="field-error" id="f-err-msg"><i data-icon="circle-alert" data-size="14" data-stroke="2"></i><span data-hu="Legalább 8 karakter legyen.">Use at least 8 characters.</span></p></div>
+						<div class="field"><label class="field-label" for="f-dis" data-hu="Letiltva">Disabled</label><input class="input" id="f-dis" value="Not editable" disabled></div>
+						<div class="field"><label class="field-label" for="f-ro" data-hu="Csak olvasható">Read-only</label><input class="input" id="f-ro" value="anna.kovacs@example.com" readonly></div>
+						<div class="field"><label class="field-label" for="f-pw" data-hu="Jelszó, szemmel">Password, with an eye</label><div class="input-wrap"><input class="input" id="f-pw" type="password" value="hunter2hunter2"><button type="button" class="btn-icon-bare input-trailing" aria-label="Show password"><i data-icon="eye" data-size="16" data-stroke="2"></i></button></div></div>
+						<div class="field"><label class="field-label" for="f-ta" data-hu="Utasítások">Instructions</label><textarea class="textarea" id="f-ta" rows="3" placeholder="How should Alfy answer in this project?" data-hu-placeholder="Hogyan válaszoljon Alfy ebben a projektben?"></textarea><p class="field-help" data-hu="Minden beszélgetésre vonatkozik.">Applies to every chat in the project.</p></div>
+						<div class="field"><label class="field-label" for="f-sm" data-hu="Kicsi, sorban">Small, in a row</label><input class="input input-sm" id="f-sm" value="Rename me"></div>
+					</div>
+					<div class="kit-card" data-device="phone" style="max-width: 390px">
+						<p class="kit-h3" data-hu="Telefonon: 16px, 44px magas">On a phone: 16px, 44px tall</p>
+						<div class="field"><label class="field-label" for="f-ph" data-hu="Megjelenített név">Display name</label><input class="input" id="f-ph" value="Anna Kovács"></div>
+					</div>
+				</div>
+			</div>
+
+			<div class="compare">
+				<div class="compare-what">
+					<div class="today"><span class="today-tag">Today</span>
+						<ul><li><strong>39</strong> native selects, in 7+ looks.</li></ul>
+					</div>
+					<p class="kit-note">The select is a wrapper, so its chevron is a masked glyph painted in <code>--icon-muted</code>: it follows the theme (today's is a hex).</p>
+				</div>
+				<div class="spec-col">
+					<span class="unified-tag">Unified: select</span>
+					<div class="kit-grid" style="--col: 230px; --gap: 20px">
+						<div class="field"><label class="field-label" for="s-model" data-hu="Alapértelmezett modell">Default model</label><div class="select"><select id="s-model"><option>System default: model1</option><option>Alfy 1</option><option>Northwind Large</option></select></div></div>
+						<div class="field"><label class="field-label" data-hu="Fókuszban (kényszerítve)">Focused (forced)</label><div class="select"><select class="is-focus" aria-label="Focused select"><option>AlfyAI</option><option>Concise</option></select></div></div>
+						<div class="field is-invalid"><label class="field-label" for="s-err" data-hu="Időzóna">Time zone</label><div class="select"><select id="s-err" aria-invalid="true"><option>Choose a time zone</option><option>Europe/Budapest (UTC+01:00)</option></select></div><p class="field-error"><i data-icon="circle-alert" data-size="14" data-stroke="2"></i><span data-hu="Válassz időzónát.">Pick a time zone.</span></p></div>
+						<div class="field"><label class="field-label" for="s-dis" data-hu="Letiltva">Disabled</label><div class="select"><select id="s-dis" disabled><option>Alfy 1</option></select></div></div>
+						<div class="field"><label class="field-label" for="s-long" data-hu="Hosszú név">A very long option</label><div class="select"><select id="s-long"><option>Northwind Large Reasoning Preview (2026-11-30, 128k context)</option></select></div></div>
+					</div>
+				</div>
+			</div>
+
+			<div class="compare">
+				<div class="compare-what">
+					<div class="today"><span class="today-tag">Today</span>
+						<ul><li><strong>4</strong> kinds of switch: <code>ui/Toggle</code>, <code>.sys-toggle</code> and two pasted copies, a hand-made pill in the model editor.</li></ul>
+					</div>
+					<p class="kit-note">One <code>button.switch[role=switch]</code>, 44×24, from <code>ui/Toggle</code>. <code>switch--sm</code> (34×20) for dense rows. A 44px hit area on touch.</p>
+				</div>
+				<div class="spec-col">
+					<span class="unified-tag">Unified: switch</span>
+					<div class="card" style="max-width: 560px">
+						<div class="setting"><div class="setting-text"><div class="setting-label" data-hu="Küldés Enterrel">Send with Enter</div><div class="setting-help" data-hu="Az Enter elküldi az üzenetet, a Shift+Enter új sort kezd.">Enter sends your message and Shift+Enter starts a new line.</div></div><div class="setting-control"><button type="button" class="switch" role="switch" aria-checked="false" aria-label="Send with Enter"></button></div></div>
+						<div class="setting"><div class="setting-text"><div class="setting-label" data-hu="Tanulás a beszélgetésekből">Learn from our chats</div><div class="setting-help" data-hu="Alfy megjegyez dolgokat rólad.">Alfy remembers things about you.</div></div><div class="setting-control"><button type="button" class="switch" role="switch" aria-checked="true" aria-label="Learn from our chats"></button></div></div>
+						<div class="setting"><div class="setting-text"><div class="setting-label" data-hu="Letiltva, bekapcsolva">Disabled, on</div></div><div class="setting-control"><button type="button" class="switch" role="switch" aria-checked="true" aria-label="Disabled on" disabled></button></div></div>
+						<div class="setting"><div class="setting-text"><div class="setting-label" data-hu="Kis kapcsoló">Small</div></div><div class="setting-control"><button type="button" class="switch switch--sm" role="switch" aria-checked="true" aria-label="Small switch"></button></div></div>
+						<div class="setting"><div class="setting-text"><div class="setting-label" data-hu="Fókuszban és fölötte az egér (kényszerítve)">Focused and hovered (forced)</div></div><div class="setting-control"><button type="button" class="switch is-focus" role="switch" aria-checked="false" aria-label="Focused switch"></button><button type="button" class="switch is-hover" role="switch" aria-checked="true" aria-label="Hovered switch"></button></div></div>
+					</div>
+				</div>
+			</div>
+
+			<div class="compare">
+				<div class="compare-what">
+					<div class="today"><span class="today-tag">Today</span>
+						<ul><li>Checkboxes: <strong>13</strong> bare, <strong>5</strong> custom, <strong>7</strong> hidden-input.</li></ul>
+					</div>
+					<p class="kit-note">The <code>.custom-checkbox</code> look for every checkbox, and a round twin for radios. The row (<code>.check</code>) is the 44px hit area.</p>
+				</div>
+				<div class="spec-col">
+					<span class="unified-tag">Unified: checkbox and radio</span>
+					<div class="kit-grid" style="--col: 200px">
+						<div class="stack" style="--gap: 6px">
+							<label class="check"><input type="checkbox" class="checkbox"><span data-hu="Nincs kijelölve">Unchecked</span></label>
+							<label class="check"><input type="checkbox" class="checkbox" checked><span data-hu="Kijelölve">Checked</span></label>
+							<label class="check"><input type="checkbox" class="checkbox" id="cb-ind"><span data-hu="Részben">Some, not all</span></label>
+							<label class="check is-disabled"><input type="checkbox" class="checkbox" disabled checked><span data-hu="Letiltva">Disabled</span></label>
+							<label class="check"><input type="checkbox" class="checkbox is-hover"><span data-hu="Fölötte az egér">Hovered</span></label>
+							<label class="check"><input type="checkbox" class="checkbox is-focus"><span data-hu="Fókuszban">Focused</span></label>
+						</div>
+						<div class="stack" style="--gap: 6px" role="radiogroup" aria-label="Sort by">
+							<label class="check"><input type="radio" class="radio" name="sort" checked><span data-hu="Legújabb">Newest</span></label>
+							<label class="check"><input type="radio" class="radio" name="sort"><span data-hu="Legrégebbi">Oldest</span></label>
+							<label class="check"><input type="radio" class="radio" name="sort"><span data-hu="Név">Name</span></label>
+							<label class="check is-disabled"><input type="radio" class="radio" name="sort" disabled><span data-hu="Letiltva">Disabled</span></label>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<div class="compare">
+				<div class="compare-what">
+					<p class="kit-note">The segmented control is <code>.settings-seg</code> from Settings, with the options as <code>aria-pressed</code> buttons. On a phone it is full width with 44px options.</p>
+				</div>
+				<div class="spec-col">
+					<span class="unified-tag">Unified: segmented control and search</span>
+					<div class="spec-row">
+						<div class="seg" role="group" aria-label="Appearance"><button type="button" class="seg-option" aria-pressed="false" data-hu="Rendszer">System</button><button type="button" class="seg-option" aria-pressed="true" data-hu="Világos">Light</button><button type="button" class="seg-option" aria-pressed="false" data-hu="Sötét">Dark</button></div>
+						<div class="seg seg--sm" role="group" aria-label="Density"><button type="button" class="seg-option" aria-pressed="true" data-hu="Lista">List</button><button type="button" class="seg-option" aria-pressed="false" data-hu="Táblázat">Table</button></div>
+						<div class="seg" role="group" aria-label="Language"><button type="button" class="seg-option" aria-pressed="true">English</button><button type="button" class="seg-option" aria-pressed="false">Magyar</button></div>
+					</div>
+					<div class="spec-row"><span class="small muted" data-hu="Opció, script nélkül:">Option switch, no script:</span>
+						<div class="seg seg--sm" role="group" aria-label="Option" data-switches="g-opt"><button type="button" class="seg-option" aria-pressed="true" data-value="a" data-hu="A: idő szerint">A: by time</button><button type="button" class="seg-option" aria-pressed="false" data-value="b" data-hu="B: friss és mind">B: recent and all</button></div>
+						<span class="kit-note" data-switch="g-opt" data-case="a" data-hu="A: minden beszélgetés csoportosítva.">A: every chat grouped.</span><span class="kit-note" data-switch="g-opt" data-case="b" hidden data-hu="B: nyolc friss és egy „Mind” sor.">B: eight recent and an "All" row.</span></div>
+					<div class="kit-grid" style="--col: 240px">
+						<div class="search"><i data-icon="search" data-size="16" data-stroke="1.8"></i><input type="search" placeholder="Search Memory" data-hu-placeholder="Keresés az emlékekben" aria-label="Search Memory"><button type="button" class="btn-icon-bare btn-sm search-clear" aria-label="Clear"><i data-icon="x" data-size="14" data-stroke="2"></i></button></div>
+						<div class="search"><i data-icon="search" data-size="16" data-stroke="1.8"></i><input type="search" value="gradient" aria-label="Search with text"><button type="button" class="btn-icon-bare btn-sm search-clear" aria-label="Clear"><i data-icon="x" data-size="14" data-stroke="2"></i></button></div>
+						<div class="search is-focus"><i data-icon="search" data-size="16" data-stroke="1.8"></i><input type="search" placeholder="Focused (forced)" aria-label="Focused search"></div>
+					</div>
+					<div class="kit-card" data-device="phone" style="max-width: 390px">
+						<p class="kit-h3" data-hu="Telefonon">On a phone</p>
+						<div class="stack" style="--gap: 12px">
+							<div class="seg" role="group" aria-label="Appearance"><button type="button" class="seg-option" aria-pressed="false" data-hu="Rendszer">System</button><button type="button" class="seg-option" aria-pressed="true" data-hu="Világos">Light</button><button type="button" class="seg-option" aria-pressed="false" data-hu="Sötét">Dark</button></div>
+							<div class="search"><i data-icon="search" data-size="16" data-stroke="1.8"></i><input type="search" placeholder="Search" data-hu-placeholder="Keresés" aria-label="Search"></div>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<h2 class="kit-h2" data-hu="Mezőrészek és beállítássorok">Field parts and settings rows</h2>
+			<p class="kit-note" data-hu="A field-surface egy szövegmezőből és gombokból álló mező doboza: ő rajzolja a kitöltést és a keretet, a gyűrű csak akkor jelenik meg, ha a szövegmezőn van a fókusz. Egy gombra kattintva nincs gyűrű.">A field-surface is the box of a field made of a text control and buttons: it draws the fill and the line; the ring shows only while the text control has focus. Clicking one of its buttons draws no ring.</p>
+			<div class="kit-grid" style="--col: 300px">
+				<div class="g-cell"><div class="field-surface" style="display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 12px"><input class="input--bare" placeholder="Write a message" data-hu-placeholder="Írj egy üzenetet" aria-label="Message"><button type="button" class="btn-icon-bare" aria-label="Attach"><i data-icon="paperclip" data-size="18" data-stroke="2"></i></button><button type="button" class="btn-primary btn-icon" aria-label="Send"><i data-icon="arrow-up" data-size="18" data-stroke="2"></i></button></div><div class="kit-label">field-surface + input--bare (click a button: no ring; click the text: ring)</div></div>
+				<div class="g-cell"><div class="field-surface is-focus" style="display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 12px"><input class="input--bare" value="Typing here" data-hu-value="Itt írok" aria-label="Message"><button type="button" class="btn-icon-bare" aria-label="Attach"><i data-icon="paperclip" data-size="18" data-stroke="2"></i></button></div><div class="kit-label">.is-focus: the ring, forced</div></div>
+				<div class="g-cell"><div class="field-surface is-drop" style="display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 12px"><span class="muted small" data-hu="Húzd ide a fájlt">Drop the file here</span></div><div class="kit-label">.is-drop: a file dragged over the field</div></div>
+				<div class="g-cell"><div class="field-surface" style="display: flex; align-items: flex-end; gap: 8px; padding: 4px 4px 4px 12px; --lines: 3; --grow-pad: 9px"><textarea class="input--bare input--grow" rows="1" aria-label="Message" placeholder="Type here: it grows" data-hu-placeholder="Írj ide: a mező nő"></textarea><button type="button" class="btn-primary btn-icon" aria-label="Send"><i data-icon="arrow-up" data-size="18" data-stroke="2"></i></button></div><div class="kit-label">input--bare input--grow (--lines: 3): grows, then scrolls</div></div>
+				<div class="g-cell"><button type="button" class="input select-btn" data-menu="g-selbtn-menu" aria-haspopup="menu" aria-expanded="false" style="max-width: 15rem"><span class="btn-label" data-hu="Meleg, barátságos és hosszú nevű stílus">Warm, friendly and a very long style name</span></button><div class="kit-label">input select-btn: opens a menu; the label truncates</div></div>
+				<div class="g-cell"><div class="input-wrap" style="max-width: 15rem"><input class="input" value="Alfy" aria-label="Name"><span class="input-status is-shown"><i data-icon="check" data-size="14" data-stroke="2"></i><span data-hu="Mentve">Saved</span></span></div><div class="field-count" style="max-width: 15rem">12 / 200</div><div class="kit-label">input-status (is-shown) and field-count</div></div>
+				<div class="g-cell"><div class="stack" style="--gap: 8px; max-width: 15rem"><input class="input input--code" value="123456" aria-label="Code"><input type="range" class="range" aria-label="Zoom" value="40"></div><div class="kit-label">input--code and range</div></div>
+			</div>
+			<div class="menu menu--up" id="g-selbtn-menu" role="menu" hidden><button type="button" class="menu-item" role="menuitem" data-hu="Meleg">Warm</button><button type="button" class="menu-item" role="menuitem" data-hu="Tömör">Concise</button></div>
+			<div class="card" style="max-width: 640px; margin-top: 16px">
+				<div class="setting setting--center"><div class="setting-text"><div class="setting-label" data-hu="Küldés Enterrel">Send with Enter</div><div class="setting-help" data-hu="setting--center: a sor a kapcsolóhoz igazodik.">setting--center: the row centres on its control.</div></div><div class="setting-control"><button type="button" class="switch" role="switch" aria-checked="true" aria-label="Send with Enter"></button></div></div>
+				<button type="button" class="setting setting--link"><span class="setting-text"><span class="setting-label" data-hu="Nyelv">Language</span><span class="setting-help truncate" data-hu="setting--link: az egész sor egy gomb.">setting--link: the whole row is a button.</span></span><span class="setting-end"><span class="setting-end-text" data-hu="Magyar">English</span><i data-icon="chevron-right" data-size="16" data-stroke="2"></i></span></button>
+				<button type="button" class="setting setting--link is-danger"><span class="setting-text"><span class="setting-label" data-hu="Fiók törlése">Delete account</span><span class="setting-help" data-hu="is-danger: piros címke.">is-danger: a red label.</span></span><span class="setting-end"><i data-icon="chevron-right" data-size="16" data-stroke="2"></i></span></button>
+				<div class="setting setting--center"><div class="setting-text"><div class="setting-label" data-hu="Verzió">Version</div><div class="setting-help" data-hu="A mező szélességét a --control-w adja.">The field's width comes from --control-w.</div><code class="setting-key">GLOBAL_VERSION_LABEL</code></div><div class="setting-control"><input class="input" value="2.4.1" aria-label="Version" style="--control-w: 200px"></div></div>
+			</div>
+
+			<h2 class="kit-h2" data-hu="Együtt: egy beállítási kártya">Together: a settings card</h2>
+			<div class="card" style="max-width: 640px">
+				<div class="card-head"><div><div class="card-title" data-hu="Beállítások">Preferences</div><div class="card-desc" data-hu="Minden új beszélgetésre vonatkozik.">Applies to every new conversation.</div></div></div>
+				<div class="setting setting--stack"><div class="setting-text"><div class="setting-label" data-hu="Alapértelmezett modell">Default model</div><div class="setting-help" data-hu="Ez válaszol, ha nem választasz másikat.">Which model answers when you have not picked one.</div></div><div class="setting-control" style="min-width: min(280px, 100%)"><div class="select"><select aria-label="Default model"><option>System default: model1</option><option>Alfy 1</option></select></div></div></div>
+				<div class="setting setting--stack"><div class="setting-text"><div class="setting-label" data-hu="Megjelenés">Appearance</div><div class="setting-help" data-hu="Az eszközöd beállítását követi.">Follows your device unless you pick one.</div></div><div class="setting-control"><div class="seg" role="group" aria-label="Appearance"><button type="button" class="seg-option" aria-pressed="false" data-hu="Rendszer">System</button><button type="button" class="seg-option" aria-pressed="true" data-hu="Világos">Light</button><button type="button" class="seg-option" aria-pressed="false" data-hu="Sötét">Dark</button></div></div></div>
+				<div class="setting"><div class="setting-text"><div class="setting-label" data-hu="Küldés Enterrel">Send with Enter</div><div class="setting-help" data-hu="Érintőképernyőn az Enter új sort kezd.">On a touch screen, Enter still starts a new line.</div></div><div class="setting-control"><button type="button" class="switch" role="switch" aria-checked="false" aria-label="Send with Enter"></button></div></div>
+			</div>
+		</div>
+	</div>
+</section>

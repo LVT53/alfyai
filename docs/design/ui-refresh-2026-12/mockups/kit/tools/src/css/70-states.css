@@ -1,0 +1,339 @@
+/* ==========================================================================
+   12. STATES (decision D): spinner (see Buttons), skeleton, progress, empty, couldn't open
+   ========================================================================== */
+
+/* ---- skeleton: the one recipe. Lines and blocks; a calm 2s pass; static under reduced motion ---- */
+.skeleton {
+	position: relative;
+	display: block;
+	overflow: hidden;
+	border-radius: var(--radius-sm);
+	background-color: color-mix(in srgb, var(--text-primary) 7%, transparent);
+}
+.skeleton::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	transform: translateX(-100%);
+	background-image: linear-gradient(90deg, transparent 0, var(--shimmer-highlight) 50%, transparent 100%);
+	animation: kit-shimmer var(--duration-shimmer) ease-in-out infinite;
+}
+html.reduce-motion .skeleton::after {
+	display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+	.skeleton::after {
+		display: none;
+	}
+}
+.skeleton-line {
+	height: 12px;
+	width: var(--w, 100%);
+}
+.skeleton-line + .skeleton-line,
+.skeleton-line + .skeleton-block,
+.skeleton-block + .skeleton-line {
+	margin-top: 10px;
+}
+.skeleton-line--title {
+	height: 16px;
+}
+.skeleton-block {
+	height: var(--h, 96px);
+	border-radius: var(--radius-md);
+}
+.skeleton-circle {
+	width: var(--size, 36px);
+	height: var(--size, 36px);
+	border-radius: 50%;
+}
+/* a list row made of skeleton: [lead] two lines. It has a list row's metrics (56px, 10px 12px, 14px gap),
+   so a list that finishes loading does not jump. */
+.skeleton-row {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	min-height: 56px;
+	padding: 10px 12px;
+}
+.skeleton-row > .skeleton-circle,
+.skeleton-row > .skeleton-block,
+.skeleton-row > .skeleton-lead {
+	flex: none;
+}
+/* the square a row's icon or thumbnail will fill: <span class="skeleton skeleton-lead"> */
+.skeleton-lead {
+	width: 36px;
+	height: 36px;
+	border-radius: var(--radius-md);
+}
+.skeleton-row > div {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+/* ---- progress bar ---- */
+.progress {
+	position: relative;
+	height: 6px;
+	overflow: hidden;
+	border-radius: var(--radius-full);
+	background-color: color-mix(in srgb, var(--text-primary) 10%, transparent);
+}
+/* the slim bar of a card (4px) */
+.progress--sm {
+	height: 4px;
+}
+.progress-bar {
+	height: 100%;
+	width: var(--value, 0%);
+	border-radius: inherit;
+	background-color: var(--accent);
+	transition: width var(--duration-emphasis) var(--ease-emphasis);
+}
+.progress--warning .progress-bar {
+	background-color: var(--warning);
+}
+.progress--danger .progress-bar {
+	background-color: var(--danger);
+}
+.progress--indeterminate .progress-bar {
+	width: 40%;
+	animation: kit-indeterminate 1.4s ease-in-out infinite;
+}
+html.reduce-motion .progress--indeterminate .progress-bar {
+	width: 40%;
+	animation: none;
+}
+
+/* ---- empty state: icon, title, one line, an action ---- */
+.empty {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--space-xs);
+	max-width: 28rem;
+	margin: 0 auto;
+	padding: 36px var(--space-md);
+	text-align: center;
+}
+.empty-icon {
+	display: grid;
+	place-items: center;
+	width: 40px;
+	height: 40px;
+	margin-bottom: var(--space-sm);
+	border-radius: var(--radius-md);
+	background-color: var(--surface-elevated);
+	color: var(--icon-muted);
+}
+.empty-title {
+	font-size: var(--text-base);
+	font-weight: 700;
+	line-height: 1.4;
+	color: var(--text-primary);
+}
+.empty-text {
+	font-size: 0.8125rem;
+	line-height: 1.6;
+	color: var(--text-muted);
+}
+.empty-actions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: var(--space-sm);
+	margin-top: var(--space-md);
+}
+.empty--compact {
+	padding: var(--space-lg) var(--space-md);
+}
+
+/* ---- "couldn't open": a quiet line and Try again, the same on every kind of body ---- */
+.cant-open {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--space-sm);
+	max-width: 26rem;
+	margin: 0 auto;
+	padding: var(--space-xl) var(--space-md);
+	text-align: center;
+}
+/* centred over a viewer or a picture: a card on the page's surface */
+.cant-open--card {
+	padding: var(--space-lg);
+	border: 1px solid var(--border-default);
+	border-radius: var(--radius-lg);
+	background-color: var(--surface-page);
+}
+.cant-open-line {
+	font-size: var(--text-base);
+	line-height: 1.5;
+	color: var(--text-muted);
+}
+.cant-open-actions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: var(--space-sm);
+}
+
+/* ---- state host: one body, three states (loading, error, ready) switched by kitSetState ---- */
+.state-host {
+	min-width: 0;
+}
+
+/* ---- typing dots: three dots that rise and fall while a reply is on its way ----
+   <span class="dots" role="status" aria-label="Alfy is typing"><span></span><span></span><span></span></span>
+   Under reduced motion the global rule stops the animation after one frame, so the dots rest at their base
+   opacity: a still, calm "working" mark. */
+.dots {
+	display: inline-flex;
+	gap: 5px;
+	padding: 8px 0;
+}
+.dots > span {
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background-color: var(--text-muted);
+	opacity: 0.6;
+	animation: kit-dots 1.2s ease-in-out infinite;
+}
+.dots > span:nth-child(2) {
+	animation-delay: 0.15s;
+}
+.dots > span:nth-child(3) {
+	animation-delay: 0.3s;
+}
+@keyframes kit-dots {
+	0%,
+	80%,
+	100% {
+		opacity: 0.25;
+		transform: translateY(0);
+	}
+	40% {
+		opacity: 1;
+		transform: translateY(-2px);
+	}
+}
+
+/* ---- the room-used ring: how much of the chat's room is taken ----
+   One button (a .composer-face) holding one SVG: a track circle and an arc circle. The arc's length is the
+   share used (pathLength 100, so stroke-dasharray "64 100" is 64%). data-level (low, mid, high) on the ring
+   colours the arc: muted, accent, warning. Hover or keyboard focus shows a one-line tooltip (desktop only: a
+   press opens the card, a phone opens it with a tap). */
+.ctx-ring {
+	position: relative;
+}
+.ring-svg {
+	display: block;
+	transform: rotate(-90deg); /* the arc starts at 12 o'clock */
+}
+.ring-track {
+	fill: none;
+	stroke: var(--border-default);
+	stroke-width: 2.6;
+}
+.ring-arc {
+	fill: none;
+	stroke: var(--text-muted);
+	stroke-width: 2.6;
+	stroke-linecap: round;
+	transition:
+		stroke-dasharray var(--duration-emphasis) var(--ease-out),
+		stroke var(--duration-standard) var(--ease-out);
+}
+.ctx-ring[data-level="mid"] .ring-arc {
+	stroke: var(--accent);
+}
+.ctx-ring[data-level="high"] .ring-arc {
+	stroke: var(--warning);
+}
+.ctx-ring[aria-expanded="true"] {
+	color: var(--icon-primary);
+	background-color: var(--surface-hover);
+}
+.ring-tip {
+	position: absolute;
+	z-index: var(--z-tooltip);
+	right: 0; /* the ring usually ends a toolbar row: the line hangs from its right edge */
+	bottom: calc(100% + 8px);
+	width: max-content;
+	max-width: 16rem;
+	padding: 0.5rem 0.65rem;
+	border: 1px solid var(--border-default);
+	border-radius: 0.5rem;
+	background-color: var(--surface-overlay);
+	box-shadow: var(--shadow-pop);
+	color: var(--text-primary);
+	font-size: 0.75rem;
+	font-weight: 400;
+	line-height: 1.45;
+	pointer-events: none;
+	opacity: 0;
+	visibility: hidden;
+	transition:
+		opacity var(--duration-standard) var(--ease-out),
+		visibility var(--duration-standard);
+}
+/* a ring in the middle of a row: the line is centred over it instead */
+.ring-tip--centre {
+	right: auto;
+	left: 50%;
+	transform: translateX(-50%);
+}
+@media (hover: hover) {
+	[data-device="desktop"] .ctx-ring:hover:not([aria-expanded="true"]) .ring-tip {
+		opacity: 1;
+		visibility: visible;
+	}
+}
+[data-device="desktop"] .ctx-ring:focus-visible:not([aria-expanded="true"]) .ring-tip {
+	opacity: 1;
+	visibility: visible;
+}
+[data-device="phone"] .ring-tip {
+	display: none;
+}
+
+/* ---- step dots: where you are in a short sequence (a setup, a tour) ----
+   <div class="step-dots"><button class="step-dot" aria-label="Step 1" aria-current="true"></button>...</div>
+   Each dot is a 44px target with an 8px dot; the current one is a 22px pill in the accent. */
+.step-dots {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+.step-dot {
+	position: relative;
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 44px;
+	height: 44px;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+}
+.step-dot::before {
+	content: "";
+	width: 8px;
+	height: 8px;
+	border-radius: var(--radius-full);
+	background-color: color-mix(in srgb, var(--text-muted) 42%, transparent);
+	transition:
+		width var(--duration-emphasis) var(--ease-emphasis),
+		background-color var(--duration-standard) var(--ease-out);
+}
+.step-dot:hover::before {
+	background-color: color-mix(in srgb, var(--text-muted) 75%, transparent);
+}
+.step-dot[aria-current="true"]::before {
+	width: 22px;
+	background-color: var(--accent);
+}

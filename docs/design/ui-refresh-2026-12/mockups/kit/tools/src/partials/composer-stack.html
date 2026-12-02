@@ -1,0 +1,25 @@
+<!--defaults dock="" ph="Type a message..."-->
+<div class="composer-dock{{dock}}">
+	<div class="composer-stack">
+		<div class="field-surface">
+			<div class="composer-line">
+				<textarea class="input--bare input--grow" rows="1" placeholder="{{ph}}" aria-label="Message"></textarea>
+				<div class="composer-end">
+					<button type="button" class="btn-primary composer-send" aria-label="Send message" disabled><span class="composer-send-icon is-visible"><i data-icon="send" data-size="18" data-stroke="2"></i></span></button>
+				</div>
+			</div>
+		</div>
+		<div class="composer-toolbar">
+			<div class="chips composer-toolchips" role="group" aria-label="Composer tools">
+				<button type="button" class="chip" aria-haspopup="menu" aria-label="Open composer tools"><i data-icon="plus" data-size="16" data-stroke="2.2"></i></button>
+				<button type="button" class="chip chip--fold-2" aria-label="Attach file"><i data-icon="paperclip" data-size="14" data-stroke="2"></i><span class="chip-label">Attach</span></button>
+				<button type="button" class="chip model-chip" aria-haspopup="dialog" aria-label="Model: Alfy 1. Change model"><span class="model-icon"><span class="model-icon-fallback">A</span></span><span class="chip-label">Alfy 1</span><i data-icon="chevron-down" data-size="14" data-stroke="2"></i></button>
+				<button type="button" class="chip chip--fold-1" aria-haspopup="dialog"><i data-icon="plug" data-size="14" data-stroke="2"></i><span class="chip-label">Connections</span><span class="chip-count">4</span></button>
+			</div>
+			<button type="button" class="composer-face ctx-ring" data-level="mid" aria-haspopup="dialog" aria-label="64% of this chat's room used">
+				<svg class="ring-svg" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle class="ring-track" cx="12" cy="12" r="9"/><circle class="ring-arc" cx="12" cy="12" r="9" pathLength="100" stroke-dasharray="64 100"/></svg>
+				<span class="ring-tip" role="tooltip">64% of this chat's room used</span>
+			</button>
+		</div>
+	</div>
+</div>

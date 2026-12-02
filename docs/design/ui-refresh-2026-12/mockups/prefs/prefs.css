@@ -1,0 +1,42 @@
+/* Page-local CSS for the "prefs" mockup: Settings (one scrolling page), the Skills page, Administration.
+   Everything shared is the kit's: the section index, rows, fields, lists, dialogs, the chrome. This file only places
+   kit pieces and holds the few pieces this page owns, under the pf- prefix. Tokens from the kit only. */
+
+/* ---- placing kit pieces ---- */
+/* the name and version fields set their own width (the kit's --control-w); on a phone a stacked row makes them fill the line */
+.pf-name { --control-w: 320px; }
+.pf-version { --control-w: 200px; }
+/* the Skills page: a section head over a card, one block under the next */
+.pf-block + .pf-block { margin-top: var(--space-lg); }
+.pf-block-title { margin-bottom: var(--space-sm); }
+/* the search and the filter above the people list */
+.pf-tools { margin-bottom: var(--space-md); }
+
+/* ---- pieces this page owns ---- */
+/* three numbers across, on a phone too (the kit's stat-row takes its column count as --cols) */
+.pf-stats { --cols: 3; margin-bottom: var(--space-md); }
+/* a person in the list: the name, then what they are */
+.pf-person { display: inline-flex; align-items: center; gap: 6px; }
+.pf-you { font-size: var(--text-xs); color: var(--text-muted); }
+/* the photo row: the avatar and its words, beside the Change button */
+.pf-photo-row { display: flex; flex: 1 1 auto; align-items: center; gap: var(--space-md); min-width: 0; }
+
+/* the photo sheet: the circle the photo is cropped to */
+.pf-crop { display: grid; place-items: center; padding: var(--space-sm) 0; }
+.pf-crop-ring {
+	display: grid; place-items: center; width: 168px; height: 168px; overflow: hidden; border: 1px solid var(--border-default);
+	border-radius: 50%; background-color: var(--avatar-bg); color: var(--accent-contrast);
+}
+.pf-crop-img { font-size: 84px; font-weight: 700; line-height: 1; transform: scale(1.2); transform-origin: center; transition: transform var(--duration-micro); user-select: none; }
+
+/* the two-step sheet: the code to scan, the key beside its Copy button, the backup codes */
+.pf-qr { display: grid; place-items: center; width: max-content; margin: 0 auto; padding: var(--space-md); border: 1px solid var(--border-default); border-radius: var(--radius-lg); background-color: var(--surface-page); color: var(--text-primary); }
+.pf-key { min-width: 0; font-family: var(--font-mono); font-size: var(--text-sm); letter-spacing: 0.04em; overflow-wrap: anywhere; color: var(--text-primary); }
+.pf-codes {
+	display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-sm) var(--space-md); padding: var(--space-md);
+	border: 1px solid var(--border-default); border-radius: var(--radius-lg); background-color: var(--surface-elevated);
+	font-family: var(--font-mono); font-size: var(--text-md); color: var(--text-primary);
+}
+
+/* ---- the harness page around the frames ---- */
+.pf-addr { font-family: var(--font-mono); font-size: var(--text-xs); }

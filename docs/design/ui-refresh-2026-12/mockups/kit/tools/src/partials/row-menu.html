@@ -1,0 +1,16 @@
+<!--defaults p=""-->
+<div class="menu menu--sheet" id="{{p}}row-menu" role="menu" aria-label="Chat options" hidden>
+	<button type="button" class="menu-item" role="menuitem"><i data-icon="pin-off" data-size="16" data-stroke="2"></i><span class="menu-text">Unpin from sidebar</span></button>
+	<button type="button" class="menu-item" role="menuitem" data-action="rename"><i data-icon="pencil" data-size="16" data-stroke="2"></i><span class="menu-text">Rename</span></button>
+	<button type="button" class="menu-item" role="menuitem" data-submenu="{{p}}move-menu" aria-haspopup="menu"><i data-icon="folder" data-size="16" data-stroke="2"></i><span class="menu-text">Move to project</span><i class="menu-chevron" data-icon="chevron-right" data-size="15" data-stroke="2"></i></button>
+	<button type="button" class="menu-item" role="menuitem"><i data-icon="square-check" data-size="16" data-stroke="2"></i><span class="menu-text">Select</span></button>
+	<div class="menu-sep" role="separator"></div>
+	<button type="button" class="menu-item menu-item--danger" role="menuitem" data-open="{{p}}confirm-delete"><i data-icon="trash-2" data-size="16" data-stroke="2"></i><span class="menu-text">Delete</span></button>
+</div>
+<div class="menu menu--sheet" id="{{p}}move-menu" role="menu" aria-label="Move to project" hidden>
+	<button type="button" class="menu-item" role="menuitemradio" aria-checked="false"><i data-icon="folder" data-size="16" data-stroke="2"></i><span class="menu-text">Balatoni nyaralás</span><i class="menu-check" data-icon="check" data-size="15" data-stroke="2.2"></i></button>
+	<button type="button" class="menu-item" role="menuitemradio" aria-checked="true"><i data-icon="folder" data-size="16" data-stroke="2"></i><span class="menu-text">Q3 Revenue Program</span><i class="menu-check" data-icon="check" data-size="15" data-stroke="2.2"></i></button>
+	<button type="button" class="menu-item" role="menuitemradio" aria-checked="false"><i data-icon="folder" data-size="16" data-stroke="2"></i><span class="menu-text">Lakásfelújítás</span><i class="menu-check" data-icon="check" data-size="15" data-stroke="2.2"></i></button>
+	<div class="menu-sep" role="separator"></div>
+	<button type="button" class="menu-item" role="menuitem"><i data-icon="folder-plus" data-size="16" data-stroke="2"></i><span class="menu-text">New project</span></button>
+</div>

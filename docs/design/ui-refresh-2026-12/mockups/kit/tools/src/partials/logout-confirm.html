@@ -1,0 +1,14 @@
+<!--defaults p=""-->
+<div class="layer" id="{{p}}logout-confirm" hidden>
+	<div class="layer-stage">
+		<button type="button" class="scrim" aria-label="Close"></button>
+		<div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="{{p}}logout-confirm-t" aria-describedby="{{p}}logout-confirm-d" tabindex="-1">
+			<h2 class="dialog-title" id="{{p}}logout-confirm-t">Log out</h2>
+			<p class="dialog-desc" id="{{p}}logout-confirm-d">You will need to sign in again to use Alfy.</p>
+			<div class="dialog-actions">
+				<button type="button" class="btn-secondary" data-close data-initial-focus>Cancel</button>
+				<button type="button" class="btn-primary" data-close data-toast="Logged out" data-toast-type="success">Log out</button>
+			</div>
+		</div>
+	</div>
+</div>

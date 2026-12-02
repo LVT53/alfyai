@@ -1,0 +1,204 @@
+<section data-topic="document" data-title="Document editing" data-hu-title="Dokumentumszerkesztés">
+	<p class="kit-intro">How a change from Alfy lands in a Document, and how you ask for one: the selection and its bubble, the quote chip, the 3.0 composer and its docked form, the working strip and the locked block, the change marks, the popover on a change, the changes bar and the margin notes. One phrase everywhere: "Alfy changed N parts". The Document editor page (<code>document/</code>) is built from these pieces.</p>
+	<div class="kit-pane" data-view="after">
+		<div class="kit-sheet">
+
+			<h2 class="kit-h2">Change marks</h2>
+			<p class="kit-note"><code>change-mark</code> is the soft accent wash on new words (applied). <code>change-mark--tracked</code> adds the underline; <code>--suggestion</code> is the same in the suggestion colour (<code>--suggest</code>) for text that is not in the Document yet; <code>--removed</code> is the old words, struck. <code>is-current</code> is the change the bar's stepper is on; <code>is-clearing</code> fades a mark out. <code>change-rule</code> is a part Alfy left alone.</p>
+			<div class="gd-col">
+				<div class="gd-doc" id="gd-marks">
+					<p><strong>Applied.</strong> We are planning a long weekend at Lake Balaton. <span class="change-mark" tabindex="0" role="button" aria-haspopup="dialog" data-menu="gd-pop-a">We leave on Friday afternoon, spend two nights near Tihany and drive back on Sunday evening</span>, so nobody needs a day off.</p>
+					<p><strong>The current one.</strong> Parking in Tihany is <span class="change-mark is-current" tabindex="0" role="button">limited</span>, so we arrive early.</p>
+					<p><strong>Tracked.</strong> <del class="change-mark change-mark--tracked change-mark--removed" tabindex="0" role="button">The idea is that we leave</del> <ins class="change-mark change-mark--tracked" tabindex="0" role="button">We leave</ins> on Friday afternoon.</p>
+					<p><strong>Suggestion.</strong> Parking is <del class="change-mark change-mark--suggestion change-mark--removed" tabindex="0" role="button">limitted</del> <ins class="change-mark change-mark--suggestion" tabindex="0" role="button">limited</ins> near the ferry.</p>
+					<p class="change-rule" tabindex="0" role="button"><strong>Left alone.</strong> Both guesthouses have a garden and parking for two cars.</p>
+				</div>
+				<div class="row" style="--gap: 8px">
+					<button type="button" class="btn-secondary btn-sm" data-gd-class="is-clearing" data-gd-target="#gd-marks .change-mark">Clear the marks (fade)</button>
+				</div>
+			</div>
+
+			<h2 class="kit-h2">The popover on a change</h2>
+			<p class="kit-note">A popover (an anchored card on desktop, a bottom sheet on a phone). It shows Alfy's summary whole, what the words were, and the decision: <em>Undo this change</em> (applied), <em>Keep</em> and <em>Undo</em> (tracked), <em>Reject</em> and <em>Accept</em> (suggestion), <em>Ask again</em> (left alone). Click the first mark above to open the live one.</p>
+			<div class="gd-row">
+				<div class="popover popover--static change-pop" role="dialog" aria-label="Alfy's change (applied)">
+					<p class="change-pop-summary"><i data-icon="sparkles" data-size="14" data-stroke="2"></i><span>Shortened the intro and fixed two typos</span></p>
+					<p class="change-pop-label">Before</p>
+					<p class="change-pop-before">The idea is that we leave on Friday afternoon, spend two nights somewhere near Tihany, and then drive back on Sunday evening.</p>
+					<div class="change-pop-actions"><button type="button" class="btn-primary">Undo this change</button></div>
+				</div>
+				<div class="popover popover--static change-pop" role="dialog" aria-label="Alfy's change (tracked)">
+					<p class="change-pop-summary"><i data-icon="sparkles" data-size="14" data-stroke="2"></i><span>Fixed a typo</span></p>
+					<p class="change-pop-label">Before</p>
+					<p class="change-pop-before">limitted</p>
+					<div class="change-pop-actions"><button type="button" class="btn-secondary">Undo</button><button type="button" class="btn-primary">Keep</button></div>
+				</div>
+				<div class="popover popover--static change-pop" role="dialog" aria-label="Alfy's suggestion">
+					<p class="change-pop-summary"><i data-icon="sparkles" data-size="14" data-stroke="2"></i><span>Fixed a typo</span></p>
+					<p class="change-pop-label">Replaces</p>
+					<p class="change-pop-before">limitted</p>
+					<div class="change-pop-actions"><button type="button" class="btn-secondary">Reject</button><button type="button" class="btn-primary">Accept</button></div>
+				</div>
+				<div class="popover popover--static change-pop" role="dialog" aria-label="A part Alfy left alone">
+					<p class="change-pop-note">Left alone: you changed this part after Alfy read it.</p>
+					<div class="change-pop-actions"><button type="button" class="btn-primary">Ask again</button></div>
+				</div>
+			</div>
+			<div class="popover change-pop" id="gd-pop-a" role="dialog" aria-label="Alfy's change" hidden>
+				<p class="change-pop-summary"><i data-icon="sparkles" data-size="14" data-stroke="2"></i><span>Shortened the intro and fixed two typos</span></p>
+				<p class="change-pop-label">Before</p>
+				<p class="change-pop-before">The idea is that we leave on Friday afternoon, spend two nights somewhere near Tihany, and then drive back on Sunday evening.</p>
+				<div class="change-pop-actions"><button type="button" class="btn-primary" data-close data-toast="Undid this change">Undo this change</button></div>
+			</div>
+
+			<h2 class="kit-h2">The changes bar</h2>
+			<p class="kit-note">Sticky at the foot of the Document; it rises in and sinks out. One row: the title, Alfy's summary (it truncates; the popover shows it whole), the stepper and the decision. A part Alfy left alone adds a second line inside the same bar. On a phone it is one row with the title, the arrows and the two buttons.</p>
+			<div class="gd-col">
+				<div class="gd-stage">
+					<div class="changes-bar" id="gd-bar-a" role="region" aria-label="Alfy's changes (applied)">
+						<div class="changes-bar-row">
+							<i class="changes-bar-icon" data-icon="sparkles" data-size="16" data-stroke="2"></i>
+							<p class="changes-bar-text"><strong class="changes-bar-title">Alfy changed <span data-kit-count="3">3</span> parts</strong><span class="changes-bar-summary">Shortened the intro and fixed two typos</span></p>
+							<div class="changes-bar-step" role="group" aria-label="Go to a change"><button type="button" class="btn-icon-bare btn-sm" aria-label="Previous change"><i data-icon="arrow-up" data-size="16" data-stroke="2"></i></button><span class="changes-bar-count">1/3</span><button type="button" class="btn-icon-bare btn-sm" aria-label="Next change"><i data-icon="arrow-down" data-size="16" data-stroke="2"></i></button></div>
+							<div class="changes-bar-actions"><button type="button" class="btn-secondary btn-sm">Undo all</button><button type="button" class="btn-primary btn-sm">Done</button></div>
+						</div>
+					</div>
+				</div>
+				<div class="gd-stage">
+					<div class="changes-bar" id="gd-bar-b" role="region" aria-label="Alfy's changes (tracked)">
+						<div class="changes-bar-row">
+							<i class="changes-bar-icon" data-icon="sparkles" data-size="16" data-stroke="2"></i>
+							<p class="changes-bar-text"><strong class="changes-bar-title">Alfy changed <span data-kit-count="3">3</span> parts</strong><span class="changes-bar-summary">Shortened the intro and fixed two typos</span></p>
+							<div class="changes-bar-step" role="group" aria-label="Go to a change"><button type="button" class="btn-icon-bare btn-sm" aria-label="Previous change"><i data-icon="arrow-up" data-size="16" data-stroke="2"></i></button><span class="changes-bar-count">2/3</span><button type="button" class="btn-icon-bare btn-sm" aria-label="Next change"><i data-icon="arrow-down" data-size="16" data-stroke="2"></i></button></div>
+							<div class="changes-bar-actions"><button type="button" class="btn-secondary btn-sm">Undo all</button><button type="button" class="btn-primary btn-sm">Keep all</button></div>
+						</div>
+					</div>
+				</div>
+				<div class="gd-stage">
+					<div class="changes-bar" id="gd-bar-c" role="region" aria-label="Alfy's suggestions">
+						<div class="changes-bar-row">
+							<i class="changes-bar-icon" data-icon="sparkles" data-size="16" data-stroke="2"></i>
+							<p class="changes-bar-text"><strong class="changes-bar-title">Alfy suggests <span data-kit-count="3">3</span> changes</strong><span class="changes-bar-summary">Shortened the intro and fixed two typos</span></p>
+							<div class="changes-bar-step" role="group" aria-label="Go to a change"><button type="button" class="btn-icon-bare btn-sm" aria-label="Previous change"><i data-icon="arrow-up" data-size="16" data-stroke="2"></i></button><span class="changes-bar-count">1/3</span><button type="button" class="btn-icon-bare btn-sm" aria-label="Next change"><i data-icon="arrow-down" data-size="16" data-stroke="2"></i></button></div>
+							<div class="changes-bar-actions"><button type="button" class="btn-secondary btn-sm">Reject all</button><button type="button" class="btn-primary btn-sm">Accept all</button></div>
+						</div>
+					</div>
+				</div>
+				<div class="gd-stage">
+					<div class="changes-bar" id="gd-bar-r" role="region" aria-label="Alfy's changes (with a part left alone)">
+						<div class="changes-bar-row">
+							<i class="changes-bar-icon" data-icon="sparkles" data-size="16" data-stroke="2"></i>
+							<p class="changes-bar-text"><strong class="changes-bar-title">Alfy changed <span data-kit-count="2">2</span> parts</strong><span class="changes-bar-summary">Shortened the intro and fixed a typo</span></p>
+							<div class="changes-bar-step" role="group" aria-label="Go to a change"><button type="button" class="btn-icon-bare btn-sm" aria-label="Previous change"><i data-icon="arrow-up" data-size="16" data-stroke="2"></i></button><span class="changes-bar-count">1/2</span><button type="button" class="btn-icon-bare btn-sm" aria-label="Next change"><i data-icon="arrow-down" data-size="16" data-stroke="2"></i></button></div>
+							<div class="changes-bar-actions"><button type="button" class="btn-secondary btn-sm">Undo all</button><button type="button" class="btn-primary btn-sm">Done</button></div>
+						</div>
+						<div class="changes-bar-note"><i data-icon="triangle-alert" data-size="14" data-stroke="2"></i><span>Left 1 part alone: you changed it after Alfy read it</span><button type="button" class="btn-ghost btn-sm">Show</button></div>
+					</div>
+				</div>
+				<div class="row" style="--gap: 8px"><button type="button" class="btn-secondary btn-sm" aria-controls="gd-bar-a" aria-expanded="true">Show or hide the first bar</button></div>
+			</div>
+			<div class="gx-scroll"><div class="gx-cases">
+				<div class="gx-case"><div class="kit-label">A phone: one row</div><div class="gx-phone" data-device="phone" style="--gx-w: 390px"><div class="gd-stage"><div class="changes-bar" role="region" aria-label="Alfy's changes (phone)"><div class="changes-bar-row">
+					<i class="changes-bar-icon" data-icon="sparkles" data-size="16" data-stroke="2"></i>
+					<p class="changes-bar-text"><strong class="changes-bar-title"><span class="phone-hide">Alfy changed <span data-kit-count="3">3</span> parts</span><span class="phone-only"><span data-kit-count="3">3</span> parts changed</span></strong><span class="changes-bar-summary">Shortened the intro and fixed two typos</span></p>
+					<div class="changes-bar-step" role="group" aria-label="Go to a change"><button type="button" class="btn-icon-bare btn-sm" aria-label="Previous change"><i data-icon="arrow-up" data-size="16" data-stroke="2"></i></button><span class="changes-bar-count">1/3</span><button type="button" class="btn-icon-bare btn-sm" aria-label="Next change"><i data-icon="arrow-down" data-size="16" data-stroke="2"></i></button></div>
+					<div class="changes-bar-actions"><button type="button" class="btn-secondary btn-sm">Undo all</button><button type="button" class="btn-primary btn-sm">Done</button></div>
+				</div></div></div></div></div>
+			</div></div>
+
+			<h2 class="kit-h2">Working: the strip and the locked block</h2>
+			<p class="kit-note">While Alfy writes, <code>work-strip</code> stays at the top of the Document and the block about to change is <code>block-lock</code> with <code>is-locked</code>: shaded, not editable, tagged "Alfy is writing...". Both fade in and out.</p>
+			<div class="gd-col">
+				<div class="gd-doc" id="gd-work">
+					<div class="work-strip" id="gd-strip" role="status"><span class="dots" aria-hidden="true"><span></span><span></span><span></span></span><span class="work-strip-text">Alfy is working on the document</span></div>
+					<p>We are planning a long weekend at Lake Balaton in the second half of June.</p>
+					<p class="block-lock is-locked" id="gd-lock">The idea is that we leave on Friday afternoon, spend two nights somewhere near Tihany, and then drive back on Sunday evening, so that nobody needs to take a day off from work.<span class="block-lock-tag"><span class="dots" aria-hidden="true"><span></span><span></span><span></span></span>Alfy is writing…</span></p>
+					<p>This plan collects the route, the places to stay and the things we want to see.</p>
+				</div>
+				<div class="row" style="--gap: 8px">
+					<button type="button" class="btn-secondary btn-sm" aria-controls="gd-strip" aria-expanded="true">Show or hide the strip</button>
+					<button type="button" class="btn-secondary btn-sm" data-gd-class="is-locked" data-gd-target="#gd-lock">Lock or unlock the block</button>
+				</div>
+			</div>
+
+			<h2 class="kit-h2">The selection and its bubble</h2>
+			<p class="kit-note"><code>sel-mark</code> is the selected passage (<code>is-quoted</code> once it is in the composer, with a dashed line under it); <code>note-mark</code> is a passage with a note. <code>sel-bubble</code> is [Ask Alfy] [Note] over the selection: the script sets <code>--sel-x</code> and <code>--sel-y</code>. On a phone it is a bar docked at the foot, with 44px buttons.</p>
+			<div class="gx-scroll"><div class="gx-cases">
+				<div class="gx-case"><div class="kit-label">Desktop</div><div class="gd-box gx-fixed" style="--gx-w: 520px">
+					<p class="gd-text">The idea is that we leave on Friday afternoon, <span class="sel-mark">spend two nights somewhere near Tihany, and then drive back on Sunday evening</span>, so that nobody needs to take a day off from work.</p>
+					<div class="toolbar toolbar--pill sel-bubble" id="gd-bubble" role="toolbar" aria-label="Selected text" style="--sel-x: 250px; --sel-y: 6px">
+						<button type="button" class="btn-ghost btn-sm"><i data-icon="sparkles" data-size="14" data-stroke="2"></i><span class="btn-label">Ask Alfy</span></button>
+						<button type="button" class="btn-ghost btn-sm"><i data-icon="message-square" data-size="14" data-stroke="2"></i><span class="btn-label">Note</span></button>
+						<button type="button" class="btn-ghost btn-sm"><i data-icon="volume-2" data-size="14" data-stroke="2"></i><span class="btn-label">Read from here</span></button>
+					</div>
+				</div></div>
+				<div class="gx-case"><div class="kit-label">A phone: the docked bar</div><div class="gx-phone" data-device="phone" style="--gx-w: 390px"><div class="gd-box gd-box--phone">
+					<p class="gd-text">The idea is that we leave on Friday afternoon, <span class="sel-mark">spend two nights somewhere near Tihany, and then drive back on Sunday evening</span>, so that nobody needs to take a day off from work.</p>
+					<div class="toolbar toolbar--pill sel-bubble" role="toolbar" aria-label="Selected text (phone)">
+						<button type="button" class="btn-ghost"><i data-icon="sparkles" data-size="16" data-stroke="2"></i><span class="btn-label">Ask Alfy</span></button>
+						<button type="button" class="btn-ghost"><i data-icon="message-square" data-size="16" data-stroke="2"></i><span class="btn-label">Note</span></button>
+					</div>
+				</div></div></div>
+			</div></div>
+			<div class="row" style="--gap: 8px"><button type="button" class="btn-secondary btn-sm" aria-controls="gd-bubble" aria-expanded="true">Show or hide the desktop bubble</button></div>
+
+			<h2 class="kit-h2">The quote chip and the composer</h2>
+			<p class="kit-note"><code>composer-quote</code> holds the passage above the field: two lines at most (the rest ends in an ellipsis), an x to drop it. A script adds it with <code>kit.enter</code> and removes it with <code>kit.leave</code>. <code>composer-stack</code> is the 3.0 composer (direction C): a slim field with Send, and the tools as pills under it. <code>composer-docked</code> is the same composer at a Document's foot: one line, + and Send, with the reply peek above it.</p>
+			<div class="gd-col">
+				<div class="gd-composer">
+					<!--@partial composer-stack dock=" composer-dock--inline"-->
+				</div>
+				<div class="gd-composer">
+					<div class="composer-quote" id="gd-quote"><i data-icon="quote" data-size="14" data-stroke="2"></i><p class="composer-quote-text">The idea is that we leave on Friday afternoon, spend two nights somewhere near Tihany, and then drive back on Sunday evening, so that nobody needs to take a day off from work.</p><button type="button" class="btn-icon-bare btn-sm composer-quote-remove" aria-label="Remove the quoted passage"><i data-icon="x" data-size="14" data-stroke="2"></i></button></div>
+					<div class="composer-quote"><i data-icon="quote" data-size="14" data-stroke="2"></i><p class="composer-quote-text">Parking is limited.</p><button type="button" class="btn-icon-bare btn-sm composer-quote-remove" aria-label="Remove the quoted passage"><i data-icon="x" data-size="14" data-stroke="2"></i></button></div>
+				</div>
+				<div class="row" style="--gap: 8px">
+					<button type="button" class="btn-secondary btn-sm" data-gd-quote-toggle="gd-quote">Drop or bring back the quote</button>
+				</div>
+			</div>
+			<div class="gx-scroll"><div class="gx-cases">
+				<div class="gx-case"><div class="kit-label">Docked at a Document's foot, with the reply peek</div><div class="gx-phone" data-device="phone" style="--gx-w: 390px"><div class="gd-dockedhost">
+					<div class="composer-docked">
+						<div class="composer-peek" id="gd-peek" role="status"><i data-icon="sparkles" data-size="16" data-stroke="2"></i><p class="composer-peek-text"><strong>Alfy:</strong> Shortened the intro and fixed two typos.</p><div class="composer-peek-actions"><button type="button" class="btn-ghost btn-sm">Open chat</button><button type="button" class="btn-icon-bare btn-sm" aria-label="Dismiss"><i data-icon="x" data-size="14" data-stroke="2"></i></button></div></div>
+						<div class="field-surface"><div class="composer-line composer-line--lead">
+							<div class="composer-lead"><button type="button" class="composer-face composer-face--plus" aria-label="Open composer tools" aria-haspopup="menu"><i data-icon="plus" data-size="20" data-stroke="2.2"></i></button></div>
+							<textarea class="input--bare input--grow" rows="1" placeholder="Ask Alfy about Balaton trip plan…" aria-label="Message"></textarea>
+							<div class="composer-end"><button type="button" class="btn-primary composer-send" aria-label="Send message" disabled><span class="composer-send-icon is-visible"><i data-icon="send" data-size="18" data-stroke="2"></i></span></button></div>
+						</div></div>
+					</div>
+				</div></div></div>
+				<div class="gx-case"><div class="kit-label">A failed Ask: the peek says so</div><div class="gx-phone" data-device="phone" style="--gx-w: 390px"><div class="gd-dockedhost">
+					<div class="composer-docked">
+						<div class="composer-peek is-error" role="status"><i data-icon="circle-alert" data-size="16" data-stroke="2"></i><p class="composer-peek-text">Alfy couldn't answer. Your words are still in the box.</p><div class="composer-peek-actions"><button type="button" class="btn-ghost btn-sm">Try again</button></div></div>
+						<div class="composer-quote"><i data-icon="quote" data-size="14" data-stroke="2"></i><p class="composer-quote-text">Parking in Tihany is limitted, so we should arive in the early evening, the latest.</p><button type="button" class="btn-icon-bare btn-sm composer-quote-remove" aria-label="Remove the quoted passage"><i data-icon="x" data-size="14" data-stroke="2"></i></button></div>
+						<div class="field-surface"><div class="composer-line composer-line--lead">
+							<div class="composer-lead"><button type="button" class="composer-face composer-face--plus" aria-label="Open composer tools" aria-haspopup="menu"><i data-icon="plus" data-size="20" data-stroke="2.2"></i></button></div>
+							<textarea class="input--bare input--grow" rows="1" placeholder="Ask Alfy about Balaton trip plan…" aria-label="Message">Fix the spelling here</textarea>
+							<div class="composer-end"><button type="button" class="btn-primary composer-send" aria-label="Send message"><span class="composer-send-icon is-visible"><i data-icon="send" data-size="18" data-stroke="2"></i></span></button></div>
+						</div></div>
+					</div>
+				</div></div></div>
+			</div></div>
+			<div class="gx-scroll"><div class="gx-cases">
+				<div class="gx-case"><div class="kit-label">The docked composer as the README prints it</div><div class="gx-phone" data-device="phone" style="--gx-w: 390px"><div class="gd-dockedhost">
+					<!--@partial composer-docked-->
+				</div></div></div>
+			</div></div>
+			<div class="row" style="--gap: 8px"><button type="button" class="btn-secondary btn-sm" aria-controls="gd-peek" aria-expanded="true">Show or hide the peek</button></div>
+
+			<h2 class="kit-h2">Notes</h2>
+			<p class="kit-note"><code>note-card</code> is a margin note: your own words about a passage, with no Alfy and no replies. It quotes the passage on one line, keeps its time and two icon buttons (always there), and can be edited in place. A note that was a thread with Alfy keeps Alfy's old answers, readable, in <code>note-card-reply</code>. <code>note-list</code> stacks them.</p>
+			<div class="gx-scroll"><div class="gx-cases">
+				<div class="gx-case"><div class="kit-label">Desktop margin</div><div class="gx-fixed" style="--gx-w: 280px"><div class="note-list">
+					<article class="note-card"><p class="note-card-quote">“…drive back on Sunday evening…”</p><p class="note-card-text">Check if the ferry runs on Sunday evening.</p><div class="note-card-foot"><span class="note-card-meta">Anna · today 14:02</span><span class="note-card-actions"><button type="button" class="btn-icon-bare btn-sm" aria-label="Edit the note"><i data-icon="pencil" data-size="14" data-stroke="2"></i></button><button type="button" class="btn-icon-bare btn-sm is-danger" aria-label="Delete the note"><i data-icon="trash-2" data-size="14" data-stroke="2"></i></button></span></div></article>
+					<article class="note-card is-current"><p class="note-card-quote">“Vitorlás Vendégház, costs 38,000 HUF…”</p><p class="note-card-text">Ask Dora if 46,000 includes breakfast.</p><p class="note-card-reply"><strong>Alfy, earlier:</strong> Breakfast is not mentioned on either guesthouse's page.</p><div class="note-card-foot"><span class="note-card-meta">Anna · yesterday</span><span class="note-card-actions"><button type="button" class="btn-icon-bare btn-sm" aria-label="Edit the note"><i data-icon="pencil" data-size="14" data-stroke="2"></i></button><button type="button" class="btn-icon-bare btn-sm is-danger" aria-label="Delete the note"><i data-icon="trash-2" data-size="14" data-stroke="2"></i></button></span></div></article>
+					<article class="note-card"><p class="note-card-quote">“…about 130,000 HUF for four people…”</p><div class="note-card-edit"><textarea class="textarea" rows="2" aria-label="Edit the note">Is this with the boat trip?</textarea><div class="note-card-edit-actions"><button type="button" class="btn-secondary btn-sm">Cancel</button><button type="button" class="btn-primary btn-sm">Save</button></div></div></article>
+				</div></div></div>
+				<div class="gx-case"><div class="kit-label">A phone, with long words</div><div class="gx-phone" data-device="phone" style="--gx-w: 340px"><div class="gd-box gd-box--notes"><div class="note-list">
+					<article class="note-card"><p class="note-card-quote">“A mosógép hibakódja nem szerepel a kézikönyv hibakód-táblázatában és a gyártó oldalán sem…”</p><p class="note-card-text">Szerintem a Vitorlásvendégház-Balatonfüred-Tihany-Szigliget útvonal nem fér bele egy hosszú hétvégébe, és a szerviz sem elérhető hétvégén.</p><div class="note-card-foot"><span class="note-card-meta">Anna Kovács-Szabó · ma 14:02</span><span class="note-card-actions"><button type="button" class="btn-icon-bare btn-sm" aria-label="Edit the note"><i data-icon="pencil" data-size="14" data-stroke="2"></i></button><button type="button" class="btn-icon-bare btn-sm is-danger" aria-label="Delete the note"><i data-icon="trash-2" data-size="14" data-stroke="2"></i></button></span></div></article>
+				</div></div></div></div>
+			</div></div>
+
+		</div>
+	</div>
+</section>

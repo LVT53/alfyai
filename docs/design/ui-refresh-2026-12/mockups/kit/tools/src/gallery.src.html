@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup kit gallery</title>
+<link rel="stylesheet" href="../kit/kit.css">
+<style>
+	/* Gallery-local layout only; every colour is a kit token. */
+	.g-cell { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+	.g-swatch-grid .kit-swatch { height: 36px; }
+	.g-type-row { display: flex; align-items: baseline; gap: 16px; padding: 6px 0; border-bottom: 1px solid var(--border-default); }
+	.g-type-row > :first-child { flex: none; width: 7.5rem; }
+	.g-bar { height: 8px; border-radius: 4px; background-color: var(--accent); }
+	.g-box { display: grid; place-items: center; height: 56px; border: 1px solid var(--border-default); background-color: var(--surface-elevated); font-size: 0.75rem; color: var(--text-muted); }
+	.g-icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+	.g-icon { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; padding: 12px 6px 8px; border: 1px solid var(--border-default); border-radius: var(--radius-md); background-color: var(--surface-overlay); }
+	.g-icon span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.6875rem; color: var(--text-muted); letter-spacing: 0; }
+	.g-fakepage { display: flex; flex-direction: column; gap: 10px; }
+	.g-fakeline { height: 10px; border-radius: 5px; background-color: var(--surface-elevated); }
+	/* the Edge cases topic: fixed-width demos in a scroller, so the page itself never grows sideways */
+	.gx-scroll { overflow-x: auto; padding-bottom: 4px; }
+	.gx-fixed { flex: none; width: var(--gx-w); max-width: none; }
+	.gx-cases { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 20px; }
+	.gx-case { display: flex; flex: none; flex-direction: column; gap: 6px; }
+	.gx-phone { flex: none; width: var(--gx-w); overflow: hidden; border: 1px solid var(--border-default); border-radius: var(--radius-lg); background-color: var(--surface-page); }
+	.gx-dock { padding: 12px; }
+	.gx-main-note { padding: var(--space-lg); }
+	/* the Document editing topic */
+	.gd-col { display: flex; flex-direction: column; gap: 12px; max-width: 580px; min-width: 0; }
+	.gd-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; margin-bottom: 16px; }
+	.gd-doc { position: relative; padding: 14px 18px 4px; border: 1px solid var(--border-default); border-radius: var(--radius-lg); background-color: var(--surface-page); font-size: 15px; line-height: 1.7; }
+	.gd-doc p { margin: 0 0 12px; }
+	.gd-doc .work-strip { margin: -14px -18px 12px; }
+	.gd-stage { border: 1px solid var(--border-default); border-radius: var(--radius-lg); background-color: var(--surface-page); }
+	.gd-box { position: relative; min-height: 120px; padding: 40px 16px 24px; border: 1px solid var(--border-default); border-radius: var(--radius-lg); background-color: var(--surface-page); font-size: 15px; line-height: 1.7; }
+	.gd-box--phone { height: 240px; padding: 28px 16px 0; }
+	.gd-box--notes { padding: 12px; }
+	.gd-text { margin: 0; }
+	.gd-composer { display: flex; flex-direction: column; }
+	.gd-dockedhost { display: flex; flex-direction: column; justify-content: flex-end; min-height: 250px; background-color: var(--surface-page); }
+	.g-state-body { min-height: 190px; border: 1px solid var(--border-default); border-radius: var(--radius-lg); background-color: var(--surface-page); padding: var(--space-md); }
+</style>
+</head>
+<body data-kit-name="Mockup kit gallery">
+<main class="kit-main">
+	<!--@include gallery/tokens.html-->
+	<!--@include gallery/buttons.html-->
+	<!--@include gallery/fields.html-->
+	<!--@include gallery/menus.html-->
+	<!--@include gallery/dialogs.html-->
+	<!--@include gallery/states.html-->
+	<!--@include gallery/lists.html-->
+	<!--@include gallery/data.html-->
+	<!--@include gallery/section-index.html-->
+	<!--@include gallery/chrome.html-->
+	<!--@include gallery/document.html-->
+	<!--@include gallery/board.html-->
+	<!--@include gallery/public.html-->
+	<!--@include gallery/edge-cases.html-->
+	<!--@include gallery/icons.html-->
+</main>
+
+<script src="../kit/icons.js"></script>
+<script src="../kit/kit.js"></script>
+<script>
+	// ---- gallery-only scripts ----
+	// Colour swatches: <div data-swatches="--token --token"> becomes tiles painted with those tokens.
+	document.querySelectorAll("[data-swatches]").forEach(function (box) {
+		box.getAttribute("data-swatches").split(/\s+/).filter(Boolean).forEach(function (token) {
+			var cell = document.createElement("div");
+			cell.className = "g-cell";
+			cell.innerHTML = '<div class="kit-swatch" style="background: var(' + token + ')"></div><div class="kit-code">' + token + "</div>";
+			box.appendChild(cell);
+		});
+	});
+	// Icon sheet, filterable.
+	(function () {
+		var grid = document.getElementById("icon-grid");
+		var search = document.getElementById("icon-filter");
+		if (!grid || !window.KIT_ICON_NAMES) return;
+		var names = window.KIT_ICON_NAMES;
+		names.forEach(function (n) {
+			var cell = document.createElement("div");
+			cell.className = "g-icon";
+			cell.setAttribute("data-name", n);
+			cell.innerHTML = window.icon(n, 22, 1.75) + "<span>" + n + "</span>";
+			grid.appendChild(cell);
+		});
+		document.getElementById("icon-count").textContent = names.length;
+		search.addEventListener("input", function () {
+			var q = search.value.trim().toLowerCase();
+			grid.querySelectorAll(".g-icon").forEach(function (c) { c.hidden = q && c.getAttribute("data-name").indexOf(q) < 0; });
+		});
+	})();
+	var ind = document.getElementById("cb-ind");
+	if (ind) ind.indeterminate = true;
+	// Edge cases: the sidebar's width switch, and the toasts
+	document.addEventListener("kit:change", function (e) {
+		var seg = e.target.closest && e.target.closest('[data-switches="gx-sbw"]');
+		if (!seg) return;
+		var on = seg.querySelector('.seg-option[aria-pressed="true"]');
+		var sb = document.getElementById("gx-sb");
+		if (on && sb) sb.style.setProperty("--sidebar-w", on.getAttribute("data-value") + "px");
+	});
+	document.addEventListener("click", function (e) {
+		var b = e.target.closest("[data-gx-toast]");
+		if (!b) return;
+		if (b.getAttribute("data-gx-toast") === "long") kitToast({ type: "error", text: "Couldn't save the instructions for this project because the connection dropped twice while the file was uploading. Check your connection, then try again.", hu: "Nem sikerült menteni a projekt utasításait, mert a fájl feltöltése közben kétszer megszakadt a kapcsolat. Ellenőrizd a kapcsolatot, és próbáld újra.", action: { label: "Try again", hu: "Újra" }, duration: 9000, in: b });
+		else for (var i = 1; i <= 4; i++) kitToast({ type: i === 3 ? "error" : "success", text: "Toast number " + i + (i === 4 ? ": the oldest is gone" : ""), hu: i + ". értesítés" + (i === 4 ? ": a legrégebbi eltűnt" : ""), duration: 9000, in: b });
+	});
+	// Document editing: class toggles, and the quote chip that arrives and leaves
+	var gdHold = null;
+	document.addEventListener("click", function (e) {
+		var b = e.target.closest("[data-gd-class]");
+		if (b) {
+			var cls = b.getAttribute("data-gd-class");
+			document.querySelectorAll(b.getAttribute("data-gd-target")).forEach(function (n) { n.classList.toggle(cls); });
+			return;
+		}
+		var q = e.target.closest("[data-gd-quote-toggle]");
+		if (!q) return;
+		var el = document.getElementById(q.getAttribute("data-gd-quote-toggle"));
+		if (el && el.parentNode) {
+			gdHold = { el: el, parent: el.parentNode };
+			kit.leave(el);
+		} else if (gdHold) {
+			gdHold.el.classList.remove("is-leaving");
+			gdHold.parent.insertBefore(gdHold.el, gdHold.parent.firstChild);
+			kit.enter(gdHold.el);
+			gdHold = null;
+		}
+	});
+	// Toast demos
+	document.addEventListener("click", function (e) {
+		var b = e.target.closest("[data-demo-toast]");
+		if (!b) return;
+		var kind = b.getAttribute("data-demo-toast");
+		if (kind === "retry") kitToast({ type: "error", text: "Couldn't rename the chat. Check your connection and try again.", hu: "Nem sikerült átnevezni a beszélgetést. Ellenőrizd a kapcsolatot, és próbáld újra.", action: { label: "Retry", hu: "Újra", onClick: function () { kitToast({ type: "success", text: "Chat renamed", hu: "Átnevezve" }); } }, in: b });
+		else if (kind === "success") kitToast({ type: "success", text: "Instructions saved", hu: "Az utasítások mentve", in: b });
+		else if (kind === "undo") kitToast({ type: "success", text: "Skill deleted", hu: "Képesség törölve", action: { label: "Undo", hu: "Visszavonás" }, in: b });
+		else kitToast({ type: "info", text: "Copied to the clipboard", hu: "Vágólapra másolva", in: b });
+	});
+</script>
+</body>
+</html>

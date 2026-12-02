@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Board</title>
+<!-- The Board, on the Document's new flow: one Alfy and one place to ask (the composer), changes that land at once with Undo any
+     time (no Keep), and notes instead of comments. This is NOT a redesign of the board itself: its own editing (insert, draw,
+     frames, arrows, the toolbar, zoom, overview) is only drawn, as the stage. The kit is linked as it is; everything
+     page-local is in board.css. The frames are filled by board.js (behaviour) from board-data.js (content and words) and
+     board-chrome.js (the sidebar around the chat). -->
+<link rel="stylesheet" href="../kit/kit.css">
+<link rel="stylesheet" href="board.css">
+</head>
+<body data-kit-name="Board">
+<main class="kit-main">
+
+	<!-- ====================================================================== -->
+	<!-- TOPIC 1: Ask Alfy                                                       -->
+	<!-- ====================================================================== -->
+	<section data-topic="ask" data-title="Ask Alfy">
+		<p class="kit-intro">One Alfy and one place to ask: the composer. Select blocks on the board, press Ask Alfy, and they go into the composer as a quote chip named in your words. Send goes to the chat Alfy, the one that sees the whole board. On a phone the composer is docked at the board's foot, so the board and the composer share the screen.</p>
+
+		<h2 class="kit-h2">What changes</h2>
+		<ul class="kit-changes">
+			<li>The pill's “Ask Alfy” and the toolbar's go to a second, weaker Alfy that sees the blocks you picked and answers in a comment → the pill (now “Ask Alfy” and “Note”) puts the selection into the composer as a quote chip (a block's own words, “Photo”, “Chart”, “Arrow”, “+2 more”, or “The whole board” when nothing is selected), and Send goes to the chat Alfy, with the ids of the selected blocks in the request, so it knows which one you mean.</li>
+			<li>Asking means a comment box that starts with “@Alfy ”, with its own placeholder, a note under it and Cancel and Ask Alfy → you use the composer you use for everything else, and the field takes focus.</li>
+			<li>On a phone the board covers the chat, so the Ask sheet covers the board while Alfy answers → the composer is docked at the board's foot: one line, “Ask Alfy about Balaton weekend…”, + and Send, with a reply peek above it. The board's own toolbar, overview and zoom sit above it.</li>
+			<li>While Alfy works the dashed frame round the blocks it names stays, and nothing says what is happening → the strip “Alfy is arranging the board” joins the frame (the board's word stays “arranging”).</li>
+			<li>A failed Ask is a line in the comment list (“Alfy could not answer just now. Your comment is posted.”) that you may never open → it says so where you are, in the reply peek (in the chat on desktop), with “Try again”, which sends the same message again; the message stays in the chat.</li>
+		</ul>
+
+		<div class="kit-controls">
+			<span class="small muted">Select</span>
+			<div class="chips" role="group" aria-label="Select" data-single data-bd-seg="sel">
+				<button type="button" class="chip" aria-pressed="true" data-value="note"><span class="chip-label">A note</span></button>
+				<button type="button" class="chip" aria-pressed="false" data-value="photo"><span class="chip-label">The photo</span></button>
+				<button type="button" class="chip" aria-pressed="false" data-value="three"><span class="chip-label">Three blocks</span></button>
+				<button type="button" class="chip" aria-pressed="false" data-value="none"><span class="chip-label">Nothing</span></button>
+			</div>
+		</div>
+		<div class="kit-controls">
+			<button type="button" class="btn-secondary btn-sm" data-bd-ctl="select" data-bd-scope="ask"><i data-icon="mouse-pointer-click" data-size="16" data-stroke="2"></i>Select blocks</button>
+			<button type="button" class="btn-secondary btn-sm" data-bd-ctl="type" data-bd-scope="ask"><i data-icon="pen-line" data-size="16" data-stroke="2"></i>Type the request for me</button>
+			<button type="button" class="btn-ghost btn-sm" data-bd-ctl="reset" data-bd-scope="ask"><i data-icon="rotate-ccw" data-size="16" data-stroke="2"></i>Start again</button>
+			<span class="row" style="--gap: 8px"><button type="button" class="switch switch--sm" role="switch" aria-checked="false" aria-label="The next Ask fails" data-bd-toggle="fail"></button><span class="small">The next Ask fails</span></span>
+		</div>
+		<p class="kit-note">Press “Select blocks” (or tap a block on the board), then Ask Alfy in the pill. With nothing selected, the toolbar's Ask Alfy means “the whole board”. The chip's kind words (“Photo”, “+2 more”, “The whole board”) are for you only: the sent message quotes just the blocks' own words, and a photo alone or the whole board adds no quote. Type a request, or let the page type one, and press Send. Alfy tidies Saturday: it moves one note, rewrites another, adds one and removes one.</p>
+
+		<div class="kit-pane" data-view="before">
+			<div class="shot-wrap">
+				<div class="kit-figs"><figure class="kit-fig" data-only="desktop"><img class="shot" src="img/board-pill-before-desktop.png" alt="Today, desktop: a block selected, with a pill offering Ask Alfy and Comment"><figcaption>Today: select a block and the pill under it offers Ask Alfy and Comment.</figcaption></figure><figure class="kit-fig" data-only="desktop"><img class="shot" src="img/board-ask-before-desktop.png" alt="Today, desktop: the comment box that Ask Alfy opens, starting with @Alfy"><figcaption>Today: Ask Alfy opens a comment box that starts with “@Alfy ”: “Alfy answers here and can change the board.”</figcaption></figure></div>
+				<div class="kit-figs"><figure class="kit-fig" data-only="desktop"><img class="shot" src="img/board-commentbox-before-desktop.png" alt="Today, desktop: the plain Comment box with its placeholder"><figcaption>Today: Comment opens the same box, with “Write a comment. Use @Alfy to ask for a change.”</figcaption></figure><figure class="kit-fig" data-only="desktop"><img class="shot" src="img/board-arranging-before-desktop.png" alt="Today, desktop: the dashed frame and the Alfy is arranging card while a change lands"><figcaption>Today: the dashed frame round the blocks, and the card “Alfy is arranging: …”.</figcaption></figure></div>
+				<div class="kit-figs"><figure class="kit-fig" data-only="desktop"><img class="shot" src="img/board-thread-before-desktop.png" alt="Today, desktop: the answer in the comment thread, Edited, waiting for you"><figcaption>Today: Alfy's answer arrives in the comment thread, “Edited · waiting for you”, with See change.</figcaption></figure></div>
+				<div class="kit-figs"><figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" src="img/board-pill-before-phone.png" alt="Today, phone: a block selected with its pill"><figcaption>Today, phone: the pill under the selected block, above the toolbar.</figcaption></figure><figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" src="img/board-ask-before-phone.png" alt="Today, phone: the Ask Alfy sheet"><figcaption>Today, phone: Ask Alfy opens a sheet over the board.</figcaption></figure><figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" src="img/board-arranging-before-phone.png" alt="Today, phone: the arranging card and frame"><figcaption>Today, phone: the card and the dashed frame while Alfy arranges.</figcaption></figure></div>
+				<div class="kit-figs"><figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" src="img/board-thread-before-phone.png" alt="Today, phone: the comments sheet with Alfy's answer"><figcaption>Today, phone: the answer is in the comments sheet, and the bar is behind it.</figcaption></figure><figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" src="img/board-commentbox-before-phone.png" alt="Today, phone: the plain Comment sheet"><figcaption>Today, phone: the plain Comment sheet.</figcaption></figure></div>
+			</div>
+		</div>
+
+		<div class="kit-pane" data-view="after">
+			<div class="frame-desktop"><div class="app" data-bd-scene="ask:desktop"></div></div>
+			<div class="frame-phone"><div class="app app--col" data-bd-scene="ask:phone"></div></div>
+		</div>
+
+		<h2 class="kit-h2">Decided on 2 December</h2>
+		<ul class="kit-changes" data-bd-decisions="ask"></ul>
+	</section>
+
+	<!-- ====================================================================== -->
+	<!-- TOPIC 2: Changes land                                                   -->
+	<!-- ====================================================================== -->
+	<section data-topic="landing" data-title="Changes land">
+		<p class="kit-intro">When Alfy has changed the board: how you see it, and what you can do. “Applied, undo any time”, as in the Document: the change is on the board at once, with no Keep. The words are the Document's with the board's noun: “Alfy changed N blocks”, in the bar, on the chat card and in History.</p>
+
+		<h2 class="kit-h2">What changes</h2>
+		<ul class="kit-changes">
+			<li>Keep confirms a board the server has already saved, and “pending” never expires → there is no Keep. The change is on the board, the touched blocks wear a soft ring, and a quiet bar says so. It leaves on Done, on your next message in the chat, or when you close the board.</li>
+			<li>One pill per change looks like one pill per block, and its Keep and Undo take back the whole run → tap a ringed block (or a ghost) for a small popover: what happened (“Moved”, “Words changed: before …”, “Added”, “Removed”) and “Undo this change” for that block only.</li>
+			<li>Undo all refuses everything once any later version exists, while the bar still says “Alfy changed 3 blocks” → it puts back every block that is unchanged since, in one save, and says which it left (“Left 1 block you changed since”).</li>
+			<li>A removed block just vanishes → it stays as a dashed ghost at its old place until Done.</li>
+			<li>A refusal is a card floating over the board, naming a block by the model's raw id (“note-brunch”), with no way on → a line in the same bar, “Left 1 block alone: {reason}” · Show. A block that is not on the board is “a new block”. Ask again puts that block into the composer.</li>
+			<li>“Alfy changed 2 blocks you had also changed. Your version was kept.” is a card that needs a Dismiss, and every landing empties “Undo your last step” → one more line in the bar (“Kept your version of 2 blocks”), and the toolbar's Undo still undoes your own work after a landing.</li>
+		</ul>
+
+		<div class="kit-controls">
+			<span class="small muted">State</span>
+			<div class="chips" role="group" aria-label="State" data-single data-bd-seg="state"></div>
+			<button type="button" class="btn-ghost btn-sm" data-bd-ctl="replay" data-bd-scope="landing"><i data-icon="rotate-ccw" data-size="16" data-stroke="2"></i>Replay the landing</button>
+			<span class="row" style="--gap: 8px"><button type="button" class="switch switch--sm" role="switch" aria-checked="false" aria-label="You changed Trains at 9 since" data-bd-toggle="since"></button><span class="small">You changed “Trains at 9” after Alfy</span></span>
+		</div>
+		<p class="kit-note">Everything in the frames is live: tap a ringed block or the ghost, step through with the arrows, press the bar's buttons. Turn on “You changed … after Alfy” to see Undo leave that block alone. “Done” puts the marks away; the chat card stays.</p>
+
+		<div class="kit-pane" data-view="before">
+			<div class="shot-wrap">
+				<div class="kit-figs"><figure class="kit-fig" data-only="desktop"><img class="shot" src="img/board-landing-before-desktop.png" alt="Today, desktop: ringed blocks, the Alfy pill with Keep and Undo, and the review bar"><figcaption>Today: the pill “Alfy · Keep · Undo” hangs from a block; the bar says “Alfy changed 3 blocks and removed 1.” with ↑ 1/3 ↓, Undo all and Keep all.</figcaption></figure><figure class="kit-fig" data-only="desktop"><img class="shot" src="img/board-refusal-before-desktop.png" alt="Today, desktop: the refusal card naming note-brunch"><figcaption>Today: a refused change is a card, “Alfy skipped 1 change.”, naming a block by its raw id, “note-brunch”.</figcaption></figure></div>
+				<div class="kit-figs"><figure class="kit-fig" data-only="desktop"><img class="shot" src="img/board-undone-before-desktop.png" alt="Today, desktop: Undone and Redo after pressing Undo all"><figcaption>Today: after Undo all, “Undone · Redo” for a moment.</figcaption></figure><figure class="kit-fig" data-only="desktop"><img class="shot" src="img/board-merge-before-desktop.png" alt="Today, desktop: the merge notice, your version was kept"><figcaption>Today: “Alfy changed 1 block you had also changed. Your version was kept.” is a card with Dismiss.</figcaption></figure></div>
+				<div class="kit-figs"><figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" src="img/board-landing-before-phone.png" alt="Today, phone: ringed blocks and the one-row bar with Undo and Keep"><figcaption>Today, phone: the bar's buttons are “Undo” and “Keep”, the same words as the pill.</figcaption></figure><figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" src="img/board-landing-chat-before-phone.png" alt="Today, phone: the chat with the card 3 changes to review"><figcaption>Today, phone: in the chat the card says “3 changes to review”.</figcaption></figure><figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" src="img/board-refusal-before-phone.png" alt="Today, phone: the refusal card and Left 1 alone in the bar"><figcaption>Today, phone: the card, and “Left 1 alone.” in a two-row bar.</figcaption></figure></div>
+				<div class="kit-figs"><figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" src="img/board-undone-before-phone.png" alt="Today, phone: Undone and Redo"><figcaption>Today, phone: “Undone · Redo”.</figcaption></figure><figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" src="img/board-merge-before-phone.png" alt="Today, phone: the merge notice"><figcaption>Today, phone: the merge notice.</figcaption></figure></div>
+			</div>
+		</div>
+
+		<div class="kit-pane" data-view="after">
+			<div class="frame-desktop"><div class="app" data-bd-scene="landing:desktop"></div></div>
+			<div class="frame-phone"><div class="app app--col" data-bd-scene="landing:phone"></div></div>
+		</div>
+
+		<h2 class="kit-h2">Decided on 2 December</h2>
+		<ul class="kit-changes" data-bd-decisions="landing"></ul>
+	</section>
+
+	<!-- ====================================================================== -->
+	<!-- TOPIC 3: Notes                                                          -->
+	<!-- ====================================================================== -->
+	<section data-topic="notes" data-title="Notes">
+		<p class="kit-intro">Comments become Notes: your own notes on a block or a spot. There is no Alfy in them, no @Alfy, no replies and no Resolve. A note is one text you can edit or delete. Threads that exist today show as notes, and Alfy's old answers stay readable.</p>
+
+		<h2 class="kit-h2">What changes</h2>
+		<ul class="kit-changes">
+			<li>A comment is a thread, and “@Alfy” in it starts a second Alfy → a note is one text. Ask Alfy is in the composer, in one place.</li>
+			<li>Reply and Resolve show only on hover, and a pin is a number → a note has Edit and Delete always visible (44px on a phone), and its pin is a small round note mark on the block's corner, or on the spot.</li>
+			<li>The Comment tool becomes the Note tool (“Click the board or a block to place a note.”); the header button says “Notes (n)”; the pill offers “Note”.</li>
+			<li>Comments live in a column beside the board, a drawer or a sheet → the surface stays where it is, titled “Notes”: a column when the board is wide (shown here), a drawer when it is narrower (drawn here as the sheet), a sheet on a phone.</li>
+			<li>Existing threads keep their words: the first message is the note, Alfy's answers stay under it, readable, under “Alfy, earlier:”. Resolved ones show as notes; a note on a removed block folds at the end: “Notes on removed blocks (1)”.</li>
+		</ul>
+
+		<div class="kit-controls">
+			<button type="button" class="btn-secondary btn-sm" data-bd-ctl="select" data-bd-scope="notes"><i data-icon="mouse-pointer-click" data-size="16" data-stroke="2"></i>Select a block</button>
+			<button type="button" class="btn-ghost btn-sm" data-bd-ctl="reset" data-bd-scope="notes"><i data-icon="rotate-ccw" data-size="16" data-stroke="2"></i>Start again</button>
+		</div>
+		<p class="kit-note">Select a block, press Note, write, and add it; or arm the Note tool in the toolbar and click a block or the empty board. Edit and delete a note (delete has an Undo). Tap a pin to find its note. On desktop the board is shown expanded, so the Notes column sits beside it and the composer is docked at its foot.</p>
+
+		<div class="kit-pane" data-view="before">
+			<div class="shot-wrap">
+				<div class="kit-figs"><figure class="kit-fig" data-only="desktop"><img class="shot" src="img/board-comments-before-desktop.png" alt="Today, desktop: the comments column with three threads and numbered pins"><figcaption>Today: numbered pins on the blocks, and threads with Reply and Resolve (shown on hover) and “@Alfy”.</figcaption></figure></div>
+				<div class="kit-figs"><figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" src="img/board-comments-before-phone.png" alt="Today, phone: the comments sheet"><figcaption>Today, phone: the comments sheet.</figcaption></figure></div>
+			</div>
+		</div>
+
+		<div class="kit-pane" data-view="after">
+			<div class="frame-desktop"><div class="app" data-bd-scene="notes:desktop"></div></div>
+			<div class="frame-phone"><div class="app app--col" data-bd-scene="notes:phone"></div></div>
+		</div>
+	</section>
+
+	<!-- ====================================================================== -->
+	<!-- TOPIC 4: History                                                        -->
+	<!-- ====================================================================== -->
+	<section data-topic="history" data-title="History">
+		<p class="kit-intro">History keeps one phrase for Alfy's work, “Alfy changed N blocks”, with Alfy's summary under it and today's detail line, and puts “Undo this change” on each Alfy moment. “Restore” becomes “Restore this version”. The preview and Compare with now stay.</p>
+
+		<h2 class="kit-h2">What changes</h2>
+		<ul class="kit-changes">
+			<li>An Alfy moment reads “Alfy: {summary}”, then “Waiting for you” and “Review ›”, a button that only closes History → “Alfy changed 4 blocks”, Alfy's summary under it, and the detail line (“1 added · 1 changed · 1 moved · 1 removed”). Nothing waits, so no status and no Review.</li>
+			<li>To take back one Alfy change you restore a whole version, which also takes back your own later work → “Undo this change” undoes just that change.</li>
+			<li>If you have changed those blocks since, Undo says so and does nothing: “These blocks changed since. Use Restore.”</li>
+			<li>“Restore” → “Restore this version”. The confirm is the same: what you have now stays in History.</li>
+		</ul>
+
+		<div class="kit-controls">
+			<button type="button" class="btn-ghost btn-sm" data-bd-ctl="reset" data-bd-scope="history"><i data-icon="rotate-ccw" data-size="16" data-stroke="2"></i>Start again</button>
+		</div>
+		<p class="kit-note">Try “Undo this change” on the newest Alfy moment (it works) and on the older one (those blocks changed since). Close History with the clock or the back arrow to see the board.</p>
+
+		<div class="kit-pane" data-view="before">
+			<div class="shot-wrap">
+				<div class="kit-figs"><figure class="kit-fig" data-only="desktop"><img class="shot" src="img/board-history-before-desktop.png" alt="Today, desktop: History with Waiting for you, Review and From the chat"><figcaption>Today: “Alfy: {summary}”, “Waiting for you”, Review › and From the chat ›. Restore brings back a whole version.</figcaption></figure></div>
+				<div class="kit-figs"><figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" src="img/board-history-before-phone.png" alt="Today, phone: History as a sheet"><figcaption>Today, phone: History as a sheet.</figcaption></figure></div>
+			</div>
+		</div>
+
+		<div class="kit-pane" data-view="after">
+			<div class="frame-desktop"><div class="app" data-bd-scene="history:desktop"></div></div>
+			<div class="frame-phone"><div class="app app--col" data-bd-scene="history:phone"></div></div>
+		</div>
+	</section>
+
+	<!-- ====================================================================== -->
+	<!-- TOPIC 5: Where it went                                                  -->
+	<!-- ====================================================================== -->
+	<section data-topic="map" data-title="Where it went">
+		<p class="kit-intro">Every piece of today's board review and comments, and where it went. Nothing is left without an owner: each is moved, renamed, removed or new. The board's own editing (insert, draw, frames, arrows, the toolbar, zoom, overview, autosave) does not change.</p>
+
+		<h2 class="kit-h2">What changes</h2>
+		<ul class="kit-changes">
+			<li>Three doors to two Alfys (the pill, the toolbar, @Alfy; the chat) → one Alfy and one place to ask, the composer.</li>
+			<li>Five surfaces and six phrasings for one decision (the pill, the bar, “N changes to review”, the header dot, “Waiting for you”) → one bar, one phrase, “Alfy changed N blocks”.</li>
+			<li>Keep, Redo and a whole-run Undo that dead-ends → no Keep, “Undo this change” per block and an Undo all that puts back what it can.</li>
+			<li>Comments with replies, Resolve, numbered pins and a second Alfy → notes: one text, Edit and Delete, a round pin.</li>
+		</ul>
+
+		<div class="kit-pane" data-view="after">
+			<div id="bd-map"></div>
+		</div>
+
+		<h2 class="kit-h2">Decided on 2 December</h2>
+		<p class="kit-note">The owner's answers to the five questions: every recommendation taken. The same decisions sit at the end of the topic they belong to.</p>
+		<ul class="kit-changes" data-bd-decisions="all"></ul>
+	</section>
+
+</main>
+
+<script src="../kit/icons.js"></script>
+<script src="board-data.js"></script>
+<script src="board-chrome.js"></script>
+<script src="board.js"></script>
+<script src="../kit/kit.js"></script>
+</body>
+</html>

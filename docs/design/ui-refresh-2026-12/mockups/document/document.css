@@ -1,0 +1,118 @@
+/* The Document editor page: page-local CSS. The kit is linked as it is and nothing here restyles one of its pieces: the change
+   marks, the changes bar, the popover, the quote chip, the composer, the docked composer, the notes and the bubble are all the
+   kit's. This file arranges them and styles what belongs to this page alone (prefix dc-):
+   .dc-doc  the Document's text (a paragraph, a heading, a list)
+   .dc-body, .dc-wrap, .dc-scroll, .dc-split, .dc-margin  where the text, the bar and the notes sit in the panel
+   .dc-moments  History's list
+   .shot-wrap  the Before pictures (the kit's kit-figs inside it) */
+
+/* ---------- the Before pictures ---------- */
+.shot-wrap {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-sm);
+}
+
+/* ---------- the Document in its panel ---------- */
+/* the panel is the kit's side-panel: head, then the body (a toolbar and the text), then the docked composer */
+.dc-body {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	min-height: 0;
+}
+/* the text scrolls; the strip sticks to its top, the bar and the bubble to its foot */
+.dc-wrap {
+	position: relative;
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	min-height: 0;
+}
+.dc-scroll {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	min-height: 0;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+.dc-doc {
+	flex: 1 0 auto;
+	padding: 24px 28px 28px;
+	font-size: 15px;
+	line-height: 1.7;
+	color: var(--text-primary);
+}
+[data-device="phone"] .dc-doc {
+	padding: 18px 16px 24px;
+	font-size: 16px;
+}
+.dc-doc p {
+	margin: 0 0 14px;
+}
+.dc-doc h2 {
+	margin: 24px 0 6px;
+	font-size: 1.125rem;
+	font-weight: 700;
+	line-height: 1.3;
+}
+.dc-doc ul {
+	margin: 0 0 14px;
+	padding-left: 22px;
+	list-style: disc;
+}
+.dc-doc li {
+	margin: 0 0 4px;
+}
+.dc-crumb {
+	margin-left: -10px;
+}
+
+/* the expanded Document (desktop, the chat is not beside it): the text and a margin of notes */
+.dc-expanded {
+	flex: 1 1 0;
+}
+.dc-split {
+	display: grid;
+	flex: 1 0 auto;
+	grid-template-columns: minmax(0, 1fr) 320px;
+	align-items: start;
+	width: 100%;
+	max-width: 1100px;
+	margin: 0 auto;
+}
+.dc-margin {
+	position: sticky;
+	top: 0;
+	padding: 24px 24px 28px 0;
+}
+
+/* ---------- History ---------- */
+.dc-moments {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.dc-moment {
+	padding: 2px 0 8px;
+	border-bottom: 1px solid var(--border-subtle);
+}
+.dc-moment:last-child {
+	border-bottom: 0;
+}
+.dc-moment-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-sm);
+	padding: 0 12px 6px 60px;
+}
+.dc-moment .notice {
+	margin: 6px 12px 6px 60px;
+}
+
+/* ---------- Where it went ---------- */
+.dc-map th,
+.dc-map td {
+	vertical-align: top;
+}

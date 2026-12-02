@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings and Administration</title>
+<link rel="stylesheet" href="../kit/kit.css">
+<link rel="stylesheet" href="prefs.css">
+</head>
+<body data-kit-name="Settings and Administration">
+<main class="kit-main">
+
+	<!-- ============================================================ structure: Settings as one scrolling page -->
+	<section data-topic="structure" data-title="Structure" data-hu-title="Szerkezet">
+		<p class="kit-intro">Settings is one scrolling page of seven sections. The big tab switcher is gone: the kit's section index sits beside the page (a list on the left on desktop, one section button that opens a sheet on a phone). Click it, scroll, and watch the current item follow.</p>
+
+		<h2 class="kit-h2">What changes</h2>
+		<ul class="kit-changes">
+			<li>A full-width tab bar (Profile, Connections, Administration) sits over a Profile page of about 30 controls, and on a phone a hand-made row of jump chips. There is no tab bar now: one page of seven titled sections, each with a title and one line.</li>
+			<li>The tab bar is 1,440px wide for two or three tabs, and its tabs are 36px tall on a phone. The section index replaces it: a sticky list on the left, and on a phone one sticky "current section" button that opens the whole list as a sheet. Choosing an item scrolls to its section, and scrolling moves the highlight.</li>
+			<li>Settings and Administration share one content column, 880px wide beside the index, so their left edges line up (the Knowledge Base uses the same column).</li>
+			<li>Connections was a tab of its own. It is now one section in the list, between Your activity and Data &amp; privacy.</li>
+			<li>Administration was a third tab. For admins it is now the last item in the list, "Administration ›": it opens its own page, with a way back (see the Administration topic). It is reached only from here, not from the profile menu. Untick the box below to see an account that is not an admin.</li>
+			<li>Two rows were both called Memory, and "Send with Enter" showed on touch screens where it does nothing. One row now, "Learn from our chats", with "See what Alfy remembers" under it; Send with Enter shows on desktop only.</li>
+			<li>Every section has an address you can open or share (the line under the options), and the Skills page has its own. Back still works.</li>
+		</ul>
+
+		<div class="kit-controls">
+			<label class="check"><input type="checkbox" class="checkbox" data-admin-toggle checked><span>Show the Administration link (admins)</span></label>
+		</div>
+		<p class="kit-note">On a phone the index is one sticky button that names the section you are in; a tap opens all seven (and Administration) as a sheet.</p>
+		<p class="kit-note">Address in the demo: <code class="pf-addr" data-topic="structure">/settings#account</code></p>
+
+		<div class="kit-pane" data-view="before">
+			<div class="kit-figs">
+				<figure class="kit-fig" style="--fw:1440" data-only="desktop"><img class="shot" data-only="desktop" src="img/profile-desktop.png" alt="Today, desktop: Settings, the Profile tab, with Your account and Preferences side by side"><figcaption>Today: the Profile tab, Your account and Preferences side by side</figcaption></figure>
+				<figure class="kit-fig" style="--fw:1440" data-only="desktop"><img class="shot" data-only="desktop" src="img/profile-lower-desktop.png" alt="Today, desktop: the Profile tab further down, with more cards"><figcaption>Today: the Profile tab further down, with more cards</figcaption></figure>
+				<figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" data-only="phone" src="img/profile-phone.png" alt="Today, phone: Settings with a two-tab bar and a row of jump chips"><figcaption>Today: a two-tab bar and a row of jump chips</figcaption></figure>
+				<figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" data-only="phone" src="img/profile-lower-phone.png" alt="Today, phone: the Profile tab further down"><figcaption>Today: the Profile tab further down</figcaption></figure>
+			</div>
+		</div>
+
+		<div class="kit-pane" data-view="after">
+			<div class="frame-desktop"><div class="app" data-build data-ctx="ss-d" data-dev="desktop" data-page="settings"></div></div>
+			<div class="frame-phone"><div class="app app--col" data-build data-ctx="ss-m" data-dev="phone" data-page="settings"></div></div>
+		</div>
+
+	</section>
+
+	<!-- ============================================================ account -->
+	<section data-topic="account" data-title="Account" data-hu-title="Fiók">
+		<p class="kit-intro">Account is the first section of Settings. It is a list of rows, and each row changes one thing. Anything that needs a password or several steps opens a sheet.</p>
+
+		<h2 class="kit-h2">What changes</h2>
+		<ul class="kit-changes">
+			<li>Photo, name, email and three open password boxes share one card and one Save. Now each thing has its own row and changes only itself. The name saves when you leave the field, with a quiet "Saved".</li>
+			<li>"Change password (optional)" keeps three boxes open all the time. A "Change password" row now opens a sheet with current, new and repeat.</li>
+			<li>The show-password eye is a 14px icon the keyboard can't reach. It is a real button now (44px on a phone), reachable with Tab, that says "Show password" or "Hide password".</li>
+			<li>Two-step sign-in sits in the same card and acts at once, and its dialogs scroll inside themselves. A status row (Off or On) now opens a three-step sheet: scan the code, enter 6 digits, save your backup codes.</li>
+			<li>Fields are 13 to 14px, so iPhones zoom in when you tap one. Fields are 16px on a phone.</li>
+		</ul>
+
+		<div class="kit-controls"><span class="small muted">Try it: edit the name and click away; open Change password and press the eye; turn on two-step sign-in and step through it. In the demo any password works, and the code 000000 shows the error.</span></div>
+
+		<div class="kit-pane" data-view="before">
+			<div class="kit-figs">
+				<figure class="kit-fig" style="--fw:1140" data-only="desktop"><img class="shot" data-only="desktop" src="img/account-before-desktop.png" alt="Today, desktop: Your account card with photo, name, email, three password boxes and the two-step row"><figcaption>Today: Your account, with three open password boxes and the two-step row</figcaption></figure>
+				<figure class="kit-fig" style="--fw:1440" data-only="desktop"><img class="shot" data-only="desktop" src="img/twostep-desktop.png" alt="Today, desktop: the two-step sign-in setup dialog"><figcaption>Today: the two-step setup dialog</figcaption></figure>
+				<figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" data-only="phone" src="img/profile-phone.png" alt="Today, phone: Your account card with the always-open password boxes"><figcaption>Today: the always-open password boxes</figcaption></figure>
+				<figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" data-only="phone" src="img/twostep-phone.png" alt="Today, phone: the two-step sign-in setup dialog"><figcaption>Today: the two-step setup dialog</figcaption></figure>
+			</div>
+		</div>
+
+		<div class="kit-pane" data-view="after">
+			<div class="frame-desktop"><div class="app" data-build data-ctx="ac-d" data-dev="desktop" data-page="settings"></div></div>
+			<div class="frame-phone"><div class="app app--col" data-build data-ctx="ac-m" data-dev="phone" data-page="settings"></div></div>
+		</div>
+
+	</section>
+
+	<!-- ============================================================ skills -->
+	<section data-topic="skills" data-title="Skills" data-hu-title="Készségek">
+		<p class="kit-intro">The Skills manager is a page of its own inside Settings: Settings, Assistant, Skills. It opens from the Skills row in the Assistant section, has a "‹ Settings" way back and its own address, and is a list first, like Connections. New and Edit open a dialog (a sheet on a phone).</p>
+
+		<h2 class="kit-h2">What changes</h2>
+		<ul class="kit-changes">
+			<li>Nine always-open fields sit beside the list, or under it on a phone, where Edit seems to do nothing. The list comes first now; New skill and Edit open a dialog.</li>
+			<li>Delete uses the browser's confirm box. It is a proper confirm now, then a toast: "Skill deleted" with Undo.</li>
+			<li>A native checkbox stands where the app uses switches, and the Edit and Disable buttons stack unevenly. Every row has one switch and a ⋯ menu (Edit, Duplicate, Delete).</li>
+			<li>The words are developer terms: User Skill, Skill Variant, Question policy, Source scope. They become "Your skills", "Built-in helpers", "Make my version", "Before acting" and "What it can read".</li>
+			<li>Errors show raw messages. They are plain sentences now, with Retry when saving fails (tick the box below to see it).</li>
+			<li>The built-in helpers can only be reached by making a Skill Variant. They get a list of their own with a switch each, and ⋯ then "Make my version" copies one into your skills.</li>
+		</ul>
+
+		<div class="kit-controls">
+			<label class="check"><input type="checkbox" class="checkbox" id="simulate-skill-failure"><span>Simulate a failure when saving</span></label>
+			<span class="small muted">Try it: switch a skill, make a new one, open Edit, use ⋯ on a helper, delete a skill and press Undo. "‹ Settings" goes back to where you were.</span>
+		</div>
+
+		<div class="kit-pane" data-view="before">
+			<div class="kit-figs">
+				<figure class="kit-fig" style="--fw:1440" data-only="desktop"><img class="shot" data-only="desktop" src="img/skills-desktop.png" alt="Today, desktop: the Skills manager with the list and a wall of open fields beside it"><figcaption>Today: the list, with a wall of open fields beside it</figcaption></figure>
+				<figure class="kit-fig" style="--fw:1440" data-only="desktop"><img class="shot" data-only="desktop" src="img/skill-editor-desktop.png" alt="Today, desktop: editing a skill in the always-open form"><figcaption>Today: editing a skill in the always-open form</figcaption></figure>
+				<figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" data-only="phone" src="img/skills-phone.png" alt="Today, phone: the Skills manager, with the form under the list"><figcaption>Today: the form sits under the list</figcaption></figure>
+			</div>
+		</div>
+
+		<div class="kit-pane" data-view="after">
+			<div class="frame-desktop"><div class="app" data-build data-ctx="sk-d" data-dev="desktop" data-page="settings" data-view="skills"></div></div>
+			<div class="frame-phone"><div class="app app--col" data-build data-ctx="sk-m" data-dev="phone" data-page="settings" data-view="skills"></div></div>
+		</div>
+
+	</section>
+
+	<!-- ============================================================ admin -->
+	<section data-topic="admin" data-title="Administration" data-hu-title="Adminisztráció">
+		<p class="kit-intro">Administration is its own page, opened by "Administration ›" at the end of Settings (admins only). The same section index runs it, in switch mode: one pane at a time. System's eight panes are one group, then Users and Campaigns, then Analytics as a second group of five (Overview, Usage by model, Tools &amp; latency, Parallel API, By user). General and Users are drawn properly; the other panes are a title and one line (Analytics is drawn in full on the Your activity and Analytics page).</p>
+
+		<h2 class="kit-h2">What changes</h2>
+		<ul class="kit-changes">
+			<li>Four stacked navigation levels (Settings tabs, then Administration tabs, then a System list, then page tabs) became one index. Nothing else sits above it, and the way back to Settings is one button.</li>
+			<li>Administration was a third tab inside Settings. It is a page of its own now, reached from Settings and with a "‹ Settings" back.</li>
+			<li>General had a bar that always said "All changes saved". The bar now appears only when something changed ("Unsaved changes", Discard, Save). Setting names such as COMPOSER_COMMAND_REGISTRY_ENABLED stay in small type, under a plain label.</li>
+			<li>Users was a wide table cut off at the right, with a detail panel beside it. It is a people list now: avatar, name, last seen and a two-step chip. A tap opens a sheet with the person's numbers and actions. Add person is a sheet too.</li>
+			<li>Analytics sat under a strip of five tabs. Its five panes are a group in the index, like System's eight, so there is one index and no tab strip.</li>
+			<li>The other panes (Models &amp; providers to Diagnostics, and Campaigns) are drawn as a title and one line here. Their content moves in as it is today.</li>
+		</ul>
+
+		<div class="kit-controls">
+			<label class="check"><input type="checkbox" class="checkbox" id="simulate-admin-failure"><span>Simulate a failure when saving</span></label>
+		</div>
+		<p class="kit-note">Try it: pick a pane; in General flip the switch or type a version and watch the bar; in Users search, filter, open a person, add a person, and remove one (then Undo). Address in the demo: <code class="pf-addr" data-topic="admin">/admin#general</code></p>
+
+		<div class="kit-pane" data-view="before">
+			<div class="kit-figs">
+				<figure class="kit-fig" style="--fw:1440" data-only="desktop"><img class="shot" data-only="desktop" src="img/admin-general-desktop.png" alt="Today, desktop: Settings, Administration, System, General, under three rows of tabs and a list"><figcaption>Today: General, under three rows of tabs and a list</figcaption></figure>
+				<figure class="kit-fig" style="--fw:1440" data-only="desktop"><img class="shot" data-only="desktop" src="img/admin-users-desktop.png" alt="Today, desktop: Administration, Users, a table with a detail panel"><figcaption>Today: Users, a table with a detail panel</figcaption></figure>
+				<figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" data-only="phone" src="img/admin-general-phone.png" alt="Today, phone: Administration, System, General"><figcaption>Today: System, General</figcaption></figure>
+				<figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" data-only="phone" src="img/admin-users-phone.png" alt="Today, phone: Administration, Users"><figcaption>Today: Users</figcaption></figure>
+			</div>
+		</div>
+
+		<div class="kit-pane" data-view="after">
+			<div class="frame-desktop"><div class="app" data-build data-ctx="ad-d" data-dev="desktop" data-page="admin"></div></div>
+			<div class="frame-phone"><div class="app app--col" data-build data-ctx="ad-m" data-dev="phone" data-page="admin"></div></div>
+		</div>
+
+	</section>
+
+</main>
+
+<script src="../kit/icons.js"></script>
+<script src="../kit/kit.js"></script>
+<script src="prefs-data.js"></script>
+<script src="prefs-chrome.js"></script>
+<script src="prefs.js"></script>
+</body>
+</html>

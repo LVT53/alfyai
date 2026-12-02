@@ -1,0 +1,268 @@
+<section data-topic="states" data-title="D · Notices and states" data-hu-title="D · Értesítések és állapotok">
+	<p class="kit-intro">Decision D: shared notice, chip, empty, loading and "couldn't open" states. One toast, one notice, one chip family, one spinner, one skeleton, one empty state, and one "couldn't open" body for every kind of artifact.</p>
+	<div class="kit-pane" data-view="before">
+		<img class="shot" data-only="desktop" src="img/044-knowledge-documents-desktop.png" alt="Today, desktop: Knowledge, Documents, with its own chips, uppercase type badges and pills">
+		<img class="shot" data-only="desktop" src="img/082-settings-connections-desktop.png" alt="Today, desktop: Settings, Connections, with its own notice and empty states" style="margin-top: 16px">
+		<img class="shot" data-only="phone" src="img/044-knowledge-documents-phone.png" alt="Today, phone: Knowledge, Documents">
+		<img class="shot" data-only="phone" src="img/050-knowledge-documents-empty-phone.png" alt="Today, phone: an empty list" style="margin-top: 16px">
+	</div>
+	<div class="kit-pane" data-view="after">
+		<div class="kit-sheet">
+
+			<div class="compare">
+				<div class="compare-what">
+					<div class="today"><span class="today-tag">Today</span>
+						<ul><li><strong>3</strong> private toasts beside the shared one.</li><li>The shared one sits 16px off the left edge of a 360px screen.</li></ul>
+					</div>
+					<p class="kit-note">Fits a 360px screen (a 16px gutter each side). An action is optional ("Retry", "Undo"). Success and error get a tinted border; it rises in and sinks out.</p>
+				</div>
+				<div class="spec-col">
+					<span class="unified-tag">Unified: toast</span>
+					<div class="kit-stage" style="--stage-w: 640px; --stage-h: 230px">
+						<div class="kit-stage-body">
+							<div class="spec-row">
+								<button type="button" class="btn-secondary btn-sm" data-demo-toast="retry" data-hu="Hiba + Újra">Error with Retry</button>
+								<button type="button" class="btn-secondary btn-sm" data-demo-toast="success" data-hu="Siker">Success</button>
+								<button type="button" class="btn-secondary btn-sm" data-demo-toast="undo" data-hu="Visszavonással">With Undo</button>
+								<button type="button" class="btn-secondary btn-sm" data-demo-toast="info" data-hu="Infó">Info</button>
+							</div>
+							<p class="kit-note" data-hu="A toast a képernyő jobb felső sarkában jelenik meg, és pár másodperc után eltűnik.">The toast appears at the top right of the screen and leaves after a few seconds.</p>
+						</div>
+					</div>
+					<div class="kit-grid" style="--col: 330px">
+						<div class="stack" style="--gap: 8px; max-width: 360px">
+							<div class="toast toast--success" role="status"><span class="toast-icon"><i data-icon="circle-check" data-size="18" data-stroke="2"></i></span><p class="toast-text" data-hu="Az utasítások mentve">Instructions saved</p><button type="button" class="btn-icon-bare btn-sm toast-close" aria-label="Close"><i data-icon="x" data-size="16" data-stroke="2"></i></button></div>
+							<div class="toast toast--error" role="alert"><span class="toast-icon"><i data-icon="circle-alert" data-size="18" data-stroke="2"></i></span><p class="toast-text" data-hu="Nem sikerült átnevezni a beszélgetést. Ellenőrizd a kapcsolatot, és próbáld újra.">Couldn't rename the chat. Check your connection and try again.</p><button type="button" class="toast-action" data-hu="Újra">Retry</button><button type="button" class="btn-icon-bare btn-sm toast-close" aria-label="Close"><i data-icon="x" data-size="16" data-stroke="2"></i></button></div>
+							<div class="toast" role="status"><span class="toast-icon"><i data-icon="info" data-size="18" data-stroke="2"></i></span><p class="toast-text" data-hu="Vágólapra másolva">Copied to the clipboard</p><button type="button" class="btn-icon-bare btn-sm toast-close" aria-label="Close"><i data-icon="x" data-size="16" data-stroke="2"></i></button></div>
+						</div>
+						<div>
+							<p class="kit-h3" data-hu="360 px széles képernyőn">On a 360px screen</p>
+							<div class="kit-stage" data-device="phone" style="--stage-w: 360px; --stage-h: 150px">
+								<div class="toast-region"><div class="toast toast--error" role="alert"><span class="toast-icon"><i data-icon="circle-alert" data-size="18" data-stroke="2"></i></span><p class="toast-text" data-hu="Nem sikerült átnevezni a beszélgetést. Ellenőrizd a kapcsolatot, és próbáld újra.">Couldn't rename the chat. Check your connection and try again.</p><button type="button" class="toast-action" data-hu="Újra">Retry</button></div></div>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<h2 class="kit-h2" data-hu="Toast: minden változat egy tengelyen">Toast: every variant, on one axis</h2>
+			<p class="kit-note" data-hu="Az ikon, a szöveg, a művelet és az X a teljes blokkhoz képest középre igazodik, a kétsoros toastnál is. Az X 16 px-es jel egy 32 px-es gombban, érintőn 44 px-es találati területtel.">The icon, the text, the action and the X centre against the whole block, a two-line toast included. The X is a 16px glyph in a 32px button with a 44px hit area on touch.</p>
+			<div class="kit-grid" style="--col: 340px">
+				<div class="stack" style="--gap: 12px; max-width: 360px">
+							<div class="g-cell"><div class="toast toast--success" role="status"><span class="toast-icon"><i data-icon="circle-check" data-size="18" data-stroke="2"></i></span><p class="toast-text" data-hu="Az utasítások mentve">Instructions saved</p><button type="button" class="btn-icon-bare btn-sm toast-close" aria-label="Close" data-hu-aria-label="Bezárás"><i data-icon="x" data-size="16" data-stroke="2"></i></button></div><div class="kit-label">success</div></div>
+							<div class="g-cell"><div class="toast toast--error" role="alert"><span class="toast-icon"><i data-icon="circle-alert" data-size="18" data-stroke="2"></i></span><p class="toast-text" data-hu="Nem sikerült menteni a fájlt">Couldn't save the file</p><button type="button" class="toast-action" data-hu="Újra">Retry</button><button type="button" class="btn-icon-bare btn-sm toast-close" aria-label="Close" data-hu-aria-label="Bezárás"><i data-icon="x" data-size="16" data-stroke="2"></i></button></div><div class="kit-label">error + Retry</div></div>
+							<div class="g-cell"><div class="toast" role="status"><span class="toast-icon"><i data-icon="info" data-size="18" data-stroke="2"></i></span><p class="toast-text" data-hu="Vágólapra másolva">Copied to the clipboard</p><button type="button" class="btn-icon-bare btn-sm toast-close" aria-label="Close" data-hu-aria-label="Bezárás"><i data-icon="x" data-size="16" data-stroke="2"></i></button></div><div class="kit-label">info</div></div>
+							<div class="g-cell"><div class="toast toast--error" role="alert"><span class="toast-icon"><i data-icon="circle-alert" data-size="18" data-stroke="2"></i></span><p class="toast-text" data-hu="Nem sikerült menteni a fájlt">Couldn't save the file</p><button type="button" class="toast-action" data-hu="Újra">Retry</button></div><div class="kit-label">error + Retry, no close (a toast inside a region that closes by itself)</div></div>
+							<div class="g-cell"><div class="toast toast--error" role="alert"><span class="toast-icon"><i data-icon="circle-alert" data-size="18" data-stroke="2"></i></span><p class="toast-text" data-hu="Nem sikerült átnevezni a beszélgetést. Ellenőrizd a kapcsolatot, és próbáld újra.">Couldn't rename the chat. Check your connection and try again.</p><button type="button" class="btn-icon-bare btn-sm toast-close" aria-label="Close" data-hu-aria-label="Bezárás"><i data-icon="x" data-size="16" data-stroke="2"></i></button></div><div class="kit-label">two lines of text: icon and X stay centred on the block</div></div>
+							<div class="g-cell"><div class="toast toast--error" role="alert"><span class="toast-icon"><i data-icon="circle-alert" data-size="18" data-stroke="2"></i></span><p class="toast-text" data-hu="Nem sikerült átnevezni a beszélgetést. Ellenőrizd a kapcsolatot, és próbáld újra.">Couldn't rename the chat. Check your connection and try again.</p><button type="button" class="toast-action" data-hu="Újra">Retry</button><button type="button" class="btn-icon-bare btn-sm toast-close" aria-label="Close" data-hu-aria-label="Bezárás"><i data-icon="x" data-size="16" data-stroke="2"></i></button></div><div class="kit-label">two lines + action</div></div>
+							<div class="g-cell"><div class="toast toast--success" role="status"><span class="toast-icon"><i data-icon="circle-check" data-size="18" data-stroke="2"></i></span><p class="toast-text" data-hu="Áthelyezve: Q3 bevételi program">Moved to Q3 Revenue Program</p><button type="button" class="toast-action" data-hu="Projekt megnyitása">Open the project</button><button type="button" class="btn-icon-bare btn-sm toast-close" aria-label="Close" data-hu-aria-label="Bezárás"><i data-icon="x" data-size="16" data-stroke="2"></i></button></div><div class="kit-label">a long action label</div></div>
+							<div class="g-cell"><div class="toast toast--error" role="alert"><span class="toast-icon"><i data-icon="circle-alert" data-size="18" data-stroke="2"></i></span><p class="toast-text" data-hu="Nem sikerült menteni a fájlt">Couldn't save the file</p><button type="button" class="toast-action is-hover" data-hu="Újra">Retry</button><button type="button" class="btn-icon-bare btn-sm toast-close is-focus" aria-label="Close" data-hu-aria-label="Bezárás"><i data-icon="x" data-size="16" data-stroke="2"></i></button></div><div class="kit-label">hover on the action, focus on the X</div></div>
+				</div>
+				<div>
+					<p class="kit-h3" data-hu="360 px széles képernyőn">On a 360px screen</p>
+					<div class="kit-stage" data-device="phone" style="--stage-w: 360px; --stage-h: 330px">
+						<div class="toast-region">
+							<div class="toast toast--error" role="alert"><span class="toast-icon"><i data-icon="circle-alert" data-size="18" data-stroke="2"></i></span><p class="toast-text" data-hu="Nem sikerült átnevezni a beszélgetést. Ellenőrizd a kapcsolatot, és próbáld újra.">Couldn't rename the chat. Check your connection and try again.</p><button type="button" class="toast-action" data-hu="Újra">Retry</button><button type="button" class="btn-icon-bare btn-sm toast-close" aria-label="Close" data-hu-aria-label="Bezárás"><i data-icon="x" data-size="16" data-stroke="2"></i></button></div>
+							<div class="toast toast--success" role="status"><span class="toast-icon"><i data-icon="circle-check" data-size="18" data-stroke="2"></i></span><p class="toast-text" data-hu="Áthelyezve: Q3 bevételi program">Moved to Q3 Revenue Program</p><button type="button" class="toast-action" data-hu="Projekt megnyitása">Open the project</button><button type="button" class="btn-icon-bare btn-sm toast-close" aria-label="Close" data-hu-aria-label="Bezárás"><i data-icon="x" data-size="16" data-stroke="2"></i></button></div>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<div class="compare">
+				<div class="compare-what">
+					<div class="today"><span class="today-tag">Today</span>
+						<ul><li><strong>38</strong> notice and banner styles in <strong>16</strong> files.</li></ul>
+					</div>
+					<p class="kit-note">The quiet bordered box of the "not set up" notice, in info, warning and error tones, with one optional action.</p>
+				</div>
+				<div class="spec-col">
+					<span class="unified-tag">Unified: notice</span>
+					<div class="stack" style="--gap: 10px; max-width: 640px">
+						<div class="notice" role="status"><i class="notice-icon" data-icon="info" data-size="14" data-stroke="2"></i><div class="notice-body"><p class="notice-text" data-hu="A Plex-kapcsolathoz a szerver kulcsai kellenek. Kérd meg, aki a szervert üzemelteti.">Connecting Plex needs the server's keys. Ask whoever runs this server to set it up.</p></div><a class="notice-action" href="#" data-hu="Megnyitás">Open</a></div>
+						<div class="notice notice--warning" role="status"><i class="notice-icon" data-icon="triangle-alert" data-size="14" data-stroke="2"></i><div class="notice-body"><p class="notice-title" data-hu="Majdnem megtelt">Almost full</p><p class="notice-text" data-hu="A következő válasz után Alfy összefoglalja a régebbi üzeneteket.">After the next reply Alfy will sum up older messages.</p></div></div>
+						<div class="notice notice--error" role="alert"><i class="notice-icon" data-icon="circle-alert" data-size="14" data-stroke="2"></i><div class="notice-body"><p class="notice-text" data-hu="Alfy nem válaszolt időben. Próbáld újra, vagy válassz gyorsabb modellt.">Alfy didn't answer in time. Try again, or pick a faster model.</p><div class="notice-actions"><button type="button" class="btn-secondary btn-sm" data-hu="Újra">Try again</button><button type="button" class="btn-ghost btn-sm" data-hu="Üzenet szerkesztése">Edit message</button></div></div><button type="button" class="btn-icon-bare btn-sm notice-close" aria-label="Dismiss"><i data-icon="x" data-size="14" data-stroke="2"></i></button></div>
+						<div class="notice notice--success" role="status"><i class="notice-icon" data-icon="circle-check" data-size="14" data-stroke="2"></i><div class="notice-body"><p class="notice-text" data-hu="Minden mentve.">Everything is saved.</p></div></div>
+					</div>
+				</div>
+			</div>
+
+			<h2 class="kit-h2" data-hu="Értesítés: tónus és forma">Notice: a tone and a shape</h2>
+			<p class="kit-note" data-hu="Az értesítésnek van tónusa (nincs, accent, warning, error, success) és alakja: sima doboz (alapértelmezett), notice--card (emelt kártya, tónus-csempével), notice--float (kártya a .notice-layer rétegben), notice--band (sáv a folyamban), notice--note (funkció-megjegyzés).">A notice has a tone (none, accent, warning, error, success) and a shape: the plain box (default), notice--card (a raised card with a tone tile), notice--float (a card in a .notice-layer), notice--band (an in-flow band), notice--note (a feature note).</p>
+			<div class="kit-grid" style="--col: 420px">
+				<div class="g-cell">
+					<div class="notice notice--card notice--accent" role="status"><span class="notice-icon"><i data-icon="refresh-cw" data-size="18" data-stroke="2"></i></span><div class="notice-body"><p class="notice-title" data-hu="Új verzió érhető el">Update available</p><p class="notice-text" data-hu="Töltsd újra az oldalt a legújabb Alfyhoz.">Reload to get the newest Alfy.</p></div><button type="button" class="btn-primary btn-sm" data-hu="Újratöltés">Reload</button></div>
+					<div class="kit-label">notice--card notice--accent</div>
+				</div>
+				<div class="g-cell">
+					<div class="notice notice--band notice--warning" role="status" style="margin: 0"><span class="notice-icon"><i data-icon="shield-alert" data-size="18" data-stroke="2"></i></span><div class="notice-body"><p class="notice-title" data-hu="Kijelentkeztél">You have been signed out</p><p class="notice-text" data-hu="Jelentkezz be újra, hogy folytathasd.">Sign in again to keep going.</p></div><button type="button" class="btn-secondary btn-sm" data-hu="Bejelentkezés">Sign in</button></div>
+					<div class="kit-label">notice--band notice--warning (a phone drops the text)</div>
+				</div>
+				<div class="g-cell">
+					<div class="notice notice--card notice--note notice--accent" role="status"><span class="notice-icon"><i data-icon="sparkles" data-size="18" data-stroke="2"></i></span><div class="notice-body"><div class="notice-head"><p class="notice-title" data-hu="Hangos felolvasás">Read aloud</p><span class="pill pill--accent" data-hu="Új">New</span></div><p class="notice-text" data-hu="A hangszóró gombbal bármelyik választ meghallgathatod.">Press the speaker on any reply to hear it read aloud.</p><div class="notice-actions"><button type="button" class="btn-secondary btn-sm" data-hu="Kipróbálom">Try it</button></div></div><button type="button" class="btn-icon-bare btn-sm notice-close" aria-label="Close" data-hu-aria-label="Bezárás"><i data-icon="x" data-size="16" data-stroke="2"></i></button></div>
+					<div class="kit-label">notice--card notice--note notice--accent (+ a pill, an action and the X)</div>
+				</div>
+				<div class="g-cell">
+					<div class="notice notice--warning" role="status"><i class="notice-icon" data-icon="triangle-alert" data-size="14" data-stroke="2"></i><div class="notice-body"><p class="notice-title" data-hu="Majdnem megtelt">Almost full</p><p class="notice-text" data-hu="A következő válasz után Alfy összefoglalja a régebbi üzeneteket.">After the next reply Alfy will summarise the older messages.</p></div><button type="button" class="btn-icon-bare btn-sm notice-close" aria-label="Close" data-hu-aria-label="Bezárás"><i data-icon="x" data-size="16" data-stroke="2"></i></button></div>
+					<div class="kit-label">the plain box with a close X (32px button, 16px glyph)</div>
+				</div>
+			</div>
+			<p class="kit-h3" data-hu="Az értesítési réteg: a fő oszlop közepén, a toast fölött">The notice layer: centred on the main column, above toasts</p>
+			<div class="kit-stage" style="--stage-w: 640px; --stage-h: 200px">
+				<div class="notice-layer">
+					<div class="notice notice--card notice--float notice--accent" role="status"><span class="notice-icon"><i data-icon="refresh-cw" data-size="18" data-stroke="2"></i></span><div class="notice-body"><p class="notice-title" data-hu="Új verzió érhető el">Update available</p><p class="notice-text" data-hu="Töltsd újra az oldalt.">Reload the page to update.</p></div><button type="button" class="btn-primary btn-sm" data-hu="Újratöltés">Reload</button></div>
+				</div>
+				<div class="kit-stage-body"><p class="muted small" style="margin-top: 96px" data-hu="Az oldal tartalma. Egy toast most a réteg alá lép.">Page content. A toast steps down under the notice.</p><div class="spec-row"><button type="button" class="btn-secondary btn-sm" data-demo-toast="info" data-hu="Toast indítása">Make a toast</button></div></div>
+			</div>
+
+			<h2 class="kit-h2" data-hu="Kis állapotok: pontok, a hely gyűrűje, lépéspontok, vékony sáv">Small states: dots, the room ring, step dots, a slim bar</h2>
+			<div class="kit-grid" style="--col: 250px">
+				<div class="g-cell"><span class="dots" role="status" aria-label="Alfy is typing"><span></span><span></span><span></span></span><div class="kit-label">dots (still under reduced motion)</div></div>
+				<div class="g-cell"><div class="spec-row" style="padding-top: 34px"><button type="button" class="composer-face ctx-ring" data-level="low" aria-haspopup="dialog" aria-expanded="false" aria-label="12% of this chat's room used"><svg class="ring-svg" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle class="ring-track" cx="12" cy="12" r="9"/><circle class="ring-arc" cx="12" cy="12" r="9" pathLength="100" stroke-dasharray="12 100"/></svg><span class="ring-tip" role="tooltip">12% of this chat's room used</span></button><button type="button" class="composer-face ctx-ring" data-level="mid" aria-haspopup="dialog" aria-expanded="false" aria-label="64% of this chat's room used"><svg class="ring-svg" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle class="ring-track" cx="12" cy="12" r="9"/><circle class="ring-arc" cx="12" cy="12" r="9" pathLength="100" stroke-dasharray="64 100"/></svg><span class="ring-tip" role="tooltip">64% of this chat's room used</span></button><button type="button" class="composer-face ctx-ring" data-level="high" aria-haspopup="dialog" aria-expanded="false" aria-label="91% of this chat's room used"><svg class="ring-svg" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle class="ring-track" cx="12" cy="12" r="9"/><circle class="ring-arc" cx="12" cy="12" r="9" pathLength="100" stroke-dasharray="91 100"/></svg><span class="ring-tip ring-tip--centre" role="tooltip">91% of this chat's room used</span></button></div><div class="kit-label">ctx-ring: data-level low, mid, high (hover for the line; ring-tip--centre centres it)</div></div>
+				<div class="g-cell"><div class="step-dots" role="group" aria-label="Steps"><button type="button" class="step-dot" aria-label="Step 1"></button><button type="button" class="step-dot" aria-label="Step 2" aria-current="true"></button><button type="button" class="step-dot" aria-label="Step 3"></button></div><div class="kit-label">step-dots: 44px targets, the current one a pill</div></div>
+				<div class="g-cell"><div class="stack" style="--gap: 10px"><div class="progress progress--sm" role="progressbar" aria-valuenow="60" aria-valuemin="0" aria-valuemax="100"><div class="progress-bar" style="--value: 60%"></div></div><div class="progress" role="progressbar" aria-valuenow="60" aria-valuemin="0" aria-valuemax="100"><div class="progress-bar" style="--value: 60%"></div></div></div><div class="kit-label">progress--sm (4px) above the regular 6px bar</div></div>
+				<div class="g-cell"><div class="skeleton-row"><span class="skeleton skeleton-lead"></span><div><span class="skeleton skeleton-line skeleton-line--title" style="--w: 60%"></span><span class="skeleton skeleton-line" style="--w: 85%"></span></div></div><div class="kit-label">skeleton-row + skeleton-lead: a list row's metrics (56px)</div></div>
+				<div class="g-cell"><div class="row"><span class="count-badge">3</span><span class="count-badge count-badge--tint">12</span><span class="count-badge count-badge--sm">2</span></div><div class="kit-label">count-badge, --tint, --sm</div></div>
+				<div class="g-cell"><div class="chips chips--scroll chips--fade" style="max-width: 15rem"><button type="button" class="chip" aria-pressed="true"><span class="chip-label" data-hu="Mind">All</span><span class="chip-count">15</span></button><button type="button" class="chip" aria-pressed="false"><span class="chip-label" data-hu="Dokumentumok">Documents</span><span class="chip-count">3</span></button><button type="button" class="chip" aria-pressed="false"><span class="chip-label" data-hu="Képek">Pictures</span><span class="chip-count">6</span></button><button type="button" class="chip is-disabled" aria-pressed="false"><span class="chip-label" data-hu="Videók">Videos</span><span class="chip-count">0</span></button><button type="button" class="chip" aria-pressed="false"><span class="chip-label" data-hu="Jegyzetek">Notes</span><span class="chip-count">2</span></button></div><div class="kit-label">chips--scroll + chips--fade (the right edge fades; scroll it)</div></div>
+				<div class="g-cell"><div class="cant-open cant-open--card"><p class="cant-open-line" data-hu="Ezt a fájlt nem sikerült megnyitni.">This file couldn't be opened.</p><div class="cant-open-actions"><button type="button" class="btn-secondary btn-sm" data-hu="Újra">Try again</button></div></div><div class="kit-label">cant-open--card: centred over a viewer</div></div>
+			</div>
+
+			<div class="compare">
+				<div class="compare-what">
+					<div class="today"><span class="today-tag">Today</span>
+						<ul><li><strong>58</strong> error displays in <strong>42</strong> files.</li></ul>
+					</div>
+					<p class="kit-note">Error text is plain words that say what happened and what to do. A field has its error line; anywhere else, <code>.inline-error</code>.</p>
+				</div>
+				<div class="spec-col">
+					<span class="unified-tag">Unified: inline error</span>
+					<div class="stack" style="--gap: 10px; max-width: 520px">
+						<div class="inline-error" role="alert"><i data-icon="circle-alert" data-size="14" data-stroke="2"></i><span data-hu="Nem sikerült menteni. Ellenőrizd a kapcsolatot, és próbáld újra.">Couldn't save. Check your connection and try again.</span></div>
+						<div class="field is-invalid" style="max-width: 320px"><label class="field-label" for="d-err" data-hu="Kód">Code</label><input class="input" id="d-err" value="12 34" aria-invalid="true" aria-describedby="d-err-m"><p class="field-error" id="d-err-m"><i data-icon="circle-alert" data-size="14" data-stroke="2"></i><span data-hu="A kód hat számjegy.">The code is six digits.</span></p></div>
+					</div>
+				</div>
+			</div>
+
+			<div class="compare">
+				<div class="compare-what">
+					<div class="today"><span class="today-tag">Today</span>
+						<ul><li><strong>173</strong> chip, badge and pill styles in <strong>61</strong> files.</li></ul>
+					</div>
+					<p class="kit-note"><b>Chip</b> is pressed or removed. <b>Pill</b> is a status word. <b>Badge</b> is the kind of a thing, in sentence case, never uppercase. Touch targets are 44px by a pseudo-element.</p>
+				</div>
+				<div class="spec-col">
+					<span class="unified-tag">Unified: filter chips</span>
+					<div class="chips" role="group" aria-label="Filter">
+						<button type="button" class="chip" aria-pressed="true"><i data-icon="layout-grid" data-size="14" data-stroke="2"></i><span class="chip-label" data-hu="Mind">All</span><span class="chip-count">15</span></button>
+						<button type="button" class="chip" aria-pressed="false"><i data-icon="file-text" data-size="14" data-stroke="2"></i><span class="chip-label" data-hu="Dokumentumok">Documents</span><span class="chip-count">3</span></button>
+						<button type="button" class="chip" aria-pressed="false"><i data-icon="presentation" data-size="14" data-stroke="2"></i><span class="chip-label" data-hu="Vásznak">Canvases</span><span class="chip-count">1</span></button>
+						<button type="button" class="chip" aria-pressed="false" disabled><i data-icon="image" data-size="14" data-stroke="2"></i><span class="chip-label" data-hu="Képek">Pictures</span><span class="chip-count">0</span></button>
+						<button type="button" class="chip is-hover" aria-pressed="false"><span class="chip-label" data-hu="Fölötte az egér">Hovered</span></button>
+						<button type="button" class="chip is-focus" aria-pressed="false"><span class="chip-label" data-hu="Fókuszban">Focused</span></button>
+					</div>
+					<span class="unified-tag">Unified: attached to a message</span>
+					<div class="chips">
+						<span class="chip chip--removable"><i data-icon="file-text" data-size="14" data-stroke="2"></i><span class="chip-label">q3-board-summary.md</span><button type="button" class="chip-remove" aria-label="Remove q3-board-summary.md"><i data-icon="x" data-size="13" data-stroke="2"></i></button></span>
+						<span class="chip chip--accent chip--removable"><i data-icon="sparkles" data-size="14" data-stroke="2"></i><span class="chip-label">Overview</span><span class="chip-meta">· ~2–5 min</span><button type="button" class="chip-remove" aria-label="Remove Overview"><i data-icon="x" data-size="13" data-stroke="2"></i></button></span>
+						<span class="chip chip--dashed"><i data-icon="clock" data-size="14" data-stroke="2"></i><span class="chip-label" data-hu="Sorban áll">Queued</span></span>
+					</div>
+					<span class="unified-tag">Unified: status pills and kind badges</span>
+					<div class="spec-row">
+						<span class="pill pill--neutral">Draft</span>
+						<span class="pill pill--accent"><span class="pill-dot"></span>Active</span>
+						<span class="pill pill--success"><span class="pill-dot"></span>Paid</span>
+						<span class="pill pill--warning"><span class="pill-dot"></span>Quiet 6 weeks</span>
+						<span class="pill pill--danger"><span class="pill-dot"></span>Unavailable</span>
+						<span class="pill" data-hu="Kijelölt">Outlined</span>
+					</div>
+					<div class="spec-row">
+						<span class="badge"><i data-icon="file-text" data-size="12" data-stroke="2"></i>Document</span>
+						<span class="badge"><i data-icon="presentation" data-size="12" data-stroke="2"></i>Canvas</span>
+						<span class="badge"><i data-icon="app-window" data-size="12" data-stroke="2"></i>App</span>
+						<span class="badge">CSV</span>
+						<span class="badge badge--accent" data-hu="Új">New</span>
+					</div>
+				</div>
+			</div>
+
+			<div class="compare">
+				<div class="compare-what">
+					<div class="today"><span class="today-tag">Today</span>
+						<ul><li><strong>15</strong> private spinners and about <strong>10</strong> skeleton recipes.</li></ul>
+					</div>
+					<p class="kit-note">One spinner (Lucide's loader). One skeleton recipe, a calm 2s pass, static under reduced motion. One progress bar.</p>
+				</div>
+				<div class="spec-col">
+					<span class="unified-tag">Unified: spinner, skeleton, progress</span>
+					<div class="spec-row">
+						<i class="spinner" data-icon="loader" data-size="14" data-stroke="2" role="status" aria-label="Loading"></i>
+						<i class="spinner" data-icon="loader" data-size="16" data-stroke="2"></i>
+						<i class="spinner" data-icon="loader" data-size="20" data-stroke="2"></i>
+						<i class="spinner muted" data-icon="loader" data-size="28" data-stroke="1.75"></i>
+						<span class="muted small" data-hu="Betöltés…">Loading…</span>
+					</div>
+					<div class="kit-grid" style="--col: 280px">
+						<div class="card">
+							<div class="skeleton-row" style="padding: 0 0 12px"><span class="skeleton skeleton-circle" style="--size: 36px"></span><div><span class="skeleton skeleton-line skeleton-line--title" style="--w: 55%"></span><span class="skeleton skeleton-line" style="--w: 80%"></span></div></div>
+							<div class="skeleton-row" style="padding: 0 0 12px"><span class="skeleton skeleton-circle" style="--size: 36px"></span><div><span class="skeleton skeleton-line skeleton-line--title" style="--w: 40%"></span><span class="skeleton skeleton-line" style="--w: 65%"></span></div></div>
+							<div class="skeleton-row" style="padding: 0"><span class="skeleton skeleton-circle" style="--size: 36px"></span><div><span class="skeleton skeleton-line skeleton-line--title" style="--w: 62%"></span><span class="skeleton skeleton-line" style="--w: 50%"></span></div></div>
+						</div>
+						<div class="card">
+							<span class="skeleton skeleton-line skeleton-line--title" style="--w: 45%"></span>
+							<span class="skeleton skeleton-line" style="--w: 100%"></span>
+							<span class="skeleton skeleton-line" style="--w: 92%"></span>
+							<span class="skeleton skeleton-line" style="--w: 70%"></span>
+							<span class="skeleton skeleton-block" style="--h: 90px; margin-top: 14px"></span>
+						</div>
+					</div>
+					<div class="stack" style="--gap: 12px; max-width: 420px">
+						<div><div class="row between small" style="margin-bottom: 6px"><span data-hu="Feltöltés">Uploading</span><span class="muted tabular">35%</span></div><div class="progress" role="progressbar" aria-valuenow="35" aria-valuemin="0" aria-valuemax="100" style="--value: 35%"><div class="progress-bar"></div></div></div>
+						<div><div class="row between small" style="margin-bottom: 6px"><span data-hu="A hely 64%-a használatban">64% of this chat's room used</span></div><div class="progress progress--warning" role="progressbar" aria-valuenow="64" aria-valuemin="0" aria-valuemax="100" style="--value: 64%"><div class="progress-bar"></div></div></div>
+						<div><div class="small" style="margin-bottom: 6px" data-hu="Folyamatban">Working</div><div class="progress progress--indeterminate" role="progressbar" aria-label="Working"><div class="progress-bar"></div></div></div>
+					</div>
+				</div>
+			</div>
+
+			<div class="compare">
+				<div class="compare-what">
+					<div class="today"><span class="today-tag">Today</span>
+						<ul><li><strong>45</strong> empty-state styles in <strong>32</strong> files.</li><li><strong>Five</strong> different "couldn't open" screens across the artifact kinds.</li></ul>
+					</div>
+					<p class="kit-note">An empty state is an icon, a title, one line and an action. "Couldn't open" is a quiet line and Try again; it is the same body for a Document, an App, a Canvas, a file and a picture.</p>
+				</div>
+				<div class="spec-col">
+					<span class="unified-tag">Unified: empty state</span>
+					<div class="kit-grid" style="--col: 280px">
+						<div class="card" style="padding: 0"><div class="empty"><span class="empty-icon"><i data-icon="library" data-size="20" data-stroke="1.75"></i></span><p class="empty-title" data-hu="Még nincs itt semmi">Nothing here yet</p><p class="empty-text" data-hu="Az Alfy által készített dokumentumok itt jelennek meg.">Documents Alfy makes in your chats will show up here.</p><div class="empty-actions"><button type="button" class="btn-secondary btn-sm"><i data-icon="upload" data-size="14" data-stroke="2"></i><span data-hu="Feltöltés">Upload</span></button></div></div></div>
+						<div class="card" style="padding: 0"><div class="empty empty--compact"><span class="empty-icon"><i data-icon="video" data-size="20" data-stroke="1.75"></i></span><p class="empty-title" data-hu="Még nincs videó">No videos yet</p><p class="empty-text" data-hu="Az Alfy által készített videók itt jelennek meg.">Videos Alfy makes in your chats will show here.</p></div></div>
+					</div>
+					<span class="unified-tag">Unified: "couldn't open", and the three states of one body</span>
+					<div class="seg seg--sm" role="group" aria-label="Body state">
+						<button type="button" class="seg-option" aria-pressed="false" data-set-state="loading" data-target="g-body" data-hu="Betöltés">Loading</button>
+						<button type="button" class="seg-option" aria-pressed="true" data-set-state="error" data-target="g-body" data-hu="Nem nyílik meg">Couldn't open</button>
+						<button type="button" class="seg-option" aria-pressed="false" data-set-state="ready" data-target="g-body" data-hu="Betöltve">Loaded</button>
+					</div>
+					<div class="state-host g-state-body" id="g-body" data-state="error" style="max-width: 640px">
+						<div data-when="loading" hidden>
+							<span class="skeleton skeleton-line skeleton-line--title" style="--w: 40%"></span>
+							<span class="skeleton skeleton-line" style="--w: 100%"></span>
+							<span class="skeleton skeleton-line" style="--w: 94%"></span>
+							<span class="skeleton skeleton-line" style="--w: 78%"></span>
+							<span class="skeleton skeleton-block" style="--h: 70px; margin-top: 14px"></span>
+						</div>
+						<div data-when="error">
+							<div class="cant-open"><p class="cant-open-line" data-hu="Nem sikerült megnyitni ezt a dokumentumot.">Couldn't open this document.</p><div class="cant-open-actions"><button type="button" class="btn-secondary btn-sm" data-set-state="loading" data-then="ready" data-delay="1400" data-target="g-body" data-hu="Újra">Try again</button><button type="button" class="btn-ghost btn-sm" data-hu="Letöltés helyette">Download instead</button></div></div>
+						</div>
+						<div data-when="ready" hidden>
+							<p style="font-size: 1.1rem; font-weight: 700; margin-bottom: 8px">Q3 board summary</p>
+							<p class="chat-text muted" style="margin-bottom: 10px">Revenue: $4.2M (+14% YoY). Enterprise grew fastest, and net revenue retention reached 112%.</p>
+							<div class="spec-row"><span class="badge">Document</span><span class="muted small" data-hu="Szerkesztve 2 napja">Edited 2 days ago</span></div>
+						</div>
+					</div>
+					<p class="kit-note" data-hu="A „Újra” a betöltést mutatja, majd megnyitja a dokumentumot.">Try again shows the loading body for a moment, then opens the document.</p>
+				</div>
+			</div>
+
+		</div>
+	</div>
+</section>

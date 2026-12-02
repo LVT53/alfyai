@@ -1,0 +1,168 @@
+<section data-topic="menus" data-title="C · Menus" data-hu-title="C · Menük">
+	<p class="kit-intro">Decision C: one menu and popover look. One surface on the <code>--menu-*</code> tokens (the composer's + menu), the rows of the conversation menu, and an anchored popover on the same surface. On a phone a menu can open as a bottom sheet. Menus close on Escape or an outside click, and the arrow keys move between rows.</p>
+	<div class="kit-pane" data-view="before">
+		<img class="shot" data-only="desktop" src="img/013-sidebar-conversation-menu-desktop.png" alt="Today, desktop: the sidebar row menu">
+		<img class="shot" data-only="desktop" src="img/014-composer-tools-menu-desktop.png" alt="Today, desktop: the composer's + menu, a different surface" style="margin-top: 16px">
+		<img class="shot" data-only="phone" src="img/014-composer-tools-menu-phone.png" alt="Today, phone: the composer's + menu">
+	</div>
+	<div class="kit-pane" data-view="after">
+		<div class="kit-sheet">
+
+			<div class="compare">
+				<div class="compare-what">
+					<div class="today"><span class="today-tag">Today</span>
+						<ul>
+							<li>About <strong>10</strong> menu and popover surfaces.</li>
+							<li>The menu tokens are used by only <strong>3</strong> files.</li>
+							<li>The same shadow is pasted into <strong>4</strong> files.</li>
+							<li>Composer popovers use <strong>3</strong> different radii.</li>
+						</ul>
+					</div>
+					<p class="kit-note">Rows: icon, label, optional hint, chevron or check. A danger row, a separator, a section label, a checked row, a switch row.</p>
+				</div>
+				<div class="spec-col">
+					<span class="unified-tag">Unified: click to open</span>
+					<div class="kit-stage" style="--stage-w: 760px; --stage-h: 440px">
+						<div class="kit-stage-body">
+							<div class="spec-row">
+								<button type="button" class="btn-secondary" data-menu="g-row-menu" aria-haspopup="menu" aria-expanded="false"><i data-icon="ellipsis" data-size="16" data-stroke="2"></i><span data-hu="Beszélgetés menü">Chat menu</span></button>
+								<button type="button" class="btn-secondary" data-menu="g-tools-menu" aria-haspopup="menu" aria-expanded="false"><i data-icon="plus" data-size="16" data-stroke="2"></i><span data-hu="Író menü">Composer menu</span></button>
+								<button type="button" class="btn-secondary" data-menu="g-filter-pop" aria-haspopup="dialog" aria-expanded="false"><i data-icon="filter" data-size="16" data-stroke="2"></i><span data-hu="Szűrő">Filter</span><span class="pill pill--accent">2</span></button>
+								<span class="tooltip"><button type="button" class="btn-icon-bare" aria-label="What is Thinking?" aria-describedby="g-tip-1"><i data-icon="info" data-size="16" data-stroke="2"></i></button><span class="tooltip-bubble" role="tooltip" id="g-tip-1" data-hu="Gondolkodás: Alfy hosszabban latolgat, mielőtt válaszol.">Thinking: Alfy considers for longer before it answers.</span></span>
+								<span class="kit-note" data-hu="Vidd fölé az egeret, vagy koppints az i-re.">Hover or tap the i.</span>
+							</div>
+							<!-- the menus: anywhere inside the stage; the harness places them next to their trigger -->
+							<div class="menu menu--sheet" id="g-row-menu" role="menu" aria-label="Chat options" hidden>
+								<button type="button" class="menu-item" role="menuitem"><i data-icon="pin-off" data-size="16" data-stroke="2"></i><span class="menu-text" data-hu="Levétel a sávról">Unpin from sidebar</span></button>
+								<button type="button" class="menu-item" role="menuitem"><i data-icon="pencil" data-size="16" data-stroke="2"></i><span class="menu-text" data-hu="Átnevezés">Rename</span></button>
+								<button type="button" class="menu-item" role="menuitem" data-submenu="g-move-menu" aria-haspopup="menu"><i data-icon="folder" data-size="16" data-stroke="2"></i><span class="menu-text" data-hu="Áthelyezés projektbe">Move to project</span><i class="menu-chevron" data-icon="chevron-right" data-size="15" data-stroke="2"></i></button>
+								<button type="button" class="menu-item" role="menuitem"><i data-icon="square-check" data-size="16" data-stroke="2"></i><span class="menu-text" data-hu="Kijelölés">Select</span></button>
+								<div class="menu-sep" role="separator"></div>
+								<button type="button" class="menu-item menu-item--danger" role="menuitem" data-toast="Delete asks first; see Dialogs"><i data-icon="trash-2" data-size="16" data-stroke="2"></i><span class="menu-text" data-hu="Törlés">Delete</span></button>
+							</div>
+							<div class="menu menu--sheet" id="g-move-menu" role="menu" aria-label="Move to project" hidden>
+								<button type="button" class="menu-item" role="menuitemradio" aria-checked="false"><i data-icon="folder" data-size="16" data-stroke="2"></i><span class="menu-text">Balatoni nyaralás</span><i class="menu-check" data-icon="check" data-size="15" data-stroke="2.2"></i></button>
+								<button type="button" class="menu-item" role="menuitemradio" aria-checked="true"><i data-icon="folder" data-size="16" data-stroke="2"></i><span class="menu-text">Q3 Revenue Program</span><i class="menu-check" data-icon="check" data-size="15" data-stroke="2.2"></i></button>
+								<div class="menu-sep" role="separator"></div>
+								<button type="button" class="menu-item" role="menuitem"><i data-icon="folder-plus" data-size="16" data-stroke="2"></i><span class="menu-text" data-hu="Új projekt">New project</span></button>
+							</div>
+							<div class="menu menu--wide menu--sheet" id="g-tools-menu" role="menu" aria-label="Composer menu" hidden>
+								<div class="menu-label" data-hu="Ehhez az üzenethez">This message</div>
+								<button type="button" class="menu-item" role="menuitem"><i data-icon="paperclip" data-size="16" data-stroke="2"></i><span class="menu-text" data-hu="Fájl csatolása">Attach file</span><span class="menu-hint">max 100 MB</span></button>
+								<button type="button" class="menu-item" role="menuitem"><i data-icon="library" data-size="16" data-stroke="2"></i><span class="menu-text" data-hu="A könyvtáradból">From your Library</span></button>
+								<button type="button" class="menu-item" role="menuitem"><i data-icon="sparkles" data-size="16" data-stroke="2"></i><span class="menu-text" data-hu="Képességek">Skills</span><span class="menu-hint" data-hu="9 elérhető">9 available</span><i class="menu-chevron" data-icon="chevron-right" data-size="15" data-stroke="2"></i></button>
+								<button type="button" class="menu-item" role="menuitem" disabled><i data-icon="orbit" data-size="16" data-stroke="2"></i><span class="menu-text" data-hu="Atlas-jelentés">Atlas report</span><span class="menu-hint" data-hu="Ki">Off</span><i class="menu-chevron" data-icon="chevron-right" data-size="15" data-stroke="2"></i></button>
+								<p class="menu-note" data-hu="Az Atlashoz be kell állítani a webes keresést.">Atlas requires web search to be set up.</p>
+								<div class="menu-label" data-hu="Kapcsolók">Switches</div>
+								<button type="button" class="menu-item" role="menuitemcheckbox" aria-checked="true"><i data-icon="brain" data-size="16" data-stroke="2"></i><span class="menu-text" data-hu="Gondolkodás">Thinking</span><span class="switch switch--sm switch--face" aria-hidden="true"></span></button>
+								<div class="menu-label" data-hu="Ehhez a beszélgetéshez">This conversation</div>
+								<button type="button" class="menu-item" role="menuitem"><i data-icon="cpu" data-size="16" data-stroke="2"></i><span class="menu-text" data-hu="Modell">Model</span><span class="menu-hint">Alfy 1</span><i class="menu-chevron" data-icon="chevron-down" data-size="15" data-stroke="2"></i></button>
+								<button type="button" class="menu-item" role="menuitem"><i data-icon="wand-sparkles" data-size="16" data-stroke="2"></i><span class="menu-text" data-hu="Stílus">Style</span><span class="menu-hint">AlfyAI</span><i class="menu-chevron" data-icon="chevron-down" data-size="15" data-stroke="2"></i></button>
+							</div>
+							<div class="popover menu--sheet" id="g-filter-pop" role="dialog" aria-label="Filter" hidden>
+								<p class="popover-title" data-hu="Szűrő">Filter</p>
+								<div class="menu-label" style="padding-left: 0" data-hu="Fajták">Kinds</div>
+								<label class="check"><input type="checkbox" class="checkbox" checked><span data-hu="Dokumentumok">Documents</span><span class="muted tabular" style="margin-left: auto">3</span></label>
+								<label class="check"><input type="checkbox" class="checkbox" checked><span data-hu="Vásznak">Canvases</span><span class="muted tabular" style="margin-left: auto">1</span></label>
+								<label class="check"><input type="checkbox" class="checkbox"><span data-hu="Képek">Pictures</span><span class="muted tabular" style="margin-left: auto">0</span></label>
+								<div class="menu-sep" role="separator"></div>
+								<label class="check"><input type="checkbox" class="checkbox"><span data-hu="Csak projektben lévők">Only items in a project</span></label>
+								<div class="menu-label" style="padding-left: 0" data-hu="Rendezés">Sort</div>
+								<div role="radiogroup" aria-label="Sort">
+									<label class="check"><input type="radio" class="radio" name="g-sort" checked><span data-hu="Legújabb">Newest</span></label>
+									<label class="check"><input type="radio" class="radio" name="g-sort"><span data-hu="Név">Name</span></label>
+								</div>
+								<div class="row end" style="margin-top: 12px"><button type="button" class="btn-ghost btn-sm" data-close data-hu="Törlés">Clear</button><button type="button" class="btn-primary btn-sm" data-close data-hu="Kész">Apply</button></div>
+							</div>
+						</div>
+					</div>
+
+					<span class="unified-tag" style="margin-top: 8px">Unified: every row kind, drawn open</span>
+					<div class="spec-row" style="align-items: flex-start; gap: 24px">
+						<div class="menu menu--static" role="menu" aria-label="All row kinds">
+							<div class="menu-label" data-hu="Szakasz címke">Section label</div>
+							<button type="button" class="menu-item" role="menuitem"><i data-icon="paperclip" data-size="16" data-stroke="2"></i><span class="menu-text" data-hu="Ikon és felirat">Icon and label</span></button>
+							<button type="button" class="menu-item" role="menuitem"><i data-icon="library" data-size="16" data-stroke="2"></i><span class="menu-text" data-hu="Súgóval">With a hint</span><span class="menu-hint" data-hu="max 100 MB">max 100 MB</span></button>
+							<button type="button" class="menu-item" role="menuitem"><i data-icon="folder" data-size="16" data-stroke="2"></i><span class="menu-text" data-hu="Almenüvel">With a submenu</span><i class="menu-chevron" data-icon="chevron-right" data-size="15" data-stroke="2"></i></button>
+							<button type="button" class="menu-item is-hover" role="menuitem"><i data-icon="pencil" data-size="16" data-stroke="2"></i><span class="menu-text" data-hu="Fölötte az egér">Hovered</span></button>
+							<button type="button" class="menu-item is-focus" role="menuitem"><i data-icon="keyboard" data-size="16" data-stroke="2"></i><span class="menu-text" data-hu="Fókuszban">Focused</span></button>
+							<button type="button" class="menu-item" role="menuitem" disabled><i data-icon="lock" data-size="16" data-stroke="2"></i><span class="menu-text" data-hu="Letiltva">Disabled</span></button>
+							<div class="menu-sep" role="separator"></div>
+							<button type="button" class="menu-item" role="menuitemradio" aria-checked="true"><i data-icon="check" data-size="16" data-stroke="2" style="visibility: hidden"></i><span class="menu-text" data-hu="Kijelölt sor">Checked row</span><i class="menu-check" data-icon="check" data-size="15" data-stroke="2.2"></i></button>
+							<button type="button" class="menu-item" role="menuitemradio" aria-checked="false"><i data-icon="check" data-size="16" data-stroke="2" style="visibility: hidden"></i><span class="menu-text" data-hu="Másik sor">Another row</span><i class="menu-check" data-icon="check" data-size="15" data-stroke="2.2"></i></button>
+							<div class="menu-sep" role="separator"></div>
+							<button type="button" class="menu-item menu-item--danger" role="menuitem"><i data-icon="trash-2" data-size="16" data-stroke="2"></i><span class="menu-text" data-hu="Veszélyes sor">Danger row</span></button>
+						</div>
+						<div class="spec-col" style="max-width: 240px">
+							<div class="popover popover--static"><p class="popover-title" data-hu="Felugró panel">Popover</p><p class="popover-text" data-hu="Ugyanaz a felület, szabad tartalommal.">The same surface, holding free content.</p><button type="button" class="btn-secondary btn-sm" data-hu="Művelet">Action</button></div>
+							<div class="spec-row"><span class="tooltip tooltip--static tooltip--start" style="margin-bottom: 44px"><button type="button" class="btn-icon-bare" aria-label="Tooltip look"><i data-icon="info" data-size="16" data-stroke="2"></i></button><span class="tooltip-bubble" role="tooltip" data-hu="A súgó megjelenése.">The tooltip's look.</span></span></div>
+							<div class="spec-row"><span class="muted small" data-hu="Billentyű jelzés:">Keyboard hint:</span><kbd class="kbd">⌘K</kbd><kbd class="kbd">Esc</kbd><span class="kit-note" data-hu="(érintőn rejtve)">(hidden on touch)</span></div>
+						</div>
+					</div>
+
+					<span class="unified-tag" style="margin-top: 8px">On a phone: the same menu as a bottom sheet</span>
+					<div class="kit-stage" data-device="phone" style="--stage-w: 390px; --stage-h: 460px">
+						<div class="kit-stage-body">
+							<div class="g-fakepage"><div class="g-fakeline" style="width: 55%"></div><div class="g-fakeline"></div><div class="g-fakeline" style="width: 80%"></div></div>
+							<div class="spec-row"><button type="button" class="btn-secondary" data-menu="g-sheet-menu" aria-haspopup="menu" aria-expanded="false"><i data-icon="ellipsis" data-size="16" data-stroke="2"></i><span data-hu="Menü sheetként">Menu as a sheet</span></button></div>
+							<div class="menu menu--sheet" id="g-sheet-menu" role="menu" aria-label="Chat options" hidden>
+								<button type="button" class="menu-item" role="menuitem"><i data-icon="pencil" data-size="16" data-stroke="2"></i><span class="menu-text" data-hu="Átnevezés">Rename</span></button>
+								<button type="button" class="menu-item" role="menuitem"><i data-icon="folder" data-size="16" data-stroke="2"></i><span class="menu-text" data-hu="Áthelyezés projektbe">Move to project</span><i class="menu-chevron" data-icon="chevron-right" data-size="15" data-stroke="2"></i></button>
+								<button type="button" class="menu-item" role="menuitem"><i data-icon="pin" data-size="16" data-stroke="2"></i><span class="menu-text" data-hu="Kitűzés">Pin</span></button>
+								<div class="menu-sep" role="separator"></div>
+								<button type="button" class="menu-item menu-item--danger" role="menuitem"><i data-icon="trash-2" data-size="16" data-stroke="2"></i><span class="menu-text" data-hu="Törlés">Delete</span></button>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<h2 class="kit-h2" data-hu="Szélesebb menük és felugró panelek">Wider menus and popovers</h2>
+			<p class="kit-note" data-hu="A szélesség előbeállítás (popover--sm 17rem, --md 20rem, --card 22,5rem, --cols 22rem) vagy a --popover-w; sosem lóg ki a keretből. Az oszlopos menü egy .menu-cols rács .menu-tile csempékkel (telefonon egy oszlop).">A width is a preset (popover--sm 17rem, --md 20rem, --card 22.5rem, --cols 22rem) or --popover-w; it never runs past the frame. A menu in columns is a .menu-cols grid of .menu-tile tiles (one column on a phone).</p>
+			<div class="kit-grid" style="--col: 360px">
+				<div class="g-cell">
+					<div class="menu menu--static menu--cols" role="menu" aria-label="Composer menu">
+						<div class="menu-label" data-hu="Ehhez az üzenethez">This message</div>
+						<div class="menu-cols" role="presentation">
+							<button type="button" class="menu-item menu-tile" role="menuitem"><i class="menu-tile-lead" data-icon="paperclip" data-size="16" data-stroke="2"></i><span class="menu-tile-label" data-hu="Fájl csatolása">Attach file</span><span class="menu-tile-value" data-hu="legfeljebb 100 MB">max 100 MB</span></button>
+							<button type="button" class="menu-item menu-tile" role="menuitem"><i class="menu-tile-lead" data-icon="library" data-size="16" data-stroke="2"></i><span class="menu-tile-label" data-hu="A könyvtáradból">From your Library</span></button>
+							<button type="button" class="menu-item menu-tile" role="menuitem" aria-haspopup="menu"><i class="menu-tile-lead" data-icon="sparkles" data-size="16" data-stroke="2"></i><span class="menu-tile-label" data-hu="Képességek">Skills</span><span class="menu-tile-value" data-hu="2 bekapcsolva">2 on</span><i class="menu-tile-end" data-icon="chevron-right" data-size="15" data-stroke="2"></i></button>
+							<button type="button" class="menu-item menu-tile is-selected" role="menuitem" aria-haspopup="menu"><i class="menu-tile-lead" data-icon="orbit" data-size="16" data-stroke="2"></i><span class="menu-tile-label" data-hu="Atlas jelentés">Atlas report</span><span class="menu-tile-value" data-hu="Alapos">Thorough</span><i class="menu-tile-end" data-icon="chevron-right" data-size="15" data-stroke="2"></i></button>
+						</div>
+						<div class="menu-label" data-hu="Kapcsolók">Switches</div>
+						<button type="button" class="menu-item" role="menuitemcheckbox" aria-checked="true"><i data-icon="brain" data-size="16" data-stroke="2"></i><span class="menu-text" data-hu="Gondolkodás">Thinking</span><span class="switch switch--sm switch--face" aria-hidden="true"></span></button>
+					</div>
+					<div class="kit-label">menu--cols + menu-cols + menu-tile (is-selected on the last)</div>
+				</div>
+				<div class="g-cell">
+					<div class="popover popover--static popover--flush popover--cols" style="--popover-w: 30rem" role="group" aria-label="Use my connections">
+						<div class="popover-head"><div class="grow"><p class="popover-title" data-hu="Kapcsolataim használata">Use my connections</p><p class="popover-text" data-hu="5-ből 4 fiók bekapcsolva">4 of 5 accounts enabled</p></div><button type="button" class="switch" role="switch" aria-checked="true" aria-label="Use my connections"></button></div>
+						<div class="menu-cols">
+							<div class="menu-tile menu-tile--soft"><span class="menu-tile-mark"><i data-icon="mail" data-size="14" data-stroke="2"></i></span><span class="menu-tile-label">Gmail</span><span class="menu-tile-value">dora@example.com · read</span><span class="menu-tile-end"><button type="button" class="switch switch--sm" role="switch" aria-checked="true" aria-label="Gmail"></button></span></div>
+							<div class="menu-tile menu-tile--soft"><span class="menu-tile-mark"><i data-icon="calendar" data-size="14" data-stroke="2"></i></span><span class="menu-tile-label" data-hu="Naptár">Calendar</span><span class="menu-tile-value" data-hu="olvasás és írás">read and write</span><span class="menu-tile-end"><button type="button" class="switch switch--sm" role="switch" aria-checked="true" aria-label="Calendar"></button></span></div>
+							<div class="menu-tile menu-tile--soft"><span class="menu-tile-mark"><i data-icon="folder" data-size="14" data-stroke="2"></i></span><span class="menu-tile-label" data-hu="Fájlok">Files</span><span class="menu-tile-value" data-hu="olvasás">read</span><span class="menu-tile-end"><button type="button" class="switch switch--sm" role="switch" aria-checked="false" aria-label="Files"></button></span></div>
+							<div class="menu-tile menu-tile--soft"><span class="menu-tile-mark"><i data-icon="play" data-size="14" data-stroke="2"></i></span><span class="menu-tile-label">Plex</span><span class="menu-tile-value" data-hu="olvasás">read</span><span class="menu-tile-end"><button type="button" class="switch switch--sm" role="switch" aria-checked="true" aria-label="Plex"></button></span></div>
+						</div>
+						<div class="popover-foot"><i class="icon--warning" data-icon="triangle-alert" data-size="13" data-stroke="2"></i><p class="popover-text" data-hu="A Gmail figyelmet kér">Gmail needs attention</p><button type="button" class="btn-secondary btn-sm" data-hu="Kezelés">Manage</button></div>
+					</div>
+					<div class="kit-label">popover--flush + popover--cols (--popover-w: 30rem) + popover-head + menu-cols + menu-tile--soft + popover-foot</div>
+				</div>
+				<div class="g-cell">
+					<div class="menu menu--static" role="listbox" aria-label="Commands">
+						<button type="button" class="menu-item is-hover" role="option"><i data-icon="sparkles" data-size="16" data-stroke="2"></i><span class="menu-text" data-hu="Képesség">Skill <span class="menu-token">/skill</span></span><span class="menu-hint" data-hu="Egy képesség futtatása">Run a skill</span></button>
+						<button type="button" class="menu-item" role="option"><i data-icon="library" data-size="16" data-stroke="2"></i><span class="menu-text" data-hu="Könyvtár">Library <span class="menu-token">/library</span></span><span class="menu-hint" data-hu="Fájl a könyvtárból">A file from your Library</span></button>
+						<div class="menu-empty" data-hu="Nincs ilyen parancs">No commands found</div>
+					</div>
+					<div class="kit-label">menu-token, menu-empty; .menu--tray pins it above a composer (wide hints, hidden on a phone)</div>
+				</div>
+				<div class="g-cell">
+					<div class="popover popover--static popover--sm"><p class="popover-title">popover--sm</p><p class="popover-text" data-hu="17rem">17rem</p></div>
+					<div class="popover popover--static popover--md" style="margin-top: 8px"><p class="popover-title">popover--md</p><p class="popover-text" data-hu="20rem">20rem</p></div>
+					<div class="popover popover--static popover--card" style="margin-top: 8px"><p class="popover-title">popover--card</p><p class="popover-text" data-hu="22,5rem, tágas belső margó">22.5rem, roomy padding</p><div class="field"><label class="field-label" for="g-pop-f1" data-hu="Cím">Link</label><input class="input" id="g-pop-f1"></div><div class="field"><label class="field-label" for="g-pop-f2" data-hu="Szöveg">Text</label><input class="input" id="g-pop-f2"></div></div>
+					<div class="kit-label">the width presets; a field in a popover has 12px under it</div>
+				</div>
+			</div>
+
+		</div>
+	</div>
+</section>

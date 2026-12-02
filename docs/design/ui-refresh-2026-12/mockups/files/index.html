@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Files and Documents</title>
+<link rel="stylesheet" href="../kit/kit.css">
+<link rel="stylesheet" href="files.css">
+</head>
+<body data-kit-name="Files and Documents">
+<main class="kit-main">
+
+	<!-- ============================================================ file-card -->
+	<section data-topic="file-card" data-title="File card">
+		<p class="kit-intro">A file Alfy makes is the one artifact kind that still looks like a log line. It becomes a card in the same family as Documents, Apps and pictures: a tile, a name, one line of facts, and two clear actions.</p>
+
+		<h2 class="kit-h2">What changes</h2>
+		<ul class="kit-changes">
+			<li>A file is drawn as a log line ("✓ Created balatoni-koltseg… 176 B") with a sub-row of 24px buttons in 11.5px text. It becomes a card like the App and picture cards.</li>
+			<li>Every file wears the same 14px icon. The tile now follows the type: spreadsheet, text, picture, anything else.</li>
+			<li>Open is small text beside an icon-only download. Now it is "Open ›" and a download button, both 44px on a phone.</li>
+			<li>A turn that makes three files stacks three log lines. Now it is one card, "3 files", with a row per file.</li>
+			<li>"Retry" here, "Try again" on Apps and pictures. It is "Try again" everywhere, and a failure says what happened in plain words.</li>
+		</ul>
+
+		<div class="kit-controls">
+			<span class="small muted">State</span>
+			<div class="seg seg--sm" role="group" aria-label="Card state" data-fl-seg="fc-state">
+				<button type="button" class="seg-option" aria-pressed="false" data-value="making">Making</button>
+				<button type="button" class="seg-option" aria-pressed="true" data-value="done">Done</button>
+				<button type="button" class="seg-option" aria-pressed="false" data-value="failed">Failed</button>
+				<button type="button" class="seg-option" aria-pressed="false" data-value="deleted">Deleted</button>
+				<button type="button" class="seg-option" aria-pressed="false" data-value="multi">3 files</button>
+			</div>
+			<span class="fl-legend" aria-label="File type tiles">
+				<span class="fl-legend-item"><span class="tile tile--sm tile--accent"><i data-icon="file-spreadsheet" data-size="16" data-stroke="1.75"></i></span>CSV</span>
+				<span class="fl-legend-item"><span class="tile tile--sm tile--accent"><i data-icon="file-text" data-size="16" data-stroke="1.75"></i></span>PDF, DOCX</span>
+				<span class="fl-legend-item"><span class="tile tile--sm tile--accent"><i data-icon="file-image" data-size="16" data-stroke="1.75"></i></span>Picture</span>
+				<span class="fl-legend-item"><span class="tile tile--sm tile--accent"><i data-icon="file" data-size="16" data-stroke="1.75"></i></span>ZIP, other</span>
+			</span>
+		</div>
+
+		<div class="kit-pane" data-view="before">
+			<div class="kit-figs">
+				<figure class="kit-fig" data-only="desktop">
+					<img class="shot" src="img/fc-before-desktop.png" alt="Today, desktop: a produced file as a log line with a sub-row of small buttons, above an App card">
+					<figcaption>Today: the file is a log line; the App below is a card.</figcaption>
+					<details class="kit-fig-full"><summary>Show the full frame</summary><img class="shot" src="img/fc-full-desktop.jpg" alt="Today, desktop: the whole chat"></details>
+				</figure>
+				<figure class="kit-fig kit-fig--phone" data-only="phone">
+					<img class="shot" src="img/fc-before-phone.png" alt="Today, phone: a produced file as a log line with small Open and download buttons, above an App card">
+					<figcaption>Today: Open and download are about 24px.</figcaption>
+					<details class="kit-fig-full"><summary>Show the full frame</summary><img class="shot" src="img/fc-full-phone.jpg" alt="Today, phone: the whole chat"></details>
+				</figure>
+			</div>
+		</div>
+
+		<div class="kit-pane" data-view="after">
+			<div class="frame-desktop"><div class="app" id="fc-d"></div></div>
+			<div class="frame-phone"><div class="app app--col" id="fc-m"></div></div>
+		</div>
+
+	</section>
+
+	<!-- ============================================================ file-panel -->
+	<section data-topic="file-panel" data-title="File panel">
+		<p class="kit-intro">An uploaded file or an Atlas report in the side panel. It gets the same one-line header as the other kinds, and one History instead of a second version system.</p>
+
+		<h2 class="kit-h2">What changes</h2>
+		<ul class="kit-changes">
+			<li>The header stacks four pieces: an uppercase "ACTIVE DOCUMENT", a source pill with a sparkle, a status badge and a round compare toggle. Now: a back crumb, the name, and one meta line.</li>
+			<li>On a phone the eyebrow and pills are about 10px. The meta line is one 12.5px line, and Download and ⋯ open as sheets.</li>
+			<li>Files have their own "Version History" chips and a side-by-side Compare beside the History the other kinds use. Now there is one History (the clock), with "Compare with now" and "Restore".</li>
+			<li>The Atlas report's Download is a hand-built menu: 30px rows, no keyboard, no phone sheet. Now it is the kit menu: arrow keys, Escape, and a bottom sheet on a phone.</li>
+			<li>Rename, Add to project, what Alfy read and Delete are spread around or missing. They are one ⋯ menu.</li>
+		</ul>
+
+		<div class="kit-controls">
+			<span class="small muted">File</span>
+			<div class="seg seg--sm" role="group" aria-label="File" data-fl-seg="fp-file">
+				<button type="button" class="seg-option" aria-pressed="true" data-value="seg">Uploaded CSV</button>
+				<button type="button" class="seg-option" aria-pressed="false" data-value="atlas">Atlas report</button>
+			</div>
+			<span class="small muted">Opened from</span>
+			<div class="seg seg--sm" role="group" aria-label="Opened from" data-fl-seg="fp-from">
+				<button type="button" class="seg-option" aria-pressed="true" data-value="chat">This chat</button>
+				<button type="button" class="seg-option" aria-pressed="false" data-value="kb">Knowledge Base</button>
+			</div>
+			<span class="kit-note">Try Download (the Atlas report offers three formats), the clock, and ⋯.</span>
+		</div>
+
+		<div class="kit-pane" data-view="before">
+			<div class="kit-figs">
+				<figure class="kit-fig" data-only="desktop">
+					<img class="shot" src="img/fp-before-desktop-kb.png" alt="Today, desktop: an uploaded file opened from Knowledge, with the ACTIVE DOCUMENT eyebrow and the Knowledge Base pill">
+					<figcaption>Opened from Knowledge: eyebrow, name, pill.</figcaption>
+					<details class="kit-fig-full"><summary>Show the full frame</summary><img class="shot" src="img/fp-full-desktop-kb.jpg" alt="Today, desktop: the whole panel"></details>
+				</figure>
+				<figure class="kit-fig" data-only="desktop">
+					<img class="shot" src="img/fp-before-desktop-chat.png" alt="Today, desktop: a file opened from the chat, with a This chat crumb in capitals">
+					<figcaption>Opened from a chat: capitals crumb, no History.</figcaption>
+					<details class="kit-fig-full"><summary>Show the full frame</summary><img class="shot" src="img/fp-full-desktop-chat.jpg" alt="Today, desktop: the whole window"></details>
+				</figure>
+				<figure class="kit-fig kit-fig--phone" data-only="phone">
+					<img class="shot" src="img/fp-before-phone-kb.png" alt="Today, phone: the header with its small eyebrow and pill">
+					<figcaption>Opened from Knowledge.</figcaption>
+					<details class="kit-fig-full"><summary>Show the full frame</summary><img class="shot" src="img/fp-full-phone-kb.jpg" alt="Today, phone: the whole panel"></details>
+				</figure>
+				<figure class="kit-fig kit-fig--phone" data-only="phone">
+					<img class="shot" src="img/fp-before-phone-chat.png" alt="Today, phone: a file opened from the chat">
+					<figcaption>Opened from a chat.</figcaption>
+					<details class="kit-fig-full"><summary>Show the full frame</summary><img class="shot" src="img/fp-full-phone-chat.jpg" alt="Today, phone: the whole window"></details>
+				</figure>
+			</div>
+		</div>
+
+		<div class="kit-pane" data-view="after">
+			<div class="frame-desktop"><div class="app" id="fp-d"></div></div>
+			<div class="frame-phone"><div class="app app--col" id="fp-m"></div></div>
+		</div>
+
+	</section>
+
+	<!-- ============================================================ viewer -->
+	<section data-topic="viewer" data-title="Viewer">
+		<p class="kit-intro">PDFs and pictures get one floating control chip, modelled on the Canvas zoom chip, and the same loading and error bodies as every other kind.</p>
+
+		<h2 class="kit-h2">What changes</h2>
+		<ul class="kit-changes">
+			<li>The zoom buttons are the characters "-" and "+", about 30px, with no hover, focus or phone styling. Now: one chip with Lucide icons, 36px on desktop and 44px on touch.</li>
+			<li>Loading is a hand-made 40px spinner. Now it is a skeleton in the shape of the page.</li>
+			<li>Empty, unsupported and error cards each use their own radius. Now there is one "Couldn't open this file." body with "Try again" and "Download instead".</li>
+			<li>PDFs and photos pinch differently from generated pictures. Now ⌘/Ctrl + wheel and a two-finger pinch zoom everything the same way.</li>
+		</ul>
+
+		<div class="kit-controls">
+			<span class="small muted">File</span>
+			<div class="seg seg--sm" role="group" aria-label="File" data-fl-seg="vw-kind">
+				<button type="button" class="seg-option" aria-pressed="true" data-value="pdf">PDF</button>
+				<button type="button" class="seg-option" aria-pressed="false" data-value="pic">Picture</button>
+			</div>
+			<span class="small muted">State</span>
+			<div class="seg seg--sm" role="group" aria-label="State" data-fl-seg="vw-state">
+				<button type="button" class="seg-option" aria-pressed="true" data-value="ready">Loaded</button>
+				<button type="button" class="seg-option" aria-pressed="false" data-value="loading">Loading</button>
+				<button type="button" class="seg-option" aria-pressed="false" data-value="error">Error</button>
+			</div>
+			<span class="kit-note">Zoom with the chip, ⌘/Ctrl + wheel, or a two-finger pinch. Fit is "fit to width" for a PDF and "fit to view" for a picture.</span>
+		</div>
+
+		<div class="kit-pane" data-view="before">
+			<div class="kit-figs">
+				<figure class="kit-fig" data-only="desktop">
+					<img class="shot" src="img/vw-before-desktop-pdf.png" alt="Today, desktop: a PDF with a toolbar of page buttons and tiny - and + zoom buttons">
+					<figcaption>Today, PDF: page field and "-" "100%" "+".</figcaption>
+					<details class="kit-fig-full"><summary>Show the full frame</summary><img class="shot" src="img/vw-full-desktop-pdf.jpg" alt="Today, desktop: the whole PDF panel"></details>
+				</figure>
+				<figure class="kit-fig" data-only="desktop">
+					<img class="shot" src="img/vw-before-desktop-pic.png" alt="Today, desktop: a picture with a toolbar of - + and Fit">
+					<figcaption>Today, picture: the same toolbar, plus Fit.</figcaption>
+					<details class="kit-fig-full"><summary>Show the full frame</summary><img class="shot" src="img/vw-full-desktop-pic.jpg" alt="Today, desktop: the whole picture panel"></details>
+				</figure>
+				<figure class="kit-fig kit-fig--phone" data-only="phone">
+					<img class="shot" src="img/vw-before-phone-pdf.png" alt="Today, phone: a PDF with the toolbar">
+					<figcaption>Today, PDF on a phone.</figcaption>
+					<details class="kit-fig-full"><summary>Show the full frame</summary><img class="shot" src="img/vw-full-phone-pdf.jpg" alt="Today, phone: the whole PDF panel"></details>
+				</figure>
+				<figure class="kit-fig kit-fig--phone" data-only="phone">
+					<img class="shot" src="img/vw-before-phone-pic.png" alt="Today, phone: a picture with the toolbar">
+					<figcaption>Today, picture on a phone.</figcaption>
+					<details class="kit-fig-full"><summary>Show the full frame</summary><img class="shot" src="img/vw-full-phone-pic.jpg" alt="Today, phone: the whole picture panel"></details>
+				</figure>
+			</div>
+		</div>
+
+		<div class="kit-pane" data-view="after">
+			<div class="frame-desktop"><div class="app" id="vw-d"></div></div>
+			<div class="frame-phone"><div class="app app--col" id="vw-m"></div></div>
+		</div>
+
+	</section>
+
+	<!-- ============================================================ documents -->
+	<section data-topic="documents" data-title="Documents">
+		<p class="kit-intro">Knowledge → Documents, the list everyone opens sometimes. It keeps the serif title and borrows the Memory tab's quiet look: one toolbar row, quiet rows, no table by default. The Memory | Documents tabs become the shared section index.</p>
+
+		<h2 class="kit-h2">What changes</h2>
+		<ul class="kit-changes">
+			<li>A full-width Memory | Documents tab bar sits above everything, and Settings and Administration had one too. They share one section index now: Memory and Documents in a list on the left, a count on each. On a phone it is one button that names the section you are in; a tap opens the list as a sheet.</li>
+			<li>Open a file on desktop and the panel docks beside the page, which leaves it about 520px wide. The index then becomes that same button (the phone layout), so the list keeps its width.</li>
+			<li>Seven layers come before the first file (eyebrow, summary line, seven chips, tinted toolbar, nine-column table, bulk bar, pager). Now: a search field, one Filter button and Upload, then the list. On a phone the first file starts about 43% down the screen, not 60%.</li>
+			<li>The kind chips and the "Sort by" select move into Filter, which shows how many are active. Active filters are chips you can remove.</li>
+			<li>Rows are quiet: a tile (or a thumbnail), a title that wraps to two lines and never squeezes, one line of facts, and ⋯. Grouped by time.</li>
+			<li>Today's menus and 17 one-off button styles become one ⋯ menu. The names follow the Guide: Canvases, Pictures, "What Alfy read from it".</li>
+			<li>Select mode shows checkboxes and a floating bulk bar. A desktop-only Table view is five columns with sentence-case headers you can sort.</li>
+			<li>"Show more" replaces the pager. A failure is a toast with Retry, not a banner you cannot dismiss.</li>
+		</ul>
+
+		<div class="kit-controls">
+			<label class="check"><input type="checkbox" class="checkbox" id="dm-group" checked><span>Group by time</span></label>
+			<label class="check"><input type="checkbox" class="checkbox" id="dm-fail"><span>Simulate a failure on Download, Rename and Delete</span></label>
+			<span class="kit-note">Try: Memory in the index, type "q3", Filter → Videos (empty state), ⋯ → Select, Table (desktop), Delete, open a file.</span>
+		</div>
+
+		<div class="kit-pane" data-view="before">
+			<div class="kit-figs">
+				<figure class="kit-fig" data-only="desktop">
+					<img class="shot" src="img/dm-before-desktop.png" alt="Today, desktop: Knowledge Documents with the eyebrow, summary line, seven chips, toolbar and a nine-column table">
+					<figcaption>Today: seven layers before the first row.</figcaption>
+				</figure>
+				<figure class="kit-fig" data-only="desktop">
+					<img class="shot" src="img/dm-before-desktop-bulk.png" alt="Today, desktop: two rows ticked and the bulk bar at the end of the list">
+					<figcaption>Today: the bulk bar sits at the end of the list.</figcaption>
+					<details class="kit-fig-full"><summary>Show the full frame</summary><img class="shot" src="img/dm-full-desktop-bulk.jpg" alt="Today, desktop: the whole window with the bulk bar"></details>
+				</figure>
+				<figure class="kit-fig kit-fig--phone" data-only="phone">
+					<img class="shot" src="img/dm-before-phone.png" alt="Today, phone: Knowledge Documents; the first file starts about 60% down the screen">
+					<figcaption>Today: the first file starts 60% down.</figcaption>
+				</figure>
+			</div>
+		</div>
+
+		<div class="kit-pane" data-view="after">
+			<div class="frame-desktop"><div class="app" id="dm-d"></div></div>
+			<div class="frame-phone"><div class="app app--col" id="dm-m"></div></div>
+		</div>
+
+		<h2 class="kit-h2">Open questions for the owner</h2>
+		<p class="kit-note">With two items (Memory, Documents) the Knowledge Base index is a second narrow rail beside the 300px sidebar on a desktop. You passed over this one, so it is built as a rail. If it feels odd, a short index (three items or fewer) can collapse into the &ldquo;current section&rdquo; button on a desktop too. Keep the rail?</p>
+
+	</section>
+
+</main>
+
+<div hidden aria-hidden="true">
+	<img id="fl-img-photo" src="img/photo.jpg" alt="">
+	<img id="fl-img-thumb-balaton" src="img/thumb-balaton.jpg" alt="">
+	<img id="fl-img-thumb-tiles" src="img/thumb-tiles.png" alt="">
+</div>
+
+<script src="../kit/icons.js"></script>
+<script src="files-data.js"></script>
+<script src="files.js"></script>
+<script src="files-docs-data.js"></script>
+<script src="files-docs.js"></script>
+<script src="../kit/kit.js"></script>
+</body>
+</html>

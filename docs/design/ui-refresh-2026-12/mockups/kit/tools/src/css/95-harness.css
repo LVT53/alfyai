@@ -1,0 +1,667 @@
+/* ==========================================================================
+   15. HARNESS: the top bar, topics, frames, Before/After panes, page furniture
+   kit.js builds the bar; pages only write <section data-topic>, panes and frames.
+   ========================================================================== */
+.kit-bar {
+	position: sticky;
+	top: 0;
+	z-index: 100;
+	border-bottom: 1px solid var(--border-default);
+	background-color: var(--surface-page);
+}
+.kit-bar-inner {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 16px;
+	max-width: 1480px;
+	margin: 0 auto;
+	padding: 8px 16px;
+}
+.kit-name {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 0.9375rem;
+	font-weight: 700;
+	line-height: 1.3;
+}
+.kit-opts-toggle {
+	display: none;
+	margin-left: auto;
+}
+.kit-ctls {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 14px;
+	margin-left: auto;
+}
+.kit-ctl {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+.kit-ctl-label {
+	font-size: 0.6875rem;
+	line-height: 1;
+	color: var(--text-muted);
+}
+.kit-bar .seg {
+	flex: none;
+}
+.kit-bar .seg-option {
+	min-height: 30px;
+	padding: 0.15rem 0.6rem;
+	font-size: 0.75rem;
+}
+.kit-tabs {
+	display: flex;
+	flex: 1 0 100%;
+	gap: 4px;
+	min-width: 0;
+	overflow-x: auto;
+	padding-bottom: 2px;
+	scrollbar-width: none;
+}
+.kit-tabs::-webkit-scrollbar {
+	display: none;
+}
+.kit-tab {
+	flex: none;
+	min-height: max(32px, var(--hit));
+	padding: 0.3rem 0.8rem;
+	border: 1px solid transparent;
+	border-radius: var(--radius-full);
+	background: none;
+	color: var(--text-secondary);
+	font-size: 0.8125rem;
+	line-height: 1.25;
+	white-space: nowrap;
+	cursor: pointer;
+	transition:
+		background-color var(--duration-standard) var(--ease-out),
+		color var(--duration-standard) var(--ease-out);
+}
+.kit-tab:hover {
+	background-color: var(--surface-elevated);
+	color: var(--text-primary);
+}
+.kit-tab[aria-selected="true"] {
+	border-color: var(--border-default);
+	background-color: var(--surface-elevated);
+	color: var(--text-primary);
+	font-weight: 700;
+}
+.kit-tab:focus-visible {
+	outline-offset: -2px;
+}
+@media (max-width: 899px) {
+	.kit-opts-toggle {
+		display: inline-flex;
+	}
+	.kit-ctls {
+		display: none;
+		flex: 1 0 100%;
+		flex-direction: column;
+		align-items: stretch;
+		margin-left: 0;
+	}
+	.kit-bar.is-open .kit-ctls {
+		display: flex;
+	}
+	.kit-ctl {
+		justify-content: space-between;
+	}
+	.kit-ctl-label {
+		font-size: 0.75rem;
+	}
+}
+@media (max-width: 699px) {
+	.kit-bar-inner {
+		padding: 8px 12px;
+	}
+}
+
+.kit-main {
+	max-width: 1480px;
+	min-width: 0;
+	margin: 0 auto;
+	padding: 16px 16px 64px;
+}
+[data-device="phone"].kit-main {
+	padding-right: 12px;
+	padding-left: 12px;
+}
+.kit-main > section[data-topic] {
+	min-width: 0;
+}
+.kit-intro {
+	max-width: 70ch;
+	margin: 0 0 var(--space-md);
+	font-size: 0.9375rem;
+	line-height: 1.6;
+	color: var(--text-secondary);
+}
+.kit-h2 {
+	margin: var(--space-lg) 0 var(--space-sm);
+	font-size: 1.0625rem;
+	font-weight: 700;
+	line-height: 1.3;
+}
+.kit-h3 {
+	margin: 0 0 var(--space-sm);
+	font-size: 0.8125rem;
+	font-weight: 700;
+	line-height: 1.4;
+	color: var(--text-muted);
+}
+.kit-note {
+	margin: 0;
+	font-size: 0.8125rem;
+	line-height: 1.5;
+	color: var(--text-muted);
+}
+.kit-changes {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	max-width: 80ch;
+	margin: 0 0 var(--space-md);
+	padding: 0;
+	list-style: none;
+}
+.kit-changes li {
+	position: relative;
+	padding-left: 16px;
+	font-size: 0.875rem;
+	line-height: 1.5;
+	color: var(--text-secondary);
+}
+.kit-changes li::before {
+	content: "";
+	position: absolute;
+	top: 0.6em;
+	left: 2px;
+	width: 5px;
+	height: 5px;
+	border-radius: 50%;
+	background-color: var(--text-muted);
+}
+.kit-controls {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px 20px;
+	margin: 0 0 var(--space-md);
+	padding: 10px 12px;
+	border: 1px solid var(--border-default);
+	border-radius: var(--radius-lg);
+	background-color: var(--surface-overlay);
+}
+.kit-controls .check {
+	min-height: 28px;
+}
+.kit-card {
+	min-width: 0;
+	padding: var(--space-md);
+	border: 1px solid var(--border-default);
+	border-radius: var(--radius-lg);
+	background-color: var(--surface-overlay);
+}
+.kit-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--col, 220px)), 1fr));
+	gap: var(--space-md);
+	min-width: 0;
+}
+.kit-label {
+	margin-top: 6px;
+	font-size: 0.6875rem;
+	line-height: 1.3;
+	color: var(--text-muted);
+}
+.kit-swatch {
+	height: 44px;
+	border: 1px solid var(--border-default);
+	border-radius: var(--radius-md);
+}
+.kit-code {
+	font-family: var(--font-mono);
+	font-size: 0.6875rem;
+	letter-spacing: 0;
+	color: var(--text-muted);
+	overflow-wrap: anywhere;
+}
+
+/* "Today" beside the unified version: a compact strip of plain-word facts */
+.compare {
+	display: grid;
+	grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+	gap: var(--space-lg);
+	align-items: start;
+	padding: var(--space-lg) 0;
+	border-top: 1px solid var(--border-default);
+}
+.compare-what {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-md);
+	min-width: 0;
+}
+@media (max-width: 899px) {
+	.compare {
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-md);
+	}
+}
+[data-device="phone"] .compare {
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--space-md);
+}
+.today {
+	padding: 10px 12px;
+	border: 1px dashed var(--border-default);
+	border-radius: var(--radius-md);
+	background-color: transparent;
+	font-size: 0.8125rem;
+	line-height: 1.5;
+	color: var(--text-secondary);
+}
+.today-tag {
+	display: inline-block;
+	margin-bottom: 4px;
+	font-size: 0.6875rem;
+	font-weight: 700;
+	color: var(--text-muted);
+}
+.today ul {
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.today strong {
+	color: var(--text-primary);
+	font-variant-numeric: tabular-nums;
+}
+.today code {
+	font-size: 0.75rem;
+}
+.unified-tag {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	margin-bottom: var(--space-sm);
+	font-size: 0.6875rem;
+	font-weight: 700;
+	color: var(--accent-text);
+}
+.spec-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-sm) var(--space-md);
+	min-width: 0;
+}
+.spec-col {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-sm);
+	min-width: 0;
+}
+
+/* ---- Before / After panes ---- */
+.kit-panes {
+	min-width: 0;
+}
+.kit-pane {
+	min-width: 0;
+	margin: 0 0 var(--space-lg);
+}
+.kit-pane > .kit-pane-label {
+	display: none;
+}
+.kit-main[data-view="before"] .kit-pane[data-view="after"],
+.kit-main[data-view="after"] .kit-pane[data-view="before"] {
+	display: none;
+}
+.kit-main[data-view="both"] .kit-panes {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	gap: var(--space-lg);
+	align-items: start;
+}
+.kit-main[data-view="both"] .kit-pane > .kit-pane-label {
+	display: block;
+	margin-bottom: var(--space-sm);
+	font-size: 0.75rem;
+	font-weight: 700;
+	color: var(--text-muted);
+}
+.kit-pane--empty {
+	padding: var(--space-lg);
+	border: 1px dashed var(--border-default);
+	border-radius: var(--radius-lg);
+	color: var(--text-muted);
+	font-size: 0.875rem;
+	text-align: center;
+}
+.shot {
+	display: block;
+	width: 100%;
+	max-width: 100%;
+	height: auto;
+	margin: 0 auto;
+	border: 1px solid var(--border-default);
+	border-radius: 10px;
+}
+.shot[data-only="phone"] {
+	max-width: 390px;
+	border-radius: 28px;
+}
+.kit-main[data-device="phone"] [data-only="desktop"],
+.kit-main[data-device="desktop"] [data-only="phone"],
+.kit-main[data-device="phone"] .frame-desktop,
+.kit-main[data-device="desktop"] .frame-phone {
+	display: none;
+}
+/* a topic that exists only on a phone (the phone header): <section data-topic="..." data-device-only="phone">
+   keeps its phone frames in Desktop mode, and hides its desktop ones. */
+.kit-main[data-device="desktop"] [data-device-only="phone"] .frame-phone {
+	display: block;
+}
+.kit-main [data-device-only="phone"] .frame-desktop {
+	display: none;
+}
+
+/* ---- frames: the child is laid out at the device's size, then scaled to fit the column ---- */
+.frame-desktop,
+.frame-phone {
+	position: relative;
+	display: block;
+	width: 100%;
+	min-width: 0;
+	margin: 0 auto;
+}
+.frame-outline {
+	width: max-content;
+	max-width: 100%;
+	margin: 0 auto;
+}
+.frame-desktop > .frame-outline {
+	overflow: hidden;
+	border: 1px solid var(--border-default);
+	border-radius: 10px;
+	box-shadow: var(--shadow-md);
+}
+.frame-phone > .frame-outline {
+	padding: 6px;
+	border-radius: 46px;
+	background-color: var(--bezel);
+	box-shadow:
+		0 0 0 1px var(--border-default),
+		var(--shadow-lg);
+}
+.frame-clip {
+	position: relative;
+	overflow: hidden;
+}
+.frame-phone .frame-clip {
+	border-radius: 40px;
+}
+.frame-screen {
+	position: absolute;
+	top: 0;
+	left: 0;
+	overflow: hidden;
+	transform-origin: 0 0;
+	background-color: var(--surface-page);
+	color: var(--text-primary);
+}
+.frame-desktop .frame-screen {
+	width: 1440px;
+	height: 900px;
+}
+.frame-phone .frame-screen {
+	width: 390px;
+	height: 844px;
+}
+.frame-screen > .app,
+.frame-screen > .home-stage {
+	height: 100%;
+}
+/* A real phone: no bezel, the frame is the page. */
+@media (max-width: 480px) {
+	.frame-phone > .frame-outline {
+		padding: 1px;
+		border-radius: 30px;
+	}
+	.frame-phone .frame-clip {
+		border-radius: 29px;
+	}
+}
+
+/* ---- the event log: a chip in the bar that appears with the first kitLog(), and a panel under it ---- */
+.kit-log-toggle {
+	flex: none;
+}
+.kit-log-panel {
+	position: absolute;
+	z-index: 120;
+	top: calc(100% + 4px);
+	right: 12px;
+	width: min(380px, calc(100% - 24px));
+	max-height: 50vh;
+	overflow-y: auto;
+	padding: 8px 10px;
+	border: 1px solid var(--menu-border);
+	border-radius: 0.72rem;
+	background-color: var(--menu-surface);
+	box-shadow: var(--menu-shadow);
+}
+.kit-log-panel ol {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.kit-log-panel li {
+	display: flex;
+	gap: 8px;
+	font-family: var(--font-mono);
+	font-size: 0.6875rem;
+	line-height: 1.4;
+	letter-spacing: 0;
+	color: var(--text-secondary);
+}
+.kit-log-panel time {
+	flex: none;
+	color: var(--text-muted);
+}
+.kit-log-panel li > span {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.kit-log-clear {
+	margin-top: 6px;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--text-muted);
+	font-size: 0.6875rem;
+	text-decoration: underline;
+	cursor: pointer;
+}
+
+/* "Side by side" needs room; the option disappears on a narrow window */
+@media (max-width: 1099px) {
+	.kit-bar [data-kit-set="view:both"] {
+		display: none;
+	}
+}
+
+/* A sheet of specimens that is not a frame: it becomes a 390px column in Phone mode */
+.kit-sheet {
+	min-width: 0;
+}
+.kit-main[data-device="phone"] .kit-sheet {
+	max-width: 390px;
+	margin-right: auto;
+	margin-left: auto;
+}
+
+/* A contained "screen" for a demo: dialogs, sheets, menus and toasts open inside it, not over the page.
+   (A transformed ancestor is the containing block of position: fixed.) Set data-device="phone" on it
+   to force the phone presentation whatever the harness says. */
+.kit-stage {
+	position: relative;
+	width: 100%;
+	max-width: var(--stage-w, none);
+	height: var(--stage-h, 420px);
+	overflow: hidden;
+	border-radius: var(--radius-lg);
+	background-color: var(--surface-page);
+	box-shadow: 0 0 0 1px var(--border-default);
+	transform: scale(1);
+	color: var(--text-primary);
+}
+.kit-stage-body {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-sm);
+	height: 100%;
+	padding: var(--space-md);
+	overflow-y: auto;
+}
+
+/* Draw the touch targets: <div class="show-hit" data-device="phone"> outlines every 44px hit area inside */
+.show-hit :is(.btn-primary, .btn-secondary, .btn-ghost, .btn-danger, .btn-icon, .btn-icon-bare, .chip, .chip-remove, .notice-action, .toast-action)::after,
+.show-hit .switch::before {
+	outline: 1px dashed var(--accent);
+	outline-offset: 0;
+}
+
+@media (max-width: 699px) {
+	.kit-log-word {
+		display: none;
+	}
+}
+
+/* ==========================================================================
+   HARNESS ONLY (not for the app, nothing here is ported): the furniture of a "Before" picture and a finding.
+   ========================================================================== */
+/* the before pictures of a page: a row of figures that wraps; a phone figure is 390px wide with a phone's corners.
+   <div class="kit-figs"><figure class="kit-fig"><img class="shot" ...><figcaption>...</figcaption></figure>
+   <figure class="kit-fig kit-fig--phone">...</figure></div>
+   A long picture shows a crop with the full one under a <details class="kit-fig-full"> ("Show the full picture"). */
+.kit-figs {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	justify-content: center;
+	gap: var(--space-md);
+}
+.kit-fig {
+	flex: var(--fw, 1) 1 0;
+	min-width: 0;
+	margin: 0;
+}
+.kit-fig--phone {
+	flex: 0 1 390px;
+}
+.kit-fig figcaption {
+	margin-top: 6px;
+	font-size: var(--text-xs);
+	line-height: 1.4;
+	color: var(--text-muted);
+}
+.kit-fig--phone .shot {
+	max-width: 390px;
+	border-radius: 28px;
+}
+.kit-fig-full {
+	margin-top: var(--space-md);
+}
+.kit-fig-full summary {
+	cursor: pointer;
+	font-size: var(--text-xs);
+	color: var(--text-muted);
+}
+.kit-fig-full img {
+	margin-top: var(--space-sm);
+}
+/* a callout for a finding (what was wrong and why): quieter than a notice, a plain tinted block */
+.kit-callout {
+	margin: 0 0 var(--space-md);
+	padding: 12px 14px;
+	border-radius: 12px;
+	background-color: var(--surface-hover);
+}
+.kit-callout p {
+	margin: 0;
+	font-size: var(--text-sm);
+	line-height: 1.55;
+}
+.kit-callout p + p {
+	margin-top: 6px;
+}
+.kit-callout code {
+	font-family: var(--font-mono);
+	font-size: var(--text-xs);
+	overflow-wrap: anywhere; /* a long file path must wrap on a phone, not push the page sideways */
+}
+
+/* a drawn phone keyboard (harness only, nothing here is ported): just enough to see how much screen is left above it.
+   <div class="kit-keyboard" aria-hidden="true"><div class="kit-suggest"><span>I</span><span>The</span><span>I'm</span></div>
+   <div class="kit-keys"><span class="kit-key"></span>...</div> ... </div>  A page shows it with display: flex (a page's own switch). */
+.kit-keyboard {
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	gap: 8px;
+	height: 344px;
+	padding: 6px 4px 30px;
+	background-color: color-mix(in srgb, var(--text-primary) 12%, var(--surface-page));
+}
+.kit-keyboard[hidden] {
+	display: none;
+}
+.kit-keys {
+	display: flex;
+	justify-content: center;
+	gap: 5px;
+}
+.kit-key {
+	flex: 1 1 0;
+	max-width: 34px;
+	height: 44px;
+	border-radius: 6px;
+	background-color: var(--surface-raised);
+	box-shadow: var(--shadow-sm);
+}
+.kit-key--wide {
+	flex: 0 0 44px;
+	max-width: none;
+	background-color: color-mix(in srgb, var(--text-primary) 14%, var(--surface-page));
+}
+.kit-key--space {
+	flex: 1 1 auto;
+	max-width: none;
+}
+.kit-key--action {
+	flex: 0 0 84px;
+	max-width: none;
+}
+.kit-suggest {
+	display: flex;
+	justify-content: space-around;
+	align-items: center;
+	height: 36px;
+	font-size: var(--text-sm);
+	color: var(--text-secondary);
+}

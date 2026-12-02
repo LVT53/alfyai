@@ -1,0 +1,508 @@
+/* ==========================================================================
+   3. BASE: reset (what Tailwind's preflight gives the app), type, focus, motion
+   ========================================================================== */
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+	border: 0 solid var(--border-default);
+}
+
+html {
+	height: 100%; /* never 100vh on a root: the artifact frame has no fixed viewport height */
+	-webkit-text-size-adjust: 100%;
+	text-size-adjust: 100%;
+	tab-size: 4;
+}
+
+body {
+	margin: 0;
+	min-height: 100%;
+	background-color: var(--bg-primary);
+	color: var(--text-primary);
+	font-family: var(--font-sans);
+	font-size: var(--text-md);
+	line-height: 1.5;
+	letter-spacing: 0.025em;
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+	overflow-x: clip; /* a stray wide child must never make the page scroll sideways */
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+	margin: 0;
+	font-size: inherit;
+	font-weight: inherit;
+}
+p,
+figure,
+blockquote,
+dl,
+dd,
+pre,
+hr {
+	margin: 0;
+}
+ul,
+ol,
+menu {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+a {
+	color: inherit;
+	text-decoration: inherit;
+}
+b,
+strong {
+	font-weight: 700;
+}
+small {
+	font-size: 0.85em;
+}
+img,
+svg,
+video,
+canvas {
+	display: block;
+	vertical-align: middle;
+}
+img,
+video {
+	max-width: 100%;
+	height: auto;
+}
+svg.icon {
+	flex: none;
+}
+hr {
+	height: 0;
+	border-top-width: 1px;
+}
+
+button,
+input,
+select,
+textarea {
+	margin: 0;
+	padding: 0;
+	border: 0 solid var(--border-default);
+	background-color: transparent;
+	color: inherit;
+	font: inherit;
+	letter-spacing: inherit;
+	line-height: inherit;
+}
+button,
+[role="button"],
+select {
+	cursor: pointer;
+}
+button:disabled,
+[aria-disabled="true"] {
+	cursor: not-allowed;
+}
+textarea {
+	resize: vertical;
+}
+[hidden] {
+	display: none !important;
+}
+
+code,
+kbd,
+samp,
+pre {
+	font-family: var(--font-mono);
+}
+code {
+	padding: 2px 6px;
+	border-radius: var(--radius-sm);
+	background-color: var(--surface-code);
+	font-size: 0.875em;
+	letter-spacing: 0;
+}
+pre {
+	overflow-x: auto;
+	padding: var(--space-md);
+	border: 1px solid var(--border-default);
+	border-radius: var(--radius-md);
+	background-color: var(--surface-code);
+	font-size: 13px;
+	line-height: 1.55;
+}
+pre code {
+	padding: 0;
+	background: none;
+	font-size: inherit;
+}
+
+/* One focus ring, for everything. Components that sit inside a clipping box use
+   outline-offset: -2px (an inset ring) instead; none of them removes it. */
+:focus-visible {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: 2px;
+}
+:focus:not(:focus-visible) {
+	outline: none;
+}
+.is-focus {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: 2px;
+}
+
+/* thin scrollbars, as in the app */
+* {
+	scrollbar-width: thin;
+	scrollbar-color: color-mix(in srgb, var(--border-default) 78%, transparent 22%) transparent;
+}
+*::-webkit-scrollbar {
+	width: 8px;
+	height: 8px;
+}
+*::-webkit-scrollbar-track {
+	background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+	border: 2px solid transparent;
+	border-radius: 9999px;
+	background: color-mix(in srgb, var(--border-default) 78%, transparent 22%);
+	background-clip: padding-box;
+}
+*::-webkit-scrollbar-thumb:hover {
+	background: color-mix(in srgb, var(--text-muted) 62%, transparent 38%);
+	background-clip: padding-box;
+}
+
+/* ==========================================================================
+   4. TYPE AND LAYOUT HELPERS
+   ========================================================================== */
+/* The serif is for a page's own top title and nothing else. */
+.page-title {
+	margin: 0;
+	font-family: var(--font-serif);
+	font-size: 1.75rem;
+	font-weight: 400;
+	line-height: 1.2;
+	letter-spacing: -0.02em;
+	color: var(--text-primary);
+}
+[data-device="phone"] .page-title {
+	font-size: 1.5rem;
+}
+/* Chat text: 14px/1.6 on desktop, 15px on a phone (the composer field is 16px there). */
+.chat-text {
+	font-family: var(--font-sans);
+	font-size: var(--chat-font);
+	line-height: 1.6;
+	color: var(--text-primary);
+}
+.link {
+	color: var(--accent-text);
+	text-decoration: underline;
+	text-underline-offset: 0.18em;
+	cursor: pointer;
+}
+/* A link that is a <button> (it acts, it does not navigate): same look, no button chrome, and on
+   touch a 44px hit area from a pseudo-element (an anchor in running text keeps its own height). */
+button.link {
+	position: relative;
+	text-align: inherit;
+}
+button.link::after {
+	content: "";
+	position: absolute;
+	top: min(0px, calc((100% - var(--hit)) / 2));
+	bottom: min(0px, calc((100% - var(--hit)) / 2));
+	left: -4px;
+	right: -4px;
+}
+/* A link that holds an icon (a chevron, an arrow) lays icon and text out on one line (an svg is a block, so it would wrap
+   under the text); a text link in running text stays inline. */
+button.link,
+.link:has(> :is(svg, i)) {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+}
+.link:hover {
+	color: var(--accent-hover);
+}
+.link--sm {
+	font-size: var(--text-xs);
+}
+/* quiet: the text colour of a hint, no underline (a "More options" toggle with a chevron) */
+.link--muted {
+	color: var(--text-secondary);
+	text-decoration: none;
+}
+.link--muted:hover {
+	color: var(--text-primary);
+}
+/* the disclosure chevron inside a link or button: use chevron-right, it turns down when expanded */
+.link-chevron {
+	transition: transform var(--duration-standard) var(--ease-out);
+}
+[aria-expanded="true"] .link-chevron {
+	transform: rotate(90deg);
+}
+
+.stack {
+	display: flex;
+	flex-direction: column;
+	gap: var(--gap, var(--space-md));
+	min-width: 0;
+}
+.row {
+	display: flex;
+	align-items: center;
+	gap: var(--gap, var(--space-sm));
+	min-width: 0;
+}
+.cluster {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--gap, var(--space-sm));
+	min-width: 0;
+}
+.grow {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+.between {
+	justify-content: space-between;
+}
+.end {
+	justify-content: flex-end;
+}
+.center {
+	justify-content: center;
+}
+.wrap {
+	flex-wrap: wrap;
+}
+.muted {
+	color: var(--text-muted);
+}
+.secondary {
+	color: var(--text-secondary);
+}
+.small {
+	font-size: 0.8125rem;
+	line-height: 1.5;
+}
+.tiny {
+	font-size: var(--text-2xs);
+	line-height: 1.4;
+}
+.strong {
+	font-weight: 700;
+}
+.tabular {
+	font-variant-numeric: tabular-nums;
+}
+.truncate {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.sr-only {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+	white-space: nowrap;
+	border: 0;
+}
+.divider {
+	height: 1px;
+	margin: var(--space-md) 0;
+	background-color: var(--border-default);
+}
+/* A title that may wrap to --lines lines (default 2) and then ends in an ellipsis; a long unbroken
+   name (a file name) breaks anywhere. Combine with a one-line title: <span class="list-title clamp">.
+   The class is doubled so it wins over the one-line titles whatever the file order. */
+.clamp.clamp {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: var(--lines, 2);
+	line-clamp: var(--lines, 2);
+	overflow: hidden;
+	overflow-wrap: anywhere;
+	white-space: normal;
+	line-height: 1.35;
+}
+/* Text that may wrap hyphenates with the page's lang (the harness sets <html lang>) and breaks anywhere as the last resort, so
+   a long Hungarian compound word, an email or a file name never pushes a box wider. A one-line part truncates instead. */
+:is(.setting-label, .setting-help, .field-label, .field-help, .section-lede, .section-title, .notice-title, .notice-text, .toast-text,
+.card-title, .card-desc, .stat-label, .stat-note, .stat-group-title, .block-title, .block-note, .chart-note, .menu-note, .menu-hint, .menu-label,
+.dialog-title, .dialog-desc, .empty-title, .empty-text, .popover-title, .popover-text, .list-title.clamp, .model-row-name, .legend-name,
+.composer-drop-title, .composer-drop-note, .page-head-text, .msg-meta) {
+	hyphens: auto;
+	overflow-wrap: anywhere;
+}
+/* Show or hide a piece by device. The harness sets data-device on every frame; the app maps the
+   same two rules onto one media query. !important: these are the last word on whether it shows. */
+[data-device="phone"] .phone-hide,
+[data-device="desktop"] .phone-only {
+	display: none !important;
+}
+.self-start {
+	align-self: flex-start;
+}
+/* two equal columns; one column on a phone */
+.cols-2 {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--gap, var(--space-md));
+}
+[data-device="phone"] .cols-2 {
+	grid-template-columns: minmax(0, 1fr);
+}
+/* an icon's own colour: the accent (a new-chat plus, a confirm tick) or the quiet icon colour */
+.icon--accent {
+	color: var(--accent);
+}
+.icon--muted {
+	color: var(--icon-muted);
+}
+.icon--warning {
+	color: var(--warning);
+}
+/* the matched part of a search result */
+mark {
+	margin: 0 -1px;
+	padding: 0 1px;
+	border-radius: 3px;
+	background-color: var(--accent-tint-strong);
+	color: inherit;
+}
+
+/* ==========================================================================
+   5. MOTION
+   Tokens collapse and every animation stops under prefers-reduced-motion and under the
+   harness switch (html.reduce-motion). Components never branch on either.
+   ========================================================================== */
+@keyframes kit-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+@keyframes kit-shimmer {
+	to {
+		transform: translateX(100%);
+	}
+}
+@keyframes kit-indeterminate {
+	0% {
+		transform: translateX(-100%);
+	}
+	100% {
+		transform: translateX(250%);
+	}
+}
+@keyframes kit-pop-in {
+	from {
+		opacity: 0;
+		transform: translateY(-4px) scale(0.98);
+	}
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+@keyframes kit-rise-in {
+	from {
+		opacity: 0;
+		transform: translateY(12px);
+	}
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+@keyframes kit-sheet-in {
+	from {
+		transform: translateY(100%);
+	}
+	to {
+		transform: none;
+	}
+}
+@keyframes kit-fade-in {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+@keyframes kit-arrive-rise {
+	from {
+		opacity: 0;
+		transform: translateY(6px);
+	}
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+/* A line or a row that arrives in place (a row "Show more" adds, a queued-message strip): it fades in and nothing around it
+   jumps. .arrive--rise also lifts it 6px. kit.enter(el) adds the class; kit.leave(el) fades it out, quicker, and removes it. */
+.arrive {
+	animation: kit-fade-in var(--duration-standard) var(--ease-out);
+}
+.arrive.arrive--rise {
+	animation-name: kit-arrive-rise;
+}
+.arrive.is-leaving {
+	opacity: 0;
+	transform: translateY(4px);
+	pointer-events: none;
+	transition:
+		opacity var(--duration-micro) var(--ease-in),
+		transform var(--duration-micro) var(--ease-in);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	:root {
+		--duration-micro: 0.01ms;
+		--duration-standard: 0.01ms;
+		--duration-emphasis: 0.01ms;
+		--duration-settle: 0.01ms;
+		--duration-shimmer: 0.01ms;
+	}
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
+}
+html.reduce-motion {
+	--duration-micro: 0.01ms;
+	--duration-standard: 0.01ms;
+	--duration-emphasis: 0.01ms;
+	--duration-settle: 0.01ms;
+	--duration-shimmer: 0.01ms;
+}
+html.reduce-motion *,
+html.reduce-motion *::before,
+html.reduce-motion *::after {
+	animation-duration: 0.01ms !important;
+	animation-iteration-count: 1 !important;
+	transition-duration: 0.01ms !important;
+	scroll-behavior: auto !important;
+}

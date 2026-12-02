@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Navigation</title>
+<link rel="stylesheet" href="../kit/kit.css">
+<link rel="stylesheet" href="nav.css">
+</head>
+<body data-kit-name="Navigation">
+<main class="kit-main">
+
+	<!-- ============================================================== SIDEBAR -->
+	<section data-topic="side-nav" data-title="Sidebar">
+
+		<p class="kit-intro">The sidebar is where everyone starts, every day. Try it: press the dots on a chat, rename it, turn on Simulate a failure and rename again, add a project, press Show more at the foot of Recent, and delete a project from its dots.</p>
+
+		<h2 class="kit-h2">What changes</h2>
+		<ul class="kit-changes">
+			<li>The top of the sidebar is glyphs: a search pill, an orange pen, an unlabelled book, and a 17px ? beside the version. It becomes a full-width New chat button (soft grey, with a clay icon), a Search field, and Knowledge Base and Guide as two half-width buttons with their icons on one row, which leaves more room for chats.</li>
+			<li>Settings hides behind the profile row and Log out is a bare icon. The profile row now opens a small menu (Settings, Log out), with a visible gear beside it.</li>
+			<li>Every chat sits in one flat list, so an imported history is one endless scroll. Pinned and Projects stay on top, with clear space between the three groups, and under them Recent is one plain list of seven chats with no day labels. Show more at its foot adds 20 chats to the same list, and the button goes away when the list ends.</li>
+			<li>New project is a 20px button that only appears on hover, so a phone has no way to add one, and a row's dots are hidden on tablets. New project is now the last row of Projects, always visible, and it opens a name field in the list. The dots show on hover and focus on desktop and always on touch, and open one menu: Pin, Rename, Move to project, Select, Delete.</li>
+			<li>Deleting a project moves its chats to Recent. Its confirm has a tick-box to delete them too, and the toast offers Undo.</li>
+			<li>Failures (rename, delete, move, pin, new project) pop up as browser alert boxes. Rename now happens in the row, Delete asks first, and a failure becomes a toast that says what happened and offers Retry.</li>
+			<li>On a phone the drawer has 44px rows and a 44px menu button on every row, and New chat, Search, Knowledge Base and Guide are all 44px tall. Projects start collapsed, so Recent starts higher; one tap opens them. The collapsed desktop rail keeps the order of the open sidebar, with tooltips.</li>
+		</ul>
+
+		<div class="kit-controls">
+			<span class="small muted">Simulate a failure</span>
+			<button type="button" class="switch switch--sm" role="switch" aria-checked="false" aria-label="Simulate a failure" data-simulate-failure></button>
+			<span class="small muted" data-only="desktop">Sidebar width</span>
+			<div class="seg seg--sm" role="group" aria-label="Sidebar width" data-only="desktop" data-switches="nav-sbw">
+				<button type="button" class="seg-option" aria-pressed="false" data-value="240">240</button>
+				<button type="button" class="seg-option" aria-pressed="true" data-value="300">300</button>
+				<button type="button" class="seg-option" aria-pressed="false" data-value="480">480</button>
+			</div>
+		</div>
+		<p class="kit-note nav-hint">Try: dots on a row, then Rename. Press Show more twice, then a third time to reach the end of the list. A project's dots, then Delete project. On the desktop frame the chevron at the top of the sidebar collapses it to the rail. On the phone, open the menu in the header and tap Projects.</p>
+
+		<div class="kit-pane" data-view="before">
+			<div class="kit-figs">
+				<figure class="kit-fig" style="--fw:310" data-only="desktop"><img class="shot" data-only="desktop" src="img/sb-before-d1.png" alt="Today, desktop: the sidebar with glyph navigation and a flat list"><figcaption>Today: glyph navigation, three labels in capitals, a flat list</figcaption></figure>
+				<figure class="kit-fig" style="--fw:620" data-only="desktop"><img class="shot" data-only="desktop" src="img/sb-before-d2.png" alt="Today, desktop: a chat row's menu"><figcaption>Today: the row menu</figcaption></figure>
+				<figure class="kit-fig" style="--fw:310" data-only="desktop"><img class="shot" data-only="desktop" src="img/sb-before-d3.png" alt="Today, desktop: a long history in one flat list"><figcaption>Today: 49 chats, no groups, no cap</figcaption></figure>
+				<figure class="kit-fig" style="--fw:100" data-only="desktop"><img class="shot" data-only="desktop" src="img/sb-before-d4.png" alt="Today, desktop: the collapsed rail"><figcaption>The rail</figcaption></figure>
+				<figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" data-only="phone" src="img/sb-before-m1.png" alt="Today, phone: the drawer"><figcaption>Today: the drawer</figcaption></figure>
+				<figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" data-only="phone" src="img/sb-before-m2.png" alt="Today, phone: the drawer with a long history"><figcaption>Today: a long history is one 2,566px scroll</figcaption></figure>
+			</div>
+			<details class="kit-fig-full" data-only="desktop"><summary>Full frame, desktop</summary><img class="shot" src="img/sb-before-full.png" alt="Today, desktop: the whole home page"></details>
+		</div>
+
+		<div class="kit-pane" data-view="after">
+			<div class="frame-desktop" data-mount="d1" data-page="home"></div>
+			<div class="frame-phone" data-mount="m1" data-page="home"></div>
+		</div>
+
+	</section>
+
+	<!-- ============================================================== PHONE HEADER -->
+	<section data-topic="phone-header" data-title="Phone header" data-device-only="phone">
+
+		<p class="kit-intro">On a phone the header carries the chat's title and the menu that belongs to it. Tap the title. The frame stays a phone in every Device setting, because the surface only exists on a phone.</p>
+
+		<h2 class="kit-h2">What changes</h2>
+		<ul class="kit-changes">
+			<li>The chat's title is 13px and cannot be tapped. It is now 15px, centred between the menu and incognito buttons with equal space on both sides. The project sits above it in small (11px) muted type, both lines are cut with an ellipsis when they run long, and tapping the title opens the chat's own menu as a bottom sheet: Rename, Move to project, Pin, Delete.</li>
+			<li>The header is 60px tall (52px today), so a two-line title is not squeezed against the buttons. Every button is still 44px.</li>
+			<li>The user button is gone. Its menu repeated the drawer (New chat, Search, Knowledge, Guide, Settings, Log out), a third copy of the menu look. Settings and Log out are in the drawer's profile row.</li>
+			<li>The logo mark leaves the chat header (the drawer still has it), which gives the title more room still.</li>
+		</ul>
+
+		<p class="kit-note nav-hint">Try: tap the title, then Rename or Move to project. Rename the chat to something very long to see the ellipsis. Open the menu at the left and look at the profile row at the foot of the drawer: that is where Settings and Log out live.</p>
+
+		<div class="kit-pane" data-view="before">
+			<div class="kit-figs">
+				<figure class="kit-fig kit-fig--phone"><img class="shot" src="img/ph-before-m1.png" alt="Today, phone: the user menu"><figcaption>Today: the user menu repeats the drawer</figcaption></figure>
+				<figure class="kit-fig kit-fig--phone"><img class="shot" src="img/ph-before-m2.png" alt="Today, phone: a chat with its header"><figcaption>Today: a small title that cannot be tapped</figcaption></figure>
+			</div>
+		</div>
+
+		<div class="kit-pane" data-view="after">
+			<div class="frame-phone" data-mount="m2" data-page="chat" data-cur="c_dd"></div>
+		</div>
+
+	</section>
+
+	<!-- ============================================================== PROJECT PAGE -->
+	<section data-topic="project" data-title="Project page">
+
+		<p class="kit-intro">The project page is a project's own home. Open Instructions and Files, add two files from the library, rename the project from the dots beside its title, search its chats and show all of them, and delete the project.</p>
+
+		<h2 class="kit-h2">What changes</h2>
+		<ul class="kit-changes">
+			<li>Instructions and Files are 12.5px muted chips under the composer, and on a wide screen they were also two cards beside a two-column chat list, which made the page feel off. They are now two soft buttons under the title (half width each on a phone), and each opens a sheet. The page is one column, as wide as the chat column, so the title, buttons, composer and chat list share one left edge.</li>
+			<li>Rename and delete only exist in the sidebar's menu. The project's own dots, at the right of the title, now offer Rename (in the title itself) and Delete project. Delete asks first: the project's chats move to Recent, a tick-box offers to delete them too, and the toast offers Undo.</li>
+			<li>The heading says 25 chats but the page shows 20, with no way to see the rest. The chats are now one plain list, newest first, with no date groups; there is a search field once a project has more than 10 chats, and Show all 25 replaces the silent cap.</li>
+			<li>Add from library shows the same file icon for everything. Rows now carry a kind icon (Document, CSV, PDF, picture), and Already added is a quiet pill.</li>
+			<li>Saving instructions or adding files says so with a toast, and a failure offers Retry.</li>
+		</ul>
+
+		<div class="kit-controls">
+			<span class="small muted">Simulate a failure</span>
+			<button type="button" class="switch switch--sm" role="switch" aria-checked="false" aria-label="Simulate a failure" data-simulate-failure></button>
+		</div>
+		<p class="kit-note">Spacing: one 780px column, centred like the chat column. The buttons sit 16px under the title block, then 24px to the composer and 32px to the chat list (16 and 24px on a phone).</p>
+		<p class="kit-note nav-hint">Try: Instructions, change a word and Save. Files, then Add from library, tick two files and Add. The dots beside the title, then Rename, or Delete project (tick the box to delete its chats too, then Undo). Show all 25. Search for "churn".</p>
+
+		<div class="kit-pane" data-view="before">
+			<div class="kit-figs">
+				<figure class="kit-fig" style="--fw:1140" data-only="desktop"><img class="shot" data-only="desktop" src="img/pr-before-d1.png" alt="Today, desktop: a project page with small Instructions and Files links"><figcaption>Today: Instructions and "2 files" as small chips under the composer</figcaption></figure>
+				<figure class="kit-fig" style="--fw:1140" data-only="desktop"><img class="shot" data-only="desktop" src="img/pr-before-d2.png" alt="Today, desktop: a project with 25 chats lists 20"><figcaption>Today: "25 chats in this project", twenty shown, nothing below</figcaption></figure>
+				<figure class="kit-fig" style="--fw:640" data-only="desktop"><img class="shot" data-only="desktop" src="img/pr-before-d3.png" alt="Today, desktop: Add from library with one file icon for every kind"><figcaption>Today: Add from library, one icon for every kind</figcaption></figure>
+				<figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" data-only="phone" src="img/pr-before-m1.png" alt="Today, phone: the project page"><figcaption>Today: the project page</figcaption></figure>
+				<figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" data-only="phone" src="img/pr-before-m2.png" alt="Today, phone: 25 chats, twenty listed"><figcaption>Today: 25 chats, twenty listed</figcaption></figure>
+				<figure class="kit-fig kit-fig--phone" data-only="phone"><img class="shot" data-only="phone" src="img/pr-before-m3.png" alt="Today, phone: Add from library"><figcaption>Today: Add from library</figcaption></figure>
+			</div>
+			<details class="kit-fig-full" data-only="desktop"><summary>Full frame, desktop</summary><img class="shot" src="img/pr-before-full.png" alt="Today, desktop: the whole project page"></details>
+		</div>
+
+		<div class="kit-pane" data-view="after">
+			<div class="frame-desktop" data-mount="d3" data-page="project" data-project="1"></div>
+			<div class="frame-phone" data-mount="m3" data-page="project" data-project="1"></div>
+		</div>
+
+		<h2 class="kit-h2">Open questions for the owner</h2>
+		<p class="kit-note">A project's chat rows still show a small time (&ldquo;14:30&rdquo;, &ldquo;Yesterday&rdquo;). Keep it, or drop it?</p>
+
+	</section>
+
+</main>
+
+<script src="../kit/icons.js"></script>
+<script src="../kit/kit.js"></script>
+<script src="nav-data.js"></script>
+<script src="nav.js"></script>
+</body>
+</html>

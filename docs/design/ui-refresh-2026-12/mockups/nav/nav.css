@@ -1,0 +1,56 @@
+/* AlfyAI mockup page "Navigation" (round 2, on the merged kit).
+ *
+ * The kit owns every shared piece: the sidebar and its rail, the phone header, menus, sheets, list rows,
+ * the selection bar, inline edit, toasts. This file only PLACES them and styles pieces that exist on this
+ * page alone, under classes of its own: nav- (page furniture), proj- (the project page).
+ * No literal colours: everything reads the kit's tokens.
+ *
+ *   1. Page furniture      2. Frames      3. The project page      4. The project's sheets
+ */
+
+/* ================================================================== 1. Page furniture (harness only) */
+/* The "Try:" line under a topic's controls: the kit's quiet note, with room under it. */
+.nav-hint { margin: 0 0 var(--space-md); }
+
+/* ================================================================== 2. Frames */
+/* The wrapper of a frame's sidebar (or rail) and the wrapper of its menus and sheets take no part in the frame's layout. */
+.nav-slot { display: contents; }
+
+/* ================================================================== 3. The project page */
+/* One column as wide as the chat column (780px), centred. Everything on the page (title, composer, buttons,
+ * chat list) shares it, so the page reads top to bottom with one left edge. The kit's .page-shell inside
+ * supplies the side padding (24px, 16px on a phone) and 24 / 16px above and below; this wrapper adds the rest.
+ *
+ * Spacing, desktop / phone:
+ *   page top 32 / 16   title row 44   buttons 16 under the meta line
+ *   composer 24 / 16 below the header   chat list 32 / 24 below the composer   page bottom 48 / 32 */
+.proj { width: 100%; max-width: calc(780px + 2 * var(--space-lg)); margin: 0 auto; padding: var(--space-sm) 0 var(--space-lg); }
+[data-device="phone"] .proj { max-width: none; padding: 0 0 var(--space-md); }
+
+/* The title (a kit page-title that wraps to two lines before it is cut), a spacer, the project's options. */
+.proj-titlerow { display: flex; align-items: center; gap: var(--space-sm); min-height: 44px; }
+.proj-meta { margin: 2px 0 0; font-size: var(--text-sm); color: var(--text-muted); }
+
+/* Instructions and Files: two soft buttons under the title. Half width each on a phone. */
+.proj-buttons { display: flex; flex-wrap: wrap; gap: var(--space-sm); margin-top: var(--space-md); }
+[data-device="phone"] .proj-buttons { display: grid; grid-template-columns: 1fr 1fr; }
+
+.proj-composer { margin-top: var(--space-lg); }
+[data-device="phone"] .proj-composer { margin-top: var(--space-md); }
+
+/* The chat list: a heading, a search once there are more than 10 chats, one plain list (newest first), Show all. */
+.proj-chats { margin-top: var(--space-xl); }
+[data-device="phone"] .proj-chats { margin-top: var(--space-lg); }
+.proj-chats-title { margin: 0 0 var(--space-sm); font-size: 0.9375rem; font-weight: 700; line-height: 1.3; color: var(--text-primary); }
+.proj-search { margin-bottom: var(--space-sm); }
+.proj-found { margin: 0 0 4px; font-size: var(--text-sm); color: var(--text-muted); }
+
+/* A deleted project: the kit's empty state, with room above. */
+.proj-gone { margin: 64px auto; }
+
+/* ================================================================== 4. The project's sheets */
+/* Files and Add from library: the tools (buttons or a search) above a hairline and the list. */
+.proj-sheet-tools { margin-bottom: var(--space-sm); }
+[data-device="phone"] .proj-sheet-tools > button { flex: 1 1 0; }
+.proj-sheet-list { border-top: 1px solid var(--border-default); }
+[data-device="desktop"] .proj-lib-list { max-height: 380px; overflow-y: auto; }

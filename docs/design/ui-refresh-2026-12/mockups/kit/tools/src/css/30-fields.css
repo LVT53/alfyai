@@ -1,0 +1,737 @@
+/* ==========================================================================
+   7. FIELDS (decision B: one form-field kit)
+   Label, help line, error line; text input, textarea, select, checkbox, radio, switch,
+   segmented control, search field. 14px on desktop, 16px on a phone (--field-font), one
+   focus ring, one border, one radius. Native controls are drawn with tokens, so they follow
+   the theme: the select's chevron and the checkbox tick are masks painted in a token colour.
+   ========================================================================== */
+.field {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	min-width: 0;
+}
+.field-label {
+	display: block;
+	font-size: 0.8125rem;
+	font-weight: 500;
+	line-height: 1.35;
+	color: var(--text-muted);
+}
+.field-help {
+	font-size: 0.75rem;
+	line-height: 1.45;
+	color: var(--text-muted);
+}
+.field-error {
+	display: none;
+	align-items: flex-start;
+	gap: 6px;
+	font-size: 0.75rem;
+	line-height: 1.45;
+	color: var(--danger);
+}
+.field-error .icon {
+	margin-top: 1px;
+}
+/* An invalid field swaps its help line for its error line. */
+.field.is-invalid .field-error {
+	display: flex;
+}
+.field.is-invalid .field-help {
+	display: none;
+}
+/* Error text outside a field (a form's summary line, a row, a card): same words, same colour. */
+.inline-error {
+	display: flex;
+	align-items: flex-start;
+	gap: 6px;
+	font-size: 0.8125rem;
+	line-height: 1.45;
+	color: var(--danger);
+}
+.inline-error .icon {
+	margin-top: 2px;
+}
+
+/* ---- text input, textarea, select ---- */
+.input,
+.textarea,
+.select select {
+	display: block;
+	width: 100%;
+	min-width: 0;
+	min-height: var(--control-h);
+	padding: 0.4rem 0.75rem;
+	border: 1px solid var(--border-default);
+	border-radius: var(--radius-md);
+	background-color: var(--surface-page);
+	color: var(--text-primary);
+	font-family: var(--font-sans);
+	font-size: var(--field-font);
+	line-height: 1.4;
+	letter-spacing: 0.025em;
+	-webkit-appearance: none;
+	appearance: none;
+	transition:
+		border-color var(--duration-micro) var(--ease-out),
+		background-color var(--duration-micro) var(--ease-out);
+}
+.input::placeholder,
+.textarea::placeholder {
+	color: var(--text-muted);
+	opacity: 1;
+}
+.input:is(:hover, .is-hover),
+.textarea:is(:hover, .is-hover),
+.select select:is(:hover, .is-hover) {
+	border-color: color-mix(in srgb, var(--text-primary) 28%, var(--border-default));
+}
+.input:is(:focus, :focus-visible, .is-focus),
+.textarea:is(:focus, :focus-visible, .is-focus),
+.select select:is(:focus, :focus-visible, .is-focus) {
+	border-color: var(--accent);
+	outline: 2px solid var(--focus-ring);
+	outline-offset: 1px;
+}
+.input[aria-invalid="true"],
+.textarea[aria-invalid="true"],
+.select select[aria-invalid="true"],
+.field.is-invalid :is(.input, .textarea, .select select, .search) {
+	border-color: var(--danger);
+}
+.input:disabled,
+.textarea:disabled,
+.select select:disabled,
+.input.is-disabled {
+	background-color: var(--surface-elevated);
+	opacity: 0.55;
+	cursor: not-allowed;
+}
+.input[readonly],
+.textarea[readonly] {
+	background-color: var(--surface-elevated);
+}
+.textarea {
+	min-height: 96px;
+	padding: 0.5rem 0.75rem;
+	line-height: 1.5;
+	resize: vertical;
+}
+.input-sm {
+	min-height: var(--control-h-sm);
+	padding: 0.2rem 0.5rem;
+}
+/* A trailing button inside a field (show password, clear): a real 44px target on a phone. */
+.input-wrap {
+	position: relative;
+	display: block;
+}
+.input-wrap .input {
+	padding-right: calc(var(--icon-btn) + 4px); /* room for the trailing button, which is --icon-btn wide */
+}
+.input-trailing {
+	position: absolute;
+	top: 50%;
+	right: 2px;
+	transform: translateY(-50%);
+}
+/* A toggle button with two icons (show or hide a password): .icon-on shows while aria-pressed
+   is false, .icon-off while it is true. */
+[aria-pressed] > .icon-off {
+	display: none;
+}
+[aria-pressed="true"] > .icon-on {
+	display: none;
+}
+[aria-pressed="true"] > .icon-off {
+	display: block;
+}
+/* A quiet status at the right edge inside a field ("Saved"): put it after the input in an
+   .input-wrap; .is-shown fades it in, .is-error turns it red. The input makes room for it. */
+.input-status {
+	position: absolute;
+	top: 50%;
+	right: 12px;
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	transform: translateY(-50%);
+	font-size: var(--text-xs);
+	color: var(--success-text);
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity var(--duration-standard) var(--ease-out);
+}
+.input-status.is-shown {
+	opacity: 1;
+}
+.input-status.is-error {
+	color: var(--danger);
+}
+.input-wrap:has(> .input-status) > .input {
+	padding-right: 6rem;
+}
+/* the count under a field with a limit ("120 / 200") */
+.field-count {
+	margin-top: 4px;
+	font-size: var(--text-xs);
+	color: var(--text-muted);
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+}
+.field-count.is-over {
+	color: var(--danger);
+}
+/* a code field (a one-time code, a key): spaced monospace */
+.input--code {
+	font-family: var(--font-mono);
+	letter-spacing: 0.3em;
+}
+/* a range slider: the accent, a 44px hit area on touch */
+.range {
+	width: 100%;
+	min-height: max(24px, var(--hit));
+	accent-color: var(--accent);
+	cursor: pointer;
+}
+
+/* The select is a wrapper, so its chevron can be a masked token-coloured glyph. */
+.select {
+	position: relative;
+	display: block;
+	width: 100%;
+	max-width: 100%;
+}
+.select--fit {
+	display: inline-block;
+	width: auto;
+}
+.select select {
+	padding-right: 2.25rem;
+	text-overflow: ellipsis;
+	cursor: pointer;
+}
+.select::after,
+.select-btn::after {
+	content: "";
+	position: absolute;
+	top: 50%;
+	right: 0.6rem;
+	width: 16px;
+	height: 16px;
+	margin-top: -8px;
+	background-color: var(--icon-muted);
+	-webkit-mask: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / 16px 16px no-repeat;
+	mask: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / 16px 16px no-repeat;
+	pointer-events: none;
+}
+
+/* A select-like BUTTON that opens a menu (data-menu): the field look of .input, a chevron like the
+   select's, a label that truncates. <button class="input select-btn" data-menu="id"
+   aria-haspopup="menu" aria-expanded="false"><span class="btn-label">Warm</span></button> */
+.select-btn {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: var(--space-sm);
+	padding-right: 2.25rem;
+	text-align: left;
+	cursor: pointer;
+}
+
+/* ---- a field made of a text control plus buttons (the composer, a palette's field) ----
+   The CONTAINER draws the soft fill, the faint line and the focus ring; the text control inside
+   it is .input--bare and draws nothing. The ring shows only while the text control itself has
+   focus (:focus-visible): a mouse click on one of the buttons in the container never draws it. */
+.field-surface,
+.composer {
+	background-color: color-mix(in srgb, var(--text-primary) 4%, var(--surface-page));
+	border: 1px solid color-mix(in srgb, var(--text-primary) 7%, transparent);
+	border-radius: var(--radius-control);
+	transition:
+		background-color var(--duration-micro) var(--ease-out),
+		border-color var(--duration-micro) var(--ease-out);
+}
+.field-surface:focus-within,
+.composer:focus-within {
+	background-color: var(--surface-page);
+}
+.field-surface:is(.is-focus, :has(textarea:focus-visible, input:focus-visible)),
+.composer:is(.is-focus, :has(textarea:focus-visible, input:focus-visible)) {
+	border-color: var(--accent);
+	outline: 2px solid var(--focus-ring);
+	outline-offset: 1px;
+}
+/* a file dragged over the field: the border turns clay and a soft ring says "drop here" */
+.field-surface.is-drop,
+.composer.is-drop {
+	border-color: color-mix(in srgb, var(--accent) 50%, var(--border-default));
+	outline: 2px solid color-mix(in srgb, var(--accent) 28%, transparent);
+	outline-offset: 2px;
+}
+/* The bare text control: no border, background or outline (the container draws them), the page
+   font, a muted placeholder. The kit's own composer text and search input are the same control. */
+.input--bare,
+.composer-input,
+.search input {
+	display: block;
+	width: 100%;
+	min-width: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	outline: none;
+	background: transparent;
+	color: var(--text-primary);
+	font-family: var(--font-sans);
+	font-size: var(--field-font);
+	line-height: 1.5;
+	-webkit-appearance: none;
+	appearance: none;
+}
+.input--bare:focus-visible {
+	outline: none;
+}
+/* the larger text of a command palette's field */
+.input--bare.input--lg {
+	font-size: max(var(--field-font), var(--text-base));
+}
+/* An auto-growing text control (the composer's field): no resize handle, it grows with its text up to --lines lines
+   (default 8) and then scrolls. --grow-pad is the room above and below one line (a 40px row around one 21px line is
+   (40px - 1.5em) / 2); the page sets both on the control or a parent. kit.js (kit.grow) toggles .is-capped when the
+   field hits its limit: it then drops its bottom padding (the next line must not peek through it) and the gap moves
+   outside as a margin. field-sizing does the growing in a browser that has it; kit.grow measures in one that has not. */
+.input--bare.input--grow {
+	padding-block: var(--grow-pad, 0px);
+	max-height: calc(var(--lines, 8) * 1.5em + 2 * var(--grow-pad, 0px));
+	resize: none;
+	field-sizing: content;
+	transition: height var(--duration-standard) var(--ease-out); /* kit.grow sets the height, so it eases from line to line */
+}
+.input--bare.input--grow.is-capped {
+	margin-bottom: var(--grow-pad, 0px);
+	padding-bottom: 0;
+	max-height: calc(var(--lines, 8) * 1.5em + var(--grow-pad, 0px));
+}
+.input--bare::placeholder,
+.composer-input::placeholder,
+.search input::placeholder {
+	color: var(--text-muted);
+	opacity: 1;
+}
+
+/* ---- search field: icon, input, optional clear button ---- */
+.search {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: var(--control-h);
+	padding: 0 0.75rem;
+	border: 1px solid var(--border-default);
+	border-radius: var(--radius-md);
+	background-color: var(--surface-page);
+	color: var(--icon-muted);
+	transition: border-color var(--duration-micro) var(--ease-out);
+}
+.search:is(:hover, .is-hover) {
+	border-color: color-mix(in srgb, var(--text-primary) 28%, var(--border-default));
+}
+.search:is(:focus-within, .is-focus) {
+	border-color: var(--accent);
+	outline: 2px solid var(--focus-ring);
+	outline-offset: 1px;
+}
+.search input {
+	flex: 1 1 auto;
+}
+.search input::-webkit-search-cancel-button {
+	-webkit-appearance: none;
+	display: none;
+}
+.search input:placeholder-shown ~ .search-clear {
+	display: none;
+}
+.search-clear {
+	margin-right: -6px;
+}
+
+/* ---- checkbox and radio ---- */
+.check {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-height: max(24px, var(--hit));
+	font-size: var(--field-font);
+	line-height: 1.35;
+	color: var(--text-primary);
+	cursor: pointer;
+}
+.check.is-disabled {
+	opacity: 0.55;
+	cursor: not-allowed;
+}
+.checkbox,
+.radio {
+	position: relative;
+	flex: none;
+	width: 20px;
+	height: 20px;
+	margin: 0;
+	border: 1.5px solid var(--border-default);
+	background-color: var(--surface-elevated);
+	cursor: pointer;
+	-webkit-appearance: none;
+	appearance: none;
+	transition:
+		background-color var(--duration-standard) var(--ease-out),
+		border-color var(--duration-standard) var(--ease-out);
+}
+.checkbox {
+	border-radius: var(--radius-sm);
+}
+.radio {
+	border-radius: 50%;
+}
+.checkbox:is(:hover, .is-hover),
+.radio:is(:hover, .is-hover) {
+	border-color: var(--accent);
+}
+.checkbox:disabled,
+.radio:disabled {
+	opacity: 0.5;
+	cursor: not-allowed;
+}
+.checkbox:disabled:hover:not(:checked):not(:indeterminate),
+.radio:disabled:hover:not(:checked) {
+	border-color: var(--border-default);
+}
+.checkbox:is(:checked, :indeterminate) {
+	border-color: var(--accent);
+	background-color: var(--accent);
+}
+/* the tick and the dash are masks, so their colour is --on-accent in both themes */
+.checkbox::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	margin: auto;
+	width: 12px;
+	height: 12px;
+	background-color: var(--on-accent);
+	opacity: 0;
+	-webkit-mask: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / 12px 12px no-repeat;
+	mask: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / 12px 12px no-repeat;
+}
+.checkbox:checked::after {
+	opacity: 1;
+}
+.checkbox:indeterminate::after {
+	opacity: 1;
+	-webkit-mask-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M5 12h14'/%3E%3C/svg%3E");
+	mask-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M5 12h14'/%3E%3C/svg%3E");
+}
+.radio:checked {
+	border-color: var(--accent);
+	background-color: var(--surface-page);
+}
+.radio::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	margin: auto;
+	width: 10px;
+	height: 10px;
+	border-radius: 50%;
+	background-color: var(--accent);
+	opacity: 0;
+}
+.radio:checked::after {
+	opacity: 1;
+}
+.checkbox.is-focus,
+.radio.is-focus {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: 2px;
+}
+
+/* ---- switch (ui/Toggle.svelte): 44x24, role="switch" on a button ---- */
+.switch {
+	position: relative;
+	flex: none;
+	width: 44px;
+	height: 24px;
+	padding: 0;
+	border: 0;
+	border-radius: 9999px;
+	background-color: var(--border-default);
+	box-shadow: inset 0 0 0 1px var(--border-default);
+	cursor: pointer;
+	transition: background-color var(--duration-standard) var(--ease-out);
+}
+.switch::after {
+	content: "";
+	position: absolute;
+	top: 2px;
+	left: 2px;
+	width: 20px;
+	height: 20px;
+	border-radius: 9999px;
+	background-color: var(--switch-thumb);
+	box-shadow: var(--shadow-thumb);
+	transition: transform var(--duration-standard) var(--ease-out);
+}
+.switch[aria-checked="true"] {
+	background-color: var(--accent-fill);
+	box-shadow: none;
+}
+.switch[aria-checked="true"]::after {
+	transform: translateX(20px);
+}
+.switch:is(:hover, .is-hover):not(:disabled) {
+	box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-primary) 18%, var(--border-default));
+}
+.switch[aria-checked="true"]:is(:hover, .is-hover):not(:disabled) {
+	box-shadow: none;
+	background-color: color-mix(in srgb, var(--accent-fill) 86%, var(--text-primary));
+}
+.switch:disabled,
+.switch.is-disabled {
+	opacity: 0.55;
+	cursor: not-allowed;
+}
+/* the 44px hit area, never bigger than the row it sits in */
+.switch::before {
+	content: "";
+	position: absolute;
+	top: min(0px, calc((100% - var(--hit)) / 2));
+	bottom: min(0px, calc((100% - var(--hit)) / 2));
+	left: min(0px, calc((100% - var(--hit)) / 2));
+	right: min(0px, calc((100% - var(--hit)) / 2));
+}
+/* a smaller switch for dense rows (menus): 34x20 */
+.switch--sm {
+	width: 34px;
+	height: 20px;
+}
+.switch--sm::after {
+	width: 16px;
+	height: 16px;
+}
+.switch--sm[aria-checked="true"]::after {
+	transform: translateX(14px);
+}
+
+/* ---- segmented control (.settings-seg): one pressed option ---- */
+.seg {
+	display: inline-flex;
+	max-width: 100%;
+	padding: 2px;
+	border: 1px solid var(--border-default);
+	border-radius: var(--radius-md);
+	background-color: var(--surface-page);
+}
+.seg-option {
+	position: relative;
+	display: inline-flex;
+	flex: 0 1 auto;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	min-width: 0;
+	min-height: calc(var(--control-h) - 6px);
+	padding: 0.25rem 0.75rem;
+	border: 0;
+	border-radius: calc(var(--radius-md) - 1px);
+	background-color: transparent;
+	color: var(--text-secondary);
+	font-size: var(--seg-font);
+	line-height: 1.25;
+	white-space: nowrap;
+	cursor: pointer;
+	transition:
+		background-color var(--duration-standard) var(--ease-out),
+		color var(--duration-standard) var(--ease-out);
+}
+.seg-option:is(:hover, .is-hover) {
+	background-color: var(--surface-elevated);
+	color: var(--text-primary);
+}
+.seg-option:is([aria-pressed="true"], [aria-checked="true"], .is-on) {
+	background-color: var(--surface-overlay);
+	box-shadow: var(--shadow-active);
+	color: var(--text-primary);
+	font-weight: 700;
+}
+.seg-option:disabled {
+	opacity: 0.5;
+	cursor: not-allowed;
+}
+/* the 44px hit area: a phone's option is 38px high inside a 44px track, so a pseudo-element grows it */
+.seg-option::before {
+	content: "";
+	position: absolute;
+	top: min(0px, calc((100% - var(--hit)) / 2));
+	bottom: min(0px, calc((100% - var(--hit)) / 2));
+	left: 0;
+	right: 0;
+}
+/* the options keep their focus ring inside the control */
+.seg-option:focus-visible {
+	outline-offset: -2px;
+}
+.stack > .seg,
+.spec-col > .seg {
+	align-self: flex-start;
+}
+[data-device="phone"] .seg {
+	display: flex;
+	width: 100%;
+}
+[data-device="phone"] .seg-option {
+	flex: 1 1 0;
+}
+.seg--sm .seg-option {
+	min-height: 26px;
+	padding: 0.15rem 0.6rem;
+	font-size: var(--text-xs);
+}
+.seg--fit {
+	display: inline-flex !important;
+	width: auto !important;
+}
+
+/* ---- settings row: label and one line of meaning on the left, the control on the right ---- */
+.setting {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 1rem;
+	margin: 0 -0.5rem;
+	padding: 0.75rem 0.5rem;
+	border-radius: var(--radius-md);
+	transition: background-color var(--duration-micro) var(--ease-out);
+}
+.setting:hover {
+	background-color: var(--surface-elevated);
+}
+.setting + .setting {
+	border-top: 1px solid var(--border-default);
+	border-top-left-radius: 0;
+	border-top-right-radius: 0;
+}
+.setting-text {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+.setting-label {
+	font-size: 0.8125rem;
+	font-weight: 500;
+	line-height: 1.35;
+	color: var(--text-primary);
+}
+.setting-label--danger {
+	color: var(--danger);
+}
+.setting-help {
+	margin-top: 3px;
+	font-size: 0.75rem;
+	line-height: 1.45;
+	color: var(--text-muted);
+}
+/* the admin key of a setting, under its help line (monospace, small, breaks anywhere) */
+.setting-key {
+	display: block;
+	margin-top: 4px;
+	padding: 0;
+	background: none;
+	font-family: var(--font-mono);
+	font-size: var(--text-2xs);
+	letter-spacing: 0.02em;
+	color: var(--text-muted);
+	overflow-wrap: anywhere;
+}
+.setting-control {
+	display: flex;
+	flex-wrap: wrap;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 0.5rem;
+}
+/* A row whose control is a switch or a button: centre the row on it (a phone row is 56px). */
+.setting--center {
+	align-items: center;
+}
+[data-device="phone"] .setting--center {
+	min-height: 56px;
+}
+/* A row that opens something: the row itself is a <button> (it can hold only spans, so the label
+   and the help line are blocks). The end is .setting-end: a muted value and a chevron. */
+.setting--link {
+	align-items: center;
+	width: calc(100% + 1rem); /* a button does not stretch like the block row, so it takes the row's negative margins back */
+	border: 0;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+.setting--link .setting-label,
+.setting--link .setting-help {
+	display: block;
+}
+.setting--link.is-danger .setting-label {
+	color: var(--danger);
+}
+[data-device="phone"] .setting--link {
+	min-height: 56px;
+}
+.setting-end {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 4px;
+	color: var(--text-muted);
+	font-size: var(--text-sm);
+}
+[data-device="phone"] .setting-end-text {
+	display: none; /* the value is dropped on a phone; the chevron stays */
+}
+/* A field in a row has a width of its own: 17.5rem, or whatever the page passes as --control-w
+   (style="--control-w: 200px"). It never overflows a narrow row. */
+.setting-control > :is(.select, .select-btn, .input, .input-wrap, .search) {
+	width: var(--control-w, 17.5rem);
+	max-width: 100%;
+}
+/* On a phone a select or a segmented control takes its own line under the label. */
+[data-device="phone"] .setting--stack {
+	flex-direction: column;
+	align-items: stretch;
+}
+[data-device="phone"] .setting--stack .setting-control {
+	width: 100%;
+	justify-content: flex-start;
+}
+[data-device="phone"] .setting--stack .setting-control > :is(.select, .select-btn, .input, .input-wrap, .search, .seg) {
+	width: 100%; /* a field fills the line there, whatever --control-w says (that is the desktop width) */
+}
+
+/* a switch that only shows state: inside a menu row (the row is the control, its aria-checked drives this) */
+.switch--face {
+	pointer-events: none;
+}
+[aria-checked="true"] > .switch--face {
+	background-color: var(--accent-fill);
+	box-shadow: none;
+}
+[aria-checked="true"] > .switch--face::after {
+	transform: translateX(20px);
+}
+[aria-checked="true"] > .switch--face.switch--sm::after {
+	transform: translateX(14px);
+}
+.switch--face::before {
+	content: none;
+}

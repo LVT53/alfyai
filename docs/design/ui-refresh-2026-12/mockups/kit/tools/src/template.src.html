@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup template</title>
+<!-- A page lives in $M/<page-id>/index.html with its images in $M/<page-id>/img/.
+     Copy this file there; the three links below then work as they are. -->
+<link rel="stylesheet" href="../kit/kit.css">
+<style>
+	/* Page-local CSS goes here. Use the kit's tokens (var(--accent), var(--space-md), ...), never a literal colour. */
+</style>
+</head>
+<body data-kit-name="Template: the chat row menu">
+<main class="kit-main">
+
+	<!-- One <section data-topic> per surface. The id is the URL hash (#row-menu) and may not be
+	     settings, sidebar, customize, upgrade, downloads or comment-*. -->
+	<section data-topic="row-menu" data-title="Row menu" data-hu-title="Sor menüje">
+
+		<p class="kit-intro">The ⋮ on a chat row opens one menu, the same one the composer's + opens. On a phone it becomes a bottom sheet. Delete asks first, and a toast offers Undo.</p>
+
+		<h2 class="kit-h2">What changes</h2>
+		<ul class="kit-changes">
+			<li>Today the row menu has its own look (24% accent hover, 12px text). It now uses the shared menu surface and rows.</li>
+			<li>Delete is a red row and opens the shared confirm dialog; Cancel has the focus.</li>
+			<li>On a phone the same menu is a bottom sheet with 44px rows and a grabber.</li>
+		</ul>
+
+		<!-- Controls that belong to this topic (outside the frames) -->
+		<div class="kit-controls">
+			<label class="check"><input type="checkbox" class="checkbox" id="simulate-failure"> <span>Simulate a failure when renaming</span></label>
+		</div>
+
+		<!-- Before: a screenshot of today's app, copied into img/ -->
+		<div class="kit-pane" data-view="before">
+			<img class="shot" data-only="desktop" src="img/home-desktop.png" alt="Today, desktop: the home page with the sidebar">
+			<img class="shot" data-only="phone" src="img/home-phone.png" alt="Today, phone: the home page">
+		</div>
+
+		<!-- After: built live. Desktop frame = 1440x900, phone frame = 390x844, both scaled to fit. -->
+		<div class="kit-pane" data-view="after">
+			<div class="frame-desktop">
+				<div class="app">
+					<!--@partial sidebar p="d-" current=""-->
+					<div class="main">
+						<!--@partial home-stage-->
+					</div>
+					<!--@partial row-menu p="d-"-->
+					<!--@partial confirm-delete p="d-"-->
+					<!--@partial account-menu p="d-"-->
+					<!--@partial logout-confirm p="d-"-->
+				</div>
+			</div>
+			<div class="frame-phone">
+				<div class="app app--col">
+					<!--@partial phone-header p="m-"-->
+					<div class="main">
+						<!--@partial home-stage-->
+					</div>
+					<!--@partial account-menu p="m-"-->
+					<!--@partial logout-confirm p="m-"-->
+					<!--@partial row-menu p="m-"-->
+					<!--@partial confirm-delete p="m-"-->
+					<!--@partial drawer p="m-" current=""-->
+				</div>
+			</div>
+		</div>
+
+		<h2 class="kit-h2">Open questions for the owner</h2>
+		<p class="kit-note">Should Select stay in this menu, or only appear in the list's own toolbar?</p>
+	</section>
+
+</main>
+
+<script src="../kit/icons.js"></script>
+<script src="../kit/kit.js"></script>
+<script>
+	// Page script: wire the topic's own behaviour. kitLog() feeds the event log, kitToast() shows a toast.
+	document.addEventListener("click", function (e) {
+		if (!e.target.closest('[data-action="rename"]')) return;
+		if (document.getElementById("simulate-failure").checked) {
+			kitToast({ type: "error", text: "Couldn't rename the chat. Check your connection and try again.", hu: "Nem sikerült átnevezni a beszélgetést. Ellenőrizd a kapcsolatot, és próbáld újra.", action: { label: "Retry", hu: "Újra", onClick: function () { kitToast({ type: "success", text: "Chat renamed", hu: "Átnevezve" }); } } });
+		} else {
+			kitToast({ type: "success", text: "Chat renamed", hu: "Átnevezve" });
+		}
+	});
+</script>
+</body>
+</html>

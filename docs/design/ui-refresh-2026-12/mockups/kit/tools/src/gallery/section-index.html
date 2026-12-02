@@ -1,0 +1,157 @@
+<section data-topic="section-index" data-title="Section index" data-hu-title="Szakaszlista">
+	<p class="kit-intro">One navigation list for a long page or a set of panes. It replaces the big tab switcher: Settings uses it in scroll mode, Administration and the Knowledge Base in switch mode. A sticky list on the left on desktop; on a phone a sticky "current section" button that opens the same list as a grouped sheet. Click the items, scroll the demos, press Escape on an open sheet.</p>
+	<div class="kit-pane" data-view="after">
+		<div class="kit-sheet">
+			<h2 class="kit-h2">Scroll mode (Settings)</h2>
+			<p class="kit-note">Items jump to sections of one page, and the current item follows the scroll. The last item, after a separator, is a plain link to another page: the index leaves it alone and the browser follows it (here it only reloads this topic). The phone version is below.</p>
+			<div class="kit-stage" style="--stage-h: 440px">
+				<div class="kit-stage-body">
+					<div class="section-layout">
+						<nav class="section-index" data-section-index data-mode="scroll" aria-label="Settings sections (demo)">
+							<div class="section-index-list">
+								<a class="section-index-item" href="#gs-account"><i data-icon="user" data-size="18" data-stroke="1.9"></i><span class="section-index-label">Account</span></a>
+								<a class="section-index-item" href="#gs-preferences"><i data-icon="sliders-horizontal" data-size="18" data-stroke="1.9"></i><span class="section-index-label">Preferences</span></a>
+								<a class="section-index-item" href="#gs-readaloud"><i data-icon="volume-2" data-size="18" data-stroke="1.9"></i><span class="section-index-label">Read aloud</span></a>
+								<a class="section-index-item" href="#gs-assistant"><i data-icon="sparkles" data-size="18" data-stroke="1.9"></i><span class="section-index-label">Assistant</span></a>
+								<a class="section-index-item" href="#gs-connections"><i data-icon="plug" data-size="18" data-stroke="1.9"></i><span class="section-index-label">Connections</span></a>
+								<div class="section-index-sep" role="separator"></div>
+								<a class="section-index-item" href="#section-index"><i data-icon="shield-check" data-size="18" data-stroke="1.9"></i><span class="section-index-label">Administration</span><i class="section-index-go" data-icon="chevron-right" data-size="16" data-stroke="2"></i></a>
+							</div>
+						</nav>
+						<div class="section-body">
+							<section data-section="gs-account">
+								<h2 class="section-heading">Account</h2>
+								<p class="section-lede">Your photo, name and sign-in.</p>
+								<div class="card"><div class="setting"><div class="setting-text"><div class="setting-label">Name</div><div class="setting-help">How Alfy greets you.</div></div><div class="setting-control"><span class="small muted">Anna Kovács</span></div></div></div>
+							</section>
+							<section data-section="gs-preferences">
+								<h2 class="section-heading">Preferences</h2>
+								<p class="section-lede">Applies to every new chat.</p>
+								<div class="card"><div class="setting"><div class="setting-text"><div class="setting-label">Send with Enter</div></div><div class="setting-control"><button type="button" class="switch" role="switch" aria-checked="false" aria-label="Send with Enter"></button></div></div></div>
+							</section>
+							<section data-section="gs-readaloud">
+								<h2 class="section-heading">Read aloud</h2>
+								<p class="section-lede">Voices and speed for replies read out loud.</p>
+								<div class="card"><div class="setting"><div class="setting-text"><div class="setting-label">Default speed</div></div><div class="setting-control"><span class="small muted">1×</span></div></div></div>
+							</section>
+							<section data-section="gs-assistant">
+								<h2 class="section-heading">Assistant</h2>
+								<p class="section-lede">What Alfy learns and follows.</p>
+								<div class="card"><div class="setting"><div class="setting-text"><div class="setting-label">Learn from our chats</div></div><div class="setting-control"><button type="button" class="switch" role="switch" aria-checked="true" aria-label="Learn from our chats"></button></div></div></div>
+							</section>
+							<section data-section="gs-connections">
+								<h2 class="section-heading">Connections</h2>
+								<p class="section-lede">Apps and services Alfy can use for you.</p>
+								<div class="card"><div class="setting"><div class="setting-text"><div class="setting-label">Google</div></div><div class="setting-control"><span class="pill pill--success">Connected</span></div></div></div>
+							</section>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<h2 class="kit-h2">Switch mode, grouped (Administration)</h2>
+			<p class="kit-note">One pane at a time. A group is a quiet heading with indented sub-items; a count sits at the right.</p>
+			<div class="kit-stage" style="--stage-h: 400px">
+				<div class="kit-stage-body">
+					<div class="section-layout">
+						<nav class="section-index" data-section-index data-mode="switch" aria-label="Administration sections (demo)">
+							<div class="section-index-list">
+								<div class="section-index-group" role="group" aria-labelledby="gx-system">
+									<div class="section-index-group-label" id="gx-system">System</div>
+									<a class="section-index-item" href="#gx-general"><span class="section-index-label">General</span></a>
+									<a class="section-index-item" href="#gx-models"><span class="section-index-label">Models &amp; providers</span></a>
+									<a class="section-index-item" href="#gx-tasks"><span class="section-index-label">AI tasks</span></a>
+								</div>
+								<a class="section-index-item" href="#gx-users"><i data-icon="users" data-size="18" data-stroke="1.9"></i><span class="section-index-label">Users</span><span class="section-index-count">12</span></a>
+								<a class="section-index-item" href="#gx-campaigns"><i data-icon="megaphone" data-size="18" data-stroke="1.9"></i><span class="section-index-label">Campaigns</span></a>
+								<a class="section-index-item" href="#gx-analytics"><i data-icon="chart-column" data-size="18" data-stroke="1.9"></i><span class="section-index-label">Analytics</span></a>
+							</div>
+						</nav>
+						<div class="section-body">
+							<section data-section="gx-general"><h2 class="section-heading">General</h2><p class="section-lede">The app's name, sign-up and defaults.</p></section>
+							<section data-section="gx-models" hidden><h2 class="section-heading">Models &amp; providers</h2><p class="section-lede">Which models Alfy can use, and who runs them.</p></section>
+							<section data-section="gx-tasks" hidden><h2 class="section-heading">AI tasks</h2><p class="section-lede">The helper jobs: titles, summaries and memory.</p></section>
+							<section data-section="gx-users" hidden><h2 class="section-heading">Users</h2><p class="section-lede">Who can sign in.</p></section>
+							<section data-section="gx-campaigns" hidden><h2 class="section-heading">Campaigns</h2><p class="section-lede">Announcements people see once.</p></section>
+							<section data-section="gx-analytics" hidden><h2 class="section-heading">Analytics</h2><p class="section-lede">Use over time.</p></section>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<h2 class="kit-h2">Switch mode with counts (Knowledge Base)</h2>
+			<div class="kit-stage" style="--stage-h: 240px">
+				<div class="kit-stage-body">
+					<div class="section-layout">
+						<nav class="section-index" data-section-index data-mode="switch" aria-label="Knowledge Base sections (demo)">
+							<div class="section-index-list">
+								<a class="section-index-item" href="#gk-memory"><i data-icon="brain" data-size="18" data-stroke="1.9"></i><span class="section-index-label">Memory</span><span class="section-index-count">31</span></a>
+								<a class="section-index-item" href="#gk-documents"><i data-icon="file-text" data-size="18" data-stroke="1.9"></i><span class="section-index-label">Documents</span><span class="section-index-count">48</span></a>
+							</div>
+						</nav>
+						<div class="section-body">
+							<section data-section="gk-memory"><h2 class="section-heading">Memory</h2><p class="section-lede">What Alfy remembers about you.</p></section>
+							<section data-section="gk-documents" hidden><h2 class="section-heading">Documents</h2><p class="section-lede">Files you uploaded and files Alfy made.</p></section>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<h2 class="kit-h2">Phone: scroll mode (Settings)</h2>
+			<p class="kit-note">The strip stays at the top while the page scrolls and its button names the section you are in. Open it, pick another and the page scrolls there.</p>
+			<div class="kit-stage" data-device="phone" style="--stage-w: 390px; --stage-h: 520px">
+				<div class="kit-stage-body">
+					<div class="section-layout">
+						<nav class="section-index" data-section-index data-mode="scroll" aria-label="Settings sections (phone)">
+							<div class="section-index-list">
+								<a class="section-index-item" href="#pa-account"><i data-icon="user" data-size="18" data-stroke="1.9"></i><span class="section-index-label">Account</span></a>
+								<a class="section-index-item" href="#pa-preferences"><i data-icon="sliders-horizontal" data-size="18" data-stroke="1.9"></i><span class="section-index-label">Preferences</span></a>
+								<a class="section-index-item" href="#pa-readaloud"><i data-icon="volume-2" data-size="18" data-stroke="1.9"></i><span class="section-index-label">Read aloud</span></a>
+								<a class="section-index-item" href="#pa-assistant"><i data-icon="sparkles" data-size="18" data-stroke="1.9"></i><span class="section-index-label">Assistant</span></a>
+								<a class="section-index-item" href="#pa-connections"><i data-icon="plug" data-size="18" data-stroke="1.9"></i><span class="section-index-label">Connections</span></a>
+							</div>
+						</nav>
+						<div class="section-body">
+							<section data-section="pa-account"><h2 class="section-heading">Account</h2><p class="section-lede">Your photo, name and sign-in.</p><div class="card"><div class="setting"><div class="setting-text"><div class="setting-label">Name</div></div><div class="setting-control"><span class="small muted">Anna Kovács</span></div></div></div></section>
+							<section data-section="pa-preferences"><h2 class="section-heading">Preferences</h2><p class="section-lede">Applies to every new chat.</p><div class="card"><div class="setting"><div class="setting-text"><div class="setting-label">Appearance</div></div><div class="setting-control"><span class="small muted">System</span></div></div></div></section>
+							<section data-section="pa-readaloud"><h2 class="section-heading">Read aloud</h2><p class="section-lede">Voices and speed for replies read out loud.</p><div class="card"><div class="setting"><div class="setting-text"><div class="setting-label">Default speed</div></div><div class="setting-control"><span class="small muted">1×</span></div></div></div></section>
+							<section data-section="pa-assistant"><h2 class="section-heading">Assistant</h2><p class="section-lede">What Alfy learns and follows.</p><div class="card"><div class="setting"><div class="setting-text"><div class="setting-label">Learn from our chats</div></div><div class="setting-control"><span class="small muted">On</span></div></div></div></section>
+							<section data-section="pa-connections"><h2 class="section-heading">Connections</h2><p class="section-lede">Apps and services Alfy can use for you.</p><div class="card"><div class="setting"><div class="setting-text"><div class="setting-label">Google</div></div><div class="setting-control"><span class="pill pill--success">Connected</span></div></div></div></section>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<h2 class="kit-h2">Phone: switch mode, grouped (Administration)</h2>
+			<p class="kit-note">One pane at a time. The sticky button names where you are; a tap opens the whole index as a grouped sheet, with the group heading, the indented sub-items and the counts.</p>
+			<div class="kit-stage" data-device="phone" style="--stage-w: 390px; --stage-h: 520px">
+				<div class="kit-stage-body">
+					<div class="section-layout">
+						<nav class="section-index" data-section-index data-mode="switch" aria-label="Administration sections (phone)">
+							<button type="button" class="section-index-current" aria-haspopup="true" aria-expanded="false"><span class="section-index-current-label">General</span><i data-icon="chevron-down" data-size="18" data-stroke="2"></i></button>
+							<div class="section-index-list">
+								<div class="section-index-group" role="group" aria-labelledby="gb-system">
+									<div class="section-index-group-label" id="gb-system">System</div>
+									<a class="section-index-item" href="#pb-general"><span class="section-index-label">General</span></a>
+									<a class="section-index-item" href="#pb-models"><span class="section-index-label">Models &amp; providers</span></a>
+									<a class="section-index-item" href="#pb-tasks"><span class="section-index-label">AI tasks</span></a>
+								</div>
+								<a class="section-index-item" href="#pb-users"><i data-icon="users" data-size="18" data-stroke="1.9"></i><span class="section-index-label">Users</span><span class="section-index-count">12</span></a>
+								<a class="section-index-item" href="#pb-campaigns"><i data-icon="megaphone" data-size="18" data-stroke="1.9"></i><span class="section-index-label">Campaigns</span></a>
+								<a class="section-index-item" href="#pb-analytics"><i data-icon="chart-column" data-size="18" data-stroke="1.9"></i><span class="section-index-label">Analytics</span></a>
+							</div>
+						</nav>
+						<div class="section-body">
+							<section data-section="pb-general"><h2 class="section-heading">General</h2><p class="section-lede">The app's name, sign-up and defaults.</p></section>
+							<section data-section="pb-models" hidden><h2 class="section-heading">Models &amp; providers</h2><p class="section-lede">Which models Alfy can use, and who runs them.</p></section>
+							<section data-section="pb-tasks" hidden><h2 class="section-heading">AI tasks</h2><p class="section-lede">The helper jobs: titles, summaries and memory.</p></section>
+							<section data-section="pb-users" hidden><h2 class="section-heading">Users</h2><p class="section-lede">Who can sign in.</p></section>
+							<section data-section="pb-campaigns" hidden><h2 class="section-heading">Campaigns</h2><p class="section-lede">Announcements people see once.</p></section>
+							<section data-section="pb-analytics" hidden><h2 class="section-heading">Analytics</h2><p class="section-lede">Use over time.</p></section>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+</section>

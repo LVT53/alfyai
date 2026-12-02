@@ -1,0 +1,161 @@
+<section data-topic="dialogs" data-title="Dialogs and sheets" data-hu-title="Párbeszédek">
+	<p class="kit-intro">A centred dialog, a phone bottom sheet and the confirm pattern, matching <code>DialogShell</code> and <code>ConfirmDialog</code>: title, description, body, footer, one <code>--scrim</code>. Focus moves into the dialog, Tab stays inside, Escape or a tap on the scrim closes it, and the focus goes back to what opened it. A plain dialog taller than the window scrolls its layer; a sheet dialog keeps its buttons in view and scrolls its body.</p>
+	<div class="kit-pane" data-view="before">
+		<img class="shot" data-only="desktop" src="img/047-knowledge-delete-confirm-desktop.png" alt="Today, desktop: the delete confirm">
+		<img class="shot" data-only="phone" src="img/047-knowledge-delete-confirm-phone.png" alt="Today, phone: the delete confirm is a centred card">
+	</div>
+	<div class="kit-pane" data-view="after">
+		<div class="kit-sheet">
+			<h2 class="kit-h2" data-hu="Asztali gép (és a Device kapcsoló)">Desktop (and whatever the Device switch says)</h2>
+			<div class="kit-stage" style="--stage-w: 820px; --stage-h: 440px">
+				<div class="kit-stage-body">
+					<div class="g-fakepage"><div class="g-fakeline" style="width: 40%"></div><div class="g-fakeline"></div><div class="g-fakeline" style="width: 85%"></div><div class="g-fakeline" style="width: 60%"></div></div>
+					<div class="spec-row" style="margin-top: 8px">
+						<button type="button" class="btn-secondary" data-open="g-dlg-form" data-hu="Párbeszéd">Open a dialog</button>
+						<button type="button" class="btn-secondary" data-open="g-dlg-confirm" data-hu="Megerősítés">Open a confirm</button>
+						<button type="button" class="btn-secondary" data-open="g-dlg-danger" data-hu="Veszélyes megerősítés">Open a danger confirm</button>
+						<button type="button" class="btn-secondary" data-open="g-dlg-tall" data-hu="Magas párbeszéd">Open a tall dialog</button>
+						<button type="button" class="btn-secondary" data-open="g-dlg-flush" data-hu="Párbeszéd fejléccel">Open a dialog with a head</button>
+					</div>
+				</div>
+
+				<div class="layer" id="g-dlg-form" hidden>
+					<div class="layer-stage">
+						<button type="button" class="scrim" aria-label="Close"></button>
+						<div class="dialog dialog--sheet" role="dialog" aria-modal="true" aria-labelledby="g-dlg-form-t" aria-describedby="g-dlg-form-d" tabindex="-1">
+							<button type="button" class="sheet-grabber" aria-label="Close"></button>
+							<div class="dialog-main">
+								<h2 class="dialog-title" id="g-dlg-form-t" data-hu="Projekt utasításai">Project instructions</h2>
+								<p class="dialog-desc" id="g-dlg-form-d" data-hu="Minden beszélgetésre vonatkoznak a projektben.">They apply to every chat in the project.</p>
+								<div class="dialog-body">
+									<div class="field"><label class="field-label" for="g-dlg-ta" data-hu="Utasítások">Instructions</label><textarea class="textarea" id="g-dlg-ta" rows="4" placeholder="How should Alfy answer here?" data-hu-placeholder="Hogyan válaszoljon itt Alfy?"></textarea></div>
+								</div>
+							</div>
+							<div class="dialog-footer"><button type="button" class="btn-secondary" data-close data-hu="Mégse">Cancel</button><button type="button" class="btn-primary" data-close data-toast="Instructions saved" data-toast-hu="Az utasítások mentve" data-toast-type="success" data-hu="Mentés">Save</button></div>
+						</div>
+					</div>
+				</div>
+
+				<div class="layer" id="g-dlg-confirm" hidden>
+					<div class="layer-stage">
+						<button type="button" class="scrim" aria-label="Close"></button>
+						<div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="g-dlg-confirm-t" aria-describedby="g-dlg-confirm-d" tabindex="-1">
+							<h2 class="dialog-title" id="g-dlg-confirm-t" data-hu="Újragenerálod a választ?">Regenerate this reply?</h2>
+							<p class="dialog-desc" id="g-dlg-confirm-d" data-hu="Az innen elágazott beszélgetések megtartják a másolatukat. Ez a beszélgetés az új választ kapja.">Chats you branched from here keep their copy. This chat gets the new reply.</p>
+							<div class="dialog-actions"><button type="button" class="btn-secondary" data-close data-hu="Mégse">Cancel</button><button type="button" class="btn-primary" data-close data-initial-focus data-hu="Újragenerálás">Regenerate</button></div>
+						</div>
+					</div>
+				</div>
+
+				<div class="layer" id="g-dlg-danger" hidden>
+					<div class="layer-stage">
+						<button type="button" class="scrim" aria-label="Close"></button>
+						<div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="g-dlg-danger-t" aria-describedby="g-dlg-danger-d" tabindex="-1">
+							<h2 class="dialog-title" id="g-dlg-danger-t" data-hu="Dokumentum törlése">Delete document</h2>
+							<p class="dialog-desc" id="g-dlg-danger-d" data-hu="Eltávolítod a „q3-board-summary.md” fájlt a Tudásbázisból?">Remove “q3-board-summary.md” from the Knowledge Base?</p>
+							<div class="dialog-actions"><button type="button" class="btn-secondary" data-close data-initial-focus data-hu="Mégse">Cancel</button><button type="button" class="btn-danger" data-close data-toast="Document deleted" data-toast-hu="Dokumentum törölve" data-toast-action="Undo" data-toast-action-hu="Visszavonás" data-toast-type="success" data-hu="Törlés">Delete</button></div>
+						</div>
+					</div>
+				</div>
+
+				<div class="layer" id="g-dlg-tall" hidden>
+					<div class="layer-stage">
+						<button type="button" class="scrim" aria-label="Close"></button>
+						<div class="dialog dialog--sheet" role="dialog" aria-modal="true" aria-labelledby="g-dlg-tall-t" tabindex="-1">
+							<button type="button" class="sheet-grabber" aria-label="Close"></button>
+							<div class="dialog-main">
+								<h2 class="dialog-title" id="g-dlg-tall-t" data-hu="Hosszú párbeszéd">A tall dialog</h2>
+								<p class="dialog-desc" data-hu="Magasabb az ablaknál: a törzs görget a gombok alatt, a gombok látszanak.">Taller than the window: the body scrolls under the buttons, which stay in view.</p>
+								<div class="dialog-body">
+									<div class="stack" style="--gap: 14px">
+										<div class="field"><label class="field-label" for="g-t1" data-hu="Név">Name</label><input class="input" id="g-t1" value="Balatoni nyaralás"></div>
+										<div class="field"><label class="field-label" for="g-t2" data-hu="Leírás">Description</label><textarea class="textarea" id="g-t2" rows="3"></textarea></div>
+										<div class="field"><label class="field-label" for="g-t3" data-hu="Modell">Model</label><div class="select"><select id="g-t3"><option>Alfy 1</option><option>Northwind Large</option></select></div></div>
+										<label class="check"><input type="checkbox" class="checkbox" checked><span data-hu="Emlékezzen a beszélgetésekre">Remember things from these chats</span></label>
+										<label class="check"><input type="checkbox" class="checkbox"><span data-hu="Fájlok használata">Use the project's files</span></label>
+										<div class="field"><label class="field-label" for="g-t4" data-hu="Megjegyzések">Notes</label><textarea class="textarea" id="g-t4" rows="4"></textarea></div>
+										<div class="field"><label class="field-label" for="g-t5" data-hu="Címke">Label</label><input class="input" id="g-t5"></div>
+										<div class="notice notice--warning" role="status"><i class="notice-icon" data-icon="triangle-alert" data-size="16" data-stroke="2"></i><div class="notice-body"><p class="notice-text" data-hu="A változtatások a következő beszélgetésnél lépnek életbe.">Changes take effect in the next chat.</p></div></div>
+									</div>
+								</div>
+							</div>
+							<div class="dialog-footer"><button type="button" class="btn-secondary" data-close data-hu="Mégse">Cancel</button><button type="button" class="btn-primary" data-close data-hu="Mentés">Save</button></div>
+						</div>
+					</div>
+				</div>
+				<div class="layer" id="g-dlg-flush" hidden>
+					<div class="layer-stage layer-stage--top" style="--layer-top: 56px">
+						<button type="button" class="scrim" aria-label="Close"></button>
+						<div class="dialog dialog--sheet dialog--flush" role="dialog" aria-modal="true" aria-labelledby="g-dlg-flush-t" tabindex="-1" style="--dialog-w: 560px">
+							<div class="dialog-head"><button type="button" class="sheet-grabber" aria-label="Close"></button><span class="dialog-kicker" id="g-dlg-flush-t" data-hu="Keresés">Search</span><button type="button" class="btn-icon-bare dialog-close" data-close aria-label="Close" data-hu-aria-label="Bezárás"><i data-icon="x" data-size="18" data-stroke="2"></i></button></div>
+							<div class="dialog-main" style="padding: 0 var(--space-lg) var(--space-md)"><p class="dialog-desc" style="margin-bottom: 0" data-hu="dialog--flush: nincs belső margó, a részek hozzák a sajátjukat. A fejléc (dialog-head) bal oldalán a címke, jobbra a bezárás; a --layer-top adja a felső távolságot.">dialog--flush: no padding, the parts bring their own. The head (dialog-head) has the kicker on the left and the close on the right; --layer-top sets the distance from the top.</p></div>
+							<div class="dialog-legend"><span><kbd class="kbd">↑</kbd><kbd class="kbd">↓</kbd> <span data-hu="választás">move</span></span><span><kbd class="kbd">Enter</kbd> <span data-hu="megnyitás">open</span></span><span><kbd class="kbd">Esc</kbd> <span data-hu="bezárás">close</span></span></div>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<h2 class="kit-h2" data-hu="Telefon: lap (sheet)">Phone: the sheet</h2>
+			<div class="kit-stage" data-device="phone" style="--stage-w: 390px; --stage-h: 640px">
+				<div class="kit-stage-body">
+					<div class="g-fakepage"><div class="g-fakeline" style="width: 40%"></div><div class="g-fakeline"></div><div class="g-fakeline" style="width: 85%"></div></div>
+					<div class="spec-row" style="margin-top: 8px">
+						<button type="button" class="btn-secondary" data-open="g-sh-form" data-hu="Lap">Open a sheet</button>
+						<button type="button" class="btn-secondary" data-open="g-sh-full" data-hu="Teljes lap">Open a full sheet</button>
+						<button type="button" class="btn-secondary" data-open="g-sh-confirm" data-hu="Megerősítés">Open a confirm</button>
+					</div>
+					<p class="kit-note" data-hu="A megerősítés telefonon is középen marad, mint ma.">A confirm stays a centred card on a phone, as today.</p>
+				</div>
+
+				<div class="layer" id="g-sh-form" hidden>
+					<div class="layer-stage">
+						<button type="button" class="scrim" aria-label="Close"></button>
+						<div class="dialog dialog--sheet" role="dialog" aria-modal="true" aria-labelledby="g-sh-form-t" tabindex="-1">
+							<button type="button" class="sheet-grabber" aria-label="Close"></button>
+							<div class="dialog-main">
+								<h2 class="dialog-title" id="g-sh-form-t" data-hu="Projekt utasításai">Project instructions</h2>
+								<p class="dialog-desc" data-hu="Minden beszélgetésre vonatkoznak a projektben.">They apply to every chat in the project.</p>
+								<div class="dialog-body"><div class="field"><label class="field-label" for="g-sh-ta" data-hu="Utasítások">Instructions</label><textarea class="textarea" id="g-sh-ta" rows="4"></textarea></div></div>
+							</div>
+							<div class="dialog-footer"><button type="button" class="btn-secondary" data-close data-hu="Mégse">Cancel</button><button type="button" class="btn-primary" data-close data-toast="Instructions saved" data-toast-hu="Az utasítások mentve" data-toast-type="success" data-hu="Mentés">Save</button></div>
+						</div>
+					</div>
+				</div>
+
+				<div class="layer" id="g-sh-full" hidden>
+					<div class="layer-stage">
+						<button type="button" class="scrim" aria-label="Close"></button>
+						<div class="dialog dialog--sheet dialog--full" role="dialog" aria-modal="true" aria-labelledby="g-sh-full-t" tabindex="-1">
+							<button type="button" class="sheet-grabber" aria-label="Close"></button>
+							<div class="dialog-main">
+								<h2 class="dialog-title" id="g-sh-full-t" data-hu="Hozzáadás a könyvtárból">Add from library</h2>
+								<div class="dialog-body">
+									<div class="search" style="margin-bottom: 8px"><i data-icon="search" data-size="16" data-stroke="1.8"></i><input type="search" placeholder="Search" data-hu-placeholder="Keresés" aria-label="Search library"></div>
+									<div class="list">
+										<div class="list-row"><button type="button" class="list-main"><span class="list-lead"><i data-icon="file-text" data-size="18" data-stroke="1.75"></i></span><span class="list-text"><span class="list-title">q3-board-summary.md</span><span class="list-meta">Document · 160 B</span></span></button><span class="pill pill--neutral" data-hu="Már hozzáadva">Already added</span></div>
+										<div class="list-row"><button type="button" class="list-main"><span class="list-lead"><i data-icon="file-spreadsheet" data-size="18" data-stroke="1.75"></i></span><span class="list-text"><span class="list-title">revenue-by-segment.csv</span><span class="list-meta">CSV · 1.2 KB</span></span></button></div>
+										<div class="list-row"><button type="button" class="list-main"><span class="list-lead"><i data-icon="file-spreadsheet" data-size="18" data-stroke="1.75"></i></span><span class="list-text"><span class="list-title">balatoni-koltsegvetes.csv</span><span class="list-meta">CSV · 2.4 KB</span></span></button></div>
+										<div class="list-row"><button type="button" class="list-main"><span class="list-lead"><i data-icon="image" data-size="18" data-stroke="1.75"></i></span><span class="list-text"><span class="list-title">kitchen-plan.png</span><span class="list-meta">Picture · 840 KB</span></span></button></div>
+										<div class="list-row"><button type="button" class="list-main"><span class="list-lead"><i data-icon="file-text" data-size="18" data-stroke="1.75"></i></span><span class="list-text"><span class="list-title">Weekly summary</span><span class="list-meta">Document · edited 2 days ago</span></span></button></div>
+									</div>
+								</div>
+							</div>
+							<div class="dialog-footer"><button type="button" class="btn-secondary" data-close data-hu="Mégse">Cancel</button><button type="button" class="btn-primary" data-close data-hu="Hozzáadás">Add</button></div>
+						</div>
+					</div>
+				</div>
+
+				<div class="layer" id="g-sh-confirm" hidden>
+					<div class="layer-stage">
+						<button type="button" class="scrim" aria-label="Close"></button>
+						<div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="g-sh-confirm-t" aria-describedby="g-sh-confirm-d" tabindex="-1">
+							<h2 class="dialog-title" id="g-sh-confirm-t" data-hu="Fiók törlése">Delete account</h2>
+							<p class="dialog-desc" id="g-sh-confirm-d" data-hu="Ez nem vonható vissza.">This cannot be undone.</p>
+							<div class="dialog-actions"><button type="button" class="btn-secondary" data-close data-initial-focus data-hu="Mégse">Cancel</button><button type="button" class="btn-danger" data-close data-hu="Fiók törlése">Delete account</button></div>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+</section>

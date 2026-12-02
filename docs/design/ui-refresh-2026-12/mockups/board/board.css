@@ -1,0 +1,318 @@
+/* The Board page: page-local CSS. The kit is linked as it is and nothing here restyles one of its pieces: the ring, the ghost, the
+   pin, the working frame, the changes bar, the popover, the quote chip, the composer, the docked composer, the notes and the
+   bubble are all the kit's. This file arranges them and styles what belongs to this page alone (prefix bd-):
+   .bd-body, .bd-wrap, .bd-main, .bd-split, .bd-margin   where the board, the bar and the notes sit in the panel
+   .bd-canvas, .bd-world, .bd-over                       the stage: the zoomed board and the layer above it
+   .bd-block, .bd-note, .bd-frame, .bd-photo, .bd-chart  the board's own blocks (the board's editing is only drawn, not redesigned)
+   .bd-corner, .bd-overview                              the board's zoom and overview
+   .bd-moments                                           History's list
+   .shot-wrap                                            the Before pictures (the kit's kit-figs inside it) */
+
+/* ---------- the Before pictures ---------- */
+.shot-wrap {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-sm);
+}
+
+/* ---------- the board in its panel ---------- */
+.bd-body {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	min-height: 0;
+}
+.bd-wrap {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	min-height: 0;
+}
+.bd-main {
+	display: flex;
+	flex: 1 1 0;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+}
+.bd-expanded {
+	flex: 1 1 0;
+}
+/* the expanded board (desktop, the chat is not beside it): the board and a Notes column */
+.bd-split {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 340px;
+}
+.bd-split.is-margin-closed {
+	grid-template-columns: minmax(0, 1fr);
+}
+.bd-margin {
+	min-height: 0;
+	padding: 16px 16px 16px 0;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+.bd-fold {
+	margin: 4px 0;
+}
+.bd-gone-wrap {
+	opacity: 0.72;
+}
+.bd-crumb {
+	margin-left: -10px;
+}
+
+/* ---------- the stage ---------- */
+.bd-canvas {
+	position: relative;
+	flex: 1 1 0;
+	min-height: 0;
+	overflow: hidden;
+	background-color: var(--surface-page);
+}
+.bd-canvas.is-armed {
+	cursor: crosshair;
+}
+.bd-canvas > .work-strip {
+	position: absolute;
+	top: 0;
+	right: 0;
+	left: 0;
+}
+.bd-world {
+	position: absolute;
+	top: 0;
+	left: 0;
+	transform-origin: 0 0;
+}
+.bd-over {
+	position: absolute;
+	z-index: 3;
+	inset: 0;
+	pointer-events: none;
+}
+.bd-corner {
+	position: absolute;
+	z-index: 4;
+	right: 12px;
+	bottom: 66px;
+	display: flex;
+	align-items: flex-end;
+	gap: 8px;
+}
+.bd-corner[hidden] {
+	display: none;
+}
+[data-device="phone"] .bd-corner {
+	right: 8px;
+	bottom: 68px;
+}
+.bd-overview {
+	position: relative;
+	width: 64px;
+	height: 44px;
+	border: 1px solid var(--border-default);
+	border-radius: var(--radius-md);
+	background-color: var(--surface-elevated);
+	box-shadow: var(--shadow-sm);
+}
+.bd-overview > span {
+	position: absolute;
+	border-radius: 2px;
+	background-color: var(--surface-selected);
+}
+.bd-overview > span:nth-child(1) {
+	top: 6px;
+	left: 6px;
+	width: 34px;
+	height: 14px;
+}
+.bd-overview > span:nth-child(2) {
+	top: 24px;
+	left: 6px;
+	width: 16px;
+	height: 12px;
+}
+.bd-overview > span:nth-child(3) {
+	top: 24px;
+	left: 28px;
+	width: 28px;
+	height: 12px;
+}
+
+/* ---------- the board's own blocks ---------- */
+.bd-block {
+	position: absolute;
+	box-sizing: border-box;
+	border-radius: var(--radius-lg);
+	cursor: pointer;
+	transition:
+		left var(--duration-settle) var(--ease-emphasis),
+		top var(--duration-settle) var(--ease-emphasis),
+		opacity var(--duration-standard) var(--ease-out);
+}
+.bd-world.is-instant .bd-block {
+	transition: none;
+}
+.bd-block.is-entering {
+	opacity: 0;
+}
+.bd-block:focus-visible {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: 2px;
+}
+.bd-block.is-selected {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+.bd-block.is-quoted {
+	outline: 2px dashed var(--accent);
+	outline-offset: 2px;
+}
+.bd-frame {
+	border: 2px dashed var(--border-default);
+	background-color: transparent;
+}
+.bd-frame-label {
+	position: absolute;
+	top: 12px;
+	left: 16px;
+	color: var(--text-secondary);
+	font-size: 14px;
+	font-weight: 700;
+}
+.bd-note {
+	display: flex;
+	align-items: center;
+	padding: 8px 14px;
+	border: 1px solid color-mix(in srgb, var(--text-primary) 9%, transparent);
+	box-shadow: var(--shadow-sm);
+	color: var(--text-primary);
+	font-size: 16px;
+	line-height: 1.3;
+}
+.bd-note-text {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.bd-tint-warning {
+	background-color: var(--warning-tint);
+}
+.bd-tint-success {
+	background-color: var(--success-tint);
+}
+.bd-tint-suggest {
+	background-color: var(--suggest-tint);
+}
+.bd-tint-accent {
+	background-color: var(--accent-tint);
+}
+.bd-tint-neutral {
+	background-color: var(--surface-hover);
+}
+.bd-photo {
+	overflow: hidden;
+	border: 1px solid color-mix(in srgb, var(--text-primary) 9%, transparent);
+	box-shadow: var(--shadow-sm);
+}
+.bd-photo > svg {
+	display: block;
+}
+.bd-ph-sky {
+	fill: var(--suggest-tint);
+}
+.bd-ph-sun {
+	fill: var(--warning);
+}
+.bd-ph-far {
+	fill: color-mix(in srgb, var(--success) 30%, var(--surface-page));
+}
+.bd-ph-lake {
+	fill: color-mix(in srgb, var(--info) 40%, var(--surface-page));
+}
+.bd-ph-near {
+	fill: color-mix(in srgb, var(--success) 55%, var(--surface-page));
+}
+.bd-chart {
+	overflow: hidden;
+	border: 1px solid var(--border-default);
+	background-color: var(--surface-elevated);
+	box-shadow: var(--shadow-sm);
+}
+.bd-chart-title {
+	display: block;
+	padding: 10px 14px 0;
+	color: var(--text-secondary);
+	font-size: 13px;
+	font-weight: 700;
+}
+.bd-bar {
+	fill: var(--suggest);
+}
+.bd-axis {
+	stroke: var(--border-default);
+	stroke-width: 1;
+}
+.bd-axis-text {
+	fill: var(--text-muted);
+	font-size: 11px;
+}
+.bd-arrows {
+	position: absolute;
+	top: 0;
+	left: 0;
+	color: var(--icon-muted);
+	pointer-events: none;
+}
+.bd-arrow {
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 2.5;
+}
+.bd-arrow.is-selected {
+	color: var(--accent);
+}
+.bd-arrowhead {
+	fill: currentColor;
+}
+.bd-arrow-hit {
+	stroke: transparent;
+	stroke-width: 20;
+	cursor: pointer;
+	pointer-events: stroke;
+}
+.bd-ghost {
+	position: absolute;
+	z-index: 1;
+	font-size: 16px;
+	line-height: 1.3;
+}
+
+/* ---------- History ---------- */
+.bd-moments {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.bd-moment {
+	padding: 2px 0 8px;
+	border-bottom: 1px solid var(--border-subtle);
+}
+.bd-moment:last-child {
+	border-bottom: 0;
+}
+.bd-moment-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-sm);
+	padding: 0 12px 6px 60px;
+}
+.bd-moment .notice {
+	margin: 6px 12px 6px 60px;
+}
+
+/* ---------- Where it went ---------- */
+.bd-map th,
+.bd-map td {
+	vertical-align: top;
+}
