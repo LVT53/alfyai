@@ -174,7 +174,7 @@
 	border-radius: var(--radius-dialog) var(--radius-dialog) 0 0;
 }
 
-.layer[data-presentation="fullSheet"] .dialog--full {
+.layer[data-presentation="fullSheet"] .dialog.dialog--full {
 	height: calc(var(--dialog-visible-height, 100dvh) - 30px);
 	max-height: calc(var(--dialog-visible-height, 100dvh) - 30px);
 }

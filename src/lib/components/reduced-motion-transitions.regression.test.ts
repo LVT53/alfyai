@@ -55,11 +55,6 @@ const CASES: Case[] = [
 		bannedDirectives: [/transition:fade=/, /transition:scale=/],
 	},
 	{
-		file: "src/lib/components/search/SearchModal.svelte",
-		wrappedNames: ["backdropFade"],
-		bannedDirectives: [/transition:fade=/],
-	},
-	{
 		file: "src/lib/components/layout/Sidebar.svelte",
 		wrappedNames: ["overlayFade"],
 		bannedDirectives: [/transition:fade=/],
@@ -216,6 +211,25 @@ describe("Svelte transition directives are routed through reducedMotionAware", (
 			}
 		},
 	);
+});
+
+describe("Search uses the shared dialog motion", () => {
+	it("uses the reduced-motion-aware backdrop, scale and sheet transitions from DialogShell", () => {
+		const source = readComponent(
+			"src/lib/components/search/SearchModal.svelte",
+		);
+		expect(source).toMatch(
+			/import\s*\{[^}]*\bbackdropFade\b[^}]*\bpanelScale\b[^}]*\bpanelSlide\b[^}]*\}\s*from\s*["']\$lib\/components\/ui\/DialogShell\.svelte["']/,
+		);
+		expect(source).toMatch(
+			/paletteTransition = \$derived\(isSheet \? panelSlide : panelScale\)/,
+		);
+		for (const phase of ["in", "out"]) {
+			expect(source).toContain(`${phase}:backdropFade=`);
+			expect(source).toContain(`${phase}:paletteTransition=`);
+		}
+		expect(source).not.toContain("svelte/transition");
+	});
 });
 
 // The profile photo editor used to be one of the cases above, with its own

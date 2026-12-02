@@ -881,7 +881,7 @@ for (const width of [360, 390] as const) {
 			await page.goto("/", { waitUntil: "networkidle" });
 			await openPhoneSidebar(page);
 			await page.getByTestId("sidebar-search").tap();
-			const field = page.getByRole("dialog").getByRole("textbox");
+			const field = page.getByRole("dialog").getByRole("searchbox");
 			await expect(field).toBeVisible();
 			const clipped = await placeholderFit(field);
 			expect(
@@ -911,7 +911,7 @@ for (const width of [360, 390] as const) {
 			await page.goto("/", { waitUntil: "networkidle" });
 			await openPhoneSidebar(page, "Toggle sidebar");
 			await page.getByTestId("sidebar-search").tap();
-			const field = page.getByRole("dialog").getByRole("textbox");
+			const field = page.getByRole("dialog").getByRole("searchbox");
 			await expect(field).toBeVisible();
 			const clipped = await placeholderFit(field);
 			expect(
