@@ -4,7 +4,7 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 
 | Slice | State | Commits | Gate | Owner question |
 | --- | --- | --- | --- | --- |
-| K1. Tokens, layers and Soft buttons | building | — | Pending | — |
+| K1. Tokens, layers and Soft buttons | verifying | fc41ee41d through e8f2da6c2; merged at 24c96603a | 170 browser tests passed on branch. Full post-merge agent gate running at /private/tmp/alfyai-ui-refresh-integration-k1/run-EGOjHx | — |
 | K2. Fields | todo | — | Pending | — |
 | K3. Segmented control, switch, chips, count badge, tooltip | todo | — | Pending | — |
 | K4. Menus, popovers, trays, sheets | todo | — | Pending | — |
@@ -62,4 +62,5 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 
 - Integration checkout: `~/.codex/worktrees/ui-refresh/alfyai` on `codex/ui-refresh`. K1 worker: `~/.codex/worktrees/ui-refresh-k1/alfyai` on `codex/ui-refresh-k1`, gate port 4400. Both use Node 22 and `PLAYWRIGHT_SKIP_BROWSER_GC=1`.
 - K1 gallery comparison baseline captured in 32 combinations. Temporary captures and the local-app comparison script are under `/private/tmp/alfyai-k1-visual`. Gallery captions describe older outline styles; SPEC §1 and the confirm-dialog example govern the buttons. The gallery button section itself overflows locally by 4px at its narrowest. Compare the real Settings Save and the conversation Delete dialog before marking done.
-- Next checkpoint: review the K1 diff and worker gate, integrate locally, rerun K1 gates, and record actual visual differences.
+- K1 merged locally. Branch gate evidence: `/private/tmp/alfyai-k1-gates/run-yc9Jt5/summary.txt`. Independent real-app browser comparison and post-merge checks pending.
+- Visual differences from the gallery: light dialog red uses #c62828, compact row icons follow the 28px README size, labels use existing 12.48/15.2px typography, and hover fills preserve white-text contrast. Review with the independent real-app observations before marking done.
