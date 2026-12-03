@@ -334,7 +334,7 @@ function openDocument(item: MessageEvidenceItem) {
 <div class="evidence-shell" bind:this={container}>
 	<button
 		type="button"
-		class="evidence-toggle btn-touch"
+		class="btn-ghost btn-sm btn-touch evidence-toggle btn-touch"
 		aria-expanded={expanded}
 		onclick={toggle}
 	>
@@ -449,7 +449,7 @@ function openDocument(item: MessageEvidenceItem) {
 		{#if clickableDoc}
 			<button
 				type="button"
-				class={`evidence-row-button${madeKind ? ' evidence-row-button--made' : ''}`}
+				class={`list-main evidence-row-button${madeKind ? ' evidence-row-button--made' : ''}`}
 				title={madeKind
 					? $t('artifacts.card.openA11y', { title: item.title })
 					: $t('messageEvidenceDetails.openDocument')}
@@ -464,7 +464,7 @@ function openDocument(item: MessageEvidenceItem) {
 		{:else if item.url}
 			{@const faviconUrl = getFaviconUrl(item.url)}
 			<a
-				class="evidence-row-link"
+				class="list-main evidence-row-link"
 				href={item.url}
 				target="_blank"
 				rel="noopener noreferrer"
@@ -515,7 +515,7 @@ function openDocument(item: MessageEvidenceItem) {
 	>
 		<button
 			type="button"
-			class="evidence-row-button"
+			class="list-main evidence-row-button"
 			aria-expanded={isExpanded}
 			onclick={() => toggleMemoryGroup(bucket)}
 		>
@@ -551,20 +551,7 @@ function openDocument(item: MessageEvidenceItem) {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: var(--space-sm);
 		width: 100%;
-		border: none;
-		background: transparent;
-		padding: var(--space-xs) 0;
-		font-family: var(--font-sans);
-		color: var(--text-muted);
-		cursor: pointer;
-	}
-
-	.evidence-toggle:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
-		border-radius: 2px;
 	}
 
 	.evidence-toggle-copy {
@@ -684,8 +671,6 @@ function openDocument(item: MessageEvidenceItem) {
 		border-radius: var(--radius-sm);
 	}
 
-	.evidence-row-button,
-	.evidence-row-link,
 	.evidence-row-plain {
 		display: flex;
 		align-items: center;
@@ -700,18 +685,11 @@ function openDocument(item: MessageEvidenceItem) {
 		color: var(--text-primary);
 	}
 
-	.evidence-row-button {
-		cursor: pointer;
-		border-radius: var(--radius-sm);
-	}
-
-	.evidence-row-button:hover {
-		background: color-mix(in srgb, var(--surface-elevated) 60%, transparent 40%);
-	}
-
-	.evidence-row-link {
-		cursor: pointer;
-		text-decoration: none;
+	.evidence-row-button, .evidence-row-link {
+		display: flex;
+		align-items: center;
+		width: 100%;
+		text-align: left;
 	}
 
 	.evidence-type-icon {

@@ -397,7 +397,7 @@ $effect(() => {
 		{:else}
 			<button
 				type="button"
-				class="image-lightbox-close"
+				class="btn-icon btn-over-media btn-touch image-lightbox-close"
 				aria-label={$t('imageLightbox.close')}
 				onclick={onClose}
 			>
@@ -407,7 +407,7 @@ $effect(() => {
 			<div class="image-lightbox-zoom" data-testid="image-lightbox-zoom">
 				<button
 					type="button"
-					class="image-lightbox-zoom-button"
+					class="btn-icon btn-over-media btn-touch image-lightbox-zoom-button"
 					aria-label={$t('imageLightbox.zoomOut')}
 					title={$t('imageLightbox.zoomOut')}
 					data-testid="image-lightbox-zoom-out"
@@ -417,7 +417,7 @@ $effect(() => {
 				</button>
 				<button
 					type="button"
-					class="image-lightbox-zoom-button image-lightbox-zoom-level"
+					class="btn-ghost btn-sm btn-over-media btn-touch image-lightbox-zoom-button image-lightbox-zoom-level"
 					aria-label={$t('imageLightbox.fit', { percent })}
 					title={$t('imageLightbox.fit', { percent })}
 					data-testid="image-lightbox-zoom-level"
@@ -427,7 +427,7 @@ $effect(() => {
 				</button>
 				<button
 					type="button"
-					class="image-lightbox-zoom-button"
+					class="btn-icon btn-over-media btn-touch image-lightbox-zoom-button"
 					aria-label={$t('imageLightbox.zoomIn')}
 					title={$t('imageLightbox.zoomIn')}
 					data-testid="image-lightbox-zoom-in"
@@ -441,7 +441,7 @@ $effect(() => {
 		{#if !isSlide && images.length > 1}
 			<button
 				type="button"
-				class="image-lightbox-nav image-lightbox-prev"
+				class="btn-icon btn-over-media btn-icon--touch image-lightbox-nav image-lightbox-prev"
 				aria-label={$t('imageLightbox.previous')}
 				onclick={(event) => {
 					event.stopPropagation();
@@ -452,7 +452,7 @@ $effect(() => {
 			</button>
 			<button
 				type="button"
-				class="image-lightbox-nav image-lightbox-next"
+				class="btn-icon btn-over-media btn-icon--touch image-lightbox-nav image-lightbox-next"
 				aria-label={$t('imageLightbox.next')}
 				onclick={(event) => {
 					event.stopPropagation();
@@ -612,45 +612,13 @@ $effect(() => {
 	}
 
 	.image-lightbox-close,
-	.image-lightbox-nav,
-	.image-lightbox-zoom-button {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		border: none;
-		border-radius: var(--radius-full);
-		background: color-mix(in srgb, var(--media-foreground) 14%, transparent 86%);
-		color: var(--media-foreground);
-		cursor: pointer;
-		transition: transform var(--duration-micro) var(--ease-out);
-	}
-
-	.image-lightbox-close,
 	.image-lightbox-nav {
 		position: absolute;
-	}
-
-	.image-lightbox-close:hover,
-	.image-lightbox-nav:hover,
-	.image-lightbox-zoom-button:hover,
-	.image-lightbox-close:focus-visible,
-	.image-lightbox-nav:focus-visible,
-	.image-lightbox-zoom-button:focus-visible {
-		background: color-mix(in srgb, var(--media-foreground) 26%, transparent 74%);
-		outline: none;
-	}
-
-	.image-lightbox-close:focus-visible,
-	.image-lightbox-nav:focus-visible,
-	.image-lightbox-zoom-button:focus-visible {
-		box-shadow: 0 0 0 2px var(--focus-ring);
 	}
 
 	.image-lightbox-close {
 		top: 1rem;
 		right: 1rem;
-		width: 2.75rem;
-		height: 2.75rem;
 	}
 
 	/* The zoom controls: top left, opposite Close, one pill. */
@@ -666,25 +634,8 @@ $effect(() => {
 		background: color-mix(in srgb, var(--media-backdrop) 45%, transparent 55%);
 	}
 
-	.image-lightbox-zoom-button {
-		min-width: 2.25rem;
-		height: 2.25rem;
-		padding: 0;
-		background: transparent;
-		font-family: var(--font-sans);
-		font-size: 0.76rem;
-		font-weight: 600;
-		font-variant-numeric: tabular-nums;
-	}
-
-	.image-lightbox-zoom-level {
-		min-width: 3.5rem;
-	}
-
 	.image-lightbox-nav {
 		top: 50%;
-		width: 2.75rem;
-		height: 2.75rem;
 		transform: translateY(-50%);
 	}
 
@@ -729,20 +680,9 @@ $effect(() => {
 		.image-lightbox-stage {
 			--viewer-max-width: calc(100vw - 1.5rem);
 		}
-
-		.image-lightbox-nav {
-			width: 2.75rem;
-			height: 2.75rem;
-		}
 	}
 
 	/* 44 px targets where the finger is the pointer (MOTION-PARITY 8). */
-	@media (hover: none) and (pointer: coarse) {
-		.image-lightbox-zoom-button {
-			min-width: 2.75rem;
-			height: 2.75rem;
-		}
-	}
 
 	.slide-viewer {
 		z-index: calc(var(--z-dialog) + 1);

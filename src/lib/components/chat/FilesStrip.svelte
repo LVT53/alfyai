@@ -283,7 +283,7 @@ async function closeViewer() {
 
 {#snippet download(card:ToolCallFileCard)}
  {@const href=teamsDownload(card)}
- {#if href}<a class="fs-download" {href} download aria-label={$t("toolActivity.teamsDownload",{name:card.name})} title={$t("toolActivity.teamsDownload",{name:card.name})}><Download size={16} aria-hidden="true"/></a>{/if}
+ {#if href}<a class="btn-icon btn-sm btn-touch fs-download" {href} download aria-label={$t("toolActivity.teamsDownload",{name:card.name})} title={$t("toolActivity.teamsDownload",{name:card.name})}><Download size={16} aria-hidden="true"/></a>{/if}
 {/snippet}
 
 {#if cards.length === 0}
@@ -407,7 +407,7 @@ async function closeViewer() {
 			</div>
 			<button
 				type="button"
-				class="fs-chevron"
+				class="btn-icon btn-sm btn-touch fs-chevron"
 				data-testid="files-strip-chevron"
 				aria-expanded={listOpen}
 				aria-controls={listId}
@@ -472,7 +472,7 @@ async function closeViewer() {
 {/if}
 
 <style>
- .fs-download { display:inline-flex; flex-shrink:0; align-items:center; justify-content:center; min-width:2.75rem; min-height:2.75rem; color:inherit; }
+ .fs-download { flex-shrink:0; }
  .fs-list-item:has(.fs-download) {display:flex;align-items:center;}
  .fs-list-item:has(.fs-download) .fs-row {flex:1;min-width:0;}
 
@@ -607,31 +607,6 @@ async function closeViewer() {
 
 	.fs-chevron {
 		flex: 0 0 26px;
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 26px;
-		height: 26px;
-		padding: 0;
-		border: none;
-		border-radius: var(--radius-full);
-		background: none;
-		color: var(--text-muted);
-		cursor: pointer;
-		transition:
-			background-color var(--duration-standard) var(--ease-out),
-			color var(--duration-standard) var(--ease-out);
-	}
-
-	.fs-chevron:hover,
-	.fs-chevron:focus-visible {
-		background: var(--surface-overlay);
-		color: var(--text-primary);
-	}
-
-	.fs-chevron:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
 	}
 
 	.fs-chevron-icon {
@@ -737,7 +712,6 @@ async function closeViewer() {
 
 	@media (prefers-reduced-motion: reduce) {
 		.fs-row,
-		.fs-chevron,
 		.fs-chevron-icon {
 			transition: none;
 		}

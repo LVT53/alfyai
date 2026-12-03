@@ -1264,7 +1264,7 @@ function toggleFullReasoning(): void {
 				-->
 				{#if selectedStepReveal}
 					<div class="step-anchor-reveal" in:flyTransition={{ y: 8, duration: 200 }}>
-						<button type="button" class="raw-trace-back" onclick={closeSelectedStepReveal}>
+						<button type="button" class="link link--sm raw-trace-back" onclick={closeSelectedStepReveal}>
 							<ChevronLeft size={14} strokeWidth={2} aria-hidden="true" />
 							{$t('chat.thoughtStep.backToSteps')}
 						</button>
@@ -1272,7 +1272,7 @@ function toggleFullReasoning(): void {
 					</div>
 				{:else if showFullReasoning}
 					<div class="full-reasoning-view" in:flyTransition={{ y: 8, duration: 200 }}>
-						<button type="button" class="raw-trace-back" onclick={() => { showFullReasoning = false; }}>
+						<button type="button" class="link link--sm raw-trace-back" onclick={() => { showFullReasoning = false; }}>
 							<ChevronLeft size={14} strokeWidth={2} aria-hidden="true" />
 							{$t('chat.thoughtStep.backToSteps')}
 						</button>
@@ -1898,28 +1898,6 @@ function toggleFullReasoning(): void {
 
 	.raw-trace-back {
 		align-self: flex-start;
-		display: inline-flex;
-		align-items: center;
-		gap: 2px;
-		padding: 2px 10px 2px 6px;
-		border-radius: 9999px;
-		border: 1px solid var(--border-default);
-		background: var(--surface-elevated);
-		font-family: var(--font-sans);
-		font-size: var(--text-xs, 0.75rem);
-		color: var(--text-secondary);
-		cursor: pointer;
-		transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out);
-	}
-
-	.raw-trace-back:hover {
-		color: var(--text-primary);
-		border-color: var(--accent);
-	}
-
-	.raw-trace-back:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
 	}
 
 	mark.thought-step-anchor-highlight {

@@ -74,7 +74,7 @@ function hideBrokenPhoto(event: Event): void {
 			{#if isLong}
 				<button
 					type="button"
-					class="write-details__toggle"
+					class="btn-ghost btn-sm btn-touch write-details__toggle"
 					aria-expanded={expanded}
 					aria-controls="{uid}-message"
 					onclick={() => (expanded = !expanded)}
@@ -168,26 +168,6 @@ function hideBrokenPhoto(event: Event): void {
 		-webkit-line-clamp: 6;
 		line-clamp: 6;
 		overflow: hidden;
-	}
-
-	.write-details__toggle {
-		border: none;
-		border-radius: 4px;
-		background: none;
-		padding: 0;
-		font: inherit;
-		font-weight: 600;
-		color: var(--accent-text);
-		cursor: pointer;
-	}
-
-	.write-details__toggle:hover {
-		text-decoration: underline;
-	}
-
-	.write-details__toggle:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
 	}
 
 	/* One plain line, no box: a warning that needs a coloured block around it

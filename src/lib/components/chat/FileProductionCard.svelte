@@ -129,7 +129,7 @@ function handlePreviewIntent(file: FileProductionJobFile) {
 	<div class="file-card-row" data-testid="file-production-output">
 		<button
 			type="button"
-			class="file-open"
+			class="list-main file-open"
 			disabled={!file.previewUrl || !onOpenDocument}
 			onclick={() => openFile(item, file)}
 			onpointerenter={() => handlePreviewIntent(file)}
@@ -308,7 +308,6 @@ function handlePreviewIntent(file: FileProductionJobFile) {
 	.file-output-group > .file-card-row + .file-card-row {
 		border-top: 1px solid var(--border-default);
 	}
-	.file-open,
 	.file-identity {
 		display: flex;
 		flex: 1;
@@ -317,28 +316,15 @@ function handlePreviewIntent(file: FileProductionJobFile) {
 		min-width: 0;
 	}
 	.file-open {
-		min-height: 36px;
-		border: 0;
-		border-radius: var(--radius-md);
-		padding: 0;
-		background: transparent;
-		color: inherit;
-		font: inherit;
+		display: flex;
+		flex: 1;
+		align-items: center;
+	}
+	.file-open {
 		text-align: start;
-		cursor: pointer;
-	}
-	.file-open:hover:not(:disabled) {
-		background: var(--surface-hover);
-	}
-	.file-open:disabled {
-		cursor: default;
 	}
 	.file-open:disabled .file-open-label {
 		color: var(--text-muted);
-	}
-	.file-open:focus-visible {
-		outline: 2px solid var(--focus-ring);
-		outline-offset: 2px;
 	}
 	.file-card-text {
 		display: flex;
@@ -397,7 +383,6 @@ function handlePreviewIntent(file: FileProductionJobFile) {
 		.file-open {
 			display: grid;
 			grid-template-columns: auto minmax(0, 1fr);
-			gap: 2px 6px;
 		}
 		.file-open-label {
 			grid-column: 1 / -1;
@@ -414,7 +399,7 @@ function handlePreviewIntent(file: FileProductionJobFile) {
 		}
 	}
 	@media (max-width: 639px), (pointer: coarse) {
-		.file-open, .file-download {
+		.file-download {
 			min-height: 44px;
 			min-width: 44px;
 		}

@@ -31,7 +31,7 @@ let describedBy = $derived(
 <button
 	type="button"
 	role="option"
-	class="submenu-option"
+	class="list-main submenu-option"
 	class:submenu-option--selected={selected}
 	class:submenu-option--described={Boolean(description)}
 	aria-selected={selected}
@@ -65,36 +65,14 @@ let describedBy = $derived(
 	.submenu-option {
 		display: flex;
 		align-items: center;
-		gap: 0.5rem;
 		width: 100%;
-		min-height: 2.2rem;
 		margin: 0;
-		padding: 0.34rem 0.5rem;
-		border: 0;
-		border-radius: var(--radius-md);
-		background: transparent;
-		color: var(--text-primary);
-		font-family: var(--font-sans);
 		text-align: left;
-		cursor: pointer;
-		transition:
-			background-color var(--duration-standard) var(--ease-out),
-			color var(--duration-standard) var(--ease-out);
 	}
 
 	.submenu-option--described {
 		align-items: flex-start;
 		padding-block: 0.45rem;
-	}
-
-	.submenu-option:hover,
-	.submenu-option:focus-visible {
-		background: color-mix(in srgb, var(--accent) 14%, transparent);
-		outline: none;
-	}
-
-	.submenu-option:focus-visible {
-		box-shadow: 0 0 0 2px color-mix(in srgb, var(--focus-ring) 40%, transparent 60%);
 	}
 
 	.submenu-option__body {
@@ -157,7 +135,4 @@ let describedBy = $derived(
 
 	/* "Nothing you tap here is smaller than 44px" — the sheet's rows are the
 	   menu sheet's rows. */
-	:global(.composer-submenu--sheet) .submenu-option {
-		min-height: 44px;
-	}
 </style>

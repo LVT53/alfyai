@@ -212,7 +212,7 @@ onMount(() => {
 		<span class="incognito-popover__hint">{$t('chat.incognitoNewChatHint')}</span>
 		<button
 			type="button"
-			class="incognito-popover__new-chat"
+			class="btn-secondary btn-sm btn-touch incognito-popover__new-chat"
 			bind:this={newChatElement}
 			data-testid="incognito-popover-new-chat"
 			onclick={() => onNewChat()}
@@ -359,40 +359,11 @@ onMount(() => {
 	   light mode and light-on-dark automatically once the theme flips, since
 	   both colours are the same pair the rest of the page inverts by. */
 	.incognito-popover__new-chat {
-		display: inline-flex;
 		flex-shrink: 0;
-		align-items: center;
-		gap: 0.375rem;
-		height: 30px;
-		border: 0;
-		border-radius: 9999px;
-		background: var(--text-primary);
-		padding: 0 0.75rem;
-		font-family: var(--font-sans);
-		font-size: var(--text-xs);
-		font-weight: 500;
-		color: var(--surface-page);
-		cursor: pointer;
-		transition: opacity var(--duration-standard) var(--ease-out);
-	}
-
-	.incognito-popover__new-chat:hover {
-		opacity: 0.85;
-	}
-
-	.incognito-popover__new-chat:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px color-mix(in srgb, var(--focus-ring) 40%, transparent 60%);
-	}
-
-	.incognito-popover--sheet .incognito-popover__new-chat {
-		height: 44px;
-		padding: 0 1rem;
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.incognito-popover__grip span,
-		.incognito-popover__new-chat {
+		.incognito-popover__grip span {
 			transition: none;
 		}
 	}

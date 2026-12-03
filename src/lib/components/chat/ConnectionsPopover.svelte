@@ -246,7 +246,7 @@ onMount(() => {
 					? $t('connections.chat.noAccounts')
 					: $t('connections.title')}
 		</span>
-		<button type="button" class="attention-manage" onclick={onManage}>
+		<button type="button" class="btn-secondary btn-sm btn-touch attention-manage" onclick={onManage}>
 			{$t('connections.actions.manage')}
 		</button>
 	</div>
@@ -357,11 +357,6 @@ onMount(() => {
 
 	.connections-popover--sheet .account-row,
 	.connections-popover--sheet .master-row {
-		min-height: 44px;
-	}
-
-
-	.connections-popover--sheet .attention-manage {
 		min-height: 44px;
 	}
 
@@ -483,25 +478,5 @@ onMount(() => {
 
 	.attention-manage {
 		flex-shrink: 0;
-		padding: 0.1875rem 0.5rem;
-		border-radius: var(--radius-md);
-		border: 1px solid var(--border-default);
-		background: var(--surface-page);
-		font-size: 0.6875rem;
-		color: var(--text-secondary);
-		cursor: pointer;
-		transition:
-			border-color var(--duration-standard),
-			color var(--duration-standard);
-	}
-
-	.attention-manage:hover {
-		border-color: var(--accent);
-		color: var(--accent);
-	}
-
-	.attention-manage:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
 	}
 </style>
