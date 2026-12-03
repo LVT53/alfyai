@@ -72,24 +72,26 @@ let {
 					onpointerenter={() => onPreviewIntent?.(tile.id)}
 					onfocus={() => onPreviewIntent?.(tile.id)}
 				>
-					<span class="item-grid-picture">
-						{#if tile.badge}
-							<span class="item-grid-badge" data-testid="item-grid-badge">
-								<Sparkles size={11} strokeWidth={2} aria-hidden="true" />
-								{tile.badge}
-							</span>
-						{/if}
-						{#if tile.thumbnail}
-							<PictureThumb {...tile.thumbnail} fill testId="item-grid-thumb" />
-						{:else if tile.busy}
-							<LoaderCircle class="item-grid-spinner" size={26} strokeWidth={1.5} aria-hidden="true" />
-						{:else}
-							<Icon size={28} strokeWidth={1.5} aria-hidden="true" />
-						{/if}
-					</span>
-					<span class="card-item-title item-grid-title">{tile.title}</span>
-					<span class="card-item-meta">
-						{tile.meta}{#if tile.time}<span aria-hidden="true">{" · "}</span>{tile.time}{/if}
+					<span class="item-grid-body">
+						<span class="item-grid-picture">
+							{#if tile.badge}
+								<span class="item-grid-badge" data-testid="item-grid-badge">
+									<Sparkles size={11} strokeWidth={2} aria-hidden="true" />
+									{tile.badge}
+								</span>
+							{/if}
+							{#if tile.thumbnail}
+								<PictureThumb {...tile.thumbnail} fill testId="item-grid-thumb" />
+							{:else if tile.busy}
+								<LoaderCircle class="item-grid-spinner" size={26} strokeWidth={1.5} aria-hidden="true" />
+							{:else}
+								<Icon size={28} strokeWidth={1.5} aria-hidden="true" />
+							{/if}
+						</span>
+						<span class="card-item-title item-grid-title">{tile.title}</span>
+						<span class="card-item-meta">
+							{tile.meta}{#if tile.time}<span aria-hidden="true">{" · "}</span>{tile.time}{/if}
+						</span>
 					</span>
 				</button>
 			</li>
@@ -126,8 +128,17 @@ let {
 	.item-grid-tile {
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-xs);
 		width: 100%;
+	}
+
+	/* The tile's content. The kit's gallery card pads 4px, which crowded the square against
+	   the tile's border; this adds 4px of its own, so the square and its two lines of text
+	   sit 8px in. */
+	.item-grid-body {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-xs);
+		padding: var(--space-xs);
 	}
 
 	/* The reserved square: the picture fills it, an icon sits in its middle. */

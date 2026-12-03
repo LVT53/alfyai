@@ -332,4 +332,46 @@ let KindIcon = $derived(ARTIFACT_KIND_ICONS[kind]);
 		white-space: nowrap;
 	}
 
+	/* A phone: the file's name gets a row of its own, the full width of the bar, and
+	   wraps instead of being cut to a few letters between Back and a row of icons. Back
+	   and the actions share the first row and the meta line is the last, the same three
+	   rows every other kind's header has (the mockup's `.side-panel-head`). */
+	@media (max-width: 767px) {
+		.file-header {
+			grid-template:
+				"back actions" auto
+				"title title" auto
+				"meta meta" auto / auto minmax(0, 1fr);
+		}
+
+		.file-header .artifact-panel-header-title {
+			overflow: visible;
+			text-overflow: clip;
+			white-space: normal;
+			overflow-wrap: anywhere;
+		}
+
+		.file-header .artifact-panel-header-meta {
+			flex-wrap: wrap;
+		}
+
+		.file-header .file-meta {
+			overflow: visible;
+			white-space: normal;
+			overflow-wrap: anywhere;
+		}
+	}
+
+	/* On the narrowest phones Back is its chevron alone (the button keeps its label for a
+	   screen reader), so it and the actions share one row without crowding. */
+	@media (max-width: 359px) {
+		.artifact-panel-header-crumb span {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+		}
+	}
+
 </style>

@@ -256,4 +256,54 @@ describe("ArtifactPanelHeader", () => {
 			);
 		});
 	});
+
+	// Owner, 2026-12-03: on a phone "the top bar is way too full ... cut off file names".
+	// A file's name shared a row with Back and five icons and was cut to a few letters.
+	describe("on a phone the file's name has a row of its own", () => {
+		const style = readFileSync(
+			join(
+				dirname(fileURLToPath(import.meta.url)),
+				"ArtifactPanelHeader.svelte",
+			),
+			"utf8",
+		).split("<style>")[1];
+		const phone =
+			/@media \(max-width: 767px\) \{([\s\S]*?)\n\t\}/.exec(style)?.[1] ?? "";
+
+		it("stacks Back and the actions over the name and the meta line", () => {
+			expect(phone).toMatch(
+				/\.file-header\s*\{[^}]*"back actions"[^}]*"title title"[^}]*"meta meta"/,
+			);
+		});
+
+		it("lets the name wrap instead of cutting it with an ellipsis", () => {
+			const title =
+				/\.file-header \.artifact-panel-header-title\s*\{([^}]*)\}/.exec(
+					phone,
+				)?.[1] ?? "";
+			expect(title).toMatch(/white-space:\s*normal/);
+			expect(title).toMatch(/overflow-wrap:\s*anywhere/);
+			expect(title).not.toMatch(/white-space:\s*nowrap/);
+		});
+
+		it("keeps the desktop layout: the name beside Back, one line, cut at the end", () => {
+			const base = style.split("@media (max-width: 767px)")[0];
+			expect(base).toMatch(/"back title actions"/);
+			expect(base).toMatch(
+				/\.file-header \.artifact-panel-header-title\s*\{[^}]*white-space:\s*nowrap/,
+			);
+		});
+
+		it("shows Back as its chevron alone on the narrowest phones, the label kept for a screen reader", () => {
+			render(ArtifactPanelHeader, {
+				kind: "file",
+				title: "revenue-by-segment-q3-final-v2.csv",
+				onBack: vi.fn(),
+			});
+			expect(screen.getByRole("button", { name: "Back" })).toBeInTheDocument();
+			expect(style).toMatch(
+				/@media \(max-width: 359px\) \{\s*\.artifact-panel-header-crumb span\s*\{[^}]*clip-path:\s*inset\(50%\)/,
+			);
+		});
+	});
 });

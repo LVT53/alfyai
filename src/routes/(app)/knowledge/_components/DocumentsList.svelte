@@ -1649,7 +1649,7 @@ async function handleBulkDelete(): Promise<boolean> {
 		</div>
 	{/if}
 	{#if gridOffered}
-		<div class="flex justify-end"><ListGridToggle view={picturesView} onChange={choosePicturesView} testIdPrefix="documents-view" /></div>
+		<div class="documents-view-toggle"><ListGridToggle view={picturesView} onChange={choosePicturesView} testIdPrefix="documents-view" /></div>
 	{/if}
 	{#if displayDocuments.length === 0}
 		<div class="empty empty--compact" data-kit>
@@ -2081,10 +2081,30 @@ async function handleBulkDelete(): Promise<boolean> {
 		flex: 1;
 		min-width: 0;
 	}
+	/* The button is the row's hover box, so it keeps the kit's inset (the list-main's
+	   inline padding) around the icon or picture: a 0 padding put the tile flush against
+	   the edge of the hover wash. A table cell already pads its row, so there it drops it. */
 	.document-open {
 		width: 100%;
-		padding: 0;
+		padding-block: 0;
 		text-align: start;
+	}
+	td > .document-open {
+		padding-inline: 0;
+	}
+	/* The List/Grid switch is a small control at the end of its row. The kit's segmented
+	   control runs the full width of its parent on a phone, so this wrapper is as wide as
+	   the switch itself and the switch fills only that. Its two icons sit in the middle of
+	   their 44px halves instead of against the left padding. */
+	.documents-view-toggle {
+		display: flex;
+		width: fit-content;
+		margin-inline-start: auto;
+	}
+	.documents-view-toggle :global(.pictures-seg-option) {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
 	}
 	.document-more {
 		flex: none;

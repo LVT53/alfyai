@@ -115,7 +115,7 @@ function handlePageInputKeydown(event: KeyboardEvent) {
 				<label class="preview-toolbar-page-input-wrap">
 					<span>{pageLabel}</span>
 					<input
-						class="input preview-toolbar-page-input"
+						class="input input-sm preview-toolbar-page-input"
 						type="text"
 						value={pageInputValue}
 						oninput={handlePageInput}
@@ -165,7 +165,8 @@ function handlePageInputKeydown(event: KeyboardEvent) {
 		border: 0;
 		background: transparent;
 		gap: 0.35rem;
-		padding: 0.5rem;
+		/* Narrow sides: the pill, with its page box, still fits one row on a 360px phone. */
+		padding: 0.5rem 0.25rem;
 	}
 
 	.preview-toolbar-controls {
@@ -197,8 +198,11 @@ function handlePageInputKeydown(event: KeyboardEvent) {
 		clip-path: inset(50%);
 	}
 
+	/* The compact kit input pads 8px a side, so the box is wide enough for a two-digit page:
+	   at 2rem page 12 showed as "1". */
 	.preview-toolbar-floating .preview-toolbar-page-input {
-		width: 2rem;
+		width: 2.5rem;
+		text-align: center;
 	}
 
 	.preview-toolbar-floating button {

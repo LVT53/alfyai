@@ -3386,6 +3386,22 @@ $effect(() => {
 		flex-shrink: 0;
 	}
 
+	/* A phone: the name wraps instead of being cut at the edge, and a crowded row of
+	   actions wraps to a second line instead of running off the screen. */
+	@media (max-width: 767px) {
+		.workspace-shell-mobile .workspace-title-static {
+			white-space: normal;
+			overflow-wrap: anywhere;
+		}
+
+		.workspace-shell-mobile .workspace-header-actions {
+			flex-shrink: 1;
+			flex-wrap: wrap;
+			justify-content: flex-end;
+			min-width: 0;
+		}
+	}
+
 	.workspace-mobile-documents-button:hover {
 		transform: translateY(-1px);
 	}
@@ -3404,6 +3420,21 @@ $effect(() => {
 		position: relative;
 	}
 
+	/* Notes (Document, Canvas) is an icon with its word beside it: as wide as the two, and
+	   never narrower than the icon buttons around it. The kit's fixed square squeezed the
+	   icon down to a dot beside the word. */
+	.workspace-note-button {
+		width: auto;
+		min-width: var(--icon-btn);
+		gap: 0.3rem;
+	}
+
+	@media (min-width: 768px) {
+		.workspace-note-button {
+			margin-inline: 0.25rem;
+		}
+	}
+
 	.workspace-note-label {
 		font-size: var(--text-xs);
 		white-space: nowrap;
@@ -3413,8 +3444,14 @@ $effect(() => {
 		position: static;
 	}
 
-	@media (max-width: 359px) {
+	/* On a phone Notes is its icon alone (the words stay in its aria-label and title) so the
+	   bar keeps its room for the name, and an open-thread count sits on the icon's corner. */
+	@media (max-width: 767px) {
 		.workspace-note-label { display: none; }
+
+		.workspace-note-button .workspace-comments-count {
+			position: absolute;
+		}
 	}
 
 	/* Pressed = the comments are showing. The mockup's own `.btn-icon.is-on`:
@@ -3678,11 +3715,19 @@ $effect(() => {
 		text-align: center;
 	}
 
-	/* The list / grid choice, over the items, at the right. */
+	/* The list / grid choice, over the items, at the right. The kit's segmented control
+	   runs the full width of its parent on a phone, so this box is as wide as the switch
+	   itself and the switch fills only that. Its two icons sit in the middle of their
+	   44px halves instead of against the left padding. */
 	.artifact-panel-list-tools {
 		display: flex;
-		justify-content: flex-end;
-		margin-bottom: var(--space-sm);
+		width: fit-content;
+		margin: 0 0 var(--space-sm) auto;
+	}
+	.artifact-panel-list-tools :global(.pictures-seg-option) {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
 	}
 
 	.artifact-panel-list-rows {

@@ -53,6 +53,29 @@ describe("ItemGrid, the one gallery of items", () => {
 		expect(drawn[2]).toHaveAttribute("aria-busy", "true");
 	});
 
+	// Owner, 2026-12-03: the tiles were "a little crumped". The kit's gallery card pads only
+	// 4px, and a control may not repaint its own padding (ui-kit-conventions), so the
+	// picture and the two lines sit in a body of their own that adds the rest.
+	it("keeps a tile's picture and text in a padded body inside the card", () => {
+		render(ItemGrid, { tiles, testId: "some-grid", onOpen: vi.fn() });
+		const tile = screen.getAllByTestId("some-grid-tile")[1];
+		expect(tile.children).toHaveLength(1);
+		const body = tile.firstElementChild as HTMLElement;
+		expect(body).toHaveClass("item-grid-body");
+		expect([...body.children].map((child) => child.className)).toEqual([
+			expect.stringContaining("item-grid-picture"),
+			expect.stringContaining("item-grid-title"),
+			expect.stringContaining("card-item-meta"),
+		]);
+		const source = readFileSync(
+			`${process.cwd()}/src/lib/components/artifacts/ItemGrid.svelte`,
+			"utf-8",
+		);
+		expect(source).toMatch(
+			/\.item-grid-body\s*\{[^}]*padding:\s*var\(--space-xs\)/,
+		);
+	});
+
 	it("opens the tile pressed", async () => {
 		const onOpen = vi.fn();
 		render(ItemGrid, { tiles, testId: "some-grid", onOpen });
