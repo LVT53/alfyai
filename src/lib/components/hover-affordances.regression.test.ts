@@ -188,14 +188,31 @@ function splitSelectorList(selector: string): string[] {
 	return parts;
 }
 
+function expandLeadingAlternatives(selector: string): string[] {
+	const group = /^:is\(([^()]*)\)(.*)$/s.exec(selector);
+	if (!group) return [selector];
+	return splitSelectorList(group[1]).map(
+		(alternative) => alternative + group[2],
+	);
+}
+
 /** Split a complex selector into its compound parts. */
 function compounds(selector: string): string[] {
-	return selector
-		.replace(/:global\(([\s\S]*?)\)/g, "$1")
-		.replace(/\s*[>+~]\s*/g, " ")
-		.trim()
-		.split(/\s+/)
-		.filter(Boolean);
+	const parts: string[] = [];
+	let compound = "";
+	let depth = 0;
+	for (const ch of selector.replace(/:global\(([\s\S]*?)\)/g, "$1")) {
+		if (ch === "(" || ch === "[") depth++;
+		if (ch === ")" || ch === "]") depth--;
+		if (depth === 0 && /[\s>+~]/.test(ch)) {
+			if (compound) parts.push(compound);
+			compound = "";
+		} else {
+			compound += ch;
+		}
+	}
+	if (compound) parts.push(compound);
+	return parts;
 }
 
 /**
@@ -322,7 +339,9 @@ function analyze(source: string, path: string): Finding[] {
 		const changedColorProps = Object.keys(d).filter((p) => COLOR_PROPS.has(p));
 		if (!setsBackground && !changedColorProps.length) continue;
 
-		for (const sel of splitSelectorList(rule.selector)) {
+		for (const sel of splitSelectorList(rule.selector).flatMap(
+			expandLeadingAlternatives,
+		)) {
 			if (!sel.includes(":hover")) continue;
 			const comps = compounds(sel);
 			const target = comps[comps.length - 1];
@@ -460,10 +479,20 @@ describe("the hover analysis catches the defects it was written for", () => {
 
 	it("accepts a transition on the element itself, through :not()", () => {
 		const [f] = at(
-			`.btn { border-radius: 5px; transition: background 1ms; } .btn:hover:not(:disabled) { background: red; }`,
+			`.btn { border-radius: 5px; transition: background 1ms; } .btn:is(:hover, :focus-within):not(:disabled, [aria-disabled="true"]) { background: red; }`,
 		);
 		expect(f.hasBackgroundTransition).toBe(true);
 		expect(f.hasRadius).toBe(true);
+	});
+
+	it("checks each subject when :is() supplies the hover targets", () => {
+		const findings = at(`
+			.input { transition: color 1ms; }
+			:is(.input, .select select):hover { color: red; }
+		`);
+		expect(
+			findings.map(({ hasColorTransition }) => hasColorTransition),
+		).toEqual([true, false]);
 	});
 
 	it("accepts radius and transition supplied by Tailwind utilities", () => {

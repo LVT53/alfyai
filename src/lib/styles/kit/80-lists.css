@@ -945,7 +945,7 @@
 	border: 1px solid var(--border-default);
 	border-radius: var(--radius-control);
 	background: var(--surface-page);
-	transition: background-color var(--duration-micro) var(--ease-out);
+	transition: background-color var(--duration-standard) var(--ease-out);
 }
 .list-row--settings:is(:hover, :focus-within) {
 	background: var(--surface-hover);
