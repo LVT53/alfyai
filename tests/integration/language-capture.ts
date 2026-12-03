@@ -19,6 +19,7 @@ import { users } from "../../src/lib/server/db/schema";
 import { buildAskResumeContinuation } from "../../src/lib/server/services/chat-turn/ask-capture";
 import { buildBaselineDepthMetadata } from "../../src/lib/server/services/chat-turn/depth-metadata";
 import { runPlainNormalChatSendModel } from "../../src/lib/server/services/chat-turn/plain-normal-chat-model-run";
+import { createCompressionSnapshotResponse } from "../../src/lib/server/services/context-compression.test-fixtures";
 import { createConversation } from "../../src/lib/server/services/conversations";
 import {
 	createMemoryProfileItem,
@@ -173,6 +174,14 @@ function cannedReply(body: Record<string, unknown>): string {
 	const name =
 		(body.response_format as { json_schema?: { name?: string } } | undefined)
 			?.json_schema?.name ?? "";
+	if (name === "context_compression_snapshot") {
+		return JSON.stringify(
+			createCompressionSnapshotResponse({
+				goal: "Plan the kitchen renovation.",
+				currentState: "The work is still being planned.",
+			}),
+		);
+	}
 	if (name === "follow_up_suggestions") {
 		return JSON.stringify({
 			followUps: [
@@ -366,7 +375,10 @@ export function driveChat(
 	world: World,
 	message: string,
 	conversationId: string,
-	options: { continuationMessages?: ModelMessage[] } = {},
+	options: {
+		continuationMessages?: ModelMessage[];
+		trustedProvider?: boolean;
+	} = {},
 ): Promise<unknown> {
 	return runPlainNormalChatSendModel({
 		userId: world.userId,
@@ -388,7 +400,9 @@ export function driveChat(
 			modelId: "model1",
 			name: "fake",
 			displayName: "Fake Model",
-			baseUrl: "http://model1.fake/v1",
+			baseUrl: options.trustedProvider
+				? "http://127.0.0.1:8131/v1"
+				: "http://model1.fake/v1",
 			modelName: "fake-model-1",
 			apiKey: "k1",
 		},

@@ -261,13 +261,17 @@ describe("I1: nothing guesses the reply language", () => {
 		const offenders = new Map<string, string>();
 		for (const world of [en, hu]) {
 			const [plain] = await capture(`chat ${world.uiLanguage}`, () =>
-				driveChat(world, message, world.withHistory),
+				driveChat(world, message, world.withHistory, { trustedProvider: true }),
 			);
 			const [resumed] = await capture(`chat resume ${world.uiLanguage}`, () =>
 				driveChat(world, message, world.withHistory, {
 					continuationMessages: resumeContinuation(),
+					trustedProvider: true,
 				}),
 			);
+
+			expect(plain, "plain turn must reach the provider").toBeDefined();
+			expect(resumed, "trusted resume must reach the provider").toBeDefined();
 
 			// the rule is there byte for byte, and the guidance is the plain turn's
 			const guidance = turnGuidanceOf(resumed.body);
