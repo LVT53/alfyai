@@ -8,7 +8,7 @@ const baseline = JSON.parse(
 );
 
 import { waitForMotionToSettle } from "../helpers";
-import { newFindings } from "./calibration.mjs";
+import { isNoise, newFindings } from "./calibration.mjs";
 import { runBattery } from "./probes.mjs";
 
 export const cells = [
@@ -36,7 +36,13 @@ export async function checkState(
 	if (out) {
 		const dir = join(out, cell, motion ? "motion" : "reduced");
 		await mkdir(dir, { recursive: true });
-		await writeFile(join(dir, `${state}.json`), JSON.stringify(result));
+		const noise = result.flags.flatMap((flag, index) =>
+			isNoise(state, flag, motion) ? [index] : [],
+		);
+		await writeFile(
+			join(dir, `${state}.json`),
+			JSON.stringify({ ...result, noise }),
+		);
 		await page.screenshot({
 			path: join(dir, `${state}.png`),
 			animations: "disabled",
