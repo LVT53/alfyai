@@ -394,15 +394,6 @@ describe("the Video kind's strings", () => {
 		expect(artifactsDict.hu["artifacts.video.player.mute"]).toBe("Némítás");
 	});
 
-	it("says History is not shown for a clip yet, rather than that it has none", () => {
-		expect(artifactsDict.en["artifacts.video.card.historyUnavailable"]).toBe(
-			"History isn't shown for a clip yet.",
-		);
-		expect(artifactsDict.hu["artifacts.video.card.historyUnavailable"]).toBe(
-			"A klip előzményei még nem jelennek meg.",
-		);
-	});
-
 	it("says where a clip or a picture out of reach opens, in one sentence", () => {
 		expect(artifactsDict.en["artifacts.take.elsewhereDetail"]).toBe(
 			"Open it from the chat it was made in.",

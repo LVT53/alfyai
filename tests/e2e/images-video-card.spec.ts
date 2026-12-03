@@ -726,6 +726,27 @@ test("the card holds its box, and the player plays, seeks, loops and lets go of 
 		.toBeGreaterThan(0);
 });
 
+for (const width of [1440, 320]) {
+	test(`opens the saved clip from the video card's History at ${width}px`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height: 900 });
+		await openChat(page);
+		await page.getByTestId(`video-card-more-${takeId}`).click();
+		await page.getByTestId("video-card-history").click();
+		const history = page.getByTestId("artifact-history");
+		await expect(history).toBeVisible();
+		if (width === 320)
+			await history.getByTestId("history-option").first().click();
+		const preview = history.getByTestId("video-version-preview");
+		await expect(preview).toHaveAttribute("data-status", "ready");
+		await expect(preview.locator("video").first()).toHaveAttribute(
+			"src",
+			new RegExp(fileId),
+		);
+	});
+}
+
 test("the GIF download answers an attachment image/gif, and the mp4 still answers video/mp4", async ({
 	page,
 }) => {

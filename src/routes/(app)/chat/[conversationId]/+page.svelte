@@ -2313,6 +2313,21 @@ $effect(() => {
 
 onDestroy(() => closeImageTakeWaits());
 
+function openMediaArtifact(kind: "image" | "video", artifactId: string, title: string, history: boolean) {
+	return openArtifactFromChat({
+		id: `artifact:${artifactId}`,
+		source: "knowledge_artifact",
+		filename: title,
+		title,
+		mimeType: null,
+		artifactId,
+		conversationId: data.conversation.id,
+		kind,
+	}).then(() => {
+		if (history) artifactHistoryOpen = true;
+	});
+}
+
 /**
  * What a picture card's buttons ask for (plan 2b T2). Each goes through
  * `client/api/images.ts` and reads the detail back, so the card shows what
@@ -2325,21 +2340,7 @@ async function handleImageAction(
 	const conversationId = data.conversation.id;
 	const card = (artifactId: string) =>
 		imageCards.find((candidate) => candidate.artifactId === artifactId);
-	const openImage = (artifactId: string, history: boolean) => {
-		const title = card(artifactId)?.title ?? "";
-		void openArtifactFromChat({
-			id: `artifact:${artifactId}`,
-			source: "knowledge_artifact",
-			filename: title,
-			title,
-			mimeType: null,
-			artifactId,
-			conversationId,
-			kind: "image",
-		}).then(() => {
-			if (history) artifactHistoryOpen = true;
-		});
-	};
+
 	try {
 		switch (action.type) {
 			case "another": {
@@ -2369,10 +2370,10 @@ async function handleImageAction(
 				);
 				return undefined;
 			case "history":
-				openImage(action.artifactId, true);
+				await openMediaArtifact("image", action.artifactId, card(action.artifactId)?.title ?? "", true);
 				return undefined;
 			case "open":
-				openImage(action.artifactId, false);
+				await openMediaArtifact("image", action.artifactId, card(action.artifactId)?.title ?? "", false);
 				return undefined;
 			case "attach":
 				attachPicture({
@@ -2406,6 +2407,11 @@ async function handleVideoAction(
 ): Promise<VideoCardActionResult> {
 	const conversationId = data.conversation.id;
 	try {
+		if (action.type === "history") {
+			const title = videoCards.find((card) => card.artifactId === action.artifactId)?.title ?? "";
+			await openMediaArtifact("video", action.artifactId, title, true);
+			return;
+		}
 		const result = await sendVideoCardAction(action, conversationId);
 		// Read back whatever the poll is doing: Stop and Try again change a take
 		// the server owns, and Another queues one with no turn to hear it.

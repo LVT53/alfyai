@@ -233,7 +233,7 @@ export function retryVideoTake(
  * rejected promise means the server did not take it.
  */
 export async function sendVideoCardAction(
-	action: VideoCardAction,
+	action: Exclude<VideoCardAction, { type: "history" }>,
 	conversationId?: string | null,
 	fetchImpl: FetchLike = fetch,
 ): Promise<VideoCardActionResult> {

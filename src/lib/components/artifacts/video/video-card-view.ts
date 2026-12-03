@@ -98,6 +98,7 @@ export function videoFileUrl(
 
 /** What a video card asks the chat page to do. */
 export type VideoCardAction =
+	| { type: "history"; artifactId: string }
 	| { type: "another"; cardId: string }
 	| { type: "stop"; takeId: string }
 	| { type: "retry"; takeId: string };

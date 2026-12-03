@@ -311,14 +311,14 @@ const tags = $derived(
 					onToggle={() => (marking = !marking)}
 					onContinue={onMarksContinue}
 				/>
-				<button type="button" class="ivp-attach" data-testid="image-version-edit-stop" onclick={stopEditing}>
+				<button type="button" class="btn-secondary btn-touch" data-testid="image-version-edit-stop" onclick={stopEditing}>
 					{$t('artifacts.image.history.editStop')}
 				</button>
 			{:else if canEditHere}
 				<button
 					bind:this={editButton}
 					type="button"
-					class="ivp-attach"
+					class="btn-secondary btn-touch"
 					data-testid="image-version-edit"
 					disabled={!shown}
 					onclick={startEditing}
@@ -330,7 +330,7 @@ const tags = $derived(
 			{#if onAttachPicture}
 				<button
 				type="button"
-				class="ivp-attach"
+				class="btn-secondary btn-touch"
 				data-testid="image-version-preview-attach"
 				disabled={!shown}
 				onclick={() => shown && onAttachPicture({ imageFileId: shown.fileId, name: oneLineName(title || label), at })}
@@ -441,27 +441,8 @@ const tags = $derived(
 		visibility: hidden;
 	}
 
-	.ivp-attach {
-		display: inline-flex;
-		align-items: center;
-		gap: var(--space-xs);
-		min-height: 2.75rem;
-		padding: 0 var(--space-md);
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-full);
-		background: var(--surface-page);
-		color: var(--text-primary);
-		font-family: var(--font-sans);
-		font-size: var(--text-sm);
-		font-weight: 600;
-		cursor: pointer;
-		transition: opacity var(--duration-standard) var(--ease-out);
-	}
 
 	@media (pointer: fine) {
-		.ivp-attach {
-			min-height: 2rem;
-		}
 
 		/* The Mark button's height (it is taller than these): the row keeps it before
 		   Edit this version too, or the picture above moves when the tool arrives. */
@@ -470,15 +451,7 @@ const tags = $derived(
 		}
 	}
 
-	.ivp-attach:disabled {
-		opacity: 0.5;
-		cursor: default;
-	}
 
-	.ivp-attach:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
-	}
 
 	.ivp-error {
 		margin: 0;

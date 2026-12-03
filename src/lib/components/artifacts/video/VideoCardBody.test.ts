@@ -210,17 +210,13 @@ describe("VideoCardBody, when the clip is ready", () => {
 		expect(screen.getByTestId("video-card-swap").children).toHaveLength(0);
 	});
 
-	it("downloads the clip itself from More, and says History is not shown for a clip yet", async () => {
+	it("downloads the clip itself from More and keeps History disabled without an action handler", async () => {
 		render(VideoCardBody, { card: card(take({ clip: clip() })) });
 		await fireEvent.click(screen.getByRole("button", { name: "More" }));
 		const menu = await screen.findByTestId("video-card-menu");
 		expect(menu).toHaveAccessibleName("Harbour at dawn");
 		const history = within(menu).getByTestId("video-card-history");
 		expect(history).toBeDisabled();
-		expect(history).toHaveAttribute(
-			"title",
-			"History isn't shown for a clip yet.",
-		);
 		expect(
 			within(menu).queryByTestId("video-card-attach"),
 		).not.toBeInTheDocument();
