@@ -678,3 +678,226 @@ describe("feature CSS guardrails", () => {
 		});
 	});
 });
+
+const KIT_CONTROL_FACE =
+	/^(?:btn-(?:primary|secondary|ghost|danger|icon|icon-bare)|input|textarea|field-surface|range|menu-item|checkbox|radio|switch|seg-option|list-row|media-thumb|card--link|chip-content)$/;
+
+const CONTROL_TAGS = new Set([
+	"button",
+	"a",
+	"input",
+	"select",
+	"textarea",
+	"summary",
+]);
+const CONTROL_ROLES = new Set([
+	"button",
+	"checkbox",
+	"combobox",
+	"link",
+	"menuitem",
+	"menuitemcheckbox",
+	"menuitemradio",
+	"option",
+	"radio",
+	"slider",
+	"spinbutton",
+	"switch",
+	"tab",
+	"textbox",
+]);
+
+function dynamicControlTag(tag: AST.SvelteElement["tag"]): string | undefined {
+	if (
+		tag.type === "Literal" &&
+		typeof tag.value === "string" &&
+		CONTROL_TAGS.has(tag.value)
+	) {
+		return tag.value;
+	}
+	if (tag.type === "ConditionalExpression") {
+		return (
+			dynamicControlTag(tag.consequent) ?? dynamicControlTag(tag.alternate)
+		);
+	}
+}
+
+function isControl(node: AST.RegularElement): boolean {
+	if (CONTROL_TAGS.has(node.name)) return true;
+	return node.attributes.some((attribute) => {
+		if (attribute.type !== "Attribute" || attribute.name !== "role")
+			return false;
+		const value = attribute.value;
+		return (
+			Array.isArray(value) &&
+			value.some(
+				(part) => part.type === "Text" && CONTROL_ROLES.has(part.data.trim()),
+			)
+		);
+	});
+}
+
+function usesUtilityControlFace(value: string): boolean {
+	const tokens = value
+		.split(/[^a-zA-Z0-9:[\]#/-]+/)
+		.map((token) => token.split(":").at(-1) ?? "");
+	return (
+		tokens.some((t) => t.startsWith("bg-")) &&
+		tokens.some((t) => /^rounded(?:-|$)/.test(t)) &&
+		tokens.some((t) => /^border(?:-|$)/.test(t)) &&
+		tokens.some((t) => /^p[xytrbl]?-.+/.test(t))
+	);
+}
+
+/** Find handmade control faces and local classes that repaint a kit control. */
+function localControlStyles(file: string, source: string): string[] {
+	const component = parseComponent(source, { filename: file, modern: true });
+	const utilityFaces = new Set<string>();
+	const classes = new Set<string>();
+	const kitAliases = new Set<string>();
+	const tags = new Set<string>();
+	function visit(fragment: AST.Fragment) {
+		for (const node of fragment.nodes) {
+			if (node.type === "RegularElement" || node.type === "SvelteElement") {
+				const tag =
+					node.type === "SvelteElement"
+						? dynamicControlTag(node.tag)
+						: isControl(node)
+							? node.name
+							: undefined;
+				if (tag) {
+					tags.add(tag);
+					const names = new Set<string>();
+					for (const attr of node.attributes) {
+						if (attr.type === "ClassDirective") names.add(attr.name);
+						if (attr.type !== "Attribute" || attr.name !== "class") continue;
+						const value = source.slice(attr.start, attr.end);
+						if (usesUtilityControlFace(value))
+							utilityFaces.add(`utility-styled ${tag}`);
+						for (const name of value.match(/[\w-]+/g) ?? []) names.add(name);
+					}
+					const usesKitFace = [...names].some((name) =>
+						KIT_CONTROL_FACE.test(name),
+					);
+					for (const name of names) {
+						classes.add(name);
+						if (usesKitFace && !KIT_CONTROL_FACE.test(name))
+							kitAliases.add(name);
+					}
+				}
+			}
+			if ("fragment" in node) visit(node.fragment);
+			else if (node.type === "IfBlock") {
+				visit(node.consequent);
+				if (node.alternate) visit(node.alternate);
+			} else if (node.type === "EachBlock" || node.type === "SnippetBlock") {
+				visit(node.body);
+				if (node.type === "EachBlock" && node.fallback) visit(node.fallback);
+			} else if (node.type === "AwaitBlock") {
+				for (const part of [node.pending, node.then, node.catch]) {
+					if (part) visit(part);
+				}
+			}
+		}
+	}
+	visit(component.fragment);
+	const styles = new Map<string, Set<string>>();
+	parse(component.css?.content.styles ?? "").walkRules((rule) => {
+		for (const selector of selectorsFor(rule)) {
+			for (const complex of parseSelectorList(selector)) {
+				const target = complex.children.at(-1);
+				const tag = target?.selectors.find(
+					(part) => part.type === "TypeSelector",
+				);
+				const names = new Set(
+					selectorShapes(complex)
+						.flatMap((shape) => shape.classes)
+						.filter((name) => classes.has(name) && !STATE_CLASS.test(name)),
+				);
+				if (
+					tag &&
+					tags.has(tag.name) &&
+					!target?.selectors.some((part) => part.type === "ClassSelector")
+				) {
+					names.add(`native ${tag.name}`);
+				}
+				for (const name of names) {
+					const properties = styles.get(name) ?? new Set<string>();
+					for (const decl of rule.nodes) {
+						if (decl.type === "decl") properties.add(decl.prop);
+					}
+					styles.set(name, properties);
+				}
+			}
+		}
+	});
+	return [...styles]
+		.filter(([name, properties]) => {
+			const props = [...properties];
+			if (
+				kitAliases.has(name) &&
+				props.some((p) =>
+					/^(?:background|border(?:-(?:width|style|radius|color))?$|box-shadow$|color$|padding|font(?:-(?:size|weight|family))?$)/.test(
+						p,
+					),
+				)
+			)
+				return true;
+			return (
+				props.some((p) => /^background|^box-shadow$/.test(p)) &&
+				props.some((p) => /^border/.test(p)) &&
+				props.some((p) => /^(?:padding|(?:min-)?(?:width|height))/.test(p)) &&
+				props.some((p) => /^font|^color$/.test(p))
+			);
+		})
+		.map(([name]) => name)
+		.concat([...utilityFaces])
+		.sort();
+}
+
+describe("feature-owned control appearance", () => {
+	it("detects bespoke button styles even when their names are outside the kit", () => {
+		const example = `
+			{#if shown}<button class="restore">Restore</button>{/if}
+			<svelte:element this={active ? "button" : "span"} class="dynamic-action" />
+			<textarea></textarea>
+			<input class="border rounded-md px-3 bg-white" />
+			<button class="btn-primary positioned">Save</button>
+			<div role="switch" class="bespoke-switch"></div>
+			<button class="btn-secondary repainted">Open</button>
+			<style>
+				textarea, .restore, .dynamic-action, .bespoke-switch { background: white; border-radius: 6px; padding: 8px; color: black }
+				.repainted { background-color: white }
+				.positioned { margin: 0 }
+				.positioned svg { background: white; border: 0; width: 10px; color: black }
+			</style>
+		`;
+		expect(localControlStyles("Example.svelte", example)).toEqual([
+			"bespoke-switch",
+			"dynamic-action",
+			"native textarea",
+			"repainted",
+			"restore",
+			"utility-styled input",
+		]);
+	});
+
+	it("keeps ordinary controls on their kit styles throughout the app", () => {
+		const observed: Record<string, string[]> = {};
+		for (const entry of readdirSync("src", {
+			recursive: true,
+			withFileTypes: true,
+		})) {
+			if (!entry.isFile() || !entry.name.endsWith(".svelte")) continue;
+			const file = `${entry.parentPath}/${entry.name}`;
+			if (/\/(?:ui|drawings|_test|__tests__|fixtures)\//.test(file)) continue;
+			const source = readFileSync(file, "utf8");
+			const styles = localControlStyles(file, source);
+			if (styles.length) observed[file] = styles;
+		}
+		expect(
+			observed,
+			"Use the shared kit appearance for actions, fields and links. Keep content-specific layout in the feature.",
+		).toEqual({});
+	});
+});
