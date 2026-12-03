@@ -113,6 +113,8 @@ function measure(): void {
 		preferredWidth: width,
 		maxHeight,
 	});
+	// The panel can still be entering when the menu receives a key.
+	if (placement.width === 0 || placement.maxHeight === 0) return;
 	const vertical =
 		placement.top !== undefined
 			? `top: ${placement.top}px;`
@@ -134,6 +136,24 @@ $effect(() => {
 	const anchor = findAnchorEl();
 	anchor?.setAttribute("aria-expanded", "true");
 	measure();
+	// Size observers do not see position changes from transforms.
+	let closed = false;
+	const motion: Promise<Animation>[] = [];
+	for (let element = anchor; element; element = element.parentElement) {
+		for (const animation of element.getAnimations?.() ?? []) {
+			if (
+				animation.playState !== "finished" &&
+				Number.isFinite(animation.effect?.getComputedTiming().endTime)
+			) {
+				motion.push(animation.finished);
+			}
+		}
+	}
+	if (motion.length) {
+		void Promise.allSettled(motion).then(() => {
+			if (!closed) measure();
+		});
+	}
 	const handleReflow = () => measure();
 	const handlePointerDown = (event: MouseEvent | TouchEvent) => {
 		const target = event.target as Node;
@@ -146,6 +166,7 @@ $effect(() => {
 	document.addEventListener("mousedown", handlePointerDown);
 	document.addEventListener("touchstart", handlePointerDown, { passive: true });
 	return () => {
+		closed = true;
 		deregisterDialog(popoverId);
 		anchor?.removeAttribute("aria-expanded");
 		window.removeEventListener("resize", handleReflow);

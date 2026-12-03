@@ -791,10 +791,47 @@ test.describe("the list row's menu is a menu", () => {
 		await openPanelList(page);
 
 		const trigger = panelList(page).getByTestId(/^artifact-row-menu-/);
-		await trigger.focus();
+		await waitForStableBoundingBox(trigger);
+		await trigger.evaluate(async (button) => {
+			const shell = button.closest(".workspace-shell");
+			if (!shell) throw new Error("Missing panel shell");
+			const entrance = shell.animate(
+				[{ transform: "translateX(100vw)" }, { transform: "translateX(0)" }],
+				{ duration: 240, fill: "both", id: "held-panel-entrance" },
+			);
+			entrance.pause();
+			await entrance.ready;
+			button.focus({ preventScroll: true });
+		});
 		await page.keyboard.press("Enter");
-		const menu = page.getByRole("menu");
+
+		const menu = page.getByRole("menu", { name: ITEM_TITLES.document });
+		await expect(menu).toHaveCount(1);
+		await trigger.evaluate(async (button) => {
+			// Let the popover measure and paint while the shell is still outside
+			// the viewport, then finish the entrance without resizing anything.
+			await new Promise<void>((resolve) =>
+				requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+			);
+			button
+				.closest(".workspace-shell")
+				?.getAnimations()
+				.find((animation) => animation.id === "held-panel-entrance")
+				?.finish();
+		});
 		await expect(menu).toBeVisible();
+		const popover = page.getByTestId("artifact-delete-popover");
+		await expect
+			.poll(async () => {
+				const box = await popover.boundingBox();
+				return box
+					? {
+							width: Math.round(box.width),
+							right: Math.round(box.x + box.width),
+						}
+					: null;
+			})
+			.toEqual({ width: 320, right: 1428 });
 		const replay = menu.getByRole("menuitem", { name: "How this kind works" });
 		const remove = menu.getByRole("menuitem", { name: "Delete document" });
 		await expect(replay).toBeFocused();
