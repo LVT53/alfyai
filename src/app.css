@@ -95,6 +95,30 @@
  * - touch-action: pan-y allows vertical scrolling only on scrollable regions
  */
 
+/* Theme changes crossfade two complete palettes over the whole page. */
+:root[data-theme-crossfade]::view-transition {
+	pointer-events: none;
+}
+:root[data-theme-crossfade]::view-transition-group(root) {
+	animation: none;
+}
+:root[data-theme-crossfade]::view-transition-old(root) {
+	animation: none;
+	mix-blend-mode: normal;
+}
+:root[data-theme-crossfade]::view-transition-new(root) {
+	animation: theme-palette-reveal var(--duration-standard) var(--ease-out) both;
+	mix-blend-mode: normal;
+}
+@keyframes theme-palette-reveal {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+
 @layer base {
 	:root {
 		/* Artifacts redesign §9.1: native controls (checkboxes, selects, the
@@ -658,6 +682,15 @@ body {
 
 	/* Prefers reduced motion - disables all animations for accessibility */
 	@media (prefers-reduced-motion: reduce) {
+		:root[data-applying-theme],
+		:root[data-applying-theme] *,
+		:root[data-applying-theme]::before,
+		:root[data-applying-theme]::after,
+		:root[data-applying-theme] *::before,
+		:root[data-applying-theme] *::after {
+			transition-property: none !important;
+		}
+
 		*,
 		*::before,
 		*::after {
