@@ -136,6 +136,7 @@ const PROVIDER = {
 	baseUrl: "https://gateway.example/v1",
 	modelName: "fit-model",
 	apiKey: "synthetic",
+	keepsNoData: true,
 	maxModelContext: WINDOW,
 } as NormalChatModelRunProvider;
 

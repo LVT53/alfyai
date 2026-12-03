@@ -87,6 +87,7 @@ describe("GET /api/models", () => {
 				outputUsdMicrosPer1m: 0,
 				supportsReasoningControls: true,
 				supportsImages: false,
+				allowsPersonalData: true,
 			},
 			{
 				id: "model2",
@@ -102,6 +103,7 @@ describe("GET /api/models", () => {
 				outputUsdMicrosPer1m: 0,
 				supportsReasoningControls: true,
 				supportsImages: false,
+				allowsPersonalData: true,
 			},
 		]);
 	});
@@ -141,6 +143,7 @@ describe("GET /api/models", () => {
 				outputUsdMicrosPer1m: 0,
 				supportsReasoningControls: true,
 				supportsImages: false,
+				allowsPersonalData: true,
 			},
 		]);
 	});
@@ -190,6 +193,7 @@ describe("GET /api/models", () => {
 		);
 		expect(newProvider).toBeDefined();
 		expect(newProvider.displayName).toBe("Custom Provider");
+		expect(newProvider.allowsPersonalData).toBe(false);
 		expect(newProvider.processingRegionCode).toBe("CN");
 		expect(newProvider.privacyPolicyUrl).toBe("https://example.com/privacy");
 		expect(newProvider.models).toEqual([

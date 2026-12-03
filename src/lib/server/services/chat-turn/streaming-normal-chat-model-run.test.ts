@@ -167,6 +167,7 @@ describe("runStreamingNormalChatSendModel", () => {
 			name: "fireworks",
 			displayName: "Fireworks",
 			baseUrl: "https://api.fireworks.ai/inference/v1",
+			keepsNoData: true,
 			modelName: "accounts/fireworks/models/kimi-k2p6",
 			apiKey: "provider-secret",
 			maxOutputTokens: 4096,
