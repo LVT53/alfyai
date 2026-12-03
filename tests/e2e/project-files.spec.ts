@@ -548,6 +548,10 @@ test.describe("Project files", () => {
 		await dialog.getByRole("button", { name: "Add from library" }).click();
 		const picker = page.getByRole("dialog", { name: "Add from library" });
 		await expect(picker).toBeVisible({ timeout: 10000 });
+		await expect(dialog).toBeHidden();
+		await expect(picker.getByTestId("add-from-library-confirm")).toHaveClass(
+			/btn-primary/,
+		);
 
 		// A document the project already knows is offered, marked, and not
 		// selectable — the alternative is a checkbox that silently does nothing.
