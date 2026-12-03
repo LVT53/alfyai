@@ -138,55 +138,73 @@ async function openPicker(page: Page, mobile: boolean) {
 }
 
 for (const mobile of [false, true]) {
-	test(`compares provider facts and changes model on ${mobile ? "phone" : "desktop"}`, async ({
-		page,
-	}) => {
-		await page.setViewportSize(mobile ? phone : desktop);
-		await login(page);
-		await page.route("**/api/models", (route) =>
-			route.fulfill({ json: catalog() }),
-		);
-		await startChat(page);
-
-		const guide = await openPicker(page, mobile);
-		if (mobile) {
-			const note = guide.getByText(
-				/^Everyday questions, writing and Hungarian/,
+	test.describe(mobile ? "Touch picker" : "Mouse picker", () => {
+		test.use({ hasTouch: mobile });
+		test(`compares provider facts and changes model on ${mobile ? "phone" : "desktop"}`, async ({
+			page,
+		}) => {
+			await page.setViewportSize(mobile ? phone : desktop);
+			await login(page);
+			await page.route("**/api/models", (route) =>
+				route.fulfill({ json: catalog() }),
 			);
-			await expect
-				.poll(() =>
-					note.evaluate(
-						(el) =>
-							el.getBoundingClientRect().height /
-							Number.parseFloat(getComputedStyle(el).lineHeight),
-					),
-				)
-				.toBeCloseTo(2, 1);
-		}
-		await expect(guide.getByText("Germany", { exact: true })).toBeVisible();
-		await expect(
-			guide.getByText(
-				"Doesn't get your memory or connected accounts because the provider hasn't been marked as keeping no data.",
-			),
-		).toBeVisible();
-		await expect(
-			guide.getByText("Gets your memory and connected accounts when enabled"),
-		).toBeVisible();
-		await expect(guide.getByText("Free", { exact: true })).toBeVisible();
-		await expect(guide.getByText(/\$0\.04/)).toBeVisible();
-		await expect(guide.getByText("In use")).toBeVisible();
-		await expect(
-			guide.locator("a[href='https://example.com/privacy']"),
-		).toHaveAttribute("target", "_blank");
-		await guide
-			.getByRole("article", { name: "Northwind Fast" })
-			.getByRole("button")
-			.click();
-		await expect(guide).toBeHidden();
-		if (mobile) await page.getByTestId("composer-tools-trigger").click();
-		await expect(
-			page.getByTestId(mobile ? "model-selector-trigger" : "model-chip"),
-		).toContainText("Northwind Fast");
+			await startChat(page);
+
+			const guide = await openPicker(page, mobile);
+			if (mobile) {
+				const note = guide.getByText(
+					/^Everyday questions, writing and Hungarian/,
+				);
+				await expect
+					.poll(() =>
+						note.evaluate(
+							(el) =>
+								el.getBoundingClientRect().height /
+								Number.parseFloat(getComputedStyle(el).lineHeight),
+						),
+					)
+					.toBeCloseTo(2, 1);
+			}
+			await expect(guide.getByText("Germany", { exact: true })).toBeVisible();
+			for (const [name, detail] of [
+				[
+					"Northwind Fast",
+					"Doesn't get your memory or connected accounts because the provider hasn't been marked as keeping no data.",
+				],
+				[
+					"Meridian Reason",
+					"Gets your memory and connected accounts when enabled",
+				],
+			]) {
+				const model = guide.getByRole("article", { name });
+				const info = model.getByRole("button", {
+					name: `Personal data access for ${name}`,
+				});
+				await expect(info).toHaveAttribute("aria-expanded", "false");
+				if (mobile) await info.tap();
+				else await info.hover();
+				await expect(model.getByRole("tooltip")).toHaveText(detail);
+				await expect(model.getByRole("tooltip")).toBeInViewport();
+				if (mobile) await info.tap();
+				else await page.keyboard.press("Escape");
+				await expect(info).toHaveAttribute("aria-expanded", "false");
+			}
+			await expect(guide.getByText("Free", { exact: true })).toBeVisible();
+			await expect(guide.getByText(/\$0\.04/)).toBeVisible();
+			await expect(guide.getByText("In use")).toBeVisible();
+			await expect(
+				guide.locator("a[href='https://example.com/privacy']"),
+			).toHaveAttribute("target", "_blank");
+			await guide
+				.getByRole("article", { name: "Northwind Fast" })
+				.getByRole("button", { name: "Use Northwind Fast" })
+				.click();
+			await expect(guide).toBeHidden();
+			if (mobile) await page.getByTestId("composer-tools-trigger").click();
+			await expect(
+				page.getByTestId(mobile ? "model-selector-trigger" : "model-chip"),
+			).toContainText("Northwind Fast");
+		});
 	});
 }
 
@@ -212,7 +230,9 @@ test("a retired model stays visible and a large catalog keeps its title fixed", 
 	const headingBefore = await header.boundingBox();
 	const last = guide.getByRole("article", { name: longName, exact: true });
 	await last.scrollIntoViewIfNeeded();
-	await expect(last.getByRole("button")).toBeInViewport();
+	await expect(
+		last.getByRole("button", { name: `Use ${longName.trim()}` }),
+	).toBeInViewport();
 	expect((await header.boundingBox())?.y).toBeCloseTo(headingBefore?.y ?? 0, 0);
 	await expect(last.locator("h4")).toHaveAttribute("title", longName);
 	expect(

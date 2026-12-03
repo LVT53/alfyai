@@ -1015,6 +1015,7 @@ const chatDict = {
 		"modelSelector.loading": "Loading…",
 		"chat.responseActivity.personalDataWithheld":
 			"This model answers without your memory or connected accounts.",
+		"chat.modelGuide.personalLabel": "Personal data access for {model}",
 		"chat.modelGuide.personalYes":
 			"Gets your memory and connected accounts when enabled",
 		"chat.modelGuide.personalNo":
@@ -2248,6 +2249,8 @@ const chatDict = {
 		"modelSelector.loading": "Betöltés…",
 		"chat.responseActivity.personalDataWithheld":
 			"Ez a modell a memóriád és a kapcsolt fiókjaid nélkül válaszol.",
+		"chat.modelGuide.personalLabel":
+			"{model} – hozzáférés a személyes adatokhoz",
 		"chat.modelGuide.personalYes":
 			"Hozzáfér a memóriádhoz és a fiókjaidhoz, ha engedélyezed",
 		"chat.modelGuide.personalNo":

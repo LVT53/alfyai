@@ -86,6 +86,33 @@ describe("ModelSelectionGuideModal", () => {
 		expect(onSelect).toHaveBeenCalledWith("model-2");
 	});
 
+	it("reveals the effective personal-data setting beside each model name", async () => {
+		const catalog = providers();
+		catalog[0].allowsPersonalData = true;
+		catalog[0].models[0].allowsPersonalData = false;
+		const onSelect = vi.fn();
+		render(ModelSelectionGuideModal, {
+			providers: catalog,
+			onClose: vi.fn(),
+			onSelect,
+		});
+		for (const [name, expected] of [
+			["Guide Model 1", "Doesn't get your memory"],
+			["Guide Model 2", "Gets your memory"],
+		]) {
+			const row = within(screen.getByRole("article", { name }));
+			const trigger = row.getByRole("button", {
+				name: `Personal data access for ${name}`,
+			});
+			expect(trigger).toHaveAttribute("aria-expanded", "false");
+			await fireEvent.focus(trigger);
+			expect(row.getByRole("tooltip")).toHaveTextContent(expected);
+			await fireEvent.keyDown(trigger, { key: "Escape" });
+			expect(trigger).toHaveAttribute("aria-expanded", "false");
+		}
+		expect(onSelect).not.toHaveBeenCalled();
+	});
+
 	it("translates the guide and omits unavailable speed and price", () => {
 		uiLanguage.set("hu");
 		const catalog = providers();

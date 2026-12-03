@@ -2,6 +2,7 @@
 import { Coins, ExternalLink, Gauge } from "@lucide/svelte";
 import type { ModelProvider } from "$lib/client/api/models";
 import DialogShell from "$lib/components/ui/DialogShell.svelte";
+import InfoTooltip from "$lib/components/ui/InfoTooltip.svelte";
 import ModelIcon from "$lib/components/ui/ModelIcon.svelte";
 import { t } from "$lib/i18n";
 import {
@@ -59,9 +60,6 @@ let groups = $derived(
 					<ModelIcon iconUrl={provider.iconUrl} displayName={provider.displayName} size={22} />
 					<div class="model-group-title">
 						<h3 title={provider.displayName}>{provider.displayName}</h3>
-						{#if provider.allowsPersonalData !== undefined}
-							<p class="text-sm text-text-muted">{$t(provider.allowsPersonalData ? "chat.modelGuide.personalYes" : "chat.modelGuide.personalNo")}</p>
-						{/if}
 						{#if region}
 							<p class="model-region">
 								<span aria-hidden="true">{regionCodeToFlag(provider.processingRegionCode)}</span>
@@ -79,12 +77,21 @@ let groups = $derived(
 				</header>
 
 				{#each provider.models as model (model.id)}
+					{@const allowsPersonalData = model.allowsPersonalData ?? provider.allowsPersonalData}
 					{@const note = $uiLanguage === "hu" ? model.guideNoteHu || model.guideNoteEn : model.guideNoteEn || model.guideNoteHu}
 					{@const speed = modelSpeed(model.estimatedTokensPerSecond, $uiLanguage)}
 					{@const price = modelReplyPrice(model, $uiLanguage)}
 					<article class="model-row" aria-label={model.displayName}>
 						<ModelIcon iconUrl={model.iconUrl ?? provider.iconUrl} displayName={model.displayName} size={28} />
-						<h4 title={model.displayName}>{model.displayName}</h4>
+						<div class="model-name">
+							<h4 title={model.displayName}>{model.displayName}</h4>
+							{#if allowsPersonalData !== undefined}
+								<InfoTooltip
+									label={$t("chat.modelGuide.personalLabel", { model: model.displayName })}
+									text={$t(allowsPersonalData ? "chat.modelGuide.personalYes" : "chat.modelGuide.personalNo")}
+								/>
+							{/if}
+						</div>
 						{#if currentId === model.id}
 							<span class="pill pill--accent">{$t("modelSelector.inUse")}</span>
 						{:else}
@@ -94,9 +101,6 @@ let groups = $derived(
 								aria-label={$t("modelSelector.useNamed", { model: model.displayName })}
 								onclick={() => onSelect(model.id)}
 							>{$t("modelSelector.use")}</button>
-						{/if}
-						{#if model.allowsPersonalData !== undefined}
-							<p class="model-facts">{$t(model.allowsPersonalData ? "chat.modelGuide.personalYes" : "chat.modelGuide.personalNo")}</p>
 						{/if}
 						{#if note}<p class="model-note" title={note}>{note}</p>{/if}
 						{#if speed || price}
@@ -178,6 +182,17 @@ let groups = $derived(
 	.model-row:first-of-type {
 		padding-top: var(--space-sm);
 		border: 0;
+	}
+
+	.model-name {
+		display: flex;
+		align-items: center;
+		min-width: 0;
+		gap: var(--space-xs);
+	}
+
+	.model-name h4 {
+		min-width: 0;
 	}
 
 	.model-row h4 {
