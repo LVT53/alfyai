@@ -1559,16 +1559,32 @@ function handleDraftChange(payload: MessageInputDraftPayload) {
 	}
 
 	.project-composer-layer {
-		top: 0;
-		right: 68px;
-		left: 68px;
-		padding-top: 16px;
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		width: 100%;
+		min-height: 0;
+		top: auto;
+		padding: 24px;
 		transform: none;
 		opacity: 1;
+		overflow-y: auto;
 	}
 
-	@media (max-width: 1023px) {
-		.project-composer-layer { right: 12px; left: 12px; }
+	.project-composer-layer .home-column {
+		margin-block: auto;
+		max-height: 100%;
+	}
+
+	.project-composer-layer .home-board {
+		display: flex;
+		flex-direction: column;
+		flex-shrink: 1;
+		overflow: visible;
+	}
+
+	@media (max-width: 767px) {
+		.project-composer-layer { padding: 16px 12px; }
 	}
 
 	.creating-indicator {

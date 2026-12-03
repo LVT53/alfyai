@@ -83,10 +83,11 @@ function clearSearch() {
 	</section>
 
 <style>
-	.project-chats { margin-top: 32px; }
+	.project-chats { display: flex; flex-direction: column; min-height: 0; margin-top: 32px; }
+	.project-chats > :not(.project-chat-list) { flex-shrink: 0; }
 	.project-chats h2 { margin: 0 0 8px; font-size: 0.9375rem; font-weight: 700; }
 	.project-search { margin-bottom: var(--space-sm); }
-	.project-chat-list { margin: 0; padding: 0; list-style: none; }
+	.project-chat-list { min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 0; list-style: none; }
 	.project-result { margin: 0 0 8px; color: var(--text-muted); font-size: 0.875rem; }
 	.project-more { display: block; min-height: 44px; margin: 8px auto 0; }
 

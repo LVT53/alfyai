@@ -104,6 +104,44 @@ test.describe("Project page", () => {
 		await login(page);
 	});
 
+	test("centres a short project and scrolls a long chat list inside the page", async ({
+		page,
+	}) => {
+		const projectId = await createProject(page, "A long family project");
+		await openProjectPage(page, projectId);
+		const column = page.locator(".home-column");
+		const stage = page.locator(".chat-stage");
+		const short = await column.boundingBox();
+		const available = await stage.boundingBox();
+		if (!short || !available) throw new Error("Missing project layout");
+		expect(
+			Math.abs(short.y + short.height / 2 - available.y - available.height / 2),
+		).toBeLessThan(3);
+		for (let i = 0; i < 24; i++) {
+			await seedChat({
+				projectId,
+				title: `Project chat ${i}`,
+				updatedAt: hoursAgo(i),
+			});
+		}
+		await page.setViewportSize({ width: 320, height: 700 });
+		await openProjectPage(page, projectId);
+		await page.getByRole("button", { name: /Show all/ }).click();
+		const list = page.locator(".project-chat-list");
+		const top = await page.getByTestId("project-greeting").boundingBox();
+		expect(await list.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(
+			true,
+		);
+		await list.evaluate((el) => {
+			el.scrollTop = el.scrollHeight;
+		});
+		await expect(list.getByRole("link").last()).toBeInViewport();
+		await expect(page.getByTestId("message-input")).toBeInViewport();
+		expect((await page.getByTestId("project-greeting").boundingBox())?.y).toBe(
+			top?.y,
+		);
+	});
+
 	test("opens from the sidebar hover button and from the New chat menu item", async ({
 		page,
 	}) => {
