@@ -6,7 +6,7 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 
 **Final handoff requested by owner.** After all 54 slices, the full release gate and final mockup walk, post a note to Claude requesting independent full end-to-end verification of the exact local integration SHA. Include the gate evidence, visual differences, acceptance checklist and limits. Record delivery here.
 
-**Current handoff.** 52/54 complete under current approved scope, including P4 layout. H3 is complete. Existing accounts keep their saved setting. S19 generated-file Restore is complete. All observed failures from the two former grouped runs were resolved with focused checks. Release-wide verification remains pending.
+**Current handoff.** 53/54 complete under current approved scope, including P4 layout. H3 is complete. Existing accounts keep their saved setting. S19 generated-file Restore is complete. All observed failures from the two former grouped runs were resolved with focused checks. Release-wide verification remains pending.
 
 | Slice | State | Commits | Gate | Owner question |
 | --- | --- | --- | --- | --- |
@@ -62,8 +62,8 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | H4. Disconnecting revokes access | done | 89ecf6b4c | 198 unit, 33 browser, check 0/0, clean build and Fallow. Removed generic disconnectConfirm.message EN/HU and pinnedGet name; grep clean. | Google verified with a stub. Immich keys with current scopes need manual removal. GitHub reports request accepted. |
 | H5. OwnTracks: only your own devices | done | 98d039df2 | 231 unit tests, 3 Chromium cases, check 0/0, migrations/build/Fallow passed. Removed unfiltered recorder queries, ownership-only binding helpers, stale home overwrite and NUL separator. | Existing connections need assignment and reconnect; labels/home survive. Recorder stubbed. |
 | H6. What is deleted is gone, and the words are true | done | 63e4226eb | 372 focused tests, 2 Chromium cases, 0/0 check, clean build/Fallow/migrations/db:prepare. Removed Sentry replay options/config, title snapshot writes, terminal expired payloads, stale dialog/archive claims and removed-memory journal/cache text. | New explicit removals redact their own records. Historical completed removals and ambiguous independent evidence remain. R22 draft awaits approval and production retention confirmation. |
-| Z1. The rules, and the check | building | — | Pending | — |
-| Z2. Sweep and release gate | todo | — | Pending | — |
+| Z1. The rules, and the check | done | a91a62f47 | 50 focused tests, check 0/0, targeted Biome/TS passed. Added/stale baseline probes failed as expected. Baseline 721 across 69 files: 590 restyles, 92 reserved-class definitions, 39 hex, zero dialogs/layers. Folded duplicate X1 detector loop into full scan and replaced first-media-block assumption. | — |
+| Z2. Sweep and release gate | building | — | Pending | — |
 
 ## Home ownership until S22
 
