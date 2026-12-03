@@ -689,7 +689,10 @@ test.describe("the row's time is centred when no review pill is drawn (W12)", ()
 		await page.keyboard.press("Tab");
 		await pending.focus();
 		await expect(pending).toBeFocused();
-		await expect(pending).not.toHaveCSS("box-shadow", "none");
+		await expect(pending).toHaveCSS("outline-style", "solid");
+		await expect(pending).toHaveCSS("outline-width", "2px");
+		await expect(pending).toHaveCSS("outline-offset", "-2px");
+		await expect(pending).not.toHaveCSS("outline-color", "rgba(0, 0, 0, 0)");
 		await pending.press("Enter");
 		await expect(title).toHaveText("Pending plan");
 	});

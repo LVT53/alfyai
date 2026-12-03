@@ -354,7 +354,7 @@ $effect(() => {
 		<p class="files-dialog-description">{$t("projects.filesDescription")}</p>
 
 		<div class="files-toolbar" data-testid="project-files-toolbar">
-			<div class="files-search">
+			<div class="search files-search">
 				<Search size={14} strokeWidth={1.9} aria-hidden="true" />
 				<input
 					type="search"
@@ -605,29 +605,8 @@ $effect(() => {
 		background: var(--surface-elevated);
 	}
 
-	.files-search {
-		display: flex;
-		flex: 1 1 160px;
-		align-items: center;
-		gap: 6px;
-		min-width: 160px;
-		padding: 6px 10px;
-		border: 1px solid var(--border-default);
-		border-radius: 8px;
-		background: var(--surface-page);
-		color: var(--text-muted);
-	}
+	.files-search { flex: 1 1 160px; min-width: min(160px,100%); }
 
-	.files-search input {
-		flex: 1;
-		min-width: 0;
-		border: none;
-		background: none;
-		color: var(--text-primary);
-		font-family: var(--font-sans);
-		font-size: 13px;
-		outline: none;
-	}
 
 	.files-upload-input {
 		display: none;

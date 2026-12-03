@@ -107,7 +107,7 @@ function getDocumentDetailMetadata(document: DocumentWorkspaceItem): string {
 				<div
 					role="tab"
 					tabindex="0"
-					class="open-documents-rail-tab"
+					class="list-main open-documents-rail-tab"
 					aria-selected={document.id === activeDocumentId}
 					onclick={() => onSelectDocument(document.id)}
 					onkeydown={(event) => handleSelectKeydown(event, document.id)}
@@ -248,28 +248,11 @@ function getDocumentDetailMetadata(document: DocumentWorkspaceItem): string {
 	}
 
 	.open-documents-rail-tab {
-		position: relative;
-		z-index: 1;
-		display: grid;
-		grid-template-columns: auto minmax(0, 1fr);
-		align-items: start;
-		gap: 0.58rem;
 		min-width: 0;
-		padding: 0.58rem 0.28rem 0.58rem 0.62rem;
-		border: none;
-		background: transparent;
-		text-align: left;
-		color: var(--text-secondary);
-		cursor: pointer;
+		flex: 1 1 auto;
 	}
 
-	.open-documents-rail-row-active .open-documents-rail-tab {
-		color: var(--text-primary);
-	}
 
-	.open-documents-rail-tab:focus-visible {
-		outline: none;
-	}
 
 	.open-documents-rail-icon {
 		display: inline-flex;

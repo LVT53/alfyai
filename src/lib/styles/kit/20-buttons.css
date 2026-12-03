@@ -163,6 +163,13 @@
 	color: var(--accent);
 }
 
+/* A second action in the corner of a small thumbnail leaves its center clickable. */
+.btn-icon.btn-icon--corner {
+	width: 24px;
+	height: 24px;
+	min-width: 24px;
+	min-height: 24px;
+}
 /* A foreground and surface stay together over arbitrary image pixels. */
 .btn-over-media {
 	transition:
@@ -258,7 +265,11 @@
 	color: var(--accent-text);
 }
 .btn-secondary[aria-pressed="true"]:hover:not(:disabled) {
-	background-color: color-mix(in srgb, var(--surface-page) 40%, var(--surface-selected));
+	background-color: color-mix(
+		in srgb,
+		var(--surface-page) 40%,
+		var(--surface-selected)
+	);
 	color: var(--accent-text);
 }
 
@@ -276,7 +287,7 @@
 }
 
 /* One hover for options and the auxiliary actions presented with them. */
-.btn-choice {
+button.btn-choice {
 	border-radius: var(--radius-control);
 	transition:
 		color var(--duration-micro) var(--ease-out),
@@ -306,5 +317,71 @@
 	.btn-chip-remove::after {
 		width: 20px;
 		height: 20px;
+	}
+}
+
+/* Reply tools share a compact pointer face and a full touch target. */
+.btn-reply-action {
+	transition:
+		color var(--duration-micro) var(--ease-out),
+		background-color var(--duration-micro) var(--ease-out),
+		opacity var(--duration-micro) var(--ease-out);
+}
+.btn-icon-bare.btn-reply-action {
+	width: 28px;
+	height: 28px;
+	min-width: 28px;
+	min-height: 28px;
+	border-radius: var(--radius-control-sm);
+}
+.btn-reply-action:hover:not([aria-disabled="true"]),
+.btn-help[aria-expanded="true"] {
+	background-color: var(--surface-elevated);
+	color: var(--text-primary);
+}
+.btn-help {
+	cursor: help;
+}
+.btn-icon-bare.is-accent {
+	color: var(--accent-text);
+}
+.btn-icon-bare.is-warning {
+	color: var(--warning-text);
+}
+.btn-icon--play.is-warning {
+	background-color: var(--warning-tint);
+	color: var(--warning-text);
+}
+.btn-icon-bare.is-unavailable[aria-disabled="true"] {
+	opacity: 0.38;
+	cursor: default;
+}
+.btn-icon-bare.is-unavailable[aria-disabled="true"]:hover {
+	background-color: transparent;
+	color: var(--icon-muted);
+}
+.btn-icon.btn-compose {
+	min-width: var(--composer-control);
+	min-height: var(--composer-control);
+}
+.btn-icon-inline {
+	width: 26px;
+	height: 26px;
+	min-width: 0;
+	min-height: 0;
+	padding: 0;
+}
+@media (max-width: 767px) {
+	.btn-icon-inline {
+		width: 32px;
+		height: 32px;
+	}
+}
+@media (hover: none) and (pointer: coarse) {
+	.btn-icon-bare.btn-reply-action {
+		width: 44px;
+		height: 44px;
+		min-width: 44px;
+		min-height: 44px;
 	}
 }

@@ -271,7 +271,7 @@ function scopeLabel(
 									<div class="memory-quarantine-source">
 										<span>{scopeLabel(candidate, $t("memoryNew.personal"), $t("memoryReview.unknownProject"))}</span>
 										<time datetime={candidate.source.assertedAt}>{new Date(candidate.source.assertedAt).toLocaleDateString($uiLanguage)}</time>
-										<a href={buildChatSourceMessageHref({ conversationId: candidate.source.conversationId, assistantMessageId: candidate.source.messageId })}>
+										<a class="link link--muted" href={buildChatSourceMessageHref({ conversationId: candidate.source.conversationId, assistantMessageId: candidate.source.messageId })}>
 											{$t("memoryReview.source")} <ArrowUpRight size={12} aria-hidden="true" />
 										</a>
 									</div>
@@ -354,26 +354,10 @@ function scopeLabel(
 	.memory-quarantine-source {
 		color: var(--text-secondary);
 	}
-	.memory-quarantine-source a {
-		display: inline-flex;
-		align-items: center;
-		gap: 4px;
-		text-decoration: underline;
-	}
 	.memory-quarantine-text {
 		margin-top: 6px;
 		white-space: pre-wrap;
 		overflow-wrap: anywhere;
 	}
-	textarea {
-		display: block;
-		width: 100%;
-		margin: 4px 0 8px;
-		padding: 8px;
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-md);
-		background: var(--surface-elevated);
-		color: var(--text-primary);
-		resize: vertical;
-	}
+	textarea { margin: 4px 0 8px; resize: vertical; }
 </style>

@@ -231,8 +231,9 @@ function tryAgain() {
 		type="button"
 		class="btn-icon-bare read-aloud-speaker"
 		class:action-icon-btn={!header}
-		class:dimmed
-		class:failed={status === "startFailed"}
+		class:btn-reply-action={!header}
+		class:is-unavailable={dimmed}
+		class:is-warning={status === "startFailed"}
 		aria-label={label}
 		title={header ? label : undefined}
 		aria-busy={spinning ? "true" : undefined}
@@ -313,26 +314,6 @@ function tryAgain() {
 		margin: -15px 0 0 -15px;
 	}
 
-	.read-aloud-speaker {
-		position: relative;
-	}
-
-	.read-aloud-speaker.dimmed {
-		opacity: 0.38;
-		cursor: default;
-	}
-
-	/* Dimmed, it takes no hover or tap fill. Through its wrapper, so it outweighs the
-	   row's own hover rule (`.copy-action-row .action-icon-btn:hover`, as specific
-	   as `.read-aloud-speaker.dimmed:hover` and later in the page). */
-	.read-aloud-speaker-wrap .read-aloud-speaker.dimmed:hover {
-		background-color: transparent;
-		color: var(--icon-muted);
-	}
-
-	.read-aloud-speaker.failed {
-		color: var(--warning-text);
-	}
 
 	/* The row's tooltips (MessageBubble's `.action-tooltip`), drawn here. */
 	.read-aloud-speaker-tooltip {

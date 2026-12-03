@@ -128,12 +128,12 @@ onMount(() => {
 			</p>
 		</header>
 
-		<label class="skills-picker__search">
+		<label class="search skills-picker__search">
 			<span class="skills-picker__search-icon" aria-hidden="true">
 				<Search size={14} strokeWidth={2} />
 			</span>
 			<input
-				type="search"
+				type="search" class="input--bare"
 				data-testid="skills-picker-search"
 				placeholder={$t('skillsPicker.search')}
 				value={query}
@@ -214,37 +214,13 @@ onMount(() => {
 		color: var(--text-muted);
 	}
 
-	.skills-picker__search {
-		position: relative;
-		display: flex;
-		align-items: center;
-		gap: 0.45rem;
-		min-height: 44px;
-		border: 1px solid var(--border-default);
-		border-radius: 0.55rem;
-		background: var(--surface-elevated);
-		padding: 0 0.6rem;
-	}
 
-	.skills-picker__search:focus-within {
-		border-color: var(--focus-ring);
-		box-shadow: 0 0 0 2px color-mix(in srgb, var(--focus-ring) 30%, transparent 70%);
-	}
 
 	.skills-picker__search-icon {
 		display: inline-flex;
 		color: var(--text-muted);
 	}
 
-	.skills-picker__search input {
-		flex: 1;
-		min-width: 0;
-		border: 0;
-		background: transparent;
-		color: var(--text-primary);
-		font-size: var(--text-sm);
-		outline: none;
-	}
 
 	.skills-picker__list {
 		display: flex;

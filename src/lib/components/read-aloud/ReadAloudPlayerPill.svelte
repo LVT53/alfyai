@@ -125,7 +125,7 @@ const tight = $derived(narrow && tinyPhone);
 		>
 			<SkipBack size={17} strokeWidth={2} aria-hidden="true" />
 		</button>
-		<button type="button" class="btn-icon btn-icon--play read-aloud-button read-aloud-play" aria-label={playLabel} onclick={onPlay}>
+		<button type="button" class="btn-icon btn-icon--play read-aloud-button read-aloud-play" class:is-warning={stopped} aria-label={playLabel} onclick={onPlay}>
 			{#if stopped}
 				<RotateCcw size={17} strokeWidth={2} aria-hidden="true" />
 			{:else if spinning}
@@ -298,10 +298,6 @@ const tight = $derived(narrow && tinyPhone);
 		flex: none;
 	}
 
-	.read-aloud-pill[data-failed] .read-aloud-play {
-		background: var(--warning-tint);
-		color: var(--warning-text);
-	}
 
 	.read-aloud-finished {
 		position: absolute;

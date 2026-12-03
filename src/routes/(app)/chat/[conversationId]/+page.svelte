@@ -5832,7 +5832,7 @@ function handleDrop(event: DragEvent) {
 						<button
 							bind:this={artifactCountButtonCompactEl}
 							type="button"
-							class="btn-secondary btn-over-media btn-touch artifact-counter-pill__button"
+							class="btn-secondary btn-over-media btn-icon--touch artifact-counter-pill__button"
 							data-testid="artifact-count-button-compact"
 							aria-label={artifactCountButtonA11yLabel}
 							aria-pressed={isArtifactPanelOpen}

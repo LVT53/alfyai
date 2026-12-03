@@ -4992,7 +4992,7 @@ async function emitDraftChange(
 							disabled={isComposerDisabled}
 							aria-label={$t('chat.stop')}
 							title={$t('chat.stop')}
-							class="btn-icon btn-accent submit-action"
+							class="btn-icon btn-accent btn-compose submit-action"
 						>
 							<Square size={18} fill="currentColor" aria-hidden="true" />
 						</button>
@@ -5013,7 +5013,7 @@ async function emitDraftChange(
 								: editing ? !canEditSubmit : (!choosingClear && !canSend) || isComposerDisabled}
 							aria-label={label}
 							title={label}
-							class="btn-icon btn-accent submit-action"
+							class="btn-icon btn-accent btn-compose submit-action"
 							class:btn-danger={Boolean(editing && editing.laterReplies > 0 && canEditSubmit)}
 							class:btn-solid={Boolean(editing && editing.laterReplies > 0 && canEditSubmit)}
 						>
@@ -5433,13 +5433,6 @@ async function emitDraftChange(
 		gap: 4px;
 	}
 
-	.submit-action {
-		display: grid;
-		place-items: center;
-		min-width: var(--composer-control);
-		min-height: var(--composer-control);
-		padding: 0;
-	}
 
 	.queued-next {
 		display: flex;

@@ -1718,7 +1718,7 @@ function sendFollowUp(question: string) {
 					<div class="info-container" use:releaseInfoForcedClose>
 						<button
 							type="button"
-							class="btn-icon-bare action-icon-btn info-button"
+							class="btn-icon-bare btn-reply-action action-icon-btn btn-help info-button"
 							aria-label={$t('messageBubble.info')}
 							aria-describedby={auditDetailsId}
 							aria-expanded={infoPopoverTouched || undefined}
@@ -1749,7 +1749,7 @@ function sendFollowUp(question: string) {
 						<button
 							id={regenerateButtonId}
 							type="button"
-							class="btn-icon-bare action-icon-btn"
+							class="btn-icon-bare btn-reply-action action-icon-btn"
 							onclick={() => onRegenerate?.({ messageId: message.id })}
 							aria-label={$t('messageBubble.regenerate')}
 							aria-describedby={`${regenerateButtonId}-tooltip`}
@@ -1771,7 +1771,7 @@ function sendFollowUp(question: string) {
 						<button
 							id={forkButtonId}
 							type="button"
-							class="btn-icon-bare action-icon-btn"
+							class="btn-icon-bare btn-reply-action action-icon-btn"
 							onclick={() => onFork?.({ messageId: message.id })}
 							disabled={forkBusy}
 							aria-label={forkBusy ? $t('fork.creating') : $t('messageBubble.forkFromHere')}
@@ -1798,7 +1798,7 @@ function sendFollowUp(question: string) {
 						<button
 							id={keepAsDocumentButtonId}
 							type="button"
-							class="btn-icon-bare action-icon-btn"
+							class="btn-icon-bare btn-reply-action action-icon-btn"
 							onclick={handleKeepAsDocument}
 							disabled={keepingAsDocumentBusy}
 							aria-label={keepingAsDocumentBusy
@@ -1839,7 +1839,7 @@ function sendFollowUp(question: string) {
 							<button
 								id={editButtonId}
 								type="button"
-								class="btn-icon-bare action-icon-btn"
+								class="btn-icon-bare btn-reply-action action-icon-btn"
 								onclick={() => onStartEdit?.({ messageId: message.id })}
 								aria-label={$t('messageBubble.editMessage')}
 								aria-describedby={`${editButtonId}-tooltip`}
@@ -1861,7 +1861,7 @@ function sendFollowUp(question: string) {
 					<button
 						id={copyButtonId}
 						type="button"
-						class="btn-icon-bare action-icon-btn"
+						class="btn-icon-bare btn-reply-action action-icon-btn"
 						onclick={copyToClipboard}
 						aria-label={$t('messageBubble.copyMessage')}
 						aria-describedby={`${copyButtonId}-tooltip`}
@@ -2255,48 +2255,6 @@ function sendFollowUp(question: string) {
 		position: relative;
 		flex-wrap: wrap;
 		row-gap: var(--space-xs);
-	}
-
-	/* Approved mockup — the action row's icon buttons shrink to 28x28 with a
-	   15px glyph and a 5px radius so they sit in line with the follow-up chips
-	   beside them, instead of towering over them at 40/44px. The hover wash is
-	   the same --surface-elevated the activity rows use. */
-	.copy-action-row :global(.action-icon-btn) {
-		min-height: 28px;
-		min-width: 28px;
-		width: 28px;
-		height: 28px;
-		padding: 0;
-		border-radius: 5px;
-	}
-
-	.copy-action-row :global(.action-icon-btn:hover) {
-		background-color: var(--surface-elevated);
-		color: var(--text-primary);
-	}
-
-	/* The Info button opens a bubble, as the kit's tooltip triggers do: it reads as a
-	   "what is this?" control (`cursor: help`), and a tapped-open bubble keeps the
-	   hover wash on its button. */
-	.copy-action-row :global(.info-button) {
-		cursor: help;
-	}
-
-	.copy-action-row :global(.info-button[aria-expanded="true"]) {
-		background-color: var(--surface-elevated);
-		color: var(--text-primary);
-	}
-
-	/* Touch devices keep a real 44px hit target (the app-wide convention —
-	   see DocumentWorkspace / MobileDocumentsSheet), the visual glyph
-	   unchanged. */
-	@media (hover: none) and (pointer: coarse) {
-		.copy-action-row :global(.action-icon-btn) {
-			min-height: 44px;
-			min-width: 44px;
-			width: 44px;
-			height: 44px;
-		}
 	}
 
 	.file-production-inline {

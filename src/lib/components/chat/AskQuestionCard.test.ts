@@ -1652,7 +1652,10 @@ describe("AskQuestionCard", () => {
 
 		it("gives a phone full-width answers at least 44 px tall, an X with a 44 px target and an own line at 16 px", () => {
 			expect(phone).not.toBe("");
-			expect(rule(phone, ".opt")).toMatch(/min-height:\s*44px/);
+			expect(source).toContain("list-row--option list-row--pick");
+			expect(readFileSync("src/lib/styles/kit/80-lists.css", "utf8")).toMatch(
+				/\.list-row--option \{[^}]*min-height:\s*var\(--row-h, 56px\)/,
+			);
 			const close = rule(phone, ".ask-x");
 			expect(close).toMatch(/width:\s*44px/);
 			expect(close).toMatch(/height:\s*44px/);
@@ -1705,11 +1708,18 @@ describe("AskQuestionCard", () => {
 			// the subject here.
 			const heightIn = (css: string) =>
 				Number(rule(css, ".ask").match(/--ask-own-height:\s*(\d+)px/)?.[1]);
+			const buttons = readFileSync("src/lib/styles/kit/20-buttons.css", "utf8");
 			const sendIn = (css: string) =>
-				Number(rule(css, ".mini-send").match(/height:\s*(\d+)px/)?.[1]);
+				Number(rule(css, ".btn-icon-inline").match(/height:\s*(\d+)px/)?.[1]);
 			const BORDERS = 2;
-			expect(heightIn(source)).toBeGreaterThanOrEqual(sendIn(source) + BORDERS);
-			expect(heightIn(phone)).toBeGreaterThanOrEqual(sendIn(phone) + BORDERS);
+			expect(heightIn(source)).toBeGreaterThanOrEqual(
+				sendIn(buttons) + BORDERS,
+			);
+			expect(heightIn(phone)).toBeGreaterThanOrEqual(
+				sendIn(
+					buttons.slice(buttons.lastIndexOf("@media (max-width: 767px)")),
+				) + BORDERS,
+			);
 			// And a phone's row stays the touch target it was.
 			expect(heightIn(phone)).toBeGreaterThanOrEqual(44);
 			for (const selector of [".opt.own", ".own-field"]) {
@@ -1722,7 +1732,9 @@ describe("AskQuestionCard", () => {
 			expect(source).toContain("list-row--pick btn-choice opt");
 			expect(rule(source, ".opt.own")).not.toMatch(/border/);
 			expect(rule(source, ".own-field")).toMatch(/border:\s*1px solid/);
-			expect(rule(source, ".opt.own")).toMatch(/padding-block:\s*0\s*;/);
+			expect(readFileSync("src/lib/styles/kit/80-lists.css", "utf8")).toMatch(
+				/\.list-row--option\.list-row--editable\s*\{\s*padding-block:\s*0/,
+			);
 			expect(rule(source, ".own-field")).toMatch(/padding:\s*0 10px 0 12px/);
 			// Nothing in the phone block sets the line's height a second time.
 			expect(rule(phone, ".own-field")).not.toMatch(/height/);
@@ -1766,7 +1778,7 @@ describe("AskQuestionCard", () => {
 				expect(source).toContain("btn-choice " + name);
 			}
 			const kit = readFileSync("src/lib/styles/kit/20-buttons.css", "utf8");
-			expect(rule(kit, ".btn-choice")).toContain(
+			expect(rule(kit, "button.btn-choice")).toContain(
 				"background-color var(--duration-micro) var(--ease-out)",
 			);
 			expect(source).toMatch(

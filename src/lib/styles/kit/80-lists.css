@@ -531,7 +531,8 @@ button.media-thumb--zoom {
 	font-size: 22px;
 }
 
-/* ==========================================================================
+/* ===================================================================}
+
    LIST-ROW FAMILY: one anatomy (.list-row > .list-main > .list-lead + .list-text + .list-trail), a few modifiers.
    Every list in the app is one of these: files, search results, projects, skills, the library picker.
    Two-line titles are .clamp (README 6.9); the row's height is --row-h.
@@ -1127,4 +1128,9 @@ button.media-thumb--zoom {
 }
 .table :is(th, td).table-actions {
 	padding-inline: 3px;
+}
+
+/* An option replaced in place by an input keeps the same height when opened. */
+.list-row--option.list-row--editable {
+	padding-block: 0;
 }
