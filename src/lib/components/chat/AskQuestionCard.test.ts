@@ -1665,7 +1665,7 @@ describe("AskQuestionCard", () => {
 			expect(source).toContain('class="btn-primary btn-sm btn-touch"');
 			const kit = readFileSync("src/lib/styles/kit/20-buttons.css", "utf8");
 			expect(kit).toMatch(
-				/@media \(max-width: 767px\), \(pointer: coarse\)\s*\{\s*\.btn-touch\s*\{\s*min-width: 44px;\s*min-height: 44px;/,
+				/@media \(max-width: 767px\), \(pointer: coarse\)\s*\{\s*\.btn-touch\s*(?:,[^{}]+)?\{\s*min-width: 44px;\s*min-height: 44px;/,
 			);
 			expect(rule(source, ".opt")).toMatch(/width:\s*100%/);
 			// And the X is 28 px above that.

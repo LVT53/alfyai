@@ -633,7 +633,7 @@ const poster = $derived(
 		</div>
 		<div class="video-player-adjustments">
 			<Gauge size={16} aria-hidden="true" />
-			<input type="range" class="range" min="0" max={rates.length - 1} step="1"
+			<input type="range" class="range range--touch min-w-0 flex-1" min="0" max={rates.length - 1} step="1"
 				value={rates.indexOf(speed)} aria-label={$t('artifacts.video.player.speed')} aria-valuetext={speedLabel}
 				oninput={(event) => {
 					speed = rates[event.currentTarget.valueAsNumber];
@@ -649,7 +649,7 @@ const poster = $derived(
 			{#if volumeOpen}
 				<label class="popover-surface video-volume-popup" id={helpId + '-volume'}>
 					<span>{$t('artifacts.video.player.volume')}</span>
-					<input bind:this={volumeSlider} class="range" type="range" min="0" max="100" step="1"
+					<input bind:this={volumeSlider} class="range range--touch min-w-0 flex-1" type="range" min="0" max="100" step="1"
 						aria-label={$t('artifacts.video.player.volume')} aria-valuetext={Math.round((muted ? 0 : volume) * 100) + '%'}
 						value={Math.round((muted ? 0 : volume) * 100)}
 						oninput={(event) => setVolume(event.currentTarget.valueAsNumber / 100)} />
@@ -727,13 +727,6 @@ const poster = $derived(
 	.video-player-adjustments {
 		position: relative;
 		padding-inline-start: var(--space-xs);
-	}
-
-	.video-player-adjustments .range {
-		flex: 1;
-		width: 0;
-		min-width: 0;
-		min-height: 44px;
 	}
 
 	.video-volume-popup {
