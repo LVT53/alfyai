@@ -27,13 +27,13 @@ let {
 	children: Snippet;
 } = $props();
 
-const bodyId = `sys-group-${Math.random().toString(36).slice(2, 9)}`;
+const bodyId = $props.id();
 </script>
 
 <section class="card" data-kit data-testid={testId}>
 	<button
 		type="button"
-		class="sys-group-head"
+		class="btn-ghost sys-group-head"
 		aria-expanded={open}
 		aria-controls={bodyId}
 		aria-label={open

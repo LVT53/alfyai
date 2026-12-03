@@ -76,19 +76,6 @@
 	}
 }
 
-.sys-page-head {
-	display: flex;
-	align-items: flex-start;
-	gap: 12px;
-}
-
-.sys-page-title {
-	font-size: 1.0625rem;
-	font-weight: 600;
-	color: var(--text-primary);
-	margin: 0;
-}
-
 /* ---- setting rows ------------------------------------------------------ */
 .sys-rows {
 	display: flex;
@@ -290,31 +277,11 @@
 
 /* ---- collapsible group ------------------------------------------------- */
 .sys-group-head {
-	display: flex;
-	align-items: center;
-	gap: 9px;
+	justify-content: flex-start;
 	width: 100%;
-	padding: 0;
-	border: none;
-	background: transparent;
-	color: var(--text-primary);
-	font-family: inherit;
-	font-size: 0.9375rem;
+	min-height: max(44px, var(--control-h));
 	font-weight: 600;
-	text-align: left;
-	cursor: pointer;
-	border-radius: var(--radius-sm);
-	transition: color var(--duration-standard) var(--ease-out);
-}
-
-.sys-group-head:hover,
-.sys-group-head:focus-visible {
-	color: var(--accent);
-}
-
-.sys-group-head:focus-visible {
-	outline: none;
-	box-shadow: 0 0 0 2px var(--focus-ring);
+	text-align: start;
 }
 
 .sys-group-chevron {

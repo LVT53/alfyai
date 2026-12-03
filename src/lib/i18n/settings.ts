@@ -1220,7 +1220,7 @@ const settingsDict = {
 		"admin.system.pages.skills": "Skills",
 		"admin.system.pages.advanced": "Advanced",
 		"admin.system.pages.diagnostics": "Diagnostics",
-		"admin.system.search.placeholder": "Search every setting, key or provider",
+		"admin.system.search.placeholder": "Search system settings",
 		"admin.system.search.a11y": "Search system settings",
 		"admin.system.search.empty": "Nothing matches “{query}”.",
 		"admin.system.search.results": "{count} settings match",
@@ -1455,8 +1455,7 @@ const settingsDict = {
 		// own — $lib/i18n's plural matcher does not recurse.
 		"admin.system.advanced.unwiredCount":
 			"{count} more {count, plural, one {setting is} other {settings are}} listed but not connected to anything yet, and shown read-only.",
-		"admin.system.advanced.search":
-			"Search advanced settings, keys and defaults",
+		"admin.system.advanced.search": "Filter advanced settings",
 		"admin.system.advanced.effectiveConfig": "Effective config",
 		"admin.system.advanced.keyCount": "{count} keys",
 		"admin.system.advanced.collapse": "Collapse {group}",
@@ -3447,8 +3446,7 @@ const settingsDict = {
 		"admin.system.pages.skills": "Készségek",
 		"admin.system.pages.advanced": "Haladó",
 		"admin.system.pages.diagnostics": "Diagnosztika",
-		"admin.system.search.placeholder":
-			"Keresés minden beállításban, kulcsban vagy szolgáltatóban",
+		"admin.system.search.placeholder": "Rendszerbeállítások keresése",
 		"admin.system.search.a11y": "Keresés a rendszerbeállításokban",
 		"admin.system.search.empty": "Nincs találat erre: „{query}”.",
 		"admin.system.search.results": "{count} beállítás illeszkedik",
@@ -3692,8 +3690,7 @@ const settingsDict = {
 		// with it.
 		"admin.system.advanced.unwiredCount":
 			"További {count} beállítás szerepel a listában, de még nincs bekötve semmihez, ezért csak olvasható.",
-		"admin.system.advanced.search":
-			"Keresés a haladó beállítások, kulcsok és alapértékek között",
+		"admin.system.advanced.search": "Haladó beállítások szűrése",
 		"admin.system.advanced.effectiveConfig": "Tényleges konfiguráció",
 		"admin.system.advanced.keyCount": "{count} kulcs",
 		"admin.system.advanced.collapse": "{group} összecsukása",

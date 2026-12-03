@@ -126,41 +126,34 @@ const unwiredCount = unwiredKeys.length;
 </script>
 
 <div class="sys-stack" data-testid="system-page-advanced">
-	<div class="sys-page-head">
-		<span class="sys-grow">
-			<span class="sys-label" style="gap: 9px">
-				<span class="sys-page-title">{$t('admin.system.advanced.title')}</span>
-				<span class="chip chip--status chip--success">
-					<Bolt size={9} strokeWidth={2.5} aria-hidden="true" />
-					{$t('admin.system.advanced.restartFree')}
-				</span>
+	<section class="card" data-kit>
+		<div class="card-head">
+			<h3 class="card-title">{$t('admin.system.advanced.title')}</h3>
+			<span class="chip chip--status chip--success">
+				<Bolt size={9} strokeWidth={2.5} aria-hidden="true" />
+				{$t('admin.system.advanced.restartFree')}
 			</span>
-			<p class="card-desc" style="max-width: 760px">
-				{$t('admin.system.advanced.description', { count: String(totalKeys) })}
-				{#if unwiredCount > 0}
-					<span data-testid="advanced-unwired-count">
-						{$t('admin.system.advanced.unwiredCount', {
-							count: String(unwiredCount),
-						})}
-					</span>
-				{/if}
-			</p>
-		</span>
-	</div>
-
-	<div class="sys-search" style="max-width: 420px">
-		<span class="sys-search-icon">
-			<Search size={14} strokeWidth={2} aria-hidden="true" />
-		</span>
-		<input
-			class="input sys-input-wide"
-			type="search"
-			data-testid="advanced-filter"
-			aria-label={$t('admin.system.advanced.search')}
-			placeholder={$t('admin.system.advanced.search')}
-			bind:value={filter}
-		/>
-	</div>
+		</div>
+		<p class="card-desc">
+			{$t('admin.system.advanced.description', { count: String(totalKeys) })}
+			{#if unwiredCount > 0}
+				<span data-testid="advanced-unwired-count">
+					{$t('admin.system.advanced.unwiredCount', { count: String(unwiredCount) })}
+				</span>
+			{/if}
+		</p>
+		<label class="search mt-3">
+			<Search size={16} aria-hidden="true" />
+			<input
+				class="input--bare"
+				type="search"
+				data-testid="advanced-filter"
+				aria-label={$t('admin.system.advanced.search')}
+				placeholder={$t('admin.system.advanced.search')}
+				bind:value={filter}
+			/>
+		</label>
+	</section>
 
 	{#each ADVANCED_GROUP_ORDER as group (group)}
 		{@const specs = specsIn(group)}

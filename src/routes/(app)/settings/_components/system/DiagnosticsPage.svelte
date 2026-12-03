@@ -242,6 +242,8 @@ const filteredEffectiveConfig = $derived.by(() => {
 	{:else if activeTab === 'effectiveConfig'}
 		<div
 			id="sys-tabpanel-effectiveConfig"
+			class="card"
+			data-kit
 			role="tabpanel"
 			aria-labelledby="sys-tab-effectiveConfig"
 			data-testid="effective-config-section"
@@ -258,18 +260,16 @@ const filteredEffectiveConfig = $derived.by(() => {
 				</button>
 			{:else if effectiveConfig}
 				<div class="sys-row-control" style="margin-bottom: 10px">
-					<span class="sys-search" style="max-width: 320px">
-						<span class="sys-search-icon">
-							<Search size={14} strokeWidth={2} aria-hidden="true" />
-						</span>
+					<label class="search">
+						<Search size={16} aria-hidden="true" />
 						<input
-							class="input sys-input-wide"
+							class="input--bare"
 							type="search"
 							placeholder={$t('admin.effectiveConfig.filter')}
 							aria-label={$t('admin.effectiveConfig.filterA11y')}
 							bind:value={configFilter}
 						/>
-					</span>
+					</label>
 					{#each [{ id: 'overridden', label: $t('admin.system.diagnostics.filter.overridden', { count: String(overriddenCount) }) }, { id: 'env', label: $t('admin.system.diagnostics.filter.env', { count: String(envCount) }) }, { id: 'hidden', label: $t('admin.system.diagnostics.filter.hidden', { count: String(hiddenCount) }) }] as scope (scope.id)}
 						<button
 							type="button"
@@ -314,7 +314,7 @@ const filteredEffectiveConfig = $derived.by(() => {
 							<tbody>
 								{#each filteredEffectiveConfig as entry (entry.key)}
 									<tr data-testid={`effective-config-row-${entry.key}`}>
-										<td class="sys-td-primary sys-mono">{entry.key}</td>
+										<td class="sys-td-primary sys-mono sys-nowrap">{entry.key}</td>
 										<td class="sys-mono" style="max-width: 28rem; word-break: break-all">
 											{entry.effectiveValue === ''
 												? $t('admin.effectiveConfig.notSet')
