@@ -464,6 +464,7 @@ test.describe("Settings — 390px", () => {
 			"November 2026",
 		);
 		await expect(page.locator("#activity-heading")).toBeInViewport();
+		await expect(page.getByTestId("activity-open")).toBeFocused();
 		await page.getByRole("link", { name: /See details/ }).click();
 		await expect(
 			page.getByRole("button", { name: "November 2026", exact: true }),

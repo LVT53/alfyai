@@ -83,7 +83,7 @@ $effect(() => {
 
 <div data-kit class="activity-scroll">
 	<div class="activity-column" data-testid="activity-fullview">
-		<a class="btn-ghost" bind:this={back} href="/settings#activity"><ChevronLeft size={16} aria-hidden="true" />{$t("settings")}</a>
+		<a class="btn-ghost" bind:this={back} href="/settings#activity" data-sveltekit-keepfocus><ChevronLeft size={16} aria-hidden="true" />{$t("settings")}</a>
 		<SettingsPersonalAnalytics {analyticsData} {analyticsLoading} {analyticsError} {modelNames} {modelIcons} {granularity} {chartGranularity}
 			selectedMonth={$analyticsPeriod} onMonthChange={analyticsPeriod.set} onTimelineChange={(next) => (granularity = next)} onRetry={() => { retry++; }} />
 	</div>
