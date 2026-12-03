@@ -231,6 +231,13 @@
 }
 
 .layer[data-presentation]:not([data-presentation="centered"])
+	.dialog-footer-end
+	> button {
+	flex: 1 1 0;
+	min-width: max-content;
+}
+
+.layer[data-presentation]:not([data-presentation="centered"])
 	.dialog-footer:has(> button:nth-of-type(3))
 	> button {
 	flex-basis: 100%;
