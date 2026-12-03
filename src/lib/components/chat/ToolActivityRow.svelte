@@ -830,17 +830,35 @@ function handleToggle() {
 	}
 
 	/* The row's -8px horizontal margin pulls its hover wash out past the text
-	   column so the label still lines up with the thinking header above it. */
+	   column so the label still lines up with the thinking header above it.
+
+	   The face (hover wash, focus ring, radius) is the kit's `list-main`, but a
+	   tool row is one quiet line in a stack, not the kit's 56px row for a list
+	   of things to open (owner, 2026-12-03: "way too big"). So the row takes the
+	   compact geometry it always had: 28px, 2px 8px, an 8px gap, the small type
+	   in the muted colour. Its height rides the kit's `--row-h` parameter and
+	   meets the touch target (`--hit`: 0 with a mouse, 44px on a phone), so the
+	   line stays slim on a desktop and a finger still gets 44px. */
 	.act-row {
+		--row-h: max(28px, var(--hit));
 		display: flex;
 		align-items: center;
+		gap: 8px;
 		width: calc(100% + 16px);
 		margin: 0 -8px;
+		padding: 2px 8px;
+		font-family: var(--font-sans);
+		font-size: var(--text-sm);
+		color: var(--text-muted);
 		text-align: left;
 	}
 
-	/* Open: the row and its body join into one block — the row keeps only its
-	   top corners rounded, the body only its bottom ones. */
+	/* Open: the row and its body join into one block. They share the body's
+	   fill; the row keeps the kit's rounded corners, and the body, which starts
+	   square and is the same width, fills in the row's two bottom ones. */
+	.act-row.is-open {
+		background: var(--surface-elevated);
+	}
 
 	.act-status {
 		flex: 0 0 14px;
@@ -1035,7 +1053,10 @@ function handleToggle() {
 		position: relative;
 		display: flex;
 		align-items: center;
+		gap: 8px;
+		min-width: 0;
 		margin: 0 -6px;
+		padding: 3px 6px;
 	}
 
 	/* The hovered source row lifts above the rows BELOW it, so its popover —

@@ -334,7 +334,7 @@ function openDocument(item: MessageEvidenceItem) {
 <div class="evidence-shell" bind:this={container}>
 	<button
 		type="button"
-		class="btn-ghost btn-sm btn-touch evidence-toggle btn-touch"
+		class="btn-ghost btn-sm btn-touch evidence-toggle"
 		aria-expanded={expanded}
 		onclick={toggle}
 	>
@@ -542,9 +542,9 @@ function openDocument(item: MessageEvidenceItem) {
 
 <style>
 	.evidence-shell {
-		margin-top: var(--space-md);
+		margin-top: calc(var(--space-sm) + var(--space-xs));
 		border-top: 1px solid color-mix(in srgb, var(--border-subtle) 70%, transparent 30%);
-		padding-top: var(--space-sm);
+		padding-top: var(--space-xs);
 	}
 
 	.evidence-toggle {
@@ -590,14 +590,14 @@ function openDocument(item: MessageEvidenceItem) {
 	.evidence-groups {
 		display: flex;
 		flex-direction: column;
-		gap: 0.9rem;
-		margin-top: var(--space-sm);
+		gap: 0.75rem;
+		margin-top: var(--space-xs);
 	}
 
 	.evidence-group {
 		display: flex;
 		flex-direction: column;
-		gap: 0.35rem;
+		gap: 0.25rem;
 		/* The section (including its accent border) fades + drops in together
 		   with its title, so the box itself doesn't just snap into existence
 		   while only the text inside animates. */
@@ -675,7 +675,7 @@ function openDocument(item: MessageEvidenceItem) {
 		display: flex;
 		align-items: center;
 		gap: 0.5rem;
-		padding: 0.4rem 0.35rem;
+		padding: 0.4rem 0.5rem;
 		width: 100%;
 		border: none;
 		background: transparent;
@@ -685,10 +685,21 @@ function openDocument(item: MessageEvidenceItem) {
 		color: var(--text-primary);
 	}
 
-	.evidence-row-button, .evidence-row-link {
+	/* The kit's `list-main` face (hover wash, focus ring, radius) on the slim
+	   rows this panel always had, not the kit's 56px row (owner, 2026-12-03:
+	   the Sources panel is too spacious). The height meets the touch target
+	   through the kit's `--row-h` and `--hit` (0 with a mouse, 44px on a
+	   phone). The 0.5rem side padding is the plain row's too, so their icons
+	   line up. */
+	.evidence-row-button,
+	.evidence-row-link {
+		--row-h: var(--hit);
 		display: flex;
 		align-items: center;
+		gap: 0.5rem;
 		width: 100%;
+		padding: 0.4rem 0.5rem;
+		font-family: var(--font-sans);
 		text-align: left;
 	}
 
@@ -762,12 +773,6 @@ function openDocument(item: MessageEvidenceItem) {
 		text-align: right;
 	}
 
-	@media (hover: none) and (pointer: coarse) {
-		.evidence-row-button--made {
-			min-height: 44px;
-		}
-	}
-
 	.evidence-open-icon {
 		color: var(--icon-muted);
 		flex-shrink: 0;
@@ -797,7 +802,7 @@ function openDocument(item: MessageEvidenceItem) {
 		line-height: 1.45;
 		color: var(--text-secondary);
 		word-break: break-word;
-		padding-left: 0.35rem;
+		padding-left: 0.5rem;
 	}
 
 	@media (prefers-reduced-motion: reduce) {

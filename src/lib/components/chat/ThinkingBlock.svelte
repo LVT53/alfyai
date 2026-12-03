@@ -1140,7 +1140,7 @@ function toggleFullReasoning(): void {
 			-->
 			<button
 				type="button"
-				class="list-main full-reasoning-header-toggle"
+				class="btn-ghost btn-sm btn-touch full-reasoning-header-toggle"
 				onclick={toggleFullReasoning}
 				aria-pressed={showFullReasoning}
 				transition:slideTransition={{ axis: 'x', duration: 200 }}
@@ -1502,12 +1502,32 @@ function toggleFullReasoning(): void {
 	/* Done + collapsed: the whole activity list folds into one muted line
 	   under "Thought for N s" — icon + short label per tool, separated by
 	   middle dots. Clicking it expands the thinking block (the same action as
-	   the header). Deliverables never fold in; they stay as pinned rows. */
+	   the header). Deliverables never fold in; they stay as pinned rows.
+
+	   The kit's `list-main` face (hover wash, focus ring) on the slim line it
+	   always was, not the kit's 56px row (owner, 2026-12-03: "way too big"):
+	   the small type, muted, and a 6px bleed so the wash has room while the
+	   words still line up with the header above. The height meets the touch
+	   target through the kit's `--row-h` and `--hit` (0 with a mouse, 44px on a
+	   phone). */
 	.activity-summary-strip {
+		--row-h: var(--hit);
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
-		width: 100%;
+		gap: 4px 10px;
+		width: calc(100% + 12px);
+		margin: 0 -6px;
+		padding: 2px 6px;
+		font-family: var(--font-sans);
+		font-size: var(--text-xs);
+		color: var(--text-muted);
 		text-align: left;
+	}
+
+	.activity-summary-strip:hover,
+	.activity-summary-strip:focus-visible {
+		color: var(--text-primary);
 	}
 
 	/* Exists only to carry the pinned rows' fade-in (a transition cannot be
@@ -1617,7 +1637,7 @@ function toggleFullReasoning(): void {
 	}
 
 	.thinking-content {
-		padding: var(--space-sm) 0 var(--space-sm);
+		padding: var(--space-xs) 0 var(--space-sm);
 		width: 100%;
 		min-width: 0;
 }
@@ -1655,8 +1675,8 @@ function toggleFullReasoning(): void {
 
 	.interleaved-rail > :global(*:not(:last-child)) {
 		border-bottom: 1px solid var(--border-subtle);
-		padding-bottom: 6px;
-		margin-bottom: 4px;
+		padding-bottom: 4px;
+		margin-bottom: 3px;
 	}
 	.status-step {
 		display: flex;
@@ -1721,16 +1741,29 @@ function toggleFullReasoning(): void {
 	   row is the jump-anchor into the raw Thinking Trace. Owner polish pass,
 	   item 3 — a subtle background wash on hover/focus, matching every other
 	   interactive row in this file, plus a `background-color` transition so
-	   it settles rather than snapping. */
+	   it settles rather than snapping.
+
+	   The kit's `list-main` face on the slim line it always was, not the kit's
+	   56px row (owner, 2026-12-03: "way too big"): 5px 6px, a 4px gap, the
+	   small type, muted. On a phone the row meets the touch target through the
+	   kit's `--row-h` and `--hit` (0 with a mouse, 44px on a phone), and the
+	   padding takes the extra height above and below, so a one-line headline
+	   stays centred in it. */
 	.thought-step-row {
+		--row-h: var(--hit);
 		display: flex;
 		/* flex-start, not center: when the headline wraps to a second line the
 		   leading icon and trailing duration pin to the FIRST line and the text
 		   reads as a natural left-aligned block, instead of the whole label
 		   floating to the vertical middle of the row. */
 		align-items: flex-start;
+		gap: var(--space-xs);
 		width: 100%;
 		margin: 0;
+		padding: max(5px, calc((var(--hit) - 20px) / 2)) 6px;
+		font-family: var(--font-sans);
+		font-size: var(--text-sm);
+		color: var(--text-muted);
 		text-align: left;
 	}
 
@@ -1789,7 +1822,7 @@ function toggleFullReasoning(): void {
 
 	.thought-step-clean-list > .status-step:not(:last-child) {
 		border-bottom: 1px solid var(--border-subtle);
-		padding-bottom: 7px;
+		padding-bottom: 4px;
 		margin-bottom: 2px;
 	}
 
@@ -1798,14 +1831,13 @@ function toggleFullReasoning(): void {
 	}
 
 	/* Owner polish pass, item 1 — the "Show full reasoning" toggle, relocated
-	   flush right onto the header row. A small pill button (matching
-	   .raw-trace-back's shape) so it reads as a deliberate, secondary control
-	   next to the chevron, not a stray text link. Its own label already
-	   switches between "Show"/"Hide" in script (see toggleFullReasoning). */
+	   flush right onto the header row, so it reads as a deliberate, secondary
+	   control next to the chevron, not a stray text link. Its own label already
+	   switches between "Show"/"Hide" in script (see toggleFullReasoning).
+	   Its face is the kit's small ghost button (`btn-ghost btn-sm btn-touch`,
+	   as every other quiet chat control wears); only placement is local. */
 	.full-reasoning-header-toggle {
 		flex-shrink: 0;
-		display: inline-flex;
-		align-items: center;
 		/* Keeps the label on one line while the entrance slide (axis: 'x')
 		   animates the button's width — mid-animation re-wrap would flash. */
 		white-space: nowrap;
