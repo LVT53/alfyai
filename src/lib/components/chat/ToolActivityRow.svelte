@@ -556,7 +556,7 @@ function handleToggle() {
 	{@const reason = source.reason?.trim()}
 	{@const host = extractHostname(source.url)}
 	<a
-		class="act-src"
+		class="link link--muted act-src"
 		class:is-cited={cited}
 		href={source.url}
 		target="_blank"
@@ -598,7 +598,7 @@ function handleToggle() {
 	{#if isInteractive}
 		<button
 			type="button"
-			class="act-row"
+			class="list-main act-row"
 			class:is-open={isJoinedOpen}
 			class:is-running={item.status === 'running'}
 			class:is-failed={item.status === 'failed'}
@@ -614,7 +614,7 @@ function handleToggle() {
 		</button>
 	{:else}
 		<div
-			class="act-row"
+			class="list-main list-main--static act-row"
 			class:is-open={isJoinedOpen}
 			class:is-running={item.status === 'running'}
 			class:is-failed={item.status === 'failed'}
@@ -834,44 +834,13 @@ function handleToggle() {
 	.act-row {
 		display: flex;
 		align-items: center;
-		gap: 8px;
 		width: calc(100% + 16px);
-		min-width: 0;
-		min-height: 28px;
 		margin: 0 -8px;
-		padding: 2px 8px;
-		border: none;
-		border-radius: 6px;
-		background: transparent;
-		font-family: var(--font-sans);
-		font-size: var(--text-sm);
-		color: var(--text-muted);
 		text-align: left;
-		transition:
-			background-color var(--duration-standard) var(--ease-out),
-			color var(--duration-standard) var(--ease-out);
-	}
-
-	button.act-row {
-		cursor: pointer;
-	}
-
-	button.act-row:hover,
-	button.act-row:focus-visible {
-		background: var(--surface-elevated);
-	}
-
-	button.act-row:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
 	}
 
 	/* Open: the row and its body join into one block — the row keeps only its
 	   top corners rounded, the body only its bottom ones. */
-	.act-row.is-open {
-		background: var(--surface-elevated);
-		border-radius: 6px 6px 0 0;
-	}
 
 	.act-status {
 		flex: 0 0 14px;
@@ -1048,7 +1017,6 @@ function handleToggle() {
 		color: var(--text-muted);
 	}
 
-	.act-src,
 	.act-action-row {
 		position: relative;
 		display: flex;
@@ -1063,9 +1031,11 @@ function handleToggle() {
 		transition: background-color var(--duration-standard) var(--ease-out);
 	}
 
-	.act-src:hover,
-	.act-src:focus-visible {
-		background: var(--surface-overlay);
+	.act-src {
+		position: relative;
+		display: flex;
+		align-items: center;
+		margin: 0 -6px;
 	}
 
 	/* The hovered source row lifts above the rows BELOW it, so its popover —
@@ -1075,22 +1045,11 @@ function handleToggle() {
 	   fade-out is never cut off by the row falling back into place. */
 	.act-src {
 		z-index: 0;
-		transition:
-			background-color var(--duration-standard) var(--ease-out),
-			z-index 0s linear var(--duration-standard);
 	}
 
 	.act-src:hover,
 	.act-src:focus-within {
 		z-index: 30;
-		transition:
-			background-color var(--duration-standard) var(--ease-out),
-			z-index 0s linear 0s;
-	}
-
-	.act-src:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
 	}
 
 	.act-favicon {

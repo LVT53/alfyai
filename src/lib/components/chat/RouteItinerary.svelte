@@ -374,7 +374,7 @@ function pin(range: ItineraryRange | null) {
 		{#each list as step, index (index)}
 			<button
 				type="button"
-				class="ri-step"
+				class="list-row list-row--option ri-step"
 				class:is-active={step.wayPointRange &&
 					focusedRange &&
 					step.wayPointRange[0] === focusedRange[0]}
@@ -588,29 +588,9 @@ function pin(range: ItineraryRange | null) {
 	.ri-step {
 		display: flex;
 		align-items: flex-start;
-		gap: 10px;
 		width: calc(100% + 12px);
 		margin: 0 -6px;
-		padding: 5px 6px;
-		border: none;
-		border-radius: 5px;
-		background: transparent;
-		font: inherit;
-		color: inherit;
 		text-align: left;
-		cursor: pointer;
-		transition: background-color var(--duration-standard) var(--ease-out);
-	}
-
-	.ri-step:hover,
-	.ri-step:focus-visible,
-	.ri-step.is-active {
-		background: var(--surface-page);
-	}
-
-	.ri-step:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
 	}
 
 	.ri-step-icon {

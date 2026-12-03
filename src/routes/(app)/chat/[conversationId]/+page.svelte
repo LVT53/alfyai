@@ -5795,7 +5795,7 @@ function handleDrop(event: DragEvent) {
 						<button
 							bind:this={artifactCountButtonEl}
 							type="button"
-							class="artifact-count-button"
+							class="chip chip--toolbar artifact-count-button"
 							data-testid="artifact-count-button"
 							aria-label={artifactCountButtonA11yLabel}
 							aria-pressed={isArtifactPanelOpen}
@@ -5832,7 +5832,7 @@ function handleDrop(event: DragEvent) {
 						<button
 							bind:this={artifactCountButtonCompactEl}
 							type="button"
-							class="artifact-counter-pill__button"
+							class="btn-secondary btn-over-media btn-touch artifact-counter-pill__button"
 							data-testid="artifact-count-button-compact"
 							aria-label={artifactCountButtonA11yLabel}
 							aria-pressed={isArtifactPanelOpen}
@@ -6192,38 +6192,11 @@ function handleDrop(event: DragEvent) {
 		margin-right: -0.75rem;
 	}
 
-	.artifact-count-button {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.3rem;
-		height: 28px;
-		border: none;
-		border-radius: var(--radius-md);
-		background: transparent;
-		padding: 0 0.5rem;
-		color: var(--text-muted);
-		font-family: var(--font-sans);
-		font-size: var(--text-xs);
-		cursor: pointer;
-		transition: background-color var(--duration-standard) var(--ease-out);
-	}
 
-	.artifact-count-button:hover {
-		background: var(--surface-elevated);
-		color: var(--text-primary);
-	}
 
-	.artifact-count-button:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring) inset;
-	}
 
 	/* Wave 2.5 Step 4 (redesign §5.2/§5.3): "pressed" while the panel is
 	   open, mirroring the mockup's `.made-btn[aria-expanded="true"]`. */
-	.artifact-count-button[aria-pressed='true'] {
-		background: var(--accent-tint);
-		color: var(--accent-text);
-	}
 
 	/* The pending-change dot — "a change waits while the panel is closed". */
 
@@ -6257,24 +6230,6 @@ function handleDrop(event: DragEvent) {
 
 	.artifact-counter-pill__button {
 		pointer-events: auto;
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		gap: 0.35rem;
-		min-width: 44px;
-		min-height: 44px;
-		padding: 0 0.875rem;
-		border: 1px solid var(--border-default);
-		border-radius: 999px;
-		background: var(--surface-elevated);
-		box-shadow: var(--shadow-md);
-		color: var(--text-secondary);
-		font-family: var(--font-sans);
-		font-size: var(--text-sm);
-		cursor: pointer;
-		transition:
-			background-color var(--duration-standard) var(--ease-out),
-			color var(--duration-standard) var(--ease-out);
 	}
 
 	.artifact-counter-pill__button b {
@@ -6282,17 +6237,7 @@ function handleDrop(event: DragEvent) {
 		font-weight: 700;
 	}
 
-	.artifact-counter-pill__button:hover {
-		background: var(--surface-page);
-		color: var(--text-primary);
-	}
 
-	.artifact-counter-pill__button:focus-visible {
-		outline: none;
-		box-shadow:
-			var(--shadow-md),
-			0 0 0 2px var(--focus-ring);
-	}
 
 	/* The dot's ring is the surface it sits on, as on the header button. */
 

@@ -530,7 +530,7 @@
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	gap: var(--space-xs);
+	gap: var(--space-sm);
 	white-space: nowrap;
 }
 .seg-label-stable {

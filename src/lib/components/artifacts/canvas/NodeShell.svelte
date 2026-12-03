@@ -307,7 +307,7 @@ function reportBroken(error: unknown): void {
 				{#if open}
 					<button
 						type="button"
-						class="canvas-node-toolbar__button"
+						class="btn-icon btn-sm btn-touch canvas-node-toolbar__button"
 						aria-label={$t("artifacts.canvas.file.open", { name: summary })}
 						title={$t("artifacts.canvas.file.open", { name: summary })}
 						data-testid="canvas-node-open"
@@ -319,7 +319,7 @@ function reportBroken(error: unknown): void {
 				{#if edit && !editing}
 					<button
 						type="button"
-						class="canvas-node-toolbar__button"
+						class="btn-icon btn-sm btn-touch canvas-node-toolbar__button"
 						aria-label={$t("common.edit")}
 						title={$t("common.edit")}
 						data-testid="canvas-node-edit"
@@ -330,7 +330,7 @@ function reportBroken(error: unknown): void {
 				{/if}
 				<button
 					type="button"
-					class="canvas-node-toolbar__button"
+					class="btn-icon btn-sm btn-touch canvas-node-toolbar__button"
 					aria-label={$t("artifacts.canvas.deleteBlock")}
 					title={$t("artifacts.canvas.deleteBlock")}
 					data-testid="canvas-node-delete"
@@ -602,38 +602,6 @@ function reportBroken(error: unknown): void {
 		z-index: 6 !important;
 	}
 
-	:global(.canvas-node-toolbar__button) {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		gap: 5px;
-		min-width: 30px;
-		height: 30px;
-		padding: 0 6px;
-		border: 0;
-		border-radius: 5px;
-		background: transparent;
-		color: var(--text-muted);
-		font: inherit;
-		cursor: pointer;
-	}
-
-	:global(.canvas-node-toolbar__button:hover) {
-		background: var(--surface-elevated);
-		color: var(--text-primary);
-	}
-
-	:global(.canvas-node-toolbar__button:focus-visible) {
-		outline: 2px solid var(--focus-ring);
-		outline-offset: 1px;
-	}
-
-	@media (max-width: 767px), (pointer: coarse) {
-		:global(.canvas-node-toolbar__button) {
-			min-width: 44px;
-			height: 44px;
-		}
-	}
 
 	/* Anchors: real handles, so edges can attach, but only visible (and only
 	   grabbable) while the block is selected. */

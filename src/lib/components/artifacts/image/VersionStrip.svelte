@@ -173,7 +173,7 @@ $effect(() => {
 				{#if onAttachPicture}
 					<button
 						type="button"
-						class="attach"
+						class="btn-icon btn-sm btn-over-media attach"
 						aria-label={$t('artifacts.image.attachNamed', { name: frame.label })}
 						title={$t('artifacts.image.card.attach')}
 						data-testid="image-version-attach"
@@ -259,19 +259,6 @@ $effect(() => {
 		position: absolute;
 		right: 0.125rem;
 		bottom: 0.125rem;
-		display: grid;
-		place-items: center;
-		width: 1.5rem;
-		height: 1.5rem;
-		padding: 0;
-		border: 0;
-		border-radius: var(--radius-full);
-		background: color-mix(in srgb, var(--surface-page) 82%, transparent);
-		box-shadow: 0 0 0 1px var(--border-default);
-		color: var(--text-primary);
-		cursor: pointer;
-		opacity: 0.9;
-		transition: opacity var(--duration-standard) var(--ease-out);
 	}
 
 	@media (pointer: coarse) {
@@ -285,9 +272,7 @@ $effect(() => {
 	}
 
 	.attach:focus-visible {
-		outline: none;
 		opacity: 1;
-		box-shadow: 0 0 0 2px var(--focus-ring);
 	}
 
 	.frame:hover {

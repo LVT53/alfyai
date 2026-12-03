@@ -92,9 +92,9 @@ function openEntry(entry: Entry, button: HTMLButtonElement) {
 <section class="memory-card memory-subjects" class:memory-subjects-has-subject={showOpened} aria-busy={loading} data-testid="memory-subjects">
  <!-- The DOM order is the order a computer draws them in (scope, search, Add, then the Overview row), so Tab follows the screen; a phone draws the same four in its own grid (memory-subjects.css). -->
  <div class="memory-subjects-top">
-  <select class="memory-scope memory-subjects-scope" aria-label={$t("memoryNew.space")} value={scopeValue} disabled={loading} onchange={(event) => onScope(event.currentTarget.value)}><option value="personal">{$t("memoryNew.personal")}</option>{#each projects as project (project.id)}<option value={project.id}>{project.name} · {$t("memoryNew.project")}</option>{/each}</select>
-  <form class="memory-search memory-subjects-search" onsubmit={(event) => { event.preventDefault(); onSearch(); }} role="search"><Search size={17} strokeWidth={1.8} aria-hidden="true"/><input type="search" data-memory-search aria-label={$t("memorySubjects.search")} placeholder={$t("memorySubjects.search")} bind:value={query} oninput={onSearch}/></form>
-  <button class="btn-secondary memory-button memory-subjects-add" type="button" data-memory-add aria-label={$t("memoryNew.add")} onclick={onAdd} {disabled}><Plus size={16} strokeWidth={1.8} aria-hidden="true"/>{$t("memorySubjects.add")}</button>
+  <span class="select memory-scope memory-subjects-scope"><select aria-label={$t("memoryNew.space")} value={scopeValue} disabled={loading} onchange={(event) => onScope(event.currentTarget.value)}><option value="personal">{$t("memoryNew.personal")}</option>{#each projects as project (project.id)}<option value={project.id}>{project.name} · {$t("memoryNew.project")}</option>{/each}</select></span>
+  <form class="search memory-search memory-subjects-search" onsubmit={(event) => { event.preventDefault(); onSearch(); }} role="search"><Search size={17} strokeWidth={1.8} aria-hidden="true"/><input class="input--bare" type="search" data-memory-search aria-label={$t("memorySubjects.search")} placeholder={$t("memorySubjects.search")} bind:value={query} oninput={onSearch}/></form>
+  <button class="btn-secondary btn-sm btn-touch memory-button memory-subjects-add" type="button" data-memory-add aria-label={$t("memoryNew.add")} onclick={onAdd} {disabled}><Plus size={16} strokeWidth={1.8} aria-hidden="true"/>{$t("memorySubjects.add")}</button>
   {#if !searching && index && index.currentCount > 0}
    <button class="list-main memory-overview-row" type="button" data-memory-overview onclick={onOpenOverview}>
     <span class="memory-overview-mark"><Sparkle size={16} strokeWidth={1.8} aria-hidden="true"/></span>
@@ -108,8 +108,8 @@ function openEntry(entry: Entry, button: HTMLButtonElement) {
   {:else if page?.rows.length}
    <div class="memory-list-caption"><span>{$t("memoryNew.remembered")}</span><span>{page.total}</span></div>
    <div class="memory-rows">{#each page.rows as row (`${row.ref.generation}:${row.ref.rowId}`)}<button class="list-main memory-row" type="button" data-memory-row={row.ref.rowId} onclick={(event) => onOpen(row, event.currentTarget)}><span class="memory-row-copy"><span class="memory-row-text">{row.text}</span>{#if row.updatedAt}<time datetime={row.updatedAt}>{date(row.updatedAt)}</time>{/if}</span><ChevronRight size={16} strokeWidth={1.8} class="memory-row-chevron" aria-hidden="true"/></button>{/each}</div>
-   {#if page.nextCursor}<div class="memory-more"><button type="button" class="btn-secondary memory-button" onclick={onMore} disabled={loading}>{$t("memoryNew.more")}</button></div>{/if}
-  {:else if page}<div class="memory-empty"><h3>{$t("memoryNew.noResults")}</h3><button type="button" class="btn-secondary memory-button" onclick={() => { query = ""; onSearch(); }}>{$t("memoryNew.clearSearch")}</button></div>{/if}
+   {#if page.nextCursor}<div class="memory-more"><button type="button" class="btn-secondary btn-sm btn-touch memory-button" onclick={onMore} disabled={loading}>{$t("memoryNew.more")}</button></div>{/if}
+  {:else if page}<div class="memory-empty"><h3>{$t("memoryNew.noResults")}</h3><button type="button" class="btn-secondary btn-sm btn-touch memory-button" onclick={() => { query = ""; onSearch(); }}>{$t("memoryNew.clearSearch")}</button></div>{/if}
  {:else if !index}
   {#if indexFailed}<p class="memory-empty">{$t("memoryNew.loadFailed")}</p>{:else}<p class="memory-empty" role="status">{$t("memoryNew.loading")}</p>{/if}
  {:else if index.subjects.length === 0 && index.earlier.count === 0}

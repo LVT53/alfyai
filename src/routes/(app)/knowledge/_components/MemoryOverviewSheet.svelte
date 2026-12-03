@@ -151,6 +151,5 @@ const footnote = $derived.by(() => {
 .memory-overview-footnote{margin:16px 0 0;font-size:14px;line-height:1.55;color:var(--text-muted)}
 .memory-overview-failed{margin:0;font-size:15px;line-height:1.55}
 .memory-overview-actions{display:flex;justify-content:flex-end;gap:12px;margin-top:24px}
-.memory-overview-action{min-height:44px;padding:10px 22px;border-radius:var(--radius-md);font-size:15px;font-weight:600}
 @media (max-width:639.98px){.memory-overview-actions{justify-content:stretch}.memory-overview-action{flex:1}}
 </style>

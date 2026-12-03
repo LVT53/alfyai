@@ -1,4 +1,5 @@
 <script lang="ts">
+import SegmentedControl from "$lib/components/ui/SegmentedControl.svelte";
 /**
  * The editor's Listen section: the reply player's pill drawn inline (Plan 3,
  * Decision 2), Yours / Original, the sample in quotes or the person's own words,
@@ -153,14 +154,11 @@ function onWordsKey(event: KeyboardEvent) {
 <div class="voice-listen">
 	<ReadAloudPlayerPill variant="inline" {view} {actions} />
 	<div class="voice-listen-row">
-		<div class="voice-compare" role="group" aria-label={$t("readAloud.editor.compare")}>
-			<button type="button" aria-pressed={compare === "yours"} onclick={() => onCompare("yours")}>
-				{$t("readAloud.editor.yours")}
-			</button>
-			<button type="button" aria-pressed={compare === "original"} onclick={() => onCompare("original")}>
-				{$t("readAloud.editor.original")}
-			</button>
-		</div>
+		<SegmentedControl
+			size="sm" value={compare} onChange={onCompare}
+			ariaLabel={$t("readAloud.editor.compare")}
+			items={[{id:"yours",label:$t("readAloud.editor.yours")},{id:"original",label:$t("readAloud.editor.original")}]}
+		/>
 	</div>
 	{#if useOwnWords}
 		<input
@@ -226,37 +224,6 @@ function onWordsKey(event: KeyboardEvent) {
 		flex-wrap: wrap;
 	}
 
-	.voice-compare {
-		display: inline-flex;
-		overflow: hidden;
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-full);
-		background: var(--surface-elevated);
-	}
-
-	.voice-compare button {
-		min-height: 32px;
-		padding: 6px 12px;
-		border: 0;
-		background: transparent;
-		color: var(--text-primary);
-		font-family: var(--font-sans);
-		font-size: 12.5px;
-		cursor: pointer;
-		transition:
-			background-color var(--duration-standard) var(--ease-out),
-			color var(--duration-standard) var(--ease-out);
-	}
-
-	.voice-compare button[aria-pressed="true"] {
-		background: var(--text-primary);
-		color: var(--surface-page);
-	}
-
-	.voice-compare button:focus-visible {
-		outline: 2px solid var(--border-focus);
-		outline-offset: -2px;
-	}
 
 	.voice-listen-quote {
 		margin: 0;
@@ -283,12 +250,5 @@ function onWordsKey(event: KeyboardEvent) {
 		color: var(--text-primary);
 		font-size: 12.5px;
 		cursor: pointer;
-	}
-
-	@media (max-width: 639px) {
-
-		.voice-compare button {
-			min-height: 40px;
-		}
 	}
 </style>

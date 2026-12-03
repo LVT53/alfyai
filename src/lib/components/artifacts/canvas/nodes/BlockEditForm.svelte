@@ -159,7 +159,7 @@ const ownKeys: Attachment<HTMLFormElement> = (element) => {
 {#snippet actions()}
 	<button
 		type="button"
-		class={phone ? "btn-secondary" : "edit__button"}
+		class="btn-secondary btn-sm btn-touch"
 		data-testid="canvas-edit-cancel"
 		onclick={leave}
 	>
@@ -168,7 +168,7 @@ const ownKeys: Attachment<HTMLFormElement> = (element) => {
 	<button
 		type="submit"
 		form={formId}
-		class={phone ? "btn-primary" : "edit__button edit__button--primary"}
+		class="btn-primary btn-sm btn-touch"
 		disabled={Boolean(problem)}
 		data-testid="canvas-edit-save"
 	>
@@ -322,11 +322,6 @@ const ownKeys: Attachment<HTMLFormElement> = (element) => {
 		white-space: pre;
 	}
 
-	.edit__button:focus-visible {
-		outline: 2px solid var(--focus-ring);
-		outline-offset: 1px;
-	}
-
 	.edit__problem {
 		margin: 0;
 		color: var(--danger);
@@ -336,44 +331,6 @@ const ownKeys: Attachment<HTMLFormElement> = (element) => {
 		display: flex;
 		justify-content: flex-end;
 		gap: 6px;
-	}
-
-	.edit__button {
-		min-width: 64px;
-		height: 30px;
-		padding: 0 12px;
-		border: 1px solid var(--border-default);
-		border-radius: 6px;
-		background: transparent;
-		color: var(--text-primary);
-		font: inherit;
-		cursor: pointer;
-	}
-
-	.edit__button:hover:not(:disabled) {
-		background: var(--surface-elevated);
-	}
-
-	.edit__button--primary {
-		border-color: transparent;
-		background: var(--accent-fill);
-		color: var(--on-accent);
-	}
-
-	.edit__button--primary:hover:not(:disabled) {
-		background: var(--accent-fill-hover);
-	}
-
-	.edit__button:disabled {
-		opacity: 0.5;
-		cursor: not-allowed;
-	}
-
-	@media (max-width: 767px), (pointer: coarse) {
-		.edit__button {
-			min-width: 76px;
-			height: 44px;
-		}
 	}
 
 	/* On a phone the form is in the sheet, whose body has its own padding, at its own size:

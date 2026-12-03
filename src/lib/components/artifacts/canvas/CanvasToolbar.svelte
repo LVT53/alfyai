@@ -163,8 +163,8 @@ let redoLabel = $derived(
 >
 	<button
 		type="button"
-		class="tool"
-		class:tool--on={tool === "select"}
+		class="btn-icon btn-touch tool"
+		class:is-on={tool === "select"}
 		aria-pressed={tool === "select"}
 		aria-label={$t("artifacts.canvas.tool.select")}
 		title={$t("artifacts.canvas.tool.select")}
@@ -176,8 +176,8 @@ let redoLabel = $derived(
 	{#if !compact}
 		<button
 			type="button"
-			class="tool"
-			class:tool--on={tool === "pan"}
+			class="btn-icon btn-touch tool"
+			class:is-on={tool === "pan"}
 			aria-pressed={tool === "pan"}
 			aria-label={$t("artifacts.canvas.tool.pan")}
 			title={$t("artifacts.canvas.tool.pan")}
@@ -192,8 +192,8 @@ let redoLabel = $derived(
 
 	<button
 		type="button"
-		class="tool"
-		class:tool--on={drawing}
+		class="btn-icon btn-touch tool"
+		class:is-on={drawing}
 		aria-pressed={drawing}
 		aria-controls={drawing ? "canvas-draw-tray" : undefined}
 		disabled={disabled}
@@ -213,8 +213,8 @@ let redoLabel = $derived(
 
 	<button
 		type="button"
-		class="tool"
-		class:tool--on={tool === "comment"}
+		class="btn-icon btn-touch tool"
+		class:is-on={tool === "comment"}
 		aria-pressed={tool === "comment"}
 		disabled={disabled}
 		aria-label={$t("artifacts.canvas.tool.comment")}
@@ -229,7 +229,7 @@ let redoLabel = $derived(
 
 	<button
 		type="button"
-		class="tool"
+		class="btn-icon btn-touch tool"
 		disabled={!canUndo || disabled}
 		aria-label={$t("artifacts.canvas.undo")}
 		aria-keyshortcuts={historyAriaKeyShortcuts("undo")}
@@ -241,7 +241,7 @@ let redoLabel = $derived(
 	</button>
 	<button
 		type="button"
-		class="tool"
+		class="btn-icon btn-touch tool"
 		disabled={!canRedo || disabled}
 		aria-label={$t("artifacts.canvas.redo")}
 		aria-keyshortcuts={historyAriaKeyShortcuts("redo")}
@@ -256,7 +256,7 @@ let redoLabel = $derived(
 
 	<button
 		type="button"
-		class="tool tool--labelled"
+		class="btn-ghost btn-sm btn-touch tool tool--labelled"
 		class:tool--hint={emphasizeInsert && !insertOpen}
 		disabled={disabled}
 		aria-haspopup="menu"
@@ -274,7 +274,7 @@ let redoLabel = $derived(
 	{#if onask}
 	<button
 		type="button"
-		class="tool"
+		class="btn-icon btn-touch tool"
 		class:tool--labelled={!compact}
 		disabled={disabled || askBusy}
 		aria-label={$t("artifacts.canvas.ask")}
@@ -329,47 +329,6 @@ let redoLabel = $derived(
 
 	/* The buttons and separators are the toolbar's own, and the drawing tray (loaded
 	   apart, drawn inside this bar) wears them too. */
-	.canvas-toolbar :global(.tool) {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		gap: 6px;
-		min-width: 36px;
-		height: 36px;
-		padding: 0 8px;
-		border: 0;
-		border-radius: 8px;
-		background: transparent;
-		color: var(--text-muted);
-		font: inherit;
-		font-size: 0.8rem;
-		white-space: nowrap;
-		cursor: pointer;
-	}
-
-	.canvas-toolbar :global(.tool:hover:not(:disabled)) {
-		background: var(--surface-elevated);
-		color: var(--text-primary);
-	}
-
-	.canvas-toolbar :global(.tool--on) {
-		background: var(--surface-elevated);
-		color: var(--text-primary);
-	}
-
-	.canvas-toolbar :global(.tool:disabled) {
-		opacity: 0.4;
-		cursor: default;
-	}
-
-	.canvas-toolbar :global(.tool:focus-visible) {
-		outline: 2px solid var(--focus-ring);
-		outline-offset: 1px;
-	}
-
-	.tool--labelled {
-		color: var(--text-primary);
-	}
 
 	/* An empty board points at where to begin. */
 	.tool--hint {
@@ -382,13 +341,6 @@ let redoLabel = $derived(
 		height: 20px;
 		margin: 0 3px;
 		background: var(--border-default);
-	}
-
-	@media (max-width: 767px), (pointer: coarse) {
-		.canvas-toolbar :global(.tool) {
-			min-width: 44px;
-			height: 44px;
-		}
 	}
 
 	/* Above a phone keyboard, spend the palette's margin on the active note. */

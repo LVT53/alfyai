@@ -384,7 +384,7 @@ function handleOpen(): void {
 	<div class="artifact-row-wrap" class:artifact-row-has-menu={Boolean(rowMenu)}>
 	<button
 		type="button"
-		class="artifact-row"
+		class="list-main artifact-row"
 		class:artifact-row-current={view.current}
 		class:artifact-row-working={view.working}
 		data-testid="artifact-row"
@@ -1160,9 +1160,6 @@ function handleOpen(): void {
 	}
 
 	/* Polish G2-A: a row that carries an overflow leaves its far end to it. */
-	.artifact-row-has-menu .artifact-row {
-		padding-right: 2.75rem;
-	}
 
 	.artifact-row-menu {
 		position: absolute;
@@ -1186,40 +1183,18 @@ function handleOpen(): void {
 	}
 
 	.artifact-row {
+		--row-h: 56px;
 		display: grid;
 		/* The first column is a picture's 40 px thumbnail wide (Task 22); a kind's
 		   34 px icon sits centred in it, so every title starts in one place. */
 		grid-template-columns: 40px minmax(0, 1fr) auto;
 		align-items: center;
-		gap: 0.75rem;
 		width: 100%;
-		min-height: 56px;
-		padding: 0.5rem 0.75rem;
-		border: 0;
-		border-radius: var(--radius-md);
-		background: transparent;
 		text-align: left;
-		font-family: var(--font-sans);
-		cursor: pointer;
-		transition: background-color var(--duration-standard) var(--ease-out);
-	}
-
-	.artifact-row:hover {
-		background: var(--surface-elevated);
 	}
 
 	.artifact-row-current {
 		background: var(--accent-tint);
-	}
-
-	.artifact-row:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring) inset;
-	}
-
-	.artifact-row:disabled {
-		cursor: not-allowed;
-		opacity: 0.55;
 	}
 
 	/* An item being made: not unavailable, working. The spinner turns; reduced motion leaves it still. */

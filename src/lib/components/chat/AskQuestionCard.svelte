@@ -354,7 +354,7 @@ function takeKey(event: KeyboardEvent) {
 							{@const noteId = `${textId}-o${optionIndex}-note`}
 							<button
 								type="button"
-								class="list-row list-row--option list-row--pick opt"
+								class="list-row list-row--option list-row--pick btn-choice opt"
 								class:is-selected={selected}
 								role={semantics}
 								aria-checked={semantics ? selected : undefined}
@@ -386,7 +386,7 @@ function takeKey(event: KeyboardEvent) {
 								<input
 									bind:this={inputs[index]}
 									type="text"
-									class="input own-input"
+									class="input--bare own-input"
 									data-testid="ask-own-input"
 									value={form.words[index]}
 									maxlength={ASK_LIMITS.ownWordsChars}
@@ -402,7 +402,7 @@ function takeKey(event: KeyboardEvent) {
 								{#if !needsSend}
 									<button
 										type="button"
-										class="btn-icon btn-sm btn-touch mini-send"
+										class="btn-primary btn-sm btn-choice mini-send"
 										aria-label={$t('chat.ask.send')}
 										disabled={!interactive || !canSend}
 										data-testid="ask-line-send"
@@ -415,7 +415,7 @@ function takeKey(event: KeyboardEvent) {
 						{:else}
 							<button
 								type="button"
-								class="list-row list-row--option list-row--pick opt own"
+								class="list-row list-row--option list-row--pick btn-choice opt own"
 								disabled={!interactive}
 								data-testid="ask-own-row"
 								onclick={() => focusLine(index)}
@@ -437,7 +437,7 @@ function takeKey(event: KeyboardEvent) {
 		<footer class="ask-foot">
 			<button
 				type="button"
-				class="btn-ghost btn-sm btn-touch quiet"
+				class="btn-ghost btn-sm btn-touch btn-choice quiet"
 				disabled={!interactive}
 				data-testid="ask-up-to-you"
 				onclick={() => submit({ kind: 'left_to_alfy' })}
@@ -459,7 +459,7 @@ function takeKey(event: KeyboardEvent) {
 		<!-- Last in the order, so the first Tab lands on an answer and not on the way out. -->
 		<button
 			type="button"
-			class="btn-icon btn-sm btn-touch ask-x"
+			class="btn-icon btn-sm btn-touch btn-choice ask-x"
 			aria-label={$t('chat.ask.close')}
 			disabled={!interactive}
 			data-testid="ask-close"
@@ -647,6 +647,7 @@ function takeKey(event: KeyboardEvent) {
 		align-items: center;
 		/* The height is the token's (see --ask-own-height), not the label's plus padding. */
 		min-height: var(--ask-own-height);
+		padding-block: 0;
 	}
 
 	.own-icon {
@@ -683,6 +684,9 @@ function takeKey(event: KeyboardEvent) {
 		display: grid;
 		flex: none;
 		width: 26px;
+		height: 26px;
+		min-height: 0;
+		padding: 0;
 	}
 
 	.ask-foot {
@@ -725,6 +729,7 @@ function takeKey(event: KeyboardEvent) {
 		right: 9px;
 		display: grid;
 		width: 28px;
+		height: 28px;
 	}
 
 	/* Off: waking, sending, and Send until every question has an answer. */
@@ -752,16 +757,19 @@ function takeKey(event: KeyboardEvent) {
 			top: 4px;
 			right: 4px;
 			width: 44px;
+			height: 44px;
 		}
 
 		.opt {
 			min-height: 44px;
 		}
 
-		/* 16px, or iOS zooms the page when the line gets the focus. */
+		/* iOS keeps the viewport steady while an answer is typed. */
+		.own-input { font-size: 16px; }
 
 		.mini-send {
 			width: 32px;
+			height: 32px;
 		}
 
 		.ask-foot {

@@ -314,7 +314,7 @@ function jump(id: string) {
 	{#each turns as turn, i (turn.id)}
 		<button
 			type="button"
-			class="jr-row"
+			class="list-main jr-row"
 			data-testid="jump-rail-row"
 			data-jump-row=""
 			data-current={turn.id === activeId ? "" : undefined}
@@ -423,39 +423,9 @@ function jump(id: string) {
 	.jr-row {
 		display: block;
 		width: 100%;
-		min-height: 30px;
-		padding: 5px 9px;
-		border: 0;
-		border-radius: 6px;
-		background: transparent;
-		color: var(--text-muted);
-		font-family: var(--font-sans);
-		font-size: var(--text-sm);
-		line-height: 20px;
 		text-align: left;
 		white-space: nowrap;
-		overflow: hidden;
 		text-overflow: ellipsis;
-		cursor: pointer;
-		transition:
-			background-color var(--duration-standard) var(--ease-out),
-			color var(--duration-standard) var(--ease-out);
-	}
-
-	.jr-row:hover {
-		background: var(--surface-elevated);
-		color: var(--text-primary);
-	}
-
-	.jr-row:focus-visible {
-		outline: none;
-		box-shadow: inset 0 0 0 2px var(--focus-ring);
-	}
-
-	.jr-row[aria-current="true"],
-	.jr-row[aria-current="true"]:hover {
-		color: var(--accent-text);
-		font-weight: 700;
 	}
 
 	/* Narrow chat: one capsule, only once the reader has left the bottom. */
@@ -526,12 +496,5 @@ function jump(id: string) {
 		margin: 0 calc(var(--space-sm) * -1);
 		padding-bottom: var(--space-sm);
 		overscroll-behavior: contain;
-	}
-
-	.jr-sheet-list .jr-row {
-		min-height: 44px;
-		padding: 12px var(--space-sm);
-		font-size: var(--text-base);
-		line-height: 20px;
 	}
 </style>
