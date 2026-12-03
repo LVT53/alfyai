@@ -2,6 +2,7 @@ import { expect, type Locator, test } from "@playwright/test";
 import { AI_SMOKE_ITEM_TURN_TITLE } from "../fixtures/ai/chat-turn-scenarios";
 import { createOpenAICompatibleProviderHarness } from "../mocks/ai-provider/openai-compatible-provider";
 import { runItemTurn, setLanguage } from "./chat-item-turn-helpers";
+import { expectTopmost } from "./helpers";
 
 // The tool-row rule (`src/lib/components/chat/AGENTS.md`, "Tool Rows"): a row says
 // what happened in plain words in the reader's language, a stop the app or the
@@ -114,9 +115,28 @@ test.describe("a refused edit in a turn that makes a Document", () => {
 			await expect(row).toHaveCount(1);
 			// The verb never shrinks for the title: the title is what gets the ellipsis.
 			const verb = row.getByTestId("tool-activity-verb");
-			await verb.scrollIntoViewIfNeeded();
+			// Center the row in the message scroller before inspecting its text;
+			// nearest-edge scrolling may stop on a fractional pixel at the fold.
+			await verb.evaluate((node) =>
+				node.scrollIntoView({ block: "center", behavior: "instant" }),
+			);
 			await expect(verb).toHaveText(VERB);
 			await expect(verb).toBeInViewport({ ratio: 1 });
+			await expectTopmost(verb, {
+				probe: "center",
+				message: "the refusal is readable above the composer",
+			});
+			expect(
+				await verb.evaluate((node) => {
+					const range = document.createRange();
+					range.selectNodeContents(node);
+					const text = range.getBoundingClientRect();
+					const label = node.parentElement?.getBoundingClientRect();
+					if (!label) return false;
+					return text.left >= label.left && text.right <= label.right;
+				}),
+				"the verb's whole text fits ahead of the title",
+			).toBe(true);
 		} finally {
 			await turn.restore();
 		}

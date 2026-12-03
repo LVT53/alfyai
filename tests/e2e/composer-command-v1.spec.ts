@@ -520,8 +520,10 @@ test.describe("Composer Command V1", () => {
 		await picker.getByRole("checkbox", { name: "Alpha source.md" }).check();
 		await picker.getByRole("checkbox", { name: "Beta source.pdf" }).check();
 		await page.getByRole("button", { name: "Add selected" }).click();
-		await expect(page.getByText("Alpha source.md")).toBeVisible();
-		await expect(page.getByText("Beta source.pdf")).toBeVisible();
+		await expect(picker).toBeHidden();
+		const linked = page.getByTestId("composer-chip-linked");
+		await expect(linked.filter({ hasText: "Alpha source.md" })).toBeVisible();
+		await expect(linked.filter({ hasText: "Beta source.pdf" })).toBeVisible();
 
 		// ADR-0061 collapsed the reasoning-depth ladder into one on/off
 		// toggle. "/depth" survives only as a hidden alias for "/think", so it

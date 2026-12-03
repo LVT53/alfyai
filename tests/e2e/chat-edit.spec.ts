@@ -2011,8 +2011,16 @@ test.describe("Editing a message in the composer", () => {
 					const strip = await page
 						.getByTestId("composer-edit-strip")
 						.boundingBox();
-					expect(strip?.height ?? 999).toBeLessThan(44);
-					await expect(page.getByTestId("composer-edit-cancel")).toBeVisible();
+					const cancel = page.getByTestId("composer-edit-cancel");
+					await expect(cancel).toBeVisible();
+					const target = await cancel.boundingBox();
+					expect(target?.height, "Cancel has the kit's full touch target").toBe(
+						44,
+					);
+					expect(
+						strip?.height,
+						"the one-line strip is exactly one target tall",
+					).toBe(target?.height);
 				} finally {
 					await db
 						.update(users)
