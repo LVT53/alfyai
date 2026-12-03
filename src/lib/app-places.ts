@@ -90,4 +90,7 @@ export const SPOTLIGHT_IDS = [
 	"settings.readAloud",
 ] as const;
 
-export type SpotlightId = (typeof SPOTLIGHT_IDS)[number];
+export type GuideSpotlightId = (typeof SPOTLIGHT_IDS)[number];
+
+/** The picture prompt can be highlighted only in the open History version that owns it. */
+export type SpotlightId = GuideSpotlightId | "pictureHistory.prompt";

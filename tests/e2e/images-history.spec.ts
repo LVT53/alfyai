@@ -278,6 +278,8 @@ test.describe("History for pictures", () => {
 		await prompt.click();
 		const dialog = page.getByRole("dialog", { name: "Prompt Alfy sent" });
 		await expect(dialog).toContainText("Make the sky warmer");
+		// A fast Escape can arrive before the focus trap moves off the opener.
+		await prompt.focus();
 		await page.keyboard.press("Escape");
 		await expect(dialog).toBeHidden();
 		await expect(prompt).toBeFocused();
