@@ -196,7 +196,8 @@ onMount(() => {
 
 <section
 	bind:this={panel}
-	class="composer-submenu"
+	class="popover-surface composer-submenu"
+	class:popover-surface--sheet={sheet}
 	class:composer-submenu--sheet={sheet}
 	class:composer-submenu--flyout={!sheet}
 	style={panelStyle}
@@ -247,12 +248,7 @@ onMount(() => {
 		box-sizing: border-box;
 		margin: 0;
 		padding: 0.32rem;
-		border: 1px solid var(--menu-border);
-		border-radius: var(--radius-lg);
-		background: var(--menu-surface);
-		box-shadow: var(--menu-shadow);
 		backdrop-filter: blur(14px);
-		color: var(--text-primary);
 	}
 
 	.composer-submenu:focus-visible {
@@ -277,8 +273,6 @@ onMount(() => {
 		z-index: calc(var(--z-menu) - 1);
 		max-height: min(80dvh, 40rem);
 		padding: 0 0.5rem calc(0.5rem + env(safe-area-inset-bottom));
-		border-bottom: 0;
-		border-radius: 16px 16px 0 0;
 	}
 
 	.composer-submenu__grabber {

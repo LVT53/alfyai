@@ -1744,7 +1744,7 @@ add("chat-evidence", "full", async (h) => {
 		await h.sleep(600);
 		await h.shot("closed");
 		await h.click(toggle);
-		await h.sleep(900);
+		await h.readLatestReply();
 		await h.shot("");
 	});
 	return "done";
