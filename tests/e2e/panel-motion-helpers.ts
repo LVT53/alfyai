@@ -229,7 +229,14 @@ export async function installMotionRecorder(page: Page): Promise<void> {
 			if (named) return named.getAttribute("data-testid") ?? "";
 			return node?.classList?.[0] ?? node?.tagName.toLowerCase() ?? "";
 		};
+		// A touchscreen can keep CSS :hover on the last tapped button after
+		// pointerout. The next gesture or a moving button clears that visual state.
+		let previousHover: Element | null = null;
 		const noteTransitions = () => {
+			const hovered = document.querySelector("button:hover");
+			if (previousHover && hovered !== previousHover)
+				hoverExits.set(previousHover, performance.now());
+			previousHover = hovered;
 			for (const animation of document.getAnimations()) {
 				if (seenTransitions.has(animation)) continue;
 				const property = (
@@ -342,6 +349,7 @@ export async function installMotionRecorder(page: Page): Promise<void> {
 		const api = {
 			start(follow?: Record<string, string>) {
 				tracks = follow ?? {};
+				previousHover = document.querySelector("button:hover");
 				frames = [];
 				shifts.length = 0;
 				longFrames.length = 0;
