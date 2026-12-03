@@ -553,9 +553,18 @@ function panelShifts(run: MotionRun) {
 		.reduce((sum, entry) => sum + entry.value, 0);
 }
 
-function pictureTransitions(run: MotionRun) {
+function pictureTransitions(run: MotionRun, arrivingAction?: string) {
 	const seen = run.transitions.filter(
-		(entry) => PICTURE_PART.test(entry.target) && entry.duration >= 1,
+		(entry) =>
+			PICTURE_PART.test(entry.target) &&
+			entry.duration >= 1 &&
+			// A clicked frame may put the arriving History action under the stationary
+			// pointer. Its genuine button hover is independent of the picture motion.
+			!(
+				entry.hoveredButton &&
+				entry.target === arrivingAction &&
+				entry.property === "background-color"
+			),
 	);
 	return {
 		properties: [...new Set(seen.map((entry) => entry.property))],
@@ -841,7 +850,7 @@ test.describe("the picture in the panel: dock, versions, phone (T3)", () => {
 					frameDrift: sizeDrift(strip.frames, "frame"),
 					stripTopDrift: topDrift(strip.frames, "strip"),
 					longFrames: strip.longFrames,
-					transitions: pictureTransitions(strip),
+					transitions: pictureTransitions(strip, "image-version-edit"),
 					// T4: the frame's press opens History (HISTORY_PREVIEWS.image).
 					historyOpened: await page.getByTestId("artifact-history").count(),
 				},

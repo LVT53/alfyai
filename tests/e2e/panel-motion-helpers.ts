@@ -64,6 +64,8 @@ export type SeenTransition = {
 	t: number;
 	property: string;
 	target: string;
+	/** The pointer was on this actual button when its transition began. */
+	hoveredButton?: boolean;
 	/** ms: under reduced motion the app's global rule makes every transition 0.01 ms. */
 	duration: number;
 	/** The timing function the transition runs on (its keyframe's, where the browser keeps it there). */
@@ -219,6 +221,9 @@ export async function installMotionRecorder(page: Page): Promise<void> {
 					t: performance.now() - t0,
 					property,
 					target: describe(effect?.target ?? null),
+					hoveredButton:
+						effect?.target instanceof HTMLButtonElement &&
+						effect.target.matches(":hover"),
 					duration: Number(effect?.getTiming().duration ?? 0),
 					easing: easingOf(effect),
 				});
