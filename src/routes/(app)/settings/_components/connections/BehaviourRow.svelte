@@ -54,7 +54,6 @@ let {
 		align-items: flex-start;
 		gap: 0.75rem;
 		padding: 0.5625rem 0;
-		border-top: 1px solid var(--border-subtle);
 	}
 
 	.behaviour-text {

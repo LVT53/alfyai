@@ -64,20 +64,20 @@ const chips = $derived(
 );
 </script>
 
-<div class="connection-row" data-testid={`connection-row-${connection.id}`}>
+<div class="list-row list-row--wrap connection-row" data-testid={`connection-row-${connection.id}`}>
 	<button
 		type="button"
-		class="connection-identity"
+		class="list-main connection-identity"
 		aria-label={detailsLabel}
 		onclick={() => onOpenDetail(connection.id)}
 	>
-		<span class="connection-mark" data-provider={connection.provider}>
+		<span class="list-lead" data-provider={connection.provider}>
 			<BrandIcon provider={connection.provider} size={17} ariaHidden />
 		</span>
-		<span class="connection-title">
-			<span class="connection-name">{name}</span>
+		<span class="list-text">
+			<span class="list-title">{name}</span>
 			{#if account}
-				<span class="connection-account">{account}</span>
+				<span class="list-meta">{account}</span>
 			{/if}
 		</span>
 	</button>
@@ -88,9 +88,7 @@ const chips = $derived(
 		{#if grammar.recovery}
 			<button
 				type="button"
-				class="row-action"
-				class:danger={grammar.tone === 'danger'}
-				class:accent={grammar.tone === 'warn'}
+				class="btn-secondary btn-sm"
 				data-testid={`connection-recover-${connection.id}`}
 				onclick={() => onRecover(connection.id)}
 			>
@@ -99,7 +97,7 @@ const chips = $derived(
 		{/if}
 		<button
 			type="button"
-			class="row-action"
+			class="btn-ghost btn-sm"
 			data-testid={`connection-details-${connection.id}`}
 			aria-label={detailsLabel}
 			onclick={() => onOpenDetail(connection.id)}
@@ -148,71 +146,8 @@ const chips = $derived(
 		padding: 0.875rem 1rem;
 	}
 
-	.connection-row:not(:last-child) {
-		border-bottom: 1px solid var(--border-default);
-	}
-
 	.connection-identity {
 		grid-area: identity;
-		display: flex;
-		align-items: center;
-		gap: 0.6875rem;
-		min-width: 0;
-		padding: 0.25rem;
-		margin: -0.25rem;
-		border: none;
-		background: transparent;
-		border-radius: var(--radius-md);
-		text-align: left;
-		font: inherit;
-		color: inherit;
-		cursor: pointer;
-		transition: background var(--duration-standard) var(--ease-out);
-	}
-
-	.connection-identity:hover {
-		background: color-mix(in srgb, var(--surface-page) 70%, transparent);
-	}
-
-	.connection-identity:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
-	}
-
-	.connection-mark {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 2rem;
-		height: 2rem;
-		flex-shrink: 0;
-		border-radius: var(--radius-md);
-		border: 1px solid var(--border-default);
-		background: var(--surface-page);
-		color: var(--text-secondary);
-	}
-
-	.connection-title {
-		display: flex;
-		align-items: baseline;
-		gap: 0.5rem;
-		min-width: 0;
-	}
-
-	.connection-name {
-		font-size: 0.875rem;
-		font-weight: 600;
-		color: var(--text-primary);
-		white-space: nowrap;
-	}
-
-	.connection-account {
-		font-size: 0.75rem;
-		color: var(--text-muted);
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-		min-width: 0;
 	}
 
 	.connection-chips {
@@ -229,50 +164,6 @@ const chips = $derived(
 		align-items: center;
 		justify-content: flex-end;
 		gap: 0.375rem;
-	}
-
-	.row-action {
-		padding: 0.3125rem 0.6875rem;
-		border-radius: var(--radius-md);
-		border: 1px solid var(--border-default);
-		background: var(--surface-page);
-		font-size: 0.75rem;
-		color: var(--text-secondary);
-		white-space: nowrap;
-		cursor: pointer;
-		transition:
-			border-color var(--duration-standard) var(--ease-out),
-			color var(--duration-standard) var(--ease-out),
-			background var(--duration-standard) var(--ease-out);
-	}
-
-	.row-action:hover {
-		border-color: var(--accent);
-		color: var(--text-primary);
-	}
-
-	.row-action:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
-	}
-
-	.row-action.accent {
-		color: var(--accent);
-		border-color: color-mix(in srgb, var(--accent) 45%, transparent);
-	}
-
-	.row-action.accent:hover {
-		background: color-mix(in srgb, var(--accent) 8%, transparent);
-	}
-
-	.row-action.danger {
-		color: var(--danger);
-		border-color: color-mix(in srgb, var(--danger) 45%, transparent);
-	}
-
-	.row-action.danger:hover {
-		border-color: var(--danger);
-		background: color-mix(in srgb, var(--danger) 8%, transparent);
 	}
 
 	/* Below this the shell has stopped being 672px wide and starts eating the
@@ -294,7 +185,7 @@ const chips = $derived(
 		}
 	}
 
-	@media (max-width: 44rem) {
+	@container (max-width: 44rem) {
 		.connection-row {
 			grid-template-columns: minmax(0, 1fr);
 			grid-template-areas:

@@ -98,7 +98,7 @@ let {
 		}
 	}
 
-	@media (max-width: 44rem) {
+	@container (max-width: 44rem) {
 		.status-cell:not(.compact) {
 			flex: 1 1 100%;
 			width: auto;
