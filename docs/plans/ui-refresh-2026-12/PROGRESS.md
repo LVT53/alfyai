@@ -4,7 +4,7 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 
 **Current working rules (owner, quota-saving mode).** At most two Sol workers. One isolated slice per worktree, small local commits with deletion inventories. Read only the slice and targeted source/rule ranges. Use typecheck, slice unit tests and focused checks of changed behavior; run only affected cases when a known failure needs verification. No more grouped gates. Run the full release gate once at the end, including pinned Fallow, and validate both dictionaries. One English/light visual comparison per surface group at desktop and phone; dark and Hungarian at Z2. Keep the final acceptance and difference list. Nothing ships.
 
-**Current handoff.** 47/54 complete under current approved scope, including P4 layout. H3 is complete. Existing accounts keep their saved setting. S19 generated-file Restore is complete. All observed failures from the two former grouped runs were resolved with focused checks. Release-wide verification remains pending.
+**Current handoff.** 48/54 complete under current approved scope, including P4 layout. H3 is complete. Existing accounts keep their saved setting. S19 generated-file Restore is complete. All observed failures from the two former grouped runs were resolved with focused checks. Release-wide verification remains pending.
 
 | Slice | State | Commits | Gate | Owner question |
 | --- | --- | --- | --- | --- |
@@ -45,8 +45,8 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | D3. Changes land: direction A | done | 44777e892 | 365 focused tests, EN/HU phone Chromium, check 0/0, clean build/Fallow. Retired review strip, replaced review actions/indicators and obsolete assertions. ad0534cf4 added 4 Chromium checks: held request, real 409, overlapping typing preserved, one rebased save, and card widths within 1 CSS px at 1440/390. Unsent timer covered by 16 autosave unit tests. Words, refusal, popover and acknowledgement verified. | — |
 | D4. History: one phrase, and Undo this change | done | 3eb886a97 | 95 focused tests, five Chromium, check/build/Fallow/i18n passed. Removed Document-only review affordance, waiting dots and status badges; shared labels retained where used. Changed parts and legacy snapshots without stable IDs use Restore. No expiry on guarded Undo. | — |
 | D5. Small fixes in the Document | done | 011e92630 | 261 focused tests, 11 Chromium, check/build/Fallow/i18n passed. Reproduced immediate reload loss then verified fix. Removed duplicate note heading, superseded selection/bar styles. Visual differences documented /tmp/alfyai-d5-visual/comparison.md. History Restore stays in preview; real shell, phone History modal and paged rail retained. | — |
-| B1. Board: Ask Alfy through the composer, with the selection hint | building | — | Pending | — |
-| B2. Board: a change lands (direction A) | todo | — | Pending | — |
+| B1. Board: Ask Alfy through the composer, with the selection hint | done | bd0f89326 | 35 Chromium passed including 240px selected photo vs 340px peer and mobile composer. Clean check/build/chunks. 63 merged bilingual request tests passed (e76321374). Removed Ask comment-prefill, whole-board and scope state, old arranging CSS/strings and superseded tests. | — |
+| B2. Board: a change lands (direction A) | building | — | Pending | — |
 | B3. Board: notes | todo | — | Pending | — |
 | B4. Board: History | todo | — | Pending | — |
 | B5. Board: your undo steps survive a landing | todo | — | Pending | — |
