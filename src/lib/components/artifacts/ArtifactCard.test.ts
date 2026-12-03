@@ -554,7 +554,7 @@ describe("ArtifactCard", () => {
 		});
 
 		it.each([0, 2])(
-			"keeps the normal chevron for a board with %i review targets",
+			"shows only the timestamp for a board with %i review targets",
 			(pendingReviewCount) => {
 				render(ArtifactCard, {
 					view: view({
@@ -567,7 +567,7 @@ describe("ArtifactCard", () => {
 				const end = screen
 					.getByTestId("artifact-row")
 					.querySelector(".artifact-row-end");
-				expect(end).toHaveClass("artifact-row-end-chevron");
+				expect(end?.querySelector("svg")).toBeNull();
 				expect(end?.querySelector(".artifact-row-time")).not.toBeNull();
 				expect(
 					end?.querySelector(".artifact-row-pill, .artifact-row-pill-reviewed"),

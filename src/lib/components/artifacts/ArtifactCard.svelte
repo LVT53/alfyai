@@ -111,10 +111,10 @@ export interface ArtifactCardView {
 	/**
 	 * `chrome="row"` and `chrome="full"`: how many of THIS item's changes are
 	 * waiting for review right now (redesign §5.2's "Pending review shows as
-	 * a status pill"). A row shows a pill instead of its resting chevron; a
+	 * a status pill"). A row can show a review pill; a
 	 * standalone card's head shows the same pill plus "Review ›" instead of
 	 * "Open ›" (§5.2's in-chat card, Wave 2.5 Step 12). `null`/omitted/0
-	 * renders the resting chevron / plain "Open ›". This is the same
+	 * leaves the standalone card’s plain "Open ›". This is the same
 	 * ephemeral, session-only signal the chat header's count-button dot reads
 	 * (`liveDocumentAlfyActivity`) — a later Wave 2.5 agent's durable
 	 * "pending review survives a reload" work is expected to replace what
@@ -215,7 +215,7 @@ let {
 	 * Open) for the in-chat card; "body" renders only the body, for a host
 	 * that already draws its own header; "row" is the one-line panel-list row
 	 * (redesign §5.2) — icon, title, a muted kind/facts/version line, time,
-	 * and a chevron or a pending-review pill, with the whole row as the
+	 * and an optional review pill, with the whole row as the
 	 * button.
 	 */
 	chrome?: "full" | "body" | "row";
@@ -415,11 +415,7 @@ function handleOpen(): void {
 				<span>{rowSubLine}</span>
 			</span>
 		</span>
-		<span
-			class="artifact-row-end"
-			class:artifact-row-end-chevron={(view.kind === 'document' || view.kind === 'canvas' || view.pendingReviewCount == null) &&
-				Boolean(view.updatedAtLabel)}
-		>
+		<span class="artifact-row-end">
 			{#if view.updatedAtLabel}
 				<span class="artifact-row-time">{view.updatedAtLabel}</span>
 			{/if}
@@ -432,15 +428,10 @@ function handleOpen(): void {
 				<!-- Wave 2.5 review (F1): "reviewed" is a real, positive answer —
 				     a marker exists (Alfy edited this Document) and nothing is
 				     pending right now — distinct from a document that was never
-				     touched at all, which still falls through to the plain
-				     chevron below. -->
+				     touched at all, which has no badge. -->
 				<span class="pill artifact-row-pill-reviewed">
 					<Check size={12} strokeWidth={2} aria-hidden="true" />
 					{$t('artifacts.panel.reviewed')}
-				</span>
-			{:else}
-				<span class="artifact-row-chev" aria-hidden="true">
-					<ChevronRight size={16} strokeWidth={2} aria-hidden="true" />
 				</span>
 			{/if}
 		</span>
@@ -1363,28 +1354,6 @@ function handleOpen(): void {
 		gap: 0.25rem;
 		color: var(--text-muted);
 		font-size: 0.75rem;
-	}
-
-	.artifact-row-chev {
-		display: inline-flex;
-		color: var(--icon-muted);
-		opacity: 0;
-		transform: translateX(-4px);
-		transition:
-			opacity var(--duration-standard) var(--ease-out),
-			transform var(--duration-standard) var(--ease-out);
-	}
-
-	/* Keep the open hint beside the timestamp while its opacity changes. */
-	.artifact-row-end-chevron {
-		flex-direction: row;
-		align-items: center;
-	}
-
-	.artifact-row:hover .artifact-row-chev,
-	.artifact-row:focus-visible .artifact-row-chev {
-		opacity: 1;
-		transform: none;
 	}
 
 	.artifact-row-pill {

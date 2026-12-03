@@ -667,25 +667,31 @@ test.describe("the row's time is centred when no review pill is drawn (W12)", ()
 			await expect(
 				row.locator(".artifact-row-pill-reviewed, .artifact-row-pill"),
 			).toHaveCount(0);
-			await expect(row.locator(".artifact-row-end")).toHaveClass(
-				/artifact-row-end-chevron/,
-			);
+
 			const box = await row.boundingBox();
 			const time = await row.locator(".artifact-row-time").boundingBox();
 			if (!box || !time) throw new Error("Row and time should be laid out.");
 			expect(
 				Math.abs(box.y + box.height / 2 - time.y - time.height / 2),
 			).toBeLessThanOrEqual(2);
+			const rest = await row.evaluate(
+				(element) => getComputedStyle(element).backgroundColor,
+			);
 			await row.hover();
-			const chevron = row.locator(".artifact-row-chev");
-			await expect(chevron).toHaveCSS("opacity", "1");
-			const hint = await chevron.boundingBox();
-			if (!hint) throw new Error("Missing row chevron");
-			expect(
-				Math.abs(hint.y + hint.height / 2 - time.y - time.height / 2),
-			).toBeLessThanOrEqual(2);
-			expect(hint.x).toBeGreaterThanOrEqual(time.x + time.width);
+			await expect(row).not.toHaveCSS("background-color", rest);
+			await expect(row.locator(".artifact-row-end svg")).toHaveCount(0);
 		}
+		await plain.click();
+		const panel = panelShell(page);
+		const title = panel.locator(".artifact-panel-header-title:visible");
+		await expect(title).toHaveText("Plain plan");
+		await panel.locator(".artifact-panel-header-crumb:visible").click();
+		await page.keyboard.press("Tab");
+		await pending.focus();
+		await expect(pending).toBeFocused();
+		await expect(pending).not.toHaveCSS("box-shadow", "none");
+		await pending.press("Enter");
+		await expect(title).toHaveText("Pending plan");
 	});
 });
 
