@@ -118,7 +118,9 @@ let adminError = $state(false);
 let rejected = $state<Record<string, { value: string; reason: string }>>({});
 const currentRefusals = $derived(
 	Object.fromEntries(
-		Object.entries(rejected).filter(([key, field]) => adminConfig[key] === field.value),
+		Object.entries(rejected).filter(
+			([key, field]) => adminConfig[key] === field.value,
+		),
 	),
 );
 provideFieldRefusals((key) => currentRefusals[key]?.reason);
@@ -138,7 +140,8 @@ async function saveAdminConfig(
 		if (error instanceof ApiError && error.fieldErrors) {
 			rejected = Object.fromEntries(
 				Object.entries(error.fieldErrors).map(([key, reason]) => [
-					key, { value: patch[key], reason },
+					key,
+					{ value: patch[key], reason },
 				]),
 			);
 		}

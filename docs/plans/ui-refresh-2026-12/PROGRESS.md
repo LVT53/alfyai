@@ -300,3 +300,5 @@ Files F4. Document list and table dates now use the app language. The date and D
 Kit F6. Instructions uses the shared Cancel label and Search uses the Memory feature name. The Instructions and Search suites cover these labels in Hungarian.
 
 Document D4-4, D5-2 and Board History. History help draws the action names from the buttons' translations. Both Hungarian tab-deletion prompts use fül. Updated History, dictionary and browser regressions. Six related unit suites passed.
+
+Verification cleanup. Applied the repo formatter to the focus and field-error changes. Moved the dense model-cell rule below the shared rule to keep the cascade order explicit.

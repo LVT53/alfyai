@@ -39,7 +39,8 @@ function handleCancel() {
 }
 
 $effect(() => {
-	const focus = initialFocus ?? (confirmVariant === "danger" ? "cancel" : "confirm");
+	const focus =
+		initialFocus ?? (confirmVariant === "danger" ? "cancel" : "confirm");
 	const target = focus === "cancel" ? cancelBtnRef : confirmBtnRef;
 	if (target) {
 		target.focus();

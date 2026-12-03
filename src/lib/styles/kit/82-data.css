@@ -442,9 +442,6 @@
 .data-table.is-dense :is(th, td):first-child {
 	padding-left: 0;
 }
-.data-table.is-dense .cell-model {
-	align-items: start;
-}
 .data-table.is-dense :is(th, td):last-child {
 	padding-right: 0;
 }
@@ -486,6 +483,10 @@
 	gap: 10px;
 	min-width: 0;
 	max-width: 100%;
+}
+
+.data-table.is-dense .cell-model {
+	align-items: start;
 }
 .cell-model > span:last-child {
 	min-width: 0;
