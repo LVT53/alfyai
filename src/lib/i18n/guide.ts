@@ -192,7 +192,7 @@ const guideDict = {
 			"In Account, turn on two-step sign-in, scan the code with an authenticator app and save your backup codes.",
 		"guide.entry.yourData.name": "Your data",
 		"guide.entry.yourData.line":
-			"In Data & privacy, download your data, bring in your ChatGPT history, or delete your account.",
+			"In Data & privacy, download your data, bring in your ChatGPT history, or delete your account. The download includes saved pictures and videos and your connected account list.",
 		"guide.entry.yourActivity.name": "Your activity",
 		"guide.entry.yourActivity.line":
 			"In Settings, see your messages, tokens and estimated cost over time.",
@@ -387,7 +387,7 @@ const guideDict = {
 			"A Fiók szakaszban kapcsold be a kétlépcsős bejelentkezést, olvasd be a kódot egy hitelesítő alkalmazással, majd mentsd el a tartalék kódokat.",
 		"guide.entry.yourData.name": "Az adataid",
 		"guide.entry.yourData.line":
-			"Az Adatok és adatvédelem szakaszban letöltheted az adataidat, importálhatod a ChatGPT-beszélgetéseidet vagy törölheted a fiókodat.",
+			"Az Adatok és adatvédelem szakaszban letöltheted az adataidat, importálhatod a ChatGPT-beszélgetéseidet vagy törölheted a fiókodat. A letöltés a mentett képeket, videókat és a csatlakoztatott fiókok listáját is tartalmazza.",
 		"guide.entry.yourActivity.name": "A tevékenységed",
 		"guide.entry.yourActivity.line":
 			"A Beállításokban megnézheted az üzenetek, a tokenek és a becsült költség alakulását.",

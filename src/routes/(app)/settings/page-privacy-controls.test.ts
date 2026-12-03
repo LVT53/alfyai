@@ -24,6 +24,8 @@ import SettingsPage from "./+page.svelte";
 import type { PageData, PageProps } from "./$types";
 
 vi.mock("$app/navigation", () => ({
+	afterNavigate: vi.fn(),
+	onNavigate: vi.fn(),
 	goto: vi.fn(),
 	invalidate: vi.fn(),
 }));

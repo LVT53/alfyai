@@ -552,12 +552,7 @@ export function toPendingWriteDto(
 		id: record.id,
 		assistantMessageId: record.assistantMessageId,
 		conversationId: record.conversationId,
-		// A row past its TTL is still stored as "pending" — nothing sweeps
-		// the table, the status only moves when a confirm walks into it.
-		// Reported as-is, the card would offer buttons the server is guaranteed
-		// to refuse. Project the state the confirm chokepoint would give it,
-		// using that same predicate, so a reload shows "expired" immediately
-		// instead of after a pointless click.
+		// Handle the instant a deadline passes after the listing's sweep.
 		status:
 			record.status === "pending" && isPendingWriteExpired(record.expiresAt)
 				? "expired"

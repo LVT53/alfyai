@@ -2,6 +2,22 @@ import { describe, expect, it } from "vitest";
 import { type FilterableSentryEvent, filterSentryEvent } from "./sentry-config";
 
 describe("sentry-config", () => {
+	it("allows only the account id in the outgoing user context", () => {
+		const user = {
+			id: "acct",
+			email: "private@example.test",
+			username: "Private",
+			ip_address: "127.0.0.1",
+		};
+		expect(filterSentryEvent({ user, type: undefined })?.user).toEqual({
+			id: "acct",
+		});
+		expect(
+			filterSentryEvent({ user: { ...user, id: undefined }, type: undefined })
+				?.user,
+		).toBeUndefined();
+	});
+
 	it("drops SvelteKit redirects captured through generic unhandled rejection handling", () => {
 		const event = {
 			type: undefined,

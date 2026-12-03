@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import { db } from "$lib/server/db";
 import { connectionPendingWrites } from "$lib/server/db/schema";
 import { googleDriveDocumentUrl } from "$lib/shared/google-drive-links";
@@ -48,6 +48,7 @@ import "./providers/google-calendar";
 import "./providers/apple-caldav";
 import "./providers/imap-write";
 import "./providers/immich";
+import { sweepExpiredPendingWrites } from "./expire-pending-writes";
 import { getConnection } from "./store";
 import { getWriteExecutor, type WriteExecutionResult } from "./write-executors";
 import type { WriteOperation, WritePreview } from "./write-guard";
@@ -156,12 +157,7 @@ function toRecord(row: PendingWriteRow): PendingWriteRecord {
 // as of `now`. NULL is backward-compat for rows that predate the expiresAt
 // column — never expired (Fix 1).
 //
-// Exported because the read side needs the same answer the confirm side
-// will give. A row that has sat past its TTL is still physically "pending"
-// in the table — nothing sweeps it — so the conversation's pending-writes
-// endpoint projects it as "expired" using THIS function, and a confirm on
-// it is refused by the branch below using the same one. One predicate, so
-// the card can never offer a button the server would refuse.
+// Also used by the card projection if a pending row reaches its deadline in transit.
 export function isPendingWriteExpired(
 	expiresAt: number | null,
 	now: number = Date.now(),
@@ -224,6 +220,13 @@ export async function listPendingWritesForConversation(
 	userId: string,
 	conversationId: string,
 ): Promise<PendingWriteRecord[]> {
+	sweepExpiredPendingWrites(
+		new Date(),
+		and(
+			eq(connectionPendingWrites.userId, userId),
+			eq(connectionPendingWrites.conversationId, conversationId),
+		),
+	);
 	const rows = await db
 		.select()
 		.from(connectionPendingWrites)
@@ -307,6 +310,10 @@ export async function claimPendingWrite(
 			and(
 				scoped(userId, id),
 				eq(connectionPendingWrites.status, "pending"),
+				or(
+					isNull(connectionPendingWrites.expiresAt),
+					gt(connectionPendingWrites.expiresAt, new Date()),
+				),
 				draftSendKey
 					? sql`not exists (select 1 from connection_pending_writes prior where prior.user_id = ${userId} and prior.idempotency_key = ${draftSendKey} and prior.status in ('executing','executed','failed') and prior.id <> ${id})`
 					: undefined,
@@ -362,34 +369,6 @@ export async function markPendingWriteFailed(
 		.set({ status: "failed" })
 		.where(
 			and(scoped(userId, id), eq(connectionPendingWrites.status, "executing")),
-		);
-	return result.changes > 0;
-}
-
-// Fix 1 — atomic "pending" -> "expired" transition for a row whose TTL has
-// passed. A single conditional UPDATE (same shape as cancelPendingWrite),
-// so a row is only ever expired out of "pending" — never out of
-// "executing"/"executed"/"cancelled"/"failed" — and a concurrent confirm
-// that already claimed the row (flipped it to "executing") between
-// confirmPendingWrite's read and this call simply loses this race (changes
-// === 0), exactly like a concurrent claim would. Terminal, not reopened, so
-// an expired write can never be silently retried.
-//
-// The status written is "expired", not "failed". It used to be "failed",
-// which was terminal and therefore safe, but it threw away the only detail
-// the user needs: a write that failed may be worth reporting, a write that
-// expired just needs asking again. The column is free text with no CHECK,
-// so no migration is involved; rows written as "failed" by the older code
-// keep reading as "failed", which is a truthful-if-vaguer terminal state.
-export async function markPendingWriteExpired(
-	userId: string,
-	id: string,
-): Promise<boolean> {
-	const result = await db
-		.update(connectionPendingWrites)
-		.set({ status: "expired" })
-		.where(
-			and(scoped(userId, id), eq(connectionPendingWrites.status, "pending")),
 		);
 	return result.changes > 0;
 }
@@ -483,18 +462,11 @@ export async function confirmPendingWrite(
 	// state that may have changed long ago. NULL expiresAt (a row that
 	// predates this column) is never expired — see isPendingWriteExpired.
 	if (isPendingWriteExpired(record.expiresAt)) {
-		const expired = await markPendingWriteExpired(userId, id);
-		if (!expired) {
-			// Lost a race with a concurrent confirm/cancel that resolved this
-			// row between our read and this point — report the authoritative
-			// current state rather than blindly claiming "expired", same
-			// posture as the claim-loss fallback below.
-			const latest = await getPendingWrite(userId, id);
-			if (latest?.status === "executed") {
-				return previousSuccess(latest);
-			}
+		sweepExpiredPendingWrites(new Date(), scoped(userId, id));
+		const latest = await getPendingWrite(userId, id);
+		if (latest?.status === "executed") return previousSuccess(latest);
+		if (latest?.status !== "expired")
 			return { ok: false, status: 409, reason: "in_progress" };
-		}
 		return { ok: false, status: 409, reason: "expired" };
 	}
 
@@ -532,7 +504,10 @@ export async function confirmPendingWrite(
 		// resolved this row between our read and our claim attempt.
 		// Re-fetch to report the current, authoritative state rather than
 		// guessing from the stale `record` we already have.
+		sweepExpiredPendingWrites(new Date(), scoped(userId, id));
 		const latest = await getPendingWrite(userId, id);
+		if (latest?.status === "expired")
+			return { ok: false, status: 409, reason: "expired" };
 		if (latest?.status === "pending" && draftSendKey) {
 			await db
 				.update(connectionPendingWrites)

@@ -263,6 +263,36 @@ it("real job engine removes a compound memory without losing independent facts",
 		pub.readPublishedMemory(h.userId, f.bank.id).map((r) => r.text),
 	).toEqual(["sister bicycle"]);
 	expect(fixture.model).toHaveBeenCalledTimes(4);
+	const nativeRemoval = fixture.fetcher.mock.calls.find(
+		([url, init]) =>
+			String(url).endsWith("/memories/kayak") && init?.method === "PATCH",
+	);
+	expect(JSON.parse(String(nativeRemoval?.[1]?.body))).toEqual({
+		text: "[removed]",
+		context: "",
+		entities: [],
+		state: "invalidated",
+		reason: "Explicit user memory removal",
+	});
+	const { eq } = await import("drizzle-orm");
+	const receipt = f.db
+		.select()
+		.from(f.s.memoryActions)
+		.where(eq(f.s.memoryActions.id, op.id))
+		.get();
+	expect(receipt?.previousText).toBeNull();
+	expect(receipt?.intentJson).not.toContain("green kayak");
+	expect(JSON.parse(receipt?.intentJson ?? "{}")).toMatchObject({
+		before: "",
+		facts: expect.arrayContaining([
+			expect.objectContaining({ id: "kayak", text: "" }),
+		]),
+	});
+	// IDs and hashes remain as proof, but older snapshots lose the words.
+	const cached = f.db.select().from(f.s.memoryPublishedRows).all();
+	expect(
+		cached.every((row) => !JSON.stringify(row).includes("green kayak")),
+	).toBe(true);
 });
 it("a remove waits out a consolidation Hindsight takes 25 minutes over, spending no attempt (acceptance)", async () => {
 	const f = await setup();

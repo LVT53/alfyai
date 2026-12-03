@@ -1,14 +1,24 @@
 import { randomUUID } from "node:crypto";
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { eq } from "drizzle-orm";
+import JSZip from "jszip";
 
 import { db } from "../../src/lib/server/db";
-import { providerModels, providers } from "../../src/lib/server/db/schema";
+import {
+	conversations,
+	imageFiles,
+	providerModels,
+	providers,
+} from "../../src/lib/server/db/schema";
 import { normalizeSystemPromptReference } from "../../src/lib/server/prompts";
 import {
+	createEmptyConversation,
 	login,
 	openAdministration,
 	selectAdministrationSection,
+	TEST_PASSWORD,
 } from "./helpers";
 import {
 	comfyRequests,
@@ -659,6 +669,50 @@ test.describe("Admin app version settings", () => {
 			page.getByRole("button", { name: "App version v2026.05-admin" }),
 		).toBeVisible();
 	});
+});
+
+test("downloads a saved picture in the account archive", async ({ page }) => {
+	await login(page);
+	const conversationId = await createEmptyConversation(page);
+	const chat = db
+		.select()
+		.from(conversations)
+		.where(eq(conversations.id, conversationId))
+		.get();
+	if (!chat) throw Error("Expected an owned conversation");
+	const id = randomUUID();
+	const directory = join("data", "image-files", conversationId);
+	const storagePath = join(directory, `${id}.png`);
+	const picture = Buffer.from(
+		"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR1sAAAAASUVORK5CYII=",
+		"base64",
+	);
+	try {
+		await mkdir(directory, { recursive: true });
+		await writeFile(storagePath, picture);
+		db.insert(imageFiles)
+			.values({
+				id,
+				conversationId,
+				userId: chat.userId,
+				role: "input",
+				width: 1,
+				height: 1,
+				sizeBytes: picture.length,
+				storagePath,
+			})
+			.run();
+		const response = await page.request.post("/api/settings/account/archive", {
+			data: { password: TEST_PASSWORD },
+		});
+		expect(response.ok()).toBe(true);
+		const archive = await JSZip.loadAsync(await response.body());
+		expect(
+			await archive.file(`Media/Pictures/${id}.png`)?.async("nodebuffer"),
+		).toEqual(picture);
+	} finally {
+		await page.request.delete(`/api/conversations/${conversationId}`);
+	}
 });
 
 test.describe("Admin user management", () => {

@@ -515,6 +515,8 @@ export class HindsightClient {
 		id: string,
 		patch: {
 			text?: string;
+			context?: string;
+			entities?: string[];
 			state?: "valid" | "invalidated";
 			mentioned_at?: string;
 			reason?: string;

@@ -303,6 +303,102 @@ afterEach(async () => {
 });
 
 describe("createAccountDataArchive", () => {
+	it("exports owned pictures, videos and connection details without credential material", async () => {
+		await seedArchiveUser();
+		const files = [
+			{
+				id: "picture-one",
+				extension: "png",
+				userId: "user-1",
+				conversationId: "conv-1",
+			},
+			{
+				id: "video-one",
+				extension: "mp4",
+				userId: "user-1",
+				conversationId: "conv-1",
+			},
+			{
+				id: "private-other-picture",
+				extension: "png",
+				userId: "user-2",
+				conversationId: "conv-other",
+			},
+		];
+		for (const { id, extension, userId, conversationId } of files) {
+			const storagePath = `data/image-files/${conversationId}/${id}.${extension}`;
+			await mkdir(join(tempDir, "data", "image-files", conversationId), {
+				recursive: true,
+			});
+			await writeFile(join(tempDir, storagePath), id);
+			db.insert(schema.imageFiles)
+				.values({
+					id,
+					userId,
+					conversationId,
+					role: "take",
+					width: 1,
+					height: 1,
+					sizeBytes: id.length,
+					storagePath,
+					durationMs: extension === "mp4" ? 1000 : null,
+				})
+				.run();
+		}
+		db.insert(schema.userConnections)
+			.values([
+				{
+					id: "connection-one",
+					userId: "user-1",
+					provider: "google",
+					label: "My Google",
+					accountIdentifier: "my@example.test",
+					configJson: '{"token":"config-secret"}',
+					secretCiphertext: "private-ciphertext",
+					writeSecretCiphertext: "private-write-ciphertext",
+					oauthScopesJson: '["provider-private-scope"]',
+				},
+				{
+					id: "connection-other",
+					userId: "user-2",
+					provider: "apple",
+					label: "Private other connection",
+				},
+			])
+			.run();
+		const result = await createAccountDataArchive("user-1", {
+			password: "correct-password",
+			db,
+			rootDir: tempDir,
+		});
+		if (result.status !== "ok") throw Error(result.status);
+		const zip = await JSZip.loadAsync(
+			await new Response(result.zipStream).arrayBuffer(),
+		);
+		expect(
+			await zip.file("Media/Pictures/picture-one.png")?.async("string"),
+		).toBe("picture-one");
+		expect(await zip.file("Media/Videos/video-one.mp4")?.async("string")).toBe(
+			"video-one",
+		);
+		expect(Object.keys(zip.files).join(" ")).not.toContain(
+			"private-other-picture",
+		);
+		const entry = await zip
+			.file("Open AlfyAI Data Archive.html")
+			?.async("string");
+		expect(entry).toContain("Media/Pictures and videos.html");
+		expect(entry).toContain("Connections/Connections.html");
+		const connections = await zip
+			.file("Connections/Connections.html")
+			?.async("string");
+		expect(connections).toContain("My Google");
+		expect(connections).toContain("my@example.test");
+		expect(connections).not.toMatch(
+			/config-secret|private-(?:write-)?ciphertext|provider-private-scope|Private other connection/,
+		);
+	});
+
 	it("omits private pending Memory previews and grant metadata from the archive", async () => {
 		await seedArchiveUser();
 		const now = new Date();

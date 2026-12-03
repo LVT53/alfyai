@@ -144,6 +144,7 @@ export async function deleteConversationWithCleanup(
 	await deleteImageFilesForConversation(conversationId);
 	await deleteAtlasJobsForConversation({ userId, conversationId });
 
+	// The conversation delete trigger clears saved usage titles in this same write.
 	await db
 		.delete(conversations)
 		.where(

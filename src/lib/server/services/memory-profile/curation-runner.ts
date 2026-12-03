@@ -519,6 +519,10 @@ function sourcesFor(bankId: string, ids: string[]) {
 				.all()
 		: [];
 }
+// The pinned Hindsight engine applies the field edit and invalidation in one
+// transaction. It rejects blank text, so the archived row gets a fixed marker.
+const REMOVED_FACT_MARKER = "[removed]";
+
 async function patch(
 	ctx: Context,
 	client: HindsightClient,
@@ -529,6 +533,7 @@ async function patch(
 	verifyInputs?: (memories: NativeMemory[]) => void,
 	/** Runs once, before the first native edit, if there is one. */
 	beforeFirstEdit?: () => Promise<void>,
+	eraseRemovedText = false,
 ) {
 	let firstEdit = beforeFirstEdit;
 	const live = await client.list();
@@ -565,7 +570,13 @@ async function patch(
 			fact.id,
 			fact.text.trim()
 				? { text: fact.text, ...(time ? { mentioned_at: time } : {}) }
-				: { state: "invalidated", reason: "Explicit user memory removal" },
+				: {
+						state: "invalidated",
+						reason: "Explicit user memory removal",
+						...(eraseRemovedText
+							? { text: REMOVED_FACT_MARKER, context: "", entities: [] }
+							: {}),
+					},
 		);
 	}
 }
@@ -1735,6 +1746,8 @@ async function executeMemoryAction(
 			undefined,
 			new Map(intent.facts.map((fact) => [fact.id, fact.sourceId])),
 			verifyEarlierFacts,
+			undefined,
+			action.kind === "remove",
 		);
 	}
 	await fence(ctx);
@@ -1958,10 +1971,15 @@ async function executeMemoryAction(
 				action.kind === "edit"
 					? publishedEditResult(tx, action, intent, generation)
 					: null;
+			const savedIntent =
+				action.kind === "remove"
+					? minimizeSettledRemoval(tx, action, intent, generation)
+					: intent;
 			tx.update(memoryActions)
 				.set({
+					...(action.kind === "remove" ? { previousText: null } : {}),
 					intentJson: JSON.stringify({
-						...intent,
+						...savedIntent,
 						resultGeneration: generation,
 						resultSupport: editResult?.support,
 						resultPresentation: editResult?.presentation,
@@ -1989,6 +2007,50 @@ async function executeMemoryAction(
 				.run();
 		},
 	});
+}
+
+function minimizeSettledRemoval(
+	tx: Tx,
+	action: typeof memoryActions.$inferSelect,
+	intent: ActionIntentRecord,
+	generation: string,
+): ActionIntentRecord {
+	// Older generations are useful for stale references. Remove only cached
+	// observations whose support contains any fact this action withdrew or
+	// rewrote. The new, checked generation remains the published authority.
+	tx.delete(memoryPublishedRows)
+		.where(
+			and(
+				eq(memoryPublishedRows.bankId, action.bankId),
+				eq(memoryPublishedRows.epoch, action.epoch),
+				sql`exists (
+			select 1
+			from json_each(${memoryPublishedRows.sourceFingerprintsJson}) as support
+			join ${memoryRevocations} as revoked
+			  on revoked.native_fact_id = json_extract(support.value, '$.id')
+			where revoked.action_id = ${action.id} and revoked.bank_id = ${action.bankId}
+			  and ${memoryPublishedRows.generation} <> ${generation}
+		)`,
+			),
+		)
+		.run();
+
+	return {
+		request: intent.request,
+		revision: intent.revision,
+		replayOrder: intent.replayOrder,
+		replayOriginActionId: intent.replayOriginActionId,
+		sourceIds: intent.sourceIds,
+		familyFactIds: intent.familyFactIds,
+		before: "",
+		facts: intent.facts.map(({ id, sourceId }) => ({ id, sourceId, text: "" })),
+		plan: { forget: [], replace: [], preserve: [] },
+		redactedRemoval: true,
+		removedPhrases: intent.plan?.forget.filter(Boolean).map((text) => ({
+			hash: memoryTextHash(text),
+			length: text.length,
+		})),
+	};
 }
 
 /** The facts a Remove revoked and every fact sharing a live observation with one of them. */
@@ -2576,6 +2638,75 @@ export function prepareUnchangedSourceCuration(
 	};
 }
 
+/**
+ * An exact hash match can recover a target phrase from an independent chat
+ * source at the point of review. Never persist that phrase in the receipt.
+ * Cap the search so an import cannot turn review into a scan of a whole chat.
+ */
+function removalPlanFromSources(
+	intent: ActionIntentRecord,
+	sources: Array<Pick<Source, "text">>,
+): ActionIntentRecord["plan"] {
+	if (!intent.redactedRemoval || !intent.removedPhrases?.length)
+		return undefined;
+	const corpus = sources
+		.map(({ text }) => text)
+		.join("\n")
+		.slice(0, 100_000);
+	const forget: string[] = [];
+	for (const { hash, length } of intent.removedPhrases) {
+		if (length > 512) return undefined;
+		let found = false;
+		for (const { index } of corpus.matchAll(/[^\s]+/g)) {
+			const phrase = corpus.slice(index, index + length);
+			if (memoryTextHash(phrase) !== hash) continue;
+			forget.push(phrase);
+			found = true;
+			break;
+		}
+		if (!found) return undefined;
+	}
+	return { forget, replace: [], preserve: [] };
+}
+
+function replayRedactedRemoval(
+	actionId: string,
+	facts: ActionIntentRecord["facts"],
+	sourceIds: string[],
+): EditedFact[] {
+	const oldHashes = new Set(
+		db
+			.select({ hash: memoryRevocations.nativeTextHash })
+			.from(memoryRevocations)
+			.where(eq(memoryRevocations.actionId, actionId))
+			.all()
+			.map(({ hash }) => hash)
+			.filter(Boolean),
+	);
+	const accepted = new Set(
+		sourceIds.flatMap((id) => {
+			const source = db
+				.select({ facts: memorySourceRevisions.acknowledgedFactsJson })
+				.from(memorySourceRevisions)
+				.where(eq(memorySourceRevisions.id, id))
+				.get();
+			return source
+				? readAcknowledgedFacts(source.facts).map((fact) =>
+						memoryTextHash(fact.text),
+					)
+				: [];
+		}),
+	);
+	return facts.map(({ id, text }) => {
+		const hash = memoryTextHash(text);
+		if (oldHashes.has(hash)) return { id, text: "" };
+		if (accepted.has(hash)) return { id, text };
+		// With the old words gone there is no evidence an unfamiliar
+		// extraction is unrelated. Keep it out of publication.
+		throw new NativeMemoryError("memory_dependency_check_rejected", false);
+	});
+}
+
 /** Apply only saved actions bound to this old source; a genuinely new assertion never inherits a topic ban. */
 export async function replaySourceCuration(
 	ctx: Context,
@@ -2684,20 +2815,28 @@ export async function replaySourceCuration(
 			? resumedMeaningCheck(intent.meaningCheck, source.id, originals)
 			: undefined;
 		const reviewed = resumed?.baseline ?? originals;
+		const recoveredPlan = removalPlanFromSources(
+			intent,
+			sourcesFor(source.bankId, mappedIds),
+		);
+		const replayPlan = recoveredPlan ?? requirePlan(intent);
+		const before = recoveredPlan?.forget.join("\n") ?? intent.before;
 		const proposal: EditedFact[] =
 			resumed?.proposal ??
-			(await applyMemoryEdit(
-				{
-					before: intent.before,
-					after: action.text ?? "",
-					intent: requirePlan(intent),
-					facts: originals.map(({ id, text }) => ({ id, text })),
-					newFacts: verifyCorrectionDates ? undefined : newFacts,
-					removalOnly: intent.removalOnly,
-					verifyCorrectionDates,
-				},
-				model,
-			));
+			(intent.redactedRemoval && !recoveredPlan
+				? replayRedactedRemoval(action.id, originals, intent.sourceIds)
+				: await applyMemoryEdit(
+						{
+							before,
+							after: action.text ?? "",
+							intent: replayPlan,
+							facts: originals.map(({ id, text }) => ({ id, text })),
+							newFacts: verifyCorrectionDates ? undefined : newFacts,
+							removalOnly: intent.removalOnly,
+							verifyCorrectionDates,
+						},
+						model,
+					));
 		const dates = new Map<string, string>();
 		if (verifyCorrectionDates) {
 			const local = new Map(
@@ -2776,6 +2915,7 @@ export async function replaySourceCuration(
 							await saveIntent(ctx, action.id, intent);
 						}
 					: undefined,
+				intent.redactedRemoval === true,
 			);
 		const applied = await client.list();
 		verifyAppliedProposal(applied, proposal);
@@ -2805,9 +2945,9 @@ export async function replaySourceCuration(
 			replayOrder: intent.replayOrder,
 			sources: [...permitted, ...(sourceEditId ? [sourceEditId] : [])],
 			originals: reviewed,
-			before: intent.before,
+			before,
 			after: action.text ?? "",
-			intent: requirePlan(intent),
+			intent: replayPlan,
 			chatRevision: action.kind === "source_edit",
 			assertProvenance,
 			...(intent.meaningCheck ? { meaningCheck: true as const } : {}),
@@ -3399,7 +3539,17 @@ export async function checkSourceDependencyCuration(
 		if (!authorized.has(prior.id)) continue;
 		// The predecessor's approved native facts already reflect earlier edits.
 		// The checker must know their intent to tell unchanged wording from a new assertion.
+		const recoveredPlan = removalPlanFromSources(
+			saved,
+			saved.sourceIds.flatMap((id) => {
+				const source = recorded.get(id);
+				return source ? [source] : [];
+			}),
+		);
+		if (saved.redactedRemoval && !recoveredPlan)
+			throw new NativeMemoryError("memory_dependency_check_rejected", false);
 		const plan =
+			recoveredPlan ??
 			saved.plan ??
 			(await planMemoryEdit(saved.before, prior.text ?? "", model));
 		if (!saved.plan) await saveIntent(ctx, prior.id, { ...saved, plan });
@@ -3418,7 +3568,7 @@ export async function checkSourceDependencyCuration(
 			replayOrder: saved.replayOrder,
 			sources: [...new Set([...directIds, ...manualIds])],
 			originals: [],
-			before: saved.before,
+			before: recoveredPlan?.forget.join("\n") ?? saved.before,
 			after: prior.text ?? "",
 			intent: plan,
 			chatRevision: prior.kind === "source_edit",

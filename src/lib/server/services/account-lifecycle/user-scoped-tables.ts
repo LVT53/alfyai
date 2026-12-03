@@ -502,7 +502,7 @@ export const USER_SCOPED_TABLES: readonly UserScopedTable[] = [
 		table: memoryConsolidationReports,
 		userColumn: memoryConsolidationReports.userId,
 		erasure: "cascade",
-		resets: [],
+		resets: ["memory", "workspace"],
 	},
 	{
 		name: "memory_profile_items",

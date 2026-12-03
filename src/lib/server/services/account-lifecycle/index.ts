@@ -201,6 +201,7 @@ async function purgeOwnedWorkspace(
 
 	db.transaction((tx) => {
 		if (!ownsErasure(userId, token, tx)) return;
+		// Deleting the conversations here also clears their usage titles by trigger.
 		deleteResetScopeRows(tx, userId, "workspace");
 		if (!keepErasing) finishReset(tx, userId, token);
 	});

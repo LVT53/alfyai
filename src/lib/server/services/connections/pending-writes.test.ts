@@ -761,6 +761,11 @@ describe("pending-write TTL / expiry (Fix 1)", () => {
 		// when in fact nothing was attempted at all.
 		const after = await getPendingWrite("user-1", created.id);
 		expect(after?.status).toBe("expired");
+		expect(after?.content).toBe("");
+		expect(after?.op.target).toBeUndefined();
+		expect(after?.op.summary).toBe("");
+		expect(after?.preview.detail).toBe("");
+		expect(after?.idempotencyKey).toBe("");
 
 		// A second confirm attempt is refused outright too, not re-evaluated
 		// as "expired" again from a terminal state — but it still answers
@@ -772,6 +777,63 @@ describe("pending-write TTL / expiry (Fix 1)", () => {
 		});
 		expect(retry).toEqual({ ok: false, status: 409, reason: "expired" });
 		expect(retryFetchMock).not.toHaveBeenCalled();
+	});
+
+	it("sweeps past-due and already-expired proposals without touching live or executing ones", async () => {
+		const { createPendingWrite, getPendingWrite } = await import(
+			"./pending-writes"
+		);
+		const { sweepExpiredPendingWrites } = await import(
+			"./expire-pending-writes"
+		);
+		const connectionId = await seedConnection("user-1");
+		const create = () =>
+			createPendingWrite("user-1", {
+				connectionId,
+				provider: "nextcloud",
+				op: makeOp(connectionId),
+				content: "private proposal",
+				idempotencyKey: "private-key",
+				preview: PREVIEW,
+			});
+		const [past, old, running, live] = await Promise.all([
+			create(),
+			create(),
+			create(),
+			create(),
+		]);
+		const db = drizzle(sqlite, { schema });
+		const stale = new Date(Date.now() - 3_600_000);
+		db.update(schema.connectionPendingWrites)
+			.set({ expiresAt: stale })
+			.where(eq(schema.connectionPendingWrites.id, past.id))
+			.run();
+		db.update(schema.connectionPendingWrites)
+			.set({ status: "expired" })
+			.where(eq(schema.connectionPendingWrites.id, old.id))
+			.run();
+		db.update(schema.connectionPendingWrites)
+			.set({ expiresAt: stale, status: "executing" })
+			.where(eq(schema.connectionPendingWrites.id, running.id))
+			.run();
+		expect(sweepExpiredPendingWrites(new Date())).toBe(2);
+		expect(sweepExpiredPendingWrites(new Date())).toBe(0);
+		for (const { id } of [past, old]) {
+			expect(await getPendingWrite("user-1", id)).toMatchObject({
+				status: "expired",
+				content: "",
+				idempotencyKey: "",
+				preview: { title: "", detail: "" },
+			});
+		}
+		expect(await getPendingWrite("user-1", running.id)).toMatchObject({
+			status: "executing",
+			content: "private proposal",
+		});
+		expect(await getPendingWrite("user-1", live.id)).toMatchObject({
+			status: "pending",
+			content: "private proposal",
+		});
 	});
 
 	it("a NULL expiresAt (legacy row, predates this column) is never treated as expired — confirms normally", async () => {

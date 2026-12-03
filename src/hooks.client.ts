@@ -3,8 +3,6 @@ import { config as configureZod } from "zod/v4/core";
 import {
 	cleanSentryEnvValue,
 	filterSentryEvent,
-	parseSentryReplayErrorSampleRate,
-	parseSentryReplaySessionSampleRate,
 	parseSentryTracePropagationTargets,
 	parseSentryTracesSampleRate,
 } from "$lib/sentry-config";
@@ -31,16 +29,8 @@ if (sentryDsn) {
 			import.meta.env.PUBLIC_SENTRY_TRACE_PROPAGATION_TARGETS,
 		),
 		beforeSend: filterSentryEvent,
-		replaysSessionSampleRate: parseSentryReplaySessionSampleRate(
-			import.meta.env.PUBLIC_SENTRY_REPLAYS_SESSION_SAMPLE_RATE,
-		),
-		replaysOnErrorSampleRate: parseSentryReplayErrorSampleRate(
-			import.meta.env.PUBLIC_SENTRY_REPLAYS_ERROR_SAMPLE_RATE,
-		),
-		integrations: [
-			Sentry.browserTracingIntegration(),
-			Sentry.replayIntegration(),
-		],
+		sendDefaultPii: false,
+		integrations: [Sentry.browserTracingIntegration()],
 	});
 }
 

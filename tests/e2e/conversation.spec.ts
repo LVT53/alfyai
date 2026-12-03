@@ -231,8 +231,40 @@ test.describe("Conversation CRUD operations", () => {
 		await expect(folder).toHaveCount(0);
 	});
 
-	test("deletes a conversation with confirmation dialog", async ({ page }) => {
-		await createConversation(page);
+	test("deletes a conversation with confirmation dialog and clears retained analytics titles", async ({
+		page,
+	}) => {
+		const id = requireConversationId(await createConversation(page));
+		const { db } = await import("../../src/lib/server/db");
+		const { analyticsConversations, conversations, usageEvents } = await import(
+			"../../src/lib/server/db/schema"
+		);
+		const { eq } = await import("drizzle-orm");
+		const chat = db
+			.select()
+			.from(conversations)
+			.where(eq(conversations.id, id))
+			.get();
+		if (!chat) throw Error("Expected an owned conversation");
+		db.insert(usageEvents)
+			.values({
+				id: `h6-delete-${id}`,
+				userId: chat.userId,
+				conversationId: id,
+				conversationTitle: "Private billing title",
+				messageId: `h6-delete-${id}`,
+				modelId: "model1",
+				billingMonth: "2026-12",
+				totalTokens: 9,
+			})
+			.run();
+		const summary = () =>
+			db
+				.select()
+				.from(analyticsConversations)
+				.where(eq(analyticsConversations.conversationId, id))
+				.get();
+		await expect.poll(() => summary()?.title).toBe(chat.title);
 		await ensureSidebarExpanded(page);
 		await expect(page.getByTestId("conversation-item").first()).toBeVisible({
 			timeout: 10000,
@@ -251,6 +283,14 @@ test.describe("Conversation CRUD operations", () => {
 		await page.getByTestId("confirm-delete").click();
 
 		await expect(deleteDialog).not.toBeVisible({ timeout: 5000 });
+		await expect.poll(() => summary()?.title).toBeNull();
+		expect(
+			db
+				.select()
+				.from(usageEvents)
+				.where(eq(usageEvents.id, `h6-delete-${id}`))
+				.get(),
+		).toMatchObject({ conversationTitle: null, totalTokens: 9 });
 	});
 
 	test("cancels deletion from confirmation dialog", async ({ page }) => {

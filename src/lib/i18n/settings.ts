@@ -265,7 +265,7 @@ const settingsDict = {
 		"admin.defaultNewUserModel": "Default model for new users",
 		"admin.defaultNewUserModelDescription": `Choose the initial preferred model assigned to newly created users. Enabled providers are listed first; built-in models remain available.`,
 		"admin.deleteAccount": "Delete Account",
-		"admin.deleteAccountDescription": `This permanently deletes your account, chats, Knowledge Base, memories, generated files, profile preferences, and avatar. Historical analytics remain as immutable usage records. This cannot be undone.`,
+		"admin.deleteAccountDescription": `This permanently deletes your account, chats, Knowledge Base, memories, generated files, profile preferences, and avatar. This cannot be undone.`,
 		"admin.deletePermanently": "Delete permanently",
 		"admin.deleteProviderConfirm": 'Delete provider "{name}"?',
 		"admin.deleting": "Deleting…",
@@ -919,7 +919,7 @@ const settingsDict = {
 		settings_dark: "Dark",
 		settings_defaultModel: "Default model",
 		settings_deleteAccount: "Delete Account",
-		settings_deleteAccountDescription: `This permanently deletes your account, chats, Knowledge Base, memories, generated files, profile preferences, and avatar. Historical analytics remain as immutable usage records. This cannot be undone.`,
+		settings_deleteAccountDescription: `This permanently deletes your account, chats, Knowledge Base, memories, generated files, profile preferences, and avatar. This cannot be undone.`,
 		settings_deleteAccountTitle: "Delete Account",
 		settings_deletePermanently: "Delete permanently",
 		settings_deleting: "Deleting…",
@@ -2156,7 +2156,7 @@ const settingsDict = {
 		"profileTab.importHelp":
 			"Bring your old conversations across and continue where you left off.",
 		"profileTab.downloadHelp":
-			"A ZIP of your chats, documents, memories and generated files.",
+			"A ZIP of your chats, documents, memories, files, pictures, videos and connected account list.",
 		"profileTab.prepareArchive": "Prepare archive",
 		// The row is named for what it does; the button names the next step.
 		"profileTab.importChooseZip": "Choose a ZIP file…",
@@ -2463,7 +2463,7 @@ const settingsDict = {
 		"admin.defaultNewUserModel": "Új felhasználók alapértelmezett modellje",
 		"admin.defaultNewUserModelDescription": `Válaszd ki az újonnan létrehozott felhasználók kezdeti preferált modelljét. Az engedélyezett szolgáltatók jelennek meg elöl, a beépített modellek továbbra is választhatók.`,
 		"admin.deleteAccount": "Fiók törlése",
-		"admin.deleteAccountDescription": `Ez véglegesen törli a fiókodat, a beszélgetéseidet, a Tudásbázist, az emlékeket, a generált fájlokat, a profilbeállításokat és az avatart. A korábbi analitikai adatok változtathatatlan használati rekordként megmaradnak. A művelet nem vonható vissza.`,
+		"admin.deleteAccountDescription": `Ez véglegesen törli a fiókodat, a beszélgetéseidet, a Tudásbázist, az emlékeket, a generált fájlokat, a profilbeállításokat és az avatart. A művelet nem vonható vissza.`,
 		"admin.deletePermanently": "Végleges törlés",
 		"admin.deleteProviderConfirm":
 			'Biztosan törlöd a(z) "{name}" szolgáltatót?',
@@ -3140,7 +3140,7 @@ const settingsDict = {
 		settings_dark: "Sötét",
 		settings_defaultModel: "Alapértelmezett modell",
 		settings_deleteAccount: "Fiók törlése",
-		settings_deleteAccountDescription: `Ez véglegesen törli a fiókodat, a chat-előzményeket, a tudásbázist, az emlékeket, a generált fájlokat, a profilbeállításokat és az avatart. A korábbi analitikai adatok megmaradnak. Ez nem vonható vissza.`,
+		settings_deleteAccountDescription: `Ez véglegesen törli a fiókodat, a chat-előzményeket, a tudásbázist, az emlékeket, a generált fájlokat, a profilbeállításokat és az avatart. Ez nem vonható vissza.`,
 		settings_deleteAccountTitle: "Fiók törlése",
 		settings_deletePermanently: "Végleges törlés",
 		settings_deleting: "Törlés...",
@@ -4391,7 +4391,7 @@ const settingsDict = {
 		"profileTab.importHelp":
 			"Hozd át a régi beszélgetéseid, és folytasd, ahol abbahagytad.",
 		"profileTab.downloadHelp":
-			"ZIP a beszélgetéseidről, dokumentumaidról, emlékeidről és a készült fájlokról.",
+			"ZIP a beszélgetéseidről, dokumentumaidról, emlékeidről, fájljaidról, képeidről, videóidról és a csatlakoztatott fiókjaid listájáról.",
 		"profileTab.prepareArchive": "Archívum előkészítése",
 		"profileTab.importChooseZip": "Válassz egy ZIP-fájlt…",
 

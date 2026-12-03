@@ -36,6 +36,9 @@ export interface ActionIntentRecord {
 	excludedFactIds?: string[];
 	plan?: { forget: string[]; replace: string[]; preserve: string[] };
 	removalOnly?: boolean;
+	/** A settled Remove kept its provenance, IDs and hashes, but no text to replay semantically. */
+	redactedRemoval?: boolean;
+	removedPhrases?: Array<{ hash: string; length: number }>;
 	omissionEarlierFingerprint?: string;
 	proposal?: Array<{ id: string; text: string }>;
 	resultGeneration?: string;
@@ -100,6 +103,18 @@ export function parseActionIntent(json: string | null): ActionIntentRecord {
 	if (
 		!isJsonRecord(value) ||
 		typeof value.before !== "string" ||
+		(value.redactedRemoval !== undefined &&
+			typeof value.redactedRemoval !== "boolean") ||
+		(value.removedPhrases !== undefined &&
+			(!Array.isArray(value.removedPhrases) ||
+				value.removedPhrases.some(
+					(phrase) =>
+						!isJsonRecord(phrase) ||
+						typeof phrase.hash !== "string" ||
+						typeof phrase.length !== "number" ||
+						!Number.isInteger(phrase.length) ||
+						phrase.length <= 0,
+				))) ||
 		!Array.isArray(value.sourceIds) ||
 		value.sourceIds.some((x) => typeof x !== "string") ||
 		!Array.isArray(value.facts) ||
