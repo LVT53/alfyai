@@ -17,7 +17,10 @@ import {
 	seedItem,
 	startChatAs,
 } from "./artifact-tours-helpers";
-import { expectSingleLineButtons } from "./button-label-lines";
+import {
+	expectSingleLineButtons,
+	expectTextLineLimit,
+} from "./button-label-lines";
 import {
 	createEmptyConversation,
 	ensureSidebarExpanded,
@@ -966,8 +969,13 @@ for (const width of [360, 390] as const) {
 			expect(over.out, `nothing reaches past ${width} px`).toEqual([]);
 			expect(over.scrolls, "the page does not scroll sideways").toEqual([]);
 			await expectSingleLineButtons(
-				page.locator(".knowledge-page button:visible"),
+				page.locator(".knowledge-page button:visible:not(.document-open)"),
 			);
+			// A file row opens as one button but contains a title and a separate facts line.
+			const rows = page.locator(".knowledge-page .document-open:visible");
+			await expect(rows).toHaveCount(3);
+			await expectTextLineLimit(rows.locator(".document-title"), 2);
+			await expectTextLineLimit(rows.locator(".document-facts"), 1);
 		});
 	});
 }
