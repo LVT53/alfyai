@@ -81,12 +81,6 @@
 	min-height: max(48px, var(--control-h));
 }
 
-.input--verification {
-	font-family: var(--font-mono);
-	letter-spacing: 0.18em;
-	font-variant-numeric: tabular-nums;
-}
-
 .input-sm {
 	min-height: max(var(--control-h-sm), var(--hit));
 	padding: 0.2rem 0.5rem;
@@ -210,7 +204,7 @@
 	color: var(--danger);
 }
 
-.input-wrap:has(> .input-status) > .input {
+.input-wrap:has(> .input-status.is-shown) > .input {
 	padding-inline-end: 6rem;
 }
 
@@ -228,6 +222,7 @@
 }
 
 .input--code {
+	font-variant-numeric: tabular-nums;
 	letter-spacing: 0.3em;
 }
 
@@ -889,4 +884,44 @@ a.seg-option {
 	align-self: stretch;
 	min-width: 0;
 	font-size: max(1rem, var(--field-font));
+}
+
+/* Suggested text can carry a highlight behind a native textarea. The shell
+   paints and focuses the field. Both text layers have identical line metrics. */
+.field-editor {
+	position: relative;
+}
+.field-editor-input,
+.field-editor-copy {
+	display: block;
+	box-sizing: border-box;
+	width: 100%;
+	margin: 0;
+	padding: 0.5rem 0.75rem;
+	border: 0;
+	background: transparent;
+	font: var(--field-font) / 1.5 var(--font-sans);
+	letter-spacing: 0.025em;
+	white-space: pre-wrap;
+	overflow-wrap: break-word;
+	tab-size: 4;
+}
+.field-editor-input {
+	position: relative;
+	color: var(--text-primary);
+	outline: none;
+	resize: none;
+}
+.field-editor-copy {
+	position: absolute;
+	inset: 0;
+	overflow: hidden;
+	color: transparent;
+	pointer-events: none;
+	user-select: none;
+}
+.field-editor-copy mark {
+	border-radius: var(--radius-sm);
+	background: var(--accent-tint-strong);
+	color: transparent;
 }

@@ -50,7 +50,7 @@ const counter = () => screen.getByTestId("instructions-counter");
 
 // The dialog portals to document.body (DialogShell), so the mirror is not
 // inside the render container.
-const mirrorMark = () => document.querySelector(".instructions-mirror mark");
+const mirrorMark = () => document.querySelector(".field-editor-copy mark");
 
 describe("InstructionsDialog", () => {
 	it("renders one textarea and the live counter for the opened scope", async () => {

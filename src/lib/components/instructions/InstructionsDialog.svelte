@@ -163,11 +163,11 @@ let mirrorWidth = $state(0);
  * The mirror is a sibling, so a scrollbar takes width from the textarea's text
  * and none from the mirror's: without this, one line long enough to scroll and
  * every line after it drifts a whole scrollbar left of its own highlight.
- * `clientWidth` excludes borders, so add the two 1px ones back.
+ * Both text layers sit inside the shared field border.
  */
 function syncMirrorWidth() {
 	if (!textareaRef) return;
-	mirrorWidth = textareaRef.clientWidth + 2;
+	mirrorWidth = textareaRef.clientWidth;
 }
 
 function syncMirrorScroll() {
@@ -351,10 +351,10 @@ async function handleSave() {
 			</div>
 		{/if}
 
-		<div class="instructions-editor">
+		<div class="field-surface field-editor">
 			<div
 				bind:this={mirrorRef}
-				class="textarea instructions-mirror"
+				class="field-editor-copy"
 				aria-hidden="true"
 				style={`width:${mirrorWidth}px`}
 			>{markedBare}{#if markedSuffix}<mark>{markedSuffix}</mark>{/if}</div>
@@ -362,7 +362,7 @@ async function handleSave() {
 				bind:this={textareaRef}
 				bind:value={buffer}
 				rows={8}
-				class="textarea instructions-input"
+				class="field-editor-input instructions-input"
 				data-testid="instructions-textarea"
 				aria-label={$t("instructions.scopeA11y", { scope: scopeLabel })}
 				onscroll={syncMirrorScroll}
@@ -429,41 +429,9 @@ async function handleSave() {
 		color: var(--text-muted);
 	}
 
-	/* ── The editor ───────────────────────────────────────────────────
-	   One textarea, and behind it a mirror div that draws nothing but the
-	   highlight for the pending line. Both use the kit textarea, so
-	   their font metrics, padding and border are the same declarations rather
-	   than two lists that can drift apart. */
-	.instructions-editor {
-		position: relative;
-	}
-
-	.instructions-mirror {
-		position: absolute;
-		inset: 0;
-		overflow: hidden;
-		background: var(--field-fill);
-		color: transparent;
-		pointer-events: none;
-		user-select: none;
-	}
-
-	.instructions-mirror :global(mark) {
-		border-radius: 3px;
-		background: color-mix(in srgb, var(--accent) 16%, transparent);
-		color: transparent;
-	}
-
 	.instructions-input {
-		position: relative;
-		z-index: 1;
-		display: block;
-		width: 100%;
 		min-height: 12.8em;
 		max-height: 40vh;
-		overflow-y: auto;
-		background: transparent;
-		resize: none;
 	}
 
 	.instructions-error {
