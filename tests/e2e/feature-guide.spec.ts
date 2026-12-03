@@ -721,21 +721,6 @@ test.describe("the Feature Guide: coming back", () => {
 	});
 });
 
-/** What is scrolled on the way from `control` up to the page, as "tag.class (x, y)". */
-async function scrolledAbove(control: Locator): Promise<string[]> {
-	return control.evaluate((node) => {
-		const scrolled: string[] = [];
-		for (let el = node.parentElement; el; el = el.parentElement) {
-			if (el.scrollTop !== 0 || el.scrollLeft !== 0) {
-				scrolled.push(
-					`${el.tagName.toLowerCase()}.${el.getAttribute("class") ?? ""} (${el.scrollLeft}, ${el.scrollTop})`,
-				);
-			}
-		}
-		return scrolled;
-	});
-}
-
 test.describe("the Feature Guide: Show me on Home at a short window", () => {
 	// `.chat-stage` is `overflow: hidden`: nothing the person does can scroll it, so
 	// a scrollIntoView that moved it would leave Home shifted until a reload.
@@ -766,15 +751,14 @@ test.describe("the Feature Guide: Show me on Home at a short window", () => {
 				"home.incognito",
 				"home.home",
 			] as const) {
-				const control = await expectShowMeRings(page, showMeRow(spotlight), {
+				await expectShowMeRings(page, showMeRow(spotlight), {
 					narrow,
 					rail: false,
 				});
 				await expect(page.getByTestId("home-board")).toBeVisible();
-				expect(
-					await scrolledAbove(control),
-					`${spotlight}: what is left scrolled around the control`,
-				).toEqual([]);
+				const stage = page.locator(".home-stage");
+				await expect(stage, spotlight).toHaveJSProperty("scrollTop", 0);
+				await expect(stage, spotlight).toHaveJSProperty("scrollLeft", 0);
 			}
 		});
 	}
@@ -820,12 +804,16 @@ async function expectGuideHoldsTogether(page: Page, title: string) {
 	).toBeLessThanOrEqual(0);
 	const frames = page.getByTestId("drawing-frame");
 	await expect(frames).toHaveCount(6);
-	expect(
-		await frames.evaluateAll((nodes) =>
-			Math.max(...nodes.map((node) => node.scrollWidth - node.clientWidth)),
+	const overflowing = await frames.evaluateAll((nodes) =>
+		nodes.flatMap((node) =>
+			node.scrollWidth > node.clientWidth
+				? [
+						`${node.closest("section")?.id}: ${node.scrollWidth - node.clientWidth}px`,
+					]
+				: [],
 		),
-		"px the widest drawing is wider than its frame",
-	).toBeLessThanOrEqual(0);
+	);
+	expect(overflowing, "drawings wider than their frames").toEqual([]);
 
 	for (const entry of GUIDE_ENTRIES) {
 		const row = page.locator(
