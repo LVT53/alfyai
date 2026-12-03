@@ -63,6 +63,7 @@ function startEditing(): void {
 	{id}
 	kind="sticky"
 	{selected}
+	{editing}
 	minWidth={minSize.width}
 	minHeight={minSize.height}
 	tone={data.tone}

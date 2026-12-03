@@ -39,6 +39,7 @@ let {
 	id,
 	kind,
 	selected = false,
+	editing = false,
 	minWidth,
 	minHeight,
 	summary = "",
@@ -57,6 +58,8 @@ let {
 	/** A block kind. One with no meta row (a known kind this build has no component for) is drawn as the missing-kind card. */
 	kind: string;
 	selected?: boolean;
+	/** An inline field is active: keep resize and connection targets off its text. */
+	editing?: boolean;
 	/** The smallest the reader may resize this block to (its registry row's `minSize`). */
 	minWidth: number;
 	minHeight: number;
@@ -263,7 +266,7 @@ function reportBroken(error: unknown): void {
 			id={anchor.id}
 			type={anchor.type}
 			position={anchor.position}
-			class={["canvas-anchor", selected && editable && !board.grouped && "canvas-anchor--shown"]}
+			class={["canvas-anchor", selected && editable && !editing && !board.grouped && "canvas-anchor--shown"]}
 		/>
 	{/each}
 
@@ -280,7 +283,7 @@ function reportBroken(error: unknown): void {
 				/>
 			{/each}
 		{/if}
-		{#each CORNERS as position (position)}
+		{#each (editing ? [] : CORNERS) as position (position)}
 			<NodeResizeControl
 				{position}
 				minWidth={floorOf(position).width}
@@ -299,6 +302,7 @@ function reportBroken(error: unknown): void {
 		>
 			<div
 				class="canvas-node-toolbar"
+				class:canvas-node-toolbar--typing={editing}
 				role="toolbar"
 				aria-label={kindLabel}
 				data-testid="canvas-node-toolbar"
@@ -317,7 +321,7 @@ function reportBroken(error: unknown): void {
 						<ExternalLink size={15} strokeWidth={2} aria-hidden="true" />
 					</button>
 				{/if}
-				{#if edit}
+				{#if edit && !editing}
 					<button
 						type="button"
 						class="canvas-node-toolbar__button"
@@ -764,5 +768,10 @@ function reportBroken(error: unknown): void {
 	:global(.svelte-flow__resize-control.line.canvas-resize-side:hover::after),
 	:global(.svelte-flow__resize-control.line.canvas-resize-side:active::after) {
 		opacity: 1;
+	}
+	@media (pointer: coarse) {
+		.canvas-node-toolbar.canvas-node-toolbar--typing {
+			padding-block: 0;
+		}
 	}
 </style>
