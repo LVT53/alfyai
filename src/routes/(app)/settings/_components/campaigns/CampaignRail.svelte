@@ -84,24 +84,22 @@ function metaLine(campaign: Campaign): string {
 			{#each campaigns as campaign (campaign.id)}
 				<button
 					type="button"
-					class="rail-item"
-					class:rail-item-active={selectedCampaignId === campaign.id}
+					class="list-row list-row--option list-row--active-fill list-row--wrap"
+					class:is-active={selectedCampaignId === campaign.id}
 					aria-pressed={selectedCampaignId === campaign.id}
 					data-testid="admin-campaign-row"
 					onclick={() => onSelect(campaign.id)}
 				>
-					<span class="rail-item-top">
-						<span class="rail-item-name">{campaignName(campaign)}</span>
-						<span
-							class="chip chip--sm"
-							class:text-accent={campaign.status === 'draft'}
-							class:text-success={campaign.status === 'published'}
-							class:text-text-muted={campaign.status === 'archived'}
-						>
-							{statusLabel(campaign.status)}
-						</span>
+					<span class="list-text">
+						<span class="list-title">{campaignName(campaign)}</span>
+						<span class="list-meta">{metaLine(campaign)}</span>
 					</span>
-					<span class="rail-item-meta">{metaLine(campaign)}</span>
+					<span
+						class="chip chip--status"
+						class:chip--accent={campaign.status === 'draft'}
+						class:chip--success={campaign.status === 'published'}
+						class:chip--muted={campaign.status === 'archived'}
+					>{statusLabel(campaign.status)}</span>
 				</button>
 			{/each}
 		{/if}
@@ -137,60 +135,5 @@ function metaLine(campaign: Campaign): string {
 		font-size: var(--text-2xs);
 		color: var(--text-muted);
 	}
-
-	.rail-item {
-		display: flex;
-		flex-direction: column;
-		gap: 3px;
-		width: 100%;
-		padding: 0.5rem;
-		border: 1px solid transparent;
-		border-radius: var(--radius-md);
-		background: transparent;
-		text-align: left;
-		cursor: pointer;
-		transition:
-			background var(--duration-standard) var(--ease-out),
-			border-color var(--duration-standard) var(--ease-out);
-	}
-
-	.rail-item:hover {
-		background: var(--surface-elevated);
-	}
-
-	.rail-item-active {
-		border-color: var(--accent);
-		background: color-mix(in srgb, var(--accent) 6%, transparent);
-	}
-
-	.rail-item:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
-	}
-
-	.rail-item-top {
-		display: flex;
-		align-items: center;
-		gap: 0.375rem;
-	}
-
-	.rail-item-name {
-		flex: 1 1 auto;
-		min-width: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-		font-size: var(--text-2xs);
-		font-weight: 500;
-		color: var(--text-primary);
-	}
-
-	.rail-item-meta {
-		font-size: 0.66rem;
-		color: var(--text-muted);
-	}
-
-
-
 
 </style>
