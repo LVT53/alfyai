@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, isNull, type SQL, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, type SQL, sql } from "drizzle-orm";
 import { db } from "$lib/server/db";
 import {
 	artifactChunks,
@@ -26,7 +26,10 @@ function ownedGeneratedFiles(userId: string, scope: SQL) {
 			and(
 				scope,
 				eq(artifacts.type, "generated_output"),
-				eq(artifacts.retrievalClass, "durable"),
+				// Knowledge deduplicates retrieval independently of the files people can review.
+				inArray(artifacts.retrievalClass, ["durable", "archived_duplicate"]),
+				eq(artifacts.userId, userId),
+				eq(chatGeneratedFiles.userId, userId),
 				isNull(artifacts.storagePath),
 				eq(conversations.userId, userId),
 				eq(conversations.memoryIncognito, false),
@@ -133,6 +136,7 @@ export function restoreGeneratedFileVersion(params: {
 				...target.artifact,
 				id: randomUUID(),
 				userId: params.userId,
+				retrievalClass: "durable",
 				name: current.artifact.name,
 				metadataJson: JSON.stringify({
 					...metadata,

@@ -168,3 +168,92 @@ it("keeps uploads single-version and refuses cross-family, unowned and incognito
 		}),
 	).toEqual({ status: "unavailable" });
 });
+
+it("lists and restores an archived duplicate while preserving the original artifact and bytes", () => {
+	db.update(artifacts)
+		.set({ retrievalClass: "archived_duplicate" })
+		.where(eq(artifacts.id, "v1"))
+		.run();
+
+	// Knowledge may change retrieval eligibility without changing the user-visible file family.
+	const previous = db
+		.select()
+		.from(artifacts)
+		.where(eq(artifacts.id, "v1"))
+		.get();
+	const files = db.select().from(chatGeneratedFiles).all();
+	const versions = listGeneratedFileHistory(owner, "v1");
+	expect(
+		versions.map(({ id, sourceChatFileId }) => [id, sourceChatFileId]),
+	).toEqual([
+		["v2", "file-v2"],
+		["v1", "file-v1"],
+	]);
+
+	const restored = restoreGeneratedFileVersion({
+		userId: owner,
+		artifactId: "v1",
+		versionId: "v1",
+		expectedCurrentId: "v2",
+	});
+	expect(restored.status).toBe("restored");
+	if (restored.status !== "restored")
+		throw new Error("Missing restored version");
+	expect(restored.versions[0]).toMatchObject({
+		version: 3,
+		restoredFrom: 1,
+		sourceChatFileId: "file-v1",
+	});
+	expect(
+		db
+			.select()
+			.from(artifacts)
+			.where(eq(artifacts.id, restored.versions[0].id))
+			.get(),
+	).toMatchObject({ retrievalClass: "durable" });
+	expect(listGeneratedFileHistory(owner, "v1")).toEqual(restored.versions);
+	expect(
+		db.select().from(artifacts).where(eq(artifacts.id, "v1")).get(),
+	).toEqual(previous);
+	expect(db.select().from(chatGeneratedFiles).all()).toEqual(files);
+});
+
+it("does not grant history to archived rows with the wrong owner, storage, or export source", () => {
+	for (const id of ["foreign-artifact", "foreign-file", "stored", "export"]) {
+		addVersion(id, 3);
+		db.update(artifacts)
+			.set({ retrievalClass: "archived_duplicate" })
+			.where(eq(artifacts.id, id))
+			.run();
+	}
+	db.update(artifacts)
+		.set({ userId: "stranger" })
+		.where(eq(artifacts.id, "foreign-artifact"))
+		.run();
+	db.update(chatGeneratedFiles)
+		.set({ userId: "stranger" })
+		.where(eq(chatGeneratedFiles.id, "file-foreign-file"))
+		.run();
+	db.update(artifacts)
+		.set({ storagePath: "uploads/private.txt" })
+		.where(eq(artifacts.id, "stored"))
+		.run();
+	db.update(artifacts)
+		.set({
+			metadataJson: JSON.stringify({
+				documentFamilyId: "family",
+				sourceChatFileId: "file-export",
+				artifactExport: true,
+			}),
+		})
+		.where(eq(artifacts.id, "export"))
+		.run();
+
+	expect(listGeneratedFileHistory(owner, "v2").map(({ id }) => id)).toEqual([
+		"v2",
+		"v1",
+	]);
+	for (const id of ["foreign-artifact", "foreign-file", "stored", "export"]) {
+		expect(listGeneratedFileHistory(owner, id)).toEqual([]);
+	}
+});
