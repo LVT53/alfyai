@@ -280,7 +280,8 @@
 
 /* Keep the visible target full size when it sits by other tight controls. */
 @media (max-width: 767px), (pointer: coarse) {
-	.btn-touch {
+	.btn-touch,
+	:is(.btn-icon, .btn-icon-bare).btn-touch {
 		min-width: 44px;
 		min-height: 44px;
 	}

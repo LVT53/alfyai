@@ -293,6 +293,57 @@ test.beforeEach(async ({ page }) => {
 	expect(language.ok(), `language -> ${language.status()}`).toBe(true);
 });
 
+test("speed and volume adjust the playing clip, and fullscreen controls wake after idle", async ({
+	page,
+}) => {
+	await openChat(page);
+	const group = player(page);
+	const clip = media(page);
+	const speed = group.getByRole("slider", { name: "Playback speed" });
+	const volumeButton = group.getByRole("button", {
+		name: "Volume",
+		exact: true,
+	});
+	const controls = group.locator(".video-player-controls");
+	await expect(clip).toHaveJSProperty("playbackRate", 1);
+	await speed.press("Home");
+	for (const rate of [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2]) {
+		await expect(clip).toHaveJSProperty("playbackRate", rate);
+		await expect(speed).toHaveAttribute("aria-valuetext", `${rate}×`);
+		if (rate < 2) await speed.press("ArrowRight");
+	}
+	await volumeButton.click();
+	const volume = group.getByRole("slider", { name: "Volume" });
+	await volume.press("Home");
+	await expect(clip).toHaveJSProperty("volume", 0);
+	await expect(clip).toHaveJSProperty("muted", true);
+	await volume.press("End");
+	await expect(clip).toHaveJSProperty("volume", 1);
+	await expect(clip).toHaveJSProperty("muted", false);
+	await volume.press("ArrowLeft");
+	await expect(clip).toHaveJSProperty("volume", 0.99);
+	await volume.press("Escape");
+	await expect(volumeButton).toBeFocused();
+	await expect(volume).toHaveCount(0);
+
+	await group.getByTestId("video-player-toggle").click();
+	await expect(clip).toHaveJSProperty("paused", false);
+	await page.mouse.move(0, 0);
+	await expect(controls).toHaveCSS("opacity", "0");
+	await group.hover({ position: { x: 8, y: 8 } });
+	await expect(controls).toHaveCSS("opacity", "1");
+	await group.getByTestId("video-player-fullscreen").click();
+	await expect
+		.poll(() => group.evaluate((el) => document.fullscreenElement === el))
+		.toBe(true);
+	await expect(controls).toHaveCSS("opacity", "0");
+	await page.mouse.move(30, 30);
+	await expect(controls).toHaveCSS("opacity", "1");
+	await group.getByTestId("video-player-toggle").click();
+	await expect(clip).toHaveJSProperty("paused", true);
+	await page.evaluate(() => document.exitFullscreen());
+});
+
 test("the card holds its box, and the player plays, seeks, loops and lets go of Tab", async ({
 	page,
 }) => {
@@ -692,7 +743,20 @@ test("the card holds its box, and the player plays, seeks, loops and lets go of 
 	await page.keyboard.press("Tab");
 	await expect(fullscreen).toBeFocused();
 	await page.keyboard.press("Tab");
-	await expect(fullscreen).not.toBeFocused();
+	const speed = player(page).getByRole("slider", { name: "Playback speed" });
+	await expect(speed).toBeFocused();
+	await page.keyboard.press("Tab");
+	const volume = player(page).getByRole("button", {
+		name: "Volume",
+		exact: true,
+	});
+	await expect(volume).toBeFocused();
+	await page.keyboard.press("Tab");
+	await expect(player(page).locator(":focus")).toHaveCount(0);
+	await page.keyboard.press("Shift+Tab");
+	await expect(volume).toBeFocused();
+	await page.keyboard.press("Shift+Tab");
+	await expect(speed).toBeFocused();
 	await page.keyboard.press("Shift+Tab");
 	await expect(fullscreen).toBeFocused();
 	await page.keyboard.press("Shift+Tab");
@@ -868,7 +932,8 @@ test("the player's and the card's buttons are 44 px targets on a coarse pointer"
 }) => {
 	const context = await browser.newContext({
 		baseURL,
-		viewport: { width: 360, height: 800 },
+		viewport: { width: 320, height: 800 },
+		reducedMotion: "reduce",
 		hasTouch: true,
 		isMobile: true,
 	});
@@ -876,7 +941,7 @@ test("the player's and the card's buttons are 44 px targets on a coarse pointer"
 	try {
 		await login(page);
 		const language = await page.request.patch("/api/settings/preferences", {
-			data: { uiLanguage: "en" },
+			data: { uiLanguage: "hu" },
 		});
 		expect(language.ok(), `language -> ${language.status()}`).toBe(true);
 		await openChat(page);
@@ -885,7 +950,7 @@ test("the player's and the card's buttons are 44 px targets on a coarse pointer"
 		const loopButton = page.getByTestId("video-player-loop");
 		const muteButton = page.getByTestId("video-player-mute");
 		await expect(scrubber).toBeVisible();
-		await expect(scrubber).toHaveAttribute("aria-label", "Position");
+		await expect(scrubber).toHaveAttribute("aria-label", "Pozíció");
 		await expect(page.getByTestId("video-player-time")).toBeVisible();
 		await expect(loopButton).toHaveAttribute("aria-pressed", "true");
 		await expect(muteButton).toHaveAttribute("aria-pressed", "false");
@@ -896,6 +961,8 @@ test("the player's and the card's buttons are 44 px targets on a coarse pointer"
 			loopButton,
 			muteButton,
 			page.getByTestId("video-player-fullscreen"),
+			player(page).getByRole("slider", { name: "Lejátszási sebesség" }),
+			player(page).getByRole("button", { name: "Hangerő", exact: true }),
 			scrubber,
 		];
 		for (const target of playerTargets) {
@@ -903,7 +970,7 @@ test("the player's and the card's buttons are 44 px targets on a coarse pointer"
 			expect(box, await target.getAttribute("data-testid")).not.toBeNull();
 			expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
 			expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
-			// Four 44 px buttons fit the portrait player at 360: none of them runs
+			// Four 44 px buttons fit the portrait player at 320: none of them runs
 			// off its right edge.
 			expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(
 				(playerBox?.x ?? 0) + (playerBox?.width ?? 0) + 1,
@@ -918,7 +985,7 @@ test("the player's and the card's buttons are 44 px targets on a coarse pointer"
 			expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
 			expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
 		}
-		// At 360 px the scrubber and its clock stay inside the player, not off the
+		// At 320 px the scrubber and its clock stay inside the player, not off the
 		// side of it.
 		const scrubberBox = await scrubber.boundingBox();
 		const timeBox = await page.getByTestId("video-player-time").boundingBox();
@@ -931,7 +998,24 @@ test("the player's and the card's buttons are 44 px targets on a coarse pointer"
 		expect((timeBox?.x ?? 0) + (timeBox?.width ?? 0)).toBeLessThanOrEqual(
 			(playerBox?.x ?? 0) + (playerBox?.width ?? 0) + 1,
 		);
+		const speed = player(page).getByRole("slider", {
+			name: "Lejátszási sebesség",
+		});
+		await speed.scrollIntoViewIfNeeded();
+		await speed.tap({ position: { x: 2, y: 22 } });
+		await expect(media(page)).toHaveJSProperty("playbackRate", 0.25);
+		await expect(speed).toHaveAttribute("aria-valuetext", "0,25×");
+		const volumeButton = player(page).getByRole("button", { name: "Hangerő" });
+		await volumeButton.tap();
+		const volume = player(page).getByRole("slider", { name: "Hangerő" });
+		await volume.tap({ position: { x: 2, y: 22 } });
+		await expect(media(page)).toHaveJSProperty("volume", 0);
+		await volumeButton.tap();
+		await expect(volume).toHaveCount(0);
 	} finally {
+		await page.request.patch("/api/settings/preferences", {
+			data: { uiLanguage: "en" },
+		});
 		await context.close();
 	}
 });
