@@ -2,7 +2,12 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { createTourUser } from "./artifact-tours-helpers";
 import { E2E_GMAIL_PILOT_ID } from "./e2e-env";
-import { expectTopmost, login, waitForMotionToSettle } from "./helpers";
+import {
+	expectTopmost,
+	login,
+	waitForHydration,
+	waitForMotionToSettle,
+} from "./helpers";
 
 // Connections redesign — a smoke test of the tab's four states, the connect
 // wizard per provider, and the detail dialog.
@@ -90,6 +95,7 @@ async function openConnectionsTab(page: Page) {
 	await page.goto("/settings?section=connections", {
 		waitUntil: "domcontentloaded",
 	});
+	await waitForHydration(page);
 	await expect(page.getByTestId("connections-locality")).toBeVisible({
 		timeout: 15000,
 	});
