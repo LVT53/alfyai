@@ -668,12 +668,19 @@ test.describe("Knowledge page", () => {
 	test("Table sorts its data columns and returns to the list when the pane narrows", async ({
 		page,
 	}) => {
-		const fixture = await seedDocument({
-			title: "Choose the Knowledge Base table",
-		});
+		const prefix = `KnowledgeTable${randomUUID().slice(0, 8)}`;
+		const titles = [`${prefix} Alpha`, `${prefix} Zebra`];
+		const fixtures: Awaited<ReturnType<typeof seedDocument>>[] = [];
 		try {
+			for (const title of titles) {
+				fixtures.push(await seedDocument({ title }));
+			}
 			await page.setViewportSize({ width: 1440, height: 900 });
 			await openKnowledgeSection(page, "documents");
+			await page
+				.getByRole("searchbox", { name: "Search documents" })
+				.fill(prefix);
+			await expect(page).toHaveURL(new RegExp(`[?&]q=${prefix}`));
 			await expect(page.getByRole("table", { name: "Documents" })).toHaveCount(
 				0,
 			);
@@ -691,13 +698,24 @@ test.describe("Knowledge page", () => {
 			await expect(
 				table.getByRole("columnheader", { name: "Name" }),
 			).toHaveAttribute("aria-sort", "ascending");
+			const names = new RegExp(`^${prefix}`);
+			const tableNames = table.getByRole("button", { name: names });
+			await expect(tableNames).toHaveCount(2);
+			await expect(tableNames.nth(0)).toHaveAccessibleName(titles[0]);
+			await expect(tableNames.nth(1)).toHaveAccessibleName(titles[1]);
+
 			await page.setViewportSize({ width: 390, height: 844 });
 			await expect(table).toHaveCount(0);
-			await expect(
-				page.getByRole("button", { name: fixture.title, exact: true }),
-			).toBeVisible();
+			const listNames = page
+				.getByRole("list")
+				.getByRole("button", { name: names });
+			await expect(listNames).toHaveCount(2);
+			await expect(listNames.nth(0)).toHaveAccessibleName(titles[0]);
+			await expect(listNames.nth(1)).toHaveAccessibleName(titles[1]);
 		} finally {
-			await cleanUpConversation(fixture.conversationId);
+			await Promise.all(
+				fixtures.map((fixture) => cleanUpConversation(fixture.conversationId)),
+			);
 		}
 	});
 
