@@ -1182,6 +1182,137 @@ test.describe("T8 live — a real edit_artifact call reaches the open panel", ()
 		}
 	});
 
+	test("the held landing locks named parts and rebases an in-flight stale save", async ({
+		page,
+	}) => {
+		await login(page);
+		const previousModel = await snapshotUserModelPreference(page);
+		const provider = await createTemporaryFakeProviderModel(
+			page,
+			fakeProvider.baseURL,
+		);
+		const releaseSave = Promise.withResolvers<void>();
+		const releaseLanding = Promise.withResolvers<void>();
+		try {
+			await updateUserModelPreference(page, provider.selectedModel);
+			const conversationId = await createEmptyConversation(page);
+			const artifactId = await seedDocument({
+				conversationId,
+				title: "Held landing",
+				markdown: "Book the hotel.\n\nBook the flight.",
+			});
+			const blocks = await runReadArtifactTool({
+				userId: await testUserId(),
+				conversationId,
+				artifactId,
+				detail: "blocks",
+				abortSignal: new AbortController().signal,
+			});
+			expect(blocks.modelPayload.success).toBe(true);
+			if (!blocks.modelPayload.success || !("blocks" in blocks.modelPayload)) {
+				throw new Error("Missing Document snapshot");
+			}
+			const [hotel, flight] = blocks.modelPayload.blocks as Array<{
+				blockId: string;
+				hash: string;
+			}>;
+			expect(hotel).toBeDefined();
+			expect(flight).toBeDefined();
+			await openChatAndReload(page, conversationId);
+			const shell = await openDocumentFromPanel(page);
+			const editor = shell.locator(".document-editor-host .document-content");
+			const firstSave = Promise.withResolvers<void>();
+			const landing = Promise.withResolvers<string>();
+			const saves: { expectVersion: number; body: string }[] = [];
+			const isBody = (url: URL) =>
+				url.pathname === `/api/artifacts/${artifactId}/body`;
+			await page.route(isBody, async (route) => {
+				if (route.request().method() !== "PATCH") return route.continue();
+				saves.push(route.request().postDataJSON());
+				if (saves.length !== 1) return route.continue();
+				firstSave.resolve();
+				await releaseSave.promise;
+				return route.continue();
+			});
+			await page.route(
+				(url) => url.pathname === `/api/artifacts/${artifactId}`,
+				async (route) => {
+					if (route.request().method() !== "GET") return route.continue();
+					const response = await route.fetch();
+					const result = await response.json();
+					if (result.artifact?.body?.includes("Book the hotel by Friday.")) {
+						landing.resolve(result.artifact.body);
+						await releaseLanding.promise;
+					}
+					await route.fulfill({ response });
+				},
+			);
+
+			const hotelText = editor.getByText("Book the hotel.", { exact: true });
+			await hotelText.click();
+			await page.keyboard.press("End");
+			await page.keyboard.insertText(" My own plan.");
+			await firstSave.promise;
+			await sendMessage(
+				page,
+				`${AI_SMOKE_EDIT_ARTIFACT_MARKER} ${encodeEditArtifactScenarioPayload({
+					artifactId,
+					applyBlockId: hotel.blockId,
+					applyBaseHash: hotel.hash,
+					refuseBlockId: flight.blockId,
+					secondBaseHash: flight.hash,
+				})}`,
+			);
+			expect(await landing.promise).toContain("Book the flight on Monday.");
+			const locked = editor
+				.locator(".block-lock")
+				.filter({ hasText: "Book the hotel. My own plan." });
+			await expect(locked).toBeVisible();
+			await locked.click();
+			await page.keyboard.press("Home");
+			await page.keyboard.insertText("Blocked input");
+			await expect(locked).not.toContainText("Blocked input");
+
+			const outdatedSave = page.waitForResponse(
+				(response) =>
+					response.request().method() === "PATCH" &&
+					isBody(new URL(response.url())) &&
+					response.status() === 409,
+			);
+			releaseSave.resolve();
+			const stale = await outdatedSave;
+			expect(["stale", "version_conflict"]).toContain(
+				(await stale.json()).reason,
+			);
+			expect(saves).toHaveLength(1);
+			await expect(shell.locator(".document-save-banner")).toHaveCount(0);
+
+			releaseLanding.resolve();
+			await expect(editor.locator(".block-lock")).toHaveCount(0);
+			await expect(editor).toContainText("Book the hotel. My own plan.");
+			await expect(editor).toContainText("Book the flight on Monday.");
+			await expect(editor.locator(".change-mark")).toHaveText(/on Monday/);
+			await expect(
+				shell.getByRole("region", { name: "Alfy changed 2 parts" }),
+			).toContainText("Kept your typing in 1 part");
+			await expect
+				.poll(() => readStoredBody(artifactId))
+				.toContain("Book the hotel. My own plan.");
+			expect(await readStoredBody(artifactId)).toContain(
+				"Book the flight on Monday.",
+			);
+			expect(saves).toHaveLength(2);
+			expect(saves[1].expectVersion).toBeGreaterThan(saves[0].expectVersion);
+			await expect(shell.locator(".document-save-banner")).toHaveCount(0);
+		} finally {
+			releaseSave.resolve();
+			releaseLanding.resolve();
+			await page.unrouteAll({ behavior: "wait" });
+			await updateUserModelPreference(page, previousModel);
+			await deleteTemporaryProvider(page, provider.providerId);
+		}
+	});
+
 	test("marks only new words, shows the refusal in the bar, and keeps the marks through reload until Done", async ({
 		page,
 	}) => {

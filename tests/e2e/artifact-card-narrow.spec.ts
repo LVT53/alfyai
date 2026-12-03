@@ -819,6 +819,29 @@ test.describe("the in-chat artifact card at a docked panel's narrow chat column"
 		await useEnglish();
 	});
 
+	for (const width of [1440, 390]) {
+		test(`Document and File cards fill the same chat column at ${width}px`, async ({
+			page,
+		}) => {
+			await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+			await login(page);
+			const conversationId = await seedChat(page);
+			await openChatAndReload(page, conversationId);
+			const documentCard = card(page, TITLES.reviewed);
+			const fileCard = page.getByTestId("file-production-card").first();
+			await expect(documentCard).toBeVisible();
+			await expect(fileCard).toBeVisible();
+			await waitForStableBoundingBox(documentCard);
+			await waitForStableBoundingBox(fileCard);
+			const documentBox = await documentCard.boundingBox();
+			const fileBox = await fileCard.boundingBox();
+			if (!documentBox || !fileBox)
+				throw new Error("Both card widths must be measurable");
+			expect(Math.abs(documentBox.width - fileBox.width)).toBeLessThan(1);
+			expect(Math.abs(documentBox.x - fileBox.x)).toBeLessThan(1);
+		});
+	}
+
 	for (const width of WIDTHS) {
 		test(`every card keeps its action on a row of its own and its meta line on one line (${width} px, panel docked, Hungarian)`, async ({
 			page,
