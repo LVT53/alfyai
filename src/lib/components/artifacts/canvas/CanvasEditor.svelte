@@ -1164,7 +1164,7 @@ $effect(() => {
 	.canvas-editor__skeleton {
 		position: relative;
 		flex: 1 1 auto;
-		min-height: 320px;
+		min-height: 0;
 		background-color: var(--surface-page);
 		background-image: radial-gradient(
 			color-mix(in srgb, var(--text-primary) 15%, transparent) 1px,

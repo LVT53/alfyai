@@ -148,6 +148,38 @@ export function selectionPillPlacement(
 		const compact = candidates().fit;
 		if (compact)
 			return { ...placed(compact.side, compact.centreX), overflow: true };
+		// A keyboard can leave less height than the block and its two bars.
+		// Dock the overflow action in the nearest free corner of the visible pane.
+		const topEdges = [PANE_EDGE_GAP, pane.height - PANE_EDGE_GAP - size.height];
+		const obstacles = [
+			...controls,
+			...(toolbar ? [toolbar] : []),
+			...(avoid ? [avoid] : []),
+		];
+		for (const obstacle of obstacles)
+			topEdges.push(
+				obstacle.top - AVOID_GAP - size.height,
+				obstacle.bottom + AVOID_GAP,
+			);
+		const horizontal = [inside(screenCentre), inside(0), inside(pane.width)];
+		for (const top of topEdges) {
+			for (const x of horizontal) {
+				const rect = {
+					left: x - size.width / 2,
+					right: x + size.width / 2,
+					top,
+					bottom: top + size.height,
+				};
+				if (fits(rect) && (!toolbar || !rectsMeet(rect, toolbar, AVOID_GAP))) {
+					return {
+						side: "below",
+						x: (x - camera.x) / camera.zoom,
+						y: (top - GAP - camera.y) / camera.zoom,
+						overflow: true,
+					};
+				}
+			}
+		}
 	}
 	const found = ordinary.fit ?? ordinary.fallback;
 	return placed(found.side, found.centreX);

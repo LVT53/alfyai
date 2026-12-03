@@ -1436,7 +1436,7 @@ function minimapColor(node: {
 		isolation: isolate;
 		flex: 1 1 auto;
 		width: 100%;
-		min-height: 320px;
+		min-height: 0;
 		overflow: hidden;
 		background: var(--surface-page);
 	}

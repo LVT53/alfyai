@@ -11,6 +11,7 @@ import {
 	placeInPane,
 	settledCamera,
 } from "./artifact-canvas-helpers";
+import { expectTopmost } from "./helpers";
 
 // The block a reader types in stays in view when the on-screen keyboard opens
 // (TR-D4). TR-D3 made a board stop moving at the reader's first touch, which
@@ -169,11 +170,11 @@ test.describe("on a phone, when the keyboard opens over the note being typed in"
 		expect(after.y).toBeCloseTo(placed.y, 1);
 	});
 
-	test("typing in the lowest note pans without zoom when the toolbar wraps at 320 pixels", async ({
+	test("typing in the lowest note pans without zoom at 320 pixels", async ({
 		page,
 	}) => {
 		await page.setViewportSize({ ...PHONE, width: 320 });
-		await openBoard(page, "Lowest note with a wrapped toolbar");
+		await openBoard(page, "Lowest note at 320 pixels");
 		const fitted = await settledCamera(page);
 		// Select with a finger; the Edit button leaves the note's connection handles available.
 		const at = await centreOf(page, "note-6");
@@ -189,6 +190,36 @@ test.describe("on a phone, when the keyboard opens over the note being typed in"
 		expectLifted(await settledCamera(page), fitted);
 		await expectSmallMargin(page, note);
 	});
+
+	for (const width of [320, 390]) {
+		test(`Zoom, the toolbar and selection actions receive taps with ${width} × 364px visible`, async ({
+			page,
+		}) => {
+			await page.setViewportSize({ width, height: width === 320 ? 700 : 844 });
+			await openBoard(page, "A short visible board");
+			const note = await centreOf(page, "note-6");
+			await page.touchscreen.tap(note.x, note.y);
+			await page.getByTestId("canvas-node-edit").tap();
+			await expect(
+				page.locator(BLOCK("note-6")).locator("textarea"),
+			).toBeFocused();
+			await page.setViewportSize({ width, height: 364 });
+			for (const id of [
+				"canvas-zoom-in",
+				"canvas-tool-comment",
+				"canvas-selection-overflow",
+			]) {
+				await expectTopmost(page.getByTestId(id), {
+					probe: "center",
+					message: `${id} is above the docked composer`,
+				});
+			}
+			await page.getByTestId("canvas-selection-overflow").tap();
+			await expect(
+				page.getByRole("menuitem", { name: /Ask Alfy/i }),
+			).toBeVisible();
+		});
+	}
 
 	test("a note in the row the toolbar sits over is lifted clear of it", async ({
 		page,

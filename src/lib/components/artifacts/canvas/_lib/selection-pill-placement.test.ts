@@ -321,3 +321,21 @@ describe("where the selection's pill stands clear of the controls over the board
 		expect(placement.side).toBe("below");
 	});
 });
+
+it("docks the overflow action inside the short pane beside the block toolbar", () => {
+	const placement = selectionPillPlacement(
+		{ x: 210, y: 14, width: 148, height: 47 },
+		CAMERA,
+		{ width: 390, height: 168 },
+		{
+			size: { width: 263, height: 52 },
+			overflowSize: { width: 44, height: 44 },
+			toolbar: { left: 93, top: 8, right: 382, bottom: 60 },
+			controls: [
+				{ left: 190, top: 50, right: 378, bottom: 100 },
+				{ left: 7, top: 102, right: 383, bottom: 156 },
+			],
+		},
+	);
+	expect(placement).toEqual({ side: "below", x: 30, y: -6, overflow: true });
+});
