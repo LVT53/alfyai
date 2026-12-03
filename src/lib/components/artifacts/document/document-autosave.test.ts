@@ -29,6 +29,20 @@ describe("createDocumentAutosave", () => {
 		expect(save).toHaveBeenCalledWith("abc");
 	});
 
+	it("flushes pending text with a keepalive request without waiting for the debounce", async () => {
+		const save = vi.fn().mockResolvedValue({ ok: true, version: 2 });
+		const autosave = createDocumentAutosave({ save, delayMs: 800 });
+		autosave.schedule("Latest draft");
+		await autosave.flush({ keepalive: true });
+		expect(save).toHaveBeenCalledExactlyOnceWith(
+			"Latest draft",
+			undefined,
+			true,
+		);
+		await vi.advanceTimersByTimeAsync(800);
+		expect(save).toHaveBeenCalledTimes(1);
+	});
+
 	it("uses the default 800ms delay when none is given", async () => {
 		const save = vi.fn().mockResolvedValue({ ok: true, version: 1 });
 		const autosave = createDocumentAutosave({ save });

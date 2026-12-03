@@ -650,6 +650,29 @@ describe("artifacts client API", () => {
 	});
 
 	describe("saveArtifactBody (Slice 1, T7)", () => {
+		it.each([
+			["ordinary text", true],
+			["á".repeat(34_000), false],
+		])(
+			"uses keepalive only when the encoded request fits",
+			async (body, keepalive) => {
+				const fetchMock = vi
+					.fn()
+					.mockResolvedValue(
+						new Response(JSON.stringify({ ok: true, version: 3 })),
+					);
+				await saveArtifactBody("artifact-1", body, 2, null, fetchMock, {
+					keepalive: true,
+				});
+				const request = fetchMock.mock.calls[0][1] as RequestInit;
+				expect(request.keepalive ?? false).toBe(keepalive);
+				expect(JSON.parse(String(request.body))).toEqual({
+					body,
+					expectVersion: 2,
+				});
+			},
+		);
+
 		it("PATCHes the body route and returns the new version on success", async () => {
 			const fetchMock = vi.fn(async () =>
 				jsonResponse({ ok: true, version: 3 }),

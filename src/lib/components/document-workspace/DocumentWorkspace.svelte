@@ -2656,6 +2656,7 @@ $effect(() => {
 			<button
 				type="button"
 				class="btn-icon-bare workspace-comments-button"
+				class:workspace-note-button={activeArtifactKind === "document"}
 				data-testid="artifact-comments-button"
 				onclick={() => bodyPanelActions?.toggleComments?.()}
 				aria-pressed={documentCommentsShown}
@@ -2669,6 +2670,9 @@ $effect(() => {
 					: $t(documentCommentsShown ? 'artifacts.document.margin.hide' : 'artifacts.document.margin.show')}
 			>
 				<MessageSquareText size={18} strokeWidth={2} aria-hidden="true" />
+				{#if activeArtifactKind === 'document'}
+					<span class="workspace-note-label" aria-hidden="true">{$t('artifacts.document.note.title')}</span>
+				{/if}
 				{#if documentOpenCommentCount > 0}
 					<span class="workspace-comments-count" aria-hidden="true">{documentOpenCommentCount}</span>
 				{/if}
@@ -3422,6 +3426,25 @@ $effect(() => {
 	   `.btn-icon .count` uses. */
 	.workspace-comments-button {
 		position: relative;
+	}
+
+	.workspace-note-button {
+		width: auto;
+		gap: var(--space-xs);
+		padding-inline: var(--space-xs);
+	}
+
+	.workspace-note-label {
+		font-size: var(--text-xs);
+		white-space: nowrap;
+	}
+
+	.workspace-note-button .workspace-comments-count {
+		position: static;
+	}
+
+	@media (max-width: 359px) {
+		.workspace-note-label { display: none; }
 	}
 
 	/* Pressed = the comments are showing. The mockup's own `.btn-icon.is-on`:

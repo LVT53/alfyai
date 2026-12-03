@@ -218,6 +218,13 @@ let {
 		padding-bottom: calc(0.4375rem + env(safe-area-inset-bottom, 0px));
 	}
 
+	.review-bar.is-document.is-docked {
+		border: 1px solid var(--border-default);
+		border-radius: 14px;
+		box-shadow: var(--shadow-md);
+		padding-bottom: 0.4375rem;
+	}
+
 	/* The message is the part that gives way: a small basis instead of the
 	   mockup's 260px, so the controls never wrap under it. */
 	.review-bar-msg {

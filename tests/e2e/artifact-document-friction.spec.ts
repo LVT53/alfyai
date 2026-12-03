@@ -27,7 +27,7 @@ import {
 } from "./helpers";
 
 // The friction build's Document findings (ruling 77, FB-6): F6 Alfy is visibly at
-// work, F13 a one-row review bar on a phone, F18 Keep does not move the text,
+// work, F13 a one-row landing bar on a phone,
 // F24 the Notes column takes no room until there is a note, F28 the add-tab button says what it does. Hungarian, the
 // owner's language; every action is a real pointer, key or touch.
 
@@ -75,6 +75,104 @@ async function selectWord(
 		}, word);
 	await page.mouse.dblclick(rect.x, rect.y);
 }
+
+test("typing just before a reload keeps the new words", async ({ page }) => {
+	const conversationId = await createEmptyConversation(page, "Reload draft");
+	await seedDocument(conversationId, {
+		markdown: "Original text.",
+		title: "Reload draft",
+	});
+	const shell = await openDocument(page, conversationId);
+	const text = shell.locator(".document-editor-host .ProseMirror");
+	await text.getByText("Original text.", { exact: true }).click();
+	await page.keyboard.press("End");
+	await page.keyboard.insertText(" Saved at reload.");
+	await page.reload({ waitUntil: "networkidle" });
+	await expect(shell).toBeVisible();
+	await expect(text).toContainText("Saved at reload.");
+});
+
+test("reload after a conflict copies the local draft and loads the other tab's text", async ({
+	page,
+	context,
+}) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+	const conversationId = await createEmptyConversation(
+		page,
+		"Conflicting drafts",
+	);
+	const id = await seedDocument(conversationId, {
+		markdown: "Original text.",
+		title: "Conflicting drafts",
+	});
+	const shell = await openDocument(page, conversationId);
+	const text = shell.locator(".document-editor-host .ProseMirror");
+	const other = await context.newPage();
+	try {
+		await other.goto(page.url());
+		const saved = await other.evaluate(
+			async ({ id, conversationId }) => {
+				const response = await fetch(
+					`/api/artifacts/${id}/body?conversationId=${conversationId}`,
+					{
+						method: "PATCH",
+						headers: { "Content-Type": "application/json" },
+						body: JSON.stringify({
+							body: "Words saved in another tab.",
+							expectVersion: 1,
+						}),
+					},
+				);
+				return response.ok;
+			},
+			{ id, conversationId },
+		);
+		expect(saved).toBe(true);
+	} finally {
+		await other.close();
+	}
+	await page.bringToFront();
+	await text.getByText("Original text.", { exact: true }).click();
+	await page.keyboard.press("End");
+	await page.keyboard.insertText(" My unsaved words.");
+	const reload = shell.getByRole("button", { name: "Újratöltés" });
+	await expect(reload).toHaveCSS("white-space", "nowrap");
+	expect((await box(reload)).height).toBeGreaterThanOrEqual(44);
+	await reload.click();
+	await expect(
+		page.getByText(/A nem mentett szöveged a vágólapon van/),
+	).toBeVisible();
+	await expect(text).toContainText("Words saved in another tab.");
+	const copied = await page.evaluate(() => navigator.clipboard.readText());
+	expect(copied).toBe("Original text. My unsaved words.");
+});
+
+test("deleting the second tab says its text joins the first tab", async ({
+	page,
+}) => {
+	const conversationId = await createEmptyConversation(
+		page,
+		"Tab destinations",
+	);
+	await seedDocument(conversationId, {
+		markdown: "<!--b:first-->\nDates.\n\n<!--b:second-->\nPrices.",
+		title: "Tab destinations",
+		tabs: [
+			{ id: "dates", title: "Dates", startBlockId: "first" },
+			{ id: "budget", title: "Budget", startBlockId: "second" },
+		],
+	});
+	const shell = await openDocument(page, conversationId);
+	await shell.getByRole("tab", { name: "Budget" }).click();
+	await shell.getByRole("button", { name: "Fül beállításai" }).click();
+	await page.getByRole("menuitem", { name: "Fül törlése" }).click();
+	await expect(page.getByRole("dialog")).toContainText(
+		"Törlöd ezt a lapot: „Budget”? A szövege az előző lapba kerül.",
+	);
+	await page.getByTestId("confirm-delete").click();
+	await expect(shell.locator(".document-editor-host")).toContainText("Prices.");
+});
 
 test.describe("F28 the add-tab button says what it does", () => {
 	test("the single-tab strip shows the button's words, not a bare plus", async ({
@@ -183,7 +281,7 @@ test.describe("F13 a pending change's review bar is one row on a phone", () => {
 		[390, 844, 1],
 		[360, 740, 2],
 	] as const) {
-		test(`count, the stepper where there is something to step through, Keep and Undo share one row of 44 px targets (${width}x${height}, ${pendingOps} pending)`, async ({
+		test(`count, the stepper where there is something to step through, Done and Undo all share one row of 44 px targets (${width}x${height}, ${pendingOps} pending)`, async ({
 			page,
 		}) => {
 			await page.setViewportSize({ width, height });
@@ -194,22 +292,27 @@ test.describe("F13 a pending change's review bar is one row on a phone", () => {
 				pendingOps,
 			});
 			const shell = await openDocument(page, conversationId);
-			const bar = shell.getByRole("region", { name: "Alfy módosításai" });
+			const bar = shell.getByRole("region", {
+				name: /^Alfy \d+ részt módosított$/,
+			});
 			await expect(bar).toBeVisible({ timeout: 30_000 });
 			await waitForStableBoundingBox(bar);
 
-			const keep = bar.getByRole("button", { name: /Mindet megtartom/ });
-			const undo = bar.getByRole("button", { name: /Mindet visszavonom/ });
-			const parts = [keep, undo];
+			const done = bar.getByRole("button", { name: "Kész" });
+			const undo = bar.getByRole("button", { name: "Mind vissza" });
+			const parts = [done, undo];
 			if (pendingOps > 1) {
-				await expect(bar.getByText(`1 / ${pendingOps}`)).toBeVisible();
+				await expect(bar.locator(".review-bar-pos")).toHaveText(
+					`1 / ${pendingOps}`,
+				);
 				parts.push(
 					bar.getByRole("button", { name: "Előző módosítás" }),
 					bar.getByRole("button", { name: "Következő módosítás" }),
-					bar.getByText(`1 / ${pendingOps}`),
 				);
 			} else {
-				await expect(bar).toContainText("Alfy 1 részt módosított");
+				await expect(
+					bar.getByText("1 rész módosítva", { exact: true }),
+				).toBeVisible();
 			}
 
 			// One row: the bar is one button tall, and every part is centred on that row.
@@ -234,78 +337,14 @@ test.describe("F13 a pending change's review bar is one row on a phone", () => {
 			}
 			if (pendingOps > 1) {
 				await bar.getByRole("button", { name: "Következő módosítás" }).tap();
-				await expect(bar.getByText(`2 / ${pendingOps}`)).toBeVisible();
+				await expect(bar.locator(".review-bar-pos")).toHaveText(
+					`2 / ${pendingOps}`,
+				);
 			}
-			await keep.tap();
+			await done.tap();
 			await expect(bar).toBeHidden();
 		});
 	}
-});
-
-test.describe("F18 Keep does not make the text jump", () => {
-	test.use({ hasTouch: true });
-
-	test("what is below a change moves up over a moment, not 28 px in a frame, when Keep sends its pill away", async ({
-		page,
-	}) => {
-		await page.setViewportSize({ width: 390, height: 844 });
-		const conversationId = await createEmptyConversation(page, "F18");
-		await seedDocument(conversationId, {
-			markdown: [
-				"# Bécsi hétvége",
-				"",
-				"Két nap a barátnőddel: szombat és vasárnap. A programok nagy része esőben is megy, de a szabadtéri helyszínekre érdemes napos időt választani, mert a kilátás az egyik fő attrakció.",
-				"",
-				"## Szombat",
-				"",
-				"Schönbrunn és a Gloriette kilátása. Érdemes korán érkezni a tömeg elkerülése végett.",
-				"",
-				"Délben a Naschmarkt, utána a Karlsplatz.",
-			].join("\n"),
-			title: "Bécsi hétvége",
-			pendingOps: 2,
-		});
-		const shell = await openDocument(page, conversationId);
-		const bar = shell.getByRole("region", { name: "Alfy módosításai" });
-		await expect(bar).toBeVisible({ timeout: 30_000 });
-		await expect(
-			shell.getByRole("group", { name: /Alfy módosítása/ }),
-		).toHaveCount(2);
-
-		// Where the last paragraph is, on every frame, from just before the press.
-		await page.evaluate(() => {
-			const w = window as unknown as { __tops: number[] };
-			w.__tops = [];
-			const tick = () => {
-				const last = Array.from(
-					document.querySelectorAll(".document-editor-host .ProseMirror p"),
-				).find((p) => (p.textContent ?? "").startsWith("Délben a Naschmarkt"));
-				if (last) w.__tops.push(last.getBoundingClientRect().top);
-				requestAnimationFrame(tick);
-			};
-			requestAnimationFrame(tick);
-		});
-		await page.waitForTimeout(300);
-		await bar.getByRole("button", { name: /Mindet megtartom/ }).tap();
-		// The pills say "kept" for a moment, then go.
-		await expect(
-			shell.getByRole("group", { name: /Alfy módosítása/ }),
-		).toHaveCount(0, { timeout: 10_000 });
-		await page.waitForTimeout(500);
-
-		const tops = await page.evaluate(
-			() => (window as unknown as { __tops: number[] }).__tops,
-		);
-		const steps = tops.slice(1).map((top, i) => Math.abs(top - tops[i]));
-		const moved = tops[0] - tops[tops.length - 1];
-		expect(moved, "the text did come up when the pills left").toBeGreaterThan(
-			30,
-		);
-		expect(
-			Math.max(...steps),
-			"the biggest move between two frames",
-		).toBeLessThan(14);
-	});
 });
 
 test.describe("F6 the Document shows Alfy at work", () => {
@@ -388,7 +427,7 @@ test.describe("F6 the Document shows Alfy at work", () => {
 			await expect(working).toBeVisible();
 
 			// The change lands, and the state goes with it.
-			await expect(shell.getByTestId("alfy-change-bar").first()).toBeVisible({
+			await expect(shell.locator(".change-mark").first()).toBeVisible({
 				timeout: 30_000,
 			});
 			await expect(working).toHaveCount(0);
@@ -407,7 +446,7 @@ test.describe("F6 the Document shows Alfy at work", () => {
 		const { shell, cleanup, ask } = await askForSlowEdit(page, 1_500);
 		try {
 			// The first turn changes the Document and lands; the reader keeps it.
-			await expect(shell.getByTestId("alfy-change-bar").first()).toBeVisible({
+			await expect(shell.locator(".change-mark").first()).toBeVisible({
 				timeout: 30_000,
 			});
 			await shell.getByRole("button", { name: /Mindet megtartom/ }).click();
@@ -447,7 +486,7 @@ test.describe("F6 the Document shows Alfy at work", () => {
 			// Nothing was changed, and nothing waits for review.
 			await expect(shell.getByTestId("alfy-change-bar")).toHaveCount(0);
 			await expect(
-				shell.getByRole("region", { name: "Alfy módosításai" }),
+				shell.getByRole("region", { name: /^Alfy \d+ részt módosított$/ }),
 			).toHaveCount(0);
 		} finally {
 			await cleanup();

@@ -306,6 +306,11 @@ const artifactsDict = {
 		"artifacts.document.versions.byAlfy": "Alfy",
 		"artifacts.document.versions.conflict":
 			"This document changed elsewhere. Reload to see the current text.",
+		"artifacts.document.conflict.reload": "Reload",
+		"artifacts.document.conflict.copied":
+			"Your unsaved words are on the clipboard. Paste them where you want them.",
+		"artifacts.document.conflict.copyFailed":
+			"Could not copy your words. Your unsaved text is still in the document.",
 		// The lazy editor's shell and toolbar (Slice 1, T7).
 		"artifacts.document.editor.placeholder": "Write anything, or ask Alfy to.",
 		"artifacts.document.emptyState":
@@ -436,7 +441,10 @@ const artifactsDict = {
 		"artifacts.document.tab.menu": "Tab options",
 		"artifacts.document.tab.rename": "Rename",
 		"artifacts.document.tab.delete": "Delete tab",
-		"artifacts.document.tab.deleteConfirm": "Delete “{name}” and its text?",
+		"artifacts.document.tab.deleteConfirm":
+			"Delete the tab “{name}”? Its text joins the tab before it.",
+		"artifacts.document.tab.deleteConfirmFirst":
+			"Delete the tab “{name}”? Its text joins the tab after it.",
 		"artifacts.document.tab.renamePrompt": "Rename this tab",
 		"artifacts.document.tab.newTabTitle": "New section",
 		// The tab strip's own open-comment badge (rd/review-2-5.md:223-228):
@@ -533,6 +541,8 @@ const artifactsDict = {
 		"artifacts.document.note.add": "Note",
 		"artifacts.document.note.title": "Notes",
 		"artifacts.document.note.count": "Notes ({count})",
+		"artifacts.document.note.sheetDescription":
+			"Your own notes on this Document. Alfy does not read them.",
 		"artifacts.document.note.placeholder": "Write a note…",
 		"artifacts.document.note.save": "Save",
 		"artifacts.document.note.edit": "Edit",
@@ -1459,6 +1469,11 @@ const artifactsDict = {
 		"artifacts.document.versions.byAlfy": "Alfy",
 		"artifacts.document.versions.conflict":
 			"Ez a dokumentum máshol megváltozott. Töltsd újra a jelenlegi szövegért.",
+		"artifacts.document.conflict.reload": "Újratöltés",
+		"artifacts.document.conflict.copied":
+			"A nem mentett szöveged a vágólapon van. Illeszd be, ahová szeretnéd.",
+		"artifacts.document.conflict.copyFailed":
+			"Nem sikerült a vágólapra másolni. A nem mentett szöveged még a dokumentumban van.",
 		"artifacts.document.editor.placeholder": "Írj bármit, vagy kérd meg Alfyt.",
 		"artifacts.document.emptyState":
 			"Üres dokumentum. Kezdj el írni, vagy kérd meg Alfyt, hogy megírja.",
@@ -1565,7 +1580,9 @@ const artifactsDict = {
 		"artifacts.document.tab.rename": "Átnevezés",
 		"artifacts.document.tab.delete": "Fül törlése",
 		"artifacts.document.tab.deleteConfirm":
-			"Törlöd a(z) „{name}” fület és a szövegét?",
+			"Törlöd ezt a lapot: „{name}”? A szövege az előző lapba kerül.",
+		"artifacts.document.tab.deleteConfirmFirst":
+			"Törlöd ezt a lapot: „{name}”? A szövege a következő lapba kerül.",
 		"artifacts.document.tab.renamePrompt": "Nevezd át ezt a fület",
 		"artifacts.document.tab.newTabTitle": "Új szakasz",
 		// No ICU plural here either, same reasoning as cardSubtitle above.
@@ -1636,6 +1653,8 @@ const artifactsDict = {
 		"artifacts.document.note.add": "Jegyzet",
 		"artifacts.document.note.title": "Jegyzetek",
 		"artifacts.document.note.count": "Jegyzetek ({count})",
+		"artifacts.document.note.sheetDescription":
+			"Saját jegyzeteid ehhez a dokumentumhoz. Alfy nem olvassa őket.",
 		"artifacts.document.note.placeholder": "Írj egy jegyzetet…",
 		"artifacts.document.note.save": "Mentés",
 		"artifacts.document.note.edit": "Szerkesztés",

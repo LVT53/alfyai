@@ -29,6 +29,8 @@ function loadEditorModule(): Promise<typeof DocumentEditorModule> {
 }
 </script>
 
+<svelte:document onvisibilitychange={saveWhenHidden} />
+
 <script lang="ts">
 /**
  * The Document body the panel's registry loads (Feature 2 · Artifacts,
@@ -1356,6 +1358,34 @@ function reloadFromServer(): void {
 	retryLoad();
 }
 
+let copyingConflict = $state(false);
+
+async function reloadAfterConflict(): Promise<void> {
+	const current = editor;
+	if (!current || copyingConflict) return;
+	const editable = current.isEditable;
+	copyingConflict = true;
+	try {
+		current.setEditable(false, false);
+		await navigator.clipboard.writeText(current.getText({ blockSeparator: "\n\n" }));
+		if (current !== editor) return;
+		autosave?.stop();
+		showToast({ type: "success", message: $t("artifacts.document.conflict.copied") });
+		reloadFromServer();
+	} catch {
+		showToast({ type: "error", message: $t("artifacts.document.conflict.copyFailed") });
+	} finally {
+		if (current === editor && !current.isDestroyed) current.setEditable(editable, false);
+		copyingConflict = false;
+	}
+}
+
+function saveWhenHidden(): void {
+	if (document.visibilityState === "hidden" && saveNotice !== "conflict") {
+		void autosave?.flush({ keepalive: true });
+	}
+}
+
 /** Steps the review to the first change still waiting, for History's "Review" link. */
 function showFirstPendingChange(): void {
 	reviewIndex = 0;
@@ -1713,7 +1743,7 @@ function bindAutosave(id: string, conversationId: string | null): void {
 		// (`handleSaveResult` below). Without a `baseHash` at all, the route
 		// has nothing to refuse a second tab's save against, and ruling 47's
 		// coalescing means both tabs' `expectVersion` can legally agree too.
-		save: (markdown, saveOptions) =>
+		save: (markdown, saveOptions, keepalive) =>
 			saveArtifactBody(
 				id,
 				markdown,
@@ -1722,6 +1752,7 @@ function bindAutosave(id: string, conversationId: string | null): void {
 				undefined,
 				{
 					baseHash: knownBodyHash ?? undefined,
+					...(keepalive ? { keepalive } : {}),
 					// An Undo or Redo of Alfy's change records its own version summary,
 					// naming the Alfy version it acts on.
 					...(saveOptions?.summaryKind
@@ -2402,7 +2433,12 @@ function saveNoticeText(notice: SaveNotice): string {
 		</div>
 		{#if saveNotice === 'offline' || saveNotice === 'tooLarge' || saveNotice === 'conflict'}
 			<div class="document-save-banner" role="status">
-				{saveNoticeText(saveNotice)}
+				<span>{saveNoticeText(saveNotice)}</span>
+				{#if saveNotice === 'conflict'}
+					<button type="button" class="btn-secondary btn-sm conflict-reload" disabled={copyingConflict} onclick={reloadAfterConflict}>
+						{$t('artifacts.document.conflict.reload')}
+					</button>
+				{/if}
 			</div>
 		{/if}
 	</div>
@@ -2554,16 +2590,23 @@ function saveNoticeText(notice: SaveNotice): string {
 	   "sticky footer covers the last line" problem a plain `position:
 	   sticky` does not solve by itself.
 
-	   G2-B: `bottom: 0` (it floated 14px above the edge, with text showing
-	   under it), full width of the text column, and `ReviewBar`'s `docked`
-	   look: flat, a rule on top. G3: a phone gets exactly the same — it used
-	   to keep a rounded card floating 64px up (`bottom: 4rem`, side insets),
-	   with the text showing beneath it in a long document, though nothing
-	   sits in that strip on the phone shell (the toolbar is at the top). */
+	   The slot reserves the inset around the bar so text is never under an
+	   action or the docked composer. */
 	.document-review-bar-slot {
 		position: sticky;
 		bottom: 0;
 		z-index: 5;
+		padding: 0 var(--space-md) var(--space-md);
+		background-color: var(--surface-page);
+	}
+
+	@media (max-width: 767.98px) {
+		.document-review-bar-slot { padding: 0 8px 8px; }
+	}
+
+	.document-editor-host :global(.ProseMirror ::selection) {
+		background-color: var(--accent-tint-strong);
+		color: var(--text-primary);
 	}
 
 	/* `flex: 1` (not just `min-height`) so the editable canvas fills whatever
@@ -3120,7 +3163,20 @@ function saveNoticeText(notice: SaveNotice): string {
 		color: var(--text-primary);
 	}
 
+	.conflict-reload {
+		flex: 0 0 auto;
+		margin-inline-start: auto;
+		white-space: nowrap;
+	}
+
+	@media (max-width: 767.98px) {
+		.conflict-reload { min-height: 44px; }
+	}
+
 	.document-save-banner {
+		display: flex;
+		align-items: center;
+		gap: var(--space-sm);
 		padding: 0.5rem 1.25rem;
 		border-top: 1px solid var(--border-subtle);
 		color: var(--text-muted);
