@@ -83,63 +83,10 @@ import {
 import type {
 	CanvasPicturesController,
 	PicturesBoard,
-	picturesEnd,
 } from "./_lib/pictures-controller.svelte";
-import type {
-	CanvasCommentsController,
-	catcherProps,
-	pinsProps,
-	selectionPillProps,
-	toggleComments,
-} from "./_lib/comments-controller.svelte";
-import type {
-	AdoptedBoard,
-	CanvasReviewController,
-	changeLayerProps,
-	ReviewHost,
-	reviewActivity,
-	reviewEnd,
-	reviewKey,
-	reviewRestore,
-	reviewSummary,
-} from "./_lib/review-controller.svelte";
+import type { CanvasCommentsController } from "./_lib/comments-controller.svelte";
+import type { AdoptedBoard, CanvasReviewController, ReviewHost } from "./_lib/review-controller.svelte";
 import { judgeServerBoard } from "./_lib/server-board";
-import type AlfyChangeLayer from "./AlfyChangeLayer.svelte";
-import type CanvasBanners from "./CanvasBanners.svelte";
-import type CanvasComments from "./CanvasComments.svelte";
-import type CanvasDownload from "./CanvasDownload.svelte";
-import type CanvasSelectionPill from "./CanvasSelectionPill.svelte";
-import type CanvasStates from "./CanvasStates.svelte";
-import type CanvasReviewBar from "./CanvasReviewBar.svelte";
-import type CanvasReviewNotices from "./CanvasReviewNotices.svelte";
-import type CommentCatcher from "./CommentCatcher.svelte";
-import type CommentPins from "./CommentPins.svelte";
-
-/** The comment components and what wires them to the controller, once they have loaded. */
-type CommentViews = {
-	CanvasComments: typeof CanvasComments;
-	CanvasSelectionPill: typeof CanvasSelectionPill;
-	CommentCatcher: typeof CommentCatcher;
-	CommentPins: typeof CommentPins;
-	catcherProps: typeof catcherProps;
-	pinsProps: typeof pinsProps;
-	selectionPillProps: typeof selectionPillProps;
-	toggleComments: typeof toggleComments;
-};
-
-/** Alfy's change and what wires it to the controller, once the parts have loaded. */
-type ReviewViews = {
-	AlfyChangeLayer: typeof AlfyChangeLayer;
-	CanvasReviewBar: typeof CanvasReviewBar;
-	CanvasReviewNotices: typeof CanvasReviewNotices;
-	changeLayerProps: typeof changeLayerProps;
-	reviewActivity: typeof reviewActivity;
-	reviewEnd: typeof reviewEnd;
-	reviewKey: typeof reviewKey;
-	reviewRestore: typeof reviewRestore;
-	reviewSummary: typeof reviewSummary;
-};
-
 import { requestComposerQuote } from "$lib/stores/composer-quote";
 import { BLOCK_META } from "./_lib/block-meta";
 import type { I18nKey } from "$lib/i18n";
@@ -274,7 +221,7 @@ let editorEl = $state<HTMLElement | null>(null);
 // pin, or the reader presses Comment or picks the tool. Until then the header's
 // count is read off what was loaded.
 let loadedThreads = $state.raw<ArtifactComment[]>([]);
-let commentViews = $state.raw<CommentViews | null>(null);
+let commentViews = $state.raw<typeof import("./comment-parts") | null>(null);
 let comments = $state.raw<CanvasCommentsController | null>(null);
 let commentsLoading: Promise<void> | null = null;
 
@@ -615,32 +562,23 @@ function setBoardNodes(
 // state (drawing, kept, which blocks were drawn as a card); this is only the glue.
 
 let pictures = $state.raw<CanvasPicturesController | null>(null);
-let pictureViews = $state.raw<{
-	CanvasDownload: typeof CanvasDownload;
-	picturesEnd: typeof picturesEnd;
-} | null>(null);
+let pictureViews = $state.raw<typeof import("./export-parts") | null>(null);
 let picturesLoading: Promise<CanvasPicturesController | null> | null = null;
 let downloadOpen = $state(false);
 
 function ensurePictures(): Promise<CanvasPicturesController | null> {
 	picturesLoading ??= import("./export-parts")
-		.then(
-			({
-				CanvasPicturesController: Controller,
-				CanvasDownload,
-				picturesEnd,
-			}) => {
-				const controller = new Controller({
-					artifactId,
-					conversationId,
-					board: () => boardApi,
-				});
-				controller.setNodes(boardNodes);
-				pictureViews = { CanvasDownload, picturesEnd };
-				pictures = controller;
-				return controller;
-			},
-		)
+		.then((parts) => {
+			const controller = new parts.CanvasPicturesController({
+				artifactId,
+				conversationId,
+				board: () => boardApi,
+			});
+			controller.setNodes(boardNodes);
+			pictureViews = parts;
+			pictures = controller;
+			return controller;
+		})
 		// Offline, or a deploy in between: the next press tries again instead of waiting on a rejected import.
 		.catch(() => {
 			picturesLoading = null;
@@ -663,38 +601,17 @@ function toggleDownload(): void {
 
 function ensureComments(): Promise<void> {
 	commentsLoading ??= import("./comment-parts")
-		.then(
-			({
-				CanvasCommentsController: Controller,
-				CanvasComments,
-				CanvasSelectionPill,
-				CommentCatcher,
-				CommentPins,
-				catcherProps,
-				pinsProps,
-				selectionPillProps,
-				toggleComments,
-			}) => {
-				const controller = new Controller({
-					artifactId,
-					conversationId,
-					threads: loadedThreads,
-					beforePost: saveBoardNow,
-				});
-				controller.setNodes(boardNodes);
-				commentViews = {
-					CanvasComments,
-					CanvasSelectionPill,
-					CommentCatcher,
-					CommentPins,
-					catcherProps,
-					pinsProps,
-					selectionPillProps,
-					toggleComments,
-				};
-				comments = controller;
-			},
-		)
+		.then((parts) => {
+			const controller = new parts.CanvasCommentsController({
+				artifactId,
+				conversationId,
+				threads: loadedThreads,
+				beforePost: saveBoardNow,
+			});
+			controller.setNodes(boardNodes);
+			commentViews = parts;
+			comments = controller;
+		})
 		// Offline, or a deploy in between: the next press tries again instead of waiting on a rejected import.
 		.catch(() => {
 			commentsLoading = null;
@@ -710,7 +627,7 @@ function ensureComments(): Promise<void> {
 // What is true about a change (which blocks wait, whether Undo is still possible)
 // is the server's.
 
-let reviewViews = $state.raw<ReviewViews | null>(null);
+let reviewViews = $state.raw<typeof import("./review-parts") | null>(null);
 let review = $state.raw<CanvasReviewController | null>(null);
 let reviewLoading: Promise<CanvasReviewController | null> | null = null;
 
@@ -741,35 +658,12 @@ const reviewHost: ReviewHost = {
 
 function ensureReview(): Promise<CanvasReviewController | null> {
 	reviewLoading ??= import("./review-parts")
-		.then(
-			({
-				CanvasReviewController: Controller,
-				AlfyChangeLayer,
-				CanvasReviewBar,
-				CanvasReviewNotices,
-				changeLayerProps,
-				reviewActivity,
-				reviewEnd,
-				reviewKey,
-				reviewRestore,
-				reviewSummary,
-			}) => {
-				const controller = new Controller(reviewHost);
-				reviewViews = {
-					AlfyChangeLayer,
-					CanvasReviewBar,
-					CanvasReviewNotices,
-					changeLayerProps,
-					reviewActivity,
-					reviewEnd,
-					reviewKey,
-					reviewRestore,
-					reviewSummary,
-				};
-				review = controller;
-				return controller;
-			},
-		)
+		.then((parts) => {
+			const controller = new parts.CanvasReviewController(reviewHost);
+			reviewViews = parts;
+			review = controller;
+			return controller;
+		})
 		// Offline, or a deploy in between: the next change tries again instead of waiting on a rejected import.
 		.catch(() => {
 			reviewLoading = null;
@@ -976,10 +870,7 @@ let missingBlocks = $derived(
 
 // The words for what goes wrong with a board load on demand (`state-parts.ts`): the first
 // time a board cannot be shown or a saving notice is due.
-let stateViews = $state.raw<{
-	CanvasBanners: typeof CanvasBanners;
-	CanvasStates: typeof CanvasStates;
-} | null>(null);
+let stateViews = $state.raw<typeof import("./state-parts") | null>(null);
 $effect(() => {
 	if (stateViews) return;
 	if (
@@ -990,8 +881,8 @@ $effect(() => {
 		showDroppedNotice ||
 		missingBlocks.length > 0
 	) {
-		void import("./state-parts").then(({ CanvasBanners, CanvasStates }) => {
-			stateViews = { CanvasBanners, CanvasStates };
+		void import("./state-parts").then((parts) => {
+			stateViews = parts;
 		});
 	}
 });

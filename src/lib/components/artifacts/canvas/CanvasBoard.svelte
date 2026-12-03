@@ -1029,26 +1029,12 @@ let toolbarPlaced = $derived.by(() => {
 	if (!floating || readonly || grouped || pickedCount !== 1) return null;
 	const node = nodes.find((candidate) => candidate.selected);
 	if (!node) return null;
-	const box = nodeRect(node, nodes, node.measured);
-	const { x, y, zoom } = viewport;
-	const block = {
-		left: box.x * zoom + x,
-		top: box.y * zoom + y,
-		right: (box.x + box.width) * zoom + x,
-		bottom: (box.y + box.height) * zoom + y,
-	};
-	const size = toolbarSize;
-	const { rect } = floating.placeToolbar(
-		block,
+	return floating.nodeToolbarOffset(
+		nodeRect(node, nodes, node.measured),
+		viewport,
 		{ width: boardWidth, height: boardHeight },
-		size,
+		toolbarSize,
 	);
-	return {
-		rect,
-		// The library hangs it centred over the block, `TOOLBAR_OFFSET` above it.
-		dx: rect.left - ((block.left + block.right) / 2 - size.width / 2),
-		dy: rect.top - (block.top - floating.TOOLBAR_OFFSET - size.height),
-	};
 });
 let layerApi = $derived<BoardLayerApi>({
 	nodes,
@@ -1091,25 +1077,7 @@ $effect(() => {
 		zoomAside = false;
 		return;
 	}
-	const chip = boardEl
-		?.querySelector('[data-testid="canvas-zoom"]')
-		?.getBoundingClientRect();
-	// What is selected, and the box round several: the handles stand outside the blocks.
-	zoomAside =
-		chip !== undefined &&
-		[
-			...(boardEl?.querySelectorAll(
-				".svelte-flow__node.selected, [data-testid='canvas-group-box']",
-			) ?? []),
-		].some((element) => {
-			const rect = element.getBoundingClientRect();
-			return (
-				rect.left < chip.right &&
-				rect.right > chip.left &&
-				rect.top < chip.bottom &&
-				rect.bottom > chip.top
-			);
-		});
+	zoomAside = Boolean(boardEl && floating?.selectionCoversZoom(boardEl));
 });
 let showMinimap = $derived(
 	!preview && boardWidth >= MINIMAP_ABOVE && nodes.length > 0,

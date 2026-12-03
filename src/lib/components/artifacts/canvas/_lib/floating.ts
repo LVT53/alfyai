@@ -1,7 +1,7 @@
 /**
  * What the layers that float over the pane have in common (RC-3 N3): a rectangle
  * on the screen, in the pane's own pixels, and the room they leave at its edge.
- * Pure, with no imports, so the change pill's and the selection pill's geometry
+ * With no runtime dependencies, the change pill's and selection pill's geometry
  * (and the lazy entries they load with) can share it.
  */
 
@@ -82,6 +82,43 @@ export function placeToolbar(
 		Math.max(PANE_EDGE_GAP, pane.height - PANE_EDGE_GAP - size.height),
 	);
 	return { side: top === above.top ? "above" : "over", rect: at(top) };
+}
+
+/** Convert the board rectangle into pane pixels, and move the library’s centred
+ * node toolbar by exactly the difference between its default and fitted positions. */
+export function nodeToolbarOffset(
+	box: { x: number; y: number; width: number; height: number },
+	camera: { x: number; y: number; zoom: number },
+	pane: Size,
+	size: Size,
+) {
+	const { x, y, zoom } = camera;
+	const block = {
+		left: box.x * zoom + x,
+		top: box.y * zoom + y,
+		right: (box.x + box.width) * zoom + x,
+		bottom: (box.y + box.height) * zoom + y,
+	};
+	const { rect } = placeToolbar(block, pane, size);
+	return {
+		rect,
+		dx: rect.left - ((block.left + block.right) / 2 - size.width / 2),
+		dy: rect.top - (block.top - TOOLBAR_OFFSET - size.height),
+	};
+}
+
+/** Selected blocks and group handles take precedence over the floating zoom control. */
+export function selectionCoversZoom(board: HTMLElement): boolean {
+	const zoom = board
+		.querySelector('[data-testid="canvas-zoom"]')
+		?.getBoundingClientRect();
+	if (!zoom) return false;
+	const selected = board.querySelectorAll(
+		".svelte-flow__node.selected, [data-testid='canvas-group-box']",
+	);
+	return Array.from(selected).some((element) =>
+		rectsMeet(element.getBoundingClientRect(), zoom),
+	);
 }
 
 /** Whether two rectangles come within `gap` of each other (touching with no gap is not meeting). */

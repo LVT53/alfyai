@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
 	BOARD_TOOLBAR_CLEARANCE,
+	nodeToolbarOffset,
 	PANE_EDGE_GAP,
 	placeToolbar,
 	type ScreenRect,
@@ -27,6 +28,20 @@ const block = (left: number, top: number, width = 160, height = 100) =>
 		right: left + width,
 		bottom: top + height,
 	}) satisfies ScreenRect;
+
+it("moves the flow toolbar from its default anchor into the pane at the current pan and zoom", () => {
+	const placement = nodeToolbarOffset(
+		{ x: 20, y: 30, width: 80, height: 40 },
+		{ x: 5, y: -10, zoom: 0.5 },
+		PANE,
+		BAR,
+	);
+	expect(placement).toEqual({
+		rect: { left: 8, top: 37, right: 208, bottom: 75 },
+		dx: 73,
+		dy: 82,
+	});
+});
 
 describe("placeToolbar: above the block when there is room", () => {
 	it("hangs centred over the block, a gap clear of it", () => {
