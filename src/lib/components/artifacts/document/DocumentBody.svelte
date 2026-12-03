@@ -2057,10 +2057,13 @@ let focusCommentRequestToken = 0;
 function openMarkedChange(event: Event): void {
 	const target = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-alfy-change-id]") : null;
 	const id = target?.dataset.alfyChangeId;
-	if (!target || !id || !pendingChanges.has(id)) return;
+	if (!target || !id) return;
+	const index = pendingList.findIndex(([changeId]) => changeId === id);
+	if (index < 0) return;
 	if (event instanceof KeyboardEvent && event.key !== "Enter" && event.key !== " ") return;
 	event.preventDefault();
 	if (event instanceof KeyboardEvent) event.stopPropagation();
+	reviewIndex = index;
 	changePopover = { id, anchor: target };
 }
 

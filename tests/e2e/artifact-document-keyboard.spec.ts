@@ -342,7 +342,10 @@ test.describe("Keyboard: Alfy's change stays apart from the text history", () =>
 	test("Tab reaches a changed part, Enter and Space open its popover, and Escape restores focus", async ({
 		page,
 	}) => {
-		const { pm } = await seedTwoChanges(page);
+		const { pm, shell } = await seedTwoChanges(page);
+		const position = shell.locator(".review-bar-pos");
+		await shell.getByRole("button", { name: "Next change" }).click();
+		await expect(position).toHaveText("2 / 2");
 		const mark = pm.getByRole("button", { name: /Alfy edit 0/ });
 		const undo = page.getByRole("button", { name: "Undo this change" });
 		await pm.getByText("Gamma.").click();
@@ -350,6 +353,7 @@ test.describe("Keyboard: Alfy's change stays apart from the text history", () =>
 		await expect(mark).toBeFocused();
 		await page.keyboard.press("Enter");
 		await expect(undo).toBeFocused();
+		await expect(position).toHaveText("1 / 2");
 		await expect(page.getByText(/^Before/)).toHaveCount(0);
 		await page.keyboard.press("Escape");
 		await expect(undo).toBeHidden();
