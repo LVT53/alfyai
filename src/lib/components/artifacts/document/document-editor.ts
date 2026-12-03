@@ -14,26 +14,16 @@ import {
 	EMPTY_TAB_ANCHOR_PLACEHOLDER,
 	MARKER_PREFIX,
 } from "$lib/shared/artifact-document/blocks";
-import type {
-	PatchResult,
-	PatchSet,
-} from "$lib/shared/artifact-document/patch";
 import { MOTION_EASING, prefersReducedMotion } from "$lib/utils/motion";
 import {
 	type AlfyWritingTarget,
 	alfyWritingPluginKey,
-	findBlockNodeRange,
 	type RefusedLinesTarget,
 	refusedLinesPluginKey,
 	type SelectionHighlightUpdate,
 	type SelectionPendingTarget,
 	selectionPendingPluginKey,
 } from "./alfy-writing-decoration";
-import {
-	type ChangePillCallbacks,
-	type ChangePillEntry,
-	changePillPluginKey,
-} from "./change-pill-decoration";
 import {
 	BLOCK_ID_ATTR,
 	BLOCK_MARKER_NODE,
@@ -49,10 +39,7 @@ import {
 import { historyShortcutFor } from "./keyboard-shortcuts";
 import {
 	type AlfyChangeEntry,
-	applyAlfyChangeMarks,
 	keepAlfyChange,
-	type RedoBlock,
-	redoAlfyChange,
 	refusalReasonI18nKey,
 	remarkAlfyChange,
 	scrollToAlfyChange,
@@ -76,8 +63,6 @@ export interface CreateDocumentEditorOptions {
 	 * and an empty state that waited for an update would stay up over them.
 	 */
 	onEmptyChange?: (empty: boolean) => void;
-	/** Wave 2.5 Step 10: the inline pill's own Keep/Undo/Redo — see `change-pill-decoration.ts`. */
-	changePillCallbacks?: ChangePillCallbacks;
 	/**
 	 * Review 2.5 (rd/review-2-5.md:198-207): Tab from a non-collapsed
 	 * selection reached the editor's OWN next focusable DOM node first (a
@@ -106,10 +91,7 @@ export function createDocumentEditor(
 	};
 	const editor = new Editor({
 		element: options.element,
-		extensions: buildDocumentExtensions(
-			options.placeholder,
-			options.changePillCallbacks,
-		),
+		extensions: buildDocumentExtensions(options.placeholder),
 		content: options.markdown,
 		contentType: "markdown",
 		editable: options.editable ?? true,
@@ -316,27 +298,6 @@ export function setRefusedLines(
 	target: RefusedLinesTarget | null,
 ): void {
 	const tr = editor.state.tr.setMeta(refusedLinesPluginKey, target);
-	tr.setMeta("addToHistory", false);
-	tr.setMeta("preventUpdate", true);
-	editor.view.dispatch(tr);
-}
-
-/**
- * Wave 2.5 Step 10: pushes the CURRENT pending/kept/undone change list into
- * the editor — `DocumentBody.svelte`'s own `pendingChanges` map, mapped to
- * `ChangePillEntry[]`, is the one source; this is the one write side (mirrors
- * `setAlfyWritingBlock`/`setSelectionPending`/`setRefusedLines` above
- * exactly). A no-op when the editor's own extension list never registered
- * `changePillCallbacks` (`buildDocumentExtensions`'s optional third
- * argument) — `changePillPluginKey.getState` simply finds no plugin.
- */
-export type { ChangePillCallbacks, ChangePillEntry };
-
-export function setChangePills(
-	editor: Editor,
-	entries: ChangePillEntry[],
-): void {
-	const tr = editor.state.tr.setMeta(changePillPluginKey, entries);
 	tr.setMeta("addToHistory", false);
 	tr.setMeta("preventUpdate", true);
 	editor.view.dispatch(tr);
@@ -826,15 +787,6 @@ export function readSelectionAnchorContext(editor: Editor): {
 export type { AlfyChangeEntry };
 export { refusalReasonI18nKey, summarizeRefusals };
 
-/** Marks an applied patch's changed text/blocks. See `marks.ts`'s `applyAlfyChangeMarks`. */
-export function applyAlfyChanges(
-	editor: Editor,
-	result: Pick<PatchResult, "outcomes" | "inverses">,
-	patch?: PatchSet,
-): AlfyChangeEntry[] {
-	return applyAlfyChangeMarks(editor, result, patch);
-}
-
 /** Clears one change's mark, leaving its text. */
 export function keepChange(editor: Editor, changeId: string): boolean {
 	return keepAlfyChange(editor, changeId);
@@ -858,96 +810,25 @@ export function undoChange(
 	return undoAlfyChange(editor, entry, buildDocumentExtensions(""));
 }
 
-/**
- * Redo after Undo (`marks.ts`'s `redoAlfyChange`): sets the block back to the
- * text Alfy had applied and puts back the extra blocks a multi-block change
- * had produced. Its own fresh extension list per call, like `undoChange`.
- */
-export function redoChange(
-	editor: Editor,
-	entry: {
-		blockId: string;
-		appliedMarkdown: string;
-		insertedBlocks?: RedoBlock[];
-	},
-): boolean {
-	return redoAlfyChange(editor, entry, buildDocumentExtensions(""));
-}
-
-/**
- * Re-marks a whole block as an Alfy change under `changeId` — Redo (the
- * pill's own "Undone · Redo") and ruling 61's reload-restore both have no
- * op-level precision to re-derive, only "this block".
- */
+/** Marks the words this version added to a part. */
 export function remarkChange(
 	editor: Editor,
 	changeId: string,
 	blockId: string,
+	previousMarkdown?: string,
 ): boolean {
-	return remarkAlfyChange(editor, changeId, blockId);
-}
-
-/**
- * Where a block's own content ends — the position just after its last
- * character — or `null` when the block is not in the document. The pill's
- * "Undone · Redo" anchor (`ChangePillEntry.fallbackPos`) once Undo has replaced
- * the block and taken its mark with it. Read AFTER Undo: the restored text can
- * be shorter than the text the mark covered, and a position captured before
- * would then point into the next block.
- */
-export function blockContentEnd(
-	editor: Editor,
-	blockId: string,
-): number | null {
-	return findBlockNodeRange(editor.state.doc, blockId)?.contentEnd ?? null;
+	return remarkAlfyChange(
+		editor,
+		changeId,
+		blockId,
+		previousMarkdown,
+		buildDocumentExtensions(""),
+	);
 }
 
 /** Scrolls a change's mark into view ("See what Alfy did", T8.4). */
 export function scrollToChange(editor: Editor, changeId: string): boolean {
 	return scrollToAlfyChange(editor, changeId);
-}
-
-/** A block's own on-screen rect, for the pinned refusal card's own positioning (redesign §4.2 "Refusal": "pinned beside the refused line") — mirrors `changeMarkRect`'s exact shape and jsdom fallback. */
-export function blockRect(
-	editor: Editor,
-	blockId: string,
-): { top: number; left: number; right: number; bottom: number } | null {
-	const range = findBlockNodeRange(editor.state.doc, blockId);
-	if (!range) return null;
-	try {
-		const start = editor.view.coordsAtPos(range.nodeStart + 1);
-		const end = editor.view.coordsAtPos(range.contentEnd);
-		return {
-			top: start.top,
-			left: start.left,
-			right: end.right,
-			bottom: end.bottom,
-		};
-	} catch {
-		// jsdom (unit tests) does not implement real layout — a real browser
-		// always has it (Playwright exercises this for real).
-		return null;
-	}
-}
-
-/**
- * Selects a whole block's text and scrolls it into view — the refusal
- * card's "Ask again" (redesign §4.2 "Refusal"): re-surfaces the selection
- * pill at the refused line rather than reopening a composer directly, so it
- * reads as the SAME ask flow the user would reach by selecting the text
- * themselves. `true` when the block was found and selected.
- */
-export function selectAndScrollToBlock(
-	editor: Editor,
-	blockId: string,
-): boolean {
-	const range = findBlockNodeRange(editor.state.doc, blockId);
-	if (!range) return false;
-	const from = range.nodeStart + 1;
-	const to = range.contentEnd;
-	if (from >= to) return false;
-	editor.chain().focus().setTextSelection({ from, to }).scrollIntoView().run();
-	return true;
 }
 
 /**

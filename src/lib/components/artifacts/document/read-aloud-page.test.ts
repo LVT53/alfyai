@@ -44,14 +44,14 @@ describe("textRevision", () => {
 });
 
 describe("PAGE_NOT_TEXT", () => {
-	it("names the chips, Alfy's pill and tag, and the block markers", () => {
+	it("names the chips, Alfy's writing tag, and the block markers", () => {
 		document.body.innerHTML =
-			'<span class="tracker-chip"></span><span class="change-pill-mount"></span><span class="alfy-writing-tag"></span><span data-block-marker="b1"></span><span class="comment-anchor"></span>';
+			'<span class="tracker-chip"></span><span class="alfy-writing-tag"></span><span data-block-marker="b1"></span><span class="comment-anchor"></span>';
 		expect(
 			[...document.body.children].map((element) =>
 				element.matches(PAGE_NOT_TEXT),
 			),
-		).toEqual([true, true, true, true, false]);
+		).toEqual([true, true, true, false]);
 	});
 });
 

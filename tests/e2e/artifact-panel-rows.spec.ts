@@ -588,7 +588,7 @@ for (const mode of [
 test.describe("the row's time is centred when no review pill is drawn (W12)", () => {
 	test.use({ viewport: { width: 1440, height: 900 } });
 
-	test("centres the time only in the no-marker case, and keeps the time-above-pill stack otherwise", async ({
+	test("centres the time and omits review badges on Document rows", async ({
 		page,
 	}) => {
 		const user = await createTourUser("en");
@@ -656,70 +656,19 @@ test.describe("the row's time is centred when no review pill is drawn (W12)", ()
 		const reviewed = rowNamed("Reviewed plan");
 		const pending = rowNamed("Pending plan");
 		const plain = rowNamed("Plain plan");
-		await expect(reviewed).toContainText("Reviewed");
-		await expect(pending).toContainText("1 change to review");
-		await expect(plain).not.toContainText("Reviewed");
-
-		const boxes = async (locator: Locator) => {
-			const box = await locator.boundingBox();
-			expect(box, "laid out").not.toBeNull();
-			return box as NonNullable<typeof box>;
-		};
-
-		// No marker: the time is the end column's only in-flow child, so its
-		// centre is the row's centre and the end block reserves no pill width.
-		const plainBox = await boxes(plain);
-		const plainTimeBox = await boxes(plain.locator(".artifact-row-time"));
-		expect(
-			Math.abs(
-				plainTimeBox.y +
-					plainTimeBox.height / 2 -
-					(plainBox.y + plainBox.height / 2),
-			),
-			"without a review marker the time is centred in the row",
-		).toBeLessThanOrEqual(2);
-		await expect(plain.locator(".artifact-row-end")).toHaveClass(
-			/artifact-row-end-chevron/,
-		);
-		const plainEndBox = await boxes(plain.locator(".artifact-row-end"));
-		expect(
-			Math.abs(plainEndBox.width - plainTimeBox.width),
-			"the end block reserves nothing for an absent pill",
-		).toBeLessThanOrEqual(1);
-
-		// A review pill keeps the stack: the time sits above it and the row's
-		// height does not grow. (Spec W12 guarantees the no-marker centring and
-		// the unchanged stack, not an exact right-edge equality between the
-		// time and the pill — the two are aligned by the column, and any
-		// sub-pixel difference there is not what this row is about.)
-		const stackOf = async (row: Locator, pillSelector: string) => {
-			const timeBox = await boxes(row.locator(".artifact-row-time"));
-			const pillBox = await boxes(row.locator(pillSelector));
+		for (const row of [reviewed, pending, plain]) {
+			await expect(
+				row.locator(".artifact-row-pill-reviewed, .artifact-row-pill"),
+			).toHaveCount(0);
+			await expect(row.locator(".artifact-row-end")).toHaveClass(
+				/artifact-row-end-chevron/,
+			);
+			const box = await row.boundingBox();
+			const time = await row.locator(".artifact-row-time").boundingBox();
+			if (!box || !time) throw new Error("Row and time should be laid out.");
 			expect(
-				timeBox.y + timeBox.height,
-				"the time stays above the pill",
-			).toBeLessThanOrEqual(pillBox.y + 1);
-			return { rowBox: await boxes(row), timeBox, pillBox };
-		};
-		const reviewedStack = await stackOf(
-			reviewed,
-			".artifact-row-pill-reviewed",
-		);
-		const pendingStack = await stackOf(pending, ".artifact-row-pill");
-		await expect(reviewed.locator(".artifact-row-end")).not.toHaveClass(
-			/artifact-row-end-chevron/,
-		);
-		await expect(pending.locator(".artifact-row-end")).not.toHaveClass(
-			/artifact-row-end-chevron/,
-		);
-		for (const [name, stack] of [
-			["Reviewed", reviewedStack],
-			["pending", pendingStack],
-		] as const) {
-			expect(
-				Math.abs(stack.rowBox.height - plainBox.height),
-				`the ${name} row does not grow`,
-			).toBeLessThanOrEqual(1);
+				Math.abs(box.y + box.height / 2 - time.y - time.height / 2),
+			).toBeLessThanOrEqual(2);
 		}
 	});
 });

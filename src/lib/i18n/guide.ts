@@ -91,7 +91,7 @@ const guideDict = {
 		// ── Make ───────────────────────────────────────────────────────────
 		"guide.entry.documents.name": "Documents",
 		"guide.entry.documents.line":
-			"Write and edit together. Use Link to add or remove a link, or double-click a tab to rename it. Alfy's edits wait for your Keep or Undo.",
+			"Write and edit together. Select text to ask Alfy, and undo any change it makes.",
 		"guide.entry.documents.example":
 			"Draft a polite letter to my landlord about the broken heating.",
 		"guide.entry.apps.name": "Apps",
@@ -282,7 +282,7 @@ const guideDict = {
 		// ── Make ───────────────────────────────────────────────────────────
 		"guide.entry.documents.name": "Dokumentumok",
 		"guide.entry.documents.line":
-			"Szerkesszetek együtt. A Hivatkozás gombbal hivatkozást adhatsz hozzá vagy törölhetsz. Dupla kattintással átnevezhetsz egy fület. Alfy módosításait megtarthatod vagy visszavonhatod.",
+			"Közös szerkesztés: jelölj ki szöveget, kérdezd Alfyt, és bármelyik módosítását visszavonhatod.",
 		"guide.entry.documents.example":
 			"Fogalmazz meg egy udvarias levelet a bérbeadómnak az elromlott fűtésről.",
 		"guide.entry.apps.name": "Alkalmazások",

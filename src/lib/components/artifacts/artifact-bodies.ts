@@ -192,6 +192,7 @@ export interface ArtifactBodyProps {
 
 /** See `ArtifactBodyProps.registerPanelActions`. Every field is optional: a body opts in to only the actions it actually owns a sheet for. */
 export interface ArtifactPanelBodyActions {
+	finishLanding?: () => Promise<void>;
 	openDownload?: () => void;
 	/**
 	 * Loads the stored item again, so the body and its version number are the

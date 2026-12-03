@@ -286,6 +286,8 @@ export type DocumentWorkspaceSource =
 	| "knowledge_artifact";
 
 export interface DocumentWorkspaceItem {
+	/** Transient intent from a document edit card. */
+	showLanding?: boolean;
 	/** The normalized Knowledge artifact that contains what Alfy read. */
 	extractedTextId?: string | null;
 	id: string;

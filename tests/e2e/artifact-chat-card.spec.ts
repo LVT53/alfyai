@@ -533,12 +533,12 @@ test.describe("the in-chat artifact card — a real create_artifact call", () =>
 
 			// No reload here — this is exactly the gap the review found: the
 			// turn is over, the card is already on screen, and the server-side
-			// edit has landed: the card's own review count is what proves its
+			// edit has landed: the card's changed-part count and time prove its
 			// summary was refreshed (ruling 76: it prints no version number, only
 			// when it last changed).
 			const card = page.getByTestId("artifact-card");
 			await expect(card).toBeVisible();
-			await expect(card).toContainText("1 change to review", {
+			await expect(card).toContainText("Changed 1 part of", {
 				timeout: 10_000,
 			});
 			await expect(card).toContainText("edited");

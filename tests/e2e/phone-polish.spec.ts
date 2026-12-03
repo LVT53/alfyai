@@ -613,9 +613,9 @@ for (const width of [390, 360] as const) {
 				pendingOps: 2,
 			});
 			const shell = await openDocument(page, conversationId);
-			await expect(
-				shell.locator(".alfy-change-bar-action").first(),
-			).toBeVisible({ timeout: 30_000 });
+			await expect(shell.locator(".changes-bar button").first()).toBeVisible({
+				timeout: 30_000,
+			});
 			await waitForMotionToSettle(page);
 
 			const chips = await shell
@@ -627,7 +627,7 @@ for (const width of [390, 360] as const) {
 					}),
 				);
 			const actions = await shell
-				.locator(".alfy-change-bar-action")
+				.locator(".changes-bar button")
 				.evaluateAll((els) =>
 					els.map((el) => {
 						const r = el.getBoundingClientRect();
@@ -660,16 +660,14 @@ for (const width of [390, 360] as const) {
 			// not the invisible finger area of the pill's button right under it.
 			const firstChip = shell.locator(".tracker-chip-select").first();
 			const pillBox = await boxOf(firstChip.locator(".."));
-			const actionsBefore = await shell
-				.locator(".alfy-change-bar-action")
-				.count();
+			const actionsBefore = await shell.locator(".changes-bar button").count();
 			await page.touchscreen.tap(
 				pillBox.x + pillBox.width / 2,
 				pillBox.y + pillBox.height - 3,
 			);
 			await expect(firstChip, "the tap reached the chip").toBeFocused();
 			await expect(
-				shell.locator(".alfy-change-bar-action"),
+				shell.locator(".changes-bar button"),
 				"and the pill's buttons did not take it",
 			).toHaveCount(actionsBefore);
 		});

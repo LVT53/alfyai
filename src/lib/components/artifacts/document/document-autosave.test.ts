@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createDocumentAutosave } from "./document-autosave";
+import {
+	createDocumentAutosave,
+	rebaseDocumentTyping,
+} from "./document-autosave";
 
 describe("createDocumentAutosave", () => {
 	beforeEach(() => {
@@ -262,4 +265,52 @@ describe("createDocumentAutosave", () => {
 			expect(save).toHaveBeenCalledWith("typed");
 		});
 	});
+});
+
+it("keeps local edits and records overlap when an Alfy version adds or edits other parts", () => {
+	const base =
+		"<!--b:first-->\nOriginal first.\n\n<!--b:second-->\nOriginal second.";
+	const local = base.replace("Original first.", "My first.");
+	const remote = base
+		.replace("Original first.", "Alfy's first.")
+		.replace("Original second.", "Alfy's second.")
+		.concat("\n\n<!--b:third-->\nExtra part.");
+	const result = rebaseDocumentTyping(base, local, remote);
+	expect(result.conflicts).toEqual(["first"]);
+	expect(result.markdown).toContain("My first.");
+	expect(result.markdown).toContain("Alfy's second.");
+	expect(result.markdown).toContain("Extra part.");
+	expect(result.markdown).not.toContain("Alfy's first.");
+});
+
+it("drops the queued pre-landing body and ignores the stale in-flight result", async () => {
+	let rejectOldBody!: (result: { ok: false; reason: string }) => void;
+	const save = vi
+		.fn()
+		.mockImplementationOnce(
+			() =>
+				new Promise((resolve) => {
+					rejectOldBody = resolve;
+				}),
+		)
+		.mockResolvedValueOnce({ ok: true, version: 3 });
+	const onResult = vi.fn();
+	const autosave = createDocumentAutosave({ save, onResult });
+	autosave.schedule("Already in flight");
+	const old = autosave.flush();
+	autosave.schedule("Queued before the edit");
+	autosave.stop();
+	rejectOldBody({ ok: false, reason: "stale" });
+	await old;
+	autosave.resume();
+	autosave.schedule("Alfy's edits and my typing");
+	await autosave.flush();
+	expect(save.mock.calls).toEqual([
+		["Already in flight"],
+		["Alfy's edits and my typing"],
+	]);
+	expect(onResult).toHaveBeenCalledExactlyOnceWith(
+		{ ok: true, version: 3 },
+		"Alfy's edits and my typing",
+	);
 });

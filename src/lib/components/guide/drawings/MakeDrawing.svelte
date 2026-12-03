@@ -3,16 +3,13 @@
  * The Make section's drawing: the chat beside the side panel open on a
  * Document. The chat holds a Document card, a Picture card and a File card; the panel's
  * header has the way back, History's clock and Download; one passage of the
- * page is Alfy's change, with the Keep and Undo it waits on.
+ * page is marked with Alfy's change, with Undo all and Done at the foot.
  *
  * The spot ids are the guide's `drawingSpot`s for this section
  * (`section-drawing-spots.ts`). The Document is two spots in one: its card in
  * the chat and its page in the panel, so a row about Documents rings both.
  *
- * Keep and Undo are the inline pill's own words and icons (`ChangeBar.svelte`:
- * `artifacts.document.change.keep` and `.undo`, Check and Undo2), so a pill that
- * is reworded rewords its drawing. The review bar's `artifacts.document.review.*`
- * keys belong to another control and are not used here.
+ * Undo all and Done borrow the live Document change bar's words.
  */
 import { Check, Undo2 } from "@lucide/svelte";
 import DrawingFrame from "$lib/components/drawings/DrawingFrame.svelte";
@@ -48,18 +45,18 @@ let { lit = null }: { lit?: string | null } = $props();
 				<div class="change">
 					<DrawnBar width="92%" tone="change" />
 					<DrawnBar width="64%" tone="change" />
-					<span class="pill">
-						<span class="keep">
-							<span class="drawn-ic" style:--ic="8"><Check size="100%" strokeWidth={2.5} aria-hidden="true" /></span>
-							<span>{$t('artifacts.document.change.keep')}</span>
-						</span>
-						<span class="undo">
-							<span class="drawn-ic" style:--ic="8"><Undo2 size="100%" strokeWidth={2} aria-hidden="true" /></span>
-							<span>{$t('artifacts.document.change.undo')}</span>
-						</span>
-					</span>
 				</div>
 				<DrawnBar width="80%" tone="soft" />
+				<span class="changes">
+					<span class="undo">
+						<span class="drawn-ic" style:--ic="8"><Undo2 size="100%" strokeWidth={2} aria-hidden="true" /></span>
+						<span>{$t('artifacts.document.changes.undoAll')}</span>
+					</span>
+					<span class="done">
+						<span class="drawn-ic" style:--ic="8"><Check size="100%" strokeWidth={2.5} aria-hidden="true" /></span>
+						<span>{$t('artifacts.document.changes.done')}</span>
+					</span>
+				</span>
 			</div>
 		</DrawnPanel>
 	</div>
@@ -111,10 +108,11 @@ let { lit = null }: { lit?: string | null } = $props();
 		border-left: calc(var(--u) * 2) solid var(--accent);
 	}
 
-	/* The pill under it: Keep as the primary choice, Undo beside it. */
-	.pill {
+	/* The landing bar at the foot of the document. */
+	.changes {
 		display: inline-flex;
-		align-self: flex-start;
+		align-self: stretch;
+		justify-content: flex-end;
 		align-items: center;
 		gap: calc(var(--u) * 2);
 		padding: calc(var(--u) * 2);
@@ -127,7 +125,7 @@ let { lit = null }: { lit?: string | null } = $props();
 		white-space: nowrap;
 	}
 
-	.keep,
+	.done,
 	.undo {
 		display: inline-flex;
 		align-items: center;
@@ -137,7 +135,7 @@ let { lit = null }: { lit?: string | null } = $props();
 		border-radius: calc(var(--u) * 20);
 	}
 
-	.keep {
+	.done {
 		background: var(--accent-fill);
 		color: var(--on-accent);
 	}

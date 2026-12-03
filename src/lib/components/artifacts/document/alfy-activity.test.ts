@@ -60,7 +60,7 @@ describe("buildDocumentAlfyActivity", () => {
 			toolName: "edit_artifact",
 			status: "running",
 			label: "Add packing list",
-			patches: [],
+			patches: [{ op: "insertText", blockId: "b1", baseHash: "h1", text: "x" }],
 			refusedBlocks: [],
 			appliedCount: 0,
 		});

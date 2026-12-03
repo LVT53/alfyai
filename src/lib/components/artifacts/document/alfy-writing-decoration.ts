@@ -63,7 +63,7 @@ function applyMetaOrNull<T>(
  * its own positioning) — the ONE other place in this feature that needs a
  * block's live range, so it reuses this walk rather than a third copy.
  */
-export function findBlockNodeRange(
+function findBlockNodeRange(
 	doc: PMNode,
 	blockId: string,
 ): { nodeStart: number; nodeEnd: number; contentEnd: number } | null {
@@ -97,6 +97,7 @@ export function findBlockNodeRange(
 
 export interface AlfyWritingTarget {
 	blockId: string;
+	blockIds?: readonly string[];
 	/** Already-localised (`artifacts.document.writing.tag`) — this module stays i18n-free, matching `card-view.ts`'s own convention. */
 	tagLabel: string;
 }
@@ -111,35 +112,39 @@ export function buildAlfyWritingDecorations(
 	target: AlfyWritingTarget | null,
 ): DecorationSet {
 	if (!target) return DecorationSet.empty;
-	const range = findBlockNodeRange(doc, target.blockId);
-	if (!range) return DecorationSet.empty;
-	const decorations: Decoration[] = [
-		// The gutter bar + dimmed content (DocumentBody.svelte's own
-		// `.alfy-writing-block` styles) — a `Decoration.node`, so it survives
-		// re-renders of the block's own inline content untouched.
-		Decoration.node(range.nodeStart, range.nodeEnd, {
-			class: "alfy-writing-block",
-		}),
-		// The inline tag at the end of the block's text (redesign: "an inline
-		// tag ✦ Alfy is writing… at the end of the block") — a raw DOM widget,
-		// exactly like `document-editor.ts`'s own change-bar predecessor: no
-		// Svelte mount, just plain nodes, since this is non-interactive text.
-		Decoration.widget(
-			range.contentEnd,
-			() => {
-				const el = document.createElement("span");
-				el.className = "alfy-writing-tag";
-				el.setAttribute("aria-live", "polite");
-				const icon = document.createElement("span");
-				icon.className = "alfy-writing-tag-icon";
-				icon.setAttribute("aria-hidden", "true");
-				icon.textContent = "✦";
-				el.append(icon, document.createTextNode(` ${target.tagLabel}`));
-				return el;
-			},
-			{ side: 1 },
-		),
-	];
+	const decorations = (target.blockIds ?? [target.blockId]).flatMap(
+		(blockId) => {
+			const range = findBlockNodeRange(doc, blockId);
+			if (!range) return [];
+			return [
+				// The gutter bar + dimmed content (DocumentBody.svelte's own
+				// `.alfy-writing-block` styles) — a `Decoration.node`, so it survives
+				// re-renders of the block's own inline content untouched.
+				Decoration.node(range.nodeStart, range.nodeEnd, {
+					class: "alfy-writing-block block-lock",
+				}),
+				// The inline tag at the end of the block's text (redesign: "an inline
+				// tag ✦ Alfy is writing… at the end of the block") — a raw DOM widget,
+				// exactly like `document-editor.ts`'s own change-bar predecessor: no
+				// Svelte mount, just plain nodes, since this is non-interactive text.
+				Decoration.widget(
+					range.contentEnd,
+					() => {
+						const el = document.createElement("span");
+						el.className = "alfy-writing-tag";
+						el.setAttribute("aria-live", "polite");
+						const icon = document.createElement("span");
+						icon.className = "alfy-writing-tag-icon";
+						icon.setAttribute("aria-hidden", "true");
+						icon.textContent = "✦";
+						el.append(icon, document.createTextNode(` ${target.tagLabel}`));
+						return el;
+					},
+					{ side: 1 },
+				),
+			];
+		},
+	);
 	return DecorationSet.create(doc, decorations);
 }
 
@@ -154,6 +159,22 @@ const AlfyWritingBlock = Extension.create({
 					apply(tr, value) {
 						return applyMetaOrNull(tr, alfyWritingPluginKey, value);
 					},
+				},
+				filterTransaction(tr, state) {
+					const target = alfyWritingPluginKey.getState(state);
+					if (!target || !tr.docChanged || tr.getMeta("preventUpdate"))
+						return true;
+					return (target.blockIds ?? [target.blockId]).every((id) => {
+						const before = findBlockNodeRange(state.doc, id);
+						const after = findBlockNodeRange(tr.doc, id);
+						if (!before) return true;
+						if (!after) return false;
+						const updated = tr.doc.nodeAt(after.nodeStart);
+						return (
+							updated !== null &&
+							(state.doc.nodeAt(before.nodeStart)?.eq(updated) ?? true)
+						);
+					});
 				},
 				props: {
 					decorations(state) {
@@ -298,7 +319,7 @@ export function buildRefusedLineDecorations(
 		if (!range) continue;
 		decorations.push(
 			Decoration.node(range.nodeStart, range.nodeEnd, {
-				class: "alfy-refused-line",
+				class: "alfy-refused-line change-rule",
 			}),
 		);
 	}

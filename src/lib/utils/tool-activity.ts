@@ -158,6 +158,7 @@ export type ToolActivityBody =
 			artifactId: string;
 			artifactKind: ArtifactKind;
 			artifactTitle: string;
+			changedParts?: number;
 			preview?: ArtifactCardSummary;
 	  }
 	// Wave 2.5 Step 12/13: a create_artifact call still RUNNING, once its own
@@ -1491,7 +1492,17 @@ function buildSettledToolActivityItem(
 				// requiring a click to reveal what Alfy made.
 				pinned: true,
 				alwaysOpen: true,
-				body: { kind: "artifact", artifactId, artifactKind, artifactTitle },
+				body: {
+					kind: "artifact",
+					artifactId,
+					artifactKind,
+					artifactTitle,
+					...(isEdit &&
+					artifactKind === "document" &&
+					typeof metadata.appliedCount === "number"
+						? { changedParts: metadata.appliedCount }
+						: {}),
+				},
 			};
 		}
 		if (status === "running") {

@@ -45,7 +45,7 @@ import {
 // body that is mounted for it. A body built afterwards restores what the server
 // holds (the review state, ruling 61) and nothing else: the change used to be
 // replayed on top of that on every later re-open, so it counted twice, survived
-// Undo, and came back as pending after Keep.
+// Undo, and came back as pending after Done.
 
 async function seedApp(conversationId: string, title: string): Promise<string> {
 	const userId = await testUserId();
@@ -428,9 +428,9 @@ test.describe("A live Alfy edit is applied once, however often the Document is o
 			{ timeout: 30_000 },
 		);
 		await expect(
-			page.getByRole("region", { name: "Changes from Alfy" }),
+			page.getByRole("region", { name: "Alfy changed 1 part" }),
 			"the live edit lands as one pending change",
-		).toContainText("Alfy changed 1 part.", { timeout: 15_000 });
+		).toContainText("Alfy changed 1 part", { timeout: 15_000 });
 		return {
 			conversationId,
 			artifactId,
@@ -439,7 +439,7 @@ test.describe("A live Alfy edit is applied once, however often the Document is o
 		};
 	}
 
-	test("opened again from the list and from the card the change still counts once, and Undo leaves nothing pending", async ({
+	test("closing the Document acknowledges its marks while the edit card keeps its count", async ({
 		page,
 	}) => {
 		test.setTimeout(240_000);
@@ -449,63 +449,75 @@ test.describe("A live Alfy edit is applied once, however often the Document is o
 			const walk = await editWhileOpen(page);
 			providerId = walk.providerId;
 			previousModelPreference = walk.previousModelPreference;
-			const review = page.getByRole("region", { name: "Changes from Alfy" });
+			const review = page.getByRole("region", { name: "Alfy changed 1 part" });
 			const card = page.getByTestId("artifact-card-head");
-			await expect(card).toContainText("1 change to review");
+			await expect(card).toContainText("Changed 1 part of Trip plan");
 
-			// The list, then the Document again: the body is built anew and restores
-			// the review state from the server — one change there, so one here.
-			await openList(page);
-			await expect(
-				listRow(page, /^Trip plan, Document.*1 change to review$/),
-				"the list row counts the change once",
-			).toBeVisible();
-			await listRow(page, /^Trip plan, Document/).click();
-			await expectDocumentHeader(page, "Trip plan", "opened from the list");
-			await expect(review, "opened again from the list").toContainText(
-				"Alfy changed 1 part.",
-			);
-			await expect(card).toContainText("1 change to review");
+			await expect(card).toContainText("Show");
+			await card.click();
 
-			// Close the panel and open the Document from its card.
 			await page
 				.getByRole("button", { name: "Close document workspace" })
 				.click();
 			await expect(workspacePanel(page)).toHaveCount(0);
+			await expect(card).toContainText("Changed 1 part of Trip plan");
 			await card.click();
-			await expectDocumentHeader(page, "Trip plan", "opened from the card");
-			await expect(review, "opened again from the card").toContainText(
-				"Alfy changed 1 part.",
+			await expectDocumentHeader(
+				page,
+				"Trip plan",
+				"reopened from the edit card",
 			);
-			await expect(card).toContainText("1 change to review");
-
-			// Undo the one change from its pill in the text: nothing is left pending,
-			// here or on the card.
-			await workspacePanel(page)
-				.getByRole("button", { name: "Undo Alfy's change" })
-				.click({ timeout: 15_000 });
-			await expect(review).toHaveCount(0, { timeout: 10_000 });
-			await expect(card).not.toContainText("change to review");
+			await expect(review).toHaveCount(0);
+			await expect(page.locator(".change-mark")).toHaveCount(0);
 
 			await openList(page);
-			await expect(
-				listRow(page, /^Trip plan, Document/),
-				"the list row after Undo",
-			).not.toContainText("change to review");
-			await listRow(page, /^Trip plan, Document/).click();
-			await expectDocumentHeader(page, "Trip plan", "opened again after Undo");
-			await expect(
-				review,
-				"the undone change does not come back as a phantom",
-			).toHaveCount(0);
-			await expect(card).not.toContainText("change to review");
+			await expect(listRow(page, /^Trip plan, Document/)).not.toContainText(
+				/Reviewed|to review/,
+			);
 		} finally {
 			await updateUserModelPreference(page, previousModelPreference);
 			if (providerId) await deleteTemporaryProvider(page, providerId);
 		}
 	});
 
-	test("a change that was Kept does not come back as pending when the Document is opened again", async ({
+	test("Undo this change restores the previous paragraph in one body save", async ({
+		page,
+	}) => {
+		let providerId: string | null = null;
+		let previousModelPreference: string | null = null;
+		try {
+			const walk = await editWhileOpen(page);
+			providerId = walk.providerId;
+			previousModelPreference = walk.previousModelPreference;
+			const editor = page.locator(".document-editor-host .document-content");
+			const change = editor.locator(".change-mark").first();
+			await change.click();
+			await expect(page.getByText(/^Before/)).toContainText("Book the hotel.");
+			const saves: string[] = [];
+			page.on("request", (request) => {
+				if (
+					request.method() === "PATCH" &&
+					new URL(request.url()).pathname ===
+						`/api/artifacts/${walk.artifactId}/body`
+				)
+					saves.push(request.url());
+			});
+			await page.getByRole("button", { name: "Undo this change" }).click();
+			await expect(editor.locator(".change-mark")).toHaveCount(0);
+			await expect(
+				editor.getByText("Book the hotel.", { exact: true }),
+			).toBeVisible();
+			await expect(
+				page.getByRole("region", { name: "Alfy changed 1 part" }),
+			).toHaveCount(0);
+			expect(saves).toHaveLength(1);
+		} finally {
+			await updateUserModelPreference(page, previousModelPreference);
+			if (providerId) await deleteTemporaryProvider(page, providerId);
+		}
+	});
+
+	test("sending the next message clears the marks and keeps the edit count", async ({
 		page,
 	}) => {
 		test.setTimeout(240_000);
@@ -515,26 +527,30 @@ test.describe("A live Alfy edit is applied once, however often the Document is o
 			const walk = await editWhileOpen(page);
 			providerId = walk.providerId;
 			previousModelPreference = walk.previousModelPreference;
-			const review = page.getByRole("region", { name: "Changes from Alfy" });
+			const review = page.getByRole("region", { name: "Alfy changed 1 part" });
 			const card = page.getByTestId("artifact-card-head");
 
-			await page
-				.getByRole("button", { name: "Keep all" })
-				.click({ timeout: 15_000 });
+			await expect(page.locator(".change-mark").first()).toBeVisible();
+			await sendMessage(page, "Thanks for updating the document.");
+			await expect(page.locator(".change-mark")).toHaveCount(0);
 			await expect(review).toHaveCount(0, { timeout: 10_000 });
 			await expect(card).not.toContainText("change to review");
 
 			await openList(page);
 			await listRow(page, /^Trip plan, Document/).click();
-			await expectDocumentHeader(page, "Trip plan", "opened again after Keep");
-			await expect(review, "the kept change is not pending again").toHaveCount(
+			await expectDocumentHeader(
+				page,
+				"Trip plan",
+				"opened again after the next message",
+			);
+			await expect(review, "the previous edit stays acknowledged").toHaveCount(
 				0,
 			);
 			await expect(card).not.toContainText("change to review");
 			await openList(page);
 			await expect(
 				listRow(page, /^Trip plan, Document/),
-				"the list row after Keep",
+				"the list row after the next message",
 			).not.toContainText("change to review");
 		} finally {
 			await updateUserModelPreference(page, previousModelPreference);

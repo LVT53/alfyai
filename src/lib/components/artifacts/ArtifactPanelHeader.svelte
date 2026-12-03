@@ -36,6 +36,7 @@ let {
 	historyOpen = false,
 	avoidToast = false,
 	onBack,
+	backLabel,
 	actions = undefined,
 }: {
 	kind: ArtifactKind;
@@ -49,6 +50,7 @@ let {
 	historyOpen?: boolean;
 	avoidToast?: boolean;
 	/** The breadcrumb: returns to the list. A host with no list (the Knowledge page, a project's Files dialog) passes none, and the header draws no breadcrumb: it would be a button that does nothing. */
+	backLabel?: string | undefined;
 	onBack?: (() => void) | undefined;
 	/** Header actions (Download, a divider, Expand, Close, …) — entirely caller-supplied so this file never hardcodes a kind-specific action. */
 	actions?: Snippet;
@@ -64,10 +66,10 @@ let KindIcon = $derived(ARTIFACT_KIND_ICONS[kind]);
 				type="button"
 				class="artifact-panel-header-crumb"
 				onclick={onBack}
-				aria-label={$t(kind === "file" ? 'artifacts.panel.fileBack' : 'artifacts.panel.backA11y')}
+				aria-label={backLabel ?? $t(kind === "file" ? 'artifacts.panel.fileBack' : 'artifacts.panel.backA11y')}
 			>
 				<ChevronLeft size={14} strokeWidth={2.2} aria-hidden="true" />
-				<span>{$t(kind === "file" ? 'artifacts.panel.fileBack' : 'artifacts.panel.crumb')}</span>
+				<span>{backLabel ?? $t(kind === "file" ? 'artifacts.panel.fileBack' : 'artifacts.panel.crumb')}</span>
 			</button>
 		{/if}
 		{#if actions || (kind === "file" && onHistory)}

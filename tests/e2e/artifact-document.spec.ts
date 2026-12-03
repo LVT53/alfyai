@@ -2,10 +2,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { db } from "../../src/lib/server/db";
 import { artifacts, users } from "../../src/lib/server/db/schema";
-import {
-	createComment,
-	createDocumentArtifact,
-} from "../../src/lib/server/services/artifacts";
+import { createDocumentArtifact } from "../../src/lib/server/services/artifacts";
 import { runReadArtifactTool } from "../../src/lib/server/services/normal-chat-tools/artifact-tools/read";
 import { parseDocument } from "../../src/lib/shared/artifact-document/blocks";
 import {
@@ -1185,7 +1182,7 @@ test.describe("T8 live — a real edit_artifact call reaches the open panel", ()
 		}
 	});
 
-	test("marks the applied block and shows the refusal notice for the refused one", async ({
+	test("marks only new words, shows the refusal in the bar, and keeps the marks through reload until Done", async ({
 		page,
 	}) => {
 		// RV-1B: the file header's RangeError (readMarkdown/fixTables
@@ -1276,483 +1273,83 @@ test.describe("T8 live — a real edit_artifact call reaches the open panel", ()
 
 			const field = page.getByTestId("message-input");
 			const composerNode = await field.elementHandle();
-			await workspacePanel(page).getByRole("button", { name: /expand/i }).click();
+			await workspacePanel(page)
+				.getByRole("button", { name: /expand/i })
+				.click();
 			const peek = page.getByTestId("composer-reply-peek");
 			await expect(peek).toContainText(AI_SMOKE_EDIT_ARTIFACT_FINAL_TEXT);
-			await expect(workspacePanel(page).getByTestId("message-input")).toBeVisible();
-			expect(await field.evaluate((node, original) => node === original, composerNode)).toBe(true);
+			await expect(
+				workspacePanel(page).getByTestId("message-input"),
+			).toBeVisible();
+			expect(
+				await field.evaluate(
+					(node, original) => node === original,
+					composerNode,
+				),
+			).toBe(true);
 			await peek.getByRole("button", { name: "Open chat" }).click();
 			await expect(peek).toHaveCount(0);
-			await expect(workspacePanel(page).getByTestId("message-input")).toHaveCount(0);
-			expect(await field.evaluate((node, original) => node === original, composerNode)).toBe(true);
+			await expect(
+				workspacePanel(page).getByTestId("message-input"),
+			).toHaveCount(0);
+			expect(
+				await field.evaluate(
+					(node, original) => node === original,
+					composerNode,
+				),
+			).toBe(true);
 
-			// Applied: the change is marked, with the inline Keep/Undo bar, and
-			// the editor shows the new text.
 			const editorContent = page.locator(
 				".document-editor-host .document-content",
 			);
-			await expect(page.getByTestId("alfy-change-bar")).toBeVisible({
-				timeout: 10_000,
-			});
-			await expect(
-				editorContent.getByText("Book the hotel by Friday."),
-			).toBeVisible();
+			const change = editorContent.locator(".change-mark");
+			const bar = page.getByRole("region", { name: "Alfy changed 1 part" });
+			await expect(bar).toBeVisible();
+			await expect(change).toHaveText(/by Friday/);
+			await expect(bar).toContainText("Left 1 part alone");
+			await bar.getByRole("button", { name: "Show", exact: true }).click();
+			await expect(editorContent.locator(".change-rule")).toContainText(
+				"Book the flight.",
+			);
+			await expect(page.getByTestId("refusal-notice")).toHaveCount(0);
+			await expect(editorContent).not.toContainText("This should never land.");
 
-			// Refused: the notice NAMES the untouched block (RefusalNotice's own
-			// item list renders the block's label, which for this block is its
-			// text — "Book the flight." — so this assertion is scoped to the
-			// notice itself, not `page`, because the editor's own untouched
-			// paragraph carries the identical text and a page-wide `getByText`
-			// would be a strict-mode violation matching both), and the OTHER
-			// block's text never changed in the document.
-			const refusalNotice = page.getByTestId("refusal-notice");
-			await expect(refusalNotice).toBeVisible();
-			await expect(refusalNotice.getByText("Book the flight.")).toBeVisible();
-			// "Your words win" reads as one of the comment family: a warning card
-			// in the comment column beside the refused line — not a banner above
-			// the text — and the refused line itself carries the dashed amber rule.
+			await change.click();
+			await expect(page.getByText(/^Before/)).toBeVisible();
 			await expect(
-				page.locator(".document-content-rail").getByTestId("refusal-notice"),
+				page.getByRole("button", { name: "Undo this change" }),
 			).toBeVisible();
-			await expect(
-				page.locator(".document-content-text").getByTestId("refusal-notice"),
-			).toHaveCount(0);
-			await expect(editorContent.locator(".alfy-refused-line")).toHaveCount(1);
-			await expect(editorContent.getByText("Book the flight.")).toBeVisible();
-			await expect(page.getByText("This should never land.")).toHaveCount(0);
+			await page.keyboard.press("Escape");
 
+			await page.reload({ waitUntil: "networkidle" });
+			await openDocumentFromPanel(page);
+			await expect(bar).toBeVisible();
+			await expect(change).toHaveText(/by Friday/);
+			const desktop = page.viewportSize();
+			await page.setViewportSize({ width: 390, height: 844 });
+			const mobile = page.getByTestId("document-workspace-mobile-shell");
+			await mobile.getByRole("button", { name: "Chat", exact: true }).click();
+			await expect(mobile).toBeHidden();
+			await page.getByTestId("artifact-count-button-compact").click();
+			await expect(
+				mobile.getByRole("region", { name: "Alfy changed 1 part" }),
+			).toContainText("1 part changed");
+			await expect(mobile.locator(".change-mark")).toHaveText(/by Friday/);
+			if (desktop) await page.setViewportSize(desktop);
+
+			const acknowledge = page.waitForRequest(
+				(request) =>
+					request.method() === "POST" &&
+					new URL(request.url()).pathname ===
+						`/api/artifacts/${artifactId}/review`,
+			);
+			await bar.getByRole("button", { name: "Done" }).click();
+			await acknowledge;
+			await expect(change).toHaveCount(0);
+			await expect(bar).toHaveCount(0);
 			const storedBody = await readStoredBody(artifactId);
 			expect(storedBody).toContain("Book the hotel by Friday.");
 			expect(storedBody).toContain("Book the flight.");
-			expect(storedBody).not.toContain("This should never land.");
-
-			// RV-1B: a page reload must not replay this same, now-historical
-			// edit_artifact call as if it just happened again.
-			// `findLiveDocumentAlfyActivity` deliberately scans the WHOLE
-			// message history for the most recent Document call with no regard
-			// for age, so without `liveDocumentAlfyActivityExcluding`'s
-			// suppression this call would resurface the refusal notice on every
-			// fresh load of this conversation forever — that suppression is
-			// still exactly what keeps `refusal-notice` gone below (refusals
-			// are not persisted; ruling 61 is Documents' applied changes only).
-			//
-			// Ruling 61: the applied block's own pill is NOT gone, though — a
-			// DIFFERENT, independent mechanism (`restorePendingReview`, fed by
-			// GET /api/artifacts/[id]/review, never the chat-history replay
-			// path above) marks it again because nobody has reviewed it yet.
-			await page.reload({ waitUntil: "networkidle" });
-			await openDocumentFromPanel(page);
-			await expect(
-				editorContent.getByText("Book the hotel by Friday."),
-			).toBeVisible();
-			await expect(page.getByTestId("alfy-change-bar")).toBeVisible({
-				timeout: 10_000,
-			});
-			await expect(page.getByTestId("refusal-notice")).toHaveCount(0);
-			await expect(
-				page.getByRole("region", { name: "Changes from Alfy" }),
-			).toContainText("Alfy changed 1 part.");
-
-			// Keep it, reload again: one fewer — the marker (and the
-			// acknowledged block id) persisted through the FIRST reload too, so
-			// this proves the write side (POST .../review) and the read side
-			// (GET .../review) actually round-trip, not just that a still-fresh
-			// marker happens to still cover this version.
-			await page.getByRole("button", { name: "Keep Alfy's change" }).click();
-			await expect(
-				page.getByRole("region", { name: "Changes from Alfy" }),
-			).toHaveCount(0, { timeout: 5_000 });
-
-			await page.reload({ waitUntil: "networkidle" });
-			await openDocumentFromPanel(page);
-			await expect(page.getByTestId("alfy-change-bar")).toHaveCount(0);
-			await expect(
-				page.getByRole("region", { name: "Changes from Alfy" }),
-			).toHaveCount(0);
-		} finally {
-			await updateUserModelPreference(page, previousModelPreference);
-			if (temporaryProvider) {
-				await deleteTemporaryProvider(page, temporaryProvider.providerId);
-			}
-		}
-	});
-
-	// The refusal note is one of the comment family: a warning card in the
-	// comment column at its LINE's position — between the threads whose words
-	// sit above and below it — never a banner above the text.
-	test("puts the refusal card in the comment column at its line's position, between the threads either side of it", async ({
-		page,
-	}) => {
-		await login(page);
-		const previousModelPreference = await snapshotUserModelPreference(page);
-		let temporaryProvider: {
-			providerId: string;
-			selectedModel: string;
-		} | null = null;
-
-		try {
-			const conversationId = await createEmptyConversation(page);
-			const artifactId = await seedDocument({
-				conversationId,
-				title: "Trip plan",
-				markdown:
-					"Book the hotel.\n\nReserve dinner near the hotel.\n\nBook the flight.\n\nPack the bags the night before.",
-			});
-			const userId = await testUserId();
-			const readResult = await runReadArtifactTool({
-				userId,
-				conversationId,
-				artifactId,
-				detail: "blocks",
-				abortSignal: new AbortController().signal,
-			});
-			const blocks =
-				readResult.modelPayload.success && "blocks" in readResult.modelPayload
-					? (readResult.modelPayload.blocks as Array<{
-							blockId: string;
-							hash: string;
-							text: string;
-						}>)
-					: [];
-			const block = (text: string) => {
-				const found = blocks.find((b) => b.text === text);
-				expect(found, `the seeded block "${text}"`).toBeTruthy();
-				return found as { blockId: string; hash: string; text: string };
-			};
-			const dinner = block("Reserve dinner near the hotel.");
-			const bags = block("Pack the bags the night before.");
-			await createComment({
-				userId,
-				artifactId,
-				anchor: {
-					kind: "text",
-					blockId: dinner.blockId,
-					quote: "dinner",
-					prefix: "Reserve ",
-					suffix: " near the hotel.",
-				},
-				author: "user",
-				body: "Which restaurant?",
-			});
-			await createComment({
-				userId,
-				artifactId,
-				anchor: {
-					kind: "text",
-					blockId: bags.blockId,
-					quote: "bags",
-					prefix: "Pack the ",
-					suffix: " the night before.",
-				},
-				author: "user",
-				body: "Soft bag or suitcase?",
-			});
-
-			temporaryProvider = await createTemporaryFakeProviderModel(
-				page,
-				fakeProvider.baseURL,
-			);
-			await updateUserModelPreference(page, temporaryProvider.selectedModel);
-			await openChatAndReload(page, conversationId);
-			await openDocumentFromPanel(page);
-
-			const hotel = block("Book the hotel.");
-			const flight = block("Book the flight.");
-			await sendMessage(
-				page,
-				`${AI_SMOKE_EDIT_ARTIFACT_MARKER} ${encodeEditArtifactScenarioPayload({
-					artifactId,
-					applyBlockId: hotel.blockId,
-					applyBaseHash: hotel.hash,
-					refuseBlockId: flight.blockId,
-				})}`,
-			);
-			await expect(
-				page.getByText(AI_SMOKE_EDIT_ARTIFACT_FINAL_TEXT),
-			).toBeVisible({ timeout: 30_000 });
-
-			const rail = page.locator(".document-content-rail");
-			await expect(rail.getByTestId("refusal-notice")).toBeVisible({
-				timeout: 10_000,
-			});
-			const order = await rail
-				.getByTestId(/margin-comment|refusal-notice/)
-				.evaluateAll((nodes) =>
-					nodes.map(
-						(node) => node.textContent?.replace(/\s+/g, " ").trim() ?? "",
-					),
-				);
-			expect(order).toHaveLength(3);
-			expect(order[0]).toContain("Which restaurant?");
-			expect(order[1]).toContain("Book the flight.");
-			expect(order[2]).toContain("Soft bag or suitcase?");
-
-			// §7.2 #22: Dismiss slides the card out (8px right, fading) and only
-			// then clears it and the dashed rule on its line; the two threads
-			// either side of it stay where they were.
-			await expect(
-				page.locator(".document-editor-host .alfy-refused-line"),
-			).toHaveCount(1);
-			await rail
-				.getByTestId("refusal-notice")
-				.getByRole("button", { name: "Dismiss" })
-				.click();
-			await expect(rail.getByTestId("refusal-notice")).toHaveCount(0);
-			await expect(rail.getByTestId("margin-comment")).toHaveCount(2);
-			await expect(
-				page.locator(".document-editor-host .alfy-refused-line"),
-			).toHaveCount(0);
-		} finally {
-			await updateUserModelPreference(page, previousModelPreference);
-			if (temporaryProvider) {
-				await deleteTemporaryProvider(page, temporaryProvider.providerId);
-			}
-		}
-	});
-
-	// Wave 2.5 review (F1) — the review's own Verdict section, live: the chat
-	// card, the list row and the count-button dot must follow the PERSISTED
-	// review state (never stay stale after Keep all, never come back empty
-	// after a reload), and opening from the card (the main "Átnézés ›" path)
-	// must count each applied change exactly once, not twice. Reuses the
-	// SAME real edit_artifact scenario as the test above (one applied block,
-	// one refused) — the difference is the panel starts CLOSED, and the user
-	// opens it from the CARD, never from the count button.
-	test("the chat card, list row and count-button dot follow the persisted review state through Keep all and a reload", async ({
-		page,
-	}) => {
-		await login(page);
-		const previousModelPreference = await snapshotUserModelPreference(page);
-		let temporaryProvider: {
-			providerId: string;
-			selectedModel: string;
-		} | null = null;
-
-		try {
-			const conversationId = await createEmptyConversation(page);
-			const artifactId = await seedDocument({
-				conversationId,
-				title: "Trip plan",
-				markdown: "Book the hotel.\n\nBook the flight.",
-			});
-
-			const userId = await testUserId();
-			const readResult = await runReadArtifactTool({
-				userId,
-				conversationId,
-				artifactId,
-				detail: "blocks",
-				abortSignal: new AbortController().signal,
-			});
-			const blocks =
-				readResult.modelPayload.success && "blocks" in readResult.modelPayload
-					? (readResult.modelPayload.blocks as Array<{
-							blockId: string;
-							hash: string;
-							text: string;
-						}>)
-					: [];
-			const applyBlock = blocks.find((b) => b.text === "Book the hotel.");
-			const refuseBlock = blocks.find((b) => b.text === "Book the flight.");
-			expect(applyBlock, "the seeded 'Book the hotel.' block").toBeTruthy();
-			expect(refuseBlock, "the seeded 'Book the flight.' block").toBeTruthy();
-
-			temporaryProvider = await createTemporaryFakeProviderModel(
-				page,
-				fakeProvider.baseURL,
-			);
-			await updateUserModelPreference(page, temporaryProvider.selectedModel);
-
-			// The panel starts CLOSED — never opened before the edit lands, and
-			// never opened through the count button below either.
-			await openChatAndReload(page, conversationId);
-
-			const markerMessage = `${AI_SMOKE_EDIT_ARTIFACT_MARKER} ${encodeEditArtifactScenarioPayload(
-				{
-					artifactId,
-					applyBlockId: applyBlock?.blockId ?? "",
-					applyBaseHash: applyBlock?.hash ?? "",
-					refuseBlockId: refuseBlock?.blockId ?? "",
-				},
-			)}`;
-			await sendMessage(page, markerMessage);
-			await expect(
-				page.getByText(AI_SMOKE_EDIT_ARTIFACT_FINAL_TEXT),
-			).toBeVisible({ timeout: 30_000 });
-
-			// The in-chat card: one change counted (only the APPLIED block —
-			// the refused one has nothing to review, ruling 61).
-			const card = page.getByTestId("artifact-card-head");
-			await expect(card).toBeVisible({ timeout: 10_000 });
-			await expect(card).toContainText("1 change to review");
-
-			// The count button's dot lights up — a change waits while the
-			// panel is closed.
-			const countButton = page.getByTestId("artifact-count-button");
-			await expect(countButton.getByTestId("artifact-count-dot")).toBeVisible();
-
-			// Open from the CARD (the main "Átnézés ›" path), not the count
-			// button — this is the "double count from the card path" finding's
-			// own trigger.
-			await card.click();
-			const shell = workspacePanel(page);
-			await expect(shell).toBeVisible({ timeout: 30_000 });
-
-			// The header has a history button that says what happened last AND
-			// when — opened straight from the card, `handleOpenArtifact`
-			// (ToolActivityRow.svelte) must fill updatedAt and the latest moment
-			// from the card's own `body.preview`, or the header falls back to
-			// showing only the kind label (this finding's own evidence: "the meta
-			// line shows only 'Dokumentum'"). The button is the way into History
-			// from here. It says Alfy's edit — the seeded document's one applied
-			// edit (the "Book the hotel." block) is the newest version — because
-			// the header follows the live moment instead of the page's pre-turn
-			// `conversationArtifacts` snapshot (fixed in 9d6b1868). Ruling 76:
-			// never a version number.
-			await expect(
-				shell.getByTestId("artifact-history-button"),
-			).toHaveAttribute("title", /Changed by Alfy/);
-			await expect(
-				shell.getByTestId("artifact-history-button"),
-			).not.toContainText(/\bv\d/);
-
-			// Exactly ONE applied change, never two, when opened this way.
-			const reviewRegion = page.getByRole("region", {
-				name: "Changes from Alfy",
-			});
-			await expect(reviewRegion).toContainText("Alfy changed 1 part.");
-
-			await page.getByRole("button", { name: "Keep all" }).click();
-			await expect(reviewRegion).toHaveCount(0, { timeout: 5_000 });
-
-			// Live, no reload: the card reads reviewed, and the dot is gone —
-			// both read the SAME persisted count the Keep-all click just
-			// advanced, not the frozen ephemeral "1 change" signal from
-			// earlier in this same turn.
-			await expect(card).toContainText("Reviewed");
-			await expect(card).not.toContainText("1 change to review");
-			await expect(countButton.getByTestId("artifact-count-dot")).toHaveCount(
-				0,
-			);
-
-			// A reload: still nothing pending — the persisted state, not a
-			// stale ephemeral one, is what both the card and the dot show on
-			// a fresh load too.
-			await page.reload({ waitUntil: "networkidle" });
-			await expect(page.getByTestId("artifact-card-head")).toContainText(
-				"Reviewed",
-			);
-			await expect(
-				page
-					.getByTestId("artifact-count-button")
-					.getByTestId("artifact-count-dot"),
-			).toHaveCount(0);
-		} finally {
-			await updateUserModelPreference(page, previousModelPreference);
-			if (temporaryProvider) {
-				await deleteTemporaryProvider(page, temporaryProvider.providerId);
-			}
-		}
-	});
-
-	// Re-check "New breakage" (rd/recheck.md:117-140): opening the Document
-	// from the card raced `DocumentBody`'s own `restorePendingReview` fetch —
-	// the reporting effect fired with `0` before that fetch resolved,
-	// flashing the card (and the list row / count-button dot, which read the
-	// SAME persisted state) to "Reviewed" for ~100-300ms before
-	// self-correcting. A plain `expect(card).not.toContainText(...)` cannot
-	// catch this: Playwright's web-first assertions retry UNTIL they pass, so
-	// a transient wrong state that self-heals inside the retry window is
-	// invisible to them — exactly why the card-flow test above never caught
-	// it. This samples the card's own text on a fixed interval instead,
-	// without early-exiting on an already-correct read, the same way the
-	// re-check's own live repro did (polled every 40ms right after opening).
-	test("opening the panel from the card never flashes 'Reviewed' while a change is still pending (re-check regression)", async ({
-		page,
-	}) => {
-		await login(page);
-		const previousModelPreference = await snapshotUserModelPreference(page);
-		let temporaryProvider: {
-			providerId: string;
-			selectedModel: string;
-		} | null = null;
-
-		try {
-			const conversationId = await createEmptyConversation(page);
-			const artifactId = await seedDocument({
-				conversationId,
-				title: "Trip plan",
-				markdown: "Book the hotel.\n\nBook the flight.",
-			});
-
-			const userId = await testUserId();
-			const readResult = await runReadArtifactTool({
-				userId,
-				conversationId,
-				artifactId,
-				detail: "blocks",
-				abortSignal: new AbortController().signal,
-			});
-			const blocks =
-				readResult.modelPayload.success && "blocks" in readResult.modelPayload
-					? (readResult.modelPayload.blocks as Array<{
-							blockId: string;
-							hash: string;
-							text: string;
-						}>)
-					: [];
-			const applyBlock = blocks.find((b) => b.text === "Book the hotel.");
-			const refuseBlock = blocks.find((b) => b.text === "Book the flight.");
-			expect(applyBlock, "the seeded 'Book the hotel.' block").toBeTruthy();
-			expect(refuseBlock, "the seeded 'Book the flight.' block").toBeTruthy();
-
-			temporaryProvider = await createTemporaryFakeProviderModel(
-				page,
-				fakeProvider.baseURL,
-			);
-			await updateUserModelPreference(page, temporaryProvider.selectedModel);
-
-			// The panel starts CLOSED, same as the card-flow test above — the
-			// flash is specifically about the moment it is FIRST opened.
-			await openChatAndReload(page, conversationId);
-
-			const markerMessage = `${AI_SMOKE_EDIT_ARTIFACT_MARKER} ${encodeEditArtifactScenarioPayload(
-				{
-					artifactId,
-					applyBlockId: applyBlock?.blockId ?? "",
-					applyBaseHash: applyBlock?.hash ?? "",
-					refuseBlockId: refuseBlock?.blockId ?? "",
-				},
-			)}`;
-			await sendMessage(page, markerMessage);
-			await expect(
-				page.getByText(AI_SMOKE_EDIT_ARTIFACT_FINAL_TEXT),
-			).toBeVisible({ timeout: 30_000 });
-
-			const card = page.getByTestId("artifact-card-head");
-			await expect(card).toBeVisible({ timeout: 10_000 });
-			await expect(card).toContainText("1 change to review");
-
-			// Open from the CARD — the exact path the finding reproduced on.
-			await card.click();
-
-			const deadline = Date.now() + 1_500;
-			while (Date.now() < deadline) {
-				const text = (await card.textContent()) ?? "";
-				expect(
-					text,
-					"the card must never read reviewed/no-pending while its one change is still pending",
-				).not.toMatch(/Reviewed|Átnézve/);
-				await page.waitForTimeout(40);
-			}
-
-			// Sanity: the change was genuinely still open/pending throughout the
-			// poll above — otherwise a passing loop above would prove nothing.
-			const reviewRegion = page.getByRole("region", {
-				name: "Changes from Alfy",
-			});
-			await expect(reviewRegion).toContainText("Alfy changed 1 part.");
-			await expect(card).toContainText("1 change to review");
 		} finally {
 			await updateUserModelPreference(page, previousModelPreference);
 			if (temporaryProvider) {

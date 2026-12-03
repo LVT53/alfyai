@@ -121,6 +121,7 @@ export interface ArtifactCardView {
 	 * feeds this field, not this field itself.
 	 */
 	pendingReviewCount?: number | null;
+	changedParts?: number;
 	/**
 	 * `chrome="full"` only (redesign §4.2 "The chat side", Wave 2.5 Step 11):
 	 * the count of undismissed refusal notes — independent from
@@ -305,7 +306,7 @@ let rowAccessibleName = $derived.by(() => {
 	const sayKind = !detailParts.some(
 		(part) => part.toLowerCase() === kindLabel.toLowerCase(),
 	);
-	const reviewState = view.pendingReviewCount
+	const reviewState = view.kind === "document" ? null : view.pendingReviewCount
 		? $t("artifacts.panel.pendingReview", { count: view.pendingReviewCount })
 		: view.pendingReviewCount === 0
 			? $t("artifacts.panel.reviewed")
@@ -411,18 +412,18 @@ function handleOpen(): void {
 		</span>
 		<span
 			class="artifact-row-end"
-			class:artifact-row-end-chevron={view.pendingReviewCount == null &&
+			class:artifact-row-end-chevron={(view.kind === 'document' || view.pendingReviewCount == null) &&
 				Boolean(view.updatedAtLabel)}
 		>
 			{#if view.updatedAtLabel}
 				<span class="artifact-row-time">{view.updatedAtLabel}</span>
 			{/if}
-			{#if view.pendingReviewCount}
+			{#if view.kind !== 'document' && view.pendingReviewCount}
 				<span class="pill artifact-row-pill">
 					<Sparkles size={12} strokeWidth={2} aria-hidden="true" />
 					{$t('artifacts.panel.pendingReview', { count: view.pendingReviewCount })}
 				</span>
-			{:else if view.pendingReviewCount === 0}
+			{:else if view.kind !== 'document' && view.pendingReviewCount === 0}
 				<!-- Wave 2.5 review (F1): "reviewed" is a real, positive answer —
 				     a marker exists (Alfy edited this Document) and nothing is
 				     pending right now — distinct from a document that was never
@@ -486,6 +487,7 @@ function handleOpen(): void {
 	<div
 		class="artifact-card"
 		class:artifact-card-full={chrome === 'full'}
+		class:artifact-card-document={chrome === 'full' && view.kind === 'document'}
 		class:artifact-card-current={chrome === 'full' && view.current && !view.deleted && !view.unreachable}
 		class:artifact-card-deleted={chrome === 'full' && (view.deleted || view.unreachable)}
 		data-testid="artifact-card"
@@ -561,7 +563,11 @@ function handleOpen(): void {
 					<KindIcon size={18} strokeWidth={1.75} aria-hidden="true" />
 				</span>
 				<span class="artifact-card-headtext">
-					<span class="artifact-card-title">{view.title}</span>
+					<span class="artifact-card-title">
+						{view.changedParts === undefined
+							? view.title
+							: $t(view.changedParts === 1 ? 'artifacts.card.changedPart' : 'artifacts.card.changedParts', { count: view.changedParts, title: view.title })}
+					</span>
 					<span class="artifact-card-sub">
 						<!-- The facts are ONE line (kind · facts · version) that ends in an
 						     ellipsis before it wraps; the review pills beside it drop to a
@@ -590,12 +596,12 @@ function handleOpen(): void {
 							{/if}
 						</span>
 						{/if}
-						{#if view.pendingReviewCount}
+						{#if view.kind !== 'document' && view.pendingReviewCount}
 							<span class="pill artifact-card-pending">
 								<Sparkles size={12} strokeWidth={2} aria-hidden="true" />
 								{$t('artifacts.panel.pendingReview', { count: view.pendingReviewCount })}
 							</span>
-						{:else if view.pendingReviewCount === 0}
+						{:else if view.kind !== 'document' && view.pendingReviewCount === 0}
 							<!-- Wave 2.5 review (F1): "the card reads ✓ Reviewed" once
 							     Keep/Undo/Keep-all resolves every pending change — a
 							     positive confirmation, not silence, and never the
@@ -605,7 +611,7 @@ function handleOpen(): void {
 								{$t('artifacts.panel.reviewed')}
 							</span>
 						{/if}
-						{#if view.refusedCount}
+						{#if view.kind !== 'document' && view.refusedCount}
 							<span class="pill artifact-card-refused">
 								<CircleSlash size={12} strokeWidth={2} aria-hidden="true" />
 								{$t('artifacts.panel.leftAlone', { count: view.refusedCount })}
@@ -623,7 +629,11 @@ function handleOpen(): void {
 						class:artifact-card-cta-pending={!view.openTargetId}
 						aria-hidden={view.openTargetId ? undefined : 'true'}
 					>
-						{#if view.pendingReviewCount || view.refusedCount}
+						{#if view.kind === 'document'}
+							{$t(view.changedParts !== undefined && view.pendingReviewCount && view.current
+								? 'artifacts.document.changes.show'
+								: 'artifacts.card.open')}
+						{:else if view.pendingReviewCount || view.refusedCount}
 							{$t('artifacts.card.review')}
 						{:else if view.current}
 							{$t('artifacts.card.openInPanel')}
@@ -715,6 +725,8 @@ function handleOpen(): void {
 	   line inside it. Scoped to this modifier class (not the bare
 	   `.artifact-card`) so chrome="body" — a host that draws its own box
 	   already (ToolActivityRow's `.act-body`) — is untouched. */
+	.artifact-card-document { width: 100%; }
+
 	.artifact-card-full {
 		/* The card answers to ITS OWN width (see the @container block below): the
 		   chat column beside a docked panel is narrow whatever the window is.
