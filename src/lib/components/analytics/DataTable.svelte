@@ -285,7 +285,7 @@ function isNumeric(type: ColumnType): boolean {
 		{#if expanded}
 			<button
 				type="button"
-				class="text-text-muted underline-offset-2 rounded-sm transition-colors duration-150 hover:text-accent hover:underline focus-visible:text-accent focus-visible:underline"
+				class="btn-ghost btn-sm btn-touch"
 				onclick={() => (expanded = false)}
 			>
 				{showFewerLabel}
@@ -293,7 +293,7 @@ function isNumeric(type: ColumnType): boolean {
 		{:else}
 			<button
 				type="button"
-				class="text-text-muted underline-offset-2 rounded-sm transition-colors duration-150 hover:text-accent hover:underline focus-visible:text-accent focus-visible:underline"
+				class="btn-ghost btn-sm btn-touch"
 				onclick={() => (expanded = true)}
 			>
 				{showAllLabel}

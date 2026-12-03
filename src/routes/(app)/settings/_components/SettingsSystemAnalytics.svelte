@@ -423,9 +423,9 @@ function statusLabel(status: unknown): string {
 }
 
 function statusPillClass(status: unknown): string {
-	if (status === "disabled") return "status-pill--disabled";
-	if (status === "removed") return "status-pill--removed";
-	return "status-pill--active";
+	if (status === "disabled") return "chip--muted";
+	if (status === "removed") return "chip--danger";
+	return "chip--success";
 }
 
 // Every byModel row (Analytics overhaul, frontend half) — availability,
@@ -902,7 +902,7 @@ async function toggleExcludedUser(userId: string) {
 	{/snippet}
 	{#snippet statusCell(row: TableRow)}
 		{#if row.status}
-			<span class="status-pill {statusPillClass(row.status)}">{statusLabel(row.status)}</span>
+			<span class="chip chip--status {statusPillClass(row.status)}">{statusLabel(row.status)}</span>
 		{/if}
 	{/snippet}
 	{#snippet msCell(_row: TableRow, value: unknown)}
@@ -916,14 +916,14 @@ async function toggleExcludedUser(userId: string) {
 	{/snippet}
 
 	<section data-kit class="analytics-system" aria-label={paneLabel}>
-		<header class="block-head analytics-header">
-			<div>
+		<header class="block-head">
+			<div class="min-w-0">
 				<h2 class="section-heading">{paneLabel}</h2>
 				{#if activeTab === "overview"}
 					<p class="block-note">{$t("analytics.systemAnalyticsDescription")}</p>
 				{/if}
 			</div>
-			<PeriodNav includeCurrent months={months} selected={selectedSystemMonth} onChange={onMonth} />
+			<div class="min-w-0 max-sm:w-full"><PeriodNav includeCurrent months={months} selected={selectedSystemMonth} onChange={onMonth} /></div>
 		</header>
 		{#if filtersApplyToActiveTab}
 			<div class="system-analytics-filters">{@render systemFilters()}</div>
@@ -1110,7 +1110,7 @@ async function toggleExcludedUser(userId: string) {
 					<section class="analytics-block"><h3 class="block-title">{$t('analytics.commandsSkillsActions')}</h3>
 						{#if commandsRows.length > 0}
 							{#snippet kindCell(row: TableRow)}
-								<span class="kind-pill">{kindLabel(row.kind)}</span>
+								<span class="chip chip--status chip--muted" data-testid="analytics-kind">{kindLabel(row.kind)}</span>
 							{/snippet}
 							<DataTable
 								columns={commandsColumns}
@@ -1157,10 +1157,10 @@ async function toggleExcludedUser(userId: string) {
 								})}
 							</span>
 						</div>
-						<div class="parallel-meter-track">
+						<div class="meter meter--sm mt-2">
 							<div
-								class="parallel-meter-fill"
-								style:width={`${parallelAllowancePercent}%`}
+								class="meter-seg tone-1"
+								style:--w={`${parallelAllowancePercent}%`}
 								data-testid="parallel-allowance-fill"
 							></div>
 						</div>
@@ -1295,11 +1295,10 @@ async function toggleExcludedUser(userId: string) {
 <style>
 	.analytics-system { --text-xs: 0.78125rem; }
 	.analytics-system, .analytics-pane { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: var(--space-lg); }
-	.analytics-pane > *, .block-head > * { min-width: 0; }
+	.analytics-pane > * { min-width: 0; }
 	.overview-tiles :global(.stat-row) { --cols: 3; }
 	@media (max-width: 640px) {
 		.overview-tiles :global(.stat-row) { --cols: 2; }
-		.analytics-header > :global(.period-nav) { width: 100%; }
 	}
 	.analytics-block { display: grid; gap: var(--space-sm); min-width: 0; }
 	.system-analytics-headline { display: grid; gap: var(--space-sm); }
@@ -1314,35 +1313,6 @@ async function toggleExcludedUser(userId: string) {
 			grid-template-columns: 1fr;
 		}
 	}
-	.status-pill, .kind-pill {
-		display: inline-block;
-		padding: 1px 8px;
-		border-radius: var(--radius-full);
-		font-size: 0.8rem;
-		font-weight: 600;
-	}
-	:global(.status-pill--active) {
-		color: var(--success);
-		background: color-mix(in srgb, var(--success) 16%, transparent);
-	}
-	:global(.status-pill--disabled) { color: var(--text-muted); background: var(--surface-hover); }
-	:global(.status-pill--removed) {
-		color: var(--danger);
-		background: color-mix(in srgb, var(--danger) 16%, transparent);
-	}
-	.kind-pill {
-		color: var(--text-secondary);
-		background: var(--surface-page);
-		border: 1px solid var(--border-default);
-	}
 	.parallel-meter-line { display: grid; gap: var(--space-xs); }
 	.parallel-meter-reset { color: var(--text-muted); font-size: 0.8rem; }
-	.parallel-meter-track {
-		height: 6px;
-		border-radius: 999px;
-		background: var(--border-default);
-		overflow: hidden;
-		margin-top: var(--space-sm);
-	}
-	.parallel-meter-fill { height: 100%; border-radius: 999px; background: var(--chart-1); }
 </style>
