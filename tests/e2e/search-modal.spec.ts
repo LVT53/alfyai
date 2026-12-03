@@ -279,7 +279,7 @@ test.describe("Search Modal Visual Tests", () => {
 		await modal.locator("input").first().fill("zzz-no-such-result-xyz");
 
 		const apps = modal.getByTestId("search-scope-apps");
-		await expect(apps).toHaveAttribute("aria-disabled", "true");
+		await expect(apps).toBeDisabled();
 		await expect(apps).toHaveCSS("opacity", "0.5");
 		await expect(apps).toHaveCSS("cursor", "not-allowed");
 		await apps.hover();
@@ -288,7 +288,7 @@ test.describe("Search Modal Visual Tests", () => {
 		expect(
 			await apps.evaluate((chip) => getComputedStyle(chip).color),
 		).not.toBe(await all.evaluate((chip) => getComputedStyle(chip).color));
-		await expect(all).not.toHaveAttribute("aria-disabled");
+		await expect(all).toBeEnabled();
 	});
 
 	test("draws no Connections chip", async ({ page }) => {
@@ -500,7 +500,7 @@ test.describe("Search Modal Visual Tests", () => {
 	test("the phone palette fills a sheet and scrolls the chips within it", async ({
 		page,
 	}) => {
-		await page.setViewportSize({ width: 390, height: 812 });
+		await page.setViewportSize({ width: 320, height: 812 });
 		const answer: WorkspaceSearchResponse = {
 			query: "thesis",
 			mode: "query",
@@ -508,7 +508,13 @@ test.describe("Search Modal Visual Tests", () => {
 			conversations: [],
 			memories: [],
 			documents: [],
-			totals: { chats: 12, memory: 3, documents: 20, media: 30, apps: 8 },
+			totals: {
+				chats: 1250,
+				memory: 1301,
+				documents: 1712,
+				media: 1430,
+				apps: 1808,
+			},
 			memorySearchable: true,
 			nextCursor: null,
 		};
@@ -529,7 +535,7 @@ test.describe("Search Modal Visual Tests", () => {
 		const box = await modal.boundingBox();
 		if (!box) throw new Error("the palette is not on screen");
 		expect(box.x).toBe(0);
-		expect(box.width).toBe(390);
+		expect(box.width).toBe(320);
 		expect(box.y).toBeCloseTo(30, 0);
 		expect(box.y + box.height).toBeCloseTo(812, 0);
 		await expect(modal.getByTestId("dialog-sheet-grabber")).toBeVisible();
@@ -538,11 +544,11 @@ test.describe("Search Modal Visual Tests", () => {
 			.boundingBox();
 		expect(close?.width).toBeGreaterThanOrEqual(44);
 		expect(close?.height).toBeGreaterThanOrEqual(44);
-		await expect(modal.locator(".dialog-legend")).toHaveCount(0);
+		await expect(modal.locator(".dialog-key-help")).toHaveCount(0);
 		const chips = modal.locator(".chips--scroll");
 		const apps = modal.getByTestId("search-scope-apps");
 		// The answer has arrived: Apps carries its count, so the chip can be chosen.
-		await expect(apps).toContainText("8");
+		await expect(apps).toContainText("99+");
 
 		const within = async () => {
 			const row = await chips.boundingBox();
@@ -585,7 +591,7 @@ test.describe("Search Modal Visual Tests", () => {
 		const modal = page.getByRole("dialog", { name: "Search" });
 		await modal.waitFor({ state: "visible" });
 
-		const footer = modal.locator(".dialog-legend");
+		const footer = modal.locator(".dialog-key-help");
 		await expect(footer).toContainText("move");
 		await expect(footer).toContainText("open");
 		await expect(footer).toContainText("close");

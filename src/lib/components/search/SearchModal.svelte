@@ -1139,7 +1139,7 @@ function highlightParts(value: string | null | undefined): HighlightPart[] {
 							type="button"
 							class="chip"
 							aria-pressed={activeScope === chip.id}
-							aria-disabled={chip.id !== 'all' && chip.count === 0 ? 'true' : undefined}
+							disabled={chip.id !== 'all' && chip.count === 0}
 							aria-label={isQueryMode
 								? $t('searchModal.scopeCountLabel', { name: $t(SCOPE_LABEL_KEYS[chip.id]), count: formatScopeCount(chip.count) })
 								: $t(SCOPE_LABEL_KEYS[chip.id])}
@@ -1303,6 +1303,10 @@ function highlightParts(value: string | null | undefined): HighlightPart[] {
 		border-bottom: 1px solid var(--border-default);
 	}
 
+	.chips--scroll > .chip {
+		flex: none;
+		min-inline-size: var(--hit);
+	}
 
 	.chips--fade {
 		mask-image: linear-gradient(to right, transparent, black 10px, black calc(100% - 10px), transparent);
