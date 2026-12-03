@@ -6,7 +6,7 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 
 **Final handoff requested by owner.** After all 54 slices, the full release gate and final mockup walk, post a note to Claude requesting independent full end-to-end verification of the exact local integration SHA. Include the gate evidence, visual differences, acceptance checklist and limits. Record delivery here.
 
-**Current handoff.** 50/54 complete under current approved scope, including P4 layout. H3 is complete. Existing accounts keep their saved setting. S19 generated-file Restore is complete. All observed failures from the two former grouped runs were resolved with focused checks. Release-wide verification remains pending.
+**Current handoff.** 51/54 complete under current approved scope, including P4 layout. H3 is complete. Existing accounts keep their saved setting. S19 generated-file Restore is complete. All observed failures from the two former grouped runs were resolved with focused checks. Release-wide verification remains pending.
 
 | Slice | State | Commits | Gate | Owner question |
 | --- | --- | --- | --- | --- |
@@ -50,8 +50,8 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | B1. Board: Ask Alfy through the composer, with the selection hint | done | bd0f89326 | 35 Chromium passed including 240px selected photo vs 340px peer and mobile composer. Clean check/build/chunks. 63 merged bilingual request tests passed (e76321374). Removed Ask comment-prefill, whole-board and scope state, old arranging CSS/strings and superseded tests. | — |
 | B2. Board: a change lands (direction A) | done | b29a39c48 | 236 focused units, 37 final affected tests, typecheck 0/0 and chunks pass. Browser verified ghost/reload/close, ring tap, partial Undo all and reader-only merge. All affected cases passed across diagnosed reruns. Removed pill, Keep/Redo UI/strings, refusal/notice UI, old specs, review undo response and list badge. Card keeps actual changed-block count. | — |
 | B3. Board: notes | done | c8a8a7b20 | 333 focused tests, 32 Chromium scenarios, final check 0/0, clean build/chunk guard and changed TS lint. Deleted old comment card/composer/thread and list styles, numbered pin helpers, reply/resolve APIs, obsolete keys and tests. Existing notes retain their anchors and earlier replies. | — |
-| B4. Board: History | building | — | Pending | — |
-| B5. Board: your undo steps survive a landing | todo | — | Pending | — |
+| B4. Board: History | done | fc4791a9c | 141 focused units, 4 final Chromium, clean check/build/chunks. History derives old counts and guards every intervening version. Removed Review callback/link/key, waiting dot/status copy, duplicate ghost/ring styles and Document-only orchestration. | — |
+| B5. Board: your undo steps survive a landing | building | — | Pending | — |
 | P1. The public family, and the language you chose | done | 19fdac86f; merged 0cec17da2 | Check 0/0, 183 focused units, build, real Magyar click retaining sign-in params and reload; fresh no-JS context English. | — |
 | P2. Sign in | done | d06618186; merged d8db80ce2 | Check 0/0, 205 targeted units, 34/34 Chromium cases, warning-free build. | — |
 | P3. Errors | done | dfa5aebea, ac418629b, 02fc7575d; merged 918a7a8e0 | Fixed SvelteKit streamed error status and phantom phone chat header. Home 200, missing app/chat/project 404 verified without redirects. 122 focused units, 5/5 browser, check 0/0. | — |
