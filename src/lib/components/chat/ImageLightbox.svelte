@@ -289,8 +289,9 @@ $effect(() => {
 		use:portal
 		bind:this={dialogRef}
 		{@attach lightboxFocusTrap}
-		class="image-lightbox"
+		class="viewer-surface viewer-surface--media image-lightbox"
 		class:slide-viewer={isSlide}
+		class:viewer-surface--slide={isSlide}
 		class:dark={isSlide}
 		data-testid="image-lightbox"
 		role="dialog"
@@ -473,8 +474,6 @@ $effect(() => {
 		position: fixed;
 		inset: 0;
 		z-index: var(--z-menu);
-		background: color-mix(in srgb, var(--media-backdrop) 82%, transparent 18%);
-		backdrop-filter: blur(6px);
 	}
 
 	/* The dialog takes the first focus itself; a ring around the whole window
@@ -686,8 +685,6 @@ $effect(() => {
 
 	.slide-viewer {
 		z-index: calc(var(--z-dialog) + 1);
-		background-color: color-mix(in srgb, var(--surface-page) 94%, transparent);
-		backdrop-filter: none;
 	}
 
 	.slide-zoom {

@@ -887,10 +887,11 @@ describe("AppBody — regenerate", () => {
 		expect(shellRule).toMatch(/flex-direction:\s*column/);
 		expect(shellRule).toMatch(/overflow:\s*hidden/);
 		expect(shellRule).toMatch(/max-height:/);
-		expect(shellRule).toMatch(/border-radius:\s*var\(--radius-lg/);
-		expect(shellRule).toMatch(/background:\s*var\(--surface-overlay\)/);
-		expect(shellRule).toMatch(/border:\s*1px solid var\(--border-default\)/);
-		expect(shellRule).toMatch(/box-shadow:\s*var\(--shadow-lg\)/);
+		expect(popover).toHaveClass("popover-surface");
+		const surfaces = readFileSync("src/lib/styles/kit/40-menus.css", "utf8");
+		expect(surfaces).toMatch(
+			/\.popover-surface,[^{]+\{[^}]*border:[^}]*border-radius:[^}]*background:[^}]*box-shadow:/,
+		);
 
 		const headRule =
 			styleText.match(/\.app-regen-pop-head\s*\{([^}]*)\}/)?.[1] ?? "";

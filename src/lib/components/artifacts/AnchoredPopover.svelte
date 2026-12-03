@@ -213,7 +213,7 @@ const popoverFocusTrap = focusTrap({
 	</DialogShell>
 {:else}
 	<div
-		class="anchored-popover"
+		class="popover-surface anchored-popover"
 		style={placementStyle ?? FALLBACK_STYLE}
 		role="dialog"
 		aria-modal="true"
@@ -248,10 +248,6 @@ const popoverFocusTrap = focusTrap({
 		display: flex;
 		flex-direction: column;
 		overflow: hidden;
-		border-radius: var(--radius-lg, 12px);
-		background: var(--surface-overlay);
-		border: 1px solid var(--border-default);
-		box-shadow: var(--shadow-lg);
 	}
 
 	.anchored-popover-head {

@@ -88,6 +88,15 @@
 	--menu-active: color-mix(in srgb, var(--accent) 14%, transparent);
 }
 
+.popover-surface,
+.menu-layer > :is(.menu, .popover) {
+	border: 1px solid var(--menu-border);
+	border-radius: 12px;
+	background: var(--menu-surface);
+	color: var(--text-primary);
+	box-shadow: var(--menu-shadow);
+}
+
 .menu-layer > :is(.menu, .popover) {
 	position: fixed;
 	width: var(--popover-w, max-content);
@@ -100,11 +109,6 @@
 	padding: 4px;
 	overflow: auto;
 	overscroll-behavior: contain;
-	border: 1px solid var(--menu-border);
-	border-radius: 12px;
-	background: var(--menu-surface);
-	color: var(--text-primary);
-	box-shadow: var(--menu-shadow);
 	text-align: start;
 	pointer-events: auto;
 }
@@ -408,4 +412,9 @@
 	font-variant-numeric: tabular-nums;
 	line-height: 1.45;
 	white-space: nowrap;
+}
+
+.popover-surface--sheet {
+	border-radius: var(--radius-dialog) var(--radius-dialog) 0 0;
+	border-bottom: 0;
 }

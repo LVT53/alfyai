@@ -67,7 +67,7 @@ const drawerFocusTrap = focusTrap({
 	</DialogShell>
 {:else}
 	<div
-		class="comments-drawer"
+		class="drawer-surface comments-drawer"
 		role="dialog"
 		aria-modal="true"
 		aria-label={title}
@@ -95,8 +95,5 @@ const drawerFocusTrap = focusTrap({
 		display: flex;
 		flex-direction: column;
 		width: min(280px, 88%);
-		background: var(--surface-page);
-		border-left: 1px solid var(--border-default);
-		box-shadow: var(--shadow-lg);
 	}
 </style>

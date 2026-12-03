@@ -727,7 +727,7 @@ const regeneratePopoverFocusTrap = focusTrap({
 		</DialogShell>
 	{:else}
 		<div
-			class="app-regen-popover"
+			class="popover-surface app-regen-popover"
 			style={regeneratePopoverStyle}
 			role="dialog"
 			aria-modal="true"
@@ -1056,10 +1056,6 @@ const regeneratePopoverFocusTrap = focusTrap({
 		overflow: hidden;
 		width: min(340px, calc(100vw - 24px));
 		max-height: min(480px, calc(100vh - 24px));
-		border-radius: var(--radius-lg, 12px);
-		background: var(--surface-overlay);
-		border: 1px solid var(--border-default);
-		box-shadow: var(--shadow-lg);
 	}
 
 	.app-regen-pop-head {

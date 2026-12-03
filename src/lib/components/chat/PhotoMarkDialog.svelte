@@ -50,7 +50,7 @@ const trap = focusTrap({
 });
 </script>
 
-<div class="photo-mark-dialog" role="dialog" aria-modal="true" aria-label={name} use:portalToBody {@attach trap} data-testid="photo-mark-dialog">
+<div class="viewer-surface photo-mark-dialog" role="dialog" aria-modal="true" aria-label={name} use:portalToBody {@attach trap} data-testid="photo-mark-dialog">
 	<header class="photo-mark-dialog__head">
 		<span>{name}</span>
 		<button type="button" class="btn-icon btn-touch" aria-label={$t('common.close')} onclick={onClose} data-testid="photo-mark-dialog-close">
@@ -73,7 +73,6 @@ const trap = focusTrap({
 		z-index: var(--z-dialog);
 		display: flex;
 		flex-direction: column;
-		background: var(--surface-page);
 	}
 
 	.photo-mark-dialog__head {
