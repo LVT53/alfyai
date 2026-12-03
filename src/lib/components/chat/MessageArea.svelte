@@ -1517,7 +1517,7 @@ async function scrollToMessage(messageId: string) {
 		aria-live="polite"
 		aria-atomic="false"
 	>
-	<div bind:this={threadContent} class="mx-auto flex min-h-full w-full max-w-[760px] flex-col gap-lg px-sm py-lg md:px-lg md:py-xl lg:px-xl">
+	<div bind:this={threadContent} class="thread-content mx-auto flex min-h-full w-full max-w-[760px] flex-col gap-lg px-sm py-lg md:px-lg md:py-xl lg:px-xl">
 		{#if hasMoreMessages}
 			<!-- The top of the thread: the one way back into the history the bounded
 			     window left out. It keeps its row while the page is on its way, so
@@ -1792,6 +1792,14 @@ async function scrollToMessage(messageId: string) {
 		/* Better momentum scrolling on mobile */
 		-webkit-overflow-scrolling: touch;
 		overflow-x: clip;
+	}
+
+	/* The spacer already includes the whole phone composer. Extra page padding
+	   after it pushes Sources above the scroll viewport when a keyboard is up. */
+	@media (max-width: 767px) {
+		.thread-content:has(> .scroll-clearance) {
+			padding-block-end: 0;
+		}
 	}
 
 	.scroll-clearance {
