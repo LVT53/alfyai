@@ -5466,13 +5466,8 @@ async function emitDraftChange(
 	.composer-input-surface {
 		--composer-control: 40px;
 		--composer-text-padding: calc((var(--composer-control) - 1.5 * var(--field-font)) / 2);
-		background-color: var(--field-fill);
 	}
 
-	.composer-input-surface.pointer-focus:has(textarea:focus-visible) {
-		border-color: var(--field-line);
-		outline: none;
-	}
 
 	.composer-line {
 		display: grid;

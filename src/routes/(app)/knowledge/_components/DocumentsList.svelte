@@ -1707,7 +1707,7 @@ async function handleBulkDelete(): Promise<boolean> {
 									</button>
 								</th>
 							{/each}
-							<th scope="col"><span class="sr-only">{$t('knowledge.actions')}</span></th>
+							<th class="table-actions" scope="col"><span class="sr-only">{$t('knowledge.actions')}</span></th>
 						</tr>
 					</thead>
 					<tbody>
@@ -1718,7 +1718,7 @@ async function handleBulkDelete(): Promise<boolean> {
 								<td class="document-cell" title={documentTypeLabel(document)}>{documentTypeLabel(document)}</td>
 								<td class="document-cell" title={formatMediumDateTime(document.createdAt, $uiLanguage)}>{formatMediumDateTime(document.createdAt, $uiLanguage)}</td>
 								<td class="table-num document-cell">{sizeLabel(document)}</td>
-								<td>{@render moreDocument(document)}</td>
+								<td class="table-actions">{@render moreDocument(document)}</td>
 							</tr>
 							{#if expandedAiVersions.has(document.id)}
 								<tr><td colspan={selecting ? 6 : 5}>{@render readPanel(document)}</td></tr>
@@ -1740,7 +1740,7 @@ async function handleBulkDelete(): Promise<boolean> {
 						{#each group.documents as document (document.id)}
 							<li class="document-row" data-document-kind={document.kind} data-document-origin={document.documentOrigin ?? (document.type === 'generated_output' ? 'generated' : undefined)}
 								in:rowReveal={{duration: currentPage > startPage ? MOTION_DURATION.standard : 0, easing: MOTION_EASE.out}}>
-								<div class="list-row" class:list-row--pick={selecting} class:is-selected={selectedIds.has(document.id)}>
+								<div class="list-row list-row--inset" class:list-row--pick={selecting} class:is-selected={selectedIds.has(document.id)}>
 									{#if selecting}{@render selectDocument(document)}{/if}
 									<div class="document-info">{@render documentMain(document)}</div>
 									<div class="list-trail">{@render moreDocument(document)}</div>
@@ -2085,9 +2085,6 @@ async function handleBulkDelete(): Promise<boolean> {
 	.document-rows > .document-row + .document-row {
 		border-top: 1px solid var(--border-subtle);
 	}
-	.document-rows > .document-row > .list-row {
-		padding-inline: var(--space-sm);
-	}
 	.density-option {
 		display: inline-flex;
 		align-items: center;
@@ -2095,9 +2092,6 @@ async function handleBulkDelete(): Promise<boolean> {
 	}
 	.document-rows .document-info {
 		padding-block: 4px;
-	}
-	.table td:has(.document-more), .table th:last-child {
-		padding-inline: 3px;
 	}
 	.document-lead[data-file-category="spreadsheet"] {
 		color: var(--success-text);

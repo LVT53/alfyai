@@ -355,7 +355,7 @@ $effect(() => {
 		{/if}
 
 		{#if isSlide}
-			<div class="toolbar toolbar--pill toolbar--overlay toolbar--top slide-zoom" data-kit data-testid="image-lightbox-zoom">
+			<div class="toolbar toolbar--pill toolbar--overlay toolbar--top toolbar--zoom slide-zoom" data-kit data-testid="image-lightbox-zoom">
 				<button
 					type="button"
 					class="btn-icon-bare"
@@ -754,17 +754,7 @@ $effect(() => {
 		width: max-content;
 	}
 
-	.slide-zoom :global(.btn-ghost) {
-		flex: none;
-		padding-inline: var(--space-sm);
-		white-space: nowrap;
-	}
 
-	.slide-zoom button {
-		min-width: 44px;
-		min-height: 44px;
-		font-variant-numeric: tabular-nums;
-	}
 
 	.slide-caption p {
 		margin: 0;

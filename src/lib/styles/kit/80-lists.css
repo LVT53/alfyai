@@ -1111,3 +1111,20 @@ button.media-thumb--zoom {
 	gap: var(--space-xs);
 	padding: var(--space-sm) var(--space-md) var(--space-xs);
 }
+
+.toolbar--zoom button {
+	min-width: 44px;
+	min-height: 44px;
+	font-variant-numeric: tabular-nums;
+}
+.toolbar--zoom .btn-ghost {
+	flex: none;
+	padding-inline: var(--space-sm);
+	white-space: nowrap;
+}
+.list-row--inset {
+	padding-inline: var(--space-sm);
+}
+.table :is(th, td).table-actions {
+	padding-inline: 3px;
+}

@@ -521,3 +521,11 @@
 .chip-content--tile:focus-visible {
 	border-radius: inherit;
 }
+
+.field-surface.composer-input-surface {
+	background-color: var(--field-fill);
+}
+.composer-input-surface.pointer-focus:has(textarea:focus-visible) {
+	border-color: var(--field-line);
+	outline: none;
+}
