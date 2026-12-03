@@ -1575,7 +1575,7 @@ function sendFollowUp(question: string) {
 						{:else}
 							<button
 								type="button"
-								class="fork-origin-summary"
+								class="btn-ghost btn-sm btn-touch fork-origin-summary"
 								aria-expanded={showForkDetails}
 								onclick={toggleForkDetails}
 							>
@@ -1586,7 +1586,7 @@ function sendFollowUp(question: string) {
 					{#if sourceForks.count === 1 && sourceForks.forks[0]}
 						{@const childFork = sourceForks.forks[0]}
 						<a
-							class="fork-origin-link"
+							class="link link--sm fork-origin-link"
 							href={`/chat/${childFork.conversationId}`}
 							aria-label={forkLinkLabel(childFork.title)}
 						>
@@ -1596,7 +1596,7 @@ function sendFollowUp(question: string) {
 						<div class="fork-origin-list">
 							{#each sourceForks.forks as childFork (childFork.conversationId)}
 								<a
-									class="fork-origin-link"
+									class="link link--sm fork-origin-link"
 									href={`/chat/${childFork.conversationId}`}
 									aria-label={forkLinkLabel(childFork.title)}
 								>
@@ -1900,7 +1900,7 @@ function sendFollowUp(question: string) {
 					{#each followUpChips as question (question)}
 						<button
 							type="button"
-							class="follow-up-chip"
+							class="chip follow-up-chip"
 							onclick={() => sendFollowUp(question)}
 							aria-label={$t('messageBubble.followUpAriaLabel', { question })}
 						>
@@ -2409,49 +2409,6 @@ function sendFollowUp(question: string) {
 		line-height: 1.35;
 	}
 
-	.fork-origin-link {
-		display: inline-flex;
-		align-items: center;
-		padding: 0.2rem 0.4rem;
-		background: color-mix(in srgb, var(--surface-overlay) 82%, transparent);
-		border-radius: var(--radius-md);
-		color: var(--text-secondary);
-		text-decoration: none;
-		font-family: var(--font-sans);
-		font-size: var(--text-xs);
-		line-height: 1.35;
-		transition: background 150ms var(--ease-out);
-	}
-
-	.fork-origin-link:hover,
-	.fork-origin-link:focus-visible {
-		background: color-mix(in srgb, var(--accent) 12%, transparent);
-		color: var(--text-primary);
-		outline: none;
-	}
-
-	.fork-origin-summary {
-		display: inline-flex;
-		border: 0;
-		background: transparent;
-		color: var(--text-primary);
-		cursor: pointer;
-		font: inherit;
-		font-weight: 700;
-		padding: 0;
-		text-align: left;
-		font-family: var(--font-sans);
-		font-size: var(--text-xs);
-		line-height: 1.35;
-	}
-
-	.fork-origin-summary:hover,
-	.fork-origin-summary:focus-visible {
-		text-decoration: underline;
-		text-underline-offset: 0.18em;
-		outline: none;
-	}
-
 	.fork-origin-list {
 		display: flex;
 		min-width: 0;
@@ -2567,33 +2524,8 @@ function sendFollowUp(question: string) {
 	   pill reads as a ragged blob), pill radius and padding unchanged. */
 	.follow-up-chip {
 		flex: 0 1 auto;
-		min-width: 0;
 		white-space: normal;
 		overflow-wrap: anywhere;
-		text-align: left;
-		line-height: 1.35;
-		background: transparent;
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-full);
-		padding: 3px 10px;
-		font-family: var(--font-sans);
-		font-size: var(--text-xs);
-		color: var(--text-muted);
-		cursor: pointer;
-		transition:
-			background-color var(--duration-standard) var(--ease-out),
-			color var(--duration-standard) var(--ease-out);
-	}
-
-	.follow-up-chip:hover,
-	.follow-up-chip:focus-visible {
-		background: var(--surface-elevated);
-		color: var(--text-primary);
-	}
-
-	.follow-up-chip:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
 	}
 
 	/* Narrow viewports: the chips get the whole width to themselves, each on

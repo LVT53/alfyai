@@ -150,6 +150,17 @@
 	border-radius: var(--radius-control-sm);
 }
 
+.btn-icon--play {
+	border-radius: 50%;
+	background: color-mix(in srgb, var(--accent) 14%, transparent);
+	color: var(--accent);
+}
+
+.btn-icon--play:hover:not(:disabled) {
+	background: color-mix(in srgb, var(--accent) 22%, transparent);
+	color: var(--accent);
+}
+
 /* A foreground and surface stay together over arbitrary image pixels. */
 .btn-over-media {
 	border-radius: var(--radius-full);

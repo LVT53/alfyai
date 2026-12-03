@@ -4528,8 +4528,8 @@ async function emitDraftChange(
 					<button
 						type="button"
 						id={`composer-command-${command.id}`}
-						class="command-row"
-						class:command-row--active={index === highlightedCommandIndex}
+						class="list-row list-row--option command-row"
+						class:is-active={index === highlightedCommandIndex}
 						class:command-row--disabled={command.disabled}
 						role="option"
 						aria-selected={index === highlightedCommandIndex}
@@ -4659,7 +4659,7 @@ async function emitDraftChange(
 							/>
 							<button
 								type="button"
-								class="composer-chip-disclosure"
+								class="chip chip--sm composer-chip-disclosure"
 								data-testid="composer-chip-atlas-notify"
 								aria-label={$t('browserPush.enableAtlasA11y')}
 								title={$t('browserPush.enableAtlasA11y')}
@@ -4739,7 +4739,7 @@ async function emitDraftChange(
 							{#if chip.canRetry}
 								<button
 									type="button"
-									class="composer-chip-disclosure"
+									class="chip chip--sm composer-chip-disclosure"
 									data-testid="composer-chip-extraction-retry"
 									aria-label={$t('chat.extraction.retryA11y', { name: attachment.artifact.name })}
 									title={extractionBusy ? $t('chat.extraction.busy') : $t('chat.extraction.retry')}
@@ -4753,7 +4753,7 @@ async function emitDraftChange(
 							{#if chip.canCancel}
 								<button
 									type="button"
-									class="composer-chip-disclosure"
+									class="chip chip--sm composer-chip-disclosure"
 									data-testid="composer-chip-extraction-cancel"
 									aria-label={$t('chat.extraction.cancelA11y', { name: attachment.artifact.name })}
 									title={extractionBusy ? $t('chat.extraction.busy') : $t('chat.extraction.cancel')}
@@ -5249,49 +5249,16 @@ async function emitDraftChange(
 
 	.composer-chip-disclosure {
 		display: inline-grid;
-		place-items: center;
 		position: relative;
 		flex: 0 0 auto;
-		width: 24px;
-		height: 24px;
-		padding: 0;
-		border: 0;
-		border-radius: var(--radius-full);
-		background: var(--soft-track);
-		color: var(--icon-muted);
-		cursor: pointer;
-		transition:
-			background-color var(--duration-standard) var(--ease-out),
-			color var(--duration-standard) var(--ease-out);
 	}
 
 	/* 44px of touch target without touching the drawn 24px. */
 	.composer-chip-disclosure::after {
-		content: "";
 		position: absolute;
 		top: 50%;
 		left: 50%;
-		width: 44px;
-		height: 44px;
 		transform: translate(-50%, -50%);
-	}
-
-	@media (pointer: fine) {
-		.composer-chip-disclosure::after {
-			width: 24px;
-			height: 24px;
-		}
-	}
-
-	.composer-chip-disclosure:hover {
-		border-radius: var(--radius-full);
-		background: color-mix(in srgb, var(--warning) 14%, var(--surface-page) 86%);
-		color: var(--warning);
-	}
-
-	.composer-chip-disclosure:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
 	}
 
 	/* Painted in <body> and placed from the composer's rectangle at every
@@ -5325,28 +5292,12 @@ async function emitDraftChange(
 		display: grid;
 		width: 100%;
 		grid-template-columns: 16px minmax(0, auto) minmax(0, 1fr);
-		grid-auto-columns: max-content;
-		grid-auto-flow: column;
 		align-items: center;
-		gap: 8px;
-		border: 0;
-		border-radius: var(--radius-md);
-		background: transparent;
-		padding: 8px;
 		text-align: left;
-		color: var(--text-primary);
-		cursor: pointer;
-		transition:
-			background-color var(--duration-standard) var(--ease-out),
-			color var(--duration-standard) var(--ease-out);
 	}
 
 	.command-row + .command-row {
 		margin-top: 0.08rem;
-	}
-
-	.command-row--active {
-		background: var(--surface-elevated);
 	}
 
 	.command-row--disabled {
@@ -5396,7 +5347,6 @@ async function emitDraftChange(
 
 	@media (max-width: 639px) {
 		.command-row {
-			min-height: 44px;
 			grid-template-columns: 16px minmax(0, 1fr);
 		}
 
@@ -5702,7 +5652,6 @@ async function emitDraftChange(
 
 		@media (max-width: 639px) {
 		.command-row {
-			min-height: 44px;
 			grid-template-columns: 16px minmax(0, 1fr);
 		}
 

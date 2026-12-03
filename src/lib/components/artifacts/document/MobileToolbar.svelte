@@ -151,7 +151,7 @@ function handleSheetAction(id: DocumentToolbarActionId): void {
 				<!-- The visible label stays plain; the keys go to assistive technology only. -->
 				<button
 					type="button"
-					class="mobile-toolbar-sheet-item"
+					class="btn-ghost btn-touch mobile-toolbar-sheet-item"
 					class:mobile-toolbar-sheet-item-active={isActive}
 					{disabled}
 					aria-pressed={action.momentary ? undefined : isActive}
@@ -217,27 +217,7 @@ function handleSheetAction(id: DocumentToolbarActionId): void {
 		overflow-y: auto;
 	}
 
-	.mobile-toolbar-sheet-item {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		gap: 0.25rem;
-		border: none;
-		border-radius: var(--radius-md);
-		background: none;
-		padding: 0.625rem 0.25rem;
-		color: var(--text-primary);
-		font-family: var(--font-sans);
-		font-size: var(--text-2xs, 0.66rem);
-		cursor: pointer;
-	}
-
 	.mobile-toolbar-sheet-item-active {
 		background-color: var(--surface-elevated);
-	}
-
-	.mobile-toolbar-sheet-item:focus-visible {
-		outline: 2px solid var(--border-focus);
-		outline-offset: 1px;
 	}
 </style>

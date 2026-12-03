@@ -1767,7 +1767,7 @@ async function scrollToMessage(messageId: string) {
 		<button
 			type="button"
 			data-testid="jump-to-latest-button"
-			class="jump-to-latest-button btn-touch"
+			class="btn-icon btn-over-media jump-to-latest-button btn-touch"
 			aria-label={$t('chat.jumpToLatest')}
 			title={$t('chat.jumpToLatest')}
 			onclick={handleJumpToLatestClick}
@@ -1870,30 +1870,6 @@ async function scrollToMessage(messageId: string) {
 			calc(var(--composer-layer-height, 0px) + var(--space-sm))
 		);
 		z-index: 6;
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 40px;
-		height: 40px;
-		border: 1px solid var(--border-default);
-		border-radius: 999px;
-		background: var(--surface-elevated);
-		color: var(--text-secondary);
-		box-shadow: var(--shadow-md);
-		cursor: pointer;
-	}
-
-	.jump-to-latest-button:hover,
-	.jump-to-latest-button:focus-visible {
-		color: var(--text-primary);
-		background: var(--surface-page);
-	}
-
-	.jump-to-latest-button:focus-visible {
-		outline: none;
-		box-shadow:
-			var(--shadow-md),
-			0 0 0 2px var(--focus-ring);
 	}
 
 	.conversation-empty-state {

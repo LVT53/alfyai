@@ -313,7 +313,7 @@ let extension = $derived(extensionStart > 0 ? label.slice(extensionStart) : "");
 		<button
 			bind:this={removeButton}
 			type="button"
-			class="composer-chip__remove"
+			class="btn-icon-bare btn-sm composer-chip__remove"
 			aria-label={removeLabel || label}
 			aria-describedby={detailsId}
 			disabled={disabled}
@@ -511,62 +511,21 @@ let extension = $derived(extensionStart > 0 ? label.slice(extensionStart) : "");
 	}
 
 	.composer-chip__remove {
-		display: inline-grid;
-		place-items: center;
 		position: relative;
 		flex: 0 0 auto;
-		width: 20px;
-		height: 20px;
-		padding: 0;
-		border: 0;
-		border-radius: var(--radius-full);
-		background: transparent;
-		color: var(--text-muted);
-		cursor: pointer;
-		transition:
-			background-color var(--duration-standard) var(--ease-out),
-			color var(--duration-standard) var(--ease-out),
-			transform var(--duration-standard) var(--ease-out);
 	}
 
 	/* The drawn size stays 20px; the TOUCH target is 44px, painted by a
 	   pseudo-element so it cannot change the pill's geometry. */
 	.composer-chip__remove::after {
-		content: "";
 		position: absolute;
 		top: 50%;
 		left: 50%;
-		width: 44px;
-		height: 44px;
 		transform: translate(-50%, -50%);
-	}
-
-	@media (pointer: fine) {
-		.composer-chip__remove::after {
-			width: 20px;
-			height: 20px;
-		}
-	}
-
-	.composer-chip__remove:hover,
-	.composer-chip__remove:focus-visible {
-		background: color-mix(in srgb, var(--chip-ink) 16%, transparent);
-		border-radius: var(--radius-full);
-		color: var(--chip-ink);
-	}
-
-	.composer-chip__remove:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
 	}
 
 	.composer-chip__remove:active {
 		transform: scale(0.94);
-	}
-
-	.composer-chip__remove:disabled {
-		cursor: not-allowed;
-		opacity: 0.5;
 	}
 
 	/* In a message: the same pill six pixels shorter and one type step down.
@@ -693,7 +652,6 @@ let extension = $derived(extensionStart > 0 ? label.slice(extensionStart) : "");
 		white-space: nowrap;
 	}
 
-	.composer-chip--tile .composer-chip__remove,
 	.composer-chip--tile .composer-chip__busy {
 		position: absolute;
 		top: -6px;
@@ -707,6 +665,13 @@ let extension = $derived(extensionStart > 0 ? label.slice(extensionStart) : "");
 		border-radius: 50%;
 		background: var(--surface-overlay);
 		box-shadow: var(--shadow-sm);
+	}
+
+	.composer-chip--tile .composer-chip__remove {
+		position: absolute;
+		top: -6px;
+		right: -6px;
+		z-index: 1;
 	}
 
 	/* A quoted passage is words from the message, not a name or a command, so
