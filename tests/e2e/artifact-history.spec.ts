@@ -151,6 +151,78 @@ const THREE_VERSIONS: Seed[] = [
 	},
 ];
 
+test("History reverses only untouched parts and refuses a change whose part was edited", async ({
+	page,
+}) => {
+	await login(page);
+	const conversationId = await createEmptyConversation(page, "Undo one part");
+	const document = (first: string, second: string, third: string) =>
+		`<!--b:p1-->\n${first}\n\n<!--b:p2-->\n${second}\n\n<!--b:p3-->\n${third}`;
+	const id = await seedDocument(conversationId, "Undo one part", [
+		{
+			author: "user",
+			summary: "First draft",
+			markdown: document("Old first.", "Old second.", "Old third."),
+		},
+		{
+			author: "alfy",
+			summary: "Shorten the first part",
+			markdown: document("Alfy first.", "Old second.", "Old third."),
+		},
+		{
+			author: "alfy",
+			summary: "Shorten the second part",
+			markdown: document("Alfy first.", "Alfy second.", "Old third."),
+		},
+		{
+			author: "user",
+			summary: "Edited",
+			markdown: document("Alfy first.", "My second.", "My third."),
+		},
+	]);
+	await openChat(page, conversationId);
+	await openDocumentInPanel(page);
+	await historyButton(page).click();
+	const region = historyRegion(page, "Undo one part");
+	const firstRow = region
+		.getByRole("option", { name: /Shorten the first part/ })
+		.locator("..");
+	const secondRow = region
+		.getByRole("option", { name: /Shorten the second part/ })
+		.locator("..");
+	let writes = 0;
+	page.on("request", (request) => {
+		if (
+			request.method() === "PATCH" &&
+			new URL(request.url()).pathname === `/api/artifacts/${id}/body`
+		)
+			writes++;
+	});
+	await secondRow.getByRole("button", { name: "Undo this change" }).click();
+	await expect(
+		region.getByText("This part changed since. Use Restore."),
+	).toBeVisible();
+	expect(writes).toBe(0);
+	const saved = page.waitForRequest(
+		(request) =>
+			request.method() === "PATCH" &&
+			new URL(request.url()).pathname === `/api/artifacts/${id}/body`,
+	);
+	await firstRow.getByRole("button", { name: "Undo this change" }).click();
+	expect((await saved).postDataJSON()).toMatchObject({
+		expectVersion: 4,
+		summaryKind: "undid_alfy_change",
+		summaryVersion: 2,
+	});
+	await expect(region.getByRole("option", { name: /You undid/ })).toBeVisible();
+	await historyButton(page).click();
+	const editor = page.locator(".document-editor-host .document-content");
+	await expect(editor).toContainText("Old first.");
+	await expect(editor).toContainText("My second.");
+	await expect(editor).toContainText("My third.");
+	expect(writes).toBe(1);
+});
+
 test.describe("History mode", () => {
 	test.beforeEach(async ({ page }) => {
 		await page.setViewportSize({ width: 1440, height: 900 });
@@ -181,9 +253,7 @@ test.describe("History mode", () => {
 		const options = region.getByRole("option");
 		await expect(options).toHaveCount(3);
 		await expect(options.first()).toHaveAttribute("aria-selected", "true");
-		await expect(options.first()).toContainText(
-			"Alfy: Moved the museum to Thursday",
-		);
+		await expect(options.first()).toContainText("Moved the museum to Thursday");
 		const preview = region.getByTestId("history-preview");
 		await expect(preview).toContainText("The museum.");
 		await expect(doneButton(page)).toBeVisible();
@@ -300,7 +370,7 @@ test.describe("History mode", () => {
 		const options = list.getByRole("option");
 		await expect(options).toHaveCount(4);
 		await expect(options.nth(0)).toHaveAccessibleName(
-			/Today \d\d:\d\d, Alfy: Moved the museum to Thursday\.( .*)? Undone\./,
+			/Today \d\d:\d\d, Alfy changed it\. Moved the museum to Thursday\./,
 		);
 		await expect(options.nth(1)).toHaveAccessibleName(
 			/Today \d\d:\d\d, You undid it\./,
@@ -343,7 +413,7 @@ test.describe("History mode", () => {
 
 		// A polite live region says the selected moment once its preview has loaded.
 		await expect(page.getByTestId("artifact-history-live")).toContainText(
-			"Alfy: Moved the museum to Thursday",
+			"Alfy changed it",
 		);
 
 		await page.keyboard.press("Escape");
@@ -453,9 +523,7 @@ test.describe("History mode", () => {
 			// reader's edit, Alfy's reply to a comment, the reader's edit, the kept reply.
 			await expect(options.nth(0)).toContainText("Alfy módosította");
 			await expect(options.nth(1)).toContainText("Szerkesztetted");
-			await expect(options.nth(2)).toContainText(
-				"Alfy módosította, válaszul a megjegyzésedre",
-			);
+			await expect(options.nth(2)).toContainText("Alfy módosította");
 			await expect(options.nth(3)).toContainText("Szerkesztetted");
 			await expect(options.nth(4)).toContainText(
 				"Megtartottad Alfy válaszát dokumentumként",

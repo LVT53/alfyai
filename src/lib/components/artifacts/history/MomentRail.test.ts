@@ -106,10 +106,10 @@ describe("a rail row", () => {
 		"utf-8",
 	);
 
-	it("hides its secondary details until it is selected", () => {
+	it("keeps Document Alfy summaries visible and expands other details on selection", () => {
 		expect(source).toMatch(/\n\t\.secondary \{\s*display: none;/);
 		expect(source).toMatch(
-			/\.option\.selected \.secondary \{\s*display: flex;/,
+			/\.option\.selected \.secondary,\s*\.option\.with-alfy-summary \.secondary \{\s*display: flex;/,
 		);
 	});
 
