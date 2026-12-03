@@ -79,6 +79,7 @@ import { resolveTurnReplyLanguage } from "../../src/lib/server/services/chat-tur
 import { classifyThoughtStepChunk } from "../../src/lib/server/services/chat-turn/thought-step-classifier";
 import { resolveTurnAcknowledgment } from "../../src/lib/server/services/chat-turn/turn-acknowledgment";
 import { refreshConversationSummary } from "../../src/lib/server/services/conversation-summaries";
+import { carryOverConversation } from "../../src/lib/server/services/conversations";
 import type { SupportedLanguage } from "../../src/lib/server/services/language";
 import { runUserMemoryConsolidation } from "../../src/lib/server/services/memory-consolidation";
 import { generateAndStorePersonaSummary } from "../../src/lib/server/services/memory-consolidation/summary";
@@ -281,6 +282,16 @@ const DRIVERS: Array<{
 		name: "chat",
 		drive: (world, message, conversationId) =>
 			driveChat(world, message, conversationId),
+	},
+	{
+		name: "carry over",
+		drive: (world) =>
+			carryOverConversation({
+				userId: world.userId,
+				conversationId: world.withHistory,
+				modelId: "model1",
+				signal: new AbortController().signal,
+			}),
 	},
 	{
 		name: "title",
@@ -608,10 +619,23 @@ describe("a resume sends the answer only as data (I3)", () => {
 			() =>
 				driveChat(world, message, conversationOf(world, 0), {
 					continuationMessages: resumeContinuation(),
+					trustedProvider: true,
 				}),
 		);
+		expect(request, "trusted resume must reach the provider").toBeDefined();
 		return request;
 	}
+
+	it("keeps a legacy resume out of a public provider", async () => {
+		for (const world of [en, hu]) {
+			const requests = await capture("public provider legacy resume", () =>
+				driveChat(world, message, conversationOf(world, 0), {
+					continuationMessages: resumeContinuation(),
+				}),
+			);
+			expect(requests).toEqual([]);
+		}
+	});
 
 	it("sends an answered question to the resume only as data, in the same English scaffold for both UI languages", async () => {
 		const english = await resumeRequest(en);
@@ -771,8 +795,8 @@ const MODEL_CALLERS: Record<string, string> = {
 		"the control transport: no prompt text of its own",
 	"lib/server/services/memory-control-model.ts":
 		"the memory control transport: no prompt text of its own",
-	"lib/server/services/artifacts/comments.ts":
-		"exempt: the @Alfy reply prompt is English-only, held by layer 4",
+	"lib/server/services/conversations.ts":
+		"driver: carry over (the chat summary saved as an unsent draft)",
 	"lib/server/services/artifacts/canvas-comments.ts":
 		"exempt: the board @Alfy reply prompt is English-only, held by layer 4",
 	"lib/server/services/connections/locality.ts":
