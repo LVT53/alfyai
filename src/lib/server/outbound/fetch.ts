@@ -16,7 +16,8 @@
 //    a first request.
 //  - One timeout for the whole exchange, a byte cap that is enforced while the
 //    body arrives (a missing or false Content-Length buys nothing), no cookies,
-//    no credentials, no compression, and a connection per request.
+//    no compression, and a connection per request. Credentialed clients
+//    explicitly pin the origin and allow only their own headers.
 //
 // It speaks https only. Nothing here sends a header the caller did not name
 // beyond the few that make a request a request.
@@ -225,7 +226,7 @@ export function createOutboundFetch(
 	deps: OutboundFetchDeps = {},
 	options: OutboundFetchOptions = {},
 ): OutboundFetch {
-	return pinnedGet(deps, options, FORWARDED_HEADERS);
+	return pinnedRequest(deps, options, FORWARDED_HEADERS);
 }
 
 /** Only this origin can receive the selected Plex server's credential. */
@@ -233,7 +234,7 @@ export function createPlexServerFetch(
 	origin: string,
 	deps: OutboundFetchDeps = {},
 ): OutboundFetch {
-	return pinnedGet(
+	return pinnedRequest(
 		deps,
 		{ timeoutMs: 6000, maxBytes: 8 * 1024 * 1024 },
 		[
@@ -248,11 +249,32 @@ export function createPlexServerFetch(
 	);
 }
 
-function pinnedGet(
+/** Only the configured provider origin can receive its stored credential. */
+export function createConnectionRevocationFetch(
+	origin: string,
+	provider: "nextcloud" | "immich",
+	method: "GET" | "DELETE",
+	deps: OutboundFetchDeps = {},
+): OutboundFetch {
+	const credentials =
+		provider === "nextcloud"
+			? ["authorization", "ocs-apirequest"]
+			: ["x-api-key"];
+	return pinnedRequest(
+		deps,
+		{ maxBytes: 32 * 1024 },
+		[...FORWARDED_HEADERS, ...credentials],
+		origin,
+		method,
+	);
+}
+
+function pinnedRequest(
 	deps: OutboundFetchDeps,
 	options: OutboundFetchOptions,
 	headers: readonly string[],
 	origin?: string,
+	method: "GET" | "DELETE" = "GET",
 ): OutboundFetch {
 	const request = deps.request ?? httpsRequest;
 	const lookup = createGuardedLookup(
@@ -288,7 +310,7 @@ function pinnedGet(
 				hostname: url.hostname.replace(/^\[|\]$/g, ""),
 				port: url.port === "" ? 443 : Number(url.port),
 				path: `${url.pathname}${url.search}`,
-				method: "GET",
+				method,
 				headers: forwardedHeaders(init.headers, headers),
 				// A connection of its own: nothing pooled survives to the next
 				// request's resolution.

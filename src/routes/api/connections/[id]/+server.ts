@@ -3,6 +3,7 @@ import { requireApiUser } from "$lib/server/api/auth";
 import { requireOwnedConnection } from "$lib/server/api/ownership";
 import { createJsonErrorResponse } from "$lib/server/api/responses";
 import { drivePilotEnabled, gmailPilotEnabled } from "$lib/server/env";
+import { disconnectOwnedConnection } from "$lib/server/services/connections/disconnect";
 import { grantedCapabilitiesFor } from "$lib/server/services/connections/granted";
 import { gmailCanModify } from "$lib/server/services/connections/providers/gmail";
 import { googleDriveCanModify } from "$lib/server/services/connections/providers/google-drive-auth";
@@ -12,7 +13,6 @@ import {
 	PROVIDER_META,
 } from "$lib/server/services/connections/registry";
 import {
-	deleteConnection,
 	getConnection,
 	setAllowWrites,
 	setDefaultOn,
@@ -296,9 +296,10 @@ export const DELETE: RequestHandler = async (event) => {
 	const userId = user.id;
 	const id = event.params.id;
 
-	const deleted = await deleteConnection(userId, id);
-	if (!deleted) {
-		return createJsonErrorResponse("Connection not found", 404);
-	}
-	return json({ ok: true });
+	const owned = await requireOwnedConnection(userId, id);
+	if (!owned.ok) return owned.response;
+
+	const revocation = await disconnectOwnedConnection(owned.connection);
+	if (!revocation) return createJsonErrorResponse("Connection not found", 404);
+	return json({ ok: true, revocation });
 };

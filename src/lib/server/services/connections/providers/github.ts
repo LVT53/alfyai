@@ -10,7 +10,8 @@
 //
 // Read-only by construction for v1: every exported read function only ever
 // issues GET requests. There is no write path here — not in this issue, and
-// not until a later, explicitly confirm-gated follow-up.
+// not until a later, explicitly confirm-gated follow-up. Disconnecting is
+// the dedicated credential revocation flow.
 //
 // Base URL: defaults to `https://api.github.com`. A caller may instead
 // supply a custom API root (Gitea, GitHub Enterprise Server) — validated via
@@ -19,6 +20,7 @@
 // URL is treated as a "GitHub-compatible API root": this module keeps
 // GitHub.com REST semantics (path shapes, response fields) and does not
 // special-case Gitea's differences — that's future work if it's ever needed.
+import { GITHUB_PUBLIC_API } from "$lib/shared/connection-disconnect";
 import { registerConnectionAdapter } from "../adapters";
 import { assertPublicHttpsUrl } from "../host-locality";
 import {
@@ -39,7 +41,28 @@ import {
 
 type FetchOpt = { fetch?: typeof fetch };
 
-const DEFAULT_BASE_URL = "https://api.github.com";
+const DEFAULT_BASE_URL = GITHUB_PUBLIC_API;
+
+export async function requestGitHubCredentialRevocation(
+	token: string,
+): Promise<boolean> {
+	const response = await providerFetch(
+		`${DEFAULT_BASE_URL}/credentials/revoke`,
+		{
+			method: "POST",
+			redirect: "error",
+			headers: {
+				Accept: "application/vnd.github+json",
+				"Content-Type": "application/json",
+				"X-GitHub-Api-Version": "2026-03-10",
+				"User-Agent": USER_AGENT,
+			},
+			body: JSON.stringify({ credentials: [token] }),
+		},
+	);
+	return response.status === 202;
+}
+
 const GITHUB_API_VERSION = "2022-11-28";
 // GitHub requires a User-Agent on every request or it 403s unauthenticated-
 // looking clients — see https://docs.github.com/en/rest/using-the-rest-api/getting-started-with-the-rest-api#user-agent-required

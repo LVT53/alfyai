@@ -12,7 +12,7 @@ import {
 } from "$lib/server/env";
 import { GOOGLE_CALENDAR_EVENT_WRITE_SCOPE } from "$lib/shared/google-calendar";
 import { registerConnectionAdapter } from "../adapters";
-import { ConnectionHttpError } from "../provider-http";
+import { ConnectionHttpError, providerFetch } from "../provider-http";
 import {
 	type Capability,
 	type ConnectionAdapter,
@@ -482,6 +482,19 @@ function parseStoredSecret(raw: string): StoredGoogleSecret | null {
 	} catch {
 		return null;
 	}
+}
+
+export async function revokeGoogleConnection(secret: string): Promise<boolean> {
+	const grant = parseStoredSecret(secret);
+	const token = grant?.refreshToken || grant?.accessToken;
+	if (!token) return false;
+	const response = await providerFetch("https://oauth2.googleapis.com/revoke", {
+		method: "POST",
+		redirect: "error",
+		headers: { "Content-Type": "application/x-www-form-urlencoded" },
+		body: new URLSearchParams({ token }),
+	});
+	return response.status === 200;
 }
 
 async function upsertGoogleConnection(params: {

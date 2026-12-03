@@ -162,9 +162,28 @@ const connectionsDict = {
 		"connections.defaultOn.help":
 			"When on, AlfyAI can use this connection automatically without asking each time.",
 		"connections.defaultOn.label": "Default on",
-		"connections.disconnectConfirm.message":
-			"AlfyAI will no longer be able to access {provider}. You can reconnect it later.",
 		"connections.disconnectConfirm.title": "Disconnect {provider}?",
+		"connections.disconnect.revoked":
+			"Disconnected. {provider} no longer lets AlfyAI in.",
+		"connections.disconnect.revokeFailed":
+			"Disconnected here, but {provider} didn't confirm. You can remove AlfyAI's access there too.",
+		"connections.disconnect.localOnly":
+			"Disconnecting here only removes AlfyAI’s saved access.",
+		"connections.disconnect.removeThere":
+			"To remove AlfyAI's access completely, open your {provider} account's app permissions.",
+		"connections.disconnect.requested":
+			"Disconnected. {provider} accepted the request to revoke the token.",
+		"connections.disconnect.applePasswords":
+			"Apple Account › App-Specific Passwords",
+		"connections.disconnect.microsoftPersonal":
+			"Personal Microsoft account permissions",
+		"connections.disconnect.microsoftWork": "Work or school app permissions",
+		"connections.disconnect.githubNotice":
+			"GitHub will revoke this token and email its owner. Revoking the token also stops other apps that use it.",
+		"connections.disconnect.githubManual":
+			"To revoke the token, open Settings › Developer settings › Personal access tokens on your GitHub server and delete the token you used for AlfyAI.",
+		"connections.disconnect.immichManual":
+			"If Immich cannot revoke the keys, open Account Settings › API Keys in Immich and delete AlfyAI (read-only) and AlfyAI (album write) if listed.",
 		"connections.empty": "No connections yet.",
 		"connections.status.connected": "Connected",
 		"connections.status.disconnected": "Disconnected",
@@ -1036,9 +1055,29 @@ const connectionsDict = {
 		"connections.defaultOn.help":
 			"Ha bekapcsolod, az AlfyAI automatikusan használhatja ezt a kapcsolatot, anélkül hogy minden alkalommal rákérdezne.",
 		"connections.defaultOn.label": "Alapértelmezetten bekapcsolva",
-		"connections.disconnectConfirm.message":
-			"Az AlfyAI a továbbiakban nem fog hozzáférni ehhez: {provider}. Később újra csatlakoztathatod.",
 		"connections.disconnectConfirm.title": "Leválasztod ezt: {provider}?",
+		"connections.disconnect.revoked":
+			"Leválasztva. A(z) {provider} már nem engedi be az AlfyAI-t.",
+		"connections.disconnect.revokeFailed":
+			"Itt leválasztva, de a(z) {provider} nem erősítette meg. Ott is eltávolíthatod az AlfyAI hozzáférését.",
+		"connections.disconnect.localOnly":
+			"Az itteni leválasztás csak az AlfyAI mentett hozzáférését törli.",
+		"connections.disconnect.removeThere":
+			"Az AlfyAI hozzáférésének teljes eltávolításához nyisd meg a(z) {provider} fiókod alkalmazásengedélyeit.",
+		"connections.disconnect.requested":
+			"Leválasztva. A(z) {provider} fogadta a token visszavonására vonatkozó kérést.",
+		"connections.disconnect.applePasswords":
+			"Apple-fiók › Alkalmazásspecifikus jelszavak",
+		"connections.disconnect.microsoftPersonal":
+			"Személyes Microsoft-fiók alkalmazásengedélyei",
+		"connections.disconnect.microsoftWork":
+			"Munkahelyi vagy iskolai alkalmazásengedélyek",
+		"connections.disconnect.githubNotice":
+			"A GitHub visszavonja a tokent, és e-mailben értesíti a tulajdonosát. A token a többi azt használó alkalmazásban is érvénytelenné válik.",
+		"connections.disconnect.githubManual":
+			"A token visszavonásához nyisd meg a GitHub-szervereden a Settings › Developer settings › Personal access tokens menüt, és töröld az AlfyAI-hoz használt tokent.",
+		"connections.disconnect.immichManual":
+			"Ha az Immich nem tudja visszavonni a kulcsokat, nyisd meg benne az Account Settings › API Keys menüt, és töröld az AlfyAI (read-only) és az AlfyAI (album write) kulcsot, ha szerepelnek a listán.",
 		"connections.empty": "Még nincs kapcsolat.",
 		"connections.status.connected": "Csatlakoztatva",
 		"connections.status.disconnected": "Leválasztva",

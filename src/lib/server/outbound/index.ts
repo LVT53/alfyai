@@ -3,6 +3,7 @@
 // public-address.ts for what counts as public.
 export {
 	assessOutboundUrl,
+	createConnectionRevocationFetch,
 	createOutboundFetch,
 	type HostResolver,
 	type OutboundFailureCode,

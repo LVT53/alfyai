@@ -21,6 +21,7 @@
 // write. Registered via registerWriteExecutor (Issue 6.0) so confirmPendingWrite
 // (pending-writes.ts) dispatches "immich" pending writes here, only after the
 // user has explicitly confirmed.
+import { createConnectionRevocationFetch } from "$lib/server/outbound";
 import { registerConnectionAdapter } from "../adapters";
 import { assertPublicHttpsUrl } from "../host-locality";
 import {
@@ -591,6 +592,47 @@ function immichConfig(conn: ConnectionPublic): ImmichConnectionConfig {
 		);
 	}
 	return { origin, immichUserId };
+}
+
+export async function revokeImmichApiKey(
+	conn: ConnectionPublic,
+	secret: string,
+	kind: "read" | "write",
+): Promise<boolean> {
+	const base = normalizeOrigin(immichConfig(conn).origin);
+	const server = new URL(base);
+	if (server.search || server.hash) return false;
+	const url = `${base}/api/api-keys`;
+	const headers = apiKeyHeader(secret);
+	// Identify the exact credential presented. A similarly named key may
+	// belong to a different AlfyAI connection or another client.
+	const inspectKey = createConnectionRevocationFetch(
+		server.origin,
+		"immich",
+		"GET",
+	);
+	const inspect = await inspectKey(`${url}/me`, { headers });
+	if (!inspect.ok) return false;
+	const key: { id?: unknown; name?: unknown; permissions?: unknown } | null =
+		await inspect.json();
+	const expectedName =
+		kind === "read" ? READ_ONLY_API_KEY_NAME : WRITE_API_KEY_NAME;
+	if (
+		typeof key?.id !== "string" ||
+		!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(key.id) ||
+		key.name !== expectedName ||
+		!Array.isArray(key.permissions) ||
+		!key.permissions.includes("apiKey.delete")
+	)
+		return false;
+
+	const revoke = createConnectionRevocationFetch(
+		server.origin,
+		"immich",
+		"DELETE",
+	);
+	const result = await revoke(`${url}/${key.id}`, { headers });
+	return result.status === 204;
 }
 
 function placeFromExif(exif: ImmichAssetExif | undefined): string | undefined {

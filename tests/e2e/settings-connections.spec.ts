@@ -95,6 +95,67 @@ async function openConnectionsTab(page: Page) {
 }
 
 test.describe("settings connections tab", () => {
+	for (const { revocation, message } of [
+		{
+			revocation: "revoked",
+			message: "Disconnected. Google no longer lets AlfyAI in.",
+		},
+		{
+			revocation: "failed",
+			message:
+				"Disconnected here, but Google didn't confirm. You can remove AlfyAI's access there too.",
+		},
+	]) {
+		test(`removes a Google connection and reports revocation as ${revocation}`, async ({
+			page,
+		}) => {
+			await login(page);
+			await stubConnections(page, [
+				connection({ id: "conn-google", provider: "google", label: "Google" }),
+			]);
+			await page.route("**/api/connections/conn-google", async (route) => {
+				expect(route.request().method()).toBe("DELETE");
+				await route.fulfill({ json: { ok: true, revocation } });
+			});
+			await openConnectionsTab(page);
+			await page.getByTestId("connection-details-conn-google").click();
+			await page.getByTestId("connection-disconnect").click();
+			await page
+				.getByRole("dialog", { name: "Disconnect Google?" })
+				.getByTestId("confirm-delete")
+				.click();
+			await expect(page.getByTestId("connection-row-conn-google")).toHaveCount(
+				0,
+			);
+			await expect(page.getByText(message, { exact: true })).toBeVisible();
+		});
+	}
+
+	test("shows Microsoft account permission links before disconnecting", async ({
+		page,
+	}) => {
+		await login(page);
+		await stubConnections(page, [
+			connection({
+				id: "conn-microsoft",
+				provider: "onedrive",
+				label: "Microsoft",
+			}),
+		]);
+		await openConnectionsTab(page);
+		await page.getByTestId("connection-details-conn-microsoft").click();
+		await page.getByTestId("connection-disconnect").click();
+		const confirm = page.getByRole("dialog", { name: "Disconnect Microsoft?" });
+		await expect(
+			confirm.getByRole("link", {
+				name: "Personal Microsoft account permissions",
+			}),
+		).toHaveAttribute("href", "https://account.live.com/consent/Manage");
+		await expect(
+			confirm.getByRole("link", { name: "Work or school app permissions" }),
+		).toHaveAttribute("href", "https://myapps.microsoft.com/");
+	});
+
 	test("defaults to private processing and saves an explicit opt-out", async ({
 		page,
 	}) => {
