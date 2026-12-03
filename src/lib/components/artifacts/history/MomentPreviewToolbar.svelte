@@ -57,6 +57,7 @@ let {
 	nameProblem = null,
 	narrow = false,
 	media = false,
+	versionHeading = false,
 	onCompare,
 	onPrevChange,
 	onNextChange,
@@ -104,6 +105,7 @@ let {
 	/** The rail is not beside the preview: the row says who did what, and what changed. */
 	narrow?: boolean;
 	media?: boolean;
+	versionHeading?: boolean;
 	onCompare: (compare: Compare) => void;
 	onPrevChange: () => void;
 	onNextChange: () => void;
@@ -171,15 +173,15 @@ const counter = $derived(
 				</span>
 			{/if}
 			<h3 class="title" data-testid="history-title">
-				<span>{when}</span><span class:sr-only={!narrow}>{#if !media || !narrow}<span aria-hidden="true">&nbsp;·&nbsp;</span>{/if}{headline}</span>
+				<span>{when}</span><span class:sr-only={!narrow && !versionHeading}>{#if !media || !narrow}<span aria-hidden="true">&nbsp;·&nbsp;</span>{/if}{versionHeading ? fine : headline}</span>
 			</h3>
-			<span class="fine" data-testid="history-fine">{fine}</span>
+			{#if !versionHeading}<span class="fine" data-testid="history-fine">{fine}</span>{/if}
 		</div>
 		<span class="grow"></span>
 		{#if showCompare}
 			<button
 				type="button"
-				class="action compare"
+				class="btn-secondary btn-sm btn-touch"
 				data-testid="history-compare-now"
 				aria-pressed={compare === 'now'}
 				disabled={stepDisabled}
@@ -240,7 +242,7 @@ const counter = $derived(
 					{#if onStartName}
 						<button
 							type="button"
-							class="action icon"
+							class="btn-icon btn-sm btn-touch"
 							data-testid="history-name"
 							aria-label={label ? $t('artifacts.history.rename') : $t('artifacts.history.name')}
 							title={label ? $t('artifacts.history.rename') : $t('artifacts.history.name')}
@@ -251,7 +253,7 @@ const counter = $derived(
 						{#if label && onRemoveName}
 							<button
 								type="button"
-								class="action icon"
+								class="btn-icon btn-sm btn-touch"
 								data-testid="history-remove-name"
 								aria-label={$t('artifacts.history.removeName')}
 								title={$t('artifacts.history.removeName')}
@@ -265,7 +267,7 @@ const counter = $derived(
 						<button
 							bind:this={restoreButton}
 							type="button"
-							class="action action-restore"
+							class="btn-secondary btn-sm btn-touch"
 							data-testid="history-restore"
 							onclick={onAskRestore}
 						>
@@ -331,7 +333,7 @@ const counter = $derived(
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.25rem 0.5rem;
+		gap: var(--space-xs) var(--space-sm);
 		min-width: 0;
 	}
 
@@ -407,64 +409,7 @@ const counter = $derived(
 		display: flex;
 		flex-shrink: 0;
 		align-items: center;
-		gap: 0.375rem;
-	}
-
-	.action {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.3rem;
-		height: 1.75rem;
-		padding: 0 0.625rem;
-		border: 1px solid transparent;
-		border-radius: var(--radius-md);
-		background: transparent;
-		color: var(--text-muted);
-		font-family: var(--font-sans);
-		font-size: 0.78rem;
-		font-weight: 600;
-		white-space: nowrap;
-		cursor: pointer;
-		transition:
-			background-color var(--duration-standard) var(--ease-out),
-			color var(--duration-standard) var(--ease-out);
-	}
-
-	.action:hover:not(:disabled) {
-		background: var(--surface-elevated);
-		color: var(--text-primary);
-	}
-
-	.action.icon {
-		justify-content: center;
-		width: 1.75rem;
-		padding: 0;
-	}
-
-	.compare[aria-pressed='true'],
-	.compare[aria-pressed='true']:hover:not(:disabled) {
-		background: var(--surface-elevated);
-		color: var(--text-primary);
-	}
-
-	.compare:disabled {
-		cursor: default;
-	}
-
-	.action-restore {
-		border-color: color-mix(in srgb, var(--accent) 35%, transparent);
-		background: var(--accent-tint);
-		color: var(--accent-text);
-	}
-
-	.action-restore:hover:not(:disabled) {
-		background: var(--accent-tint-strong);
-		color: var(--accent-text);
-	}
-
-	.action:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
+		gap: var(--space-sm);
 	}
 
 	.note {
@@ -608,19 +553,16 @@ const counter = $derived(
 	}
 
 	@media (max-width: 639px) {
-		.action,
 		.step {
 			min-height: 2.75rem;
 		}
 
-		.action.icon,
 		.step {
 			min-width: 2.75rem;
 		}
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.action,
 		.fine {
 			transition: none;
 		}

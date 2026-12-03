@@ -304,6 +304,7 @@ const tags = $derived(
 		<div class="ivp-actions" class:is-pending={status === 'loading' && !shown}>
 			{#if editing}
 				<MarkTools
+					compact
 					{marking}
 					canContinue={isPhone && editMarks.length > 0 && Boolean(onMarksContinue)}
 					onToggle={() => (marking = !marking)}
@@ -447,17 +448,6 @@ const tags = $derived(
 	.ivp-actions.is-pending {
 		visibility: hidden;
 	}
-
-
-	@media (pointer: fine) {
-
-		/* The Mark button's height (it is taller than these): the row keeps it before
-		   Edit this version too, or the picture above moves when the tool arrives. */
-		.ivp-actions {
-			min-height: 2.25rem;
-		}
-	}
-
 
 
 	.ivp-error {
