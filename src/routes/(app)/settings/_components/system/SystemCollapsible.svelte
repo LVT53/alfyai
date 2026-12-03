@@ -30,7 +30,7 @@ let {
 const bodyId = `sys-group-${Math.random().toString(36).slice(2, 9)}`;
 </script>
 
-<section class="sys-card" data-testid={testId}>
+<section class="card" data-kit data-testid={testId}>
 	<button
 		type="button"
 		class="sys-group-head"

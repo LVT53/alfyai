@@ -641,7 +641,7 @@ function openDocument(item: MessageEvidenceItem) {
 		font-family: var(--font-sans);
 		font-size: var(--text-xs);
 		font-weight: 600;
-		text-transform: uppercase;
+
 		letter-spacing: 0.04em;
 		color: var(--text-secondary);
 		animation: evidence-fade-drop-in 0.26s ease-out backwards;

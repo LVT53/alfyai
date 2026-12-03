@@ -571,7 +571,7 @@ function downloadFile() {
 		font-weight: 600;
 		color: var(--text-muted);
 		margin-bottom: 0.5em;
-		text-transform: uppercase;
+
 		letter-spacing: 0.05em;
 	}
 
@@ -904,7 +904,7 @@ function downloadFile() {
 		margin-bottom: 0.4rem;
 		font-size: 0.78rem;
 		font-weight: 700;
-		text-transform: uppercase;
+
 		letter-spacing: 0.05em;
 		color: var(--text-secondary);
 	}

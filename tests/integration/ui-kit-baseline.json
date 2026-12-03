@@ -433,7 +433,6 @@
 		["restyle", ".menu-section", "letter-spacing"],
 		["restyle", ".menu-section", "line-height"],
 		["restyle", ".menu-section", "padding"],
-		["restyle", ".menu-section", "text-transform"],
 		["restyle", ".menu-section:first-child", "padding-top"],
 		["restyle", ".menu-section__title", "min-width"],
 		["restyle", ".menu-section__title", "overflow"],
@@ -849,39 +848,6 @@
 		["restyle", ".table td:has(.document-more)", "padding-inline"],
 		["restyle", ".table th:last-child", "padding-inline"]
 	],
-	"src/routes/(app)/settings/+page.svelte": [
-		["family", ":global(.stat-card)", ".stat-card"],
-		["family", ":global(.stat-card--hero)", ".stat-card--hero"],
-		["family", ":global(.stat-value)", ".stat-value"],
-		["family", ":global(.stat-value-hero)", ".stat-value-hero"],
-		["restyle", ":global(.stat-card > .stat-label)", "color"],
-		["restyle", ":global(.stat-card > .stat-label)", "font-size"],
-		["restyle", ":global(.stat-card)", "background"],
-		["restyle", ":global(.stat-card)", "border"],
-		["restyle", ":global(.stat-card)", "border-radius"],
-		["restyle", ":global(.stat-card)", "padding"],
-		["restyle", ":global(.stat-card--hero > .stat-label)", "color"],
-		["restyle", ":global(.stat-card--hero > .stat-label)", "font-size"],
-		["restyle", ":global(.stat-card--hero)", "background"],
-		["restyle", ":global(.stat-card--hero)", "border"],
-		["restyle", ":global(.stat-card--hero)", "border-radius"],
-		["restyle", ":global(.stat-card--hero)", "padding"],
-		["restyle", ":global(.stat-value)", "color"],
-		["restyle", ":global(.stat-value)", "font-size"],
-		["restyle", ":global(.stat-value)", "font-weight"],
-		["restyle", ":global(.stat-value)", "line-height"],
-		["restyle", ":global(.stat-value-hero)", "color"],
-		["restyle", ":global(.stat-value-hero)", "font-size"],
-		["restyle", ":global(.stat-value-hero)", "font-weight"],
-		["restyle", ":global(.stat-value-hero)", "line-height"]
-	],
-	"src/routes/(app)/settings/_components/SettingsAdminCampaignsPane.svelte": [
-		["family", ".empty-editor", ".empty-editor"],
-		["restyle", ".empty-editor", "align-items"],
-		["restyle", ".empty-editor", "display"],
-		["restyle", ".empty-editor", "flex-direction"],
-		["restyle", ".empty-editor", "gap"]
-	],
 	"src/routes/(app)/settings/_components/SettingsConnectionsTab.svelte": [
 		["family", ".list-body", ".list-body"],
 		["family", ".list-card", ".list-card"],
@@ -928,29 +894,6 @@
 		["restyle", ".helper-row .list-trail", "padding-block-end"],
 		["restyle", ".helper-row .list-trail", "padding-inline-end"]
 	],
-	"src/routes/(app)/settings/_components/campaigns/CampaignDialog.svelte": [
-		["family", ".dialog-help", ".dialog-help"],
-		["family", ".dialog-stack", ".dialog-stack"],
-		["restyle", ".dialog-help", "color"],
-		["restyle", ".dialog-help", "font-size"],
-		["restyle", ".dialog-help", "line-height"],
-		["restyle", ".dialog-stack", "display"],
-		["restyle", ".dialog-stack", "flex-direction"],
-		["restyle", ".dialog-stack", "gap"]
-	],
-	"src/routes/(app)/settings/_components/campaigns/SlideEditor.svelte": [
-		["family", ".field-foot", ".field-foot"],
-		["family", ".field-stack", ".field-stack"],
-		["restyle", ".field-foot", "align-items"],
-		["restyle", ".field-foot", "display"],
-		["restyle", ".field-foot", "gap"],
-		["restyle", ".field-label", "align-items"],
-		["restyle", ".field-label", "display"],
-		["restyle", ".field-label", "gap"],
-		["restyle", ".field-stack", "display"],
-		["restyle", ".field-stack", "flex-direction"],
-		["restyle", ".field-stack", "gap"]
-	],
 	"src/routes/(app)/settings/_components/connections/NotSetUpNotice.svelte": [
 		["restyle", ".notice", "align-items"],
 		["restyle", ".notice", "background"],
@@ -969,25 +912,5 @@
 		["restyle", ".recovery-actions :global(.btn-primary)", "align-items"],
 		["restyle", ".recovery-actions :global(.btn-primary)", "display"],
 		["restyle", ".recovery-actions :global(.btn-primary)", "gap"]
-	],
-	"src/routes/(app)/settings/_components/users/UserDetailPanel.svelte": [
-		["family", ".stat-grid", ".stat-grid"],
-		["restyle", ".stat-grid", "display"],
-		["restyle", ".stat-grid", "gap"],
-		["restyle", ".stat-grid", "grid-template-columns"],
-		["restyle", ".toast", "align-items"],
-		["restyle", ".toast", "background"],
-		["restyle", ".toast", "border"],
-		["restyle", ".toast", "border-radius"],
-		["restyle", ".toast", "box-shadow"],
-		["restyle", ".toast", "color"],
-		["restyle", ".toast", "display"],
-		["restyle", ".toast", "font-size"],
-		["restyle", ".toast", "gap"],
-		["restyle", ".toast", "line-height"],
-		["restyle", ".toast", "padding"],
-		["restyle", ".toast-error .toast-icon", "color"],
-		["restyle", ".toast-icon", "color"],
-		["restyle", ".toast-icon", "display"]
 	]
 }

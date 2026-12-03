@@ -2232,7 +2232,7 @@ function sendFollowUp(question: string) {
 		font-size: var(--text-2xs);
 		font-weight: 600;
 		letter-spacing: 0.06em;
-		text-transform: uppercase;
+
 		color: var(--text-muted);
 	}
 
@@ -2476,7 +2476,7 @@ function sendFollowUp(question: string) {
 		font-family: var(--font-sans);
 		font-size: var(--text-xs);
 		letter-spacing: 0.03em;
-		text-transform: uppercase;
+
 		color: var(--text-muted);
 	}
 	@keyframes fadeIn {

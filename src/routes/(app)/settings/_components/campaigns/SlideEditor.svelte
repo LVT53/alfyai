@@ -214,9 +214,9 @@ function setLocalized(field: "title" | "body" | "alt" | "actionLabel", value: st
 		/>
 	</header>
 
-	<div class="field-stack">
+	<div class="flex flex-col gap-3">
 		<div class="field" class:is-invalid={fails('title')}>
-			<label class="field-label" for={`slide-title-${slide.localId}`}>
+			<label class="field-label field-label--with-action" for={`slide-title-${slide.localId}`}>
 				{$t('admin.campaigns.slideTitle')}
 			</label>
 			<input
@@ -242,7 +242,7 @@ function setLocalized(field: "title" | "body" | "alt" | "actionLabel", value: st
 
 		{#if !tourSummary}
 		<div class="field" class:is-invalid={fails('body')}>
-			<label class="field-label" for={`slide-body-${slide.localId}`}>
+			<label class="field-label field-label--with-action" for={`slide-body-${slide.localId}`}>
 				{$t('admin.campaigns.slideBody')}
 			</label>
 			<textarea
@@ -255,7 +255,7 @@ function setLocalized(field: "title" | "body" | "alt" | "actionLabel", value: st
 				disabled={!editable}
 				oninput={(event) => setLocalized('body', event.currentTarget.value)}
 			></textarea>
-			<div class="field-foot">
+			<div class="field-meta">
 				{#if fails('body')}
 					<p class="field-error">
 						<TriangleAlert size={12} strokeWidth={2.2} aria-hidden="true" />
@@ -279,7 +279,7 @@ function setLocalized(field: "title" | "body" | "alt" | "actionLabel", value: st
 		     a tour does not (it has no button). -->
 		{#if !tour && !note}
 		<div class="field" class:is-invalid={fails('alt')}>
-			<label class="field-label" for={`slide-alt-${slide.localId}`}>
+			<label class="field-label field-label--with-action" for={`slide-alt-${slide.localId}`}>
 				{$t('admin.campaigns.slideAlt')}
 				<InfoTooltip text={$t('admin.campaigns.slideAltHelp')} size={13} />
 			</label>
@@ -302,7 +302,7 @@ function setLocalized(field: "title" | "body" | "alt" | "actionLabel", value: st
 
 		{#if !tour}
 		<div class="field">
-			<span class="field-label">
+			<span class="field-label field-label--with-action">
 				{$t('admin.campaigns.slideAction')}
 				<InfoTooltip
 					text={note
@@ -435,29 +435,6 @@ function setLocalized(field: "title" | "body" | "alt" | "actionLabel", value: st
 		background: var(--danger);
 	}
 
-	.field-stack {
-		display: flex;
-		flex-direction: column;
-		gap: 0.7rem;
-	}
-
-	.field-label {
-		display: flex;
-		align-items: center;
-		gap: 0.15rem;
-	}
-
-	.field-foot {
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-		margin-top: 0.2rem;
-	}
-
-
-	.field-foot .field-count {
-		margin-inline-start: auto;
-	}
 
 
 	.action-grid {

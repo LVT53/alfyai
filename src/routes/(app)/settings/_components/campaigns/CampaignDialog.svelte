@@ -76,8 +76,8 @@ function confirm() {
 	maxWidthClass="max-w-[34rem]"
 	zIndexClass="z-panel-dialog"
 >
-	<div class="dialog-stack">
-		<div>
+	<div class="flex flex-col gap-4">
+		<div class="field">
 			<label class="field-label" for="campaign-dialog-name">{$t('admin.campaigns.name')}</label>
 			<input
 				id="campaign-dialog-name"
@@ -87,7 +87,7 @@ function confirm() {
 			/>
 		</div>
 
-		<div>
+		<div class="field">
 			<p class="field-label">{$t('admin.campaigns.type')}</p>
 			{#if isFixedType}
 				<div class="pill-row">
@@ -112,12 +112,12 @@ function confirm() {
 						</button>
 					{/each}
 				</div>
-				<p class="dialog-help">{$t('admin.campaigns.typeHelp')}</p>
+				<p class="field-help mt-1.5">{$t('admin.campaigns.typeHelp')}</p>
 			{/if}
 		</div>
 
 		{#if needsRelease}
-			<div>
+			<div class="field">
 				<label class="field-label" for="campaign-dialog-release">
 					{$t('admin.campaigns.releaseVersion')}
 				</label>
@@ -147,11 +147,7 @@ function confirm() {
 </DialogShell>
 
 <style>
-	.dialog-stack {
-		display: flex;
-		flex-direction: column;
-		gap: 1rem;
-	}
+
 
 	.pill-row {
 		display: flex;
@@ -162,10 +158,4 @@ function confirm() {
 	/* Read-only: it looks like the chosen pill but is not a control, so it takes
 	   no pointer and so none of the pill's hover. */
 
-	.dialog-help {
-		margin-top: 0.4rem;
-		font-size: var(--text-2xs);
-		line-height: 1.5;
-		color: var(--text-muted);
-	}
 </style>

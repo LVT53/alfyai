@@ -130,12 +130,12 @@ const unwiredCount = unwiredKeys.length;
 		<span class="sys-grow">
 			<span class="sys-label" style="gap: 9px">
 				<span class="sys-page-title">{$t('admin.system.advanced.title')}</span>
-				<span class="sys-chip sys-chip-live">
+				<span class="chip chip--status chip--success">
 					<Bolt size={9} strokeWidth={2.5} aria-hidden="true" />
 					{$t('admin.system.advanced.restartFree')}
 				</span>
 			</span>
-			<p class="sys-card-desc" style="max-width: 760px">
+			<p class="card-desc" style="max-width: 760px">
 				{$t('admin.system.advanced.description', { count: String(totalKeys) })}
 				{#if unwiredCount > 0}
 					<span data-testid="advanced-unwired-count">
@@ -171,23 +171,23 @@ const unwiredCount = unwiredKeys.length;
 				testId={`advanced-group-${group}`}
 			>
 				{#if group === 'embeddings'}
-					<div class="sys-banner sys-banner-warn" style="margin-bottom: 12px">
-						<span class="sys-banner-icon">
+					<div class="notice notice--card notice--warning" style="margin-bottom: 12px">
+						<span class="notice-icon">
 							<AlertTriangle size={14} strokeWidth={2} aria-hidden="true" />
 						</span>
 						<span>{$t('admin.system.advanced.teiWarning')}</span>
 					</div>
 				{:else if group === 'models'}
-					<div class="sys-banner sys-banner-accent" style="margin-bottom: 12px">
-						<span class="sys-banner-icon">
+					<div class="notice notice--card notice--accent" style="margin-bottom: 12px">
+						<span class="notice-icon">
 							<Info size={14} strokeWidth={2} aria-hidden="true" />
 						</span>
 						<span>{$t('admin.system.advanced.contextRule')}</span>
 					</div>
 				{/if}
 
-				<div class="sys-table-scroll">
-					<table class="sys-table">
+				<div class="table-wrap">
+					<table class="table table--compact table--editable sys-table">
 						<thead>
 							<tr>
 								<th>{$t('admin.system.settingLabel')}</th>
@@ -215,7 +215,7 @@ const unwiredCount = unwiredKeys.length;
 				</div>
 
 				{#if group === 'limits'}
-					<div class="sys-banner" style="margin-top: 12px; display: block">
+					<div class="notice notice--card" style="margin-top: 12px; display: block">
 						<p class="sys-eyebrow" style="margin: 0 0 6px">
 							{$t('admin.system.advanced.sandboxTitle')}
 						</p>
@@ -236,10 +236,10 @@ const unwiredCount = unwiredKeys.length;
 						<span class="sys-xs sys-muted">
 							{$t('admin.system.advanced.routingReference')}
 						</span>
-						<span class="sys-pill sys-pill-outline sys-mono-text">
+						<span class="chip chip--status chip--muted sys-mono-text">
 							ORS_BASE_URL · {adminConfig.ORS_BASE_URL || $t('admin.system.emptyValue')}
 						</span>
-						<span class="sys-pill sys-pill-outline sys-mono-text">
+						<span class="chip chip--status chip--muted sys-mono-text">
 							GEOCODER_BASE_URL · {adminConfig.GEOCODER_BASE_URL || $t('admin.system.emptyValue')}
 						</span>
 					</div>
@@ -249,17 +249,17 @@ const unwiredCount = unwiredKeys.length;
 	{/each}
 
 	{#if matching.length === 0}
-		<p class="sys-empty">{$t('admin.system.search.empty', { query: filter })}</p>
+		<p class="empty empty--compact" data-kit>{$t('admin.system.search.empty', { query: filter })}</p>
 	{/if}
 
-	<section class="sys-card" data-testid="advanced-env-only">
+	<section class="card" data-kit data-testid="advanced-env-only">
 		<div class="sys-card-head">
 			<span class="sys-grow">
-				<h3 class="sys-card-title">{$t('admin.system.advanced.envOnlyTitle')}</h3>
-				<p class="sys-card-desc">{$t('admin.system.advanced.envOnlyNote')}</p>
+				<h3 class="card-title">{$t('admin.system.advanced.envOnlyTitle')}</h3>
+				<p class="card-desc">{$t('admin.system.advanced.envOnlyNote')}</p>
 			</span>
 			<span class="sys-card-actions">
-				<span class="sys-pill sys-pill-muted">
+				<span class="chip chip--status chip--muted">
 					<Eye size={10} strokeWidth={2.5} aria-hidden="true" />
 					{$t('admin.system.nav.readOnly')}
 				</span>
@@ -267,7 +267,7 @@ const unwiredCount = unwiredKeys.length;
 		</div>
 		<div class="sys-row-control">
 			{#each ENV_ONLY_KEYS as key (key)}
-				<span class="sys-pill sys-pill-outline sys-mono-text">{key}</span>
+				<span class="chip chip--status chip--muted sys-mono-text">{key}</span>
 			{/each}
 		</div>
 	</section>

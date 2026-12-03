@@ -131,7 +131,7 @@ const localError = $derived.by(() => {
 				<label for={`adv-${spec.key}`}>{label}</label>
 			{/if}
 			{#if dirty}
-				<span class="sys-chip sys-chip-dirty">
+				<span class="chip chip--status chip--accent">
 					<Pencil size={9} strokeWidth={2.5} aria-hidden="true" />
 					{$t('admin.system.unsaved')}
 				</span>
@@ -213,7 +213,7 @@ const localError = $derived.by(() => {
 			{#if !inert && (dirty || (value ?? '') !== defaultValue)}
 				<button
 					type="button"
-					class="sys-mini"
+					class="btn-secondary btn-sm"
 					aria-label={$t('admin.system.resetToDefaultA11y', { label })}
 					onclick={onReset}
 				>
@@ -235,9 +235,9 @@ const localError = $derived.by(() => {
 
 	<td style="width: 110px">
 		<span
-			class="sys-chip"
-			class:sys-chip-live={spec.effect === 'live'}
-			class:sys-pill-muted={spec.effect !== 'live'}
+			class="chip chip--status"
+			class:chip--success={spec.effect === 'live'}
+			class:chip--muted={spec.effect !== 'live'}
 			title={effectHint}
 		>
 			{#if spec.effect === 'live'}

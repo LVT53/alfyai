@@ -104,7 +104,7 @@ let {
 	.eyebrow {
 		font-size: 0.625rem;
 		font-weight: 600;
-		text-transform: uppercase;
+
 		letter-spacing: 0.08em;
 		color: var(--text-muted);
 	}
@@ -209,7 +209,7 @@ let {
 		flex-shrink: 0;
 		font-size: 0.58rem;
 		font-weight: 600;
-		text-transform: uppercase;
+
 		letter-spacing: 0.04em;
 		color: var(--text-muted);
 		border: 1px solid var(--border-default);

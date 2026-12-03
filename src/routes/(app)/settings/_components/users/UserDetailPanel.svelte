@@ -8,21 +8,19 @@ import {
 	Users,
 } from "@lucide/svelte";
 import { untrack } from "svelte";
-import { fade } from "svelte/transition";
+import Notice from "$lib/components/ui/Notice.svelte";
+import Stat from "$lib/components/analytics/Stat.svelte";
 import DialogShell from "$lib/components/ui/DialogShell.svelte";
 import { isOwnTracksName } from "$lib/shared/owntracks";
 import { uiLanguage } from "$lib/stores/settings";
 import { t } from "$lib/i18n";
 import type { AdminManagedUserSummary } from "$lib/server/services/user-admin";
-import { reducedMotionAware } from "$lib/utils/motion";
 import {
 	describeLastActive,
 	formatCount,
 	userInitials,
 	userLabel,
 } from "./users-table";
-
-const toastFade = reducedMotionAware(fade);
 
 let {
 	user,
@@ -147,32 +145,22 @@ function formatDateTime(timestamp: number | null | undefined): string {
 
 
 		{#if toastVisible && (message || error)}
-			<div
-				class="toast"
-				class:toast-error={Boolean(error)}
-				role={error ? 'alert' : 'status'}
-				transition:toastFade={{ duration: 150 }}
-			>
-				<span class="toast-icon">
-					{#if error}
-						<TriangleAlert size={14} strokeWidth={2} aria-hidden="true" />
-					{:else}
-						<Check size={14} strokeWidth={2} aria-hidden="true" />
-					{/if}
-				</span>
-				<span>{error || message}</span>
+			<div class="mt-3.5">
+				<Notice shape="inline" tone={error ? 'error' : 'success'} role={error ? 'alert' : 'status'} title="" text={error || message}>
+					{#snippet icon()}
+						{#if error}
+							<TriangleAlert size={14} strokeWidth={2} aria-hidden="true" />
+						{:else}
+							<Check size={14} strokeWidth={2} aria-hidden="true" />
+						{/if}
+					{/snippet}
+				</Notice>
 			</div>
 		{/if}
 
-		<div class="stat-grid">
-			<div class="stat-card">
-				<div class="stat-value">{formatCount(user.messageCount, $uiLanguage)}</div>
-				<div class="stat-label">{$t('admin.messages')}</div>
-			</div>
-			<div class="stat-card">
-				<div class="stat-value">{formatCount(user.conversationCount, $uiLanguage)}</div>
-				<div class="stat-label">{$t('admin.conversations')}</div>
-			</div>
+		<div class="mt-2.5 grid grid-cols-2 gap-2.5">
+			<Stat value={formatCount(user.messageCount, $uiLanguage)} label={$t('admin.messages')} variant="tile" />
+			<Stat value={formatCount(user.conversationCount, $uiLanguage)} label={$t('admin.conversations')} variant="tile" />
 		</div>
 
 		<div class="rule"></div>
@@ -354,41 +342,8 @@ function formatDateTime(timestamp: number | null | undefined): string {
 	}
 
 
-	.toast {
-		display: flex;
-		align-items: flex-start;
-		gap: 0.5rem;
-		margin-top: 0.875rem;
-		padding: 0.55rem 0.75rem;
-		border-radius: var(--radius-md);
-		border: 1px solid var(--border-default);
-		background: var(--surface-page);
-		box-shadow: var(--shadow-lg);
-		font-size: var(--text-xs);
-		line-height: 1.5;
-		color: var(--text-primary);
-	}
-
-	.toast-icon {
-		flex-shrink: 0;
-		margin-top: 1px;
-		color: var(--success);
-		display: inline-flex;
-	}
-
-	.toast-error .toast-icon {
-		color: var(--danger);
-	}
 
 
-
-
-	.stat-grid {
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 0.625rem;
-		margin-top: 0.625rem;
-	}
 
 	.rule {
 		height: 1px;
@@ -440,7 +395,7 @@ function formatDateTime(timestamp: number | null | undefined): string {
 	.eyebrow {
 		font-size: 0.625rem;
 		font-weight: 600;
-		text-transform: uppercase;
+
 		letter-spacing: 0.08em;
 		color: var(--text-muted);
 		margin-bottom: 0.5rem;

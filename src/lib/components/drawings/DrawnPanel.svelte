@@ -100,7 +100,7 @@ let {
 		font-size: calc(var(--u) * 7.5);
 		font-weight: 700;
 		letter-spacing: 0.08em;
-		text-transform: uppercase;
+
 		white-space: nowrap;
 	}
 

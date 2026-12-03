@@ -193,7 +193,7 @@ function getDocumentDetailMetadata(document: DocumentWorkspaceItem): string {
 		font-size: 0.66rem;
 		font-weight: 650;
 		letter-spacing: 0.06em;
-		text-transform: uppercase;
+
 		color: var(--text-muted);
 	}
 

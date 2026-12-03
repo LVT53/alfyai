@@ -142,8 +142,8 @@ function closeMenu() {
 <div class="sys-stack" data-testid="provider-list">
 	<div class="sys-card-head" style="margin-bottom: 0">
 		<span class="sys-grow">
-			<h3 class="sys-card-title">{$t('admin.system.providers.title')}</h3>
-			<p class="sys-card-desc">{$t('admin.system.providers.description')}</p>
+			<h3 class="card-title">{$t('admin.system.providers.title')}</h3>
+			<p class="card-desc">{$t('admin.system.providers.description')}</p>
 		</span>
 		<span class="sys-card-actions">
 			<button
@@ -167,14 +167,14 @@ function closeMenu() {
 	{:else if error}
 		<p class="sys-error" role="alert">{error}</p>
 	{:else if providers.length === 0}
-		<div class="sys-empty">
+		<div class="empty empty--compact" data-kit>
 			<p style="margin: 0 0 10px">{$t('admin.noProvidersYet')}</p>
 			<button type="button" class="btn-secondary btn-sm" onclick={onAdd}>
 				{$t('admin.system.providers.add')}
 			</button>
 		</div>
 	{:else if shown.length === 0}
-		<div class="sys-empty">{$t('admin.system.providers.emptyFiltered')}</div>
+		<div class="empty empty--compact" data-kit>{$t('admin.system.providers.emptyFiltered')}</div>
 	{:else}
 		<div class="sys-list">
 			{#each shown as provider, index (provider.id)}
@@ -182,7 +182,7 @@ function closeMenu() {
 				{@const open = openProviderId === provider.id}
 				<div>
 					<div
-						class="sys-list-row flex-wrap"
+						class="list-row list-row--settings sys-list-row flex-wrap"
 						class:sys-row-busy={busyProviderId === provider.id}
 						style={open ? 'border-radius: var(--radius-md) var(--radius-md) 0 0' : ''}
 						data-testid={`provider-row-${provider.id}`}

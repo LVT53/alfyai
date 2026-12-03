@@ -50,9 +50,9 @@ const TOOL_HEALTH_STATUS_LABEL: Record<ToolHealthStatus, I18nKey> = {
 };
 
 const TOOL_HEALTH_STATUS_CLASS: Record<ToolHealthStatus, string> = {
-	healthy: "sys-pill-ok",
-	degraded: "sys-pill-warn",
-	unconfigured: "sys-pill-muted",
+	healthy: "chip--success",
+	degraded: "chip--warning",
+	unconfigured: "chip--muted",
 };
 
 const EFFECTIVE_CONFIG_SOURCE_LABEL: Record<EffectiveConfigSource, I18nKey> = {
@@ -123,14 +123,14 @@ const filteredEffectiveConfig = $derived.by(() => {
 </script>
 
 <section
-	class="sys-card"
+	class="card" data-kit
 	id="settings-tool-health-card"
 	data-testid="tool-health-section"
 >
 	<div class="sys-card-head">
 		<span class="sys-grow">
-			<h3 class="sys-card-title">{$t('admin.system.diagnostics.title')}</h3>
-			<p class="sys-card-desc">{$t('admin.system.diagnostics.description')}</p>
+			<h3 class="card-title">{$t('admin.system.diagnostics.title')}</h3>
+			<p class="card-desc">{$t('admin.system.diagnostics.description')}</p>
 		</span>
 		<span class="sys-card-actions">
 			{#if toolHealth?.checkedAt}
@@ -142,7 +142,7 @@ const filteredEffectiveConfig = $derived.by(() => {
 			{/if}
 			<button
 				type="button"
-				class="sys-mini"
+				class="btn-secondary btn-sm"
 				disabled={toolHealthLoading || toolHealthRefreshing}
 				onclick={onRefreshToolHealth}
 			>
@@ -180,8 +180,8 @@ const filteredEffectiveConfig = $derived.by(() => {
 			{:else if !toolHealth || toolHealth.tools.length === 0}
 				<p class="sys-sm sys-muted">{$t('admin.toolHealth.empty')}</p>
 			{:else}
-				<div class="sys-table-scroll">
-					<table class="sys-table" data-testid="tool-health-table">
+				<div class="table-wrap">
+					<table class="table table--compact table--editable sys-table" data-testid="tool-health-table">
 						<thead>
 							<tr>
 								<th>{$t('admin.toolHealth.columns.tool')}</th>
@@ -199,7 +199,7 @@ const filteredEffectiveConfig = $derived.by(() => {
 									<td>{tool.backend}</td>
 									<td>
 										<span
-											class={`sys-pill ${TOOL_HEALTH_STATUS_CLASS[tool.status]}`}
+											class={`chip chip--status ${TOOL_HEALTH_STATUS_CLASS[tool.status]}`}
 											data-status={tool.status}
 										>
 											{$t(TOOL_HEALTH_STATUS_LABEL[tool.status])}
@@ -215,8 +215,8 @@ const filteredEffectiveConfig = $derived.by(() => {
 				</div>
 
 				{#if degraded.length > 0}
-					<div class="sys-banner sys-banner-warn" style="margin-top: 12px">
-						<span class="sys-banner-icon">
+					<div class="notice notice--card notice--warning" style="margin-top: 12px">
+						<span class="notice-icon">
 							<AlertTriangle size={14} strokeWidth={2} aria-hidden="true" />
 						</span>
 						<span>
@@ -252,7 +252,7 @@ const filteredEffectiveConfig = $derived.by(() => {
 				<!-- Refresh has to live in the error branch too, or a failed read
 				     leaves no way back except a full page reload. -->
 				<p class="sys-error" role="alert">{effectiveConfigError}</p>
-				<button type="button" class="sys-mini" onclick={onRefreshEffectiveConfig}>
+				<button type="button" class="btn-secondary btn-sm" onclick={onRefreshEffectiveConfig}>
 					<RefreshCw size={12} strokeWidth={2} aria-hidden="true" />
 					{$t('admin.effectiveConfig.refresh')}
 				</button>
@@ -273,8 +273,7 @@ const filteredEffectiveConfig = $derived.by(() => {
 					{#each [{ id: 'overridden', label: $t('admin.system.diagnostics.filter.overridden', { count: String(overriddenCount) }) }, { id: 'env', label: $t('admin.system.diagnostics.filter.env', { count: String(envCount) }) }, { id: 'hidden', label: $t('admin.system.diagnostics.filter.hidden', { count: String(hiddenCount) }) }] as scope (scope.id)}
 						<button
 							type="button"
-							class="sys-mini"
-							class:sys-mini-on={configScope === scope.id}
+							class="btn-secondary btn-sm"
 							aria-pressed={configScope === scope.id}
 							onclick={() =>
 								(configScope =
@@ -286,7 +285,7 @@ const filteredEffectiveConfig = $derived.by(() => {
 						</button>
 					{/each}
 					<span class="sys-grow"></span>
-					<button type="button" class="sys-mini" onclick={onRefreshEffectiveConfig}>
+					<button type="button" class="btn-secondary btn-sm" onclick={onRefreshEffectiveConfig}>
 						<RefreshCw size={12} strokeWidth={2} aria-hidden="true" />
 						{$t('admin.effectiveConfig.refresh')}
 					</button>
@@ -302,8 +301,8 @@ const filteredEffectiveConfig = $derived.by(() => {
 				{#if filteredEffectiveConfig.length === 0}
 					<p class="sys-sm sys-muted">{$t('admin.effectiveConfig.empty')}</p>
 				{:else}
-					<div class="sys-table-scroll" style="max-height: 32rem; overflow-y: auto">
-						<table class="sys-table" data-testid="effective-config-table">
+					<div class="table-wrap" style="max-height: 32rem; overflow-y: auto">
+						<table class="table table--compact table--editable sys-table" data-testid="effective-config-table">
 							<thead>
 								<tr>
 									<th>{$t('admin.effectiveConfig.columns.key')}</th>
@@ -322,18 +321,18 @@ const filteredEffectiveConfig = $derived.by(() => {
 												: entry.effectiveValue}
 										</td>
 										<td>
-											<span class="sys-pill sys-pill-outline" data-source={entry.source}>
+											<span class="chip chip--status chip--muted" data-source={entry.source}>
 												{$t(EFFECTIVE_CONFIG_SOURCE_LABEL[entry.source])}
 											</span>
 										</td>
 										<td class="sys-mono" style="max-width: 16rem; word-break: break-all">
 											{#if entry.adminOverride === null}
-												<span class="sys-pill sys-pill-muted">
+												<span class="chip chip--status chip--muted">
 													{$t('admin.system.diagnostics.noOverride')}
 												</span>
 											{:else}
 												<span>{entry.adminOverride}</span>
-												<span class="sys-pill sys-pill-warn" style="margin-left: 6px">
+												<span class="chip chip--status chip--warning" style="margin-left: 6px">
 													{$t('admin.system.diagnostics.overridesEnv', {
 														value: entry.envValue || $t('admin.system.emptyValue'),
 													})}
@@ -348,7 +347,7 @@ const filteredEffectiveConfig = $derived.by(() => {
 				{/if}
 
 				{#if effectiveConfig.models.length > 0}
-					<div class="sys-banner" style="margin-top: 12px; display: block">
+					<div class="notice notice--card" style="margin-top: 12px; display: block">
 						<p class="sys-help" style="margin: 0 0 6px">
 							{$t('admin.system.diagnostics.builtInNote')}
 						</p>

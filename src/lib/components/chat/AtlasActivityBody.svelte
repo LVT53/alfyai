@@ -1012,7 +1012,7 @@ function handleTabKeydown(event: KeyboardEvent) {
 	.atlas-eyebrow {
 		font-size: 0.625rem;
 		font-weight: 600;
-		text-transform: uppercase;
+
 		letter-spacing: 0.03em;
 		color: var(--text-muted);
 	}

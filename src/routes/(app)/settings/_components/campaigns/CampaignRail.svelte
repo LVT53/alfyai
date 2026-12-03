@@ -119,7 +119,7 @@ function metaLine(campaign: Campaign): string {
 	.eyebrow {
 		font-size: 0.625rem;
 		font-weight: 600;
-		text-transform: uppercase;
+
 		letter-spacing: 0.08em;
 		color: var(--text-muted);
 	}

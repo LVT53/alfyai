@@ -124,7 +124,7 @@ let drawn = $derived(
 		color: var(--text-muted);
 		font-size: calc(var(--u) * 7);
 		font-weight: 700;
-		text-transform: uppercase;
+
 	}
 
 	.section-rows.message {

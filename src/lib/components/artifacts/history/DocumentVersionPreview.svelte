@@ -435,7 +435,7 @@ const tone = $derived(
 		font-size: 0.6875rem;
 		font-weight: 700;
 		letter-spacing: 0.08em;
-		text-transform: uppercase;
+
 	}
 
 	/* What changed. Alfy's words wear its accent with an underline; the reader's

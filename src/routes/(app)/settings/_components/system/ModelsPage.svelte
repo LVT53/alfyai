@@ -77,7 +77,7 @@ function canResetKey(key: string): boolean {
 </script>
 
 <div class="sys-stack" data-testid="system-page-models">
-	<section class="sys-card">
+	<section class="card" data-kit>
 		{@render providerList()}
 	</section>
 
@@ -86,8 +86,8 @@ function canResetKey(key: string): boolean {
 		description={$t('admin.system.failover.description')}
 		testId="system-failover-card"
 	>
-		<div class="sys-banner sys-banner-accent" style="margin-bottom: 12px">
-			<span class="sys-banner-icon">
+		<div class="notice notice--card notice--accent" style="margin-bottom: 12px">
+			<span class="notice-icon">
 				<Info size={14} strokeWidth={2} aria-hidden="true" />
 			</span>
 			<span>

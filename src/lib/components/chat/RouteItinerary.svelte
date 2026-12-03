@@ -572,7 +572,7 @@ function pin(range: ItineraryRange | null) {
 		margin-top: 2px;
 		font-size: 0.625rem;
 		font-weight: 600;
-		text-transform: uppercase;
+
 		letter-spacing: 0.03em;
 		color: var(--text-muted);
 	}

@@ -928,3 +928,38 @@
 		font-size: 1.375rem;
 	}
 }
+
+/* Editable settings rows keep their state and keyboard affordances in the kit. */
+.list-row.list-row--settings {
+	display: flex;
+	align-items: center;
+	gap: var(--space-sm);
+	padding: var(--space-sm) var(--space-md);
+	border: 1px solid var(--border-default);
+	border-radius: var(--radius-control);
+	background: var(--surface-page);
+	transition: background-color var(--duration-micro) var(--ease-out);
+}
+.list-row--settings:is(:hover, :focus-within) {
+	background: var(--surface-hover);
+}
+:where(.table-wrap) > .table.table--editable td {
+	color: var(--text-muted);
+	vertical-align: top;
+}
+:where(.table-wrap) > .table.table--editable .sys-td-primary {
+	color: var(--text-primary);
+}
+.table--editable .sys-mono {
+	font-family: var(--font-mono);
+	color: var(--text-primary);
+}
+.table--editable tr.sys-tr-highlight {
+	background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+.table--editable tr:focus-within {
+	background: var(--surface-hover);
+}
+.table--editable tr.sys-tr-dirty td:first-child {
+	box-shadow: inset 2px 0 0 var(--accent);
+}

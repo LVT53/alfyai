@@ -168,6 +168,38 @@ button.chip {
 	padding-inline: var(--space-sm);
 }
 
+/* Status labels share the chip shape without button behavior. */
+.chip.chip--status {
+	min-height: 0;
+	gap: var(--space-xs);
+	padding: 2px var(--space-sm);
+	border-radius: var(--radius-full);
+	color: var(--status-ink, var(--text-muted));
+	background: color-mix(in srgb, var(--status-ink, var(--text-muted)) 14%, transparent);
+	font-size: var(--text-2xs);
+	font-weight: 600;
+	cursor: inherit;
+	white-space: nowrap;
+}
+.chip.chip--status::before {
+	content: none;
+}
+.chip--success {
+	--status-ink: var(--success);
+}
+.chip--warning {
+	--status-ink: var(--warning);
+}
+.chip--danger {
+	--status-ink: var(--danger);
+}
+.chip--accent {
+	--status-ink: var(--accent);
+}
+.chip--muted {
+	--status-ink: var(--text-muted);
+}
+
 .count-badge {
 	display: inline-flex;
 	flex: none;

@@ -1145,42 +1145,6 @@ $effect(() => {
 		font-weight: 500;
 	}
 
-	:global(.stat-card) {
-		background: var(--surface-page);
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-md);
-		padding: 0.75rem;
-	}
-
-	:global(.stat-value) {
-		font-size: 1.25rem;
-		font-weight: 600;
-		color: var(--text-primary);
-		line-height: 1.2;
-	}
-
-	:global(.stat-card > .stat-label),
-	:global(.stat-card--hero > .stat-label) {
-		font-size: 0.75rem;
-		color: var(--text-muted);
-		margin-top: 0.25rem;
-	}
-
-	:global(.stat-card--hero) {
-		background: var(--surface-page);
-		border: 1px solid var(--accent);
-		border-radius: var(--radius-md);
-		padding: 0.75rem;
-	}
-
-	:global(.stat-value-hero) {
-		font-size: 1.5rem;
-		font-weight: 700;
-		color: var(--accent);
-		line-height: 1.1;
-	}
-
-
 	/* Settings and Administration share their content width. */
 	.settings-shell {
 		container: settings-shell / inline-size;

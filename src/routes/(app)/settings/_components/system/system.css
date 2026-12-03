@@ -28,18 +28,6 @@
 }
 
 /* ---- cards ------------------------------------------------------------- */
-.sys-card {
-	background: var(--surface-overlay);
-	border: 1px solid var(--border-default);
-	border-radius: var(--radius-lg);
-	padding: 20px 22px;
-}
-
-.sys-card-flush {
-	padding: 0;
-	overflow: hidden;
-}
-
 .sys-card-head {
 	display: flex;
 	align-items: flex-start;
@@ -55,20 +43,6 @@
 .sys-grow {
 	flex: 1 1 auto;
 	min-width: 0;
-}
-
-.sys-card-title {
-	font-size: 0.9375rem;
-	font-weight: 600;
-	color: var(--text-primary);
-	margin: 0;
-}
-
-.sys-card-desc {
-	font-size: 0.78rem;
-	color: var(--text-muted);
-	line-height: 1.5;
-	margin: 3px 0 0;
 }
 
 .sys-card-actions {
@@ -239,72 +213,6 @@
 	margin: 0;
 }
 
-/* ---- chips and pills --------------------------------------------------- */
-.sys-chip {
-	display: inline-flex;
-	align-items: center;
-	gap: 4px;
-	font-size: 0.66rem;
-	font-weight: 600;
-	letter-spacing: 0.02em;
-	border-radius: var(--radius-full);
-	padding: 1px 7px;
-	white-space: nowrap;
-}
-
-.sys-chip-live {
-	color: var(--success);
-	background: color-mix(in srgb, var(--success) 12%, transparent);
-}
-
-.sys-chip-dirty {
-	color: var(--accent);
-	background: color-mix(in srgb, var(--accent) 12%, transparent);
-}
-
-.sys-pill {
-	display: inline-flex;
-	align-items: center;
-	gap: 5px;
-	padding: 1px 8px;
-	border-radius: var(--radius-full);
-	font-size: 0.7rem;
-	font-weight: 600;
-	white-space: nowrap;
-}
-
-.sys-pill-ok {
-	color: var(--success);
-	background: color-mix(in srgb, var(--success) 16%, transparent);
-}
-
-.sys-pill-danger {
-	color: var(--danger);
-	background: color-mix(in srgb, var(--danger) 16%, transparent);
-}
-
-.sys-pill-warn {
-	color: var(--warning);
-	background: color-mix(in srgb, var(--warning) 18%, transparent);
-}
-
-.sys-pill-muted {
-	color: var(--text-muted);
-	background: color-mix(in srgb, var(--text-muted) 16%, transparent);
-}
-
-.sys-pill-accent {
-	color: var(--accent);
-	background: color-mix(in srgb, var(--accent) 14%, transparent);
-}
-
-.sys-pill-outline {
-	color: var(--text-muted);
-	background: var(--surface-page);
-	border: 1px solid var(--border-default);
-	font-weight: 500;
-}
-
 .sys-dot {
 	width: 7px;
 	height: 7px;
@@ -321,209 +229,11 @@
 	background: color-mix(in srgb, var(--text-muted) 50%, transparent);
 }
 
-/* ---- mini button ------------------------------------------------------- */
-.sys-mini {
-	display: inline-flex;
-	align-items: center;
-	gap: 5px;
-	height: 26px;
-	padding: 0 8px;
-	border-radius: 5px;
-	border: 1px solid var(--border-default);
-	background: var(--surface-page);
-	color: var(--text-muted);
-	font-size: 0.72rem;
-	font-family: inherit;
-	white-space: nowrap;
-	cursor: pointer;
-	transition:
-		color var(--duration-standard) var(--ease-out),
-		border-color var(--duration-standard) var(--ease-out),
-		background var(--duration-standard) var(--ease-out);
-}
-
-.sys-mini:hover:not(:disabled) {
-	color: var(--text-primary);
-	border-color: color-mix(in srgb, var(--text-primary) 28%, transparent);
-}
-
-.sys-mini:focus-visible {
-	outline: none;
-	box-shadow: 0 0 0 2px var(--focus-ring);
-}
-
-.sys-mini:disabled {
-	opacity: 0.4;
-	cursor: not-allowed;
-}
-
-.sys-mini-on {
-	color: var(--accent);
-	border-color: color-mix(in srgb, var(--accent) 40%, transparent);
-}
-
-.sys-mini-danger {
-	color: var(--danger);
-	border-color: color-mix(in srgb, var(--danger) 32%, transparent);
-}
-
-.sys-mini-danger:hover:not(:disabled) {
-	color: var(--danger-hover);
-	border-color: color-mix(in srgb, var(--danger) 55%, transparent);
-}
-
-/* ---- banners ----------------------------------------------------------- */
-.sys-banner {
-	display: flex;
-	align-items: flex-start;
-	gap: 9px;
-	padding: 10px 12px;
-	border-radius: var(--radius-md);
-	font-size: 0.78rem;
-	line-height: 1.55;
-	color: var(--text-muted);
-	background: var(--surface-page);
-	border: 1px solid var(--border-default);
-}
-
-.sys-banner b {
-	color: var(--text-primary);
-	font-weight: 600;
-}
-
-.sys-banner-icon {
-	flex-shrink: 0;
-	margin-top: 1px;
-	color: var(--text-muted);
-}
-
-.sys-banner-accent {
-	background: color-mix(in srgb, var(--accent) 7%, transparent);
-	border-color: color-mix(in srgb, var(--accent) 26%, transparent);
-}
-
-.sys-banner-accent .sys-banner-icon {
-	color: var(--accent);
-}
-
-.sys-banner-warn {
-	background: color-mix(in srgb, var(--warning) 10%, transparent);
-	border-color: color-mix(in srgb, var(--warning) 30%, transparent);
-}
-
-.sys-banner-warn .sys-banner-icon {
-	color: var(--warning);
-}
-
-.sys-banner-danger {
-	background: color-mix(in srgb, var(--danger) 8%, transparent);
-	border-color: color-mix(in srgb, var(--danger) 28%, transparent);
-}
-
-.sys-banner-danger .sys-banner-icon {
-	color: var(--danger);
-}
-
-/* ---- tables ------------------------------------------------------------ */
-.sys-table-scroll {
-	overflow-x: auto;
-}
-
-.sys-table {
-	width: 100%;
-	/* `separate` (with no spacing) so the hover fill below can carry the row
-	   radius — `collapse` makes border-radius a no-op on rows and cells. Only
-	   bottom borders are drawn here, so nothing doubles up. */
-	border-collapse: separate;
-	border-spacing: 0;
-	font-size: 0.84rem;
-}
-
-.sys-table th {
-	text-align: left;
-	font-size: 0.72rem;
-	font-weight: 600;
-	color: var(--text-muted);
-	padding: 0 12px 8px 0;
-	border-bottom: 1px solid var(--border-default);
-	white-space: nowrap;
-}
-
-.sys-table td {
-	padding: 9px 12px 9px 0;
-	border-bottom: 1px solid var(--border-subtle);
-	color: var(--text-muted);
-	vertical-align: top;
-}
-
-.sys-table td.sys-td-primary {
-	color: var(--text-primary);
-}
-
-.sys-table .sys-mono {
-	font-family: var(--font-mono);
-	font-size: 0.75rem;
-	color: var(--text-primary);
-}
-
-/* The transition has to sit on the cell, not the row: the hover fill is
-   painted on the <td>s, and a transition on the <tr> never reaches them. */
-.sys-table tbody td {
-	transition: background-color var(--duration-standard) var(--ease-out);
-}
-
-/* The hover fill below has the higher specificity, so a hovered highlighted row
-   shows the hover fill. This rule is listed first so the order says what the
-   cascade does. */
-.sys-table tr.sys-tr-highlight td {
-	background: color-mix(in srgb, var(--accent) 8%, transparent);
-}
-
-.sys-table tbody tr:hover td,
-.sys-table tbody tr:focus-within td {
-	background: color-mix(in srgb, var(--text-primary) 3%, transparent);
-}
-
-.sys-table tr.sys-tr-dirty td:first-child {
-	box-shadow: inset 2px 0 0 var(--accent);
-}
-
-/* The fill carries the app's row radius rather than reaching the table's
-   edges as a square band. */
-.sys-table tbody tr:hover td:first-child,
-.sys-table tbody tr:focus-within td:first-child {
-	border-top-left-radius: var(--radius-sm);
-	border-bottom-left-radius: var(--radius-sm);
-}
-
-.sys-table tbody tr:hover td:last-child,
-.sys-table tbody tr:focus-within td:last-child {
-	border-top-right-radius: var(--radius-sm);
-	border-bottom-right-radius: var(--radius-sm);
-}
-
 /* ---- list rows (providers, models, skills) ----------------------------- */
 .sys-list {
 	display: flex;
 	flex-direction: column;
 	gap: var(--space-sm);
-}
-
-.sys-list-row {
-	display: flex;
-	align-items: center;
-	gap: 12px;
-	padding: 10px 12px;
-	border: 1px solid var(--border-default);
-	border-radius: var(--radius-md);
-	background: var(--surface-page);
-	transition:
-		border-color var(--duration-standard) var(--ease-out),
-		background var(--duration-standard) var(--ease-out);
-}
-
-.sys-list-row:hover {
-	border-color: color-mix(in srgb, var(--text-primary) 18%, transparent);
 }
 
 /* A row whose provider is being deleted: dimmed, and not a click target. */
@@ -575,63 +285,6 @@
 	width: 100%;
 	height: 100%;
 	object-fit: cover;
-}
-
-.sys-menu {
-	position: absolute;
-	right: 0;
-	top: calc(100% + 4px);
-	z-index: 40;
-	min-width: 232px;
-	padding: 4px;
-	border: 1px solid var(--border-default);
-	border-radius: var(--radius-md);
-	background: var(--surface-overlay);
-	box-shadow: var(--shadow-lg);
-	display: flex;
-	flex-direction: column;
-	gap: 1px;
-}
-
-.sys-menu-item {
-	display: flex;
-	align-items: center;
-	gap: 9px;
-	width: 100%;
-	padding: 7px 9px;
-	border: none;
-	border-radius: var(--radius-sm);
-	background: transparent;
-	color: var(--text-primary);
-	font-size: 0.82rem;
-	font-family: inherit;
-	text-align: left;
-	cursor: pointer;
-	transition: background var(--duration-standard) var(--ease-out);
-}
-
-.sys-menu-item:hover:not(:disabled) {
-	background: var(--surface-elevated);
-}
-
-.sys-menu-item:focus-visible {
-	outline: none;
-	box-shadow: 0 0 0 2px var(--focus-ring);
-}
-
-.sys-menu-item:disabled {
-	opacity: 0.5;
-	cursor: not-allowed;
-}
-
-.sys-menu-item-danger {
-	color: var(--danger);
-}
-
-.sys-menu-sep {
-	height: 1px;
-	background: var(--border-subtle);
-	margin: 3px 0;
 }
 
 /* ---- collapsible group ------------------------------------------------- */
@@ -742,7 +395,7 @@
 .sys-eyebrow {
 	font-size: 0.625rem;
 	font-weight: 600;
-	text-transform: uppercase;
+
 	letter-spacing: 0.08em;
 	color: var(--text-muted);
 }

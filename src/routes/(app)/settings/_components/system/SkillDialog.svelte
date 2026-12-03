@@ -201,8 +201,8 @@ const SCOPE = [
 		</div>
 	</div>
 
-	<div class="sys-banner sys-banner-warn" style="margin-top: var(--space-md)">
-		<span class="sys-banner-icon">
+	<div class="notice notice--card notice--warning" style="margin-top: var(--space-md)">
+		<span class="notice-icon">
 			<AlertTriangle size={14} strokeWidth={2} aria-hidden="true" />
 		</span>
 		<span>{$t('admin.system.skills.policyNote')}</span>

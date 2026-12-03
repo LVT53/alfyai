@@ -1569,7 +1569,7 @@ function toggleFullReasoning(): void {
 		font-weight: 500;
 		color: var(--text-muted);
 		margin-bottom: 4px;
-		text-transform: uppercase;
+
 		letter-spacing: 0.03em;
 	}
 

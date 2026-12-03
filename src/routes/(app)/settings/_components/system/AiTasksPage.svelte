@@ -122,7 +122,7 @@ function canResetKey(key: string): boolean {
 				/>
 				<span class="sys-xs sys-muted">{$t('admin.system.atlas.workerEnabled')}</span>
 				{#if isDirty('ATLAS_WORKER_ENABLED')}
-					<span class="sys-chip sys-chip-dirty">{$t('admin.system.unsaved')}</span>
+					<span class="chip chip--status chip--accent">{$t('admin.system.unsaved')}</span>
 				{/if}
 			</span>
 		{/snippet}
@@ -139,8 +139,8 @@ function canResetKey(key: string): boolean {
 
 		{#if atlasTab === 'models'}
 			<div id="sys-tabpanel-models" role="tabpanel" aria-labelledby="sys-tab-models">
-				<div class="sys-table-scroll">
-					<table class="sys-table">
+				<div class="table-wrap">
+					<table class="table table--compact table--editable sys-table">
 						<thead>
 							<tr>
 								<th>{$t('admin.system.atlas.taskColumn')}</th>
@@ -160,7 +160,7 @@ function canResetKey(key: string): boolean {
 												{$t(`admin.system.atlas.tasks.${row.task}.label` as I18nKey)}
 											</label>
 											{#if isDirty(row.key)}
-												<span class="sys-chip sys-chip-dirty">{$t('admin.system.unsaved')}</span>
+												<span class="chip chip--status chip--accent">{$t('admin.system.unsaved')}</span>
 											{/if}
 										</span>
 										<p class="sys-help">
@@ -182,8 +182,8 @@ function canResetKey(key: string): boolean {
 						</tbody>
 					</table>
 				</div>
-				<div class="sys-banner" style="margin-top: 14px">
-					<span class="sys-banner-icon">
+				<div class="notice notice--card" style="margin-top: 14px">
+					<span class="notice-icon">
 						<Info size={14} strokeWidth={2} aria-hidden="true" />
 					</span>
 					<span>
@@ -396,8 +396,7 @@ function canResetKey(key: string): boolean {
 			<span class="sys-row-control">
 				<button
 					type="button"
-					class="sys-mini"
-					class:sys-mini-on={titleLang === 'en'}
+					class="btn-secondary btn-sm"
 					aria-pressed={titleLang === 'en'}
 					onclick={() => (titleLang = 'en')}
 				>
@@ -405,13 +404,12 @@ function canResetKey(key: string): boolean {
 				</button>
 				<button
 					type="button"
-					class="sys-mini"
-					class:sys-mini-on={titleLang === 'hu'}
+					class="btn-secondary btn-sm"
 					aria-pressed={titleLang === 'hu'}
 					onclick={() => (titleLang = 'hu')}
 				>
 					{$t('admin.system.titles.langHu')}
-					<span class="sys-pill" class:sys-pill-ok={huComplete} class:sys-pill-muted={!huComplete}>
+					<span class="chip chip--status" class:chip--success={huComplete} class:chip--muted={!huComplete}>
 						{huComplete
 							? $t('admin.system.titles.complete')
 							: $t('admin.system.titles.incomplete')}
@@ -427,7 +425,7 @@ function canResetKey(key: string): boolean {
 					<span class="sys-label">
 						<label for={key}>{$t(field.label as I18nKey)}</label>
 						{#if isDirty(key)}
-							<span class="sys-chip sys-chip-dirty">{$t('admin.system.unsaved')}</span>
+							<span class="chip chip--status chip--accent">{$t('admin.system.unsaved')}</span>
 						{/if}
 					</span>
 					<ValueField
@@ -482,7 +480,7 @@ function canResetKey(key: string): boolean {
 			<span class="sys-label">
 				<label for="SYSTEM_PROMPT">{$t('admin.systemPromptLabel')}</label>
 				{#if isDirty('SYSTEM_PROMPT')}
-					<span class="sys-chip sys-chip-dirty">{$t('admin.system.unsaved')}</span>
+					<span class="chip chip--status chip--accent">{$t('admin.system.unsaved')}</span>
 				{/if}
 			</span>
 			<ValueField
