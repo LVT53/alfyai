@@ -388,8 +388,11 @@
 }
 button.media-thumb,
 a.media-thumb {
-	cursor: zoom-in;
+	cursor: pointer;
 	transition: box-shadow var(--duration-standard) var(--ease-out);
+}
+button.media-thumb--zoom {
+	cursor: zoom-in;
 }
 :is(button, a).media-thumb:hover {
 	box-shadow: 0 0 0 2px var(--accent-tint-strong);

@@ -298,7 +298,7 @@ async function closeViewer() {
 			     viewer's larger copy may still load. -->
 			<button
 				type="button"
-				class="media-thumb fs-card-picture"
+				class="media-thumb media-thumb--zoom fs-card-picture"
 				aria-label={$t("toolActivity.filesOpenPicture", {
 					name: card.name,
 					index: 1,
@@ -345,7 +345,7 @@ async function closeViewer() {
 					{#if tile.kind === "picture"}
 							<button
 								type="button"
-								class="media-thumb fs-tile"
+								class="media-thumb media-thumb--zoom fs-tile"
 								data-testid="files-strip-tile"
 								aria-label={tile.label}
 								onclick={(event) =>
@@ -574,11 +574,6 @@ async function closeViewer() {
 		object-fit: cover;
 	}
 
-	/* The count tile: the next picture, dimmed, with the number of pictures the
-	   strip leaves out. It is the way into the list, so it does not zoom. */
-	.fs-tile-count {
-		cursor: pointer;
-	}
 
 	/* The app's one dimming value, laid twice: 32% once leaves the small white
 	   +N at about 2:1 over a bright picture (and over the neutral square a
@@ -587,7 +582,6 @@ async function closeViewer() {
 	.fs-tile-doc {
 		flex-direction: column;
 		gap: 3px;
-		cursor: pointer;
 	}
 
 	.fs-tile-ext {
