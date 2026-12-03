@@ -352,7 +352,7 @@ Claude re-check handoff. Candidate e8c4195256125ecf9f8fefc8c3385e3c2aba3eaf pass
 | Side-panel header and attachment opener at 390 and 320, both languages and themes (9) | Pending | | | |
 | Menu exit test stub, caller audit, dead teardown and full unit suite | Dead teardown removed in f6b7073d1; stub and caller audit pending | | | |
 | Reply Info bubble and action labels (12) | Scope confirmed | 361b120a5 | Walkthrough fix merged | Owner confirmed these tooltips |
-| Artifact row’s hover chevron (14) | Located in ArtifactCard.svelte | | Owner screenshot shows the chevron beneath the timestamp, beside the options control | |
+| Artifact row’s hover chevron (14) | Removal requested | | Owner screenshot identifies the row hint beneath the timestamp | Remove it. The whole row already changes colour on hover. |
 | Static server error, read-aloud chat and Settings in the four battery cells | Pending | | | Retired Home memory notice excluded |
 | Surface mockup comparisons, final release, probes and battery | Pending | | | |
 | Seeded final walkthrough, real-device and live-service checks | Merged baseline available locally | 361b120a5 | Final-build verification pending | Staging decision follows final local review |
