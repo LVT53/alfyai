@@ -609,6 +609,35 @@ test("keeps all five Analytics panes within the phone viewport", async ({
 			).toBeVisible();
 			await expect(panel.getByRole("table").first()).toBeVisible();
 
+			if (section === "by-model") {
+				await page.setViewportSize({ width: 1440, height: 900 });
+				const name = panel
+					.getByRole("cell")
+					.getByText(model.displayName, { exact: true });
+				await expect(name).toBeVisible();
+				expect(
+					await name.evaluate((el) => el.scrollWidth - el.clientWidth),
+				).toBeLessThanOrEqual(1);
+				const brokenHeaderWords = await panel
+					.locator("thead .table-sort span")
+					.evaluateAll((labels) =>
+						labels.flatMap((label) => {
+							const text = label.firstChild;
+							if (!text) return [];
+							return [...(text.textContent || "").matchAll(/\S+/g)]
+								.filter((word) => {
+									const range = document.createRange();
+									range.setStart(text, word.index);
+									range.setEnd(text, word.index + word[0].length);
+									return range.getClientRects().length > 1;
+								})
+								.map((word) => word[0]);
+						}),
+					);
+				expect(brokenHeaderWords).toEqual([]);
+				await page.setViewportSize({ width: 390, height: 844 });
+			}
+
 			await expect
 				.poll(() =>
 					panel.evaluate((node) =>

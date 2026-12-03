@@ -258,3 +258,5 @@ V19. The V12 minimum-height repair also clears the refusal bar from the chat car
 V21. Localized field errors pass through the admin config API and appear beside both the refused model and the save bar. Editing a rejected value clears the stale field reason. Twenty-two config API tests passed. A real cloud model was rejected in all eight local visual cells.
 
 V22. The campaign editor uses the available middle column with its preview below. The campaign browser regression measures the editor and preview. The editor was opened with a slide in all eight local visual cells.
+
+V23. The dense table uses intrinsic column widths and wraps model names. settings-admin.spec.ts measures the model cell. Inspected full names and table containment across all eight visual cells.

@@ -888,9 +888,9 @@ async function toggleExcludedUser(userId: string) {
 	{/snippet}
 
 	{#snippet modelCell(row: TableRow)}
-		<span class="inline-flex min-w-0 max-w-full items-center gap-2">
+		<span class="cell-model">
 			<ModelIcon iconUrl={row.iconUrl as string | null} displayName={String(row.model ?? '')} size={20} />
-			<span class="truncate text-text-primary">{row.model}</span>
+			<span class="text-text-primary">{row.model}</span>
 		</span>
 	{/snippet}
 	{#snippet statusCell(row: TableRow)}
@@ -976,7 +976,7 @@ async function toggleExcludedUser(userId: string) {
 					{#snippet overviewModelCell(row: TableRow)}
 						<span class="inline-flex min-w-0 max-w-full items-center gap-2">
 							<ModelIcon iconUrl={row.iconUrl as string | null} displayName={String(row.model ?? '')} size={20} />
-							<span class="truncate text-text-primary">{row.model}</span>
+							<span class="text-text-primary">{row.model}</span>
 						</span>
 					{/snippet}
 					<DataTable
