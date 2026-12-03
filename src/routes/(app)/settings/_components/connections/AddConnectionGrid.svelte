@@ -50,8 +50,7 @@ function blurbFor(provider: ConnectionProvider): string {
 	{@const already = connectedProviders.has(provider)}
 	<button
 		type="button"
-		class="card card--link list-row--wrap flex items-center gap-2 text-start" data-kit
-
+		class="card card--link flex items-center gap-2 text-start" data-kit
 		data-testid={`connections-add-${provider}`}
 		aria-label={`${$t('connections.actions.connect')} ${name}`}
 		onclick={() => onStartConnect(provider)}
@@ -59,8 +58,8 @@ function blurbFor(provider: ConnectionProvider): string {
 		<span class="tile tile--sm" data-kit>
 			<BrandIcon {provider} size={14} ariaHidden />
 		</span>
-		<span class="list-text">
-			<span class="list-title">
+		<span class="setting-text flex flex-col">
+			<span class="setting-label">
 				{name}
 				{#if already}
 					<span
@@ -72,7 +71,7 @@ function blurbFor(provider: ConnectionProvider): string {
 					</span>
 				{/if}
 			</span>
-			<span class="list-meta">{blurbFor(provider)}</span>
+			<span class="setting-help">{blurbFor(provider)}</span>
 		</span>
 	</button>
 {/snippet}

@@ -1485,16 +1485,16 @@ const providerName = $derived(
 					<div class="list" data-kit>
 						<button type="button" class="list-row list-row--option list-row--active-fill list-row--wrap" onclick={() => chooseEmailPath('alfy')}>
 							<span class="list-lead"><BrandIcon provider="email" size={14} ariaHidden /></span>
-							<span class="list-text">
-								<span class="list-title">{$t('connections.wizard.email.path.alfy.name')}</span>
-								<span class="list-meta">{$t('connections.wizard.email.path.alfy.description2')}</span>
+							<span class="setting-text flex flex-col">
+								<span class="setting-label">{$t('connections.wizard.email.path.alfy.name')}</span>
+								<span class="setting-help">{$t('connections.wizard.email.path.alfy.description2')}</span>
 							</span>
 						</button>
 						<button type="button" class="list-row list-row--option list-row--active-fill list-row--wrap" onclick={() => chooseEmailPath('other')}>
 							<span class="list-lead"><BrandIcon provider="imap" size={14} ariaHidden /></span>
-							<span class="list-text">
-								<span class="list-title">{$t('connections.wizard.email.path.other.name2')}</span>
-								<span class="list-meta">{$t('connections.wizard.email.path.other.description2')}</span>
+							<span class="setting-text flex flex-col">
+								<span class="setting-label">{$t('connections.wizard.email.path.other.name2')}</span>
+								<span class="setting-help">{$t('connections.wizard.email.path.other.description2')}</span>
 							</span>
 						</button>
 					</div>

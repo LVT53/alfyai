@@ -1339,7 +1339,8 @@ add(
 		try {
 			await heldTurn(h);
 			await h.readLatestReply();
-			if (h.mobile) await h.id("artifact-card-head").first().tap({ trial: true });
+			if (h.mobile)
+				await h.id("artifact-card-head").first().tap({ trial: true });
 			await h.shot("");
 			await releaseHeld(h);
 			await h.readLatestReply();

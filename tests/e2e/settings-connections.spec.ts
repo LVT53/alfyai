@@ -1,7 +1,13 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
+import { createTourUser } from "./artifact-tours-helpers";
 import { E2E_GMAIL_PILOT_ID } from "./e2e-env";
-import { expectTopmost, login, waitForMotionToSettle } from "./helpers";
+import {
+	expectTopmost,
+	login,
+	waitForHydration,
+	waitForMotionToSettle,
+} from "./helpers";
 
 // Connections redesign — a smoke test of the tab's four states, the connect
 // wizard per provider, and the detail dialog.
@@ -89,42 +95,107 @@ async function openConnectionsTab(page: Page) {
 	await page.goto("/settings?section=connections", {
 		waitUntil: "domcontentloaded",
 	});
+	await waitForHydration(page);
 	await expect(page.getByTestId("connections-locality")).toBeVisible({
 		timeout: 15000,
 	});
 }
 
-test("a connection receiving keyboard focus stays below the pinned phone section index", async ({
-	page,
-}) => {
-	await page.setViewportSize({ width: 390, height: 844 });
-	await login(page);
-	await openConnectionsTab(page);
-	const card = page.getByTestId("connections-add-plex");
-	await card.scrollIntoViewIfNeeded();
-	const target = await card.evaluate((card) => {
-		const scroller = card.closest('[data-testid="settings-scroller"]');
-		const index = scroller?.querySelector(".section-index-current");
-		if (!scroller || !index) throw Error("Missing compact settings index");
-		const before = card.previousElementSibling;
-		if (!(before instanceof HTMLElement))
-			throw Error("Missing preceding provider");
-		before.focus({ preventScroll: true });
-		const row = card.getBoundingClientRect();
-		const top = index.getBoundingClientRect();
-		scroller.scrollTop += row.top + row.height / 2 - top.top - top.height / 2;
-		return index.contains(
-			document.elementFromPoint(row.x + row.width / 2, top.y + top.height / 2),
-		);
+for (const language of ["en", "hu"] as const) {
+	test(`connection choices use profile row typography and a pointer in ${language}`, async ({
+		page,
+	}) => {
+		const member = await createTourUser(language);
+		await login(page, member.email, member.password);
+		await stubConnections(page, [connection()]);
+		for (const width of [1440, 320]) {
+			await page.setViewportSize({ width, height: 844 });
+			await openConnectionsTab(page);
+			const reference = page.locator("#assistant .setting-text").first();
+			const typography = (rows: Locator) =>
+				rows.evaluateAll((elements) =>
+					elements.map((element) => {
+						const label = element.querySelector(".setting-label, .list-title");
+						const help = element.querySelector(".setting-help, .list-meta");
+						if (!label || !help) throw Error("Missing row label or help");
+						return [label, help].map((node) => {
+							const style = getComputedStyle(node);
+							return [style.fontSize, style.fontWeight, style.lineHeight];
+						});
+					}),
+				);
+			const [profile] = await typography(reference);
+			const locality = page.getByTestId("connections-locality");
+			expect(await typography(locality)).toEqual([profile]);
+			const check = async (rows: Locator, group: string) => {
+				await expect(rows.first()).toBeVisible();
+				const roles = await typography(rows);
+				const cursors = await rows.evaluateAll((nodes) =>
+					nodes.map((node) => getComputedStyle(node).cursor),
+				);
+				await test.info().attach(`${width}-${group}`, {
+					body: JSON.stringify({ profile, roles, cursors }),
+					contentType: "application/json",
+				});
+				expect
+					.soft(roles, `${width} ${group} label and help`)
+					.toEqual(roles.map(() => profile));
+				expect
+					.soft(cursors, `${width} ${group} cursor`)
+					.toEqual(cursors.map(() => "pointer"));
+			};
+			await check(
+				page.getByTestId("connections-add").locator("button"),
+				"providers",
+			);
+			await check(page.locator(".connection-identity"), "accounts");
+			await page.getByTestId("connections-add-imap").click();
+			await check(page.getByRole("dialog").locator("button.list-row"), "mail");
+			await page.keyboard.press("Escape");
+		}
 	});
-	expect(target).toBe(true);
-	await page.keyboard.press("Tab");
-	await expect(card).toBeFocused();
-	await expectTopmost(card, {
-		message: "The focused provider clears the pinned Settings index",
-		probe: "center",
+}
+
+for (const [provider, width, language] of [
+	["plex", 390, "en"],
+	["imap", 320, "hu"],
+] as const) {
+	test(`${provider} receiving keyboard focus stays below the pinned index at ${width}px`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height: 844 });
+		const member = await createTourUser(language);
+		await login(page, member.email, member.password);
+		await openConnectionsTab(page);
+		const card = page.getByTestId(`connections-add-${provider}`);
+		await card.scrollIntoViewIfNeeded();
+		const target = await card.evaluate((card) => {
+			const scroller = card.closest('[data-testid="settings-scroller"]');
+			const index = scroller?.querySelector(".section-index-current");
+			if (!scroller || !index) throw Error("Missing compact settings index");
+			const before = card.previousElementSibling;
+			if (!(before instanceof HTMLElement))
+				throw Error("Missing preceding provider");
+			before.focus({ preventScroll: true });
+			const row = card.getBoundingClientRect();
+			const top = index.getBoundingClientRect();
+			scroller.scrollTop += row.top + row.height / 2 - top.top - top.height / 2;
+			return index.contains(
+				document.elementFromPoint(
+					row.x + row.width / 2,
+					top.y + top.height / 2,
+				),
+			);
+		});
+		expect(target).toBe(true);
+		await page.keyboard.press("Tab");
+		await expect(card).toBeFocused();
+		await expectTopmost(card, {
+			message: "The focused provider clears the pinned Settings index",
+			probe: "center",
+		});
 	});
-});
+}
 
 test.describe("settings connections tab", () => {
 	for (const { revocation, message } of [

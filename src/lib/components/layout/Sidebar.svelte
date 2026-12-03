@@ -121,7 +121,9 @@ $effect(() => {
 	if (!isDesktop && !open) accountOpen = false;
 });
 let transitionsEnabled = $state(false);
-let resizing = $state(false);
+let resize = $state<{ pointerId: number; x: number; width: number } | null>(
+	null,
+);
 
 const isCollapsed = $derived(
 	isDesktop && ($sidebarCollapsed || $sidebarFoldedForPanel),
@@ -262,26 +264,28 @@ function toggleCollapse() {
 }
 
 function startResize(event: PointerEvent) {
-	if (!canResize) return;
-	resizing = true;
-	const startX = event.clientX;
-	const startWidth = shownWidth;
-	const target = event.currentTarget as HTMLElement;
-	target.setPointerCapture(event.pointerId);
-
-	const handleMove = (moveEvent: PointerEvent) => {
-		resizeSidebar(startWidth + moveEvent.clientX - startX);
-	};
-	const handleUp = () => {
-		resizing = false;
-		window.removeEventListener("pointermove", handleMove);
-		window.removeEventListener("pointerup", handleUp);
-		window.removeEventListener("pointercancel", handleUp);
-	};
-	window.addEventListener("pointermove", handleMove);
-	window.addEventListener("pointerup", handleUp, { once: true });
-	window.addEventListener("pointercancel", handleUp, { once: true });
+	if (!canResize || resize || !event.isPrimary || event.button !== 0) return;
+	// As the drawer expands, a draggable conversation can move under the original
+	// press. Its native drag would cancel the divider's captured pointer.
+	event.preventDefault();
+	const handle = event.currentTarget as HTMLButtonElement;
+	handle.focus({ preventScroll: true });
+	handle.setPointerCapture(event.pointerId);
+	resize = { pointerId: event.pointerId, x: event.clientX, width: shownWidth };
 }
+
+function moveResize(event: PointerEvent) {
+	if (resize?.pointerId !== event.pointerId) return;
+	resizeSidebar(resize.width + event.clientX - resize.x);
+}
+
+function finishResize(event: PointerEvent) {
+	if (resize?.pointerId === event.pointerId) resize = null;
+}
+
+$effect(() => {
+	if (!canResize) resize = null;
+});
 
 function handleResizeKeydown(event: KeyboardEvent) {
 	if (!canResize) return;
@@ -387,7 +391,7 @@ onMount(() => {
 	class:pointer-events-none={!open && !isDesktop}
 	class:sidebar-collapsed={isCollapsed}
 	class:transitions-enabled={transitionsEnabled}
-	class:sidebar-resizing={resizing}
+	class:sidebar-resizing={Boolean(resize)}
 	style:width={hasResizeWidth && !isCollapsed ? `${shownWidth}px` : undefined}
 >
 	<!-- Sidebar Header -->
@@ -612,6 +616,10 @@ onMount(() => {
 			aria-label={$t('sidebar.resizeSidebar')}
 			title={$t('sidebar.resizeSidebar')}
 			onpointerdown={startResize}
+			onpointermove={moveResize}
+			onpointerup={finishResize}
+			onpointercancel={finishResize}
+			onlostpointercapture={finishResize}
 			onkeydown={handleResizeKeydown}
 			ondblclick={() => resizeSidebar(SIDEBAR_DEFAULT_WIDTH)}
 		></button>

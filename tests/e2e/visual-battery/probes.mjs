@@ -903,7 +903,7 @@ function PAGE_LIB() {
 				const connectionCard =
 					/^set-scroll(?:~s[56])?$/.test(opts.stateKey) &&
 					el.matches(
-						"[data-testid=connections-add-bosch], [data-testid=connections-add-plex], [data-testid=connections-add-immich], [data-testid=connections-add-onedrive]",
+						"[data-testid=connections-add-bosch], [data-testid=connections-add-imap], [data-testid=connections-add-plex], [data-testid=connections-add-immich], [data-testid=connections-add-onedrive]",
 					);
 				const priorSectionRow =
 					(["set-activity-section", "set-activity-error"].includes(

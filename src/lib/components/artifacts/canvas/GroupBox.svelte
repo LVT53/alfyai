@@ -307,7 +307,7 @@ function handleKeydown(event: KeyboardEvent): void {
 			<span class="count" aria-hidden="true">{ids.length}</span>
 			<button
 				type="button"
-				class="btn-icon btn-sm is-danger delete"
+				class="btn-icon btn-sm btn-touch is-danger delete"
 				aria-label={deleteLabel}
 				title={deleteLabel}
 				data-testid="canvas-group-delete"

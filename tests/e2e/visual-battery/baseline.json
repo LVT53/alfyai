@@ -481,22 +481,11 @@
 	"1024-light-hu/art-panel-list": [
 		"R1 div[data-testid=\"file-production-output\"] > button.file-open > span.file-card-text > span.file-name itinerary.pdf"
 	],
-	"1024-light-hu/art-tour-app": [
-		"R13 div#svelte Tour items",
-		"R13 div.chat-stage.relative > div.chat-main.relative > div.chat-title-bar.hidden > h1.flex.min-w-0 > span.chat-title-main.truncate Tour items"
-	],
-	"1024-light-hu/art-tour-canvas": [
-		"R13 div#svelte Tour items",
-		"R13 div.chat-stage.relative > div.chat-main.relative > div.chat-title-bar.hidden > h1.flex.min-w-0 > span.chat-title-main.truncate Tour items"
-	],
-	"1024-light-hu/art-tour-document": [
-		"R13 div#svelte Tour items",
-		"R13 div.chat-stage.relative > div.chat-main.relative > div.chat-title-bar.hidden > h1.flex.min-w-0 > span.chat-title-main.truncate Tour items"
-	],
+	"1024-light-hu/art-tour-app": [],
+	"1024-light-hu/art-tour-canvas": [],
+	"1024-light-hu/art-tour-document": [],
 	"1024-light-hu/art-tour-image": [
-		"R11 button[data-testid=\"image-body-after\"] ",
-		"R13 div#svelte Tour items",
-		"R13 div.chat-stage.relative > div.chat-main.relative > div.chat-title-bar.hidden > h1.flex.min-w-0 > span.chat-title-main.truncate Tour items"
+		"R11 button[data-testid=\"image-body-after\"] "
 	],
 	"1024-light-hu/art-video-panel": [
 		"R11 div.workspace-content > header.artifact-panel-header > div.artifact-panel-header-meta > span.artifact-panel-header-kind > span ",
@@ -564,10 +553,7 @@
 	"1024-light-hu/chat-message-actions": [],
 	"1024-light-hu/chat-model-guide": [],
 	"1024-light-hu/chat-popups": [],
-	"1024-light-hu/chat-read-aloud": [
-		"R13 div.chat-page.flex > div.chat-stage.relative > div.chat-main.relative > div.chat-title-bar.hidden > h1.flex.min-w-0 Read aloud",
-		"R13 div.chat-stage.relative > div.chat-main.relative > div.chat-title-bar.hidden > h1.flex.min-w-0 > span.chat-title-main.truncate Read aloud"
-	],
+	"1024-light-hu/chat-read-aloud": [],
 	"1024-light-hu/chat-rich-markdown": [
 		"R11 div.code-content.w-full > pre.shiki.github-light > code > span.line > span "
 	],
@@ -2051,30 +2037,12 @@
 		"R1 div[data-testid=\"file-production-output\"] > button.file-open > span.file-card-text > span.file-name itinerary.pdf",
 		"R11 p#c1-text "
 	],
-	"320-dark-hu/art-tour-app": [
-		"R11 p#c1-text ",
-		"R13 div#svelte Tour items",
-		"R13 header.header-bar.z-10 > div.header-grid > button.header-title > span.header-title-line > span.col-start-2.truncate Tour items",
-		"R13 span#s1 Tour items"
-	],
-	"320-dark-hu/art-tour-canvas": [
-		"R11 p#c1-text ",
-		"R13 div#svelte Tour items",
-		"R13 header.header-bar.z-10 > div.header-grid > button.header-title > span.header-title-line > span.col-start-2.truncate Tour items",
-		"R13 span#s1 Tour items"
-	],
-	"320-dark-hu/art-tour-document": [
-		"R11 p#c1-text ",
-		"R13 div#svelte Tour items",
-		"R13 header.header-bar.z-10 > div.header-grid > button.header-title > span.header-title-line > span.col-start-2.truncate Tour items",
-		"R13 span#s1 Tour items"
-	],
+	"320-dark-hu/art-tour-app": ["R11 p#c1-text "],
+	"320-dark-hu/art-tour-canvas": ["R11 p#c1-text "],
+	"320-dark-hu/art-tour-document": ["R11 p#c1-text "],
 	"320-dark-hu/art-tour-image": [
 		"R11 button[data-testid=\"image-body-after\"] ",
-		"R11 p#c1-text ",
-		"R13 div#svelte Tour items",
-		"R13 header.header-bar.z-10 > div.header-grid > button.header-title > span.header-title-line > span.col-start-2.truncate Tour items",
-		"R13 span#s1 Tour items"
+		"R11 p#c1-text "
 	],
 	"320-dark-hu/art-video-panel": ["R11 p#c1-text "],
 	"320-dark-hu/board-ask": [
@@ -2150,11 +2118,7 @@
 		"R11 p#c1-text "
 	],
 	"320-dark-hu/chat-popups": ["R11 p#c1-text "],
-	"320-dark-hu/chat-read-aloud": [
-		"R11 p#c1-text ",
-		"R13 header.header-bar.z-10 > div.header-grid > button.header-title > span.header-title-line > span.col-start-2.truncate Read aloud",
-		"R13 span#s1 Read aloud"
-	],
+	"320-dark-hu/chat-read-aloud": ["R11 p#c1-text "],
 	"320-dark-hu/chat-rich-markdown": ["R11 p#c1-text "],
 	"320-dark-hu/chat-skill-draft": [
 		"R11 div[data-testid=\"assistant-message\"] > div.skill-draft-list > article.skill-draft-card > div.skill-draft-card__actions > button.skill-draft-card__primary ",
@@ -3049,30 +3013,12 @@
 	],
 	"390-dark-hu/art-panel-empty": ["R11 p#c1-text "],
 	"390-dark-hu/art-panel-list": ["R11 p#c1-text "],
-	"390-dark-hu/art-tour-app": [
-		"R11 p#c1-text ",
-		"R13 div#svelte Tour items",
-		"R13 header.header-bar.z-10 > div.header-grid > button.header-title > span.header-title-line > span.col-start-2.truncate Tour items",
-		"R13 span#s1 Tour items"
-	],
-	"390-dark-hu/art-tour-canvas": [
-		"R11 p#c1-text ",
-		"R13 div#svelte Tour items",
-		"R13 header.header-bar.z-10 > div.header-grid > button.header-title > span.header-title-line > span.col-start-2.truncate Tour items",
-		"R13 span#s1 Tour items"
-	],
-	"390-dark-hu/art-tour-document": [
-		"R11 p#c1-text ",
-		"R13 div#svelte Tour items",
-		"R13 header.header-bar.z-10 > div.header-grid > button.header-title > span.header-title-line > span.col-start-2.truncate Tour items",
-		"R13 span#s1 Tour items"
-	],
+	"390-dark-hu/art-tour-app": ["R11 p#c1-text "],
+	"390-dark-hu/art-tour-canvas": ["R11 p#c1-text "],
+	"390-dark-hu/art-tour-document": ["R11 p#c1-text "],
 	"390-dark-hu/art-tour-image": [
 		"R11 button[data-testid=\"image-body-after\"] ",
-		"R11 p#c1-text ",
-		"R13 div#svelte Tour items",
-		"R13 header.header-bar.z-10 > div.header-grid > button.header-title > span.header-title-line > span.col-start-2.truncate Tour items",
-		"R13 span#s1 Tour items"
+		"R11 p#c1-text "
 	],
 	"390-dark-hu/art-video-panel": ["R11 p#c1-text "],
 	"390-dark-hu/board-ask": [
@@ -3136,11 +3082,7 @@
 	"390-dark-hu/chat-message-actions": ["R11 p#c1-text "],
 	"390-dark-hu/chat-model-guide": ["R11 p#c1-text "],
 	"390-dark-hu/chat-popups": ["R11 p#c1-text "],
-	"390-dark-hu/chat-read-aloud": [
-		"R11 p#c1-text ",
-		"R13 header.header-bar.z-10 > div.header-grid > button.header-title > span.header-title-line > span.col-start-2.truncate Read aloud",
-		"R13 span#s1 Read aloud"
-	],
+	"390-dark-hu/chat-read-aloud": ["R11 p#c1-text "],
 	"390-dark-hu/chat-rich-markdown": ["R11 p#c1-text "],
 	"390-dark-hu/chat-skill-draft": [
 		"R11 div[data-testid=\"assistant-message\"] > div.skill-draft-list > article.skill-draft-card > div.skill-draft-card__actions > button.skill-draft-card__primary ",

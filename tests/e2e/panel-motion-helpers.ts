@@ -1,5 +1,6 @@
 import { appendFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
+import { MOTION_DURATION, MOTION_EASING } from "../../src/lib/utils/motion";
 
 /**
  * What the panel-motion specs measure with (FB-3, ruling 77).
@@ -66,11 +67,32 @@ export type SeenTransition = {
 	target: string;
 	/** The pointer was on this actual button when its transition began. */
 	hoveredButton?: boolean;
+	leftButtonAt?: number;
+	pressedChangedAt?: number;
+	kitButton?: boolean;
 	/** ms: under reduced motion the app's global rule makes every transition 0.01 ms. */
 	duration: number;
 	/** The timing function the transition runs on (its keyframe's, where the browser keeps it there). */
 	easing: string;
 };
+
+/** Soft buttons tint briefly on hover or a pressed-state change. Leaving early can reverse the transition. */
+export function isKitButtonFeedback(entry: SeenTransition): boolean {
+	if (
+		!entry.kitButton ||
+		!["background-color", "color"].includes(entry.property) ||
+		entry.easing !== MOTION_EASING.out ||
+		entry.duration > MOTION_DURATION.micro
+	)
+		return false;
+	return (
+		!!entry.hoveredButton ||
+		(entry.pressedChangedAt !== undefined &&
+			entry.t - entry.pressedChangedAt <= MOTION_DURATION.micro) ||
+		(entry.leftButtonAt !== undefined &&
+			entry.t - entry.leftButtonAt <= MOTION_DURATION.micro)
+	);
+}
 
 /**
  * A script-driven animation (`element.animate`, the dock's expand and dock insets)
@@ -164,6 +186,35 @@ export async function installMotionRecorder(page: Page): Promise<void> {
 		} catch {
 			loafObserver = null;
 		}
+		const pressChanges = new WeakMap<Node, number>();
+		new MutationObserver((changes) => {
+			for (const change of changes)
+				pressChanges.set(change.target, performance.now());
+		}).observe(document, {
+			subtree: true,
+			attributes: true,
+			attributeFilter: ["aria-pressed"],
+		});
+		const hoverExits = new WeakMap<Element, number>();
+		window.addEventListener(
+			"pointerout",
+			(event) => {
+				const button =
+					event.target instanceof Element
+						? event.target.closest("button")
+						: null;
+				if (
+					button &&
+					!(
+						event.relatedTarget instanceof Node &&
+						button.contains(event.relatedTarget)
+					)
+				) {
+					hoverExits.set(button, performance.now());
+				}
+			},
+			true,
+		);
 		const transitions: SeenTransition[] = [];
 		const animations: SeenAnimation[] = [];
 		const seenTransitions = new WeakSet<Animation>();
@@ -221,6 +272,19 @@ export async function installMotionRecorder(page: Page): Promise<void> {
 					t: performance.now() - t0,
 					property,
 					target: describe(effect?.target ?? null),
+					pressedChangedAt:
+						effect?.target && pressChanges.has(effect.target)
+							? (pressChanges.get(effect.target) ?? 0) - t0
+							: undefined,
+					leftButtonAt:
+						effect?.target && hoverExits.has(effect.target)
+							? (hoverExits.get(effect.target) ?? 0) - t0
+							: undefined,
+					kitButton:
+						effect?.target instanceof HTMLButtonElement &&
+						effect.target.matches(
+							".btn-primary, .btn-secondary, .btn-ghost, .btn-icon, .btn-icon-bare",
+						),
 					hoveredButton:
 						effect?.target instanceof HTMLButtonElement &&
 						effect.target.matches(":hover"),
