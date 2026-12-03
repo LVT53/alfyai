@@ -67,7 +67,7 @@ function handleKeydown(event: KeyboardEvent): void {
 		{#if editing}
 			<input
 				bind:this={input}
-				class="chip__input nodrag nopan"
+				class="board-field chip__input nodrag nopan"
 				value={data.label}
 				maxlength={LABEL_MAX_CHARS}
 				placeholder={$t("artifacts.canvas.frameName")}
@@ -125,13 +125,6 @@ function handleKeydown(event: KeyboardEvent): void {
 	.chip__input {
 		min-width: 6ch;
 		max-width: 100%;
-		padding: 0;
-		border: 0;
-		outline: none;
-		background: transparent;
-		color: inherit;
-		font: inherit;
-		cursor: text;
 	}
 
 	.inside {

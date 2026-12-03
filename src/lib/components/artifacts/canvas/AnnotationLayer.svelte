@@ -676,7 +676,7 @@ let selectedBox = $derived(selected ? boxOf(selected) : null);
 
 	{#if textEdit}
 		<input
-			class="annotation-text nopan nodrag"
+			class="board-field board-field--annotation annotation-text nopan nodrag"
 			type="text"
 			value={textEdit.value}
 			maxlength={ANNOTATION_TEXT_MAX_CHARS}
@@ -745,13 +745,7 @@ let selectedBox = $derived(selected ? boxOf(selected) : null);
 		z-index: 3;
 		box-sizing: content-box;
 		min-width: 4ch;
-		padding: 0;
 		margin: 0;
-		border: 0;
-		border-bottom: 1px dashed var(--accent);
-		outline: none;
-		background: transparent;
-		font-family: var(--font-sans);
 		line-height: 1.3;
 		pointer-events: auto;
 	}

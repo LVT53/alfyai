@@ -106,7 +106,7 @@ function add(): void {
 				/>
 				<input
 					type="text"
-					class="row__text nodrag"
+					class="board-field board-field--checklist row__text nodrag"
 					value={item.text}
 					maxlength={CHECKLIST_ITEM_MAX_CHARS}
 					readonly={!editable}

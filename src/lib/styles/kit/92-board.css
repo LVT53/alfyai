@@ -187,3 +187,32 @@
 	outline: 2px solid var(--focus-ring);
 	outline-offset: 2px;
 }
+
+/* Inline Board editing keeps the text at the same scale as its drawn counterpart. */
+.board-field {
+	padding: 0;
+	border: 0;
+	outline: none;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	cursor: text;
+}
+.board-field--annotation {
+	border-bottom: 1px dashed var(--accent);
+	font-family: var(--font-sans);
+}
+.board-field--checklist {
+	padding: 2px 4px;
+	border: 1px solid transparent;
+	border-radius: var(--radius-control-sm);
+	color: var(--text-primary);
+	font-size: var(--text-sm);
+}
+.board-field--checklist:hover {
+	border-color: var(--border-default);
+}
+.board-field--checklist:focus-visible {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: 0;
+}

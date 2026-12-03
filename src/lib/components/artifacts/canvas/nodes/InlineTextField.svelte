@@ -81,7 +81,7 @@ function handleKeydown(event: KeyboardEvent): void {
 	{#if editing && !readonly}
 		<textarea
 			bind:this={field}
-			class="text-field__input nodrag nopan"
+			class="board-field text-field__input nodrag nopan"
 			{value}
 			{maxlength}
 			placeholder={placeholder}
@@ -139,10 +139,5 @@ function handleKeydown(event: KeyboardEvent): void {
 		box-sizing: border-box;
 		resize: none;
 		overflow: hidden;
-		border: 0;
-		outline: none;
-		background: transparent;
-		color: inherit;
-		cursor: text;
 	}
 </style>
