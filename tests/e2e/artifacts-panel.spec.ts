@@ -71,13 +71,16 @@ test.describe("the chat header's artifact count button and panel", () => {
 		handle: Locator,
 		distances: number[],
 		assertWidth: (step: number) => Promise<void>,
+		beside?: Locator,
 	) {
 		await expect(handle).toBeVisible();
 		await waitForStableBoundingBox(handle);
 		const box = await handle.boundingBox();
 		if (!box) throw new Error("Missing resize handle");
 		const x = box.x + box.width / 2;
-		const y = box.y + box.height / 2;
+		const row = beside ? await beside.boundingBox() : box;
+		if (!row) throw new Error("Missing row beside the resize handle");
+		const y = row.y + row.height / 2;
 		await page.mouse.move(x, y);
 		await page.mouse.down();
 		try {
@@ -115,9 +118,22 @@ test.describe("the chat header's artifact count button and panel", () => {
 			const tablet = width < 1024;
 			if (tablet)
 				await page.locator('[aria-controls="app-sidebar"]:visible').click();
-			await dragEdge(page, left, [360, -34], async (step) => {
-				await expect.poll(() => widthOf(sidebar)).toBe(step === 0 ? 480 : 266);
-			});
+			const draggableRow = sidebar
+				.locator('.sb-chat-row[draggable="true"]')
+				.first();
+			await expect(draggableRow).toBeVisible();
+			await draggableRow.scrollIntoViewIfNeeded();
+			await dragEdge(
+				page,
+				left,
+				[360, -34],
+				async (step) => {
+					await expect
+						.poll(() => widthOf(sidebar))
+						.toBe(step === 0 ? 480 : 266);
+				},
+				draggableRow,
+			);
 			await left.press("ArrowLeft");
 			await expect.poll(() => widthOf(sidebar)).toBe(250);
 			await left.press("ArrowRight");
