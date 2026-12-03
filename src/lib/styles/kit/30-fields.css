@@ -232,6 +232,23 @@
 	cursor: pointer;
 }
 
+.field-dropzone {
+	display: flex;
+	width: 100%;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--space-sm);
+	padding: var(--space-xl) var(--space-md);
+	border-style: dashed;
+	text-align: center;
+	cursor: pointer;
+}
+
+.field-dropzone:focus-visible {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: 2px;
+}
+
 .field-surface.is-drop {
 	border-color: color-mix(in srgb, var(--accent) 50%, var(--border-default));
 	outline: 2px solid color-mix(in srgb, var(--accent) 28%, transparent);

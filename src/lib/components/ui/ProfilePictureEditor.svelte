@@ -383,13 +383,6 @@ function openSelectedFile() {
 	fileInput?.click();
 }
 
-function handleDropZoneKeydown(event: KeyboardEvent) {
-	if (event.key === "Enter" || event.key === " ") {
-		event.preventDefault();
-		openSelectedFile();
-	}
-}
-
 function chooseDifferentImage() {
 	step = "drop";
 	img = null;
@@ -410,22 +403,20 @@ function chooseDifferentImage() {
 >
 		<!-- ── Step: Drop zone ───────────────────────────────────────────── -->
 		{#if step === 'drop'}
-			<div
-				class="drop-zone flex cursor-pointer flex-col items-center justify-center gap-3 rounded-md border-2 border-dashed border-border p-10 text-center transition-colors duration-150"
-				class:drop-zone-active={isDraggingOver}
+			<button
+				type="button"
+				class="field-surface field-dropzone"
+				class:is-drop={isDraggingOver}
 				ondragover={onDragOver}
 				ondragleave={onDragLeave}
 				ondrop={onDrop}
 				onclick={openSelectedFile}
-				role="button"
-				tabindex="0"
-				onkeydown={handleDropZoneKeydown}
 				aria-label={$t('avatarEditor.dropZoneLabel')}
 			>
-			<Upload class="text-icon-muted" size={40} strokeWidth={1.5} aria-hidden="true" />
-				<p class="text-sm text-text-primary font-medium">{$t('avatarEditor.dropZone')}</p>
-				<p class="text-xs text-text-muted">{$t('avatarEditor.formats')}</p>
-			</div>
+				<Upload class="text-icon-muted" size={40} strokeWidth={1.5} aria-hidden="true" />
+				<span class="field-label">{$t('avatarEditor.dropZone')}</span>
+				<span class="field-help">{$t('avatarEditor.formats')}</span>
+			</button>
 
 			<input
 				bind:this={fileInput}
@@ -436,7 +427,7 @@ function chooseDifferentImage() {
 			/>
 
 			{#if uploadError}
-				<p class="mt-sm text-sm text-danger" role="alert">{uploadError}</p>
+				<p class="field-error mt-sm" role="alert">{uploadError}</p>
 			{/if}
 		{/if}
 
@@ -496,7 +487,7 @@ function chooseDifferentImage() {
 							bind:value={rotation}
 							oninput={drawCanvas}
 							disabled={step === 'uploading'}
-							class="rotation-slider min-w-0 flex-1"
+							class="range min-w-0 flex-1"
 							aria-label={$t('avatarEditor.rotation')}
 						/>
 
@@ -541,7 +532,7 @@ function chooseDifferentImage() {
 							bind:value={zoom}
 							oninput={drawCanvas}
 							disabled={step === 'uploading'}
-							class="zoom-slider min-w-0 flex-1"
+							class="range min-w-0 flex-1"
 							aria-label={$t('avatarEditor.zoom')}
 						/>
 
@@ -580,7 +571,7 @@ function chooseDifferentImage() {
 				{#if step === 'edit'}
 					<button
 						type="button"
-						class="btn-secondary text-xs"
+						class="btn-secondary btn-sm"
 						onclick={chooseDifferentImage}
 					>
 						{$t('avatarEditor.chooseDifferent')}
@@ -588,13 +579,13 @@ function chooseDifferentImage() {
 				{/if}
 
 				{#if uploadError}
-					<p class="text-sm text-danger" role="alert">{uploadError}</p>
+					<p class="field-error" role="alert">{uploadError}</p>
 				{/if}
 			</div>
 		{/if}
 
 		{#if onRemovePhoto && step === 'drop'}
-			<button type="button" class="btn-ghost mt-md min-h-[44px]" onclick={onRemovePhoto} disabled={removingPhoto}>
+			<button type="button" class="btn-ghost btn-touch mt-md" onclick={onRemovePhoto} disabled={removingPhoto}>
 				{$t(removingPhoto ? 'settings_removing' : 'settings_removePhoto')}
 			</button>
 		{/if}
@@ -611,65 +602,6 @@ function chooseDifferentImage() {
 </DialogShell>
 
 <style>
-	.drop-zone {
-		background: var(--surface-overlay);
-	}
-	.drop-zone-active {
-		border-color: var(--accent);
-		background: color-mix(in srgb, var(--accent) 8%, var(--surface-overlay));
-	}
-
-	/* Shared slider base styles */
-	.rotation-slider,
-	.zoom-slider {
-		-webkit-appearance: none;
-		appearance: none;
-		height: 5px;
-		border-radius: 3px;
-		background: rgba(128, 128, 128, 0.28);
-		outline: none;
-		cursor: pointer;
-	}
-	.rotation-slider::-webkit-slider-runnable-track,
-	.zoom-slider::-webkit-slider-runnable-track {
-		height: 5px;
-		border-radius: 3px;
-		background: rgba(128, 128, 128, 0.28);
-	}
-	.rotation-slider::-webkit-slider-thumb,
-	.zoom-slider::-webkit-slider-thumb {
-		-webkit-appearance: none;
-		appearance: none;
-		width: 16px;
-		height: 16px;
-		border-radius: 50%;
-		background: var(--accent);
-		cursor: pointer;
-		margin-top: -5.5px;
-		box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
-	}
-	.rotation-slider::-moz-range-track,
-	.zoom-slider::-moz-range-track {
-		height: 5px;
-		border-radius: 3px;
-		background: rgba(128, 128, 128, 0.28);
-	}
-	.rotation-slider::-moz-range-thumb,
-	.zoom-slider::-moz-range-thumb {
-		width: 16px;
-		height: 16px;
-		border-radius: 50%;
-		background: var(--accent);
-		cursor: pointer;
-		border: none;
-		box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
-	}
-	.rotation-slider:disabled,
-	.zoom-slider:disabled {
-		opacity: 0.4;
-		cursor: not-allowed;
-	}
-
 	.degree-readout {
 		font-variant-numeric: tabular-nums;
 	}
