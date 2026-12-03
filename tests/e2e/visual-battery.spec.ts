@@ -1193,37 +1193,54 @@ test("Guide Try it clears the text contrast threshold with keyboard focus and ho
 	).toEqual([]);
 });
 
-test("a pinned Guide drawing can only excuse a row proven reachable outside focus", async ({
-	page,
-}) => {
-	await attachBattery(page);
-	await page.setContent(`<div data-testid="guide-scroller" style="height:300px;overflow:auto">
-		<div class="guide-band__drawing" style="height:110px;position:sticky;top:0;background:white;z-index:1"></div>
-		<div data-testid="guide-row"><button>Try it</button></div><div style="height:900px"></div></div>`);
-	const row = page.getByRole("button", { name: "Try it" });
-	await page.getByTestId("guide-scroller").evaluate((el) => {
-		el.scrollTop = 90;
+for (const [screen, scrollerId, stickyClass, stateKey, markup] of [
+	[
+		"Guide",
+		"guide-scroller",
+		"guide-band__drawing",
+		"guide-scroll~s1",
+		'<div data-testid="guide-row"><button>Try it</button></div>',
+	],
+	[
+		"Connections",
+		"settings-scroller",
+		"section-index",
+		"set-scroll~s5",
+		'<button data-testid="connections-add-plex">Try it</button>',
+	],
+]) {
+	test(`a pinned ${screen} index can only excuse a row proven reachable outside focus`, async ({
+		page,
+	}) => {
+		await attachBattery(page);
+		await page.setContent(`<div data-testid="${scrollerId}" style="height:300px;overflow:auto">
+		<div class="${stickyClass}" style="height:110px;position:sticky;top:0;background:white;z-index:1"></div>
+		${markup}<div style="height:900px"></div></div>`);
+		const row = page.getByRole("button", { name: "Try it" });
+		await page.getByTestId(scrollerId).evaluate((el) => {
+			el.scrollTop = 90;
+		});
+		const { runBattery } = await import("./visual-battery/probes.mjs");
+		const { newFindings } = await import("./visual-battery/calibration.mjs");
+		const blocked = async (stateKey: string) => {
+			const result = await runBattery(page, { stateKey, cell: "390-dark-hu" });
+			expect(result.counts.errors).toEqual([]);
+			const flags = result.flags.filter(
+				(flag) => flag.rule === "R5" && flag.text === "Try it",
+			);
+			expect(flags).toHaveLength(1);
+			return newFindings([], stateKey, flags, false);
+		};
+		expect(await blocked(stateKey)).toHaveLength(0);
+		expect(
+			await page.getByTestId(scrollerId).evaluate((el) => el.scrollTop),
+		).toBe(90);
+		expect(await blocked("unrelated-screen")).toHaveLength(1);
+		await row.evaluate((el) => el.focus({ preventScroll: true }));
+		expect(await blocked(stateKey)).toHaveLength(1);
+		await expect(row).toBeFocused();
 	});
-	const { runBattery } = await import("./visual-battery/probes.mjs");
-	const { newFindings } = await import("./visual-battery/calibration.mjs");
-	const blocked = async (stateKey: string) => {
-		const result = await runBattery(page, { stateKey, cell: "390-dark-hu" });
-		expect(result.counts.errors).toEqual([]);
-		const flags = result.flags.filter(
-			(flag) => flag.rule === "R5" && flag.text === "Try it",
-		);
-		expect(flags).toHaveLength(1);
-		return newFindings([], stateKey, flags, false);
-	};
-	expect(await blocked("guide-scroll~s1")).toHaveLength(0);
-	expect(
-		await page.getByTestId("guide-scroller").evaluate((el) => el.scrollTop),
-	).toBe(90);
-	expect(await blocked("unrelated-screen")).toHaveLength(1);
-	await row.evaluate((el) => el.focus({ preventScroll: true }));
-	expect(await blocked("guide-scroll~s1")).toHaveLength(1);
-	await expect(row).toBeFocused();
-});
+}
 
 test("Hungarian chrome is checked independently of the reply's own language", async ({
 	page,
