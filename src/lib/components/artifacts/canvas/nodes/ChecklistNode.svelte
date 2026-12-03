@@ -181,13 +181,6 @@ function add(): void {
 	.row__text {
 		flex: 1 1 auto;
 		min-width: 0;
-		padding: 2px 4px;
-		border: 1px solid transparent;
-		border-radius: 4px;
-		background: transparent;
-		color: var(--text-primary);
-		font: inherit;
-		font-size: var(--text-sm);
 	}
 
 	.add__input {
@@ -195,14 +188,7 @@ function add(): void {
 		min-width: 0;
 	}
 
-	.row__text:hover {
-		border-color: var(--border-default);
-	}
 
-	.row__text:focus-visible {
-		outline: 2px solid var(--focus-ring);
-		outline-offset: 0;
-	}
 
 	.row--done .row__text {
 		color: var(--text-muted);
