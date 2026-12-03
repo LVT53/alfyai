@@ -290,3 +290,5 @@ Settings m10. Returning to Settings leaves keyboard focus on See details. The pr
 Chat S14. The Room card closes when a successful carry opens the draft in its new conversation. The context-usage-ring-popover regression and eight-cell walkthrough checked draft content and dismissal.
 
 Chat S17. Inline notices use the kit's primary text color. The streaming regression and browser walkthrough checked contrast across all eight visual cells.
+
+V12 verification. The keyboard regression taps Note at its actual centre and observes the note editor. Ask and Note worked independently across all eight short-keyboard cells at 320 and 390 widths in both languages and themes.

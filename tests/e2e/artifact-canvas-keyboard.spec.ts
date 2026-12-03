@@ -218,6 +218,15 @@ test.describe("on a phone, when the keyboard opens over the note being typed in"
 			await expect(
 				page.getByRole("menuitem", { name: /Ask Alfy/i }),
 			).toBeVisible();
+			const noteAction = page.getByTestId("canvas-selection-comment");
+			await expectTopmost(noteAction, {
+				probe: "center",
+				message: "Note receives taps in the sheet",
+			});
+			await noteAction.tap();
+			await expect(
+				page.getByTestId("board-note-composer").getByRole("textbox"),
+			).toBeVisible();
 		});
 	}
 
