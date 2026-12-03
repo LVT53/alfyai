@@ -178,7 +178,7 @@ $effect(() => {
 					{@const alreadyLinked = linkedIds.has(document.displayArtifactId)}
 					<label
 						class="list-row list-row--wrap"
-						
+
 						data-testid="add-from-library-row"
 					>
 						<span class="list-main">
