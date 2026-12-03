@@ -146,6 +146,42 @@ test.describe("An update during a turn", () => {
 				.toBeGreaterThanOrEqual(layerBox.y + layerBox.height);
 			await setDraining(page, false);
 			await expect(draining).toHaveCount(0, { timeout: 15_000 });
+			// A floating card casts ink beyond its border. Check the real clip
+			// edges, including any scrollable ancestor, after the last card settles.
+			await waitForMotionToSettle(page);
+			const paint = await update.evaluate((card) => {
+				const box = card.getBoundingClientRect();
+				const lengths = getComputedStyle(card)
+					.boxShadow.match(/-?[\d.]+px/g)
+					?.map(Number.parseFloat);
+				if (!lengths) throw new Error("Missing floating-card shadow");
+				const [, offsetY, blur, spread = 0] = lengths;
+				const inkBottom = Math.ceil(offsetY + 1.5 * blur + spread);
+				let clipBottom = window.innerHeight;
+				for (
+					let parent = card.parentElement;
+					parent;
+					parent = parent.parentElement
+				) {
+					if (getComputedStyle(parent).overflowY !== "visible") {
+						clipBottom = Math.min(
+							clipBottom,
+							parent.getBoundingClientRect().bottom,
+						);
+					}
+				}
+				const behindShadow = document.elementFromPoint(
+					box.x + box.width / 2,
+					box.bottom + 12,
+				);
+				return {
+					room: clipBottom - box.bottom,
+					inkBottom,
+					blocksPointer: Boolean(behindShadow?.closest(".notice-layer")),
+				};
+			});
+			expect(paint.room).toBeGreaterThanOrEqual(paint.inkBottom);
+			expect(paint.blocksPointer).toBe(false);
 			const motion = await page
 				.locator("body")
 				.getAttribute("data-notice-motion");
