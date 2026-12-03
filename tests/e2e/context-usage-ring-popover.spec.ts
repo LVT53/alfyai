@@ -96,6 +96,7 @@ test("carries a valid summary to an unsent draft in the same project", async ({
 		const { conversation } = await created.json();
 		expect(conversation.projectId).toBe(project.id);
 		await expect(page).toHaveURL(new RegExp(`/chat/${conversation.id}$`));
+		await expect(card).toBeHidden();
 		await expect(page.getByTestId("message-input")).toHaveValue(
 			new RegExp(summary),
 		);

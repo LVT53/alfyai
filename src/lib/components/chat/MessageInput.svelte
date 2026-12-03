@@ -5122,15 +5122,17 @@ async function emitDraftChange(
 			{/snippet}
 			{#snippet ring()}
 				{#if hasContextToShow}
-					<ContextUsageRing
-						{contextStatus}
-						{totalCostUsd}
-						{lastTurnCostUsd}
-						{localReply}
-						{summedMessageCount}
-						summary={roomSummary}
-						onStartNewChat={onCarryOver}
-					/>
+					{#key conversationId}
+						<ContextUsageRing
+							{contextStatus}
+							{totalCostUsd}
+							{lastTurnCostUsd}
+							{localReply}
+							{summedMessageCount}
+							summary={roomSummary}
+							onStartNewChat={onCarryOver}
+						/>
+					{/key}
 				{/if}
 			{/snippet}
 		</ComposerToolbar>
