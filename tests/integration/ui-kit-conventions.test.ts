@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-// @always-run: guards the shared tokens and class contracts consumed by CSS and Tailwind.
+// @always-run: guards shared UI contracts and scans source outside Vitest’s import graph.
 import { readdirSync, readFileSync } from "node:fs";
 
-import { parse } from "postcss";
-import { compile } from "svelte/compiler";
+import { type ChildNode, parse, type Rule } from "postcss";
+import type { AST } from "svelte/compiler";
+import { compile, parse as parseComponent, parseCss } from "svelte/compiler";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
@@ -129,14 +130,16 @@ describe("the shared UI kit lists and states", () => {
 				(node) => node.type === "rule" && node.selector === entering,
 			),
 		).toBe(true);
-		const reduced = sheet.nodes.find(
-			(node) =>
-				node.type === "atrule" &&
-				node.name === "media" &&
-				node.params === "(prefers-reduced-motion: reduce)",
-		);
-		expect(reduced?.toString()).toContain(`${dock} {
-		transition: none;`);
+		let interrupts = false;
+		sheet.walkAtRules("media", (rule) => {
+			if (rule.params !== "(prefers-reduced-motion: reduce)") return;
+			rule.walkRules(dock, (selector) => {
+				selector.walkDecls("transition", ({ value }) => {
+					if (value === "none") interrupts = true;
+				});
+			});
+		});
+		expect(interrupts).toBe(true);
 	});
 
 	it("gives listboxes a keyboard cursor while focus stays on the combobox", () => {
@@ -215,37 +218,424 @@ describe("browser pop-ups", () => {
 		`),
 		).toEqual(["window.confirm", "confirm"]);
 	});
+});
 
-	it("uses Alfy's own dialogs and toasts in browser code", () => {
-		const violations: string[] = [];
-		for (const root of [
-			"src/lib/components",
-			"src/routes",
-			"src/lib/client",
-			"src/lib/stores",
-		]) {
-			for (const entry of readdirSync(root, {
-				recursive: true,
-				withFileTypes: true,
-			})) {
-				if (
-					!entry.isFile() ||
-					!/\.(?:js|ts|svelte)$/.test(entry.name) ||
-					/\.test\./.test(entry.name)
-				)
-					continue;
-				const path = `${entry.parentPath}/${entry.name}`;
-				const source = readFileSync(path, "utf8");
-				if (!dialogCallCandidate.test(source)) continue;
-				// The Svelte compiler preserves calls and local bindings from both
-				// the script and the template, including event-handler snippets.
-				const script = path.endsWith(".svelte")
-					? compile(source, { filename: path }).js.code
-					: source;
-				for (const call of findNativeDialogs(script))
-					violations.push(`${path}: ${call}()`);
+type Finding = {
+	kind: "restyle" | "family" | "dialog" | "colour" | "layer";
+	selector: string;
+	detail: string;
+};
+type FindingsByFile = Record<string, Finding[]>;
+
+const KIT_DIR = "src/lib/styles/kit";
+const BASELINE_PATH = "tests/integration/ui-kit-baseline.json";
+
+// Placement and kit parameters from mockups/kit/tools/check-pages.mjs.
+const PARAMS = new Set([
+	"--dialog-w",
+	"--section-body-w",
+	"--section-index-w",
+	"--section-index-top",
+	"--control-w",
+	"--popover-w",
+	"--layer-top",
+	"--row-h",
+	"--w",
+	"--h",
+	"--size",
+	"--gap",
+	"--col",
+	"--cols",
+	"--lines",
+	"--panel-w",
+	"--notice-w",
+	"--stage-w",
+	"--stage-h",
+	"--app-top-row",
+	"--icon-size",
+	"--tone",
+	"--value",
+	"--list-more-indent",
+	"--fw",
+	"--grow-pad",
+	"--sel-x",
+	"--sel-y",
+]);
+const PLACEMENT = [
+	/^margin(-|$)/,
+	/^grid-(column|row|area)$/,
+	/^order$/,
+	/^(align|justify|place)-self$/,
+	/^flex(-grow|-shrink|-basis)?$/,
+	/^position$/,
+	/^(top|right|bottom|left)$/,
+	/^inset(-|$)/,
+	/^z-index$/,
+	/^visibility$/,
+];
+const RESERVED_FAMILY =
+	/^(?:btn-|(?:input|textarea|select|seg|switch|chip|menu|popover|dialog|toast|notice|list|section-index|stat|meter|legend|chart|data-table|tooltip|field|card|tile|toolbar|table|tab-strip|inline-edit|empty|skeleton)(?:-|$))/;
+const STATE_CLASS = /^(?:is-|has-|dark$)/;
+const QUOTED_VALUE_OR_URL =
+	/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|url\([^)]*\)/gi;
+const HEX_COLOUR = /#[\da-f]{8}\b|#[\da-f]{6}\b|#[\da-f]{4}\b|#[\da-f]{3}\b/gi;
+
+function isPlacement(property: string, value: string) {
+	const prop = property.toLowerCase();
+	if (prop.startsWith("--")) return PARAMS.has(property);
+	if (prop === "display") return value.trim().toLowerCase() === "none";
+	return PLACEMENT.some((pattern) => pattern.test(prop));
+}
+
+type SelectorShape = { classes: string[]; bare: boolean; ancestors: string[] };
+
+function selectorShapes(selector: AST.CSS.ComplexSelector): SelectorShape[] {
+	let shapes: SelectorShape[] = [{ classes: [], bare: false, ancestors: [] }];
+	for (const compound of selector.children) {
+		const combinator = compound.combinator?.name;
+		const insidePrevious = combinator === ">" || combinator === " ";
+		shapes = shapes.map(({ ancestors, classes }) => ({
+			classes: [],
+			bare: false,
+			ancestors: insidePrevious ? [...ancestors, ...classes] : ancestors,
+		}));
+		for (const part of compound.selectors) {
+			if (part.type === "ClassSelector") {
+				shapes = shapes.map((shape) => ({
+					...shape,
+					classes: [...shape.classes, part.name],
+				}));
+			}
+			if (part.type === "TypeSelector") {
+				shapes = shapes.map((shape) => ({ ...shape, bare: true }));
+			}
+			if (
+				part.type === "PseudoClassSelector" &&
+				part.args &&
+				["global", "is", "where"].includes(part.name)
+			) {
+				const options = part.args.children.flatMap(selectorShapes);
+				shapes = shapes.flatMap((shape) =>
+					options.map((option) => ({
+						classes: [...shape.classes, ...option.classes],
+						bare: shape.bare || option.bare,
+						ancestors: [...shape.ancestors, ...option.ancestors],
+					})),
+				);
 			}
 		}
-		expect(violations).toEqual([]);
+	}
+	return shapes;
+}
+
+function parseSelectorList(selector: string) {
+	const rule = parseCss(`${selector} {}`).children[0];
+	if (rule.type !== "Rule")
+		throw new Error(`Invalid CSS selector: ${selector}`);
+	return rule.prelude.children;
+}
+
+type CSSAncestor = { type: string; parent?: CSSAncestor };
+
+function isRule(node: CSSAncestor): node is Rule {
+	return node.type === "rule";
+}
+
+function nearestRule(node: ChildNode): Rule | undefined {
+	for (
+		let parent: CSSAncestor | undefined = node.parent;
+		parent;
+		parent = parent.parent
+	) {
+		if (isRule(parent)) return parent;
+	}
+}
+
+function nestingPositions(selector: AST.CSS.ComplexSelector): number[] {
+	return selector.children.flatMap((compound) =>
+		compound.selectors.flatMap((part) => {
+			if (part.type === "NestingSelector") return [part.start];
+			if (part.type === "PseudoClassSelector") {
+				return part.args?.children.flatMap(nestingPositions) ?? [];
+			}
+			return [];
+		}),
+	);
+}
+
+function selectorsFor(rule: Rule): string[] {
+	const arms = parseSelectorList(rule.selector);
+	const parent = nearestRule(rule);
+	if (!parent)
+		return arms.map(({ start, end }) => rule.selector.slice(start, end).trim());
+	return selectorsFor(parent).flatMap((outer) =>
+		arms.map((arm) => {
+			const inner = rule.selector.slice(arm.start, arm.end);
+			const nesting = nestingPositions(arm);
+			if (nesting.length === 0) return `${outer} ${inner.trim()}`;
+			return nesting
+				.reverse()
+				.reduce((result, position) => {
+					const offset = position - arm.start;
+					return `${result.slice(0, offset)}${outer}${result.slice(offset + 1)}`;
+				}, inner)
+				.trim();
+		}),
+	);
+}
+
+function scanStyles(
+	file: string,
+	source: string,
+	kitClasses: ReadonlySet<string>,
+) {
+	const findings: Finding[] = [];
+	const style = file.endsWith(".svelte")
+		? parseComponent(source, { filename: file, modern: true }).css?.content
+				.styles
+		: source;
+	if (!style) return findings;
+	const root = parse(style, { from: file });
+	const kitClass = (name: string) =>
+		kitClasses.has(name) || RESERVED_FAMILY.test(name);
+	const shapes = new Map<Rule, Map<string, SelectorShape[]>>();
+
+	root.walkRules((rule) => {
+		if (rule.parent?.type === "atrule" && /keyframes$/i.test(rule.parent.name))
+			return;
+		const selectors = new Map<string, SelectorShape[]>();
+		for (const selector of selectorsFor(rule)) {
+			const variants = parseSelectorList(selector).flatMap(selectorShapes);
+			selectors.set(selector, variants);
+			for (const name of new Set(variants.flatMap(({ classes }) => classes))) {
+				if (RESERVED_FAMILY.test(name) && !kitClasses.has(name)) {
+					findings.push({ kind: "family", selector, detail: `.${name}` });
+				}
+			}
+		}
+		shapes.set(rule, selectors);
+	});
+
+	root.walkDecls(({ prop, value, parent }) => {
+		if (!parent || parent.type === "root") return;
+		const rule = parent.type === "rule" ? parent : nearestRule(parent);
+		for (const [selector, variants] of (rule && shapes.get(rule)) ?? []) {
+			const stylesKitPiece = variants.some(
+				({ classes, bare, ancestors }) =>
+					classes.some(kitClass) ||
+					(bare && classes.length === 0 && ancestors.some(kitClass)),
+			);
+			if (stylesKitPiece && !isPlacement(prop, value)) {
+				findings.push({ kind: "restyle", selector, detail: prop });
+			}
+		}
+		const selector =
+			rule?.selector ??
+			(parent.type === "atrule"
+				? `@${parent.name} ${parent.params}`.trim()
+				: "<stylesheet>");
+		for (const [colour] of value
+			.replace(QUOTED_VALUE_OR_URL, "")
+			.matchAll(HEX_COLOUR)) {
+			findings.push({ kind: "colour", selector, detail: `${prop}: ${colour}` });
+		}
+		if (
+			prop.toLowerCase() === "z-index" &&
+			/^[+-]?\d+$/.test(value) &&
+			Number(value) >= 50
+		) {
+			findings.push({ kind: "layer", selector, detail: `z-index: ${value}` });
+		}
+	});
+	return findings;
+}
+
+function readKitClasses() {
+	const classes = new Set<string>();
+	for (const name of readdirSync(KIT_DIR).filter((file) =>
+		file.endsWith(".css"),
+	)) {
+		const root = parse(readFileSync(`${KIT_DIR}/${name}`, "utf8"));
+		root.walkRules((rule) => {
+			if (
+				rule.parent?.type === "atrule" &&
+				/keyframes$/i.test(rule.parent.name)
+			)
+				return;
+			for (const shape of parseSelectorList(rule.selector).flatMap(
+				selectorShapes,
+			)) {
+				for (const name of shape.classes) {
+					if (!STATE_CLASS.test(name)) classes.add(name);
+				}
+			}
+		});
+	}
+	return classes;
+}
+
+function scanApp(): FindingsByFile {
+	const kitClasses = readKitClasses();
+	const findings: FindingsByFile = {};
+	const entries = readdirSync("src", { recursive: true, withFileTypes: true })
+		.filter((entry) => entry.isFile())
+		.map((entry) => `${entry.parentPath}/${entry.name}`)
+		.sort();
+	for (const file of entries) {
+		const styles =
+			/\.(css|svelte)$/.test(file) &&
+			file !== "src/app.css" &&
+			!file.startsWith(`${KIT_DIR}/`);
+		const dialogs =
+			/^src\/(?:lib\/(?:components|client|stores)\/|routes\/)/.test(file) &&
+			/\.(js|ts|svelte)$/.test(file) &&
+			!/\.(test|spec)\./.test(file);
+		if (!styles && !dialogs) continue;
+		const source = readFileSync(file, "utf8");
+		const found =
+			styles && (!file.endsWith(".svelte") || source.includes("<style"))
+				? scanStyles(file, source, kitClasses)
+				: [];
+		if (dialogs && dialogCallCandidate.test(source)) {
+			// Compiling preserves template calls and local bindings, including event-handler snippets.
+			const script = file.endsWith(".svelte")
+				? compile(source, { filename: file }).js.code
+				: source;
+			for (const name of findNativeDialogs(script)) {
+				found.push({
+					kind: "dialog",
+					selector: `${name}()`,
+					detail: "Use the app dialog, sheet, or toast",
+				});
+			}
+		}
+		if (found.length) findings[file] = found;
+	}
+	return findings;
+}
+
+function formatFindings(files: FindingsByFile) {
+	return Object.entries(files).flatMap(([file, entries]) =>
+		entries.map(
+			({ kind, selector, detail }) =>
+				`${file}: ${kind} ${selector} (${detail})`,
+		),
+	);
+}
+
+function excessFindings(observed: string[], allowed: string[]) {
+	const counts = new Map<string, number>();
+	for (const finding of allowed)
+		counts.set(finding, (counts.get(finding) ?? 0) + 1);
+	return observed.filter((finding) => {
+		const remaining = counts.get(finding) ?? 0;
+		if (remaining > 0) counts.set(finding, remaining - 1);
+		return remaining === 0;
+	});
+}
+
+function compareBaseline(baseline: FindingsByFile, observed: FindingsByFile) {
+	const expected = formatFindings(baseline);
+	const actual = formatFindings(observed);
+	return {
+		added: excessFindings(actual, expected),
+		stale: excessFindings(expected, actual),
+	};
+}
+
+it("keeps feature styles and browser dialogs within the UI kit rules", () => {
+	const observed = scanApp();
+	// Each row is [kind, selector, detail]. Keeping repetitions prevents a second
+	// identical violation from disappearing into an existing baseline entry.
+	const entries = JSON.parse(readFileSync(BASELINE_PATH, "utf8")) as Record<
+		string,
+		Array<[Finding["kind"], string, string]>
+	>;
+	const baseline = Object.fromEntries(
+		Object.entries(entries).map(([file, rows]) => [
+			file,
+			rows.map(([kind, selector, detail]) => ({ kind, selector, detail })),
+		]),
+	);
+	expect(
+		compareBaseline(baseline, observed),
+		"Fix new findings in the kit owner and remove stale entries from ui-kit-baseline.json.",
+	).toEqual({ added: [], stale: [] });
+});
+
+describe("feature CSS guardrails", () => {
+	it("rejects local restyles, new family members, bare descendants and literals", () => {
+		const source = `
+			<!-- <style>.btn-primary { padding: 1px }</style> -->
+			<style>
+				.btn-primary { padding: 3px }
+				:global(.menu > a:hover) { color: var(--text-primary) }
+				@media (width < 400px) {
+					.btn-invented { margin: 0 }
+					.panel { color: var(--ink, #1234); z-index: +050 }
+				}
+			</style>`;
+		const findings = scanStyles(
+			"src/Example.svelte",
+			source,
+			new Set(["btn-primary", "menu"]),
+		);
+		expect(findings.map(({ kind, selector }) => [kind, selector])).toEqual([
+			["family", ".btn-invented"],
+			["restyle", ".btn-primary"],
+			["restyle", ":global(.menu > a:hover)"],
+			["colour", ".panel"],
+			["layer", ".panel"],
+		]);
+	});
+
+	it("allows placement, named descendants, token references and strings", () => {
+		const source = `
+			.btn-primary { margin-inline: 8px; grid-area: actions; --control-w: 40px; display: none }
+			.menu > .custom { padding: 3px }
+			.menu + a { padding: 3px }
+			.custom:not(.btn-primary) { padding: 3px }
+			.custom { content: "#abcd"; fill: url(#abcdef); color: var(--ink); z-index: 49 }
+		`;
+		expect(
+			scanStyles("src/example.css", source, new Set(["btn-primary", "menu"])),
+		).toEqual([]);
+	});
+
+	it("reads each selector arm and rejects nested restyles", () => {
+		const source = `
+			:is(.btn-primary, .custom), [title=".menu"] { padding: 1px }
+			.menu { & > button { padding: 3px } }
+			.menu > :is(a, .custom) { padding: 3px }
+			.tile { @media (width < 400px) { &.selected { display: grid } } }
+		`;
+		expect(
+			scanStyles(
+				"src/example.css",
+				source,
+				new Set(["btn-primary", "menu", "tile"]),
+			).map(({ selector }) => selector),
+		).toEqual([
+			":is(.btn-primary, .custom)",
+			".menu > button",
+			".menu > :is(a, .custom)",
+			".tile.selected",
+		]);
+	});
+
+	it("rejects both new and stale entries, including a duplicate occurrence", () => {
+		const kind = "restyle" as const;
+		const existing = { kind, selector: ".btn-primary", detail: "padding" };
+		const retired = { kind, selector: ".menu", detail: "color" };
+		const file = "src/example.css";
+		expect(
+			compareBaseline(
+				{ [file]: [existing, retired] },
+				{ [file]: [existing, existing] },
+			),
+		).toEqual({
+			added: [`${file}: restyle .btn-primary (padding)`],
+			stale: [`${file}: restyle .menu (color)`],
+		});
 	});
 });

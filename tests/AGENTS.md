@@ -19,6 +19,7 @@ Unit tests co-located with source (`*.test.ts`). E2E tests in `e2e/` using Playw
 | Conversation lifecycle | `tests/e2e/conversation.spec.ts` |
 | Settings/admin | `tests/e2e/settings-admin.spec.ts` |
 | Auth/login | `tests/e2e/login.test.ts`, `tests/e2e/auth.spec.ts` |
+| Shared UI kit | `tests/e2e/ui-kit.spec.ts` for Soft controls, focus, motion, toasts and section-index layout at desktop and phone widths. `tests/integration/ui-kit-conventions.test.ts` holds the source rules and shrink-only baseline. |
 | Knowledge | `tests/e2e/knowledge.spec.ts` |
 | Search modal | `tests/e2e/search-modal.spec.ts` |
 | Sidebar selection (picking several chats, the bar, bulk delete, move and pin) | `tests/e2e/sidebar-multi-select.spec.ts` |
@@ -37,7 +38,7 @@ Unit tests co-located with source (`*.test.ts`). E2E tests in `e2e/` using Playw
 
 **E2E selectors**: Use `data-testid` attributes. Prefer `page.getByTestId('name')` or `page.getByRole()` over CSS selectors.
 
-**E2E helpers**: Import helpers from `tests/e2e/helpers.ts`. Use `login(page)` when the test needs a signed-in person. It uses the isolated worker database and opens the ready composer. Runs with a reused server use HTTP sign-in. Use the real form or `loginThroughForm(page)` when the test needs to exercise authentication, including the login endpoint, password changes, sign-out, two-step sign-in and session expiry. Keep the real login smoke test. Reuse `logout`, `sendMessage` and `createEmptyConversation` for their respective flows.
+**E2E helpers**: Import helpers from `tests/e2e/helpers.ts`. Use `login(page)` when the test needs a signed-in person. It uses the isolated worker database and opens the ready composer. Runs with a reused server use HTTP sign-in. Use the real form or `loginThroughForm(page)` when the test needs to exercise authentication, including the login endpoint, password changes, sign-out, two-step sign-in and session expiry. Keep the real login smoke test. Reuse `logout`, `sendMessage` and `createEmptyConversation` for their respective flows. Use `openAdministration` to follow the Settings index to the admin page and optionally select a pane. Use `openKnowledgeSection` for Documents or Memory. These helpers handle the desktop index and narrow-column sheet.
 
 **New browser tests**: Use browser tests for layout and geometry, focus and keyboard, motion, and user flows across pages. Put logic, parsing, formatting and server behaviour in unit tests. Extend an existing flow when it can cover the new assertion with the same sign-in and page load.
 

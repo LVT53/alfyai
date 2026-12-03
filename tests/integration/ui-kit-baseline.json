@@ -1,0 +1,993 @@
+{
+	"src/lib/components/artifacts/ReviewBar.svelte": [
+		["restyle", ".review-bar-nav :global(button.btn-icon)", "height"],
+		["restyle", ".review-bar-nav :global(button.btn-icon)", "min-height"],
+		["restyle", ".review-bar-nav :global(button.btn-icon)", "min-height"],
+		["restyle", ".review-bar-nav :global(button.btn-icon)", "min-width"],
+		["restyle", ".review-bar-nav :global(button.btn-icon)", "min-width"],
+		["restyle", ".review-bar-nav :global(button.btn-icon)", "padding"],
+		["restyle", ".review-bar-nav :global(button.btn-icon)", "width"]
+	],
+	"src/lib/components/artifacts/app/AppBody.svelte": [
+		["restyle", ".app-bar > .btn-primary", "min-height"]
+	],
+	"src/lib/components/artifacts/app/AppVersionPreview.svelte": [
+		["family", ".seg-tab", ".seg-tab"],
+		["family", ".seg-tab", ".seg-tab"],
+		["family", ".seg-tab:disabled", ".seg-tab"],
+		["family", ".seg-tab:focus-visible", ".seg-tab"],
+		["family", ".seg-tab[aria-selected='true']", ".seg-tab"],
+		["restyle", ".seg-tab", "align-items"],
+		["restyle", ".seg-tab", "background"],
+		["restyle", ".seg-tab", "border"],
+		["restyle", ".seg-tab", "border-radius"],
+		["restyle", ".seg-tab", "color"],
+		["restyle", ".seg-tab", "cursor"],
+		["restyle", ".seg-tab", "display"],
+		["restyle", ".seg-tab", "font-size"],
+		["restyle", ".seg-tab", "font-weight"],
+		["restyle", ".seg-tab", "gap"],
+		["restyle", ".seg-tab", "min-height"],
+		["restyle", ".seg-tab", "min-height"],
+		["restyle", ".seg-tab", "padding"],
+		["restyle", ".seg-tab", "padding-inline"],
+		["restyle", ".seg-tab:disabled", "cursor"],
+		["restyle", ".seg-tab:disabled", "opacity"],
+		["restyle", ".seg-tab:focus-visible", "outline"],
+		["restyle", ".seg-tab:focus-visible", "outline-offset"],
+		["restyle", ".seg-tab[aria-selected='true']", "background"],
+		["restyle", ".seg-tab[aria-selected='true']", "box-shadow"],
+		["restyle", ".seg-tab[aria-selected='true']", "color"],
+		["restyle", ".skeleton", "display"],
+		["restyle", ".skeleton", "flex-direction"],
+		["restyle", ".skeleton", "gap"],
+		["restyle", ".skeleton", "padding"]
+	],
+	"src/lib/components/artifacts/canvas/CanvasBanners.svelte": [
+		["restyle", ".notice", "align-items"],
+		["restyle", ".notice", "background"],
+		["restyle", ".notice", "border"],
+		["restyle", ".notice", "border-radius"],
+		["restyle", ".notice", "box-shadow"],
+		["restyle", ".notice", "color"],
+		["restyle", ".notice", "display"],
+		["restyle", ".notice", "font-size"],
+		["restyle", ".notice", "gap"],
+		["restyle", ".notice", "padding"],
+		["restyle", ".notice", "pointer-events"],
+		["restyle", ".notice--warning", "background"],
+		["restyle", ".notice--warning", "border-color"],
+		["restyle", ".notice--warning", "color"]
+	],
+	"src/lib/components/artifacts/canvas/CanvasEditor.svelte": [
+		["family", ".skeleton-card", ".skeleton-card"],
+		["family", ".skeleton-card", ".skeleton-card"],
+		["family", ".skeleton-card--a", ".skeleton-card--a"],
+		["family", ".skeleton-card--b", ".skeleton-card--b"],
+		["family", ".skeleton-card--c", ".skeleton-card--c"],
+		["restyle", ".skeleton-card", "animation"],
+		["restyle", ".skeleton-card", "animation"],
+		["restyle", ".skeleton-card", "background"],
+		["restyle", ".skeleton-card", "border"],
+		["restyle", ".skeleton-card", "border-radius"],
+		["restyle", ".skeleton-card--a", "height"],
+		["restyle", ".skeleton-card--a", "width"],
+		["restyle", ".skeleton-card--b", "animation-delay"],
+		["restyle", ".skeleton-card--b", "height"],
+		["restyle", ".skeleton-card--b", "width"],
+		["restyle", ".skeleton-card--c", "animation-delay"],
+		["restyle", ".skeleton-card--c", "height"],
+		["restyle", ".skeleton-card--c", "width"]
+	],
+	"src/lib/components/artifacts/canvas/CanvasVersionPreview.svelte": [
+		["family", ".card-a", ".card-a"],
+		["family", ".card-b", ".card-b"],
+		["family", ".card-c", ".card-c"],
+		["restyle", ".card", "animation"],
+		["restyle", ".card", "background"],
+		["restyle", ".card", "border-radius"],
+		["restyle", ".card", "display"],
+		["restyle", ".card-a", "height"],
+		["restyle", ".card-a", "width"],
+		["restyle", ".card-b", "height"],
+		["restyle", ".card-b", "width"],
+		["restyle", ".card-c", "height"],
+		["restyle", ".card-c", "width"],
+		["restyle", ".skeleton", "min-height"]
+	],
+	"src/lib/components/artifacts/canvas/CommentPins.svelte": [
+		["restyle", ".board-pin", "transform"],
+		["restyle", ".board-pin.is-draft", "pointer-events"]
+	],
+	"src/lib/components/artifacts/canvas/DrawTray.svelte": [
+		["restyle", ".swatch", "border"],
+		["restyle", ".swatch", "border-radius"],
+		["restyle", ".swatch", "box-shadow"],
+		["restyle", ".swatch", "display"],
+		["restyle", ".swatch", "height"],
+		["restyle", ".swatch", "width"],
+		["restyle", ".tool--ink.tool--on .swatch", "box-shadow"]
+	],
+	"src/lib/components/artifacts/canvas/nodes/ChartNode.svelte": [
+		["restyle", ".chart", "box-sizing"],
+		["restyle", ".chart", "padding"]
+	],
+	"src/lib/components/artifacts/canvas/nodes/NodeNotice.svelte": [
+		["restyle", ".notice", "box-sizing"],
+		["restyle", ".notice", "color"],
+		["restyle", ".notice", "font-size"],
+		["restyle", ".notice", "height"],
+		["restyle", ".notice", "padding"],
+		["restyle", ".notice", "width"]
+	],
+	"src/lib/components/artifacts/document/DocumentBody.svelte": [
+		[
+			"restyle",
+			".document-editor-host :global(.document-content .alfy-change.arrive)",
+			"animation"
+		]
+	],
+	"src/lib/components/artifacts/document/Tabs.svelte": [
+		["colour", ".document-tab-menu-item-danger", "color: #b3261e"]
+	],
+	"src/lib/components/artifacts/history/DocumentVersionPreview.svelte": [
+		["restyle", ".skeleton", "display"],
+		["restyle", ".skeleton", "flex-direction"],
+		["restyle", ".skeleton", "gap"],
+		["restyle", ".skeleton", "max-width"],
+		["restyle", ".skeleton", "padding"]
+	],
+	"src/lib/components/artifacts/history/HistoryMode.svelte": [
+		["family", ".list-pane", ".list-pane"],
+		["family", ".toast-message", ".toast-message"],
+		["family", ".toast-undo", ".toast-undo"],
+		["family", ".toast-undo:focus-visible", ".toast-undo"],
+		["family", ".toast-undo:hover", ".toast-undo"],
+		["restyle", ".list-pane", "display"],
+		["restyle", ".list-pane", "flex-direction"],
+		["restyle", ".list-pane", "min-height"],
+		["restyle", ".list-pane", "min-width"],
+		["restyle", ".skeleton", "color"],
+		["restyle", ".skeleton", "display"],
+		["restyle", ".skeleton", "flex-direction"],
+		["restyle", ".skeleton", "font-size"],
+		["restyle", ".skeleton", "gap"],
+		["restyle", ".skeleton", "padding"],
+		["restyle", ".toast", "align-items"],
+		["restyle", ".toast", "background"],
+		["restyle", ".toast", "border"],
+		["restyle", ".toast", "border-radius"],
+		["restyle", ".toast", "box-shadow"],
+		["restyle", ".toast", "color"],
+		["restyle", ".toast", "display"],
+		["restyle", ".toast", "font-size"],
+		["restyle", ".toast", "font-weight"],
+		["restyle", ".toast", "gap"],
+		["restyle", ".toast", "max-width"],
+		["restyle", ".toast", "padding"],
+		["restyle", ".toast", "transform"],
+		["restyle", ".toast-message", "min-width"],
+		["restyle", ".toast-message", "overflow-wrap"],
+		["restyle", ".toast-undo", "background"],
+		["restyle", ".toast-undo", "border"],
+		["restyle", ".toast-undo", "border-radius"],
+		["restyle", ".toast-undo", "color"],
+		["restyle", ".toast-undo", "cursor"],
+		["restyle", ".toast-undo", "font-family"],
+		["restyle", ".toast-undo", "font-size"],
+		["restyle", ".toast-undo", "font-weight"],
+		["restyle", ".toast-undo", "min-height"],
+		["restyle", ".toast-undo", "padding"],
+		["restyle", ".toast-undo:focus-visible", "box-shadow"],
+		["restyle", ".toast-undo:focus-visible", "outline"],
+		["restyle", ".toast-undo:hover", "background"]
+	],
+	"src/lib/components/artifacts/history/MomentPreviewToolbar.svelte": [
+		["restyle", ".toolbar", "display"],
+		["restyle", ".toolbar", "flex-direction"],
+		["restyle", ".toolbar", "gap"],
+		["restyle", ".toolbar", "padding"]
+	],
+	"src/lib/components/artifacts/history/MomentRail.svelte": [
+		["restyle", ".link", "background"],
+		["restyle", ".link", "border"],
+		["restyle", ".link", "color"],
+		["restyle", ".link", "cursor"],
+		["restyle", ".link", "font-family"],
+		["restyle", ".link", "font-size"],
+		["restyle", ".link", "font-weight"],
+		["restyle", ".link", "min-height"],
+		["restyle", ".link", "min-height"],
+		["restyle", ".link", "min-width"],
+		["restyle", ".link", "padding"],
+		["restyle", ".link:focus-visible", "border-radius"],
+		["restyle", ".link:focus-visible", "box-shadow"],
+		["restyle", ".link:focus-visible", "outline"],
+		["restyle", ".link:hover", "text-decoration"]
+	],
+	"src/lib/components/artifacts/image/ImageVersionPreview.svelte": [
+		["colour", ".ivp-mark-letter", "color: #fff"]
+	],
+	"src/lib/components/artifacts/image/MarkLayer.svelte": [
+		["colour", ".mark-tag", "color: #fff"]
+	],
+	"src/lib/components/artifacts/image/VersionStrip.svelte": [
+		["colour", ".strip.fade-end", "-webkit-mask-image: #000"],
+		["colour", ".strip.fade-end", "mask-image: #000"],
+		["colour", ".strip.fade-start", "-webkit-mask-image: #000"],
+		["colour", ".strip.fade-start", "mask-image: #000"],
+		["colour", ".strip.fade-start.fade-end", "-webkit-mask-image: #000"],
+		["colour", ".strip.fade-start.fade-end", "-webkit-mask-image: #000"],
+		["colour", ".strip.fade-start.fade-end", "mask-image: #000"],
+		["colour", ".strip.fade-start.fade-end", "mask-image: #000"]
+	],
+	"src/lib/components/artifacts/tour/illustrations/TourArtCanvas.svelte": [
+		["restyle", ".block-head", "fill"]
+	],
+	"src/lib/components/campaigns/CampaignModal.svelte": [
+		["restyle", ".layer-stage:has(.campaign-dialog)", "align-items"],
+		["restyle", ".layer-stage:has(.campaign-dialog)", "height"],
+		["restyle", ".layer-stage:has(.campaign-dialog)", "min-height"],
+		["restyle", ".layer-stage:has(.campaign-dialog)", "padding"],
+		["restyle", ".layer:has(.campaign-dialog)", "overflow"]
+	],
+	"src/lib/components/chat/AskQuestionCard.svelte": [
+		["family", ".btn-send", ".btn-send"],
+		["family", ".btn-send", ".btn-send"],
+		["family", ".btn-send", ".btn-send"],
+		["family", ".btn-send:focus-visible", ".btn-send"],
+		["family", ".btn-send:hover:not(:disabled)", ".btn-send"],
+		["restyle", ".btn-send", "background"],
+		["restyle", ".btn-send", "border"],
+		["restyle", ".btn-send", "border-radius"],
+		["restyle", ".btn-send", "color"],
+		["restyle", ".btn-send", "cursor"],
+		["restyle", ".btn-send", "font"],
+		["restyle", ".btn-send", "font-size"],
+		["restyle", ".btn-send", "font-weight"],
+		["restyle", ".btn-send", "min-height"],
+		["restyle", ".btn-send", "padding"],
+		["restyle", ".btn-send", "transition"],
+		["restyle", ".btn-send:focus-visible", "box-shadow"],
+		["restyle", ".btn-send:focus-visible", "outline"],
+		["restyle", ".btn-send:hover:not(:disabled)", "background"]
+	],
+	"src/lib/components/chat/AtlasActivityBody.svelte": [
+		["restyle", ".atlas-sheet-footer :global(.dialog-btn)", "min-height"]
+	],
+	"src/lib/components/chat/CloudConnectorWarningModal.svelte": [
+		["restyle", ".cloud-actions-right :global(.dialog-btn)", "min-height"]
+	],
+	"src/lib/components/chat/ComposerChip.svelte": [
+		["colour", ".composer-chip__mark-letter", "color: #fff"]
+	],
+	"src/lib/components/chat/ComposerToolbar.svelte": [
+		["restyle", ".chip", "-webkit-tap-highlight-color"],
+		["restyle", ".chip", "-webkit-touch-callout"],
+		["restyle", ".chip", "gap"],
+		["restyle", ".chip", "min-width"],
+		["restyle", ".chip", "padding-inline"],
+		["restyle", ".chip", "user-select"],
+		["restyle", ".chip:has(.chip-label)", "justify-content"],
+		["restyle", ".chip[aria-disabled='true']", "cursor"],
+		["restyle", ".chip[aria-disabled='true']", "opacity"],
+		["restyle", ".model-chip", "max-width"]
+	],
+	"src/lib/components/chat/ComposerToolsMenu.svelte": [
+		["family", ".menu-actions", ".menu-actions"],
+		["family", ".menu-actions .menu-row", ".menu-row"],
+		["family", ".menu-actions .menu-row--selected", ".menu-row--selected"],
+		["family", ".menu-actions .menu-row-wrap", ".menu-row-wrap"],
+		["family", ".menu-row", ".menu-row"],
+		["family", ".menu-row", ".menu-row"],
+		["family", ".menu-row--selected", ".menu-row--selected"],
+		["family", ".menu-row-wrap", ".menu-row-wrap"],
+		["family", ".menu-row:focus-visible", ".menu-row"],
+		["family", ".menu-row:focus-visible", ".menu-row"],
+		["family", ".menu-row:focus-visible .menu-row__icon", ".menu-row__icon"],
+		[
+			"family",
+			".menu-row:hover:not(:disabled, [aria-disabled=\"true\"])",
+			".menu-row"
+		],
+		[
+			"family",
+			".menu-row:hover:not(:disabled, [aria-disabled=\"true\"]) .menu-row__icon",
+			".menu-row__icon"
+		],
+		[
+			"family",
+			".menu-row:is(:disabled, [aria-disabled=\"true\"])",
+			".menu-row"
+		],
+		["family", ".menu-row__chevron", ".menu-row__chevron"],
+		["family", ".menu-row__hint", ".menu-row__hint"],
+		["family", ".menu-row__icon", ".menu-row__icon"],
+		["family", ".menu-row__icon", ".menu-row__icon"],
+		["family", ".menu-row__label", ".menu-row__label"],
+		["family", ".menu-row__value", ".menu-row__value"],
+		["family", ".menu-section", ".menu-section"],
+		["family", ".menu-section:first-child", ".menu-section"],
+		["family", ".menu-section__title", ".menu-section__title"],
+		["family", ".switch-face", ".switch-face"],
+		["family", ".switch-face", ".switch-face"],
+		["family", ".switch-face--on", ".switch-face--on"],
+		["family", ".switch-face--on .switch-face__thumb", ".switch-face__thumb"],
+		["family", ".switch-face__thumb", ".switch-face__thumb"],
+		["family", ".switch-face__thumb", ".switch-face__thumb"],
+		["family", ".tools-menu--sheet .menu-actions", ".menu-actions"],
+		["family", ".tools-menu--sheet .menu-row", ".menu-row"],
+		["family", ".tools-menu--sheet .switch-face", ".switch-face"],
+		[
+			"family",
+			".tools-menu--sheet .switch-face--on .switch-face__thumb",
+			".switch-face__thumb"
+		],
+		["family", ".tools-menu--sheet .switch-face__thumb", ".switch-face__thumb"],
+		[
+			"family",
+			".tools-menu:not(.tools-menu--sheet) .menu-actions .menu-row",
+			".menu-row"
+		],
+		[
+			"family",
+			".tools-menu:not(.tools-menu--sheet) .menu-actions .menu-row__chevron",
+			".menu-row__chevron"
+		],
+		[
+			"family",
+			".tools-menu:not(.tools-menu--sheet) .menu-actions .menu-row__icon",
+			".menu-row__icon"
+		],
+		[
+			"family",
+			".tools-menu:not(.tools-menu--sheet) .menu-actions .menu-row__label",
+			".menu-row__label"
+		],
+		[
+			"family",
+			".tools-menu:not(.tools-menu--sheet) .menu-actions .menu-row__label:last-child",
+			".menu-row__label"
+		],
+		[
+			"family",
+			".tools-menu:not(.tools-menu--sheet) .menu-actions .menu-row__value",
+			".menu-row__value"
+		],
+		["restyle", ".menu-actions", "display"],
+		["restyle", ".menu-actions", "gap"],
+		["restyle", ".menu-actions", "grid-template-columns"],
+		["restyle", ".menu-actions", "padding"],
+		["restyle", ".menu-actions .menu-row", "background"],
+		["restyle", ".menu-actions .menu-row", "min-height"],
+		["restyle", ".menu-actions .menu-row--selected", "background"],
+		["restyle", ".menu-actions .menu-row-wrap", "min-width"],
+		["restyle", ".menu-row", "align-items"],
+		["restyle", ".menu-row", "background"],
+		["restyle", ".menu-row", "border"],
+		["restyle", ".menu-row", "border-radius"],
+		["restyle", ".menu-row", "color"],
+		["restyle", ".menu-row", "cursor"],
+		["restyle", ".menu-row", "display"],
+		["restyle", ".menu-row", "gap"],
+		["restyle", ".menu-row", "grid-template-columns"],
+		["restyle", ".menu-row", "min-height"],
+		["restyle", ".menu-row", "padding"],
+		["restyle", ".menu-row", "text-align"],
+		["restyle", ".menu-row", "transition"],
+		["restyle", ".menu-row", "transition"],
+		["restyle", ".menu-row", "width"],
+		["restyle", ".menu-row--selected", "background"],
+		["restyle", ".menu-row:focus-visible", "background"],
+		["restyle", ".menu-row:focus-visible", "box-shadow"],
+		["restyle", ".menu-row:focus-visible", "outline"],
+		["restyle", ".menu-row:focus-visible .menu-row__icon", "color"],
+		[
+			"restyle",
+			".menu-row:hover:not(:disabled, [aria-disabled=\"true\"])",
+			"background"
+		],
+		[
+			"restyle",
+			".menu-row:hover:not(:disabled, [aria-disabled=\"true\"])",
+			"outline"
+		],
+		[
+			"restyle",
+			".menu-row:hover:not(:disabled, [aria-disabled=\"true\"]) .menu-row__icon",
+			"color"
+		],
+		["restyle", ".menu-row:is(:disabled, [aria-disabled=\"true\"])", "cursor"],
+		["restyle", ".menu-row:is(:disabled, [aria-disabled=\"true\"])", "opacity"],
+		["restyle", ".menu-row__chevron", "color"],
+		["restyle", ".menu-row__chevron", "display"],
+		["restyle", ".menu-row__hint", "color"],
+		["restyle", ".menu-row__hint", "font-size"],
+		["restyle", ".menu-row__hint", "line-height"],
+		["restyle", ".menu-row__hint", "padding"],
+		["restyle", ".menu-row__icon", "align-items"],
+		["restyle", ".menu-row__icon", "color"],
+		["restyle", ".menu-row__icon", "display"],
+		["restyle", ".menu-row__icon", "justify-content"],
+		["restyle", ".menu-row__icon", "transition"],
+		["restyle", ".menu-row__label", "font-family"],
+		["restyle", ".menu-row__label", "font-size"],
+		["restyle", ".menu-row__label", "line-height"],
+		["restyle", ".menu-row__label", "min-width"],
+		["restyle", ".menu-row__label", "overflow"],
+		["restyle", ".menu-row__label", "text-overflow"],
+		["restyle", ".menu-row__label", "white-space"],
+		["restyle", ".menu-row__value", "color"],
+		["restyle", ".menu-row__value", "font-family"],
+		["restyle", ".menu-row__value", "font-size"],
+		["restyle", ".menu-row__value", "max-width"],
+		["restyle", ".menu-row__value", "overflow"],
+		["restyle", ".menu-row__value", "text-overflow"],
+		["restyle", ".menu-row__value", "white-space"],
+		["restyle", ".menu-section", "align-items"],
+		["restyle", ".menu-section", "color"],
+		["restyle", ".menu-section", "display"],
+		["restyle", ".menu-section", "font-family"],
+		["restyle", ".menu-section", "font-size"],
+		["restyle", ".menu-section", "font-weight"],
+		["restyle", ".menu-section", "letter-spacing"],
+		["restyle", ".menu-section", "line-height"],
+		["restyle", ".menu-section", "padding"],
+		["restyle", ".menu-section", "text-transform"],
+		["restyle", ".menu-section:first-child", "padding-top"],
+		["restyle", ".menu-section__title", "min-width"],
+		["restyle", ".menu-section__title", "overflow"],
+		["restyle", ".menu-section__title", "padding-block"],
+		["restyle", ".menu-section__title", "text-overflow"],
+		["restyle", ".menu-section__title", "white-space"],
+		["restyle", ".switch-face", "background"],
+		["restyle", ".switch-face", "border-radius"],
+		["restyle", ".switch-face", "height"],
+		["restyle", ".switch-face", "transition"],
+		["restyle", ".switch-face", "transition"],
+		["restyle", ".switch-face", "width"],
+		["restyle", ".switch-face--on", "background"],
+		["restyle", ".switch-face--on .switch-face__thumb", "transform"],
+		["restyle", ".switch-face__thumb", "background"],
+		["restyle", ".switch-face__thumb", "border-radius"],
+		["restyle", ".switch-face__thumb", "box-shadow"],
+		["restyle", ".switch-face__thumb", "height"],
+		["restyle", ".switch-face__thumb", "transition"],
+		["restyle", ".switch-face__thumb", "transition"],
+		["restyle", ".switch-face__thumb", "width"],
+		["restyle", ".tools-menu--sheet .menu-actions", "grid-template-columns"],
+		["restyle", ".tools-menu--sheet .menu-row", "min-height"],
+		["restyle", ".tools-menu--sheet .switch-face", "height"],
+		["restyle", ".tools-menu--sheet .switch-face", "width"],
+		[
+			"restyle",
+			".tools-menu--sheet .switch-face--on .switch-face__thumb",
+			"transform"
+		],
+		["restyle", ".tools-menu--sheet .switch-face__thumb", "height"],
+		["restyle", ".tools-menu--sheet .switch-face__thumb", "width"],
+		[
+			"restyle",
+			".tools-menu:not(.tools-menu--sheet) .menu-actions .menu-row",
+			"column-gap"
+		],
+		[
+			"restyle",
+			".tools-menu:not(.tools-menu--sheet) .menu-actions .menu-row",
+			"grid-template-columns"
+		],
+		[
+			"restyle",
+			".tools-menu:not(.tools-menu--sheet) .menu-actions .menu-row",
+			"row-gap"
+		],
+		[
+			"restyle",
+			".tools-menu:not(.tools-menu--sheet) .menu-actions .menu-row__value",
+			"max-width"
+		]
+	],
+	"src/lib/components/chat/FileProductionCard.svelte": [
+		["restyle", ".file-card.card--flush", "background-color"],
+		["restyle", ".file-card.card--flush", "border-color"],
+		["restyle", ".file-card.card--flush", "border-radius"],
+		["restyle", ".file-card.card--flush", "container-type"],
+		["restyle", ".file-card.card--flush", "min-width"],
+		["restyle", ".file-card.card--flush", "width"],
+		[
+			"restyle",
+			".file-card.card--flush.file-card--deleted",
+			"background-color"
+		],
+		["restyle", ".file-card.card--flush.file-card--deleted", "border-style"]
+	],
+	"src/lib/components/chat/ImageLightbox.svelte": [
+		["colour", ".image-lightbox", "background: #000"],
+		["colour", ".image-lightbox-caption", "color: #fff"],
+		[
+			"colour",
+			".image-lightbox-close,\n\t.image-lightbox-nav,\n\t.image-lightbox-zoom-button",
+			"background: #fff"
+		],
+		[
+			"colour",
+			".image-lightbox-close,\n\t.image-lightbox-nav,\n\t.image-lightbox-zoom-button",
+			"color: #fff"
+		],
+		[
+			"colour",
+			".image-lightbox-close:hover,\n\t.image-lightbox-nav:hover,\n\t.image-lightbox-zoom-button:hover,\n\t.image-lightbox-close:focus-visible,\n\t.image-lightbox-nav:focus-visible,\n\t.image-lightbox-zoom-button:focus-visible",
+			"background: #fff"
+		],
+		["colour", ".image-lightbox-counter", "background: #000"],
+		["colour", ".image-lightbox-counter", "color: #fff"],
+		["colour", ".image-lightbox-error", "background: #000"],
+		["colour", ".image-lightbox-error", "color: #fff"],
+		["colour", ".image-lightbox-figure::before", "background: #fff"],
+		["colour", ".image-lightbox-zoom", "background: #000"],
+		["restyle", ".slide-zoom :global(.btn-ghost)", "padding-inline"],
+		["restyle", ".slide-zoom :global(.btn-ghost)", "white-space"]
+	],
+	"src/lib/components/chat/MessageArea.svelte": [
+		["colour", ".context-compression-chip", "--compaction-gold: #b8945f"]
+	],
+	"src/lib/components/chat/MessageBubble.svelte": [
+		["family", ".tooltip-content", ".tooltip-content"],
+		["family", ".tooltip-row", ".tooltip-row"],
+		["family", ".tooltip-value", ".tooltip-value"],
+		["restyle", ".tooltip-content", "background"],
+		["restyle", ".tooltip-content", "border"],
+		["restyle", ".tooltip-content", "border-radius"],
+		["restyle", ".tooltip-content", "box-shadow"],
+		["restyle", ".tooltip-content", "padding"],
+		["restyle", ".tooltip-content", "white-space"],
+		["restyle", ".tooltip-row", "align-items"],
+		["restyle", ".tooltip-row", "display"],
+		["restyle", ".tooltip-row", "font-family"],
+		["restyle", ".tooltip-row", "font-size"],
+		["restyle", ".tooltip-row", "gap"],
+		["restyle", ".tooltip-row", "justify-content"],
+		["restyle", ".tooltip-row", "line-height"],
+		["restyle", ".tooltip-value", "color"],
+		["restyle", ".tooltip-value", "font-variant-numeric"],
+		["restyle", ".tooltip-value", "font-weight"]
+	],
+	"src/lib/components/chat/MessageInput.svelte": [
+		[
+			"restyle",
+			".composer-docked-input .composer-input-surface",
+			"padding-inline-start"
+		],
+		["restyle", ".composer-input-surface", "--composer-control"],
+		["restyle", ".composer-input-surface", "--composer-control"],
+		["restyle", ".composer-input-surface", "--composer-text-padding"],
+		["restyle", ".composer-input-surface", "background-color"],
+		[
+			"restyle",
+			".composer-input-surface.pointer-focus:has(textarea:focus-visible)",
+			"border-color"
+		],
+		[
+			"restyle",
+			".composer-input-surface.pointer-focus:has(textarea:focus-visible)",
+			"outline"
+		]
+	],
+	"src/lib/components/chat/RouteItinerary.svelte": [
+		["colour", ".ri-badge", "color: #fff"]
+	],
+	"src/lib/components/chat/WriteConfirmCard.svelte": [
+		["restyle", ".write-card__actions :global(.dialog-btn)", "min-height"]
+	],
+	"src/lib/components/document-workspace/DocumentPreviewRenderer.svelte": [
+		["colour", ":global(.pptx-slide-badge)", "border: #1b1815"],
+		["colour", ":global(.pptx-slide-badge)", "border: #ffffff"],
+		["colour", ":global(.pptx-slide-badge)", "color: #3e3933"],
+		["colour", ":global(.pptx-slide-frame)", "background: #ffffff"],
+		["colour", ":global(.pptx-slide-image)", "background: #ffffff"]
+	],
+	"src/lib/components/drawings/DrawnChatCard.svelte": [
+		["restyle", ".tile", "align-items"],
+		["restyle", ".tile", "background"],
+		["restyle", ".tile", "border-radius"],
+		["restyle", ".tile", "color"],
+		["restyle", ".tile", "display"],
+		["restyle", ".tile", "height"],
+		["restyle", ".tile", "justify-content"],
+		["restyle", ".tile", "width"]
+	],
+	"src/lib/components/drawings/DrawnComposer.svelte": [
+		["restyle", ".field", "align-items"],
+		["restyle", ".field", "background"],
+		["restyle", ".field", "border"],
+		["restyle", ".field", "border-radius"],
+		["restyle", ".field", "display"],
+		["restyle", ".field", "height"],
+		["restyle", ".field", "justify-content"],
+		["restyle", ".field", "padding"]
+	],
+	"src/lib/components/drawings/DrawnConnections.svelte": [
+		["family", ".tile-text", ".tile-text"],
+		["restyle", ".tile", "align-items"],
+		["restyle", ".tile", "background"],
+		["restyle", ".tile", "border"],
+		["restyle", ".tile", "border-radius"],
+		["restyle", ".tile", "display"],
+		["restyle", ".tile", "gap"],
+		["restyle", ".tile", "min-width"],
+		["restyle", ".tile", "padding"],
+		["restyle", ".tile-text", "display"],
+		["restyle", ".tile-text", "flex-direction"],
+		["restyle", ".tile-text", "gap"],
+		["restyle", ".tile-text", "min-width"]
+	],
+	"src/lib/components/drawings/DrawnDocuments.svelte": [
+		["restyle", ".list", "background"],
+		["restyle", ".list", "border"],
+		["restyle", ".list", "border-radius"],
+		["restyle", ".search", "align-items"],
+		["restyle", ".search", "background"],
+		["restyle", ".search", "border"],
+		["restyle", ".search", "border-radius"],
+		["restyle", ".search", "color"],
+		["restyle", ".search", "display"],
+		["restyle", ".search", "font-size"],
+		["restyle", ".search", "gap"],
+		["restyle", ".search", "min-width"],
+		["restyle", ".search", "padding-inline"],
+		["restyle", ".search", "white-space"],
+		["restyle", ".search > span:last-child", "min-width"],
+		["restyle", ".search > span:last-child", "overflow"],
+		["restyle", ".search > span:last-child", "text-overflow"],
+		["restyle", ".toolbar", "display"],
+		["restyle", ".toolbar", "gap"]
+	],
+	"src/lib/components/drawings/DrawnHomeProjects.svelte": [
+		["restyle", ".card", "border"],
+		["restyle", ".card", "border-radius"],
+		["restyle", ".card", "display"],
+		["restyle", ".card", "flex-direction"],
+		["restyle", ".card", "gap"],
+		["restyle", ".card", "min-width"],
+		["restyle", ".card", "padding"]
+	],
+	"src/lib/components/drawings/DrawnRunning.svelte": [
+		["restyle", ".progress", "background"],
+		["restyle", ".progress", "border-radius"],
+		["restyle", ".progress", "height"],
+		["restyle", ".progress", "width"],
+		["restyle", ".progress b", "background"],
+		["restyle", ".progress b", "border-radius"],
+		["restyle", ".progress b", "display"],
+		["restyle", ".progress b", "height"],
+		["restyle", ".progress b", "width"]
+	],
+	"src/lib/components/drawings/DrawnSidebar.svelte": [
+		["restyle", ".list", "border-radius"],
+		["restyle", ".list", "display"],
+		["restyle", ".list", "flex-direction"],
+		["restyle", ".list", "gap"],
+		["restyle", ".list", "padding"]
+	],
+	"src/lib/components/drawings/DrawnWriteCard.svelte": [
+		["restyle", ".tile", "align-items"],
+		["restyle", ".tile", "background"],
+		["restyle", ".tile", "border-radius"],
+		["restyle", ".tile", "color"],
+		["restyle", ".tile", "display"],
+		["restyle", ".tile", "height"],
+		["restyle", ".tile", "justify-content"],
+		["restyle", ".tile", "width"]
+	],
+	"src/lib/components/guide/drawings/AccountDrawing.svelte": [
+		["restyle", ".stat", "color"],
+		["restyle", ".stat", "display"],
+		["restyle", ".stat", "flex-direction"],
+		["restyle", ".stat", "font-size"],
+		["restyle", ".stat", "gap"],
+		["restyle", ".stat", "overflow-wrap"]
+	],
+	"src/lib/components/guide/drawings/AskDrawing.svelte": [
+		["restyle", ".menu", "width"]
+	],
+	"src/lib/components/guide/drawings/YourThingsDrawing.svelte": [
+		["family", ".card-chat", ".card-chat"],
+		["family", ".card-chat", ".card-chat"],
+		["family", ".card-chat", ".card-chat"],
+		["family", ".card-chat", ".card-chat"],
+		["family", ".menu-chat", ".menu-chat"],
+		["family", ".menu-chat", ".menu-chat"],
+		["family", ".menu-chat", ".menu-chat"],
+		["restyle", ".card-chat", "--split"],
+		["restyle", ".card-chat", "background"],
+		["restyle", ".card-chat", "border-top"],
+		["restyle", ".card-chat", "box-sizing"],
+		["restyle", ".card-chat", "display"],
+		["restyle", ".card-chat", "flex-direction"],
+		["restyle", ".card-chat", "gap"],
+		["restyle", ".card-chat", "justify-content"],
+		["restyle", ".card-chat", "padding"],
+		["restyle", ".menu", "width"],
+		["restyle", ".menu-chat", "--split"],
+		["restyle", ".menu-chat", "background"],
+		["restyle", ".menu-chat", "border-right"],
+		["restyle", ".menu-chat", "border-top"],
+		["restyle", ".menu-chat", "box-sizing"],
+		["restyle", ".menu-chat", "width"]
+	],
+	"src/lib/components/home/HomeRunning.svelte": [
+		["restyle", ".running-line .progress", "display"],
+		["restyle", ".running-line .progress-bar", "display"]
+	],
+	"src/lib/components/home/HomeSurface.svelte": [
+		["restyle", ".composer-layer", "display"],
+		["restyle", ".composer-layer", "flex-direction"],
+		["restyle", ".composer-layer", "max-height"],
+		["restyle", ".composer-layer", "opacity"],
+		["restyle", ".composer-layer", "transform"],
+		["restyle", ".composer-layer", "transition"]
+	],
+	"src/lib/components/layout/Header.svelte": [
+		["restyle", ".header-grid > .btn-icon-bare", "min-height"],
+		["restyle", ".header-grid > .btn-icon-bare", "min-width"]
+	],
+	"src/lib/components/layout/Sidebar.svelte": [
+		["restyle", ".sidebar-panel", "max-width"],
+		["restyle", ".sidebar-panel", "opacity"],
+		["restyle", ".sidebar-panel", "transform"],
+		["restyle", ".sidebar-panel", "transition"],
+		["restyle", ".sidebar-panel", "translate"],
+		["restyle", ".sidebar-panel", "width"],
+		["restyle", ".sidebar-panel", "width"],
+		["restyle", ".sidebar-panel.sidebar-collapsed", "width"],
+		["restyle", ".sidebar-panel.sidebar-collapsed", "width"],
+		["restyle", ".sidebar-panel.sidebar-resizing", "transition"],
+		["restyle", ".sidebar-panel.sidebar-resizing", "user-select"],
+		["restyle", ".sidebar-panel.transitions-enabled", "transition"],
+		["restyle", ".sidebar-panel.transitions-enabled", "transition"],
+		[
+			"restyle",
+			".sidebar-panel.transitions-enabled:not(.translate-x-0)",
+			"transition-duration"
+		],
+		[
+			"restyle",
+			".sidebar-panel.transitions-enabled:not(.translate-x-0)",
+			"transition-timing-function"
+		]
+	],
+	"src/lib/components/read-aloud/voices/VoiceEditor.svelte": [
+		[
+			"restyle",
+			":global(.dialog-main:has(.voice-editor-head))",
+			"scroll-padding-top"
+		]
+	],
+	"src/lib/components/search/SearchModal.svelte": [
+		["colour", ":global(.search-thumb-play)", "filter: #0008"],
+		["family", ".chip-count", ".chip-count"],
+		["family", ".dialog-legend", ".dialog-legend"],
+		["family", ".dialog-legend", ".dialog-legend"],
+		["restyle", ".chip-count", "font-variant-numeric"],
+		["restyle", ".chip-count", "opacity"],
+		["restyle", ".dialog-legend", "align-items"],
+		["restyle", ".dialog-legend", "border-top"],
+		["restyle", ".dialog-legend", "color"],
+		["restyle", ".dialog-legend", "display"],
+		["restyle", ".dialog-legend", "flex-wrap"],
+		["restyle", ".dialog-legend", "font-size"],
+		["restyle", ".dialog-legend", "gap"],
+		["restyle", ".dialog-legend", "padding"],
+		["restyle", ".dialog-legend > span", "align-items"],
+		["restyle", ".dialog-legend > span", "display"],
+		["restyle", ".dialog-legend > span", "gap"],
+		["restyle", ".list-row--option", "text-align"],
+		["restyle", ".list-row--option", "width"],
+		["restyle", ".list-row--option.is-active", "background"],
+		["restyle", ".search-chips .chip", "min-height"],
+		["restyle", ".search-chips .chip", "min-height"],
+		["restyle", ".search-chips .chip", "white-space"],
+		["restyle", ".search-chips .chip[aria-disabled=\"true\"]", "--chip-border"],
+		["restyle", ".search-chips .chip[aria-disabled=\"true\"]", "--chip-fill"],
+		["restyle", ".search-chips .chip[aria-disabled=\"true\"]", "cursor"],
+		["restyle", ".search-chips .chip[aria-disabled=\"true\"]", "opacity"],
+		[
+			"restyle",
+			".search-chips .chip[aria-disabled=\"true\"]::before",
+			"border-style"
+		],
+		["restyle", ".search-field .input--bare", "font-size"],
+		["restyle", ".search-field .input--bare", "min-width"],
+		["restyle", ".search-row > .list-row", "min-width"]
+	],
+	"src/lib/components/ui/GoogleSignInButton.svelte": [
+		["colour", ".google-signin-btn", "background: #fff"],
+		["colour", ".google-signin-btn", "border: #747775"],
+		["colour", ".google-signin-btn-label", "color: #1f1f1f"],
+		["colour", ".google-signin-btn:focus-visible", "outline: #4285f4"],
+		["colour", ":global(.dark) .google-signin-btn", "background: #131314"],
+		["colour", ":global(.dark) .google-signin-btn", "border-color: #8e918f"],
+		["colour", ":global(.dark) .google-signin-btn-label", "color: #e3e3e3"]
+	],
+	"src/routes/(app)/chat/[conversationId]/_components/ChatComposerPanel.svelte": [
+		[
+			"restyle",
+			".composer-box[data-waiting-for-answer] :global(:is(.composer-toolbar .chip:disabled, .submit-action:disabled))",
+			"opacity"
+		],
+		[
+			"restyle",
+			".composer-box[data-waiting-for-answer] :global(:is(.message-composer > :not(.queued-next, .composer-input-surface), .composer-input-surface > *))",
+			"opacity"
+		],
+		["restyle", ".composer-layer", "background"],
+		["restyle", ".composer-layer", "border"],
+		["restyle", ".composer-layer", "box-shadow"],
+		["restyle", ".composer-layer", "isolation"],
+		["restyle", ".composer-layer", "padding"],
+		["restyle", ".composer-layer", "padding-left"],
+		["restyle", ".composer-layer", "padding-right"],
+		["restyle", ".composer-layer", "padding-top"],
+		["restyle", ".composer-layer", "pointer-events"],
+		["restyle", ".composer-layer.composer-docked", "padding"]
+	],
+	"src/routes/(app)/guide/+page.svelte": [
+		["restyle", ".page-title", "font-size"],
+		["restyle", ".page-title", "letter-spacing"],
+		["restyle", ".page-title", "line-height"]
+	],
+	"src/routes/(app)/knowledge/+page.svelte": [
+		["restyle", ".page-title", "font-size"],
+		["restyle", ".page-title", "letter-spacing"],
+		["restyle", ".page-title", "line-height"]
+	],
+	"src/routes/(app)/knowledge/_components/DocumentsList.svelte": [
+		["restyle", ".document-rows > .document-row > .list-row", "padding-inline"],
+		["restyle", ".documents-toolbar > :global(.search)", "min-width"],
+		["restyle", ".list-check", "min-height"],
+		["restyle", ".list-check", "min-width"],
+		["restyle", ".table td:has(.document-more)", "padding-inline"],
+		["restyle", ".table th:last-child", "padding-inline"]
+	],
+	"src/routes/(app)/settings/+page.svelte": [
+		["family", ":global(.stat-card)", ".stat-card"],
+		["family", ":global(.stat-card--hero)", ".stat-card--hero"],
+		["family", ":global(.stat-value)", ".stat-value"],
+		["family", ":global(.stat-value-hero)", ".stat-value-hero"],
+		["restyle", ":global(.stat-card > .stat-label)", "color"],
+		["restyle", ":global(.stat-card > .stat-label)", "font-size"],
+		["restyle", ":global(.stat-card)", "background"],
+		["restyle", ":global(.stat-card)", "border"],
+		["restyle", ":global(.stat-card)", "border-radius"],
+		["restyle", ":global(.stat-card)", "padding"],
+		["restyle", ":global(.stat-card--hero > .stat-label)", "color"],
+		["restyle", ":global(.stat-card--hero > .stat-label)", "font-size"],
+		["restyle", ":global(.stat-card--hero)", "background"],
+		["restyle", ":global(.stat-card--hero)", "border"],
+		["restyle", ":global(.stat-card--hero)", "border-radius"],
+		["restyle", ":global(.stat-card--hero)", "padding"],
+		["restyle", ":global(.stat-value)", "color"],
+		["restyle", ":global(.stat-value)", "font-size"],
+		["restyle", ":global(.stat-value)", "font-weight"],
+		["restyle", ":global(.stat-value)", "line-height"],
+		["restyle", ":global(.stat-value-hero)", "color"],
+		["restyle", ":global(.stat-value-hero)", "font-size"],
+		["restyle", ":global(.stat-value-hero)", "font-weight"],
+		["restyle", ":global(.stat-value-hero)", "line-height"]
+	],
+	"src/routes/(app)/settings/_components/SettingsAdminCampaignsPane.svelte": [
+		["family", ".empty-editor", ".empty-editor"],
+		["restyle", ".empty-editor", "align-items"],
+		["restyle", ".empty-editor", "display"],
+		["restyle", ".empty-editor", "flex-direction"],
+		["restyle", ".empty-editor", "gap"]
+	],
+	"src/routes/(app)/settings/_components/SettingsConnectionsTab.svelte": [
+		["family", ".list-body", ".list-body"],
+		["family", ".list-card", ".list-card"],
+		["family", ".list-card", ".list-card"],
+		["family", ".list-count", ".list-count"],
+		["family", ".list-head", ".list-head"],
+		["restyle", ".list-body", "border-top"],
+		["restyle", ".list-card", "container-type"],
+		["restyle", ".list-card", "overflow"],
+		["restyle", ".list-card", "padding"],
+		["restyle", ".list-count", "color"],
+		["restyle", ".list-count", "font-size"],
+		["restyle", ".list-head", "align-items"],
+		["restyle", ".list-head", "display"],
+		["restyle", ".list-head", "gap"],
+		["restyle", ".list-head", "justify-content"],
+		["restyle", ".list-head", "padding"],
+		["restyle", ".list-title", "color"],
+		["restyle", ".list-title", "font-size"],
+		["restyle", ".list-title", "font-weight"]
+	],
+	"src/routes/(app)/settings/_components/SettingsProfileTab.svelte": [
+		[
+			"restyle",
+			".account-name-field:not(:has(.input-status.is-shown)) .input",
+			"padding-inline-end"
+		],
+		["restyle", ".activity-details-link .setting-help", "display"],
+		["restyle", ".activity-details-link:hover .setting-label", "color"],
+		["restyle", ".skills-settings-link .setting-text > span", "display"],
+		["restyle", ".skills-settings-link:hover .setting-label", "color"]
+	],
+	"src/routes/(app)/settings/_components/SettingsSystemAnalytics.svelte": [
+		["restyle", ".analytics-header > :global(.period-nav)", "width"],
+		["restyle", ".block-head > *", "min-width"]
+	],
+	"src/routes/(app)/settings/_components/TwoStepSetupDialog.svelte": [
+		["colour", ".two-step-qr", "background: #fff"]
+	],
+	"src/routes/(app)/settings/_components/UserSkillsSettingsSurface.svelte": [
+		["restyle", ".helper-row .btn-secondary", "hyphens"],
+		["restyle", ".helper-row .btn-secondary", "overflow-wrap"],
+		["restyle", ".helper-row .btn-secondary", "white-space"],
+		["restyle", ".helper-row .list-trail", "padding-block-end"],
+		["restyle", ".helper-row .list-trail", "padding-inline-end"]
+	],
+	"src/routes/(app)/settings/_components/campaigns/CampaignDialog.svelte": [
+		["family", ".dialog-help", ".dialog-help"],
+		["family", ".dialog-stack", ".dialog-stack"],
+		["restyle", ".dialog-help", "color"],
+		["restyle", ".dialog-help", "font-size"],
+		["restyle", ".dialog-help", "line-height"],
+		["restyle", ".dialog-stack", "display"],
+		["restyle", ".dialog-stack", "flex-direction"],
+		["restyle", ".dialog-stack", "gap"]
+	],
+	"src/routes/(app)/settings/_components/campaigns/SlideEditor.svelte": [
+		["family", ".field-foot", ".field-foot"],
+		["family", ".field-stack", ".field-stack"],
+		["restyle", ".field-foot", "align-items"],
+		["restyle", ".field-foot", "display"],
+		["restyle", ".field-foot", "gap"],
+		["restyle", ".field-label", "align-items"],
+		["restyle", ".field-label", "display"],
+		["restyle", ".field-label", "gap"],
+		["restyle", ".field-stack", "display"],
+		["restyle", ".field-stack", "flex-direction"],
+		["restyle", ".field-stack", "gap"]
+	],
+	"src/routes/(app)/settings/_components/connections/NotSetUpNotice.svelte": [
+		["restyle", ".notice", "align-items"],
+		["restyle", ".notice", "background"],
+		["restyle", ".notice", "border"],
+		["restyle", ".notice", "border-radius"],
+		["restyle", ".notice", "display"],
+		["restyle", ".notice", "gap"],
+		["restyle", ".notice", "padding"],
+		["restyle", ".notice-body", "color"],
+		["restyle", ".notice-body", "font-size"],
+		["restyle", ".notice-body", "line-height"],
+		["restyle", ".notice-icon", "color"],
+		["restyle", ".notice-icon", "display"]
+	],
+	"src/routes/(app)/settings/_components/connections/RecoveryCard.svelte": [
+		["restyle", ".recovery-actions :global(.btn-primary)", "align-items"],
+		["restyle", ".recovery-actions :global(.btn-primary)", "display"],
+		["restyle", ".recovery-actions :global(.btn-primary)", "gap"]
+	],
+	"src/routes/(app)/settings/_components/users/UserDetailPanel.svelte": [
+		["family", ".stat-grid", ".stat-grid"],
+		["restyle", ".stat-grid", "display"],
+		["restyle", ".stat-grid", "gap"],
+		["restyle", ".stat-grid", "grid-template-columns"],
+		["restyle", ".toast", "align-items"],
+		["restyle", ".toast", "background"],
+		["restyle", ".toast", "border"],
+		["restyle", ".toast", "border-radius"],
+		["restyle", ".toast", "box-shadow"],
+		["restyle", ".toast", "color"],
+		["restyle", ".toast", "display"],
+		["restyle", ".toast", "font-size"],
+		["restyle", ".toast", "gap"],
+		["restyle", ".toast", "line-height"],
+		["restyle", ".toast", "padding"],
+		["restyle", ".toast-error .toast-icon", "color"],
+		["restyle", ".toast-icon", "color"],
+		["restyle", ".toast-icon", "display"]
+	]
+}
