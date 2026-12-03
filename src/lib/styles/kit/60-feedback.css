@@ -201,7 +201,7 @@ button.chip {
 	--status-ink: var(--success-text);
 }
 .chip--warning {
-	--status-ink: var(--warning);
+	--status-ink: var(--warning-text);
 }
 .chip--danger {
 	--status-ink: var(--danger);

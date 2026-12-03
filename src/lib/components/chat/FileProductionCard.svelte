@@ -357,7 +357,7 @@ function handlePreviewIntent(file: FileProductionJobFile) {
 		line-clamp: 2;
 	}
 	.file-meta {
-		color: var(--text-muted);
+		color: color-mix(in srgb, var(--text-muted) 86%, var(--text-primary));
 		font-size: var(--text-xs);
 		overflow-wrap: anywhere;
 	}
