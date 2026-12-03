@@ -280,29 +280,44 @@ test.describe("Home", () => {
 		await gotoHome(page);
 		const column = page.locator(".home-column");
 		await waitForStableBoundingBox(column);
-		const toggleAndObserveGlide = () =>
-			column.evaluate(async (node) => {
-				const chip = node.querySelector<HTMLButtonElement>(
-					'[data-testid="incognito-arm"]',
-				);
-				if (!chip) throw new Error("Missing Incognito chip");
-				chip.click();
-				await new Promise<void>((resolve) =>
-					requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-				);
-				return node
-					.getAnimations()
-					.some((animation) =>
-						(animation.effect as KeyframeEffect | null)
-							?.getKeyframes()
-							.some((frame) => typeof frame.translate === "string"),
-					);
-			});
-		expect(await toggleAndObserveGlide()).toBe(true);
+		const running = page.getByTestId("home-running-line");
+		await expect(running).toBeVisible();
+		const topBeforeCollapse = await column.evaluate((node) => node.offsetTop);
+		const durations = await column.evaluateHandle((node) => {
+			// Keep the real animation's timing, even if it finishes between test polls.
+			const observed: number[] = [];
+			const animate = node.animate.bind(node);
+			node.animate = (...args) => {
+				const animation = animate(...args);
+				const effect = animation.effect as KeyframeEffect;
+				if (
+					effect
+						.getKeyframes()
+						.some((frame) => typeof frame.translate === "string")
+				) {
+					observed.push(Number(effect.getTiming().duration));
+				}
+				return animation;
+			};
+			return observed;
+		});
+		const chip = page.getByTestId("incognito-arm");
+		await chip.click();
+		await expect(running).toBeHidden();
+		await expect
+			.poll(() => durations.jsonValue())
+			.toContainEqual(expect.closeTo(250, 0));
 		await waitForStableBoundingBox(column);
+		const normalCount = (await durations.jsonValue()).length;
 		await page.emulateMedia({ reducedMotion: "reduce" });
-		expect(await toggleAndObserveGlide()).toBe(false);
-		await expect(page.getByTestId("home-running-line")).toBeVisible();
+		await chip.click();
+		await expect(running).toBeVisible();
+		await expect
+			.poll(() => column.evaluate((node) => node.offsetTop))
+			.toBe(topBeforeCollapse);
+		await waitForStableBoundingBox(column);
+		expect(await durations.jsonValue()).toHaveLength(normalCount);
+		await durations.dispose();
 	});
 
 	test("shows the running line only while a job is in flight", async ({

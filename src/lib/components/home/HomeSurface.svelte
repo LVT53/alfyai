@@ -29,7 +29,7 @@ import type {
 	ImageMarksRequest,
 } from "$lib/shared/artifacts/image-body";
 import { fade, fly } from "svelte/transition";
-import { reducedMotionAware } from "$lib/utils/motion";
+import { readDurationToken, reducedMotionAware } from "$lib/utils/motion";
 import { INCOGNITO_GREETINGS } from "$lib/i18n/chat";
 import { makeGrammarFormatters } from "$lib/client/connections/status-grammar";
 import {
@@ -573,9 +573,7 @@ function glideHomeColumn(column: HTMLDivElement) {
 					{ translate: "0 0" },
 				],
 				{
-					duration: Number.parseFloat(
-						style.getPropertyValue("--duration-emphasis"),
-					),
+					duration: readDurationToken(style, "emphasis"),
 					easing: style.getPropertyValue("--ease-out").trim(),
 				},
 			);

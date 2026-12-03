@@ -234,3 +234,5 @@ V16. Project Delete, artifact Delete and the two-step reset now use the kit's so
 V7. Collapsed sidebar action names appear on hover and focus. The visible tooltip and viewport checks passed against the production build in branding.spec.ts.
 
 V4. The composer measures its natural height when text is deleted with reduced motion enabled. Both 1440 and 390 regression cases passed against the production build in chat.spec.ts.
+
+V8. Home reads both seconds and milliseconds through the shared motion helper. Fourteen motion unit tests passed. The production regression captures effect.getTiming().duration and checks reduced motion after the board changes. The first test sampled too early. The revised test awaits the layout transition and needs its production rerun.

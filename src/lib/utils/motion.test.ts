@@ -4,6 +4,7 @@ import {
 	MOTION_DURATION,
 	MOTION_EASING,
 	prefersReducedMotion,
+	readDurationToken,
 	reducedMotionAnimate,
 	reducedMotionAware,
 } from "./motion";
@@ -23,6 +24,23 @@ function stubMatchMedia(matches: boolean) {
 		})),
 	);
 }
+
+describe("readDurationToken", () => {
+	it.each(["250ms", ".25s", " 0.250s "])(
+		"reads %s in milliseconds",
+		(value) => {
+			const style = document.createElement("div").style;
+			style.setProperty("--duration-emphasis", value);
+			expect(readDurationToken(style, "emphasis")).toBe(250);
+		},
+	);
+
+	it("uses the duration default for a missing token", () => {
+		expect(
+			readDurationToken(document.createElement("div").style, "standard"),
+		).toBe(150);
+	});
+});
 
 describe("prefersReducedMotion", () => {
 	afterEach(() => {

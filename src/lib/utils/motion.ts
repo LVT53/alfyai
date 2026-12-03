@@ -44,6 +44,17 @@ export const MOTION_DURATION = {
 	settle: 700,
 } as const;
 
+/** Convert a computed CSS duration to the milliseconds required by Web Animations. */
+export function readDurationToken(
+	style: CSSStyleDeclaration,
+	token: keyof typeof MOTION_DURATION,
+): number {
+	const raw = style.getPropertyValue(`--duration-${token}`).trim();
+	const value = Number.parseFloat(raw);
+	if (!Number.isFinite(value)) return MOTION_DURATION[token];
+	return raw.endsWith("ms") ? value : value * 1000;
+}
+
 /** JS-side mirrors of `src/app.css`'s `--ease-*` tokens. See `MOTION_DURATION`. */
 export const MOTION_EASING = {
 	out: "cubic-bezier(0.4, 0, 0.2, 1)",
