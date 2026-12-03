@@ -271,9 +271,7 @@
 			"padding-inline-end"
 		],
 		["restyle", ".activity-details-link .setting-help", "display"],
-		["restyle", ".activity-details-link:hover .setting-label", "color"],
-		["restyle", ".skills-settings-link .setting-text > span", "display"],
-		["restyle", ".skills-settings-link:hover .setting-label", "color"]
+		["restyle", ".skills-settings-link .setting-text > span", "display"]
 	],
 	"src/routes/(app)/settings/_components/SettingsSystemAnalytics.svelte": [
 		["restyle", ".analytics-header > :global(.period-nav)", "width"],

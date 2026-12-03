@@ -809,7 +809,7 @@ function handlePersonalitySelect(event: Event) {
 					<div class="setting" use:spotlightTarget={"settings.skills"}>
 						<a href="/settings/skills" data-testid="skills-summary-card" class="skills-settings-link">
 							<span class="setting-text">
-								<span class="setting-label">{$t('settings_skillsManagerSummaryLabel')}</span>
+								<span class="setting-label setting-label--hover">{$t('settings_skillsManagerSummaryLabel')}</span>
 								<span class="setting-help">{activeSkillsSummary}</span>
 							</span>
 							<ChevronRight size={18} strokeWidth={2} class="shrink-0 text-text-muted" aria-hidden="true" />
@@ -865,7 +865,7 @@ function handlePersonalitySelect(event: Event) {
 				<p class="setting-help">{$t('profileTab.activityEmpty')}</p>
 			{/if}
  <a href="/settings/activity" class="setting setting--link activity-details-link" data-testid="activity-open">
-  <span class="setting-text"><span class="setting-label">{$t("profileTab.activityOpen")}</span><span class="setting-help">{$t("analytics.detailsHelp")}</span></span>
+  <span class="setting-text"><span class="setting-label setting-label--hover">{$t("profileTab.activityOpen")}</span><span class="setting-help">{$t("analytics.detailsHelp")}</span></span>
   <span class="setting-end"><ChevronRight size={16} aria-hidden="true" /></span>
  </a>
 		</div>
@@ -1077,15 +1077,6 @@ function handlePersonalitySelect(event: Event) {
 		display: block;
 	}
 
-	.skills-settings-link .setting-label,
-	.activity-details-link .setting-label {
-		transition: color var(--duration-standard) var(--ease-out);
-	}
-
-	.skills-settings-link:hover .setting-label {
-		color: var(--accent);
-	}
-
 	.privacy-feedback {
 		margin: 0 0 0.75rem 0;
 		font-size: 0.8125rem;
@@ -1102,7 +1093,6 @@ function handlePersonalitySelect(event: Event) {
 
  .activity-summary-stats { margin-bottom: var(--space-md); }
  .activity-details-link { display: flex; justify-content: space-between; align-items: center; min-height: 44px; gap: var(--space-sm); color: var(--text-primary); }
- .activity-details-link:hover .setting-label { color: var(--accent); }
  .activity-details-link .setting-help { display: block; }
 
 	/* ── Danger card ───────────────────────────────────────────────────── */
