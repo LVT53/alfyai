@@ -4,7 +4,7 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 
 **Current working rules (owner, quota-saving mode).** At most two Sol workers. One isolated slice per worktree, small local commits with deletion inventories. Read only the slice and targeted source/rule ranges. Use typecheck, slice unit tests and focused checks of changed behavior; run only affected cases when a known failure needs verification. No more grouped gates. Run the full release gate once at the end, including pinned Fallow, and validate both dictionaries. One English/light visual comparison per surface group at desktop and phone; dark and Hungarian at Z2. Keep the final acceptance and difference list. Nothing ships.
 
-**Current handoff.** 37/54 complete under current approved scope, including P4 layout. H3 private processing is active; S19 awaits an owner ruling. All observed failures from the two former grouped runs were resolved with focused checks. Release-wide verification remains pending.
+**Current handoff.** 37/54 complete under current approved scope, including P4 layout. H3 existing-account migration awaits an owner decision; S19 awaits an owner ruling. All observed failures from the two former grouped runs were resolved with focused checks. Release-wide verification remains pending.
 
 | Slice | State | Commits | Gate | Owner question |
 | --- | --- | --- | --- | --- |
@@ -56,7 +56,7 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | P4. About and Privacy | done | f2db58a1c; merged 14752c1ff | Approved layout done: check 0/0, 158 focused units, build, 3 public-page and 11 sign-in browser tests. Current published text and date retained. R22 still separate. | New privacy wording awaits approval (R22). |
 | H1. Less to cloud models: no email, helpers at home | done | 1c9124d64 + 8b666f3f1; merged at 00a182011 | Post-merge passed in 6m53s: 31,026 unit tests passed (10 skipped), 102 browser tests passed, check 0/0, build clean, Fallow unchanged. Logs: /private/tmp/alfyai-ui-refresh-integration-h1/run-UxaOtL | — |
 | H2. Providers that keep no data | done | 3a3cf1e31, ed3e6e530, 24e4be441; merged a1734973b | 520 focused units, migration/build/check and 3 local browser cases. Generated-output replay corrected; 195 targeted tests incl actual marked/unmarked streaming wire requests passed, check 0/0. | — |
-| H3. Private processing on by default | building | — | New-account defaults, words and locality checks continue. Automatic approval review rejected destructive column replacement and an additive migration that would override old off values. | Confirm whether to reset ambiguous existing off values or preserve them and default only new accounts to on. |
+| H3. Private processing on by default | parked | e3be9f0b0, e568eec12; partial integration 84e629068 | New accounts on, explicit off persists through reload and two db:prepare runs, 123 focused tests, check 0/0. Automatic approval review rejected migrations changing ambiguous existing off values. | Confirm whether to reset ambiguous existing off values or preserve them and default only new accounts to on. |
 | H4. Disconnecting revokes access | todo | — | Pending | — |
 | H5. OwnTracks: only your own devices | todo | — | Pending | — |
 | H6. What is deleted is gone, and the words are true | todo | — | Pending | — |
@@ -188,3 +188,5 @@ P4 removed legacy About wrappers/controls, hardcoded words and styles, standalon
 S22 removed Home Recent and All conversations, Recent query/payload and row-only tests, old mask/tooltip/arming helper and strings, health-strip styles and guide artwork. Project mode retains its chat list. Real greeting, account data and health wording differ from mock fixtures. 19 incognito, nine Home compact and eight project-card browser cases passed.
 
 H2 removed trusted-turn replay on an unmarked fallback and replaced the old whole-attempt refusal assertion with checks on actual outbound safe content. Safe replies now have server-owned provenance; older unlabelled replies/captures are withheld where necessary. H2 review distinguishes implicit generated-report carryover from the explicit user/project/KB exceptions.
+
+H3 removed four unused locality keys, two unused cloud-warning actions, obsolete title assertions and stale fidelity-backfill instructions. The Settings → Connections switch now identifies AlfyAI’s own server and explains eligible summaries. Existing stored values and SQLite default remain untouched pending the owner decision.
