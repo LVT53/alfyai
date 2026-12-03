@@ -356,3 +356,9 @@ Claude re-check handoff. Candidate e8c4195256125ecf9f8fefc8c3385e3c2aba3eaf pass
 | Static server error, read-aloud chat and Settings in the four battery cells | Pending | | | Retired Home memory notice excluded |
 | Surface mockup comparisons, final release, probes and battery | Pending | | | |
 | Seeded final walkthrough, real-device and live-service checks | Merged baseline available locally | 361b120a5 | Final-build verification pending | Staging decision follows final local review |
+
+### First six slices — surface comparison
+
+At `732b2c317` the local production build captured 31 Settings, Administration, Home, composer, chat and file-panel states in all eight combinations of 1440/390 px, English/Hungarian and light/dark. All 248 captures succeeded, with zero measured page-width overflow. The paired mockup sheets are in `/private/tmp/alfyai-lean-verify/harness/r3-first-groups/topic-sheets`.
+
+In Settings the synthetic admin has no personal skills and uses the owner-approved “Make my version” action for built-in skills. In Activity the synthetic model usage produces different totals and charts from the example. The owner requested removal of the Activity subtitle. Some reference images retain English sample words in the Hungarian mockup. The app captures use the account language.
