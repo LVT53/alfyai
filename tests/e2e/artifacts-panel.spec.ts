@@ -9,6 +9,7 @@ import {
 	users,
 } from "../../src/lib/server/db/schema";
 import { storeGeneratedFile } from "../../src/lib/server/services/chat-files";
+import { seedProducedFile } from "./artifact-tours-helpers";
 import { createEmptyConversation, login, workspacePanel } from "./helpers";
 
 // Surfaces 1-3 of the artifact-surfaces mockup: the chat header's quiet
@@ -18,7 +19,7 @@ import { createEmptyConversation, login, workspacePanel } from "./helpers";
 // IMPORTANT — what this spec does NOT cover: there is no E2E fixture for a
 // tool-call turn (`tests/e2e/helpers.ts`'s `buildAiSdkUiStreamBody` only
 // scripts text deltas), so a produced file here is seeded directly through
-// `db`, the way `conversation-title-refresh.spec.ts` and
+// the storage service and `db`, the way `conversation-title-refresh.spec.ts` and
 // `home-projects.spec.ts` already seed their own rows. This proves the
 // panel/count-button surface renders correctly from the conversation detail
 // payload; it does NOT exercise `produce_file` itself or the tool-call
@@ -33,50 +34,6 @@ async function testUserId(): Promise<string> {
 		.limit(1);
 	expect(user, "the e2e admin must exist").toBeTruthy();
 	return user.id;
-}
-
-/**
- * One produced file: an assistant message, its `chat_generated_files` row,
- * and the `artifacts` row (`type: "generated_output"`) that
- * `listArtifactsForConversation` finds through the file-production read
- * model's existing `originalChatFileId` link — the same join a real
- * produced file is found through, not a second one invented for this spec.
- */
-async function seedProducedFile(
-	conversationId: string,
-	filename = "Vienna trip summary.pdf",
-): Promise<void> {
-	const userId = await testUserId();
-	const assistantMessageId = randomUUID();
-	const chatFileId = randomUUID();
-	const artifactId = randomUUID();
-
-	await db.insert(messages).values({
-		id: assistantMessageId,
-		conversationId,
-		role: "assistant",
-		content: "Here is the summary.",
-	});
-	await db.insert(chatGeneratedFiles).values({
-		id: chatFileId,
-		conversationId,
-		assistantMessageId,
-		userId,
-		filename,
-		mimeType: "application/pdf",
-		sizeBytes: 2048,
-		storagePath: `test/${chatFileId}.pdf`,
-	});
-	await db.insert(artifacts).values({
-		id: artifactId,
-		userId,
-		conversationId,
-		type: "generated_output",
-		retrievalClass: "ephemeral_followup",
-		name: filename,
-		mimeType: "application/pdf",
-		metadataJson: JSON.stringify({ originalChatFileId: chatFileId }),
-	});
 }
 
 async function openChatAndReload(page: Page, conversationId: string) {
@@ -126,7 +83,7 @@ test.describe("the chat header's artifact count button and panel", () => {
 			page,
 			"Make me a trip summary",
 		);
-		await seedProducedFile(conversationId);
+		await seedProducedFile(await testUserId(), conversationId);
 		await openChatAndReload(page, conversationId);
 
 		const countButton = page.getByTestId("artifact-count-button");
@@ -162,7 +119,7 @@ test.describe("the chat header's artifact count button and panel", () => {
 				page,
 				"A trip summary and a long enough title to be worth centring",
 			);
-			await seedProducedFile(conversationId);
+			await seedProducedFile(await testUserId(), conversationId);
 			await openChatAndReload(page, conversationId);
 
 			const header = page.locator(".chat-title-bar");
@@ -231,7 +188,7 @@ test.describe("the chat header's artifact count button and panel", () => {
 				page,
 				"Compact header",
 			);
-			await seedProducedFile(conversationId);
+			await seedProducedFile(await testUserId(), conversationId);
 			await openChatAndReload(page, conversationId);
 
 			// The old in-flow compact row is gone; the pill is what is drawn.
@@ -276,7 +233,7 @@ test.describe("the chat header's artifact count button and panel", () => {
 			page,
 			"Make me a trip summary",
 		);
-		await seedProducedFile(conversationId);
+		await seedProducedFile(await testUserId(), conversationId);
 		await openChatAndReload(page, conversationId);
 
 		await page.getByTestId("artifact-count-button").click();
@@ -448,7 +405,7 @@ test.describe("the chat header's artifact count button and panel", () => {
 			page,
 			"Make me a trip summary",
 		);
-		await seedProducedFile(conversationId);
+		await seedProducedFile(await testUserId(), conversationId);
 		await openChatAndReload(page, conversationId);
 
 		const countButton = page.getByTestId("artifact-count-button");
@@ -483,7 +440,7 @@ test.describe("the chat header's artifact count button and panel", () => {
 			page,
 			"Make me a trip summary",
 		);
-		await seedProducedFile(conversationId);
+		await seedProducedFile(await testUserId(), conversationId);
 		await openChatAndReload(page, conversationId);
 
 		const compactButton = page.getByTestId("artifact-count-button-compact");
@@ -534,7 +491,7 @@ test.describe("the chat header's artifact count button and panel", () => {
 			page,
 			"Make me a trip summary",
 		);
-		await seedProducedFile(conversationId);
+		await seedProducedFile(await testUserId(), conversationId);
 		await openChatAndReload(page, conversationId);
 
 		await page.getByTestId("artifact-count-button-compact").click();

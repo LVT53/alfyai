@@ -15,6 +15,7 @@ import {
 	createDocumentArtifact,
 	deleteArtifact,
 } from "../../src/lib/server/services/artifacts";
+import { storeGeneratedFile } from "../../src/lib/server/services/chat-files";
 import { createConversationFork } from "../../src/lib/server/services/conversation-forks";
 import {
 	createEmptyConversation,
@@ -578,7 +579,6 @@ test.describe("A produced file that was deleted", () => {
 	async function seedProducedFile(conversationId: string) {
 		const uid = await testUserId();
 		const assistantMessageId = randomUUID();
-		const chatFileId = randomUUID();
 		const artifactId = randomUUID();
 		const jobId = randomUUID();
 		const now = new Date();
@@ -590,16 +590,11 @@ test.describe("A produced file that was deleted", () => {
 			messageSequence: 900,
 			createdAt: now,
 		});
-		await db.insert(chatGeneratedFiles).values({
-			id: chatFileId,
-			conversationId,
-			assistantMessageId,
-			userId: uid,
+		const { id: chatFileId } = await storeGeneratedFile(conversationId, uid, {
+			assistantMessageId: assistantMessageId,
 			filename: "Trip summary.md",
 			mimeType: "text/markdown",
-			sizeBytes: 20,
-			storagePath: `${conversationId}/${chatFileId}.md`,
-			createdAt: now,
+			content: Buffer.from("# Vienna trip summary\n"),
 		});
 		await db.insert(artifacts).values({
 			id: artifactId,

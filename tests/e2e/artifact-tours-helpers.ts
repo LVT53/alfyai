@@ -7,6 +7,7 @@ import {
 } from "@playwright/test";
 import bcrypt from "bcryptjs";
 import { eq } from "drizzle-orm";
+import { PDFDocument } from "pdf-lib";
 import sharp from "sharp";
 import { ARTIFACT_TOUR_CONTENT_VERSION } from "../../src/lib/server/artifact-tour-defaults";
 import { db } from "../../src/lib/server/db";
@@ -14,7 +15,6 @@ import {
 	artifacts,
 	artifactTourStates,
 	artifactVersions,
-	chatGeneratedFiles,
 	messages,
 	users,
 } from "../../src/lib/server/db/schema";
@@ -23,6 +23,7 @@ import {
 	createDocumentArtifact,
 	updateArtifactBody,
 } from "../../src/lib/server/services/artifacts";
+import { storeGeneratedFile } from "../../src/lib/server/services/chat-files";
 import {
 	attachImageFilesToArtifact,
 	storeImageFile,
@@ -233,37 +234,34 @@ export async function seedItem(
 
 /** A produced file (the File kind) in the user's chat: an assistant message, its file row, and the artifact row the panel lists it by. */
 export async function seedProducedFile(
-	user: TourUser,
+	userId: string,
 	conversationId: string,
 	filename = "Vienna trip summary.pdf",
 ): Promise<void> {
 	const assistantMessageId = randomUUID();
-	const chatFileId = randomUUID();
 	await db.insert(messages).values({
 		id: assistantMessageId,
 		conversationId,
 		role: "assistant",
 		content: "Here is the summary.",
 	});
-	await db.insert(chatGeneratedFiles).values({
-		id: chatFileId,
-		conversationId,
-		assistantMessageId,
-		userId: user.id,
+	const pdf = await PDFDocument.create();
+	pdf.addPage().drawText("Here is the summary.");
+	const file = await storeGeneratedFile(conversationId, userId, {
 		filename,
 		mimeType: "application/pdf",
-		sizeBytes: 2048,
-		storagePath: `test/${chatFileId}.pdf`,
+		content: await pdf.save(),
+		assistantMessageId,
 	});
 	await db.insert(artifacts).values({
 		id: randomUUID(),
-		userId: user.id,
+		userId,
 		conversationId,
 		type: "generated_output",
 		retrievalClass: "ephemeral_followup",
 		name: filename,
 		mimeType: "application/pdf",
-		metadataJson: JSON.stringify({ originalChatFileId: chatFileId }),
+		metadataJson: JSON.stringify({ originalChatFileId: file.id }),
 	});
 }
 

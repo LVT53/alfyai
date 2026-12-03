@@ -5,7 +5,6 @@ import { db } from "../../src/lib/server/db";
 import {
 	artifacts,
 	artifactVersions,
-	chatGeneratedFiles,
 	conversations,
 	fileProductionJobFiles,
 	fileProductionJobs,
@@ -17,6 +16,7 @@ import {
 	createDocumentArtifact,
 	readDocumentForAlfy,
 } from "../../src/lib/server/services/artifacts";
+import { storeGeneratedFile } from "../../src/lib/server/services/chat-files";
 import type { CanvasBody } from "../../src/lib/shared/artifacts/canvas";
 import { boardJson } from "../../src/lib/shared/artifacts/canvas-body";
 import {
@@ -345,7 +345,6 @@ async function seedChat(page: Page): Promise<string> {
 	// kind's `chrome="body"` card under the message.
 	nextSequence += 1;
 	const fileMessageId = randomUUID();
-	const chatFileId = randomUUID();
 	const jobId = randomUUID();
 	const now = new Date(Date.now() + nextSequence);
 	await db.insert(messages).values({
@@ -356,16 +355,11 @@ async function seedChat(page: Page): Promise<string> {
 		messageSequence: nextSequence,
 		createdAt: now,
 	});
-	await db.insert(chatGeneratedFiles).values({
-		id: chatFileId,
-		conversationId,
+	const { id: chatFileId } = await storeGeneratedFile(conversationId, userId, {
 		assistantMessageId: fileMessageId,
-		userId,
 		filename: "Trip summary.md",
 		mimeType: "text/markdown",
-		sizeBytes: 20,
-		storagePath: `${conversationId}/${chatFileId}.md`,
-		createdAt: now,
+		content: Buffer.from("# Vienna trip summary\n"),
 	});
 	await db.insert(artifacts).values({
 		id: randomUUID(),

@@ -253,7 +253,7 @@ test.describe("the first-open tours", () => {
 		const user = await createTourUser();
 		const requests = watchTourRequests(page);
 		const chatId = await startChatAs(page, user);
-		await seedProducedFile(user, chatId, "Vienna trip summary.pdf");
+		await seedProducedFile(user.id, chatId, "Vienna trip summary.pdf");
 		await reopenChat(page, chatId);
 
 		await openItem(page, "Vienna trip summary.pdf");
