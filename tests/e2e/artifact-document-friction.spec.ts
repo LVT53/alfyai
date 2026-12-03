@@ -96,6 +96,7 @@ test("reload after a conflict copies the local draft and loads the other tab's t
 	page,
 	context,
 }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
 	await context.grantPermissions(["clipboard-read", "clipboard-write"]);
 	const conversationId = await createEmptyConversation(
 		page,
@@ -135,7 +136,10 @@ test("reload after a conflict copies the local draft and loads the other tab's t
 	await text.getByText("Original text.", { exact: true }).click();
 	await page.keyboard.press("End");
 	await page.keyboard.insertText(" My unsaved words.");
-	await shell.getByRole("button", { name: "Újratöltés" }).click();
+	const reload = shell.getByRole("button", { name: "Újratöltés" });
+	await expect(reload).toHaveCSS("white-space", "nowrap");
+	expect((await box(reload)).height).toBeGreaterThanOrEqual(44);
+	await reload.click();
 	await expect(
 		page.getByText(/A nem mentett szöveged a vágólapon van/),
 	).toBeVisible();

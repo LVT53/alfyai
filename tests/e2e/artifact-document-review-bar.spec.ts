@@ -434,7 +434,7 @@ test.describe("Review bar at laptop widths, in Hungarian (G1-A screenshots)", ()
 		[1280, 800, 2],
 		[1110, 800, 2],
 	] as const) {
-		test(`one row, flush with the bottom of the text, nothing showing under it (${width}x${height}, ${pendingOps} pending)`, async ({
+		test(`one row with the desktop landing inset (${width}x${height}, ${pendingOps} pending)`, async ({
 			page,
 		}) => {
 			await page.setViewportSize({ width, height });
@@ -485,37 +485,31 @@ test.describe("Review bar at laptop widths, in Hungarian (G1-A screenshots)", ()
 				}
 			}
 
-			// Flush with the bottom of the text column...
 			const scrollerBottom = scrollerBox.y + scrollerBox.height;
 			expect(
-				Math.abs(barBox.y + barBox.height - scrollerBottom),
-				"the bar's bottom edge vs the text column's",
+				Math.abs(scrollerBottom - barBox.y - barBox.height - 16),
+				"the landing bar keeps its desktop inset above the text column's edge",
 			).toBeLessThanOrEqual(1);
 
-			// ...with nothing of the text showing beneath or beside it: the bottom
-			// pixel row belongs to the bar at its left, middle and right.
-			for (const fraction of [0.01, 0.5, 0.99]) {
-				const hit = await bar.evaluate(
-					(el, args) => {
-						const rect = el.getBoundingClientRect();
-						const top = document.elementFromPoint(
-							rect.left + rect.width * args.fraction,
-							rect.bottom - 1,
-						);
-						return !!top && el.contains(top);
-					},
-					{ fraction },
-				);
-				expect(hit, `the bar paints the bottom row at ${fraction}`).toBe(true);
+			for (const fraction of [0.1, 0.5, 0.9]) {
+				const hit = await bar.evaluate((el, fraction) => {
+					const rect = el.getBoundingClientRect();
+					const top = document.elementFromPoint(
+						rect.left + rect.width * fraction,
+						rect.bottom - 4,
+					);
+					return !!top && el.contains(top);
+				}, fraction);
+				expect(
+					hit,
+					`the bar paints inside its rounded edge at ${fraction}`,
+				).toBe(true);
 			}
 		});
 	}
 });
 
-// G2-B's open item: the phone still floated the bar 64px above the panel's
-// bottom edge as a rounded card, with text showing under it in a long document.
-// It is flush now, like the laptop bar: full width of the text, nothing showing
-// under or beside it, and the last lines still scroll clear of it.
+// The phone keeps a small inset around the rounded bar. The last line scrolls clear.
 test.describe("Review bar on a phone, flush with the bottom (Hungarian)", () => {
 	test.beforeEach(async ({ page }) => {
 		await setUiLanguage("hu");
@@ -538,7 +532,7 @@ test.describe("Review bar on a phone, flush with the bottom (Hungarian)", () => 
 		[390, 844, 2],
 		[360, 740, 2],
 	] as const) {
-		test(`flush with the bottom of the text, full width, nothing under it, the last line reachable (${width}x${height}, ${pendingOps} pending)`, async ({
+		test(`landing inset above the composer with the last line reachable (${width}x${height}, ${pendingOps} pending)`, async ({
 			page,
 		}) => {
 			await page.setViewportSize({ width, height });
@@ -566,31 +560,26 @@ test.describe("Review bar on a phone, flush with the bottom (Hungarian)", () => 
 			const barBox = await box(bar);
 			const scrollerBox = await box(scroller);
 
-			// Flush with the bottom of the text column, and as wide as it is (no
-			// side margins showing text beside the card).
 			const scrollerBottom = scrollerBox.y + scrollerBox.height;
 			expect(
-				Math.abs(barBox.y + barBox.height - scrollerBottom),
-				"the bar's bottom edge vs the text column's",
+				Math.abs(scrollerBottom - (barBox.y + barBox.height) - 8),
 			).toBeLessThanOrEqual(1);
+			expect(Math.abs(barBox.x - scrollerBox.x - 8)).toBeLessThanOrEqual(1);
 			expect(
-				Math.abs(barBox.x - scrollerBox.x),
-				"the bar's left edge vs the text column's",
-			).toBeLessThanOrEqual(1);
-			expect(
-				Math.abs(barBox.x + barBox.width - (scrollerBox.x + scrollerBox.width)),
-				"the bar's right edge vs the text column's",
+				Math.abs(
+					scrollerBox.x + scrollerBox.width - (barBox.x + barBox.width) - 8,
+				),
 			).toBeLessThanOrEqual(1);
 
 			// Sample painted pixel centres inside the bar. Fractional points near
 			// the shared border can round into the docked composer in Chromium.
 			for (const [fx, fy] of [
-				[0.01, 0.99],
+				[0.1, 0.95],
 				[0.5, 0.99],
-				[0.99, 0.99],
+				[0.9, 0.95],
 				[0.005, 0.5],
 				[0.995, 0.5],
-				[0.005, 0.01],
+				[0.1, 0.05],
 			] as const) {
 				const hit = await bar.evaluate(
 					(el, args) => {
@@ -617,7 +606,7 @@ test.describe("Review bar on a phone, flush with the bottom (Hungarian)", () => 
 				expect(hit, `the bar paints (${fx}, ${fy})`).toBe(true);
 			}
 
-			// A bar, not a card: no rounded corners, no shadow.
+			// The landing surface has the approved rounded edge and lift.
 			const look = await bar.evaluate((el) => {
 				const style = getComputedStyle(el);
 				return {
@@ -625,8 +614,8 @@ test.describe("Review bar on a phone, flush with the bottom (Hungarian)", () => 
 					shadow: style.boxShadow,
 				};
 			});
-			expect(look.radius).toBe("0px");
-			expect(look.shadow).toBe("none");
+			expect(look.radius).toBe("14px");
+			expect(look.shadow).not.toBe("none");
 
 			// The last line scrolls fully clear of it.
 			const last = shell

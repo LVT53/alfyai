@@ -185,10 +185,12 @@ function handleComposerKeydown(event: KeyboardEvent): void {
 {/snippet}
 
 {#snippet composerFields()}
-	<div class="selection-bubble-composer-header">
-		<MessageSquare size={14} strokeWidth={2} aria-hidden="true" />
-		<span>{composerLabel}</span>
-	</div>
+	{#if !isPhone}
+		<div class="selection-bubble-composer-header">
+			<MessageSquare size={14} strokeWidth={2} aria-hidden="true" />
+			<span>{composerLabel}</span>
+		</div>
+	{/if}
 	<textarea
 		bind:this={textareaEl}
 		class="selection-bubble-textarea"
@@ -385,16 +387,17 @@ function handleComposerKeydown(event: KeyboardEvent): void {
 	   this happens to sit in the DOM. */
 	.selection-docked-bar {
 		position: fixed;
-		left: 0;
-		right: 0;
-		bottom: calc(var(--document-composer-height, 0px) + var(--document-keyboard-inset, 0px));
+		left: 8px;
+		right: 8px;
+		bottom: calc(var(--document-composer-height, 0px) + var(--document-keyboard-inset, 0px) + 8px);
 		z-index: 20;
 		display: flex;
 		align-items: center;
 		gap: 0.5rem;
 		padding: 0.375rem 0.75rem;
-		border-top: 1px solid var(--border-subtle);
-		box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.08);
+		border: 1px solid var(--border-subtle);
+		border-radius: 14px;
+		box-shadow: var(--shadow-md);
 	}
 
 	.selection-docked-bar .selection-bubble-action {

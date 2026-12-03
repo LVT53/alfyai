@@ -2590,16 +2590,23 @@ function saveNoticeText(notice: SaveNotice): string {
 	   "sticky footer covers the last line" problem a plain `position:
 	   sticky` does not solve by itself.
 
-	   G2-B: `bottom: 0` (it floated 14px above the edge, with text showing
-	   under it), full width of the text column, and `ReviewBar`'s `docked`
-	   look: flat, a rule on top. G3: a phone gets exactly the same — it used
-	   to keep a rounded card floating 64px up (`bottom: 4rem`, side insets),
-	   with the text showing beneath it in a long document, though nothing
-	   sits in that strip on the phone shell (the toolbar is at the top). */
+	   The slot reserves the inset around the bar so text is never under an
+	   action or the docked composer. */
 	.document-review-bar-slot {
 		position: sticky;
 		bottom: 0;
 		z-index: 5;
+		padding: 0 var(--space-md) var(--space-md);
+		background-color: var(--surface-page);
+	}
+
+	@media (max-width: 767.98px) {
+		.document-review-bar-slot { padding: 0 8px 8px; }
+	}
+
+	.document-editor-host :global(.ProseMirror ::selection) {
+		background-color: var(--accent-tint-strong);
+		color: var(--text-primary);
 	}
 
 	/* `flex: 1` (not just `min-height`) so the editable canvas fills whatever
@@ -3156,7 +3163,15 @@ function saveNoticeText(notice: SaveNotice): string {
 		color: var(--text-primary);
 	}
 
-	.conflict-reload { margin-inline-start: auto; }
+	.conflict-reload {
+		flex: 0 0 auto;
+		margin-inline-start: auto;
+		white-space: nowrap;
+	}
+
+	@media (max-width: 767.98px) {
+		.conflict-reload { min-height: 44px; }
+	}
 
 	.document-save-banner {
 		display: flex;

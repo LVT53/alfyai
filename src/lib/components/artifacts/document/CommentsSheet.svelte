@@ -12,6 +12,19 @@ function handleGotoAnchor(blockId: string, from: number, to: number) {
 }
 </script>
 
-<DialogShell title={$t('artifacts.document.note.title')} phonePresentation="sheet" zIndexClass="z-menu" {onClose}>
+<DialogShell
+	title={$t('artifacts.document.note.title')}
+	description={$t('artifacts.document.note.sheetDescription')}
+	phonePresentation="sheet"
+	zIndexClass="z-menu"
+	{onClose}
+>
 	<MarginPanel {...notes} layout="grouped" onGotoAnchor={handleGotoAnchor} />
+	{#snippet footer()}
+		<button type="button" class="btn-secondary notes-close" onclick={onClose}>{$t('common.close')}</button>
+	{/snippet}
 </DialogShell>
+
+<style>
+	.notes-close { width: 100%; }
+</style>

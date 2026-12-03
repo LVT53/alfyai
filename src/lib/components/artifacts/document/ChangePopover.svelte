@@ -1,6 +1,7 @@
 <script lang="ts">
 import Menu from "$lib/components/ui/Menu.svelte";
 import { t } from "$lib/i18n";
+import { blockVisibleText, parseDocument } from "$lib/shared/artifact-document/blocks";
 
 let { anchor, summary, previous, onUndo, onClose }: {
 	anchor: HTMLElement;
@@ -9,13 +10,15 @@ let { anchor, summary, previous, onUndo, onClose }: {
 	onUndo: () => void;
 	onClose: () => void;
 } = $props();
+
+let previousText = $derived(parseDocument(previous, { mint: false }).blocks.map(blockVisibleText).join("\n"));
 </script>
 
 <Menu open trigger={anchor} variant="popover" phonePresentation="anchored" class="popover--md"
 	label={$t('artifacts.document.changes.undoThis')} {onClose}>
 	<div class="change-pop">
 		{#if summary}<p>{summary}</p>{/if}
-		<p>{$t('artifacts.document.changes.before')} <s>“{previous}”</s></p>
+		<p>{$t('artifacts.document.changes.before')} <s>“{previousText}”</s></p>
 		<button class="btn-secondary" type="button" onclick={onUndo}>{$t('artifacts.document.changes.undoThis')}</button>
 	</div>
 </Menu>
@@ -30,6 +33,7 @@ let { anchor, summary, previous, onUndo, onClose }: {
 
 	.change-pop s {
 		color: var(--text-muted);
+		white-space: pre-line;
 	}
 
 	.change-pop button {

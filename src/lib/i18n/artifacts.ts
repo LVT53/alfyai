@@ -541,6 +541,8 @@ const artifactsDict = {
 		"artifacts.document.note.add": "Note",
 		"artifacts.document.note.title": "Notes",
 		"artifacts.document.note.count": "Notes ({count})",
+		"artifacts.document.note.sheetDescription":
+			"Your own notes on this Document. Alfy does not read them.",
 		"artifacts.document.note.placeholder": "Write a note…",
 		"artifacts.document.note.save": "Save",
 		"artifacts.document.note.edit": "Edit",
@@ -1651,6 +1653,8 @@ const artifactsDict = {
 		"artifacts.document.note.add": "Jegyzet",
 		"artifacts.document.note.title": "Jegyzetek",
 		"artifacts.document.note.count": "Jegyzetek ({count})",
+		"artifacts.document.note.sheetDescription":
+			"Saját jegyzeteid ehhez a dokumentumhoz. Alfy nem olvassa őket.",
 		"artifacts.document.note.placeholder": "Írj egy jegyzetet…",
 		"artifacts.document.note.save": "Mentés",
 		"artifacts.document.note.edit": "Szerkesztés",

@@ -315,7 +315,7 @@ function fromChat(entry: RailEntry): boolean {
 						{#if (undoable && onUndoChange) || (momentCanReview(entry) && onReview) || (fromChat(entry) && onFromChat && selected)}
 							<span class="links">
 								{#if undoable && onUndoChange}
-									<button type="button" class="link" data-testid="history-undo-change" disabled={undoBusy} onclick={() => onUndoChange(entry)}>
+									<button type="button" class="btn-secondary btn-sm" data-testid="history-undo-change" disabled={undoBusy} onclick={() => onUndoChange(entry)}>
 										{$t('artifacts.document.changes.undoThis')}
 									</button>
 								{/if}
