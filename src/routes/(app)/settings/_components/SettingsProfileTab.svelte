@@ -1077,6 +1077,11 @@ function handlePersonalitySelect(event: Event) {
 		display: block;
 	}
 
+	.skills-settings-link .setting-label,
+	.activity-details-link .setting-label {
+		transition: color var(--duration-standard) var(--ease-out);
+	}
+
 	.skills-settings-link:hover .setting-label {
 		color: var(--accent);
 	}

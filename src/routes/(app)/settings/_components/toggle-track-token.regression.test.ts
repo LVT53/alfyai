@@ -74,7 +74,7 @@ describe("Migrated toggles use the shared switch", () => {
 			/\.switch::before \{[^}]*background-color: var\(--switch-track-off\)/,
 		);
 		expect(css).toMatch(
-			/\.switch\[aria-checked="true"\]::before \{[^}]*background-color: var\(--accent-fill\)/,
+			/\.switch:is\(\[aria-checked="true"\], \[data-on\]\)::before \{[^}]*background-color: var\(--accent-fill\)/,
 		);
 		expect(css).toMatch(
 			/\.switch::after \{[^}]*transition: translate var\(--duration-standard\)/,

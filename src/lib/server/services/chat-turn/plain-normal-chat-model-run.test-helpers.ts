@@ -59,6 +59,7 @@ const baseProvider: NormalChatModelRunProvider = {
 	id: "model1",
 	name: "model1",
 	displayName: "Model One",
+	keepsNoData: true,
 	baseUrl: "https://openai-compatible.example/v1",
 	modelName: "gpt-4.1",
 	apiKey: "model-1-secret",
