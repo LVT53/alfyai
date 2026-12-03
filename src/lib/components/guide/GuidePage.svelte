@@ -52,7 +52,7 @@ function jumpTo(event: MouseEvent, id: GuideSectionId) {
 	<nav class="guide-chips" aria-label={$t('guide.sectionsLabel')}>
 		{#each GUIDE_SECTION_IDS as id (id)}
 			<a
-				class="guide-chip"
+				class="guide-chip chip"
 				href="#guide-section-{id}"
 				onclick={(event) => jumpTo(event, id)}
 			>
@@ -92,33 +92,6 @@ function jumpTo(event: MouseEvent, id: GuideSectionId) {
 		gap: 0.5rem;
 	}
 
-	.guide-chip {
-		display: inline-flex;
-		align-items: center;
-		min-height: 2rem;
-		padding: 0 0.875rem;
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-full);
-		background: var(--surface-page);
-		font-size: var(--text-sm);
-		font-weight: 500;
-		color: var(--text-muted);
-		text-decoration: none;
-		transition:
-			background-color var(--duration-standard) var(--ease-out),
-			color var(--duration-standard) var(--ease-out);
-	}
-
-	.guide-chip:hover {
-		background: var(--surface-elevated);
-		color: var(--text-primary);
-	}
-
-	.guide-chip:focus-visible {
-		outline: 2px solid var(--focus-ring);
-		outline-offset: 2px;
-	}
-
 	/* The sections answer to the width of this column, not the window's: an
 	   open sidebar takes 300 px of a 1024 px window, and two columns need
 	   more room than what is left (`GuideSection.svelte`). */
@@ -127,9 +100,4 @@ function jumpTo(event: MouseEvent, id: GuideSectionId) {
 		min-width: 0;
 	}
 
-	@media (hover: none) and (pointer: coarse) {
-		.guide-chip {
-			min-height: 2.75rem;
-		}
-	}
 </style>

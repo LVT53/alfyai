@@ -37,9 +37,9 @@ function languageHref(language: UiLanguage): string {
 				{#if showSignIn}
 					<a class="btn-secondary btn-sm public-sign-in" href="/login">{$t("login.signIn")}</a>
 				{/if}
-				<div class="public-lang" role="group" aria-label={$t("public.language.label")}>
+				<div class="seg seg--sm" role="group" aria-label={$t("public.language.label")}>
 					<a
-						class="public-lang-option"
+						class="seg-option"
 						href={languageHref("en")}
 						lang="en"
 						hreflang="en"
@@ -48,7 +48,7 @@ function languageHref(language: UiLanguage): string {
 						data-sveltekit-preload-data="false"
 					>{$t("public.language.en")}</a>
 					<a
-						class="public-lang-option"
+						class="seg-option"
 						href={languageHref("hu")}
 						lang="hu"
 						hreflang="hu"

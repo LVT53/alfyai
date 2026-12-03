@@ -96,7 +96,7 @@ function handleClick() {
 			<p class="guide-row__name">
 				<span>{name}</span>
 				{#if isNew}
-					<span class="guide-row__new">{$t('guide.new')}</span>
+					<span class="chip chip--status chip--accent">{$t('guide.new')}</span>
 				{/if}
 			</p>
 			<p class="guide-row__line">{line}{#if extraLine} {extraLine}{/if}</p>
@@ -105,7 +105,7 @@ function handleClick() {
 		{#if entry.action.kind === 'tryIt'}
 			<button
 				type="button"
-				class="guide-row__action guide-row__action--try"
+				class="guide-row__action guide-row__action--try btn-secondary btn-sm btn-touch"
 				aria-label={$t('guide.tryItA11y', { name })}
 				onclick={() => void tryGuideExample($t(guideEntryKey(entry.id, 'example')))}
 			>
@@ -115,7 +115,7 @@ function handleClick() {
 			{@const place = entry.action}
 			<button
 				type="button"
-				class="guide-row__action guide-row__action--show"
+				class="guide-row__action guide-row__action--show btn-ghost btn-sm btn-touch"
 				aria-label={$t('guide.showMeA11y', { name })}
 				onclick={() => void showGuidePlace(place)}
 			>
@@ -190,69 +190,9 @@ function handleClick() {
 		overflow-wrap: anywhere;
 	}
 
-	.guide-row__new {
-		flex: none;
-		padding: 0.125rem 0.3125rem;
-		border-radius: var(--radius-sm);
-		background: var(--accent-fill);
-		color: var(--on-accent);
-		font-size: 0.625rem;
-		font-weight: 700;
-		line-height: 1;
-		letter-spacing: 0.04em;
-	}
 
-	/* One word on a button: it stays on one line. */
 	.guide-row__action {
-		position: relative;
 		flex: none;
-		min-height: 2rem;
-		padding: 0 0.75rem;
-		border: 0;
-		border-radius: var(--radius-full);
-		font: inherit;
-		font-size: var(--text-xs);
-		font-weight: 500;
-		white-space: nowrap;
-		cursor: pointer;
-		transition:
-			background-color var(--duration-standard) var(--ease-out),
-			color var(--duration-standard) var(--ease-out);
-	}
-
-	.guide-row__action:focus-visible {
-		outline: 2px solid var(--focus-ring);
-		outline-offset: 2px;
-	}
-
-	.guide-row__action--try {
-		background: var(--accent-tint);
-		color: color-mix(in srgb, var(--accent-text) 88%, var(--text-primary));
-	}
-
-	.guide-row__action--try:hover {
-		background: var(--accent-tint-strong);
-	}
-
-	.guide-row__action--show {
-		background: transparent;
-		color: var(--text-muted);
-		text-decoration: underline;
-		text-underline-offset: 2px;
-	}
-
-	.guide-row__action--show:hover {
-		color: var(--text-primary);
-	}
-
-	/* A finger needs 44 px; the button stays as small as it looks, and the row's
-	   own padding (8 px) holds the rest of the target, so rows do not grow. */
-	@media (hover: none) and (pointer: coarse) {
-		.guide-row__action::after {
-			content: "";
-			position: absolute;
-			inset: -0.375rem -0.25rem;
-		}
 	}
 
 	/* A tap on the row's words lights its spot through the click that follows it.
