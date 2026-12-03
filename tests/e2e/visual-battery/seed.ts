@@ -726,7 +726,7 @@ async function seedMore(cell, key) {
 						reversible: write.op.reversible,
 						destructive: write.op.destructive,
 						withinAllowlist: null,
-						warnings: (write as any).warnings ?? [],
+						warnings: write.warnings ?? [],
 					}),
 					conversationId: errands,
 					assistantMessageId: assistantId,
