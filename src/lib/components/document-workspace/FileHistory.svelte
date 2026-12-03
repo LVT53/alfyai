@@ -8,6 +8,7 @@ import type { GeneratedFileVersion } from "$lib/server/services/knowledge/store/
 import { determinePreviewFileType } from "$lib/utils/file-preview";
 import { computeSideBySideDiff, summarizeTextComparison } from "$lib/utils/text-compare";
 import { uiLanguage } from "$lib/stores/settings";
+import { showToast } from "$lib/stores/toast";
 import DocumentPreviewRenderer from "./DocumentPreviewRenderer.svelte";
 
 let { artifactId, onOpenVersion }: {
@@ -21,7 +22,6 @@ let comparison = $state<ReturnType<typeof compareText> | null>(null);
 let versions = $state<GeneratedFileVersion[] | null>(null);
 let restoring = $state(false);
 let restoreError = $state<"conflict" | "failed" | null>(null);
-let restoredVersion = $state<number | null>(null);
 let dateFormatter = $derived(new Intl.DateTimeFormat($uiLanguage, { dateStyle: "medium", timeStyle: "short" }));
 let historyHeading = $state<HTMLElement>();
 let comparisonHeading = $state<HTMLElement>();
@@ -63,7 +63,10 @@ async function restore(version: GeneratedFileVersion, current: GeneratedFileVers
 	try {
 		const response = await restoreFileVersion(artifactId, version.id, current.id);
 		versions = response.versions;
-		restoredVersion = response.versions[0]?.version ?? null;
+		showToast({
+			type: "success",
+			message: $t("fileHistory.restored", { from: version.version, n: response.versions[0].version }),
+		});
 		backToHistory();
 	} catch (error) {
 		if (error instanceof ApiError && error.status === 409) {
@@ -134,9 +137,6 @@ async function restore(version: GeneratedFileVersion, current: GeneratedFileVers
 		{@const current = entries[0]}
 		{#if restoreError}
 			<p role="alert">{$t(restoreError === "conflict" ? "fileHistory.conflict" : "fileHistory.restoreFailed")}</p>
-		{/if}
-		{#if restoredVersion}
-			<p class="history-status" role="status">{$t("fileHistory.restored", { n: restoredVersion })}</p>
 		{/if}
 		{#if selection && current}
 			<h3 tabindex="-1" bind:this={comparisonHeading}>
@@ -256,12 +256,6 @@ async function restore(version: GeneratedFileVersion, current: GeneratedFileVers
 		color: var(--on-accent);
 		font-size: 0.75rem;
 		padding: 0.125rem 0.5rem;
-	}
-	.history-status {
-		padding: 0.5rem 0.75rem;
-		margin: 0 0 0.75rem;
-		border-radius: var(--radius-md);
-		background: var(--success-tint);
 	}
 	.comparison {
 		display: grid;
