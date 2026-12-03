@@ -348,9 +348,49 @@ function restoreHash() {
 
 $effect(() => {
 	if (!measured) return;
-	untrack(() => {
+	return untrack(() => {
 		initialSection = selected;
 		restoreHash();
+		// During hydration font metrics and the mounted sections can change height
+		// after the browser has already placed the fragment.
+		if (
+			mode !== "scroll" ||
+			hash === "none" ||
+			typeof ResizeObserver === "undefined"
+		)
+			return;
+		const id = sectionFromHash(window.location.hash, sectionIds);
+		const sections = rootSections();
+		const destination = sections.findIndex(
+			(section) => section.dataset.section === id,
+		);
+		if (!id || destination < 0) return;
+		const interactions = new AbortController();
+		const observer = new ResizeObserver(() => {
+			if (!interactions.signal.aborted && window.location.hash === `#${id}`) {
+				scrollToSection(id, false);
+			}
+		});
+		for (const section of sections.slice(0, destination + 1))
+			observer.observe(section);
+		const stop = () => {
+			observer.disconnect();
+			interactions.abort();
+		};
+		for (const event of [
+			"pointerdown",
+			"wheel",
+			"keydown",
+			"hashchange",
+			"popstate",
+		]) {
+			window.addEventListener(event, stop, {
+				capture: true,
+				passive: true,
+				signal: interactions.signal,
+			});
+		}
+		return stop;
 	});
 });
 
