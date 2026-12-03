@@ -590,15 +590,14 @@ for (const { width, height, phone, hu, zoom, reduced } of [
 					.poll(() =>
 						body.evaluate((node) => {
 							const textarea = node.querySelector("textarea");
-							const mirror = node.querySelector<HTMLElement>(
-								".instructions-mirror",
-							);
+							const mirror =
+								node.querySelector<HTMLElement>(".field-editor-copy");
 							return textarea && mirror
 								? mirror.offsetWidth - textarea.clientWidth
 								: null;
 						}),
 					)
-					.toBe(2);
+					.toBe(0);
 			}
 			const bodyScrolled = await body.evaluate((node) => {
 				node.scrollTop = node.scrollHeight;

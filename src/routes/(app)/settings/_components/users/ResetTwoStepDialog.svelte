@@ -87,7 +87,7 @@ async function submit() {
 				<input
 					id="reset-two-step-code"
 					type="text"
-					class="input input--verification"
+					class="input input--code"
 					autocomplete="one-time-code"
 					inputmode="numeric"
 					maxlength="6"

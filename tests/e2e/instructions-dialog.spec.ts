@@ -61,6 +61,24 @@ test.describe("Instructions dialog", () => {
 		// One scope passed means no switch to render.
 		await expect(page.getByTestId("instructions-scope-switch")).toHaveCount(0);
 
+		await box(page).focus();
+		const layered = await box(page).evaluate((input) => {
+			const root = input.closest(".field-surface");
+			const mirror = root?.querySelector(".field-editor-copy");
+			if (!root || !mirror) return false;
+			const editor = getComputedStyle(input);
+			const copy = getComputedStyle(mirror);
+			return (
+				getComputedStyle(root).backgroundColor !== "rgba(0, 0, 0, 0)" &&
+				editor.backgroundColor === "rgba(0, 0, 0, 0)" &&
+				editor.font === copy.font &&
+				editor.padding === copy.padding &&
+				editor.letterSpacing === copy.letterSpacing &&
+				mirror.clientWidth === input.clientWidth
+			);
+		});
+		expect(layered).toBe(true);
+
 		// The counter counts what is in the box, in code points. This string is
 		// 11 code points and 12 UTF-16 units, so a counter built on `.length`
 		// reports 12 here and disagrees with the server.

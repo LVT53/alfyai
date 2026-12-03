@@ -198,7 +198,7 @@ function handleSetupConfirmed() {
 				spellcheck="false"
 				bind:value={codeInputValue}
 				oninput={() => (promptError = '')}
-				class="input input--verification"
+				class="input input--code"
 				placeholder="000000"
 			/>
 

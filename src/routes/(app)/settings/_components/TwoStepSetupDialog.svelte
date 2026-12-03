@@ -197,7 +197,7 @@ const keyCopyLabel = $derived(
 						void confirmCode();
 					}
 				}}
-				class="input input--verification"
+				class="input input--code"
 				placeholder="000000"
 			/>
 
