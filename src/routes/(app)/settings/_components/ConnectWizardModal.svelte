@@ -1656,10 +1656,6 @@ const providerName = $derived(
 {/if}
 
 <style>
-	.wizard {
-		max-height: calc(100vh - 2rem);
-		overflow-y: auto;
-	}
 
 	.wizard-help {
 		margin: 0;

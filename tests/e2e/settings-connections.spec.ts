@@ -1320,3 +1320,60 @@ test.describe("the detail dialog on a short screen", () => {
 		expect(await drawnWhole(bubble), "the help bubble is cut by").toEqual([]);
 	});
 });
+
+test("the connections list and details use kit rows, section dividers and actions", async ({
+	page,
+}) => {
+	await login(page);
+	await stubConnections(page, [connection()]);
+	await openConnectionsTab(page);
+	const row = page.getByTestId("connection-row-conn-nextcloud");
+	await expect(row.locator(".list-main")).toBeVisible();
+	await expect(row.locator(".list-main")).toContainText("Nextcloud");
+	const list = page.getByTestId("connections-list").locator(".list");
+	await expect(list).toHaveCSS(
+		"border-top-color",
+		await list.evaluate((el) => {
+			const reference = document.createElement("span");
+			reference.style.color = "var(--border-default)";
+			el.append(reference);
+			const color = getComputedStyle(reference).color;
+			reference.remove();
+			return color;
+		}),
+	);
+	await page.getByTestId("connection-details-conn-nextcloud").click();
+	await expect(page.getByTestId("connection-disconnect")).toHaveClass(
+		/btn-danger/,
+	);
+	await expect(page.getByTestId("connection-reconnect")).toHaveClass(
+		/btn-secondary/,
+	);
+	await expect(page.locator(".behaviour-row").first()).toHaveCSS(
+		"border-top-width",
+		"0px",
+	);
+	await page.keyboard.press("Escape");
+	await page.getByTestId("connections-add-nextcloud").click();
+	const field = page.locator("#wizard-nextcloud-server-url");
+	await field.focus();
+	expect(
+		await field.evaluate((node) => {
+			const box = node.getBoundingClientRect();
+			const ring =
+				parseFloat(getComputedStyle(node).outlineWidth) +
+				parseFloat(getComputedStyle(node).outlineOffset);
+			for (
+				let ancestor = node.parentElement;
+				ancestor;
+				ancestor = ancestor.parentElement
+			) {
+				if (getComputedStyle(ancestor).overflowX === "visible") continue;
+				const clip = ancestor.getBoundingClientRect();
+				if (box.left - ring < clip.left || box.right + ring > clip.right)
+					return false;
+			}
+			return true;
+		}),
+	).toBe(true);
+});

@@ -726,13 +726,13 @@ function capabilityAbout(capability: string): string {
 							{/if}
 							<div class="key-actions">
 								{#if !conn.allowWrites}
-									<button type="button" class="quiet-btn" onclick={closeWriteKeyForm}>
+									<button type="button" class="btn-secondary btn-sm" onclick={closeWriteKeyForm}>
 										{$t('common.cancel')}
 									</button>
 								{/if}
 								<button
 									type="submit"
-									class="quiet-btn accent"
+									class="btn-primary btn-sm"
 									disabled={!writeKeyPassword || writeKeyBusy}
 								>
 									{$t('connections.detail.immichWriteKey.turnOn')}
@@ -892,7 +892,7 @@ function capabilityAbout(capability: string): string {
 					<div class="home-actions">
 						<button
 							type="button"
-							class="quiet-btn"
+							class="btn-secondary btn-sm"
 							disabled={homeSaving}
 							onclick={() => clearOwnTracksHome(conn)}
 						>
@@ -900,7 +900,7 @@ function capabilityAbout(capability: string): string {
 						</button>
 						<button
 							type="button"
-							class="quiet-btn accent"
+							class="btn-primary btn-sm"
 							disabled={homeSaving}
 							onclick={() => saveOwnTracksHome(conn)}
 						>
@@ -913,7 +913,7 @@ function capabilityAbout(capability: string): string {
 			<footer class="detail-foot">
 				<button
 					type="button"
-					class="danger-btn"
+					class="btn-danger"
 					data-testid="connection-disconnect"
 					onclick={() => (disconnectConfirmOpen = true)}
 				>
@@ -928,7 +928,7 @@ function capabilityAbout(capability: string): string {
 				{#if !grammar.recovery}
 					<button
 						type="button"
-						class="quiet-btn"
+						class="btn-secondary btn-sm"
 						data-testid="connection-reconnect"
 						onclick={() => onReconnect?.(conn.id)}
 					>
@@ -1382,61 +1382,4 @@ function capabilityAbout(capability: string): string {
 		flex: 1 1 auto;
 	}
 
-	.danger-btn {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.4375rem;
-		padding: 0.4375rem 0.75rem;
-		border-radius: var(--radius-md);
-		border: 1px solid color-mix(in srgb, var(--danger) 38%, transparent);
-		background: color-mix(in srgb, var(--danger) 6%, transparent);
-		font-size: 0.8125rem;
-		color: var(--danger);
-		cursor: pointer;
-		transition: background var(--duration-standard) var(--ease-out), border-color var(--duration-standard) var(--ease-out);
-	}
-
-	.danger-btn:hover {
-		border-color: var(--danger);
-		background: color-mix(in srgb, var(--danger) 12%, transparent);
-	}
-
-	.danger-btn:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--danger);
-	}
-
-	.quiet-btn {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.3125rem;
-		padding: 0.375rem 0.625rem;
-		border-radius: var(--radius-md);
-		border: 1px solid var(--border-default);
-		background: var(--surface-page);
-		font-size: 0.75rem;
-		color: var(--text-secondary);
-		cursor: pointer;
-		transition: border-color var(--duration-standard) var(--ease-out), color var(--duration-standard) var(--ease-out);
-	}
-
-	.quiet-btn:hover:not(:disabled) {
-		border-color: var(--accent);
-		color: var(--text-primary);
-	}
-
-	.quiet-btn.accent {
-		color: var(--accent);
-		border-color: color-mix(in srgb, var(--accent) 45%, transparent);
-	}
-
-	.quiet-btn:disabled {
-		opacity: 0.55;
-		cursor: not-allowed;
-	}
-
-	.quiet-btn:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
-	}
 </style>
