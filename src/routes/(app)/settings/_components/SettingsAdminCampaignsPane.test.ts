@@ -688,13 +688,9 @@ describe("SettingsAdminCampaignsPane", () => {
 				).toBeInTheDocument();
 				const line = await screen.findByTestId("tour-preview-line");
 				expect(line).toHaveTextContent("1. dia");
-				await fireEvent.click(
-					screen.getByRole("button", { name: "EN", exact: true }),
-				);
+				await fireEvent.click(screen.getByRole("button", { name: "EN" }));
 				expect(line).toHaveTextContent("Slide 1");
-				await fireEvent.click(
-					screen.getByRole("button", { name: "HU", exact: true }),
-				);
+				await fireEvent.click(screen.getByRole("button", { name: "HU" }));
 				expect(line).toHaveTextContent("1. dia");
 			} finally {
 				uiLanguage.set("en");
