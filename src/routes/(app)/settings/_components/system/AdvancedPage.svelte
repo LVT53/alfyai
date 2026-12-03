@@ -180,7 +180,13 @@ const unwiredCount = unwiredKeys.length;
 				{/if}
 
 				<div class="table-wrap">
-					<table class="table table--compact table--editable sys-table">
+					<table class="table table--compact table--editable table--stack-settings sys-table">
+						<colgroup>
+							<col style="width: 37%" />
+							<col style="width: 36%" />
+							<col style="width: 15%" />
+							<col style="width: 12%" />
+						</colgroup>
 						<thead>
 							<tr>
 								<th>{$t('admin.system.settingLabel')}</th>
