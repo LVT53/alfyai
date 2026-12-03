@@ -346,6 +346,7 @@ Claude re-check handoff. Candidate e8c4195256125ecf9f8fefc8c3385e3c2aba3eaf pass
 | R3-8 Picture and video History design, plan and implementation (16) | Integrated | a64810f4b, d1c40b6ab, 9d5a9907c | Group at 94777959c passed 11,026 unit and 88 browser tests, no browser flakes. | |
 | R3-9 Other minors including Home, Search, target sizes, contrast and Document filenames | Integrated | 942a0ddb7, d165505e9, 94777959c | Group at 94777959c passed 11,026 unit and 88 browser tests, no browser flakes. | |
 | Owner review of media History, prompt and player width | In progress | | On the seeded chat, a 680 px card gave its square video a 352 px frame. Both the new and previous clips played in Chromium. | Separate the History heading and metadata, show the prompt in a modal from the action row, and fill the video card. |
+| Owner review of left and right sidebar resizing | In progress | | At 1440 px, expanding the left sidebar alone reached 480 px. With Chat Artifacts open, dragging it wider folded it from 300 px to 64 px. The 900 px Chat Artifacts list had no resize handle. | Keep the sidebar open during a drag and make both dividers usable with a mouse on smaller desktop windows. |
 | R3-10 Permanent four-cell battery, calibrated baseline and rule reference | Pending | | | |
 | R3-11 Seven gap states, five mistimed captures, Hungarian sign-in and demo fixtures | Pending | | | Live demo generation optional |
 | Round 1 acceptance checks (19 partial rows) | 19 probe scopes passed. S8/H2 wording integrated in R3-3 | | | |
