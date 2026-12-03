@@ -160,28 +160,42 @@ test.describe("Core user flows smoke", () => {
 		await expect(
 			page.getByRole("heading", { name: "Knowledge Base" }),
 		).toBeVisible();
-		const documentName = await seedKnowledgeDocumentViaUpload(page);
+		const sourceId = randomUUID();
+		const normalizedId = randomUUID();
+		try {
+			const documentName = await seedKnowledgeDocument(
+				page,
+				sourceId,
+				normalizedId,
+			);
 
-		const searchBox = page.getByRole("searchbox", {
-			name: "Search documents",
-		});
-		await expect(searchBox).toBeVisible();
+			const searchBox = page.getByRole("searchbox", {
+				name: "Search documents",
+			});
+			await expect(searchBox).toBeVisible();
 
-		// Ensure the workspace coordinator is fully hydrated before opening.
-		await page.waitForLoadState("networkidle");
-		await searchBox.fill(documentName);
-		const filteredDocumentRow = page
-			.locator(".document-row", { hasText: documentName })
-			.first();
-		await expect(filteredDocumentRow).toBeVisible({ timeout: 10000 });
-		await filteredDocumentRow.locator(".document-open").click();
-		await expect(page.getByTestId("workspace-main")).toBeVisible({
-			timeout: 15000,
-		});
-		// The filename lives in the workspace panel header; the content renders in
-		// the workspace-main body.
-		const workspace = workspacePanel(page).first();
-		await expect(workspace).toContainText(documentName, { timeout: 10000 });
+			// Ensure the workspace coordinator is fully hydrated before opening.
+			await page.waitForLoadState("networkidle");
+			await searchBox.fill(documentName);
+			const filteredDocumentRow = page
+				.locator(".document-row", { hasText: documentName })
+				.first();
+			await expect(filteredDocumentRow).toBeVisible({ timeout: 10000 });
+			await filteredDocumentRow.locator(".document-open").click();
+			await expect(page.getByTestId("workspace-main")).toBeVisible({
+				timeout: 15000,
+			});
+			// The filename lives in the workspace panel header; the content renders in
+			// the workspace-main body.
+			const workspace = workspacePanel(page).first();
+			await expect(workspace).toContainText(documentName, { timeout: 10000 });
+		} finally {
+			await db
+				.delete(artifactLinks)
+				.where(eq(artifactLinks.artifactId, normalizedId));
+			await db.delete(artifacts).where(eq(artifacts.id, normalizedId));
+			await db.delete(artifacts).where(eq(artifacts.id, sourceId));
+		}
 	});
 
 	test("validates an admin provider row and surfaces capability chips", async ({
@@ -388,7 +402,11 @@ async function deleteTemporaryProvider(
 	}, providerId);
 }
 
-async function seedKnowledgeDocumentViaUpload(page: Page): Promise<string> {
+async function seedKnowledgeDocument(
+	page: Page,
+	sourceId: string,
+	normalizedId: string,
+): Promise<string> {
 	const unique = Date.now();
 	const documentName = `core-smoke-document-${unique}.txt`;
 
@@ -407,8 +425,6 @@ async function seedKnowledgeDocumentViaUpload(page: Page): Promise<string> {
 	if (!admin) throw new Error("Test admin user is missing");
 
 	const bodyText = "Core smoke knowledge document body.";
-	const sourceId = randomUUID();
-	const normalizedId = randomUUID();
 	await db
 		.insert(artifacts)
 		.values({
