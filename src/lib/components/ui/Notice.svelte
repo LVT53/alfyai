@@ -92,7 +92,7 @@ $effect(() => {
 	data-testid={testId}
 	bind:this={notice}
 	in:move|global={enter}
-	out:move|global={exit}
+	out:move={exit}
 >
 	<span class="notice-icon" aria-hidden="true">{@render icon()}</span>
 	<div class="notice-body">

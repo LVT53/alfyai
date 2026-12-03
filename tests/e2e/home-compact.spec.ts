@@ -356,7 +356,7 @@ test.describe("Home", () => {
 	}) => {
 		const userId = await adminUserId();
 		await clearHomeFixtures(userId);
-		await seedRunningJob(userId);
+		const chatId = await seedRunningJob(userId);
 		await page.route("**/api/system/capabilities", (route) =>
 			route.fulfill({
 				json: {
@@ -383,6 +383,36 @@ test.describe("Home", () => {
 		const runningBox = await running.boundingBox();
 		const noticeBox = await notice.boundingBox();
 		expect(noticeBox?.y ?? 0).toBeGreaterThan(runningBox?.y ?? 0);
+
+		await page.goto(`/chat/${chatId}`);
+		await expect(notice).toBeVisible();
+		const arrival = page.evaluate(
+			() =>
+				new Promise<number>((resolve) => {
+					const observer = new MutationObserver(() => {
+						if (!document.querySelector('[data-testid="home-greeting"]'))
+							return;
+						observer.disconnect();
+						resolve(
+							document.querySelectorAll('[data-testid="message-input"]').length,
+						);
+					});
+					observer.observe(document.body, { childList: true, subtree: true });
+				}),
+		);
+		await page.getByTestId("new-conversation").click();
+		expect(await arrival, "Home owns the only composer on arrival").toBe(1);
+
+		await expect(notice).toBeVisible();
+		const dismissal = notice.evaluate(
+			(node) =>
+				new Promise<void>((resolve) => {
+					node.addEventListener("outrostart", () => resolve(), { once: true });
+				}),
+		);
+		await notice.getByRole("button").click();
+		await dismissal;
+		await expect(notice).toHaveCount(0);
 	});
 
 	test("degrades to a greeting and a composer when the summary is empty", async ({

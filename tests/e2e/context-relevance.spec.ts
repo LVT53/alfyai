@@ -88,7 +88,9 @@ test.describe("Scenario 1: Cat Problem - Conversation Boundary Filter", () => {
 		);
 
 		// Start NEW conversation B about technical topic (Kubernetes)
-		await openConversationComposer(page);
+		await page.click("[data-testid=new-conversation]");
+		await page.waitForURL("/", { timeout: 10000 });
+		await page.getByTestId("message-input").waitFor({ state: "visible" });
 
 		// Mock with a technical Kubernetes response (no cat mentions)
 		await mockStreamRoute(
@@ -135,7 +137,9 @@ test.describe("Scenario 1: Cat Problem - Conversation Boundary Filter", () => {
 		);
 
 		// New conversation about completely different topic
-		await openConversationComposer(page);
+		await page.click("[data-testid=new-conversation]");
+		await page.waitForURL("/", { timeout: 10000 });
+		await page.getByTestId("message-input").waitFor({ state: "visible" });
 
 		// Mock with completely unrelated content
 		await mockStreamRoute(
@@ -184,7 +188,9 @@ test.describe("Scenario 2: PDF Report - Persona Memory Query Gate", () => {
 		);
 
 		// Start NEW conversation for report generation
-		await openConversationComposer(page);
+		await page.click("[data-testid=new-conversation]");
+		await page.waitForURL("/", { timeout: 10000 });
+		await page.getByTestId("message-input").waitFor({ state: "visible" });
 
 		// Mock response that generates a PDF report (mock sandbox response)
 		await mockStreamRoute(
@@ -230,7 +236,9 @@ test.describe("Scenario 2: PDF Report - Persona Memory Query Gate", () => {
 		);
 
 		// New conversation for technical document
-		await openConversationComposer(page);
+		await page.click("[data-testid=new-conversation]");
+		await page.waitForURL("/", { timeout: 10000 });
+		await page.getByTestId("message-input").waitFor({ state: "visible" });
 
 		// Mock response for technical document generation
 		await mockStreamRoute(
@@ -368,7 +376,9 @@ test.describe("Scenario 4: Explicit Cross-Conversation Retrieval", () => {
 		);
 
 		// New conversation - explicitly mention the previous document
-		await openConversationComposer(page);
+		await page.click("[data-testid=new-conversation]");
+		await page.waitForURL("/", { timeout: 10000 });
+		await page.getByTestId("message-input").waitFor({ state: "visible" });
 
 		// Mock response that shows retrieval of the previous document
 		await mockStreamRouteWithHandler(page, (message) => {
@@ -413,7 +423,9 @@ test.describe("Scenario 4: Explicit Cross-Conversation Retrieval", () => {
 		);
 
 		// New conversation - explicitly ask for previous conversation content
-		await openConversationComposer(page);
+		await page.click("[data-testid=new-conversation]");
+		await page.waitForURL("/", { timeout: 10000 });
+		await page.getByTestId("message-input").waitFor({ state: "visible" });
 
 		await mockStreamRouteWithHandler(page, (message) => {
 			if (
@@ -678,7 +690,9 @@ test.describe("Context-Relevance Combined Integration Test", () => {
 		);
 
 		// Step 2: Conversation B - technical topic (Docker)
-		await openConversationComposer(page);
+		await page.click("[data-testid=new-conversation]");
+		await page.waitForURL("/", { timeout: 10000 });
+		await page.getByTestId("message-input").waitFor({ state: "visible" });
 
 		await mockStreamRouteWithHandler(page, (_message) => {
 			return "Docker is a platform for developing, shipping, and running applications in containers. Containers package up code and all its dependencies so the application runs quickly and reliably from one computing environment to another.";
@@ -700,7 +714,9 @@ test.describe("Context-Relevance Combined Integration Test", () => {
 		expect(dockerResponse).not.toContain("national park");
 
 		// Step 3: Conversation C - user personalization check
-		await openConversationComposer(page);
+		await page.click("[data-testid=new-conversation]");
+		await page.waitForURL("/", { timeout: 10000 });
+		await page.getByTestId("message-input").waitFor({ state: "visible" });
 
 		await mockStreamRouteWithHandler(page, (_message) => {
 			return "Hello Admin User! You are signed in as an administrator with full access to user management, system settings, and security configurations.";
@@ -726,7 +742,9 @@ test.describe("Context-Relevance Combined Integration Test", () => {
 		expect(personalResponse).not.toContain("hiking");
 
 		// Step 4: Conversation D - topic shift within conversation
-		await openConversationComposer(page);
+		await page.click("[data-testid=new-conversation]");
+		await page.waitForURL("/", { timeout: 10000 });
+		await page.getByTestId("message-input").waitFor({ state: "visible" });
 
 		await mockStreamRouteWithHandler(page, (_message) => {
 			return "Machine learning is a subset of artificial intelligence where computers learn patterns from data. Key concepts include supervised learning, unsupervised learning, and reinforcement learning.";

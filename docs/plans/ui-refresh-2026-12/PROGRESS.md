@@ -316,3 +316,5 @@ Release verification. Seven context-relevance cases and the rename flow attempte
 Release verification. The title test could return two rows for the same ID. Return the updated chat exactly once to match the server list contract.
 
 V28. The release hover audit caught the tab background and text switching instantly. Both now follow the kit’s micro transition and settle immediately with reduced motion. All eleven hover convention tests passed.
+
+V20. The health notice’s global exit retained interactive controls from the old page after navigation. Scope the outro to a real dismissal. The Home browser regression checks immediate single-composer ownership and dismissal motion. Restore the original strict context-relevance tests and navigation helper.
