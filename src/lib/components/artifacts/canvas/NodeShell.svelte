@@ -19,7 +19,7 @@
  * from a block's bottom to another's top; the board connects in loose mode, so
  * a reader can still start from any side.
  */
-import { measuredBy } from "./_lib/floating";
+import { measuredBy } from "./_lib/measured-size";
 import { ExternalLink, Pencil, Trash2 } from "@lucide/svelte";
 import {
 	Handle,
