@@ -184,7 +184,7 @@ for (const mobile of [false, true]) {
 				if (mobile) await info.tap();
 				else await info.hover();
 				await expect(model.getByRole("tooltip")).toHaveText(detail);
-				await expect(model.getByRole("tooltip")).toBeInViewport();
+				await expect(model.getByRole("tooltip")).toBeInViewport({ ratio: 1 });
 				if (mobile) await info.tap();
 				else await page.keyboard.press("Escape");
 				await expect(info).toHaveAttribute("aria-expanded", "false");
