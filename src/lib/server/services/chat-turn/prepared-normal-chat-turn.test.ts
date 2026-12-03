@@ -52,7 +52,7 @@ beforeEach(() => {
 	vi.clearAllMocks();
 	mocks.keepLocal.mockResolvedValue(false);
 	mocks.runtime.mockImplementation(async (params) => {
-		const provider = createPlainNormalChatProvider();
+		const provider = params.overrideProvider ?? createPlainNormalChatProvider();
 		return {
 			provider,
 			modelId: "model1",
@@ -296,8 +296,11 @@ it("runs a human-authorized second creation without replaying the first and bloc
 			getSnapshot: () => null,
 		};
 	});
+	const overrideProvider = createPlainNormalChatProvider({
+		keepsNoData: false,
+	});
 	const first = await prepareNormalChatTurn(
-		createPlainNormalChatSendModelParams({ canPause: true }),
+		createPlainNormalChatSendModelParams({ canPause: true, overrideProvider }),
 	);
 	const firstResult = await first.runPlain();
 	const paused = first.receipt.getSnapshot();
@@ -324,6 +327,7 @@ it("runs a human-authorized second creation without replaying the first and bloc
 	const second = await prepareNormalChatTurn(
 		createPlainNormalChatSendModelParams({
 			canPause: true,
+			overrideProvider,
 			continuationSnapshot: snapshot,
 		}),
 	);
