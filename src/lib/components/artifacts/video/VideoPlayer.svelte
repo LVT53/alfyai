@@ -56,14 +56,19 @@ let videoEl = $state<HTMLVideoElement | null>(null);
 let playing = $state(false);
 let loop = $state(true);
 let muted = $state(false);
+const settings = ["speed", "volume"] as const;
 const rates = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2];
 let speed = $state(1);
 const speedLabel = $derived(`${speed.toLocaleString($uiLanguage)}×`);
 let volume = $state(1);
 let lastAudibleVolume = 1;
-let volumeOpen = $state(false);
-let volumeTrigger = $state<HTMLButtonElement>();
-let volumeSlider = $state<HTMLInputElement>();
+type PlayerSetting = "speed" | "volume";
+let setting = $state<PlayerSetting>("speed");
+let popupOpen = $state(false);
+let popupTrigger: HTMLButtonElement | undefined;
+let popupAnchor = $state(0);
+let popup = $state<HTMLElement>();
+const volumePercent = $derived(Math.round((muted ? 0 : volume) * 100));
 let controlsHidden = $state(false);
 let hovering = $state(false);
 let keyboardControl = $state(false);
@@ -78,7 +83,7 @@ function showControls() {
 		playing &&
 		!keyboardControl &&
 		!adjusting &&
-		!volumeOpen &&
+		!popupOpen &&
 		(isFullscreen || !hovering)
 	) {
 		hideTimer = window.setTimeout(() => {
@@ -105,23 +110,28 @@ function onPlayerPointerDown(event: PointerEvent) {
 	showControls();
 }
 
-async function toggleVolumePopup() {
-	volumeOpen = !volumeOpen;
-	if (volumeOpen) {
-		await tick();
-		volumeSlider?.focus();
+async function toggleSetting(next: PlayerSetting, trigger: HTMLButtonElement) {
+	if (popupOpen && setting === next) {
+		popupOpen = false;
+		return;
 	}
+	setting = next;
+	popupTrigger = trigger;
+	popupAnchor = trigger.offsetLeft + trigger.offsetWidth / 2;
+	popupOpen = true;
+	await tick();
+	popup?.querySelector("input")?.focus();
 }
 
-function dismissVolume(event: PointerEvent | FocusEvent) {
+function dismissSetting(event: PointerEvent | FocusEvent) {
 	const target = event.target;
 	if (
-		volumeOpen &&
+		popupOpen &&
 		target instanceof Node &&
-		!volumeTrigger?.contains(target) &&
-		!volumeSlider?.parentElement?.contains(target)
+		!popupTrigger?.contains(target) &&
+		!popup?.contains(target)
 	) {
-		volumeOpen = false;
+		popupOpen = false;
 	}
 }
 
@@ -357,11 +367,11 @@ function toggleLoop(): void {
 function handleKeydown(event: KeyboardEvent): void {
 	keyboardControl = event.target !== playerEl;
 	showControls();
-	if (event.key === "Escape" && volumeOpen) {
+	if (event.key === "Escape" && popupOpen) {
 		event.preventDefault();
 		event.stopPropagation();
-		volumeOpen = false;
-		volumeTrigger?.focus();
+		popupOpen = false;
+		popupTrigger?.focus();
 		return;
 	}
 	if (
@@ -486,7 +496,7 @@ const poster = $derived(
 </script>
 
 <svelte:window onpointerup={() => adjusting = false} onpointercancel={() => adjusting = false}
-	onpointerdown={dismissVolume} onfocusin={dismissVolume} />
+	onpointerdown={dismissSetting} onfocusin={dismissSetting} />
 
 <!-- The player is one labelled group and one Tab stop: a press on the clip
      focuses it, so the keyboard map works straight after a click, while a button
@@ -603,17 +613,46 @@ const poster = $derived(
 					<RepeatOff size={16} strokeWidth={2} aria-hidden="true" />
 				{/if}
 			</button>
-			<button
-				type="button"
-				class="btn-icon btn-touch"
-				class:is-on={muted}
-				data-testid="video-player-mute"
-				aria-label={$t('artifacts.video.player.mute')}
-				aria-pressed={muted}
-				onclick={() => toggleMute()}
-			>
-				<VolumeX size={16} strokeWidth={2} aria-hidden="true" />
-			</button>
+			{#each settings as kind (kind)}
+				<button type="button" class="btn-icon btn-touch" data-testid={'video-player-' + kind + '-button'}
+					aria-label={$t(kind === 'speed' ? 'artifacts.video.player.speed' : 'artifacts.video.player.volume')}
+					aria-expanded={popupOpen && setting === kind} aria-controls={helpId + '-settings'}
+					onclick={(event) => toggleSetting(kind, event.currentTarget)}>
+					{#if kind === 'speed'}
+						<Gauge size={16} aria-hidden="true" />
+					{:else if muted}
+						<VolumeX size={16} aria-hidden="true" />
+					{:else}
+						<Volume2 size={16} aria-hidden="true" />
+					{/if}
+				</button>
+			{/each}
+			<div bind:this={popup} class="popover-surface video-setting-popup" id={helpId + '-settings'}
+				role="group" aria-label={$t(setting === 'speed' ? 'artifacts.video.player.speed' : 'artifacts.video.player.volume')}
+				hidden={!popupOpen} inert={!popupOpen} aria-hidden={!popupOpen}
+				style:--trigger-x={popupAnchor + 'px'}>
+				{#if setting === 'speed'}
+					<span >{$t('artifacts.video.player.speed')}</span>
+					<span aria-hidden="true">{speedLabel}</span>
+					<input type="range" class="range range--touch" min="0" max={rates.length - 1} step="1"
+						value={rates.indexOf(speed)} aria-label={$t('artifacts.video.player.speed')} aria-valuetext={speedLabel}
+						oninput={(event) => {
+							speed = rates[event.currentTarget.valueAsNumber];
+							if (videoEl) videoEl.playbackRate = speed;
+						}} />
+				{:else}
+					<span >{$t('artifacts.video.player.volume')}</span>
+					<span aria-hidden="true">{volumePercent}%</span>
+					<div class="video-volume-level">
+						<button class="btn-icon btn-touch" type="button" class:is-on={muted}
+							data-testid="video-player-mute" aria-label={$t('artifacts.video.player.mute')}
+							aria-pressed={muted} onclick={toggleMute}><VolumeX size={16} aria-hidden="true" /></button>
+						<input type="range" class="range range--touch min-w-0 flex-1" min="0" max="100" step="5"
+							value={volumePercent} aria-label={$t('artifacts.video.player.volume')} aria-valuetext={volumePercent + '%'}
+							oninput={(event) => setVolume(event.currentTarget.valueAsNumber / 100)} />
+					</div>
+				{/if}
+			</div>
 			<span class="video-player-grow"></span>
 			<button
 				type="button"
@@ -631,32 +670,6 @@ const poster = $derived(
 				{/if}
 			</button>
 		</div>
-		<div class="video-player-adjustments">
-			<Gauge size={16} aria-hidden="true" />
-			<input type="range" class="range range--touch min-w-0 flex-1" min="0" max={rates.length - 1} step="1"
-				value={rates.indexOf(speed)} aria-label={$t('artifacts.video.player.speed')} aria-valuetext={speedLabel}
-				oninput={(event) => {
-					speed = rates[event.currentTarget.valueAsNumber];
-					if (videoEl) videoEl.playbackRate = speed;
-				}} />
-			<span aria-hidden="true">{speedLabel}</span>
-			<button bind:this={volumeTrigger} type="button" class="btn-ghost btn-sm btn-touch"
-				aria-label={$t('artifacts.video.player.volume')} aria-expanded={volumeOpen}
-				aria-controls={volumeOpen ? helpId + '-volume' : undefined} onclick={toggleVolumePopup}>
-				<Volume2 size={16} aria-hidden="true" />
-				<span class="video-volume-label">{$t('artifacts.video.player.volume')}</span>
-			</button>
-			{#if volumeOpen}
-				<label class="popover-surface video-volume-popup" id={helpId + '-volume'}>
-					<span>{$t('artifacts.video.player.volume')}</span>
-					<input bind:this={volumeSlider} class="range range--touch min-w-0 flex-1" type="range" min="0" max="100" step="1"
-						aria-label={$t('artifacts.video.player.volume')} aria-valuetext={Math.round((muted ? 0 : volume) * 100) + '%'}
-						value={Math.round((muted ? 0 : volume) * 100)}
-						oninput={(event) => setVolume(event.currentTarget.valueAsNumber / 100)} />
-					<span aria-hidden="true">{Math.round((muted ? 0 : volume) * 100)}%</span>
-				</label>
-			{/if}
-		</div>
 	</div>
 	<span class="sr-only" role="status" aria-atomic="true" data-testid="video-player-status"
 		>{announcement}</span
@@ -666,7 +679,6 @@ const poster = $derived(
 
 <style>
 	.video-player {
-		container-type: inline-size;
 		position: relative;
 		display: block;
 		width: 100%;
@@ -715,25 +727,55 @@ const poster = $derived(
 		pointer-events: none;
 	}
 
-	.video-player-adjustments,
-	.video-volume-popup {
+	/* The fullscreen element owns the flyout, so its controls stay in the top layer. */
+	.video-setting-popup {
+		--popup-width: min(13rem, calc(100% - 8px));
+		position: absolute;
+		z-index: 1;
+		inset-block-end: calc(100% + var(--space-xs));
+		left: clamp(4px, calc(var(--trigger-x) - var(--popup-width) / 2), calc(100% - var(--popup-width) - 4px));
+		width: var(--popup-width);
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) max-content;
+		align-items: center;
+		padding: var(--space-xs) var(--space-sm);
+		font-size: var(--text-xs);
+		font-variant-numeric: tabular-nums;
+		transition: opacity var(--duration-micro) var(--ease-out),
+			transform var(--duration-micro) var(--ease-out),
+			display var(--duration-micro) allow-discrete;
+	}
+
+	.video-setting-popup[hidden] {
+		display: none;
+		opacity: 0;
+		transform: translateY(3px);
+	}
+
+	@starting-style {
+		.video-setting-popup:not([hidden]) {
+			opacity: 0;
+			transform: translateY(3px);
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.video-setting-popup {
+			transition: none;
+		}
+	}
+
+	.video-setting-popup > input,
+	.video-volume-level {
+		grid-column: 1 / -1;
+	}
+
+	.video-volume-level {
 		display: flex;
 		align-items: center;
 		gap: var(--space-xs);
-		min-width: 0;
-		font-variant-numeric: tabular-nums;
 	}
 
-	.video-player-adjustments {
-		position: relative;
-		padding-inline-start: var(--space-xs);
-	}
-
-	.video-volume-popup {
-		position: absolute;
-		inset: auto 0 100% 0;
-		padding-inline: var(--space-sm);
-	}
 
 	.video-player-scrubber {
 		display: flex;
@@ -833,6 +875,7 @@ const poster = $derived(
 	}
 
 	.video-player-buttons {
+		position: relative;
 		display: flex;
 		align-items: center;
 		gap: 0.375rem;
@@ -841,23 +884,6 @@ const poster = $derived(
 
 	.video-player-grow {
 		flex: 1 1 auto;
-	}
-
-	@container (min-width: 24rem) {
-		.video-player-controls {
-			display: grid;
-			grid-template-columns: max-content minmax(0, 1fr);
-		}
-
-		.video-player-scrubber {
-			grid-column: 1 / -1;
-		}
-	}
-
-	@container (max-width: 15rem) {
-		.video-volume-label {
-			display: none;
-		}
 	}
 
 	/* Preserve the full touch targets in narrow portrait cards. */
