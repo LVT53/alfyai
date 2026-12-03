@@ -46,6 +46,7 @@ let {
 	label = null,
 	nextEditsNote = false,
 	canRestore = false,
+	restoreLabel = undefined,
 	restoreDisabledReason = null,
 	restoreQuestion = null,
 	restoring = false,
@@ -87,6 +88,7 @@ let {
 	/** Naming the newest version closes its burst: say that the next edits start a new one. */
 	nextEditsNote?: boolean;
 	canRestore?: boolean;
+	restoreLabel?: string | undefined;
 	/** Why Restore is not offered right now (offline, conflict): the words shown in its place. */
 	restoreDisabledReason?: string | null;
 	/** Set while the question is open: the lines it says (the first is the question itself). */
@@ -266,7 +268,7 @@ const counter = $derived(
 							onclick={onAskRestore}
 						>
 							<RotateCcw size={14} strokeWidth={2} aria-hidden="true" />
-							{$t('artifacts.history.restore')}
+							{restoreLabel ?? $t('artifacts.history.restore')}
 						</button>
 					{:else if restoreDisabledReason}
 						<span class="note" data-testid="history-restore-note">{restoreDisabledReason}</span>
@@ -281,7 +283,7 @@ const counter = $derived(
 	</div>
 
 	{#if restoreQuestion !== null}
-		<div class="question" role="group" aria-label={$t('artifacts.history.restore')} data-testid="history-restore-question">
+		<div class="question" role="group" aria-label={restoreLabel ?? $t('artifacts.history.restore')} data-testid="history-restore-question">
 			{#each restoreQuestion as line, index (index)}
 				<p class="question-line" class:question-main={index === 0}>{line}</p>
 			{/each}
@@ -301,7 +303,7 @@ const counter = $derived(
 					onclick={onConfirmRestore}
 				>
 					<RotateCcw size={12} strokeWidth={2} aria-hidden="true" />
-					{$t('artifacts.history.restore')}
+					{restoreLabel ?? $t('artifacts.history.restore')}
 				</button>
 			</div>
 		</div>

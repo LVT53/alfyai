@@ -28,6 +28,7 @@ import {
 	entryA11yName,
 	entryDetail,
 	entryHeadline,
+	isDocumentAlfyChange,
 	entrySpanLabel,
 	entryTimeLabel,
 	statusLabel,
@@ -62,6 +63,9 @@ let {
 	onFilter,
 	onOlder,
 	onReview = undefined,
+	onUndoChange = undefined,
+	undoBusy = false,
+	undoProblem = null,
 	onFromChat = undefined,
 	onDismissHelp = undefined,
 }: {
@@ -86,6 +90,9 @@ let {
 	onActivate: (key: string) => void;
 	onFilter: (filter: RailFilter) => void;
 	onOlder: () => void;
+	onUndoChange?: ((entry: RailEntry) => void) | undefined;
+	undoBusy?: boolean;
+	undoProblem?: { key: string; message: string } | null;
 	onReview?: ((entry: RailEntry) => void) | undefined;
 	onFromChat?: ((entry: RailEntry) => void) | undefined;
 	onDismissHelp?: (() => void) | undefined;
@@ -156,7 +163,7 @@ const tabStopKey = $derived(
 );
 
 function momentCanReview(entry: RailEntry): boolean {
-	return entry.type === "moment" && entry.moment.status === "waiting";
+	return artifactKind !== "document" && entry.type === "moment" && entry.moment.status === "waiting";
 }
 
 /** An Image moment's picture: its rail row carries the thumbnail (plan 2b T4). A folded step has none of its own. */
@@ -215,6 +222,7 @@ function fromChat(entry: RailEntry): boolean {
 				</div>
 				{#each group.entries as entry (entry.key)}
 					{@const selected = entry.key === selectedKey}
+					{@const undoable = isDocumentAlfyChange(entry, artifactKind)}
 					{@const headline = entryHeadline(entry, ctx, artifactKind)}
 					{@const detail = entryDetail(entry, ctx, artifactKind)}
 					{@const span = entry.type === 'moment' ? entrySpanLabel(entry.startedAt, entry.at, ctx) : null}
@@ -230,6 +238,7 @@ function fromChat(entry: RailEntry): boolean {
 							id={optionId(entry.key)}
 							class="option"
 							class:selected
+							class:with-alfy-summary={detail !== null && isDocumentAlfyChange(entry, artifactKind)}
 							role="option"
 							aria-selected={selected}
 							aria-label={entryA11yName(entry, ctx, artifactKind)}
@@ -285,7 +294,7 @@ function fromChat(entry: RailEntry): boolean {
 										<span class="detail">{detail}</span>
 									{/if}
 									<span class="markers">
-										{#if entry.type === 'moment' && entry.moment.status}
+										{#if artifactKind !== 'document' && entry.type === 'moment' && entry.moment.status}
 											<span class="pill pill-{entry.moment.status}">{statusLabel(entry.moment.status, ctx.t)}</span>
 										{/if}
 										{#if entry.sameAsNow}
@@ -296,15 +305,20 @@ function fromChat(entry: RailEntry): boolean {
 										{#if entry.type === 'moment' && entry.moment.restoredHere[0]}
 											<span class="marker">{$t('artifacts.history.restoredFromHere', { when: whenLabel(entry.moment.restoredHere[0].at, ctx) })}</span>
 										{/if}
-										{#if entry.type === 'moment' && entry.moment.undoneBy && !entry.moment.fold}
+										{#if artifactKind !== 'document' && entry.type === 'moment' && entry.moment.undoneBy && !entry.moment.fold}
 											<span class="marker">{$t('artifacts.history.undoneLater', { when: whenLabel(entry.moment.undoneBy.at, ctx) })}</span>
 										{/if}
 									</span>
 								</span>
 							</span>
 						</div>
-						{#if (momentCanReview(entry) && onReview) || (fromChat(entry) && onFromChat && selected)}
+						{#if (undoable && onUndoChange) || (momentCanReview(entry) && onReview) || (fromChat(entry) && onFromChat && selected)}
 							<span class="links">
+								{#if undoable && onUndoChange}
+									<button type="button" class="link" data-testid="history-undo-change" disabled={undoBusy} onclick={() => onUndoChange(entry)}>
+										{$t('artifacts.document.changes.undoThis')}
+									</button>
+								{/if}
 								{#if momentCanReview(entry) && onReview}
 									<button type="button" class="link link-review" data-testid="history-review" onclick={() => onReview(entry)}>
 										{$t('artifacts.history.review')} ›
@@ -316,6 +330,9 @@ function fromChat(entry: RailEntry): boolean {
 									</button>
 								{/if}
 							</span>
+						{/if}
+						{#if undoProblem?.key === entry.key}
+							<p class="detail" role="status">{undoProblem.message}</p>
 						{/if}
 					</div>
 				{/each}
@@ -554,7 +571,8 @@ function fromChat(entry: RailEntry): boolean {
 		display: none;
 	}
 
-	.option.selected .secondary {
+	.option.selected .secondary,
+	.option.with-alfy-summary .secondary {
 		display: flex;
 		flex-direction: column;
 		gap: 0.25rem;

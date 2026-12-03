@@ -1076,6 +1076,9 @@ const artifactsDict = {
 		"artifacts.history.momentNext": "Next version",
 		"artifacts.history.previewError": "Couldn't load this version.",
 		"artifacts.history.restore": "Restore",
+		"artifacts.history.restoreVersion": "Restore this version",
+		"artifacts.history.changedSince": "This part changed since. Use Restore.",
+		"artifacts.history.undoChangeFailed": "Could not undo this change.",
 		"artifacts.history.restoreQ":
 			"Bring back {when}? What you have now stays in History.",
 		"artifacts.history.restoreQNamed":
@@ -2131,6 +2134,11 @@ const artifactsDict = {
 		"artifacts.history.previewError":
 			"Nem sikerült betölteni ezt a változatot.",
 		"artifacts.history.restore": "Visszaállítás",
+		"artifacts.history.restoreVersion": "E változat visszaállítása",
+		"artifacts.history.changedSince":
+			"Ez a rész azóta megváltozott. Állítsd vissza a változatot.",
+		"artifacts.history.undoChangeFailed":
+			"Nem sikerült visszavonni a módosítást.",
 		"artifacts.history.restoreQ":
 			"Visszaállítod ezt a változatot ({when})? A mostani megmarad az előzményekben.",
 		"artifacts.history.restoreQNamed":

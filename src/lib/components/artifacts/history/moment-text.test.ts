@@ -182,7 +182,7 @@ describe("entryHeadline: who did what, in the reader's language", () => {
 					author: "alfy",
 					text: "Moved the museum to Thursday",
 				},
-				"Alfy: Moved the museum to Thursday",
+				"Alfy changed it",
 			],
 			[
 				{ versionNumber: 3, kind: "alfy_edit", author: "alfy", text: null },
@@ -190,7 +190,7 @@ describe("entryHeadline: who did what, in the reader's language", () => {
 			],
 			[
 				{ versionNumber: 3, kind: "alfy_reply_edit", author: "alfy" },
-				"Alfy changed it, answering your comment",
+				"Alfy changed it",
 			],
 			[
 				{
@@ -313,7 +313,7 @@ describe("entryHeadline: who did what, in the reader's language", () => {
 				entry({ versionNumber: 3, kind: "alfy_reply_edit", author: "alfy" }),
 				c,
 			),
-		).toBe("Alfy módosította, válaszul a megjegyzésedre");
+		).toBe("Alfy módosította");
 		expect(
 			entryHeadline(
 				entry({
@@ -598,7 +598,7 @@ describe("statusLabel and the option's accessible name", () => {
 			}),
 		);
 		expect(entryA11yName(entry, c)).toBe(
-			"Yesterday 10:12, Alfy: Rainy-day plan. New: “Rain”. Undone.",
+			"Yesterday 10:12, Alfy changed 1 part. Rainy-day plan.",
 		);
 	});
 

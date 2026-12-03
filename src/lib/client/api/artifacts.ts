@@ -944,23 +944,28 @@ export async function fetchArtifactVersions(
 	artifactId: string,
 	conversationId?: string | null,
 	fetchImpl: FetchLike = fetch,
+	before?: number,
 ): Promise<ArtifactVersionSummary[]> {
+	const query = new URLSearchParams(withConversationQuery(conversationId));
+	if (before !== undefined) query.set("before", String(before));
+	const path = `/api/artifacts/${encodeURIComponent(artifactId)}/versions`;
 	const payload = await requestJson<{
 		ok: true;
 		versions: ArtifactVersionSummary[];
 	}>(
-		`/api/artifacts/${encodeURIComponent(artifactId)}/versions${withConversationQuery(conversationId)}`,
+		query.size ? `${path}?${query}` : path,
 		undefined,
 		"Failed to load the version history",
 		fetchImpl,
 	);
 	// Newest first: the top row IS the current version.
-	announceArtifactVersion(
-		artifactId,
-		payload.versions[0]?.versionNumber,
-		null,
-		{ author: payload.versions[0]?.author },
-	);
+	if (before === undefined)
+		announceArtifactVersion(
+			artifactId,
+			payload.versions[0]?.versionNumber,
+			null,
+			{ author: payload.versions[0]?.author },
+		);
 	return payload.versions;
 }
 

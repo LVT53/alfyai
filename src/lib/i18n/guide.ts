@@ -117,7 +117,7 @@ const guideDict = {
 			"Make an Excel sheet for our monthly household budget.",
 		"guide.entry.history.name": "History",
 		"guide.entry.history.line":
-			"Compare and restore earlier versions of Documents and files Alfy made.",
+			"Every version is kept. Compare, restore, or undo one of Alfy's changes.",
 
 		// ── It knows you ───────────────────────────────────────────────────
 		"guide.entry.memory.name": "Memory",
@@ -312,7 +312,7 @@ const guideDict = {
 			"Készíts Excel-táblázatot a havi háztartási költségvetésünkhöz.",
 		"guide.entry.history.name": "Előzmények",
 		"guide.entry.history.line":
-			"Hasonlítsd össze és állítsd vissza a dokumentumok és az Alfy által készített fájlok korábbi változatait.",
+			"Minden változat megmarad. Vesd össze, állítsd vissza, vagy vond vissza Alfy egy módosítását.",
 
 		// ── It knows you ───────────────────────────────────────────────────
 		"guide.entry.memory.name": "Memória",

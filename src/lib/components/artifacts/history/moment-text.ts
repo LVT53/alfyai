@@ -153,6 +153,19 @@ export function statusLabel(
 	}
 }
 
+export function isDocumentAlfyChange(
+	entry: RailEntry,
+	kind: ArtifactKind,
+): boolean {
+	return (
+		kind === "document" &&
+		entry.author === "alfy" &&
+		(entry.kind === "alfy_edit" ||
+			entry.kind === "alfy_reply_edit" ||
+			entry.kind === "alfy_turn")
+	);
+}
+
 /**
  * Who did what, as one headline (versioning.md §3.2). A folded step ("You undid
  * it") is shorter than the same row standing alone ("You undid Alfy's change
@@ -166,6 +179,22 @@ export function entryHeadline(
 ): string {
 	const { t } = ctx;
 	const text = entry.text?.trim() ? entry.text.trim() : null;
+	if (isDocumentAlfyChange(entry, artifactKind)) {
+		const detail = entry.moment.detail;
+		if (entry.type === "moment" && detail.type === "document") {
+			const count =
+				detail.changed.count + detail.added.count + detail.removed.count;
+			return t(
+				count === 1
+					? "artifacts.document.changes.titleOne"
+					: "artifacts.document.changes.title",
+				{ count },
+			);
+		}
+		if (entry.type === "moment" && entry.kind !== "alfy_turn") {
+			return t("artifacts.history.moment.alfyEditFallback");
+		}
+	}
 	switch (entry.kind) {
 		case "first_draft":
 			// Each kind's first version in its own words: a board is made, a picture
@@ -253,6 +282,8 @@ export function entryDetail(
 ): string | null {
 	const { t } = ctx;
 	const detail = entry.moment.detail;
+	if (isDocumentAlfyChange(entry, artifactKind))
+		return entry.text?.trim() || null;
 	if (entry.type === "step") return null;
 	switch (detail.type) {
 		case "none":
@@ -363,7 +394,11 @@ export function entryA11yName(
 	);
 	const detail = entryDetail(entry, ctx, artifactKind);
 	if (detail) parts.push(`${detail}.`);
-	if (entry.type === "moment" && entry.moment.status) {
+	if (
+		artifactKind !== "document" &&
+		entry.type === "moment" &&
+		entry.moment.status
+	) {
 		parts.push(`${statusLabel(entry.moment.status, ctx.t)}.`);
 	}
 	if (entryIsNow(entry)) {

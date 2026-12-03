@@ -53,6 +53,7 @@ import {
 	type HistoryPreviewState,
 } from "./history-previews";
 import MomentPreviewToolbar from "./MomentPreviewToolbar.svelte";
+import { undoDocumentHistoryMoment } from "./document-history-undo";
 import MomentRail from "./MomentRail.svelte";
 import {
 	entryDetail,
@@ -379,7 +380,7 @@ const restoreLines = $derived.by(() => {
 				: $t("artifacts.history.restoreElsewhereGeneric"),
 		);
 	}
-	if (restoreTakesWaiting) lines.push($t("artifacts.history.restoreWaiting"));
+	if (kind !== "document" && restoreTakesWaiting) lines.push($t("artifacts.history.restoreWaiting"));
 	return lines;
 });
 
@@ -781,9 +782,31 @@ async function landOnTop() {
 	compare = "step";
 }
 
+let undoBusy = $state(false);
+let undoProblem = $state<{ key: string; message: string } | null>(null);
+
+async function undoHistoryChange(entry: RailEntry): Promise<void> {
+	if (undoBusy || restoring) return;
+	undoBusy = true;
+	undoProblem = null;
+	try {
+		const result = await undoDocumentHistoryMoment(artifactId, conversationId, entry);
+		if (typeof result === "object") {
+			onRestored?.(result.version);
+			await landOnTop();
+			return;
+		}
+		undoProblem = { key: entry.key, message: $t(result === "changed" ? "artifacts.history.changedSince" : "artifacts.history.undoChangeFailed") };
+	} catch {
+		undoProblem = { key: entry.key, message: $t("artifacts.history.undoChangeFailed") };
+	} finally {
+		undoBusy = false;
+	}
+}
+
 async function confirmRestore() {
 	const entry = selected;
-	if (!entry || restoring || !canRestore) return;
+	if (!entry || restoring || undoBusy || !canRestore) return;
 	restoring = true;
 	restoreProblem = null;
 	// The toast's Undo brings back the row the restore sat on top of.
@@ -959,6 +982,7 @@ const oneVersion = $derived(status === "ready" && allEntries.length === 1);
 			label={selected.label}
 			{nextEditsNote}
 			canRestore={canRestore && !isPhone}
+			restoreLabel={kind === "document" ? $t("artifacts.history.restoreVersion") : undefined}
 			{restoreDisabledReason}
 			restoreQuestion={restoreOpen && !isPhone ? restoreLines : null}
 			{restoring}
@@ -1033,6 +1057,9 @@ const oneVersion = $derived(status === "ready" && allEntries.length === 1);
 		onFilter={chooseFilter}
 		onOlder={loadOlder}
 		{onReview}
+		onUndoChange={kind === "document" ? (entry) => void undoHistoryChange(entry) : undefined}
+		{undoBusy}
+		{undoProblem}
 		{onFromChat}
 		onDismissHelp={handleDismissHelp}
 	/>
@@ -1181,7 +1208,7 @@ const oneVersion = $derived(status === "ready" && allEntries.length === 1);
 		</div>
 		{#snippet footer()}
 			{#if view === 'preview' && selected && restoreOpen && restoreLines}
-				<div class="bar-question" role="group" aria-label={$t('artifacts.history.restore')} data-testid="history-restore-question">
+				<div class="bar-question" role="group" aria-label={$t(kind === 'document' ? 'artifacts.history.restoreVersion' : 'artifacts.history.restore')} data-testid="history-restore-question">
 					{#each restoreLines as line, index (index)}
 						<p class="bar-question-line" class:bar-question-main={index === 0}>{line}</p>
 					{/each}
@@ -1194,7 +1221,7 @@ const oneVersion = $derived(status === "ready" && allEntries.length === 1);
 						</button>
 						<button type="button" class="btn-primary" data-testid="history-restore-confirm" disabled={restoring} onclick={confirmRestore} {@attach focusOnMount}>
 							<RotateCcw size={14} strokeWidth={2} aria-hidden="true" />
-							{$t('artifacts.history.restore')}
+							{$t(kind === 'document' ? 'artifacts.history.restoreVersion' : 'artifacts.history.restore')}
 						</button>
 					</div>
 				</div>
@@ -1222,7 +1249,7 @@ const oneVersion = $derived(status === "ready" && allEntries.length === 1);
 					{#if canRestore}
 						<button type="button" class="bar-restore" data-testid="history-restore" onclick={askRestore}>
 							<RotateCcw size={16} strokeWidth={2} aria-hidden="true" />
-							{$t('artifacts.history.restore')}
+							{$t(kind === 'document' ? 'artifacts.history.restoreVersion' : 'artifacts.history.restore')}
 						</button>
 					{:else if restoreDisabledReason}
 						<span class="same-note">{restoreDisabledReason}</span>
