@@ -1303,11 +1303,6 @@ function highlightParts(value: string | null | undefined): HighlightPart[] {
 		border-bottom: 1px solid var(--border-default);
 	}
 
-	.chips--scroll > .chip {
-		flex: none;
-		min-inline-size: var(--hit);
-	}
-
 	.chips--fade {
 		mask-image: linear-gradient(to right, transparent, black 10px, black calc(100% - 10px), transparent);
 	}

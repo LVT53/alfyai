@@ -145,6 +145,10 @@
 }
 
 @media (max-width: 767.98px) {
+	.chip.chip--toolbar.incognito-chip {
+		min-width: 44px;
+	}
+
 	.composer-quote-remove,
 	.composer-peek button {
 		min-width: 44px;
