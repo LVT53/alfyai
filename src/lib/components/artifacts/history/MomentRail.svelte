@@ -28,7 +28,9 @@ import {
 	entryA11yName,
 	entryDetail,
 	entryHeadline,
-	isDocumentAlfyChange,
+	isAlfyHistoryChange,
+	entrySummary,
+	hasMomentUndo,
 	entrySpanLabel,
 	entryTimeLabel,
 	statusLabel,
@@ -62,7 +64,6 @@ let {
 	onActivate,
 	onFilter,
 	onOlder,
-	onReview = undefined,
 	onUndoChange = undefined,
 	undoBusy = false,
 	undoProblem = null,
@@ -93,7 +94,6 @@ let {
 	onUndoChange?: ((entry: RailEntry) => void) | undefined;
 	undoBusy?: boolean;
 	undoProblem?: { key: string; message: string } | null;
-	onReview?: ((entry: RailEntry) => void) | undefined;
 	onFromChat?: ((entry: RailEntry) => void) | undefined;
 	onDismissHelp?: (() => void) | undefined;
 } = $props();
@@ -162,10 +162,6 @@ const tabStopKey = $derived(
 	findRailEntry(groups, selectedKey)?.key ?? groups[0]?.entries[0]?.key ?? null,
 );
 
-function momentCanReview(entry: RailEntry): boolean {
-	return artifactKind !== "document" && entry.type === "moment" && entry.moment.status === "waiting";
-}
-
 /** An Image moment's picture: its rail row carries the thumbnail (plan 2b T4). A folded step has none of its own. */
 function thumbOf(entry: RailEntry): string | null {
 	return entry.type === "moment" && entry.moment.detail.type === "image"
@@ -222,9 +218,10 @@ function fromChat(entry: RailEntry): boolean {
 				</div>
 				{#each group.entries as entry (entry.key)}
 					{@const selected = entry.key === selectedKey}
-					{@const undoable = isDocumentAlfyChange(entry, artifactKind)}
+					{@const undoable = isAlfyHistoryChange(entry, artifactKind)}
 					{@const headline = entryHeadline(entry, ctx, artifactKind)}
 					{@const detail = entryDetail(entry, ctx, artifactKind)}
+					{@const summary = entrySummary(entry, artifactKind)}
 					{@const span = entry.type === 'moment' ? entrySpanLabel(entry.startedAt, entry.at, ctx) : null}
 					{@const thumb = thumbOf(entry)}
 					<div
@@ -238,7 +235,7 @@ function fromChat(entry: RailEntry): boolean {
 							id={optionId(entry.key)}
 							class="option"
 							class:selected
-							class:with-alfy-summary={detail !== null && isDocumentAlfyChange(entry, artifactKind)}
+							class:with-alfy-summary={undoable && (detail !== null || summary !== null)}
 							role="option"
 							aria-selected={selected}
 							aria-label={entryA11yName(entry, ctx, artifactKind)}
@@ -269,9 +266,6 @@ function fromChat(entry: RailEntry): boolean {
 							{/if}
 							<span class="option-body">
 								<span class="line1">
-									{#if momentCanReview(entry)}
-										<span class="waiting-dot" aria-hidden="true"></span>
-									{/if}
 									{#if entry.label}
 										<span class="headline named">
 											<Bookmark size={12} strokeWidth={2.2} aria-hidden="true" />
@@ -290,11 +284,12 @@ function fromChat(entry: RailEntry): boolean {
 									{#if entry.label}
 										<span class="detail">{headline}</span>
 									{/if}
+									{#if summary}<span class="detail">{summary}</span>{/if}
 									{#if detail}
 										<span class="detail">{detail}</span>
 									{/if}
 									<span class="markers">
-										{#if artifactKind !== 'document' && entry.type === 'moment' && entry.moment.status}
+										{#if !hasMomentUndo(artifactKind) && entry.type === 'moment' && entry.moment.status}
 											<span class="pill pill-{entry.moment.status}">{statusLabel(entry.moment.status, ctx.t)}</span>
 										{/if}
 										{#if entry.sameAsNow}
@@ -305,23 +300,18 @@ function fromChat(entry: RailEntry): boolean {
 										{#if entry.type === 'moment' && entry.moment.restoredHere[0]}
 											<span class="marker">{$t('artifacts.history.restoredFromHere', { when: whenLabel(entry.moment.restoredHere[0].at, ctx) })}</span>
 										{/if}
-										{#if artifactKind !== 'document' && entry.type === 'moment' && entry.moment.undoneBy && !entry.moment.fold}
+										{#if !hasMomentUndo(artifactKind) && entry.type === 'moment' && entry.moment.undoneBy && !entry.moment.fold}
 											<span class="marker">{$t('artifacts.history.undoneLater', { when: whenLabel(entry.moment.undoneBy.at, ctx) })}</span>
 										{/if}
 									</span>
 								</span>
 							</span>
 						</div>
-						{#if (undoable && onUndoChange) || (momentCanReview(entry) && onReview) || (fromChat(entry) && onFromChat && selected)}
+						{#if (undoable && onUndoChange) || (fromChat(entry) && onFromChat && selected)}
 							<span class="links">
 								{#if undoable && onUndoChange}
 									<button type="button" class="btn-secondary btn-sm" data-testid="history-undo-change" disabled={undoBusy} onclick={() => onUndoChange(entry)}>
 										{$t('artifacts.document.changes.undoThis')}
-									</button>
-								{/if}
-								{#if momentCanReview(entry) && onReview}
-									<button type="button" class="link link-review" data-testid="history-review" onclick={() => onReview(entry)}>
-										{$t('artifacts.history.review')} ›
 									</button>
 								{/if}
 								{#if fromChat(entry) && onFromChat && selected}
@@ -502,14 +492,6 @@ function fromChat(entry: RailEntry): boolean {
 		min-width: 0;
 	}
 
-	.waiting-dot {
-		flex: 0 0 auto;
-		align-self: center;
-		width: 0.375rem;
-		height: 0.375rem;
-		border-radius: var(--radius-full);
-		background: var(--accent);
-	}
 
 	.headline {
 		flex: 1 1 auto;
@@ -637,9 +619,6 @@ function fromChat(entry: RailEntry): boolean {
 		cursor: pointer;
 	}
 
-	.link-review {
-		color: var(--accent-text);
-	}
 
 	.link:hover {
 		text-decoration: underline;

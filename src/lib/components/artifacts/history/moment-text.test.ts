@@ -457,6 +457,38 @@ describe("entryDetail: what changed, as a noun phrase that serves both authors",
 		).toBeNull();
 	});
 
+	it("announces the board count, Alfy's summary, and each detail without review status", () => {
+		const entry = momentEntry(
+			makeMoment({
+				versionNumber: 2,
+				kind: "alfy_edit",
+				author: "alfy",
+				text: "Planned Sunday",
+				status: "waiting",
+				detail: {
+					type: "canvas",
+					blocksTouched: 2,
+					blocksMoved: 1,
+					blocksReparented: 0,
+					blocksAdded: { count: 0, first: null },
+					blocksChanged: { count: 2, first: "Museum" },
+					blocksRemoved: { count: 0, first: null },
+					arrowsAdded: 0,
+					arrowsChanged: 0,
+					arrowsRemoved: 0,
+				},
+			}),
+		);
+		expect(entryHeadline(entry, ctx(), "canvas")).toBe("Alfy changed 2 blocks");
+		expect(entryDetail(entry, ctx(), "canvas")).toBe("2 changed · 1 moved");
+		expect(entryA11yName(entry, ctx(), "canvas")).toContain(
+			"Planned Sunday. 2 changed · 1 moved.",
+		);
+		expect(entryA11yName(entry, ctx(), "canvas")).not.toContain(
+			"Waiting for you",
+		);
+	});
+
 	it("counts what a board's change touched", () => {
 		const c = ctx();
 		expect(
@@ -470,6 +502,7 @@ describe("entryDetail: what changed, as a noun phrase that serves both authors",
 							blocksChanged: { count: 0, first: null },
 							blocksRemoved: { count: 0, first: null },
 							blocksMoved: 3,
+							blocksTouched: 4,
 							blocksReparented: 0,
 							arrowsAdded: 0,
 							arrowsChanged: 0,

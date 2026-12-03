@@ -69,7 +69,7 @@ let rings = $derived(
 		const box = liveRect(id);
 		if (!box) return [];
 		const frame = byId.get(id)?.data.kind === "frame";
-		return [{ id, frame, box: frame ? grown(box, FRAME_RING_PADDING) : box }];
+		return [{ id, box: frame ? grown(box, FRAME_RING_PADDING) : box }];
 	}),
 );
 
@@ -165,8 +165,8 @@ onDestroy(() => {
 	{/each}
 	{#each view.ghosts as ghost (ghost.id)}
 		<div
-			class="ghost"
-			class:ghost--flash={flashingId === ghost.id}
+			class="board-ghost history-ghost"
+			class:is-current={flashingId === ghost.id}
 			data-testid="canvas-history-ghost"
 			data-node-id={ghost.id}
 			style:left="{ghost.rect.x}px"
@@ -174,15 +174,14 @@ onDestroy(() => {
 			style:width="{ghost.rect.width}px"
 			style:height="{ghost.rect.height}px"
 		>
-			{#if ghost.label}<span class="ghost-label">{ghost.label}</span>{/if}
+			{#if ghost.label}<span class="board-ghost-text history-ghost-text">{ghost.label}</span>{/if}
 			<span class="tag tag--removed">{labels.removed}</span>
 		</div>
 	{/each}
 	{#each rings as ring (ring.id)}
 		<div
-			class="ring"
-			class:ring--frame={ring.frame}
-			class:ring--flash={flashingId === ring.id}
+			class="board-ring history-ring"
+			class:is-current={flashingId === ring.id}
 			data-testid="canvas-history-ring"
 			data-node-id={ring.id}
 			style:left="{ring.box.x}px"
@@ -236,56 +235,18 @@ onDestroy(() => {
 		border-radius: calc(8px * var(--inv));
 	}
 
-	.ghost {
-		position: absolute;
-		box-sizing: border-box;
-		border: calc(2px * var(--inv)) dashed
-			color-mix(in srgb, var(--danger) 55%, transparent);
-		border-radius: calc(8px * var(--inv));
-		overflow: visible;
-		transition: background-color var(--duration-standard) var(--ease-out);
+	.history-ghost {
+		pointer-events: none;
+		padding: calc(6px * var(--inv)) calc(10px * var(--inv));
+		border-width: calc(2px * var(--inv));
 	}
 
-	.ghost--flash {
-		background-color: color-mix(in srgb, var(--danger) 10%, transparent);
-	}
-
-	.ghost-label {
-		position: absolute;
-		inset: calc(8px * var(--inv));
-		overflow: hidden;
-		color: var(--text-muted);
+	.history-ghost-text {
 		font-size: calc(12px * var(--inv));
-		line-height: 1.3;
-		text-overflow: ellipsis;
 	}
 
-	/* The ring: an outline in the author's colour, no fill, so the block stays legible. */
-	.ring {
-		position: absolute;
-		box-sizing: border-box;
-		border-radius: calc(10px * var(--inv));
-		box-shadow: 0 0 0 calc(3px * var(--inv))
-			color-mix(in srgb, var(--text-primary) 45%, transparent);
-		transition:
-			box-shadow var(--duration-standard) var(--ease-out),
-			background-color var(--duration-standard) var(--ease-out);
-	}
-
-	[data-tone='alfy'] .ring {
-		box-shadow: 0 0 0 calc(3px * var(--inv))
-			color-mix(in srgb, var(--accent-fill) 65%, transparent);
-	}
-
-	/* The stepper's stop: a deeper tint and a heavier ring for 900 ms. */
-	.ring--flash {
-		background-color: color-mix(in srgb, var(--text-primary) 8%, transparent);
-		box-shadow: 0 0 0 calc(4px * var(--inv)) var(--text-primary);
-	}
-
-	[data-tone='alfy'] .ring--flash {
-		background-color: var(--alfy-mark-arrive);
-		box-shadow: 0 0 0 calc(4px * var(--inv)) var(--accent-fill);
+	[data-tone='user'] .history-ring {
+		--ring: var(--text-primary);
 	}
 
 	/* At the block's top-right corner, the size of a button whatever the zoom: scaled by 1 / zoom from the corner it hangs from, then wholly above the block's top edge (a hair clear of it, so it never lies on the block's text) and 8 out past the corner. */

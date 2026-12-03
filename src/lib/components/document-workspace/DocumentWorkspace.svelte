@@ -649,12 +649,6 @@ function handleHistoryFromChat(messageId: string): void {
 	onShowChatMessage?.(messageId);
 }
 
-/** A waiting moment's "Review": leave History and step the review to that change. */
-function handleHistoryReview(): void {
-	closeHistory({ restoreFocus: false });
-	void tick().then(() => bodyPanelActions?.reviewPending?.());
-}
-
 // Another item (or none) is a different panel: History belongs to the one it opened for.
 $effect(() => {
 	activeBodyKey;
@@ -2609,7 +2603,6 @@ $effect(() => {
 						: undefined}
 					{onMarksContinue}
 					onDone={() => closeHistory()}
-					onReview={handleHistoryReview}
 					onRestored={handleHistoryRestored}
 					chatVersionIds={chatVersions && onShowChatMessage ? new Set(chatVersions.keys()) : null}
 					onFromChat={chatVersions && onShowChatMessage

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CanvasBody, CanvasNode } from "$lib/shared/artifacts/canvas";
+import { boardJson } from "$lib/shared/artifacts/canvas-body";
+import { prepareBoardHistoryUndo } from "./history-undo";
 import {
 	buildHistoryView,
 	FRAME_RING_PADDING,
@@ -340,5 +342,37 @@ describe("what the camera takes in", () => {
 		const same = body([SAT, LUNCH, MUSEUM]);
 		const view = buildHistoryView(same, same);
 		expect(focusRects(view, same.nodes)).toHaveLength(3);
+	});
+});
+
+describe("undoing a Board History moment", () => {
+	it("restores a removed block and its arrow without restoring the old camera", () => {
+		const arrow = { id: "route", source: LUNCH.id, target: MUSEUM.id };
+		const edited = note(MUSEUM.id, 420, 40, "An unrelated later edit");
+		const before = body([SAT, LUNCH, MUSEUM], [arrow]);
+		const after = body([SAT, MUSEUM]);
+		const current = { ...after, viewport: { x: 90, y: -3, zoom: 2 } };
+		const undo = prepareBoardHistoryUndo(boardJson(before), boardJson(after));
+		expect(undo?.matches(boardJson(current))).toBe(true);
+		expect(undo?.matches(boardJson({ ...current, nodes: [SAT, edited] }))).toBe(
+			false,
+		);
+		const restored = undo?.reverse(boardJson(current));
+		expect(restored && JSON.parse(restored)).toMatchObject({
+			viewport: current.viewport,
+			edges: [arrow],
+			nodes: expect.arrayContaining([
+				expect.objectContaining({ id: LUNCH.id, parentId: SAT.id }),
+			]),
+		});
+	});
+
+	it("rejects removing a frame that acquired a new child in a later save", () => {
+		const before = body([MUSEUM]);
+		const after = body([SAT, MUSEUM]);
+		const current = body([SAT, LUNCH, MUSEUM]);
+		const undo = prepareBoardHistoryUndo(boardJson(before), boardJson(after));
+		expect(undo?.matches(boardJson(current))).toBe(true);
+		expect(undo?.reverse(boardJson(current))).toBeNull();
 	});
 });

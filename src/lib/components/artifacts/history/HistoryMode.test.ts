@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from "@testing-library/svelte";
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from "@testing-library/svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { uiLanguage } from "$lib/stores/settings";
 import { artifactHistoryHelpDismissed } from "$lib/stores/ui";
@@ -27,9 +33,13 @@ vi.mock("$lib/client/api/artifacts", () => ({
 vi.mock("./history-previews", () => ({
 	HISTORY_PREVIEWS: {
 		document: () => import("./__fixtures__/FakeVersionPreview.svelte"),
+		canvas: () => import("./__fixtures__/FakeVersionPreview.svelte"),
 	},
 	kindHasHistory: () => true,
 }));
+
+const undo = vi.hoisted(() => vi.fn());
+vi.mock("./history-undo", () => ({ undoHistoryMoment: undo }));
 
 import HistoryMode from "./HistoryMode.svelte";
 
@@ -243,4 +253,29 @@ describe("HistoryMode when a version's preview fails (plan 2b T4 fix round 1)", 
 		await waitFor(() => expect(selectedOption()?.dataset.key).toBe("m:v1"));
 		expect(await screen.findByTestId("history-restore")).toBeTruthy();
 	});
+});
+
+it("offers Board undo on an older Alfy moment and explains a changed block", async () => {
+	api.fetchArtifactHistory.mockResolvedValue({
+		ok: true,
+		artifactKind: "canvas",
+		moments: moments(),
+		older: false,
+		nextBefore: null,
+		newestVersion: 4,
+		newestHash: "hash-4",
+	});
+	undo.mockResolvedValue("changed");
+	render(HistoryMode, {
+		artifactId: "board-1",
+		kind: "canvas",
+		title: "Trip board",
+		conversationId: "chat-1",
+		onDone: vi.fn(),
+	});
+	await fireEvent.click(await screen.findByTestId("history-undo-change"));
+	expect(
+		await screen.findByText("These blocks changed since. Use Restore."),
+	).toBeTruthy();
+	expect(screen.queryByTestId("history-review")).toBeNull();
 });

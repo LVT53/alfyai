@@ -153,17 +153,33 @@ export function statusLabel(
 	}
 }
 
-export function isDocumentAlfyChange(
+export function hasMomentUndo(kind: ArtifactKind): boolean {
+	return kind === "document" || kind === "canvas";
+}
+
+export function isAlfyHistoryChange(
 	entry: RailEntry,
 	kind: ArtifactKind,
 ): boolean {
 	return (
-		kind === "document" &&
+		hasMomentUndo(kind) &&
 		entry.author === "alfy" &&
 		(entry.kind === "alfy_edit" ||
 			entry.kind === "alfy_reply_edit" ||
 			entry.kind === "alfy_turn")
 	);
+}
+
+export function entrySummary(
+	entry: RailEntry,
+	kind: ArtifactKind,
+): string | null {
+	return kind === "canvas" && isAlfyHistoryChange(entry, kind)
+		? (
+				entry.text ??
+				(entry.kind === "alfy_turn" ? entry.moment.steps.at(-1)?.text : null)
+			)?.trim() || null
+		: null;
 }
 
 /**
@@ -179,7 +195,21 @@ export function entryHeadline(
 ): string {
 	const { t } = ctx;
 	const text = entry.text?.trim() ? entry.text.trim() : null;
-	if (isDocumentAlfyChange(entry, artifactKind)) {
+	if (artifactKind === "canvas" && isAlfyHistoryChange(entry, artifactKind)) {
+		const detail =
+			entry.type === "step" ? entry.step?.detail : entry.moment.detail;
+		if (detail?.type === "canvas") {
+			const count = detail.blocksTouched;
+			return t(
+				count === 1
+					? "artifacts.canvas.changes.titleOne"
+					: "artifacts.canvas.changes.title",
+				{ count },
+			);
+		}
+		return t("artifacts.history.canvasAlfyChange");
+	}
+	if (artifactKind === "document" && isAlfyHistoryChange(entry, artifactKind)) {
 		const detail = entry.moment.detail;
 		if (entry.type === "moment" && detail.type === "document") {
 			const count =
@@ -281,10 +311,11 @@ export function entryDetail(
 	artifactKind: ArtifactKind = "document",
 ): string | null {
 	const { t } = ctx;
-	const detail = entry.moment.detail;
-	if (isDocumentAlfyChange(entry, artifactKind))
+	const detail = entry.step?.detail ?? entry.moment.detail;
+	if (artifactKind === "document" && isAlfyHistoryChange(entry, artifactKind))
 		return entry.text?.trim() || null;
-	if (entry.type === "step") return null;
+	if (entry.type === "step" && entry.step?.detail?.type !== "canvas")
+		return null;
 	switch (detail.type) {
 		case "none":
 			return null;
@@ -337,7 +368,6 @@ export function entryDetail(
 			return parts.join(" · ");
 		}
 		case "canvas": {
-			void artifactKind;
 			const added = detail.blocksAdded.count + detail.arrowsAdded;
 			const changed =
 				detail.blocksChanged.count +
@@ -365,7 +395,9 @@ export function entryDetail(
 					t("artifacts.history.detail.canvasRemoved", { count: removed }),
 				);
 			}
-			return parts.length > 0 ? parts.join(", ") : null;
+			return parts.length > 0
+				? parts.join(isAlfyHistoryChange(entry, artifactKind) ? " · " : ", ")
+				: null;
 		}
 		case "image":
 			// One picture in says nothing; several says how many went in.
@@ -392,10 +424,12 @@ export function entryA11yName(
 	parts.push(
 		`${capitalize(whenLabel(entry.at, ctx))}, ${entryHeadline(entry, ctx, artifactKind)}.`,
 	);
+	const summary = entrySummary(entry, artifactKind);
+	if (summary) parts.push(`${summary}.`);
 	const detail = entryDetail(entry, ctx, artifactKind);
 	if (detail) parts.push(`${detail}.`);
 	if (
-		artifactKind !== "document" &&
+		!hasMomentUndo(artifactKind) &&
 		entry.type === "moment" &&
 		entry.moment.status
 	) {
