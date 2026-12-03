@@ -9,6 +9,7 @@ let {
 	ariaLabel,
 	size = "default",
 	equal = false,
+	immediateLabels = false,
 	tabs = false,
 	testId,
 	option,
@@ -23,6 +24,7 @@ let {
 		testId?: string;
 	}[];
 	equal?: boolean;
+	immediateLabels?: boolean;
 	tabs?: boolean;
 	testId?: string;
 	option?: Snippet<[Id]>;
@@ -101,6 +103,7 @@ $effect(() => {
 	class="seg"
 	class:seg--sm={size === "sm"}
 	class:seg--equal={equal}
+	class:seg--immediate-labels={immediateLabels}
 	data-testid={testId}
 	class:seg--sliding={pill}
 	style:--seg-x={pill ? `${pill.x}px` : undefined}
