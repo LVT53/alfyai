@@ -1,4 +1,5 @@
 import { ageBucket } from "$lib/shared/age-buckets";
+import { intlLocale } from "./locale";
 
 export type RelativeTimeTranslate = (
 	key:
@@ -83,12 +84,13 @@ export function formatRelativeTime(
 
 export function formatMediumDateTime(
 	timestamp: number | null | undefined,
+	language: string,
 ): string {
 	if (timestamp == null || !Number.isFinite(timestamp)) {
 		return "—";
 	}
 
-	return new Intl.DateTimeFormat(undefined, {
+	return new Intl.DateTimeFormat(intlLocale(language), {
 		dateStyle: "medium",
 		timeStyle: "short",
 	}).format(timestamp);

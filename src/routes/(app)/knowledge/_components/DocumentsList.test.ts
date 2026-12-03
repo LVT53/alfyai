@@ -236,6 +236,34 @@ describe("DocumentsList", () => {
 		clearToasts();
 	});
 
+	it("formats upload dates in the app language in the list and table", async () => {
+		const date = Date.parse("2026-03-15T12:00:00Z");
+		const expected = new Intl.DateTimeFormat("hu", {
+			dateStyle: "medium",
+			timeStyle: "short",
+		}).format(date);
+		const measure = vi
+			.spyOn(HTMLElement.prototype, "clientWidth", "get")
+			.mockReturnValue(880);
+		uiLanguage.set("hu");
+		try {
+			render(DocumentsList, {
+				props: { documents: [{ ...mockUploadedDocument, createdAt: date }] },
+			});
+			expect(screen.getByText(expected)).toBeInTheDocument();
+			await fireEvent.click(
+				await screen.findByRole("button", { name: "Táblázat" }),
+			);
+			expect(screen.getByRole("cell", { name: expected })).toHaveAttribute(
+				"title",
+				expected,
+			);
+		} finally {
+			measure.mockRestore();
+			uiLanguage.set("en");
+		}
+	});
+
 	describe("Empty State", () => {
 		it("renders empty state when no documents provided", () => {
 			render(DocumentsList, {

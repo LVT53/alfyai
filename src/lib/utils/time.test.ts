@@ -79,18 +79,21 @@ describe("formatRelativeTime", () => {
 
 describe("formatMediumDateTime", () => {
 	it("returns an em dash for missing or invalid timestamps", () => {
-		expect(formatMediumDateTime(null)).toBe("—");
-		expect(formatMediumDateTime(Number.NaN)).toBe("—");
+		expect(formatMediumDateTime(null, "en")).toBe("—");
+		expect(formatMediumDateTime(Number.NaN, "en")).toBe("—");
 	});
 
 	it("formats timestamps with medium date and short time style", () => {
-		const expected = new Intl.DateTimeFormat(undefined, {
+		const expected = new Intl.DateTimeFormat("en-GB", {
 			dateStyle: "medium",
 			timeStyle: "short",
 		}).format(new Date("2024-03-15T12:00:00.000Z").getTime());
 
 		expect(
-			formatMediumDateTime(new Date("2024-03-15T12:00:00.000Z").getTime()),
+			formatMediumDateTime(
+				new Date("2024-03-15T12:00:00.000Z").getTime(),
+				"en",
+			),
 		).toBe(expected);
 	});
 });

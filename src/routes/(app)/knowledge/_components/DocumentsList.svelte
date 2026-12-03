@@ -1296,7 +1296,7 @@ async function handleBulkDelete(): Promise<boolean> {
 		{#if shownView === 'list'}
 			<span data-testid="document-kind">{documentTypeLabel(document)}</span>
 			{#if document.sizeBytes != null}<span data-testid="document-size">{sizeLabel(document)}</span>{/if}
-			<span>{formatMediumDateTime(document.createdAt)}</span>
+			<span>{formatMediumDateTime(document.createdAt, $uiLanguage)}</span>
 		{/if}
 		{#if phrase}
 			<span title={phrase.text}>{phrase.text}</span>
@@ -1716,7 +1716,7 @@ async function handleBulkDelete(): Promise<boolean> {
 								{#if selecting}<td>{@render selectDocument(document)}</td>{/if}
 								<td>{@render documentMain(document)}</td>
 								<td class="document-cell" title={documentTypeLabel(document)}>{documentTypeLabel(document)}</td>
-								<td class="document-cell" title={formatMediumDateTime(document.createdAt)}>{formatMediumDateTime(document.createdAt)}</td>
+								<td class="document-cell" title={formatMediumDateTime(document.createdAt, $uiLanguage)}>{formatMediumDateTime(document.createdAt, $uiLanguage)}</td>
 								<td class="table-num document-cell">{sizeLabel(document)}</td>
 								<td>{@render moreDocument(document)}</td>
 							</tr>
