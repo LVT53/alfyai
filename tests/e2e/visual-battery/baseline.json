@@ -2930,7 +2930,10 @@
 	"390-dark-hu/admin-models": [],
 	"390-dark-hu/admin-overview": [],
 	"390-dark-hu/admin-parallel": [
-		"R9 div#system-analytics-parallel-panel > div.stat-row var(--cols) in .stat-row"
+		"R9 div#system-analytics-parallel-panel > div.stat-row var(--cols) in .stat-row",
+		"R13 div#system-analytics-parallel-panel > figure.chart > ul.legend.legend--inline > li > span.legend-name Extract",
+		"R13 thead > tr > th.border-b.border-border > button.table-sort > span Extract",
+		"R13 div.table-wrap.data-table > table.table > thead > tr > th.border-b.border-border Extract"
 	],
 	"390-dark-hu/admin-provider-editor": [],
 	"390-dark-hu/admin-skills": [],
