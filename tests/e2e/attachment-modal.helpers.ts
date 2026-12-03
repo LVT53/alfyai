@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 
-import { openConversationComposer, workspacePanel } from "./helpers";
+import { openConversationComposer } from "./helpers";
 
 const KNOWLEDGE_ROUTE_GLOB = "**/api/knowledge/**";
 // The client upload path is a two-step protocol: POST /upload/intent (returns a
@@ -179,13 +179,11 @@ export async function openAttachmentWorkspace(page: Page) {
 	// ...and in a SENT message it is the same pill six pixels shorter, with no
 	// × — still clickable, still opening the workspace.
 	await page.getByTestId("message-attachment-chip").first().click();
-	// Wait for the workspace content region, then return the whole desktop
-	// workspace panel (its header carries the filename, its body the content).
-	await page
-		.getByTestId("workspace-main")
-		.waitFor({ state: "visible", timeout: 10000 });
-	const workspace = workspacePanel(page).first();
-	await workspace.waitFor({ state: "visible", timeout: 10000 });
+	// The desktop landmark and phone sheet render different previews.
+	const workspace = page.locator(
+		".workspace-shell-desktop:visible, [data-testid='document-workspace-mobile-shell']:visible",
+	);
+	await expect(workspace).toBeVisible();
 	return workspace;
 }
 

@@ -1203,6 +1203,10 @@ function expectMenuStaysPut(
 test.describe("A menu closes where it opened", () => {
 	test.use({ viewport: { width: 1440, height: 900 } });
 
+	test.afterEach(async ({ page }) => {
+		expect(await page.pageErrors()).toEqual([]);
+	});
+
 	test("the chat menu's Delete fades out in place while the confirm opens", async ({
 		page,
 	}) => {
@@ -2052,39 +2056,65 @@ test.describe("The section pills scroll with the kit's motion, not the browser's
 	}
 });
 
-test("an open file's side panel leads with Back: the actions end its first row, the title is under it", async ({
-	page,
-}) => {
-	await page.setViewportSize({ width: 1440, height: 900 });
-	await page.emulateMedia({ reducedMotion: "reduce" });
-	await login(page);
-	await prepareAttachmentConversation(page, {
-		artifactName: "leading-back.txt",
-		contentText: "Text of the file in the side panel.",
-		buffer: Buffer.from("Test file content"),
-		message: "Message with attachment",
+const fileHeaderCells = [
+	{ width: 1440, language: "en", theme: "light" },
+	...[320, 390].flatMap((width) =>
+		["en", "hu"].flatMap((language) =>
+			["light", "dark"].map((theme) => ({ width, language, theme })),
+		),
+	),
+];
+
+for (const { width, language, theme } of fileHeaderCells) {
+	test(`an open file's side panel leads with Back at ${width}px, ${language}, ${theme}`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height: 900 });
+		await page.emulateMedia({ reducedMotion: "reduce" });
+		const reader = await createTourUser(language === "hu" ? "hu" : "en");
+		await markToursSeen(reader);
+		await login(page, reader.email, reader.password);
+		expect(
+			(
+				await page.request.patch("/api/settings/preferences", {
+					data: { theme },
+				})
+			).ok(),
+		).toBe(true);
+		await prepareAttachmentConversation(page, {
+			artifactName: "leading-back.txt",
+			contentText: "Text of the file in the side panel.",
+			buffer: Buffer.from("Test file content"),
+			message: "Message with attachment",
+		});
+		const workspace = await openAttachmentWorkspace(page);
+		await expect(workspace).toContainText("Text of the file");
+		await waitForMotionToSettle(page);
+		// The head's first row: Back at its start, the actions at its end.
+		const top = workspace.locator(".workspace-header-top").first();
+		const back = top.getByRole("button", {
+			name: language === "hu" ? "Vissza" : "Back",
+			exact: true,
+		});
+		const actions = top.locator(".workspace-header-actions");
+		const title = workspace
+			.locator(".workspace-title-row .workspace-title")
+			.first();
+		await expect(back).toBeVisible();
+		const [backBox, actionsBox, titleBox] = await Promise.all([
+			back.boundingBox(),
+			actions.boundingBox(),
+			title.boundingBox(),
+		]);
+		if (!backBox || !actionsBox || !titleBox) throw new Error("Missing header");
+		const middle = (box: { y: number; height: number }) =>
+			box.y + box.height / 2;
+		expect(Math.abs(middle(backBox) - middle(actionsBox))).toBeLessThanOrEqual(
+			6,
+		);
+		expect(backBox.x).toBeLessThan(actionsBox.x);
+		// The title has its own row, under that one, and starts where Back does.
+		expect(titleBox.y).toBeGreaterThanOrEqual(backBox.y + backBox.height - 1);
+		expect(Math.abs(titleBox.x - backBox.x)).toBeLessThanOrEqual(12);
 	});
-	const workspace = await openAttachmentWorkspace(page);
-	await expect(workspace).toContainText("Text of the file");
-	await waitForMotionToSettle(page);
-	// The head's first row: Back at its start, the actions at its end.
-	const top = workspace.locator(".workspace-header-top").first();
-	const back = top.getByRole("button", { name: "Back", exact: true });
-	const actions = top.locator(".workspace-header-actions");
-	const title = workspace
-		.locator(".workspace-title-row .workspace-title")
-		.first();
-	await expect(back).toBeVisible();
-	const [backBox, actionsBox, titleBox] = await Promise.all([
-		back.boundingBox(),
-		actions.boundingBox(),
-		title.boundingBox(),
-	]);
-	if (!backBox || !actionsBox || !titleBox) throw new Error("Missing header");
-	const middle = (box: { y: number; height: number }) => box.y + box.height / 2;
-	expect(Math.abs(middle(backBox) - middle(actionsBox))).toBeLessThanOrEqual(6);
-	expect(backBox.x).toBeLessThan(actionsBox.x);
-	// The title has its own row, under that one, and starts where Back does.
-	expect(titleBox.y).toBeGreaterThanOrEqual(backBox.y + backBox.height - 1);
-	expect(Math.abs(titleBox.x - backBox.x)).toBeLessThanOrEqual(12);
-});
+}
