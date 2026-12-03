@@ -2085,7 +2085,7 @@ describe("MessageInput", () => {
 				getByTestId("composer-chip-failure-details"),
 			);
 			expect(details).toHaveTextContent(
-				/Ezt a fájlt nem sikerült előkészíteni a csevegéshez/i,
+				/Ezt a fájlt nem sikerült előkészíteni a beszélgetéshez/i,
 			);
 			expect(details.textContent).not.toContain("could not be prepared");
 			// The old red per-attachment line is gone.

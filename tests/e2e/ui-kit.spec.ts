@@ -772,7 +772,7 @@ test.describe("Toast kit", () => {
 					push(hu ? "Kész." : "Done.", "common.undo");
 					push(
 						hu
-							? "A csevegést nem sikerült áthelyezni. Ellenőrizd a kapcsolatot."
+							? "A beszélgetést nem sikerült áthelyezni. Ellenőrizd a kapcsolatot."
 							: "Couldn't move the chat. Check your connection.",
 						"common.tryAgain",
 					);

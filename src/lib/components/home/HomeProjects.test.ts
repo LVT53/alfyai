@@ -102,7 +102,7 @@ describe("HomeProjects", () => {
 		});
 
 		const stats = screen.getByTestId("home-project-stats").textContent ?? "";
-		expect(stats).toContain("3 csevegés");
+		expect(stats).toContain("3 beszélgetés");
 		expect(stats).toContain("3 órával ezelőtt");
 		expect(stats).not.toContain("ago");
 	});
