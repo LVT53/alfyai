@@ -75,6 +75,7 @@ export async function stopFakeSpeechForSpec(
 export async function seedReadAloudChat(
 	id: string,
 	replies: string[],
+	title = "Read aloud",
 ): Promise<string[]> {
 	const [admin] = await db
 		.select()
@@ -90,7 +91,7 @@ export async function seedReadAloudChat(
 	await db.insert(conversations).values({
 		id,
 		userId: admin.id,
-		title: "Read aloud",
+		title,
 		createdAt: now,
 		updatedAt: now,
 	});
@@ -179,9 +180,10 @@ export const SYNTAX_REPLY = [
 export async function openReadAloudChat(
 	page: Page,
 	replies: string[],
+	title = "Read aloud",
 ): Promise<{ chatId: string; messageIds: string[] }> {
 	const chatId = `read-aloud-${randomUUID()}`;
-	const messageIds = await seedReadAloudChat(chatId, replies);
+	const messageIds = await seedReadAloudChat(chatId, replies, title);
 	await page.goto(`/chat/${chatId}`, { waitUntil: "domcontentloaded" });
 	await waitForHydration(page);
 	// The Markdown renders after hydration, and a code block after the
