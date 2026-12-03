@@ -281,14 +281,12 @@ for (const viewport of [DESKTOP, { width: 320, height: 800 }]) {
 				{ data: { projectId: id } },
 			);
 			expect(moved.ok()).toBe(true);
-			await db
-				.insert(messages)
-				.values({
-					id: crypto.randomUUID(),
-					conversationId,
-					role: "user",
-					content: "Research the harbour.",
-				});
+			await db.insert(messages).values({
+				id: crypto.randomUUID(),
+				conversationId,
+				role: "user",
+				content: "Research the harbour.",
+			});
 			await reopenChat(page, conversationId);
 			await openPanelList(page);
 			await chooseGrid(page);
