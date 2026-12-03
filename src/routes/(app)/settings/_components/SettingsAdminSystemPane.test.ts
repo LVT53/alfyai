@@ -174,7 +174,7 @@ describe("SettingsAdminSystemPane", () => {
 			expect(getByTestId("system-page-general")).toBeInTheDocument();
 		});
 
-		const toggle = getByLabelText("Enable Composer Command Registry");
+		const toggle = getByLabelText("Chat commands and skills");
 		await fireEvent.click(toggle);
 
 		expect(adminConfig.COMPOSER_COMMAND_REGISTRY_ENABLED).toBe("true");

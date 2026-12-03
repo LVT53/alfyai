@@ -162,3 +162,107 @@ for (const [width, sidebar, zoom] of [
 		}
 	});
 }
+
+test("Hungarian deep links reveal their headings beneath the compact index", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	const admin = await createTourUser("hu", "admin");
+	await login(page, admin.email, admin.password);
+	for (const section of ["preferences", "assistant"]) {
+		await page.goto(`/settings#${section}`);
+		await page.evaluate(() => document.fonts.ready);
+		const heading = page.locator(`#${section}-heading`);
+		const strip = page.locator(".section-index-current");
+		await expect(strip).toBeVisible();
+		await expect
+			.poll(async () => {
+				const [h, s] = await Promise.all([
+					heading.boundingBox(),
+					strip.boundingBox(),
+				]);
+				return h && s ? Math.abs(h.y - (s.y + s.height + 16)) : 999;
+			})
+			.toBeLessThan(32);
+	}
+});
+
+test("the model table sorts on a phone in one row", async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await login(page);
+	const res = await page.request.get("/api/analytics");
+	const analytics = await res.json();
+	await page.route("**/api/analytics*", (route) =>
+		route.fulfill({
+			json: {
+				...analytics,
+				system: {
+					...analytics.system,
+					byModel: ["A", "B"].map((model, index) => ({
+						model,
+						displayName: model,
+						availability: "active",
+						msgCount: 10 - index,
+						totalCostUsd: index + 1,
+						totalTokens: 3,
+					})),
+				},
+			},
+		}),
+	);
+	await page.goto("/admin#by-model");
+	const table = page.locator("#system-analytics-bymodel-panel table").first();
+	const sort = table.getByRole("combobox", { name: "Sort by" });
+	await expect(sort).toBeVisible();
+	expect((await table.locator("thead").boundingBox())?.height).toBeLessThan(72);
+	await sort.selectOption("calls");
+	await expect(table.locator("tbody tr").first()).toContainText("A");
+	await table.getByRole("button", { name: "Ascending" }).click();
+	await expect(table.locator("tbody tr").first()).toContainText("B");
+});
+
+test("AI task model selectors show their arrow inside the field on desktop and phone", async ({
+	page,
+}) => {
+	await login(page);
+	await page.goto("/admin#ai-tasks");
+	for (const width of [1440, 390]) {
+		await page.setViewportSize({ width, height: 900 });
+		const select = page.locator(".sys-main .select:visible").first();
+		const arrow = select.locator("svg");
+		await expect(arrow).toBeVisible();
+		const field = await select.locator("select").boundingBox();
+		const icon = await arrow.boundingBox();
+		expect(
+			field &&
+				icon &&
+				icon.width >= 12 &&
+				icon.x + icon.width <= field.x + field.width &&
+				icon.y >= field.y &&
+				icon.y + icon.height <= field.y + field.height,
+		).toBe(true);
+	}
+});
+
+test("Hungarian settings labels and search results stay readable at 320px", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 320, height: 844 });
+	const admin = await createTourUser("hu", "admin");
+	await login(page, admin.email, admin.password);
+	await page.goto("/settings#preferences");
+	const auto = page
+		.getByRole("button", { name: "Automatikus", exact: true })
+		.first();
+	await expectReadable(auto);
+	await page.goto("/admin#advanced");
+	const search = page.getByTestId("system-search");
+	await expect(search).toHaveCSS("text-overflow", "ellipsis");
+	await search.fill("MINERU");
+	const result = page.getByRole("option").first();
+	await expectReadable(result.locator(".sys-result-label"));
+	await expect(result).toHaveJSProperty(
+		"scrollWidth",
+		await result.evaluate((el) => el.clientWidth),
+	);
+});

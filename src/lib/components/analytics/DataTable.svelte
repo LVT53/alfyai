@@ -1,5 +1,6 @@
 <script lang="ts">
 import { ChevronDown, ChevronUp, Search } from "@lucide/svelte";
+import { t } from "$lib/i18n";
 import { uiLanguage } from "$lib/stores/settings";
 import { intlLocale } from "$lib/utils/locale";
 import type { Snippet } from "svelte";
@@ -17,6 +18,7 @@ interface DataTableProps {
 	label?: string;
 	freeLabel?: string;
 	dense?: boolean;
+	compactSort?: boolean;
 	rowHeaders?: boolean;
 	columns: TableColumn[];
 	rows: TableRow[];
@@ -57,6 +59,7 @@ let {
 	label,
 	freeLabel,
 	dense = false,
+	compactSort = false,
 	rowHeaders = false,
 	columns,
 	rows,
@@ -184,17 +187,35 @@ function isNumeric(type: ColumnType): boolean {
 	</label>
 {/if}
 
-<div class="table-wrap data-table data-table--records" class:has-total={totalRow} class:is-dense={dense} style:--record-cols={Math.min(4, Math.max(1, columns.length - 1))}>
+<div class="table-wrap data-table data-table--records" class:has-compact-sort={compactSort} class:has-total={totalRow} class:is-dense={dense} style:--record-cols={Math.min(4, Math.max(1, columns.length - 1))}>
 	<!-- Explicit table roles preserve the accessible table when the narrow layout changes display. -->
  <!-- svelte-ignore a11y_no_redundant_roles -->
  <table class="table" aria-label={label} role="table">
 		<!-- svelte-ignore a11y_no_redundant_roles -->
   <thead role="rowgroup">
+			{#if compactSort}
+				<tr class="table-compact-sort">
+					<td colspan={columns.length}>
+						<label class="select">
+							<select aria-label={$t('analytics.sortBy')} value={sortKey} onchange={(e) => toggleSort(e.currentTarget.value)}>
+								{#each columns.filter((column) => column.sortable !== false) as column (column.key)}
+									<option value={column.key}>{column.label}</option>
+								{/each}
+							</select>
+							<ChevronDown size={16} aria-hidden="true" />
+						</label>
+						<button type="button" class="btn-secondary" onclick={() => toggleSort(sortKey)}
+							aria-label={$t(sortDir === 'asc' ? 'analytics.sortDescending' : 'analytics.sortAscending')}>
+							{#if sortDir === 'asc'}<ChevronUp size={16} aria-hidden="true" />{:else}<ChevronDown size={16} aria-hidden="true" />{/if}
+						</button>
+					</td>
+				</tr>
+			{/if}
 			<!-- svelte-ignore a11y_no_redundant_roles -->
    <tr role="row">
 				{#each columns as col (col.key)}
 					<th
- role="columnheader" scope="col" aria-sort={col.sortable !== false && sortKey === col.key ? (sortDir === "asc" ? "ascending" : "descending") : undefined}
+ role="columnheader" scope="col" aria-label={col.label} aria-sort={col.sortable !== false && sortKey === col.key ? (sortDir === "asc" ? "ascending" : "descending") : undefined}
 						class="border-b border-border py-2 pr-3 text-[0.8rem] font-medium text-text-muted {alignClass(
 							col.align ?? (isNumeric(col.type) ? 'right' : 'left'),
 						)}"

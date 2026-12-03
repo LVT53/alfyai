@@ -1024,6 +1024,7 @@ async function toggleExcludedUser(userId: string) {
 					{#if activeModelRows.length > 0}
 						<DataTable
 							columns={modelColumns}
+							compactSort
 							dense
 							rows={activeModelRows}
 							initialSort={{ key: 'cost', dir: 'desc' }}
@@ -1049,6 +1050,7 @@ async function toggleExcludedUser(userId: string) {
 						<h3 class="block-title mb-3">{$t('analytics.retiredGroupLabel')}</h3>
 						<DataTable
 							columns={modelColumns}
+							compactSort
 							dense
 							rows={retiredModelRows}
 							initialSort={{ key: 'cost', dir: 'desc' }}
