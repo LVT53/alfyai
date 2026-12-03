@@ -58,6 +58,7 @@ import {
 	TRACK,
 } from "./images-motion-helpers";
 import {
+	isKitButtonFeedback,
 	installMotionRecorder,
 	type MotionFrame,
 	type MotionRun,
@@ -104,7 +105,10 @@ const T5_TRACK = {
 
 function t5Transitions(run: MotionRun) {
 	const seen = run.transitions.filter(
-		(entry) => T5_PARTS.test(entry.target) && entry.duration >= 1,
+		(entry) =>
+			T5_PARTS.test(entry.target) &&
+			entry.duration >= 1 &&
+			!isKitButtonFeedback(entry),
 	);
 	return {
 		properties: [...new Set(seen.map((entry) => entry.property))],
@@ -1009,7 +1013,10 @@ function easeOutGap(fades: MarkProbe["fadeFrames"]) {
 
 function t6Transitions(run: MotionRun) {
 	const seen = run.transitions.filter(
-		(entry) => T6_PARTS.test(entry.target) && entry.duration >= 1,
+		(entry) =>
+			T6_PARTS.test(entry.target) &&
+			entry.duration >= 1 &&
+			!isKitButtonFeedback(entry),
 	);
 	return {
 		properties: [...new Set(seen.map((entry) => entry.property))],
