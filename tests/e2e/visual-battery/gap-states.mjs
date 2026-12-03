@@ -1746,6 +1746,19 @@ add("chat-evidence", "full", async (h) => {
 		await h.click(toggle);
 		await h.readLatestReply();
 		await h.shot("");
+		if (h.mobile) {
+			const group = h.page
+				.locator(".evidence-row-button[aria-expanded]")
+				.first();
+			await group.tap();
+			await h.ready(h.page.locator(".evidence-memory-group-items").first());
+			await group.focus();
+			await group.press("Enter");
+			await h.page
+				.locator('.evidence-row-button[aria-expanded="false"]')
+				.first()
+				.waitFor();
+		}
 	});
 	return "done";
 });
