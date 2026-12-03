@@ -226,6 +226,41 @@ test.describe("the chat header's artifact count button and panel", () => {
 		});
 	}
 
+	for (const width of [320, 390]) {
+		test(`the tool-health notice and artifact count can each be tapped at ${width}px`, async ({
+			page,
+		}) => {
+			await page.setViewportSize({ width, height: 700 });
+			await page.route("**/api/system/capabilities", (route) =>
+				route.fulfill({
+					json: {
+						degraded: [{ tool: "run_python", backend: "sandbox", since: "" }],
+						checkedAt: "",
+					},
+				}),
+			);
+			const id = await createEmptyConversation(
+				page,
+				"Files during a tool outage",
+			);
+			await seedProducedFile(await testUserId(), id);
+			await openChatAndReload(page, id);
+			const notice = page.getByTestId("degraded-capabilities-banner");
+			const count = page.getByTestId("artifact-count-button-compact");
+			await expect(count).toBeVisible();
+			await expect(notice).toBeVisible();
+			const band = await notice.boundingBox();
+			const pill = await count.boundingBox();
+			expect(pill!.y).toBeGreaterThanOrEqual(band!.y + band!.height);
+			await notice.getByRole("button").click();
+			await expect(notice).toBeHidden();
+			await count.click();
+			await expect(
+				page.getByTestId("artifact-panel-list-mobile"),
+			).toBeVisible();
+		});
+	}
+
 	test("opens the File's preview from the list, and closing returns to the chat", async ({
 		page,
 	}) => {

@@ -73,6 +73,7 @@ onMount(() => {
 	<div class:chat-health={variant === 'card'}>
 		<Notice
 			shape="band"
+			hideDescriptionWhenNarrow
 			tone="warning"
 			role="status"
 			title={$t('chat.degradedBanner.title', { tools: toolLabels.join(', ') })}

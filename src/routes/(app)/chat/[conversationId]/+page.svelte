@@ -5776,41 +5776,41 @@ function handleDrop(event: DragEvent) {
 				</div>
 			</div>
 
-			<!-- W6: below the phone breakpoint the counter leaves the header row and
-			     becomes a floating pill at the top of the chat, on the reader's right
-			     (owner, 2026-11-12: it belongs in its old top position, only floating
-			     now). It keeps the header
-			     button's count, pending dot and accessible name, opens the same
-			     list, and is hidden while the panel covers the chat. It stays in the
-			     DOM while it is hidden: other surfaces read its `aria-pressed` to
-			     tell that the panel is already open (`artifact-canvas-helpers.ts`,
-			     and the 390 px case in `artifacts-panel.spec.ts`), and the desktop
-			     button has always stayed mounted too. Above the breakpoint the
-			     header's own button is the one counter, unchanged. -->
-			{#if artifactCount > 0}
-				<div
-					class="artifact-counter-pill"
-					data-testid="artifact-counter-pill"
-					hidden={isArtifactPanelOpen && !documentChatShown}
-				>
-					<button
-						bind:this={artifactCountButtonCompactEl}
-						type="button"
-						class="artifact-counter-pill__button"
-						data-testid="artifact-count-button-compact"
-						aria-label={artifactCountButtonA11yLabel}
-						aria-pressed={isArtifactPanelOpen}
-						onclick={handleArtifactCountButtonClick}
-					>
-						<LayoutGrid size={16} strokeWidth={1.75} aria-hidden="true" />
-						<b>{artifactCount}</b>
-					</button>
-				</div>
-			{/if}
 
 			<DegradedCapabilitiesBanner isAdmin={data.user?.role === 'admin'} />
 
-			<div class="chat-messages flex flex-1 flex-col overflow-hidden">
+			<div class="chat-messages relative flex flex-1 flex-col overflow-hidden">
+				<!-- W6: below the phone breakpoint the counter leaves the header row and
+				     becomes a floating pill at the top of the chat, on the reader's right
+				     (owner, 2026-11-12: it belongs in its old top position, only floating
+				     now). It keeps the header
+				     button's count, pending dot and accessible name, opens the same
+				     list, and is hidden while the panel covers the chat. It stays in the
+				     DOM while it is hidden: other surfaces read its `aria-pressed` to
+				     tell that the panel is already open (`artifact-canvas-helpers.ts`,
+				     and the 390 px case in `artifacts-panel.spec.ts`), and the desktop
+				     button has always stayed mounted too. Above the breakpoint the
+				     header's own button is the one counter, unchanged. -->
+				{#if artifactCount > 0}
+					<div
+						class="artifact-counter-pill"
+						data-testid="artifact-counter-pill"
+						hidden={isArtifactPanelOpen && !documentChatShown}
+					>
+						<button
+							bind:this={artifactCountButtonCompactEl}
+							type="button"
+							class="artifact-counter-pill__button"
+							data-testid="artifact-count-button-compact"
+							aria-label={artifactCountButtonA11yLabel}
+							aria-pressed={isArtifactPanelOpen}
+							onclick={handleArtifactCountButtonClick}
+						>
+							<LayoutGrid size={16} strokeWidth={1.75} aria-hidden="true" />
+							<b>{artifactCount}</b>
+						</button>
+					</div>
+				{/if}
 				{#if showInitialLoading}
 					<!-- The first message of a new conversation lands on a fresh
 					     document (the landing sends with a full navigation), so for the

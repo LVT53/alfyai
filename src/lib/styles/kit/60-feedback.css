@@ -360,6 +360,10 @@ button.chip {
 	background-color: color-mix(in srgb, var(--warning) 11%, var(--surface-page));
 }
 
+.notice--band.notice--warning .notice-text {
+	color: color-mix(in srgb, var(--text-secondary) 75%, var(--text-primary));
+}
+
 .notice--note {
 	display: grid;
 	grid-template-columns: 36px minmax(0, 1fr) auto;
@@ -460,6 +464,10 @@ button.chip {
 		align-items: start;
 		gap: var(--space-sm);
 		padding: 10px 10px 10px 12px;
+	}
+
+	.notice--band.notice--short-description .notice-text {
+		display: none;
 	}
 
 	.notice--band > .notice-body {

@@ -1409,6 +1409,49 @@ function contrast(foreground: string, background: string) {
 	return (light + 0.05) / (dark + 0.05);
 }
 
+for (const scheme of ["light", "dark"] as const) {
+	test(`the tool-health notice keeps AA contrast on ${scheme} chat surfaces`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 1440, height: 900 });
+		await page.emulateMedia({ colorScheme: scheme });
+		await login(page);
+		const id = await createEmptyConversation(page, "Notice contrast");
+		await page.route("**/api/system/capabilities", (route) =>
+			route.fulfill({
+				json: {
+					degraded: [{ tool: "run_python", backend: "sandbox", since: "" }],
+					checkedAt: "",
+				},
+			}),
+		);
+		for (const incognito of [false, true]) {
+			if (incognito) {
+				const result = await page.evaluate(
+					async (id) =>
+						(
+							await fetch(`/api/conversations/${id}`, {
+								method: "PATCH",
+								headers: { "content-type": "application/json" },
+								body: JSON.stringify({ memoryIncognito: true }),
+							})
+						).ok,
+					id,
+				);
+				expect(result).toBe(true);
+			}
+			await page.goto(`/chat/${id}`);
+			const notice = page.getByTestId("degraded-capabilities-banner");
+			await expect(notice.locator(".notice-text")).toBeVisible();
+			const [ink, fill] = await notice.evaluate((el) => [
+				getComputedStyle(el.querySelector(".notice-text")!).color,
+				getComputedStyle(el).backgroundColor,
+			]);
+			expect(contrast(ink, fill)).toBeGreaterThanOrEqual(4.5);
+		}
+	});
+}
+
 test.describe("The composer", () => {
 	test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -1613,6 +1656,30 @@ test.describe("The last reply stays above the composer", () => {
 					conversationId,
 					index % 2 === 0 ? "user" : "assistant",
 					`Message ${index + 1}. ${"A line of the thread that is long enough to wrap onto more lines. ".repeat(3)}`,
+					undefined,
+					undefined,
+					index === 7
+						? {
+								evidenceSummary: {
+									structuredWebSearch: false,
+									groups: [
+										{
+											sourceType: "document",
+											label: "Documents",
+											reranked: false,
+											items: [
+												{
+													id: "recipe",
+													title: "Family recipe",
+													sourceType: "document",
+													status: "selected",
+												},
+											],
+										},
+									],
+								},
+							}
+						: undefined,
 				);
 			}
 			await page.goto(`/chat/${conversationId}`);
@@ -1633,6 +1700,13 @@ test.describe("The last reply stays above the composer", () => {
 				element.scrollTop = element.scrollHeight;
 			});
 			await waitForMotionToSettle(page);
+
+			const sources = page.getByRole("button", { name: /Sources/ }).last();
+			await expect(sources).toBeInViewport({ ratio: 1 });
+			await expectTopmost(sources, {
+				message: "Sources stays above the composer",
+				probe: "center",
+			});
 
 			const measured = await page.evaluate(() => {
 				const layer = document.querySelector(".composer-layer");

@@ -21,6 +21,7 @@ let {
 	badge,
 	action,
 	close,
+	hideDescriptionWhenNarrow = false,
 	attention = 0,
 	children,
 	testId,
@@ -35,6 +36,7 @@ let {
 	badge?: string;
 	action?: Snippet;
 	close?: { label: string; onclick: () => void };
+	hideDescriptionWhenNarrow?: boolean;
 	attention?: number;
 	children?: Snippet;
 	testId?: string;
@@ -79,6 +81,7 @@ $effect(() => {
 <div
 	class={[
 		"notice",
+		hideDescriptionWhenNarrow && "notice--short-description",
 		shape === "band" ? "notice--band" : "notice--card",
 		shape === "float" && "notice--float",
 		actionsBelow && "notice--note",

@@ -7,7 +7,11 @@
 // the row survives a loaded turn without pushing the send button out of
 // reach. That is what this spec is for.
 import { expect, type Page, test } from "@playwright/test";
-import { login, waitForStableBoundingBox } from "./helpers";
+import {
+	buildAiSdkUiStreamBody,
+	login,
+	waitForStableBoundingBox,
+} from "./helpers";
 
 const DESKTOP = { width: 1440, height: 900 };
 const PHONE = { width: 390, height: 844 };
@@ -768,4 +772,66 @@ test.describe("composer chips on a phone", () => {
 			page.getByTestId("attachment-outline-disclosure"),
 		).toBeFocused();
 	});
+});
+
+test.describe("touchscreen reply clearance", () => {
+	test.use({ hasTouch: true, isMobile: true });
+	for (const width of [320, 390]) {
+		test(`the last streamed reply clears the queued composer and chips at ${width}px`, async ({
+			page,
+		}, info) => {
+			await page.setViewportSize({ width, height: 750 });
+			await bootstrap(page);
+			const first = Promise.withResolvers<void>();
+			const second = Promise.withResolvers<void>();
+			let calls = 0;
+			const longReply =
+				"A family recipe with ingredients and cooking times. ".repeat(55);
+			await page.route("**/api/chat/stream", async (route) => {
+				const gate = ++calls === 1 ? first : second;
+				await gate.promise;
+				await route.fulfill({
+					contentType: "text/event-stream",
+					body: buildAiSdkUiStreamBody(longReply),
+				});
+			});
+			try {
+				const field = page.getByTestId("message-input");
+				await field.fill("Start the recipe");
+				await page.getByTestId("send-button").click();
+				await expect(page.getByTestId("stop-button")).toBeVisible();
+				await field.fill("Give serving suggestions");
+				await page.getByRole("button", { name: "Send follow-up" }).click();
+				await expect(page.getByTestId("queued-message-banner")).toBeVisible();
+				await addWebChip(page);
+				await expect(page.getByTestId("queued-message-banner")).toBeVisible();
+				first.resolve();
+				await expect.poll(() => calls).toBe(2);
+				const jump = page.getByTestId("jump-to-latest-button");
+				if (await jump.isVisible()) await jump.click();
+				second.resolve();
+				await expect(page.getByTestId("assistant-message")).toHaveCount(2);
+				await expect(page.getByTestId("stop-button")).toBeHidden();
+				const last = page.getByTestId("assistant-message").last();
+				await expect(last).toContainText(longReply.trim());
+				const actions = last.locator("..").locator(".message-actions");
+				await expect(actions).toBeVisible();
+				const latest = page.getByTestId("jump-to-latest-button");
+				if (await latest.isVisible()) await latest.click();
+				await expect
+					.poll(async () => {
+						const row = await actions.boundingBox();
+						const composer = await page
+							.locator(".composer-layer")
+							.boundingBox();
+						return row && composer ? composer.y - row.y - row.height : -1;
+					})
+					.toBeGreaterThanOrEqual(12);
+				await page.screenshot({ path: info.outputPath("last-reply.png") });
+			} finally {
+				first.resolve();
+				second.resolve();
+			}
+		});
+	}
 });
