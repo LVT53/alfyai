@@ -345,8 +345,11 @@ Claude re-check handoff. Candidate e8c4195256125ecf9f8fefc8c3385e3c2aba3eaf pass
 | R3-7 Video player (15) | Integrated | ae13a2e42 | Group at 94777959c passed 11,026 unit and 88 browser tests, no browser flakes. | |
 | R3-8 Picture and video History design, plan and implementation (16) | Integrated | a64810f4b, d1c40b6ab, 9d5a9907c | Group at 94777959c passed 11,026 unit and 88 browser tests, no browser flakes. | |
 | R3-9 Other minors including Home, Search, target sizes, contrast and Document filenames | Integrated | 942a0ddb7, d165505e9, 94777959c | Group at 94777959c passed 11,026 unit and 88 browser tests, no browser flakes. | |
-| R3-10 Permanent four-cell battery, calibrated baseline and rule reference | Pending | | | |
-| R3-11 Seven gap states, five mistimed captures, Hungarian sign-in and demo fixtures | Pending | | | Live demo generation optional |
+| Owner review of media History, prompt and player width | In progress | | On the seeded chat, a 680 px card gave its square video a 352 px frame. Both the new and previous clips played in Chromium. | Separate the History heading and metadata, show the prompt in a modal from the action row, and fill the video card. |
+| Owner review of left and right sidebar resizing | In progress | | At 1440 px, expanding the left sidebar alone reached 480 px. With Chat Artifacts open, dragging it wider folded it from 300 px to 64 px. The 900 px Chat Artifacts list had no resize handle. | Keep the sidebar open during a drag and make both dividers usable with a mouse on smaller desktop windows. |
+| Owner review of dark segmented switchers | In progress | | On Settings → Appearance at 390 px, the selected option painted #323232 against a #353535 track. | Make the active choice clear across the shared kit. |
+| R3-10 Permanent four-cell battery, calibrated baseline and rule reference | In lane verification | | | |
+| R3-11 Seven gap states, five mistimed captures, Hungarian sign-in and demo fixtures | In lane verification | | | Live demo generation optional |
 | Round 1 acceptance checks (19 partial rows) | 19 probe scopes passed. S8/H2 wording integrated in R3-3 | | | |
 | Board keyboard at 168 px pane height (B1 handle, trigger, palette) | Pending | | | |
 | Side-panel header and attachment opener at 390 and 320, both languages and themes (9) | Pending | | | |
@@ -355,7 +358,7 @@ Claude re-check handoff. Candidate e8c4195256125ecf9f8fefc8c3385e3c2aba3eaf pass
 | Artifact row’s hover chevron (14) | Integrated | d165505e9 | Owner screenshot identifies the row hint beneath the timestamp | Remove it. The whole row already changes colour on hover. |
 | Static server error, read-aloud chat and Settings in the four battery cells | Pending | | | Retired Home memory notice excluded |
 | Surface mockup comparisons, final release, probes and battery | Pending | | | |
-| Seeded final walkthrough, real-device and live-service checks | Merged baseline available locally | 361b120a5 | Final-build verification pending | Staging decision follows final local review |
+| Seeded final walkthrough, real-device and live-service checks | Merged baseline available locally | 361b120a5 | Final-build verification pending. On e4b07f69d the local fake model and renderer made a picture from the chat composer and completed a second video take through Another. | Staging decision follows final local review |
 
 ### First six slices — surface comparison
 

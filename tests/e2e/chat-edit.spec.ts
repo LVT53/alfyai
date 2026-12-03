@@ -413,9 +413,17 @@ test.describe("Editing a message in the composer", () => {
 		await expect(page.getByTestId("composer-edit-label")).toHaveText(
 			"2 later replies will be deleted.",
 		);
-		await expect(page.locator(`[data-message-id="${userIds[1]}"]`)).toHaveClass(
-			/being-edited/,
-		);
+		const originalQuestion = page.locator(`[data-message-id="${userIds[1]}"]`);
+		await expect(originalQuestion).toHaveClass(/being-edited/);
+		await expect(originalQuestion).toHaveCSS("opacity", "1");
+		const regularQuestion = page.locator(`[data-message-id="${userIds[0]}"]`);
+		await expect
+			.poll(async () =>
+				originalQuestion.evaluate((node) => getComputedStyle(node).color),
+			)
+			.not.toBe(
+				await regularQuestion.evaluate((node) => getComputedStyle(node).color),
+			);
 		await expect(page.locator(`#edit-button-${userIds[1]}`)).toHaveCount(0);
 		await expect(page.getByTestId("composer-edit-strip")).toBeVisible();
 		// The faces that would add to the edit are off.
