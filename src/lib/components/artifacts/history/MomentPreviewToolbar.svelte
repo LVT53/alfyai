@@ -56,6 +56,7 @@ let {
 	namingBusy = false,
 	nameProblem = null,
 	narrow = false,
+	media = false,
 	onCompare,
 	onPrevChange,
 	onNextChange,
@@ -102,6 +103,7 @@ let {
 	nameProblem?: string | null;
 	/** The rail is not beside the preview: the row says who did what, and what changed. */
 	narrow?: boolean;
+	media?: boolean;
 	onCompare: (compare: Compare) => void;
 	onPrevChange: () => void;
 	onNextChange: () => void;
@@ -159,7 +161,7 @@ const counter = $derived(
 );
 </script>
 
-<div class="toolbar toolbar--stack" data-kit class:narrow data-testid="history-toolbar">
+<div class="toolbar toolbar--stack" data-kit class:narrow class:media data-testid="history-toolbar">
 	<div class="row">
 		<div class="title-block">
 			{#if label}
@@ -169,7 +171,7 @@ const counter = $derived(
 				</span>
 			{/if}
 			<h3 class="title" data-testid="history-title">
-				{when}<span class:sr-only={!narrow}><span aria-hidden="true">&nbsp;·&nbsp;</span>{headline}</span>
+				<span>{when}</span><span class:sr-only={!narrow}>{#if !media || !narrow}<span aria-hidden="true">&nbsp;·&nbsp;</span>{/if}{headline}</span>
 			</h3>
 			<span class="fine" data-testid="history-fine">{fine}</span>
 		</div>
@@ -375,6 +377,30 @@ const counter = $derived(
 		font-weight: 500;
 		line-height: 1.3;
 		overflow-wrap: anywhere;
+	}
+
+	.media.narrow .row {
+		row-gap: var(--space-sm);
+	}
+
+	.media.narrow .title-block {
+		flex-direction: column;
+		align-items: flex-start;
+		gap: var(--space-xs);
+	}
+
+	.media.narrow .fine {
+		opacity: 1;
+	}
+
+	.media.narrow .title {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-xs);
+	}
+
+	.media.narrow .title > span:first-child {
+		color: var(--text-muted);
 	}
 
 	.actions {

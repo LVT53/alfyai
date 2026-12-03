@@ -29,6 +29,18 @@
 	background: var(--surface-elevated);
 }
 
+/* A clip uses the card width. Its reserved aspect ratio also sizes the player
+   before its poster and controls arrive. */
+.take-card-stage--video {
+	width: 100%;
+}
+
+/* Contain tall clips inside a full-width player so a reader can see both
+   the current frame and the transport controls without scrolling between them. */
+.take-card-stage--portrait-video {
+	max-height: 60dvh;
+}
+
 /* Every layer fills the box: the state and the result are stacked in one grid
    cell and crossfade, so a state change never changes the box. */
 .take-card-layer {

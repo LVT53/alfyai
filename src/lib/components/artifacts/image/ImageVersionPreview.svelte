@@ -4,8 +4,7 @@
 // and when it is compared with another (the one before it, or now), a wipe
 // between the two (`CompareWipe`): the other underneath, this one over it. A
 // version made with marks shows them on the picture they were drawn on, in the
-// colours of `MARK_COLOURS`. What Alfy was asked for is kept in a closed
-// details, below the picture.
+// colours of `MARK_COLOURS`. The prompt for the selected version opens in its own dialog.
 //
 // Edit this version (an older version the reader chose): the picture alone, large,
 // with the panel's own Mark tool. The boxes go to the page like any others and
@@ -20,6 +19,8 @@
 // never the master.
 // The icon file itself, not the barrel: History's preview registry test loads this
 // module cold, and the barrel alone costs it several seconds to transform.
+import DialogShell from "$lib/components/ui/DialogShell.svelte";
+import MessageSquareText from "@lucide/svelte/icons/message-square-text";
 import Paperclip from "@lucide/svelte/icons/paperclip";
 import SquareDashed from "@lucide/svelte/icons/square-dashed";
 import { tick, untrack } from "svelte";
@@ -81,6 +82,7 @@ let token = 0;
 const PICTURE_SIZES = "(max-width: 767px) 92vw, 400px";
 
 /** Edit this version is open: the picture alone, with the Mark tool. */
+let promptOpen = $state(false);
 let editing = $state(false);
 let marking = $state(false);
 /** A ninth box was drawn: "Up to 8 marks" shows until a box goes. */
@@ -297,12 +299,7 @@ const tags = $derived(
 			{/if}
 		{/if}
 	</div>
-	{#if onAttachPicture || canEditHere}
-		<!-- One row, there whether the version has loaded or not, so the picture
-		     above is the same size before and after it loads, but not seen until the
-		     first version has: its prompt arrives under the row and the row moves up
-		     by the prompt's height, and a row that moves as it is about to be pressed
-		     is a layout shift. -->
+	{#if onAttachPicture || canEditHere || shown?.prompt}
 		<div class="ivp-actions" class:is-pending={status === 'loading' && !shown}>
 			{#if editing}
 				<MarkTools
@@ -311,53 +308,62 @@ const tags = $derived(
 					onToggle={() => (marking = !marking)}
 					onContinue={onMarksContinue}
 				/>
-				<button type="button" class="btn-secondary btn-touch" data-testid="image-version-edit-stop" onclick={stopEditing}>
+				<button type="button" class="btn-secondary btn-sm btn-touch" data-testid="image-version-edit-stop" onclick={stopEditing}>
 					{$t('artifacts.image.history.editStop')}
 				</button>
 			{:else if canEditHere}
 				<button
 					bind:this={editButton}
 					type="button"
-					class="btn-secondary btn-touch"
+					class="btn-secondary btn-sm btn-touch"
 					data-testid="image-version-edit"
+					aria-label={$t('artifacts.image.history.edit')}
+					title={$t('artifacts.image.history.edit')}
 					disabled={!shown}
 					onclick={startEditing}
 				>
 					<SquareDashed size={14} strokeWidth={2} aria-hidden="true" />
-					{$t('artifacts.image.history.edit')}
+					<span class="ivp-action-label">{$t('artifacts.image.history.edit')}</span>
 				</button>
 			{/if}
 			{#if onAttachPicture}
 				<button
-				type="button"
-				class="btn-secondary btn-touch"
-				data-testid="image-version-preview-attach"
-				disabled={!shown}
-				onclick={() => shown && onAttachPicture({ imageFileId: shown.fileId, name: oneLineName(title || label), at })}
-			>
-				<Paperclip size={14} strokeWidth={2} aria-hidden="true" />
-				{$t('artifacts.image.history.attach')}
+					type="button"
+					class="btn-secondary btn-sm btn-touch"
+					data-testid="image-version-preview-attach"
+					aria-label={$t('artifacts.image.history.attach')}
+					title={$t('artifacts.image.history.attach')}
+					disabled={!shown}
+					onclick={() => shown && onAttachPicture({ imageFileId: shown.fileId, name: oneLineName(title || label), at })}
+				>
+					<Paperclip size={14} strokeWidth={2} aria-hidden="true" />
+					<span class="ivp-action-label">{$t('artifacts.image.history.attach')}</span>
+				</button>
+			{/if}
+			{#if shown?.prompt && status !== 'error'}
+				<button type="button" class="btn-secondary btn-sm btn-touch" data-testid="image-version-prompt" aria-label={$t('artifacts.image.history.prompt')} title={$t('artifacts.image.history.prompt')} aria-haspopup="dialog" onclick={() => (promptOpen = true)}>
+					<span class="ivp-prompt-icon"><MessageSquareText size={14} strokeWidth={2} aria-hidden="true" /></span>
+					<span>{$t('artifacts.image.history.prompt')}</span>
 				</button>
 			{/if}
 		</div>
 	{/if}
-	{#if status !== 'error' && shown && (marksLine || shown.prompt)}
-		<div class="ivp-foot">
-			{#if marksLine}
-				<p class="ivp-marks-line">{marksLine}</p>
-			{/if}
-			{#if shown.prompt}
-				<details class="ivp-prompt" data-testid="image-version-prompt">
-					<summary>{$t('artifacts.image.history.prompt')}</summary>
-					<p class="ivp-prompt-text">{shown.prompt}</p>
-				</details>
-			{/if}
-		</div>
+	{#if status !== 'error' && marksLine}
+		<p class="ivp-marks-line">{marksLine}</p>
+	{/if}
+	{#if promptOpen && shown?.prompt}
+		<DialogShell zIndexClass="z-menu" title={$t('artifacts.image.history.prompt')} onClose={() => (promptOpen = false)} scrollPanel>
+			<p class="ivp-prompt-text">{shown.prompt}</p>
+			{#snippet footer()}
+				<button type="button" class="btn-secondary" onclick={() => (promptOpen = false)}>{$t('common.close')}</button>
+			{/snippet}
+		</DialogShell>
 	{/if}
 </div>
 
 <style>
 	.ivp {
+		container: picture-history / inline-size;
 		display: flex;
 		flex: 1 1 auto;
 		flex-direction: column;
@@ -460,31 +466,30 @@ const tags = $derived(
 		font-size: var(--text-sm);
 	}
 
-	.ivp-foot {
-		display: flex;
-		flex: none;
-		flex-direction: column;
-		gap: calc(var(--space-xs) * 1.5);
-		font-family: var(--font-sans);
-		font-size: var(--text-sm);
+	@container picture-history (max-width: 34rem) {
+		.ivp-action-label {
+			display: none;
+		}
+	}
+
+	.ivp-prompt-icon {
+		display: inline-flex;
+	}
+
+	@container picture-history (max-width: 16rem) {
+		.ivp-actions {
+			gap: var(--space-xs);
+		}
+
+		.ivp-prompt-icon {
+			display: none;
+		}
 	}
 
 	.ivp-marks-line {
 		margin: 0;
 		color: var(--text-muted);
 		font-weight: 600;
-	}
-
-	.ivp-prompt summary {
-		color: var(--text-muted);
-		font-weight: 600;
-		cursor: pointer;
-	}
-
-	.ivp-prompt summary:focus-visible {
-		outline: none;
-		border-radius: var(--radius-sm);
-		box-shadow: 0 0 0 2px var(--focus-ring);
 	}
 
 	.ivp-prompt-text {

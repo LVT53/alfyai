@@ -331,15 +331,19 @@ describe("ImageVersionPreview", () => {
 		).toContain("/api/images/files/file-2");
 	});
 
-	it("keeps the prompt in a closed details named for it, in both languages", async () => {
+	it("opens the selected picture's prompt from its actions in a localized dialog", async () => {
 		renderPreview();
-		const summary = await screen.findByText("Prompt Alfy sent");
-		const details = summary.closest("details");
-		expect(details).not.toBeNull();
-		expect(details?.open).toBe(false);
-		expect(details?.textContent).toContain("Make the sofa green");
+		const trigger = await screen.findByRole("button", {
+			name: "Prompt Alfy sent",
+		});
+		expect(trigger.closest(".ivp-actions")).not.toBeNull();
+		expect(screen.queryByRole("dialog")).toBeNull();
+		await fireEvent.click(trigger);
+		expect(
+			await screen.findByRole("dialog", { name: "Prompt Alfy sent" }),
+		).toHaveTextContent("Make the sofa green");
 		uiLanguage.set("hu");
-		await screen.findByText("Alfy utasítása");
+		await screen.findByRole("dialog", { name: "Alfy utasítása" });
 	});
 
 	it("draws the marks it was made with on the before side, in their colour and letter", async () => {

@@ -1034,6 +1034,7 @@ const oneVersion = $derived(status === "ready" && allEntries.length === 1);
 			{namingBusy}
 			{nameProblem}
 			narrow={layout !== 'wide'}
+			media={kind === 'image' || kind === 'video'}
 			onCompare={(next) => (compare = next)}
 			onPrevChange={() => stepChange(-1)}
 			onNextChange={() => stepChange(1)}
@@ -1216,7 +1217,7 @@ const oneVersion = $derived(status === "ready" && allEntries.length === 1);
 			{@render railPane()}
 		</div>
 	{:else}
-		<div class="push-pane">
+		<div class="push-pane" class:media-history={kind === 'image' || kind === 'video'}>
 			{@render pushHeader()}
 			{@render toolbar()}
 			{@render previewBody()}
@@ -1394,6 +1395,11 @@ const oneVersion = $derived(status === "ready" && allEntries.length === 1);
 		align-items: center;
 		gap: 0.5rem;
 		padding: 0.5rem 0.75rem 0;
+	}
+
+	.media-history .push-head {
+		padding-bottom: var(--space-sm);
+		margin-bottom: var(--space-xs);
 	}
 
 	.back {

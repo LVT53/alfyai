@@ -29,8 +29,8 @@ const MODES = [
 ] as const;
 
 /** A reader with one Image: Alfy's picture, two changes of Alfy's in a row (one moment), then a take they picked. */
-async function readerWithPicture(page: Page) {
-	const user = await createTourUser("en");
+async function readerWithPicture(page: Page, language: "en" | "hu" = "en") {
+	const user = await createTourUser(language);
 	await markToursSeen(user);
 	const chatId = await startChatAs(page, user);
 	const seeded = await seedImageItem(user, chatId, {
@@ -274,12 +274,79 @@ test.describe("History for pictures", () => {
 		await expect(mark).toHaveCount(1);
 		await expect(mark).toHaveCSS("border-top-color", "rgb(229, 57, 53)");
 		await expect(history.getByText("With marks A")).toBeVisible();
-		const prompt = history.getByTestId("image-version-prompt");
-		await expect(prompt).not.toHaveAttribute("open", "");
-		await prompt.getByText("Prompt Alfy sent").click();
-		await expect(prompt.getByText("Make the sky warmer")).toBeVisible();
+		const prompt = history.getByRole("button", { name: "Prompt Alfy sent" });
+		await prompt.click();
+		const dialog = page.getByRole("dialog", { name: "Prompt Alfy sent" });
+		await expect(dialog).toContainText("Make the sky warmer");
+		await page.keyboard.press("Escape");
+		await expect(dialog).toBeHidden();
+		await expect(prompt).toBeFocused();
 	});
 });
+
+for (const [width, language] of [
+	[320, "en"],
+	[320, "hu"],
+	[1024, "en"],
+] as const) {
+	test(`picture History keeps all three actions in one row at ${width}px in ${language}`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height: 740 });
+		await readerWithPicture(page, language);
+		const label = language === "en" ? "Prompt Alfy sent" : "Alfy utasítása";
+		await page
+			.locator('[data-testid="artifact-history-button"]:visible')
+			.first()
+			.click();
+		const history = page.getByTestId("artifact-history");
+		await history
+			.locator('[data-testid="history-option"][data-key^="s:"]')
+			.first()
+			.click();
+		const prompt = history.getByRole("button", { name: label });
+		await expect(prompt).toBeVisible();
+		const actions = history.locator(".ivp-actions button");
+		await expect(actions).toHaveCount(3);
+		const bounds = await actions.evaluateAll((buttons) =>
+			buttons.map((button) => {
+				const r = button.getBoundingClientRect();
+				return { top: r.top, width: r.width, height: r.height };
+			}),
+		);
+		for (const box of bounds) {
+			expect(box.top).toBeCloseTo(bounds[0].top, 0);
+			if (width === 320) {
+				expect(box.width).toBeGreaterThanOrEqual(44);
+				expect(box.height).toBeGreaterThanOrEqual(44);
+			}
+		}
+		const title = history.getByTestId("history-title");
+		const time = await title.locator(":scope > span").first().boundingBox();
+		const description = await title
+			.locator(":scope > span")
+			.last()
+			.boundingBox();
+		const version = await history.getByTestId("history-fine").boundingBox();
+		if (!time || !description || !version)
+			throw new Error("Missing selected version details");
+		expect(description.y - time.y - time.height).toBeGreaterThanOrEqual(3);
+		expect(
+			version.y - description.y - description.height,
+		).toBeGreaterThanOrEqual(3);
+		await prompt.click();
+		const dialog = page.getByRole("dialog", { name: label });
+		await expect(dialog).toContainText("Make the sky warmer");
+		await dialog
+			.getByRole("button", {
+				name: language === "en" ? "Close" : "Bezárás",
+				exact: true,
+			})
+			.last()
+			.click();
+		await expect(prompt).toBeFocused();
+	});
+}
 
 test.describe("History's rows hold their shape", () => {
 	test("Edit this version leaves a picture the height fits where it was", async ({
@@ -323,6 +390,11 @@ test.describe("a named version on a phone", () => {
 			.tap();
 		const history = page.getByTestId("artifact-history");
 		await history.getByTestId("history-option").nth(1).tap();
+		const toolbar = history.getByTestId("history-toolbar");
+		const back = await history.locator(".push-head").boundingBox();
+		const heading = await toolbar.getByTestId("history-title").boundingBox();
+		if (!back || !heading) throw new Error("Missing History heading");
+		expect(heading.y - back.y - back.height).toBeGreaterThanOrEqual(12);
 		await history.getByTestId("history-name").tap();
 		await history.getByTestId("history-name-input").fill("n".repeat(60));
 		await page.keyboard.press("Enter");
