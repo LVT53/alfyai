@@ -61,7 +61,8 @@ let {
 			<li class="item-grid-item">
 				<button
 					type="button"
-					class="item-grid-tile"
+					data-kit
+					class="card card--link card--gallery item-grid-tile"
 					class:is-current={tile.current}
 					data-testid="{testId}-tile"
 					disabled={tile.disabled}
@@ -127,39 +128,6 @@ let {
 		flex-direction: column;
 		gap: var(--space-xs);
 		width: 100%;
-		padding: var(--space-xs);
-		border: 1px solid transparent;
-		border-radius: var(--radius-md);
-		background: transparent;
-		color: var(--text-primary);
-		font-family: var(--font-sans);
-		text-align: left;
-		cursor: pointer;
-	}
-
-	.item-grid-tile:hover {
-		border-color: var(--border-default);
-		background: color-mix(in srgb, var(--accent) 4%, transparent 96%);
-	}
-
-	.item-grid-tile.is-current {
-		border-color: var(--accent);
-		background: var(--accent-tint);
-	}
-
-	.item-grid-tile:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
-	}
-
-	.item-grid-tile:disabled {
-		cursor: default;
-		opacity: 0.6;
-	}
-
-	.item-grid-tile[aria-busy='true']:disabled {
-		cursor: progress;
-		opacity: 1;
 	}
 
 	/* The reserved square: the picture fills it, an icon sits in its middle. */

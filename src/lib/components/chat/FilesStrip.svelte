@@ -298,7 +298,7 @@ async function closeViewer() {
 			     viewer's larger copy may still load. -->
 			<button
 				type="button"
-				class="fs-card-picture"
+				class="media-thumb fs-card-picture"
 				aria-label={$t("toolActivity.filesOpenPicture", {
 					name: card.name,
 					index: 1,
@@ -321,12 +321,12 @@ async function closeViewer() {
 				{/if}
 			</button>
 		{:else}
-			<span class="fs-card-picture">
+			<span class="media-thumb fs-card-picture">
 				<FileTypeIcon type={singleCard.fileType} size={26} />
 			</span>
 		{/if}
 		<a
-			class="fs-card-text"
+			class="link link--muted fs-card-text"
 			href={card.webUrl}
 			target="_blank"
 			rel="noopener noreferrer external"
@@ -345,7 +345,7 @@ async function closeViewer() {
 					{#if tile.kind === "picture"}
 							<button
 								type="button"
-								class="fs-tile"
+								class="media-thumb fs-tile"
 								data-testid="files-strip-tile"
 								aria-label={tile.label}
 								onclick={(event) =>
@@ -367,7 +367,7 @@ async function closeViewer() {
 							</button>
 						{:else if tile.kind === "document"}
 							<a
-								class="fs-tile fs-tile-doc"
+								class="media-thumb media-thumb--file fs-tile fs-tile-doc"
 								data-testid="files-strip-tile"
 								href={tile.webUrl}
 								target="_blank"
@@ -382,7 +382,7 @@ async function closeViewer() {
 						{:else}
 							<button
 								type="button"
-								class="fs-tile fs-tile-count"
+								class="media-thumb fs-tile fs-tile-count"
 								data-testid="files-strip-count"
 								aria-label={tile.label}
 								onclick={() => (listOpen = true)}
@@ -491,39 +491,14 @@ async function closeViewer() {
 
 	.fs-card-picture {
 		flex: 0 0 56px;
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
 		width: 56px;
 		height: 56px;
-		padding: 0;
-		border: none;
-		border-radius: 8px;
-		overflow: hidden;
-		background: var(--surface-page);
-		box-shadow: 0 0 0 1px var(--border-subtle);
-		color: var(--icon-muted);
 	}
 
 	.fs-card-picture img {
 		width: 56px;
 		height: 56px;
 		object-fit: cover;
-	}
-
-	button.fs-card-picture {
-		cursor: zoom-in;
-		transition: box-shadow var(--duration-standard) var(--ease-out);
-	}
-
-	button.fs-card-picture:hover,
-	button.fs-card-picture:focus-visible {
-		box-shadow: 0 0 0 2px var(--accent-tint-strong);
-	}
-
-	button.fs-card-picture:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
 	}
 
 	.fs-card-text {
@@ -534,9 +509,6 @@ async function closeViewer() {
 		   wider instead of truncating. */
 		min-width: 0;
 		overflow: hidden;
-		color: inherit;
-		text-decoration: none;
-		border-radius: 4px;
 	}
 
 	.fs-card-name {
@@ -568,10 +540,7 @@ async function closeViewer() {
 		text-decoration: underline;
 	}
 
-	.fs-card-text:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
-	}
+
 
 	/* The strip and its chevron: exactly as wide as the pictures. */
 	.fs-block {
@@ -595,35 +564,14 @@ async function closeViewer() {
 	.fs-tile {
 		position: relative;
 		flex: 0 0 78px;
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
 		width: 78px;
 		height: 78px;
-		padding: 0;
-		border: none;
-		border-radius: 10px;
-		overflow: hidden;
-		background: var(--surface-page);
-		box-shadow: 0 0 0 1px var(--border-subtle);
-		color: var(--icon-muted);
-		cursor: zoom-in;
-		transition: box-shadow var(--duration-standard) var(--ease-out);
 	}
 
 	.fs-tile img {
 		width: 78px;
 		height: 78px;
 		object-fit: cover;
-	}
-
-	.fs-tile:hover {
-		box-shadow: 0 0 0 2px var(--accent-tint-strong);
-	}
-
-	.fs-tile:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
 	}
 
 	/* The count tile: the next picture, dimmed, with the number of pictures the
@@ -640,7 +588,6 @@ async function closeViewer() {
 		flex-direction: column;
 		gap: 3px;
 		cursor: pointer;
-		background: var(--surface-elevated);
 	}
 
 	.fs-tile-ext {
@@ -795,8 +742,6 @@ async function closeViewer() {
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.fs-tile,
-		.fs-card-picture,
 		.fs-row,
 		.fs-chevron,
 		.fs-chevron-icon {

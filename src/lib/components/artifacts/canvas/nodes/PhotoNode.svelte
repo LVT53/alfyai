@@ -117,7 +117,7 @@ async function close(): Promise<void> {
 				<li class="photo__cell">
 					{#if unavailable.has(item.id)}
 						<span
-							class="photo__thumb photo__thumb--missing"
+							class="media-thumb media-thumb--file photo__thumb"
 							role="img"
 							aria-label={$t("artifacts.canvas.photo.unavailable")}
 							title={$t("artifacts.canvas.photo.unavailable")}
@@ -128,7 +128,7 @@ async function close(): Promise<void> {
 					{:else}
 						<button
 							type="button"
-							class="photo__thumb"
+							class="media-thumb media-thumb--file photo__thumb"
 							data-testid="canvas-photo-thumb"
 							aria-label={$t("artifacts.canvas.photo.open", {
 								number: index + 1,
@@ -184,28 +184,9 @@ async function close(): Promise<void> {
 
 	.photo__thumb {
 		position: relative;
-		display: flex;
-		align-items: center;
-		justify-content: center;
 		box-sizing: border-box;
 		width: 100%;
 		aspect-ratio: 1;
-		overflow: hidden;
-		padding: 0;
-		border: 1px solid var(--border-subtle);
-		border-radius: 8px;
-		background: var(--surface-elevated);
-		color: var(--text-muted);
-		cursor: pointer;
-	}
-
-	.photo__thumb:hover {
-		border-color: var(--border-default);
-	}
-
-	.photo__thumb:focus-visible {
-		outline: 2px solid var(--focus-ring);
-		outline-offset: 2px;
 	}
 
 	.photo__thumb img {
@@ -218,9 +199,6 @@ async function close(): Promise<void> {
 		user-select: none;
 	}
 
-	.photo__thumb--missing {
-		cursor: default;
-	}
 
 	/* The count of photos not drawn: a pill in the corner of the last one, in the page's own colours so it reads on any photo. */
 	.photo__more {

@@ -339,6 +339,70 @@
 		scale: 1;
 	}
 }
+/* A whole preview can open an item. The content owns its grid and image size. */
+.card:where([data-kit]):is(.card--gallery, .card--header-action) {
+	cursor: pointer;
+	color: var(--text-primary);
+	font: inherit;
+	text-align: start;
+}
+.card:where([data-kit]).card--gallery {
+	padding: var(--space-xs);
+}
+.card:where([data-kit]).card--gallery[aria-current="true"] {
+	border-color: var(--accent);
+	background: var(--accent-tint);
+}
+.card:where([data-kit]).card--header-action {
+	padding: 0.75rem 0.75rem 0.75rem 0.875rem;
+	border: 0;
+	border-radius: 0;
+}
+.card:where([data-kit]).card--header-action:not(:hover) {
+	background: transparent;
+}
+.card:where([data-kit]).card--link:disabled {
+	opacity: 0.6;
+	cursor: default;
+}
+.card:where([data-kit]).card--link[aria-busy="true"]:disabled {
+	opacity: 1;
+	cursor: progress;
+}
+
+/* A file preview retains its aspect ratio whether it opens a viewer or follows a link. */
+.media-thumb {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	overflow: hidden;
+	padding: 0;
+	border: 0;
+	border-radius: var(--radius-md);
+	color: var(--icon-muted);
+	background: var(--surface-page);
+	box-shadow: 0 0 0 1px var(--border-subtle);
+}
+.media-thumb--file {
+	background: var(--surface-elevated);
+}
+button.media-thumb,
+a.media-thumb {
+	cursor: zoom-in;
+	transition: box-shadow var(--duration-standard) var(--ease-out);
+}
+:is(button, a).media-thumb:hover {
+	box-shadow: 0 0 0 2px var(--accent-tint-strong);
+}
+:is(button, a).media-thumb:focus-visible {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+	.media-thumb {
+		transition: none;
+	}
+}
 .card:where([data-kit]).card--elevated {
 	background-color: var(--surface-elevated);
 }

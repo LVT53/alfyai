@@ -550,7 +550,8 @@ function handleOpen(): void {
 			     a separate "Open" button beside a non-interactive header. -->
 			<button
 				type="button"
-				class="artifact-card-head"
+				data-kit
+				class="card card--link card--header-action artifact-card-head"
 				data-testid="artifact-card-head"
 				disabled={!view.openTargetId}
 				onclick={handleOpen}
@@ -753,6 +754,7 @@ function handleOpen(): void {
 	}
 
 	.artifact-card-head-static {
+		padding: 0.75rem 0.75rem 0.75rem 0.875rem;
 		cursor: default;
 	}
 
@@ -844,29 +846,6 @@ function handleOpen(): void {
 		align-items: center;
 		gap: 0.75rem;
 		width: 100%;
-		padding: 0.75rem 0.75rem 0.75rem 0.875rem;
-		border: 0;
-		background: transparent;
-		text-align: left;
-		font-family: var(--font-sans);
-		cursor: pointer;
-		transition:
-			background-color var(--duration-standard) var(--ease-out),
-			opacity var(--duration-standard) var(--ease-out);
-	}
-
-	.artifact-card-head:hover:not(:disabled) {
-		background: var(--surface-overlay);
-	}
-
-	.artifact-card-head:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring) inset;
-	}
-
-	.artifact-card-head:disabled {
-		cursor: not-allowed;
-		opacity: 0.55;
 	}
 
 	.artifact-card-headtext {
