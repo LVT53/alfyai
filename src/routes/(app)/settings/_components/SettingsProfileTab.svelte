@@ -430,7 +430,8 @@ function handlePersonalitySelect(event: Event) {
 						<p class="setting-help" id="account-name-help">{$t('account.nameHelp')}</p>
 					</div>
 					<div class="setting-control">
-						<div class="input-wrap account-name-field">
+						<div class="field">
+							<div class="input-wrap">
 							<input
 								id="name"
 								class="input"
@@ -452,6 +453,7 @@ function handlePersonalitySelect(event: Event) {
 							<span class="input-status" aria-hidden="true" class:is-shown={nameSaved} data-testid="account-name-status">
 								{nameSaved ? $t('account.saved') : ''}
 							</span>
+							</div>
 							<span class="sr-only" role="status">{nameSaved ? $t('account.saved') : ''}</span>
 							{#if nameError}<p class="account-error" id="account-name-error" role="alert">{nameError}</p>{/if}
 						</div>
@@ -804,15 +806,13 @@ function handlePersonalitySelect(event: Event) {
 				</div>
 
 				{#if skillsEnabled}
-					<div class="setting" use:spotlightTarget={"settings.skills"}>
-						<a href="/settings/skills" data-testid="skills-summary-card" class="skills-settings-link">
+					<a class="setting setting--link" href="/settings/skills" data-testid="skills-summary-card" use:spotlightTarget={"settings.skills"}>
 							<span class="setting-text">
 								<span class="setting-label setting-label--hover">{$t('settings_skillsManagerSummaryLabel')}</span>
 								<span class="setting-help">{activeSkillsSummary}</span>
 							</span>
 							<ChevronRight size={18} strokeWidth={2} class="shrink-0 text-text-muted" aria-hidden="true" />
 						</a>
-					</div>
 				{:else}
 					<div class="setting" use:spotlightTarget={"settings.skills"}>
 						<div class="setting-text">
@@ -1013,12 +1013,6 @@ function handlePersonalitySelect(event: Event) {
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
-	.account-name-field:not(:has(.input-status.is-shown)) .input {
-		padding-inline-end: 0.75rem;
-	}
-	.account-name-field .input-status {
-		top: 22px;
-	}
 	.account-sheet-form {
 		display: grid;
 		gap: var(--space-md);
@@ -1055,21 +1049,7 @@ function handlePersonalitySelect(event: Event) {
 		color: var(--text-muted);
 	}
 
-	.skills-settings-link {
-		display: flex;
-		flex: 1;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-sm);
-		min-height: 44px;
-		border-radius: var(--radius-sm);
-		color: inherit;
-		text-decoration: none;
-	}
 
-	.skills-settings-link .setting-text > span {
-		display: block;
-	}
 
 	.privacy-feedback {
 		margin: 0 0 0.75rem 0;

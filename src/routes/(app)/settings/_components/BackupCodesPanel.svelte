@@ -54,7 +54,7 @@ function downloadCodes() {
 
 <div class="backup-codes-panel">
 	{#if notice}
-		<p class="backup-codes-notice" role="status" data-testid="backup-codes-notice">
+		<p class="notice notice--success" role="status" data-testid="backup-codes-notice">
 			{notice}
 		</p>
 	{/if}
@@ -86,8 +86,8 @@ function downloadCodes() {
 	</div>
 
 	{#if requireSavedAck}
-		<label class="backup-codes-ack">
-			<input type="checkbox" bind:checked={saved} />
+		<label class="check">
+			<input class="checkbox" type="checkbox" bind:checked={saved} />
 			<span>{$t('profileTab.twoStepSavedAck')}</span>
 		</label>
 	{/if}
@@ -107,11 +107,6 @@ function downloadCodes() {
 </div>
 
 <style>
-	.backup-codes-actions button,
-	.backup-codes-done button,
-	.backup-codes-ack {
-		min-height: 44px;
-	}
 
 
 	.backup-codes-panel {
@@ -120,15 +115,6 @@ function downloadCodes() {
 		gap: var(--space-md);
 	}
 
-	.backup-codes-notice {
-		margin: 0;
-		padding: 0.5rem 0.75rem;
-		border: 1px solid color-mix(in srgb, var(--success) 30%, transparent);
-		border-radius: var(--radius-md);
-		background: color-mix(in srgb, var(--success) 8%, var(--surface-page));
-		font-size: 0.8125rem;
-		color: var(--text-secondary);
-	}
 
 	/* Two columns of five, as the mockup draws them; one column when the
 	   dialog is narrow enough that two would crowd a code. */
@@ -161,19 +147,7 @@ function downloadCodes() {
 		gap: 0.625rem;
 	}
 
-	.backup-codes-ack {
-		display: flex;
-		align-items: flex-start;
-		gap: 0.625rem;
-		min-height: 44px;
-		font-size: 0.875rem;
-		color: var(--text-primary);
-		cursor: pointer;
-	}
 
-	.backup-codes-ack input {
-		margin-top: 0.15rem;
-	}
 
 	.backup-codes-done {
 		display: flex;
