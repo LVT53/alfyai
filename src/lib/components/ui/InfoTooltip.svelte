@@ -64,21 +64,45 @@ $effect(() => {
 	const tip = bubble;
 	const viewport = window.visualViewport;
 
+	// A bubble inside a scrollable panel is clipped at the panel's padding box.
+	const clips: { parent: HTMLElement; horizontal: boolean; vertical: boolean }[] = [];
+	for (let parent = anchor.parentElement; parent && parent !== document.documentElement; parent = parent.parentElement) {
+		const style = getComputedStyle(parent);
+		const horizontal = /^(auto|scroll|hidden|clip|overlay)$/.test(style.overflowX);
+		const vertical = /^(auto|scroll|hidden|clip|overlay)$/.test(style.overflowY);
+		if (horizontal || vertical) clips.push({ parent, horizontal, vertical });
+	}
+
 	function place() {
 		tip.style.removeProperty("--tip-dx");
 		tip.classList.remove("tooltip-bubble--above");
 		// DOM bounds are in viewport pixels even when the anchor is CSS-zoomed.
 		const scale = tip.getBoundingClientRect().width / tip.offsetWidth || 1;
-		const left = viewport?.offsetLeft ?? 0;
-		const right =
+		let left = viewport?.offsetLeft ?? 0;
+		let right =
 			left + (viewport?.width ?? document.documentElement.clientWidth);
-		const top = viewport?.offsetTop ?? 0;
-		const bottom =
+		let top = viewport?.offsetTop ?? 0;
+		let bottom =
 			top + (viewport?.height ?? document.documentElement.clientHeight);
+		for (const { parent, horizontal, vertical } of clips) {
+			const box = parent.getBoundingClientRect();
+			if (horizontal) {
+				const scaleX = box.width / parent.offsetWidth || 1;
+				const start = box.left + parent.clientLeft * scaleX;
+				left = Math.max(left, start);
+				right = Math.min(right, start + parent.clientWidth * scaleX);
+			}
+			if (vertical) {
+				const scaleY = box.height / parent.offsetHeight || 1;
+				const start = box.top + parent.clientTop * scaleY;
+				top = Math.max(top, start);
+				bottom = Math.min(bottom, start + parent.clientHeight * scaleY);
+			}
+		}
 		const gutter = 8;
 		tip.style.setProperty(
 			"--tip-viewport-w",
-			`${(right - left - 2 * gutter) / scale}px`,
+			`${Math.max(1, right - left - 2 * gutter) / scale}px`,
 		);
 		const rect = tip.getBoundingClientRect();
 		const x = Math.max(

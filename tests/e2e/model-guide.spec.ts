@@ -208,6 +208,24 @@ for (const mobile of [false, true]) {
 	});
 }
 
+test("a short model name keeps its entire privacy bubble inside the scrollable picker", async ({
+	page,
+}) => {
+	await page.setViewportSize(desktop);
+	await login(page);
+	const models = catalog();
+	models.providers[0].models[0].displayName = "M";
+	models.providers[0].models[0].allowsPersonalData = true;
+	await page.route("**/api/models", (route) => route.fulfill({ json: models }));
+	await startChat(page);
+	const picker = await openPicker(page, false);
+	const model = picker.getByRole("article", { name: "M", exact: true });
+	await model
+		.getByRole("button", { name: "Personal data access for M" })
+		.hover();
+	await expect(model.getByRole("tooltip")).toBeInViewport({ ratio: 1 });
+});
+
 test("a retired model stays visible and a large catalog keeps its title fixed", async ({
 	page,
 }) => {
