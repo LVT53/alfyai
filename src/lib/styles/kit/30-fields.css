@@ -102,11 +102,19 @@
 }
 
 :is(.input, .textarea, .select select):focus,
-.search:has(input:focus),
-.field-surface:has(textarea:focus-visible, input:focus-visible) {
+.search:has(input:focus) {
 	border-color: var(--accent);
 	outline: 2px solid var(--focus-ring);
 	outline-offset: 1px;
+}
+
+/* A field made of a text control plus buttons (the composer) is large and always
+   in view, so its ring is ONE line of the focus colour: the kit's inset ring, 2px
+   drawn over the border with no gap, instead of a border and a ring standing apart. */
+.field-surface:has(textarea:focus-visible, input:focus-visible) {
+	border-color: var(--focus-ring);
+	outline: 2px solid var(--focus-ring);
+	outline-offset: -2px;
 }
 
 :is(.input, .textarea, .select select)[aria-invalid="true"],

@@ -330,6 +330,22 @@ describe("ChatComposerPanel: the read-aloud player", () => {
 		);
 	});
 
+	it("keeps the row's page-coloured backdrop on while the composer floats over the thread, edge to edge on a phone", () => {
+		// The chips and the field draw soft fills: without a backdrop the thread shows in
+		// the gaps and under them. Docked in the Document's panel it is not over a thread.
+		expect(stylesheet).toMatch(
+			/\.composer-layer:not\(\.composer-docked\) \.composer-shell::before\s*\{[^}]*opacity:\s*1/,
+		);
+		expect(stylesheet).toMatch(
+			/\.composer-shell::before\s*\{[^}]*background:\s*linear-gradient\(to bottom, transparent 0, var\(--surface-page\) 20px\)/,
+		);
+		// The strip around the column is the layer's padding: on a phone the backdrop
+		// covers it too.
+		expect(stylesheet).toMatch(
+			/@media \(max-width: 767px\)[\s\S]*\.composer-shell::before\s*\{[^}]*left:\s*calc\(-1 \* max\(0\.75rem, env\(safe-area-inset-left\)\)\)[^}]*right:\s*calc\(-1 \* max\(0\.75rem, env\(safe-area-inset-right\)\)\)/,
+		);
+	});
+
 	it("has no player while read aloud is off", () => {
 		const view = renderComposerPanel();
 		expect(view.container.querySelector(".read-aloud-slot")).toBeNull();
