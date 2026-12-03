@@ -63,6 +63,7 @@ vi.hoisted(() => {
 
 import { db } from "../../src/lib/server/db";
 import { users } from "../../src/lib/server/db/schema";
+import { createArtifact } from "../../src/lib/server/services/artifacts";
 import { generateAndVerifyApp } from "../../src/lib/server/services/artifacts/app/generate-and-verify";
 import * as atlasAnswerTable from "../../src/lib/server/services/atlas-v3/answer-table";
 import * as atlasAsk from "../../src/lib/server/services/atlas-v3/ask";
@@ -588,6 +589,62 @@ describe("the UI language reaches no request but the status line's (I2)", () => 
 		}
 	}, 60_000);
 });
+
+it("sends a matching board selection as English guidance and omits stale and foreign selections", async () => {
+	const blockId = "selected-photo";
+	const guidance = "The user selected this board and these block IDs";
+	for (const world of [en, hu]) {
+		const inserted = await createArtifact({
+			userId: world.userId,
+			conversationId: world.fresh,
+			kind: "canvas",
+			title: "A board",
+			body: JSON.stringify({
+				version: 1,
+				nodes: [
+					{
+						id: blockId,
+						type: "photo",
+						position: { x: 0, y: 0 },
+						data: { kind: "photo", items: [] },
+					},
+				],
+				edges: [],
+			}),
+			author: "user",
+			versionSummary: "Created",
+		});
+		if (!inserted.ok) throw new Error(inserted.reason);
+		const artifactId = inserted.artifact.id;
+		const ask = (label: string, conversationId: string, blockIds: string[]) =>
+			capture(label, () =>
+				driveChat(world, "make it smaller", conversationId, {
+					trustedProvider: true,
+					selection: { artifactId, blockIds },
+				}),
+			);
+		const [matched] = await ask("matching selection", world.fresh, [blockId]);
+		expect(
+			leaves(matched.body, "").some(({ text }) =>
+				text.includes(
+					`${guidance} (an empty list means the whole board): ${JSON.stringify({ artifactId, blockIds: [blockId] })}.`,
+				),
+			),
+		).toBe(true);
+		expect(offendersIn(matched, AUTHORED)).toEqual([]);
+		const [stale] = await ask("unknown block", world.fresh, ["deleted-photo"]);
+		const [foreign] = await ask(
+			"another chat's board",
+			conversationOf(world, 0),
+			[blockId],
+		);
+		for (const rejected of [stale, foreign]) {
+			expect(
+				leaves(rejected.body, "").some(({ text }) => text.includes(guidance)),
+			).toBe(false);
+		}
+	}
+}, 60_000);
 
 it("keeps the account email out of a cloud chat even when it is the display-name fallback", async () => {
 	const message = "What is my email address?";

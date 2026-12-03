@@ -6,7 +6,7 @@ import type { CanvasNode } from "$lib/shared/artifacts/canvas";
 import { uiLanguage } from "$lib/stores/settings";
 import CanvasSelectionPill from "./CanvasSelectionPill.svelte";
 
-// The pill a selection of blocks raises ("Ask Alfy · Comment"), on its own, on a
+// The pill a selection of blocks raises ("Ask Alfy · Note"), on its own, on a
 // board whose screen and board coordinates are the same. That it sits clear of the
 // block's own toolbar and that Ask really opens the composer is the e2e's
 // (artifact-canvas-selection.spec.ts).
@@ -65,11 +65,11 @@ function mount(props: Record<string, unknown> = {}) {
 const pill = () => screen.queryByRole("toolbar", { name: "Selection" });
 
 describe("when it shows", () => {
-	it("is a toolbar named Selection with Ask Alfy and Comment, under the selected block", () => {
+	it("is a toolbar named Selection with Ask Alfy and Note, under the selected block", () => {
 		mount();
 		const bar = screen.getByRole("toolbar", { name: "Selection" });
 		expect(screen.getByRole("button", { name: /^Ask Alfy/ })).toBeTruthy();
-		expect(screen.getByRole("button", { name: /^Comment/ })).toBeTruthy();
+		expect(screen.getByRole("button", { name: /^Note/ })).toBeTruthy();
 		// Centred under the block: x 100..300 -> 200, and its bottom edge (y 200).
 		const anchor = bar.closest<HTMLElement>(
 			"[data-testid='canvas-selection-pill']",
@@ -183,7 +183,7 @@ describe("Escape", () => {
 });
 
 describe("what the buttons do", () => {
-	it("Ask Alfy and Comment each hand over the selected blocks, in the board's order", async () => {
+	it("Ask Alfy and Note each hand over the selected blocks, in the board's order", async () => {
 		const { onask, oncomment } = mount({
 			nodes: NODES.map((node) =>
 				node.id === "c" ? node : { ...node, selected: true },
@@ -191,18 +191,18 @@ describe("what the buttons do", () => {
 		});
 		await fireEvent.click(screen.getByRole("button", { name: /^Ask Alfy/ }));
 		expect(onask).toHaveBeenCalledWith(["a", "b"]);
-		await fireEvent.click(screen.getByRole("button", { name: /^Comment/ }));
+		await fireEvent.click(screen.getByRole("button", { name: /^Note/ }));
 		expect(oncomment).toHaveBeenCalledWith(["a", "b"]);
 	});
 
-	it("Ask Alfy waits while Alfy is arranging, and says why; Comment does not wait", async () => {
+	it("Ask Alfy waits while Alfy is arranging, and says why; Note does not wait", async () => {
 		const { onask, oncomment } = mount({ askBusy: true });
 		const ask = screen.getByRole("button", { name: /^Ask Alfy/ });
 		expect(ask.hasAttribute("disabled")).toBe(true);
 		expect(ask.getAttribute("title")).toContain("still arranging");
 		await fireEvent.click(ask);
 		expect(onask).not.toHaveBeenCalled();
-		await fireEvent.click(screen.getByRole("button", { name: /^Comment/ }));
+		await fireEvent.click(screen.getByRole("button", { name: /^Note/ }));
 		expect(oncomment).toHaveBeenCalledTimes(1);
 	});
 
@@ -213,7 +213,7 @@ describe("what the buttons do", () => {
 		expect(ask.getAttribute("title")).toContain("Ctrl+Alt+A");
 		expect(
 			screen
-				.getByRole("button", { name: /^Comment/ })
+				.getByRole("button", { name: /^Note/ })
 				.getAttribute("aria-keyshortcuts"),
 		).toBe("Control+Alt+M");
 	});
@@ -279,6 +279,6 @@ describe("in Hungarian", () => {
 		expect(
 			screen.getByRole("button", { name: /^Alfy megkérdezése/ }),
 		).toBeTruthy();
-		expect(screen.getByRole("button", { name: /^Megjegyzés/ })).toBeTruthy();
+		expect(screen.getByRole("button", { name: /^Jegyzet/ })).toBeTruthy();
 	});
 });

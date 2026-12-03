@@ -141,7 +141,12 @@ type ReviewViews = {
 	reviewSummary: typeof reviewSummary;
 };
 
+import { requestComposerQuote } from "$lib/stores/composer-quote";
+import { BLOCK_META } from "./_lib/block-meta";
+import type { I18nKey } from "$lib/i18n";
+
 interface Props {
+	canQuoteToComposer?: boolean;
 	artifactId: string;
 	kind?: string;
 	title?: string;
@@ -184,6 +189,7 @@ let {
 	artifactId,
 	title = "",
 	conversationId = null,
+	canQuoteToComposer = false,
 	registerPanelActions,
 	onOpenHistory,
 	onDirtyChange,
@@ -847,17 +853,39 @@ let alfyBusy = $derived(
 			alfyActivity.artifactId === artifactId),
 );
 
-/** Ask Alfy from the toolbar: the selected blocks, or the board as the reader is looking at it, become a request in the comments list. */
-function askAlfy(request: {
-	ids: string[];
-	centre: { x: number; y: number };
-}): void {
-	void ensureComments().then(() => {
-		if (request.ids.length > 0) {
-			comments?.placeOnBlocks(request.ids, { ask: true });
-		} else {
-			comments?.placeOnBoard(request.centre);
-		}
+function askAlfy(ids: string[]): void {
+	if (!canQuoteToComposer || !conversationId) return;
+	const snapshot = boardApi?.flush();
+	if (!snapshot) return;
+	const selected = new Set(ids);
+	const blocks = [
+		...snapshot.nodes.filter((node) => selected.has(node.id)).map(({ id, data }) => ({
+			id,
+			words:
+				"text" in data && typeof data.text === "string" ? data.text.trim() :
+				"title" in data && typeof data.title === "string" ? data.title.trim() :
+				"label" in data && typeof data.label === "string" ? data.label.trim() : "",
+			kindKey: data.kind === "photo"
+				? "artifacts.canvas.ask.photo"
+				: BLOCK_META[data.kind as keyof typeof BLOCK_META]?.labelKey ?? "artifacts.canvas.blockMissingKind",
+		})),
+		...snapshot.edges.filter((edge) => selected.has(edge.id)).map(({ id, label }) => ({
+			id,
+			words: label?.trim() ?? "",
+			kindKey: "artifacts.canvas.tool.arrow",
+		})),
+	];
+	if (blocks.length !== selected.size) return;
+	const first = blocks[0];
+	const label = first
+		? first.words ? `“${first.words}”` : $t(first.kindKey as I18nKey)
+		: $t("artifacts.canvas.ask.wholeBoard");
+	requestComposerQuote(conversationId, {
+		kind: "board",
+		title,
+		label: blocks.length > 1 ? `${label} ${$t("artifacts.canvas.ask.more", { count: blocks.length - 1 })}` : label,
+		text: [...new Set(blocks.map((block) => block.words).filter(Boolean))].join("\n"),
+		selection: { artifactId, blockIds: blocks.map((block) => block.id) },
 	});
 }
 
@@ -997,7 +1025,7 @@ $effect(() => {
 		<!-- The pill a selection raises: Ask Alfy, Comment. -->
 		<ViewportPortal target="front">
 			<commentViews.CanvasSelectionPill
-				{...commentViews.selectionPillProps(comments, api, alfyBusy)}
+				{...commentViews.selectionPillProps(comments, api, alfyBusy, canQuoteToComposer ? askAlfy : undefined)}
 			/>
 		</ViewportPortal>
 	{/if}
@@ -1038,7 +1066,7 @@ $effect(() => {
 							layers={boardLayers}
 							ontool={(tool) => tool === "comment" && void ensureComments()}
 							onselect={(selected) => selected && void ensureComments()}
-							onask={askAlfy}
+							onask={canQuoteToComposer ? askAlfy : undefined}
 							askBusy={alfyBusy}
 							{emptyLine}
 							{onReplayTour}
@@ -1051,7 +1079,7 @@ $effect(() => {
 						<span>{$t("artifacts.canvas.export.preparing")}</span>
 					</div>
 				{/if}
-				<div class="canvas-editor__notices">
+				<div class="canvas-editor__notices" class:canvas-editor__notices--working={Boolean(review?.arranging)}>
 					{#if reviewViews && review}
 						<reviewViews.CanvasReviewNotices controller={review} />
 					{/if}
@@ -1221,6 +1249,13 @@ $effect(() => {
 		max-width: calc(100% - 24px);
 		transform: translateX(-50%);
 		pointer-events: none;
+	}
+
+	.canvas-editor__notices--working {
+		inset: 0 0 auto;
+		width: auto;
+		max-width: none;
+		transform: none;
 	}
 
 	/* Top-left: the toolbar, the overview, the zoom and the library's own

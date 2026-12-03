@@ -199,9 +199,21 @@ describe("POST /api/chat/stream route adapter", () => {
 	});
 
 	it("returns the orchestrator SSE response and delegates the admitted turn", async () => {
+		const selection = { artifactId: "board-1", blockIds: ["photo-1"] };
+		const parsedWithSelection = { ...parsedRequest, selection };
+		const admittedWithSelection = { ...admittedTurn, selection };
+		mocks.parseChatTurnRequest.mockResolvedValueOnce({
+			ok: true,
+			value: parsedWithSelection,
+		});
+		mocks.admitChatTurnStream.mockResolvedValueOnce({
+			ok: true,
+			value: admittedWithSelection,
+		});
 		const abortController = new AbortController();
 		const event = makeEvent(
 			{
+				selection,
 				message: " Hello ",
 				conversationId: "conv-1",
 				streamId: "stream-1",
@@ -229,7 +241,7 @@ describe("POST /api/chat/stream route adapter", () => {
 		expect(checkStreamCapacity).toHaveBeenCalledWith("user-1");
 		expect(admitChatTurnStream).toHaveBeenCalledWith({
 			userId: "user-1",
-			request: parsedRequest,
+			request: parsedWithSelection,
 		});
 		expect(mocks.preflightChatTurn).not.toHaveBeenCalled();
 		expect(runChatStreamOrchestrator).toHaveBeenCalledWith(
@@ -239,7 +251,7 @@ describe("POST /api/chat/stream route adapter", () => {
 					displayName: "Test User",
 					email: "test@example.com",
 				},
-				turn: admittedTurn,
+				turn: admittedWithSelection,
 				upstreamMessage: "Hello",
 				downstreamAbortSignal: event.request.signal,
 				isReconnect: false,
@@ -260,7 +272,7 @@ describe("POST /api/chat/stream route adapter", () => {
 		await delegatedOptions.prepareTurn(preparationController.signal);
 		expect(prepareAdmittedChatTurn).toHaveBeenCalledWith({
 			userId: "user-1",
-			admittedTurn,
+			admittedTurn: admittedWithSelection,
 			// F20: the request's signal reaches the attachment wait, so a client
 			// that went away releases the server instead of paying out the budget.
 			signal: expect.any(AbortSignal),

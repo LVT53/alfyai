@@ -747,8 +747,7 @@ const artifactsDict = {
 		"artifacts.canvas.comment.updateFailed": "Could not update this comment.",
 		// Alfy's change on the board (S3-A, ruling 63): the arranging state, the
 		// landing, and the one review of it (Keep or Undo for the whole change).
-		"artifacts.canvas.arranging": "Alfy is arranging…",
-		"artifacts.canvas.arrangingSummary": "Alfy is arranging: {summary}",
+		"artifacts.canvas.arranging": "Alfy is arranging the board…",
 		"artifacts.canvas.review.regionLabel": "Alfy's changes to the board",
 		"artifacts.canvas.review.summary":
 			"Alfy changed {count} {count, plural, one {block} other {blocks}}.",
@@ -773,6 +772,10 @@ const artifactsDict = {
 		// Asking Alfy about blocks, or the board (S3-A): the toolbar's button, the pill a
 		// selection raises, and what a request about several blocks says it is about.
 		"artifacts.canvas.ask": "Ask Alfy",
+		"artifacts.canvas.ask.wholeBoard": "The whole board",
+		"artifacts.canvas.ask.photo": "Photo",
+		"artifacts.canvas.ask.more": "+{count} more",
+		"artifacts.canvas.selection.note": "Note",
 		"artifacts.canvas.ask.busy":
 			"Alfy is still arranging. Try again in a moment.",
 		"artifacts.canvas.selection.label": "Selection",
@@ -781,10 +784,6 @@ const artifactsDict = {
 		"artifacts.canvas.group.delete": "Delete {count} blocks",
 		"artifacts.canvas.group.touchHint":
 			"Selection started. Tap blocks to add or remove them.",
-		"artifacts.canvas.comment.newOnMany":
-			"New comment on: {target} and {count} more",
-		"artifacts.canvas.comment.newOnBoard": "New comment on: the whole board",
-		"artifacts.canvas.comment.scopeLine": "About these blocks: {names}.",
 		// Frames and reparenting (S3-F): what a screen reader hears when a block
 		// joins or leaves a frame by a drag.
 		"artifacts.canvas.movedIntoFrame": "Moved into the frame {frame}.",
@@ -1830,7 +1829,6 @@ const artifactsDict = {
 			"Nem sikerült frissíteni a megjegyzést.",
 		// Alfy módosítása a táblán (S3-A): a rendezés, a beérkezés és az egyetlen áttekintés.
 		"artifacts.canvas.arranging": "Alfy dolgozik a táblán…",
-		"artifacts.canvas.arrangingSummary": "Alfy dolgozik a táblán: {summary}",
 		"artifacts.canvas.review.regionLabel": "Alfy módosításai a táblán",
 		// Nincs ICU többesszám: a magyar főnév számnév után egyes számban marad.
 		"artifacts.canvas.review.summary": "Alfy {count} blokkot módosított.",
@@ -1852,6 +1850,10 @@ const artifactsDict = {
 		"artifacts.canvas.review.openHistory": "Előzmények megnyitása",
 		// Alfy megkérdezése blokkokról vagy a tábláról (S3-A).
 		"artifacts.canvas.ask": "Alfy megkérdezése",
+		"artifacts.canvas.ask.wholeBoard": "Az egész tábla",
+		"artifacts.canvas.ask.photo": "Fénykép",
+		"artifacts.canvas.ask.more": "+{count} további",
+		"artifacts.canvas.selection.note": "Jegyzet",
 		"artifacts.canvas.ask.busy":
 			"Alfy még rendezi a táblát. Próbáld újra egy pillanat múlva.",
 		"artifacts.canvas.selection.label": "Kijelölés",
@@ -1861,10 +1863,6 @@ const artifactsDict = {
 		"artifacts.canvas.group.touchHint":
 			"A kijelölés elindult. Koppints a blokkokra a hozzáadáshoz vagy az elvételhez.",
 		// Kettőspont köti a célhoz: a cél egy blokk saját szövege, toldalék nélkül.
-		"artifacts.canvas.comment.newOnMany":
-			"Új megjegyzés ehhez: {target} és még {count}",
-		"artifacts.canvas.comment.newOnBoard": "Új megjegyzés az egész táblához",
-		"artifacts.canvas.comment.scopeLine": "Ezekről a blokkokról: {names}.",
 		// A kettőspont a magyar rag nélkül old meg egy tetszőleges keretnevet.
 		"artifacts.canvas.movedIntoFrame": "Átkerült a keretbe: {frame}.",
 		"artifacts.canvas.movedOutOfFrame": "Kikerült a keretből: {frame}.",

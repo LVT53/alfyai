@@ -164,12 +164,16 @@ describe("the review bar below the board", () => {
 });
 
 describe("above the board", () => {
-	it("says Alfy is arranging, with what it is doing", () => {
+	it("says Alfy is arranging the board and keeps the summary in the title", () => {
 		const { controller } = make();
 		controller.beginArranging({ label: "Planned Sunday", ops: [] });
 		render(CanvasReviewNotices, { controller });
 		expect(screen.getByTestId("canvas-arranging")).toHaveTextContent(
-			"Alfy is arranging: Planned Sunday",
+			"Alfy is arranging the board…",
+		);
+		expect(screen.getByTestId("canvas-arranging")).toHaveAttribute(
+			"title",
+			"Planned Sunday",
 		);
 	});
 
@@ -178,7 +182,7 @@ describe("above the board", () => {
 		controller.beginArranging({ label: null, ops: [] });
 		render(CanvasReviewNotices, { controller });
 		expect(screen.getByTestId("canvas-arranging")).toHaveTextContent(
-			"Alfy is arranging…",
+			"Alfy is arranging the board…",
 		);
 	});
 

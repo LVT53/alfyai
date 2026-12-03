@@ -97,6 +97,7 @@ export type ParsedChatTurnRequest = {
 	imageMarks: ImageMarksRequest | null;
 	linkedSources: LinkedContextSource[];
 	pendingSkill: PendingSkillSelection | null;
+	selection?: import("$lib/shared/artifacts/canvas").CanvasSelection;
 	activeDocumentArtifactId?: string;
 	personalityProfileId?: string;
 	reasoningDepth: ReasoningDepth;

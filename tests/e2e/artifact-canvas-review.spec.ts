@@ -47,6 +47,8 @@ const LUNCH = "note-lunch";
 const MUSEUM = "note-museum";
 const DINNER = "note-dinner";
 const PLAN = "text-plan";
+const PHOTO = "photo-selected";
+const OTHER_PHOTO = "photo-other";
 const MUSEUM_AT = { x: 420, y: 40 };
 const CAMERA = { x: 16, y: 16, zoom: 1 };
 
@@ -139,7 +141,7 @@ type Scene = {
 /** A board made through the service (its version's hash is real, which the edit tool's own write is checked against), a fake model to script it, the chat open on it. */
 async function open(
 	page: Page,
-	options: { panel?: boolean } = {},
+	options: { panel?: boolean; body?: CanvasBody } = {},
 ): Promise<Scene> {
 	await login(page);
 	const previousPreference = await snapshotUserModelPreference(page);
@@ -150,7 +152,7 @@ async function open(
 		conversationId,
 		kind: "canvas",
 		title: "Weekend board",
-		body: boardJson(board()),
+		body: boardJson(options.body ?? board()),
 		author: "user",
 		versionSummary: "Created",
 	});
@@ -292,7 +294,7 @@ test.describe("Alfy's change lands where the reader can see it", () => {
 				observeArranging(page),
 				askAlfy(page, scene.artifactId, PLANNED_SUNDAY),
 			]);
-			expect(arranging?.label).toContain("Alfy is arranging: Planned Sunday");
+			expect(arranging?.label).toContain("Alfy is arranging the board…");
 
 			await landed(page);
 			await expect(page.getByTestId("canvas-arranging")).toBeHidden();
@@ -908,4 +910,53 @@ test.describe("Keep and Undo, for the whole change", () => {
 			await scene.cleanup();
 		}
 	});
+});
+
+test("Ask Alfy sends a selected photo to chat and resizes only that photo", async ({
+	page,
+}) => {
+	const body = board();
+	body.nodes = [PHOTO, OTHER_PHOTO].map((id, index) => ({
+		id,
+		type: "photo",
+		position: { x: 40 + index * 380, y: 80 },
+		width: 340,
+		data: { kind: "photo", items: [] },
+	}));
+	const scene = await open(page, { body });
+	try {
+		await page
+			.locator(`.svelte-flow__node[data-id="${PHOTO}"]`)
+			.click({ position: { x: 6, y: 6 } });
+		await page.getByTestId("canvas-selection-ask").click();
+		await expect(page.getByTestId("composer-board-quote")).toContainText(
+			"Photo",
+		);
+		const request = page.waitForRequest(
+			(req) =>
+				req.method() === "POST" &&
+				new URL(req.url()).pathname === "/api/chat/stream",
+		);
+		await sendMessage(page, "make it smaller");
+		expect((await request).postDataJSON()).toMatchObject({
+			message: "make it smaller",
+			selection: { artifactId: scene.artifactId, blockIds: [PHOTO] },
+		});
+		await expect
+			.poll(async () =>
+				(await storedBoard(scene.artifactId)).nodes.map(({ id, width }) => ({
+					id,
+					width,
+				})),
+			)
+			.toEqual([
+				{ id: PHOTO, width: 240 },
+				{ id: OTHER_PHOTO, width: 340 },
+			]);
+		await expect(
+			page.locator(`.svelte-flow__node[data-id="${PHOTO}"]`),
+		).toHaveCSS("width", "240px");
+	} finally {
+		await scene.cleanup();
+	}
 });

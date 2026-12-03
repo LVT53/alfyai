@@ -913,6 +913,7 @@ export function runChatStreamOrchestrator(
 					// from the composer (resolved at preflight) and a forced `/web` —
 					// recorded with the assistant message for its provenance line.
 					userIntent: buildMessageUserIntent({
+						selection: turn.selection,
 						skill: preparedTurn?.appliedSkill
 							? {
 									id: preparedTurn.appliedSkill.skillId,
@@ -1124,6 +1125,7 @@ export function runChatStreamOrchestrator(
 						email: user.email,
 					},
 					attachmentIds: safeAttachmentIds,
+					selection: turn.selection,
 					activeDocumentArtifactId: activeDocumentArtifactId ?? undefined,
 					pictureRefs: turn.pictureRefs,
 					imageMarks: turn.imageMarks,

@@ -378,6 +378,7 @@ export function driveChat(
 	options: {
 		continuationMessages?: ModelMessage[];
 		trustedProvider?: boolean;
+		selection?: import("../../src/lib/shared/artifacts/canvas").CanvasSelection;
 	} = {},
 ): Promise<unknown> {
 	return runPlainNormalChatSendModel({
@@ -386,6 +387,7 @@ export function driveChat(
 		message,
 		conversationId,
 		modelId: "model1",
+		selection: options.selection,
 		...(options.continuationMessages
 			? { continuationMessages: options.continuationMessages }
 			: {}),

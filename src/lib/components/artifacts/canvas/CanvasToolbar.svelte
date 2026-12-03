@@ -87,7 +87,7 @@ let {
 	/** A block was picked from the Insert menu; a block made from the chat comes with the data the chat made. */
 	oninsert: (row: BlockRegistryEntry, data?: CanvasBlockData) => void;
 	/** Ask Alfy about the selected blocks, or the whole board when none is selected. */
-	onask: () => void;
+	onask?: () => void;
 } = $props();
 
 let insertOpen = $state(false);
@@ -267,6 +267,7 @@ let redoLabel = $derived(
 		<span>{$t("artifacts.canvas.insert")}</span>
 	</button>
 
+	{#if onask}
 	<button
 		type="button"
 		class="tool"
@@ -276,12 +277,13 @@ let redoLabel = $derived(
 		title={askBusy ? $t("artifacts.canvas.ask.busy") : $t("artifacts.canvas.ask")}
 		data-testid="canvas-tool-ask"
 		onclick={() => {
-			if (!disabled && !askBusy) onask();
+			if (!disabled && !askBusy) onask?.();
 		}}
 	>
 		<Sparkles size={17} strokeWidth={1.9} aria-hidden="true" />
 		{#if !compact}<span>{$t("artifacts.canvas.ask")}</span>{/if}
 	</button>
+	{/if}
 </div>
 
 {#if insertOpen}
