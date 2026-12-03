@@ -167,7 +167,7 @@
 /* The value and its unit share the full value cell in the stacked table. */
 @container admin-system (max-width: 45rem) {
 	.sys-table .sys-field,
-	.sys-table .sys-row-control > .select {
+	.sys-table .sys-input-md {
 		width: 100%;
 		max-width: none;
 	}
@@ -377,9 +377,11 @@
 	flex-wrap: wrap;
 }
 
-.sys-search-result .setting-key {
+.sys-search-result > * {
 	max-width: 100%;
-	overflow-wrap: anywhere;
+}
+
+.sys-search-result .setting-key {
 	margin: 0;
 	flex-shrink: 0;
 }

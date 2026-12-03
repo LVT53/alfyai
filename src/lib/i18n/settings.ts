@@ -2432,7 +2432,8 @@ const settingsDict = {
 		"admin.composerCommandRegistry": "Beviteli parancsregiszter",
 		"admin.composerCommandRegistryDescription":
 			"Az üzenet írásakor parancsokat és készségeket is lehet választani.",
-		"admin.composerCommandRegistryEnabled": "Csevegési parancsok és készségek",
+		"admin.composerCommandRegistryEnabled":
+			"Parancsok és készségek a beszélgetésben",
 		"admin.connected": "Kapcsolódva",
 		"admin.contextLimits": "Kontextuskorlátok",
 		"admin.contextLimitsDescription":
@@ -3543,7 +3544,7 @@ const settingsDict = {
 		"admin.system.secret.newValue": "{label} új értéke",
 		"admin.system.general.title": "Általános",
 		"admin.system.general.description":
-			"Itt állíthatod be a csevegés elérhető funkcióit és a megjelenő verziószámot.",
+			"Itt állíthatod be a beszélgetés elérhető funkcióit és a megjelenő verziószámot.",
 		"admin.system.providers.title": "Szolgáltatók",
 		"admin.system.providers.description":
 			"A sorrend a feladatátvétel sorrendje — mozgasd a szolgáltatót a módosításhoz. A képernyő összes modellválasztója az itt bekapcsolt szolgáltatókból épül fel.",
