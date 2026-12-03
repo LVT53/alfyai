@@ -686,6 +686,16 @@ describe("SettingsAdminCampaignsPane", () => {
 				expect(
 					screen.getByRole("heading", { name: "Üres állapot sora" }),
 				).toBeInTheDocument();
+				const line = await screen.findByTestId("tour-preview-line");
+				expect(line).toHaveTextContent("1. dia");
+				await fireEvent.click(
+					screen.getByRole("button", { name: "EN", exact: true }),
+				);
+				expect(line).toHaveTextContent("Slide 1");
+				await fireEvent.click(
+					screen.getByRole("button", { name: "HU", exact: true }),
+				);
+				expect(line).toHaveTextContent("1. dia");
 			} finally {
 				uiLanguage.set("en");
 			}
