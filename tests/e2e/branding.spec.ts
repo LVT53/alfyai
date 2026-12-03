@@ -25,7 +25,9 @@ test.describe("Brand LogoMark placement (Slice 13)", () => {
 		await expect(logo.locator("svg")).toBeVisible();
 	});
 
-	test("collapsed sidebar rail shows the LogoMark", async ({ page }) => {
+	test("collapsed sidebar rail shows the LogoMark and names its actions on hover and focus", async ({
+		page,
+	}) => {
 		await login(page);
 		await ensureSidebarExpanded(page);
 		const collapseButton = page.getByRole("button", {
@@ -34,6 +36,17 @@ test.describe("Brand LogoMark placement (Slice 13)", () => {
 		await collapseButton.click();
 		// Once collapsed, the mark should still render (as the rail icon).
 		await expect(page.getByTestId("sidebar-logo")).toBeVisible();
+
+		const newChat = page.getByTestId("new-conversation");
+		const tip = page.getByRole("tooltip", { name: "New chat", exact: true });
+		await newChat.hover();
+		await expect(tip).toBeVisible();
+		await expect(tip).toBeInViewport();
+		await page.mouse.move(600, 400);
+		await expect(tip).toBeHidden();
+		await newChat.focus();
+		await expect(tip).toBeVisible();
+		await expect(tip).toBeInViewport();
 	});
 
 	test("collapsed rail dot is an unseen-activity cue, not an open-chat marker", async ({

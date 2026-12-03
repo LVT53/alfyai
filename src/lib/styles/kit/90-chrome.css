@@ -244,6 +244,7 @@
 }
 
 .sb-rail-action:is(:hover, :focus-within) .sb-rail-tip {
+	display: block;
 	visibility: visible;
 	opacity: 1;
 }

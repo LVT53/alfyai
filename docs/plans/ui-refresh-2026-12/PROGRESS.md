@@ -230,3 +230,5 @@ V1 and V5. Primary and solid destructive hover now use the theme's existing opaq
 V3. Destructive confirmations open on Cancel. Ordinary confirmations and explicit focus overrides retain their behavior. The six ConfirmDialog unit tests passed, including the regression that failed on the old danger default. All nine reported callers use the shared danger variant. Browser verification pending.
 
 V16. Project Delete, artifact Delete and the two-step reset now use the kit's solid danger variant. Each of three render tests failed first and passed after the repair. All 36 tests in the three suites passed. Browser verification pending.
+
+V7. Collapsed sidebar action names appear on hover and focus. The visible tooltip and viewport checks passed against the production build in branding.spec.ts.
