@@ -11,7 +11,7 @@ import {
 import Header from "./Header.svelte";
 
 vi.mock("$app/state", () => ({
-	page: { url: new URL("https://alfyai.test/") },
+	page: { url: new URL("https://alfyai.test/"), status: 200 },
 }));
 
 vi.mock("$lib/utils/viewport.svelte", async (importOriginal) => ({
