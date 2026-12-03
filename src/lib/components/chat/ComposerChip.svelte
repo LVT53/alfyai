@@ -227,7 +227,8 @@ let extension = $derived(extensionStart > 0 ? label.slice(extensionStart) : "");
 >
 	<svelte:element
 		this={isInteractive ? 'button' : 'span'}
-		class="composer-chip__body"
+		class="chip-content composer-chip__body"
+		class:chip-content--tile={tile}
 		type={isInteractive ? 'button' : undefined}
 		role={isInteractive ? undefined : 'presentation'}
 		tabindex={isInteractive ? 0 : undefined}
@@ -386,32 +387,6 @@ let extension = $derived(extensionStart > 0 ? label.slice(extensionStart) : "");
 	   plain chip and a <button> for an attachment that opens its workspace —
 	   either way it never contains the ×, so a chip has exactly one control
 	   even when its body is clickable. */
-	.composer-chip__body {
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-		min-width: 0;
-		height: 100%;
-		margin: 0;
-		padding: 0;
-		border: 0;
-		background: transparent;
-		color: inherit;
-		font: inherit;
-		letter-spacing: inherit;
-		text-align: left;
-	}
-
-	.composer-chip__body:is(button) {
-		cursor: pointer;
-	}
-
-	.composer-chip__body:focus-visible {
-		outline: none;
-		border-radius: var(--radius-full);
-		box-shadow: 0 0 0 2px var(--focus-ring);
-	}
-
 	.composer-chip__icon {
 		display: inline-flex;
 		flex: 0 0 auto;
@@ -646,8 +621,6 @@ let extension = $derived(extensionStart > 0 ? label.slice(extensionStart) : "");
 		justify-content: center;
 		width: 100%;
 		height: 100%;
-		padding: 0;
-		border-radius: inherit;
 		overflow: visible;
 	}
 

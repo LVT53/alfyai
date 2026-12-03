@@ -490,3 +490,34 @@
 	color: var(--text-muted);
 	font-size: var(--text-xs);
 }
+
+/* A composite chip can expose its contents and its remove button separately. */
+.chip-content {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+	height: 100%;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	letter-spacing: inherit;
+	text-align: left;
+}
+
+.chip-content:is(button) {
+	cursor: pointer;
+}
+
+.chip-content:focus-visible {
+	outline: none;
+	border-radius: var(--radius-full);
+	box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+.chip-content--tile:focus-visible {
+	border-radius: inherit;
+}
