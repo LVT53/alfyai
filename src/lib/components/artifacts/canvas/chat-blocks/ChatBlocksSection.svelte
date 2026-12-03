@@ -156,7 +156,7 @@ let groups = $derived(
 			<button
 				type="button"
 				role="menuitem"
-				class="chat-blocks__row"
+				class="list-main chat-blocks__row"
 				tabindex="-1"
 				data-testid="canvas-chat-websearch"
 				onclick={() => void openWebSearch()}
@@ -214,7 +214,7 @@ let groups = $derived(
 					<button
 						type="button"
 						role="menuitem"
-						class="chat-blocks__row"
+						class="list-main chat-blocks__row"
 						tabindex="-1"
 						data-testid="canvas-chat-item"
 						data-kind={row.kind}
@@ -280,21 +280,7 @@ let groups = $derived(
 	.chat-blocks__row {
 		display: flex;
 		align-items: center;
-		gap: 8px;
-		min-height: 36px;
-		padding: 6px 8px;
-		border: 0;
-		border-radius: 6px;
-		background: transparent;
-		color: var(--text-primary);
-		font: inherit;
-		font-size: var(--text-md);
 		text-align: left;
-		cursor: pointer;
-	}
-
-	.chat-blocks__row:hover {
-		background: var(--surface-elevated);
 	}
 
 	.chat-blocks__search {
@@ -323,11 +309,6 @@ let groups = $derived(
 		font-size: var(--text-xs);
 	}
 
-	.chat-blocks__row:focus-visible {
-		outline: 2px solid var(--focus-ring);
-		outline-offset: -2px;
-	}
-
 	.chat-blocks__icon {
 		display: inline-flex;
 		flex: none;
@@ -354,9 +335,6 @@ let groups = $derived(
 	}
 
 	@media (max-width: 767px), (pointer: coarse) {
-		.chat-blocks__row {
-			min-height: 44px;
-		}
 
 		.chat-blocks__search :global(button) {
 			min-height: 44px;

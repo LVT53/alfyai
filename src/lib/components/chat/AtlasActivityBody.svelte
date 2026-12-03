@@ -1,4 +1,5 @@
 <script lang="ts">
+import SegmentedControl from "$lib/components/ui/SegmentedControl.svelte";
 // The BODY of an Atlas activity row — everything inside the opened panel.
 // The row above it (status glyph, "Atlas report", the title, the right-hand
 // fact, the chevron) is the shared ToolActivityRow, exactly as a produced file
@@ -132,7 +133,6 @@ let downloadMenuOpen = $state(false);
 // Everyday redesign — on a phone the download menu becomes an action sheet.
 let isPhone = $state(isPhoneViewport());
 let downloadTrigger = $state<HTMLButtonElement>();
-let tabListElement = $state<HTMLDivElement | null>(null);
 let activePanel = $state<AtlasAction | null>(null);
 let lifecycleMessage = $state("");
 
@@ -347,36 +347,6 @@ function selectTab(tab: AtlasTab) {
 	activeTab = tab;
 	downloadMenuOpen = false;
 }
-
-function focusTab(tab: AtlasTab) {
-	activeTab = tab;
-	const next = tabListElement?.querySelector<HTMLButtonElement>(
-		`[data-atlas-tab="${tab}"]`,
-	);
-	next?.focus();
-}
-
-function handleTabKeydown(event: KeyboardEvent) {
-	const index = availableTabs.indexOf(activeTab);
-	if (index < 0) return;
-	if (event.key === "ArrowRight" || event.key === "ArrowDown") {
-		event.preventDefault();
-		focusTab(availableTabs[(index + 1) % availableTabs.length] as AtlasTab);
-	} else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
-		event.preventDefault();
-		focusTab(
-			availableTabs[
-				(index - 1 + availableTabs.length) % availableTabs.length
-			] as AtlasTab,
-		);
-	} else if (event.key === "Home") {
-		event.preventDefault();
-		focusTab(availableTabs[0] as AtlasTab);
-	} else if (event.key === "End") {
-		event.preventDefault();
-		focusTab(availableTabs[availableTabs.length - 1] as AtlasTab);
-	}
-}
 </script>
 
 {#snippet planRow(entry: AtlasPlanEntry, withConfidence: boolean)}
@@ -510,30 +480,14 @@ function handleTabKeydown(event: KeyboardEvent) {
 		{@render lifecyclePanel()}
 	{:else}
 		{#if availableTabs.length > 1}
-			<div
-				class="atlas-tabs"
-				role="tablist"
-				aria-label={$t('atlasActivity.tabsLabel')}
-				bind:this={tabListElement}
-			>
-				{#each availableTabs as tab (tab)}
-					<button
-						type="button"
-						class="atlas-tab"
-						class:is-active={activeTab === tab}
-						role="tab"
-						id={`atlas-tab-${job.id}-${tab}`}
-						data-atlas-tab={tab}
-						aria-selected={activeTab === tab}
-						aria-controls={`atlas-panel-${job.id}-${tab}`}
-						tabindex={activeTab === tab ? 0 : -1}
-						onclick={() => selectTab(tab)}
-						onkeydown={handleTabKeydown}
-					>
-						{$t(`atlasActivity.tab.${tab}` as I18nKey)}
-					</button>
-				{/each}
-			</div>
+			<SegmentedControl
+				tabs size="sm" value={activeTab} onChange={selectTab}
+				ariaLabel={$t('atlasActivity.tabsLabel')}
+				items={availableTabs.map((tab) => ({
+					id: tab, label: $t(`atlasActivity.tab.${tab}` as I18nKey),
+					controlId: `atlas-tab-${job.id}-${tab}`, panelId: `atlas-panel-${job.id}-${tab}`
+				}))}
+			/>
 		{/if}
 
 		{#if activeTab === 'report'}
@@ -933,41 +887,6 @@ function handleTabKeydown(event: KeyboardEvent) {
 	}
 
 	/* Tabs: text labels on a hairline, the active one underlined in accent. */
-	.atlas-tabs {
-		display: flex;
-		gap: 2px;
-		margin: -2px 0 2px;
-		border-bottom: 1px solid var(--border-subtle);
-	}
-
-	.atlas-tab {
-		margin-bottom: -1px;
-		padding: 4px 8px 6px;
-		border: none;
-		border-bottom: 2px solid transparent;
-		background: transparent;
-		color: var(--text-muted);
-		font-family: var(--font-sans);
-		font-size: var(--text-xs);
-		cursor: pointer;
-		transition: color var(--duration-standard) var(--ease-out);
-	}
-
-	.atlas-tab:hover {
-		color: var(--text-primary);
-	}
-
-	.atlas-tab.is-active {
-		color: var(--text-primary);
-		border-bottom-color: var(--accent);
-	}
-
-	.atlas-tab:focus-visible {
-		outline: none;
-		border-radius: 5px 5px 0 0;
-		box-shadow: 0 0 0 2px var(--focus-ring);
-	}
-
 	.atlas-tabpanel {
 		display: flex;
 		flex-direction: column;

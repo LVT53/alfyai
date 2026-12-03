@@ -118,14 +118,14 @@ const tight = $derived(narrow && tinyPhone);
 	<div class="read-aloud-transport">
 		<button
 			type="button"
-			class="read-aloud-button"
+			class="btn-icon read-aloud-button"
 			aria-label={$t("readAloud.player.previous")}
 			disabled={stepless}
 			onclick={() => actions.seek(view.sentence - 1)}
 		>
 			<SkipBack size={17} strokeWidth={2} aria-hidden="true" />
 		</button>
-		<button type="button" class="read-aloud-button read-aloud-play" aria-label={playLabel} onclick={onPlay}>
+		<button type="button" class="btn-icon btn-icon--play read-aloud-button read-aloud-play" aria-label={playLabel} onclick={onPlay}>
 			{#if stopped}
 				<RotateCcw size={17} strokeWidth={2} aria-hidden="true" />
 			{:else if spinning}
@@ -138,7 +138,7 @@ const tight = $derived(narrow && tinyPhone);
 		</button>
 		<button
 			type="button"
-			class="read-aloud-button"
+			class="btn-icon read-aloud-button"
 			aria-label={$t("readAloud.player.next")}
 			disabled={stepless}
 			onclick={() => actions.seek(view.sentence + 1)}
@@ -176,7 +176,7 @@ const tight = $derived(narrow && tinyPhone);
 {#snippet locate()}
 	<button
 		type="button"
-		class="read-aloud-button read-aloud-locate"
+		class="btn-icon read-aloud-button read-aloud-locate"
 		aria-label={$t("readAloud.player.locate")}
 		onclick={() => actions.locate?.()}
 	>
@@ -193,7 +193,7 @@ const tight = $derived(narrow && tinyPhone);
 {#snippet stop()}
 	<button
 		type="button"
-		class="read-aloud-button read-aloud-stop"
+		class="btn-icon read-aloud-button read-aloud-stop"
 		aria-label={$t("readAloud.player.stop")}
 		onclick={() => actions.stop?.()}
 	>
@@ -296,50 +296,6 @@ const tight = $derived(narrow && tinyPhone);
 	.read-aloud-speed-slot {
 		display: flex;
 		flex: none;
-	}
-
-	.read-aloud-button {
-		display: inline-flex;
-		flex: none;
-		align-items: center;
-		justify-content: center;
-		width: 40px;
-		height: 40px;
-		padding: 0;
-		border: 0;
-		border-radius: 12px;
-		background: transparent;
-		color: var(--icon-muted);
-		cursor: pointer;
-		transition:
-			background-color var(--duration-standard) var(--ease-out),
-			color var(--duration-standard) var(--ease-out);
-	}
-
-	.read-aloud-button:hover:not(:disabled) {
-		background: var(--surface-page);
-		color: var(--icon-primary);
-	}
-
-	.read-aloud-button:disabled {
-		opacity: 0.4;
-		cursor: default;
-	}
-
-	.read-aloud-button:focus-visible {
-		outline: 2px solid var(--border-focus);
-		outline-offset: 2px;
-	}
-
-	.read-aloud-play {
-		border-radius: 50%;
-		background: color-mix(in srgb, var(--accent) 14%, transparent);
-		color: var(--accent);
-	}
-
-	.read-aloud-play:hover:not(:disabled) {
-		background: color-mix(in srgb, var(--accent) 22%, transparent);
-		color: var(--accent);
 	}
 
 	.read-aloud-pill[data-failed] .read-aloud-play {
