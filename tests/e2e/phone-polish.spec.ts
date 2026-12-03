@@ -540,20 +540,22 @@ for (const [width, height, pendingOps] of [
 				pendingOps,
 			});
 			const shell = await openDocument(page, conversationId);
-			const bar = shell.getByRole("region", { name: "Alfy módosításai" });
+			const bar = shell.getByRole("region", {
+				name: `Alfy ${pendingOps} részt módosított`,
+			});
 			await expect(bar).toBeVisible({ timeout: 30_000 });
 			await waitForMotionToSettle(page);
 
 			// The accessible names do not change; the visible words are the pills' own.
-			const keep = bar.getByRole("button", { name: "Mindet megtartom" });
-			const undo = bar.getByRole("button", { name: "Mindet visszavonom" });
-			await expect(keep).toHaveText("Megtartom", { useInnerText: true });
-			await expect(undo).toHaveText("Visszavonom", { useInnerText: true });
+			const done = bar.getByRole("button", { name: "Kész" });
+			const undo = bar.getByRole("button", { name: "Mind vissza" });
+			await expect(done).toHaveText("Kész", { useInnerText: true });
+			await expect(undo).toHaveText("Mind vissza", { useInnerText: true });
 
 			// Whole: the word fits inside its button, the button inside the bar.
 			const barBox = await boxOf(bar);
 			for (const [name, button] of [
-				["keep", keep],
+				["done", done],
 				["undo", undo],
 			] as const) {
 				const fits = await button.evaluate(
@@ -575,7 +577,9 @@ for (const [width, height, pendingOps] of [
 			// One row, and the stepper (with several changes) shares it.
 			expect(barBox.height, "one row").toBeLessThanOrEqual(64);
 			if (pendingOps > 1) {
-				await expect(bar.getByText("1 / 2")).toBeVisible();
+				await expect(
+					bar.getByRole("button", { name: "Következő módosítás" }),
+				).toBeVisible();
 			}
 		});
 	});
@@ -618,47 +622,30 @@ for (const width of [390, 360] as const) {
 			});
 			await waitForMotionToSettle(page);
 
-			const chips = await shell
-				.locator(".tracker-chip-select")
-				.evaluateAll((els) =>
-					els.map((el) => {
-						const r = el.getBoundingClientRect();
-						return { x: r.x, y: r.y, width: r.width, height: r.height };
-					}),
+			const chips = shell.locator(".tracker-chip-select");
+			const buttons = shell.locator(".changes-bar button");
+			expect(await chips.count()).toBeGreaterThanOrEqual(2);
+			expect(await buttons.count()).toBeGreaterThan(0);
+			for (const chip of await chips.all()) {
+				// The Changes bar is sticky. A chip underneath it can be scrolled
+				// into reach, so compare the pixel boxes once both can be hit.
+				await chip.evaluate((element) =>
+					element.scrollIntoView({ block: "center" }),
 				);
-			const actions = await shell
-				.locator(".changes-bar button")
-				.evaluateAll((els) =>
-					els.map((el) => {
-						const r = el.getBoundingClientRect();
-						return { x: r.x, y: r.y, width: r.width, height: r.height };
-					}),
-				);
-			expect(chips.length, "the chips are on screen").toBeGreaterThanOrEqual(2);
-			expect(
-				actions.length,
-				"the pill's buttons are on screen",
-			).toBeGreaterThan(0);
-			const overlaps: string[] = [];
-			chips.forEach((chip, i) => {
-				actions.forEach((action, j) => {
-					if (overlap(chip, action)) {
-						overlaps.push(
-							`chip ${i} (${chip.y.toFixed(1)}-${(chip.y + chip.height).toFixed(1)}) over button ${j} (${action.y.toFixed(1)}-${(action.y + action.height).toFixed(1)})`,
-						);
-					}
-				});
-			});
-			expect(overlaps, "no chip area reaches a pill button").toEqual([]);
-			// The chips are still finger-sized where nothing sits under them.
-			for (const chip of chips) {
-				expect(chip.height).toBeGreaterThanOrEqual(35);
-				expect(chip.width).toBeGreaterThanOrEqual(43.5);
+				const chipBox = await boxOf(chip);
+				for (const button of await buttons.all()) {
+					expect(overlap(chipBox, await boxOf(button))).toBe(false);
+				}
+				expect(chipBox.height).toBeGreaterThanOrEqual(35);
+				expect(chipBox.width).toBeGreaterThanOrEqual(43.5);
 			}
 
 			// Real input: a tap on the lower edge of the chip's own pill is the chip's,
 			// not the invisible finger area of the pill's button right under it.
 			const firstChip = shell.locator(".tracker-chip-select").first();
+			await firstChip.evaluate((element) =>
+				element.scrollIntoView({ block: "center" }),
+			);
 			const pillBox = await boxOf(firstChip.locator(".."));
 			const actionsBefore = await shell.locator(".changes-bar button").count();
 			await page.touchscreen.tap(

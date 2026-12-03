@@ -105,7 +105,7 @@ async function boardWithAlfyChange(
 }
 
 describe("GET /api/artifacts/[id]/review on a board", () => {
-	it("answers what waits for the reader, as one change, with its Undo", async () => {
+	it("answers what waits for the reader, with the version references", async () => {
 		const id = await boardWithAlfyChange();
 		const response = await GET(
 			event({ artifactId: id, conversationId: CONVERSATION }),
@@ -119,13 +119,9 @@ describe("GET /api/artifacts/[id]/review on a board", () => {
 				count: 1,
 				touchedIds: ["note-museum"],
 				latestAlfyVersion: 2,
-				undo: {
-					available: true,
-					toVersion: 1,
-					toVersionId: expect.any(String),
-				},
 			},
 		});
+		expect(payload.review).not.toHaveProperty("undo");
 		expect(payload.review.changes[0].summary).toBe("Planned Sunday");
 	});
 

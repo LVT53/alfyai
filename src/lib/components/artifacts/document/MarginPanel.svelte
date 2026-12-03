@@ -1,22 +1,19 @@
 <script lang="ts">
 import { X } from "@lucide/svelte";
-import type { ComponentProps } from "svelte";
 import { t } from "$lib/i18n";
 import type { DocumentTab } from "$lib/server/services/artifacts/serialize/document";
 import type { ArtifactComment } from "$lib/server/services/artifacts/types";
 import type { AnchorResolution } from "$lib/shared/artifacts/anchor";
-import { type DocumentBlock, mapBlocksToTabs } from "$lib/shared/artifact-document/blocks";
+import { type DocumentBlock } from "$lib/shared/artifact-document/blocks";
 import { prefersReducedMotion } from "$lib/utils/motion";
-import RefusalNotice from "../RefusalNotice.svelte";
 import { groupResolvableByTab, orderCommentsByPosition, otherTabRows, resolveCommentAnchors } from "./comment-threads";
 import NoteCard from "./NoteCard.svelte";
 
 type CardRequest = { commentId: string; token: number };
-type MarginRefusal = { blockId: string | null } & ComponentProps<typeof RefusalNotice>;
 
 let {
 	comments, blocks, resolutions: resolutionsProp, tabs, activeTabId,
-	layout = "rail", refusal = null, activeCommentId = null, focusRequest = null,
+	layout = "rail", activeCommentId = null, focusRequest = null,
 	revealRequest = null, onEdit, onDelete, onGotoAnchor, onActiveCommentChange,
 	onActivateTab, onClose,
 }: {
@@ -26,7 +23,6 @@ let {
 	tabs: DocumentTab[];
 	activeTabId: string;
 	layout?: "rail" | "grouped";
-	refusal?: MarginRefusal | null;
 	activeCommentId?: string | null;
 	focusRequest?: CardRequest | null;
 	revealRequest?: (CardRequest & { force?: boolean }) | null;
@@ -43,24 +39,6 @@ const grouped = $derived(groupResolvableByTab(comments, resolutions, blocks, tab
 const inView = $derived(layout === "grouped" ? grouped : grouped.filter((group) => !group.tab || group.tab.id === activeTabId));
 const orphaned = $derived(orderCommentsByPosition(comments.filter((comment) => resolutions.get(comment.id)?.blockId == null), resolutions, blocks));
 const otherTabs = $derived(layout === "rail" ? otherTabRows(comments, blocks, tabs, activeTabId) : []);
-const notice = $derived.by(() => {
-	if (!refusal) return null;
-	const { blockId: _blockId, ...props } = refusal;
-	return props;
-});
-
-const refusalPlacement = $derived.by(() => {
-	if (!refusal || layout !== "rail") return null;
-	const blockIndex = blocks.findIndex((block) => block.id === refusal.blockId);
-	if (blockIndex < 0) return null;
-	const notesInRail = inView.flatMap((group) => group.comments);
-	const refusalTab = refusal.blockId ? mapBlocksToTabs(blocks, tabs).get(refusal.blockId) : undefined;
-	if (refusalTab && refusalTab !== activeTabId) return null;
-	return notesInRail.find((comment) =>
-		blocks.findIndex((block) => block.id === resolutions.get(comment.id)?.blockId) >= blockIndex,
-	)?.id ?? (notesInRail.length > 0 ? "end" : null);
-});
-
 let pointerInside = false;
 let focusInside = false;
 
@@ -182,20 +160,20 @@ function revealOnRequest(
 			{/if}
 		</div>
 	{/if}
-	{#if notice && refusalPlacement === null}<RefusalNotice {...notice} />{/if}
-	{#if inView.length === 0 && orphaned.length === 0 && !notice}
+
+	{#if inView.length === 0 && orphaned.length === 0}
 		<p class="text-text-muted">{$t('artifacts.document.note.empty')}</p>
 	{/if}
 	{#each inView as group (group.tab?.id ?? '')}
 		{#if layout === 'grouped' && group.tab}<h4>{group.tab.title}</h4>{/if}
 		<ul class="note-list-items">
 			{#each group.comments as comment (comment.id)}
-				{#if notice && refusalPlacement === comment.id}<li><RefusalNotice {...notice} /></li>{/if}
+
 				{@render card(comment)}
 			{/each}
 		</ul>
 	{/each}
-	{#if notice && refusalPlacement === 'end'}<RefusalNotice {...notice} />{/if}
+
 	{#each otherTabs as row (row.tab.id)}
 		<button type="button" class="btn-ghost" onclick={() => onActivateTab?.(row.tab.id)}>
 			{row.tab.title} · {$t('artifacts.document.note.count', { count: row.open + row.resolved })}

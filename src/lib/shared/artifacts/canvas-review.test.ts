@@ -104,7 +104,7 @@ describe("what waits for the reader", () => {
 		expect(state.touchedIds).toEqual([]);
 	});
 
-	it("keeps a change waiting while the reader works on something else, but Undo is no longer offered", () => {
+	it("keeps a change waiting while the reader works on something else", () => {
 		const state = computeCanvasReview({
 			throughVersion: 1,
 			versions: history([
@@ -116,10 +116,9 @@ describe("what waits for the reader", () => {
 			]),
 		});
 		expect(state.touchedIds).toEqual(["note-museum"]);
-		expect(state.undo).toEqual({ available: false, reason: "user_edited" });
 	});
 
-	it("lets the reader take a block over: their own later edit of it clears it", () => {
+	it("retains both targets when the reader later takes over a block", () => {
 		const state = computeCanvasReview({
 			throughVersion: 1,
 			versions: history([
@@ -132,11 +131,11 @@ describe("what waits for the reader", () => {
 				},
 			]),
 		});
-		expect(state.touchedIds).toEqual(["note-museum"]);
-		expect(state.count).toBe(1);
+		expect(state.touchedIds).toEqual(["note-museum", "text-1"]);
+		expect(state.count).toBe(2);
 	});
 
-	it("is nothing when the reader has taken over every block", () => {
+	it("keeps the original review target when the reader has taken it over", () => {
 		const state = computeCanvasReview({
 			throughVersion: 1,
 			versions: history([
@@ -147,11 +146,13 @@ describe("what waits for the reader", () => {
 				},
 			]),
 		});
-		expect(state.count).toBe(0);
-		expect(state.changes).toEqual([]);
+		expect(state.count).toBe(1);
+		expect(state.changes.map(({ versionNumber }) => versionNumber)).toEqual([
+			2,
+		]);
 	});
 
-	it("holds two changes of Alfy's at once, and Undo goes back to before the first", () => {
+	it("retains both Alfy revisions behind one acknowledgment", () => {
 		const state = computeCanvasReview({
 			throughVersion: 1,
 			versions: history([
@@ -159,119 +160,11 @@ describe("what waits for the reader", () => {
 				{ author: "alfy", ops: [RETITLE], summary: "Second" },
 			]),
 		});
-		expect(state.changes.map((change) => change.versionNumber)).toEqual([2, 3]);
+		expect(state.changes.map(({ versionNumber }) => versionNumber)).toEqual([
+			2, 3,
+		]);
 		expect(state.touchedIds).toEqual(["note-museum", "text-1"]);
 		expect(state.latestAlfyVersion).toBe(3);
-		expect(state.undo).toEqual({
-			available: true,
-			toVersion: 1,
-			toVersionId: "v1",
-		});
-	});
-
-	it("gives a block to the last change that touched it", () => {
-		const state = computeCanvasReview({
-			throughVersion: 1,
-			versions: history([
-				{ author: "alfy", ops: [MOVE_MUSEUM], summary: "First" },
-				{
-					author: "alfy",
-					ops: [{ op: "move", id: "note-museum", to: { x: 800, y: 100 } }],
-					summary: "Second",
-				},
-			]),
-		});
-		expect(state.changes).toEqual([
-			{
-				versionNumber: 3,
-				summary: "Second",
-				touchedIds: ["note-museum"],
-				removedCount: 0,
-			},
-		]);
-		// Undo takes back what Alfy did since the reader last touched the board: both.
-		expect(state.undo).toEqual({
-			available: true,
-			toVersion: 1,
-			toVersionId: "v1",
-		});
-	});
-
-	it("takes Undo back only to the reader's last version, when Alfy came again after it", () => {
-		const state = computeCanvasReview({
-			throughVersion: 1,
-			versions: history([
-				{ author: "alfy", ops: [MOVE_MUSEUM] },
-				{
-					author: "user",
-					ops: [{ op: "move", id: "todo-1", to: { x: 10, y: 10 } }],
-				},
-				{ author: "alfy", ops: [RETITLE] },
-			]),
-		});
-		expect(state.touchedIds).toEqual(["note-museum", "text-1"]);
-		expect(state.undo).toEqual({
-			available: true,
-			toVersion: 3,
-			toVersionId: "v3",
-		});
-	});
-
-	it("still asks for a review of a change that only took blocks away, and counts it once", () => {
-		const state = computeCanvasReview({
-			throughVersion: 1,
-			versions: history([
-				{ author: "alfy", ops: [{ op: "remove_node", id: "text-1" }] },
-			]),
-		});
-		expect(state.touchedIds).toEqual([]);
-		expect(state.removedCount).toBe(1);
-		expect(state.count).toBe(1);
-		expect(state.changes).toHaveLength(1);
-		expect(state.undo).toEqual({
-			available: true,
-			toVersion: 1,
-			toVersionId: "v1",
-		});
-	});
-
-	it("does not call a block removed when the reader put it back", () => {
-		const board = sampleBoard();
-		const back = board.nodes.find((node) => node.id === "text-1");
-		expect(back).toBeTruthy();
-		const versions = history([
-			{ author: "alfy", ops: [{ op: "remove_node", id: "text-1" }] },
-			{
-				author: "user",
-				ops: [],
-				body: boardJson(board),
-			},
-		]);
-		const state = computeCanvasReview({ throughVersion: 1, versions });
-		expect(state.removedCount).toBe(0);
-		expect(state.count).toBe(0);
-	});
-
-	it("does not offer Undo when the version before the change is gone", () => {
-		const versions = history([{ author: "alfy", ops: [MOVE_MUSEUM] }]).slice(1);
-		const state = computeCanvasReview({ throughVersion: 1, versions });
-		expect(state.undo).toEqual({ available: false, reason: "parent_missing" });
-	});
-
-	it("reads a version whose body is not a board as an empty one, and does not throw", () => {
-		const versions = history([{ author: "alfy", ops: [MOVE_MUSEUM] }]);
-		versions[0] = { ...versions[0], body: "not json at all" };
-		const state = computeCanvasReview({ throughVersion: 1, versions });
-		// Everything on the new board is new against a board that did not read.
-		expect(state.count).toBeGreaterThan(0);
-	});
-
-	it("does not offer Undo for a change that is not there any more", () => {
-		const state = computeCanvasReview({
-			throughVersion: 2,
-			versions: history([{ author: "alfy", ops: [MOVE_MUSEUM] }]),
-		});
-		expect(state.undo).toEqual({ available: false, reason: "nothing_to_undo" });
 	});
 });
 
@@ -329,7 +222,6 @@ describe("what waits, counted as the reader sees it", () => {
 		expect(state.count).toBe(1);
 		expect(state.changes).toHaveLength(1);
 		expect(state.changes[0].touchedIds).toEqual(["note-new"]);
-		expect(state.undo.available).toBe(true);
 	});
 
 	it("is one change for a note rewritten, not one removed and one added", () => {

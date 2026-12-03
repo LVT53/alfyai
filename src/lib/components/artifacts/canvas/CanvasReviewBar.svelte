@@ -1,23 +1,11 @@
 <script lang="ts">
-/**
- * The bar below a board Alfy changed (Feature 2 · Artifacts, Slice 3, ruling 63):
- * the shared `ReviewBar`, docked flush to the bottom of the board, driven by the
- * review controller. Prev and next centre the camera on each touched block,
- * "Keep all" keeps the change and "Undo all" takes the whole of it back — there
- * is no per-block Undo in v1. It is the Document's bar and the Document's words
- * for the buttons; only the sentence differs (a board changes blocks).
- *
- * The bar is there while a change waits and leaves the moment it is decided
- * (Keep, Undo): what is left to show after that is the pill's "Kept" or
- * "Undone · Redo", on the board.
- */
 import { cubicIn, cubicOut } from "svelte/easing";
 import { t } from "$lib/i18n";
 import { MOTION_DURATION, reducedMotionAware } from "$lib/utils/motion";
 import ReviewBar from "../ReviewBar.svelte";
 import type { CanvasReviewController } from "./_lib/review-controller.svelte";
 
-let { controller }: { controller: CanvasReviewController } = $props();
+let { controller, keptCount = 0, onAskAgain, onDone }: { controller: CanvasReviewController; keptCount?: number; onAskAgain?: (id: string) => void; onDone?: () => void } = $props();
 
 /**
  * Redesign §7.2 #12 (the bar rises and fades in, sinks and fades out), and the room
@@ -43,42 +31,43 @@ function room(
 }
 const barRoom = reducedMotionAware(room);
 
-let slot = $state<HTMLDivElement | undefined>();
-let shown = $derived(
-	controller.change !== null &&
-		controller.status === "pending" &&
-		controller.count > 0,
-);
-
-/** "Left 1 alone." goes to the notice that says what: its first control takes the focus. */
-function seeRefused(): void {
-	slot
-		?.closest(".canvas-editor")
-		?.querySelector<HTMLElement>('[data-testid="refusal-notice"] button')
-		?.focus();
-}
+let shown = $derived(!controller.working && Boolean(controller.change || controller.refusal || controller.undoResult || keptCount));
+let refusalLine = $derived.by(() => {
+	const items = controller.refusal?.items ?? [];
+	if (!items.length) return undefined;
+	if (controller.refusedShown) return items.map(({ label, reason }) => `${label}: ${reason}`).join(" · ");
+	return $t(items.length === 1 ? "artifacts.canvas.changes.leftAloneOne" : "artifacts.canvas.changes.leftAlone", { count: items.length, reason: items[0].reason });
+});
+let typingLine = $derived([
+	keptCount ? $t(keptCount === 1 ? "artifacts.canvas.changes.keptYoursOne" : "artifacts.canvas.changes.keptYours", { count: keptCount }) : "",
+	controller.undoResult,
+	controller.undoRefused ? (controller.undoRefused === "user_edited" ? $t("artifacts.canvas.changes.changedSince") : $t("artifacts.canvas.review.undoFailed")) : "",
+].filter(Boolean).join(" · ") || undefined);
 </script>
 
 {#if shown}
 	<div
 		class="review-bar-slot"
 		data-testid="canvas-review-bar"
-		bind:this={slot}
 		in:barRoom={{ duration: MOTION_DURATION.emphasis, easing: cubicOut }}
 		out:barRoom={{ duration: MOTION_DURATION.standard, easing: cubicIn }}
 	>
 		<ReviewBar
 			docked
 			pendingCount={controller.count}
-			refusedCount={controller.refusal?.items.length ?? 0}
 			currentIndex={controller.index}
 			summary={controller.summaryText}
+			summaryShort={$t(controller.count === 1 ? 'artifacts.canvas.changes.titleShortOne' : 'artifacts.canvas.changes.titleShort', { count: controller.count })}
+			landingSummary={controller.change?.summary}
+			{refusalLine}
+			{typingLine}
 			regionLabel={$t('artifacts.canvas.review.regionLabel')}
 			onPrev={() => controller.step(-1)}
 			onNext={() => controller.step(1)}
-			onKeepAll={() => void controller.keep()}
+			onDone={() => { onDone?.(); void controller.done(); }}
 			onUndoAll={() => void controller.undo()}
-			onSeeRefused={controller.refusal ? seeRefused : undefined}
+			onSeeRefused={controller.refusal ? () => controller.showRefused() : undefined}
+			onAskAgain={controller.refusedShown && controller.refusalTarget && onAskAgain ? () => { const id = controller.refusalTarget; if (id) onAskAgain?.(id); } : undefined}
 		/>
 	</div>
 {/if}

@@ -360,7 +360,6 @@ const artifactsDict = {
 		"artifacts.document.change.keep": "Keep",
 		"artifacts.document.change.undo": "Undo",
 		"artifacts.document.change.redo": "Redo",
-		"artifacts.document.change.keptNotice": "Kept",
 		"artifacts.document.change.undoneNotice": "Undone",
 		"artifacts.document.change.commentCountA11y":
 			"{count} {count, plural, one {comment} other {comments}} on this change",
@@ -419,12 +418,9 @@ const artifactsDict = {
 			"Alfy changed {count} {count, plural, one {part} other {parts}}.",
 		"artifacts.document.review.prev": "Previous change",
 		"artifacts.document.review.next": "Next change",
-		"artifacts.document.review.keepAll": "Keep all",
 		"artifacts.document.review.undoAll": "Undo all",
 		// FB-6, F13 (ruling 77): what the two buttons say on a phone, where the bar is one
 		// row; their accessible names stay "Keep all" and "Undo all".
-		"artifacts.document.review.keepShort": "Keep",
-		"artifacts.document.review.undoShort": "Undo",
 		// The quiet "Alfy is at work" strip above the text: from Alfy's first look at the
 		// open Document in a turn until its change has landed (Slice 1, T8; FB-6, F6,
 		// ruling 77: the board's "arranging" strings are its model). Until the edit call
@@ -661,8 +657,6 @@ const artifactsDict = {
 		"artifacts.canvas.blockDropped":
 			"{count} block(s) could not be read and were left out.",
 		"artifacts.canvas.dismiss": "Dismiss",
-		"artifacts.canvas.rebasedKept":
-			"Alfy changed {count} {count, plural, one {block} other {blocks}} you had also changed. Your version was kept.",
 		"artifacts.canvas.deleteBlock": "Delete block",
 		"artifacts.canvas.nodeDeleted": "Deleted from the board.",
 		"artifacts.canvas.tone": "Note colour",
@@ -748,6 +742,37 @@ const artifactsDict = {
 		// Alfy's change on the board (S3-A, ruling 63): the arranging state, the
 		// landing, and the one review of it (Keep or Undo for the whole change).
 		"artifacts.canvas.arranging": "Alfy is arranging the board…",
+		"artifacts.canvas.changes.title": "Alfy changed {count} blocks",
+		"artifacts.canvas.changes.titleOne": "Alfy changed 1 block",
+		"artifacts.canvas.changes.titleShort": "{count} blocks changed",
+		"artifacts.canvas.changes.titleShortOne": "1 block changed",
+		"artifacts.canvas.changes.moved": "Moved",
+		"artifacts.canvas.changes.resized": "Resized",
+		"artifacts.canvas.changes.wordsBefore": "Words changed. Before:",
+		"artifacts.canvas.changes.added": "Added",
+		"artifacts.canvas.changes.removed": "Removed",
+		"artifacts.canvas.changes.changedSince":
+			"This block changed since. Use History.",
+		"artifacts.canvas.changes.undoAllLeft":
+			"Put back {put} blocks. Left {left} blocks you changed since.",
+		"artifacts.canvas.changes.undoAllLeftOne":
+			"Put back {put} blocks. Left 1 block you changed since.",
+		"artifacts.canvas.changes.undoAllOneEach":
+			"Put back 1 block. Left 1 block you changed since.",
+		"artifacts.canvas.changes.newBlock": "a new block",
+		"artifacts.canvas.changes.keptYours": "Kept your version of {count} blocks",
+		"artifacts.canvas.changes.keptYoursOne": "Kept your version of 1 block",
+		"artifacts.canvas.changes.arrowAdded": "Arrow added",
+		"artifacts.canvas.changes.arrowRemoved": "Arrow removed",
+		"artifacts.canvas.changes.arrowChanged": "Arrow label changed",
+		"artifacts.canvas.changes.updated": "Changed",
+		"artifacts.canvas.changes.showBlock": "Show this block change",
+		"artifacts.canvas.changes.block": "a block",
+		"artifacts.canvas.changes.refusedGeneric": "Alfy could not change it.",
+		"artifacts.canvas.changes.leftAlone": "Left {count} blocks alone: {reason}",
+		"artifacts.canvas.changes.leftAloneOne": "Left 1 block alone: {reason}",
+		"artifacts.card.changedBlocks": "Changed {count} blocks of {title}",
+		"artifacts.card.changedBlock": "Changed 1 block of {title}",
 		"artifacts.canvas.review.regionLabel": "Alfy's changes to the board",
 		"artifacts.canvas.review.summary":
 			"Alfy changed {count} {count, plural, one {block} other {blocks}}.",
@@ -1519,7 +1544,6 @@ const artifactsDict = {
 		"artifacts.document.change.keep": "Megtartom",
 		"artifacts.document.change.undo": "Visszavonom",
 		"artifacts.document.change.redo": "Újra",
-		"artifacts.document.change.keptNotice": "Megtartva",
 		"artifacts.document.change.undoneNotice": "Visszavonva",
 		"artifacts.document.change.commentCountA11y":
 			"{count} megjegyzés ehhez a módosításhoz",
@@ -1555,13 +1579,10 @@ const artifactsDict = {
 		"artifacts.document.review.summary": "Alfy {count} részt módosított.",
 		"artifacts.document.review.prev": "Előző módosítás",
 		"artifacts.document.review.next": "Következő módosítás",
-		"artifacts.document.review.keepAll": "Mindet megtartom",
 		"artifacts.document.review.undoAll": "Mindet visszavonom",
 		// FB-6, F13 (ruling 77): a telefonon egy sor a sáv; a gombok neve ugyanaz marad.
 		// FB-9: a „Megtart” / „Visszavon” csonka igetőnek hatott; a szavak a módosítás
 		// jelvényének saját szavai („Megtartom”, „Visszavonom”).
-		"artifacts.document.review.keepShort": "Megtartom",
-		"artifacts.document.review.undoShort": "Visszavonom",
 		// A szöveg fölötti halk „Alfy dolgozik” sáv: attól, hogy Alfy először ránéz a
 		// megnyitott dokumentumra egy körben, addig, amíg a módosítása meg nem érkezett
 		// (FB-6, F6, 77. döntés: a tábla „dolgozik a táblán” szövegei a mintája). Amíg a
@@ -1742,8 +1763,6 @@ const artifactsDict = {
 		"artifacts.canvas.blockDropped":
 			"{count} blokkot nem sikerült beolvasni, kimaradtak.",
 		"artifacts.canvas.dismiss": "Elrejtés",
-		"artifacts.canvas.rebasedKept":
-			"Alfy {count} olyan blokkot módosított, amelyen te is változtattál. A te változatod maradt meg.",
 		"artifacts.canvas.deleteBlock": "Blokk törlése",
 		"artifacts.canvas.nodeDeleted": "Törölve a tábláról.",
 		"artifacts.canvas.tone": "Jegyzet színe",
@@ -1829,6 +1848,41 @@ const artifactsDict = {
 			"Nem sikerült frissíteni a megjegyzést.",
 		// Alfy módosítása a táblán (S3-A): a rendezés, a beérkezés és az egyetlen áttekintés.
 		"artifacts.canvas.arranging": "Alfy dolgozik a táblán…",
+		"artifacts.canvas.changes.title": "Alfy {count} blokkot módosított",
+		"artifacts.canvas.changes.titleOne": "Alfy 1 blokkot módosított",
+		"artifacts.canvas.changes.titleShort": "{count} blokk módosítva",
+		"artifacts.canvas.changes.titleShortOne": "1 blokk módosítva",
+		"artifacts.canvas.changes.moved": "Áthelyezve",
+		"artifacts.canvas.changes.resized": "Átméretezve",
+		"artifacts.canvas.changes.wordsBefore": "Szöveg módosítva. Előtte:",
+		"artifacts.canvas.changes.added": "Hozzáadva",
+		"artifacts.canvas.changes.removed": "Törölve",
+		"artifacts.canvas.changes.changedSince":
+			"Ez a blokk azóta megváltozott. Használd az Előzményeket.",
+		"artifacts.canvas.changes.undoAllLeft":
+			"{put} blokk visszaállítva, {left} maradt, mert azóta módosítottad.",
+		"artifacts.canvas.changes.undoAllLeftOne":
+			"{put} blokk visszaállítva, egy maradt, mert azóta módosítottad.",
+		"artifacts.canvas.changes.undoAllOneEach":
+			"Egy blokk visszaállítva, egy maradt, mert azóta módosítottad.",
+		"artifacts.canvas.changes.newBlock": "egy új blokk",
+		"artifacts.canvas.changes.keptYours":
+			"{count} blokknál a te változatod maradt",
+		"artifacts.canvas.changes.keptYoursOne":
+			"Egy blokknál a te változatod maradt",
+		"artifacts.canvas.changes.arrowAdded": "Nyíl hozzáadva",
+		"artifacts.canvas.changes.arrowRemoved": "Nyíl törölve",
+		"artifacts.canvas.changes.arrowChanged": "Nyíl felirata módosítva",
+		"artifacts.canvas.changes.updated": "Módosítva",
+		"artifacts.canvas.changes.showBlock": "A blokk módosításának megjelenítése",
+		"artifacts.canvas.changes.block": "egy blokk",
+		"artifacts.canvas.changes.refusedGeneric": "Alfy nem tudta módosítani.",
+		"artifacts.canvas.changes.leftAlone":
+			"{count} blokk változatlan maradt: {reason}",
+		"artifacts.canvas.changes.leftAloneOne":
+			"Egy blokk változatlan maradt: {reason}",
+		"artifacts.card.changedBlocks": "{count} blokk módosult: {title}",
+		"artifacts.card.changedBlock": "1 blokk módosult: {title}",
 		"artifacts.canvas.review.regionLabel": "Alfy módosításai a táblán",
 		// Nincs ICU többesszám: a magyar főnév számnév után egyes számban marad.
 		"artifacts.canvas.review.summary": "Alfy {count} blokkot módosított.",

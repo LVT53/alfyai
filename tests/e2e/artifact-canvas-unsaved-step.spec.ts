@@ -192,7 +192,7 @@ async function landed(page: Page) {
 	await expect(page.getByText(AI_SMOKE_CANVAS_EDIT_FINAL_TEXT)).toBeVisible({
 		timeout: 30_000,
 	});
-	await expect(page.getByTestId("canvas-change-pill")).toBeVisible({
+	await expect(page.getByTestId("canvas-review-bar")).toBeVisible({
 		timeout: 15_000,
 	});
 }
@@ -286,7 +286,7 @@ test.describe("a step that meets a newer version of the board", () => {
 			.toBe("user");
 		await expect(page.getByTestId("canvas-conflict")).toHaveCount(0);
 		// Nothing the reader wrote was set aside, so there is nothing to say.
-		await expect(page.getByTestId("canvas-rebased-notice")).toHaveCount(0);
+		await expect(page.getByText(/Kept your version of/)).toHaveCount(0);
 		expect(await textOf(scene.artifactId, LUNCH)).toBe(
 			"Lunch at the market (two seats)",
 		);
@@ -332,10 +332,8 @@ test.describe("a step that meets a newer version of the board", () => {
 			page.getByText("Lunch at the market (two seats)"),
 		).toBeVisible();
 		await expect(page.getByText("Lunch at noon")).toHaveCount(0);
-		const notice = page.getByTestId("canvas-rebased-notice");
-		await expect(notice).toContainText(
-			"Alfy changed 1 block you had also changed. Your version was kept.",
-		);
+		const notice = page.getByTestId("canvas-review-bar");
+		await expect(notice).toContainText("Kept your version of 1 block");
 		await expect(page.getByTestId("canvas-conflict")).toHaveCount(0);
 		await expect
 			.poll(async () => (await versionRows(scene.artifactId)).at(-1)?.author, {
@@ -345,7 +343,7 @@ test.describe("a step that meets a newer version of the board", () => {
 		expect(await textOf(scene.artifactId, LUNCH)).toBe(
 			"Lunch at the market (two seats)",
 		);
-		await notice.getByRole("button", { name: "Dismiss" }).click();
+		await notice.getByRole("button", { name: "Done" }).click();
 		await expect(notice).toHaveCount(0);
 	});
 });
@@ -476,7 +474,9 @@ test.describe("screenshots of a board after a send that raced an edit", () => {
 				note("note-booked", 420, 260, "Lefoglalva 15:30-ra"),
 			],
 		}));
-		await expect(page.getByTestId("canvas-rebased-notice")).toBeVisible({
+		await expect(
+			page.getByText("Egy blokknál a te változatod maradt"),
+		).toBeVisible({
 			timeout: 15_000,
 		});
 		await page.waitForTimeout(1_500);
@@ -503,7 +503,9 @@ test.describe("screenshots of a board after a send that raced an edit", () => {
 				note("note-booked", 420, 260, "Lefoglalva 15:30-ra"),
 			],
 		}));
-		await expect(page.getByTestId("canvas-rebased-notice")).toBeVisible({
+		await expect(
+			page.getByText("Egy blokknál a te változatod maradt"),
+		).toBeVisible({
 			timeout: 15_000,
 		});
 		await page.waitForTimeout(1_500);
@@ -529,7 +531,9 @@ test.describe("screenshots of a board after a send that raced an edit", () => {
 				note("note-booked", 420, 260, "Lefoglalva 15:30-ra"),
 			],
 		}));
-		await expect(page.getByTestId("canvas-rebased-notice")).toBeVisible({
+		await expect(
+			page.getByText("Egy blokknál a te változatod maradt"),
+		).toBeVisible({
 			timeout: 15_000,
 		});
 		await page.waitForTimeout(1_500);

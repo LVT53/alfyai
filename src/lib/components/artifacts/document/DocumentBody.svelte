@@ -2350,7 +2350,7 @@ function saveNoticeText(notice: SaveNotice): string {
 							<ReviewBar
 								docked
 								pendingCount={pendingList.length}
-								refusedCount={refusalNotice?.refusedBlockIds.length ?? 0}
+
 								currentIndex={reviewIndex}
 								onPrev={handleReviewPrev}
 								onNext={handleReviewNext}

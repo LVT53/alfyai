@@ -1739,7 +1739,7 @@ let panelGridTiles = $derived.by((): ItemGridTile[] => {
 			title: getDocumentTitle(item),
 			meta: $t(`artifacts.type.${kind}`),
 			time: row.updatedAtLabel ?? null,
-			badge: row.pendingReviewCount
+			badge: row.kind !== "canvas" && row.pendingReviewCount
 				? $t("artifacts.panel.pendingReview", { count: row.pendingReviewCount })
 				: null,
 			icon: ARTIFACT_KIND_ICONS[kind],
@@ -1782,7 +1782,7 @@ function artifactCardViewFor(item: DocumentWorkspaceItem): ArtifactCardView {
 		item.updatedAt != null
 			? formatRelativeTime(item.updatedAt, { t: $t })
 			: null;
-	const pendingReviewCount = item.kind === "document" ? undefined : item.pendingReviewCount;
+	const pendingReviewCount = item.kind === "document" || item.kind === "canvas" ? undefined : item.pendingReviewCount;
 	const rowExtras = {
 		updatedAtLabel,
 		pendingReviewCount,

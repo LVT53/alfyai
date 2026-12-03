@@ -11,7 +11,7 @@ function callbacks() {
 	return {
 		onPrev: vi.fn(),
 		onNext: vi.fn(),
-		onKeepAll: vi.fn(),
+		onDone: vi.fn(),
 		onUndoAll: vi.fn(),
 	};
 }
@@ -24,16 +24,14 @@ describe("ReviewBar", () => {
 	// never announces itself.
 	it("shows the singular summary and 1 / 1 for one pending change", () => {
 		render(ReviewBar, { pendingCount: 1, currentIndex: 0, ...callbacks() });
-		expect(screen.getByRole("region")).toHaveTextContent(
-			"Alfy changed 1 part.",
-		);
+		expect(screen.getByRole("region")).toHaveTextContent("Alfy changed 1 part");
 		expect(screen.getByText("1 / 1")).toBeInTheDocument();
 	});
 
 	it("shows the plural summary and the current position for several", () => {
 		render(ReviewBar, { pendingCount: 3, currentIndex: 1, ...callbacks() });
 		expect(screen.getByRole("region")).toHaveTextContent(
-			"Alfy changed 3 parts.",
+			"Alfy changed 3 parts",
 		);
 		expect(screen.getByText("2 / 3")).toBeInTheDocument();
 	});
@@ -50,8 +48,8 @@ describe("ReviewBar", () => {
 		// is the summary's own text span, the OTHER child of `.review-bar-msg`.
 		const summary = screen
 			.getByRole("region")
-			.querySelector("span:not(.review-bar-spark)");
-		expect(summary?.textContent?.trim()).toBe("Alfy changed 3 parts.");
+			.querySelector(".changes-title-wide");
+		expect(summary?.textContent?.trim()).toBe("Alfy changed 3 parts");
 		expect(summary?.textContent).not.toContain("plural");
 		expect(summary?.textContent).not.toContain("{count");
 	});
@@ -82,19 +80,19 @@ describe("ReviewBar", () => {
 		expect(onNext).toHaveBeenCalledOnce();
 	});
 
-	it("calls onKeepAll and onUndoAll", async () => {
-		const onKeepAll = vi.fn();
+	it("calls onDone and onUndoAll", async () => {
+		const onDone = vi.fn();
 		const onUndoAll = vi.fn();
 		render(ReviewBar, {
 			pendingCount: 2,
 			currentIndex: 0,
 			...callbacks(),
-			onKeepAll,
+			onDone,
 			onUndoAll,
 		});
-		await fireEvent.click(screen.getByRole("button", { name: /Keep all/ }));
+		await fireEvent.click(screen.getByRole("button", { name: "Done" }));
 		await fireEvent.click(screen.getByRole("button", { name: /Undo all/ }));
-		expect(onKeepAll).toHaveBeenCalledOnce();
+		expect(onDone).toHaveBeenCalledOnce();
 		expect(onUndoAll).toHaveBeenCalledOnce();
 	});
 
@@ -131,12 +129,12 @@ describe("ReviewBar", () => {
 		const onSeeRefused = vi.fn();
 		render(ReviewBar, {
 			pendingCount: 1,
-			refusedCount: 2,
+			refusalLine: "Left 2 alone.",
 			currentIndex: 0,
 			...callbacks(),
 			onSeeRefused,
 		});
-		const link = screen.getByRole("button", { name: "Left 2 alone." });
+		const link = screen.getByRole("button", { name: "Show" });
 		expect(link).toBeInTheDocument();
 		await fireEvent.click(link);
 		expect(onSeeRefused).toHaveBeenCalledOnce();

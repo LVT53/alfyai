@@ -250,6 +250,7 @@ export interface EditArtifactHandlerParams {
 }
 
 export interface EditArtifactHandlerSuccess {
+	changedBlocks?: number;
 	versionId: string;
 	applied: number;
 	refused: ArtifactRefusal[];
@@ -543,6 +544,9 @@ export const EDIT_ARTIFACT_HANDLERS: Partial<
 			ok: true,
 			value: {
 				versionId: outcome.versionId,
+				...(outcome.changedBlocks !== undefined
+					? { changedBlocks: outcome.changedBlocks }
+					: {}),
 				applied: judged.applied,
 				refused: judged.refused,
 				...(baseVersionId === undefined ? {} : { baseVersionId }),
@@ -1042,6 +1046,9 @@ export async function runEditArtifactTool(params: {
 			// localises the `code` itself, the same way the model-facing
 			// `refused` array above only ever carried a code).
 			appliedCount: result.value.applied,
+			...(result.value.changedBlocks !== undefined
+				? { changedBlocks: result.value.changedBlocks }
+				: {}),
 			// An edit that applied nothing because every op was stale left the
 			// person's words as they were: the row says so, beside `ok`.
 			...(turnedBackForStaleness(result.value.applied, result.value.refused)

@@ -13,6 +13,8 @@
 // server-shaped stays here: who may touch the row, which version the diff was
 // made against, and the write. Slides adds its branch to `OPS_BRANCHES` in a
 // later commit and touches neither this control flow nor the route.
+
+import { diffBoards } from "$lib/shared/artifacts/board-diff";
 import {
 	boardDiffSchema,
 	boardOpsVocabulary,
@@ -92,6 +94,7 @@ export type OpsEnvelopeResult =
 			changed: boolean;
 			/** Canvas: where the app put what was added, when it had a hand in it (ruling 74). */
 			placed?: PlacedNote[];
+			changedBlocks?: number;
 	  }
 	| {
 			ok: false;
@@ -116,6 +119,7 @@ export type OpsBranchOutcome =
 			refused: OpRefusal[];
 			summary: string;
 			placed?: PlacedNote[];
+			changedBlocks?: number;
 	  }
 	| {
 			ok: false;
@@ -182,9 +186,14 @@ const canvasBranch: OpsBranch = ({ stored, diff, readStored }) => {
 				}
 			: { ok: false, status: 413, reason: "too_large" };
 	}
+	const delta = diffBoards(before, prepared.body);
+	const replaced = new Set(delta.replacedNodes.map(({ from }) => from));
 	return {
 		ok: true,
 		body: prepared.json,
+		changedBlocks:
+			delta.touched.length +
+			delta.removedNodes.filter((id) => !replaced.has(id)).length,
 		...base,
 		...(placed.length > 0 ? { placed } : {}),
 	};
@@ -322,6 +331,9 @@ export async function applyArtifactOps(
 		applied: outcome.applied,
 		refused: outcome.refused,
 		changed: true,
+		...(outcome.changedBlocks !== undefined
+			? { changedBlocks: outcome.changedBlocks }
+			: {}),
 		...(outcome.placed ? { placed: outcome.placed } : {}),
 	};
 }

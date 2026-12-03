@@ -1,3 +1,75 @@
+/* ---- board-ring: a block Alfy changed ----
+   Put it on the block's own box: it draws an outline, so the block's own shadow and fill stay. Arrive: add the class together
+   with is-clearing, then take is-clearing off on the next frame (the ring fades in); leave: add is-clearing, and the script
+   takes the class off when it ends. is-current is the block the bar's stepper is on. */
+.board-ring {
+	position: absolute;
+	box-sizing: border-box;
+	pointer-events: none;
+	--ring: var(--accent);
+	outline: calc(3px * var(--inv, 1)) solid
+		color-mix(in srgb, var(--ring) 38%, transparent);
+	outline-offset: calc(2px * var(--inv, 1));
+	transition: outline-color var(--duration-standard) var(--ease-out);
+}
+.board-ring.is-current {
+	outline-color: color-mix(in srgb, var(--ring) 85%, transparent);
+}
+.board-ring.is-clearing {
+	outline-color: transparent;
+}
+.board-ring--left {
+	--ring: var(--warning);
+	outline-style: dashed;
+	outline-width: 2px;
+}
+
+/* ---- board-ghost: a block Alfy removed ----
+   <div class="board-ghost" tabindex="0" role="button" aria-haspopup="dialog"><span class="board-ghost-text">Check the weather</span></div>
+   It sits at the block's old place with its old words struck, until Done (or the next message, or closing the board).
+   A button: tap it for the popover ("Removed", Undo this change). It fades in when it is added and out with is-clearing. */
+.board-ghost {
+	position: absolute;
+	pointer-events: auto;
+	display: flex;
+	align-items: center;
+	box-sizing: border-box;
+	padding: 6px 10px;
+	border: 2px dashed color-mix(in srgb, var(--danger) 55%, transparent);
+	border-radius: var(--radius-lg);
+	background-color: color-mix(in srgb, var(--danger) 5%, transparent);
+	color: var(--text-muted);
+	cursor: pointer;
+	transition:
+		opacity var(--duration-standard) var(--ease-out),
+		border-color var(--duration-standard) var(--ease-out),
+		background-color var(--duration-standard) var(--ease-out);
+}
+.board-ghost:is(:hover, .is-hover, .is-current) {
+	border-color: var(--danger);
+	background-color: var(--danger-tint);
+}
+.board-ghost:focus-visible {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: 2px;
+}
+.board-ghost.is-clearing {
+	opacity: 0;
+}
+.board-ghost-text {
+	min-width: 0;
+	overflow: hidden;
+	overflow-wrap: anywhere;
+	text-decoration: line-through;
+	text-decoration-color: color-mix(in srgb, var(--danger) 60%, transparent);
+	text-decoration-thickness: 1.5px;
+}
+@starting-style {
+	.board-ghost {
+		opacity: 0;
+	}
+}
+
 /* ---- board-work: while Alfy arranges ----
    The dashed frame round the blocks the call names (the script gives left, top, width and height), with the work-strip
    "Alfy is arranging the board" at the top of the board. It fades in and out with [hidden]. It lets every tap through. */

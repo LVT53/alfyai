@@ -99,7 +99,6 @@ import type {
 	reviewActivity,
 	reviewEnd,
 	reviewKey,
-	reviewReply,
 	reviewRestore,
 	reviewSummary,
 } from "./_lib/review-controller.svelte";
@@ -136,7 +135,6 @@ type ReviewViews = {
 	reviewActivity: typeof reviewActivity;
 	reviewEnd: typeof reviewEnd;
 	reviewKey: typeof reviewKey;
-	reviewReply: typeof reviewReply;
 	reviewRestore: typeof reviewRestore;
 	reviewSummary: typeof reviewSummary;
 };
@@ -383,6 +381,7 @@ function handleBoardChange(next: CanvasBody): void {
 	if (autosave.stopped) return;
 	void loadRebase();
 	setBoardNodes(next.nodes);
+	review?.recheck(next);
 	latestJson = boardJson(next);
 	saveState = "saving";
 	onDirtyChange?.(true);
@@ -533,7 +532,7 @@ function adoptBoard(detail: ArtifactDetailResponse): CanvasBody | null {
 		onBodyChange?.(latestJson);
 		if (merge) {
 			// The reader's step is on the board, and not on the server yet: it is theirs to keep.
-			if (kept.length > 0) keptCount = kept.length;
+			keptCount = kept.length;
 			saveState = "saving";
 			onDirtyChange?.(true);
 			autosave.schedule(latestJson);
@@ -684,15 +683,7 @@ function ensureComments(): Promise<void> {
 					threads: loadedThreads,
 					beforeAsk: saveBoardNow,
 					onserver: adoptServerBoard,
-					// The reply that made a change wears the change's state as a chip.
-					onreply: (result) => {
-						if (result.outcome !== "applied") return;
-						void ensureReview().then(
-							(controller) =>
-								controller &&
-								reviewViews?.reviewReply(controller, result.reply.id),
-						);
-					},
+
 				});
 				controller.setNodes(boardNodes);
 				commentViews = {
@@ -765,7 +756,6 @@ function ensureReview(): Promise<CanvasReviewController | null> {
 				reviewActivity,
 				reviewEnd,
 				reviewKey,
-				reviewReply,
 				reviewRestore,
 				reviewSummary,
 			}) => {
@@ -778,7 +768,6 @@ function ensureReview(): Promise<CanvasReviewController | null> {
 					reviewActivity,
 					reviewEnd,
 					reviewKey,
-					reviewReply,
 					reviewRestore,
 					reviewSummary,
 				};
@@ -921,6 +910,11 @@ $effect(() => {
 			void ensureComments().then(() => {
 				if (commentViews && comments) commentViews.toggleComments(comments);
 			}),
+		finishLanding: async () => {
+			await saveBoardNow();
+			await review?.done();
+			keptCount = 0;
+		},
 		flush: saveBoardNow,
 		reload: () => void load(artifactId),
 	});
@@ -999,7 +993,6 @@ $effect(() => {
 		saveState === "deleted" ||
 		banner !== null ||
 		showDroppedNotice ||
-		keptCount > 0 ||
 		missingBlocks.length > 0
 	) {
 		void import("./state-parts").then(({ CanvasBanners, CanvasStates }) => {
@@ -1067,6 +1060,7 @@ $effect(() => {
 							ontool={(tool) => tool === "comment" && void ensureComments()}
 							onselect={(selected) => selected && void ensureComments()}
 							onask={canQuoteToComposer ? askAlfy : undefined}
+							onreviewselect={(id, anchor) => review?.open(id, anchor)}
 							askBusy={alfyBusy}
 							{emptyLine}
 							{onReplayTour}
@@ -1083,12 +1077,10 @@ $effect(() => {
 					{#if reviewViews && review}
 						<reviewViews.CanvasReviewNotices controller={review} />
 					{/if}
-					{#if stateViews && (showDroppedNotice || keptCount > 0 || banner || missingBlocks.length > 0)}
+					{#if stateViews && (showDroppedNotice || banner || missingBlocks.length > 0)}
 						<stateViews.CanvasBanners
 							{banner}
 							droppedCount={showDroppedNotice ? droppedCount : 0}
-							{keptCount}
-							ondismisskept={() => (keptCount = 0)}
 							{missingBlocks}
 							onretry={retrySave}
 							onreload={() => load(artifactId)}
@@ -1106,7 +1098,7 @@ $effect(() => {
 					{/if}
 				</p>
 				{#if reviewViews && review}
-					<reviewViews.CanvasReviewBar controller={review} />
+					<reviewViews.CanvasReviewBar controller={review} keptCount={keptCount} onDone={() => (keptCount = 0)} onAskAgain={canQuoteToComposer ? (id) => askAlfy([id]) : undefined} />
 				{/if}
 			</div>
 			{#if commentViews && comments}
@@ -1114,7 +1106,6 @@ $effect(() => {
 					controller={comments}
 					panelWidth={editorWidth}
 					{currentUser}
-					changeStateByCommentId={reviewViews?.reviewSummary(review).changeStates}
 					onSeeChange={() => review?.seeChange()}
 				/>
 			{/if}

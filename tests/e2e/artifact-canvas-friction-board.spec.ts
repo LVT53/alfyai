@@ -586,11 +586,13 @@ test.describe("F12: Alfy's change to a board is counted and worded as the reader
 			// The board is fitted and untouched: a board that follows what it takes in.
 			const before = await settledCamera(page);
 			await askAlfy(page, scene.artifactId, ADD_ONE_NOTE);
-			await expect(reviewBar(page)).toContainText("Alfy changed 1 block.");
+			await expect(reviewBar(page)).toContainText("Alfy changed 1 block");
 			await expect(reviewBar(page)).toContainText("1 / 1");
 			await expect(
-				page.locator(".artifact-card-pending").first(),
-			).toContainText("1 change to review");
+				page
+					.getByTestId("artifact-card-head")
+					.filter({ hasText: "Changed 1 block of Weekend board" }),
+			).toBeVisible();
 			// What is on screen did not move under the reader: no zoom to the change, no glide back.
 			await page.waitForTimeout(1_800);
 			const after = await settledCamera(page);
@@ -626,11 +628,13 @@ test.describe("F12: Alfy's change to a board is counted and worded as the reader
 					},
 				},
 			]);
-			await expect(reviewBar(page)).toContainText("Alfy changed 1 block.");
+			await expect(reviewBar(page)).toContainText("Alfy changed 1 block");
 			await expect(reviewBar(page)).not.toContainText("removed");
 			await expect(
-				page.locator(".artifact-card-pending").first(),
-			).toContainText("1 change to review");
+				page
+					.getByTestId("artifact-card-head")
+					.filter({ hasText: "Changed 1 block of Weekend board" }),
+			).toBeVisible();
 		} finally {
 			await scene.cleanup();
 		}
@@ -731,7 +735,7 @@ test.describe("RC-A #3: a note rewritten under a new id stays in its frame, wher
 					order === "add-first" ? [add, remove] : [remove, add],
 				);
 
-				await expect(reviewBar(page)).toContainText("Alfy changed 1 block.");
+				await expect(reviewBar(page)).toContainText("Alfy changed 1 block");
 				await expect(reviewBar(page)).not.toContainText("removed");
 				await expect(
 					page.locator('.svelte-flow__node[data-id="note-sat-2"]'),
@@ -841,7 +845,7 @@ test.describe("F18: Keep and Undo do not make the board's own controls jump", ()
 		});
 	}
 
-	test("the bar's arrival and Keep move them smoothly, with the bar, never in one cut", async ({
+	test("the bar's arrival and Done move them smoothly, with the bar, never in one cut", async ({
 		page,
 	}) => {
 		const scene = await openWithAlfy(page);
@@ -866,7 +870,7 @@ test.describe("F18: Keep and Undo do not make the board's own controls jump", ()
 			).toBeGreaterThanOrEqual(3);
 
 			await watchControls(page);
-			await page.getByRole("button", { name: /^Keep all/ }).click();
+			await page.getByRole("button", { name: "Done" }).click();
 			await expect(page.getByTestId("canvas-review-bar")).toHaveCount(0);
 			await page.waitForTimeout(500);
 			const keep = await stopWatching(page);
@@ -876,7 +880,7 @@ test.describe("F18: Keep and Undo do not make the board's own controls jump", ()
 			).toBeGreaterThan(30);
 			expect(
 				keep.jump,
-				"Keep: no frame moves them by the bar's whole height",
+				"Done: no frame moves them by the bar's whole height",
 			).toBeLessThan(36);
 			expect(
 				keep.moving,
