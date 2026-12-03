@@ -80,7 +80,7 @@ describe("the Comment tool's catcher", () => {
 		mount({ tool: "comment" });
 		expect(
 			screen.getByRole("button", {
-				name: "Click the board or a block to place a comment.",
+				name: "Click the board or a block to place a note.",
 			}),
 		).toBeTruthy();
 	});
@@ -96,7 +96,7 @@ describe("the Comment tool's catcher", () => {
 		expect(ondraft).toHaveBeenCalledWith({ kind: "point", x: 350, y: 250 });
 		expect(ontoolchange).toHaveBeenCalledWith("select");
 		expect(onannounce).toHaveBeenCalledWith(
-			"Comment started. Write it in the comments list.",
+			"Note started. Write it in the notes list.",
 		);
 	});
 

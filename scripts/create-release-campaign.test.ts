@@ -1299,8 +1299,8 @@ describe("create-release-campaign", () => {
 					[
 						"artifacts.document.change.keep",
 						"artifacts.document.change.undo",
-						"artifacts.document.comment.add",
-						"artifacts.document.comment.ask",
+						"artifacts.note.add",
+						"artifacts.document.selectionAsk",
 					],
 				],
 				[6, ["projects.filesTitle", "home.projectsHeading"]],

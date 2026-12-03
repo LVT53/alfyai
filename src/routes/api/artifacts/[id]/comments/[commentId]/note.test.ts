@@ -37,7 +37,6 @@ it("returns the same 404 for a missing or foreign note on both mutations", async
 		artifactId: "doc",
 		commentId: "note",
 		conversationId: "chat",
-		documentNoteOnly: true,
 	});
 });
 

@@ -468,54 +468,16 @@ const artifactsDict = {
 		// The mobile toolbar's overflow sheet (Slice 1, T11). `toolbar.more`
 		// already exists (T7) as the trigger button's own label.
 		"artifacts.document.toolbar.moreSheetTitle": "More formatting",
-		// Comments and @Alfy (Slice 1, T10). CommentCard reuses
-		// artifacts.document.versions.byUser/byAlfy for the author name rather
-		// than a second pair of the same two words.
-		"artifacts.document.anchor.moved": "Moved",
-		"artifacts.document.comment.ask": "Ask Alfy",
-		"artifacts.document.comment.submit": "Post",
-		"artifacts.document.comment.cancel": "Cancel",
-		"artifacts.document.comment.reply": "Reply",
-		"artifacts.document.comment.resolve": "Resolve",
-		"artifacts.document.comment.reopen": "Reopen",
-		"artifacts.document.comment.resolved": "Resolved",
-		"artifacts.document.comment.askingAlfy": "Asking Alfy…",
-		"artifacts.document.comment.alfyRefused":
+		"artifacts.note.alfyRefused":
 			"I left the text as it is — this comment didn't lead to a change I could make safely.",
-		"artifacts.document.comment.alfyDone": "Done.",
-		"artifacts.document.comment.alfyPartialRefusal":
+		"artifacts.note.alfyDone": "Done.",
+		"artifacts.note.alfyPartialRefusal":
 			"Part of this could not be applied safely.",
-		"artifacts.document.comment.postError": "Could not post this comment.",
 		// Comment card anatomy (redesign §3.2/§8, Wave 2.5 Step 6): the Guess
 		// tag on Alfy's own judgement-call threads, the change chip embedded in
 		// a reply that edited the text, and the refused-reply quick action.
-		"artifacts.document.comment.guessTag": "Guess",
-		"artifacts.document.comment.askAgain": "Ask again",
-		"artifacts.document.comment.changeEdited": "Edited · waiting for you",
-		"artifacts.document.comment.changeKept": "Kept",
-		"artifacts.document.comment.changeUndone": "Undone",
-		"artifacts.document.comment.seeChange": "See change",
-		"artifacts.document.comment.alfyTyping": "Alfy is writing…",
 		// FB-6, F14 (ruling 77): the thread's pending row from the moment a comment that
 		// asked Alfy something is posted until its reply is in.
-		"artifacts.document.comment.replyPlaceholder": "Reply, or ask @Alfy…",
-		"artifacts.document.comment.askAlfyHint":
-			"Alfy answers here and can edit the text. You keep or undo the change.",
-		"artifacts.document.comment.peekThread": "Show the full thread",
-		"artifacts.document.comment.quoteA11y": "Show “{quote}” in the text",
-		// Fed into DocumentBody.svelte's one shared announcer
-		// (rd/review-2-5.md:217-222) — Keep/Undo reuse the existing
-		// change.keptNotice/undoneNotice keys above rather than duplicating
-		// them here.
-		"artifacts.document.announce.commentAdded": "Comment added.",
-		"artifacts.document.announce.commentResolved": "Comment resolved.",
-		"artifacts.document.announce.commentReopened": "Comment reopened.",
-		"artifacts.document.announce.alfyReplied": "Alfy replied.",
-		// The selection pill and composer (redesign §4.2 items 1–2, §9.2's
-		// SelectionBubble.svelte row, Wave 2.5 Step 9). `comment.ask`/`comment.add`
-		// above are reused for both the pill's own buttons AND the composer's
-		// send button (Ask mode) — the mockup's own `askSend` is the identical
-		// string as its `askAlfy` pill label, so this file does not duplicate it.
 		"artifacts.document.changes.title": "Alfy changed {count} parts",
 		"artifacts.document.changes.titleOne": "Alfy changed 1 part",
 		"artifacts.document.changes.titleShort": "{count} parts changed",
@@ -534,42 +496,41 @@ const artifactsDict = {
 		"artifacts.panel.backToChat": "Chat",
 		"artifacts.card.changedPart": "Changed 1 part of {title}",
 		"artifacts.card.changedParts": "Changed {count} parts of {title}",
-		"artifacts.document.note.add": "Note",
-		"artifacts.document.note.title": "Notes",
-		"artifacts.document.note.count": "Notes ({count})",
-		"artifacts.document.note.sheetDescription":
+		"artifacts.document.selectionAsk": "Ask Alfy",
+		"artifacts.document.changes.askAgain": "Ask again",
+		"artifacts.note.add": "Note",
+		"artifacts.note.title": "Notes",
+		"artifacts.note.count": "Notes ({count})",
+		"artifacts.note.sheetDescription":
 			"Your own notes on this Document. Alfy does not read them.",
-		"artifacts.document.note.placeholder": "Write a note…",
-		"artifacts.document.note.save": "Save",
-		"artifacts.document.note.edit": "Edit",
-		"artifacts.document.note.delete": "Delete",
-		"artifacts.document.note.deleted": "Note deleted.",
-		"artifacts.document.note.gone": "The text this note was on is gone.",
-		"artifacts.document.note.editLabel": "Edit note",
-		"artifacts.document.note.deleteLabel": "Delete note",
-		"artifacts.document.note.alfyEarlier": "Alfy, earlier:",
-		"artifacts.document.note.youEarlier": "You, earlier:",
-		"artifacts.document.note.saveFailed": "Couldn't save the note. Try again.",
-		"artifacts.document.note.deleteFailed":
-			"Couldn't delete the note. Try again.",
-		"artifacts.document.note.added": "Note added.",
-		"artifacts.document.note.empty": "No notes yet.",
-		"artifacts.document.note.hide": "Hide notes",
-		"artifacts.document.note.show": "Show notes",
-		"artifacts.document.note.onQuote": "Note on “{quote}”",
-		"artifacts.document.comment.selectionToolbar": "Selection",
+		"artifacts.note.placeholder": "Write a note…",
+		"artifacts.note.save": "Save",
+		"artifacts.note.edit": "Edit",
+		"artifacts.note.delete": "Delete",
+		"artifacts.note.deleted": "Note deleted.",
+		"artifacts.note.gone": "The text this note was on is gone.",
+		"artifacts.note.editLabel": "Edit note",
+		"artifacts.note.deleteLabel": "Delete note",
+		"artifacts.note.alfyEarlier": "Alfy, earlier:",
+		"artifacts.note.youEarlier": "You, earlier:",
+		"artifacts.note.saveFailed": "Couldn't save the note. Try again.",
+		"artifacts.note.deleteFailed": "Couldn't delete the note. Try again.",
+		"artifacts.note.added": "Note added.",
+		"artifacts.note.empty": "No notes yet.",
+		"artifacts.note.hide": "Hide notes",
+		"artifacts.note.show": "Show notes",
+		"artifacts.note.onQuote": "Note on “{quote}”",
+		"artifacts.document.selectionToolbar": "Selection",
 		// "Alfy is writing" in place on the target block (redesign §4.2 item 4,
 		// Wave 2.5 Step 11) — the inline tag a ProseMirror widget decoration
 		// renders at the end of the block; distinct from `planned.writing`
 		// above, which names a block by its label for the T8-live case where no
 		// specific block is known yet (see `alfy-writing-decoration.ts`).
 		"artifacts.document.writing.tag": "Alfy is writing…",
-		"artifacts.document.margin.title": "Comments",
 		// Wave 2.5 Step 8: the header's Comments button, only while it has an
 		// open count to report — the button falls back to the plain title
 		// above at zero (`DocumentWorkspace.svelte`), matching
 		// `artifacts.header.buttonA11y`'s own "never draw a bare 0" rule.
-		"artifacts.document.margin.buttonA11y": "Comments ({count})",
 		// Redesign §3.3: the rail is per-tab now, so the empty state also
 		// carries "select text to start one" and coexists with the "in other
 		// tabs" list rather than replacing it.
@@ -578,8 +539,6 @@ const artifactsDict = {
 		// their own labelled, foldable section below the position-synced ones.
 		// Ruling 61: Open by default, with a quiet toggle to All — never the
 		// mockup's own two-button "Open 4 | All 6" segmented filter.
-		"artifacts.document.margin.resolvedToggle": "{count} resolved",
-		"artifacts.document.margin.showOpenOnly": "Show open only",
 		// "In other tabs" (redesign §3.2): one row per other tab, its own
 		// title plus this counts suffix — never interpolated into one string,
 		// since a tab's title is arbitrary user text.
@@ -588,15 +547,9 @@ const artifactsDict = {
 		// user text and is never interpolated into either.
 		// The rail header's count (open threads on this tab) and its empty
 		// states. A document with one section has no "tab" to name.
-		"artifacts.document.margin.countA11y":
-			"{count} {count, plural, one {open comment} other {open comments}}",
-		"artifacts.document.margin.emptyAllResolved":
-			"Every comment here is resolved.",
 		// The header's Comments button is a toggle for the comment column
 		// (the button's pressed state says which); its tooltip names the
 		// action rather than the noun.
-		"artifacts.document.margin.hide": "Hide comments",
-		"artifacts.document.margin.show": "Show comments",
 		// The download sheet (Slice 1, T12).
 		"artifacts.document.export.title": "Download {title}",
 		"artifacts.document.export.pdf": "PDF",
@@ -703,42 +656,18 @@ const artifactsDict = {
 		"artifacts.canvas.a11y.edge":
 			"Press Enter or Space to select a connection. You can then press Delete to remove it or Escape to let go.",
 		"artifacts.canvas.a11y.handle": "Connection point",
-		// Comments on the board (S3-C): the tool that places one, the pin it leaves,
-		// the line that says what it is on, and what a board's @Alfy reply reads.
-		// The list's own words (Comments, resolved toggle, empty states) are the
-		// Document's `artifacts.document.margin.*` and `.comment.*`: one comment
-		// feature, one vocabulary.
-		"artifacts.canvas.tool.comment": "Comment",
-		"artifacts.canvas.comment.placeHint":
-			"Click the board or a block to place a comment.",
-		"artifacts.canvas.comment.pin": "Comment {n} on the board",
-		"artifacts.canvas.comment.pinResolved":
-			"Comment {n} on the board, resolved",
-		"artifacts.canvas.comment.pinDraft": "New comment, not posted yet",
-		"artifacts.canvas.comment.spot": "a spot on the board",
-		"artifacts.canvas.comment.blockGone": "The block is gone.",
-		"artifacts.canvas.comment.orphanedGroup":
-			"{count} {count, plural, one {comment} other {comments}} on a block that was removed",
-		"artifacts.canvas.comment.empty":
-			"No comments yet. Choose Comment, then click a block or a spot on the board.",
+		"artifacts.canvas.tool.comment": "Note",
+		"artifacts.canvas.note.tool": "Click the board or a block to place a note.",
+		"artifacts.canvas.note.pin": "Board note: {body}",
+		"artifacts.canvas.note.pinDraft": "New note",
+		"artifacts.canvas.note.spot": "A spot on the board",
+		"artifacts.canvas.note.removedFold": "Notes on removed blocks ({count})",
+		"artifacts.canvas.note.gone": "The block this note was on is gone.",
+		"artifacts.canvas.note.placed": "Note started. Write it in the notes list.",
 		// A colon, not a suffix, joins the target: the target is a block's own words.
-		"artifacts.canvas.comment.newOn": "New comment on: {target}",
-		"artifacts.canvas.comment.placeholder":
-			"Write a comment. Use @Alfy to ask for a change.",
-		"artifacts.canvas.comment.alfyHint":
-			"Alfy answers here and can change the board.",
-		"artifacts.canvas.comment.replyPlaceholder":
-			"Reply, or ask @Alfy to change the board…",
-		"artifacts.canvas.comment.quoteA11y": "Show {target} on the board",
-		"artifacts.canvas.comment.alfyRefused":
+		"artifacts.canvas.note.alfyRefused":
 			"I left the board as it is — this comment didn't lead to a change I could make safely.",
-		"artifacts.canvas.comment.skippedItem": "{target}: {reason}",
-		"artifacts.canvas.comment.landed": "Alfy changed the board.",
-		"artifacts.canvas.comment.placed":
-			"Comment started. Write it in the comments list.",
-		"artifacts.canvas.comment.alfyFailed":
-			"Alfy could not answer just now. Your comment is posted.",
-		"artifacts.canvas.comment.updateFailed": "Could not update this comment.",
+		"artifacts.canvas.note.skippedItem": "{target}: {reason}",
 		// Alfy's change on the board (S3-A, ruling 63): the arranging state, the
 		// landing, and the one review of it (Keep or Undo for the whole change).
 		"artifacts.canvas.arranging": "Alfy is arranging the board…",
@@ -1616,41 +1545,13 @@ const artifactsDict = {
 			"Feladat jelölőnégyzete: {text}",
 		"artifacts.document.taskItem.emptyTaskItem": "üres feladat",
 		"artifacts.document.toolbar.moreSheetTitle": "További formázás",
-		"artifacts.document.anchor.moved": "Elmozdult",
-		"artifacts.document.comment.ask": "Alfy megkérdezése",
-		"artifacts.document.comment.submit": "Küldés",
-		"artifacts.document.comment.cancel": "Mégse",
-		"artifacts.document.comment.reply": "Válasz",
-		"artifacts.document.comment.resolve": "Lezárás",
-		"artifacts.document.comment.reopen": "Újranyitás",
-		"artifacts.document.comment.resolved": "Lezárva",
-		"artifacts.document.comment.askingAlfy": "Alfy válaszol…",
-		"artifacts.document.comment.alfyRefused":
+		"artifacts.note.alfyRefused":
 			"A szöveget változatlanul hagytam — ez a megjegyzés nem vezetett biztonságosan végrehajtható módosításhoz.",
-		"artifacts.document.comment.alfyDone": "Kész.",
-		"artifacts.document.comment.alfyPartialRefusal":
+		"artifacts.note.alfyDone": "Kész.",
+		"artifacts.note.alfyPartialRefusal":
 			"Ennek egy részét nem tudtam biztonságosan végrehajtani.",
-		"artifacts.document.comment.postError":
-			"Nem sikerült elküldeni a megjegyzést.",
-		"artifacts.document.comment.guessTag": "Tipp",
-		"artifacts.document.comment.askAgain": "Újrakérdezés",
-		"artifacts.document.comment.changeEdited": "Módosítva · rád vár",
-		"artifacts.document.comment.changeKept": "Megtartva",
-		"artifacts.document.comment.changeUndone": "Visszavonva",
-		"artifacts.document.comment.seeChange": "Módosítás mutatása",
-		"artifacts.document.comment.alfyTyping": "Alfy ír…",
 		// FB-6, F14 (ruling 77): a szál függő sora attól, hogy a kérdező megjegyzés
 		// elment, addig, amíg a válasz meg nem érkezik.
-		"artifacts.document.comment.replyPlaceholder":
-			"Válasz, vagy kérdezd: @Alfy…",
-		"artifacts.document.comment.askAlfyHint":
-			"Alfy itt válaszol, és szerkesztheti is a szöveget. A módosítást megtarthatod vagy visszavonhatod.",
-		"artifacts.document.comment.peekThread": "Szál megnyitása",
-		"artifacts.document.comment.quoteA11y": "„{quote}” megmutatása a szövegben",
-		"artifacts.document.announce.commentAdded": "Megjegyzés hozzáadva.",
-		"artifacts.document.announce.commentResolved": "Megjegyzés lezárva.",
-		"artifacts.document.announce.commentReopened": "Megjegyzés újranyitva.",
-		"artifacts.document.announce.alfyReplied": "Alfy válaszolt.",
 		"artifacts.document.changes.title": "Alfy {count} részt módosított",
 		"artifacts.document.changes.titleOne": "Alfy 1 részt módosított",
 		"artifacts.document.changes.titleShort": "{count} rész módosítva",
@@ -1670,44 +1571,37 @@ const artifactsDict = {
 		"artifacts.panel.backToChat": "Csevegés",
 		"artifacts.card.changedPart": "1 rész módosult: {title}",
 		"artifacts.card.changedParts": "{count} rész módosult: {title}",
-		"artifacts.document.note.add": "Jegyzet",
-		"artifacts.document.note.title": "Jegyzetek",
-		"artifacts.document.note.count": "Jegyzetek ({count})",
-		"artifacts.document.note.sheetDescription":
+		"artifacts.document.selectionAsk": "Alfy megkérdezése",
+		"artifacts.document.changes.askAgain": "Újrakérdezés",
+		"artifacts.note.add": "Jegyzet",
+		"artifacts.note.title": "Jegyzetek",
+		"artifacts.note.count": "Jegyzetek ({count})",
+		"artifacts.note.sheetDescription":
 			"Saját jegyzeteid ehhez a dokumentumhoz. Alfy nem olvassa őket.",
-		"artifacts.document.note.placeholder": "Írj egy jegyzetet…",
-		"artifacts.document.note.save": "Mentés",
-		"artifacts.document.note.edit": "Szerkesztés",
-		"artifacts.document.note.delete": "Törlés",
-		"artifacts.document.note.deleted": "Jegyzet törölve.",
-		"artifacts.document.note.gone":
+		"artifacts.note.placeholder": "Írj egy jegyzetet…",
+		"artifacts.note.save": "Mentés",
+		"artifacts.note.edit": "Szerkesztés",
+		"artifacts.note.delete": "Törlés",
+		"artifacts.note.deleted": "Jegyzet törölve.",
+		"artifacts.note.gone":
 			"A szöveg, amelyhez a jegyzet tartozott, már nincs meg.",
-		"artifacts.document.note.editLabel": "Jegyzet szerkesztése",
-		"artifacts.document.note.deleteLabel": "Jegyzet törlése",
-		"artifacts.document.note.alfyEarlier": "Alfy korábban:",
-		"artifacts.document.note.youEarlier": "Te korábban:",
-		"artifacts.document.note.saveFailed":
+		"artifacts.note.editLabel": "Jegyzet szerkesztése",
+		"artifacts.note.deleteLabel": "Jegyzet törlése",
+		"artifacts.note.alfyEarlier": "Alfy korábban:",
+		"artifacts.note.youEarlier": "Te korábban:",
+		"artifacts.note.saveFailed":
 			"Nem sikerült menteni a jegyzetet. Próbáld újra.",
-		"artifacts.document.note.deleteFailed":
+		"artifacts.note.deleteFailed":
 			"Nem sikerült törölni a jegyzetet. Próbáld újra.",
-		"artifacts.document.note.added": "Jegyzet hozzáadva.",
-		"artifacts.document.note.empty": "Még nincsenek jegyzetek.",
-		"artifacts.document.note.hide": "Jegyzetek elrejtése",
-		"artifacts.document.note.show": "Jegyzetek megjelenítése",
-		"artifacts.document.note.onQuote": "Jegyzet ehhez: „{quote}”",
-		"artifacts.document.comment.selectionToolbar": "Kijelölés",
+		"artifacts.note.added": "Jegyzet hozzáadva.",
+		"artifacts.note.empty": "Még nincsenek jegyzetek.",
+		"artifacts.note.hide": "Jegyzetek elrejtése",
+		"artifacts.note.show": "Jegyzetek megjelenítése",
+		"artifacts.note.onQuote": "Jegyzet ehhez: „{quote}”",
+		"artifacts.document.selectionToolbar": "Kijelölés",
 		"artifacts.document.writing.tag": "Alfy írja…",
-		"artifacts.document.margin.title": "Megjegyzések",
-		"artifacts.document.margin.buttonA11y": "Megjegyzések ({count})",
 		// No ICU plural here on purpose, matching commentCountA11y above:
 		// Hungarian nouns after a numeral stay singular.
-		"artifacts.document.margin.resolvedToggle": "{count} lezárva",
-		"artifacts.document.margin.showOpenOnly": "Csak a nyitottak",
-		"artifacts.document.margin.countA11y": "{count} nyitott megjegyzés",
-		"artifacts.document.margin.emptyAllResolved":
-			"Itt minden megjegyzés le van zárva.",
-		"artifacts.document.margin.hide": "Megjegyzések elrejtése",
-		"artifacts.document.margin.show": "Megjegyzések megjelenítése",
 		"artifacts.document.export.title": "{title} letöltése",
 		"artifacts.document.export.pdf": "PDF",
 		"artifacts.document.export.docx": "Word",
@@ -1812,40 +1706,22 @@ const artifactsDict = {
 		"artifacts.canvas.a11y.handle": "Kapcsolódási pont",
 		// Megjegyzések a táblán (S3-C): az eszköz, ami elhelyezi őket, a jelölő,
 		// a sor, ami megmondja, mihez tartoznak, és amit egy @Alfy-válasz mond.
-		// A lista saját szövegei a Dokumentum `artifacts.document.margin.*` és
-		// `.comment.*` kulcsai: egy megjegyzés-funkció, egy szókincs.
-		"artifacts.canvas.tool.comment": "Megjegyzés",
-		"artifacts.canvas.comment.placeHint":
-			"Kattints a táblára vagy egy blokkra a megjegyzés elhelyezéséhez.",
-		"artifacts.canvas.comment.pin": "{n}. megjegyzés a táblán",
-		"artifacts.canvas.comment.pinResolved": "{n}. megjegyzés a táblán, lezárva",
-		"artifacts.canvas.comment.pinDraft": "Új megjegyzés, még nincs elküldve",
-		"artifacts.canvas.comment.spot": "egy pont a táblán",
-		"artifacts.canvas.comment.blockGone": "A blokk már nem létezik.",
+		"artifacts.canvas.tool.comment": "Jegyzet",
+		"artifacts.canvas.note.tool":
+			"Kattints a táblára vagy egy blokkra a jegyzet elhelyezéséhez.",
+		"artifacts.canvas.note.pin": "Jegyzet a táblán: {body}",
+		"artifacts.canvas.note.pinDraft": "Új jegyzet",
+		"artifacts.canvas.note.spot": "Egy pont a táblán",
+		"artifacts.canvas.note.removedFold": "Törölt blokkok jegyzetei ({count})",
+		"artifacts.canvas.note.gone":
+			"A blokk, amelyhez ez a jegyzet tartozott, eltűnt.",
+		"artifacts.canvas.note.placed":
+			"Jegyzet elkezdve. Írd meg a jegyzetlistában.",
 		// Nincs ICU többesszám: a magyar főnév számnév után egyes számban marad.
-		"artifacts.canvas.comment.orphanedGroup":
-			"{count} megjegyzés egy törölt blokkon",
-		"artifacts.canvas.comment.empty":
-			"Még nincs megjegyzés. Válaszd a Megjegyzés eszközt, majd kattints egy blokkra vagy a tábla egy pontjára.",
 		// Kettőspont köti a célhoz: a cél egy blokk saját szövege, toldalék nélkül.
-		"artifacts.canvas.comment.newOn": "Új megjegyzés ehhez: {target}",
-		"artifacts.canvas.comment.placeholder":
-			"Írj megjegyzést. Az @Alfy megszólításával változtatást kérhetsz.",
-		"artifacts.canvas.comment.alfyHint":
-			"Alfy itt válaszol, és módosíthatja a táblát.",
-		"artifacts.canvas.comment.replyPlaceholder":
-			"Válasz, vagy kérd @Alfyt, hogy módosítsa a táblát…",
-		"artifacts.canvas.comment.quoteA11y": "{target} megmutatása a táblán",
-		"artifacts.canvas.comment.alfyRefused":
+		"artifacts.canvas.note.alfyRefused":
 			"A táblát változatlanul hagytam — ez a megjegyzés nem vezetett biztonságosan végrehajtható módosításhoz.",
-		"artifacts.canvas.comment.skippedItem": "{target}: {reason}",
-		"artifacts.canvas.comment.landed": "Alfy módosította a táblát.",
-		"artifacts.canvas.comment.placed":
-			"Megjegyzés indítva — írd meg a listában.",
-		"artifacts.canvas.comment.alfyFailed":
-			"Alfy most nem tudott válaszolni. A megjegyzésed elküldve.",
-		"artifacts.canvas.comment.updateFailed":
-			"Nem sikerült frissíteni a megjegyzést.",
+		"artifacts.canvas.note.skippedItem": "{target}: {reason}",
 		// Alfy módosítása a táblán (S3-A): a rendezés, a beérkezés és az egyetlen áttekintés.
 		"artifacts.canvas.arranging": "Alfy dolgozik a táblán…",
 		"artifacts.canvas.changes.title": "Alfy {count} blokkot módosított",

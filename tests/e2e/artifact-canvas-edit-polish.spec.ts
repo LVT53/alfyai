@@ -406,7 +406,7 @@ test.describe("the toolbar of a selected block stays in the pane", () => {
 		const bar = await boxOf(toolbar);
 		const hung = await boxOf(pill);
 		expect(overlap(bar, hung), "the pill is not over the toolbar").toBe(false);
-		// Both reachable: a real click on the pill's Comment button lands on it.
+		// Both reachable: a real click on the pill's Note button lands on it.
 		await expect(page.getByTestId("canvas-selection-comment")).toBeVisible();
 		const comment = await boxOf(page.getByTestId("canvas-selection-comment"));
 		expect(

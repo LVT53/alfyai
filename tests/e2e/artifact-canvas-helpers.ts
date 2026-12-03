@@ -3,14 +3,12 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { db } from "../../src/lib/server/db";
 import {
+	artifactComments,
 	artifacts,
 	artifactVersions,
 	users,
 } from "../../src/lib/server/db/schema";
-import {
-	createComment,
-	resolveComment,
-} from "../../src/lib/server/services/artifacts";
+import { createComment } from "../../src/lib/server/services/artifacts";
 import type { Anchor } from "../../src/lib/shared/artifacts/anchor";
 import type { CanvasBody } from "../../src/lib/shared/artifacts/canvas";
 import { boardJson } from "../../src/lib/shared/artifacts/canvas-body";
@@ -283,12 +281,10 @@ export async function seedThread(
 	});
 	if (!created) throw new Error("the seeded thread was refused");
 	if (options.resolved) {
-		await resolveComment({
-			userId,
-			artifactId,
-			commentId: created.id,
-			resolved: true,
-		});
+		db.update(artifactComments)
+			.set({ status: "resolved" })
+			.where(eq(artifactComments.id, created.id))
+			.run();
 	}
 	return created.id;
 }

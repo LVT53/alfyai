@@ -897,7 +897,7 @@ test.describe("F18: Keep and Undo do not make the board's own controls jump", ()
 test.describe("F24: opening the comments column does not cut the board", () => {
 	test.use({ viewport: { width: 1440, height: 900 } });
 
-	test("a board the reader has not moved is fitted again to what the column leaves, after they used the Comment tool", async ({
+	test("a board the reader has not moved is fitted again to what the column leaves, after they used the Note tool", async ({
 		page,
 	}) => {
 		await login(page);
@@ -908,7 +908,7 @@ test.describe("F24: opening the comments column does not cut the board", () => {
 		await settledCamera(page);
 		const wide = await screenBoxOf(page.getByTestId("canvas-board"));
 
-		// The reader's own way in: the Comment tool, then a block. Both are presses on the
+		// The reader's own way in: the Note tool, then a block. Both are presses on the
 		// board, and neither moves the camera.
 		await page.getByTestId("canvas-tool-comment").click();
 		await expect(page.getByTestId("canvas-comment-catcher")).toBeVisible();
@@ -919,7 +919,7 @@ test.describe("F24: opening the comments column does not cut the board", () => {
 			(lunch.left + lunch.right) / 2,
 			(lunch.top + lunch.bottom) / 2,
 		);
-		await expect(page.getByTestId("comment-composer")).toBeVisible();
+		await expect(page.getByTestId("board-note-composer")).toBeVisible();
 		await expect(page.getByTestId("canvas-comments-rail")).toBeVisible();
 
 		await settledCamera(page);

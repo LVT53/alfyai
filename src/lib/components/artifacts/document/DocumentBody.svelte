@@ -646,11 +646,11 @@ function dismissSelectionBubble(): void {
 
 async function handleSelectionSubmit(anchor: Anchor, body: string): Promise<void> {
 	const id = boundArtifactId;
-	const created = await createArtifactComment(id, anchor, body, undefined, panelConversationId ?? null);
+	const created = await createArtifactComment(id, anchor, body, panelConversationId ?? null);
 	if (boundArtifactId !== id) return;
 	comments = [...comments, created];
 	clearSelectionBubble();
-	announce($t("artifacts.document.note.added"));
+	announce($t("artifacts.note.added"));
 	if (isPhone || isNarrowPanel) openCommentsOverlay();
 	else documentCommentsRailHidden.set(false);
 	revealCommentRequest = { commentId: created.id, token: ++revealCommentToken, force: true };
@@ -675,7 +675,7 @@ function removeNote(commentId: string): void {
 		pendingNoteDeletes = next;
 	}
 	runUndoable({
-		message: $t("artifacts.document.note.deleted"),
+		message: $t("artifacts.note.deleted"),
 		async commit({ keepalive }) {
 			await deleteNote(id, commentId, conversationId, keepalive);
 			if (boundArtifactId === id) comments = comments.filter((comment) => comment.id !== commentId);
@@ -684,7 +684,7 @@ function removeNote(commentId: string): void {
 		onUndo: restoreVisibility,
 		onError() {
 			restoreVisibility();
-			showToast({ type: "error", message: $t("artifacts.document.note.deleteFailed") });
+			showToast({ type: "error", message: $t("artifacts.note.deleteFailed") });
 		},
 	});
 }
@@ -2378,8 +2378,8 @@ function saveNoticeText(notice: SaveNotice): string {
 						type="button"
 						class="document-rail-collapsed-button"
 						data-testid="document-comments-affordance"
-						aria-label={$t('artifacts.document.note.show')}
-						title={$t('artifacts.document.note.show')}
+						aria-label={$t('artifacts.note.show')}
+						title={$t('artifacts.note.show')}
 						onclick={toggleComments}
 					>
 						<MessageSquare size={16} strokeWidth={2} aria-hidden="true" />
@@ -2390,7 +2390,7 @@ function saveNoticeText(notice: SaveNotice): string {
 				<aside
 					class="document-content-rail"
 					style:width={inlineRailWidth ? `${inlineRailWidth}px` : undefined}
-					aria-label={$t('artifacts.document.note.title')}
+					aria-label={$t('artifacts.note.title')}
 				>
 					<MarginPanel
 						comments={notes}

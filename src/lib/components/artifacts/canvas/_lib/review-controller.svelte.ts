@@ -594,14 +594,6 @@ export class CanvasReviewController {
 		this.#goTo(touched[this.index]);
 	}
 
-	/** "See what Alfy did": the first block it touched. */
-	seeChange(): void {
-		const touched = this.targets.map((target) => target.id);
-		if (touched.length === 0) return;
-		this.index = 0;
-		this.#goTo(touched[0]);
-	}
-
 	#goTo(id: string): void {
 		this.#token += 1;
 		this.goto = { id, token: this.#token };

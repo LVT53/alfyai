@@ -47,7 +47,7 @@ let catcherEl = $state<HTMLButtonElement | null>(null);
 function place(anchor: Anchor): void {
 	ondraft(anchor);
 	ontoolchange("select");
-	onannounce($t("artifacts.canvas.comment.placed"));
+	onannounce($t("artifacts.canvas.note.placed"));
 }
 
 function handleCatch(event: MouseEvent): void {
@@ -95,12 +95,12 @@ function handleWindowKeydown(event: KeyboardEvent): void {
 		type="button"
 		class="catcher"
 		bind:this={catcherEl}
-		aria-label={$t("artifacts.canvas.comment.placeHint")}
+		aria-label={$t("artifacts.canvas.note.tool")}
 		data-testid="canvas-comment-catcher"
 		onclick={handleCatch}
 	>
 		<span class="catcher__hint" aria-hidden="true">
-			{$t("artifacts.canvas.comment.placeHint")}
+			{$t("artifacts.canvas.note.tool")}
 		</span>
 	</button>
 {/if}

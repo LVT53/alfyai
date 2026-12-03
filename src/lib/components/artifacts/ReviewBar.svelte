@@ -109,7 +109,7 @@ let {
 				{#if refusalLine}<span data-testid="document-landing-refusal">{refusalLine}</span>{/if}
 				{#if typingLine}<span>{typingLine}</span>{/if}
 				{#if onSeeRefused}<button type="button" class="btn-ghost btn-sm" onclick={onSeeRefused}>{$t('artifacts.document.changes.show')}</button>{/if}
-				{#if onAskAgain}<button type="button" class="btn-ghost btn-sm" onclick={onAskAgain}>{$t('artifacts.document.comment.askAgain')}</button>{/if}
+				{#if onAskAgain}<button type="button" class="btn-ghost btn-sm" onclick={onAskAgain}>{$t('artifacts.document.changes.askAgain')}</button>{/if}
 			</div>
 		{/if}
 

@@ -1508,7 +1508,7 @@ test.describe("the Canvas kind, in the panel", () => {
 			"Select",
 			"Pan",
 			"Draw",
-			"Comment",
+			"Note",
 			"Undo",
 			"Redo",
 			"Insert",
@@ -1541,9 +1541,10 @@ test.describe("the Canvas kind, in the panel", () => {
 			page.getByRole("group", { name: "Checklist: Pack" }),
 		).toBeVisible();
 
-		await expect(
-			toolbar.getByRole("button", { name: "Comment" }),
-		).toHaveAttribute("aria-pressed", "false");
+		await expect(toolbar.getByRole("button", { name: "Note" })).toHaveAttribute(
+			"aria-pressed",
+			"false",
+		);
 
 		// Tab order: Select, Pan, Draw, Comment (Undo and Redo are off with nothing
 		// to undo), Insert, Ask Alfy, then on into the blocks.
@@ -1553,9 +1554,7 @@ test.describe("the Canvas kind, in the panel", () => {
 		await page.keyboard.press("Tab");
 		await expect(toolbar.getByRole("button", { name: "Draw" })).toBeFocused();
 		await page.keyboard.press("Tab");
-		await expect(
-			toolbar.getByRole("button", { name: "Comment" }),
-		).toBeFocused();
+		await expect(toolbar.getByRole("button", { name: "Note" })).toBeFocused();
 		await page.keyboard.press("Tab");
 		await expect(toolbar.getByRole("button", { name: "Insert" })).toBeFocused();
 		await page.keyboard.press("Tab");

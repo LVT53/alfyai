@@ -61,25 +61,6 @@ export function pinAt(
 	return anchorPoint(thread.anchor, nodes);
 }
 
-/** The number a thread's pin wears: its 1-based place in the list, kept when it is resolved; `?` for an id the list does not know, never pin 0. */
-export function pinLabel(
-	threads: readonly ArtifactComment[],
-	id: string,
-): string {
-	const index = threads.findIndex((thread) => thread.id === id);
-	return index === -1 ? "?" : String(index + 1);
-}
-
-export function threadCounts(threads: readonly ArtifactComment[]): {
-	open: number;
-	resolved: number;
-} {
-	const resolved = threads.filter(
-		(thread) => thread.status === "resolved",
-	).length;
-	return { open: threads.length - resolved, resolved };
-}
-
 /**
  * The block a board point falls on, or null. A frame is never the answer: its
  * inside is board, so a click there is a spot, and a frame is commented on by

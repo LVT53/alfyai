@@ -1,20 +1,5 @@
 <script lang="ts">
-/**
- * Where comments live when they are not the inline column (Feature 2 ·
- * Artifacts, Wave 2.5 Step 8, redesign.md §3.2/§3.3/§9.2/§9.3): a phone bottom
- * sheet from the header's Comments button or a tapped highlight, and a drawer
- * over the right edge of the body on a panel too narrow to hold the column
- * beside it. Presentation only, for every kind that has comments: what is
- * inside (the Document's `MarginPanel`, the Canvas's list) is the caller's, and
- * so is every piece of comment state.
- *
- * The drawer lives INSIDE the panel it belongs to: it slides in from the
- * panel's own right edge, starts below the panel's header, tabs and toolbar (so
- * the header's Comments button — the toggle that closes it — is never covered),
- * and follows the panel wherever it is, docked or expanded. It used to be fixed
- * to the browser window's edge from the top down, which covered the panel's own
- * actions and missed the expanded presentation altogether.
- */
+/** Shared Notes overlay. The caller owns the list and its state. */
 import type { Snippet } from "svelte";
 import { fly } from "svelte/transition";
 import DialogShell, {
@@ -29,7 +14,9 @@ let {
 	presentation,
 	title,
 	onClose,
-	bottomInset = 0,
+	description,
+	showSheetTitle = false,
+	footer,
 	children,
 }: {
 	/** "sheet" on phones (a `DialogShell`), "drawer" on a narrow desktop panel (redesign §3.2) — the caller already knows which from its own viewport/container-width tracking, so this component only ever renders ONE shape at a time. */
@@ -37,8 +24,9 @@ let {
 	/** The surface's accessible name: the sheet's dialog title (visually hidden — the list draws its own heading) and the drawer's `aria-label`. */
 	title: string;
 	onClose: () => void;
-	/** The drawer stops this many pixels above the panel's bottom edge, so something pinned there — the review bar, whose Keep all / Undo all are the very thing someone reading comments about a change wants next — is never covered by it. The sheet has its own scrim and ignores it. */
-	bottomInset?: number;
+	description?: string;
+	showSheetTitle?: boolean;
+	footer?: Snippet;
 	/** The list, told which shape it is in: the drawer's own header carries the close button, the sheet's dialog does. */
 	children: Snippet<[{ presentation: "sheet" | "drawer" }]>;
 } = $props();
@@ -66,14 +54,11 @@ const drawerFocusTrap = focusTrap({
 </script>
 
 {#if presentation === 'sheet'}
-	<!-- The list already draws its own "Comments" `<h2>` (plus the count and the
-	     "N resolved" toggle) as its header — `titleVisuallyHidden` keeps
-	     `DialogShell`'s title as the sheet's ACCESSIBLE name without a second,
-	     visually duplicate heading. -->
-	<!-- The phone sheet uses the menu layer above the workspace panel. -->
 	<DialogShell
 		{title}
-		titleVisuallyHidden
+		{description}
+		titleVisuallyHidden={!showSheetTitle}
+		{footer}
 		phonePresentation="sheet"
 		zIndexClass="z-menu"
 		{onClose}
@@ -87,13 +72,9 @@ const drawerFocusTrap = focusTrap({
 		aria-modal="true"
 		aria-label={title}
 		data-testid="comments-drawer"
-		style:bottom={bottomInset > 0 ? `${bottomInset}px` : undefined}
 		{@attach drawerFocusTrap}
 		transition:drawerFly={{ duration: 220, x: 280 }}
 	>
-		<!-- No second heading and no separate header row: the list's own header
-		     carries the title, the count, the filter and — given `onClose` — the
-		     close button, and `aria-label` above names the dialog. -->
 		{@render children({ presentation: 'drawer' })}
 	</div>
 {/if}

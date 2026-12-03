@@ -50,10 +50,3 @@ export const canvasAnchorResolver: AnchorResolver<readonly { id: string }[]> = {
 		}
 	},
 };
-
-const ALFY_MENTION = /@alfy\b/i;
-
-/** Whether a comment asks Alfy for something: the button reads "Ask Alfy" and the hook runs. */
-export function mentionsAlfy(body: string): boolean {
-	return ALFY_MENTION.test(body);
-}

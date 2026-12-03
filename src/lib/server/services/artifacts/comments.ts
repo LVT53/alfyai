@@ -1,6 +1,5 @@
-// The one comment layer the whole family shares (ruling 11): threads, replies,
-// resolve and delete over the single `artifact_comments` table, with an
-// opaque, validated anchor. Where an anchor lands in a Document or on a Canvas
+// Notes and historical replies share the `artifact_comments` table and an
+// opaque, validated anchor (ruling 11). Where an anchor lands in a Document or on a Canvas
 // is each kind's own resolver's business (slices 1 and 3); this module only
 // stores it, and reads back `null` — an orphan — for one that no longer
 // parses, never a crash.
@@ -13,12 +12,9 @@ import { db } from "$lib/server/db";
 import { artifactComments } from "$lib/server/db/schema";
 import type { Anchor } from "$lib/shared/artifacts/anchor";
 import { canvasAnchorResolver } from "$lib/shared/artifacts/comments";
-import { runCanvasAlfyReply } from "./canvas-comments";
 import { ARTIFACT_COMMENT_BODY_MAX_CHARS } from "./limits";
 import { kindForArtifactRow, readScopedArtifactRow } from "./record";
 import type {
-	AlfyCommentReplyResult,
-	AlfyThreadContext,
 	ArtifactAuthor,
 	ArtifactComment,
 	ArtifactCommentStatus,
@@ -214,33 +210,6 @@ export async function listComments(
 	return roots;
 }
 
-export async function resolveComment(
-	params: CommentTarget & {
-		commentId: string;
-		resolved: boolean;
-		canvasOnly?: boolean;
-	},
-): Promise<boolean> {
-	const artifact = await readScopedArtifactRow(params);
-	if (
-		!artifact ||
-		(params.canvasOnly && kindForArtifactRow(artifact) !== "canvas")
-	)
-		return false;
-	const result = db
-		.update(artifactComments)
-		.set({ status: params.resolved ? "resolved" : "open" })
-		.where(
-			and(
-				eq(artifactComments.id, params.commentId),
-				eq(artifactComments.artifactId, artifact.id),
-				eq(artifactComments.userId, params.userId),
-			),
-		)
-		.run();
-	return result.changes > 0;
-}
-
 /** A note edits only its owner's root text, preserving the anchor and history. */
 export async function updateComment(
 	params: CommentTarget & { commentId: string; body: string },
@@ -249,7 +218,11 @@ export async function updateComment(
 	if (!body || Array.from(body).length > ARTIFACT_COMMENT_BODY_MAX_CHARS)
 		return false;
 	const artifact = await readScopedArtifactRow(params);
-	if (!artifact || kindForArtifactRow(artifact) !== "document") return false;
+	if (
+		!artifact ||
+		!["document", "canvas"].includes(kindForArtifactRow(artifact))
+	)
+		return false;
 	const result = db
 		.update(artifactComments)
 		.set({ body })
@@ -268,12 +241,12 @@ export async function updateComment(
 
 /** Deleting a root deletes its replies: `parent_id` cascades. */
 export async function deleteComment(
-	params: CommentTarget & { commentId: string; documentNoteOnly?: boolean },
+	params: CommentTarget & { commentId: string },
 ): Promise<boolean> {
 	const artifact = await readScopedArtifactRow(params);
 	if (
 		!artifact ||
-		(params.documentNoteOnly && kindForArtifactRow(artifact) !== "document")
+		!["document", "canvas"].includes(kindForArtifactRow(artifact))
 	)
 		return false;
 	const result = db
@@ -283,108 +256,10 @@ export async function deleteComment(
 				eq(artifactComments.id, params.commentId),
 				eq(artifactComments.artifactId, artifact.id),
 				eq(artifactComments.userId, params.userId),
-				params.documentNoteOnly
-					? eq(artifactComments.author, "user")
-					: undefined,
-				params.documentNoteOnly ? isNull(artifactComments.parentId) : undefined,
+				eq(artifactComments.author, "user"),
+				isNull(artifactComments.parentId),
 			),
 		)
 		.run();
 	return result.changes > 0;
-}
-
-/** One comment, scoped exactly like every read above — the `/alfy` and future single-comment routes' own lookup. */
-export async function getComment(
-	params: CommentTarget & { commentId: string },
-): Promise<ArtifactComment | null> {
-	const artifact = await readScopedArtifactRow(params);
-	if (!artifact) return null;
-	const [row] = await db
-		.select()
-		.from(artifactComments)
-		.where(
-			and(
-				eq(artifactComments.id, params.commentId),
-				eq(artifactComments.artifactId, artifact.id),
-				eq(artifactComments.userId, params.userId),
-			),
-		)
-		.limit(1);
-	return row ? mapComment(row) : null;
-}
-
-export type { AlfyCommentOutcome, AlfyCommentReplyResult } from "./types";
-
-/**
- * The thread an `@Alfy` request sits in, for a kind's branch of the hook: the
- * comment that asked, its root with the replies under it, the root's anchor, and
- * the one place Alfy's answer is written. Null when the comment is not one this
- * artifact's owner can reach.
- */
-async function loadAlfyThread(
-	params: CommentTarget & { commentId: string },
-): Promise<AlfyThreadContext | null> {
-	const target = await getComment(params);
-	if (!target) return null;
-	const rootId = target.parentId ?? target.id;
-	const root = (await listComments(params)).find(
-		(candidate) => candidate.id === rootId,
-	);
-	if (!root) return null;
-	return {
-		target,
-		rootId,
-		anchor: root.anchor,
-		thread: root,
-		async reply(body) {
-			const created = await createComment({
-				userId: params.userId,
-				artifactId: params.artifactId,
-				conversationId: params.conversationId,
-				includeIncognito: params.includeIncognito,
-				anchor: null,
-				author: "alfy",
-				body,
-				parentId: rootId,
-			});
-			if (!created) {
-				throw new Error("alfy's own reply to a valid thread was refused");
-			}
-			return created;
-		},
-		async reanchor(anchor) {
-			db.update(artifactComments)
-				.set({ anchorJson: JSON.stringify(anchor) })
-				.where(
-					and(
-						eq(artifactComments.id, rootId),
-						eq(artifactComments.artifactId, params.artifactId),
-						eq(artifactComments.userId, params.userId),
-					),
-				)
-				.run();
-		},
-	};
-}
-
-/** Canvas comments still use the existing scoped thread and reply path. */
-export async function runAlfyCommentReply(
-	params: CommentTarget & { commentId: string; abortSignal: AbortSignal },
-): Promise<
-	| { ok: true; value: AlfyCommentReplyResult }
-	| {
-			ok: false;
-			reason: "not_found" | "notes_do_not_support_replies" | "aborted";
-	  }
-> {
-	if (params.abortSignal.aborted) return { ok: false, reason: "aborted" };
-	const row = await readScopedArtifactRow(params);
-	if (!row) return { ok: false, reason: "not_found" };
-	const kind = kindForArtifactRow(row);
-	if (kind === "document")
-		return { ok: false, reason: "notes_do_not_support_replies" };
-	if (kind !== "canvas") return { ok: false, reason: "not_found" };
-	const context = await loadAlfyThread(params);
-	if (!context) return { ok: false, reason: "not_found" };
-	return runCanvasAlfyReply({ ...params, context });
 }

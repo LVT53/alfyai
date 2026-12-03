@@ -1,17 +1,13 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type {
-	ArtifactComment,
-	ArtifactDetail,
-} from "$lib/server/services/artifacts/types";
+import type { ArtifactComment } from "$lib/server/services/artifacts/types";
 import type { CanvasNode } from "$lib/shared/artifacts/canvas";
 import { uiLanguage } from "$lib/stores/settings";
 
 const api = vi.hoisted(() => ({
 	createArtifactComment: vi.fn(),
-	resolveArtifactComment: vi.fn(),
-	askAlfyInComment: vi.fn(),
-	fetchArtifact: vi.fn(),
+	updateNote: vi.fn(),
+	deleteNote: vi.fn(),
 }));
 vi.mock("$lib/client/api/artifacts", () => api);
 
@@ -23,12 +19,8 @@ import {
 	toggleComments,
 } from "./comments-controller.svelte";
 
-// The comment list's state and what it does over the network, without a board
-// or a browser: a controller is handed the thread list, and answers with what
-// the list, the pins and the editor read. The client API is faked; what is
-// asserted is the order of the calls (the reader's board is saved BEFORE Alfy
-// reads it) and what each outcome leaves in state.
-
+// The list, pins and editor read the same controller. Mock the API to check the
+// board is saved before the note and verify what each result leaves in state.
 const NODE: { kind: "node"; nodeId: string } = {
 	kind: "node",
 	nodeId: "note-1",
@@ -51,20 +43,11 @@ function thread(
 	};
 }
 
-function detail(comments: ArtifactComment[], version = 3) {
-	return {
-		artifact: { versionNumber: version, body: "{}" } as ArtifactDetail,
-		versions: [],
-		comments,
-	};
-}
-
 function make(threads: ArtifactComment[] = []) {
 	const deps = {
 		artifactId: "board-1",
 		conversationId: "conv-1" as string | null,
-		beforeAsk: vi.fn().mockResolvedValue(undefined),
-		onserver: vi.fn(),
+		beforePost: vi.fn().mockResolvedValue(undefined),
 	};
 	return {
 		controller: new CanvasCommentsController({ ...deps, threads }),
@@ -75,22 +58,20 @@ function make(threads: ArtifactComment[] = []) {
 beforeEach(() => {
 	uiLanguage.set("en");
 	for (const fn of Object.values(api)) fn.mockReset();
-	api.fetchArtifact.mockResolvedValue(detail([]));
 });
 
 describe("what the list shows", () => {
-	it("counts the open threads, which is the number on the header's button", () => {
+	it("counts notes including legacy resolved threads", () => {
 		const { controller } = make([
 			thread("a"),
 			thread("b", "resolved"),
 			thread("c"),
 		]);
-		expect(controller.openCount).toBe(2);
+		expect(controller.openCount).toBe(3);
 	});
 
-	it("shows Open threads to begin with, and folds nothing open", () => {
+	it("starts with the list and removed-notes fold closed", () => {
 		const { controller } = make();
-		expect(controller.filter).toBe("open");
 		expect(controller.orphanedOpen).toBe(false);
 		expect(controller.open).toBe(false);
 	});
@@ -179,10 +160,9 @@ describe("asking Alfy about blocks, or the board", () => {
 });
 
 describe("posting", () => {
-	it("posts a new thread on its anchor, refreshes the list, and selects the new card", async () => {
+	it("posts a new thread on its anchor, and selects the new card", async () => {
 		const posted = thread("new");
 		api.createArtifactComment.mockResolvedValue(posted);
-		api.fetchArtifact.mockResolvedValue(detail([thread("a"), posted]));
 		const { controller, deps } = make([thread("a")]);
 		controller.place(NODE);
 
@@ -192,14 +172,12 @@ describe("posting", () => {
 			"board-1",
 			NODE,
 			"Is this still right?",
-			undefined,
 			"conv-1",
 		);
 		expect(controller.draft).toBeNull();
 		expect(controller.threads.map((item) => item.id)).toEqual(["a", "new"]);
 		expect(controller.selectedId).toBe("new");
-		expect(api.askAlfyInComment).not.toHaveBeenCalled();
-		expect(deps.beforeAsk).not.toHaveBeenCalled();
+		expect(deps.beforePost).toHaveBeenCalledOnce();
 	});
 
 	it("keeps the started comment when the post fails, and says so by throwing", async () => {
@@ -208,150 +186,6 @@ describe("posting", () => {
 		controller.place(NODE);
 		await expect(controller.post(NODE, "hello")).rejects.toThrow("offline");
 		expect(controller.draft).toEqual(NODE);
-	});
-
-	it("posts a reply on its thread", async () => {
-		api.createArtifactComment.mockResolvedValue(thread("r"));
-		const { controller } = make([thread("a")]);
-		await controller.reply("a", "Thanks");
-		expect(api.createArtifactComment).toHaveBeenCalledWith(
-			"board-1",
-			null,
-			"Thanks",
-			"a",
-			"conv-1",
-		);
-		expect(api.askAlfyInComment).not.toHaveBeenCalled();
-	});
-
-	it("resolves and reopens a thread, then reads the list again", async () => {
-		api.fetchArtifact.mockResolvedValue(detail([thread("a", "resolved")]));
-		const { controller } = make([thread("a")]);
-		await controller.resolve("a", true);
-		expect(api.resolveArtifactComment).toHaveBeenCalledWith(
-			"board-1",
-			"a",
-			true,
-			"conv-1",
-		);
-		expect(controller.threads[0].status).toBe("resolved");
-	});
-});
-
-describe("asking Alfy", () => {
-	it("saves the reader's board first, then asks, then reads what Alfy did", async () => {
-		const order: string[] = [];
-		const posted = thread("new");
-		api.createArtifactComment.mockResolvedValue(posted);
-		api.askAlfyInComment.mockImplementation(async () => {
-			order.push("ask");
-			return {
-				outcome: "applied",
-				applied: 2,
-				refused: 0,
-				version: 4,
-				reply: thread("x"),
-			};
-		});
-		const fresh = detail([posted], 4);
-		api.fetchArtifact.mockImplementation(async () => {
-			order.push("fetch");
-			return fresh;
-		});
-		const { controller, deps } = make();
-		deps.beforeAsk.mockImplementation(async () => {
-			order.push("save");
-		});
-
-		await controller.post(NODE, "@Alfy make this a checklist");
-
-		// The plain refresh after the post comes first; what matters is that the
-		// board is saved before the ask, and read again after it.
-		expect(order.indexOf("save")).toBeLessThan(order.indexOf("ask"));
-		expect(order.lastIndexOf("fetch")).toBeGreaterThan(order.indexOf("ask"));
-		expect(api.askAlfyInComment).toHaveBeenCalledWith(
-			"board-1",
-			"new",
-			"conv-1",
-		);
-		expect(deps.onserver).toHaveBeenLastCalledWith(fresh);
-		expect(controller.asking).toBeNull();
-	});
-
-	it("shows Alfy working on the thread while it works, and not after", async () => {
-		api.createArtifactComment.mockResolvedValue(thread("new"));
-		let during: string | null = null;
-		const { controller } = make();
-		api.askAlfyInComment.mockImplementation(async () => {
-			during = controller.asking;
-			return {
-				outcome: "answered",
-				applied: 0,
-				refused: 0,
-				version: 3,
-				reply: thread("x"),
-			};
-		});
-		await controller.post(NODE, "@alfy what is this?");
-		expect(during).toBe("new");
-		expect(controller.asking).toBeNull();
-	});
-
-	it("asks for a reply that mentions Alfy, naming the reply, not the thread", async () => {
-		api.createArtifactComment.mockResolvedValue(thread("reply-9"));
-		api.askAlfyInComment.mockResolvedValue({
-			outcome: "answered",
-			applied: 0,
-			refused: 0,
-			version: 3,
-			reply: thread("x"),
-		});
-		const { controller } = make([thread("a")]);
-		await controller.reply("a", "@Alfy and now?");
-		expect(api.askAlfyInComment).toHaveBeenCalledWith(
-			"board-1",
-			"reply-9",
-			"conv-1",
-		);
-	});
-
-	it("leaves the posted comment, and says Alfy could not answer, when the ask fails", async () => {
-		api.createArtifactComment.mockResolvedValue(thread("new"));
-		api.askAlfyInComment.mockRejectedValue(new Error("504"));
-		api.fetchArtifact.mockResolvedValue(detail([thread("new")]));
-		const { controller } = make();
-		await controller.post(NODE, "@Alfy tidy up");
-		expect(controller.notice).toBe(
-			"Alfy could not answer just now. Your comment is posted.",
-		);
-		expect(controller.asking).toBeNull();
-		expect(controller.threads.map((item) => item.id)).toEqual(["new"]);
-	});
-
-	it("does not ask Alfy about a comment that does not mention it", async () => {
-		api.createArtifactComment.mockResolvedValue(thread("new"));
-		const { controller } = make();
-		await controller.post(NODE, "ask alfy? no.");
-		expect(api.askAlfyInComment).not.toHaveBeenCalled();
-	});
-});
-
-describe("reading the board again", () => {
-	it("hands every read to the editor, which decides whether a board Alfy changed must be drawn", async () => {
-		const read = detail([thread("a")], 9);
-		api.fetchArtifact.mockResolvedValue(read);
-		const { controller, deps } = make();
-		await controller.refresh();
-		expect(api.fetchArtifact).toHaveBeenCalledWith("board-1", "conv-1");
-		expect(deps.onserver).toHaveBeenCalledWith(read);
-		expect(controller.threads).toEqual([thread("a")]);
-	});
-
-	it("keeps what it has when the read fails: a stale list beats a broken one", async () => {
-		api.fetchArtifact.mockRejectedValue(new Error("offline"));
-		const { controller } = make([thread("a")]);
-		await controller.refresh();
-		expect(controller.threads.map((item) => item.id)).toEqual(["a"]);
 	});
 });
 
@@ -372,14 +206,12 @@ describe("what the pins and the catcher are given", () => {
 	it("hands the pins the threads, the selection, the placed comment and the board's own camera", () => {
 		const { controller } = make([thread("a"), thread("b")]);
 		controller.select("b");
-		controller.filter = "all";
 		controller.place({ kind: "point", x: 1, y: 2 });
 		controller.goToThread("a");
 		const props = pinsProps(controller, api);
 		expect(props.threads.map((item) => item.id)).toEqual(["a", "b"]);
 		expect(props.viewport).toEqual(api.viewport);
 		expect(props.draft).toEqual({ kind: "point", x: 1, y: 2 });
-		expect(props.showResolved).toBe(true);
 		expect(props.goto).toMatchObject({ commentId: "a" });
 		expect(props.oncenter).toBe(api.centerOn);
 	});

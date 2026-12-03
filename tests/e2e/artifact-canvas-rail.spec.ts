@@ -1,12 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
-import {
-	applyArtifactOps,
-	createComment,
-	listComments,
-	listVersions,
-} from "../../src/lib/server/services/artifacts";
 import type {
 	CanvasBody,
 	CanvasNode,
@@ -18,9 +12,7 @@ import {
 	openChatAndReload,
 	seedCanvas,
 	settledCamera,
-	testUserId,
 } from "./artifact-canvas-helpers";
-import { setUiLanguage } from "./artifact-document-polish-helpers";
 import { createEmptyConversation, login } from "./helpers";
 
 // The comments column and the board (phase 5, FX-3, RC-A #7). The column takes 300 px
@@ -165,147 +157,5 @@ test.describe("RC-A #7: the comments column does not crop a board the reader has
 		expect(closed.x, "their camera").toBeCloseTo(placed.x, 0);
 		expect(closed.y, "their camera").toBeCloseTo(placed.y, 0);
 		expect((await cameraOf(page)).zoom).toBeCloseTo(placed.zoom, 4);
-	});
-});
-
-// ---- The thread card in the 300 px column -----------------------------------------
-
-/** Alfy's answer, as the route would give it: a rewrite goes in through the ops envelope, then the reply, in Hungarian. */
-async function stubAlfy(
-	page: Page,
-	scene: { artifactId: string; conversationId: string; userId: string },
-	ops: unknown[],
-	reply: string,
-) {
-	await page.route("**/api/artifacts/*/comments/*/alfy*", async (route) => {
-		const [newest] = await listVersions({
-			userId: scene.userId,
-			artifactId: scene.artifactId,
-			conversationId: scene.conversationId,
-			limit: 1,
-		});
-		const applied = await applyArtifactOps({
-			userId: scene.userId,
-			artifactId: scene.artifactId,
-			conversationId: scene.conversationId,
-			payload: {
-				baseVersionId: newest.id,
-				diff: { id: "d", summary: "Alfy's comment reply", ops },
-			},
-		});
-		if (!applied.ok) throw new Error(applied.reason);
-		const [root] = await listComments({
-			userId: scene.userId,
-			artifactId: scene.artifactId,
-		});
-		const answer = await createComment({
-			userId: scene.userId,
-			artifactId: scene.artifactId,
-			anchor: null,
-			author: "alfy",
-			body: reply,
-			parentId: root.id,
-		});
-		await route.fulfill({
-			status: 200,
-			contentType: "application/json",
-			body: JSON.stringify({
-				ok: true,
-				outcome: "applied",
-				applied: applied.applied,
-				refused: 0,
-				version: applied.version,
-				reply: answer,
-			}),
-		});
-	});
-}
-
-test.describe("RC-A #7: the board's thread card keeps every line inside itself in the 300 px column", () => {
-	test.use({ viewport: { width: 1440, height: 900 } });
-	test.afterEach(async () => {
-		await setUiLanguage("en");
-	});
-
-	test("an Alfy reply with a change waiting, in Hungarian, is not wider than its card", async ({
-		page,
-	}) => {
-		await setUiLanguage("hu");
-		await login(page);
-		const conversationId = await createEmptyConversation(page, "Rail");
-		const userId = await testUserId();
-		const body = threeColumns();
-		body.nodes = body.nodes.map((node) =>
-			node.id === "note-sat"
-				? {
-						...node,
-						data: {
-							kind: "sticky",
-							text: "15:00 Belváros: Stephansdom (torony: 10:00–17:30), Hofburg",
-							tone: "yellow",
-						},
-					}
-				: node,
-		);
-		const artifactId = await seedCanvas(conversationId, body);
-		await openChatAndReload(page, conversationId);
-		await openCanvasPanel(page);
-		await stubAlfy(
-			page,
-			{ artifactId, conversationId, userId },
-			[
-				{
-					op: "update_node",
-					id: "note-east-1",
-					data: { text: "Vacsora, 19:30, asztalfoglalással" },
-				},
-			],
-			"Bővítettem a szombat délutáni programot a nyitvatartási időkkel és pontosabb tervekkel.",
-		);
-		await page.getByTestId("canvas-tool-comment").click();
-		const note = await nodeBox(page, "note-sat");
-		await page.mouse.click(note.x + note.width / 2, note.y + note.height / 2);
-		const composer = page.getByTestId("comment-composer");
-		await composer
-			.getByRole("textbox")
-			.fill(
-				"Ez túl rövid. @Alfy írd át úgy, hogy legyen benne a nyitvatartási idő is.",
-			);
-		await composer.getByRole("button", { name: /^Alfy/ }).click();
-		const card = page.getByTestId("canvas-comment").first();
-		await expect(card).toContainText("rád vár", { timeout: 20_000 });
-
-		const report = await card.evaluate((root) => {
-			const box = root.getBoundingClientRect();
-			// What the card holds ends at its own edge, inside its border if it has one. The card
-			// had a 1 px border when this was written, and a line that fills the card ended 1 px
-			// short of `box.right`; it has none now (a thread is a passage in a quiet column),
-			// so a line that fills it ends exactly at `box.right` and is not past it.
-			const inner =
-				box.right - parseFloat(getComputedStyle(root).borderRightWidth);
-			const offenders: string[] = [];
-			for (const element of root.querySelectorAll("*")) {
-				const rect = element.getBoundingClientRect();
-				if (rect.width === 0) continue;
-				// A line that is cut short with an ellipsis is meant to be (the quote); one that
-				// runs past its card, or is wider than the box that holds it, is clipped.
-				const ellipsis = getComputedStyle(element).textOverflow === "ellipsis";
-				if (
-					rect.right > inner ||
-					(!ellipsis && element.scrollWidth > element.clientWidth + 1)
-				) {
-					offenders.push(
-						`${element.tagName.toLowerCase()}.${(element as HTMLElement).className} right=${Math.round(rect.right)} (card ${Math.round(box.right)}) scroll=${element.scrollWidth}/${element.clientWidth} "${(element.textContent ?? "").trim().slice(0, 40)}"`,
-					);
-				}
-			}
-			return {
-				card: `${Math.round(box.left)}..${Math.round(box.right)}`,
-				offenders,
-			};
-		});
-		if (SHOTS)
-			await page.screenshot({ path: shot("rc-a-7-thread-card-hu.png") });
-		expect(report.offenders).toEqual([]);
 	});
 });

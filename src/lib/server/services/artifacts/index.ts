@@ -37,15 +37,10 @@ export {
 // listing behind the Insert menu's "From this chat".
 export { listCanvasChatBlocks } from "./chat-blocks";
 export {
-	type AlfyCommentOutcome,
-	type AlfyCommentReplyResult,
 	createComment,
 	deleteComment,
-	getComment,
 	listComments,
 	parseArtifactAnchor,
-	resolveComment,
-	runAlfyCommentReply,
 	updateComment,
 } from "./comments";
 export {
