@@ -17,9 +17,16 @@
  * Loaded on demand and imports nothing the editor shares (a lazy part that did would
  * split that module out of the editor's chunk) and no flow library: it is handed the
  * camera's two members and the editor's own test for "a field the reader types in".
+ * (`floating.ts`, the geometry the layers that float over the board share, is a lazy
+ * part itself: the editor loads it with `import()`, never statically.)
  */
 import { prefersReducedMotion } from "$lib/utils/motion";
-import type { ScreenRect } from "./floating";
+import {
+	PANE_EDGE_GAP,
+	placeToolbar,
+	rectsMeet,
+	type ScreenRect,
+} from "./floating";
 
 /** How far the camera moves, in the screen's own pixels (the camera's own unit). */
 type Pan = { x: number; y: number };
@@ -122,6 +129,107 @@ export function revealPan(
 	return { x, y };
 }
 
+/** What the reveal needs of the small toolbar the board hangs over the picked block: how big it is and the pane it is held inside, both on the screen. */
+export type NodeToolbarPlace = {
+	pane: ScreenRect;
+	size: { width: number; height: number };
+};
+
+/** How far from that toolbar, from the bars and from the room's edge a field brought out from under the toolbar stands. */
+const FIELD_GAP = PANE_EDGE_GAP;
+
+const shifted = (rect: ScreenRect, pan: Pan): ScreenRect => ({
+	left: rect.left + pan.x,
+	top: rect.top + pan.y,
+	right: rect.right + pan.x,
+	bottom: rect.bottom + pan.y,
+});
+
+/** Where the board hangs the picked block's toolbar once the camera has moved by `pan`, on the screen: its own arithmetic (`placeToolbar`), which takes the pane's pixels. */
+function toolbarAfter(
+	block: ScreenRect,
+	pan: Pan,
+	place: NodeToolbarPlace,
+): ScreenRect {
+	const { pane, size } = place;
+	const own = shifted(block, pan);
+	const { rect } = placeToolbar(
+		{
+			left: own.left - pane.left,
+			top: own.top - pane.top,
+			right: own.right - pane.left,
+			bottom: own.bottom - pane.top,
+		},
+		{ width: pane.right - pane.left, height: pane.bottom - pane.top },
+		size,
+	);
+	return shifted(rect, { x: pane.left, y: pane.top });
+}
+
+/**
+ * `revealPan` for a picked block, whose own small toolbar the board hangs over the pane
+ * too (B1): above the block, or below it, or, in a pane too short for either (a phone's
+ * with its keyboard up and the palette along its foot), held at the pane's top, over
+ * whatever is there. `revealPan` brings the field to the top of such a pane, under the
+ * held toolbar, and the reader cannot see what they type. Where the toolbar leaves the
+ * field alone the answer is `revealPan`'s, to the pixel. Where it does not, the field
+ * goes under the toolbar's held place, `FIELD_GAP` clear of it: the nearest place to
+ * where `revealPan` put it, in the room above whatever stands in its columns. When the
+ * zoom control stands in them and leaves no room, the field slides along to the nearest
+ * place beside a bar, the block as well as the field clear of it (the control steps aside
+ * for a block it would cover). With no place that clears the toolbar, `revealPan`'s.
+ */
+export function revealPanClearOfToolbar(
+	block: ScreenRect,
+	field: ScreenRect,
+	room: ScreenRect,
+	bars: readonly ScreenRect[],
+	toolbar: NodeToolbarPlace | null,
+	margin = REVEAL_MARGIN,
+): Pan {
+	const wanted = revealPan(block, field, room, bars, margin);
+	if (toolbar === null) return wanted;
+	const covered = (pan: Pan) =>
+		rectsMeet(
+			shifted(field, pan),
+			toolbarAfter(block, pan, toolbar),
+			FIELD_GAP / 2,
+		);
+	if (!covered(wanted)) return wanted;
+	// The field's top is never above this: under the toolbar at the pane's top, wherever it hangs.
+	const under =
+		Math.max(room.top, toolbar.pane.top + PANE_EDGE_GAP + toolbar.size.height) +
+		FIELD_GAP;
+	const height = field.bottom - field.top;
+	const beside = bars.flatMap((bar) => [
+		bar.left - FIELD_GAP - Math.max(block.right, field.right),
+		bar.right + FIELD_GAP - Math.min(block.left, field.left),
+	]);
+	let best: Pan | null = null;
+	let least = Number.POSITIVE_INFINITY;
+	for (const x of [wanted.x, ...beside]) {
+		const left = field.left + x;
+		const right = field.right + x;
+		if (left < room.left || right > room.right) continue;
+		const ceiling = Math.min(
+			room.bottom,
+			...bars
+				.filter((bar) => left < bar.right && right > bar.left)
+				.map((bar) => bar.top),
+		);
+		const lowest = ceiling - FIELD_GAP - height;
+		if (under > lowest) continue;
+		const y =
+			Math.min(Math.max(field.top + wanted.y, under), lowest) - field.top;
+		const distance = Math.abs(x - wanted.x) + Math.abs(y - wanted.y);
+		if (distance < least && !covered({ x, y })) {
+			best = { x, y };
+			least = distance;
+		}
+	}
+	return best ?? wanted;
+}
+
 /**
  * Where a block's edit form, drawn in the block at the board's zoom, has to be when
  * it opens (RC-F IMP-3): a block low on the board put its buttons below the pane,
@@ -161,6 +269,21 @@ export function revealForm(
 	return pan.x || pan.y
 		? { ...pan, ms: prefersReducedMotion() ? 0 : REVEAL_PAN_MS }
 		: null;
+}
+
+/** The picked block's own toolbar, when `block` is that block (only the picked block has one) and the board has drawn it. */
+function nodeToolbarPlace(
+	root: HTMLElement,
+	block: HTMLElement,
+): NodeToolbarPlace | null {
+	const own = block.classList.contains("selected")
+		? root.querySelector("[data-testid='canvas-node-toolbar']")
+		: null;
+	if (!own) return null;
+	const { width, height } = own.getBoundingClientRect();
+	if (!width || !height) return null;
+	const { left, top, right, bottom } = root.getBoundingClientRect();
+	return { pane: { left, top, right, bottom }, size: { width, height } };
 }
 
 /**
@@ -204,13 +327,14 @@ export function watchKeyboardReveal(
 		const controls = root.querySelectorAll(
 			".canvas-toolbar, [data-testid='canvas-zoom']",
 		);
-		const pan = revealPan(
+		const pan = revealPanClearOfToolbar(
 			block.getBoundingClientRect(),
 			field.getBoundingClientRect(),
 			room,
 			Array.from(controls)
 				.filter((control) => getComputedStyle(control).visibility === "visible")
 				.map((control) => control.getBoundingClientRect()),
+			nodeToolbarPlace(root, block),
 		);
 		if (!pan.x && !pan.y) return;
 		panned = true;

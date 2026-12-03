@@ -26,6 +26,22 @@ const GAP = 14;
 const ABOVE_CLEARANCE = 60;
 /** How close the pill may come to the change pill, on screen. */
 const AVOID_GAP = 6;
+/** More than any area on a screen: a place that covers the centre of the block being typed in loses to every one that does not. */
+const CENTRE_COST = 1e9;
+
+/** What `rect` covers of `block`: the area, and the centre counted a great deal more. */
+function coverage(rect: ScreenRect, block: ScreenRect): number {
+	const across =
+		Math.min(rect.right, block.right) - Math.max(rect.left, block.left);
+	const down =
+		Math.min(rect.bottom, block.bottom) - Math.max(rect.top, block.top);
+	const area = across > 0 && down > 0 ? across * down : 0;
+	const x = (block.left + block.right) / 2;
+	const y = (block.top + block.bottom) / 2;
+	const centre =
+		rect.left <= x && x <= rect.right && rect.top <= y && y <= rect.bottom;
+	return centre ? area + CENTRE_COST : area;
+}
 
 export type SelectionPillPlacement = {
 	side: "below" | "above";
@@ -55,11 +71,14 @@ export function selectionPillPlacement(
 		toolbar?: ScreenRect | null;
 		/** What floats over the pane's corners and bottom (the zoom control, stacked above the board's toolbar on a narrow pane): the pill keeps off each, as it does off the change pill. */
 		controls?: readonly ScreenRect[];
+		/** The block the reader is typing in, on the screen. A pane the keyboard has left short may have no place for the docked action that is clear of it: it then covers the least of it, and never its centre. */
+		keepClear?: ScreenRect | null;
 	} = {},
 ): SelectionPillPlacement {
 	let size = options.size ?? DEFAULT_SIZE;
 	const avoid = options.avoid ?? null;
 	const controls = options.controls ?? [];
+	const keepClear = options.keepClear ?? null;
 	const centre = box.x + box.width / 2;
 	const screenCentre = centre * camera.zoom + camera.x;
 	const screenTop = box.y * camera.zoom + camera.y;
@@ -163,6 +182,8 @@ export function selectionPillPlacement(
 				obstacle.bottom + dockGap,
 			);
 		const horizontal = [inside(screenCentre), inside(0), inside(pane.width)];
+		// The first free place; with a block to keep clear of, the free place that covers least of it.
+		let docked: { x: number; top: number; cost: number } | null = null;
 		for (const top of topEdges) {
 			for (const x of horizontal) {
 				const rect = {
@@ -172,18 +193,25 @@ export function selectionPillPlacement(
 					bottom: top + size.height,
 				};
 				if (
-					top >= 0 &&
-					rect.bottom <= pane.height &&
-					obstacles.every((obstacle) => !rectsMeet(rect, obstacle, dockGap))
+					top < 0 ||
+					rect.bottom > pane.height ||
+					obstacles.some((obstacle) => rectsMeet(rect, obstacle, dockGap))
 				) {
-					return {
-						side: "below",
-						x: (x - camera.x) / camera.zoom,
-						y: (top - GAP - camera.y) / camera.zoom,
-						overflow: true,
-					};
+					continue;
 				}
+				const cost = keepClear ? coverage(rect, keepClear) : 0;
+				if (docked === null || cost < docked.cost) docked = { x, top, cost };
+				if (cost === 0) break;
 			}
+			if (docked?.cost === 0) break;
+		}
+		if (docked) {
+			return {
+				side: "below",
+				x: (docked.x - camera.x) / camera.zoom,
+				y: (docked.top - GAP - camera.y) / camera.zoom,
+				overflow: true,
+			};
 		}
 	}
 	const found = ordinary.fit ?? ordinary.fallback;

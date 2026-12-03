@@ -77,6 +77,94 @@ async function keyboardOpens(page: Page, ...parts: Locator[]) {
 	return settledCamera(page);
 }
 
+/**
+ * What is wrong with the picked note's field, the one being typed in, in a pane the
+ * keyboard has left short: the note's own toolbar over it (or its centre under any other
+ * layer that floats over the board), the field out of the pane, the toolbar out of the
+ * visible page or its buttons under a finger's size. An empty list is a pane where the
+ * reader can see what they type. One snapshot of the page, so the answer is about one
+ * layout and not about two frames. (The note's own connection handles are not layers over
+ * the board: at 320 px a fitted note is 35px tall and its top handle covers the middle of
+ * its field with no keyboard at all, which is not this test's business.)
+ */
+async function troubleWithField(page: Page): Promise<string[]> {
+	const seen = await page.evaluate(() => {
+		const rect = (element: Element | null) => {
+			if (!element) return null;
+			const { left, top, right, bottom } = element.getBoundingClientRect();
+			return { left, top, right, bottom };
+		};
+		const field = document.querySelector(
+			".svelte-flow__node.selected textarea",
+		);
+		const toolbar = document.querySelector(
+			"[data-testid='canvas-node-toolbar']",
+		);
+		const box = rect(field);
+		const hit = box
+			? document.elementFromPoint(
+					(box.left + box.right) / 2,
+					(box.top + box.bottom) / 2,
+				)
+			: null;
+		const over = hit?.closest(
+			[
+				"canvas-node-toolbar",
+				"canvas-toolbar",
+				"canvas-zoom",
+				"canvas-selection-pill",
+				"canvas-selection-overflow",
+			]
+				.map((id) => `[data-testid='${id}']`)
+				.join(", "),
+		);
+		return {
+			page: { width: innerWidth, height: innerHeight },
+			pane: rect(document.querySelector("[data-testid='canvas-board']")),
+			field: box,
+			toolbar: rect(toolbar),
+			buttons: Array.from(toolbar?.querySelectorAll("button") ?? []).map(
+				(button) => {
+					const { width, height } = button.getBoundingClientRect();
+					return { width, height };
+				},
+			),
+			over: over?.getAttribute("data-testid") ?? null,
+		};
+	});
+	const { field, toolbar, pane } = seen;
+	if (!field || !toolbar || !pane)
+		return ["the field or its toolbar is not on the page"];
+	const trouble: string[] = [];
+	const meet =
+		field.left < toolbar.right &&
+		field.right > toolbar.left &&
+		field.top < toolbar.bottom &&
+		field.bottom > toolbar.top;
+	if (meet) trouble.push("the note's toolbar is over the field");
+	if (seen.over) trouble.push(`the field's centre is under ${seen.over}`);
+	if (
+		field.left < pane.left ||
+		field.right > pane.right ||
+		field.top < pane.top ||
+		field.bottom > pane.bottom
+	) {
+		trouble.push("the field is not inside the board");
+	}
+	if (
+		toolbar.left < 0 ||
+		toolbar.top < 0 ||
+		toolbar.right > seen.page.width ||
+		toolbar.bottom > seen.page.height
+	) {
+		trouble.push("the note's toolbar is not inside the visible page");
+	}
+	if (seen.buttons.some((b) => b.width < 43.5 || b.height < 43.5)) {
+		trouble.push("a button of the note's toolbar is smaller than a finger");
+	}
+	return trouble;
+}
+
 /** The camera went up and nowhere else: the same zoom, the same x. */
 function expectLifted(camera: Camera, from: Camera) {
 	expect(camera.zoom).toBeCloseTo(from.zoom, 3);
@@ -192,7 +280,7 @@ test.describe("on a phone, when the keyboard opens over the note being typed in"
 	});
 
 	for (const width of [320, 390]) {
-		test(`Zoom, the toolbar and selection actions receive taps with ${width} × 364px visible`, async ({
+		test(`the field being typed in is clear, and Zoom, the toolbar and selection actions receive taps, with ${width} × 364px visible`, async ({
 			page,
 		}) => {
 			await page.setViewportSize({ width, height: width === 320 ? 700 : 844 });
@@ -204,6 +292,14 @@ test.describe("on a phone, when the keyboard opens over the note being typed in"
 				page.locator(BLOCK("note-6")).locator("textarea"),
 			).toBeFocused();
 			await page.setViewportSize({ width, height: 364 });
+			// B1: the pane is 168px tall, and the note's own toolbar was held over the field.
+			// It hangs where it leaves the field to the reader (the field is moved out from
+			// under it), and the layers that stay do not cover it either.
+			await expect
+				.poll(() => troubleWithField(page), {
+					message: "the field being typed in is clear of the note's toolbar",
+				})
+				.toEqual([]);
 			for (const id of [
 				"canvas-zoom-in",
 				"canvas-tool-comment",
