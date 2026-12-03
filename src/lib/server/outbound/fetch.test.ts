@@ -8,6 +8,7 @@ import { createServer as createTcpServer, type Server } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	assessOutboundUrl,
+	createConnectionRevocationFetch,
 	createOutboundFetch,
 	createPlexServerFetch,
 	type HostResolver,
@@ -28,6 +29,59 @@ async function rejection(promise: Promise<unknown>): Promise<unknown> {
 	}
 	throw new Error("expected the fetch to reject");
 }
+
+describe("createConnectionRevocationFetch", () => {
+	it("sends a credentialed DELETE to the pinned public provider without following redirects", async () => {
+		const { calls, transport } = fakeTransport({
+			status: 307,
+			headers: { location: "https://elsewhere.example.com/" },
+		});
+		const revoke = createConnectionRevocationFetch(
+			"https://cloud.example.com",
+			"nextcloud",
+			"DELETE",
+			{
+				request: transport,
+				resolve: resolverTo("8.8.8.8"),
+			},
+		);
+		const headers = { Authorization: "Basic example", Cookie: "private" };
+		const response = await revoke(
+			"https://cloud.example.com/ocs/v2.php/core/apppassword",
+			{ headers },
+		);
+		expect(response.status).toBe(307);
+		expect(calls).toHaveLength(1);
+		expect(calls[0]).toMatchObject({
+			method: "DELETE",
+			headers: { authorization: "Basic example" },
+		});
+		expect(calls[0]?.headers).not.toHaveProperty("cookie");
+		await expect(
+			revoke("https://elsewhere.example.com/", { headers }),
+		).rejects.toMatchObject({ code: "blocked_host" });
+		expect(calls).toHaveLength(1);
+	});
+
+	it("refuses a credentialed request when the provider resolves to a private address", async () => {
+		const { connectedTo, transport } = fakeTransport();
+		const revoke = createConnectionRevocationFetch(
+			"https://photos.example.com",
+			"immich",
+			"DELETE",
+			{
+				request: transport,
+				resolve: resolverTo("127.0.0.1"),
+			},
+		);
+		await expect(
+			revoke("https://photos.example.com/api/api-keys/example", {
+				headers: { "x-api-key": "private" },
+			}),
+		).rejects.toMatchObject({ code: "blocked_address" });
+		expect(connectedTo).toEqual([]);
+	});
+});
 
 describe("assessOutboundUrl", () => {
 	it.each([

@@ -1,7 +1,16 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("$lib/server/outbound", () => ({
+	createConnectionRevocationFetch:
+		(_origin: string, _provider: string, method: "GET" | "DELETE") =>
+		(url: string, init?: RequestInit) =>
+			fetch(url, { ...init, method }),
+}));
 
 vi.mock("$lib/server/services/connections/store", () => ({
 	getConnection: vi.fn(),
+	getConnectionWithCredential: vi.fn(),
+	getConnectionWriteSecret: vi.fn(),
 	setAllowWrites: vi.fn(),
 	setDefaultOn: vi.fn(),
 	setEnabledCapabilities: vi.fn(),
@@ -13,6 +22,8 @@ vi.mock("$lib/server/services/connections/store", () => ({
 import {
 	deleteConnection,
 	getConnection,
+	getConnectionWithCredential,
+	getConnectionWriteSecret,
 	setAllowWrites,
 	setDefaultOn,
 	setEnabledCapabilities,
@@ -313,23 +324,199 @@ describe("/api/connections/[id]", () => {
 	});
 
 	describe("DELETE", () => {
-		it("removes the caller's connection", async () => {
+		const fetchProvider = vi.fn<typeof fetch>();
+		const mockSnapshot = vi.mocked(getConnectionWithCredential);
+
+		function setConnection(
+			connection: NonNullable<
+				Awaited<ReturnType<typeof getConnection>>
+			> = googleConnection,
+			value = '{"accessToken":"access","refreshToken":"refresh"}',
+		) {
+			mockGetConnection.mockResolvedValue(connection);
+			mockSnapshot.mockResolvedValue({
+				connection,
+				credential: { value, version: "1" },
+			});
+		}
+
+		beforeEach(() => {
+			fetchProvider.mockReset();
+			vi.stubGlobal("fetch", fetchProvider);
+			vi.mocked(getConnectionWriteSecret).mockResolvedValue(null);
+			setConnection();
+		});
+
+		afterEach(() => vi.unstubAllGlobals());
+
+		it("revokes the Google refresh grant once before removing the caller’s connection", async () => {
+			fetchProvider.mockResolvedValueOnce(new Response(null, { status: 200 }));
 			const response = await DELETE(makeEvent(undefined));
-			const data = await response.json();
 
 			expect(response.status).toBe(200);
-			expect(data.ok).toBe(true);
+			expect(await response.json()).toEqual({
+				ok: true,
+				revocation: "revoked",
+			});
+			expect(fetchProvider).toHaveBeenCalledExactlyOnceWith(
+				"https://oauth2.googleapis.com/revoke",
+				expect.objectContaining({
+					method: "POST",
+					body: new URLSearchParams({ token: "refresh" }),
+					redirect: "error",
+				}),
+			);
+			expect(mockDeleteConnection).toHaveBeenCalledWith("owner-user", "conn-1");
+			expect(fetchProvider).toHaveBeenCalledBefore(mockDeleteConnection);
+		});
+
+		it("removes the local Google grant when the provider request fails", async () => {
+			fetchProvider.mockRejectedValueOnce(new Error("network unavailable"));
+			const response = await DELETE(makeEvent(undefined));
+			expect(await response.json()).toEqual({ ok: true, revocation: "failed" });
+			expect(fetchProvider).toHaveBeenCalledTimes(1);
 			expect(mockDeleteConnection).toHaveBeenCalledWith("owner-user", "conn-1");
 		});
 
-		it("returns 404 for another user's connection id", async () => {
-			mockDeleteConnection.mockResolvedValue(false);
+		it("deletes only the Nextcloud app password used for authentication", async () => {
+			setConnection(
+				{
+					...googleConnection,
+					...nextcloudConnection,
+					config: {
+						serverUrl: "https://cloud.example/nextcloud",
+						loginName: "person",
+					},
+				},
+				"app-password",
+			);
+			fetchProvider.mockResolvedValueOnce(
+				Response.json({ ocs: { meta: { status: "ok" } } }),
+			);
+			const response = await DELETE(makeEvent(undefined, "conn-2"));
+			expect(await response.json()).toEqual({
+				ok: true,
+				revocation: "revoked",
+			});
+			expect(fetchProvider).toHaveBeenCalledExactlyOnceWith(
+				"https://cloud.example/nextcloud/ocs/v2.php/core/apppassword?format=json",
+				expect.objectContaining({
+					method: "DELETE",
+					headers: expect.objectContaining({
+						Authorization: "Basic cGVyc29uOmFwcC1wYXNzd29yZA==",
+					}),
+				}),
+			);
+		});
+
+		it("sends a public GitHub token in the request body and reports acceptance", async () => {
+			setConnection({ ...googleConnection, provider: "github" }, "ghp_example");
+			fetchProvider.mockResolvedValueOnce(new Response(null, { status: 202 }));
+			const response = await DELETE(makeEvent(undefined));
+			expect(await response.json()).toEqual({
+				ok: true,
+				revocation: "requested",
+			});
+			expect(fetchProvider).toHaveBeenCalledExactlyOnceWith(
+				"https://api.github.com/credentials/revoke",
+				expect.objectContaining({
+					method: "POST",
+					body: '{"credentials":["ghp_example"]}',
+					headers: expect.not.objectContaining({
+						Authorization: expect.anything(),
+					}),
+				}),
+			);
+		});
+
+		it.each([
+			{
+				provider: "github",
+				config: { baseUrl: "https://github.example/api/v3" },
+			},
+			{ provider: "onedrive", config: {} },
+			{ provider: "apple", config: {} },
+		] as const)(
+			"returns manual removal for $provider without calling the provider",
+			async (row) => {
+				setConnection({ ...googleConnection, ...row });
+				const response = await DELETE(makeEvent(undefined));
+				expect(await response.json()).toEqual({
+					ok: true,
+					revocation: "manual",
+				});
+				expect(fetchProvider).not.toHaveBeenCalled();
+				expect(mockDeleteConnection).toHaveBeenCalledOnce();
+			},
+		);
+
+		it("uses Immich’s self-key lookup and only revokes the exact authorized key", async () => {
+			setConnection(
+				{
+					...googleConnection,
+					provider: "immich",
+					config: { origin: "https://photos.example" },
+				},
+				"photo-key",
+			);
+			fetchProvider.mockResolvedValueOnce(
+				Response.json({
+					id: "6113c827-4b79-4fea-9eb3-2c83286b62d3",
+					name: "AlfyAI (read-only)",
+					permissions: ["apiKey.delete"],
+				}),
+			);
+			fetchProvider.mockResolvedValueOnce(new Response(null, { status: 204 }));
+			const response = await DELETE(makeEvent(undefined));
+			expect(await response.json()).toEqual({
+				ok: true,
+				revocation: "revoked",
+			});
+			expect(fetchProvider).toHaveBeenNthCalledWith(
+				1,
+				"https://photos.example/api/api-keys/me",
+				expect.objectContaining({ headers: { "x-api-key": "photo-key" } }),
+			);
+			expect(fetchProvider).toHaveBeenNthCalledWith(
+				2,
+				"https://photos.example/api/api-keys/6113c827-4b79-4fea-9eb3-2c83286b62d3",
+				expect.objectContaining({
+					method: "DELETE",
+					headers: { "x-api-key": "photo-key" },
+				}),
+			);
+		});
+
+		it("removes the local Immich key when the existing key lacks permission", async () => {
+			setConnection(
+				{
+					...googleConnection,
+					provider: "immich",
+					config: { origin: "https://photos.example" },
+				},
+				"photo-key",
+			);
+			fetchProvider.mockResolvedValueOnce(
+				Response.json({
+					id: "6113c827-4b79-4fea-9eb3-2c83286b62d3",
+					name: "AlfyAI (read-only)",
+					permissions: ["asset.read"],
+				}),
+			);
+			const response = await DELETE(makeEvent(undefined));
+			expect(await response.json()).toEqual({ ok: true, revocation: "failed" });
+			expect(fetchProvider).toHaveBeenCalledTimes(1);
+			expect(mockDeleteConnection).toHaveBeenCalledOnce();
+		});
+
+		it("returns 404 for another user's connection id without attempting revocation", async () => {
+			mockGetConnection.mockResolvedValue(null);
 
 			const response = await DELETE(makeEvent(undefined));
-			const data = await response.json();
-
 			expect(response.status).toBe(404);
-			expect(data.error).toBeTruthy();
+			expect((await response.json()).error).toBeTruthy();
+			expect(fetchProvider).not.toHaveBeenCalled();
+			expect(mockDeleteConnection).not.toHaveBeenCalled();
 		});
 	});
 });

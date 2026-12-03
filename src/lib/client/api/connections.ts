@@ -3,6 +3,7 @@ import type {
 	BoschHostedSetup,
 	BoschHostedStart,
 } from "$lib/shared/bosch-hosted";
+import type { ConnectionRevocation } from "$lib/shared/connection-disconnect";
 import type { PlexCategory } from "$lib/shared/plex-categories";
 import { requestJson, requestVoid } from "./http";
 
@@ -94,12 +95,13 @@ export async function recheckConnection(id: string): Promise<ConnectionPublic> {
 	return connection;
 }
 
-export async function disconnectConnection(id: string): Promise<void> {
-	await requestVoid(
-		`/api/connections/${id}`,
-		{ method: "DELETE" },
-		"Failed to disconnect",
-	);
+export async function disconnectConnection(
+	id: string,
+): Promise<ConnectionRevocation> {
+	const { revocation } = await requestJson<{
+		revocation: ConnectionRevocation;
+	}>(`/api/connections/${id}`, { method: "DELETE" }, "Failed to disconnect");
+	return revocation;
 }
 
 // Issue 7.2 — feeds the chat composer's per-conversation capability toggles.

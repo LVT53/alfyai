@@ -1,10 +1,12 @@
 <script lang="ts">
+import type { Snippet } from "svelte";
 import DialogShell from "$lib/components/ui/DialogShell.svelte";
 import { t } from "$lib/i18n";
 
 let {
 	title,
 	message,
+	children,
 	confirmText = undefined,
 	cancelText = undefined,
 	confirmVariant = "primary",
@@ -15,6 +17,7 @@ let {
 }: {
 	title: string;
 	message: string;
+	children?: Snippet;
 	confirmText?: string;
 	cancelText?: string;
 	confirmVariant?: "primary" | "danger";
@@ -49,6 +52,7 @@ $effect(() => {
 </script>
 
 <DialogShell title={title} description={message} onClose={handleCancel} {zIndexClass}>
+	{@render children?.()}
 	<div class="dialog-actions">
 		<button
 			bind:this={cancelBtnRef}

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { createConnectionRevocationFetch } from "$lib/server/outbound";
 import { registerConnectionAdapter } from "../adapters";
 import { DAV_NS, firstNs, okPropOf, parseXml, textOf } from "../dav";
 import { OC_NS } from "../dav/xml";
@@ -360,6 +361,35 @@ function nextcloudConfig(conn: ConnectionPublic): {
 		);
 	}
 	return { serverUrl, loginName };
+}
+
+export async function revokeNextcloudAppPassword(
+	conn: ConnectionPublic,
+	password: string,
+): Promise<boolean> {
+	const { serverUrl, loginName } = nextcloudConfig(conn);
+	const base = assertPublicHttpsUrl(serverUrl);
+	const server = new URL(base);
+	if (server.search || server.hash) return false;
+	const revoke = createConnectionRevocationFetch(
+		server.origin,
+		"nextcloud",
+		"DELETE",
+	);
+	const response = await revoke(
+		`${base}/ocs/v2.php/core/apppassword?format=json`,
+		{
+			headers: {
+				Authorization: basicAuthHeader(loginName, password),
+				"OCS-APIRequest": "true",
+				"User-Agent": USER_AGENT,
+			},
+		},
+	);
+	if (!response.ok) return false;
+	const body: { ocs?: { meta?: { status?: string } } } | null =
+		await response.json();
+	return body?.ocs?.meta?.status === "ok";
 }
 
 function filesRootUrl(serverUrl: string, loginName: string): string {

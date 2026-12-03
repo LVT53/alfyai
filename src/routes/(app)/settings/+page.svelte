@@ -685,8 +685,22 @@ async function disconnectConnectionById(id: string) {
 	// dialog open and says the row is still there. It used to be swallowed
 	// with a comment saying "card stays put so the user can retry" — with
 	// nothing on screen telling them there was anything to retry.
-	await disconnectConnection(id);
+	const connection = connections.find((conn) => conn.id === id);
+	const revocation = await disconnectConnection(id);
 	connections = connections.filter((conn) => conn.id !== id);
+	if (!connection) return;
+	const provider = providerDisplayName(connection.provider, $t);
+	switch (revocation) {
+		case "revoked":
+			showToast({ type: "success", message: $t("connections.disconnect.revoked", { provider }) });
+			break;
+		case "requested":
+			showToast({ type: "success", message: $t("connections.disconnect.requested", { provider }) });
+			break;
+		case "failed":
+			showToast({ type: "error", message: $t("connections.disconnect.revokeFailed", { provider }) });
+			break;
+	}
 }
 
 // Connections redesign — asks the provider whether one connection still

@@ -38,6 +38,7 @@ import {
 	makeGrammarFormatters,
 } from "$lib/client/connections/status-grammar";
 import BrandIcon from "$lib/components/ui/BrandIcon.svelte";
+import { isPublicGitHubConnection } from "$lib/shared/connection-disconnect";
 import ConfirmDialog from "$lib/components/ui/ConfirmDialog.svelte";
 import DialogShell from "$lib/components/ui/DialogShell.svelte";
 import InfoTooltip from "$lib/components/ui/InfoTooltip.svelte";
@@ -977,7 +978,36 @@ function capabilityAbout(capability: string): string {
 				disconnectConfirmOpen = false;
 				void onDisconnect(id);
 			}}
-		/>
+		>
+			{#if conn.provider === 'apple' || conn.provider === 'onedrive'}
+				<p class="text-sm text-text-muted">
+					{$t('connections.disconnect.localOnly')} {$t('connections.disconnect.removeThere', { provider: name })}
+				</p>
+				<p class="text-sm">
+					{#if conn.provider === 'apple'}
+						<a class="underline" href="https://account.apple.com/" target="_blank" rel="noopener noreferrer">
+							{$t('connections.disconnect.applePasswords')}
+						</a>
+					{:else}
+						<a class="underline" href="https://account.live.com/consent/Manage" target="_blank" rel="noopener noreferrer">
+							{$t('connections.disconnect.microsoftPersonal')}
+						</a>
+						<span aria-hidden="true"> · </span>
+						<a class="underline" href="https://myapps.microsoft.com/" target="_blank" rel="noopener noreferrer">
+							{$t('connections.disconnect.microsoftWork')}
+						</a>
+					{/if}
+				</p>
+			{:else if conn.provider === 'github'}
+				<p class="text-sm text-text-muted">
+					{isPublicGitHubConnection(conn.config)
+						? $t('connections.disconnect.githubNotice')
+						: $t('connections.disconnect.githubManual')}
+				</p>
+			{:else if conn.provider === 'immich'}
+				<p class="text-sm text-text-muted">{$t('connections.disconnect.immichManual')}</p>
+			{/if}
+		</ConfirmDialog>
 	{/if}
 {/if}
 
