@@ -2035,7 +2035,7 @@ const settingsDict = {
 		"profileTab.twoStepOffHelp":
 			"Ask for a code from your phone when you sign in.",
 		"profileTab.twoStepOnHelp":
-			"Since {date}. {count} of {total} backup codes left.",
+			"Since {date} · {count} of {total} backup codes left.",
 		"profileTab.twoStepFewLeft":
 			"Only {count} backup codes left. Make new ones.",
 		"profileTab.twoStepTurnOn": "Turn on",
@@ -4289,7 +4289,7 @@ const settingsDict = {
 		"profileTab.twoStepTitle": "Kétlépcsős bejelentkezés",
 		"profileTab.twoStepOffHelp": "Bejelentkezéskor kérj kódot a telefonodról.",
 		"profileTab.twoStepOnHelp":
-			"Bekapcsolva: {date}. {count} / {total} tartalékkód maradt.",
+			"Bekapcsolva: {date} · {count} / {total} tartalékkód maradt.",
 		"profileTab.twoStepFewLeft":
 			"Már csak {count} tartalékkód maradt. Készíts újat.",
 		"profileTab.twoStepTurnOn": "Bekapcsolás",

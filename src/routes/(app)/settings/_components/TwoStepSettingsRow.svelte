@@ -4,6 +4,8 @@ import { spotlightTarget } from "$lib/actions/spotlight";
 import DialogShell from "$lib/components/ui/DialogShell.svelte";
 import Spinner from "$lib/components/ui/Spinner.svelte";
 import { t } from "$lib/i18n";
+import { uiLanguage } from "$lib/stores/settings";
+import { intlLocale } from "$lib/utils/locale";
 import type { TwoStepStatus } from "$lib/client/api/settings";
 import {
 	disableTwoStep,
@@ -38,9 +40,9 @@ let promptError = $state("");
 let pendingCodes = $state<string[]>([]);
 
 const formatDate = (timestamp: number) =>
-	new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(
-		new Date(timestamp),
-	);
+	new Intl.DateTimeFormat(intlLocale($uiLanguage), {
+		dateStyle: "medium",
+	}).format(new Date(timestamp));
 
 const description = $derived(
 	status.enabled && status.since !== null

@@ -280,3 +280,5 @@ Files F9. All available scopes can be selected before typing, as requested. Sear
 Files F2. Regenerate and Try again show the elapsed time for the current attempt and use its heartbeat to judge stalled work. The server and file-card suites passed 114 tests. Verified the resumed card starts at zero in all eight cells.
 
 Document D3-2. Selecting a change updates the stepper. artifact-document-keyboard.spec.ts opens the first mark after advancing to the second. The eight-cell walk selected the typo and checked its index.
+
+Settings m6. Two-step sign-in formats the enabled date in the account language and separates it from the backup-code count without a doubled stop. Unit and eight-cell browser checks cover both languages.

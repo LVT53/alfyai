@@ -4,6 +4,7 @@ import { get } from "svelte/store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { stubLayoutForSpotlight } from "$lib/actions/spotlight.test-helpers";
 import type { TwoStepStatus } from "$lib/client/api/settings";
+import { uiLanguage } from "$lib/stores/settings";
 import {
 	pendingSpotlight,
 	requestSpotlight,
@@ -68,6 +69,22 @@ describe("the Account card's two-step row", () => {
 		expect(
 			screen.getByRole("button", { name: "Turn off" }),
 		).toBeInTheDocument();
+	});
+
+	it("formats the enabled date in the account language with a single date stop", () => {
+		uiLanguage.set("hu");
+		try {
+			renderRow({
+				enabled: true,
+				since: Date.UTC(2026, 11, 3),
+				backupCodesLeft: 8,
+			});
+			expect(screen.getByTestId("two-step-row")).toHaveTextContent(
+				"2026. dec. 3. · 8 / 10 tartalékkód maradt.",
+			);
+		} finally {
+			uiLanguage.set("en");
+		}
 	});
 
 	it("with two or fewer codes left the row suggests new ones", () => {
