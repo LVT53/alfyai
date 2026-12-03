@@ -287,12 +287,16 @@ add(
 add("shell-incognito-chat", "full", async (h) => {
 	await h.goto("/");
 	await h.click(h.id(h.mobile ? "incognito-arm-phone" : "incognito-arm"));
-	await h.sleep(400);
+
 	await h.ready(h.id("message-input"));
 	await h.sendMessage("A private question about the weekend plan.");
 	await h.page.waitForURL(/\/chat\//, { timeout: 15000 });
 	await h.ready(h.id("message-input"));
-	await h.sleep(2500);
+	await h.ready(
+		h.id("assistant-message").last().locator(".markdown-container .prose"),
+	);
+	await h.id("stop-button").waitFor({ state: "hidden" });
+	await h.readLatestReply();
 });
 add("shell-search-empty", "full", async (h) => {
 	await h.chat(h.u.vienna.id);
