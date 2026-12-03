@@ -171,7 +171,8 @@ describe("the shared UI kit lists and states", () => {
 		let interrupts = false;
 		sheet.walkAtRules("media", (rule) => {
 			if (rule.params !== "(prefers-reduced-motion: reduce)") return;
-			rule.walkRules(dock, (selector) => {
+			rule.walkRules((selector) => {
+				if (!selector.selectors.includes(dock)) return;
 				selector.walkDecls("transition", ({ value }) => {
 					if (value === "none") interrupts = true;
 				});
