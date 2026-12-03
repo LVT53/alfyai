@@ -147,7 +147,7 @@ for (const width of [390, 1440]) {
 					await expect(tab).toBeVisible();
 					const item = tab.locator("..");
 					await page.emulateMedia({ reducedMotion: "reduce" });
-					await expect(item).toHaveCSS("transition-duration", "0s");
+					await expect(item).toHaveCSS("transition-property", "none");
 					await page.emulateMedia({ reducedMotion: "no-preference" });
 					await expect(item).toHaveCSS(
 						"transition-property",

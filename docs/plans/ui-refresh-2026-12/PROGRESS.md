@@ -326,3 +326,5 @@ V28 verification. The eight admin browser cells now check that both tab colors t
 Hungarian overflow audit. Per owner decision, check each Knowledge action label at one line, each file title at two and its metadata at one. Both phone Knowledge fixtures audit all three seeded file rows.
 
 V28 verification. The dock shares its reduced-motion declaration with the tab strip. The conventions test now resolves each CSS selector in the list and still requires the dock’s transition to be none.
+
+V28 verification. AlfyAI sets a global reduced-motion duration of 0.01 ms. Assert the tab has no transition property, so neither the text nor the background animates regardless of that global duration.
