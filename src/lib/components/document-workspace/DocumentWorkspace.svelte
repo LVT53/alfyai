@@ -155,6 +155,9 @@ let {
 	onDeleteArtifact = undefined,
 	fileDeleteAction,
 	onFlushReady = undefined,
+	onFinishLandingReady = undefined,
+	mobileChatShown = false,
+	onShowMobileChat = undefined,
 	artifactVersionMessages = undefined,
 	onShowChatMessage = undefined,
 	onAttachPicture = undefined,
@@ -255,6 +258,9 @@ let {
 	 * before a chat turn starts, so a turn that makes Alfy change the open board
 	 * finds the reader's last step already saved.
 	 */
+	mobileChatShown?: boolean;
+	onShowMobileChat?: () => void;
+	onFinishLandingReady?: (finish: (() => Promise<void>) | null, show: (() => void) | null) => void;
 	onFlushReady?: ((flush: (() => Promise<void>) | null) => void) | undefined;
 	/**
 	 * Which loaded chat message made which version of which item (artifact id →
@@ -731,9 +737,23 @@ let openBodyPanel = $derived(
 );
 let bodyPanelActions = $derived(openBodyPanel?.actions ?? null);
 $effect(() => {
-	const flush = bodyPanelActions?.flush ?? null;
+	const flush = bodyPanelActions?.finishLanding ? null : bodyPanelActions?.flush ?? null;
 	untrack(() => onFlushReady?.(flush));
 	return () => untrack(() => onFlushReady?.(null));
+});
+let registeredLanding: { key: string; finish: () => Promise<void> } | null = null;
+$effect(() => {
+	const key = open ? activeBodyKey : null;
+	const finish = bodyPanelActions?.finishLanding ?? null;
+	const show = key && finish ? bodyPanelActions?.reviewPending ?? null : null;
+	untrack(() => {
+		if (registeredLanding && registeredLanding.key !== key) {
+			void registeredLanding.finish();
+			registeredLanding = null;
+		}
+		if (key && finish) registeredLanding = { key, finish };
+		onFinishLandingReady?.(key ? finish : null, show);
+	});
 });
 /** Wave 2.5 Step 8: the Comments button's own badge (Document only — every other kind never calls `onCommentCountChange`, so this just stays 0 and the button never renders for them). */
 let documentOpenCommentCount = $derived(openBodyPanel?.commentCount ?? 0);
@@ -967,7 +987,7 @@ let canDockComposer = $derived(
 let canQuoteToComposer = $derived(Boolean(allowDocumentComposer) && canDockComposer);
 let keyboardInset = $state(0);
 $effect(() => {
-	composerDock = canDockComposer && !historyOpen
+	composerDock = canDockComposer && !historyOpen && !mobileChatShown
 		? (shouldRenderMobilePreview ? mobileComposerDock : expandedComposerDock) ?? null
 		: null;
 });
@@ -1761,27 +1781,7 @@ function artifactCardViewFor(item: DocumentWorkspaceItem): ArtifactCardView {
 		item.updatedAt != null
 			? formatRelativeTime(item.updatedAt, { t: $t })
 			: null;
-	// The row's pending-review pill (Wave 2.5 review, F1): `item.pendingReviewCount`
-	// is the PERSISTED count — `read-model.ts`'s `computeDocumentPendingReviewCounts`
-	// on load/refresh, kept live by this panel's own `handleBodyPendingReviewCountChange`
-	// while the body is open — and wins whenever it is set (0 included: that
-	// means "reviewed", still a real answer, never a reason to fall through).
-	// Only a row this page has NEVER heard a persisted count for (`undefined` —
-	// a brand-new item from mid-turn, before any conversation-detail load)
-	// falls back to the ephemeral, session-only `alfyActivity` guess, exactly
-	// like before. Wave 2.5 Step 11: only APPLIED changes count in that
-	// fallback — a fully refused call has nothing to review
-	// (`ToolActivityRow.svelte`'s own `artifactCardView` mirrors this exactly,
-	// including the same removed `Math.max(..., 1)` stopgap).
-	const ephemeralPendingReviewCount =
-		alfyActivity &&
-		alfyActivity.artifactId === (item.artifactId ?? item.id) &&
-		(alfyActivity.status === "applied" || alfyActivity.status === "refused") &&
-		alfyActivity.appliedCount > 0
-			? alfyActivity.appliedCount
-			: null;
-	const pendingReviewCount =
-		item.pendingReviewCount ?? ephemeralPendingReviewCount;
+	const pendingReviewCount = item.kind === "document" ? undefined : item.pendingReviewCount;
 	const rowExtras = {
 		updatedAtLabel,
 		pendingReviewCount,
@@ -2749,6 +2749,8 @@ $effect(() => {
 	<!-- svelte-ignore a11y_click_events_have_key_events -->
 	<div
 		class="workspace-mobile-backdrop md:hidden"
+		class:mobile-chat-shown={mobileChatShown}
+		inert={mobileChatShown}
 		style:--document-keyboard-inset={keyboardInset + "px"}
 		role="presentation"
 		onclick={handleMobileBackdropClick}
@@ -2770,7 +2772,8 @@ $effect(() => {
 					fileMeta={activeArtifactKind === "file" ? getDocumentMeta(activeDocument) : undefined}
 					onHistory={fileHistoryArtifactId || kindHasHistory(activeArtifactKind) ? toggleHistory : undefined}
 					{historyOpen}
-					onBack={list ? handleBackToList : activeArtifactKind === "file" ? handleCloseWorkspace : undefined}
+					onBack={activeArtifactKind === "document" && onShowMobileChat ? onShowMobileChat : list ? handleBackToList : activeArtifactKind === "file" ? handleCloseWorkspace : undefined}
+					backLabel={activeArtifactKind === "document" && onShowMobileChat ? $t("artifacts.panel.backToChat") : undefined}
 					actions={mobileHeaderActions}
 					avoidToast
 				/>
@@ -3196,6 +3199,8 @@ $effect(() => {
 {/if}
 
 <style>
+	.workspace-mobile-backdrop.mobile-chat-shown { display: none; }
+
 	.workspace-mobile-backdrop {
 		position: fixed;
 		inset: 0 0 var(--document-keyboard-inset, 0px);

@@ -9,13 +9,11 @@ import {
 } from "$lib/shared/artifact-document/blocks";
 import {
 	appendEmptyTabSection,
-	blockRect,
 	createDocumentEditor,
 	loadMarkdown,
 	readMarkdown,
 	readSelectionAnchorContext,
 	scrollToCommentAnchor,
-	selectAndScrollToBlock,
 	setAlfyWritingBlock,
 	setCommentAnchors,
 	setRefusedLines,
@@ -1169,46 +1167,6 @@ describe("the Ask-Alfy chain's decorations (Wave 2.5 Step 9/11)", () => {
 
 		setRefusedLines(editor, null);
 		expect(element?.querySelectorAll(".alfy-refused-line")).toHaveLength(0);
-		editor.destroy();
-	});
-
-	it("blockRect returns null in a test environment with no real layout (jsdom), never throws", () => {
-		const editor = mountEditor("Hello world.");
-		const blockId = firstBlockId(editor);
-		expect(blockRect(editor, blockId)).toBeNull();
-		editor.destroy();
-	});
-
-	it("blockRect returns null for a block that is not in the live doc", () => {
-		const editor = mountEditor("Hello world.");
-		expect(blockRect(editor, "missing-block")).toBeNull();
-		editor.destroy();
-	});
-
-	it("selectAndScrollToBlock selects the whole block's text", () => {
-		// Tiptap's own chainable `.focus()`/`.scrollIntoView()` depend on real
-		// DOM focus/layout that jsdom does not implement (unlike
-		// `scrollToCommentAnchor`'s own hand-written `Element.scrollIntoView`
-		// call above, which is directly stubbable) — nothing to assert on here;
-		// Playwright covers the real, visible behaviour. The selection change
-		// itself is pure ProseMirror state and IS observable here.
-		const editor = mountEditor("Hello world, this is a test.");
-		const blockId = firstBlockId(editor);
-
-		const found = selectAndScrollToBlock(editor, blockId);
-		expect(found).toBe(true);
-		expect(
-			editor.state.doc.textBetween(
-				editor.state.selection.from,
-				editor.state.selection.to,
-			),
-		).toBe("Hello world, this is a test.");
-		editor.destroy();
-	});
-
-	it("selectAndScrollToBlock returns false for a block that is not in the live doc", () => {
-		const editor = mountEditor("Hello world.");
-		expect(selectAndScrollToBlock(editor, "missing-block")).toBe(false);
 		editor.destroy();
 	});
 });

@@ -73,54 +73,24 @@ describe("ArtifactCard", () => {
 
 		expect(container.querySelector(".artifact-card-current")).toBeTruthy();
 		const head = screen.getByRole("button", { name: /Weekend checklist/ });
-		expect(head).toHaveTextContent("Open in panel");
+		expect(head).toHaveTextContent("Open");
 	});
 
-	// redesign §5.2: "After an edit: '1 change to review' ... and 'Review ›'."
-	it("chrome=full shows the pending-review pill and 'Review' instead of 'Open' when changes are waiting", () => {
-		render(ArtifactCard, {
-			view: view({ openTargetId: "artifact-1", pendingReviewCount: 1 }),
+	it("keeps the edit count on a Document card after Done and shows its landing while open", async () => {
+		const edit = { openTargetId: "artifact-1", changedParts: 3, current: true };
+		const { rerender } = render(ArtifactCard, {
+			view: view({ ...edit, pendingReviewCount: 1 }),
 		});
-
 		const head = screen.getByRole("button", { name: /Weekend checklist/ });
-		expect(head).toHaveTextContent("1 change to review");
-		expect(head).toHaveTextContent("Review");
+		expect(head).toHaveTextContent("Changed 3 parts of Weekend checklist");
+		expect(head).toHaveTextContent("Show");
+		expect(head).not.toHaveTextContent(/to review|left alone/);
+		await rerender({ view: view({ ...edit, pendingReviewCount: 0 }) });
+		expect(head).toHaveTextContent("Changed 3 parts of Weekend checklist");
+		expect(head).toHaveTextContent("Open");
+		expect(head).not.toHaveTextContent("Reviewed");
 	});
 
-	// redesign §4.2 "The chat side", Wave 2.5 Step 11: "Vienna trip plan ·
-	// [✦ 1 change to review] [⚠ 1 part left alone] · Review ›" — the two
-	// pills are independent signals shown side by side.
-	it("chrome=full shows both the pending-review and left-alone pills together", () => {
-		render(ArtifactCard, {
-			view: view({
-				openTargetId: "artifact-1",
-				pendingReviewCount: 1,
-				refusedCount: 1,
-			}),
-		});
-
-		const head = screen.getByRole("button", { name: /Weekend checklist/ });
-		expect(head).toHaveTextContent("1 change to review");
-		expect(head).toHaveTextContent("1 part left alone");
-		expect(head).toHaveTextContent("Review");
-	});
-
-	// A fully-refused call has nothing applied to review, only something left
-	// alone — the card must not claim "N changes to review" for zero changes.
-	it("chrome=full shows only the left-alone pill, still with 'Review', when nothing was applied", () => {
-		render(ArtifactCard, {
-			view: view({ openTargetId: "artifact-1", refusedCount: 1 }),
-		});
-
-		const head = screen.getByRole("button", { name: /Weekend checklist/ });
-		expect(head).not.toHaveTextContent("change to review");
-		expect(head).toHaveTextContent("1 part left alone");
-		expect(head).toHaveTextContent("Review");
-	});
-
-	// Wave 2.5 Step 12 (redesign §7.2 row 25): a create_artifact call still
-	// running, with a skeleton body and an "Alfy is writing…" subtitle, and
-	// no Open affordance (nothing to open yet).
 	it("chrome=full shows a skeleton body and 'Alfy is writing…' while creating, with no Open affordance", () => {
 		const { container } = render(ArtifactCard, {
 			view: view({
@@ -286,7 +256,7 @@ describe("ArtifactCard", () => {
 			expect(facts?.textContent?.replace(/\s+/g, " ").trim()).toBe(line);
 			expect(
 				container.querySelector(".artifact-card-sub > .pill"),
-			).toBeInTheDocument();
+			).not.toBeInTheDocument();
 			expect(facts?.querySelector(".pill")).toBeNull();
 			// The time beside it is its own fact, led by its own separator.
 			expect(container.querySelector(".artifact-card-sep")).toHaveTextContent(
@@ -434,7 +404,7 @@ describe("ArtifactCard", () => {
 				).toBeInTheDocument();
 			});
 
-			it("ends with the review state: a count of changes to review, or Reviewed", () => {
+			it("keeps the accessible name stable when the Document review count changes", () => {
 				const { unmount } = render(ArtifactCard, {
 					view: view({
 						title: "Vienna trip plan",
@@ -445,7 +415,7 @@ describe("ArtifactCard", () => {
 				});
 				expect(
 					screen.getByRole("button", {
-						name: "Vienna trip plan, Document, 5 min ago, 2 changes to review",
+						name: "Vienna trip plan, Document, 5 min ago",
 					}),
 				).toBeInTheDocument();
 				unmount();
@@ -459,7 +429,7 @@ describe("ArtifactCard", () => {
 				});
 				expect(
 					screen.getByRole("button", {
-						name: "Vienna trip plan, Document, 5 min ago, Reviewed",
+						name: "Vienna trip plan, Document, 5 min ago",
 					}),
 				).toBeInTheDocument();
 			});
@@ -585,7 +555,7 @@ describe("ArtifactCard", () => {
 
 		it("shows a pending-review pill instead of the resting chevron when changes are waiting", () => {
 			render(ArtifactCard, {
-				view: view({ pendingReviewCount: 2 }),
+				view: view({ kind: "canvas", pendingReviewCount: 2 }),
 				chrome: "row",
 			});
 			expect(screen.getByText("2 changes to review")).toBeInTheDocument();
@@ -599,7 +569,11 @@ describe("ArtifactCard", () => {
 		// here; artifact-panel-rows.spec.ts measures the real boxes.
 		it("keeps the time-above-pill stack, and centres the time only when no review marker is drawn", async () => {
 			const reviewed = render(ArtifactCard, {
-				view: view({ updatedAtLabel: "5 min ago", pendingReviewCount: 0 }),
+				view: view({
+					kind: "canvas",
+					updatedAtLabel: "5 min ago",
+					pendingReviewCount: 0,
+				}),
 				chrome: "row",
 			});
 			let end = screen
@@ -616,7 +590,11 @@ describe("ArtifactCard", () => {
 			reviewed.unmount();
 
 			const pending = render(ArtifactCard, {
-				view: view({ updatedAtLabel: "5 min ago", pendingReviewCount: 2 }),
+				view: view({
+					kind: "canvas",
+					updatedAtLabel: "5 min ago",
+					pendingReviewCount: 2,
+				}),
 				chrome: "row",
 			});
 			end = screen

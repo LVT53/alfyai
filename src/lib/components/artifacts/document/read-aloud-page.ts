@@ -13,7 +13,7 @@
  * the hidden block markers.
  */
 export const PAGE_NOT_TEXT =
-	".tracker-chip, .change-pill-mount, .alfy-writing-tag, [data-block-marker]";
+	".tracker-chip, .alfy-writing-tag, [data-block-marker]";
 
 /** A ProseMirror doc, as far as the revision reads one. */
 type TextDoc = {

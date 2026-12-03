@@ -267,6 +267,7 @@ function artifactCardView(body: ArtifactActivityBody): ArtifactCardView {
 				onToggleTask: (blockId, checked) =>
 					onToggleDocumentTask?.(body.artifactId, blockId, checked),
 			}),
+			changedParts: body.changedParts,
 			pendingReviewCount,
 			refusedCount,
 			current,
@@ -283,6 +284,7 @@ function artifactCardView(body: ArtifactActivityBody): ArtifactCardView {
 		kind: body.artifactKind,
 		title: body.artifactTitle,
 		openTargetId: body.artifactId,
+		changedParts: body.changedParts,
 		pendingReviewCount,
 		refusedCount,
 		current,
@@ -388,6 +390,7 @@ function artifactFailedCardView(body: ArtifactFailedBody): ArtifactCardView {
  * list — the item this builds IS the thing to open.
  */
 function handleOpenArtifact(body: ArtifactActivityBody): void {
+	const view = artifactCardView(body);
 	onOpenDocument?.({
 		id: `artifact:${body.artifactId}`,
 		source: "knowledge_artifact",
@@ -397,6 +400,7 @@ function handleOpenArtifact(body: ArtifactActivityBody): void {
 		artifactId: body.artifactId,
 		conversationId,
 		kind: body.artifactKind,
+		showLanding: view.changedParts !== undefined && Boolean(view.pendingReviewCount && view.current),
 		// Wave 2.5 review (F1): without these, an item opened straight from
 		// the chat card had no `versionNumber`, so the header's version
 		// button never appeared and its meta line showed only the kind

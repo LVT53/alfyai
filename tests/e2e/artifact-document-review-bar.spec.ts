@@ -141,7 +141,7 @@ test.describe("Review bar on phone (Wave 2.5 review fix, Critical)", () => {
 		await openChatAndReload(page, conversationId);
 		await openDocumentFromPanel(page);
 
-		const bar = page.getByRole("region", { name: "Changes from Alfy" });
+		const bar = page.getByRole("region", { name: /^Alfy changed \d+ parts?$/ });
 		await expect(bar).toBeVisible();
 		await waitForStableBoundingBox(bar);
 
@@ -241,7 +241,9 @@ test.describe("Review bar positioning while scrolling (Wave 2.5 review fix, Impo
 		await openChatAndReload(page, conversationId);
 		const shell = await openDocumentFromPanel(page);
 
-		const bar = shell.getByRole("region", { name: "Changes from Alfy" });
+		const bar = shell.getByRole("region", {
+			name: /^Alfy changed \d+ parts?$/,
+		});
 		await expect(bar).toBeVisible();
 
 		// Wait for the document to actually finish rendering (a generous
@@ -327,7 +329,7 @@ test.describe("Review bar positioning while scrolling (Wave 2.5 review fix, Impo
 });
 
 // The drawer (a panel too narrow for the comment column) covers the right edge
-// of the text — where the review bar's Keep all / Undo all live. Someone
+// of the text — where the review bar's Done / Undo all live. Someone
 // reading a comment about Alfy's change wants exactly those next, so the
 // drawer stops above the bar instead of hiding it.
 test.describe("Comments drawer and the review bar (owner walk-through)", () => {
@@ -377,7 +379,9 @@ test.describe("Comments drawer and the review bar (owner walk-through)", () => {
 
 		await openChatAndReload(page, conversationId);
 		const shell = await openDocumentFromPanel(page);
-		const bar = shell.getByRole("region", { name: "Changes from Alfy" });
+		const bar = shell.getByRole("region", {
+			name: /^Alfy changed \d+ parts?$/,
+		});
 		await expect(bar).toBeVisible({ timeout: 30_000 });
 		await shell.getByTestId("artifact-comments-button").click();
 		const notes = page.getByRole("dialog", { name: "Notes", exact: true });
@@ -386,9 +390,9 @@ test.describe("Comments drawer and the review bar (owner walk-through)", () => {
 		await page.keyboard.press("Escape");
 		await expect(notes).toBeHidden();
 
-		const keepAll = bar.getByRole("button", { name: /Keep all/i });
-		await expect(keepAll).toBeVisible();
-		const reachable = await keepAll.evaluate((node) => {
+		const done = bar.getByRole("button", { name: "Done" });
+		await expect(done).toBeVisible();
+		const reachable = await done.evaluate((node) => {
 			const rect = node.getBoundingClientRect();
 			const top = document.elementFromPoint(
 				rect.x + rect.width / 2,
@@ -396,7 +400,7 @@ test.describe("Comments drawer and the review bar (owner walk-through)", () => {
 			);
 			return !!top && node.contains(top);
 		});
-		expect(reachable, "Keep all must not be covered by the drawer").toBe(true);
+		expect(reachable, "Done must not be covered by the drawer").toBe(true);
 	});
 });
 
@@ -448,7 +452,9 @@ test.describe("Review bar at laptop widths, in Hungarian (G1-A screenshots)", ()
 				pendingOps,
 			});
 			const shell = await openDocument(page, conversationId);
-			const bar = shell.getByRole("region", { name: "Alfy módosításai" });
+			const bar = shell.getByRole("region", {
+				name: /^Alfy \d+ részt módosított$/,
+			});
 			await expect(bar).toBeVisible({ timeout: 30_000 });
 			await waitForStableBoundingBox(bar);
 			const scroller = shell.locator(".document-content-text");
@@ -551,7 +557,9 @@ test.describe("Review bar on a phone, flush with the bottom (Hungarian)", () => 
 				pendingOps,
 			});
 			const shell = await openDocument(page, conversationId);
-			const bar = shell.getByRole("region", { name: "Alfy módosításai" });
+			const bar = shell.getByRole("region", {
+				name: /^Alfy \d+ részt módosított$/,
+			});
 			await expect(bar).toBeVisible({ timeout: 30_000 });
 			await waitForStableBoundingBox(bar);
 			const scroller = shell.locator(".document-content-text");
@@ -636,82 +644,10 @@ test.describe("Review bar on a phone, flush with the bottom (Hungarian)", () => 
 			expect(onTop, "the last line paints above nothing").toBe(true);
 
 			// The buttons keep their 44px targets.
-			for (const name of [/Mindet megtartom/, /Mindet visszavonom/]) {
+			for (const name of [/Kész/, /Mind vissza/]) {
 				const b = await box(bar.getByRole("button", { name }));
 				expect(b.height, `${name}`).toBeGreaterThanOrEqual(43.5);
 			}
 		});
 	}
-});
-
-// The count button's dot is the persisted review state, not a live guess: a
-// change Alfy made in an earlier session (here, seeded straight into the
-// stored Document, with no chat turn in this page at all) lights it on a fresh
-// load, opening the panel hides it, and reviewing everything darkens it for
-// good — through a reload too. (`artifact-document.spec.ts` walks the same
-// state from a live edit; this is the reload-from-storage half.)
-test.describe("The count button's dot after a reload (persisted review state)", () => {
-	test.beforeEach(async ({ page }) => {
-		await login(page);
-	});
-
-	test("a change nobody reviewed lights the dot on a fresh load, and stays lit through another reload", async ({
-		page,
-	}) => {
-		await page.setViewportSize({ width: 1440, height: 900 });
-		const conversationId = await createEmptyConversation(page, "Dot persisted");
-		await seedPendingChanges(
-			conversationId,
-			["Book the flight to Vienna.", "Reserve the hotel near the river."],
-			2,
-		);
-		await openChatAndReload(page, conversationId);
-		const dot = page
-			.getByTestId("artifact-count-button")
-			.getByTestId("artifact-count-dot");
-		await expect(dot).toBeVisible({ timeout: 30_000 });
-
-		await page.reload({ waitUntil: "networkidle" });
-		await expect(dot).toBeVisible({ timeout: 30_000 });
-	});
-
-	test("Keep all darkens it for good: closed panel, then a reload", async ({
-		page,
-	}) => {
-		await page.setViewportSize({ width: 1440, height: 900 });
-		const conversationId = await createEmptyConversation(
-			page,
-			"Dot after keep",
-		);
-		await seedPendingChanges(
-			conversationId,
-			["Book the flight to Vienna.", "Reserve the hotel near the river."],
-			2,
-		);
-		await openChatAndReload(page, conversationId);
-		const button = page.getByTestId("artifact-count-button");
-		const dot = button.getByTestId("artifact-count-dot");
-		await expect(dot).toBeVisible({ timeout: 30_000 });
-
-		// Open: the review happens here, so the dot is hidden while the panel is.
-		await openDocumentFromPanel(page);
-		await expect(dot).toHaveCount(0);
-		const reviewBar = page.getByRole("region", { name: "Changes from Alfy" });
-		await expect(reviewBar).toBeVisible({ timeout: 30_000 });
-		await reviewBar.getByRole("button", { name: "Keep all" }).click();
-		await expect(reviewBar).toHaveCount(0, { timeout: 5_000 });
-
-		// Closed again: nothing is waiting, so it stays dark...
-		await page
-			.getByRole("button", { name: "Close document workspace" })
-			.first()
-			.click();
-		await expect(page.getByTestId("artifact-count-button")).toBeVisible();
-		await expect(dot).toHaveCount(0);
-
-		// ...and a fresh load agrees.
-		await page.reload({ waitUntil: "networkidle" });
-		await expect(page.getByTestId("artifact-count-button")).toBeVisible();
-		await expect(dot).toHaveCount(0);
-	});
 });

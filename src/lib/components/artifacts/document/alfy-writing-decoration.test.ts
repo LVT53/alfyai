@@ -6,7 +6,11 @@ import {
 	buildRefusedLineDecorations,
 	buildSelectionPendingDecorations,
 } from "./alfy-writing-decoration";
-import { createDocumentEditor } from "./document-editor";
+import {
+	createDocumentEditor,
+	readMarkdown,
+	setAlfyWritingBlock,
+} from "./document-editor";
 import { BLOCK_ID_ATTR } from "./extensions";
 
 let element: HTMLElement | null = null;
@@ -54,7 +58,7 @@ describe("buildAlfyWritingDecorations", () => {
 		expect(decorations).toHaveLength(2);
 		const nodeDecoration = decorations.find((d) => d.spec.inline !== true);
 		expect(nodeDecoration && decorationAttrs(nodeDecoration).class).toBe(
-			"alfy-writing-block",
+			"alfy-writing-block block-lock",
 		);
 		editor.destroy();
 	});
@@ -96,6 +100,24 @@ describe("buildAlfyWritingDecorations", () => {
 		expect(set.find()).toHaveLength(0);
 		editor.destroy();
 	});
+});
+
+it("rejects typing in a named part while letting other parts change", () => {
+	const editor = mountEditor("<!--b:p1-->\nFirst.\n\n<!--b:p2-->\nSecond.");
+	setAlfyWritingBlock(editor, {
+		blockId: "p1",
+		blockIds: ["p1"],
+		tagLabel: "Writing",
+	});
+	editor.view.dispatch(editor.state.tr.insertText("locked", 2));
+	expect(readMarkdown(editor)).not.toContain("locked");
+	const second = editor.state.doc.firstChild?.nodeSize ?? 0;
+	editor.view.dispatch(editor.state.tr.insertText("allowed", second + 2));
+	expect(readMarkdown(editor)).toContain("allowed");
+	setAlfyWritingBlock(editor, null);
+	editor.view.dispatch(editor.state.tr.insertText("released", 2));
+	expect(readMarkdown(editor)).toContain("released");
+	editor.destroy();
 });
 
 describe("buildSelectionPendingDecorations", () => {
@@ -154,7 +176,9 @@ describe("buildRefusedLineDecorations", () => {
 		});
 		expect(set.find()).toHaveLength(2);
 		for (const decoration of set.find()) {
-			expect(decorationAttrs(decoration).class).toBe("alfy-refused-line");
+			expect(decorationAttrs(decoration).class).toBe(
+				"alfy-refused-line change-rule",
+			);
 		}
 		editor.destroy();
 	});

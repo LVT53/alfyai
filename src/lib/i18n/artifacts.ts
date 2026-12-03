@@ -512,6 +512,24 @@ const artifactsDict = {
 		// above are reused for both the pill's own buttons AND the composer's
 		// send button (Ask mode) — the mockup's own `askSend` is the identical
 		// string as its `askAlfy` pill label, so this file does not duplicate it.
+		"artifacts.document.changes.title": "Alfy changed {count} parts",
+		"artifacts.document.changes.titleOne": "Alfy changed 1 part",
+		"artifacts.document.changes.titleShort": "{count} parts changed",
+		"artifacts.document.changes.titleShortOne": "1 part changed",
+		"artifacts.document.changes.undoAll": "Undo all",
+		"artifacts.document.changes.done": "Done",
+		"artifacts.document.changes.undoThis": "Undo this change",
+		"artifacts.document.changes.before": "Before",
+		"artifacts.document.changes.leftAlone":
+			"Left {count} parts alone: {reason}",
+		"artifacts.document.changes.leftAloneOne": "Left 1 part alone: {reason}",
+		"artifacts.document.changes.show": "Show",
+		"artifacts.document.changes.typingKept":
+			"Kept your typing in {count} parts",
+		"artifacts.document.changes.typingKeptOne": "Kept your typing in 1 part",
+		"artifacts.panel.backToChat": "Chat",
+		"artifacts.card.changedPart": "Changed 1 part of {title}",
+		"artifacts.card.changedParts": "Changed {count} parts of {title}",
 		"artifacts.document.note.add": "Note",
 		"artifacts.document.note.title": "Notes",
 		"artifacts.document.note.count": "Notes ({count})",
@@ -1593,6 +1611,25 @@ const artifactsDict = {
 		"artifacts.document.announce.commentResolved": "Megjegyzés lezárva.",
 		"artifacts.document.announce.commentReopened": "Megjegyzés újranyitva.",
 		"artifacts.document.announce.alfyReplied": "Alfy válaszolt.",
+		"artifacts.document.changes.title": "Alfy {count} részt módosított",
+		"artifacts.document.changes.titleOne": "Alfy 1 részt módosított",
+		"artifacts.document.changes.titleShort": "{count} rész módosítva",
+		"artifacts.document.changes.titleShortOne": "1 rész módosítva",
+		"artifacts.document.changes.undoAll": "Mind vissza",
+		"artifacts.document.changes.done": "Kész",
+		"artifacts.document.changes.undoThis": "Módosítás visszavonása",
+		"artifacts.document.changes.before": "Előtte",
+		"artifacts.document.changes.leftAlone":
+			"{count} részhez nem nyúlt: {reason}",
+		"artifacts.document.changes.leftAloneOne": "1 részhez nem nyúlt: {reason}",
+		"artifacts.document.changes.show": "Mutasd",
+		"artifacts.document.changes.typingKept":
+			"{count} részben a te szöveged maradt",
+		"artifacts.document.changes.typingKeptOne":
+			"1 részben a te szöveged maradt",
+		"artifacts.panel.backToChat": "Csevegés",
+		"artifacts.card.changedPart": "1 rész módosult: {title}",
+		"artifacts.card.changedParts": "{count} rész módosult: {title}",
 		"artifacts.document.note.add": "Jegyzet",
 		"artifacts.document.note.title": "Jegyzetek",
 		"artifacts.document.note.count": "Jegyzetek ({count})",

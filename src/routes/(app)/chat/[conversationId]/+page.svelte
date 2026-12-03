@@ -36,7 +36,7 @@ import {
 	marksRequest,
 } from "$lib/components/chat/composer-pictures";
 import { page, updated } from "$app/state";
-import { goto, invalidate, pushState, replaceState } from "$app/navigation";
+import { beforeNavigate, goto, invalidate, pushState, replaceState } from "$app/navigation";
 import { browser } from "$app/environment";
 import {
 	cleanupPreparedConversation,
@@ -715,14 +715,19 @@ function handleCloudWarningCancel() {
 	resolve?.(false);
 }
 
-// A turn can make Alfy change the artifact that is open beside the chat, and a step
-// of the reader's that has not been saved yet (typed a moment ago, still inside the
-// body's own save delay) would be written over, or refused as stale, when Alfy's
-// change lands (RV-3 I2). So the open body's pending step is saved before any fresh
-// turn starts. The body hands its way of doing that up through the workspace, once
-// it is open (`ArtifactPanelBodyActions.flush`); a plain variable, like the
-// composer's `ensureComposerCapabilitiesLoaded` above, because nothing renders from it.
+// Other artifacts can save a pending step before a fresh turn. Documents
+// reconcile typing against the version Alfy lands in their editor.
 let saveOpenArtifactStep: (() => Promise<void>) | null = null;
+let finishDocumentLanding: (() => Promise<void>) | null = null;
+let showDocumentLanding: (() => void) | null = null;
+let documentChatShown = $state(false);
+beforeNavigate(({ from, to, willUnload }) => {
+	if (!willUnload && from?.url.pathname !== to?.url.pathname) {
+		void finishDocumentLanding?.();
+		documentChatShown = false;
+	}
+});
+
 function handleFlushReady(flush: (() => Promise<void>) | null) {
 	saveOpenArtifactStep = flush;
 }
@@ -1191,6 +1196,7 @@ const normalChatRuntime = createBrowserNormalChatClientTurnRuntime({
 	applyMessageListEvent: (event) => {
 		switch (event.type) {
 			case "appendUser":
+				void finishDocumentLanding?.();
 				messages.update((list) => [...list, event.message]);
 				return;
 			case "appendAssistantPlaceholder":
@@ -1590,7 +1596,7 @@ let documentReplyPeek = $derived.by(() => {
 });
 
 function openChatFromDocumentPeek(): void {
-	if (window.matchMedia("(max-width: 767.98px)").matches) closeWorkspace();
+	if (window.matchMedia("(max-width: 767.98px)").matches) documentChatShown = true;
 	else workspacePresentation = "docked";
 }
 
@@ -1603,41 +1609,11 @@ let composerPlaceholder = $derived(
 		: null,
 );
 
-/**
- * Wave 2.5 review (F1): the count button's dot — "a change waits while the
- * panel is closed" — now reads the SAME persisted `artifacts` list the chat
- * card and the panel's list row do (`row.pendingReviewCount`, populated on
- * load/refresh and kept live by `handlePendingReviewCountChange` while a
- * Document body is open), instead of independently re-deriving its own
- * ephemeral guess from `liveDocumentAlfyActivity` — the bug this replaces:
- * that guess never changed after Keep/Undo/Keep-all (nothing about them
- * touches `$messages`, which is all `liveDocumentAlfyActivity` ever scans),
- * so the dot could come back lit after the panel closed even once nothing
- * was actually pending, and stayed dark after a reload even when something
- * genuinely was (the ephemeral signal is deliberately suppressed for
- * history — see `documentAlfyActivitySuppressKey` above).
- *
- * A row this page has NEVER heard a persisted count for yet (`pendingReviewCount`
- * still `undefined` — mid-turn, before any conversation-detail load ever
- * added this artifact) falls back to that same ephemeral signal, so a live,
- * panel-closed edit still lights the dot instantly; once EITHER a real
- * persisted count exists for that same artifact, it is what every future
- * read trusts instead, never the frozen ephemeral one.
- */
 let hasUnreviewedArtifactChange = $derived(
-	artifacts.some((row) => {
-		if (row.pendingReviewCount != null) return row.pendingReviewCount > 0;
-		return (
-			liveDocumentAlfyActivity !== null &&
-			liveDocumentAlfyActivity.artifactId === row.id &&
-			(liveDocumentAlfyActivity.status === "applied" ||
-				liveDocumentAlfyActivity.status === "refused") &&
-			liveDocumentAlfyActivity.appliedCount > 0
-		);
-	}),
+	artifacts.some((row) => row.kind === "canvas" && (row.pendingReviewCount ?? 0) > 0),
 );
 let showArtifactPendingDot = $derived(
-	hasUnreviewedArtifactChange && !isArtifactPanelOpen,
+	hasUnreviewedArtifactChange && !isArtifactPanelOpen && !documentChatShown,
 );
 let artifactCountButtonA11yLabel = $derived(
 	$t(
@@ -1831,6 +1807,10 @@ function openArtifactList() {
  * row's job.
  */
 function handleArtifactCountButtonClick() {
+	if (documentChatShown) {
+		documentChatShown = false;
+		return;
+	}
 	if (isArtifactPanelOpen) {
 		closeWorkspace();
 		return;
@@ -2453,7 +2433,14 @@ async function openArtifactFromChat(
 		presentation?: "docked" | "expanded";
 	} = {},
 ) {
-	let target = document;
+	const { showLanding, ...workspaceItem } = document;
+	let target = workspaceItem;
+	documentChatShown = false;
+	if (showLanding && activeArtifactId === document.artifactId && showDocumentLanding) {
+		await tick();
+		showDocumentLanding();
+		return;
+	}
 	if (
 		document.source === "chat_generated_file" &&
 		document.previewUrl &&
@@ -2475,7 +2462,7 @@ async function openArtifactFromChat(
 			// The item says which conversation made it: a fork's card can name its
 			// parent's Document, and Delete is offered only on what this chat made.
 			target = {
-				...document,
+				...workspaceItem,
 				conversationId:
 					opened.artifact.conversationId ?? document.conversationId,
 			};
@@ -2549,6 +2536,8 @@ async function handleRegenerateArtifact(artifactId: string) {
 }
 
 function closeWorkspace() {
+	documentChatShown = false;
+	void finishDocumentLanding?.();
 	const result = reduceWorkspaceClose(
 		workspaceDocuments,
 		activeWorkspaceDocumentId,
@@ -5797,7 +5786,7 @@ function handleDrop(event: DragEvent) {
 				<div
 					class="artifact-counter-pill"
 					data-testid="artifact-counter-pill"
-					hidden={isArtifactPanelOpen}
+					hidden={isArtifactPanelOpen && !documentChatShown}
 				>
 					<button
 						bind:this={artifactCountButtonCompactEl}
@@ -6047,6 +6036,12 @@ function handleDrop(event: DragEvent) {
 			onPendingReviewCountChange={handlePendingReviewCountChange}
 			onDeleteArtifact={handleDeleteArtifact}
 			onFlushReady={handleFlushReady}
+			onFinishLandingReady={(finish, show) => {
+				finishDocumentLanding = finish;
+				showDocumentLanding = show;
+			}}
+			mobileChatShown={documentChatShown}
+			onShowMobileChat={() => (documentChatShown = true)}
 			{artifactVersionMessages}
 			onShowChatMessage={handleShowChatMessage}
 			onAttachPicture={attachPicture}

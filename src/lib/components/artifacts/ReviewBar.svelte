@@ -46,6 +46,11 @@ let {
 	onPrev,
 	onNext,
 	onKeepAll,
+	onDone,
+	landingSummary,
+	refusalLine,
+	typingLine,
+	onAskAgain,
 	onUndoAll,
 	onSeeRefused,
 	docked = false,
@@ -59,7 +64,12 @@ let {
 	currentIndex: number;
 	onPrev: () => void;
 	onNext: () => void;
-	onKeepAll: () => void;
+	onKeepAll?: () => void;
+	onDone?: () => void;
+	landingSummary?: string | undefined;
+	refusalLine?: string | undefined;
+	typingLine?: string | undefined;
+	onAskAgain?: (() => void) | undefined;
 	onUndoAll: () => void;
 	/** Omitted when nothing was refused — there is nothing to jump to. */
 	onSeeRefused?: () => void;
@@ -74,20 +84,29 @@ let {
 
 <div class="review-bar-host">
 	<div
-		class="review-bar"
+		class="review-bar changes-bar"
+		class:is-document={Boolean(onDone)}
 		class:is-docked={docked}
 		class:is-single={pendingCount < 2}
 		class:has-refused={refusedCount > 0}
+		class:has-notices={Boolean(refusalLine || typingLine)}
 		role="region"
-		aria-label={regionLabel ?? $t('artifacts.document.review.regionLabel')}
+		aria-label={regionLabel ?? $t(onDone ? (pendingCount === 1 ? 'artifacts.document.changes.titleOne' : 'artifacts.document.changes.title') : 'artifacts.document.review.regionLabel', { count: pendingCount })}
 	>
+		{#if pendingCount > 0}
 		<div class="review-bar-msg">
 			<span class="review-bar-spark" aria-hidden="true">
 				<Sparkles size={14} strokeWidth={2} />
 			</span>
 			<span class="review-bar-text">
-				{summary ?? $t('artifacts.document.review.summary', { count: pendingCount })}
-				{#if refusedCount > 0}
+				{#if onDone}
+					<span class="changes-title-wide">{$t(pendingCount === 1 ? 'artifacts.document.changes.titleOne' : 'artifacts.document.changes.title', { count: pendingCount })}</span>
+					<span class="changes-title-short">{$t(pendingCount === 1 ? 'artifacts.document.changes.titleShortOne' : 'artifacts.document.changes.titleShort', { count: pendingCount })}</span>
+					{#if landingSummary}<span class="changes-summary" title={landingSummary}>{landingSummary}</span>{/if}
+				{:else}
+					{summary ?? $t('artifacts.document.review.summary', { count: pendingCount })}
+				{/if}
+				{#if refusedCount > 0 && !onDone}
 					<button
 						type="button"
 						class="review-bar-left-link"
@@ -97,7 +116,10 @@ let {
 					</button>
 				{/if}
 			</span>
+
 		</div>
+		{/if}
+		{#if pendingCount > 0}
 		<div class="review-bar-nav">
 			<button
 				type="button"
@@ -119,17 +141,25 @@ let {
 				<ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
 			</button>
 		</div>
+		{/if}
 		<div class="review-bar-actions">
+			{#if pendingCount > 0}
 			<button
 				type="button"
 				class="btn-secondary btn-sm"
-				aria-label={$t('artifacts.document.review.undoAll')}
+				aria-label={$t(onDone ? 'artifacts.document.changes.undoAll' : 'artifacts.document.review.undoAll')}
 				onclick={onUndoAll}
 			>
 				<Undo2 size={13} strokeWidth={2} aria-hidden="true" />
-				<span class="review-bar-label-full" aria-hidden="true">{$t('artifacts.document.review.undoAll')}</span>
-				<span class="review-bar-label-short" aria-hidden="true">{$t('artifacts.document.review.undoShort')}</span>
+				<span class="review-bar-label-full" aria-hidden="true">{$t(onDone ? 'artifacts.document.changes.undoAll' : 'artifacts.document.review.undoAll')}</span>
+				<span class="review-bar-label-short" aria-hidden="true">{$t(onDone ? 'artifacts.document.changes.undoAll' : 'artifacts.document.review.undoShort')}</span>
 			</button>
+			{/if}
+			{#if onDone}
+				<button type="button" class="btn-primary btn-sm changes-done" onclick={onDone}>
+					{$t('artifacts.document.changes.done')}
+				</button>
+			{:else}
 			<button
 				type="button"
 				class="btn-primary btn-sm"
@@ -140,7 +170,17 @@ let {
 				<span class="review-bar-label-full" aria-hidden="true">{$t('artifacts.document.review.keepAll')}</span>
 				<span class="review-bar-label-short" aria-hidden="true">{$t('artifacts.document.review.keepShort')}</span>
 			</button>
+			{/if}
 		</div>
+		{#if refusalLine || typingLine}
+			<div class="changes-notices">
+				{#if refusalLine}<span data-testid="document-landing-refusal">{refusalLine}</span>{/if}
+				{#if typingLine}<span>{typingLine}</span>{/if}
+				{#if onSeeRefused}<button type="button" class="btn-ghost btn-sm" onclick={onSeeRefused}>{$t('artifacts.document.changes.show')}</button>{/if}
+				{#if onAskAgain}<button type="button" class="btn-ghost btn-sm" onclick={onAskAgain}>{$t('artifacts.document.comment.askAgain')}</button>{/if}
+			</div>
+		{/if}
+
 	</div>
 </div>
 
@@ -317,11 +357,12 @@ let {
 			padding-bottom: calc(0.25rem + env(safe-area-inset-bottom, 0px));
 		}
 
-		.review-bar.has-refused {
+		.review-bar.has-refused,
+		.review-bar.has-notices {
 			flex-wrap: wrap;
 		}
 
-		.review-bar.has-refused .review-bar-msg {
+		.review-bar.has-refused:not(.is-document) .review-bar-msg {
 			flex: 1 1 100%;
 		}
 
@@ -333,7 +374,7 @@ let {
 		}
 
 		/* More than one change: the count says it, the sentence stays for a screen reader. */
-		.review-bar:not(.is-single):not(.has-refused) .review-bar-text {
+		.review-bar:not(.is-document):not(.is-single):not(.has-refused) .review-bar-text {
 			position: absolute;
 			width: 1px;
 			height: 1px;
@@ -345,7 +386,7 @@ let {
 			border: 0;
 		}
 
-		.review-bar:not(.is-single):not(.has-refused) .review-bar-msg {
+		.review-bar:not(.is-document):not(.is-single):not(.has-refused) .review-bar-msg {
 			flex: 0 0 auto;
 		}
 
@@ -392,4 +433,41 @@ let {
 			min-width: 44px;
 		}
 	}
+	.changes-notices {
+		display: flex;
+		flex: 1 1 100%;
+		gap: 6px;
+		align-items: center;
+		flex-wrap: wrap;
+		font-size: var(--text-xs);
+	}
+
+	.is-document .review-bar-text,
+	.changes-summary {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.changes-summary {
+		display: block;
+		color: var(--text-muted);
+		white-space: nowrap;
+	}
+
+	.changes-title-short { display: none; white-space: nowrap; }
+
+	@media (max-width: 767.98px) {
+		.is-document .review-bar-msg { flex: 1 1 0; }
+		.is-document:not(.is-single) .review-bar-nav { display: flex; }
+		.is-document .review-bar-actions { width: auto; }
+		.is-document .review-bar-pos,
+		.is-document .review-bar-spark,
+		.changes-title-wide,
+		.changes-summary { display: none; }
+		.changes-title-short { display: inline; }
+		.is-document .review-bar-actions button,
+		.is-document .review-bar-nav button { min-height: 44px; }
+	}
+
 </style>

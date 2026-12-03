@@ -1,22 +1,7 @@
 <script lang="ts">
 /**
- * The inline "✦ Alfy · Keep · Undo" pill (Feature 2 · Artifacts, Slice 1,
- * T8; redesigned Wave 2.5 Step 10, redesign.md §4.2 item 5/6, §7.2 rows
- * #11/#13/#14, §9.2's own row: "becomes the inline pill... with Redo after
- * Undo"). Purely presentational — no `@tiptap/*` import, so it stays outside
- * the lazy editor boundary (T7.8). `change-pill-decoration.ts` mounts this
- * component (Svelte 5's `mount`) into the ProseMirror widget decoration's own
- * DOM node; that module owns POSITIONING, this component only knows its own
- * three states.
- *
- * `status` covers the pill's whole lifecycle: `"pending"` is the live
- * Keep/Undo choice, `"kept"` fades to nothing after a moment (its caller
- * removes the pill; see `DocumentBody.svelte`'s `handleKeepChange`), and
- * `"undone"` offers Redo for a brief window before the same happens.
- *
- * §4.4: the pill is `role="group"` named "Alfy's change: '…'"
- * (`blockLabel`, already clamped by `blocks.ts`'s own label derivation); its
- * buttons keep short VISIBLE text but a fuller accessible name each.
+ * Canvas keeps its inline Alfy change controls. The Canvas layer positions
+ * the pill and handles the lifecycle of the pending, kept and undone states.
  */
 import { Check, Sparkles, Undo2 } from "@lucide/svelte";
 import { t } from "$lib/i18n";
@@ -42,18 +27,7 @@ let {
 	onRedo: () => void;
 } = $props();
 
-/**
- * rd/review-2-5.md:210-216: Keep/Undo re-mount this widget under a new
- * `change-pill-decoration.ts` key (`${changeId}:${status}`) — the OLD button
- * that had focus is destroyed with the old DOM node, dropping focus to
- * `<body>`. `status: "undone"` is reachable only by the user's own just-now
- * Undo click (never a fresh load or a live Alfy edit landing — both of those
- * always start `"pending"`), so autofocusing this instance's OWN Redo button
- * on mount is always "focus follows the action just taken", never a
- * surprise steal. `"kept"` has no button left to focus in the pill itself —
- * `DocumentBody.svelte`'s `handleKeepChange` moves focus externally instead
- * (the review bar, or back into the document).
- */
+/** Focus the Redo button when the reader has just undone a Canvas change. */
 let redoButtonEl = $state<HTMLButtonElement | undefined>();
 $effect(() => {
 	if (status !== "undone") return;
@@ -168,10 +142,6 @@ $effect(() => {
 		color: var(--text-muted);
 		border-color: var(--border-default);
 		box-shadow: none;
-		/* F18: as wide as the pending pill it replaces (`change-pill-decoration.ts`
-		   sets the variable), so a pill that wrapped onto a line of its own stays
-		   there and the text below does not come up the moment Keep is pressed. */
-		min-width: var(--change-pill-hold-width, 0px);
 		justify-content: center;
 	}
 

@@ -28,6 +28,7 @@
  * `document-editor.ts`'s dynamic `import()` boundary (T7.8) — never from
  * `DocumentBody.svelte`, the toolbar, or the margin directly.
  */
+
 import { Editor, type Extensions, Mark, mergeAttributes } from "@tiptap/core";
 import { Node as PMNode } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
@@ -40,6 +41,7 @@ import type {
 	PatchSet,
 	RefusalReason,
 } from "$lib/shared/artifact-document/patch";
+import { diffWords } from "../history/document-diff";
 import { BLOCK_ID_ATTR } from "./block-attrs";
 
 // Not exported: nothing outside this file names the mark/attribute directly
@@ -107,7 +109,11 @@ export const AlfyChange = Mark.create({
 			// nothing keeps re-triggering it on unrelated re-renders elsewhere in
 			// the document. `prefers-reduced-motion` collapses it to the resting
 			// tint immediately via app.css's global animation-duration override.
-			mergeAttributes(HTMLAttributes, { class: "alfy-change arrive" }),
+			mergeAttributes(HTMLAttributes, {
+				class: "alfy-change change-mark arrive",
+				role: "button",
+				tabindex: "0",
+			}),
 			0,
 		];
 	},
@@ -250,16 +256,7 @@ export function applyAlfyChangeMarks(
 	return entries;
 }
 
-/**
- * The one place that searches a document for a change mark's range — DOC
- * only (never `Editor`), so it is reachable from a ProseMirror plugin's own
- * `decorations(state)` prop, which never has a live `Editor` to call
- * `.schema`/`.view` on, only `state.doc` (a `Node` still carries its own
- * schema via `.type.schema`). `findAlfyChangeRange` (editor-based, below) and
- * `findAlfyChangeMarkRange` (exported for `change-pill-decoration.ts`'s own
- * plugin, the one other caller with no `Editor` at hand) both go through this
- * instead of repeating the `descendants` walk.
- */
+/** Finds the outer bounds of a part's word marks. */
 function findAlfyChangeRangeInDoc(
 	doc: PMNode,
 	changeId: string,
@@ -289,7 +286,7 @@ function findAlfyChangeRange(
 	return findAlfyChangeRangeInDoc(editor.state.doc, changeId);
 }
 
-/** The PMNode-only variant of `alfyChangeDocRange`, for a ProseMirror plugin's own `decorations(state)` prop — `change-pill-decoration.ts`'s one caller. */
+/** The document-only lookup used in editor tests. */
 export function findAlfyChangeMarkRange(
 	doc: PMNode,
 	changeId: string,
@@ -327,21 +324,54 @@ export function remarkAlfyChange(
 	editor: Editor,
 	changeId: string,
 	blockId: string,
+	previousMarkdown?: string,
+	extensions?: Extensions,
 ): boolean {
 	const markType = editor.schema.marks[ALFY_CHANGE_MARK];
 	const range = markType ? findBlockRange(editor, blockId) : null;
 	if (!markType || !range) return false;
-	const tr = editor.state.tr.addMark(
-		range.from + 1,
-		range.to - 1,
-		markType.create({ [ALFY_CHANGE_ATTR]: changeId }),
+	const mark = markType.create({ [ALFY_CHANGE_ATTR]: changeId });
+	const tr = editor.state.tr;
+	const previous =
+		previousMarkdown && extensions
+			? (parseBlockNodes(
+					editor,
+					[{ blockId, markdown: previousMarkdown }],
+					extensions,
+				)?.[0]?.textContent ?? "")
+			: "";
+	let offset = 0;
+	const additions = diffWords(previous, range.node.textContent).flatMap(
+		(part) => {
+			if (part.type === "del") return [];
+			const from = offset;
+			offset += part.text.length;
+			return part.type === "add" ? [{ from, to: offset }] : [];
+		},
 	);
+	if (additions.length === 0) {
+		// Deletions and formatting-only changes leave no new words. Keep the
+		// block reachable so the reader can still inspect or undo the change.
+		tr.addMark(range.from + 1, range.to - 1, mark);
+	} else {
+		let textOffset = 0;
+		range.node.descendants((node, at) => {
+			if (!node.isText) return;
+			const end = textOffset + node.nodeSize;
+			for (const addition of additions) {
+				const from = Math.max(textOffset, addition.from);
+				const to = Math.min(end, addition.to);
+				if (from < to)
+					tr.addMark(
+						range.from + 1 + at + from - textOffset,
+						range.from + 1 + at + to - textOffset,
+						mark,
+					);
+			}
+			textOffset = end;
+		});
+	}
 	tr.setMeta("addToHistory", false);
-	// Mark-only, like `applyAlfyChangeMarks`/`keepAlfyChange` above. Ruling
-	// 61's reload-restore is the case that matters most: without this, merely
-	// OPENING a Document with unreviewed Alfy changes re-marked every pending
-	// block and each mark-add fired `update` → autosave → a new, empty
-	// "Edited" version, every single time the document was opened.
 	tr.setMeta("preventUpdate", true);
 	editor.view.dispatch(tr);
 	return true;

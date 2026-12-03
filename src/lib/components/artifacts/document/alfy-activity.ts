@@ -230,6 +230,8 @@ export function buildDocumentAlfyActivity(
 			? stringField(segment.input, "summary")
 			: stringField(segment.input, "title");
 
+	const patches =
+		toolName === "edit_artifact" ? parseRawPatches(segment.input.patches) : [];
 	if (segment.status === "running") {
 		return {
 			key,
@@ -237,7 +239,7 @@ export function buildDocumentAlfyActivity(
 			toolName,
 			status: "running",
 			label,
-			patches: [],
+			patches,
 			refusedBlocks: [],
 			appliedCount: 0,
 		};
@@ -257,8 +259,6 @@ export function buildDocumentAlfyActivity(
 		};
 	}
 
-	const patches =
-		toolName === "edit_artifact" ? parseRawPatches(segment.input.patches) : [];
 	const refusedBlocks = parseRefusedBlocks(metadata.refusedBlocksJson);
 	const appliedCount =
 		typeof metadata.appliedCount === "number"

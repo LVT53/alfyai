@@ -57,7 +57,7 @@ test.describe("The panel's names (review 276-279)", () => {
 		).toBeVisible();
 		await expect(
 			list.getByRole("button", {
-				name: /^Trip notes, Document, 1 tab, [^,]+, 1 change to review$/,
+				name: /^Trip notes, Document, 1 tab, [^,]+$/,
 			}),
 		).toBeVisible();
 

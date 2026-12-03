@@ -109,7 +109,7 @@ import AlfyWriting from "./AlfyWriting.svelte";
 import { BLOCK_ID_ATTR } from "./block-attrs";
 import { COMPOSER_BUBBLE_SIZE, computeBubblePlacement } from "./bubble-placement";
 import { documentTabsFromCardMetadata } from "./card-view";
-import { removeChangePillSmoothly } from "./change-pill-removal";
+import ChangePopover from "./ChangePopover.svelte";
 import {
 	type AnchorBox,
 	commentAnchorTargets,
@@ -121,6 +121,7 @@ import {
 import CommentsSheet from "./CommentsSheet.svelte";
 import {
 	createDocumentAutosave,
+	rebaseDocumentTyping,
 	type DocumentAutosaveHandle,
 	type DocumentAutosaveResult,
 } from "./document-autosave";
@@ -130,7 +131,6 @@ import {
 // it a second time in this instance script is a duplicate-identifier error.
 import type {
 	AlfyChangeEntry,
-	ChangePillEntry,
 	Editor,
 } from "./document-editor";
 import Menu from "$lib/components/ui/Menu.svelte";
@@ -203,6 +203,13 @@ let editorEl = $state<HTMLDivElement | undefined>();
 
 let editor: Editor | null = null;
 let autosave: DocumentAutosaveHandle | null = null;
+let savedMarkdown = "";
+let heldForLanding = false;
+let dismissLandingWhenFinished = false;
+let typingKept = $state<string[]>([]);
+let landingSummary = $state<string>();
+let changePopover = $state<{ id: string; anchor: HTMLElement } | null>(null);
+
 let readMarkdownFn: typeof DocumentEditorModule.readMarkdown | null = null;
 /** Redesign §5.2 "Tabs switch sections", Wave 2.5 Step 5 — see `document-editor.ts`'s own doc comment. */
 let setActiveDocumentTabFn:
@@ -241,16 +248,10 @@ let toolbarSaveState = $derived<ToolbarSaveState>(
 
 // ---- T8 live: marks.ts's surface, reached only through document-editor.ts's
 // lazy re-exports (never a static "./marks" import from this file). ---------
-let applyAlfyChangesFn: typeof DocumentEditorModule.applyAlfyChanges | null =
-	null;
 let keepChangeFn: typeof DocumentEditorModule.keepChange | null = null;
 let undoChangeFn: typeof DocumentEditorModule.undoChange | null = null;
-let redoChangeFn: typeof DocumentEditorModule.redoChange | null = null;
 let remarkChangeFn: typeof DocumentEditorModule.remarkChange | null = null;
-let blockContentEndFn: typeof DocumentEditorModule.blockContentEnd | null = null;
 let scrollToChangeFn: typeof DocumentEditorModule.scrollToChange | null = null;
-/** Wave 2.5 Step 10: pushes `pendingChanges` into the editor's own widget-decoration plugin — see `change-pill-decoration.ts`. */
-let setChangePillsFn: typeof DocumentEditorModule.setChangePills | null = null;
 let summarizeRefusalsFn: typeof DocumentEditorModule.summarizeRefusals | null =
 	null;
 let refusalReasonI18nKeyFn:
@@ -266,10 +267,6 @@ let setSelectionPendingFn:
 	| null = null;
 let setRefusedLinesFn: typeof DocumentEditorModule.setRefusedLines | null =
 	null;
-let blockRectFn: typeof DocumentEditorModule.blockRect | null = null;
-let selectAndScrollToBlockFn:
-	| typeof DocumentEditorModule.selectAndScrollToBlock
-	| null = null;
 
 // ---- T10: comments margin and the selection bubble -------------------------
 // Kept to this one block: `loadMarkdownFn`/`readSelectionContextFn` mirror
@@ -367,12 +364,6 @@ let commentsOverlayOpen = $state(false);
 // twice (an unrelated re-render must not re-apply marks or re-open a notice
 // that Keep/Undo already resolved) — the "loadedArtifactId" guard above is
 // this block's own model.
-/** Redesign §4.2 item 4: "shown for at least 600ms even when the call is faster, so it is seen." */
-const ALFY_WRITING_MIN_VISIBLE_MS = 600;
-/** Redesign §7.2 #13: "the pill leaves after 1.4s" once Kept. */
-const KEEP_SETTLE_MS = 1400;
-/** Redesign §7.2 #14: "the pill shows 'Undone · Redo' for 5s". */
-const UNDO_SETTLE_MS = 5000;
 /**
  * Redesign §7.2 #12: "rises from below the text column and fades in / sinks
  * and fades out" — `fly`'s own `y` covers "rises"/"sinks", its built-in
@@ -388,33 +379,9 @@ const workingSlide = reducedMotionAware(slide);
 
 interface PendingAlfyChange {
 	entry: AlfyChangeEntry;
-	status: "pending" | "kept" | "undone";
-	/**
-	 * The Alfy version that made this change: a live edit's is the version the
-	 * reload after the edit found, a reload-restored one's is the server's own
-	 * (`DocumentReviewPendingBlock.alfyVersionNumber`). The Undo and the Redo name
-	 * it in the version they save (ruling 76, A5), so History can fold the Undo
-	 * onto the change it undid.
-	 */
-	alfyVersionNumber?: number;
-	/**
-	 * Ruling 61: true when this pending change was restored from a reload for
-	 * a block Alfy ADDED (no parent counterpart) — Undo deletes it rather than
-	 * restoring empty content (`marks.ts`'s own `isNewBlock` doc comment).
-	 * Never set for a live-session change (the live path always knows exactly
-	 * what to restore, via `entry.previousMarkdown`).
-	 */
-	isNewBlock?: boolean;
-	/** Captured from `blocks` state right before Undo replaces the text — Redo's own restore target. */
 	appliedMarkdown?: string;
-	/**
-	 * The extra blocks a multi-block change had added (`entry.insertedBlockIds`),
-	 * read from `blocks` state at the same moment — Undo deletes them, so this is
-	 * the only place their text survives for Redo to put back.
-	 */
-	appliedInsertedBlocks?: { blockId: string; markdown: string }[];
-	/** Captured right before Undo removes the mark structurally — the pill's own fallback anchor while `status` is `"undone"` (`change-pill-decoration.ts`'s own `fallbackPos`). */
-	fallbackPos?: number;
+	alfyVersionNumber?: number;
+	isNewBlock?: boolean;
 }
 /**
  * "Alfy is at work" (F6): which call it is for (so a call that has landed clears only
@@ -460,15 +427,8 @@ let pendingChanges = $state<Map<string, PendingAlfyChange>>(new Map());
 let pendingReviewRestoreSettled = $state(false);
 /** The review bar's own stepper position (0-based) into the CURRENTLY pending entries, in Map-insertion order. */
 let reviewIndex = $state(0);
-/** Keyed by changeId — cleared by Redo (cancels the pending removal) or by `removePendingChange` itself; a plain Map, never `$state`, since it drives no render on its own. */
-const undoSettleTimers = new Map<string, ReturnType<typeof setTimeout>>();
-/** The change Undo ran on last — which "Undone · Redo" pill Redo's chord brings back when several are showing at once. */
-let lastUndoneChangeId: string | null = null;
 let refusalNotice = $state<{
 	message: string;
-	items: { label: string; reason: string }[];
-	seeChangeLabel: string | null;
-	firstAppliedChangeId: string | null;
 	/** Every refused block this call touched — `setRefusedLinesFn`'s own dashed-gutter-rule target, and (its first entry) "Ask again"'s own return point. */
 	refusedBlockIds: string[];
 } | null>(null);
@@ -484,7 +444,7 @@ let handledActivityKey = "";
  * again by the header's button). The first comment brings the column by itself.
  */
 let railPinned = $state(false);
-let railHasContent = $derived(notes.length > 0 || refusalNotice !== null);
+let railHasContent = $derived(notes.length > 0);
 /** The inline column beside the text: room for it, not on a phone, not switched off on this device, and something to list (or opened on purpose). */
 let commentsRailShown = $derived(
 	!isPhone &&
@@ -755,7 +715,7 @@ function removeNote(commentId: string): void {
  * every later open of the Document, and hands each one the panel's latest
  * activity, so the once-only rule belongs here: a call is applied live by the
  * body that was mounted while it was still running (or before it began), and by
- * no body built after it settled. Captured once, at mount; `runLoad` resets
+ * no body built after it settled. Captured once at mount. `runLoad` resets
  * `handledActivityKey` on every (re)load, which is why that cannot stand in for
  * it.
  */
@@ -770,6 +730,10 @@ $effect(() => {
 		// chat page stops handing its activity on), must not leave a stale strip
 		// from whatever was showing a moment ago.
 		alfyWriting = null;
+		if (!landingActivityKey) {
+			untrack(() => setLockedParts(null));
+			untrack(releaseTyping);
+		}
 		return;
 	}
 
@@ -781,6 +745,13 @@ $effect(() => {
 			summary: activity.label,
 			reading: activity.toolName === "read_artifact",
 		};
+		if (activity.toolName === "edit_artifact") {
+			heldForLanding = true;
+			untrack(() => {
+				autosave?.stop();
+				setLockedParts(activity);
+			});
+		}
 		return;
 	}
 	// Settled before this body existed: the server's review state owns it.
@@ -811,6 +782,8 @@ $effect(() => {
 
 	if (activity.status === "failed") {
 		alfyWriting = null;
+		untrack(() => setLockedParts(null));
+		untrack(releaseTyping);
 		return;
 	}
 	// Applied or refused: the strip is Alfy's change on its way and goes once the
@@ -838,87 +811,90 @@ $effect(() => {
  * this is a no-op beyond the reload the version-number check below already
  * does.
  */
+function setLockedParts(activity: DocumentAlfyActivity | null): void {
+	if (!editor) return;
+	const blockIds = activity ? [...new Set(activity.patches.map((patch) => patch.blockId))] : [];
+	setAlfyWritingBlockFn?.(editor, blockIds.length > 0
+		? { blockId: blockIds[0], blockIds, tagLabel: $t("artifacts.document.writing.tag") }
+		: null);
+}
+
+function releaseTyping(): void {
+	if (!heldForLanding) return;
+	heldForLanding = false;
+	autosave?.resume();
+	const local = currentCanonicalMarkdown();
+	if (local !== null && local !== savedMarkdown) autosave?.schedule(local);
+}
+
 async function landAlfyActivity(activity: DocumentAlfyActivity): Promise<void> {
-	if (!editor || !loadMarkdownFn || !applyAlfyChangesFn) return;
-	const previousBlocksById = new Map(blocks.map((b) => [b.id, b]));
+	if (!editor || !loadMarkdownFn) return;
+	const id = boundArtifactId;
+	const token = loadToken;
+	const versionBeforeLanding = versionNumber;
+	const previousBlocksById = new Map(parseDocument(savedMarkdown, { mint: false }).blocks.map((block) => [block.id, block]));
+	// Invalidate outstanding callbacks and discard any queued full-body write.
+	// Only the freshly merged body may be saved after this point.
+	heldForLanding = true;
+	autosave?.stop();
+	setLockedParts(activity);
 
 	try {
 		const conversationId = panelConversationId ?? null;
-		const detail = await fetchArtifact(boundArtifactId, conversationId);
-		const newBody = detail.artifact.body ?? "";
-		if (detail.artifact.versionNumber !== versionNumber) {
-			versionNumber = detail.artifact.versionNumber;
-			knownBodyHash = detail.artifact.bodyHash;
-			loadMarkdownFn(editor, newBody);
-		}
-		updateBlocksFromMarkdown(newBody);
-		comments = detail.comments;
-
-		const reconstructed = reconstructDocumentPatch(activity, previousBlocksById);
-		if (!reconstructed) {
-			refusalNotice = null;
+		const [detail, pending] = await Promise.all([
+			fetchArtifact(id, conversationId),
+			fetchDocumentReviewState(id, conversationId).catch(() => null),
+		]);
+		if (token !== loadToken || !editor || id !== boundArtifactId) {
+			if (dismissLandingWhenFinished && pending?.length) {
+				await acknowledgeDocumentReviewBlocks(id, pending.map((block) => block.blockId), conversationId);
+			}
 			return;
 		}
-
-		const entries = applyAlfyChangesFn(editor, reconstructed, reconstructed.patch);
-		// The Undo names the version the CALL wrote (its row is in the reload's list):
-		// a second edit call or the reader's own save can have moved the newest past it.
-		// Not in the list (an older server, a long list): the newest the reload found.
-		const ownVersionNumber =
-			(activity.versionId
-				? detail.versions.find((version) => version.id === activity.versionId)
-						?.versionNumber
-				: undefined) ?? detail.artifact.versionNumber;
-		const nextPending = new Map(pendingChanges);
-		for (const entry of entries) {
-			nextPending.set(entry.changeId, {
-				entry,
-				status: "pending",
-				alfyVersionNumber: ownVersionNumber,
-			});
+		const newBody = detail.artifact.body ?? "";
+		const local = currentCanonicalMarkdown() ?? savedMarkdown;
+		const merged = rebaseDocumentTyping(savedMarkdown, local, newBody);
+		versionNumber = detail.artifact.versionNumber;
+		knownBodyHash = detail.artifact.bodyHash;
+		if (saveNotice === "conflict") saveNotice = null;
+		savedMarkdown = serializeDocument(parseDocument(newBody, { mint: false }).blocks);
+		typingKept = merged.conflicts;
+		if (detail.artifact.versionNumber !== versionBeforeLanding || merged.markdown !== local) {
+			loadMarkdownFn(editor, merged.markdown);
 		}
-		pendingChanges = nextPending;
+		updateBlocksFromMarkdown(merged.markdown);
+		comments = detail.comments;
+		landingSummary = activity.label ?? undefined;
+		const remoteById = new Map(parseDocument(newBody, { mint: false }).blocks.map((block) => [block.id, block]));
+		if (pending) applyPendingChanges(pending, remoteById);
 
-		const summary = summarizeRefusalsFn?.(reconstructed) ?? null;
-		if (summary && refusalReasonI18nKeyFn) {
+		const reconstructed = reconstructDocumentPatch(activity, previousBlocksById);
+		const summary = reconstructed ? summarizeRefusalsFn?.(reconstructed) ?? null : null;
+		const reasonKey = refusalReasonI18nKeyFn;
+		if (summary && reasonKey) {
 			const refusedBlockIds = summary.items.map((item) => item.blockId);
 			refusalNotice = {
-				message: $t("artifacts.document.refused.notice", {
+				message: $t(summary.count === 1 ? "artifacts.document.changes.leftAloneOne" : "artifacts.document.changes.leftAlone", {
 					count: summary.count,
+					reason: [...new Set(summary.items.map((item) => $t(reasonKey(item.code))))].join(" · "),
 				}),
-				items: summary.items.map((item) => ({
-					label: item.blockLabel,
-					reason: $t(refusalReasonI18nKeyFn?.(item.code) as never),
-				})),
-				seeChangeLabel:
-					entries.length > 0
-						? $t("artifacts.document.refused.seeChange")
-						: null,
-				firstAppliedChangeId: entries[0]?.changeId ?? null,
 				refusedBlockIds,
 			};
-			// Redesign §4.2 "Refusal": "a dashed amber rule in the gutter" on
-			// every refused line, not just the pinned card.
-			setRefusedLinesFn?.(editor, { blockIds: refusedBlockIds });
-		} else {
-			refusalNotice = null;
-			setRefusedLinesFn?.(editor, null);
-		}
+		} else refusalNotice = null;
+		const guarded = [...new Set([...(refusalNotice?.refusedBlockIds ?? []), ...typingKept])];
+		setRefusedLinesFn?.(editor, guarded.length ? { blockIds: guarded } : null);
+		if (dismissLandingWhenFinished) await finishLanding();
 	} catch {
-		// Best-effort, mirroring `refreshAfterCommentChange`: the panel shows
-		// slightly stale state until the next successful refresh rather than
-		// surfacing a second, unrelated error path here.
+		// Keep the editor draft when a reload fails.
+	} finally {
+		if (token === loadToken) {
+			setLockedParts(null);
+			releaseTyping();
+			dismissLandingWhenFinished = false;
+		}
 	}
 }
 
-/**
- * Ruling 61's own write side, fire-and-forget from every Keep/Undo (live or
- * reload-restored — both "acknowledge", ruling 61's own word): best-effort,
- * exactly like `refreshAfterCommentChange` elsewhere in this file — a failed
- * call just means the block re-appears as pending on the NEXT reload, a
- * safe, visible failure mode, never a hard dependency for the live session
- * (AGENTS.md: "auxiliary services... should degrade gracefully").
- */
 async function acknowledgeReview(blockIds: string[]): Promise<void> {
 	if (blockIds.length === 0) return;
 	try {
@@ -932,209 +908,61 @@ async function acknowledgeReview(blockIds: string[]): Promise<void> {
 	}
 }
 
-/**
- * rd/review-2-5.md:210-216: Keep's OWN resulting "kept" pill state renders no
- * button at all (just a checkmark and a notice), unlike Undo's own "undone"
- * state (which keeps a Redo button `ChangeBar.svelte` autofocuses itself) —
- * so the Keep button that had focus is destroyed by the widget's own remount
- * with nothing inside the pill left to take its place, dropping focus to
- * `<body>`. Moves it to the review bar's own first button when one is still
- * showing (more pending changes remain after this one), or back into the
- * document itself when Keep just emptied the pending list entirely (the
- * review bar unmounts, per `DocumentBody.svelte`'s own `{#if pendingList.length
- * > 0}`).
- */
-async function focusAfterKeep(): Promise<void> {
-	await tick();
-	// `pendingList.length` (the reactive truth), never bare DOM presence: the
-	// review bar's own OUT transition keeps its element (and its never-
-	// disabled Keep-all/Undo-all buttons) in the DOM for a moment after
-	// `pendingList` already reads empty, so querying the DOM alone would
-	// focus a control that is already on its way out, no better than losing
-	// focus once ITS OWN removal completes moments later.
-	// `:not([disabled])` — the stepper's own Prev/Next are disabled with only
-	// one pending change left (nothing to step to), which a plain "first
-	// button" query would still hand back; a disabled button silently
-	// refuses focus, so that would look identical to the original bug.
-	const reviewBarButton =
-		pendingList.length > 0
-			? reviewBarSlotEl?.querySelector<HTMLButtonElement>(
-					"button:not([disabled])",
-				)
-			: null;
-	if (reviewBarButton) {
-		reviewBarButton.focus();
-		return;
+async function finishLanding(): Promise<void> {
+	if (landingActivityKey) dismissLandingWhenFinished = true;
+	changePopover = null;
+	const changes = [...pendingChanges.values()];
+	pendingChanges = new Map();
+	const editorAtClick = editor;
+	if (editorAtClick) {
+		for (const { entry } of changes) keepChangeFn?.(editorAtClick, entry.changeId);
 	}
-	editor?.view.focus();
+	typingKept = [];
+	dismissRefusalNotice();
+	await acknowledgeReview(changes.map(({ entry }) => entry.blockId));
 }
 
-/**
- * Keep: clears exactly this change's mark, leaves the text. The mark's own
- * CLEAR is deferred to the end of the pill's 1.4s "Kept" window (redesign
- * §7.2 #13) rather than instant, so `change-pill-decoration.ts`'s own live
- * mark lookup keeps finding a position for the pill throughout — never
- * instant like the pre-redesign bar's own `keepAlfyChange` call used to be.
- */
-function handleKeepChange(changeId: string): void {
-	const pending = pendingChanges.get(changeId);
-	if (!pending) return;
-	pendingChanges = new Map(pendingChanges).set(changeId, {
-		...pending,
-		status: "kept",
+let undoing = false;
+async function undoChanges(ids: string[]): Promise<void> {
+	if (undoing || !editor || !undoChangeFn || !autosave) return;
+	const current = editor;
+	const saveLoop = autosave;
+	const undo = undoChangeFn;
+	const candidates = ids.flatMap((id) => {
+		const change = pendingChanges.get(id);
+		return change ? [change] : [];
 	});
-	announce($t("artifacts.document.change.keptNotice"));
-	void acknowledgeReview([pending.entry.blockId]);
-	void focusAfterKeep();
-	setTimeout(() => {
-		// F18: a pill on a line of its own takes that line with it; what is below
-		// comes up over a moment instead of by a line in one frame.
-		void removeChangePillSmoothly(documentBodyEl ?? document, changeId, () => {
-			if (editor && keepChangeFn) keepChangeFn(editor, changeId);
-			removePendingChange(changeId);
-		});
-	}, KEEP_SETTLE_MS);
-}
-
-/**
- * Undo: restores exactly this change's pre-edit text and treats that as a
- * USER edit — scheduled through the normal autosave path (T8's own rule),
- * not a second, silent write. Unlike Keep, the mark is gone the instant this
- * runs (`undoAlfyChange` replaces the whole node), so the pill's own fallback
- * anchor for the "Undone · Redo" window (redesign §7.2 #14) is the end of the
- * restored block — read AFTER Undo, since the restored text can be shorter
- * than what the mark covered and an earlier position would then point into
- * the next block. `appliedMarkdown` is captured first (from `blocks` state,
- * still showing the pre-undo, Alfy-applied text) — Redo's own restore
- * target, since nothing else keeps what Undo is about to overwrite.
- */
-function handleUndoChange(changeId: string): void {
-	if (!editor || !undoChangeFn) return;
-	const pending = pendingChanges.get(changeId);
-	if (!pending) return;
-	const appliedMarkdown = blocks.find(
-		(b) => b.id === pending.entry.blockId,
-	)?.markdown;
-	const appliedInsertedBlocks = (pending.entry.insertedBlockIds ?? []).flatMap(
-		(blockId) => {
-			const block = blocks.find((b) => b.id === blockId);
-			return block ? [{ blockId, markdown: block.markdown }] : [];
-		},
-	);
-	undoChangeFn(editor, {
-		...pending.entry,
-		isNewBlock: pending.isNewBlock,
-	});
-	const fallbackPos =
-		blockContentEndFn?.(editor, pending.entry.blockId) ?? undefined;
-	lastUndoneChangeId = changeId;
-	pendingChanges = new Map(pendingChanges).set(changeId, {
-		...pending,
-		status: "undone",
-		fallbackPos,
-		appliedMarkdown,
-		appliedInsertedBlocks,
-	});
-	announce($t("artifacts.document.change.undoneNotice"));
-	const canonical = currentCanonicalMarkdown();
-	if (canonical !== null) {
-		// Spec §4.2 item 6: "a version is recorded (\"Undid Alfy's change\")" —
-		// its own summary, not another anonymous "Edited".
-		autosave?.schedule(canonical, {
-			summaryKind: "undid_alfy_change",
-			summaryVersion: pending.alfyVersionNumber,
-		});
-		updateBlocksFromMarkdown(canonical);
-	}
-	void acknowledgeReview([pending.entry.blockId]);
-	const timer = setTimeout(() => removePendingChange(changeId), UNDO_SETTLE_MS);
-	undoSettleTimers.set(changeId, timer);
-}
-
-/**
- * Redo: reverses Undo within its own settle window — `redoChangeFn` sets the
- * block back to the captured `appliedMarkdown` and puts back the extra blocks
- * a multi-block change had added (`appliedInsertedBlocks`, captured by
- * `handleUndoChange` before Undo deleted them), then the block is re-marked
- * under the SAME `changeId` so the pill goes back to `"pending"`.
- */
-function handleRedoChange(changeId: string): void {
-	if (!editor || !redoChangeFn || !remarkChangeFn) return;
-	const pending = pendingChanges.get(changeId);
-	if (!pending || pending.status !== "undone") return;
-	// A Redo pressed on the pill itself: its button is about to be replaced by
-	// the pending pill's, and the focus it had would fall to <body>.
-	const focusWasOnPill = !!document.activeElement?.closest("[data-change-id]");
-	const timer = undoSettleTimers.get(changeId);
-	if (timer !== undefined) {
-		clearTimeout(timer);
-		undoSettleTimers.delete(changeId);
-	}
-	if (pending.appliedMarkdown !== undefined) {
-		redoChangeFn(editor, {
-			blockId: pending.entry.blockId,
-			appliedMarkdown: pending.appliedMarkdown,
-			insertedBlocks: pending.appliedInsertedBlocks,
-		});
-	}
-	remarkChangeFn(editor, changeId, pending.entry.blockId);
-	pendingChanges = new Map(pendingChanges).set(changeId, {
-		...pending,
-		status: "pending",
-		fallbackPos: undefined,
-	});
-	const canonical = currentCanonicalMarkdown();
-	if (canonical !== null) {
-		// Ruling 76 (A5): bringing Alfy's change back is a version that says so, as
-		// the Undo's says it was undone.
-		autosave?.schedule(canonical, {
-			summaryKind: "redid_alfy_change",
-			summaryVersion: pending.alfyVersionNumber,
-		});
-		updateBlocksFromMarkdown(canonical);
-	}
-	if (focusWasOnPill) void focusPillUndo(changeId);
-}
-
-/**
- * After a Redo pressed on the pill itself (Enter or Space on its button): the
- * pill is a fresh "pending" one and the focus fell to <body>. Puts it on the
- * new Undo — the button the reader had just pressed — so Undo and Redo can be
- * toggled from the keyboard without losing the place.
- */
-async function focusPillUndo(changeId: string): Promise<void> {
-	await tick();
-	for (const pill of documentBodyEl?.querySelectorAll<HTMLElement>(
-		"[data-change-id]",
-	) ?? []) {
-		if (pill.dataset.changeId !== changeId) continue;
-		pill.querySelector<HTMLButtonElement>(".alfy-change-bar-undo")?.focus();
-		return;
-	}
-}
-
-function removePendingChange(changeId: string): void {
-	const timer = undoSettleTimers.get(changeId);
-	if (timer !== undefined) {
-		clearTimeout(timer);
-		undoSettleTimers.delete(changeId);
-	}
-	const nextPending = new Map(pendingChanges);
-	nextPending.delete(changeId);
-	pendingChanges = nextPending;
-}
-
-/** Keep all / Undo all (redesign §4.2 item 6, the review bar) — every still-pending entry gets the SAME per-change handler a single Keep/Undo click would. */
-function handleKeepAllChanges(): void {
-	for (const [changeId, pending] of pendingChanges) {
-		if (pending.status === "pending") handleKeepChange(changeId);
+	if (candidates.length === 0) return;
+	undoing = true;
+	changePopover = null;
+	const undone: PendingAlfyChange[] = [];
+	try {
+		for (const change of candidates) {
+			const latest = blocks.find((block) => block.id === change.entry.blockId)?.markdown;
+			if (change.appliedMarkdown !== undefined && latest !== change.appliedMarkdown) continue;
+			if (undo(current, { ...change.entry, isNewBlock: change.isNewBlock })) undone.push(change);
+		}
+		const canonical = currentCanonicalMarkdown();
+		if (canonical === null || undone.length === 0) return;
+		for (const change of undone) {
+			saveLoop.schedule(canonical, {
+				summaryKind: "undid_alfy_change",
+				summaryVersion: change.alfyVersionNumber,
+			});
+		}
+		const saved = await saveLoop.flush();
+		if (!saved?.ok || editor !== current) return;
+		const next = new Map(pendingChanges);
+		for (const { entry } of undone) next.delete(entry.changeId);
+		pendingChanges = next;
+		await acknowledgeReview(undone.map(({ entry }) => entry.blockId));
+	} finally {
+		undoing = false;
 	}
 }
 
 function handleUndoAllChanges(): void {
-	for (const [changeId, pending] of pendingChanges) {
-		if (pending.status === "pending") handleUndoChange(changeId);
-	}
+	void undoChanges([...pendingChanges.keys()]);
 }
 
 // ---- G3: keyboard ----------------------------------------------------------
@@ -1179,47 +1007,13 @@ function caretBlockId(): string | null {
 	return typeof id === "string" ? id : null;
 }
 
-/**
- * Which change an Alfy-change chord acts on: the one whose pill has the focus,
- * else the one in the block the caret is in, else the one the review bar is
- * showing (Undo) or the one Undo ran on last (Redo), else the first. Only
- * changes in the state the chord needs — a pending change to undo, an undone
- * one (inside its "Undone · Redo" window) to redo — count.
- */
-function changeForChord(
-	status: "pending" | "undone",
-	target: HTMLElement | null,
-): string | null {
-	const matching = [...pendingChanges].filter(([, p]) => p.status === status);
-	if (matching.length === 0) return null;
-	const ids = new Set(matching.map(([id]) => id));
-	const pillId = target?.closest<HTMLElement>("[data-change-id]")?.dataset
-		.changeId;
-	if (pillId && ids.has(pillId)) return pillId;
-	const caretBlock = caretBlockId();
-	const atCaret = caretBlock
-		? matching.find(([, p]) => p.entry.blockId === caretBlock)
-		: undefined;
-	if (atCaret) return atCaret[0];
-	if (status === "pending") return pendingList[reviewIndex]?.[0] ?? matching[0][0];
-	if (lastUndoneChangeId && ids.has(lastUndoneChangeId)) {
-		return lastUndoneChangeId;
-	}
-	return matching[matching.length - 1][0];
-}
-
-/** `true` when there was a change for the chord to act on. */
-function runAlfyChangeShortcut(
-	action: "undo" | "redo",
-	target: HTMLElement | null,
-): boolean {
-	const changeId = changeForChord(
-		action === "undo" ? "pending" : "undone",
-		target,
-	);
-	if (!changeId) return false;
-	if (action === "undo") handleUndoChange(changeId);
-	else handleRedoChange(changeId);
+/** Undo the focused mark, the part with the caret, or the stepper selection. */
+function runAlfyChangeShortcut(action: "undo" | "redo", target: HTMLElement | null): boolean {
+	if (action !== "undo") return false;
+	const id = target?.closest<HTMLElement>("[data-alfy-change-id]")?.dataset.alfyChangeId ?? caretBlockId();
+	const current = id && pendingChanges.has(id) ? id : pendingList[reviewIndex]?.[0];
+	if (!current) return false;
+	void undoChanges([current]);
 	return true;
 }
 
@@ -1282,10 +1076,21 @@ async function seeChange(changeId: string): Promise<void> {
 	scrollToChangeFn(editor, changeId);
 }
 
-function handleSeeChange(): void {
-	if (refusalNotice?.firstAppliedChangeId) {
-		void seeChange(refusalNotice.firstAppliedChangeId);
+let showingRefusal = $state(false);
+async function handleShowRefused(): Promise<void> {
+	const id = refusalNotice?.refusedBlockIds[0] ?? typingKept[0];
+	if (!id) return;
+	const tab = mapBlocksToTabs(blocks, tabs).get(id);
+	if (tab && tab !== activeTabId) {
+		handleTabActivate(tab);
+		await tick();
 	}
+	for (const node of editorEl?.querySelectorAll<HTMLElement>("[data-block-id]") ?? []) {
+		if (node.dataset.blockId !== id) continue;
+		node.scrollIntoView({ block: "center" });
+		break;
+	}
+	showingRefusal = true;
 }
 
 // ---- Wave 2.5 Step 10: the review bar's own stepper ------------------------
@@ -1294,7 +1099,7 @@ function handleSeeChange(): void {
 // inserts in the SAME order the server returns, already sorted by which
 // Alfy version made them — `document-ops.ts`'s own `computePendingReviewBlocks`).
 let pendingList = $derived(
-	[...pendingChanges.entries()].filter(([, p]) => p.status === "pending"),
+	[...pendingChanges.entries()],
 );
 $effect(() => {
 	if (reviewIndex >= pendingList.length) {
@@ -1325,7 +1130,7 @@ let previousPendingCount = 0;
 $effect(() => {
 	const count = pendingList.length;
 	if (count > previousPendingCount) {
-		announce($t("artifacts.document.review.summary", { count }));
+		announce($t(count === 1 ? "artifacts.document.changes.titleOne" : "artifacts.document.changes.title", { count }));
 	}
 	previousPendingCount = count;
 });
@@ -1379,75 +1184,50 @@ async function restorePendingReview(
 	pendingReviewRestoreSettled = true;
 	if (!editor || pending.length === 0) return;
 
-	const nextPending = new Map(pendingChanges);
+	applyPendingChanges(pending, new Map(blocks.map((block) => [block.id, block])));
+}
+
+function applyPendingChanges(
+	pending: Awaited<ReturnType<typeof fetchDocumentReviewState>>,
+	serverBlocks: ReadonlyMap<string, DocumentBlock>,
+): void {
+	if (!editor) return;
+	for (const id of pendingChanges.keys()) keepChangeFn?.(editor, id);
+	pendingReviewRestoreSettled = true;
+	const next = new Map<string, PendingAlfyChange>();
+	const localById = new Map(blocks.map((block) => [block.id, block]));
 	for (const block of pending) {
-		const changeId = block.blockId;
-		if (!remarkChangeFn?.(editor, changeId, block.blockId)) continue;
-		nextPending.set(changeId, {
+		const pristine = serverBlocks.get(block.blockId)?.markdown;
+		const local = localById.get(block.blockId)?.markdown;
+		if (pristine === local) remarkChangeFn?.(editor, block.blockId, block.blockId, block.previousMarkdown);
+		next.set(block.blockId, {
 			entry: {
-				changeId,
-				blockId: block.blockId,
-				blockLabel: block.blockLabel,
-				previousMarkdown: block.previousMarkdown,
+				changeId: block.blockId, blockId: block.blockId,
+				blockLabel: block.blockLabel, previousMarkdown: block.previousMarkdown,
 			},
-			status: "pending",
+			appliedMarkdown: pristine,
 			isNewBlock: block.isNewBlock,
 			alfyVersionNumber: block.alfyVersionNumber,
 		});
 	}
-	pendingChanges = nextPending;
+	pendingChanges = next;
 }
 // ---- end ruling 61 ---------------------------------------------------------
 
 /** The pinned refusal card's own "Dismiss" — clears the card and its line's dashed rule together, so the two can never drift. */
 function dismissRefusalNotice(): void {
 	refusalNotice = null;
+	showingRefusal = false;
 	if (editor) setRefusedLinesFn?.(editor, null);
 }
 
-/**
- * The pinned refusal card's own "Ask again" (redesign §4.2 "Refusal") —
- * re-selects the refused line and scrolls to it, re-surfacing the selection
- * pill there (`selectAndScrollToBlockFn` sets the editor's own selection,
- * which `handleSelectionUpdate` already turns into a shown bubble — the SAME
- * flow the user would reach by selecting the text themselves), rather than
- * jumping straight into an open composer.
- */
-async function handleAskAgainRefusal(): Promise<void> {
-	const blockId = refusalNotice?.refusedBlockIds[0];
-	if (!blockId || !editor || !selectAndScrollToBlockFn) return;
-	// The card is listed wherever its line's tab is not showing too: a line
-	// in a section that is hidden cannot be selected until its tab is.
-	const targetTabId = mapBlocksToTabs(blocks, tabs).get(blockId);
-	if (targetTabId && targetTabId !== activeTabId) {
-		handleTabActivate(targetTabId);
-		await tick();
+function handleAskAgainRefusal(): void {
+	const id = refusalNotice?.refusedBlockIds[0] ?? typingKept[0];
+	const passage = blocks.find((block) => block.id === id)?.markdown;
+	if (passage && canQuoteToComposer && panelConversationId) {
+		requestComposerQuote(panelConversationId, { kind: "passage", text: passage, title });
 	}
-	selectAndScrollToBlockFn(editor, blockId);
-	dismissRefusalNotice();
 }
-// The refusal card's own data for the comment list: "your words win" reads as
-// one of the comment family, at its line's position (a sheet or drawer lists
-// it first) — no longer a banner above the text.
-const marginRefusal = $derived(
-	refusalNotice
-		? {
-				blockId: refusalNotice.refusedBlockIds[0] ?? null,
-				message: refusalNotice.message,
-				items: refusalNotice.items,
-				seeChangeLabel: refusalNotice.seeChangeLabel ?? undefined,
-				onSeeChange: refusalNotice.seeChangeLabel ? handleSeeChange : undefined,
-				askAgainLabel: refusalNotice.refusedBlockIds[0]
-					? $t("artifacts.document.comment.askAgain")
-					: undefined,
-				onAskAgain: refusalNotice.refusedBlockIds[0]
-					? handleAskAgainRefusal
-					: undefined,
-				dismissLabel: $t("artifacts.document.refused.dismiss"),
-				onDismiss: dismissRefusalNotice,
-			}
-		: null,
-);
 // ---- end T8 live ---------------------------------------------------------
 
 // ---- T12: the download sheet -----------------------------------------------
@@ -1491,62 +1271,12 @@ function handleDirty(): void {
 	onDirtyChange?.(true);
 }
 
-/**
- * Ruling 61: "a user's own edit to such a block acknowledges it" — server-side
- * this was already true after a reload (`document-ops.ts`'s own
- * `computePendingReviewBlocks` treats a later user-authored version as the
- * block's most recent change, which excludes it), but nothing told the LIVE
- * session the same thing: the pill and the review bar's own count kept
- * showing a change the user had, in effect, already resolved by typing over
- * it, and Undo would then restore the PRE-ALFY text, throwing the user's own
- * edit away with it (rd/review-2-5.md:141-148).
- *
- * Compares every still-pending block's hash before/after this update (`blocks`
- * state is still the PRE-update value here — the caller reassigns it right
- * after this returns); a block whose hash changed (edited) or that no longer
- * exists (deleted) is dropped from the live `pendingChanges` map — the same
- * `setChangePills` effect that renders the pills reacts to this — and its
- * mark cleared exactly as Keep does, immediately rather than through Keep's
- * own 1.4s settle window: there is no "Kept" feedback to show, since the user
- * never clicked anything.
- */
-function acknowledgePendingBlocksTouchedByUserEdit(
-	nextBlocks: DocumentBlock[],
-): void {
-	if (pendingChanges.size === 0) return;
-	const previousHashById = new Map(blocks.map((b) => [b.id, b.hash]));
-	const nextHashById = new Map(nextBlocks.map((b) => [b.id, b.hash]));
-
-	const touchedChangeIds: string[] = [];
-	const touchedBlockIds: string[] = [];
-	for (const [changeId, pending] of pendingChanges) {
-		if (pending.status !== "pending") continue;
-		const blockId = pending.entry.blockId;
-		const before = previousHashById.get(blockId);
-		if (before === undefined) continue; // nothing to compare against yet
-		if (nextHashById.get(blockId) === before) continue; // untouched
-		touchedChangeIds.push(changeId);
-		touchedBlockIds.push(blockId);
-	}
-	if (touchedChangeIds.length === 0) return;
-
-	const next = new Map(pendingChanges);
-	for (const changeId of touchedChangeIds) next.delete(changeId);
-	pendingChanges = next;
-
-	if (editor && keepChangeFn) {
-		for (const changeId of touchedChangeIds) keepChangeFn(editor, changeId);
-	}
-	void acknowledgeReview(touchedBlockIds);
-}
-
 function handleUpdate(): void {
 	updateActiveActionIds();
 	const canonical = currentCanonicalMarkdown();
 	if (canonical !== null) {
 		autosave?.schedule(canonical);
 		const nextBlocks = parseDocument(canonical, { mint: false }).blocks;
-		acknowledgePendingBlocksTouchedByUserEdit(nextBlocks);
 		// Keeps the margin's anchor resolution live as the user types, not just
 		// after the next full reload.
 		blocks = nextBlocks;
@@ -1561,6 +1291,7 @@ function handleSelectionUpdate(): void {
 
 function handleSaveResult(result: DocumentAutosaveResult, markdown: string): void {
 	if (result.ok) {
+		savedMarkdown = markdown;
 		if (typeof result.version === "number") versionNumber = result.version;
 		// RV-1B, coordinator item 6: remember what just landed, so the NEXT
 		// autosave's `baseHash` guards against a second tab's save that lands
@@ -1583,6 +1314,7 @@ function handleSaveResult(result: DocumentAutosaveResult, markdown: string): voi
 			break;
 		case "version_conflict":
 		case "stale":
+			if (heldForLanding || (alfyActivity?.artifactId === boundArtifactId && alfyActivity.toolName === "edit_artifact" && alfyActivity.status === "running")) break;
 			saveNotice = "conflict";
 			break;
 		default:
@@ -1626,7 +1358,8 @@ function reloadFromServer(): void {
 
 /** Steps the review to the first change still waiting, for History's "Review" link. */
 function showFirstPendingChange(): void {
-	const entry = pendingList[reviewIndex] ?? pendingList[0];
+	reviewIndex = 0;
+	const entry = pendingList[0];
 	if (entry) void seeChange(entry[0]);
 }
 
@@ -1673,6 +1406,7 @@ $effect(() => {
 		flush: flushNow,
 		reload: reloadFromServer,
 		reviewPending: showFirstPendingChange,
+		finishLanding,
 		readAloud: readAloudSource,
 	});
 });
@@ -2074,14 +1808,10 @@ async function runLoad(id: string): Promise<void> {
 		appendEmptyTabSectionFn = mod.appendEmptyTabSection;
 		loadMarkdownFn = mod.loadMarkdown;
 		readSelectionContextFn = mod.readSelectionAnchorContext;
-		applyAlfyChangesFn = mod.applyAlfyChanges;
 		keepChangeFn = mod.keepChange;
 		undoChangeFn = mod.undoChange;
-		redoChangeFn = mod.redoChange;
 		remarkChangeFn = mod.remarkChange;
-		blockContentEndFn = mod.blockContentEnd;
 		scrollToChangeFn = mod.scrollToChange;
-		setChangePillsFn = mod.setChangePills;
 		summarizeRefusalsFn = mod.summarizeRefusals;
 		refusalReasonI18nKeyFn = mod.refusalReasonI18nKey;
 		setCommentAnchorsFn = mod.setCommentAnchors;
@@ -2090,8 +1820,6 @@ async function runLoad(id: string): Promise<void> {
 		setSelectionPendingFn = mod.setSelectionPending;
 		markQuotedSelectionFn = mod.markQuotedSelection;
 		setRefusedLinesFn = mod.setRefusedLines;
-		blockRectFn = mod.blockRect;
-		selectAndScrollToBlockFn = mod.selectAndScrollToBlock;
 		// A fresh document (a new id, or a retry of this one) starts with no
 		// leftover marks or notice from whatever was open before (the shimmer
 		// itself is fully derived by the `alfyActivity` effect above, so it
@@ -2110,6 +1838,8 @@ async function runLoad(id: string): Promise<void> {
 		revealCommentRequest = null;
 		versionNumber = detail.artifact.versionNumber;
 		knownBodyHash = detail.artifact.bodyHash;
+		savedMarkdown = serializeDocument(parseDocument(detail.artifact.body ?? "", { mint: false }).blocks);
+		landingSummary = detail.versions.find((version) => version.author === "alfy")?.summary ?? undefined;
 		tabs = documentTabsFromCardMetadata(detail.artifact.metadata);
 		activeTabId = tabs[0]?.id ?? "";
 		comments = detail.comments;
@@ -2125,11 +1855,6 @@ async function runLoad(id: string): Promise<void> {
 			onSelectionUpdate: handleSelectionUpdate,
 			onEmptyChange: (empty) => {
 				documentEmpty = empty;
-			},
-			changePillCallbacks: {
-				onKeep: handleKeepChange,
-				onUndo: handleUndoChange,
-				onRedo: handleRedoChange,
 			},
 			onTabIntoSelectionPill: focusSelectionPill,
 		});
@@ -2252,29 +1977,6 @@ $effect(() => {
 	}
 });
 
-/**
- * Wave 2.5 Step 10: pushes the CURRENT pending/kept/undone list into the
- * editor's own widget-decoration plugin whenever it changes — the one write
- * side `change-pill-decoration.ts` reads from (`setChangePillsFn` is `null`
- * until the lazy editor module resolves; nothing to decorate before that
- * anyway, same guard as the comment-anchor effect above).
- */
-$effect(() => {
-	const entries: ChangePillEntry[] = [...pendingChanges.entries()].map(
-		([changeId, pending]) => ({
-			changeId,
-			blockId: pending.entry.blockId,
-			status: pending.status,
-			commentCount: 0,
-			blockLabel: pending.entry.blockLabel,
-			fallbackPos: pending.fallbackPos,
-		}),
-	);
-	if (editor && setChangePillsFn) {
-		setChangePillsFn(editor, entries);
-	}
-});
-
 /** Quote button ("goes to the anchor", Wave 2.5 Step 6) — MarginPanel already resolved this thread's own live position; this only asks the editor to scroll to and flash it. */
 function handleGotoCommentAnchor(
 	blockId: string,
@@ -2321,6 +2023,16 @@ function handleEditorAnchorHoverOut(event: Event): void {
 
 let focusCommentRequestToken = 0;
 
+function openMarkedChange(event: Event): void {
+	const target = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-alfy-change-id]") : null;
+	const id = target?.dataset.alfyChangeId;
+	if (!target || !id || !pendingChanges.has(id)) return;
+	if (event instanceof KeyboardEvent && event.key !== "Enter" && event.key !== " ") return;
+	event.preventDefault();
+	if (event instanceof KeyboardEvent) event.stopPropagation();
+	changePopover = { id, anchor: target };
+}
+
 function handleEditorAnchorActivate(event: Event): void {
 	const target = findCommentAnchorTarget(event);
 	const commentId = target?.getAttribute("data-comment-anchor-id");
@@ -2361,6 +2073,8 @@ $effect(() => {
 	host.addEventListener("focusin", handleEditorAnchorHoverIn);
 	host.addEventListener("focusout", handleEditorAnchorHoverOut);
 	host.addEventListener("click", handleEditorAnchorActivate);
+	host.addEventListener("click", openMarkedChange);
+	host.addEventListener("keydown", openMarkedChange, true);
 	host.addEventListener("keydown", handleEditorAnchorKeydown);
 	return () => {
 		host.removeEventListener("mouseover", handleEditorAnchorHoverIn);
@@ -2368,6 +2082,8 @@ $effect(() => {
 		host.removeEventListener("focusin", handleEditorAnchorHoverIn);
 		host.removeEventListener("focusout", handleEditorAnchorHoverOut);
 		host.removeEventListener("click", handleEditorAnchorActivate);
+		host.removeEventListener("click", openMarkedChange);
+		host.removeEventListener("keydown", openMarkedChange, true);
 		host.removeEventListener("keydown", handleEditorAnchorKeydown);
 	};
 });
@@ -2475,7 +2191,7 @@ function saveNoticeText(notice: SaveNotice): string {
 		     to sit here too; it is a card in the comment list now, beside the line
 		     it is about.) -->
 		{#if alfyWriting !== null}
-			<div class="document-working-slot" transition:workingSlide={{ duration: MOTION_DURATION.standard }}>
+			<div class="document-working-slot work-strip" transition:workingSlide={{ duration: MOTION_DURATION.standard }}>
 				<AlfyWriting summary={alfyWriting.summary} />
 			</div>
 		{/if}
@@ -2592,19 +2308,8 @@ function saveNoticeText(notice: SaveNotice): string {
 							/>
 						{/if}
 					{/if}
-					<!-- Wave 2.5 Step 10 / Review 2.5 (rd/review-2-5.md:98-108): the
-					     review bar, "at the bottom of the text column" (redesign
-					     §4.2 item 5, §8). The pill itself is no longer rendered
-					     here — Step 10 moved it into the editor's own DOM as a
-					     ProseMirror widget decoration (`change-pill-decoration.ts`).
-					     Nested INSIDE `.document-content-text` (not a sibling grid
-					     item of it) on purpose: `position: sticky` needs to be a
-					     normal-flow descendant of the scrolling ancestor
-					     (`.document-content`) to stick within its viewport, and
-					     nesting it here also confines its width to the text
-					     column alone — it used to span both grid columns and cover
-					     the rail's last rows (see this class's own CSS comment). -->
-					{#if pendingList.length > 0}
+					<!-- A sticky landing bar within the scrolling text column. -->
+					{#if pendingList.length > 0 || refusalNotice || typingKept.length > 0}
 						<div
 							class="document-review-bar-slot"
 							bind:this={reviewBarSlotEl}
@@ -2618,9 +2323,13 @@ function saveNoticeText(notice: SaveNotice): string {
 								currentIndex={reviewIndex}
 								onPrev={handleReviewPrev}
 								onNext={handleReviewNext}
-								onKeepAll={handleKeepAllChanges}
+								onDone={() => void finishLanding()}
+								{landingSummary}
+								refusalLine={refusalNotice?.message}
+								typingLine={typingKept.length > 0 ? $t(typingKept.length === 1 ? 'artifacts.document.changes.typingKeptOne' : 'artifacts.document.changes.typingKept', { count: typingKept.length }) : undefined}
+								onAskAgain={showingRefusal && canQuoteToComposer ? handleAskAgainRefusal : undefined}
 								onUndoAll={handleUndoAllChanges}
-								onSeeRefused={refusalNotice ? handleSeeChange : undefined}
+								onSeeRefused={refusalNotice || typingKept.length > 0 ? () => void handleShowRefused() : undefined}
 							/>
 						</div>
 					{/if}
@@ -2658,8 +2367,7 @@ function saveNoticeText(notice: SaveNotice): string {
 						resolutions={commentResolutions}
 						{tabs}
 						{activeTabId}
-						refusal={marginRefusal}
-						{activeCommentId}
+								{activeCommentId}
 						focusRequest={focusCommentRequest}
 						revealRequest={revealCommentRequest}
 						onEdit={editNote}
@@ -2681,8 +2389,7 @@ function saveNoticeText(notice: SaveNotice): string {
 					resolutions={commentResolutions}
 					{tabs}
 					{activeTabId}
-					refusal={marginRefusal}
-					{activeCommentId}
+						{activeCommentId}
 					focusRequest={focusCommentRequest}
 					onEdit={editNote}
 					onDelete={removeNote}
@@ -2700,6 +2407,19 @@ function saveNoticeText(notice: SaveNotice): string {
 		{/if}
 	</div>
 </div>
+
+{#if changePopover}
+	{@const change = pendingChanges.get(changePopover.id)}
+	{#if change}
+		<ChangePopover
+			anchor={changePopover.anchor}
+			summary={landingSummary}
+			previous={change.entry.previousMarkdown}
+			onUndo={() => void undoChanges([change.entry.changeId])}
+			onClose={() => (changePopover = null)}
+		/>
+	{/if}
+{/if}
 
 <style>
 	.document-body {
@@ -3280,6 +3000,7 @@ function saveNoticeText(notice: SaveNotice): string {
 	   the resting state per §7.3 ("no movement... jump to the final state"). */
 	.document-editor-host :global(.document-content .alfy-change) {
 		background-color: var(--alfy-mark);
+		cursor: pointer;
 		border-radius: 2px;
 		box-shadow: inset 0 -2px 0 var(--accent);
 	}

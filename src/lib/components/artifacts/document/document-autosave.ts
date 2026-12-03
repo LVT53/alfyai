@@ -18,7 +18,62 @@
  *     never be retried on every keystroke.
  */
 
+import {
+	parseDocument,
+	serializeDocument,
+} from "$lib/shared/artifact-document/blocks";
 import type { SaveSummaryKind } from "$lib/shared/artifacts/version-summaries";
+
+/**
+ * Overlay local block changes on a newer server version. Blocks the reader
+ * left alone come from the server, including any parts Alfy inserted.
+ */
+export function rebaseDocumentTyping(
+	base: string,
+	local: string,
+	remote: string,
+) {
+	const baseline = parseDocument(base, { mint: false }).blocks;
+	const typed = parseDocument(local, { mint: false }).blocks;
+	const incoming = parseDocument(remote, { mint: false }).blocks;
+	const before = new Map(baseline.map((block) => [block.id, block]));
+	const edited = new Map(typed.map((block) => [block.id, block]));
+	const after = new Map(incoming.map((block) => [block.id, block]));
+	const conflicts: string[] = [];
+	for (const block of baseline) {
+		const mine = edited.get(block.id);
+		const theirs = after.get(block.id);
+		if (
+			mine?.hash !== block.hash &&
+			theirs?.hash !== block.hash &&
+			mine?.hash !== theirs?.hash
+		) {
+			conflicts.push(block.id);
+		}
+	}
+	const merged = incoming.flatMap((block) => {
+		const original = before.get(block.id);
+		const mine = edited.get(block.id);
+		return original && mine?.hash !== original.hash
+			? mine
+				? [mine]
+				: []
+			: [block];
+	});
+	let insertAt = 0;
+	for (const block of typed) {
+		const existing = merged.findIndex((entry) => entry.id === block.id);
+		if (existing >= 0) insertAt = existing + 1;
+		else if (
+			!before.has(block.id) ||
+			before.get(block.id)?.hash !== block.hash
+		) {
+			merged.splice(insertAt, 0, block);
+			insertAt += 1;
+		}
+	}
+	return { markdown: serializeDocument(merged), conflicts };
+}
 
 export interface DocumentAutosaveResult {
 	ok: boolean;
@@ -79,6 +134,7 @@ export function createDocumentAutosave(options: {
 	let pendingSummaryVersion: number | undefined;
 	let pendingSummaryFromVersion: number | undefined;
 	let stopped = false;
+	let generation = 0;
 	let inFlight: Promise<DocumentAutosaveResult> | null = null;
 
 	function clearTimer(): void {
@@ -94,11 +150,12 @@ export function createDocumentAutosave(options: {
 	): Promise<DocumentAutosaveResult> {
 		// Called with the markdown alone when there is nothing more to say, so a
 		// plain autosave reaches `save` exactly as it always has.
+		const saveGeneration = generation;
 		const run = (
 			saveOptions ? options.save(markdown, saveOptions) : options.save(markdown)
 		).then(
 			(result) => {
-				options.onResult?.(result, markdown);
+				if (saveGeneration === generation) options.onResult?.(result, markdown);
 				return result;
 			},
 			(error: unknown) => {
@@ -109,14 +166,14 @@ export function createDocumentAutosave(options: {
 					ok: false,
 					reason: "offline",
 				};
-				options.onResult?.(result, markdown);
+				if (saveGeneration === generation) options.onResult?.(result, markdown);
 				void error;
 				return result;
 			},
 		);
 		inFlight = run;
 		const result = await run;
-		inFlight = null;
+		if (inFlight === run) inFlight = null;
 		return result;
 	}
 
@@ -191,6 +248,7 @@ export function createDocumentAutosave(options: {
 		},
 		stop() {
 			stopped = true;
+			generation += 1;
 			clearTimer();
 			pending = null;
 			pendingSummaryKind = undefined;

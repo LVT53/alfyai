@@ -19,7 +19,7 @@ import SectionDrawing from "./SectionDrawing.svelte";
 import { SECTION_DRAWING_SPOTS } from "./section-drawing-spots";
 
 // The dictionary keys a drawing reads, recorded as it renders. Two controls can
-// share a word (the Document's Keep pill and the review bar's both say "Keep"),
+// share a word (a word appears on several controls),
 // so the words on screen cannot say which control a drawing follows; the keys do.
 const asked = vi.hoisted(() => new Set<string>());
 vi.mock("$lib/i18n", async (importOriginal) => {
@@ -105,8 +105,7 @@ describe("the guide's drawings", () => {
 	});
 
 	// The keys of the controls each drawing depicts, so a reworded control
-	// rewords its drawing. Make's Keep and Undo are the inline pill's
-	// (`ChangeBar.svelte`), not the review bar's. Where two controls of one
+	// rewords its drawing. Make's Undo all and Done follow the Document's landing bar. Where two controls of one
 	// drawing say the same word (the Knowledge Base's "Documents" tab and its
 	// Documents chip), both keys are listed and the word is on screen twice.
 	//
@@ -145,8 +144,8 @@ describe("the guide's drawings", () => {
 		],
 		make: [
 			"artifacts.panel.crumb",
-			"artifacts.document.change.keep",
-			"artifacts.document.change.undo",
+			"artifacts.document.changes.done",
+			"artifacts.document.changes.undoAll",
 			"fileProduction.open",
 		],
 		knowsYou: [
