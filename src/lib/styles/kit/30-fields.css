@@ -643,11 +643,47 @@
 	justify-content: flex-end;
 	gap: 0.5rem;
 }
+.setting--link {
+	align-items: center;
+	width: calc(100% + 1rem);
+	min-height: 44px;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	text-align: start;
+	cursor: pointer;
+}
+
+.setting--link :is(.setting-label, .setting-help) {
+	display: block;
+}
+
+.setting-end {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--space-xs);
+	color: var(--text-muted);
+	font-size: var(--text-sm);
+}
+
+.setting--link:focus-visible {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: 2px;
+}
+
+@media (max-width: 639px) {
+	.setting-end-text {
+		display: none;
+	}
+}
+
 /* A row whose control is a switch or a button: centre the row on it (a phone row is 56px). */
 .setting--center {
 	align-items: center;
 }
 @media (max-width: 639px) {
+	.setting--link,
 	.setting--center {
 		min-height: 56px;
 	}

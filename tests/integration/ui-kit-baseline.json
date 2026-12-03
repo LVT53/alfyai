@@ -270,7 +270,6 @@
 			".account-name-field:not(:has(.input-status.is-shown)) .input",
 			"padding-inline-end"
 		],
-		["restyle", ".activity-details-link .setting-help", "display"],
 		["restyle", ".skills-settings-link .setting-text > span", "display"]
 	],
 	"src/routes/(app)/settings/_components/SettingsSystemAnalytics.svelte": [

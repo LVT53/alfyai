@@ -259,6 +259,22 @@ describe("SettingsProfileTab — the six cards", () => {
 		expect(onOpenDeleteModal).toHaveBeenCalledOnce();
 	});
 
+	it("gives the email and password rows one whole-row action and the photo a compact Change button", () => {
+		renderTab();
+		const photo = screen.getByRole("button", { name: "Change photo" });
+		expect(photo).toHaveTextContent(/^Change$/);
+		expect(photo).toHaveClass("btn-sm");
+		const email = screen.getByRole("button", { name: "Change email" });
+		expect(email).toHaveTextContent(baseProps.savedEmail);
+		for (const row of [
+			email,
+			screen.getByRole("button", { name: "Change password" }),
+		]) {
+			expect(row).toHaveClass("setting--link");
+			expect(row.querySelector(".setting-end svg")).toBeTruthy();
+		}
+	});
+
 	it("opens the photo editor from the photo row", async () => {
 		const onOpenPictureEditor = vi.fn();
 		renderTab({ onOpenPictureEditor });

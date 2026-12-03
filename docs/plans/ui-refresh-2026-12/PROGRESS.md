@@ -268,3 +268,5 @@ V26 and V27. Advanced and Diagnostics use shared cards, search fields and full-h
 V28. Shared tab labels have their intrinsic width, and inactive tabs have a hover fill. admin-control-layout.spec.ts checks clipping, desktop hover and touch selection. All eight cells were inspected.
 
 V12 follow-up. At 320 by 364 visible pixels the trigger previously missed its 44 px clearance by two pixels. The compact toolbar leaves room for the selection control. The placement suite passed all 26 tests. Rechecking actual centre taps on the production build.
+
+Settings S5. Photo uses the compact Change action. Email and Password open their sheets from the full row and retain their accessible action names. Verified both sheets and the compact photo action in all eight cells. Settings and conventions suites passed 113 tests.

@@ -2001,6 +2001,8 @@ const settingsDict = {
 		"profileTab.learnFromChats": "Learn from our chats",
 		"profileTab.seeRemembers": "See what Alfy remembers",
 
+		"account.email": "Email",
+		"account.change": "Change",
 		"account.photo": "Photo",
 		"account.photoHelp": "Shown next to your name.",
 		"account.changePhoto": "Change photo",
@@ -4253,6 +4255,8 @@ const settingsDict = {
 		"profileTab.learnFromChats": "Tanulás a beszélgetéseinkből",
 		"profileTab.seeRemembers": "Mit jegyzett meg Alfy",
 
+		"account.email": "E-mail",
+		"account.change": "Módosítás",
 		"account.photo": "Fotó",
 		"account.photoHelp": "A neved mellett jelenik meg.",
 		"account.changePhoto": "Fotó módosítása",

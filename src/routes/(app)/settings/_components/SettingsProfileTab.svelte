@@ -418,9 +418,11 @@ function handlePersonalitySelect(event: Event) {
 							<p class="setting-help">{$t('account.photoHelp')}</p>
 						</div>
 					</div>
-					<button type="button" class="btn-secondary account-action" aria-haspopup="dialog" onclick={onOpenPictureEditor}>
-						{$t('account.changePhoto')}
-					</button>
+					<div class="setting-control">
+						<button type="button" class="btn-secondary btn-sm btn-touch" aria-label={$t('account.changePhoto')} aria-haspopup="dialog" onclick={onOpenPictureEditor}>
+							{$t('account.change')}
+						</button>
+					</div>
 				</div>
 				<div class="setting setting--stack setting--center">
 					<div class="setting-text">
@@ -455,31 +457,27 @@ function handlePersonalitySelect(event: Event) {
 						</div>
 					</div>
 				</div>
-				<div class="setting setting--center">
-					<div class="setting-text">
-						<p class="setting-label">{$t('settings_emailAddress')}</p>
-						<p class="setting-help account-email" title={savedEmail}>{savedEmail}</p>
-					</div>
-					<button type="button" class="btn-secondary account-action" aria-haspopup="dialog" onclick={() => openAccountSheet('email')}>
-						{$t('account.changeEmail')}
-					</button>
-				</div>
-				<div class="setting setting--center">
-					<div class="setting-text">
-						<p class="setting-label">{$t('account.password')}</p>
-						<div class="setting-help" role="status">
-							{#if passwordChanged}
+				<button type="button" class="setting setting--link" aria-label={$t('account.changeEmail')} aria-describedby="account-current-email" aria-haspopup="dialog" onclick={() => openAccountSheet('email')}>
+					<span class="setting-text">
+						<span class="setting-label">{$t('account.email')}</span>
+						<span class="setting-help account-email" id="account-current-email" title={savedEmail}>{savedEmail}</span>
+					</span>
+					<span class="setting-end"><span class="setting-end-text">{$t('account.change')}</span><ChevronRight size={16} aria-hidden="true" /></span>
+				</button>
+				<button type="button" class="setting setting--link" aria-label={$t('account.changePassword')} aria-haspopup="dialog" onclick={() => openAccountSheet('password')}>
+					<span class="setting-text">
+						<span class="setting-label">{$t('account.password')}</span>
+						{#if passwordChanged}
+							<span class="setting-help" role="status">
 								{$t('settings_passwordChanged')}
 								{#if signedOutOtherDevices > 0}
-									<p data-testid="account-signed-out-others">{$t('profileTab.signedOutOtherDevices')}</p>
+									<span data-testid="account-signed-out-others">{$t('profileTab.signedOutOtherDevices')}</span>
 								{/if}
-							{/if}
-						</div>
-					</div>
-					<button type="button" class="btn-secondary account-action" aria-haspopup="dialog" onclick={() => openAccountSheet('password')}>
-						{$t('account.changePassword')}
-					</button>
-				</div>
+							</span>
+						{/if}
+					</span>
+					<span class="setting-end"><span class="setting-end-text">{$t('account.changePassword')}</span><ChevronRight size={16} aria-hidden="true" /></span>
+				</button>
 				<TwoStepSettingsRow status={twoStep} onChanged={(next) => onTwoStepChanged?.(next)} />
 			</div>
 		</section>
@@ -864,7 +862,7 @@ function handlePersonalitySelect(event: Event) {
 			{:else}
 				<p class="setting-help">{$t('profileTab.activityEmpty')}</p>
 			{/if}
- <a href="/settings/activity" class="setting setting--link activity-details-link" data-testid="activity-open">
+ <a href="/settings/activity" class="setting setting--link" data-testid="activity-open">
   <span class="setting-text"><span class="setting-label setting-label--hover">{$t("profileTab.activityOpen")}</span><span class="setting-help">{$t("analytics.detailsHelp")}</span></span>
   <span class="setting-end"><ChevronRight size={16} aria-hidden="true" /></span>
  </a>
@@ -1010,10 +1008,6 @@ function handlePersonalitySelect(event: Event) {
 		min-width: 0;
 		gap: var(--space-sm);
 	}
-	.account-action {
-		min-height: 44px;
-		flex-shrink: 0;
-	}
 	.account-email {
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -1092,8 +1086,6 @@ function handlePersonalitySelect(event: Event) {
 	}
 
  .activity-summary-stats { margin-bottom: var(--space-md); }
- .activity-details-link { display: flex; justify-content: space-between; align-items: center; min-height: 44px; gap: var(--space-sm); color: var(--text-primary); }
- .activity-details-link .setting-help { display: block; }
 
 	/* ── Danger card ───────────────────────────────────────────────────── */
 	.danger-title {
