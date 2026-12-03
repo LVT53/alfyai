@@ -334,7 +334,7 @@ function openDocument(item: MessageEvidenceItem) {
 <div class="evidence-shell" bind:this={container}>
 	<button
 		type="button"
-		class="evidence-toggle"
+		class="evidence-toggle btn-touch"
 		aria-expanded={expanded}
 		onclick={toggle}
 	>

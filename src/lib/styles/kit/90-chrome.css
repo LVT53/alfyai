@@ -57,7 +57,7 @@
 
 .sb-pair [aria-current="page"],
 .sb-rail-action [aria-current="page"] {
-	color: var(--accent);
+	color: var(--accent-text);
 	background: var(--accent-tint);
 }
 

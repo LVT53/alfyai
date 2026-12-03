@@ -667,16 +667,31 @@ test.describe("the row's time is centred when no review pill is drawn (W12)", ()
 			await expect(
 				row.locator(".artifact-row-pill-reviewed, .artifact-row-pill"),
 			).toHaveCount(0);
-			await expect(row.locator(".artifact-row-end")).toHaveClass(
-				/artifact-row-end-chevron/,
-			);
+
 			const box = await row.boundingBox();
 			const time = await row.locator(".artifact-row-time").boundingBox();
 			if (!box || !time) throw new Error("Row and time should be laid out.");
 			expect(
 				Math.abs(box.y + box.height / 2 - time.y - time.height / 2),
 			).toBeLessThanOrEqual(2);
+			const rest = await row.evaluate(
+				(element) => getComputedStyle(element).backgroundColor,
+			);
+			await row.hover();
+			await expect(row).not.toHaveCSS("background-color", rest);
+			await expect(row.locator(".artifact-row-end svg")).toHaveCount(0);
 		}
+		await plain.click();
+		const panel = panelShell(page);
+		const title = panel.locator(".artifact-panel-header-title:visible");
+		await expect(title).toHaveText("Plain plan");
+		await panel.locator(".artifact-panel-header-crumb:visible").click();
+		await page.keyboard.press("Tab");
+		await pending.focus();
+		await expect(pending).toBeFocused();
+		await expect(pending).not.toHaveCSS("box-shadow", "none");
+		await pending.press("Enter");
+		await expect(title).toHaveText("Pending plan");
 	});
 });
 
@@ -720,6 +735,15 @@ test.describe("the landing's project card says all of what it knows (F28)", () =
 			const card = page.getByTestId("home-project-card").first();
 			await expect(card).toBeVisible({ timeout: 30_000 });
 			const stats = card.getByTestId("home-project-stats");
+			const words = await stats.evaluate((element) => {
+				const range = document.createRange();
+				range.selectNodeContents(element);
+				const bounds = element.getBoundingClientRect();
+				return [...range.getClientRects()].every(
+					(rect) => rect.right <= bounds.right + 1,
+				);
+			});
+			expect(words, "every word fits inside its card").toBe(true);
 			await expect(stats).toContainText("1 beszélgetés");
 			await expect(stats).toContainText("aktív:");
 			const cut = await stats.evaluate((element) => ({

@@ -1075,7 +1075,7 @@ function toggleFullReasoning(): void {
 	<div class="thinking-header-row">
 		<button
 			type="button"
-			class="thinking-header"
+			class="thinking-header btn-touch"
 			onclick={toggle}
 			aria-expanded={expanded}
 		>

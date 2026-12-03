@@ -179,7 +179,11 @@ button.chip {
 	gap: var(--space-xs);
 	padding: 2px var(--space-sm);
 	border-radius: var(--radius-full);
-	color: var(--status-ink, var(--text-muted));
+	color: color-mix(
+		in srgb,
+		var(--status-ink, var(--text-muted)) 86%,
+		var(--text-primary)
+	);
 	background: color-mix(
 		in srgb,
 		var(--status-ink, var(--text-muted)) 14%,
@@ -194,10 +198,10 @@ button.chip {
 	content: none;
 }
 .chip--success {
-	--status-ink: var(--success);
+	--status-ink: var(--success-text);
 }
 .chip--warning {
-	--status-ink: var(--warning);
+	--status-ink: var(--warning-text);
 }
 .chip--danger {
 	--status-ink: var(--danger);
