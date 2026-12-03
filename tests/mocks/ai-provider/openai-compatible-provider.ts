@@ -701,8 +701,11 @@ function buildEditArtifactToolCallStreamResponse(
 				// Deliberately wrong: this op is refused as block_changed —
 				// the fake model has no way to know the real hash, which is
 				// exactly the point (a hash it never read must never apply).
-				baseHash: "stale-hash-the-model-never-actually-read",
-				text: "This should never land.",
+				baseHash:
+					payload.secondBaseHash ?? "stale-hash-the-model-never-actually-read",
+				text: payload.secondBaseHash
+					? "Book the flight on Monday."
+					: "This should never land.",
 			},
 		],
 	};
@@ -738,7 +741,7 @@ function buildEditArtifactToolCallStreamResponse(
 	]);
 }
 
-function buildEditArtifactFinalStreamResponse(): Response {
+function buildEditArtifactFinalStreamResponse(appliedBoth = false): Response {
 	const chunkBase = {
 		id: "chatcmpl_fake_edit_artifact_final_stream",
 		object: "chat.completion.chunk",
@@ -751,7 +754,11 @@ function buildEditArtifactFinalStreamResponse(): Response {
 			choices: [
 				{
 					index: 0,
-					delta: { content: AI_SMOKE_EDIT_ARTIFACT_FINAL_TEXT },
+					delta: {
+						content: appliedBoth
+							? "Applied changes to both blocks."
+							: AI_SMOKE_EDIT_ARTIFACT_FINAL_TEXT,
+					},
 					finish_reason: null,
 				},
 			],
@@ -1942,10 +1949,12 @@ export function createOpenAICompatibleProviderHarness(
 					);
 				}
 				if (bodyAsksForEditArtifact(body)) {
-					if (hasToolResultMessage(body)) {
-						return buildEditArtifactFinalStreamResponse();
-					}
 					const payload = findEditArtifactPayload(body);
+					if (hasToolResultMessage(body)) {
+						return buildEditArtifactFinalStreamResponse(
+							Boolean(payload?.secondBaseHash),
+						);
+					}
 					if (payload) return buildEditArtifactToolCallStreamResponse(payload);
 					return buildTextStreamResponse();
 				}

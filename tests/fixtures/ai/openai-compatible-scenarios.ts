@@ -78,6 +78,8 @@ export interface EditArtifactScenarioPayload {
 	applyBaseHash: string;
 	/** Its hash is deliberately wrong — this op is refused as `block_changed`. */
 	refuseBlockId: string;
+	/** When present, apply the second block too. */
+	secondBaseHash?: string;
 }
 
 export function encodeEditArtifactScenarioPayload(
@@ -88,6 +90,7 @@ export function encodeEditArtifactScenarioPayload(
 		`applyId:${payload.applyBlockId}`,
 		`applyHash:${payload.applyBaseHash}`,
 		`refuseId:${payload.refuseBlockId}`,
+		...(payload.secondBaseHash ? [`secondHash:${payload.secondBaseHash}`] : []),
 	].join("|");
 }
 
@@ -95,7 +98,7 @@ export function decodeEditArtifactScenarioPayload(
 	text: string,
 ): EditArtifactScenarioPayload | null {
 	const match = text.match(
-		/aid:([\w-]+)\|applyId:([\w-]+)\|applyHash:([\w-]+)\|refuseId:([\w-]+)/,
+		/aid:([\w-]+)\|applyId:([\w-]+)\|applyHash:([\w-]+)\|refuseId:([\w-]+)(?:\|secondHash:([\w-]+))?/,
 	);
 	if (!match) return null;
 	return {
@@ -103,6 +106,7 @@ export function decodeEditArtifactScenarioPayload(
 		applyBlockId: match[2],
 		applyBaseHash: match[3],
 		refuseBlockId: match[4],
+		secondBaseHash: match[5],
 	};
 }
 
