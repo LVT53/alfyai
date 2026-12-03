@@ -81,6 +81,12 @@
 	min-height: max(48px, var(--control-h));
 }
 
+.input--verification {
+	font-family: var(--font-mono);
+	letter-spacing: 0.18em;
+	font-variant-numeric: tabular-nums;
+}
+
 .input-sm {
 	min-height: max(var(--control-h-sm), var(--hit));
 	padding: 0.2rem 0.5rem;

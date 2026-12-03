@@ -754,7 +754,7 @@ function capabilityAbout(capability: string): string {
 												<span>{path}</span>
 												<button
 													type="button"
-													class="folder-chip-remove"
+													class="btn-icon-bare btn-sm"
 													aria-label={$t('connections.writeAllowlist.removeA11y', { path })}
 													onclick={() => removeAllowlistEntry(conn, path)}
 												>
@@ -831,7 +831,7 @@ function capabilityAbout(capability: string): string {
 									     now, not a bare plus glyph. -->
 									<button
 										type="button"
-										class="folder-add-btn"
+										class="btn-secondary btn-sm btn-touch"
 										onclick={() => addAllowlistEntry(conn)}
 									>
 										<Plus size={12} strokeWidth={2.2} aria-hidden="true" />
@@ -1219,30 +1219,6 @@ function capabilityAbout(capability: string): string {
 		color: var(--text-secondary);
 	}
 
-	.folder-chip-remove {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 1rem;
-		height: 1rem;
-		border: none;
-		background: transparent;
-		border-radius: 9999px;
-		color: var(--text-muted);
-		cursor: pointer;
-		transition: color var(--duration-standard) var(--ease-out), background var(--duration-standard) var(--ease-out);
-	}
-
-	.folder-chip-remove:hover {
-		color: var(--danger);
-		background: color-mix(in srgb, var(--danger) 12%, transparent);
-	}
-
-	.folder-chip-remove:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
-	}
-
 	.folder-add {
 		display: flex;
 		gap: 0.5rem;
@@ -1252,32 +1228,6 @@ function capabilityAbout(capability: string): string {
 		position: relative;
 		flex: 1 1 auto;
 		min-width: 0;
-	}
-
-	.folder-add-btn {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.3125rem;
-		flex-shrink: 0;
-		padding: 0.375rem 0.625rem;
-		border-radius: var(--radius-md);
-		border: 1px solid var(--border-default);
-		background: var(--surface-page);
-		font-size: 0.75rem;
-		color: var(--text-secondary);
-		white-space: nowrap;
-		cursor: pointer;
-		transition: border-color var(--duration-standard) var(--ease-out), color var(--duration-standard) var(--ease-out);
-	}
-
-	.folder-add-btn:hover {
-		border-color: var(--accent);
-		color: var(--accent);
-	}
-
-	.folder-add-btn:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
 	}
 
 	.folder-suggestions {

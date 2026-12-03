@@ -198,7 +198,7 @@ function handleSetupConfirmed() {
 				spellcheck="false"
 				bind:value={codeInputValue}
 				oninput={() => (promptError = '')}
-				class="two-step-code"
+				class="input input--verification"
 				placeholder="000000"
 			/>
 
@@ -325,26 +325,6 @@ function handleSetupConfirmed() {
 		font-size: 0.8125rem;
 		font-weight: 600;
 		color: var(--text-primary);
-	}
-
-	.two-step-code {
-		box-sizing: border-box;
-		width: 100%;
-		min-height: 46px;
-		padding: 0.6rem 0.9rem;
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-md);
-		background: var(--surface-page);
-		font-family: var(--font-mono, Menlo, monospace);
-		font-size: 1.05rem;
-		letter-spacing: 0.16em;
-		color: var(--text-primary);
-	}
-
-	.two-step-code:focus {
-		outline: none;
-		border-color: var(--focus-ring);
-		box-shadow: 0 0 0 2px color-mix(in srgb, var(--focus-ring) 35%, transparent);
 	}
 
 	.two-step-error {

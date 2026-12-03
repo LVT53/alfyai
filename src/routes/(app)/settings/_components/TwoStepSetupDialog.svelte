@@ -137,7 +137,7 @@ const keyCopyLabel = $derived(
 					<code data-testid="two-step-key">{setup.key}</code>
 					<button
 						type="button"
-						class="mini-btn"
+						class="btn-icon-bare btn-touch"
 						aria-label={keyCopyLabel}
 						title={keyCopyLabel}
 						onclick={copyKey}
@@ -197,7 +197,7 @@ const keyCopyLabel = $derived(
 						void confirmCode();
 					}
 				}}
-				class="two-step-code"
+				class="input input--verification"
 				placeholder="000000"
 			/>
 
@@ -302,27 +302,6 @@ const keyCopyLabel = $derived(
 		color: var(--text-primary);
 	}
 
-	.two-step-code {
-		box-sizing: border-box;
-		width: 100%;
-		min-height: 48px;
-		padding: 0.65rem 0.9rem;
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-md);
-		background: var(--surface-page);
-		font-family: var(--font-mono, Menlo, monospace);
-		font-size: 1.3rem;
-		letter-spacing: 0.3em;
-		text-align: center;
-		color: var(--text-primary);
-	}
-
-	.two-step-code:focus {
-		outline: none;
-		border-color: var(--focus-ring);
-		box-shadow: 0 0 0 2px color-mix(in srgb, var(--focus-ring) 35%, transparent);
-	}
-
 	.two-step-error {
 		margin: 0;
 		font-size: 0.8125rem;
@@ -335,15 +314,6 @@ const keyCopyLabel = $derived(
 		gap: var(--space-sm);
 		font-size: 0.875rem;
 		color: var(--text-muted);
-	}
-
-	.two-step-key .mini-btn,
-	.two-step-actions > button {
-		min-height: 44px;
-	}
-
-	.two-step-key .mini-btn {
-		min-width: 44px;
 	}
 
 	.two-step-actions {
