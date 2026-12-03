@@ -25,6 +25,7 @@ import {
 	findBlockNodeRange,
 	type RefusedLinesTarget,
 	refusedLinesPluginKey,
+	type SelectionHighlightUpdate,
 	type SelectionPendingTarget,
 	selectionPendingPluginKey,
 } from "./alfy-writing-decoration";
@@ -285,7 +286,26 @@ export function setSelectionPending(
 	editor: Editor,
 	target: SelectionPendingTarget | null,
 ): void {
-	const tr = editor.state.tr.setMeta(selectionPendingPluginKey, target);
+	updateSelectionHighlight(editor, { selection: target });
+}
+
+export function markQuotedSelection(
+	editor: Editor,
+	range: SelectionPendingTarget,
+): () => void {
+	const quoteId = Symbol("quoted selection");
+	updateSelectionHighlight(editor, { quoteId, range });
+	return () => {
+		if (!editor.isDestroyed)
+			updateSelectionHighlight(editor, { quoteId, range: null });
+	};
+}
+
+function updateSelectionHighlight(
+	editor: Editor,
+	update: SelectionHighlightUpdate,
+): void {
+	const tr = editor.state.tr.setMeta(selectionPendingPluginKey, update);
 	tr.setMeta("addToHistory", false);
 	tr.setMeta("preventUpdate", true);
 	editor.view.dispatch(tr);

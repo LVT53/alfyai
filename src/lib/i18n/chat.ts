@@ -254,6 +254,9 @@ const chatDict = {
 		// ── end Phase 5 P5-C (EN) ──────────────────────────────────────────
 		"chat.preparingResponse": "Preparing response...",
 		"chat.queueMessage": "Send follow-up",
+		"chat.composer.removeQuote": "Remove the quoted passage",
+		"chat.replyPeek.openChat": "Open chat",
+		"chat.replyPeek.failed": "Alfy couldn't answer.",
 		"chat.queuedNext": "Queued next",
 		// P2 (ADR-0056) — instant turn acknowledgment. The model returns only a
 		// closed intent class + an optional verbatim topic substring; these
@@ -1535,6 +1538,9 @@ const chatDict = {
 		// ── end Phase 5 P5-C (HU) ──────────────────────────────────────────
 		"chat.preparingResponse": "Válasz előkészítése...",
 		"chat.queueMessage": "Következő üzenet küldése",
+		"chat.composer.removeQuote": "Az idézett rész eltávolítása",
+		"chat.replyPeek.openChat": "Beszélgetés megnyitása",
+		"chat.replyPeek.failed": "Alfy nem tudott válaszolni.",
 		"chat.queuedNext": "Következő a sorban",
 		"chat.responseActivity.acknowledgment.analyze": "Alaposabban megnézem...",
 		"chat.responseActivity.acknowledgment.analyzeTopic":

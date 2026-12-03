@@ -1148,11 +1148,11 @@ describe("the Ask-Alfy chain's decorations (Wave 2.5 Step 9/11)", () => {
 		// PM position 1 is the paragraph's own opening content position; "world"
 		// starts 6 characters in.
 		setSelectionPending(editor, { from: 1 + 6, to: 1 + 11 });
-		const span = element?.querySelector(".selection-pending");
+		const span = element?.querySelector(".sel-mark");
 		expect(span?.textContent).toBe("world");
 
 		setSelectionPending(editor, null);
-		expect(element?.querySelector(".selection-pending")).toBeNull();
+		expect(element?.querySelector(".sel-mark")).toBeNull();
 		editor.destroy();
 	});
 

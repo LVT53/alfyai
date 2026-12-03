@@ -1577,6 +1577,23 @@ let activeWorkspaceDocument = $derived(
  * card's `body.artifactId` carries.
  */
 let activeArtifactId = $derived(activeWorkspaceDocument?.artifactId ?? null);
+let documentComposerDock = $state<HTMLElement | null>(null);
+let documentReplyPeek = $derived.by(() => {
+	if (!documentComposerDock || isSending || normalChatRuntimeActive) return null;
+	if (sendError) {
+		return { failed: true, text: "", retry: normalChatRuntimeCanRetry && !editingMessage && !questionOpen ? handleRetry : undefined };
+	}
+	const latest = $messages.at(-1);
+	if (latest?.role !== "assistant") return null;
+	const text = latest.content.trim().split("\n", 1)[0] ?? "";
+	return text ? { failed: false, text, retry: undefined } : null;
+});
+
+function openChatFromDocumentPeek(): void {
+	if (window.matchMedia("(max-width: 767.98px)").matches) closeWorkspace();
+	else workspacePresentation = "docked";
+}
+
 /** Wave 2.5 Step 12/13 (redesign §9.2): "composer placeholder names the open item" — App and Image get "ask to CHANGE it" (plan 2b T3), every other kind keeps the generic "ask ABOUT it". */
 let composerPlaceholder = $derived(
 	activeWorkspaceDocument
@@ -5909,6 +5926,9 @@ function handleDrop(event: DragEvent) {
 			{/snippet}
 
 			<ChatComposerPanel
+				dock={documentComposerDock}
+				replyPeek={documentReplyPeek}
+				onOpenChat={openChatFromDocumentPeek}
 				dropState={fileDragActive ? (fileDragRejected ? "blocked" : "ready") : undefined}
 				onSend={handleComposerSend}
 				onQueue={handleComposerQueue}
@@ -5990,6 +6010,8 @@ function handleDrop(event: DragEvent) {
 			{returnToDockedOnExpandedClose}
 			reserveDock
 			readAloudComposer
+			allowDocumentComposer={!isConversationReadOnlyForChat && !questionOpen && !editingMessage && !isEditResendPending && incognitoChoicePending !== data.conversation.id}
+			bind:composerDock={documentComposerDock}
 			onDockPreferredChange={(width) => (dockPreferredWidth = width)}
 			documents={liveWorkspaceDocuments}
 			availableDocuments={availableWorkspaceDocumentsWithArtifacts}

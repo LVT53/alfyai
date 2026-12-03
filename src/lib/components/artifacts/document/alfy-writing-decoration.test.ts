@@ -109,7 +109,7 @@ describe("buildSelectionPendingDecorations", () => {
 		});
 		const [decoration] = set.find();
 		expect(decoration).toBeDefined();
-		expect(decorationAttrs(decoration).class).toBe("selection-pending");
+		expect(decorationAttrs(decoration).class).toBe("sel-mark");
 		expect(editor.state.doc.textBetween(decoration.from, decoration.to)).toBe(
 			"world",
 		);

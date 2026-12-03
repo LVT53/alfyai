@@ -32,7 +32,7 @@ const artifactsDict = {
 		// Redesign §9.2, Wave 2.5 Step 12: "composer placeholder names the open
 		// item" — the chat page's own composer, while a document/app/etc. is
 		// open in the panel. `src/routes/(app)/chat/[conversationId]/+page.svelte`.
-		"artifacts.chat.composerPlaceholder": "Ask about {title}",
+		"artifacts.chat.composerPlaceholder": "Ask Alfy about {title}…",
 		// Wave 2.5 Step 13: the App's own phrasing — "ask Alfy to CHANGE it",
 		// matching the panel's own "Change this app…" button, rather than the
 		// generic "ask about" every other kind uses.
@@ -518,18 +518,9 @@ const artifactsDict = {
 		// send button (Ask mode) — the mockup's own `askSend` is the identical
 		// string as its `askAlfy` pill label, so this file does not duplicate it.
 		"artifacts.document.comment.selectionToolbar": "Selection",
-		"artifacts.document.comment.askHeader": "Ask Alfy about “{quote}”",
 		"artifacts.document.comment.commentHeader": "Comment on “{quote}”",
-		"artifacts.document.comment.askPlaceholder":
-			"What should Alfy do with this text?",
-		"artifacts.document.comment.askEffect":
-			"Alfy replies in the margin and marks its change here, for you to keep or undo.",
 		"artifacts.document.comment.mentionHint":
 			"Mention @Alfy to get an answer and an edit.",
-		"artifacts.document.comment.chipLessList": "Less like a list",
-		"artifacts.document.comment.chipShorter": "Shorter",
-		"artifacts.document.comment.chipFriendlier": "Friendlier",
-		"artifacts.document.comment.chipHungarian": "In Hungarian",
 		// "Alfy is writing" in place on the target block (redesign §4.2 item 4,
 		// Wave 2.5 Step 11) — the inline tag a ProseMirror widget decoration
 		// renders at the end of the block; distinct from `planned.writing`
@@ -1246,7 +1237,7 @@ const artifactsDict = {
 		// A kettőspont a "-ról/-ről" rag nélkül old meg egy tetszőleges,
 		// felhasználó/AI adta címet — a magyar toldalék a cím végződésétől
 		// függne, ami egy dinamikus értéknél nem garantálható.
-		"artifacts.chat.composerPlaceholder": "Kérdezz erről: {title}",
+		"artifacts.chat.composerPlaceholder": "Kérdezd Alfyt erről: {title}…",
 		// Same colon trick as above, for the same reason.
 		"artifacts.chat.composerPlaceholderApp": "Kérj módosítást: {title}",
 		"artifacts.panel.crumb": "Vissza",
@@ -1603,19 +1594,9 @@ const artifactsDict = {
 		"artifacts.document.announce.commentReopened": "Megjegyzés újranyitva.",
 		"artifacts.document.announce.alfyReplied": "Alfy válaszolt.",
 		"artifacts.document.comment.selectionToolbar": "Kijelölés",
-		"artifacts.document.comment.askHeader":
-			"Alfy megkérdezése erről: „{quote}”",
 		"artifacts.document.comment.commentHeader": "Megjegyzés ehhez: „{quote}”",
-		"artifacts.document.comment.askPlaceholder":
-			"Mit tegyen Alfy ezzel a szöveggel?",
-		"artifacts.document.comment.askEffect":
-			"Alfy a margón válaszol, és itt jelöli a módosítását, amit megtarthatsz vagy visszavonhatsz.",
 		"artifacts.document.comment.mentionHint":
 			"Írd be, hogy @Alfy — választ és szerkesztést is kapsz.",
-		"artifacts.document.comment.chipLessList": "Kevésbé listaszerűen",
-		"artifacts.document.comment.chipShorter": "Rövidebben",
-		"artifacts.document.comment.chipFriendlier": "Barátságosabban",
-		"artifacts.document.comment.chipHungarian": "Magyarul",
 		"artifacts.document.writing.tag": "Alfy írja…",
 		"artifacts.document.margin.title": "Megjegyzések",
 		"artifacts.document.margin.buttonA11y": "Megjegyzések ({count})",

@@ -644,8 +644,14 @@ let userOutlineEntries = $derived(
 );
 let userQuoteSplit = $derived(
 	isUser
-		? splitUserMessageQuotes(message.content, userOutlineEntries)
-		: { quoteLabels: [], body: message.content },
+		? splitUserMessageQuotes(
+				message.content,
+				userOutlineEntries,
+				conversationArtifacts
+					.filter((artifact) => artifact.kind === "document" && artifact.conversationId === conversationId)
+					.map((artifact) => artifact.title),
+			)
+		: { quoteLabels: [], body: message.content, passages: undefined },
 );
 let userMessageSegments = $derived(
 	isUser ? tokenizeTextLinks(userQuoteSplit.body) : [],
@@ -1367,7 +1373,7 @@ function sendFollowUp(question: string) {
 								{#if attachment.outline && attachment.outline.length > 0}
 									<AttachmentOutline
 										outline={attachment.outline}
-										onQuote={requestComposerQuote}
+										onQuote={(text) => requestComposerQuote(conversationId, { kind: "outline", text })}
 										variant="disclosure"
 										disclosureLabel={$t('composerChips.outlineDisclosure', { name: attachment.name })}
 									/>
@@ -1396,6 +1402,9 @@ function sendFollowUp(question: string) {
 					{/each}
 				</div>
 			{/if}
+			{#each userQuoteSplit.passages ?? [] as passage, index (index)}
+				<p class="msg-quote" title={passage} data-testid="user-bubble-passage">“{passage}”</p>
+			{/each}
 			<div class="whitespace-pre-wrap break-words text-[0.875rem] leading-[1.6] max-md:text-[0.9375rem]">
 				{#if userMessageSegments.length > 0}
 					{#each userMessageSegments as segment}

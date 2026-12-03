@@ -191,6 +191,7 @@ vi.mock("./document-editor", () => ({
 	scrollToCommentAnchor: mockScrollToCommentAnchor,
 	setAlfyWritingBlock: mockSetAlfyWritingBlock,
 	setSelectionPending: mockSetSelectionPending,
+	markQuotedSelection: vi.fn(),
 	setRefusedLines: mockSetRefusedLines,
 	blockRect: mockBlockRect,
 	selectAndScrollToBlock: mockSelectAndScrollToBlock,
@@ -234,7 +235,7 @@ function makeFakeEditor() {
 		destroy,
 		// Wave 2.5 Step 9: `updateSelectionBubble` reads the live selection's
 		// own raw positions directly (`editor.state.selection.from`/`to`) for
-		// the selection-pending highlight — a static stub is enough here,
+		// the selection highlight — a static stub is enough here,
 		// since these tests never assert on the exact positions themselves.
 		state: { selection: { from: 0, to: 5 } },
 		// Review 2.5 (rd/review-2-5.md:198-207): `dismissSelectionBubble` calls
@@ -1090,9 +1091,9 @@ describe("DocumentBody", () => {
 				expect(screen.getByTestId("selection-bubble")).toBeInTheDocument(),
 			);
 
-			const askButton = screen.getByRole("button", { name: "Ask Alfy" });
-			askButton.focus();
-			expect(askButton).toHaveFocus();
+			const commentButton = screen.getByRole("button", { name: "Comment" });
+			commentButton.focus();
+			expect(commentButton).toHaveFocus();
 
 			await fireEvent.keyDown(document, { key: "Escape" });
 
@@ -1132,7 +1133,7 @@ describe("DocumentBody", () => {
 				.onTabIntoSelectionPill as () => boolean;
 			expect(onTabIntoSelectionPill).toBeTypeOf("function");
 			expect(onTabIntoSelectionPill()).toBe(true);
-			expect(screen.getByRole("button", { name: "Ask Alfy" })).toHaveFocus();
+			expect(screen.getByRole("button", { name: "Comment" })).toHaveFocus();
 		});
 
 		it("onTabIntoSelectionPill returns false when there is no selection bubble to focus", async () => {
@@ -1252,14 +1253,11 @@ describe("DocumentBody", () => {
 				expect(screen.getByTestId("selection-bubble")).toBeInTheDocument(),
 			);
 
-			await fireEvent.click(screen.getByRole("button", { name: "Ask Alfy" }));
+			await fireEvent.click(screen.getByRole("button", { name: "Comment" }));
 			const textbox = screen.getByRole("textbox") as HTMLTextAreaElement;
 			await fireEvent.input(textbox, {
-				target: { value: "change it." },
+				target: { value: "@Alfy change it." },
 			});
-			// Ask mode's own send button stays labelled "Ask Alfy" (redesign
-			// §4.2 item 2) — it transparently prefixes the @Alfy mention on
-			// submit, so the draft the user types (below) never has to spell it.
 			await fireEvent.click(screen.getByRole("button", { name: "Ask Alfy" }));
 
 			await waitFor(() =>
@@ -1316,9 +1314,9 @@ describe("DocumentBody", () => {
 			await waitFor(() =>
 				expect(screen.getByTestId("selection-bubble")).toBeInTheDocument(),
 			);
-			await fireEvent.click(screen.getByRole("button", { name: "Ask Alfy" }));
+			await fireEvent.click(screen.getByRole("button", { name: "Comment" }));
 			await fireEvent.input(screen.getByRole("textbox"), {
-				target: { value: "change it." },
+				target: { value: "@Alfy change it." },
 			});
 			await fireEvent.click(screen.getByRole("button", { name: "Ask Alfy" }));
 
@@ -1390,13 +1388,10 @@ describe("DocumentBody", () => {
 			await waitFor(() =>
 				expect(screen.getByTestId("selection-bubble")).toBeInTheDocument(),
 			);
-			await fireEvent.click(screen.getByRole("button", { name: "Ask Alfy" }));
+			await fireEvent.click(screen.getByRole("button", { name: "Comment" }));
 			await fireEvent.input(screen.getByRole("textbox"), {
-				target: { value: "change it." },
+				target: { value: "@Alfy change it." },
 			});
-			// Ask mode's own send button stays labelled "Ask Alfy" (redesign
-			// §4.2 item 2) — it transparently prefixes the @Alfy mention on
-			// submit, so the draft the user types (below) never has to spell it.
 			await fireEvent.click(screen.getByRole("button", { name: "Ask Alfy" }));
 
 			await waitFor(() =>
@@ -1458,13 +1453,10 @@ describe("DocumentBody", () => {
 			await waitFor(() =>
 				expect(screen.getByTestId("selection-bubble")).toBeInTheDocument(),
 			);
-			await fireEvent.click(screen.getByRole("button", { name: "Ask Alfy" }));
+			await fireEvent.click(screen.getByRole("button", { name: "Comment" }));
 			await fireEvent.input(screen.getByRole("textbox"), {
-				target: { value: "change it." },
+				target: { value: "@Alfy change it." },
 			});
-			// Ask mode's own send button stays labelled "Ask Alfy" (redesign
-			// §4.2 item 2) — it transparently prefixes the @Alfy mention on
-			// submit, so the draft the user types (below) never has to spell it.
 			await fireEvent.click(screen.getByRole("button", { name: "Ask Alfy" }));
 
 			await waitFor(() =>
@@ -1532,13 +1524,10 @@ describe("DocumentBody", () => {
 			await waitFor(() =>
 				expect(screen.getByTestId("selection-bubble")).toBeInTheDocument(),
 			);
-			await fireEvent.click(screen.getByRole("button", { name: "Ask Alfy" }));
+			await fireEvent.click(screen.getByRole("button", { name: "Comment" }));
 			await fireEvent.input(screen.getByRole("textbox"), {
-				target: { value: "is this a good idea?" },
+				target: { value: "@Alfy is this a good idea?" },
 			});
-			// Ask mode's own send button stays labelled "Ask Alfy" (redesign
-			// §4.2 item 2) — it transparently prefixes the @Alfy mention on
-			// submit, so the draft the user types (below) never has to spell it.
 			await fireEvent.click(screen.getByRole("button", { name: "Ask Alfy" }));
 
 			await waitFor(() =>
@@ -1594,9 +1583,9 @@ describe("DocumentBody", () => {
 			await waitFor(() =>
 				expect(screen.getByTestId("selection-bubble")).toBeInTheDocument(),
 			);
-			await fireEvent.click(screen.getByRole("button", { name: "Ask Alfy" }));
+			await fireEvent.click(screen.getByRole("button", { name: "Comment" }));
 			await fireEvent.input(screen.getByRole("textbox"), {
-				target: { value: "change it." },
+				target: { value: "@Alfy change it." },
 			});
 
 			vi.useFakeTimers();

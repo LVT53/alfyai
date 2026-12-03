@@ -6557,10 +6557,30 @@ describe("MessageInput paste-to-attach", () => {
 		}
 	});
 
+	it("counts a Document passage toward the message limit", async () => {
+		const { getByTestId, getByRole } = renderComposer({ maxLength: 30 });
+		requestComposerQuote("conv-1", {
+			kind: "passage",
+			text: "The complete passage cannot fit within the message limit.",
+			title: "Notes",
+		});
+		await waitFor(() =>
+			expect(getByTestId("over-length-counter")).toBeVisible(),
+		);
+		expect(getByTestId("send-button")).toBeDisabled();
+		await fireEvent.click(
+			getByRole("button", { name: "Remove the quoted passage" }),
+		);
+		expect(screen.queryByTestId("over-length-counter")).toBeNull();
+	});
+
 	it("leaves the quote chips alone", async () => {
 		const { textarea, getByTestId, queryByTestId } = renderComposer();
 
-		requestComposerQuote("A quoted section of the document.");
+		requestComposerQuote("conv-1", {
+			kind: "outline",
+			text: "A quoted section of the document.",
+		});
 		await waitFor(() =>
 			expect(getByTestId("composer-chip-quote")).toBeDefined(),
 		);

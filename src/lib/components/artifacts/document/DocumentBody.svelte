@@ -139,6 +139,7 @@ import DownloadSheet from "./DownloadSheet.svelte";
 import { alfyChangeShortcutFor, historyShortcutFor } from "./keyboard-shortcuts";
 import MarginPanel from "./MarginPanel.svelte";
 import MobileToolbar from "./MobileToolbar.svelte";
+import { requestComposerQuote } from "$lib/stores/composer-quote";
 import SelectionBubble from "./SelectionBubble.svelte";
 import Tabs from "./Tabs.svelte";
 import { focusScrollTop, PAGE_NOT_TEXT, textRevision } from "./read-aloud-page";
@@ -148,6 +149,7 @@ let {
 	artifactId,
 	title,
 	conversationId: panelConversationId,
+	canQuoteToComposer = false,
 	alfyActivity = null,
 	onDirtyChange,
 	onBodyChange,
@@ -259,6 +261,7 @@ let refusalReasonI18nKeyFn:
 let setAlfyWritingBlockFn:
 	| typeof DocumentEditorModule.setAlfyWritingBlock
 	| null = null;
+let markQuotedSelectionFn: typeof DocumentEditorModule.markQuotedSelection | null = null;
 let setSelectionPendingFn:
 	| typeof DocumentEditorModule.setSelectionPending
 	| null = null;
@@ -660,6 +663,19 @@ function focusSelectionPill(): boolean {
 	if (!button) return false;
 	button.focus();
 	return true;
+}
+
+function askAlfyAboutSelection(): void {
+	if (!canQuoteToComposer || !panelConversationId || !selectionBubble || !editor) return;
+	const quotedEditor = editor;
+	const { from, to } = quotedEditor.state.selection;
+	const markQuoted = markQuotedSelectionFn;
+	if (requestComposerQuote(panelConversationId, {
+		kind: "passage",
+		text: selectionBubble.quote,
+		title,
+		...(markQuoted ? { highlight: () => markQuoted(quotedEditor, { from, to }) } : {}),
+	})) clearSelectionBubble();
 }
 
 /**
@@ -2363,6 +2379,7 @@ async function runLoad(id: string): Promise<void> {
 		scrollToCommentAnchorFn = mod.scrollToCommentAnchor;
 		setAlfyWritingBlockFn = mod.setAlfyWritingBlock;
 		setSelectionPendingFn = mod.setSelectionPending;
+		markQuotedSelectionFn = mod.markQuotedSelection;
 		setRefusedLinesFn = mod.setRefusedLines;
 		blockRectFn = mod.blockRect;
 		selectAndScrollToBlockFn = mod.selectAndScrollToBlock;
@@ -2848,6 +2865,7 @@ function saveNoticeText(notice: SaveNotice): string {
 							<SelectionBubble
 								position={selectionBubble}
 								quote={selectionBubble.quote}
+								onAskAlfy={canQuoteToComposer ? askAlfyAboutSelection : undefined}
 								onReadFromHere={$readAloudAvailable ? readFromSelection : undefined}
 								onSubmit={async (body, sourceRect) => {
 									if (!selectionBubble) return;
@@ -3714,15 +3732,6 @@ function saveNoticeText(notice: SaveNotice): string {
 		bottom: 3px;
 		width: 0;
 		border-left: 2px dashed var(--warning-text);
-	}
-
-	/* Redesign §4.2 item 2: "the selection keeps a dashed amber 'pending'
-	   highlight so you still see what you are asking about" — live only
-	   while the selection composer is open. */
-	.document-editor-host :global(.document-content .selection-pending) {
-		background-color: var(--warning-tint);
-		border-bottom: 2px dashed var(--warning-text);
-		border-radius: 2px;
 	}
 
 	.document-editor-skeleton {

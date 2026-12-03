@@ -42,6 +42,8 @@ export interface ArtifactBodyProps {
 	 * restore lands outside the stream, F23). `null`/absent when unknown.
 	 */
 	versionNumber?: number | null;
+	/** The Document belongs to the mounted chat composer. */
+	canQuoteToComposer?: boolean;
 	/**
 	 * The latest Alfy tool-call activity (`create_artifact`/`edit_artifact`)
 	 * the chat page knows about, derived from the stream's own tool-call

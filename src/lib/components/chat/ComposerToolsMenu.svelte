@@ -25,7 +25,7 @@
 // question needs it. Forcing a search is still one `/web` away, and the chip
 // above the composer is where you see and cancel it.
 //
-import { onMount, tick } from "svelte";
+import { onMount, type Snippet, tick } from "svelte";
 import {
 	Brain,
 	ChevronRight,
@@ -80,6 +80,7 @@ let {
 	// Svelte's own mount options, and a prop that shadows one cannot be
 	// passed by name.
 	triggerElement = null,
+	draftChips,
 	canAttach = false,
 	attachmentsEnabled = false,
 	// Defaults to the server-reported limit rather than a hardcoded 100 (spec
@@ -114,6 +115,7 @@ let {
 	canAttach?: boolean;
 	attachmentsEnabled?: boolean;
 	maxUploadMb?: number;
+	draftChips?: Snippet | undefined;
 	onClose?: () => void;
 	onAttach?: () => void;
 	onOpenLibrary?: () => void;
@@ -492,6 +494,7 @@ onMount(() => {
 	{/if}
 
 	<div class="tools-menu__rows">
+		{@render draftChips?.()}
 	{#each sections as group (group.section)}
 		{@render sectionHeading(group.section)}
 

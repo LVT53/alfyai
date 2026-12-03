@@ -1,17 +1,21 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { db } from "../../src/lib/server/db";
-import { users } from "../../src/lib/server/db/schema";
+import { conversations, users } from "../../src/lib/server/db/schema";
 import {
 	createComment,
 	createDocumentArtifact,
 } from "../../src/lib/server/services/artifacts";
+import { createProject } from "../../src/lib/server/services/projects";
 import { parseDocument } from "../../src/lib/shared/artifact-document/blocks";
 import type { Anchor } from "../../src/lib/shared/artifacts/anchor";
+import { panelShell } from "./artifact-tours-helpers";
 import {
 	createEmptyConversation,
 	expectTopmost,
 	login,
+	openKnowledgeSection,
+	waitForHydration,
 	waitForStableBoundingBox,
 	workspacePanel,
 } from "./helpers";
@@ -59,7 +63,10 @@ const TOP_TEXT = "Topmarker begins here.";
 const BOTTOM_TEXT = "Bottommarker sits far below.";
 
 /** A document long enough that `.document-content` must scroll at both 900px and 844px viewport heights, with a uniquely-worded paragraph near the top and one far down. */
-async function seedScrollingDocument(conversationId: string): Promise<string> {
+async function seedScrollingDocument(
+	conversationId: string,
+	title = "Selection bubble regression",
+): Promise<string> {
 	const userId = await testUserId();
 	const filler = Array.from(
 		{ length: 40 },
@@ -70,7 +77,7 @@ async function seedScrollingDocument(conversationId: string): Promise<string> {
 	const artifact = await createDocumentArtifact({
 		userId,
 		conversationId,
-		title: "Selection bubble regression",
+		title,
 		markdown,
 		author: "user",
 		summary: "Seeded for E2E",
@@ -221,6 +228,7 @@ async function selectWordAndReadBubble(
 	page: Page,
 	shell: Locator,
 	paragraphText: string,
+	clearPreviousSelection = true,
 ): Promise<{ bubbleBox: Box; selectionRect: ScreenRect }> {
 	// On a phone, the previous call's own docked bar (redesign §4.3, `fixed`
 	// to the viewport bottom so it tracks correctly through a long scroll —
@@ -232,7 +240,7 @@ async function selectWordAndReadBubble(
 	// a new selection; a harmless no-op when nothing is open yet. The
 	// `.click()` below still has its own normal actionability wait, so there
 	// is nothing further to wait for here.
-	await page.keyboard.press("Escape");
+	if (clearPreviousSelection) await page.keyboard.press("Escape");
 	const paragraph = shell
 		.locator(".document-editor-host")
 		.getByText(paragraphText, { exact: true });
@@ -371,36 +379,47 @@ test.describe("Phone selection composer sheet is topmost (Wave 2.5 review fix)",
 		await login(page);
 	});
 
-	test("Ask Alfy opens its composer sheet above the mobile panel, not behind it", async ({
+	test("Ask Alfy focuses the existing composer at the foot of the Document", async ({
 		page,
 	}) => {
 		await page.setViewportSize({ width: 390, height: 844 });
 		const conversationId = await createEmptyConversation(
 			page,
-			"Phone composer sheet",
+			"Phone Document Ask",
 		);
 		await seedScrollingDocument(conversationId);
 		await openChatAndReload(page, conversationId);
+		const field = page.getByTestId("message-input");
+		await field.fill("Shorten this");
+		const originalField = await field.elementHandle();
 		const shell = await openDocumentFromPanel(page);
 
 		await selectWordAndReadBubble(page, shell, TOP_TEXT);
-		const dockedBar = page.getByTestId("selection-bubble");
-		await dockedBar.getByRole("button", { name: "Ask Alfy" }).click();
+		await page
+			.getByTestId("selection-bubble")
+			.getByRole("button", { name: "Ask Alfy" })
+			.click();
+		await expect(shell.getByTestId("message-input")).toBeFocused();
+		await expect(field).toHaveValue("Shorten this");
+		expect(
+			await field.evaluate(
+				(node, original) => node === original,
+				originalField,
+			),
+		).toBe(true);
+		await expect(shell.getByTestId("composer-passage-quote")).toHaveText(
+			"“Topmarker”",
+		);
+		await expect(shell.locator(".sel-mark.is-quoted")).toHaveText("Topmarker");
+		await shell
+			.getByRole("button", { name: "Remove the quoted passage" })
+			.click();
+		await expect(shell.getByTestId("composer-passage-quote")).toHaveCount(0);
+		await expect(shell.locator(".sel-mark.is-quoted")).toHaveCount(0);
 
-		const sheet = page.getByRole("dialog", { name: /Ask Alfy about/ });
-		await expect(sheet).toBeVisible();
-		// See the sibling "Comment" test below for why this wait matters:
-		// `toBeVisible()` only checks CSS visibility, not whether the sheet's
-		// own slide-up entrance transition has actually settled.
-		await waitForStableBoundingBox(sheet);
-
-		await expectTopmost(sheet, {
-			message:
-				"the composer sheet must be the topmost element, not painted under the mobile panel's own backdrop",
-		});
-
-		await page.keyboard.press("Escape");
-		await expect(sheet).toBeHidden();
+		await page.setViewportSize({ width: 390, height: 508 });
+		await expect(shell.getByTestId("message-input")).toBeInViewport();
+		await expect(shell.getByTestId("send-button")).toBeInViewport();
 	});
 
 	test("Comment opens its composer sheet above the mobile panel, not behind it", async ({
@@ -434,6 +453,51 @@ test.describe("Phone selection composer sheet is topmost (Wave 2.5 review fix)",
 				"the composer sheet must be the topmost element, not painted under the mobile panel's own backdrop",
 		});
 	});
+});
+
+test("a Document outside its chat offers Comment without Ask Alfy", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await login(page);
+	const conversationId = await createEmptyConversation(
+		page,
+		"Source for a Document",
+	);
+	const project = await createProject(
+		await testUserId(),
+		"Project with a Document",
+	);
+	await db
+		.update(conversations)
+		.set({ projectId: project.id })
+		.where(eq(conversations.id, conversationId));
+	const title = "Selection outside the source chat";
+	await seedScrollingDocument(conversationId, title);
+
+	await page.goto("/knowledge");
+	await waitForHydration(page);
+	await openKnowledgeSection(page, "documents");
+	await page
+		.locator(".document-row", { hasText: title })
+		.locator(".document-open")
+		.first()
+		.click();
+	await selectWordAndReadBubble(page, panelShell(page), TOP_TEXT, false);
+	const bubble = page.getByTestId("selection-bubble");
+	await expect(bubble.getByRole("button", { name: "Comment" })).toBeVisible();
+	await expect(bubble.getByRole("button", { name: "Ask Alfy" })).toHaveCount(0);
+
+	await page.goto(`/projects/${project.id}`);
+	await waitForHydration(page);
+	await page.getByTestId("project-files-button").click();
+	const files = page.getByRole("dialog", { name: "Files" });
+	await files
+		.getByRole("button", { name: `Open ${title}`, exact: true })
+		.click();
+	await selectWordAndReadBubble(page, panelShell(page), TOP_TEXT, false);
+	await expect(bubble.getByRole("button", { name: "Comment" })).toBeVisible();
+	await expect(bubble.getByRole("button", { name: "Ask Alfy" })).toHaveCount(0);
 });
 
 // Review 2.5 Important finding (rd/review-2-5.md:198-207): with text
