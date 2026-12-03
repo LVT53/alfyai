@@ -2564,18 +2564,32 @@ function sendFollowUp(question: string) {
 			visibility var(--duration-standard);
 	}
 
-	/* The logo and the action row share one line: the logo in a box as tall as a
-	   reply action (28px, 44px on touch), the actions and the chips beside it. */
+	/* The logo and the action row share one line (the owner's call, 2026-12-03):
+	   the logo, in a box as tall as a reply action (28px, 44px on touch), and the
+	   actions share one grid cell. Only the action row steps past the logo, so the
+	   follow-up chips under it start at the reply's left edge. */
 	.reply-foot {
 		display: grid;
-		grid-template-columns: auto minmax(0, 1fr);
-		column-gap: var(--space-xs);
-		align-items: start;
+		grid-template-columns: minmax(0, 1fr);
 		margin-top: var(--space-sm);
+	}
+
+	.reply-foot > .logo-signature,
+	.reply-foot > :global(.message-actions) {
+		grid-area: 1 / 1;
+		align-self: start;
+	}
+
+	.reply-foot > .logo-signature {
+		justify-self: start;
 	}
 
 	.reply-foot > :global(.message-actions) {
 		margin-top: 0;
+	}
+
+	.reply-foot :global(.copy-action-row) {
+		padding-inline-start: calc(24px + var(--space-xs));
 	}
 
 	.logo-signature {
