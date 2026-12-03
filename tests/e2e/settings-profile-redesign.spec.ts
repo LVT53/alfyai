@@ -438,9 +438,23 @@ test.describe("Settings — 390px", () => {
 		await page.getByRole("menuitemradio", { name: "November 2026" }).click();
 		await expect(page.locator(".stat--tile")).toHaveCount(4);
 		await expect(page.locator(".chart")).toHaveCount(1);
-		await expect(
-			page.getByRole("table", { name: "Usage by model" }),
-		).toHaveCount(1);
+		const table = page.getByRole("table", { name: "Usage by model" });
+		await expect(table).toBeVisible();
+		const previousViewport = page.viewportSize();
+		await page.setViewportSize({ width: 390, height: 844 });
+		const headers = table.getByRole("columnheader");
+		// In the records layout, sorting stays in a compact strip above the labelled cards.
+		await expect
+			.poll(() =>
+				headers.evaluateAll(([first, second]) =>
+					Math.abs(
+						first.getBoundingClientRect().top -
+							second.getBoundingClientRect().top,
+					),
+				),
+			)
+			.toBeLessThan(2);
+		if (previousViewport) await page.setViewportSize(previousViewport);
 
 		await page
 			.getByRole("link", { name: "Settings", exact: true })

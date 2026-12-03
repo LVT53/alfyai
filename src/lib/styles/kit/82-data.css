@@ -518,7 +518,7 @@
 	.data-table--records thead {
 		display: block;
 	}
-	.data-table--records :where(thead) tr {
+	.data-table--records thead tr {
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--space-sm);
@@ -533,7 +533,7 @@
 	.data-table--records :is(table, tbody, tfoot) {
 		display: block;
 	}
-	.data-table--records tr {
+	.data-table--records :is(tbody, tfoot) tr {
 		display: grid;
 		grid-template-columns: repeat(var(--record-cols, 4), minmax(0, 1fr));
 		gap: 6px 8px;
