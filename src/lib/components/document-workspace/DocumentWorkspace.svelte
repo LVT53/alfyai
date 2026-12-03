@@ -2659,12 +2659,14 @@ $effect(() => {
 				data-testid="artifact-comments-button"
 				onclick={() => bodyPanelActions?.toggleComments?.()}
 				aria-pressed={documentCommentsShown}
-				aria-label={documentOpenCommentCount > 0
-					? $t('artifacts.document.margin.buttonA11y', { count: documentOpenCommentCount })
-					: $t('artifacts.document.margin.title')}
-				title={documentCommentsShown
-					? $t('artifacts.document.margin.hide')
-					: $t('artifacts.document.margin.show')}
+				aria-label={activeArtifactKind === 'document'
+					? $t('artifacts.document.note.count', { count: documentOpenCommentCount })
+					: documentOpenCommentCount > 0
+						? $t('artifacts.document.margin.buttonA11y', { count: documentOpenCommentCount })
+						: $t('artifacts.document.margin.title')}
+				title={activeArtifactKind === 'document'
+					? $t(documentCommentsShown ? 'artifacts.document.note.hide' : 'artifacts.document.note.show')
+					: $t(documentCommentsShown ? 'artifacts.document.margin.hide' : 'artifacts.document.margin.show')}
 			>
 				<MessageSquareText size={18} strokeWidth={2} aria-hidden="true" />
 				{#if documentOpenCommentCount > 0}

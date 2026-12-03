@@ -8,6 +8,8 @@
  * how many times a `DocumentBody` mounts, unmounts, or is asked to load a
  * different document (T7.1, T7.8).
  */
+import { runUndoable } from "$lib/client/undoable";
+import { showToast } from "$lib/stores/toast";
 import type * as DocumentEditorModule from "./document-editor";
 
 let editorModulePromise: Promise<typeof DocumentEditorModule> | null = null;
@@ -58,12 +60,12 @@ import { cubicIn, cubicOut } from "svelte/easing";
 import { fly, slide } from "svelte/transition";
 import {
 	acknowledgeDocumentReviewBlocks,
-	askAlfyInComment,
 	createArtifactComment,
 	createDocumentCopy,
 	fetchArtifact,
 	fetchDocumentReviewState,
-	resolveArtifactComment,
+	deleteNote,
+	updateNote,
 	saveArtifactBody,
 	saveDocumentTabs,
 } from "$lib/client/api/artifacts";
@@ -96,9 +98,7 @@ import { createDampedFollow } from "$lib/utils/damped-follow";
 import { isPhoneViewport, watchPhoneViewport } from "$lib/utils/viewport.svelte";
 import {
 	MOTION_DURATION,
-	MOTION_EASING,
 	prefersReducedMotion,
-	reducedMotionAnimate,
 	reducedMotionAware,
 } from "$lib/utils/motion";
 import {
@@ -160,7 +160,6 @@ let {
 	onReadAloudChange,
 	tourSummary = null,
 	onReplayTour,
-	currentUser = null,
 }: ArtifactBodyProps = $props();
 
 type LoadState = "loading" | "ready" | "load_error" | "not_found";
@@ -285,6 +284,8 @@ let readSelectionContextFn:
 	| typeof DocumentEditorModule.readSelectionAnchorContext
 	| null = null;
 let comments = $state<ArtifactComment[]>([]);
+let pendingNoteDeletes = $state<ReadonlySet<string>>(new Set());
+const notes = $derived(comments.filter((comment) => !pendingNoteDeletes.has(comment.id)));
 let blocks = $state<DocumentBlock[]>([]);
 let selectionBubble = $state<
 	| {
@@ -314,9 +315,9 @@ let contentEl = $state<HTMLDivElement | undefined>();
 // into view, leave focus alone" — both kept separate from `activeCommentId`
 // on purpose: merely hovering a card must never also yank scroll/keyboard
 // focus toward it.
-const commentResolutions = $derived(resolveCommentAnchors(comments, blocks));
+const commentResolutions = $derived(resolveCommentAnchors(notes, blocks));
 const commentAnchors = $derived(
-	commentAnchorTargets(comments, commentResolutions),
+	commentAnchorTargets(notes, commentResolutions).map((mark) => ({ ...mark, resolved: false })),
 );
 let hoverCommentId = $state<string | null>(null);
 let followCommentId = $state<string | null>(null);
@@ -351,33 +352,11 @@ let panelContainerWidth = $state(0);
 let reviewBarSlotEl = $state<HTMLDivElement | undefined>();
 let reviewBarHeight = $state(0);
 /** The review bar is flush with the text's bottom edge (`.document-review-bar-slot`'s `bottom: 0`); the drawer stops a small gap above it. */
-const REVIEW_BAR_CLEARANCE_PX = 8;
 let isPhone = $state(isPhoneViewport());
 /** `0` (not measured yet — no ResizeObserver in this environment, e.g. jsdom) gets the full column rather than a false-positive drawer. */
 let inlineRailWidth = $derived(commentRailWidth(panelContainerWidth));
 let isNarrowPanel = $derived(inlineRailWidth === null);
 let commentsOverlayOpen = $state(false);
-/** The comment list's own view choices (Open/All, the removed-text fold), held here because the list is unmounted with its column, drawer or sheet and a choice kept inside it was lost every time (G2-B). Open by default (ruling 61); per document body, never persisted. */
-let commentFilter = $state<"open" | "all">("open");
-let commentOrphanedGroupOpen = $state(false);
-/**
- * F14 (ruling 77): the threads Alfy is replying in right now. A comment that asks
- * Alfy something is posted at once (the composer closes, the reader's words are in
- * the thread) and the reply is awaited in the background; the thread shows a
- * pending row for exactly as long as its id is here, and a second ask on a thread
- * that is already being answered sends nothing.
- */
-let answeringThreadIds = $state<ReadonlySet<string>>(new Set());
-/** commentId -> the changeId its own `@Alfy` reply produced this session (`maybeAskAlfy` below) — ephemeral, like `pendingChanges` itself. */
-let changeIdByCommentId = $state<Map<string, string>>(new Map());
-let changeChipByCommentId = $derived.by(() => {
-	const map: Record<string, "pending" | "kept" | "undone"> = {};
-	for (const [commentId, changeId] of changeIdByCommentId) {
-		const pending = pendingChanges.get(changeId);
-		if (pending) map[commentId] = pending.status;
-	}
-	return map;
-});
 // ---- end redesign §3.2 -----------------------------------------------
 
 // ---- T8 live: Alfy's chat-turn edits appear in the open Document ----------
@@ -505,7 +484,7 @@ let handledActivityKey = "";
  * again by the header's button). The first comment brings the column by itself.
  */
 let railPinned = $state(false);
-let railHasContent = $derived(comments.length > 0 || refusalNotice !== null);
+let railHasContent = $derived(notes.length > 0 || refusalNotice !== null);
 /** The inline column beside the text: room for it, not on a phone, not switched off on this device, and something to list (or opened on purpose). */
 let commentsRailShown = $derived(
 	!isPhone &&
@@ -553,12 +532,12 @@ function computeTabBadgeCounts(
 		docBlocks,
 		docTabs,
 	)) {
-		if (own.open > 0) counts[tabId] = own.open;
+		if (own.open + own.resolved > 0) counts[tabId] = own.open + own.resolved;
 	}
 	return counts;
 }
 
-let tabBadgeCounts = $derived(computeTabBadgeCounts(blocks, comments, tabs));
+let tabBadgeCounts = $derived(computeTabBadgeCounts(blocks, notes, tabs));
 
 function updateSelectionBubble(): void {
 	if (!editor || !readSelectionContextFn || !contentEl) {
@@ -703,317 +682,51 @@ function dismissSelectionBubble(): void {
 	if (hadBubbleFocus) editor?.view?.focus();
 }
 
-/**
- * Re-fetches this artifact's comments (and, if Alfy's own change bumped the
- * version, the body too) after any comment mutation. `loadMarkdownFn` swaps
- * the LIVE editor content the same way an Undo does (Contracts: a fresh
- * `setContent`, ids re-absorbed) — never a ProseMirror-position-based patch,
- * so it cannot land in the wrong place.
- */
-async function refreshAfterCommentChange(): Promise<void> {
-	try {
-		const conversationId = panelConversationId ?? null;
-		const detail = await fetchArtifact(boundArtifactId, conversationId);
-		comments = detail.comments;
-		const newBody = detail.artifact.body ?? "";
-		if (detail.artifact.versionNumber !== versionNumber) {
-			versionNumber = detail.artifact.versionNumber;
-			knownBodyHash = detail.artifact.bodyHash;
-			if (editor && loadMarkdownFn) loadMarkdownFn(editor, newBody);
-		}
-		updateBlocksFromMarkdown(newBody);
-	} catch {
-		// Best-effort: the margin simply shows slightly stale state until the
-		// next successful refresh (the next mutation, or reopening the panel).
+async function handleSelectionSubmit(anchor: Anchor, body: string): Promise<void> {
+	const id = boundArtifactId;
+	const created = await createArtifactComment(id, anchor, body, undefined, panelConversationId ?? null);
+	if (boundArtifactId !== id) return;
+	comments = [...comments, created];
+	clearSelectionBubble();
+	announce($t("artifacts.document.note.added"));
+	if (isPhone || isNarrowPanel) openCommentsOverlay();
+	else documentCommentsRailHidden.set(false);
+	revealCommentRequest = { commentId: created.id, token: ++revealCommentToken, force: true };
+}
+
+async function editNote(commentId: string, body: string): Promise<void> {
+	const id = boundArtifactId;
+	await updateNote(id, commentId, body, panelConversationId);
+	if (boundArtifactId === id) {
+		comments = comments.map((comment) => comment.id === commentId ? { ...comment, body } : comment);
 	}
 }
 
-function mentionsAlfy(text: string): boolean {
-	return /@alfy\b/i.test(text);
-}
-
-/** `Anchor` is a union across the whole family (text/node/point) — a Document comment's is always `"text"`, the only kind that names a block. */
-function textAnchorBlockId(anchor: Anchor | null | undefined): string | null {
-	return anchor?.kind === "text" ? anchor.blockId : null;
-}
-
-/** The block an `@Alfy` reply's own thread is anchored to — a reply carries no anchor of its own, only its thread root does. */
-function findThreadBlockId(commentId: string): string | null {
-	for (const comment of comments) {
-		if (comment.id === commentId) return textAnchorBlockId(comment.anchor);
-		for (const reply of comment.replies) {
-			if (reply.id === commentId) return textAnchorBlockId(comment.anchor);
-		}
+function removeNote(commentId: string): void {
+	if (pendingNoteDeletes.has(commentId)) return;
+	const id = boundArtifactId;
+	const conversationId = panelConversationId;
+	pendingNoteDeletes = new Set(pendingNoteDeletes).add(commentId);
+	function restoreVisibility() {
+		const next = new Set(pendingNoteDeletes);
+		next.delete(commentId);
+		pendingNoteDeletes = next;
 	}
-	return null;
-}
-
-/**
- * T8 live: "`@Alfy` comment replies that apply a change go through the same
- * marks path." The comment route never returns the ops it tried (only
- * `{outcome, applied, refused, version}` — `comments.ts`'s
- * `AlfyCommentReplyResult`), but every `@Alfy` patch is scoped to exactly
- * ONE block (the thread's own anchor), so a synthetic single-op `PatchSet`
- * targeting that block, run through the SAME `reconstructDocumentPatch` +
- * `applyAlfyChangesFn` the tool-call path uses, marks it correctly — as
- * `replaceBlock` (never `insertText`/`replaceRange`, the two ops
- * `applyAlfyChangeMarks` would try to mark PRECISELY): the browser was never
- * told which of the three op kinds the server actually chose, so marking the
- * whole block is the honest, always-correct representation of "this block
- * changed," not a guess at a narrower range.
- */
-/** The reply runs detached from the press that asked for it (F14), so nothing awaits it to hear it fail. */
-function warnAlfyReplyFailed(error: unknown): void {
-	console.warn("[DOCUMENT] an @Alfy reply could not be finished", error);
-}
-
-async function maybeAskAlfy(
-	commentId: string,
-	blockId: string | null,
-	threadId: string,
-): Promise<void> {
-	// One answer at a time per thread: a second press (or a second tab's) while Alfy
-	// is already replying here asks for nothing more.
-	if (answeringThreadIds.has(threadId)) return;
-	answeringThreadIds = new Set(answeringThreadIds).add(threadId);
-	try {
-		await askAlfyAboutComment(commentId, blockId);
-	} finally {
-		const next = new Set(answeringThreadIds);
-		next.delete(threadId);
-		answeringThreadIds = next;
-	}
-}
-
-async function askAlfyAboutComment(
-	commentId: string,
-	blockId: string | null,
-): Promise<void> {
-	const conversationId = panelConversationId ?? null;
-	const previousBlocksById = new Map(blocks.map((b) => [b.id, b]));
-
-	// Redesign §4.2 item 4 / Wave 2.5 Step 11: "Alfy is writing" IN PLACE on
-	// the target block — possible here (unlike the T8-live chat-tool-call
-	// path's own global `AlfyWriting.svelte` banner) because this block is
-	// known SYNCHRONOUSLY: it is the thread's own anchor, not a tool call's
-	// still-streaming input. Shown for at least `ALFY_WRITING_MIN_VISIBLE_MS`
-	// even when the call settles faster, so a fast reply is still seen —
-	// scheduled, never awaited, so it cannot delay applying the result below.
-	const writingBlockSet = Boolean(blockId && editor && setAlfyWritingBlockFn);
-	if (writingBlockSet && blockId && editor && setAlfyWritingBlockFn) {
-		setAlfyWritingBlockFn(editor, {
-			blockId,
-			tagLabel: $t("artifacts.document.writing.tag"),
-		});
-	}
-	const writingStartedAt = Date.now();
-	function scheduleClearAlfyWritingBlock(): void {
-		if (!writingBlockSet) return;
-		const remaining = Math.max(
-			0,
-			ALFY_WRITING_MIN_VISIBLE_MS - (Date.now() - writingStartedAt),
-		);
-		const clear = () => {
-			if (editor && setAlfyWritingBlockFn) setAlfyWritingBlockFn(editor, null);
-		};
-		if (remaining === 0) clear();
-		else setTimeout(clear, remaining);
-	}
-
-	let outcome: Awaited<ReturnType<typeof askAlfyInComment>>["outcome"] | null =
-		null;
-	try {
-		const result = await askAlfyInComment(
-			boundArtifactId,
-			commentId,
-			conversationId,
-		);
-		outcome = result.outcome;
-		announce($t("artifacts.document.announce.alfyReplied"));
-	} catch {
-		// The reply (or refusal) already lives in the thread when the call
-		// succeeds; a failed call here just leaves the thread as it was — the
-		// next refresh (another comment, a reload) will show the truth again.
-	} finally {
-		await refreshAfterCommentChange();
-		scheduleClearAlfyWritingBlock();
-	}
-
-	if (outcome !== "applied" || !blockId || !editor || !applyAlfyChangesFn) {
-		return;
-	}
-	const previous = previousBlocksById.get(blockId);
-	const reconstructed = reconstructDocumentPatch(
-		{
-			key: `alfy-comment-${commentId}`,
-			artifactId: boundArtifactId,
-			toolName: "edit_artifact",
-			status: "applied",
-			label: null,
-			patches: [{ op: "replaceBlock", blockId, baseHash: previous?.hash ?? "" }],
-			refusedBlocks: [],
-			appliedCount: 1,
+	runUndoable({
+		message: $t("artifacts.document.note.deleted"),
+		async commit({ keepalive }) {
+			await deleteNote(id, commentId, conversationId, keepalive);
+			if (boundArtifactId === id) comments = comments.filter((comment) => comment.id !== commentId);
+			restoreVisibility();
 		},
-		previousBlocksById,
-	);
-	if (!reconstructed) return;
-	const entries = applyAlfyChangesFn(editor, reconstructed, reconstructed.patch);
-	const nextPending = new Map(pendingChanges);
-	// Redesign §3.2's change chip: THIS comment (the `@Alfy` reply that just
-	// applied) is the one message whose card should carry it — one op per
-	// reply (the doc comment above: "every `@Alfy` patch is scoped to exactly
-	// ONE block"), so the first entry is always the whole story.
-	if (entries[0]) {
-		const nextChangeIds = new Map(changeIdByCommentId);
-		nextChangeIds.set(commentId, entries[0].changeId);
-		changeIdByCommentId = nextChangeIds;
-	}
-	for (const entry of entries) {
-		nextPending.set(entry.changeId, { entry, status: "pending" });
-	}
-	pendingChanges = nextPending;
-}
-
-/** Returns the created comment's own id — the selection composer's "send" (`handleSelectionSubmit` below) needs it to find the new card for its own travel animation. */
-async function postComment(anchor: Anchor, body: string): Promise<string> {
-	const conversationId = panelConversationId ?? null;
-	const created = await createArtifactComment(
-		boundArtifactId,
-		anchor,
-		body,
-		undefined,
-		conversationId,
-	);
-	announce($t("artifacts.document.announce.commentAdded"));
-	await refreshAfterCommentChange();
-	// F14: the comment is in; Alfy's reply is awaited in the background (the thread
-	// shows "Alfy is replying…"), so the composer does not sit open over the text.
-	if (mentionsAlfy(body)) {
-		void maybeAskAlfy(created.id, textAnchorBlockId(anchor), created.id).catch(
-			warnAlfyReplyFailed,
-		);
-	}
-	return created.id;
-}
-
-/**
- * The selection composer's "Send" (redesign §7.2 #9: "the composer's box
- * travels to the new thread's place in the margin and becomes the card; the
- * card fades in during the second half"). `sourceRect` is `null` on a phone
- * (`SelectionBubble.svelte`'s own doc comment: "a phone sheet has nothing to
- * travel from") — the card simply appears, matching the reduced-motion path
- * exactly, since a phone composer has nothing on-screen to measure a travel
- * from either way. Best-effort past the post itself: a card the traveling
- * ghost can't find (a slow render, or the margin currently showing a
- * different tab) just means the card appears without the flourish.
- */
-async function handleSelectionSubmit(
-	anchor: Anchor,
-	body: string,
-	sourceRect: DOMRect | null,
-): Promise<void> {
-	const createdId = await postComment(anchor, body);
-	selectionBubble = null;
-	// The new card belongs in view whether or not it flies there: ask the
-	// inline column (if it is showing) to bring it in, past its "the reader is
-	// using the list" guard — the reader is in the text, having just written it.
-	if (createdId && commentsRailShown) {
-		revealCommentToken += 1;
-		revealCommentRequest = {
-			commentId: createdId,
-			token: revealCommentToken,
-			force: true,
-		};
-	}
-	if (!sourceRect || prefersReducedMotion() || !documentBodyEl) return;
-	await tick();
-	const target = documentBodyEl.querySelector(
-		`[data-comment-id="${createdId}"]`,
-	);
-	if (!(target instanceof HTMLElement)) return;
-	const targetRect = target.getBoundingClientRect();
-
-	const ghost = document.createElement("div");
-	Object.assign(ghost.style, {
-		position: "fixed",
-		left: `${sourceRect.left}px`,
-		top: `${sourceRect.top}px`,
-		width: `${sourceRect.width}px`,
-		height: `${sourceRect.height}px`,
-		borderRadius: "var(--radius-md)",
-		border: "1px solid var(--border-default)",
-		backgroundColor: "var(--surface-overlay)",
-		boxShadow: "var(--shadow-lg, var(--shadow-md, 0 8px 24px rgba(0, 0, 0, 0.18)))",
-		pointerEvents: "none",
-		zIndex: "var(--z-panel-dialog)",
+		onUndo: restoreVisibility,
+		onError() {
+			restoreVisibility();
+			showToast({ type: "error", message: $t("artifacts.document.note.deleteFailed") });
+		},
 	});
-	document.body.appendChild(ghost);
-
-	const dx = targetRect.left - sourceRect.left;
-	const dy = targetRect.top - sourceRect.top;
-	const sx = sourceRect.width > 0 ? targetRect.width / sourceRect.width : 1;
-	const sy = sourceRect.height > 0 ? targetRect.height / sourceRect.height : 1;
-	const travel = reducedMotionAnimate(
-		ghost,
-		[
-			{ transform: "translate(0px, 0px) scale(1, 1)", opacity: 1 },
-			{
-				transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`,
-				opacity: 0,
-			},
-		],
-		{ duration: MOTION_DURATION.emphasis, easing: MOTION_EASING.emphasis },
-	);
-	// "The card fades in during the second half" — a 150ms delay into the
-	// SAME travel duration, applied directly to the real card DOM node
-	// (`MarginPanel.svelte`'s own — this never touches its Svelte state).
-	target.animate([{ opacity: 0 }, { opacity: 0 }, { opacity: 1 }], {
-		duration: MOTION_DURATION.emphasis,
-		delay: MOTION_DURATION.standard,
-	});
-	await travel.finished;
-	ghost.remove();
 }
 
-async function postReply(parentId: string, body: string): Promise<void> {
-	const conversationId = panelConversationId ?? null;
-	const created = await createArtifactComment(
-		boundArtifactId,
-		null,
-		body,
-		parentId,
-		conversationId,
-	);
-	announce($t("artifacts.document.announce.commentAdded"));
-	await refreshAfterCommentChange();
-	if (mentionsAlfy(body)) {
-		void maybeAskAlfy(created.id, findThreadBlockId(parentId), parentId).catch(
-			warnAlfyReplyFailed,
-		);
-	}
-}
-
-async function handleCommentResolve(
-	commentId: string,
-	resolved: boolean,
-): Promise<void> {
-	const conversationId = panelConversationId ?? null;
-	try {
-		await resolveArtifactComment(
-			boundArtifactId,
-			commentId,
-			resolved,
-			conversationId,
-		);
-		announce(
-			resolved
-				? $t("artifacts.document.announce.commentResolved")
-				: $t("artifacts.document.announce.commentReopened"),
-		);
-	} finally {
-		await refreshAfterCommentChange();
-	}
-}
 // ---- end T10 -----------------------------------------------------------
 
 // ---- T8 live: reacting to a chat-turn edit_artifact/create_artifact call ---
@@ -2022,12 +1735,8 @@ function readFromSelection(): void {
 	clearSelectionBubble();
 }
 
-/** Wave 2.5 Step 8: the header Comments button's own open-thread badge — every open (non-resolved) thread across the whole document, not just the active tab (the button represents the document, the same way the mockup's header count does). */
-let openCommentCount = $derived(
-	comments.filter((comment) => comment.status !== "resolved").length,
-);
 $effect(() => {
-	onCommentCountChange?.(openCommentCount);
+	onCommentCountChange?.(notes.length);
 });
 $effect(() => {
 	onCommentsShownChange?.(commentsShown);
@@ -2395,7 +2104,6 @@ async function runLoad(id: string): Promise<void> {
 		// A stale bubble/composer would otherwise keep pointing at the PREVIOUS
 		// document's own block id once this one's editor replaces it.
 		clearSelectionBubble();
-		changeIdByCommentId = new Map();
 		hoverCommentId = null;
 		followCommentId = null;
 		focusCommentRequest = null;
@@ -2575,12 +2283,6 @@ function handleGotoCommentAnchor(
 ): void {
 	if (!editor || !scrollToCommentAnchorFn) return;
 	scrollToCommentAnchorFn(editor, blockId, from, to);
-}
-
-/** The change chip's own "See change" — the SAME scroll-to-change `handleSeeChange` below already uses for the refusal notice, resolved from whichever changeId this comment's own `@Alfy` reply produced. */
-function handleSeeChangeForComment(commentId: string): void {
-	const changeId = changeIdByCommentId.get(commentId);
-	if (changeId) void seeChange(changeId);
 }
 
 /**
@@ -2867,12 +2569,11 @@ function saveNoticeText(notice: SaveNotice): string {
 								quote={selectionBubble.quote}
 								onAskAlfy={canQuoteToComposer ? askAlfyAboutSelection : undefined}
 								onReadFromHere={$readAloudAvailable ? readFromSelection : undefined}
-								onSubmit={async (body, sourceRect) => {
+								onSubmit={async (body) => {
 									if (!selectionBubble) return;
 									await handleSelectionSubmit(
 										selectionBubble.anchor,
 										body,
-										sourceRect,
 									);
 								}}
 								onDismiss={dismissSelectionBubble}
@@ -2937,8 +2638,8 @@ function saveNoticeText(notice: SaveNotice): string {
 						type="button"
 						class="document-rail-collapsed-button"
 						data-testid="document-comments-affordance"
-						aria-label={$t('artifacts.document.margin.show')}
-						title={$t('artifacts.document.margin.show')}
+						aria-label={$t('artifacts.document.note.show')}
+						title={$t('artifacts.document.note.show')}
 						onclick={toggleComments}
 					>
 						<MessageSquare size={16} strokeWidth={2} aria-hidden="true" />
@@ -2949,33 +2650,23 @@ function saveNoticeText(notice: SaveNotice): string {
 				<aside
 					class="document-content-rail"
 					style:width={inlineRailWidth ? `${inlineRailWidth}px` : undefined}
-					aria-label={$t('artifacts.document.margin.title')}
+					aria-label={$t('artifacts.document.note.title')}
 				>
 					<MarginPanel
-						{comments}
+						comments={notes}
 						{blocks}
-						filter={commentFilter}
-						onFilterChange={(next) => (commentFilter = next)}
-						orphanedGroupOpen={commentOrphanedGroupOpen}
-						onOrphanedGroupOpenChange={(open) => (commentOrphanedGroupOpen = open)}
 						resolutions={commentResolutions}
 						{tabs}
 						{activeTabId}
 						refusal={marginRefusal}
-						changeStateByCommentId={changeChipByCommentId}
-						{answeringThreadIds}
 						{activeCommentId}
 						focusRequest={focusCommentRequest}
 						revealRequest={revealCommentRequest}
-						onResolve={handleCommentResolve}
-						onSubmitReply={postReply}
-						onSeeChange={handleSeeChangeForComment}
+						onEdit={editNote}
+						onDelete={removeNote}
 						onGotoAnchor={handleGotoCommentAnchor}
 						onActiveCommentChange={(id) => (hoverCommentId = id)}
 						onActivateTab={handleTabActivate}
-						currentUserId={currentUser?.id ?? null}
-						currentUserName={currentUser?.displayName ?? null}
-						currentUserProfilePicture={currentUser?.profilePicture ?? null}
 					/>
 				</aside>
 			{/if}
@@ -2985,34 +2676,20 @@ function saveNoticeText(notice: SaveNotice): string {
 			     highlight (`handleEditorAnchorActivate`). -->
 			{#if commentsOverlayOpen}
 				<CommentsSheet
-					presentation={isPhone ? 'sheet' : 'drawer'}
-					{comments}
+					comments={notes}
 					{blocks}
-					filter={commentFilter}
-					onFilterChange={(next) => (commentFilter = next)}
-					orphanedGroupOpen={commentOrphanedGroupOpen}
-					onOrphanedGroupOpenChange={(open) => (commentOrphanedGroupOpen = open)}
 					resolutions={commentResolutions}
 					{tabs}
 					{activeTabId}
 					refusal={marginRefusal}
-					changeStateByCommentId={changeChipByCommentId}
-					{answeringThreadIds}
 					{activeCommentId}
 					focusRequest={focusCommentRequest}
-					onResolve={handleCommentResolve}
-					onSubmitReply={postReply}
-					onSeeChange={handleSeeChangeForComment}
+					onEdit={editNote}
+					onDelete={removeNote}
 					onGotoAnchor={handleGotoCommentAnchor}
 					onActiveCommentChange={(id) => (hoverCommentId = id)}
 					onActivateTab={handleTabActivate}
 					onClose={() => (commentsOverlayOpen = false)}
-					bottomInset={pendingList.length > 0
-						? reviewBarHeight + REVIEW_BAR_CLEARANCE_PX
-						: 0}
-					currentUserId={currentUser?.id ?? null}
-					currentUserName={currentUser?.displayName ?? null}
-					currentUserProfilePicture={currentUser?.profilePicture ?? null}
 				/>
 			{/if}
 		</div>
@@ -3618,39 +3295,6 @@ function saveNoticeText(notice: SaveNotice): string {
 		to {
 			background-color: var(--alfy-mark);
 		}
-	}
-
-	/* Step 2.3: comment-anchor highlight (§1/§2.2/§9.1). Wired up for real in
-	   Wave 2.5 Step 7 (`extensions.ts`'s `CommentAnchors` plugin) — this
-	   file's own job stays styling only. */
-	.document-editor-host :global(.document-content .comment-anchor) {
-		background-color: var(--comment-mark);
-		border-radius: 2px;
-		box-shadow: 0 2px 0 -0.5px var(--comment-rule);
-		cursor: pointer;
-		transition:
-			background-color var(--duration-standard) var(--ease-out),
-			box-shadow var(--duration-standard) var(--ease-out);
-	}
-
-	.document-editor-host :global(.document-content .comment-anchor.is-active) {
-		background-color: var(--comment-mark-active);
-	}
-
-	/* A resolved thread's anchor, or one whose text survived but is no
-	   longer worth drawing attention to — reads as plain text again. */
-	.document-editor-host :global(.document-content .comment-anchor.is-resolved) {
-		background-color: transparent;
-		box-shadow: none;
-		cursor: text;
-	}
-
-	/* §3.4: "visible focus: 2px --focus-ring, 2px offset, on every button,
-	   chip and highlight" — only an OPEN anchor ever carries `tabindex`, so
-	   this can never show on a resolved (plain-text) one. */
-	.document-editor-host :global(.document-content .comment-anchor:focus-visible) {
-		outline: 2px solid var(--focus-ring);
-		outline-offset: 2px;
 	}
 
 	/* Wave 2.5 Step 9/11: the Ask-Alfy chain's own decorations

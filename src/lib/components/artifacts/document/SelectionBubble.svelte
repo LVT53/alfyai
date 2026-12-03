@@ -1,5 +1,5 @@
 <script lang="ts">
-// The Document owns selection geometry and comment persistence. The Ask
+// The Document owns selection geometry and note persistence. The Ask
 // action hands the selected passage back to the chat's composer.
 import { MessageSquare, Play, Sparkles } from "@lucide/svelte";
 import DialogShell from "$lib/components/ui/DialogShell.svelte";
@@ -22,28 +22,21 @@ let {
 	position: { x: number; y: number; placement?: "above" | "below" };
 	/** The raw selected text (`readSelectionAnchorContext`'s own `quote`) — truncated here for display, never by the caller. */
 	quote: string;
-	/**
-	 * `sourceRect` is the comment box's on-screen rect at
-	 * the moment of sending — `null` on a phone (the sheet has nothing to
-	 * travel from) — for the caller's own "composer travels to the margin"
-	 * animation (motion #9); reduced motion is the caller's decision, not
-	 * this component's.
-	 */
-	onSubmit: (body: string, sourceRect: DOMRect | null) => void | Promise<void>;
+	onSubmit: (body: string) => void | Promise<void>;
 	onAskAlfy?: (() => void) | undefined;
 	onDismiss: () => void;
 	/** Reads the Document from the selection's sentence; absent while read aloud is off. Called in the press itself (iOS lets the audio play only from a gesture). */
 	onReadFromHere?: () => void;
 } = $props();
 
-let mode = $state<"pill" | "comment">("pill");
+let mode = $state<"pill" | "note">("pill");
 let draftText = $state("");
 let posting = $state(false);
+let saveFailed = $state(false);
 // Read synchronously at init (never inside an `$effect`) so the very FIRST
 // render already picks the right presentation — an effect only runs after
 // mount, which would render the desktop pill for one frame on a phone.
 let isPhone = $state(isPhoneViewport());
-let rootEl = $state<HTMLDivElement | undefined>();
 let textareaEl = $state<HTMLTextAreaElement | undefined>();
 
 $effect(() => {
@@ -59,7 +52,7 @@ $effect(() => {
 	if (mode !== "pill" && !isPhone) textareaEl?.focus();
 });
 
-// Shortcut: ⌘/Ctrl+Alt+M opens the Comment composer directly (redesign
+// Shortcut: ⌘/Ctrl+Alt+M opens the Note composer directly (redesign
 // §4.4's "the Google Docs convention"), while a selection (this component's
 // own mount) is active.
 // Window-level (not just the pill's own `onkeydown`) so Escape dismisses the
@@ -78,7 +71,7 @@ $effect(() => {
 		if (!(event.metaKey || event.ctrlKey) || !event.altKey) return;
 		if (event.key.toLowerCase() !== "m") return;
 		event.preventDefault();
-		openComment();
+		openNote();
 	}
 	window.addEventListener("keydown", onWindowKeydown);
 	return () => window.removeEventListener("keydown", onWindowKeydown);
@@ -97,22 +90,20 @@ let truncatedQuote = $derived.by(() => {
 		: trimmed;
 });
 
-/** Comment mode's own "@Alfy switch" (redesign §4.2 item 2: "typing @Alfy turns the button into ✦ Ask Alfy"). */
-let mentionsAlfyInDraft = $derived(/@alfy\b/i.test(draftText));
-
 let composerLabel = $derived(
-	$t("artifacts.document.comment.commentHeader", { quote: truncatedQuote }),
+	$t("artifacts.document.note.onQuote", { quote: truncatedQuote }),
 );
 
-function openComment(): void {
+function openNote(): void {
 	draftText = "";
-	mode = "comment";
+	saveFailed = false;
+	mode = "note";
 }
 
 /**
  * Redesign §4.4 (rd/review-2-5.md:198-207): "arrow keys inside the
  * `role="toolbar"`" — a plain horizontal roving-focus pattern between "Ask
- * Alfy" and "Comment" (or however many trigger buttons ever end up here),
+ * Alfy" and "Note" (or however many trigger buttons ever end up here),
  * matching `Tabs.svelte`'s own ArrowLeft/ArrowRight handler for its
  * horizontal strip.
  */
@@ -141,10 +132,12 @@ function cancel(): void {
 async function submit(): Promise<void> {
 	const text = draftText.trim();
 	if (!text || posting) return;
-	const sourceRect = isPhone ? null : (rootEl?.getBoundingClientRect() ?? null);
 	posting = true;
+	saveFailed = false;
 	try {
-		await onSubmit(text, sourceRect);
+		await onSubmit(text);
+	} catch {
+		saveFailed = true;
 	} finally {
 		posting = false;
 	}
@@ -179,9 +172,9 @@ function handleComposerKeydown(event: KeyboardEvent): void {
 			<span class="selection-bubble-label">{$t('artifacts.document.comment.ask')}</span>
 		</button>
 	{/if}
-	<button type="button" class="selection-bubble-action" onclick={openComment}>
+	<button type="button" class="selection-bubble-action" onclick={openNote}>
 		<MessageSquare size={14} strokeWidth={2} aria-hidden="true" />
-		<span class="selection-bubble-label">{$t('artifacts.document.comment.add')}</span>
+		<span class="selection-bubble-label">{$t('artifacts.document.note.add')}</span>
 	</button>
 	{#if onReadFromHere}
 		<button type="button" class="selection-bubble-action" onclick={onReadFromHere}>
@@ -199,11 +192,13 @@ function handleComposerKeydown(event: KeyboardEvent): void {
 	<textarea
 		bind:this={textareaEl}
 		class="selection-bubble-textarea"
-		placeholder={$t('artifacts.document.comment.placeholder')}
+		placeholder={$t('artifacts.document.note.placeholder')}
 		bind:value={draftText}
 		disabled={posting}
 	></textarea>
-	<p class="selection-bubble-effect">{$t('artifacts.document.comment.mentionHint')}</p>
+	{#if saveFailed}
+		<p class="inline-error" role="alert">{$t('artifacts.document.note.saveFailed')}</p>
+	{/if}
 	<div class="selection-bubble-composer-actions">
 		<button type="button" class="btn-secondary" onclick={cancel} disabled={posting}>
 			{$t('artifacts.document.comment.cancel')}
@@ -214,9 +209,7 @@ function handleComposerKeydown(event: KeyboardEvent): void {
 			onclick={submit}
 			disabled={posting || !draftText.trim()}
 		>
-			{mentionsAlfyInDraft
-				? $t('artifacts.document.comment.ask')
-				: $t('artifacts.document.comment.add')}
+			{$t('artifacts.document.note.save')}
 		</button>
 	</div>
 {/snippet}
@@ -249,7 +242,6 @@ function handleComposerKeydown(event: KeyboardEvent): void {
 	{/if}
 {:else}
 	<div
-		bind:this={rootEl}
 		class="sel-bubble selection-bubble"
 		class:selection-bubble-composing={mode !== 'pill'}
 		data-testid="selection-bubble"
@@ -372,11 +364,6 @@ function handleComposerKeydown(event: KeyboardEvent): void {
 		resize: vertical;
 	}
 
-	.selection-bubble-effect {
-		margin: 0;
-		color: var(--text-muted);
-		font-size: var(--text-xs);
-	}
 
 	.selection-bubble-composer-actions {
 		display: flex;

@@ -115,18 +115,16 @@ describe("POST /api/artifacts/[id]/comments/[commentId]/alfy", () => {
 		});
 	});
 
-	it("404s a non-document artifact as not_a_document", async () => {
+	it("refuses a Document with a plain error", async () => {
 		mockRunAlfyCommentReply.mockResolvedValue({
 			ok: false,
-			reason: "not_a_document",
+			reason: "notes_do_not_support_replies",
 		});
-
 		const response = await POST(makeEvent({}));
-
-		expect(response.status).toBe(404);
+		expect(response.status).toBe(409);
 		await expect(response.json()).resolves.toEqual({
 			ok: false,
-			reason: "not_a_document",
+			error: "Document notes do not support replies.",
 		});
 	});
 

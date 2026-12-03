@@ -27,9 +27,8 @@ import {
 } from "./helpers";
 
 // The friction build's Document findings (ruling 77, FB-6): F6 Alfy is visibly at
-// work, F13 a one-row review bar on a phone, F14 an @Alfy comment feels answered,
-// F18 Keep does not move the text, F24 the comments column takes no room until
-// there is a comment, F28 the add-tab button says what it does. Hungarian, the
+// work, F13 a one-row review bar on a phone, F18 Keep does not move the text,
+// F24 the Notes column takes no room until there is a note, F28 the add-tab button says what it does. Hungarian, the
 // owner's language; every action is a real pointer, key or touch.
 
 const MARKDOWN = [
@@ -98,8 +97,8 @@ test.describe("F28 the add-tab button says what it does", () => {
 	});
 });
 
-test.describe("F24 the comments column takes no room until there is a comment", () => {
-	test("a Document with no comments has no column, a quiet way to open one, and the text gets the room", async ({
+test.describe("F24 the Notes column takes no room until there is a note", () => {
+	test("a Document with no notes has no column, a quiet way to open one, and the text gets the room", async ({
 		page,
 	}) => {
 		await page.setViewportSize({ width: 1440, height: 900 });
@@ -121,7 +120,7 @@ test.describe("F24 the comments column takes no room until there is a comment", 
 		).toBeVisible();
 	});
 
-	test("the first comment brings the column, with the comment in it", async ({
+	test("the first note brings the column, with the note in it", async ({
 		page,
 	}) => {
 		await page.setViewportSize({ width: 1440, height: 900 });
@@ -135,12 +134,12 @@ test.describe("F24 the comments column takes no room until there is a comment", 
 		await selectWord(page, shell, "Naschmarkt");
 		await page
 			.getByTestId("selection-bubble")
-			.getByRole("button", { name: "Megjegyzés", exact: true })
+			.getByRole("button", { name: "Jegyzet", exact: true })
 			.click();
 		await page.getByRole("textbox").last().fill("Ide menjünk ebédelni.");
 		await page
 			.getByTestId("selection-bubble")
-			.getByRole("button", { name: "Megjegyzés", exact: true })
+			.getByRole("button", { name: "Mentés", exact: true })
 			.last()
 			.click();
 		const rail = shell.locator(".document-content-rail");
@@ -241,65 +240,6 @@ test.describe("F13 a pending change's review bar is one row on a phone", () => {
 			await expect(bar).toBeHidden();
 		});
 	}
-});
-
-test.describe("F14 an @Alfy comment feels answered", () => {
-	test("the composer closes at once, the thread says Alfy is replying until the reply comes, and a second press sends nothing more", async ({
-		page,
-	}) => {
-		await page.setViewportSize({ width: 1440, height: 900 });
-		const conversationId = await createEmptyConversation(page, "F14");
-		await seedDocument(conversationId, {
-			markdown: MARKDOWN,
-			title: "Bécsi hétvége",
-		});
-
-		// Alfy's answer is held by the test (a slow model): everything else is the real
-		// server, and the answer itself is whatever the real route says once released.
-		const asks: string[] = [];
-		const posts: string[] = [];
-		let release: () => void = () => {};
-		const gate = new Promise<void>((resolve) => {
-			release = resolve;
-		});
-		await page.route("**/api/artifacts/*/comments/*/alfy*", async (route) => {
-			asks.push(route.request().url());
-			await gate;
-			await route.continue();
-		});
-		page.on("request", (request) => {
-			if (
-				request.method() === "POST" &&
-				/\/api\/artifacts\/[^/]+\/comments(\?|$)/.test(request.url())
-			) {
-				posts.push(request.url());
-			}
-		});
-
-		const shell = await openDocument(page, conversationId);
-		await selectWord(page, shell, "Naschmarkt");
-		const bubble = page.getByTestId("selection-bubble");
-		await bubble.getByRole("button", { name: "Alfy megkérdezése" }).click();
-		await bubble.getByRole("textbox").fill("bővítsd ki ezt");
-		// A second press right behind the first.
-		await bubble.getByRole("button", { name: "Alfy megkérdezése" }).dblclick();
-
-		// The composer is gone while Alfy has not answered, and the thread says so.
-		await expect(bubble).toBeHidden({ timeout: 3_000 });
-		const rail = shell.locator(".document-content-rail");
-		await expect(rail.getByText("bővítsd ki ezt")).toBeVisible();
-		await expect(
-			rail.getByRole("status").filter({ hasText: "Alfy válaszol…" }),
-		).toBeVisible();
-
-		release();
-		await expect(
-			rail.getByRole("status").filter({ hasText: "Alfy válaszol…" }),
-		).toBeHidden({ timeout: 20_000 });
-		// One comment was posted and Alfy was asked once.
-		expect(posts).toHaveLength(1);
-		expect(asks).toHaveLength(1);
-	});
 });
 
 test.describe("F18 Keep does not make the text jump", () => {

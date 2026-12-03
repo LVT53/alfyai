@@ -34,7 +34,7 @@ describe("SelectionBubble", () => {
 		});
 	});
 
-	it("shows Ask Alfy and Comment when a selection is active", () => {
+	it("shows Ask Alfy and Note when a selection is active", () => {
 		stubViewport(false);
 		render(SelectionBubble, {
 			position: { x: 10, y: 20 },
@@ -46,10 +46,10 @@ describe("SelectionBubble", () => {
 		expect(
 			screen.getByRole("button", { name: "Ask Alfy" }),
 		).toBeInTheDocument();
-		expect(screen.getByRole("button", { name: "Comment" })).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Note" })).toBeInTheDocument();
 	});
 
-	it("without the chat composer, offers Comment and Read from here", async () => {
+	it("without the chat composer, offers Note and Read from here", async () => {
 		stubViewport(false);
 		const onReadFromHere = vi.fn();
 		render(SelectionBubble, {
@@ -60,7 +60,7 @@ describe("SelectionBubble", () => {
 			onReadFromHere,
 		});
 		expect(screen.queryByRole("button", { name: "Ask Alfy" })).toBeNull();
-		expect(screen.getByRole("button", { name: "Comment" })).toBeVisible();
+		expect(screen.getByRole("button", { name: "Note" })).toBeVisible();
 		await fireEvent.click(
 			screen.getByRole("button", { name: "Read from here" }),
 		);
@@ -96,7 +96,7 @@ describe("SelectionBubble", () => {
 			onDismiss: vi.fn(),
 		});
 		const askButton = screen.getByRole("button", { name: "Ask Alfy" });
-		const commentButton = screen.getByRole("button", { name: "Comment" });
+		const commentButton = screen.getByRole("button", { name: "Note" });
 		askButton.focus();
 		expect(askButton).toHaveFocus();
 
@@ -122,27 +122,11 @@ describe("SelectionBubble", () => {
 			onDismiss: vi.fn(),
 		});
 		const askButton = screen.getByRole("button", { name: "Ask Alfy" });
-		const commentButton = screen.getByRole("button", { name: "Comment" });
+		const commentButton = screen.getByRole("button", { name: "Note" });
 		askButton.focus();
 
 		await fireEvent.keyDown(askButton, { key: "ArrowRight" });
 		expect(commentButton).toHaveFocus();
-	});
-
-	it("Comment opens an empty composer with the mention hint, no @Alfy prefill", async () => {
-		stubViewport(false);
-		render(SelectionBubble, {
-			position: { x: 0, y: 0 },
-			quote: "Book the flight",
-			onSubmit: vi.fn(),
-			onDismiss: vi.fn(),
-		});
-		await fireEvent.click(screen.getByRole("button", { name: "Comment" }));
-		const textbox = screen.getByRole("textbox") as HTMLTextAreaElement;
-		expect(textbox.value).toBe("");
-		expect(
-			screen.getByText("Mention @Alfy to get an answer and an edit."),
-		).toBeInTheDocument();
 	});
 
 	it("Ask Alfy asks the chat composer without opening the comment box", async () => {
@@ -171,35 +155,12 @@ describe("SelectionBubble", () => {
 			onSubmit,
 			onDismiss: vi.fn(),
 		});
-		await fireEvent.click(screen.getByRole("button", { name: "Comment" }));
+		await fireEvent.click(screen.getByRole("button", { name: "Note" }));
 		await fireEvent.input(screen.getByRole("textbox"), {
 			target: { value: "Too early?" },
 		});
-		await fireEvent.click(screen.getByRole("button", { name: "Comment" }));
-		expect(onSubmit).toHaveBeenCalledWith("Too early?", expect.anything());
-	});
-
-	it("typing @Alfy in Comment mode turns the send button into Ask Alfy (the @Alfy switch)", async () => {
-		stubViewport(false);
-		render(SelectionBubble, {
-			position: { x: 0, y: 0 },
-			quote: "Book the flight",
-			onSubmit: vi.fn(),
-			onDismiss: vi.fn(),
-		});
-		await fireEvent.click(screen.getByRole("button", { name: "Comment" }));
-		expect(
-			screen.queryByRole("button", { name: "Ask Alfy" }),
-		).not.toBeInTheDocument();
-		await fireEvent.input(screen.getByRole("textbox"), {
-			target: { value: "@Alfy tighten this up" },
-		});
-		expect(
-			screen.getByRole("button", { name: "Ask Alfy" }),
-		).toBeInTheDocument();
-		expect(
-			screen.queryByRole("button", { name: "Comment" }),
-		).not.toBeInTheDocument();
+		await fireEvent.click(screen.getByRole("button", { name: "Save" }));
+		expect(onSubmit).toHaveBeenCalledWith("Too early?");
 	});
 
 	it("Cancel dismisses without posting", async () => {
@@ -212,7 +173,7 @@ describe("SelectionBubble", () => {
 			onSubmit,
 			onDismiss,
 		});
-		await fireEvent.click(screen.getByRole("button", { name: "Comment" }));
+		await fireEvent.click(screen.getByRole("button", { name: "Note" }));
 		await fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 		expect(onSubmit).not.toHaveBeenCalled();
 		expect(onDismiss).toHaveBeenCalled();
@@ -228,7 +189,7 @@ describe("SelectionBubble", () => {
 			onSubmit,
 			onDismiss,
 		});
-		await fireEvent.click(screen.getByRole("button", { name: "Comment" }));
+		await fireEvent.click(screen.getByRole("button", { name: "Note" }));
 		await fireEvent.keyDown(screen.getByRole("textbox"), { key: "Escape" });
 		expect(onSubmit).not.toHaveBeenCalled();
 		expect(onDismiss).toHaveBeenCalled();
@@ -244,7 +205,7 @@ describe("SelectionBubble", () => {
 			onSubmit,
 			onDismiss,
 		});
-		await fireEvent.click(screen.getByRole("button", { name: "Comment" }));
+		await fireEvent.click(screen.getByRole("button", { name: "Note" }));
 		const cancelButton = screen.getByRole("button", { name: "Cancel" });
 		cancelButton.focus();
 		await fireEvent.keyDown(cancelButton, { key: "Escape" });
@@ -261,7 +222,7 @@ describe("SelectionBubble", () => {
 			onSubmit,
 			onDismiss: vi.fn(),
 		});
-		await fireEvent.click(screen.getByRole("button", { name: "Comment" }));
+		await fireEvent.click(screen.getByRole("button", { name: "Note" }));
 		await fireEvent.input(screen.getByRole("textbox"), {
 			target: { value: "Quick note" },
 		});
@@ -269,7 +230,7 @@ describe("SelectionBubble", () => {
 			key: "Enter",
 			ctrlKey: true,
 		});
-		expect(onSubmit).toHaveBeenCalledWith("Quick note", expect.anything());
+		expect(onSubmit).toHaveBeenCalledWith("Quick note");
 	});
 
 	it("Escape dismisses the resting pill even when focus never moved into it (redesign §4.4)", async () => {
@@ -339,16 +300,16 @@ describe("SelectionBubble", () => {
 				onSubmit,
 				onDismiss: vi.fn(),
 			});
-			await fireEvent.click(screen.getByRole("button", { name: "Comment" }));
+			await fireEvent.click(screen.getByRole("button", { name: "Note" }));
 			await waitFor(() => {
 				expect(screen.getByRole("textbox")).toBeInTheDocument();
 			});
 			await fireEvent.input(screen.getByRole("textbox"), {
 				target: { value: "Too early?" },
 			});
-			await fireEvent.click(screen.getByRole("button", { name: "Comment" }));
+			await fireEvent.click(screen.getByRole("button", { name: "Save" }));
 			// A phone sheet has nothing on-screen to "travel" from.
-			expect(onSubmit).toHaveBeenCalledWith("Too early?", null);
+			expect(onSubmit).toHaveBeenCalledWith("Too early?");
 		});
 	});
 });

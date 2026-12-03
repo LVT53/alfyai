@@ -221,7 +221,7 @@ async function assertDockedBarAtBottom(
 	expect(box.width).toBeGreaterThanOrEqual(containerBox.width - 16);
 
 	await expect(bar.getByRole("button", { name: "Ask Alfy" })).toBeVisible();
-	await expect(bar.getByRole("button", { name: "Comment" })).toBeVisible();
+	await expect(bar.getByRole("button", { name: "Note" })).toBeVisible();
 }
 
 async function selectWordAndReadBubble(
@@ -422,13 +422,13 @@ test.describe("Phone selection composer sheet is topmost (Wave 2.5 review fix)",
 		await expect(shell.getByTestId("send-button")).toBeInViewport();
 	});
 
-	test("Comment opens its composer sheet above the mobile panel, not behind it", async ({
+	test("Note opens its composer sheet above the mobile panel, not behind it", async ({
 		page,
 	}) => {
 		await page.setViewportSize({ width: 390, height: 844 });
 		const conversationId = await createEmptyConversation(
 			page,
-			"Phone comment composer sheet",
+			"Phone note composer sheet",
 		);
 		await seedScrollingDocument(conversationId);
 		await openChatAndReload(page, conversationId);
@@ -436,9 +436,9 @@ test.describe("Phone selection composer sheet is topmost (Wave 2.5 review fix)",
 
 		await selectWordAndReadBubble(page, shell, TOP_TEXT);
 		const dockedBar = page.getByTestId("selection-bubble");
-		await dockedBar.getByRole("button", { name: "Comment" }).click();
+		await dockedBar.getByRole("button", { name: "Note" }).click();
 
-		const sheet = page.getByRole("dialog", { name: /Comment on/ });
+		const sheet = page.getByRole("dialog", { name: /Note on/ });
 		await expect(sheet).toBeVisible();
 		// The sheet's own entrance transition (DialogShell's sheet
 		// slide-up) still has an in-flight `getBoundingClientRect()` for a few
@@ -455,7 +455,7 @@ test.describe("Phone selection composer sheet is topmost (Wave 2.5 review fix)",
 	});
 });
 
-test("a Document outside its chat offers Comment without Ask Alfy", async ({
+test("a Document outside its chat offers Note without Ask Alfy", async ({
 	page,
 }) => {
 	await page.setViewportSize({ width: 1440, height: 900 });
@@ -485,7 +485,7 @@ test("a Document outside its chat offers Comment without Ask Alfy", async ({
 		.click();
 	await selectWordAndReadBubble(page, panelShell(page), TOP_TEXT, false);
 	const bubble = page.getByTestId("selection-bubble");
-	await expect(bubble.getByRole("button", { name: "Comment" })).toBeVisible();
+	await expect(bubble.getByRole("button", { name: "Note" })).toBeVisible();
 	await expect(bubble.getByRole("button", { name: "Ask Alfy" })).toHaveCount(0);
 
 	await page.goto(`/projects/${project.id}`);
@@ -496,7 +496,7 @@ test("a Document outside its chat offers Comment without Ask Alfy", async ({
 		.getByRole("button", { name: `Open ${title}`, exact: true })
 		.click();
 	await selectWordAndReadBubble(page, panelShell(page), TOP_TEXT, false);
-	await expect(bubble.getByRole("button", { name: "Comment" })).toBeVisible();
+	await expect(bubble.getByRole("button", { name: "Note" })).toBeVisible();
 	await expect(bubble.getByRole("button", { name: "Ask Alfy" })).toHaveCount(0);
 });
 
@@ -562,10 +562,10 @@ test.describe("Keyboard access into the selection pill (Wave 2.5 review fix)", (
 		await selectWordAndReadBubble(page, shell, "Topmarker begins here.");
 		// Scoped to the pill itself — the panel header's own "Comments (N)"
 		// button elsewhere on the page also matches an unscoped
-		// `{ name: "Comment" }` substring query.
+		// `{ name: "Note" }` substring query.
 		const pill = page.getByTestId("selection-bubble");
 		const askButton = pill.getByRole("button", { name: "Ask Alfy" });
-		const commentButton = pill.getByRole("button", { name: "Comment" });
+		const commentButton = pill.getByRole("button", { name: "Note" });
 
 		await page.keyboard.press("Tab");
 		await expect(askButton).toBeFocused();

@@ -151,3 +151,124 @@
 		min-height: 44px;
 	}
 }
+
+.note-mark {
+	border-radius: 3px;
+	background-color: var(--surface-hover);
+	text-decoration: underline var(--comment-rule);
+	text-underline-offset: 0.2em;
+	cursor: pointer;
+}
+
+.note-mark.is-active {
+	background-color: var(--comment-mark-active);
+}
+
+.note-mark:focus-visible {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: 2px;
+}
+
+.note-list {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	gap: 8px;
+	min-height: 0;
+	overflow-y: auto;
+	padding: 12px;
+}
+
+.note-list-heading,
+.note-card-footer,
+.note-card-actions {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.note-list-heading,
+.note-card-footer {
+	justify-content: space-between;
+}
+
+.note-list-heading h3 {
+	font-size: var(--text-sm);
+	font-weight: 600;
+}
+
+.note-list-items {
+	display: grid;
+	gap: 8px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.note-card {
+	display: grid;
+	gap: 8px;
+	min-width: 0;
+	padding: 10px 12px;
+	border: 1px solid var(--border-subtle);
+	border-radius: var(--radius-md);
+	background-color: var(--surface-overlay);
+	color: var(--text-primary);
+	font-size: var(--text-sm);
+	text-align: start;
+}
+
+.note-card.is-current {
+	border-color: var(--accent-text);
+	background-color: var(--accent-tint);
+}
+
+.note-card-quote,
+.note-card-footer time {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--text-muted);
+	font-size: var(--text-xs);
+}
+
+.note-card-quote {
+	border-inline-start: 2px solid var(--border-default);
+	padding-inline-start: 8px;
+	text-align: start;
+}
+
+.note-card-text {
+	margin: 0;
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+}
+
+.note-card-earlier {
+	padding-block-start: 8px;
+	border-top: 1px solid var(--border-subtle);
+	color: var(--text-secondary);
+}
+
+.note-card-gone {
+	color: var(--text-muted);
+	font-size: var(--text-xs);
+}
+
+.note-card-actions {
+	flex: none;
+	justify-content: flex-end;
+}
+
+.note-card-actions > button {
+	min-width: 32px;
+	min-height: 32px;
+}
+
+@media (max-width: 767.98px) {
+	.note-card-actions > button {
+		min-width: 44px;
+		min-height: 44px;
+	}
+}

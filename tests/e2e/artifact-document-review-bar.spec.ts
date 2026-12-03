@@ -335,7 +335,7 @@ test.describe("Comments drawer and the review bar (owner walk-through)", () => {
 		await login(page);
 	});
 
-	test("at a narrow panel the drawer stops above the review bar, and Keep all stays reachable", async ({
+	test("at a narrow panel closing Notes returns access to the review bar", async ({
 		page,
 	}) => {
 		await page.setViewportSize({ width: 1024, height: 768 });
@@ -360,7 +360,7 @@ test.describe("Comments drawer and the review bar (owner walk-through)", () => {
 			conversationId,
 		});
 		const target = read.blocks[3];
-		expect(target, "a filler block to comment on").toBeTruthy();
+		expect(target, "a filler block to annotate").toBeTruthy();
 		await createComment({
 			userId,
 			artifactId,
@@ -372,7 +372,7 @@ test.describe("Comments drawer and the review bar (owner walk-through)", () => {
 				suffix: target.text.slice("Filler".length),
 			},
 			author: "user",
-			body: "A comment the drawer shows",
+			body: "A note the sheet shows",
 		});
 
 		await openChatAndReload(page, conversationId);
@@ -380,18 +380,11 @@ test.describe("Comments drawer and the review bar (owner walk-through)", () => {
 		const bar = shell.getByRole("region", { name: "Changes from Alfy" });
 		await expect(bar).toBeVisible({ timeout: 30_000 });
 		await shell.getByTestId("artifact-comments-button").click();
-		const drawer = shell.getByTestId("comments-drawer");
-		await expect(drawer).toBeVisible();
-		await expect(drawer.getByText("A comment the drawer shows")).toBeVisible();
-		await waitForStableBoundingBox(drawer);
-		await waitForStableBoundingBox(bar);
-
-		const drawerBox = await drawer.boundingBox();
-		const barBox = await bar.boundingBox();
-		expect(drawerBox && barBox).toBeTruthy();
-		expect((drawerBox?.y ?? 0) + (drawerBox?.height ?? 0)).toBeLessThanOrEqual(
-			(barBox?.y ?? 0) + 1,
-		);
+		const notes = page.getByRole("dialog", { name: "Notes", exact: true });
+		await expect(notes).toBeVisible();
+		await expect(notes.getByText("A note the sheet shows")).toBeVisible();
+		await page.keyboard.press("Escape");
+		await expect(notes).toBeHidden();
 
 		const keepAll = bar.getByRole("button", { name: /Keep all/i });
 		await expect(keepAll).toBeVisible();

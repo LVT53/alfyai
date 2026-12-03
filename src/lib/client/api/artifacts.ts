@@ -1157,6 +1157,46 @@ export async function createArtifactComment(
 	return payload.comment;
 }
 
+export async function updateNote(
+	artifactId: string,
+	commentId: string,
+	body: string,
+	conversationId?: string | null,
+): Promise<void> {
+	await requestJson<{ ok: true }>(
+		"/api/artifacts/" +
+			encodeURIComponent(artifactId) +
+			"/comments/" +
+			encodeURIComponent(commentId) +
+			withConversationQuery(conversationId),
+		{
+			method: "PATCH",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({ body }),
+		},
+		"Could not save this note",
+		fetch,
+	);
+}
+
+export async function deleteNote(
+	artifactId: string,
+	commentId: string,
+	conversationId: string | null | undefined,
+	keepalive: boolean,
+): Promise<void> {
+	await requestJson<{ ok: true }>(
+		"/api/artifacts/" +
+			encodeURIComponent(artifactId) +
+			"/comments/" +
+			encodeURIComponent(commentId) +
+			withConversationQuery(conversationId),
+		{ method: "DELETE", keepalive },
+		"Could not delete this note",
+		fetch,
+	);
+}
+
 /** Resolves or reopens a thread (T10.4). */
 export async function resolveArtifactComment(
 	artifactId: string,

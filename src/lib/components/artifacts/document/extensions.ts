@@ -825,7 +825,7 @@ export function buildCommentAnchorDecorations(
 			anchor.to,
 		);
 		if (!range || range.from >= range.to) continue;
-		const classes = ["comment-anchor"];
+		const classes = ["comment-anchor", "note-mark"];
 		if (anchor.commentId === activeCommentId) classes.push("is-active");
 		if (anchor.resolved) classes.push("is-resolved");
 		const attrs: Record<string, string> = {

@@ -46,6 +46,7 @@ export {
 	parseArtifactAnchor,
 	resolveComment,
 	runAlfyCommentReply,
+	updateComment,
 } from "./comments";
 export {
 	acknowledgeDocumentReviewBlocks,

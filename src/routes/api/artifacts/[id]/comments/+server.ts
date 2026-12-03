@@ -33,6 +33,14 @@ export const POST: RequestHandler = async (event) => {
 		return json({ ok: false, reason: "not_found" }, { status: 404 });
 	}
 
+	if (
+		artifact.kind === "document" &&
+		typeof payload.parentId === "string" &&
+		payload.parentId
+	) {
+		return json({ ok: false, reason: "invalid_request" }, { status: 400 });
+	}
+
 	const comment = await createComment({
 		userId: user.id,
 		artifactId,
