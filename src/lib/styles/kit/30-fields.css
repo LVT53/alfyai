@@ -529,6 +529,34 @@
 	outline-color: var(--seg-selected-ink);
 }
 
+/* Keep equal alternatives stable as their selected text changes weight. */
+.seg.seg--equal {
+	display: inline-grid;
+	grid-auto-flow: column;
+	grid-auto-columns: 1fr;
+	width: fit-content;
+}
+.seg--equal .seg-option {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--space-xs);
+	white-space: nowrap;
+}
+.seg-label-stable {
+	display: inline-grid;
+}
+.seg-label-stable::after,
+.seg-label-stable > span {
+	grid-area: 1 / 1;
+}
+.seg-label-stable::after {
+	content: attr(data-label) / "";
+	height: 0;
+	visibility: hidden;
+	font-weight: 700;
+}
+
 .seg-option {
 	position: relative;
 	flex: 0 1 auto;
