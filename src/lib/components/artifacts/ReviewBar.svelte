@@ -341,4 +341,23 @@ let {
 		}
 	}
 
+	/* V18 (SPEC section 4, narrow columns): in a bar narrower than 21rem (a 320px phone)
+	   the Hungarian title (108px), the stepper (90px) and the two buttons (133px) need
+	   339px of a 298px row, and the title was the part that gave way ("4 blokk ..."). It
+	   keeps its own width, and what does not fit beside it moves under it: the stepper
+	   stays with the title, the two buttons take the second line. With one change there
+	   is no stepper and the title and the buttons still fit one row. From 21rem up
+	   nothing changes. After the rules above, which set the row and the basis. */
+	@media (max-width: 480px) {
+		@container review-bar (max-width: 21rem) {
+			.review-bar {
+				flex-wrap: wrap;
+			}
+
+			.is-document .review-bar-msg {
+				flex: 1 1 auto;
+			}
+		}
+	}
+
 </style>
