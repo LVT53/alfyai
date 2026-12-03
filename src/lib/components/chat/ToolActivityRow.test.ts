@@ -1010,10 +1010,9 @@ describe("ToolActivityRow", () => {
 			);
 		});
 
-		// Redesign §5.2, Wave 2.5 Step 12: "after an edit ... 'Review ›'" —
-		// mirrors `DocumentWorkspace.svelte`'s own `pendingReviewCount` formula
-		// exactly (same ephemeral `alfyActivity` signal, matched by artifactId).
-		it("shows the pending-review pill and 'Review' when alfyActivity is about this card's own artifact", () => {
+		// Applied edits open in the Document. The chat card summarizes an
+		// edit without showing the obsolete pending-approval status.
+		it("keeps an applied Document edit immediately openable", () => {
 			const { getByTestId } = render(ToolActivityRow, {
 				item: buildToolActivityItem(artifactSegment(), "row-review", get(t)),
 				alfyActivity: {
@@ -1029,13 +1028,11 @@ describe("ToolActivityRow", () => {
 			});
 
 			const head = getByTestId("artifact-card-head");
-			expect(head).toHaveTextContent("2 changes to review");
-			expect(head).toHaveTextContent("Review");
+			expect(head).not.toHaveTextContent("changes to review");
+			expect(head).toHaveTextContent("Open");
 		});
 
-		// Redesign §4.2 "The chat side", Wave 2.5 Step 11: the two pills are
-		// independent signals shown side by side.
-		it("shows both the pending-review and left-alone pills for a partial refusal", () => {
+		it("leaves a partial refusal for the Document review bar to explain", () => {
 			const { getByTestId } = render(ToolActivityRow, {
 				item: buildToolActivityItem(artifactSegment(), "row-partial", get(t)),
 				alfyActivity: {
@@ -1051,15 +1048,12 @@ describe("ToolActivityRow", () => {
 			});
 
 			const head = getByTestId("artifact-card-head");
-			expect(head).toHaveTextContent("1 change to review");
-			expect(head).toHaveTextContent("1 part left alone");
-			expect(head).toHaveTextContent("Review");
+			expect(head).not.toHaveTextContent("change to review");
+			expect(head).not.toHaveTextContent("part left alone");
+			expect(head).toHaveTextContent("Open");
 		});
 
-		// A fully refused call has nothing applied — the card must not claim
-		// "N changes to review" for zero applied changes (the old
-		// `Math.max(appliedCount, 1)` stopgap this pill replaces did).
-		it("shows only the left-alone pill, still with 'Review', for a full refusal", () => {
+		it("lets the person open a fully refused edit without claiming a change", () => {
 			const { getByTestId } = render(ToolActivityRow, {
 				item: buildToolActivityItem(
 					artifactSegment(),
@@ -1080,8 +1074,8 @@ describe("ToolActivityRow", () => {
 
 			const head = getByTestId("artifact-card-head");
 			expect(head).not.toHaveTextContent("change to review");
-			expect(head).toHaveTextContent("1 part left alone");
-			expect(head).toHaveTextContent("Review");
+			expect(head).not.toHaveTextContent("Changed");
+			expect(head).toHaveTextContent("Open");
 		});
 
 		it("ignores alfyActivity about a DIFFERENT artifact", () => {
@@ -1107,14 +1101,15 @@ describe("ToolActivityRow", () => {
 		// Wave 2.5 Step 13: wires ArtifactCardView.current to the panel's own
 		// open item, matched by the bare artifact id (never the workspace item
 		// id "artifact:" + id — see `activeArtifactId`'s own prop doc).
-		it("outlines the card and reads 'Open in panel' when activeArtifactId matches this card's own artifact", () => {
+		it("outlines the active Document while keeping its Open action", () => {
 			const { getByTestId } = render(ToolActivityRow, {
 				item: buildToolActivityItem(artifactSegment(), "row-current", get(t)),
 				activeArtifactId: "artifact-1",
 			});
 
 			const head = getByTestId("artifact-card-head");
-			expect(head).toHaveTextContent("Open in panel");
+			expect(head).toHaveTextContent("Open");
+			expect(head.closest(".artifact-card-current")).not.toBeNull();
 		});
 
 		it("reads plain 'Open' when activeArtifactId names a DIFFERENT artifact", () => {
@@ -1385,7 +1380,7 @@ describe("ToolActivityRow, a picture card whose Image is gone (plan 2b T2)", () 
 		expect(getByTestId("image-card-another")).toBeDisabled();
 		expect(
 			within(getByTestId("artifact-card")).getByRole("button", {
-				name: "More",
+				name: "Cosy room",
 				hidden: true,
 			}),
 		).toBeDisabled();
