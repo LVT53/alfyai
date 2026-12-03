@@ -1485,13 +1485,6 @@ onMount(() => {
 		}
 	}
 
-	@media (min-width: 1440px) {
-		.workbench {
-			grid-template-columns: 190px 152px minmax(0, 1fr) 360px;
-			grid-template-areas: "campaigns slides editor preview";
-		}
-	}
-
 	.area-campaigns {
 		grid-area: campaigns;
 		min-width: 0;

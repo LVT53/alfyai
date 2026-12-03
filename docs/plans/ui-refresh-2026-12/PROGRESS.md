@@ -256,3 +256,5 @@ V9. The terminal stream retains the personal-data decision on the live reply, in
 V19. The V12 minimum-height repair also clears the refusal bar from the chat card. A separate 320 px Hungarian touch regression tests the centre of Show. The review bar and chat card were inspected at 1440, 390 and 320 in both languages and themes.
 
 V21. Localized field errors pass through the admin config API and appear beside both the refused model and the save bar. Editing a rejected value clears the stale field reason. Twenty-two config API tests passed. A real cloud model was rejected in all eight local visual cells.
+
+V22. The campaign editor uses the available middle column with its preview below. The campaign browser regression measures the editor and preview. The editor was opened with a slide in all eight local visual cells.

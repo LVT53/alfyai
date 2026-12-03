@@ -425,6 +425,17 @@ test.describe("Admin Campaigns screen", () => {
 		const thumbs = page.locator('[data-testid="admin-campaign-slide-thumb"]');
 		await expect(thumbs).toHaveCount(2);
 
+		await page.setViewportSize({ width: 1440, height: 900 });
+		const editor = page.locator(".area-editor");
+		const preview = page.locator(".area-preview");
+		const editorBox = await editor.boundingBox();
+		const previewBox = await preview.boundingBox();
+		if (!editorBox || !previewBox)
+			throw new Error("Missing campaign editor or preview");
+		expect(previewBox.y).toBeGreaterThanOrEqual(
+			editorBox.y + editorBox.height - 1,
+		);
+
 		await page.setViewportSize({ width: 900, height: 900 });
 		const boxes = [
 			await thumbs.nth(0).boundingBox(),
