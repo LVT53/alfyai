@@ -36,6 +36,7 @@ import {
 	expectTopmost,
 	login,
 	sendMessage,
+	waitForMotionToSettle,
 } from "./helpers";
 
 // Alfy's change to a board, seen and decided (Feature 2 · Artifacts, Slice 3, T6
@@ -684,6 +685,8 @@ test.describe("Board changes on a Hungarian touch phone", () => {
 				.getByTestId("canvas-alfy-ring")
 				.or(page.getByTestId("canvas-alfy-ghost"));
 			await expect(marks).toHaveCount(5);
+			await expect(page.getByTestId("composer-reply-peek")).toBeVisible();
+			await waitForMotionToSettle(page);
 			await expect
 				.poll(async () => {
 					const zoom = await page.getByTestId("canvas-zoom").boundingBox();
@@ -716,9 +719,12 @@ test.describe("Board changes on a Hungarian touch phone", () => {
 		const scene = await open(page);
 		try {
 			await askAlfy(page, scene.artifactId, [
-				{ op: "move", id: MUSEUM, to: { x: 470, y: 80 } },
-				{ op: "move", id: "ghost", to: { x: 5, y: 5 } },
-				{ op: "move", id: "phantom", to: { x: 9, y: 9 } },
+				{ op: "move", id: LUNCH, to: { x: 65, y: 100 } },
+				{
+					op: "update_node",
+					id: MUSEUM,
+					data: { kind: "text", text: "Museum later" },
+				},
 			]);
 			const show = bar(page).getByRole("button", { name: "Mutasd" });
 			await expect(show).toBeVisible({ timeout: 30_000 });

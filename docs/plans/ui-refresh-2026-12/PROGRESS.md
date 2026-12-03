@@ -272,3 +272,5 @@ V12 follow-up. At 320 by 364 visible pixels the trigger previously missed its 44
 Settings S5. Photo uses the compact Change action. Email and Password open their sheets from the full row and retain their accessible action names. Verified both sheets and the compact photo action in all eight cells. Settings and conventions suites passed 113 tests.
 
 Hungarian chat terminology. Replaced csevegés in AlfyAI chat labels, including project singular and plural forms, dialogs, Guide and attachments. A dictionary regression detects the old forms. Privacy wording and third-party Teams terminology retain their original wording.
+
+V11 and V19 verification. The landing test now samples after the reply peek and finite animations settle. The refusal fixture uses the same wrong-type operation as Claude’s 320 px evidence.
