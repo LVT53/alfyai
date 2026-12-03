@@ -12,6 +12,8 @@ import {
 	sidebarCollapsed,
 	sidebarFoldedForPanel,
 	sidebarWidth,
+	sidebarDockWidthLimit,
+	resizeSidebar,
 	toggleSidebarCollapsed,
 	clampSidebarWidth,
 	SIDEBAR_DEFAULT_WIDTH,
@@ -123,6 +125,14 @@ let resizing = $state(false);
 
 const isCollapsed = $derived(
 	isDesktop && ($sidebarCollapsed || $sidebarFoldedForPanel),
+);
+let viewportWidth = $state(0);
+const hasResizeWidth = $derived(isDesktop || viewportWidth >= 768);
+const canResize = $derived(
+	hasResizeWidth && (isDesktop || open) && !isCollapsed,
+);
+const shownWidth = $derived(
+	clampSidebarWidth(Math.min($sidebarWidth, $sidebarDockWidthLimit)),
 );
 const knowledgePending = $derived(
 	$navigating?.to?.url.pathname === "/knowledge",
@@ -252,37 +262,37 @@ function toggleCollapse() {
 }
 
 function startResize(event: PointerEvent) {
-	if (!isDesktop || isCollapsed) return;
+	if (!canResize) return;
 	resizing = true;
 	const startX = event.clientX;
-	const startWidth = $sidebarWidth;
+	const startWidth = shownWidth;
 	const target = event.currentTarget as HTMLElement;
 	target.setPointerCapture(event.pointerId);
 
 	const handleMove = (moveEvent: PointerEvent) => {
-		sidebarWidth.set(
-			clampSidebarWidth(startWidth + moveEvent.clientX - startX),
-		);
+		resizeSidebar(startWidth + moveEvent.clientX - startX);
 	};
 	const handleUp = () => {
 		resizing = false;
 		window.removeEventListener("pointermove", handleMove);
 		window.removeEventListener("pointerup", handleUp);
+		window.removeEventListener("pointercancel", handleUp);
 	};
 	window.addEventListener("pointermove", handleMove);
 	window.addEventListener("pointerup", handleUp, { once: true });
+	window.addEventListener("pointercancel", handleUp, { once: true });
 }
 
 function handleResizeKeydown(event: KeyboardEvent) {
-	if (!isDesktop || isCollapsed) return;
+	if (!canResize) return;
 	if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
 		event.preventDefault();
 		const delta = event.key === "ArrowRight" ? 16 : -16;
-		sidebarWidth.set(clampSidebarWidth($sidebarWidth + delta));
+		resizeSidebar(shownWidth + delta);
 	}
 	if (event.key === "Home") {
 		event.preventDefault();
-		sidebarWidth.set(SIDEBAR_DEFAULT_WIDTH);
+		resizeSidebar(SIDEBAR_DEFAULT_WIDTH);
 	}
 }
 
@@ -349,7 +359,7 @@ onMount(() => {
 });
 </script>
 
-<svelte:window onkeydown={handleSearchShortcut} />
+<svelte:window bind:innerWidth={viewportWidth} onkeydown={handleSearchShortcut} />
 
 <!-- Mobile Overlay -->
 {#if open}
@@ -378,7 +388,7 @@ onMount(() => {
 	class:sidebar-collapsed={isCollapsed}
 	class:transitions-enabled={transitionsEnabled}
 	class:sidebar-resizing={resizing}
-	style:width={isDesktop && !isCollapsed ? `${$sidebarWidth}px` : undefined}
+	style:width={hasResizeWidth && !isCollapsed ? `${shownWidth}px` : undefined}
 >
 	<!-- Sidebar Header -->
 	<div class="sidebar-head">
@@ -595,7 +605,7 @@ onMount(() => {
 		</button>
 	</Menu>
 
-	{#if isDesktop && !isCollapsed}
+	{#if canResize}
 		<button
 			type="button"
 			class="sidebar-resize-handle"
@@ -603,7 +613,7 @@ onMount(() => {
 			title={$t('sidebar.resizeSidebar')}
 			onpointerdown={startResize}
 			onkeydown={handleResizeKeydown}
-			ondblclick={() => sidebarWidth.set(SIDEBAR_DEFAULT_WIDTH)}
+			ondblclick={() => resizeSidebar(SIDEBAR_DEFAULT_WIDTH)}
 		></button>
 	{/if}
 </aside>
@@ -660,9 +670,10 @@ onMount(() => {
 	.sidebar-resize-handle {
 		position: absolute;
 		top: 0;
-		right: -5px;
+		right: 0;
 		z-index: 2;
-		width: 10px;
+		width: 8px;
+		touch-action: none;
 		height: 100%;
 		cursor: col-resize;
 		background: transparent;
@@ -674,7 +685,7 @@ onMount(() => {
 		content: '';
 		position: absolute;
 		top: 0;
-		right: 4px;
+		right: 0;
 		width: 2px;
 		height: 100%;
 		background: transparent;

@@ -2163,14 +2163,12 @@ function sendFollowUp(question: string) {
 	.fade-in {
 		animation: fadeIn var(--duration-micro) var(--ease-out) forwards;
 	}
-	/* The message the composer is editing: quiet while its text is up there.
-	   On the body, not the row around it, because the row's fade-in animation
-	   holds opacity at 1 once it has run. */
+	/* Keep the original question readable while its editable copy has focus. */
 	.message-body {
-		transition: opacity var(--duration-standard) var(--ease-out);
+		transition: color var(--duration-standard) var(--ease-out);
 	}
 	.message-body.being-edited {
-		opacity: 0.45;
+		color: color-mix(in srgb, var(--text-secondary) 75%, var(--text-primary));
 	}
 	/* The action row wraps at ANY width: its icon buttons never shrink, and a
 	   long list of them (info, regenerate, fork, keep, copy, ...) must have

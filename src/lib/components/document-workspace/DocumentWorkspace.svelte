@@ -4,7 +4,11 @@ import { type Component, onDestroy, tick, untrack } from "svelte";
 import { browser } from "$app/environment";
 import type { DocumentWorkspaceItem } from "$lib/server/services/knowledge/types";
 import { handleDownloadAnchorClick } from "$lib/client/downloads";
-import { dockedPanelWidth, dockedWidthCss } from "$lib/client/workspace-dock";
+import {
+	DOCK_MIN_WIDTH,
+	dockedPanelWidth,
+	dockedWidthCss,
+} from "$lib/client/workspace-dock";
 import { t, type I18nKey } from "$lib/i18n";
 import { formatRelativeTime } from "$lib/utils/time";
 import {
@@ -966,9 +970,6 @@ let isResizing = $state(false);
 let resizeStartX = $state(0);
 let resizeStartWidth = $state(950);
 const DEFAULT_WORKSPACE_WIDTH = 950;
-const MIN_WIDTH = 620;
-const MAX_WIDTH_RATIO = 0.68;
-const LEGACY_NARROW_WIDTH_THRESHOLD = 700;
 const WORKSPACE_WIDTH_STORAGE_KEY = "document-workspace-width";
 // NOTE(ADR 0043 slice 0): intentionally kept separate from the shared
 // $lib/utils/viewport.svelte helper. This query selects the *document preview
@@ -1543,18 +1544,16 @@ let desktopShellTransform = $derived(
 	isVisible ? "translateY(0) scale(1)" : "translateY(0.45rem) scale(0.985)",
 );
 
-function startResize(event: MouseEvent) {
+function startResize(event: PointerEvent) {
+	if (event.button !== 0 || !event.isPrimary) return;
+	const handle = event.currentTarget as HTMLElement;
+	handle.setPointerCapture(event.pointerId);
 	isResizing = true;
 	resizeStartX = event.clientX ?? 0;
-	const desktopShell = document.querySelector(
-		".workspace-shell-desktop",
-	) as HTMLElement;
-	if (desktopShell) {
-		resizeStartWidth = desktopShell.offsetWidth;
-	}
+	if (desktopShellElement) resizeStartWidth = desktopShellElement.offsetWidth;
 }
 
-function handleResizeMove(event: MouseEvent) {
+function handleResizeMove(event: PointerEvent) {
 	if (!isResizing) return;
 
 	const clientX = event.clientX ?? 0;
@@ -1571,25 +1570,17 @@ function resetWorkspaceWidth() {
 }
 
 function clampWorkspaceWidth(nextWidth: number): number {
-	const viewportMax = browser
-		? window.innerWidth * MAX_WIDTH_RATIO
-		: DEFAULT_WORKSPACE_WIDTH;
-	return Math.max(
-		Math.min(MIN_WIDTH, viewportMax),
-		Math.min(nextWidth, viewportMax),
-	);
+	const stage =
+		dockStageWidth || (browser ? window.innerWidth : DEFAULT_WORKSPACE_WIDTH);
+	return Math.round(dockedPanelWidth(nextWidth, stage));
 }
 
 function getInitialWorkspaceWidth(): number {
 	if (!browser) return DEFAULT_WORKSPACE_WIDTH;
-	const storedValue = localStorage.getItem(WORKSPACE_WIDTH_STORAGE_KEY);
-	const parsedStoredValue = storedValue ? Number.parseFloat(storedValue) : NaN;
-	const shouldUseStoredWidth =
-		Number.isFinite(parsedStoredValue) &&
-		parsedStoredValue > LEGACY_NARROW_WIDTH_THRESHOLD;
-	return clampWorkspaceWidth(
-		shouldUseStoredWidth ? parsedStoredValue : DEFAULT_WORKSPACE_WIDTH,
-	);
+	const saved = Number(localStorage.getItem(WORKSPACE_WIDTH_STORAGE_KEY));
+	return Number.isFinite(saved) && saved >= DOCK_MIN_WIDTH
+		? saved
+		: DEFAULT_WORKSPACE_WIDTH;
 }
 
 function getInitialPreviewRendererSurface(): "desktop" | "mobile" {
@@ -1626,17 +1617,21 @@ function handleResizeKeyDown(event: KeyboardEvent) {
 	const step = event.shiftKey ? 40 : 20;
 	if (event.key === "ArrowLeft") {
 		event.preventDefault();
-		workspaceWidth = clampWorkspaceWidth(workspaceWidth + step);
+		workspaceWidth = clampWorkspaceWidth(
+			(dockContentWidth ?? workspaceWidth) + step,
+		);
 		return;
 	}
 	if (event.key === "ArrowRight") {
 		event.preventDefault();
-		workspaceWidth = clampWorkspaceWidth(workspaceWidth - step);
+		workspaceWidth = clampWorkspaceWidth(
+			(dockContentWidth ?? workspaceWidth) - step,
+		);
 		return;
 	}
 	if (event.key === "Home") {
 		event.preventDefault();
-		workspaceWidth = MIN_WIDTH;
+		workspaceWidth = clampWorkspaceWidth(DOCK_MIN_WIDTH);
 		return;
 	}
 	if (event.key === "End") {
@@ -1644,26 +1639,6 @@ function handleResizeKeyDown(event: KeyboardEvent) {
 		workspaceWidth = clampWorkspaceWidth(Number.POSITIVE_INFINITY);
 	}
 }
-
-$effect(() => {
-	if (!browser || !isResizing) return;
-
-	function onMouseMove(event: MouseEvent) {
-		handleResizeMove(event);
-	}
-
-	function onMouseUp() {
-		stopResize();
-	}
-
-	document.addEventListener("mousemove", onMouseMove);
-	document.addEventListener("mouseup", onMouseUp);
-
-	return () => {
-		document.removeEventListener("mousemove", onMouseMove);
-		document.removeEventListener("mouseup", onMouseUp);
-	};
-});
 
 function formatRoleLabel(role: string | null | undefined): string | null {
 	if (!role) return null;
@@ -2333,6 +2308,25 @@ $effect(() => {
 <svelte:window onkeydown={handleWindowKeydown} />
 <svelte:document onpointerdown={handleDocumentPointerdown} />
 
+{#snippet resizeHandle()}
+	<div
+		class="workspace-resize-handle"
+		data-testid="resize-handle"
+		onpointerdown={startResize}
+		onpointermove={handleResizeMove}
+		onpointerup={stopResize}
+		onlostpointercapture={stopResize}
+		ondblclick={resetWorkspaceWidth}
+		onkeydown={handleResizeKeyDown}
+		role="slider"
+		aria-label={$t('documentWorkspace.resizePanel')}
+		aria-valuemin={DOCK_MIN_WIDTH}
+		aria-valuemax={clampWorkspaceWidth(Number.POSITIVE_INFINITY)}
+		aria-valuenow={Math.round(dockContentWidth ?? workspaceWidth)}
+		tabindex="0"
+	></div>
+{/snippet}
+
 {#if list && renderListShell}
 	{#snippet artifactListBody(testid: string | undefined)}
 		<div class="workspace-body artifact-panel-list-body" data-testid={testid}>
@@ -2399,6 +2393,7 @@ $effect(() => {
 		style:--workspace-dock-width={dockedWidthCss(workspaceWidth)}
 		aria-label={list.title ?? $t('artifacts.panel.title')}
 	>
+		{@render resizeHandle()}
 		<div
 			class="workspace-content"
 			bind:this={desktopContentElement}
@@ -2994,19 +2989,7 @@ $effect(() => {
 		style:transform={shellPresentation === 'expanded' ? desktopShellTransform : undefined}
 		aria-label={panelLandmarkLabel}
 	>
-		<div 
-			class="workspace-resize-handle" 
-			data-testid="resize-handle"
-			onmousedown={startResize}
-			ondblclick={resetWorkspaceWidth}
-			onkeydown={handleResizeKeyDown}
-			role="slider"
-			aria-label={$t('documentWorkspace.resizePanel')}
-			aria-valuemin={MIN_WIDTH}
-			aria-valuemax={typeof window !== 'undefined' ? Math.floor(window.innerWidth * MAX_WIDTH_RATIO) : 800}
-			aria-valuenow={workspaceWidth}
-			tabindex="0"
-		></div>
+		{@render resizeHandle()}
 		<div
 			class="workspace-content"
 			class:workspace-content-held={heldContentSize !== null}
@@ -3700,11 +3683,13 @@ $effect(() => {
 			bottom: 0;
 			width: 4px;
 			cursor: col-resize;
+			touch-action: none;
 			background: transparent;
 			z-index: 10;
 		}
 
-		.workspace-resize-handle:hover {
+		.workspace-resize-handle:hover,
+		.workspace-resize-handle:focus-visible {
 			background: var(--accent);
 		}
 

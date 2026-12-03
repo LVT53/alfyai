@@ -1,3 +1,4 @@
+import { tick } from "svelte";
 import { derived, get, writable } from "svelte/store";
 import { updateUserPreferences } from "$lib/client/api/settings";
 import { persist } from "./_local-storage";
@@ -15,17 +16,71 @@ export const isDark = derived(theme, ($theme) => {
 	return false;
 });
 
-function applyTheme(t: Theme) {
+let currentTransition: { dark: boolean; animation: ViewTransition } | undefined;
+let paletteRequest = 0;
+
+function applyTheme(t: Theme, animate = true) {
 	if (typeof window === "undefined") return;
-
-	const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-	const shouldBeDark = t === "dark" || (t === "system" && prefersDark);
-
-	if (shouldBeDark) {
-		document.documentElement.classList.add("dark");
-	} else {
-		document.documentElement.classList.remove("dark");
+	const dark =
+		t === "dark" ||
+		(t === "system" &&
+			window.matchMedia("(prefers-color-scheme: dark)").matches);
+	const root = document.documentElement;
+	if (
+		currentTransition?.dark === dark ||
+		(!currentTransition && root.classList.contains("dark") === dark)
+	)
+		return;
+	const request = ++paletteRequest;
+	currentTransition?.animation.skipTransition();
+	currentTransition = undefined;
+	root.removeAttribute("data-theme-crossfade");
+	root.removeAttribute("data-applying-theme");
+	const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+	const applyPalette = async () => {
+		if (request !== paletteRequest) return;
+		if (reduced) root.setAttribute("data-applying-theme", "");
+		root.classList.toggle("dark", dark);
+		await tick();
+		if (request !== paletteRequest) return;
+		if (reduced) {
+			// Commit inherited colours while the reduced-motion rule cannot start
+			// another 0.01ms transition on a child or pseudo-element.
+			void root.offsetWidth;
+			root.removeAttribute("data-applying-theme");
+		}
+		// The root snapshot owns the colour change. The new snapshot must
+		// contain its complete destination palette, including portalled menus.
+		for (const animation of document.getAnimations?.() ?? []) {
+			if (
+				typeof CSSTransition !== "undefined" &&
+				animation instanceof CSSTransition &&
+				/color$|^(fill|stroke|box-shadow|text-shadow)$/.test(
+					animation.transitionProperty,
+				)
+			)
+				animation.finish();
+		}
+	};
+	if (
+		!animate ||
+		reduced ||
+		!document.startViewTransition ||
+		document.visibilityState !== "visible"
+	) {
+		void applyPalette();
+		return;
 	}
+	root.setAttribute("data-theme-crossfade", "");
+	const animation = document.startViewTransition(applyPalette);
+	currentTransition = { dark, animation };
+	// A second choice before the first snapshot has been captured skips it.
+	void animation.ready.catch(() => {});
+	void animation.finished.finally(() => {
+		if (request !== paletteRequest) return;
+		currentTransition = undefined;
+		root.removeAttribute("data-theme-crossfade");
+	});
 }
 
 export function initTheme(serverTheme?: Theme) {
@@ -40,7 +95,7 @@ export function initTheme(serverTheme?: Theme) {
 			: "system");
 
 	theme.set(initialTheme);
-	applyTheme(initialTheme);
+	applyTheme(initialTheme, false);
 	persist("theme", initialTheme);
 
 	window
