@@ -619,7 +619,7 @@ A check passes when every step works and nothing in it is a major. A confirmed m
 | S5 Account | PASS | Minor: the rows differ from the mockup (section 8) | settings |
 | S6 Skills | PASS | | settings |
 | S7 Your activity | PASS (round 3 probes) | V15 at 390 | settings: PASS |
-| S8 Administration | PASS (round 3 probes, copy follow-up in R3-3) | V25 to V28; General keeps old technical wording (minor) | settings: PASS |
+| S8 Administration | PASS (round 3) | V25–V28 passed. R3-3 replaced the old technical wording under General. | settings: PASS |
 | S9 Users and Campaigns | PASS (round 3 probes) | V22 | settings: PASS |
 | S10 Analytics | PASS (round 3 probes) | No sideways page overflow, so the literal check passes; V15, V23, V24 | settings: PASS |
 
@@ -678,7 +678,7 @@ A check passes when every step works and nothing in it is a major. A confirmed m
 | Check | Result | Notes | Walker |
 | --- | --- | --- | --- |
 | H1 Less sent to cloud models | PASS (round 3 probes) | The email is not sent; V21 | privacy |
-| H2 Providers that keep no data | PASS (round 3 probes, copy follow-up in R3-3) | Memory is withheld and offered correctly; V9. Minor: the guide says what, not why | privacy |
+| H2 Providers that keep no data | PASS (round 3) | V9 passed. The guide now explains why Memory is withheld from providers that retain data. | privacy |
 | H3 Private processing default | PASS (round 3 probes) | On for new accounts, and saved-off stays off. The calendar question goes through AlfyAI's own model (request logs). V2 | privacy |
 | H4 Disconnect | PASS (local) | Stubbed revoke; Google's real page not verified | privacy |
 | H5 OwnTracks | PASS (local) | Stub recorder; a live recorder not verified | privacy |

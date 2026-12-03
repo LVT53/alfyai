@@ -355,7 +355,7 @@ Claude re-check handoff. Candidate e8c4195256125ecf9f8fefc8c3385e3c2aba3eaf pass
 | Artifact row’s hover chevron (14) | Integrated | d165505e9 | Owner screenshot identifies the row hint beneath the timestamp | Remove it. The whole row already changes colour on hover. |
 | Static server error, read-aloud chat and Settings in the four battery cells | Pending | | | Retired Home memory notice excluded |
 | Surface mockup comparisons, final release, probes and battery | Pending | | | |
-| Seeded final walkthrough, real-device and live-service checks | Merged baseline available locally | 361b120a5 | Final-build verification pending | Staging decision follows final local review |
+| Seeded final walkthrough, real-device and live-service checks | Merged baseline available locally | 361b120a5 | Final-build verification pending. On e4b07f69d the local fake model and renderer made a picture from the chat composer and completed a second video take through Another. | Staging decision follows final local review |
 
 ### First six slices — surface comparison
 
