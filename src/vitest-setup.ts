@@ -55,17 +55,30 @@ process.env.DATABASE_PATH = workerDatabasePath;
 if (typeof Element !== "undefined" && !Element.prototype.animate) {
 	Object.defineProperty(Element.prototype, "animate", {
 		writable: true,
-		value: vi.fn(() => ({
-			finished: Promise.resolve(),
-			cancel: vi.fn(),
-			finish: vi.fn(),
-			play: vi.fn(),
-			pause: vi.fn(),
-			reverse: vi.fn(),
-			commitStyles: vi.fn(),
-			addEventListener: vi.fn(),
-			removeEventListener: vi.fn(),
-		})),
+		value: vi.fn(() => {
+			let ended = false;
+			const finish = () => {
+				if (ended) return;
+				ended = true;
+				animation.onfinish?.();
+			};
+			const animation = {
+				onfinish: null as (() => void) | null,
+				finished: Promise.resolve(),
+				cancel: vi.fn(() => {
+					ended = true;
+				}),
+				finish: vi.fn(finish),
+				play: vi.fn(),
+				pause: vi.fn(),
+				reverse: vi.fn(),
+				commitStyles: vi.fn(),
+				addEventListener: vi.fn(),
+				removeEventListener: vi.fn(),
+			};
+			queueMicrotask(finish);
+			return animation;
+		}),
 	});
 }
 
