@@ -835,6 +835,7 @@ const settingsDict = {
 		"analytics.parallelAllowanceResets":
 			"Resets 1 {month} · users are charged {charged}",
 		"analytics.parallelCountedAsCost": "Counted as cost",
+		"analytics.parallelAtListPrice": "Usage at list price",
 		"analytics.parallelFreeUsage": "Free usage",
 		"analytics.parallelCountedCost": "Counted cost",
 		"analytics.parallelMonthlyBreakdownCalls": "Calls",
@@ -3094,6 +3095,7 @@ const settingsDict = {
 		"analytics.parallelAllowanceResets":
 			"Visszaáll: {month} 1. · a felhasználóknak felszámított összeg: {charged}",
 		"analytics.parallelCountedAsCost": "Költségként elszámolva",
+		"analytics.parallelAtListPrice": "Használat listaáron",
 		"analytics.parallelFreeUsage": "Ingyenes használat",
 		"analytics.parallelCountedCost": "Elszámolt költség",
 		"analytics.parallelMonthlyBreakdownCalls": "Hívások",

@@ -711,8 +711,53 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 		expect(
 			getByRole("columnheader", { name: /image searches/i }),
 		).toBeInTheDocument();
-		expect(getByText("Parallel cost")).toBeInTheDocument();
+		expect(getByText("Usage at list price")).toBeInTheDocument();
 		expect(getByText("Total calls")).toBeInTheDocument();
+	});
+
+	// The allowance absorbs the month's list price, so a figure at list price
+	// is not a cost until the allowance is spent. The tile that carries it says
+	// so in its label; "Parallel cost" and "Counted as cost" are billed amounts.
+	it("never labels the Parallel list price as a cost", async () => {
+		const fixture = systemWithParallelFixture();
+		const parallel = fixture.system?.parallel;
+		if (!parallel) throw new Error("the fixture must carry parallel data");
+		// Two months, both far under a $5 allowance: 13 calls at $0.001 list,
+		// every one of them free.
+		parallel.totalCostUsd = 0;
+		parallel.monthRows = [
+			{
+				month: "2026-05",
+				calls: 5,
+				listMicros: 5_000,
+				freeMicros: 5_000,
+				billedMicros: 0,
+			},
+			{
+				month: "2026-06",
+				calls: 8,
+				listMicros: 8_000,
+				freeMicros: 8_000,
+				billedMicros: 0,
+			},
+		];
+		const { rerender, getByText, queryByText } = render(
+			SettingsSystemAnalytics,
+			{
+				analyticsData: fixture,
+				modelNames: {},
+				onRetry: vi.fn(),
+			},
+		);
+
+		await rerender({ activeTab: "parallel" });
+
+		const listTile = getByText("Usage at list price").closest(".stat");
+		const costTile = getByText("Counted as cost").closest(".stat");
+		expect(listTile?.textContent).toContain("$0.013");
+		expect(costTile?.textContent).toContain("$0.00");
+		expect(costTile?.textContent).not.toContain("$0.013");
+		expect(queryByText("Parallel cost")).not.toBeInTheDocument();
 	});
 
 	it("separates searched turns, embedded pictures, browser outcomes and sub-cent billing", async () => {

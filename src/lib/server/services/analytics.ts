@@ -1266,6 +1266,19 @@ async function modelBreakdown(
 	});
 }
 
+// The groups the provider breakdown keeps apart that have no provider row: the
+// built-in model (usage rows with a null providerId) and the Parallel API
+// (synthetic `parallel:*` model rows, which also carry a null providerId).
+const NATIVE_PROVIDER_KEY = "__native__";
+const NATIVE_PROVIDER_NAME = "Native Model";
+const PARALLEL_PROVIDER_KEY = "__parallel__";
+const PARALLEL_PROVIDER_NAME = "Parallel";
+
+/** Whether a usage row's model id is one of the synthetic Parallel API rows. */
+function isParallelModelId(modelId: string): boolean {
+	return modelId.startsWith("parallel:");
+}
+
 async function providerBreakdown(rows: UsageRow[]) {
 	const grouped = new Map<
 		string,
@@ -1299,12 +1312,20 @@ async function providerBreakdown(rows: UsageRow[]) {
 	}
 
 	for (const row of rows) {
-		const key = row.providerId ?? "__native__";
-		const resolvedName =
-			row.providerDisplayName ??
-			providerNames.get(row.providerId ?? "") ??
-			row.providerId ??
-			"Native Model";
+		// A Parallel call books no provider (providerId is null, like the
+		// built-in model's), so keyed on the provider alone it would fall into the
+		// native-model group: counted there, costed there, and named by whichever
+		// of the two came first. It is its own provider here, always.
+		const parallel = isParallelModelId(row.modelId);
+		const key = parallel
+			? PARALLEL_PROVIDER_KEY
+			: (row.providerId ?? NATIVE_PROVIDER_KEY);
+		const resolvedName = parallel
+			? PARALLEL_PROVIDER_NAME
+			: (row.providerDisplayName ??
+				providerNames.get(row.providerId ?? "") ??
+				row.providerId ??
+				NATIVE_PROVIDER_NAME);
 
 		const current = grouped.get(key) ?? {
 			providerId: row.providerId,
@@ -1375,7 +1396,7 @@ export function parallelBreakdown(events: UsageRow[]): ParallelUsageBreakdown {
 	let totalCostMicros = 0;
 
 	for (const row of events) {
-		if (!row.modelId.startsWith("parallel:")) continue;
+		if (!isParallelModelId(row.modelId)) continue;
 		const current = grouped.get(row.billingMonth) ?? {
 			month: row.billingMonth,
 			turboCalls: 0,
@@ -2877,7 +2898,7 @@ export async function recordParallelUsage(input: {
 					modelId: model.modelId,
 					modelDisplayName: model.modelDisplayName,
 					providerId: null,
-					providerDisplayName: "Parallel",
+					providerDisplayName: PARALLEL_PROVIDER_NAME,
 					providerBaseUrl: null,
 					providerModelName: null,
 					promptTokens: 0,

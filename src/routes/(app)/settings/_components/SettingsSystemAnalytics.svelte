@@ -1172,7 +1172,10 @@ async function toggleExcludedUser(userId: string) {
 					<Stat variant="tile" value={formatNum(parallel.totalTurboCalls)} label={$t('analytics.turboSearches')} />
 					<Stat variant="tile" value={formatNum(parallel.totalExtractCalls)} label={$t('analytics.extractFetches')} />
 					<Stat variant="tile" value={formatNum(parallel.totalImageCalls)} label={$t('analytics.imageSearches')} />
-					<Stat variant="tile" value={parallelUsd.format(parallelCostUsd + parallelFreeUsd)} label={$t('analytics.parallelCost')} />
+					<!-- The month's calls at list price: what the allowance measures, not
+					     a cost. The cost is the next tile, and it is $0 until the allowance
+					     is spent. -->
+					<Stat variant="tile" value={parallelUsd.format(parallelCostUsd + parallelFreeUsd)} label={$t('analytics.parallelAtListPrice')} />
 					<Stat variant="tile" value={formatNum(parallelTotalCalls)} label={$t('analytics.totalCalls')} />
 					<Stat
 						variant="tile" value={parallelUsd.format(parallelCostUsd)}
