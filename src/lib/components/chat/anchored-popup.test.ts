@@ -270,6 +270,40 @@ describe("followAnchor", () => {
 		stop();
 	});
 
+	it("stays where it was while its control is gone, and goes on with it when it is back", () => {
+		const { state, anchor, popup } = setUp({
+			window: { width: 1024, height: 768 },
+			anchor: { left: 300, top: 700, width: 24, height: 24 },
+		});
+		vi.useFakeTimers({
+			toFake: ["requestAnimationFrame", "cancelAnimationFrame"],
+		});
+		const onPlace = vi.fn();
+		const stop = followAnchor({
+			anchor: () => anchor,
+			popup,
+			maxHeight: 260,
+			onPlace,
+		});
+		expect(onPlace).toHaveBeenCalledTimes(1);
+
+		// A row that is removed, or a control that is no longer drawn, measures
+		// as an empty box at the corner of the window: that is not where it is.
+		state.anchor = { left: 0, top: 0, width: 0, height: 0 };
+		vi.advanceTimersToNextFrame();
+		vi.advanceTimersToNextFrame();
+		expect(onPlace).toHaveBeenCalledTimes(1);
+
+		state.anchor = { left: 340, top: 600, width: 24, height: 24 };
+		vi.advanceTimersToNextFrame();
+		expect(onPlace).toHaveBeenCalledTimes(2);
+		expect(onPlace).toHaveBeenLastCalledWith(
+			`left:340px;bottom:${768 - 600 + 8}px;max-height:260px;`,
+			false,
+		);
+		stop();
+	});
+
 	it("goes with the window when it is resized", () => {
 		const { anchor, popup } = setUp({
 			window: { width: 1024, height: 768 },

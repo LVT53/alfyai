@@ -7,7 +7,7 @@ import {
 	within,
 } from "@testing-library/svelte";
 import { get } from "svelte/store";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
 	DocumentExtractionJobDTO,
 	DocumentExtractionStatus,
@@ -229,6 +229,26 @@ async function startSelecting(name: string) {
 async function showTable() {
 	await fireEvent.click(await screen.findByRole("button", { name: "Table" }));
 }
+
+// A person who asked for reduced motion gets no animation, so a kit menu leaves at once.
+// jsdom has no Web Animations and the setup's stub never finishes one: a menu that plays its
+// exit (every kit menu does now, even when the block that holds it goes with it) would stay.
+beforeEach(() => {
+	Object.defineProperty(window, "matchMedia", {
+		configurable: true,
+		writable: true,
+		value: vi.fn((query: string) => ({
+			matches: query.includes("prefers-reduced-motion"),
+			media: query,
+			addEventListener: vi.fn(),
+			removeEventListener: vi.fn(),
+		})),
+	});
+});
+
+afterEach(() => {
+	Reflect.deleteProperty(window, "matchMedia");
+});
 
 describe("DocumentsList", () => {
 	beforeEach(() => {

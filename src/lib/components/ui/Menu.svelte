@@ -79,6 +79,41 @@ const itemSelector =
 	'[role^="menuitem"]:not(:disabled):not([aria-disabled="true"])';
 let phone = $state(false);
 let layer = $state<HTMLDivElement>();
+/** Set by a close the menu made itself: its keys and outside presses stop while it leaves. */
+let dismissing = false;
+/**
+ * The exit plays even when the caller closes the menu by removing it, so a caller that opens it
+ * again before the exit ends gets this same menu back (Svelte resumes the leaving branch, and
+ * its intro starts again). The close is undone here, or the menu would come back hidden from
+ * assistive technology and deaf to Escape and outside presses.
+ */
+function reopened() {
+	dismissing = false;
+	if (!(covered && sheet)) layer?.removeAttribute("aria-hidden");
+}
+/**
+ * The trigger, or nothing once the state it comes from is gone. A caller that closes its menu
+ * by clearing that state (`trigger={rowMenu.trigger}` with `rowMenu` set to null) removes the
+ * menu, and the menu is still read while its exit plays: its follow loop and its outside
+ * press must find no trigger then, not throw.
+ */
+function currentTrigger(): HTMLElement | null | undefined {
+	try {
+		return trigger;
+	} catch {
+		return null;
+	}
+}
+const placedProperties = ["left", "top", "bottom", "max-height", "width"];
+function clearPlacement(surface: HTMLElement) {
+	for (const property of [
+		...placedProperties,
+		"--menu-viewport-w",
+		"transform-origin",
+	]) {
+		surface.style.removeProperty(property);
+	}
+}
 let sheet = $derived(
 	phone && variant !== "tray" && phonePresentation === "sheet",
 );
@@ -90,7 +125,9 @@ $effect.pre(() => {
 	);
 	// Only switch the drawer to a sheet while a higher notice could cover
 	// its anchored options. The desktop and unobstructed drawer still anchor.
-	const drawer = trigger?.closest("[data-sidebar-drawer], .menu--sheet");
+	const drawer = currentTrigger()?.closest(
+		"[data-sidebar-drawer], .menu--sheet",
+	);
 	const notices = drawer ? document.querySelector(".notice-layer") : null;
 	const measure = () => {
 		const noticeInDrawer =
@@ -113,6 +150,9 @@ $effect(() => {
 	const surface = panel;
 	if (!open || embedded || !surface) return;
 	if (sheet) {
+		// The panel survives an open menu's switch between anchored and sheet:
+		// the geometry the anchor gave it goes, and the sheet's own CSS takes over.
+		clearPlacement(surface);
 		const viewport = window.visualViewport;
 		const wrapper = layer;
 		const measure = () => {
@@ -141,12 +181,16 @@ $effect(() => {
 	}
 	const origin = point;
 	const placement = document.createElement("div").style;
-	const placedProperties = ["left", "top", "bottom", "max-height", "width"];
-	const stopFollowing = followAnchor({
+	// Not undone when this run ends, and not by a teardown at all: a teardown
+	// reads the values from before the change that ends the run, so it takes the
+	// geometry off a menu that is only closing, and the panel's exit plays at the
+	// corner of the window. The next placement sets every one of these again, and
+	// the sheet branch above clears them.
+	return followAnchor({
 		anchor: () =>
 			origin
 				? { getBoundingClientRect: () => new DOMRect(origin.x, origin.y) }
-				: trigger,
+				: currentTrigger(),
 		popup: surface,
 		maxHeight: window.innerHeight,
 		align,
@@ -165,18 +209,6 @@ $effect(() => {
 			}
 		},
 	});
-	return () => {
-		stopFollowing();
-		if (!open) return;
-		// The panel survives an open menu's switch between anchored and sheet.
-		for (const property of [
-			...placedProperties,
-			"--menu-viewport-w",
-			"transform-origin",
-		]) {
-			surface.style.removeProperty(property);
-		}
-	};
 });
 
 function moveFocus(event: KeyboardEvent, surface: HTMLElement) {
@@ -210,7 +242,7 @@ function moveFocus(event: KeyboardEvent, surface: HTMLElement) {
 }
 
 function dismiss() {
-	trigger?.focus({ preventScroll: true });
+	currentTrigger()?.focus({ preventScroll: true });
 	layer?.setAttribute("aria-hidden", "true");
 	onClose();
 }
@@ -221,7 +253,7 @@ $effect(() => {
 	if (!open || embedded || !surface || !wrapper) return;
 	if (!untrack(() => covered && sheet)) wrapper.removeAttribute("aria-hidden");
 	registerDialog(id);
-	let dismissing = false;
+	dismissing = false;
 	const topmost = () => !covered && !dismissing && open && isTopmostDialog(id);
 	const trapTab = () => sheet || variant === "popover";
 	const items = () => getFocusableElements(surface, itemSelector);
@@ -270,15 +302,18 @@ $effect(() => {
 		}
 		const focused = document.activeElement;
 		const fromTrigger =
-			focused === trigger && ["ArrowDown", "ArrowUp"].includes(event.key);
+			focused === currentTrigger() &&
+			["ArrowDown", "ArrowUp"].includes(event.key);
 		if (!surface?.contains(focused) && !fromTrigger) return;
 		moveFocus(event, surface);
 	}
 	function onOutside(event: MouseEvent | TouchEvent) {
 		if (!topmost() || keepOpenOnTarget?.(event.target)) return;
 		const target = event.target as Node;
-		if (surface?.contains(target) || trigger?.contains(target)) return;
-		const parent = parentMenu ? trigger?.closest('[role="menu"]') : null;
+		if (surface?.contains(target) || currentTrigger()?.contains(target)) return;
+		const parent = parentMenu
+			? currentTrigger()?.closest('[role="menu"]')
+			: null;
 		if (parent && !parent.contains(target) && !sheet) {
 			onCloseBranch?.();
 			return;
@@ -355,8 +390,8 @@ const scrimMotion = reducedMotionAware(fade);
 
 		{#if sheet}
 			<button type="button" class="menu-scrim" class:menu-scrim--covered={covered} data-testid={scrimTestId} aria-label={$t('common.close')}
-				in:scrimMotion={{ duration: MOTION_DURATION.standard }}
-				out:scrimMotion={{ duration: MOTION_DURATION.micro }}
+				in:scrimMotion|global={{ duration: MOTION_DURATION.standard }}
+				out:scrimMotion|global={{ duration: MOTION_DURATION.micro }}
 			></button>
 		{/if}
 		<div
@@ -368,8 +403,9 @@ const scrimMotion = reducedMotionAware(fade);
 			role={variant === 'popover' ? (sheet ? undefined : 'dialog') : 'menu'}
 			aria-label={variant !== 'popover' || !sheet ? label : undefined}
 			tabindex="-1"
-			in:surfaceMotion={{ sheet, closing: false }}
-			out:surfaceMotion={{ sheet, closing: true }}
+			onintrostart={reopened}
+			in:surfaceMotion|global={{ sheet, closing: false }}
+			out:surfaceMotion|global={{ sheet, closing: true }}
 		>
 			{#if sheet}
 				{#if grabberTestId}
