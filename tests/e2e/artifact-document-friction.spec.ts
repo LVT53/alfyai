@@ -261,7 +261,7 @@ test.describe("F24 the Notes column takes no room until there is a note", () => 
 		await shell.getByTestId("document-comments-affordance").click();
 		const rail = shell.locator(".document-content-rail");
 		await expect(rail).toBeVisible();
-		await expect(rail).toContainText("Még nincs megjegyzés");
+		await expect(rail).toContainText("Még nincsenek jegyzetek.");
 		const toggle = shell.getByTestId("artifact-comments-button");
 		await expect(toggle).toHaveAttribute("aria-pressed", "true");
 		await toggle.click();

@@ -194,8 +194,7 @@ function assertBubbleNearSelection(
  * by design (so it never sits under a thumb or an on-screen keyboard). The
  * desktop-only "stays near the selection" contract above no longer applies
  * here; this checks the phone contract instead: docked within the scroll
- * pane's own box, pinned to its bottom edge, spanning (almost) its full
- * width, with both actions reachable.
+ * pane's own box, above the composer with the edge gap and both actions reachable.
  */
 async function assertDockedBarAtBottom(
 	page: Page,
@@ -210,13 +209,8 @@ async function assertDockedBarAtBottom(
 
 	expect(box.x).toBeGreaterThanOrEqual(0);
 	expect(box.x + box.width).toBeLessThanOrEqual(viewport.width + 1);
-	// Pinned to the scroll pane's own bottom edge, not floating mid-page.
-	expect(box.y + box.height).toBeGreaterThanOrEqual(
-		containerBox.y + containerBox.height - 2,
-	);
-	expect(box.y + box.height).toBeLessThanOrEqual(
-		containerBox.y + containerBox.height + 2,
-	);
+	const dockBottom = containerBox.y + containerBox.height - 8;
+	expect(Math.abs(box.y + box.height - dockBottom)).toBeLessThanOrEqual(2);
 	// Spans (almost) the full scroll pane width — a docked BAR, not a pill.
 	expect(box.width).toBeGreaterThanOrEqual(containerBox.width - 16);
 

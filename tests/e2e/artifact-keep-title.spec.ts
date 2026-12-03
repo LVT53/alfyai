@@ -49,10 +49,18 @@ test.describe("the title 'Open as document' gives (F20)", () => {
 		});
 		await expect(panel).toBeVisible({ timeout: 30_000 });
 		// The composer says what it is about, in the same words.
-		await expect(page.getByTestId("message-input")).toHaveAttribute(
+		const composer = page.getByTestId("message-input");
+		await expect(composer).toHaveAttribute(
 			"placeholder",
-			new RegExp(`${EXPECTED_TITLE}$`),
+			/^Ask Alfy about .+…$/,
 		);
+		const prompt = (await composer.getAttribute("placeholder")) ?? "";
+		const visibleTitle = prompt
+			.replace(/^Ask Alfy about /, "")
+			.replace(/…+$/, "");
+		expect(visibleTitle).toMatch(/^Szubjektív, de ha egyet/);
+		expect(EXPECTED_TITLE.slice(visibleTitle.length)).toMatch(/^[ …]/);
+		expect(EXPECTED_TITLE.startsWith(visibleTitle)).toBe(true);
 
 		// And it is what was stored: a whole word, with the mark that says so.
 		const [kept] = await db
