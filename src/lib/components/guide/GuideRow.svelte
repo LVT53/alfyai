@@ -227,7 +227,7 @@ function handleClick() {
 
 	.guide-row__action--try {
 		background: var(--accent-tint);
-		color: var(--accent-text);
+		color: color-mix(in srgb, var(--accent-text) 88%, var(--text-primary));
 	}
 
 	.guide-row__action--try:hover {
