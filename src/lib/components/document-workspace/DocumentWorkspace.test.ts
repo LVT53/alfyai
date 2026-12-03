@@ -262,11 +262,22 @@ describe("DocumentWorkspace", () => {
 		expect(
 			within(desktopWorkspace).getByTestId("document-provenance"),
 		).toHaveTextContent("AI · Brief");
+		// Back leads the head's first row and the actions end it; the title has its own row
+		// under them (the mockup's side-panel head), not Back in front of it.
+		const top = desktopWorkspace.querySelector(".workspace-header-top");
+		expect(top?.firstElementChild).toBe(
+			within(desktopWorkspace).getByRole("button", { name: "Back" }),
+		);
+		expect(top?.querySelector(".workspace-header-actions")).toBeInTheDocument();
+		expect(top?.querySelector(".workspace-title")).toBeNull();
+		expect(
+			desktopWorkspace.querySelector(".workspace-title-row .workspace-title"),
+		).toBeInTheDocument();
 		expect(
 			desktopWorkspace.querySelector(
-				".workspace-title-row .workspace-header-actions",
+				".workspace-title-row .workspace-file-back",
 			),
-		).toBeInTheDocument();
+		).toBeNull();
 
 		const sourceTitle = desktopWorkspace.querySelector(
 			".workspace-title-link",
