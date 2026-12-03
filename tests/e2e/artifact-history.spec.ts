@@ -887,7 +887,9 @@ test.describe("History mode on a phone", () => {
 		const help = sheet.getByTestId("history-help");
 		await expect(help).toBeVisible();
 		// What undoing and restoring mean stays; the chord, which a finger cannot press, goes.
-		await expect(help).toContainText("“Restore this version” brings back a whole version.");
+		await expect(help).toContainText(
+			"“Restore this version” brings back a whole version.",
+		);
 		await expect(help).toContainText(
 			"“Undo this change” undoes only Alfy’s selected change.",
 		);

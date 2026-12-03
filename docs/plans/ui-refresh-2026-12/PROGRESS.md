@@ -302,3 +302,5 @@ Kit F6. Instructions uses the shared Cancel label and Search uses the Memory fea
 Document D4-4, D5-2 and Board History. History help draws the action names from the buttons' translations. Both Hungarian tab-deletion prompts use fül. Updated History, dictionary and browser regressions. Six related unit suites passed.
 
 Verification cleanup. Applied the repo formatter to the focus and field-error changes. Moved the dense model-cell rule below the shared rule to keep the cascade order explicit.
+
+Release preparation. Biome checked 3,981 files with zero errors and five existing informational suggestions. The targeted Board and admin production run passed 22 checks. Claude's original glide regression passed three consecutive production runs.
