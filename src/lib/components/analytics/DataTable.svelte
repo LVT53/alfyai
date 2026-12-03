@@ -1,5 +1,5 @@
 <script lang="ts">
-import { ChevronDown, ChevronUp } from "@lucide/svelte";
+import { ChevronDown, ChevronUp, Search } from "@lucide/svelte";
 import { uiLanguage } from "$lib/stores/settings";
 import { intlLocale } from "$lib/utils/locale";
 import type { Snippet } from "svelte";
@@ -172,13 +172,16 @@ function isNumeric(type: ColumnType): boolean {
 </script>
 
 {#if filterable}
-	<input
-		type="search"
-		aria-label={filterPlaceholder}
-		bind:value={query}
-		placeholder={filterPlaceholder}
-		class="mb-3 w-full rounded-md border border-border bg-surface-page px-3 py-2 text-sm text-text-primary outline-none focus:border-accent"
-	/>
+	<label class="search mb-3">
+		<Search size={16} aria-hidden="true" />
+		<input
+			type="search"
+			aria-label={filterPlaceholder}
+			bind:value={query}
+			placeholder={filterPlaceholder}
+			class="input--bare"
+		/>
+	</label>
 {/if}
 
 <div class="table-wrap data-table data-table--records" class:has-total={totalRow} class:is-dense={dense} style:--record-cols={Math.min(4, Math.max(1, columns.length - 1))}>

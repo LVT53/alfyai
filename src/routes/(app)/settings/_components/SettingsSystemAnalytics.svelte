@@ -7,6 +7,7 @@ export type SystemTab =
 	| "byUser";
 </script>
 <script lang="ts">
+import { ChevronDown } from "@lucide/svelte";
 import ModelIcon from "$lib/components/ui/ModelIcon.svelte";
 import { analyticsPeriodLabel, currentAnalyticsMonth } from "$lib/stores/analytics-period";
 import { uiLanguage } from "$lib/stores/settings";
@@ -846,8 +847,8 @@ async function toggleExcludedUser(userId: string) {
 {:else if analyticsData && system}
 	<!-- Keep filters on the two panes that use the filtered read model. -->
 	{#snippet systemFilters()}
+		<div class="select">
 		<select
-			class="system-analytics-filter"
 			aria-label={$t('analytics.user')}
 			bind:value={filterUserId}
 		>
@@ -856,8 +857,10 @@ async function toggleExcludedUser(userId: string) {
 				<option value={user.id}>{user.name || user.email}</option>
 			{/each}
 		</select>
+		<ChevronDown size={16} aria-hidden="true" />
+		</div>
+		<div class="select">
 		<select
-			class="system-analytics-filter"
 			aria-label={$t('analytics.provider')}
 			bind:value={filterProviderId}
 		>
@@ -866,8 +869,10 @@ async function toggleExcludedUser(userId: string) {
 				<option value={provider.id}>{provider.name}</option>
 			{/each}
 		</select>
+		<ChevronDown size={16} aria-hidden="true" />
+		</div>
+		<div class="select">
 		<select
-			class="system-analytics-filter"
 			aria-label={$t('analytics.model')}
 			bind:value={filterModelId}
 		>
@@ -876,9 +881,11 @@ async function toggleExcludedUser(userId: string) {
 				<option value={model.id}>{model.name}</option>
 			{/each}
 		</select>
+		<ChevronDown size={16} aria-hidden="true" />
+		</div>
 		{#if activeTab === "byModel"}
-			<label class="flex items-center gap-1.5 text-[0.8rem] text-text-muted">
-				<input type="checkbox" bind:checked={showRetired} class="h-3.5 w-3.5 rounded border-border text-accent focus:ring-accent" />
+			<label class="check">
+				<input type="checkbox" bind:checked={showRetired} class="checkbox" />
 				{$t('analytics.showRetired')}
 			</label>
 		{/if}
@@ -1261,13 +1268,13 @@ async function toggleExcludedUser(userId: string) {
 							<div class="grid grid-cols-1 gap-1 sm:grid-cols-2">
 								{#each allUsers as user}
 									{@const excluded = excludedUserIds.includes(user.id)}
-									<label class="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors duration-150 hover:bg-surface-page focus-within:bg-surface-page">
+									<label class="check rounded-md px-2 hover:bg-surface-page focus-within:bg-surface-page">
 										<input
 											type="checkbox"
 											checked={excluded}
 											oninput={() => toggleExcludedUser(user.id)}
 											disabled={excludedUsersSaveState === "saving"}
-											class="h-4 w-4 shrink-0 rounded border-border text-accent focus:ring-accent"
+											class="checkbox"
 										/>
 										<span class="min-w-0 wrap-anywhere"><span class="cell-name">{user.name || user.email}</span>{#if user.name}<span class="cell-sub">{user.email}</span>{/if}</span>
 									</label>
@@ -1294,17 +1301,16 @@ async function toggleExcludedUser(userId: string) {
 	}
 	.analytics-block { display: grid; gap: var(--space-sm); min-width: 0; }
 	.system-analytics-headline { display: grid; gap: var(--space-sm); }
-	.system-analytics-filters { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
-	.system-analytics-filter {
-		min-width: 0;
-		max-width: 100%;
-		min-height: 2.75rem;
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-md);
-		background: var(--surface-page);
-		color: var(--text-primary);
-		font-size: 0.8rem;
-		padding: 0.35rem 0.6rem;
+	.system-analytics-filters {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: var(--space-sm);
+		align-items: center;
+	}
+	@media (max-width: 430px) {
+		.system-analytics-filters {
+			grid-template-columns: 1fr;
+		}
 	}
 	.status-pill, .kind-pill {
 		display: inline-block;

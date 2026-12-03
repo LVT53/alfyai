@@ -260,3 +260,5 @@ V21. Localized field errors pass through the admin config API and appear beside 
 V22. The campaign editor uses the available middle column with its preview below. The campaign browser regression measures the editor and preview. The editor was opened with a slide in all eight local visual cells.
 
 V23. The dense table uses intrinsic column widths and wraps model names. settings-admin.spec.ts measures the model cell. Inspected full names and table containment across all eight visual cells.
+
+V24. Analytics uses kit selects, checkboxes and search fields. The owner selected full-width filters for narrow phones after the two-column Hungarian defaults clipped. Eight admin-control cells passed the first geometry check. The expanded check measures each default label and awaits the final build.
