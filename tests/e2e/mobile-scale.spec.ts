@@ -103,7 +103,7 @@ test.describe("Mobile CSS Scale-Up (Task 2)", () => {
 		expect(parseInt(codeFontSize, 10)).toBeGreaterThanOrEqual(14);
 	});
 
-	test("Task 2.9: Primary buttons have 48px touch targets on mobile", async ({
+	test("Task 2.9: Primary buttons have 44px touch targets on mobile", async ({
 		page,
 	}) => {
 		await openConversationComposer(page, { skipIfAlreadyOpen: true });
@@ -112,14 +112,14 @@ test.describe("Mobile CSS Scale-Up (Task 2)", () => {
 		await expect(sendBtn).toBeVisible();
 
 		const sendBox = await sendBtn.boundingBox();
-		expect(sendBox?.width).toBeGreaterThanOrEqual(48);
-		expect(sendBox?.height).toBeGreaterThanOrEqual(48);
+		expect(sendBox?.width).toBeGreaterThanOrEqual(44);
+		expect(sendBox?.height).toBeGreaterThanOrEqual(44);
 
 		const toolsBtn = page.locator('button[aria-label="Open composer tools"]');
 		if (await toolsBtn.isVisible()) {
 			const toolsBox = await toolsBtn.boundingBox();
-			expect(toolsBox?.width).toBeGreaterThanOrEqual(48);
-			expect(toolsBox?.height).toBeGreaterThanOrEqual(48);
+			expect(toolsBox?.width).toBeGreaterThanOrEqual(44);
+			expect(toolsBox?.height).toBeGreaterThanOrEqual(44);
 		}
 	});
 

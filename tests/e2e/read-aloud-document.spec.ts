@@ -434,7 +434,14 @@ test("on a phone the panel covers the chat, and the player sits at the panel's f
 	expect(pill?.x ?? -1).toBeGreaterThanOrEqual(0);
 	expect((pill?.x ?? 0) + (pill?.width ?? 999)).toBeLessThanOrEqual(390);
 	expect((pill?.y ?? 0) + (pill?.height ?? 0)).toBeLessThanOrEqual(844);
-	expect((pill?.y ?? 0) + (pill?.height ?? 0)).toBeGreaterThan(844 - 40);
+	const composer = shell.locator(".workspace-composer-foot");
+	await expect(composer.getByTestId("message-input")).toBeVisible();
+	const composerBox = await composer.boundingBox();
+	if (!pill || !composerBox)
+		throw new Error("Missing player or docked composer");
+	expect(pill.y + pill.height).toBeLessThanOrEqual(composerBox.y + 1);
+	expect(pill.y + pill.height).toBeGreaterThanOrEqual(composerBox.y - 12);
+	expect(composerBox.y + composerBox.height).toBeCloseTo(844, 0);
 	await expectTopmost(player, {
 		message: "nothing of the page paints over the panel's player",
 		probe: "center",

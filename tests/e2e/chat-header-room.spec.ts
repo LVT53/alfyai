@@ -150,7 +150,7 @@ test.describe("the composer beside a docked panel", () => {
 			await readerWithItem(page, "document", LONG_ITEM_TITLE);
 
 			const fit = await placeholderFit(page);
-			expect(fit.text).toMatch(/^Kérdezz erről: Bécsi/);
+			expect(fit.text).toMatch(/^Kérdezd Alfyt erről: Bécsi/);
 			expect(
 				fit.width,
 				`"${fit.text}" is ${Math.round(fit.width)} px in a field that gives it ${Math.round(fit.room)}`,
@@ -174,7 +174,7 @@ test.describe("the composer beside a docked panel", () => {
 		await readerWithItem(page, "document", "Útiterv");
 
 		const fit = await placeholderFit(page);
-		expect(fit.text).toBe("Kérdezz erről: Útiterv");
+		expect(fit.text).toBe("Kérdezd Alfyt erről: Útiterv…");
 	});
 });
 
