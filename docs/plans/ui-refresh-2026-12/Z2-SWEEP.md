@@ -1,15 +1,15 @@
 # Z2 UI kit sweep
 
-The starting point is the Z1 integration at `bfd3d4150`. Z1 recorded 721 findings in 69 files. The Z2 baseline records **189 findings in 29 files**. The sweep removed **532 findings**. The table counts declaration occurrences, including repeated declarations in different selectors or media queries.
+The starting point is the Z1 integration at `bfd3d4150`. Z1 recorded 721 findings in 69 files. The Z2 baseline records **187 findings in 29 files**. The sweep removed **534 findings**. The table counts declaration occurrences, including repeated declarations in different selectors or media queries.
 
 | Finding | Z1 | Z2 |
 | --- | ---: | ---: |
-| Shared-piece restyle | 590 | 181 |
+| Shared-piece restyle | 590 | 179 |
 | Reserved family definition | 92 | 8 |
 | Literal hex color | 39 | 0 |
 | Layer literal at or above 50 | 0 | 0 |
 | Native browser dialog | 0 | 0 |
-| **Total** | **721** | **189** |
+| **Total** | **721** | **187** |
 
 ## What moved to the kit
 
@@ -53,6 +53,6 @@ These rows account for the full Z2 baseline. Each count covers all occurrences f
 | `read-aloud/voices/VoiceEditor.svelte` | 1 | Scroll padding keeps a focused voice form control visible below its sticky editor header. |
 | `chat/[conversationId]/_components/ChatComposerPanel.svelte` | 12 | The queued-for-answer state visibly dims the chrome while leaving the draft surface active. The route also owns dock and fixed-layer geometry, collision behavior, background and pointer delivery to the composer. |
 | `knowledge/_components/DocumentsList.svelte` | 6 | The document grid and table share aligned column and overflow spacing. The table reserves width for its row menu, its checkbox has a full hit target and a docked column can shrink its Search. |
-| `settings/_components/SettingsProfileTab.svelte` | 5 | Name padding shrinks while the inline status control is absent. The two linked setting rows keep a readable multi-line label/hint and a distinct hover affordance across a full row. |
+| `settings/_components/SettingsProfileTab.svelte` | 3 | Name padding shrinks while the inline status control is absent. The two linked setting rows keep their label and hint on separate lines. |
 | `settings/_components/SettingsSystemAnalytics.svelte` | 2 | The header's period navigation and heading children shrink or fill their grid slots without forcing a horizontal scroll in narrow columns. |
 | `settings/_components/UserSkillsSettingsSurface.svelte` | 5 | Long bilingual policy action labels wrap and stay reachable. In a narrow column the action moves onto its own row aligned with the metadata. |

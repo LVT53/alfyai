@@ -11,6 +11,7 @@ import {
 	imageFiles,
 	providerModels,
 	providers,
+	users,
 } from "../../src/lib/server/db/schema";
 import { normalizeSystemPromptReference } from "../../src/lib/server/prompts";
 import {
@@ -520,123 +521,136 @@ test("keeps all five Analytics panes within the phone viewport", async ({
 	await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
 	await login(page);
 
-	const response = await page.request.get("/api/analytics?mock=1");
-	expect(response.ok()).toBe(true);
-	const body = await response.json();
-	expect(body.system).toBeDefined();
-	const model = {
-		model: "model-with-a-long-provider-identifier",
-		displayName: "A model with a long display name",
-		providerDisplayName: "A provider with a long display name",
-		msgCount: 123,
-		totalTokens: 123456,
-		totalCostUsd: 4.5,
-		firstTokenP50Ms: 1200,
-		firstTokenP90Ms: 5400,
-		generationP50Ms: 22000,
-		avgReasoningTokens: 12345,
-	};
-	const month = new Date().toISOString().slice(0, 7);
-	await page.route("**/api/analytics*", (route) =>
-		route.fulfill({
-			json: {
-				...body,
-				system: {
-					...body.system,
-					byModel: [model],
-					monthly: [{ month, totalCostUsd: 4.5 }],
-					parallel: {
-						monthly: [{ month, turboCalls: 9, extractCalls: 8, imageCalls: 7 }],
-						monthRows: [
-							{
-								month,
-								calls: 24,
-								listMicros: 9000,
-								freeMicros: 9000,
-								billedMicros: 0,
-							},
-						],
+	const userId = randomUUID();
+	const longEmail = `e2e-analytics-${userId}-a-long-address-used-as-a-fallback-label@example.test`;
+	await db
+		.insert(users)
+		.values({ id: userId, email: longEmail, passwordHash: "fixture" });
+	try {
+		const response = await page.request.get("/api/analytics?mock=1");
+		expect(response.ok()).toBe(true);
+		const body = await response.json();
+		expect(body.system).toBeDefined();
+		const model = {
+			model: "model-with-a-long-provider-identifier",
+			displayName: "A model with a long display name",
+			providerDisplayName: "A provider with a long display name",
+			msgCount: 123,
+			totalTokens: 123456,
+			totalCostUsd: 4.5,
+			firstTokenP50Ms: 1200,
+			firstTokenP90Ms: 5400,
+			generationP50Ms: 22000,
+			avgReasoningTokens: 12345,
+		};
+		const month = new Date().toISOString().slice(0, 7);
+		await page.route("**/api/analytics*", (route) =>
+			route.fulfill({
+				json: {
+					...body,
+					system: {
+						...body.system,
+						byModel: [model],
+						monthly: [{ month, totalCostUsd: 4.5 }],
+						parallel: {
+							monthly: [
+								{ month, turboCalls: 9, extractCalls: 8, imageCalls: 7 },
+							],
+							monthRows: [
+								{
+									month,
+									calls: 24,
+									listMicros: 9000,
+									freeMicros: 9000,
+									billedMicros: 0,
+								},
+							],
+						},
 					},
+					perUser: [
+						{
+							displayName: "Example user",
+							email: "example@local",
+							messageCount: 9,
+							conversationCount: 2,
+						},
+					],
+					latencyByPromptBucket: [
+						{
+							bucket: ">120k",
+							n: 9,
+							firstTokenP50Ms: 1800,
+							firstTokenP90Ms: 2200,
+						},
+						{
+							bucket: "<10k",
+							n: 9,
+							firstTokenP50Ms: 1300,
+							firstTokenP90Ms: 1600,
+						},
+					],
 				},
-				perUser: [
-					{
-						displayName: "Example user",
-						email: "example@local",
-						messageCount: 9,
-						conversationCount: 2,
-					},
-				],
-				latencyByPromptBucket: [
-					{
-						bucket: ">120k",
-						n: 9,
-						firstTokenP50Ms: 1800,
-						firstTokenP90Ms: 2200,
-					},
-					{
-						bucket: "<10k",
-						n: 9,
-						firstTokenP50Ms: 1300,
-						firstTokenP90Ms: 1600,
-					},
-				],
-			},
-		}),
-	);
+			}),
+		);
 
-	await openAdministration(page);
-	const scroller = page.getByTestId("admin-scroller");
-	for (const [section, pane] of [
-		["overview", "overview"],
-		["by-model", "bymodel"],
-		["tools", "toolslatency"],
-		["parallel", "parallel"],
-		["by-user", "byuser"],
-	]) {
-		await selectAdministrationSection(page, section);
-		const panel = page.locator(`#system-analytics-${pane}-panel`);
-		await expect(
-			panel.getByRole("img").and(panel.locator("svg[role=img]")),
-		).toBeVisible();
-		await expect(panel.getByRole("table").first()).toBeVisible();
+		await openAdministration(page);
+		const scroller = page.getByTestId("admin-scroller");
+		for (const [section, pane] of [
+			["overview", "overview"],
+			["by-model", "bymodel"],
+			["tools", "toolslatency"],
+			["parallel", "parallel"],
+			["by-user", "byuser"],
+		]) {
+			await selectAdministrationSection(page, section);
+			const panel = page.locator(`#system-analytics-${pane}-panel`);
+			await expect(
+				panel.getByRole("img").and(panel.locator("svg[role=img]")),
+			).toBeVisible();
+			await expect(panel.getByRole("table").first()).toBeVisible();
 
-		await expect
-			.poll(() =>
-				panel.evaluate((node) =>
-					Math.max(
-						...[node, ...node.querySelectorAll(".table-wrap, .chart-plot")].map(
-							(element) => element.scrollWidth - element.clientWidth,
+			await expect
+				.poll(() =>
+					panel.evaluate((node) =>
+						Math.max(
+							...[
+								node,
+								...node.querySelectorAll(".table-wrap, .chart-plot"),
+							].map((element) => element.scrollWidth - element.clientWidth),
 						),
 					),
-				),
-			)
-			.toBe(0);
-		await expect
-			.poll(
-				() => scroller.evaluate((node) => node.scrollWidth - node.clientWidth),
-				{ message: `${pane} widens the admin scroller` },
-			)
-			.toBe(0);
+				)
+				.toBe(0);
+			await expect
+				.poll(
+					() =>
+						scroller.evaluate((node) => node.scrollWidth - node.clientWidth),
+					{ message: `${pane} widens the admin scroller` },
+				)
+				.toBe(0);
+		}
+
+		await selectAdministrationSection(page, "tools");
+		const latencyTable = page.getByRole("table", {
+			name: "Latency by prompt size",
+		});
+		const sizeHeader = latencyTable.getByRole("columnheader", {
+			name: "Prompt size",
+		});
+		await expect(sizeHeader).toHaveAttribute("aria-sort", "ascending");
+		await expect(latencyTable.getByRole("row").nth(1)).toContainText("<10k");
+		await sizeHeader.getByRole("button").press("Enter");
+		await expect(latencyTable.getByRole("row").nth(1)).toContainText(">120k");
+
+		await selectAdministrationSection(page, "by-model");
+		const modelTable = page.getByRole("table").first();
+		await expect(modelTable.getByRole("columnheader")).toHaveCount(10);
+		const cell = modelTable.getByRole("cell").filter({ hasText: "5,400 ms" });
+		await expect(cell).toHaveAttribute("data-label", "First token p90");
+		await expect(cell).toHaveCSS("display", "block");
+	} finally {
+		await db.delete(users).where(eq(users.id, userId));
 	}
-
-	await selectAdministrationSection(page, "tools");
-	const latencyTable = page.getByRole("table", {
-		name: "Latency by prompt size",
-	});
-	const sizeHeader = latencyTable.getByRole("columnheader", {
-		name: "Prompt size",
-	});
-	await expect(sizeHeader).toHaveAttribute("aria-sort", "ascending");
-	await expect(latencyTable.getByRole("row").nth(1)).toContainText("<10k");
-	await sizeHeader.getByRole("button").press("Enter");
-	await expect(latencyTable.getByRole("row").nth(1)).toContainText(">120k");
-
-	await selectAdministrationSection(page, "by-model");
-	const modelTable = page.getByRole("table").first();
-	await expect(modelTable.getByRole("columnheader")).toHaveCount(10);
-	const cell = modelTable.getByRole("cell").filter({ hasText: "5,400 ms" });
-	await expect(cell).toHaveAttribute("data-label", "First token p90");
-	await expect(cell).toHaveCSS("display", "block");
 });
 
 test.describe("Admin app version settings", () => {

@@ -1285,7 +1285,7 @@ async function toggleExcludedUser(userId: string) {
 
 <style>
 	.analytics-system { --text-xs: 0.78125rem; }
-	.analytics-system, .analytics-pane { display: grid; min-width: 0; gap: var(--space-lg); }
+	.analytics-system, .analytics-pane { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: var(--space-lg); }
 	.analytics-pane > *, .block-head > * { min-width: 0; }
 	.overview-tiles :global(.stat-row) { --cols: 3; }
 	@media (max-width: 640px) {
@@ -1296,6 +1296,7 @@ async function toggleExcludedUser(userId: string) {
 	.system-analytics-headline { display: grid; gap: var(--space-sm); }
 	.system-analytics-filters { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
 	.system-analytics-filter {
+		min-width: 0;
 		max-width: 100%;
 		min-height: 2.75rem;
 		border: 1px solid var(--border-default);

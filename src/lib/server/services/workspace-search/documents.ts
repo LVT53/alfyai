@@ -18,6 +18,10 @@ import { buildArtifactCanonicalOwnershipCondition } from "$lib/server/services/k
 import type { KnowledgeDocumentItem } from "$lib/server/services/knowledge/types";
 import { parseJsonRecord } from "$lib/server/utils/json";
 import { resolveWorkingDocumentIdentity } from "$lib/services/working-document-identity";
+import {
+	documentMarkdownWithoutAnchors,
+	MARKER_PREFIX,
+} from "$lib/shared/artifact-document/blocks";
 import type { ArtifactKind } from "$lib/shared/artifacts/kinds";
 import { parseVideoVersionBody } from "$lib/shared/artifacts/video-body";
 import {
@@ -616,11 +620,16 @@ async function loadChatTitles(
 
 /** The body snippet of each row, cut in SQL around the first spelling found, never read whole. */
 async function loadBodySnippets(
-	entries: Array<{ rowId: string; words: string[]; terms: string[] }>,
+	entries: Array<{
+		rowId: string;
+		words: string[];
+		terms: string[];
+		nativeDocument: boolean;
+	}>,
 ): Promise<Map<string, string>> {
 	const snippets = new Map<string, string>();
 	await Promise.all(
-		entries.map(async ({ rowId, words, terms }) => {
+		entries.map(async ({ rowId, words, terms, nativeDocument }) => {
 			const firstFound = sql.join(
 				words
 					.flatMap(wordSpellings)
@@ -641,10 +650,17 @@ async function loadBodySnippets(
 				.limit(1);
 			const cut = row?.cut;
 			if (!cut) return;
+			// An excerpt may start inside a code fence. If it contains a possible
+			// anchor, use the whole source to tell document anchors from code.
+			const hasPotentialAnchor = nativeDocument && cut.includes(MARKER_PREFIX);
 			const snippet =
-				searchSnippet(cut, terms, SNIPPET_CHARS) ??
-				(await foldedBodySnippet(rowId, terms)) ??
-				plainSearchSnippet(cut).slice(0, SNIPPET_CHARS);
+				(hasPotentialAnchor
+					? null
+					: searchSnippet(cut, terms, SNIPPET_CHARS)) ??
+				(await foldedBodySnippet(rowId, terms, nativeDocument)) ??
+				plainSearchSnippet(
+					nativeDocument ? documentMarkdownWithoutAnchors(cut) : cut,
+				).slice(0, SNIPPET_CHARS);
 			if (snippet) snippets.set(rowId, snippet);
 		}),
 	);
@@ -658,6 +674,7 @@ async function loadBodySnippets(
 async function foldedBodySnippet(
 	rowId: string,
 	terms: readonly string[],
+	nativeDocument: boolean,
 ): Promise<string | null> {
 	const [row] = await db
 		.select({ contentText: artifacts.contentText })
@@ -665,7 +682,13 @@ async function foldedBodySnippet(
 		.where(eq(artifacts.id, rowId))
 		.limit(1);
 	return row?.contentText
-		? foldedSnippet(row.contentText, terms, SNIPPET_CHARS)
+		? foldedSnippet(
+				nativeDocument
+					? documentMarkdownWithoutAnchors(row.contentText)
+					: row.contentText,
+				terms,
+				SNIPPET_CHARS,
+			)
 		: null;
 }
 
@@ -705,6 +728,7 @@ async function toResults(
 					.filter((entry) => entry.bodyIndexes.length > 0)
 					.map((entry) => ({
 						rowId: entry.rowId,
+						nativeDocument: entry.item.kind === "document",
 						words: entry.bodyIndexes.map(
 							(index) => query.words[index] ?? query.terms[index],
 						),
@@ -729,7 +753,12 @@ async function toResults(
 					and(eq(artifacts.userId, userId), inArray(artifacts.id, openingIds)),
 				)
 		: [];
-	const openingById = new Map(openings.map(({ id, text }) => [id, text]));
+	const openingById = new Map(
+		openings.map(({ id, text }) => [
+			id,
+			text === null ? null : documentMarkdownWithoutAnchors(text),
+		]),
+	);
 
 	return entries.map((entry) => {
 		const item = itemById.get(entry.item.id) ?? entry.item;

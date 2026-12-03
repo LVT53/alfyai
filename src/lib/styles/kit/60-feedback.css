@@ -109,6 +109,11 @@
 		opacity var(--duration-micro) var(--ease-out);
 }
 
+.chips--scroll > .chip {
+	flex: none;
+	min-inline-size: var(--hit);
+}
+
 .chip::before {
 	content: "";
 	position: absolute;

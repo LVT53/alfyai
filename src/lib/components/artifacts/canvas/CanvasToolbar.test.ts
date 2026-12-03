@@ -6,7 +6,7 @@ import {
 	waitFor,
 	within,
 } from "@testing-library/svelte";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { estimatedNodeSize } from "$lib/shared/artifacts/canvas-blocks";
 import { emptyChatBlocks } from "$lib/shared/artifacts/chat-blocks";
 import { uiLanguage } from "$lib/stores/settings";
@@ -21,8 +21,18 @@ vi.mock("@xyflow/svelte", async () =>
 );
 
 beforeEach(() => {
+	vi.stubGlobal(
+		"ResizeObserver",
+		class {
+			observe() {}
+			unobserve() {}
+			disconnect() {}
+		},
+	);
 	uiLanguage.set("en");
 });
+
+afterEach(() => vi.unstubAllGlobals());
 
 function mount(
 	props: Partial<{

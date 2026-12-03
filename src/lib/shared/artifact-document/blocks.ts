@@ -1155,6 +1155,14 @@ export function reblock(
 	return blocks;
 }
 
+/** Remove stored block anchors while preserving their spelling inside fenced code and prose. */
+export function documentMarkdownWithoutAnchors(markdown: string): string {
+	if (!markdown.includes(MARKER_PREFIX)) return markdown;
+	return splitIntoSegments(markdown.split(/\r\n?|\n/u))
+		.flatMap((segment) => (segment.type === "block" ? [segment.text] : []))
+		.join("\n\n");
+}
+
 /**
  * Parse, then mint or absorb. The mint happens HERE, before any hash is
  * computed, so the returned blocks always have ids. Never hash a document
