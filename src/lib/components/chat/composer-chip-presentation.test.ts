@@ -940,3 +940,28 @@ describe("isExtractionPending", () => {
 		}
 	});
 });
+
+describe("Document passage quotes in sent messages", () => {
+	it("keeps quotation marks and multiple lines inside the passage", () => {
+		const passage = "A “short” line.\nThe next line.";
+		expect(
+			splitUserMessageQuotes(
+				"Trip plan: “" + passage + "”\n\nShorten this",
+				[],
+				["Trip plan"],
+			),
+		).toEqual({
+			quoteLabels: [],
+			passages: [passage],
+			body: "Shorten this",
+		});
+	});
+
+	it("leaves prose intact when the title does not name a current Document", () => {
+		const content = "Summary: “Bring a map.”\n\nShorten this";
+		expect(splitUserMessageQuotes(content, [], ["Renamed summary"])).toEqual({
+			quoteLabels: [],
+			body: content,
+		});
+	});
+});

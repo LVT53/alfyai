@@ -131,6 +131,8 @@ let {
 	showPresentationToggle = true,
 	reserveDock = false,
 	readAloudComposer = false,
+	allowDocumentComposer,
+	composerDock = $bindable<HTMLElement | null>(null),
 	onDockPreferredChange = undefined,
 	documents = [],
 	availableDocuments = [],
@@ -182,6 +184,8 @@ let {
 	 * at its own foot.
 	 */
 	readAloudComposer?: boolean;
+	allowDocumentComposer?: boolean;
+	composerDock?: HTMLElement | null;
 	/** The width the docked panel asks for, whenever it changes (the reader drags its edge, a stored width is read): the host decides from it whether the chat beside it still has its room. */
 	onDockPreferredChange?: ((width: number) => void) | undefined;
 	documents?: DocumentWorkspaceItem[];
@@ -953,6 +957,42 @@ let previewRendererSurface: "desktop" | "mobile" = $state(
 );
 let shouldRenderMobilePreview = $derived(previewRendererSurface === "mobile");
 let shouldRenderDesktopPreview = $derived(previewRendererSurface === "desktop");
+
+let mobileComposerDock = $state<HTMLDivElement>();
+let expandedComposerDock = $state<HTMLDivElement>();
+let canDockComposer = $derived(
+	allowDocumentComposer !== undefined && Boolean(conversationId) &&
+	activeDocument?.kind === "document" && activeDocument.conversationId === conversationId,
+);
+let canQuoteToComposer = $derived(Boolean(allowDocumentComposer) && canDockComposer);
+let keyboardInset = $state(0);
+$effect(() => {
+	composerDock = canDockComposer && !historyOpen
+		? (shouldRenderMobilePreview ? mobileComposerDock : expandedComposerDock) ?? null
+		: null;
+});
+$effect(() => {
+	const dock = composerDock;
+	if (!dock || !shouldRenderMobilePreview) return;
+	const stage = dock.parentElement;
+	const viewport = window.visualViewport;
+	const measure = () => {
+		keyboardInset = viewport?.scale === 1 ? Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) : 0;
+		stage?.style.setProperty("--document-composer-height", dock.offsetHeight + "px");
+	};
+	const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+	observer?.observe(dock);
+	viewport?.addEventListener("resize", measure);
+	viewport?.addEventListener("scroll", measure);
+	measure();
+	return () => {
+		observer?.disconnect();
+		viewport?.removeEventListener("resize", measure);
+		viewport?.removeEventListener("scroll", measure);
+		stage?.style.removeProperty("--document-composer-height");
+		keyboardInset = 0;
+	};
+});
 
 // Read aloud on the open Document (read-aloud-documents): the header's speaker
 // reads what its body hands the panel, and the player shows above the chat's
@@ -2707,6 +2747,7 @@ $effect(() => {
 	<!-- svelte-ignore a11y_click_events_have_key_events -->
 	<div
 		class="workspace-mobile-backdrop md:hidden"
+		style:--document-keyboard-inset={keyboardInset + "px"}
 		role="presentation"
 		onclick={handleMobileBackdropClick}
 	>
@@ -2835,6 +2876,7 @@ $effect(() => {
 								title={getDocumentTitle(activeDocument)}
 								body={null}
 								{conversationId}
+								{canQuoteToComposer}
 								versionNumber={activeDocument.versionNumber ?? null}
 								alfyActivity={bodyAlfyActivity}
 								registerPanelActions={(actions) => reportFromBody({ actions })}
@@ -2882,6 +2924,9 @@ $effect(() => {
 			{#if shouldRenderMobilePreview}
 				{@render readAloudPanelPlayer()}
 				{@render historySlot()}
+				{#if canDockComposer && !historyOpen}
+					<div class="workspace-composer-foot" bind:this={mobileComposerDock}></div>
+				{/if}
 			{/if}
 			</div>
 		</section>
@@ -3078,6 +3123,7 @@ $effect(() => {
 						title={getDocumentTitle(activeDocument)}
 						body={null}
 						{conversationId}
+						{canQuoteToComposer}
 						versionNumber={activeDocument.versionNumber ?? null}
 						alfyActivity={bodyAlfyActivity}
 						registerPanelActions={(actions) => reportFromBody({ actions })}
@@ -3125,6 +3171,9 @@ $effect(() => {
 	{#if shouldRenderDesktopPreview}
 		{@render readAloudPanelPlayer()}
 		{@render historySlot()}
+		{#if canDockComposer && !historyOpen && shellPresentation === "expanded"}
+			<div class="workspace-composer-foot" bind:this={expandedComposerDock}></div>
+		{/if}
 	{/if}
 	</div>
 		</div>
@@ -3147,7 +3196,7 @@ $effect(() => {
 <style>
 	.workspace-mobile-backdrop {
 		position: fixed;
-		inset: 0;
+		inset: 0 0 var(--document-keyboard-inset, 0px);
 		z-index: var(--z-panel);
 		display: flex;
 		align-items: stretch;
@@ -3410,6 +3459,11 @@ $effect(() => {
 		min-width: 0;
 		display: flex;
 		flex-direction: column;
+	}
+
+	.workspace-composer-foot {
+		flex: 0 0 auto;
+		min-width: 0;
 	}
 
 	.workspace-body-covered {

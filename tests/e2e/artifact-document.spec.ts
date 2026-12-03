@@ -13,6 +13,7 @@ import {
 	AI_SMOKE_EDIT_ARTIFACT_FINAL_TEXT,
 	AI_SMOKE_EDIT_ARTIFACT_MARKER,
 	AI_SMOKE_MODEL_ID,
+	AI_SMOKE_REFUSE_SLOWLY_MARKER,
 	encodeEditArtifactScenarioPayload,
 } from "../fixtures/ai/openai-compatible-scenarios";
 import { createOpenAICompatibleProviderHarness } from "../mocks/ai-provider/openai-compatible-provider";
@@ -1047,7 +1048,9 @@ test.describe("the composer placeholder names the open item (Wave 2.5 Step 12)",
 		await expect(page.getByPlaceholder("Type a message...")).toBeVisible();
 
 		await openDocumentFromPanel(page);
-		await expect(page.getByPlaceholder("Ask about Packing list")).toBeVisible();
+		await expect(
+			page.getByPlaceholder("Ask Alfy about Packing list…"),
+		).toBeVisible();
 
 		// Closing the whole panel (the count button toggles it shut, Wave 2.5
 		// Step 4) drops the specific-item state, so the composer reverts —
@@ -1085,6 +1088,24 @@ test.describe("the composer placeholder names the open item (Wave 2.5 Step 12)",
 // (runReadArtifactTool, called directly in test setup — the tool's own
 // snapshot-writing behavior is exercised for real, just not through a second
 // scripted model round trip this test does not need).
+async function quoteDocumentParagraph(page: Page, text: string) {
+	const paragraph = page
+		.locator(".document-editor-host")
+		.getByText(text, { exact: true });
+	await paragraph.click();
+	await paragraph.evaluate((paragraphNode) => {
+		const range = document.createRange();
+		range.selectNodeContents(paragraphNode);
+		window.getSelection()?.removeAllRanges();
+		window.getSelection()?.addRange(range);
+		document.dispatchEvent(new Event("selectionchange"));
+	});
+	await page
+		.getByTestId("selection-bubble")
+		.getByRole("button", { name: "Ask Alfy" })
+		.click();
+}
+
 test.describe("T8 live — a real edit_artifact call reaches the open panel", () => {
 	const fakeProvider = createOpenAICompatibleProviderHarness();
 
@@ -1098,6 +1119,70 @@ test.describe("T8 live — a real edit_artifact call reaches the open panel", ()
 
 	test.beforeEach(async () => {
 		await fakeProvider.reset();
+	});
+
+	test("phone Document Ask retries the same failed turn once from the peek", async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 390, height: 844 });
+		await login(page);
+		const previousModelPreference = await snapshotUserModelPreference(page);
+		const provider = await createTemporaryFakeProviderModel(
+			page,
+			fakeProvider.baseURL,
+		);
+		try {
+			await updateUserModelPreference(page, provider.selectedModel);
+			const conversationId = await createEmptyConversation(page);
+			await seedDocument({
+				conversationId,
+				title: "Trip plan",
+				markdown: "Book the hotel.",
+			});
+			await openChatAndReload(page, conversationId);
+			await openDocumentFromPanel(page);
+			await quoteDocumentParagraph(page, "Book the hotel.");
+			await sendMessage(page, AI_SMOKE_REFUSE_SLOWLY_MARKER);
+			const peek = page.getByTestId("composer-reply-peek");
+			await expect(peek).toContainText("Alfy couldn't answer.", {
+				timeout: 30_000,
+			});
+
+			const retries: string[] = [];
+			page.on("request", (request) => {
+				if (
+					request.method() === "POST" &&
+					request.url().endsWith("/api/chat/retry")
+				) {
+					retries.push(request.postDataJSON().userMessage);
+				}
+			});
+			await peek.getByRole("button", { name: "Try again" }).click();
+			await expect
+				.poll(() => retries)
+				.toEqual([
+					`Trip plan: “Book the hotel.”\n\n${AI_SMOKE_REFUSE_SLOWLY_MARKER}`,
+				]);
+			await expect(peek).toContainText("Alfy couldn't answer.", {
+				timeout: 30_000,
+			});
+			await expect(page.getByTestId("message-input")).toHaveValue("");
+			const response = await page.request.get(
+				`/api/conversations/${conversationId}`,
+			);
+			expect(response.ok()).toBe(true);
+			const detail = (await response.json()) as {
+				messages: { role: string; content: string }[];
+			};
+			expect(
+				detail.messages
+					.filter((message) => message.role === "user")
+					.map((message) => message.content),
+			).toEqual(retries);
+		} finally {
+			await updateUserModelPreference(page, previousModelPreference);
+			await page.request.delete(`/api/admin/providers/${provider.providerId}`);
+		}
 	});
 
 	test("marks the applied block and shows the refusal notice for the refused one", async ({
@@ -1167,11 +1252,39 @@ test.describe("T8 live — a real edit_artifact call reaches the open panel", ()
 					refuseBlockId: refuseBlock?.blockId ?? "",
 				},
 			)}`;
+			await quoteDocumentParagraph(page, "Book the hotel.");
+			await expect(page.getByTestId("message-input")).toBeFocused();
+			await expect(page.getByTestId("composer-passage-quote")).toContainText(
+				"Book the hotel.",
+			);
+			const request = page.waitForRequest(
+				(request) =>
+					request.method() === "POST" &&
+					request.url().endsWith("/api/chat/stream"),
+			);
 			await sendMessage(page, markerMessage);
+			expect((await request).postDataJSON().message).toBe(
+				`Trip plan: “Book the hotel.”\n\n${markerMessage}`,
+			);
+			await expect(page.getByTestId("user-bubble-passage")).toHaveText(
+				"“Book the hotel.”",
+			);
 
 			await expect(
 				page.getByText(AI_SMOKE_EDIT_ARTIFACT_FINAL_TEXT),
 			).toBeVisible({ timeout: 30_000 });
+
+			const field = page.getByTestId("message-input");
+			const composerNode = await field.elementHandle();
+			await workspacePanel(page).getByRole("button", { name: /expand/i }).click();
+			const peek = page.getByTestId("composer-reply-peek");
+			await expect(peek).toContainText(AI_SMOKE_EDIT_ARTIFACT_FINAL_TEXT);
+			await expect(workspacePanel(page).getByTestId("message-input")).toBeVisible();
+			expect(await field.evaluate((node, original) => node === original, composerNode)).toBe(true);
+			await peek.getByRole("button", { name: "Open chat" }).click();
+			await expect(peek).toHaveCount(0);
+			await expect(workspacePanel(page).getByTestId("message-input")).toHaveCount(0);
+			expect(await field.evaluate((node, original) => node === original, composerNode)).toBe(true);
 
 			// Applied: the change is marked, with the inline Keep/Undo bar, and
 			// the editor shows the new text.

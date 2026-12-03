@@ -1,37 +1,28 @@
-// @vitest-environment jsdom
-import { get } from "svelte/store";
-import { describe, expect, it } from "vitest";
-import {
-	clearComposerQuoteRequest,
-	composerQuoteRequest,
-	requestComposerQuote,
-} from "./composer-quote";
+import { describe, expect, it, vi } from "vitest";
+import { registerComposerQuotes, requestComposerQuote } from "./composer-quote";
 
-describe("composer-quote store", () => {
-	it("starts empty and publishes a request with a distinct nonce", () => {
-		clearComposerQuoteRequest();
-		expect(get(composerQuoteRequest)).toBeNull();
+describe("requestComposerQuote", () => {
+	it("delivers a passage only to its mounted conversation", () => {
+		const other = vi.fn();
+		const receive = vi.fn();
+		const unregisterOther = registerComposerQuotes("other", other);
+		const quote = {
+			kind: "passage",
+			title: "Trip plan",
+			text: "Take the train",
+		} as const;
 
-		requestComposerQuote("Section 1: preview…");
-
-		const request = get(composerQuoteRequest);
-		expect(request?.text).toBe("Section 1: preview…");
-		expect(typeof request?.nonce).toBe("number");
-	});
-
-	it("gives repeated requests for the same text distinct nonces", () => {
-		requestComposerQuote("Same quote");
-		const first = get(composerQuoteRequest);
-
-		requestComposerQuote("Same quote");
-		const second = get(composerQuoteRequest);
-
-		expect(first?.nonce).not.toBe(second?.nonce);
-	});
-
-	it("clears back to null", () => {
-		requestComposerQuote("Something");
-		clearComposerQuoteRequest();
-		expect(get(composerQuoteRequest)).toBeNull();
+		expect(requestComposerQuote("trip", quote)).toBe(false);
+		const unregister = registerComposerQuotes("trip", receive);
+		try {
+			expect(receive).not.toHaveBeenCalled();
+			expect(requestComposerQuote("trip", quote)).toBe(true);
+			expect(receive).toHaveBeenCalledExactlyOnceWith(quote);
+			expect(other).not.toHaveBeenCalled();
+		} finally {
+			unregister();
+			unregisterOther();
+		}
+		expect(requestComposerQuote("trip", quote)).toBe(false);
 	});
 });

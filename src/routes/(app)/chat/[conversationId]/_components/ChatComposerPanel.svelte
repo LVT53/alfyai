@@ -97,6 +97,9 @@ let {
 	children,
 	placeholder = null,
 	onLayerHeightChange = undefined,
+	dock = null,
+	replyPeek = null,
+	onOpenChat,
 }: {
 	dropState?: "ready" | "blocked";
 	onSend: (payload: SendPayload) => void;
@@ -234,6 +237,9 @@ let {
 	placeholder?: string | null;
 	/** The rendered composer-layer height, for the jump-to-latest button above it. */
 	onLayerHeightChange?: ((height: number) => void) | undefined;
+	dock?: HTMLElement | null;
+	replyPeek?: { failed: boolean; text: string; retry?: (() => void) | undefined } | null;
+	onOpenChat?: (() => void) | undefined;
 } = $props();
 
 // The soft-keyboard offset is handled natively by the browser via the
@@ -257,6 +263,23 @@ $effect(() => {
 	onLayerHeightChange?.(layerHeight);
 });
 
+// Keep the layer and its draft in the same component. The marker is the
+// layer's home when the Document no longer covers the chat.
+function dockComposer(node: HTMLElement): { destroy: () => void } {
+	const origin = document.createComment("chat composer");
+	node.before(origin);
+	$effect(() => {
+		if (dock) dock.append(node);
+		else origin.after(node);
+	});
+	return {
+		destroy() {
+			origin.remove();
+			node.remove();
+		},
+	};
+}
+
 // Read aloud's player lives in this layer, so the measured height includes it. It hushes
 // while the command tray is open; the composer column gets a backdrop while it reads. A
 // Document's reading whose panel draws the player itself (a phone, an expanded panel) is
@@ -269,7 +292,7 @@ const reading = $derived(
 );
 </script>
 
-<div class='composer-layer' bind:this={layerEl}>
+<div class='composer-layer' class:composer-docked={Boolean(dock)} bind:this={layerEl} use:dockComposer>
 	<div
 		class='composer-shell mx-auto flex w-full max-w-[780px] flex-col gap-3'
 		data-reading={reading ? '' : undefined}
@@ -288,6 +311,9 @@ const reading = $derived(
 			data-waiting-for-answer={waitingForAnswer ? 'true' : undefined}
 		>
 			<MessageInput
+				docked={Boolean(dock)}
+				{replyPeek}
+				{onOpenChat}
 				{dropState}
 				{onSend}
 				{onQueue}
@@ -362,6 +388,12 @@ const reading = $derived(
 </div>
 
 <style>
+	.composer-layer.composer-docked {
+		position: relative;
+		inset: auto;
+		padding: 0;
+	}
+
 	.composer-layer {
 		position: absolute;
 		bottom: 0;

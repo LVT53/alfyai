@@ -41,6 +41,7 @@ let {
 	onLongPress,
 	onRelease,
 	onContextMenu,
+	docked = false,
 	toolsMenuTrigger = $bindable(null),
 	connectionsTrigger = $bindable(),
 	incognitoFaceTrigger = $bindable(),
@@ -49,6 +50,7 @@ let {
 	incognito,
 	ring,
 }: {
+	docked?: boolean;
 	disabled: boolean;
 	editing: boolean;
 	toolsOpen: boolean;
@@ -86,7 +88,7 @@ let {
 } = $props();
 </script>
 
-<div class="composer-toolbar" class:is-editing={editing} data-testid="composer-toolbar">
+<div class="composer-toolbar" class:composer-toolbar-docked={docked} class:is-editing={editing} data-testid="composer-toolbar">
 	<button
 		type="button"
 		bind:this={toolsMenuTrigger}
@@ -214,6 +216,22 @@ let {
 		gap: 6px;
 		min-width: 0;
 		padding-top: 6px;
+	}
+
+	.composer-toolbar-docked {
+		position: absolute;
+		left: 4px;
+		bottom: 4px;
+		width: auto;
+		padding: 0;
+		z-index: 1;
+	}
+
+	@media (max-width: 767.98px) {
+		.composer-toolbar-docked > .icon-chip {
+			min-width: 44px;
+			min-height: 44px;
+		}
 	}
 
 	.composer-toolbar.is-editing { display: none; }

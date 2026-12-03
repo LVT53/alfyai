@@ -40,6 +40,7 @@ describe("SelectionBubble", () => {
 			position: { x: 10, y: 20 },
 			quote: "Two adults; museums in the morning.",
 			onSubmit: vi.fn(),
+			onAskAlfy: vi.fn(),
 			onDismiss: vi.fn(),
 		});
 		expect(
@@ -48,40 +49,22 @@ describe("SelectionBubble", () => {
 		expect(screen.getByRole("button", { name: "Comment" })).toBeInTheDocument();
 	});
 
-	// Read aloud on Documents: with read aloud on, the pill also reads from the
-	// selection, and is as wide as the composer it grows into, so its third button fits.
-	it("offers Read from here when it is given one, and is wide enough for it", async () => {
+	it("without the chat composer, offers Comment and Read from here", async () => {
 		stubViewport(false);
 		const onReadFromHere = vi.fn();
-		const { container } = render(SelectionBubble, {
+		render(SelectionBubble, {
 			position: { x: 10, y: 20 },
 			quote: "Two adults; museums in the morning.",
 			onSubmit: vi.fn(),
 			onDismiss: vi.fn(),
 			onReadFromHere,
 		});
-		const bubble = container.querySelector(".selection-bubble") as HTMLElement;
-		expect(bubble.classList.contains("selection-bubble-wide")).toBe(true);
+		expect(screen.queryByRole("button", { name: "Ask Alfy" })).toBeNull();
+		expect(screen.getByRole("button", { name: "Comment" })).toBeVisible();
 		await fireEvent.click(
 			screen.getByRole("button", { name: "Read from here" }),
 		);
-		expect(onReadFromHere).toHaveBeenCalledTimes(1);
-	});
-
-	it("without one, it has no Read from here and keeps its two-button width", () => {
-		stubViewport(false);
-		const { container } = render(SelectionBubble, {
-			position: { x: 10, y: 20 },
-			quote: "Two adults; museums in the morning.",
-			onSubmit: vi.fn(),
-			onDismiss: vi.fn(),
-		});
-		expect(screen.queryByRole("button", { name: "Read from here" })).toBeNull();
-		expect(
-			container
-				.querySelector(".selection-bubble")
-				?.classList.contains("selection-bubble-wide"),
-		).toBe(false);
+		expect(onReadFromHere).toHaveBeenCalledOnce();
 	});
 
 	it("the pill is a toolbar named Selection", () => {
@@ -109,6 +92,7 @@ describe("SelectionBubble", () => {
 			position: { x: 10, y: 20 },
 			quote: "Hello",
 			onSubmit: vi.fn(),
+			onAskAlfy: vi.fn(),
 			onDismiss: vi.fn(),
 		});
 		const askButton = screen.getByRole("button", { name: "Ask Alfy" });
@@ -134,6 +118,7 @@ describe("SelectionBubble", () => {
 			position: { x: 10, y: 20 },
 			quote: "Hello",
 			onSubmit: vi.fn(),
+			onAskAlfy: vi.fn(),
 			onDismiss: vi.fn(),
 		});
 		const askButton = screen.getByRole("button", { name: "Ask Alfy" });
@@ -160,64 +145,21 @@ describe("SelectionBubble", () => {
 		).toBeInTheDocument();
 	});
 
-	it("Ask Alfy opens a composer naming the quote, with suggestion chips and the effect line", async () => {
+	it("Ask Alfy asks the chat composer without opening the comment box", async () => {
 		stubViewport(false);
+		const onAskAlfy = vi.fn();
+		const onSubmit = vi.fn();
 		render(SelectionBubble, {
-			position: { x: 0, y: 0 },
-			quote: "Two adults; museums in the morning, cafés after",
-			onSubmit: vi.fn(),
-			onDismiss: vi.fn(),
-		});
-		await fireEvent.click(screen.getByRole("button", { name: "Ask Alfy" }));
-		const textbox = screen.getByRole("textbox") as HTMLTextAreaElement;
-		expect(textbox.value).toBe("");
-		expect(
-			screen.getByText(/Ask Alfy about.*Two adults; museums/),
-		).toBeInTheDocument();
-		expect(
-			screen.getByRole("button", { name: "Less like a list" }),
-		).toBeInTheDocument();
-		expect(screen.getByRole("button", { name: "Shorter" })).toBeInTheDocument();
-		expect(
-			screen.getByText(
-				"Alfy replies in the margin and marks its change here, for you to keep or undo.",
-			),
-		).toBeInTheDocument();
-	});
-
-	it("a suggestion chip fills the draft text", async () => {
-		stubViewport(false);
-		render(SelectionBubble, {
-			position: { x: 0, y: 0 },
-			quote: "Book the flight",
-			onSubmit: vi.fn(),
-			onDismiss: vi.fn(),
-		});
-		await fireEvent.click(screen.getByRole("button", { name: "Ask Alfy" }));
-		await fireEvent.click(screen.getByRole("button", { name: "Shorter" }));
-		expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe(
-			"Shorter",
-		);
-	});
-
-	it("submitting Ask mode prefixes the body with @Alfy and hands up this composer's own rect", async () => {
-		const onSubmit = vi.fn().mockResolvedValue(undefined);
-		stubViewport(false);
-		render(SelectionBubble, {
-			position: { x: 0, y: 0 },
-			quote: "Book the flight",
+			position: { x: 10, y: 20 },
+			quote: "Two adults; museums in the morning.",
 			onSubmit,
 			onDismiss: vi.fn(),
+			onAskAlfy,
 		});
 		await fireEvent.click(screen.getByRole("button", { name: "Ask Alfy" }));
-		await fireEvent.input(screen.getByRole("textbox"), {
-			target: { value: "Less like a list" },
-		});
-		await fireEvent.click(screen.getByRole("button", { name: "Ask Alfy" }));
-		expect(onSubmit).toHaveBeenCalledWith(
-			"@Alfy Less like a list",
-			expect.anything(),
-		);
+		expect(onAskAlfy).toHaveBeenCalledOnce();
+		expect(onSubmit).not.toHaveBeenCalled();
+		expect(screen.queryByRole("textbox")).toBeNull();
 	});
 
 	it("submitting Comment mode without @Alfy posts the text as-is", async () => {
@@ -286,30 +228,8 @@ describe("SelectionBubble", () => {
 			onSubmit,
 			onDismiss,
 		});
-		await fireEvent.click(screen.getByRole("button", { name: "Ask Alfy" }));
+		await fireEvent.click(screen.getByRole("button", { name: "Comment" }));
 		await fireEvent.keyDown(screen.getByRole("textbox"), { key: "Escape" });
-		expect(onSubmit).not.toHaveBeenCalled();
-		expect(onDismiss).toHaveBeenCalled();
-	});
-
-	// rd/review-2-5.md:229-232 — Escape used to be wired to the textarea
-	// alone, so it did nothing from a suggestion chip or the Cancel button —
-	// the composer stayed open. Handled on the composer's own container now,
-	// so it works from anywhere inside it.
-	it("Escape from a suggestion chip dismisses the composer too, not just from the textarea", async () => {
-		const onSubmit = vi.fn();
-		const onDismiss = vi.fn();
-		stubViewport(false);
-		render(SelectionBubble, {
-			position: { x: 0, y: 0 },
-			quote: "x",
-			onSubmit,
-			onDismiss,
-		});
-		await fireEvent.click(screen.getByRole("button", { name: "Ask Alfy" }));
-		const chip = screen.getByRole("button", { name: "Shorter" });
-		chip.focus();
-		await fireEvent.keyDown(chip, { key: "Escape" });
 		expect(onSubmit).not.toHaveBeenCalled();
 		expect(onDismiss).toHaveBeenCalled();
 	});
@@ -400,6 +320,7 @@ describe("SelectionBubble", () => {
 				position: { x: 10, y: 20 },
 				quote: "x",
 				onSubmit: vi.fn(),
+				onAskAlfy: vi.fn(),
 				onDismiss: vi.fn(),
 			});
 			const bar = screen.getByTestId("selection-bubble");

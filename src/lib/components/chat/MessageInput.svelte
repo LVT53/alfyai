@@ -1,4 +1,5 @@
 <script lang="ts">
+import ComposerReplyPeek from "./ComposerReplyPeek.svelte";
 import type { StopHostCallback } from "$lib/client/normal-chat-client-turn-runtime";
 import { runUndoable } from "$lib/client/undoable";
 import { type Component, onMount, tick, untrack } from "svelte";
@@ -31,6 +32,7 @@ import {
 	Send,
 	Square,
 	Upload,
+	Quote,
 	X,
 } from "@lucide/svelte";
 import { goto } from "$app/navigation";
@@ -128,8 +130,8 @@ import {
 import { chordsAreDrawn } from "$lib/components/artifacts/document/keyboard-shortcuts";
 import { portalToBody } from "$lib/utils/portal";
 import {
-	clearComposerQuoteRequest,
-	composerQuoteRequest,
+	type ComposerQuote,
+	registerComposerQuotes,
 } from "$lib/stores/composer-quote";
 import { pendingSpotlight, spotlightRequest } from "$lib/stores/spotlight";
 import ContextUsageRing from "./ContextUsageRing.svelte";
@@ -286,6 +288,9 @@ let {
 	canStopStreaming = undefined,
 	waitingForServerUpdate = false,
 	conversationId = null,
+	docked = false,
+	replyPeek = null,
+	onOpenChat,
 	attachmentsEnabled = false,
 	ensureConversation = null,
 	prepareMemoryNote = null,
@@ -382,6 +387,9 @@ let {
 	canStopStreaming?: boolean | undefined;
 	waitingForServerUpdate?: boolean;
 	conversationId?: string | null;
+	docked?: boolean;
+	replyPeek?: { failed: boolean; text: string; retry?: (() => void) | undefined } | null;
+	onOpenChat?: (() => void) | undefined;
 	attachmentsEnabled?: boolean;
 	ensureConversation?: (() => Promise<string>) | null;
 	/** Host-owned origin and privacy barrier for an explicit memory command. */
@@ -612,7 +620,9 @@ let pendingSkill = $state<PendingSkillSelection | null>(null);
 // (see `expandQuotesIntoMessage`), the same way the command tray's own
 // transient state is: they are expanded into the message on send and
 // cleared with every other per-turn selection.
-let pendingQuotes = $state<{ id: string; text: string; label: string }[]>([]);
+type PendingQuote = { id: string; text: string; label: string; passage?: string };
+const quoteHighlights = new Map<string, () => void>();
+let pendingQuotes = $state<PendingQuote[]>([]);
 let quoteIdSeed = 0;
 // "preparing" is gone. It used to arrive on a fixed delay after an upload
 // started, from a timer that knew nothing about the file, and it lied in both
@@ -814,7 +824,8 @@ const commandRowElements = new Map<string, HTMLElement>();
 const COMMAND_TRAY_CLOSE_DURATION_MS = 150;
 
 let isEmpty = $derived(message.trim().length === 0);
-let isOverMaxLength = $derived(message.length > maxLength);
+let expandedMessageLength = $derived(messageLength(message));
+let isOverMaxLength = $derived(expandedMessageLength > maxLength);
 let isUploadingAttachment = $derived(optimisticUploads.length > 0);
 let isComposerDisabled = $derived(disabled || !isHydrated);
 let pendingAttachmentArtifacts = $derived(
@@ -976,19 +987,9 @@ let hasAttachmentFailure = $derived(
 	),
 );
 
-// "Long-document comfort" (owner-approved mockup, 2026-09-06): an outline
-// row clicked from a *past* message (MessageBubble) routes its quote
-// request here via a small store, since that component has no direct
-// handle on this composer. Rows clicked from the composer's own pending
-// attachments call insertQuoteAtCursor directly instead — see the
-// pending-attachment list below.
-let handledComposerQuoteNonce = -1;
 $effect(() => {
-	const request = $composerQuoteRequest;
-	if (!request || request.nonce === handledComposerQuoteNonce) return;
-	handledComposerQuoteNonce = request.nonce;
-	insertQuoteAtCursor(request.text);
-	clearComposerQuoteRequest();
+	if (!isHydrated || editing || disabled) return;
+	return registerComposerQuotes(conversationId, (quote) => insertQuoteAtCursor(quote.text, quote));
 });
 
 // Issue 7.4 fix pass — C1's guarantee (re-entrant send() must not dispatch
@@ -2028,21 +2029,40 @@ function handlePaste(event: ClipboardEvent) {
 // The quote itself is not thrown away: `expandQuotesIntoMessage` below
 // splices every pending quote back in at send time, in pick order, exactly
 // the text the old paste produced — so what reaches the model is unchanged.
-function insertQuoteAtCursor(quote: string) {
-	const text = quote.trim();
-	if (!text) return;
+function insertQuoteAtCursor(quote: string, request?: ComposerQuote) {
+	const passage = request?.kind === "passage"
+		? quote.trim().replace(/\r?\n(?:[^\S\n]*\r?\n)*/g, "\n")
+		: undefined;
+	const text = request?.kind === "passage" ? request.title + ": “" + passage + "”" : quote.trim();
+	if (!quote.trim()) return;
+	// Focus within the gesture for mobile browsers that gate the keyboard.
+	textarea?.focus();
 	// Picking the same section twice is a no-op rather than two identical
 	// pills, which the old paste could not avoid.
 	if (pendingQuotes.some((entry) => entry.text === text)) return;
 	quoteIdSeed += 1;
+	const id = "quote-" + quoteIdSeed;
+	if (request?.kind === "passage" && request.highlight) quoteHighlights.set(id, request.highlight());
 	pendingQuotes = [
 		...pendingQuotes,
-		{ id: `quote-${quoteIdSeed}`, text, label: quoteChipLabel(text) },
+		{ id, text, label: request?.kind === "passage" ? request.title : quoteChipLabel(text), ...(passage !== undefined ? { passage } : {}) },
 	];
 	draftEmissionVersion += 1;
 	void emitDraftChange();
-	requestAnimationFrame(() => textarea?.focus());
 }
+
+$effect(() => {
+	const current = new Set(pendingQuotes.map((quote) => quote.id));
+	for (const [id, clear] of quoteHighlights) {
+		if (current.has(id)) continue;
+		clear();
+		quoteHighlights.delete(id);
+	}
+});
+onMount(() => () => {
+	for (const clear of quoteHighlights.values()) clear();
+	quoteHighlights.clear();
+});
 
 function removePendingQuote(id: string) {
 	pendingQuotes = pendingQuotes.filter((entry) => entry.id !== id);
@@ -2275,13 +2295,17 @@ function getInteractiveCommandRows(): CommandTrayRow[] {
 	);
 }
 
+function messageLength(text: string): number {
+	return pendingQuotes.length > 0 ? expandQuotesIntoMessage(text).length : text.length;
+}
+
 function canSubmitMessageText(text: string): boolean {
 	return (
 		// A turn made only of quote chips is a real turn: the chips expand
 		// into the message on send, so "nothing typed" is not "nothing to
 		// send" any more.
 		(text.trim().length > 0 || pendingQuotes.length > 0) &&
-		text.length <= maxLength &&
+		messageLength(text) <= maxLength &&
 		!isUploadingAttachment &&
 		!hasUnreadyAttachment
 	);
@@ -2533,7 +2557,7 @@ function send(nextMessage: string = message) {
 	if (!canSubmitMessageText(nextMessage)) {
 		if (
 			(nextMessage.trim().length > 0 || pendingQuotes.length > 0) &&
-			nextMessage.length <= maxLength &&
+			messageLength(nextMessage) <= maxLength &&
 			(isUploadingAttachment || hasBusyAttachment) &&
 			// A turn carrying a terminally failed attachment can never become
 			// sendable by waiting, so there is nothing honest to promise.
@@ -4403,7 +4427,31 @@ async function emitDraftChange(
 
 <svelte:window onkeydown={handleSlashShortcut} />
 
-<div class="composer-root relative flex w-full flex-col" data-notice-clearance use:closeCommandTrayOnOutsideInteraction>
+{#snippet quoteLengthCounter()}
+	{#if isOverMaxLength}
+		<span class="field-count is-over" data-testid="over-length-counter">
+			{$t('chat.overLengthCounter', {
+				current: expandedMessageLength.toLocaleString($uiLanguage),
+				max: maxLength.toLocaleString($uiLanguage),
+			})}
+		</span>
+	{/if}
+{/snippet}
+
+{#snippet passageQuote(quote: PendingQuote)}
+	<div class="composer-quote" data-testid="composer-passage-quote">
+		<Quote size={14} aria-hidden="true" />
+		<p class="composer-quote-text" title={quote.passage}>“{quote.passage}”</p>
+		<button type="button" class="btn-icon-bare composer-quote-remove" aria-label={$t('chat.composer.removeQuote')} onclick={() => removePendingQuote(quote.id)}>
+			<X size={14} aria-hidden="true" />
+		</button>
+	</div>
+{/snippet}
+
+<div class="composer-root relative flex w-full flex-col" data-notice-clearance class:composer-docked-input={docked} use:closeCommandTrayOnOutsideInteraction>
+	{#if docked && replyPeek}
+		<ComposerReplyPeek {...replyPeek} {onOpenChat} />
+	{/if}
 	{#if showCommandTray}
 		<div
 			bind:this={commandTrayElement}
@@ -4508,6 +4556,7 @@ async function emitDraftChange(
 			onchange={(event) => uploadFiles((event.currentTarget as HTMLInputElement).files)}
 		/>
 
+		{#snippet composerChips()}
 		{#if (hasComposerChips && !editing) || isOverMaxLength}
 			<ComposerChipRow
 				label={$t('composerChips.rowLabel')}
@@ -4714,8 +4763,11 @@ async function emitDraftChange(
 						</li>
 					{/each}
 
-					{#each pendingQuotes as quote (quote.id)}
+					{#each pendingQuotes.filter((quote) => !docked || !quote.passage) as quote (quote.id)}
 						<li class="composer-chip-item">
+							{#if quote.passage}
+								{@render passageQuote(quote)}
+							{:else}
 							<ComposerChip
 								kind="quote"
 								label={quote.label}
@@ -4724,6 +4776,7 @@ async function emitDraftChange(
 								onRemove={() => removePendingQuote(quote.id)}
 								testId="composer-chip-quote"
 							/>
+							{/if}
 						</li>
 					{/each}
 
@@ -4744,16 +4797,20 @@ async function emitDraftChange(
 					{/if}
 				{/snippet}
 				{#snippet counter()}
-					{#if isOverMaxLength}
-						<span class="field-count is-over" data-testid="over-length-counter">
-							{$t('chat.overLengthCounter', {
-								current: message.length.toLocaleString($uiLanguage),
-								max: maxLength.toLocaleString($uiLanguage),
-							})}
-						</span>
+					{#if !docked}
+						{@render quoteLengthCounter()}
 					{/if}
 				{/snippet}
 			</ComposerChipRow>
+		{/if}
+		{/snippet}
+		{#if docked}
+			{@render quoteLengthCounter()}
+			{#each pendingQuotes.filter((quote) => quote.passage) as quote (quote.id)}
+				{@render passageQuote(quote)}
+			{/each}
+		{:else}
+			{@render composerChips()}
 		{/if}
 
 		<!-- The chips' extraction state, spoken once per real change. A chip
@@ -4819,14 +4876,14 @@ async function emitDraftChange(
 			{/if}
 			<div
 				class="composer-line"
-				class:wraps-on-phone={textareaWrapsOnPhone}
+				class:wraps-on-phone={!docked && textareaWrapsOnPhone}
 				style:display={dropState === "ready" ? "none" : undefined}
 			>
 				<!-- The field wrapper exactly matches the textarea's border box, so the
 				     clipping viewport can be pinned to it and never move. Only the
 				     mirrored content INSIDE the viewport follows the scroll; moving the
 				     clipping box itself is what blanked a full, scrolled composer. -->
-				<div class="composer-field" style:height={textareaHeight === null ? undefined : `${textareaHeight}px`}>
+				<div class="composer-field" style:height={docked || textareaHeight === null ? undefined : `${textareaHeight}px`}>
 					<textarea
 						data-testid="message-input"
 						bind:this={textarea}
@@ -4923,6 +4980,7 @@ async function emitDraftChange(
 		</div>
 
 		<ComposerToolbar
+			{docked}
 			editing={Boolean(editing)}
 			disabled={isComposerDisabled || Boolean(editing)}
 			toolsOpen={showToolsMenu}
@@ -4958,6 +5016,7 @@ async function emitDraftChange(
 				{#if showToolsMenu}
 					<ComposerToolsMenu
 						triggerElement={toolsMenuTrigger}
+						draftChips={docked ? composerChips : undefined}
 						{canAttach}
 						{attachmentsEnabled}
 						onClose={closeToolsMenu}
@@ -5336,6 +5395,20 @@ async function emitDraftChange(
 			opacity: 0;
 			transform: translateY(0.45rem);
 		}
+	}
+
+	.composer-docked-input .composer-input-surface {
+		padding-inline-start: 42px;
+	}
+
+	.composer-docked-input .composer-field,
+	.composer-docked-input .composer-textarea {
+		height: var(--composer-control);
+	}
+
+	.composer-docked-input .composer-textarea {
+		white-space: nowrap;
+		overflow: auto hidden;
 	}
 
 	.composer-input-surface {

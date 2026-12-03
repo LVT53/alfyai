@@ -188,8 +188,18 @@ export interface SelectionPendingTarget {
 	to: number;
 }
 
-export const selectionPendingPluginKey =
-	new PluginKey<SelectionPendingTarget | null>("documentSelectionPending");
+type SelectionHighlightState = {
+	selection: SelectionPendingTarget | null;
+	quoted: DecorationSet;
+};
+
+export type SelectionHighlightUpdate =
+	| { selection: SelectionPendingTarget | null }
+	| { quoteId: symbol; range: SelectionPendingTarget | null };
+
+export const selectionPendingPluginKey = new PluginKey<SelectionHighlightState>(
+	"documentSelectionPending",
+);
 
 export function buildSelectionPendingDecorations(
 	doc: PMNode,
@@ -204,7 +214,7 @@ export function buildSelectionPendingDecorations(
 	const to = Math.max(from, Math.min(target.to, doc.content.size));
 	if (from >= to) return DecorationSet.empty;
 	return DecorationSet.create(doc, [
-		Decoration.inline(from, to, { class: "selection-pending" }),
+		Decoration.inline(from, to, { class: "sel-mark" }),
 	]);
 }
 
@@ -212,20 +222,49 @@ const SelectionPending = Extension.create({
 	name: "documentSelectionPending",
 	addProseMirrorPlugins() {
 		return [
-			new Plugin<SelectionPendingTarget | null>({
+			new Plugin<SelectionHighlightState>({
 				key: selectionPendingPluginKey,
 				state: {
-					init: () => null,
+					init: () => ({ selection: null, quoted: DecorationSet.empty }),
 					apply(tr, value) {
-						return applyMetaOrNull(tr, selectionPendingPluginKey, value);
+						const update: SelectionHighlightUpdate | undefined = tr.getMeta(
+							selectionPendingPluginKey,
+						);
+						const quoted = value.quoted.map(tr.mapping, tr.doc);
+						if (!update) return { ...value, quoted };
+						if ("selection" in update)
+							return { selection: update.selection, quoted };
+						const previous = quoted.find(
+							undefined,
+							undefined,
+							(spec) => spec.quoteId === update.quoteId,
+						);
+						const withoutPrevious = quoted.remove(previous);
+						const range = update.range;
+						return {
+							selection: value.selection,
+							quoted: range
+								? withoutPrevious.add(tr.doc, [
+										Decoration.inline(
+											range.from,
+											range.to,
+											{ class: "sel-mark is-quoted" },
+											{ quoteId: update.quoteId },
+										),
+									])
+								: withoutPrevious,
+						};
 					},
 				},
 				props: {
 					decorations(state) {
-						return buildSelectionPendingDecorations(
+						const highlights = selectionPendingPluginKey.getState(state);
+						if (!highlights) return DecorationSet.empty;
+						const selection = buildSelectionPendingDecorations(
 							state.doc,
-							selectionPendingPluginKey.getState(state) ?? null,
+							highlights.selection,
 						);
+						return highlights.quoted.add(state.doc, selection.find());
 					},
 				},
 			}),

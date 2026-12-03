@@ -516,35 +516,23 @@ export type UserMessageQuoteSplit = {
 	quoteLabels: string[];
 	/** The message text with those quote blocks removed. */
 	body: string;
+	passages?: string[];
 };
 
 /**
- * Splits a SENT user message back into its quote chips and the sentence the
- * user actually typed.
- *
- * The composer expands a quote chip into the message body on send, and there
- * is no persisted field for it (unlike the assistant side, whose provenance
- * line reads a persisted `userIntent` record — see message-provenance.ts —
- * because tool calls cannot say who chose them; here the text itself can be
- * recognised exactly), so the only honest way to draw the chip again
- * in the stream is to recognise the text it produced. That text is not
- * guessed at: `buildOutlineQuote` builds it from an outline entry that is
- * PERSISTED on the attachment, so a leading block is treated as a quote only
- * when it is, byte for byte, the quote one of THIS message's outline entries
- * expands to. Matching the whole quote rather than only the heading before
- * the colon is what keeps a sentence the user typed themselves — "Summary:
- * please give me one" under a document with a "Summary" heading — from being
- * swallowed into a chip.
- *
- * Anything that does not match is left in the body untouched, which is the
- * safe direction to fail: a quote shown as prose is a cosmetic miss, but
- * prose eaten as a quote would lose the user's words.
+ * Recovers leading quote chips from sent message text. An outline quote
+ * matches a whole persisted outline entry. A Document passage matches the
+ * current title and the shape of the quote. Someone typing that same shape
+ * sees their words styled as a quote, with the full passage in its tooltip.
+ * When a title changes or disappears the passage remains as ordinary prose.
  */
 export function splitUserMessageQuotes(
 	content: string,
 	outline: OutlineQuoteSource[],
+	documentTitles: string[] = [],
 ): UserMessageQuoteSplit {
-	if (outline.length === 0) return { quoteLabels: [], body: content };
+	if (outline.length === 0 && documentTitles.length === 0)
+		return { quoteLabels: [], body: content };
 	const quotesByText = new Map<string, string>();
 	for (const entry of outline) {
 		const quote = buildOutlineQuote(entry).trim();
@@ -553,6 +541,7 @@ export function splitUserMessageQuotes(
 		}
 	}
 	const quoteLabels: string[] = [];
+	const passages: string[] = [];
 	let rest = content;
 	// Quotes are expanded ABOVE the typed text, separated by a blank line, in
 	// pick order — so peel whole quotes off the front until one does not
@@ -573,7 +562,20 @@ export function splitUserMessageQuotes(
 			rest = after;
 			break;
 		}
-		if (!matched) break;
+		if (matched) continue;
+		const block = trimmed.split(/\n[^\S\n]*\n/, 1)[0] ?? "";
+		const prefix = documentTitles
+			.map((title) => title + ": “")
+			.filter((candidate) => block.startsWith(candidate))
+			.sort((a, b) => b.length - a.length)[0];
+		const end = block.lastIndexOf("”");
+		if (!prefix || end <= prefix.length) break;
+		passages.push(block.slice(prefix.length, end));
+		rest = trimmed.slice(end + 1);
 	}
-	return { quoteLabels, body: quoteLabels.length > 0 ? rest.trim() : content };
+	return {
+		quoteLabels,
+		body: quoteLabels.length > 0 || passages.length > 0 ? rest.trim() : content,
+		...(passages.length > 0 ? { passages } : {}),
+	};
 }
