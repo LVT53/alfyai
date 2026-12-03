@@ -252,3 +252,5 @@ V11. Board waits until the review bar enters, then fits the changed blocks and r
 V12. The Board can shrink below 320 px in height, and the selection trigger can move to a free position above the composer. The selection-placement unit suite passed 25 checks. artifact-canvas-keyboard.spec.ts covers the short viewport and hit targets. Eight short-keyboard visual cells are under verification.
 
 V9. The terminal stream retains the personal-data decision on the live reply, including a saved reply after finalization failure. Three regression tests failed on the previous behavior. The three suites passed all 416 tests. The visual probe confirmed the note before and after reload across all eight cells.
+
+V19. The V12 minimum-height repair also clears the refusal bar from the chat card. A separate 320 px Hungarian touch regression tests the centre of Show. The review bar and chat card were inspected at 1440, 390 and 320 in both languages and themes.

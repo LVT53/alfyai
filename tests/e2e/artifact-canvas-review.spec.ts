@@ -33,6 +33,7 @@ import {
 import { setLanguage } from "./chat-item-turn-helpers";
 import {
 	createEmptyConversation,
+	expectTopmost,
 	login,
 	sendMessage,
 } from "./helpers";
@@ -708,6 +709,32 @@ test.describe("Board changes on a Hungarian touch phone", () => {
 		}
 	});
 
+	test("the centre of Show in a 320px refusal bar receives a tap above the chat card", async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 320, height: 700 });
+		const scene = await open(page);
+		try {
+			await askAlfy(page, scene.artifactId, [
+				{ op: "move", id: MUSEUM, to: { x: 470, y: 80 } },
+				{ op: "move", id: "ghost", to: { x: 5, y: 5 } },
+				{ op: "move", id: "phantom", to: { x: 9, y: 9 } },
+			]);
+			const show = bar(page).getByRole("button", { name: "Mutasd" });
+			await expect(show).toBeVisible({ timeout: 30_000 });
+			await expect(page.getByTestId("composer-reply-peek")).toBeVisible();
+			await expectTopmost(show, {
+				probe: "center",
+				message: "Show receives a tap at its centre",
+			});
+			const line = page.getByTestId("document-landing-refusal");
+			const summary = await line.textContent();
+			await show.tap();
+			await expect(line).not.toHaveText(summary ?? "");
+		} finally {
+			await scene.cleanup();
+		}
+	});
 });
 
 test("the toolbar's Ask Alfy waits while Alfy is arranging, and says why, then is back", async ({
