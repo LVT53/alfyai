@@ -259,6 +259,12 @@ button.chip {
 	pointer-events: none;
 }
 
+/* The layer scrolls above the composer. Leave the trailing raised card's
+   shadow (8px offset plus the 24px blur) inside that scrollport. */
+.notice-layer:has(> .notice--card:last-child) {
+	padding-block-end: var(--space-2xl);
+}
+
 .notice-layer:not(:has(> .notice)) {
 	display: none;
 }
