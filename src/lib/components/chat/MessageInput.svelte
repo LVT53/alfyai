@@ -2885,12 +2885,14 @@ function toggleToolsMenu() {
 	toolsMenuInitialOpen = null;
 }
 
-// The menu is a real menu, so closing it returns focus to the control that
-// opened it rather than dropping focus on the body.
 function closeToolsMenu() {
 	showToolsMenu = false;
 	toolsMenuInitialOpen = null;
-	requestAnimationFrame(() => toolsMenuTrigger?.focus());
+	// Menu handles dismissal itself. Other close paths restore focus before
+	// the next key can move it on to another control.
+	if (toolsMenuTrigger && document.activeElement !== toolsMenuTrigger) {
+		toolsMenuTrigger.focus({ preventScroll: true });
+	}
 }
 
 // The feature guide's Show me, for a control that lives in this menu (Attach

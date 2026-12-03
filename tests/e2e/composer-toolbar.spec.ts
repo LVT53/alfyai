@@ -235,9 +235,39 @@ test.describe("Composer — desktop", () => {
 		await expect(surface).toHaveCSS("outline-style", "none");
 		await plus.click();
 		await expect(surface).toHaveCSS("outline-style", "none");
-		await page.keyboard.press("Escape");
-		await expect(plus).toBeFocused();
-		await page.keyboard.press("Shift+Tab");
+		// Hold callbacks from dismissal until after the next key so focus
+		// restoration cannot pass by happening to finish in an earlier frame.
+		await page.evaluate(() => {
+			const schedule = window.requestAnimationFrame;
+			const deferred: FrameRequestCallback[] = [];
+			let released = false;
+			window.requestAnimationFrame = (callback) =>
+				schedule.call(window, (time) => {
+					if (released) callback(time);
+					else deferred.push(callback);
+				});
+			window.addEventListener(
+				"composer-test-release-frame",
+				() => {
+					released = true;
+					window.requestAnimationFrame = schedule;
+					for (const callback of deferred) callback(performance.now());
+				},
+				{ once: true },
+			);
+		});
+		try {
+			await page.keyboard.press("Escape");
+			await expect(plus).toBeFocused();
+			await page.keyboard.press("Shift+Tab");
+		} finally {
+			await page.evaluate(async () => {
+				window.dispatchEvent(new Event("composer-test-release-frame"));
+				await new Promise<void>((resolve) =>
+					requestAnimationFrame(() => resolve()),
+				);
+			});
+		}
 		await expect(textarea).toBeFocused();
 		await expect(surface).toHaveCSS("outline-style", "solid");
 
