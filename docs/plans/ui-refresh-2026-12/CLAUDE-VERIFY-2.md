@@ -169,25 +169,27 @@ Harness gaps, not product defects, to rerun:
 
 The owner used a seeded local server on e8c4195 and reported these items at 14:15 GMT.
 
-The owner signed in as the seeded admin (`AR/owner/seed-owner.mjs`, `seed-media.mjs`). Fixes are on the local branch
-`claude/ui-refresh-owner-fixes` unless the status says otherwise.
+The owner signed in as the seeded admin (`AR/owner/seed-owner.mjs`, `seed-media.mjs`). "Fixed" means fixed on the local branch
+`claude/ui-refresh-owner-fixes`: 7 commits from `2e76115cb` to `15592fec5`, agent gate green (208 browser tests, all
+30,541 unit tests, 0 check warnings). The gate also caught a bug the menu fix had made: a popover reopened during its exit
+came back hidden from assistive technology and deaf to Escape. `2e76115cb` fixes that too.
 
 | # | The owner's words, shortened | Status |
 | --- | --- | --- |
 | 1 | The sign-in page was dark, then the app turned light after logging in | Not a bug. The seed script had saved Light as the admin's theme, and the sign-in page follows the device |
-| 2 | The plus menu has no open animation | Being fixed on `claude/ui-refresh-owner-fixes` (see section 8) |
+| 2 | The plus menu has no open animation | Fixed: the plus menu, and every kit menu, opens and closes with the menu motion |
 | 3 | The project page should stay centred like the landing page, with the chat list scrolling inside so it can't go out of bounds | For Codex |
-| 4 | Deleting a chat from the sidebar, or changing Your Activity's time switcher, flashes the open menu at the top-left (0,0). It shows when a submenu closes, maybe on open too. Probably systemic | Being fixed on `claude/ui-refresh-owner-fixes` (see section 8) |
-| 5 | The Guide's nav pills, and the same in the profile, don't smooth-scroll to the section | Being fixed on `claude/ui-refresh-owner-fixes` (see section 8) |
-| 6 | Your Activity's subtitle "Your own usage. Nobody else can see this page." carries no information | Being fixed on `claude/ui-refresh-owner-fixes` (see section 8) |
-| 7 | The plus menu's skills box has an empty line between its two lines (it stretches to the Atlas card's height) | Being fixed on `claude/ui-refresh-owner-fixes` (see section 8) |
+| 4 | Deleting a chat from the sidebar, or changing Your Activity's time switcher, flashes the open menu at the top-left (0,0). It shows when a submenu closes, maybe on open too. Probably systemic | Fixed: a closing menu fades where it stood. Its teardown had cleared the placement first, so the exit played at 0,0 |
+| 5 | The Guide's nav pills, and the same in the profile, don't smooth-scroll to the section | Fixed: the Guide's pills and the Settings index glide with the kit's motion (instant under reduced motion) |
+| 6 | Your Activity's subtitle "Your own usage. Nobody else can see this page." carries no information | Fixed: the subtitle is gone, in English and Hungarian |
+| 7 | The plus menu's skills box has an empty line between its two lines (it stretches to the Atlas card's height) | Fixed: a card's two lines pack in its middle |
 | 8 | "Add from your library" looks unstyled next to the new kit. It also sits off centre with the dialog behind peeking out (eyes pass) | For Codex |
-| 9 | In a Document opened in the side pane, the Back button is awkward where it is, and the ⋯ menu doesn't animate like the kit | Being fixed on `claude/ui-refresh-owner-fixes` (see section 8) |
+| 9 | In a Document opened in the side pane, the Back button is awkward where it is, and the ⋯ menu doesn't animate like the kit | Fixed: Back starts the first row and the actions end it, the title is under them; the ⋯ menu moves like the kit's. Checked at 1440 only |
 | 10 | Pictures, video and their History can't be seen in the demo | Demo seeded (`seed-media.mjs`). Live generation in the demo needs the fake ComfyUI: for Codex |
-| 11 | The outline around the focused composer is too thick for the visual style | Being fixed on `claude/ui-refresh-owner-fixes` (see section 8) |
-| 12 | The info tooltips haven't had the new kit's design | Being fixed on `claude/ui-refresh-owner-fixes` (see section 8) |
-| 13 | The composer and its buttons are see-through when content scrolls behind them: give the whole row a background | Being fixed on `claude/ui-refresh-owner-fixes` (see section 8) |
-| 14 | The arrow of the Chat Artifacts pane's ⋯ popover points to the wrong place | Being fixed on `claude/ui-refresh-owner-fixes` (see section 8) |
+| 11 | The outline around the focused composer is too thick for the visual style | Fixed: one 2 px line of the focus colour |
+| 12 | The info tooltips haven't had the new kit's design | Fixed: the Info bubble and the action labels draw the kit's bubble |
+| 13 | The composer and its buttons are see-through when content scrolls behind them: give the whole row a background | Fixed: while the composer floats over the thread, its row has a page-coloured backdrop edge to edge |
+| 14 | The arrow of the Chat Artifacts pane's ⋯ popover points to the wrong place | Not fixed: no arrow was found on that popover. Needs the owner's screenshot: for Codex |
 | 15 | The video player needs a refresh to match the kit | For Codex |
 | 16 | The picture/video History pane doesn't match the kit. It was missed from the plan | For Codex: add it as a slice |
 | 17 | Settings › Connections, the new-connection dialog: a focused field's outline is cut on its left and right, probably clipped by its container's overflow | For Codex |
@@ -241,14 +243,15 @@ Claude's plan ends on 2026-12-04, so this list has to stand on its own. Every to
 README gives its rerun commands.
 
 1. **Merge the two local branches, then run the full release gate.** Merge `claude/ui-refresh-v18-b1` (V18, B1 and this
-   report) and `claude/ui-refresh-owner-fixes` (the owner's walkthrough fixes) into `codex/ui-refresh`. Both are based on
+   report) and `claude/ui-refresh-owner-fixes` (the owner's walkthrough fixes, tip `15592fec5`) into `codex/ui-refresh`. Both are based on
    `0563e244e`. Then run `scripts/gates.sh release`.
 2. **Fix the majors in section 4:**
    - N1: keep the artifact pill off the notice, or move the notice's Dismiss on phones;
    - N2: Advanced settings on phones need a stacked row with a full-width value field;
    - N3–N6: Administration at 1024 with the sidebar open; check a container query first;
    - N7: lift the dark notice text to `#929292` or lighter, then check the light Incognito notice (4.05:1);
-   - N8: if `claude/ui-refresh-owner-fixes` doesn't already fix it;
+   - N8: not reproduced at the live edge after the owner fixes (the e2e "the last reply's actions end above the composer"
+     passes). Rerun `AR/probes` after the merge and close it if it holds;
    - N9: move the five hand-made primaries onto the kit's primary button.
 
    Ask the owner about N10.
