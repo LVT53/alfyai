@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+// @always-run: reads 90-chrome.css, ProjectItem.svelte, ProjectItemWrapper.test.svelte to check stylesheet rules
 import { readFileSync } from "node:fs";
 import { fireEvent, render, screen, within } from "@testing-library/svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";

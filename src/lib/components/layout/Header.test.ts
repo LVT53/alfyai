@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+// @always-run: reads Header.svelte, viewport.svelte to check stylesheet rules
 import { readFileSync } from "node:fs";
 import { fireEvent, render, screen, within } from "@testing-library/svelte";
 import { get } from "svelte/store";

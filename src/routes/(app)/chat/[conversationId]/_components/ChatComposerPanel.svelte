@@ -14,10 +14,7 @@ import type {
 	AtlasProfile,
 } from "$lib/server/services/atlas/public-types";
 import type { ConversationContextStatus } from "$lib/server/services/knowledge/context-types";
-import type {
-	ArtifactSummary,
-	PendingAttachment,
-} from "$lib/server/services/knowledge/types";
+import type { PendingAttachment } from "$lib/server/services/knowledge/types";
 import type { LinkedContextSource } from "$lib/server/services/linked-context-sources";
 import type { PendingSkillSelection } from "$lib/server/services/skills/types";
 import {
@@ -58,7 +55,6 @@ let {
 	maxLength,
 	conversationId,
 	contextStatus,
-	attachedArtifacts,
 	draftText,
 	draftAttachments,
 	draftLinkedSources = [],
@@ -77,7 +73,6 @@ let {
 	summedMessageCount = 0,
 	roomSummary = null,
 	onCarryOver = undefined,
-	totalTokens,
 	composerCommandRegistryEnabled = false,
 	onInstructionCommand,
 	atlasAvailability = null,
@@ -151,7 +146,6 @@ let {
 	maxLength: number;
 	conversationId: string;
 	contextStatus: ConversationContextStatus | null;
-	attachedArtifacts: ArtifactSummary[];
 	draftText: string;
 	draftAttachments: PendingAttachment[];
 	draftLinkedSources?: LinkedContextSource[];
@@ -185,7 +179,6 @@ let {
 	summedMessageCount?: number;
 	roomSummary?: string | null;
 	onCarryOver?: () => Promise<void>;
-	totalTokens?: number | null;
 	composerCommandRegistryEnabled?: boolean;
 	// `/instruction <text>` — the chat page owns the dialog, so it owns the
 	// scopes it can offer (project scope only exists when the conversation has
@@ -347,7 +340,6 @@ const reading = $derived(
 				{maxLength}
 				{conversationId}
 				{contextStatus}
-				{attachedArtifacts}
 				{draftText}
 				{draftAttachments}
 				{draftLinkedSources}
@@ -367,7 +359,6 @@ const reading = $derived(
 				{summedMessageCount}
 				{roomSummary}
 				{onCarryOver}
-				{totalTokens}
 				{composerCommandRegistryEnabled}
 				{onInstructionCommand}
 				{atlasAvailability}

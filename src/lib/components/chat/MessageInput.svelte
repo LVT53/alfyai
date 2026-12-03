@@ -298,7 +298,6 @@ let {
 	ensureConversation = null,
 	prepareMemoryNote = null,
 	contextStatus = null,
-	attachedArtifacts = [],
 	draftText = "",
 	draftAttachments = [],
 	draftLinkedSources = [],
@@ -340,7 +339,6 @@ let {
 	summedMessageCount = 0,
 	roomSummary = null,
 	onCarryOver = undefined,
-	totalTokens = 0,
 	personalityProfiles = [],
 	selectedPersonalityId = null,
 	onPersonalityChange = undefined,
@@ -402,7 +400,6 @@ let {
 	/** Host-owned origin and privacy barrier for an explicit memory command. */
 	prepareMemoryNote?: (() => Promise<string | null>) | null;
 	contextStatus?: ConversationContextStatus | null;
-	attachedArtifacts?: ArtifactSummary[];
 	draftText?: string;
 	draftAttachments?: PendingAttachment[];
 	draftLinkedSources?: LinkedContextSource[];
@@ -534,7 +531,6 @@ let {
 	summedMessageCount?: number;
 	roomSummary?: string | null;
 	onCarryOver?: () => Promise<void>;
-	totalTokens?: number | null;
 	personalityProfiles?: Array<{
 		id: string;
 		name: string;

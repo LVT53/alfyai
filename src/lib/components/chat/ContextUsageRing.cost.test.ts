@@ -86,7 +86,9 @@ describe("Room used card", () => {
 			lastTurnCostUsd: 0,
 			modelIsFree: true,
 		});
-		expect(card.getByText("So far about $1.00 · last reply Free")).toBeVisible();
+		expect(
+			card.getByText("So far about $1.00 · last reply Free"),
+		).toBeVisible();
 	});
 
 	it.each([
@@ -101,7 +103,9 @@ describe("Room used card", () => {
 				lastTurnCostUsd: last,
 			});
 			expect(card.getByText("Estimated room used")).toBeVisible();
-			expect(card.queryByText(/So far|last reply|Unavailable|Free/i)).toBeNull();
+			expect(
+				card.queryByText(/So far|last reply|Unavailable|Free/i),
+			).toBeNull();
 			expect(
 				screen.getByTestId("context-usage-popover").querySelector(".room-cost"),
 			).toBeNull();

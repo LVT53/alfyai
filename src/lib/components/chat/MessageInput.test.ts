@@ -2759,20 +2759,6 @@ describe("MessageInput", () => {
 		const { queryByTitle } = render(MessageInput, {
 			conversationId: "conv-1",
 			attachmentsEnabled: true,
-			attachedArtifacts: [
-				{
-					id: "artifact-sent",
-					type: "source_document",
-					retrievalClass: "durable",
-					name: "already-sent.pdf",
-					mimeType: "application/pdf",
-					sizeBytes: 7,
-					conversationId: "conv-1",
-					summary: null,
-					createdAt: Date.now(),
-					updatedAt: Date.now(),
-				},
-			],
 		});
 
 		await new Promise((resolve) => setTimeout(resolve, 0));

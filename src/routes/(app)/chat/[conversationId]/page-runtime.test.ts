@@ -11593,7 +11593,7 @@ describe("chat page: a question Alfy asked (Ask me first)", () => {
 	});
 });
 
-it("shows unavailable accounting on a loaded chat instead of inventing zero cost", async () => {
+it("shows no cost line on a loaded chat with an unknown price instead of inventing zero cost", async () => {
 	renderPage(
 		pageData({
 			totalCostUsdMicros: undefined,
@@ -11603,7 +11603,7 @@ it("shows unavailable accounting on a loaded chat instead of inventing zero cost
 	);
 	await fireEvent.click(screen.getByTestId("context-usage-ring"));
 	const room = await screen.findByTestId("context-usage-popover");
-	expect(room).toHaveTextContent("So far Unavailable · last reply Unavailable");
+	expect(room).not.toHaveTextContent("Unavailable");
 	expect(room).not.toHaveTextContent("$0.00");
 });
 

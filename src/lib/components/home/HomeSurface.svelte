@@ -1342,7 +1342,6 @@ function handleDraftChange(payload: MessageInputDraftPayload) {
 					onMemoryIncognitoChange={(value, id) =>
 						updateConversationMemoryIncognitoLocal(id, value)}
 					contextStatus={null}
-					attachedArtifacts={[]}
 					draftText={conversationDraft?.draftText ?? ''}
 					draftAttachments={conversationDraft?.selectedAttachments ?? []}
 					draftLinkedSources={conversationDraft?.selectedLinkedSources ?? []}

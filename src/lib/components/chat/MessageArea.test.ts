@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+// @always-run: reads MessageArea.svelte, MessageAreaAskHarness.test.svelte to check stylesheet rules
 import { readFileSync } from "node:fs";
 import { fireEvent, render, waitFor, within } from "@testing-library/svelte";
 import { tick } from "svelte";

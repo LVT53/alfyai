@@ -15,7 +15,9 @@ it("keeps the card closed for hover and focus, and returns focus on Escape", asy
 	await fireEvent.click(ring);
 	expect(screen.getByRole("dialog", { name: "Room used" })).toBeVisible();
 	expect(
-		screen.getByRole("heading", { name: "Room used shows after the next reply" }),
+		screen.getByRole("heading", {
+			name: "Room used shows after the next reply",
+		}),
 	).toBeVisible();
 	await fireEvent.keyDown(ring, { key: "Escape" });
 	expect(ring).toHaveAttribute("aria-expanded", "false");

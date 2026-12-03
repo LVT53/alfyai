@@ -5981,14 +5981,12 @@ function handleDrop(event: DragEvent) {
 				maxLength={data.maxMessageLength}
 				conversationId={data.conversation.id}
 				{contextStatus}
-				{attachedArtifacts}
 				totalCostUsd={(totalTokens ?? 0) > 0 || (totalCostUsd ?? 0) > 0 ? totalCostUsd : null}
 				{lastTurnCostUsd}
 				{localReply}
 				summedMessageCount={latestRoomSummary?.sourceMessageCount ?? contextStatus?.summedMessageCount ?? 0}
 				roomSummary={latestRoomSummary?.summaryExcerpt ?? contextStatus?.summary}
 				onCarryOver={!conversationIncognito && !isSending ? handleCarryOver : undefined}
-				{totalTokens}
 				composerCommandRegistryEnabled={data.composerCommandRegistryEnabled}
 				onInstructionCommand={(text) => openInstructionDialog?.(text)}
 				{atlasAvailability}
