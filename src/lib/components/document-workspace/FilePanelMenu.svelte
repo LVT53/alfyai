@@ -104,26 +104,26 @@ async function addToProject(projectId: string, fileId: string) {
 {#if live && open}
 	<Menu open {trigger} label={$t("filePreview.options")} align="end" onClose={closeMenu}>
 		{#if artifactId}
-			<button type="button" class="menu-row" role="menuitem" onclick={openRename}>
-				<span class="menu-row__icon"><Pencil size={16} aria-hidden="true" /></span>
-				<span class="menu-row__label">{$t("sidebar.rename")}</span>
+			<button type="button" class="menu-item" role="menuitem" onclick={openRename}>
+				<span class="menu-icon"><Pencil size={16} aria-hidden="true" /></span>
+				<span class="menu-text">{$t("sidebar.rename")}</span>
 			</button>
-			<button type="button" class="menu-row" role="menuitem" onclick={openProjects}>
-				<span class="menu-row__icon"><FolderPlus size={16} aria-hidden="true" /></span>
-				<span class="menu-row__label">{$t("filePreview.addToProject")}</span>
+			<button type="button" class="menu-item" role="menuitem" onclick={openProjects}>
+				<span class="menu-icon"><FolderPlus size={16} aria-hidden="true" /></span>
+				<span class="menu-text">{$t("filePreview.addToProject")}</span>
 			</button>
 		{/if}
 		{#if extractedTextId}
 			{@const id = extractedTextId}
-			<button type="button" class="menu-row" role="menuitem" onclick={() => openExtractedText(id)}>
-				<span class="menu-row__icon"><Eye size={16} aria-hidden="true" /></span>
-				<span class="menu-row__label">{$t("knowledge.whatAiSees")}</span>
+			<button type="button" class="menu-item" role="menuitem" onclick={() => openExtractedText(id)}>
+				<span class="menu-icon"><Eye size={16} aria-hidden="true" /></span>
+				<span class="menu-text">{$t("knowledge.whatAiSees")}</span>
 			</button>
 		{/if}
 		{#if onDelete}
-			<button type="button" class="menu-row" role="menuitem" onclick={() => { closeMenu(); onDelete(); }}>
-				<span class="menu-row__icon"><Trash2 size={16} aria-hidden="true" /></span>
-				<span class="menu-row__label">{$t("common.delete")}</span>
+			<button type="button" class="menu-item menu-item--danger" role="menuitem" onclick={() => { closeMenu(); onDelete(); }}>
+				<span class="menu-icon"><Trash2 size={16} aria-hidden="true" /></span>
+				<span class="menu-text">{$t("common.delete")}</span>
 			</button>
 		{/if}
 	</Menu>

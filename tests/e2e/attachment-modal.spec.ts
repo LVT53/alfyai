@@ -38,6 +38,18 @@ test.describe("Attachment workspace preview", () => {
 		await expect(workspace).toContainText(MOCK_ATTACHMENT_CONTENT, {
 			timeout: 10000,
 		});
+
+		await workspace.getByTestId("file-options-button").click();
+		const menu = page.getByRole("menu", { name: "File options" });
+		const rename = menu.getByRole("menuitem", { name: "Rename" });
+		const project = menu.getByRole("menuitem", { name: "Add to project" });
+		await expect(rename).toBeVisible();
+		await expect(project).toBeVisible();
+		const first = await rename.boundingBox();
+		const second = await project.boundingBox();
+		if (!first || !second) throw new Error("Missing file menu rows");
+		expect(second.y).toBeGreaterThanOrEqual(first.y + first.height - 1);
+		expect(Math.abs(second.x - first.x)).toBeLessThan(1);
 	});
 
 	test("workspace shows the document header when contentText is empty", async ({

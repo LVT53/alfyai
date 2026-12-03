@@ -242,3 +242,5 @@ V2, V6, V14, V20 and V25. Shared button and band rules preserve whole labels. Cl
 V15. Records tables keep the sort strip above labelled rows on phones. The eight-cell browser probe measured flex headers on phones and table rows on desktop. settings-profile-redesign.spec.ts guards the geometry.
 
 V13. Long model descriptions can occupy two lines on mobile. model-guide.spec.ts checks the rendered description. The production guide was exercised across all eight visual cells.
+
+V17. The file panel uses kit menu rows for Rename, Add to project, extracted text and Delete. Verified row geometry across all eight visual cells. attachment-modal.spec.ts guards the row layout.
