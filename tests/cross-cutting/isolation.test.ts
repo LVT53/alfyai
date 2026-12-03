@@ -23,6 +23,7 @@ import { randomUUID } from "node:crypto";
 import { unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import Database from "better-sqlite3";
+import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -375,11 +376,19 @@ describe("isolation — owntracks device isolation (5.7)", () => {
 		const { owntracksConnect, owntracksLastLocation } = await import(
 			"$lib/server/services/connections/providers/owntracks"
 		);
+		drizzle(sqlite, { schema })
+			.update(schema.users)
+			.set({ owntracksUser: "bob_ot" })
+			.where(eq(schema.users.id, USER_B))
+			.run();
+		const probe = vi.fn(async () => Response.json({ results: ["devB"] }));
 		const { connection: connB } = await owntracksConnect({
 			userId: USER_B,
 			otUser: "bob_ot",
 			otDevice: "devB",
+			fetch: probe,
 		});
+		expect(probe).toHaveBeenCalledOnce();
 
 		const fetchMock = vi.fn();
 		const fix = await owntracksLastLocation(USER_A, connB.id, {

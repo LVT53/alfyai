@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+// @always-run: reads the standalone error document served by SvelteKit.
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";

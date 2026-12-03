@@ -447,7 +447,7 @@ function takeKey(event: KeyboardEvent) {
 			{#if needsSend}
 				<button
 					type="button"
-					class="btn-primary btn-sm"
+					class="btn-primary btn-sm btn-touch"
 					disabled={!interactive || !canSend}
 					data-testid="ask-send"
 					onclick={sendCard}

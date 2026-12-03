@@ -300,9 +300,7 @@ describe("ReadAloudPlayer", () => {
 		await fireEvent.click(
 			within(t.pill()).getByRole("button", { name: /Speed/ }),
 		);
-		await fireEvent.click(
-			within(t.pill()).getByRole("menuitemradio", { name: "1.5×" }),
-		);
+		await fireEvent.click(screen.getByRole("menuitemradio", { name: "1.5×" }));
 		expect(t.controller.setSpeed).toHaveBeenCalledWith(1.5);
 	});
 
