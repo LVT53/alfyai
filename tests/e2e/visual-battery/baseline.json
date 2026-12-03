@@ -1454,7 +1454,8 @@
 	"1440-light-en/guide-scroll~s2": [
 		"R1 div.drawn-spot > div.drawn-settings-card > div.stats > span.stat > span Conversations",
 		"R11 div.knowledge > div.drawn-index > div.drawn-spot > span.item.active > span.count ",
-		"R11 div[data-testid=\"sidebar-link-pair\"] > button.btn-secondary.btn-sm > span.btn-label "
+		"R11 div[data-testid=\"sidebar-link-pair\"] > button.btn-secondary.btn-sm > span.btn-label ",
+		"R11 section.drawn-memory > div.row > span.lines > span.name > span.tag "
 	],
 	"1440-light-en/guide-scroll~s3": [
 		"R1 div.drawn-spot > div.drawn-settings-card > div.stats > span.stat > span Conversations",
@@ -1899,7 +1900,10 @@
 	],
 	"320-dark-hu/admin-overview": [],
 	"320-dark-hu/admin-parallel": [
-		"R9 div#system-analytics-parallel-panel > div.stat-row var(--cols) in .stat-row"
+		"R9 div#system-analytics-parallel-panel > div.stat-row var(--cols) in .stat-row",
+		"R13 div#system-analytics-parallel-panel > figure.chart > ul.legend.legend--inline > li > span.legend-name Extract",
+		"R13 thead > tr > th.border-b.border-border > button.table-sort > span Extract",
+		"R13 div.table-wrap.data-table > table.table > thead > tr > th.border-b.border-border Extract"
 	],
 	"320-dark-hu/admin-provider-editor": [
 		"R1 section[data-testid=\"system-failover-card\"] > div.sys-rows > div.sys-row > div.sys-row-label > span.setting-key MODEL_TIMEOUT_FAILOVER_TARGET_MODEL",
