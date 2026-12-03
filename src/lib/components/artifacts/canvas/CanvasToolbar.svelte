@@ -404,6 +404,8 @@ let redoLabel = $derived(
 	/* At the smallest width seven 44px tools fit as icons in one row. */
 	@container board (width <= 375px) {
 		.canvas-toolbar--compact {
+			/* Leave room beside Zoom for a selection action above the keyboard. */
+			bottom: 4px;
 			max-width: 100%;
 		}
 

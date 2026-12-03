@@ -339,3 +339,23 @@ it("docks the overflow action inside the short pane beside the block toolbar", (
 	);
 	expect(placement).toEqual({ side: "below", x: 30, y: -6, overflow: true });
 });
+
+it("docks the overflow action between the two toolbar rows in a 320px keyboard pane", () => {
+	const placement = selectionPillPlacement(
+		{ x: 168, y: 20, width: 108, height: 35 },
+		CAMERA,
+		{ width: 320, height: 168 },
+		{
+			size: { width: 263, height: 52 },
+			overflowSize: { width: 44, height: 44 },
+			toolbar: { left: 23, top: 8, right: 312, bottom: 60 },
+			controls: [
+				{ left: 120, top: 50, right: 308, bottom: 100 },
+				{ left: 1, top: 110, right: 319, bottom: 164 },
+			],
+		},
+	);
+	expect(placement.overflow).toBe(true);
+	expect(placement.y + 14).toBeGreaterThanOrEqual(62);
+	expect(placement.y + 14 + 44).toBeLessThanOrEqual(108);
+});

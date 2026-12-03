@@ -266,3 +266,5 @@ V24. Analytics uses kit selects, checkboxes and search fields. The owner selecte
 V26 and V27. Advanced and Diagnostics use shared cards, search fields and full-height group controls. Search placeholders are shorter in both languages and configuration keys stay legible. admin-control-layout.spec.ts checks field alignment, placeholders, target height and keys. Inspected both pages in all eight cells.
 
 V28. Shared tab labels have their intrinsic width, and inactive tabs have a hover fill. admin-control-layout.spec.ts checks clipping, desktop hover and touch selection. All eight cells were inspected.
+
+V12 follow-up. At 320 by 364 visible pixels the trigger previously missed its 44 px clearance by two pixels. The compact toolbar leaves room for the selection control. The placement suite passed all 26 tests. Rechecking actual centre taps on the production build.

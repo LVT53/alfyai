@@ -150,6 +150,7 @@ export function selectionPillPlacement(
 			return { ...placed(compact.side, compact.centreX), overflow: true };
 		// A keyboard can leave less height than the block and its two bars.
 		// Dock the overflow action in the nearest free corner of the visible pane.
+		const dockGap = 2;
 		const topEdges = [PANE_EDGE_GAP, pane.height - PANE_EDGE_GAP - size.height];
 		const obstacles = [
 			...controls,
@@ -158,8 +159,8 @@ export function selectionPillPlacement(
 		];
 		for (const obstacle of obstacles)
 			topEdges.push(
-				obstacle.top - AVOID_GAP - size.height,
-				obstacle.bottom + AVOID_GAP,
+				obstacle.top - dockGap - size.height,
+				obstacle.bottom + dockGap,
 			);
 		const horizontal = [inside(screenCentre), inside(0), inside(pane.width)];
 		for (const top of topEdges) {
@@ -170,7 +171,11 @@ export function selectionPillPlacement(
 					top,
 					bottom: top + size.height,
 				};
-				if (fits(rect) && (!toolbar || !rectsMeet(rect, toolbar, AVOID_GAP))) {
+				if (
+					top >= 0 &&
+					rect.bottom <= pane.height &&
+					obstacles.every((obstacle) => !rectsMeet(rect, obstacle, dockGap))
+				) {
 					return {
 						side: "below",
 						x: (x - camera.x) / camera.zoom,
