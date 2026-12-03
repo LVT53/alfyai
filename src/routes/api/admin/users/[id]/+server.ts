@@ -3,8 +3,10 @@ import { requireAdmin } from "$lib/server/auth/hooks";
 import {
 	deleteManagedUser,
 	setManagedUserExplicitPictureFilterExempt,
+	setManagedUserOwnTracksUser,
 	updateManagedUserRole,
 } from "$lib/server/services/user-admin";
+import { isOwnTracksName } from "$lib/shared/owntracks";
 import { adminUserErrorResponse } from "../_shared";
 import type { RequestHandler } from "./$types";
 
@@ -24,7 +26,34 @@ export const PATCH: RequestHandler = async (event) => {
 	const body = parsed as {
 		role?: unknown;
 		explicitPictureFilterExempt?: unknown;
+		owntracksUser?: unknown;
 	};
+
+	if ("owntracksUser" in body) {
+		const value = body.owntracksUser;
+		if (
+			Object.keys(body).length !== 1 ||
+			(value !== null &&
+				(typeof value !== "string" || !isOwnTracksName(value.trim())))
+		) {
+			return json(
+				{ error: "Provide a valid OwnTracks user name or null." },
+				{ status: 400 },
+			);
+		}
+		try {
+			const user = await setManagedUserOwnTracksUser(
+				event.params.id,
+				value === null ? null : value.trim(),
+			);
+			return json({ user });
+		} catch (error) {
+			return adminUserErrorResponse(
+				error,
+				"Failed to update the OwnTracks user.",
+			);
+		}
+	}
 
 	// The explicit-picture filter exemption is its own change, never mixed with a role change.
 	if ("explicitPictureFilterExempt" in body) {

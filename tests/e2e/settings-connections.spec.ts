@@ -564,6 +564,49 @@ test.describe("settings connections tab", () => {
 			await db.delete(users).where(eq(users.id, E2E_GMAIL_PILOT_ID));
 		}
 	});
+	test("shows no recorder devices for an unassigned member", async ({
+		page,
+	}) => {
+		const { db } = await import("../../src/lib/server/db");
+		const { users } = await import("../../src/lib/server/db/schema");
+		const { eq } = await import("drizzle-orm");
+		const { randomUUID } = await import("node:crypto");
+		const { hash } = await import("bcryptjs");
+		const id = randomUUID();
+		const email = `owntracks-${id}@local`;
+		const password = "synthetic-owntracks-password";
+		await db
+			.insert(users)
+			.values({
+				id,
+				email,
+				passwordHash: await hash(password, 4),
+				role: "user",
+			});
+		try {
+			await login(page, email, password);
+			await openConnectionsTab(page);
+			const listing = page.waitForResponse(
+				(response) =>
+					response.url().endsWith("/api/connections/owntracks/devices") &&
+					response.status() === 200,
+			);
+			await page.getByTestId("connections-add-owntracks").click();
+			expect(await (await listing).json()).toEqual({
+				assignment: false,
+				devices: [],
+			});
+			await expect(
+				page.getByText("No device is assigned to you yet. Ask your admin."),
+			).toBeVisible();
+			await expect(
+				page.getByRole("button", { name: "Use this device" }),
+			).toHaveCount(0);
+		} finally {
+			await db.delete(users).where(eq(users.id, id));
+		}
+	});
+
 	test.describe("the connect wizard", () => {
 		test.beforeEach(async ({ page }) => {
 			await login(page);
@@ -689,16 +732,15 @@ test.describe("settings connections tab", () => {
 				.click();
 			await expect(dialog).not.toBeVisible();
 		});
-		test("distinguishes recorder users sharing a phone name and binds the selected pair", async ({
+		test("binds the selected device under the assigned recorder user", async ({
 			page,
 		}) => {
 			const devices = [
-				{ otUser: "iris", otDevice: "phone", lastSeen: NOW },
 				{ otUser: "mira", otDevice: "phone", lastSeen: NOW },
 				{ otUser: "mira", otDevice: "tablet" },
 			];
 			await page.route("**/api/connections/owntracks/devices", (route) =>
-				route.fulfill({ json: { devices } }),
+				route.fulfill({ json: { assignment: true, devices } }),
 			);
 			const endpoint = "**/api/connections/owntracks/start";
 			await page.route(endpoint, (route) =>
@@ -716,7 +758,7 @@ test.describe("settings connections tab", () => {
 			await page.getByTestId("connections-add-owntracks").click();
 			await expect(
 				page.getByRole("radio", { name: "iris / phone", exact: true }),
-			).toHaveCount(1);
+			).toHaveCount(0);
 			await expect(
 				page.getByRole("radio", { name: "mira / phone", exact: true }),
 			).toHaveCount(1);

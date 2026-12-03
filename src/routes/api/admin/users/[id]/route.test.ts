@@ -7,6 +7,7 @@ vi.mock("$lib/server/auth/hooks", () => ({
 vi.mock("$lib/server/services/user-admin", () => ({
 	deleteManagedUser: vi.fn(),
 	setManagedUserExplicitPictureFilterExempt: vi.fn(),
+	setManagedUserOwnTracksUser: vi.fn(),
 	updateManagedUserRole: vi.fn(),
 }));
 
@@ -14,6 +15,7 @@ import { requireAdmin } from "$lib/server/auth/hooks";
 import {
 	deleteManagedUser,
 	setManagedUserExplicitPictureFilterExempt,
+	setManagedUserOwnTracksUser,
 	updateManagedUserRole,
 } from "$lib/server/services/user-admin";
 import { DELETE, PATCH } from "./+server";
@@ -47,6 +49,31 @@ describe("admin user detail route", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		mockRequireAdmin.mockReturnValue(undefined);
+	});
+
+	it.each([
+		[" recorder ", "recorder"],
+		[null, null],
+	])("saves the recorder user assignment %s", async (input, assignment) => {
+		vi.mocked(setManagedUserOwnTracksUser).mockResolvedValue({
+			owntracksUser: assignment,
+		} as Awaited<ReturnType<typeof setManagedUserOwnTracksUser>>);
+		const response = await PATCH(makeEvent("PATCH", { owntracksUser: input }));
+		expect(response.status).toBe(200);
+		expect((await response.json()).user.owntracksUser).toBe(assignment);
+		expect(setManagedUserOwnTracksUser).toHaveBeenCalledWith(
+			"user-2",
+			assignment,
+		);
+	});
+
+	it.each([
+		{ owntracksUser: "../someone" },
+		{ owntracksUser: "ok", role: "admin" },
+		{ owntracksUser: 123 },
+	])("rejects an invalid or mixed OwnTracks assignment: %j", async (body) => {
+		expect((await PATCH(makeEvent("PATCH", body))).status).toBe(400);
+		expect(setManagedUserOwnTracksUser).not.toHaveBeenCalled();
 	});
 
 	it("updates a user role", async () => {

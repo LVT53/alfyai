@@ -8,7 +8,7 @@ import {
 	revokeAdminUserSessions,
 	updateAdminUserRole,
 } from "$lib/client/api/settings";
-import { updateAdminUserExplicitPictureFilter } from "$lib/client/api/admin";
+import { updateAdminUserExplicitPictureFilter, updateAdminUserOwnTracksUser } from "$lib/client/api/admin";
 import { goto } from "$app/navigation";
 import { onMount } from "svelte";
 import { ApiError } from "$lib/client/api/http";
@@ -197,6 +197,14 @@ async function handleRevokeSessions(userId: string) {
 	);
 }
 
+async function handleSetOwnTracksUser(userId: string, owntracksUser: string | null) {
+	await runUserAction(
+		userId,
+		() => updateAdminUserOwnTracksUser(userId, owntracksUser),
+		$t("admin.users.messages.owntracksUserSaved"),
+	);
+}
+
 async function handleSetExplicitPictureFilterExempt(
 	userId: string,
 	exempt: boolean,
@@ -295,6 +303,7 @@ function handleDeleteUser(userId: string) {
 		onDeleteUser={handleDeleteUser}
 		onRevokeSessions={handleRevokeSessions}
 		onSetExplicitPictureFilterExempt={handleSetExplicitPictureFilterExempt}
+		onSetOwnTracksUser={handleSetOwnTracksUser}
 		{adminHasTwoStep}
 		onResetTwoStep={handleResetTwoStep}
 	/>

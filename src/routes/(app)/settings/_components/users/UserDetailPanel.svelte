@@ -7,8 +7,10 @@ import {
 	UserPlus,
 	Users,
 } from "@lucide/svelte";
+import { untrack } from "svelte";
 import { fade } from "svelte/transition";
 import DialogShell from "$lib/components/ui/DialogShell.svelte";
+import { isOwnTracksName } from "$lib/shared/owntracks";
 import { uiLanguage } from "$lib/stores/settings";
 import { t } from "$lib/i18n";
 import type { AdminManagedUserSummary } from "$lib/server/services/user-admin";
@@ -37,6 +39,7 @@ let {
 	onRevokeSessions,
 	onResetTwoStep,
 	onSetExplicitPictureFilterExempt,
+	onSetOwnTracksUser,
 	onDelete,
 }: {
 	user: AdminManagedUserSummary;
@@ -55,8 +58,13 @@ let {
 	onResetTwoStep: (userId: string) => void;
 	/** Exempts the person from the explicit-picture filter (true) or filters them again (false); offered on the admin's own account too. */
 	onSetExplicitPictureFilterExempt: (userId: string, exempt: boolean) => void;
+	onSetOwnTracksUser: (userId: string, owntracksUser: string | null) => void;
 	onDelete: (userId: string) => void;
 } = $props();
+
+let owntracksUser = $state(untrack(() => user.owntracksUser ?? ""));
+const owntracksName = $derived(owntracksUser.trim());
+const owntracksInputInvalid = $derived(owntracksName !== "" && !isOwnTracksName(owntracksName));
 
 const TOAST_TIMEOUT_MS = 8000;
 
@@ -216,6 +224,37 @@ function formatDateTime(timestamp: number | null | undefined): string {
 								? $t('admin.users.pictureFilterRestoreAction')
 								: $t('admin.users.pictureFilterExemptAction')}
 					</button>
+				</dd>
+			</div>
+			<div class="meta-row">
+				<dt><label for="admin-user-owntracks">{$t('admin.users.owntracksUser')}</label></dt>
+				<dd>
+					<form
+						class="sessions-cell"
+						onsubmit={(event) => {
+							event.preventDefault();
+							if (!busy && !owntracksInputInvalid && owntracksName !== (user.owntracksUser ?? "")) {
+								onSetOwnTracksUser(user.id, owntracksName || null);
+							}
+						}}
+					>
+						<input
+							id="admin-user-owntracks"
+							class="input min-w-0"
+							aria-describedby="admin-user-owntracks-help"
+							bind:value={owntracksUser}
+							disabled={busy}
+							maxlength={255}
+							autocomplete="off"
+							spellcheck={false}
+						/>
+						<button
+							type="submit"
+							class="btn-secondary btn-sm"
+							disabled={busy || owntracksInputInvalid || owntracksName === (user.owntracksUser ?? "")}
+						>{$t('common.save')}</button>
+					</form>
+					<p class="text-xs text-text-muted mt-1" id="admin-user-owntracks-help">{$t(owntracksInputInvalid ? 'admin.users.owntracksUserInvalid' : 'admin.users.owntracksUserHelp')}</p>
 				</dd>
 			</div>
 			<div class="meta-row">

@@ -42,6 +42,7 @@ let {
 	onDeleteUser,
 	onRevokeSessions,
 	onSetExplicitPictureFilterExempt,
+	onSetOwnTracksUser,
 }: {
 	users?: AdminManagedUserSummary[];
 	usersLoading?: boolean;
@@ -61,6 +62,7 @@ let {
 		userId: string,
 		exempt: boolean,
 	) => void | Promise<void>;
+	onSetOwnTracksUser: (userId: string, owntracksUser: string | null) => void | Promise<void>;
 	/** Whether the ADMIN has a factor: the reset dialog then asks for a code. */
 	adminHasTwoStep?: boolean;
 	onResetTwoStep: (
@@ -209,6 +211,7 @@ async function confirmDelete() {
 </section>
 
 {#if selectedUser}
+	{#key selectedUser.id}
 	<UserDetailPanel
 		user={selectedUser}
 		{currentUserId}
@@ -225,8 +228,10 @@ async function confirmDelete() {
 		onResetTwoStep={(userId) => (resetCandidateId = userId)}
 		onSetExplicitPictureFilterExempt={(userId, exempt) =>
 			void onSetExplicitPictureFilterExempt(userId, exempt)}
+		onSetOwnTracksUser={(userId, owntracksUser) => void onSetOwnTracksUser(userId, owntracksUser)}
 		onDelete={(userId) => (deleteCandidateId = userId)}
 	/>
+	{/key}
 {/if}
 
 {#if promoteCandidate}

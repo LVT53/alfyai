@@ -69,6 +69,22 @@ export async function updateAdminUserExplicitPictureFilter(
 	return response.user;
 }
 
+export async function updateAdminUserOwnTracksUser(
+	userId: string,
+	owntracksUser: string | null,
+): Promise<AdminManagedUserSummary> {
+	const response = await requestJson<AdminUserResponse>(
+		`/api/admin/users/${userId}`,
+		{
+			method: "PATCH",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({ owntracksUser }),
+		},
+		"Failed to update the OwnTracks user",
+	);
+	return response.user;
+}
+
 export async function deleteAdminUser(
 	userId: string,
 	options: { keepalive?: boolean } = {},

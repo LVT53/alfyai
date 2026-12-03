@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import Database from "better-sqlite3";
+import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -16,7 +17,10 @@ vi.mock("$lib/server/db", () => ({
 	},
 }));
 
-function seedUser(userId: string) {
+function seedUser(
+	userId: string,
+	owntracksUser: string | null = userId === USER_A ? "alice_ot" : "bob_ot",
+) {
 	const db = drizzle(sqlite, { schema });
 	const now = new Date();
 	db.insert(schema.users)
@@ -24,6 +28,7 @@ function seedUser(userId: string) {
 			id: userId,
 			email: `${userId}@example.com`,
 			passwordHash: "hash",
+			owntracksUser,
 			createdAt: now,
 			updatedAt: now,
 		})
@@ -55,9 +60,22 @@ beforeEach(() => {
 	sqlite = new Database(dbPath);
 	sqlite.pragma("foreign_keys = ON");
 	migrate(drizzle(sqlite, { schema }), { migrationsFolder: "./drizzle" });
+	vi.stubGlobal(
+		"fetch",
+		vi.fn(async (input: RequestInfo | URL) => {
+			const url = new URL(String(input));
+			if (url.pathname !== "/api/0/list" || !url.searchParams.has("user")) {
+				throw new Error(`Unexpected recorder request: ${url}`);
+			}
+			return jsonResponse(200, {
+				results: ["phone", "watch", "tablet", "devA", "devB"],
+			});
+		}),
+	);
 });
 
 afterEach(() => {
+	vi.unstubAllGlobals();
 	sqlite.close();
 	try {
 		unlinkSync(dbPath);
@@ -125,34 +143,43 @@ describe("config: OWNTRACKS_RECORDER_URL unset", () => {
 // ---------------------------------------------------------------------------
 
 describe("owntracksListDevices", () => {
-	it("flattens /list (users) + per-user /list?user= into (otUser, otDevice) pairs", async () => {
-		seedUser(USER_A);
+	it("asks only for the assigned user's devices and last-seen timestamps", async () => {
+		seedUser(USER_A, "alice");
 		setConfiguredEnv();
 		const { owntracksListDevices } = await import("./owntracks");
+		const fetchMock = vi
+			.fn<typeof fetch>()
+			.mockResolvedValueOnce(jsonResponse(200, { results: ["phone", "watch"] }))
+			.mockResolvedValueOnce(
+				jsonResponse(200, [
+					{ topic: "owntracks/alice/phone", tst: 101 },
+					{ topic: "owntracks/bob/watch", tst: 202 },
+				]),
+			);
 
-		const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
-			const url = String(input);
-			if (url === "http://127.0.0.1:8083/api/0/list") {
-				return jsonResponse(200, { results: ["alice", "bob"] });
-			}
-			if (url === "http://127.0.0.1:8083/api/0/list?user=alice") {
-				return jsonResponse(200, { results: ["phone", "watch"] });
-			}
-			if (url === "http://127.0.0.1:8083/api/0/list?user=bob") {
-				return jsonResponse(200, { results: ["tablet"] });
-			}
-			throw new Error(`unexpected url ${url}`);
+		expect(await owntracksListDevices(USER_A, { fetch: fetchMock })).toEqual({
+			assignment: true,
+			devices: [
+				{ otUser: "alice", otDevice: "phone", lastSeen: 101 },
+				{ otUser: "alice", otDevice: "watch" },
+			],
 		});
-
-		const pairs = await owntracksListDevices(USER_A, {
-			fetch: fetchMock as unknown as typeof fetch,
-		});
-
-		expect(pairs).toEqual([
-			{ otUser: "alice", otDevice: "phone" },
-			{ otUser: "alice", otDevice: "watch" },
-			{ otUser: "bob", otDevice: "tablet" },
+		expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+			"http://127.0.0.1:8083/api/0/list?user=alice",
+			"http://127.0.0.1:8083/api/0/last?user=alice&fields=tst,username,device,topic",
 		]);
+	});
+
+	it("does not consult the recorder for a member without an assignment", async () => {
+		seedUser(USER_A, null);
+		setConfiguredEnv();
+		const { owntracksListDevices } = await import("./owntracks");
+		const fetchMock = vi.fn<typeof fetch>();
+		expect(await owntracksListDevices(USER_A, { fetch: fetchMock })).toEqual({
+			assignment: false,
+			devices: [],
+		});
+		expect(fetchMock).not.toHaveBeenCalled();
 	});
 });
 
@@ -162,7 +189,7 @@ describe("owntracksListDevices", () => {
 
 describe("owntracksConnect", () => {
 	it("stores config {otUser, otDevice}, an accountIdentifier, capability 'location', and no secret", async () => {
-		seedUser(USER_A);
+		seedUser(USER_A, "alice");
 		setConfiguredEnv();
 		const { owntracksConnect } = await import("./owntracks");
 
@@ -177,14 +204,18 @@ describe("owntracksConnect", () => {
 		expect(connection.label).toBe("alice / phone");
 		expect(connection.capabilities).toEqual(["location"]);
 		expect(connection.status).toBe("connected");
-		expect(connection.config).toEqual({ otUser: "alice", otDevice: "phone" });
+		expect(connection.config).toEqual({
+			otUser: "alice",
+			otDevice: "phone",
+			bindingVerified: true,
+		});
 		expect(connection.hasSecret).toBe(false);
 		expect("secret" in connection).toBe(false);
 	});
 
 	it("keeps legacy generic labels useful without changing identifiers or losing a custom label on reconnect", async () => {
 		setConfiguredEnv();
-		seedUser(USER_A);
+		seedUser(USER_A, "iris");
 		const { createConnection, getConnection, updateConnection } = await import(
 			"../store"
 		);
@@ -213,7 +244,7 @@ describe("owntracksConnect", () => {
 		});
 	});
 	it("rejects empty otUser/otDevice as invalid_config", async () => {
-		seedUser(USER_A);
+		seedUser(USER_A, "alice");
 		setConfiguredEnv();
 		const { owntracksConnect } = await import("./owntracks");
 
@@ -225,8 +256,117 @@ describe("owntracksConnect", () => {
 		).rejects.toMatchObject({ code: "invalid_config" });
 	});
 
+	it("refuses a different recorder account without querying it or creating a connection", async () => {
+		seedUser(USER_A, "alice");
+		seedUser(USER_B, "bob");
+		setConfiguredEnv();
+		const { owntracksConnect } = await import("./owntracks");
+		const fetchMock = vi.fn<typeof fetch>();
+		await expect(
+			owntracksConnect({
+				userId: USER_A,
+				otUser: "bob",
+				otDevice: "phone",
+				fetch: fetchMock,
+			}),
+		).rejects.toMatchObject({ code: "device_unavailable" });
+		expect(fetchMock).not.toHaveBeenCalled();
+	});
+
+	it("allows only one account to claim a device and then hides it from the other picker", async () => {
+		seedUser(USER_A, "shared");
+		seedUser(USER_B, "shared");
+		setConfiguredEnv();
+		const { owntracksConnect, owntracksListDevices } = await import(
+			"./owntracks"
+		);
+		const results = await Promise.allSettled(
+			[USER_A, USER_B].map((userId) =>
+				owntracksConnect({ userId, otUser: "shared", otDevice: "phone" }),
+			),
+		);
+		expect(results.filter(({ status }) => status === "fulfilled")).toHaveLength(
+			1,
+		);
+		const rejectedIndex = results.findIndex(
+			({ status }) => status === "rejected",
+		);
+		expect(results[rejectedIndex]).toMatchObject({
+			reason: { code: "device_unavailable" },
+		});
+		const listing = await owntracksListDevices([USER_A, USER_B][rejectedIndex]);
+		expect(listing.devices.map(({ otDevice }) => otDevice)).not.toContain(
+			"phone",
+		);
+		expect(listing.devices.map(({ otDevice }) => otDevice)).toContain("watch");
+	});
+
+	it("invalidates old locations and home writes when the admin clears the assignment", async () => {
+		seedUser(USER_A, "shared");
+		seedUser(USER_B, "shared");
+		setConfiguredEnv();
+		const { owntracksConnect, owntracksLastLocation } = await import(
+			"./owntracks"
+		);
+		const { getConnection, saveOwnTracksHome } = await import("../store");
+		const { setManagedUserOwnTracksUser } = await import("../../user-admin");
+		const params = { userId: USER_A, otUser: "shared", otDevice: "phone" };
+		const { connection } = await owntracksConnect(params);
+		expect(
+			saveOwnTracksHome(USER_A, connection.id, { homeLat: 47, homeLon: 19 })
+				?.config,
+		).toMatchObject({
+			homeLat: 47,
+			homeLon: 19,
+		});
+		const fetchMock = vi.fn<typeof fetch>(async () => {
+			await setManagedUserOwnTracksUser(USER_A, null);
+			return jsonResponse(200, [{ lat: 47, lon: 19, tst: 101 }]);
+		});
+		expect(
+			await owntracksLastLocation(USER_A, connection.id, { fetch: fetchMock }),
+		).toBeNull();
+		expect(
+			saveOwnTracksHome(USER_A, connection.id, {
+				homeLat: null,
+				homeLon: null,
+			}),
+		).toBeNull();
+		expect(await getConnection(USER_A, connection.id)).toMatchObject({
+			status: "needs_reauth",
+			config: { homeLat: 47, homeLon: 19 },
+		});
+		await expect(
+			owntracksConnect({ ...params, userId: USER_B }),
+		).resolves.toMatchObject({
+			connection: { userId: USER_B },
+		});
+	});
+
+	it("rechecks the assignment before persisting a bind", async () => {
+		seedUser(USER_A, "alice");
+		setConfiguredEnv();
+		const { owntracksConnect } = await import("./owntracks");
+		const fetchMock = vi.fn<typeof fetch>(async () => {
+			drizzle(sqlite, { schema })
+				.update(schema.users)
+				.set({ owntracksUser: "bob" })
+				.where(eq(schema.users.id, USER_A))
+				.run();
+			return jsonResponse(200, { results: ["phone"] });
+		});
+		await expect(
+			owntracksConnect({
+				userId: USER_A,
+				otUser: "alice",
+				otDevice: "phone",
+				fetch: fetchMock,
+			}),
+		).rejects.toMatchObject({ code: "device_unavailable" });
+	});
+
 	it("re-connecting the same (otUser, otDevice) updates (not duplicates) the connection", async () => {
-		seedUser(USER_A);
+		seedUser(USER_A, "alice");
 		setConfiguredEnv();
 		const { owntracksConnect } = await import("./owntracks");
 		const { listConnectionsForUser } = await import("../store");

@@ -989,6 +989,11 @@ const settingsDict = {
 		"admin.users.adminGrantsNote":
 			"An admin can read every conversation's metadata, change models for everyone and delete accounts.",
 		"admin.users.twoStepSignIn": "Two-step sign-in",
+		"admin.users.owntracksUser": "OwnTracks user",
+		"admin.users.owntracksUserHelp":
+			"Enter the recorder username. Clear this field to remove the assignment.",
+		"admin.users.owntracksUserInvalid": "Enter a valid recorder username.",
+		"admin.users.messages.owntracksUserSaved": "OwnTracks user saved.",
 		"admin.users.pictureFilter": "Explicit picture filter",
 		"admin.users.pictureFilterOn": "On",
 		"admin.users.pictureFilterExempt": "Exempt",
@@ -3206,6 +3211,13 @@ const settingsDict = {
 		"admin.users.adminGrantsNote":
 			"Az adminisztrátor látja minden beszélgetés metaadatait, mindenkinek módosíthatja a modelleket, és fiókokat törölhet.",
 		"admin.users.twoStepSignIn": "Kétlépcsős bejelentkezés",
+		"admin.users.owntracksUser": "OwnTracks-felhasználó",
+		"admin.users.owntracksUserHelp":
+			"Add meg a rekorderen használt felhasználónevet. A hozzárendelés eltávolításához ürítsd ki ezt a mezőt.",
+		"admin.users.owntracksUserInvalid":
+			"Adj meg egy érvényes felhasználónevet a rekorderhez.",
+		"admin.users.messages.owntracksUserSaved":
+			"Az OwnTracks-felhasználó mentve.",
 		"admin.users.pictureFilter": "Szűrő a szexuális tartalmú képekre",
 		"admin.users.pictureFilterOn": "Bekapcsolva",
 		"admin.users.pictureFilterExempt": "Kivéve",

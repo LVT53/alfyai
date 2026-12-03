@@ -723,6 +723,18 @@ test.describe("Admin user management", () => {
 			detail.getByRole("button", { name: "Promote to Admin" }),
 		).toBeVisible();
 
+		const recorderUser = detail.getByRole("textbox", {
+			name: "OwnTracks user",
+		});
+		await recorderUser.fill("managed-recorder");
+		await detail.getByRole("button", { name: "Save", exact: true }).click();
+		await expect(detail.getByText("OwnTracks user saved.")).toBeVisible();
+		await personSheet
+			.getByRole("button", { name: "Close", exact: true })
+			.click();
+		await person.click();
+		await expect(recorderUser).toHaveValue("managed-recorder");
+
 		// Promotion is a privilege escalation, so it confirms first.
 		await detail.getByRole("button", { name: "Promote to Admin" }).click();
 		await expect(promoteDialog).toBeVisible();
