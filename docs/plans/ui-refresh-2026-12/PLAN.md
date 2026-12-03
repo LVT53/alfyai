@@ -936,6 +936,12 @@ SPEC §4 is binding. Each line names the slice that builds the rule and the test
 - **Acceptance:** the release gate is green; the baseline is smaller than at Z1 and each remaining entry has a reason; the owner can click every Acceptance line above.
 - **Depends on:** Z1.
 
+#### Round 3 verification of Z2
+
+The selected-version Restore button survived the first sweep because it had a feature-specific class. Inspect the rendered markup and local styles of every production Svelte surface, including nested views, dialogs, mobile actions and controls created by editors. Check differently named controls, bare HTML elements, ARIA controls, utility classes and local classes added to kit elements. Use kit components or shared kit styles for each ordinary control. Keep the geometry of editable Board content, and explain each specialized control the source guard permits.
+
+Record the inventory, replacements and exceptions in [the Round 3 kit audit](ROUND-3-KIT-AUDIT.md). Run the permanent source guard, browser checks, visual battery, full release gate and eight-cell mockup walk on the integrated result.
+
 ## 4. Risks and owner calls
 
 Where today's code differs from what the mockups assume, and what the owner decided. **Every owner call is decided.** On 2026-12-02 the owner took every recommendation ("Yes, all of them"): R4, R5, R6, R11 and R13 below, and the Document editor (SPEC §2.11). Build what each entry says. Ask the owner only about something new that neither SPEC nor this plan settles: one question per message, with your recommendation first.
