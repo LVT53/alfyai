@@ -10,6 +10,38 @@ const items = [
 ] as const;
 
 describe("SegmentedControl", () => {
+	it("keeps a tab keyboard-operable and linked to its own panel", async () => {
+		render(SegmentedControl, {
+			props: {
+				items: [
+					{
+						id: "preview",
+						label: "Preview",
+						controlId: "preview-tab",
+						panelId: "preview-panel",
+					},
+					{
+						id: "code",
+						label: "Code",
+						controlId: "code-tab",
+						panelId: "code-panel",
+					},
+				],
+				value: "preview",
+				ariaLabel: "App",
+				tabs: true,
+				equal: true,
+			},
+		});
+		const preview = screen.getByRole("tab", { name: "Preview" });
+		const code = screen.getByRole("tab", { name: "Code" });
+		expect(screen.getByRole("tablist")).toHaveClass("seg--equal");
+		expect(preview).toHaveAttribute("aria-controls", "preview-panel");
+		await fireEvent.keyDown(preview, { key: "ArrowRight" });
+		expect(code).toHaveFocus();
+		expect(code).toHaveAttribute("aria-selected", "true");
+		expect(code).not.toHaveAttribute("aria-pressed");
+	});
 	it("has one tab stop and moves selection with wrapping arrow keys", async () => {
 		render(SegmentedControl, {
 			props: { items, value: "system", ariaLabel: "Appearance" },
