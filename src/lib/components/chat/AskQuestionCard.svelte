@@ -600,13 +600,13 @@ function takeKey(event: KeyboardEvent) {
 		color: var(--on-accent);
 	}
 
-	.sel .dot {
+	.is-selected .dot {
 		border-color: var(--accent-fill);
 		background: var(--accent-fill);
 		box-shadow: inset 0 0 0 3px var(--surface-page);
 	}
 
-	.sel .box {
+	.is-selected .box {
 		border-color: var(--accent-fill);
 		background: var(--accent-fill);
 	}

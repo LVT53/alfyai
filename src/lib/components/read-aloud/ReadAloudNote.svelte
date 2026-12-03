@@ -42,13 +42,13 @@ let {
 	<span class="read-aloud-note-body">
 		<span class="read-aloud-note-text">{text}</span>
 		{#if actionLabel && onAction}
-			<button type="button" class="read-aloud-note-action" onclick={onAction}>{actionLabel}</button>
+			<button type="button" class="btn-secondary btn-sm btn-touch read-aloud-note-action" onclick={onAction}>{actionLabel}</button>
 		{/if}
 	</span>
 	{#if onDismiss}
 		<button
 			type="button"
-			class="read-aloud-note-dismiss"
+			class="btn-icon btn-sm btn-touch read-aloud-note-dismiss"
 			aria-label={$t("readAloud.dismiss")}
 			onclick={onDismiss}
 		>
@@ -142,32 +142,7 @@ let {
 		row-gap: 4px;
 	}
 
-	.read-aloud-note-action {
-		padding: 0;
-		border: 0;
-		background: none;
-		color: var(--accent);
-		font: inherit;
-		font-weight: 600;
-		cursor: pointer;
-	}
-
 	.read-aloud-note-dismiss {
-		display: inline-flex;
 		flex: none;
-		align-items: center;
-		justify-content: center;
-		padding: 0 0 0 4px;
-		border: 0;
-		background: none;
-		color: var(--text-muted);
-		cursor: pointer;
-	}
-
-	.read-aloud-note-action:focus-visible,
-	.read-aloud-note-dismiss:focus-visible {
-		outline: 2px solid var(--border-focus);
-		outline-offset: 2px;
-		border-radius: 4px;
 	}
 </style>

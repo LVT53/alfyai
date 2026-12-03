@@ -111,7 +111,7 @@ const footnote = $derived.by(() => {
   <div class="memory-overview-sheet-head">
    <span class="memory-overview-mark"><Sparkle size={16} strokeWidth={1.8} aria-hidden="true"/></span>
    <span class="memory-overview-sheet-title" aria-hidden="true">{title}</span>
-   <button type="button" class="memory-overview-close" aria-label={$t("common.close")} onclick={onClose}><X size={20} strokeWidth={1.8} aria-hidden="true"/></button>
+   <button type="button" class="btn-icon btn-touch memory-overview-close" aria-label={$t("common.close")} onclick={onClose}><X size={20} strokeWidth={1.8} aria-hidden="true"/></button>
   </div>
   {#if phase === "writing"}
    <div class="memory-overview-writing" role="status">
@@ -137,9 +137,7 @@ const footnote = $derived.by(() => {
 .memory-overview-sheet-head{display:flex;align-items:center;gap:14px;margin-bottom:18px}
 .memory-overview-mark{display:inline-flex;flex:none;align-items:center;justify-content:center;width:40px;height:40px;border-radius:var(--radius-md);background:var(--accent-tint);color:var(--accent-text)}
 .memory-overview-sheet-title{flex:1;min-width:0;font-size:20px;font-weight:600;line-height:1.35}
-.memory-overview-close{display:inline-flex;flex:none;align-items:center;justify-content:center;width:40px;height:40px;margin-right:-8px;border:0;border-radius:var(--radius-md);background:transparent;color:var(--icon-muted);cursor:pointer}
-.memory-overview-close:hover{background:color-mix(in srgb,var(--text-primary) 6%,transparent)}
-.memory-overview-close:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
+.memory-overview-close{flex:none;margin-right:-8px}
 .memory-overview-writing{display:flex;flex-direction:column;align-items:center;gap:6px;padding:20px 0 8px;text-align:center}
 :global(.memory-overview-spinner){color:var(--accent);animation:memory-overview-spin 1s linear infinite;margin-bottom:10px}
 @media (prefers-reduced-motion:reduce){:global(.memory-overview-spinner){animation:none}}

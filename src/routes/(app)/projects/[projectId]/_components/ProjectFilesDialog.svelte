@@ -463,7 +463,7 @@ $effect(() => {
 							     icon at the right of the row does (friction audit F27). -->
 							<button
 								type="button"
-								class="files-name"
+								class="link link--muted files-name"
 								data-testid="project-file-name"
 								title={openLabel}
 								onclick={() => void preview(file)}>{file.name}</button
@@ -496,7 +496,7 @@ $effect(() => {
 						<span class="files-actions">
 							<button
 								type="button"
-								class="files-action"
+								class="btn-icon btn-sm btn-touch files-action"
 								data-testid="project-file-preview"
 								title={openLabel}
 								aria-label={openLabel}
@@ -511,7 +511,7 @@ $effect(() => {
 							{#if isRemovable(file)}
 								<button
 									type="button"
-									class="files-action"
+									class="btn-icon btn-sm btn-touch files-action"
 									data-testid="project-file-unlink"
 									title={$t("projects.filesUnlinkA11y", { name: file.name })}
 									aria-label={$t("projects.filesUnlinkA11y", {
@@ -688,31 +688,9 @@ $effect(() => {
 	/* A button that reads as the name it is: the row's own text, an underline when
 	   it is pointed at or focused, and the focus ring a link has. */
 	.files-name {
-		display: block;
-		min-width: 0;
 		max-width: 100%;
-		padding: 0;
-		border: none;
-		background: none;
-		font: inherit;
-		text-align: left;
-		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
-		color: var(--text-primary);
-		cursor: pointer;
-	}
-
-	.files-name:hover {
-		text-decoration: underline;
-		text-underline-offset: 2px;
-	}
-
-	.files-name:focus-visible {
-		outline: 2px solid var(--focus-ring);
-		outline-offset: 2px;
-		border-radius: 3px;
-		text-decoration: underline;
 	}
 
 	/* The line under a made item's name: which chat made it. */
@@ -759,30 +737,6 @@ $effect(() => {
 		display: flex;
 		gap: 8px;
 		justify-content: flex-end;
-	}
-
-	.files-action {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		min-width: 28px;
-		min-height: 28px;
-		border: none;
-		border-radius: 6px;
-		background: none;
-		color: var(--text-muted);
-		cursor: pointer;
-		transition: color var(--duration-standard) var(--ease-out);
-	}
-
-	.files-action:hover:not(:disabled),
-	.files-action:focus-visible {
-		color: var(--accent);
-	}
-
-	.files-action:disabled {
-		cursor: not-allowed;
-		opacity: 0.5;
 	}
 
 	.files-action--spacer {
@@ -882,7 +836,6 @@ $effect(() => {
 		}
 
 		.files-action::after {
-			content: "";
 			position: absolute;
 			inset: -8px;
 		}

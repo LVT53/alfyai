@@ -317,7 +317,7 @@ onMount(() => {
 		<section class="voice-editor-section">
 			<div class="voice-editor-label-row">
 				<h3 class="voice-editor-label">{$t("readAloud.editor.shape")}</h3>
-				<button type="button" class="voice-editor-quiet" onclick={() => animateTo({ ...ZERO_KNOBS })}>
+				<button type="button" class="btn-ghost btn-sm btn-touch voice-editor-quiet" onclick={() => animateTo({ ...ZERO_KNOBS })}>
 					{$t("readAloud.editor.resetAll")}
 				</button>
 			</div>
@@ -355,7 +355,7 @@ onMount(() => {
 			<label class="voice-editor-label" for="{id}-name">{$t("readAloud.editor.name")}</label>
 			<input
 				id="{id}-name"
-				class="voice-editor-name"
+				class="input voice-editor-name"
 				type="text"
 				maxlength={VOICE_NAME_MAX}
 				value={shownName}
@@ -404,7 +404,7 @@ onMount(() => {
 			<span class="voice-editor-start">
 				<button
 					type="button"
-					class="voice-editor-delete"
+					class="btn-danger btn-sm btn-touch voice-editor-delete"
 					disabled={saving}
 					onclick={() => (confirmingDelete = true)}
 				>
@@ -511,23 +511,6 @@ onMount(() => {
 
 	.voice-editor-quiet {
 		margin: -6px -4px 2px 0;
-		padding: 6px 4px;
-		border: 0;
-		background: transparent;
-		color: var(--text-muted);
-		font-family: var(--font-sans);
-		font-size: 12.5px;
-		cursor: pointer;
-	}
-
-	.voice-editor-quiet:hover {
-		color: var(--text-primary);
-	}
-
-	.voice-editor-quiet:focus-visible,
-	.voice-editor-delete:focus-visible {
-		outline: 2px solid var(--border-focus);
-		outline-offset: 2px;
 	}
 
 	/* The knobs' columns (each VoiceKnobSlider is a subgrid row): the names' column
@@ -543,32 +526,6 @@ onMount(() => {
 	.voice-editor-name {
 		width: 100%;
 		min-height: 40px;
-		padding: 8px 10px;
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-md);
-		background: var(--surface-page);
-		color: var(--text-primary);
-		font-family: var(--font-sans);
-		font-size: 13.5px;
-	}
-
-	.voice-editor-name:focus-visible {
-		outline: 2px solid var(--border-focus);
-		outline-offset: 1px;
-	}
-
-	.voice-editor-delete {
-		padding: 6px 4px;
-		border: 0;
-		background: transparent;
-		color: var(--danger);
-		font-family: var(--font-sans);
-		font-size: 13px;
-		cursor: pointer;
-	}
-
-	.voice-editor-delete:hover:not(:disabled) {
-		color: var(--danger-hover);
 	}
 
 	.voice-editor-actions {
@@ -581,9 +538,6 @@ onMount(() => {
 	}
 
 	@media (max-width: 639px) {
-		.voice-editor-name {
-			font-size: 16px;
-		}
 
 		.voice-editor-knobs {
 			grid-template-columns: minmax(0, 1fr);

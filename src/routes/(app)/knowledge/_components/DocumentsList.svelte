@@ -1237,7 +1237,7 @@ async function handleBulkDelete(): Promise<boolean> {
 			{#if canRetryExtraction(document)}
 				<button
 					type="button"
-					class="extraction-action"
+					class="btn-ghost btn-sm btn-touch extraction-action"
 					data-testid="extraction-retry"
 					disabled={busy}
 					aria-busy={busy}
@@ -1252,7 +1252,7 @@ async function handleBulkDelete(): Promise<boolean> {
 			{#if canCancelExtraction(document)}
 				<button
 					type="button"
-					class="extraction-action"
+					class="btn-ghost btn-sm btn-touch extraction-action"
 					data-testid="extraction-cancel"
 					disabled={busy}
 					aria-busy={busy}
@@ -1987,29 +1987,6 @@ async function handleBulkDelete(): Promise<boolean> {
 		flex-wrap: wrap;
 		gap: 0.25rem;
 		margin-top: 0.25rem;
-	}
-
-	.extraction-action {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.2rem;
-		padding: 0.125rem 0.35rem;
-		border-radius: var(--radius-sm);
-		border: 1px solid var(--border-default);
-		background: var(--surface-page);
-		color: var(--text-primary);
-		font-size: 0.6875rem;
-		line-height: 1.4;
-		cursor: pointer;
-	}
-
-	.extraction-action:hover:not(:disabled) {
-		background: var(--surface-elevated);
-	}
-
-	.extraction-action:disabled {
-		opacity: 0.55;
-		cursor: default;
 	}
 
 	.ai-version-panel {

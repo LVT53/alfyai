@@ -30,7 +30,7 @@ const whenWords = $derived(
 					: when.text,
 );
 </script>
-<button type="button" class="memory-entry" data-memory-row={entry.ref.rowId} onclick={(event) => onOpen(entry, event.currentTarget)}>
+<button type="button" class="list-main memory-entry" data-memory-row={entry.ref.rowId} onclick={(event) => onOpen(entry, event.currentTarget)}>
  <span class="memory-entry-text">{entry.text}</span>
  {#each entry.earlierStates as state, index (index)}
   {@const stateDate = monthAndYear(state.saidAt, new Date(), $uiLanguage)}

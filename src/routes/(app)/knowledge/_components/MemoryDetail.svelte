@@ -54,7 +54,7 @@ function date(value: string) {
    {#each detail.sources as source (source.id)}
     <div class="memory-source">
      {#if source.available&&source.conversationId&&source.messageId}
-      <a class="memory-conversation" href={buildChatSourceMessageHref({conversationId:source.conversationId,assistantMessageId:source.messageId})}>
+      <a class="link link--sm memory-conversation" href={buildChatSourceMessageHref({conversationId:source.conversationId,assistantMessageId:source.messageId})}>
        <MessageSquare size={17} strokeWidth={1.8} aria-hidden="true"/>
        <span>{conversationDisplayTitle(source.title,$t("chat.untitledConversation"))}</span>
        <ArrowUpRight size={15} strokeWidth={1.8} aria-hidden="true"/>
@@ -79,6 +79,6 @@ function date(value: string) {
    {/each}
   </section>
  {/if}
- {#if detail.versions.length}<section class="memory-card"><button type="button" class="memory-disclosure" aria-expanded={versionsOpen} aria-controls="memory-versions" onclick={()=>versionsOpen=!versionsOpen}><span><span class="memory-section-title">{$t('memoryNew.versions')}</span><span class="memory-description">{$t('memoryNew.versionsHelp')}</span></span><ChevronDown size={17} strokeWidth={1.8} class={versionsOpen?'memory-chevron-open':''} aria-hidden="true"/></button>{#if versionsOpen}<div id="memory-versions" transition:reveal={{duration:MOTION_DURATION.emphasis,easing:MOTION_EASE.emphasis}}>{#each detail.versions as version}<div class="memory-version"><div class="memory-meta"><span>{$t('memoryNew.noLongerUsed')}</span><time datetime={version.changedAt}>{date(version.changedAt)}</time></div><p>{version.text}</p></div>{/each}</div>{/if}</section>{/if}
+ {#if detail.versions.length}<section class="memory-card"><button type="button" class="btn-ghost btn-sm btn-touch memory-disclosure" aria-expanded={versionsOpen} aria-controls="memory-versions" onclick={()=>versionsOpen=!versionsOpen}><span><span class="memory-section-title">{$t('memoryNew.versions')}</span><span class="memory-description">{$t('memoryNew.versionsHelp')}</span></span><ChevronDown size={17} strokeWidth={1.8} class={versionsOpen?'memory-chevron-open':''} aria-hidden="true"/></button>{#if versionsOpen}<div id="memory-versions" transition:reveal={{duration:MOTION_DURATION.emphasis,easing:MOTION_EASE.emphasis}}>{#each detail.versions as version}<div class="memory-version"><div class="memory-meta"><span>{$t('memoryNew.noLongerUsed')}</span><time datetime={version.changedAt}>{date(version.changedAt)}</time></div><p>{version.text}</p></div>{/each}</div>{/if}</section>{/if}
  <section class="memory-removal"><div><h3>{$t('memoryNew.remove')}</h3><p class="memory-description">{$t('memoryNew.conversationsStay')}</p></div><button type="button" class="btn-danger memory-button" onclick={onRemove} disabled={disabled||!detail.canRemove}><Trash2 size={16} strokeWidth={1.8} aria-hidden="true"/>{$t('memoryNew.remove')}</button></section>
 </div>

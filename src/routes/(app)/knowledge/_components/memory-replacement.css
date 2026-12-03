@@ -111,31 +111,8 @@
 	padding: 0 20px 12px;
 }
 .memory-row {
-	display: flex;
-	align-items: center;
-	gap: 18px;
-	padding: 16px 12px;
+	gap: var(--space-md);
 	width: 100%;
-	border: 0;
-	border-bottom: 1px solid var(--border-default);
-	border-radius: var(--radius-sm);
-	text-align: left;
-	background: transparent;
-	color: var(--text-primary);
-	cursor: pointer;
-	transition:
-		background-color var(--duration-standard) var(--ease-out),
-		color var(--duration-standard) var(--ease-out);
-}
-.memory-row:last-child {
-	border-bottom: 0;
-}
-.memory-row:hover {
-	background: color-mix(in srgb, var(--text-primary) 5%, transparent);
-}
-.memory-row:focus-visible {
-	outline: 2px solid var(--focus-ring);
-	outline-offset: 1px;
 }
 .memory-row-copy {
 	display: flex;
@@ -211,17 +188,11 @@
 .memory-conversation {
 	display: flex;
 	align-items: center;
-	gap: 10px;
-	color: var(--text-primary);
-	font-size: 14px;
-	text-decoration: none;
+	gap: var(--space-sm);
 }
 .memory-conversation span {
 	flex: 1;
 	overflow-wrap: anywhere;
-}
-.memory-conversation:hover {
-	color: var(--accent);
 }
 .memory-quotation {
 	margin-top: 16px;
@@ -245,17 +216,8 @@
 	white-space: pre-wrap;
 }
 .memory-disclosure {
-	display: flex;
-	align-items: center;
 	justify-content: space-between;
-	gap: 16px;
 	width: 100%;
-	padding: 20px;
-	background: transparent;
-	border: 0;
-	text-align: left;
-	color: var(--text-primary);
-	cursor: pointer;
 }
 .memory-disclosure > span {
 	display: flex;
@@ -322,10 +284,7 @@
 	border: 1px solid var(--border-default);
 	border-radius: var(--radius-md);
 }
-.memory-comparison .memory-disclosure {
-	padding: 13px;
-	font-size: 13px;
-}
+.memory-comparison 
 .memory-comparison > p {
 	padding: 0 13px 13px;
 	font-size: 14px;
@@ -405,9 +364,7 @@
 		padding-left: 16px;
 		padding-right: 16px;
 	}
-	.memory-disclosure {
-		padding: 16px;
-	}
+	
 	.memory-removal {
 		flex-wrap: wrap;
 	}
