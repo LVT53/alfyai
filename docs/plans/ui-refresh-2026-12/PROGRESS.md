@@ -328,3 +328,5 @@ Hungarian overflow audit. Per owner decision, check each Knowledge action label 
 V28 verification. The dock shares its reduced-motion declaration with the tab strip. The conventions test now resolves each CSS selector in the list and still requires the dock’s transition to be none.
 
 V28 verification. AlfyAI sets a global reduced-motion duration of 0.01 ms. Assert the tab has no transition property, so neither the text nor the background animates regardless of that global duration.
+
+Claude re-check handoff. Candidate e8c4195256125ecf9f8fefc8c3385e3c2aba3eaf passed all affected checks: 6,354 unit passes and 1 skip, 334 browser passes and 4 skips. All 24 failures from the single full release run on b69491235 passed in this run. The twelve-cell Board re-check confirmed 60 clear marks, 36 refusal hits and independent Ask and Note in all eight short-keyboard cells. CLAUDE-HANDOFF.md records the revisions, each finding, local evidence and remaining work.
