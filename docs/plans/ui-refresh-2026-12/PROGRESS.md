@@ -339,9 +339,9 @@ Claude re-check handoff. Candidate e8c4195256125ecf9f8fefc8c3385e3c2aba3eaf pass
 | R3-1 Administration on phones and narrow desktop panes (N2–N6) | Pending | | | |
 | R3-2 Connections dialog, list and details (17–21) | Pending | | | |
 | R3-3 Settings and Administration minors, S8 wording and H2 guide explanation | Pending | | | Built-in skills retain Make my version (N10) |
-| R3-4 Tool-health and Incognito notices, reply actions with queue, chips and late growth (N1, N7, N8) | Pending | | | |
-| R3-5 Five primary actions and library picker (N9, item 8) | Pending | | | |
-| R3-6 Centred project page with scrolling chat list (3) | Pending | | | |
+| R3-4 Tool-health and Incognito notices, reply actions with queue, chips and late growth (N1, N7, N8) | Integrated | 54b49bb43 | Group at 402533868 passed 6,463 unit and 159 browser tests. Zero new Fallow findings. | |
+| R3-5 Five primary actions and library picker (N9, item 8) | Integrated | f6de198dc | Group at 402533868 passed 6,463 unit and 159 browser tests. Zero new Fallow findings. | |
+| R3-6 Centred project page with scrolling chat list (3) | Integrated | 3a4b27ef4 | Group at 402533868 passed 6,463 unit and 159 browser tests. Zero new Fallow findings. | |
 | R3-7 Video player (15) | Pending | | | |
 | R3-8 Picture and video History design, plan and implementation (16) | Pending | | | |
 | R3-9 Other minors including Home, Search, target sizes, contrast and Document filenames | Pending | | | |
