@@ -43,22 +43,19 @@ describe("Manage context sources removal", () => {
 		}
 	});
 
-	it("keeps the compaction indicator, which reads contextStatus", () => {
+	it("keeps the chat timeline's compaction marker and the ring's usage input", () => {
+		const messages = readFileSync(
+			"src/lib/components/chat/MessageArea.svelte",
+			"utf8",
+		);
 		const ring = readFileSync(
 			"src/lib/components/chat/ContextUsageRing.svelte",
 			"utf8",
 		);
-		expect(ring).toContain("contextStatus");
-		expect(ring).toContain("compaction");
-	});
-
-	it("keeps the ring's contextDebug fallback chain", () => {
-		const ring = readFileSync(
-			"src/lib/components/chat/ContextUsageRing.svelte",
-			"utf8",
+		expect(messages).toContain("context-compression-chip");
+		expect(ring).toContain(
+			"contextStatus.promptTokens / contextStatus.maxContextTokens",
 		);
-		expect(ring).toContain("contextDebug");
-		expect(ring).toContain("selectedEvidence");
 	});
 
 	it("keeps the shared linked-source plumbing whole", () => {
