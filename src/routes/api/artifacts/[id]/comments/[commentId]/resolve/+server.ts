@@ -24,6 +24,7 @@ export const POST: RequestHandler = async (event) => {
 		commentId,
 		conversationId,
 		resolved,
+		canvasOnly: true,
 	});
 	if (!ok) {
 		return json({ ok: false, reason: "not_found" }, { status: 404 });

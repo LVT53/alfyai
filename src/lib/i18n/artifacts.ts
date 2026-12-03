@@ -444,8 +444,6 @@ const artifactsDict = {
 		// screen reader hears instead of a bare "3". `{count}` sits OUTSIDE
 		// the plural block on purpose — see `review.summary`'s own comment
 		// above for why a `{count}` nested INSIDE a branch never resolves.
-		"artifacts.document.tab.openCommentsA11y":
-			"{count} {count, plural, one {open comment} other {open comments}}",
 		// Tracker chips (Slice 1, T9) — stored values are canonical English
 		// tokens; only the label is localised (Global Constraints, Review Focus 8).
 		"artifacts.document.chip.status.Booked": "Booked",
@@ -471,8 +469,6 @@ const artifactsDict = {
 		// than a second pair of the same two words.
 		"artifacts.document.anchor.moved": "Moved",
 		"artifacts.document.comment.ask": "Ask Alfy",
-		"artifacts.document.comment.add": "Comment",
-		"artifacts.document.comment.placeholder": "Write a comment…",
 		"artifacts.document.comment.submit": "Post",
 		"artifacts.document.comment.cancel": "Cancel",
 		"artifacts.document.comment.reply": "Reply",
@@ -498,7 +494,6 @@ const artifactsDict = {
 		"artifacts.document.comment.alfyTyping": "Alfy is writing…",
 		// FB-6, F14 (ruling 77): the thread's pending row from the moment a comment that
 		// asked Alfy something is posted until its reply is in.
-		"artifacts.document.comment.alfyAnswering": "Alfy is replying…",
 		"artifacts.document.comment.replyPlaceholder": "Reply, or ask @Alfy…",
 		"artifacts.document.comment.askAlfyHint":
 			"Alfy answers here and can edit the text. You keep or undo the change.",
@@ -517,10 +512,28 @@ const artifactsDict = {
 		// above are reused for both the pill's own buttons AND the composer's
 		// send button (Ask mode) — the mockup's own `askSend` is the identical
 		// string as its `askAlfy` pill label, so this file does not duplicate it.
+		"artifacts.document.note.add": "Note",
+		"artifacts.document.note.title": "Notes",
+		"artifacts.document.note.count": "Notes ({count})",
+		"artifacts.document.note.placeholder": "Write a note…",
+		"artifacts.document.note.save": "Save",
+		"artifacts.document.note.edit": "Edit",
+		"artifacts.document.note.delete": "Delete",
+		"artifacts.document.note.deleted": "Note deleted.",
+		"artifacts.document.note.gone": "The text this note was on is gone.",
+		"artifacts.document.note.editLabel": "Edit note",
+		"artifacts.document.note.deleteLabel": "Delete note",
+		"artifacts.document.note.alfyEarlier": "Alfy, earlier:",
+		"artifacts.document.note.youEarlier": "You, earlier:",
+		"artifacts.document.note.saveFailed": "Couldn't save the note. Try again.",
+		"artifacts.document.note.deleteFailed":
+			"Couldn't delete the note. Try again.",
+		"artifacts.document.note.added": "Note added.",
+		"artifacts.document.note.empty": "No notes yet.",
+		"artifacts.document.note.hide": "Hide notes",
+		"artifacts.document.note.show": "Show notes",
+		"artifacts.document.note.onQuote": "Note on “{quote}”",
 		"artifacts.document.comment.selectionToolbar": "Selection",
-		"artifacts.document.comment.commentHeader": "Comment on “{quote}”",
-		"artifacts.document.comment.mentionHint":
-			"Mention @Alfy to get an answer and an edit.",
 		// "Alfy is writing" in place on the target block (redesign §4.2 item 4,
 		// Wave 2.5 Step 11) — the inline tag a ProseMirror widget decoration
 		// renders at the end of the block; distinct from `planned.writing`
@@ -536,13 +549,9 @@ const artifactsDict = {
 		// Redesign §3.3: the rail is per-tab now, so the empty state also
 		// carries "select text to start one" and coexists with the "in other
 		// tabs" list rather than replacing it.
-		"artifacts.document.margin.empty":
-			"No comments on this tab. Select text to start one.",
 		// The orphaned-comment group (margin placement follow-up): threads whose
 		// anchored text is gone have nowhere to sit beside, so they render in
 		// their own labelled, foldable section below the position-synced ones.
-		"artifacts.document.margin.orphanedGroup":
-			"{count} {count, plural, one {comment} other {comments}} on text that was removed",
 		// Ruling 61: Open by default, with a quiet toggle to All — never the
 		// mockup's own two-button "Open 4 | All 6" segmented filter.
 		"artifacts.document.margin.resolvedToggle": "{count} resolved",
@@ -550,18 +559,13 @@ const artifactsDict = {
 		// "In other tabs" (redesign §3.2): one row per other tab, its own
 		// title plus this counts suffix — never interpolated into one string,
 		// since a tab's title is arbitrary user text.
-		"artifacts.document.margin.otherTabs": "In other tabs",
 		// One row's counts are joined from these two so a zero never shows
 		// ("1 open", never "1 open · 0 resolved"); a tab's title is arbitrary
 		// user text and is never interpolated into either.
-		"artifacts.document.margin.otherTabOpen": "{count} open",
-		"artifacts.document.margin.otherTabResolved": "{count} resolved",
 		// The rail header's count (open threads on this tab) and its empty
 		// states. A document with one section has no "tab" to name.
 		"artifacts.document.margin.countA11y":
 			"{count} {count, plural, one {open comment} other {open comments}}",
-		"artifacts.document.margin.emptyDocument":
-			"No comments yet. Select text to start one.",
 		"artifacts.document.margin.emptyAllResolved":
 			"Every comment here is resolved.",
 		// The header's Comments button is a toggle for the comment column
@@ -1544,7 +1548,6 @@ const artifactsDict = {
 		"artifacts.document.tab.renamePrompt": "Nevezd át ezt a fület",
 		"artifacts.document.tab.newTabTitle": "Új szakasz",
 		// No ICU plural here either, same reasoning as cardSubtitle above.
-		"artifacts.document.tab.openCommentsA11y": "{count} nyitott megjegyzés",
 		"artifacts.document.chip.status.Booked": "Lefoglalva",
 		"artifacts.document.chip.status.ToBook": "Lefoglalandó",
 		"artifacts.document.chip.status.Paid": "Kifizetve",
@@ -1557,8 +1560,6 @@ const artifactsDict = {
 		"artifacts.document.toolbar.moreSheetTitle": "További formázás",
 		"artifacts.document.anchor.moved": "Elmozdult",
 		"artifacts.document.comment.ask": "Alfy megkérdezése",
-		"artifacts.document.comment.add": "Megjegyzés",
-		"artifacts.document.comment.placeholder": "Írj egy megjegyzést…",
 		"artifacts.document.comment.submit": "Küldés",
 		"artifacts.document.comment.cancel": "Mégse",
 		"artifacts.document.comment.reply": "Válasz",
@@ -1582,7 +1583,6 @@ const artifactsDict = {
 		"artifacts.document.comment.alfyTyping": "Alfy ír…",
 		// FB-6, F14 (ruling 77): a szál függő sora attól, hogy a kérdező megjegyzés
 		// elment, addig, amíg a válasz meg nem érkezik.
-		"artifacts.document.comment.alfyAnswering": "Alfy válaszol…",
 		"artifacts.document.comment.replyPlaceholder":
 			"Válasz, vagy kérdezd: @Alfy…",
 		"artifacts.document.comment.askAlfyHint":
@@ -1593,27 +1593,38 @@ const artifactsDict = {
 		"artifacts.document.announce.commentResolved": "Megjegyzés lezárva.",
 		"artifacts.document.announce.commentReopened": "Megjegyzés újranyitva.",
 		"artifacts.document.announce.alfyReplied": "Alfy válaszolt.",
+		"artifacts.document.note.add": "Jegyzet",
+		"artifacts.document.note.title": "Jegyzetek",
+		"artifacts.document.note.count": "Jegyzetek ({count})",
+		"artifacts.document.note.placeholder": "Írj egy jegyzetet…",
+		"artifacts.document.note.save": "Mentés",
+		"artifacts.document.note.edit": "Szerkesztés",
+		"artifacts.document.note.delete": "Törlés",
+		"artifacts.document.note.deleted": "Jegyzet törölve.",
+		"artifacts.document.note.gone":
+			"A szöveg, amelyhez a jegyzet tartozott, már nincs meg.",
+		"artifacts.document.note.editLabel": "Jegyzet szerkesztése",
+		"artifacts.document.note.deleteLabel": "Jegyzet törlése",
+		"artifacts.document.note.alfyEarlier": "Alfy korábban:",
+		"artifacts.document.note.youEarlier": "Te korábban:",
+		"artifacts.document.note.saveFailed":
+			"Nem sikerült menteni a jegyzetet. Próbáld újra.",
+		"artifacts.document.note.deleteFailed":
+			"Nem sikerült törölni a jegyzetet. Próbáld újra.",
+		"artifacts.document.note.added": "Jegyzet hozzáadva.",
+		"artifacts.document.note.empty": "Még nincsenek jegyzetek.",
+		"artifacts.document.note.hide": "Jegyzetek elrejtése",
+		"artifacts.document.note.show": "Jegyzetek megjelenítése",
+		"artifacts.document.note.onQuote": "Jegyzet ehhez: „{quote}”",
 		"artifacts.document.comment.selectionToolbar": "Kijelölés",
-		"artifacts.document.comment.commentHeader": "Megjegyzés ehhez: „{quote}”",
-		"artifacts.document.comment.mentionHint":
-			"Írd be, hogy @Alfy — választ és szerkesztést is kapsz.",
 		"artifacts.document.writing.tag": "Alfy írja…",
 		"artifacts.document.margin.title": "Megjegyzések",
 		"artifacts.document.margin.buttonA11y": "Megjegyzések ({count})",
-		"artifacts.document.margin.empty":
-			"Nincs megjegyzés ezen a fülön. Jelölj ki szöveget egy új megjegyzéshez.",
 		// No ICU plural here on purpose, matching commentCountA11y above:
 		// Hungarian nouns after a numeral stay singular.
-		"artifacts.document.margin.orphanedGroup":
-			"{count} megjegyzés törölt szövegen",
 		"artifacts.document.margin.resolvedToggle": "{count} lezárva",
 		"artifacts.document.margin.showOpenOnly": "Csak a nyitottak",
-		"artifacts.document.margin.otherTabs": "Más füleken",
-		"artifacts.document.margin.otherTabOpen": "{count} nyitott",
-		"artifacts.document.margin.otherTabResolved": "{count} lezárva",
 		"artifacts.document.margin.countA11y": "{count} nyitott megjegyzés",
-		"artifacts.document.margin.emptyDocument":
-			"Még nincs megjegyzés. Jelölj ki szöveget egy új megjegyzéshez.",
 		"artifacts.document.margin.emptyAllResolved":
 			"Itt minden megjegyzés le van zárva.",
 		"artifacts.document.margin.hide": "Megjegyzések elrejtése",

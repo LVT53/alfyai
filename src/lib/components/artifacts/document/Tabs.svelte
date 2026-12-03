@@ -45,7 +45,7 @@ let {
 	activeTabId: string;
 	onActivate: (tabId: string) => void;
 	onChange: (tabs: DocumentTab[]) => void;
-	/** How many of THIS tab's own comments are still open, keyed by tab id. Missing/0 renders no badge. Fed by a caller that can resolve comment anchors to tab ranges (DocumentBody.svelte); absent until then. */
+	/** How many notes belong to this tab, keyed by tab id. Missing/0 renders no badge. Fed by a caller that can resolve comment anchors to tab ranges (DocumentBody.svelte); absent until then. */
 	badgeCounts?: Record<string, number>;
 } = $props();
 
@@ -347,7 +347,7 @@ $effect(() => {
 							{#if badgeCount > 0}
 								<span class="document-tab-badge" aria-hidden="true">{badgeCount}</span>
 								<span class="sr-only">
-									{$t('artifacts.document.tab.openCommentsA11y', { count: badgeCount })}
+									{$t('artifacts.document.note.count', { count: badgeCount })}
 								</span>
 							{/if}
 						</button>

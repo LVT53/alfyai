@@ -37,6 +37,12 @@ export const POST: RequestHandler = async (event) => {
 	});
 
 	if (!result.ok) {
+		if (result.reason === "notes_do_not_support_replies") {
+			return json(
+				{ ok: false, error: "Document notes do not support replies." },
+				{ status: 409 },
+			);
+		}
 		const status = result.reason === "aborted" ? 504 : 404;
 		return json({ ok: false, reason: result.reason }, { status });
 	}

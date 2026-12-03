@@ -22,8 +22,6 @@ const {
 	mockCreateDocumentCopy,
 	mockSaveDocumentTabs,
 	mockCreateArtifactComment,
-	mockResolveArtifactComment,
-	mockAskAlfyInComment,
 	mockExportArtifactDocument,
 	mockFetchArtifactVersions,
 	mockRestoreArtifactVersion,
@@ -35,8 +33,6 @@ const {
 	mockCreateDocumentCopy: vi.fn(),
 	mockSaveDocumentTabs: vi.fn(),
 	mockCreateArtifactComment: vi.fn(),
-	mockResolveArtifactComment: vi.fn(),
-	mockAskAlfyInComment: vi.fn(),
 	mockExportArtifactDocument: vi.fn(),
 	// RV-1B: VersionsSheet.svelte's own two calls — previously unreachable
 	// from DocumentBody (no toolbar action opened it), so this mock never
@@ -56,8 +52,8 @@ vi.mock("$lib/client/api/artifacts", () => ({
 	createDocumentCopy: mockCreateDocumentCopy,
 	saveDocumentTabs: mockSaveDocumentTabs,
 	createArtifactComment: mockCreateArtifactComment,
-	resolveArtifactComment: mockResolveArtifactComment,
-	askAlfyInComment: mockAskAlfyInComment,
+	updateNote: vi.fn(),
+	deleteNote: vi.fn(),
 	fetchArtifactVersions: mockFetchArtifactVersions,
 	restoreArtifactVersion: mockRestoreArtifactVersion,
 	exportArtifactDocument: mockExportArtifactDocument,
@@ -1013,9 +1009,7 @@ describe("DocumentBody", () => {
 			await waitFor(() => expect(registerPanelActions).toHaveBeenCalled());
 
 			await fireEvent.click(screen.getByTestId("document-comments-affordance"));
-			expect(
-				await screen.findByText("No comments yet. Select text to start one."),
-			).toBeInTheDocument();
+			expect(await screen.findByText("No notes yet.")).toBeInTheDocument();
 			expect(screen.queryByTestId("document-comments-affordance")).toBeNull();
 		});
 
@@ -1091,7 +1085,7 @@ describe("DocumentBody", () => {
 				expect(screen.getByTestId("selection-bubble")).toBeInTheDocument(),
 			);
 
-			const commentButton = screen.getByRole("button", { name: "Comment" });
+			const commentButton = screen.getByRole("button", { name: "Note" });
 			commentButton.focus();
 			expect(commentButton).toHaveFocus();
 
@@ -1133,7 +1127,7 @@ describe("DocumentBody", () => {
 				.onTabIntoSelectionPill as () => boolean;
 			expect(onTabIntoSelectionPill).toBeTypeOf("function");
 			expect(onTabIntoSelectionPill()).toBe(true);
-			expect(screen.getByRole("button", { name: "Comment" })).toHaveFocus();
+			expect(screen.getByRole("button", { name: "Note" })).toHaveFocus();
 		});
 
 		it("onTabIntoSelectionPill returns false when there is no selection bubble to focus", async () => {
@@ -1180,14 +1174,11 @@ describe("DocumentBody", () => {
 				expect(screen.getByTestId("selection-bubble")).toBeInTheDocument(),
 			);
 
-			await fireEvent.click(screen.getByRole("button", { name: "Comment" }));
+			await fireEvent.click(screen.getByRole("button", { name: "Note" }));
 			await fireEvent.input(screen.getByRole("textbox"), {
 				target: { value: "Too early?" },
 			});
-			// Comment mode's own send button relabels to "Ask Alfy" only once the
-			// draft mentions @Alfy (redesign §4.2's "@Alfy switch") — plain text
-			// keeps the "Comment" label.
-			await fireEvent.click(screen.getByRole("button", { name: "Comment" }));
+			await fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
 			await waitFor(() =>
 				expect(mockCreateArtifactComment).toHaveBeenCalledWith(
@@ -1204,459 +1195,12 @@ describe("DocumentBody", () => {
 					"conv-1",
 				),
 			);
-			// A plain comment never asks Alfy.
-			expect(mockAskAlfyInComment).not.toHaveBeenCalled();
-			// Refreshed at least once after the post (initial load + refresh).
-			expect(mockFetchArtifact).toHaveBeenCalledTimes(2);
-			// rd/review-2-5.md:217-222 — fed into the one shared announcer.
-			expect(screen.getByTestId("document-announcer")).toHaveTextContent(
-				"Comment added.",
-			);
-		});
-
-		it("asks Alfy after posting a comment that mentions @Alfy", async () => {
-			mockCreateArtifactComment.mockResolvedValue(
-				commentFixture({ body: "@Alfy change it." }),
-			);
-			mockAskAlfyInComment.mockResolvedValue({
-				outcome: "applied",
-				applied: 1,
-				refused: 0,
-				version: 2,
-				reply: commentFixture({
-					id: "comment-2",
-					author: "alfy",
-					body: "Done.",
-				}),
-			});
-			mockFetchArtifact.mockResolvedValue(ARTIFACT_DETAIL());
-
-			render(DocumentBody, {
-				artifactId: "artifact-1",
-				kind: "document",
-				title: "Trip plan",
-				body: null,
-			});
-			await waitFor(() =>
-				expect(mockCreateDocumentEditor).toHaveBeenCalledTimes(1),
-			);
-
-			mockReadSelectionAnchorContext.mockReturnValue({
-				blockId: "p1",
-				quote: "Hello",
-				prefix: "",
-				suffix: ".",
-				rect: { top: 0, left: 0, right: 0, bottom: 0 },
-			});
-			(latestEditor().options.onSelectionUpdate as () => void)();
-			await waitFor(() =>
-				expect(screen.getByTestId("selection-bubble")).toBeInTheDocument(),
-			);
-
-			await fireEvent.click(screen.getByRole("button", { name: "Comment" }));
-			const textbox = screen.getByRole("textbox") as HTMLTextAreaElement;
-			await fireEvent.input(textbox, {
-				target: { value: "@Alfy change it." },
-			});
-			await fireEvent.click(screen.getByRole("button", { name: "Ask Alfy" }));
-
-			await waitFor(() =>
-				expect(mockAskAlfyInComment).toHaveBeenCalledWith(
-					"artifact-1",
-					"comment-1",
-					null,
-				),
-			);
-			// rd/review-2-5.md:217-222 — Alfy's own reply landing is fed into the
-			// one shared announcer, overwriting the earlier "Comment added."
-			await waitFor(() =>
+			await waitFor(() => {
+				expect(screen.getByText("Too early?")).toBeInTheDocument();
 				expect(screen.getByTestId("document-announcer")).toHaveTextContent(
-					"Alfy replied.",
-				),
-			);
-		});
-
-		// F14 (ruling 77): the comment is posted and the composer closes at once; Alfy's
-		// reply is awaited behind it, with the thread saying so, and asked only once.
-		it("closes the composer when the comment is posted, not when Alfy has answered, and asks Alfy once", async () => {
-			// The new thread is brought into view in the column (jsdom has no layout).
-			Element.prototype.scrollIntoView = vi.fn();
-			mockCreateArtifactComment.mockResolvedValue(
-				commentFixture({ body: "@Alfy change it." }),
-			);
-			let answer: (value: unknown) => void = () => {};
-			mockAskAlfyInComment.mockReturnValue(
-				new Promise((resolve) => {
-					answer = resolve;
-				}),
-			);
-			mockFetchArtifact.mockResolvedValue(
-				ARTIFACT_DETAIL({}, [commentFixture({ body: "@Alfy change it." })]),
-			);
-
-			render(DocumentBody, {
-				artifactId: "artifact-1",
-				kind: "document",
-				title: "Trip plan",
-				body: null,
-			});
-			await waitFor(() =>
-				expect(mockCreateDocumentEditor).toHaveBeenCalledTimes(1),
-			);
-			mockReadSelectionAnchorContext.mockReturnValue({
-				blockId: "p1",
-				quote: "Hello",
-				prefix: "",
-				suffix: ".",
-				rect: { top: 0, left: 0, right: 0, bottom: 0 },
-			});
-			(latestEditor().options.onSelectionUpdate as () => void)();
-			await waitFor(() =>
-				expect(screen.getByTestId("selection-bubble")).toBeInTheDocument(),
-			);
-			await fireEvent.click(screen.getByRole("button", { name: "Comment" }));
-			await fireEvent.input(screen.getByRole("textbox"), {
-				target: { value: "@Alfy change it." },
-			});
-			await fireEvent.click(screen.getByRole("button", { name: "Ask Alfy" }));
-
-			// Alfy has not answered: the composer is gone, and the thread says it is replying.
-			await waitFor(() =>
-				expect(screen.queryByTestId("selection-bubble")).toBeNull(),
-			);
-			expect(mockAskAlfyInComment).toHaveBeenCalledTimes(1);
-			expect(await screen.findByText("Alfy is replying…")).toBeInTheDocument();
-			expect(screen.getByRole("button", { name: "Reply" })).toBeDisabled();
-
-			answer({
-				outcome: "replied",
-				applied: 0,
-				refused: 0,
-				version: 1,
-				reply: commentFixture({
-					id: "comment-2",
-					author: "alfy",
-					body: "Done.",
-				}),
-			});
-			await waitFor(() =>
-				expect(screen.queryByText("Alfy is replying…")).toBeNull(),
-			);
-			expect(mockAskAlfyInComment).toHaveBeenCalledTimes(1);
-		});
-
-		it("reloads the editor's content once Alfy's reply bumps the version", async () => {
-			mockCreateArtifactComment.mockResolvedValue(
-				commentFixture({ body: "@Alfy change it." }),
-			);
-			mockAskAlfyInComment.mockResolvedValue({
-				outcome: "applied",
-				applied: 1,
-				refused: 0,
-				version: 2,
-				reply: commentFixture({
-					id: "comment-2",
-					author: "alfy",
-					body: "Done.",
-				}),
-			});
-			mockFetchArtifact
-				.mockResolvedValueOnce(ARTIFACT_DETAIL())
-				.mockResolvedValueOnce(ARTIFACT_DETAIL())
-				.mockResolvedValueOnce(
-					ARTIFACT_DETAIL({ body: "<!--b:p1-->\nGoodbye.", versionNumber: 2 }),
+					"Note added.",
 				);
-
-			render(DocumentBody, {
-				artifactId: "artifact-1",
-				kind: "document",
-				title: "Trip plan",
-				body: null,
 			});
-			await waitFor(() =>
-				expect(mockCreateDocumentEditor).toHaveBeenCalledTimes(1),
-			);
-
-			mockReadSelectionAnchorContext.mockReturnValue({
-				blockId: "p1",
-				quote: "Hello",
-				prefix: "",
-				suffix: ".",
-				rect: { top: 0, left: 0, right: 0, bottom: 0 },
-			});
-			(latestEditor().options.onSelectionUpdate as () => void)();
-			await waitFor(() =>
-				expect(screen.getByTestId("selection-bubble")).toBeInTheDocument(),
-			);
-			await fireEvent.click(screen.getByRole("button", { name: "Comment" }));
-			await fireEvent.input(screen.getByRole("textbox"), {
-				target: { value: "@Alfy change it." },
-			});
-			await fireEvent.click(screen.getByRole("button", { name: "Ask Alfy" }));
-
-			await waitFor(() =>
-				expect(mockLoadMarkdown).toHaveBeenCalledWith(
-					expect.anything(),
-					"<!--b:p1-->\nGoodbye.",
-				),
-			);
-		});
-
-		it("marks the thread's own anchored block once an @Alfy reply applies (T8 live, the same marks path)", async () => {
-			mockCreateArtifactComment.mockResolvedValue(
-				commentFixture({ body: "@Alfy change it." }),
-			);
-			mockAskAlfyInComment.mockResolvedValue({
-				outcome: "applied",
-				applied: 1,
-				refused: 0,
-				version: 2,
-				reply: commentFixture({
-					id: "comment-2",
-					author: "alfy",
-					body: "Done.",
-				}),
-			});
-			mockFetchArtifact
-				.mockResolvedValueOnce(ARTIFACT_DETAIL())
-				.mockResolvedValueOnce(ARTIFACT_DETAIL())
-				.mockResolvedValueOnce(
-					ARTIFACT_DETAIL({ body: "<!--b:p1-->\nGoodbye.", versionNumber: 2 }),
-				);
-			mockApplyAlfyChanges.mockReturnValue([
-				{
-					changeId: "alfy-comment-comment-1",
-					blockId: "p1",
-					blockLabel: "Hello.",
-					previousMarkdown: "Hello.",
-				},
-			]);
-
-			render(DocumentBody, {
-				artifactId: "artifact-1",
-				kind: "document",
-				title: "Trip plan",
-				body: null,
-			});
-			await waitFor(() =>
-				expect(mockCreateDocumentEditor).toHaveBeenCalledTimes(1),
-			);
-
-			mockReadSelectionAnchorContext.mockReturnValue({
-				blockId: "p1",
-				quote: "Hello",
-				prefix: "",
-				suffix: ".",
-				rect: { top: 0, left: 0, right: 0, bottom: 0 },
-			});
-			(latestEditor().options.onSelectionUpdate as () => void)();
-			await waitFor(() =>
-				expect(screen.getByTestId("selection-bubble")).toBeInTheDocument(),
-			);
-			await fireEvent.click(screen.getByRole("button", { name: "Comment" }));
-			await fireEvent.input(screen.getByRole("textbox"), {
-				target: { value: "@Alfy change it." },
-			});
-			await fireEvent.click(screen.getByRole("button", { name: "Ask Alfy" }));
-
-			await waitFor(() =>
-				expect(mockApplyAlfyChanges).toHaveBeenCalledTimes(1),
-			);
-			// The comment's OWN anchored block (p1, from `commentFixture()`) is
-			// what gets marked, as a whole-block `replaceBlock` — the browser is
-			// never told which of the three op kinds the server actually ran.
-			const [, reconstructed, patchSet] = mockApplyAlfyChanges.mock.calls[0];
-			expect(patchSet.ops).toEqual([
-				expect.objectContaining({ kind: "replaceBlock", blockId: "p1" }),
-			]);
-			expect(reconstructed.outcomes).toEqual([
-				expect.objectContaining({ blockId: "p1", status: "applied" }),
-			]);
-			// Wave 2.5 Step 10: the pill is a ProseMirror widget decoration now,
-			// pushed into the (mocked) editor through `setChangePills` rather than
-			// rendered by DocumentBody's own template — `mockSetChangePills`'s own
-			// most recent call is the pill's own source of truth here.
-			await waitFor(() =>
-				expect(mockSetChangePills).toHaveBeenCalledWith(
-					expect.anything(),
-					expect.arrayContaining([
-						expect.objectContaining({ status: "pending" }),
-					]),
-				),
-			);
-		});
-
-		it("never asks for marks when the @Alfy reply only answered (nothing changed)", async () => {
-			mockCreateArtifactComment.mockResolvedValue(
-				commentFixture({ body: "@Alfy is this a good idea?" }),
-			);
-			mockAskAlfyInComment.mockResolvedValue({
-				outcome: "answered",
-				applied: 0,
-				refused: 0,
-				version: 1,
-				reply: commentFixture({
-					id: "comment-2",
-					author: "alfy",
-					body: "Yes, looks good.",
-				}),
-			});
-			mockFetchArtifact.mockResolvedValue(ARTIFACT_DETAIL());
-
-			render(DocumentBody, {
-				artifactId: "artifact-1",
-				kind: "document",
-				title: "Trip plan",
-				body: null,
-			});
-			await waitFor(() =>
-				expect(mockCreateDocumentEditor).toHaveBeenCalledTimes(1),
-			);
-
-			mockReadSelectionAnchorContext.mockReturnValue({
-				blockId: "p1",
-				quote: "Hello",
-				prefix: "",
-				suffix: ".",
-				rect: { top: 0, left: 0, right: 0, bottom: 0 },
-			});
-			(latestEditor().options.onSelectionUpdate as () => void)();
-			await waitFor(() =>
-				expect(screen.getByTestId("selection-bubble")).toBeInTheDocument(),
-			);
-			await fireEvent.click(screen.getByRole("button", { name: "Comment" }));
-			await fireEvent.input(screen.getByRole("textbox"), {
-				target: { value: "@Alfy is this a good idea?" },
-			});
-			await fireEvent.click(screen.getByRole("button", { name: "Ask Alfy" }));
-
-			await waitFor(() =>
-				expect(mockAskAlfyInComment).toHaveBeenCalledTimes(1),
-			);
-			expect(mockApplyAlfyChanges).not.toHaveBeenCalled();
-			expect(mockSetChangePills).not.toHaveBeenCalledWith(
-				expect.anything(),
-				expect.arrayContaining([expect.anything()]),
-			);
-		});
-
-		it("shows 'Alfy is writing' in place on the target block for at least 600ms, even when the reply is instant", async () => {
-			mockCreateArtifactComment.mockResolvedValue(
-				commentFixture({ body: "@Alfy change it." }),
-			);
-			// Resolves on the very next microtask — the fastest a real call
-			// could ever settle — so only the 600ms floor keeps it visible.
-			mockAskAlfyInComment.mockResolvedValue({
-				outcome: "answered",
-				applied: 0,
-				refused: 0,
-				version: 1,
-				reply: commentFixture({
-					id: "comment-2",
-					author: "alfy",
-					body: "Done.",
-				}),
-			});
-			mockFetchArtifact.mockResolvedValue(ARTIFACT_DETAIL());
-
-			// Setup (mount, selection) runs under REAL timers — only the final
-			// send is measured under fake ones, so `waitFor`'s own internal
-			// polling never has to interact with faked time.
-			render(DocumentBody, {
-				artifactId: "artifact-1",
-				kind: "document",
-				title: "Trip plan",
-				body: null,
-			});
-			await waitFor(() =>
-				expect(mockCreateDocumentEditor).toHaveBeenCalledTimes(1),
-			);
-
-			mockReadSelectionAnchorContext.mockReturnValue({
-				blockId: "p1",
-				quote: "Hello",
-				prefix: "",
-				suffix: ".",
-				rect: { top: 0, left: 0, right: 0, bottom: 0 },
-			});
-			(latestEditor().options.onSelectionUpdate as () => void)();
-			await waitFor(() =>
-				expect(screen.getByTestId("selection-bubble")).toBeInTheDocument(),
-			);
-			await fireEvent.click(screen.getByRole("button", { name: "Comment" }));
-			await fireEvent.input(screen.getByRole("textbox"), {
-				target: { value: "@Alfy change it." },
-			});
-
-			vi.useFakeTimers();
-			try {
-				await fireEvent.click(screen.getByRole("button", { name: "Ask Alfy" }));
-				// Flushes the already-resolved mock promise chain
-				// (postComment -> maybeAskAlfy -> askAlfyInComment ->
-				// refreshAfterCommentChange) without advancing past the 600ms
-				// floor itself.
-				await vi.advanceTimersByTimeAsync(0);
-
-				expect(mockSetAlfyWritingBlock).toHaveBeenCalledWith(
-					expect.anything(),
-					{ blockId: "p1", tagLabel: "Alfy is writing…" },
-				);
-				// The reply has already settled, but the in-place decoration must
-				// still be showing — never cleared before the 600ms floor.
-				expect(mockSetAlfyWritingBlock).not.toHaveBeenCalledWith(
-					expect.anything(),
-					null,
-				);
-
-				await vi.advanceTimersByTimeAsync(599);
-				expect(mockSetAlfyWritingBlock).not.toHaveBeenCalledWith(
-					expect.anything(),
-					null,
-				);
-
-				await vi.advanceTimersByTimeAsync(1);
-				expect(mockSetAlfyWritingBlock).toHaveBeenLastCalledWith(
-					expect.anything(),
-					null,
-				);
-			} finally {
-				vi.useRealTimers();
-			}
-		});
-
-		it("resolves a comment through the margin's own action", async () => {
-			mockFetchArtifact.mockResolvedValue(
-				ARTIFACT_DETAIL({}, [commentFixture()]),
-			);
-			mockResolveArtifactComment.mockResolvedValue(undefined);
-
-			render(DocumentBody, {
-				artifactId: "artifact-1",
-				kind: "document",
-				title: "Trip plan",
-				body: null,
-				conversationId: "conv-1",
-			});
-			await waitFor(() =>
-				expect(screen.getByText("Too early?")).toBeInTheDocument(),
-			);
-
-			await fireEvent.click(screen.getByRole("button", { name: "Resolve" }));
-
-			await waitFor(() =>
-				expect(mockResolveArtifactComment).toHaveBeenCalledWith(
-					"artifact-1",
-					"comment-1",
-					true,
-					"conv-1",
-				),
-			);
-			// rd/review-2-5.md:217-222 — fed into the one shared announcer.
-			await waitFor(() =>
-				expect(screen.getByTestId("document-announcer")).toHaveTextContent(
-					"Comment resolved.",
-				),
-			);
 		});
 	});
 
@@ -1849,6 +1393,7 @@ describe("DocumentBody", () => {
 		it("hands the header a toggleComments trigger that opens the phone sheet, and closes it again", async () => {
 			mockViewportState.isPhone = true;
 			const registerPanelActions = vi.fn();
+			const onCommentsShownChange = vi.fn();
 			render(DocumentBody, {
 				artifactId: "artifact-1",
 				kind: "document",
@@ -1856,6 +1401,7 @@ describe("DocumentBody", () => {
 				body: null,
 				conversationId: "conv-1",
 				registerPanelActions,
+				onCommentsShownChange,
 			});
 			await waitFor(() =>
 				expect(mockCreateDocumentEditor).toHaveBeenCalledTimes(1),
@@ -1867,15 +1413,17 @@ describe("DocumentBody", () => {
 			actions.toggleComments();
 
 			expect(
-				await screen.findByRole("dialog", { name: "Comments" }),
+				await screen.findByRole("dialog", { name: "Notes" }),
 			).toBeInTheDocument();
 
 			// One toggle, not a second way in: the same trigger closes it.
 			actions.toggleComments();
-			await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+			await waitFor(() =>
+				expect(onCommentsShownChange).toHaveBeenLastCalledWith(false),
+			);
 		});
 
-		it("reports the open (non-resolved) comment count, across every tab", async () => {
+		it("reports all Notes, including old resolved threads", async () => {
 			mockFetchArtifact.mockResolvedValue(
 				ARTIFACT_DETAIL({}, [
 					{
@@ -1913,7 +1461,7 @@ describe("DocumentBody", () => {
 			});
 
 			await waitFor(() =>
-				expect(onCommentCountChange).toHaveBeenLastCalledWith(1),
+				expect(onCommentCountChange).toHaveBeenLastCalledWith(2),
 			);
 		});
 
@@ -1962,7 +1510,7 @@ describe("DocumentBody", () => {
 			await fireEvent.click(span);
 
 			expect(
-				await screen.findByRole("dialog", { name: "Comments" }),
+				await screen.findByRole("dialog", { name: "Notes" }),
 			).toBeInTheDocument();
 		});
 	});
@@ -2053,70 +1601,6 @@ describe("DocumentBody", () => {
 			expect(localStorage.getItem("documentCommentsRailHidden")).toBe("false");
 		});
 
-		// G2-B: the Open/All choice used to live in the mounted list, so switching
-		// the column off and on (or closing and reopening the drawer) put it back
-		// to Open and hid the resolved threads the reader had just asked to see.
-		it("keeps the Open/All choice when the column is switched off and on again", async () => {
-			mockFetchArtifact.mockResolvedValue(
-				ARTIFACT_DETAIL({ body: TEXT }, [
-					TWO_THREADS[0],
-					{ ...TWO_THREADS[1], status: "resolved" },
-				]),
-			);
-			const registerPanelActions = vi.fn();
-			mount({ registerPanelActions });
-			await waitFor(() => expect(registerPanelActions).toHaveBeenCalled());
-			await fireEvent.click(
-				await screen.findByRole("button", { name: "1 resolved" }),
-			);
-			expect(
-				screen.getByRole("button", { name: "Show open only" }),
-			).toBeInTheDocument();
-
-			const actions = registerPanelActions.mock.calls.at(-1)?.[0];
-			actions.toggleComments();
-			await waitFor(() =>
-				expect(document.querySelector(".document-content-rail")).toBeNull(),
-			);
-			actions.toggleComments();
-			await waitFor(() =>
-				expect(document.querySelector(".document-content-rail")).not.toBeNull(),
-			);
-			expect(
-				screen.getByRole("button", { name: "Show open only" }),
-			).toBeInTheDocument();
-		});
-
-		it("keeps the Open/All choice when the drawer is closed and opened again", async () => {
-			stubPanelWidth(600);
-			mockFetchArtifact.mockResolvedValue(
-				ARTIFACT_DETAIL({ body: TEXT }, [
-					TWO_THREADS[0],
-					{ ...TWO_THREADS[1], status: "resolved" },
-				]),
-			);
-			const registerPanelActions = vi.fn();
-			mount({ registerPanelActions });
-			await waitFor(() => expect(registerPanelActions).toHaveBeenCalled());
-			const actions = registerPanelActions.mock.calls.at(-1)?.[0];
-			actions.toggleComments();
-			await fireEvent.click(
-				await screen.findByRole("button", { name: "1 resolved" }),
-			);
-			expect(
-				screen.getByRole("button", { name: "Show open only" }),
-			).toBeInTheDocument();
-
-			actions.toggleComments();
-			await waitFor(() =>
-				expect(screen.queryByTestId("comments-drawer")).toBeNull(),
-			);
-			actions.toggleComments();
-			expect(
-				await screen.findByRole("button", { name: "Show open only" }),
-			).toBeInTheDocument();
-		});
-
 		it("starts hidden when this device switched the column off", async () => {
 			documentCommentsRailHidden.set(true);
 			const registerPanelActions = vi.fn();
@@ -2158,7 +1642,7 @@ describe("DocumentBody", () => {
 			).toBe("270px");
 		});
 
-		it("on a panel too narrow for both, shows no inline column: the toggle opens and closes a drawer, one surface at a time", async () => {
+		it("on a panel too narrow for both, shows no inline column: the toggle opens and closes Notes, one surface at a time", async () => {
 			stubPanelWidth(600);
 			const registerPanelActions = vi.fn();
 			const onCommentsShownChange = vi.fn();
@@ -2172,22 +1656,23 @@ describe("DocumentBody", () => {
 				expect(mockCreateDocumentEditor).toHaveBeenCalledTimes(1),
 			);
 			expect(document.querySelector(".document-content-rail")).toBeNull();
-			expect(screen.queryByTestId("comments-drawer")).toBeNull();
+			expect(screen.queryByRole("dialog", { name: "Notes" })).toBeNull();
 			await waitFor(() =>
 				expect(onCommentsShownChange).toHaveBeenLastCalledWith(false),
 			);
 
 			actions.toggleComments();
-			expect(await screen.findByTestId("comments-drawer")).toBeInTheDocument();
+			expect(
+				await screen.findByRole("dialog", { name: "Notes" }),
+			).toBeInTheDocument();
 			expect(onCommentsShownChange).toHaveBeenLastCalledWith(true);
 			// Never a second copy beside the first.
-			expect(screen.getAllByTestId("margin-panel-list")).toHaveLength(1);
+			expect(screen.getAllByTestId("document-notes-list")).toHaveLength(1);
 
 			actions.toggleComments();
 			await waitFor(() =>
-				expect(screen.queryByTestId("comments-drawer")).toBeNull(),
+				expect(onCommentsShownChange).toHaveBeenLastCalledWith(false),
 			);
-			expect(onCommentsShownChange).toHaveBeenLastCalledWith(false);
 		});
 
 		it("clicking highlighted words brings a switched-off column back", async () => {
@@ -2216,7 +1701,7 @@ describe("DocumentBody", () => {
 			// The request is consumed once the column has been shown, not left
 			// to steal focus the next time it is toggled back on.
 			await waitFor(() =>
-				expect(screen.getByTestId("margin-panel-list")).toBeInTheDocument(),
+				expect(screen.getByTestId("document-notes-list")).toBeInTheDocument(),
 			);
 		});
 
@@ -2290,7 +1775,7 @@ describe("DocumentBody", () => {
 					expect(mockCreateDocumentEditor).toHaveBeenCalledTimes(1),
 				);
 				await waitFor(() =>
-					expect(screen.getAllByTestId("margin-comment")).toHaveLength(2),
+					expect(screen.getAllByTestId("document-note")).toHaveLength(2),
 				);
 				const host = document.querySelector(
 					".document-editor-host",
@@ -2340,7 +1825,7 @@ describe("DocumentBody", () => {
 			}
 			function cardOf(id: string): HTMLElement {
 				return document.querySelector(
-					`[data-testid="margin-comment"][data-comment-id="${id}"]`,
+					`[data-comment-id="${id}"] [data-testid="document-note"]`,
 				) as HTMLElement;
 			}
 
@@ -2354,10 +1839,12 @@ describe("DocumentBody", () => {
 				await fireEvent.scroll(scroller);
 
 				await waitFor(() => expect(activeArgs()).toBe("c2"));
-				expect(cardOf("c2").className).toContain("is-active");
-				expect(cardOf("c1").className).not.toContain("is-active");
+				expect(cardOf("c2").className).toContain("is-current");
+				expect(cardOf("c1").className).not.toContain("is-current");
 				expect(scrollIntoView).toHaveBeenCalledTimes(1);
-				expect(scrollIntoView.mock.instances[0]).toBe(cardOf("c2"));
+				expect(scrollIntoView.mock.instances[0]).toBe(
+					cardOf("c2").parentElement,
+				);
 			});
 
 			it("moves on to the next thread as the reader scrolls past the first", async () => {
@@ -2394,7 +1881,7 @@ describe("DocumentBody", () => {
 				const { spans, scroller } = await mountWithHighlights();
 				spanOf(spans, "c1").getClientRects = rectsOf(420, 440);
 				spanOf(spans, "c2").getClientRects = rectsOf(150, 170);
-				await fireEvent.pointerEnter(screen.getByTestId("margin-panel-list"));
+				await fireEvent.pointerEnter(screen.getByTestId("document-notes-list"));
 
 				await fireEvent.scroll(scroller);
 
@@ -2410,9 +1897,9 @@ describe("DocumentBody", () => {
 				await fireEvent.scroll(scroller);
 				await waitFor(() => expect(activeArgs()).toBe("c2"));
 
-				await fireEvent.mouseEnter(cardOf("c1"));
+				await fireEvent.pointerEnter(cardOf("c1").parentElement as HTMLElement);
 				await waitFor(() => expect(activeArgs()).toBe("c1"));
-				await fireEvent.mouseLeave(cardOf("c1"));
+				await fireEvent.pointerLeave(cardOf("c1").parentElement as HTMLElement);
 				await waitFor(() => expect(activeArgs()).toBe("c2"));
 			});
 

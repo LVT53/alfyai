@@ -368,7 +368,7 @@ describe("extensions: CommentAnchors (redesign §3.2, Wave 2.5 Step 7)", () => {
 			).find();
 			expect(decorations).toHaveLength(1);
 			const attrs = decorationAttrs(decorations[0]);
-			expect(attrs.class).toBe("comment-anchor");
+			expect(attrs.class).toBe("comment-anchor note-mark");
 			expect(attrs["data-comment-anchor-id"]).toBe("c1");
 			expect(attrs.tabindex).toBe("0");
 			expect(attrs.role).toBe("button");
@@ -394,8 +394,10 @@ describe("extensions: CommentAnchors (redesign §3.2, Wave 2.5 Step 7)", () => {
 					return [attrs["data-comment-anchor-id"], attrs] as const;
 				}),
 			);
-			expect(byId.get("c1")?.class).toBe("comment-anchor is-active");
-			expect(byId.get("c2")?.class).toBe("comment-anchor is-resolved");
+			expect(byId.get("c1")?.class).toBe("comment-anchor note-mark is-active");
+			expect(byId.get("c2")?.class).toBe(
+				"comment-anchor note-mark is-resolved",
+			);
 			expect(byId.get("c2")?.tabindex).toBeUndefined();
 			expect(byId.get("c2")?.role).toBeUndefined();
 			editor.destroy();

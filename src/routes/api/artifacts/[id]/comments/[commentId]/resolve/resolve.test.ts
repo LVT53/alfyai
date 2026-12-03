@@ -63,6 +63,7 @@ describe("POST /api/artifacts/[id]/comments/[commentId]/resolve", () => {
 			commentId: "comment-1",
 			conversationId: "conv-1",
 			resolved: true,
+			canvasOnly: true,
 		});
 	});
 

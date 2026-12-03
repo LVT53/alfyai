@@ -123,7 +123,7 @@ export function commentAnchorTargets(
  * badges count), falling back to the block its words are in now when that
  * one is gone. `null` for a document without tabs, or a thread with neither.
  */
-export function tabIdForComment(
+function tabIdForComment(
 	comment: ArtifactComment,
 	resolution: AnchorResolution | undefined,
 	blockIdToTabId: Map<string, string>,
