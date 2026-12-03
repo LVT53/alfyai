@@ -186,7 +186,8 @@ const knowledgeDict = {
 		"fileHistory.compare": "Compare with now",
 		"fileHistory.restore": "Restore",
 		"fileHistory.restoreThis": "Restore this version",
-		"fileHistory.restored": "Restored as version {n}.",
+		"fileHistory.restored":
+			"Restored version {from} as version {n}. Nothing was lost.",
 		"fileHistory.restoredFrom": "Restored from version {n}",
 		"fileHistory.openCurrent": "Open current version",
 		"fileHistory.restoreExplanation":
@@ -934,7 +935,8 @@ const knowledgeDict = {
 		"fileHistory.compare": "Összehasonlítás a mostanival",
 		"fileHistory.restore": "Visszaállítás",
 		"fileHistory.restoreThis": "Változat visszaállítása",
-		"fileHistory.restored": "Visszaállítva {n}. változatként.",
+		"fileHistory.restored":
+			"A(z) {from}. változat visszaállítva {n}. változatként. Minden korábbi változat megmaradt.",
 		"fileHistory.restoredFrom": "Visszaállítva a(z) {n}. változatból",
 		"fileHistory.openCurrent": "A jelenlegi változat megnyitása",
 		"fileHistory.restoreExplanation":

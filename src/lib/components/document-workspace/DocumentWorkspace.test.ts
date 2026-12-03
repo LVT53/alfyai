@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import { fireEvent, screen, waitFor, within } from "@testing-library/svelte";
 import { tick } from "svelte";
+import { get } from "svelte/store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ARTIFACT_BODIES } from "$lib/components/artifacts/artifact-bodies";
 import type { DocumentWorkspaceItem } from "$lib/server/services/knowledge/types";
+import { clearToasts, toasts } from "$lib/stores/toast";
 import { MOTION_EASING } from "$lib/utils/motion";
 import { fakeFlush } from "./__fixtures__/fake-flush";
 import {
@@ -1165,9 +1167,15 @@ describe("DocumentWorkspace", () => {
 		await fireEvent.click(
 			panel.getByRole("button", { name: "Restore this version" }),
 		);
-		expect(
-			await panel.findByText("Restored as version 3."),
-		).toBeInTheDocument();
+		expect(await panel.findByText("Version 3")).toBeInTheDocument();
+		const notices = get(toasts);
+		clearToasts();
+		expect(notices).toEqual([
+			expect.objectContaining({
+				type: "success",
+				message: "Restored version 1 as version 3. Nothing was lost.",
+			}),
+		]);
 		expect(panel.getByText("Version 2")).toBeInTheDocument();
 		expect(panel.getByText("Version 1")).toBeInTheDocument();
 		expect(fetch).toHaveBeenCalledWith(
