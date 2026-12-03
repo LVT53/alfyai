@@ -72,10 +72,14 @@ const EFFECTIVE_CONFIG_RESOLVED_FROM_LABEL: Record<
 	unresolved: "admin.effectiveConfig.models.resolvedFrom.unresolved",
 };
 
-type Translate = (key: I18nKey, params?: Record<string, string | number>) => string;
+type Translate = (
+	key: I18nKey,
+	params?: Record<string, string | number>,
+) => string;
 
 function toolName(name: string, translate: Translate) {
-	if (name === "document_extraction") return translate("admin.system.integrations.documentExtraction");
+	if (name === "document_extraction")
+		return translate("admin.system.integrations.documentExtraction");
 	if (name === "map_route") return translate("admin.toolHealth.routePlanning");
 	if (name === "run_python") return translate("admin.toolHealth.calculation");
 	const key = getHumanReadableToolNameKey(name);
@@ -84,14 +88,23 @@ function toolName(name: string, translate: Translate) {
 
 function diagnosticDetail(detail: string | null, translate: Translate) {
 	if (!detail) return "—";
-	return detail.split(" · ").map((part) => {
-		if (part === "not configured") return translate("admin.toolHealth.status.unconfigured");
-		if (part === "not probed") return translate("admin.toolHealth.notChecked");
-		if (part.startsWith("connection count unavailable")) return translate("admin.toolHealth.noCount");
-		if (part.includes("ECONNREFUSED")) return translate("admin.toolHealth.refused");
-		const connected = /^(\d+) connected$/.exec(part);
-		return connected ? translate("admin.toolHealth.connectedCount", { count: connected[1] }) : part;
-	}).join(" · ");
+	return detail
+		.split(" · ")
+		.map((part) => {
+			if (part === "not configured")
+				return translate("admin.toolHealth.status.unconfigured");
+			if (part === "not probed")
+				return translate("admin.toolHealth.notChecked");
+			if (part.startsWith("connection count unavailable"))
+				return translate("admin.toolHealth.noCount");
+			if (part.includes("ECONNREFUSED"))
+				return translate("admin.toolHealth.refused");
+			const connected = /^(\d+) connected$/.exec(part);
+			return connected
+				? translate("admin.toolHealth.connectedCount", { count: connected[1] })
+				: part;
+		})
+		.join(" · ");
 }
 
 function formatCheckedAt(iso: string): string {
