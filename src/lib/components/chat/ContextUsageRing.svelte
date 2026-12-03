@@ -107,8 +107,8 @@ async function startNewChat() {
 
 <button
 	type="button"
-	class="btn-icon-bare room-ring"
-	class:room-ring--warning={almostFull}
+	class="btn-icon-bare is-accent room-ring"
+	class:is-warning={almostFull}
 	bind:this={trigger}
 	use:spotlightTarget={"composer.room"}
 	aria-label={tooltip}
@@ -162,13 +162,6 @@ async function startNewChat() {
 </Menu>
 
 <style>
-	.room-ring {
-		flex: none;
-		color: var(--accent-text);
-	}
-	.room-ring--warning {
-		color: var(--warning-text);
-	}
 	.room-ring__graphic {
 		fill: none;
 		stroke-width: 2.5;

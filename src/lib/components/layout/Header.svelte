@@ -218,7 +218,7 @@ function confirmDelete() {
 				<button type="button" class="btn-icon-bare btn-icon--touch col-start-3"
 					data-testid="incognito-arm-phone"
 					onclick={() => landingIncognitoArmed.update((armed) => !armed)}
-					class:header-incognito-armed={$landingIncognitoArmed}
+					class:is-accent={$landingIncognitoArmed}
 					aria-pressed={$landingIncognitoArmed}
 					aria-label={$t('chat.incognitoChip')} title={$t('chat.incognitoChip')}>
 					<VenetianMask size={20} strokeWidth={1.8} aria-hidden="true" />
@@ -307,7 +307,6 @@ function confirmDelete() {
 		border-bottom-style: dashed;
 	}
 
-	.header-incognito-armed { color: var(--accent-text); }
 
 	.header-title {
 		justify-self: center;

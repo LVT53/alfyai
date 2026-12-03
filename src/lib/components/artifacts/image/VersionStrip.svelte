@@ -173,7 +173,7 @@ $effect(() => {
 				{#if onAttachPicture}
 					<button
 						type="button"
-						class="btn-icon btn-sm btn-over-media attach"
+						class="btn-icon btn-icon--corner btn-over-media attach"
 						aria-label={$t('artifacts.image.attachNamed', { name: frame.label })}
 						title={$t('artifacts.image.card.attach')}
 						data-testid="image-version-attach"

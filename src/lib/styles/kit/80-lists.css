@@ -1042,3 +1042,8 @@
 	gap: var(--space-xs);
 	padding: var(--space-sm) var(--space-md) var(--space-xs);
 }
+
+/* An option replaced in place by an input keeps the same height when opened. */
+.list-row--option.list-row--editable {
+	padding-block: 0;
+}

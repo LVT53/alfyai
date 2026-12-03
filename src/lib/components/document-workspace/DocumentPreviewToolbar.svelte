@@ -115,7 +115,6 @@ function handlePageInputKeydown(event: KeyboardEvent) {
 				<label class="preview-toolbar-page-input-wrap">
 					<span>{pageLabel}</span>
 					<input
-						class:preview-toolbar-input-error={pageInputError}
 						class="input preview-toolbar-page-input"
 						type="text"
 						value={pageInputValue}
@@ -247,10 +246,6 @@ function handlePageInputKeydown(event: KeyboardEvent) {
 
 	.preview-toolbar-page-input {
 		width: 2.8rem;
-	}
-
-	.preview-toolbar-input-error {
-		border-color: var(--danger);
 	}
 
 	.preview-toolbar-page-total {

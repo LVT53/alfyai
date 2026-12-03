@@ -8,7 +8,7 @@ import {
 	seedImageItem,
 	startChatAs,
 } from "./artifact-tours-helpers";
-import { waitForStableBoundingBox } from "./helpers";
+import { waitForMotionToSettle, waitForStableBoundingBox } from "./helpers";
 
 /**
  * History for pictures (plan 2b T4): the panel's strip and History agree.
@@ -79,6 +79,21 @@ test.describe("History for pictures", () => {
 				// One frame per History moment: the first picture, Alfy's two changes
 				// (one moment, its newer picture), the picked take.
 				await expect(frames(page)).toHaveCount(3, { timeout: 15_000 });
+				const attach = page.getByTestId("image-version-attach").first();
+				if (mode.touch) {
+					await expect(attach).toBeHidden();
+				} else {
+					await expect(attach).toBeVisible();
+					const size = await attach.boundingBox();
+					expect(
+						size?.width,
+						"compact Attach target width",
+					).toBeGreaterThanOrEqual(24);
+					expect(
+						size?.height,
+						"compact Attach target height",
+					).toBeGreaterThanOrEqual(24);
+				}
 				const middle = frames(page).nth(1);
 				const versionId = await middle.getAttribute("data-version-id");
 				expect(versionId).toBeTruthy();
@@ -146,6 +161,26 @@ test.describe("History for pictures", () => {
 					"aria-pressed",
 					"true",
 				);
+
+				if (!mode.touch) {
+					const mark = history.getByTestId("image-body-mark");
+					const expectedInk = await mark.evaluate((element) => {
+						const probe = document.createElement("span");
+						probe.style.color = "var(--accent-text)";
+						element.append(probe);
+						const color = getComputedStyle(probe).color;
+						probe.remove();
+						return color;
+					});
+					await expect(mark).toHaveCSS("color", expectedInk);
+					const pressFill = await mark.evaluate(
+						(el) => getComputedStyle(el).backgroundColor,
+					);
+					await mark.hover();
+					await waitForMotionToSettle(page);
+					await expect(mark).toHaveCSS("color", expectedInk);
+					await expect(mark).not.toHaveCSS("background-color", pressFill);
+				}
 
 				// A real drag on the layer: a mouse on the desktop, a finger on the phone.
 				const box = await history

@@ -402,7 +402,7 @@ function takeKey(event: KeyboardEvent) {
 								{#if !needsSend}
 									<button
 										type="button"
-										class="btn-primary btn-sm btn-choice mini-send"
+										class="btn-primary btn-sm btn-icon-inline mini-send"
 										aria-label={$t('chat.ask.send')}
 										disabled={!interactive || !canSend}
 										data-testid="ask-line-send"
@@ -415,7 +415,7 @@ function takeKey(event: KeyboardEvent) {
 						{:else}
 							<button
 								type="button"
-								class="list-row list-row--option list-row--pick btn-choice opt own"
+								class="list-row list-row--option list-row--pick btn-choice list-row--editable opt own"
 								disabled={!interactive}
 								data-testid="ask-own-row"
 								onclick={() => focusLine(index)}
@@ -647,7 +647,6 @@ function takeKey(event: KeyboardEvent) {
 		align-items: center;
 		/* The height is the token's (see --ask-own-height), not the label's plus padding. */
 		min-height: var(--ask-own-height);
-		padding-block: 0;
 	}
 
 	.own-icon {
@@ -680,14 +679,6 @@ function takeKey(event: KeyboardEvent) {
 		min-width: 0;
 	}
 
-	.mini-send {
-		display: grid;
-		flex: none;
-		width: 26px;
-		height: 26px;
-		min-height: 0;
-		padding: 0;
-	}
 
 	.ask-foot {
 		display: flex;
@@ -760,17 +751,10 @@ function takeKey(event: KeyboardEvent) {
 			height: 44px;
 		}
 
-		.opt {
-			min-height: 44px;
-		}
 
 		/* iOS keeps the viewport steady while an answer is typed. */
 		.own-input { font-size: 16px; }
 
-		.mini-send {
-			width: 32px;
-			height: 32px;
-		}
 
 		.ask-foot {
 			padding: 6px 14px;

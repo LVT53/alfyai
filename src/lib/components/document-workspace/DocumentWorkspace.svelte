@@ -2489,7 +2489,7 @@ $effect(() => {
 					<Menu open trigger={atlasDownloadTrigger} label={$t('atlas.action.download')}
 						align="end" onClose={() => (atlasDownloadTrigger = null)}>
 						{#each options as option (option.key)}
-							<a class="menu-row" href={option.url} role="menuitem" download
+							<a class="menu-item" href={option.url} role="menuitem" download
 								onclick={(event) => {
 									atlasDownloadTrigger?.focus();
 									atlasDownloadTrigger = null;
@@ -2851,7 +2851,7 @@ $effect(() => {
 							{#if canJumpToSource(activeDocument)}
 								<button
 									type="button"
-									class="link link--muted workspace-title workspace-title-link"
+									class="link link--muted workspace-title-link"
 									onclick={() => onJumpToSource?.(activeDocument)}
 									title={$t('documentWorkspace.viewSourceMessage')}
 								>
@@ -3063,7 +3063,7 @@ $effect(() => {
 						{#if canJumpToSource(activeDocument)}
 							<button
 								type="button"
-								class="link link--muted workspace-title workspace-title-link"
+								class="link link--muted workspace-title-link"
 								onclick={() => onJumpToSource?.(activeDocument)}
 								title={$t('documentWorkspace.viewSourceMessage')}
 							>
@@ -3306,7 +3306,7 @@ $effect(() => {
 		white-space: nowrap;
 	}
 
-	.workspace-title span {
+	:is(.workspace-title,.workspace-title-link) span {
 		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;

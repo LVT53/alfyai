@@ -101,11 +101,11 @@ function reset() {
 			<span class="voice-knob-reset-room" aria-hidden="true"></span>
 		{/if}
 	</span>
-	<span class="voice-knob-range">
+	<span class="voice-knob-range range-centered-track">
 		<span class="voice-knob-notch" aria-hidden="true"></span>
 		<input
 			bind:this={input}
-			type="range"
+			class="range range--centered" type="range"
 			min={spec.min}
 			max={spec.max}
 			step={KNOB_STEP}
@@ -173,28 +173,6 @@ function reset() {
 		height: 40px;
 	}
 
-	/* The track and the change from normal, under the native input (whose own track is transparent). */
-	.voice-knob-range::before {
-		content: "";
-		position: absolute;
-		top: 12px;
-		right: var(--thumb);
-		left: var(--thumb);
-		z-index: 0;
-		height: 4px;
-		border-radius: 4px;
-		background: linear-gradient(
-			to right,
-			var(--border-default) 0,
-			var(--border-default) var(--from),
-			var(--accent) var(--from),
-			var(--accent) var(--to),
-			var(--border-default) var(--to),
-			var(--border-default) 100%
-		);
-		pointer-events: none;
-	}
-
 	/* Normal: a 2 × 16 px notch where the thumb's centre sits at 0. */
 	.voice-knob-notch {
 		position: absolute;
@@ -218,65 +196,6 @@ function reset() {
 		color: var(--text-muted);
 		font-size: 10.5px;
 		pointer-events: none;
-	}
-
-	input[type="range"] {
-		position: relative;
-		z-index: 1;
-		display: block;
-		width: 100%;
-		height: 28px;
-		margin: 0;
-		background: transparent;
-		appearance: none;
-		-webkit-appearance: none;
-		cursor: pointer;
-	}
-
-	input[type="range"]::-webkit-slider-runnable-track {
-		height: 4px;
-		border-radius: 4px;
-		background: transparent;
-	}
-
-	input[type="range"]::-moz-range-track {
-		height: 4px;
-		border-radius: 4px;
-		background: transparent;
-	}
-
-	input[type="range"]::-webkit-slider-thumb {
-		width: 18px;
-		height: 18px;
-		margin-top: -7px;
-		border: 2px solid var(--accent);
-		border-radius: 50%;
-		background: var(--surface-elevated);
-		box-shadow: var(--shadow-sm);
-		-webkit-appearance: none;
-		appearance: none;
-	}
-
-	input[type="range"]::-moz-range-thumb {
-		width: 16px;
-		height: 16px;
-		border: 2px solid var(--accent);
-		border-radius: 50%;
-		background: var(--surface-elevated);
-	}
-
-	input[type="range"]:focus-visible {
-		outline: none;
-	}
-
-	input[type="range"]:focus-visible::-webkit-slider-thumb {
-		outline: 2px solid var(--border-focus);
-		outline-offset: 2px;
-	}
-
-	input[type="range"]:focus-visible::-moz-range-thumb {
-		outline: 2px solid var(--border-focus);
-		outline-offset: 2px;
 	}
 
 	/* A phone: the name and the word share a line, the range sits below, the thumb is 24 px. */
@@ -316,19 +235,5 @@ function reset() {
 			top: 35px;
 		}
 
-		input[type="range"] {
-			height: 36px;
-		}
-
-		input[type="range"]::-webkit-slider-thumb {
-			width: 24px;
-			height: 24px;
-			margin-top: -10px;
-		}
-
-		input[type="range"]::-moz-range-thumb {
-			width: 20px;
-			height: 20px;
-		}
 	}
 </style>
