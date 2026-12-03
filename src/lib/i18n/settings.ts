@@ -667,10 +667,13 @@ const settingsDict = {
 		"admin.toolHealth.refreshing": "Checking…",
 		"admin.toolHealth.status.degraded": "Degraded",
 		"admin.toolHealth.perPerson": "Per-person connection",
+		"admin.toolHealth.routePlanning": "Route planning",
+		"admin.toolHealth.calculation": "Calculations",
 		"admin.toolHealth.connectedCount": "Connected accounts: {count}",
 		"admin.toolHealth.noCount": "Connection count unavailable",
 		"admin.toolHealth.notChecked": "Not checked",
-		"admin.toolHealth.refused": "The service refused the connection. Check its address and try again.",
+		"admin.toolHealth.refused":
+			"The service refused the connection. Check its address and try again.",
 		"analytics.sortBy": "Sort by",
 		"analytics.sortAscending": "Ascending",
 		"analytics.sortDescending": "Descending",
@@ -2429,8 +2432,7 @@ const settingsDict = {
 		"admin.composerCommandRegistry": "Beviteli parancsregiszter",
 		"admin.composerCommandRegistryDescription":
 			"Az üzenet írásakor parancsokat és készségeket is lehet választani.",
-		"admin.composerCommandRegistryEnabled":
-			"Csevegési parancsok és készségek",
+		"admin.composerCommandRegistryEnabled": "Csevegési parancsok és készségek",
 		"admin.connected": "Kapcsolódva",
 		"admin.contextLimits": "Kontextuskorlátok",
 		"admin.contextLimitsDescription":
@@ -2886,10 +2888,13 @@ const settingsDict = {
 		"admin.toolHealth.refreshing": "Ellenőrzés…",
 		"admin.toolHealth.status.degraded": "Korlátozott",
 		"admin.toolHealth.perPerson": "Személyes kapcsolat",
+		"admin.toolHealth.routePlanning": "Útvonaltervezés",
+		"admin.toolHealth.calculation": "Számítások",
 		"admin.toolHealth.connectedCount": "Kapcsolt fiókok: {count}",
 		"admin.toolHealth.noCount": "A kapcsolatok száma nem érhető el",
 		"admin.toolHealth.notChecked": "Nem lett ellenőrizve",
-		"admin.toolHealth.refused": "A szolgáltatás elutasította a kapcsolatot. Ellenőrizd a címét, és próbáld újra.",
+		"admin.toolHealth.refused":
+			"A szolgáltatás elutasította a kapcsolatot. Ellenőrizd a címét, és próbáld újra.",
 		"analytics.sortBy": "Rendezés szempontja",
 		"analytics.sortAscending": "Növekvő",
 		"analytics.sortDescending": "Csökkenő",
