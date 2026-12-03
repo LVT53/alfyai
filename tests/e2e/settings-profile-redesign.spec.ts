@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 
 import { createTourUser } from "./artifact-tours-helpers";
-import { login } from "./helpers";
+import { login, waitForMotionToSettle } from "./helpers";
 
 const CARD_TITLES = [
 	"Account",
@@ -465,7 +465,12 @@ test.describe("Settings — 390px", () => {
 		});
 		await page.route("**/api/analytics*", async (route) => {
 			await activityReady;
-			await route.continue();
+			await route.fulfill({
+				json: {
+					availableMonths: [],
+					personal: { totalMessages: 1234, chatCount: 1, totalCostUsd: 3.4 },
+				},
+			});
 		});
 		try {
 			await page.goto("/settings#connections");
@@ -476,7 +481,9 @@ test.describe("Settings — 390px", () => {
 			const initial = await heading.boundingBox();
 			if (!initial) throw new Error("Connections has no layout");
 			releaseActivity();
-			await expect(page.locator("#activity .activity-stats")).toBeAttached();
+			await expect(
+				page.locator("#activity").getByText("1,234", { exact: true }),
+			).toBeAttached();
 			await expect
 				.poll(async () =>
 					Math.abs(
@@ -511,6 +518,7 @@ test.describe("Settings — 390px", () => {
 		const sheet = page.getByRole("dialog", { name: "Change password" });
 		const eyes = sheet.getByRole("button", { name: "Show password" });
 		await expect(eyes).toHaveCount(3);
+		await waitForMotionToSettle(page);
 		for (const eye of await eyes.all()) {
 			const box = await eye.boundingBox();
 			expect(box?.height).toBeGreaterThanOrEqual(44);
