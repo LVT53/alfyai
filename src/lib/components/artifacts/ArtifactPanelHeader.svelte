@@ -59,7 +59,7 @@ let {
 let KindIcon = $derived(ARTIFACT_KIND_ICONS[kind]);
 </script>
 
-<header class="artifact-panel-header" class:file-header={kind === "file"} data-toast-avoid={avoidToast ? "" : undefined}>
+<header class="artifact-panel-header" class:file-header={kind === "file"} class:board-header={kind === "canvas"} data-toast-avoid={avoidToast ? "" : undefined}>
 	<div class="artifact-panel-header-top">
 		{#if onBack}
 			<button
@@ -144,6 +144,13 @@ let KindIcon = $derived(ARTIFACT_KIND_ICONS[kind]);
 		gap: 0.25rem;
 		padding: 0.625rem 0.875rem 0.75rem 1.25rem;
 		border-bottom: 1px solid var(--border-default);
+	}
+
+	/* Above a phone keyboard, keep both action rows reachable and give their outer padding to the Board. */
+	@media (pointer: coarse) and (max-height: 450px) {
+		.board-header {
+			padding-block: 0;
+		}
 	}
 
 	.artifact-panel-header-top {

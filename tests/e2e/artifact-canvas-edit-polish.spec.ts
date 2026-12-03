@@ -359,22 +359,14 @@ test.describe("the toolbar of a selected block stays in the pane", () => {
 		expect(bar.y).toBeGreaterThanOrEqual(at.y + at.height);
 
 		// Its buttons are pressed with a real click: Edit opens the note's words.
-		await click(
-			page,
-			"mouse",
-			centre(await boxOf(page.getByTestId("canvas-node-edit"))),
-		);
+		await page.getByTestId("canvas-node-edit").click();
 		const field = page.locator("textarea.text-field__input");
 		await expect(field).toBeVisible();
 		await page.keyboard.press("Escape");
 		await expect(field).toHaveCount(0);
 
 		// And Delete deletes it.
-		await click(
-			page,
-			"mouse",
-			centre(await boxOf(page.getByTestId("canvas-node-delete"))),
-		);
+		await page.getByTestId("canvas-node-delete").click();
 		await expect.poll(() => nodeCount(page)).toBe(2);
 	});
 
