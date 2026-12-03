@@ -126,6 +126,15 @@ function withClock(
 }
 
 describe("VideoPlayer", () => {
+	it("uses kit icon controls with full touch targets for every playback action", () => {
+		render(VideoPlayer, PROPS);
+		for (const action of ["toggle", "loop", "mute", "fullscreen"]) {
+			expect(screen.getByTestId(`video-player-${action}`)).toHaveClass(
+				"btn-icon",
+				"btn-touch",
+			);
+		}
+	});
 	it("starts on the poster, without autoplay, and knows its two files", () => {
 		render(VideoPlayer, PROPS);
 		const video = media();
@@ -559,12 +568,9 @@ describe("VideoPlayer", () => {
 		expect(document.getElementById(described as string)?.textContent).toContain(
 			"Space plays or pauses",
 		);
-		const source = readFileSync(
-			`${process.cwd()}/src/lib/components/artifacts/video/VideoPlayer.svelte`,
-			"utf-8",
-		);
-		expect(source).toMatch(
-			/@media \(prefers-reduced-motion: reduce\)[\s\S]*?transition:\s*none/,
+		const styles = readFileSync(`${process.cwd()}/src/app.css`, "utf-8");
+		expect(styles).toMatch(
+			/@media \(prefers-reduced-motion: reduce\)[\s\S]*?transition-duration: 0\.01ms !important/,
 		);
 	});
 

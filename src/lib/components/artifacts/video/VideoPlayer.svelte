@@ -447,7 +447,7 @@ const poster = $derived(
 		<div class="video-player-buttons">
 			<button
 				type="button"
-				class="video-player-button"
+				class="btn-icon btn-touch"
 				data-testid="video-player-toggle"
 				aria-label={playing
 					? $t('artifacts.video.player.pause')
@@ -462,7 +462,7 @@ const poster = $derived(
 			</button>
 			<button
 				type="button"
-				class="video-player-button"
+				class="btn-icon btn-touch"
 				class:is-on={loop}
 				data-testid="video-player-loop"
 				aria-label={$t('artifacts.video.player.loop')}
@@ -477,7 +477,7 @@ const poster = $derived(
 			</button>
 			<button
 				type="button"
-				class="video-player-button"
+				class="btn-icon btn-touch"
 				class:is-on={muted}
 				data-testid="video-player-mute"
 				aria-label={$t('artifacts.video.player.mute')}
@@ -493,7 +493,7 @@ const poster = $derived(
 			<span class="video-player-grow"></span>
 			<button
 				type="button"
-				class="video-player-button"
+				class="btn-icon btn-touch"
 				data-testid="video-player-fullscreen"
 				aria-label={isFullscreen
 					? $t('artifacts.video.player.exitFullscreen')
@@ -549,9 +549,10 @@ const poster = $derived(
 		inset: auto 0 0 0;
 		display: flex;
 		flex-direction: column;
-		gap: 0.25rem;
-		padding: 0.5rem;
-		pointer-events: none;
+		gap: 0;
+		padding: var(--space-xs) var(--space-sm);
+		background: var(--surface-elevated);
+		border-top: 1px solid var(--border-default);
 	}
 
 	.video-player-scrubber {
@@ -643,10 +644,7 @@ const poster = $derived(
 
 	.video-player-time {
 		flex: 0 0 auto;
-		padding: 0.0625rem 0.375rem;
-		border-radius: var(--radius-full);
-		background: var(--surface-overlay);
-		box-shadow: var(--shadow-sm);
+		padding-inline: var(--space-xs);
 		color: var(--text-primary);
 		font-family: var(--font-sans);
 		font-size: 0.6875rem;
@@ -665,62 +663,14 @@ const poster = $derived(
 		flex: 1 1 auto;
 	}
 
-	.video-player-button {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 2rem;
-		height: 2rem;
-		padding: 0;
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-full);
-		background: var(--surface-overlay);
-		box-shadow: var(--shadow-sm);
-		color: var(--text-primary);
-		cursor: pointer;
-		pointer-events: auto;
-		opacity: 0.92;
-		transition: opacity var(--duration-micro) var(--ease-out);
-	}
-
-	.video-player-button:hover {
-		opacity: 1;
-	}
-
-	/* A toggle that is on (loop, mute) wears the accent, like the app's other
-	   pressed toggles. */
-	.video-player-button.is-on {
-		border-color: color-mix(in srgb, var(--accent) 45%, var(--border-default));
-		color: var(--accent);
-		opacity: 1;
-	}
-
-	.video-player-button:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
-	}
-
-	@media (hover: none) and (pointer: coarse) {
-		/* Four 44 px buttons and the air between them have to fit the card's
-		   portrait player at 360 px. The buttons keep their full 44 px (no flex
-		   shrink) and the row gives up its horizontal padding instead. */
+	/* Preserve the full touch targets in narrow portrait cards. */
+	@media (max-width: 767px), (pointer: coarse) {
 		.video-player-controls {
-			padding: var(--space-xs) 0;
+			padding-inline: 0;
 		}
 
 		.video-player-buttons {
-			gap: var(--space-xs);
-		}
-
-		.video-player-button {
-			width: 44px;
-			height: 44px;
-		}
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.video-player-button {
-			transition: none;
+			gap: 0;
 		}
 	}
 </style>
