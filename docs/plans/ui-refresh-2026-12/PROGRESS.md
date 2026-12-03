@@ -274,3 +274,5 @@ Settings S5. Photo uses the compact Change action. Email and Password open their
 Hungarian chat terminology. Replaced csevegés in AlfyAI chat labels, including project singular and plural forms, dialogs, Guide and attachments. A dictionary regression detects the old forms. Privacy wording and third-party Teams terminology retain their original wording.
 
 V11 and V19 verification. The landing test now samples after the reply peek and finite animations settle. The refusal fixture uses the same wrong-type operation as Claude’s 320 px evidence.
+
+Files F9. All available scopes can be selected before typing, as requested. Search results retain their existing count-based behavior. Search unit and browser guards cover the change. The scope was selected by keyboard or touch across all eight visual cells.

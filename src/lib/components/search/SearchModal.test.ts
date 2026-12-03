@@ -740,6 +740,9 @@ describe("SearchModal", () => {
 			// The recents are a few of each kind, not a count of anything; a
 			// person with memories must not read "Memory 0".
 			const memoryChip = screen.getByTestId("search-scope-memory");
+			expect(memoryChip).toBeEnabled();
+			await fireEvent.click(memoryChip);
+			expect(memoryChip).toHaveAttribute("aria-pressed", "true");
 			expect(memoryChip.textContent?.trim()).toBe("Memory");
 			expect(memoryChip.getAttribute("aria-label")).toBe("Memory");
 			expect(screen.getByTestId("search-scope-chats").textContent?.trim()).toBe(

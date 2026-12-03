@@ -211,7 +211,10 @@ const totals = $derived(
 const scopeChips = $derived(
 	buildSearchScopeChips(totals, searchResponse?.memorySearchable ?? false),
 );
-const activeScope = $derived(resolveActiveScope(requestedScope, scopeChips));
+function availableScope(scope: SearchScopeId) {
+	return resolveActiveScope(scope, scopeChips, isQueryMode);
+}
+const activeScope = $derived(availableScope(requestedScope));
 const showActions = $derived(
 	!trimmedSearchQuery &&
 		activeScope === "all" &&
@@ -584,12 +587,7 @@ function keepFocusInDialog() {
 }
 
 function selectScope(id: SearchScopeId) {
-	if (
-		id !== "all" &&
-		!scopeChips.some((chip) => chip.id === id && chip.count > 0)
-	) {
-		return;
-	}
+	if (availableScope(id) !== id) return;
 	requestedScope = id;
 	void tick().then(() => scrollChipIntoView(id));
 	// Before anything is typed the chip only narrows the recents; with a query it
@@ -1139,7 +1137,7 @@ function highlightParts(value: string | null | undefined): HighlightPart[] {
 							type="button"
 							class="chip"
 							aria-pressed={activeScope === chip.id}
-							disabled={chip.id !== 'all' && chip.count === 0}
+							disabled={availableScope(chip.id) !== chip.id}
 							aria-label={isQueryMode
 								? $t('searchModal.scopeCountLabel', { name: $t(SCOPE_LABEL_KEYS[chip.id]), count: formatScopeCount(chip.count) })
 								: $t(SCOPE_LABEL_KEYS[chip.id])}

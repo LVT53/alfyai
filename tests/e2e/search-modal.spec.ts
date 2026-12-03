@@ -255,7 +255,11 @@ test.describe("Search Modal Visual Tests", () => {
 		await modal.waitFor({ state: "visible" });
 
 		for (const scope of ["all", "chats", "documents", "media", "apps"]) {
-			await expect(modal.getByTestId(`search-scope-${scope}`)).toBeVisible();
+			const chip = modal.getByTestId(`search-scope-${scope}`);
+			await expect(chip).toBeEnabled();
+			await chip.focus();
+			await page.keyboard.press("Space");
+			await expect(chip).toHaveAttribute("aria-pressed", "true");
 		}
 		await expect(modal.getByTestId("search-scope-chats")).toContainText(
 			"Chats",

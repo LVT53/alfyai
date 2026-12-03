@@ -83,10 +83,11 @@ export function rowMatchesScope(
 export function resolveActiveScope(
 	requested: SearchScopeId,
 	chips: readonly SearchScopeChip[],
+	isQueryMode = true,
 ): SearchScopeId {
 	if (requested === "all") return "all";
 	const chip = chips.find((candidate) => candidate.id === requested);
-	if (!chip || chip.count === 0) return "all";
+	if (!chip || (isQueryMode && chip.count === 0)) return "all";
 	return requested;
 }
 
