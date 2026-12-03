@@ -678,7 +678,7 @@ A check passes when every step works and nothing in it is a major. A confirmed m
 | Check | Result | Notes | Walker |
 | --- | --- | --- | --- |
 | H1 Less sent to cloud models | PASS (round 3 probes) | The email is not sent; V21 | privacy |
-| H2 Providers that keep no data | PASS (round 3) | V9 passed. The guide now explains why Memory is withheld from providers that retain data. | privacy |
+| H2 Providers that keep no data | PASS (round 3) | V9 passed. The guide now explains why Memory is withheld when a provider has not been marked as keeping no data. | privacy |
 | H3 Private processing default | PASS (round 3 probes) | On for new accounts, and saved-off stays off. The calendar question goes through AlfyAI's own model (request logs). V2 | privacy |
 | H4 Disconnect | PASS (local) | Stubbed revoke; Google's real page not verified | privacy |
 | H5 OwnTracks | PASS (local) | Stub recorder; a live recorder not verified | privacy |
