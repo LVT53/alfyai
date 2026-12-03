@@ -504,7 +504,11 @@
 }
 
 .dark
-	.seg-option:is([aria-pressed="true"], [aria-selected="true"]):focus-visible {
+	.seg-option:is(
+		[aria-pressed="true"],
+		[aria-selected="true"],
+		[aria-current="true"]
+	):focus-visible {
 	outline-color: var(--seg-selected-ink);
 }
 
@@ -534,6 +538,13 @@
 	font-size: var(--text-xs);
 }
 
+a.seg-option {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	text-decoration: none;
+}
+
 .seg-option:focus-visible {
 	outline: 2px solid var(--focus-ring);
 	outline-offset: -2px;
@@ -548,27 +559,40 @@
 	.seg-option:hover:not(
 		:disabled,
 		[aria-pressed="true"],
-		[aria-selected="true"]
+		[aria-selected="true"],
+		[aria-current="true"]
 	) {
 		background-color: var(--surface-hover);
 		color: var(--text-primary);
 	}
 }
 
-.seg-option:is([aria-pressed="true"], [aria-selected="true"]) {
+.seg-option:is(
+	[aria-pressed="true"],
+	[aria-selected="true"],
+	[aria-current="true"]
+) {
 	color: var(--seg-selected-ink);
 	font-weight: 700;
 }
 
 .seg:not(.seg--sliding)
-	.seg-option:is([aria-pressed="true"], [aria-selected="true"])::before,
+	.seg-option:is(
+		[aria-pressed="true"],
+		[aria-selected="true"],
+		[aria-current="true"]
+	)::before,
 .seg--sliding::before {
 	background-color: var(--seg-selected-surface);
 	box-shadow: var(--shadow-sm);
 }
 
 .seg:not(.seg--sliding)
-	.seg-option:is([aria-pressed="true"], [aria-selected="true"])::before {
+	.seg-option:is(
+		[aria-pressed="true"],
+		[aria-selected="true"],
+		[aria-current="true"]
+	)::before {
 	content: "";
 	position: absolute;
 	inset: var(--seg-option-inset, 0) 0;
