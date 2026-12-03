@@ -271,6 +271,33 @@ test.afterEach(async ({ page }) => {
 	});
 });
 
+test("centres the visible Send icon in the composer action", async ({
+	page,
+}) => {
+	await login(page);
+	await page.goto("/");
+	await page.getByTestId("message-input").fill("A synthetic draft");
+	const send = page.getByTestId("send-button");
+	await expect(send).toBeEnabled();
+	for (const width of [1440, 390, 320]) {
+		await page.setViewportSize({ width, height: 844 });
+		const visibleIcon = send.locator(".composer-stream-icon--visible svg");
+		await waitForStableBoundingBox(visibleIcon);
+		const offset = await visibleIcon.evaluate((svg) => {
+			const frame = svg.closest("button");
+			if (!frame) throw new Error("Send icon has no button");
+			const button = frame.getBoundingClientRect();
+			const icon = svg.getBoundingClientRect();
+			return {
+				x: Math.abs(icon.x + icon.width / 2 - button.x - button.width / 2),
+				y: Math.abs(icon.y + icon.height / 2 - button.y - button.height / 2),
+			};
+		});
+		expect(offset.x, `horizontal centre at ${width}px`).toBeLessThanOrEqual(1);
+		expect(offset.y, `vertical centre at ${width}px`).toBeLessThanOrEqual(1);
+	}
+});
+
 test.describe("composer chips — one pill, one row", () => {
 	test.beforeEach(async ({ page }) => {
 		await page.setViewportSize(DESKTOP);

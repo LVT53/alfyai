@@ -361,6 +361,9 @@ button.btn-choice {
 	color: var(--icon-muted);
 }
 .btn-icon.btn-compose {
+	/* Send and Stop crossfade in the same grid cell. */
+	display: inline-grid;
+	place-items: center;
 	min-width: var(--composer-control);
 	min-height: var(--composer-control);
 }
