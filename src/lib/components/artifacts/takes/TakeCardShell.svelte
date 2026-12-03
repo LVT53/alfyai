@@ -296,7 +296,7 @@ let statusDetail = $derived(
 		<button
 			type="button"
 			class="take-card-icon-button"
-			aria-label={title || $t('artifacts.take.more')}
+			aria-label={$t('artifacts.take.more')}
 			aria-haspopup="menu"
 			aria-expanded={menuOpen}
 			bind:this={menuTrigger}
