@@ -232,6 +232,23 @@
 	cursor: pointer;
 }
 
+.field-dropzone {
+	display: flex;
+	width: 100%;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--space-sm);
+	padding: var(--space-xl) var(--space-md);
+	border-style: dashed;
+	text-align: center;
+	cursor: pointer;
+}
+
+.field-dropzone:focus-visible {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: 2px;
+}
+
 .field-surface.is-drop {
 	border-color: color-mix(in srgb, var(--accent) 50%, var(--border-default));
 	outline: 2px solid color-mix(in srgb, var(--accent) 28%, transparent);
@@ -474,6 +491,8 @@
 }
 
 .seg {
+	--seg-selected-surface: var(--surface-raised);
+	--seg-selected-ink: var(--text-primary);
 	position: relative;
 	isolation: isolate;
 	display: inline-flex;
@@ -482,6 +501,22 @@
 	border: 1px solid transparent;
 	border-radius: var(--radius-control);
 	background-color: var(--soft-track);
+}
+
+.dark .seg {
+	--seg-selected-surface: var(--accent-fill);
+	--seg-selected-ink: var(--on-accent);
+	background-color: var(--surface-elevated);
+}
+
+.dark .seg-option,
+.dark .seg-option:hover {
+	color: var(--on-accent);
+}
+
+.dark
+	.seg-option:is([aria-pressed="true"], [aria-selected="true"]):focus-visible {
+	outline-color: var(--seg-selected-ink);
 }
 
 .seg-option {
@@ -532,14 +567,14 @@
 }
 
 .seg-option:is([aria-pressed="true"], [aria-selected="true"]) {
-	color: var(--text-primary);
+	color: var(--seg-selected-ink);
 	font-weight: 700;
 }
 
 .seg:not(.seg--sliding)
 	.seg-option:is([aria-pressed="true"], [aria-selected="true"])::before,
 .seg--sliding::before {
-	background-color: var(--surface-raised);
+	background-color: var(--seg-selected-surface);
 	box-shadow: var(--shadow-sm);
 }
 

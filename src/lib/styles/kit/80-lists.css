@@ -1004,7 +1004,11 @@
 	background: color-mix(in srgb, var(--accent) 8%, transparent);
 }
 .table--editable tr:focus-within {
-	background: var(--surface-hover);
+	background: color-mix(
+		in srgb,
+		var(--surface-hover) 65%,
+		var(--surface-elevated)
+	);
 }
 .table--editable tr.sys-tr-dirty td:first-child {
 	box-shadow: inset 2px 0 0 var(--accent);

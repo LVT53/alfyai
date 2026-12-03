@@ -30,12 +30,17 @@ export async function seedConversationWithContext(
 		legacy?: boolean;
 		summary?: string;
 		projectId?: string;
+		userId?: string;
 	} = {},
 ): Promise<string> {
 	const [admin] = await db
 		.select()
 		.from(users)
-		.where(eq(users.email, "admin@local"))
+		.where(
+			options.userId
+				? eq(users.id, options.userId)
+				: eq(users.email, "admin@local"),
+		)
 		.limit(1);
 	expect(admin, "the e2e admin must exist").toBeTruthy();
 
