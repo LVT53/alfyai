@@ -72,11 +72,7 @@
 
 .btn-primary:hover:not(:disabled),
 .dialog-btn.dialog-btn--positive:hover:not(:disabled) {
-	background-color: color-mix(
-		in srgb,
-		var(--accent-fill) 86%,
-		var(--control-shade)
-	);
+	background-color: var(--accent-fill-hover);
 }
 
 .btn-ghost:hover:not(:disabled) {
@@ -100,11 +96,7 @@
 
 .btn-danger.btn-solid:hover:not(:disabled),
 .dialog-btn.dialog-btn--destructive:hover:not(:disabled) {
-	background-color: color-mix(
-		in srgb,
-		var(--danger-fill) 86%,
-		var(--control-shade)
-	);
+	background-color: var(--danger-fill-hover);
 }
 
 :is(

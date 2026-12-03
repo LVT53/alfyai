@@ -61,6 +61,44 @@ function theme(selector: ":root" | ".dark") {
 }
 
 describe("the shared UI kit tokens", () => {
+	it("defines every custom property used without a fallback", () => {
+		const definitions = new Set<string>();
+		const references = new Map<string, Set<string>>();
+		for (const entry of readdirSync("src", {
+			recursive: true,
+			withFileTypes: true,
+		})) {
+			if (
+				!entry.isFile() ||
+				!/\.(?:css|svelte|ts|js|html)$/.test(entry.name) ||
+				/\.(?:test|spec)\./.test(entry.name)
+			)
+				continue;
+			const file = `${entry.parentPath}/${entry.name}`;
+			const source = readFileSync(file, "utf8").replace(
+				/\/\*[\s\S]*?\*\//g,
+				"",
+			);
+			for (const pattern of [
+				/(--[\w-]+)\s*:/g,
+				/style:(--[\w-]+)\s*=/g,
+				/\.setProperty\(\s*["'](--[\w-]+)["']/g,
+			]) {
+				for (const match of source.matchAll(pattern)) definitions.add(match[1]);
+			}
+			for (const [, token] of source.matchAll(/var\(\s*(--[\w-]+)\s*\)/g)) {
+				const files = references.get(token) ?? new Set<string>();
+				files.add(file);
+				references.set(token, files);
+			}
+		}
+		expect(
+			[...references]
+				.filter(([token]) => !definitions.has(token))
+				.map(([token, files]) => `${token} in ${[...files].join(", ")}`),
+		).toEqual([]);
+	});
+
 	it.each(themeTokens)("--%s is defined in both themes", (token) => {
 		for (const selector of [":root", ".dark"] as const) {
 			expect(theme(selector)).toContain(`--${token}:`);

@@ -831,7 +831,7 @@ const campaignFocusTrap = focusTrap({
 	.campaign-copy p {
 		margin: 0;
 		color: var(--text-secondary);
-		font-size: var(--chat-font);
+		font-size: var(--text-md);
 		line-height: 1.55;
 		white-space: pre-line;
 	}

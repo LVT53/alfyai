@@ -1980,7 +1980,7 @@ function sendFollowUp(question: string) {
 	.tool-progress-stack {
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-2xs);
+		gap: calc(var(--space-xs) / 2);
 		margin: 0 0 var(--space-sm);
 		font-family: var(--font-sans);
 		font-size: var(--text-sm);

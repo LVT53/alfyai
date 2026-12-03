@@ -680,7 +680,7 @@ const poster = $derived(
 		cursor: pointer;
 		pointer-events: auto;
 		opacity: 0.92;
-		transition: opacity var(--duration-fast) var(--ease-out);
+		transition: opacity var(--duration-micro) var(--ease-out);
 	}
 
 	.video-player-button:hover {

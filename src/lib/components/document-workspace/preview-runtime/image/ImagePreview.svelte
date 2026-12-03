@@ -242,7 +242,7 @@ function handleImageError() {
 		border-radius: 0.5rem;
 		box-shadow: var(--shadow-md);
 		transform-origin: center center;
-		transition: transform var(--duration-fast) ease;
+		transition: transform var(--duration-standard) ease;
 	}
 
 	.image-preview-error {
