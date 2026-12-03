@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
 import { fireEvent, render, screen } from "@testing-library/svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
@@ -122,6 +123,27 @@ describe("ReadFromHere", () => {
 		selection.collapseToStart();
 		document.dispatchEvent(new Event("selectionchange"));
 		await vi.waitFor(() => expect(pill()).toBeNull());
+	});
+
+	it("floats on a solid kit surface, not a soft tint the reply's words show through", async () => {
+		readFromHere();
+		const text = document.getElementById("reply")?.firstChild as Text;
+		select(text, 4, 9);
+		await vi.waitFor(() => expect(pill()).toBeTruthy());
+		// The popover surface is the fill, border and shadow; `btn-over-media` keeps
+		// the fill solid on hover. A `btn-secondary` is a 6% tint: unreadable over text.
+		expect(pill()).toHaveClass("popover-surface", "btn-over-media");
+		expect(pill()).not.toHaveClass("btn-secondary");
+		// Text and icon follow the surface's own colour: nothing is painted locally.
+		expect(pill()?.querySelector("svg")).toBeTruthy();
+		const source = readFileSync(
+			"src/lib/components/read-aloud/ReadFromHere.svelte",
+			"utf8",
+		);
+		const style = source.slice(source.indexOf("<style>"));
+		expect(style).not.toMatch(
+			/(?:^|[\s;{])(?:background|border|box-shadow|color|padding|font)[\w-]*\s*:/m,
+		);
 	});
 
 	it("shows nothing for a selection outside replies", async () => {

@@ -1,11 +1,16 @@
 <script lang="ts">
 /**
- * Read from here (spec §4.3): selecting text in a reply shows a dark pill that
+ * Read from here (spec §4.3): selecting text in a reply shows a pill that
  * reads from the start of the sentence the selection starts in, to the end of
  * the reply. It floats (fixed, on the body) and never moves a word: above the
  * selection, or below it on a touch screen, whose own menu takes the space
  * above; on the other side when its own has no room, so it never covers the
  * selection. A long code block is read when the selection starts in it.
+ *
+ * The pill floats over the reply's own words, so it wears the kit's solid
+ * popover surface (`popover-surface`: fill, border, shadow) with the solid
+ * hover of `btn-over-media`. A soft button's tint (`btn-secondary`) is
+ * see-through and leaves the words behind the pill showing.
  */
 import { Play } from "@lucide/svelte";
 import {
@@ -221,7 +226,7 @@ function press() {
 		bind:this={pill}
 		use:portalToBody
 		type="button"
-		class="btn-secondary btn-sm btn-touch read-from-here"
+		class="btn-ghost btn-sm btn-touch btn-over-media popover-surface read-from-here"
 		style:top="{place.top}px"
 		style:left="{place.left}px"
 		onpointerdown={(event) => {

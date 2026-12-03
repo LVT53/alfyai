@@ -308,7 +308,13 @@ function confirmDelete() {
 	}
 
 
+	/* The title is a button, and the kit's button lays its children out in a row.
+	   A chat inside a project has two lines: the project above (small, muted), the
+	   chat's title below, both centred and both cut with an ellipsis (the nav
+	   mockup's `.ph-titlebtn`). A plain chat has the one line. */
 	.header-title {
+		flex-direction: column;
+		gap: 2px;
 		justify-self: center;
 		max-width: 100%;
 	}

@@ -203,14 +203,20 @@ function startChatInProject(e: MouseEvent) {
 			<MessageSquarePlus size={16} strokeWidth={2.1} aria-hidden="true" />
 		</button>
 
-		{#if !isEditing && chatCount > 0}
-			<span
-				data-testid={`project-chat-count-${project.id}`}
-				aria-label={$t('sidebar.chatCount', { count: chatCount })}
-				title={$t('sidebar.chatCount', { count: chatCount })}
-				class="count-badge count-badge--inline sb-project-count"
-			>{formatCountBadge(chatCount)}</span>
-		{/if}
+		<!-- The chat count and the context menu trigger share one slot at the row's
+		     right edge: the count shows at rest and gives way to the dots on hover,
+		     focus and while the menu is open. Where the kit always draws the row's
+		     buttons (a phone, a touch screen) the slot dissolves and the count keeps
+		     its own place before them. -->
+		<span class="project-menu-slot" class:project-menu-slot-open={menuOpen}>
+			{#if !isEditing && chatCount > 0}
+				<span
+					data-testid={`project-chat-count-${project.id}`}
+					aria-label={$t('sidebar.chatCount', { count: chatCount })}
+					title={$t('sidebar.chatCount', { count: chatCount })}
+					class="count-badge count-badge--inline sb-project-count"
+				>{formatCountBadge(chatCount)}</span>
+			{/if}
 
 			<!-- Context menu trigger -->
 			<button
@@ -223,8 +229,9 @@ function startChatInProject(e: MouseEvent) {
 				aria-expanded={menuOpen}
 				aria-label={$t('sidebar.projectOptions')}
 			>
-			<EllipsisVertical size={16} strokeWidth={2} aria-hidden="true" />
+				<EllipsisVertical size={16} strokeWidth={2} aria-hidden="true" />
 			</button>
+		</span>
 	</div>
 
 	<Menu open={menuOpen} trigger={triggerRef} {point} last={focusLast} side="right"
@@ -272,3 +279,35 @@ function startChatInProject(e: MouseEvent) {
 		onCancel={() => (showDeleteConfirm = false)}
 	/>
 {/if}
+
+<style>
+	/* A phone or a touch screen draws the row's buttons all the time, so the slot
+	   is no box of its own: the count sits before the buttons, where the kit's
+	   `order` puts it, and never over one. */
+	.project-menu-slot {
+		display: contents;
+	}
+
+	/* The kit hides the row's buttons until the row is hovered or holds focus (a
+	   fine pointer, 640px and up). There the count is laid over the dots' place at
+	   the row's right edge (the slot is the size of the dots alone, so a long count
+	   moves no button) and gives way as the dots come in. The dots come later in
+	   the slot, so they take the pointer first. */
+	@media (width >= 640px) and (hover: hover) and (pointer: fine) {
+		.project-menu-slot {
+			position: relative;
+			display: grid;
+			place-items: center;
+		}
+
+		.project-menu-slot > .sb-project-count {
+			position: absolute;
+			inset: 0;
+		}
+
+		.project-menu-slot-open .sb-project-count,
+		.sb-row:is(:hover, :focus-within) .sb-project-count {
+			visibility: hidden;
+		}
+	}
+</style>

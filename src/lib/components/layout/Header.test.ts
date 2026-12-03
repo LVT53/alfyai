@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
 import { fireEvent, render, screen, within } from "@testing-library/svelte";
 import { get } from "svelte/store";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -60,6 +61,52 @@ describe("phone header", () => {
 		expect(get(landingIncognitoArmed)).toBe(true);
 		await fireEvent.click(screen.getByTestId("incognito-arm-phone"));
 		expect(get(landingIncognitoArmed)).toBe(false);
+	});
+
+	it("stacks a project chat's two lines, the project above its title, and leaves a plain chat one line", async () => {
+		const { rerender } = render(Header, {
+			conversationId: "chat-1",
+			conversationTitle: "Competitor pricing summary",
+			projectId: "project-1",
+			projectName: "Q3 market scan",
+			projects: [{ id: "project-1", name: "Q3 market scan" }],
+		});
+		const trigger = screen.getByRole("button", { name: "Chat options" });
+		const project = within(trigger).getByText("Q3 market scan");
+		const title = within(trigger).getByText("Competitor pricing summary");
+		// Line 1 is the project, line 2 the chat's title; each is cut with an
+		// ellipsis (`truncate`) and says its whole text on hover.
+		expect(project).toHaveClass("header-project", "truncate");
+		expect(project).toHaveAttribute("title", "Q3 market scan");
+		expect(title.closest("[title]")).toHaveAttribute(
+			"title",
+			"Competitor pricing summary",
+		);
+		expect(
+			project.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING,
+		).toBeTruthy();
+
+		// The kit's button lays its children out in a row. jsdom paints no
+		// component styles, so the rule that makes the two lines a column is read
+		// as written (the phone header showed the project beside the title).
+		const source = readFileSync(
+			"src/lib/components/layout/Header.svelte",
+			"utf8",
+		);
+		expect(source).toMatch(/\.header-title\s*\{[^}]*flex-direction:\s*column/);
+
+		// A chat outside any project has the title line alone.
+		await rerender({
+			conversationId: "chat-1",
+			conversationTitle: "Competitor pricing summary",
+			projectId: null,
+			projectName: null,
+			projects: [{ id: "project-1", name: "Q3 market scan" }],
+		});
+		expect(trigger.querySelector(".header-project")).toBeNull();
+		expect(trigger.querySelector(".header-title-line")).toHaveTextContent(
+			"Competitor pricing summary",
+		);
 	});
 
 	it("opens the localized sheet and can pin a chat", async () => {
