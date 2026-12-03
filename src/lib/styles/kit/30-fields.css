@@ -504,6 +504,26 @@
 	background-color: var(--soft-track);
 }
 
+.seg-option {
+	position: relative;
+	flex: 0 1 auto;
+	min-width: 0;
+	min-height: max(32px, var(--hit));
+	padding: 0.25rem 0.75rem;
+	border: 0;
+	border-radius: var(--radius-control-sm);
+	background-color: transparent;
+	color: color-mix(in srgb, var(--text-secondary) 90%, var(--text-primary));
+	font-size: var(--text-sm);
+	line-height: 1.25;
+	hyphens: auto;
+	overflow-wrap: anywhere;
+	cursor: pointer;
+	transition:
+		background-color var(--duration-micro) var(--ease-out),
+		color var(--duration-standard) var(--ease-out);
+}
+
 .dark .seg {
 	--seg-selected-surface: var(--accent-fill);
 	--seg-selected-ink: var(--on-accent);
@@ -550,26 +570,6 @@
 	height: 0;
 	visibility: hidden;
 	font-weight: 700;
-}
-
-.seg-option {
-	position: relative;
-	flex: 0 1 auto;
-	min-width: 0;
-	min-height: max(32px, var(--hit));
-	padding: 0.25rem 0.75rem;
-	border: 0;
-	border-radius: var(--radius-control-sm);
-	background-color: transparent;
-	color: color-mix(in srgb, var(--text-secondary) 90%, var(--text-primary));
-	font-size: var(--text-sm);
-	line-height: 1.25;
-	hyphens: auto;
-	overflow-wrap: anywhere;
-	cursor: pointer;
-	transition:
-		background-color var(--duration-micro) var(--ease-out),
-		color var(--duration-standard) var(--ease-out);
 }
 
 .seg--sm .seg-option {
