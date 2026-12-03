@@ -132,7 +132,8 @@ let successMessage = $state("");
 let cropJob = $state<CropJob | null>(null);
 
 let activeSlideIndex = $state(0);
-let editLocale = $state<ChecklistLocale>("en");
+let selectedEditLocale = $state<ChecklistLocale>();
+let editLocale = $derived(selectedEditLocale ?? ($uiLanguage === "hu" ? "hu" : "en"));
 let previewDevice = $state<"desktop" | "mobile">("desktop");
 let showCreateDialog = $state(false);
 let showDetailsDialog = $state(false);
@@ -507,7 +508,7 @@ function copyEnglishToHungarian(localId: string) {
 		altHu: slide.altEn ?? "",
 		actionLabelHu: slide.actionLabelEn ?? "",
 	});
-	editLocale = "hu";
+	selectedEditLocale = "hu";
 }
 
 function slidePayload(): CampaignSlideDraft[] {
@@ -1253,7 +1254,7 @@ onMount(() => {
 									? 'mobile'
 									: null}
 							onUpdate={(patch) => updateSlide(slide.localId, patch)}
-							onLocaleChange={(next) => (editLocale = next)}
+							onLocaleChange={(next) => (selectedEditLocale = next)}
 							onAssetUpload={(variant, file) => startCrop(slide.localId, variant, file)}
 							onAssetRecrop={(variant) => recropAsset(slide.localId, variant)}
 							onAssetRemove={(variant) => removeAsset(slide.localId, variant)}

@@ -906,7 +906,9 @@ function PAGE_LIB() {
 						"[data-testid=connections-add-bosch], [data-testid=connections-add-plex], [data-testid=connections-add-immich], [data-testid=connections-add-onedrive]",
 					);
 				const priorSectionRow =
-					(opts.stateKey === "set-activity-section" &&
+					(["set-activity-section", "set-activity-error"].includes(
+						opts.stateKey,
+					) &&
 						el.matches('[data-testid="skills-summary-card"]')) ||
 					(opts.stateKey === "set-privacy" &&
 						el.matches('[data-testid="connections-add-caldav"]'));
