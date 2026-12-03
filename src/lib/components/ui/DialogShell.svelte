@@ -162,6 +162,7 @@ let {
 	// stops claiming to be modal until the layer is gone and the layer above
 	// is the one modal. A host with such a layer says so here.
 	covered = false,
+	concealed = false,
 	// Opt-in for a centred dialog with a scrollable body and fixed footer.
 	scrollPanel = false,
 	// A long list can scroll under its title and description.
@@ -178,6 +179,8 @@ let {
 	phonePresentation?: DialogPresentation;
 	footer?: Snippet;
 	covered?: boolean;
+	/** Keep a replaced dialog mounted so the picker can return focus to its opener. */
+	concealed?: boolean;
 	scrollPanel?: boolean;
 	fixedHeader?: boolean;
 } = $props();
@@ -342,6 +345,8 @@ function closeFromScrim(event: MouseEvent) {
 <div
   bind:this={layer}
   class={['layer', zIndexClass]}
+  style:visibility={concealed ? 'hidden' : undefined}
+  inert={concealed}
   data-presentation={presentation}
   use:portalToBody
 >

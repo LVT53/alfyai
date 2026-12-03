@@ -209,7 +209,12 @@
 }
 
 :is(.dialog, .section-index-sheet) > .sheet-grabber:focus-visible {
-	outline-offset: -2px;
+	outline: none;
+}
+
+:is(.dialog, .section-index-sheet) > .sheet-grabber:focus-visible::before {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: 3px;
 }
 
 .layer[data-presentation]:not([data-presentation="centered"]) .dialog-main {

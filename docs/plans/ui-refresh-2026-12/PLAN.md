@@ -970,6 +970,13 @@ Where today's code differs from what the mockups assume, and what the owner deci
 - **R23. Privacy hardening (H1-H6): decided.** The owner asked for revocation on disconnect and less data to cloud providers, and told Claude to apply its recommendations without waiting; SPEC §2.14 lists them. Two schema changes, both additive with Drizzle migrations: a provider's "keeps no data" flag (H2) and a person's OwnTracks user (H5); H3 also flips one default and turns it on for existing accounts. Read `chat-turn/AGENTS.md` before H1 and H2 touch the prompt or context.
 - **R22. The privacy policy's text (P4): ready, lands after H1-H6.** The revised policy is `docs/design/ui-refresh-2026-12/privacy-policy-draft.md` (English) and `privacy-policy-draft.hu.md` (Hungarian), describing 3.0 after H1-H6. The owner's facts are filled in (2 December), so the text is ready; it describes 3.0 after H1-H6, so it lands in `legal.ts` (English and Hungarian, parity test, `PRIVACY_POLICY_SECTIONS` following its sections) only after H1-H6 are merged, and after the owner has set the server's log retention to the 30 days it promises (an ops step). Build P4's layout first with today's text, and change the text last.
 
+## Round 3 addition — R3-8 Picture and video History
+
+- **Files.** Extend the lazy History preview registry in `artifacts/history/`, refresh `image/ImageVersionPreview.svelte`, and add a read-only preview in `artifacts/video/`. Connect the video card’s History action to the chat workspace.
+- **Words and guide.** Reuse the shared History labels and provide English and Hungarian words for media-specific controls. Update the video Feature Guide and its drawing where pictured.
+- **Checks.** Cover opening a saved picture or video moment, viewing the stored media, comparing an older moment and returning to the editor. Exercise the desktop rail and the phone sheet.
+- **Acceptance.** Both media kinds use the Document History rail, toolbar and Restore flow. Selecting a video shows that moment’s clip. Comparing moments makes the two clips identifiable. Missing or unreadable media has an accessible state. The picture keeps its edit, attach and wipe controls.
+
 ## 5. Done when
 
 The release gate is green; the baseline of the check is smaller than at Z1; no `alert`, `confirm` or `prompt` is left; every Acceptance line above has been clicked in light and dark, English and Hungarian, at 1440 and 390 px; the Feature Guide's Show me rings every control it did before; and the owner has walked the mockup pages and the app side by side.

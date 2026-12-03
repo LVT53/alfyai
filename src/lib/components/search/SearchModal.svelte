@@ -1345,8 +1345,8 @@ function highlightParts(value: string | null | undefined): HighlightPart[] {
 
 	.search-highlight {
 		border-radius: 2px;
-		background: color-mix(in srgb, var(--accent) 16%, transparent);
-		color: inherit;
+		background: var(--accent-tint);
+		color: var(--text-primary);
 		font-weight: 700;
 	}
 

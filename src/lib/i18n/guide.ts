@@ -108,7 +108,7 @@ const guideDict = {
 			"Draw a birthday card with a fox in a party hat.",
 		"guide.entry.videos.name": "Videos",
 		"guide.entry.videos.line":
-			"Turn a still picture into a 5 or 10 second clip.",
+			"Turn a still picture into a 5 or 10 second clip. Open More → History on its card to replay an earlier clip.",
 		"guide.entry.videos.example":
 			"Animate this photo: the waves roll in slowly.",
 		"guide.entry.files.name": "Files",
@@ -303,7 +303,7 @@ const guideDict = {
 			"Rajzolj születésnapi képeslapot egy partisapkás rókával.",
 		"guide.entry.videos.name": "Videók",
 		"guide.entry.videos.line":
-			"Készíts 5 vagy 10 másodperces klipet egy állóképből.",
+			"Készíts 5 vagy 10 másodperces klipet egy állóképből. A kártyán a Továbbiak → Előzmények menüpontból újra lejátszhatsz egy korábbi klipet.",
 		"guide.entry.videos.example":
 			"Keltesd életre ezt a fotót: lassan begördülnek a hullámok.",
 		"guide.entry.files.name": "Fájlok",

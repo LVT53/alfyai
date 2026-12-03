@@ -342,7 +342,8 @@ $effect(() => {
 		onClose={onClose}
 		maxWidthClass="max-w-[700px]"
 		phonePresentation="sheet"
-		covered={workspaceOpen}
+		covered={workspaceOpen || addFromLibraryOpen}
+		concealed={addFromLibraryOpen}
 	>
 		<div class="files-dialog-head">
 			<span class="text-xl font-semibold text-text-primary"
@@ -357,6 +358,7 @@ $effect(() => {
 				<Search size={14} strokeWidth={1.9} aria-hidden="true" />
 				<input
 					type="search"
+					class="input--bare"
 					data-testid="project-files-search"
 					bind:value={searchQuery}
 					placeholder={$t("projects.filesSearch")}

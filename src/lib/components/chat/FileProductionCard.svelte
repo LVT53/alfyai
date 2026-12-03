@@ -357,7 +357,7 @@ function handlePreviewIntent(file: FileProductionJobFile) {
 		line-clamp: 2;
 	}
 	.file-meta {
-		color: var(--text-muted);
+		color: color-mix(in srgb, var(--text-muted) 86%, var(--text-primary));
 		font-size: var(--text-xs);
 		overflow-wrap: anywhere;
 	}
@@ -393,7 +393,7 @@ function handlePreviewIntent(file: FileProductionJobFile) {
 	.job-elapsed {
 		font-variant-numeric: tabular-nums;
 	}
-	@container (max-width: 220px) {
+	@container (max-width: 20rem) {
 		.file-open {
 			display: grid;
 			grid-template-columns: auto minmax(0, 1fr);

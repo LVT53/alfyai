@@ -132,23 +132,20 @@ $effect(() => {
 {#if open}
 	<DialogShell
 		title={$t("projects.filesAddFromLibrary")}
-		titleVisuallyHidden
 		onClose={onClose}
 		maxWidthClass="max-w-[560px]"
 		zIndexClass="z-dialog"
 		phonePresentation="sheet"
 	>
 		<div class="picker-head">
-			<span class="text-xl font-semibold text-text-primary"
-				>{$t("projects.filesAddFromLibrary")}</span
-			>
 			<ScopeToken scope={{ kind: "project", name: projectName }} />
 		</div>
 
-		<div class="picker-search">
+		<div class="search picker-search">
 			<Search size={14} strokeWidth={1.9} aria-hidden="true" />
 			<input
 				type="search"
+				class="input--bare"
 				data-testid="add-from-library-search"
 				bind:value={searchQuery}
 				placeholder={$t("projects.filesLibrarySearch")}
@@ -156,7 +153,7 @@ $effect(() => {
 			/>
 		</div>
 
-		<div class="picker-list">
+		<div class="list picker-list">
 			{#if loadState === "loading"}
 				<p class="picker-empty">{$t("common.loading")}</p>
 			{:else if loadState === "failed"}
@@ -180,12 +177,13 @@ $effect(() => {
 				{#each visibleDocuments as document (document.id)}
 					{@const alreadyLinked = linkedIds.has(document.displayArtifactId)}
 					<label
-						class="picker-row"
-						class:picker-row--linked={alreadyLinked}
+						class="list-row list-row--wrap"
+
 						data-testid="add-from-library-row"
 					>
+						<span class="list-main">
 						<input
-							type="checkbox"
+							class="checkbox" type="checkbox"
 							data-testid="add-from-library-checkbox"
 							disabled={alreadyLinked}
 							checked={isSelected(document.displayArtifactId)}
@@ -195,30 +193,31 @@ $effect(() => {
 									(event.currentTarget as HTMLInputElement).checked,
 								)}
 						/>
-						<span class="picker-icon">
+						<span class="list-lead">
 							<FileTypeIcon
 								category={getCategory(document.name, document.mimeType)}
 								size={16}
 							/>
 						</span>
-						<span class="picker-name">{document.name}</span>
+						<span class="list-title">{document.name}</span>
 						{#if alreadyLinked}
-							<span class="picker-tag"
+							<span class="pill"
 								>{$t("projects.filesAlreadyAdded")}</span
 							>
 						{/if}
+					</span>
 					</label>
 				{/each}
 			{/if}
 		</div>
 
 		{#snippet footer()}
-			<button type="button" class="dialog-btn" onclick={onClose}
+			<button type="button" class="btn-secondary" onclick={onClose}
 				>{$t("common.cancel")}</button
 			>
 			<button
 				type="button"
-				class="dialog-btn dialog-btn--positive"
+				class="btn-primary"
 				data-testid="add-from-library-confirm"
 				disabled={selectedCount === 0 || linking}
 				onclick={() => void confirm()}
@@ -238,83 +237,8 @@ $effect(() => {
 		margin-bottom: 12px;
 	}
 
-	.picker-search {
-		display: flex;
-		align-items: center;
-		gap: 6px;
-		padding: 7px 11px;
-		margin-bottom: 12px;
-		border: 1px solid var(--border-default);
-		border-radius: 8px;
-		background: var(--surface-elevated);
-		color: var(--text-muted);
-	}
-
-	.picker-search input {
-		flex: 1;
-		min-width: 0;
-		border: none;
-		background: none;
-		color: var(--text-primary);
-		font-family: var(--font-sans);
-		font-size: 13px;
-		outline: none;
-	}
-
-	.picker-list {
-		max-height: 46vh;
-		border: 1px solid var(--border-default);
-		border-radius: 14px;
-		background: var(--surface-elevated);
-		overflow-y: auto;
-	}
-
-	.picker-row {
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		padding: 10px 12px;
-		font-size: 13.5px;
-		color: var(--text-primary);
-		cursor: pointer;
-	}
-
-	.picker-row + .picker-row {
-		border-top: 1px solid var(--border-subtle);
-	}
-
-	.picker-row--linked {
-		color: var(--text-muted);
-		cursor: default;
-	}
-
-	.picker-row input[type="checkbox"] {
-		flex: none;
-		width: 15px;
-		height: 15px;
-		accent-color: var(--accent);
-	}
-
-	.picker-icon {
-		display: inline-flex;
-		color: var(--text-muted);
-	}
-
-	.picker-name {
-		flex: 1;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
-	.picker-tag {
-		padding: 2px 6px;
-		border-radius: 9999px;
-		background: var(--surface-hover);
-		font-size: 11px;
-		color: var(--text-muted);
-	}
-
+	.picker-search {margin-bottom: var(--space-sm);}
+	.picker-list {max-height: 46vh;overflow: auto;}
 	.picker-empty {
 		margin: 0;
 		padding: 18px 12px;

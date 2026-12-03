@@ -1191,8 +1191,6 @@ const artifactsDict = {
 		"artifacts.video.card.uncheckedDetail":
 			"Videos are checked before they appear, so it wasn't kept.",
 		"artifacts.video.card.downloadGif": "Download as GIF",
-		"artifacts.video.card.historyUnavailable":
-			"History isn't shown for a clip yet.",
 		"artifacts.video.card.lengthA11y": "{count} seconds long",
 		"artifacts.video.card.goneDetail": "The video is no longer kept.",
 		"artifacts.video.panel.loading": "Opening the video…",
@@ -2240,8 +2238,6 @@ const artifactsDict = {
 		"artifacts.video.card.uncheckedDetail":
 			"A videókat megjelenés előtt ellenőrizzük, ezért ez nem maradt meg.",
 		"artifacts.video.card.downloadGif": "Letöltés GIF-ként",
-		"artifacts.video.card.historyUnavailable":
-			"A klip előzményei még nem jelennek meg.",
 		"artifacts.video.card.lengthA11y": "{count} másodperc hosszú",
 		"artifacts.video.card.goneDetail": "A videó már nincs meg.",
 		"artifacts.video.panel.loading": "Videó megnyitása…",

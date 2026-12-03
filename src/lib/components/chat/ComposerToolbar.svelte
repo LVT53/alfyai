@@ -110,7 +110,7 @@ let {
 	<button
 		type="button"
 		data-testid="attach-toggle"
-		class="chip chip--toolbar attach-chip"
+		class="chip chip--toolbar attach-chip btn-touch"
 		use:spotlightTarget={"composer.attach"}
 		onclick={onAttach}
 		disabled={disabled || attachDisabled}
@@ -129,7 +129,7 @@ let {
 
 	<button
 		type="button"
-		class="chip chip--toolbar model-chip"
+		class="chip chip--toolbar model-chip btn-touch"
 		data-testid="model-chip"
 		aria-haspopup="dialog"
 		aria-expanded={modelOpen}

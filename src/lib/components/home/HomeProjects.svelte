@@ -62,7 +62,7 @@ function filesLabel(project: HomeProjectCard): string {
 					</span>
 
 					<span class="project-card-line" data-testid="home-project-stats">
-						<span title={statsLabel(project)}>{statsLabel(project)}</span>
+						{statsLabel(project)}
 					</span>
 
 					{#if project.hasInstructions || project.fileCount > 0}

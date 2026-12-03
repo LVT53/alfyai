@@ -202,8 +202,11 @@ async function pressDownloadGif(close: () => void): Promise<void> {
 			role="menuitem"
 			class="menu-item"
 			data-testid="video-card-history"
-			title={$t('artifacts.video.card.historyUnavailable')}
-			disabled
+			disabled={!card.artifactId || !onAction || Boolean(gone)}
+			onclick={() => {
+				close();
+				if (card.artifactId) fire({type: "history", artifactId: card.artifactId});
+			}}
 		>
 			<History size={16} strokeWidth={1.75} aria-hidden="true" />
 			<span>{$t('artifacts.take.history')}</span>
