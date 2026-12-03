@@ -220,7 +220,7 @@ async function landed(page: Page) {
 	await expect(page.getByText(AI_SMOKE_CANVAS_EDIT_FINAL_TEXT)).toBeVisible({
 		timeout: 30_000,
 	});
-	await expect(page.getByTestId("canvas-change-pill")).toBeVisible({
+	await expect(page.getByTestId("canvas-review-bar")).toBeVisible({
 		timeout: 15_000,
 	});
 }
@@ -246,10 +246,9 @@ async function marker(artifactId: string) {
 }
 
 const bar = (page: Page) => page.getByTestId("canvas-review-bar");
-const pill = (page: Page) => page.getByTestId("canvas-change-pill");
 const rings = (page: Page) => page.getByTestId("canvas-alfy-ring");
-const pulsing = (page: Page) => page.locator(".ring--pulse");
-const keepAll = (page: Page) => page.getByRole("button", { name: /^Keep all/ });
+const pulsing = (page: Page) => page.locator(".board-ring.is-pulsing");
+const done = (page: Page) => bar(page).getByRole("button", { name: "Done" });
 const undoAll = (page: Page) => page.getByRole("button", { name: /^Undo all/ });
 
 test.describe("Alfy's change lands where the reader can see it", () => {
@@ -343,11 +342,9 @@ test.describe("Alfy's change lands where the reader can see it", () => {
 			await expect(rings(page)).toHaveCount(3);
 
 			// One pill at the corner of what was touched, one bar below the board.
-			await expect(bar(page)).toContainText("Alfy changed 3 blocks.");
+			await expect(bar(page)).toContainText("Alfy changed 3 blocks");
 			await expect(bar(page).getByText("1 / 3")).toBeVisible();
-			await expect(
-				pill(page).getByRole("group", { name: /Planned Sunday/ }),
-			).toBeVisible();
+			await expect(bar(page)).toContainText("Planned Sunday");
 
 			// What was saved is Alfy's one version, with the diff's summary and a marker
 			// that survives a reload.
@@ -416,14 +413,10 @@ test.describe("Alfy's change lands where the reader can see it", () => {
 		}
 	});
 
-	// RV-3 Minor 2: on a phone the pill's Keep and Undo are 20 px tall to the eye; what a
-	// finger needs is the hit area, and that must reach 44 px.
-	test("on a phone the pill's Keep and Undo can be hit from 20 px above and below their centres", async ({
+	test("on a phone the board changes bar shows its short title and 44px actions", async ({
 		page,
 	}) => {
 		await page.setViewportSize({ width: 390, height: 844 });
-		// The chat is under the panel on a phone: Alfy is asked with the panel closed,
-		// and the panel opens on the change that is waiting.
 		const scene = await open(page, { panel: false });
 		try {
 			await askAlfy(page, scene.artifactId, PLANNED_SUNDAY);
@@ -431,30 +424,12 @@ test.describe("Alfy's change lands where the reader can see it", () => {
 				{ timeout: 30_000 },
 			);
 			await openCanvasPanel(page);
-			await expect(bar(page)).toBeVisible({ timeout: 15_000 });
-			// The board opens on the camera it was saved with, which on a phone shows a
-			// corner of it, and the block the bar is on is not in that corner: the pill has
-			// nothing to be beside (it is not left at the pane's edge), and the bar still
-			// offers the decision. Fit the whole board so the block, and the pill, are on the screen.
-			await page.getByTestId("canvas-fit").click();
-			await expect(page.getByTestId("canvas-zoom-level")).not.toHaveText(
-				"100%",
-			);
-			await expect(pill(page)).toBeVisible({ timeout: 15_000 });
-			await page.waitForTimeout(500);
-			for (const name of ["Keep Alfy's change", "Undo Alfy's change"]) {
-				const button = pill(page).getByRole("button", { name });
-				const box = await button.boundingBox();
-				if (!box) throw new Error(`no ${name} button`);
-				const reached = await page.evaluate(
-					({ x, y, dy }) =>
-						[-dy, dy].map((offset) => {
-							const hit = document.elementFromPoint(x, y + offset);
-							return hit?.closest("button")?.getAttribute("aria-label") ?? null;
-						}),
-					{ x: box.x + box.width / 2, y: box.y + box.height / 2, dy: 20 },
-				);
-				expect(reached, name).toEqual([name, name]);
+			await expect(
+				bar(page).getByText("3 blocks changed", { exact: true }),
+			).toBeVisible();
+			for (const button of [done(page), undoAll(page)]) {
+				await expect(button).toBeVisible();
+				expect((await button.boundingBox())?.height).toBeGreaterThanOrEqual(44);
 			}
 		} finally {
 			await scene.cleanup();
@@ -485,7 +460,7 @@ test.describe("Alfy's change lands where the reader can see it", () => {
 			// first, so the order is the board's: museum, frame-sunday, note-brunch).
 			await page.getByRole("button", { name: "Next change" }).click();
 			await expect(bar(page).getByText("2 / 3")).toBeVisible();
-			const ring = page.locator(".ring--active");
+			const ring = page.locator(".board-ring.is-current");
 			await expect(ring).toHaveCount(1);
 			const activeId = await ring.getAttribute("data-node-id");
 			expect(activeId).toBeTruthy();
@@ -516,15 +491,14 @@ test.describe("Alfy's change lands where the reader can see it", () => {
 				{ op: "move", id: "ghost", to: { x: 5, y: 5 } },
 			]);
 			await landed(page);
-			const notice = page.getByTestId("refusal-notice");
-			await expect(notice).toContainText("Alfy skipped 1 change.");
-			await expect(notice).toContainText(
-				"nothing is at that position any more",
+			await expect(bar(page)).toContainText("Left 1");
+			await bar(page).getByRole("button", { name: "Show" }).click();
+			await expect(bar(page)).toContainText(
+				"a new block: nothing is at that position any more",
 			);
-			// The bar says so too, and the link goes to the notice.
-			await expect(bar(page)).toContainText("Left 1 alone.");
-			await notice.getByRole("button", { name: "Dismiss" }).click();
-			await expect(notice).toBeHidden();
+			await expect(bar(page)).not.toContainText("ghost");
+			await done(page).click();
+			await expect(bar(page)).toBeHidden();
 			// What did apply stands.
 			expect(
 				(await storedBoard(scene.artifactId)).nodes.find((n) => n.id === MUSEUM)
@@ -544,17 +518,11 @@ test.describe("Alfy's change lands where the reader can see it", () => {
 				{ op: "move", id: "ghost", to: { x: 5, y: 5 } },
 				{ op: "move", id: "phantom", to: { x: 9, y: 9 } },
 			]);
-			const notice = page.getByTestId("refusal-notice");
-			await expect(notice).toContainText("Alfy skipped 2 changes.", {
-				timeout: 30_000,
-			});
-			await expect(notice).toContainText("ghost");
-			await expect(notice).toContainText(
-				"nothing is at that position any more",
-			);
-			// Nothing changed, so nothing waits for the reader.
-			await expect(bar(page)).toBeHidden();
-			await expect(pill(page)).toBeHidden();
+			await expect(bar(page)).toContainText("Left 2", { timeout: 30_000 });
+			await bar(page).getByRole("button", { name: "Show" }).click();
+			await expect(bar(page)).toContainText("a new block");
+			await expect(bar(page)).not.toContainText("ghost");
+			await expect(undoAll(page)).toBeHidden();
 			expect((await versions(scene.artifactId)).length).toBe(1);
 		} finally {
 			await scene.cleanup();
@@ -574,7 +542,6 @@ test.describe("Alfy's change lands where the reader can see it", () => {
 			await expect(pulsing(page)).toHaveCount(0, { timeout: 10_000 });
 			await expect(rings(page)).toHaveCount(0);
 			await expect(bar(page)).toBeHidden();
-			await expect(pill(page)).toBeHidden();
 			expect((await versions(scene.artifactId)).length).toBe(1);
 			expect(await marker(scene.artifactId)).toBeUndefined();
 		} finally {
@@ -605,311 +572,110 @@ test("the toolbar's Ask Alfy waits while Alfy is arranging, and says why, then i
 	}
 });
 
-test.describe("a change waits for the reader, once, however often the panel is built", () => {
-	test("is not drawn a second time by a body built later, and survives a reload as the same one change", async ({
-		page,
-	}) => {
-		const scene = await open(page);
-		try {
-			await askAlfy(page, scene.artifactId, PLANNED_SUNDAY);
-			await landed(page);
-			await expect(pulsing(page)).toHaveCount(0, { timeout: 10_000 });
-
-			// Close the panel and open it again: a new body, handed the same settled call.
-			await page.getByTestId("artifact-count-button").click();
-			await expect(page.getByTestId("canvas-editor")).toBeHidden();
-			await openCanvasPanel(page);
-			await expect(pill(page)).toBeVisible({ timeout: 15_000 });
-			await expect(bar(page)).toContainText("Alfy changed 3 blocks.");
-			// Restored, not landed: no strong ring, nothing arranging, and no second count.
-			await expect(pulsing(page)).toHaveCount(0);
-			await expect(page.getByTestId("canvas-arranging")).toBeHidden();
-			await expect(rings(page)).toHaveCount(3);
-
-			// A reload: the same panel, the same one change, still no landing.
-			await page.reload({ waitUntil: "networkidle" });
-			await openCanvasPanel(page);
-			await expect(pill(page)).toBeVisible({ timeout: 15_000 });
-			await expect(bar(page)).toContainText("Alfy changed 3 blocks.");
-			await expect(pulsing(page)).toHaveCount(0);
-			await expect(rings(page)).toHaveCount(3);
-			expect((await versions(scene.artifactId)).length).toBe(2);
-		} finally {
-			await scene.cleanup();
-		}
-	});
-
-	test("lights the count button's dot while the panel is closed, and follows Keep and the reload", async ({
-		page,
-	}) => {
-		const scene = await open(page);
-		try {
-			// The panel is closed while Alfy works: the change lands on the server only.
-			await page.getByTestId("artifact-count-button").click();
-			await expect(page.getByTestId("canvas-editor")).toBeHidden();
-			await askAlfy(page, scene.artifactId, PLANNED_SUNDAY);
-			await expect(page.getByText(AI_SMOKE_CANVAS_EDIT_FINAL_TEXT)).toBeVisible(
-				{
-					timeout: 30_000,
-				},
-			);
-			const dot = page
-				.getByTestId("artifact-count-button")
-				.getByTestId("artifact-count-dot");
-			await expect(dot).toBeVisible({ timeout: 15_000 });
-
-			// Opened afterwards, it shows what waits, restored: no landing.
-			await openCanvasPanel(page);
-			await expect(pill(page)).toBeVisible({ timeout: 15_000 });
-			await expect(pulsing(page)).toHaveCount(0);
-
-			await keepAll(page).click();
-			await expect(pill(page)).toBeHidden({ timeout: 5000 });
-			await page.getByTestId("artifact-count-button").click();
-			await expect(dot).toBeHidden();
-
-			// The dot is the persisted state: still dark after a reload.
-			await page.reload({ waitUntil: "networkidle" });
-			await expect(
-				page
-					.getByTestId("artifact-count-button")
-					.getByTestId("artifact-count-dot"),
-			).toBeHidden();
-		} finally {
-			await scene.cleanup();
-		}
-	});
+test("restores ghosts after reload and acknowledges when the board closes", async ({
+	page,
+}) => {
+	const scene = await open(page, { panel: false });
+	try {
+		await askAlfy(page, scene.artifactId, [{ op: "remove_node", id: PLAN }]);
+		await expect(page.getByText(AI_SMOKE_CANVAS_EDIT_FINAL_TEXT)).toBeVisible({
+			timeout: 15_000,
+		});
+		await expect(page.getByTestId("stop-button")).toBeHidden();
+		await test.step("reload and open the saved board", async () => {
+			await page.reload({ waitUntil: "domcontentloaded" });
+			await page
+				.getByTestId("artifact-card-head")
+				.filter({ hasText: "Changed 1 block of Weekend board" })
+				.click({ timeout: 10_000 });
+			await expect(page.getByTestId("canvas-editor")).toBeVisible();
+		});
+		await expect(page.getByTestId("canvas-alfy-ghost")).toContainText(
+			"Weekend plan",
+		);
+		await page.getByTestId("artifact-count-button").click({ timeout: 5_000 });
+		await expect(page.getByTestId("canvas-editor")).toBeHidden();
+		await expect
+			.poll(() => marker(scene.artifactId))
+			.toEqual({ throughVersion: 2, keptBlockIds: [] });
+		await page
+			.getByTestId("artifact-card-head")
+			.filter({ hasText: "Changed 1 block of Weekend board" })
+			.click({ timeout: 10_000 });
+		await expect(page.getByTestId("canvas-editor")).toBeVisible();
+		await expect(bar(page)).toBeHidden();
+		await expect(page.getByTestId("artifact-count-dot")).toBeHidden();
+	} finally {
+		await scene.cleanup();
+	}
 });
 
-test.describe("Keep and Undo, for the whole change", () => {
-	test("Keep moves the marker: nothing waits, in this session and after a reload", {
-		tag: "@smoke",
-	}, async ({ page }) => {
-		const scene = await open(page);
-		try {
-			await askAlfy(page, scene.artifactId, PLANNED_SUNDAY);
-			await landed(page);
-			await keepAll(page).click();
-			await expect(pill(page)).toContainText("Kept");
-			await expect(bar(page)).toBeHidden();
-			await expect(pill(page)).toBeHidden({ timeout: 5000 });
-			await expect(rings(page)).toHaveCount(0);
-			await expect
-				.poll(async () => marker(scene.artifactId))
-				.toEqual({ throughVersion: 2, keptBlockIds: [] });
-
-			await page.reload({ waitUntil: "networkidle" });
-			await openCanvasPanel(page);
-			await expect(pill(page)).toBeHidden();
-			await expect(bar(page)).toBeHidden();
-			await expect(rings(page)).toHaveCount(0);
-			// Keep is not an edit: no version was added.
-			expect((await versions(scene.artifactId)).length).toBe(2);
-		} finally {
-			await scene.cleanup();
-		}
-	});
-
-	test("Undo saves the board from before Alfy's change back as the reader's own version, and Redo puts it back", async ({
-		page,
-	}) => {
-		const scene = await open(page);
-		try {
-			const museumBefore = await nodeBox(page, MUSEUM);
-			await askAlfy(page, scene.artifactId, PLANNED_SUNDAY);
-			await landed(page);
-			await expect(pulsing(page)).toHaveCount(0, { timeout: 10_000 });
-			const museumAfter = await nodeBox(page, MUSEUM);
-			expect(museumAfter.x).toBeGreaterThan(museumBefore.x + 30);
-
-			await undoAll(page).click();
-			await expect(pill(page)).toContainText("Undone", { timeout: 10_000 });
-			// What was taken back is not ringed any more (RV-3 Minor 11), though the pill stays for Redo.
-			await expect(rings(page)).toHaveCount(0, { timeout: 1500 });
-			await expect(
-				page.locator('.svelte-flow__node[data-id="note-brunch"]'),
-			).toHaveCount(0);
-			// The museum glides back to where it was.
-			await expect
-				.poll(async () => (await nodeBox(page, MUSEUM)).x, { timeout: 5000 })
-				.toBeCloseTo(museumBefore.x, 0);
-
-			// A version of the reader's, named for what it is (and for the change of Alfy's
-			// it took back, so History folds the two); the marker is past Alfy's.
-			await expect
-				.poll(async () => (await versions(scene.artifactId)).length)
-				.toBe(3);
-			const rows = await versions(scene.artifactId);
-			expect(rows[2]).toMatchObject({
-				author: "user",
-				summary: "Undid Alfy's change: v2",
-			});
-			const stored = await storedBoard(scene.artifactId);
-			expect(stored.nodes.find((node) => node.id === MUSEUM)?.position).toEqual(
-				MUSEUM_AT,
-			);
-			expect(stored.nodes.some((node) => node.id === "note-brunch")).toBe(
-				false,
-			);
-			await expect
-				.poll(async () => marker(scene.artifactId))
-				.toEqual({ throughVersion: 2, keptBlockIds: [] });
-
-			// Redo, within its window: Alfy's board is the reader's own edit now.
-			await pill(page)
-				.getByRole("button", { name: "Redo Alfy's change" })
-				.click();
-			await expect(
-				page.locator('.svelte-flow__node[data-id="note-brunch"]'),
-			).toBeVisible({ timeout: 10_000 });
-			await expect
-				.poll(async () => (await versions(scene.artifactId)).length)
-				.toBe(4);
-			// A Redo says what it brought back, not a plain "Edited" (ruling 76, A5).
-			expect((await versions(scene.artifactId))[3]).toMatchObject({
-				author: "user",
-				summary: "Redid Alfy's change: v2",
-			});
-			const redone = await storedBoard(scene.artifactId);
-			expect(redone.nodes.find((node) => node.id === MUSEUM)?.position).toEqual(
-				{
-					x: 470,
-					y: 100,
-				},
-			);
-		} finally {
-			await scene.cleanup();
-		}
-	});
-
-	// RV-3 I3: Redo wrote Alfy's board back as the reader's own version and then
-	// said the change waited again, so the pill offered an Undo the server refused
-	// (its last versions are the reader's), and the card counted a change the server
-	// does not have. Redo is the reader taking Alfy's change back: it is Kept, the
-	// count is the server's, and nothing is offered that would dead-end.
-	test("Redo keeps Alfy's change: the count, the pill and the server say the same, and nothing is offered that would be refused", async ({
-		page,
-	}) => {
-		const scene = await open(page);
-		const serverCount = async () => {
-			const response = await page.request.get(
-				`/api/artifacts/${scene.artifactId}/review?conversationId=${scene.conversationId}`,
-			);
-			return ((await response.json()) as { review: { count: number } }).review
-				.count;
-		};
-		const dot = page
-			.getByTestId("artifact-count-button")
-			.getByTestId("artifact-count-dot");
-		try {
-			await askAlfy(page, scene.artifactId, PLANNED_SUNDAY);
-			await landed(page);
-			expect(await serverCount()).toBeGreaterThan(0);
-
-			await undoAll(page).click();
-			await expect(pill(page)).toContainText("Undone", { timeout: 10_000 });
-			expect(await serverCount()).toBe(0);
-
-			await pill(page)
-				.getByRole("button", { name: "Redo Alfy's change" })
-				.click();
-			await expect(
-				page.locator('.svelte-flow__node[data-id="note-brunch"]'),
-			).toBeVisible({ timeout: 10_000 });
-			await expect
-				.poll(async () => (await versions(scene.artifactId)).length)
-				.toBe(4);
-			// Kept, with nothing left to decide: no Keep or Undo on the pill or the bar.
-			await expect(pill(page)).toContainText("Kept");
-			await expect(pill(page).getByRole("button")).toHaveCount(0);
-			await expect(bar(page)).toBeHidden();
-			await expect(pill(page)).toBeHidden({ timeout: 5000 });
-			await expect(page.getByTestId("refusal-notice")).toHaveCount(0);
-			expect(await serverCount()).toBe(0);
-
-			// What the panel tells the chat is the server's number: the dot is dark.
-			await page.getByTestId("artifact-count-button").click();
-			await expect(page.getByTestId("canvas-editor")).toBeHidden();
-			await expect(dot).toBeHidden();
-			await page.reload({ waitUntil: "networkidle" });
-			await expect(dot).toBeHidden();
-			expect(await serverCount()).toBe(0);
-		} finally {
-			await scene.cleanup();
-		}
-	});
-
-	test("Undo is refused once the reader has changed the board: it writes nothing and points to History", async ({
-		page,
-	}) => {
-		const scene = await open(page);
-		try {
-			await askAlfy(page, scene.artifactId, PLANNED_SUNDAY);
-			await landed(page);
-			await expect(pulsing(page)).toHaveCount(0, { timeout: 10_000 });
-
-			// The reader moves a block Alfy did not touch, and it is saved.
-			const from = await nodeBox(page, PLAN);
-			await dragBetween(
-				page,
-				{ x: from.x + from.width / 2, y: from.y + from.height / 2 },
-				{ x: from.x + from.width / 2 - 60, y: from.y + from.height / 2 + 30 },
-			);
-			await savedStatus(page);
-			await expect
-				.poll(async () => (await versions(scene.artifactId)).length)
-				.toBe(3);
-			const boardBefore = await storedBoard(scene.artifactId);
-
-			await undoAll(page).click();
-			const notice = page.getByTestId("refusal-notice");
-			await expect(notice).toContainText(
-				"can't be undone here because the board has changed since",
-				{ timeout: 10_000 },
-			);
-			// Nothing was written, and the change still waits.
-			expect((await versions(scene.artifactId)).length).toBe(3);
-			expect(await storedBoard(scene.artifactId)).toEqual(boardBefore);
-			await expect(bar(page)).toBeVisible();
-
-			// The notice points to History, where the earlier versions are.
-			await notice.getByRole("button", { name: "Open History" }).click();
-			await expect(page.getByTestId("history-preview")).toBeVisible();
-		} finally {
-			await scene.cleanup();
-		}
-	});
-
-	test("the chord for Alfy's change is the Document's, and never the reader's own undo", async ({
-		page,
-	}) => {
-		// The platform decides which modifier is the command key: pinned, so the chord
-		// pressed here is the one the app reads on any machine this runs on.
-		await page.addInitScript(() => {
-			Object.defineProperty(Navigator.prototype, "platform", {
-				get: () => "Linux x86_64",
-			});
-			Object.defineProperty(Navigator.prototype, "userAgentData", {
-				get: () => ({ platform: "Linux" }),
-			});
-		});
-		const scene = await open(page);
-		try {
-			await askAlfy(page, scene.artifactId, PLANNED_SUNDAY);
-			await landed(page);
-			await expect(pulsing(page)).toHaveCount(0, { timeout: 10_000 });
-			// Focus is on the board (a control inside the editor), then the chord.
-			await page.getByRole("button", { name: "Next change" }).focus();
-			await page.keyboard.press("Control+Alt+z");
-			await expect(pill(page)).toContainText("Undone", { timeout: 10_000 });
-			await page.keyboard.press("Control+Alt+Shift+z");
-			await expect(
-				page.locator('.svelte-flow__node[data-id="note-brunch"]'),
-			).toBeVisible({ timeout: 10_000 });
-		} finally {
-			await scene.cleanup();
-		}
-	});
+test("shows the details and undoes one ghost, then restores only unchanged blocks", {
+	tag: "@smoke",
+}, async ({ page }) => {
+	const scene = await open(page);
+	try {
+		await askAlfy(
+			page,
+			scene.artifactId,
+			[
+				{ op: "move", id: MUSEUM, to: { x: 470, y: 80 } },
+				{ op: "update_node", id: DINNER, data: { text: "Dinner, 20:30" } },
+				{ op: "move", id: LUNCH, to: { x: 65, y: 100 } },
+				{ op: "remove_node", id: PLAN },
+			],
+			"Tidied Saturday",
+		);
+		await landed(page);
+		await expect(bar(page)).toContainText("Alfy changed 4 blocks");
+		const card = page
+			.getByTestId("artifact-card-head")
+			.filter({ hasText: "Changed 4 blocks of Weekend board" });
+		await expect(card).toBeVisible();
+		await expect(rings(page)).toHaveCount(3);
+		await page
+			.locator(`.svelte-flow__node[data-id="${MUSEUM}"]`)
+			.click({ position: { x: 8, y: 8 } });
+		await expect(page.getByText("Moved", { exact: true })).toBeVisible();
+		await page.keyboard.press("Escape");
+		const ghost = page.getByTestId("canvas-alfy-ghost");
+		await ghost.click();
+		await expect(page.getByText("Removed", { exact: true })).toBeVisible();
+		await page.getByRole("button", { name: "Undo this change" }).click();
+		await expect(ghost).toBeHidden();
+		await expect(
+			page.locator(`.svelte-flow__node[data-id="${PLAN}"]`),
+		).toBeVisible();
+		const museum = await nodeBox(page, MUSEUM);
+		await dragBetween(
+			page,
+			{ x: museum.x + 8, y: museum.y + 8 },
+			{ x: museum.x + 48, y: museum.y + 38 },
+		);
+		await savedStatus(page);
+		const readerBoard = await storedBoard(scene.artifactId);
+		const readerMuseum = readerBoard.nodes.find(
+			({ id }) => id === MUSEUM,
+		)?.position;
+		expect(readerMuseum).not.toEqual({ x: 470, y: 80 });
+		await undoAll(page).click();
+		await expect(bar(page)).toContainText(/Put back 2 blocks. Left 1 block/);
+		const saved = await storedBoard(scene.artifactId);
+		expect(saved.nodes.find(({ id }) => id === MUSEUM)?.position).toEqual(
+			readerMuseum,
+		);
+		expect(saved.nodes.find(({ id }) => id === DINNER)?.data).toEqual(
+			board().nodes.find(({ id }) => id === DINNER)?.data,
+		);
+		expect(saved.nodes.find(({ id }) => id === LUNCH)?.position).toEqual(
+			board().nodes.find(({ id }) => id === LUNCH)?.position,
+		);
+		await done(page).click();
+		await expect(bar(page)).toBeHidden();
+		await expect(card).toContainText("Changed 4 blocks of Weekend board");
+	} finally {
+		await scene.cleanup();
+	}
 });
 
 test("Ask Alfy sends a selected photo to chat and resizes only that photo", async ({

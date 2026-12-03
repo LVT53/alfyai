@@ -1,28 +1,4 @@
-/**
- * What is still waiting for the reader on a board after Alfy changed it (Feature
- * 2 · Artifacts, Slice 3, ruling 63). Pure and browser-safe: the server reads a
- * board's versions and asks this (`services/artifacts/canvas-review.ts`), and
- * the browser only ever receives the answer.
- *
- * The rule is the Document's (ruling 61), applied to blocks: every version
- * newer than the reviewed marker is diffed against its parent
- * (`diffBoards`), each block belongs to the LAST version that touched it, and a
- * block whose last change was Alfy's, that is still on the board, is waiting.
- * The reader taking a block over (any later edit of it) is what clears it, just
- * as it is in a Document. A change that only took blocks away has nothing left
- * to point at, so it waits as a whole (`removedCount`) until it is kept or
- * undone. What counts is what the reader sees (F12, ruling 77): one note added
- * is one block, and a note rewritten is one block changed, never "one removed
- * and one added" (`diffBoards` says which frame only grew or went aside to make
- * room, which end of an arrow is only its far end, and which removed block
- * another stands in for).
- *
- * A change is reviewed as ONE change (ruling 63): Keep moves the marker past
- * it, Undo saves the version before it back as the reader's own. Undo is only
- * possible while Alfy's versions are the last thing that happened to the board;
- * a version of the reader's after them makes it a decision about their work too,
- * and History is the way back then.
- */
+/** Board changes after the acknowledged version. Undo is planned against the stored versions in the browser. */
 import { diffBoards } from "./board-diff";
 import type { CanvasBody } from "./canvas";
 import { emptyCanvasBody, normalizeCanvasBody } from "./canvas-body";
@@ -45,19 +21,6 @@ export interface CanvasReviewChange {
 	removedCount: number;
 }
 
-export type CanvasUndo =
-	| {
-			available: true;
-			/** The version whose board Undo saves back: the last one before Alfy's run. */
-			toVersion: number;
-			/** Its row's id, so the client can read its body. */
-			toVersionId: string;
-	  }
-	| {
-			available: false;
-			reason: "nothing_to_undo" | "user_edited" | "parent_missing";
-	  };
-
 export interface CanvasReviewState {
 	/** Alfy's versions that still have something waiting, oldest first. */
 	changes: CanvasReviewChange[];
@@ -69,7 +32,6 @@ export interface CanvasReviewState {
 	count: number;
 	/** The newest version of Alfy's: what Keep moves the marker to. 0 when there is none after the marker. */
 	latestAlfyVersion: number;
-	undo: CanvasUndo;
 }
 
 export const EMPTY_CANVAS_REVIEW: CanvasReviewState = {
@@ -78,7 +40,6 @@ export const EMPTY_CANVAS_REVIEW: CanvasReviewState = {
 	removedCount: 0,
 	count: 0,
 	latestAlfyVersion: 0,
-	undo: { available: false, reason: "nothing_to_undo" },
 };
 
 function readBoard(body: string | undefined): CanvasBody {
@@ -122,110 +83,36 @@ export function computeCanvasReview(input: {
 		return board;
 	};
 
-	const lastTouch = new Map<
-		string,
-		{ versionNumber: number; author: CanvasReviewVersion["author"] }
-	>();
-	const removed = new Map<
-		string,
-		{ versionNumber: number; author: CanvasReviewVersion["author"] }
-	>();
+	const changes: CanvasReviewChange[] = [];
+	const targets = new Map<string, boolean>();
+	let latestAlfyVersion = 0;
 	for (const version of newer) {
+		if (version.author !== "alfy") continue;
+		latestAlfyVersion = version.versionNumber;
 		const delta = diffBoards(
 			boardOf(version.versionNumber - 1),
 			boardOf(version.versionNumber),
 		);
-		for (const id of delta.touched) {
-			lastTouch.set(id, {
+		const replaced = new Set(delta.replacedNodes.map(({ from }) => from));
+		const removed = delta.removedNodes.filter((id) => !replaced.has(id));
+		for (const id of delta.touched) targets.set(id, false);
+		for (const id of removed) targets.set(id, true);
+		if (delta.touched.length || removed.length)
+			changes.push({
 				versionNumber: version.versionNumber,
-				author: version.author,
+				summary: version.summary,
+				touchedIds: delta.touched,
+				removedCount: removed.length,
 			});
-		}
-		// A block rewritten (taken away, and another put in its place) is a block
-		// changed: the new one waits, the old one is not a loss to count.
-		const replaced = new Set(delta.replacedNodes.map((pair) => pair.from));
-		for (const id of delta.removedNodes) {
-			if (replaced.has(id)) continue;
-			removed.set(id, {
-				versionNumber: version.versionNumber,
-				author: version.author,
-			});
-		}
-		// A block put back (by anyone) is not gone.
-		for (const id of delta.addedNodes) removed.delete(id);
 	}
-
-	const latest = newer[newer.length - 1];
-	const newestNodes = boardOf(latest.versionNumber).nodes;
-	const present = new Set(newestNodes.map((node) => node.id));
-
-	const touchedIds = newestNodes
-		.map((node) => node.id)
-		.filter((id) => lastTouch.get(id)?.author === "alfy");
-	const gone = [...removed].filter(
-		([id, by]) => by.author === "alfy" && !present.has(id),
-	);
-
-	const changesByVersion = new Map<number, CanvasReviewChange>();
-	const changeFor = (versionNumber: number): CanvasReviewChange => {
-		let change = changesByVersion.get(versionNumber);
-		if (!change) {
-			change = {
-				versionNumber,
-				summary: byNumber.get(versionNumber)?.summary ?? "",
-				touchedIds: [],
-				removedCount: 0,
-			};
-			changesByVersion.set(versionNumber, change);
-		}
-		return change;
-	};
-	for (const id of touchedIds) {
-		const touch = lastTouch.get(id);
-		if (touch) changeFor(touch.versionNumber).touchedIds.push(id);
-	}
-	for (const [, by] of gone) changeFor(by.versionNumber).removedCount += 1;
-	const changes = [...changesByVersion.values()].sort(
-		(a, b) => a.versionNumber - b.versionNumber,
-	);
-
-	const removedCount = gone.length;
-	const count =
-		touchedIds.length > 0 ? touchedIds.length : removedCount > 0 ? 1 : 0;
-	const latestAlfyVersion = newer
-		.filter((version) => version.author === "alfy")
-		.reduce((most, version) => Math.max(most, version.versionNumber), 0);
-
-	// Undo takes back what Alfy did since the reader last touched the board: the
-	// unbroken run of Alfy's versions at the end of the history (never one the
-	// reader already reviewed), to the version before it.
-	let runStart = latest.versionNumber + 1;
-	for (let index = newer.length - 1; index >= 0; index -= 1) {
-		if (newer[index].author !== "alfy") break;
-		runStart = newer[index].versionNumber;
-	}
-	let undo: CanvasUndo;
-	if (count === 0) {
-		undo = { available: false, reason: "nothing_to_undo" };
-	} else if (runStart > latest.versionNumber) {
-		undo = { available: false, reason: "user_edited" };
-	} else {
-		const before = byNumber.get(runStart - 1);
-		undo = before
-			? {
-					available: true,
-					toVersion: before.versionNumber,
-					toVersionId: before.id,
-				}
-			: { available: false, reason: "parent_missing" };
-	}
-
+	const touchedIds = [...targets]
+		.filter(([, removed]) => !removed)
+		.map(([id]) => id);
 	return {
 		changes,
 		touchedIds,
-		removedCount,
-		count,
+		removedCount: targets.size - touchedIds.length,
+		count: targets.size,
 		latestAlfyVersion,
-		undo,
 	};
 }

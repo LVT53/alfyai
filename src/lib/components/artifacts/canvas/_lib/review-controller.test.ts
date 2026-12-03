@@ -15,6 +15,7 @@ const api = vi.hoisted(() => ({
 	fetchCanvasReviewState: vi.fn(),
 	acknowledgeCanvasReview: vi.fn(),
 	fetchArtifactVersionBody: vi.fn(),
+	fetchArtifactVersions: vi.fn(),
 	fetchArtifact: vi.fn(),
 	saveArtifactBody: vi.fn(),
 }));
@@ -24,19 +25,10 @@ vi.mock("$lib/client/api/artifacts", () => api);
 vi.mock("$lib/utils/motion", () => ({
 	prefersReducedMotion: () => true,
 }));
-// Whether this is a phone: only the sentence on the bar asks.
-const phone = vi.hoisted(() => ({ on: false }));
-vi.mock("$lib/utils/viewport.svelte", async (importOriginal) => ({
-	...(await importOriginal<typeof import("$lib/utils/viewport.svelte")>()),
-	isPhoneViewport: () => phone.on,
-}));
 
-import * as landing from "./alfy-landing";
 import { ARRANGING_MIN_MS, HIGHLIGHT_MS } from "./alfy-landing";
-import type { BoardLayerApi } from "./board-layers";
 import {
 	CanvasReviewController,
-	changeLayerProps,
 	type LandingBoard,
 	type ReviewHost,
 } from "./review-controller.svelte";
@@ -73,7 +65,6 @@ function reviewState(
 		removedCount: 0,
 		count: 2,
 		latestAlfyVersion: 2,
-		undo: { available: true, toVersion: 1, toVersionId: "v1" },
 		...overrides,
 	};
 }
@@ -118,6 +109,15 @@ beforeEach(() => {
 	uiLanguage.set("en");
 	for (const fn of Object.values(api)) fn.mockReset();
 	api.fetchCanvasReviewState.mockResolvedValue(reviewState());
+	api.fetchArtifactVersions.mockResolvedValue([
+		{ id: "v2", versionNumber: 2 },
+		{ id: "v1", versionNumber: 1 },
+	]);
+	api.fetchArtifactVersionBody.mockImplementation(async (_artifactId, id) =>
+		boardJson(
+			id === "v2" ? landed(sampleBoard(), MOVE, RETITLE) : sampleBoard(),
+		),
+	);
 	api.acknowledgeCanvasReview.mockResolvedValue(
 		reviewState({ count: 0, touchedIds: [], changes: [] }),
 	);
@@ -182,7 +182,6 @@ describe("a change lands", () => {
 			summary: "Planned Sunday",
 			through: 2,
 		});
-		expect(controller.status).toBe("pending");
 		expect(controller.count).toBe(2);
 		expect(host.reportCount).toHaveBeenLastCalledWith(2);
 		expect(controller.announcement).toMatch(/Alfy changed 2 blocks/);
@@ -217,7 +216,7 @@ describe("a change lands", () => {
 	});
 
 	it("rings a highlight and asks for nothing to review when it changed nothing", async () => {
-		const { controller, host } = make();
+		const { controller } = make();
 		api.fetchCanvasReviewState.mockResolvedValue(
 			reviewState({ count: 0, touchedIds: [], changes: [] }),
 		);
@@ -225,7 +224,6 @@ describe("a change lands", () => {
 		expect(controller.pulseIds).toEqual(["todo-1"]);
 		expect(controller.change).toBeNull();
 		expect(controller.count).toBe(0);
-		expect(host.reportCount).toHaveBeenLastCalledWith(0);
 		await vi.advanceTimersByTimeAsync(HIGHLIGHT_MS + 10);
 		expect(controller.pulseIds).toEqual([]);
 		expect(controller.change).toBeNull();
@@ -273,7 +271,7 @@ describe("what Alfy skipped", () => {
 		);
 		expect(controller.refusal?.message).toBe("Alfy skipped 1 change.");
 		expect(controller.refusal?.items).toEqual([
-			{ label: "ghost", reason: "nothing is at that position any more" },
+			{ label: "a new block", reason: "nothing is at that position any more" },
 		]);
 		expect(controller.canSeeChange).toBe(true);
 		controller.dismissRefusal();
@@ -301,460 +299,74 @@ describe("what Alfy skipped", () => {
 	});
 });
 
-describe("after a reload", () => {
-	it("shows what waits without a landing, and tells the count", () => {
-		const { controller, host, surface } = make();
-		controller.restore(reviewState());
-		expect(controller.count).toBe(2);
-		expect(controller.pulseIds).toEqual([]);
-		expect(controller.change?.touched).toEqual(["note-museum", "text-1"]);
-		expect(host.reportCount).toHaveBeenCalledWith(2);
-		expect(surface.calls).toEqual([]);
-	});
-
-	it("does not tell the count of a board with nothing waiting: that is not something this panel decided", () => {
-		const { controller, host } = make();
-		controller.restore(reviewState({ count: 0, touchedIds: [], changes: [] }));
-		expect(controller.change).toBeNull();
-		expect(host.reportCount).not.toHaveBeenCalled();
-	});
-});
-
-describe("Keep", () => {
-	it("moves the marker past the change it showed, tells the count at once, and fades", async () => {
-		const { controller, host } = make();
-		controller.restore(reviewState());
-		const kept = controller.keep();
-		expect(controller.status).toBe("kept");
-		expect(host.reportCount).toHaveBeenLastCalledWith(0);
-		await kept;
-		expect(api.acknowledgeCanvasReview).toHaveBeenCalledWith(
-			"board-1",
-			2,
-			"conv-1",
-		);
-		expect(controller.change).not.toBeNull();
-		await vi.advanceTimersByTimeAsync(1450);
-		expect(controller.change).toBeNull();
-		expect(controller.count).toBe(0);
-	});
-
-	it("still keeps it on screen when the server could not be told: it comes back after a reload", async () => {
-		const { controller } = make();
-		api.acknowledgeCanvasReview.mockRejectedValue(new Error("offline"));
-		controller.restore(reviewState());
-		await controller.keep();
-		await vi.advanceTimersByTimeAsync(1450);
-		expect(controller.change).toBeNull();
-	});
-});
-
-describe("Undo", () => {
-	function armed() {
-		const parent = sampleBoard();
-		api.fetchArtifactVersionBody.mockResolvedValue(boardJson(parent));
-		const made = make({ board: landed(parent, MOVE, RETITLE) });
-		made.controller.restore(reviewState());
-		return { ...made, parent };
-	}
-
-	// RV-V I-3: Undo restores the version before Alfy's WHOLE run, so the version it
-	// writes names the run it took back (its first version to its newest), or History
-	// calls every Alfy version but the newest Kept.
-	it("names the whole run of Alfy's versions it took back, and the Redo brings the same run back", async () => {
-		const parent = sampleBoard();
-		api.fetchArtifactVersionBody.mockResolvedValue(boardJson(parent));
-		const { controller, host } = make({ board: landed(parent, MOVE, RETITLE) });
-		// v1 is the reader's; Alfy made v2 and v3 since.
-		controller.restore(
-			reviewState({
-				latestAlfyVersion: 3,
-				undo: { available: true, toVersion: 1, toVersionId: "v1" },
-			}),
-		);
-		api.fetchCanvasReviewState.mockResolvedValue(
-			reviewState({
-				latestAlfyVersion: 3,
-				undo: { available: true, toVersion: 1, toVersionId: "v1" },
-			}),
-		);
-		const alfyBody = boardJson(host.board()?.current() as CanvasBody);
-
-		await controller.undo();
-		expect(api.saveArtifactBody).toHaveBeenLastCalledWith(
-			"board-1",
-			boardJson(parent),
-			2,
-			"conv-1",
-			undefined,
-			{
-				baseHash: "h2",
-				coalesce: false,
-				summaryKind: "undid_alfy_change",
-				summaryVersion: 3,
-				summaryFromVersion: 2,
-			},
-		);
-
-		await controller.redo();
-		expect(api.saveArtifactBody).toHaveBeenLastCalledWith(
-			"board-1",
-			alfyBody,
-			3,
-			"conv-1",
-			undefined,
-			{
-				baseHash: "h3",
-				coalesce: false,
-				summaryKind: "redid_alfy_change",
-				summaryVersion: 3,
-				summaryFromVersion: 2,
-			},
-		);
-	});
-
-	it("saves the parent's board back as the reader's own version, then draws it", async () => {
-		const { controller, host, surface, parent } = armed();
-		await controller.undo();
-		expect(host.saveNow).toHaveBeenCalledBefore(api.fetchCanvasReviewState);
-		expect(api.fetchArtifactVersionBody).toHaveBeenCalledWith(
-			"board-1",
-			"v1",
-			"conv-1",
-		);
-		// A version of the reader's own, of its own (never merged into the one before),
-		// checked against the version and hash the editor last saw.
-		expect(api.saveArtifactBody).toHaveBeenCalledWith(
-			"board-1",
-			boardJson(parent),
-			2,
-			"conv-1",
-			undefined,
-			{
-				baseHash: "h2",
-				coalesce: false,
-				summaryKind: "undid_alfy_change",
-				// The Alfy version the Undo takes back, so History can fold the two (A5).
-				summaryVersion: 2,
-			},
-		);
-		// The editor takes the saved board, and the version and hash that came with it.
-		expect(host.saved).toHaveBeenCalledWith({
-			board: parent,
-			json: boardJson(parent),
-			version: 3,
-			bodyHash: "h3",
-		});
-		expect(api.acknowledgeCanvasReview).toHaveBeenCalledWith(
-			"board-1",
-			2,
-			"conv-1",
-		);
-		expect(controller.status).toBe("undone");
-		expect(
-			surface.body().nodes.find((n) => n.id === "note-museum")?.position,
-		).toEqual({ x: 500, y: 60 });
-		expect(host.reportCount).toHaveBeenLastCalledWith(0);
-		expect(controller.busy).toBe(false);
-	});
-
-	it("is refused after the reader changed the board: it writes nothing and points to History", async () => {
-		const { controller, host } = armed();
-		api.fetchCanvasReviewState.mockResolvedValue(
-			reviewState({ undo: { available: false, reason: "user_edited" } }),
-		);
-		await controller.undo();
-		expect(controller.undoRefused).toBe("user_edited");
-		expect(api.saveArtifactBody).not.toHaveBeenCalled();
-		expect(controller.status).toBe("pending");
-		controller.openHistory();
-		expect(host.openHistory).toHaveBeenCalled();
-		controller.dismissUndoRefused();
-		expect(controller.undoRefused).toBeNull();
-	});
-
-	it("is refused when the save is refused as stale: somebody saved in between", async () => {
-		const { controller, host } = armed();
-		api.saveArtifactBody.mockResolvedValue({ ok: false, reason: "stale" });
-		await controller.undo();
-		expect(controller.undoRefused).toBe("user_edited");
-		expect(controller.status).toBe("pending");
-		expect(host.saved).not.toHaveBeenCalled();
-	});
-
-	it("says it could not when the parent's board cannot be read", async () => {
-		const { controller, host } = armed();
-		api.fetchArtifactVersionBody.mockRejectedValue(new Error("offline"));
-		await controller.undo();
-		expect(controller.undoRefused).toBe("failed");
-		expect(api.saveArtifactBody).not.toHaveBeenCalled();
-		expect(host.saved).not.toHaveBeenCalled();
-	});
-
-	it("takes one press at a time", async () => {
-		const { controller } = armed();
-		await Promise.all([controller.undo(), controller.undo()]);
-		expect(api.saveArtifactBody).toHaveBeenCalledTimes(1);
-	});
-
-	it("can be redone within its window, which puts Alfy's board back as the reader's own edit, kept", async () => {
-		const { controller, host } = armed();
-		const alfyBody = boardJson(host.board()?.current() as CanvasBody);
-		await controller.undo();
-		await controller.redo();
-		// Checked against what Undo just wrote (version 3): a step of the reader's in
-		// between would refuse it instead of being written over.
-		expect(api.saveArtifactBody).toHaveBeenLastCalledWith(
-			"board-1",
-			alfyBody,
-			3,
-			"conv-1",
-			undefined,
-			{
-				baseHash: "h3",
-				coalesce: false,
-				// A Redo names the change it brings back, or it would be a plain "Edited".
-				summaryKind: "redid_alfy_change",
-				summaryVersion: 2,
-			},
-		);
-		// The server has nothing waiting (the reader's version takes the blocks
-		// over): the pill says Kept and the count is 0, and no Undo is offered that
-		// the server would refuse (RV-3 I3).
-		expect(controller.status).toBe("kept");
-		expect(host.reportCount).toHaveBeenLastCalledWith(0);
-		await controller.undo();
-		expect(api.saveArtifactBody).toHaveBeenCalledTimes(2);
-		expect(controller.undoRefused).toBeNull();
-	});
-
-	it("can be redone while the board is still gliding back: Redo waits its turn instead of being ignored", async () => {
-		const { controller } = armed();
-		let finish: () => void = () => {};
-		const slow = new Promise<void>((resolve) => {
-			finish = resolve;
-		});
-		const draw = vi.spyOn(landing, "runLanding");
-		draw.mockImplementationOnce(() => slow);
-		const undoing = controller.undo();
-		await vi.waitFor(() => expect(controller.status).toBe("undone"));
-		// The glide back is still drawing; the reader presses Redo now.
-		const redoing = controller.redo();
-		await vi.waitFor(() =>
-			expect(api.saveArtifactBody).toHaveBeenCalledTimes(2),
-		);
-		finish();
-		await Promise.all([undoing, redoing]);
-		expect(controller.status).toBe("kept");
-		draw.mockRestore();
-	});
-
-	it("is refused when the reader changed the board after the Undo: it does not write over their step", async () => {
-		const { controller, host } = armed();
-		await controller.undo();
-		api.saveArtifactBody.mockResolvedValue({ ok: false, reason: "stale" });
-		await controller.redo();
-		expect(controller.undoRefused).toBe("failed");
-		expect(controller.status).toBe("undone");
-		expect(host.saved).toHaveBeenCalledTimes(1);
-	});
-
-	it("lets the Undo go after five seconds", async () => {
-		const { controller } = armed();
-		await controller.undo();
-		await vi.advanceTimersByTimeAsync(5100);
-		expect(controller.change).toBeNull();
-		await controller.redo();
-		expect(controller.status).toBe("pending");
-	});
-});
-
-// RV-3 Minor 11: the rings mark what waits for the reader. Undo's drawing is meant
-// to have none, but the change stayed on the layer until the pill let go, so the
-// blocks Alfy had touched stayed ringed for seconds after they were taken back.
-describe("what the layer rings, once the change is decided", () => {
-	const layerApi = {
-		nodes: [],
-		viewport: { x: 0, y: 0, zoom: 1 },
-		centerOn: () => {},
-	} as unknown as BoardLayerApi;
-
-	// RC-3 N3: the layer says where its pill is, through the board, to the selection's pill.
-	it("hands the layer the board's way of saying where the pill is", () => {
-		const setChangePillBox = vi.fn();
-		const { controller } = make({ board: sampleBoard() });
-		expect(
-			changeLayerProps(controller, {
-				...layerApi,
-				setChangePillBox,
-			} as unknown as BoardLayerApi).onpillbox,
-		).toBe(setChangePillBox);
-	});
-
-	it("rings the blocks while the change waits, and none once it is undone, redone or kept; the pill still follows them", async () => {
-		api.fetchArtifactVersionBody.mockResolvedValue(boardJson(sampleBoard()));
+describe("version-backed board review", () => {
+	it("restores targets, steps the camera and acknowledges Done", async () => {
 		const { controller } = make({
 			board: landed(sampleBoard(), MOVE, RETITLE),
 		});
-		controller.restore(reviewState());
-		const waiting = changeLayerProps(controller, layerApi);
-		expect(waiting.touched.length).toBeGreaterThan(0);
-		expect(waiting.waiting).toBe(true);
-		expect(waiting.pill?.status).toBe("pending");
-
-		await controller.undo();
-		// The pill still says "Undone" and offers Redo, and hangs from the same blocks; nothing is ringed.
-		const undone = changeLayerProps(controller, layerApi);
-		expect(undone.pill?.status).toBe("undone");
-		expect(undone.waiting).toBe(false);
-		expect(undone.touched).toEqual(waiting.touched);
-
-		await controller.redo();
-		const redone = changeLayerProps(controller, layerApi);
-		expect(redone.pill?.status).toBe("kept");
-		expect(redone.waiting).toBe(false);
-	});
-
-	it("stops ringing at Keep, while the pill still says Kept", async () => {
-		const { controller } = make();
-		controller.restore(reviewState());
-		void controller.keep();
-		const kept = changeLayerProps(controller, layerApi);
-		expect(kept.pill?.status).toBe("kept");
-		expect(kept.waiting).toBe(false);
-	});
-});
-
-describe("stepping through the blocks", () => {
-	it("goes round and asks the board to show the block it landed on", () => {
-		const { controller } = make();
-		controller.restore(reviewState());
-		expect(controller.index).toBe(0);
+		await controller.restore(reviewState());
+		expect(controller.count).toBe(2);
 		controller.step(1);
-		expect(controller.index).toBe(1);
 		expect(controller.goto?.id).toBe("text-1");
-		controller.step(1);
-		expect(controller.index).toBe(0);
-		controller.step(-1);
-		expect(controller.index).toBe(1);
-		expect(controller.activeId).toBe("text-1");
-	});
-
-	it("tells the layer which block the bar is on, so the pill hangs from it and follows the stepper", () => {
-		const layerApi = {
-			nodes: [],
-			viewport: { x: 0, y: 0, zoom: 1 },
-			centerOn: () => {},
-		} as unknown as BoardLayerApi;
-		const { controller } = make();
-		controller.restore(reviewState());
-		// Until the reader steps the bar is on the first block, though none is ringed harder.
-		expect(changeLayerProps(controller, layerApi).currentId).toBe(
-			"note-museum",
+		await controller.done();
+		expect(api.acknowledgeCanvasReview).toHaveBeenCalledWith(
+			"board-1",
+			2,
+			"conv-1",
 		);
-		expect(changeLayerProps(controller, layerApi).activeId).toBeNull();
-		controller.step(1);
-		expect(changeLayerProps(controller, layerApi).currentId).toBe("text-1");
-		controller.step(1);
-		expect(changeLayerProps(controller, layerApi).currentId).toBe(
-			"note-museum",
+		expect(controller.targets).toEqual([]);
+	});
+
+	it("undoes eligible blocks in one hash-guarded save and names the one it left", async () => {
+		const later: BoardOp = {
+			op: "move",
+			id: "note-museum",
+			to: { x: 900, y: 120 },
+		};
+		const edited = landed(sampleBoard(), MOVE, RETITLE, later);
+		const { controller, surface } = make({ board: edited });
+		await controller.restore(reviewState());
+		await controller.undo();
+		expect(api.saveArtifactBody).toHaveBeenCalledTimes(1);
+		expect(api.saveArtifactBody).toHaveBeenCalledWith(
+			"board-1",
+			expect.any(String),
+			2,
+			"conv-1",
+			undefined,
+			expect.objectContaining({ baseHash: "h2", coalesce: false }),
 		);
-	});
-
-	it("has nothing to step to when a change only took blocks away, and still counts as one change", () => {
-		const { controller } = make();
-		controller.restore(
-			reviewState({
-				touchedIds: [],
-				removedCount: 2,
-				count: 1,
-				changes: [
-					{
-						versionNumber: 2,
-						summary: "Tidied",
-						touchedIds: [],
-						removedCount: 2,
-					},
-				],
-			}),
+		expect(
+			surface.body().nodes.find(({ id }) => id === "note-museum")?.position,
+		).toEqual(later.to);
+		expect(surface.body().nodes.find(({ id }) => id === "text-1")).toEqual(
+			sampleBoard().nodes.find(({ id }) => id === "text-1"),
 		);
-		expect(controller.count).toBe(1);
-		controller.step(1);
-		expect(controller.goto).toBeNull();
-		expect(controller.summaryText).toBe("Alfy removed 2 blocks.");
-	});
-});
-
-describe("the comment reply that made the change", () => {
-	it("wears the change's own state as a chip, and follows it", async () => {
-		const { controller } = make();
-		controller.linkReply("reply-1");
-		controller.restore(reviewState());
-		expect(controller.changeStates).toEqual({ "reply-1": "pending" });
-		await controller.keep();
-		expect(controller.changeStates).toEqual({ "reply-1": "kept" });
-	});
-});
-
-describe("what the bar says", () => {
-	it("counts blocks, in either language", () => {
-		const { controller } = make();
-		controller.restore(reviewState());
-		expect(controller.summaryText).toBe("Alfy changed 2 blocks.");
-		uiLanguage.set("hu");
-		expect(controller.summaryText).toBe("Alfy 2 blokkot módosított.");
+		expect(controller.undoResult).toBe(
+			"Put back 1 block. Left 1 block you changed since.",
+		);
+		expect(controller.targets.map(({ id }) => id)).toEqual(["note-museum"]);
 	});
 
-	// RC-A #10: a phone's bar leaves its sentence about 126 px beside the two buttons, and
-	// "Alfy 1 blokkot módosított és 1 blokkot eltávolított." took three lines there.
-	describe("when a change took blocks away as well", () => {
-		const both = () =>
-			reviewState({
-				touchedIds: ["a"],
-				removedCount: 1,
-				count: 1,
-				changes: [
-					{
-						versionNumber: 2,
-						summary: "Tidied",
-						touchedIds: ["a"],
-						removedCount: 1,
-					},
-				],
-			});
-
-		afterEach(() => {
-			phone.on = false;
-			uiLanguage.set("en");
+	it("leaves other review targets when one block is undone", async () => {
+		const { controller } = make({
+			board: landed(sampleBoard(), MOVE, RETITLE),
 		});
+		await controller.restore(reviewState());
+		await controller.undo("note-museum");
+		expect(controller.targets.map(({ id }) => id)).toEqual(["text-1"]);
+		expect(api.acknowledgeCanvasReview).not.toHaveBeenCalled();
+	});
 
-		it("says it in full where there is room", () => {
-			const { controller } = make();
-			controller.restore(both());
-			expect(controller.summaryText).toBe(
-				"Alfy changed 1 block and removed 1.",
-			);
-			uiLanguage.set("hu");
-			expect(controller.summaryText).toBe(
-				"Alfy 1 blokkot módosított és 1 blokkot eltávolított.",
-			);
+	it("keeps every mark when a concurrent save causes a hash conflict", async () => {
+		api.saveArtifactBody.mockResolvedValue({ ok: false, reason: "stale" });
+		const { controller } = make({
+			board: landed(sampleBoard(), MOVE, RETITLE),
 		});
-
-		it("says it in a few words on a phone, in either language", () => {
-			phone.on = true;
-			const { controller } = make();
-			controller.restore(both());
-			expect(controller.summaryText).toBe("Alfy: 1 changed, 1 removed.");
-			uiLanguage.set("hu");
-			expect(controller.summaryText).toBe("Alfy: 1 módosítva, 1 eltávolítva.");
-		});
-
-		it("leaves the sentences that already fit a phone as they are", () => {
-			phone.on = true;
-			const { controller } = make();
-			controller.restore(reviewState());
-			expect(controller.summaryText).toBe("Alfy changed 2 blocks.");
-		});
+		await controller.restore(reviewState());
+		await controller.undo();
+		expect(controller.undoRefused).toBe("user_edited");
+		expect(controller.count).toBe(2);
 	});
 });
 
@@ -869,53 +481,5 @@ describe("a call of Alfy's on this board", () => {
 		await vi.advanceTimersByTimeAsync(ARRANGING_MIN_MS + 50);
 		expect(controller.arranging).toBeNull();
 		expect(api.fetchArtifact).not.toHaveBeenCalled();
-	});
-});
-
-describe("the chord for Alfy's change", () => {
-	function press(shiftKey = false) {
-		return new KeyboardEvent("keydown", {
-			key: shiftKey ? "Z" : "z",
-			code: "KeyZ",
-			ctrlKey: true,
-			altKey: true,
-			shiftKey,
-			cancelable: true,
-		});
-	}
-
-	beforeEach(() => {
-		// Ctrl is the command key off a Mac.
-		vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
-	});
-	afterEach(() => vi.restoreAllMocks());
-
-	it("undoes a change that waits, and redoes it once undone; never the reader's own undo", async () => {
-		api.fetchArtifactVersionBody.mockResolvedValue(boardJson(sampleBoard()));
-		const { controller } = make({ board: landed(sampleBoard(), MOVE) });
-		controller.restore(reviewState());
-		const undo = press();
-		controller.handleKey(undo);
-		expect(undo.defaultPrevented).toBe(true);
-		await vi.waitFor(() => expect(controller.status).toBe("undone"));
-		const redo = press(true);
-		controller.handleKey(redo);
-		expect(redo.defaultPrevented).toBe(true);
-		await vi.waitFor(() => expect(controller.status).toBe("kept"));
-		// The reader's own undo (no Alt) is not this one's.
-		const own = new KeyboardEvent("keydown", {
-			key: "z",
-			ctrlKey: true,
-			cancelable: true,
-		});
-		controller.handleKey(own);
-		expect(own.defaultPrevented).toBe(false);
-	});
-
-	it("does nothing when there is no change to undo", () => {
-		const { controller } = make();
-		const event = press();
-		controller.handleKey(event);
-		expect(event.defaultPrevented).toBe(false);
 	});
 });

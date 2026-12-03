@@ -1,51 +1,12 @@
 <script lang="ts">
-/**
- * The shared review bar (Feature 2 · Artifacts redesign §4.2 item 5/6, §8's
- * own row: "pending count, refused count, index, prev/next, Keep all / Undo
- * all"; Wave 2.5 Step 10). Knows nothing about Tiptap or ProseMirror — a
- * Document body drives it from `pendingChanges`/`refusalNotice` (this
- * session), Canvas and Slides will drive the SAME component from their own
- * state later. Positioning ("bottom of the text column" / "bottom of the
- * board / the slide", §8) is the CALLER's job: this component lays out its
- * own content but does not place itself on the page.
- *
- * rd/review-2-5.md:217-222: a plain, non-live, NAMED `role="region"` — it
- * used to be `role="status"`, on the theory that the region's own text
- * (already populated the moment it mounts, since the caller only renders
- * this component once `pendingCount > 0`) would double as its own polite
- * landing announcement (§4.4: "Alfy changed 1 part and left 1 alone. Review
- * it below the text."). Two real problems with that: most screen readers do
- * not announce a region that already carries text at the moment of
- * insertion (only a text CHANGE on an already-mounted live region reliably
- * is), and because the stepper's own buttons live INSIDE that same live
- * region, moving `currentIndex` re-announced the WHOLE bar — buttons and
- * all — on every Prev/Next click. `DocumentBody.svelte`'s own shared,
- * always-mounted announcer now owns every one of this surface's
- * announcements (the landing summary included); this component's own region
- * is a landmark by name only.
- *
- * G2-B (G1-A's laptop screenshots): beside the comment column the Hungarian
- * bar wrapped to two rows and floated a strip above the text's bottom edge
- * with text showing under it. Now it stays one row at every width a desktop
- * text column can have (480px and up): the message gives way first (it wraps
- * onto a second line, its basis is small), then the bar compacts in two
- * container-query steps on its OWN width (never the window's — the column
- * beside it decides): 40rem drops the buttons' icons; 34rem drops the
- * position number, and the whole stepper while there is nothing to step
- * through. `docked` is for a caller that pins the bar flush to the bottom of
- * a text column: flat, full width, a rule on top instead of a floating card —
- * on a phone too (G3), where it stacks its rows but stays flush.
- */
-import { Check, ChevronDown, ChevronUp, Sparkles, Undo2 } from "@lucide/svelte";
+import { ChevronDown, ChevronUp, Sparkles, Undo2 } from "@lucide/svelte";
 import { t } from "$lib/i18n";
 
 let {
 	pendingCount,
-	refusedCount = 0,
 	currentIndex,
 	onPrev,
 	onNext,
-	onKeepAll,
 	onDone,
 	landingSummary,
 	refusalLine,
@@ -55,17 +16,16 @@ let {
 	onSeeRefused,
 	docked = false,
 	summary = undefined,
+	summaryShort = undefined,
 	regionLabel = undefined,
 }: {
 	/** Always > 0 while this component is mounted — the caller renders nothing otherwise (redesign §4.3: "no bar" once nothing is pending). */
 	pendingCount: number;
-	refusedCount?: number;
 	/** 0-based; shown as `currentIndex + 1`. */
 	currentIndex: number;
 	onPrev: () => void;
 	onNext: () => void;
-	onKeepAll?: () => void;
-	onDone?: () => void;
+	onDone: () => void;
 	landingSummary?: string | undefined;
 	refusalLine?: string | undefined;
 	typingLine?: string | undefined;
@@ -77,6 +37,7 @@ let {
 	docked?: boolean;
 	/** What the bar says about what changed, already localised. The Document's ("Alfy changed 3 parts.") when absent; a board says "blocks", and what it removed. */
 	summary?: string | undefined;
+	summaryShort?: string | undefined;
 	/** The landmark's name, already localised. The Document's when absent. */
 	regionLabel?: string | undefined;
 } = $props();
@@ -84,14 +45,12 @@ let {
 
 <div class="review-bar-host">
 	<div
-		class="review-bar changes-bar"
-		class:is-document={Boolean(onDone)}
+		class="review-bar changes-bar is-document"
 		class:is-docked={docked}
 		class:is-single={pendingCount < 2}
-		class:has-refused={refusedCount > 0}
 		class:has-notices={Boolean(refusalLine || typingLine)}
 		role="region"
-		aria-label={regionLabel ?? $t(onDone ? (pendingCount === 1 ? 'artifacts.document.changes.titleOne' : 'artifacts.document.changes.title') : 'artifacts.document.review.regionLabel', { count: pendingCount })}
+		aria-label={regionLabel ?? $t(pendingCount === 1 ? 'artifacts.document.changes.titleOne' : 'artifacts.document.changes.title', { count: pendingCount })}
 	>
 		{#if pendingCount > 0}
 		<div class="review-bar-msg">
@@ -99,22 +58,9 @@ let {
 				<Sparkles size={14} strokeWidth={2} />
 			</span>
 			<span class="review-bar-text">
-				{#if onDone}
-					<span class="changes-title-wide">{$t(pendingCount === 1 ? 'artifacts.document.changes.titleOne' : 'artifacts.document.changes.title', { count: pendingCount })}</span>
-					<span class="changes-title-short">{$t(pendingCount === 1 ? 'artifacts.document.changes.titleShortOne' : 'artifacts.document.changes.titleShort', { count: pendingCount })}</span>
-					{#if landingSummary}<span class="changes-summary" title={landingSummary}>{landingSummary}</span>{/if}
-				{:else}
-					{summary ?? $t('artifacts.document.review.summary', { count: pendingCount })}
-				{/if}
-				{#if refusedCount > 0 && !onDone}
-					<button
-						type="button"
-						class="review-bar-left-link"
-						onclick={onSeeRefused}
-					>
-						{$t('artifacts.document.refused.reviewBarLeft', { count: refusedCount })}
-					</button>
-				{/if}
+				<span class="changes-title-wide">{summary ?? $t(pendingCount === 1 ? 'artifacts.document.changes.titleOne' : 'artifacts.document.changes.title', { count: pendingCount })}</span>
+				<span class="changes-title-short">{summaryShort ?? summary ?? $t(pendingCount === 1 ? 'artifacts.document.changes.titleShortOne' : 'artifacts.document.changes.titleShort', { count: pendingCount })}</span>
+				{#if landingSummary}<span class="changes-summary" title={landingSummary}>{landingSummary}</span>{/if}
 			</span>
 
 		</div>
@@ -147,30 +93,16 @@ let {
 			<button
 				type="button"
 				class="btn-secondary btn-sm"
-				aria-label={$t(onDone ? 'artifacts.document.changes.undoAll' : 'artifacts.document.review.undoAll')}
+				aria-label={$t('artifacts.document.changes.undoAll')}
 				onclick={onUndoAll}
 			>
 				<Undo2 size={13} strokeWidth={2} aria-hidden="true" />
-				<span class="review-bar-label-full" aria-hidden="true">{$t(onDone ? 'artifacts.document.changes.undoAll' : 'artifacts.document.review.undoAll')}</span>
-				<span class="review-bar-label-short" aria-hidden="true">{$t(onDone ? 'artifacts.document.changes.undoAll' : 'artifacts.document.review.undoShort')}</span>
+				{$t('artifacts.document.changes.undoAll')}
 			</button>
 			{/if}
-			{#if onDone}
-				<button type="button" class="btn-primary btn-sm changes-done" onclick={onDone}>
-					{$t('artifacts.document.changes.done')}
-				</button>
-			{:else}
-			<button
-				type="button"
-				class="btn-primary btn-sm"
-				aria-label={$t('artifacts.document.review.keepAll')}
-				onclick={onKeepAll}
-			>
-				<Check size={13} strokeWidth={2} aria-hidden="true" />
-				<span class="review-bar-label-full" aria-hidden="true">{$t('artifacts.document.review.keepAll')}</span>
-				<span class="review-bar-label-short" aria-hidden="true">{$t('artifacts.document.review.keepShort')}</span>
+			<button type="button" class="btn-primary btn-sm changes-done" onclick={onDone}>
+				{$t('artifacts.document.changes.done')}
 			</button>
-			{/if}
 		</div>
 		{#if refusalLine || typingLine}
 			<div class="changes-notices">
@@ -245,28 +177,6 @@ let {
 		border-radius: var(--radius-full, 999px);
 		background-color: var(--accent-tint);
 		color: var(--accent-text);
-	}
-
-	/* The short words are for a phone's one row (below); everywhere else the full ones. */
-	.review-bar-label-short {
-		display: none;
-	}
-
-	.review-bar-left-link {
-		border: none;
-		background: none;
-		padding: 0;
-		margin-left: 0.25rem;
-		color: var(--accent-text);
-		font-family: var(--font-sans);
-		font-size: inherit;
-		text-decoration: underline;
-		cursor: pointer;
-	}
-
-	.review-bar-left-link:focus-visible {
-		outline: 2px solid var(--focus-ring, var(--border-focus));
-		outline-offset: 1px;
 	}
 
 	.review-bar-nav {
@@ -364,37 +274,16 @@ let {
 			padding-bottom: calc(0.25rem + env(safe-area-inset-bottom, 0px));
 		}
 
-		.review-bar.has-refused,
 		.review-bar.has-notices {
 			flex-wrap: wrap;
 		}
 
-		.review-bar.has-refused:not(.is-document) .review-bar-msg {
-			flex: 1 1 100%;
-		}
 
 		.review-bar-msg {
 			flex: 1 1 0;
 			gap: 0.375rem;
 			font-size: var(--text-xs);
 			line-height: 1.25;
-		}
-
-		/* More than one change: the count says it, the sentence stays for a screen reader. */
-		.review-bar:not(.is-document):not(.is-single):not(.has-refused) .review-bar-text {
-			position: absolute;
-			width: 1px;
-			height: 1px;
-			margin: -1px;
-			padding: 0;
-			overflow: hidden;
-			clip: rect(0, 0, 0, 0);
-			white-space: nowrap;
-			border: 0;
-		}
-
-		.review-bar:not(.is-document):not(.is-single):not(.has-refused) .review-bar-msg {
-			flex: 0 0 auto;
 		}
 
 		/* One change: nothing to step through (the arrows were disabled anyway). */
@@ -420,13 +309,8 @@ let {
 			white-space: nowrap;
 		}
 
-		.review-bar-actions :global(svg),
-		.review-bar-label-full {
+		.review-bar-actions :global(svg) {
 			display: none;
-		}
-
-		.review-bar-label-short {
-			display: inline;
 		}
 
 		/* Review 2.5 (rd/review-2-5.md:45-56, "4b's open item #4"): the global

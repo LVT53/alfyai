@@ -25,7 +25,6 @@ const CLEAN_FILES = [
 	"src/lib/components/artifacts/document/MobileToolbar.svelte",
 	"src/lib/components/artifacts/document/toolbar-actions.ts",
 	"src/lib/components/artifacts/document/document-autosave.ts",
-	"src/lib/components/artifacts/document/ChangeBar.svelte",
 	"src/lib/components/artifacts/document/AlfyWriting.svelte",
 	"src/lib/components/artifacts/document/Tabs.svelte",
 	"src/lib/components/artifacts/document/chips.ts",
@@ -33,7 +32,6 @@ const CLEAN_FILES = [
 	"src/lib/components/artifacts/document/block-attrs.ts",
 	"src/lib/components/artifacts/document/alfy-activity.ts",
 	"src/lib/components/artifacts/ArtifactCard.svelte",
-	"src/lib/components/artifacts/RefusalNotice.svelte",
 	"src/lib/components/artifacts/artifact-bodies.ts",
 ];
 

@@ -1502,6 +1502,12 @@ function buildSettledToolActivityItem(
 					typeof metadata.appliedCount === "number"
 						? { changedParts: metadata.appliedCount }
 						: {}),
+					...(isEdit &&
+					artifactKind === "canvas" &&
+					typeof metadata.changedBlocks === "number" &&
+					metadata.changedBlocks > 0
+						? { changedParts: metadata.changedBlocks }
+						: {}),
 				},
 			};
 		}

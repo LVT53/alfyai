@@ -1609,19 +1609,8 @@ let composerPlaceholder = $derived(
 		: null,
 );
 
-let hasUnreviewedArtifactChange = $derived(
-	artifacts.some((row) => row.kind === "canvas" && (row.pendingReviewCount ?? 0) > 0),
-);
-let showArtifactPendingDot = $derived(
-	hasUnreviewedArtifactChange && !isArtifactPanelOpen && !documentChatShown,
-);
 let artifactCountButtonA11yLabel = $derived(
-	$t(
-		showArtifactPendingDot
-			? "artifacts.header.buttonA11yPending"
-			: "artifacts.header.buttonA11y",
-		{ count: artifactCount },
-	),
+	$t("artifacts.header.buttonA11y", { count: artifactCount }),
 );
 
 /**
@@ -5763,9 +5752,6 @@ function handleDrop(event: DragEvent) {
 						>
 							<LayoutGrid size={16} strokeWidth={1.75} aria-hidden="true" />
 							<b>{artifactCount}</b>
-							{#if showArtifactPendingDot}
-								<span class="artifact-count-dot" data-testid="artifact-count-dot" aria-hidden="true"></span>
-							{/if}
 						</button>
 					{/if}
 				</div>
@@ -5799,13 +5785,6 @@ function handleDrop(event: DragEvent) {
 					>
 						<LayoutGrid size={16} strokeWidth={1.75} aria-hidden="true" />
 						<b>{artifactCount}</b>
-						{#if showArtifactPendingDot}
-							<span
-								class="artifact-count-dot"
-								data-testid="artifact-count-dot-compact"
-								aria-hidden="true"
-							></span>
-						{/if}
 					</button>
 				</div>
 			{/if}
@@ -6173,14 +6152,6 @@ function handleDrop(event: DragEvent) {
 	}
 
 	/* The pending-change dot — "a change waits while the panel is closed". */
-	.artifact-count-dot {
-		width: 7px;
-		height: 7px;
-		margin-left: -0.05rem;
-		border-radius: 50%;
-		background: var(--accent-fill);
-		box-shadow: 0 0 0 2px var(--surface-page);
-	}
 
 	/* W6 — the phone's counter, a floating pill in the jump-to-latest controls'
 	   corner (`ConversationJumpRail.svelte`'s capsule, `MessageArea.svelte`'s
@@ -6250,9 +6221,6 @@ function handleDrop(event: DragEvent) {
 	}
 
 	/* The dot's ring is the surface it sits on, as on the header button. */
-	.artifact-counter-pill__button .artifact-count-dot {
-		box-shadow: 0 0 0 2px var(--surface-elevated);
-	}
 
 	@media (min-width: 1024px) {
 		.artifact-counter-pill {

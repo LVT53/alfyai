@@ -90,7 +90,6 @@ import {
 } from "./_lib/board";
 import { DEFAULT_INK, isDrawingTool, type Tool } from "./_lib/tools";
 import type { BoardLayerApi } from "./_lib/board-layers";
-import type { ScreenRect } from "./_lib/floating";
 import { type BoardHistory, createBoardHistory } from "./_lib/board-history";
 import { type BlockPicture, provideBoardContext } from "./_lib/board-context";
 import {
@@ -129,6 +128,7 @@ let {
 	ontool,
 	onselect,
 	onask,
+	onreviewselect,
 	askBusy = false,
 	emptyLine,
 	onReplayTour,
@@ -151,6 +151,7 @@ let {
 	onselect?: (selected: boolean) => void;
 	/** Ask Alfy from the toolbar: about the selected blocks, or (none selected) the whole board, named by where the reader is looking. */
 	onask?: (ids: string[]) => void;
+	onreviewselect?: (id: string, anchor: HTMLElement) => void;
 	/** Alfy is arranging: Ask waits. */
 	askBusy?: boolean;
 	/** What an empty board says (the Canvas tour's summary, `empty-state.ts`); the dictionary's own line when the host gives none. */
@@ -1007,8 +1008,6 @@ function handleAsk(): void {
 	onask?.([...nodes, ...edges].filter((block) => block.selected).map((block) => block.id));
 }
 
-// Where the change layer's pill is: the selection's pill keeps off it (RC-3 N3).
-let changePillBox = $state.raw<ScreenRect | null>(null);
 
 // The picked block's own small toolbar is hung by the library, centred above the block; the
 // pane keeps it from being cut off at its top or its sides (`placeToolbar`, CV-B2). The
@@ -1039,7 +1038,6 @@ let toolbarPlaced = $derived.by(() => {
 		block,
 		{ width: boardWidth, height: boardHeight },
 		size,
-		changePillBox,
 	);
 	return {
 		rect,
@@ -1058,8 +1056,6 @@ let layerApi = $derived<BoardLayerApi>({
 	announce,
 	size: { width: boardWidth, height: boardHeight },
 	readonly,
-	changePillBox,
-	setChangePillBox: (box) => (changePillBox = box),
 	toolbarBox: toolbarPlaced?.rect ?? null,
 });
 
@@ -1287,7 +1283,13 @@ function minimapColor(node: {
 		{ariaLabelConfig}
 		isValidConnection={(connection) => connection.source !== connection.target}
 		onbeforeconnect={handleBeforeConnect}
-		onnodeclick={() => (insertSelectedId = null)}
+		onnodeclick={({ node, event }) => {
+			insertSelectedId = null;
+			const target = event.target;
+			if (tool !== "select" || !(target instanceof HTMLElement) || target.closest("button, a, textarea, input, [contenteditable='true']")) return;
+			const anchor = target.closest<HTMLElement>(".svelte-flow__node");
+			if (anchor) onreviewselect?.(node.id, anchor);
+		}}
 		onpaneclick={handlePaneClick}
 		onnodedrag={handleNodeDrag}
 		onnodedragstop={handleNodeDragStop}

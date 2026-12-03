@@ -1,7 +1,7 @@
 /**
  * The one lazy entry of Alfy's change on a board (Feature 2 · Artifacts, Slice 3,
  * T6 and ruling 63): the controller that holds the change, the layer drawn on the
- * board (the arranging frame, the rings, the pill), the bar below it and the
+ * board (the arranging frame, the rings and ghosts), the bar below it and the
  * notices above it. The editor loads this with one dynamic `import()`, when a
  * change arrives from the chat or a comment, or a board is found with one waiting,
  * so a board nobody changes never pays for any of it.
@@ -17,7 +17,6 @@ export {
 	reviewActivity,
 	reviewEnd,
 	reviewKey,
-	reviewReply,
 	reviewRestore,
 	reviewSummary,
 } from "./_lib/review-controller.svelte";

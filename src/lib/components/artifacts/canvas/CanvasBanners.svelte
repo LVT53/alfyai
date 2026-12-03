@@ -11,12 +11,10 @@ import { t } from "$lib/i18n";
 let {
 	banner,
 	droppedCount,
-	keptCount = 0,
 	missingBlocks = [],
 	onretry,
 	onreload,
 	ondismiss,
-	ondismisskept,
 	ondismissmissing,
 }: {
 	/** The saving problem the board is in, if any. */
@@ -24,7 +22,6 @@ let {
 	/** How many blocks were left out on load (0: none, no notice). */
 	droppedCount: number;
 	/** How many blocks a newer version of the board and the reader's own step had both changed, the reader's version standing (0: none, no notice). */
-	keptCount?: number;
 	/** The blocks a picture of the board drew as a card, by name (none: no notice). */
 	missingBlocks?: string[];
 	onretry: () => void;
@@ -32,7 +29,6 @@ let {
 	/** The reader dismissed the notice about blocks left out. */
 	ondismiss: () => void;
 	/** The reader dismissed the notice about the blocks whose own version was kept. */
-	ondismisskept?: () => void;
 	/** The reader dismissed the notice about blocks a picture drew as a card. */
 	ondismissmissing?: () => void;
 } = $props();
@@ -55,14 +51,6 @@ let {
 	<div class="notice notice--warning" role="status" data-testid="canvas-dropped-notice">
 		<span>{$t("artifacts.canvas.blockDropped", { count: droppedCount })}</span>
 		<button type="button" class="notice__button" onclick={ondismiss}>
-			{$t("artifacts.canvas.dismiss")}
-		</button>
-	</div>
-{/if}
-{#if keptCount > 0}
-	<div class="notice notice--warning" role="status" data-testid="canvas-rebased-notice">
-		<span>{$t("artifacts.canvas.rebasedKept", { count: keptCount })}</span>
-		<button type="button" class="notice__button" onclick={ondismisskept}>
 			{$t("artifacts.canvas.dismiss")}
 		</button>
 	</div>

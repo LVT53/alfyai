@@ -306,7 +306,7 @@ let rowAccessibleName = $derived.by(() => {
 	const sayKind = !detailParts.some(
 		(part) => part.toLowerCase() === kindLabel.toLowerCase(),
 	);
-	const reviewState = view.kind === "document" ? null : view.pendingReviewCount
+	const reviewState = (view.kind === "document" || view.kind === "canvas") ? null : view.pendingReviewCount
 		? $t("artifacts.panel.pendingReview", { count: view.pendingReviewCount })
 		: view.pendingReviewCount === 0
 			? $t("artifacts.panel.reviewed")
@@ -412,18 +412,18 @@ function handleOpen(): void {
 		</span>
 		<span
 			class="artifact-row-end"
-			class:artifact-row-end-chevron={(view.kind === 'document' || view.pendingReviewCount == null) &&
+			class:artifact-row-end-chevron={(view.kind === 'document' || view.kind === 'canvas' || view.pendingReviewCount == null) &&
 				Boolean(view.updatedAtLabel)}
 		>
 			{#if view.updatedAtLabel}
 				<span class="artifact-row-time">{view.updatedAtLabel}</span>
 			{/if}
-			{#if view.kind !== 'document' && view.pendingReviewCount}
+			{#if view.kind !== 'document' && view.kind !== 'canvas' && view.pendingReviewCount}
 				<span class="pill artifact-row-pill">
 					<Sparkles size={12} strokeWidth={2} aria-hidden="true" />
 					{$t('artifacts.panel.pendingReview', { count: view.pendingReviewCount })}
 				</span>
-			{:else if view.kind !== 'document' && view.pendingReviewCount === 0}
+			{:else if view.kind !== 'document' && view.kind !== 'canvas' && view.pendingReviewCount === 0}
 				<!-- Wave 2.5 review (F1): "reviewed" is a real, positive answer —
 				     a marker exists (Alfy edited this Document) and nothing is
 				     pending right now — distinct from a document that was never
@@ -566,7 +566,7 @@ function handleOpen(): void {
 					<span class="artifact-card-title">
 						{view.changedParts === undefined
 							? view.title
-							: $t(view.changedParts === 1 ? 'artifacts.card.changedPart' : 'artifacts.card.changedParts', { count: view.changedParts, title: view.title })}
+							: $t(view.kind === 'canvas' ? (view.changedParts === 1 ? 'artifacts.card.changedBlock' : 'artifacts.card.changedBlocks') : view.changedParts === 1 ? 'artifacts.card.changedPart' : 'artifacts.card.changedParts', { count: view.changedParts, title: view.title })}
 					</span>
 					<span class="artifact-card-sub">
 						<!-- The facts are ONE line (kind · facts · version) that ends in an
@@ -596,12 +596,12 @@ function handleOpen(): void {
 							{/if}
 						</span>
 						{/if}
-						{#if view.kind !== 'document' && view.pendingReviewCount}
+						{#if view.kind !== 'document' && view.kind !== 'canvas' && view.pendingReviewCount}
 							<span class="pill artifact-card-pending">
 								<Sparkles size={12} strokeWidth={2} aria-hidden="true" />
 								{$t('artifacts.panel.pendingReview', { count: view.pendingReviewCount })}
 							</span>
-						{:else if view.kind !== 'document' && view.pendingReviewCount === 0}
+						{:else if view.kind !== 'document' && view.kind !== 'canvas' && view.pendingReviewCount === 0}
 							<!-- Wave 2.5 review (F1): "the card reads ✓ Reviewed" once
 							     Keep/Undo/Keep-all resolves every pending change — a
 							     positive confirmation, not silence, and never the
@@ -611,7 +611,7 @@ function handleOpen(): void {
 								{$t('artifacts.panel.reviewed')}
 							</span>
 						{/if}
-						{#if view.kind !== 'document' && view.refusedCount}
+						{#if view.kind !== 'document' && view.kind !== 'canvas' && view.refusedCount}
 							<span class="pill artifact-card-refused">
 								<CircleSlash size={12} strokeWidth={2} aria-hidden="true" />
 								{$t('artifacts.panel.leftAlone', { count: view.refusedCount })}
@@ -629,11 +629,13 @@ function handleOpen(): void {
 						class:artifact-card-cta-pending={!view.openTargetId}
 						aria-hidden={view.openTargetId ? undefined : 'true'}
 					>
-						{#if view.kind === 'document'}
+						{#if view.kind === 'canvas' && view.changedParts !== undefined}
+							{$t('artifacts.document.changes.show')}
+						{:else if view.kind === 'document'}
 							{$t(view.changedParts !== undefined && view.pendingReviewCount && view.current
 								? 'artifacts.document.changes.show'
 								: 'artifacts.card.open')}
-						{:else if view.pendingReviewCount || view.refusedCount}
+						{:else if view.kind !== 'canvas' && (view.pendingReviewCount || view.refusedCount)}
 							{$t('artifacts.card.review')}
 						{:else if view.current}
 							{$t('artifacts.card.openInPanel')}

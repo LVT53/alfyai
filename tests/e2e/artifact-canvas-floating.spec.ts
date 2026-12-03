@@ -104,9 +104,6 @@ async function open(page: Page, at: { x: number; y: number }) {
 	await settledCamera(page);
 }
 
-const changePill = (page: Page) => page.getByTestId("canvas-change-pill");
-const selectionPill = (page: Page) => page.getByTestId("canvas-selection-pill");
-
 type Box = { x: number; y: number; width: number; height: number };
 
 async function box(locator: ReturnType<Page["locator"]>): Promise<Box> {
@@ -129,92 +126,7 @@ function topmostIs(page: Page, point: { x: number; y: number }, css: string) {
 	);
 }
 
-async function inside(page: Page, inner: Box) {
-	const pane = await box(page.getByTestId("canvas-board"));
-	expect(inner.x, "left edge").toBeGreaterThanOrEqual(pane.x);
-	expect(inner.x + inner.width, "right edge").toBeLessThanOrEqual(
-		pane.x + pane.width,
-	);
-	expect(inner.y, "top edge").toBeGreaterThanOrEqual(pane.y);
-	expect(inner.y + inner.height, "bottom edge").toBeLessThanOrEqual(
-		pane.y + pane.height,
-	);
-}
-
 test.describe("the layers that float over a board", () => {
-	test("the selection's pill keeps off the change pill's Keep and Undo", async ({
-		page,
-	}) => {
-		await page.setViewportSize({ width: 1440, height: 900 });
-		await open(page, { x: 420, y: 40 });
-		await expect(changePill(page)).toBeVisible();
-
-		// Under the upper note is where the change pill (above the lower one) hangs.
-		await nodeBox(page, UPPER);
-		await page
-			.locator(`.svelte-flow__node[data-id="${UPPER}"]`)
-			.click({ position: { x: 6, y: 6 } });
-		const bar = selectionPill(page).getByRole("toolbar", { name: "Selection" });
-		await expect(bar).toBeVisible();
-		await expect
-			.poll(async () => meet(await box(bar), await box(changePill(page))))
-			.toBe(false);
-
-		// Keep and Undo can be pressed: what is on top of them is themselves.
-		for (const button of [".alfy-change-bar-keep", ".alfy-change-bar-undo"]) {
-			const target = await box(changePill(page).locator(button));
-			expect(
-				await topmostIs(
-					page,
-					{ x: target.x + target.width / 2, y: target.y + target.height / 2 },
-					button,
-				),
-				button,
-			).toBe(true);
-		}
-		await inside(page, await box(bar));
-		await inside(page, await box(changePill(page)));
-	});
-
-	test("on a phone, the change pill and the selection's pill stay inside the pane at the edge of the board", async ({
-		page,
-	}) => {
-		await page.setViewportSize({ width: 390, height: 844 });
-		// Near the left edge the pill, which hangs to the left of the lower note's corner,
-		// started off the screen, and the selection's, centred on the upper note, too.
-		await open(page, { x: 12, y: 60 });
-		await expect(changePill(page)).toBeVisible();
-		await inside(page, await box(changePill(page)));
-
-		await page
-			.locator(`.svelte-flow__node[data-id="${UPPER}"]`)
-			.click({ position: { x: 6, y: 6 } });
-		const bar = selectionPill(page).getByRole("toolbar", { name: "Selection" });
-		await expect(bar).toBeVisible();
-		await expect
-			.poll(async () => {
-				const found = await box(bar);
-				const pane = await box(page.getByTestId("canvas-board"));
-				return (
-					found.x >= pane.x && found.x + found.width <= pane.x + pane.width
-				);
-			})
-			.toBe(true);
-		await inside(page, await box(bar));
-		await expect
-			.poll(async () => meet(await box(bar), await box(changePill(page))))
-			.toBe(false);
-		// Keep is pressable through the selection's pill.
-		const keep = await box(changePill(page).locator(".alfy-change-bar-keep"));
-		expect(
-			await topmostIs(
-				page,
-				{ x: keep.x + keep.width / 2, y: keep.y + keep.height / 2 },
-				".alfy-change-bar-keep",
-			),
-		).toBe(true);
-	});
-
 	test("on a phone, the zoom control steps aside from a selected block it would cover", async ({
 		page,
 	}) => {

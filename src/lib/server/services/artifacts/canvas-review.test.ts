@@ -146,7 +146,7 @@ describe("what Alfy's change left for the reader, read again after a reload", ()
 		expect(result.review.count).toBe(0);
 	});
 
-	it("is the blocks the change touched, with Undo offered and the version it goes back to", async () => {
+	it("is the blocks the change touched, with the revision it came from", async () => {
 		const id = await board();
 		await alfyChange(id, [MOVE, RETITLE]);
 		const result = await reviewOf(id);
@@ -157,14 +157,6 @@ describe("what Alfy's change left for the reader, read again after a reload", ()
 			versionNumber: 2,
 			summary: "Planned Sunday",
 		});
-		expect(result.review.undo).toMatchObject({
-			available: true,
-			toVersion: 1,
-		});
-		// The version row's own id, which is what a client reads the body with.
-		expect(
-			result.review.undo.available && result.review.undo.toVersionId,
-		).toMatch(/\S+/);
 		expect(result.review.latestAlfyVersion).toBe(2);
 	});
 
@@ -177,21 +169,17 @@ describe("what Alfy's change left for the reader, read again after a reload", ()
 		expect(review.review.count).toBe(0);
 	});
 
-	it("keeps a change waiting while the reader works elsewhere, and stops offering Undo", async () => {
+	it("keeps a change waiting while the reader works elsewhere, and keeps its revision for guarded undo", async () => {
 		const id = await board();
 		await alfyChange(id, [MOVE]);
 		await readerSaves(id, [{ op: "move", id: "todo-1", to: { x: 5, y: 5 } }]);
 		const review = await reviewOf(id);
 		if (!review.ok || review.kind !== "canvas") throw new Error("kind");
 		expect(review.review.touchedIds).toEqual(["note-museum"]);
-		expect(review.review.undo).toEqual({
-			available: false,
-			reason: "user_edited",
-		});
 	});
 });
 
-describe("Keep", () => {
+describe("Done", () => {
 	it("moves the marker past the change: a later read finds nothing waiting", async () => {
 		const id = await board();
 		await alfyChange(id, [MOVE]);

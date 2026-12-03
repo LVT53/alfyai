@@ -28,6 +28,7 @@ import {
 	acknowledgeCanvasReview,
 	fetchArtifact,
 	fetchArtifactVersionBody,
+	fetchArtifactVersions,
 	fetchCanvasReviewState,
 	saveArtifactBody,
 } from "$lib/client/api/artifacts";
@@ -44,9 +45,7 @@ import {
 	normalizeCanvasBody,
 } from "$lib/shared/artifacts/canvas-body";
 import type { CanvasReviewState } from "$lib/shared/artifacts/canvas-review";
-import type { SaveSummaryKind } from "$lib/shared/artifacts/version-summaries";
 import { prefersReducedMotion } from "$lib/utils/motion";
-import { isPhoneViewport } from "$lib/utils/viewport.svelte";
 import type {
 	AlfyRawBoardOp,
 	DocumentAlfyActivity,
@@ -66,9 +65,12 @@ import {
 import type { BoardLayerApi } from "./board-layers";
 import { nodeWords } from "./comments";
 
-/** "Kept" stays on the pill this long, and "Undone · Redo" this long (redesign §7.2 #13, #14). */
-const KEPT_MS = 1400;
-const UNDONE_MS = 5000;
+import {
+	type ReviewTarget,
+	reviewTargetReverted,
+	reviewTargets,
+	undoReviewTargets,
+} from "./review-targets";
 
 /** The board component's own surface: what a landing draws on, and what it compares against. */
 export type LandingBoard = LandingPort & { current: () => CanvasBody };
@@ -120,10 +122,8 @@ interface ChangeView {
 
 interface RefusalView {
 	message: string;
-	items: { label: string; reason: string }[];
+	items: { id?: string; label: string; reason: string }[];
 }
-
-export type ChangeStatus = "pending" | "kept" | "undone";
 
 function viewOf(state: CanvasReviewState): ChangeView | null {
 	if (state.count === 0) return null;
@@ -145,7 +145,11 @@ export class CanvasReviewController {
 	change = $state.raw<ChangeView | null>(null);
 	/** Blocks ringed strongly for a moment: a change just landed, or a `highlight` pointed at them. */
 	pulseIds = $state.raw<string[]>([]);
-	status = $state<ChangeStatus>("pending");
+	targets = $state.raw<ReviewTarget[]>([]);
+	currentBoard = $state.raw<CanvasBody | null>(null);
+	undoResult = $state("");
+	refusedShown = $state(false);
+	opened = $state.raw<{ id: string; anchor: HTMLElement } | null>(null);
 	index = $state(0);
 	/** One-shot "show this block": the layer centres the camera on it. */
 	goto = $state.raw<{ id: string; token: number } | null>(null);
@@ -156,7 +160,6 @@ export class CanvasReviewController {
 	/** What a screen reader is told happened. */
 	announcement = $state("");
 	/** The comment replies of Alfy's that made a change, each with the state its change is in: what their cards wear as a chip. */
-	replyChips = $state.raw<Record<string, ChangeStatus>>({});
 	/** A landing is running or queued. */
 	landing = $state(0);
 	/** How many landings have settled: the layer looks for the change on screen once for each (RV-3 Minor 2). */
@@ -167,19 +170,11 @@ export class CanvasReviewController {
 	#token = 0;
 	#arrangedAt = 0;
 	#pulseTimer: ReturnType<typeof setTimeout> | null = null;
-	#keptTimer: ReturnType<typeof setTimeout> | null = null;
-	#undoneTimer: ReturnType<typeof setTimeout> | null = null;
 	#arrangeTimer: ReturnType<typeof setTimeout> | null = null;
-	/** Alfy's board as it was when Undo was pressed, and the run of Alfy's versions it took back: what Redo writes back, under the same names. */
-	#undone: {
-		alfyBody: string;
-		alfyVersion: number;
-		firstAlfyVersion: number;
-	} | null = null;
-	/** The replies that made the change that waits now; once it is decided their chips keep its outcome. */
-	#activeReplies: string[] = [];
-	/** The version and hash right after Undo wrote: what Redo is checked against, so a step of the reader's in between refuses it. */
-	#afterUndo: WriteGuard | null = null;
+	#request = 0;
+	#dismissedThrough = 0;
+	#seenThrough = 0;
+	#disposed = false;
 	/** The call being shown, and the last one drawn: each is handled once. */
 	#arrangingKey = "";
 	#handled = "";
@@ -195,48 +190,53 @@ export class CanvasReviewController {
 		return this.arranging !== null || this.landing > 0;
 	}
 
-	/** The number the bar's stepper and the card count: the blocks waiting, or 1 for a change that only took blocks away. */
 	get count(): number {
-		const change = this.change;
-		if (!change) return 0;
-		return change.touched.length > 0
-			? change.touched.length
-			: change.removedCount > 0
-				? 1
-				: 0;
+		return this.targets.length;
 	}
 
-	/** The block the stepper is on: ringed harder. Null until the reader has stepped. */
 	get activeId(): string | null {
-		const touched = this.change?.touched ?? [];
-		return this.goto ? (touched[this.index] ?? null) : null;
+		return this.goto?.id ?? null;
 	}
 
-	/** The sentence on the review bar: what Alfy changed and what it took away. */
 	get summaryText(): string {
-		const change = this.change;
-		if (!change) return "";
-		const changed = change.touched.length;
-		if (changed > 0 && change.removedCount > 0) {
-			// A phone's bar leaves the sentence about 126 px: the long form took three lines.
-			return say(
-				isPhoneViewport()
-					? "artifacts.canvas.review.summaryBothShort"
-					: "artifacts.canvas.review.summaryBoth",
-				{ changed, removed: change.removedCount },
-			);
-		}
-		return changed > 0
-			? say("artifacts.canvas.review.summary", { count: changed })
-			: say("artifacts.canvas.review.summaryRemoved", {
-					count: change.removedCount,
-				});
+		return say(
+			this.count === 1
+				? "artifacts.canvas.changes.titleOne"
+				: "artifacts.canvas.changes.title",
+			{ count: this.count },
+		);
+	}
+
+	get currentTarget(): ReviewTarget | undefined {
+		return this.targets[this.index];
+	}
+
+	open(id: string, anchor: HTMLElement): void {
+		if (!this.targets.some((target) => target.id === id)) return;
+		this.opened = { id, anchor };
+	}
+
+	showRefused(): void {
+		this.refusedShown = !this.refusedShown;
+		if (this.refusedShown && this.refusalTarget) this.#goTo(this.refusalTarget);
+	}
+
+	get refusalTarget(): string | undefined {
+		return this.refusal?.items.find((item) => item.id)?.id;
+	}
+
+	recheck(board: CanvasBody): void {
+		this.currentBoard = board;
+	}
+
+	canUndo(target: ReviewTarget): boolean {
+		return (
+			this.currentBoard !== null &&
+			undoReviewTargets(this.currentBoard, [target]).left === 0
+		);
 	}
 
 	/** Each comment reply that made a change wears its change's state as a chip. */
-	get changeStates(): Record<string, ChangeStatus> {
-		return this.replyChips;
-	}
 
 	/** There is a block to show ("See what Alfy did"). */
 	get canSeeChange(): boolean {
@@ -335,6 +335,7 @@ export class CanvasReviewController {
 	): void {
 		if (activity.refusedBlocks.length === 0) {
 			this.refusal = null;
+			this.refusedShown = false;
 			return;
 		}
 		const items = activity.refusedBlocks.map((item) => {
@@ -345,9 +346,16 @@ export class CanvasReviewController {
 				item.reason,
 			)
 				? say(refusalLabelKey(item.reason as BoardRefusalReason) as I18nKey)
-				: item.reason;
+				: say("artifacts.canvas.changes.refusedGeneric");
 			return {
-				label: (node && nodeWords(node)) || item.blockId || "?",
+				id: node?.id,
+				label:
+					(node && nodeWords(node)) ||
+					say(
+						node
+							? "artifacts.canvas.changes.block"
+							: "artifacts.canvas.changes.newBlock",
+					),
 				reason,
 			};
 		});
@@ -380,8 +388,7 @@ export class CanvasReviewController {
 		} catch {
 			return;
 		}
-		this.#show(state, options.announce === true);
-		this.#host.reportCount(state.count);
+		await this.#show(state, options.announce === true);
 	}
 
 	/**
@@ -390,184 +397,156 @@ export class CanvasReviewController {
 	 * waiting clears what an earlier state showed, and says nothing to the count: an
 	 * unedited board's count is not this panel's to decide.
 	 */
-	restore(state: CanvasReviewState): void {
-		if (state.count === 0) {
+	async restore(state: CanvasReviewState): Promise<void> {
+		await this.#show(state, false);
+	}
+
+	async #show(state: CanvasReviewState, announce: boolean): Promise<void> {
+		if (this.#disposed) return;
+		this.#seenThrough = Math.max(this.#seenThrough, state.latestAlfyVersion);
+		const request = ++this.#request;
+		const revisions = state.changes.filter(
+			({ versionNumber }) => versionNumber > this.#dismissedThrough,
+		);
+		if (revisions.length === 0) {
+			this.targets = [];
+			this.opened = null;
 			this.change = null;
-			this.goto = null;
 			return;
 		}
-		this.#show(state, false);
-		this.#host.reportCount(state.count);
-	}
-
-	#show(state: CanvasReviewState, announce: boolean): void {
-		const view = viewOf(state);
-		this.change = view;
-		if (!view) return;
-		this.status = "pending";
-		this.index = 0;
-		this.goto = null;
-		if (announce) {
-			const summary = this.summaryText;
-			const left = this.refusal?.items.length ?? 0;
-			this.announcement =
-				left > 0
-					? say("artifacts.canvas.review.landedLeft", { summary, left })
-					: say("artifacts.canvas.review.landed", { summary });
-		}
-	}
-
-	// ---- Keep, Undo, Redo ----------------------------------------------------
-
-	async keep(): Promise<void> {
-		const change = this.change;
-		if (!change || this.status !== "pending" || this.busy) return;
-		this.status = "kept";
-		this.#chips("kept");
-		this.announcement = say("artifacts.document.change.keptNotice");
-		this.#host.reportCount(0);
-		this.#startTimer("kept", KEPT_MS);
+		const first = revisions[0].versionNumber - 1;
+		const artifactId = this.#host.artifactId;
+		const chat = this.#host.conversationId;
 		try {
-			await acknowledgeCanvasReview(
-				this.#host.artifactId,
-				change.through,
-				this.#host.conversationId,
+			const versions = await fetchArtifactVersions(artifactId, chat);
+			let oldest = versions.at(-1)?.versionNumber;
+			while (oldest !== undefined && oldest > first) {
+				const older = await fetchArtifactVersions(
+					artifactId,
+					chat,
+					undefined,
+					oldest,
+				);
+				const cursor = older.at(-1)?.versionNumber;
+				if (cursor === undefined || cursor >= oldest) break;
+				versions.push(...older);
+				oldest = cursor;
+			}
+			const byNumber = new Map(
+				versions.map((version) => [version.versionNumber, version.id]),
 			);
+			const bodies = new Map<number, Promise<CanvasBody>>();
+			const load = (number: number) => {
+				const id = byNumber.get(number);
+				if (!id)
+					return Promise.reject(new Error("Board review version missing"));
+				let body = bodies.get(number);
+				if (!body) {
+					body = fetchArtifactVersionBody(artifactId, id, chat).then(
+						(json) => normalizeCanvasBody(JSON.parse(json)).body,
+					);
+					bodies.set(number, body);
+				}
+				return body;
+			};
+			const pairs = await Promise.all(
+				revisions.map(async (version) => {
+					const [before, after] = await Promise.all([
+						load(version.versionNumber - 1),
+						load(version.versionNumber),
+					]);
+					return reviewTargets(before, after, version.summary);
+				}),
+			);
+			if (request !== this.#request) return;
+			const board = this.#host.board()?.current() ?? null;
+			this.currentBoard = board;
+			const unique = new Map(pairs.flat().map((target) => [target.id, target]));
+			this.targets = [...unique.values()].filter(
+				(target) => !board || !reviewTargetReverted(board, target),
+			);
+			this.change = viewOf(state);
+			this.index = 0;
+			this.goto = null;
+			this.undoResult = "";
+			if (announce) this.announcement = this.summaryText;
+			this.#host.reportCount(this.count);
 		} catch {
-			// Best-effort, like the Document's: a failed call only means the change
-			// waits again after the next reload, a visible and safe failure.
+			// A temporary version lookup failure keeps the last board state shown.
 		}
 	}
 
-	/**
-	 * Undo: the board before Alfy's change is saved back as the reader's own
-	 * version ("Undid Alfy's change"), and drawn. Only when the reader has not
-	 * changed the board since (the server says); otherwise it is refused and
-	 * points to the versions. The reader's last step is saved first, so a step
-	 * still in the air counts as a change and is not lost to the restore.
-	 */
-	async undo(): Promise<void> {
-		if (!this.change || this.status !== "pending" || this.busy) return;
+	async done(): Promise<void> {
+		const through = Math.max(this.change?.through ?? 0, this.#seenThrough);
+		this.#seenThrough = 0;
+		this.#request += 1;
+		this.change = null;
+		this.targets = [];
+		this.refusal = null;
+		this.refusedShown = false;
+		this.opened = null;
+		this.undoResult = "";
+		this.goto = null;
+		this.pulseIds = [];
+		this.#host.reportCount(0);
+		if (!through) return;
+		this.#dismissedThrough = Math.max(this.#dismissedThrough, through);
+		await acknowledgeCanvasReview(
+			this.#host.artifactId,
+			through,
+			this.#host.conversationId,
+		).catch(() => undefined);
+	}
+
+	async undo(id?: string): Promise<void> {
+		if (!this.change || this.busy) return;
 		this.busy = true;
 		this.undoRefused = null;
 		try {
+			const requested =
+				id === undefined
+					? this.targets
+					: this.targets.filter((target) => target.id === id);
 			await this.#host.saveNow();
-			let state: CanvasReviewState;
-			try {
-				state = await fetchCanvasReviewState(
-					this.#host.artifactId,
-					this.#host.conversationId,
+			const current = this.#host.board()?.current();
+			if (!current) return;
+			const result = undoReviewTargets(current, requested);
+			this.currentBoard = current;
+			if (result.put.size > 0) {
+				const written = await this.#write(result.board, this.#host.guard());
+				if (!written.ok) {
+					this.#refuseUndo(
+						written.reason === "conflict" ? "user_edited" : "failed",
+					);
+					return;
+				}
+				this.opened = null;
+				this.currentBoard = written.board;
+				this.targets = this.targets.filter(
+					(target) =>
+						!result.put.has(target.id) &&
+						!reviewTargetReverted(written.board, target),
 				);
-			} catch {
-				this.#refuseUndo("failed");
-				return;
+				this.index = Math.min(this.index, Math.max(0, this.count - 1));
+				this.pulseIds = [];
+				await this.#drawWritten(written.board);
 			}
-			this.#show(state, false);
-			if (!state.undo.available) {
-				this.#refuseUndo(
-					state.undo.reason === "user_edited" ? "user_edited" : "failed",
+			if (id === undefined) {
+				this.undoResult = say(
+					result.left === 1
+						? result.put.size === 1
+							? "artifacts.canvas.changes.undoAllOneEach"
+							: "artifacts.canvas.changes.undoAllLeftOne"
+						: "artifacts.canvas.changes.undoAllLeft",
+					{
+						put: result.put.size,
+						left: result.left,
+					},
 				);
-				return;
-			}
-			const board = this.#host.board();
-			const alfyBody = board ? boardJson(board.current()) : null;
-			let parentBody: string;
-			try {
-				parentBody = await fetchArtifactVersionBody(
-					this.#host.artifactId,
-					state.undo.toVersionId,
-					this.#host.conversationId,
-				);
-			} catch {
-				this.#refuseUndo("failed");
-				return;
-			}
-			// The Undo restores the version before Alfy's WHOLE run, so it names the run
-			// (its first version to its newest), not only the newest.
-			const firstAlfyVersion = state.undo.toVersion + 1;
-			const written = await this.#write(
-				parentBody,
-				"undid_alfy_change",
-				undefined,
-				state.latestAlfyVersion,
-				firstAlfyVersion,
-			);
-			if (!written.ok) {
-				this.#refuseUndo(
-					written.reason === "conflict" ? "user_edited" : "failed",
-				);
-				return;
-			}
-			this.#afterUndo = this.#host.guard();
-			try {
-				await acknowledgeCanvasReview(
-					this.#host.artifactId,
-					state.latestAlfyVersion,
-					this.#host.conversationId,
-				);
-			} catch {
-				// The board is already back; the marker catches up on the next Keep or reload.
-			}
-			this.#undone =
-				alfyBody === null
-					? null
-					: {
-							alfyBody,
-							alfyVersion: state.latestAlfyVersion,
-							firstAlfyVersion,
-						};
-			this.status = "undone";
-			this.#chips("undone");
-			this.pulseIds = [];
-			this.announcement = say("artifacts.document.change.undoneNotice");
-			this.#host.reportCount(0);
-			this.#startTimer("undone", UNDONE_MS);
-			// The decision is made and saved: the board gliding back is only drawing, and
-			// the pill already offers Redo, which must not be ignored until it is done (it
-			// waits its turn behind the drawing instead).
-			this.busy = false;
-			await this.#drawWritten(written.board);
-		} finally {
-			this.busy = false;
-		}
-	}
-
-	/**
-	 * Redo, inside its window: Alfy's board is written back as the reader's own
-	 * version, and the change is KEPT. The server derives "waiting" from Alfy's own
-	 * versions, and a version of the reader's takes the blocks over, so a redone
-	 * change is not waiting as far as the server (and so the chat's card and the
-	 * count button) is concerned. The pill says the same, instead of offering an Undo
-	 * the server would refuse because the last versions are the reader's (RV-3 I3);
-	 * History is the way back from here.
-	 */
-	async redo(): Promise<void> {
-		if (this.status !== "undone" || !this.#undone || this.busy) return;
-		this.busy = true;
-		try {
-			this.#clearTimer("undone");
-			// A Redo names the Alfy change it brings back (History folds the two), else it
-			// would be stored as an ordinary "Edited".
-			const written = await this.#write(
-				this.#undone.alfyBody,
-				"redid_alfy_change",
-				this.#afterUndo ?? undefined,
-				this.#undone.alfyVersion,
-				this.#undone.firstAlfyVersion,
-			);
-			if (!written.ok) {
-				this.#refuseUndo("failed");
-				return;
-			}
-			this.#undone = null;
-			this.#afterUndo = null;
-			this.status = "kept";
-			this.#chips("kept");
-			this.announcement = say("artifacts.document.change.keptNotice");
-			this.#host.reportCount(0);
-			this.#startTimer("kept", KEPT_MS);
-			this.busy = false;
-			await this.#drawWritten(written.board);
+				this.announcement = this.undoResult;
+			} else if (result.left > 0) this.#refuseUndo("user_edited");
+			else this.announcement = say("artifacts.document.change.undoneNotice");
+			if (this.count === 0 && result.left === 0) await this.done();
 		} finally {
 			this.busy = false;
 		}
@@ -609,7 +588,7 @@ export class CanvasReviewController {
 	// ---- The stepper ---------------------------------------------------------
 
 	step(delta: 1 | -1): void {
-		const touched = this.change?.touched ?? [];
+		const touched = this.targets.map((target) => target.id);
 		if (touched.length === 0) return;
 		this.index = (this.index + delta + touched.length) % touched.length;
 		this.#goTo(touched[this.index]);
@@ -617,7 +596,7 @@ export class CanvasReviewController {
 
 	/** "See what Alfy did": the first block it touched. */
 	seeChange(): void {
-		const touched = this.change?.touched ?? [];
+		const touched = this.targets.map((target) => target.id);
 		if (touched.length === 0) return;
 		this.index = 0;
 		this.#goTo(touched[0]);
@@ -628,30 +607,8 @@ export class CanvasReviewController {
 		this.goto = { id, token: this.#token };
 	}
 
-	// ---- Writing the reader's own board (Undo, Redo) -------------------------
-
-	/**
-	 * Writes a whole board as the reader's own version: a version of its own (never
-	 * merged into the one before), against the version and hash the editor last saw
-	 * (or `expect`), so a save that landed in between refuses it rather than being
-	 * written over. The reader's last step is saved first. Answers the board that was
-	 * saved, for the caller to draw, or why it was not.
-	 */
-	async #write(
-		body: string,
-		summaryKind?: SaveSummaryKind,
-		expect?: WriteGuard,
-		summaryVersion?: number,
-		summaryFromVersion?: number,
-	): Promise<WriteResult> {
-		let parsed: CanvasBody;
-		try {
-			parsed = normalizeCanvasBody(JSON.parse(body)).body;
-		} catch {
-			return { ok: false, reason: "failed" };
-		}
-		await this.#host.saveNow();
-		const guard = expect ?? this.#host.guard();
+	/** A separate user save, guarded against every edit since we chose the eligible blocks. */
+	async #write(parsed: CanvasBody, guard: WriteGuard): Promise<WriteResult> {
 		const json = boardJson(parsed);
 		const result = await saveArtifactBody(
 			this.#host.artifactId,
@@ -662,14 +619,6 @@ export class CanvasReviewController {
 			{
 				baseHash: guard.bodyHash ?? undefined,
 				coalesce: false,
-				summaryKind,
-				...(summaryVersion !== undefined ? { summaryVersion } : {}),
-				// Only a run names its first version (one version is the newest alone).
-				...(summaryVersion !== undefined &&
-				summaryFromVersion !== undefined &&
-				summaryFromVersion < summaryVersion
-					? { summaryFromVersion }
-					: {}),
 			},
 		).catch(() => null);
 		if (!result) return { ok: false, reason: "failed" };
@@ -753,78 +702,19 @@ export class CanvasReviewController {
 	/** Ctrl/Cmd+Alt+Z takes Alfy's change back, and +Shift puts it back: the Document's chord, and never the reader's own undo. */
 	handleKey(event: KeyboardEvent): void {
 		const chord = alfyChangeShortcutFor(event);
-		if (chord === "undo" && this.status === "pending" && this.change) {
+		if (chord === "undo" && this.count > 0) {
 			event.preventDefault();
 			void this.undo();
-		} else if (chord === "redo" && this.status === "undone") {
-			event.preventDefault();
-			void this.redo();
 		}
 	}
 
 	// ---- Comment replies -----------------------------------------------------
 
-	/** The reply of Alfy's that made the change that waits: its card wears the change's state. */
-	linkReply(commentId: string): void {
-		if (!this.#activeReplies.includes(commentId)) {
-			this.#activeReplies = [...this.#activeReplies, commentId];
-		}
-		this.replyChips = { ...this.replyChips, [commentId]: "pending" };
-	}
-
-	#chips(status: ChangeStatus): void {
-		if (this.#activeReplies.length === 0) return;
-		this.replyChips = {
-			...this.replyChips,
-			...Object.fromEntries(this.#activeReplies.map((id) => [id, status])),
-		};
-	}
-
-	// ---- The end of a change -------------------------------------------------
-
-	#startTimer(which: "kept" | "undone", ms: number): void {
-		this.#clearTimer(which);
-		const timer = setTimeout(() => this.#end(), ms);
-		if (which === "kept") this.#keptTimer = timer;
-		else this.#undoneTimer = timer;
-	}
-
-	#clearTimer(which: "kept" | "undone"): void {
-		if (which === "kept" && this.#keptTimer) clearTimeout(this.#keptTimer);
-		if (which === "undone" && this.#undoneTimer)
-			clearTimeout(this.#undoneTimer);
-		if (which === "kept") this.#keptTimer = null;
-		else this.#undoneTimer = null;
-	}
-
-	/** The change has been decided and its moment is over: nothing of it stays on the board. */
-	#end(): void {
-		this.#clearTimer("kept");
-		this.#clearTimer("undone");
-		this.change = null;
-		this.pulseIds = [];
-		this.status = "pending";
-		this.goto = null;
-		this.index = 0;
-		this.#undone = null;
-		// The replies keep the outcome on their chips; the next change starts its own.
-		this.#activeReplies = [];
-	}
-
-	/** The panel closed or another board opened: no timer may outlive it. */
 	destroy(): void {
-		for (const timer of [
-			this.#pulseTimer,
-			this.#keptTimer,
-			this.#undoneTimer,
-			this.#arrangeTimer,
-		]) {
-			if (timer) clearTimeout(timer);
-		}
-		this.#pulseTimer = null;
-		this.#keptTimer = null;
-		this.#undoneTimer = null;
-		this.#arrangeTimer = null;
+		this.#disposed = true;
+		void this.done();
+		if (this.#pulseTimer) clearTimeout(this.#pulseTimer);
+		if (this.#arrangeTimer) clearTimeout(this.#arrangeTimer);
 	}
 }
 
@@ -833,35 +723,27 @@ export function changeLayerProps(
 	controller: CanvasReviewController,
 	api: BoardLayerApi,
 ) {
-	const change = controller.change;
 	return {
 		nodes: api.nodes,
 		viewport: api.viewport,
 		arrangingIds: controller.arranging?.ids ?? null,
-		touched: change?.touched ?? [],
-		// Only a change that still waits for the reader is ringed: one that was kept or
-		// undone keeps its pill for a moment ("Kept", "Undone · Redo"), which follows the
-		// blocks it is about, and no ring.
-		waiting: controller.status === "pending",
+		targets: controller.targets,
+		refusedIds:
+			controller.refusal?.items.flatMap((item) => (item.id ? [item.id] : [])) ??
+			[],
 		pulseIds: controller.pulseIds,
 		activeId: controller.activeId,
-		// The block the review bar is showing: the pill hangs from it.
-		currentId: change?.touched[controller.index] ?? change?.touched[0] ?? null,
-		pill:
-			change && controller.count > 0
-				? {
-						status: controller.status,
-						label: change.summary || controller.summaryText,
-					}
-				: null,
 		goto: controller.goto,
 		paneSize: api.size,
 		landed: controller.landed,
+		opened: controller.opened,
+		onopen: (id: string, anchor: HTMLElement) => controller.open(id, anchor),
+		onclose: () => {
+			controller.opened = null;
+		},
 		oncenter: api.centerOn,
-		onpillbox: api.setChangePillBox,
-		onkeep: () => void controller.keep(),
-		onundo: () => void controller.undo(),
-		onredo: () => void controller.redo(),
+		canUndo: (target: ReviewTarget) => controller.canUndo(target),
+		onundo: (id: string) => void controller.undo(id),
 	};
 }
 
@@ -872,15 +754,11 @@ export function changeLayerProps(
 // `pinsProps` reach theirs: one function for each thing the editor does, named
 // for it, so the class's own surface stays what the parts read.
 
-/** What the toolbar's Ask and the reply chips need to know: Alfy is at work, and each reply's change state. */
+/** Whether Alfy is at work on the board. */
 export function reviewSummary(controller: CanvasReviewController | null): {
 	working: boolean;
-	changeStates: Record<string, ChangeStatus>;
 } {
-	return {
-		working: controller?.working ?? false,
-		changeStates: controller?.changeStates ?? {},
-	};
+	return { working: controller?.working ?? false };
 }
 
 /** The chat page's latest artifact call, when it is on this board. */
@@ -897,15 +775,7 @@ export function reviewRestore(
 	controller: CanvasReviewController,
 	state: CanvasReviewState,
 ): void {
-	controller.restore(state);
-}
-
-/** The reply of Alfy's that made a change. */
-export function reviewReply(
-	controller: CanvasReviewController,
-	commentId: string,
-): void {
-	controller.linkReply(commentId);
+	void controller.restore(state);
 }
 
 /** A key pressed on the board: Alfy's change chords are the controller's. */
