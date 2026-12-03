@@ -281,13 +281,13 @@ describe("the Canvas's wording after the review (RV-3 Minor 8, I2, Minor 9)", ()
 		expect(hu["artifacts.canvas.offline"]).toBe(
 			"Nincs kapcsolat. A rajzod megmarad, a módosításaidat a kapcsolat helyreálltával mentjük.",
 		);
-		expect(hu["artifacts.canvas.comment.placed"]).toBe(
-			"Megjegyzés indítva — írd meg a listában.",
+		expect(hu["artifacts.canvas.note.placed"]).toBe(
+			"Jegyzet elkezdve. Írd meg a jegyzetlistában.",
 		);
 		expect(hu["artifacts.canvas.arranging"]).toBe("Alfy dolgozik a táblán…");
 		expect(hu["artifacts.canvas.staleBadge"]).toBe("Elavult");
-		expect(hu["artifacts.canvas.comment.blockGone"]).toBe(
-			"A blokk már nem létezik.",
+		expect(hu["artifacts.canvas.note.gone"]).toBe(
+			"A blokk, amelyhez ez a jegyzet tartozott, eltűnt.",
 		);
 		expect(hu["artifacts.canvas.checklistReadOnlyNote"]).toBe(
 			"Az itt kipipált elemeket a táblával együtt mentjük.",

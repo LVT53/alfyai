@@ -854,8 +854,6 @@ const MODEL_CALLERS: Record<string, string> = {
 		"the memory control transport: no prompt text of its own",
 	"lib/server/services/conversations.ts":
 		"driver: carry over (the chat summary saved as an unsent draft)",
-	"lib/server/services/artifacts/canvas-comments.ts":
-		"exempt: the board @Alfy reply prompt is English-only, held by layer 4",
 	"lib/server/services/connections/locality.ts":
 		"exempt: the connector distill prompt is English-only, held by layer 4",
 	"lib/server/services/vision/describe.ts":

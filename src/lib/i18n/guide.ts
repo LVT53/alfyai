@@ -99,7 +99,8 @@ const guideDict = {
 			"Small working tools: a quiz, a calculator, a tracker.",
 		"guide.entry.apps.example": "Make a times-table quiz for a nine-year-old.",
 		"guide.entry.canvases.name": "Canvases",
-		"guide.entry.canvases.line": "A board of notes, charts, maps and photos.",
+		"guide.entry.canvases.line":
+			"Arrange charts, maps and photos on a board, and pin notes to blocks or spots.",
 		"guide.entry.canvases.example": "Plan a weekend in Vienna on a board.",
 		"guide.entry.pictures.name": "Pictures",
 		"guide.entry.pictures.line": "Make a picture from words, or change one.",
@@ -292,7 +293,7 @@ const guideDict = {
 			"Készíts kvízt a szorzótáblából egy kilencévesnek.",
 		"guide.entry.canvases.name": "Táblák",
 		"guide.entry.canvases.line":
-			"Jegyzetek, diagramok, térképek és fotók egyetlen táblán.",
+			"Rendezd a diagramokat, térképeket és fotókat a táblán, és tűzz jegyzeteket a blokkokhoz vagy a tábla pontjaihoz.",
 		"guide.entry.canvases.example":
 			"Tervezz meg egy bécsi hétvégét egy táblán.",
 		"guide.entry.pictures.name": "Képek",

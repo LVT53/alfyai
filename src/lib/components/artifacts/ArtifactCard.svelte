@@ -982,7 +982,7 @@ function handleOpen(): void {
 	}
 
 	/* Same shape as `.artifact-card-pending`, warning-toned to match
-	   `RefusalNotice.svelte`/`CommentCard.svelte`'s own refusal treatment —
+	   the shared refusal treatment —
 	   "the two should read as the same family" (rd3a's hand-off). */
 	.artifact-card-refused {
 		display: inline-flex;

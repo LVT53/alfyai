@@ -2,14 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ArtifactComment } from "$lib/server/services/artifacts/types";
 import type { Anchor } from "$lib/shared/artifacts/anchor";
 import type { CanvasNode } from "$lib/shared/artifacts/canvas";
-import {
-	isOrphaned,
-	nodeAt,
-	nodeWords,
-	pinAt,
-	pinLabel,
-	threadCounts,
-} from "./comments";
+import { isOrphaned, nodeAt, nodeWords, pinAt } from "./comments";
 
 // What a thread means on a board: where its pin sits, whether its block is
 // still there, the number it wears, and which block a click landed on. All
@@ -134,41 +127,6 @@ describe("isOrphaned", () => {
 
 	it("takes an anchor that could not be read for an orphan, never for a crash", () => {
 		expect(isOrphaned(thread("t", null), NODES)).toBe(true);
-	});
-});
-
-describe("pinLabel", () => {
-	const threads = [
-		thread("a", { kind: "point", x: 0, y: 0 }),
-		thread("b", { kind: "point", x: 0, y: 0 }, "resolved"),
-		thread("c", { kind: "point", x: 0, y: 0 }),
-	];
-
-	it("numbers pins by list position, from 1", () => {
-		expect(pinLabel(threads, "a")).toBe("1");
-		expect(pinLabel(threads, "c")).toBe("3");
-	});
-
-	it("keeps a resolved thread's number, so pin 3 stays 3 when pin 2 is done", () => {
-		expect(pinLabel(threads, "b")).toBe("2");
-	});
-
-	it("prints ? for an id the list does not know, rather than pin 0", () => {
-		expect(pinLabel(threads, "nope")).toBe("?");
-		expect(pinLabel([], "a")).toBe("?");
-	});
-});
-
-describe("threadCounts", () => {
-	it("counts open and resolved threads", () => {
-		expect(
-			threadCounts([
-				thread("a", null),
-				thread("b", null, "resolved"),
-				thread("c", null, "resolved"),
-			]),
-		).toEqual({ open: 1, resolved: 2 });
-		expect(threadCounts([])).toEqual({ open: 0, resolved: 0 });
 	});
 });
 

@@ -16,28 +16,12 @@ vi.mock("$lib/server/db", () => ({
 	},
 }));
 
-// The @Alfy hook's own model call (T10.5) — every comments.ts suite mocks it
-// the same way memory-control-model.test.ts does, since it is the SAME
-// `sendJsonControlMessage` seam, never a second one.
-const sendJsonControlMessageMock = vi.fn();
-vi.mock("../normal-chat-control-model", () => ({
-	sendJsonControlMessage: sendJsonControlMessageMock,
-}));
-
-const recordControlModelUsageMock = vi.fn().mockResolvedValue(undefined);
-vi.mock("../analytics", () => ({
-	recordControlModelUsage: recordControlModelUsageMock,
-}));
-
 const {
 	createArtifact,
 	createComment,
 	deleteComment,
-	getComment,
 	listComments,
 	parseArtifactAnchor,
-	resolveComment,
-	runAlfyCommentReply,
 	updateComment,
 } = await import("./index");
 const { ARTIFACT_COMMENT_BODY_MAX_CHARS } = await import("./limits");
@@ -103,7 +87,6 @@ function commentRows(artifactId: string) {
 }
 
 beforeEach(() => {
-	sendJsonControlMessageMock.mockReset();
 	memory = createInMemoryDatabase();
 	seedUser(memory, OWNER);
 	seedUser(memory, STRANGER);
@@ -278,33 +261,6 @@ describe("createComment and listComments", () => {
 	});
 });
 
-describe("resolveComment", () => {
-	it("flips the status and flips it back", async () => {
-		const artifact = await createDocument();
-		const root = await comment(artifact.id, "Too early?");
-
-		await expect(
-			resolveComment({
-				userId: OWNER,
-				artifactId: artifact.id,
-				commentId: root.id,
-				resolved: true,
-			}),
-		).resolves.toBe(true);
-		expect(commentRows(artifact.id)[0].status).toBe("resolved");
-
-		await expect(
-			resolveComment({
-				userId: OWNER,
-				artifactId: artifact.id,
-				commentId: root.id,
-				resolved: false,
-			}),
-		).resolves.toBe(true);
-		expect(commentRows(artifact.id)[0].status).toBe("open");
-	});
-});
-
 describe("deleteComment", () => {
 	it("removes a parent's replies with it — the rows, not just the thread view", async () => {
 		const artifact = await createDocument();
@@ -354,7 +310,7 @@ describe("another user, and an incognito artifact from outside", () => {
 			).resolves.toBeNull();
 			await expect(listComments({ userId, artifactId })).resolves.toEqual([]);
 			await expect(
-				resolveComment({ userId, artifactId, commentId, resolved: true }),
+				updateComment({ userId, artifactId, commentId, body: "Foreign edit" }),
 			).resolves.toBe(false);
 			await expect(
 				deleteComment({ userId, artifactId, commentId }),
@@ -407,42 +363,34 @@ describe("parseArtifactAnchor", () => {
 	});
 });
 
-describe("getComment", () => {
-	it("reads back a single comment scoped to the artifact and its owner", async () => {
-		const artifact = await createDocument();
-		const created = await comment(artifact.id, "Too early?");
-		const found = await getComment({
+describe.each(["document", "canvas"] as const)("%s notes", (kind) => {
+	async function createNotedArtifact() {
+		if (kind === "document") return createDocument();
+		const result = await createArtifact({
 			userId: OWNER,
-			artifactId: artifact.id,
-			commentId: created.id,
+			conversationId: CONVERSATION,
+			kind,
+			title: "Saturday board",
+			body: JSON.stringify({
+				version: 1,
+				nodes: [],
+				edges: [],
+				annotations: [],
+				viewport: { x: 0, y: 0, zoom: 1 },
+			}),
 		});
-		expect(found?.id).toBe(created.id);
-	});
+		if (!result.ok) throw new Error(result.reason);
+		return result.artifact;
+	}
 
-	it("is null for a stranger, a foreign id, or a wrong artifact id", async () => {
-		const artifact = await createDocument();
-		const created = await comment(artifact.id, "Too early?");
-		expect(
-			await getComment({
-				userId: STRANGER,
-				artifactId: artifact.id,
-				commentId: created.id,
-			}),
-		).toBeNull();
-		expect(
-			await getComment({
-				userId: OWNER,
-				artifactId: artifact.id,
-				commentId: "nope",
-			}),
-		).toBeNull();
-	});
-});
+	const anchor =
+		kind === "document"
+			? TEXT_ANCHOR
+			: ({ kind: "point", x: 25, y: 50 } as const);
 
-describe("Document notes", () => {
 	it("updates only the owner's root text and keeps resolved status, quote, and earlier replies", async () => {
-		const artifact = await createDocument();
-		const note = await comment(artifact.id, "Old words");
+		const artifact = await createNotedArtifact();
+		const note = await comment(artifact.id, "Old words", { anchor });
 		const reply = await comment(artifact.id, "Earlier reply", {
 			author: "alfy",
 			parentId: note.id,
@@ -452,7 +400,11 @@ describe("Document notes", () => {
 			artifactId: artifact.id,
 			commentId: note.id,
 		};
-		await resolveComment({ ...target, resolved: true });
+		memory.db
+			.update(schema.artifactComments)
+			.set({ status: "resolved" })
+			.where(eq(schema.artifactComments.id, note.id))
+			.run();
 		expect(
 			await updateComment({
 				...target,
@@ -475,23 +427,9 @@ describe("Document notes", () => {
 		]);
 	});
 
-	it("rejects a Document's legacy Alfy endpoint without calling a model", async () => {
-		const artifact = await createDocument();
-		const note = await comment(artifact.id, "Ask about the market");
-		expect(
-			await runAlfyCommentReply({
-				userId: OWNER,
-				artifactId: artifact.id,
-				commentId: note.id,
-				abortSignal: new AbortController().signal,
-			}),
-		).toEqual({ ok: false, reason: "notes_do_not_support_replies" });
-		expect(sendJsonControlMessageMock).not.toHaveBeenCalled();
-	});
-
 	it("the note-only delete cannot erase a reply by itself", async () => {
-		const artifact = await createDocument();
-		const note = await comment(artifact.id, "Old words");
+		const artifact = await createNotedArtifact();
+		const note = await comment(artifact.id, "Old words", { anchor });
 		const reply = await comment(artifact.id, "Earlier reply", {
 			author: "alfy",
 			parentId: note.id,
@@ -499,9 +437,11 @@ describe("Document notes", () => {
 		const target = {
 			userId: OWNER,
 			artifactId: artifact.id,
-			documentNoteOnly: true,
 		};
 		expect(await deleteComment({ ...target, commentId: reply.id })).toBe(false);
+		expect(
+			await deleteComment({ ...target, userId: STRANGER, commentId: note.id }),
+		).toBe(false);
 		expect(await deleteComment({ ...target, commentId: note.id })).toBe(true);
 		expect(commentRows(artifact.id)).toEqual([]);
 	});

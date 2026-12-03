@@ -3,7 +3,7 @@ import {
 	type Anchor,
 	ORPHANED_ANCHOR_RESOLUTION,
 } from "$lib/shared/artifacts/anchor";
-import { canvasAnchorResolver, mentionsAlfy } from "./comments";
+import { canvasAnchorResolver } from "./comments";
 
 // The Canvas's half of ruling 11's one comment layer: a pure resolver over the
 // board's nodes that answers with the ONE resolution shape every kind shares
@@ -63,19 +63,5 @@ describe("canvasAnchorResolver", () => {
 			canvasAnchorResolver.resolve(anchor, nodes),
 		);
 		expect(JSON.stringify(nodes)).toBe(before);
-	});
-});
-
-describe("mentionsAlfy", () => {
-	it("detects an @Alfy mention case-insensitively, as a whole word", () => {
-		expect(mentionsAlfy("please @Alfy tidy this")).toBe(true);
-		expect(mentionsAlfy("@alfy?")).toBe(true);
-		expect(mentionsAlfy("@ALFY, again")).toBe(true);
-	});
-
-	it("does not take a longer name, or a mention with no @, for a mention", () => {
-		expect(mentionsAlfy("@Alfyn is a colleague")).toBe(false);
-		expect(mentionsAlfy("ask alfy")).toBe(false);
-		expect(mentionsAlfy("")).toBe(false);
 	});
 });

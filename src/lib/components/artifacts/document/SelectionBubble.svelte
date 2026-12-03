@@ -91,7 +91,7 @@ let truncatedQuote = $derived.by(() => {
 });
 
 let composerLabel = $derived(
-	$t("artifacts.document.note.onQuote", { quote: truncatedQuote }),
+	$t("artifacts.note.onQuote", { quote: truncatedQuote }),
 );
 
 function openNote(): void {
@@ -169,12 +169,12 @@ function handleComposerKeydown(event: KeyboardEvent): void {
 	{#if onAskAlfy}
 		<button type="button" class="selection-bubble-action" onclick={onAskAlfy}>
 			<Sparkles size={14} strokeWidth={2} aria-hidden="true" />
-			<span class="selection-bubble-label">{$t('artifacts.document.comment.ask')}</span>
+			<span class="selection-bubble-label">{$t('artifacts.document.selectionAsk')}</span>
 		</button>
 	{/if}
 	<button type="button" class="selection-bubble-action" onclick={openNote}>
 		<MessageSquare size={14} strokeWidth={2} aria-hidden="true" />
-		<span class="selection-bubble-label">{$t('artifacts.document.note.add')}</span>
+		<span class="selection-bubble-label">{$t('artifacts.note.add')}</span>
 	</button>
 	{#if onReadFromHere}
 		<button type="button" class="selection-bubble-action" onclick={onReadFromHere}>
@@ -194,16 +194,16 @@ function handleComposerKeydown(event: KeyboardEvent): void {
 	<textarea
 		bind:this={textareaEl}
 		class="selection-bubble-textarea"
-		placeholder={$t('artifacts.document.note.placeholder')}
+		placeholder={$t('artifacts.note.placeholder')}
 		bind:value={draftText}
 		disabled={posting}
 	></textarea>
 	{#if saveFailed}
-		<p class="inline-error" role="alert">{$t('artifacts.document.note.saveFailed')}</p>
+		<p class="inline-error" role="alert">{$t('artifacts.note.saveFailed')}</p>
 	{/if}
 	<div class="selection-bubble-composer-actions">
 		<button type="button" class="btn-secondary" onclick={cancel} disabled={posting}>
-			{$t('artifacts.document.comment.cancel')}
+			{$t('common.cancel')}
 		</button>
 		<button
 			type="button"
@@ -211,7 +211,7 @@ function handleComposerKeydown(event: KeyboardEvent): void {
 			onclick={submit}
 			disabled={posting || !draftText.trim()}
 		>
-			{$t('artifacts.document.note.save')}
+			{$t('artifacts.note.save')}
 		</button>
 	</div>
 {/snippet}
@@ -224,7 +224,7 @@ function handleComposerKeydown(event: KeyboardEvent): void {
 			data-testid="selection-bubble"
 			role="toolbar"
 			tabindex="-1"
-			aria-label={$t('artifacts.document.comment.selectionToolbar')}
+			aria-label={$t('artifacts.document.selectionToolbar')}
 			onkeydown={handleToolbarKeydown}
 		>
 			{@render triggerButtons()}
@@ -254,7 +254,7 @@ function handleComposerKeydown(event: KeyboardEvent): void {
 				class="selection-bubble-toolbar"
 				role="toolbar"
 				tabindex="-1"
-				aria-label={$t('artifacts.document.comment.selectionToolbar')}
+				aria-label={$t('artifacts.document.selectionToolbar')}
 				onkeydown={handleToolbarKeydown}
 			>
 				{@render triggerButtons()}

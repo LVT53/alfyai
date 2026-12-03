@@ -2649,30 +2649,19 @@ $effect(() => {
 		{#if historyOpen}
 			<!-- Comments and Download step aside while History is open (versioning.md §5.1). -->
 		{:else if bodyPanelActions?.toggleComments}
-			<!-- One toggle for whichever comments surface applies (the column
-			     beside the text, the drawer on a narrow panel, the sheet on a
-			     phone): pressed while it is showing, never a second way in
-			     beside one that is already open. The name stays "Comments";
-			     the tooltip says what a press does. -->
 			<button
 				type="button"
 				class="btn-icon-bare workspace-comments-button"
-				class:workspace-note-button={activeArtifactKind === "document"}
+				class:workspace-note-button={activeArtifactKind === "document" || activeArtifactKind === "canvas"}
 				data-testid="artifact-comments-button"
 				onclick={() => bodyPanelActions?.toggleComments?.()}
 				aria-pressed={documentCommentsShown}
-				aria-label={activeArtifactKind === 'document'
-					? $t('artifacts.document.note.count', { count: documentOpenCommentCount })
-					: documentOpenCommentCount > 0
-						? $t('artifacts.document.margin.buttonA11y', { count: documentOpenCommentCount })
-						: $t('artifacts.document.margin.title')}
-				title={activeArtifactKind === 'document'
-					? $t(documentCommentsShown ? 'artifacts.document.note.hide' : 'artifacts.document.note.show')
-					: $t(documentCommentsShown ? 'artifacts.document.margin.hide' : 'artifacts.document.margin.show')}
+				aria-label={$t('artifacts.note.count', { count: documentOpenCommentCount })}
+				title={$t(documentCommentsShown ? 'artifacts.note.hide' : 'artifacts.note.show')}
 			>
 				<MessageSquareText size={18} strokeWidth={2} aria-hidden="true" />
-				{#if activeArtifactKind === 'document'}
-					<span class="workspace-note-label" aria-hidden="true">{$t('artifacts.document.note.title')}</span>
+				{#if activeArtifactKind === 'document' || activeArtifactKind === 'canvas'}
+					<span class="workspace-note-label" aria-hidden="true">{$t('artifacts.note.title')}</span>
 				{/if}
 				{#if documentOpenCommentCount > 0}
 					<span class="workspace-comments-count" aria-hidden="true">{documentOpenCommentCount}</span>

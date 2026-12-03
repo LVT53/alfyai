@@ -4,12 +4,6 @@ import { createComment, getArtifact } from "$lib/server/services/artifacts";
 import type { Anchor } from "$lib/shared/artifacts/anchor";
 import type { RequestHandler } from "./$types";
 
-// POST /api/artifacts/[id]/comments — creates a root comment (T10.1). Thin
-// and ownership-scoped like every route in this family (ruling 39: 401 comes
-// from requireApiUser). The author is ALWAYS "user" here, whatever the
-// request body carries: a comment can only ever be authored "alfy" through
-// `runAlfyCommentReply`'s own reply, never through this client-facing route
-// (T10.7 — a client cannot author as Alfy).
 export const POST: RequestHandler = async (event) => {
 	const user = requireApiUser(event);
 	const artifactId = event.params.id;
@@ -33,11 +27,11 @@ export const POST: RequestHandler = async (event) => {
 		return json({ ok: false, reason: "not_found" }, { status: 404 });
 	}
 
-	if (
-		artifact.kind === "document" &&
-		typeof payload.parentId === "string" &&
-		payload.parentId
-	) {
+	if (payload.parentId != null) {
+		return json({ ok: false, reason: "invalid_request" }, { status: 400 });
+	}
+
+	if (artifact.kind !== "document" && artifact.kind !== "canvas") {
 		return json({ ok: false, reason: "invalid_request" }, { status: 400 });
 	}
 
@@ -49,8 +43,7 @@ export const POST: RequestHandler = async (event) => {
 		// forwards whatever the client sent, never trusting this assertion.
 		anchor: (payload.anchor ?? null) as Anchor | null,
 		author: "user",
-		body: payload.body,
-		parentId: typeof payload.parentId === "string" ? payload.parentId : null,
+		body: payload.body.trim(),
 	});
 	if (!comment) {
 		return json({ ok: false, reason: "invalid_request" }, { status: 400 });

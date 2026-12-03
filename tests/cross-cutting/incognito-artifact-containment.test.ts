@@ -570,7 +570,8 @@ const {
 	readDocumentForAlfy,
 	applyDocumentPatch,
 	saveDocumentBody,
-	runAlfyCommentReply,
+	updateComment,
+	deleteComment,
 } = await import("$lib/server/services/artifacts");
 const { parseDocument } = await import("$lib/shared/artifact-document/blocks");
 
@@ -894,12 +895,9 @@ describe("an incognito conversation's Document, through the Document's own reads
 				}),
 			).resolves.toEqual({ ok: false, reason: "not_found" });
 			await expect(
-				runAlfyCommentReply({
-					...scope,
-					commentId,
-					abortSignal: new AbortController().signal,
-				}),
-			).resolves.toEqual({ ok: false, reason: "not_found" });
+				updateComment({ ...scope, commentId, body: "Foreign edit" }),
+			).resolves.toBe(false);
+			await expect(deleteComment({ ...scope, commentId })).resolves.toBe(false);
 		}
 
 		expect(snapshotRows(documentId)).toEqual([]);

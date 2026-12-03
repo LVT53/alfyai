@@ -347,7 +347,7 @@ $effect(() => {
 							{#if badgeCount > 0}
 								<span class="document-tab-badge" aria-hidden="true">{badgeCount}</span>
 								<span class="sr-only">
-									{$t('artifacts.document.note.count', { count: badgeCount })}
+									{$t('artifacts.note.count', { count: badgeCount })}
 								</span>
 							{/if}
 						</button>

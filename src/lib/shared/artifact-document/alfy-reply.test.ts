@@ -1,29 +1,28 @@
 import { describe, expect, it } from "vitest";
-import {
-	ALFY_EMPTY_REPLY_MARKER,
-	splitSkippedOps,
-	withSkippedOps,
-} from "./alfy-reply";
+import { ALFY_EMPTY_REPLY_MARKER, splitSkippedOps } from "./alfy-reply";
 
 // The marker a board's @Alfy reply carries for the ops it skipped: written by the
 // server, read back by the card. It must round-trip whatever a block's words are,
 // and it must never turn something a person wrote, or a body that merely looks
 // like it, into a list of skipped ops.
 
-describe("withSkippedOps / splitSkippedOps", () => {
+function legacySkippedBody(body: string, skipped: unknown): string {
+	return `${body}\n\n[[alfy:skipped:${JSON.stringify(skipped)}]]`;
+}
+
+describe("splitSkippedOps", () => {
 	it("round-trips a note and what was skipped", () => {
 		const skipped = [
 			{ target: "Museum, 14:00", reason: "unknown_id" },
 			{ target: "", reason: "cycle" },
 		];
-		expect(splitSkippedOps(withSkippedOps("Moved it.", skipped))).toEqual({
+		expect(splitSkippedOps(legacySkippedBody("Moved it.", skipped))).toEqual({
 			text: "Moved it.",
 			skipped,
 		});
 	});
 
 	it("leaves a note alone when nothing was skipped", () => {
-		expect(withSkippedOps("Moved it.", [])).toBe("Moved it.");
 		expect(splitSkippedOps("Moved it.")).toEqual({
 			text: "Moved it.",
 			skipped: [],
@@ -31,7 +30,7 @@ describe("withSkippedOps / splitSkippedOps", () => {
 	});
 
 	it("keeps the empty-note marker readable beside a list, for the card to turn into Done", () => {
-		const body = withSkippedOps(ALFY_EMPTY_REPLY_MARKER, [
+		const body = legacySkippedBody(ALFY_EMPTY_REPLY_MARKER, [
 			{ target: "a", reason: "duplicate_id" },
 		]);
 		expect(splitSkippedOps(body).text).toBe(ALFY_EMPTY_REPLY_MARKER);
@@ -41,9 +40,9 @@ describe("withSkippedOps / splitSkippedOps", () => {
 		const skipped = [
 			{ target: "]] [[alfy:skipped:[] \n\n", reason: "unknown_id" },
 		];
-		expect(splitSkippedOps(withSkippedOps("Note ]]", skipped)).skipped).toEqual(
-			skipped,
-		);
+		expect(
+			splitSkippedOps(legacySkippedBody("Note ]]", skipped)).skipped,
+		).toEqual(skipped);
 	});
 
 	it("takes a marker it cannot read off the note and names nothing", () => {

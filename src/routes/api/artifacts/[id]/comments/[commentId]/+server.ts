@@ -31,6 +31,4 @@ export const PATCH: RequestHandler = async (event) => {
 };
 
 export const DELETE: RequestHandler = async (event) =>
-	updated(
-		await deleteComment({ ...noteTarget(event), documentNoteOnly: true }),
-	);
+	updated(await deleteComment(noteTarget(event)));

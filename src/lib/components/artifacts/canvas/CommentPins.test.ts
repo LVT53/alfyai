@@ -92,7 +92,7 @@ function mount(
 const pins = () => screen.queryAllByTestId("canvas-comment-pin");
 
 describe("the pins", () => {
-	it("draws one numbered pin per thread, on its block's top-right corner or at its point, in board space", () => {
+	it("draws one icon pin per note, on its block's top-right corner or at its point, in board space", () => {
 		mount({
 			threads: [
 				thread("a", { kind: "node", nodeId: "note-1" }),
@@ -100,10 +100,10 @@ describe("the pins", () => {
 			],
 		});
 		const [onNode, onSpot] = pins();
-		expect(onNode.textContent?.trim()).toBe("1");
+		expect(onNode.querySelector("svg")).toBeTruthy();
 		expect(onNode.style.left).toBe("300px");
 		expect(onNode.style.top).toBe("100px");
-		expect(onSpot.textContent?.trim()).toBe("2");
+		expect(onSpot.querySelector("svg")).toBeTruthy();
 		expect(onSpot.style.left).toBe("640px");
 		expect(onSpot.style.top).toBe("20px");
 	});
@@ -116,10 +116,10 @@ describe("the pins", () => {
 		expect(pins()[0].style.getPropertyValue("--pin-scale")).toBe("4");
 	});
 
-	it("names each pin as a button, with its number", () => {
+	it("names each pin as a button, with the note text", () => {
 		mount({ threads: [thread("a", { kind: "point", x: 5, y: 5 })] });
 		expect(
-			screen.getByRole("button", { name: "Comment 1 on the board" }),
+			screen.getByRole("button", { name: "Board note: comment a" }),
 		).toBeTruthy();
 	});
 
@@ -127,29 +127,15 @@ describe("the pins", () => {
 		uiLanguage.set("hu");
 		mount({ threads: [thread("a", { kind: "point", x: 5, y: 5 })] });
 		expect(
-			screen.getByRole("button", { name: "1. megjegyzés a táblán" }),
+			screen.getByRole("button", { name: "Jegyzet a táblán: comment a" }),
 		).toBeTruthy();
 	});
 
-	it("keeps a resolved thread's number, and shows its pin only when the list is showing resolved threads", async () => {
-		const threads = [
-			thread("a", { kind: "point", x: 5, y: 5 }),
-			thread("b", { kind: "point", x: 9, y: 9 }, "resolved"),
-			thread("c", { kind: "point", x: 20, y: 20 }),
-		];
-		const { rerender } = mount({ threads });
-		expect(pins().map((pin) => pin.textContent?.trim())).toEqual(["1", "3"]);
-		await rerender({ threads, showResolved: true });
-		const shown = pins();
-		expect(shown.map((pin) => pin.textContent?.trim())).toEqual([
-			"1",
-			"2",
-			"3",
-		]);
-		expect(shown[1].classList.contains("pin--resolved")).toBe(true);
-		expect(shown[1].getAttribute("aria-label")).toBe(
-			"Comment 2 on the board, resolved",
-		);
+	it("retains pins for resolved legacy notes", () => {
+		mount({
+			threads: [thread("a", { kind: "point", x: 5, y: 5 }, "resolved")],
+		});
+		expect(pins()).toHaveLength(1);
 	});
 
 	it("draws no pin for a thread whose block is gone, and none for one that could not be read", () => {
@@ -161,8 +147,7 @@ describe("the pins", () => {
 			],
 		});
 		expect(pins()).toHaveLength(1);
-		// It is the third thread: its number is its place in the list, not in the pins.
-		expect(pins()[0].textContent?.trim()).toBe("3");
+		expect(pins()[0].getAttribute("data-thread-id")).toBe("here");
 	});
 
 	it("follows its block when the block moves", async () => {
@@ -188,17 +173,15 @@ describe("the pins", () => {
 		expect(onselect).toHaveBeenCalledWith("a");
 	});
 
-	it("draws a comment that is not posted yet as the next number, and not as a control", () => {
+	it("draws a comment that is not posted yet as a draft marker", () => {
 		mount({
 			threads: [thread("a", { kind: "point", x: 5, y: 5 })],
 			draft: { kind: "node", nodeId: "note-1" },
 		});
 		const draft = screen.getByTestId("canvas-comment-draft-pin");
-		expect(draft.textContent?.trim()).toBe("2");
+		expect(draft.querySelector("svg")).toBeTruthy();
 		expect(draft.tagName).not.toBe("BUTTON");
-		expect(draft.getAttribute("aria-label")).toBe(
-			"New comment, not posted yet",
-		);
+		expect(draft.getAttribute("aria-label")).toBe("New note");
 	});
 });
 

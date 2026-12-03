@@ -82,7 +82,7 @@ async function open(page: Page) {
 const node = (page: Page, id: string) =>
 	page.locator(`.svelte-flow__node[data-id="${id}"]`);
 const pill = (page: Page) => page.getByTestId("canvas-selection-pill");
-const composer = (page: Page) => page.getByTestId("comment-composer");
+const composer = (page: Page) => page.getByTestId("board-note-composer");
 
 /** A block is selected by a click on its corner: the middle of a note is its text. */
 async function select(page: Page, id: string) {
@@ -173,20 +173,20 @@ test.describe("the pill a selection raises", () => {
 	});
 });
 
-test.describe("Comment and Ask Alfy open the composer on what is selected", () => {
-	test("Comment opens an empty box on the block, and the pill steps aside while it is open", async ({
+test.describe("Note and Ask Alfy open the composer on what is selected", () => {
+	test("Note opens an empty box on the block, and the pill steps aside while it is open", async ({
 		page,
 	}) => {
 		await open(page);
 		await select(page, MUSEUM);
 		await page.getByTestId("canvas-selection-comment").click();
 		await expect(composer(page)).toBeVisible();
-		await expect(composer(page)).toContainText("New comment on: Museum, 14:00");
+		await expect(composer(page)).toContainText("Museum, 14:00");
 		await expect(composer(page).getByRole("textbox")).toHaveValue("");
 		await expect(pill(page)).toBeHidden();
 		await composer(page).getByRole("textbox").fill("Is this still right?");
-		await composer(page).getByRole("button", { name: "Post" }).click();
-		await expect(page.getByTestId("canvas-comment")).toContainText(
+		await composer(page).getByRole("button", { name: "Save" }).click();
+		await expect(page.getByTestId("canvas-note")).toContainText(
 			"Is this still right?",
 		);
 	});
@@ -256,7 +256,7 @@ test.describe("by keyboard", () => {
 		});
 	});
 
-	test("Ctrl+Alt+A asks Alfy and Ctrl+Alt+M comments, on the selected block", async ({
+	test("Ctrl+Alt+A asks Alfy and Ctrl+Alt+M starts a note, on the selected block", async ({
 		page,
 	}) => {
 		await open(page);
@@ -272,7 +272,7 @@ test.describe("by keyboard", () => {
 		await select(page, DINNER);
 		await expect(pill(page)).toBeVisible();
 		await page.keyboard.press("Control+Alt+m");
-		await expect(composer(page)).toContainText("New comment on: Dinner, 19:30");
+		await expect(composer(page)).toContainText("Dinner, 19:30");
 		await expect(composer(page).getByRole("textbox")).toHaveValue("");
 	});
 

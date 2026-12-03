@@ -137,6 +137,18 @@ describe("POST /api/artifacts/[id]/comments", () => {
 		);
 	});
 
+	it.each(["canvas", "document"])(
+		"refuses a new reply on a %s note",
+		async (kind) => {
+			mockGetArtifact.mockResolvedValue({ ...artifactFixture, kind });
+			const response = await POST(
+				makeEvent({ body: { parentId: "note-1", body: "A reply" } }),
+			);
+			expect(response.status).toBe(400);
+			expect(mockCreateComment).not.toHaveBeenCalled();
+		},
+	);
+
 	it("answers invalid_request for a missing body or refused anchor, without a 500", async () => {
 		mockGetArtifact.mockResolvedValue(artifactFixture);
 		mockCreateComment.mockResolvedValue(null);

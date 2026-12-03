@@ -142,7 +142,7 @@ function revealOnRequest(
 	</li>
 {/snippet}
 
-<div class="note-list" data-testid="document-notes-list" role="region" aria-label={$t("artifacts.document.note.title")}
+<div class="note-list" data-testid="document-notes-list" role="region" aria-label={$t("artifacts.note.title")}
 	onpointerenter={() => (pointerInside = true)}
 	onpointerleave={() => (pointerInside = false)}
 	onfocusin={() => (focusInside = true)}
@@ -152,7 +152,7 @@ function revealOnRequest(
 >
 	{#if layout === 'rail' || onClose}
 		<div class="note-list-heading">
-			<h3>{$t('artifacts.document.note.title')}</h3>
+			<h3>{$t('artifacts.note.title')}</h3>
 			{#if onClose}
 				<button type="button" class="btn-icon-bare" aria-label={$t('common.close')} onclick={onClose}>
 					<X size={16} aria-hidden="true" />
@@ -162,7 +162,7 @@ function revealOnRequest(
 	{/if}
 
 	{#if inView.length === 0 && orphaned.length === 0}
-		<p class="text-text-muted">{$t('artifacts.document.note.empty')}</p>
+		<p class="text-text-muted">{$t('artifacts.note.empty')}</p>
 	{/if}
 	{#each inView as group (group.tab?.id ?? '')}
 		{#if layout === 'grouped' && group.tab}<h4>{group.tab.title}</h4>{/if}
@@ -176,7 +176,7 @@ function revealOnRequest(
 
 	{#each otherTabs as row (row.tab.id)}
 		<button type="button" class="btn-ghost" onclick={() => onActivateTab?.(row.tab.id)}>
-			{row.tab.title} · {$t('artifacts.document.note.count', { count: row.open + row.resolved })}
+			{row.tab.title} · {$t('artifacts.note.count', { count: row.open + row.resolved })}
 		</button>
 	{/each}
 	{#if orphaned.length > 0}

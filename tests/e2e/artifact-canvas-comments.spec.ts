@@ -1,8 +1,4 @@
-import { randomUUID } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
-import { eq } from "drizzle-orm";
-import { db } from "../../src/lib/server/db";
-import { artifacts, artifactVersions } from "../../src/lib/server/db/schema";
 import {
 	createComment,
 	listComments,
@@ -11,7 +7,6 @@ import type {
 	CanvasBody,
 	CanvasNode,
 } from "../../src/lib/shared/artifacts/canvas";
-import { boardJson } from "../../src/lib/shared/artifacts/canvas-body";
 import {
 	cameraOf,
 	nodeBox,
@@ -20,9 +15,7 @@ import {
 	seedCanvas,
 	seedThread,
 	settledCamera,
-	storedBoard,
 	testUserId,
-	versionRows,
 } from "./artifact-canvas-helpers";
 import { setUiLanguage } from "./artifact-document-polish-helpers";
 import {
@@ -31,16 +24,6 @@ import {
 	login,
 	waitForMotionToSettle,
 } from "./helpers";
-
-// Comments on the board (Feature 2 · Artifacts, Slice 3, T5): the Comment tool,
-// the numbered pins, the list the header's button toggles (the Document's own
-// cards, in a column, a drawer or the phone sheet), and `@Alfy` in a comment.
-// What the unit suites cannot see is here: that a pin really paints above a
-// frame's children, that the catcher really covers the pane, that the list and
-// the pins are one state in a real browser, and that a board Alfy changed is
-// drawn without a reload and saved over without a conflict. The model is not
-// live here (no backend is configured); the `@Alfy` route is answered by the
-// test, which writes the change to the database first, as the real one would.
 
 const FRAME = "frame-saturday";
 const LUNCH = "note-lunch";
@@ -108,7 +91,7 @@ const commentsButton = (page: Page) =>
 	page.locator("[data-testid='artifact-comments-button']:visible");
 
 const pinsOf = (page: Page) => page.getByTestId("canvas-comment-pin");
-const cards = (page: Page) => page.getByTestId("canvas-comment");
+const cards = (page: Page) => page.getByTestId("canvas-note");
 
 function centreOf(box: {
 	x: number;
@@ -125,7 +108,7 @@ async function pinCentre(page: Page, index = 0) {
 	return centreOf(box);
 }
 
-/** Arms the Comment tool, clicks a screen point, and writes the words in the list. */
+/** Arms the Note tool, clicks a screen point, and writes the words in the list. */
 async function commentAt(
 	page: Page,
 	point: { x: number; y: number },
@@ -134,7 +117,7 @@ async function commentAt(
 	await page.getByTestId("canvas-tool-comment").click();
 	await expect(page.getByTestId("canvas-comment-catcher")).toBeVisible();
 	await page.mouse.click(point.x, point.y);
-	const composer = page.getByTestId("comment-composer");
+	const composer = page.getByTestId("board-note-composer");
 	await expect(composer).toBeVisible();
 	await composer.getByRole("textbox").fill(words);
 	await composer.locator("button[type='submit']").click();
@@ -151,7 +134,7 @@ test.describe("comments on the Canvas", () => {
 		await setUiLanguage("en");
 	});
 
-	test("the Comment tool puts a comment on the block that was clicked: it is written in the list, and pinned to the block's top-right corner", async ({
+	test("the Note tool puts a comment on the block that was clicked: it is written in the list, and pinned to the block's top-right corner", async ({
 		page,
 	}) => {
 		await page.setViewportSize({ width: 1440, height: 900 });
@@ -171,9 +154,8 @@ test.describe("comments on the Canvas", () => {
 		await expect(cards(page).first()).toContainText("Museum, 14:00");
 
 		await expect(pinsOf(page)).toHaveCount(1);
-		await expect(pinsOf(page).first()).toHaveText("1");
 		await expect(pinsOf(page).first()).toHaveAccessibleName(
-			"Comment 1 on the board",
+			"Board note: Is 14:00 too late?",
 		);
 		// The list took room from the pane, and a board the reader has the camera of slides over
 		// by what keeps in view what they were looking at (RC-A #7: a block within 24 px of the
@@ -188,7 +170,7 @@ test.describe("comments on the Canvas", () => {
 		// The header's button says how many are open.
 		await expect(commentsButton(page)).toHaveAttribute(
 			"aria-label",
-			"Comments (1)",
+			"Notes (1)",
 		);
 
 		const [stored] = await listComments({
@@ -222,7 +204,7 @@ test.describe("comments on the Canvas", () => {
 		const pin = await pinCentre(page);
 		expect(Math.abs(pin.x - spotNow.x)).toBeLessThan(3);
 		expect(Math.abs(pin.y - spotNow.y)).toBeLessThan(3);
-		await expect(cards(page).first()).toContainText("a spot on the board");
+		await expect(cards(page).first()).toContainText("A spot on the board");
 		const [stored] = await listComments({
 			userId: await testUserId(),
 			artifactId,
@@ -248,19 +230,19 @@ test.describe("comments on the Canvas", () => {
 			page.locator(`.svelte-flow__node[data-id="${MUSEUM}"]`),
 		).toHaveClass(/selected/);
 
-		await page.getByTestId("canvas-tool-comment").click();
+		await page.getByTestId("canvas-selection-comment").click();
 
-		await expect(page.getByTestId("comment-composer")).toBeVisible();
-		await expect(page.getByTestId("comment-composer")).toContainText(
+		await expect(page.getByTestId("board-note-composer")).toBeVisible();
+		await expect(page.getByTestId("board-note-composer")).toContainText(
 			"Museum, 14:00",
 		);
 		await expect(page.getByTestId("canvas-comment-catcher")).toHaveCount(0);
 		await page
-			.getByTestId("comment-composer")
+			.getByTestId("board-note-composer")
 			.getByRole("textbox")
 			.fill("Book it?");
 		await page
-			.getByTestId("comment-composer")
+			.getByTestId("board-note-composer")
 			.locator("button[type='submit']")
 			.click();
 		await expect(cards(page)).toHaveCount(1);
@@ -275,7 +257,7 @@ test.describe("comments on the Canvas", () => {
 	// the tool is armed takes the comment at once, so a reader who inserted a note
 	// and then reached for Comment had the click on the block they meant ignored:
 	// the comment was written on the note they had just inserted.
-	test("the Comment tool comments on the block that is clicked, even right after an Insert selected another", async ({
+	test("the Note tool comments on the block that is clicked, even right after an Insert selected another", async ({
 		page,
 	}) => {
 		await page.setViewportSize({ width: 1440, height: 900 });
@@ -293,11 +275,11 @@ test.describe("comments on the Canvas", () => {
 		await page.getByTestId("canvas-tool-comment").click();
 		// The tool waits to be told where: the new note did not take the comment.
 		await expect(page.getByTestId("canvas-comment-catcher")).toBeVisible();
-		await expect(page.getByTestId("comment-composer")).toHaveCount(0);
+		await expect(page.getByTestId("board-note-composer")).toHaveCount(0);
 
 		const museum = await nodeBox(page, MUSEUM);
 		await page.mouse.click(museum.x + museum.width / 2, museum.y + 20);
-		const composer = page.getByTestId("comment-composer");
+		const composer = page.getByTestId("board-note-composer");
 		await expect(composer).toBeVisible();
 		await expect(composer).toContainText("Museum, 14:00");
 		await composer.getByRole("textbox").fill("Book it?");
@@ -310,7 +292,7 @@ test.describe("comments on the Canvas", () => {
 		expect(stored.anchor).toEqual({ kind: "node", nodeId: MUSEUM });
 	});
 
-	test("Escape lets go of the Comment tool without placing anything, and the catcher covers the pane but not the zoom", async ({
+	test("Escape lets go of the Note tool without placing anything, and the catcher covers the pane but not the zoom", async ({
 		page,
 	}) => {
 		await page.setViewportSize({ width: 1440, height: 900 });
@@ -369,7 +351,7 @@ test.describe("comments on the Canvas", () => {
 			"aria-pressed",
 			"false",
 		);
-		await expect(page.getByTestId("comment-composer")).toHaveCount(0);
+		await expect(page.getByTestId("board-note-composer")).toHaveCount(0);
 	});
 
 	test("a pin paints above a note inside a frame, and can be pressed there", async ({
@@ -392,7 +374,7 @@ test.describe("comments on the Canvas", () => {
 		});
 		await pinsOf(page).first().click();
 		await expect(page.getByTestId("canvas-comments-rail")).toBeVisible();
-		await expect(cards(page).first()).toBeFocused();
+		await expect(cards(page).first().locator("..")).toBeFocused();
 	});
 
 	test("pressing a pin selects its thread in the list, and 'show on the board' centres the camera on its pin and rings it", async ({
@@ -413,15 +395,13 @@ test.describe("comments on the Canvas", () => {
 		await page.reload({ waitUntil: "networkidle" });
 		await openCanvasPanel(page);
 		await expect(pinsOf(page)).toHaveCount(2);
-		await expect(pinsOf(page).nth(0)).toHaveText("1");
-		await expect(pinsOf(page).nth(1)).toHaveText("2");
 
 		// The list is closed to begin with: a board's room is the board's.
 		await expect(page.getByTestId("canvas-comments-rail")).toHaveCount(0);
 		await pinsOf(page).nth(1).click();
 		const rail = page.getByTestId("canvas-comments-rail");
 		await expect(rail).toBeVisible();
-		await expect(cards(page).nth(1)).toBeFocused();
+		await expect(cards(page).nth(1).locator("..")).toBeFocused();
 		await expect(pinsOf(page).nth(1)).toHaveAttribute("aria-current", "true");
 
 		// Send the camera somewhere else, then ask the card to show its pin.
@@ -435,7 +415,7 @@ test.describe("comments on the Canvas", () => {
 		const before = await cameraOf(page);
 		await cards(page)
 			.first()
-			.getByRole("button", { name: "Show Museum, 14:00 on the board" })
+			.getByRole("button", { name: "Museum, 14:00" })
 			.click();
 		await expect(pinsOf(page).first()).toHaveClass(/pin--flash/);
 		await expect
@@ -453,7 +433,7 @@ test.describe("comments on the Canvas", () => {
 		expect(Math.abs(pin.y - (flow.y + flow.height / 2))).toBeLessThan(6);
 	});
 
-	test("a thread whose block was deleted is in the folded group, dimmed, with no pin", async ({
+	test("a thread whose block was deleted is in the folded group, with no pin", async ({
 		page,
 	}) => {
 		await page.setViewportSize({ width: 1440, height: 900 });
@@ -471,21 +451,15 @@ test.describe("comments on the Canvas", () => {
 		await page.reload({ waitUntil: "networkidle" });
 		await openCanvasPanel(page);
 
-		// One pin, and it is the SECOND thread's: its number is its place in the list.
 		await expect(pinsOf(page)).toHaveCount(1);
-		await expect(pinsOf(page).first()).toHaveText("2");
 
 		await commentsButton(page).click();
-		const group = page.getByTestId("margin-orphaned-group");
-		await expect(group).toContainText("1 comment on a block that was removed");
-		await group.getByRole("button").click();
-		const orphan = group.getByTestId("canvas-comment");
-		await expect(orphan).toContainText("The block is gone.");
+		const group = page.getByTestId("board-notes-removed");
+		await expect(group).toContainText("Notes on removed blocks (1)");
+		await group.locator("summary").click();
+		const orphan = group.getByTestId("canvas-note");
+		await expect(orphan).toContainText("The block this note was on is gone.");
 		await expect(orphan).toContainText("About the old note");
-		await expect(orphan).toHaveClass(/is-orphaned/);
-		expect(
-			Number(await orphan.evaluate((node) => getComputedStyle(node).opacity)),
-		).toBeLessThan(1);
 	});
 
 	test("deleting the block a comment is on takes its pin away and puts the thread in the folded group, at once", async ({
@@ -502,7 +476,7 @@ test.describe("comments on the Canvas", () => {
 		await openCanvasPanel(page);
 		await commentsButton(page).click();
 		await expect(pinsOf(page)).toHaveCount(1);
-		await expect(page.getByTestId("margin-orphaned-group")).toHaveCount(0);
+		await expect(page.getByTestId("board-notes-removed")).toHaveCount(0);
 
 		const museum = await nodeBox(page, MUSEUM);
 		await page.mouse.click(museum.x + 90, museum.y + 20);
@@ -512,8 +486,8 @@ test.describe("comments on the Canvas", () => {
 			page.locator(`.svelte-flow__node[data-id="${MUSEUM}"]`),
 		).toHaveCount(0);
 		await expect(pinsOf(page)).toHaveCount(0);
-		await expect(page.getByTestId("margin-orphaned-group")).toContainText(
-			"1 comment on a block that was removed",
+		await expect(page.getByTestId("board-notes-removed")).toContainText(
+			"Notes on removed blocks (1)",
 		);
 		// The comment itself is not lost with its block.
 		const [stored] = await listComments({
@@ -556,7 +530,7 @@ test.describe("comments on the Canvas", () => {
 		await expect(pinsOf(page).first()).toBeFocused();
 		await page.keyboard.press("Enter");
 		await expect(page.getByTestId("canvas-comments-rail")).toBeVisible();
-		await expect(cards(page).first()).toBeFocused();
+		await expect(cards(page).first().locator("..")).toBeFocused();
 		await expect(cards(page).first()).toContainText("Keyboard question");
 	});
 
@@ -576,42 +550,13 @@ test.describe("comments on the Canvas", () => {
 		await commentsButton(page).click();
 		await cards(page)
 			.first()
-			.getByRole("button", { name: "Show Museum, 14:00 on the board" })
+			.getByRole("button", { name: "Museum, 14:00" })
 			.click();
 		const pin = pinsOf(page).first();
 		await expect(pin).toHaveClass(/pin--flash/);
 		expect(
 			await pin.evaluate((node) => getComputedStyle(node).animationName),
 		).toBe("none");
-	});
-
-	test("resolving a thread hides its pin and keeps its number; the quiet toggle brings it back, dimmed", async ({
-		page,
-	}) => {
-		await page.setViewportSize({ width: 1440, height: 900 });
-		const artifactId = await open(page);
-		await seedThread(artifactId, { kind: "point", x: 30, y: 400 }, "First");
-		await seedThread(artifactId, { kind: "point", x: 90, y: 440 }, "Second");
-		await page.reload({ waitUntil: "networkidle" });
-		await openCanvasPanel(page);
-		await commentsButton(page).click();
-		await expect(cards(page)).toHaveCount(2);
-
-		await cards(page).first().getByRole("button", { name: "Resolve" }).click();
-		await expect(pinsOf(page)).toHaveCount(1);
-		await expect(pinsOf(page).first()).toHaveText("2");
-		await expect(commentsButton(page)).toHaveAttribute(
-			"aria-label",
-			"Comments (1)",
-		);
-
-		await page.getByRole("button", { name: "1 resolved" }).click();
-		await expect(pinsOf(page)).toHaveCount(2);
-		await expect(pinsOf(page).first()).toHaveText("1");
-		await expect(pinsOf(page).first()).toHaveClass(/pin--resolved/);
-		await expect(pinsOf(page).first()).toHaveAccessibleName(
-			"Comment 1 on the board, resolved",
-		);
 	});
 
 	test("the list is a drawer over the board when the panel is too narrow for a column, and Escape closes it", async ({
@@ -648,7 +593,7 @@ test.describe("comments on the Canvas", () => {
 		await page.mouse.click(lunch.x + 60, lunch.y + 30);
 		const drawer = page.getByTestId("comments-drawer");
 		await expect(drawer).toBeVisible();
-		const box = drawer.getByTestId("comment-composer").getByRole("textbox");
+		const box = drawer.getByTestId("board-note-composer").getByRole("textbox");
 		await expect(box).toBeFocused();
 		// The drawer's own trap does not take the focus back to its close button once the reader is typing.
 		await page.keyboard.type("Typed straight away");
@@ -668,7 +613,7 @@ test.describe("comments on the Canvas", () => {
 			lunch.x + lunch.width / 2,
 			lunch.y + lunch.height / 2,
 		);
-		const sheet = page.getByRole("dialog", { name: "Comments" });
+		const sheet = page.getByRole("dialog", { name: "Notes" });
 		await expect(sheet).toBeVisible();
 		// The reader who placed a comment is in its box: the sheet's own focus handling leaves them there.
 		await expect(sheet.getByRole("textbox")).toBeFocused();
@@ -692,7 +637,7 @@ test.describe("comments on the Canvas", () => {
 		expect(hit.height).toBeGreaterThanOrEqual(43);
 
 		await pin.click();
-		await expect(page.getByRole("dialog", { name: "Comments" })).toBeVisible();
+		await expect(page.getByRole("dialog", { name: "Notes" })).toBeVisible();
 		await expect(cards(page).first()).toContainText("On my phone");
 		const [stored] = await listComments({
 			userId: await testUserId(),
@@ -701,237 +646,46 @@ test.describe("comments on the Canvas", () => {
 		expect(stored.body).toBe("On my phone");
 	});
 
-	test("@Alfy: the reader's last step is saved before Alfy is asked, Alfy's change is drawn without a reload, the reply is in the thread, and the next save is not refused", async ({
+	test("edits a legacy note, keeps its reply, and restores both when deletion is undone", async ({
 		page,
 	}) => {
 		await page.setViewportSize({ width: 1440, height: 900 });
 		const artifactId = await open(page);
 		const userId = await testUserId();
-		// The reader's save is slow (a second and a half), so it is still on its way when
-		// they ask: what Alfy is asked against must be what was SAVED, so the ask waits for it.
-		await page.route("**/api/artifacts/*/body*", async (route) => {
-			await new Promise((resolve) => setTimeout(resolve, 1500));
-			await route.continue();
-		});
-		let savedWhenAsked: string | null = null;
-		// Alfy's answer, as the route would give it: the change is a new version first, then the reply.
-		await page.route("**/api/artifacts/*/comments/*/alfy*", async (route) => {
-			const stored = await storedBoard(artifactId);
-			const lunchNode = stored.nodes.find((node) => node.id === LUNCH);
-			savedWhenAsked =
-				lunchNode?.data.kind === "sticky" ? lunchNode.data.text : null;
-			const changed: CanvasBody = {
-				...stored,
-				nodes: [
-					...stored.nodes,
-					note("note-added-by-alfy", 420, 300, "Booked for 15:30"),
-				],
-			};
-			const json = boardJson(changed);
-			const rows = await versionRows(artifactId);
-			const next = (rows.at(-1)?.versionNumber ?? 1) + 1;
-			await db
-				.update(artifacts)
-				.set({ contentText: json, updatedAt: new Date() })
-				.where(eq(artifacts.id, artifactId));
-			await db.insert(artifactVersions).values({
-				id: randomUUID(),
-				artifactId,
-				userId,
-				versionNumber: next,
-				author: "alfy",
-				summary: "Alfy's comment reply",
-				body: json,
-				bodyHash: "alfy-hash",
-				createdAt: new Date(),
-			});
-			const [root] = await listComments({ userId, artifactId });
-			const reply = await createComment({
-				userId,
-				artifactId,
-				anchor: null,
-				author: "alfy",
-				body: "Added a note for the new time.",
-				parentId: root.id,
-			});
-			await route.fulfill({
-				status: 200,
-				contentType: "application/json",
-				body: JSON.stringify({
-					ok: true,
-					outcome: "applied",
-					applied: 1,
-					refused: 0,
-					version: next,
-					reply,
-				}),
-			});
-		});
-
-		// The reader's own step, made just before they ask: it must be saved first.
-		const lunch = await nodeBox(page, LUNCH);
-		await page.mouse.dblclick(lunch.x + 60, lunch.y + 30);
-		await page.keyboard.press("End");
-		await page.keyboard.type(" (two seats)");
-		await page
-			.getByTestId("canvas-board")
-			.click({ position: { x: 700, y: 600 } });
-
-		const museum = await nodeBox(page, MUSEUM);
-		await commentAt(
-			page,
-			centreOf(museum),
-			"@Alfy add a note with the new time, 15:30",
-		);
-
-		await expect(page.getByText("Added a note for the new time.")).toBeVisible({
-			timeout: 15_000,
-		});
-		// Alfy's change is on the board without a reload, and nothing says it conflicted.
-		await expect(page.getByText("Booked for 15:30")).toBeVisible();
-		await expect(page.getByTestId("canvas-conflict")).toHaveCount(0);
-		// The reader's step was saved BEFORE Alfy was asked (Alfy read it), and is in Alfy's version too.
-		expect(savedWhenAsked).toBe("Lunch at the market (two seats)");
-		const rows = await versionRows(artifactId);
-		expect(rows.map((row) => row.author)).toEqual(["alfy", "user", "alfy"]);
-		expect(
-			(await storedBoard(artifactId)).nodes.find((node) => node.id === LUNCH)
-				?.data,
-		).toMatchObject({ text: "Lunch at the market (two seats)" });
-		// The reader's own undo is emptied: it could only take them back to before Alfy's change.
-		await expect(page.getByTestId("canvas-undo")).toBeDisabled();
-
-		// The next thing the reader does is saved, not refused as stale.
-		const added = await nodeBox(page, "note-added-by-alfy");
-		await page.mouse.move(added.x + 80, added.y + 20);
-		await page.mouse.down();
-		await page.mouse.move(added.x + 80, added.y + 140, { steps: 8 });
-		await page.mouse.up();
-		await expect
-			.poll(async () => (await versionRows(artifactId)).at(-1)?.author, {
-				timeout: 10_000,
-			})
-			.toBe("user");
-		await expect(page.getByTestId("canvas-conflict")).toHaveCount(0);
-		expect(
-			(await storedBoard(artifactId)).nodes.find(
-				(node) => node.id === "note-added-by-alfy",
-			)?.position.y,
-		).toBeGreaterThan(300);
-	});
-
-	test("a step the reader takes while Alfy is answering is not lost: it is put on top of Alfy's change, and both are on the board and saved", async ({
-		page,
-	}) => {
-		await page.setViewportSize({ width: 1440, height: 900 });
-		const artifactId = await open(page);
-		const userId = await testUserId();
-		await page.route("**/api/artifacts/*/comments/*/alfy*", async (route) => {
-			const stored = await storedBoard(artifactId);
-			const json = boardJson({
-				...stored,
-				nodes: [...stored.nodes, note("note-late", 420, 300, "Booked")],
-			});
-			const rows = await versionRows(artifactId);
-			const next = (rows.at(-1)?.versionNumber ?? 1) + 1;
-			await db
-				.update(artifacts)
-				.set({ contentText: json, updatedAt: new Date() })
-				.where(eq(artifacts.id, artifactId));
-			await db.insert(artifactVersions).values({
-				id: randomUUID(),
-				artifactId,
-				userId,
-				versionNumber: next,
-				author: "alfy",
-				summary: "Alfy's comment reply",
-				body: json,
-				bodyHash: "alfy-hash-2",
-				createdAt: new Date(),
-			});
-			const [root] = await listComments({ userId, artifactId });
-			const reply = await createComment({
-				userId,
-				artifactId,
-				anchor: null,
-				author: "alfy",
-				body: "Booked.",
-				parentId: root.id,
-			});
-			// Alfy's change is written; the answer is on its way. The reader, who has not
-			// heard yet, takes another step in the meantime: their save is against the
-			// version they last saw, and the server is past it.
-			await new Promise((resolve) => setTimeout(resolve, 3000));
-			await route.fulfill({
-				status: 200,
-				contentType: "application/json",
-				body: JSON.stringify({
-					ok: true,
-					outcome: "applied",
-					applied: 1,
-					refused: 0,
-					version: next,
-					reply,
-				}),
-			});
-		});
-		const museum = await nodeBox(page, MUSEUM);
-		await commentAt(page, centreOf(museum), "@Alfy book it");
-		// While Alfy thinks, the reader edits a note.
-		const lunch = await nodeBox(page, LUNCH);
-		await page.mouse.dblclick(lunch.x + 60, lunch.y + 30);
-		await page.keyboard.press("End");
-		await page.keyboard.type(" (and coffee)");
-		await page
-			.getByTestId("canvas-board")
-			.click({ position: { x: 60, y: 420 } });
-
-		// Alfy's version is past the one the reader's save was made against, but the step
-		// is not refused for good (RV-3 I2): it is put on top of Alfy's change, so both
-		// are on the board, with nothing to reload.
-		await expect(page.getByText("Booked", { exact: true })).toBeVisible({
-			timeout: 15_000,
-		});
-		await expect(
-			page.getByText("Lunch at the market (and coffee)"),
-		).toBeVisible();
-		await expect(page.getByTestId("canvas-conflict")).toHaveCount(0);
-		// And both are in the saved board, the reader's step a version of its own on top of Alfy's.
-		await expect
-			.poll(async () => (await versionRows(artifactId)).at(-1)?.author, {
-				timeout: 15_000,
-			})
-			.toBe("user");
-		const stored = await storedBoard(artifactId);
-		expect(stored.nodes.map((node) => node.id)).toContain("note-late");
-		expect(stored.nodes.find((node) => node.id === LUNCH)?.data).toMatchObject({
-			text: "Lunch at the market (and coffee)",
-		});
-	});
-
-	test("when Alfy cannot answer, the comment is still posted and the list says so", async ({
-		page,
-	}) => {
-		await page.setViewportSize({ width: 1440, height: 900 });
-		const artifactId = await open(page);
-		await page.route("**/api/artifacts/*/comments/*/alfy*", (route) =>
-			route.fulfill({
-				status: 504,
-				contentType: "application/json",
-				body: JSON.stringify({ ok: false, reason: "aborted" }),
-			}),
-		);
-		const museum = await nodeBox(page, MUSEUM);
-		await commentAt(page, centreOf(museum), "@Alfy tidy this up");
-		await expect(page.getByRole("alert")).toContainText(
-			"Alfy could not answer just now. Your comment is posted.",
-		);
-		await expect(cards(page).first()).toContainText("@Alfy tidy this up");
-		const [stored] = await listComments({
-			userId: await testUserId(),
+		const commentId = await seedThread(
 			artifactId,
+			{ kind: "node", nodeId: MUSEUM },
+			"Earlier note",
+			{ resolved: true },
+		);
+		await createComment({
+			userId,
+			artifactId,
+			parentId: commentId,
+			anchor: null,
+			author: "alfy",
+			body: "Earlier reply",
 		});
-		expect(stored.body).toBe("@Alfy tidy this up");
+		await page.reload({ waitUntil: "networkidle" });
+		await openCanvasPanel(page);
+		await pinsOf(page).first().click();
+		const card = cards(page).first();
+		await expect(card).toContainText("Alfy, earlier:");
+		await expect(card).toContainText("Earlier reply");
+		await card.getByRole("button", { name: "Edit note" }).click();
+		await card.getByRole("textbox").fill("Revised note");
+		await card.getByRole("button", { name: "Save" }).click();
+		await expect(card).toContainText("Revised note");
+		const [stored] = await listComments({ userId, artifactId });
+		expect(stored).toMatchObject({ body: "Revised note", status: "resolved" });
+		await card.getByRole("button", { name: "Delete note" }).click();
+		await expect(pinsOf(page)).toHaveCount(0);
+		await page
+			.getByRole("button", { name: "Undo", exact: true })
+			.last()
+			.click();
+		await expect(pinsOf(page)).toHaveCount(1);
+		await expect(card).toContainText("Earlier reply");
 	});
 
 	test("says it in Hungarian: the tool, the pin, the list, the quote line", async ({
@@ -954,26 +708,26 @@ test.describe("comments on the Canvas", () => {
 		await page.reload({ waitUntil: "networkidle" });
 		await openCanvasPanel(page);
 		await expect(page.getByTestId("canvas-tool-comment")).toHaveAccessibleName(
-			"Megjegyzés",
+			"Jegyzet",
 		);
 		await expect(pinsOf(page).first()).toHaveAccessibleName(
-			"1. megjegyzés a táblán",
+			"Jegyzet a táblán: Túl késő?",
 		);
 		await commentsButton(page).click();
 		await expect(page.getByTestId("canvas-comments-rail")).toContainText(
-			"Megjegyzések",
+			"Jegyzetek",
 		);
 		await expect(page.getByTestId("canvas-comments-rail")).toContainText(
-			"egy pont a táblán",
+			"Egy pont a táblán",
 		);
-		await expect(page.getByTestId("margin-orphaned-group")).toContainText(
-			"1 megjegyzés egy törölt blokkon",
+		await expect(page.getByTestId("board-notes-removed")).toContainText(
+			"Törölt blokkok jegyzetei (1)",
 		);
 		await page.getByTestId("canvas-tool-comment").click();
 		await expect(
 			page.getByTestId("canvas-comment-catcher"),
 		).toHaveAccessibleName(
-			"Kattints a táblára vagy egy blokkra a megjegyzés elhelyezéséhez.",
+			"Kattints a táblára vagy egy blokkra a jegyzet elhelyezéséhez.",
 		);
 	});
 });

@@ -199,7 +199,6 @@ let {
 	onPendingReviewCountChange,
 	tourSummary = null,
 	onReplayTour,
-	currentUser = null,
 }: Props = $props();
 
 let emptyLine = $derived(
@@ -440,7 +439,7 @@ async function load(id: string): Promise<void> {
 	}
 }
 
-/** What Alfy reads is what is SAVED, so the reader's last step is saved (and the save acknowledged) before a comment asks it anything. */
+/** Flushes the board before a note or an operation can refer to its saved blocks. */
 async function saveBoardNow(): Promise<void> {
 	boardApi?.flush();
 	await autosave.flush();
@@ -550,7 +549,7 @@ function giveUp(): void {
 	autosave.stop();
 }
 
-/** What the comments controller calls after each read of the artifact: a board Alfy changed is drawn as a landing (at once when the parts cannot load). */
+/** Draws a newer server board as a landing. */
 function adoptServerBoard(detail: ArtifactDetailResponse): void {
 	const next = adoptBoard(detail);
 	if (!next) return;
@@ -681,9 +680,7 @@ function ensureComments(): Promise<void> {
 					artifactId,
 					conversationId,
 					threads: loadedThreads,
-					beforeAsk: saveBoardNow,
-					onserver: adoptServerBoard,
-
+					beforePost: saveBoardNow,
 				});
 				controller.setNodes(boardNodes);
 				commentViews = {
@@ -923,7 +920,7 @@ $effect(() => {
 let openCommentCount = $derived(
 	comments
 		? comments.openCount
-		: loadedThreads.filter((thread) => thread.status !== "resolved").length,
+		: loadedThreads.length,
 );
 $effect(() => {
 	onCommentCountChange?.(openCommentCount);
@@ -1105,8 +1102,6 @@ $effect(() => {
 				<commentViews.CanvasComments
 					controller={comments}
 					panelWidth={editorWidth}
-					{currentUser}
-					onSeeChange={() => review?.seeChange()}
 				/>
 			{/if}
 		</div>
