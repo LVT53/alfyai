@@ -796,7 +796,7 @@ function capabilityAbout(capability: string): string {
 										/>
 										{#if showSuggestions}
 											<ul
-												class="folder-suggestions"
+												class="list-popover folder-suggestions"
 												id="nc-folder-suggestions"
 												role="listbox"
 												aria-label={$t('connections.writeAllowlist.suggestionsA11y')}
@@ -811,8 +811,8 @@ function capabilityAbout(capability: string): string {
 														role="option"
 														id={`nc-folder-suggestion-${i}`}
 														aria-selected={i === ncActiveIndex}
-														class="folder-suggestion"
-														class:active={i === ncActiveIndex}
+														class="list-row list-row--option list-row--active-fill"
+														class:is-active={i === ncActiveIndex}
 														onmousedown={(e) => e.preventDefault()}
 														onclick={() => pickSuggestion(conn, suggestion)}
 													>
@@ -820,7 +820,7 @@ function capabilityAbout(capability: string): string {
 													</li>
 												{/each}
 												{#if ncSuggestionsLoading && filteredSuggestions.length === 0}
-													<li class="folder-suggestion-status">
+													<li class="field-help p-2">
 														{$t('connections.writeAllowlist.suggestionsLoading')}
 													</li>
 												{/if}
@@ -985,15 +985,15 @@ function capabilityAbout(capability: string): string {
 				</p>
 				<p class="text-sm">
 					{#if conn.provider === 'apple'}
-						<a class="underline" href="https://account.apple.com/" target="_blank" rel="noopener noreferrer">
+						<a class="link" href="https://account.apple.com/" target="_blank" rel="noopener noreferrer">
 							{$t('connections.disconnect.applePasswords')}
 						</a>
 					{:else}
-						<a class="underline" href="https://account.live.com/consent/Manage" target="_blank" rel="noopener noreferrer">
+						<a class="link" href="https://account.live.com/consent/Manage" target="_blank" rel="noopener noreferrer">
 							{$t('connections.disconnect.microsoftPersonal')}
 						</a>
 						<span aria-hidden="true"> · </span>
-						<a class="underline" href="https://myapps.microsoft.com/" target="_blank" rel="noopener noreferrer">
+						<a class="link" href="https://myapps.microsoft.com/" target="_blank" rel="noopener noreferrer">
 							{$t('connections.disconnect.microsoftWork')}
 						</a>
 					{/if}
@@ -1231,47 +1231,7 @@ function capabilityAbout(capability: string): string {
 	}
 
 	.folder-suggestions {
-		position: absolute;
-		top: calc(100% + 0.25rem);
-		left: 0;
-		right: 0;
-		z-index: 1;
-		margin: 0;
-		padding: 0.25rem;
-		list-style: none;
-		max-height: 12rem;
-		overflow-y: auto;
-		background: var(--surface-elevated);
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-md);
-		box-shadow: var(--shadow-md);
-	}
-
-	.folder-suggestion {
-		display: block;
-		width: 100%;
-		padding: 0.375rem 0.5rem;
-		border-radius: var(--radius-sm);
-		background: transparent;
-		color: var(--text-primary);
-		font-size: 0.8125rem;
-		text-align: left;
-		cursor: pointer;
-		transition:
-			background-color var(--duration-standard) var(--ease-out),
-			color var(--duration-standard) var(--ease-out);
-	}
-
-	.folder-suggestion:hover,
-	.folder-suggestion:focus-visible,
-	.folder-suggestion.active {
-		background: var(--surface-overlay);
-	}
-
-	.folder-suggestion-status {
-		padding: 0.375rem 0.5rem;
-		font-size: 0.75rem;
-		color: var(--text-secondary);
+		--list-popover-height: 12rem;
 	}
 
 	.home-intro {

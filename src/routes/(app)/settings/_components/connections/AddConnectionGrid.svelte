@@ -50,17 +50,17 @@ function blurbFor(provider: ConnectionProvider): string {
 	{@const already = connectedProviders.has(provider)}
 	<button
 		type="button"
-		class="provider-card"
-		class:connected={already}
+		class="card card--link list-row--wrap flex items-center gap-2 text-start" data-kit
+
 		data-testid={`connections-add-${provider}`}
 		aria-label={`${$t('connections.actions.connect')} ${name}`}
 		onclick={() => onStartConnect(provider)}
 	>
-		<span class="provider-mark">
+		<span class="tile tile--sm" data-kit>
 			<BrandIcon {provider} size={14} ariaHidden />
 		</span>
-		<span class="provider-text">
-			<span class="provider-name">
+		<span class="list-text">
+			<span class="list-title">
 				{name}
 				{#if already}
 					<span
@@ -72,7 +72,7 @@ function blurbFor(provider: ConnectionProvider): string {
 					</span>
 				{/if}
 			</span>
-			<span class="provider-blurb">{blurbFor(provider)}</span>
+			<span class="list-meta">{blurbFor(provider)}</span>
 		</span>
 	</button>
 {/snippet}
@@ -115,75 +115,9 @@ function blurbFor(provider: ConnectionProvider): string {
 		gap: 0.625rem;
 	}
 
-	.provider-card {
-		display: flex;
-		align-items: center;
-		gap: 0.625rem;
-		padding: 0.6875rem 0.75rem;
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-md);
-		background: var(--surface-page);
-		text-align: left;
-		cursor: pointer;
-		min-width: 0;
-		transition:
-			border-color var(--duration-standard) var(--ease-out),
-			transform var(--duration-standard) var(--ease-out),
-			box-shadow var(--duration-standard) var(--ease-out);
-	}
-
-	.provider-card:hover {
-		border-color: var(--accent);
-		box-shadow: var(--shadow-sm);
-	}
-
-	.provider-card:active {
-		transform: translateY(1px);
-	}
-
-	.provider-card:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
-	}
-
-	.provider-mark {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 1.75rem;
-		height: 1.75rem;
-		flex-shrink: 0;
-		border-radius: var(--radius-sm);
-		border: 1px solid var(--border-default);
-		background: var(--surface-overlay);
-		color: var(--text-secondary);
-	}
-
-	.provider-text {
-		display: flex;
-		flex-direction: column;
-		gap: 0.125rem;
-		min-width: 0;
-	}
-
-	.provider-name {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.3125rem;
-		font-size: 0.8125rem;
-		font-weight: 500;
-		color: var(--text-primary);
-	}
-
 	.provider-check {
 		display: inline-flex;
 		color: var(--success);
-	}
-
-	.provider-blurb {
-		font-size: 0.6875rem;
-		line-height: 1.35;
-		color: var(--text-muted);
 	}
 
 	.group-rule {

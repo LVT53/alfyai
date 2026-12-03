@@ -882,8 +882,8 @@ async function handleSavePriceWindows() {
 							/>
 						</div>
 					</div>
-					<details class="mt-3 rounded-md border border-border bg-surface-page px-3 py-2">
-						<summary class="cursor-pointer text-xs font-medium text-text-secondary">
+					<details class="card card--quiet mt-3" data-kit>
+						<summary class="link link--control">
 							{$t('admin.advancedCachePricing')}
 						</summary>
 						<p class="mt-2 text-xs text-text-muted">
@@ -908,10 +908,10 @@ async function handleSavePriceWindows() {
 					<div class="mt-2 border-t border-border pt-3">
 						<details
 							bind:this={priceWindowsDetails}
-							class="rounded-md border border-border bg-surface-page px-3 py-2"
+							data-kit class="card card--quiet"
 							ontoggle={handlePriceWindowsToggle}
 						>
-							<summary class="cursor-pointer text-sm font-medium text-text-primary">
+							<summary class="link link--control">
 								{$t("admin.priceWindow.title")}
 							</summary>
 							<p class="mt-2 text-xs text-text-muted">
