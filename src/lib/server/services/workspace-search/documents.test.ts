@@ -462,6 +462,29 @@ describe("searchKindAndBadge", () => {
 });
 
 describe("searchDocuments", () => {
+	it("omits stored Document anchors but keeps marker-shaped code in the opening and body match", async () => {
+		addFamily("board-notes", "document", "Working notes", {
+			contentText: [
+				"<!--b:a123-->",
+				"An example follows.",
+				"",
+				"<!--b:b456-->",
+				"```html",
+				"<!--b:user-example-->",
+				"the routeplanneedle",
+				"```",
+			].join("\n"),
+		});
+		const { results } = await find("routeplanneedle", "documents");
+		expect(results).toHaveLength(1);
+		expect(results[0].openingText).toContain("<!--b:user-example-->");
+		expect(results[0].openingText).not.toContain("<!--b:a123-->");
+		expect(results[0].match.snippet).toContain(
+			"<!--b:user-example--> the routeplanneedle",
+		);
+		expect(results[0].match.snippet).not.toContain("<!--b:b456-->");
+	});
+
 	it("finds a picture by its prompt, not by its JSON", async () => {
 		addFamily("image-1", "image", "Cosy living room", {
 			contentText: imageBody("timber house in soft light"),

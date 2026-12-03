@@ -645,6 +645,21 @@ test.describe("Search Modal Visual Tests", () => {
 		});
 
 		try {
+			const editedBody =
+				"A routeplanneedle before the old town, with `<!--b:shown-inline-->` as an example.";
+			const saved = await page.request.patch(
+				`/api/artifacts/${artifactId}/body?conversationId=${conversationId}`,
+				{
+					data: { body: editedBody },
+				},
+			);
+			expect(saved.ok()).toBe(true);
+			const [stored] = await db
+				.select({ body: artifacts.contentText })
+				.from(artifacts)
+				.where(eq(artifacts.id, artifactId));
+			expect(stored.body).toMatch(/^<!--b:[^>]+-->\n/);
+
 			await page
 				.getByRole("button", {
 					name: "Search chats, memory, documents and more",
@@ -658,6 +673,21 @@ test.describe("Search Modal Visual Tests", () => {
 			await expect(row).toBeVisible();
 			const resultButton = row.locator("xpath=ancestor::button[1]");
 			await expect(resultButton).toContainText("Document");
+			await expect(resultButton).toContainText(
+				"routeplanneedle before the old town",
+			);
+			await expect(resultButton).not.toContainText(
+				stored.body?.split("\n")[0] ?? "",
+			);
+
+			await modal.locator("input").first().fill("routeplanneedle");
+			await expect(resultButton.locator("mark").first()).toHaveText(
+				"routeplanneedle",
+			);
+			await expect(resultButton).toContainText("<!--b:shown-inline-->");
+			await expect(resultButton).not.toContainText(
+				stored.body?.split("\n")[0] ?? "",
+			);
 
 			// Reachable and keyboard-activatable like every other result row:
 			// focus the row's own button directly and activate it with Enter,
