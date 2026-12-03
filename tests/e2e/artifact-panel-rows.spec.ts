@@ -676,6 +676,15 @@ test.describe("the row's time is centred when no review pill is drawn (W12)", ()
 			expect(
 				Math.abs(box.y + box.height / 2 - time.y - time.height / 2),
 			).toBeLessThanOrEqual(2);
+			await row.hover();
+			const chevron = row.locator(".artifact-row-chev");
+			await expect(chevron).toHaveCSS("opacity", "1");
+			const hint = await chevron.boundingBox();
+			if (!hint) throw new Error("Missing row chevron");
+			expect(
+				Math.abs(hint.y + hint.height / 2 - time.y - time.height / 2),
+			).toBeLessThanOrEqual(2);
+			expect(hint.x).toBeGreaterThanOrEqual(time.x + time.width);
 		}
 	});
 });
@@ -720,6 +729,15 @@ test.describe("the landing's project card says all of what it knows (F28)", () =
 			const card = page.getByTestId("home-project-card").first();
 			await expect(card).toBeVisible({ timeout: 30_000 });
 			const stats = card.getByTestId("home-project-stats");
+			const words = await stats.evaluate((element) => {
+				const range = document.createRange();
+				range.selectNodeContents(element);
+				const bounds = element.getBoundingClientRect();
+				return [...range.getClientRects()].every(
+					(rect) => rect.right <= bounds.right + 1,
+				);
+			});
+			expect(words, "every word fits inside its card").toBe(true);
 			await expect(stats).toContainText("1 beszélgetés");
 			await expect(stats).toContainText("aktív:");
 			const cut = await stats.evaluate((element) => ({

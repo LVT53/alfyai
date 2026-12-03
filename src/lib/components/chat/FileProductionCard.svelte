@@ -393,7 +393,7 @@ function handlePreviewIntent(file: FileProductionJobFile) {
 	.job-elapsed {
 		font-variant-numeric: tabular-nums;
 	}
-	@container (max-width: 220px) {
+	@container (max-width: 20rem) {
 		.file-open {
 			display: grid;
 			grid-template-columns: auto minmax(0, 1fr);

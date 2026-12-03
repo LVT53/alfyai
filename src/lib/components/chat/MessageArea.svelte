@@ -1767,7 +1767,7 @@ async function scrollToMessage(messageId: string) {
 		<button
 			type="button"
 			data-testid="jump-to-latest-button"
-			class="jump-to-latest-button"
+			class="jump-to-latest-button btn-touch"
 			aria-label={$t('chat.jumpToLatest')}
 			title={$t('chat.jumpToLatest')}
 			onclick={handleJumpToLatestClick}
