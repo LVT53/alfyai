@@ -87,8 +87,8 @@ let {
 							<Icon size={28} strokeWidth={1.5} aria-hidden="true" />
 						{/if}
 					</span>
-					<span class="item-grid-title">{tile.title}</span>
-					<span class="item-grid-meta">
+					<span class="card-item-title item-grid-title">{tile.title}</span>
+					<span class="card-item-meta">
 						{tile.meta}{#if tile.time}<span aria-hidden="true">{" · "}</span>{tile.time}{/if}
 					</span>
 				</button>
@@ -184,17 +184,10 @@ let {
 	.item-grid-title {
 		display: -webkit-box;
 		overflow: hidden;
-		font-size: var(--text-sm);
-		font-weight: 600;
-		line-height: 1.3;
 		overflow-wrap: anywhere;
 		-webkit-line-clamp: 2;
 		line-clamp: 2;
 		-webkit-box-orient: vertical;
 	}
 
-	.item-grid-meta {
-		color: var(--text-muted);
-		font-size: var(--text-xs);
-	}
 </style>
