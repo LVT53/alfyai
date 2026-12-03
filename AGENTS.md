@@ -41,6 +41,7 @@ This file is the canonical engineering map for AlfyAI: the rules that hold every
 
 ## Core Rules
 
+- Shared UI follows [Visual System And Layout Guardrails](src/lib/components/AGENTS.md#visual-system-and-layout-guardrails). Feature components arrange kit pieces and add shared variants at their owner.
 - Routes are adapters. Durable logic belongs in server services, client API modules, stores, or shared helpers.
 - Shared behavior should exist once. Do not copy logic between `send` and `stream`, between multiple stores, or between multiple services.
 - Composer command and skill work belongs in explicit app-owned boundaries: composer UI in `src/lib/components/chat/MessageInput.svelte` and related chat command components, browser fetch logic in `src/lib/client/api/skills.ts`, durable skill/session/note behavior in `src/lib/server/services/skills/`, chat-turn parsing and prompt integration in `src/lib/server/services/chat-turn/`, and Skill Note artifact behavior through the knowledge service boundary. Do not hide skill persistence, note writes, command parsing, or Skill Control Envelope handling in route-local closures.

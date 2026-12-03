@@ -13,6 +13,7 @@
 - [`src/routes/(app)/+layout.svelte`](+layout.svelte)
   - Owns client-side conversation-list refresh on focus/visibility.
   - Watches the server during an update: a sign from the chat runtime (`stores/server-update.ts`) starts `createServerUpdateWatch` (`$lib/client/server-update-watch.ts`), which reads health and `updated.check()` every 3 seconds (each read bounded to 5 seconds, so a stalled version fetch cannot stop it for good) so the draining banner and the Refresh notice come up within seconds; `ServerUpdateNotice` is held (`held`) while a message waits for the update and while a chat's words have not reached the server (`pendingDraftSaves`). The mount, focus and visibility checks, SvelteKit's own poll and the reload-press suppression stay (`src/lib/components/chat/AGENTS.md`, "An Update During A Turn").
+  - Mounts `NoticeLayer` above the main column for session expiry, draining, refresh and landing feature notes. The notices use the shared `Notice` and leave Send available. Keep each event in one feedback channel. The shell mounts `ConfirmHost` and the toasts separately.
   - Missing-current-conversation redirects must verify the conversation detail endpoint before sending the user back to `/`; a brand-new bootstrap chat can exist before the sidebar list includes it.
   - Sets `uiLanguage` from `data.userUiLanguage` in its script, not in `onMount`: the first message's chat is server-rendered (the landing sends with a full navigation), so the reader's language has to be there before the first frame, or the bootstrap view and every label are drawn in English first (F5). The root `+layout.svelte` seeds the request language at the start of every server render. On public pages this is the device language cookie, with English as the default. The shell's server load refreshes that cookie from the account. Do not move either write into `onMount`.
 
@@ -40,19 +41,18 @@ Do not:
   - The chat detail route should stay visually distinct from the landing page: the composer remains bottom-docked and the message surface stays visible even before the first persisted messages arrive.
   - Route-local `_components/` and `*_helpers.ts` files are acceptable for chat render scaffolding and pure page-only transforms, but Normal Chat client turn runtime semantics should stay in the client runtime module.
 - [`src/routes/(app)/knowledge/+page.svelte`](knowledge/+page.svelte)
-  - Large page-specific knowledge UI with a single primary content column.
-  - Main content: Library and Memory Profile tabs.
-  - The Memory tab is `KnowledgeMemoryView`, which keeps every dialog and change for both of its layouts: the subject index (`MemorySubjectIndex`, layout C) once the account's labels are verified, today's list (`MemoryList`) until then. The server load decides which (`memoryLayout`, from `memory-profile/labels-verified.ts`) before the first paint.
+  - The primary column uses `SectionLayout` and the switch-mode `SectionIndex` for Documents and Memory. The hash selects the section and Back restores it. A narrow column opens the index as a sheet.
+  - The Memory section is `KnowledgeMemoryView`, which keeps every dialog and change for both of its layouts: the subject index (`MemorySubjectIndex`, layout C) once the account's labels are verified, today's list (`MemoryList`) until then. The server load decides which (`memoryLayout`, from `memory-profile/labels-verified.ts`) before the first paint.
   - Upload, search, and document-management behavior lives inside the main library panel.
   - Also owns the knowledge-side working-document workspace shell and cross-route workspace handoff from global search.
   - It may contain page-local fetches for page-only actions, but shared browser API logic should still move to `src/lib/client/api/` if reused.
 - [`src/routes/(app)/guide/+page.svelte`](guide/+page.svelte)
   - The Feature Guide: an adapter that draws the frame and the serif title around `GuidePage`. It scrolls in an element of its own, so it exports a `snapshot` of that scroller's `scrollTop` (SvelteKit puts back only the window's scroll on Back). Rules: `src/lib/components/guide/AGENTS.md`.
 - [`src/routes/(app)/settings/+page.svelte`](settings/+page.svelte)
-  - User settings.
-  - The Profile tab is grouped into Account, Preferences, Assistant, Data & privacy, and Your Activity sections (ADR 0043). Skills is a summary card that opens a dedicated full-screen manager. Personal analytics merged into Profile as "Your Activity"; the standalone Analytics tab is removed for normal users.
+  - One scroll body in `SectionLayout` with a scroll-mode `SectionIndex` for Account, Preferences, Read aloud when available, Assistant, Your activity, Connections and Data & privacy. The admin-only index row links to `/admin`.
+  - Skills opens its dedicated manager from the Assistant section. Personal analytics lives in Your activity.
 - [`src/routes/(app)/admin/+page.svelte`](admin/+page.svelte)
-  - Admin-only runtime configuration, Users, Campaigns, and system analytics. Its loader owns the admin configuration payload. The section index selects panes by hash.
+  - Admin-only runtime configuration, Users, Campaigns, and system analytics. Its loader owns the admin configuration payload. `SectionLayout` holds the switch-mode `SectionIndex`, which selects panes by hash.
   - Route-local `_components/`, `*_helpers.ts`, or `*.svelte.ts` files next to the page are acceptable when splitting page-only UI/controller logic without creating a new shared boundary.
 
 

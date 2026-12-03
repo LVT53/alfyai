@@ -31,14 +31,21 @@ chat/
           ├── chat/FileAttachment.svelte      ← inline attachment display
           └── chat/MessageEvidenceDetails.svelte  ← evidence summary panel
   ComposerToolbar.svelte           ← composer chip row
-  ErrorMessage.svelte               ← error display
+  ErrorMessage.svelte               ← inline thread and Memory errors
   LogoMark.svelte                   ← animated brand logo (used by MessageBubble)
 
 ui/
   AvatarCircle.svelte               ← user avatar display
   ProfilePictureEditor.svelte       ← avatar upload/crop
   ConfirmDialog.svelte              ← confirmation modal; focuses its confirm button on open, or Cancel for `initialFocus="cancel"` (the sidebar's bulk delete: one more Enter must not delete N chats)
-  DialogShell.svelte                ← reusable dialog shell wrapper
+  ConfirmHost.svelte                ← mounts app-wide confirmations from the confirm store
+  DialogShell.svelte                ← shared dialog and sheet shell
+  Menu.svelte                       ← shared menu, popover and sheet behavior
+  SectionLayout.svelte              ← index rail and body column
+  SectionIndex.svelte               ← scroll and switch navigation, with a sheet in narrow columns
+  SegmentedControl.svelte           ← compact in-place choices
+  Notice.svelte                     ← shared notice content and actions
+  NoticeLayer.svelte                ← app-column notice stack
   FileTypeIcon.svelte               ← file type icon display
   TypewriterText.svelte             ← animated text display
 ```
@@ -78,14 +85,19 @@ ui/
 - Route-local `_components/` — `ChatComposerPanel`, `ChatMessagePane` (page scaffolding)
 
 ### Knowledge (`src/routes/(app)/knowledge/+page.svelte`)
+- `ui/SectionLayout.svelte` and `ui/SectionIndex.svelte` in switch mode — Documents and Memory, with hash navigation and the narrow-column sheet
 - `ui/ConfirmDialog.svelte` — delete confirmations
 - Route-local `_components/` — `DocumentsList`, `KnowledgeMemoryModal`, `KnowledgeMemoryView`, `MemoryPortraitCard`, `MemoryCategorySection`, `MemoryRow`, `MemoryRailCards`, `KnowledgeWorkspaceCoordinator`
 
 ### Settings (`src/routes/(app)/settings/+page.svelte`)
+- `ui/SectionLayout.svelte` and `ui/SectionIndex.svelte` in scroll mode — one settings body, with an Administration link for admins
 - `ui/ProfilePictureEditor.svelte` — avatar management
 - `ui/ConfirmDialog.svelte` — account deletion
 - Route-local `_components/` — `SettingsProfileTab`, `SettingsPersonalAnalytics` (Your activity), and account modals
-- Administration (`src/routes/(app)/admin/+page.svelte`) uses the shared `ui/SectionIndex.svelte` in switch mode
+
+### Administration (`src/routes/(app)/admin/+page.svelte`)
+- `ui/SectionLayout.svelte` and `ui/SectionIndex.svelte` in switch mode — admin panes selected by hash
+- `analytics/` — shared data pieces for system analytics
 
 ### Guide (`src/routes/(app)/guide/+page.svelte`)
 - `guide/GuidePage.svelte` — the subtitle, the section chips, the six bands and the shortcuts box; the route draws only the frame and the serif title
@@ -96,6 +108,7 @@ ui/
 ### Shell (`src/routes/(app)/+layout.svelte`)
 - `layout/Sidebar.svelte` — navigation
 - `layout/Header.svelte` — mobile header
+- `ui/NoticeLayer.svelte`, `ui/ConfirmHost.svelte` and `ui/Toast.svelte` — shared mounts for notices, confirmations and toasts
 
 ## Key Component Boundaries (not in parent)
 
@@ -194,9 +207,42 @@ Do not:
   - code uses the mono stack defined in `tailwind.config.ts`
 
 
-Rules:
+The [UI refresh specification](../../../docs/design/ui-refresh-2026-12/SPEC.md) gives the motion recipes and edge cases in §4 and the shared rules in §5.
 
-- prefer semantic CSS custom properties over hardcoded hex values when a token already exists
+- **One source per piece.** Use the owner below. Feature components place kit pieces with margins, grid placement, order, self-alignment, flex sizing, positioning, layer tokens, visibility, `display: none` and documented parameters. Put variants for color, size, radius, padding, typography, borders and shadows in the owner. Delete the CSS and implementation a shared piece replaces in the same change.
+- **Soft controls.** Use solid clay for primary actions and soft gray without an outline for secondary actions. Reserve solid red for a dialog's destructive confirm. Clay and red fills keep white text in both themes.
+- **Section index.** Use the shared section index for pages with sections or panes. Scroll mode navigates a continuous body and switch mode selects a pane. Use the index's sheet in narrow columns. Keep segmented controls for compact choices within a section.
+- **Browser dialogs.** Use the app's dialog, sheet or toast for user feedback and confirmation. Browser `alert()`, `confirm()` and `prompt()` are forbidden.
+- **Notices and toasts.** Put system notices in the main-column notice layer. That layer sits above toasts and leaves Send available. Each message appears once.
+- **Charts.** Use plain SVG through the shared data pieces and the clay-led chart palette. Reserve status colors for status.
+- **Motion.** Apply the shared opening, closing and state-change recipe for the piece, using duration and easing tokens. Reduced motion keeps the same states with movement removed.
+- **Edge cases.** Shared pieces and their tests cover long text, Hungarian, narrow columns and docked panels, 320px phones, 200% zoom, and long and empty lists. Keep phone hit targets at 44px and fields at 16px.
+- **Existing surfaces.** Apply the same kit to surfaces that keep their existing layout and flow. Keep their hover-only details in the kit's styling.
+
+| Piece | Owner |
+| --- | --- |
+| Tokens, layers and sizes | `src/app.css`, `tailwind.config.ts` |
+| Buttons and links | `kit/20-buttons.css` |
+| Fields, switches and segmented controls | `kit/30-fields.css`, `settings/_components/PasswordField.svelte`, `ui/Toggle.svelte`, `ui/SegmentedControl.svelte` |
+| Menus, popovers, trays and sheets | `kit/40-menus.css`, `ui/Menu.svelte` |
+| Dialogs and confirms | `kit/50-dialogs.css`, `ui/DialogShell.svelte`, `ui/ConfirmDialog.svelte`, `ui/ConfirmHost.svelte` |
+| Chips, badges and tooltips | `kit/60-feedback.css`, `kit/40-menus.css`, `ui/InfoTooltip.svelte` |
+| Toasts and notices | `kit/60-feedback.css`, `ui/Toast.svelte`, `stores/toast.ts`, `ui/Notice.svelte`, `ui/NoticeLayer.svelte` |
+| Empty, loading and error states | `kit/70-states.css`, `ui/Spinner.svelte` |
+| Lists, tables, tiles, toolbars, tab strips and inline edits | `kit/80-lists.css`, `analytics/DataTable.svelte` |
+| Data pieces | `kit/82-data.css`, `analytics/` (`Stat`, `Meter`, `Legend`, `DataChart`, `DataTable`, `PeriodNav`) |
+| Section index | `kit/85-section-index.css`, `ui/SectionIndex.svelte`, `ui/SectionLayout.svelte` |
+| App chrome and model selection | `kit/90-chrome.css`, `layout/Sidebar.svelte`, `layout/Header.svelte`, the composer and side panel shells, `chat/ModelSelector.svelte`, `chat/ModelSelectionGuideModal.svelte` |
+| Document editing and Board review | `kit/91-document.css`, `kit/92-board.css`, `artifacts/ReviewBar.svelte`, `artifacts/document/ChangePopover.svelte` and `NoteCard.svelte`, the quote chip, docked form and reply peek in `chat/MessageInput.svelte`, and the reply quote in `chat/MessageBubble.svelte` |
+| Public frame | `kit/94-public.css`, `layout/PublicPage.svelte` |
+
+`kit/` is `src/lib/styles/kit/`. Its families are imported in the components layer by `src/app.css`. The [implementation plan](../../../docs/plans/ui-refresh-2026-12/PLAN.md#1-the-kit-in-the-app) maps the owners in detail.
+
+`tests/integration/ui-kit-conventions.test.ts` runs in `npm test` and the agent gates. It checks component style blocks and stylesheets for reserved kit classes, local restyles, hex literals and layer indices of 50 or higher, and browser code for native dialogs. Fix new findings in the owning piece and remove baseline entries as their findings disappear. Record the reason for any regeneration of `tests/integration/ui-kit-baseline.json`.
+
+Other layout rules:
+
+- use semantic color and layer tokens
 - keep spacing on the existing 4px-derived scale exposed through the spacing tokens
 - preserve the reading-first visual direction: quiet UI chrome, generous spacing, and message content as the focal surface
 - if you change color, spacing, radius, or typography primitives, update both `src/app.css` and the Tailwind mapping when needed
