@@ -591,11 +591,11 @@ A check passes when every step works and nothing in it is a major. A confirmed m
 
 | Check | Result | Notes | Walker |
 | --- | --- | --- | --- |
-| K1 Buttons and focus | PARTIAL | Rest colours, focus ring and 44 px phone targets pass; V1 | kit: PASS |
+| K1 Buttons and focus | PASS (round 3 probes) | Rest colours, focus ring and 44 px phone targets pass; V1 | kit: PASS |
 | K2 Fields | PASS | | kit |
 | K3 Choice controls | PASS | | kit |
 | K4 Menus and sheets | PASS | | kit |
-| K5 Dialogs | PARTIAL | The chat Delete dialog passes (Cancel focused, solid red, a centred card on a phone; form dialogs are sheets); V3, V16 | kit: PARTIAL |
+| K5 Dialogs | PASS (round 3 probes) | The chat Delete dialog passes (Cancel focused, solid red, a centred card on a phone; form dialogs are sheets); V3, V16 | kit: PARTIAL |
 | K6 Toasts | PASS | | kit |
 | K7 Shared pieces (evidence) | PASS | The conventions test passes in the gate; the baseline holds 187 findings in 29 files (179 restyles, 8 family definitions), as Z2-SWEEP.md says | Claude |
 | K8 Section index | PASS | Guide's "Voices that read to you" Show me not checkable (no speech service locally) | kit |
@@ -606,10 +606,10 @@ A check passes when every step works and nothing in it is a major. A confirmed m
 | --- | --- | --- | --- |
 | X1 App confirmations | PASS | | kit |
 | X2 System notices | PASS | At 390 the signed-out band covers the Search sheet's field (the band sits above modals by design) | kit |
-| S1 Sidebar | PARTIAL | V7 | shell |
+| S1 Sidebar | PASS (round 3 probes) | V7 | shell |
 | S2 Phone header | PASS | | shell |
 | S3 Projects | PASS | Minor: Hungarian mixes "csevegés" and "beszélgetés" (section 8) | shell |
-| S22 Home | PARTIAL | V8, V20; the running line came from a seeded job | shell |
+| S22 Home | PASS (round 3 probes) | V8, V20; the running line came from a seeded job | shell |
 
 **Settings and Administration**
 
@@ -618,10 +618,10 @@ A check passes when every step works and nothing in it is a major. A confirmed m
 | S4 Settings navigation | PASS | | settings |
 | S5 Account | PASS | Minor: the rows differ from the mockup (section 8) | settings |
 | S6 Skills | PASS | | settings |
-| S7 Your activity | PARTIAL | V15 at 390 | settings: PASS |
-| S8 Administration | PARTIAL | V25 to V28; General keeps old technical wording (minor) | settings: PASS |
-| S9 Users and Campaigns | PARTIAL | V22 | settings: PASS |
-| S10 Analytics | PARTIAL | No sideways page overflow, so the literal check passes; V15, V23, V24 | settings: PASS |
+| S7 Your activity | PASS (round 3 probes) | V15 at 390 | settings: PASS |
+| S8 Administration | PASS (round 3 probes, copy follow-up in R3-3) | V25 to V28; General keeps old technical wording (minor) | settings: PASS |
+| S9 Users and Campaigns | PASS (round 3 probes) | V22 | settings: PASS |
+| S10 Analytics | PASS (round 3 probes) | No sideways page overflow, so the literal check passes; V15, V23, V24 | settings: PASS |
 
 **Knowledge Base, files, Search and welcome**
 
@@ -630,7 +630,7 @@ A check passes when every step works and nothing in it is a major. A confirmed m
 | S11 Documents toolbar | PASS | | files |
 | S12 Document rows and selection | PASS | | files |
 | S18 File cards | PASS | On seeded jobs; a live three-file turn needs a file-making model | files |
-| S19 File panel and viewer | PARTIAL | Every behaviour passes; V17 | files: FAIL |
+| S19 File panel and viewer | PASS (round 3 probes) | Every behaviour passes; V17 | files: FAIL |
 | S20 Search | PASS | | files |
 | S21 Welcome and pictures | PASS | Touch pinch and swipe not checked | files |
 
@@ -638,10 +638,10 @@ A check passes when every step works and nothing in it is a major. A confirmed m
 
 | Check | Result | Notes | Walker |
 | --- | --- | --- | --- |
-| S13 Model guide | PARTIAL | V13 | chat |
+| S13 Model guide | PASS (round 3 probes) | V13 | chat |
 | S14 Room used | PASS | The carry-over success path ran on a prepared fixture (the fake model cannot summarise) | chat |
-| S15 Composer field | PARTIAL | V4 | chat |
-| S16 Composer menus and queue | PARTIAL | V14 | chat |
+| S15 Composer field | PASS (round 3 probes) | V4 | chat |
+| S16 Composer menus and queue | PASS (round 3 probes) | V14 | chat |
 | S17 Errors and drop area | PASS | | chat |
 
 **Documents**
@@ -650,8 +650,8 @@ A check passes when every step works and nothing in it is a major. A confirmed m
 | --- | --- | --- | --- |
 | D1 Ask Alfy | PASS | Minor: the phone reply peek has no ✕ | document |
 | D2 Notes | PASS | | document |
-| D3 Changes land | PARTIAL | Behaviour and the evidence review pass; V10 | document |
-| D4 Document History | PARTIAL | Undo this change and the "use Restore" path pass; V5, V6 | document |
+| D3 Changes land | PASS (round 3 probes) | Behaviour and the evidence review pass; V10 | document |
+| D4 Document History | PASS (round 3 probes) | Undo this change and the "use Restore" path pass; V5, V6 | document |
 | D5 Document fixes | PASS | | document |
 
 **Boards**
@@ -659,9 +659,9 @@ A check passes when every step works and nothing in it is a major. A confirmed m
 | Check | Result | Notes | Walker |
 | --- | --- | --- | --- |
 | B1 Ask Alfy | PASS | | board |
-| B2 Changes land | PARTIAL | V11; V18 and V19 at 320 | board |
+| B2 Changes land | PASS (round 3 probes) | V11; V18 and V19 at 320 | board |
 | B3 Board notes | PASS | | board |
-| B4 Board History | PARTIAL | The row and Undo pass; V6. The second Alfy change was written through the app's own service | board: PASS |
+| B4 Board History | PASS (round 3 probes) | The row and Undo pass; V6. The second Alfy change was written through the app's own service | board: PASS |
 | B5 Keep your undo steps | PASS | | board |
 
 **Public pages**
@@ -677,9 +677,9 @@ A check passes when every step works and nothing in it is a major. A confirmed m
 
 | Check | Result | Notes | Walker |
 | --- | --- | --- | --- |
-| H1 Less sent to cloud models | PARTIAL | The email is not sent; V21 | privacy |
-| H2 Providers that keep no data | PARTIAL | Memory is withheld and offered correctly; V9. Minor: the guide says what, not why | privacy |
-| H3 Private processing default | PARTIAL | On for new accounts, and saved-off stays off. The calendar question goes through AlfyAI's own model (request logs). V2 | privacy |
+| H1 Less sent to cloud models | PASS (round 3 probes) | The email is not sent; V21 | privacy |
+| H2 Providers that keep no data | PASS (round 3 probes, copy follow-up in R3-3) | Memory is withheld and offered correctly; V9. Minor: the guide says what, not why | privacy |
+| H3 Private processing default | PASS (round 3 probes) | On for new accounts, and saved-off stays off. The calendar question goes through AlfyAI's own model (request logs). V2 | privacy |
 | H4 Disconnect | PASS (local) | Stubbed revoke; Google's real page not verified | privacy |
 | H5 OwnTracks | PASS (local) | Stub recorder; a live recorder not verified | privacy |
 | H6 Deletion and export | PASS | The export ZIP holds the test pictures | privacy |

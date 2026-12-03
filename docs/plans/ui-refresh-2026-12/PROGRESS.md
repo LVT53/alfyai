@@ -330,3 +330,29 @@ V28 verification. The dock shares its reduced-motion declaration with the tab st
 V28 verification. AlfyAI sets a global reduced-motion duration of 0.01 ms. Assert the tab has no transition property, so neither the text nor the background animates regardless of that global duration.
 
 Claude re-check handoff. Candidate e8c4195256125ecf9f8fefc8c3385e3c2aba3eaf passed all affected checks: 6,354 unit passes and 1 skip, 334 browser passes and 4 skips. All 24 failures from the single full release run on b69491235 passed in this run. The twelve-cell Board re-check confirmed 60 clear marks, 36 refusal hits and independent Ask and Note in all eight short-keyboard cells. CLAUDE-HANDOFF.md records the revisions, each finding, local evidence and remaining work.
+
+## Round 3
+
+| Slice and acceptance | State | Local commits | Gate or evidence | Owner decision |
+| --- | --- | --- | --- | --- |
+| Merge Claude’s Board and walkthrough fixes | Merged | d52ac9beb, 361b120a5 | Fixed in f6b7073d1. Full release passed, 1,863 browser and 30,561 unit tests. V1–V28 and B1 all passed on the corrected baseline. | |
+| R3-1 Administration on phones and narrow desktop panes (N2–N6) | Pending | | | |
+| R3-2 Connections dialog, list and details (17–21) | Pending | | | |
+| R3-3 Settings and Administration minors, S8 wording and H2 guide explanation | Pending | | | Built-in skills retain Make my version (N10) |
+| R3-4 Tool-health and Incognito notices, reply actions with queue, chips and late growth (N1, N7, N8) | Pending | | | |
+| R3-5 Five primary actions and library picker (N9, item 8) | Pending | | | |
+| R3-6 Centred project page with scrolling chat list (3) | Pending | | | |
+| R3-7 Video player (15) | Pending | | | |
+| R3-8 Picture and video History design, plan and implementation (16) | Pending | | | |
+| R3-9 Other minors including Home, Search, target sizes, contrast and Document filenames | Pending | | | |
+| R3-10 Permanent four-cell battery, calibrated baseline and rule reference | Pending | | | |
+| R3-11 Seven gap states, five mistimed captures, Hungarian sign-in and demo fixtures | Pending | | | Live demo generation optional |
+| Round 1 acceptance checks (19 partial rows) | 19 probe scopes passed; S8/H2 wording open | | | |
+| Board keyboard at 168 px pane height (B1 handle, trigger, palette) | Pending | | | |
+| Side-panel header and attachment opener at 390 and 320, both languages and themes (9) | Pending | | | |
+| Menu exit test stub, caller audit, dead teardown and full unit suite | Dead teardown removed in f6b7073d1; stub and caller audit pending | | | |
+| Reply Info bubble and action labels (12) | Scope confirmed | 361b120a5 | Walkthrough fix merged | Owner confirmed these tooltips |
+| Artifact row’s hover chevron (14) | Located in ArtifactCard.svelte | | Owner screenshot shows the chevron beneath the timestamp, beside the options control | |
+| Static server error, read-aloud chat and Settings in the four battery cells | Pending | | | Retired Home memory notice excluded |
+| Surface mockup comparisons, final release, probes and battery | Pending | | | |
+| Seeded final walkthrough, real-device and live-service checks | Merged baseline available locally | 361b120a5 | Final-build verification pending | Staging decision follows final local review |
