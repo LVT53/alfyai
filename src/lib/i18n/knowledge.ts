@@ -179,6 +179,8 @@ const knowledgeDict = {
 		"filePreview.download": "Download {filename}",
 		"fileHistory.compareSummary":
 			"Changed {changed} · Added {added} · Removed {removed}",
+		"fileHistory.count":
+			"{count} {count, plural, one {version} other {versions}}",
 		"fileHistory.loading": "Loading file history…",
 		"fileHistory.loadingComparison": "Loading comparison…",
 		"fileHistory.compare": "Compare with now",
@@ -926,6 +928,7 @@ const knowledgeDict = {
 		"filePreview.download": "{filename} letöltése",
 		"fileHistory.compareSummary":
 			"Módosult {changed} · Hozzáadva {added} · Eltávolítva {removed}",
+		"fileHistory.count": "{count} változat",
 		"fileHistory.loading": "A fájl előzményeinek betöltése…",
 		"fileHistory.loadingComparison": "Az összehasonlítás betöltése…",
 		"fileHistory.compare": "Összehasonlítás a mostanival",

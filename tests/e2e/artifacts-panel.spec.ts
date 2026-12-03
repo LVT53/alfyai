@@ -301,93 +301,141 @@ test.describe("the chat header's artifact count button and panel", () => {
 		await expect(page.getByTestId("message-input")).toBeVisible();
 	});
 
-	test("compares and restores a generated file while preserving both original results", async ({
-		page,
-	}) => {
-		const conversationId = await createEmptyConversation(
+	for (const width of [1440, 390]) {
+		test(`compares and restores a generated file at ${width}px while preserving both originals`, async ({
 			page,
-			"Make and revise notes",
-		);
-		const userId = await testUserId();
-		const familyId = randomUUID();
-		const assistantMessageId = randomUUID();
-		await db.insert(messages).values({
-			id: assistantMessageId,
-			conversationId,
-			role: "assistant",
-			content: "Here are both takes.",
-		});
-		const originals = [
-			{ filename: "Notes v1.txt", text: "Earlier result" },
-			{ filename: "Notes v2.txt", text: "Current result" },
-		];
-		for (const [index, original] of originals.entries()) {
-			const file = await storeGeneratedFile(conversationId, userId, {
-				filename: original.filename,
-				mimeType: "text/plain",
-				content: Buffer.from(original.text),
-				assistantMessageId,
-			});
-			await db.insert(artifacts).values({
-				id: randomUUID(),
-				userId,
+		}) => {
+			await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+			const conversationId = await createEmptyConversation(
+				page,
+				"Make and revise notes",
+			);
+			const userId = await testUserId();
+			const familyId = randomUUID();
+			const assistantMessageId = randomUUID();
+			await db.insert(messages).values({
+				id: assistantMessageId,
 				conversationId,
-				type: "generated_output",
-				name: original.filename,
-				mimeType: "text/plain",
-				metadataJson: JSON.stringify({
-					documentFamilyId: familyId,
-					versionNumber: index + 1,
-					sourceChatFileId: file.id,
-					originalChatFileId: file.id,
-				}),
+				role: "assistant",
+				content: "Here are both takes.",
 			});
-		}
-		await openChatAndReload(page, conversationId);
-		await page.getByTestId("artifact-count-button").click();
-		await page
-			.getByTestId("artifact-panel-list")
-			.getByTestId("artifact-row")
-			.filter({ hasText: "Notes v2.txt" })
-			.click();
+			const originals = [
+				{
+					filename: "Notes v1.txt",
+					text: "Earlier result with a long line that needs to wrap on the phone.\nUnchanged row.\nRemoved line.",
+				},
+				{
+					filename: "Notes v2.txt",
+					text: "Current result with a longer line that needs to wrap at a 390-pixel viewport.\nUnchanged row.\nAdded line.",
+				},
+			];
+			for (const [index, original] of originals.entries()) {
+				const file = await storeGeneratedFile(conversationId, userId, {
+					filename: original.filename,
+					mimeType: "text/plain",
+					content: Buffer.from(original.text),
+					assistantMessageId,
+				});
+				await db.insert(artifacts).values({
+					id: randomUUID(),
+					userId,
+					conversationId,
+					type: "generated_output",
+					name: original.filename,
+					mimeType: "text/plain",
+					metadataJson: JSON.stringify({
+						documentFamilyId: familyId,
+						versionNumber: index + 1,
+						sourceChatFileId: file.id,
+						originalChatFileId: file.id,
+					}),
+				});
+			}
+			await openChatAndReload(page, conversationId);
+			await page
+				.getByTestId(
+					width === 390
+						? "artifact-count-button-compact"
+						: "artifact-count-button",
+				)
+				.click();
+			await page
+				.getByTestId(
+					width === 390 ? "artifact-panel-list-mobile" : "artifact-panel-list",
+				)
+				.getByTestId("artifact-row")
+				.filter({ hasText: "Notes v2.txt" })
+				.click();
 
-		const shell = workspacePanel(page);
-		const historyButton = shell.getByRole("button", {
-			name: "History",
-			exact: true,
+			const shell =
+				width === 390
+					? page.getByTestId("document-workspace-mobile-shell")
+					: workspacePanel(page);
+			const historyButton = shell.getByRole("button", {
+				name: "History",
+				exact: true,
+			});
+			const history = shell.getByTestId("file-history");
+			await historyButton.click();
+			await expect(history).toBeVisible();
+			await page.goBack();
+			await expect(history).toBeHidden();
+			await expect(shell).toBeVisible();
+			await historyButton.click();
+			await history.getByRole("button", { name: "Compare with now" }).click();
+			await expect(history.getByText("Earlier result")).toBeVisible();
+			await expect(history.getByText("Current result")).toBeVisible();
+			const compare = history.getByRole("table", { name: "Compare with now" });
+			await expect(
+				compare
+					.getByRole("row")
+					.filter({ hasText: "Unchanged row." })
+					.getByRole("cell"),
+			).toHaveCount(2);
+			expect(
+				await compare.evaluate(
+					(table) => table.scrollWidth <= table.clientWidth,
+				),
+			).toBe(true);
+			if (width === 390) {
+				const restoreButton = history.getByRole("button", {
+					name: "Restore this version",
+				});
+				expect(
+					(await restoreButton.boundingBox())?.height,
+				).toBeGreaterThanOrEqual(44);
+			}
+			await history
+				.getByRole("button", { name: "Restore this version" })
+				.click();
+			await expect(history.getByText("Restored as version 3.")).toBeVisible();
+			await expect(
+				history.getByText("Version 2", { exact: true }),
+			).toBeVisible();
+			await expect(
+				history.getByText("Version 1", { exact: true }),
+			).toBeVisible();
+			await history
+				.getByRole("button", { name: "Open current version" })
+				.click();
+			await expect(shell.getByText("Earlier result")).toBeVisible();
+
+			const files = await db
+				.select()
+				.from(chatGeneratedFiles)
+				.where(eq(chatGeneratedFiles.conversationId, conversationId));
+			expect(files).toHaveLength(2);
+			for (const file of files) {
+				const response = await page.request.get(
+					`/api/chat/files/${file.id}/preview`,
+				);
+				expect(response.ok()).toBe(true);
+				expect(await response.text()).toBe(
+					originals.find(({ filename }) => filename === file.filename)?.text,
+				);
+			}
 		});
-		const history = shell.getByTestId("file-history");
-		await historyButton.click();
-		await expect(history).toBeVisible();
-		await page.goBack();
-		await expect(history).toBeHidden();
-		await expect(shell).toBeVisible();
-		await historyButton.click();
-		await history.getByRole("button", { name: "Compare with now" }).click();
-		await expect(history.getByText("Earlier result")).toBeVisible();
-		await expect(history.getByText("Current result")).toBeVisible();
-		await history.getByRole("button", { name: "Restore this version" }).click();
-		await expect(history.getByText("Restored as version 3.")).toBeVisible();
-		await expect(history.getByText("Version 2", { exact: true })).toBeVisible();
-		await expect(history.getByText("Version 1", { exact: true })).toBeVisible();
-		await history.getByRole("button", { name: "Open current version" }).click();
-		await expect(shell.getByText("Earlier result")).toBeVisible();
-
-		const files = await db
-			.select()
-			.from(chatGeneratedFiles)
-			.where(eq(chatGeneratedFiles.conversationId, conversationId));
-		expect(files).toHaveLength(2);
-		for (const file of files) {
-			const response = await page.request.get(
-				`/api/chat/files/${file.id}/preview`,
-			);
-			expect(response.ok()).toBe(true);
-			expect(await response.text()).toBe(
-				originals.find(({ filename }) => filename === file.filename)?.text,
-			);
-		}
-	});
+	}
 
 	test("returns focus to the count button when the panel closes, not to the page body", async ({
 		page,
