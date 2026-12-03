@@ -1,3 +1,4 @@
+import { createReadStream } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { basename, extname, resolve, sep } from "node:path";
 import { Readable } from "node:stream";
@@ -14,6 +15,7 @@ import {
 	chatGeneratedFiles,
 	conversations,
 	conversationTaskStates,
+	imageFiles,
 	importJobs,
 	memoryAccounts,
 	memoryBanks,
@@ -23,6 +25,7 @@ import {
 	projects,
 	readAloudVoices,
 	usageEvents,
+	userConnections,
 	userSkillDefinitions,
 	users,
 } from "$lib/server/db/schema";
@@ -98,7 +101,6 @@ const EXCLUSION_NOTES = [
 	"Two-step sign-in factors, their secrets, the one-time backup codes and pending sign-in attempts are account security state, not your data, and are not included.",
 	"Private server settings, provider secrets, storage paths, server logs, local process logs, hidden prompt context, assistant thinking traces, raw tool JSON, provider payloads, retry/debug fields, diagnostics, embeddings, and embedding hashes are not included.",
 	"Outside AI provider logs that are outside AlfyAI control are not included.",
-	"Pictures Alfy made or changed are not included; download them from their cards or panel.",
 	"Raw ChatGPT import ZIP files, parser internals, summarizer state, and raw database dumps are not included.",
 ];
 
@@ -151,6 +153,8 @@ export async function createAccountDataArchive(
 		artifactCommentRows,
 		artifactStoredDataRows,
 		readAloudVoiceRows,
+		mediaRows,
+		connectionRows,
 	] = await Promise.all([
 		listConversations(database, userId),
 		listMessages(database, userId),
@@ -169,6 +173,8 @@ export async function createAccountDataArchive(
 		listArtifactComments(database, userId),
 		listArtifactStoredData(database, userId),
 		listReadAloudVoices(database, userId),
+		listMedia(database, userId),
+		listAccountConnections(database, userId),
 	]);
 
 	const artifactHistory = groupArtifactHistory({
@@ -211,6 +217,8 @@ export async function createAccountDataArchive(
 		artifactHistory,
 		generatedFiles: generatedFileRows,
 	});
+	addMediaSection(archive, rootDir, mediaRows);
+	addConnectionsSection(archive, connectionRows);
 	addChatsSection(archive, {
 		conversations: conversationRows,
 		messages: messageRows,
@@ -283,6 +291,8 @@ export async function createAccountDataArchive(
 		projectCount: projectRows.length,
 		uploadedFileCount: uploadedArtifacts.length,
 		generatedFileCount: generatedFileRows.length,
+		mediaCount: mediaRows.length,
+		connectionCount: connectionRows.length,
 		memoryCount: taskStateRows.length + memoryEventRows.length,
 		skillCount: skillRows.length,
 		noteCount: skillNoteArtifacts.length,
@@ -292,6 +302,7 @@ export async function createAccountDataArchive(
 
 	const nodeStream = zip.generateNodeStream({
 		type: "nodebuffer",
+		streamFiles: true,
 		compression: "DEFLATE",
 		compressionOptions: { level: 6 },
 	});
@@ -313,7 +324,10 @@ class ArchiveBuilder {
 		return uniquePath;
 	}
 
-	addBinary(path: string, content: Buffer | Uint8Array | string): string {
+	addBinary(
+		path: string,
+		content: Buffer | Uint8Array | string | Readable,
+	): string {
 		const uniquePath = this.uniquePath(path);
 		this.zip.file(uniquePath, content);
 		return uniquePath;
@@ -653,6 +667,63 @@ async function addFilesSection(
 			}),
 		);
 	}
+}
+
+function addMediaSection(
+	archive: ArchiveBuilder,
+	rootDir: string,
+	rows: Awaited<ReturnType<typeof listMedia>>,
+) {
+	const links = rows.map((row) => {
+		const clip = extname(row.storagePath) === ".mp4";
+		const filename = `${row.id}.${clip ? "mp4" : "png"}`;
+		const expectedPath = `data/image-files/${row.conversationId}/${filename}`;
+		if (row.storagePath !== expectedPath)
+			throw new Error("Refusing to archive unsafe media path");
+		const path = archiveFilePath(rootDir, row.storagePath, "media file");
+		// Create and open each input stream only when the ZIP advances to it.
+		// A large account can have hundreds of clips and pictures.
+		const binary = Readable.from(
+			(async function* () {
+				yield* createReadStream(path);
+			})(),
+		);
+		const directory = clip ? "Videos" : "Pictures";
+		const written = archive.addBinary(`Media/${directory}/${filename}`, binary);
+		return `<li><a href="${escapeHtml(written.slice("Media/".length))}">${escapeHtml(filename)}</a> · ${escapeHtml(formatDateTime(row.createdAt))}</li>`;
+	});
+	archive.addHtml(
+		"Media/Pictures and videos.html",
+		renderArchivePage({
+			title: "Pictures and videos",
+			subtitle: "Original pictures and videos saved in your chats.",
+			body: links.length
+				? `<ul>${links.join("")}</ul>`
+				: '<p class="empty">No saved pictures or videos.</p>',
+		}),
+	);
+}
+
+function addConnectionsSection(
+	archive: ArchiveBuilder,
+	rows: Awaited<ReturnType<typeof listAccountConnections>>,
+) {
+	archive.addHtml(
+		"Connections/Connections.html",
+		renderArchivePage({
+			title: "Connections",
+			subtitle:
+				"Your connected account list. Passwords, keys and tokens are excluded.",
+			body: renderTable(
+				rows.map((row) => [
+					row.label,
+					row.provider,
+					row.accountIdentifier,
+					row.status,
+				]),
+			),
+		}),
+	);
 }
 
 function addChatsSection(
@@ -1083,6 +1154,8 @@ function addEntryPage(
 		projectCount: number;
 		uploadedFileCount: number;
 		generatedFileCount: number;
+		mediaCount: number;
+		connectionCount: number;
 		memoryCount: number;
 		skillCount: number;
 		noteCount: number;
@@ -1169,6 +1242,19 @@ function addEntryPage(
 			</div>`,
 		},
 		{
+			id: "media",
+			title: "Pictures and videos",
+			subtitle: "Original pictures and videos saved in your chats.",
+			body: `<p><a href="Media/Pictures and videos.html">Open ${escapeHtml(params.mediaCount)} pictures and videos</a></p>`,
+		},
+		{
+			id: "connections",
+			title: "Connections",
+			subtitle:
+				"Your connected accounts and their status. Passwords, keys and tokens are excluded.",
+			body: `<p><a href="Connections/Connections.html">Open ${escapeHtml(params.connectionCount)} connections</a></p>`,
+		},
+		{
 			id: "memory",
 			title: "Memory",
 			subtitle:
@@ -1212,7 +1298,7 @@ function addEntryPage(
 		renderArchiveEntryPage({
 			title: "Account Data Archive",
 			heroCopy:
-				"A readable copy of the AlfyAI data stored for this account when the archive was created. Use the sections below to review your profile, chats, files, memory, skills, read-aloud voices, and usage.",
+				"A readable copy of the AlfyAI data stored for this account when the archive was created. Use the sections below to review your profile, chats, files, pictures and videos, connections, memory, skills, read-aloud voices, and usage.",
 			preparedFor: params.userDisplayName,
 			created: formatDateTime(params.now),
 			metrics: [
@@ -1340,6 +1426,34 @@ async function listGeneratedFiles(database: ArchiveDb, userId: string) {
 		.orderBy(asc(chatGeneratedFiles.createdAt));
 }
 
+async function listMedia(database: ArchiveDb, userId: string) {
+	return database
+		.select({
+			id: imageFiles.id,
+			conversationId: imageFiles.conversationId,
+			storagePath: imageFiles.storagePath,
+			createdAt: imageFiles.createdAt,
+		})
+		.from(imageFiles)
+		.innerJoin(conversations, eq(conversations.id, imageFiles.conversationId))
+		.where(and(eq(imageFiles.userId, userId), eq(conversations.userId, userId)))
+		.orderBy(asc(imageFiles.createdAt), asc(imageFiles.id));
+}
+
+async function listAccountConnections(database: ArchiveDb, userId: string) {
+	// Explicit allowlist. Connection configs and credential columns never enter the archive.
+	return database
+		.select({
+			provider: userConnections.provider,
+			label: userConnections.label,
+			accountIdentifier: userConnections.accountIdentifier,
+			status: userConnections.status,
+		})
+		.from(userConnections)
+		.where(eq(userConnections.userId, userId))
+		.orderBy(asc(userConnections.provider), asc(userConnections.label));
+}
+
 async function listTaskStates(database: ArchiveDb, userId: string) {
 	return database
 		.select()
@@ -1413,16 +1527,25 @@ async function listAnalyticsConversations(database: ArchiveDb, userId: string) {
 		.orderBy(asc(analyticsConversations.billingMonth));
 }
 
-async function readRequiredFile(
+function archiveFilePath(
 	rootDir: string,
 	storagePath: string,
 	description: string,
-): Promise<Buffer> {
+) {
 	const root = resolve(rootDir);
 	const fullPath = resolve(root, storagePath);
 	if (fullPath !== root && !fullPath.startsWith(`${root}${sep}`)) {
 		throw new Error(`Refusing to archive unsafe ${description}`);
 	}
+	return fullPath;
+}
+
+async function readRequiredFile(
+	rootDir: string,
+	storagePath: string,
+	description: string,
+): Promise<Buffer> {
+	const fullPath = archiveFilePath(rootDir, storagePath, description);
 	try {
 		return await readFile(fullPath);
 	} catch (error) {

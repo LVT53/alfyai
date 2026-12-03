@@ -1,12 +1,21 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const { mockSweepExpiredSessions, mockSweepTwoStep } = vi.hoisted(() => ({
+const {
+	mockSweepExpiredSessions,
+	mockSweepTwoStep,
+	mockSweepExpiredPendingWrites,
+} = vi.hoisted(() => ({
 	mockSweepExpiredSessions: vi.fn(async () => 0),
+	mockSweepExpiredPendingWrites: vi.fn(() => 0),
 	mockSweepTwoStep: vi.fn(async () => ({ challenges: 0, unconfirmed: 0 })),
 }));
 
 vi.mock("./auth", () => ({
 	sweepExpiredSessions: mockSweepExpiredSessions,
+}));
+
+vi.mock("./connections/expire-pending-writes", () => ({
+	sweepExpiredPendingWrites: mockSweepExpiredPendingWrites,
 }));
 
 vi.mock("./two-step", () => ({
@@ -21,7 +30,7 @@ afterEach(() => {
 });
 
 describe("the auth sweep", () => {
-	it("runs both sweeps once, as of the given moment", async () => {
+	it("runs each sweep once, as of the given moment", async () => {
 		const now = new Date("2026-10-16T10:00:00.000Z");
 
 		await runAuthSweep(now);
@@ -30,6 +39,7 @@ describe("the auth sweep", () => {
 		expect(mockSweepExpiredSessions).toHaveBeenCalledWith(now);
 		expect(mockSweepTwoStep).toHaveBeenCalledOnce();
 		expect(mockSweepTwoStep).toHaveBeenCalledWith(now);
+		expect(mockSweepExpiredPendingWrites).toHaveBeenCalledExactlyOnceWith(now);
 	});
 
 	it("catches a failure and logs a content-free [AUTH] line, never throwing", async () => {

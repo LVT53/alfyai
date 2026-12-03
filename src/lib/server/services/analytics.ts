@@ -2100,7 +2100,6 @@ async function getConversationSnapshot(userId: string, conversationId: string) {
 	const [row] = await db
 		.select({
 			id: conversations.id,
-			title: conversations.title,
 			createdAt: conversations.createdAt,
 		})
 		.from(conversations)
@@ -2111,7 +2110,18 @@ async function getConversationSnapshot(userId: string, conversationId: string) {
 			),
 		)
 		.limit(1);
-	return row ?? { id: conversationId, title: null, createdAt: new Date() };
+	return row ?? { id: conversationId, createdAt: new Date() };
+}
+
+// Read the title as part of the billing INSERT. A cost writer can finish
+// after its chat was deleted or made incognito, so a prior snapshot is unsafe.
+function titleForAccounting(userId: string, conversationId: string) {
+	return sql<string | null>`(
+		SELECT ${conversations.title} FROM ${conversations}
+		WHERE ${conversations.id} = ${conversationId}
+		  AND ${conversations.userId} = ${userId}
+		  AND ${conversations.memoryIncognito} = 0
+	)`;
 }
 
 // The two built-in aliases are config-driven, so their snapshot needs no
@@ -2406,15 +2416,13 @@ export async function listPriceWindowsForModel(
 export async function recordConversationAnalytics(params: {
 	conversationId: string;
 	userId: string;
-	title?: string | null;
 	createdAt?: Date | null;
 	source?: "live" | "legacy_estimate";
 }): Promise<void> {
-	const conversation =
-		params.title === undefined
-			? await getConversationSnapshot(params.userId, params.conversationId)
-			: null;
-	const createdAt = params.createdAt ?? conversation?.createdAt ?? new Date();
+	const createdAt =
+		params.createdAt ??
+		(await getConversationSnapshot(params.userId, params.conversationId))
+			.createdAt;
 
 	await db
 		.insert(analyticsConversations)
@@ -2422,7 +2430,7 @@ export async function recordConversationAnalytics(params: {
 			id: crypto.randomUUID(),
 			conversationId: params.conversationId,
 			userId: params.userId,
-			title: params.title ?? conversation?.title ?? null,
+			title: titleForAccounting(params.userId, params.conversationId),
 			source: params.source ?? "live",
 			billingMonth: toBillingMonth(createdAt),
 			conversationCreatedAt: createdAt,
@@ -2520,7 +2528,6 @@ export async function recordMessageAnalytics(
 	await recordConversationAnalytics({
 		conversationId: params.conversationId,
 		userId: params.userId,
-		title: conversation.title,
 		createdAt: conversation.createdAt,
 	}).catch(() => undefined);
 
@@ -2568,7 +2575,10 @@ export async function recordMessageAnalytics(
 				id: crypto.randomUUID(),
 				userId: params.userId,
 				conversationId: params.conversationId,
-				conversationTitle: conversation.title,
+				conversationTitle: titleForAccounting(
+					params.userId,
+					params.conversationId,
+				),
 				messageId: params.messageId,
 				modelId: params.model,
 				modelDisplayName: model.modelDisplayName,
@@ -2628,7 +2638,10 @@ export async function recordAtlasJobAnalytics(params: {
 			id: crypto.randomUUID(),
 			userId: params.userId,
 			conversationId: params.conversationId,
-			conversationTitle: conversation.title,
+			conversationTitle: titleForAccounting(
+				params.userId,
+				params.conversationId,
+			),
 			messageId: params.atlasJobId,
 			modelId: "atlas",
 			modelDisplayName,
@@ -2653,7 +2666,6 @@ export async function recordAtlasJobAnalytics(params: {
 	await recordConversationAnalytics({
 		conversationId: params.conversationId,
 		userId: params.userId,
-		title: conversation.title,
 		createdAt: conversation.createdAt,
 	}).catch(() => undefined);
 }
@@ -2955,18 +2967,15 @@ export async function recordControlModelUsage(params: {
 			reasoningTokens: 0,
 		});
 
-		const conversationTitle = params.conversationId
-			? (await getConversationSnapshot(params.userId, params.conversationId))
-					.title
-			: null;
-
 		await db
 			.insert(usageEvents)
 			.values({
 				id: crypto.randomUUID(),
 				userId: params.userId,
 				conversationId: params.conversationId ?? "",
-				conversationTitle,
+				conversationTitle: params.conversationId
+					? titleForAccounting(params.userId, params.conversationId)
+					: null,
 				messageId: `control:${params.feature}:${crypto.randomUUID()}`,
 				modelId: params.modelId,
 				modelDisplayName: model.modelDisplayName,

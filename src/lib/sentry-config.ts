@@ -1,6 +1,4 @@
 const DEFAULT_TRACES_SAMPLE_RATE = 0.1;
-const DEFAULT_REPLAY_SESSION_SAMPLE_RATE = 0;
-const DEFAULT_REPLAY_ERROR_SAMPLE_RATE = 1;
 
 const LEGACY_SENTRY_UI_ERROR =
 	"Object [object Object] has no method 'updateFrom'";
@@ -30,18 +28,6 @@ export function parseSentryTracesSampleRate(value: string | undefined): number {
 	return parseSentrySampleRate(value, DEFAULT_TRACES_SAMPLE_RATE);
 }
 
-export function parseSentryReplaySessionSampleRate(
-	value: string | undefined,
-): number {
-	return parseSentrySampleRate(value, DEFAULT_REPLAY_SESSION_SAMPLE_RATE);
-}
-
-export function parseSentryReplayErrorSampleRate(
-	value: string | undefined,
-): number {
-	return parseSentrySampleRate(value, DEFAULT_REPLAY_ERROR_SAMPLE_RATE);
-}
-
 export function parseSentryTracePropagationTargets(
 	value: string | undefined,
 ): Array<string | RegExp> {
@@ -56,6 +42,7 @@ export function parseSentryTracePropagationTargets(
 
 export type FilterableSentryEvent = {
 	type?: string;
+	user?: { id?: string | number };
 	request?: {
 		url?: string;
 	};
@@ -144,5 +131,7 @@ export function filterSentryEvent<T extends FilterableSentryEvent>(
 		return null;
 	}
 
+	const id = event.user?.id;
+	if (event.user) event.user = id === undefined ? undefined : { id };
 	return event;
 }

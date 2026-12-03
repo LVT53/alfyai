@@ -1,9 +1,10 @@
 import { sweepExpiredSessions } from "./auth";
+import { sweepExpiredPendingWrites } from "./connections/expire-pending-writes";
 import { sweepTwoStep } from "./two-step";
 
 /**
  * The one periodic sweep of the account tables (R14): expired sessions and
- * the two-step rows nothing will ever use again. It runs from a single timer
+ * dead two-step rows and expired connection proposals. It runs from a single timer
  * started in `hooks.server.ts` beside the job engine — never from a route, a
  * test or a CLI script — so a process has exactly one owner for it.
  *
@@ -26,6 +27,7 @@ export async function runAuthSweep(now: Date = new Date()): Promise<void> {
 	let sessions = 0;
 	let challenges = 0;
 	let unconfirmed = 0;
+	let expiredProposals = 0;
 	let failed = false;
 
 	try {
@@ -48,11 +50,22 @@ export async function runAuthSweep(now: Date = new Date()): Promise<void> {
 		});
 	}
 
-	if (!failed && (sessions > 0 || challenges > 0 || unconfirmed > 0)) {
+	try {
+		expiredProposals = sweepExpiredPendingWrites(now);
+	} catch {
+		failed = true;
+		console.error("[AUTH] sweep: expired connection proposals failed");
+	}
+
+	if (
+		!failed &&
+		(sessions > 0 || challenges > 0 || unconfirmed > 0 || expiredProposals > 0)
+	) {
 		console.info("[AUTH] sweep removed dead rows", {
 			sessions,
 			challenges,
 			unconfirmed,
+			expiredProposals,
 		});
 	}
 }

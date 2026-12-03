@@ -317,8 +317,6 @@ mirrors are exposed to the browser.
 | `SENTRY_ENVIRONMENT` / `PUBLIC_SENTRY_ENVIRONMENT` | No | `development` | Environment tag on server/browser events | Set to `production`/`staging` per deployment | — |
 | `SENTRY_TRACES_SAMPLE_RATE` / `PUBLIC_SENTRY_TRACES_SAMPLE_RATE` | No | `0.1` | Performance trace sample rate (server/browser) | Tune sampling volume | `0` disables tracing |
 | `SENTRY_TRACE_PROPAGATION_TARGETS` / `PUBLIC_SENTRY_TRACE_PROPAGATION_TARGETS` | No | `localhost,/api/` | Comma-separated targets that receive trace-propagation headers | Add your API origins | — |
-| `PUBLIC_SENTRY_REPLAYS_SESSION_SAMPLE_RATE` | No | `0` | Session-replay sample rate | Raise it to capture some sessions | Browser-only |
-| `PUBLIC_SENTRY_REPLAYS_ERROR_SAMPLE_RATE` | No | `1` | Session-replay sample rate on error | Lower it to capture fewer error replays | Browser-only |
 | `SENTRY_AUTH_TOKEN` | No | empty | Build-time token for source-map upload | Set it in CI/build only | Build-time only, not a runtime secret |
 | `SENTRY_ORG` | No | empty | Sentry org slug for source-map upload | Set it in CI/build only | Build-time only |
 | `SENTRY_PROJECT` | No | empty | Sentry project slug for source-map upload | Set it in CI/build only | Build-time only |

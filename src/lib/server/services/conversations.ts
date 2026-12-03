@@ -101,7 +101,6 @@ export async function createConversation(
 	recordConversationAnalytics({
 		conversationId: conversation.id,
 		userId,
-		title: conversation.title,
 		createdAt: conversation.createdAt,
 	}).catch(() => undefined);
 

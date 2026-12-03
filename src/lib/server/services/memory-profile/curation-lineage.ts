@@ -438,6 +438,10 @@ export function nativeCurationForMigration(
 		)
 			return { blocked: true, ids: [] as string[] };
 		if (!relevant.length) return { blocked: false, ids: [] as string[] };
+		// A backfill can generate new wording from old source chats. A removed
+		// assertion has hashes only, which do not prove a paraphrase is safe.
+		if (relevant.some(({ intent }) => intent.redactedRemoval))
+			return { blocked: true, ids: [] as string[] };
 		const reachable = new Set([targetScope]);
 		// Work backwards over the same chat's owned scope moves. Project
 		// actions stay in their original scope, including on a personal return.

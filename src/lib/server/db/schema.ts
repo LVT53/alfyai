@@ -1948,6 +1948,7 @@ export const usageEvents = sqliteTable(
 		id: text("id").primaryKey(),
 		userId: text("user_id").notNull(),
 		conversationId: text("conversation_id").notNull(),
+		// Scrubbed when the chat is deleted or becomes incognito.
 		conversationTitle: text("conversation_title"),
 		messageId: text("message_id").notNull(),
 		modelId: text("model_id").notNull(),
@@ -1976,6 +1977,10 @@ export const usageEvents = sqliteTable(
 			.default(sql`(unixepoch())`),
 	},
 	(table) => ({
+		// Supports the migration-owned privacy triggers on chat deletion and privacy changes.
+		titledConversationIdx: index("usage_events_titled_conversation_idx")
+			.on(table.conversationId)
+			.where(sql`conversation_title IS NOT NULL`),
 		messageUniqueIdx: uniqueIndex("usage_events_message_unique_idx").on(
 			table.messageId,
 		),

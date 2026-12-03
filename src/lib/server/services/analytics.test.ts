@@ -371,6 +371,65 @@ describe("analytics dashboard read model", () => {
 		}
 	});
 
+	it("never stores titles for incognito chats or late accounting after deletion", async () => {
+		seedAnalyticsRows();
+		const { db } = await import("$lib/server/db");
+		const { recordConversationAnalytics, recordControlModelUsage } =
+			await import("./analytics");
+		const privateChat = "conversation-user-incognito";
+		const deletedChat = "conversation-user-may";
+		await recordConversationAnalytics({
+			userId: "user-1",
+			conversationId: privateChat,
+		});
+		await recordControlModelUsage({
+			userId: "user-1",
+			conversationId: privateChat,
+			modelId: "model1",
+			feature: "private-case",
+			totalTokens: 7,
+		});
+		db.delete(schema.conversations)
+			.where(eq(schema.conversations.id, deletedChat))
+			.run();
+		await recordControlModelUsage({
+			userId: "user-1",
+			conversationId: deletedChat,
+			modelId: "model1",
+			feature: "late-case",
+			totalTokens: 9,
+		});
+		for (const chat of [privateChat, deletedChat]) {
+			const rows = db
+				.select()
+				.from(schema.usageEvents)
+				.where(eq(schema.usageEvents.conversationId, chat))
+				.all();
+			expect(rows.length).toBeGreaterThan(0);
+			expect(
+				rows.every(({ conversationTitle }) => conversationTitle === null),
+			).toBe(true);
+			const count = db
+				.select()
+				.from(schema.analyticsConversations)
+				.where(eq(schema.analyticsConversations.conversationId, chat))
+				.get();
+			expect(count?.title).toBeNull();
+		}
+		expect(
+			db
+				.select()
+				.from(schema.analyticsConversations)
+				.where(
+					eq(
+						schema.analyticsConversations.conversationId,
+						"conversation-user-june",
+					),
+				)
+				.get()?.title,
+		).toBe("User June");
+	});
+
 	it("returns an empty personal projection when the user has no analytics rows", async () => {
 		openSeedDatabase().sqlite.close();
 		const { getAnalyticsDashboardReadModel } = await import("./analytics");

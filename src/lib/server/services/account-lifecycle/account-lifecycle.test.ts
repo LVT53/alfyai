@@ -1210,6 +1210,7 @@ describe("account-lifecycle user-scoped-table registry", () => {
 			"memory_dirty_ledger",
 			"memory_rework_telemetry",
 			"conversation_summaries",
+			"memory_consolidation_reports",
 		]);
 		expect(tablesForResetScope("workspace").map((entry) => entry.name)).toEqual(
 			[
@@ -1239,6 +1240,7 @@ describe("account-lifecycle user-scoped-table registry", () => {
 				"project_knowledge_links",
 				"projects",
 				"conversations",
+				"memory_consolidation_reports",
 			],
 		);
 	});
@@ -1783,6 +1785,43 @@ describe("clear workspace data keeps the account and its personal instructions",
 	// this operation keeps. Dropping them here would silently rewrite how the
 	// assistant behaves for every future chat, which is not what "clear my
 	// workspace" asks for.
+	it("clears retained usage titles for the cleared workspace only", async () => {
+		seedEveryUserScopedTable("purge-me");
+		seedEveryUserScopedTable("keep-me");
+		const { db } = await import("$lib/server/db");
+		db.update(schema.usageEvents)
+			.set({ conversationTitle: "Sensitive title" })
+			.run();
+		db.update(schema.analyticsConversations)
+			.set({ title: "Sensitive title" })
+			.run();
+		const { purgeUserData } = await import("./index");
+		await purgeUserData("purge-me");
+		for (const rows of [
+			db
+				.select({
+					user: schema.usageEvents.userId,
+					title: schema.usageEvents.conversationTitle,
+				})
+				.from(schema.usageEvents)
+				.all(),
+			db
+				.select({
+					user: schema.analyticsConversations.userId,
+					title: schema.analyticsConversations.title,
+				})
+				.from(schema.analyticsConversations)
+				.all(),
+		]) {
+			expect(rows).toEqual(
+				expect.arrayContaining([
+					{ user: "purge-me", title: null },
+					{ user: "keep-me", title: "Sensitive title" },
+				]),
+			);
+		}
+	});
+
 	it("leaves none of the person's words in the search index", async () => {
 		seedEveryUserScopedTable("purge-me");
 		seedEveryUserScopedTable("keep-me");

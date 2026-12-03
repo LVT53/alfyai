@@ -180,6 +180,7 @@ Sentry.init({
 	tracePropagationTargets: parseSentryTracePropagationTargets(
 		process.env.SENTRY_TRACE_PROPAGATION_TARGETS,
 	),
+	sendDefaultPii: false,
 	beforeSend: filterSentryEvent,
 	// Disable OpenTelemetry setup and the import-in-the-middle ESM loader hook.
 	// @sentry/node v10 uses OpenTelemetry internally for performance tracing, which
@@ -310,7 +311,7 @@ export const init: ServerInit = async () => {
 		.catch((error) => console.error("Failed to start the job engine:", error));
 
 	// The account tables' one sweep (R14): expired sessions and dead two-step
-	// rows, every five minutes, from a single unref'd timer. It lives here
+	// rows and expired connection proposals, every five minutes, from a single unref'd timer. It lives here
 	// beside the job engine so a process has exactly one owner; memory
 	// maintenance used to run the session half, and no longer does.
 	startAuthSweep();
@@ -373,11 +374,7 @@ const appHandle: Handle = async ({ event, resolve }) => {
 	// Fire-and-forget lastSeenAt update for authenticated users.
 	if (event.locals.user) {
 		touchLastSeenAt(event.locals.user.id);
-		Sentry.setUser({
-			id: event.locals.user.id,
-			email: event.locals.user.email,
-			username: event.locals.user.displayName,
-		});
+		Sentry.setUser({ id: event.locals.user.id });
 	} else {
 		Sentry.setUser(null);
 	}
