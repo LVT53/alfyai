@@ -208,6 +208,7 @@
 	border-radius: var(--radius-control-sm);
 	color: var(--text-primary);
 	font-size: var(--text-sm);
+	transition: border-color var(--duration-micro) var(--ease-out);
 }
 .board-field--checklist:hover {
 	border-color: var(--border-default);
