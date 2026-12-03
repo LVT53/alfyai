@@ -194,6 +194,11 @@ button.chip {
 	cursor: inherit;
 	white-space: nowrap;
 }
+.chip.chip--status-md {
+	padding: 3px var(--space-sm);
+	font-size: var(--text-sm);
+}
+
 .chip.chip--status::before {
 	content: none;
 }

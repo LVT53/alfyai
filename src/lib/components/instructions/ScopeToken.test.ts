@@ -50,11 +50,11 @@ describe("ScopeToken", () => {
 
 	it("styles the two sizes from the design tokens", () => {
 		const { container: small } = token({ kind: "personal" });
-		expect(small.querySelector(".scope-token--sm")).not.toBeNull();
+		expect(small.querySelector(".chip.chip--status:not(.chip--status-md)")).not.toBeNull();
 
 		const { container: medium } = render(ScopeToken, {
 			props: { scope: { kind: "personal" }, size: "md" },
 		});
-		expect(medium.querySelector(".scope-token--md")).not.toBeNull();
+		expect(medium.querySelector(".chip.chip--status-md")).not.toBeNull();
 	});
 });

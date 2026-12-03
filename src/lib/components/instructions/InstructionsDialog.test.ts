@@ -149,6 +149,18 @@ describe("InstructionsDialog", () => {
 		);
 	});
 
+	it("changes instruction scope with the arrow keys while the editor stays open", async () => {
+		open({ scope: project, scopes: [personal, project] });
+		await textbox("Instructions for Vienna trip");
+		const current = screen.getByRole("button", { name: /Vienna trip/ });
+		current.focus();
+		await fireEvent.keyDown(current, { key: "ArrowLeft" });
+		const next = screen.getByRole("button", { name: "Personal" });
+		expect(next).toHaveFocus();
+		expect(next).toHaveAttribute("aria-pressed", "true");
+		await textbox("Instructions for Personal");
+	});
+
 	it("moves the pending line to the other scope's text when the switch is used", async () => {
 		const { onSave } = open({
 			scope: project,
