@@ -358,6 +358,7 @@ $effect(() => {
 				<Search size={14} strokeWidth={1.9} aria-hidden="true" />
 				<input
 					type="search"
+					class="input--bare"
 					data-testid="project-files-search"
 					bind:value={searchQuery}
 					placeholder={$t("projects.filesSearch")}

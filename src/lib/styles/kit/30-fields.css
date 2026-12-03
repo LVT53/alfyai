@@ -797,8 +797,3 @@
 	min-width: 0;
 	font-size: max(1rem, var(--field-font));
 }
-
-/* Keep the end of long translated hints distinct at narrow field widths. */
-input:placeholder-shown {
-	text-overflow: ellipsis;
-}
