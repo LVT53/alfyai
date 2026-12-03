@@ -121,7 +121,7 @@
 	flex: none;
 	font-size: var(--text-2xs);
 	font-variant-numeric: tabular-nums;
-	color: var(--text-muted);
+	color: color-mix(in srgb, var(--text-muted) 92%, var(--text-primary));
 }
 
 .section-index-item:hover {
