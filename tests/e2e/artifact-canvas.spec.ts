@@ -31,6 +31,7 @@ import {
 	seedCanvas,
 	storedBoard,
 } from "./artifact-canvas-helpers";
+import { setUiLanguage } from "./artifact-document-polish-helpers";
 import { createEmptyConversation, expectTopmost, login } from "./helpers";
 
 // The Canvas kind, in the panel (Feature 2 · Artifacts, Slice 3, the board
@@ -1634,6 +1635,43 @@ test.describe("the Canvas kind, in the panel", () => {
 		await expect(
 			page.getByRole("toolbar", { name: "Canvas tools" }),
 		).toBeVisible();
+	});
+	test("keeps every Board control reachable at 320 pixels in Hungarian", async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 320, height: 800 });
+		await page.emulateMedia({ colorScheme: "dark" });
+		const conversationId = await createEmptyConversation(page, "Narrow Board");
+		await seedCanvas(conversationId, seededBoard());
+		await setUiLanguage("hu");
+		try {
+			await openChatAndReload(page, conversationId);
+			await openCanvasPanel(page);
+
+			const toolbar = page.getByTestId("canvas-toolbar");
+			const ask = toolbar.getByRole("button", { name: "Alfy megkérdezése" });
+			await expect(ask).toBeVisible();
+			const pane = await page.getByTestId("canvas-board").boundingBox();
+			const bar = await toolbar.boundingBox();
+			const zoom = await page.getByTestId("canvas-zoom").boundingBox();
+			if (!pane || !bar || !zoom)
+				throw new Error("Board controls have no layout");
+			expect(zoom.y + zoom.height).toBeLessThanOrEqual(bar.y);
+			for (const button of await toolbar.getByRole("button").all()) {
+				const size = await button.boundingBox();
+				if (!size) throw new Error("Toolbar button has no layout");
+				expect(size.width).toBeGreaterThanOrEqual(44);
+				expect(size.height).toBeGreaterThanOrEqual(44);
+				expect(size.x).toBeGreaterThanOrEqual(pane.x);
+				expect(size.x + size.width).toBeLessThanOrEqual(pane.x + pane.width);
+			}
+			await expectTopmost(ask, {
+				message: "Ask Alfy can receive a touch",
+				probe: "center",
+			});
+		} finally {
+			await setUiLanguage("en");
+		}
 	});
 });
 

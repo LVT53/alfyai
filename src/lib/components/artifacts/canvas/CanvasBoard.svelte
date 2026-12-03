@@ -202,6 +202,8 @@ const STACK_ZOOM_BELOW = 830;
 let boardEl = $state<HTMLElement | null>(null);
 let boardWidth = $state(0);
 let boardHeight = $state(0);
+let toolbarHeight = $state(0);
+let toolbarExtraHeight = $derived(Math.max(0, toolbarHeight - 54));
 // What the zoom was when the camera last came to rest. A finger's hit area on a
 // block's handles is about 24 px on the screen, so it grows as the board zooms
 // out; it is sized to the resting zoom, not re-measured on every frame of a pinch.
@@ -1074,7 +1076,15 @@ let stackedZoom = $derived(
 // is under it.
 let zoomAside = $state(false);
 $effect(() => {
-	void [nodes, viewport, boardWidth, boardHeight, stackedZoom, grouped];
+	void [
+		nodes,
+		viewport,
+		boardWidth,
+		boardHeight,
+		stackedZoom,
+		grouped,
+		toolbarHeight,
+	];
 	// Nothing selected, nothing to measure: a pan or a zoom never forces a layout.
 	if (!nodes.some((node) => node.selected)) {
 		zoomAside = false;
@@ -1126,7 +1136,7 @@ let fitViewOptions = $derived({
 	padding: {
 		top: "40px",
 		right: "32px",
-		bottom: compact ? "88px" : "112px",
+		bottom: compact ? (`${88 + toolbarExtraHeight}px` as const) : "112px",
 		left: "32px",
 	},
 	minZoom: 0.2,
@@ -1161,7 +1171,15 @@ function fitBoard(duration: number): void {
 }
 
 $effect(() => {
-	void [boardWidth, boardHeight, nodes, held, pictures, fitted];
+	void [
+		boardWidth,
+		boardHeight,
+		nodes,
+		held,
+		pictures,
+		fitted,
+		toolbarExtraHeight,
+	];
 	untrack(() => {
 		if (
 			boardWidth > 0 &&
@@ -1170,7 +1188,7 @@ $effect(() => {
 			!held &&
 			followsPane(flow.getViewport(), fitted, touched)
 		) {
-			const pane = `${boardWidth},${boardHeight}`;
+			const pane = `${boardWidth},${boardHeight},${toolbarExtraHeight}`;
 			const key = [pane, ...Object.values(flow.getNodesBounds(nodes))].join();
 			if (key === fitKey) return;
 			// The same pane with other blocks in it is a block that drew its real size
@@ -1225,6 +1243,7 @@ function minimapColor(node: {
 	onfocusincapture={() => (touched = true)}
 	{@attach takeWheel}
 	style:--canvas-board-width="{boardWidth}px"
+	style:--canvas-toolbar-extra-height="{toolbarExtraHeight}px"
 	style:--canvas-inv-zoom={1 / restingZoom}
 	data-testid="canvas-board"
 	data-tool={tool}
@@ -1233,6 +1252,7 @@ function minimapColor(node: {
 	     (header, toolbar, then the board); it is painted above by its z-index. -->
 	{#if !preview}
 		<CanvasToolbar
+			bind:height={toolbarHeight}
 			{tool}
 			{compact}
 			{canUndo}
@@ -1486,7 +1506,7 @@ function minimapColor(node: {
 	/* On a narrow board the toolbar spans most of the bottom edge, so the zoom
 	   sits just above it instead of under it. */
 	.canvas-board :global(.canvas-corner--compact) {
-		margin-bottom: 68px;
+		margin-bottom: calc(68px + var(--canvas-toolbar-extra-height));
 	}
 
 	/* On a phone the drawing tools take the space above the toolbar, where the

@@ -45,6 +45,7 @@ let {
 	tool,
 	ink,
 	compact = false,
+	height = $bindable(0),
 	canUndo,
 	canRedo,
 	disabled = false,
@@ -63,6 +64,7 @@ let {
 	/** The ink a new mark is drawn in (a colour token). */
 	ink: string;
 	compact?: boolean;
+	height?: number;
 	canUndo: boolean;
 	canRedo: boolean;
 	/** The board cannot change right now (a conflict is waiting on the reader, the item is gone). */
@@ -157,6 +159,7 @@ let redoLabel = $derived(
 	role="toolbar"
 	aria-label={$t("artifacts.canvas.toolbar")}
 	data-testid="canvas-toolbar"
+	bind:offsetHeight={height}
 >
 	<button
 		type="button"
@@ -385,6 +388,11 @@ let redoLabel = $derived(
 			min-width: 44px;
 			height: 44px;
 		}
+	}
+
+	.canvas-toolbar--compact {
+		flex-wrap: wrap;
+		justify-content: center;
 	}
 
 	.canvas-toolbar--compact :global(.sep) {
