@@ -65,7 +65,11 @@
 		"R1 div > div.notice.notice--card > div.sys-grid3 > span.sys-xs > span.setting-key SANDBOX_TIMEOUT_JS_MS",
 		"R1 div > div.notice.notice--card > div.sys-grid3 > span.sys-xs > span.setting-key SANDBOX_TIMEOUT_MS",
 		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_HEARTBEAT_MS\"] > td > span.chip.chip--status ",
+		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_INLINE_BUDGET_MS\"] > td > div.sys-row-control > span.sys-field > span.sys-unit ",
 		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_INLINE_BUDGET_MS\"] > td > span.chip.chip--status ",
+		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_INLINE_BUDGET_MS\"] > td.sys-num ",
+		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_INLINE_BUDGET_MS\"] > td.sys-td-primary > p.sys-help ",
+		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_INLINE_BUDGET_MS\"] > td.sys-td-primary > span.setting-key.sys-nowrap ",
 		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_MAX_DIRECT_TEXT_BYTES\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_OUTAGE_WINDOW_MS\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_PREFLIGHT_WAIT_MS\"] > td > span.chip.chip--status ",
@@ -81,12 +85,18 @@
 		"R1 div > div.notice.notice--card > div.sys-grid3 > span.sys-xs > span.setting-key SANDBOX_TIMEOUT_MS",
 		"R11 tr[data-testid=\"advanced-row-FILE_PRODUCTION_MAX_CHART_DATA_POINTS\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"advanced-row-FILE_PRODUCTION_MAX_CHART_SERIES\"] > td > span.chip.chip--status ",
+		"R11 tr[data-testid=\"advanced-row-FILE_PRODUCTION_MAX_IMAGE_BYTES\"] > td > div.sys-row-control > span.sys-field > span.sys-unit ",
 		"R11 tr[data-testid=\"advanced-row-FILE_PRODUCTION_MAX_IMAGE_BYTES\"] > td > span.chip.chip--status ",
+		"R11 tr[data-testid=\"advanced-row-FILE_PRODUCTION_MAX_IMAGE_BYTES\"] > td.sys-num ",
+		"R11 tr[data-testid=\"advanced-row-FILE_PRODUCTION_MAX_IMAGE_BYTES\"] > td.sys-td-primary > p.sys-help ",
+		"R11 tr[data-testid=\"advanced-row-FILE_PRODUCTION_MAX_IMAGE_BYTES\"] > td.sys-td-primary > span.setting-key.sys-nowrap ",
 		"R11 tr[data-testid=\"advanced-row-FILE_PRODUCTION_MAX_IMAGE_COUNT\"] > td > span.chip.chip--status ",
+		"R11 tr[data-testid=\"advanced-row-FILE_PRODUCTION_MAX_OUTPUT_FILE_BYTES\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"advanced-row-FILE_PRODUCTION_MAX_PDF_PAGES\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"advanced-row-FILE_PRODUCTION_MAX_TABLE_COLUMNS\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"advanced-row-FILE_PRODUCTION_MAX_TABLE_ROWS\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"advanced-row-FILE_PRODUCTION_MAX_TOTAL_IMAGE_BYTES\"] > td > span.chip.chip--status ",
+		"R11 tr[data-testid=\"advanced-row-FILE_PRODUCTION_MAX_TOTAL_OUTPUT_BYTES\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"advanced-row-FILE_PRODUCTION_RENDERER_TIMEOUT_MS\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"advanced-row-FILE_PRODUCTION_SANDBOX_TIMEOUT_MS\"] > td > span.chip.chip--status "
 	],
@@ -99,6 +109,8 @@
 		"R1 div > div.notice.notice--card > div.sys-grid3 > span.sys-xs > span.setting-key SANDBOX_TIMEOUT_MS",
 		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_MAX_ATTEMPTS\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_MAX_CONCURRENCY\"] > td > span.chip.chip--status ",
+		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_MAX_CONCURRENCY\"] > td.sys-td-primary > p.sys-help ",
+		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_MAX_CONCURRENCY\"] > td.sys-td-primary > span.setting-key.sys-nowrap ",
 		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_PER_USER_CONCURRENCY\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_RETRY_BASE_MS\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_RETRY_MAX_MS\"] > td > span.chip.chip--status ",
@@ -116,7 +128,11 @@
 		"R1 div > div.notice.notice--card > div.sys-grid3 > span.sys-xs > span.setting-key SANDBOX_TIMEOUT_JS_MS",
 		"R1 div > div.notice.notice--card > div.sys-grid3 > span.sys-xs > span.setting-key SANDBOX_TIMEOUT_MS",
 		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_HEARTBEAT_MS\"] > td > span.chip.chip--status ",
+		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_INLINE_BUDGET_MS\"] > td > div.sys-row-control > span.sys-field > span.sys-unit ",
 		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_INLINE_BUDGET_MS\"] > td > span.chip.chip--status ",
+		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_INLINE_BUDGET_MS\"] > td.sys-num ",
+		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_INLINE_BUDGET_MS\"] > td.sys-td-primary > p.sys-help ",
+		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_INLINE_BUDGET_MS\"] > td.sys-td-primary > span.setting-key.sys-nowrap ",
 		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_MAX_DIRECT_TEXT_BYTES\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_OUTAGE_WINDOW_MS\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_PREFLIGHT_WAIT_MS\"] > td > span.chip.chip--status ",
@@ -167,6 +183,7 @@
 	],
 	"1024-light-hu/adm-scroll-diagnostics~s1": [
 		"R11 tr[data-testid=\"tool-health-row-calendar\"] > td > span.chip.chip--status ",
+		"R11 tr[data-testid=\"tool-health-row-contacts\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"tool-health-row-document_extraction\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"tool-health-row-email\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"tool-health-row-files\"] > td > span.chip.chip--status ",
@@ -182,7 +199,10 @@
 		"R11 tr[data-testid=\"tool-health-row-memory_context:reranker\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"tool-health-row-photos\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"tool-health-row-produce_file\"] > td > span.chip.chip--status ",
+		"R11 tr[data-testid=\"tool-health-row-repos\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"tool-health-row-run_python\"] > td > span.chip.chip--status ",
+		"R11 tr[data-testid=\"tool-health-row-tasks\"] > td > span.chip.chip--status ",
+		"R11 tr[data-testid=\"tool-health-row-teams\"] > td > span.chip.chip--status ",
 		"R13 tr[data-testid=\"tool-health-row-location\"] > td OwnTracks recorder",
 		"R13 tr[data-testid=\"tool-health-row-location\"] > td.sys-td-primary.sys-mono location"
 	],
@@ -328,6 +348,7 @@
 		"R11 tr[data-testid=\"tool-health-row-image_search\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"tool-health-row-map_route\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"tool-health-row-map_route:geocoder\"] > td > span.chip.chip--status ",
+		"R11 tr[data-testid=\"tool-health-row-map_route:transit\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"tool-health-row-memory_context\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"tool-health-row-memory_context:reranker\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"tool-health-row-produce_file\"] > td > span.chip.chip--status ",
@@ -343,9 +364,7 @@
 		"R13 span[data-testid=\"mineru-status-error\"] > b unavailable",
 		"R4 div[data-testid=\"admin-scroller\"] "
 	],
-	"1024-light-hu/admin-limits": [
-		"R4 div[data-testid=\"admin-scroller\"] "
-	],
+	"1024-light-hu/admin-limits": ["R4 div[data-testid=\"admin-scroller\"] "],
 	"1024-light-hu/admin-models": [
 		"R1 div[data-testid=\"provider-row-UUID\"] > span.sys-grow > span.setting-key model1",
 		"R11 div[data-testid=\"provider-row-UUID\"] > span.sys-avatar "
@@ -525,7 +544,11 @@
 	"1024-light-hu/chat-fork-marker": [
 		"R11 div[data-testid=\"fork-boundary-marker\"] > div.fork-boundary-content > a.fork-boundary-source "
 	],
-	"1024-light-hu/chat-image-card": [],
+	"1024-light-hu/chat-image-card": [
+		"R5 button[data-testid=\"image-card-another\"] ",
+		"R5 button[data-testid=\"image-card-enlarge\"] ",
+		"R5 button[data-testid=\"image-card-more-UUID\"] "
+	],
 	"1024-light-hu/chat-instruction-suggestion": [
 		"R11 div[data-testid=\"instruction-suggestion\"] > span.instruction-suggestion__actions > button.instruction-suggestion__review "
 	],
@@ -562,9 +585,7 @@
 	"1024-light-hu/chat-user-edit": [
 		"R11 div[data-testid=\"user-message\"] > div.whitespace-pre-wrap.break-words "
 	],
-	"1024-light-hu/chat-video-card": [
-		"R11 p#c1-text "
-	],
+	"1024-light-hu/chat-video-card": ["R11 p#c1-text "],
 	"1024-light-hu/chat-write-confirm": [],
 	"1024-light-hu/comp-attach": [],
 	"1024-light-hu/comp-chip": [],
@@ -921,9 +942,7 @@
 	],
 	"1024-light-hu/shell-campaign-slide-2": [],
 	"1024-light-hu/shell-degraded-banner": [],
-	"1024-light-hu/shell-incognito-chat": [
-		"R11 p#c1-text "
-	],
+	"1024-light-hu/shell-incognito-chat": ["R11 p#c1-text "],
 	"1024-light-hu/shell-logout-confirm": [],
 	"1024-light-hu/shell-search-empty": [
 		"R11 button#workspace-search-result-document-UUID > span.list-text > span.search-row-title > span.chip.chip--status ",
@@ -1001,7 +1020,11 @@
 		"R11 tr[data-testid=\"advanced-row-ATLAS_STALE_MONTHS\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_HEARTBEAT_MS\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_INLINE_BUDGET_MS\"] > td > span.chip.chip--status ",
+		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_MAX_DIRECT_TEXT_BYTES\"] > td > div.sys-row-control > span.sys-field > span.sys-unit ",
 		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_MAX_DIRECT_TEXT_BYTES\"] > td > span.chip.chip--status ",
+		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_MAX_DIRECT_TEXT_BYTES\"] > td.sys-num ",
+		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_MAX_DIRECT_TEXT_BYTES\"] > td.sys-td-primary > p.sys-help ",
+		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_MAX_DIRECT_TEXT_BYTES\"] > td.sys-td-primary > span.setting-key.sys-nowrap ",
 		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_OUTAGE_WINDOW_MS\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_PREFLIGHT_WAIT_MS\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_STALE_ATTEMPT_MS\"] > td > span.chip.chip--status "
@@ -1009,12 +1032,17 @@
 	"1440-light-en/adm-scroll-advanced~s1": [
 		"R11 tr[data-testid=\"advanced-row-FILE_PRODUCTION_MAX_CHART_DATA_POINTS\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"advanced-row-FILE_PRODUCTION_MAX_CHART_SERIES\"] > td > span.chip.chip--status ",
+		"R11 tr[data-testid=\"advanced-row-FILE_PRODUCTION_MAX_IMAGE_BYTES\"] > td > div.sys-row-control > span.sys-field > span.sys-unit ",
 		"R11 tr[data-testid=\"advanced-row-FILE_PRODUCTION_MAX_IMAGE_BYTES\"] > td > span.chip.chip--status ",
+		"R11 tr[data-testid=\"advanced-row-FILE_PRODUCTION_MAX_IMAGE_BYTES\"] > td.sys-num ",
+		"R11 tr[data-testid=\"advanced-row-FILE_PRODUCTION_MAX_IMAGE_BYTES\"] > td.sys-td-primary > p.sys-help ",
+		"R11 tr[data-testid=\"advanced-row-FILE_PRODUCTION_MAX_IMAGE_BYTES\"] > td.sys-td-primary > span.setting-key.sys-nowrap ",
 		"R11 tr[data-testid=\"advanced-row-FILE_PRODUCTION_MAX_IMAGE_COUNT\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"advanced-row-FILE_PRODUCTION_MAX_OUTPUT_FILE_BYTES\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"advanced-row-FILE_PRODUCTION_MAX_TABLE_COLUMNS\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"advanced-row-FILE_PRODUCTION_MAX_TABLE_ROWS\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"advanced-row-FILE_PRODUCTION_MAX_TOTAL_IMAGE_BYTES\"] > td > span.chip.chip--status ",
+		"R11 tr[data-testid=\"advanced-row-FILE_PRODUCTION_MAX_TOTAL_OUTPUT_BYTES\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"advanced-row-FILE_PRODUCTION_RENDERER_TIMEOUT_MS\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"advanced-row-FILE_PRODUCTION_SANDBOX_TIMEOUT_MS\"] > td > span.chip.chip--status "
 	],
@@ -1023,8 +1051,11 @@
 		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_MAX_CONCURRENCY\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_OUTAGE_WINDOW_MS\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_PER_USER_CONCURRENCY\"] > td > span.chip.chip--status ",
+		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_PER_USER_CONCURRENCY\"] > td.sys-td-primary > p.sys-help ",
+		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_PER_USER_CONCURRENCY\"] > td.sys-td-primary > span.setting-key.sys-nowrap ",
 		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_RETRY_BASE_MS\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_RETRY_MAX_MS\"] > td > span.chip.chip--status ",
+		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_STALE_ATTEMPT_MS\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_WORKER_ENABLED\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"advanced-row-FILE_PRODUCTION_MAX_TOTAL_OUTPUT_BYTES\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"advanced-row-FILE_PRODUCTION_STALE_ATTEMPT_MS\"] > td > span.chip.chip--status ",
@@ -1034,7 +1065,11 @@
 		"R11 tr[data-testid=\"advanced-row-ATLAS_STALE_MONTHS\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_HEARTBEAT_MS\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_INLINE_BUDGET_MS\"] > td > span.chip.chip--status ",
+		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_MAX_DIRECT_TEXT_BYTES\"] > td > div.sys-row-control > span.sys-field > span.sys-unit ",
 		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_MAX_DIRECT_TEXT_BYTES\"] > td > span.chip.chip--status ",
+		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_MAX_DIRECT_TEXT_BYTES\"] > td.sys-num ",
+		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_MAX_DIRECT_TEXT_BYTES\"] > td.sys-td-primary > p.sys-help ",
+		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_MAX_DIRECT_TEXT_BYTES\"] > td.sys-td-primary > span.setting-key.sys-nowrap ",
 		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_OUTAGE_WINDOW_MS\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_PREFLIGHT_WAIT_MS\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"advanced-row-DOCUMENT_EXTRACTION_STALE_ATTEMPT_MS\"] > td > span.chip.chip--status "
@@ -1068,10 +1103,13 @@
 		"R11 tr[data-testid=\"tool-health-row-photos\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"tool-health-row-produce_file\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"tool-health-row-repos\"] > td > span.chip.chip--status ",
-		"R11 tr[data-testid=\"tool-health-row-run_python\"] > td > span.chip.chip--status "
+		"R11 tr[data-testid=\"tool-health-row-run_python\"] > td > span.chip.chip--status ",
+		"R11 tr[data-testid=\"tool-health-row-tasks\"] > td > span.chip.chip--status ",
+		"R11 tr[data-testid=\"tool-health-row-teams\"] > td > span.chip.chip--status "
 	],
 	"1440-light-en/adm-scroll-diagnostics~s1": [
 		"R11 tr[data-testid=\"tool-health-row-calendar\"] > td > span.chip.chip--status ",
+		"R11 tr[data-testid=\"tool-health-row-contacts\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"tool-health-row-document_extraction\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"tool-health-row-email\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"tool-health-row-files\"] > td > span.chip.chip--status ",
@@ -1082,7 +1120,10 @@
 		"R11 tr[data-testid=\"tool-health-row-media\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"tool-health-row-photos\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"tool-health-row-produce_file\"] > td > span.chip.chip--status ",
-		"R11 tr[data-testid=\"tool-health-row-run_python\"] > td > span.chip.chip--status "
+		"R11 tr[data-testid=\"tool-health-row-repos\"] > td > span.chip.chip--status ",
+		"R11 tr[data-testid=\"tool-health-row-run_python\"] > td > span.chip.chip--status ",
+		"R11 tr[data-testid=\"tool-health-row-tasks\"] > td > span.chip.chip--status ",
+		"R11 tr[data-testid=\"tool-health-row-teams\"] > td > span.chip.chip--status "
 	],
 	"1440-light-en/adm-scroll-diagnostics~s2": [
 		"R11 tr[data-testid=\"tool-health-row-calendar\"] > td > span.chip.chip--status ",
@@ -1162,6 +1203,7 @@
 		"R11 tr[data-testid=\"tool-health-row-image_search\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"tool-health-row-map_route\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"tool-health-row-map_route:geocoder\"] > td > span.chip.chip--status ",
+		"R11 tr[data-testid=\"tool-health-row-map_route:transit\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"tool-health-row-memory_context\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"tool-health-row-memory_context:reranker\"] > td > span.chip.chip--status ",
 		"R11 tr[data-testid=\"tool-health-row-produce_file\"] > td > span.chip.chip--status ",
@@ -1322,6 +1364,7 @@
 	"1440-light-en/chat-tool-rows-retry": [],
 	"1440-light-en/chat-tool-rows-stopped": [],
 	"1440-light-en/chat-user-edit": [
+		"R11 div#message-UUID > div.whitespace-pre-wrap.break-words ",
 		"R11 div[data-testid=\"user-message\"] > div.whitespace-pre-wrap.break-words "
 	],
 	"1440-light-en/chat-video-card": [
@@ -1330,7 +1373,9 @@
 		"R11 p#c1-text "
 	],
 	"1440-light-en/chat-write-confirm": [],
-	"1440-light-en/comp-attach": [],
+	"1440-light-en/comp-attach": [
+		"R11 button[data-testid=\"attach-toggle\"] > span.chip-label "
+	],
 	"1440-light-en/comp-chip": [],
 	"1440-light-en/comp-cloud-warning": [],
 	"1440-light-en/comp-library-picker": [
@@ -1648,9 +1693,7 @@
 		"R11 p#c1-text "
 	],
 	"1440-light-en/shell-degraded-banner": [],
-	"1440-light-en/shell-incognito-chat": [
-		"R11 p#c1-text "
-	],
+	"1440-light-en/shell-incognito-chat": ["R11 p#c1-text "],
 	"1440-light-en/shell-logout-confirm": [],
 	"1440-light-en/shell-search-empty": [
 		"R11 button#workspace-search-result-conversation-UUID > span.list-text > span.search-row-title > span.chip.chip--status ",
@@ -1786,9 +1829,7 @@
 		"R13 span[data-testid=\"mineru-status-error\"] > b unavailable",
 		"R5 input#MINERU_JOB_TIMEOUT_MS "
 	],
-	"320-dark-hu/adm-scroll-limits": [
-		"R5 input[data-testid=\"system-search\"] "
-	],
+	"320-dark-hu/adm-scroll-limits": ["R5 input[data-testid=\"system-search\"] "],
 	"320-dark-hu/adm-scroll-limits~s1": [
 		"R5 input[data-testid=\"system-search\"] "
 	],
@@ -1992,9 +2033,7 @@
 		"R5 div.group.flex > div.message-actions > div.copy-action-row.flex > div.info-container > button.btn-icon-bare.action-icon-btn ",
 		"R5 div[data-testid=\"degraded-capabilities-banner\"] > button.btn-icon-bare.btn-sm "
 	],
-	"320-dark-hu/art-panel-empty": [
-		"R11 p#c1-text "
-	],
+	"320-dark-hu/art-panel-empty": ["R11 p#c1-text "],
 	"320-dark-hu/art-panel-list": [
 		"R1 div[data-testid=\"file-production-output\"] > button.file-open > span.file-card-text > span.file-name itinerary.pdf",
 		"R11 p#c1-text "
@@ -2024,9 +2063,7 @@
 		"R13 header.header-bar.z-10 > div.header-grid > button.header-title > span.header-title-line > span.col-start-2.truncate Tour items",
 		"R13 span#s1 Tour items"
 	],
-	"320-dark-hu/art-video-panel": [
-		"R11 p#c1-text "
-	],
+	"320-dark-hu/art-video-panel": ["R11 p#c1-text "],
 	"320-dark-hu/board-ask": [
 		"R1 div[data-testid=\"file-production-output\"] > button.file-open > span.file-card-text > span.file-name itinerary.pdf",
 		"R11 div[data-testid=\"composer-board-quote\"] > p.composer-quote-text ",
@@ -2054,37 +2091,27 @@
 		"R11 h2#c1-title ",
 		"R11 p#c1-text "
 	],
-	"320-dark-hu/chat-context": [
-		"R11 p#c1-text "
-	],
+	"320-dark-hu/chat-context": ["R11 p#c1-text "],
 	"320-dark-hu/chat-drop": [
 		"R1 div[data-testid=\"file-production-output\"] > button.file-open > span.file-card-text > span.file-name itinerary.pdf",
 		"R11 p#c1-text ",
 		"R5 div[data-testid=\"degraded-capabilities-banner\"] > button.btn-icon-bare.btn-sm "
 	],
-	"320-dark-hu/chat-empty": [
-		"R11 p#c1-text "
-	],
+	"320-dark-hu/chat-empty": ["R11 p#c1-text "],
 	"320-dark-hu/chat-error": [
 		"R1 div[data-testid=\"file-production-output\"] > button.file-open > span.file-card-text > span.file-name itinerary.pdf",
 		"R11 p#c1-text ",
 		"R5 div[data-testid=\"degraded-capabilities-banner\"] > button.btn-icon-bare.btn-sm "
 	],
-	"320-dark-hu/chat-error-reply": [
-		"R11 p#c1-text "
-	],
+	"320-dark-hu/chat-error-reply": ["R11 p#c1-text "],
 	"320-dark-hu/chat-evidence": [
 		"R11 p#c1-text ",
 		"R5 div.evidence-groups > section.evidence-group.evidence-group--reference > div.evidence-list > div.evidence-row > button.evidence-row-button ",
 		"R5 div.group.flex > div.message-actions > div.copy-action-row.flex > div.action-tooltip-container > button.btn-icon-bare.action-icon-btn ",
 		"R5 div.group.flex > div.message-actions > div.copy-action-row.flex > div.info-container > button.btn-icon-bare.action-icon-btn "
 	],
-	"320-dark-hu/chat-evidence~closed": [
-		"R11 p#c1-text "
-	],
-	"320-dark-hu/chat-follow-ups": [
-		"R11 p#c1-text "
-	],
+	"320-dark-hu/chat-evidence~closed": ["R11 p#c1-text "],
+	"320-dark-hu/chat-follow-ups": ["R11 p#c1-text "],
 	"320-dark-hu/chat-fork-marker": [
 		"R11 div[data-testid=\"fork-boundary-marker\"] > div.fork-boundary-content > a.fork-boundary-source ",
 		"R11 p#c1-text ",
@@ -2099,31 +2126,23 @@
 		"R11 p#c1-text ",
 		"R6 div[data-testid=\"instruction-suggestion\"] > span.instruction-suggestion__actions > button.instruction-suggestion__review active"
 	],
-	"320-dark-hu/chat-long-thread": [
-		"R11 p#c1-text "
-	],
+	"320-dark-hu/chat-long-thread": ["R11 p#c1-text "],
 	"320-dark-hu/chat-map-route": [
 		"R11 p#c1-text ",
 		"R13 div[data-testid=\"map-route-canvas\"] > div.maplibregl-canvas-container > canvas.maplibregl-canvas Map"
 	],
-	"320-dark-hu/chat-message-actions": [
-		"R11 p#c1-text "
-	],
+	"320-dark-hu/chat-message-actions": ["R11 p#c1-text "],
 	"320-dark-hu/chat-model-guide": [
 		"R1 div[data-testid=\"file-production-output\"] > button.file-open > span.file-card-text > span.file-name itinerary.pdf",
 		"R11 p#c1-text "
 	],
-	"320-dark-hu/chat-popups": [
-		"R11 p#c1-text "
-	],
+	"320-dark-hu/chat-popups": ["R11 p#c1-text "],
 	"320-dark-hu/chat-read-aloud": [
 		"R11 p#c1-text ",
 		"R13 header.header-bar.z-10 > div.header-grid > button.header-title > span.header-title-line > span.col-start-2.truncate Read aloud",
 		"R13 span#s1 Read aloud"
 	],
-	"320-dark-hu/chat-rich-markdown": [
-		"R11 p#c1-text "
-	],
+	"320-dark-hu/chat-rich-markdown": ["R11 p#c1-text "],
 	"320-dark-hu/chat-skill-draft": [
 		"R11 div[data-testid=\"assistant-message\"] > div.skill-draft-list > article.skill-draft-card > div.skill-draft-card__actions > button.skill-draft-card__primary ",
 		"R11 p#c1-text ",
@@ -2139,12 +2158,8 @@
 		"R5 div.artifact-card-body.artifact-card-checklist > ul.artifact-card-tickable > li > label.artifact-card-tick-row > input.checkbox ",
 		"R5 div[data-testid=\"degraded-capabilities-banner\"] > button.btn-icon-bare.btn-sm "
 	],
-	"320-dark-hu/chat-thinking": [
-		"R11 p#c1-text "
-	],
-	"320-dark-hu/chat-thinking-open": [
-		"R11 p#c1-text "
-	],
+	"320-dark-hu/chat-thinking": ["R11 p#c1-text "],
+	"320-dark-hu/chat-thinking-open": ["R11 p#c1-text "],
 	"320-dark-hu/chat-tool-rows-done": [
 		"R11 p#c1-text ",
 		"R5 div[data-testid=\"assistant-message\"] > div.evidence-shell > button.evidence-toggle ",
@@ -2168,9 +2183,7 @@
 		"R11 p#c1-text ",
 		"R5 div[data-testid=\"degraded-capabilities-banner\"] > button.btn-icon-bare.btn-sm "
 	],
-	"320-dark-hu/chat-write-confirm": [
-		"R11 p#c2-text "
-	],
+	"320-dark-hu/chat-write-confirm": ["R11 p#c2-text "],
 	"320-dark-hu/comp-attach": [
 		"R1 div[data-testid=\"file-production-output\"] > button.file-open > span.file-card-text > span.file-name itinerary.pdf",
 		"R11 p#c1-text "
@@ -2180,9 +2193,7 @@
 		"R11 p#c1-text ",
 		"R5 div[data-testid=\"degraded-capabilities-banner\"] > button.btn-icon-bare.btn-sm "
 	],
-	"320-dark-hu/comp-cloud-warning": [
-		"R11 p#c1-text "
-	],
+	"320-dark-hu/comp-cloud-warning": ["R11 p#c1-text "],
 	"320-dark-hu/comp-library-picker": [
 		"R1 div[data-testid=\"file-production-output\"] > button.file-open > span.file-card-text > span.file-name itinerary.pdf",
 		"R11 body > div.linked-document-backdrop > div.linked-document-picker > footer.linked-document-picker__footer > button.linked-document-picker__primary ",
@@ -2201,9 +2212,7 @@
 		"R6 button[data-testid=\"mark-continue\"] focus-visible",
 		"R6 button[data-testid=\"mark-continue\"] hover"
 	],
-	"320-dark-hu/comp-photo-mark~empty": [
-		"R11 p#c1-text "
-	],
+	"320-dark-hu/comp-photo-mark~empty": ["R11 p#c1-text "],
 	"320-dark-hu/comp-photo-preview": [
 		"R1 div[data-testid=\"file-production-output\"] > button.file-open > span.file-card-text > span.file-name itinerary.pdf",
 		"R11 p#c1-text "
@@ -2231,9 +2240,7 @@
 		"R11 p#c1-text ",
 		"R5 div[data-testid=\"degraded-capabilities-banner\"] > button.btn-icon-bare.btn-sm "
 	],
-	"320-dark-hu/composer-connections": [
-		"R11 p#c1-text "
-	],
+	"320-dark-hu/composer-connections": ["R11 p#c1-text "],
 	"320-dark-hu/composer-places": [
 		"R1 div[data-testid=\"file-production-output\"] > button.file-open > span.file-card-text > span.file-name itinerary.pdf",
 		"R11 p#c1-text "
@@ -2356,34 +2363,20 @@
 	"320-dark-hu/guide-shortcuts": [
 		"R1 div.drawn-spot > div.drawn-settings-card > div.stats > span.stat > span Beszélgetések"
 	],
-	"320-dark-hu/guide-show-me": [
-		"R11 p#c2-text "
-	],
+	"320-dark-hu/guide-show-me": ["R11 p#c2-text "],
 	"320-dark-hu/guide-top": [
 		"R1 div.drawn-spot > div.drawn-settings-card > div.stats > span.stat > span Beszélgetések"
 	],
-	"320-dark-hu/guide-try-it": [
-		"R11 p#c1-text "
-	],
+	"320-dark-hu/guide-try-it": ["R11 p#c1-text "],
 	"320-dark-hu/guide-your-things": [
 		"R1 div.drawn-spot > div.drawn-settings-card > div.stats > span.stat > span Beszélgetések"
 	],
-	"320-dark-hu/home-cards": [
-		"R11 p#c1-text "
-	],
-	"320-dark-hu/home-empty": [
-		"R11 p#c1-text "
-	],
-	"320-dark-hu/home-home": [
-		"R11 p#c1-text "
-	],
+	"320-dark-hu/home-cards": ["R11 p#c1-text "],
+	"320-dark-hu/home-empty": ["R11 p#c1-text "],
+	"320-dark-hu/home-home": ["R11 p#c1-text "],
 	"320-dark-hu/home-incognito": [],
-	"320-dark-hu/home-running": [
-		"R11 p#c1-text "
-	],
-	"320-dark-hu/home-week-data": [
-		"R11 p#c1-text "
-	],
+	"320-dark-hu/home-running": ["R11 p#c1-text "],
+	"320-dark-hu/home-week-data": ["R11 p#c1-text "],
 	"320-dark-hu/kb-bulk": [],
 	"320-dark-hu/kb-drop": [],
 	"320-dark-hu/kb-empty": [],
@@ -2423,10 +2416,7 @@
 		"R11 p#c1-text ",
 		"R11 p#c2-text "
 	],
-	"320-dark-hu/notices-feature-notes": [
-		"R11 p#c1-text ",
-		"R11 p#c2-text "
-	],
+	"320-dark-hu/notices-feature-notes": ["R11 p#c1-text ", "R11 p#c2-text "],
 	"320-dark-hu/notices-maintenance": [],
 	"320-dark-hu/notices-popups": [
 		"R1 div[data-testid=\"file-production-output\"] > button.file-open > span.file-card-text > span.file-name itinerary.pdf",
@@ -2576,7 +2566,8 @@
 		"R1 div.card > div.setting-list > div.setting > div.setting-text > p.setting-help dokumentumaidról,",
 		"R1 div.setting-list > div.setting.setting--stack > div.setting-control > div.seg.seg--sliding > button.seg-option Automatikus",
 		"R11 section[data-testid=\"connections-locality\"] > div.privacy-text > p.privacy-summary ",
-		"R14 LOCAL/api/connections:0 Failed to load resource: the server responded with a status of # (Internal Server Error)"
+		"R14 LOCAL/api/connections:0 Failed to load resource: the server responded with a status of # (Internal Server Error)",
+		"R5 a[data-testid=\"activity-open\"] "
 	],
 	"320-dark-hu/set-connections-loading": [
 		"R1 div.card > div.setting-list > div.setting > div.setting-text > p.setting-help beszélgetésben",
@@ -2588,9 +2579,7 @@
 		"R11 section[data-testid=\"connections-locality\"] > div.privacy-text > p.privacy-summary ",
 		"R5 a[data-testid=\"activity-open\"] "
 	],
-	"320-dark-hu/set-import": [
-		"R11 p#c1-text "
-	],
+	"320-dark-hu/set-import": ["R11 p#c1-text "],
 	"320-dark-hu/set-instructions": [
 		"R1 div.card > div.setting-list > div.setting > div.setting-text > p.setting-help beszélgetésben",
 		"R1 div.card > div.setting-list > div.setting > div.setting-text > p.setting-help beszélgetéseid,",
@@ -2763,17 +2752,13 @@
 		"R1 div[data-testid=\"file-production-output\"] > button.file-open > span.file-card-text > span.file-name itinerary.pdf",
 		"R11 p#c1-text "
 	],
-	"320-dark-hu/shell-campaign-slide-2": [
-		"R11 p#c1-text "
-	],
+	"320-dark-hu/shell-campaign-slide-2": ["R11 p#c1-text "],
 	"320-dark-hu/shell-degraded-banner": [
 		"R1 div[data-testid=\"file-production-output\"] > button.file-open > span.file-card-text > span.file-name itinerary.pdf",
 		"R11 p#c1-text ",
 		"R5 div[data-testid=\"degraded-capabilities-banner\"] > button.btn-icon-bare.btn-sm "
 	],
-	"320-dark-hu/shell-header-menu": [
-		"R11 p#c1-text "
-	],
+	"320-dark-hu/shell-header-menu": ["R11 p#c1-text "],
 	"320-dark-hu/shell-incognito-chat": [],
 	"320-dark-hu/shell-logout-confirm": [
 		"R1 div[data-testid=\"file-production-output\"] > button.file-open > span.file-card-text > span.file-name itinerary.pdf",
@@ -2781,6 +2766,7 @@
 	],
 	"320-dark-hu/shell-search-empty": [
 		"R1 div[data-testid=\"file-production-output\"] > button.file-open > span.file-card-text > span.file-name itinerary.pdf",
+		"R11 button#workspace-search-result-document-UUID > span.list-text > span.search-row-title > span.chip.chip--status ",
 		"R11 div.search-row > button.list-row.list-row--option > span.list-text > span.search-row-title > span.chip.chip--status ",
 		"R11 p#c1-text "
 	],
@@ -2788,9 +2774,7 @@
 		"R1 div[data-testid=\"file-production-output\"] > button.file-open > span.file-card-text > span.file-name itinerary.pdf",
 		"R11 p#c1-text "
 	],
-	"320-dark-hu/shell-sidebar-empty": [
-		"R11 p#c1-text "
-	],
+	"320-dark-hu/shell-sidebar-empty": ["R11 p#c1-text "],
 	"320-dark-hu/shell-sidebar-move-menu": [
 		"R1 div[data-testid=\"file-production-output\"] > button.file-open > span.file-card-text > span.file-name itinerary.pdf",
 		"R11 p#c1-text "
@@ -2830,9 +2814,7 @@
 		"R1 div[data-testid=\"file-production-output\"] > button.file-open > span.file-card-text > span.file-name itinerary.pdf",
 		"R11 p#c1-text "
 	],
-	"320-dark-hu/slides-release": [
-		"R11 p#c1-text "
-	],
+	"320-dark-hu/slides-release": ["R11 p#c1-text "],
 	"320-dark-hu/slides-slides": [
 		"R11 div.campaign-setup > div.setting.setting--center > div.setting-control > div.seg > button.seg-option "
 	],
@@ -2880,9 +2862,7 @@
 		"R5 button#adv-DOCUMENT_EXTRACTION_WORKER_ENABLED "
 	],
 	"390-dark-hu/adm-scroll-ai-tasks": [],
-	"390-dark-hu/adm-scroll-ai-tasks~s1": [
-		"R5 select#ATLAS_V3_OUTLINE_MODEL "
-	],
+	"390-dark-hu/adm-scroll-ai-tasks~s1": ["R5 select#ATLAS_V3_OUTLINE_MODEL "],
 	"390-dark-hu/adm-scroll-ai-tasks~s2": [
 		"R11 section.card > div.sys-row-control > span.sys-row-control > button.btn-secondary.btn-sm > span.chip.chip--status ",
 		"R5 select#HINDSIGHT_CURATION_MODEL "
@@ -2979,12 +2959,8 @@
 	"390-dark-hu/admin-users": [
 		"R11 section[data-testid=\"admin-users-pane\"] > div.mt-4.mb-3 > div.seg.seg--sliding > button.seg-option "
 	],
-	"390-dark-hu/art-app": [
-		"R11 p#c1-text "
-	],
-	"390-dark-hu/art-app-history": [
-		"R11 p#c1-text "
-	],
+	"390-dark-hu/art-app": ["R11 p#c1-text "],
+	"390-dark-hu/art-app-history": ["R11 p#c1-text "],
 	"390-dark-hu/art-canvas-conflict": [
 		"R11 div[data-testid=\"canvas-conflict\"] > span.notice-text ",
 		"R11 div[data-testid=\"canvas-sticky\"] > div.text-field > div.text-field__text.text-field__text--empty ",
@@ -2995,9 +2971,7 @@
 		"R11 p#c1-text ",
 		"R14 LOCAL/api/artifacts/UUID/body?conversationId=UUID:0 Failed to load resource: the server responded with a status of # (Not Found)"
 	],
-	"390-dark-hu/art-canvas-download": [
-		"R11 p#c1-text "
-	],
+	"390-dark-hu/art-canvas-download": ["R11 p#c1-text "],
 	"390-dark-hu/art-canvas-draw": [
 		"R11 p#c1-text ",
 		"R9 button[data-testid=\"canvas-ink-blue\"] > span.swatch var(--tone) in .swatch"
@@ -3029,27 +3003,13 @@
 		"R11 p#c1-text ",
 		"R14 LOCAL/api/artifacts/UUID/body?conversationId=UUID:0 Failed to load resource: the server responded with a status of # (Payload Too Large)"
 	],
-	"390-dark-hu/art-document-change": [
-		"R11 p#c1-text "
-	],
-	"390-dark-hu/art-document-comments": [
-		"R11 p#c1-text "
-	],
-	"390-dark-hu/art-document-delete": [
-		"R11 p#c1-text "
-	],
-	"390-dark-hu/art-document-download": [
-		"R11 p#c1-text "
-	],
-	"390-dark-hu/art-file-menu": [
-		"R11 p#c1-text "
-	],
-	"390-dark-hu/art-file-text": [
-		"R11 p#c1-text "
-	],
-	"390-dark-hu/art-image-history": [
-		"R11 p#c1-text "
-	],
+	"390-dark-hu/art-document-change": ["R11 p#c1-text "],
+	"390-dark-hu/art-document-comments": ["R11 p#c1-text "],
+	"390-dark-hu/art-document-delete": ["R11 p#c1-text "],
+	"390-dark-hu/art-document-download": ["R11 p#c1-text "],
+	"390-dark-hu/art-file-menu": ["R11 p#c1-text "],
+	"390-dark-hu/art-file-text": ["R11 p#c1-text "],
+	"390-dark-hu/art-image-history": ["R11 p#c1-text "],
 	"390-dark-hu/art-image-marks": [
 		"R11 button[data-testid=\"image-body-after\"] ",
 		"R11 button[data-testid=\"mark-continue\"] ",
@@ -3073,12 +3033,8 @@
 		"R5 div.group.flex > div.message-actions > div.copy-action-row.flex > div.info-container > button.btn-icon-bare.action-icon-btn ",
 		"R5 div[data-testid=\"degraded-capabilities-banner\"] > button.btn-icon-bare.btn-sm "
 	],
-	"390-dark-hu/art-panel-empty": [
-		"R11 p#c1-text "
-	],
-	"390-dark-hu/art-panel-list": [
-		"R11 p#c1-text "
-	],
+	"390-dark-hu/art-panel-empty": ["R11 p#c1-text "],
+	"390-dark-hu/art-panel-list": ["R11 p#c1-text "],
 	"390-dark-hu/art-tour-app": [
 		"R11 p#c1-text ",
 		"R13 div#svelte Tour items",
@@ -3104,22 +3060,14 @@
 		"R13 header.header-bar.z-10 > div.header-grid > button.header-title > span.header-title-line > span.col-start-2.truncate Tour items",
 		"R13 span#s1 Tour items"
 	],
-	"390-dark-hu/art-video-panel": [
-		"R11 p#c1-text "
-	],
+	"390-dark-hu/art-video-panel": ["R11 p#c1-text "],
 	"390-dark-hu/board-ask": [
 		"R11 div[data-testid=\"composer-board-quote\"] > p.composer-quote-text ",
 		"R11 p#c1-text "
 	],
-	"390-dark-hu/board-history": [
-		"R11 p#c1-text "
-	],
-	"390-dark-hu/board-landing": [
-		"R11 p#c1-text "
-	],
-	"390-dark-hu/board-notes": [
-		"R11 p#c1-text "
-	],
+	"390-dark-hu/board-history": ["R11 p#c1-text "],
+	"390-dark-hu/board-landing": ["R11 p#c1-text "],
+	"390-dark-hu/board-notes": ["R11 p#c1-text "],
 	"390-dark-hu/chat-ask-card": [
 		"R11 p#c1-text ",
 		"R5 button[data-testid=\"ask-option\"] "
@@ -3129,23 +3077,17 @@
 		"R11 h2#c1-title ",
 		"R11 p#c1-text "
 	],
-	"390-dark-hu/chat-context": [
-		"R11 p#c1-text "
-	],
+	"390-dark-hu/chat-context": ["R11 p#c1-text "],
 	"390-dark-hu/chat-drop": [
 		"R11 p#c1-text ",
 		"R5 div[data-testid=\"degraded-capabilities-banner\"] > button.btn-icon-bare.btn-sm "
 	],
-	"390-dark-hu/chat-empty": [
-		"R11 p#c1-text "
-	],
+	"390-dark-hu/chat-empty": ["R11 p#c1-text "],
 	"390-dark-hu/chat-error": [
 		"R11 p#c1-text ",
 		"R5 div[data-testid=\"degraded-capabilities-banner\"] > button.btn-icon-bare.btn-sm "
 	],
-	"390-dark-hu/chat-error-reply": [
-		"R11 p#c1-text "
-	],
+	"390-dark-hu/chat-error-reply": ["R11 p#c1-text "],
 	"390-dark-hu/chat-evidence": [
 		"R11 p#c1-text ",
 		"R5 button#copy-button-UUID ",
@@ -3156,12 +3098,8 @@
 		"R5 div.group.flex > div.message-actions > div.copy-action-row.flex > div.action-tooltip-container > button.btn-icon-bare.action-icon-btn ",
 		"R5 div.group.flex > div.message-actions > div.copy-action-row.flex > div.info-container > button.btn-icon-bare.action-icon-btn "
 	],
-	"390-dark-hu/chat-evidence~closed": [
-		"R11 p#c1-text "
-	],
-	"390-dark-hu/chat-follow-ups": [
-		"R11 p#c1-text "
-	],
+	"390-dark-hu/chat-evidence~closed": ["R11 p#c1-text "],
+	"390-dark-hu/chat-follow-ups": ["R11 p#c1-text "],
 	"390-dark-hu/chat-fork-marker": [
 		"R11 div[data-testid=\"fork-boundary-marker\"] > div.fork-boundary-content > a.fork-boundary-source ",
 		"R11 p#c1-text "
@@ -3176,30 +3114,20 @@
 		"R11 p#c1-text ",
 		"R6 div[data-testid=\"instruction-suggestion\"] > span.instruction-suggestion__actions > button.instruction-suggestion__review active"
 	],
-	"390-dark-hu/chat-long-thread": [
-		"R11 p#c1-text "
-	],
+	"390-dark-hu/chat-long-thread": ["R11 p#c1-text "],
 	"390-dark-hu/chat-map-route": [
 		"R11 p#c1-text ",
 		"R13 div[data-testid=\"map-route-canvas\"] > div.maplibregl-canvas-container > canvas.maplibregl-canvas Map"
 	],
-	"390-dark-hu/chat-message-actions": [
-		"R11 p#c1-text "
-	],
-	"390-dark-hu/chat-model-guide": [
-		"R11 p#c1-text "
-	],
-	"390-dark-hu/chat-popups": [
-		"R11 p#c1-text "
-	],
+	"390-dark-hu/chat-message-actions": ["R11 p#c1-text "],
+	"390-dark-hu/chat-model-guide": ["R11 p#c1-text "],
+	"390-dark-hu/chat-popups": ["R11 p#c1-text "],
 	"390-dark-hu/chat-read-aloud": [
 		"R11 p#c1-text ",
 		"R13 header.header-bar.z-10 > div.header-grid > button.header-title > span.header-title-line > span.col-start-2.truncate Read aloud",
 		"R13 span#s1 Read aloud"
 	],
-	"390-dark-hu/chat-rich-markdown": [
-		"R11 p#c1-text "
-	],
+	"390-dark-hu/chat-rich-markdown": ["R11 p#c1-text "],
 	"390-dark-hu/chat-skill-draft": [
 		"R11 div[data-testid=\"assistant-message\"] > div.skill-draft-list > article.skill-draft-card > div.skill-draft-card__actions > button.skill-draft-card__primary ",
 		"R11 p#c1-text ",
@@ -3215,12 +3143,8 @@
 		"R5 div.artifact-card-body.artifact-card-checklist > ul.artifact-card-tickable > li > label.artifact-card-tick-row > input.checkbox ",
 		"R5 div[data-testid=\"degraded-capabilities-banner\"] > button.btn-icon-bare.btn-sm "
 	],
-	"390-dark-hu/chat-thinking": [
-		"R11 p#c1-text "
-	],
-	"390-dark-hu/chat-thinking-open": [
-		"R11 p#c1-text "
-	],
+	"390-dark-hu/chat-thinking": ["R11 p#c1-text "],
+	"390-dark-hu/chat-thinking-open": ["R11 p#c1-text "],
 	"390-dark-hu/chat-tool-rows-done": [
 		"R11 p#c1-text ",
 		"R5 div[data-testid=\"assistant-message\"] > div.evidence-shell > button.evidence-toggle ",
@@ -3245,19 +3169,13 @@
 		"R11 p#c1-text ",
 		"R5 div[data-testid=\"degraded-capabilities-banner\"] > button.btn-icon-bare.btn-sm "
 	],
-	"390-dark-hu/chat-write-confirm": [
-		"R11 p#c2-text "
-	],
-	"390-dark-hu/comp-attach": [
-		"R11 p#c1-text "
-	],
+	"390-dark-hu/chat-write-confirm": ["R11 p#c2-text "],
+	"390-dark-hu/comp-attach": ["R11 p#c1-text "],
 	"390-dark-hu/comp-chip": [
 		"R11 p#c1-text ",
 		"R5 div[data-testid=\"degraded-capabilities-banner\"] > button.btn-icon-bare.btn-sm "
 	],
-	"390-dark-hu/comp-cloud-warning": [
-		"R11 p#c1-text "
-	],
+	"390-dark-hu/comp-cloud-warning": ["R11 p#c1-text "],
 	"390-dark-hu/comp-library-picker": [
 		"R11 body > div.linked-document-backdrop > div.linked-document-picker > footer.linked-document-picker__footer > button.linked-document-picker__primary ",
 		"R11 p#c1-text ",
@@ -3274,53 +3192,33 @@
 		"R6 button[data-testid=\"mark-continue\"] focus-visible",
 		"R6 button[data-testid=\"mark-continue\"] hover"
 	],
-	"390-dark-hu/comp-photo-mark~empty": [
-		"R11 p#c1-text "
-	],
-	"390-dark-hu/comp-photo-preview": [
-		"R11 p#c1-text "
-	],
+	"390-dark-hu/comp-photo-mark~empty": ["R11 p#c1-text "],
+	"390-dark-hu/comp-photo-preview": ["R11 p#c1-text "],
 	"390-dark-hu/comp-queued": [
 		"R11 p#c1-text ",
 		"R5 div.artifact-card-body.artifact-card-checklist > ul.artifact-card-tickable > li > label.artifact-card-tick-row > input.checkbox ",
 		"R5 div[data-testid=\"degraded-capabilities-banner\"] > button.btn-icon-bare.btn-sm "
 	],
-	"390-dark-hu/comp-skills-picker": [
-		"R11 p#c1-text "
-	],
+	"390-dark-hu/comp-skills-picker": ["R11 p#c1-text "],
 	"390-dark-hu/comp-slash": [
 		"R11 p#c1-text ",
 		"R5 div[data-testid=\"degraded-capabilities-banner\"] > button.btn-icon-bare.btn-sm "
 	],
-	"390-dark-hu/comp-style-submenu": [
-		"R11 p#c1-text "
-	],
+	"390-dark-hu/comp-style-submenu": ["R11 p#c1-text "],
 	"390-dark-hu/composer-composer": [
 		"R11 p#c1-text ",
 		"R5 div[data-testid=\"degraded-capabilities-banner\"] > button.btn-icon-bare.btn-sm "
 	],
-	"390-dark-hu/composer-connections": [
-		"R11 p#c1-text "
-	],
-	"390-dark-hu/composer-places": [
-		"R11 p#c1-text "
-	],
-	"390-dark-hu/composer-tools": [
-		"R11 p#c1-text "
-	],
+	"390-dark-hu/composer-connections": ["R11 p#c1-text "],
+	"390-dark-hu/composer-places": ["R11 p#c1-text "],
+	"390-dark-hu/composer-tools": ["R11 p#c1-text "],
 	"390-dark-hu/document-ask": [
 		"R11 div[data-testid=\"composer-passage-quote\"] > p.composer-quote-text ",
 		"R11 p#c1-text "
 	],
-	"390-dark-hu/document-history": [
-		"R11 p#c1-text "
-	],
-	"390-dark-hu/document-landing": [
-		"R11 p#c1-text "
-	],
-	"390-dark-hu/document-notes": [
-		"R11 p#c1-text "
-	],
+	"390-dark-hu/document-history": ["R11 p#c1-text "],
+	"390-dark-hu/document-landing": ["R11 p#c1-text "],
+	"390-dark-hu/document-notes": ["R11 p#c1-text "],
 	"390-dark-hu/edge-keyboard": [
 		"R11 p#c1-text ",
 		"R5 div[data-testid=\"degraded-capabilities-banner\"] > button.btn-icon-bare.btn-sm "
@@ -3334,19 +3232,13 @@
 		"R11 div.comparison-frame > table.text-comparison > thead > tr > th ",
 		"R11 p#c1-text "
 	],
-	"390-dark-hu/files-file-panel": [
-		"R11 p#c1-text "
-	],
+	"390-dark-hu/files-file-panel": ["R11 p#c1-text "],
 	"390-dark-hu/files-file-restored": [
 		"R11 div[data-testid=\"toast-entry\"] > p.toast-text ",
 		"R11 p#c1-text "
 	],
-	"390-dark-hu/files-viewer": [
-		"R11 p#c1-text "
-	],
-	"390-dark-hu/files-viewer-broken": [
-		"R11 p#c1-text "
-	],
+	"390-dark-hu/files-viewer": ["R11 p#c1-text "],
+	"390-dark-hu/files-viewer-broken": ["R11 p#c1-text "],
 	"390-dark-hu/guide-account": [
 		"R1 div.drawn-spot > div.drawn-settings-card > div.stats > span.stat > span Beszélgetések",
 		"R11 div.drawn-spot > div.drawn-settings-card > div.stats > span.stat > span ",
@@ -3356,7 +3248,8 @@
 		"R1 div.drawn-spot > div.drawn-settings-card > div.stats > span.stat > span Beszélgetések"
 	],
 	"390-dark-hu/guide-knows-you": [
-		"R1 div.drawn-spot > div.drawn-settings-card > div.stats > span.stat > span Beszélgetések"
+		"R1 div.drawn-spot > div.drawn-settings-card > div.stats > span.stat > span Beszélgetések",
+		"R5 div[data-testid=\"guide-row\"] > button.guide-row__action.guide-row__action--show "
 	],
 	"390-dark-hu/guide-make": [
 		"R1 div.drawn-spot > div.drawn-settings-card > div.stats > span.stat > span Beszélgetések",
@@ -3407,34 +3300,20 @@
 	"390-dark-hu/guide-shortcuts": [
 		"R1 div.drawn-spot > div.drawn-settings-card > div.stats > span.stat > span Beszélgetések"
 	],
-	"390-dark-hu/guide-show-me": [
-		"R11 p#c2-text "
-	],
+	"390-dark-hu/guide-show-me": ["R11 p#c2-text "],
 	"390-dark-hu/guide-top": [
 		"R1 div.drawn-spot > div.drawn-settings-card > div.stats > span.stat > span Beszélgetések"
 	],
-	"390-dark-hu/guide-try-it": [
-		"R11 p#c1-text "
-	],
+	"390-dark-hu/guide-try-it": ["R11 p#c1-text "],
 	"390-dark-hu/guide-your-things": [
 		"R1 div.drawn-spot > div.drawn-settings-card > div.stats > span.stat > span Beszélgetések"
 	],
-	"390-dark-hu/home-cards": [
-		"R11 p#c1-text "
-	],
-	"390-dark-hu/home-empty": [
-		"R11 p#c1-text "
-	],
-	"390-dark-hu/home-home": [
-		"R11 p#c1-text "
-	],
+	"390-dark-hu/home-cards": ["R11 p#c1-text "],
+	"390-dark-hu/home-empty": ["R11 p#c1-text "],
+	"390-dark-hu/home-home": ["R11 p#c1-text "],
 	"390-dark-hu/home-incognito": [],
-	"390-dark-hu/home-running": [
-		"R11 p#c1-text "
-	],
-	"390-dark-hu/home-week-data": [
-		"R11 p#c1-text "
-	],
+	"390-dark-hu/home-running": ["R11 p#c1-text "],
+	"390-dark-hu/home-week-data": ["R11 p#c1-text "],
 	"390-dark-hu/kb-bulk": [],
 	"390-dark-hu/kb-drop": [],
 	"390-dark-hu/kb-empty": [],
@@ -3462,26 +3341,13 @@
 	"390-dark-hu/kb-row-menu": [],
 	"390-dark-hu/kb-section-index": [],
 	"390-dark-hu/kb-what-ai-sees": [],
-	"390-dark-hu/nav-phone-header": [
-		"R11 p#c1-text "
-	],
+	"390-dark-hu/nav-phone-header": ["R11 p#c1-text "],
 	"390-dark-hu/nav-project": [],
-	"390-dark-hu/nav-side-nav": [
-		"R11 p#c1-text "
-	],
-	"390-dark-hu/notices-draining": [
-		"R11 p#c1-text ",
-		"R11 p#c2-text "
-	],
-	"390-dark-hu/notices-feature-notes": [
-		"R11 p#c1-text ",
-		"R11 p#c2-text "
-	],
+	"390-dark-hu/nav-side-nav": ["R11 p#c1-text "],
+	"390-dark-hu/notices-draining": ["R11 p#c1-text ", "R11 p#c2-text "],
+	"390-dark-hu/notices-feature-notes": ["R11 p#c1-text ", "R11 p#c2-text "],
 	"390-dark-hu/notices-maintenance": [],
-	"390-dark-hu/notices-popups": [
-		"R11 p#c1-text ",
-		"R11 p#c2-text "
-	],
+	"390-dark-hu/notices-popups": ["R11 p#c1-text ", "R11 p#c2-text "],
 	"390-dark-hu/prefs-account": [],
 	"390-dark-hu/prefs-connections": [
 		"R11 section[data-testid=\"connections-empty\"] > p.text-sm.text-text-secondary ",
@@ -3570,9 +3436,7 @@
 		"R11 section[data-testid=\"connections-locality\"] > div.privacy-text > p.privacy-summary ",
 		"R5 a[data-testid=\"activity-open\"] "
 	],
-	"390-dark-hu/set-import": [
-		"R11 p#c1-text "
-	],
+	"390-dark-hu/set-import": ["R11 p#c1-text "],
 	"390-dark-hu/set-instructions": [],
 	"390-dark-hu/set-password-error": [],
 	"390-dark-hu/set-picture": [],
@@ -3618,9 +3482,7 @@
 	"390-dark-hu/set-twostep-code": [],
 	"390-dark-hu/set-twostep-disable": [],
 	"390-dark-hu/set-twostep-newcodes": [],
-	"390-dark-hu/shell-account-menu": [
-		"R11 p#c1-text "
-	],
+	"390-dark-hu/shell-account-menu": ["R11 p#c1-text "],
 	"390-dark-hu/shell-campaign-slide-2": [
 		"R11 p#c1-text ",
 		"R11 section.dialog.dialog--flush > div.campaign-pane > article > div.campaign-copy > h3.campaign-slide-title ",
@@ -3630,42 +3492,22 @@
 		"R11 p#c1-text ",
 		"R5 div[data-testid=\"degraded-capabilities-banner\"] > button.btn-icon-bare.btn-sm "
 	],
-	"390-dark-hu/shell-header-menu": [
-		"R11 p#c1-text "
-	],
+	"390-dark-hu/shell-header-menu": ["R11 p#c1-text "],
 	"390-dark-hu/shell-incognito-chat": [],
-	"390-dark-hu/shell-logout-confirm": [
-		"R11 p#c1-text "
-	],
+	"390-dark-hu/shell-logout-confirm": ["R11 p#c1-text "],
 	"390-dark-hu/shell-search-empty": [
 		"R11 button#workspace-search-result-document-UUID > span.list-text > span.search-row-title > span.chip.chip--status ",
 		"R11 div.search-row > button.list-row.list-row--option > span.list-text > span.search-row-title > span.chip.chip--status ",
 		"R11 p#c1-text "
 	],
-	"390-dark-hu/shell-search-none": [
-		"R11 p#c1-text "
-	],
-	"390-dark-hu/shell-sidebar-empty": [
-		"R11 p#c1-text "
-	],
-	"390-dark-hu/shell-sidebar-move-menu": [
-		"R11 p#c1-text "
-	],
-	"390-dark-hu/shell-sidebar-project-delete": [
-		"R11 p#c1-text "
-	],
-	"390-dark-hu/shell-sidebar-project-menu": [
-		"R11 p#c1-text "
-	],
-	"390-dark-hu/shell-sidebar-rename": [
-		"R11 p#c1-text "
-	],
-	"390-dark-hu/shell-sidebar-row-menu": [
-		"R11 p#c1-text "
-	],
-	"390-dark-hu/shell-sidebar-select": [
-		"R11 p#c1-text "
-	],
+	"390-dark-hu/shell-search-none": ["R11 p#c1-text "],
+	"390-dark-hu/shell-sidebar-empty": ["R11 p#c1-text "],
+	"390-dark-hu/shell-sidebar-move-menu": ["R11 p#c1-text "],
+	"390-dark-hu/shell-sidebar-project-delete": ["R11 p#c1-text "],
+	"390-dark-hu/shell-sidebar-project-menu": ["R11 p#c1-text "],
+	"390-dark-hu/shell-sidebar-rename": ["R11 p#c1-text "],
+	"390-dark-hu/shell-sidebar-row-menu": ["R11 p#c1-text "],
+	"390-dark-hu/shell-sidebar-select": ["R11 p#c1-text "],
 	"390-dark-hu/shell-signed-out": [
 		"R11 p#c1-text ",
 		"R11 p#c2-text ",
@@ -3676,12 +3518,8 @@
 		"R14 LOCAL/_app/immutable/chunks/BUNDLE.js sidebar.failedUpdateConversationPin ApiError: Controlled failure",
 		"R14 LOCAL/api/conversations/UUID:0 Failed to load resource: the server responded with a status of # (Internal Server Error)"
 	],
-	"390-dark-hu/slides-lightbox": [
-		"R11 p#c1-text "
-	],
-	"390-dark-hu/slides-release": [
-		"R11 p#c1-text "
-	],
+	"390-dark-hu/slides-lightbox": ["R11 p#c1-text "],
+	"390-dark-hu/slides-release": ["R11 p#c1-text "],
 	"390-dark-hu/slides-slides": [
 		"R11 div.campaign-setup > div.setting.setting--center > div.setting-control > div.seg > button.seg-option "
 	]
