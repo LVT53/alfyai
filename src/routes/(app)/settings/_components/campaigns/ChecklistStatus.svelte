@@ -46,7 +46,7 @@ function rowLabel(row: ChecklistFailureRow): string {
 >
 	<button
 		type="button"
-		class="checklist-summary"
+		class="btn-ghost w-full"
 		aria-expanded={expanded}
 		onclick={() => (userToggled = !expanded)}
 	>
@@ -91,7 +91,7 @@ function rowLabel(row: ChecklistFailureRow): string {
 						{#if row.slideIndex !== undefined}
 							<button
 								type="button"
-								class="check-row-target"
+								class="btn-secondary btn-sm btn-touch ml-auto"
 								onclick={() => onJumpToSlide?.(row.slideIndex ?? 0)}
 							>
 								{$t('admin.campaigns.slideNumber', { number: (row.slideIndex ?? 0) + 1 })}
@@ -127,34 +127,9 @@ function rowLabel(row: ChecklistFailureRow): string {
 		background: color-mix(in srgb, var(--danger) 6%, var(--surface-page));
 	}
 
-	.checklist-summary {
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-		width: 100%;
-		border: none;
-		background: none;
-		padding: 0.15rem 0;
-		color: var(--text-primary);
-		font: inherit;
-		text-align: left;
-		cursor: pointer;
-		border-radius: var(--radius-sm);
-	}
 
-	.checklist-summary:hover .checklist-text,
-	.checklist-summary:hover .checklist-chevron {
-		color: var(--text-primary);
-	}
 
-	.checklist-summary:hover .checklist-chevron {
-		opacity: 1;
-	}
 
-	.checklist-summary:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
-	}
 
 	.checklist-icon {
 		display: inline-flex;
@@ -239,31 +214,6 @@ function rowLabel(row: ChecklistFailureRow): string {
 		color: var(--text-muted);
 	}
 
-	.check-row-target {
-		margin-left: auto;
-		display: inline-flex;
-		align-items: center;
-		height: 24px;
-		padding: 0 0.5rem;
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-sm);
-		background: var(--surface-page);
-		color: var(--text-secondary);
-		font-size: var(--text-2xs);
-		white-space: nowrap;
-		cursor: pointer;
-		transition:
-			border-color var(--duration-standard) var(--ease-out),
-			color var(--duration-standard) var(--ease-out);
-	}
 
-	.check-row-target:hover {
-		border-color: color-mix(in srgb, var(--accent) 45%, transparent);
-		color: var(--accent);
-	}
 
-	.check-row-target:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
-	}
 </style>

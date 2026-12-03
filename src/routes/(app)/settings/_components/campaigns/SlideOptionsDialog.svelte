@@ -149,9 +149,9 @@ function toggleControl(control: string, checked: boolean) {
 			</p>
 			<div class="check-grid">
 				{#each ALLOWED_SETUP_CONTROLS as control (control)}
-					<label class="check-row">
+					<label class="check">
 						<input
-							type="checkbox"
+							type="checkbox" class="checkbox"
 							checked={setupControls.includes(control)}
 							disabled={!editable ||
 								(!setupControlsAllowed && !setupControls.includes(control))}
@@ -230,20 +230,4 @@ function toggleControl(control: string, checked: boolean) {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 
-	.check-row {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.45rem;
-		font-size: var(--text-2xs);
-		color: var(--text-secondary);
-		cursor: pointer;
-	}
-
-	.check-row input {
-		accent-color: var(--accent);
-	}
-
-	.check-row input:disabled {
-		cursor: not-allowed;
-	}
 </style>

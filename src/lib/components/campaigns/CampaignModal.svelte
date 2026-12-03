@@ -6,6 +6,11 @@ import {
 	Maximize2,
 	X,
 } from "@lucide/svelte";
+import { onMount } from "svelte";
+import {
+	isPhoneViewport,
+	watchPhoneViewport,
+} from "$lib/utils/viewport.svelte";
 import { fly } from "svelte/transition";
 import {
 	INTERNAL_ACTION_PREFIX,
@@ -46,6 +51,11 @@ import {
 type Theme = "system" | "light" | "dark";
 type UiLanguage = "en" | "hu";
 const slideFly = reducedMotionAware(fly);
+let phone = $state(false);
+onMount(() => {
+	phone = isPhoneViewport();
+	return watchPhoneViewport((value) => (phone = value));
+});
 
 type SetupPreferences = {
 	availableModels: Array<{ id: ModelId; displayName: string }>;
@@ -426,11 +436,13 @@ const campaignFocusTrap = focusTrap({
 
 <svelte:window onkeydown={handleKeydown} />
 
-<div class:layer={!inline} class:campaign-inline={inline}>
+<div class:layer={!inline} class:campaign-inline={inline} data-presentation={inline ? undefined : phone ? "fullSheet" : "centered"}>
 	<div class:layer-stage={!inline}>
 		{#if !inline}<div class="scrim"></div>{/if}
 		<section
 			class="dialog dialog--flush campaign-dialog"
+			class:dialog--sheet={!inline && phone}
+			class:dialog--full={!inline && phone}
 			class:preview-mobile={inline && previewVariant === 'mobile'}
 			role={!inline ? 'dialog' : undefined}
 			aria-modal={!inline ? 'true' : undefined}
@@ -493,7 +505,7 @@ const campaignFocusTrap = focusTrap({
 										disabled={settledImageKey !== currentImageKey || failedImageKey === currentImageKey}
 										onclick={enlargePicture}
 									>
-										<span><Maximize2 size={18} aria-hidden="true" /></span>
+										<span class="btn-icon"><Maximize2 size={18} aria-hidden="true" /></span>
 									</button>
 								</div>
 							{/if}
@@ -802,22 +814,6 @@ const campaignFocusTrap = focusTrap({
 		outline-offset: -3px;
 	}
 
-	.campaign-enlarge span {
-		display: grid;
-		width: 32px;
-		height: 32px;
-		place-items: center;
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-full);
-		background-color: color-mix(in srgb, var(--surface-page) 88%, transparent);
-		box-shadow: var(--shadow-sm);
-		color: var(--icon-primary);
-	}
-
-	.campaign-enlarge:is(:hover, :focus-visible) span {
-		background: var(--surface-page);
-	}
-
 	.campaign-copy {
 		padding: var(--space-md) 0;
 	}
@@ -879,24 +875,6 @@ const campaignFocusTrap = focusTrap({
 	}
 
 	@media (max-width: 640px) {
-		.layer:has(.campaign-dialog) {
-			overflow: hidden;
-		}
-
-		.layer-stage:has(.campaign-dialog) {
-			height: 100%;
-			min-height: 0;
-			align-items: end;
-			padding: 0;
-		}
-
-		.layer .campaign-dialog {
-			height: calc(100dvh - max(30px, env(safe-area-inset-top)));
-			max-width: none;
-			padding-bottom: env(safe-area-inset-bottom);
-			border-radius: var(--radius-dialog) var(--radius-dialog) 0 0;
-		}
-
 		.campaign-pane {
 			flex: 1;
 			overflow: hidden auto;

@@ -44,8 +44,8 @@ let {
 		{#each slides as slide, index (slide.localId)}
 			<button
 				type="button"
-				class="slide-item"
-				class:slide-item-active={index === activeIndex}
+				class="slide-item list-row list-row--option list-row--active-fill"
+				class:is-active={index === activeIndex}
 				aria-pressed={index === activeIndex}
 				data-testid="admin-campaign-slide-thumb"
 				onclick={() => onSelect(index)}
@@ -65,7 +65,7 @@ let {
 					{/if}
 					<span class="slide-title">{slide.title}</span>
 					{#if slide.isSetup && !slide.tag}
-						<span class="setup-tag">{$t('admin.campaigns.slideKind.setup')}</span>
+						<span class="chip chip--status chip--muted">{$t('admin.campaigns.slideKind.setup')}</span>
 					{/if}
 					{#if slide.failing}
 						<span class="slide-warning" title={$t('admin.campaigns.checklist.slideHasIssues')}>
@@ -75,7 +75,7 @@ let {
 				</span>
 				<!-- Under the title, not beside it: the column is too narrow to share a line with a word. -->
 				{#if slide.tag}
-					<span class="setup-tag slide-tag">{slide.tag}</span>
+					<span class="slide-tag chip chip--status chip--muted">{slide.tag}</span>
 				{/if}
 			</button>
 		{/each}
@@ -86,7 +86,7 @@ let {
 	</div>
 
 	{#if editable}
-		<button type="button" class="add-slide" onclick={onAdd}>
+		<button type="button" class="add-slide btn-secondary btn-sm btn-touch" onclick={onAdd}>
 			<Plus size={12} strokeWidth={2} aria-hidden="true" />
 			{$t('admin.campaigns.addSlide')}
 		</button>
@@ -124,35 +124,7 @@ let {
 		line-height: 1.5;
 	}
 
-	.slide-item {
-		display: flex;
-		flex-direction: column;
-		gap: 5px;
-		width: 100%;
-		padding: 0.5rem;
-		border: 1px solid transparent;
-		border-radius: var(--radius-md);
-		background: transparent;
-		text-align: left;
-		cursor: pointer;
-		transition:
-			background var(--duration-standard) var(--ease-out),
-			border-color var(--duration-standard) var(--ease-out);
-	}
-
-	.slide-item:hover {
-		background: var(--surface-elevated);
-	}
-
-	.slide-item-active {
-		border-color: var(--accent);
-		background: color-mix(in srgb, var(--accent) 6%, transparent);
-	}
-
-	.slide-item:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
-	}
+	.slide-item { flex-direction: column; align-items: stretch; }
 
 	.thumb {
 		display: block;
@@ -205,18 +177,6 @@ let {
 		color: var(--text-primary);
 	}
 
-	.setup-tag {
-		flex-shrink: 0;
-		font-size: 0.58rem;
-		font-weight: 600;
-
-		letter-spacing: 0.04em;
-		color: var(--text-muted);
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-sm);
-		padding: 0 3px;
-	}
-
 	.slide-tag {
 		align-self: flex-start;
 	}
@@ -225,34 +185,6 @@ let {
 		flex-shrink: 0;
 		display: inline-flex;
 		color: var(--danger);
-	}
-
-	.add-slide {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		gap: 0.3rem;
-		width: 100%;
-		height: 28px;
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-sm);
-		background: var(--surface-page);
-		color: var(--text-secondary);
-		font-size: var(--text-2xs);
-		cursor: pointer;
-		transition:
-			border-color var(--duration-standard) var(--ease-out),
-			color var(--duration-standard) var(--ease-out);
-	}
-
-	.add-slide:hover {
-		border-color: color-mix(in srgb, var(--accent) 45%, transparent);
-		color: var(--accent);
-	}
-
-	.add-slide:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
 	}
 
 	/* Stacked layout: the rail becomes a filmstrip instead of a column of
@@ -277,7 +209,7 @@ let {
 		.add-slide {
 			width: auto;
 			align-self: flex-start;
-			padding: 0 0.75rem;
+
 		}
 	}
 </style>
