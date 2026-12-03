@@ -583,11 +583,64 @@ describe("VideoPlayer", () => {
 		expect(
 			screen.getByRole("button", { name: "Belépés a teljes képernyőbe" }),
 		).toBeInTheDocument();
-		expect(screen.getByRole("slider")).toHaveAttribute("aria-label", "Pozíció");
+		expect(screen.getByRole("slider", { name: "Pozíció" })).toHaveAttribute(
+			"aria-label",
+			"Pozíció",
+		);
 		expect(
 			screen.getByRole("button", { name: "Ismétlés" }),
 		).toBeInTheDocument();
 		expect(screen.getByRole("button", { name: "Némítás" })).toBeInTheDocument();
 		expect(root()).toHaveAccessibleName("Harbour at dawn videólejátszó");
 	});
+});
+
+it("sets the clip speed and volume through accessible sliders", async () => {
+	render(VideoPlayer, PROPS);
+	const video = screen.getByTestId("video-player-media") as HTMLVideoElement;
+	const speed = screen.getByRole("slider", { name: "Playback speed" });
+	expect(speed).toHaveAttribute("aria-valuetext", "1×");
+	await fireEvent.input(speed, { target: { value: "5" } });
+	expect(video.playbackRate).toBe(1.5);
+	await fireEvent.click(screen.getByRole("button", { name: "Volume" }));
+	const volume = screen.getByRole("slider", { name: "Volume" });
+	await fireEvent.input(volume, { target: { value: "0" } });
+	expect(video.volume).toBe(0);
+	expect(video.muted).toBe(true);
+	await fireEvent.input(volume, { target: { value: "100" } });
+	expect(video.volume).toBe(1);
+	expect(video.muted).toBe(false);
+});
+
+it("keeps the transport available during slider use and after pausing", async () => {
+	vi.useFakeTimers();
+	try {
+		render(VideoPlayer, PROPS);
+		const group = screen.getByTestId("video-player");
+		const controls = group.querySelector(".video-player-controls");
+		const speed = screen.getByRole("slider", { name: "Playback speed" });
+		await fireEvent.click(screen.getByTestId("video-player-toggle"));
+		await fireEvent.pointerDown(speed);
+		await fireEvent.pointerLeave(group);
+		await vi.advanceTimersByTimeAsync(3100);
+		expect(controls).not.toHaveClass("controls-hidden");
+		await fireEvent.pointerUp(window);
+		await vi.advanceTimersByTimeAsync(3100);
+		expect(controls).toHaveClass("controls-hidden");
+		await fireEvent.keyDown(speed, { key: "ArrowRight" });
+		await vi.advanceTimersByTimeAsync(3100);
+		expect(controls).not.toHaveClass("controls-hidden");
+		await fireEvent.click(screen.getByRole("button", { name: "Volume" }));
+		await fireEvent.pointerLeave(group);
+		await vi.advanceTimersByTimeAsync(3100);
+		expect(controls).not.toHaveClass("controls-hidden");
+		await fireEvent.keyDown(screen.getByRole("slider", { name: "Volume" }), {
+			key: "Escape",
+		});
+		await fireEvent.click(screen.getByTestId("video-player-toggle"));
+		await vi.advanceTimersByTimeAsync(3100);
+		expect(controls).not.toHaveClass("controls-hidden");
+	} finally {
+		vi.useRealTimers();
+	}
 });

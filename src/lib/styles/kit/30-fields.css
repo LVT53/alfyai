@@ -233,6 +233,10 @@
 	cursor: pointer;
 }
 
+.range--touch {
+	min-height: 44px;
+}
+
 .field-dropzone {
 	display: flex;
 	width: 100%;

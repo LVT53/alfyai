@@ -3,8 +3,7 @@
 // panel's body, so the keyboard map, the loop default and the one-clip rule
 // live once.
 //
-// It starts on the poster (no autoplay). The player is ONE Tab stop and the
-// scrubber and its two buttons are the stops inside it; a click on the clip
+// It starts on the poster (no autoplay). The player is ONE Tab stop with its sliders and buttons inside it; a click on the clip
 // focuses the player, so the keyboard map works after a click (the group is not
 // a trap: Tab still leaves it). Leaving the page pauses the clip (the unmount
 // teardown) and a fresh mount starts on the poster again.
@@ -13,6 +12,9 @@
 // L loop, F fullscreen (the same toggle as its button). A click toggles play; a
 // double click toggles fullscreen. Nothing here animates a size or a position;
 // the one fade is a control's opacity, gone under `prefers-reduced-motion`.
+import Gauge from "@lucide/svelte/icons/gauge";
+import { tick } from "svelte";
+import { uiLanguage } from "$lib/stores/settings";
 import Maximize2 from "@lucide/svelte/icons/maximize-2";
 import Minimize2 from "@lucide/svelte/icons/minimize-2";
 import Pause from "@lucide/svelte/icons/pause";
@@ -54,6 +56,88 @@ let videoEl = $state<HTMLVideoElement | null>(null);
 let playing = $state(false);
 let loop = $state(true);
 let muted = $state(false);
+const rates = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2];
+let speed = $state(1);
+const speedLabel = $derived(`${speed.toLocaleString($uiLanguage)}×`);
+let volume = $state(1);
+let lastAudibleVolume = 1;
+let volumeOpen = $state(false);
+let volumeTrigger = $state<HTMLButtonElement>();
+let volumeSlider = $state<HTMLInputElement>();
+let controlsHidden = $state(false);
+let hovering = $state(false);
+let keyboardControl = $state(false);
+let adjusting = $state(false);
+let revealOnly = false;
+let hideTimer: number | undefined;
+
+function showControls() {
+	window.clearTimeout(hideTimer);
+	controlsHidden = false;
+	if (
+		playing &&
+		!keyboardControl &&
+		!adjusting &&
+		!volumeOpen &&
+		(isFullscreen || !hovering)
+	) {
+		hideTimer = window.setTimeout(() => {
+			controlsHidden = true;
+		}, 3000);
+	}
+}
+
+$effect(() => {
+	showControls();
+	return () => window.clearTimeout(hideTimer);
+});
+
+function onPointerMove(event: PointerEvent) {
+	hovering = event.pointerType !== "touch";
+	showControls();
+}
+
+function onPlayerPointerDown(event: PointerEvent) {
+	keyboardControl = false;
+	adjusting = event.target instanceof HTMLInputElement;
+	revealOnly =
+		event.pointerType === "touch" && event.target === videoEl && controlsHidden;
+	showControls();
+}
+
+async function toggleVolumePopup() {
+	volumeOpen = !volumeOpen;
+	if (volumeOpen) {
+		await tick();
+		volumeSlider?.focus();
+	}
+}
+
+function dismissVolume(event: PointerEvent | FocusEvent) {
+	const target = event.target;
+	if (
+		volumeOpen &&
+		target instanceof Node &&
+		!volumeTrigger?.contains(target) &&
+		!volumeSlider?.parentElement?.contains(target)
+	) {
+		volumeOpen = false;
+	}
+}
+
+function syncVolume() {
+	if (!videoEl) return;
+	volume = videoEl.volume;
+	muted = videoEl.muted;
+	if (volume > 0) lastAudibleVolume = volume;
+}
+
+function setVolume(value: number) {
+	if (!videoEl) return;
+	videoEl.volume = Math.min(1, Math.max(0, value));
+	videoEl.muted = videoEl.volume === 0;
+	syncVolume();
+}
 /** This player is the document's fullscreen element, kept true by `fullscreenchange`. */
 let isFullscreen = $state(false);
 /** The clip's clock, its length and how far the browser has buffered, in ms. */
@@ -193,6 +277,10 @@ function focusPlayer(): void {
  * click ends where it started and in fullscreen.
  */
 function handleClick(): void {
+	if (revealOnly) {
+		revealOnly = false;
+		return;
+	}
 	void togglePlay();
 }
 
@@ -243,14 +331,15 @@ function handleScrub(event: Event): void {
 function changeVolume(delta: number): void {
 	const el = videoEl;
 	if (!el) return;
-	el.volume = Math.min(1, Math.max(0, el.volume + delta));
+	setVolume((el.muted ? 0 : el.volume) + delta);
 }
 
 function toggleMute(): void {
 	const el = videoEl;
 	if (!el) return;
-	muted = !muted;
-	el.muted = muted;
+	if (el.muted && el.volume === 0) el.volume = lastAudibleVolume;
+	el.muted = !el.muted;
+	syncVolume();
 	announcement = muted
 		? $t("artifacts.video.player.muted")
 		: $t("artifacts.video.player.unmuted");
@@ -266,6 +355,30 @@ function toggleLoop(): void {
 }
 
 function handleKeydown(event: KeyboardEvent): void {
+	keyboardControl = event.target !== playerEl;
+	showControls();
+	if (event.key === "Escape" && volumeOpen) {
+		event.preventDefault();
+		event.stopPropagation();
+		volumeOpen = false;
+		volumeTrigger?.focus();
+		return;
+	}
+	if (
+		event.target instanceof HTMLInputElement &&
+		event.target.classList.contains("range") &&
+		[
+			"ArrowLeft",
+			"ArrowRight",
+			"ArrowUp",
+			"ArrowDown",
+			"Home",
+			"End",
+			"PageUp",
+			"PageDown",
+		].includes(event.key)
+	)
+		return;
 	// A focused control keeps its own activation keys: Enter AND Space. Eating
 	// Space here used to press Fullscreen and play the clip at once, because
 	// `preventDefault()` stops the button's own activation but not ours.
@@ -372,6 +485,9 @@ const poster = $derived(
 );
 </script>
 
+<svelte:window onpointerup={() => adjusting = false} onpointercancel={() => adjusting = false}
+	onpointerdown={dismissVolume} onfocusin={dismissVolume} />
+
 <!-- The player is one labelled group and one Tab stop: a press on the clip
      focuses it, so the keyboard map works straight after a click, while a button
      inside it keeps its own focus and its own Enter/Space. Tab still leaves it. -->
@@ -386,6 +502,14 @@ const poster = $derived(
 	aria-label={$t('artifacts.video.player.label', { title })}
 	aria-describedby={helpId}
 	onkeydown={handleKeydown}
+	onpointerdowncapture={onPlayerPointerDown}
+	onpointermove={onPointerMove}
+	onpointerleave={() => { hovering = false; showControls(); }}
+	onfocusin={(event) => {
+		keyboardControl = event.target instanceof HTMLElement && event.target !== playerEl && event.target.matches(':focus-visible') && !adjusting;
+		showControls();
+	}}
+	onfocusout={() => keyboardControl = false}
 >
 	<video
 		bind:this={videoEl}
@@ -399,10 +523,11 @@ const poster = $derived(
 		preload="metadata"
 		aria-label={title}
 		onpointerdown={focusPlayer}
+		onvolumechange={syncVolume}
 		onplay={handlePlay}
 		onpause={handlePause}
 		onended={handleEnded}
-		onloadedmetadata={() => { syncTime({ force: true }); onMediaReady?.(); }}
+		onloadedmetadata={() => { if (videoEl) videoEl.playbackRate = speed; syncTime({ force: true }); onMediaReady?.(); }}
 		onerror={onMediaError}
 		ondurationchange={() => syncTime()}
 		ontimeupdate={() => syncTime()}
@@ -411,8 +536,8 @@ const poster = $derived(
 		onclick={handleClick}
 		ondblclick={handleDoubleClick}
 	></video>
-	<div class="video-player-controls">
-		<!-- The scrubber is always visible: a click or a drag seeks, the browser's
+	<div class="video-player-controls" class:controls-hidden={controlsHidden}>
+		<!-- With the controls visible, a click or a drag seeks, the browser's
 		     own range input carries the touch/keyboard behaviour, and the track
 		     under it shows the position and the buffered range. -->
 		<div
@@ -487,11 +612,7 @@ const poster = $derived(
 				aria-pressed={muted}
 				onclick={() => toggleMute()}
 			>
-				{#if muted}
-					<VolumeX size={16} strokeWidth={2} aria-hidden="true" />
-				{:else}
-					<Volume2 size={16} strokeWidth={2} aria-hidden="true" />
-				{/if}
+				<VolumeX size={16} strokeWidth={2} aria-hidden="true" />
 			</button>
 			<span class="video-player-grow"></span>
 			<button
@@ -510,6 +631,32 @@ const poster = $derived(
 				{/if}
 			</button>
 		</div>
+		<div class="video-player-adjustments">
+			<Gauge size={16} aria-hidden="true" />
+			<input type="range" class="range range--touch min-w-0 flex-1" min="0" max={rates.length - 1} step="1"
+				value={rates.indexOf(speed)} aria-label={$t('artifacts.video.player.speed')} aria-valuetext={speedLabel}
+				oninput={(event) => {
+					speed = rates[event.currentTarget.valueAsNumber];
+					if (videoEl) videoEl.playbackRate = speed;
+				}} />
+			<span aria-hidden="true">{speedLabel}</span>
+			<button bind:this={volumeTrigger} type="button" class="btn-ghost btn-sm btn-touch"
+				aria-label={$t('artifacts.video.player.volume')} aria-expanded={volumeOpen}
+				aria-controls={volumeOpen ? helpId + '-volume' : undefined} onclick={toggleVolumePopup}>
+				<Volume2 size={16} aria-hidden="true" />
+				<span class="video-volume-label">{$t('artifacts.video.player.volume')}</span>
+			</button>
+			{#if volumeOpen}
+				<label class="popover-surface video-volume-popup" id={helpId + '-volume'}>
+					<span>{$t('artifacts.video.player.volume')}</span>
+					<input bind:this={volumeSlider} class="range range--touch min-w-0 flex-1" type="range" min="0" max="100" step="1"
+						aria-label={$t('artifacts.video.player.volume')} aria-valuetext={Math.round((muted ? 0 : volume) * 100) + '%'}
+						value={Math.round((muted ? 0 : volume) * 100)}
+						oninput={(event) => setVolume(event.currentTarget.valueAsNumber / 100)} />
+					<span aria-hidden="true">{Math.round((muted ? 0 : volume) * 100)}%</span>
+				</label>
+			{/if}
+		</div>
 	</div>
 	<span class="sr-only" role="status" aria-atomic="true" data-testid="video-player-status"
 		>{announcement}</span
@@ -519,6 +666,7 @@ const poster = $derived(
 
 <style>
 	.video-player {
+		container-type: inline-size;
 		position: relative;
 		display: block;
 		width: 100%;
@@ -558,6 +706,35 @@ const poster = $derived(
 		border-top: 1px solid var(--border-default);
 	}
 
+	.controls-hidden {
+		opacity: 0;
+		pointer-events: none;
+	}
+
+	.controls-hidden .video-player-range {
+		pointer-events: none;
+	}
+
+	.video-player-adjustments,
+	.video-volume-popup {
+		display: flex;
+		align-items: center;
+		gap: var(--space-xs);
+		min-width: 0;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.video-player-adjustments {
+		position: relative;
+		padding-inline-start: var(--space-xs);
+	}
+
+	.video-volume-popup {
+		position: absolute;
+		inset: auto 0 100% 0;
+		padding-inline: var(--space-sm);
+	}
+
 	.video-player-scrubber {
 		display: flex;
 		align-items: center;
@@ -574,7 +751,7 @@ const poster = $derived(
 		height: 1.5rem;
 	}
 
-	/* The always-visible bar. The buffered stretch is the quiet layer under the
+	/* The seek bar. The buffered stretch is the quiet layer under the
 	   played one; the thumb sits on the playhead. */
 	.video-player-track {
 		position: relative;
@@ -664,6 +841,23 @@ const poster = $derived(
 
 	.video-player-grow {
 		flex: 1 1 auto;
+	}
+
+	@container (min-width: 24rem) {
+		.video-player-controls {
+			display: grid;
+			grid-template-columns: max-content minmax(0, 1fr);
+		}
+
+		.video-player-scrubber {
+			grid-column: 1 / -1;
+		}
+	}
+
+	@container (max-width: 15rem) {
+		.video-volume-label {
+			display: none;
+		}
 	}
 
 	/* Preserve the full touch targets in narrow portrait cards. */
