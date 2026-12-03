@@ -910,6 +910,19 @@ test.describe("Alfy asks first, and the answer carries the reply on", () => {
 		expectSameBox(await settledBox(card), cardBefore, "the card");
 		await expect(page.getByTestId("message-input")).toHaveValue("");
 
+		const send = card.getByTestId("ask-line-send");
+		const hoverFill = await send.evaluate((button) => {
+			const sample = document.createElement("span");
+			sample.style.backgroundColor = "var(--accent-fill-hover)";
+			button.append(sample);
+			const color = getComputedStyle(sample).backgroundColor;
+			sample.remove();
+			return color;
+		});
+		expect(hoverFill).not.toBe("rgba(0, 0, 0, 0)");
+		await send.hover();
+		await expect(send).toHaveCSS("background-color", hoverFill);
+
 		await page.keyboard.press("Enter");
 
 		await expect(page.getByTestId("ask-folded")).toContainText(`“${words}”`);

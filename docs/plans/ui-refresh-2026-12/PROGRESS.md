@@ -304,3 +304,5 @@ Document D4-4, D5-2 and Board History. History help draws the action names from 
 Verification cleanup. Applied the repo formatter to the focus and field-error changes. Moved the dense model-cell rule below the shared rule to keep the cascade order explicit.
 
 Release preparation. Biome checked 3,981 files with zero errors and five existing informational suggestions. The targeted Board and admin production run passed 22 checks. Claude's original glide regression passed three consecutive production runs.
+
+V1. The release found an old test coupled to the former kit recipe. The question card test follows the shared token and its browser test now measures the painted hover fill.

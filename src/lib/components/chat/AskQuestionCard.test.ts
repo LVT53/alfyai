@@ -1830,7 +1830,7 @@ describe("AskQuestionCard", () => {
 			);
 			const kit = readFileSync("src/lib/styles/kit/20-buttons.css", "utf8");
 			expect(kit).toMatch(
-				/\.btn-primary:hover:not\(:disabled\),[^{]+\{\s*background-color: color-mix\([^)]+var\(--accent-fill\)/,
+				/\.btn-primary:hover:not\(:disabled\),[^{]+\{\s*background-color:\s*var\(--accent-fill-hover\)/,
 			);
 		});
 
