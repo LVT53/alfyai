@@ -61,6 +61,7 @@ let {
 <style>
 	.drawn-composer {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: calc(var(--u) * 4);
 	}
 
@@ -77,6 +78,7 @@ let {
 
 	.tools {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: calc(var(--u) * 3);
 	}
