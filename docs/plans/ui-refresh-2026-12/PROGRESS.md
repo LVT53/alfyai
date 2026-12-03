@@ -240,3 +240,5 @@ V8. Home reads both seconds and milliseconds through the shared motion helper. F
 V2, V6, V14, V20 and V25. Shared button and band rules preserve whole labels. Cloud consent stacks three actions on phones and explains the Connections setting in both languages. History, the queued reply and Skills use the same label rule. Home and chat show localized tool names. action-labels.spec.ts passed in all eight cells, and ten notice unit tests passed. The Hungarian overflow audit measures painted text lines. History and queue interaction checks remain in the release suite. The V8 checkpoint passed three consecutive production runs.
 
 V15. Records tables keep the sort strip above labelled rows on phones. The eight-cell browser probe measured flex headers on phones and table rows on desktop. settings-profile-redesign.spec.ts guards the geometry.
+
+V13. Long model descriptions can occupy two lines on mobile. model-guide.spec.ts checks the rendered description. The production guide was exercised across all eight visual cells.

@@ -55,8 +55,10 @@ function catalog(extra = 0): AvailableModelsResponse {
 				privacyPolicyUrl: null,
 				models: [
 					model("model1", "Alfy 1", {
-						guideNoteEn: "Everyday questions and writing.",
-						guideNoteHu: "Mindennapi kérdések és szövegírás.",
+						guideNoteEn:
+							"Everyday questions, writing and Hungarian. You can use this model to work on longer documents and follow up on earlier answers.",
+						guideNoteHu:
+							"Mindennapi kérdések, szövegírás és magyar nyelv. Ezzel a modellel hosszabb dokumentumokon is dolgozhatsz, és visszakérdezhetsz a korábbi válaszokra.",
 						estimatedTokensPerSecond: 40,
 						guideNoCost: true,
 					}),
@@ -147,6 +149,20 @@ for (const mobile of [false, true]) {
 		await startChat(page);
 
 		const guide = await openPicker(page, mobile);
+		if (mobile) {
+			const note = guide.getByText(
+				/^Everyday questions, writing and Hungarian/,
+			);
+			await expect
+				.poll(() =>
+					note.evaluate(
+						(el) =>
+							el.getBoundingClientRect().height /
+							Number.parseFloat(getComputedStyle(el).lineHeight),
+					),
+				)
+				.toBeCloseTo(2, 1);
+		}
 		await expect(guide.getByText("Germany", { exact: true })).toBeVisible();
 		await expect(
 			guide.getByText("Doesn't get your memory or connected accounts"),

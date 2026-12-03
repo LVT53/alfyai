@@ -137,7 +137,7 @@ let groups = $derived(
 		min-width: 0;
 	}
 
-	.model-group h3, .model-row h4, .model-note {
+	.model-group h3, .model-row h4 {
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
@@ -191,6 +191,11 @@ let groups = $derived(
 	}
 
 	.model-note {
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		overflow: hidden;
 		font-size: var(--text-sm);
 	}
 
