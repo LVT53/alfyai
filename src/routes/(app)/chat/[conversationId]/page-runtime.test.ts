@@ -998,16 +998,19 @@ describe("chat page runtime integration", () => {
 		await waitFor(() =>
 			expect(screen.getByText("$0.125000")).toBeInTheDocument(),
 		);
-		await waitFor(() =>
-			expect(screen.getByText(/\$0\.3250.*130/)).toBeInTheDocument(),
+		await fireEvent.click(screen.getByTestId("context-usage-ring"));
+		const room = await screen.findByTestId("context-usage-popover");
+		expect(room).toHaveTextContent(
+			"So far about $0.33 · last reply about $0.13",
 		);
-		expect(screen.getByText("$0.1250")).toBeInTheDocument();
 		finishOldDetail(
 			conversationDetailFixture({ totalCostUsdMicros: 0, totalTokens: 0 }),
 		);
 		await tick();
 		await tick();
-		expect(screen.getByText(/\$0\.3250.*130/)).toBeInTheDocument();
+		expect(room).toHaveTextContent(
+			"So far about $0.33 · last reply about $0.13",
+		);
 	});
 
 	it("keeps normal in-flight sends visible to the runtime queue adapter", async () => {
@@ -5030,10 +5033,10 @@ describe("chat page runtime integration", () => {
 					within(panel).getByTestId("artifact-panel-title"),
 				).toHaveTextContent("Vienna trip plan");
 				expect(screen.queryByTestId("artifact-panel-list")).toBeNull();
-				// The item is what the panel shows now, so its card says so.
-				expect(screen.getByTestId("artifact-card-head")).toHaveTextContent(
-					"Open in panel",
-				);
+				// The Document keeps the same Open label after the panel changes mode.
+				expect(
+					within(screen.getByTestId("artifact-card-head")).getByText("Open"),
+				).toBeVisible();
 			} finally {
 				vi.unstubAllGlobals();
 				delete ARTIFACT_BODIES.document;
@@ -5713,7 +5716,10 @@ describe("chat page runtime integration", () => {
 					timestamp: 3,
 				},
 			],
-			contextStatus: conversationContextStatusFixture({ recentTurnCount: 2 }),
+			contextStatus: conversationContextStatusFixture({
+				recentTurnCount: 2,
+				parts: [{ id: "docs", share: 0.4 }],
+			}),
 			contextDebug: contextDebugFixture(),
 			contextCompressionSnapshots: [
 				{
@@ -5733,11 +5739,17 @@ describe("chat page runtime integration", () => {
 			expect(screen.getByText("Done")).toBeInTheDocument();
 		});
 		await fireEvent.click(
-			screen.getByRole("button", { name: /Context window usage/i }),
+			screen.getByRole("button", { name: "50% of this chat's room used" }),
 		);
 
-		expect(screen.getByText("$0.4200 · 42 tokens")).toBeInTheDocument();
-		expect(screen.getByText("Sources included")).toBeInTheDocument();
+		expect(screen.getByTestId("context-usage-popover")).toHaveTextContent(
+			"So far about $0.42",
+		);
+		expect(
+			within(screen.getByTestId("context-usage-popover")).getByText(
+				"Documents",
+			),
+		).toBeVisible();
 		expect(
 			screen.getByTestId("context-compression-marker-snapshot-1"),
 		).toBeInTheDocument();
@@ -5811,10 +5823,10 @@ describe("chat page runtime integration", () => {
 		await waitFor(() => {
 			expect(screen.getByText("Created")).toBeInTheDocument();
 		});
-		await fireEvent.click(
-			screen.getByRole("button", { name: "No context yet" }),
+		await fireEvent.click(screen.getByTestId("context-usage-ring"));
+		expect(screen.getByTestId("context-usage-popover")).toHaveTextContent(
+			"So far about $0.42",
 		);
-		expect(screen.getByText("$0.4200 · 42 tokens")).toBeInTheDocument();
 		expect(fetchConversationDetail).toHaveBeenCalledTimes(
 			detailCallsBeforeCompletion,
 		);
@@ -5973,7 +5985,7 @@ describe("chat page runtime integration", () => {
 		).not.toBeInTheDocument();
 	});
 
-	it("updates cost and token totals from first-render sidecar detail", async () => {
+	it("updates the displayed accounting estimate from first-render sidecar detail", async () => {
 		vi.mocked(fetchConversationDetail).mockResolvedValueOnce({
 			...conversationDetailFixture(),
 			conversation: conversationFixture("conv-1"),
@@ -5992,12 +6004,12 @@ describe("chat page runtime integration", () => {
 		await waitFor(() => {
 			expect(fetchConversationDetail).toHaveBeenCalledWith("conv-1");
 		});
-		await fireEvent.click(
-			screen.getByRole("button", { name: "No context yet" }),
-		);
+		await fireEvent.click(screen.getByTestId("context-usage-ring"));
 
 		await waitFor(() => {
-			expect(screen.getByText("$0.4200 · 42 tokens")).toBeInTheDocument();
+			expect(screen.getByTestId("context-usage-popover")).toHaveTextContent(
+				"So far about $0.42",
+			);
 		});
 	});
 
@@ -6099,10 +6111,10 @@ describe("chat page runtime integration", () => {
 		await waitFor(() => {
 			expect(screen.getByText("report.pdf")).toBeInTheDocument();
 		});
-		await fireEvent.click(
-			screen.getByRole("button", { name: "No context yet" }),
+		await fireEvent.click(screen.getByTestId("context-usage-ring"));
+		expect(screen.getByTestId("context-usage-popover")).toHaveTextContent(
+			"So far about $0.42",
 		);
-		expect(screen.getByText("$0.4200 · 42 tokens")).toBeInTheDocument();
 		expect(
 			screen.getByTestId("context-compression-marker-snapshot-1"),
 		).toBeInTheDocument();
@@ -6132,7 +6144,9 @@ describe("chat page runtime integration", () => {
 		// overwrite the fresher stream-provided row (this test's own point), so
 		// the same already-loaded card is still showing both occurrences.
 		expect(screen.getByText("report.pdf")).toBeInTheDocument();
-		expect(screen.getByText("$0.4200 · 42 tokens")).toBeInTheDocument();
+		expect(screen.getByTestId("context-usage-popover")).toHaveTextContent(
+			"So far about $0.42",
+		);
 		expect(
 			screen.getByTestId("context-compression-marker-snapshot-1"),
 		).toBeInTheDocument();
@@ -6220,7 +6234,10 @@ describe("chat page runtime integration", () => {
 					timestamp: 3,
 				},
 			],
-			contextStatus: conversationContextStatusFixture({ recentTurnCount: 2 }),
+			contextStatus: conversationContextStatusFixture({
+				recentTurnCount: 2,
+				parts: [{ id: "docs", share: 0.4 }],
+			}),
 			contextDebug: contextDebugFixture({
 				selectedEvidence: [
 					contextDebugEvidenceFixture({ reason: "persisted recovery" }),
@@ -6275,11 +6292,17 @@ describe("chat page runtime integration", () => {
 			expect(screen.getByText("Finished while hidden")).toBeInTheDocument();
 		});
 		await fireEvent.click(
-			screen.getByRole("button", { name: /Context window usage/i }),
+			screen.getByRole("button", { name: "50% of this chat's room used" }),
 		);
 
-		expect(screen.getByText("$0.4200 · 42 tokens")).toBeInTheDocument();
-		expect(screen.getByText("Sources included")).toBeInTheDocument();
+		expect(screen.getByTestId("context-usage-popover")).toHaveTextContent(
+			"So far about $0.42",
+		);
+		expect(
+			within(screen.getByTestId("context-usage-popover")).getByText(
+				"Documents",
+			),
+		).toBeVisible();
 		expect(
 			screen.getByTestId("context-compression-marker-snapshot-1"),
 		).toBeInTheDocument();
@@ -11578,10 +11601,10 @@ it("shows unavailable accounting on a loaded chat instead of inventing zero cost
 			contextStatus: conversationContextStatusFixture(),
 		}),
 	);
-	await waitFor(() =>
-		expect(screen.getByText(/Unavailable.*100/)).toBeInTheDocument(),
-	);
-	expect(screen.queryByText(/\$0\.0000.*100/)).not.toBeInTheDocument();
+	await fireEvent.click(screen.getByTestId("context-usage-ring"));
+	const room = await screen.findByTestId("context-usage-popover");
+	expect(room).toHaveTextContent("So far Unavailable · last reply Unavailable");
+	expect(room).not.toHaveTextContent("$0.00");
 });
 
 describe("the older messages before the loaded window", () => {

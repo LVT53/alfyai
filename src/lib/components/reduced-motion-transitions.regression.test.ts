@@ -122,12 +122,10 @@ const CASES: Case[] = [
 		bannedDirectives: [/transition:slide=/],
 	},
 	{
-		// Everyday redesign — the composer's "+" menu, which on a phone
-		// becomes a bottom sheet and so flies 260px. A sheet is exactly the
-		// kind of motion prefers-reduced-motion is asking us not to make.
-		file: "src/lib/components/chat/ComposerToolsMenu.svelte",
-		wrappedNames: ["menuFly"],
-		bannedDirectives: [/transition:fly=/],
+		// The shared layer owns both the composer and Atlas download sheet motion.
+		file: "src/lib/components/ui/Menu.svelte",
+		wrappedNames: ["surfaceMotion", "scrimMotion"],
+		bannedDirectives: [/(transition|in|out):(fly|fade)=/],
 	},
 	{
 		// The one picker the "+" menu opens for Style and Atlas: a
@@ -136,12 +134,7 @@ const CASES: Case[] = [
 		wrappedNames: ["panelFly"],
 		bannedDirectives: [/transition:fly=/],
 	},
-	{
-		// Everyday redesign — the Atlas report's download action sheet.
-		file: "src/lib/components/chat/AtlasActivityBody.svelte",
-		wrappedNames: ["sheetFly", "scrimFade"],
-		bannedDirectives: [/transition:fly=/, /transition:fade=/],
-	},
+
 	{
 		// Everyday-screens redesign — a memory category discloses the rest of
 		// its rows in place, easing open and eased shut.
@@ -290,14 +283,12 @@ describe("the chip's motion stays reachable by the reduced-motion reset", () => 
 		expect(source).not.toMatch(/\n\s*animation:/);
 	});
 
-	it.each(CHIP_FILES)(
-		"%s eases through --duration-standard, which the reset zeroes",
-		(file) => {
-			const source = readComponent(file);
-			expect(source).toMatch(/transition:/);
-			expect(source).toContain("var(--duration-standard) var(--ease-out)");
-		},
-	);
+	it("eases the chip through the reset duration and keeps its wrapping row still", () => {
+		const [chip, row] = CHIP_FILES.map(readComponent);
+		expect(chip).toMatch(/transition:/);
+		expect(chip).toContain("var(--duration-standard) var(--ease-out)");
+		expect(row).not.toMatch(/\n\s*transition:/);
+	});
 });
 
 it("kit button feedback uses the duration collapsed by reduced motion", () => {
