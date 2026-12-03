@@ -1,25 +1,5 @@
 <script lang="ts">
-/**
- * The pill a selection of blocks raises (Feature 2 · Artifacts, Slice 3, the
- * approved mockup's "Ask Alfy · Comment"; redesign §4.2 items 1-2 and §8's
- * "Selection pill + composer"): two buttons under the selected block or blocks.
- * Both open the comments list's composer on them (`CanvasCommentsController.
- * placeOnBlocks`): Comment with an empty box, Ask Alfy with Alfy's name already
- * in it, so the request is a thread whose answer lands as a change to review,
- * exactly as an `@Alfy` comment's does. The Document's own pill does the same
- * for a text selection.
- *
- * It sits in the flow's front layer in BOARD space, so it stays under its blocks
- * when the board pans and zooms, counter-scaled by the zoom so it is the size of
- * a button on screen at any zoom. Under the blocks, not over them, because a
- * selected block's own small toolbar (Delete, the block's controls) is above it;
- * above that toolbar when there is no room below (`selection-pill-placement.ts`).
- *
- * Escape hides it and keeps the selection (the Document's rule); a different
- * selection brings it back. The two chords work without the pointer: Ctrl/Cmd+Alt+M
- * comments (the Document's own composer chord), Ctrl/Cmd+Alt+A asks Alfy. Ask waits
- * while Alfy is arranging. Loaded with the comment parts, which it needs anyway.
- */
+/** The choices available for selected blocks. Ask Alfy sends the selection to the chat composer. */
 import { MessageSquarePlus, Sparkles } from "@lucide/svelte";
 import { t } from "$lib/i18n";
 import type { CanvasNode } from "$lib/shared/artifacts/canvas";
@@ -63,7 +43,7 @@ let {
 	hidden: boolean;
 	/** Alfy is arranging: Ask waits. */
 	askBusy: boolean;
-	onask: (ids: string[]) => void;
+	onask?: (ids: string[]) => void;
 	oncomment: (ids: string[]) => void;
 } = $props();
 
@@ -146,7 +126,7 @@ let askLabel = $derived(
 );
 let commentLabel = $derived(
 	withChord(
-		$t("artifacts.canvas.tool.comment"),
+		$t("artifacts.canvas.selection.note"),
 		selectionChordLabel("comment"),
 	),
 );
@@ -173,9 +153,9 @@ function handleKeydown(event: KeyboardEvent): void {
 	}
 	const chord = selectionChordFor(event);
 	if (!chord || selected.length === 0 || hidden || !insideBoard()) return;
-	if (chord === "ask" && askBusy) return;
+	if (chord === "ask" && (askBusy || !onask)) return;
 	event.preventDefault();
-	if (chord === "ask") onask(selected);
+	if (chord === "ask") onask?.(selected);
 	else oncomment(selected);
 }
 </script>
@@ -199,6 +179,7 @@ function handleKeydown(event: KeyboardEvent): void {
 				aria-label={$t('artifacts.canvas.selection.label')}
 				{@attach measuredBy((pillSize) => (measuredPill = pillSize))}
 			>
+				{#if onask}
 				<button
 					type="button"
 					class="action"
@@ -207,12 +188,13 @@ function handleKeydown(event: KeyboardEvent): void {
 					title={askBusy ? $t('artifacts.canvas.ask.busy') : askLabel}
 					data-testid="canvas-selection-ask"
 					onclick={() => {
-						if (!askBusy) onask(selected);
+						if (!askBusy) onask?.(selected);
 					}}
 				>
 					<Sparkles size={14} strokeWidth={2} aria-hidden="true" />
 					{$t('artifacts.canvas.ask')}
 				</button>
+				{/if}
 				<button
 					type="button"
 					class="action"
@@ -222,7 +204,7 @@ function handleKeydown(event: KeyboardEvent): void {
 					onclick={() => oncomment(selected)}
 				>
 					<MessageSquarePlus size={14} strokeWidth={2} aria-hidden="true" />
-					{$t('artifacts.canvas.tool.comment')}
+					{$t('artifacts.canvas.selection.note')}
 				</button>
 			</div>
 		</div>

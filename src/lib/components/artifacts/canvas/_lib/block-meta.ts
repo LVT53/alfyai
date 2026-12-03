@@ -29,6 +29,7 @@ import {
 	DIAGRAM_RESERVED_HEIGHT,
 	defaultNodeWidth,
 } from "$lib/shared/artifacts/canvas-blocks";
+import { PHOTO_MIN_WIDTH } from "$lib/shared/artifacts/canvas-limits";
 
 /**
  * How the node shell dresses a kind:
@@ -217,7 +218,7 @@ export const BLOCK_META = {
 		chrome: "card",
 		// Three thumbnails across and two down under a header.
 		size: { width: 340, height: 230 },
-		minSize: { width: 220, height: 160 },
+		minSize: { width: PHOTO_MIN_WIDTH, height: 160 },
 		fixedHeight: false,
 		section: "chat",
 		needsPoster: true,

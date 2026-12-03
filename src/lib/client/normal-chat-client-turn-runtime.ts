@@ -75,6 +75,7 @@ export type NormalChatSendPayload = {
 	// Card pictures attached to this message (Attach) under the numbers the
 	// person saw, and the marks drawn on one picture. Sent in the stream body;
 	// the server numbers them with the uploads and the open picture.
+	selection?: import("$lib/shared/artifacts/canvas").CanvasSelection;
 	pictureRefs?: PictureRef[];
 	// The same pictures with their names, and the numbers the uploads went by
 	// (the composer's numbering): the optimistic user message draws its numbered
@@ -1637,6 +1638,7 @@ export function createNormalChatClientTurnRuntime(
 	): MessageUserIntent | undefined {
 		if (payload.atlasMode === true) return undefined;
 		return buildMessageUserIntent({
+			selection: payload.selection,
 			skill: payload.pendingSkill ?? null,
 			forceWebSearch: payload.forceWebSearch === true,
 		});
@@ -1672,6 +1674,7 @@ export function createNormalChatClientTurnRuntime(
 			forceWebSearch: payload.forceWebSearch === true,
 			enabledConnectionCapabilities: payload.enabledConnectionCapabilities,
 			activeDocumentArtifactId: adapters.getActiveDocumentArtifactId(),
+			selection: payload.selection,
 			pictureRefs: payload.pictureRefs,
 			imageMarks: payload.imageMarks ?? null,
 			personalityProfileId: choices.personalityProfileId,
@@ -4777,6 +4780,9 @@ function cloneSendPayload(
 					unavailable: payload.pendingSkill.unavailable === true,
 				}
 			: null,
+		selection: payload.selection
+			? { ...payload.selection, blockIds: [...payload.selection.blockIds] }
+			: undefined,
 		pictureRefs: payload.pictureRefs
 			? payload.pictureRefs.map((ref) => ({ ...ref }))
 			: undefined,

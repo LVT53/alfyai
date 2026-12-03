@@ -16,6 +16,7 @@ import {
 	getProviderWithSecrets,
 } from "$lib/server/services/providers";
 import type { PendingSkillSelection } from "$lib/server/services/skills/types";
+import { parseCanvasSelection } from "$lib/shared/artifacts/canvas-selection";
 import {
 	type ImageMarksRequest,
 	type PictureRef,
@@ -48,6 +49,7 @@ type RequestBody = {
 	imageMarks?: unknown;
 	linkedSources?: unknown;
 	pendingSkill?: unknown;
+	selection?: unknown;
 	activeDocumentArtifactId?: unknown;
 	personalityProfileId?: unknown;
 	reasoningDepth?: unknown;
@@ -157,6 +159,7 @@ export async function parseChatTurnRequest(
 			pendingSkill: atlasFields.atlasMode
 				? null
 				: parsePendingSkill(body.pendingSkill),
+			selection: parseCanvasSelection(body.selection),
 			activeDocumentArtifactId:
 				typeof body.activeDocumentArtifactId === "string" &&
 				body.activeDocumentArtifactId.trim().length > 0

@@ -749,6 +749,7 @@ export type StreamChatOptions = {
 	// undefined/omitted means "no client selection" — the server falls back
 	// to the user's defaultOn set.
 	enabledConnectionCapabilities?: string[];
+	selection?: import("$lib/shared/artifacts/canvas").CanvasSelection;
 	activeDocumentArtifactId?: string;
 	// The card pictures attached to this message (under the numbers the person
 	// saw) and the marks drawn on one picture; the server numbers them with the
@@ -802,6 +803,7 @@ export function streamChat(
 		reasoningDepth,
 		forceWebSearch,
 		enabledConnectionCapabilities,
+		selection,
 		activeDocumentArtifactId,
 		pictureRefs,
 		imageMarks,
@@ -1026,6 +1028,7 @@ export function streamChat(
 						reasoningDepth,
 						personalityProfileId,
 						enabledConnectionCapabilities,
+						selection,
 						activeDocumentArtifactId,
 					})
 				: retryAssistantMessageId
@@ -1038,6 +1041,7 @@ export function streamChat(
 							model: modelId,
 							reasoningDepth,
 							attachmentIds,
+							selection,
 							activeDocumentArtifactId,
 							pictureRefs: pictureRefs?.length ? pictureRefs : undefined,
 							imageMarks: imageMarks ?? undefined,
@@ -1059,6 +1063,7 @@ export function streamChat(
 							reasoningDepth,
 							forceWebSearch: forceWebSearch === true ? true : undefined,
 							enabledConnectionCapabilities,
+							selection,
 							activeDocumentArtifactId,
 							pictureRefs: pictureRefs?.length ? pictureRefs : undefined,
 							imageMarks: imageMarks ?? undefined,

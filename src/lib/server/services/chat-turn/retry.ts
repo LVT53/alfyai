@@ -327,6 +327,7 @@ export async function prepareRetryChatTurn(params: {
  * asked ("Ask me first") rebuild the person's message the same way.
  */
 export type StoredTurnChoices = {
+	selection?: import("$lib/shared/artifacts/canvas").CanvasSelection;
 	pendingSkill: PendingSkillSelection | null;
 	forceWebSearch: boolean;
 	attachmentIds: string[];
@@ -422,6 +423,7 @@ export async function resolveStoredTurnChoices(p: {
 
 	return {
 		pendingSkill,
+		selection: recordedUserIntent?.selection,
 		forceWebSearch: recordedUserIntent?.webSearch === true,
 		attachmentIds,
 		pictureRefs:
@@ -507,6 +509,7 @@ async function parseStoredTurnRequest(p: {
 		attachmentIds: choices.attachmentIds,
 		pictureRefs: choices.pictureRefs,
 		imageMarks: choices.imageMarks,
+		selection: choices.selection,
 		streamId: body.streamId,
 		model: body.model,
 		reasoningDepth: body.reasoningDepth,
@@ -708,6 +711,7 @@ function readRecordedPictures(metadataJson: string | null) {
 }
 
 function buildSyntheticRetryBody(params: {
+	selection?: import("$lib/shared/artifacts/canvas").CanvasSelection;
 	conversationId: string;
 	message: string;
 	activeDocumentArtifactId: unknown;
@@ -742,6 +746,7 @@ function buildSyntheticRetryBody(params: {
 			params.activeDocumentArtifactId.trim()
 				? params.activeDocumentArtifactId.trim()
 				: undefined,
+		selection: params.selection,
 		pictureRefs: params.pictureRefs ?? undefined,
 		imageMarks: params.imageMarks ?? undefined,
 		streamId:

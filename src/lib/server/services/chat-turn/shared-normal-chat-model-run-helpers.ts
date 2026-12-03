@@ -66,6 +66,7 @@ import type {
 	PictureRef,
 } from "$lib/shared/artifacts/image-body";
 import { estimateTokenCount } from "$lib/utils/tokens";
+import { resolveCanvasSelection } from "./canvas-selection";
 import type { RequestRoom } from "./context-budget";
 
 // Re-exported where it always lived: the thought-step classifier still imports it
@@ -196,6 +197,7 @@ export type NormalChatSendModelBaseParams = {
 	modelId: ModelId | undefined;
 	user?: AuthenticatedPromptUser;
 	attachmentIds?: string[];
+	selection?: import("$lib/shared/artifacts/canvas").CanvasSelection;
 	activeDocumentArtifactId?: string;
 	// The card pictures attached to this message and the marks drawn on one
 	// picture (see chat-turn/request.ts).
@@ -506,7 +508,16 @@ export async function prepareOutboundContext(
 	// through untouched: reasoning depth never shrinks the output reserve or
 	// the constructed-context target (those are fixed per model). Depth only
 	// reaches context prep via `reasoningDepthEffort` (guidance + tool budget).
+	const canvasSelection =
+		params.userId && allowPersonalData !== false
+			? await resolveCanvasSelection(
+					params.userId,
+					params.conversationId,
+					params.selection,
+				)
+			: undefined;
 	const prepared = await prepareOutboundChatContext({
+		canvasSelection,
 		message: params.message,
 		sessionId: params.conversationId,
 		modelConfig: runtime.modelConfig,

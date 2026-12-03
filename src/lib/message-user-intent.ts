@@ -15,8 +15,10 @@
 // they chose nothing has no record at all. A message persisted before this
 // existed has no record either, and reads as "chose nothing".
 //
-// Shared by server and client, so it lives outside `$lib/server` and imports
-// nothing.
+// Shared by server and client, so it lives outside `$lib/server`.
+
+import type { CanvasSelection } from "$lib/shared/artifacts/canvas";
+import { parseCanvasSelection } from "$lib/shared/artifacts/canvas-selection";
 
 export interface MessageUserIntentSkill {
 	id: string;
@@ -24,6 +26,7 @@ export interface MessageUserIntentSkill {
 }
 
 export interface MessageUserIntent {
+	selection?: CanvasSelection;
 	// The skill the user applied to this message from the composer — picked
 	// from the plus menu or force-applied with `$name` (request field
 	// `pendingSkill`). Never a skill the model loaded on its own.
@@ -66,6 +69,7 @@ function boundedText(value: unknown, max: number): string {
 export function buildMessageUserIntent(params: {
 	skill?: { id: string; displayName: string } | null | undefined;
 	forceWebSearch?: boolean | undefined;
+	selection?: unknown;
 }): MessageUserIntent | undefined {
 	const intent: MessageUserIntent = {};
 	const id = boundedText(params.skill?.id, MAX_SKILL_ID_LENGTH);
@@ -79,14 +83,18 @@ export function buildMessageUserIntent(params: {
 	if (params.forceWebSearch === true) {
 		intent.webSearch = true;
 	}
-	return intent.skill || intent.webSearch ? intent : undefined;
+	const selection = parseCanvasSelection(params.selection);
+	if (selection) intent.selection = selection;
+	return intent.skill || intent.webSearch || intent.selection
+		? intent
+		: undefined;
 }
 
 /**
  * Read the record back from untrusted JSON (persisted metadata, or a stream
  * frame). Anything malformed degrades to "chose nothing" for that key, and a
- * record with no valid key is `undefined` — never `{}`. Only `skill` and
- * `webSearch` are read, onto a fresh object literal, so no other key of the
+ * record with no valid key is `undefined` — never `{}`. Recognized choices
+ * are copied onto a fresh object literal, so no other key of the
  * parsed JSON (`__proto__` included) reaches the result; the length bounds
  * are the builder's.
  */
@@ -96,7 +104,11 @@ export function parseMessageUserIntent(
 	if (!value || typeof value !== "object" || Array.isArray(value)) {
 		return undefined;
 	}
-	const candidate = value as { skill?: unknown; webSearch?: unknown };
+	const candidate = value as {
+		skill?: unknown;
+		webSearch?: unknown;
+		selection?: unknown;
+	};
 	const skill =
 		candidate.skill && typeof candidate.skill === "object"
 			? (candidate.skill as { id?: unknown; displayName?: unknown })
@@ -109,5 +121,6 @@ export function parseMessageUserIntent(
 				? { id: skill.id, displayName: skill.displayName }
 				: null,
 		forceWebSearch: candidate.webSearch === true,
+		selection: candidate.selection,
 	});
 }

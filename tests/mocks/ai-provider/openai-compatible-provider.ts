@@ -944,6 +944,24 @@ function bodyAsksForCanvasEdit(body: unknown): boolean {
 	return currentTurnText(body)?.includes(AI_SMOKE_CANVAS_EDIT_MARKER) === true;
 }
 
+function selectedPhotoResize(body: unknown) {
+	if (currentTurnText(body)?.trim() !== "make it smaller") return null;
+	const raw = lastUserMessageText(body)?.match(
+		/The user selected this board and these block IDs \(an empty list means the whole board\): (\{[^\n]*\})\./,
+	)?.[1];
+	if (!raw) return null;
+	const { artifactId, blockIds } = JSON.parse(raw) as {
+		artifactId: string;
+		blockIds: string[];
+	};
+	if (blockIds.length !== 1) return null;
+	return {
+		artifactId,
+		summary: "Made the photo smaller",
+		ops: [{ op: "update_node", id: blockIds[0], data: {}, photoWidth: 240 }],
+	};
+}
+
 function lastMessageIsToolResult(body: unknown): boolean {
 	if (!isJsonObject(body) || !Array.isArray(body.messages)) return false;
 	const last = body.messages.at(-1);
@@ -1898,6 +1916,12 @@ export function createOpenAICompatibleProviderHarness(
 					);
 					if (artifactId) return buildEditAppToolCallStreamResponse(artifactId);
 					return buildTextStreamResponse();
+				}
+				const selectedResize = selectedPhotoResize(body);
+				if (selectedResize) {
+					return lastMessageIsToolResult(body)
+						? buildCanvasEditFinalStreamResponse()
+						: buildCanvasEditToolCallStreamResponse(selectedResize);
 				}
 				if (bodyAsksForCanvasEdit(body)) {
 					if (lastMessageIsToolResult(body)) {

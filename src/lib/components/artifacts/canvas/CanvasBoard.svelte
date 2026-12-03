@@ -150,7 +150,7 @@ let {
 	/** A block became selected (or the last one stopped being): the pill that a selection raises is loaded on demand, and hears of it here. */
 	onselect?: (selected: boolean) => void;
 	/** Ask Alfy from the toolbar: about the selected blocks, or (none selected) the whole board, named by where the reader is looking. */
-	onask?: (request: { ids: string[]; centre: Pt }) => void;
+	onask?: (ids: string[]) => void;
 	/** Alfy is arranging: Ask waits. */
 	askBusy?: boolean;
 	/** What an empty board says (the Canvas tour's summary, `empty-state.ts`); the dictionary's own line when the host gives none. */
@@ -1003,15 +1003,8 @@ $effect(() => {
 
 /** The toolbar's Ask Alfy: the selected blocks, or the board as the reader is looking at it. */
 function handleAsk(): void {
-	if (readonly || !boardEl) return;
-	const rect = boardEl.getBoundingClientRect();
-	onask?.({
-		ids: nodes.filter((node) => node.selected).map((node) => node.id),
-		centre: flow.screenToFlowPosition({
-			x: rect.left + rect.width / 2,
-			y: rect.top + rect.height / 2,
-		}),
-	});
+	if (readonly) return;
+	onask?.([...nodes, ...edges].filter((block) => block.selected).map((block) => block.id));
 }
 
 // Where the change layer's pill is: the selection's pill keeps off it (RC-3 N3).
@@ -1258,7 +1251,7 @@ function minimapColor(node: {
 			onundo={undo}
 			onredo={redo}
 			oninsert={insertBlock}
-			onask={handleAsk}
+			onask={onask ? handleAsk : undefined}
 		/>
 	{/if}
 

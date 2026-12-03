@@ -167,93 +167,13 @@ describe("asking Alfy about blocks, or the board", () => {
 		return made;
 	}
 
-	it("starts a comment on the first selected block, with the list open and the words to begin with Alfy's name", () => {
+	it("places and cancels a note on the first selected block", () => {
 		const { controller } = withBlocks();
-		controller.placeOnBlocks(["note-museum"], { ask: true });
+		controller.placeOnBlocks(["note-museum", "note-lunch"]);
 		expect(controller.draft).toEqual({ kind: "node", nodeId: "note-museum" });
-		expect(controller.draftAsk).toBe(true);
-		expect(controller.draftScope).toEqual([]);
 		expect(controller.open).toBe(true);
-	});
-
-	it("keeps the other selected blocks with the request, and starts a fresh composer each time", () => {
-		const { controller } = withBlocks();
-		controller.placeOnBlocks(["note-museum", "note-lunch"], { ask: false });
-		expect(controller.draft).toEqual({ kind: "node", nodeId: "note-museum" });
-		expect(controller.draftScope).toEqual(["note-lunch"]);
-		expect(controller.draftAsk).toBe(false);
-		const first = controller.draftToken;
-		controller.placeOnBlocks(["note-museum"], { ask: true });
-		expect(controller.draftToken).toBeGreaterThan(first);
-	});
-
-	it("names every selected block in what is posted, so the request says which blocks it is about", async () => {
-		api.createArtifactComment.mockResolvedValue(thread("new"));
-		api.fetchArtifact.mockResolvedValue(detail([thread("new")]));
-		api.askAlfyInComment.mockResolvedValue({
-			outcome: "answered",
-			applied: 0,
-			refused: 0,
-			version: 3,
-			reply: thread("reply"),
-		});
-		const { controller } = withBlocks();
-		controller.placeOnBlocks(["note-museum", "note-lunch"], { ask: true });
-		await controller.post(
-			{ kind: "node", nodeId: "note-museum" },
-			"@Alfy put these in order",
-		);
-		const body = api.createArtifactComment.mock.calls[0][2] as string;
-		expect(body.startsWith("@Alfy put these in order")).toBe(true);
-		expect(body).toContain("“Museum, 14:00”");
-		expect(body).toContain("“Lunch at the market”");
-		// It was posted: nothing of the request is left to leak into the next one.
-		expect(controller.draftScope).toEqual([]);
-		expect(controller.draftAsk).toBe(false);
-	});
-
-	it("adds nothing to a comment on one block", async () => {
-		api.createArtifactComment.mockResolvedValue(thread("new"));
-		api.fetchArtifact.mockResolvedValue(detail([thread("new")]));
-		const { controller } = withBlocks();
-		controller.placeOnBlocks(["note-museum"], { ask: false });
-		await controller.post(
-			{ kind: "node", nodeId: "note-museum" },
-			"Is this right?",
-		);
-		expect(api.createArtifactComment.mock.calls[0][2]).toBe("Is this right?");
-	});
-
-	it("starts a request about the whole board where the reader is looking, which is what the thread's pin will sit on", () => {
-		const { controller } = withBlocks();
-		controller.placeOnBoard({ x: 320, y: 200 });
-		expect(controller.draft).toEqual({ kind: "point", x: 320, y: 200 });
-		expect(controller.draftWhole).toBe(true);
-		expect(controller.draftAsk).toBe(true);
-		expect(controller.open).toBe(true);
-	});
-
-	it("goes back to a plain comment when the tool places the next one", () => {
-		const { controller } = withBlocks();
-		controller.placeOnBoard({ x: 1, y: 1 });
-		controller.place({ kind: "point", x: 5, y: 5 });
-		expect(controller.draftAsk).toBe(false);
-		expect(controller.draftWhole).toBe(false);
-		expect(controller.draftScope).toEqual([]);
-	});
-
-	it("forgets the request when it is cancelled", () => {
-		const { controller } = withBlocks();
-		controller.placeOnBlocks(["note-museum", "note-lunch"], { ask: true });
 		controller.cancelDraft();
-		expect(controller.draft).toBeNull();
-		expect(controller.draftScope).toEqual([]);
-		expect(controller.draftAsk).toBe(false);
-	});
-
-	it("does not start a request about blocks that are not there", () => {
-		const { controller } = withBlocks();
-		controller.placeOnBlocks(["gone"], { ask: true });
+		controller.placeOnBlocks(["gone"]);
 		expect(controller.draft).toBeNull();
 	});
 });
@@ -483,15 +403,15 @@ describe("what the pins and the catcher are given", () => {
 				data: { kind: "sticky", text: "One", tone: "yellow" },
 			},
 		]);
-		const props = selectionPillProps(controller, api, false);
+		const onask = vi.fn();
+		const props = selectionPillProps(controller, api, false, onask);
 		expect(props.size).toEqual(api.size);
 		expect(props.hidden).toBe(false);
-		props.onask(["note-1"]);
-		expect(controller.draftAsk).toBe(true);
-		expect(selectionPillProps(controller, api, false).hidden).toBe(true);
-		controller.cancelDraft();
+		props.onask?.(["note-1"]);
+		expect(onask).toHaveBeenCalledWith(["note-1"]);
+		expect(controller.draft).toBeNull();
 		props.oncomment(["note-1"]);
-		expect(controller.draftAsk).toBe(false);
+		expect(selectionPillProps(controller, api, false).hidden).toBe(true);
 		expect(controller.draft).toEqual({ kind: "node", nodeId: "note-1" });
 	});
 

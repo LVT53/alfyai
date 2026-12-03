@@ -294,7 +294,7 @@ $effect(() => {
 >
 	{#if frame}
 		<div
-			class="arrange-frame"
+			class="board-work"
 			data-testid="canvas-arranging-frame"
 			aria-hidden="true"
 			style:left="{frame.x}px"
@@ -350,27 +350,6 @@ $effect(() => {
 		width: 0;
 		height: 0;
 		pointer-events: none;
-	}
-
-	/* The stroke widths are in screen pixels whatever the zoom: `--inv` is 1 / zoom. */
-	.arrange-frame {
-		position: absolute;
-		box-sizing: border-box;
-		border: calc(1.5px * var(--inv)) dashed
-			color-mix(in srgb, var(--accent-fill) 55%, transparent);
-		border-radius: calc(12px * var(--inv));
-		background-color: color-mix(in srgb, var(--accent-fill) 5%, transparent);
-		animation: alfy-arrange 1.6s ease-in-out infinite;
-	}
-
-	@keyframes alfy-arrange {
-		0%,
-		100% {
-			opacity: 0.65;
-		}
-		50% {
-			opacity: 1;
-		}
 	}
 
 	/* The resting ring: an outline in the accent, no fill, so the block stays legible. */

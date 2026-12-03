@@ -4,6 +4,13 @@ export type ComposerQuote =
 	| { text: string; kind: "outline" }
 	| {
 			text: string;
+			kind: "board";
+			title: string;
+			label: string;
+			selection: import("$lib/shared/artifacts/canvas").CanvasSelection;
+	  }
+	| {
+			text: string;
 			kind: "passage";
 			title: string;
 			highlight?: () => () => void;

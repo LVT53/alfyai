@@ -79,3 +79,5 @@ export type CanvasBody = {
 	viewport: { x: number; y: number; zoom: number };
 	annotations: Annotation[];
 };
+
+export type CanvasSelection = { artifactId: string; blockIds: string[] };

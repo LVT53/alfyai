@@ -259,7 +259,7 @@ export function estimatedNodeSize(
 	};
 }
 
-const idSchema = z.string().min(1).max(ID_MAX_CHARS);
+export const idSchema = z.string().min(1).max(ID_MAX_CHARS);
 const labelSchema = z.string().max(LABEL_MAX_CHARS);
 
 // ── Shared pieces ────────────────────────────────────────────────────────

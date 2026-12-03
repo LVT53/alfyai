@@ -28,3 +28,6 @@ export const SOURCES_MAX = 50;
  */
 export const EXPORT_PNG_MAX_BYTES = 10 * 1024 * 1024;
 export const POSTER_PNG_MAX_BYTES = 1536 * 1024;
+
+/** The board keeps a photo large enough for its thumbnail controls. */
+export const PHOTO_MIN_WIDTH = 220;

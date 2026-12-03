@@ -609,6 +609,7 @@ async function runStandardSendTurn({
 					modelId: turn.modelId,
 					user: buildModelUser(user),
 					attachmentIds: turn.attachmentIds,
+					selection: turn.selection,
 					activeDocumentArtifactId: turn.activeDocumentArtifactId,
 					pictureRefs: turn.pictureRefs,
 					imageMarks: turn.imageMarks,
@@ -647,6 +648,7 @@ async function runStandardSendTurn({
 				)) ?? null;
 
 			const userIntent = buildMessageUserIntent({
+				selection: turn.selection,
 				skill: turn.appliedSkill
 					? {
 							id: turn.appliedSkill.skillId,

@@ -366,7 +366,11 @@ export function driveChat(
 	world: World,
 	message: string,
 	conversationId: string,
-	options: { continuationMessages?: ModelMessage[] } = {},
+	options: {
+		continuationMessages?: ModelMessage[];
+		trustedProvider?: boolean;
+		selection?: import("../../src/lib/shared/artifacts/canvas").CanvasSelection;
+	} = {},
 ): Promise<unknown> {
 	return runPlainNormalChatSendModel({
 		userId: world.userId,
@@ -374,6 +378,7 @@ export function driveChat(
 		message,
 		conversationId,
 		modelId: "model1",
+		selection: options.selection,
 		...(options.continuationMessages
 			? { continuationMessages: options.continuationMessages }
 			: {}),
@@ -388,7 +393,9 @@ export function driveChat(
 			modelId: "model1",
 			name: "fake",
 			displayName: "Fake Model",
-			baseUrl: "http://model1.fake/v1",
+			baseUrl: options.trustedProvider
+				? "http://127.0.0.1:8131/v1"
+				: "http://model1.fake/v1",
 			modelName: "fake-model-1",
 			apiKey: "k1",
 		},

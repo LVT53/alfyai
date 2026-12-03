@@ -226,6 +226,7 @@ import type { LinkedContextSource } from "$lib/server/services/linked-context-so
 import type { PendingSkillSelection } from "$lib/server/services/skills/types";
 
 type SendPayload = {
+	selection?: import("$lib/shared/artifacts/canvas").CanvasSelection;
 	message: string;
 	attachmentIds: string[];
 	attachments: ArtifactSummary[];
@@ -620,7 +621,7 @@ let pendingSkill = $state<PendingSkillSelection | null>(null);
 // (see `expandQuotesIntoMessage`), the same way the command tray's own
 // transient state is: they are expanded into the message on send and
 // cleared with every other per-turn selection.
-type PendingQuote = { id: string; text: string; label: string; passage?: string };
+type PendingQuote = { id: string; text: string; label: string; passage?: string; selection?: import("$lib/shared/artifacts/canvas").CanvasSelection };
 const quoteHighlights = new Map<string, () => void>();
 let pendingQuotes = $state<PendingQuote[]>([]);
 let quoteIdSeed = 0;
@@ -2030,6 +2031,17 @@ function handlePaste(event: ClipboardEvent) {
 // splices every pending quote back in at send time, in pick order, exactly
 // the text the old paste produced — so what reaches the model is unchanged.
 function insertQuoteAtCursor(quote: string, request?: ComposerQuote) {
+	if (request?.kind === "board") {
+		textarea?.focus();
+		quoteIdSeed += 1;
+		pendingQuotes = [
+			...pendingQuotes.filter((entry) => !entry.selection),
+			{ id: `quote-${quoteIdSeed}`, label: request.label, passage: request.label, text: quote ? `${request.title}: “${quote}”` : "", selection: request.selection },
+		];
+		draftEmissionVersion += 1;
+		void emitDraftChange();
+		return;
+	}
 	const passage = request?.kind === "passage"
 		? quote.trim().replace(/\r?\n(?:[^\S\n]*\r?\n)*/g, "\n")
 		: undefined;
@@ -2078,7 +2090,8 @@ function removePendingQuote(id: string) {
  */
 function expandQuotesIntoMessage(text: string): string {
 	if (pendingQuotes.length === 0) return text;
-	const quoted = pendingQuotes.map((entry) => entry.text).join("\n\n");
+	const quoted = pendingQuotes.map((entry) => entry.text).filter(Boolean).join("\n\n");
+	if (!quoted) return text;
 	const typed = text.trim();
 	return typed ? `${quoted}\n\n${typed}` : quoted;
 }
@@ -2304,7 +2317,7 @@ function canSubmitMessageText(text: string): boolean {
 		// A turn made only of quote chips is a real turn: the chips expand
 		// into the message on send, so "nothing typed" is not "nothing to
 		// send" any more.
-		(text.trim().length > 0 || pendingQuotes.length > 0) &&
+		(text.trim().length > 0 || pendingQuotes.some((quote) => quote.text)) &&
 		messageLength(text) <= maxLength &&
 		!isUploadingAttachment &&
 		!hasUnreadyAttachment
@@ -2418,6 +2431,7 @@ function buildSendPayload(nextMessage = message): SendPayload {
 		// downstream (the send gate, the page, the server) keeps seeing one
 		// plain string exactly as the old cursor-paste produced.
 		message: expandQuotesIntoMessage(nextMessage).trim(),
+		selection: pendingQuotes.find((quote) => quote.selection)?.selection,
 		attachmentIds: sentArtifacts.map((artifact) => artifact.id),
 		attachments: sentArtifacts,
 		pendingAttachments: pendingAttachments.map((attachment) => ({
@@ -2556,7 +2570,7 @@ function send(nextMessage: string = message) {
 	if (sendPending) return;
 	if (!canSubmitMessageText(nextMessage)) {
 		if (
-			(nextMessage.trim().length > 0 || pendingQuotes.length > 0) &&
+			(nextMessage.trim().length > 0 || pendingQuotes.some((quote) => quote.text)) &&
 			messageLength(nextMessage) <= maxLength &&
 			(isUploadingAttachment || hasBusyAttachment) &&
 			// A turn carrying a terminally failed attachment can never become
@@ -4439,9 +4453,9 @@ async function emitDraftChange(
 {/snippet}
 
 {#snippet passageQuote(quote: PendingQuote)}
-	<div class="composer-quote" data-testid="composer-passage-quote">
+	<div class="composer-quote" data-testid={quote.selection ? "composer-board-quote" : "composer-passage-quote"}>
 		<Quote size={14} aria-hidden="true" />
-		<p class="composer-quote-text" title={quote.passage}>“{quote.passage}”</p>
+		<p class="composer-quote-text" title={quote.passage}>{quote.selection ? quote.label : `“${quote.passage}”`}</p>
 		<button type="button" class="btn-icon-bare composer-quote-remove" aria-label={$t('chat.composer.removeQuote')} onclick={() => removePendingQuote(quote.id)}>
 			<X size={14} aria-hidden="true" />
 		</button>

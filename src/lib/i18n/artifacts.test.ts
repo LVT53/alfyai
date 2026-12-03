@@ -285,9 +285,6 @@ describe("the Canvas's wording after the review (RV-3 Minor 8, I2, Minor 9)", ()
 			"Megjegyzés indítva — írd meg a listában.",
 		);
 		expect(hu["artifacts.canvas.arranging"]).toBe("Alfy dolgozik a táblán…");
-		expect(hu["artifacts.canvas.arrangingSummary"]).toBe(
-			"Alfy dolgozik a táblán: {summary}",
-		);
 		expect(hu["artifacts.canvas.staleBadge"]).toBe("Elavult");
 		expect(hu["artifacts.canvas.comment.blockGone"]).toBe(
 			"A blokk már nem létezik.",

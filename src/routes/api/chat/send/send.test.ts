@@ -293,6 +293,25 @@ const mockResolveEffectiveSkillDefinition =
 	resolveEffectiveSkillDefinition as ReturnType<typeof vi.fn>;
 
 describe("POST /api/chat/send", () => {
+	it("passes the board selection to the normal chat turn", async () => {
+		seedConversationTurn(mockGetConversation, mockCreateMessage, {
+			userMessage: { content: "make it smaller" },
+			assistantMessage: { content: "Hello from AI!" },
+		});
+		const selection = { artifactId: "board-1", blockIds: ["photo-1"] };
+		const response = await POST(
+			makeEvent({
+				message: "make it smaller",
+				conversationId: "conv-1",
+				selection,
+			}),
+		);
+		expect(response.status).toBe(200);
+		expect(mockRunPlainNormalChatSendModel).toHaveBeenCalledWith(
+			expect.objectContaining({ selection }),
+		);
+	});
+
 	beforeEach(() => {
 		vi.clearAllMocks();
 		mockCreateMessage.mockReset();

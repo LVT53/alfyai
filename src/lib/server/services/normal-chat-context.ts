@@ -452,6 +452,7 @@ export function buildTimeContextLine(params: {
 // to the user packet (see prepareOutboundChatContext) so the system message
 // plus tool catalogue stays a stable, cacheable prefix across turns.
 export function buildTurnGuidance(params: {
+	canvasSelection?: import("$lib/shared/artifacts/canvas").CanvasSelection;
 	// The moment the time line reads (default: now). A turn builds its guidance
 	// more than once (automatic compression measures it, the prepared context
 	// returns it) and hands every build the same reading.
@@ -508,6 +509,11 @@ export function buildTurnGuidance(params: {
 			timeZone: params.timeZone,
 		}),
 		REPLY_LANGUAGE_RULE,
+		...(params.canvasSelection
+			? [
+					`The user selected this board and these block IDs (an empty list means the whole board): ${JSON.stringify(params.canvasSelection)}.`,
+				]
+			: []),
 		...(params.reasoningDepthEffort
 			? [buildReasoningDepthEffortGuard(params.reasoningDepthEffort)]
 			: []),
@@ -1755,6 +1761,7 @@ type PrepareOutboundChatContextParams = {
 	modelConfig: NormalChatContextModelConfig;
 	user?: AuthenticatedPromptUser;
 	attachmentIds?: string[];
+	canvasSelection?: import("$lib/shared/artifacts/canvas").CanvasSelection;
 	activeDocumentArtifactId?: string;
 	attachmentTraceId?: string;
 	systemPromptAppendix?: string;
@@ -2192,6 +2199,7 @@ export async function prepareOutboundChatContext(
 	// keeps those, so both calls build the same text.
 	const buildGuidanceFor = (turnImages: TurnImages) =>
 		buildTurnGuidance({
+			canvasSelection: params.canvasSelection,
 			now: turnNow,
 			timeZone: params.timeZone,
 			reasoningDepthEffort: params.reasoningDepthEffort,

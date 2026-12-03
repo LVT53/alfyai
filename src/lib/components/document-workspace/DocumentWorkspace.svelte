@@ -982,7 +982,8 @@ let mobileComposerDock = $state<HTMLDivElement>();
 let expandedComposerDock = $state<HTMLDivElement>();
 let canDockComposer = $derived(
 	allowDocumentComposer !== undefined && Boolean(conversationId) &&
-	activeDocument?.kind === "document" && activeDocument.conversationId === conversationId,
+	(activeDocument?.kind === "document" || activeDocument?.kind === "canvas") &&
+	activeDocument.conversationId === conversationId,
 );
 let canQuoteToComposer = $derived(Boolean(allowDocumentComposer) && canDockComposer);
 let keyboardInset = $state(0);

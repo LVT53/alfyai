@@ -51,6 +51,8 @@ export const MAX_NEW_NODES_PER_DIFF = 24;
 const idSchema = z.string().min(1).max(128);
 const labelSchema = z.string().max(500);
 
+import { PHOTO_MIN_WIDTH } from "./canvas-limits";
+
 const NEAR_DESCRIPTION =
 	"The id of a block to put this one beside: to its right, else under it, in its frame if it has one. Leave position out when you use it.";
 
@@ -116,6 +118,14 @@ const boardOpSchema = z.discriminatedUnion("op", [
 	z.object({
 		op: z.literal("update_node"),
 		id: idSchema.describe("The id of the node to change."),
+		photoWidth: z
+			.number()
+			.min(PHOTO_MIN_WIDTH)
+			.max(2000)
+			.optional()
+			.describe(
+				"For a photo only: its new width in board units. Its picture content and aspect ratio stay the same. Use empty data to resize only.",
+			),
 		data: z
 			.record(z.string(), z.unknown())
 			.describe(
@@ -293,7 +303,13 @@ export function applyOp(body: CanvasBody, op: BoardOp): CanvasBody {
 					const data = { ...node.data, ...op.data } as CanvasBlockData;
 					return data.kind === "frame"
 						? { ...node, data, width: data.width, height: data.height }
-						: { ...node, data };
+						: {
+								...node,
+								data,
+								...(op.photoWidth !== undefined
+									? { width: op.photoWidth }
+									: {}),
+							};
 				}),
 			};
 		case "remove_node": {
@@ -689,6 +705,13 @@ function stepUpdateNode(
 ): Step {
 	const target = findNode(body, op.id);
 	if (!target) return unknownNode(body, op.id);
+	if (op.photoWidth !== undefined && target.type !== "photo") {
+		return refuse(
+			"invalid_data",
+			"photoWidth is only available on a photo block.",
+			op.id,
+		);
+	}
 	if (!isRecord(op.data)) {
 		return refuse(
 			"invalid_data",

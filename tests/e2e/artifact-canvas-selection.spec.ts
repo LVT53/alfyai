@@ -1,14 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { eq } from "drizzle-orm";
-import { db } from "../../src/lib/server/db";
-import { artifacts } from "../../src/lib/server/db/schema";
-import {
-	applyArtifactOps,
-	createArtifact,
-	createComment,
-	listComments,
-	listVersions,
-} from "../../src/lib/server/services/artifacts";
+import { createArtifact } from "../../src/lib/server/services/artifacts";
 import type {
 	CanvasBody,
 	CanvasNode,
@@ -23,12 +14,7 @@ import {
 } from "./artifact-canvas-helpers";
 import { createEmptyConversation, login } from "./helpers";
 
-// Asking Alfy about blocks, and commenting on them (Feature 2 · Artifacts, Slice 3,
-// step 3): the pill a selection raises, the toolbar's Ask Alfy, the composer they
-// open in the comments list, and how the answer lands. The model is not live here
-// (no backend is configured): the `@Alfy` route is answered by the test, which
-// applies the change through the real ops envelope first (so the review marker and
-// the version are real), writes Alfy's reply, and answers as the route would.
+// The board selection offers a note and sends Ask Alfy to its own chat composer.
 
 const MUSEUM = "note-museum";
 const DINNER = "note-dinner";
@@ -114,56 +100,6 @@ async function selectBoth(page: Page) {
 	);
 }
 
-/** Alfy's answer, as the route would give it: the change goes in through the ops envelope, then the reply. */
-async function stubAlfy(
-	page: Page,
-	scene: { artifactId: string; conversationId: string; userId: string },
-	ops: unknown[],
-) {
-	await page.route("**/api/artifacts/*/comments/*/alfy*", async (route) => {
-		const [newest] = await listVersions({
-			userId: scene.userId,
-			artifactId: scene.artifactId,
-			conversationId: scene.conversationId,
-			limit: 1,
-		});
-		const applied = await applyArtifactOps({
-			userId: scene.userId,
-			artifactId: scene.artifactId,
-			conversationId: scene.conversationId,
-			payload: {
-				baseVersionId: newest.id,
-				diff: { id: "d", summary: "Alfy's comment reply", ops },
-			},
-		});
-		if (!applied.ok) throw new Error(applied.reason);
-		const [root] = await listComments({
-			userId: scene.userId,
-			artifactId: scene.artifactId,
-		});
-		const reply = await createComment({
-			userId: scene.userId,
-			artifactId: scene.artifactId,
-			anchor: null,
-			author: "alfy",
-			body: "Put them side by side.",
-			parentId: root.id,
-		});
-		await route.fulfill({
-			status: 200,
-			contentType: "application/json",
-			body: JSON.stringify({
-				ok: true,
-				outcome: "applied",
-				applied: applied.applied,
-				refused: 0,
-				version: applied.version,
-				reply,
-			}),
-		});
-	});
-}
-
 test.describe("the pill a selection raises", () => {
 	test("appears under the selected block, clear of the block's own toolbar, and hides on Escape", async ({
 		page,
@@ -178,9 +114,7 @@ test.describe("the pill a selection raises", () => {
 		await expect(
 			toolbar.getByRole("button", { name: /^Ask Alfy/ }),
 		).toBeVisible();
-		await expect(
-			toolbar.getByRole("button", { name: /^Comment/ }),
-		).toBeVisible();
+		await expect(toolbar.getByRole("button", { name: /^Note/ })).toBeVisible();
 
 		// Under the block, centred, and not on top of the block's own toolbar (above the
 		// block when there is room for it, below it when the block is too near the top of
@@ -257,110 +191,56 @@ test.describe("Comment and Ask Alfy open the composer on what is selected", () =
 		);
 	});
 
-	test("Ask Alfy starts with Alfy's name, names every selected block, and the change lands as one change to review", async ({
-		page,
-	}) => {
-		const scene = await open(page);
-		await stubAlfy(page, scene, [
-			{ op: "move", id: MUSEUM, to: { x: 470, y: 60 } },
-			{ op: "move", id: DINNER, to: { x: 470, y: 220 } },
-		]);
-		await selectBoth(page);
-		await page.getByTestId("canvas-selection-ask").click();
-
-		await expect(composer(page)).toContainText(
-			"New comment on: Museum, 14:00 and 1 more",
-		);
-		const field = composer(page).getByRole("textbox");
-		await expect(field).toHaveValue("@Alfy ");
-		await field.pressSequentially("put these side by side");
-		await expect(
-			composer(page).getByRole("button", { name: /^Ask Alfy/ }),
-		).toBeVisible();
-		await composer(page)
-			.getByRole("button", { name: /^Ask Alfy/ })
-			.click();
-
-		// The request names both blocks (Alfy reads the thread, not the selection).
-		await expect
-			.poll(
-				async () =>
-					(
-						await listComments({
-							userId: scene.userId,
-							artifactId: scene.artifactId,
-						})
-					).length,
-			)
-			.toBeGreaterThan(0);
-		const [thread] = await listComments({
-			userId: scene.userId,
-			artifactId: scene.artifactId,
-		});
-		expect(thread.body).toContain("@Alfy put these side by side");
-		expect(thread.body).toContain("“Museum, 14:00”");
-		expect(thread.body).toContain("“Dinner, 19:30”");
-		expect(thread.anchor).toEqual({ kind: "node", nodeId: MUSEUM });
-
-		// Alfy's answer lands as one change to review, exactly as a chat turn's does.
-		const review = page.getByTestId("canvas-review-bar");
-		await expect(review).toContainText("Alfy changed 2 blocks.", {
-			timeout: 30_000,
-		});
-		await expect(page.getByTestId("canvas-change-pill")).toBeVisible();
-		// The reply that made it wears the change's state.
-		await expect(page.getByTestId("canvas-comment")).toContainText(
-			"Edited · waiting for you",
-		);
-		await page.getByRole("button", { name: /^Keep all/ }).click();
-		await expect(page.getByTestId("canvas-comment")).toContainText("Kept");
-		await expect(review).toBeHidden();
-	});
-
-	test("the toolbar's Ask Alfy with nothing selected is about the whole board", async ({
-		page,
-	}) => {
-		const scene = await open(page);
-		await page.getByTestId("canvas-tool-ask").click();
-		await expect(composer(page)).toContainText(
-			"New comment on: the whole board",
-		);
-		await expect(composer(page).getByRole("textbox")).toHaveValue("@Alfy ");
-		await composer(page).getByRole("textbox").pressSequentially("tidy up");
-		await stubAlfy(page, scene, [
-			{ op: "move", id: MUSEUM, to: { x: 470, y: 60 } },
-		]);
-		await composer(page)
-			.getByRole("button", { name: /^Ask Alfy/ })
-			.click();
-		await expect
-			.poll(
-				async () =>
-					(
-						await listComments({
-							userId: scene.userId,
-							artifactId: scene.artifactId,
-						})
-					).length,
-			)
-			.toBeGreaterThan(0);
-		const [thread] = await listComments({
-			userId: scene.userId,
-			artifactId: scene.artifactId,
-		});
-		expect(thread.anchor?.kind).toBe("point");
-		expect(thread.body).toContain("@Alfy tidy up");
-	});
-
-	test("with a block selected the toolbar's Ask Alfy is about that block", async ({
+	test("Ask Alfy names the first of several selected blocks in the chat composer", async ({
 		page,
 	}) => {
 		await open(page);
+		await selectBoth(page);
+		await page.getByTestId("canvas-selection-ask").click();
+		await expect(page.getByTestId("composer-board-quote")).toContainText(
+			"Museum, 14:00",
+		);
+		await expect(page.getByTestId("composer-board-quote")).toContainText(
+			"+1 more",
+		);
+		await expect(page.getByTestId("message-input")).toHaveValue("");
+		await expect(composer(page)).toBeHidden();
+	});
+
+	test("the toolbar's Ask Alfy handles the whole board and a selected block", async ({
+		page,
+	}) => {
+		await open(page);
+		await page.getByTestId("canvas-tool-ask").click();
+		await expect(page.getByTestId("composer-board-quote")).toContainText(
+			"The whole board",
+		);
 		await select(page, DINNER);
 		await page.getByTestId("canvas-tool-ask").click();
-		await expect(composer(page)).toContainText("New comment on: Dinner, 19:30");
-		await expect(composer(page).getByRole("textbox")).toHaveValue("@Alfy ");
+		await expect(page.getByTestId("composer-board-quote")).toContainText(
+			"Dinner, 19:30",
+		);
 	});
+});
+
+test("on a phone the board toolbar sits above the docked chat composer", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await open(page);
+	const ask = page.getByTestId("canvas-tool-ask");
+	await ask.click();
+	const foot = page.locator(".workspace-composer-foot");
+	await expect(foot.getByTestId("message-input")).toBeFocused();
+	await expect(foot.getByTestId("composer-board-quote")).toContainText(
+		"The whole board",
+	);
+	const toolbar = await ask.boundingBox();
+	const composer = await foot.boundingBox();
+	expect(toolbar).not.toBeNull();
+	expect(composer).not.toBeNull();
+	if (!toolbar || !composer) return;
+	expect(toolbar.y + toolbar.height).toBeLessThanOrEqual(composer.y);
 });
 
 test.describe("by keyboard", () => {
@@ -384,9 +264,9 @@ test.describe("by keyboard", () => {
 		// The pill is what says it is ready (it and the comment parts load on the first selection).
 		await expect(pill(page)).toBeVisible();
 		await page.keyboard.press("Control+Alt+a");
-		await expect(composer(page)).toContainText("New comment on: Museum, 14:00");
-		await expect(composer(page).getByRole("textbox")).toHaveValue("@Alfy ");
-		await page.keyboard.press("Escape");
+		await expect(page.getByTestId("composer-board-quote")).toContainText(
+			"Museum, 14:00",
+		);
 		await expect(composer(page)).toBeHidden();
 
 		await select(page, DINNER);
@@ -406,7 +286,9 @@ test.describe("by keyboard", () => {
 		await expect(ask).toBeFocused();
 		await expect(ask).toHaveAttribute("aria-keyshortcuts", "Control+Alt+A");
 		await page.keyboard.press("Enter");
-		await expect(composer(page).getByRole("textbox")).toHaveValue("@Alfy ");
+		await expect(page.getByTestId("composer-board-quote")).toContainText(
+			"Museum, 14:00",
+		);
 		await page.keyboard.press("Escape");
 
 		await select(page, MUSEUM);
@@ -415,40 +297,4 @@ test.describe("by keyboard", () => {
 		await page.keyboard.press("Space");
 		await expect(composer(page).getByRole("textbox")).toHaveValue("");
 	});
-});
-
-test("Alfy's answer to a request lands where the board's own record can be read again", async ({
-	page,
-}) => {
-	const scene = await open(page);
-	await stubAlfy(page, scene, [
-		{ op: "move", id: MUSEUM, to: { x: 470, y: 60 } },
-	]);
-	await select(page, MUSEUM);
-	await page.getByTestId("canvas-selection-ask").click();
-	await composer(page).getByRole("textbox").pressSequentially("move it right");
-	await composer(page)
-		.getByRole("button", { name: /^Ask Alfy/ })
-		.click();
-	await expect(page.getByTestId("canvas-review-bar")).toBeVisible({
-		timeout: 30_000,
-	});
-	// The marker is Alfy's, and it survives a reload: the same one change waits.
-	const [row] = await db
-		.select({ metadataJson: artifacts.metadataJson })
-		.from(artifacts)
-		.where(eq(artifacts.id, scene.artifactId));
-	expect(
-		(
-			JSON.parse(row.metadataJson ?? "{}") as {
-				review?: { throughVersion: number };
-			}
-		).review?.throughVersion,
-	).toBe(1);
-	await page.reload({ waitUntil: "networkidle" });
-	await openCanvasPanel(page);
-	await expect(page.getByTestId("canvas-review-bar")).toContainText(
-		"Alfy changed 1 block.",
-		{ timeout: 15_000 },
-	);
 });
