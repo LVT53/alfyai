@@ -164,7 +164,7 @@ onMount(() => {
 {#if isPhone}
 	<button
 		type="button"
-		class="incognito-popover__scrim"
+		class="scrim incognito-popover__scrim"
 		data-testid="incognito-popover-scrim"
 		aria-label={$t('composerSheet.close')}
 		use:portalToBody
@@ -175,8 +175,9 @@ onMount(() => {
 
 <div
 	bind:this={root}
-	class="incognito-popover"
+	class="popover-surface incognito-popover"
 	class:incognito-popover--sheet={isPhone}
+	class:popover-surface--sheet={isPhone}
 	class:incognito-popover--anchored={anchored}
 	{style}
 	id="incognito-popover"
@@ -231,11 +232,6 @@ onMount(() => {
 		z-index: 40;
 		width: min(292px, calc(100vw - 2rem));
 		padding: 0.75rem 0.875rem 0.5rem;
-		border: 1px solid var(--border-default);
-		border-radius: 14px;
-		background: var(--surface-overlay);
-		box-shadow: var(--shadow-lg);
-		color: var(--text-primary);
 	}
 
 	/* Measured against the viewport, not offset from the composer — the
@@ -252,10 +248,6 @@ onMount(() => {
 		position: fixed;
 		inset: 0;
 		z-index: calc(var(--z-menu) - 1);
-		border: 0;
-		padding: 0;
-		background: var(--scrim);
-		cursor: default;
 	}
 
 	/* Phone: a bottom sheet over the page, portalled to <body> so `fixed`
@@ -270,8 +262,6 @@ onMount(() => {
 		max-height: min(72vh, 34rem);
 		overflow-y: auto;
 		padding: 0 1rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
-		border-radius: 1rem 1rem 0 0;
-		border-bottom: 0;
 	}
 
 	/* 44px drag strip holding the 36×4 bar — the same grabber every other
