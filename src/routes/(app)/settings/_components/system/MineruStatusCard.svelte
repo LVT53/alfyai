@@ -78,10 +78,10 @@ const statusLabel = $derived(
 
 const statusClass = $derived(
 	!report
-		? "sys-pill-muted"
+		? "chip--muted"
 		: report.reachable
-			? "sys-pill-ok"
-			: "sys-pill-warn",
+			? "chip--success"
+			: "chip--warning",
 );
 
 const tierText = $derived(
@@ -102,16 +102,16 @@ const none = $derived($t("admin.mineruStatus.none"));
 <div class="sys-card-inset" data-testid="mineru-status-card">
 	<div class="sys-card-head">
 		<span class="sys-grow">
-			<h4 class="sys-card-title">{$t('admin.mineruStatus.title')}</h4>
-			<p class="sys-card-desc">{$t('admin.mineruStatus.description')}</p>
+			<h4 class="card-title">{$t('admin.mineruStatus.title')}</h4>
+			<p class="card-desc">{$t('admin.mineruStatus.description')}</p>
 		</span>
 		<span class="sys-card-actions">
-			<span class={`sys-pill ${statusClass}`} data-testid="mineru-status-pill">
+			<span class={`chip chip--status ${statusClass}`} data-testid="mineru-status-pill">
 				{statusLabel}
 			</span>
 			<button
 				type="button"
-				class="sys-mini"
+				class="btn-secondary btn-sm"
 				disabled={loading || refreshing}
 				onclick={() => void loadStatus(true)}
 			>
@@ -129,8 +129,8 @@ const none = $derived($t("admin.mineruStatus.none"));
 		<p class="sys-error" role="alert">{error}</p>
 	{:else if report}
 		{#if !report.reachable && report.error}
-			<div class="sys-banner sys-banner-warn">
-				<span class="sys-banner-icon">
+			<div class="notice notice--card notice--warning">
+				<span class="notice-icon">
 					<AlertTriangle size={14} strokeWidth={2} aria-hidden="true" />
 				</span>
 				<span data-testid="mineru-status-error">

@@ -14,24 +14,9 @@ let {
 }: { message: string; testid: string; retry: () => void } = $props();
 </script>
 
-<div class="notice" role="alert" data-testid={testid}>
-	<p>{message}</p>
+<div class="notice notice--card notice--compact flex-col items-start" role="alert" data-testid={testid}>
+	<p class="notice-text">{message}</p>
 	<button type="button" class="btn-secondary btn-sm nodrag" onclick={retry}>
 		{$t("artifacts.canvas.chat.retry")}
 	</button>
 </div>
-
-<style>
-	.notice {
-		box-sizing: border-box;
-		width: 100%;
-		height: 100%;
-		padding: 10px 12px;
-		color: var(--text-muted);
-		font-size: var(--text-xs);
-	}
-
-	.notice p {
-		margin: 0 0 6px;
-	}
-</style>

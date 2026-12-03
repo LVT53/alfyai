@@ -473,7 +473,7 @@ $effect(() => {
 		position: fixed;
 		inset: 0;
 		z-index: var(--z-menu);
-		background: color-mix(in srgb, #000 82%, transparent 18%);
+		background: color-mix(in srgb, var(--media-backdrop) 82%, transparent 18%);
 		backdrop-filter: blur(6px);
 	}
 
@@ -512,7 +512,7 @@ $effect(() => {
 		position: absolute;
 		inset: 0;
 		border-radius: var(--radius-md);
-		background: color-mix(in srgb, #fff 8%, transparent 92%);
+		background: color-mix(in srgb, var(--media-foreground) 8%, transparent 92%);
 		pointer-events: none;
 		transition: opacity var(--duration-standard) var(--ease-out);
 	}
@@ -582,8 +582,8 @@ $effect(() => {
 		max-width: min(80vw, 24rem);
 		padding: var(--space-sm) var(--space-md);
 		border-radius: var(--radius-md);
-		background: color-mix(in srgb, #000 55%, transparent 45%);
-		color: #fff;
+		background: color-mix(in srgb, var(--media-backdrop) 55%, transparent 45%);
+		color: var(--media-foreground);
 		font-family: var(--font-sans);
 		font-size: var(--text-sm);
 		text-align: center;
@@ -602,7 +602,7 @@ $effect(() => {
 		font-family: var(--font-sans);
 		font-size: 0.8rem;
 		line-height: 1.4;
-		color: color-mix(in srgb, #fff 82%, transparent 18%);
+		color: color-mix(in srgb, var(--media-foreground) 82%, transparent 18%);
 		display: -webkit-box;
 		-webkit-line-clamp: 2;
 		line-clamp: 2;
@@ -619,8 +619,8 @@ $effect(() => {
 		justify-content: center;
 		border: none;
 		border-radius: var(--radius-full);
-		background: color-mix(in srgb, #fff 14%, transparent 86%);
-		color: #fff;
+		background: color-mix(in srgb, var(--media-foreground) 14%, transparent 86%);
+		color: var(--media-foreground);
 		cursor: pointer;
 		transition: transform var(--duration-micro) var(--ease-out);
 	}
@@ -636,7 +636,7 @@ $effect(() => {
 	.image-lightbox-close:focus-visible,
 	.image-lightbox-nav:focus-visible,
 	.image-lightbox-zoom-button:focus-visible {
-		background: color-mix(in srgb, #fff 26%, transparent 74%);
+		background: color-mix(in srgb, var(--media-foreground) 26%, transparent 74%);
 		outline: none;
 	}
 
@@ -663,7 +663,7 @@ $effect(() => {
 		gap: 0.25rem;
 		padding: 0.25rem;
 		border-radius: var(--radius-full);
-		background: color-mix(in srgb, #000 45%, transparent 55%);
+		background: color-mix(in srgb, var(--media-backdrop) 45%, transparent 55%);
 	}
 
 	.image-lightbox-zoom-button {
@@ -706,12 +706,12 @@ $effect(() => {
 		left: 50%;
 		transform: translateX(-50%);
 		border-radius: var(--radius-full);
-		background: color-mix(in srgb, #000 45%, transparent 55%);
+		background: color-mix(in srgb, var(--media-backdrop) 45%, transparent 55%);
 		padding: 0.3rem 0.9rem;
 		font-family: var(--font-sans);
 		font-size: 0.76rem;
 		font-weight: 600;
-		color: #fff;
+		color: var(--media-foreground);
 	}
 
 	@media (max-width: 640px) {

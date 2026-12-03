@@ -272,11 +272,11 @@ const tone = $derived(
 			</button>
 		</div>
 	{:else if status === 'loading' && items.length === 0}
-		<div class="skeleton" aria-hidden="true">
-			<span class="line"></span>
-			<span class="line short"></span>
-			<span class="line"></span>
-			<span class="line medium"></span>
+		<div class="mx-auto max-w-2xl p-6" aria-hidden="true">
+			<span class="skeleton skeleton-line"></span>
+			<span class="skeleton skeleton-line" style:--w="40%"></span>
+			<span class="skeleton skeleton-line"></span>
+			<span class="skeleton skeleton-line" style:--w="70%"></span>
 		</div>
 	{:else}
 		{#if note}
@@ -435,7 +435,7 @@ const tone = $derived(
 		font-size: 0.6875rem;
 		font-weight: 700;
 		letter-spacing: 0.08em;
-		text-transform: uppercase;
+
 	}
 
 	/* What changed. Alfy's words wear its accent with an underline; the reader's
@@ -529,28 +529,6 @@ const tone = $derived(
 		font-size: 0.8125rem;
 	}
 
-	.skeleton {
-		display: flex;
-		flex-direction: column;
-		gap: 0.625rem;
-		max-width: 42rem;
-		margin: 0 auto;
-		padding: 1.5rem;
-	}
-
-	.line {
-		height: 0.75rem;
-		border-radius: var(--radius-sm);
-		background: var(--surface-elevated);
-	}
-
-	.line.short {
-		width: 40%;
-	}
-
-	.line.medium {
-		width: 70%;
-	}
 
 	@media (prefers-reduced-motion: reduce) {
 		.block {

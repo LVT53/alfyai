@@ -1174,10 +1174,5 @@ $effect(() => {
 		max-width: calc(var(--section-index-w, 224px) + var(--space-xl) + var(--section-body-w, 880px) + 2 * var(--section-gutter));
 	}
 
-	.page-title {
-		font-size: 1.75rem;
-		letter-spacing: -0.02em;
-		line-height: 1.2;
-	}
 
 </style>

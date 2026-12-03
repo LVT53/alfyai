@@ -169,10 +169,10 @@ async function retryFeed(regionId: string, feedId: string) {
 // not a problem — the region simply has no GTFS feed configured — so it must
 // not wear the amber "in progress" colour.
 function statusPill(status: string): string {
-	if (status === "ready" || status === "fresh") return "sys-pill-ok";
-	if (status === "error" || status === "failed") return "sys-pill-danger";
-	if (status === "none") return "sys-pill-muted";
-	return "sys-pill-warn";
+	if (status === "ready" || status === "fresh") return "chip--success";
+	if (status === "error" || status === "failed") return "chip--danger";
+	if (status === "none") return "chip--muted";
+	return "chip--warning";
 }
 
 function formatDate(value: string | null | undefined): string {
@@ -224,7 +224,7 @@ onMount(() => {
 <div data-testid="routing-regions-section">
 	<div class="sys-card-head" style="margin-bottom: 10px">
 		<span class="sys-grow">
-			<p class="sys-card-desc" style="margin-top: 0">
+			<p class="card-desc" style="margin-top: 0">
 				{$t('admin.routingRegions.description')}
 			</p>
 			<p class="sys-xs sys-muted" style="margin: 4px 0 0">
@@ -232,7 +232,7 @@ onMount(() => {
 			</p>
 		</span>
 		<span class="sys-card-actions">
-			<button type="button" class="sys-mini" onclick={() => void load()} disabled={loading}>
+			<button type="button" class="btn-secondary btn-sm" onclick={() => void load()} disabled={loading}>
 				<RefreshCw size={12} strokeWidth={2} aria-hidden="true" />
 				{$t('admin.system.diagnostics.refreshNow')}
 			</button>
@@ -254,7 +254,7 @@ onMount(() => {
 			/>
 			<button
 				type="button"
-				class="sys-mini sys-mini-on"
+				class="btn-secondary btn-sm is-on"
 				onclick={() => void request()}
 				disabled={busyId !== null || !newRegionId.trim()}
 			>
@@ -262,7 +262,7 @@ onMount(() => {
 				{$t('admin.routingRegions.request')}
 			</button>
 			<a
-				class="sys-mini"
+				class="btn-secondary btn-sm"
 				href="https://download.geofabrik.de/"
 				target="_blank"
 				rel="noreferrer"
@@ -279,8 +279,8 @@ onMount(() => {
 			<p class="sys-sm sys-muted" role="status">{message}</p>
 		{/if}
 
-		<div class="sys-table-scroll">
-			<table class="sys-table">
+		<div class="table-wrap">
+			<table class="table table--compact table--editable sys-table">
 				<thead>
 					<tr>
 						<th>{$t('admin.routingRegions.colRegion')}</th>
@@ -307,7 +307,7 @@ onMount(() => {
 								{/if}
 							</td>
 							<td>
-								<span class={`sys-pill ${statusPill(region.status)}`}>{region.status}</span>
+								<span class={`chip chip--status ${statusPill(region.status)}`}>{region.status}</span>
 								{#if statusDetail(region)}
 									<p class="sys-xs sys-muted" style="margin: 4px 0 0">{statusDetail(region)}</p>
 								{/if}
@@ -326,7 +326,7 @@ onMount(() => {
 							</td>
 							<td class="sys-xs">{region.geocoderStatus}</td>
 							<td class="sys-xs" data-testid={`transit-${region.id}`}>
-								<span class={`sys-pill ${statusPill(region.transitStatus)}`}>
+								<span class={`chip chip--status ${statusPill(region.transitStatus)}`}>
 									{region.transitStatus}
 								</span>
 								{#if region.gtfsDownloadedAt}
@@ -337,7 +337,7 @@ onMount(() => {
 								{#if region.feeds?.length}
 									<button
 										type="button"
-										class="sys-mini"
+										class="btn-secondary btn-sm"
 										style="margin-top: 4px"
 										aria-expanded={expandedRegions.includes(region.id)}
 										onclick={() => toggleFeeds(region.id)}
@@ -367,7 +367,7 @@ onMount(() => {
 													class="sys-row-control"
 													data-testid={`feed-${region.id}-${feed.id}`}
 												>
-													<span class={`sys-pill ${statusPill(feed.status)}`}>{feed.status}</span>
+													<span class={`chip chip--status ${statusPill(feed.status)}`}>{feed.status}</span>
 													<span class="sys-grow sys-truncate">{feed.name}</span>
 													{#if feed.downloadedAt}
 														<span class="sys-xs sys-muted">
@@ -379,7 +379,7 @@ onMount(() => {
 													{/if}
 													<button
 														type="button"
-														class="sys-mini"
+														class="btn-secondary btn-sm"
 														onclick={() => void retryFeed(region.id, feed.id)}
 														disabled={busyId === region.id}
 													>
@@ -402,7 +402,7 @@ onMount(() => {
 									{#if region.transitStatus !== 'none'}
 										<button
 											type="button"
-											class="sys-mini"
+											class="btn-secondary btn-sm"
 											aria-label={$t('admin.routingRegions.refreshTransit')}
 											title={$t('admin.routingRegions.refreshTransit')}
 											onclick={() => void refreshTimetable(region.id)}
@@ -415,7 +415,7 @@ onMount(() => {
 										{#if region.status === 'error' || (region.status === 'queued' && region.nextAttemptAt)}
 											<button
 												type="button"
-												class="sys-mini"
+												class="btn-secondary btn-sm"
 												aria-label={$t('admin.routingRegions.retry')}
 												title={$t('admin.routingRegions.retry')}
 												onclick={() => void retry(region.id)}
@@ -426,7 +426,7 @@ onMount(() => {
 										{/if}
 										<button
 											type="button"
-											class="sys-mini sys-mini-danger"
+											class="btn-danger btn-sm"
 											aria-label={$t('admin.routingRegions.remove')}
 											title={$t('admin.routingRegions.remove')}
 											onclick={() => (pendingRemove = region)}

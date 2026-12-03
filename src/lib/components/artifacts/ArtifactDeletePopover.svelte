@@ -27,6 +27,7 @@ import { CircleQuestionMark, Trash2 } from "@lucide/svelte";
 import { untrack } from "svelte";
 import { t, type I18nKey } from "$lib/i18n";
 import type { ArtifactKind } from "$lib/shared/artifacts/kinds";
+import Menu from "$lib/components/ui/Menu.svelte";
 import AnchoredPopover from "./AnchoredPopover.svelte";
 
 let {
@@ -62,7 +63,7 @@ let stage = $state<"confirm" | "menu">(untrack(() => initialStage));
 let busy = $state(false);
 let failed = $state(false);
 let cancelButton = $state<HTMLButtonElement | undefined>(undefined);
-let menu = $state<HTMLElement | undefined>(undefined);
+let menu = $state<HTMLDivElement>();
 
 /** The menu's items, in the order they are read. */
 function menuItems(): HTMLElement[] {
@@ -85,22 +86,6 @@ function menuFocus(): HTMLElement | undefined {
 	return active instanceof HTMLElement && menu?.contains(active)
 		? active
 		: menuItems()[0];
-}
-
-function moveInMenu(event: KeyboardEvent): void {
-	if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
-	const items = menuItems();
-	if (items.length === 0) return;
-	event.preventDefault();
-	const at = items.indexOf(document.activeElement as HTMLElement);
-	const step = event.key === "ArrowDown" ? 1 : -1;
-	const to =
-		event.key === "Home"
-			? 0
-			: event.key === "End"
-				? items.length - 1
-				: (at + step + items.length) % items.length;
-	items[to]?.focus();
 }
 
 let heading = $derived(
@@ -140,20 +125,14 @@ async function confirm(): Promise<void> {
 	{onClose}
 >
 	{#if stage === 'menu'}
-		<ul
-			class="artifact-delete-menu"
-			role="menu"
-			tabindex="-1"
-			aria-label={title}
-			bind:this={menu}
-			onkeydown={moveInMenu}
-		>
+		<div class="artifact-delete-menu-frame">
+		<Menu open embedded bind:panel={menu} label={title} {onClose}>
 			{#if onReplayTour}
-				<li role="none">
+
 					<button
 						type="button"
 						role="menuitem"
-						class="artifact-delete-menuitem artifact-delete-menuitem-quiet"
+						class="menu-item"
 						data-testid="artifact-replay-tour"
 						onclick={() => {
 							onReplayTour?.();
@@ -163,20 +142,21 @@ async function confirm(): Promise<void> {
 						<CircleQuestionMark size={16} strokeWidth={2} aria-hidden="true" />
 						{$t('artifacts.tour.region')}
 					</button>
-				</li>
+
 			{/if}
-			<li role="none">
+
 				<button
 					type="button"
 					role="menuitem"
-					class="artifact-delete-menuitem"
+					class="menu-item menu-item--danger"
 					onclick={() => (stage = 'confirm')}
 				>
 					<Trash2 size={16} strokeWidth={2} aria-hidden="true" />
 					{$t(`artifacts.delete.button.${kind}` as I18nKey)}
 				</button>
-			</li>
-		</ul>
+
+		</Menu>
+		</div>
 	{:else}
 		<div class="artifact-delete-confirm">
 			<p class="artifact-delete-body">
@@ -238,65 +218,13 @@ async function confirm(): Promise<void> {
 		gap: 0.5rem;
 	}
 
-	.artifact-delete-menu {
-		display: flex;
-		flex-direction: column;
-		margin: 0;
-		padding: 0 0.375rem 0.5rem;
-		list-style: none;
+	.artifact-delete-menu-frame {
+		padding: 0 var(--space-sm) var(--space-sm);
 	}
-
-	.artifact-delete-menuitem {
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-		width: 100%;
-		min-height: 2.25rem;
-		padding: 0 0.625rem;
-		border: 0;
-		border-radius: var(--radius-md);
-		background: transparent;
-		color: var(--danger);
-		font-family: var(--font-sans);
-		font-size: 0.8125rem;
-		font-weight: 600;
-		text-align: left;
-		cursor: pointer;
-	}
-
-	/* The replay is help, not a danger: the quiet row beside the red one. */
-	.artifact-delete-menuitem-quiet {
-		color: var(--text-secondary);
-		font-weight: 500;
-	}
-
-	.artifact-delete-menuitem:hover {
-		background: var(--surface-elevated);
-	}
-
-	.artifact-delete-menuitem:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring) inset;
-	}
-
-	@media (hover: none) and (pointer: coarse) {
-		.artifact-delete-menuitem {
-			min-height: 44px;
-		}
-	}
-
-	/* On a phone this content sits in the sheet, which already insets it: the
-	   popover's own side padding would push it in a second time, out of line
-	   with the sheet's heading. */
-	@media (max-width: 639.98px) {
-		.artifact-delete-confirm {
-			padding-left: 0;
-			padding-right: 0;
-		}
-
-		.artifact-delete-menu {
-			padding-left: 0;
-			padding-right: 0;
+	@media (max-width: 639px) {
+		.artifact-delete-confirm,
+		.artifact-delete-menu-frame {
+			padding-inline: 0;
 		}
 	}
 </style>

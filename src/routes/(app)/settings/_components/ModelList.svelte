@@ -160,7 +160,7 @@ $effect(() => {
 	{/if}
 
 	{#if providerModels.length === 0}
-		<div class="sys-empty">
+		<div class="empty empty--compact" data-kit>
 			<p style="margin: 0 0 10px">{$t('admin.noModelsYet')}</p>
 			<button type="button" class="btn-secondary btn-sm" onclick={openAddForm}>
 				{$t('admin.addModel')}
@@ -169,7 +169,7 @@ $effect(() => {
 	{:else}
 		<div class="sys-list">
 			{#each providerModels as model (model.id)}
-				<div class="sys-list-row flex-wrap" data-testid={`model-row-${model.id}`}>
+				<div class="list-row list-row--settings sys-list-row flex-wrap" data-testid={`model-row-${model.id}`}>
 					<span
 						class="sys-dot"
 						class:sys-dot-on={model.enabled}

@@ -154,7 +154,7 @@ let savedSkillHref = $derived(
 		font-size: var(--text-xs);
 		font-weight: 700;
 		letter-spacing: 0.08em;
-		text-transform: uppercase;
+
 		color: var(--text-muted);
 	}
 

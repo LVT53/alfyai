@@ -141,7 +141,6 @@ const open = $derived(userOpen ?? note !== null);
 	@media (max-width: 520px) {
 		.write-card__actions :global(.dialog-btn) {
 			flex: 1 1 0;
-			min-height: 44px;
 		}
 	}
 </style>

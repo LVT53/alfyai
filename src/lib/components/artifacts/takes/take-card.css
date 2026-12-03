@@ -229,42 +229,9 @@
 	opacity: 0.55;
 }
 
-.take-card-menu {
-	display: flex;
-	flex-direction: column;
-	gap: 2px;
-	padding: 0 6px 6px;
-}
-
-.take-card-menu-row {
-	display: flex;
-	align-items: center;
-	gap: 0.625rem;
-	min-height: 2.25rem;
-	padding: 0 0.625rem;
-	border: 0;
-	border-radius: var(--radius-md);
-	background: transparent;
-	color: var(--text-primary);
-	font-family: var(--font-sans);
-	font-size: 0.84rem;
-	text-align: left;
-	cursor: pointer;
-}
-
-.take-card-menu-row:hover:not(:disabled) {
-	background: var(--surface-elevated);
-}
-
-.take-card-menu-row:disabled {
-	cursor: not-allowed;
-	opacity: 0.55;
-}
-
 @media (hover: none) and (pointer: coarse) {
 	.take-card-button,
-	.take-card-icon-button,
-	.take-card-menu-row {
+	.take-card-icon-button {
 		min-height: 44px;
 	}
 

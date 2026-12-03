@@ -1598,7 +1598,7 @@ function handleDraftChange(payload: MessageInputDraftPayload) {
 		font-size: 0.72rem;
 		font-weight: 600;
 		letter-spacing: 0.08em;
-		text-transform: uppercase;
+
 		color: var(--text-muted);
 	}
 

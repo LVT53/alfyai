@@ -168,7 +168,7 @@ let KindIcon = $derived(ARTIFACT_KIND_ICONS[kind]);
 		font-size: 0.6875rem;
 		font-weight: 700;
 		letter-spacing: 0.08em;
-		text-transform: uppercase;
+
 		/* One line, always: a wrapped way back ("EZ A / BESZÉLGETÉS") was two lines of small capitals (F28). */
 		white-space: nowrap;
 		flex-shrink: 0;

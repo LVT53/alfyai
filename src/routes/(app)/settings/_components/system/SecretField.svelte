@@ -70,11 +70,11 @@ function cancelReplace() {
 			{/if}
 		</button>
 	</span>
-	<button type="button" class="sys-mini" onclick={cancelReplace}>
+	<button type="button" class="btn-secondary btn-sm" onclick={cancelReplace}>
 		{$t('admin.system.secret.cancel')}
 	</button>
 {:else}
-	<span class="sys-pill" class:sys-pill-ok={isSet} class:sys-pill-muted={!isSet}>
+	<span class="chip chip--status" class:chip--success={isSet} class:chip--muted={!isSet}>
 		{#if isSet}
 			<Lock size={10} strokeWidth={2.5} aria-hidden="true" />
 			{$t('admin.system.secret.set')}
@@ -85,7 +85,7 @@ function cancelReplace() {
 	{#if isSet && lastChanged}
 		<span class="sys-xs sys-muted">{$t('admin.system.secret.lastChanged', { date: lastChanged })}</span>
 	{/if}
-	<button type="button" class="sys-mini" id={inputId} onclick={startReplace}>
+	<button type="button" class="btn-secondary btn-sm" id={inputId} onclick={startReplace}>
 		{isSet ? $t('admin.system.secret.replace') : $t('admin.system.secret.add')}
 	</button>
 {/if}

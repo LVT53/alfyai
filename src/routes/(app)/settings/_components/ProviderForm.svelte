@@ -71,7 +71,9 @@ $effect(() => {
 	formPrivacyPolicyUrl = provider?.privacyPolicyUrl ?? "";
 });
 let formKeepsNoData = $state(untrack(() => provider?.keepsNoData ?? false));
-$effect(() => { formKeepsNoData = provider?.keepsNoData ?? false; });
+$effect(() => {
+	formKeepsNoData = provider?.keepsNoData ?? false;
+});
 let formEnabled = $state(untrack(() => provider?.enabled ?? true));
 let formRateLimitFallbackEnabled = $state(
 	untrack(() => provider?.rateLimitFallbackEnabled ?? false),
@@ -202,7 +204,6 @@ function handleTest() {
 					id="provider-form-processing-region"
 					type="text"
 					class="input sys-input-sm"
-					style="text-transform: uppercase"
 					bind:value={formProcessingRegionCode}
 					placeholder={$t('admin.providerProcessingRegionPlaceholder')}
 					maxlength="2"
@@ -352,11 +353,11 @@ function handleTest() {
 		</div>
 	</div>
 
-	<section class="sys-card" style="margin-top: var(--space-md)">
+	<section class="card" data-kit style="margin-top: var(--space-md)">
 		<div class="sys-card-head">
 			<span class="sys-grow">
-				<h3 class="sys-card-title">{$t('models.keepsNoData')}</h3>
-				<p class="sys-card-desc">{$t('models.keepsNoDataHelp')}</p>
+				<h3 class="card-title">{$t('models.keepsNoData')}</h3>
+				<p class="card-desc">{$t('models.keepsNoDataHelp')}</p>
 			</span>
 			<Toggle
 				id="provider-form-keeps-no-data"
@@ -367,11 +368,11 @@ function handleTest() {
 		</div>
 	</section>
 
-	<section class="sys-card" style="margin-top: var(--space-md)">
+	<section class="card" data-kit style="margin-top: var(--space-md)">
 		<div class="sys-card-head" style="margin-bottom: 10px">
 			<span class="sys-grow">
-				<h3 class="sys-card-title">{$t('admin.rateLimitFallback')}</h3>
-				<p class="sys-card-desc">{$t('admin.system.dialog.fallbackDescription')}</p>
+				<h3 class="card-title">{$t('admin.rateLimitFallback')}</h3>
+				<p class="card-desc">{$t('admin.system.dialog.fallbackDescription')}</p>
 			</span>
 			<span class="sys-card-actions">
 				<Toggle

@@ -293,7 +293,7 @@ function buildPrimaryRows(): AuditRow[] {
 		font-size: 0.74rem;
 		font-weight: 700;
 		letter-spacing: 0.03em;
-		text-transform: uppercase;
+
 		color: var(--text-muted);
 	}
 

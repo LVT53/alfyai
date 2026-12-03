@@ -284,3 +284,27 @@
 .layer[data-presentation]:not([data-presentation="centered"]) .dialog-heading {
 	padding-inline: var(--space-md);
 }
+
+.dialog-key-help {
+	display: flex;
+	flex: none;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-md);
+	padding: var(--space-sm) var(--space-md);
+	border-top: 1px solid var(--border-default);
+	color: var(--text-muted);
+	font-size: var(--text-xs);
+}
+
+.dialog-key-help > span {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-xs);
+}
+
+@media (pointer: coarse) {
+	.dialog-key-help {
+		display: none;
+	}
+}

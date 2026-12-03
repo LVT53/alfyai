@@ -42,7 +42,7 @@ describe("ReadAloudSpeedMenu", () => {
 		await fireEvent.keyDown(items[1] as HTMLElement, { key: "ArrowDown" });
 		await fireEvent.keyDown(items[2] as HTMLElement, { key: "Enter" });
 		expect(onSelect).toHaveBeenCalledWith(1.25);
-		expect(screen.queryByRole("menu")).toBeNull();
+		expect(chip).toHaveAttribute("aria-expanded", "false");
 		expect(document.activeElement).toBe(chip);
 	});
 
@@ -53,11 +53,11 @@ describe("ReadAloudSpeedMenu", () => {
 		await fireEvent.click(chip);
 		const menu = screen.getByRole("menu");
 		await fireEvent.keyDown(menu, { key: "Escape" });
-		expect(screen.queryByRole("menu")).toBeNull();
+		expect(chip).toHaveAttribute("aria-expanded", "false");
 		expect(document.activeElement).toBe(chip);
 		await fireEvent.click(chip);
-		await fireEvent.pointerDown(document.body);
-		expect(screen.queryByRole("menu")).toBeNull();
+		await fireEvent.click(document.body);
+		expect(chip).toHaveAttribute("aria-expanded", "false");
 		expect(onSelect).not.toHaveBeenCalled();
 	});
 

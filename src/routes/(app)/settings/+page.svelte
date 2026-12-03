@@ -692,13 +692,22 @@ async function disconnectConnectionById(id: string) {
 	const provider = providerDisplayName(connection.provider, $t);
 	switch (revocation) {
 		case "revoked":
-			showToast({ type: "success", message: $t("connections.disconnect.revoked", { provider }) });
+			showToast({
+				type: "success",
+				message: $t("connections.disconnect.revoked", { provider }),
+			});
 			break;
 		case "requested":
-			showToast({ type: "success", message: $t("connections.disconnect.requested", { provider }) });
+			showToast({
+				type: "success",
+				message: $t("connections.disconnect.requested", { provider }),
+			});
 			break;
 		case "failed":
-			showToast({ type: "error", message: $t("connections.disconnect.revokeFailed", { provider }) });
+			showToast({
+				type: "error",
+				message: $t("connections.disconnect.revokeFailed", { provider }),
+			});
 			break;
 	}
 }
@@ -1122,63 +1131,6 @@ $effect(() => {
 {/if}
 
 <style>
-	:global(.pref-pill) {
-		padding: 0.375rem 0.875rem;
-		border-radius: var(--radius-full);
-		border: 1px solid var(--border-default);
-		font-size: 0.8125rem;
-		color: var(--text-secondary);
-		background: var(--surface-page);
-		cursor: pointer;
-		transition: all var(--duration-standard);
-	}
-
-	:global(.pref-pill:hover) {
-		border-color: var(--accent);
-		color: var(--text-primary);
-	}
-
-	:global(.pref-pill-active) {
-		border-color: var(--accent);
-		color: var(--accent);
-		background: color-mix(in srgb, var(--accent) 10%, var(--surface-page) 90%);
-		font-weight: 500;
-	}
-
-	:global(.stat-card) {
-		background: var(--surface-page);
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-md);
-		padding: 0.75rem;
-	}
-
-	:global(.stat-value) {
-		font-size: 1.25rem;
-		font-weight: 600;
-		color: var(--text-primary);
-		line-height: 1.2;
-	}
-
-	:global(.stat-card > .stat-label),
-	:global(.stat-card--hero > .stat-label) {
-		font-size: 0.75rem;
-		color: var(--text-muted);
-		margin-top: 0.25rem;
-	}
-
-	:global(.stat-card--hero) {
-		background: var(--surface-page);
-		border: 1px solid var(--accent);
-		border-radius: var(--radius-md);
-		padding: 0.75rem;
-	}
-
-	:global(.stat-value-hero) {
-		font-size: 1.5rem;
-		font-weight: 700;
-		color: var(--accent);
-		line-height: 1.1;
-	}
 
 
 	/* Settings and Administration share their content width. */

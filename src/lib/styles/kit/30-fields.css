@@ -434,11 +434,11 @@
 	transition: translate var(--duration-standard) var(--ease-out);
 }
 
-.switch[aria-checked="true"] {
+.switch:is([aria-checked="true"], [data-on]) {
 	--switch-thumb-x: 20px;
 }
 
-.switch[aria-checked="true"]::before {
+.switch:is([aria-checked="true"], [data-on])::before {
 	background-color: var(--accent-fill);
 }
 
@@ -509,24 +509,30 @@
 }
 
 @media (hover: hover) {
-	.seg-option:hover:not([aria-pressed="true"]) {
+	.seg-option:hover:not(
+		:disabled,
+		[aria-pressed="true"],
+		[aria-selected="true"]
+	) {
 		background-color: var(--surface-hover);
 		color: var(--text-primary);
 	}
 }
 
-.seg-option[aria-pressed="true"] {
+.seg-option:is([aria-pressed="true"], [aria-selected="true"]) {
 	color: var(--text-primary);
 	font-weight: 700;
 }
 
-.seg:not(.seg--sliding) .seg-option[aria-pressed="true"]::before,
+.seg:not(.seg--sliding)
+	.seg-option:is([aria-pressed="true"], [aria-selected="true"])::before,
 .seg--sliding::before {
 	background-color: var(--surface-raised);
 	box-shadow: var(--shadow-sm);
 }
 
-.seg:not(.seg--sliding) .seg-option[aria-pressed="true"]::before {
+.seg:not(.seg--sliding)
+	.seg-option:is([aria-pressed="true"], [aria-selected="true"])::before {
 	content: "";
 	position: absolute;
 	inset: var(--seg-option-inset, 0) 0;
@@ -682,4 +688,45 @@
 	.setting--stack .setting-control {
 		justify-content: flex-start;
 	}
+}
+
+.field-label--with-action,
+.field-meta {
+	display: flex;
+	align-items: center;
+	gap: var(--space-xs);
+}
+
+.field-meta {
+	gap: var(--space-sm);
+	margin-block-start: var(--space-xs);
+}
+
+.field-meta > .field-count {
+	margin-inline-start: auto;
+}
+
+.switch.switch--visual {
+	min-height: 0;
+	cursor: inherit;
+	pointer-events: none;
+}
+
+.seg--tabs .seg-option {
+	display: inline-flex;
+	flex: 1 1 0;
+	align-items: center;
+	gap: var(--space-xs);
+	white-space: nowrap;
+}
+.seg--tabs .seg-option:disabled {
+	opacity: 0.55;
+	cursor: not-allowed;
+}
+
+.input--bare.input--search-dialog {
+	flex: 1 1 auto;
+	align-self: stretch;
+	min-width: 0;
+	font-size: max(1rem, var(--field-font));
 }

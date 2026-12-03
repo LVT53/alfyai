@@ -648,7 +648,11 @@ let userQuoteSplit = $derived(
 				message.content,
 				userOutlineEntries,
 				conversationArtifacts
-					.filter((artifact) => artifact.kind === "document" && artifact.conversationId === conversationId)
+					.filter(
+						(artifact) =>
+							artifact.kind === "document" &&
+							artifact.conversationId === conversationId,
+					)
 					.map((artifact) => artifact.title),
 			)
 		: { quoteLabels: [], body: message.content, passages: undefined },
@@ -1757,11 +1761,7 @@ function sendFollowUp(question: string) {
 							class="action-tooltip"
 							role="tooltip"
 						>
-							<div class="tooltip-content">
-								<div class="tooltip-row">
-									<span class="tooltip-value">{$t('messageBubble.actionRegenerate')}</span>
-								</div>
-							</div>
+							<span class="tooltip-content">{$t('messageBubble.actionRegenerate')}</span>
 						</div>
 					</div>
 				{/if}
@@ -1788,11 +1788,7 @@ function sendFollowUp(question: string) {
 							class="action-tooltip"
 							role="tooltip"
 						>
-							<div class="tooltip-content">
-								<div class="tooltip-row">
-									<span class="tooltip-value">{forkBusy ? $t('fork.creating') : $t('messageBubble.actionFork')}</span>
-								</div>
-							</div>
+							<span class="tooltip-content">{forkBusy ? $t('fork.creating') : $t('messageBubble.actionFork')}</span>
 						</div>
 					</div>
 				{/if}
@@ -1821,11 +1817,7 @@ function sendFollowUp(question: string) {
 							class="action-tooltip"
 							role="tooltip"
 						>
-							<div class="tooltip-content">
-								<div class="tooltip-row">
-									<span class="tooltip-value">{keepingAsDocumentBusy ? $t('chat.artifacts.keepAsDocumentBusy') : $t('chat.artifacts.keepAsDocument')}</span>
-								</div>
-							</div>
+							<span class="tooltip-content">{keepingAsDocumentBusy ? $t('chat.artifacts.keepAsDocumentBusy') : $t('chat.artifacts.keepAsDocument')}</span>
 						</div>
 					</div>
 				{/if}
@@ -1838,11 +1830,7 @@ function sendFollowUp(question: string) {
 							onclick={toggleTimestampTooltip}
 						>{timestampLabel}</button>
 						<div class="timestamp-tooltip" class:visible={showTimestampTooltip}>
-							<div class="tooltip-content">
-								<div class="tooltip-row">
-									<span class="tooltip-value">{fullTimestampLabel}</span>
-								</div>
-							</div>
+							<span class="tooltip-content">{fullTimestampLabel}</span>
 						</div>
 					</div>
 					{#if !readOnly}
@@ -1863,11 +1851,7 @@ function sendFollowUp(question: string) {
 								class="action-tooltip"
 								role="tooltip"
 							>
-								<div class="tooltip-content">
-									<div class="tooltip-row">
-										<span class="tooltip-value">{$t('messageBubble.actionEdit')}</span>
-									</div>
-								</div>
+								<span class="tooltip-content">{$t('messageBubble.actionEdit')}</span>
 							</div>
 						</div>
 					{/if}
@@ -1893,11 +1877,7 @@ function sendFollowUp(question: string) {
 						class="action-tooltip"
 						role="tooltip"
 					>
-						<div class="tooltip-content">
-							<div class="tooltip-row">
-								<span class="tooltip-value">{$t('messageBubble.actionCopy')}</span>
-							</div>
-						</div>
+						<span class="tooltip-content">{$t('messageBubble.actionCopy')}</span>
 					</div>
 				</div>
 
@@ -2232,7 +2212,7 @@ function sendFollowUp(question: string) {
 		font-size: var(--text-2xs);
 		font-weight: 600;
 		letter-spacing: 0.06em;
-		text-transform: uppercase;
+
 		color: var(--text-muted);
 	}
 
@@ -2476,7 +2456,7 @@ function sendFollowUp(question: string) {
 		font-family: var(--font-sans);
 		font-size: var(--text-xs);
 		letter-spacing: 0.03em;
-		text-transform: uppercase;
+
 		color: var(--text-muted);
 	}
 	@keyframes fadeIn {
@@ -2543,31 +2523,6 @@ function sendFollowUp(question: string) {
 		visibility: hidden;
 		transform: translateY(4px);
 		pointer-events: none;
-	}
-
-	.tooltip-content {
-		background: var(--surface-overlay);
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-md);
-		padding: var(--space-sm) var(--space-md);
-		box-shadow: var(--shadow-lg);
-		white-space: nowrap;
-	}
-
-	.tooltip-row {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-md);
-		font-family: var(--font-sans);
-		font-size: var(--text-2xs);
-		line-height: 1.4;
-	}
-
-	.tooltip-value {
-		color: var(--text-primary);
-		font-weight: 500;
-		font-variant-numeric: tabular-nums;
 	}
 
 	.timestamp-container {

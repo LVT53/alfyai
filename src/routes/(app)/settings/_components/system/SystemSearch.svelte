@@ -141,7 +141,7 @@ function onkeydown(event: KeyboardEvent) {
 						{#if item.sub}
 							<span class="setting-key">{item.sub}</span>
 						{/if}
-						<span class="sys-pill sys-pill-outline">
+						<span class="chip chip--status chip--muted">
 							{$t(SYSTEM_PAGE_LABEL_KEY[item.page])}
 						</span>
 					</button>

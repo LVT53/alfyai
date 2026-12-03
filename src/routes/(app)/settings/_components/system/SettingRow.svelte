@@ -55,13 +55,13 @@ let {
 			<label class="sys-label" for={controlId}>
 				{label}
 				{#if dirty}
-					<span class="sys-chip sys-chip-dirty">
+					<span class="chip chip--status chip--accent">
 						<Pencil size={9} strokeWidth={2.5} aria-hidden="true" />
 						{$t('admin.system.unsaved')}
 					</span>
 				{/if}
 				{#if instant}
-					<span class="sys-chip sys-chip-live">
+					<span class="chip chip--status chip--success">
 						<Bolt size={9} strokeWidth={2.5} aria-hidden="true" />
 						{$t('admin.system.appliesImmediately')}
 					</span>
@@ -71,13 +71,13 @@ let {
 			<p class="sys-label">
 				{label}
 				{#if dirty}
-					<span class="sys-chip sys-chip-dirty">
+					<span class="chip chip--status chip--accent">
 						<Pencil size={9} strokeWidth={2.5} aria-hidden="true" />
 						{$t('admin.system.unsaved')}
 					</span>
 				{/if}
 				{#if instant}
-					<span class="sys-chip sys-chip-live">
+					<span class="chip chip--status chip--success">
 						<Bolt size={9} strokeWidth={2.5} aria-hidden="true" />
 						{$t('admin.system.appliesImmediately')}
 					</span>
@@ -96,7 +96,7 @@ let {
 		{#if onReset && canReset}
 			<button
 				type="button"
-				class="sys-mini"
+				class="btn-secondary btn-sm"
 				aria-label={$t('admin.system.resetToDefaultA11y', { label })}
 				onclick={onReset}
 			>

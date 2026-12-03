@@ -76,7 +76,7 @@ const cardSlide = reducedMotionAware(slide);
 	{#if primaryLabel || secondaryLabel}
 		<div class="recovery-actions">
 			{#if primaryLabel}
-				<button type="button" class="btn-primary text-xs" onclick={() => onPrimary?.()}>
+				<button type="button" class="btn-primary btn-sm" onclick={() => onPrimary?.()}>
 					{#if primaryIcon}
 						{@const PrimaryIcon = primaryIcon}
 						<PrimaryIcon size={14} strokeWidth={2} aria-hidden="true" />
@@ -85,7 +85,7 @@ const cardSlide = reducedMotionAware(slide);
 				</button>
 			{/if}
 			{#if secondaryLabel}
-				<button type="button" class="recovery-ghost" onclick={() => onSecondary?.()}>
+				<button type="button" class="btn-ghost btn-sm" onclick={() => onSecondary?.()}>
 					{secondaryLabel}
 				</button>
 			{/if}
@@ -167,30 +167,4 @@ const cardSlide = reducedMotionAware(slide);
 		margin-top: 0.875rem;
 	}
 
-	.recovery-actions :global(.btn-primary) {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.375rem;
-	}
-
-	.recovery-ghost {
-		border: none;
-		background: transparent;
-		padding: 0.375rem 0.5rem;
-		border-radius: var(--radius-md);
-		font-size: 0.8125rem;
-		color: var(--text-secondary);
-		cursor: pointer;
-		transition: color var(--duration-standard) var(--ease-out), background var(--duration-standard) var(--ease-out);
-	}
-
-	.recovery-ghost:hover {
-		color: var(--text-primary);
-		background: var(--surface-overlay);
-	}
-
-	.recovery-ghost:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
-	}
 </style>

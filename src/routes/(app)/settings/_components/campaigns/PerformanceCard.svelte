@@ -1,4 +1,5 @@
 <script lang="ts">
+import Stat from "$lib/components/analytics/Stat.svelte";
 import { t } from "$lib/i18n";
 import type { CampaignAnalyticsSummary } from "$lib/client/api/campaigns";
 
@@ -34,32 +35,15 @@ function formatDate(value: string | number | Date | null | undefined): string {
 }
 </script>
 
-<section class="perf-card" data-testid="campaign-performance">
+<section class="card" data-kit data-testid="campaign-performance">
 	<p class="eyebrow">{$t('admin.campaigns.howItPerformed')}</p>
 
 	<div class="perf-grid">
-		<div class="stat-card--hero">
-			<div class="stat-value-hero">{Math.round(completionRate * 100)}%</div>
-			<div class="stat-label">
-				{$t('admin.campaigns.finishedAllSlides', { count: slideCount })}
-			</div>
-		</div>
-		<div class="stat-card">
-			<div class="stat-value">{autoShown.toLocaleString()}</div>
-			<div class="stat-label">{$t('admin.campaigns.analyticsShown')}</div>
-		</div>
-		<div class="stat-card">
-			<div class="stat-value">{completed.toLocaleString()}</div>
-			<div class="stat-label">{$t('admin.campaigns.analyticsCompletedLabel')}</div>
-		</div>
-		<div class="stat-card">
-			<div class="stat-value">{skipped.toLocaleString()}</div>
-			<div class="stat-label">{$t('admin.campaigns.analyticsSkipped')}</div>
-		</div>
-		<div class="stat-card">
-			<div class="stat-value">{replayOpened.toLocaleString()}</div>
-			<div class="stat-label">{$t('admin.campaigns.analyticsReplayed')}</div>
-		</div>
+		<Stat value={`${Math.round(completionRate * 100)}%`} label={$t('admin.campaigns.finishedAllSlides', { count: slideCount })} variant="headline" />
+		<Stat value={autoShown.toLocaleString()} label={$t('admin.campaigns.analyticsShown')} variant="tile" />
+		<Stat value={completed.toLocaleString()} label={$t('admin.campaigns.analyticsCompletedLabel')} variant="tile" />
+		<Stat value={skipped.toLocaleString()} label={$t('admin.campaigns.analyticsSkipped')} variant="tile" />
+		<Stat value={replayOpened.toLocaleString()} label={$t('admin.campaigns.analyticsReplayed')} variant="tile" />
 	</div>
 
 	<dl class="history">
@@ -70,17 +54,11 @@ function formatDate(value: string | number | Date | null | undefined): string {
 </section>
 
 <style>
-	.perf-card {
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-lg);
-		background: var(--surface-overlay);
-		padding: 0.875rem 1rem;
-	}
 
 	.eyebrow {
 		font-size: 0.625rem;
 		font-weight: 600;
-		text-transform: uppercase;
+
 		letter-spacing: 0.08em;
 		color: var(--text-muted);
 		margin-bottom: 0.75rem;

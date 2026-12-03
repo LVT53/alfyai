@@ -159,7 +159,7 @@ const counter = $derived(
 );
 </script>
 
-<div class="toolbar" class:narrow data-testid="history-toolbar">
+<div class="toolbar toolbar--stack" data-kit class:narrow data-testid="history-toolbar">
 	<div class="row">
 		<div class="title-block">
 			{#if label}
@@ -322,12 +322,7 @@ const counter = $derived(
 </div>
 
 <style>
-	.toolbar {
-		display: flex;
-		flex-direction: column;
-		gap: 0.375rem;
-		padding: 0.75rem 1rem 0.25rem;
-	}
+
 
 	/* One row while it fits; a tight panel lets the controls go under the time. */
 	.row {

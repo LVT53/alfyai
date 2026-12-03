@@ -380,14 +380,14 @@ function nameList(capabilities: string[]): string {
 			<p class="text-sm text-text-secondary">{$t('connections.empty')}</p>
 		</section>
 	{:else}
-		<section data-kit class="card list-card" data-testid="connections-list">
-			<header class="list-head">
-				<h3 class="list-title">{$t('connections.yourConnections')}</h3>
-				<span class="list-count">
+		<section data-kit class="card card--flush connections-list" data-testid="connections-list">
+			<header class="flex items-baseline justify-between gap-4 px-4 pt-3.5 pb-2.5">
+				<h3 class="card-title">{$t('connections.yourConnections')}</h3>
+				<span class="count-badge count-badge--inline">
 					{$t('connections.accountCount', { count: connections.length })}
 				</span>
 			</header>
-			<div class="list-body">
+			<div class="border-t border-border-default">
 				{#each connections as conn (conn.id)}
 					<ConnectionRow
 						connection={conn}
@@ -433,7 +433,7 @@ function nameList(capabilities: string[]): string {
 	/* The rows size their columns against the LIST, not the viewport, so the
 	   same component lays out right in the wide settings shell and in any
 	   narrower host. */
-	.list-card {
+	.connections-list {
 		container-type: inline-size;
 	}
 
@@ -445,32 +445,6 @@ function nameList(capabilities: string[]): string {
 
 	/* The list card is flush so its rows can carry their own padding and
 	   full-bleed separators. */
-	.list-card {
-		padding: 0;
-		overflow: hidden;
-	}
 
-	.list-head {
-		display: flex;
-		align-items: baseline;
-		justify-content: space-between;
-		gap: 1rem;
-		padding: 0.875rem 1rem 0.625rem;
-	}
 
-	.list-title {
-		margin: 0;
-		font-size: 0.9375rem;
-		font-weight: 600;
-		color: var(--text-primary);
-	}
-
-	.list-count {
-		font-size: 0.75rem;
-		color: var(--text-muted);
-	}
-
-	.list-body {
-		border-top: 1px solid var(--border-default);
-	}
 </style>

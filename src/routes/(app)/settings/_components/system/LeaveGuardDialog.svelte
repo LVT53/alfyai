@@ -35,12 +35,12 @@ let {
 >
 	<ul class="sys-list" data-testid="leave-guard-items">
 		{#each items as item (item.key)}
-			<li class="sys-list-row">
+			<li class="list-row list-row--settings sys-list-row">
 				<span class="sys-grow">
 					<span class="sys-label">{item.label}</span>
 					<span class="setting-key">{item.key}</span>
 				</span>
-				<span class="sys-pill sys-pill-outline">
+				<span class="chip chip--status chip--muted">
 					{$t(SYSTEM_PAGE_LABEL_KEY[item.page])}
 				</span>
 			</li>

@@ -197,7 +197,7 @@ function blurbFor(provider: ConnectionProvider): string {
 		flex: 0 0 auto;
 		font-size: 0.6875rem;
 		font-weight: 600;
-		text-transform: uppercase;
+
 		letter-spacing: 0.08em;
 		color: var(--text-muted);
 	}

@@ -1937,7 +1937,7 @@ async function handleBulkDelete(): Promise<boolean> {
 		font-weight: 500;
 		line-height: 1;
 		white-space: nowrap;
-		text-transform: uppercase;
+
 		letter-spacing: 0.05em;
 	}
 
@@ -1957,7 +1957,7 @@ async function handleBulkDelete(): Promise<boolean> {
 		line-height: 1.3;
 		white-space: normal;
 		overflow-wrap: break-word;
-		text-transform: uppercase;
+
 		letter-spacing: 0.05em;
 	}
 
@@ -2026,7 +2026,7 @@ async function handleBulkDelete(): Promise<boolean> {
 		margin: 0;
 		font-size: 0.75rem;
 		font-weight: 600;
-		text-transform: uppercase;
+
 		letter-spacing: 0.05em;
 		color: var(--accent);
 	}

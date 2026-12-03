@@ -207,32 +207,32 @@ $effect(() => {
 	/* A side that hides frames fades out, so a cut frame reads as "more this
 	   way". Not animated: the mask follows the scroll. */
 	.strip.fade-end {
-		mask-image: linear-gradient(90deg, #000 calc(100% - 1.5rem), transparent);
+		mask-image: linear-gradient(90deg, var(--media-backdrop) calc(100% - 1.5rem), transparent);
 		-webkit-mask-image: linear-gradient(
 			90deg,
-			#000 calc(100% - 1.5rem),
+			var(--media-backdrop) calc(100% - 1.5rem),
 			transparent
 		);
 	}
 
 	.strip.fade-start {
-		mask-image: linear-gradient(90deg, transparent, #000 1.5rem);
-		-webkit-mask-image: linear-gradient(90deg, transparent, #000 1.5rem);
+		mask-image: linear-gradient(90deg, transparent, var(--media-backdrop) 1.5rem);
+		-webkit-mask-image: linear-gradient(90deg, transparent, var(--media-backdrop) 1.5rem);
 	}
 
 	.strip.fade-start.fade-end {
 		mask-image: linear-gradient(
 			90deg,
 			transparent,
-			#000 1.5rem,
-			#000 calc(100% - 1.5rem),
+			var(--media-backdrop) 1.5rem,
+			var(--media-backdrop) calc(100% - 1.5rem),
 			transparent
 		);
 		-webkit-mask-image: linear-gradient(
 			90deg,
 			transparent,
-			#000 1.5rem,
-			#000 calc(100% - 1.5rem),
+			var(--media-backdrop) 1.5rem,
+			var(--media-backdrop) calc(100% - 1.5rem),
 			transparent
 		);
 	}

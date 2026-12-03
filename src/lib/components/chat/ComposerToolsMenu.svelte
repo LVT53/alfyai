@@ -45,26 +45,18 @@ import {
 	groupComposerMenuRows,
 	nextMenuIndex,
 } from "./composer-bar";
-import {
-	computeMenuPlacement,
-	type MenuPlacement,
-	type PlacementRect,
-} from "./composer-placement";
 import { spotlightTarget } from "$lib/actions/spotlight";
-import { hasOpenDialog } from "$lib/components/ui/DialogShell.svelte";
+import Menu from "$lib/components/ui/Menu.svelte";
 import { t, type I18nKey } from "$lib/i18n";
 import { maxFileUploadSizeMb } from "$lib/stores/upload-limits";
 import {
 	getPersonalityProfileDisplayDescription,
 	getPersonalityProfileDisplayName,
 } from "$lib/utils/personality-profile-labels";
-import { reducedMotionAware } from "$lib/utils/motion";
 import {
 	isPhoneViewport,
 	watchPhoneViewport,
 } from "$lib/utils/viewport.svelte";
-import { portalToBody } from "$lib/utils/portal";
-import { fade, fly } from "svelte/transition";
 import type {
 	AtlasAvailability,
 	AtlasProfile,
@@ -72,8 +64,7 @@ import type {
 
 let {
 	// The "+" that opened this menu. On a desktop the menu is portalled to
-	// <body> and positioned from this element's rect — see
-	// `composer-placement`. Without one it falls back to opening in place,
+	// <body> and positioned by the shared Menu. Without a trigger it opens in place,
 	// which is what a bare render in a test gets.
 	//
 	// Named `triggerElement` rather than `anchor` because `anchor` is one of
@@ -149,14 +140,7 @@ const thinkingReasonId = `${componentId}-thinking-unavailable`;
 let appliedInitialOpen = $state<"style" | null>(null);
 let focusedIndex = $state(-1);
 let isPhone = $state(isPhoneViewport());
-let stopWatchingViewport: (() => void) | null = null;
 const rowElements = new Map<string, HTMLButtonElement>();
-
-// Both ways, not just in: a menu that appears softly and then vanishes on a
-// frame reads as a glitch. Wrapped so it is instant under reduced motion,
-// which the CSS override alone cannot reach for a Svelte transition.
-const menuFly = reducedMotionAware(fly);
-const scrimFade = reducedMotionAware(fade);
 
 let styleOpen = $derived(activeDropdown === "style");
 let atlasOpen = $derived(activeDropdown === "atlas");
@@ -192,74 +176,6 @@ const ATLAS_PROFILE_OPTIONS = [
 	"in-depth",
 	"exhaustive",
 ] as const satisfies readonly AtlasProfile[];
-
-// ── Where the menu lands ─────────────────────────────────────────────
-//
-// It used to be a CSS offset from whatever it sat inside, and an offset
-// cannot see the window: the menu opened upward from `bottom: calc(100% +
-// 8px)` and had its top cut off on a 720px screen with the composer at the
-// bottom of a conversation. The arithmetic is in composer-placement.ts; the
-// only thing that happens here is reading the rects and writing the style.
-// The pickers it opens place themselves (ComposerSubmenu), beside it.
-//
-// It is portalled to <body> for the same reason the phone sheet is: this
-// menu has a `backdrop-filter`, which makes it the containing block for any
-// `position: fixed` descendant — measured against the viewport, drawn
-// relative to the menu.
-
-function rectOf(element: Element | null | undefined): PlacementRect | null {
-	if (!element) return null;
-	const box = element.getBoundingClientRect();
-	return {
-		top: box.top,
-		left: box.left,
-		right: box.right,
-		bottom: box.bottom,
-		width: box.width,
-		height: box.height,
-	};
-}
-
-function measureMenu(): MenuPlacement | null {
-	if (typeof window === "undefined" || isPhoneViewport()) return null;
-	const triggerRect = rectOf(triggerElement);
-	if (!triggerRect) return null;
-	return computeMenuPlacement(triggerRect, {
-		width: window.innerWidth,
-		height: window.innerHeight,
-	});
-}
-
-// Measured before the menu is in the DOM — the trigger is all it needs — so
-// the first frame is already in the right place rather than flying in from
-// the top-left corner of the page.
-let menuPlacement = $state<MenuPlacement | null>(measureMenu());
-
-/** Positioned from the trigger rather than opening in place. */
-let anchored = $derived(!isPhone && Boolean(triggerElement));
-let portaled = $derived(isPhone || anchored);
-
-let menuStyle = $derived.by(() => {
-	if (isPhone || !anchored || !menuPlacement) return undefined;
-	const edge =
-		menuPlacement.top !== null
-			? `top: ${menuPlacement.top}px;`
-			: `bottom: ${menuPlacement.bottom}px;`;
-	return `left: ${menuPlacement.left}px; ${edge} max-height: ${menuPlacement.maxHeight}px;`;
-});
-
-function measurePlacement() {
-	menuPlacement = isPhone ? null : measureMenu();
-}
-
-// Re-measure whenever what is on screen changes shape. The reads below are
-// the dependencies; the measuring itself happens after the DOM has caught
-// up, so nothing it touches is tracked.
-$effect(() => {
-	isPhone;
-	rows.length;
-	void tick().then(measurePlacement);
-});
 
 $effect(() => {
 	if (initialOpen === appliedInitialOpen) return;
@@ -313,28 +229,11 @@ function closeSubmenu(rowId: "style" | "atlas") {
 	void focusRow(rowIndex(rowId));
 }
 
-// Parts of this menu that live in <body> rather than inside `root`: the
-// pickers it opens (ComposerSubmenu portals itself, so its `position: fixed`
-// means the viewport — see utils/portal). The outside-click handler would
-// otherwise read a tap on an Atlas profile as "somewhere else"
-// and close the menu out from under it, before the click that chooses
-// anything ever landed.
-const OWN_OVERLAY_SELECTOR = [
-	// The menu itself: on a desktop it is now portalled to <body> too, so
-	// "inside the menu" is no longer a question about this component's
-	// subtree in the composer.
-	".tools-menu",
-	".composer-submenu",
-].join(",");
-
-function isOwnOverlayTarget(target: EventTarget | null): boolean {
-	const element =
-		target instanceof Element
-			? target
-			: target instanceof Node
-				? target.parentElement
-				: null;
-	return Boolean(element?.closest(OWN_OVERLAY_SELECTOR));
+// A picker is portalled beside the menu. A press on its options stays in this branch.
+function isPickerTarget(target: EventTarget | null): boolean {
+	return (
+		target instanceof Element && Boolean(target.closest(".composer-submenu"))
+	);
 }
 
 function registerRow(node: HTMLButtonElement, id: string) {
@@ -361,13 +260,17 @@ function handleMenuKeydown(event: KeyboardEvent) {
 		if (activeDropdown) {
 			event.preventDefault();
 			event.stopPropagation();
-			activeDropdown = null;
-			void focusRow(Math.max(focusedIndex, 0));
+			closeSubmenu(activeDropdown);
 			return;
 		}
-		return; // the composer's own handler closes and returns focus
+		return; // Menu closes the main panel and restores focus
 	}
-	if (activeDropdown) return;
+	if (
+		activeDropdown ||
+		!(event.target instanceof Node) ||
+		!root?.contains(event.target)
+	)
+		return;
 	const next = nextMenuIndex(rows, focusedIndex, event.key, !isPhone);
 	if (next === null) return;
 	event.preventDefault();
@@ -379,67 +282,21 @@ function rowIndex(id: string): number {
 }
 
 onMount(() => {
-	stopWatchingViewport = watchPhoneViewport((phone) => {
-		isPhone = phone;
-	});
-
-	const handlePointerDown = (event: MouseEvent | TouchEvent) => {
-		if (modelGuideOpen || isOwnOverlayTarget(event.target)) return;
-		if (root && !root.contains(event.target as Node)) {
-			activeDropdown = null;
-			onClose?.();
-		}
-	};
-
-	const handleKeyDown = (event: KeyboardEvent) => {
-		// A dialog opened from this menu (the model guide) is the layer on top
-		// and takes the key. Asked of the open-dialog stack, not of
-		// `defaultPrevented`: this listener is registered before the dialog's,
-		// so it runs first and sees nothing prevented yet.
-		if (event.key === "Escape" && !activeDropdown && !hasOpenDialog()) {
-			onClose?.();
-		}
-	};
-
-	// The menu is fixed to the trigger's rect, so anything that moves the
-	// trigger moves the menu: a resized window, and a scroll anywhere on the
-	// page (captured, because scroll does not bubble).
-	const handleReflow = () => measurePlacement();
-	window.addEventListener("resize", handleReflow);
-	window.addEventListener("scroll", handleReflow, true);
-
-	document.addEventListener("mousedown", handlePointerDown);
-	document.addEventListener("touchstart", handlePointerDown, { passive: true });
-	window.addEventListener("keydown", handleKeyDown);
-
-	measurePlacement();
-
-	// Opened from the keyboard or the pointer, the first row takes focus so
-	// the arrow keys have somewhere to start.
+	const stop = watchPhoneViewport((phone) => (isPhone = phone));
 	void focusRow(0);
-
-	return () => {
-		stopWatchingViewport?.();
-		window.removeEventListener("resize", handleReflow);
-		window.removeEventListener("scroll", handleReflow, true);
-		document.removeEventListener("mousedown", handlePointerDown);
-		document.removeEventListener("touchstart", handlePointerDown);
-		window.removeEventListener("keydown", handleKeyDown);
-	};
+	return stop;
 });
 </script>
 
 {#snippet switchFace(on: boolean)}
 	<!-- The same 44x24 face as ui/Toggle, drawn as a span: the row itself is
 	     the menuitemcheckbox, and a button inside a button is invalid. -->
-	<span class="switch-face" class:switch-face--on={on} aria-hidden="true">
-		<span class="switch-face__thumb"></span>
-	</span>
+	<span class="switch switch--visual" data-on={on || undefined} aria-hidden="true"></span>
 {/snippet}
 
 {#snippet sectionHeading(section: ComposerMenuSectionId)}
-	<div class="menu-section" role="presentation">
-		<span class="menu-section__title">
+	<div class="menu-label" role="presentation">
+		<span class="menu-heading-text">
 			{#if section === 'message'}
 				{$t('composerMenu.sectionMessage')}
 			{:else if section === 'switches'}
@@ -451,59 +308,34 @@ onMount(() => {
 	</div>
 {/snippet}
 
-{#if isPhone}
-	<!-- "The thing they were anchored to stays visible above the scrim" —
-	     the board's rule for every sheet. It also gives the sheet the same
-	     way out as the rest of the system: tap the page. -->
-	<button
-		type="button"
-		class="tools-menu__scrim"
-		class:tools-menu__scrim--covered={modelGuideOpen}
-		data-testid="composer-tools-menu-scrim"
-		aria-label={$t('composerSheet.close')}
-		use:portalToBody
-		transition:scrimFade={{ duration: 200 }}
-		onclick={closeMenu}
-	></button>
-{/if}
-
-<div
-	bind:this={root}
-	class="tools-menu"
-	class:tools-menu--sheet={isPhone}
-	class:tools-menu--anchored={!isPhone && anchored}
-	style={menuStyle}
-	data-testid="composer-tools-menu"
-	role="menu"
-	tabindex="-1"
-	aria-label={$t('composerMenu.label')}
-	use:portalToBody={portaled}
-	onkeydown={handleMenuKeydown}
-	transition:menuFly={isPhone
-		? { duration: 250, y: 260, opacity: 1 }
-		: { duration: 140, y: 6 }}
+<Menu
+	open
+	trigger={triggerElement}
+	embedded={!isPhone && !triggerElement}
+	bind:panel={root}
+	label={$t('composerMenu.label')}
+	onClose={closeMenu}
+	onNavigate={handleMenuKeydown}
+	keepOpenOnTarget={isPickerTarget}
+	dismissOnPress
+	covered={modelGuideOpen}
+	side="above"
+	class="menu--cols tools-menu"
+	testId="composer-tools-menu"
+	scrimTestId="composer-tools-menu-scrim"
+	grabberTestId="composer-tools-menu-grabber"
 >
-	{#if isPhone}
-		<button
-			type="button"
-			class="tools-menu__grabber"
-			data-testid="composer-tools-menu-grabber"
-			aria-label={$t('composerSheet.close')}
-			onclick={closeMenu}
-		><span class="tools-menu__grabber-bar"></span></button>
-	{/if}
-
 	<div class="tools-menu__rows">
 		{@render draftChips?.()}
 	{#each sections as group (group.section)}
 		{@render sectionHeading(group.section)}
 
-		<div class:menu-actions={group.section === 'message'} role="presentation">
+		<div class:menu-actions-grid={group.section === 'message'} role="presentation">
 		{#each group.entries as { row, index } (row.id)}
 		{#if row.id === 'attach'}
 			<button
 				type="button"
-				class="menu-row"
+				class="menu-item menu-item--detail"
 				role="menuitem"
 				tabindex={focusedIndex === index ? 0 : -1}
 				use:registerRow={row.id}
@@ -513,15 +345,15 @@ onMount(() => {
 				onfocus={() => (focusedIndex = index)}
 				onclick={handleAttach}
 			>
-				<span class="menu-row__icon" aria-hidden="true"><Paperclip size={16} strokeWidth={2} /></span>
-				<span class="menu-row__label">{$t('composerTools.attachFile')}</span>
-				<span class="menu-row__value">{$t('composerMenu.attachHint', { max: maxUploadMb ?? $maxFileUploadSizeMb })}</span>
+				<span class="menu-icon" aria-hidden="true"><Paperclip size={16} strokeWidth={2} /></span>
+				<span class="menu-text">{$t('composerTools.attachFile')}</span>
+				<span class="menu-value">{$t('composerMenu.attachHint', { max: maxUploadMb ?? $maxFileUploadSizeMb })}</span>
 			</button>
 
 		{:else if row.id === 'library'}
 			<button
 				type="button"
-				class="menu-row"
+				class="menu-item menu-item--detail"
 				role="menuitem"
 				tabindex={focusedIndex === index ? 0 : -1}
 				use:registerRow={row.id}
@@ -533,14 +365,14 @@ onMount(() => {
 					onOpenLibrary?.();
 				}}
 			>
-				<span class="menu-row__icon" aria-hidden="true"><Library size={16} strokeWidth={2} /></span>
-				<span class="menu-row__label">{$t('composerTools.fromLibrary')}</span>
+				<span class="menu-icon" aria-hidden="true"><Library size={16} strokeWidth={2} /></span>
+				<span class="menu-text">{$t('composerTools.fromLibrary')}</span>
 			</button>
 
 		{:else if row.id === 'skills'}
 			<button
 				type="button"
-				class="menu-row"
+				class="menu-item menu-item--detail"
 				role="menuitem"
 				aria-haspopup="dialog"
 				tabindex={focusedIndex === index ? 0 : -1}
@@ -549,9 +381,9 @@ onMount(() => {
 				onfocus={() => (focusedIndex = index)}
 				onclick={() => { onOpenSkills?.(); }}
 			>
-				<span class="menu-row__icon" aria-hidden="true"><Sparkles size={16} strokeWidth={2} /></span>
-				<span class="menu-row__label">{$t('composerMenu.skills')}</span>
-				<span class="menu-row__value">
+				<span class="menu-icon" aria-hidden="true"><Sparkles size={16} strokeWidth={2} /></span>
+				<span class="menu-text">{$t('composerMenu.skills')}</span>
+				<span class="menu-value">
 					{pendingSkillName
 						?? (skillCount === null
 							? ''
@@ -559,15 +391,15 @@ onMount(() => {
 								? $t('composerMenu.skillsNone')
 								: $t('composerMenu.skillsAvailable', { count: skillCount }))}
 				</span>
-				<span class="menu-row__chevron" aria-hidden="true"><ChevronRight size={15} strokeWidth={2} /></span>
+				<span class="menu-chevron" aria-hidden="true"><ChevronRight size={15} strokeWidth={2} /></span>
 			</button>
 
 		{:else if row.id === 'atlas'}
-			<div class="menu-row-wrap">
+			<div class="tools-picker-anchor">
 				<button
 					type="button"
-					class="menu-row"
-					class:menu-row--selected={Boolean(atlasProfile)}
+					class="menu-item menu-item--detail"
+					class:is-selected={Boolean(atlasProfile)}
 					role="menuitem"
 					aria-haspopup="listbox"
 					aria-expanded={atlasOpen}
@@ -584,12 +416,12 @@ onMount(() => {
 					onfocus={() => (focusedIndex = index)}
 					onclick={() => { activeDropdown = atlasOpen ? null : 'atlas'; }}
 				>
-					<span class="menu-row__icon" aria-hidden="true"><Orbit size={16} strokeWidth={2} /></span>
-					<span class="menu-row__label">{$t('composerMenu.atlasReport')}</span>
-					<span class="menu-row__value">
+					<span class="menu-icon" aria-hidden="true"><Orbit size={16} strokeWidth={2} /></span>
+					<span class="menu-text">{$t('composerMenu.atlasReport')}</span>
+					<span class="menu-value">
 						{atlasProfile ? atlasProfileLabel(atlasProfile) : $t('composerMenu.atlasOff')}
 					</span>
-					<span class="menu-row__chevron" aria-hidden="true"><ChevronRight size={15} strokeWidth={2} /></span>
+					<span class="menu-chevron" aria-hidden="true"><ChevronRight size={15} strokeWidth={2} /></span>
 				</button>
 				{#if atlasOpen}
 					<ComposerSubmenu
@@ -615,7 +447,7 @@ onMount(() => {
 					</ComposerSubmenu>
 				{/if}
 				{#if row.disabled}
-					<p id="atlas-unavailable-reason" class="menu-row__hint">{atlasUnavailableReason}</p>
+					<p id="atlas-unavailable-reason" class="menu-hint">{atlasUnavailableReason}</p>
 				{/if}
 			</div>
 
@@ -623,7 +455,7 @@ onMount(() => {
 			<div>
 			<button
 				type="button"
-				class="menu-row"
+				class="menu-item menu-item--detail"
 				role="menuitemcheckbox"
 				aria-checked={!row.disabled && thinkingOn}
 				aria-disabled={row.disabled}
@@ -635,12 +467,12 @@ onMount(() => {
 				onfocus={() => (focusedIndex = index)}
 				onclick={() => { if (!row.disabled) onToggleThinking?.(); }}
 			>
-				<span class="menu-row__icon" aria-hidden="true"><Brain size={16} strokeWidth={2} /></span>
-				<span class="menu-row__label">{$t('composerMenu.thinking')}</span>
+				<span class="menu-icon" aria-hidden="true"><Brain size={16} strokeWidth={2} /></span>
+				<span class="menu-text">{$t('composerMenu.thinking')}</span>
 				{@render switchFace(!row.disabled && thinkingOn)}
 			</button>
 			{#if row.disabled}
-				<p id={thinkingReasonId} class="menu-row__hint">{$t('composerMenu.thinkingUnavailable')}</p>
+				<p id={thinkingReasonId} class="menu-hint">{$t('composerMenu.thinkingUnavailable')}</p>
 			{/if}
 			</div>
 
@@ -648,7 +480,7 @@ onMount(() => {
 			<button
 				type="button"
 				role="menuitem"
-				class="menu-row"
+				class="menu-item menu-item--detail"
 				tabindex={focusedIndex === index ? 0 : -1}
 				use:registerRow={row.id}
 				use:spotlightTarget={"composer.model"}
@@ -658,24 +490,24 @@ onMount(() => {
 				onfocus={() => (focusedIndex = index)}
 				onclick={onOpenModelGuide}
 			>
-				<span class="menu-row__icon"><Cpu size={16} strokeWidth={2} aria-hidden="true" /></span>
-				<span class="menu-row__label">{$t("composerTools.model")}</span>
+				<span class="menu-icon"><Cpu size={16} strokeWidth={2} aria-hidden="true" /></span>
+				<span class="menu-text">{$t("composerTools.model")}</span>
 				{#if modelName}
-					<span class="menu-row__value model-hint" title={modelName}>
+					<span class="menu-value model-hint" title={modelName}>
 						<ModelIcon iconUrl={modelIconUrl} displayName={modelName} size={16} />
 						<span>{modelName}</span>
 					</span>
 				{/if}
-				<span class="menu-row__chevron"><ChevronRight size={14} strokeWidth={2} aria-hidden="true" /></span>
+				<span class="menu-chevron"><ChevronRight size={14} strokeWidth={2} aria-hidden="true" /></span>
 			</button>
 
 		{:else if row.id === 'style'}
-			<div class="menu-row-wrap">
+			<div class="tools-picker-anchor">
 				<button
 					type="button"
 					role="menuitem"
-					class="menu-row"
-					class:menu-row--selected={styleOpen}
+					class="menu-item menu-item--detail"
+					class:is-selected={styleOpen}
 					tabindex={focusedIndex === index ? 0 : -1}
 					data-testid="composer-menu-style"
 					use:registerRow={row.id}
@@ -684,14 +516,14 @@ onMount(() => {
 					aria-haspopup="listbox"
 					aria-expanded={styleOpen}
 				>
-					<span class="menu-row__icon" aria-hidden="true"><WandSparkles size={16} strokeWidth={2} /></span>
-					<span class="menu-row__label">{$t('composerTools.style')}</span>
-					<span class="menu-row__value">
+					<span class="menu-icon" aria-hidden="true"><WandSparkles size={16} strokeWidth={2} /></span>
+					<span class="menu-text">{$t('composerTools.style')}</span>
+					<span class="menu-value">
 						{selectedProfile
 							? getPersonalityProfileDisplayName(selectedProfile, $t)
 							: $t('composerTools.defaultStyle')}
 					</span>
-					<span class="menu-row__chevron" aria-hidden="true"><ChevronRight size={14} strokeWidth={2} /></span>
+					<span class="menu-chevron" aria-hidden="true"><ChevronRight size={14} strokeWidth={2} /></span>
 				</button>
 				{#if styleOpen}
 					<ComposerSubmenu
@@ -730,324 +562,9 @@ onMount(() => {
 		</div>
 	{/each}
 	</div>
-</div>
+</Menu>
 
 <style>
-	.tools-menu {
-		position: absolute;
-		left: 0;
-		bottom: calc(100% + 8px);
-		z-index: 40;
-		width: min(22rem, calc(100vw - 2rem));
-		/* The surface the pickers it opens share (ComposerSubmenu). */
-		border: 1px solid var(--menu-border);
-		border-radius: var(--radius-lg);
-		background: var(--menu-surface);
-		box-shadow: var(--menu-shadow);
-		padding: 0.32rem;
-		backdrop-filter: blur(14px);
-	}
-
-	.tools-menu:focus-visible {
-		outline: none;
-	}
-
-	/* Positioned from the trigger's rect against the viewport, not offset
-	   from the composer — see composer-placement.ts. The offset version
-	   opened upward from `bottom: calc(100% + 8px)` with no idea how much
-	   room was up there, so on a 1280x720 window with the composer at the
-	   bottom of a conversation the top of the menu was simply cut off.
-
-	   `left`, the vertical edge and `max-height` all arrive inline; what is
-	   here is everything that does not depend on the measurement. */
-	.tools-menu--anchored {
-		position: fixed;
-		bottom: auto;
-		z-index: var(--z-menu);
-		overflow-y: auto;
-		overscroll-behavior: contain;
-	}
-
-	/* On a phone the menu is a sheet: the rows are 44px, they start at the
-	   bottom edge where the thumb is, and the grabber is the same one every
-	   other sheet in the system has. */
-	.tools-menu--sheet {
-		position: fixed;
-		left: 0;
-		right: 0;
-		bottom: 0;
-		width: auto;
-		max-height: min(80dvh, 40rem);
-		overflow-y: auto;
-		overscroll-behavior: contain;
-		border-radius: 16px 16px 0 0;
-		border-bottom: 0;
-		padding: 0 0.5rem calc(0.5rem + env(safe-area-inset-bottom));
-		z-index: var(--z-menu);
-	}
-
-	/* Sits under the sheet (z 60) and the picker sheets (z 70) but over the
-	   composer, so the message you were writing is still legible behind it. */
-	.tools-menu__scrim {
-		position: fixed;
-		inset: 0;
-		z-index: calc(var(--z-menu) - 1);
-		border: 0;
-		padding: 0;
-		background: var(--scrim);
-		cursor: default;
-	}
-
-	.tools-menu__scrim--covered {
-		background: transparent;
-	}
-
-	.tools-menu__grabber {
-		display: grid;
-		place-items: center;
-		width: 100%;
-		height: 44px;
-		border: 0;
-		background: transparent;
-		cursor: pointer;
-	}
-
-	.tools-menu__grabber-bar {
-		width: 36px;
-		height: 4px;
-		border-radius: 999px;
-		background: color-mix(in srgb, var(--text-muted) 42%, transparent 58%);
-	}
-
-	.tools-menu__grabber:hover .tools-menu__grabber-bar,
-	.tools-menu__grabber:focus-visible .tools-menu__grabber-bar {
-		background: color-mix(in srgb, var(--text-muted) 78%, transparent 22%);
-	}
-
-	/* A section says what the rows under it are about. */
-	.menu-section {
-		display: flex;
-		align-items: baseline;
-		padding: 0.875rem 0.5rem 0.22rem;
-		font-family: var(--font-sans);
-		font-size: var(--text-2xs);
-		font-weight: 700;
-		letter-spacing: 0.08em;
-		line-height: 1.2;
-		text-transform: uppercase;
-		color: var(--text-muted);
-	}
-
-	.menu-section:first-child {
-		padding-top: 0.28rem;
-	}
-
-	.menu-section__title {
-		min-width: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-		/* The title clips for its ellipsis, and a line box of 1.2 leaves no room above a
-		   capital for a diaeresis: "EZ AZ ÜZENET" was drawn "EZ AZ UZENET". The padding is
-		   room inside the clip, and the negative margin gives back the space it took. */
-		padding-block: 0.25em;
-		margin-block: -0.25em;
-	}
-
-	.menu-row {
-		display: grid;
-		grid-template-columns: 1.15rem minmax(0, 1fr) auto auto;
-		align-items: center;
-		gap: 0.5rem;
-		width: 100%;
-		min-height: 2.2rem;
-		border: 0;
-		border-radius: 0.5rem;
-		background: transparent;
-		padding: 0.34rem 0.5rem;
-		text-align: left;
-		color: var(--text-primary);
-		cursor: pointer;
-		transition:
-			background-color var(--duration-standard) var(--ease-out),
-			color var(--duration-standard) var(--ease-out);
-	}
-
-	.menu-actions {
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 0.3125rem;
-		padding: 0 0.2rem;
-	}
-
-	.menu-actions .menu-row {
-		min-height: 2.75rem;
-		background: var(--surface-page);
-	}
-
-	.menu-actions .menu-row-wrap {
-		min-width: 0;
-	}
-
-	.menu-actions .menu-row--selected {
-		background: color-mix(in srgb, var(--accent) 10%, var(--surface-page));
-	}
-
-	.tools-menu--sheet .menu-actions {
-		grid-template-columns: minmax(0, 1fr);
-	}
-
-	.tools-menu:not(.tools-menu--sheet) .menu-actions .menu-row {
-		grid-template-columns: 1.15rem minmax(0, 1fr) auto;
-		column-gap: 0.5rem;
-		row-gap: 0.15rem;
-	}
-
-	.tools-menu:not(.tools-menu--sheet) .menu-actions .menu-row__icon {
-		grid-area: 1 / 1 / span 2;
-	}
-
-	.tools-menu:not(.tools-menu--sheet) .menu-actions .menu-row__label {
-		grid-area: 1 / 2;
-	}
-
-	.tools-menu:not(.tools-menu--sheet) .menu-actions .menu-row__label:last-child {
-		grid-row: 1 / span 2;
-	}
-
-	.tools-menu:not(.tools-menu--sheet) .menu-actions .menu-row__value {
-		grid-area: 2 / 2;
-		justify-self: start;
-		max-width: 100%;
-	}
-
-	.tools-menu:not(.tools-menu--sheet) .menu-actions .menu-row__chevron {
-		grid-area: 1 / 3 / span 2;
-	}
-
-	.tools-menu--sheet .menu-row {
-		min-height: 44px;
-	}
-
-	.menu-row:hover:not(:disabled, [aria-disabled="true"]),
-	.menu-row:focus-visible {
-		background: color-mix(in srgb, var(--accent) 14%, transparent);
-		outline: none;
-	}
-
-	.menu-row:focus-visible {
-		box-shadow: 0 0 0 2px color-mix(in srgb, var(--focus-ring) 40%, transparent 60%);
-	}
-
-	.menu-row--selected {
-		background: color-mix(in srgb, var(--accent) 10%, transparent);
-	}
-
-	.menu-row:is(:disabled, [aria-disabled="true"]) {
-		cursor: not-allowed;
-		opacity: 0.5;
-	}
-
-	.menu-row-wrap {
-		position: relative;
-	}
-
-	.menu-row__icon {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		color: var(--text-secondary);
-	}
-
-	.menu-row:hover:not(:disabled, [aria-disabled="true"]) .menu-row__icon,
-	.menu-row:focus-visible .menu-row__icon {
-		color: var(--accent);
-	}
-
-	.menu-row__label {
-		min-width: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-		font-family: var(--font-sans);
-		font-size: var(--text-xs);
-		line-height: 1.2;
-	}
-
-	.menu-row__value {
-		grid-column: 3;
-		justify-self: end;
-		max-width: 8rem;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-		font-family: var(--font-sans);
-		font-size: var(--text-2xs);
-		color: var(--text-muted);
-	}
-
-	.menu-row__chevron {
-		grid-column: 4;
-		display: inline-flex;
-		color: var(--text-muted);
-	}
-
-	.menu-row__hint {
-		margin: -0.1rem 0 0.22rem;
-		padding: 0 0.5rem;
-		font-size: var(--text-2xs);
-		line-height: 1.35;
-		color: var(--text-secondary);
-	}
-
-	/* ── The switch face ── mirrors ui/Toggle exactly, drawn as a span so the
-	   row itself can be the menuitemcheckbox. */
-	.switch-face {
-		position: relative;
-		grid-column: 3 / span 2;
-		justify-self: end;
-		width: 34px;
-		height: 20px;
-		flex-shrink: 0;
-		border-radius: 9999px;
-		background: var(--border-default);
-		transition: background var(--duration-standard) var(--ease-out);
-	}
-
-	.switch-face--on {
-		background: var(--accent);
-	}
-
-	.switch-face__thumb {
-		position: absolute;
-		top: 2px;
-		left: 2px;
-		width: 16px;
-		height: 16px;
-		border-radius: 9999px;
-		background: white;
-		box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
-		transition: transform var(--duration-standard) var(--ease-out);
-	}
-
-	.switch-face--on .switch-face__thumb {
-		transform: translateX(14px);
-	}
-
-	.tools-menu--sheet .switch-face {
-		width: 44px;
-		height: 24px;
-	}
-
-	.tools-menu--sheet .switch-face__thumb {
-		width: 20px;
-		height: 20px;
-	}
-
-	.tools-menu--sheet .switch-face--on .switch-face__thumb {
-		transform: translateX(20px);
-	}
-
 	.model-hint {
 		display: flex;
 		align-items: center;
@@ -1060,12 +577,8 @@ onMount(() => {
 		text-overflow: ellipsis;
 	}
 
-	@media (prefers-reduced-motion: reduce) {
-		.menu-row,
-		.menu-row__icon,
-		.switch-face,
-		.switch-face__thumb {
-			transition: none;
-		}
+	.tools-picker-anchor {
+		position: relative;
+		min-width: 0;
 	}
 </style>

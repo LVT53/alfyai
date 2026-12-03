@@ -646,7 +646,7 @@ async function closeViewer() {
 	.fs-tile-ext {
 		font-size: 10px;
 		letter-spacing: 0.04em;
-		text-transform: uppercase;
+
 		color: var(--text-muted);
 	}
 

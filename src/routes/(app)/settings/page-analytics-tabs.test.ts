@@ -1,12 +1,5 @@
 // @vitest-environment jsdom
-import {
-	cleanup,
-	fireEvent,
-	render,
-	screen,
-	waitFor,
-	within,
-} from "@testing-library/svelte";
+import { cleanup, render, screen, within } from "@testing-library/svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AnalyticsResponse } from "$lib/client/api/settings";
 import type { ModelId } from "$lib/model-types";
@@ -60,6 +53,8 @@ vi.mock("$app/state", () => ({ page: mockPage }));
 vi.mock("$app/navigation", () => ({
 	goto: vi.fn(),
 	invalidate: vi.fn(),
+	onNavigate: vi.fn(),
+	afterNavigate: vi.fn(),
 }));
 
 vi.mock("$lib/client/api/admin", async (importOriginal) => {
@@ -159,11 +154,11 @@ describe("Settings section index", () => {
 		);
 	});
 
-	it("can open the existing personal activity view from its section", async () => {
+	it("links the personal activity section to its standalone view", () => {
 		renderPage("user");
-		await fireEvent.click(screen.getByTestId("activity-open"));
-		await waitFor(() =>
-			expect(screen.getByText("Messages sent")).toBeInTheDocument(),
+		expect(screen.getByTestId("activity-open")).toHaveAttribute(
+			"href",
+			"/settings/activity",
 		);
 	});
 });

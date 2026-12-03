@@ -1262,9 +1262,10 @@ onMount(() => {
 				<!-- Seeding lives in the campaign ⋯ menu, which only exists once a
 				     campaign is open — so a fresh install, the one place that
 				     actually needs the first-run template, could not reach it. -->
-				<div class="empty-editor">
-					<p class="pane-note">{$t('admin.campaigns.empty')}</p>
-					<p class="pane-note">{$t('admin.campaigns.seedFirstRunHelp')}</p>
+				<div class="empty empty--compact" data-kit>
+					<p class="empty-title">{$t('admin.campaigns.empty')}</p>
+					<p class="empty-text">{$t('admin.campaigns.seedFirstRunHelp')}</p>
+					<div class="empty-actions">
 					<button
 						type="button"
 						class="btn-secondary gap-1.5"
@@ -1283,6 +1284,7 @@ onMount(() => {
 						<FlaskConical size={14} strokeWidth={2} aria-hidden="true" />
 						{$t('admin.campaigns.seedArtifactTours')}
 					</button>
+					</div>
 				</div>
 			{:else}
 				<p class="pane-note">{$t('admin.campaigns.selectCampaign')}</p>
@@ -1513,12 +1515,6 @@ onMount(() => {
 		min-width: 0;
 	}
 
-	.empty-editor {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		gap: 0.5rem;
-	}
 
 	.pane-note {
 		padding: var(--space-md);
@@ -1634,7 +1630,7 @@ onMount(() => {
 		flex: 1 1 auto;
 		font-size: 0.625rem;
 		font-weight: 600;
-		text-transform: uppercase;
+
 		letter-spacing: 0.08em;
 		color: var(--text-muted);
 	}

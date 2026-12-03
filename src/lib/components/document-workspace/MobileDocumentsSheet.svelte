@@ -86,7 +86,7 @@ function selectDocument(documentId: string) {
 		padding: 0.65rem 0.75rem;
 		font-size: 0.74rem;
 		font-weight: 600;
-		text-transform: uppercase;
+
 		letter-spacing: 0.08em;
 		color: var(--text-muted);
 	}

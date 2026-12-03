@@ -972,7 +972,7 @@ function highlightParts(value: string | null | undefined): HighlightPart[] {
 		<button
 			id={searchResultElementId(row.id)}
 			type="button"
-			class="list-row list-row--option"
+			class="list-row list-row--option list-row--active-fill min-w-0 flex-auto"
 			class:is-active={row.id === activeRowId}
 			class:list-row--lg={top}
 			onfocus={() => (activeRowId = row.id)}
@@ -1005,12 +1005,12 @@ function highlightParts(value: string | null | undefined): HighlightPart[] {
 				<span class="search-row-title">
 					<span class="list-title">{@render words(title)}</span>
 					{#if row.kind === 'document'}
-						<span class="search-badge">{$t(BADGE_KEYS[row.document.badge])}</span>
+						<span class="chip chip--status">{$t(BADGE_KEYS[row.document.badge])}</span>
 						{#if row.document.documentFamilyStatus === 'historical'}
-							<span class="search-badge">{$t('searchModal.badgeHistorical')}</span>
+							<span class="chip chip--status">{$t('searchModal.badgeHistorical')}</span>
 						{/if}
 					{:else if row.kind === 'conversation' && row.conversation.id === $currentConversationId}
-						<span class="search-badge">{$t('searchModal.badgeCurrent')}</span>
+						<span class="chip chip--status">{$t('searchModal.badgeCurrent')}</span>
 					{/if}
 				</span>
 				{#if lines.length}
@@ -1114,7 +1114,7 @@ function highlightParts(value: string | null | undefined): HighlightPart[] {
 						autocapitalize="off"
 						spellcheck="false"
 						enterkeyhint="search"
-						class="input--bare input--lg"
+						class="input--bare input--lg input--search-dialog"
 					/>
 					{#if searchQuery}
 						<button type="button" class="btn-icon-bare btn-sm" aria-label={$t('searchModal.clear')} onclick={() => {
@@ -1133,7 +1133,7 @@ function highlightParts(value: string | null | undefined): HighlightPart[] {
 					</button>
 				</div>
 
-				<div class="chips chips--scroll chips--fade search-chips" role="group" aria-label={$t('searchModal.scopeLabel')}>
+				<div class="chips chips--scroll chips--fade" role="group" aria-label={$t('searchModal.scopeLabel')}>
 					{#each scopeChips as chip (chip.id)}
 						<button
 							type="button"
@@ -1148,7 +1148,7 @@ function highlightParts(value: string | null | undefined): HighlightPart[] {
 						>
 							<span>{$t(SCOPE_LABEL_KEYS[chip.id])}</span>
 							{#if isQueryMode && (chip.id !== 'all' || chip.count > 0)}
-								<span class="chip-count">{formatScopeCount(chip.count)}</span>
+								<span class="count-badge count-badge--inline">{formatScopeCount(chip.count)}</span>
 							{/if}
 						</button>
 					{/each}
@@ -1213,7 +1213,7 @@ function highlightParts(value: string | null | undefined): HighlightPart[] {
 									<button
 										type="button"
 										id={searchResultElementId(action.id)}
-										class="list-row list-row--option"
+										class="list-row list-row--option list-row--active-fill"
 										class:is-active={action.id === activeRowId}
 										onfocus={() => (activeRowId = action.id)}
 										onpointerenter={() => (activeRowId = action.id)}
@@ -1229,7 +1229,7 @@ function highlightParts(value: string | null | undefined): HighlightPart[] {
 				</div>
 
 				{#if showsKeyLegend && !isSheet}
-					<div class="dialog-legend" aria-label={$t('searchModal.keyboardHelp')}>
+					<div class="dialog-key-help" aria-label={$t('searchModal.keyboardHelp')}>
 						<span><kbd class="kbd">&uarr;</kbd><kbd class="kbd">&darr;</kbd>{$t('searchModal.keyMove')}</span>
 						<span><kbd class="kbd">&crarr;</kbd>{$t('searchModal.keyOpen')}</span>
 						<span><kbd class="kbd">{newTabModifierLabel}</kbd><kbd class="kbd">&crarr;</kbd>{$t('searchModal.keyNewTab')}</span>
@@ -1284,12 +1284,6 @@ function highlightParts(value: string | null | undefined): HighlightPart[] {
 		color: var(--accent-text);
 	}
 
-	.search-field .input--bare {
-		flex: 1 1 auto;
-		align-self: stretch;
-		min-width: 0;
-		font-size: max(1rem, var(--field-font));
-	}
 
 	.search-close {
 		flex: none;
@@ -1309,31 +1303,11 @@ function highlightParts(value: string | null | undefined): HighlightPart[] {
 		border-bottom: 1px solid var(--border-default);
 	}
 
-	.search-chips .chip {
-		flex: none;
-		min-height: 32px;
-		white-space: nowrap;
-	}
-
-	.search-chips .chip[aria-disabled="true"] {
-		cursor: not-allowed;
-		--chip-border: var(--border-default);
-		--chip-fill: var(--soft-track);
-		opacity: 0.5;
-	}
-
-	.search-chips .chip[aria-disabled="true"]::before {
-		border-style: dashed;
-	}
 
 	.chips--fade {
 		mask-image: linear-gradient(to right, transparent, black 10px, black calc(100% - 10px), transparent);
 	}
 
-	.chip-count {
-		font-variant-numeric: tabular-nums;
-		opacity: 0.8;
-	}
 
 	.search-results {
 		flex: 1 1 auto;
@@ -1355,10 +1329,6 @@ function highlightParts(value: string | null | undefined): HighlightPart[] {
 		min-width: 0;
 	}
 
-	.search-row > .list-row {
-		flex: 1 1 auto;
-		min-width: 0;
-	}
 
 	.search-row-title {
 		display: flex;
@@ -1375,23 +1345,6 @@ function highlightParts(value: string | null | undefined): HighlightPart[] {
 		white-space: normal;
 	}
 
-	.list-row--option {
-		width: 100%;
-		text-align: start;
-	}
-
-	.list-row--option.is-active {
-		background: var(--surface-hover);
-	}
-
-	.search-badge {
-		flex: none;
-		padding: 2px 6px;
-		border-radius: var(--radius-full);
-		background: var(--surface-elevated);
-		color: var(--text-muted);
-		font-size: var(--text-2xs);
-	}
 
 	.search-highlight {
 		border-radius: 2px;
@@ -1405,7 +1358,7 @@ function highlightParts(value: string | null | undefined): HighlightPart[] {
 		inset: 0;
 		margin: auto;
 		color: white;
-		filter: drop-shadow(0 1px 2px #0008);
+		filter: drop-shadow(0 1px 2px color-mix(in srgb, var(--media-backdrop) 53%, transparent));
 	}
 
 	.search-source,
@@ -1418,23 +1371,6 @@ function highlightParts(value: string | null | undefined): HighlightPart[] {
 		color: var(--text-muted);
 	}
 
-	.dialog-legend {
-		display: flex;
-		flex: none;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--space-md);
-		padding: var(--space-sm) var(--space-md);
-		border-top: 1px solid var(--border-default);
-		color: var(--text-muted);
-		font-size: var(--text-xs);
-	}
-
-	.dialog-legend > span {
-		display: inline-flex;
-		align-items: center;
-		gap: 4px;
-	}
 
 	.kbd {
 		padding: 1px 4px;
@@ -1447,12 +1383,6 @@ function highlightParts(value: string | null | undefined): HighlightPart[] {
 	}
 
 	@media (pointer: coarse) {
-		.search-chips .chip {
-			min-height: 44px;
-		}
 
-		.dialog-legend {
-			display: none;
-		}
 	}
 </style>

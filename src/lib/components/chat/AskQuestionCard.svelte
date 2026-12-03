@@ -447,7 +447,7 @@ function takeKey(event: KeyboardEvent) {
 			{#if needsSend}
 				<button
 					type="button"
-					class="btn-send"
+					class="btn-primary btn-sm"
 					disabled={!interactive || !canSend}
 					data-testid="ask-send"
 					onclick={sendCard}
@@ -585,7 +585,6 @@ function takeKey(event: KeyboardEvent) {
 	.opt,
 	.quiet,
 	.ask-x,
-	.btn-send,
 	.mini-send {
 		transition:
 			background-color var(--duration-standard) var(--ease-out),
@@ -604,7 +603,6 @@ function takeKey(event: KeyboardEvent) {
 	}
 
 	/* The keyboard and inline Send buttons use the same hover as the kit's primary. */
-	.btn-send:hover:not(:disabled),
 	.mini-send:hover:not(:disabled) {
 		background: var(--accent-fill-hover);
 	}
@@ -766,17 +764,6 @@ function takeKey(event: KeyboardEvent) {
 		color: var(--text-primary);
 	}
 
-	.btn-send {
-		padding: 6px 14px;
-		border: 0;
-		border-radius: var(--radius-md);
-		background: var(--accent-fill);
-		color: var(--on-accent);
-		font: inherit;
-		font-size: var(--text-sm);
-		font-weight: 600;
-		cursor: pointer;
-	}
 
 	/* Not red: nothing was lost. */
 	.ask-err {
@@ -821,7 +808,6 @@ function takeKey(event: KeyboardEvent) {
 
 	.opt:focus-visible,
 	.quiet:focus-visible,
-	.btn-send:focus-visible,
 	.mini-send:focus-visible,
 	.ask-x:focus-visible {
 		outline: none;
@@ -876,8 +862,5 @@ function takeKey(event: KeyboardEvent) {
 			font-size: var(--text-md);
 		}
 
-		.btn-send {
-			min-height: 44px;
-		}
 	}
 </style>

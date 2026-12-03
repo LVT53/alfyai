@@ -116,7 +116,7 @@ describe("AdvancedPage — keys nothing reads", () => {
 		const wiredCount = owned.length - inertOwned.length;
 		expect(inertOwned.length).toBeGreaterThan(0);
 
-		const headline = container.querySelector(".sys-card-desc");
+		const headline = container.querySelector(".card-desc");
 		// The headline promises "saving here is enough — no restart, no
 		// deploy", which is false for an inert key, so it must not be counted.
 		expect(headline?.textContent).toContain(`${wiredCount} settings`);

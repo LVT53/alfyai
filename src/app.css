@@ -104,6 +104,15 @@
 		--danger-fill: #c62828;
 		--danger-fill-hover: color-mix(in srgb, var(--danger-fill) 86%, #000000);
 		--danger-tint: color-mix(in srgb, var(--danger) 11%, transparent);
+		/* Theme-independent pixels for content on top of photos, rendered slides and QR codes. */
+		--media-backdrop: #000;
+		--media-foreground: #fff;
+		--rendered-slide-label-border: #1b1815;
+		--rendered-slide-label-text: #3e3933;
+		--google-signin-fill: #fff;
+		--google-signin-border: #747775;
+		--google-signin-text: #1f1f1f;
+		--google-signin-focus: #4285f4;
 		--surface-raised: #ffffff;
 		--surface-hover: color-mix(in srgb, var(--text-primary) 5%, transparent);
 		--surface-selected: color-mix(
@@ -365,6 +374,9 @@
 	}
 
 	.dark {
+		--google-signin-fill: #131314;
+		--google-signin-border: #8e918f;
+		--google-signin-text: #e3e3e3;
 		/* Artifacts redesign §9.1: see the light root's own comment. */
 		color-scheme: dark;
 

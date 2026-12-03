@@ -231,3 +231,13 @@
 		font-size: var(--text-base);
 	}
 }
+
+.btn-secondary[aria-pressed="true"] {
+	background: var(--surface-selected);
+	color: var(--accent);
+}
+
+.btn-icon--touch {
+	min-width: 44px;
+	min-height: 44px;
+}

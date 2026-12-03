@@ -2905,7 +2905,7 @@ function saveNoticeText(notice: SaveNotice): string {
 		font-size: 10.5px;
 		font-weight: 700;
 		letter-spacing: 0.08em;
-		text-transform: uppercase;
+
 		color: var(--text-muted);
 		background-color: var(--surface-overlay);
 		border-bottom: 1px solid var(--border-default);

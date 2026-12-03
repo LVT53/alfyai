@@ -21,12 +21,12 @@ let {
 } = $props();
 </script>
 
-<section class="sys-card" class:sys-card-flush={flush} {id} data-testid={testId}>
+<section class="card" data-kit class:card--flush={flush} {id} data-testid={testId}>
 	<div class="sys-card-head">
 		<span class="sys-grow">
-			<h3 class="sys-card-title">{title}</h3>
+			<h3 class="card-title">{title}</h3>
 			{#if description}
-				<p class="sys-card-desc">{description}</p>
+				<p class="card-desc">{description}</p>
 			{/if}
 		</span>
 		{#if actions}

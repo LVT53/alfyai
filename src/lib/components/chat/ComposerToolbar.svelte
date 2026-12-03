@@ -93,7 +93,7 @@ let {
 		type="button"
 		bind:this={toolsMenuTrigger}
 		data-testid="composer-tools-trigger"
-		class="chip icon-chip"
+		class="chip chip--toolbar chip--icon icon-chip"
 		class:is-open={toolsOpen}
 		onclick={onTools}
 		{disabled}
@@ -110,7 +110,7 @@ let {
 	<button
 		type="button"
 		data-testid="attach-toggle"
-		class="chip attach-chip"
+		class="chip chip--toolbar attach-chip"
 		use:spotlightTarget={"composer.attach"}
 		onclick={onAttach}
 		disabled={disabled || attachDisabled}
@@ -129,7 +129,7 @@ let {
 
 	<button
 		type="button"
-		class="chip model-chip"
+		class="chip chip--toolbar model-chip"
 		data-testid="model-chip"
 		aria-haspopup="dialog"
 		aria-expanded={modelOpen}
@@ -151,7 +151,7 @@ let {
 		type="button"
 		bind:this={connectionsTrigger}
 		data-testid="connections-toggle"
-		class="chip connections-chip"
+		class="chip chip--toolbar connections-chip"
 		onclick={onConnections}
 		{disabled}
 		aria-disabled={!hasConnections}
@@ -179,7 +179,7 @@ let {
 			bind:this={incognitoFaceTrigger}
 			data-testid={onToggleIncognito ? "incognito-arm" : "incognito-face"}
 			use:spotlightTarget={onToggleIncognito ? "home.incognito" : undefined}
-			class="chip incognito-chip"
+			class="chip chip--toolbar incognito-chip"
 			onclick={onToggleIncognito ?? onIncognito}
 			disabled={Boolean(onToggleIncognito && (disabled || incognitoToggleDisabled))}
 			aria-pressed={incognitoOn}
@@ -236,31 +236,6 @@ let {
 
 	.composer-toolbar.is-editing { display: none; }
 
-	.chip {
-		flex: none;
-		-webkit-touch-callout: none;
-		-webkit-tap-highlight-color: transparent;
-		user-select: none;
-	}
-
-	.icon-chip, .chip:has(.chip-label) {
-		justify-content: center;
-	}
-
-	.icon-chip {
-		min-width: 32px;
-		padding-inline: 7px;
-	}
-
-	.icon-chip.is-open {
-		--chip-fill: var(--accent-tint);
-		color: var(--accent-text);
-	}
-
-	.chip[aria-disabled='true'] {
-		opacity: 0.5;
-		cursor: default;
-	}
 
 	.model-chip {
 		flex: 0 1 auto;
@@ -289,12 +264,6 @@ let {
 		text-overflow: ellipsis;
 	}
 
-	@media (pointer: coarse) {
-		.chip {
-			min-width: 44px;
-		}
-	}
-
 	@container composer-toolbar (max-width: 28rem) {
 		.connections-chip > .chip-label { display: none; }
 	}
@@ -309,9 +278,6 @@ let {
 
 	@container composer-toolbar (max-width: 20rem) {
 		.model-chip > .chip-label { display: none; }
-		.chip {
-			gap: 4px;
-			padding-inline: 4px;
-		}
+
 	}
 </style>

@@ -400,7 +400,9 @@ function handleOpenArtifact(body: ArtifactActivityBody): void {
 		artifactId: body.artifactId,
 		conversationId,
 		kind: body.artifactKind,
-		showLanding: view.changedParts !== undefined && Boolean(view.pendingReviewCount && view.current),
+		showLanding:
+			view.changedParts !== undefined &&
+			Boolean(view.pendingReviewCount && view.current),
 		// Wave 2.5 review (F1): without these, an item opened straight from
 		// the chat card had no `versionNumber`, so the header's version
 		// button never appeared and its meta line showed only the kind
@@ -1041,7 +1043,7 @@ function handleToggle() {
 	.act-eyebrow {
 		font-size: 0.625rem;
 		font-weight: 600;
-		text-transform: uppercase;
+
 		letter-spacing: 0.03em;
 		color: var(--text-muted);
 	}

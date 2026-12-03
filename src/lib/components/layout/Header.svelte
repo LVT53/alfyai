@@ -153,7 +153,7 @@ function confirmDelete() {
 >
 	{#if renaming}
 		<form class="header-grid" onsubmit={saveRename}>
-			<button type="button" class="btn-icon-bare" aria-label={$t('common.cancel')} onclick={finishRename}>
+			<button type="button" class="btn-icon-bare btn-icon--touch" aria-label={$t('common.cancel')} onclick={finishRename}>
 				<X size={20} aria-hidden="true" />
 			</button>
 			<input
@@ -169,13 +169,13 @@ function confirmDelete() {
 					}
 				}}
 			/>
-			<button type="submit" class="btn-icon-bare" aria-label={$t('common.save')} disabled={!renameDraft.trim()}>
+			<button type="submit" class="btn-icon-bare btn-icon--touch" aria-label={$t('common.save')} disabled={!renameDraft.trim()}>
 				<Check size={20} aria-hidden="true" />
 			</button>
 		</form>
 	{:else}
 		<div class="header-grid">
-			<button type="button" class="btn-icon-bare mobile-sidebar-toggle" onclick={() => sidebarOpen.update((open) => !open)}
+			<button type="button" class="btn-icon-bare btn-icon--touch mobile-sidebar-toggle" onclick={() => sidebarOpen.update((open) => !open)}
 				aria-label={$t('header.toggleSidebar')} aria-controls="app-sidebar" aria-expanded={$sidebarOpen}>
 				<MenuIcon size={24} strokeWidth={2} aria-hidden="true" />
 			</button>
@@ -209,13 +209,13 @@ function confirmDelete() {
 			{/if}
 
 			{#if conversationId}
-				<button type="button" class="btn-icon-bare col-start-3"
+				<button type="button" class="btn-icon-bare btn-icon--touch col-start-3"
 					onclick={startIncognitoChat}
 					aria-label={$t('header.newIncognitoChat')} title={$t('header.newIncognitoChat')}>
 					<VenetianMask size={20} strokeWidth={1.8} aria-hidden="true" />
 				</button>
 			{:else if page.status < 400 && $landingIncognitoArmVisible}
-				<button type="button" class="btn-icon-bare col-start-3"
+				<button type="button" class="btn-icon-bare btn-icon--touch col-start-3"
 					data-testid="incognito-arm-phone"
 					onclick={() => landingIncognitoArmed.update((armed) => !armed)}
 					class:header-incognito-armed={$landingIncognitoArmed}
@@ -287,10 +287,7 @@ function confirmDelete() {
 {/if}
 
 <style>
-	.header-grid > .btn-icon-bare {
-		min-width: 44px;
-		min-height: 44px;
-	}
+
 
 	.header-grid {
 		display: grid;
