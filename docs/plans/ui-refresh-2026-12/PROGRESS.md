@@ -310,3 +310,5 @@ V1. The release found an old test coupled to the former kit recipe. The question
 Document walker. The release found a second tab-deletion assertion still using the superseded Hungarian noun. Exercise the approved wording through the delete flow.
 
 V11, V12 and V19. Load floating geometry with its existing owner, reuse rectangle overlap and retain lazy module views directly. Production CanvasEditor is 66,840 bytes gzip against the existing 67,048 byte limit. Guarded by floating geometry tests and the release chunk check.
+
+Release verification. Seven context-relevance cases and the rename flow attempted to type during the old chat’s exit. The shared new-chat helper waits for the Home greeting and unique message field.

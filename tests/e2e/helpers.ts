@@ -112,13 +112,14 @@ export async function openConversationComposer(
 	_options: { skipIfAlreadyOpen?: boolean } = {},
 ) {
 	const composer = page.getByTestId("message-input");
-	if (new URL(page.url()).pathname === "/" && (await composer.isVisible())) {
-		await expect(composer).toBeEnabled({ timeout: 15000 });
-		return;
+	if (new URL(page.url()).pathname !== "/" || !(await composer.count())) {
+		await page.click('[data-testid="new-conversation"]');
+		await expect(page).toHaveURL("/", { timeout: 10000 });
 	}
-
-	await page.click('[data-testid="new-conversation"]');
-	await expect(page).toHaveURL("/", { timeout: 10000 });
+	// The outgoing chat can stay mounted during its notice's exit animation.
+	// Wait for Home to arrive, then for it to own the only message field.
+	await expect(page.getByTestId("home-greeting")).toBeAttached();
+	await expect(composer).toHaveCount(1);
 	await composer.waitFor({ state: "visible" });
 	await expect(composer).toBeEnabled({ timeout: 15000 });
 }
