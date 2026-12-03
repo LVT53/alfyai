@@ -253,7 +253,7 @@ test.describe("the chat header's artifact count button and panel", () => {
 			const pill = await count.boundingBox();
 			if (!pill || !band)
 				throw new Error("Missing file count or notice bounds");
-			expect(pill.y).toBeGreaterThanOrEqual(band.y + band.height);
+			expect(pill.x).toBeGreaterThanOrEqual(band.x + band.width);
 			const thread = await page
 				.locator(".chat-messages .scroll-container")
 				.boundingBox();

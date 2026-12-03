@@ -1,5 +1,12 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, within } from "@testing-library/svelte";
+
+import {
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+	within,
+} from "@testing-library/svelte";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DeletedArtifacts } from "$lib/components/artifacts/deleted-artifacts";
 import type {
@@ -7,6 +14,7 @@ import type {
 	MessageEvidenceSummary,
 } from "$lib/server/services/message-evidence";
 import { uiLanguage } from "$lib/stores/settings";
+import { holdAnimations } from "../../../vitest-animations";
 import MessageEvidenceDetails from "./MessageEvidenceDetails.svelte";
 
 const {
@@ -707,6 +715,7 @@ describe("MessageEvidenceDetails", () => {
 	});
 
 	it("animates the expanded box out instead of removing it instantly on collapse", async () => {
+		const finish = holdAnimations();
 		render(MessageEvidenceDetails, {
 			evidenceSummary: buildSummary({
 				groups: [
@@ -729,6 +738,7 @@ describe("MessageEvidenceDetails", () => {
 
 		const toggle = screen.getByRole("button", { name: /Sources/i });
 		await fireEvent.click(toggle);
+		finish();
 		expect(document.querySelector(".evidence-groups")).toBeTruthy();
 
 		await fireEvent.click(toggle);
@@ -736,9 +746,14 @@ describe("MessageEvidenceDetails", () => {
 		// DOM right after collapsing (mid-animation), not gone instantly the
 		// way a plain {#if} without a transition would leave it.
 		expect(document.querySelector(".evidence-groups")).toBeTruthy();
+		finish();
+		await waitFor(() =>
+			expect(document.querySelector(".evidence-groups")).toBeNull(),
+		);
 	});
 
 	it("animates the considered/used line out too instead of vanishing instantly", async () => {
+		const finish = holdAnimations();
 		render(MessageEvidenceDetails, {
 			evidenceSummary: buildSummary({
 				groups: [
@@ -761,12 +776,17 @@ describe("MessageEvidenceDetails", () => {
 
 		const toggle = screen.getByRole("button", { name: /Sources/i });
 		await fireEvent.click(toggle);
+		finish();
 		expect(document.querySelector(".evidence-summary-line")).toBeTruthy();
 
 		await fireEvent.click(toggle);
 		// Same reasoning as the box above: a transition: directive delays
 		// removal instead of the line vanishing the instant Sources collapses.
 		expect(document.querySelector(".evidence-summary-line")).toBeTruthy();
+		finish();
+		await waitFor(() =>
+			expect(document.querySelector(".evidence-summary-line")).toBeNull(),
+		);
 	});
 
 	// Workspaces Slice E — a document that came from the project wears the
