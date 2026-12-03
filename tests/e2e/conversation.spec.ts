@@ -107,7 +107,9 @@ test.describe("Conversation CRUD operations", () => {
 				return;
 			}
 			const response = await route.fetch();
-			const body = (await response.json()) as { conversations: unknown[] };
+			const body = (await response.json()) as {
+				conversations: { id: string }[];
+			};
 			await route.fulfill({
 				response,
 				json: {
@@ -119,7 +121,7 @@ test.describe("Conversation CRUD operations", () => {
 							updatedAt: Date.now() / 1000,
 							projectId: null,
 						},
-						...body.conversations,
+						...body.conversations.filter((row) => row.id !== left),
 					],
 				},
 			});
