@@ -6,7 +6,7 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 
 **Final handoff requested by owner.** After all 54 slices, the full release gate and final mockup walk, post a note to Claude requesting independent full end-to-end verification of the exact local integration SHA. Include the gate evidence, visual differences, acceptance checklist and limits. Record delivery here.
 
-**Current handoff.** 51/54 complete under current approved scope, including P4 layout. H3 is complete. Existing accounts keep their saved setting. S19 generated-file Restore is complete. All observed failures from the two former grouped runs were resolved with focused checks. Release-wide verification remains pending.
+**Current handoff.** 52/54 complete under current approved scope, including P4 layout. H3 is complete. Existing accounts keep their saved setting. S19 generated-file Restore is complete. All observed failures from the two former grouped runs were resolved with focused checks. Release-wide verification remains pending.
 
 | Slice | State | Commits | Gate | Owner question |
 | --- | --- | --- | --- | --- |
@@ -51,7 +51,7 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | B2. Board: a change lands (direction A) | done | b29a39c48 | 236 focused units, 37 final affected tests, typecheck 0/0 and chunks pass. Browser verified ghost/reload/close, ring tap, partial Undo all and reader-only merge. All affected cases passed across diagnosed reruns. Removed pill, Keep/Redo UI/strings, refusal/notice UI, old specs, review undo response and list badge. Card keeps actual changed-block count. | — |
 | B3. Board: notes | done | c8a8a7b20 | 333 focused tests, 32 Chromium scenarios, final check 0/0, clean build/chunk guard and changed TS lint. Deleted old comment card/composer/thread and list styles, numbered pin helpers, reply/resolve APIs, obsolete keys and tests. Existing notes retain their anchors and earlier replies. | — |
 | B4. Board: History | done | fc4791a9c | 141 focused units, 4 final Chromium, clean check/build/chunks. History derives old counts and guards every intervening version. Removed Review callback/link/key, waiting dot/status copy, duplicate ghost/ring styles and Document-only orchestration. | — |
-| B5. Board: your undo steps survive a landing | building | — | Pending | — |
+| B5. Board: your undo steps survive a landing | done | 1b033efb6 | 104 focused tests, 26 Chromium, check/build/chunks pass. Removed whole-board snapshot storage and history reset; disjoint moves survive Undo/Redo, overlapping steps drop. Board group compared 1440/390 EN light; fixed mobile Notes Close and privacy text. Fixture/camera and existing History preview differences, phone emulated. Evidence /tmp/alfyai-b5-walk. | — |
 | P1. The public family, and the language you chose | done | 19fdac86f; merged 0cec17da2 | Check 0/0, 183 focused units, build, real Magyar click retaining sign-in params and reload; fresh no-JS context English. | — |
 | P2. Sign in | done | d06618186; merged d8db80ce2 | Check 0/0, 205 targeted units, 34/34 Chromium cases, warning-free build. | — |
 | P3. Errors | done | dfa5aebea, ac418629b, 02fc7575d; merged 918a7a8e0 | Fixed SvelteKit streamed error status and phantom phone chat header. Home 200, missing app/chat/project 404 verified without redirects. 122 focused units, 5/5 browser, check 0/0. | — |
@@ -62,7 +62,7 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | H4. Disconnecting revokes access | done | 89ecf6b4c | 198 unit, 33 browser, check 0/0, clean build and Fallow. Removed generic disconnectConfirm.message EN/HU and pinnedGet name; grep clean. | Google verified with a stub. Immich keys with current scopes need manual removal. GitHub reports request accepted. |
 | H5. OwnTracks: only your own devices | done | 98d039df2 | 231 unit tests, 3 Chromium cases, check 0/0, migrations/build/Fallow passed. Removed unfiltered recorder queries, ownership-only binding helpers, stale home overwrite and NUL separator. | Existing connections need assignment and reconnect; labels/home survive. Recorder stubbed. |
 | H6. What is deleted is gone, and the words are true | done | 63e4226eb | 372 focused tests, 2 Chromium cases, 0/0 check, clean build/Fallow/migrations/db:prepare. Removed Sentry replay options/config, title snapshot writes, terminal expired payloads, stale dialog/archive claims and removed-memory journal/cache text. | New explicit removals redact their own records. Historical completed removals and ambiguous independent evidence remain. R22 draft awaits approval and production retention confirmation. |
-| Z1. The rules, and the check | todo | — | Pending | — |
+| Z1. The rules, and the check | building | — | Pending | — |
 | Z2. Sweep and release gate | todo | — | Pending | — |
 
 ## Home ownership until S22
