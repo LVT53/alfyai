@@ -8,14 +8,16 @@ import {
 	type Mock,
 	vi,
 } from "vitest";
-import type { ScreenRect } from "./floating";
+import { placeToolbar, rectsMeet, type ScreenRect } from "./floating";
 import {
+	type NodeToolbarPlace,
 	REVEAL_MARGIN,
 	REVEAL_PAN_MS,
 	REVEAL_SETTLE_MS,
 	type RevealFlow,
 	revealForm,
 	revealPan,
+	revealPanClearOfToolbar,
 	visibleRoom,
 	watchKeyboardReveal,
 } from "./keyboard-reveal";
@@ -232,6 +234,166 @@ describe("revealPan with several things standing in the pane's foot", () => {
 			x: 0,
 			y: overview.top - M - across.bottom,
 		});
+	});
+});
+
+describe("revealPanClearOfToolbar", () => {
+	const SIZE = { width: 289, height: 52 };
+	const shifted = (r: ScreenRect, pan: { x: number; y: number }): ScreenRect =>
+		rect(r.left + pan.x, r.top + pan.y, r.right + pan.x, r.bottom + pan.y);
+
+	/** Where the picked block's own toolbar hangs once the camera has moved by `pan`: the board's own arithmetic, on the screen. */
+	function toolbarAt(
+		place: NodeToolbarPlace,
+		block: ScreenRect,
+		pan: { x: number; y: number },
+	): ScreenRect {
+		const { pane } = place;
+		const own = shifted(block, pan);
+		const { rect: hung } = placeToolbar(
+			rect(
+				own.left - pane.left,
+				own.top - pane.top,
+				own.right - pane.left,
+				own.bottom - pane.top,
+			),
+			{ width: pane.right - pane.left, height: pane.bottom - pane.top },
+			place.size,
+		);
+		return shifted(hung, { x: pane.left, y: pane.top });
+	}
+
+	// What a phone with its keyboard up leaves of the board: 168 px of pane (the page is
+	// 364 px visible), the palette along its foot, the zoom control over the palette's
+	// right end, and a note low on the board that the reveal has to bring in. Measured on
+	// the review build, before the camera moves.
+	describe.each([
+		{
+			name: "390 px wide",
+			pane: rect(0, 127, 390, 295),
+			palette: rect(17, 228, 373, 282),
+			zoom: rect(190, 176, 378, 226),
+			block: rect(210, 499, 358, 547),
+			field: rect(217, 506, 351, 519),
+		},
+		{
+			name: "320 px wide",
+			pane: rect(0, 127, 320, 295),
+			palette: rect(1, 236, 319, 290),
+			zoom: rect(120, 176, 308, 226),
+			block: rect(171, 406, 280, 440),
+			field: rect(176, 410, 274, 420),
+		},
+	])("a 168 px pane, $name", ({ pane, palette, zoom, block, field }) => {
+		const place: NodeToolbarPlace = { pane, size: SIZE };
+		const bars = [palette, zoom];
+
+		it("is a pane where the least pan leaves the field under the note's toolbar (the premise)", () => {
+			const wanted = revealPan(block, field, pane, bars);
+			expect(
+				rectsMeet(shifted(field, wanted), toolbarAt(place, block, wanted)),
+			).toBe(true);
+		});
+
+		it("moves the field below the toolbar and out of the zoom control's columns, and keeps every layer where the reader can reach it", () => {
+			const pan = revealPanClearOfToolbar(block, field, pane, bars, place);
+			const at = shifted(field, pan);
+			const own = shifted(block, pan);
+			// Not under the toolbar, with a little room (a finger's own breadth is not asked of a field).
+			expect(rectsMeet(at, toolbarAt(place, block, pan), 4)).toBe(false);
+			// Inside the pane, and over neither the palette nor the zoom control.
+			expect(at.left).toBeGreaterThanOrEqual(pane.left);
+			expect(at.right).toBeLessThanOrEqual(pane.right);
+			expect(at.top).toBeGreaterThanOrEqual(pane.top);
+			expect(at.bottom).toBeLessThanOrEqual(pane.bottom);
+			for (const bar of bars) expect(rectsMeet(at, bar)).toBe(false);
+			// The block does not stand over the zoom control either: the control would step aside for it.
+			expect(rectsMeet(own, zoom)).toBe(false);
+		});
+
+		it("puts the field just under the toolbar held at the top of the pane, and the block just clear of the zoom control", () => {
+			expect(revealPanClearOfToolbar(block, field, pane, bars, place)).toEqual({
+				x: zoom.left - 8 - block.right,
+				y: pane.top + 8 + SIZE.height + 8 - field.top,
+			});
+		});
+
+		it("asks nothing of a board whose note has no toolbar", () => {
+			expect(revealPanClearOfToolbar(block, field, pane, bars, null)).toEqual(
+				revealPan(block, field, pane, bars),
+			);
+		});
+
+		it("is its toolbar's own size that it makes room for", () => {
+			const small: NodeToolbarPlace = {
+				pane,
+				size: { width: 200, height: 44 },
+			};
+			const pan = revealPanClearOfToolbar(block, field, pane, bars, small);
+			expect(pan.y).toBe(pane.top + 8 + 44 + 8 - field.top);
+		});
+	});
+
+	describe("where nothing is wrong", () => {
+		// A phone with the keyboard of an Android page (the pane is 381 px tall).
+		const pane = rect(0, 127, 390, 508);
+		const palette = rect(17, 441, 373, 495);
+		const zoom = rect(190, 389, 378, 439);
+		const place: NodeToolbarPlace = { pane, size: SIZE };
+
+		it("leaves the pan a note low on the board gets, which hangs its toolbar above it", () => {
+			const block = rect(210, 560, 358, 608);
+			const field = rect(217, 567, 351, 580);
+			const wanted = revealPan(block, field, pane, [palette, zoom]);
+			expect(wanted.y).toBeLessThan(0);
+			expect(
+				revealPanClearOfToolbar(block, field, pane, [palette, zoom], place),
+			).toEqual(wanted);
+		});
+
+		it("leaves a note that is in view where it is, whether its toolbar hangs above it or below", () => {
+			// Near the top of the pane there is no room above the note: the toolbar hangs below it.
+			const near = rect(20, 140, 168, 188);
+			const nearField = rect(27, 147, 161, 160);
+			expect(
+				revealPanClearOfToolbar(near, nearField, pane, [palette, zoom], place),
+			).toEqual({ x: 0, y: 0 });
+			// Low in the pane's middle, above the palette's columns: it hangs above it.
+			const middle = rect(20, 300, 168, 348);
+			const middleField = rect(27, 307, 161, 320);
+			expect(
+				revealPanClearOfToolbar(
+					middle,
+					middleField,
+					pane,
+					[palette, zoom],
+					place,
+				),
+			).toEqual({ x: 0, y: 0 });
+		});
+	});
+
+	it("moves the field down from the top of the room to where the toolbar leaves it, in the same columns when nothing stands in them", () => {
+		// A note at the very top of a short pane, its field under the held toolbar; the palette is the only bar.
+		const pane = rect(0, 100, 390, 268);
+		const palette = rect(10, 212, 380, 256);
+		const block = rect(200, 108, 350, 156);
+		const field = rect(205, 115, 345, 128);
+		const place: NodeToolbarPlace = { pane, size: SIZE };
+		const pan = revealPanClearOfToolbar(block, field, pane, [palette], place);
+		expect(pan.x).toBe(0);
+		expect(pan.y).toBe(100 + 8 + SIZE.height + 8 - field.top);
+	});
+
+	it("falls back to the least pan when no place is clear (a pane too short for the toolbar and a field)", () => {
+		const pane = rect(0, 127, 390, 207);
+		const palette = rect(17, 160, 373, 200);
+		const block = rect(210, 400, 358, 448);
+		const field = rect(217, 407, 351, 420);
+		const place: NodeToolbarPlace = { pane, size: SIZE };
+		expect(
+			revealPanClearOfToolbar(block, field, pane, [palette], place),
+		).toEqual(revealPan(block, field, pane, [palette]));
 	});
 });
 
@@ -620,6 +782,55 @@ describe("watchKeyboardReveal", () => {
 		expect(setViewport.mock.calls[0][0].y).toBe(
 			50 + (408 - REVEAL_MARGIN - 650),
 		);
+	});
+
+	describe("the picked note's own toolbar", () => {
+		/** The toolbar the board hangs over the picked note: 289 x 52, as the library draws it for a finger. */
+		function hangToolbar() {
+			const own = document.createElement("div");
+			own.dataset.testid = "canvas-node-toolbar";
+			root.append(own);
+			place(own, () => rect(93, 108, 382, 160));
+		}
+
+		beforeEach(() => {
+			// A short pane (168 px: 100..268) and a note low on the board, a small note with a small field.
+			blockRect = rect(200, 598, 350, 646);
+			fieldRect = rect(205, 605, 345, 618);
+		});
+
+		it("is not stood over the field it brings in: the field goes under it, in the room that is left", () => {
+			block.classList.add("selected");
+			hangToolbar();
+			focusIn(field);
+			paneIs(268);
+			expect(setViewport).toHaveBeenCalledTimes(1);
+			// The toolbar is held at the pane's top (100 + 8 .. 160): the field starts 8 px under it.
+			expect(setViewport.mock.calls[0][0]).toEqual({
+				x: 10,
+				y: 50 + (100 + 8 + 52 + 8 - 605),
+				zoom: 0.74,
+			});
+		});
+
+		it("is no business of a note that is not the picked one", () => {
+			hangToolbar();
+			focusIn(field);
+			paneIs(268);
+			// The least pan: the note's foot 16 px above the palette's top (212).
+			expect(setViewport.mock.calls[0][0].y).toBe(
+				50 + (212 - REVEAL_MARGIN - 646),
+			);
+		});
+
+		it("is no business of a board that has not drawn one", () => {
+			block.classList.add("selected");
+			focusIn(field);
+			paneIs(268);
+			expect(setViewport.mock.calls[0][0].y).toBe(
+				50 + (212 - REVEAL_MARGIN - 646),
+			);
+		});
 	});
 
 	it("lets go of everything when it is stopped", () => {

@@ -104,12 +104,39 @@ function controlsOverBoard(): ScreenRect[] {
 			};
 		});
 }
+
+// A text field of the picked block has the focus: the reader is typing in it. In a pane the
+// keyboard has left short the docked action keeps off the block (and off its centre always).
+// Only the focus is read from the page: the block's place comes from the model and the
+// camera, which the page has not caught up with when this runs after a pan.
+function typingInPicked(): boolean {
+	const board = layerEl?.closest<HTMLElement>("[data-testid='canvas-board']");
+	const field = document.activeElement;
+	return (
+		!!board &&
+		field instanceof HTMLElement &&
+		board.contains(field) &&
+		field.matches(
+			"textarea, input[type='text'], input:not([type]), [contenteditable]:not([contenteditable='false'])",
+		) &&
+		!!field.closest(".svelte-flow__node.selected")
+	);
+}
+
 let placement = $derived(
 	box
 		? selectionPillPlacement(box, viewport, size, {
 				avoid,
 				toolbar,
 				controls: controlsOverBoard(),
+				keepClear: typingInPicked()
+					? {
+							left: box.x * viewport.zoom + viewport.x,
+							top: box.y * viewport.zoom + viewport.y,
+							right: (box.x + box.width) * viewport.zoom + viewport.x,
+							bottom: (box.y + box.height) * viewport.zoom + viewport.y,
+						}
+					: null,
 				overflowSize: size.width <= 480 ? OVERFLOW_SIZE : undefined,
 				size:
 					measuredPill.width > 0 && measuredPill.height > 0

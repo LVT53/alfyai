@@ -359,3 +359,120 @@ it("docks the overflow action between the two toolbar rows in a 320px keyboard p
 	expect(placement.y + 14).toBeGreaterThanOrEqual(62);
 	expect(placement.y + 14 + 44).toBeLessThanOrEqual(108);
 });
+
+// A note being typed in, in a pane the keyboard has left 168 px tall: the field takes the
+// strip under the block's toolbar, and the overflow action docks where it does not stand
+// over what the reader types.
+describe("the overflow action and the block being typed in", () => {
+	const OPTIONS = {
+		size: { width: 263, height: 52 },
+		overflowSize: { width: 44, height: 44 },
+	};
+	const dockOf = (placement: { x: number; y: number }) => ({
+		left: placement.x - 22,
+		top: placement.y + 14,
+		right: placement.x + 22,
+		bottom: placement.y + 14 + 44,
+	});
+	const holds = (
+		rect: { left: number; top: number; right: number; bottom: number },
+		point: { x: number; y: number },
+	) =>
+		rect.left <= point.x &&
+		point.x <= rect.right &&
+		rect.top <= point.y &&
+		point.y <= rect.bottom;
+	/** The block's rectangle on the screen, with the identity camera. */
+	const onScreen = (box: {
+		x: number;
+		y: number;
+		width: number;
+		height: number;
+	}) => ({
+		left: box.x,
+		top: box.y,
+		right: box.x + box.width,
+		bottom: box.y + box.height,
+	});
+
+	// 320 px wide: the toolbar across the top, the zoom control and the palette below, and the
+	// note (109 x 35) at the left of them, its field (98 x 10 at the block's top) under the toolbar.
+	const NARROW = {
+		box: { x: 3, y: 63, width: 109, height: 35 },
+		pane: { width: 320, height: 168 },
+		options: {
+			...OPTIONS,
+			toolbar: { left: 8, top: 8, right: 297, bottom: 60 },
+			controls: [
+				{ left: 120, top: 49, right: 308, bottom: 99 },
+				{ left: 1, top: 109, right: 319, bottom: 163 },
+			],
+		},
+		/** The field's centre. */
+		field: { x: 57, y: 73 },
+	};
+
+	it("docks under the block's centre, over the field, when it is not told which block is typed in (the premise)", () => {
+		const placement = selectionPillPlacement(
+			NARROW.box,
+			CAMERA,
+			NARROW.pane,
+			NARROW.options,
+		);
+		expect(placement.overflow).toBe(true);
+		expect(holds(dockOf(placement), NARROW.field)).toBe(true);
+	});
+
+	it("docks where the block's centre and the field's are clear, when every place that is free covers some of the block", () => {
+		const placement = selectionPillPlacement(NARROW.box, CAMERA, NARROW.pane, {
+			...NARROW.options,
+			keepClear: onScreen(NARROW.box),
+		});
+		expect(placement.overflow).toBe(true);
+		const dock = dockOf(placement);
+		expect(holds(dock, NARROW.field)).toBe(false);
+		expect(
+			holds(dock, {
+				x: NARROW.box.x + NARROW.box.width / 2,
+				y: NARROW.box.y + NARROW.box.height / 2,
+			}),
+		).toBe(false);
+		// Still off the toolbar, the zoom control and the palette.
+		for (const other of [NARROW.options.toolbar, ...NARROW.options.controls]) {
+			expect(
+				dock.left < other.right &&
+					dock.right > other.left &&
+					dock.top < other.bottom &&
+					dock.bottom > other.top,
+			).toBe(false);
+		}
+	});
+
+	it("takes the place it would have taken when the block is nowhere near it", () => {
+		// 390 px wide: the top right corner is free, above the zoom control.
+		const wide = {
+			box: { x: 34, y: 61, width: 148, height: 48 },
+			pane: { width: 390, height: 168 },
+			options: {
+				...OPTIONS,
+				toolbar: { left: 8, top: 8, right: 297, bottom: 60 },
+				controls: [
+					{ left: 190, top: 49, right: 378, bottom: 99 },
+					{ left: 17, top: 101, right: 373, bottom: 155 },
+				],
+			},
+		};
+		const without = selectionPillPlacement(
+			wide.box,
+			CAMERA,
+			wide.pane,
+			wide.options,
+		);
+		const withBlock = selectionPillPlacement(wide.box, CAMERA, wide.pane, {
+			...wide.options,
+			keepClear: onScreen(wide.box),
+		});
+		expect(withBlock).toEqual(without);
+		expect(holds(dockOf(without), { x: 108, y: 74 })).toBe(false);
+	});
+});

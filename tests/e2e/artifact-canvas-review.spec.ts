@@ -743,6 +743,142 @@ test.describe("Board changes on a Hungarian touch phone", () => {
 	});
 });
 
+// V18: at 320 px the title of the changes bar ("4 blokk módosítva", "4 blocks
+// changed") was cut to "4 blokk …" because the stepper and the two buttons took the
+// row. Below 21rem the bar gives the title its own line and the stepper and the
+// buttons move under it; from there up, the bar is the one row it always was.
+test.describe("the changes bar's title at 320 px", () => {
+	test.use({ hasTouch: true, isMobile: true });
+	test.afterEach(() => setLanguage("en"));
+
+	const TIDY_FOUR = [
+		{ op: "move", id: MUSEUM, to: { x: 470, y: 80 } },
+		{ op: "update_node", id: DINNER, data: { text: "Dinner, 20:30" } },
+		{ op: "move", id: LUNCH, to: { x: 65, y: 100 } },
+		{ op: "remove_node", id: PLAN },
+	];
+
+	/** What the bar shows of its title, measured where it is drawn. */
+	function readBar(page: Page) {
+		return bar(page).evaluate((element) => {
+			const visible = (node: Element) => node.getBoundingClientRect().width > 0;
+			const title = [
+				...element.querySelectorAll<HTMLElement>(
+					".changes-title-short, .changes-title-wide",
+				),
+			].find(visible);
+			if (!title) throw new Error("the bar draws no title");
+			const text = document.createRange();
+			text.selectNodeContents(title);
+			const lines = new Set(
+				[...text.getClientRects()].map((rect) => Math.round(rect.top)),
+			);
+			const drawn = text.getBoundingClientRect();
+			// The nearest ancestor that clips the text, up to the bar itself.
+			let clip: Element | null = title;
+			while (clip && !/hidden|clip/.test(getComputedStyle(clip).overflowX)) {
+				if (clip === element) {
+					clip = null;
+					break;
+				}
+				clip = clip.parentElement;
+			}
+			const clipBox = (clip ?? element).getBoundingClientRect();
+			const bounds = element.getBoundingClientRect();
+			return {
+				title: title.textContent?.trim() ?? "",
+				lines: lines.size,
+				pastRight: Math.max(0, drawn.right - clipBox.right),
+				pastLeft: Math.max(0, clipBox.left - drawn.left),
+				barHeight: bounds.height,
+				barLeft: bounds.left,
+				barRight: bounds.right,
+				buttons: [...element.querySelectorAll("button")]
+					.filter(visible)
+					.map((button) => {
+						const box = button.getBoundingClientRect();
+						return {
+							name: button.getAttribute("aria-label") ?? button.textContent,
+							width: box.width,
+							height: box.height,
+							left: box.left,
+							right: box.right,
+						};
+					}),
+			};
+		});
+	}
+
+	for (const [language, title] of [
+		["hu", "4 blokk módosítva"],
+		["en", "4 blocks changed"],
+	] as const) {
+		test(`reads whole in ${language === "hu" ? "Hungarian" : "English"}, in both themes, and keeps 44 px targets`, async ({
+			page,
+		}) => {
+			await setLanguage(language);
+			await page.setViewportSize({ width: 320, height: 700 });
+			const scene = await open(page);
+			try {
+				await askAlfy(page, scene.artifactId, TIDY_FOUR, "Tidied Saturday");
+				await expect(bar(page)).toBeVisible({ timeout: 30_000 });
+				await waitForMotionToSettle(page);
+
+				for (const colorScheme of ["dark", "light"] as const) {
+					await page.emulateMedia({ colorScheme });
+					await waitForMotionToSettle(page);
+					const seen = await readBar(page);
+					const where = `${language}, ${colorScheme}`;
+					expect(seen.title, `the title (${where})`).toBe(title);
+					expect(seen.lines, `the title is one line (${where})`).toBe(1);
+					expect(seen.pastRight, `the title runs past its box (${where})`).toBe(
+						0,
+					);
+					expect(
+						seen.pastLeft,
+						`the title starts inside its box (${where})`,
+					).toBe(0);
+					// The stepper's two arrows and the two buttons: whole, on the screen, finger-sized.
+					expect(seen.buttons.length, "the bar's buttons").toBe(4);
+					for (const button of seen.buttons) {
+						expect(
+							button.height,
+							`${button.name} (${where})`,
+						).toBeGreaterThanOrEqual(43.5);
+						expect(
+							button.width,
+							`${button.name} (${where})`,
+						).toBeGreaterThanOrEqual(43.5);
+						expect(
+							button.left,
+							`${button.name} is on the screen`,
+						).toBeGreaterThanOrEqual(seen.barLeft);
+						expect(
+							button.right,
+							`${button.name} is on the screen`,
+						).toBeLessThanOrEqual(seen.barRight + 0.5);
+					}
+				}
+
+				// A finger steps through the changes from the second line.
+				const next = bar(page).locator(".review-bar-nav button").nth(1);
+				await next.tap();
+				await expect(bar(page).locator(".review-bar-pos")).toHaveText("2 / 4");
+
+				// Back at 390 and wider the bar is the one row it was.
+				await page.setViewportSize({ width: 390, height: 844 });
+				await waitForMotionToSettle(page);
+				const wide = await readBar(page);
+				expect(wide.title).toBe(title);
+				expect(wide.pastRight).toBe(0);
+				expect(wide.barHeight, "one row at 390").toBeLessThanOrEqual(64);
+			} finally {
+				await scene.cleanup();
+			}
+		});
+	}
+});
+
 test("the toolbar's Ask Alfy waits while Alfy is arranging, and says why, then is back", async ({
 	page,
 }) => {
