@@ -1,4 +1,4 @@
-import type { AppPlaceId, SpotlightId } from "$lib/app-places";
+import type { AppPlaceId, GuideSpotlightId } from "$lib/app-places";
 import type { I18nKey } from "$lib/i18n";
 
 /**
@@ -30,7 +30,7 @@ export type GuideSectionId = (typeof GUIDE_SECTION_IDS)[number];
  */
 export type GuideAction =
 	| { kind: "tryIt" }
-	| { kind: "showMe"; place: AppPlaceId | null; spotlight: SpotlightId }
+	| { kind: "showMe"; place: AppPlaceId | null; spotlight: GuideSpotlightId }
 	| { kind: "none" };
 
 export interface GuideEntry {

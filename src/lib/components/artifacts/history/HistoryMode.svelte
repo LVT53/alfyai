@@ -29,7 +29,9 @@ import {
 } from "$lib/client/api/artifacts";
 import { latestRowOfMoment } from "$lib/client/artifact-versions";
 import { documentTabsFromCardMetadata } from "$lib/components/artifacts/document/card-view";
-import DialogShell from "$lib/components/ui/DialogShell.svelte";
+import DialogShell, {
+	hasOpenDialog,
+} from "$lib/components/ui/DialogShell.svelte";
 import { type I18nKey, t } from "$lib/i18n";
 import {
 	type ArtifactMoment,
@@ -716,7 +718,7 @@ function backToList() {
 }
 
 function handleRootKeydown(event: KeyboardEvent) {
-	if (event.defaultPrevented) return;
+	if (event.defaultPrevented || (!isPhone && hasOpenDialog())) return;
 	if (event.altKey && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
 		event.preventDefault();
 		stepChange(event.key === "ArrowDown" ? 1 : -1);

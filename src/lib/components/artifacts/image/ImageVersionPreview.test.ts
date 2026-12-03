@@ -5,12 +5,14 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { stubLayoutForSpotlight } from "$lib/actions/spotlight.test-helpers";
 import {
 	type ImageMarksRequest,
 	type ImageVersionBody,
 	serializeImageVersionBody,
 } from "$lib/shared/artifacts/image-body";
 import { uiLanguage } from "$lib/stores/settings";
+import { requestSpotlight } from "$lib/stores/spotlight";
 
 // An Image version in History (plan 2b T4): the picture, and when it has one
 // before it, a wipe between the two. Bodies come through History's one shared
@@ -329,6 +331,20 @@ describe("ImageVersionPreview", () => {
 		expect(
 			screen.getByTestId("compare-wipe-after").getAttribute("src"),
 		).toContain("/api/images/files/file-2");
+	});
+
+	it("highlights the actual prompt button when its version is selected", async () => {
+		const restoreLayout = stubLayoutForSpotlight();
+		try {
+			renderPreview();
+			const trigger = await screen.findByRole("button", {
+				name: "Prompt Alfy sent",
+			});
+			requestSpotlight("pictureHistory.prompt");
+			await waitFor(() => expect(trigger).toHaveClass("spotlight-ring"));
+		} finally {
+			restoreLayout();
+		}
 	});
 
 	it("opens the selected picture's prompt from its actions in a localized dialog", async () => {

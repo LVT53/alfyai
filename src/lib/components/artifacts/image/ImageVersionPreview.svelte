@@ -19,6 +19,7 @@
 // never the master.
 // The icon file itself, not the barrel: History's preview registry test loads this
 // module cold, and the barrel alone costs it several seconds to transform.
+import { spotlightTarget } from "$lib/actions/spotlight";
 import DialogShell from "$lib/components/ui/DialogShell.svelte";
 import MessageSquareText from "@lucide/svelte/icons/message-square-text";
 import Paperclip from "@lucide/svelte/icons/paperclip";
@@ -341,7 +342,7 @@ const tags = $derived(
 				</button>
 			{/if}
 			{#if shown?.prompt && status !== 'error'}
-				<button type="button" class="btn-secondary btn-sm btn-touch" data-testid="image-version-prompt" aria-label={$t('artifacts.image.history.prompt')} title={$t('artifacts.image.history.prompt')} aria-haspopup="dialog" onclick={() => (promptOpen = true)}>
+				<button type="button" class="btn-secondary btn-sm btn-touch" data-testid="image-version-prompt" use:spotlightTarget={"pictureHistory.prompt"} aria-label={$t('artifacts.image.history.prompt')} title={$t('artifacts.image.history.prompt')} aria-haspopup="dialog" onclick={() => (promptOpen = true)}>
 					<span class="ivp-prompt-icon"><MessageSquareText size={14} strokeWidth={2} aria-hidden="true" /></span>
 					<span>{$t('artifacts.image.history.prompt')}</span>
 				</button>
