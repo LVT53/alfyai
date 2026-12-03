@@ -1520,7 +1520,9 @@ $effect(() => {
 
 // Servers can report served capabilities without a per-account list.
 const hasConnections = $derived(availableCapabilities.length > 0);
-const connectionsNeedSetup = $derived(!hasConnections && connectionAccounts.length === 0);
+const connectionsNeedSetup = $derived(
+	!hasConnections && connectionAccounts.length === 0,
+);
 
 function toggleConnections() {
 	// Individual accounts that need attention cannot be enabled here.
