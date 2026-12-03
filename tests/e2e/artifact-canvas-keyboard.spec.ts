@@ -164,7 +164,9 @@ async function troubleWithField(page: Page): Promise<string[]> {
 		field.top < seen.overflow.bottom &&
 		field.bottom > seen.overflow.top
 	) {
-		trouble.push("the overflow trigger covers the text field");
+		trouble.push(
+			"the overflow trigger covers the text field: " + JSON.stringify(seen),
+		);
 	}
 	if (
 		field.left < pane.left ||

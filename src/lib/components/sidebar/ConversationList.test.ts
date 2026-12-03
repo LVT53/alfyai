@@ -59,35 +59,6 @@ vi.mock("$app/stores", () => ({
 	page: readable({ url: new URL("http://localhost/") }),
 }));
 
-// The delete dialog (DialogShell) and the sections play Svelte transitions, and
-// jsdom would never finish their outros: a closed dialog would stay in the page.
-vi.mock("svelte/transition", () => ({
-	fade: () => ({}),
-	fly: () => ({}),
-	scale: () => ({}),
-	slide: () => ({}),
-}));
-
-if (typeof Element !== "undefined") {
-	Element.prototype.animate = vi.fn().mockImplementation(() => {
-		const animation = {
-			finished: Promise.resolve(),
-			cancel: vi.fn(),
-			play: vi.fn(),
-			onfinish: null as Animation["onfinish"],
-		} as unknown as Animation;
-		setTimeout(() => {
-			animation.onfinish?.call(
-				animation,
-				new Event("finish") as AnimationPlaybackEvent,
-			);
-		}, 0);
-		return animation;
-	});
-}
-
-// A person who asked for reduced motion gets no animation, so a kit menu leaves at once.
-
 describe("ConversationList sidebar pinning", () => {
 	it("retries a project creation with its original name after a failure", async () => {
 		const fetchMock = vi.mocked(fetch);

@@ -5800,9 +5800,9 @@ function handleDrop(event: DragEvent) {
 			</div>
 
 
-			<DegradedCapabilitiesBanner isAdmin={data.user?.role === 'admin'} />
+			<div class="chat-status">
+				<DegradedCapabilitiesBanner isAdmin={data.user?.role === 'admin'} />
 
-			<div class="chat-messages relative flex flex-1 flex-col overflow-hidden">
 				<!-- W6: below the phone breakpoint the counter leaves the header row and
 				     becomes a floating pill at the top of the chat, on the reader's right
 				     (owner, 2026-11-12: it belongs in its old top position, only floating
@@ -5834,6 +5834,9 @@ function handleDrop(event: DragEvent) {
 						</button>
 					</div>
 				{/if}
+			</div>
+
+			<div class="chat-messages relative flex flex-1 flex-col overflow-hidden">
 				{#if showInitialLoading}
 					<!-- The first message of a new conversation lands on a fresh
 					     document (the landing sends with a full navigation), so for the
@@ -6123,6 +6126,26 @@ function handleDrop(event: DragEvent) {
 
 	.chat-messages {
 		min-width: 0;
+	}
+
+	.chat-status {
+		position: relative;
+		flex: none;
+	}
+
+	@media (max-width: 1023px) {
+		/* The open notice and count share a row. Its thread keeps the rest of the
+		   short keyboard viewport, and file links cannot pass under the count. */
+		.chat-status:has(:global(.chat-health)) {
+			display: flex;
+			align-items: flex-start;
+		}
+
+		:global(.chat-health) + .artifact-counter-pill:not([hidden]) {
+			position: static;
+			flex: none;
+			margin: var(--space-xs) max(var(--space-md), env(safe-area-inset-right, 0px)) 0 var(--space-xs);
+		}
 	}
 
 	.chat-title-bar {

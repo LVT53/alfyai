@@ -10,7 +10,8 @@ import {
 	selectionChordLabel,
 	withChord,
 } from "../document/keyboard-shortcuts";
-import { measuredBy, type ScreenRect } from "./_lib/floating";
+import type { ScreenRect } from "./_lib/floating";
+import { measuredBy } from "./_lib/measured-size";
 import type { Tool } from "./_lib/tools";
 import { boxOf } from "./_lib/review-geometry";
 import { selectionPillPlacement } from "./_lib/selection-pill-placement";

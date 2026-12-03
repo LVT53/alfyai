@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+
 import {
 	cleanup,
 	fireEvent,
@@ -24,6 +25,7 @@ import type {
 	ShippedArtifactTourType,
 } from "$lib/shared/artifacts/tours";
 import { uiLanguage } from "$lib/stores/settings";
+import { holdAnimations } from "../../../vitest-animations";
 import {
 	makeWorkspaceDocument,
 	renderWorkspace,
@@ -825,6 +827,7 @@ describe("DocumentWorkspace: how the card arrives and leaves", () => {
 	beforeEach(() => stubReducedMotion(false));
 
 	it("slides in from nothing, and leaves by sliding out: it is in the page until its exit has played", async () => {
+		const finish = holdAnimations();
 		openDocument();
 		const tour = await card();
 		const wrapper = tour.closest(".tour-reveal") as HTMLElement;
@@ -836,7 +839,7 @@ describe("DocumentWorkspace: how the card arrives and leaves", () => {
 		expect(entrance.length).toBeGreaterThan(0);
 		expect(entrance[0][0][0]).toHaveProperty("height");
 		expect(entrance[0][0][0]).toHaveProperty("overflow", "hidden");
-		finishAnimations();
+		finish();
 
 		await fireEvent.click(screen.getByTestId("artifact-tour-skip"));
 
@@ -847,7 +850,7 @@ describe("DocumentWorkspace: how the card arrives and leaves", () => {
 		expect(wrapper).toHaveProperty("inert", true);
 		const before = animationsOn(wrapper).length;
 		expect(before).toBeGreaterThan(entrance.length);
-		finishAnimations();
+		finish();
 		await waitFor(() =>
 			expect(screen.queryByTestId("artifact-tour")).toBeNull(),
 		);

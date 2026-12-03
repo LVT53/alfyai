@@ -19,6 +19,7 @@
  * from a block's bottom to another's top; the board connects in loose mode, so
  * a reader can still start from any side.
  */
+import { measuredBy } from "./_lib/measured-size";
 import { ExternalLink, Pencil, Trash2 } from "@lucide/svelte";
 import {
 	Handle,
@@ -167,13 +168,7 @@ const wrapperBehaviour: Attachment<HTMLElement> = (element) => {
  * (the block's form arrives with its chunk). `offsetWidth`, not a bounding box: the toolbar
  * is not scaled by the camera.
  */
-const measureToolbar: Attachment<HTMLElement> = (element) => {
-	void [edit, open];
-	board.measureToolbar?.({
-		width: element.offsetWidth,
-		height: element.offsetHeight,
-	});
-};
+const measureToolbar = measuredBy((size) => board.measureToolbar?.(size));
 
 /**
  * What a resize control may bring the block down to: its kind's smallest, and for

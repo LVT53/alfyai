@@ -1,6 +1,7 @@
 import { copyFileSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { afterEach, inject, vi } from "vitest";
+import { simulatedAnimation } from "./vitest-animations";
 import "@testing-library/jest-dom";
 
 process.env.SESSION_SECRET = process.env.SESSION_SECRET || "test-secret";
@@ -55,30 +56,7 @@ process.env.DATABASE_PATH = workerDatabasePath;
 if (typeof Element !== "undefined" && !Element.prototype.animate) {
 	Object.defineProperty(Element.prototype, "animate", {
 		writable: true,
-		value: vi.fn(() => {
-			let ended = false;
-			const finish = () => {
-				if (ended) return;
-				ended = true;
-				animation.onfinish?.();
-			};
-			const animation = {
-				onfinish: null as (() => void) | null,
-				finished: Promise.resolve(),
-				cancel: vi.fn(() => {
-					ended = true;
-				}),
-				finish: vi.fn(finish),
-				play: vi.fn(),
-				pause: vi.fn(),
-				reverse: vi.fn(),
-				commitStyles: vi.fn(),
-				addEventListener: vi.fn(),
-				removeEventListener: vi.fn(),
-			};
-			queueMicrotask(finish);
-			return animation;
-		}),
+		value: vi.fn(() => simulatedAnimation(queueMicrotask)),
 	});
 }
 
