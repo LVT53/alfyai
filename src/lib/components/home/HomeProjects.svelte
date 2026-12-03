@@ -51,7 +51,7 @@ function filesLabel(project: HomeProjectCard): string {
 					title={project.name}
 					data-testid="home-project-card"
 				>
-					<span class="home-project-name">
+					<span class="card-item-title home-project-name">
 						<Folder
 							size={16}
 							strokeWidth={1.9}
@@ -61,12 +61,12 @@ function filesLabel(project: HomeProjectCard): string {
 						<span class="home-project-label">{project.name}</span>
 					</span>
 
-					<span class="project-card-line" data-testid="home-project-stats">
+					<span class="card-item-meta project-card-line" data-testid="home-project-stats">
 						{statsLabel(project)}
 					</span>
 
 					{#if project.hasInstructions || project.fileCount > 0}
-						<span class="project-card-line">
+						<span class="card-item-meta project-card-line">
 							{#if project.hasInstructions}
 								<span
 									class="home-project-indicator"
@@ -112,7 +112,6 @@ function filesLabel(project: HomeProjectCard): string {
 		gap: 6px;
 		min-width: 0;
 	}
-	.home-project-name { font-size: var(--text-sm); font-weight: 600; }
 	.home-project-name :global(.home-project-folder) { color: var(--accent); }
 	.project-card :global(svg), .home-project-separator { flex: none; }
 	.home-project-label, .project-card-line span {
@@ -121,7 +120,6 @@ function filesLabel(project: HomeProjectCard): string {
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
-	.project-card-line { font-size: var(--text-xs); color: var(--text-muted); }
 	@media (max-width: 767px) {
 		.project-cards {
 			display: flex;
