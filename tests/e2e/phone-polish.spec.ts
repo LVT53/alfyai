@@ -510,11 +510,6 @@ test.describe("keyboard chords stay on a desktop with a mouse", () => {
 	});
 });
 
-/**
- * FB-6 made the phone's review bar one row with two short words; in Hungarian
- * "Megtart" / "Visszavon" read as clipped verb stems (ruling 77's amendment: short,
- * natural Hungarian that does not crowd a row). The words are the pills' own.
- */
 for (const [width, height, pendingOps] of [
 	[390, 844, 1],
 	[390, 844, 2],
@@ -540,20 +535,22 @@ for (const [width, height, pendingOps] of [
 				pendingOps,
 			});
 			const shell = await openDocument(page, conversationId);
-			const bar = shell.getByRole("region", { name: "Alfy módosításai" });
+			const bar = shell.getByRole("region", {
+				name: `Alfy ${pendingOps} részt módosított`,
+			});
 			await expect(bar).toBeVisible({ timeout: 30_000 });
 			await waitForMotionToSettle(page);
 
-			// The accessible names do not change; the visible words are the pills' own.
-			const keep = bar.getByRole("button", { name: "Mindet megtartom" });
-			const undo = bar.getByRole("button", { name: "Mindet visszavonom" });
-			await expect(keep).toHaveText("Megtartom", { useInnerText: true });
-			await expect(undo).toHaveText("Visszavonom", { useInnerText: true });
+			// Both compact actions remain readable and accessible.
+			const done = bar.getByRole("button", { name: "Kész" });
+			const undo = bar.getByRole("button", { name: "Mind vissza" });
+			await expect(done).toHaveText("Kész", { useInnerText: true });
+			await expect(undo).toHaveText("Mind vissza", { useInnerText: true });
 
 			// Whole: the word fits inside its button, the button inside the bar.
 			const barBox = await boxOf(bar);
 			for (const [name, button] of [
-				["keep", keep],
+				["done", done],
 				["undo", undo],
 			] as const) {
 				const fits = await button.evaluate(
@@ -575,7 +572,9 @@ for (const [width, height, pendingOps] of [
 			// One row, and the stepper (with several changes) shares it.
 			expect(barBox.height, "one row").toBeLessThanOrEqual(64);
 			if (pendingOps > 1) {
-				await expect(bar.getByText("1 / 2")).toBeVisible();
+				await expect(
+					bar.getByRole("button", { name: "Következő módosítás" }),
+				).toBeVisible();
 			}
 		});
 	});

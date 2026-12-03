@@ -422,7 +422,7 @@ test.describe("F6 the Document shows Alfy at work", () => {
 			await expect(working).toContainText("Alfy átnézi a dokumentumot", {
 				timeout: 20_000,
 			});
-			await expect(shell.getByTestId("alfy-change-bar")).toHaveCount(0);
+			await expect(shell.locator(".change-mark")).toHaveCount(0);
 			await page.waitForTimeout(1_500);
 			await expect(working).toBeVisible();
 
@@ -445,12 +445,12 @@ test.describe("F6 the Document shows Alfy at work", () => {
 		await page.setViewportSize({ width: 1440, height: 900 });
 		const { shell, cleanup, ask } = await askForSlowEdit(page, 1_500);
 		try {
-			// The first turn changes the Document and lands; the reader keeps it.
+			// The first turn changes the Document and lands; the reader dismisses its marks.
 			await expect(shell.locator(".change-mark").first()).toBeVisible({
 				timeout: 30_000,
 			});
-			await shell.getByRole("button", { name: /Mindet megtartom/ }).click();
-			await expect(shell.getByTestId("alfy-change-bar")).toHaveCount(0, {
+			await shell.getByRole("button", { name: "Kész", exact: true }).click();
+			await expect(shell.locator(".change-mark")).toHaveCount(0, {
 				timeout: 10_000,
 			});
 			await expect(shell.getByTestId("alfy-writing")).toHaveCount(0);
@@ -484,7 +484,7 @@ test.describe("F6 the Document shows Alfy at work", () => {
 			await expect(working).toHaveCount(0, { timeout: 10_000 });
 			await expect(page.getByTestId("stop-button")).toHaveCount(0);
 			// Nothing was changed, and nothing waits for review.
-			await expect(shell.getByTestId("alfy-change-bar")).toHaveCount(0);
+			await expect(shell.locator(".change-mark")).toHaveCount(0);
 			await expect(
 				shell.getByRole("region", { name: /^Alfy \d+ részt módosított$/ }),
 			).toHaveCount(0);
