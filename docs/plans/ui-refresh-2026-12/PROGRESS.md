@@ -314,3 +314,5 @@ V11, V12 and V19. Load floating geometry with its existing owner, reuse rectangl
 Release verification. Seven context-relevance cases and the rename flow attempted to type during the old chat’s exit. The shared new-chat helper waits for the Home greeting and unique message field.
 
 Release verification. The title test could return two rows for the same ID. Return the updated chat exactly once to match the server list contract.
+
+V28. The release hover audit caught the tab background and text switching instantly. Both now follow the kit’s micro transition and settle immediately with reduced motion. All eleven hover convention tests passed.

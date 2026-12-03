@@ -758,6 +758,9 @@
 	border-bottom: 0;
 	border-radius: var(--radius-md) var(--radius-md) 0 0;
 	color: var(--text-muted);
+	transition:
+		background-color var(--duration-micro) var(--ease-out),
+		color var(--duration-micro) var(--ease-out);
 }
 .tab-strip-item[aria-current="true"] {
 	border-color: var(--border-default);
@@ -881,7 +884,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.toolbar:where([data-kit]).toolbar--dock {
+	.toolbar:where([data-kit]).toolbar--dock,
+	.tab-strip-item {
 		transition: none;
 	}
 
