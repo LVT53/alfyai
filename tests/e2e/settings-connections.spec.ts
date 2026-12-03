@@ -150,37 +150,46 @@ for (const language of ["en", "hu"] as const) {
 	});
 }
 
-test("a connection receiving keyboard focus stays below the pinned phone section index", async ({
-	page,
-}) => {
-	await page.setViewportSize({ width: 390, height: 844 });
-	await login(page);
-	await openConnectionsTab(page);
-	const card = page.getByTestId("connections-add-plex");
-	await card.scrollIntoViewIfNeeded();
-	const target = await card.evaluate((card) => {
-		const scroller = card.closest('[data-testid="settings-scroller"]');
-		const index = scroller?.querySelector(".section-index-current");
-		if (!scroller || !index) throw Error("Missing compact settings index");
-		const before = card.previousElementSibling;
-		if (!(before instanceof HTMLElement))
-			throw Error("Missing preceding provider");
-		before.focus({ preventScroll: true });
-		const row = card.getBoundingClientRect();
-		const top = index.getBoundingClientRect();
-		scroller.scrollTop += row.top + row.height / 2 - top.top - top.height / 2;
-		return index.contains(
-			document.elementFromPoint(row.x + row.width / 2, top.y + top.height / 2),
-		);
+for (const [provider, width, language] of [
+	["plex", 390, "en"],
+	["imap", 320, "hu"],
+] as const) {
+	test(`${provider} receiving keyboard focus stays below the pinned index at ${width}px`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height: 844 });
+		const member = await createTourUser(language);
+		await login(page, member.email, member.password);
+		await openConnectionsTab(page);
+		const card = page.getByTestId(`connections-add-${provider}`);
+		await card.scrollIntoViewIfNeeded();
+		const target = await card.evaluate((card) => {
+			const scroller = card.closest('[data-testid="settings-scroller"]');
+			const index = scroller?.querySelector(".section-index-current");
+			if (!scroller || !index) throw Error("Missing compact settings index");
+			const before = card.previousElementSibling;
+			if (!(before instanceof HTMLElement))
+				throw Error("Missing preceding provider");
+			before.focus({ preventScroll: true });
+			const row = card.getBoundingClientRect();
+			const top = index.getBoundingClientRect();
+			scroller.scrollTop += row.top + row.height / 2 - top.top - top.height / 2;
+			return index.contains(
+				document.elementFromPoint(
+					row.x + row.width / 2,
+					top.y + top.height / 2,
+				),
+			);
+		});
+		expect(target).toBe(true);
+		await page.keyboard.press("Tab");
+		await expect(card).toBeFocused();
+		await expectTopmost(card, {
+			message: "The focused provider clears the pinned Settings index",
+			probe: "center",
+		});
 	});
-	expect(target).toBe(true);
-	await page.keyboard.press("Tab");
-	await expect(card).toBeFocused();
-	await expectTopmost(card, {
-		message: "The focused provider clears the pinned Settings index",
-		probe: "center",
-	});
-});
+}
 
 test.describe("settings connections tab", () => {
 	for (const { revocation, message } of [
