@@ -490,7 +490,7 @@ test.describe("Admin system screen at phone width", () => {
 		test(`keeps the save bar and its buttons on screen on ${section}`, async ({
 			page,
 		}) => {
-			await selectAdministrationSection(page, section);
+			await selectAdministrationSection(page, "general");
 			await page.getByLabel("App version override").fill("3.01");
 			await selectAdministrationSection(page, section);
 			const bar = page.getByTestId("system-save-bar");
@@ -612,8 +612,9 @@ test("keeps all five Analytics panes within the phone viewport", async ({
 			)
 			.toBe(0);
 		await expect
-			.poll(() =>
-				scroller.evaluate((node) => node.scrollWidth - node.clientWidth),
+			.poll(
+				() => scroller.evaluate((node) => node.scrollWidth - node.clientWidth),
+				{ message: `${pane} widens the admin scroller` },
 			)
 			.toBe(0);
 	}

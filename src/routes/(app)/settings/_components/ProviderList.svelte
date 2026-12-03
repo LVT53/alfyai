@@ -182,7 +182,7 @@ function closeMenu() {
 				{@const open = openProviderId === provider.id}
 				<div>
 					<div
-						class="list-row list-row--settings sys-list-row flex-wrap"
+						class="list-row list-row--settings sys-list-row"
 						class:sys-row-busy={busyProviderId === provider.id}
 						style={open ? 'border-radius: var(--radius-md) var(--radius-md) 0 0' : ''}
 						data-testid={`provider-row-${provider.id}`}
