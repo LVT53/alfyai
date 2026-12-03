@@ -226,8 +226,12 @@
 }
 
 .btn-secondary[aria-pressed="true"] {
-	background: var(--surface-selected);
-	color: var(--accent);
+	background-color: var(--surface-selected);
+	color: var(--accent-text);
+}
+.btn-secondary[aria-pressed="true"]:hover:not(:disabled) {
+	background-color: color-mix(in srgb, var(--surface-page) 40%, var(--surface-selected));
+	color: var(--accent-text);
 }
 
 .btn-icon--touch {
