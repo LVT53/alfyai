@@ -1,6 +1,7 @@
 <script lang="ts">
 import { User } from "@lucide/svelte";
 import { untrack } from "svelte";
+import SegmentedControl from "$lib/components/ui/SegmentedControl.svelte";
 import ScopeToken from "$lib/components/instructions/ScopeToken.svelte";
 import { dismissToast, showToast } from "$lib/stores/toast";
 import DialogShell from "$lib/components/ui/DialogShell.svelte";
@@ -324,39 +325,36 @@ async function handleSave() {
 		<p class="instructions-description">{description}</p>
 
 		{#if scopes.length > 1}
-			<div
-				class="instructions-switch"
-				data-testid="instructions-scope-switch"
-				role="group"
-				aria-label={$t("instructions.title")}
-			>
-				{#each scopes as entry (instructionScopeKey(entry))}
-					{@const entryKey = instructionScopeKey(entry)}
-					<button
-						type="button"
-						class="instructions-switch__entry"
-						class:instructions-switch__entry--active={entryKey === activeKey}
-						aria-pressed={entryKey === activeKey}
-						onclick={() => switchTo(entry)}
-					>
-						{#if entry.kind === "project"}
+			<div class="mb-3" data-testid="instructions-scope-switch">
+				<SegmentedControl
+					items={scopes.map((entry) => ({id: instructionScopeKey(entry), label: entry.kind === 'project' ? entry.name ?? '' : $t('instructions.scopePersonal')}))}
+					value={activeKey}
+					size="sm"
+					ariaLabel={$t("instructions.title")}
+					onChange={(key) => {
+						const scope = scopes.find((entry) => instructionScopeKey(entry) === key);
+						if (scope) switchTo(scope);
+					}}
+				>
+					{#snippet option(key)}
+						{@const entry = scopes.find((scope) => instructionScopeKey(scope) === key)}
+						{#if entry?.kind === 'project'}
 							<ScopeToken scope={entry} />
 						{:else}
-							<!-- The switch names the scope in full ("Personal"), the token
-							     in short ("You") — the mockup's split. The icon takes the
-							     entry's own colour, so the selected one carries through. -->
-							<User size={14} strokeWidth={1.75} aria-hidden="true" />
-							{$t("instructions.scopePersonal")}
+							<span class="inline-flex items-center gap-1">
+								<User size={14} strokeWidth={1.75} aria-hidden="true" />
+								{$t('instructions.scopePersonal')}
+							</span>
 						{/if}
-					</button>
-				{/each}
+					{/snippet}
+				</SegmentedControl>
 			</div>
 		{/if}
 
 		<div class="instructions-editor">
 			<div
 				bind:this={mirrorRef}
-				class="instructions-mirror instructions-type"
+				class="textarea instructions-mirror"
 				aria-hidden="true"
 				style={`width:${mirrorWidth}px`}
 			>{markedBare}{#if markedSuffix}<mark>{markedSuffix}</mark>{/if}</div>
@@ -364,7 +362,7 @@ async function handleSave() {
 				bind:this={textareaRef}
 				bind:value={buffer}
 				rows={8}
-				class="instructions-input instructions-type"
+				class="textarea instructions-input"
 				data-testid="instructions-textarea"
 				aria-label={$t("instructions.scopeA11y", { scope: scopeLabel })}
 				onscroll={syncMirrorScroll}
@@ -431,76 +429,20 @@ async function handleSave() {
 		color: var(--text-muted);
 	}
 
-	.instructions-switch {
-		display: inline-flex;
-		gap: 2px;
-		margin-bottom: var(--space-md, 0.75rem);
-		padding: 2px;
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-md);
-		background: var(--surface-elevated);
-	}
-
-	.instructions-switch__entry {
-		display: inline-flex;
-		align-items: center;
-		gap: 5px;
-		padding: 4px 11px;
-		border: 0;
-		border-radius: calc(var(--radius-md) - 2px);
-		background: transparent;
-		color: var(--text-muted);
-		font-family: var(--font-sans);
-		font-size: var(--text-xs);
-		cursor: pointer;
-	}
-
-	.instructions-switch__entry:hover {
-		color: var(--text-primary);
-	}
-
-	.instructions-switch__entry:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
-	}
-
-	.instructions-switch__entry--active {
-		background: var(--surface-page);
-		color: var(--text-primary);
-		font-weight: 600;
-		box-shadow: 0 0 0 1px var(--border-subtle, var(--border-default));
-	}
-
 	/* ── The editor ───────────────────────────────────────────────────
 	   One textarea, and behind it a mirror div that draws nothing but the
-	   highlight for the pending line. The two share `.instructions-type`, so
+	   highlight for the pending line. Both use the kit textarea, so
 	   their font metrics, padding and border are the same declarations rather
 	   than two lists that can drift apart. */
 	.instructions-editor {
 		position: relative;
 	}
 
-	.instructions-type {
-		box-sizing: border-box;
-		margin: 0;
-		padding: 12px 14px;
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-md);
-		font-family: var(--font-sans);
-		font-size: var(--text-sm);
-		line-height: 1.6;
-		letter-spacing: normal;
-		white-space: pre-wrap;
-		overflow-wrap: break-word;
-		word-break: normal;
-		tab-size: 4;
-	}
-
 	.instructions-mirror {
 		position: absolute;
 		inset: 0;
 		overflow: hidden;
-		background: var(--surface-elevated);
+		background: var(--field-fill);
 		color: transparent;
 		pointer-events: none;
 		user-select: none;
@@ -521,14 +463,7 @@ async function handleSave() {
 		max-height: 40vh;
 		overflow-y: auto;
 		background: transparent;
-		color: var(--text-primary);
 		resize: none;
-	}
-
-	.instructions-input:focus-visible {
-		outline: none;
-		border-color: var(--accent);
-		box-shadow: 0 0 0 2px var(--focus-ring);
 	}
 
 	.instructions-error {

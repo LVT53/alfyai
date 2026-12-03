@@ -37,7 +37,7 @@ let accessibleName = $derived(
 </script>
 
 <span
-	class={`scope-token scope-token--${size}`}
+	class={["chip", "chip--status", "chip--muted", size === "md" && "chip--status-md"]}
 	data-kind={scope.kind}
 	data-testid="scope-token"
 	role="img"
@@ -52,32 +52,6 @@ let accessibleName = $derived(
 </span>
 
 <style>
-	.scope-token {
-		display: inline-flex;
-		align-items: center;
-		gap: 4px;
-		padding: 1px 7px 1px 5px;
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-md);
-		background: var(--surface-elevated);
-		color: var(--text-primary);
-		white-space: nowrap;
-	}
-
-	.scope-token--sm {
-		font-size: var(--text-xs);
-	}
-
-	.scope-token--md {
-		padding: 3px 10px 3px 7px;
-		font-size: var(--text-sm);
-	}
-
-	.scope-token :global(svg) {
-		flex: 0 0 auto;
-		color: var(--accent);
-	}
-
 	.scope-token__label {
 		min-width: 0;
 		overflow: hidden;
