@@ -238,7 +238,7 @@ for (const mode of MODES) {
 		}) => {
 			const { chatId } = await readerWithTwoItems(page);
 			const chatUrl = new RegExp(`/chat/${chatId}$`);
-			await openListThenItem(page, mode.touch, ITEM_TITLES.document);
+			await openListThenItem(page, mode.touch, ITEM_TITLES.app);
 
 			// The crumb is a Back of the panel's own: the list shows, and one more Back closes.
 			await press(

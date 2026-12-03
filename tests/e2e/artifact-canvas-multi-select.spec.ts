@@ -904,7 +904,16 @@ test.describe("on a phone", () => {
 		await expect.poll(() => selectedIds(page)).toEqual(["a", "b", "d"]);
 		await page.touchscreen.tap(centreOf(boxes.b).x, centreOf(boxes.b).y);
 		await expect.poll(() => selectedIds(page)).toEqual(["a", "d"]);
-		await page.touchscreen.tap(300, 700);
+		const blank = await page.locator(".svelte-flow__pane").evaluate((pane) => {
+			const box = pane.getBoundingClientRect();
+			for (let y = box.top + 16; y < box.bottom; y += 16) {
+				for (let x = box.left + 16; x < box.right; x += 16) {
+					if (document.elementFromPoint(x, y) === pane) return { x, y };
+				}
+			}
+			throw new Error("The board has no visible blank point");
+		});
+		await page.touchscreen.tap(blank.x, blank.y);
 		await expect.poll(() => selectedIds(page)).toEqual([]);
 		// Without a long press a tap is the old tap: it picks one block.
 		await page.touchscreen.tap(centreOf(boxes.c).x, centreOf(boxes.c).y);

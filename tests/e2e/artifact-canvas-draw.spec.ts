@@ -23,6 +23,20 @@ import { createEmptyConversation, login } from "./helpers";
 // coordinates above the frames, on a pad that is sized from the visible pane.
 // Each trap the prototype measured is a test here, not a hope.
 
+async function wheelZoomWhileDrawing(page: Page, steps: number) {
+	const pad = await page.getByTestId("canvas-drawing-layer").boundingBox();
+	if (!pad) throw new Error("The drawing pad is missing");
+	await page.mouse.move(pad.x + pad.width / 2, pad.y + pad.height / 4);
+	await page.keyboard.down("Control");
+	try {
+		for (let step = 0; step < Math.abs(steps); step++) {
+			await page.mouse.wheel(0, -Math.sign(steps) * 100);
+		}
+	} finally {
+		await page.keyboard.up("Control");
+	}
+}
+
 const CAMERA = { x: 16, y: 16, zoom: 1 };
 
 function sticky(
@@ -172,7 +186,7 @@ test.describe("the drawing layer on the Canvas", () => {
 		};
 		const before = await relative();
 		const zoomBefore = (await cameraOf(page)).zoom;
-		await page.getByTestId("canvas-zoom-in").click();
+		await wheelZoomWhileDrawing(page, 1);
 		await expect
 			.poll(async () => (await cameraOf(page)).zoom)
 			.toBeGreaterThan(zoomBefore);
@@ -611,9 +625,11 @@ test.describe("the drawing layer on the Canvas", () => {
 		expect(atFit.pad).toBeGreaterThan(100);
 		expect(atFit.containsPane).toBe(true);
 
-		await page.getByTestId("canvas-zoom-out").click();
-		await page.getByTestId("canvas-zoom-out").click();
-		await page.getByTestId("canvas-zoom-out").click();
+		const fitZoom = (await cameraOf(page)).zoom;
+		await wheelZoomWhileDrawing(page, -3);
+		await expect
+			.poll(async () => (await cameraOf(page)).zoom)
+			.toBeLessThan(fitZoom);
 		const zoomedOut = await coverage();
 		expect(
 			zoomedOut.pad / (zoomedOut.pad + zoomedOut.missed),

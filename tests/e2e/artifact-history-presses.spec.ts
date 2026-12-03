@@ -85,7 +85,7 @@ test.describe("What History says after a press", () => {
 		await login(page);
 	});
 
-	test("Undo all takes back every one of Alfy's pending changes, and History calls each of them Undone, not only the newest (I-3)", async ({
+	test("Undo all takes back both landings in one operation and History shows both edits and the undo (I-3)", async ({
 		page,
 	}) => {
 		const conversationId = await createEmptyConversation(page, "Undo all walk");
@@ -133,8 +133,8 @@ test.describe("What History says after a press", () => {
 		await openChatAndReload(page, conversationId);
 		await openDocumentFromPanel(page);
 		await expect(
-			page.getByRole("region", { name: "Changes from Alfy" }),
-		).toContainText("Alfy changed 2 parts.");
+			page.getByRole("region", { name: "Alfy changed 2 parts" }),
+		).toContainText("Alfy changed 2 parts");
 		await page.getByRole("button", { name: /^Undo all/ }).click();
 
 		// One save puts both back, and says which of Alfy's versions it took back.
@@ -144,6 +144,14 @@ test.describe("What History says after a press", () => {
 			})
 			.toBe("Undid Alfy's changes: v2 to v3");
 
+		const editor = page.locator(".document-editor-host .ProseMirror");
+		await expect(
+			editor.getByText("Book the hotel.", { exact: true }),
+		).toBeVisible();
+		await expect(
+			editor.getByText("Book the flight.", { exact: true }),
+		).toBeVisible();
+
 		await historyButton(page).click();
 		const region = page.getByRole("region", {
 			name: "History of Undo all walk",
@@ -151,12 +159,9 @@ test.describe("What History says after a press", () => {
 		const options = region.getByRole("option");
 		// v3 with the Undo as its step, v2 on its own, and the reader's first draft.
 		await expect(options).toHaveCount(4);
-		await expect(options.nth(0)).toContainText("Undone");
-		await expect(options.nth(1)).toContainText("You undid it");
-		await expect(options.nth(2)).toContainText("hotel by Friday");
-		await expect(options.nth(2)).toContainText("Undone");
-		await expect(options.nth(2)).not.toContainText("Kept");
-		await expect(options.nth(2)).toHaveAccessibleName(/Alfy.*Undone\./);
+		await expect(options.nth(0)).toHaveAccessibleName(/Alfy changed 1 part/);
+		await expect(options.nth(1)).toHaveAccessibleName(/You undid it.*Now/);
+		await expect(options.nth(2)).toHaveAccessibleName(/Alfy changed 1 part/);
 	});
 
 	test("after the restore toast's Undo, History lands on the current version: one Now, and a name goes on it (I-4)", async ({

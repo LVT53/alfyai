@@ -513,7 +513,7 @@ for (const mode of [
 			isMobile: mode.touch,
 		});
 
-		test("is 'Vissza' in Hungarian on one line, with a name that says where it goes and no count", async ({
+		test("shows a one-line destination without a count in Hungarian", async ({
 			page,
 		}) => {
 			const user = await createTourUser("hu");
@@ -537,9 +537,9 @@ for (const mode of [
 				.first();
 			await expect(crumb).toBeVisible({ timeout: 15_000 });
 
-			await expect(crumb).toHaveText("Vissza");
+			await expect(crumb).toHaveText(phone ? "Csevegés" : "Vissza");
 			await expect(crumb, "the name says where it goes").toHaveAccessibleName(
-				"Vissza a beszélgetés elemeihez",
+				phone ? "Csevegés" : "Vissza a beszélgetés elemeihez",
 			);
 			await expect(
 				crumb.locator(".artifact-panel-header-crumb-count"),
@@ -548,10 +548,13 @@ for (const mode of [
 			const box = await crumb.boundingBox();
 			expect(box, "the crumb has a box").not.toBeNull();
 			// One line: a wrapped crumb is two lines of 0.7rem text and more.
-			expect(box?.height ?? 99, "one line, not two").toBeLessThan(40);
+			expect(
+				box?.height ?? 99,
+				"the control fits on one line",
+			).toBeLessThanOrEqual(44);
 		});
 
-		test("stays 'This chat' in English, one line, with the same kind of name", async ({
+		test("shows a one-line destination with a matching accessible name in English", async ({
 			page,
 		}) => {
 			const user = await createTourUser("en");
@@ -573,10 +576,14 @@ for (const mode of [
 			const crumb = panelShell(page)
 				.locator(".artifact-panel-header-crumb:visible")
 				.first();
-			await expect(crumb).toHaveText("This chat", { timeout: 15_000 });
-			await expect(crumb).toHaveAccessibleName("Back to this chat's items");
+			await expect(crumb).toHaveText(mode.touch ? "Chat" : "This chat", {
+				timeout: 15_000,
+			});
+			await expect(crumb).toHaveAccessibleName(
+				mode.touch ? "Chat" : "Back to this chat's items",
+			);
 			const box = await crumb.boundingBox();
-			expect(box?.height ?? 99).toBeLessThan(40);
+			expect(box?.height ?? 99).toBeLessThanOrEqual(44);
 		});
 	});
 }

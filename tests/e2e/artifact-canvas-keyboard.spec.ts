@@ -256,11 +256,12 @@ test.describe("on a phone, when the keyboard opens over the note being typed in"
 		const field = page.locator(".svelte-flow__node textarea");
 		await expect(field).toBeFocused();
 		const note = page.locator(".svelte-flow__node.selected");
-		// The note is made where there was room, which is not all of it on screen.
-		expectCamera(await settledCamera(page), fitted, "after the insert");
+		// Insertion may move the camera to reveal the new note above the toolbar.
+		const afterInsert = await settledCamera(page);
+		expect(afterInsert.zoom).toBeCloseTo(fitted.zoom, 3);
 
 		const typing = await keyboardOpens(page, note, field);
-		expect(typing.zoom).toBeCloseTo(fitted.zoom, 3);
+		expect(typing.zoom).toBeCloseTo(afterInsert.zoom, 3);
 		await page.keyboard.type("Pack the tickets");
 		await expect(field).toHaveValue("Pack the tickets");
 	});

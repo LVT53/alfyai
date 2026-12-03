@@ -260,7 +260,11 @@ test.describe("the admin's tour editor", () => {
 			expect(filled.ok()).toBe(true);
 			await openAdministration(page, "campaigns");
 
-			async function layoutPills(name: string, slideIndex: number) {
+			async function expectSummaryLayout(
+				name: string,
+				slideIndex: number,
+				offered: boolean,
+			) {
 				await page
 					.getByTestId("admin-campaign-row")
 					.filter({ hasText: name })
@@ -273,16 +277,16 @@ test.describe("the admin's tour editor", () => {
 				await page.getByTestId("campaign-slide-menu").click();
 				await page.getByRole("menuitem", { name: /^Layout/ }).click();
 				const dialog = page.getByRole("dialog");
-				const pills = await dialog.locator(".pref-pill").allTextContents();
+				await expect(dialog).toBeVisible();
+				await expect(dialog.getByText("Summary", { exact: true })).toHaveCount(
+					offered ? 1 : 0,
+				);
 				await page.keyboard.press("Escape");
 				await expect(dialog).toHaveCount(0);
-				return pills.map((text) => text.trim());
 			}
 
-			expect(await layoutPills("E2E tour layout", 1)).toContain("Summary");
-			expect(await layoutPills("E2E release layout", 0)).not.toContain(
-				"Summary",
-			);
+			await expectSummaryLayout("E2E tour layout", 1, true);
+			await expectSummaryLayout("E2E release layout", 0, false);
 		} finally {
 			await removeDrafts(page.request, made);
 		}
