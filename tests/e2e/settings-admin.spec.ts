@@ -419,7 +419,7 @@ test.describe("Admin model form dialog", () => {
 		// Picking an icon file opens the crop dialog above the form.
 		const [chooser] = await Promise.all([
 			page.waitForEvent("filechooser"),
-			form.locator("#model-form-icon").click(),
+			form.getByRole("button", { name: "Upload a file" }).click(),
 		]);
 		await chooser.setFiles({
 			name: "icon.png",
@@ -451,16 +451,16 @@ test.describe("Admin model form dialog", () => {
 		await expect(form).toBeFocused();
 
 		const close = form.getByRole("button", { name: "Close" });
-		const cancel = form.getByRole("button", { name: "Cancel" });
+		const save = form.getByRole("button", { name: "Save Changes" });
 
 		// Shift+Tab from the dialog itself wraps to its last control, Tab from
 		// the last wraps to the first, and Tab from there moves on inside.
 		await page.keyboard.press("Shift+Tab");
-		await expect(cancel).toBeFocused();
+		await expect(save).toBeFocused();
 		await page.keyboard.press("Tab");
 		await expect(close).toBeFocused();
 		await page.keyboard.press("Shift+Tab");
-		await expect(cancel).toBeFocused();
+		await expect(save).toBeFocused();
 		await page.keyboard.press("Tab");
 		await expect(close).toBeFocused();
 		await page.keyboard.press("Tab");

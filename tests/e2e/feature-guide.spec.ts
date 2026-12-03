@@ -263,7 +263,7 @@ const SHOW_ME: readonly ShowMeRow[] = [
 		entry: "skills",
 		name: "Skills",
 		spotlight: "settings.skills",
-		control: (page) => settingsRowWith(page, "skills-summary-card"),
+		control: (page) => page.getByTestId("skills-summary-card"),
 	},
 	{
 		entry: "picturesAndVideos",

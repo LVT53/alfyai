@@ -28,8 +28,7 @@ let {
 	onRemove: () => void;
 } = $props();
 
-const inputSuffix = Math.random().toString(36).slice(2, 8);
-let inputId = $derived(`slide-asset-${variant}-${inputSuffix}`);
+let fileInput = $state<HTMLInputElement>();
 
 let previewUrl = $derived(
 	assetId
@@ -88,18 +87,11 @@ function handleFile(event: Event) {
 	</div>
 
 	<div class="asset-actions">
+		<button type="button" class="btn-secondary btn-sm" disabled={!editable} onclick={() => fileInput?.click()}>
+			{$t(assetId ? 'admin.campaigns.assetReplace' : 'admin.campaigns.assetAdd')}
+		</button>
+		<input bind:this={fileInput} hidden type="file" accept="image/*" disabled={!editable} onchange={handleFile} />
 		{#if assetId}
-			<label class="btn-secondary btn-sm" class:pointer-events-none={!editable} class:opacity-50={!editable}>
-				{$t('admin.campaigns.assetReplace')}
-				<input
-					id={inputId}
-					class="sr-only"
-					type="file"
-					accept="image/*"
-					disabled={!editable}
-					onchange={handleFile}
-				/>
-			</label>
 			<button
 				type="button"
 				class="btn-secondary btn-sm"
@@ -113,18 +105,6 @@ function handleFile(event: Event) {
 			<button type="button" class="btn-danger btn-sm" disabled={!editable} onclick={onRemove}>
 				{$t('admin.campaigns.assetRemove')}
 			</button>
-		{:else}
-			<label class="btn-secondary btn-sm" class:pointer-events-none={!editable} class:opacity-50={!editable}>
-				{$t('admin.campaigns.assetAdd')}
-				<input
-					id={inputId}
-					class="sr-only"
-					type="file"
-					accept="image/*"
-					disabled={!editable}
-					onchange={handleFile}
-				/>
-			</label>
 		{/if}
 		{#if uploading}
 			<span class="asset-uploading">{$t('admin.campaigns.uploadingAsset')}</span>
@@ -224,26 +204,9 @@ function handleFile(event: Event) {
 		margin-top: 0.55rem;
 	}
 
-
-
-
-
-
-
 	.asset-uploading {
 		font-size: var(--text-2xs);
 		color: var(--text-muted);
 	}
 
-	.sr-only {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		padding: 0;
-		margin: -1px;
-		overflow: hidden;
-		clip: rect(0, 0, 0, 0);
-		white-space: nowrap;
-		border-width: 0;
-	}
 </style>

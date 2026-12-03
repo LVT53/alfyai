@@ -111,7 +111,7 @@ function blurbFor(provider: ConnectionProvider): string {
 
 	.provider-grid {
 		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
 		gap: 0.625rem;
 	}
 
@@ -142,15 +142,4 @@ function blurbFor(provider: ConnectionProvider): string {
 		background: var(--border-default);
 	}
 
-	@media (max-width: 56rem) {
-		.provider-grid {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-		}
-	}
-
-	@media (max-width: 34rem) {
-		.provider-grid {
-			grid-template-columns: minmax(0, 1fr);
-		}
-	}
 </style>
