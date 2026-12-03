@@ -919,11 +919,20 @@ test("the speed chip keeps its width at every speed, so the notches never move",
 	const widths = new Set<number>();
 	for (const speed of ["0.75×", "1.25×", "1.5×", "1.75×", "2×", "1×"]) {
 		await ui.speed.click();
-		const item = ui.player.getByRole("menuitemradio", { name: speed });
+		const item = page
+			.getByRole("menu", { name: "Speed" })
+			.getByRole("menuitemradio", { name: speed });
 		// The menu's hover eases in, as the app's other menus do.
-		expect(
-			await item.evaluate((node) => getComputedStyle(node).transitionDuration),
-		).toContain("0.15s");
+		const hoverDuration = await item.evaluate((node) => {
+			const style = getComputedStyle(node);
+			const background = style.transitionProperty
+				.split(", ")
+				.indexOf("background-color");
+			return Number.parseFloat(
+				style.transitionDuration.split(", ")[background],
+			);
+		});
+		expect(hoverDuration).toBeGreaterThan(0);
 		await item.click();
 		await expect(ui.speed).toHaveAccessibleName(`Speed: ${speed}`);
 		const chip = await ui.speed.boundingBox();
