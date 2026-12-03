@@ -1224,3 +1224,23 @@ test("a pinned Guide drawing can only excuse a row proven reachable outside focu
 	expect(await blocked("guide-scroll~s1")).toHaveLength(1);
 	await expect(row).toBeFocused();
 });
+
+test("Hungarian chrome is checked independently of the reply's own language", async ({
+	page,
+}) => {
+	await attachBattery(page);
+	await page.setContent(
+		'<article data-testid="assistant-message"><div class="markdown-container"><div class="prose"><span>Next</span></div></div><button id="real-action">Next</button></article>',
+	);
+	const { runBattery } = await import("./visual-battery/probes.mjs");
+	const result = await runBattery(page, {
+		stateKey: "guard",
+		cell: "390-dark-hu",
+	});
+	expect(result.counts.errors).toEqual([]);
+	expect(
+		result.flags
+			.filter((flag) => flag.rule === "R13")
+			.map((flag) => flag.selector),
+	).toEqual(["button#real-action"]);
+});

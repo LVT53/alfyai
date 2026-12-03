@@ -852,6 +852,7 @@ function PAGE_LIB() {
 				const s = S(el);
 				if (
 					s.pointerEvents === "none" ||
+					el.closest("[inert]") ||
 					el.matches(":disabled") ||
 					el.getAttribute("aria-disabled") === "true"
 				)
@@ -1301,7 +1302,7 @@ function PAGE_LIB() {
 				return { re, literal: p.literal };
 			});
 			const skip =
-				'[contenteditable="true"],.ProseMirror,code,pre,[data-user-content],textarea,[lang="en"],[translate="no"]';
+				'[contenteditable="true"],.ProseMirror,code,pre,[data-user-content],[data-testid="assistant-message"] .markdown-container .prose,textarea,[lang="en"],[translate="no"]';
 			const found = [];
 			for (const { node, el } of texts) {
 				const raw = norm(node.nodeValue);

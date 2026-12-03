@@ -420,9 +420,10 @@ add(
 add(
 	"chat-instruction-suggestion",
 	"full",
-	liveTurn("AI_SMOKE_STANDING_INSTRUCTION_MARKER", (h) =>
-		h.ready(h.id("instruction-suggestion"), 25000),
-	),
+	liveTurn("AI_SMOKE_STANDING_INSTRUCTION_MARKER", async (h) => {
+		await h.ready(h.id("instruction-suggestion"), 25000);
+		await h.ready(h.id("send-button"));
+	}),
 );
 
 // ------------------------------------------------------------------------------------------ composer
@@ -1309,7 +1310,7 @@ add(
 			await input.fill("And add a packing list for Sunday");
 			await h.click(h.id("queue-button"));
 			await h.ready(h.id("queued-message-banner"), 10000);
-			await h.sleep(600);
+			await h.readLatestReply();
 			await h.shot("");
 			await releaseHeld(h);
 		} finally {

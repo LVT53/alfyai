@@ -20,7 +20,7 @@ scripts/gates.sh agent /private/tmp/alfyai-visual --port 4400 \
 | R2 | A text node or placeholder is clipped. | Informational. Ellipses can be deliberate, especially for filenames. |
 | R3 | A control label wraps across lines. | Informational. A file card's name is user content. |
 | R4 | The page or a scroll container overflows horizontally. | New overflow fails. Intentional existing scrollers are identified individually by the baseline. |
-| R5 | Another element covers a control's centre. | Ignores a toast, the Board's toolbar above a note, canvas objects and connection handles. An overlay over unrelated background content is expected. Covers inside the same overlay are checked. |
+| R5 | Another element covers a control's centre. Inert previews contain no interactive controls. | Ignores a toast, the Board's toolbar above a note, canvas objects and connection handles. An overlay over unrelated background content is expected. Covers inside the same overlay are checked. |
 | R6 | A filled button loses its background or contrast under forced hover, focus-visible or active. | Checks up to eight distinct controls with Chromium's CSS domain. Missing protocol measurements fail. |
 | R7 | A destructive control has initial dialog focus. | Informational. Dedicated dialog specs assert the intended initial focus. |
 | R8 | A class on an element has no matching selector in the stylesheets. | Informational. Styling hooks can share a class with scripts. |
@@ -52,3 +52,5 @@ The standalone error and public 404 fixtures run the built SvelteKit server in a
 The media fixture functions accept the owner's synthetic user ID and a fresh conversation ID. `seedDemoPictures` stores three takes. `seedDemoVideo` makes two different five-second MP4s, attaches both to the same artifact and writes a message with the playable video card. They use local Sharp and ffmpeg. The retired Home memory notice has no live state to measure.
 
 Intermediate scroll captures focus a representative row and check its centre with hit testing. Guide illustrations and the section navigator intentionally stay pinned as other rows scroll beneath. R5 still records those overlaps. For a covered control outside the current focus, the probe scrolls it into view, focuses it and hit-tests again. Only a control that actually moves and becomes topmost is classified as reachable scroll content. A focused or unreachable control remains a finding.
+
+R13 excludes rendered assistant Markdown along with other authored content. Interface labels next to the reply are still checked.
