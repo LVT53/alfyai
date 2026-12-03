@@ -371,7 +371,10 @@
 	],
 	"1024-light-hu/admin-overview": [],
 	"1024-light-hu/admin-parallel": [
-		"R9 div#system-analytics-parallel-panel > div.stat-row var(--cols) in .stat-row"
+		"R9 div#system-analytics-parallel-panel > div.stat-row var(--cols) in .stat-row",
+		"R13 div#system-analytics-parallel-panel > figure.chart > ul.legend.legend--inline > li > span.legend-name Extract",
+		"R13 thead > tr > th.border-b.border-border > button.table-sort > span Extract",
+		"R13 div.table-wrap.data-table > table.table > thead > tr > th.border-b.border-border Extract"
 	],
 	"1024-light-hu/admin-provider-editor": [
 		"R1 div[data-testid=\"provider-row-UUID\"] > span.sys-grow > span.setting-key model1",
