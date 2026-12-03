@@ -520,6 +520,9 @@
 
 /* the records layout: below 36rem a table with more than four columns stops being a table to the eye */
 @container (max-width: 36rem) {
+	.data-table--records td {
+		overflow-wrap: anywhere;
+	}
 	.data-table--records thead {
 		display: block;
 	}
@@ -552,9 +555,6 @@
 	}
 	.data-table--records thead .table-sort {
 		min-height: 44px;
-	}
-	.data-table--records td {
-		overflow-wrap: anywhere;
 	}
 	.data-table--records :is(table, tbody, tfoot) {
 		display: block;
