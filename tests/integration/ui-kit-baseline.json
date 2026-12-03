@@ -36,10 +36,6 @@
 	"src/lib/components/chat/ComposerToolbar.svelte": [
 		["restyle", ".model-chip", "max-width"]
 	],
-	"src/lib/components/chat/ImageLightbox.svelte": [
-		["restyle", ".slide-zoom :global(.btn-ghost)", "padding-inline"],
-		["restyle", ".slide-zoom :global(.btn-ghost)", "white-space"]
-	],
 	"src/lib/components/chat/MessageInput.svelte": [
 		[
 			"restyle",
@@ -48,18 +44,7 @@
 		],
 		["restyle", ".composer-input-surface", "--composer-control"],
 		["restyle", ".composer-input-surface", "--composer-control"],
-		["restyle", ".composer-input-surface", "--composer-text-padding"],
-		["restyle", ".composer-input-surface", "background-color"],
-		[
-			"restyle",
-			".composer-input-surface.pointer-focus:has(textarea:focus-visible)",
-			"border-color"
-		],
-		[
-			"restyle",
-			".composer-input-surface.pointer-focus:has(textarea:focus-visible)",
-			"outline"
-		]
+		["restyle", ".composer-input-surface", "--composer-text-padding"]
 	],
 	"src/lib/components/drawings/DrawnChatCard.svelte": [
 		["restyle", ".tile", "align-items"],
@@ -257,12 +242,9 @@
 		["restyle", ".composer-layer.composer-docked", "padding"]
 	],
 	"src/routes/(app)/knowledge/_components/DocumentsList.svelte": [
-		["restyle", ".document-rows > .document-row > .list-row", "padding-inline"],
 		["restyle", ".documents-toolbar > :global(.search)", "min-width"],
 		["restyle", ".list-check", "min-height"],
-		["restyle", ".list-check", "min-width"],
-		["restyle", ".table td:has(.document-more)", "padding-inline"],
-		["restyle", ".table th:last-child", "padding-inline"]
+		["restyle", ".list-check", "min-width"]
 	],
 	"src/routes/(app)/settings/_components/SettingsProfileTab.svelte": [
 		[
