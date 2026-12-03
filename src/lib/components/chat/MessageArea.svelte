@@ -1749,7 +1749,7 @@ async function scrollToMessage(messageId: string) {
 				{/each}
 			{/each}
 			{@render threadTail?.()}
-			<div class="scroll-clearance" style:min-height={composerHeight > 0 ? `${composerHeight}px` : undefined} aria-hidden="true"></div>
+			<div class="scroll-clearance" aria-hidden="true"></div>
 			{/if}
 		</div>
 	</div>
@@ -1794,20 +1794,29 @@ async function scrollToMessage(messageId: string) {
 		overflow-x: clip;
 	}
 
-	/* The spacer already includes the whole phone composer. Extra page padding
-	   after it pushes Sources above the scroll viewport when a keyboard is up. */
-	@media (max-width: 767px) {
-		.thread-content:has(> .scroll-clearance) {
-			padding-block-end: 0;
-		}
+	/* The spacer is the whole room the thread leaves for the composer, so the page
+	   padding after it would only be empty space under the last row. On a phone
+	   it also pushes Sources above the scroll viewport when a keyboard is up. */
+	.thread-content:has(> .scroll-clearance) {
+		padding-block-end: 0;
 	}
 
+	/* The room under the last row for the composer that floats over the foot of the
+	   thread: its measured layer (`--composer-layer-height`, set on the surface above)
+	   and one step of space, so the last row (the reply's actions, Sources, the Alfy
+	   logo) ends just above it and no further. The layer grows when an error or queued
+	   text makes it taller, and the spacer grows with it; the existing resize hold then
+	   reveals the whole message frame, including status/actions. The step is `--space-md`
+	   and not less because the composer's backdrop fades in over the 12px above its layer:
+	   the row must end above that (`tests/e2e/ui-kit.spec.ts`, `composer-chips.spec.ts`). */
 	.scroll-clearance {
-		/* Keep the baseline space, growing to the measured composer when an
-		   error or queued text makes its overlay taller. The existing resize
-		   hold then reveals the whole message frame, including status/actions. */
-		height: 10.5rem;
 		flex: 0 0 auto;
+		/* The thread spaces its rows with `gap-lg`; the spacer is not a row, so it takes
+		   that gap back and the step above is the whole space. */
+		margin-block-start: calc(-1 * var(--space-lg));
+		/* Before the layer is measured (the server's render, the first frame) the
+		   property is unset and the height of an idle composer stands in. */
+		height: calc(var(--composer-layer-height, 7rem) + var(--space-md));
 	}
 
 	/* Incognito opening mark (spec §5) — a dashed hairline / mask / label /
@@ -1852,13 +1861,13 @@ async function scrollToMessage(messageId: string) {
 
 	/* B2 — floating "jump to latest" control. Anchored to the message area's
 	   own box (not the viewport), bottom-right, above the floating composer
-	   overlay — deliberately independent of --scroll-clearance-base (that var
-	   is tuned for reserving scroll room, not for sizing a small floating
-	   affordance) but in the same ballpark so it clears the composer at any
-	   viewport width. Sits on the opposite edge from the Chat Scroller's ruler
-	   (left) so the two can never collide. Where the scroller draws its capsule
-	   instead (a narrow chat with a long conversation) this button is not
-	   rendered: the capsule has the same chevron. */
+	   overlay — sized from the same measured composer layer as the spacer under
+	   the thread (a small floating affordance has no use for the spacer's own gap)
+	   so it clears the composer at any viewport width. Sits on the opposite edge
+	   from the Chat Scroller's ruler (left) so the two can never collide. Where
+	   the scroller draws its capsule instead (a narrow chat with a long
+	   conversation) this button is not rendered: the capsule has the same
+	   chevron. */
 	.jump-to-latest-button {
 		position: absolute;
 		right: var(--space-md);
@@ -2147,12 +2156,5 @@ async function scrollToMessage(messageId: string) {
 		font-weight: 600;
 		color: var(--text-secondary);
 		white-space: nowrap;
-	}
-
-	@media (min-width: 768px) {
-		.scroll-clearance {
-			--scroll-clearance-base: 9.5rem;
-		}
-
 	}
 </style>

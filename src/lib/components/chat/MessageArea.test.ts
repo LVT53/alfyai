@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
 import { fireEvent, render, waitFor, within } from "@testing-library/svelte";
 import { tick } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -90,7 +91,7 @@ describe("MessageArea", () => {
 		vi.restoreAllMocks();
 	});
 
-	it("reserves the measured composer height as its live-end minimum clearance through terminal growth", async () => {
+	it("hands the measured composer height to its live-end clearance through terminal growth", async () => {
 		const messages: ChatMessage[] = [
 			{
 				id: "latest-user",
@@ -104,41 +105,79 @@ describe("MessageArea", () => {
 			messages,
 			conversationId: "clearance",
 		});
+		const surface = view.container.querySelector<HTMLElement>(
+			".message-area-surface",
+		);
 		const clearance =
 			view.container.querySelector<HTMLElement>(".scroll-clearance");
-		if (!clearance) throw new Error("Missing live-end clearance");
+		if (!surface || !clearance) throw new Error("Missing live-end clearance");
+		// The stylesheet sizes the spacer from the one property the surface carries
+		// (the jump button and the scroller read it too), and the spacer holds no
+		// size of its own, so an old height can never be left behind on it.
+		const measured = () =>
+			surface.style.getPropertyValue("--composer-layer-height");
 		// Browser evidence: terminal status and Retry alert increase the measured
 		// composer from 165.59 to 277.91px. Its overlay must not cover actions.
-		const minimum = () =>
-			Number.parseFloat(getComputedStyle(clearance).minHeight);
-		// No measurement overrides the CSS baseline. A later missing measurement
-		// must also remove the inline minimum instead of retaining an old height.
-		expect(clearance.style.minHeight).toBe("");
+		// No measurement leaves the property unset, and the stylesheet's fallback
+		// stands in; a later missing measurement must remove it again instead of
+		// retaining an old height.
+		expect(measured()).toBe("");
+		expect(clearance.getAttribute("style")).toBeNull();
 		await view.rerender({
 			messages,
 			conversationId: "clearance",
 			composerHeight: 165.59375,
 		});
-		expect(minimum()).toBeGreaterThanOrEqual(165.59375);
+		expect(measured()).toBe("165.59375px");
 		await view.rerender({
 			messages,
 			conversationId: "clearance",
 			composerHeight: 277.90625,
 		});
-		expect(minimum()).toBeGreaterThanOrEqual(277.90625);
+		expect(measured()).toBe("277.90625px");
 		await view.rerender({
 			messages,
 			conversationId: "clearance",
 			composerHeight: 180,
 		});
-		expect(minimum()).toBeLessThan(277.90625);
-		expect(minimum()).toBeGreaterThanOrEqual(180);
+		expect(measured()).toBe("180px");
 		await view.rerender({
 			messages,
 			conversationId: "clearance",
 			composerHeight: 0,
 		});
-		expect(clearance.style.minHeight).toBe("");
+		expect(measured()).toBe("");
+		expect(clearance.getAttribute("style")).toBeNull();
+	});
+
+	it("keeps the last row one step above the composer, not a composer's worth of empty space", () => {
+		const source = readFileSync(
+			`${process.cwd()}/src/lib/components/chat/MessageArea.svelte`,
+			"utf-8",
+		);
+		const rule = (selector: string) =>
+			source.match(
+				new RegExp(`\\n\\t${selector} \\{([\\s\\S]*?)\\n\\t\\}`),
+			)?.[1] ?? "";
+		// The spacer is the measured composer layer and one step of space, with the
+		// height of an idle composer until it is measured. It was a fixed 10.5rem
+		// for the old composer, which left about 100px of nothing above the new one.
+		const clearance = rule("\\.scroll-clearance");
+		expect(clearance).toMatch(
+			/height:\s*calc\(var\(--composer-layer-height,\s*[\d.]+rem\)\s*\+\s*var\(--space-md\)\)/,
+		);
+		expect(clearance).not.toMatch(/10\.5rem|min-height/);
+		// The thread spaces its rows with `gap-lg`: the spacer takes that gap back, so
+		// the step is the whole space. Both name the same token.
+		expect(source).toMatch(/class="thread-content [^"]*\bgap-lg\b/);
+		expect(clearance).toMatch(
+			/margin-block-start:\s*calc\(-1 \* var\(--space-lg\)\)/,
+		);
+		// The page padding after the spacer is off at every width, not on a phone only.
+		expect(rule("\\.thread-content:has\\(> \\.scroll-clearance\\)")).toMatch(
+			/padding-block-end:\s*0/,
+		);
+		expect(source).not.toContain("--scroll-clearance-base");
 	});
 
 	function makeFileProductionJob(
