@@ -5555,6 +5555,8 @@ async function emitDraftChange(
 	}
 
 	.composer-textarea {
+		/* adjustHeight measures a reset box synchronously. Its wrapper animates the resize. */
+		transition-property: none;
 		display: block;
 		align-self: stretch;
 		position: relative;

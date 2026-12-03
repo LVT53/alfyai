@@ -39,6 +39,27 @@ test.describe("Chat send/receive messages", () => {
 		await expect(page.getByTestId("send-button")).toBeVisible();
 	});
 
+	for (const width of [1440, 390]) {
+		test(`composer shrinks after deleting text with reduced motion at ${width}px`, async ({
+			page,
+		}) => {
+			await page.setViewportSize({ width, height: 900 });
+			await page.emulateMedia({ reducedMotion: "reduce" });
+			await openConversationComposer(page);
+			const field = page.getByTestId("message-input");
+			const height = () =>
+				field.evaluate((el) => el.getBoundingClientRect().height);
+			const singleLine = width === 390 ? 44 : 40;
+			await expect.poll(height).toBe(singleLine);
+			await field.fill(Array(12).fill("Alfy").join("\n"));
+			await expect.poll(height).toBeGreaterThan(singleLine * 2);
+			await field.press("ControlOrMeta+a");
+			await field.press("Backspace");
+			await expect(field).toHaveValue("");
+			await expect.poll(height).toBe(singleLine);
+		});
+	}
+
 	test("send button is disabled when input is empty", async ({ page }) => {
 		await openConversationComposer(page);
 		await expect(page.getByTestId("send-button")).toBeDisabled();

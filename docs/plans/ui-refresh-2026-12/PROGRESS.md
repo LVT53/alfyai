@@ -232,3 +232,5 @@ V3. Destructive confirmations open on Cancel. Ordinary confirmations and explici
 V16. Project Delete, artifact Delete and the two-step reset now use the kit's solid danger variant. Each of three render tests failed first and passed after the repair. All 36 tests in the three suites passed. Browser verification pending.
 
 V7. Collapsed sidebar action names appear on hover and focus. The visible tooltip and viewport checks passed against the production build in branding.spec.ts.
+
+V4. The composer measures its natural height when text is deleted with reduced motion enabled. Both 1440 and 390 regression cases passed against the production build in chat.spec.ts.
