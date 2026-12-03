@@ -191,6 +191,8 @@ let statusDetail = $derived(
 <div class="take-card-body" data-testid="{kind}-card-body" data-state={cardState.kind}>
 	<div
 		class="take-card-stage"
+		class:take-card-stage--video={kind === "video"}
+		class:take-card-stage--portrait-video={kind === "video" && box.height > box.width}
 		style:--box-ratio={box.width / box.height}
 		style:aspect-ratio="{box.width} / {box.height}"
 		data-testid="{kind}-card-stage"
