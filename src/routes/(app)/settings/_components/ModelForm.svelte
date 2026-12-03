@@ -2,14 +2,10 @@
 import { ChevronDown } from "@lucide/svelte";
 import { untrack } from "svelte";
 import { get } from "svelte/store";
-import {
-	deregisterDialog,
-	isTopmostDialog,
-	registerDialog,
-} from "$lib/components/ui/DialogShell.svelte";
+import DialogShell from "$lib/components/ui/DialogShell.svelte";
+import Toggle from "$lib/components/ui/Toggle.svelte";
 import { t } from "$lib/i18n";
 import { modelCanSeeImages, setModelImageInput } from "$lib/model-image-input";
-import { focusTrap } from "$lib/utils/focus-trap";
 import type {
 	Provider,
 	ProviderModel,
@@ -33,34 +29,6 @@ type ProviderModelUpdateWithAliases = ProviderModelUpdate & {
 	name?: string;
 	aliases: string[];
 };
-
-// The icon crop opens above this form, and a window-level Escape handler can
-// not tell which of the two the key was meant for. The shared open-dialog stack
-// can: this form joins it, and only the topmost layer answers Escape and Tab.
-const dialogId = Symbol("model-form");
-let dialogRef = $state<HTMLDivElement | null>(null);
-
-$effect(() => {
-	registerDialog(dialogId);
-	return () => deregisterDialog(dialogId);
-});
-
-// Tab/Shift+Tab wrapping, the pull-back of stray focus and the topmost-only gate
-// are the shared utility's (src/lib/utils/focus-trap.ts). What belongs to this
-// dialog: Escape closes it, the dialog itself (not a field) takes the first
-// focus on a long form, and neither that focus nor its return to the button
-// that opened it may scroll the page behind it, nor the group the "Price
-// windows" button has just scrolled into view.
-const formFocusTrap = focusTrap({
-	isTopmost: () => isTopmostDialog(dialogId),
-	onEscape: (event) => {
-		event.preventDefault();
-		onClose?.();
-	},
-	focus: { target: () => dialogRef },
-	restoreFocusOnCleanup: true,
-	preventScroll: true,
-});
 
 let {
 	providerId,
@@ -556,22 +524,15 @@ async function handleSavePriceWindows() {
 }
 </script>
 
-<div
-	bind:this={dialogRef}
-	{@attach formFocusTrap}
-	class="modal-overlay"
-	role="dialog"
-	aria-modal="true"
-	aria-label={isCreate ? $t('admin.addModel') : $t('admin.editModel')}
-	tabindex="-1"
+<DialogShell
+	title={isCreate ? $t('admin.addModel') : $t('admin.editModel')}
+	{onClose}
+	maxWidthClass="max-w-xl"
+	fixedHeader
+	scrollPanel
+	showClose
 >
-	<div class="modal-card">
-		<div class="modal-header">
-			<h2 class="modal-title">{isCreate ? $t('admin.addModel') : $t('admin.editModel')}</h2>
-			<button class="modal-close" onclick={onClose} aria-label={$t('common.close')}>&times;</button>
-		</div>
-		<div class="modal-body">
-			<div class="flex flex-col gap-3">
+	<div class="flex flex-col gap-3">
 				<div>
 					<label class="field-label" for="model-form-name">{$t('admin.modelName')}</label>
 					<input
@@ -643,21 +604,12 @@ async function handleSavePriceWindows() {
 								placeholder={$t('admin.displayNamePlaceholder')}
 							/>
 						</div>
-						<label
-							class="relative mb-2 inline-flex cursor-pointer items-center"
-							title={formEnabled ? $t('admin.enabled') : $t('admin.disabled')}
-							aria-label={formEnabled ? $t('admin.enabled') : $t('admin.disabled')}
-						>
-							<input
-								id="model-form-enabled"
-								type="checkbox"
-								class="peer sr-only"
-								bind:checked={formEnabled}
-							/>
-							<div
-								class="peer h-5 w-9 rounded-full bg-border after:absolute after:left-[2px] after:top-[2px] after:h-4 after:w-4 after:rounded-full after:bg-white after:transition-all peer-checked:bg-accent peer-checked:after:translate-x-full"
-							></div>
-						</label>
+						<Toggle
+							id="model-form-enabled"
+							ariaLabel={formEnabled ? $t('admin.enabled') : $t('admin.disabled')}
+							checked={formEnabled}
+							onChange={(enabled) => formEnabled = enabled}
+						/>
 					</div>
 				</div>
 
@@ -1119,81 +1071,13 @@ async function handleSavePriceWindows() {
 				{/if}
 
 			</div>
-		</div>
-		<div class="modal-footer">
-			{#if visibleError}
-				<p class="text-sm text-danger">{visibleError}</p>
-			{/if}
-			<button class="btn-primary flex-1" onclick={handleSave} disabled={saving}>
-				{saving ? $t('common.saving') : $t('admin.saveChanges')}
-			</button>
-			<button class="btn-secondary" onclick={onClose}>{$t('common.cancel')}</button>
-		</div>
-	</div>
-</div>
-
-<style>
-	.modal-overlay {
-		position: fixed;
-		inset: 0;
-		z-index: var(--z-panel-dialog);
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		background: rgba(0, 0, 0, 0.45);
-		backdrop-filter: blur(4px);
-	}
-	/* The dialog takes the first focus itself; a ring around the whole window
-	   would say nothing, and the controls inside carry their own. */
-	.modal-overlay:focus {
-		outline: none;
-	}
-	.modal-card {
-		background: var(--surface-overlay);
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-lg);
-		box-shadow: var(--shadow-lg);
-		width: min(36rem, calc(100vw - 2rem));
-		max-height: calc(100vh - 4rem);
-		display: flex;
-		flex-direction: column;
-		overflow: hidden;
-	}
-	.modal-header {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		padding: 1rem 1.25rem;
-		border-bottom: 1px solid var(--border-default);
-	}
-	.modal-title {
-		font-size: 1.1rem;
-		font-weight: 600;
-	}
-	.modal-close {
-		font-size: 1.5rem;
-		line-height: 1;
-		padding: 0.25rem;
-		background: none;
-		border: none;
-		cursor: pointer;
-		color: var(--text-muted);
-	}
-	.modal-body {
-		padding: 1.25rem;
-		overflow-y: auto;
-	}
-	.modal-footer {
-		position: sticky;
-		bottom: 0;
-		z-index: 1;
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.5rem;
-		flex-shrink: 0;
-		align-items: center;
-		padding: 1rem 1.25rem;
-		border-top: 1px solid var(--border-default);
-		background: var(--surface-overlay);
-	}
-</style>
+	{#snippet footer()}
+		{#if visibleError}
+			<p class="text-sm text-danger">{visibleError}</p>
+		{/if}
+		<button class="btn-secondary" onclick={onClose}>{$t('common.cancel')}</button>
+		<button class="btn-primary" onclick={handleSave} disabled={saving}>
+			{saving ? $t('common.saving') : $t('admin.saveChanges')}
+		</button>
+	{/snippet}
+</DialogShell>

@@ -2219,7 +2219,7 @@ const settingsDict = {
 
 		"admin.activeSessions": "Aktív munkamenetek",
 		"admin.addModel": "Modell hozzáadása",
-		"admin.addModelAlias": "Alias hozzáadása",
+		"admin.addModelAlias": "Másik név hozzáadása",
 		"admin.addProvider": "Szolgáltató hozzáadása",
 		"admin.admin": "Adminisztrátor",
 		"admin.admins": "Adminisztrátorok",

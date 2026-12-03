@@ -40,7 +40,7 @@ export const panelSlide = reducedMotionAware(
 // every migrated trap, but kept as its OWN instance here rather than a
 // shared default: every dialog that is not a DialogShell but nests inside or
 // beside one (CampaignModal, CampaignCropModal, ImageLightbox,
-// ModelForm, the artifact popovers and drawers)
+// the artifact popovers and drawers)
 // imports these three functions directly to join this exact stack, so this
 // module-level singleton has to stay the one source of truth for "is a dialog
 // topmost" — moving it elsewhere would fork the stack and let a DialogShell
@@ -98,6 +98,7 @@ export function hasOpenDialog(): boolean {
 </script>
 
 <script lang="ts">
+import { X } from "@lucide/svelte";
 import { onMount, onDestroy } from "svelte";
 import type { Snippet } from "svelte";
 import { t } from "$lib/i18n";
@@ -167,6 +168,7 @@ let {
 	scrollPanel = false,
 	// A long list can scroll under its title and description.
 	fixedHeader = false,
+	showClose = false,
 }: {
 	title: string;
 	description?: string;
@@ -183,6 +185,7 @@ let {
 	concealed?: boolean;
 	scrollPanel?: boolean;
 	fixedHeader?: boolean;
+	showClose?: boolean;
 } = $props();
 
 const dialogId = Symbol("dialog-shell");
@@ -396,7 +399,12 @@ function closeFromScrim(event: MouseEvent) {
         {/if}
       {/snippet}
       {#if fixedHeader}
-        <header class="dialog-heading">{@render heading()}</header>
+        <header class="dialog-heading" class:dialog-heading--actions={showClose}>
+          <div>{@render heading()}</div>
+          {#if showClose}
+            <button type="button" class="btn-icon-bare btn-touch" aria-label={$t('common.close')} onclick={onClose}><X aria-hidden="true" size={18}/></button>
+          {/if}
+        </header>
       {/if}
       <div class="dialog-main">
         {#if !fixedHeader}{@render heading()}{/if}
