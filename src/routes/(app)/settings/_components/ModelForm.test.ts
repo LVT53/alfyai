@@ -58,21 +58,17 @@ describe("ModelForm pricing fields", () => {
 	});
 
 	it("renders the enabled switch without visible label text and keeps actions in the modal footer", () => {
-		const { container, getByRole } = render(ModelForm, {
+		const { getByTestId, getByRole } = render(ModelForm, {
 			providerId: "provider-1",
 			model: modelFixture(),
 			onSave: vi.fn(),
 			onClose: vi.fn(),
 		});
 
-		const enabledToggle = container.querySelector("#model-form-enabled");
-		expect(enabledToggle).not.toBeNull();
-		if (!enabledToggle) return;
-
-		expect(enabledToggle.classList.contains("sr-only")).toBe(true);
-		expect(enabledToggle.closest("label")?.textContent?.trim()).toBe("");
-
-		const footer = container.querySelector(".modal-footer");
+		const enabledToggle = getByRole("switch", { name: "Enabled" });
+		expect(enabledToggle.getAttribute("aria-checked")).toBe("true");
+		expect(enabledToggle.textContent?.trim()).toBe("");
+		const footer = getByTestId("dialog-shell-footer");
 		expect(footer).toBeTruthy();
 		expect(
 			footer?.contains(getByRole("button", { name: "Save Changes" })),
