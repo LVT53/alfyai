@@ -188,7 +188,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
 		section: "make",
 		drawingSpot: "history",
 		action: { kind: "none" },
-		added: BEFORE_THE_GUIDE,
+		added: "2026-12-03",
 	},
 	// ── It knows you ─────────────────────────────────────────────────────
 	{

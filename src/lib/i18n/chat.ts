@@ -694,23 +694,13 @@ const chatDict = {
 		"contextRoom.starting": "Starting a new chat…",
 		"contextRoom.carryFailed":
 			"Alfy couldn't carry over a summary. You're still in this chat.",
-		"documentWorkspace.against": "Against",
 		"documentWorkspace.aiSource": "AI",
-		"documentWorkspace.closeCompare": "Close compare",
 		"documentWorkspace.closeDocumentLabel": "Close {title}",
 		"documentWorkspace.closeDocumentsList": "Close documents list",
 		"documentWorkspace.closeWorkspace": "Close document workspace",
 		"documentWorkspace.collapseWorkspace": "Return to docked workspace",
 		"documentWorkspace.collapseWorkspaceLabel":
 			"Return {title} to the docked workspace",
-		"documentWorkspace.compareSummary":
-			"{changed} changed • {added} added • {removed} removed",
-		"documentWorkspace.compareVersions": "Compare versions",
-		"documentWorkspace.compareVersionsTitle": "Compare Versions",
-		"documentWorkspace.compared": "Compared",
-		"documentWorkspace.enableSyncScroll": "Enable sync scroll",
-		"documentWorkspace.disableSyncScroll": "Disable sync scroll",
-		"documentWorkspace.current": "Current",
 		"documentWorkspace.documentWorkspace": "Document workspace",
 		"documentWorkspace.expandWorkspace": "Expand document workspace",
 		"documentWorkspace.expandWorkspaceLabel":
@@ -732,8 +722,6 @@ const chatDict = {
 		"documentWorkspace.invalidNumber": "Please enter a valid number",
 		"documentWorkspace.invalidPageRange":
 			"Invalid: page must be between 1 and {total}",
-		"documentWorkspace.latest": "Latest",
-		"documentWorkspace.loadingComparison": "Loading comparison…",
 		"documentWorkspace.nextPage": "Next page",
 		"documentWorkspace.nextSlide": "Next slide",
 		"documentWorkspace.openDocuments": "Open documents",
@@ -745,8 +733,6 @@ const chatDict = {
 		"documentWorkspace.previousSlide": "Previous slide",
 		"documentWorkspace.resizePanel": "Resize workspace panel",
 		"documentWorkspace.slide": "Slide",
-		"documentWorkspace.version": "Version",
-		"documentWorkspace.versionHistory": "Version History",
 		"documentWorkspace.viewSourceMessage": "View source message",
 		"fileProduction.cancelledDescription": "This request was cancelled.",
 		"fileProduction.dismiss": "Dismiss",
@@ -1957,23 +1943,13 @@ const chatDict = {
 		"contextRoom.starting": "Új beszélgetés indítása…",
 		"contextRoom.carryFailed":
 			"Alfy nem tudta átvinni az összefoglalót. Ebben a beszélgetésben maradtál.",
-		"documentWorkspace.against": "Összehasonlítva ezzel",
 		"documentWorkspace.aiSource": "AI",
-		"documentWorkspace.closeCompare": "Összehasonlítás bezárása",
 		"documentWorkspace.closeDocumentLabel": "{title} bezárása",
 		"documentWorkspace.closeDocumentsList": "Dokumentumlista bezárása",
 		"documentWorkspace.closeWorkspace": "Dokumentum-munkaterület bezárása",
 		"documentWorkspace.collapseWorkspace": "Vissza a dokkolt munkaterületre",
 		"documentWorkspace.collapseWorkspaceLabel":
 			"{title} visszahelyezése a dokkolt munkaterületre",
-		"documentWorkspace.compareSummary":
-			"{changed} módosított • {added} hozzáadott • {removed} eltávolított",
-		"documentWorkspace.compareVersions": "Verziók összehasonlítása",
-		"documentWorkspace.compareVersionsTitle": "Verziók összehasonlítása",
-		"documentWorkspace.compared": "Összehasonlítva",
-		"documentWorkspace.enableSyncScroll": "Szinkron görgetés engedélyezése",
-		"documentWorkspace.disableSyncScroll": "Szinkron görgetés letiltása",
-		"documentWorkspace.current": "Jelenlegi",
 		"documentWorkspace.documentWorkspace": "Dokumentum-munkaterület",
 		"documentWorkspace.expandWorkspace": "Dokumentum-munkaterület kibontása",
 		"documentWorkspace.expandWorkspaceLabel":
@@ -1989,8 +1965,6 @@ const chatDict = {
 		"documentWorkspace.invalidNumber": "Adj meg egy érvényes számot",
 		"documentWorkspace.invalidPageRange":
 			"Érvénytelen: az oldalnak 1 és {total} között kell lennie",
-		"documentWorkspace.latest": "Legfrissebb",
-		"documentWorkspace.loadingComparison": "Összehasonlítás betöltése…",
 		"documentWorkspace.nextPage": "Következő oldal",
 		"documentWorkspace.nextSlide": "Következő dia",
 		"documentWorkspace.openDocuments": "Nyitott dokumentumok",
@@ -2003,8 +1977,6 @@ const chatDict = {
 		"documentWorkspace.previousSlide": "Előző dia",
 		"documentWorkspace.resizePanel": "Munkaterület átméretezése",
 		"documentWorkspace.slide": "Dia",
-		"documentWorkspace.version": "Verzió",
-		"documentWorkspace.versionHistory": "Verziótörténet",
 		"documentWorkspace.viewSourceMessage": "Forrásüzenet megtekintése",
 		"fileProduction.cancelledDescription": "Ezt a kérést megszakítottad.",
 		"fileProduction.dismiss": "Eltávolítás",

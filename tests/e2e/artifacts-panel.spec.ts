@@ -8,6 +8,7 @@ import {
 	messages,
 	users,
 } from "../../src/lib/server/db/schema";
+import { storeGeneratedFile } from "../../src/lib/server/services/chat-files";
 import { createEmptyConversation, login, workspacePanel } from "./helpers";
 
 // Surfaces 1-3 of the artifact-surfaces mockup: the chat header's quiet
@@ -298,6 +299,94 @@ test.describe("the chat header's artifact count button and panel", () => {
 		await expect(shell).not.toBeVisible();
 		// The chat surface — composer and message area — is untouched.
 		await expect(page.getByTestId("message-input")).toBeVisible();
+	});
+
+	test("compares and restores a generated file while preserving both original results", async ({
+		page,
+	}) => {
+		const conversationId = await createEmptyConversation(
+			page,
+			"Make and revise notes",
+		);
+		const userId = await testUserId();
+		const familyId = randomUUID();
+		const assistantMessageId = randomUUID();
+		await db.insert(messages).values({
+			id: assistantMessageId,
+			conversationId,
+			role: "assistant",
+			content: "Here are both takes.",
+		});
+		const originals = [
+			{ filename: "Notes v1.txt", text: "Earlier result" },
+			{ filename: "Notes v2.txt", text: "Current result" },
+		];
+		for (const [index, original] of originals.entries()) {
+			const file = await storeGeneratedFile(conversationId, userId, {
+				filename: original.filename,
+				mimeType: "text/plain",
+				content: Buffer.from(original.text),
+				assistantMessageId,
+			});
+			await db.insert(artifacts).values({
+				id: randomUUID(),
+				userId,
+				conversationId,
+				type: "generated_output",
+				name: original.filename,
+				mimeType: "text/plain",
+				metadataJson: JSON.stringify({
+					documentFamilyId: familyId,
+					versionNumber: index + 1,
+					sourceChatFileId: file.id,
+					originalChatFileId: file.id,
+				}),
+			});
+		}
+		await openChatAndReload(page, conversationId);
+		await page.getByTestId("artifact-count-button").click();
+		await page
+			.getByTestId("artifact-panel-list")
+			.getByTestId("artifact-row")
+			.filter({ hasText: "Notes v2.txt" })
+			.click();
+
+		const shell = workspacePanel(page);
+		const historyButton = shell.getByRole("button", {
+			name: "History",
+			exact: true,
+		});
+		const history = shell.getByTestId("file-history");
+		await historyButton.click();
+		await expect(history).toBeVisible();
+		await page.goBack();
+		await expect(history).toBeHidden();
+		await expect(shell).toBeVisible();
+		await historyButton.click();
+		await history.getByRole("button", { name: "Compare with now" }).click();
+		await expect(history.getByText("Earlier result")).toBeVisible();
+		await expect(history.getByText("Current result")).toBeVisible();
+		await history.getByRole("button", { name: "Restore this version" }).click();
+		await expect(history.getByText("Restored as version 3.")).toBeVisible();
+		await expect(history.getByText("Version 2", { exact: true })).toBeVisible();
+		await expect(history.getByText("Version 1", { exact: true })).toBeVisible();
+		await history.getByRole("button", { name: "Open current version" }).click();
+		await expect(shell.getByText("Earlier result")).toBeVisible();
+
+		const files = await db
+			.select()
+			.from(chatGeneratedFiles)
+			.where(eq(chatGeneratedFiles.conversationId, conversationId));
+		expect(files).toHaveLength(2);
+		for (const file of files) {
+			const response = await page.request.get(
+				`/api/chat/files/${file.id}/preview`,
+			);
+			expect(response.ok()).toBe(true);
+			expect(await response.text()).toBe(
+				originals.find(({ filename }) => filename === file.filename)?.text,
+			);
+		}
 	});
 
 	test("returns focus to the count button when the panel closes, not to the page body", async ({

@@ -36,7 +36,6 @@ let {
 			<span class="crumb-word" class:file-crumb={file}>{$t(file ? "artifacts.panel.fileBack" : "artifacts.panel.crumb")}</span>
 		</span>
 		<span class="title"><DrawnBar width="70%" /></span>
-		{#if !file}
 		<span
 			class="action"
 			data-drawing-spot={spots.history}
@@ -44,6 +43,7 @@ let {
 		>
 			<span class="drawn-ic"><Clock size="100%" strokeWidth={2.1} aria-hidden="true" /></span>
 		</span>
+		{#if !file}
 		<span class="action">
 			<span class="drawn-ic"><Volume2 size="100%" strokeWidth={2} aria-hidden="true" /></span>
 		</span>
