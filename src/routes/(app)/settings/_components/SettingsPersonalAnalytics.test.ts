@@ -75,6 +75,8 @@ describe("Your activity", () => {
 			...callbacks,
 		});
 		const normalize = (text: string | null) => text?.replace(/\s+/g, " ");
+		expect(screen.getAllByText("Flash")).toHaveLength(2); // historical favourite tile and table row
+
 		expect(container.querySelectorAll(".stat--tile")).toHaveLength(4);
 		expect(
 			normalize(container.querySelector(".stat--headline")?.textContent ?? ""),

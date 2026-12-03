@@ -120,6 +120,14 @@ const comparison = $derived.by(() => {
 function modelDisplayName(key: string) {
 	return modelNames[key] ?? key;
 }
+const favoriteModel = $derived.by(() => {
+	if (!personal?.favoriteModel) return "—";
+	const historical = personal.byModel?.find(
+		(row) => row.model === personal.favoriteModel,
+	);
+	return historical?.displayName ?? modelDisplayName(personal.favoriteModel);
+});
+
 function modelIconUrl(key: string) {
 	return modelIcons[key] ?? null;
 }
@@ -210,7 +218,7 @@ const modelTotalRow = $derived<TableRow>({
 			<Stat variant="tile" value={integer(personal.totalMessages)} label={$t("analytics.messagesSent")} />
 			<Stat variant="tile" value={compact(personal.totalTokens)} label={$t("analytics.tokensUsed")} note={`${compact(personal.outputTokens)} ${$t("outputTokens")} · ${compact(personal.reasoningTokens)} ${$t("analytics.reasoningTokens")}`} />
 			<Stat variant="tile" value={integer(personal.chatCount)} label={$t("analytics.conversations")} />
-			<Stat variant="tile" text value={personal.favoriteModel ? modelDisplayName(personal.favoriteModel) : "—"} label={$t("analytics.favoriteModel")} />
+			<Stat variant="tile" text value={favoriteModel} label={$t("analytics.favoriteModel")} />
 		</StatRow>
 		<div aria-busy={analyticsLoading}>
 			<DataChart title={chartTitle} description={$t("analytics.timelineDescription")} points={chartPoints} formatValue={integer} formatTick={compact}

@@ -282,3 +282,5 @@ Files F2. Regenerate and Try again show the elapsed time for the current attempt
 Document D3-2. Selecting a change updates the stepper. artifact-document-keyboard.spec.ts opens the first mark after advancing to the second. The eight-cell walk selected the typo and checked its index.
 
 Settings m6. Two-step sign-in formats the enabled date in the account language and separates it from the backup-code count without a doubled stop. Unit and eight-cell browser checks cover both languages.
+
+Settings m9. The personal analytics tile can obtain a historical model's display name from usage rows. Verified in the analytics component suite and all eight visual cells.
