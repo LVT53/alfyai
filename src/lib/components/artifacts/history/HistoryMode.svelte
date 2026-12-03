@@ -29,7 +29,9 @@ import {
 } from "$lib/client/api/artifacts";
 import { latestRowOfMoment } from "$lib/client/artifact-versions";
 import { documentTabsFromCardMetadata } from "$lib/components/artifacts/document/card-view";
-import DialogShell, { hasOpenDialog } from "$lib/components/ui/DialogShell.svelte";
+import DialogShell, {
+	hasOpenDialog,
+} from "$lib/components/ui/DialogShell.svelte";
 import { type I18nKey, t } from "$lib/i18n";
 import {
 	type ArtifactMoment,
