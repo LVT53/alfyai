@@ -522,7 +522,7 @@ function handleOpen(): void {
 				{#if onRegenerate && !view.regenerateUnavailable && !view.unreachable}
 					<button
 						type="button"
-						class="artifact-card-regenerate"
+						class="btn-secondary btn-sm btn-touch artifact-card-regenerate"
 						data-testid="artifact-card-regenerate"
 						disabled={view.regenerating}
 						aria-busy={view.regenerating ? 'true' : undefined}
@@ -703,7 +703,7 @@ function handleOpen(): void {
 			{@render tickableBlock()}
 
 			{#if view.openTargetId}
-				<button type="button" class="artifact-card-open" onclick={handleOpen}>
+				<button type="button" class="link link--sm artifact-card-open" onclick={handleOpen}>
 					{$t('artifacts.card.open')}
 				</button>
 			{/if}
@@ -774,36 +774,8 @@ function handleOpen(): void {
 	}
 
 	.artifact-card-regenerate {
-		display: inline-flex;
 		flex: 0 0 auto;
-		align-items: center;
-		gap: 0.375rem;
-		min-height: 2rem;
-		padding: 0 0.625rem;
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-md);
-		background: var(--surface-page);
-		color: var(--text-primary);
-		font-family: var(--font-sans);
-		font-size: 0.78rem;
-		font-weight: 600;
 		white-space: nowrap;
-		cursor: pointer;
-		transition: background-color var(--duration-standard) var(--ease-out);
-	}
-
-	.artifact-card-regenerate:hover:not(:disabled) {
-		background: var(--surface-elevated);
-	}
-
-	.artifact-card-regenerate:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
-	}
-
-	.artifact-card-regenerate:disabled {
-		cursor: progress;
-		opacity: 0.7;
 	}
 
 	/* The work under way: the spinner turns; reduced motion leaves it still. */
@@ -820,12 +792,6 @@ function handleOpen(): void {
 	@media (prefers-reduced-motion: reduce) {
 		.artifact-card-regenerate[aria-busy='true'] :global(svg) {
 			animation: none;
-		}
-	}
-
-	@media (hover: none) and (pointer: coarse) {
-		.artifact-card-regenerate {
-			min-height: 44px;
 		}
 	}
 
@@ -1033,7 +999,11 @@ function handleOpen(): void {
 			row-gap: 0.125rem;
 		}
 
-		.artifact-card-cta,
+		.artifact-card-cta {
+			grid-column: 2;
+			justify-self: start;
+		}
+
 		.artifact-card-regenerate {
 			grid-column: 2;
 			justify-self: start;
@@ -1050,9 +1020,7 @@ function handleOpen(): void {
 
 		/* One word, so it cannot wrap: its own spacing gives way instead. */
 		.artifact-card-regenerate {
-			gap: 0.25rem;
 			margin-top: 0.375rem;
-			padding: 0 0.5rem;
 		}
 	}
 
@@ -1184,23 +1152,6 @@ function handleOpen(): void {
 
 	.artifact-card-open {
 		align-self: flex-start;
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-md);
-		background: var(--surface-elevated);
-		padding: 0.3rem 0.7rem;
-		color: var(--text-primary);
-		font-family: var(--font-sans);
-		font-size: var(--text-sm);
-		cursor: pointer;
-	}
-
-	.artifact-card-open:hover {
-		background: color-mix(in srgb, var(--accent) 8%, var(--surface-elevated));
-	}
-
-	.artifact-card-open:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
 	}
 
 	/* chrome="row" — the panel list's one-line-per-item row (redesign §5.2): the whole row is the button. */

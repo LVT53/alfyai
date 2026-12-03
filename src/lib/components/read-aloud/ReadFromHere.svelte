@@ -221,7 +221,7 @@ function press() {
 		bind:this={pill}
 		use:portalToBody
 		type="button"
-		class="read-from-here"
+		class="btn-secondary btn-sm btn-touch read-from-here"
 		style:top="{place.top}px"
 		style:left="{place.left}px"
 		onpointerdown={(event) => {
@@ -245,27 +245,8 @@ function press() {
 	.read-from-here {
 		position: fixed;
 		z-index: var(--z-menu);
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-		height: 32px;
-		padding: 0 12px 0 10px;
-		border: 0;
-		border-radius: 999px;
-		background: var(--read-aloud-chip-bg);
-		color: var(--read-aloud-chip-fg);
-		box-shadow: var(--shadow-lg);
-		font-family: var(--font-sans);
-		font-size: 12.5px;
-		font-weight: 600;
 		white-space: nowrap;
-		cursor: pointer;
 		animation: read-from-here-in var(--duration-standard) var(--ease-out);
-	}
-
-	.read-from-here:focus-visible {
-		outline: 2px solid var(--border-focus);
-		outline-offset: 2px;
 	}
 
 	@keyframes read-from-here-in {

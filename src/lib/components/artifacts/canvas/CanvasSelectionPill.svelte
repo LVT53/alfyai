@@ -229,7 +229,7 @@ function handleKeydown(event: KeyboardEvent): void {
 				{#if onask}
 				<button
 					type="button"
-					class="action"
+					class="btn-ghost btn-sm btn-touch action"
 					disabled={askBusy}
 					aria-keyshortcuts={selectionChordAriaKeyShortcuts('ask')}
 					title={askBusy ? $t('artifacts.canvas.ask.busy') : askLabel}
@@ -244,7 +244,7 @@ function handleKeydown(event: KeyboardEvent): void {
 				{/if}
 				<button
 					type="button"
-					class="action"
+					class="btn-ghost btn-sm btn-touch action"
 					aria-keyshortcuts={selectionChordAriaKeyShortcuts('comment')}
 					title={commentLabel}
 					data-testid="canvas-selection-comment"
@@ -343,42 +343,13 @@ function handleKeydown(event: KeyboardEvent): void {
 	}
 
 	.action {
-		display: flex;
-		align-items: center;
-		gap: 0.375rem;
-		padding: 0.375rem 0.625rem;
-		border: none;
-		border-radius: var(--radius-sm);
-		background: none;
-		color: var(--text-primary);
-		font: inherit;
-		font-size: 0.8125rem;
-		cursor: pointer;
 		white-space: nowrap;
-	}
-
-	.action:hover:not(:disabled) {
-		background-color: var(--surface-elevated);
-	}
-
-	.action:focus-visible {
-		outline: 2px solid var(--border-focus);
-		outline-offset: 1px;
-	}
-
-	.action:disabled {
-		color: var(--text-muted);
-		cursor: not-allowed;
 	}
 
 	/* A thumb: the pill grows to 44 px targets (redesign §4.3, Phone). */
 	@media (max-width: 480px) {
 		.pill {
 			height: 3.25rem;
-		}
-
-		.action {
-			min-height: 2.75rem;
 		}
 	}
 </style>

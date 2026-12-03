@@ -170,7 +170,7 @@ let groups = $derived(
 			<form class="chat-blocks__search" data-testid="canvas-chat-websearch-form" onsubmit={submitWebSearch}>
 				<input
 					type="text"
-					class="chat-blocks__query"
+					class="input chat-blocks__query"
 					bind:this={webField}
 					bind:value={webQuery}
 					maxlength={LABEL_MAX_CHARS}
@@ -309,18 +309,6 @@ let groups = $derived(
 		box-sizing: border-box;
 		min-width: 0;
 		min-height: 32px;
-		padding: 4px 8px;
-		border: 1px solid var(--border-default);
-		border-radius: 6px;
-		background: var(--surface-page);
-		color: var(--text-primary);
-		font: inherit;
-		font-size: var(--text-md);
-	}
-
-	.chat-blocks__query:focus-visible {
-		outline: 2px solid var(--focus-ring);
-		outline-offset: 1px;
 	}
 
 	.chat-blocks__search [aria-disabled="true"] {
@@ -370,8 +358,11 @@ let groups = $derived(
 			min-height: 44px;
 		}
 
-		.chat-blocks__query,
 		.chat-blocks__search :global(button) {
+			min-height: 44px;
+		}
+
+		.chat-blocks__query {
 			min-height: 44px;
 		}
 	}

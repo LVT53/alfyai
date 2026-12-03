@@ -120,7 +120,7 @@ function add(): void {
 				{#if editable}
 					<button
 						type="button"
-						class="row__remove nodrag"
+						class="btn-icon btn-sm btn-touch row__remove nodrag"
 						data-export-skip
 						aria-label={$t("artifacts.canvas.checklistRemove")}
 						title={$t("artifacts.canvas.checklistRemove")}
@@ -136,7 +136,7 @@ function add(): void {
 		<div class="add" data-export-skip>
 			<input
 				type="text"
-				class="add__input nodrag"
+				class="input add__input nodrag"
 				bind:value={draft}
 				maxlength={CHECKLIST_ITEM_MAX_CHARS}
 				placeholder={$t("artifacts.canvas.checklistPlaceholder")}
@@ -150,7 +150,7 @@ function add(): void {
 			/>
 			<button
 				type="button"
-				class="add__button nodrag"
+				class="btn-icon btn-sm btn-touch add__button nodrag"
 				aria-label={$t("artifacts.canvas.checklistAdd")}
 				title={$t("artifacts.canvas.checklistAdd")}
 				disabled={!draft.trim()}
@@ -178,8 +178,7 @@ function add(): void {
 		min-height: 26px;
 	}
 
-	.row__text,
-	.add__input {
+	.row__text {
 		flex: 1 1 auto;
 		min-width: 0;
 		padding: 2px 4px;
@@ -191,13 +190,16 @@ function add(): void {
 		font-size: var(--text-sm);
 	}
 
-	.row__text:hover,
-	.add__input:hover {
+	.add__input {
+		flex: 1 1 auto;
+		min-width: 0;
+	}
+
+	.row__text:hover {
 		border-color: var(--border-default);
 	}
 
-	.row__text:focus-visible,
-	.add__input:focus-visible {
+	.row__text:focus-visible {
 		outline: 2px solid var(--focus-ring);
 		outline-offset: 0;
 	}
@@ -209,17 +211,7 @@ function add(): void {
 
 	.row__remove,
 	.add__button {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
 		width: 22px;
-		height: 22px;
-		padding: 0;
-		border: 0;
-		border-radius: 4px;
-		background: transparent;
-		color: var(--text-muted);
-		cursor: pointer;
 	}
 
 	/* Hidden until the row is hovered or focused; it stays reachable by keyboard. */
@@ -230,23 +222,6 @@ function add(): void {
 	.row:hover .row__remove,
 	.row:focus-within .row__remove {
 		opacity: 1;
-	}
-
-	.row__remove:hover,
-	.add__button:hover:not(:disabled) {
-		background: var(--surface-elevated);
-		color: var(--text-primary);
-	}
-
-	.add__button:disabled {
-		opacity: 0.4;
-		cursor: default;
-	}
-
-	.row__remove:focus-visible,
-	.add__button:focus-visible {
-		outline: 2px solid var(--focus-ring);
-		outline-offset: 1px;
 	}
 
 	.add {
@@ -271,7 +246,6 @@ function add(): void {
 		.row__remove,
 		.add__button {
 			width: 44px;
-			height: 44px;
 		}
 
 		.row__remove {

@@ -122,7 +122,7 @@ function getDocumentDetailMetadata(document: DocumentWorkspaceItem): string {
 								{#if canJumpToSource(document)}
 									<button
 										type="button"
-										class="open-documents-rail-source-jump"
+										class="btn-icon btn-sm btn-touch open-documents-rail-source-jump"
 										onclick={(event) => handleJumpToSource(event, document)}
 										onkeydown={(event) => event.stopPropagation()}
 										aria-label={$t('documentWorkspace.viewSourceMessage')}
@@ -156,7 +156,7 @@ function getDocumentDetailMetadata(document: DocumentWorkspaceItem): string {
 				</div>
 				<button
 					type="button"
-					class="open-documents-rail-close"
+					class="btn-icon btn-sm btn-touch open-documents-rail-close"
 					onclick={() => onCloseDocument(document.id)}
 					aria-label={$t('documentWorkspace.closeDocumentLabel', { title: getDocumentTitle(document) })}
 				>
@@ -320,40 +320,15 @@ function getDocumentDetailMetadata(document: DocumentWorkspaceItem): string {
 	}
 
 	.open-documents-rail-source-jump {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
 		flex: 0 0 auto;
-		width: 1.05rem;
-		height: 1.05rem;
 		margin-top: 0.02rem;
-		border: none;
-		border-radius: 0.25rem;
-		background: transparent;
-		color: var(--icon-muted);
-		opacity: 0.46;
 		transform: translate(-1px, 1px) scale(0.96);
-		transition:
-			color 180ms ease,
-			opacity 180ms ease,
-			transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
-			background-color 180ms ease;
 	}
 
 	.open-documents-rail-row:hover .open-documents-rail-source-jump,
 	.open-documents-rail-source-jump:focus-visible {
-		color: var(--text-primary);
 		opacity: 1;
 		transform: translate(1px, -1px) scale(1);
-	}
-
-	.open-documents-rail-source-jump:hover {
-		background: color-mix(in srgb, var(--surface-page) 72%, transparent 28%);
-	}
-
-	.open-documents-rail-source-jump:focus-visible {
-		outline: 2px solid color-mix(in srgb, var(--focus-ring) 68%, transparent 32%);
-		outline-offset: 0.12rem;
 	}
 
 	.open-documents-rail-version,
@@ -423,23 +398,8 @@ function getDocumentDetailMetadata(document: DocumentWorkspaceItem): string {
 	.open-documents-rail-close {
 		position: relative;
 		z-index: 1;
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 1.65rem;
-		height: 1.65rem;
 		margin-top: 0.38rem;
 		margin-right: 0.25rem;
-		border: none;
-		border-radius: 0.35rem;
-		background: transparent;
-		color: var(--icon-muted);
-		opacity: 0.56;
-		transition:
-			opacity 180ms ease,
-			background-color 180ms ease,
-			color 180ms ease,
-			transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
 	}
 
 	.open-documents-rail-row:not(.open-documents-rail-row-active):hover .open-documents-rail-close,
@@ -449,8 +409,6 @@ function getDocumentDetailMetadata(document: DocumentWorkspaceItem): string {
 	}
 
 	.open-documents-rail-close:hover {
-		background: color-mix(in srgb, var(--surface-page) 82%, transparent 18%);
-		color: var(--text-primary);
 		transform: translateY(-1px);
 	}
 

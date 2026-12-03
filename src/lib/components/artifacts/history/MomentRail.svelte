@@ -1,4 +1,5 @@
 <script lang="ts">
+import SegmentedControl from "$lib/components/ui/SegmentedControl.svelte";
 /**
  * The History rail (ruling 76, versioning.md §5.2/§5.3): a single-select listbox
  * of moments, grouped by day, newest first, with the steps of a folded moment
@@ -180,26 +181,19 @@ function fromChat(entry: RailEntry): boolean {
 
 <div class="rail" data-testid="artifact-history-rail-shell">
 	{#if showFilter}
-		<div class="rail-filter" role="group" aria-label={$t('artifacts.history.filterA11y')}>
-			<button
-				type="button"
-				class="history-filter"
-				data-testid="history-filter-all"
-				aria-pressed={filter === 'all'}
-				onclick={() => onFilter('all')}
+		<div class="rail-filter">
+			<SegmentedControl
+				items={[
+					{ id: 'all', label: $t('artifacts.history.filterAll'), testId: 'history-filter-all' },
+					{ id: 'named', label: $t('artifacts.history.filterNamed'), testId: 'history-filter-named' },
+				]}
+				value={filter} onChange={onFilter} ariaLabel={$t('artifacts.history.filterA11y')} size="sm"
 			>
-				{$t('artifacts.history.filterAll')}
-			</button>
-			<button
-				type="button"
-				class="history-filter"
-				data-testid="history-filter-named"
-				aria-pressed={filter === 'named'}
-				onclick={() => onFilter('named')}
-			>
-				<Bookmark size={11} strokeWidth={2.2} aria-hidden="true" />
-				{$t('artifacts.history.filterNamed')}
-			</button>
+				{#snippet option(choice)}
+					{#if choice === 'named'}<Bookmark size={11} strokeWidth={2.2} aria-hidden="true" />{/if}
+					{choice === 'all' ? $t('artifacts.history.filterAll') : $t('artifacts.history.filterNamed')}
+				{/snippet}
+			</SegmentedControl>
 		</div>
 	{/if}
 
@@ -334,7 +328,7 @@ function fromChat(entry: RailEntry): boolean {
 			     the keyboard reader's place while the next page loads. -->
 			<button
 				type="button"
-				class="older"
+				class="btn-ghost btn-sm btn-touch older"
 				data-testid="history-older"
 				aria-disabled={loadingOlder}
 				onclick={() => {
@@ -350,7 +344,7 @@ function fromChat(entry: RailEntry): boolean {
 		<div class="help" data-testid="history-help">
 			<span class="help-text">{help}</span>
 			{#if onDismissHelp}
-				<button type="button" class="help-dismiss" onclick={onDismissHelp}>
+				<button type="button" class="btn-icon btn-sm btn-touch help-dismiss" onclick={onDismissHelp}>
 					{$t('artifacts.history.helpDismiss')}
 				</button>
 			{/if}
@@ -371,32 +365,6 @@ function fromChat(entry: RailEntry): boolean {
 		display: flex;
 		gap: 0.25rem;
 		padding: 0.75rem 0.75rem 0;
-	}
-
-	.history-filter {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.25rem;
-		height: 1.5rem;
-		padding: 0 0.5rem;
-		border: 0;
-		border-radius: var(--radius-md);
-		background: transparent;
-		color: var(--text-muted);
-		font-family: var(--font-sans);
-		font-size: 0.75rem;
-		font-weight: 500;
-		cursor: pointer;
-	}
-
-	.history-filter[aria-pressed='true'] {
-		background: var(--surface-elevated);
-		color: var(--text-primary);
-	}
-
-	.history-filter:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
 	}
 
 	.rail-list {
@@ -609,32 +577,8 @@ function fromChat(entry: RailEntry): boolean {
 
 
 	.older {
-		display: block;
 		width: 100%;
 		margin-top: 0.5rem;
-		min-height: 2rem;
-		border: 0;
-		border-radius: var(--radius-md);
-		background: transparent;
-		color: var(--text-muted);
-		font-family: var(--font-sans);
-		font-size: 0.78rem;
-		font-weight: 500;
-		cursor: pointer;
-	}
-
-	.older:hover:not([aria-disabled='true']) {
-		background: var(--surface-elevated);
-	}
-
-	.older[aria-disabled='true'] {
-		opacity: 0.6;
-		cursor: progress;
-	}
-
-	.older:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
 	}
 
 	.help {
@@ -655,20 +599,6 @@ function fromChat(entry: RailEntry): boolean {
 
 	.help-dismiss {
 		flex-shrink: 0;
-		padding: 0.125rem 0.25rem;
-		border: 0;
-		background: transparent;
-		color: var(--text-primary);
-		font-family: var(--font-sans);
-		font-size: 0.72rem;
-		font-weight: 500;
-		cursor: pointer;
-	}
-
-	.help-dismiss:focus-visible {
-		outline: none;
-		border-radius: var(--radius-sm);
-		box-shadow: 0 0 0 2px var(--focus-ring);
 	}
 
 	@media (max-width: 639px) {
@@ -676,19 +606,6 @@ function fromChat(entry: RailEntry): boolean {
 			min-height: 2.75rem;
 			align-items: center;
 			padding: 0.5rem 0.75rem;
-		}
-
-
-		.history-filter {
-			height: 2rem;
-		}
-
-		.older {
-			min-height: 2.75rem;
-		}
-
-		.help-dismiss {
-			min-height: 2.75rem;
 		}
 	}
 

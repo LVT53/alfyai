@@ -446,7 +446,7 @@ function reloadAfterTripwire(): void {
 		<p>{$t('artifacts.app.frame.tripwire')}</p>
 		<button
 			type="button"
-			class="app-frame-tripwire-reload"
+			class="btn-secondary btn-sm btn-touch app-frame-tripwire-reload"
 			onclick={reloadAfterTripwire}
 		>
 			{$t('artifacts.app.frame.reload')}
@@ -508,15 +508,5 @@ function reloadAfterTripwire(): void {
 		color: var(--text-muted);
 		font-size: var(--text-sm);
 		background: var(--surface-page);
-	}
-
-	.app-frame-tripwire-reload {
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-md);
-		background: var(--surface-elevated);
-		padding: 0.35rem 0.7rem;
-		color: var(--text-primary);
-		font-size: var(--text-sm);
-		cursor: pointer;
 	}
 </style>

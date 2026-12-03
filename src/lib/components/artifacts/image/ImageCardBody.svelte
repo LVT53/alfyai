@@ -348,7 +348,7 @@ function takeNumber(take: ImageTakeView): number {
 			{/if}
 			<button
 				type="button"
-				class="image-card-enlarge"
+				class="btn-icon btn-over-media btn-touch image-card-enlarge"
 				aria-label={$t('artifacts.image.enlarge')}
 				title={$t('artifacts.image.enlarge')}
 				data-testid="image-card-enlarge"
@@ -450,7 +450,7 @@ function takeNumber(take: ImageTakeView): number {
 		{#if canUse(ready)}
 			<button
 				type="button"
-				class="take-card-button take-card-button-accent"
+				class="btn-primary btn-sm btn-touch"
 				data-testid="image-card-use"
 				transition:crossfade={{ duration: MOTION_DURATION.standard }}
 				onclick={pressUse}
@@ -532,30 +532,6 @@ function takeNumber(take: ImageTakeView): number {
 		position: absolute;
 		right: 0.5rem;
 		bottom: 0.5rem;
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 2rem;
-		height: 2rem;
-		padding: 0;
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-full);
-		background: var(--surface-overlay);
-		box-shadow: var(--shadow-sm);
-		color: var(--text-primary);
-		cursor: pointer;
-	}
-
-	.image-card-enlarge:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
-	}
-
-	@media (hover: none) and (pointer: coarse) {
-		.image-card-enlarge {
-			width: 44px;
-			height: 44px;
-		}
 	}
 
 	/* Before / After floats over the picture's corner (BeforeAfterSwitch). */

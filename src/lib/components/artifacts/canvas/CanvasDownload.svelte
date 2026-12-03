@@ -90,7 +90,7 @@ let failureText = $derived(
 			</p>
 			<p class="download__again-row">
 				<a
-					class="download__again"
+					class="btn-ghost btn-sm btn-touch download__again"
 					href={downloadUrl}
 					download={controller.filename ?? ""}
 					data-testid="canvas-download-again"
@@ -161,10 +161,5 @@ let failureText = $derived(
 		margin: 0;
 		padding: 0 0.875rem 0.875rem;
 		font-size: 0.8125rem;
-	}
-
-	.download__again {
-		color: var(--accent);
-		text-decoration: underline;
 	}
 </style>

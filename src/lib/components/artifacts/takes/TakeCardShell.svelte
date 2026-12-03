@@ -247,7 +247,7 @@ let statusDetail = $derived(
 					{#if canRetry}
 						<button
 							type="button"
-							class="take-card-button"
+							class="btn-secondary btn-sm btn-touch"
 							data-testid="{kind}-card-retry"
 							disabled={!canAct}
 							onclick={onRetry}
@@ -268,7 +268,7 @@ let statusDetail = $derived(
 	<div class="take-card-actions" data-testid="{kind}-card-actions">
 		<button
 			type="button"
-			class="take-card-button"
+			class="btn-secondary btn-sm btn-touch"
 			data-testid="{kind}-card-another"
 			disabled={anotherDisabled}
 			onclick={() => void onAnother()}
@@ -283,7 +283,7 @@ let statusDetail = $derived(
 			{#if take && busy}
 				<button
 					type="button"
-					class="take-card-button"
+					class="btn-secondary btn-sm btn-touch"
 					data-testid="{kind}-card-stop"
 					disabled={!canAct}
 					transition:crossfade={{ duration: MOTION_DURATION.standard }}
@@ -297,7 +297,7 @@ let statusDetail = $derived(
 		<span class="take-card-grow"></span>
 		<button
 			type="button"
-			class="take-card-icon-button"
+			class="btn-icon btn-sm btn-touch"
 			aria-label={$t('artifacts.take.more')}
 			aria-haspopup="menu"
 			aria-expanded={menuOpen}

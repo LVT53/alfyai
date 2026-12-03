@@ -152,54 +152,22 @@ describe("AppBody — loading and tabs", () => {
 	// the selected Preview lost the right edge of its own background. Equal
 	// 1fr tracks make the two segments one width, padding included.
 	it("gives both segments equal inner padding in one equal-track control", async () => {
-		const { container } = render(AppBody, {
+		render(AppBody, {
 			artifactId: "app-1",
 			kind: "app",
 			title: "Habit tracker",
 			body: null,
 		});
 		await screen.findByRole("tab", { name: /Preview/ });
-		expect(container.querySelector(".app-seg")).not.toBeNull();
-		expect(container.querySelectorAll(".app-seg-tab")).toHaveLength(2);
-
-		// jsdom renders no stylesheet (see DocumentsList.test.ts's own note):
-		// the rule text is the only thing here that can pin the fix. The real
-		// geometry is measured by artifact-app.spec.ts in a browser.
-		const source = await import("./AppBody.svelte?raw");
-		const styleText =
-			source.default.match(/<style>([\s\S]*)<\/style>/)?.[1] ?? "";
-		const segRule = styleText.match(/\.app-seg\s*\{([^}]*)\}/)?.[1] ?? "";
-		expect(segRule).toMatch(/display:\s*inline-grid/);
-		expect(segRule).toMatch(/grid-auto-flow:\s*column/);
-		expect(segRule).toMatch(/grid-auto-columns:\s*1fr/);
-
-		const tabRule = styleText.match(/\.app-seg-tab\s*\{([^}]*)\}/)?.[1] ?? "";
-		expect(tabRule).toMatch(/padding:\s*0\.35rem 0\.7rem/);
-
-		// The track must not grow when the selected tab turns bold: each label
-		// stacks a hidden bold copy over its visible text, so the track is
-		// always the bold face's width and switching never shifts the control.
-		const labels = container.querySelectorAll(".app-seg-label");
-		expect(labels).toHaveLength(2);
-		for (const label of labels) {
-			expect(label.querySelector(".app-seg-label-visible")).not.toBeNull();
-			const bold = label.querySelector(".app-seg-label-bold");
-			expect(bold).not.toBeNull();
-			expect(bold?.getAttribute("aria-hidden")).toBe("true");
+		const control = screen.getByRole("tablist");
+		expect(control).toHaveClass("seg", "seg--equal");
+		const options = control.querySelectorAll(".seg-option");
+		expect(options).toHaveLength(2);
+		for (const tab of options) {
+			const label = tab.querySelector(".seg-label-stable");
+			expect(label?.getAttribute("data-label")).toBe(label?.textContent);
+			expect(tab.getAttribute("aria-controls")).toMatch(/^app-panel-/);
 		}
-		const labelRule =
-			styleText.match(/\.app-seg-label\s*\{([^}]*)\}/)?.[1] ?? "";
-		expect(labelRule).toMatch(/display:\s*inline-grid/);
-		const boldRule =
-			styleText.match(/\.app-seg-label-bold\s*\{([^}]*)\}/)?.[1] ?? "";
-		expect(boldRule).toMatch(/font-weight:\s*600/);
-		expect(boldRule).toMatch(/visibility:\s*hidden/);
-		expect(boldRule).toMatch(/height:\s*0/);
-		const selectedRule =
-			styleText.match(
-				/\.app-seg-tab\[aria-selected='true'\]\s*\{([^}]*)\}/,
-			)?.[1] ?? "";
-		expect(selectedRule).toMatch(/font-weight:\s*600/);
 	});
 
 	// Ruling 58: the highlighter loads ON DEMAND when the Code tab opens, not
@@ -883,16 +851,8 @@ describe("AppBody — regenerate", () => {
 		});
 		expect(trigger).toHaveClass("app-regen-trigger");
 
-		const here = path.dirname(fileURLToPath(import.meta.url));
-		const source = readFileSync(path.join(here, "AppBody.svelte"), "utf-8");
-		const styleText = source.match(/<style>([\s\S]*)<\/style>/)?.[1] ?? "";
-		const triggerRule =
-			styleText.match(/\.app-regen-trigger\s*\{([^}]*)\}/)?.[1] ?? "";
-		const neighbourRule =
-			styleText.match(/\.app-seg-tab\s*\{([^}]*)\}/)?.[1] ?? "";
-		const gapOf = (rule: string) => rule.match(/gap:\s*([^;]+);/)?.[1].trim();
-		expect(gapOf(triggerRule), "the trigger declares a gap").toBe("0.3rem");
-		expect(gapOf(triggerRule)).toBe(gapOf(neighbourRule));
+		expect(trigger).toHaveClass("btn-primary", "btn-sm");
+		expect(screen.getByRole("tablist")).toHaveClass("seg", "seg--sm");
 	});
 
 	// W7: the menu was visibly plainer than every other panel popover. Its

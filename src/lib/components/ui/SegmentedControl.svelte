@@ -1,4 +1,5 @@
 <script lang="ts" generics="Id extends string">
+import type { Snippet } from "svelte";
 import { spotlightTarget } from "$lib/actions/spotlight";
 import type { SpotlightId } from "$lib/app-places";
 
@@ -7,10 +8,24 @@ let {
 	value = $bindable(),
 	ariaLabel,
 	size = "default",
+	equal = false,
+	tabs = false,
+	testId,
+	option,
 	spotlight,
 	onChange,
 }: {
-	items: readonly { id: Id; label: string }[];
+	items: readonly {
+		id: Id;
+		label: string;
+		controlId?: string;
+		panelId?: string;
+		testId?: string;
+	}[];
+	equal?: boolean;
+	tabs?: boolean;
+	testId?: string;
+	option?: Snippet<[Id]>;
 	value: Id;
 	ariaLabel: string;
 	size?: "default" | "sm";
@@ -85,10 +100,12 @@ $effect(() => {
 	bind:this={track}
 	class="seg"
 	class:seg--sm={size === "sm"}
+	class:seg--equal={equal}
+	data-testid={testId}
 	class:seg--sliding={pill}
 	style:--seg-x={pill ? `${pill.x}px` : undefined}
 	style:--seg-w={pill ? `${pill.width}px` : undefined}
-	role="group"
+	role={tabs ? "tablist" : "group"}
 	aria-label={ariaLabel}
 	use:spotlightTarget={spotlight}
 >
@@ -96,10 +113,21 @@ $effect(() => {
 		<button
 			type="button"
 			class="seg-option"
-			aria-pressed={value === item.id}
+			role={tabs ? "tab" : undefined}
+			id={item.controlId}
+			data-testid={item.testId}
+			aria-controls={item.panelId}
+			aria-selected={tabs ? value === item.id : undefined}
+			aria-pressed={tabs ? undefined : value === item.id}
 			tabindex={index === Math.max(0, currentIndex) ? 0 : -1}
 			onclick={() => choose(item.id)}
 			onkeydown={(event) => navigate(event, index)}
-		>{item.label}</button>
+		>
+			{#if option}
+				{@render option(item.id)}
+			{:else}
+				{item.label}
+			{/if}
+		</button>
 	{/each}
 </div>
