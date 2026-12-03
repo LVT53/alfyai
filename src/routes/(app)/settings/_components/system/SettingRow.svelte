@@ -5,7 +5,10 @@
 import type { Snippet } from "svelte";
 import { Bolt, Pencil, RotateCcw } from "@lucide/svelte";
 import { t } from "$lib/i18n";
+import { readFieldRefusals } from "./field-refusals";
 import "./system.css";
+
+const refusal = readFieldRefusals();
 
 let {
 	label,
@@ -104,8 +107,8 @@ let {
 				{$t('admin.system.resetToDefault')}
 			</button>
 		{/if}
-		{#if error}
-			<p class="sys-error" role="alert">{error}</p>
+		{#if error || refusal?.(configKey)}
+			<p class="sys-error" role="alert">{error || refusal?.(configKey)}</p>
 		{/if}
 		{#if below}
 			{@render below()}

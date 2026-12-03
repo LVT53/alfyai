@@ -3,6 +3,8 @@ import { invalidate, pushState } from "$app/navigation";
 import { page } from "$app/state";
 import { ChevronLeft, Megaphone, Users } from "@lucide/svelte";
 import { untrack } from "svelte";
+import { ApiError } from "$lib/client/api/http";
+import { provideFieldRefusals } from "../settings/_components/system/field-refusals";
 import { updateAdminConfig } from "$lib/client/api/admin";
 import {
 	fetchAdminUsers,
@@ -113,14 +115,33 @@ let adminConfigSaved = $state<Record<string, string>>({});
 let adminSaving = $state(false);
 let adminError = $state(false);
 
+let rejected = $state<Record<string, { value: string; reason: string }>>({});
+const currentRefusals = $derived(
+	Object.fromEntries(
+		Object.entries(rejected).filter(([key, field]) => adminConfig[key] === field.value),
+	),
+);
+provideFieldRefusals((key) => currentRefusals[key]?.reason);
+function clearSaveError() {
+	adminError = false;
+	rejected = {};
+}
+
 async function saveAdminConfig(
 	patch: Record<string, string>,
 ): Promise<boolean> {
 	adminSaving = true;
-	adminError = false;
+	clearSaveError();
 	try {
 		await updateAdminConfig(patch);
-	} catch {
+	} catch (error) {
+		if (error instanceof ApiError && error.fieldErrors) {
+			rejected = Object.fromEntries(
+				Object.entries(error.fieldErrors).map(([key, reason]) => [
+					key, { value: patch[key], reason },
+				]),
+			);
+		}
 		adminError = true;
 		return false;
 	} finally {
@@ -254,8 +275,9 @@ $effect(() => {
 					availableModels={data.availableModels}
 					{adminSaving}
 					{adminError}
+					refusalReason={Object.values(currentRefusals)[0]?.reason}
 					onSaveAdminConfig={saveAdminConfig}
-					onDiscard={() => (adminError = false)}
+					onDiscard={clearSaveError}
 				/>
 			</div>
 			{#if usersMounted || current === "users"}

@@ -254,3 +254,5 @@ V12. The Board can shrink below 320 px in height, and the selection trigger can 
 V9. The terminal stream retains the personal-data decision on the live reply, including a saved reply after finalization failure. Three regression tests failed on the previous behavior. The three suites passed all 416 tests. The visual probe confirmed the note before and after reload across all eight cells.
 
 V19. The V12 minimum-height repair also clears the refusal bar from the chat card. A separate 320 px Hungarian touch regression tests the centre of Show. The review bar and chat card were inspected at 1440, 390 and 320 in both languages and themes.
+
+V21. Localized field errors pass through the admin config API and appear beside both the refused model and the save bar. Editing a rejected value clears the stale field reason. Twenty-two config API tests passed. A real cloud model was rejected in all eight local visual cells.

@@ -112,6 +112,9 @@ describe("PUT /api/admin/config validation", () => {
 		expect(await response.json()).toMatchObject({
 			error: "Choose an AlfyAI model for background processing.",
 			invalid: { TITLE_GEN_URL: { reason: "local-model-required" } },
+			fieldErrors: {
+				TITLE_GEN_URL: "Choose an AlfyAI model for background processing.",
+			},
 		});
 		expect(upserted).toEqual([]);
 		expect(deleted).toEqual([]);

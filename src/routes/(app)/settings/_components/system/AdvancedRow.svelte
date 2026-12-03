@@ -12,7 +12,10 @@ import { t, type I18nKey } from "$lib/i18n";
 import SecretField from "./SecretField.svelte";
 import Toggle from "$lib/components/ui/Toggle.svelte";
 import ValueField from "./ValueField.svelte";
+import { readFieldRefusals } from "./field-refusals";
 import "./system.css";
+
+const refusal = readFieldRefusals();
 
 let {
 	spec,
@@ -226,8 +229,8 @@ const localError = $derived.by(() => {
 			<p class="sys-help" data-testid={`advanced-unwired-note-${spec.key}`}>
 				{$t('admin.system.effect.unwiredNote')}
 			</p>
-		{:else if localError}
-			<p class="sys-error" role="alert">{localError}</p>
+		{:else if localError || refusal?.(spec.key)}
+			<p class="sys-error" role="alert">{localError || refusal?.(spec.key)}</p>
 		{/if}
 	</td>
 

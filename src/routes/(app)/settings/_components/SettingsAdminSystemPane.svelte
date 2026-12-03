@@ -83,6 +83,7 @@ let {
 	availableModels = [],
 	adminSaving = false,
 	adminError = false,
+	refusalReason = "",
 	current = "general",
 	onSelect,
 	onDirtyCounts,
@@ -106,6 +107,7 @@ let {
 	}>;
 	adminSaving?: boolean;
 	adminError?: boolean;
+	refusalReason?: string;
 	current?: SystemPageId | undefined;
 	onSelect?: (page: SystemPageId) => void;
 	onDirtyCounts?: (counts: Partial<Record<SystemPageId, number>>) => void;
@@ -1192,6 +1194,7 @@ function highlight(key: string) {
 			saving={adminSaving}
 			invalid={invalidKeys.length}
 			error={adminError}
+			{refusalReason}
 			onSave={() => void saveChanges()}
 			onDiscard={discardAll}
 		/>

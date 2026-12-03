@@ -219,16 +219,23 @@ test.describe("Admin System screen", () => {
 			const field = page.getByRole("combobox", {
 				name: /^Title Generator Model/,
 			});
+			const previous = await field.inputValue();
 			await field.selectOption(`provider:${providerId}`);
 			await page.getByTestId("system-save").click();
 
 			const bar = page.getByTestId("system-save-bar");
-			await expect(bar.getByRole("alert")).toHaveText(
-				"Couldn't save. Your changes are still here.",
-			);
+			const reason = "Choose an AlfyAI model for background processing.";
+			await expect(bar.getByRole("alert")).toHaveText(reason);
+			const inline = page
+				.locator('[data-config-key="TITLE_GEN_MODEL"]')
+				.getByRole("alert");
+			await expect(inline).toHaveText(reason);
 			await expect(bar).toHaveAttribute("data-pending", "1");
 			await expect(field).toHaveValue(`provider:${providerId}`);
 			await expect(page.getByTestId("system-save")).toBeEnabled();
+			await bar.getByRole("button", { name: "Discard", exact: true }).click();
+			await expect(field).toHaveValue(previous);
+			await expect(inline).toHaveCount(0);
 		} finally {
 			await fake.stop();
 			if (providerId) {

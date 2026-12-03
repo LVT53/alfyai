@@ -6,6 +6,7 @@ let {
 	saving,
 	invalid,
 	error,
+	refusalReason,
 	onSave,
 	onDiscard,
 }: {
@@ -13,6 +14,7 @@ let {
 	saving: boolean;
 	invalid: number;
 	error: boolean;
+	refusalReason: string;
 	onSave: () => void;
 	onDiscard: () => void;
 } = $props();
@@ -22,7 +24,7 @@ let {
 	<div class="toolbar-count">
 		<span role="status">{$t("admin.unsaved")}</span>
 		{#if error}
-			<p class="text-danger" role="alert">{$t("admin.saveFailed")}</p>
+			<p class="text-danger" role="alert">{refusalReason || $t("admin.saveFailed")}</p>
 		{/if}
 		{#if invalid > 0}
 			<p class="text-danger" role="alert">

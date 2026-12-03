@@ -147,14 +147,22 @@ export const PUT: RequestHandler = async (event) => {
 		// so a rejected key never leaves half an edit behind. `ignored` rides
 		// along on the failure too, so the caller learns about both problems
 		// from one response instead of discovering the second on the retry.
+		const localModelMessage =
+			settingsDict[event.locals.user.uiLanguage ?? "en"][
+				"admin.system.invalid.localModel"
+			];
 		return json(
 			{
-				error:
-					nonLocal.length > 0
-						? settingsDict[event.locals.user.uiLanguage ?? "en"][
-								"admin.system.invalid.localModel"
-							]
-						: `Invalid value for ${Object.keys(invalid).join(", ")}`,
+				error: nonLocal.length
+					? localModelMessage
+					: `Invalid value for ${Object.keys(invalid).join(", ")}`,
+				...(nonLocal.length
+					? {
+							fieldErrors: Object.fromEntries(
+								nonLocal.map((key) => [key, localModelMessage]),
+							),
+						}
+					: {}),
 				invalid,
 				...(ignoredKeys.length > 0 ? { ignored } : {}),
 			},
