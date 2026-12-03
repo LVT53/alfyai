@@ -306,3 +306,5 @@ Verification cleanup. Applied the repo formatter to the focus and field-error ch
 Release preparation. Biome checked 3,981 files with zero errors and five existing informational suggestions. The targeted Board and admin production run passed 22 checks. Claude's original glide regression passed three consecutive production runs.
 
 V1. The release found an old test coupled to the former kit recipe. The question card test follows the shared token and its browser test now measures the painted hover fill.
+
+Document walker. The release found a second tab-deletion assertion still using the superseded Hungarian noun. Exercise the approved wording through the delete flow.

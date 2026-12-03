@@ -168,7 +168,7 @@ test("deleting the second tab says its text joins the first tab", async ({
 	await shell.getByRole("button", { name: "Fül beállításai" }).click();
 	await page.getByRole("menuitem", { name: "Fül törlése" }).click();
 	await expect(page.getByRole("dialog")).toContainText(
-		"Törlöd ezt a lapot: „Budget”? A szövege az előző lapba kerül.",
+		"Törlöd a „Budget” nevű fület? A szövege az előző fülre kerül.",
 	);
 	await page.getByTestId("confirm-delete").click();
 	await expect(shell.locator(".document-editor-host")).toContainText("Prices.");
