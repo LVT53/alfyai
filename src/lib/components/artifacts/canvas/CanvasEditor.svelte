@@ -917,7 +917,7 @@ $effect(() => {
 
 let openCommentCount = $derived(
 	comments
-		? comments.openCount
+		? comments.visibleNotes.length
 		: loadedThreads.length,
 );
 $effect(() => {
