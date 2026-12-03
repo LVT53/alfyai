@@ -774,7 +774,10 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 		// $0.009 of $5.00 — the bar tracks the allowance consumed, not the
 		// money charged.
 		const fill = getByTestId("parallel-allowance-fill");
-		expect(Number.parseFloat(fill.style.width)).toBeCloseTo(0.18, 2);
+		expect(Number.parseFloat(fill.style.getPropertyValue("--w"))).toBeCloseTo(
+			0.18,
+			2,
+		);
 
 		expect(getByText("Counted as cost")).toBeInTheDocument();
 		expect(getByText("Free usage")).toBeInTheDocument();
@@ -808,7 +811,9 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 
 		await rerender({ activeTab: "parallel" });
 
-		expect(getByTestId("parallel-allowance-fill").style.width).toBe("100%");
+		expect(
+			getByTestId("parallel-allowance-fill").style.getPropertyValue("--w"),
+		).toBe("100%");
 	});
 
 	it("omits the Parallel API tab when there is no parallel data", () => {
@@ -1064,7 +1069,7 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 			await rerender({ activeTab: "toolsLatency" });
 
 			const pills = () =>
-				[...container.querySelectorAll(".kind-pill")].map(
+				[...container.querySelectorAll('[data-testid="analytics-kind"]')].map(
 					(node) => node.textContent?.trim() ?? "",
 				);
 			expect(pills()).toEqual(["Regenerate", "Edit & resend", "Click"]);
