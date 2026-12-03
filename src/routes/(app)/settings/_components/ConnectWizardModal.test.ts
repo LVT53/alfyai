@@ -1634,27 +1634,32 @@ describe("ConnectWizardModal", () => {
 	describe("OwnTracks device picker", () => {
 		it("names each device and says when it was last seen", async () => {
 			const now = Math.floor(Date.now() / 1000);
-			mockFetchOwnTracksDevices.mockResolvedValue([
-				{ otUser: "alice", otDevice: "phone", lastSeen: now - 240 },
-				{ otUser: "alice", otDevice: "tablet" },
-				{ otUser: "mira", otDevice: "phone", lastSeen: 1234 },
-			]);
+			mockFetchOwnTracksDevices.mockResolvedValue({
+				assignment: true,
+				devices: [
+					{ otUser: "alice", otDevice: "phone", lastSeen: now - 240 },
+					{ otUser: "alice", otDevice: "tablet" },
+					{ otUser: "alice", otDevice: "watch", lastSeen: 1234 },
+				],
+			});
 			render(ConnectWizardModal, baseProps({ provider: "owntracks" }));
 
 			await waitFor(() => {
 				expect(screen.getByLabelText("alice / phone")).toBeInTheDocument();
 			});
-			expect(screen.getByLabelText("mira / phone")).toBeInTheDocument();
-			expect(screen.getByText("mira")).toBeVisible();
+			expect(screen.getByLabelText("alice / watch")).toBeInTheDocument();
 			expect(screen.getByText("tablet")).toBeVisible();
 			expect(screen.getAllByText(/Last seen/)).toHaveLength(2);
 		});
 
 		it("starts with the picked device", async () => {
-			mockFetchOwnTracksDevices.mockResolvedValue([
-				{ otUser: "alice", otDevice: "phone" },
-				{ otUser: "alice", otDevice: "tablet" },
-			]);
+			mockFetchOwnTracksDevices.mockResolvedValue({
+				assignment: true,
+				devices: [
+					{ otUser: "alice", otDevice: "phone" },
+					{ otUser: "alice", otDevice: "tablet" },
+				],
+			});
 			mockStartOwnTracksConnect.mockResolvedValue({
 				connection: { id: "conn-ot", provider: "owntracks" },
 			});
@@ -1684,9 +1689,10 @@ describe("ConnectWizardModal", () => {
 
 		// A decision with one answer shouldn't leave the primary action disabled.
 		it("pre-selects a lone device", async () => {
-			mockFetchOwnTracksDevices.mockResolvedValue([
-				{ otUser: "alice", otDevice: "phone" },
-			]);
+			mockFetchOwnTracksDevices.mockResolvedValue({
+				assignment: true,
+				devices: [{ otUser: "alice", otDevice: "phone" }],
+			});
 			render(ConnectWizardModal, baseProps({ provider: "owntracks" }));
 			await waitFor(() => {
 				expect(screen.getByLabelText("alice / phone")).toBeChecked();
@@ -1716,9 +1722,10 @@ describe("ConnectWizardModal", () => {
 		});
 
 		it("shows the same not-set-up state when start returns 409, not a generic error", async () => {
-			mockFetchOwnTracksDevices.mockResolvedValue([
-				{ otUser: "alice", otDevice: "phone" },
-			]);
+			mockFetchOwnTracksDevices.mockResolvedValue({
+				assignment: true,
+				devices: [{ otUser: "alice", otDevice: "phone" }],
+			});
 			mockStartOwnTracksConnect.mockRejectedValue(
 				new ApiError("OwnTracks is not configured", { status: 409 }),
 			);
@@ -1749,9 +1756,10 @@ describe("ConnectWizardModal", () => {
 			render(ConnectWizardModal, baseProps({ provider: "owntracks" }));
 			const retry = await screen.findByRole("button", { name: "Try again" });
 
-			mockFetchOwnTracksDevices.mockResolvedValueOnce([
-				{ otUser: "alice", otDevice: "phone" },
-			]);
+			mockFetchOwnTracksDevices.mockResolvedValueOnce({
+				assignment: true,
+				devices: [{ otUser: "alice", otDevice: "phone" }],
+			});
 			await fireEvent.click(retry);
 			await waitFor(() => {
 				expect(screen.getByLabelText("alice / phone")).toBeInTheDocument();

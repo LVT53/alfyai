@@ -292,7 +292,11 @@ const connectionsDict = {
 		"connections.wizard.owntracks.notConfigured":
 			"OwnTracks isn't configured on this server. Ask your administrator to set the OwnTracks Recorder URL.",
 		"connections.wizard.owntracks.empty":
-			"No devices found on the OwnTracks recorder yet.",
+			"No devices are available under your assigned OwnTracks user yet.",
+		"connections.owntracks.noneAssigned":
+			"No device is assigned to you yet. Ask your admin.",
+		"connections.owntracks.deviceUnavailable":
+			"This device is no longer available. Choose another device.",
 		"connections.wizard.owntracks.deviceOption": "{otUser} / {otDevice}",
 
 		"connections.wizard.contacts.notAvailable":
@@ -1186,7 +1190,11 @@ const connectionsDict = {
 		"connections.wizard.owntracks.notConfigured":
 			"Az OwnTracks nincs beállítva ezen a szerveren. Kérd meg a rendszergazdát, hogy állítsa be az OwnTracks Recorder URL-t.",
 		"connections.wizard.owntracks.empty":
-			"Még nem található eszköz az OwnTracks rekorderen.",
+			"A hozzád rendelt OwnTracks-felhasználóhoz még nem érhető el eszköz.",
+		"connections.owntracks.noneAssigned":
+			"Még nincs hozzád rendelt eszköz. Szólj az adminnak.",
+		"connections.owntracks.deviceUnavailable":
+			"Ez az eszköz már nem érhető el. Válassz másik eszközt.",
 		"connections.wizard.owntracks.deviceOption": "{otUser} / {otDevice}",
 
 		"connections.wizard.contacts.notAvailable":

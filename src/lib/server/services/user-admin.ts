@@ -12,6 +12,7 @@ import {
 	messages,
 	sessions,
 	usageEvents,
+	userConnections,
 	users,
 } from "$lib/server/db/schema";
 import type { UserRole } from "$lib/server/services/auth-types";
@@ -270,6 +271,7 @@ export async function listManagedUsers(
 				twoStepSince: twoStepByUser.get(row.id)?.since?.getTime() ?? null,
 				backupCodesLeft: twoStepByUser.get(row.id)?.backupCodesLeft ?? 0,
 				explicitPictureFilterExempt: row.explicitPictureFilterExempt === true,
+				owntracksUser: row.owntracksUser,
 				lastActiveAt: row.lastSeenAt
 					? Number(row.lastSeenAt)
 					: Number(row.createdAt),
@@ -410,6 +412,51 @@ export async function setManagedUserExplicitPictureFilterExempt(
 	return updated;
 }
 
+export async function setManagedUserOwnTracksUser(
+	targetUserId: string,
+	owntracksUser: string | null,
+	executor: QueryExecutor = queryExecutor,
+): Promise<AdminManagedUserSummary> {
+	executor.db.transaction((tx) => {
+		const target = tx
+			.select({ owntracksUser: users.owntracksUser })
+			.from(users)
+			.where(eq(users.id, targetUserId))
+			.get();
+		if (!target || targetUserId === DETACHED_SHARED_CONTENT_OWNER_ID)
+			throw new Error("User not found.");
+		if (target.owntracksUser === owntracksUser) return;
+		const now = new Date();
+		tx.update(users)
+			.set({ owntracksUser, updatedAt: now })
+			.where(eq(users.id, targetUserId))
+			.run();
+		// Invalidate old bindings and release their claims in the same commit.
+		// Existing connection names and home settings survive a later reconnect.
+		tx.update(userConnections)
+			.set({
+				configJson: sql`json_remove(${userConnections.configJson}, '$.bindingVerified')`,
+				status: "needs_reauth",
+				statusDetail: null,
+				statusChangedAt: now,
+				updatedAt: now,
+			})
+			.where(
+				and(
+					eq(userConnections.userId, targetUserId),
+					eq(userConnections.provider, "owntracks"),
+				),
+			)
+			.run();
+	});
+
+	const updated = (await listManagedUsers(executor)).find(
+		(user) => user.id === targetUserId,
+	);
+	if (!updated) throw new Error("User was updated but could not be reloaded.");
+	return updated;
+}
+
 export async function revokeManagedUserSessions(
 	targetUserId: string,
 	executor: QueryExecutor = queryExecutor,
@@ -480,5 +527,6 @@ export interface AdminManagedUserSummary {
 	backupCodesLeft: number;
 	/** An admin exempted the person from the explicit-picture filter. */
 	explicitPictureFilterExempt: boolean;
+	owntracksUser: string | null;
 	lastActiveAt: number | null;
 }

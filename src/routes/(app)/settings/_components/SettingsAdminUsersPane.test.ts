@@ -32,6 +32,7 @@ function user(
 		twoStepSince: null,
 		backupCodesLeft: 0,
 		explicitPictureFilterExempt: false,
+		owntracksUser: null,
 		...overrides,
 	} as AdminManagedUserSummary;
 }
@@ -84,6 +85,7 @@ function renderPane(props: Record<string, unknown> = {}) {
 			onDeleteUser: vi.fn(),
 			onRevokeSessions: vi.fn(),
 			onSetExplicitPictureFilterExempt: vi.fn(),
+			onSetOwnTracksUser: vi.fn(),
 			adminHasTwoStep: false,
 			onResetTwoStep: vi.fn().mockResolvedValue(undefined),
 			...props,

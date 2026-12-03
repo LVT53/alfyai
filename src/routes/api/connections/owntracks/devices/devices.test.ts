@@ -38,18 +38,22 @@ function makeEvent(): Parameters<typeof import("./+server").GET>[0] {
 }
 
 describe("GET /api/connections/owntracks/devices", () => {
-	it("returns the (otUser, otDevice) pairs from owntracksListDevices as { devices }", async () => {
+	it("returns the (otUser, otDevice) pairs from owntracksListDevices with the assignment state", async () => {
 		const { GET } = await import("./+server");
-		listDevicesMock.mockResolvedValueOnce([
-			{ otUser: "alice_ot", otDevice: "phone" },
-			{ otUser: "alice_ot", otDevice: "watch" },
-		]);
+		listDevicesMock.mockResolvedValueOnce({
+			assignment: true,
+			devices: [
+				{ otUser: "alice_ot", otDevice: "phone" },
+				{ otUser: "alice_ot", otDevice: "watch" },
+			],
+		});
 
 		const response = await GET(makeEvent());
 		const data = await response.json();
 
 		expect(response.status).toBe(200);
 		expect(data).toEqual({
+			assignment: true,
 			devices: [
 				{ otUser: "alice_ot", otDevice: "phone" },
 				{ otUser: "alice_ot", otDevice: "watch" },

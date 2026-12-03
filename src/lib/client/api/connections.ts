@@ -414,13 +414,15 @@ export type OwnTracksDevice = {
 };
 
 // GET /api/connections/owntracks/devices — src/routes/api/connections/owntracks/devices/+server.ts
-export async function fetchOwnTracksDevices(): Promise<OwnTracksDevice[]> {
-	const { devices } = await requestJson<{ devices: OwnTracksDevice[] }>(
+export async function fetchOwnTracksDevices(): Promise<{
+	assignment: boolean;
+	devices: OwnTracksDevice[];
+}> {
+	return requestJson<{ assignment: boolean; devices: OwnTracksDevice[] }>(
 		"/api/connections/owntracks/devices",
 		undefined,
 		"Failed to list OwnTracks devices",
 	);
-	return devices;
 }
 
 export type NextcloudFolderSuggestion = { path: string; name: string };

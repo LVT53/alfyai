@@ -7,19 +7,12 @@ import {
 } from "$lib/server/services/connections/providers/owntracks";
 import type { RequestHandler } from "./$types";
 
-// GET /api/connections/owntracks/devices — lists every (otUser, otDevice)
-// pair the on-box recorder knows about, so the client can present a picker
-// for the user to self-select "which device is mine". This is a CONNECT-time
-// listing only; it never reads/returns any location data, and the isolation
-// guarantee (a user can only ever read the device they bind to) is enforced
-// later, at read time, by owntracksLastLocation/owntracksLocationHistory —
-// not by restricting this list.
+// GET lists only devices from the caller’s assigned OwnTracks user.
 export const GET: RequestHandler = async (event) => {
 	const user = requireApiUser(event);
 
 	try {
-		const devices = await owntracksListDevices(user.id);
-		return json({ devices });
+		return json(await owntracksListDevices(user.id));
 	} catch (err) {
 		const status =
 			err instanceof OwnTracksError && err.code === "not_configured"

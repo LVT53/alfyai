@@ -2,7 +2,7 @@ import { json } from "@sveltejs/kit";
 import { requireApiUser } from "$lib/server/api/auth";
 import { requireOwnedConnection } from "$lib/server/api/ownership";
 import { createJsonErrorResponse } from "$lib/server/api/responses";
-import { updateConnection } from "$lib/server/services/connections/store";
+import { saveOwnTracksHome } from "$lib/server/services/connections/store";
 import type { RequestHandler } from "./$types";
 
 interface OwnTracksHomeBody {
@@ -44,7 +44,6 @@ export const PATCH: RequestHandler = async (event) => {
 	if (!owned.ok) {
 		return owned.response;
 	}
-	const connection = owned.connection;
 
 	let body: OwnTracksHomeBody;
 	try {
@@ -67,12 +66,7 @@ export const PATCH: RequestHandler = async (event) => {
 		);
 	}
 
-	const nextConfig: Record<string, unknown> = { ...connection.config };
-
-	if (latIsNull && lonIsNull) {
-		delete nextConfig.homeLat;
-		delete nextConfig.homeLon;
-	} else {
+	if (!latIsNull) {
 		if (typeof rawLat !== "number" || !Number.isFinite(rawLat)) {
 			return createJsonErrorResponse("homeLat must be a number", 400);
 		}
@@ -91,11 +85,12 @@ export const PATCH: RequestHandler = async (event) => {
 				400,
 			);
 		}
-		nextConfig.homeLat = rawLat;
-		nextConfig.homeLon = rawLon;
 	}
 
-	const updated = await updateConnection(userId, id, { config: nextConfig });
+	const updated = saveOwnTracksHome(userId, id, {
+		homeLat: typeof rawLat === "number" ? rawLat : null,
+		homeLon: typeof rawLon === "number" ? rawLon : null,
+	});
 	if (!updated) {
 		return createJsonErrorResponse("Connection not found", 404);
 	}

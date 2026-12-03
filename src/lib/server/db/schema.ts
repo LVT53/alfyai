@@ -25,6 +25,7 @@ export const users = sqliteTable("users", {
 	email: text("email").notNull().unique(),
 	passwordHash: text("password_hash").notNull(),
 	name: text("name"),
+	owntracksUser: text("owntracks_user"),
 	role: text("role").notNull().default("user"),
 	preferredModel: text("preferred_model").notNull().default("model1"),
 	modelPreferenceMode: text("model_preference_mode"),
@@ -2940,6 +2941,13 @@ export const userConnections = sqliteTable(
 		userProviderAccountUniqueIdx: uniqueIndex(
 			"user_connections_user_provider_account_unique",
 		).on(table.userId, table.provider, table.accountIdentifier),
+		owntracksDeviceUniqueIdx: uniqueIndex(
+			"user_connections_owntracks_device_unique",
+		)
+			.on(table.accountIdentifier)
+			.where(
+				sql`provider = 'owntracks' AND json_extract(config_json, '$.bindingVerified') = 1`,
+			),
 		userIdx: index("user_connections_user_idx").on(table.userId),
 	}),
 );

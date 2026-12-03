@@ -17,7 +17,7 @@ export const POST: RequestHandler = (event) =>
 		fallbackError: "Failed to connect to OwnTracks",
 		// not_configured (no recorder configured server-side) is a 409 here; the
 		// base ladder handles invalid_config -> 400 and everything else -> 502.
-		errorStatusOverrides: { not_configured: 409 },
+		errorStatusOverrides: { not_configured: 409, device_unavailable: 403 },
 		parse: (body) => {
 			const otUser = typeof body.otUser === "string" ? body.otUser.trim() : "";
 			const otDevice =

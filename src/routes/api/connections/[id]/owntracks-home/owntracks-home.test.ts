@@ -10,17 +10,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("$lib/server/services/connections/store", () => ({
 	getConnection: vi.fn(),
-	updateConnection: vi.fn(),
+	saveOwnTracksHome: vi.fn(),
 }));
 
 import {
 	getConnection,
-	updateConnection,
+	saveOwnTracksHome,
 } from "$lib/server/services/connections/store";
 import { PATCH } from "./+server";
 
 const mockGetConnection = getConnection as ReturnType<typeof vi.fn>;
-const mockUpdateConnection = updateConnection as ReturnType<typeof vi.fn>;
+const mockSaveOwnTracksHome = saveOwnTracksHome as ReturnType<typeof vi.fn>;
 
 const ownTracksConnection = {
 	id: "conn-ot",
@@ -64,7 +64,7 @@ describe("PATCH /api/connections/[id]/owntracks-home", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		mockGetConnection.mockResolvedValue(ownTracksConnection);
-		mockUpdateConnection.mockResolvedValue({
+		mockSaveOwnTracksHome.mockReturnValue({
 			...ownTracksConnection,
 			config: {
 				otUser: "alice_ot",
@@ -83,7 +83,7 @@ describe("PATCH /api/connections/[id]/owntracks-home", () => {
 
 		expect(response.status).toBe(404);
 		expect(data.error).toBeTruthy();
-		expect(mockUpdateConnection).not.toHaveBeenCalled();
+		expect(mockSaveOwnTracksHome).not.toHaveBeenCalled();
 	});
 
 	it("returns 400 for a non-owntracks connection", async () => {
@@ -96,7 +96,7 @@ describe("PATCH /api/connections/[id]/owntracks-home", () => {
 		const response = await PATCH(makeEvent({ homeLat: 47.5, homeLon: 19.05 }));
 
 		expect(response.status).toBe(400);
-		expect(mockUpdateConnection).not.toHaveBeenCalled();
+		expect(mockSaveOwnTracksHome).not.toHaveBeenCalled();
 	});
 
 	it("returns 400 on invalid JSON body", async () => {
@@ -123,7 +123,7 @@ describe("PATCH /api/connections/[id]/owntracks-home", () => {
 	])("returns 400 for out-of-range lat/lon (%d, %d)", async (lat, lon) => {
 		const response = await PATCH(makeEvent({ homeLat: lat, homeLon: lon }));
 		expect(response.status).toBe(400);
-		expect(mockUpdateConnection).not.toHaveBeenCalled();
+		expect(mockSaveOwnTracksHome).not.toHaveBeenCalled();
 	});
 
 	it("returns 400 for non-numeric lat/lon", async () => {
@@ -131,27 +131,27 @@ describe("PATCH /api/connections/[id]/owntracks-home", () => {
 			makeEvent({ homeLat: "47.5", homeLon: 19.05 }),
 		);
 		expect(response.status).toBe(400);
-		expect(mockUpdateConnection).not.toHaveBeenCalled();
+		expect(mockSaveOwnTracksHome).not.toHaveBeenCalled();
 	});
 
 	it("returns 400 when only one of homeLat/homeLon is provided (mixed set/unset)", async () => {
 		const response = await PATCH(makeEvent({ homeLat: 47.5, homeLon: null }));
 		expect(response.status).toBe(400);
-		expect(mockUpdateConnection).not.toHaveBeenCalled();
+		expect(mockSaveOwnTracksHome).not.toHaveBeenCalled();
 	});
 
 	it("sets homeLat/homeLon, merging with the existing otUser/otDevice config (not clobbering it)", async () => {
 		const response = await PATCH(makeEvent({ homeLat: 47.5, homeLon: 19.05 }));
 
 		expect(response.status).toBe(200);
-		expect(mockUpdateConnection).toHaveBeenCalledWith("owner-user", "conn-ot", {
-			config: {
-				otUser: "alice_ot",
-				otDevice: "phone",
+		expect(mockSaveOwnTracksHome).toHaveBeenCalledWith(
+			"owner-user",
+			"conn-ot",
+			{
 				homeLat: 47.5,
 				homeLon: 19.05,
 			},
-		});
+		);
 	});
 
 	it("clears homeLat/homeLon when both are sent as null, preserving otUser/otDevice", async () => {
@@ -168,9 +168,20 @@ describe("PATCH /api/connections/[id]/owntracks-home", () => {
 		const response = await PATCH(makeEvent({ homeLat: null, homeLon: null }));
 
 		expect(response.status).toBe(200);
-		expect(mockUpdateConnection).toHaveBeenCalledWith("owner-user", "conn-ot", {
-			config: { otUser: "alice_ot", otDevice: "phone" },
-		});
+		expect(mockSaveOwnTracksHome).toHaveBeenCalledWith(
+			"owner-user",
+			"conn-ot",
+			{
+				homeLat: null,
+				homeLon: null,
+			},
+		);
+	});
+
+	it("rejects a home update after the device's binding is no longer authorized", async () => {
+		mockSaveOwnTracksHome.mockReturnValue(null);
+		const response = await PATCH(makeEvent({ homeLat: 47.5, homeLon: 19.05 }));
+		expect(response.status).toBe(404);
 	});
 
 	it("never includes ciphertext fields in the response body", async () => {

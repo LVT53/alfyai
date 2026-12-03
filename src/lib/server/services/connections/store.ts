@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import { db } from "$lib/server/db";
 import type { ConnectionProvider } from "$lib/server/db/schema";
-import { userConnections } from "$lib/server/db/schema";
+import { userConnections, users } from "$lib/server/db/schema";
 import {
 	enabledPlexCategories,
 	PLEX_CATEGORIES,
@@ -212,6 +212,145 @@ export async function createConnection(params: {
 		})
 		.returning();
 	return toPublic(row);
+}
+
+export function assignedOwnTracksUser(userId: string): string | null {
+	return (
+		db
+			.select({ name: users.owntracksUser })
+			.from(users)
+			.where(eq(users.id, userId))
+			.get()?.name ?? null
+	);
+}
+
+function verifiedOwnTracksBinding() {
+	return sql`provider = 'owntracks' AND json_extract(config_json, '$.bindingVerified') = 1`;
+}
+
+export function otherOwnTracksDeviceClaims(
+	userId: string,
+	otUser: string,
+): Set<string> {
+	const claims = db
+		.select({ identifier: userConnections.accountIdentifier })
+		.from(userConnections)
+		.where(
+			and(
+				verifiedOwnTracksBinding(),
+				ne(userConnections.userId, userId),
+				sql`json_extract(${userConnections.configJson}, '$.otUser') = ${otUser}`,
+			),
+		)
+		.all();
+	return new Set(claims.map(({ identifier }) => identifier));
+}
+
+export function bindOwnTracksDevice(params: {
+	userId: string;
+	otUser: string;
+	otDevice: string;
+	label?: string;
+}): ConnectionPublic | "unassigned" | "unavailable" {
+	const { userId, otUser, otDevice, label } = params;
+	const accountIdentifier = `${otUser}/${otDevice}`;
+	return db.transaction((tx) => {
+		const user = tx
+			.select({ name: users.owntracksUser })
+			.from(users)
+			.where(eq(users.id, userId))
+			.get();
+		if (user?.name !== otUser) return "unassigned";
+		const claimed = tx
+			.select({ id: userConnections.id })
+			.from(userConnections)
+			.where(
+				and(
+					verifiedOwnTracksBinding(),
+					ne(userConnections.userId, userId),
+					eq(userConnections.accountIdentifier, accountIdentifier),
+				),
+			)
+			.get();
+		if (claimed) return "unavailable";
+		const existing = tx
+			.select()
+			.from(userConnections)
+			.where(
+				and(
+					eq(userConnections.userId, userId),
+					eq(userConnections.provider, "owntracks"),
+					eq(userConnections.accountIdentifier, accountIdentifier),
+				),
+			)
+			.get();
+		const config = {
+			...(existing ? toPublic(existing).config : {}),
+			otUser,
+			otDevice,
+			bindingVerified: true,
+		};
+		const now = new Date();
+		const row = existing
+			? tx
+					.update(userConnections)
+					.set({
+						label: label ?? existing.label,
+						configJson: JSON.stringify(config),
+						status: "connected",
+						statusDetail: null,
+						statusChangedAt:
+							existing.status === "connected" ? existing.statusChangedAt : now,
+						updatedAt: now,
+					})
+					.where(scoped(userId, existing.id))
+					.returning()
+					.get()
+			: tx
+					.insert(userConnections)
+					.values({
+						id: randomUUID(),
+						userId,
+						provider: "owntracks",
+						label: label ?? "OwnTracks",
+						accountIdentifier,
+						status: "connected",
+						capabilitiesJson: '["location"]',
+						configJson: JSON.stringify(config),
+						createdAt: now,
+						updatedAt: now,
+					})
+					.returning()
+					.get();
+		return toPublic(row);
+	});
+}
+
+export function saveOwnTracksHome(
+	userId: string,
+	id: string,
+	home: { homeLat: number | null; homeLon: number | null },
+): ConnectionPublic | null {
+	const row = db
+		.update(userConnections)
+		.set({
+			configJson: sql`json_patch(${userConnections.configJson}, ${JSON.stringify(home)})`,
+			updatedAt: new Date(),
+		})
+		.where(
+			and(
+				scoped(userId, id),
+				verifiedOwnTracksBinding(),
+				sql`
+		json_extract(${userConnections.configJson}, '$.otUser') = (
+			SELECT ${users.owntracksUser} FROM ${users} WHERE ${users.id} = ${userId}
+		)
+	`,
+			),
+		)
+		.returning()
+		.get();
+	return row ? toPublic(row) : null;
 }
 
 // Looks up a connection by its natural key (matches the

@@ -687,6 +687,7 @@ const submitEmail = (event: Event) => {
 let otLoading = $state(false);
 let otLoadError = $state("");
 let otNotConfigured = $state(false);
+let otHasAssignment = $state(true);
 let otDevices = $state<OwnTracksDevice[]>([]);
 let otSelectedKey = $state<string | null>(null);
 
@@ -699,7 +700,10 @@ async function loadOwnTracksDevices() {
 	otLoadError = "";
 	otNotConfigured = false;
 	try {
-		otDevices = await fetchOwnTracksDevices();
+		const { assignment, devices } = await fetchOwnTracksDevices();
+		otHasAssignment = assignment;
+		otDevices = devices;
+		otSelectedKey = null;
 		// One device and nothing to choose between: pre-select it so the
 		// primary action isn't disabled for a decision with one answer.
 		if (otDevices.length === 1) otSelectedKey = deviceKey(otDevices[0]);
@@ -739,6 +743,12 @@ async function submitOwnTracks(event: Event) {
 		// error the user can do nothing with.
 		if (err instanceof ApiError && err.status === 409) {
 			otNotConfigured = true;
+		} else if (err instanceof ApiError && err.status === 403) {
+			await loadOwnTracksDevices();
+			if (otHasAssignment && otDevices.length > 0) {
+				errorText = $t("connections.owntracks.deviceUnavailable");
+				errorDetailOpen = true;
+			}
 		} else {
 			setError(err);
 		}
@@ -1152,7 +1162,7 @@ const providerName = $derived(
 						</button>
 					</div>
 				{:else if otDevices.length === 0}
-					<p class="wizard-help">{$t('connections.wizard.owntracks.empty')}</p>
+					<p class="wizard-help">{$t(otHasAssignment ? 'connections.wizard.owntracks.empty' : 'connections.owntracks.noneAssigned')}</p>
 					<div class="wizard-foot">
 						<span class="wizard-foot-spacer"></span>
 						<button type="button" class="btn-secondary w-full sm:w-auto" onclick={onClose}>

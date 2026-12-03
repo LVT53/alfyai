@@ -460,7 +460,9 @@ describe("fetchNextcloudFolders", () => {
 describe("fetchOwnTracksDevices / startOwnTracksConnect", () => {
 	it("lists (otUser, otDevice) pairs", async () => {
 		const devices = [{ otUser: "alice", otDevice: "phone" }];
-		const fetchMock = vi.fn(async () => jsonResponse({ devices }));
+		const fetchMock = vi.fn(async () =>
+			jsonResponse({ assignment: true, devices }),
+		);
 		vi.stubGlobal("fetch", fetchMock);
 
 		const result = await fetchOwnTracksDevices();
@@ -468,7 +470,7 @@ describe("fetchOwnTracksDevices / startOwnTracksConnect", () => {
 		expect(fetchMock).toHaveBeenCalledWith(
 			"/api/connections/owntracks/devices",
 		);
-		expect(result).toEqual(devices);
+		expect(result).toEqual({ assignment: true, devices });
 	});
 
 	it("throws with a 409 status when the recorder isn't configured", async () => {
