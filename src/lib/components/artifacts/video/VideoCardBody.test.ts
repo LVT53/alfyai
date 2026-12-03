@@ -212,9 +212,7 @@ describe("VideoCardBody, when the clip is ready", () => {
 
 	it("downloads the clip itself from More, and says History is not shown for a clip yet", async () => {
 		render(VideoCardBody, { card: card(take({ clip: clip() })) });
-		await fireEvent.click(
-			screen.getByRole("button", { name: "More", exact: true }),
-		);
+		await fireEvent.click(screen.getByRole("button", { name: "More" }));
 		const menu = await screen.findByTestId("video-card-menu");
 		expect(menu).toHaveAccessibleName("Harbour at dawn");
 		const history = within(menu).getByTestId("video-card-history");
@@ -240,9 +238,7 @@ describe("VideoCardBody, when the clip is ready", () => {
 			clip: null,
 		});
 		const { rerender } = render(VideoCardBody, { card: card(making) });
-		await fireEvent.click(
-			screen.getByRole("button", { name: "More", exact: true }),
-		);
+		await fireEvent.click(screen.getByRole("button", { name: "More" }));
 		const menu = await screen.findByTestId("video-card-menu");
 		const gifRow = within(menu).getByTestId("video-card-download-gif");
 		expect(gifRow).toHaveTextContent("Download as GIF");
@@ -265,9 +261,7 @@ describe("VideoCardBody, when the clip is ready", () => {
 
 	it("downloads the clip as a GIF from More, with the item's own scope", async () => {
 		render(VideoCardBody, { card: card(take({ clip: clip() })) });
-		await fireEvent.click(
-			screen.getByRole("button", { name: "More", exact: true }),
-		);
+		await fireEvent.click(screen.getByRole("button", { name: "More" }));
 		const menu = await screen.findByTestId("video-card-menu");
 		await fireEvent.click(within(menu).getByTestId("video-card-download-gif"));
 		expect(downloadAuthenticatedBlob).toHaveBeenCalledWith(
@@ -286,9 +280,7 @@ describe("VideoCardBody, when the clip is ready", () => {
 			}),
 		);
 		render(VideoCardBody, { card: card(take({ clip: clip() })) });
-		await fireEvent.click(
-			screen.getByRole("button", { name: "More", exact: true }),
-		);
+		await fireEvent.click(screen.getByRole("button", { name: "More" }));
 		const menu = await screen.findByTestId("video-card-menu");
 		const gifRow = within(menu).getByTestId("video-card-download-gif");
 		const mp4Row = within(menu).getByTestId("video-card-download");
@@ -301,9 +293,10 @@ describe("VideoCardBody, when the clip is ready", () => {
 
 		answer(false);
 		await vi.waitFor(() =>
-			expect(
-				screen.getByRole("button", { name: "More", exact: true }),
-			).toHaveAttribute("aria-expanded", "false"),
+			expect(screen.getByRole("button", { name: "More" })).toHaveAttribute(
+				"aria-expanded",
+				"false",
+			),
 		);
 		expect(showToast).toHaveBeenCalledWith({
 			type: "error",
@@ -443,9 +436,7 @@ describe("VideoCardBody, when it cannot play", () => {
 		);
 		expect(screen.queryByTestId("video-player-media")).toBeNull();
 		expect(screen.getByTestId("video-card-another")).toBeDisabled();
-		expect(
-			screen.getByRole("button", { name: "More", exact: true }),
-		).toBeDisabled();
+		expect(screen.getByRole("button", { name: "More" })).toBeDisabled();
 		expect(screen.queryByTestId("video-card-retry")).toBeNull();
 	});
 
@@ -471,9 +462,7 @@ describe("VideoCardBody, when it cannot play", () => {
 	it("speaks Hungarian for the GIF row", async () => {
 		uiLanguage.set("hu");
 		render(VideoCardBody, { card: card(take({ clip: clip() })) });
-		await fireEvent.click(
-			screen.getByRole("button", { name: "Továbbiak", exact: true }),
-		);
+		await fireEvent.click(screen.getByRole("button", { name: "Továbbiak" }));
 		const menu = await screen.findByTestId("video-card-menu");
 		expect(
 			within(menu).getByTestId("video-card-download-gif"),

@@ -1381,7 +1381,6 @@ describe("ToolActivityRow, a picture card whose Image is gone (plan 2b T2)", () 
 		expect(
 			within(getByTestId("artifact-card")).getByRole("button", {
 				name: "More",
-				exact: true,
 				hidden: true,
 			}),
 		).toBeDisabled();
