@@ -106,6 +106,10 @@ test.describe("the panel list's gallery (Task 22b)", () => {
 		await expect(panelList(page).getByTestId("artifact-row")).toHaveCount(0);
 		const tiles = grid(page).getByTestId("artifact-panel-grid-tile");
 		await expect(tiles).toHaveCount(4);
+		await page.keyboard.press("Tab");
+		await tiles.first().focus();
+		await expect(tiles.first()).toHaveCSS("outline-style", "solid");
+		await expect(tiles.first()).toHaveCSS("outline-width", "2px");
 		for (const square of await grid(page).locator(".item-grid-picture").all()) {
 			const box = await square.boundingBox();
 			expect(
