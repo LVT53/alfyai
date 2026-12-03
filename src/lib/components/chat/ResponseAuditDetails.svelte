@@ -279,11 +279,12 @@ function buildPrimaryRows(): AuditRow[] {
 		width: min(20rem, calc(100vw - 2rem));
 		max-height: min(72vh, 32rem);
 		overflow-y: auto;
+		/* The kit's rich tooltip: `.tooltip-bubble.tooltip-bubble--rich`. */
 		border: 1px solid var(--border-default);
-		border-radius: var(--radius-md);
+		border-radius: var(--radius-control-sm);
 		background: var(--surface-overlay);
-		box-shadow: var(--shadow-lg);
-		padding: var(--space-sm) var(--space-md);
+		box-shadow: var(--shadow-pop);
+		padding: 0.65rem 0.75rem;
 		font-family: var(--font-sans);
 		color: var(--text-primary);
 	}

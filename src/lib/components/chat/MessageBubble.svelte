@@ -2277,6 +2277,18 @@ function sendFollowUp(question: string) {
 		color: var(--text-primary);
 	}
 
+	/* The Info button opens a bubble, as the kit's tooltip triggers do: it reads as a
+	   "what is this?" control (`cursor: help`), and a tapped-open bubble keeps the
+	   hover wash on its button. */
+	.copy-action-row :global(.info-button) {
+		cursor: help;
+	}
+
+	.copy-action-row :global(.info-button[aria-expanded="true"]) {
+		background-color: var(--surface-elevated);
+		color: var(--text-primary);
+	}
+
 	/* Touch devices keep a real 44px hit target (the app-wide convention —
 	   see DocumentWorkspace / MobileDocumentsSheet), the visual glyph
 	   unchanged. */
