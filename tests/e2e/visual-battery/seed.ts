@@ -23,6 +23,8 @@ import * as canvasBody from "../../../src/lib/shared/artifacts/canvas-body";
 import { SHIPPED_ARTIFACT_TOUR_TYPES } from "../../../src/lib/shared/artifacts/tours";
 import * as art from "../artifact-tours-helpers";
 export const fixturePassword = randomUUID();
+export const pictureHistoryPrompt =
+	"Draw the river at dusk with three amber lamps.";
 const PASSWORD = fixturePassword;
 const T0 = Date.now();
 const TEXT = {
@@ -290,6 +292,7 @@ async function seedItemsChat(
 			await art.seedImageItem(user, id, {
 				title: "Danube at dusk",
 				versions: 3,
+				decorate: () => ({ prompt: pictureHistoryPrompt }),
 			})
 		).artifactId;
 	const assistantMessageId = randomUUID();

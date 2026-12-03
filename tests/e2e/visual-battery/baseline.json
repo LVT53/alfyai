@@ -459,6 +459,11 @@
 		"R1 div[data-testid=\"file-production-output\"] > button.file-open > span.file-card-text > span.file-name itinerary.pdf",
 		"R11 button[data-testid=\"artifact-history-button\"] > span.artifact-panel-header-history-when "
 	],
+	"1024-light-hu/art-image-history~prompt": [
+		"R1 div[data-testid=\"file-production-output\"] > button.file-open > span.file-card-text > span.file-name itinerary.pdf",
+		"R11 button[data-testid=\"artifact-history-button\"] > span.artifact-panel-header-history-when ",
+		"R11 button[data-testid=\"history-restore\"] "
+	],
 	"1024-light-hu/art-image-marks": [
 		"R1 div[data-testid=\"file-production-output\"] > button.file-open > span.file-card-text > span.file-name itinerary.pdf",
 		"R11 button[data-testid=\"image-body-after\"] "
@@ -1282,6 +1287,10 @@
 	"1440-light-en/art-image-history": [
 		"R11 button[data-testid=\"artifact-history-button\"] > span.artifact-panel-header-history-when "
 	],
+	"1440-light-en/art-image-history~prompt": [
+		"R11 button[data-testid=\"artifact-history-button\"] > span.artifact-panel-header-history-when ",
+		"R11 button[data-testid=\"history-restore\"] "
+	],
 	"1440-light-en/art-image-marks": [
 		"R11 button[data-testid=\"image-body-after\"] "
 	],
@@ -2004,6 +2013,10 @@
 		"R11 p#c1-text "
 	],
 	"320-dark-hu/art-image-history": [
+		"R1 div[data-testid=\"file-production-output\"] > button.file-open > span.file-card-text > span.file-name itinerary.pdf",
+		"R11 p#c1-text "
+	],
+	"320-dark-hu/art-image-history~prompt": [
 		"R1 div[data-testid=\"file-production-output\"] > button.file-open > span.file-card-text > span.file-name itinerary.pdf",
 		"R11 p#c1-text "
 	],
@@ -3010,6 +3023,7 @@
 	"390-dark-hu/art-file-menu": ["R11 p#c1-text "],
 	"390-dark-hu/art-file-text": ["R11 p#c1-text "],
 	"390-dark-hu/art-image-history": ["R11 p#c1-text "],
+	"390-dark-hu/art-image-history~prompt": ["R11 p#c1-text "],
 	"390-dark-hu/art-image-marks": [
 		"R11 button[data-testid=\"image-body-after\"] ",
 		"R11 button[data-testid=\"mark-continue\"] ",

@@ -1,4 +1,5 @@
 import { serverError } from "./error-response";
+import { pictureHistoryPrompt } from "./seed";
 // The states gaps.mjs captures: one entry per catalog id (catalog.mjs rows with impl=1).
 //   add(id, role, run, {only, cells})
 //   role : full | empty | tour | memory | out (a throw-away session) | anon (signed out)
@@ -586,6 +587,22 @@ add("art-image-panel", "full", async (h) => {
 });
 add("art-image-history", "full", async (h) => {
 	await openPane(h, "Danube at dusk", () => switchHistory(h));
+	const moment = h.id("history-option").filter({ visible: true }).last();
+	await h.ready(moment);
+	await h.shot("");
+	await h.click(moment);
+	await h.ready(h.id("image-version-frame-box"));
+	const trigger = h.id("image-version-prompt");
+	await h.click(trigger);
+	const dialog = h.page
+		.getByRole("dialog")
+		.filter({ hasText: pictureHistoryPrompt })
+		.last();
+	await h.ready(dialog.getByText(pictureHistoryPrompt, { exact: true }));
+	await h.shot("prompt");
+	await h.page.keyboard.press("Escape");
+	await dialog.waitFor({ state: "hidden" });
+	return "done";
 });
 add("art-file-text", "full", async (h) => {
 	await openPane(h, "Itinerary v1.txt");

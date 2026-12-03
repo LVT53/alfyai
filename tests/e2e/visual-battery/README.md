@@ -54,3 +54,5 @@ The media fixture functions accept the owner's synthetic user ID and a fresh con
 Intermediate scroll captures focus a representative row and check its centre with hit testing. Guide illustrations and the section navigator intentionally stay pinned as other rows scroll beneath. R5 still records those overlaps. For a covered control outside the current focus, the probe scrolls it into view, focuses it and hit-tests again. Only a control that actually moves and becomes topmost is classified as reachable scroll content. A focused or unreachable control remains a finding.
 
 R13 excludes rendered assistant Markdown along with other authored content. Interface labels next to the reply are still checked.
+
+The picture History capture selects an earlier take, opens its prompt dialog, verifies the complete synthetic prompt and dismisses it with Escape in each cell. The reference capture shows the corresponding pre-refresh disclosure.
