@@ -518,7 +518,7 @@ test.describe("An update during a turn", () => {
 		});
 		// The error it always was, not the sentence for an update.
 		await expect(
-			page.getByText(/model provider returned an error/i),
+			page.getByRole("alert").getByText("The reply stopped partway."),
 		).toBeVisible();
 		await expect(page.getByText(CUT)).toHaveCount(0);
 		await expect(page.getByTestId("awaiting-update-status")).toHaveCount(0);

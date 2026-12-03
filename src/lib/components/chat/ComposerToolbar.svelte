@@ -228,6 +228,10 @@ let {
 	}
 
 	@media (max-width: 767.98px) {
+		.incognito-chip {
+			min-width: 44px;
+		}
+
 		.composer-toolbar-docked > .icon-chip {
 			min-width: 44px;
 			min-height: 44px;
