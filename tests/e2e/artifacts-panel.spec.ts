@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { db } from "../../src/lib/server/db";
 import {
@@ -10,7 +10,12 @@ import {
 } from "../../src/lib/server/db/schema";
 import { storeGeneratedFile } from "../../src/lib/server/services/chat-files";
 import { seedProducedFile } from "./artifact-tours-helpers";
-import { createEmptyConversation, login, workspacePanel } from "./helpers";
+import {
+	createEmptyConversation,
+	login,
+	waitForStableBoundingBox,
+	workspacePanel,
+} from "./helpers";
 
 // Surfaces 1-3 of the artifact-surfaces mockup: the chat header's quiet
 // count button, the panel opening on its "what this chat made" list, and a
@@ -60,6 +65,116 @@ test.describe("the chat header's artifact count button and panel", () => {
 	test.beforeEach(async ({ page }) => {
 		await login(page);
 	});
+
+	async function dragEdge(
+		page: Page,
+		handle: Locator,
+		distances: number[],
+		assertWidth: (step: number) => Promise<void>,
+	) {
+		await expect(handle).toBeVisible();
+		await waitForStableBoundingBox(handle);
+		const box = await handle.boundingBox();
+		if (!box) throw new Error("Missing resize handle");
+		const x = box.x + box.width / 2;
+		const y = box.y + box.height / 2;
+		await page.mouse.move(x, y);
+		await page.mouse.down();
+		try {
+			for (const [step, distance] of distances.entries()) {
+				await page.mouse.move(x + distance, y, { steps: 4 });
+				await assertWidth(step);
+			}
+		} finally {
+			await page.mouse.up();
+		}
+	}
+
+	const widthOf = (element: Locator) =>
+		element.evaluate((node) => Math.round(node.getBoundingClientRect().width));
+
+	for (const width of [1440, 1024, 900, 768]) {
+		test(`both resize handles follow the mouse at ${width}px`, async ({
+			page,
+		}) => {
+			await page.setViewportSize({ width, height: 900 });
+			await page.emulateMedia({ reducedMotion: "reduce" });
+			const chat = await createEmptyConversation(
+				page,
+				"Resize both sides of a sample report",
+			);
+			await seedProducedFile(await testUserId(), chat);
+			await page.evaluate(() => {
+				localStorage.setItem("sidebarCollapsed", "false");
+				localStorage.setItem("sidebarWidth", "300");
+				localStorage.removeItem("document-workspace-width");
+			});
+			await openChatAndReload(page, chat);
+			const sidebar = page.locator("#app-sidebar");
+			const left = sidebar.locator(".sidebar-resize-handle");
+			const tablet = width < 1024;
+			if (tablet)
+				await page.locator('[aria-controls="app-sidebar"]:visible').click();
+			await dragEdge(page, left, [360, -34], async (step) => {
+				await expect.poll(() => widthOf(sidebar)).toBe(step === 0 ? 480 : 266);
+			});
+			await left.press("ArrowLeft");
+			await expect.poll(() => widthOf(sidebar)).toBe(250);
+			await left.press("ArrowRight");
+			await expect.poll(() => widthOf(sidebar)).toBe(266);
+			if (tablet)
+				await sidebar.getByRole("button", { name: "Close sidebar" }).click();
+			await page
+				.locator(
+					".artifact-count-button:visible,.artifact-counter-pill:visible button",
+				)
+				.first()
+				.click();
+			const list = page.getByTestId("artifact-panel-list");
+			await expect(list).toBeVisible();
+			if (!tablet) {
+				const expand = sidebar.getByRole("button", { name: "Expand sidebar" });
+				if (await expand.isVisible()) await expand.click();
+				const start = await widthOf(sidebar);
+				await dragEdge(page, left, [440, -15], async (step) => {
+					if (step === 0) {
+						await expect.poll(() => widthOf(sidebar)).toBeGreaterThan(start);
+						await expect(left).toBeVisible();
+						await expect
+							.poll(() => widthOf(page.locator(".chat-main")))
+							.toBeGreaterThanOrEqual(363);
+					} else await expect.poll(() => widthOf(sidebar)).toBe(start - 15);
+				});
+			}
+			const dock = page.locator(".workspace-shell-desktop:visible");
+			const right = dock.getByTestId("resize-handle");
+			await expect(right).toBeVisible();
+			await expect(dock).toHaveClass(/workspace-fade-in/);
+			await right.press("End");
+			const max = Number(await right.getAttribute("aria-valuemax"));
+			await expect.poll(() => widthOf(dock)).toBe(max);
+			await expect(right).toBeFocused();
+			await dragEdge(page, right, [-180, 34], async (step) => {
+				await expect
+					.poll(() => widthOf(dock))
+					.toBe(step === 0 ? max : max - 34);
+			});
+			await list.getByTestId("artifact-row").click();
+			await expect(dock.getByTestId("page-scroll-container")).toBeVisible();
+			await dragEdge(page, right, [12], async () => {
+				await expect.poll(() => widthOf(dock)).toBe(max - 46);
+			});
+			await page.reload();
+			await expect(dock.getByTestId("page-scroll-container")).toBeVisible();
+			await expect.poll(() => widthOf(dock)).toBe(max - 46);
+			await expect.poll(() => widthOf(sidebar)).toBe(tablet ? 266 : 251);
+			await right.press("ArrowLeft");
+			await expect.poll(() => widthOf(dock)).toBe(max - 26);
+			await page.setViewportSize({ width: 390, height: 844 });
+			await expect(right).toBeHidden();
+			await expect(left).toBeHidden();
+		});
+	}
 
 	test("renders no count button in a chat that has made nothing", async ({
 		page,

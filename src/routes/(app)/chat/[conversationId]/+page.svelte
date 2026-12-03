@@ -147,7 +147,11 @@ import {
 	confirmWrite as confirmWriteRequest,
 	fetchConversationPendingWrites,
 } from "$lib/client/api/connection-writes";
-import { chatWouldBeSqueezed } from "$lib/client/workspace-dock";
+import {
+	CHAT_COLUMN_FLOOR,
+	DOCK_MIN_WIDTH,
+	chatWouldBeSqueezed,
+} from "$lib/client/workspace-dock";
 import {
 	createPanelHistory,
 	type PanelLayer,
@@ -1555,7 +1559,12 @@ let sidebarNeededForPanel = $derived(
 		chatWouldBeSqueezed(dockPreferredWidth, windowWidth - $sidebarWidth),
 );
 $effect(() => {
-	setSidebarFoldNeeded(sidebarNeededForPanel);
+	setSidebarFoldNeeded(
+		sidebarNeededForPanel,
+		isArtifactPanelOpen && viewportStore.tier === "desktop" && windowWidth > 0
+			? windowWidth - CHAT_COLUMN_FLOOR - DOCK_MIN_WIDTH
+			: Number.POSITIVE_INFINITY,
+	);
 });
 onDestroy(() => setSidebarFoldNeeded(false));
 

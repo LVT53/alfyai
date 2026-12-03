@@ -25,7 +25,7 @@ export const CHAT_COLUMN_FLOOR = 364;
 /** The most of the stage a docked panel may take, in percent. */
 const DOCK_MAX_PERCENT = 68;
 /** The narrowest a docked panel gets, when the stage is too small for both it and the floor. */
-const DOCK_MIN_WIDTH = 440;
+export const DOCK_MIN_WIDTH = 320;
 
 /** The width the docked panel has on a stage of `stage` px, asking for `preferred` px. */
 export function dockedPanelWidth(preferred: number, stage: number): number {
