@@ -391,6 +391,13 @@ let redoLabel = $derived(
 		}
 	}
 
+	/* Above a phone keyboard, spend the palette's margin on the active note. */
+	@media (pointer: coarse) {
+		:global(.canvas-board:has(.canvas-node-toolbar--typing)) .canvas-toolbar {
+			bottom: var(--space-xs);
+		}
+	}
+
 	.canvas-toolbar--compact {
 		max-width: calc(100% - 8px);
 		flex-wrap: wrap;

@@ -6125,6 +6125,14 @@ function handleDrop(event: DragEvent) {
 		min-width: 0;
 	}
 
+	/* Beside an open health notice the floating count has its own strip. A file's
+	   download at the top-right of the scroll area stays tappable even at the end. */
+	@media (max-width: 1023px) {
+		:global(.chat-health) + .chat-messages:has(> .artifact-counter-pill:not([hidden])) {
+			padding-top: calc(44px + 2 * var(--space-xs));
+		}
+	}
+
 	.chat-title-bar {
 		background: color-mix(in srgb, var(--surface-page) 92%, transparent 8%);
 	}

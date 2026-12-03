@@ -87,24 +87,6 @@ if (typeof Element !== "undefined") {
 }
 
 // A person who asked for reduced motion gets no animation, so a kit menu leaves at once.
-// jsdom has no Web Animations and the setup's stub never finishes one: a menu that plays its
-// exit (every kit menu does now, even when the block that holds it goes with it) would stay.
-beforeEach(() => {
-	Object.defineProperty(window, "matchMedia", {
-		configurable: true,
-		writable: true,
-		value: vi.fn((query: string) => ({
-			matches: query.includes("prefers-reduced-motion"),
-			media: query,
-			addEventListener: vi.fn(),
-			removeEventListener: vi.fn(),
-		})),
-	});
-});
-
-afterEach(() => {
-	Reflect.deleteProperty(window, "matchMedia");
-});
 
 describe("ConversationList sidebar pinning", () => {
 	it("retries a project creation with its original name after a failure", async () => {
@@ -1013,7 +995,9 @@ describe("ConversationList multi-select", () => {
 			await fireEvent.click(screen.getByTestId("select-option"));
 
 			expect(countText()).toBe("1 selected");
-			expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+			await waitFor(() =>
+				expect(screen.queryByRole("menu")).not.toBeInTheDocument(),
+			);
 			expect(row("a")).toHaveAttribute("aria-pressed", "true");
 
 			await fireEvent.keyDown(document.body, { key: "Escape" });

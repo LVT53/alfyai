@@ -77,16 +77,7 @@ async function keyboardOpens(page: Page, ...parts: Locator[]) {
 	return settledCamera(page);
 }
 
-/**
- * What is wrong with the picked note's field, the one being typed in, in a pane the
- * keyboard has left short: the note's own toolbar over it (or its centre under any other
- * layer that floats over the board), the field out of the pane, the toolbar out of the
- * visible page or its buttons under a finger's size. An empty list is a pane where the
- * reader can see what they type. One snapshot of the page, so the answer is about one
- * layout and not about two frames. (The note's own connection handles are not layers over
- * the board: at 320 px a fitted note is 35px tall and its top handle covers the middle of
- * its field with no keyboard at all, which is not this test's business.)
- */
+/** Sample the note, its field, and all floating controls in the same frame above the keyboard. */
 async function troubleWithField(page: Page): Promise<string[]> {
 	const seen = await page.evaluate(() => {
 		const rect = (element: Element | null) => {
@@ -101,25 +92,33 @@ async function troubleWithField(page: Page): Promise<string[]> {
 			"[data-testid='canvas-node-toolbar']",
 		);
 		const box = rect(field);
-		const hit = box
-			? document.elementFromPoint(
-					(box.left + box.right) / 2,
-					(box.top + box.bottom) / 2,
-				)
-			: null;
-		const over = hit?.closest(
-			[
-				"canvas-node-toolbar",
-				"canvas-toolbar",
-				"canvas-zoom",
-				"canvas-selection-pill",
-				"canvas-selection-overflow",
-			]
-				.map((id) => `[data-testid='${id}']`)
-				.join(", "),
-		);
+		const note = field?.closest(".svelte-flow__node");
+		const palette = document
+			.querySelector("[data-testid='canvas-toolbar']")
+			?.getBoundingClientRect();
+		const fieldHits =
+			box && field
+				? [box.left + 1, (box.left + box.right) / 2, box.right - 1].map((x) => {
+						const target = document.elementFromPoint(
+							x,
+							(box.top + box.bottom) / 2,
+						);
+						return target === field
+							? "field"
+							: (target?.getAttribute("data-testid") ??
+									target?.getAttribute("class") ??
+									"missing");
+					})
+				: [];
+
 		return {
 			page: { width: innerWidth, height: innerHeight },
+			fieldHits,
+			note: rect(note ?? null),
+			overflow: rect(
+				document.querySelector("[data-testid='canvas-selection-overflow']"),
+			),
+			palette: palette?.top ?? null,
 			pane: rect(document.querySelector("[data-testid='canvas-board']")),
 			field: box,
 			toolbar: rect(toolbar),
@@ -129,20 +128,46 @@ async function troubleWithField(page: Page): Promise<string[]> {
 					return { width, height };
 				},
 			),
-			over: over?.getAttribute("data-testid") ?? null,
 		};
 	});
 	const { field, toolbar, pane } = seen;
 	if (!field || !toolbar || !pane)
 		return ["the field or its toolbar is not on the page"];
 	const trouble: string[] = [];
+	if (seen.fieldHits.some((hit) => hit !== "field"))
+		trouble.push("field hits: " + JSON.stringify(seen.fieldHits));
+	if (
+		seen.note &&
+		seen.palette != null &&
+		seen.note.bottom > seen.palette + 0.5
+	)
+		trouble.push(
+			"note crosses palette: " +
+				JSON.stringify({
+					note: seen.note,
+					palette: seen.palette,
+					field,
+					toolbar,
+				}),
+		);
+
 	const meet =
 		field.left < toolbar.right &&
 		field.right > toolbar.left &&
 		field.top < toolbar.bottom &&
 		field.bottom > toolbar.top;
 	if (meet) trouble.push("the note's toolbar is over the field");
-	if (seen.over) trouble.push(`the field's centre is under ${seen.over}`);
+	if (
+		seen.overflow &&
+		field.left < seen.overflow.right &&
+		field.right > seen.overflow.left &&
+		field.top < seen.overflow.bottom &&
+		field.bottom > seen.overflow.top
+	) {
+		trouble.push(
+			"the overflow trigger covers the text field: " + JSON.stringify(seen),
+		);
+	}
 	if (
 		field.left < pane.left ||
 		field.right > pane.right ||

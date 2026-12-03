@@ -170,18 +170,29 @@ export function selectionPillPlacement(
 		// A keyboard can leave less height than the block and its two bars.
 		// Dock the overflow action in the nearest free corner of the visible pane.
 		const dockGap = 2;
-		const topEdges = [PANE_EDGE_GAP, pane.height - PANE_EDGE_GAP - size.height];
+		const topEdges = [
+			PANE_EDGE_GAP,
+			pane.height - PANE_EDGE_GAP - size.height,
+			dockGap,
+			pane.height - dockGap - size.height,
+		];
 		const obstacles = [
 			...controls,
 			...(toolbar ? [toolbar] : []),
 			...(avoid ? [avoid] : []),
 		];
-		for (const obstacle of obstacles)
+		const horizontal = [inside(screenCentre), inside(0), inside(pane.width)];
+		if (keepClear) horizontal.push(size.width / 2, pane.width - size.width / 2);
+		for (const obstacle of keepClear ? [...obstacles, keepClear] : obstacles) {
+			horizontal.push(
+				inside(obstacle.right + dockGap + size.width / 2),
+				inside(obstacle.left - dockGap - size.width / 2),
+			);
 			topEdges.push(
 				obstacle.top - dockGap - size.height,
 				obstacle.bottom + dockGap,
 			);
-		const horizontal = [inside(screenCentre), inside(0), inside(pane.width)];
+		}
 		// The first free place; with a block to keep clear of, the free place that covers least of it.
 		let docked: { x: number; top: number; cost: number } | null = null;
 		for (const top of topEdges) {

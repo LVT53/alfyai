@@ -254,6 +254,14 @@ test.describe("the chat header's artifact count button and panel", () => {
 			if (!pill || !band)
 				throw new Error("Missing file count or notice bounds");
 			expect(pill.y).toBeGreaterThanOrEqual(band.y + band.height);
+			const thread = await page
+				.locator(".chat-messages .scroll-container")
+				.boundingBox();
+			if (!thread) throw new Error("Missing message scroll area");
+			expect(
+				thread.y,
+				"the count leaves the thread's download links available",
+			).toBeGreaterThanOrEqual(pill.y + pill.height);
 			await notice.getByRole("button").click();
 			await expect(notice).toBeHidden();
 			await count.click();
