@@ -514,8 +514,15 @@
 .cell-bar {
 	width: 110px;
 }
+.data-table .table-compact-sort {
+	display: none;
+}
+
 /* the records layout: below 36rem a table with more than four columns stops being a table to the eye */
 @container (max-width: 36rem) {
+	.data-table--records td {
+		overflow-wrap: anywhere;
+	}
 	.data-table--records thead {
 		display: block;
 	}
@@ -525,11 +532,29 @@
 		gap: var(--space-sm);
 		padding-block: 0;
 	}
+	.data-table.has-compact-sort .table-compact-sort {
+		display: flex;
+	}
+	.data-table.has-compact-sort .table .table-compact-sort > td {
+		display: flex;
+		align-items: center;
+		width: 100%;
+		gap: var(--space-sm);
+	}
+	/* Keep the column names and sort direction available to screen readers.
+	   The selector above replaces the nine sorting buttons in narrow panes. */
+	.has-compact-sort thead tr:not(.table-compact-sort) {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+	.has-compact-sort thead tr:not(.table-compact-sort) button {
+		display: none;
+	}
 	.data-table--records thead .table-sort {
 		min-height: 44px;
-	}
-	.data-table--records td {
-		overflow-wrap: anywhere;
 	}
 	.data-table--records :is(table, tbody, tfoot) {
 		display: block;

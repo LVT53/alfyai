@@ -387,7 +387,7 @@ function nameList(capabilities: string[]): string {
 					{$t('connections.accountCount', { count: connections.length })}
 				</span>
 			</header>
-			<div class="border-t border-border-default">
+			<div data-kit class="list connections-accounts">
 				{#each connections as conn (conn.id)}
 					<ConnectionRow
 						connection={conn}
@@ -433,6 +433,10 @@ function nameList(capabilities: string[]): string {
 	/* The rows size their columns against the LIST, not the viewport, so the
 	   same component lays out right in the wide settings shell and in any
 	   narrower host. */
+	.connections-accounts {
+		border-top: 1px solid var(--border-default);
+	}
+
 	.connections-list {
 		container-type: inline-size;
 	}

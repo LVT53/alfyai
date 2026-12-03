@@ -165,7 +165,9 @@ for (const mobile of [false, true]) {
 		}
 		await expect(guide.getByText("Germany", { exact: true })).toBeVisible();
 		await expect(
-			guide.getByText("Doesn't get your memory or connected accounts"),
+			guide.getByText(
+				"Doesn't get your memory or connected accounts because the provider hasn't been marked as keeping no data.",
+			),
 		).toBeVisible();
 		await expect(
 			guide.getByText("Gets your memory and connected accounts when enabled"),

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, render, waitFor, within } from "@testing-library/svelte";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { uiLanguage } from "$lib/stores/settings";
 import SettingsAdminSystemPane from "./SettingsAdminSystemPane.svelte";
 
 vi.mock("$lib/client/api/admin", () => ({
@@ -209,9 +210,40 @@ describe("SettingsAdminSystemPane system health sections", () => {
 		);
 
 		const unconfigured = within(getByTestId("tool-health-row-map_route"));
-		expect(unconfigured.getByText("Not configured")).toBeInTheDocument();
+		expect(
+			unconfigured.getByText("Not configured", { selector: "[data-status]" }),
+		).toBeInTheDocument();
 		expect(unconfigured.getByText("—")).toBeInTheDocument();
 	});
+
+	it.each([
+		["en", "Not configured · Connected accounts: 0", "Per-person connection"],
+		["hu", "Nincs beállítva · Kapcsolt fiókok: 0", "Személyes kapcsolat"],
+	] as const)(
+		"shows every part of a connection diagnostic in %s",
+		async (language, detail, backend) => {
+			const health = snapshotFixture();
+			Object.assign(health.tools[2], {
+				tool: "location",
+				backend: "per-user connection",
+				detail: "not configured · 0 connected",
+				connectedConnections: 0,
+			});
+			mockFetchToolHealth.mockResolvedValue(health);
+			uiLanguage.set(language);
+			try {
+				const utils = renderPane();
+				await openDiagnostics(utils);
+				const row = within(
+					await utils.findByTestId("tool-health-row-map_route"),
+				);
+				expect(row.getByText(detail)).toBeInTheDocument();
+				expect(row.getByText(backend)).toBeInTheDocument();
+			} finally {
+				uiLanguage.set("en");
+			}
+		},
+	);
 
 	it("forces a fresh probe run from the refresh button", async () => {
 		const utils = renderPane();

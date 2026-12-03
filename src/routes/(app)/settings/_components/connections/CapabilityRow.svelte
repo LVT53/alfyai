@@ -47,7 +47,7 @@ let {
 	{:else if askAgainLabel}
 		<button
 			type="button"
-			class="ask-again"
+			class="btn-secondary btn-sm"
 			data-testid={testId ? `${testId}-ask-again` : undefined}
 			onclick={() => onAskAgain?.()}
 		>
@@ -62,7 +62,6 @@ let {
 		align-items: flex-start;
 		gap: 0.75rem;
 		padding: 0.5625rem 0;
-		border-top: 1px solid var(--border-subtle);
 	}
 
 	.capability-text {
@@ -88,29 +87,4 @@ let {
 		color: var(--text-muted);
 	}
 
-	.ask-again {
-		flex-shrink: 0;
-		margin-top: 0.0625rem;
-		padding: 0.25rem 0.625rem;
-		border-radius: var(--radius-md);
-		border: 1px solid var(--border-default);
-		background: var(--surface-page);
-		font-size: 0.75rem;
-		color: var(--text-secondary);
-		white-space: nowrap;
-		cursor: pointer;
-		transition:
-			border-color var(--duration-standard) var(--ease-out),
-			color var(--duration-standard) var(--ease-out);
-	}
-
-	.ask-again:hover {
-		border-color: var(--accent);
-		color: var(--accent);
-	}
-
-	.ask-again:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
-	}
 </style>

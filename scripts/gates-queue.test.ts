@@ -230,17 +230,20 @@ test.skipIf(process.platform !== "darwin")(
 		const first = await queue.acquireGateLock({ dir, holder });
 		try {
 			let now = 0;
+			const waits: number[] = [];
 			const next = await queue.acquireGateLock({
 				dir,
 				holder,
 				now: () => now,
 				sleep: async (ms: number) => {
+					waits.push(ms);
 					now += ms;
 				},
-				maxWaitMs: 45 * 60_000,
-				pollMs: 60_000,
+				// Each poll starts a real lock keeper. Exercise a shortened final wait.
+				pollMs: 20 * 60_000,
 				log: () => {},
 			});
+			expect(waits).toEqual([20 * 60_000, 20 * 60_000, 5 * 60_000]);
 			expect(next).toMatchObject({
 				held: false,
 				waitedMs: 45 * 60_000,

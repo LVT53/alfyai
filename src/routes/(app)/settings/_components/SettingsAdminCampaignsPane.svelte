@@ -1445,6 +1445,7 @@ onMount(() => {
 
 <style>
 	.campaigns-pane {
+		container: campaigns / inline-size;
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-sm);
@@ -1476,7 +1477,7 @@ onMount(() => {
 			"preview";
 	}
 
-	@media (min-width: 1024px) {
+	@container campaigns (min-width: 44rem) {
 		.workbench {
 			grid-template-columns: 190px 152px minmax(0, 1fr);
 			grid-template-areas:

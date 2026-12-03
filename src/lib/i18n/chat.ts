@@ -1018,7 +1018,7 @@ const chatDict = {
 		"chat.modelGuide.personalYes":
 			"Gets your memory and connected accounts when enabled",
 		"chat.modelGuide.personalNo":
-			"Doesn't get your memory or connected accounts",
+			"Doesn't get your memory or connected accounts because the provider hasn't been marked as keeping no data.",
 		"modelSelector.privacyPolicy": "Privacy policy",
 		"modelSelector.replyPrice": "About {amount} a reply",
 		"modelSelector.selectModel": "Choose a model",
@@ -2251,7 +2251,7 @@ const chatDict = {
 		"chat.modelGuide.personalYes":
 			"Hozzáfér a memóriádhoz és a fiókjaidhoz, ha engedélyezed",
 		"chat.modelGuide.personalNo":
-			"Nem fér hozzá a memóriádhoz és a fiókjaidhoz",
+			"Nem kapja meg a memóriádat vagy a kapcsolt fiókjaid adatait, mert a szolgáltatónál nincs beállítva, hogy nem őriz meg adatokat.",
 		"modelSelector.privacyPolicy": "Adatvédelem",
 		"modelSelector.replyPrice": "Kb. {amount} válaszonként",
 		"modelSelector.selectModel": "Válassz modellt",

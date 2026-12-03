@@ -153,7 +153,7 @@ describe("MinerU status card", () => {
 			);
 		});
 		expect(utils.getByTestId("mineru-status-error")).toHaveTextContent(
-			"fetch failed (ECONNREFUSED)",
+			"The service refused the connection. Check its address and try again.",
 		);
 	});
 
