@@ -360,7 +360,7 @@ button.chip {
 	background-color: color-mix(in srgb, var(--warning) 11%, var(--surface-page));
 }
 
-.notice--band.notice--warning .notice-text {
+:where(.notice--band.notice--warning) .notice-text {
 	color: color-mix(in srgb, var(--text-secondary) 75%, var(--text-primary));
 }
 
@@ -466,7 +466,7 @@ button.chip {
 		padding: 10px 10px 10px 12px;
 	}
 
-	.notice--band.notice--short-description .notice-text {
+	:where(.notice--band.notice--short-description) .notice-text {
 		display: none;
 	}
 

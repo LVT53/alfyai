@@ -251,7 +251,9 @@ test.describe("the chat header's artifact count button and panel", () => {
 			await expect(notice).toBeVisible();
 			const band = await notice.boundingBox();
 			const pill = await count.boundingBox();
-			expect(pill!.y).toBeGreaterThanOrEqual(band!.y + band!.height);
+			if (!pill || !band)
+				throw new Error("Missing file count or notice bounds");
+			expect(pill.y).toBeGreaterThanOrEqual(band.y + band.height);
 			await notice.getByRole("button").click();
 			await expect(notice).toBeHidden();
 			await count.click();

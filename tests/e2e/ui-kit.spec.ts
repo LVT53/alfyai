@@ -1443,10 +1443,12 @@ for (const scheme of ["light", "dark"] as const) {
 			await page.goto(`/chat/${id}`);
 			const notice = page.getByTestId("degraded-capabilities-banner");
 			await expect(notice.locator(".notice-text")).toBeVisible();
-			const [ink, fill] = await notice.evaluate((el) => [
-				getComputedStyle(el.querySelector(".notice-text")!).color,
-				getComputedStyle(el).backgroundColor,
-			]);
+			const ink = await notice
+				.locator(".notice-text")
+				.evaluate((el) => getComputedStyle(el).color);
+			const fill = await notice.evaluate(
+				(el) => getComputedStyle(el).backgroundColor,
+			);
 			expect(contrast(ink, fill)).toBeGreaterThanOrEqual(4.5);
 		}
 	});
