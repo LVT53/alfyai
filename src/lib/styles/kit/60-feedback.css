@@ -524,6 +524,7 @@ button.chip {
 }
 
 .notice--inline .notice-text {
+	color: var(--text-primary);
 	margin-top: var(--space-xs);
 }
 

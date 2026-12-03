@@ -123,6 +123,17 @@ test.describe("SSE streaming verification", () => {
 		await expect(
 			notice.getByRole("button", { name: "Edit message" }),
 		).toBeVisible();
+
+		const text = page.getByTestId("chat-thread-error").locator(".notice-text");
+		const primaryInk = await text.evaluate((el) => {
+			const probe = document.createElement("span");
+			probe.style.color = "var(--text-primary)";
+			el.append(probe);
+			const color = getComputedStyle(probe).color;
+			probe.remove();
+			return color;
+		});
+		await expect(text).toHaveCSS("color", primaryInk);
 	});
 
 	test("retry after error resends last message", async ({ page }) => {

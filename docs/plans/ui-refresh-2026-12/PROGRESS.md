@@ -288,3 +288,5 @@ Settings m9. The personal analytics tile can obtain a historical model's display
 Settings m10. Returning to Settings leaves keyboard focus on See details. The profile browser regression checks focus after the return. Verified all eight visual cells.
 
 Chat S14. The Room card closes when a successful carry opens the draft in its new conversation. The context-usage-ring-popover regression and eight-cell walkthrough checked draft content and dismissal.
+
+Chat S17. Inline notices use the kit's primary text color. The streaming regression and browser walkthrough checked contrast across all eight visual cells.
