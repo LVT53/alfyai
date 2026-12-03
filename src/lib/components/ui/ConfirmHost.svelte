@@ -16,7 +16,6 @@ onDestroy(() => settleConfirmation(false));
 			message={request.message}
 			confirmText={request.confirmText}
 			confirmVariant={request.danger ? "danger" : "primary"}
-			initialFocus={request.danger ? "cancel" : "confirm"}
 			onConfirm={() => settleConfirmation(true, request)}
 			onCancel={() => settleConfirmation(false, request)}
 		/>

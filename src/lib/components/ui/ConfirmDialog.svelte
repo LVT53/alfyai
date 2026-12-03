@@ -10,7 +10,7 @@ let {
 	confirmText = undefined,
 	cancelText = undefined,
 	confirmVariant = "primary",
-	initialFocus = "confirm",
+	initialFocus,
 	onConfirm,
 	onCancel,
 	zIndexClass = "z-panel-dialog",
@@ -21,12 +21,7 @@ let {
 	confirmText?: string;
 	cancelText?: string;
 	confirmVariant?: "primary" | "danger";
-	/**
-	 * The button that has the focus when the dialog opens. The confirm button
-	 * unless a caller says otherwise: a dialog for something that cannot be undone
-	 * and that opens from the keyboard (one more Enter, or an Enter held down from
-	 * the button that opened it, would confirm it) asks for "cancel".
-	 */
+	/** Overrides the safe initial focus for this variant. */
 	initialFocus?: "confirm" | "cancel";
 	onConfirm?: () => void;
 	onCancel?: () => void;
@@ -44,7 +39,8 @@ function handleCancel() {
 }
 
 $effect(() => {
-	const target = initialFocus === "cancel" ? cancelBtnRef : confirmBtnRef;
+	const focus = initialFocus ?? (confirmVariant === "danger" ? "cancel" : "confirm");
+	const target = focus === "cancel" ? cancelBtnRef : confirmBtnRef;
 	if (target) {
 		target.focus();
 	}

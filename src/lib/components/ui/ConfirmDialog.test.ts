@@ -23,8 +23,14 @@ describe("ConfirmDialog initial focus", () => {
 		await new Promise((resolve) => setTimeout(resolve, 0));
 	}
 
-	it("focuses the confirm button by default, as every existing caller expects", async () => {
+	it("opens destructive confirmations on Cancel", async () => {
 		render(ConfirmDialog, { props });
+		await settle();
+		expect(screen.getByRole("button", { name: "Keep" })).toHaveFocus();
+	});
+
+	it("opens ordinary confirmations on Confirm", async () => {
+		render(ConfirmDialog, { props: { ...props, confirmVariant: "primary" } });
 		await settle();
 
 		await waitFor(() =>

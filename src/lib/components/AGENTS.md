@@ -37,7 +37,7 @@ chat/
 ui/
   AvatarCircle.svelte               ← user avatar display
   ProfilePictureEditor.svelte       ← avatar upload/crop
-  ConfirmDialog.svelte              ← confirmation modal; focuses its confirm button on open, or Cancel for `initialFocus="cancel"` (the sidebar's bulk delete: one more Enter must not delete N chats)
+  ConfirmDialog.svelte              ← confirmation modal; focuses Cancel on destructive confirmations and Confirm on ordinary ones, unless initialFocus is explicitly set
   ConfirmHost.svelte                ← mounts app-wide confirmations from the confirm store
   DialogShell.svelte                ← shared dialog and sheet shell
   Menu.svelte                       ← shared menu, popover and sheet behavior
