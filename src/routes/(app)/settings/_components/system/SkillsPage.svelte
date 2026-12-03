@@ -60,7 +60,7 @@ let menuTrigger = $state<HTMLButtonElement>();
 					></span>
 					<span class="sys-grow" style="min-width: 0">
 						<span class="sys-label">
-							<span class="sys-truncate">{skill.displayName}</span>
+							<span>{skill.displayName}</span>
 							<span
 								class="chip chip--status"
 								class:chip--success={skill.published}

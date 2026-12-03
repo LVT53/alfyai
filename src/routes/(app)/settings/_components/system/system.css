@@ -13,6 +13,7 @@
 
 /* ---- layout ------------------------------------------------------------ */
 .sys-main {
+	container: admin-system / inline-size;
 	flex: 1 1 auto;
 	min-width: 0;
 	display: flex;
@@ -56,7 +57,7 @@
    to a one-word (or one-letter) column by its row's non-shrinking trailing
    controls. Let those rows wrap instead: the label keeps a readable width and
    the controls drop to their own line. */
-@media (max-width: 720px) {
+@container admin-system (max-width: 45rem) {
 	.sys-card-head,
 	.sys-list-row {
 		flex-wrap: wrap;
@@ -67,7 +68,7 @@
 	}
 
 	.sys-list-row > .sys-grow {
-		flex-basis: 10rem;
+		flex: 1 0 min(14rem, 100%);
 	}
 
 	.sys-card-actions {
@@ -115,10 +116,14 @@
 	flex: 0 0 420px;
 }
 
-@media (max-width: 720px) {
+@container admin-system (max-width: 45rem) {
 	.sys-row {
 		flex-direction: column;
 		gap: var(--space-sm);
+	}
+
+	.sys-row-control {
+		max-width: 100%;
 	}
 
 	.sys-row-label,
@@ -157,6 +162,21 @@
 .sys-row-control-col {
 	flex-direction: column;
 	align-items: stretch;
+}
+
+/* The value and its unit share the full value cell in the stacked table. */
+@container admin-system (max-width: 45rem) {
+	.sys-table .sys-field,
+	.sys-table .sys-row-control > .select {
+		width: 100%;
+		max-width: none;
+	}
+
+	.sys-table .sys-field > input {
+		flex: 1;
+		min-width: 0;
+		max-width: none;
+	}
 }
 
 /* ---- controls ---------------------------------------------------------- */
@@ -393,7 +413,7 @@
 	gap: 12px;
 }
 
-@media (max-width: 720px) {
+@container admin-system (max-width: 45rem) {
 	.sys-grid2,
 	.sys-grid3,
 	.sys-grid4 {

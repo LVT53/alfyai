@@ -178,6 +178,42 @@
 :where(.table-wrap) > .table.table--editable .sys-td-primary {
 	color: var(--text-primary);
 }
+/* On narrow settings panes each editable value has its own full row. */
+@container admin-system (max-width: 45rem) {
+	.table--stack-settings :is(colgroup, thead) {
+		position: absolute;
+		clip-path: inset(50%);
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+	}
+	.table--stack-settings,
+	.table--stack-settings tbody {
+		display: block;
+	}
+	.table--stack-settings tbody tr {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-sm);
+		padding-block: var(--space-md);
+		border-bottom: 1px solid var(--border-default);
+	}
+	.table-wrap > .table--stack-settings td {
+		min-width: 0;
+		padding: 0;
+		border: 0;
+		overflow-wrap: anywhere;
+	}
+	.table--stack-settings .setting-key {
+		white-space: normal;
+	}
+	.table--stack-settings td[data-label]::before {
+		content: attr(data-label);
+		display: block;
+		color: var(--text-muted);
+		font-size: var(--text-xs);
+	}
+}
 /* The row fill runs flush to the edges of the table's framed box. */
 :where(.table-wrap) > .table tbody tr {
 	border-radius: 0;

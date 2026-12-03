@@ -122,7 +122,7 @@ const localError = $derived.by(() => {
 	data-unwired={inert ? 'true' : undefined}
 	data-testid={`advanced-row-${spec.key}`}
 >
-	<td class="sys-td-primary" style="width: 330px">
+	<td class="sys-td-primary">
 		<span class="sys-label">
 			<!-- A boolean row's control is a `role="switch"` button and a secret
 			     row's is a Replace button; neither is a labelable element, so a
@@ -149,7 +149,7 @@ const localError = $derived.by(() => {
 		{/if}
 	</td>
 
-	<td style="width: 320px">
+	<td data-label={$t('admin.system.valueLabel')}>
 		<div class="sys-row-control">
 			{#if spec.control.kind === 'bool'}
 				<Toggle
@@ -234,9 +234,9 @@ const localError = $derived.by(() => {
 		{/if}
 	</td>
 
-	<td class="sys-num" style="width: 130px">{shownDefault}</td>
+	<td class="sys-num" data-label={$t('admin.system.defaultLabel')}>{shownDefault}</td>
 
-	<td style="width: 110px">
+	<td data-label={$t('admin.system.takesEffect')}>
 		<span
 			class="chip chip--status"
 			class:chip--success={spec.effect === 'live'}
