@@ -876,10 +876,16 @@ async function keepSectionPosition(load: () => Promise<unknown>) {
 	const scroller = scrollRoot;
 	const hash = window.location.hash;
 	const section = document.getElementById(hash.slice(1));
-	const expandsAbove = section && ["activity", "connections"].some(id => {
-		const loaded = document.getElementById(id);
-		return loaded && (loaded.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING);
-	});
+	const expandsAbove =
+		section &&
+		["activity", "connections"].some((id) => {
+			const loaded = document.getElementById(id);
+			return (
+				loaded &&
+				loaded.compareDocumentPosition(section) &
+					Node.DOCUMENT_POSITION_FOLLOWING
+			);
+		});
 	if (!scroller || !section?.hasAttribute("data-section") || !expandsAbove) {
 		await load();
 		return;
