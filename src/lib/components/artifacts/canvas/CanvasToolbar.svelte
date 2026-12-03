@@ -360,6 +360,12 @@ let redoLabel = $derived(
 	.canvas-toolbar--compact :global(.sep) {
 		margin: 0 1px;
 	}
+	/* The Hungarian Insert label needs more space than the seven touch controls have. */
+	@container board (width <= 400px) {
+		.canvas-toolbar--compact .tool--labelled span {
+			display: none;
+		}
+	}
 	/* At the smallest width seven 44px tools fit as icons in one row. */
 	@container board (width <= 375px) {
 		.canvas-toolbar--compact {
@@ -368,7 +374,6 @@ let redoLabel = $derived(
 			max-width: 100%;
 		}
 
-		.canvas-toolbar--compact .tool--labelled span,
 		.canvas-toolbar--compact :global(.sep) {
 			display: none;
 		}

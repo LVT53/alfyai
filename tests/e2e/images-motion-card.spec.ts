@@ -40,6 +40,7 @@ import {
 } from "./images-motion-helpers";
 import { measureLiveActivity } from "./live-activity-motion";
 import {
+	isKitButtonFeedback,
 	type MotionFrame,
 	type MotionRun,
 	startRecording,
@@ -74,7 +75,10 @@ function rowWordShifts(run: MotionRun) {
 function cardTransitions(run: MotionRun) {
 	// A 0.01 ms transition is the reduced-motion rule turning one off, not motion.
 	const seen = run.transitions.filter(
-		(entry) => CARD_PARTS.test(entry.target) && entry.duration >= 1,
+		(entry) =>
+			CARD_PARTS.test(entry.target) &&
+			entry.duration >= 1 &&
+			!isKitButtonFeedback(entry),
 	);
 	return {
 		properties: [...new Set(seen.map((entry) => entry.property))],

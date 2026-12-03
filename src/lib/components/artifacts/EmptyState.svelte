@@ -27,7 +27,7 @@ let {
 	{#if onReplayTour}
 		<button
 			type="button"
-			class="link link--sm artifact-empty__replay"
+			class="link link--sm btn-touch artifact-empty__replay"
 			data-testid="{testId}-replay"
 			onclick={() => onReplayTour()}
 		>
@@ -60,7 +60,4 @@ let {
 		pointer-events: auto;
 	}
 
-	/* A finger's size on a phone, where it is the only way into the tour from
-	   here: tall enough to hit (the words are wider than 44 px already), and
-	   with no side padding, so a left-aligned host's link stays under its line. */
 </style>
