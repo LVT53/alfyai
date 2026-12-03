@@ -1037,6 +1037,7 @@ const oneVersion = $derived(status === "ready" && allEntries.length === 1);
 			{nameProblem}
 			narrow={layout !== 'wide'}
 			media={kind === 'image' || kind === 'video'}
+			versionHeading={(kind === 'image' || kind === 'video') && selected.kind === 'picked_take'}
 			onCompare={(next) => (compare = next)}
 			onPrevChange={() => stepChange(-1)}
 			onNextChange={() => stepChange(1)}
@@ -1290,7 +1291,7 @@ const oneVersion = $derived(status === "ready" && allEntries.length === 1);
 						<ChevronRight size={18} strokeWidth={2.2} aria-hidden="true" />
 					</button>
 					{#if canRestore}
-						<button type="button" class="bar-restore" data-testid="history-restore" onclick={askRestore}>
+						<button type="button" class="btn-secondary btn-touch" data-testid="history-restore" onclick={askRestore}>
 							<RotateCcw size={16} strokeWidth={2} aria-hidden="true" />
 							{restoreLabel}
 						</button>
@@ -1510,22 +1511,6 @@ const oneVersion = $derived(status === "ready" && allEntries.length === 1);
 
 	.bottom-bar > :last-child {
 		margin-inline-start: auto;
-	}
-
-	.bar-restore {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.375rem;
-		min-height: 2.75rem;
-		padding: 0 1rem;
-		border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
-		border-radius: var(--radius-md);
-		background: var(--accent-tint);
-		color: var(--accent-text);
-		font-family: var(--font-sans);
-		font-size: 0.875rem;
-		font-weight: 700;
-		cursor: pointer;
 	}
 
 	.same-note {
