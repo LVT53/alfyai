@@ -216,7 +216,7 @@ export function holdsKeyboardFocus(): boolean {
 			bind:this={moveButtonRef}
 			type="button"
 			data-testid="selection-move"
-			class="{buttonClass} aria-expanded:bg-surface-page aria-expanded:text-icon-primary"
+			class={buttonClass} class:is-on={moveOpen}
 			title={$t('sidebar.moveToProject')}
 			aria-label={$t('sidebar.moveToProject')}
 			aria-haspopup="menu"

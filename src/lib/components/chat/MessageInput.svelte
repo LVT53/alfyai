@@ -4915,7 +4915,7 @@ async function emitDraftChange(
 					</span>
 					<button
 						type="button"
-						class="composer-edit-strip__cancel"
+						class="btn-ghost btn-sm btn-touch composer-edit-strip__cancel"
 						data-testid="composer-edit-cancel"
 						disabled={disabled && isGenerating}
 						onclick={cancelEdit}
@@ -5667,37 +5667,12 @@ async function emitDraftChange(
 
 	.composer-edit-strip__cancel {
 		flex: 0 0 auto;
-		height: 28px;
-		padding: 0 10px;
-		border: 0;
-		border-radius: 6px;
-		background: transparent;
-		color: var(--text-muted);
-		font: inherit;
-		font-weight: 500;
-		cursor: pointer;
-		transition:
-			background-color var(--duration-standard) var(--ease-out),
-			color var(--duration-standard) var(--ease-out);
 	}
 
 	/* The composer box already is --surface-elevated, so that fill would not
 	   show: a wash of the text colour reads on it in both themes. */
-	.composer-edit-strip__cancel:hover:not(:disabled) {
-		background: color-mix(in srgb, var(--text-primary) 8%, transparent);
-		color: var(--text-primary);
-	}
 
 	/* The edit is going out: the delete has started, so there is no way back. */
-	.composer-edit-strip__cancel:disabled {
-		opacity: 0.5;
-		cursor: not-allowed;
-	}
-
-	.composer-edit-strip__cancel:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
-	}
 
 	.composer-stream-icon {
 		grid-area: 1 / 1;

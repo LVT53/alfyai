@@ -156,8 +156,8 @@ onMount(() => {
 							type="button"
 							role="radio"
 							aria-checked={selectedId === skill.id}
-							class="skills-picker__row"
-							class:skills-picker__row--selected={selectedId === skill.id}
+							class="list-row list-row--option list-row--pick skills-picker__row"
+							class:is-selected={selectedId === skill.id}
 							data-testid={`skills-picker-row-${skill.id}`}
 							onclick={() => (selectedId = skill.id)}
 							ondblclick={() => { selectedId = skill.id; confirm(); }}
@@ -178,7 +178,7 @@ onMount(() => {
 				<span class="skills-picker__note skills-picker__note--inline">
 					{$t('pendingSkill.user')}
 				</span>
-				<button type="button" class="skills-picker__manage" onclick={onManage}>
+				<button type="button" class="btn-ghost btn-sm btn-touch skills-picker__manage" onclick={onManage}>
 					{$t('skillsPicker.manage')}
 				</button>
 			</div>
@@ -261,26 +261,8 @@ onMount(() => {
 	.skills-picker__row {
 		display: flex;
 		align-items: flex-start;
-		gap: 0.6rem;
 		width: 100%;
-		min-height: 44px;
-		border: 0;
-		border-radius: 0.5rem;
-		background: transparent;
-		padding: 0.5rem 0.5rem;
 		text-align: left;
-		cursor: pointer;
-		transition: background-color var(--duration-standard) var(--ease-out);
-	}
-
-	.skills-picker__row:hover,
-	.skills-picker__row:focus-visible {
-		background: color-mix(in srgb, var(--accent) 10%, transparent);
-		outline: none;
-	}
-
-	.skills-picker__row:focus-visible {
-		box-shadow: 0 0 0 2px color-mix(in srgb, var(--focus-ring) 40%, transparent 60%);
 	}
 
 	.skills-picker__row--selected {
@@ -345,33 +327,7 @@ onMount(() => {
 		padding-top: 0.3rem;
 	}
 
-	.skills-picker__manage {
-		min-height: 44px;
-		border: 1px solid var(--border-default);
-		border-radius: 0.5rem;
-		background: transparent;
-		padding: 0 0.7rem;
-		color: var(--text-primary);
-		font-family: var(--font-sans);
-		font-size: var(--text-xs);
-		cursor: pointer;
-		transition: background-color var(--duration-standard) var(--ease-out);
-	}
-
-	.skills-picker__manage:hover,
-	.skills-picker__manage:focus-visible {
-		background: color-mix(in srgb, var(--accent) 12%, transparent);
-		outline: none;
-	}
-
 	.skills-picker__btn {
 		min-height: 40px;
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.skills-picker__row,
-		.skills-picker__manage {
-			transition: none;
-		}
 	}
 </style>

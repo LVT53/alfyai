@@ -407,18 +407,18 @@ function handleTabKeydown(event: KeyboardEvent) {
 		<section class="atlas-panel" aria-label={lifecyclePanelLabel} data-testid="atlas-lifecycle-panel">
 			<textarea
 				bind:value={lifecycleMessage}
-				class="atlas-panel-input"
+				class="textarea atlas-panel-input"
 				placeholder={$t('atlas.lifecyclePromptPlaceholder')}
 				rows="3"
 				aria-label={lifecyclePanelLabel}
 			></textarea>
 			<div class="atlas-panel-actions">
-				<button type="button" class="mini-btn" onclick={() => { activePanel = null; lifecycleMessage = ''; }}>
+				<button type="button" class="btn-secondary btn-sm btn-touch mini-btn" onclick={() => { activePanel = null; lifecycleMessage = ''; }}>
 					{$t('common.cancel')}
 				</button>
 				<button
 					type="button"
-					class="mini-btn is-primary"
+					class="btn-primary btn-sm btn-touch mini-btn is-primary"
 					onclick={submitLifecycleAction}
 					disabled={!lifecycleMessage.trim()}
 				>
@@ -464,7 +464,7 @@ function handleTabKeydown(event: KeyboardEvent) {
 			{#if onCancel}
 				<button
 					type="button"
-					class="mini-btn atlas-stop"
+					class="btn-danger btn-sm btn-touch mini-btn atlas-stop"
 					onclick={() => onCancel?.(job.id)}
 					aria-label={$t('atlas.action.cancel')}
 				>
@@ -480,7 +480,7 @@ function handleTabKeydown(event: KeyboardEvent) {
 			<div class="atlas-actions">
 				<button
 					type="button"
-					class="mini-btn"
+					class="btn-secondary btn-sm btn-touch mini-btn"
 					onclick={() => togglePanel('continue', $t('atlasActivity.retryPrompt'))}
 					data-testid="atlas-retry"
 				>
@@ -498,7 +498,7 @@ function handleTabKeydown(event: KeyboardEvent) {
 			<div class="atlas-actions">
 				<button
 					type="button"
-					class="mini-btn"
+					class="btn-secondary btn-sm btn-touch mini-btn"
 					onclick={() => togglePanel('continue')}
 					aria-label={$t('atlas.action.continue')}
 					data-testid="atlas-continue"
@@ -551,7 +551,7 @@ function handleTabKeydown(event: KeyboardEvent) {
 					<span class="atlas-file-actions">
 						<button
 							type="button"
-							class="mini-btn"
+							class="btn-secondary btn-sm btn-touch mini-btn"
 							onclick={openReport}
 							disabled={!canOpenReport}
 							data-testid="atlas-open-report"
@@ -562,7 +562,7 @@ function handleTabKeydown(event: KeyboardEvent) {
 							<span class="atlas-dd">
 								<button
 									type="button"
-									class="mini-btn"
+									class="btn-secondary btn-sm btn-touch mini-btn"
 									aria-haspopup="menu"
 									aria-expanded={downloadMenuOpen}
 									bind:this={downloadTrigger}
@@ -582,7 +582,7 @@ function handleTabKeydown(event: KeyboardEvent) {
 					<div class="atlas-actions">
 						<button
 							type="button"
-							class="mini-btn"
+							class="btn-secondary btn-sm btn-touch mini-btn"
 							onclick={() => togglePanel('revise')}
 							title={$t('atlas.action.reviseTooltip')}
 							aria-label={$t('atlas.action.revise')}
@@ -592,7 +592,7 @@ function handleTabKeydown(event: KeyboardEvent) {
 						</button>
 						<button
 							type="button"
-							class="mini-btn"
+							class="btn-secondary btn-sm btn-touch mini-btn"
 							onclick={() => togglePanel('continue')}
 							title={$t('atlas.action.continueTooltip')}
 							aria-label={$t('atlas.action.continue')}
@@ -601,7 +601,7 @@ function handleTabKeydown(event: KeyboardEvent) {
 						</button>
 						<button
 							type="button"
-							class="mini-btn"
+							class="btn-secondary btn-sm btn-touch mini-btn"
 							onclick={() => togglePanel('fork')}
 							title={$t('atlas.action.forkTooltip')}
 							aria-label={$t('atlas.action.fork')}
@@ -1113,64 +1113,13 @@ function handleTabKeydown(event: KeyboardEvent) {
 
 	.atlas-panel-input {
 		width: 100%;
-		padding: 6px 8px;
-		border: 1px solid var(--border-default);
-		border-radius: 5px;
-		background: var(--surface-page);
-		color: var(--text-primary);
-		font-family: var(--font-sans);
-		font-size: var(--text-xs);
 		resize: vertical;
-	}
-
-	.atlas-panel-input:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
 	}
 
 	.atlas-panel-actions {
 		display: flex;
 		justify-content: flex-end;
 		gap: 4px;
-	}
-
-	.mini-btn {
-		display: inline-flex;
-		align-items: center;
-		gap: 4px;
-		height: 24px;
-		padding: 0 8px;
-		border: 1px solid var(--border-default);
-		border-radius: 5px;
-		background: var(--surface-page);
-		color: var(--text-muted);
-		font-family: var(--font-sans);
-		font-size: 0.72rem;
-		text-decoration: none;
-		cursor: pointer;
-		transition:
-			background-color var(--duration-standard) var(--ease-out),
-			color var(--duration-standard) var(--ease-out);
-	}
-
-	.mini-btn:hover:not(:disabled) {
-		background: var(--surface-overlay);
-		color: var(--text-primary);
-	}
-
-	.mini-btn:disabled {
-		cursor: default;
-		opacity: 0.55;
-	}
-
-	.mini-btn:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
-	}
-
-	.mini-btn.is-primary {
-		border-color: var(--accent);
-		color: var(--accent);
 	}
 
 	@media (prefers-reduced-motion: reduce) {

@@ -496,7 +496,7 @@ function pin(range: ItineraryRange | null) {
 		{#if steps.length > COLLAPSED_STEPS}
 			<button
 				type="button"
-				class="ri-more"
+				class="link link--sm ri-more"
 				data-testid="itinerary-show-all"
 				onclick={() => {
 					showAllSteps = !showAllSteps;
@@ -654,17 +654,6 @@ function pin(range: ItineraryRange | null) {
 	.ri-more {
 		align-self: flex-start;
 		margin-left: 26px;
-		padding: 4px 0 0;
-		border: none;
-		background: none;
-		font: inherit;
-		color: var(--text-muted);
-		cursor: pointer;
-	}
-
-	.ri-more:hover,
-	.ri-more:focus-visible {
-		color: var(--text-primary);
 	}
 
 	/* ── Transit / journey timeline ──────────────────────────── */

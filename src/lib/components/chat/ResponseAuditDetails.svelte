@@ -238,7 +238,7 @@ function buildPrimaryRows(): AuditRow[] {
 		<div class="audit-section">
 			{#each primaryRows as row (`primary-${row.label}`)}
 				{#if row.onSelect}
-					<button type="button" class="audit-row audit-row--action" onclick={row.onSelect}>
+					<button type="button" class="list-main audit-row audit-row--action" onclick={row.onSelect}>
 						<span class="audit-label">{row.label}</span>
 						<span class="audit-value audit-action-value">
 							<span>{row.value}</span>
@@ -354,27 +354,13 @@ function buildPrimaryRows(): AuditRow[] {
 	.audit-row--action {
 		width: 100%;
 		margin: 0;
-		padding: 0;
-		border: 0;
-		background: none;
-		font-family: inherit;
-		font-weight: inherit;
-		font-size: var(--text-2xs);
-		line-height: 1.4;
 		text-align: left;
-		cursor: pointer;
 	}
 
 	/* The value carries the accent, as the agreed mockup draws it: it is the
 	 * half of the row that says where the press leads. */
 	.audit-action-value {
 		color: var(--accent);
-	}
-
-	.audit-row--action:focus-visible {
-		outline: 2px solid var(--accent);
-		outline-offset: 2px;
-		border-radius: var(--radius-sm);
 	}
 
 	@media (max-width: 640px) {

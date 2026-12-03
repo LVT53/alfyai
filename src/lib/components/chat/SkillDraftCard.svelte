@@ -83,7 +83,7 @@ let savedSkillHref = $derived(
 			{#if isLong}
 				<button
 					type="button"
-					class="skill-draft-card__toggle"
+					class="btn-ghost btn-sm btn-touch skill-draft-card__toggle"
 					aria-expanded={expanded}
 					aria-controls="{uid}-instructions"
 					onclick={() => (expanded = !expanded)}
@@ -118,7 +118,7 @@ let savedSkillHref = $derived(
 			</button>
 		</div>
 	{:else if savedSkillHref}
-		<a class="skill-draft-card__link" href={savedSkillHref}>
+		<a class="link link--sm skill-draft-card__link" href={savedSkillHref}>
 			{$t('skillDrafts.openSaved')}
 			<ChevronRight size={14} strokeWidth={2} aria-hidden="true" />
 		</a>
@@ -221,35 +221,8 @@ let savedSkillHref = $derived(
 		color: var(--text-muted);
 	}
 
-	.skill-draft-card__toggle,
-	.skill-draft-card__link {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.2rem;
-		border: none;
-		border-radius: 4px;
-		background: none;
-		padding: 0;
-		font-size: var(--text-sm);
-		font-weight: 600;
-		color: var(--accent);
-		text-decoration: none;
-		cursor: pointer;
-	}
-
 	.skill-draft-card__link {
 		align-self: flex-start;
-	}
-
-	.skill-draft-card__toggle:hover,
-	.skill-draft-card__link:hover {
-		text-decoration: underline;
-	}
-
-	.skill-draft-card__toggle:focus-visible,
-	.skill-draft-card__link:focus-visible {
-		box-shadow: 0 0 0 2px color-mix(in srgb, var(--focus-ring) 36%, transparent 64%);
-		outline: none;
 	}
 
 	.skill-draft-card__actions {

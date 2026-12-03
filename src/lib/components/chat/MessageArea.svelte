@@ -1525,7 +1525,7 @@ async function scrollToMessage(messageId: string) {
 			<div class="load-older-messages" data-testid="load-older-messages">
 				<button
 					type="button"
-					class="load-older-messages__button"
+					class="btn-ghost btn-sm btn-touch load-older-messages__button"
 					disabled={olderMessagesLoading}
 					aria-busy={olderMessagesLoading ? "true" : undefined}
 					onclick={loadOlderMessages}
@@ -1661,7 +1661,7 @@ async function scrollToMessage(messageId: string) {
 							<span class="fork-boundary-title">{$t('fork.boundaryTitle')}</span>
 							{#if forkSourceHref(forkOrigin)}
 								<a
-									class="fork-boundary-source"
+									class="link link--sm fork-boundary-source"
 									href={forkSourceHref(forkOrigin)}
 									aria-label={$t('fork.openSourceConversation', { title: forkOrigin.sourceTitle })}
 								>
@@ -1840,31 +1840,6 @@ async function scrollToMessage(messageId: string) {
 		gap: var(--space-xs);
 	}
 
-	.load-older-messages__button {
-		padding: 4px 10px;
-		border: 0;
-		border-radius: var(--radius-md);
-		background: none;
-		color: var(--text-muted);
-		font-family: var(--font-sans);
-		font-size: var(--text-sm);
-		cursor: pointer;
-	}
-
-	.load-older-messages__button:hover:not(:disabled) {
-		color: var(--text-primary);
-	}
-
-	.load-older-messages__button:disabled {
-		opacity: 0.6;
-		cursor: default;
-	}
-
-	.load-older-messages__button:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
-	}
-
 	/* Nothing was lost, so the line is not red (the Ask card's failed answer
 	   uses the same warning colour for the same reason). */
 	.load-older-messages__error {
@@ -1988,25 +1963,6 @@ async function scrollToMessage(messageId: string) {
 		font-weight: 700;
 		color: var(--text-primary);
 		white-space: nowrap;
-	}
-
-	.fork-boundary-source {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.2rem;
-		background: color-mix(in srgb, var(--surface-elevated) 90%, var(--accent) 10%);
-		border-radius: var(--radius-sm);
-		padding: 0.2rem 0.4rem;
-		color: var(--text-secondary);
-		text-decoration: none;
-	}
-
-	.fork-boundary-source:hover,
-	.fork-boundary-source:focus-visible {
-		color: var(--text-primary);
-		text-decoration: underline;
-		text-underline-offset: 0.18em;
-		outline: none;
 	}
 
 	.fork-boundary-source-degraded {

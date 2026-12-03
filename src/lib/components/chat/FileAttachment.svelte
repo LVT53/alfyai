@@ -154,7 +154,7 @@ function handleKeydown(event: KeyboardEvent) {
 	{#if removable}
 		<button
 			type="button"
-			class="remove-button"
+			class="btn-icon btn-sm btn-over-media remove-button"
 			class:compact-remove={compact}
 			onclick={handleRemove}
 			aria-label={$t('chat.removeAttachment', { name: attachment.name })}
@@ -257,26 +257,8 @@ function handleKeydown(event: KeyboardEvent) {
 	}
 
 	.remove-button {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
 		flex-shrink: 0;
-		width: 28px;
-		height: 28px;
-		min-width: 44px;
-		min-height: 44px;
-		padding: 0;
 		margin: -8px;
-		background-color: transparent;
-		border: none;
-		border-radius: var(--radius-md);
-		color: var(--icon-muted);
-		cursor: pointer;
-		transition:
-			color var(--duration-standard) var(--ease-out),
-			background-color var(--duration-standard) var(--ease-out),
-			transform var(--duration-standard) var(--ease-out);
-		outline: none;
 	}
 
 	.compact-remove {
@@ -286,15 +268,6 @@ function handleKeydown(event: KeyboardEvent) {
 		margin: 0;
 	}
 
-	.remove-button:hover {
-		color: var(--icon-primary);
-		background-color: color-mix(in srgb, var(--surface-overlay) 50%, transparent);
-	}
-
-	.remove-button:focus-visible {
-		box-shadow: 0 0 0 2px var(--focus-ring);
-	}
-
 	.remove-button:active {
 		transform: scale(0.92);
 	}
@@ -302,10 +275,6 @@ function handleKeydown(event: KeyboardEvent) {
 	@media (prefers-reduced-motion: reduce) {
 		.pending {
 			animation: none;
-		}
-
-		.remove-button {
-			transition: none;
 		}
 	}
 </style>

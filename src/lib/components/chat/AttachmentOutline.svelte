@@ -172,7 +172,7 @@ function showRemaining() {
 			<button
 				bind:this={disclosureButton}
 				type="button"
-				class="attachment-outline-disclosure"
+				class="btn-icon btn-sm btn-touch attachment-outline-disclosure"
 				data-testid="attachment-outline-disclosure"
 				aria-haspopup="dialog"
 				aria-expanded={!collapsed}
@@ -186,7 +186,7 @@ function showRemaining() {
 		{:else}
 			<button
 				type="button"
-				class="attachment-outline-header"
+				class="list-main attachment-outline-header"
 				onclick={toggleCollapsed}
 				aria-expanded={!collapsed}
 			>
@@ -219,7 +219,7 @@ function showRemaining() {
 						<li>
 							<button
 								type="button"
-								class="attachment-outline-row"
+								class="list-main attachment-outline-row"
 								class:indented={entry.level > 1}
 								onclick={() => handleQuoteAndClose(entry)}
 							>
@@ -230,7 +230,7 @@ function showRemaining() {
 					{/each}
 				</ul>
 				{#if hiddenCount > 0 && !showAll}
-					<button type="button" class="attachment-outline-more" onclick={showRemaining}>
+					<button type="button" class="btn-ghost btn-sm btn-touch attachment-outline-more" onclick={showRemaining}>
 						{$t('attachmentOutline.more', { count: hiddenCount })}
 					</button>
 				{/if}
@@ -262,48 +262,14 @@ function showRemaining() {
 
 	.attachment-outline-disclosure {
 		display: inline-grid;
-		place-items: center;
 		position: relative;
-		width: 24px;
-		height: 24px;
-		padding: 0;
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-full);
-		background: transparent;
-		color: var(--icon-muted);
-		cursor: pointer;
-		transition:
-			background-color var(--duration-standard) var(--ease-out),
-			border-color var(--duration-standard) var(--ease-out),
-			color var(--duration-standard) var(--ease-out);
 	}
 
 	.attachment-outline-disclosure::after {
-		content: "";
 		position: absolute;
 		top: 50%;
 		left: 50%;
-		width: 44px;
-		height: 44px;
 		transform: translate(-50%, -50%);
-	}
-
-	@media (pointer: fine) {
-		.attachment-outline-disclosure::after {
-			width: 24px;
-			height: 24px;
-		}
-	}
-
-	.attachment-outline-disclosure:hover {
-		border-radius: var(--radius-full);
-		background-color: var(--surface-elevated);
-		color: var(--text-primary);
-	}
-
-	.attachment-outline-disclosure:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
 	}
 
 	/* `left`, `top` or `bottom`, and `max-height` arrive inline from
@@ -339,26 +305,8 @@ function showRemaining() {
 	.attachment-outline-header {
 		display: flex;
 		align-items: center;
-		gap: 6px;
 		width: 100%;
-		padding: 6px 8px;
-		background: transparent;
-		border: none;
-		color: var(--text-muted);
-		font-family: var(--font-sans);
-		font-size: 0.75rem;
-		font-weight: 500;
 		text-align: left;
-		cursor: pointer;
-	}
-
-	.attachment-outline-header:hover {
-		color: var(--text-primary);
-	}
-
-	.attachment-outline-header:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
 	}
 
 	.attachment-outline-list {
@@ -374,21 +322,8 @@ function showRemaining() {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 8px;
 		width: 100%;
-		padding: 4px 8px;
-		border-radius: 5px;
-		border: none;
-		background: transparent;
-		font-family: var(--font-sans);
-		font-size: 0.78rem;
-		color: var(--text-muted);
 		text-align: left;
-		cursor: pointer;
-	}
-
-	.attachment-outline-row.indented {
-		padding-left: 20px;
 	}
 
 	.attachment-outline-title {
@@ -406,35 +341,13 @@ function showRemaining() {
 		opacity: 0;
 	}
 
-	.attachment-outline-row:hover,
-	.attachment-outline-row:focus-visible {
-		background-color: var(--surface-elevated);
-		color: var(--text-primary);
-	}
-
 	.attachment-outline-row:hover .attachment-outline-quote,
 	.attachment-outline-row:focus-visible .attachment-outline-quote {
 		opacity: 1;
 	}
 
-	.attachment-outline-row:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
-	}
-
 	.attachment-outline-more {
 		width: 100%;
-		padding: 4px 8px 6px;
-		background: transparent;
-		border: none;
-		color: var(--text-muted);
-		font-family: var(--font-sans);
-		font-size: 0.75rem;
 		text-align: left;
-		cursor: pointer;
-	}
-
-	.attachment-outline-more:hover {
-		color: var(--text-primary);
 	}
 </style>

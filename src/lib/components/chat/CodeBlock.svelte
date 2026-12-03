@@ -80,7 +80,7 @@ async function copyToClipboard() {
 	<div class="code-header">
 			<button
 				type="button"
-				class="code-toggle"
+				class="btn-ghost btn-sm btn-touch code-toggle"
 				onclick={toggleCollapse}
 				aria-label={collapsed ? $t('codeBlock.expand') : $t('codeBlock.collapse')}
 			>
@@ -126,7 +126,7 @@ async function copyToClipboard() {
 					<button
 						type="button"
 						data-testid="code-lines-toggle"
-						class="code-lines-toggle"
+						class="btn-ghost btn-sm btn-touch code-lines-toggle"
 						aria-expanded={linesExpanded}
 						onclick={toggleLines}
 					>
@@ -150,31 +150,6 @@ async function copyToClipboard() {
 		align-items: center;
 		justify-content: space-between;
 		padding: var(--space-xs) 0;
-	}
-
-	.code-toggle {
-		display: inline-flex;
-		align-items: center;
-		gap: var(--space-xs);
-		background: transparent;
-		border: none;
-		cursor: pointer;
-		padding: 0;
-		font-family: var(--font-sans);
-		font-size: var(--text-sm);
-		font-weight: 500;
-		color: var(--text-muted);
-		transition: color var(--duration-standard) var(--ease-out);
-	}
-
-	.code-toggle:hover {
-		color: var(--text-primary);
-	}
-
-	.code-toggle:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
-		border-radius: 2px;
 	}
 
 	.chevron {
@@ -225,31 +200,6 @@ async function copyToClipboard() {
 		justify-content: center;
 		border-top: 1px solid var(--border-subtle, var(--border-default));
 		padding: var(--space-xs) 0;
-	}
-
-	.code-lines-toggle {
-		display: inline-flex;
-		align-items: center;
-		min-height: 32px;
-		padding: 0 var(--space-sm);
-		background: transparent;
-		border: none;
-		cursor: pointer;
-		font-family: var(--font-sans);
-		font-size: var(--text-xs);
-		font-weight: 560;
-		color: var(--text-muted);
-		transition: color var(--duration-standard) var(--ease-out);
-	}
-
-	.code-lines-toggle:hover {
-		color: var(--text-primary);
-	}
-
-	.code-lines-toggle:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
-		border-radius: 2px;
 	}
 
 	.code-content :global(pre) {

@@ -113,7 +113,7 @@ function handlePicked(event: Event) {
 			<li>
 				<button
 					type="button"
-					class="attachment-sheet__row"
+					class="list-main attachment-sheet__row"
 					data-testid="attachment-picker-photos"
 					onclick={() => photoInput?.click()}
 				>
@@ -127,7 +127,7 @@ function handlePicked(event: Event) {
 			<li>
 				<button
 					type="button"
-					class="attachment-sheet__row"
+					class="list-main attachment-sheet__row"
 					data-testid="attachment-picker-camera"
 					onclick={() => cameraInput?.click()}
 				>
@@ -141,7 +141,7 @@ function handlePicked(event: Event) {
 			<li>
 				<button
 					type="button"
-					class="attachment-sheet__row"
+					class="list-main attachment-sheet__row"
 					data-testid="attachment-picker-files"
 					onclick={() => fileInput?.click()}
 				>
@@ -155,7 +155,7 @@ function handlePicked(event: Event) {
 			<li>
 				<button
 					type="button"
-					class="attachment-sheet__row"
+					class="list-main attachment-sheet__row"
 					data-testid="attachment-picker-library"
 					onclick={onOpenLibrary}
 				>
@@ -212,30 +212,8 @@ function handlePicked(event: Event) {
 	.attachment-sheet__row {
 		display: flex;
 		align-items: center;
-		gap: 0.7rem;
 		width: 100%;
-		min-height: 44px;
-		border: 0;
-		border-top: 1px solid var(--border-subtle);
-		background: transparent;
-		padding: 0.55rem 0.15rem;
 		text-align: left;
-		cursor: pointer;
-		transition: background-color var(--duration-standard) var(--ease-out);
-	}
-
-	.attachment-sheet__list li:first-child .attachment-sheet__row {
-		border-top: 0;
-	}
-
-	.attachment-sheet__row:hover,
-	.attachment-sheet__row:focus-visible {
-		background: color-mix(in srgb, var(--accent) 10%, transparent);
-		outline: none;
-	}
-
-	.attachment-sheet__row:focus-visible {
-		box-shadow: 0 0 0 2px color-mix(in srgb, var(--focus-ring) 40%, transparent 60%);
 	}
 
 	.attachment-sheet__icon {
@@ -282,11 +260,5 @@ function handlePicked(event: Event) {
 
 	.hidden {
 		display: none;
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.attachment-sheet__row {
-			transition: none;
-		}
 	}
 </style>

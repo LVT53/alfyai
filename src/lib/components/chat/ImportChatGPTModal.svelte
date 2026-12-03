@@ -354,7 +354,7 @@ function handleRetry(): void {
 			type="checkbox"
 			checked={chat.selected}
 			onchange={() => toggleChat(chat)}
-			class="h-4 w-4 accent-accent"
+			class="checkbox"
 		/>
 		<div class="flex flex-1 flex-col gap-0.5">
 			<span class="text-sm font-medium text-text-primary">
@@ -391,10 +391,7 @@ function handleRetry(): void {
 					role="button"
 					tabindex="0"
 					aria-label={$t("chatgptImport.dropHere")}
-					class="flex flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed p-8 transition-colors"
-					class:border-accent={isDragging}
-					class:border-border-default={!isDragging}
-					class:bg-surface-elevated={isDragging}
+					class="field-surface field-dropzone" class:is-drop={isDragging}
 					ondrop={handleDrop}
 					ondragover={handleDragOver}
 					ondragleave={handleDragLeave}
@@ -428,7 +425,7 @@ function handleRetry(): void {
 							type="text"
 							placeholder={$t("chatgptImport.searchPlaceholder")}
 							bind:value={searchQuery}
-							class="flex-1 rounded-md border border-border-default bg-surface-page px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-border-focus focus:outline-none"
+							class="input min-w-0 flex-1"
 						/>
 						<button
 							type="button"
@@ -476,7 +473,7 @@ function handleRetry(): void {
 											checked={ticks === "all"}
 											indeterminate={ticks === "some"}
 											onchange={() => toggleGroup(group)}
-											class="h-4 w-4 accent-accent"
+											class="checkbox"
 										/>
 										{#if group.number === null}
 											<MessageSquare class="h-4 w-4 shrink-0 text-icon-muted" size={16} strokeWidth={1.75} aria-hidden="true" />
@@ -508,16 +505,15 @@ function handleRetry(): void {
 						<label for="project-select" class="text-sm font-medium text-text-primary">
 							{$t("chatgptImport.projectLabel")}
 						</label>
-						<select
+						<div class="select"><select
 							id="project-select"
 							bind:value={selectedProjectId}
-							class="rounded-md border border-border-default bg-surface-page px-3 py-2 text-sm text-text-primary focus:border-border-focus focus:outline-none"
 						>
 							<option value={null}>{$t("chatgptImport.noProject")}</option>
 							{#each projects as project (project.id)}
 								<option value={project.id}>{project.name}</option>
 							{/each}
-						</select>
+						</select></div>
 					</div>
 
 					<div class="rounded-lg border border-border-subtle bg-surface-elevated p-3">

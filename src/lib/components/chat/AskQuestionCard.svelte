@@ -354,8 +354,8 @@ function takeKey(event: KeyboardEvent) {
 							{@const noteId = `${textId}-o${optionIndex}-note`}
 							<button
 								type="button"
-								class="opt"
-								class:sel={selected}
+								class="list-row list-row--option list-row--pick opt"
+								class:is-selected={selected}
 								role={semantics}
 								aria-checked={semantics ? selected : undefined}
 								aria-pressed={semantics ? undefined : selected}
@@ -386,7 +386,7 @@ function takeKey(event: KeyboardEvent) {
 								<input
 									bind:this={inputs[index]}
 									type="text"
-									class="own-input"
+									class="input own-input"
 									data-testid="ask-own-input"
 									value={form.words[index]}
 									maxlength={ASK_LIMITS.ownWordsChars}
@@ -402,7 +402,7 @@ function takeKey(event: KeyboardEvent) {
 								{#if !needsSend}
 									<button
 										type="button"
-										class="mini-send"
+										class="btn-icon btn-sm btn-touch mini-send"
 										aria-label={$t('chat.ask.send')}
 										disabled={!interactive || !canSend}
 										data-testid="ask-line-send"
@@ -415,7 +415,7 @@ function takeKey(event: KeyboardEvent) {
 						{:else}
 							<button
 								type="button"
-								class="opt own"
+								class="list-row list-row--option list-row--pick opt own"
 								disabled={!interactive}
 								data-testid="ask-own-row"
 								onclick={() => focusLine(index)}
@@ -437,7 +437,7 @@ function takeKey(event: KeyboardEvent) {
 		<footer class="ask-foot">
 			<button
 				type="button"
-				class="quiet"
+				class="btn-ghost btn-sm btn-touch quiet"
 				disabled={!interactive}
 				data-testid="ask-up-to-you"
 				onclick={() => submit({ kind: 'left_to_alfy' })}
@@ -459,7 +459,7 @@ function takeKey(event: KeyboardEvent) {
 		<!-- Last in the order, so the first Tab lands on an answer and not on the way out. -->
 		<button
 			type="button"
-			class="ask-x"
+			class="btn-icon btn-sm btn-touch ask-x"
 			aria-label={$t('chat.ask.close')}
 			disabled={!interactive}
 			data-testid="ask-close"
@@ -566,51 +566,19 @@ function takeKey(event: KeyboardEvent) {
 	.opt {
 		display: flex;
 		align-items: flex-start;
-		gap: 10px;
 		width: 100%;
-		padding: 9px 12px;
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-md);
-		background: var(--surface-page);
-		color: inherit;
-		font: inherit;
 		text-align: left;
-		cursor: pointer;
 	}
 
 	/* One easing for every control on the card, the answers' own (owner, 2026-11-05: the
 	   answers eased their hover and the rest snapped). A colour that changes on hover fades
 	   over --duration-standard. That token is what reduced motion zeroes (app.css), so
 	   there the hover shows and does not ease. */
-	.opt,
-	.quiet,
-	.ask-x,
-	.mini-send {
-		transition:
-			background-color var(--duration-standard) var(--ease-out),
-			border-color var(--duration-standard) var(--ease-out),
-			color var(--duration-standard) var(--ease-out),
-			opacity var(--duration-standard) var(--ease-out);
-	}
 
 	/* The answers' hover, and so the quiet button's and the X's: one rule, not a copy
 	   (the border colour is nothing on those two, which have no border). */
-	.opt:not(.sel):hover:not(:disabled),
-	.quiet:hover:not(:disabled),
-	.ask-x:hover:not(:disabled) {
-		background: var(--surface-elevated);
-		border-color: color-mix(in srgb, var(--text-primary) 16%, transparent);
-	}
 
 	/* The keyboard and inline Send buttons use the same hover as the kit's primary. */
-	.mini-send:hover:not(:disabled) {
-		background: var(--accent-fill-hover);
-	}
-
-	.opt.sel {
-		background: var(--accent-tint);
-		border-color: color-mix(in srgb, var(--accent) 45%, transparent);
-	}
 
 	.dot,
 	.box {
@@ -677,9 +645,7 @@ function takeKey(event: KeyboardEvent) {
 
 	.opt.own {
 		align-items: center;
-		color: var(--text-muted);
 		/* The height is the token's (see --ask-own-height), not the label's plus padding. */
-		padding-block: 0;
 		min-height: var(--ask-own-height);
 	}
 
@@ -711,30 +677,12 @@ function takeKey(event: KeyboardEvent) {
 	.own-input {
 		flex: 1;
 		min-width: 0;
-		padding: 0;
-		border: 0;
-		background: transparent;
-		color: var(--text-primary);
-		font: inherit;
-		outline: none;
-	}
-
-	.own-input::placeholder {
-		color: var(--text-muted);
 	}
 
 	.mini-send {
 		display: grid;
 		flex: none;
-		place-items: center;
 		width: 26px;
-		height: 26px;
-		padding: 0;
-		border: 0;
-		border-radius: var(--radius-md);
-		background: var(--accent-fill);
-		color: var(--on-accent);
-		cursor: pointer;
 	}
 
 	.ask-foot {
@@ -748,21 +696,9 @@ function takeKey(event: KeyboardEvent) {
 
 	.quiet {
 		margin-left: -8px;
-		padding: 4px 8px;
-		border: 0;
-		border-radius: var(--radius-md);
-		background: none;
-		color: var(--text-muted);
-		font: inherit;
-		font-size: var(--text-sm);
-		cursor: pointer;
 	}
 
 	/* The text of the quiet button and the X darkens with the fill the shared hover gives them. */
-	.quiet:hover:not(:disabled),
-	.ask-x:hover:not(:disabled) {
-		color: var(--text-primary);
-	}
 
 
 	/* Not red: nothing was lost. */
@@ -788,30 +724,13 @@ function takeKey(event: KeyboardEvent) {
 		top: 9px;
 		right: 9px;
 		display: grid;
-		place-items: center;
 		width: 28px;
-		height: 28px;
-		padding: 0;
-		border: 0;
-		border-radius: var(--radius-md);
-		background: none;
-		color: var(--icon-muted);
-		cursor: pointer;
 	}
 
 	/* Off: waking, sending, and Send until every question has an answer. */
-	.ask button:disabled,
-	.own-input:disabled {
+	.ask button:disabled {
 		opacity: 0.5;
 		cursor: default;
-	}
-
-	.opt:focus-visible,
-	.quiet:focus-visible,
-	.mini-send:focus-visible,
-	.ask-x:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
 	}
 
 	@media (max-width: 767px) {
@@ -833,22 +752,16 @@ function takeKey(event: KeyboardEvent) {
 			top: 4px;
 			right: 4px;
 			width: 44px;
-			height: 44px;
 		}
 
 		.opt {
 			min-height: 44px;
-			padding: 10px 12px;
 		}
 
 		/* 16px, or iOS zooms the page when the line gets the focus. */
-		.own-input {
-			font-size: 16px;
-		}
 
 		.mini-send {
 			width: 32px;
-			height: 32px;
 		}
 
 		.ask-foot {
@@ -858,8 +771,6 @@ function takeKey(event: KeyboardEvent) {
 		/* Decide for me is an answer, and Send is the card's main action: both are a thumb's size. */
 		.quiet {
 			min-height: 44px;
-			padding: 8px;
-			font-size: var(--text-md);
 		}
 
 	}
