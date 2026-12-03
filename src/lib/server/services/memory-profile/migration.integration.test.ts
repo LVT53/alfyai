@@ -2012,6 +2012,7 @@ async function migrationReplayNative() {
 	});
 	const banks = new Map<string, Map<string, ReplayFixtureFact>>();
 	const requests: Array<{ bank: string; item: ReplayFixtureItem }> = [];
+	const invalidations: Array<{ bank: string; id: string; patch: unknown }> = [];
 	let combineNextSource = false;
 	const applications: Array<{
 		before: unknown;
@@ -2087,8 +2088,10 @@ async function migrationReplayNative() {
 			data = { total: items.length, offset: 0, items };
 		} else if (leaf === "memories" && options?.method === "PATCH") {
 			const fact = facts.get(id);
-			if (fact && body.state === "invalidated") facts.delete(id);
-			else if (fact) {
+			if (fact && body.state === "invalidated") {
+				invalidations.push({ bank, id, patch: body });
+				facts.delete(id);
+			} else if (fact) {
 				if (typeof body.text === "string") fact.text = body.text;
 				if (typeof body.mentioned_at === "string")
 					fact.mentioned_at = body.mentioned_at;
@@ -2190,6 +2193,7 @@ async function migrationReplayNative() {
 		requests,
 		applications,
 		banks,
+		invalidations,
 		combineNextAssertion: () => {
 			combineNextSource = true;
 		},
@@ -2217,6 +2221,7 @@ it.each([
 	["remove", "consent"],
 	["edit", "consent"],
 	["remove", "scope"],
+	["remove", "ambiguous scope"],
 	["edit", "scope"],
 	["edit", "mixed scope"],
 	["edit-then-remove", "consent"],
@@ -2376,6 +2381,26 @@ it.each([
 			.find((row) => row.id === action.id);
 		if (!original || !originalAction)
 			throw Error("fixture source or action is missing");
+		if (replay === "ambiguous scope") {
+			// Simulate a removed observation whose wording came from the
+			// extractor, never from a literal span in the original chat.
+			const { memoryTextHash } = await import("./revisions");
+			const { eq } = await import("drizzle-orm");
+			const wording = "The bicycle has an azure frame.";
+			const intent = JSON.parse(originalAction.intentJson ?? "{}");
+			db.update(s.memoryActions)
+				.set({
+					intentJson: JSON.stringify({
+						...intent,
+						removedBefore: {
+							hash: memoryTextHash(wording),
+							length: wording.length,
+						},
+					}),
+				})
+				.where(eq(s.memoryActions.id, originalAction.id))
+				.run();
+		}
 		const beforeReplayChecks = fixture.applications.length;
 		expect(beforeReplayChecks).toBeGreaterThan(0);
 		const assertReplay = (scope: string) => {
@@ -2428,6 +2453,41 @@ it.each([
 				sourceIds: [active.id],
 				facts: [],
 			});
+			if (kind !== "edit") {
+				const removalAlias = db
+					.select()
+					.from(s.memoryActions)
+					.all()
+					.find(
+						(row) =>
+							row.kind === "migration_remove" &&
+							row.bankId === active.bankId &&
+							JSON.parse(row.intentJson ?? "{}").sourceIds?.includes(active.id),
+					);
+				const receipt = JSON.parse(removalAlias?.intentJson ?? "{}");
+				expect(removalAlias?.previousText).toBeNull();
+				expect(receipt).toMatchObject({
+					redactedRemoval: true,
+					before: "",
+					facts: [],
+					removedBefore: {
+						hash: expect.stringMatching(/^[0-9a-f]{64}$/),
+						length: expect.any(Number),
+					},
+				});
+				expect(removalAlias?.intentJson).not.toContain(replayOldBicycle);
+				expect(removalAlias?.intentJson).not.toContain(replayCorrectedBicycle);
+				const invalidation = fixture.invalidations.find(
+					({ bank, id }) =>
+						bank === active.bankId && id.startsWith(`${active.id}:`),
+				);
+				expect(invalidation?.patch).toMatchObject({
+					state: "invalidated",
+					text: "[removed]",
+					context: "",
+					entities: [],
+				});
+			}
 			if (kind === "edit-then-remove")
 				expect(
 					fixture.applications
@@ -2494,8 +2554,28 @@ it.each([
 				await migration.prepareMemoryMigration(h.userId);
 				await h.engine.drain(memoryDeliveryJob);
 			}
-			if (replay === "mixed scope") fixture.combineNextAssertion();
+			if (replay === "mixed scope" || replay === "ambiguous scope")
+				fixture.combineNextAssertion();
 			await move("project");
+			if (replay === "ambiguous scope") {
+				expect(published("project:project").map(({ text }) => text)).toEqual([
+					replayProjectOnlyFact,
+				]);
+				expect(
+					migration.verifyMemoryMigration(h.userId, prepared.id).ready,
+				).toBe(false);
+				expect(
+					db
+						.select()
+						.from(s.memoryDeliveryJobs)
+						.all()
+						.some(
+							({ errorCode }) =>
+								errorCode === "memory_dependency_check_rejected",
+						),
+				).toBe(true);
+				return;
+			}
 			if (replay === "mixed scope") {
 				const project = bank("project:project");
 				if (!project) throw Error("fixture project bank is missing");

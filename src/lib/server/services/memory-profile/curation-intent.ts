@@ -38,6 +38,7 @@ export interface ActionIntentRecord {
 	removalOnly?: boolean;
 	/** A settled Remove kept its provenance, IDs and hashes, but no text to replay semantically. */
 	redactedRemoval?: boolean;
+	removedBefore?: { hash: string; length: number };
 	removedPhrases?: Array<{ hash: string; length: number }>;
 	omissionEarlierFingerprint?: string;
 	proposal?: Array<{ id: string; text: string }>;
@@ -97,6 +98,19 @@ function validMeaningCheck(value: unknown) {
 	);
 }
 
+function isRemovalReceipt(
+	value: unknown,
+): value is { hash: string; length: number } {
+	return (
+		isJsonRecord(value) &&
+		typeof value.hash === "string" &&
+		/^[0-9a-f]{64}$/.test(value.hash) &&
+		typeof value.length === "number" &&
+		Number.isInteger(value.length) &&
+		value.length > 0
+	);
+}
+
 export function parseActionIntent(json: string | null): ActionIntentRecord {
 	if (!json) throw Error("memory_action_corrupt");
 	const value: unknown = JSON.parse(json);
@@ -105,16 +119,11 @@ export function parseActionIntent(json: string | null): ActionIntentRecord {
 		typeof value.before !== "string" ||
 		(value.redactedRemoval !== undefined &&
 			typeof value.redactedRemoval !== "boolean") ||
+		(value.removedBefore !== undefined &&
+			!isRemovalReceipt(value.removedBefore)) ||
 		(value.removedPhrases !== undefined &&
 			(!Array.isArray(value.removedPhrases) ||
-				value.removedPhrases.some(
-					(phrase) =>
-						!isJsonRecord(phrase) ||
-						typeof phrase.hash !== "string" ||
-						typeof phrase.length !== "number" ||
-						!Number.isInteger(phrase.length) ||
-						phrase.length <= 0,
-				))) ||
+				!value.removedPhrases.every(isRemovalReceipt))) ||
 		!Array.isArray(value.sourceIds) ||
 		value.sourceIds.some((x) => typeof x !== "string") ||
 		!Array.isArray(value.facts) ||
