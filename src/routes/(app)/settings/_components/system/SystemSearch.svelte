@@ -137,7 +137,7 @@ function onkeydown(event: KeyboardEvent) {
 						}}
 						onmouseenter={() => (activeIndex = index)}
 					>
-						<span class="sys-grow sys-truncate">{item.label}</span>
+						<span class="sys-result-label">{item.label}</span>
 						{#if item.sub}
 							<span class="setting-key">{item.sub}</span>
 						{/if}

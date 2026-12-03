@@ -368,7 +368,18 @@
 	background: var(--surface-elevated);
 }
 
+.sys-result-label {
+	flex: 1 1 12rem;
+	overflow-wrap: anywhere;
+}
+
+.sys-search-result {
+	flex-wrap: wrap;
+}
+
 .sys-search-result .setting-key {
+	max-width: 100%;
+	overflow-wrap: anywhere;
 	margin: 0;
 	flex-shrink: 0;
 }

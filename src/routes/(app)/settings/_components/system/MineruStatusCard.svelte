@@ -134,8 +134,9 @@ const none = $derived($t("admin.mineruStatus.none"));
 					<AlertTriangle size={14} strokeWidth={2} aria-hidden="true" />
 				</span>
 				<span data-testid="mineru-status-error">
-					<b>{report.error.code}</b>
-					{report.error.message}
+					{report.error.message.includes('ECONNREFUSED')
+						? $t('admin.toolHealth.refused')
+						: $t(`chat.extraction.error.${report.error.code}`)}
 				</span>
 			</div>
 		{/if}

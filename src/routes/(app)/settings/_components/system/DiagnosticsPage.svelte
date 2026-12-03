@@ -195,8 +195,8 @@ const filteredEffectiveConfig = $derived.by(() => {
 						<tbody>
 							{#each toolHealth.tools as tool (tool.id)}
 								<tr data-testid={`tool-health-row-${tool.id}`}>
-									<td class="sys-td-primary sys-mono">{tool.tool}</td>
-									<td>{tool.backend}</td>
+									<td class="sys-td-primary sys-mono">{tool.tool === 'location' ? $t('connections.capability.location') : tool.tool}</td>
+									<td>{tool.backend === 'per-user connection' ? $t('admin.toolHealth.perPerson') : tool.backend}</td>
 									<td>
 										<span
 											class={`chip chip--status ${TOOL_HEALTH_STATUS_CLASS[tool.status]}`}
@@ -206,7 +206,12 @@ const filteredEffectiveConfig = $derived.by(() => {
 										</span>
 									</td>
 									<td class="sys-num">{formatLatency(tool.latencyMs)}</td>
-									<td class="sys-xs" style="max-width: 28rem">{tool.detail ?? '—'}</td>
+									<td class="sys-xs" style="max-width: 28rem">{#if tool.detail?.includes('ECONNREFUSED')}{$t('admin.toolHealth.refused')}
+										{:else if tool.detail?.startsWith('connection count unavailable')}{$t('admin.toolHealth.noCount')}
+										{:else if tool.detail === 'not configured'}{$t('admin.toolHealth.status.unconfigured')}
+										{:else if tool.detail === 'not probed'}{$t('admin.toolHealth.notChecked')}
+										{:else if tool.connectedConnections !== null && tool.detail === `${tool.connectedConnections} connected`}{$t('admin.toolHealth.connectedCount', { count: String(tool.connectedConnections) })}
+										{:else}{tool.detail ?? '—'}{/if}</td>
 									<td class="sys-xs sys-num">{formatCheckedAt(tool.checkedAt)}</td>
 								</tr>
 							{/each}

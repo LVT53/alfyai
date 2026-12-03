@@ -20,7 +20,7 @@ const settingsDict = {
 		"admin.apiKeyPlaceholder": "sk-...",
 		"admin.appVersion": "Application version",
 		"admin.appVersionOverride": "App version override",
-		"admin.appVersionOverrideDescription": `Leave empty to display the package version. Set a value to silently override the app version badge without publishing a campaign.`,
+		"admin.appVersionOverrideDescription": `Enter the version people should see in AlfyAI. Leave it empty to show the installed version.`,
 		"admin.atlas": "Atlas",
 		"admin.atlasAuditModel": "Atlas Audit Model",
 		"admin.atlasAuditModelDescription":
@@ -225,8 +225,8 @@ const settingsDict = {
 		"admin.completionTokens": "Completion tokens",
 		"admin.composerCommandRegistry": "Composer Command Registry",
 		"admin.composerCommandRegistryDescription":
-			"Expose the Normal Chat command registry shell. Runtime skill behavior stays inactive until later slices are enabled.",
-		"admin.composerCommandRegistryEnabled": "Enable Composer Command Registry",
+			"Let people choose commands and use skills when writing a message.",
+		"admin.composerCommandRegistryEnabled": "Chat commands and skills",
 		"admin.connected": "Connected",
 		"admin.contextLimits": "Context Limits",
 		"admin.contextLimitsDescription": "Leave empty to use global defaults.",
@@ -666,6 +666,14 @@ const settingsDict = {
 		"admin.toolHealth.refresh": "Refresh",
 		"admin.toolHealth.refreshing": "Checking…",
 		"admin.toolHealth.status.degraded": "Degraded",
+		"admin.toolHealth.perPerson": "Per-person connection",
+		"admin.toolHealth.connectedCount": "Connected accounts: {count}",
+		"admin.toolHealth.noCount": "Connection count unavailable",
+		"admin.toolHealth.notChecked": "Not checked",
+		"admin.toolHealth.refused": "The service refused the connection. Check its address and try again.",
+		"analytics.sortBy": "Sort by",
+		"analytics.sortAscending": "Ascending",
+		"analytics.sortDescending": "Descending",
 		"admin.toolHealth.status.healthy": "Healthy",
 		"admin.toolHealth.status.unconfigured": "Not configured",
 		"admin.toolHealth.title": "Tool health",
@@ -1294,7 +1302,7 @@ const settingsDict = {
 		"admin.system.secret.newValue": "New value for {label}",
 		"admin.system.general.title": "General",
 		"admin.system.general.description":
-			"The two settings that belong to the application itself rather than to a model.",
+			"Choose which chat features are available and which version number people see.",
 		"admin.system.providers.title": "Providers",
 		"admin.system.providers.description":
 			"Order is failover order — move a provider to change it. Every model select on this screen is built from the providers that are switched on here.",
@@ -1428,7 +1436,7 @@ const settingsDict = {
 		"admin.system.skills.menu": "More actions for {name}",
 		"admin.system.skills.unpublish": "Unpublish",
 		"admin.system.skills.policyNote":
-			"These four already exist on every skill you create — they were posted as silent defaults with no control anywhere in the product.",
+			"Choose how long the skill stays active, when it asks questions, and how it uses notes and sources.",
 		"admin.system.skills.durationPolicy": "Duration policy",
 		"admin.system.skills.questionPolicy": "Question policy",
 		"admin.system.skills.notesPolicy": "Notes policy",
@@ -2216,7 +2224,7 @@ const settingsDict = {
 		"admin.apiKeyPlaceholder": "sk-...",
 		"admin.appVersion": "Alkalmazásverzió",
 		"admin.appVersionOverride": "Appverzió felülírása",
-		"admin.appVersionOverrideDescription": `Hagyd üresen a package verzió megjelenítéséhez. Beállított értékkel kampány publikálása nélkül írható felül az alkalmazásverzió jelvénye.`,
+		"admin.appVersionOverrideDescription": `Add meg, milyen verziószám jelenjen meg az AlfyAI-ban. Ha üresen hagyod, a telepített verzió száma látszik.`,
 		"admin.atlas": "Atlas",
 		"admin.atlasAuditModel": "Atlas ellenőrző modell",
 		"admin.atlasAuditModelDescription":
@@ -2420,9 +2428,9 @@ const settingsDict = {
 		"admin.completionTokens": "Befejezési tokenek",
 		"admin.composerCommandRegistry": "Beviteli parancsregiszter",
 		"admin.composerCommandRegistryDescription":
-			"Megjeleníti a normál chat parancsregiszterének vázát. A készségek futtatási viselkedése a későbbi szeletekig inaktív marad.",
+			"Az üzenet írásakor parancsokat és készségeket is lehet választani.",
 		"admin.composerCommandRegistryEnabled":
-			"Beviteli parancsregiszter engedélyezése",
+			"Csevegési parancsok és készségek",
 		"admin.connected": "Kapcsolódva",
 		"admin.contextLimits": "Kontextuskorlátok",
 		"admin.contextLimitsDescription":
@@ -2877,6 +2885,14 @@ const settingsDict = {
 		"admin.toolHealth.refresh": "Frissítés",
 		"admin.toolHealth.refreshing": "Ellenőrzés…",
 		"admin.toolHealth.status.degraded": "Korlátozott",
+		"admin.toolHealth.perPerson": "Személyes kapcsolat",
+		"admin.toolHealth.connectedCount": "Kapcsolt fiókok: {count}",
+		"admin.toolHealth.noCount": "A kapcsolatok száma nem érhető el",
+		"admin.toolHealth.notChecked": "Nem lett ellenőrizve",
+		"admin.toolHealth.refused": "A szolgáltatás elutasította a kapcsolatot. Ellenőrizd a címét, és próbáld újra.",
+		"analytics.sortBy": "Rendezés szempontja",
+		"analytics.sortAscending": "Növekvő",
+		"analytics.sortDescending": "Csökkenő",
 		"admin.toolHealth.status.healthy": "Működik",
 		"admin.toolHealth.status.unconfigured": "Nincs beállítva",
 		"admin.toolHealth.title": "Eszközállapot",
@@ -3522,7 +3538,7 @@ const settingsDict = {
 		"admin.system.secret.newValue": "{label} új értéke",
 		"admin.system.general.title": "Általános",
 		"admin.system.general.description":
-			"Az a két beállítás, amely magához az alkalmazáshoz tartozik, nem egy modellhez.",
+			"Itt állíthatod be a csevegés elérhető funkcióit és a megjelenő verziószámot.",
 		"admin.system.providers.title": "Szolgáltatók",
 		"admin.system.providers.description":
 			"A sorrend a feladatátvétel sorrendje — mozgasd a szolgáltatót a módosításhoz. A képernyő összes modellválasztója az itt bekapcsolt szolgáltatókból épül fel.",
@@ -3663,7 +3679,7 @@ const settingsDict = {
 		"admin.system.skills.menu": "További műveletek: {name}",
 		"admin.system.skills.unpublish": "Publikálás visszavonása",
 		"admin.system.skills.policyNote":
-			"Ez a négy minden létrehozott készségnél létezik — eddig néma alapértékként kerültek mentésre, bárhol elérhető vezérlő nélkül.",
+			"Válaszd ki, meddig legyen aktív a készség, mikor kérdezzen, és hogyan használja a jegyzeteket és a forrásokat.",
 		"admin.system.skills.durationPolicy": "Időtartam-szabály",
 		"admin.system.skills.questionPolicy": "Kérdezési szabály",
 		"admin.system.skills.notesPolicy": "Jegyzetelési szabály",
