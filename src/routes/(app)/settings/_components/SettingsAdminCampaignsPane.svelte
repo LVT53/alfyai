@@ -49,6 +49,7 @@ import {
 } from "$lib/client/api/campaign-assets";
 import { ApiError } from "$lib/client/api/http";
 import { t } from "$lib/i18n";
+import { uiLanguage } from "$lib/stores/settings";
 import type { I18nKey } from "$lib/i18n";
 import { reducedMotionAware } from "$lib/utils/motion";
 import {
@@ -360,8 +361,12 @@ function slideKindLabel(kind: CampaignSlideKind) {
 }
 
 function slideTitle(slide: EditableSlide) {
+	const titles =
+		$uiLanguage === "hu"
+			? [slide.titleHu, slide.titleEn]
+			: [slide.titleEn, slide.titleHu];
 	return (
-		slide.titleEn?.trim() || slide.titleHu?.trim() || slideKindLabel(slide.kind)
+		titles.find((title) => title?.trim())?.trim() || slideKindLabel(slide.kind)
 	);
 }
 

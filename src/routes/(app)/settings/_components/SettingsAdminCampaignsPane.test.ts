@@ -185,6 +185,19 @@ describe("SettingsAdminCampaignsPane", () => {
 		mockInvalidateAll.mockResolvedValue(undefined);
 	});
 
+	it("reads the available slide title in the administrator's language", async () => {
+		render(SettingsAdminCampaignsPane);
+		await waitForEditor();
+		const [thumb] = screen.getAllByTestId("admin-campaign-slide-thumb");
+		expect(thumb).toHaveTextContent("Set up AlfyAI");
+		uiLanguage.set("hu");
+		try {
+			await waitFor(() => expect(thumb).toHaveTextContent("AlfyAI beállítása"));
+		} finally {
+			uiLanguage.set("en");
+		}
+	});
+
 	it("opens one slide at a time, chosen from the thumbnail rail", async () => {
 		render(SettingsAdminCampaignsPane);
 		await waitForEditor();
