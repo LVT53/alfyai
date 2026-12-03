@@ -58,8 +58,8 @@ import {
 	TRACK,
 } from "./images-motion-helpers";
 import {
-	isKitButtonFeedback,
 	installMotionRecorder,
+	isKitButtonFeedback,
 	type MotionFrame,
 	type MotionRun,
 	shiftSum,
