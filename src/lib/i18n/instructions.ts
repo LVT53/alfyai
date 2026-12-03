@@ -40,9 +40,9 @@ const instructionsDict = {
 			"A végéhez fűztük. Ha valami már nem illik, nyugodtan írd át az egészet.",
 		"instructions.cancel": "Mégsem",
 		"instructions.counter": "{count} / {max}",
-		"instructions.descriptionPersonal": "Minden csevegésben érvényesek.",
+		"instructions.descriptionPersonal": "Minden beszélgetésben érvényesek.",
 		"instructions.descriptionProject":
-			"Az AlfyAI minden csevegésben követi ezeket a projektben. Elsőbbséget élveznek a memóriáddal és a stílussal szemben.",
+			"Az AlfyAI minden beszélgetésben követi ezeket a projektben. Elsőbbséget élveznek a memóriáddal és a stílussal szemben.",
 		"instructions.loadFailed": "Nem sikerült megnyitni az utasításokat.",
 		"instructions.save": "Mentés",
 		"instructions.saveFailed": "Nem sikerült menteni az utasításokat.",

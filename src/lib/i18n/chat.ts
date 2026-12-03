@@ -1443,15 +1443,15 @@ const chatDict = {
 		"chat.attachmentReadiness.not_available":
 			"A csatolt fájl már nem érhető el.",
 		"chat.attachmentReadiness.not_prepared":
-			"Ezt a fájlt nem sikerült előkészíteni a csevegéshez. A szövegkinyerés jelenleg ezekkel működik a legjobban: szöveg, HTML, JSON, PDF, Word, Excel, PowerPoint, OpenDocument, EPUB, RTF és a gyakori képformátumok.",
+			"Ezt a fájlt nem sikerült előkészíteni a beszélgetéshez. A szövegkinyerés jelenleg ezekkel működik a legjobban: szöveg, HTML, JSON, PDF, Word, Excel, PowerPoint, OpenDocument, EPUB, RTF és a gyakori képformátumok.",
 		"chat.attachmentReadiness.still_preparing":
 			"Ez a fájl még előkészítés alatt áll. Várj egy pillanatot, majd küldd el újra.",
 		"chat.attachmentReadiness.extraction_retryable":
-			"Ezt a fájlt nem sikerült előkészíteni a csevegéshez. Használd rajta az Újra gombot, majd küldd el ismét.",
+			"Ezt a fájlt nem sikerült előkészíteni a beszélgetéshez. Használd rajta az Újra gombot, majd küldd el ismét.",
 		"chat.attachmentReadiness.not_text_readable":
-			"Ez a csatolmány nem tartalmaz elég olvasható szöveget a csevegéshez. Távolítsd el, vagy tölts fel egy szövegesen olvasható dokumentumot.",
+			"Ez a csatolmány nem tartalmaz elég olvasható szöveget a beszélgetéshez. Távolítsd el, vagy tölts fel egy szövegesen olvasható dokumentumot.",
 		"chat.attachmentReadiness.no_usable_text":
-			"A fájl feltöltése sikerült, de nem sikerült belőle használható szöveget előkészíteni a csevegéshez.",
+			"A fájl feltöltése sikerült, de nem sikerült belőle használható szöveget előkészíteni a beszélgetéshez.",
 		"chat.extraction.busy": "Folyamatban...",
 		"chat.extraction.cancel": "Leállítás",
 		"chat.extraction.cancelA11y": "{name} olvasásának leállítása",

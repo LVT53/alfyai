@@ -1572,7 +1572,7 @@ const artifactsDict = {
 			"{count} részben a te szöveged maradt",
 		"artifacts.document.changes.typingKeptOne":
 			"1 részben a te szöveged maradt",
-		"artifacts.panel.backToChat": "Csevegés",
+		"artifacts.panel.backToChat": "Beszélgetés",
 		"artifacts.card.changedPart": "1 rész módosult: {title}",
 		"artifacts.card.changedParts": "{count} rész módosult: {title}",
 		"artifacts.document.selectionAsk": "Alfy megkérdezése",

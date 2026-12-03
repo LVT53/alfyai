@@ -537,9 +537,9 @@ for (const mode of [
 				.first();
 			await expect(crumb).toBeVisible({ timeout: 15_000 });
 
-			await expect(crumb).toHaveText(phone ? "Csevegés" : "Vissza");
+			await expect(crumb).toHaveText(phone ? "Beszélgetés" : "Vissza");
 			await expect(crumb, "the name says where it goes").toHaveAccessibleName(
-				phone ? "Csevegés" : "Vissza a beszélgetés elemeihez",
+				phone ? "Beszélgetés" : "Vissza a beszélgetés elemeihez",
 			);
 			await expect(
 				crumb.locator(".artifact-panel-header-crumb-count"),
@@ -720,7 +720,7 @@ test.describe("the landing's project card says all of what it knows (F28)", () =
 			const card = page.getByTestId("home-project-card").first();
 			await expect(card).toBeVisible({ timeout: 30_000 });
 			const stats = card.getByTestId("home-project-stats");
-			await expect(stats).toContainText("1 csevegés");
+			await expect(stats).toContainText("1 beszélgetés");
 			await expect(stats).toContainText("aktív:");
 			const cut = await stats.evaluate((element) => ({
 				clippedAcross: element.scrollWidth > element.clientWidth + 1,

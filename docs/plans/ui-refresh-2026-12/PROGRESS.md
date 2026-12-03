@@ -270,3 +270,5 @@ V28. Shared tab labels have their intrinsic width, and inactive tabs have a hove
 V12 follow-up. At 320 by 364 visible pixels the trigger previously missed its 44 px clearance by two pixels. The compact toolbar leaves room for the selection control. The placement suite passed all 26 tests. Rechecking actual centre taps on the production build.
 
 Settings S5. Photo uses the compact Change action. Email and Password open their sheets from the full row and retain their accessible action names. Verified both sheets and the compact photo action in all eight cells. Settings and conventions suites passed 113 tests.
+
+Hungarian chat terminology. Replaced csevegés in AlfyAI chat labels, including project singular and plural forms, dialogs, Guide and attachments. A dictionary regression detects the old forms. Privacy wording and third-party Teams terminology retain their original wording.

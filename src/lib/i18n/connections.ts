@@ -1242,18 +1242,18 @@ const connectionsDict = {
 		"connections.google.tasksManage":
 			"Google Tasks-szerkesztési engedély kérése",
 		"connections.google.tasksManageAbout":
-			"A módosítások engedélyezésével feladatokat hozhatsz létre, szerkeszthetsz, jelölhetsz meg készként vagy törölhetsz. Minden módosítást a csevegésben hagysz jóvá.",
+			"A módosítások engedélyezésével feladatokat hozhatsz létre, szerkeszthetsz, jelölhetsz meg készként vagy törölhetsz. Minden módosítást a beszélgetésben hagysz jóvá.",
 		"connections.google.driveManage": "Google Drive-kezelési engedély kérése",
 		"connections.google.driveManageAbout":
-			"Fájlok létrehozása, szerkesztése, áthelyezése, kukába helyezése és megosztása. Minden módosítást a csevegésben hagysz jóvá.",
+			"Fájlok létrehozása, szerkesztése, áthelyezése, kukába helyezése és megosztása. Minden módosítást a beszélgetésben hagysz jóvá.",
 		"connections.google.gmailBlurb": "Gmail, Naptár, Névjegyek és Feladatok",
 		"connections.google.gmailManage": "Gmail-kezelési engedély kérése",
 		"connections.google.gmailManageAbout":
-			"Piszkozatok, címkék és üzenetek kezelése, beleértve a küldést is. Minden módosítást a csevegésben hagysz jóvá.",
+			"Piszkozatok, címkék és üzenetek kezelése, beleértve a küldést is. Minden módosítást a beszélgetésben hagysz jóvá.",
 		"connections.google.gmailReadAbout":
 			"Üzenetek és beszélgetések olvasása és keresése ebben a Gmail-fiókban.",
 		"connections.google.gmailWriteSub":
-			"A levelek módosítását és küldését a csevegésben hagyod jóvá.",
+			"A levelek módosítását és küldését a beszélgetésben hagyod jóvá.",
 		"connections.google.optionalEditing":
 			"Google Naptár szerkesztési engedélyének kérése",
 		"connections.google.optionalEditingAbout":
@@ -1586,7 +1586,7 @@ const connectionsDict = {
 		"connections.detail.writeConfirmNote":
 			"Minden változtatást egyenként hagysz jóvá, mielőtt megtörténik.",
 		"connections.detail.googleWriteConsent":
-			"A Google engedélyt kér az események szerkesztésére. Minden módosítást te hagysz jóvá a csevegésben.",
+			"A Google engedélyt kér az események szerkesztésére. Minden módosítást te hagysz jóvá a beszélgetésben.",
 		"connections.detail.writeConfirmNoteCalendar":
 			"Csak naptárváltozások, és mindegyikhez kell a jóváhagyásod.",
 		"connections.detail.foldersLabel": "Mappák, ahová az Alfy írhat",

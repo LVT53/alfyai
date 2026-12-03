@@ -6,6 +6,8 @@ import artifactsDict from "./i18n/artifacts";
 import chatDict from "./i18n/chat";
 import commonDict from "./i18n/common";
 import connectionsDict from "./i18n/connections";
+import guideDict from "./i18n/guide";
+import projectsDict from "./i18n/projects";
 import instructionsDict from "./i18n/instructions";
 import knowledgeDict from "./i18n/knowledge";
 import legalDict from "./i18n/legal";
@@ -15,6 +17,35 @@ import toolRowsDict from "./i18n/tool-rows";
 import { collectDictionaryKeys } from "./i18n.test-helpers";
 
 describe("i18n composer and skills namespaces", () => {
+	it("uses beszélgetés for chats in AlfyAI", () => {
+		const dictionaries = [
+			artifactsDict,
+			chatDict,
+			connectionsDict,
+			guideDict,
+			instructionsDict,
+			projectsDict,
+			settingsDict,
+			skillsDict,
+			toolRowsDict,
+		];
+		const labels = dictionaries.flatMap((dictionary) =>
+			Object.entries(dictionary.hu),
+		);
+		// Teams uses Microsoft's Hungarian feature name for its own chats.
+		const teamsKeys = new Set([
+			"connections.capability.teams_chat",
+			"connections.capabilityAbout.teams_chat",
+			"guide.entry.connectedAccounts.line",
+			"toolRows.connector.teams.list_chats",
+		]);
+		expect(
+			labels
+				.filter(([key, text]) => !teamsKeys.has(key) && /csevegés/i.test(text))
+				.map(([key]) => key),
+		).toEqual([]);
+	});
+
 	it("keeps English and Hungarian keys in parity", () => {
 		const keys = collectDictionaryKeys();
 

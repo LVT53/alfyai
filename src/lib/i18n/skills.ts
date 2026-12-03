@@ -135,7 +135,7 @@ const skillsDict = {
 		"skills.duplicated": "Készség másolva.",
 		"skills.errors.duplicate": "Nem sikerült másolni a készséget.",
 		"skills.moreOptions": "További beállítások",
-		"skills.emptyHelp": "Bármelyik csevegésben előhívhatsz egy készséget.",
+		"skills.emptyHelp": "Bármelyik beszélgetésben előhívhatsz egy készséget.",
 		"skills.yourSkills": "Saját készségeid",
 		"skills.builtIn": "Beépített segítők",
 		"skills.makeMine": "Saját változat készítése",
@@ -149,7 +149,7 @@ const skillsDict = {
 		"skills.editTitle": "Készség szerkesztése",
 		"skills.helpersEmpty": "Jelenleg nincs elérhető beépített segítő.",
 		"skills.pageHelp":
-			"A készségek megmutatják Alfy-nak, hogyan dolgozzon. A csevegésben a $ jellel vagy a /skill paranccsal hívhatod elő őket.",
+			"A készségek megmutatják Alfy-nak, hogyan dolgozzon. A beszélgetésben a $ jellel vagy a /skill paranccsal hívhatod elő őket.",
 		"skills.errors.toggle": "Nem sikerült be- vagy kikapcsolni a készséget.",
 		"skills.activationExamples": "Aktiválási példák",
 		"skills.activationExamplesPlaceholder": "Soronként egy példa",

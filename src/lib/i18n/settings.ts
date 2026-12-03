@@ -4369,7 +4369,7 @@ const settingsDict = {
 		"profileTab.assistantDesc": "Mit tanulhat meg és mit követhet az AlfyAI.",
 		"profileTab.personalInstructions": "Személyes utasítások",
 		"profileTab.personalInstructionsHelp":
-			"Minden csevegésben érvényes. Egy projekten belül a projekt utasításai élveznek elsőbbséget.",
+			"Minden beszélgetésben érvényes. Egy projekten belül a projekt utasításai élveznek elsőbbséget.",
 		"profileTab.personalInstructionsAdd": "Utasítások hozzáadása",
 		"profileTab.personalInstructionsEdit": "Szerkesztés",
 		"profileTab.personalInstructionsEmpty": "Nincs beállítva",
