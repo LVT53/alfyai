@@ -6,7 +6,7 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 
 **Final handoff requested by owner.** After all 54 slices, the full release gate and final mockup walk, post a note to Claude requesting independent full end-to-end verification of the exact local integration SHA. Include the gate evidence, visual differences, acceptance checklist and limits. Record delivery here.
 
-**Current handoff.** 48/54 complete under current approved scope, including P4 layout. H3 is complete. Existing accounts keep their saved setting. S19 generated-file Restore is complete. All observed failures from the two former grouped runs were resolved with focused checks. Release-wide verification remains pending.
+**Current handoff.** 49/54 complete under current approved scope, including P4 layout. H3 is complete. Existing accounts keep their saved setting. S19 generated-file Restore is complete. All observed failures from the two former grouped runs were resolved with focused checks. Release-wide verification remains pending.
 
 | Slice | State | Commits | Gate | Owner question |
 | --- | --- | --- | --- | --- |
@@ -48,8 +48,8 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | D4. History: one phrase, and Undo this change | done | 3eb886a97 | 95 focused tests, five Chromium, check/build/Fallow/i18n passed. Removed Document-only review affordance, waiting dots and status badges; shared labels retained where used. Changed parts and legacy snapshots without stable IDs use Restore. No expiry on guarded Undo. | — |
 | D5. Small fixes in the Document | done | 011e92630 | 261 focused tests, 11 Chromium, check/build/Fallow/i18n passed. Reproduced immediate reload loss then verified fix. Removed duplicate note heading, superseded selection/bar styles. Visual differences documented /tmp/alfyai-d5-visual/comparison.md. History Restore stays in preview; real shell, phone History modal and paged rail retained. | — |
 | B1. Board: Ask Alfy through the composer, with the selection hint | done | bd0f89326 | 35 Chromium passed including 240px selected photo vs 340px peer and mobile composer. Clean check/build/chunks. 63 merged bilingual request tests passed (e76321374). Removed Ask comment-prefill, whole-board and scope state, old arranging CSS/strings and superseded tests. | — |
-| B2. Board: a change lands (direction A) | building | — | Pending | — |
-| B3. Board: notes | todo | — | Pending | — |
+| B2. Board: a change lands (direction A) | done | b29a39c48 | 236 focused units, 37 final affected tests, typecheck 0/0 and chunks pass. Browser verified ghost/reload/close, ring tap, partial Undo all and reader-only merge. All affected cases passed across diagnosed reruns. Removed pill, Keep/Redo UI/strings, refusal/notice UI, old specs, review undo response and list badge. Card keeps actual changed-block count. | — |
+| B3. Board: notes | building | — | Pending | — |
 | B4. Board: History | todo | — | Pending | — |
 | B5. Board: your undo steps survive a landing | todo | — | Pending | — |
 | P1. The public family, and the language you chose | done | 19fdac86f; merged 0cec17da2 | Check 0/0, 183 focused units, build, real Magyar click retaining sign-in params and reload; fresh no-JS context English. | — |
