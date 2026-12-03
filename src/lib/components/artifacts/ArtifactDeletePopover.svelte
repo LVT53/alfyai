@@ -179,7 +179,7 @@ async function confirm(): Promise<void> {
 				</button>
 				<button
 					type="button"
-					class="btn-danger btn-sm"
+					class="btn-danger btn-solid btn-sm"
 					disabled={busy}
 					onclick={confirm}
 				>

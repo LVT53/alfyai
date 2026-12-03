@@ -19,6 +19,10 @@ function renderDialog(overrides: Record<string, unknown> = {}) {
 describe("ResetTwoStepDialog", () => {
 	it("names the person, and the copy uses their, not a gendered pronoun", () => {
 		renderDialog();
+		expect(screen.getByRole("button", { name: "Reset" })).toHaveClass(
+			"btn-danger",
+			"btn-solid",
+		);
 
 		expect(
 			screen.getByText("Reset Dóra's two-step sign-in?"),

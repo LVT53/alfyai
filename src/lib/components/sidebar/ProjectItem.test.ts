@@ -42,6 +42,10 @@ describe("ProjectItem", () => {
 		await fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
 		const dialog = within(screen.getByRole("dialog"));
 		expect(dialog.getByText("Its 2 chats move to Recent.")).toBeTruthy();
+		expect(dialog.getByRole("button", { name: "Delete" })).toHaveClass(
+			"btn-danger",
+			"btn-solid",
+		);
 		const check = dialog.getByRole("checkbox", {
 			name: "Also delete its 2 chats",
 		});

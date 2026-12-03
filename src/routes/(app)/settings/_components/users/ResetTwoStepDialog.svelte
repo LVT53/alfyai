@@ -110,7 +110,7 @@ async function submit() {
 			<button type="button" class="btn-secondary" onclick={onClose}>
 				{$t('common.cancel')}
 			</button>
-			<button type="submit" class="btn-danger" disabled={!canSubmit || submitting}>
+			<button type="submit" class="btn-danger btn-solid" disabled={!canSubmit || submitting}>
 				{#if submitting}
 					<Spinner size={14} />
 				{/if}

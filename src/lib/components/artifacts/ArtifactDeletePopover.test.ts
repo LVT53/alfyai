@@ -293,6 +293,10 @@ describe("ArtifactDeletePopover", () => {
 		);
 		const { onClose } = renderPopover({ onConfirm });
 		await screen.findByRole("dialog");
+		expect(screen.getByRole("button", { name: "Delete" })).toHaveClass(
+			"btn-danger",
+			"btn-solid",
+		);
 
 		await fireEvent.click(screen.getByRole("button", { name: "Delete" }));
 

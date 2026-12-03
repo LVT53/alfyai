@@ -18,7 +18,7 @@ const args = $derived({ count });
 
 {#snippet footer()}
 	<button type="button" class="btn-secondary" onclick={onCancel}>{$t('common.cancel')}</button>
-	<button type="button" class="btn-danger" onclick={() => onConfirm(deleteChats && count > 0)}>{$t('common.delete')}</button>
+	<button type="button" class="btn-danger btn-solid" onclick={() => onConfirm(deleteChats && count > 0)}>{$t('common.delete')}</button>
 {/snippet}
 
 <DialogShell

@@ -228,3 +228,5 @@ Final verification: scripts/gates.sh release /private/tmp/alfyai-ui-refresh-rele
 V1 and V5. Primary and solid destructive hover now use the theme's existing opaque hover fills, including History Restore after a tap. The new source-wide undefined custom-property check caught the broken hover and four other missing properties. Repaired those uses at their owners. All 51 UI kit conventions passed. Visual cells pending.
 
 V3. Destructive confirmations open on Cancel. Ordinary confirmations and explicit focus overrides retain their behavior. The six ConfirmDialog unit tests passed, including the regression that failed on the old danger default. All nine reported callers use the shared danger variant. Browser verification pending.
+
+V16. Project Delete, artifact Delete and the two-step reset now use the kit's solid danger variant. Each of three render tests failed first and passed after the repair. All 36 tests in the three suites passed. Browser verification pending.
