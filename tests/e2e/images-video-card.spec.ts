@@ -331,6 +331,17 @@ test("the card holds its box, and the player plays, seeks, loops and lets go of 
 	const beforePoster = await stage.boundingBox();
 	expect(beforePoster?.width ?? 0).toBeGreaterThan(0);
 	expect(beforePoster?.height ?? 0).toBeGreaterThan(0);
+	const availableWidth = await card
+		.getByTestId("video-card-body")
+		.evaluate((body) => {
+			const css = getComputedStyle(body);
+			return (
+				body.clientWidth -
+				parseFloat(css.paddingLeft) -
+				parseFloat(css.paddingRight)
+			);
+		});
+	expect(beforePoster?.width).toBeCloseTo(availableWidth, 0);
 	expect(posterServed).toBe(false);
 
 	releasePoster();

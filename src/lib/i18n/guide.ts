@@ -103,7 +103,8 @@ const guideDict = {
 			"Arrange charts, maps and photos on a board, and pin notes to blocks or spots.",
 		"guide.entry.canvases.example": "Plan a weekend in Vienna on a board.",
 		"guide.entry.pictures.name": "Pictures",
-		"guide.entry.pictures.line": "Make a picture from words, or change one.",
+		"guide.entry.pictures.line":
+			"Make a picture from words, or change one. In picture History, choose “Prompt Alfy sent” to read the instructions for that version.",
 		"guide.entry.pictures.example":
 			"Draw a birthday card with a fox in a party hat.",
 		"guide.entry.videos.name": "Videos",
@@ -298,7 +299,7 @@ const guideDict = {
 			"Tervezz meg egy bécsi hétvégét egy táblán.",
 		"guide.entry.pictures.name": "Képek",
 		"guide.entry.pictures.line":
-			"Készíts képet szavakból, vagy alakíts át egyet.",
+			"Készíts képet szavakból, vagy alakíts át egyet. A kép előzményeiben az „Alfy utasítása” gombbal olvashatod el az adott változat utasítását.",
 		"guide.entry.pictures.example":
 			"Rajzolj születésnapi képeslapot egy partisapkás rókával.",
 		"guide.entry.videos.name": "Videók",

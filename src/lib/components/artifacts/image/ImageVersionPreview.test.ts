@@ -5,12 +5,14 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { stubLayoutForSpotlight } from "$lib/actions/spotlight.test-helpers";
 import {
 	type ImageMarksRequest,
 	type ImageVersionBody,
 	serializeImageVersionBody,
 } from "$lib/shared/artifacts/image-body";
 import { uiLanguage } from "$lib/stores/settings";
+import { requestSpotlight } from "$lib/stores/spotlight";
 
 // An Image version in History (plan 2b T4): the picture, and when it has one
 // before it, a wipe between the two. Bodies come through History's one shared
@@ -331,15 +333,33 @@ describe("ImageVersionPreview", () => {
 		).toContain("/api/images/files/file-2");
 	});
 
-	it("keeps the prompt in a closed details named for it, in both languages", async () => {
+	it("highlights the actual prompt button when its version is selected", async () => {
+		const restoreLayout = stubLayoutForSpotlight();
+		try {
+			renderPreview();
+			const trigger = await screen.findByRole("button", {
+				name: "Prompt Alfy sent",
+			});
+			requestSpotlight("pictureHistory.prompt");
+			await waitFor(() => expect(trigger).toHaveClass("spotlight-ring"));
+		} finally {
+			restoreLayout();
+		}
+	});
+
+	it("opens the selected picture's prompt from its actions in a localized dialog", async () => {
 		renderPreview();
-		const summary = await screen.findByText("Prompt Alfy sent");
-		const details = summary.closest("details");
-		expect(details).not.toBeNull();
-		expect(details?.open).toBe(false);
-		expect(details?.textContent).toContain("Make the sofa green");
+		const trigger = await screen.findByRole("button", {
+			name: "Prompt Alfy sent",
+		});
+		expect(trigger.closest(".ivp-actions")).not.toBeNull();
+		expect(screen.queryByRole("dialog")).toBeNull();
+		await fireEvent.click(trigger);
+		expect(
+			await screen.findByRole("dialog", { name: "Prompt Alfy sent" }),
+		).toHaveTextContent("Make the sofa green");
 		uiLanguage.set("hu");
-		await screen.findByText("Alfy utasítása");
+		await screen.findByRole("dialog", { name: "Alfy utasítása" });
 	});
 
 	it("draws the marks it was made with on the before side, in their colour and letter", async () => {
