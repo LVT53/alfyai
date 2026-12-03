@@ -230,8 +230,6 @@ async function showTable() {
 	await fireEvent.click(await screen.findByRole("button", { name: "Table" }));
 }
 
-// A person who asked for reduced motion gets no animation, so a kit menu leaves at once.
-
 describe("DocumentsList", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();

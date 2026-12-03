@@ -227,7 +227,8 @@ describe("a photo block", () => {
 		const other = screen.getByRole("button", { name: "Open photo 3 of 3" });
 		other.focus();
 		await fireEvent.click(other);
-		await waitFor(() => expect(document.activeElement).toBe(dialog));
+		const reopened = await screen.findByRole("dialog");
+		await waitFor(() => expect(document.activeElement).toBe(reopened));
 		await fireEvent.click(screen.getByRole("button", { name: "Close" }));
 		await waitFor(() => expect(document.activeElement).toBe(other));
 	});
