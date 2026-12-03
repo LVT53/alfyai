@@ -264,3 +264,5 @@ V23. The dense table uses intrinsic column widths and wraps model names. setting
 V24. Analytics uses kit selects, checkboxes and search fields. The owner selected full-width filters for narrow phones after the two-column Hungarian defaults clipped. Eight admin-control cells passed the first geometry check. The expanded check measures each default label and awaits the final build.
 
 V26 and V27. Advanced and Diagnostics use shared cards, search fields and full-height group controls. Search placeholders are shorter in both languages and configuration keys stay legible. admin-control-layout.spec.ts checks field alignment, placeholders, target height and keys. Inspected both pages in all eight cells.
+
+V28. Shared tab labels have their intrinsic width, and inactive tabs have a hover fill. admin-control-layout.spec.ts checks clipping, desktop hover and touch selection. All eight cells were inspected.
