@@ -14,8 +14,8 @@ import { formatCountBadge } from "$lib/utils/format";
 import {
 	MOTION_DURATION,
 	MOTION_EASE,
-	prefersReducedMotion,
 	reducedMotionAware,
+	scrollWithMotion,
 } from "$lib/utils/motion";
 import { portalToBody } from "$lib/utils/portal";
 import {
@@ -64,6 +64,8 @@ let open = $state(false);
 let bounds = $state({ left: 0, top: 0, width: 0, height: 0 });
 let scroller = $state<HTMLElement>();
 let scrollDestination: number | undefined;
+/** Ends the scroll the app is drawing toward a clicked row, while there is one. */
+let stopScroll: (() => void) | undefined;
 let initialSection: string | undefined;
 
 let sectionIds = $derived(
@@ -231,6 +233,9 @@ $effect(() => {
 	};
 	const interrupts = ["wheel", "pointerdown", "keydown"] as const;
 	const settle = () => {
+		// The scroll the app draws is one move to the browser, and each frame of it may end
+		// with a `scrollend`: only its own end says it has arrived.
+		if (stopScroll) return;
 		scrollDestination = undefined;
 		trackScroll();
 	};
@@ -263,12 +268,27 @@ function scrollToSection(id: string, smooth: boolean) {
 		),
 	);
 	if (mode === "switch" && y <= position) return;
-	const behavior: ScrollBehavior =
-		mode === "scroll" && smooth && !prefersReducedMotion()
-			? "smooth"
-			: "instant";
-	scrollDestination = behavior === "smooth" ? position : undefined;
-	(scroller ?? window).scrollTo?.({ top: position, behavior });
+	stopScroll?.();
+	if (mode === "scroll" && smooth) {
+		// The kit's own motion, drawn by the app (instant under reduced motion), not the
+		// browser's `behavior: "smooth"`, which jumps where the browser has its scrolling
+		// animations off. The index keeps the clicked row selected until it arrives.
+		scrollDestination = position;
+		// Reduced motion and a scroll of no distance arrive at once, before the handle is back.
+		let arrived = false;
+		const stop = scrollWithMotion(scroller ?? window, position, {
+			onEnd: () => {
+				arrived = true;
+				stopScroll = undefined;
+				scrollDestination = undefined;
+				trackScroll();
+			},
+		});
+		if (!arrived) stopScroll = stop;
+	} else {
+		scrollDestination = undefined;
+		(scroller ?? window).scrollTo?.({ top: position, behavior: "instant" });
+	}
 }
 
 async function select(id: string, source: "link" | "history") {

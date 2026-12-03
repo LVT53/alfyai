@@ -7,6 +7,7 @@ import {
 	readDurationToken,
 	reducedMotionAnimate,
 	reducedMotionAware,
+	scrollWithMotion,
 } from "./motion";
 
 function stubMatchMedia(matches: boolean) {
@@ -226,5 +227,122 @@ describe("MOTION_DURATION / MOTION_EASING", () => {
 			emphasis: "cubic-bezier(0.2, 0, 0, 1)",
 			in: "cubic-bezier(0.4, 0, 1, 1)",
 		});
+	});
+});
+
+describe("scrollWithMotion", () => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+		vi.useRealTimers();
+	});
+
+	/** Runs the frames of a 60 Hz screen for `ms` and returns the scroll position at each. */
+	function frames(scroller: HTMLElement, ms: number): number[] {
+		const seen: number[] = [];
+		for (let elapsed = 0; elapsed <= ms; elapsed += 16) {
+			vi.advanceTimersByTime(16);
+			seen.push(scroller.scrollTop);
+		}
+		return seen;
+	}
+
+	function setup() {
+		vi.useFakeTimers({
+			toFake: ["requestAnimationFrame", "cancelAnimationFrame"],
+		});
+		const scroller = document.createElement("div");
+		document.body.append(scroller);
+		return scroller;
+	}
+
+	it("moves in steps, easing out to the exact place", () => {
+		stubMatchMedia(false);
+		const scroller = setup();
+		const onEnd = vi.fn();
+		scrollWithMotion(scroller, 1000, { onEnd });
+		const seen = frames(scroller, 1000);
+		const moving = seen.filter(
+			(value, index) => index > 0 && value !== seen[index - 1],
+		);
+		expect(moving.length, "many frames, not a jump").toBeGreaterThan(8);
+		// Eased out: every step is no longer than the one before it, to within a pixel.
+		const steps = seen
+			.slice(1)
+			.map((value, index) => value - (seen[index] ?? 0));
+		for (let index = 3; index < steps.length; index++) {
+			expect(steps[index] ?? 0).toBeLessThanOrEqual(
+				(steps[index - 1] ?? 0) + 1,
+			);
+		}
+		expect(scroller.scrollTop).toBe(1000);
+		expect(onEnd).toHaveBeenCalledTimes(1);
+	});
+
+	it("runs longer for a long way than for a hop, within the kit's limits", () => {
+		stubMatchMedia(false);
+		const scroller = setup();
+		scrollWithMotion(scroller, 100);
+		const hop = frames(scroller, 2000).indexOf(100);
+		scroller.scrollTop = 0;
+		scrollWithMotion(scroller, 6000);
+		const way = frames(scroller, 2000).indexOf(6000);
+		expect(hop * 16).toBeGreaterThanOrEqual(MOTION_DURATION.emphasis - 16);
+		expect(hop * 16).toBeLessThanOrEqual(MOTION_DURATION.emphasis + 32);
+		expect(way * 16).toBeGreaterThan(hop * 16);
+		expect(way * 16).toBeLessThanOrEqual(MOTION_DURATION.settle + 32);
+	});
+
+	it("arrives at once for a reader who asked for less motion", () => {
+		stubMatchMedia(true);
+		const scroller = setup();
+		const onEnd = vi.fn();
+		scrollWithMotion(scroller, 1000, { onEnd });
+		expect(scroller.scrollTop).toBe(1000);
+		expect(onEnd).toHaveBeenCalledTimes(1);
+	});
+
+	it.each(["wheel", "touchstart", "pointerdown", "keydown"])(
+		"ends where it is when the person's %s comes",
+		(name) => {
+			stubMatchMedia(false);
+			const scroller = setup();
+			const onEnd = vi.fn();
+			scrollWithMotion(scroller, 1000, { onEnd });
+			frames(scroller, 160);
+			const where = scroller.scrollTop;
+			expect(where).toBeGreaterThan(0);
+			expect(where).toBeLessThan(1000);
+			scroller.dispatchEvent(new Event(name, { bubbles: true }));
+			expect(onEnd).toHaveBeenCalledTimes(1);
+			frames(scroller, 1000);
+			expect(scroller.scrollTop, "no further frame moves it").toBe(where);
+		},
+	);
+
+	it("gives the scroll up when something else moves it, as a native smooth scroll does", () => {
+		stubMatchMedia(false);
+		const scroller = setup();
+		const onEnd = vi.fn();
+		scrollWithMotion(scroller, 1000, { onEnd });
+		frames(scroller, 160);
+		// A script's own scrollTo, or the scrollbar dragged: not one of the app's frames.
+		scroller.scrollTop = 900;
+		frames(scroller, 1000);
+		expect(
+			scroller.scrollTop,
+			"the later frames leave it where it was put",
+		).toBe(900);
+		expect(onEnd).toHaveBeenCalledTimes(1);
+	});
+
+	it("is ended by the function it returns, once", () => {
+		stubMatchMedia(false);
+		const scroller = setup();
+		const onEnd = vi.fn();
+		const stop = scrollWithMotion(scroller, 1000, { onEnd });
+		frames(scroller, 64);
+		stop();
+		stop();
+		expect(onEnd).toHaveBeenCalledTimes(1);
 	});
 });
