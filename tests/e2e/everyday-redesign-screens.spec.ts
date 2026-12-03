@@ -983,15 +983,15 @@ test.describe("everyday redesign screens", () => {
 			await setTheme(page, theme);
 			await selectAdministrationSection(page, "overview");
 
-			// This panel owns the system hero and its cost split.
+			// This panel owns the system hero and provider spend.
 			const hero = page
 				.locator("#system-analytics-overview-panel")
 				.locator(".system-analytics-headline");
 			await hero.waitFor({ state: "visible", timeout: 15000 });
 			await expect(hero).toContainText("$128.74");
-			// The split adds up and names both halves with their amounts.
-			await expect(hero).toContainText(/LLM\s*\$96.31/);
-			await expect(hero).toContainText(/Parallel\s*\$32.43/);
+			// This fixture has provider rows, which the hero names with their amounts.
+			await expect(hero).toContainText(/alfyroot\s*\$42.18/);
+			await expect(hero).toContainText(/Anthropic\s*\$38.90/);
 
 			await captureElement(
 				page,
