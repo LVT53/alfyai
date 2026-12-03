@@ -905,9 +905,14 @@ function PAGE_LIB() {
 					el.matches(
 						"[data-testid=connections-add-bosch], [data-testid=connections-add-plex], [data-testid=connections-add-immich], [data-testid=connections-add-onedrive]",
 					);
+				const priorSectionRow =
+					(opts.stateKey === "set-activity-section" &&
+						el.matches('[data-testid="skills-summary-card"]')) ||
+					(opts.stateKey === "set-privacy" &&
+						el.matches('[data-testid="connections-add-caldav"]'));
 				const pinned = guideRow
 					? hit.closest(".guide-band__drawing")
-					: settingsField || connectionCard
+					: settingsField || connectionCard || priorSectionRow
 						? hit.closest(".section-index")
 						: null;
 				const scroller = pinned?.closest(

@@ -861,7 +861,17 @@ for (const [id, anchor] of [
 	add(id, "full", async (h) => {
 		await h.goto(`/settings#${anchor}`);
 		await h.ready(h.id("settings-scroller"));
-		await h.sleep(1200);
+		await h.page.waitForLoadState("load");
+		await h.page.evaluate(() => document.fonts.ready);
+		await h.page.waitForFunction((anchor) => {
+			const root = document.querySelector('[data-testid="settings-scroller"]');
+			const heading = document.querySelector(`[data-section="${anchor}"] h2`);
+			if (!heading || !root) return false;
+			const rect = heading.getBoundingClientRect();
+			const x = rect.left + rect.width / 2;
+			const y = rect.top + rect.height / 2;
+			return heading.contains(document.elementFromPoint(x, y));
+		}, anchor);
 	});
 }
 add("set-scroll", "full", async (h) => {
