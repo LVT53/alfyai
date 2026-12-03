@@ -80,14 +80,37 @@ async function restore(version: GeneratedFileVersion, current: GeneratedFileVers
 }
 </script>
 
+{#snippet comparisonCell(line: NonNullable<Awaited<ReturnType<typeof compareText>>>["leftLines"][number])}
+	<td class:added={line.type === "add" && line.text !== ""} class:removed={line.type === "remove" && line.text !== ""} class:gap={line.type !== "equal" && line.text === ""}>
+		<span aria-hidden="true">{line.text && line.type !== "equal" ? line.type === "add" ? "+ " : "− " : ""}</span>{line.text}
+	</td>
+{/snippet}
+
 {#snippet renderComparison(before: GeneratedFileVersion, now: GeneratedFileVersion, diff: Awaited<ReturnType<typeof compareText>>)}
-	<div class="comparison">
-		{#each [before, now] as version (version.id)}
-			<div class="comparison-column">
-				<h4>{version === now ? $t("artifacts.history.now") : $t("artifacts.history.versionFine", { n: version.version })}</h4>
-				{#if diff}
-					<pre>{#each version === now ? diff.leftLines : diff.rightLines as line}<span class:added={line.type === "add"} class:removed={line.type === "remove"}><span aria-hidden="true">{line.type === "add" ? "+" : line.type === "remove" ? "−" : " "}</span> {line.text || " "}</span>{/each}</pre>
-				{:else}
+	{#if diff}
+		<div class="comparison-frame">
+			<table class="text-comparison" aria-label={$t("fileHistory.compare")}>
+				<thead>
+					<tr>
+						<th scope="col">{$t("artifacts.history.versionFine", { n: before.version })} · {dateFormatter.format(before.createdAt)}</th>
+						<th scope="col">{$t("artifacts.history.now")}</th>
+					</tr>
+				</thead>
+				<tbody>
+					{#each diff.rightLines as previous, index}
+						<tr>
+							{@render comparisonCell(previous)}
+							{@render comparisonCell(diff.leftLines[index])}
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		</div>
+	{:else}
+		<div class="comparison">
+			{#each [before, now] as version (version.id)}
+				<div class="comparison-column">
+					<h4>{version === now ? $t("artifacts.history.now") : $t("artifacts.history.versionFine", { n: version.version })}</h4>
 					<div class="comparison-preview">
 						<DocumentPreviewRenderer
 							open
@@ -97,10 +120,10 @@ async function restore(version: GeneratedFileVersion, current: GeneratedFileVers
 							downloadUrl={`/api/knowledge/${encodeURIComponent(version.id)}/download`}
 						/>
 					</div>
-				{/if}
-			</div>
-		{/each}
-	</div>
+				</div>
+			{/each}
+		</div>
+	{/if}
 {/snippet}
 
 <div class="file-history" data-testid="file-history">
@@ -113,7 +136,7 @@ async function restore(version: GeneratedFileVersion, current: GeneratedFileVers
 			<p role="alert">{$t(restoreError === "conflict" ? "fileHistory.conflict" : "fileHistory.restoreFailed")}</p>
 		{/if}
 		{#if restoredVersion}
-			<p role="status">{$t("fileHistory.restored", { n: restoredVersion })}</p>
+			<p class="history-status" role="status">{$t("fileHistory.restored", { n: restoredVersion })}</p>
 		{/if}
 		{#if selection && current}
 			<h3 tabindex="-1" bind:this={comparisonHeading}>
@@ -139,11 +162,17 @@ async function restore(version: GeneratedFileVersion, current: GeneratedFileVers
 				{@render renderComparison(selection, current, null)}
 			{/await}
 			<p class="history-meta">{$t("fileHistory.restoreExplanation")}</p>
-			<button class="btn-primary btn-sm" disabled={restoring} onclick={() => selection && restore(selection, current)}>
-				{$t("fileHistory.restoreThis")}
-			</button>
+			<div class="history-actions">
+				<button class="btn-primary btn-sm" disabled={restoring} onclick={() => selection && restore(selection, current)}>
+					{$t("fileHistory.restoreThis")}
+				</button>
+				<button class="btn-ghost btn-sm" onclick={backToHistory}>{$t("artifacts.panel.fileBack")}</button>
+			</div>
 		{:else}
-			<h3 tabindex="-1" bind:this={historyHeading}>{$t("artifacts.history.title")}</h3>
+			<div class="history-title history-section">
+				<h3 tabindex="-1" bind:this={historyHeading}>{$t("artifacts.history.title")}</h3>
+				<span class="history-meta">{$t("fileHistory.count", { count: entries.length })}</span>
+			</div>
 			<ol class="history-entries">
 				{#each entries as version (version.id)}
 					<li class="history-entry">
@@ -193,15 +222,16 @@ async function restore(version: GeneratedFileVersion, current: GeneratedFileVers
 		font-weight: 600;
 	}
 	.history-entries {
-		display: grid;
-		gap: 0.65rem;
 		list-style: none;
 		padding: 0;
+		margin: 0.25rem 0 0;
 	}
 	.history-entry {
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-md);
-		padding: 0.75rem;
+		padding: 0.875rem 0;
+		border-bottom: 1px solid var(--border-default);
+	}
+	.history-entry:last-child {
+		border-bottom: 0;
 	}
 	.history-title, .history-actions {
 		display: flex;
@@ -209,9 +239,15 @@ async function restore(version: GeneratedFileVersion, current: GeneratedFileVers
 		align-items: center;
 		gap: 0.5rem;
 	}
+	.history-title {
+		justify-content: space-between;
+	}
+	.history-section h3, .history-section .history-meta {
+		margin: 0;
+	}
 	.history-meta {
 		color: var(--text-secondary);
-		font-size: 0.875rem;
+		font-size: 0.8125rem;
 		margin: 0.35rem 0 0.65rem;
 	}
 	.history-now {
@@ -221,6 +257,12 @@ async function restore(version: GeneratedFileVersion, current: GeneratedFileVers
 		font-size: 0.75rem;
 		padding: 0.125rem 0.5rem;
 	}
+	.history-status {
+		padding: 0.5rem 0.75rem;
+		margin: 0 0 0.75rem;
+		border-radius: var(--radius-md);
+		background: var(--success-tint);
+	}
 	.comparison {
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -229,20 +271,52 @@ async function restore(version: GeneratedFileVersion, current: GeneratedFileVers
 	.comparison-column {
 		min-width: 0;
 	}
-	.comparison-column pre {
-		max-height: 55vh;
-		overflow: auto;
-		padding: 0.5rem;
+	.comparison-frame {
+		overflow: hidden;
 		border: 1px solid var(--border-default);
+		border-radius: var(--radius-lg);
 	}
-	.comparison-column pre > span {
-		display: block;
+	.text-comparison {
+		width: 100%;
+		table-layout: fixed;
+		border-collapse: collapse;
+		font-size: 0.75rem;
 	}
-	.added {
-		background: color-mix(in srgb, var(--success) 15%, transparent);
+	.text-comparison th, .text-comparison td {
+		padding: 0.4375rem 0.625rem;
+		border-bottom: 1px solid var(--border-subtle);
+		text-align: start;
+		vertical-align: top;
+		overflow-wrap: anywhere;
 	}
-	.removed {
-		background: color-mix(in srgb, var(--danger) 15%, transparent);
+	.text-comparison th {
+		background: var(--surface-overlay);
+		color: var(--text-secondary);
+	}
+	.text-comparison td {
+		font-family: var(--font-mono);
+		line-height: 1.45;
+		white-space: pre-wrap;
+	}
+	.text-comparison :is(th, td):first-child {
+		border-inline-end: 1px solid var(--border-default);
+	}
+	.text-comparison tbody tr:last-child td {
+		border-bottom: 0;
+	}
+	.text-comparison .added {
+		background: var(--success-tint);
+	}
+	.text-comparison .removed {
+		background: var(--danger-tint);
+	}
+	.text-comparison .gap {
+		background: var(--surface-elevated);
+	}
+	@media (pointer: coarse), (max-width: 600px) {
+		.file-history button {
+			min-height: 44px;
+		}
 	}
 	.comparison-preview {
 		display: flex;
