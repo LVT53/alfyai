@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, waitFor } from "@testing-library/svelte";
+import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("$lib/client/api/admin", async (importOriginal) => {
@@ -12,6 +12,7 @@ vi.mock("$lib/client/api/admin", async (importOriginal) => {
 });
 
 import { fetchPriceWindows, savePriceWindows } from "$lib/client/api/admin";
+import { uiLanguage } from "$lib/stores/settings";
 import ModelForm from "./ModelForm.svelte";
 
 const mockFetch = fetchPriceWindows as ReturnType<typeof vi.fn>;
@@ -52,11 +53,9 @@ function modelFixture(overrides: Record<string, unknown> = {}) {
 	};
 }
 
-function openTimeSlotSection(container: HTMLElement) {
-	const summaries = [...container.querySelectorAll("summary")];
-	const summary = summaries.find((s) =>
-		s.textContent?.includes("Time-slot pricing"),
-	);
+function openTimeSlotSection(title = "Time-slot pricing") {
+	const summaries = [...screen.getByRole("dialog").querySelectorAll("summary")];
+	const summary = summaries.find((s) => s.textContent?.includes(title));
 	const details = summary?.closest("details") as HTMLDetailsElement;
 	details.open = true;
 	fireEvent(details, new Event("toggle"));
@@ -68,6 +67,27 @@ describe("ModelForm time-slot pricing", () => {
 		vi.clearAllMocks();
 		mockFetch.mockResolvedValue([]);
 		mockSave.mockResolvedValue([]);
+	});
+
+	it("names the price window and its weekday checkboxes in Hungarian", async () => {
+		uiLanguage.set("hu");
+		try {
+			render(ModelForm, {
+				providerId: "provider-1",
+				model: modelFixture(),
+				onClose: vi.fn(),
+			});
+			openTimeSlotSection("Idősávos árazás");
+			await fireEvent.click(
+				await screen.findByRole("button", { name: "Idősáv hozzáadása" }),
+			);
+			expect(
+				screen.getByRole("checkbox", { name: "1. idősáv, H" }),
+			).toHaveClass("checkbox");
+			expect(screen.getByLabelText("Kezdés (UTC)")).toBeInTheDocument();
+		} finally {
+			uiLanguage.set("en");
+		}
 	});
 
 	it("does not render the section when creating a model", () => {
@@ -99,14 +119,14 @@ describe("ModelForm time-slot pricing", () => {
 				updatedAt: "",
 			},
 		]);
-		const { container, findByDisplayValue } = render(ModelForm, {
+		const { findByDisplayValue } = render(ModelForm, {
 			providerId: "provider-1",
 			model: modelFixture(),
 			onSave: vi.fn(),
 			onClose: vi.fn(),
 		});
 
-		openTimeSlotSection(container);
+		openTimeSlotSection();
 
 		await waitFor(() =>
 			expect(mockFetch).toHaveBeenCalledWith("provider-1", "model-1"),
@@ -119,14 +139,14 @@ describe("ModelForm time-slot pricing", () => {
 	});
 
 	it("adds a window and saves it as minute-of-day with mirrored cache-hit", async () => {
-		const { container, getByRole, getByLabelText } = render(ModelForm, {
+		const { getByRole, getByLabelText } = render(ModelForm, {
 			providerId: "provider-1",
 			model: modelFixture(),
 			onSave: vi.fn(),
 			onClose: vi.fn(),
 		});
 
-		openTimeSlotSection(container);
+		openTimeSlotSection();
 		await waitFor(() => expect(mockFetch).toHaveBeenCalled());
 
 		await fireEvent.click(

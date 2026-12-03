@@ -23,6 +23,7 @@ import {
 } from "$lib/client/api/admin";
 
 const tVal = get(t);
+let iconInput = $state<HTMLInputElement>();
 
 type ProviderModelWithAliases = ProviderModel & { aliases?: unknown };
 type ProviderModelUpdateWithAliases = ProviderModelUpdate & {
@@ -369,7 +370,15 @@ type WindowRow = {
 	enabled: boolean;
 };
 
-const DAY_LABELS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+const DAY_LABELS = [
+	"admin.priceWindow.sun",
+	"admin.priceWindow.mon",
+	"admin.priceWindow.tue",
+	"admin.priceWindow.wed",
+	"admin.priceWindow.thu",
+	"admin.priceWindow.fri",
+	"admin.priceWindow.sat",
+] as const;
 
 let priceWindowRows = $state<WindowRow[]>([]);
 let priceWindowsLoaded = $state(false);
@@ -463,7 +472,7 @@ async function loadPriceWindows() {
 		priceWindowsLoaded = true;
 	} catch (err) {
 		priceWindowsError =
-			err instanceof Error ? err.message : "Failed to load price windows";
+			err instanceof Error ? err.message : $t("admin.priceWindow.loadError");
 	} finally {
 		priceWindowsLoading = false;
 	}
@@ -500,7 +509,7 @@ async function handleSavePriceWindows() {
 	if (isCreate || !model?.id) return;
 	for (const row of priceWindowRows) {
 		if (!row.label.trim()) {
-			priceWindowsError = "Each time-slot window needs a label.";
+			priceWindowsError = $t("admin.priceWindow.labelRequired");
 			return;
 		}
 	}
@@ -517,7 +526,7 @@ async function handleSavePriceWindows() {
 		priceWindowsSaved = true;
 	} catch (err) {
 		priceWindowsError =
-			err instanceof Error ? err.message : "Failed to save price windows";
+			err instanceof Error ? err.message : $t("admin.priceWindow.saveError");
 	} finally {
 		priceWindowsSaving = false;
 	}
@@ -624,13 +633,10 @@ async function handleSavePriceWindows() {
 							/>
 						{/if}
 						{#if onIconFile}
-							<input
-								id="model-form-icon"
-								type="file"
-								accept="image/*"
-								class="input"
-								onchange={onIconFile}
-							/>
+							<button type="button" class="btn-secondary btn-sm btn-touch" onclick={() => iconInput?.click()}>
+								{$t('search.uploadFile')}
+							</button>
+							<input bind:this={iconInput} id="model-form-icon" type="file" accept="image/*" hidden onchange={onIconFile}/>
 						{/if}
 					</div>
 				</div>
@@ -666,10 +672,10 @@ async function handleSavePriceWindows() {
 							/>
 							<p class="mt-1 text-xs text-text-muted">{$t('admin.modelEstimatedSpeedDescription')}</p>
 						</div>
-						<label class="flex items-center gap-3 rounded border border-border px-3 py-2 text-sm text-text-primary">
+						<label class="check">
 							<input
 								id="model-form-guide-no-cost"
-								type="checkbox"
+								type="checkbox" class="checkbox"
 								bind:checked={formGuideNoCost}
 							/>
 							<span>
@@ -704,10 +710,10 @@ async function handleSavePriceWindows() {
 					<!-- The label holds the name alone and the explanation sits beside it, not
 					inside it: a label that wraps both makes the whole explanation the box's
 					accessible name. The box reads it as its description instead. -->
-					<div class="flex items-center gap-3 rounded border border-border px-3 py-2 text-sm text-text-primary">
+					<div class="check">
 						<input
 							id="model-form-can-see-images"
-							type="checkbox"
+							type="checkbox" class="checkbox"
 							aria-describedby="model-form-can-see-images-description"
 							checked={formCanSeeImages}
 							onchange={(event) => setCanSeeImages(event.currentTarget.checked)}
@@ -906,61 +912,59 @@ async function handleSavePriceWindows() {
 							ontoggle={handlePriceWindowsToggle}
 						>
 							<summary class="cursor-pointer text-sm font-medium text-text-primary">
-								Time-slot pricing (optional)
+								{$t("admin.priceWindow.title")}
 							</summary>
 							<p class="mt-2 text-xs text-text-muted">
-								Optional UTC peak/off-peak windows that override the flat rates
-								above while active. Leave a rate blank to inherit the flat rate.
-								Times are UTC. Saved separately from the model.
+								{$t("admin.priceWindow.help")}
 							</p>
 
 							{#if priceWindowsLoading}
-								<p class="mt-3 text-xs text-text-muted">Loading…</p>
+								<p class="mt-3 text-xs text-text-muted">{$t("admin.priceWindow.loading")}</p>
 							{:else}
 								<div class="mt-3 space-y-4">
 									{#each priceWindowRows as _row, index (index)}
 										<div class="rounded border border-border p-3">
 											<div class="flex items-end gap-3">
 												<div class="min-w-0 flex-1">
-													<label class="field-label" for={`price-window-label-${index}`}>Label</label>
+													<label class="field-label" for={`price-window-label-${index}`}>{$t("admin.priceWindow.label")}</label>
 													<input
 														id={`price-window-label-${index}`}
 														type="text"
 														class="input"
 														bind:value={priceWindowRows[index].label}
-														placeholder="off-peak"
+														placeholder={$t("admin.priceWindow.example")}
 													/>
 												</div>
 												<label
 													class="mb-2 inline-flex cursor-pointer items-center gap-2 text-xs text-text-secondary"
 												>
 													<input
-														type="checkbox"
+														type="checkbox" class="checkbox"
 														bind:checked={priceWindowRows[index].enabled}
 													/>
-													Enabled
+													{$t("admin.enabled")}
 												</label>
 												<button
 													type="button"
 													class="btn-secondary btn-sm mb-1"
-													aria-label={`Remove time-slot window ${index + 1}`}
+													aria-label={$t("admin.priceWindow.removeWindow", {number: index + 1})}
 													onclick={() => removePriceWindowRow(index)}
 												>
-													Remove
+													{$t("admin.priceWindow.remove")}
 												</button>
 											</div>
 
 											<div class="mt-2">
-												<span class="field-label">Days (UTC)</span>
+												<span class="field-label">{$t("admin.priceWindow.days")}</span>
 												<div class="flex flex-wrap gap-2">
 													{#each DAY_LABELS as dayLabel, day (day)}
 														<label class="inline-flex items-center gap-1 text-xs text-text-secondary">
 															<input
-																type="checkbox"
-																aria-label={`Window ${index + 1} ${dayLabel}`}
+																type="checkbox" class="checkbox"
+																aria-label={$t("admin.priceWindow.day", {number: index + 1, day: $t(dayLabel)})}
 																bind:checked={priceWindowRows[index].days[day]}
 															/>
-															{dayLabel}
+															{$t(dayLabel)}
 														</label>
 													{/each}
 												</div>
@@ -968,7 +972,7 @@ async function handleSavePriceWindows() {
 
 											<div class="mt-2 grid gap-3 md:grid-cols-2">
 												<div>
-													<label class="field-label" for={`price-window-start-${index}`}>Start (UTC)</label>
+													<label class="field-label" for={`price-window-start-${index}`}>{$t("admin.priceWindow.start")}</label>
 													<input
 														id={`price-window-start-${index}`}
 														type="time"
@@ -977,7 +981,7 @@ async function handleSavePriceWindows() {
 													/>
 												</div>
 												<div>
-													<label class="field-label" for={`price-window-end-${index}`}>End (UTC)</label>
+													<label class="field-label" for={`price-window-end-${index}`}>{$t("admin.priceWindow.end")}</label>
 													<input
 														id={`price-window-end-${index}`}
 														type="time"
@@ -989,49 +993,49 @@ async function handleSavePriceWindows() {
 
 											<div class="mt-2 grid gap-3 md:grid-cols-2">
 												<div>
-													<label class="field-label" for={`price-window-input-${index}`}>Input override ($/1M)</label>
+													<label class="field-label" for={`price-window-input-${index}`}>{$t("admin.priceWindow.input")}</label>
 													<input
 														id={`price-window-input-${index}`}
 														type="number"
 														class="input"
 														bind:value={priceWindowRows[index].inputUsd}
-														placeholder="inherit"
+														placeholder={$t("admin.priceWindow.inherit")}
 														min="0"
 														step="0.000001"
 													/>
 												</div>
 												<div>
-													<label class="field-label" for={`price-window-cached-${index}`}>Cached input override ($/1M)</label>
+													<label class="field-label" for={`price-window-cached-${index}`}>{$t("admin.priceWindow.cached")}</label>
 													<input
 														id={`price-window-cached-${index}`}
 														type="number"
 														class="input"
 														bind:value={priceWindowRows[index].cachedInputUsd}
-														placeholder="inherit"
+														placeholder={$t("admin.priceWindow.inherit")}
 														min="0"
 														step="0.000001"
 													/>
 												</div>
 												<div>
-													<label class="field-label" for={`price-window-miss-${index}`}>Cache miss override ($/1M)</label>
+													<label class="field-label" for={`price-window-miss-${index}`}>{$t("admin.priceWindow.miss")}</label>
 													<input
 														id={`price-window-miss-${index}`}
 														type="number"
 														class="input"
 														bind:value={priceWindowRows[index].cacheMissUsd}
-														placeholder="inherit"
+														placeholder={$t("admin.priceWindow.inherit")}
 														min="0"
 														step="0.000001"
 													/>
 												</div>
 												<div>
-													<label class="field-label" for={`price-window-output-${index}`}>Output override ($/1M)</label>
+													<label class="field-label" for={`price-window-output-${index}`}>{$t("admin.priceWindow.output")}</label>
 													<input
 														id={`price-window-output-${index}`}
 														type="number"
 														class="input"
 														bind:value={priceWindowRows[index].outputUsd}
-														placeholder="inherit"
+														placeholder={$t("admin.priceWindow.inherit")}
 														min="0"
 														step="0.000001"
 													/>
@@ -1047,7 +1051,7 @@ async function handleSavePriceWindows() {
 										class="btn-secondary btn-sm"
 										onclick={addPriceWindowRow}
 									>
-										Add time-slot window
+										{$t("admin.priceWindow.add")}
 									</button>
 									<button
 										type="button"
@@ -1055,10 +1059,10 @@ async function handleSavePriceWindows() {
 										onclick={handleSavePriceWindows}
 										disabled={priceWindowsSaving}
 									>
-										{priceWindowsSaving ? "Saving…" : "Save time-slot pricing"}
+										{priceWindowsSaving ? $t("admin.priceWindow.saving") : $t("admin.priceWindow.save")}
 									</button>
 									{#if priceWindowsSaved}
-										<span class="text-xs text-text-muted">Saved.</span>
+										<span class="text-xs text-text-muted">{$t("admin.priceWindow.saved")}</span>
 									{/if}
 								</div>
 							{/if}
