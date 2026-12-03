@@ -1,8 +1,18 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import {
+	expect,
+	type JSHandle,
+	type Locator,
+	type Page,
+	test,
+} from "@playwright/test";
 import { createMessage } from "../../src/lib/server/services/messages";
 import { createProject } from "../../src/lib/server/services/projects";
 import type { ToastFixtureWindow } from "../fixtures/ui/toast-kit-mount";
 import { createTourUser, markToursSeen } from "./artifact-tours-helpers";
+import {
+	openAttachmentWorkspace,
+	prepareAttachmentConversation,
+} from "./attachment-modal.helpers";
 import {
 	createEmptyConversation,
 	ensureSidebarExpanded,
@@ -1122,4 +1132,883 @@ test("the sidebar pair keeps a single row as the sidebar resizes", async ({
 			await expect(guide.locator("svg")).toBeVisible();
 		}
 	}
+});
+
+/**
+ * Samples the open kit menu once a frame, from the moment it is called until
+ * `stopMenuFrames`. A menu is the layer's `.menu` or `.popover` panel.
+ */
+type MenuFrame = {
+	left: number;
+	top: number;
+	width: number;
+	height: number;
+	opacity: number;
+};
+
+async function recordMenuFrames(page: Page, label?: string) {
+	await page.evaluate((label) => {
+		const recorder = window as unknown as {
+			menuFrames: MenuFrame[];
+			menuRecording: boolean;
+		};
+		recorder.menuFrames = [];
+		recorder.menuRecording = true;
+		const sample = () => {
+			if (!recorder.menuRecording) return;
+			const panel = [
+				...document.querySelectorAll(
+					".menu-layer > .menu, .menu-layer > .popover",
+				),
+			].find((candidate) => !label || candidate.ariaLabel === label);
+			if (panel) {
+				const box = panel.getBoundingClientRect();
+				recorder.menuFrames.push({
+					left: box.left,
+					top: box.top,
+					width: box.width,
+					height: box.height,
+					opacity: Number(getComputedStyle(panel).opacity),
+				});
+			}
+			requestAnimationFrame(sample);
+		};
+		requestAnimationFrame(sample);
+	}, label);
+}
+
+async function stopMenuFrames(page: Page): Promise<MenuFrame[]> {
+	return page.evaluate(() => {
+		const recorder = window as unknown as {
+			menuFrames: MenuFrame[];
+			menuRecording: boolean;
+		};
+		recorder.menuRecording = false;
+		return recorder.menuFrames;
+	});
+}
+
+/** Every frame of a menu that is closing stays where the menu opened (the scale is a few px at most). */
+function expectMenuStaysPut(
+	frames: MenuFrame[],
+	opened: { x: number; y: number },
+) {
+	expect(frames.length, "the menu was seen").toBeGreaterThan(0);
+	for (const frame of frames) {
+		expect(Math.abs(frame.left - opened.x)).toBeLessThan(12);
+		expect(Math.abs(frame.top - opened.y)).toBeLessThan(12);
+	}
+}
+
+test.describe("A menu closes where it opened", () => {
+	test.use({ viewport: { width: 1440, height: 900 } });
+
+	test("the chat menu's Delete fades out in place while the confirm opens", async ({
+		page,
+	}) => {
+		await page.emulateMedia({ reducedMotion: "no-preference" });
+		await login(page);
+		const title = "Menu stays put";
+		const conversationId = await createEmptyConversation(page, title);
+		await createMessage(conversationId, "user", title);
+		await page.goto("/settings");
+		await waitForHydration(page);
+		await ensureSidebarExpanded(page);
+		const row = page
+			.getByTestId("conversation-item")
+			.filter({ hasText: title });
+		await row.hover();
+		await row.getByRole("button", { name: "Conversation options" }).click();
+		const menu = page.getByRole("menu", { name: "Conversation options" });
+		await expect(menu).toBeVisible();
+		await waitForMotionToSettle(page);
+		const opened = await menu.boundingBox();
+		if (!opened) throw new Error("Missing open menu");
+		expect(opened.x + opened.y).toBeGreaterThan(100);
+
+		await recordMenuFrames(page);
+		await page.getByTestId("delete-option").click();
+		await expect(
+			page.getByRole("dialog", { name: "Delete this conversation?" }),
+		).toBeVisible();
+		await expect(page.locator(".menu-layer")).toHaveCount(0);
+		expectMenuStaysPut(await stopMenuFrames(page), opened);
+	});
+
+	test("the Move to project submenu opens and closes beside its row", async ({
+		page,
+	}) => {
+		await page.emulateMedia({ reducedMotion: "no-preference" });
+		const user = await createTourUser("en");
+		await markToursSeen(user);
+		await createProject(user.id, "Submenu project");
+		await login(page, user.email, user.password);
+		const title = "Submenu stays put";
+		const conversationId = await createEmptyConversation(page, title);
+		await createMessage(conversationId, "user", title);
+		await page.goto("/settings");
+		await waitForHydration(page);
+		await ensureSidebarExpanded(page);
+		const row = page
+			.getByTestId("conversation-item")
+			.filter({ hasText: title });
+		await row.hover();
+		await row.getByRole("button", { name: "Conversation options" }).click();
+		await expect(
+			page.getByRole("menu", { name: "Conversation options" }),
+		).toBeVisible();
+		await waitForMotionToSettle(page);
+
+		await recordMenuFrames(page, "Move to project");
+		await page.getByRole("menuitem", { name: "Move to project" }).click();
+		const submenu = page.getByRole("menu", { name: "Move to project" });
+		await expect(submenu).toBeVisible();
+		await waitForMotionToSettle(page);
+		const opened = await submenu.boundingBox();
+		if (!opened) throw new Error("Missing open submenu");
+		expect(opened.x + opened.y).toBeGreaterThan(100);
+		// Opening: every frame is beside the row, none at the window's corner.
+		expectMenuStaysPut(await stopMenuFrames(page), opened);
+
+		await recordMenuFrames(page, "Move to project");
+		await page.keyboard.press("Escape");
+		await expect(
+			page.locator('.menu-layer > [aria-label="Move to project"]'),
+		).toHaveCount(0);
+		expectMenuStaysPut(await stopMenuFrames(page), opened);
+	});
+
+	test("the period menu on Your activity fades out in place when a period is chosen", async ({
+		page,
+	}) => {
+		await page.emulateMedia({ reducedMotion: "no-preference" });
+		await login(page);
+		await page.goto("/settings/activity");
+		await waitForHydration(page);
+		const trigger = page.getByRole("button", { name: "This month" });
+		await trigger.click();
+		const menu = page.getByRole("menu", { name: "Period" });
+		await expect(menu).toBeVisible();
+		await waitForMotionToSettle(page);
+		const opened = await menu.boundingBox();
+		if (!opened) throw new Error("Missing open menu");
+
+		await recordMenuFrames(page);
+		await menu.getByRole("menuitemradio", { name: "All time" }).click();
+		await expect(page.locator(".menu-layer")).toHaveCount(0);
+		await expect(page.getByRole("button", { name: "All time" })).toBeVisible();
+		expectMenuStaysPut(await stopMenuFrames(page), opened);
+	});
+});
+
+test.describe("Menus mounted open move like every other kit menu", () => {
+	test.use({ viewport: { width: 1440, height: 900 } });
+
+	for (const reduced of [false, true]) {
+		test(`the plus menu opens and closes with the menu motion${reduced ? " (reduced motion keeps no movement)" : ""}`, async ({
+			page,
+		}) => {
+			await page.emulateMedia({
+				reducedMotion: reduced ? "reduce" : "no-preference",
+			});
+			await login(page);
+			await page.goto("/");
+			await waitForHydration(page);
+			await expect(page.getByTestId("message-input")).toBeEnabled();
+			await trackMenuMotion(page);
+			await recordMenuFrames(page);
+			const trigger = page.getByTestId("composer-tools-trigger");
+			await trigger.click();
+			const menu = page.getByTestId("composer-tools-menu");
+			await expect(menu).toBeVisible();
+			await waitForMotionToSettle(page);
+			const opening = await stopMenuFrames(page);
+			const introCalls = await menuMotion(page);
+			const intro = introCalls.filter((value) => value > 0);
+			if (reduced) {
+				expect(intro).toEqual([]);
+			} else {
+				expect(intro).toEqual([150]);
+				// The first frame is mostly transparent and the last is solid.
+				expect(opening[0]?.opacity ?? 1).toBeLessThan(0.9);
+			}
+			expect(opening.at(-1)?.opacity).toBe(1);
+
+			await page.keyboard.press("Escape");
+			await expect(menu).toBeHidden();
+			await waitForMotionToSettle(page);
+			const outro = (await menuMotion(page))
+				.slice(introCalls.length)
+				.filter((value) => value > 0);
+			expect(outro).toEqual(reduced ? [] : [100]);
+		});
+
+		test(`the file options menu in the side panel opens and closes with the menu motion${reduced ? " (reduced motion keeps no movement)" : ""}`, async ({
+			page,
+		}) => {
+			await page.emulateMedia({
+				reducedMotion: reduced ? "reduce" : "no-preference",
+			});
+			await login(page);
+			await prepareAttachmentConversation(page, {
+				artifactName: "motion-document.txt",
+				contentText: "Text of the document in the side panel.",
+				buffer: Buffer.from("Test file content"),
+				message: "Message with attachment",
+			});
+			const workspace = await openAttachmentWorkspace(page);
+			await expect(workspace).toContainText("Text of the document");
+			await waitForMotionToSettle(page);
+			await trackMenuMotion(page);
+			await recordMenuFrames(page);
+			await workspace.getByTestId("file-options-button").click();
+			const menu = page.getByRole("menu", { name: "File options" });
+			await expect(menu).toBeVisible();
+			await waitForMotionToSettle(page);
+			const opening = await stopMenuFrames(page);
+			const introCalls = await menuMotion(page);
+			const intro = introCalls.filter((value) => value > 0);
+			if (reduced) {
+				expect(intro).toEqual([]);
+			} else {
+				expect(intro).toEqual([150]);
+				expect(opening[0]?.opacity ?? 1).toBeLessThan(0.9);
+			}
+			expect(opening.at(-1)?.opacity).toBe(1);
+
+			await page.keyboard.press("Escape");
+			await expect(menu).toBeHidden();
+			await waitForMotionToSettle(page);
+			const outro = (await menuMotion(page))
+				.slice(introCalls.length)
+				.filter((value) => value > 0);
+			expect(outro).toEqual(reduced ? [] : [100]);
+		});
+	}
+});
+
+/** `rgb(r, g, b)` or `color(srgb r g b)`, as a computed style gives them. */
+function channels(color: string): [number, number, number] {
+	const srgb = color.match(/color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)/);
+	if (srgb) return [Number(srgb[1]), Number(srgb[2]), Number(srgb[3])];
+	const rgb = color.match(/rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)/);
+	if (!rgb) throw new Error(`Unreadable colour ${color}`);
+	return [Number(rgb[1]) / 255, Number(rgb[2]) / 255, Number(rgb[3]) / 255];
+}
+
+function contrast(foreground: string, background: string) {
+	const luminance = (color: string) => {
+		const [r, g, b] = channels(color).map((value) =>
+			value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4,
+		);
+		return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+	};
+	const [light, dark] = [luminance(foreground), luminance(background)].sort(
+		(a, b) => b - a,
+	);
+	return (light + 0.05) / (dark + 0.05);
+}
+
+test.describe("The composer", () => {
+	test.use({ viewport: { width: 1440, height: 900 } });
+
+	for (const scheme of ["light", "dark"] as const) {
+		test(`keyboard focus draws one ring of the kit's focus colour (${scheme})`, async ({
+			page,
+		}) => {
+			await page.emulateMedia({ colorScheme: scheme });
+			await login(page);
+			await page.goto("/");
+			await waitForHydration(page);
+			const field = page.getByTestId("message-input");
+			await expect(field).toBeEnabled();
+			await field.focus();
+			await waitForMotionToSettle(page);
+			const ring = await page
+				.locator(".composer-input-surface")
+				.evaluate((surface) => {
+					const resolve = (
+						value: string,
+						property: "color" | "backgroundColor",
+					) => {
+						const probe = document.createElement("span");
+						probe.style[property] = value;
+						document.body.appendChild(probe);
+						const resolved = getComputedStyle(probe)[property];
+						probe.remove();
+						return resolved;
+					};
+					const style = getComputedStyle(surface);
+					return {
+						outlineStyle: style.outlineStyle,
+						width: Number.parseFloat(style.outlineWidth),
+						offset: Number.parseFloat(style.outlineOffset),
+						outlineColor: style.outlineColor,
+						borderColor: style.borderTopColor,
+						token: resolve("var(--focus-ring)", "color"),
+						page: resolve("var(--surface-page)", "backgroundColor"),
+					};
+				});
+			expect(ring.outlineStyle).toBe("solid");
+			// One line: 2px, drawn over the border (an offset that is not inward
+			// leaves a gap between the border and the ring, a double ring).
+			expect(ring.width).toBe(2);
+			expect(ring.offset).toBeLessThanOrEqual(-1);
+			expect(ring.outlineColor).toBe(ring.token);
+			expect(ring.borderColor).toBe(ring.token);
+			expect(contrast(ring.token, ring.page)).toBeGreaterThanOrEqual(3);
+		});
+	}
+});
+
+/**
+ * How many pixels differ visibly between two PNG screenshots of the same size
+ * (-1: not the same size). A channel counts when it differs by more than 40 of 255:
+ * the compositor's dithering and the anti-aliasing of a glyph's edge (a chip's own text,
+ * drawn over a layer that is or is not opaque) move a pixel by up to twenty levels, and
+ * a line of the thread's text, dark on the page or light on it, moves it by over a hundred.
+ */
+async function differingPixels(
+	page: Page,
+	first: Buffer,
+	second: Buffer,
+): Promise<number> {
+	return page.evaluate(
+		async ([a, b]) => {
+			const read = async (data: string) => {
+				const bytes = Uint8Array.from(atob(data), (char) => char.charCodeAt(0));
+				const bitmap = await createImageBitmap(
+					new Blob([bytes], { type: "image/png" }),
+				);
+				const canvas = document.createElement("canvas");
+				canvas.width = bitmap.width;
+				canvas.height = bitmap.height;
+				const context = canvas.getContext("2d");
+				if (!context) throw new Error("No canvas");
+				context.drawImage(bitmap, 0, 0);
+				return context.getImageData(0, 0, bitmap.width, bitmap.height);
+			};
+			const [one, two] = await Promise.all([read(a), read(b)]);
+			if (one.width !== two.width || one.height !== two.height) return -1;
+			let count = 0;
+			for (let index = 0; index < one.data.length; index += 4) {
+				if (
+					Math.abs(one.data[index] - two.data[index]) > 40 ||
+					Math.abs(one.data[index + 1] - two.data[index + 1]) > 40 ||
+					Math.abs(one.data[index + 2] - two.data[index + 2]) > 40
+				) {
+					count++;
+				}
+			}
+			return count;
+		},
+		[first.toString("base64"), second.toString("base64")],
+	);
+}
+
+/** The thread's own scrolling element, found from its first message. */
+async function threadScroller(page: Page) {
+	return page.evaluateHandle(() => {
+		let element = document
+			.querySelector("[data-message-id]")
+			?.parentElement?.closest("*") as HTMLElement | null;
+		while (
+			element &&
+			!(
+				element.scrollHeight > element.clientHeight &&
+				/auto|scroll/.test(getComputedStyle(element).overflowY)
+			)
+		)
+			element = element.parentElement;
+		if (!element) throw new Error("No scrolling thread");
+		return element;
+	});
+}
+
+test.describe("The composer's row is opaque over the thread", () => {
+	for (const { width, height, scheme, keyboard } of [
+		{ width: 1440, height: 900, scheme: "light" },
+		{ width: 1440, height: 900, scheme: "dark" },
+		{ width: 390, height: 844, scheme: "light" },
+		{ width: 390, height: 844, scheme: "dark" },
+		// The keyboard up: the layout viewport is shorter and the composer rides up with it.
+		{ width: 390, height: 540, scheme: "light", keyboard: true },
+	] as const) {
+		test(`${width} × ${height}, ${scheme}${keyboard ? ", keyboard up" : ""}`, async ({
+			page,
+		}) => {
+			await page.setViewportSize({ width, height });
+			await page.emulateMedia({
+				colorScheme: scheme,
+				reducedMotion: "reduce",
+			});
+			await login(page);
+			const conversationId = await createEmptyConversation(
+				page,
+				"Thread behind the composer",
+			);
+			for (let index = 0; index < 30; index++) {
+				await createMessage(
+					conversationId,
+					index % 2 === 0 ? "user" : "assistant",
+					`Message ${index + 1}. ${"A line of the thread that is long enough to wrap, so the text reaches the composer. ".repeat(5)}`,
+				);
+			}
+			await page.goto(`/chat/${conversationId}`);
+			await waitForHydration(page);
+			const composer = page.getByTestId("message-input");
+			await expect(composer).toBeEnabled();
+			if (keyboard) await composer.focus();
+			// Scroll the thread so its text is under the composer's row.
+			const scroller = await threadScroller(page);
+			await scroller.evaluate((element) => {
+				element.scrollTop = element.scrollHeight - element.clientHeight - 120;
+			});
+			await waitForMotionToSettle(page);
+			const shell = await page.locator(".composer-shell").boundingBox();
+			if (!shell) throw new Error("Missing composer");
+			const phone = width < 768;
+			// From just under the 20px fade the backdrop draws above the shell: from there
+			// down, the page colour is whole.
+			const clip = {
+				x: phone ? 0 : shell.x,
+				y: shell.y + 2,
+				width: phone ? width : shell.width,
+				height: height - shell.y - 2,
+			};
+			const shot = () =>
+				page.screenshot({ clip, animations: "disabled", caret: "hide" });
+			const withThread = await shot();
+			await scroller.evaluate((element) => {
+				(element as HTMLElement).style.visibility = "hidden";
+			});
+			const withoutThread = await shot();
+			expect(
+				await differingPixels(page, withThread, withoutThread),
+				"nothing of the thread shows through the composer's row",
+			).toBe(0);
+		});
+	}
+});
+
+test.describe("The last reply stays above the composer", () => {
+	for (const { width, height, keyboard } of [
+		{ width: 390, height: 844 },
+		{ width: 320, height: 640 },
+		// The keyboard up: the layout viewport is shorter, the composer rides up with it.
+		{ width: 390, height: 540, keyboard: true },
+	] as const) {
+		test(`${width} × ${height}${keyboard ? ", keyboard up" : ""}: its actions can be read and pressed with a long draft`, async ({
+			page,
+		}) => {
+			await page.setViewportSize({ width, height });
+			await page.emulateMedia({ reducedMotion: "reduce" });
+			await login(page);
+			const conversationId = await createEmptyConversation(
+				page,
+				"Reply above the composer",
+			);
+			for (let index = 0; index < 8; index++) {
+				await createMessage(
+					conversationId,
+					index % 2 === 0 ? "user" : "assistant",
+					`Message ${index + 1}. ${"A line of the thread that is long enough to wrap onto more lines. ".repeat(3)}`,
+				);
+			}
+			await page.goto(`/chat/${conversationId}`);
+			await waitForHydration(page);
+			const composer = page.getByTestId("message-input");
+			await expect(composer).toBeEnabled();
+			// A long draft grows the composer to the most it takes. With the keyboard up
+			// the strip left for the thread is short already, so the draft stays short.
+			await composer.fill(
+				Array.from(
+					{ length: keyboard ? 2 : 14 },
+					(_, line) => `Line ${line + 1} of a long draft`,
+				).join("\n"),
+			);
+			await waitForMotionToSettle(page);
+			const scroller = await threadScroller(page);
+			await scroller.evaluate((element) => {
+				element.scrollTop = element.scrollHeight;
+			});
+			await waitForMotionToSettle(page);
+
+			const measured = await page.evaluate(() => {
+				const layer = document.querySelector(".composer-layer");
+				const rows = document.querySelectorAll(".message-actions");
+				const row = rows[rows.length - 1];
+				if (!layer || !row)
+					throw new Error("Missing the composer or the last reply's actions");
+				const buttons = Array.from(row.querySelectorAll("button")).map(
+					(button) => {
+						const box = button.getBoundingClientRect();
+						const hit = document.elementFromPoint(
+							box.x + box.width / 2,
+							box.y + box.height / 2,
+						);
+						return {
+							box: box.width > 0 && box.height > 0,
+							pressable: Boolean(hit && button.contains(hit)),
+						};
+					},
+				);
+				return {
+					layerTop: layer.getBoundingClientRect().top,
+					actionsBottom: row.getBoundingClientRect().bottom,
+					buttons,
+				};
+			});
+			// The composer's page-coloured backdrop fades in over the 12px above its layer:
+			// the row ends above that, so it is never veiled, let alone covered.
+			expect(
+				measured.actionsBottom,
+				"the last reply's actions end above the composer and its fade",
+			).toBeLessThanOrEqual(measured.layerTop - 12);
+			expect(measured.buttons.length).toBeGreaterThan(0);
+			expect(
+				measured.buttons.every((button) => button.box && button.pressable),
+				"every action button can be pressed",
+			).toBe(true);
+		});
+	}
+});
+
+test("the plus menu's cards keep a label and its value together when the card stretches", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.emulateMedia({ reducedMotion: "reduce" });
+	await login(page);
+	await page.goto("/");
+	await waitForHydration(page);
+	await expect(page.getByTestId("message-input")).toBeEnabled();
+	await page.getByTestId("composer-tools-trigger").click();
+	await expect(page.getByTestId("composer-tools-menu")).toBeVisible();
+	await waitForMotionToSettle(page);
+
+	const cards = await page.evaluate(() =>
+		Array.from(
+			document.querySelectorAll<HTMLElement>(
+				".menu-actions-grid .menu-item--detail",
+			),
+		).map((card) => {
+			const box = card.getBoundingClientRect();
+			const text = card.querySelector(".menu-text")?.getBoundingClientRect();
+			const value = card.querySelector(".menu-value")?.getBoundingClientRect();
+			return {
+				id: card.getAttribute("data-testid"),
+				height: box.height,
+				// The space between the label's bottom and the value's top; null for a
+				// card that has no value line.
+				gap: text && value && value.height > 0 ? value.top - text.bottom : null,
+				above: text ? text.top - box.top : 0,
+				below: value ? box.bottom - value.bottom : 0,
+			};
+		}),
+	);
+	const two = cards.filter((card) => card.gap !== null);
+	expect(two.length, "a card with a label and a value").toBeGreaterThan(0);
+	// The cards of a row stretch to the tallest one; the two lines of a card stay together
+	// in the middle of it: no empty line between them, the same room above and below.
+	for (const card of two) {
+		expect(
+			card.gap,
+			`${card.id}: label and value sit together`,
+		).toBeLessThanOrEqual(4);
+		expect(
+			Math.abs((card.above ?? 0) - (card.below ?? 0)),
+			`${card.id}: the pair sits in the middle`,
+		).toBeLessThanOrEqual(2);
+	}
+});
+
+/** How a bubble is drawn: the parts the kit's tooltip decides. Self-contained, it runs in the page. */
+function readBubble(element: Element) {
+	const style = getComputedStyle(element);
+	return {
+		radius: style.borderTopLeftRadius,
+		shadow: style.boxShadow,
+		background: style.backgroundColor,
+		border: `${style.borderTopWidth} ${style.borderTopStyle} ${style.borderTopColor}`,
+		paddingBlock: style.paddingTop,
+		paddingInline: style.paddingLeft,
+		fontSize: style.fontSize,
+	};
+}
+
+test.describe("A reply's info and action tooltips use the kit's tooltip", () => {
+	for (const scheme of ["light", "dark"] as const) {
+		test(`the Info bubble and the action labels draw the kit's bubble (${scheme})`, async ({
+			page,
+		}) => {
+			await page.setViewportSize({ width: 1440, height: 900 });
+			await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+			await login(page);
+			const conversationId = await createEmptyConversation(
+				page,
+				"Tooltips on a reply",
+			);
+			await createMessage(conversationId, "user", "A question.");
+			await createMessage(conversationId, "assistant", "An answer.");
+			await page.goto(`/chat/${conversationId}`);
+			await waitForHydration(page);
+			const reply = page.getByTestId("assistant-message").first().locator("..");
+			await reply.hover();
+			await reply.getByRole("button", { name: "Info", exact: true }).hover();
+			const panel = reply.locator(".info-popover .audit-panel");
+			await expect(panel).toBeVisible();
+			await waitForMotionToSettle(page);
+			const copy = reply.getByRole("button", { name: /^copy/i }).first();
+			await copy.hover();
+			const label = copy.locator("xpath=..").locator(".tooltip-content");
+			await expect(label).toBeVisible();
+			await waitForMotionToSettle(page);
+
+			const shownPanel = await panel.evaluate(readBubble);
+			const shownLabel = await label.evaluate(readBubble);
+			// The reference is the kit's own bubble, drawn by its classes on a probe.
+			const draw = (classes: string) =>
+				page.evaluate(
+					([source, names]) => {
+						const read = new Function(`return (${source})`)() as (
+							element: Element,
+						) => Record<string, string>;
+						const probe = document.createElement("span");
+						probe.className = names;
+						probe.style.cssText = "position:static;display:block";
+						document.body.append(probe);
+						const value = read(probe);
+						probe.remove();
+						return value;
+					},
+					[readBubble.toString(), classes] as const,
+				);
+			const rich = await draw("tooltip-bubble tooltip-bubble--rich");
+			const plain = await draw("tooltip-bubble");
+			// The Info bubble is the kit's rich bubble: surface, border, radius, shadow, padding.
+			expect(shownPanel).toEqual({ ...rich, fontSize: shownPanel.fontSize });
+			// An action's label is the kit's plain bubble, type included.
+			expect(shownLabel).toEqual(plain);
+		});
+	}
+});
+
+test.describe("Your activity opens on its title and the period control", () => {
+	for (const { language, subtitle } of [
+		{ language: "en", subtitle: "Nobody else can see this page" },
+		{ language: "hu", subtitle: "Ezt az oldalt senki más nem látja" },
+	] as const) {
+		test(`has no subtitle under the title (${language})`, async ({ page }) => {
+			await page.setViewportSize({ width: 1440, height: 900 });
+			await page.emulateMedia({ reducedMotion: "reduce" });
+			if (language === "hu") {
+				const user = await createTourUser("hu");
+				await login(page, user.email, user.password);
+			} else {
+				await login(page);
+			}
+			await page.goto("/settings/activity");
+			await waitForHydration(page);
+			const heading = page.getByRole("heading", { level: 1 });
+			await expect(heading).toHaveCount(1);
+			const head = page.locator(".activity-page-head");
+			await expect(head).toBeVisible();
+			// The head holds the title and the period control, nothing else.
+			await expect(head.locator("p")).toHaveCount(0);
+			await expect(page.getByText(subtitle)).toHaveCount(0);
+		});
+	}
+});
+
+/**
+ * The scroll positions of `scroller`, one per frame, from before `act` until it has stood still
+ * for twelve frames after moving (or four seconds have gone).
+ */
+async function recordScroll(
+	scroller: JSHandle<HTMLElement>,
+	act: () => Promise<void>,
+): Promise<number[]> {
+	const recording = scroller.evaluate(
+		(element) =>
+			new Promise<number[]>((resolve) => {
+				const seen = [element.scrollTop];
+				let still = 0;
+				let moved = false;
+				const started = performance.now();
+				const tick = () => {
+					const now = element.scrollTop;
+					if (now !== seen[seen.length - 1]) {
+						moved = true;
+						still = 0;
+					} else if (moved) {
+						still++;
+					}
+					seen.push(now);
+					if ((moved && still >= 12) || performance.now() - started > 4000)
+						return resolve(seen);
+					requestAnimationFrame(tick);
+				};
+				requestAnimationFrame(tick);
+			}),
+	);
+	await act();
+	return recording;
+}
+
+/** How many different places, between where it began and where it ended, the scroll was seen at. */
+function placesBetween(seen: number[]): number {
+	const first = seen[0] ?? 0;
+	const last = seen[seen.length - 1] ?? 0;
+	const low = Math.min(first, last);
+	const high = Math.max(first, last);
+	return new Set(seen.filter((value) => value > low && value < high)).size;
+}
+
+/** The nearest element above `selector`'s that scrolls: where a page's sections move. */
+function scrollerAbove(page: Page, selector: string) {
+	return page.evaluateHandle((query) => {
+		let element = document.querySelector(query)?.parentElement ?? null;
+		while (
+			element &&
+			!(
+				element.scrollHeight > element.clientHeight &&
+				/auto|scroll/.test(getComputedStyle(element).overflowY)
+			)
+		)
+			element = element.parentElement;
+		if (!element) throw new Error("No scrolling page");
+		return element;
+	}, selector);
+}
+
+test.describe("The section pills scroll with the kit's motion, not the browser's", () => {
+	test.use({ viewport: { width: 1440, height: 900 } });
+
+	// A browser whose own scrolling animations are off (Chrome's smooth-scrolling flag, or a
+	// system that turns animations off) jumps for `behavior: "smooth"`: the app draws its own.
+	// Chrome started with `--disable-smooth-scrolling` does exactly this, measured: one frame.
+	test.beforeEach(async ({ page }) => {
+		await page.addInitScript(() => {
+			const jump = (original: (...args: unknown[]) => unknown) =>
+				function (this: unknown, ...args: unknown[]) {
+					const first = args[0];
+					if (first && typeof first === "object" && "behavior" in first)
+						args[0] = { ...first, behavior: "instant" };
+					return original.apply(this, args);
+				};
+			for (const target of [Element.prototype, window] as const) {
+				for (const name of ["scrollTo", "scroll", "scrollBy"] as const) {
+					const original = (target as unknown as Record<string, unknown>)[name];
+					if (typeof original === "function")
+						(target as unknown as Record<string, unknown>)[name] = jump(
+							original as (...args: unknown[]) => unknown,
+						);
+				}
+			}
+			const intoView = Element.prototype.scrollIntoView;
+			Element.prototype.scrollIntoView = jump(
+				intoView as unknown as (...args: unknown[]) => unknown,
+			) as typeof intoView;
+		});
+	});
+
+	for (const reduced of [false, true]) {
+		const how = reduced
+			? "arrive at once for reduced motion"
+			: "glide to the section";
+
+		test(`the Guide's pills ${how}`, async ({ page }) => {
+			await page.emulateMedia({
+				reducedMotion: reduced ? "reduce" : "no-preference",
+			});
+			await login(page);
+			await page.goto("/guide");
+			await waitForHydration(page);
+			const chip = page.locator(".guide-chip").last();
+			const target = (await chip.getAttribute("href"))?.slice(1);
+			if (!target) throw new Error("Missing the last pill's section");
+			const scroller = await scrollerAbove(page, `#${target}`);
+			const seen = await recordScroll(scroller, () => chip.click());
+			const start = seen[0] ?? 0;
+			const end = seen[seen.length - 1] ?? 0;
+			expect(end - start, "the page moved a long way").toBeGreaterThan(600);
+			if (reduced) expect(placesBetween(seen)).toBe(0);
+			else expect(placesBetween(seen)).toBeGreaterThan(8);
+			// It lands with the section at the top, and the keyboard goes with it.
+			const landed = await page.evaluate((id) => {
+				const section = document.getElementById(id);
+				let element = section?.parentElement ?? null;
+				while (element && !(element.scrollHeight > element.clientHeight))
+					element = element.parentElement;
+				return Math.round(
+					(section?.getBoundingClientRect().top ?? 0) -
+						(element?.getBoundingClientRect().top ?? 0),
+				);
+			}, target);
+			expect(Math.abs(landed)).toBeLessThanOrEqual(24);
+			await expect(page.locator(`#${target} h2`).first()).toBeFocused();
+		});
+
+		test(`the Settings index ${how}, and keeps the address`, async ({
+			page,
+		}) => {
+			await page.emulateMedia({
+				reducedMotion: reduced ? "reduce" : "no-preference",
+			});
+			await login(page);
+			await page.goto("/settings/profile");
+			await waitForHydration(page);
+			const nav = page.getByRole("navigation", { name: "Settings sections" });
+			// The last row that stays on the page (the last of the list leaves it, for Administration).
+			const link = nav.locator('a[href*="#"]').last();
+			const name = (await link.textContent())?.trim();
+			const scroller = await scrollerAbove(page, "[data-section]");
+			const seen = await recordScroll(scroller, () => link.click());
+			const start = seen[0] ?? 0;
+			const end = seen[seen.length - 1] ?? 0;
+			expect(end - start, `the page moved to ${name}`).toBeGreaterThan(300);
+			if (reduced) expect(placesBetween(seen)).toBe(0);
+			else expect(placesBetween(seen)).toBeGreaterThan(8);
+			await expect(link).toHaveAttribute("aria-current", "true");
+			await expect(page).toHaveURL(/#[^#]+$/);
+		});
+	}
+});
+
+test("an open file's side panel leads with Back: the actions end its first row, the title is under it", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.emulateMedia({ reducedMotion: "reduce" });
+	await login(page);
+	await prepareAttachmentConversation(page, {
+		artifactName: "leading-back.txt",
+		contentText: "Text of the file in the side panel.",
+		buffer: Buffer.from("Test file content"),
+		message: "Message with attachment",
+	});
+	const workspace = await openAttachmentWorkspace(page);
+	await expect(workspace).toContainText("Text of the file");
+	await waitForMotionToSettle(page);
+	// The head's first row: Back at its start, the actions at its end.
+	const top = workspace.locator(".workspace-header-top").first();
+	const back = top.getByRole("button", { name: "Back", exact: true });
+	const actions = top.locator(".workspace-header-actions");
+	const title = workspace
+		.locator(".workspace-title-row .workspace-title")
+		.first();
+	await expect(back).toBeVisible();
+	const [backBox, actionsBox, titleBox] = await Promise.all([
+		back.boundingBox(),
+		actions.boundingBox(),
+		title.boundingBox(),
+	]);
+	if (!backBox || !actionsBox || !titleBox) throw new Error("Missing header");
+	const middle = (box: { y: number; height: number }) => box.y + box.height / 2;
+	expect(Math.abs(middle(backBox) - middle(actionsBox))).toBeLessThanOrEqual(6);
+	expect(backBox.x).toBeLessThan(actionsBox.x);
+	// The title has its own row, under that one, and starts where Back does.
+	expect(titleBox.y).toBeGreaterThanOrEqual(backBox.y + backBox.height - 1);
+	expect(Math.abs(titleBox.x - backBox.x)).toBeLessThanOrEqual(12);
 });

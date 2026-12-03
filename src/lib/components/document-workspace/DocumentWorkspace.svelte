@@ -2805,25 +2805,8 @@ $effect(() => {
 			{:else}
 				<div class="workspace-header" data-toast-avoid>
 					<div class="workspace-heading">
-						<div class="workspace-title-row">
+						<div class="workspace-header-top">
 							{@render fileBack()}
-							{#if canJumpToSource(activeDocument)}
-								<button
-									type="button"
-									class="workspace-title workspace-title-link"
-									onclick={() => onJumpToSource?.(activeDocument)}
-									title={$t('documentWorkspace.viewSourceMessage')}
-								>
-								<span>{getDocumentTitle(activeDocument)}</span>
-								<span class="workspace-title-source-icon">
-									<ArrowUpRight size={14} strokeWidth={2.1} aria-hidden="true" />
-								</span>
-								</button>
-							{:else}
-								<div class="workspace-title">
-									<span>{getDocumentTitle(activeDocument)}</span>
-								</div>
-							{/if}
 							<div class="workspace-header-actions">
 								{#if documents.length > 1}
 									<button
@@ -2868,6 +2851,25 @@ $effect(() => {
 									<X size={18} strokeWidth={2.1} aria-hidden="true" />
 								</button>
 							</div>
+						</div>
+						<div class="workspace-title-row">
+							{#if canJumpToSource(activeDocument)}
+								<button
+									type="button"
+									class="workspace-title workspace-title-link"
+									onclick={() => onJumpToSource?.(activeDocument)}
+									title={$t('documentWorkspace.viewSourceMessage')}
+								>
+								<span>{getDocumentTitle(activeDocument)}</span>
+								<span class="workspace-title-source-icon">
+									<ArrowUpRight size={14} strokeWidth={2.1} aria-hidden="true" />
+								</span>
+								</button>
+							{:else}
+								<div class="workspace-title">
+									<span>{getDocumentTitle(activeDocument)}</span>
+								</div>
+							{/if}
 						</div>
 						<div class="workspace-meta-row" data-testid="document-provenance">
 <span>{getDocumentMeta(activeDocument)}</span>
@@ -3033,25 +3035,8 @@ $effect(() => {
 		{:else}
 			<div class="workspace-header" data-toast-avoid>
 				<div class="workspace-heading">
-					<div class="workspace-title-row">
+					<div class="workspace-header-top">
 						{@render fileBack()}
-						{#if canJumpToSource(activeDocument)}
-							<button
-								type="button"
-								class="workspace-title workspace-title-link"
-								onclick={() => onJumpToSource?.(activeDocument)}
-								title={$t('documentWorkspace.viewSourceMessage')}
-							>
-								<span>{getDocumentTitle(activeDocument)}</span>
-								<span class="workspace-title-source-icon">
-									<ArrowUpRight size={14} strokeWidth={2.1} aria-hidden="true" />
-								</span>
-							</button>
-						{:else}
-							<div class="workspace-title">
-								<span>{getDocumentTitle(activeDocument)}</span>
-							</div>
-						{/if}
 						<div class="workspace-header-actions">
 							{@render readAloudReportSpeaker(shouldRenderDesktopPreview)}
 							{@render artifactPanelActions()}
@@ -3090,6 +3075,25 @@ $effect(() => {
 								<X size={18} strokeWidth={2.1} aria-hidden="true" />
 							</button>
 						</div>
+					</div>
+					<div class="workspace-title-row">
+						{#if canJumpToSource(activeDocument)}
+							<button
+								type="button"
+								class="workspace-title workspace-title-link"
+								onclick={() => onJumpToSource?.(activeDocument)}
+								title={$t('documentWorkspace.viewSourceMessage')}
+							>
+								<span>{getDocumentTitle(activeDocument)}</span>
+								<span class="workspace-title-source-icon">
+									<ArrowUpRight size={14} strokeWidth={2.1} aria-hidden="true" />
+								</span>
+							</button>
+						{:else}
+							<div class="workspace-title">
+								<span>{getDocumentTitle(activeDocument)}</span>
+							</div>
+						{/if}
 					</div>
 					<div class="workspace-meta-row" data-testid="document-provenance">
 <span>{getDocumentMeta(activeDocument)}</span>
@@ -3327,6 +3331,17 @@ $effect(() => {
 		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
+	}
+
+	/* Back at the start of the head's first row, the actions at its end, and the title
+	   and its meta line under them: the mockup's `.side-panel-head` (files.js). Back
+	   used to sit in front of the title, in the title's own row. */
+	.workspace-header-top {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.8rem;
+		min-width: 0;
 	}
 
 	.workspace-title-row {

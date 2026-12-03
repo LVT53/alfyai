@@ -189,3 +189,118 @@ function applyFinalKeyframe(
 		style[property] = String(resolved);
 	}
 }
+
+/** A scroll with motion runs as short as 250ms for a hop and as long as 700ms for a long way. */
+const SCROLL_DURATION = {
+	min: MOTION_DURATION.emphasis,
+	max: MOTION_DURATION.settle,
+	/** Pixels of the way that one more millisecond buys, past the shortest run. */
+	pxPerMs: 5,
+} as const;
+
+/**
+ * Scrolls an element (or the window) to `top` the way the kit moves things: the
+ * emphasis ease-out, 250ms for a hop and up to 700ms for a long way, or at once
+ * under reduced motion.
+ *
+ * The app draws it frame by frame instead of asking the browser for
+ * `behavior: "smooth"`: that one is the browser's own, and where the browser (or
+ * the system under it) has scrolling animations off, it jumps. This one moves the
+ * same everywhere. The person's own wheel, touch, key or pointer press, or anything
+ * else that moves the scroll meanwhile, ends it where it is, as a native smooth
+ * scroll would end.
+ *
+ * Returns a function that ends the scroll early. `onEnd` runs once, when the
+ * scroll has arrived or has been ended.
+ */
+export function scrollWithMotion(
+	scroller: Element | Window,
+	top: number,
+	options: { onEnd?: () => void } = {},
+): () => void {
+	const element = "scrollTop" in scroller ? scroller : null;
+	const read = () => (element ? element.scrollTop : window.scrollY);
+	const write = (value: number) => {
+		if (element) element.scrollTop = value;
+		else window.scrollTo(0, value);
+	};
+	const from = read();
+	const distance = top - from;
+	if (prefersReducedMotion() || Math.abs(distance) < 1) {
+		write(top);
+		options.onEnd?.();
+		return () => undefined;
+	}
+	const duration = Math.min(
+		SCROLL_DURATION.max,
+		Math.max(SCROLL_DURATION.min, Math.abs(distance) / SCROLL_DURATION.pxPerMs),
+	);
+	const interrupts = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
+	let frame = 0;
+	let ended = false;
+	let startedAt: number | undefined;
+	const end = () => {
+		if (ended) return;
+		ended = true;
+		cancelAnimationFrame(frame);
+		for (const name of interrupts)
+			scroller.removeEventListener(name, end, true);
+		options.onEnd?.();
+	};
+	let written: number | undefined;
+	const step = (now: number) => {
+		// Something else moved it since the last frame (a script's own `scrollTo`, the
+		// scrollbar dragged): it is theirs now, as a native smooth scroll would give it up.
+		if (written !== undefined && Math.abs(read() - written) > 2) return end();
+		startedAt ??= now;
+		const progress = Math.min(1, Math.max(0, (now - startedAt) / duration));
+		written = from + distance * MOTION_EASE.emphasis(progress);
+		write(written);
+		if (progress < 1) frame = requestAnimationFrame(step);
+		else end();
+	};
+	for (const name of interrupts)
+		scroller.addEventListener(name, end, { capture: true, passive: true });
+	frame = requestAnimationFrame(step);
+	return end;
+}
+
+/**
+ * Scrolls the page's own scroller (the nearest one that scrolls, else the window)
+ * until `target` sits at its top edge, `scroll-margin` and `scroll-padding` kept,
+ * with `scrollWithMotion`'s motion. `scrollIntoView({ block: "start" })` with
+ * the kit's motion in place of the browser's.
+ */
+export function scrollIntoViewWithMotion(
+	target: HTMLElement,
+	options: { onEnd?: () => void } = {},
+): () => void {
+	let scroller: HTMLElement | null = target.parentElement;
+	while (
+		scroller &&
+		!(
+			scroller.scrollHeight > scroller.clientHeight &&
+			/auto|scroll|overlay/.test(getComputedStyle(scroller).overflowY)
+		)
+	)
+		scroller = scroller.parentElement;
+	const root = scroller ?? document.documentElement;
+	const zoom = root.currentCSSZoom || 1;
+	const margin = Number.parseFloat(getComputedStyle(target).scrollMarginTop);
+	const padding = scroller
+		? Number.parseFloat(getComputedStyle(scroller).scrollPaddingTop)
+		: 0;
+	const now = scroller ? scroller.scrollTop : window.scrollY;
+	const edge = scroller ? scroller.getBoundingClientRect().top : 0;
+	const wanted =
+		now +
+		(target.getBoundingClientRect().top - edge) / zoom -
+		(Number.isFinite(margin) ? margin : 0) -
+		(Number.isFinite(padding) ? padding : 0);
+	const room = Math.max(0, root.scrollHeight - root.clientHeight);
+	return scrollWithMotion(
+		scroller ?? window,
+		Math.min(room, Math.max(0, wanted)),
+		options,
+	);
+}

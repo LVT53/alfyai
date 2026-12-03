@@ -190,10 +190,7 @@ const modelTotalRow = $derived<TableRow>({
 </script>
 
 <header class="activity-page-head">
-	<div class="page-head-text">
-		<h1 class="page-title">{$t("settings_sectionYourActivity")}</h1>
-		<p class="section-lede">{$t("analytics.yourActivityDescription")}</p>
-	</div>
+	<h1 class="page-title">{$t("settings_sectionYourActivity")}</h1>
 	<PeriodNav {months} selected={selectedMonth} onChange={onMonthChange} includeCurrent />
 </header>
 
@@ -249,9 +246,8 @@ const modelTotalRow = $derived<TableRow>({
 {/if}
 
 <style>
-	.activity-page-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-md); }
-	.activity-page-head h1 { margin-bottom: var(--space-xs); }
-	.activity-page-head .section-lede { margin-bottom: 0; }
+	.activity-page-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-md); }
+	.activity-page-head h1 { margin-bottom: 0; }
 	.activity-stack { display: flex; flex-direction: column; min-width: 0; gap: var(--space-xl); }
 	.activity-stack > * { min-width: 0; }
 	.activity-cost { display: grid; gap: var(--space-xs); }

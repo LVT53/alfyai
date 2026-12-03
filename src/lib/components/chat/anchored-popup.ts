@@ -227,8 +227,23 @@ export function followAnchor(options: AnchoredPopupOptions): () => void {
 		].join("|");
 	};
 	let placedFor = "";
+	let placed = false;
 	const run = () => {
+		// A control that left the page (a row that was removed) or is not drawn
+		// measures as an empty box at the corner of the window. The popup stays
+		// where it was, and goes on with the control if it comes back.
+		const box = options.anchor()?.getBoundingClientRect();
+		if (
+			placed &&
+			box &&
+			box.left === 0 &&
+			box.top === 0 &&
+			box.width === 0 &&
+			box.height === 0
+		)
+			return;
 		place(options);
+		placed = true;
 		placedFor = anchorKey();
 	};
 	let frame = 0;

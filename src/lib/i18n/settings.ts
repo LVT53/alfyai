@@ -1984,8 +1984,6 @@ const settingsDict = {
 		"analytics.splitBarLabel": "How the estimate breaks down",
 		"analytics.timelineGranularity": "Chart period",
 		"analytics.usageByModelPeriod": "Usage by model · {period}",
-		"analytics.yourActivityDescription":
-			"Your own usage. Nobody else can see this page.",
 		"analytics.systemAnalyticsDescription":
 			"Every account on this server. Admin only.",
 		// ── end everyday-screens redesign ─────────────────────────────────
@@ -4239,8 +4237,6 @@ const settingsDict = {
 		"analytics.splitBarLabel": "Miből áll össze a becslés",
 		"analytics.timelineGranularity": "Diagram időszaka",
 		"analytics.usageByModelPeriod": "Használat modellenként · {period}",
-		"analytics.yourActivityDescription":
-			"A saját használatod. Ezt az oldalt senki más nem látja.",
 		"analytics.systemAnalyticsDescription":
 			"A kiszolgáló összes fiókja. Csak adminisztrátoroknak.",
 		// ── end everyday-screens redesign ─────────────────────────────────

@@ -447,6 +447,14 @@ const reading = $derived(
 		opacity: 1;
 	}
 
+	/* The row never lets the thread through. The chips and the field draw soft fills, so
+	   a message scrolled behind them showed in the gaps and under them: while the composer
+	   floats over the thread, the same page-coloured backdrop is always there. Docked in
+	   the Document's panel it is not over a thread, and only reading draws it. */
+	.composer-layer:not(.composer-docked) .composer-shell::before {
+		opacity: 1;
+	}
+
 	/* A question waits for the person's answer: the message box is off, and what it holds
 	   is drawn at half strength so the card above it is the one thing to answer (the
 	   mockup's `.composer:has(.waiting)`). The surface itself stays opaque, in both
@@ -469,6 +477,13 @@ const reading = $derived(
 			padding-top: 0.4rem;
 			padding-left: max(0.75rem, env(safe-area-inset-left));
 			padding-right: max(0.75rem, env(safe-area-inset-right));
+		}
+
+		/* The strip around the column is the layer's padding: the backdrop covers it
+		   too, edge to edge (a phone's scrollbar is an overlay, so none is covered). */
+		.composer-shell::before {
+			left: calc(-1 * max(0.75rem, env(safe-area-inset-left)));
+			right: calc(-1 * max(0.75rem, env(safe-area-inset-right)));
 		}
 	}
 </style>

@@ -23,6 +23,13 @@ import {
 
 const goto = vi.hoisted(() => vi.fn());
 vi.mock("$app/navigation", () => ({ goto }));
+// The jump is the kit's own scroll (its motion is tested in `utils/motion.test.ts`): here
+// only that the pill asks for it, for the right section.
+const scrollIntoViewWithMotion = vi.hoisted(() => vi.fn());
+vi.mock("$lib/utils/motion", async (importOriginal) => ({
+	...(await importOriginal<typeof import("$lib/utils/motion")>()),
+	scrollIntoViewWithMotion,
+}));
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -31,6 +38,7 @@ const WHILE_NEW = new Date("2026-11-10T12:00:00Z");
 
 beforeEach(() => {
 	goto.mockReset();
+	scrollIntoViewWithMotion.mockReset();
 	sessionStorage.clear();
 	spotlightRequest.set(null);
 });
@@ -38,8 +46,6 @@ beforeEach(() => {
 afterEach(() => {
 	vi.useRealTimers();
 	uiLanguage.set("en");
-	Reflect.deleteProperty(window, "matchMedia");
-	Reflect.deleteProperty(Element.prototype, "scrollIntoView");
 });
 
 /** The row of an entry, the element a pointer or the keyboard meets. */
@@ -69,19 +75,6 @@ async function tap(row: HTMLElement) {
 	await fireEvent.pointerEnter(row, { pointerType: "touch" });
 	await fireEvent.pointerLeave(row, { pointerType: "touch" });
 	await fireEvent.click(row);
-}
-
-function stubReducedMotion(reduce: boolean) {
-	Object.defineProperty(window, "matchMedia", {
-		configurable: true,
-		writable: true,
-		value: vi.fn((query: string) => ({
-			matches: reduce && query.includes("prefers-reduced-motion"),
-			media: query,
-			addEventListener: vi.fn(),
-			removeEventListener: vi.fn(),
-		})),
-	});
 }
 
 describe("the guide page", () => {
@@ -560,34 +553,20 @@ describe("the section chips", () => {
 		);
 	});
 
-	it("jump to the section smoothly, and instantly for a reader who asked for less motion", async () => {
-		const scrollIntoView = vi.fn();
-		Element.prototype.scrollIntoView = scrollIntoView;
+	it("jump to the section with the kit's scroll, and keep the link for a new tab", async () => {
 		render(GuidePage);
 		const make = document.getElementById("guide-section-make");
 
-		stubReducedMotion(false);
 		const unprevented = await fireEvent.click(
 			screen.getByRole("link", { name: "Make" }),
 		);
-		expect(unprevented).toBe(false);
-		expect(scrollIntoView).toHaveBeenLastCalledWith({
-			block: "start",
-			behavior: "smooth",
-		});
-		expect(scrollIntoView.mock.contexts.at(-1)).toBe(make);
 
-		stubReducedMotion(true);
-		await fireEvent.click(screen.getByRole("link", { name: "Make" }));
-		expect(scrollIntoView).toHaveBeenLastCalledWith({
-			block: "start",
-			behavior: "auto",
-		});
+		expect(unprevented).toBe(false);
+		expect(scrollIntoViewWithMotion).toHaveBeenCalledTimes(1);
+		expect(scrollIntoViewWithMotion.mock.calls[0]?.[0]).toBe(make);
 	});
 
 	it("leave a modified click to the browser, which opens the link as it was asked", async () => {
-		const scrollIntoView = vi.fn();
-		Element.prototype.scrollIntoView = scrollIntoView;
 		render(GuidePage);
 
 		const unprevented = await fireEvent.click(
@@ -596,11 +575,10 @@ describe("the section chips", () => {
 		);
 
 		expect(unprevented).toBe(true);
-		expect(scrollIntoView).not.toHaveBeenCalled();
+		expect(scrollIntoViewWithMotion).not.toHaveBeenCalled();
 	});
 
 	it("move the keyboard to the section's heading, so the next Tab starts there", async () => {
-		Element.prototype.scrollIntoView = vi.fn();
 		render(GuidePage);
 
 		await fireEvent.click(screen.getByRole("link", { name: "Your things" }));

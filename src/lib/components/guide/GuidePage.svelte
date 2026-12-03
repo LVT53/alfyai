@@ -6,7 +6,7 @@
  * title and the frame; what is listed is `guide-content.ts`.
  */
 import { t } from "$lib/i18n";
-import { prefersReducedMotion } from "$lib/utils/motion";
+import { scrollIntoViewWithMotion } from "$lib/utils/motion";
 import {
 	GUIDE_SECTION_IDS,
 	type GuideSectionId,
@@ -41,10 +41,7 @@ function jumpTo(event: MouseEvent, id: GuideSectionId) {
 	const section = document.getElementById(`guide-section-${id}`);
 	if (!section) return;
 	event.preventDefault();
-	section.scrollIntoView({
-		block: "start",
-		behavior: prefersReducedMotion() ? "auto" : "smooth",
-	});
+	scrollIntoViewWithMotion(section);
 	section.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
 }
 </script>
