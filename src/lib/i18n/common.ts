@@ -663,7 +663,7 @@ const commonDict = {
 		"searchModal.badgeUploaded": "Feltöltött",
 		"searchModal.error": "A keresés most nem érhető el.",
 		"searchModal.inputLabel":
-			"Keresés a beszélgetésekben, az emlékekben, a dokumentumokban és máshol",
+			"Keresés a beszélgetésekben, a Memóriában, a dokumentumokban és máshol",
 		"searchModal.keepTyping": "Folytasd a gépelést a kereséshez…",
 		"searchModal.loading": "Betöltés...",
 		"searchModal.noMatches": "Nincs munkaterületi találat",
@@ -681,7 +681,7 @@ const commonDict = {
 		"search.openKnowledgeBase": "Tudásbázis megnyitása",
 		"sidebar.search": "Keresés",
 		"sidebar.searchConversations":
-			"Keresés a beszélgetésekben, az emlékekben, a dokumentumokban és máshol",
+			"Keresés a beszélgetésekben, a Memóriában, a dokumentumokban és máshol",
 		"sidebar.settings": "Beállítások",
 		"sidebar.unorganizedDropArea": "Rendezetlen beszélgetések célterülete",
 		"sidebar.unpinFromSidebar": "Rögzítés feloldása",

@@ -785,7 +785,7 @@ describe("SearchModal", () => {
 			expect(text("apps")).toContain("Alkalmazások");
 			expect(
 				screen.getByLabelText(
-					"Keresés a beszélgetésekben, az emlékekben, a dokumentumokban és máshol",
+					"Keresés a beszélgetésekben, a Memóriában, a dokumentumokban és máshol",
 				),
 			).toBeInTheDocument();
 		});
@@ -802,7 +802,7 @@ describe("SearchModal", () => {
 				},
 				hu: {
 					hint: "Keresés mindenben",
-					name: "Keresés a beszélgetésekben, az emlékekben, a dokumentumokban és máshol",
+					name: "Keresés a beszélgetésekben, a Memóriában, a dokumentumokban és máshol",
 				},
 			} as const;
 			for (const language of ["en", "hu"] as const) {

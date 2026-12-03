@@ -2,6 +2,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { describe, expect, it, vi } from "vitest";
 import type { InstructionScope } from "$lib/shared/instructions";
+import { uiLanguage } from "$lib/stores/settings";
 import InstructionsDialog from "./InstructionsDialog.svelte";
 
 const personal: InstructionScope = { kind: "personal" };
@@ -212,6 +213,19 @@ describe("InstructionsDialog", () => {
 		);
 		expect(box).toHaveValue("Answer briefly. No emoji.");
 		expect(onClose).not.toHaveBeenCalled();
+	});
+
+	it("uses the shared Hungarian cancel label", async () => {
+		uiLanguage.set("hu");
+		try {
+			const { onClose } = open();
+			await fireEvent.click(
+				await screen.findByRole("button", { name: "Mégse" }),
+			);
+			expect(onClose).toHaveBeenCalledOnce();
+		} finally {
+			uiLanguage.set("en");
+		}
 	});
 
 	it("calls onClose without onSave when Cancel is pressed", async () => {

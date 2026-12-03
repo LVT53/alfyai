@@ -59,7 +59,7 @@ test.describe("Search Modal untitled conversations", () => {
 			await waitForHydration(page);
 			await page
 				.getByRole("button", {
-					name: "Keresés a beszélgetésekben, az emlékekben, a dokumentumokban és máshol",
+					name: "Keresés a beszélgetésekben, a Memóriában, a dokumentumokban és máshol",
 				})
 				.click();
 			const modal = page.getByRole("dialog", { name: "Keresés" });
@@ -319,7 +319,7 @@ test.describe("Search Modal Visual Tests", () => {
 			await waitForHydration(page);
 			await page
 				.getByRole("button", {
-					name: "Keresés a beszélgetésekben, az emlékekben, a dokumentumokban és máshol",
+					name: "Keresés a beszélgetésekben, a Memóriában, a dokumentumokban és máshol",
 				})
 				.click();
 			const modal = page.getByRole("dialog", { name: "Keresés" });

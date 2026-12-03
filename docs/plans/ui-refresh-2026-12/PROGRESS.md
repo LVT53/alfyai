@@ -296,3 +296,5 @@ V12 verification. The keyboard regression taps Note at its actual centre and obs
 Hungarian chat follow-up. Updated the older composer refusal, project counts and mocked move failure expectations to beszélgetés. The composer and Home Projects suites passed 295 tests.
 
 Files F4. Document list and table dates now use the app language. The date and DocumentsList suites passed 109 tests.
+
+Kit F6. Instructions uses the shared Cancel label and Search uses the Memory feature name. The Instructions and Search suites cover these labels in Hungarian.

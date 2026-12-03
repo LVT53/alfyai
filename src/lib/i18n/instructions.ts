@@ -9,7 +9,6 @@ const instructionsDict = {
 	en: {
 		"instructions.appendedLine":
 			"Added to the end. Edit the whole text if something no longer fits.",
-		"instructions.cancel": "Cancel",
 		"instructions.counter": "{count} / {max}",
 		"instructions.descriptionPersonal": "These apply in every chat.",
 		"instructions.descriptionProject":
@@ -38,7 +37,6 @@ const instructionsDict = {
 	hu: {
 		"instructions.appendedLine":
 			"A végéhez fűztük. Ha valami már nem illik, nyugodtan írd át az egészet.",
-		"instructions.cancel": "Mégsem",
 		"instructions.counter": "{count} / {max}",
 		"instructions.descriptionPersonal": "Minden beszélgetésben érvényesek.",
 		"instructions.descriptionProject":

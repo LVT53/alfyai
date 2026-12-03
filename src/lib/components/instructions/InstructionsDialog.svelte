@@ -395,7 +395,7 @@ async function handleSave() {
 			</span>
 			<span class="dialog-footer-end">
 				<button type="button" class="btn-secondary" onclick={onClose}>
-					{$t("instructions.cancel")}
+					{$t("common.cancel")}
 				</button>
 				<button
 					type="button"
