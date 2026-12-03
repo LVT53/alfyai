@@ -236,6 +236,10 @@ function canvasDetail(
 			blocksRemoved: bucket(
 				delta.removedNodes.map((id) => nodeLabel(beforeNodes.get(id))),
 			),
+			blocksTouched:
+				delta.touched.length +
+				delta.removedNodes.length -
+				delta.replacedNodes.length,
 			blocksMoved: delta.movedNodes.length,
 			blocksReparented: delta.reparentedNodes.length,
 			arrowsAdded: delta.addedEdges.length,

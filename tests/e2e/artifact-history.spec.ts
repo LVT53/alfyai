@@ -1087,7 +1087,7 @@ test.describe("History mode: a board", () => {
 		await login(page);
 	});
 
-	test("an Alfy change undone on the review bar folds in History, its preview rings what it touched, and Restore brings it back (T7)", async ({
+	test("an Alfy change undone on the review bar stays in History, its preview rings what it touched, and Restore brings it back (T7)", async ({
 		page,
 	}) => {
 		const conversationId = await createEmptyConversation(page, "History board");
@@ -1130,20 +1130,23 @@ test.describe("History mode: a board", () => {
 			page.locator('.svelte-flow__node[data-id="note-brunch"]'),
 		).toHaveCount(0);
 
-		// The header opens History: Alfy's change and the Undo that took it back are ONE moment.
+		// The review bar's inverse is a user save. The original Alfy moment remains available.
 		await historyButton(page).click();
 		const region = historyRegion(page, "History board");
 		await expect(region).toBeVisible();
 		const options = region.getByRole("option");
 		await expect(options).toHaveCount(3);
-		await expect(options.nth(0)).toContainText("Planned Sunday");
-		await expect(options.nth(0)).toContainText("Undone");
-		await expect(options.nth(1)).toContainText("You undid it");
+		await expect(options.nth(0)).toContainText("You changed the board");
+		const alfyMoment = options.nth(1);
+		await expect(alfyMoment).toContainText("Planned Sunday");
+		await expect(alfyMoment).toContainText("Alfy changed 3 blocks");
+		await expect(alfyMoment).not.toContainText("Undone");
 		await expect(options.nth(2)).toContainText("Alfy made the board");
 		// Nothing prints a version number but the fine print.
 		await expect(historyButton(page)).not.toContainText(/\bv\d/);
 
 		// Its preview is the board as Alfy left it, with what it touched ringed and tagged.
+		await alfyMoment.click();
 		const preview = region.getByTestId("history-preview");
 		await expect(preview).toBeVisible();
 		await expect(
@@ -1186,7 +1189,7 @@ test.describe("History mode: a board", () => {
 		).toHaveCount(0);
 
 		// Compared with now, Alfy's version has what Restore would bring back.
-		await options.first().click();
+		await alfyMoment.click();
 		await region.getByTestId("history-compare-now").click();
 		await expect(preview.getByTestId("canvas-history-ring")).toHaveCount(3);
 		await expect(
@@ -1195,6 +1198,9 @@ test.describe("History mode: a board", () => {
 		await region.getByTestId("history-compare-now").click();
 
 		// Restore: the question names the version by its time, never "text".
+		await expect(region.getByTestId("history-restore")).toHaveText(
+			"Restore this version",
+		);
 		await region.getByTestId("history-restore").click();
 		const question = region.getByTestId("history-restore-question");
 		await expect(question).toContainText("What you have now stays in History.");
@@ -1211,6 +1217,88 @@ test.describe("History mode: a board", () => {
 		).toBeVisible();
 		await expect(page.getByTestId("canvas-save-status")).not.toContainText(
 			"conflict",
+		);
+	});
+	test("undoes an older board moment and keeps later work on other blocks", async ({
+		page,
+	}) => {
+		const conversationId = await createEmptyConversation(
+			page,
+			"Independent board changes",
+		);
+		const userId = await adminId();
+		const board = weekendBoard();
+		const created = await createArtifact({
+			userId,
+			conversationId,
+			kind: "canvas",
+			title: "Independent board changes",
+			body: boardJson(board),
+			author: "alfy",
+			versionSummary: VERSION_SUMMARY.alfyFirstDraft,
+		});
+		if (!created.ok) throw new Error(created.reason);
+		const artifactId = created.artifact.id;
+		const write = async (id: string, text: string, author: "alfy" | "user") => {
+			const node = board.nodes.find((node) => node.id === id);
+			if (node?.data.kind !== "sticky") throw new Error(`Missing sticky ${id}`);
+			node.data.text = text;
+			const result = await updateArtifactBody({
+				userId,
+				conversationId,
+				artifactId,
+				body: boardJson(board),
+				author,
+				summary: author === "alfy" ? text : VERSION_SUMMARY.edited,
+				coalesceUserEdits: false,
+			});
+			if (!result.ok) throw new Error(result.reason);
+		};
+		await write("note-museum", "Museum moved to Sunday", "alfy");
+		await write("note-lunch", "Reader booked lunch", "user");
+		await write("note-dinner", "Dinner moved to eight", "alfy");
+		await write("note-dinner", "Later reservation at nine", "user");
+		await write("note-dinner", "Dinner moved to eight", "user");
+		await openChatAndReload(page, conversationId);
+		await openCanvasPanel(page);
+		await historyButton(page).click();
+		const region = historyRegion(page, "Independent board changes");
+		const oldMoment = region.getByRole("option", {
+			name: /Alfy changed 1 block.*Museum moved to Sunday.*1 changed/,
+		});
+		const newMoment = region.getByRole("option", {
+			name: /Alfy changed 1 block.*Dinner moved to eight.*1 changed/,
+		});
+		await expect(oldMoment).toBeVisible();
+		await expect(newMoment).toBeVisible();
+		await expect(region.getByTestId("history-review")).toHaveCount(0);
+		await newMoment
+			.locator("..")
+			.getByRole("button", { name: "Undo this change" })
+			.click();
+		await expect(
+			region.getByText("These blocks changed since. Use Restore."),
+		).toBeVisible();
+		await oldMoment
+			.locator("..")
+			.getByRole("button", { name: "Undo this change" })
+			.click();
+		await expect(region.getByRole("option").first()).toContainText("You undid");
+		await oldMoment
+			.locator("..")
+			.getByRole("button", { name: "Undo this change" })
+			.click();
+		await expect(
+			region.getByText("These blocks changed since. Use Restore."),
+		).toBeVisible();
+		await doneButton(page).click();
+		await expect(region).toHaveCount(0);
+		const boardNode = (id: string) =>
+			page.locator(`.svelte-flow__node[data-id="${id}"]`);
+		await expect(boardNode("note-museum")).toContainText("Museum, 14:00");
+		await expect(boardNode("note-lunch")).toContainText("Reader booked lunch");
+		await expect(boardNode("note-dinner")).toContainText(
+			"Dinner moved to eight",
 		);
 	});
 });

@@ -572,6 +572,15 @@ export function deriveMoments(input: DeriveMomentsInput): DerivedMoments {
 			author: info.cls.actor,
 			at: info.row.createdAt,
 			text: turn ? info.cls.text : null,
+			...(turn && input.kind === "canvas"
+				? {
+						detail: detailOf(
+							info.row,
+							parentRow(info),
+							`${info.row.id}:${info.row.bodyHash}`,
+						).detail,
+					}
+				: {}),
 			label: info.row.label,
 			isNewest: isNewestRow(info.row),
 			sameAsNow: sameAsNow(info.row),

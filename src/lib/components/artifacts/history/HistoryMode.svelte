@@ -53,10 +53,13 @@ import {
 	type HistoryPreviewState,
 } from "./history-previews";
 import MomentPreviewToolbar from "./MomentPreviewToolbar.svelte";
-import { undoDocumentHistoryMoment } from "./document-history-undo";
+import { prepareDocumentHistoryUndo } from "./document-history-undo";
+import { undoHistoryMoment } from "./history-undo";
 import MomentRail from "./MomentRail.svelte";
 import {
 	entryDetail,
+	entrySummary,
+	hasMomentUndo,
 	entryHeadline,
 	type TextContext,
 	whenLabel,
@@ -80,7 +83,6 @@ let {
 	title,
 	conversationId = null,
 	onDone,
-	onReview = undefined,
 	onRestored = undefined,
 	chatVersionIds = null,
 	onFromChat = undefined,
@@ -97,8 +99,6 @@ let {
 	conversationId?: string | null;
 	/** Leaves History. Focus goes back to the history button (the panel's job). */
 	onDone: () => void;
-	/** Leaves History and steps the review to the change a waiting moment names. */
-	onReview?: ((entry: RailEntry) => void) | undefined;
 	/** A restore (or the Undo of one) wrote this version: what is stored changed under the open body, which loads it again when History is left. */
 	onRestored?: ((version: number) => void) | undefined;
 	/** The versions whose chat message this chat holds ("From the chat"). */
@@ -282,8 +282,14 @@ const selectedTitle = $derived(
 		? `${capitalize(whenLabel(selected.at, ctx))} · ${entryHeadline(selected, ctx, kind)}`
 		: "",
 );
-const selectedDetail = $derived(
-	selected ? entryDetail(selected, ctx, kind) : null,
+const selectedDetail = $derived.by(() => {
+	if (!selected) return null;
+	const summary = entrySummary(selected, kind);
+	const detail = entryDetail(selected, ctx, kind);
+	return [summary, detail].filter(Boolean).join(" · ") || null;
+});
+const restoreLabel = $derived(
+	$t(hasMomentUndo(kind) ? "artifacts.history.restoreVersion" : "artifacts.history.restore"),
 );
 
 /** An App version the rules now forbid is shown as Code only; bringing it back would make it the live App (ruling 58). */
@@ -380,7 +386,7 @@ const restoreLines = $derived.by(() => {
 				: $t("artifacts.history.restoreElsewhereGeneric"),
 		);
 	}
-	if (kind !== "document" && restoreTakesWaiting) lines.push($t("artifacts.history.restoreWaiting"));
+	if (!hasMomentUndo(kind) && restoreTakesWaiting) lines.push($t("artifacts.history.restoreWaiting"));
 	return lines;
 });
 
@@ -787,16 +793,28 @@ let undoProblem = $state<{ key: string; message: string } | null>(null);
 
 async function undoHistoryChange(entry: RailEntry): Promise<void> {
 	if (undoBusy || restoring) return;
+	const targetArtifactId = artifactId;
+	const targetConversationId = conversationId;
+	const targetKind = kind;
 	undoBusy = true;
 	undoProblem = null;
 	try {
-		const result = await undoDocumentHistoryMoment(artifactId, conversationId, entry);
+		const prepare = targetKind === "canvas"
+			? (await import("../canvas/_lib/history-undo")).prepareBoardHistoryUndo
+			: prepareDocumentHistoryUndo;
+		const result = await undoHistoryMoment(targetArtifactId, targetConversationId, entry, prepare);
 		if (typeof result === "object") {
 			onRestored?.(result.version);
 			await landOnTop();
 			return;
 		}
-		undoProblem = { key: entry.key, message: $t(result === "changed" ? "artifacts.history.changedSince" : "artifacts.history.undoChangeFailed") };
+		let message = $t("artifacts.history.undoChangeFailed");
+		if (result === "changed") {
+			message = $t(targetKind === "canvas"
+				? "artifacts.history.changedSinceBlocks"
+				: "artifacts.history.changedSince");
+		}
+		undoProblem = { key: entry.key, message };
 	} catch {
 		undoProblem = { key: entry.key, message: $t("artifacts.history.undoChangeFailed") };
 	} finally {
@@ -982,7 +1000,7 @@ const oneVersion = $derived(status === "ready" && allEntries.length === 1);
 			label={selected.label}
 			{nextEditsNote}
 			canRestore={canRestore && !isPhone}
-			restoreLabel={kind === "document" ? $t("artifacts.history.restoreVersion") : undefined}
+			{restoreLabel}
 			{restoreDisabledReason}
 			restoreQuestion={restoreOpen && !isPhone ? restoreLines : null}
 			{restoring}
@@ -1056,8 +1074,7 @@ const oneVersion = $derived(status === "ready" && allEntries.length === 1);
 		onActivate={activate}
 		onFilter={chooseFilter}
 		onOlder={loadOlder}
-		{onReview}
-		onUndoChange={kind === "document" ? (entry) => void undoHistoryChange(entry) : undefined}
+		onUndoChange={hasMomentUndo(kind) ? (entry) => void undoHistoryChange(entry) : undefined}
 		{undoBusy}
 		{undoProblem}
 		{onFromChat}
@@ -1208,7 +1225,7 @@ const oneVersion = $derived(status === "ready" && allEntries.length === 1);
 		</div>
 		{#snippet footer()}
 			{#if view === 'preview' && selected && restoreOpen && restoreLines}
-				<div class="bar-question" role="group" aria-label={$t(kind === 'document' ? 'artifacts.history.restoreVersion' : 'artifacts.history.restore')} data-testid="history-restore-question">
+				<div class="bar-question" role="group" aria-label={restoreLabel} data-testid="history-restore-question">
 					{#each restoreLines as line, index (index)}
 						<p class="bar-question-line" class:bar-question-main={index === 0}>{line}</p>
 					{/each}
@@ -1221,7 +1238,7 @@ const oneVersion = $derived(status === "ready" && allEntries.length === 1);
 						</button>
 						<button type="button" class="btn-primary" data-testid="history-restore-confirm" disabled={restoring} onclick={confirmRestore} {@attach focusOnMount}>
 							<RotateCcw size={14} strokeWidth={2} aria-hidden="true" />
-							{$t(kind === 'document' ? 'artifacts.history.restoreVersion' : 'artifacts.history.restore')}
+							{restoreLabel}
 						</button>
 					</div>
 				</div>
@@ -1249,7 +1266,7 @@ const oneVersion = $derived(status === "ready" && allEntries.length === 1);
 					{#if canRestore}
 						<button type="button" class="bar-restore" data-testid="history-restore" onclick={askRestore}>
 							<RotateCcw size={16} strokeWidth={2} aria-hidden="true" />
-							{$t(kind === 'document' ? 'artifacts.history.restoreVersion' : 'artifacts.history.restore')}
+							{restoreLabel}
 						</button>
 					{:else if restoreDisabledReason}
 						<span class="same-note">{restoreDisabledReason}</span>

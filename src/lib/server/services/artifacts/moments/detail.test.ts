@@ -221,6 +221,7 @@ describe("deriveRowDetail — a Canvas", () => {
 			blocksChanged: { count: 1, first: "Dinner at eight" },
 			blocksRemoved: { count: 1, first: "Hotel" },
 			blocksMoved: 1,
+			blocksTouched: 4,
 			blocksReparented: 0,
 			arrowsAdded: 1,
 			arrowsChanged: 0,

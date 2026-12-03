@@ -949,7 +949,6 @@ const artifactsDict = {
 		"artifacts.history.status.kept": "Kept",
 		"artifacts.history.status.undone": "Undone",
 		"artifacts.history.status.partly": "Partly kept",
-		"artifacts.history.review": "Review",
 		"artifacts.history.fromChat": "From the chat",
 		"artifacts.history.older": "Show older",
 		"artifacts.history.loadError": "Couldn't load the history.",
@@ -1041,6 +1040,9 @@ const artifactsDict = {
 		"artifacts.history.restore": "Restore",
 		"artifacts.history.restoreVersion": "Restore this version",
 		"artifacts.history.changedSince": "This part changed since. Use Restore.",
+		"artifacts.history.changedSinceBlocks":
+			"These blocks changed since. Use Restore.",
+		"artifacts.history.canvasAlfyChange": "Alfy changed the board",
 		"artifacts.history.undoChangeFailed": "Could not undo this change.",
 		"artifacts.history.restoreQ":
 			"Bring back {when}? What you have now stays in History.",
@@ -1994,7 +1996,6 @@ const artifactsDict = {
 		"artifacts.history.status.kept": "Megtartva",
 		"artifacts.history.status.undone": "Visszavonva",
 		"artifacts.history.status.partly": "Részben megtartva",
-		"artifacts.history.review": "Átnézés",
 		"artifacts.history.fromChat": "A beszélgetésből",
 		"artifacts.history.older": "Korábbiak",
 		"artifacts.history.loadError": "Nem sikerült betölteni az előzményeket.",
@@ -2082,6 +2083,9 @@ const artifactsDict = {
 			"Nem sikerült betölteni ezt a változatot.",
 		"artifacts.history.restore": "Visszaállítás",
 		"artifacts.history.restoreVersion": "E változat visszaállítása",
+		"artifacts.history.changedSinceBlocks":
+			"Ezek a blokkok azóta megváltoztak. Állítsd vissza a változatot.",
+		"artifacts.history.canvasAlfyChange": "Alfy módosította a táblát",
 		"artifacts.history.changedSince":
 			"Ez a rész azóta megváltozott. Állítsd vissza a változatot.",
 		"artifacts.history.undoChangeFailed":

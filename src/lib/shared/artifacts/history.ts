@@ -147,6 +147,8 @@ export type MomentDetail =
 			blocksAdded: MomentDetailBucket;
 			blocksChanged: MomentDetailBucket;
 			blocksRemoved: MomentDetailBucket;
+			/** Distinct blocks affected, counting replacements once. */
+			blocksTouched: number;
 			blocksMoved: number;
 			blocksReparented: number;
 			arrowsAdded: number;
@@ -176,6 +178,8 @@ export interface ArtifactMomentStep {
 	at: number;
 	/** Alfy's own words for an `alfy_turn` step, as stored; null otherwise or for the fallback. */
 	text: string | null;
+	/** The board diff for an individual step folded into an Alfy turn. */
+	detail?: MomentDetail;
 	/** The reader's name for this version. */
 	label: string | null;
 	/** This row is the newest version. */
