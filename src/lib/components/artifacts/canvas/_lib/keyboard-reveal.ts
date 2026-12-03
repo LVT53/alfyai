@@ -201,12 +201,16 @@ export function watchKeyboardReveal(
 			room.left > was.left + 1 ||
 			room.right < was.right - 1;
 		if (panned || !covered) return;
-		const bar = root.querySelector(".canvas-toolbar");
+		const controls = root.querySelectorAll(
+			".canvas-toolbar, [data-testid='canvas-zoom']",
+		);
 		const pan = revealPan(
 			block.getBoundingClientRect(),
 			field.getBoundingClientRect(),
 			room,
-			bar ? bar.getBoundingClientRect() : null,
+			Array.from(controls)
+				.filter((control) => getComputedStyle(control).visibility === "visible")
+				.map((control) => control.getBoundingClientRect()),
 		);
 		if (!pan.x && !pan.y) return;
 		panned = true;

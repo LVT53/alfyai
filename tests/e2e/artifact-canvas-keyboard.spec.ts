@@ -34,11 +34,26 @@ async function openForTyping(page: Page, id: string) {
 	return { field, note: page.locator(BLOCK(id)) };
 }
 
-/** Whether the reader sees all of every one of these: inside the pane, above the board's toolbar. */
+/** The clearance above the first visible Board control in this part's columns. */
+async function clearance(page: Page, part: Locator): Promise<number> {
+	const toolbar = await page.getByTestId("canvas-toolbar").boundingBox();
+	const box = await part.boundingBox();
+	if (!toolbar || !box) throw new Error("nothing to measure");
+	const zoomControl = page.getByTestId("canvas-zoom");
+	const zoom = (await zoomControl.isVisible())
+		? await zoomControl.boundingBox()
+		: null;
+	const zoomInColumn =
+		zoom && box.x < zoom.x + zoom.width && box.x + box.width > zoom.x;
+	return (
+		Math.min(toolbar.y, zoomInColumn ? zoom.y : Infinity) - (box.y + box.height)
+	);
+}
+
+/** Whether the reader sees each part inside the pane, clear of its controls. */
 async function inView(page: Page, ...parts: Locator[]): Promise<boolean> {
 	const pane = await page.getByTestId("canvas-board").boundingBox();
-	const toolbar = await page.getByTestId("canvas-toolbar").boundingBox();
-	if (!pane || !toolbar) return false;
+	if (!pane) return false;
 	for (const part of parts) {
 		const box = await part.boundingBox();
 		if (
@@ -46,20 +61,12 @@ async function inView(page: Page, ...parts: Locator[]): Promise<boolean> {
 			box.x < pane.x ||
 			box.y < pane.y ||
 			box.x + box.width > pane.x + pane.width ||
-			box.y + box.height > toolbar.y
+			(await clearance(page, part)) < 0
 		) {
 			return false;
 		}
 	}
 	return true;
-}
-
-/** How far above the toolbar's top edge a part ends. */
-async function clearance(page: Page, part: Locator): Promise<number> {
-	const toolbar = await page.getByTestId("canvas-toolbar").boundingBox();
-	const box = await part.boundingBox();
-	if (!toolbar || !box) throw new Error("nothing to measure");
-	return toolbar.y - (box.y + box.height);
 }
 
 /** The keyboard opens: the page is shorter, and the camera has panned the parts into view by the time it has settled. */

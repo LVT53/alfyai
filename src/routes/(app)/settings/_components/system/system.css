@@ -71,6 +71,7 @@
 	}
 
 	.sys-card-actions {
+		max-width: 100%;
 		flex-wrap: wrap;
 	}
 }

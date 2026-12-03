@@ -1,7 +1,8 @@
 <script lang="ts">
 /** The choices available for selected blocks. Ask Alfy sends the selection to the chat composer. */
-import { MessageSquarePlus, Sparkles } from "@lucide/svelte";
+import { Ellipsis, MessageSquarePlus, Sparkles } from "@lucide/svelte";
 import { t } from "$lib/i18n";
+import Menu from "$lib/components/ui/Menu.svelte";
 import type { CanvasNode } from "$lib/shared/artifacts/canvas";
 import {
 	selectionChordAriaKeyShortcuts,
@@ -49,6 +50,9 @@ let {
 
 let layerEl = $state<HTMLDivElement | undefined>();
 let dismissedKey = $state<string | null>(null);
+let overflowTrigger = $state<HTMLButtonElement>();
+let overflowOpen = $state(false);
+const OVERFLOW_SIZE = { width: 44, height: 44 };
 
 let selected = $derived(
 	nodes.filter((node) => node.selected).map((node) => node.id),
@@ -86,20 +90,19 @@ let measuredPill = $state.raw({ width: 0, height: 0 });
 // that has stepped aside for the selected block is no obstacle.
 function controlsOverBoard(): ScreenRect[] {
 	const board = layerEl?.closest<HTMLElement>("[data-testid='canvas-board']");
-	const corner = board?.querySelector<HTMLElement>(".canvas-corner");
-	if (!board || !corner || getComputedStyle(corner).visibility === "hidden") {
-		return [];
-	}
+	if (!board) return [];
 	const pane = board.getBoundingClientRect();
-	const rect = corner.getBoundingClientRect();
-	return [
-		{
-			left: rect.left - pane.left,
-			top: rect.top - pane.top,
-			right: rect.right - pane.left,
-			bottom: rect.bottom - pane.top,
-		},
-	];
+	return Array.from(board.querySelectorAll(".canvas-corner, .canvas-toolbar"))
+		.filter((control) => getComputedStyle(control).visibility === "visible")
+		.map((control) => {
+			const rect = control.getBoundingClientRect();
+			return {
+				left: rect.left - pane.left,
+				top: rect.top - pane.top,
+				right: rect.right - pane.left,
+				bottom: rect.bottom - pane.top,
+			};
+		});
 }
 let placement = $derived(
 	box
@@ -107,6 +110,7 @@ let placement = $derived(
 				avoid,
 				toolbar,
 				controls: controlsOverBoard(),
+				overflowSize: size.width <= 480 ? OVERFLOW_SIZE : undefined,
 				size:
 					measuredPill.width > 0 && measuredPill.height > 0
 						? measuredPill
@@ -119,6 +123,7 @@ let inv = $derived(viewport.zoom > 0 ? 1 / viewport.zoom : 1);
 // Nothing selected any more: the next selection, even the same block, is a new one.
 $effect(() => {
 	if (key === "") dismissedKey = null;
+	if (!placement?.overflow) overflowOpen = false;
 });
 
 let askLabel = $derived(
@@ -145,7 +150,7 @@ function handleKeydown(event: KeyboardEvent): void {
 	if (target?.closest("input, textarea, select, [contenteditable='true']"))
 		return;
 	if (event.key === "Escape") {
-		if (!shown || !insideBoard()) return;
+		if (!shown || overflowOpen || !insideBoard()) return;
 		event.preventDefault();
 		event.stopPropagation();
 		dismissedKey = key;
@@ -173,6 +178,20 @@ function handleKeydown(event: KeyboardEvent): void {
 			style:top="{placement.y}px"
 			style:--lift="{placement.lift ?? 0}px"
 		>
+			{#if placement.overflow}
+				<button
+					type="button"
+					class="btn-icon btn-icon--touch selection-overflow"
+					aria-label={$t('artifacts.canvas.selection.label')}
+					aria-haspopup="menu"
+					aria-expanded={overflowOpen}
+					bind:this={overflowTrigger}
+					data-testid="canvas-selection-overflow"
+					onclick={() => (overflowOpen = !overflowOpen)}
+				>
+					<Ellipsis size={18} aria-hidden="true" />
+				</button>
+			{:else}
 			<div
 				class="pill"
 				role="toolbar"
@@ -207,9 +226,37 @@ function handleKeydown(event: KeyboardEvent): void {
 					{$t('artifacts.canvas.selection.note')}
 				</button>
 			</div>
+			{/if}
 		</div>
 	{/if}
 </div>
+
+{#if placement?.overflow}
+	<Menu
+		open={overflowOpen}
+		trigger={overflowTrigger}
+		label={$t('artifacts.canvas.selection.label')}
+		testId="canvas-selection-menu"
+		onClose={() => (overflowOpen = false)}
+	>
+		{#if onask}
+			<button type="button" class="menu-item" role="menuitem" disabled={askBusy}
+				aria-keyshortcuts={selectionChordAriaKeyShortcuts('ask')}
+				data-testid="canvas-selection-ask"
+				onclick={() => { overflowOpen = false; onask?.(selected); }}>
+				<Sparkles size={16} aria-hidden="true" />
+				{$t('artifacts.canvas.ask')}
+			</button>
+		{/if}
+		<button type="button" class="menu-item" role="menuitem"
+			aria-keyshortcuts={selectionChordAriaKeyShortcuts('comment')}
+			data-testid="canvas-selection-comment"
+			onclick={() => { overflowOpen = false; oncomment(selected); }}>
+			<MessageSquarePlus size={16} aria-hidden="true" />
+			{$t('artifacts.canvas.selection.note')}
+		</button>
+	</Menu>
+{/if}
 
 <style>
 	.selection-layer {
@@ -235,6 +282,11 @@ function handleKeydown(event: KeyboardEvent): void {
 
 	.anchor[data-side='above'] {
 		transform: scale(var(--inv)) translate(-50%, calc(-100% - 60px - var(--lift, 0px)));
+	}
+
+	.selection-overflow {
+		background: var(--surface-overlay);
+		box-shadow: var(--shadow-md);
 	}
 
 	.pill {
