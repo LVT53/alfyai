@@ -194,9 +194,7 @@ describe("LinkedDocumentPicker", () => {
 			onCancel: cancel,
 		});
 
-		await fireEvent.click(
-			screen.getByRole("button", { name: "Close", exact: true }),
-		);
+		await fireEvent.click(screen.getByRole("button", { name: "Close" }));
 
 		expect(cancel).toHaveBeenCalledTimes(1);
 	});
