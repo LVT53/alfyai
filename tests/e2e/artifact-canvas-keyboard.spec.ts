@@ -162,6 +162,27 @@ test.describe("on a phone, when the keyboard opens over the note being typed in"
 		expect(after.y).toBeCloseTo(placed.y, 1);
 	});
 
+	test("typing in the lowest note pans without zoom when the toolbar wraps at 320 pixels", async ({
+		page,
+	}) => {
+		await page.setViewportSize({ ...PHONE, width: 320 });
+		await openBoard(page, "Lowest note with a wrapped toolbar");
+		const fitted = await settledCamera(page);
+		// Select with a finger; the Edit button leaves the note's connection handles available.
+		const at = await centreOf(page, "note-6");
+		await page.touchscreen.tap(at.x, at.y);
+		await page.getByTestId("canvas-node-edit").tap();
+		const note = page.locator(BLOCK("note-6"));
+		const field = note.locator("textarea");
+		await expect(field).toBeFocused();
+		expectCamera(await settledCamera(page), fitted, "before the keyboard");
+		expect(await inView(page, note)).toBe(true);
+		await page.setViewportSize({ ...SHORT, width: 320 });
+		await expect.poll(() => inView(page, note, field)).toBe(true);
+		expectLifted(await settledCamera(page), fitted);
+		await expectSmallMargin(page, note);
+	});
+
 	test("a note in the row the toolbar sits over is lifted clear of it", async ({
 		page,
 	}) => {
