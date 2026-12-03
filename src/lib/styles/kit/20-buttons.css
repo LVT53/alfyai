@@ -66,12 +66,14 @@
 }
 
 .btn-primary,
+.btn-icon.btn-accent:not(.btn-danger, :disabled),
 .dialog-btn.dialog-btn--positive {
 	background-color: var(--accent-fill);
 	color: var(--on-accent);
 }
 
 .btn-primary:hover:not(:disabled),
+.btn-icon.btn-accent:hover:not(.btn-danger, :disabled),
 .dialog-btn.dialog-btn--positive:hover:not(:disabled) {
 	background-color: var(--accent-fill-hover);
 }
@@ -163,6 +165,9 @@
 
 /* A foreground and surface stay together over arbitrary image pixels. */
 .btn-over-media {
+	transition:
+		background-color var(--duration-micro) var(--ease-out),
+		color var(--duration-micro) var(--ease-out);
 	border-radius: var(--radius-full);
 	background-color: var(--surface-overlay);
 	color: var(--text-primary);
@@ -263,5 +268,39 @@
 	.btn-touch {
 		min-width: 44px;
 		min-height: 44px;
+	}
+}
+
+/* One hover for options and the auxiliary actions presented with them. */
+.btn-choice {
+	border-radius: var(--radius-control);
+	transition:
+		color var(--duration-micro) var(--ease-out),
+		background-color var(--duration-micro) var(--ease-out),
+		opacity var(--duration-micro) var(--ease-out);
+}
+.btn-choice:hover:not(:disabled) {
+	background-color: var(--surface-hover);
+}
+
+/* A compact remove icon keeps the full touch hit area inside its chip rail. */
+.btn-icon-bare.btn-chip-remove {
+	width: 20px;
+	height: 20px;
+	min-height: 0;
+}
+.btn-chip-remove::after {
+	content: "";
+	position: absolute;
+	left: 50%;
+	top: 50%;
+	width: 44px;
+	height: 44px;
+	transform: translate(-50%, -50%);
+}
+@media (pointer: fine) {
+	.btn-chip-remove::after {
+		width: 20px;
+		height: 20px;
 	}
 }

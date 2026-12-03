@@ -3,15 +3,6 @@
 		["restyle", ".board-pin", "transform"],
 		["restyle", ".board-pin.is-draft", "pointer-events"]
 	],
-	"src/lib/components/artifacts/canvas/DrawTray.svelte": [
-		["restyle", ".swatch", "border"],
-		["restyle", ".swatch", "border-radius"],
-		["restyle", ".swatch", "box-shadow"],
-		["restyle", ".swatch", "display"],
-		["restyle", ".swatch", "height"],
-		["restyle", ".swatch", "width"],
-		["restyle", ".tool--ink.tool--on .swatch", "box-shadow"]
-	],
 	"src/lib/components/artifacts/canvas/nodes/ChartNode.svelte": [
 		["restyle", ".chart", "box-sizing"],
 		["restyle", ".chart", "padding"]

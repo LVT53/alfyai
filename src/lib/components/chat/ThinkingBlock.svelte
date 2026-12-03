@@ -1039,7 +1039,7 @@ function toggleFullReasoning(): void {
 		{@const duration = stepDurationLabel(step)}
 		<button
 			type="button"
-			class="thought-step-row"
+			class="list-main thought-step-row"
 			class:is-active={selectedStepId === step.id}
 			onclick={() => selectThoughtStep(step)}
 			title={$t('chat.thoughtStep.viewInTrace')}
@@ -1140,7 +1140,7 @@ function toggleFullReasoning(): void {
 			-->
 			<button
 				type="button"
-				class="full-reasoning-header-toggle"
+				class="list-main full-reasoning-header-toggle"
 				onclick={toggleFullReasoning}
 				aria-pressed={showFullReasoning}
 				transition:slideTransition={{ axis: 'x', duration: 200 }}
@@ -1184,7 +1184,7 @@ function toggleFullReasoning(): void {
 			-->
 			<button
 				type="button"
-				class="activity-summary-strip"
+				class="list-main activity-summary-strip"
 				data-testid="tool-activity-summary"
 				onclick={toggle}
 				aria-expanded={expanded}
@@ -1506,24 +1506,8 @@ function toggleFullReasoning(): void {
 	.activity-summary-strip {
 		display: flex;
 		align-items: center;
-		flex-wrap: wrap;
-		gap: 4px 10px;
 		width: 100%;
-		min-width: 0;
-		padding: 2px 0;
-		border: none;
-		background: transparent;
-		font-family: var(--font-sans);
-		font-size: var(--text-xs);
-		color: var(--text-muted);
 		text-align: left;
-		cursor: pointer;
-		transition: color var(--duration-standard) var(--ease-out);
-	}
-
-	.activity-summary-strip:hover,
-	.activity-summary-strip:focus-visible {
-		color: var(--text-primary);
 	}
 
 	/* Exists only to carry the pinned rows' fade-in (a transition cannot be
@@ -1533,12 +1517,6 @@ function toggleFullReasoning(): void {
 		width: 100%;
 		min-width: 0;
 		overflow: visible;
-	}
-
-	.activity-summary-strip:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
-		border-radius: 4px;
 	}
 
 	.summary-item {
@@ -1751,20 +1729,9 @@ function toggleFullReasoning(): void {
 		   reads as a natural left-aligned block, instead of the whole label
 		   floating to the vertical middle of the row. */
 		align-items: flex-start;
-		gap: var(--space-xs);
 		width: 100%;
-		min-width: 0;
 		margin: 0;
-		padding: 5px 6px;
-		border-radius: var(--radius-sm);
-		background: transparent;
-		border: none;
-		font-family: var(--font-sans);
-		font-size: var(--text-sm);
-		color: var(--text-muted);
 		text-align: left;
-		cursor: pointer;
-		transition: background-color 150ms var(--ease-out);
 	}
 
 	/* Optically center the small leading icon / trailing duration on the first
@@ -1777,11 +1744,6 @@ function toggleFullReasoning(): void {
 		margin-top: 1px;
 	}
 
-	.thought-step-row:hover,
-	.thought-step-row:focus-visible {
-		background: var(--surface-elevated);
-	}
-
 	.thought-step-row:hover .status-step-label,
 	.thought-step-row:focus-visible .status-step-label,
 	.thought-step-row.is-active .status-step-label {
@@ -1789,12 +1751,6 @@ function toggleFullReasoning(): void {
 		text-decoration: underline;
 		text-decoration-style: dotted;
 		text-underline-offset: 2px;
-	}
-
-	.thought-step-row:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
-		border-radius: var(--radius-sm);
 	}
 
 	/* TS2-c (ADR-0056 amendment) — the closed activity class's secondary
@@ -1831,10 +1787,13 @@ function toggleFullReasoning(): void {
 		min-width: 0;
 	}
 
-	.thought-step-clean-list > .thought-step-row:not(:last-child),
 	.thought-step-clean-list > .status-step:not(:last-child) {
 		border-bottom: 1px solid var(--border-subtle);
 		padding-bottom: 7px;
+		margin-bottom: 2px;
+	}
+
+	.thought-step-clean-list > .thought-step-row:not(:last-child) {
 		margin-bottom: 2px;
 	}
 
@@ -1847,29 +1806,9 @@ function toggleFullReasoning(): void {
 		flex-shrink: 0;
 		display: inline-flex;
 		align-items: center;
-		padding: 3px 10px;
-		border-radius: var(--radius-full);
-		border: 1px solid var(--border-default);
-		background: transparent;
-		font-family: var(--font-sans);
-		font-size: var(--text-xs, 0.75rem);
-		color: var(--text-muted);
 		/* Keeps the label on one line while the entrance slide (axis: 'x')
 		   animates the button's width — mid-animation re-wrap would flash. */
 		white-space: nowrap;
-		cursor: pointer;
-		transition: background-color var(--duration-standard) var(--ease-out), color var(--duration-standard) var(--ease-out), border-color var(--duration-standard) var(--ease-out);
-	}
-
-	.full-reasoning-header-toggle:hover {
-		color: var(--text-primary);
-		border-color: var(--accent);
-		background: var(--surface-elevated);
-	}
-
-	.full-reasoning-header-toggle:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
 	}
 
 	/* TS2-c — the per-step anchored-span reveal (selecting a step) and the

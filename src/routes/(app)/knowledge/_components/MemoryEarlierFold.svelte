@@ -92,8 +92,8 @@ onDestroy(() => abort?.abort());
    {:else if !page}<p class="memory-description" role="status">{$t("memoryNew.loading")}</p>
    {:else}
     <ul class="memory-entries">{#each page.entries as entry (entry.ref.rowId)}<li><MemorySubjectEntry {entry} onOpen={onOpenEntry}/></li>{/each}</ul>
-    {#if moreFailed}<div class="memory-more"><p class="memory-description" role="alert">{$t("memoryNew.loadFailed")}</p><button type="button" class="btn-secondary memory-button" disabled={loading} onclick={() => void load({ pages: pagesShown + 1 })}>{$t("memorySubjects.tryAgain")}</button></div>
-    {:else if page.nextCursor}<div class="memory-more"><button type="button" class="btn-secondary memory-button" disabled={loading} onclick={() => void load({ cursor: page?.nextCursor ?? undefined })}>{$t("memoryNew.more")}</button></div>{/if}
+    {#if moreFailed}<div class="memory-more"><p class="memory-description" role="alert">{$t("memoryNew.loadFailed")}</p><button type="button" class="btn-secondary btn-sm btn-touch memory-button" disabled={loading} onclick={() => void load({ pages: pagesShown + 1 })}>{$t("memorySubjects.tryAgain")}</button></div>
+    {:else if page.nextCursor}<div class="memory-more"><button type="button" class="btn-secondary btn-sm btn-touch memory-button" disabled={loading} onclick={() => void load({ cursor: page?.nextCursor ?? undefined })}>{$t("memoryNew.more")}</button></div>{/if}
    {/if}
   </div>
  {/if}

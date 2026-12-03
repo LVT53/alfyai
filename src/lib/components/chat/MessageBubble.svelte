@@ -1826,7 +1826,7 @@ function sendFollowUp(question: string) {
 					<div class="timestamp-container">
 						<button
 							type="button"
-							class="timestamp-label font-mono tabular-nums"
+							class="btn-ghost btn-sm btn-touch timestamp-label font-mono tabular-nums"
 							onclick={toggleTimestampTooltip}
 						>{timestampLabel}</button>
 						<div class="timestamp-tooltip" class:visible={showTimestampTooltip}>
@@ -2523,6 +2523,7 @@ function sendFollowUp(question: string) {
 	   wraps onto as many lines as it needs, left-aligned (a wrapped centred
 	   pill reads as a ragged blob), pill radius and padding unchanged. */
 	.follow-up-chip {
+		text-align: left;
 		flex: 0 1 auto;
 		white-space: normal;
 		overflow-wrap: anywhere;
@@ -2535,19 +2536,6 @@ function sendFollowUp(question: string) {
 		.follow-up-chip {
 			flex-basis: 100%;
 		}
-	}
-
-	.timestamp-label {
-		font-size: var(--text-2xs);
-		color: var(--text-muted);
-		padding: 0 0.5rem;
-		min-height: 44px;
-		line-height: 1;
-		display: inline-flex;
-		align-items: center;
-		background: none;
-		border: none;
-		cursor: default;
 	}
 
 	.timestamp-tooltip {

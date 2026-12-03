@@ -48,7 +48,7 @@ const headingId = $props.id();
  {:else}
   {#if page.entries.length}
    <ul class="memory-entries">{#each page.entries as entry (entry.ref.rowId)}<li><MemorySubjectEntry {entry} showSubject={subject === "all"} onOpen={onOpenEntry}/></li>{/each}</ul>
-   {#if page.nextCursor}<div class="memory-more"><button type="button" class="btn-secondary memory-button" disabled={loading} onclick={onMore}>{$t("memoryNew.more")}</button></div>{/if}
+   {#if page.nextCursor}<div class="memory-more"><button type="button" class="btn-secondary btn-sm btn-touch memory-button" disabled={loading} onclick={onMore}>{$t("memoryNew.more")}</button></div>{/if}
   {:else}<p class="memory-description">{$t("memorySubjects.nothingCurrent")}</p>{/if}
  {/if}
  {#if subject !== "all" && summary && summary.earlierCount > 0}

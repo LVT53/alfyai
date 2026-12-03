@@ -2030,28 +2030,7 @@ async function scrollToMessage(messageId: string) {
 	}
 
 	.context-compression-action {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.3rem;
-		font-weight: 600;
-		color: var(--accent);
-		text-decoration: underline;
-		text-underline-offset: 0.16em;
 		white-space: nowrap;
-	}
-
-	.context-compression-action--icon-only {
-		gap: 0;
-		text-decoration: none;
-		padding: 0.2rem;
-		border-radius: var(--radius-sm);
-		color: var(--compaction-gold);
-	}
-
-	.context-compression-action--icon-only:hover,
-	.context-compression-action--icon-only:focus-visible {
-		background: color-mix(in srgb, var(--compaction-gold) 16%, transparent 84%);
-		color: var(--accent);
 	}
 
 	/* In-progress shimmer: text opacity + indeterminate bar sweep.

@@ -82,8 +82,8 @@ const INK_CHOICES = INKS.map((entry) => ({
 			{@const Icon = entry.icon}
 			<button
 				type="button"
-				class="tool"
-				class:tool--on={tool === entry.tool}
+				class="btn-icon btn-touch tool"
+				class:is-on={tool === entry.tool}
 				aria-pressed={tool === entry.tool}
 				aria-label={$t(entry.label)}
 				title={$t(entry.label)}
@@ -99,15 +99,15 @@ const INK_CHOICES = INKS.map((entry) => ({
 		{#each INK_CHOICES as entry (entry.id)}
 			<button
 				type="button"
-				class="tool tool--ink"
-				class:tool--on={ink === entry.color}
+				class="btn-icon btn-touch tool tool--ink"
+				class:is-on={ink === entry.color}
 				aria-pressed={ink === entry.color}
 				aria-label={$t(entry.label)}
 				title={$t(entry.label)}
 				data-testid="canvas-ink-{entry.id}"
 				onclick={() => oninkchange(entry.color)}
 			>
-				<span class="swatch" style:background={entry.color} aria-hidden="true"></span>
+				<span class="swatch swatch--ink" style:--tone={entry.color} aria-hidden="true"></span>
 			</button>
 		{/each}
 	</div>
@@ -144,18 +144,5 @@ const INK_CHOICES = INKS.map((entry) => ({
 
 	.sep--tray {
 		flex: none;
-	}
-
-	.swatch {
-		display: block;
-		width: 18px;
-		height: 18px;
-		border: 1.5px solid var(--surface-page);
-		border-radius: 50%;
-		box-shadow: 0 0 0 1px var(--border-default);
-	}
-
-	.tool--ink.tool--on .swatch {
-		box-shadow: 0 0 0 2px var(--text-primary);
 	}
 </style>

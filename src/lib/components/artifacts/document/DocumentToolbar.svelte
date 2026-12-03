@@ -90,7 +90,7 @@ function handleToolbarKeydown(event: KeyboardEvent): void {
 			type="button"
 			bind:this={buttonEls[index]}
 			class="btn-icon-bare document-toolbar-button"
-			class:document-toolbar-button-active={isActive}
+			class:is-on={isActive}
 			{disabled}
 			tabindex={index === rovingIndex ? 0 : -1}
 			aria-pressed={action.momentary ? undefined : isActive}
@@ -142,28 +142,6 @@ function handleToolbarKeydown(event: KeyboardEvent): void {
 		height: 1.125rem;
 		margin: 0 0.375rem;
 		background: var(--border-default);
-	}
-
-	.document-toolbar-button {
-		min-height: 32px;
-		min-width: 32px;
-		padding: 0.25rem;
-	}
-
-	.document-toolbar-button-active {
-		color: var(--text-primary);
-		background-color: var(--surface-elevated);
-	}
-
-	.document-toolbar-button:disabled {
-		color: var(--text-muted);
-		cursor: not-allowed;
-		opacity: 0.5;
-	}
-
-	.document-toolbar-button:focus-visible {
-		outline: 2px solid var(--border-focus);
-		outline-offset: 1px;
 	}
 
 	.document-toolbar-grow {

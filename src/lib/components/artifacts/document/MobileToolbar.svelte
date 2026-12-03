@@ -104,8 +104,8 @@ function handleSheetAction(id: DocumentToolbarActionId): void {
 		{@const text = toolbarActionText(action, $t)}
 		<button
 			type="button"
-			class="btn-icon-bare mobile-toolbar-button"
-			class:mobile-toolbar-button-active={isActive}
+			class="btn-icon-bare btn-touch mobile-toolbar-button"
+			class:is-on={isActive}
 			{disabled}
 			aria-pressed={action.momentary ? undefined : isActive}
 			aria-label={text.label}
@@ -124,7 +124,7 @@ function handleSheetAction(id: DocumentToolbarActionId): void {
 	<button
 		type="button"
 		bind:this={moreButtonEl}
-		class="btn-icon-bare mobile-toolbar-button"
+		class="btn-icon-bare btn-touch mobile-toolbar-button"
 		{disabled}
 		aria-haspopup="dialog"
 		aria-expanded={sheetOpen}
@@ -152,7 +152,7 @@ function handleSheetAction(id: DocumentToolbarActionId): void {
 				<button
 					type="button"
 					class="btn-ghost btn-touch mobile-toolbar-sheet-item"
-					class:mobile-toolbar-sheet-item-active={isActive}
+					class:is-on={isActive}
 					{disabled}
 					aria-pressed={action.momentary ? undefined : isActive}
 					aria-keyshortcuts={toolbarActionText(action, $t).ariaKeyShortcuts}
@@ -187,37 +187,11 @@ function handleSheetAction(id: DocumentToolbarActionId): void {
 		background-color: var(--surface-page);
 	}
 
-	.mobile-toolbar-button {
-		min-height: 44px;
-		min-width: 44px;
-		padding: 0.25rem;
-	}
-
-	.mobile-toolbar-button-active {
-		color: var(--text-primary);
-		background-color: var(--surface-elevated);
-	}
-
-	.mobile-toolbar-button:disabled {
-		color: var(--text-muted);
-		cursor: not-allowed;
-		opacity: 0.5;
-	}
-
-	.mobile-toolbar-button:focus-visible {
-		outline: 2px solid var(--border-focus);
-		outline-offset: 1px;
-	}
-
 	.mobile-toolbar-sheet-grid {
 		display: grid;
 		grid-template-columns: repeat(4, 1fr);
 		gap: 0.5rem;
 		max-height: 50vh;
 		overflow-y: auto;
-	}
-
-	.mobile-toolbar-sheet-item-active {
-		background-color: var(--surface-elevated);
 	}
 </style>

@@ -424,7 +424,7 @@ async function closeViewer() {
 				{#each rowViews as row, index (JSON.stringify([row.card.webUrl, index]))}
 					<li class="fs-list-item">
 						<a
-							class="fs-row"
+							class="list-main fs-row"
 							href={row.card.webUrl}
 							target="_blank"
 							rel="noopener noreferrer external"
@@ -474,7 +474,7 @@ async function closeViewer() {
 <style>
  .fs-download { flex-shrink:0; }
  .fs-list-item:has(.fs-download) {display:flex;align-items:center;}
- .fs-list-item:has(.fs-download) .fs-row {flex:1;min-width:0;}
+ .fs-list-item:has(.fs-download) .fs-row {flex:1;}
 
 	/* The single card: one 56px picture or glyph, the name, the facts and the
 	   way to the file. It takes the width it needs and never more — a long name
@@ -696,24 +696,7 @@ async function closeViewer() {
 	.fs-row {
 		display: flex;
 		align-items: center;
-		gap: 10px;
-		min-width: 0;
 		margin: 0 -6px;
-		padding: 4px 6px;
-		border-radius: 6px;
-		color: inherit;
-		text-decoration: none;
-		transition: background-color var(--duration-standard) var(--ease-out);
-	}
-
-	.fs-row:hover,
-	.fs-row:focus-visible {
-		background: var(--surface-overlay);
-	}
-
-	.fs-row:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
 	}
 
 	.fs-row-picture {
@@ -772,7 +755,6 @@ async function closeViewer() {
 	@media (prefers-reduced-motion: reduce) {
 		.fs-tile,
 		.fs-card-picture,
-		.fs-row,
 		.fs-chevron-icon {
 			transition: none;
 		}

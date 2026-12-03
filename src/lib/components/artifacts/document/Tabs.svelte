@@ -258,7 +258,7 @@ $effect(() => {
 							aria-selected={isActive}
 							aria-controls={`document-tabpanel-${tab.id}`}
 							tabindex={isActive ? 0 : -1}
-							class="document-tab-button"
+							class="tab-strip-main document-tab-button"
 							use:registerTabButton={tab.id}
 							onclick={() => {
 								editingTabId = null;
@@ -395,23 +395,7 @@ $effect(() => {
 	}
 
 	.document-tab-button {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.3rem;
-		border: none;
-		background: none;
-		padding: 0.25rem 0;
-		color: var(--text-muted);
-		font-family: var(--font-sans);
-		font-size: var(--text-sm);
 		white-space: nowrap;
-		cursor: pointer;
-		transition: color var(--duration-standard) var(--ease-out);
-	}
-
-	.document-tab-active .document-tab-button {
-		color: var(--text-primary);
-		font-weight: 700;
 	}
 
 	.document-tab-badge {
@@ -460,11 +444,6 @@ $effect(() => {
 		white-space: nowrap;
 	}
 
-	.document-tab-button:focus-visible {
-		outline: 2px solid var(--border-focus);
-		outline-offset: 1px;
-	}
-
 	/* Phones: the tabs, the ⋯ and the + are real 44px boxes (WCAG 2.5.8;
 	   review 233-238). The strip is a scroller, so a hit area grown with
 	   `::after` would be clipped at its edge — the strip gives up its own
@@ -482,13 +461,6 @@ $effect(() => {
 		   short tab ("Plan") is still 44px wide to a finger. */
 		.document-tab-item {
 			padding: 0;
-		}
-
-		.document-tab-button {
-			justify-content: center;
-			min-width: 44px;
-			min-height: 44px;
-			padding-inline: 0.5rem;
 		}
 
 		.document-tab-active {

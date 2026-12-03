@@ -312,7 +312,7 @@ let extension = $derived(extensionStart > 0 ? label.slice(extensionStart) : "");
 		<button
 			bind:this={removeButton}
 			type="button"
-			class="btn-icon-bare btn-sm composer-chip__remove"
+			class="btn-icon-bare btn-chip-remove composer-chip__remove"
 			aria-label={removeLabel || label}
 			aria-describedby={detailsId}
 			disabled={disabled}
@@ -542,12 +542,6 @@ let extension = $derived(extensionStart > 0 ? label.slice(extensionStart) : "");
 
 	/* The drawn size stays 20px; the TOUCH target is 44px, painted by a
 	   pseudo-element so it cannot change the pill's geometry. */
-	.composer-chip__remove::after {
-		position: absolute;
-		top: 50%;
-		left: 50%;
-		transform: translate(-50%, -50%);
-	}
 
 	.composer-chip__remove:active {
 		transform: scale(0.94);

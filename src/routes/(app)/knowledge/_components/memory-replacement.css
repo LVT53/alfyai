@@ -55,50 +55,15 @@
 	gap: 16px;
 	padding: 20px;
 }
-.memory-button {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	gap: 7px;
-	min-height: 36px;
-	padding: 8px 12px;
-	font-size: 13px;
-	border-radius: var(--radius-md);
-	flex-shrink: 0;
-}
+
 .memory-scope-copy {
 	min-width: 0;
 }
 .memory-scope {
 	max-width: 100%;
-	font: 600 15px var(--font-sans);
-	background: var(--surface-elevated);
-	color: var(--text-primary);
-	border: 1px solid var(--border-default);
-	border-radius: var(--radius-sm);
-	padding: 7px 28px 7px 9px;
 }
 .memory-search {
-	display: flex;
-	align-items: center;
-	gap: 10px;
 	margin: 0 20px 12px;
-	padding: 10px 12px;
-	border: 1px solid var(--border-default);
-	border-radius: var(--radius-md);
-	color: var(--icon-muted);
-}
-.memory-search:focus-within {
-	border-color: var(--accent);
-}
-.memory-search input {
-	width: 100%;
-	min-width: 0;
-	background: transparent;
-	outline: none;
-	border: 0;
-	font: 14px var(--font-sans);
-	color: var(--text-primary);
 }
 .memory-list-caption {
 	display: flex;
@@ -259,19 +224,8 @@
 	gap: 16px;
 }
 .memory-form textarea {
-	width: 100%;
-	resize: vertical;
 	min-height: 160px;
-	padding: 13px;
-	border: 1px solid var(--border-default);
-	border-radius: var(--radius-md);
-	background: var(--surface-page);
-	color: var(--text-primary);
-	font: 14px / 1.7 var(--font-sans);
-}
-.memory-form textarea:focus {
-	outline: 2px solid var(--focus-ring);
-	outline-offset: 1px;
+	resize: vertical;
 }
 .memory-form-actions {
 	display: flex;
@@ -367,9 +321,7 @@
 	.memory-removal {
 		flex-wrap: wrap;
 	}
-	.memory-button {
-		min-height: 44px;
-	}
+
 	.memory-form-actions > .memory-button {
 		flex: 1;
 		white-space: normal;

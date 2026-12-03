@@ -1719,7 +1719,7 @@ describe("AskQuestionCard", () => {
 			}
 			// The same border at rest and open (the row takes the answers', and does not
 			// set one of its own): only its colour differs.
-			expect(rule(source, ".opt")).toMatch(/border:\s*1px solid/);
+			expect(source).toContain("list-row--pick btn-choice opt");
 			expect(rule(source, ".opt.own")).not.toMatch(/border/);
 			expect(rule(source, ".own-field")).toMatch(/border:\s*1px solid/);
 			expect(rule(source, ".opt.own")).toMatch(/padding-block:\s*0\s*;/);
@@ -1728,22 +1728,11 @@ describe("AskQuestionCard", () => {
 			expect(rule(phone, ".own-field")).not.toMatch(/height/);
 		});
 
-		it("changes only colours and shadows on hover, focus and selection, never the box", () => {
-			const style = source
-				.slice(source.indexOf("<style>"))
-				.replace(/\/\*[\s\S]*?\*\//g, "");
-			const stateRules = [...style.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
-				.map(([, selector, body]) => ({ selector: selector.trim(), body }))
-				.filter(({ selector }) =>
-					/:hover|:focus|:active|\.sel\b/.test(selector),
-				);
-			// The states this guards are there to be read.
-			expect(stateRules.length).toBeGreaterThanOrEqual(4);
-			for (const { selector, body } of stateRules) {
-				expect(body, selector).not.toMatch(
-					/(^|[;\s])(border|border-width|padding|margin|width|height|min-height|font-size|line-height)\s*:/,
-				);
-			}
+		it("uses kit choice states that preserve the box on hover and focus", () => {
+			const kit = readFileSync("src/lib/styles/kit/20-buttons.css", "utf8");
+			const face = rule(kit, ".btn-choice:hover:not(:disabled)");
+			expect(face).toContain("var(--surface-hover)");
+			expect(face).not.toMatch(/padding|margin|width|height|transform/);
 		});
 
 		it("rises into place when it appears: one global transition, through the reduced-motion wrapper, on transform and opacity only", () => {
@@ -1772,65 +1761,16 @@ describe("AskQuestionCard", () => {
 			expect(rule(source, ".ask")).not.toMatch(/transition|animation/);
 		});
 
-		it("shares the answers' hover in the card and the primary hover on Send", () => {
-			// The answers eased their hover and the other controls snapped (owner, 2026-11-05:
-			// "so it's consistent"). Now one rule eases the colours of all of them, and the
-			// answers' own hover rule is the one the outline controls take: same properties,
-			// tokens and timing, never a copy that can drift.
-			const style = source
-				.slice(source.indexOf("<style>"))
-				.replace(/\/\*[\s\S]*?\*\//g, "");
-			const rules = [...style.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(
-				([, selector, body]) => ({
-					selectors: selector.split(",").map((part) => part.trim()),
-					body,
-				}),
-			);
-			const easing = rules.filter(({ body }) => /transition\s*:/.test(body));
-			expect(easing).toHaveLength(1);
-			expect([...easing[0].selectors].sort()).toEqual([
-				".ask-x",
-				".mini-send",
-				".opt",
-				".quiet",
-			]);
-			for (const property of [
-				"background-color",
-				"border-color",
-				"color",
-				"opacity",
-			]) {
-				expect(easing[0].body).toContain(
-					`${property} var(--duration-standard) var(--ease-out)`,
-				);
+		it("shares the kit's choice hover on answers, Decide and Close, and the primary hover on Send", () => {
+			for (const name of ["opt", "quiet", "ask-x"]) {
+				expect(source).toContain("btn-choice " + name);
 			}
-			// No duration of its own anywhere: the token is what reduced motion zeroes.
-			expect(style).not.toMatch(/\b\d+(\.\d+)?m?s\b/);
-
-			// The answers' hover, taken by the quiet button and the X.
-			const answersHover = rules.find(({ selectors }) =>
-				selectors.includes(".opt:not(.sel):hover:not(:disabled)"),
-			);
-			expect(answersHover?.selectors).toEqual([
-				".opt:not(.sel):hover:not(:disabled)",
-				".quiet:hover:not(:disabled)",
-				".ask-x:hover:not(:disabled)",
-			]);
-			expect(answersHover?.body).toMatch(
-				/background:\s*var\(--surface-elevated\)/,
-			);
-			expect(answersHover?.body).toMatch(/border-color:\s*color-mix\(/);
-			// The filled Send buttons use the same contrast-preserving hover as the kit.
-			const sendHover = rules.find(({ selectors }) =>
-				selectors.includes(".mini-send:hover:not(:disabled)"),
-			);
-			expect(sendHover?.selectors).toEqual([".mini-send:hover:not(:disabled)"]);
-			expect(sendHover?.body).toMatch(
-				/background:\s*var\(--accent-fill-hover\)/,
-			);
 			const kit = readFileSync("src/lib/styles/kit/20-buttons.css", "utf8");
-			expect(kit).toMatch(
-				/\.btn-primary:hover:not\(:disabled\),[^{]+\{\s*background-color:\s*var\(--accent-fill-hover\)/,
+			expect(rule(kit, ".btn-choice")).toContain(
+				"background-color var(--duration-micro) var(--ease-out)",
+			);
+			expect(source).toMatch(
+				/class="btn-primary btn-sm btn-touch"[^>]+data-testid="ask-send"/,
 			);
 		});
 

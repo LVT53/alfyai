@@ -35,4 +35,9 @@ let {
 	size={size === 'md' ? 'default' : 'sm'}
 	equal
 	{onChange}
-/>
+>
+	{#snippet option(choice)}
+		{@const word = choice === 'before' ? $t('artifacts.image.card.before') : $t('artifacts.image.card.after')}
+		<span class="seg-label-stable" data-label={word}><span>{word}</span></span>
+	{/snippet}
+</SegmentedControl>

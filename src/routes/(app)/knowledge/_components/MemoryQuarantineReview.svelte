@@ -234,7 +234,7 @@ function scopeLabel(
 	<div class="memory-notice" data-testid="memory-quarantine-notice">
 		<Info size={18} strokeWidth={1.8} aria-hidden="true" />
 		<div class="memory-quarantine-body">
-			<button type="button" class="btn-secondary memory-button" bind:this={trigger} aria-expanded={open}
+			<button type="button" class="btn-secondary btn-sm btn-touch memory-button" bind:this={trigger} aria-expanded={open}
 				aria-controls={open ? reviewId : undefined} onclick={() => void toggle()}>
 				{open ? $t("memoryReview.hide") : $t("memoryReview.title")}
 			</button>
@@ -245,7 +245,7 @@ function scopeLabel(
 					{#if preparing}<p>{$t("memoryReview.afterSwitch")}</p>{/if}
 					{#if review.status === "idle"}
 						<p>{$t("memoryReview.intro")}</p>
-						<button type="button" class="btn-primary memory-button" disabled={actionBlocked} onclick={() => void submit({ action: "start" })}>{$t("memoryReview.start")}</button>
+						<button type="button" class="btn-primary btn-sm btn-touch memory-button" disabled={actionBlocked} onclick={() => void submit({ action: "start" })}>{$t("memoryReview.start")}</button>
 					{:else if review.status === "working"}
 						<p role="status">{$t("memoryReview.working")}</p>
 					{:else if review.status === "held"}
@@ -257,9 +257,9 @@ function scopeLabel(
 					{#if error}
 						<p role="alert">{$t(error)}</p>
 						{#if error === "memoryReview.error" && attempt}
-							<button type="button" class="btn-secondary memory-button" disabled={busy} onclick={() => attempt && void submit(attempt)}>{$t("memoryReview.retry")}</button>
+							<button type="button" class="btn-secondary btn-sm btn-touch memory-button" disabled={busy} onclick={() => attempt && void submit(attempt)}>{$t("memoryReview.retry")}</button>
 						{:else}
-							<button type="button" class="btn-secondary memory-button" disabled={busy} onclick={() => { error = null; void load(); }}>{$t("memoryReview.retry")}</button>
+							<button type="button" class="btn-secondary btn-sm btn-touch memory-button" disabled={busy} onclick={() => { error = null; void load(); }}>{$t("memoryReview.retry")}</button>
 						{/if}
 					{/if}
 					{#if feedback}<p role="status">{$t(feedback)}</p>{/if}
@@ -278,18 +278,18 @@ function scopeLabel(
 									{#if editing === candidate.id}
 										<label>
 											{$t("memoryNew.statement")}
-											<textarea bind:this={editor} bind:value={draft} disabled={actionBlocked} maxlength={16000} rows="3"></textarea>
+											<textarea class="textarea" bind:this={editor} bind:value={draft} disabled={actionBlocked} maxlength={16000} rows="3"></textarea>
 										</label>
 										<div class="memory-quarantine-buttons">
-											<button type="button" class="btn-primary memory-button" disabled={actionBlocked || !draft.trim()} onclick={() => void submit({ action: "resolve", decision: "keep", id: candidate.id, text: draft.trim() })}>{$t("memoryReview.saveEdit")}</button>
-											<button type="button" class="btn-secondary memory-button" disabled={actionBlocked} onclick={() => { editing = null; draft = ""; }} >{$t("memoryNew.cancel")}</button>
+											<button type="button" class="btn-primary btn-sm btn-touch memory-button" disabled={actionBlocked || !draft.trim()} onclick={() => void submit({ action: "resolve", decision: "keep", id: candidate.id, text: draft.trim() })}>{$t("memoryReview.saveEdit")}</button>
+											<button type="button" class="btn-secondary btn-sm btn-touch memory-button" disabled={actionBlocked} onclick={() => { editing = null; draft = ""; }} >{$t("memoryNew.cancel")}</button>
 										</div>
 									{:else}
 										<p class="memory-quarantine-text">{candidate.text}</p>
 										<div class="memory-quarantine-buttons">
-											<button type="button" class="btn-primary memory-button" disabled={actionBlocked} onclick={() => void submit({ action: "resolve", decision: "keep", id: candidate.id })}>{$t("memoryReview.keep")}</button>
-											<button type="button" class="btn-secondary memory-button" disabled={actionBlocked} onclick={() => void beginEdit(candidate)}>{$t("memoryReview.edit")}</button>
-											<button type="button" class="btn-ghost memory-button" disabled={actionBlocked} onclick={() => void submit({ action: "resolve", decision: "discard", id: candidate.id })}>{$t("memoryReview.discard")}</button>
+											<button type="button" class="btn-primary btn-sm btn-touch memory-button" disabled={actionBlocked} onclick={() => void submit({ action: "resolve", decision: "keep", id: candidate.id })}>{$t("memoryReview.keep")}</button>
+											<button type="button" class="btn-secondary btn-sm btn-touch memory-button" disabled={actionBlocked} onclick={() => void beginEdit(candidate)}>{$t("memoryReview.edit")}</button>
+											<button type="button" class="btn-ghost btn-sm btn-touch memory-button" disabled={actionBlocked} onclick={() => void submit({ action: "resolve", decision: "discard", id: candidate.id })}>{$t("memoryReview.discard")}</button>
 										</div>
 									{/if}
 								</li>
@@ -307,7 +307,7 @@ function scopeLabel(
 									{:else if approval.status === "failed"}
 										<p>{$t("memoryReview.keepFailed")}</p>
 										{#if approval.retryable}
-											<button type="button" class="btn-secondary memory-button" disabled={actionBlocked} onclick={() => void submit({action:"retry", id:approval.id})}>{$t("memoryReview.retryKeep")}</button>
+											<button type="button" class="btn-secondary btn-sm btn-touch memory-button" disabled={actionBlocked} onclick={() => void submit({action:"retry", id:approval.id})}>{$t("memoryReview.retryKeep")}</button>
 										{/if}
 									{:else}
 										<p role="status">{$t(preparing ? "memoryReview.keepPrepared" : "memoryReview.keepReady")}</p>

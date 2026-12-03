@@ -312,11 +312,6 @@ function handleKeydown(event: KeyboardEvent): void {
 		transform: scale(var(--inv)) translate(-50%, calc(-100% - 60px - var(--lift, 0px)));
 	}
 
-	.selection-overflow {
-		background: var(--surface-overlay);
-		box-shadow: var(--shadow-md);
-	}
-
 	.pill {
 		display: flex;
 		align-items: center;

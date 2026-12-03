@@ -262,9 +262,6 @@ function handleKeydown(event: KeyboardEvent) {
 	}
 
 	.compact-remove {
-		min-width: 28px;
-		min-height: 28px;
-		padding: 0.25rem;
 		margin: 0;
 	}
 

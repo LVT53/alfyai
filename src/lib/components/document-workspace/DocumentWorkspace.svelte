@@ -2282,7 +2282,7 @@ $effect(() => {
 							{@const menuLabel = $t('artifacts.delete.rowMenu', { title: getDocumentTitle(item) })}
 							<button
 								type="button"
-								class="btn-icon-bare artifact-row-menu-button"
+								class="btn-icon-bare btn-touch artifact-row-menu-button"
 								data-testid={`artifact-row-menu-${item.id}`}
 								aria-haspopup="menu"
 								aria-label={menuLabel}
@@ -2721,7 +2721,7 @@ $effect(() => {
 			{@const deleteLabel = $t(`artifacts.delete.button.${activeArtifactKind}` as I18nKey)}
 			<button
 				type="button"
-				class="btn-icon-bare workspace-delete-button"
+				class="btn-icon-bare is-danger btn-touch workspace-delete-button"
 				data-testid="artifact-delete-button"
 				onclick={() => (deleteConfirmOpen = true)}
 				aria-haspopup="dialog"
@@ -2851,7 +2851,7 @@ $effect(() => {
 							{#if canJumpToSource(activeDocument)}
 								<button
 									type="button"
-									class="workspace-title workspace-title-link"
+									class="link link--muted workspace-title workspace-title-link"
 									onclick={() => onJumpToSource?.(activeDocument)}
 									title={$t('documentWorkspace.viewSourceMessage')}
 								>
@@ -3063,7 +3063,7 @@ $effect(() => {
 						{#if canJumpToSource(activeDocument)}
 							<button
 								type="button"
-								class="workspace-title workspace-title-link"
+								class="link link--muted workspace-title workspace-title-link"
 								onclick={() => onJumpToSource?.(activeDocument)}
 								title={$t('documentWorkspace.viewSourceMessage')}
 							>
@@ -3275,10 +3275,6 @@ $effect(() => {
 
 	.workspace-file-back {
 		flex: none;
-		display: inline-flex;
-		align-items: center;
-		gap: 0.125rem;
-		padding-inline: 0.25rem;
 		white-space: nowrap;
 	}
 
@@ -3292,7 +3288,7 @@ $effect(() => {
 		}
 	}
 
-	.workspace-title {
+	div.workspace-title {
 		display: inline-flex;
 		align-items: center;
 		gap: 0.38rem;
@@ -3334,21 +3330,6 @@ $effect(() => {
 		gap: 0.8rem;
 		min-width: 0;
 		margin-top: 0.22rem;
-	}
-
-	.workspace-title-link {
-		cursor: pointer;
-	}
-
-	.workspace-title-link:hover,
-	.workspace-title-link:focus-visible {
-		color: var(--text-primary);
-	}
-
-	.workspace-title-link:focus-visible {
-		border-radius: 0.25rem;
-		outline: 2px solid color-mix(in srgb, var(--focus-ring) 70%, transparent 30%);
-		outline-offset: 0.18rem;
 	}
 
 	.workspace-title-source-icon {
@@ -3405,22 +3386,6 @@ $effect(() => {
 		flex-shrink: 0;
 	}
 
-	.workspace-mobile-documents-button {
-		gap: 0.16rem;
-		min-width: 2.45rem;
-		color: var(--icon-muted);
-		transition:
-			background-color 160ms ease,
-			color 160ms ease,
-			transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
-	}
-
-	.workspace-mobile-documents-button:hover,
-	.workspace-mobile-documents-button[aria-expanded="true"] {
-		background: color-mix(in srgb, var(--surface-elevated) 78%, var(--surface-page) 22%);
-		color: var(--text-primary);
-	}
-
 	.workspace-mobile-documents-button:hover {
 		transform: translateY(-1px);
 	}
@@ -3432,25 +3397,11 @@ $effect(() => {
 		line-height: 1;
 	}
 
-	.workspace-expand-button {
-		color: var(--icon-muted);
-	}
-
-	.workspace-expand-button:hover {
-		color: var(--text-primary);
-	}
-
 	/* Wave 2.5 Step 8: the header's Comments button — a plain icon button with
 	   an overlaid open-thread badge, the same shape the mockup's own
 	   `.btn-icon .count` uses. */
 	.workspace-comments-button {
 		position: relative;
-	}
-
-	.workspace-note-button {
-		width: auto;
-		gap: var(--space-xs);
-		padding-inline: var(--space-xs);
 	}
 
 	.workspace-note-label {
@@ -3468,10 +3419,6 @@ $effect(() => {
 
 	/* Pressed = the comments are showing. The mockup's own `.btn-icon.is-on`:
 	   a quiet tint and the primary icon colour, no border. */
-	.workspace-comments-button[aria-pressed='true'] {
-		background-color: var(--surface-elevated);
-		color: var(--icon-primary);
-	}
 
 	.workspace-comments-count {
 		position: absolute;
@@ -3712,31 +3659,6 @@ $effect(() => {
 	}
 
 	/* Polish G2-A: the row's overflow and the header's trash button. */
-	.artifact-row-menu-button {
-		display: grid;
-		place-items: center;
-		width: 2rem;
-		height: 2rem;
-		border-radius: var(--radius-md);
-		color: var(--icon-muted);
-	}
-
-	.artifact-row-menu-button:hover,
-	.artifact-row-menu-button:global([aria-expanded='true']) {
-		background: var(--surface-elevated);
-		color: var(--text-primary);
-	}
-
-	.workspace-delete-button:hover {
-		color: var(--danger);
-	}
-
-	@media (hover: none) and (pointer: coarse) {
-		.artifact-row-menu-button {
-			width: 44px;
-			height: 44px;
-		}
-	}
 
 	.artifact-panel-list-body {
 		flex: 1 1 auto;

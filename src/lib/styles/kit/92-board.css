@@ -187,3 +187,16 @@
 	outline: 2px solid var(--focus-ring);
 	outline-offset: 2px;
 }
+
+/* The board's ink palette sits on a drawn surface of any colour. */
+.swatch.swatch--ink {
+	display: block;
+	width: 18px;
+	height: 18px;
+	border: 1.5px solid var(--surface-page);
+	border-radius: var(--radius-full);
+	box-shadow: 0 0 0 1px var(--border-default);
+}
+.is-on > .swatch--ink {
+	box-shadow: 0 0 0 2px var(--text-primary);
+}
