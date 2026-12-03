@@ -6,7 +6,7 @@ Use the review build with a test account, a test admin account, and disposable c
 
 - [ ] **K1 · Buttons and focus.** In light and dark, inspect a primary button, a secondary button, and a Delete confirmation. Look for solid clay, soft grey, and solid red respectively. Tab to see the focus ring and check 44 px phone buttons.
 - [ ] **K2 · Fields.** Focus a Settings field and look for the soft fill to change to the page colour. Tab to the password visibility button. On a phone, focus a field and verify the page stays at its current zoom.
-- [ ] **K3 · Choice controls.** Open **Settings › Profile › Appearance**. Select a theme and look for the raised option. Turn a switch off and check its track stays visible. On a phone, check that the choice track fills the row and its options are 44 px tall.
+- [ ] **K3 · Choice controls.** Open **Settings › Preferences › Appearance**. Select a theme and look for the raised option. Turn a switch off and check its track stays visible. On a phone, check that the choice track fills the row and its options are 44 px tall.
 - [ ] **K4 · Menus and sheets.** Open a chat’s **⋯**, a project’s **⋯**, and the Knowledge Base bulk **Move** menu. Check the same inset hover treatment. Press Escape and check focus returns. On a phone, look for sheets with 44 px rows.
 - [ ] **K5 · Dialogs.** Choose **Delete** on a test chat. Check that the rounded dialog focuses **Cancel** and shows solid red **Delete**. Open a form dialog on a phone and check it opens as a sheet.
 - [ ] **K6 · Toasts.** Use a failed rename fixture. Check that **Try again** and the close button are easy to reach and sit level with the toast text.
@@ -79,7 +79,7 @@ Use the review build with a test account, a test admin account, and disposable c
 - [ ] **H3 · Private processing default.** On a new account, open **Settings › Connections** and check **Keep connected data on AlfyAI's own model** is on. On an existing account saved off, reload and check it stays off. Ask a connected-calendar question with a cloud model selected. **Evidence.** Check the recorded trace for routing through AlfyAI’s own model.
 - [ ] **H4 · Disconnect.** Disconnect a test Google connection. Check the revocation toast and verify AlfyAI disappears from Google’s **Third-party access**. **Evidence.** The recorded local Google verification uses a stub.
 - [ ] **H5 · OwnTracks.** Connect as a test member with no OwnTracks user assignment. Check **OwnTracks** lists no devices and tells the member to ask the admin. After a test assignment and reconnect, check only the assigned devices are shown.
-- [ ] **H6 · Deletion and export.** Delete a disposable chat, then look for its title in **Administration › Analytics** and check it is gone. Request the full export in **Settings › Data & privacy** and verify your test pictures are inside. This deletion check applies to new explicit removals.
+- [ ] **H6 · Deletion and export.** Delete a disposable chat, then look for its title in **Administration › Analytics** and check it is gone. Request the full export in **Settings › Data & privacy** and verify your test pictures are inside.
 
 ## Release evidence
 

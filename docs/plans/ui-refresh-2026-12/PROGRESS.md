@@ -34,7 +34,7 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | S12. Knowledge Base: rows, selection, Table view | done | c84dc98e2; integrated 327e6eaae | 291 focused units, check 0/0. Selection and server-backed sorting verified at 1440/390. Four delete cases fixed and three Documents/Pictures browser regressions passed on the integrated build. | — |
 | S13. Model chip and model guide | done | a2af1b2f5; integrated 0b00f84fc | 601 focused tests and check 0/0. Grouped gate run-XjfCX5: spotlight count and keyboard sequence still expect the pre-S13 guide. Assertions corrected in 3ca70a2b4, integrated 6f05dbd2f. Four focused unit tests passed; corrected keyboard case passed in run-LFqhmW. | — |
 | S14. Room used: the Meter card | done | 279347473, 4cee7339a; merged 948919c51 | Check 0/0, migration + build passed, 555 focused units and 27 Chromium cases. | — |
-| S15. Composer: field, chip row, Send and Stop | building | — | Lane D, port 4700. | — |
+| S15. Composer: field, chip row, Send and Stop | done | 41e534f45, integrated bf3828d7e | Toolbar, keyboard and narrow-layout checks. Final integration also covers mobile 44px Send and Tools and deterministic keyboard focus return. Deletion inventory below. | — |
 | S16. Composer menus, trays and follow-ups | done | fe390da3a; merged c89f0e5d3 | Check 0/0, 450 focused units, build, eight Chromium cases passed. | — |
 | S17. Chat errors in the thread, and the drop area | done | c368b6e49, 739f685f6, 7b9e8ccf7; merged 6731fb5d0 | Inline error, offline send-once and drop passed focused units/browser. Phone group comparison found S16 portalled menu teardown removed sibling controls. Focused Chromium proves controls and focus survive Escape/touch dismissal after 7b9e8ccf7. Keep retains the partial in-session, without sending or claiming persistence. | — |
 | S18. File card in chat | done | c19e9984d; merged 36fd9cd6c | Check 0/0; 11 affected suites passed across focused runs. Phone 44px targets covered by release spec. | — |
@@ -63,7 +63,7 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | H5. OwnTracks: only your own devices | done | 98d039df2 | 231 unit tests, 3 Chromium cases, check 0/0, migrations/build/Fallow passed. Removed unfiltered recorder queries, ownership-only binding helpers, stale home overwrite and NUL separator. | Existing connections need assignment and reconnect; labels/home survive. Recorder stubbed. |
 | H6. What is deleted is gone, and the words are true | done | 63e4226eb | 372 focused tests, 2 Chromium cases, 0/0 check, clean build/Fallow/migrations/db:prepare. Removed Sentry replay options/config, title snapshot writes, terminal expired payloads, stale dialog/archive claims and removed-memory journal/cache text. | New explicit removals redact their own records. Historical completed removals and ambiguous independent evidence remain. R22 draft awaits approval and production retention confirmation. |
 | Z1. The rules, and the check | done | a91a62f47 | 50 focused tests, check 0/0, targeted Biome/TS passed. Added/stale baseline probes failed as expected. Baseline 721 across 69 files: 590 restyles, 92 reserved-class definitions, 39 hex, zero dialogs/layers. Folded duplicate X1 detector loop into full scan and replaced first-media-block assumption. | — |
-| Z2. Sweep and release gate | verifying | 452403f2d, 33e41c733, d20282d0c; integration c52a7824a | Sweep removed 532/721 findings; 189 remaining with rationales in Z2-SWEEP.md. Release gate at /private/tmp/alfyai-ui-refresh-release-c52a7824 port 4500. Final visual matrix underway. | P4 retains published text. |
+| Z2. Sweep and release gate | verifying | 452403f2d, 33e41c733, d20282d0c; integration c52a7824a | Sweep removed 534/721 findings. The 187 remaining are accounted for in Z2-SWEEP.md. Integrated candidate 8c0a5427d under full release and visual verification, port 4500; all prior runs detailed below. | P4 retains published text. |
 
 ## Home ownership until S22
 
@@ -92,7 +92,7 @@ On the integrated K8 revision the validator reported 5,650 keys per language, 10
 
 ## Parallel delivery order (owner update)
 
-At most three active agents. Allocate slice owners separate worktrees, branches and gate port ranges. H1 is independent server work and starts alongside X1 now that K1–K8 have passed. After X1 and X2, fill lanes A, B and C first; then D, E, G and the rest of H as dependencies clear. Keep lane F last (D1–D5 then B1–B5). Merge and verify one finished slice at a time on `codex/ui-refresh`. S22 still waits for S2, S3, S15 and S16; Z1/Z2 remain the final sweep.
+Original three-agent limit superseded by lean mode. At most two active agents. Allocate slice owners separate worktrees, branches and gate port ranges. H1 is independent server work and starts alongside X1 now that K1–K8 have passed. After X1 and X2, fill lanes A, B and C first; then D, E, G and the rest of H as dependencies clear. Keep lane F last (D1–D5 then B1–B5). Merge and verify one finished slice at a time on `codex/ui-refresh`. S22 still waits for S2, S3, S15 and S16; Z1/Z2 remain the final sweep.
 
 Completed parallel run based on `9346e4f49`:
 - X1, `codex/ui-refresh-x1`, `~/.codex/worktrees/ui-refresh-x1/alfyai`, gate 4400. Undo/upload race under review; popup baseline evidence `/private/tmp/alfyai-x1-visual/baseline.jsonl`.
