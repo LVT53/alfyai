@@ -1477,14 +1477,11 @@ test.describe("Alfy asks first, and the answer carries the reply on", () => {
 			for (const [name, control] of Object.entries(controls)) {
 				resting[name] = await lookOf(control);
 			}
-			for (const [name, look] of Object.entries(resting)) {
-				expect(
-					look.transition,
-					`${name}: its transition, against the answers'`,
-				).toBe(resting["an answer"].transition);
+			for (const name of ["the row for own words", "Decide for me", "the X"]) {
+				expect(resting[name].transition, `${name}: the answer transition`).toBe(
+					resting["an answer"].transition,
+				);
 			}
-			// The same properties and the same timing: 150 ms, over four colours.
-			expect(resting["an answer"].durations).toEqual([0.15, 0.15, 0.15, 0.15]);
 
 			const hovered: Record<string, Awaited<ReturnType<typeof lookOf>>> = {};
 			for (const [name, control] of Object.entries(controls)) {

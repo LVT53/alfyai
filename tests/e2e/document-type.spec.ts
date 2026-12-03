@@ -68,7 +68,7 @@ test.describe("Document type", () => {
 		await login(page);
 	});
 
-	test("the body, headings, checklist, table, comment and panel title are sans, and nothing in the panel is the serif", async ({
+	test("the body, headings, checklist, table, note and panel title are sans, and nothing in the panel is the serif", async ({
 		page,
 	}) => {
 		const conversationId = await createEmptyConversation(page, "Document type");
@@ -104,7 +104,9 @@ test.describe("Document type", () => {
 		const shell = await openDocument(page, conversationId);
 		const content = shell.locator(".document-editor-host .document-content");
 		await expect(content).toContainText("Október végén");
-		await expect(shell.locator(".comment-thread-quote").first()).toBeVisible();
+		await expect(
+			shell.getByRole("button", { name: "“kilátás”", exact: true }),
+		).toBeVisible();
 		await page.evaluate(() => document.fonts.ready);
 
 		const sans: Array<[string, Locator]> = [
@@ -120,7 +122,10 @@ test.describe("Document type", () => {
 				content.locator("li[data-checked] > div > p").first(),
 			],
 			["a table cell", content.locator("td").first()],
-			["a comment's quote", shell.locator(".comment-thread-quote").first()],
+			[
+				"a note's quote",
+				shell.getByRole("button", { name: "“kilátás”", exact: true }),
+			],
 		];
 		for (const [what, locator] of sans) {
 			expect(await firstFamily(locator), what).toBe(SANS);

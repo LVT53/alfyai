@@ -305,7 +305,8 @@ test.describe("The panel header follows the item the panel shows (D1)", () => {
 		await list.getByRole("button", { name: /^Alpha, Document/ }).click();
 		await expectControls("Alpha", "the first Document");
 
-		await shell.locator(".artifact-panel-header-crumb").click();
+		await shell.locator(".workspace-close-button").click();
+		await page.getByTestId("artifact-count-button-compact").click();
 		await expect(list).toBeVisible();
 		await list.getByRole("button", { name: /^Beta, Document/ }).click();
 		await expectControls("Beta", "the second Document");

@@ -257,11 +257,14 @@ test.describe("Conversation list refresh on tab/window focus", () => {
 		// Get the sidebar scroll container (the first element that actually
 		// overflows vertically).
 		const sidebar = page
-			.locator("aside.transitions-enabled .overflow-y-auto")
+			.getByTestId("sidebar-scroll")
 			.filter({ has: page.getByTestId("conversation-item") })
 			.first();
 		await expect(sidebar).toBeVisible();
-		await expect(page.getByTestId("conversation-item").first()).toBeVisible();
+		await sidebar.getByRole("button", { name: /^Show more/ }).click();
+		await expect
+			.poll(() => sidebar.evaluate((el) => el.scrollHeight - el.clientHeight))
+			.toBeGreaterThan(0);
 
 		// Scroll down to a position the container can actually hold.
 		const scrollPositionBefore = await sidebar.evaluate((el) => {

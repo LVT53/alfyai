@@ -718,15 +718,10 @@ describe("SearchModal", () => {
 			render(SearchModal, { props: { isOpen: true } });
 			await screen.findByTestId("search-result-count");
 			for (const id of ["memory", "documents", "apps"]) {
-				expect(screen.getByTestId(`search-scope-${id}`)).toHaveAttribute(
-					"aria-disabled",
-					"true",
-				);
+				expect(screen.getByTestId(`search-scope-${id}`)).toBeDisabled();
 			}
 			for (const id of ["all", "chats", "media"]) {
-				expect(screen.getByTestId(`search-scope-${id}`)).not.toHaveAttribute(
-					"aria-disabled",
-				);
+				expect(screen.getByTestId(`search-scope-${id}`)).toBeEnabled();
 			}
 		});
 

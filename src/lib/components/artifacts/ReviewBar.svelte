@@ -335,8 +335,10 @@ let {
 		.changes-title-wide,
 		.changes-summary { display: none; }
 		.changes-title-short { display: inline; }
-		.is-document .review-bar-actions button,
-		.is-document .review-bar-nav button { min-height: 44px; }
+		.review-bar :is(.review-bar-nav, .review-bar-actions, .changes-notices) button {
+			min-width: 44px;
+			min-height: 44px;
+		}
 	}
 
 </style>

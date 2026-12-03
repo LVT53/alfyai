@@ -571,5 +571,9 @@ onMount(() => {
 		.tour-actions {
 			margin-left: auto;
 		}
+
+		.tour-actions button {
+			min-height: 44px;
+		}
 	}
 </style>

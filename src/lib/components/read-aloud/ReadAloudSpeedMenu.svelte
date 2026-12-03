@@ -89,11 +89,11 @@ function pick(value: number) {
 	/* The widest speed, unseen in the same cell, sizes the chip: it never changes
 	   width with the speed, so the scrubber's notches never move. */
 	.read-aloud-speed-label,
-	.read-aloud-speed-chip::after {
+	.read-aloud-speed-chip::before {
 		grid-area: 1 / 1;
 	}
 
-	.read-aloud-speed-chip::after {
+	.read-aloud-speed-chip::before {
 		content: attr(data-widest);
 		visibility: hidden;
 	}

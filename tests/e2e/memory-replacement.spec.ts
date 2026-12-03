@@ -175,7 +175,9 @@ test("acknowledged removal remains excluded when its cleanup warning is dismisse
 		page.getByRole("button", { name: "Remove", exact: true }),
 	).toBeDisabled();
 	await expect(
-		page.getByText("This memory is no longer used. Cleanup is still pending."),
+		page
+			.locator(".memory-status")
+			.getByText("This memory is no longer used. Cleanup is still pending."),
 	).toBeVisible();
 });
 test("Edit and Remove actions stay reachable on a short screen", async ({

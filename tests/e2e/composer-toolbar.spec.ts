@@ -332,7 +332,10 @@ test.describe("Composer — a short window with the composer at the bottom", () 
 
 		// Portalled, and measured — not an offset from the composer.
 		await expect(
-			menu.evaluate((element) => element.parentElement?.tagName ?? ""),
+			menu.evaluate(
+				(element) =>
+					element.closest(".menu-layer")?.parentElement?.tagName ?? "",
+			),
 		).resolves.toBe("BODY");
 
 		// Every row is reachable: the menu scrolls inside itself rather than
@@ -348,7 +351,7 @@ test.describe("Composer — a short window with the composer at the bottom", () 
 		await openMenuAtBottom(page, CONVERSATION_ID);
 		const row = page.getByTestId("model-selector-trigger");
 		await expect(row).toHaveAttribute("aria-haspopup", "dialog");
-		await expect(row.locator(".menu-row__icon")).toBeVisible();
+		await expect(row.locator(".menu-icon")).toBeVisible();
 		const guide = page.getByRole("dialog", {
 			name: "Which model should I use?",
 		});
@@ -588,7 +591,10 @@ test.describe("Composer — phone sheets", () => {
 		// viewport's bottom edge, not wherever the composer happens to be.
 		await expectPinnedToViewportBottom(menu);
 		await expect(
-			menu.evaluate((element) => element.parentElement?.tagName ?? ""),
+			menu.evaluate(
+				(element) =>
+					element.closest(".menu-layer")?.parentElement?.tagName ?? "",
+			),
 		).resolves.toBe("BODY");
 
 		// The bar keeps its 44px targets.

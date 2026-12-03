@@ -187,7 +187,7 @@ test.describe("History while a chat turn writes", () => {
 				page.getByText(AI_SMOKE_EDIT_ARTIFACT_FINAL_TEXT),
 			).toBeVisible({ timeout: 30_000 });
 			await expect(options).toHaveCount(3, { timeout: 15_000 });
-			await expect(options.first()).toContainText("Waiting for you");
+			await expect(options.first()).toContainText("Alfy changed 1 part");
 
 			// The question says what happened. It does not stay a plain "Restore?" over a
 			// history that is not the one the reader decided on.

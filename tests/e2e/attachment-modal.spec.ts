@@ -68,10 +68,13 @@ test.describe("Attachment workspace preview", () => {
 
 		const workspace = await openAttachmentWorkspace(page);
 		await expect(workspace).toBeVisible({ timeout: 5000 });
-		await expect(workspace).toContainText(
-			/failed|error|not\s*found|not.*available/i,
-			{ timeout: 10000 },
-		);
+		await expect(workspace.getByText("Couldn't open this file.")).toBeVisible();
+		await expect(
+			workspace.getByRole("button", { name: "Try again" }),
+		).toBeVisible();
+		await expect(
+			workspace.getByRole("link", { name: "Download instead" }),
+		).toBeVisible();
 	});
 
 	test("workspace closes via the close control", async ({ page }) => {

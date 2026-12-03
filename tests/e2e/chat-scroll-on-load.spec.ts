@@ -321,9 +321,20 @@ test.describe("chat scroll — opening a conversation", () => {
 			// is a client-side navigation, not a document load.
 			await page.goto("/", { waitUntil: "domcontentloaded" });
 			await waitForHydration(page);
-			const link = page.locator(`a[href="/chat/${conversationId}"]`).first();
-			await expect(link).toBeVisible({ timeout: 15000 });
-			await link.click();
+			if (viewport.width < 1024) {
+				await page.locator(".mobile-sidebar-toggle").click();
+				await expect(page.locator("aside.sidebar-panel")).toHaveClass(
+					/translate-x-0/,
+				);
+				await waitForMotionToSettle(page);
+			} else {
+				await ensureSidebarExpanded(page);
+			}
+			const row = page.locator(
+				`[data-testid="conversation-item"][data-conversation-id="${conversationId}"]`,
+			);
+			await expect(row).toBeVisible();
+			await row.click();
 			await page.waitForURL(`**/chat/${conversationId}`);
 
 			await waitForThreadRendered(page, label);

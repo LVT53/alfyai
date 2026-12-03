@@ -95,7 +95,7 @@ test.describe("The panel's names (review 276-279)", () => {
 		).toBeVisible();
 		const list = page.getByTestId("artifact-panel-list");
 		const row = list.getByRole("button", {
-			name: /^Bécsi utazás, Dokumentum, 1 fül, [^,]+, 1 módosítás vár rád$/,
+			name: /^Bécsi utazás, Dokumentum, 1 fül, [^,]+$/,
 		});
 		await expect(row).toBeVisible();
 

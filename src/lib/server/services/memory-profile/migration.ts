@@ -539,10 +539,15 @@ export async function prepareMemoryMigration(
 						outcome: "accepted",
 						replayOriginActionId: action.id,
 						replayOrder: order,
-						before: original.before,
+						before: original.redactedRemoval ? "" : original.before,
 						sourceIds,
 						facts: [],
-						plan: original.plan,
+						plan: original.redactedRemoval
+							? { forget: [], replace: [], preserve: [] }
+							: original.plan,
+						redactedRemoval: original.redactedRemoval,
+						removedBefore: original.removedBefore,
+						removedPhrases: original.removedPhrases,
 						// An existing assertion can only support replay in its own bank.
 						addedSourceId:
 							correction?.bankId === bankId && correction.state === "accepted"
@@ -557,7 +562,7 @@ export async function prepareMemoryMigration(
 							epoch: inventory.epoch,
 							requestId,
 							kind: edit ? "migration_edit" : "migration_remove",
-							previousText: original.before,
+							previousText: original.redactedRemoval ? null : original.before,
 							text: edit ? action.text : null,
 							intentJson: JSON.stringify(intent),
 							exclusionAcknowledged: true,

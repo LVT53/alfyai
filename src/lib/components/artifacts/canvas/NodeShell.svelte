@@ -665,12 +665,12 @@ function reportBroken(error: unknown): void {
 	:global(.canvas-resize::after) {
 		content: "";
 		position: absolute;
-		inset: calc(4px - var(--hit, 12px) * var(--canvas-inv-zoom, 1));
+		inset: calc(4px - var(--canvas-resize-hit-radius, 12px) * var(--canvas-inv-zoom, 1));
 	}
 
 	@media (pointer: coarse) {
 		:global(.canvas-resize) {
-			--hit: 22px;
+			--canvas-resize-hit-radius: 22px;
 		}
 
 		:global(.canvas-anchor--shown::after) {

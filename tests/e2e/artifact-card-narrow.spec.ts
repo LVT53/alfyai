@@ -578,22 +578,13 @@ const ENGLISH: Words = {
 	cannotRegenerate: /It can't be regenerated/,
 };
 
-/**
- * What a settled chat shows. The pills arrive after the cards: the persisted
- * count of the pending Document with the conversation detail, and the reviewed
- * Document's "Átnézve" only once the panel has opened it (the open body reports
- * its review state), so a card measured earlier is measured twice. The one
- * Regenerate that cannot work is pressed with a real click, so its card says why.
- */
+/** Wait for the settled card states before measuring their layout. */
 async function waitForTheCardsToSettle(
 	page: Page,
 	words: Words,
-	options: { panelOpen: boolean } = { panelOpen: true },
 ): Promise<void> {
-	if (options.panelOpen) {
-		await expect(card(page, TITLES.reviewed).locator(".pill")).toHaveCount(1);
-	}
-	await expect(card(page, TITLES.pending).locator(".pill")).toHaveCount(1);
+	await expect(card(page, TITLES.reviewed).locator(".pill")).toHaveCount(0);
+	await expect(card(page, TITLES.pending).locator(".pill")).toHaveCount(0);
 	await expect(card(page, TITLES.canvas)).toContainText(words.threeBlocks);
 	await expect(
 		card(page, TITLES.deleted).getByTestId("artifact-card-regenerate"),
@@ -858,11 +849,11 @@ test.describe("the in-chat artifact card at a docked panel's narrow chat column"
 			await expectEveryCardOnItsOwnRow(page, `at ${width} px`);
 
 			// What a screen reader says is what the card shows, in the order it
-			// shows it: the title, the kind and facts, the pill, then the action.
+			// shows it: the title, the kind and facts, then the action.
 			await expect(
 				card(page, TITLES.pending).getByTestId("artifact-card-head"),
 			).toHaveAccessibleName(
-				/Packing list.*Dokumentum · 1 fül.*szerkesztve.*1 módosítás vár rád.*Átnézés/,
+				/Packing list.*Dokumentum · 1 fül.*szerkesztve.*Megnyitás/,
 			);
 
 			// What a hover paints on the head and on the action's words (shots only).
@@ -890,7 +881,7 @@ test.describe("the in-chat artifact card at a docked panel's narrow chat column"
 		await login(page);
 		const conversationId = await seedChat(page);
 		await openChatAndReload(page, conversationId);
-		await waitForTheCardsToSettle(page, HUNGARIAN, { panelOpen: false });
+		await waitForTheCardsToSettle(page, HUNGARIAN);
 		await shootBothSchemes(page, "wide-1440-hu");
 
 		for (const title of [TITLES.pending, TITLES.canvas, TITLES.app]) {
@@ -914,7 +905,7 @@ test.describe("the in-chat artifact card at a docked panel's narrow chat column"
 		await login(page);
 		const conversationId = await seedChat(page);
 		await openChatAndReload(page, conversationId);
-		await waitForTheCardsToSettle(page, HUNGARIAN, { panelOpen: false });
+		await waitForTheCardsToSettle(page, HUNGARIAN);
 		await shootBothSchemes(page, "phone-390-hu");
 
 		await expectEveryCardOnItsOwnRow(page, "at 390 px");
@@ -927,7 +918,7 @@ test.describe("the in-chat artifact card at a docked panel's narrow chat column"
 	// cards: narrower than their facts line and than a review pill. The line ends
 	// in an ellipsis before it wraps, and the pill's words wrap inside the card
 	// rather than run past its edge.
-	test("a tablet's docked column cuts the facts line with an ellipsis and keeps the pills inside the card (800 px, Hungarian)", async ({
+	test("a tablet's docked column cuts the facts line with an ellipsis and keeps the action inside the card (800 px, Hungarian)", async ({
 		page,
 	}) => {
 		await useHungarian();
