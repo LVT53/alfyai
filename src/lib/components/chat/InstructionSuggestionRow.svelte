@@ -62,7 +62,7 @@ let scopeName = $derived(
 	<span class="instruction-suggestion__actions">
 		<button
 			type="button"
-			class="instruction-suggestion__review"
+			class="btn-primary btn-sm"
 			disabled={dismissing}
 			onclick={() => onReview(suggestion)}
 		>
@@ -70,7 +70,7 @@ let scopeName = $derived(
 		</button>
 		<button
 			type="button"
-			class="instruction-suggestion__dismiss"
+			class="btn-ghost btn-sm"
 			disabled={dismissing}
 			onclick={() => onDismiss(suggestion)}
 		>
@@ -128,49 +128,6 @@ let scopeName = $derived(
 		align-items: center;
 		gap: 4px;
 		flex: 0 0 auto;
-	}
-
-	.instruction-suggestion__actions button {
-		border: 1px solid transparent;
-		border-radius: var(--radius-sm, 6px);
-		font-family: var(--font-sans);
-		font-size: var(--text-xs);
-		cursor: pointer;
-	}
-
-	.instruction-suggestion__review {
-		padding: 3px 10px;
-		border-color: var(--accent);
-		background: var(--accent);
-		color: var(--accent-contrast);
-	}
-
-	.instruction-suggestion__review:hover:not(:disabled),
-	.instruction-suggestion__review:focus-visible:not(:disabled) {
-		border-color: var(--accent-hover);
-		background: var(--accent-hover);
-	}
-
-	.instruction-suggestion__dismiss {
-		padding: 3px 6px;
-		background: transparent;
-		color: var(--text-muted);
-	}
-
-	.instruction-suggestion__dismiss:hover:not(:disabled),
-	.instruction-suggestion__dismiss:focus-visible:not(:disabled) {
-		color: var(--text-primary);
-		text-decoration: underline;
-	}
-
-	.instruction-suggestion__actions button:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
-	}
-
-	.instruction-suggestion__actions button:disabled {
-		cursor: default;
-		opacity: 0.6;
 	}
 
 	.instruction-suggestion__error {

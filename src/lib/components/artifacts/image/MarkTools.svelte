@@ -23,7 +23,7 @@ let {
 </script>
 
 {#if canContinue && onContinue}
-	<button type="button" class="mark-continue" data-testid="mark-continue" onclick={onContinue}>
+	<button type="button" class="btn-primary mark-continue" data-testid="mark-continue" onclick={onContinue}>
 		{$t('artifacts.image.panel.markContinue')}
 	</button>
 {/if}
@@ -42,25 +42,6 @@ let {
 </button>
 
 <style>
-	.mark-continue {
-		min-height: 44px;
-		padding: 0 0.875rem;
-		border: 0;
-		border-radius: var(--radius-md);
-		background: var(--accent);
-		color: var(--accent-contrast);
-		font-family: var(--font-sans);
-		font-size: 0.875rem;
-		font-weight: 600;
-		white-space: nowrap;
-		cursor: pointer;
-	}
-
-	.mark-continue:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
-	}
-
 	.image-body-mark {
 		display: inline-flex;
 		align-items: center;

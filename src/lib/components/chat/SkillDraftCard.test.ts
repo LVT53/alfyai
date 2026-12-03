@@ -55,9 +55,9 @@ describe("SkillDraftCard", () => {
 		expect(screen.getByText("review these meeting notes")).toBeInTheDocument();
 		expect(
 			screen.getByRole("button", { name: "Save private skill" }),
-		).toHaveClass("skill-draft-card__primary");
+		).toHaveClass("btn-primary");
 		expect(screen.getByRole("button", { name: "Dismiss draft" })).toHaveClass(
-			"skill-draft-card__secondary",
+			"btn-secondary",
 		);
 		expect(
 			screen.queryByRole("button", { name: "Publish skill" }),

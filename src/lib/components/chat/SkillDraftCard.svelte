@@ -110,10 +110,10 @@ let savedSkillHref = $derived(
 			<p class="skill-draft-card__error" role="alert">{actionError}</p>
 		{/if}
 		<div class="skill-draft-card__actions">
-			<button type="button" class="skill-draft-card__primary" disabled={busy} onclick={() => onSave?.(draft.id)}>
+			<button type="button" class="btn-primary" disabled={busy} onclick={() => onSave?.(draft.id)}>
 				{$t('skillDrafts.save')}
 			</button>
-			<button type="button" class="skill-draft-card__secondary" disabled={busy} onclick={() => onDismiss?.(draft.id)}>
+			<button type="button" class="btn-secondary" disabled={busy} onclick={() => onDismiss?.(draft.id)}>
 				{$t('skillDrafts.dismiss')}
 			</button>
 		</div>
@@ -268,67 +268,6 @@ let savedSkillHref = $derived(
 		line-height: 1.4;
 	}
 
-	.skill-draft-card__actions button {
-		border: 1px solid var(--border-default);
-		border-radius: 8px;
-		background: var(--surface-page);
-		padding: 0.45rem 0.65rem;
-		font-size: var(--text-sm);
-		font-weight: 600;
-		color: var(--text-primary);
-		cursor: pointer;
-		transition:
-			background-color var(--duration-standard) var(--ease-out),
-			border-color var(--duration-standard) var(--ease-out),
-			box-shadow var(--duration-standard) var(--ease-out),
-			color var(--duration-standard) var(--ease-out),
-			transform var(--duration-standard) var(--ease-out);
-	}
-
-	.skill-draft-card__actions button:disabled {
-		cursor: not-allowed;
-		opacity: 0.6;
-	}
-
-	.skill-draft-card__actions .skill-draft-card__primary {
-		border-color: var(--accent);
-		background: var(--accent);
-		color: var(--accent-contrast);
-	}
-
-	.skill-draft-card__actions .skill-draft-card__secondary {
-		border-color: color-mix(in srgb, var(--border-default) 82%, transparent 18%);
-		background: color-mix(in srgb, var(--surface-page) 78%, var(--surface-elevated) 22%);
-		color: var(--text-primary);
-	}
-
-	.skill-draft-card__actions button:hover:not(:disabled),
-	.skill-draft-card__actions button:focus-visible:not(:disabled) {
-		transform: translateY(-1px);
-	}
-
-	.skill-draft-card__actions .skill-draft-card__primary:hover:not(:disabled),
-	.skill-draft-card__actions .skill-draft-card__primary:focus-visible:not(:disabled) {
-		border-color: var(--accent-hover);
-		background: var(--accent-hover);
-	}
-
-	.skill-draft-card__actions .skill-draft-card__secondary:hover:not(:disabled),
-	.skill-draft-card__actions .skill-draft-card__secondary:focus-visible:not(:disabled) {
-		border-color: color-mix(in srgb, var(--accent) 42%, var(--border-default) 58%);
-		background: color-mix(in srgb, var(--accent) 12%, var(--surface-elevated) 88%);
-		color: var(--accent);
-	}
-
-	.skill-draft-card__actions button:focus-visible {
-		box-shadow: 0 0 0 2px color-mix(in srgb, var(--focus-ring) 36%, transparent 64%);
-		outline: none;
-	}
-
-	.skill-draft-card__actions button:active:not(:disabled) {
-		transform: translateY(0);
-	}
-
 	@media (max-width: 520px) {
 		.skill-draft-card {
 			gap: 0.65rem;
@@ -350,15 +289,5 @@ let savedSkillHref = $derived(
 			grid-template-columns: 1fr;
 		}
 
-		.skill-draft-card__actions button {
-			width: 100%;
-			min-height: 38px;
-		}
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.skill-draft-card__actions button {
-			transition: none;
-		}
 	}
 </style>

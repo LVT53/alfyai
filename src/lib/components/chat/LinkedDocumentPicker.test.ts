@@ -50,7 +50,7 @@ describe("LinkedDocumentPicker", () => {
 		expect(screen.queryByText("Annual report.pdf")).toBeNull();
 		const option = screen.getByRole("checkbox", { name: /Budget notes.md/i });
 		await fireEvent.click(option);
-		expect(option.closest("label")).toHaveClass("selected");
+		expect(option).toBeChecked();
 		await fireEvent.click(screen.getByRole("button", { name: "Add selected" }));
 
 		expect(apply).toHaveBeenCalledWith([
@@ -194,7 +194,7 @@ describe("LinkedDocumentPicker", () => {
 			onCancel: cancel,
 		});
 
-		await fireEvent.pointerDown(screen.getByRole("presentation"));
+		await fireEvent.click(screen.getByRole("button", { name: "Close", exact: true }));
 
 		expect(cancel).toHaveBeenCalledTimes(1);
 	});

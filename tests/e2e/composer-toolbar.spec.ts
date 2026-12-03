@@ -219,6 +219,22 @@ test.describe("Composer — desktop", () => {
 		);
 	});
 
+	test("centres the Library picker and closes its originating menu", async ({
+		page,
+	}) => {
+		await page.getByTestId("composer-tools-trigger").click();
+		await page.getByTestId("composer-menu-library").click();
+		const picker = page.getByRole("dialog", { name: "Add from your Library" });
+		await expect(picker).toBeVisible();
+		await expect(page.getByTestId("composer-tools-menu")).toBeHidden();
+		await waitForStableBoundingBox(picker);
+		const box = await picker.boundingBox();
+		const view = page.viewportSize();
+		if (!box || !view) throw new Error("Missing Library picker bounds");
+		expect(Math.abs(box.x + box.width / 2 - view.width / 2)).toBeLessThan(2);
+		expect(Math.abs(box.y + box.height / 2 - view.height / 2)).toBeLessThan(2);
+	});
+
 	test("only keyboard focus rings the compact field", async ({ page }) => {
 		const surface = page.locator(".composer-input-surface");
 		const toolbar = page.getByTestId("composer-toolbar");
@@ -689,7 +705,12 @@ test.describe("Composer — phone sheets", () => {
 		await expect(page.getByTestId("attachment-picker")).toBeVisible();
 		await page.getByTestId("attachment-picker-library").click();
 
-		const backdrop = page.locator(".linked-document-backdrop");
+		const picker = page.getByRole("dialog", { name: "Add from your Library" });
+		await expect(picker).toBeVisible();
+		const backdrop = page.locator(".layer").filter({ has: picker });
+		await expect(
+			picker.getByRole("button", { name: "Add selected" }),
+		).toHaveClass(/btn-primary/);
 		await expect(backdrop).toBeVisible();
 		await expect
 			.poll(async () => {
