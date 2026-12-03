@@ -26,13 +26,6 @@
 	"src/lib/components/artifacts/tour/illustrations/TourArtCanvas.svelte": [
 		["restyle", ".block-head", "fill"]
 	],
-	"src/lib/components/campaigns/CampaignModal.svelte": [
-		["restyle", ".layer-stage:has(.campaign-dialog)", "align-items"],
-		["restyle", ".layer-stage:has(.campaign-dialog)", "height"],
-		["restyle", ".layer-stage:has(.campaign-dialog)", "min-height"],
-		["restyle", ".layer-stage:has(.campaign-dialog)", "padding"],
-		["restyle", ".layer:has(.campaign-dialog)", "overflow"]
-	],
 	"src/lib/components/chat/ComposerToolbar.svelte": [
 		["restyle", ".model-chip", "max-width"]
 	],
@@ -263,24 +256,5 @@
 		["restyle", ".list-check", "min-width"],
 		["restyle", ".table td:has(.document-more)", "padding-inline"],
 		["restyle", ".table th:last-child", "padding-inline"]
-	],
-	"src/routes/(app)/settings/_components/SettingsProfileTab.svelte": [
-		[
-			"restyle",
-			".account-name-field:not(:has(.input-status.is-shown)) .input",
-			"padding-inline-end"
-		],
-		["restyle", ".skills-settings-link .setting-text > span", "display"]
-	],
-	"src/routes/(app)/settings/_components/SettingsSystemAnalytics.svelte": [
-		["restyle", ".analytics-header > :global(.period-nav)", "width"],
-		["restyle", ".block-head > *", "min-width"]
-	],
-	"src/routes/(app)/settings/_components/UserSkillsSettingsSurface.svelte": [
-		["restyle", ".helper-row .btn-secondary", "hyphens"],
-		["restyle", ".helper-row .btn-secondary", "overflow-wrap"],
-		["restyle", ".helper-row .btn-secondary", "white-space"],
-		["restyle", ".helper-row .list-trail", "padding-block-end"],
-		["restyle", ".helper-row .list-trail", "padding-inline-end"]
 	]
 }

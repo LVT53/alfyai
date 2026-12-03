@@ -22,7 +22,7 @@ import BoschHostedSetup from "./connections/BoschHostedSetup.svelte";
 //
 // The parent mounts this conditionally on `provider` being non-null, so every
 // open is a fresh instance and everything below takes a one-time snapshot.
-import { Check, Clock, ExternalLink, Loader, Ban } from "@lucide/svelte";
+import { Clock, ExternalLink, Loader, Ban } from "@lucide/svelte";
 import { onDestroy, onMount, untrack } from "svelte";
 import {
 	type ConnectionPublic,
@@ -896,22 +896,13 @@ const providerName = $derived(
 							{@const capabilityName = initialProvider === 'google' && capability === 'email' ? 'Gmail' : initialProvider === 'google' && capability === 'files' ? 'Google Drive' : initialProvider === 'google' && capability === 'tasks' ? 'Google Tasks' : $t(
 								`connections.capability.${capability}` as Parameters<typeof $t>[0],
 							)}
-							<label class="capability-choice">
-								<!-- The visible box is a styled span, so the real control keeps
-								     its own short accessible name rather than inheriting the
-								     label's name + description. -->
+							<label class="check">
 								<input
-									type="checkbox"
-									class="sr-only"
+									type="checkbox" class="checkbox"
 									aria-label={capabilityName}
 									{checked}
 									onchange={() => toggleCapability(capability)}
 								/>
-								<span class="capability-box" class:checked aria-hidden="true">
-									{#if checked}
-										<Check size={12} strokeWidth={3} />
-									{/if}
-								</span>
 								<span class="capability-copy">
 									<span class="capability-name">{capabilityName}</span>
 									<span class="capability-about">
@@ -922,9 +913,8 @@ const providerName = $derived(
 						{/each}
 					</fieldset>
 					{#if initialProvider === 'google' && canRequestGoogleCalendarEditing && !initialReconnectConnectionId && selectedCapabilities.has('calendar')}
-						<label class="capability-choice">
-							<input type="checkbox" class="sr-only" bind:checked={requestCalendarEditing} aria-label={$t('connections.google.optionalEditing')} />
-							<span class="capability-box" class:checked={requestCalendarEditing} aria-hidden="true">{#if requestCalendarEditing}<Check size={12} strokeWidth={3} />{/if}</span>
+						<label class="check">
+							<input type="checkbox" class="checkbox" bind:checked={requestCalendarEditing} aria-label={$t('connections.google.optionalEditing')} />
 							<span class="capability-copy">
 								<span class="capability-name">{$t('connections.google.optionalEditing')}</span>
 								<span class="capability-about">{$t('connections.google.optionalEditingAbout')}</span>
@@ -932,23 +922,20 @@ const providerName = $derived(
 						</label>
 					{/if}
 					{#if initialProvider === 'google' && gmailPilotEnabled && selectedCapabilities.has('email')}
-						<label class="capability-choice">
-							<input type="checkbox" class="sr-only" bind:checked={requestGmailEditing} aria-label={$t('connections.google.gmailManage')} />
-							<span class="capability-box" class:checked={requestGmailEditing} aria-hidden="true">{#if requestGmailEditing}<Check size={12} strokeWidth={3} />{/if}</span>
+						<label class="check">
+							<input type="checkbox" class="checkbox" bind:checked={requestGmailEditing} aria-label={$t('connections.google.gmailManage')} />
 							<span class="capability-copy"><span class="capability-name">{$t('connections.google.gmailManage')}</span><span class="capability-about">{$t('connections.google.gmailManageAbout')}</span></span>
 						</label>
 					{/if}
 					{#if initialProvider === 'google' && drivePilotEnabled && selectedCapabilities.has('files')}
-						<label class="capability-choice">
-							<input type="checkbox" class="sr-only" bind:checked={requestDriveEditing} aria-label={$t('connections.google.driveManage')} />
-							<span class="capability-box" class:checked={requestDriveEditing} aria-hidden="true">{#if requestDriveEditing}<Check size={12} strokeWidth={3} />{/if}</span>
+						<label class="check">
+							<input type="checkbox" class="checkbox" bind:checked={requestDriveEditing} aria-label={$t('connections.google.driveManage')} />
 							<span class="capability-copy"><span class="capability-name">{$t('connections.google.driveManage')}</span><span class="capability-about">{$t('connections.google.driveManageAbout')}</span></span>
 						</label>
 					{/if}
 					{#if initialProvider === 'google' && selectedCapabilities.has('tasks')}
-						<label class="capability-choice">
-							<input type="checkbox" class="sr-only" bind:checked={requestTasksEditing} aria-label={$t('connections.google.tasksManage')} />
-							<span class="capability-box" class:checked={requestTasksEditing} aria-hidden="true">{#if requestTasksEditing}<Check size={12} strokeWidth={3} />{/if}</span>
+						<label class="check">
+							<input type="checkbox" class="checkbox" bind:checked={requestTasksEditing} aria-label={$t('connections.google.tasksManage')} />
 							<span class="capability-copy"><span class="capability-name">{$t('connections.google.tasksManage')}</span><span class="capability-about">{$t('connections.google.tasksManageAbout')}</span></span>
 						</label>
 					{/if}
@@ -956,9 +943,8 @@ const providerName = $derived(
 						<fieldset class="capability-choices">
 							<legend>{$t('connections.microsoft.optionalWrites')}</legend>
 							{#each microsoftWriteChoices.filter(permission => selectedCapabilities.has(microsoftWriteCapability(permission))) as permission (permission)}
-								<label class="capability-choice">
-									<input type="checkbox" class="sr-only" checked={selectedWrites.has(permission)} onchange={() => toggleMicrosoftWrite(permission)} />
-									<span class="capability-box" class:checked={selectedWrites.has(permission)} aria-hidden="true">{#if selectedWrites.has(permission)}<Check size={12} strokeWidth={3} />{/if}</span>
+								<label class="check">
+									<input type="checkbox" class="checkbox" checked={selectedWrites.has(permission)} onchange={() => toggleMicrosoftWrite(permission)} />
 									<span class="capability-copy"><span class="capability-name">{$t(`connections.microsoft.write.${permission}`)}</span></span>
 								</label>
 							{/each}
@@ -1308,7 +1294,7 @@ const providerName = $derived(
 						<p class="wizard-field-help">{$t('connections.wizard.github.tokenHelp')}</p>
 						<p class="wizard-link-row">
 							<a
-								class="wizard-link"
+								class="link"
 								href="https://github.com/settings/tokens"
 								target="_blank"
 								rel="noopener noreferrer"
@@ -1374,7 +1360,7 @@ const providerName = $derived(
 						<fieldset class="mb-3">
 							<legend class="field-label">{$t('connections.capabilities.label')}</legend>
 							{#each appleServiceChoices as service (service)}
-								<label class="flex items-center gap-2"><input type="checkbox" value={service} bind:group={appleServices} />{$t(`connections.capability.${service}`)}</label>
+								<label class="flex items-center gap-2"><input type="checkbox" class="checkbox" value={service} bind:group={appleServices} />{$t(`connections.capability.${service}`)}</label>
 							{/each}
 						</fieldset>
 						{#if appleServices.includes('email')}
@@ -1391,7 +1377,7 @@ const providerName = $derived(
 						<p class="wizard-field-help">{$t('connections.wizard.apple.help')}</p>
 						<p class="wizard-link-row">
 							<a
-								class="wizard-link"
+								class="link"
 								href="https://appleid.apple.com"
 								target="_blank"
 								rel="noopener noreferrer"
@@ -1496,19 +1482,19 @@ const providerName = $derived(
 						title={$t('connections.wizard.email.title')}
 						subtitle={$t('connections.wizard.email.subtitle')}
 					/>
-					<div class="path-list">
-						<button type="button" class="path-option" onclick={() => chooseEmailPath('alfy')}>
-							<span class="path-mark"><BrandIcon provider="email" size={14} ariaHidden /></span>
-							<span class="path-copy">
-								<span class="path-name">{$t('connections.wizard.email.path.alfy.name')}</span>
-								<span class="path-sub">{$t('connections.wizard.email.path.alfy.description2')}</span>
+					<div class="list" data-kit>
+						<button type="button" class="list-row list-row--option list-row--active-fill list-row--wrap" onclick={() => chooseEmailPath('alfy')}>
+							<span class="list-lead"><BrandIcon provider="email" size={14} ariaHidden /></span>
+							<span class="list-text">
+								<span class="list-title">{$t('connections.wizard.email.path.alfy.name')}</span>
+								<span class="list-meta">{$t('connections.wizard.email.path.alfy.description2')}</span>
 							</span>
 						</button>
-						<button type="button" class="path-option" onclick={() => chooseEmailPath('other')}>
-							<span class="path-mark"><BrandIcon provider="imap" size={14} ariaHidden /></span>
-							<span class="path-copy">
-								<span class="path-name">{$t('connections.wizard.email.path.other.name2')}</span>
-								<span class="path-sub">{$t('connections.wizard.email.path.other.description2')}</span>
+						<button type="button" class="list-row list-row--option list-row--active-fill list-row--wrap" onclick={() => chooseEmailPath('other')}>
+							<span class="list-lead"><BrandIcon provider="imap" size={14} ariaHidden /></span>
+							<span class="list-text">
+								<span class="list-title">{$t('connections.wizard.email.path.other.name2')}</span>
+								<span class="list-meta">{$t('connections.wizard.email.path.other.description2')}</span>
 							</span>
 						</button>
 					</div>
@@ -1594,7 +1580,7 @@ const providerName = $derived(
 							</div>
 						</div>
 						<label class="mb-3 flex items-center gap-2 text-sm text-text-primary">
-							<input type="checkbox" bind:checked={imapSecure} />
+							<input type="checkbox" class="checkbox" bind:checked={imapSecure} />
 							{$t('connections.wizard.email.imapSecureLabel')}
 						</label>
 						<PasswordField
@@ -1725,18 +1711,7 @@ const providerName = $derived(
 		margin: 0.5rem 0 0 0;
 	}
 
-	.wizard-link {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.3125rem;
-		font-size: 0.75rem;
-		color: var(--accent);
-		text-decoration: none;
-	}
 
-	.wizard-link:hover {
-		text-decoration: underline;
-	}
 
 	.wizard-advanced {
 		margin-top: 0.875rem;
@@ -1773,43 +1748,6 @@ const providerName = $derived(
 		border: none;
 		margin: 0;
 		padding: 0;
-	}
-
-	.capability-choice {
-		display: flex;
-		align-items: flex-start;
-		gap: 0.625rem;
-		padding: 0.5625rem 0;
-		border-top: 1px solid var(--border-subtle);
-		cursor: pointer;
-	}
-
-	.capability-box {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 1.125rem;
-		height: 1.125rem;
-		margin-top: 0.0625rem;
-		flex-shrink: 0;
-		border-radius: var(--radius-sm);
-		border: 1px solid var(--border-default);
-		background: var(--surface-page);
-		color: var(--accent-contrast);
-		transition: background var(--duration-standard) var(--ease-out), border-color var(--duration-standard) var(--ease-out);
-	}
-
-	.capability-box.checked {
-		background: var(--accent);
-		border-color: var(--accent);
-	}
-
-	.capability-choice:hover .capability-box:not(.checked) {
-		border-color: var(--accent);
-	}
-
-	.capability-choice input:focus-visible + .capability-box {
-		box-shadow: 0 0 0 2px var(--focus-ring);
 	}
 
 	.capability-copy {
@@ -1917,66 +1855,6 @@ const providerName = $derived(
 		font-size: 0.8125rem;
 		line-height: 1.5;
 		color: var(--text-secondary);
-	}
-
-	/* Mail path chooser. */
-	.path-list {
-		display: flex;
-		flex-direction: column;
-		gap: 0.5rem;
-	}
-
-	.path-option {
-		display: flex;
-		align-items: center;
-		gap: 0.6875rem;
-		width: 100%;
-		padding: 0.75rem 0.8125rem;
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-md);
-		background: var(--surface-page);
-		text-align: left;
-		cursor: pointer;
-		transition: border-color var(--duration-standard) var(--ease-out), background var(--duration-standard) var(--ease-out);
-	}
-
-	.path-option:hover,
-	.path-option:focus-visible {
-		outline: none;
-		border-color: var(--accent);
-		background: color-mix(in srgb, var(--accent) 5%, var(--surface-page));
-	}
-
-	.path-mark {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 1.75rem;
-		height: 1.75rem;
-		flex-shrink: 0;
-		border-radius: var(--radius-sm);
-		border: 1px solid var(--border-default);
-		background: var(--surface-overlay);
-		color: var(--text-secondary);
-	}
-
-	.path-copy {
-		display: flex;
-		flex-direction: column;
-		gap: 0.125rem;
-		min-width: 0;
-	}
-
-	.path-name {
-		font-size: 0.8125rem;
-		font-weight: 500;
-		color: var(--text-primary);
-	}
-
-	.path-sub {
-		font-size: 0.75rem;
-		line-height: 1.45;
-		color: var(--text-muted);
 	}
 
 	/* OwnTracks device picker. */

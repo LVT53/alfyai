@@ -84,6 +84,7 @@ function onkeydown(event: KeyboardEvent) {
 			role="combobox"
 			aria-expanded={open && query.trim().length >= 2}
 			aria-controls="sys-search-results"
+			aria-activedescendant={open && results.length ? `sys-search-option-${activeIndex}` : undefined}
 			aria-label={$t('admin.system.search.a11y')}
 			placeholder={$t('admin.system.search.placeholder')}
 			data-testid="system-search"
@@ -116,7 +117,7 @@ function onkeydown(event: KeyboardEvent) {
 
 	{#if open && query.trim().length >= 2}
 		<div
-			class="sys-search-results"
+			class="list-popover"
 			id="sys-search-results"
 			role="listbox"
 			transition:resultsFly={{ y: -4, duration: 140 }}
@@ -128,16 +129,18 @@ function onkeydown(event: KeyboardEvent) {
 					<button
 						type="button"
 						role="option"
+						id={`sys-search-option-${index}`}
 						aria-selected={index === activeIndex}
 						data-active={index === activeIndex}
-						class="sys-search-result"
+						class="list-row list-row--option list-row--active-fill sys-search-result"
+						class:is-active={index === activeIndex}
 						onmousedown={(event) => {
 							event.preventDefault();
 							choose(item);
 						}}
 						onmouseenter={() => (activeIndex = index)}
 					>
-						<span class="sys-result-label">{item.label}</span>
+						<span class="sys-result-label list-title">{item.label}</span>
 						{#if item.sub}
 							<span class="setting-key">
 								{#each item.sub.match(/[^_]+_?|_/g) ?? [] as segment, index}

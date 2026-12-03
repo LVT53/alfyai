@@ -1042,3 +1042,36 @@
 	gap: var(--space-xs);
 	padding: var(--space-sm) var(--space-md) var(--space-xs);
 }
+
+/* A trailing row action moves under its label once the two no longer fit. */
+.list-row--with-action .list-trail {
+	padding-inline-end: var(--space-sm);
+}
+@container (max-width: 420px) {
+	.list-row--with-action {
+		flex-wrap: wrap;
+	}
+	.list-row--with-action .list-main {
+		flex-basis: 100%;
+	}
+	.list-row--with-action .list-trail {
+		margin-inline-start: 62px;
+		padding-block-end: var(--space-sm);
+	}
+}
+
+/* Anchored combobox results keep native listbox and option semantics. */
+.list-popover {
+	position: absolute;
+	inset: calc(100% + var(--space-xs)) 0 auto;
+	z-index: var(--z-dialog);
+	max-height: var(--list-popover-height, 20rem);
+	overflow-y: auto;
+	margin: 0;
+	padding: var(--space-xs);
+	list-style: none;
+	border: 1px solid var(--menu-border);
+	border-radius: var(--radius-control);
+	background: var(--menu-surface);
+	box-shadow: var(--menu-shadow);
+}

@@ -239,7 +239,7 @@ test.describe(() => {
 			);
 			await shoot(
 				page,
-				page.locator(".provider-card"),
+				page.getByTestId("connections-add-products").getByRole("button"),
 				"10-provider-card",
 				theme,
 			);

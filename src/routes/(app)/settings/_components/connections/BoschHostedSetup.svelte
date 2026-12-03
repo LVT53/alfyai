@@ -143,7 +143,7 @@ async function submit(event: SubmitEvent) {
 			<section class="section">
 				<h3>{$t("connections.wizard.bosch.registration")}</h3>
 				<p>{$t("connections.wizard.bosch.registrationHint")}</p>
-				<a class="portal" href="https://portal.bosch-ebike.com/data-act" target="_blank" rel="noopener noreferrer">Bosch Partner Portal <ExternalLink size={13} aria-hidden="true" />
+				<a class="link" href="https://portal.bosch-ebike.com/data-act" target="_blank" rel="noopener noreferrer">Bosch Partner Portal <ExternalLink size={13} aria-hidden="true" />
 				</a>
 				{@render address("bosch-login-url", "Login URL", new URL("/settings?section=connections", setup.callbackUrl).href)}
 				{#if failure !== "connections.wizard.bosch.redirectMismatch"}
@@ -174,14 +174,14 @@ async function submit(event: SubmitEvent) {
 		</fieldset>
 		<div class="section">
 			<p>{$t("connections.wizard.bosch.bikeReminder")}</p>
-			<a class="portal" href="https://flow.bosch-ebike.com/data-act" target="_blank" rel="noopener noreferrer">Bosch Flow <ExternalLink size={13} aria-hidden="true" />
+			<a class="link" href="https://flow.bosch-ebike.com/data-act" target="_blank" rel="noopener noreferrer">Bosch Flow <ExternalLink size={13} aria-hidden="true" />
 				</a>
 		</div>
 		{#if failure === "connections.wizard.bosch.redirectMismatch"}
 			<div class="section">
 				<p role="alert">{$t(failure)}</p>
 				{@render address("bosch-rejected-redirect", "Redirect URI", setup.callbackUrl)}
-				<a class="portal" href="https://portal.bosch-ebike.com/data-act" target="_blank" rel="noopener noreferrer">Bosch Partner Portal <ExternalLink size={13} aria-hidden="true" /></a>
+				<a class="link" href="https://portal.bosch-ebike.com/data-act" target="_blank" rel="noopener noreferrer">Bosch Partner Portal <ExternalLink size={13} aria-hidden="true" /></a>
 			</div>
 		{:else if failure}<p role="alert">{$t(failure)}</p>{/if}
 		<div class="actions">
@@ -197,7 +197,7 @@ async function submit(event: SubmitEvent) {
 {/if}
 {#if setup && setup.mode !== "hosted"}
 	<details class="legacy">
-		<summary>{$t("connections.wizard.bosch.selfHost")}</summary>
+		<summary class="link link--control">{$t("connections.wizard.bosch.selfHost")}</summary>
 		{@render legacy()}
 	</details>
 {/if}
@@ -211,12 +211,11 @@ async function submit(event: SubmitEvent) {
 	h3,legend { font-size:1rem; font-weight:600; }
 	legend { margin-bottom:var(--space-sm); }
 	p { font-size:.875rem; line-height:1.5; color:var(--text-secondary); }
-	.address,.actions,.portal { display:flex; align-items:center; gap:var(--space-sm); }
+	.address,.actions { display:flex; align-items:center; gap:var(--space-sm); }
 	.address input { min-width:0; flex:1; }
 	.address button { display:flex; align-items:center; gap:.35rem; }
 	.actions { justify-content:flex-end; flex-wrap:wrap; }
 	.grant p { margin-inline-start:1.5rem; }
-	.portal { text-decoration:underline; text-underline-offset:.15em; font-size:.875rem; }
 	.chat-access { margin-block-start:var(--space-md); }
 	.legacy { margin-top:var(--space-lg); border-top:1px solid var(--border-default); padding-top:var(--space-md); font-size:.875rem; }
 	summary { cursor:pointer; color:var(--text-secondary); }
