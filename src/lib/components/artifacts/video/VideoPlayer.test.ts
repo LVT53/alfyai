@@ -126,9 +126,17 @@ function withClock(
 }
 
 describe("VideoPlayer", () => {
-	it("uses kit icon controls with full touch targets for every playback action", () => {
+	it("uses kit icon controls with full touch targets for every playback action", async () => {
 		render(VideoPlayer, PROPS);
-		for (const action of ["toggle", "loop", "mute", "fullscreen"]) {
+		await fireEvent.click(screen.getByRole("button", { name: "Volume" }));
+		for (const action of [
+			"toggle",
+			"loop",
+			"speed-button",
+			"volume-button",
+			"mute",
+			"fullscreen",
+		]) {
 			expect(screen.getByTestId(`video-player-${action}`)).toHaveClass(
 				"btn-icon",
 				"btn-touch",
@@ -373,6 +381,7 @@ describe("VideoPlayer", () => {
 		expect(media()).toHaveAttribute("loop");
 		expect(loopButton).toHaveAttribute("aria-pressed", "true");
 
+		await fireEvent.click(screen.getByRole("button", { name: "Volume" }));
 		const muteButton = screen.getByTestId("video-player-mute");
 		expect(muteButton).toHaveAttribute("aria-label", "Mute");
 		expect(muteButton).toHaveAttribute("aria-pressed", "false");
@@ -574,7 +583,7 @@ describe("VideoPlayer", () => {
 		);
 	});
 
-	it("speaks Hungarian", () => {
+	it("speaks Hungarian", async () => {
 		uiLanguage.set("hu");
 		render(VideoPlayer, PROPS);
 		expect(
@@ -590,6 +599,7 @@ describe("VideoPlayer", () => {
 		expect(
 			screen.getByRole("button", { name: "Ismétlés" }),
 		).toBeInTheDocument();
+		await fireEvent.click(screen.getByRole("button", { name: "Hangerő" }));
 		expect(screen.getByRole("button", { name: "Némítás" })).toBeInTheDocument();
 		expect(root()).toHaveAccessibleName("Harbour at dawn videólejátszó");
 	});
@@ -598,6 +608,7 @@ describe("VideoPlayer", () => {
 it("sets the clip speed and volume through accessible sliders", async () => {
 	render(VideoPlayer, PROPS);
 	const video = screen.getByTestId("video-player-media") as HTMLVideoElement;
+	await fireEvent.click(screen.getByRole("button", { name: "Playback speed" }));
 	const speed = screen.getByRole("slider", { name: "Playback speed" });
 	expect(speed).toHaveAttribute("aria-valuetext", "1×");
 	await fireEvent.input(speed, { target: { value: "5" } });
@@ -618,6 +629,9 @@ it("keeps the transport available during slider use and after pausing", async ()
 		render(VideoPlayer, PROPS);
 		const group = screen.getByTestId("video-player");
 		const controls = group.querySelector(".video-player-controls");
+		await fireEvent.click(
+			screen.getByRole("button", { name: "Playback speed" }),
+		);
 		const speed = screen.getByRole("slider", { name: "Playback speed" });
 		await fireEvent.click(screen.getByTestId("video-player-toggle"));
 		await fireEvent.pointerDown(speed);
@@ -626,8 +640,17 @@ it("keeps the transport available during slider use and after pausing", async ()
 		expect(controls).not.toHaveClass("controls-hidden");
 		await fireEvent.pointerUp(window);
 		await vi.advanceTimersByTimeAsync(3100);
+		expect(controls).not.toHaveClass("controls-hidden");
+		await fireEvent.keyDown(speed, { key: "Escape" });
+		await fireEvent.focusOut(
+			screen.getByRole("button", { name: "Playback speed" }),
+		);
+		await vi.advanceTimersByTimeAsync(3100);
 		expect(controls).toHaveClass("controls-hidden");
-		await fireEvent.keyDown(speed, { key: "ArrowRight" });
+		await fireEvent.keyDown(
+			screen.getByRole("button", { name: "Playback speed" }),
+			{ key: "Tab" },
+		);
 		await vi.advanceTimersByTimeAsync(3100);
 		expect(controls).not.toHaveClass("controls-hidden");
 		await fireEvent.click(screen.getByRole("button", { name: "Volume" }));
@@ -643,4 +666,15 @@ it("keeps the transport available during slider use and after pausing", async ()
 	} finally {
 		vi.useRealTimers();
 	}
+});
+
+it("starts with speed and volume buttons in the transport row and hides both settings sliders", () => {
+	render(VideoPlayer, PROPS);
+	const speed = screen.getByRole("button", { name: "Playback speed" });
+	const volume = screen.getByRole("button", { name: "Volume" });
+	const row = screen.getByTestId("video-player-toggle").parentElement;
+	expect(speed.parentElement).toBe(row);
+	expect(volume.parentElement).toBe(row);
+	expect(screen.queryByRole("slider", { name: "Playback speed" })).toBeNull();
+	expect(screen.queryByRole("slider", { name: "Volume" })).toBeNull();
 });

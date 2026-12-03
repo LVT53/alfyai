@@ -1,6 +1,14 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { type Browser, expect, type Page, test } from "@playwright/test";
+import {
+	type Browser,
+	expect,
+	type Locator,
+	type Page,
+	test,
+} from "@playwright/test";
+import { db } from "../../src/lib/server/db";
+import { messages } from "../../src/lib/server/db/schema";
 import {
 	createTourUser,
 	isMobile,
@@ -238,3 +246,66 @@ test.describe("the Task 22b screenshots", () => {
 		}
 	}
 });
+
+async function readCardText(card: Locator) {
+	const roles = card.locator(".card-item-title, .card-item-meta");
+	await expect(roles.first()).toBeVisible();
+	return roles.evaluateAll((elements) =>
+		elements.slice(0, 2).map((element) => {
+			const style = getComputedStyle(element);
+			return {
+				family: style.fontFamily,
+				size: style.fontSize,
+				weight: style.fontWeight,
+				lineHeight: style.lineHeight,
+				color: style.color,
+			};
+		}),
+	);
+}
+
+for (const viewport of [DESKTOP, { width: 320, height: 800 }]) {
+	test.describe(`Home and gallery card typography at ${viewport.width}`, () => {
+		test.use({ viewport, hasTouch: viewport.width === 320 });
+		test("the project and artifact use the same title and metadata", async ({
+			page,
+		}) => {
+			const conversationId = await seededChat(page);
+			const project = await page.request.post("/api/projects", {
+				data: { name: "Harbour research" },
+			});
+			expect(project.ok()).toBe(true);
+			const { id } = await project.json();
+			const moved = await page.request.patch(
+				`/api/conversations/${conversationId}`,
+				{ data: { projectId: id } },
+			);
+			expect(moved.ok()).toBe(true);
+			await db.insert(messages).values({
+				id: crypto.randomUUID(),
+				conversationId,
+				role: "user",
+				content: "Research the harbour.",
+			});
+			await reopenChat(page, conversationId);
+			await openPanelList(page);
+			await chooseGrid(page);
+			const galleryText = await readCardText(
+				grid(page).getByTestId("artifact-panel-grid-tile").first(),
+			);
+			expect(galleryText).toHaveLength(2);
+			expect(galleryText[0].weight).toBe("600");
+			expect(galleryText[1].weight).toBe("400");
+			expect(parseFloat(galleryText[0].size)).toBeGreaterThan(
+				parseFloat(galleryText[1].size),
+			);
+			await page.goto("/");
+			const projectText = await readCardText(
+				page
+					.getByTestId("home-project-card")
+					.filter({ hasText: "Harbour research" }),
+			);
+			expect(projectText).toEqual(galleryText);
+		});
+	});
+}

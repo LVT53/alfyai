@@ -5358,6 +5358,12 @@ async function emitDraftChange(
 		white-space: nowrap;
 	}
 
+	/* The selected option has a darker fill. Its small text needs the same
+	   foreground as the title while that fill is present. */
+	.command-row:is(.is-active, :hover) :is(.command-token, .command-description, .command-status, .command-argument-hint) {
+		color: var(--text-primary);
+	}
+
 	@media (max-width: 639px) {
 		.command-row {
 			grid-template-columns: 16px minmax(0, 1fr);

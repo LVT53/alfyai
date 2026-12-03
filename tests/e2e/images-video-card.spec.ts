@@ -293,6 +293,59 @@ test.beforeEach(async ({ page }) => {
 	expect(language.ok(), `language -> ${language.status()}`).toBe(true);
 });
 
+async function expectTransportRow(page: Page) {
+	const group = player(page);
+	const row = group.locator(".video-player-buttons");
+	const positions = await row.evaluate((element) => {
+		const bounds = element.getBoundingClientRect();
+		const buttons = [...element.querySelectorAll(":scope > button")];
+		return buttons.map((button) => {
+			const box = button.getBoundingClientRect();
+			return {
+				id: button.getAttribute("data-testid"),
+				center: box.y + box.height / 2,
+				left: box.left,
+				right: box.right,
+				endGap: bounds.right - box.right,
+			};
+		});
+	});
+	expect(positions.map((button) => button.id)).toEqual([
+		"video-player-toggle",
+		"video-player-loop",
+		"video-player-speed-button",
+		"video-player-volume-button",
+		"video-player-fullscreen",
+	]);
+	for (const button of positions)
+		expect(button.center).toBeCloseTo(positions[0].center, 0);
+	expect(positions[4].endGap).toBeCloseTo(0, 0);
+	expect(positions[4].left).toBeGreaterThanOrEqual(positions[3].right);
+	await expect(group.getByRole("slider")).toHaveCount(1);
+}
+
+async function expectSettingInsidePlayer(page: Page, name: string) {
+	const group = player(page);
+	const button = group.getByRole("button", { name, exact: true });
+	const popup = group.getByRole("group", { name, exact: true });
+	await expect(popup).toBeVisible();
+	await waitForStableBoundingBox(popup);
+	const [frame, box, trigger] = await Promise.all([
+		group.boundingBox(),
+		popup.boundingBox(),
+		button.boundingBox(),
+	]);
+	if (!frame || !box || !trigger)
+		throw new Error("Missing video player geometry");
+	expect(box.x).toBeGreaterThanOrEqual(frame.x);
+	expect(box.y).toBeGreaterThanOrEqual(frame.y);
+	expect(box.x + box.width).toBeLessThanOrEqual(frame.x + frame.width + 1);
+	expect(box.y + box.height).toBeLessThanOrEqual(trigger.y + 1);
+	const center = trigger.x + trigger.width / 2;
+	expect(center).toBeGreaterThanOrEqual(box.x);
+	expect(center).toBeLessThanOrEqual(box.x + box.width);
+}
+
 test("speed and volume adjust the playing clip, and fullscreen controls wake after idle", async ({
 	page,
 }) => {
@@ -306,6 +359,10 @@ test("speed and volume adjust the playing clip, and fullscreen controls wake aft
 	});
 	const controls = group.locator(".video-player-controls");
 	await expect(clip).toHaveJSProperty("playbackRate", 1);
+	await expectTransportRow(page);
+	await group.getByRole("button", { name: "Playback speed" }).click();
+	await expectSettingInsidePlayer(page, "Playback speed");
+	await expect(speed).toBeFocused();
 	await speed.press("Home");
 	for (const rate of [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2]) {
 		await expect(clip).toHaveJSProperty("playbackRate", rate);
@@ -313,6 +370,7 @@ test("speed and volume adjust the playing clip, and fullscreen controls wake aft
 		if (rate < 2) await speed.press("ArrowRight");
 	}
 	await volumeButton.click();
+	await expectSettingInsidePlayer(page, "Volume");
 	const volume = group.getByRole("slider", { name: "Volume" });
 	await volume.press("Home");
 	await expect(clip).toHaveJSProperty("volume", 0);
@@ -321,7 +379,7 @@ test("speed and volume adjust the playing clip, and fullscreen controls wake aft
 	await expect(clip).toHaveJSProperty("volume", 1);
 	await expect(clip).toHaveJSProperty("muted", false);
 	await volume.press("ArrowLeft");
-	await expect(clip).toHaveJSProperty("volume", 0.99);
+	await expect(clip).toHaveJSProperty("volume", 0.95);
 	await volume.press("Escape");
 	await expect(volumeButton).toBeFocused();
 	await expect(volume).toHaveCount(0);
@@ -339,6 +397,10 @@ test("speed and volume adjust the playing clip, and fullscreen controls wake aft
 	await expect(controls).toHaveCSS("opacity", "0");
 	await page.mouse.move(30, 30);
 	await expect(controls).toHaveCSS("opacity", "1");
+	await expectTransportRow(page);
+	await volumeButton.click();
+	await expectSettingInsidePlayer(page, "Volume");
+	await volume.press("Escape");
 	await group.getByTestId("video-player-toggle").click();
 	await expect(clip).toHaveJSProperty("paused", true);
 	await page.evaluate(() => document.exitFullscreen());
@@ -622,6 +684,7 @@ test("the card holds its box, and the player plays, seeks, loops and lets go of 
 		await media(page).evaluate((video: HTMLVideoElement) => video.loop),
 	).toBe(true);
 	await expect(page.getByTestId("video-player-status")).toHaveText("Loop on");
+	await page.getByTestId("video-player-volume-button").click();
 	await expect(muteButton).toHaveAttribute("aria-pressed", "false");
 	await muteButton.click();
 	await expect(muteButton).toHaveAttribute("aria-pressed", "true");
@@ -636,6 +699,7 @@ test("the card holds its box, and the player plays, seeks, loops and lets go of 
 	).toBe(false);
 	await expect(page.getByTestId("video-player-status")).toHaveText("Unmuted");
 
+	await muteButton.press("Escape");
 	// A click on the scrubber seeks, and the visible clock follows.
 	const scrubberBox = await scrubber.boundingBox();
 	expect(scrubberBox).not.toBeNull();
@@ -739,28 +803,26 @@ test("the card holds its box, and the player plays, seeks, loops and lets go of 
 	await page.keyboard.press("Tab");
 	await expect(loopButton).toBeFocused();
 	await page.keyboard.press("Tab");
-	await expect(muteButton).toBeFocused();
-	await page.keyboard.press("Tab");
-	await expect(fullscreen).toBeFocused();
-	await page.keyboard.press("Tab");
-	const speed = player(page).getByRole("slider", { name: "Playback speed" });
-	await expect(speed).toBeFocused();
-	await page.keyboard.press("Tab");
-	const volume = player(page).getByRole("button", {
+	const speedButton = player(page).getByRole("button", {
+		name: "Playback speed",
+	});
+	const volumeButton = player(page).getByRole("button", {
 		name: "Volume",
 		exact: true,
 	});
-	await expect(volume).toBeFocused();
+	await expect(speedButton).toBeFocused();
+	await page.keyboard.press("Tab");
+	await expect(volumeButton).toBeFocused();
+	await page.keyboard.press("Tab");
+	await expect(fullscreen).toBeFocused();
 	await page.keyboard.press("Tab");
 	await expect(player(page).locator(":focus")).toHaveCount(0);
 	await page.keyboard.press("Shift+Tab");
-	await expect(volume).toBeFocused();
-	await page.keyboard.press("Shift+Tab");
-	await expect(speed).toBeFocused();
-	await page.keyboard.press("Shift+Tab");
 	await expect(fullscreen).toBeFocused();
 	await page.keyboard.press("Shift+Tab");
-	await expect(muteButton).toBeFocused();
+	await expect(volumeButton).toBeFocused();
+	await page.keyboard.press("Shift+Tab");
+	await expect(speedButton).toBeFocused();
 	await page.keyboard.press("Shift+Tab");
 	await expect(loopButton).toBeFocused();
 	await page.keyboard.press("Shift+Tab");
@@ -948,20 +1010,21 @@ test("the player's and the card's buttons are 44 px targets on a coarse pointer"
 		await expect(player(page)).toBeVisible();
 		const scrubber = page.getByTestId("video-player-scrubber");
 		const loopButton = page.getByTestId("video-player-loop");
-		const muteButton = page.getByTestId("video-player-mute");
+		const speedButton = player(page).getByRole("button", {
+			name: "Lejátszási sebesség",
+		});
 		await expect(scrubber).toBeVisible();
 		await expect(scrubber).toHaveAttribute("aria-label", "Pozíció");
 		await expect(page.getByTestId("video-player-time")).toBeVisible();
 		await expect(loopButton).toHaveAttribute("aria-pressed", "true");
-		await expect(muteButton).toHaveAttribute("aria-pressed", "false");
+		await expectTransportRow(page);
 		const playerBox = await player(page).boundingBox();
 		expect(playerBox).not.toBeNull();
 		const playerTargets = [
 			page.getByTestId("video-player-toggle"),
 			loopButton,
-			muteButton,
+			speedButton,
 			page.getByTestId("video-player-fullscreen"),
-			player(page).getByRole("slider", { name: "Lejátszási sebesség" }),
 			player(page).getByRole("button", { name: "Hangerő", exact: true }),
 			scrubber,
 		];
@@ -1001,12 +1064,15 @@ test("the player's and the card's buttons are 44 px targets on a coarse pointer"
 		const speed = player(page).getByRole("slider", {
 			name: "Lejátszási sebesség",
 		});
+		await speedButton.tap();
+		await expectSettingInsidePlayer(page, "Lejátszási sebesség");
 		await speed.scrollIntoViewIfNeeded();
 		await speed.tap({ position: { x: 2, y: 22 } });
 		await expect(media(page)).toHaveJSProperty("playbackRate", 0.25);
 		await expect(speed).toHaveAttribute("aria-valuetext", "0,25×");
 		const volumeButton = player(page).getByRole("button", { name: "Hangerő" });
 		await volumeButton.tap();
+		await expectSettingInsidePlayer(page, "Hangerő");
 		const volume = player(page).getByRole("slider", { name: "Hangerő" });
 		await volume.tap({ position: { x: 2, y: 22 } });
 		await expect(media(page)).toHaveJSProperty("volume", 0);
