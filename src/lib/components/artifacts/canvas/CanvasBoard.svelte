@@ -1136,7 +1136,12 @@ let fitViewOptions = $derived({
 	padding: {
 		top: "40px",
 		right: "32px",
-		bottom: compact ? (`${88 + toolbarExtraHeight}px` as const) : "112px",
+		// A wrapped toolbar also raises the zoom chip into the lowest blocks.
+		bottom: compact
+			? toolbarExtraHeight
+				? (`${126 + toolbarExtraHeight}px` as const)
+				: "88px"
+			: "112px",
 		left: "32px",
 	},
 	minZoom: 0.2,

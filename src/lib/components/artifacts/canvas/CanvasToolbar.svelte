@@ -393,6 +393,7 @@ let redoLabel = $derived(
 	.canvas-toolbar--compact {
 		flex-wrap: wrap;
 		justify-content: center;
+		column-gap: 0;
 	}
 
 	.canvas-toolbar--compact :global(.sep) {
