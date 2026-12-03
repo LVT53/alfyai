@@ -39,9 +39,9 @@ let {
 		ariaLabel={$t('connections.locality.headline')}
 		onChange={(next) => onToggle(next)}
 	/>
-	<div class="privacy-text">
-		<p class="privacy-headline">{$t('connections.locality.headline')}</p>
-		<p class="privacy-summary">
+	<div class="setting-text">
+		<p class="setting-label">{$t('connections.locality.headline')}</p>
+		<p class="setting-help">
 			{$t('connections.locality.summary')}
 			<InfoTooltip text={$t('connections.locality.tooltip')} />
 		</p>
@@ -80,29 +80,9 @@ let {
 		padding: 1rem 1.125rem;
 	}
 
-	.privacy-text {
-		flex: 1 1 auto;
-		min-width: 0;
-	}
-
-	.privacy-headline {
-		margin: 0;
-		font-size: 0.9375rem;
-		font-weight: 600;
-		color: var(--text-primary);
-		line-height: 1.3;
-	}
-
-	.privacy-summary {
-		margin: 0.3125rem 0 0 0;
-		font-size: 0.8125rem;
-		line-height: 1.55;
-		color: var(--text-secondary);
-	}
-
 	/* Keeps the tooltip trigger on the sentence's last line instead of
 	   dropping to a line of its own. */
-	.privacy-summary :global(.info-tooltip) {
+	.setting-help :global(.info-tooltip) {
 		vertical-align: middle;
 	}
 

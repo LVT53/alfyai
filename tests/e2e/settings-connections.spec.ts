@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
+import { createTourUser } from "./artifact-tours-helpers";
 import { E2E_GMAIL_PILOT_ID } from "./e2e-env";
 import { expectTopmost, login, waitForMotionToSettle } from "./helpers";
 
@@ -91,6 +92,61 @@ async function openConnectionsTab(page: Page) {
 	});
 	await expect(page.getByTestId("connections-locality")).toBeVisible({
 		timeout: 15000,
+	});
+}
+
+for (const language of ["en", "hu"] as const) {
+	test(`connection choices use profile row typography and a pointer in ${language}`, async ({
+		page,
+	}) => {
+		const member = await createTourUser(language);
+		await login(page, member.email, member.password);
+		await stubConnections(page, [connection()]);
+		for (const width of [1440, 320]) {
+			await page.setViewportSize({ width, height: 844 });
+			await openConnectionsTab(page);
+			const reference = page.locator("#assistant .setting-text").first();
+			const typography = (rows: Locator) =>
+				rows.evaluateAll((elements) =>
+					elements.map((element) => {
+						const label = element.querySelector(".setting-label, .list-title");
+						const help = element.querySelector(".setting-help, .list-meta");
+						if (!label || !help) throw Error("Missing row label or help");
+						return [label, help].map((node) => {
+							const style = getComputedStyle(node);
+							return [style.fontSize, style.fontWeight, style.lineHeight];
+						});
+					}),
+				);
+			const [profile] = await typography(reference);
+			const locality = page.getByTestId("connections-locality");
+			expect(await typography(locality)).toEqual([profile]);
+			const check = async (rows: Locator, group: string) => {
+				await expect(rows.first()).toBeVisible();
+				const roles = await typography(rows);
+				const cursors = await rows.evaluateAll((nodes) =>
+					nodes.map((node) => getComputedStyle(node).cursor),
+				);
+				await test.info().attach(`${width}-${group}`, {
+					body: JSON.stringify({ profile, roles, cursors }),
+					contentType: "application/json",
+				});
+				expect
+					.soft(roles, `${width} ${group} label and help`)
+					.toEqual(roles.map(() => profile));
+				expect
+					.soft(cursors, `${width} ${group} cursor`)
+					.toEqual(cursors.map(() => "pointer"));
+			};
+			await check(
+				page.getByTestId("connections-add").locator("button"),
+				"providers",
+			);
+			await check(page.locator(".connection-identity"), "accounts");
+			await page.getByTestId("connections-add-imap").click();
+			await check(page.getByRole("dialog").locator("button.list-row"), "mail");
+			await page.keyboard.press("Escape");
+		}
 	});
 }
 

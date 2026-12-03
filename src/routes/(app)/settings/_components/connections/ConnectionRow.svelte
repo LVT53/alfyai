@@ -74,10 +74,10 @@ const chips = $derived(
 		<span class="list-lead" data-provider={connection.provider}>
 			<BrandIcon provider={connection.provider} size={17} ariaHidden />
 		</span>
-		<span class="list-text">
-			<span class="list-title">{name}</span>
+		<span class="setting-text flex flex-col">
+			<span class="setting-label">{name}</span>
 			{#if account}
-				<span class="list-meta">{account}</span>
+				<span class="setting-help">{account}</span>
 			{/if}
 		</span>
 	</button>

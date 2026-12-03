@@ -306,6 +306,7 @@
 	background-color: var(--surface-overlay);
 }
 .card:where([data-kit]).card--link {
+	cursor: pointer;
 	color: var(--text-primary);
 	text-decoration: none;
 	padding: 12px 14px;
@@ -343,7 +344,6 @@
 }
 /* A whole preview can open an item. The content owns its grid and image size. */
 .card:where([data-kit]):is(.card--gallery, .card--header-action) {
-	cursor: pointer;
 	color: var(--text-primary);
 	font: inherit;
 	text-align: start;
