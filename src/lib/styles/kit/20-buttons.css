@@ -76,6 +76,7 @@
 .btn-icon.btn-accent:hover:not(.btn-danger, :disabled),
 .dialog-btn.dialog-btn--positive:hover:not(:disabled) {
 	background-color: var(--accent-fill-hover);
+	color: var(--on-accent);
 }
 
 .btn-ghost:hover:not(:disabled) {

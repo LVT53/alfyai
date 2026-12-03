@@ -1105,12 +1105,8 @@ let fitViewOptions = $derived({
 	padding: {
 		top: "40px",
 		right: "32px",
-		// A wrapped toolbar also raises the zoom chip into the lowest blocks.
-		bottom: compact
-			? toolbarExtraHeight
-				? (`${126 + toolbarExtraHeight}px` as const)
-				: "88px"
-			: "112px",
+		// The 50px touch Zoom control sits 68px above the edge, plus the height of any wrapped tools.
+		bottom: compact ? (`${126 + toolbarExtraHeight}px` as const) : "112px",
 		left: "32px",
 	},
 	minZoom: 0.2,

@@ -69,11 +69,15 @@ for (const { width, height, theme, language } of cells)
 					data: { uiLanguage: language, theme },
 				});
 				await attachBattery(page);
-				const opened = await openReadAloudChat(page, [
-					language === "hu"
-						? "Reggel indul a vonat. Délután együtt sétálunk a folyóparton."
-						: "The train leaves in the morning. We will walk by the river together.",
-				]);
+				const opened = await openReadAloudChat(
+					page,
+					[
+						language === "hu"
+							? "Reggel indul a vonat. Délután együtt sétálunk a folyóparton."
+							: "The train leaves in the morning. We will walk by the river together.",
+					],
+					language === "hu" ? "Felolvasás" : "Read aloud",
+				);
 				chatId = opened.chatId;
 				await page.getByTestId("read-aloud-speaker").first().click();
 				await expect.poll(() => fake.sessions.length).toBeGreaterThan(0);

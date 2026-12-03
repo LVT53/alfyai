@@ -520,7 +520,7 @@ export async function seedGapCell(cell: {
 	const tourChat = await seedItemsChat(
 		tourId,
 		tourEmail,
-		"Tour items",
+		cell.lang === "hu" ? "Bemutatóelemek" : "Tour items",
 		null,
 		5,
 		["document", "app", "canvas", "image"],

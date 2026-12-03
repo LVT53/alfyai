@@ -1751,7 +1751,7 @@ const connectionsDict = {
 		"connections.wizard.contacts.subtitle": "Önállóan még nem elérhető.",
 
 		"connections.chat.setupHint":
-			"A profilodban kapcsolhatsz fiókot a csevegéshez.",
+			"A profilodban kapcsolhatsz fiókot a beszélgetéshez.",
 		"connections.chat.openSettings": "Kapcsolatok megnyitása",
 		"connections.chat.useMyConnections": "Használja a kapcsolataimat",
 		"connections.chat.accountsEnabled":
