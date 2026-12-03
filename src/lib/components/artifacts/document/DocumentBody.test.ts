@@ -963,7 +963,7 @@ describe("DocumentBody", () => {
 	});
 
 	// The margin and the selection bubble (Slice 1, T10).
-	describe("comments and @Alfy margin", () => {
+	describe("the note margin and selection", () => {
 		function commentFixture(overrides: Record<string, unknown> = {}) {
 			return {
 				id: "comment-1",
@@ -1144,7 +1144,7 @@ describe("DocumentBody", () => {
 			expect(onTabIntoSelectionPill()).toBe(false);
 		});
 
-		it("posts a comment from the bubble, with the live selection's anchor, and refreshes", async () => {
+		it("adds a note from the bubble with the live selection and announces it", async () => {
 			mockCreateArtifactComment.mockResolvedValue(commentFixture());
 			mockFetchArtifact.mockResolvedValue(ARTIFACT_DETAIL());
 
@@ -1188,7 +1188,6 @@ describe("DocumentBody", () => {
 						suffix: ".",
 					},
 					"Too early?",
-					undefined,
 					"conv-1",
 				),
 			);

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { get } from "svelte/store";
 import { expect, it } from "vitest";
 import { t } from "$lib/i18n";

@@ -201,7 +201,7 @@ describe("published Memory UI", () => {
 			ref,
 			text: "You own a touring kayak and a white racing kayak.",
 		});
-		await fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+		await fireEvent.click(screen.getByRole("button", { name: "Try again" }));
 		expect(api.submitMemoryAction.mock.calls[1][0]).toEqual(request);
 	});
 	it("does not claim removal before exclusion is acknowledged", async () => {
@@ -314,11 +314,11 @@ describe("published Memory UI", () => {
 			expect(screen.getByTestId(panel)).toBeVisible();
 		},
 	);
-	it("withdraws mutation Retry when Memory is turned off after a failed save", async () => {
+	it("withdraws the mutation retry when Memory is turned off after a failed save", async () => {
 		await open();
 		await fireEvent.click(screen.getByRole("button", { name: "Edit" }));
 		await fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
-		const retry = await screen.findByRole("button", { name: "Retry" });
+		const retry = await screen.findByRole("button", { name: "Try again" });
 		api.fetchMemoryPage.mockResolvedValue({
 			...page,
 			status: "off",
@@ -405,10 +405,10 @@ describe("review regressions: asynchronous navigation", () => {
 		await screen.findByRole("alert");
 		expect(screen.getByRole("textbox")).toBeDisabled();
 		const sent = api.submitMemoryAction.mock.calls[0][0];
-		await fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+		await fireEvent.click(screen.getByRole("button", { name: "Try again" }));
 		expect(api.submitMemoryAction.mock.calls[1][0]).toEqual(sent);
 	});
-	it("offers one Retry for the initial list error and shows an accepted empty result after retry", async () => {
+	it("offers one retry for the initial list error and shows an accepted empty result after retry", async () => {
 		api.fetchMemoryPage
 			.mockRejectedValueOnce(new Error("offline"))
 			.mockResolvedValueOnce({ ...page, rows: [], total: 0 });
@@ -417,7 +417,7 @@ describe("review regressions: asynchronous navigation", () => {
 		expect(
 			screen.getAllByText("Couldn’t load memories. Please try again."),
 		).toHaveLength(1);
-		const retry = screen.getByRole("button", { name: "Retry" });
+		const retry = screen.getByRole("button", { name: "Try again" });
 		expect(alert).toContainElement(retry);
 		await fireEvent.click(retry);
 		expect(
