@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor } from "@testing-library/svelte";
+import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { expect, it, vi } from "vitest";
 import type { HistoryPreviewProps } from "../history/history-previews";
 import { versionBody } from "../history/version-bodies";
@@ -36,6 +36,13 @@ it("compares the selected clip with now and reports an unreadable moment", async
 		onState,
 	};
 	const view = render(VideoVersionPreview, props);
+	const players = await screen.findAllByTestId("video-player-media");
+	expect(onState).toHaveBeenLastCalledWith({
+		status: "loading",
+		changeCount: 0,
+	});
+	for (const player of players) await fireEvent.loadedMetadata(player);
+
 	await waitFor(() =>
 		expect(onState).toHaveBeenLastCalledWith({
 			status: "ready",
@@ -48,6 +55,9 @@ it("compares the selected clip with now and reports an unreadable moment", async
 		"/api/images/files/latest?conversationId=chat",
 	]);
 	expect(screen.getByText("Now")).toBeVisible();
+	await fireEvent.error(media[0]);
+	expect(screen.getByRole("alert")).toBeVisible();
+	expect(onState).toHaveBeenLastCalledWith({ status: "error", changeCount: 0 });
 	await view.rerender({ ...props, versionId: "broken" });
 	await waitFor(() =>
 		expect(onState).toHaveBeenLastCalledWith({

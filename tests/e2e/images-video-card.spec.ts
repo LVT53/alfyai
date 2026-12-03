@@ -965,3 +965,55 @@ test("while a clip is made, the head counts down beside the kind and the box hol
 		}
 	}
 });
+
+test("Restore reopens the older clip in the video workspace", async ({
+	page,
+}) => {
+	const [original] = await db
+		.select()
+		.from(videoJobs)
+		.where(eq(videoJobs.id, takeId));
+	const artifactId = original.artifactId;
+	if (!artifactId) throw new Error("Missing seeded video artifact");
+	const queued = await enqueueVideoTake({
+		userId,
+		conversationId,
+		artifactId,
+		toolCallId: null,
+		origin: "turn",
+		retryOf: null,
+		request: {
+			v: 1,
+			prompt: "A second view of the harbour",
+			durationSeconds: 5,
+			sourceFileId: await storeStill(),
+			title: "Harbour at dusk",
+			summary: null,
+			artifactId,
+		},
+		seed: 1002,
+	});
+	const newer = await waitForTake(queued.takeId);
+	expect(newer.status).toBe("succeeded");
+	expect(newer.resultFileId).not.toBe(fileId);
+	await openChat(page);
+	await page.getByTestId(`video-card-more-${takeId}`).click();
+	await page.getByTestId("video-card-history").click();
+	const history = page.getByTestId("artifact-history");
+	await history.getByTestId("history-option").last().click();
+	await expect(
+		history.getByTestId("video-version-preview").locator("video").first(),
+	).toHaveAttribute("src", new RegExp(fileId));
+	await history.locator('[data-testid="history-restore"]:visible').click();
+	await history
+		.locator('[data-testid="history-restore-confirm"]:visible')
+		.click();
+	await expect(history.getByTestId("history-toast")).toBeVisible();
+	await page
+		.locator('[data-testid="artifact-history-button"]:visible')
+		.first()
+		.click();
+	await expect(
+		page.getByTestId("video-body-player").locator("video"),
+	).toHaveAttribute("src", new RegExp(fileId));
+});

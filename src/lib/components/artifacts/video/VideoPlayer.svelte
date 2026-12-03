@@ -35,12 +35,16 @@ let {
 	title,
 	conversationId = null,
 	testId = "video-player",
+	onMediaReady,
+	onMediaError,
 }: {
 	fileId: string;
 	posterFileId: string;
 	title: string;
 	conversationId?: string | null;
 	testId?: string;
+	onMediaReady?: () => void;
+	onMediaError?: () => void;
 } = $props();
 
 const helpId = $props.id();
@@ -398,7 +402,8 @@ const poster = $derived(
 		onplay={handlePlay}
 		onpause={handlePause}
 		onended={handleEnded}
-		onloadedmetadata={() => syncTime({ force: true })}
+		onloadedmetadata={() => { syncTime({ force: true }); onMediaReady?.(); }}
+		onerror={onMediaError}
 		ondurationchange={() => syncTime()}
 		ontimeupdate={() => syncTime()}
 		onprogress={() => syncTime()}

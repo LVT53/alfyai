@@ -16,10 +16,23 @@ const captions = $derived(compare === "now"
 	? [$t("artifacts.image.history.then"), $t("artifacts.history.now")]
 	: [$t("artifacts.image.card.after"), $t("artifacts.image.card.before")]);
 
+const loaded = new Set<number>();
+
+function mediaState(clip: VideoVersionBody, index: number, ready: boolean) {
+	if (clip !== clips[index] || status === "error") return;
+	if (ready) {
+		loaded.add(index);
+		if (loaded.size < clips.length) return;
+	}
+	status = ready ? "ready" : "error";
+	onState({status, changeCount: 0});
+}
+
 $effect(() => {
 	const request = { artifactId, conversationId, nowVersionId, nowHash };
 	const ids = baseVersionId && baseVersionId !== versionId ? [versionId, baseVersionId] : [versionId];
 	let active = true;
+	loaded.clear();
 	clips = [];
 	status = "loading";
 	onState({status: "loading", changeCount: 0});
@@ -34,8 +47,6 @@ $effect(() => {
 			}));
 			if (!active) return;
 			clips = bodies;
-			status = "ready";
-			onState({status: "ready", changeCount: 0});
 		} catch {
 			if (!active) return;
 			status = "error";
@@ -48,7 +59,7 @@ $effect(() => {
 </script>
 
 <section aria-label={label} data-testid="video-version-preview" data-status={status}>
-	{#if status === "loading"}
+	{#if status === "loading" && clips.length === 0}
 		<p role="status">{$t("artifacts.video.panel.loading")}</p>
 	{:else if status === "error"}
 		<p role="alert">{$t("artifacts.history.previewError")}</p>
@@ -58,7 +69,7 @@ $effect(() => {
 			<figure>
 				<figcaption>{caption}</figcaption>
 				<div class="clip" style:aspect-ratio={clip.width / clip.height}>
-					<VideoPlayer fileId={clip.fileId} posterFileId={clip.posterFileId} {conversationId} title={caption}/>
+					<VideoPlayer fileId={clip.fileId} posterFileId={clip.posterFileId} {conversationId} title={caption} onMediaReady={() => mediaState(clip, index, true)} onMediaError={() => mediaState(clip, index, false)}/>
 				</div>
 			</figure>
 		{/each}
