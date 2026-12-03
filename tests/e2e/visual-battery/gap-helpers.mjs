@@ -46,7 +46,7 @@ export function makeHelpers({
 		provider,
 		comfyUrl,
 		seed: seedCell,
-		password, // the disposable accounts' password (GAPS_PASSWORD): for a dialog that asks the signed-in person to confirm
+		password, // Worker-generated credential for dialogs that require reauthentication.
 		u: seedCell[role === "out" ? "empty" : role] ?? {},
 		fixtures,
 		T,

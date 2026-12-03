@@ -35,7 +35,7 @@ Chromium samples up to ten findings per rule per state. The JSON reports include
 
 ## Baseline
 
-The reference build is `f6b7073d1`, after Claude's two merges and before the Round 3 product fixes. The baseline contains the calibrated flags measured in the archived captures and in a detached copy of that revision running the same worker-isolated fixtures. Entries are scoped to a state and cell. Within a state, the fingerprint uses the rule and selector, with the offending word, property, message, animation or forced button state when relevant. Only stable selector parts are compared. A missing entry means zero expected findings.
+The reference build is `f6b7073d1`, after Claude's two merges and before the Round 3 product fixes. The baseline contains the calibrated flags measured in the archived captures and in a detached copy of that revision running the same worker-isolated fixtures. Entries are scoped to a state and cell. Within a state, the fingerprint uses the rule and selector, with the offending word, property, message, animation or forced button state when relevant. Each enforced rule returns every measured flag. The ten-example display limit applies only to informational rules. Only stable selector parts are compared. A missing entry means zero expected findings.
 
 Run the *same* fixtures on the reference SHA and candidate when investigating a new finding. Retain the raw JSON and screenshot for each. Check the control on both builds before changing a baseline entry. Adding a fixture can expose an existing defect that was outside the earlier captures.
 

@@ -1715,7 +1715,7 @@ add("art-made-in-chat", "full", async (h) => {
 });
 
 // Home with real use: twelve weeks of questions (the weekly bars at different heights) and, on "busy", a file job in flight
-// (the "running now" line). Both accounts are made by seed-more.mts.
+// (the "running now" line). Both accounts are made by seedGapCell.
 add("home-running", "busy", async (h) => {
 	await h.goto("/");
 	await h.ready(h.id("home-running-line"), 12000);
@@ -1800,7 +1800,7 @@ add("comp-cloud-warning", "full", async (h) => {
 	await h.sleep(500);
 });
 
-// Cards the browser cannot make by itself, seeded by seed-more.mts into the "cards" account (rows as the e2e specs write them):
+// Cards the browser cannot make by itself, seeded by seedGapCell into the "cards" account (rows as the e2e specs write them):
 // connector writes waiting for the person's OK (write-confirm.spec.ts) and a finished map route (map-route-card.spec.ts).
 const PAPER_TILE = Buffer.from(
 	"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGN49ugGAAVSAqHeT0GYAAAAAElFTkSuQmCC",
@@ -1826,7 +1826,7 @@ add("chat-map-route", "cards", async (h) => {
 	await h.sleep(900);
 });
 
-// ============================================================================================ two-step sign-in (account "two", made by seed-more.mts)
+// ============================================================================================ two-step sign-in (account "two", made by seedGapCell)
 // tests/e2e/two-step-sign-in.spec.ts: the key the setup dialog draws gives the codes (same library as the server: @oslojs/otp, read from the worktree).
 // The 'full' account is never touched. The states of one cell run in THIS order and the last one (adm-user-reset) confirms the reset, so two-step
 // is off again afterwards and a re-run starts clean: run them together, in a single pass:

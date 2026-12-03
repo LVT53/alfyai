@@ -1103,6 +1103,33 @@ test("the calibrated guard catches a newly covered horizontal overflow", async (
 	);
 });
 
+test("the baseline cannot hide the eleventh control with failing contrast", async ({
+	page,
+}) => {
+	await attachBattery(page);
+	await page.setContent(
+		Array.from(
+			{ length: 11 },
+			(_, i) =>
+				`<button id="sample-${i}" style="color:#aaa;background:#fff">Sample ${i}</button>`,
+		).join(""),
+	);
+	const { runBattery } = await import("./visual-battery/probes.mjs");
+	const { fingerprint, newFindings } = await import(
+		"./visual-battery/calibration.mjs"
+	);
+	const { flags } = await runBattery(page, {
+		stateKey: "guard",
+		cell: "1440-light-en",
+	});
+	const failures = flags.filter((flag) => flag.rule === "R11");
+	expect(failures).toHaveLength(11);
+	const known = failures
+		.slice(0, 10)
+		.map((flag) => fingerprint("guard", flag, false));
+	expect(newFindings(known, "guard", failures, false)).toEqual([failures[10]]);
+});
+
 for (const { width, height, language, theme } of cells)
 	test(`normal motion at ${width} when opening and closing Search`, async ({
 		page,
