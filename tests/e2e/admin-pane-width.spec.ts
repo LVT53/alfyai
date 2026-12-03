@@ -265,4 +265,11 @@ test("Hungarian settings labels and search results stay readable at 320px", asyn
 		"scrollWidth",
 		await result.evaluate((el) => el.clientWidth),
 	);
+	await search.fill("MODEL_TIMEOUT_FAILOVER");
+	const key = page
+		.getByRole("option")
+		.locator(".setting-key")
+		.filter({ hasText: "MODEL_TIMEOUT_FAILOVER_TIMEOUT_MS" })
+		.first();
+	await expectReadable(key);
 });

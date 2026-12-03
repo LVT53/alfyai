@@ -139,7 +139,11 @@ function onkeydown(event: KeyboardEvent) {
 					>
 						<span class="sys-result-label">{item.label}</span>
 						{#if item.sub}
-							<span class="setting-key">{item.sub}</span>
+							<span class="setting-key">
+								{#each item.sub.match(/[^_]+_?|_/g) ?? [] as segment, index}
+									{#if index > 0}<wbr />{/if}{segment}
+								{/each}
+							</span>
 						{/if}
 						<span class="chip chip--status chip--muted">
 							{$t(SYSTEM_PAGE_LABEL_KEY[item.page])}
