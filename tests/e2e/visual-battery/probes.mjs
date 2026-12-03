@@ -900,9 +900,14 @@ function PAGE_LIB() {
 					/^adm-scroll-(?:advanced|integrations)(?:~s\d+)?$/.test(
 						opts.stateKey,
 					) && el.matches("input[id^=adv-], input#MINERU_API_URL");
+				const connectionCard =
+					/^set-scroll(?:~s[56])?$/.test(opts.stateKey) &&
+					el.matches(
+						"[data-testid=connections-add-bosch], [data-testid=connections-add-plex], [data-testid=connections-add-immich], [data-testid=connections-add-onedrive]",
+					);
 				const pinned = guideRow
 					? hit.closest(".guide-band__drawing")
-					: settingsField
+					: settingsField || connectionCard
 						? hit.closest(".section-index")
 						: null;
 				const scroller = pinned?.closest(

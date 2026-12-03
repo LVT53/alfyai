@@ -202,6 +202,37 @@ function scrollOffset() {
 	return narrow ? (nav?.offsetHeight ?? 0) + 12 : 24;
 }
 
+$effect(() => {
+	if (!narrow || !scroller || !nav) return;
+	const root = scroller;
+	const index = nav;
+	function revealKeyboardFocus(event: FocusEvent) {
+		const target = event.target;
+		if (
+			!(target instanceof HTMLElement) ||
+			!target.matches(":focus-visible") ||
+			!target.closest("[data-section]") ||
+			index.contains(target)
+		)
+			return;
+		const row = target.getBoundingClientRect();
+		const bar = index.getBoundingClientRect();
+		if (
+			row.top < bar.bottom &&
+			row.bottom > bar.top &&
+			row.left < bar.right &&
+			row.right > bar.left
+		) {
+			root.scrollBy({
+				top: (row.top - bar.bottom) / (root.currentCSSZoom || 1) - 4,
+				behavior: "instant",
+			});
+		}
+	}
+	root.addEventListener("focusin", revealKeyboardFocus);
+	return () => root.removeEventListener("focusin", revealKeyboardFocus);
+});
+
 function trackScroll() {
 	const { element, y, top, zoom } = scrollGeometry();
 	if (scrollDestination !== undefined && Math.abs(y - scrollDestination) > 2)
