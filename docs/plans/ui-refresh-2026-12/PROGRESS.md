@@ -336,9 +336,9 @@ Claude re-check handoff. Candidate e8c4195256125ecf9f8fefc8c3385e3c2aba3eaf pass
 | Slice and acceptance | State | Local commits | Gate or evidence | Owner decision |
 | --- | --- | --- | --- | --- |
 | Merge Claude’s Board and walkthrough fixes | Merged | d52ac9beb, 361b120a5 | Fixed in f6b7073d1. Full release passed, 1,863 browser and 30,561 unit tests. V1–V28 and B1 all passed on the corrected baseline. | |
-| R3-1 Administration on phones and narrow desktop panes (N2–N6) | Pending | | | |
-| R3-2 Connections dialog, list and details (17–21) | Pending | | | |
-| R3-3 Settings and Administration minors, S8 wording and H2 guide explanation | Pending | | | Built-in skills retain Make my version (N10) |
+| R3-1 Administration on phones and narrow desktop panes (N2–N6) | Integrated | 418aa742c, 8a33d0a09 | Group at 5d70d6021 passed 11,300 unit and 109 browser tests. Zero new Fallow findings. | |
+| R3-2 Connections dialog, list and details (17–21) | Integrated | d2304d3cb | Group at 5d70d6021 passed 11,300 unit and 109 browser tests. Zero new Fallow findings. | |
+| R3-3 Settings and Administration minors, S8 wording and H2 guide explanation | Integrated | e8db8f946, 6aa338dfe, 409666c71, 5d70d6021 | Group at 5d70d6021 passed 11,300 unit and 109 browser tests. Zero new Fallow findings. | Built-in skills retain Make my version (N10) |
 | R3-4 Tool-health and Incognito notices, reply actions with queue, chips and late growth (N1, N7, N8) | Integrated | 54b49bb43 | Group at 402533868 passed 6,463 unit and 159 browser tests. Zero new Fallow findings. | |
 | R3-5 Five primary actions and library picker (N9, item 8) | Integrated | f6de198dc | Group at 402533868 passed 6,463 unit and 159 browser tests. Zero new Fallow findings. | |
 | R3-6 Centred project page with scrolling chat list (3) | Integrated | 3a4b27ef4 | Group at 402533868 passed 6,463 unit and 159 browser tests. Zero new Fallow findings. | |
@@ -347,7 +347,7 @@ Claude re-check handoff. Candidate e8c4195256125ecf9f8fefc8c3385e3c2aba3eaf pass
 | R3-9 Other minors including Home, Search, target sizes, contrast and Document filenames | Pending | | | |
 | R3-10 Permanent four-cell battery, calibrated baseline and rule reference | Pending | | | |
 | R3-11 Seven gap states, five mistimed captures, Hungarian sign-in and demo fixtures | Pending | | | Live demo generation optional |
-| Round 1 acceptance checks (19 partial rows) | 19 probe scopes passed; S8/H2 wording open | | | |
+| Round 1 acceptance checks (19 partial rows) | 19 probe scopes passed. S8/H2 wording integrated in R3-3 | | | |
 | Board keyboard at 168 px pane height (B1 handle, trigger, palette) | Pending | | | |
 | Side-panel header and attachment opener at 390 and 320, both languages and themes (9) | Pending | | | |
 | Menu exit test stub, caller audit, dead teardown and full unit suite | Dead teardown removed in f6b7073d1; stub and caller audit pending | | | |
