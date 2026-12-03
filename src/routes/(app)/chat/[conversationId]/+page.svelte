@@ -2313,7 +2313,12 @@ $effect(() => {
 
 onDestroy(() => closeImageTakeWaits());
 
-function openMediaArtifact(kind: "image" | "video", artifactId: string, title: string, history: boolean) {
+function openMediaArtifact(
+	kind: "image" | "video",
+	artifactId: string,
+	title: string,
+	history: boolean,
+) {
 	return openArtifactFromChat({
 		id: `artifact:${artifactId}`,
 		source: "knowledge_artifact",
@@ -2370,10 +2375,20 @@ async function handleImageAction(
 				);
 				return undefined;
 			case "history":
-				await openMediaArtifact("image", action.artifactId, card(action.artifactId)?.title ?? "", true);
+				await openMediaArtifact(
+					"image",
+					action.artifactId,
+					card(action.artifactId)?.title ?? "",
+					true,
+				);
 				return undefined;
 			case "open":
-				await openMediaArtifact("image", action.artifactId, card(action.artifactId)?.title ?? "", false);
+				await openMediaArtifact(
+					"image",
+					action.artifactId,
+					card(action.artifactId)?.title ?? "",
+					false,
+				);
 				return undefined;
 			case "attach":
 				attachPicture({
@@ -2408,7 +2423,9 @@ async function handleVideoAction(
 	const conversationId = data.conversation.id;
 	try {
 		if (action.type === "history") {
-			const title = videoCards.find((card) => card.artifactId === action.artifactId)?.title ?? "";
+			const title =
+				videoCards.find((card) => card.artifactId === action.artifactId)
+					?.title ?? "";
 			await openMediaArtifact("video", action.artifactId, title, true);
 			return;
 		}

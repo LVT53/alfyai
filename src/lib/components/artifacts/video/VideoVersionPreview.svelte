@@ -1,20 +1,32 @@
 <script lang="ts">
 import { t } from "$lib/i18n";
-import { parseVideoVersionBody, type VideoVersionBody } from "$lib/shared/artifacts/video-body";
+import {
+	parseVideoVersionBody,
+	type VideoVersionBody,
+} from "$lib/shared/artifacts/video-body";
 import type { HistoryPreviewProps } from "../history/history-previews";
 import { versionBody } from "../history/version-bodies";
 import VideoPlayer from "./VideoPlayer.svelte";
 
 let {
-	artifactId, conversationId, versionId, baseVersionId, nowVersionId, nowHash,
-	compare, label, onState,
+	artifactId,
+	conversationId,
+	versionId,
+	baseVersionId,
+	nowVersionId,
+	nowHash,
+	compare,
+	label,
+	onState,
 }: HistoryPreviewProps = $props();
 
 let clips = $state.raw<VideoVersionBody[]>([]);
 let status = $state<"loading" | "ready" | "error">("loading");
-const captions = $derived(compare === "now"
-	? [$t("artifacts.image.history.then"), $t("artifacts.history.now")]
-	: [$t("artifacts.image.card.after"), $t("artifacts.image.card.before")]);
+const captions = $derived(
+	compare === "now"
+		? [$t("artifacts.image.history.then"), $t("artifacts.history.now")]
+		: [$t("artifacts.image.card.after"), $t("artifacts.image.card.before")],
+);
 
 const loaded = new Set<number>();
 
@@ -25,36 +37,43 @@ function mediaState(clip: VideoVersionBody, index: number, ready: boolean) {
 		if (loaded.size < clips.length) return;
 	}
 	status = ready ? "ready" : "error";
-	onState({status, changeCount: 0});
+	onState({ status, changeCount: 0 });
 }
 
 $effect(() => {
 	const request = { artifactId, conversationId, nowVersionId, nowHash };
-	const ids = baseVersionId && baseVersionId !== versionId ? [versionId, baseVersionId] : [versionId];
+	const ids =
+		baseVersionId && baseVersionId !== versionId
+			? [versionId, baseVersionId]
+			: [versionId];
 	let active = true;
 	loaded.clear();
 	clips = [];
 	status = "loading";
-	onState({status: "loading", changeCount: 0});
+	onState({ status: "loading", changeCount: 0 });
 
 	async function load() {
 		try {
-			const bodies = await Promise.all(ids.map(async (id) => {
-				const stored = await versionBody({...request, versionId: id});
-				const body = parseVideoVersionBody(stored);
-				if (!body) throw new Error("Unreadable video version");
-				return body;
-			}));
+			const bodies = await Promise.all(
+				ids.map(async (id) => {
+					const stored = await versionBody({ ...request, versionId: id });
+					const body = parseVideoVersionBody(stored);
+					if (!body) throw new Error("Unreadable video version");
+					return body;
+				}),
+			);
 			if (!active) return;
 			clips = bodies;
 		} catch {
 			if (!active) return;
 			status = "error";
-			onState({status: "error", changeCount: 0});
+			onState({ status: "error", changeCount: 0 });
 		}
 	}
 	void load();
-	return () => {active = false};
+	return () => {
+		active = false;
+	};
 });
 </script>
 

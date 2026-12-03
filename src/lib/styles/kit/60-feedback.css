@@ -179,7 +179,11 @@ button.chip {
 	gap: var(--space-xs);
 	padding: 2px var(--space-sm);
 	border-radius: var(--radius-full);
-	color: color-mix(in srgb, var(--status-ink, var(--text-muted)) 86%, var(--text-primary));
+	color: color-mix(
+		in srgb,
+		var(--status-ink, var(--text-muted)) 86%,
+		var(--text-primary)
+	);
 	background: color-mix(
 		in srgb,
 		var(--status-ink, var(--text-muted)) 14%,
