@@ -567,6 +567,11 @@
 		color var(--duration-standard) var(--ease-out);
 }
 
+/* A comparison flips between two pictures: only the thumb slides. */
+.seg--immediate-labels .seg-option {
+	transition: none;
+}
+
 .seg--sm .seg-option {
 	min-height: max(26px, var(--hit));
 	padding: 0.15rem 0.6rem;

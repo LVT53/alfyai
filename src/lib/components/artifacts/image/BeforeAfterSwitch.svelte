@@ -34,6 +34,7 @@ let {
 	testId={testIdPrefix + '-flip'}
 	size={size === 'md' ? 'default' : 'sm'}
 	equal
+	immediateLabels
 	{onChange}
 >
 	{#snippet option(choice)}

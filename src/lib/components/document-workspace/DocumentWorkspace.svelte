@@ -2357,7 +2357,7 @@ $effect(() => {
 			<div class="workspace-header" data-toast-avoid>
 				<div class="workspace-heading">
 					<div class="workspace-title-row">
-						<div class="workspace-title" data-testid="artifact-panel-list-title" tabindex="-1">
+						<div class="workspace-title workspace-title-static" data-testid="artifact-panel-list-title" tabindex="-1">
 							<span>{list.title ?? $t('artifacts.panel.title')}</span>
 						</div>
 						<div class="workspace-header-actions">
@@ -2402,7 +2402,7 @@ $effect(() => {
 			<div class="workspace-header" data-toast-avoid>
 				<div class="workspace-heading">
 					<div class="workspace-title-row">
-						<div class="workspace-title" data-testid="artifact-panel-list-title" tabindex="-1">
+						<div class="workspace-title workspace-title-static" data-testid="artifact-panel-list-title" tabindex="-1">
 							<span>{list.title ?? $t('artifacts.panel.title')}</span>
 						</div>
 						<div class="workspace-header-actions">
@@ -2851,7 +2851,7 @@ $effect(() => {
 							{#if canJumpToSource(activeDocument)}
 								<button
 									type="button"
-									class="link link--muted workspace-title-link"
+									class="link link--muted workspace-title workspace-title-link"
 									onclick={() => onJumpToSource?.(activeDocument)}
 									title={$t('documentWorkspace.viewSourceMessage')}
 								>
@@ -2861,7 +2861,7 @@ $effect(() => {
 								</span>
 								</button>
 							{:else}
-								<div class="workspace-title">
+								<div class="workspace-title workspace-title-static">
 									<span>{getDocumentTitle(activeDocument)}</span>
 								</div>
 							{/if}
@@ -3063,7 +3063,7 @@ $effect(() => {
 						{#if canJumpToSource(activeDocument)}
 							<button
 								type="button"
-								class="link link--muted workspace-title-link"
+								class="link link--muted workspace-title workspace-title-link"
 								onclick={() => onJumpToSource?.(activeDocument)}
 								title={$t('documentWorkspace.viewSourceMessage')}
 							>
@@ -3073,7 +3073,7 @@ $effect(() => {
 								</span>
 							</button>
 						{:else}
-							<div class="workspace-title">
+							<div class="workspace-title workspace-title-static">
 								<span>{getDocumentTitle(activeDocument)}</span>
 							</div>
 						{/if}
@@ -3288,7 +3288,7 @@ $effect(() => {
 		}
 	}
 
-	div.workspace-title {
+	.workspace-title-static {
 		display: inline-flex;
 		align-items: center;
 		gap: 0.38rem;
@@ -3306,7 +3306,7 @@ $effect(() => {
 		white-space: nowrap;
 	}
 
-	:is(.workspace-title,.workspace-title-link) span {
+	.workspace-title span {
 		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
