@@ -345,15 +345,16 @@ Claude re-check handoff. Candidate e8c4195256125ecf9f8fefc8c3385e3c2aba3eaf pass
 | R3-7 Video player (15) | Integrated | ae13a2e42 | Group at 94777959c passed 11,026 unit and 88 browser tests, no browser flakes. | |
 | R3-8 Picture and video History design, plan and implementation (16) | Integrated | a64810f4b, d1c40b6ab, 9d5a9907c | Group at 94777959c passed 11,026 unit and 88 browser tests, no browser flakes. | |
 | R3-9 Other minors including Home, Search, target sizes, contrast and Document filenames | Integrated | 942a0ddb7, d165505e9, 94777959c | Group at 94777959c passed 11,026 unit and 88 browser tests, no browser flakes. | |
-| Owner review of media History, prompt and player width | In progress | | On the seeded chat, a 680 px card gave its square video a 352 px frame. Both the new and previous clips played in Chromium. | Separate the History heading and metadata, show the prompt in a modal from the action row, and fill the video card. |
+| Owner review of media History, prompt and player width | Integrated | 453cd03c5, 736b8f4b4, 607a0cf76 | Group gate passed 193 browser tests with zero flakes. On the seeded chat, a 680 px card gave its square video a 352 px frame. Both the new and previous clips played in Chromium. | Separate the History heading and metadata, show the prompt in a modal from the action row, and fill the video card. |
 | Owner review of left and right sidebar resizing | In progress | | At 1440 px, expanding the left sidebar alone reached 480 px. With Chat Artifacts open, dragging it wider folded it from 300 px to 64 px. The 900 px Chat Artifacts list had no resize handle. | Keep the sidebar open during a drag and make both dividers usable with a mouse on smaller desktop windows. |
 | Owner review of dark segmented switchers | In progress | | On Settings → Appearance at 390 px, the selected option painted #323232 against a #353535 track. | Make the active choice clear across the shared kit. |
+| Owner review of theme changes | In progress | | At 1024 px, frame samples showed the page and switcher track changing before the option text in both directions. | Coordinate the page transition and respect reduced motion. |
 | R3-10 Permanent four-cell battery, calibrated baseline and rule reference | In lane verification | | | |
 | R3-11 Seven gap states, five mistimed captures, Hungarian sign-in and demo fixtures | In lane verification | | | Live demo generation optional |
 | Round 1 acceptance checks (19 partial rows) | 19 probe scopes passed. S8/H2 wording integrated in R3-3 | | | |
-| Board keyboard at 168 px pane height (B1 handle, trigger, palette) | Pending | | | |
-| Side-panel header and attachment opener at 390 and 320, both languages and themes (9) | Pending | | | |
-| Menu exit test stub, caller audit, dead teardown and full unit suite | Dead teardown removed in f6b7073d1; stub and caller audit pending | | | |
+| Board keyboard at 168 px pane height (B1 handle, trigger, palette) | Integrated | f25733129, 92399ef76, 9cea3a69e | Actual text, handle, trigger and palette hit checks passed at 320 and 390. Board chunk is within budget. | |
+| Side-panel header and attachment opener at 390 and 320, both languages and themes (9) | Integrated | f51256855 | All eight phone combinations and desktop passed. | |
+| Menu exit test stub, caller audit, dead teardown and full unit suite | Integrated | f6b7073d1, a8feae9c5, 18a2236b4 | 30,566 unit tests passed, 10 skipped. Three menu exit paths passed browser console checks. | |
 | Reply Info bubble and action labels (12) | Scope confirmed | 361b120a5 | Walkthrough fix merged | Owner confirmed these tooltips |
 | Artifact row’s hover chevron (14) | Integrated | d165505e9 | Owner screenshot identifies the row hint beneath the timestamp | Remove it. The whole row already changes colour on hover. |
 | Static server error, read-aloud chat and Settings in the four battery cells | Pending | | | Retired Home memory notice excluded |
