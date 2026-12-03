@@ -888,6 +888,8 @@ const connectionsDict = {
 		"connections.chat.cloudRemoteRowNoVendor": "{cloudModel}, in the cloud",
 		"connections.chat.cloudRemoteNote": "sees your data",
 		"connections.chat.cloudKeepLocal": "Use private processing",
+		"connections.chat.cloudPrivateSetting":
+			"“{action}” also turns on “{setting}” in Settings › Connections.",
 		"connections.chat.cloudSend": "Send to {cloudModel}",
 		"connections.chat.cloudSendGeneric": "Send it anyway",
 		"connections.chat.cloudAskedOnce": "Asked once per account.",
@@ -1765,6 +1767,8 @@ const connectionsDict = {
 		"connections.chat.cloudRemoteRowNoVendor": "{cloudModel}, a felhőben",
 		"connections.chat.cloudRemoteNote": "látja az adataidat",
 		"connections.chat.cloudKeepLocal": "Privát feldolgozás",
+		"connections.chat.cloudPrivateSetting":
+			"A „{action}” választásával a Beállítások › Kapcsolatok alatt ezt a beállítást is bekapcsolod: „{setting}”.",
 		"connections.chat.cloudSend": "Küldés ide: {cloudModel}",
 		"connections.chat.cloudSendGeneric": "Küldés mégis",
 		"connections.chat.cloudAskedOnce": "Fiókonként egyszer kérdezzük.",

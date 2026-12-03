@@ -17,6 +17,7 @@ import {
 	seedItem,
 	startChatAs,
 } from "./artifact-tours-helpers";
+import { expectSingleLineButtons } from "./button-label-lines";
 import {
 	createEmptyConversation,
 	ensureSidebarExpanded,
@@ -964,6 +965,9 @@ for (const width of [360, 390] as const) {
 			});
 			expect(over.out, `nothing reaches past ${width} px`).toEqual([]);
 			expect(over.scrolls, "the page does not scroll sideways").toEqual([]);
+			await expectSingleLineButtons(
+				page.locator(".knowledge-page button:visible"),
+			);
 		});
 	});
 }

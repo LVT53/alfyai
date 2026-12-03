@@ -2,7 +2,7 @@
 import { get } from "svelte/store";
 import { afterEach, describe, expect, it } from "vitest";
 import { degradedToolLabels } from "$lib/client/degraded-capabilities";
-import { type I18nKey, t } from "$lib/i18n";
+import { t } from "$lib/i18n";
 import { uiLanguage } from "$lib/stores/settings";
 
 afterEach(() => uiLanguage.set("en"));
@@ -16,12 +16,20 @@ describe("degradedToolLabels", () => {
 		expect(degradedToolLabels(degraded, get(t))).toEqual(["képkészítés"]);
 	});
 
-	it("falls back to the tool name when there is no label", () => {
-		expect(
-			degradedToolLabels(
-				[{ tool: "mystery", backend: "x", since: "" }],
-				(key: I18nKey) => key,
-			),
-		).toEqual(["mystery"]);
-	});
+	it.each([
+		["en", ["running calculations", "reading documents", "another tool"]],
+		["hu", ["számítások futtatása", "dokumentumok olvasása", "egyéb eszköz"]],
+	] as const)(
+		"names degraded tools in %s without exposing tool identifiers",
+		(language, expected) => {
+			uiLanguage.set(language);
+			const degraded = [
+				"run_python",
+				"document_extraction",
+				"mystery_1",
+				"mystery_2",
+			].map((tool) => ({ tool, backend: "", since: "" }));
+			expect(degradedToolLabels(degraded, get(t))).toEqual(expected);
+		},
+	);
 });

@@ -23,6 +23,7 @@ import {
 	VERSION_SUMMARY,
 } from "../../src/lib/shared/artifacts/version-summaries";
 import { openCanvasPanel, openChatAndReload } from "./artifact-canvas-helpers";
+import { expectSingleLineButtons } from "./button-label-lines";
 import {
 	createEmptyConversation,
 	login,
@@ -984,6 +985,7 @@ test.describe("History mode on a phone", () => {
 		);
 		await expect(preview).toContainText("Belvedere in the morning.");
 
+		await expectSingleLineButtons(sheet.getByTestId("history-restore"));
 		// Restore: the question replaces the bottom bar, its buttons are 44 px.
 		await sheet.getByTestId("history-restore").tap();
 		const question = sheet.getByTestId("history-restore-question");

@@ -89,41 +89,36 @@ async function run(action: () => void | Promise<void>) {
 </script>
 
 {#snippet footer()}
-	<!-- The chassis's one button rule: negative left, positive right. The
-	     middle button is a second positive — it sends too, just not there —
-	     so it travels with the positive one rather than beside Cancel. -->
 	<button type="button" class="dialog-btn" disabled={busy} onclick={onCancel}>
 		{$t('common.cancel')}
 	</button>
-	<span class="cloud-actions-right">
-		<button
-			type="button"
-			class="dialog-btn keep-local"
-			disabled={busy}
-			data-testid="cloud-warning-keep-local"
-			onclick={() => run(onEnableLocalMode)}
-		>
-			<ShieldCheck size={13} strokeWidth={2} aria-hidden="true" />
-			{$t('connections.chat.cloudKeepLocal')}
-		</button>
-		<button
-			type="button"
-			class="dialog-btn dialog-btn--positive"
-			disabled={busy}
-			data-testid="cloud-warning-send"
-			onclick={() => run(onContinue)}
-		>
-			{cloudModelName
-				? $t('connections.chat.cloudSend', { cloudModel: cloudModelName })
-				: $t('connections.chat.cloudSendGeneric')}
-		</button>
-	</span>
+	<button
+		type="button"
+		class="dialog-btn"
+		disabled={busy}
+		data-testid="cloud-warning-keep-local"
+		onclick={() => run(onEnableLocalMode)}
+	>
+		<ShieldCheck size={13} strokeWidth={2} aria-hidden="true" />
+		{$t('connections.chat.cloudKeepLocal')}
+	</button>
+	<button
+		type="button"
+		class="dialog-btn dialog-btn--positive"
+		disabled={busy}
+		data-testid="cloud-warning-send"
+		onclick={() => run(onContinue)}
+	>
+		{cloudModelName
+			? $t('connections.chat.cloudSend', { cloudModel: cloudModelName })
+			: $t('connections.chat.cloudSendGeneric')}
+	</button>
 {/snippet}
 
 <DialogShell
 	title={$t('connections.chat.cloudTitle')}
 	onClose={onCancel}
-	maxWidthClass="max-w-[28rem]"
+	maxWidthClass="max-w-[38rem]"
 	phonePresentation="sheet"
 	titleVisuallyHidden
 	{footer}
@@ -181,6 +176,7 @@ async function run(action: () => void | Promise<void>) {
 			</div>
 		</div>
 
+		<p class="cloud-body">{$t('connections.chat.cloudPrivateSetting', { action: $t('connections.chat.cloudKeepLocal'), setting: $t('connections.locality.headline') })}</p>
 	</div>
 </DialogShell>
 
@@ -231,9 +227,7 @@ async function run(action: () => void | Promise<void>) {
 		min-width: 0;
 		font-size: 0.75rem;
 		color: var(--text-primary);
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+		overflow-wrap: anywhere;
 	}
 
 	.cloud-row-note {
@@ -242,23 +236,4 @@ async function run(action: () => void | Promise<void>) {
 		color: var(--text-muted);
 	}
 
-	/* The two positives travel together on the right; only Cancel sits left.
-	   On a phone sheet the shell makes every direct footer child an
-	   equal-width 44px target, so the pair becomes one of the two halves and
-	   splits it between them. */
-	.cloud-actions-right {
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-	}
-
-	@media (max-width: 639px) {
-		.cloud-actions-right {
-			flex: 1 1 0;
-		}
-
-		.cloud-actions-right :global(.dialog-btn) {
-			flex: 1 1 0;
-		}
-	}
 </style>

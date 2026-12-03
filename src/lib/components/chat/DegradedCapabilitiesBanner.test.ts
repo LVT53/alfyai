@@ -36,6 +36,9 @@ const degradedResponse = {
 describe("DegradedCapabilitiesBanner", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		vi.stubGlobal("matchMedia", (query: string) => ({
+			matches: query.includes("prefers-reduced-motion"),
+		}));
 		sessionStorage.clear();
 		mockFetch.mockResolvedValue(degradedResponse);
 	});
@@ -43,6 +46,7 @@ describe("DegradedCapabilitiesBanner", () => {
 	afterEach(() => {
 		uiLanguage.set("en");
 		vi.useRealTimers();
+		vi.unstubAllGlobals();
 	});
 
 	it("stays hidden when nothing is degraded", async () => {
@@ -77,7 +81,9 @@ describe("DegradedCapabilitiesBanner", () => {
 		await screen.findByRole("status");
 
 		await fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
-		expect(screen.queryByRole("status")).not.toBeInTheDocument();
+		await waitFor(() =>
+			expect(screen.queryByRole("status")).not.toBeInTheDocument(),
+		);
 		first.unmount();
 
 		render(DegradedCapabilitiesBanner, { pollMs: 0, isAdmin: true });
@@ -89,7 +95,9 @@ describe("DegradedCapabilitiesBanner", () => {
 		render(DegradedCapabilitiesBanner, { pollMs: 0, isAdmin: true });
 		await screen.findByRole("status");
 		await fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
-		expect(screen.queryByRole("status")).not.toBeInTheDocument();
+		await waitFor(() =>
+			expect(screen.queryByRole("status")).not.toBeInTheDocument(),
+		);
 
 		mockFetch.mockResolvedValue({
 			degraded: [

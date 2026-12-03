@@ -1278,7 +1278,6 @@ const oneVersion = $derived(status === "ready" && allEntries.length === 1);
 					>
 						<ChevronRight size={18} strokeWidth={2.2} aria-hidden="true" />
 					</button>
-					<span class="grow"></span>
 					{#if canRestore}
 						<button type="button" class="bar-restore" data-testid="history-restore" onclick={askRestore}>
 							<RotateCcw size={16} strokeWidth={2} aria-hidden="true" />
@@ -1482,6 +1481,7 @@ const oneVersion = $derived(status === "ready" && allEntries.length === 1);
 
 	.bottom-bar {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.5rem;
 		width: 100%;
@@ -1490,6 +1490,10 @@ const oneVersion = $derived(status === "ready" && allEntries.length === 1);
 	.bar-step {
 		width: 2.75rem;
 		height: 2.75rem;
+	}
+
+	.bottom-bar > :last-child {
+		margin-inline-start: auto;
 	}
 
 	.bar-restore {
@@ -1546,12 +1550,13 @@ const oneVersion = $derived(status === "ready" && allEntries.length === 1);
 
 	.bar-question-actions {
 		display: flex;
+		flex-wrap: wrap;
 		gap: 0.5rem;
 	}
 
 	.bar-question-actions :global(button) {
 		display: inline-flex;
-		flex: 1 1 0;
+		flex: 1 1 max-content;
 		align-items: center;
 		justify-content: center;
 		gap: 0.3rem;

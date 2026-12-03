@@ -53,6 +53,10 @@
 	color: var(--text-primary);
 }
 
+.dialog:has(> .dialog-footer > button:nth-of-type(3)) {
+	--dialog-w: 38rem;
+}
+
 .dialog:focus {
 	outline: none;
 }
@@ -89,9 +93,7 @@
 }
 
 .dialog-title,
-.dialog-desc,
-.dialog-actions > button,
-.dialog-footer button {
+.dialog-desc {
 	hyphens: auto;
 	overflow-wrap: anywhere;
 }
@@ -224,8 +226,14 @@
 
 .layer[data-presentation]:not([data-presentation="centered"])
 	.dialog-footer
-	:is(button, .dialog-footer-end) {
-	flex: 1 1 0;
+	> :is(button, .dialog-footer-end) {
+	flex: 1 1 max-content;
+}
+
+.layer[data-presentation]:not([data-presentation="centered"])
+	.dialog-footer:has(> button:nth-of-type(3))
+	> button {
+	flex-basis: 100%;
 }
 
 @media (max-width: 639px), (pointer: coarse) {

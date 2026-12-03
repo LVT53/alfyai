@@ -236,3 +236,5 @@ V7. Collapsed sidebar action names appear on hover and focus. The visible toolti
 V4. The composer measures its natural height when text is deleted with reduced motion enabled. Both 1440 and 390 regression cases passed against the production build in chat.spec.ts.
 
 V8. Home reads both seconds and milliseconds through the shared motion helper. Fourteen motion unit tests passed. The production regression captures effect.getTiming().duration and checks reduced motion after the board changes. The first test sampled too early. The revised test awaits the layout transition and needs its production rerun.
+
+V2, V6, V14, V20 and V25. Shared button and band rules preserve whole labels. Cloud consent stacks three actions on phones and explains the Connections setting in both languages. History, the queued reply and Skills use the same label rule. Home and chat show localized tool names. action-labels.spec.ts passed in all eight cells, and ten notice unit tests passed. The Hungarian overflow audit measures painted text lines. History and queue interaction checks remain in the release suite. The V8 checkpoint passed three consecutive production runs.

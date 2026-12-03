@@ -50,22 +50,21 @@ const TOOL_LABEL_KEYS: Record<string, I18nKey> = {
 	map_route: "chat.degradedBanner.tool.map_route",
 	produce_file: "chat.degradedBanner.tool.produce_file",
 	location: "chat.degradedBanner.tool.location",
+	run_python: "chat.degradedBanner.tool.run_python",
+	document_extraction: "chat.degradedBanner.tool.document_extraction",
 	make_image: "chat.degradedBanner.tool.make_image",
 };
 
-// Unique, ordered, human labels for the banner sentence. Tools without a
-// translation fall back to their model-facing name.
+// Unique labels in report order; unknown backends get plain words as well.
 export function degradedToolLabels(
 	degraded: DegradedCapability[],
 	translate: (key: I18nKey) => string,
 ): string[] {
-	const seen = new Set<string>();
-	const labels: string[] = [];
-	for (const item of degraded) {
-		if (seen.has(item.tool)) continue;
-		seen.add(item.tool);
-		const key = TOOL_LABEL_KEYS[item.tool];
-		labels.push(key ? translate(key) : item.tool);
-	}
-	return labels;
+	return Array.from(
+		new Set(
+			degraded.map(({ tool }) =>
+				translate(TOOL_LABEL_KEYS[tool] ?? "chat.degradedBanner.tool.other"),
+			),
+		),
+	);
 }

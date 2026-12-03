@@ -87,6 +87,9 @@ const chatDict = {
 		"chat.degradedBanner.tool.memory_context": "memory recall",
 		"chat.degradedBanner.tool.produce_file": "file production",
 		"chat.degradedBanner.tool.make_image": "making pictures",
+		"chat.degradedBanner.tool.run_python": "running calculations",
+		"chat.degradedBanner.tool.document_extraction": "reading documents",
+		"chat.degradedBanner.tool.other": "another tool",
 		"chat.degradedBanner.tool.research_web": "web research",
 		"chat.edit": "Edit",
 		// The turn's gate is asked before an edit deletes anything; when that
@@ -1399,6 +1402,9 @@ const chatDict = {
 		"chat.degradedBanner.tool.memory_context": "emlékezet-előhívás",
 		"chat.degradedBanner.tool.produce_file": "fájlkészítés",
 		"chat.degradedBanner.tool.make_image": "képkészítés",
+		"chat.degradedBanner.tool.run_python": "számítások futtatása",
+		"chat.degradedBanner.tool.document_extraction": "dokumentumok olvasása",
+		"chat.degradedBanner.tool.other": "egyéb eszköz",
 		"chat.degradedBanner.tool.research_web": "webes kutatás",
 		"chat.edit": "Szerkesztés",
 		"chat.editCheckFailed":

@@ -21,8 +21,9 @@
 	letter-spacing: 0;
 	text-decoration: none;
 	text-align: center;
-	hyphens: auto;
-	overflow-wrap: anywhere;
+	flex-shrink: 0;
+	hyphens: none;
+	overflow-wrap: normal;
 	cursor: pointer;
 	transition:
 		color var(--duration-micro) var(--ease-out),

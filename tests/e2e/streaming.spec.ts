@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { expectSingleLineButtons } from "./button-label-lines";
 import {
 	buildAiSdkUiStreamBody,
 	login,
@@ -220,6 +221,10 @@ test.describe("SSE streaming verification", () => {
 
 		await expect(page.getByTestId("queued-message-banner")).toContainText(
 			"Second queued test",
+		);
+		await page.setViewportSize({ width: 390, height: 844 });
+		await expectSingleLineButtons(
+			page.getByTestId("queued-message-banner").getByRole("button"),
 		);
 		expect(callCount).toBe(1);
 
