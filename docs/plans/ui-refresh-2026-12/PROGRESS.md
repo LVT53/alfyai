@@ -298,3 +298,5 @@ Hungarian chat follow-up. Updated the older composer refusal, project counts and
 Files F4. Document list and table dates now use the app language. The date and DocumentsList suites passed 109 tests.
 
 Kit F6. Instructions uses the shared Cancel label and Search uses the Memory feature name. The Instructions and Search suites cover these labels in Hungarian.
+
+Document D4-4, D5-2 and Board History. History help draws the action names from the buttons' translations. Both Hungarian tab-deletion prompts use fül. Updated History, dictionary and browser regressions. Six related unit suites passed.

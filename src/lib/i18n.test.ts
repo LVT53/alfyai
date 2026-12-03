@@ -7,10 +7,10 @@ import chatDict from "./i18n/chat";
 import commonDict from "./i18n/common";
 import connectionsDict from "./i18n/connections";
 import guideDict from "./i18n/guide";
-import projectsDict from "./i18n/projects";
 import instructionsDict from "./i18n/instructions";
 import knowledgeDict from "./i18n/knowledge";
 import legalDict from "./i18n/legal";
+import projectsDict from "./i18n/projects";
 import settingsDict from "./i18n/settings";
 import skillsDict from "./i18n/skills";
 import toolRowsDict from "./i18n/tool-rows";
@@ -44,6 +44,16 @@ describe("i18n composer and skills namespaces", () => {
 				.filter(([key, text]) => !teamsKeys.has(key) && /csevegés/i.test(text))
 				.map(([key]) => key),
 		).toEqual([]);
+	});
+
+	it("names document tabs consistently in both deletion messages", () => {
+		for (const key of [
+			"artifacts.document.tab.deleteConfirm",
+			"artifacts.document.tab.deleteConfirmFirst",
+		] as const) {
+			expect(artifactsDict.hu[key]).toContain("fület");
+			expect(artifactsDict.hu[key]).toContain("fülre");
+		}
 	});
 
 	it("keeps English and Hungarian keys in parity", () => {

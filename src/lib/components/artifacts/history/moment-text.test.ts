@@ -540,13 +540,16 @@ describe("History's Hungarian lines that read as sentences", () => {
 	});
 
 	it("explains Undo and Restore in sentences, naming the buttons as they are labelled", () => {
-		const help = hu("artifacts.history.help", { keys: "Ctrl+Z" });
-		expect(help).toBe(
-			"Ctrl+Z: visszavonja a saját legutóbbi lépéseidet. Alfy módosításánál a Visszavonom csak azt az egy módosítást vonja vissza. A Visszaállítás egy teljes korábbi változatot hoz vissza.",
-		);
-		// Its names are the pill's and the toolbar's own words.
-		expect(hu("artifacts.document.change.undo")).toBe("Visszavonom");
-		expect(hu("artifacts.history.restore")).toBe("Visszaállítás");
+		const undo = hu("artifacts.document.changes.undoThis");
+		const restore = hu("artifacts.history.restoreVersion");
+		for (const key of [
+			"artifacts.history.help",
+			"artifacts.history.helpTouch",
+		] as const) {
+			const help = hu(key, { keys: "Ctrl+Z", undo, restore });
+			expect(help).toContain(`„${undo}”`);
+			expect(help).toContain(`„${restore}”`);
+		}
 	});
 });
 

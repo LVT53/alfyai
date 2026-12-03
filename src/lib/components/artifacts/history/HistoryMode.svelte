@@ -398,16 +398,21 @@ const restoreLines = $derived.by(() => {
 // A touch screen has no chord to press: the hint keeps what Undo and Restore mean
 // and leaves out the keyboard part (the owner, 2026-10-12).
 const touchScreen = isTouchDevice();
-// A picture has no undo steps and no Undo on Alfy's change: its tip names Restore only.
-const help = $derived(
-	$artifactHistoryHelpDismissed || moments.length < 2
-		? null
-		: kind === "image"
-			? $t("artifacts.history.helpImage")
-			: touchScreen
-				? $t("artifacts.history.helpTouch")
-				: $t("artifacts.history.help", { keys: historyShortcutLabel("undo") }),
-);
+const help = $derived.by(() => {
+	if ($artifactHistoryHelpDismissed || moments.length < 2) return null;
+	if (!hasMomentUndo(kind))
+		return $t("artifacts.history.helpRestore", { restore: restoreLabel });
+	const labels = {
+		undo: $t("artifacts.document.changes.undoThis"),
+		restore: restoreLabel,
+	};
+	return touchScreen
+		? $t("artifacts.history.helpTouch", labels)
+		: $t("artifacts.history.help", {
+				...labels,
+				keys: historyShortcutLabel("undo"),
+			});
+});
 
 // ---- the preview ---------------------------------------------------------------
 

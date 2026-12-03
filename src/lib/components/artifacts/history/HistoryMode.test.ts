@@ -227,6 +227,8 @@ describe("History's tip names what the kind can do (plan 2b fix wave, V1)", () =
 		renderHistory();
 		const help = await screen.findByTestId("history-help");
 		expect(help).toHaveTextContent(/undoes your last steps/);
+		expect(help).toHaveTextContent("Undo this change");
+		expect(help).toHaveTextContent("Restore this version");
 	});
 });
 

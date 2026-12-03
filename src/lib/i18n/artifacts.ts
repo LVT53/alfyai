@@ -957,10 +957,10 @@ const artifactsDict = {
 		"artifacts.history.oneVersion":
 			"Changes you and Alfy make will appear here.",
 		"artifacts.history.help":
-			"{keys} undoes your last steps. Undo on Alfy's change undoes just that change. Restore brings back a whole version.",
+			"{keys} undoes your last steps. “{undo}” undoes only Alfy’s selected change. “{restore}” brings back a whole version.",
 		"artifacts.history.helpTouch":
-			"Undo on Alfy's change undoes just that change. Restore brings back a whole version.",
-		"artifacts.history.helpImage": "Restore brings back a whole version.",
+			"“{undo}” undoes only Alfy’s selected change. “{restore}” brings back a whole version.",
+		"artifacts.history.helpRestore": "{restore} brings back a whole version.",
 		"artifacts.history.helpDismiss": "Got it",
 		"artifacts.history.deleted.document": "This document was deleted.",
 		"artifacts.history.deleted.app": "This app was deleted.",
@@ -1533,9 +1533,9 @@ const artifactsDict = {
 		"artifacts.document.tab.rename": "Átnevezés",
 		"artifacts.document.tab.delete": "Fül törlése",
 		"artifacts.document.tab.deleteConfirm":
-			"Törlöd ezt a lapot: „{name}”? A szövege az előző lapba kerül.",
+			"Törlöd a „{name}” nevű fület? A szövege az előző fülre kerül.",
 		"artifacts.document.tab.deleteConfirmFirst":
-			"Törlöd ezt a lapot: „{name}”? A szövege a következő lapba kerül.",
+			"Törlöd a „{name}” nevű fület? A szövege a következő fülre kerül.",
 		"artifacts.document.tab.renamePrompt": "Nevezd át ezt a fület",
 		"artifacts.document.tab.newTabTitle": "Új szakasz",
 		// No ICU plural here either, same reasoning as cardSubtitle above.
@@ -2006,11 +2006,11 @@ const artifactsDict = {
 		"artifacts.history.oneVersion":
 			"Itt jelenik meg minden későbbi módosítás, akár te végzed, akár Alfy.",
 		"artifacts.history.help":
-			"{keys}: visszavonja a saját legutóbbi lépéseidet. Alfy módosításánál a Visszavonom csak azt az egy módosítást vonja vissza. A Visszaállítás egy teljes korábbi változatot hoz vissza.",
+			"{keys}: visszavonja a saját legutóbbi lépéseidet. A „{undo}” csak Alfy kiválasztott módosítását vonja vissza. Az „{restore}” egy teljes korábbi változatot hoz vissza.",
 		"artifacts.history.helpTouch":
-			"Alfy módosításánál a Visszavonom csak azt az egy módosítást vonja vissza. A Visszaállítás egy teljes korábbi változatot hoz vissza.",
-		"artifacts.history.helpImage":
-			"A Visszaállítás egy teljes korábbi változatot hoz vissza.",
+			"A „{undo}” csak Alfy kiválasztott módosítását vonja vissza. Az „{restore}” egy teljes korábbi változatot hoz vissza.",
+		"artifacts.history.helpRestore":
+			"A „{restore}” egy teljes korábbi változatot hoz vissza.",
 		"artifacts.history.helpDismiss": "Értem",
 		"artifacts.history.deleted.document": "Ezt a dokumentumot törölték.",
 		"artifacts.history.deleted.app": "Ezt az alkalmazást törölték.",
