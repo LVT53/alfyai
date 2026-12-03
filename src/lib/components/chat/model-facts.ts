@@ -22,6 +22,40 @@ export function modelSpeed(tokensPerSecond: number | null, language: string) {
 	return { speed, words } as const;
 }
 
+/**
+ * Whether replies from this model cost nothing, which is what the Room used
+ * card says "Free" for. Two signals, both read from the model list the
+ * composer already holds:
+ * - the admin's "Show as no cost" tick (`guideNoCost`), the one the guide
+ *   uses for "Free";
+ * - no price at all on a model that runs on a private host (a self-hosted
+ *   model, which the admin may not have ticked). The price fields default to
+ *   0, so "no price" alone cannot tell a free model from one whose price was
+ *   never entered: on a public host that stays an unknown price, and the card
+ *   leaves the cost out.
+ * `allowsPersonalData` is the list's one flag for "private host" (it is also
+ * set for a provider the admin marked "Keeps no data"), so it is read only
+ * together with a missing price.
+ */
+export function modelRunsFree(
+	model: Pick<
+		ProviderModel,
+		| "guideNoCost"
+		| "inputUsdMicrosPer1m"
+		| "outputUsdMicrosPer1m"
+		| "allowsPersonalData"
+	>,
+	providerAllowsPersonalData?: boolean,
+) {
+	if (model.guideNoCost) return true;
+	const unpriced =
+		model.inputUsdMicrosPer1m <= 0 && model.outputUsdMicrosPer1m <= 0;
+	return (
+		unpriced &&
+		(model.allowsPersonalData ?? providerAllowsPersonalData) === true
+	);
+}
+
 export function modelReplyPrice(
 	model: Pick<
 		ProviderModel,

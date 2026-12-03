@@ -141,6 +141,7 @@ import AttachmentOutline from "./AttachmentOutline.svelte";
 import AttachmentPickerSheet from "./AttachmentPickerSheet.svelte";
 import ComposerToolsMenu from "./ComposerToolsMenu.svelte";
 import ComposerToolbar from "./ComposerToolbar.svelte";
+import { modelRunsFree } from "./model-facts";
 import ModelSelectionGuideModal from "./ModelSelectionGuideModal.svelte";
 import IncognitoPopover, {
 	type IncognitoPopoverCloseReason,
@@ -733,12 +734,23 @@ let selectedModelName = $derived(
 	selectedListedModel?.displayName ??
 		(modelListStatus === "ready" ? $t("modelSelector.unavailable") : null),
 );
+let selectedListedProvider = $derived(
+	availableModels.providers.find((group) =>
+		group.models.some((model) => model.id === selectedListedModel?.id),
+	),
+);
 let selectedModelIcon = $derived(
-	selectedListedModel?.iconUrl ??
-		availableModels.providers.find((group) =>
-			group.models.some((model) => model.id === selectedListedModel?.id),
-		)?.iconUrl ??
-		null,
+	selectedListedModel?.iconUrl ?? selectedListedProvider?.iconUrl ?? null,
+);
+// The Room used card says "Free" for a model that costs nothing. The list the
+// chat page hands down carries no price or no-cost mark (it is the shell's
+// short list), so the composer reads them from the one it loads itself.
+let selectedModelRunsFree = $derived(
+	selectedListedModel !== null &&
+		modelRunsFree(
+			selectedListedModel,
+			selectedListedProvider?.allowsPersonalData,
+		),
 );
 
 function loadModelList() {
@@ -1048,16 +1060,6 @@ let canAttach = $derived(
 // the memoised full string unchanged.
 let chatAcceptAttribute = $derived(
 	buildAcceptAttribute("chat", $disabledFileTypeIds),
-);
-let composerArtifacts = $derived(
-	Array.from(
-		new Map(
-			[...attachedArtifacts, ...pendingAttachmentArtifacts].map((artifact) => [
-				artifact.id,
-				artifact,
-			]),
-		).values(),
-	),
 );
 let commandTrayRows = $derived(getCommandTrayRows(commandToken));
 let commandTokenKey = $derived(getCommandTokenKey(commandToken));
@@ -1627,16 +1629,15 @@ let accountsLabel = $derived(
 	),
 );
 
-// The ring is a measurement, not a switch — so it appears once there is
-// something to measure and stays away until then. A ring reading "0" with a
-// full outline is a control that looks live and answers nothing.
-let hasContextToShow = $derived(
-	contextStatus !== null ||
-		conversationId !== null ||
-		composerArtifacts.length > 0 ||
-		(totalTokens ?? 0) > 0 ||
-		(totalCostUsd ?? 0) > 0,
-);
+// The ring measures a conversation that exists, so only the composer of an open
+// chat draws it, and it draws it whatever the chat holds: a chat nothing has
+// measured yet (an older one, before its next reply) shows the ring's empty
+// state, which says when the figure comes. The landing page's and a project's
+// composer are not in a chat. They make a conversation as soon as the person
+// types (`ensureConversation` is what makes it) and then hold its id, but that
+// is a draft with no room to measure: a ring there, on the first letter, is a
+// control that looks live and answers nothing.
+let hasContextToShow = $derived(conversationId !== null && !ensureConversation);
 
 // The `autofocus` prop's one job: put the caret in the box after the textarea
 // exists. It reads `textarea` so the effect waits for `bind:this` rather than
@@ -5140,7 +5141,7 @@ async function emitDraftChange(
 							{contextStatus}
 							{totalCostUsd}
 							{lastTurnCostUsd}
-							{localReply}
+							modelIsFree={localReply || selectedModelRunsFree}
 							{summedMessageCount}
 							summary={roomSummary}
 							onStartNewChat={onCarryOver}

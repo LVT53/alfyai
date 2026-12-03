@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { modelReplyPrice, modelSpeed } from "./model-facts";
+import { modelReplyPrice, modelRunsFree, modelSpeed } from "./model-facts";
 
 describe("model guide facts", () => {
 	it.each([
@@ -47,5 +47,34 @@ describe("model guide facts", () => {
 		expect(
 			modelReplyPrice({ ...unset, outputUsdMicrosPer1m: 100 }, "en"),
 		).toEqual({ kind: "estimate", amount: "$0.00000006" });
+	});
+
+	describe("a model that runs free", () => {
+		const unpriced = {
+			...price,
+			inputUsdMicrosPer1m: 0,
+			outputUsdMicrosPer1m: 0,
+		};
+
+		it("is free when the admin ticked Show as no cost, whatever the price says", () => {
+			expect(modelRunsFree({ ...price, guideNoCost: true })).toBe(true);
+		});
+
+		it("is free when it has no price and runs on a private host, from the model or its provider", () => {
+			expect(modelRunsFree(unpriced, true)).toBe(true);
+			expect(modelRunsFree({ ...unpriced, allowsPersonalData: true })).toBe(
+				true,
+			);
+			// The model's own answer wins over its provider's.
+			expect(
+				modelRunsFree({ ...unpriced, allowsPersonalData: false }, true),
+			).toBe(false);
+		});
+
+		it("is an unknown price, not a free one, on a public host or with a price", () => {
+			expect(modelRunsFree(unpriced)).toBe(false);
+			expect(modelRunsFree(unpriced, false)).toBe(false);
+			expect(modelRunsFree(price, true)).toBe(false);
+		});
 	});
 });

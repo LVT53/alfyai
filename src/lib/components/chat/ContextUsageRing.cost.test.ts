@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, within } from "@testing-library/svelte";
 import type { ComponentProps } from "svelte";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ConversationContextStatus } from "$lib/server/services/knowledge/context-types";
+import { uiLanguage } from "$lib/stores/settings";
 import ContextUsageRing from "./ContextUsageRing.svelte";
+
+afterEach(() => uiLanguage.set("en"));
 
 const status: ConversationContextStatus = {
 	conversationId: "chat",
@@ -50,24 +53,79 @@ describe("Room used card", () => {
 		expect(card.queryByRole("list")).toBeNull();
 	});
 
-	it("shows free local replies and unavailable accounting distinctly", async () => {
+	it.each([
+		["a zero figure", 0, 0],
+		["a missing figure", null, null],
+		["one of each", 0, null],
+	])("says Free, once, for a free model with %s", async (_, total, last) => {
+		const card = await openRoom({
+			contextStatus: status,
+			totalCostUsd: total,
+			lastTurnCostUsd: last,
+			modelIsFree: true,
+		});
+		expect(card.getByText("Cost: Free")).toBeVisible();
+		expect(card.queryByText(/Unavailable/)).toBeNull();
+	});
+
+	it("says Free in Hungarian", async () => {
+		uiLanguage.set("hu");
+		const card = await openRoom({
+			contextStatus: status,
+			totalCostUsd: 0,
+			lastTurnCostUsd: 0,
+			modelIsFree: true,
+		});
+		expect(card.getByText("Költség: ingyenes")).toBeVisible();
+	});
+
+	it("keeps what a free model's chat did spend, and calls the rest Free", async () => {
+		const card = await openRoom({
+			contextStatus: status,
+			totalCostUsd: 1,
+			lastTurnCostUsd: 0,
+			modelIsFree: true,
+		});
+		expect(card.getByText("So far about $1.00 · last reply Free")).toBeVisible();
+	});
+
+	it.each([
+		["no price", null, null],
+		["a zero price", 0, 0],
+	])(
+		"leaves the cost out for a model whose price is unknown (%s), and says nothing is unavailable",
+		async (_, total, last) => {
+			const card = await openRoom({
+				contextStatus: { ...status, promptTokensSource: "estimated" },
+				totalCostUsd: total,
+				lastTurnCostUsd: last,
+			});
+			expect(card.getByText("Estimated room used")).toBeVisible();
+			expect(card.queryByText(/So far|last reply|Unavailable|Free/i)).toBeNull();
+			expect(
+				screen.getByTestId("context-usage-popover").querySelector(".room-cost"),
+			).toBeNull();
+		},
+	);
+
+	it("shows only the figure it has when the other is unknown", async () => {
+		const total = await openRoom({
+			contextStatus: status,
+			totalCostUsd: 2.55,
+			lastTurnCostUsd: null,
+		});
+		expect(total.getByText("So far about $2.55")).toBeVisible();
+		expect(total.queryByText(/last reply/i)).toBeNull();
+	});
+
+	it("shows only the last reply when the total is unknown", async () => {
 		const card = await openRoom({
 			contextStatus: status,
 			totalCostUsd: null,
-			lastTurnCostUsd: 0,
-			localReply: true,
+			lastTurnCostUsd: 0.04,
 		});
-		expect(card.getByText(/last reply Free/)).toBeVisible();
-	});
-
-	it("shows unavailable cost and labels a prompt size estimate", async () => {
-		const card = await openRoom({
-			contextStatus: { ...status, promptTokensSource: "estimated" },
-		});
-		expect(card.getByText("Estimated room used")).toBeVisible();
-		expect(
-			card.getByText("So far Unavailable · last reply Unavailable"),
-		).toBeVisible();
+		expect(card.getByText("Last reply about $0.04")).toBeVisible();
+		expect(card.queryByText(/So far/)).toBeNull();
 	});
 
 	it.each([92, 100])(

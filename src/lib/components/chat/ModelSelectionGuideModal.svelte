@@ -93,7 +93,7 @@ let groups = $derived(
 							{/if}
 						</div>
 						{#if currentId === model.id}
-							<span class="pill pill--accent">{$t("modelSelector.inUse")}</span>
+							<span class="chip chip--status chip--accent">{$t("modelSelector.inUse")}</span>
 						{:else}
 							<button
 								type="button"
@@ -141,10 +141,20 @@ let groups = $derived(
 		min-width: 0;
 	}
 
+	/*
+	 * One size for each kind of text, all from the app's scale and read from the
+	 * guide mockup: the dialog's title is DialogShell's; a provider's name is
+	 * --text-sm bold; a model's name is --text-base bold; what a model is good at
+	 * is --text-sm; a provider's region and a model's facts are --text-xs muted.
+	 * "In use" is the kit's status chip and "Use" its small button, so no
+	 * element here is left to inherit the page's 1rem.
+	 */
 	.model-group h3, .model-row h4 {
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+		line-height: 1.3;
+		color: var(--text-primary);
 	}
 
 	.model-group h3 {
@@ -152,16 +162,14 @@ let groups = $derived(
 		font-weight: 700;
 	}
 
-	.model-region, .model-facts {
-		font-size: var(--text-xs);
-		color: var(--text-muted);
-	}
-
 	.model-region {
 		display: flex;
 		align-items: start;
 		gap: var(--space-xs);
 		overflow-wrap: anywhere;
+		font-size: var(--text-xs);
+		line-height: 1.3;
+		color: var(--text-muted);
 	}
 
 	.model-group-head a {
@@ -212,6 +220,8 @@ let groups = $derived(
 		line-clamp: 2;
 		overflow: hidden;
 		font-size: var(--text-sm);
+		line-height: 1.5;
+		color: var(--text-primary);
 	}
 
 	.model-facts {
@@ -219,6 +229,9 @@ let groups = $derived(
 		flex-wrap: wrap;
 		gap: var(--space-xs) var(--space-md);
 		overflow-wrap: anywhere;
+		font-size: var(--text-xs);
+		line-height: 1.4;
+		color: var(--text-muted);
 	}
 
 	.model-facts span {

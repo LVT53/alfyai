@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
 import { fireEvent, render, screen, within } from "@testing-library/svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ModelProvider } from "$lib/client/api/models";
@@ -154,6 +155,52 @@ describe("ModelSelectionGuideModal", () => {
 		expect(
 			screen.queryByText(/szó másodpercenként|válaszonként|Ingyenes/),
 		).toBeNull();
+	});
+
+	it("draws the model in use as the kit's status chip, which has a size, and no unstyled pill", () => {
+		render(ModelSelectionGuideModal, {
+			providers: providers(),
+			currentId: "model-1",
+			onClose: vi.fn(),
+			onSelect: vi.fn(),
+		});
+		const badge = screen.getByText("In use");
+		expect(badge).toHaveClass("chip", "chip--status", "chip--accent");
+		expect(badge).not.toHaveClass("pill");
+		expect(document.querySelector(".pill")).toBeNull();
+	});
+
+	describe("its type scale", () => {
+		// Each kind of text has one size, a token from the app's scale, so a
+		// row reads as title, section label, name, description and meta rather
+		// than as whatever the page's 1rem leaves. The jsdom tests cannot see a
+		// stylesheet's cascade, so the rules are read from the component.
+		const source = readFileSync(
+			"src/lib/components/chat/ModelSelectionGuideModal.svelte",
+			"utf8",
+		);
+		const style = source.slice(source.indexOf("<style>"));
+		const rule = (selector: string) => {
+			const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+			const start = new RegExp(`(^|\\n)\\s*${escaped} \\{`).exec(style);
+			expect(start, `${selector} has a rule of its own`).not.toBeNull();
+			const from = (start?.index ?? 0) + (start?.[0].length ?? 0);
+			return style.slice(from, style.indexOf("}", from));
+		};
+
+		it.each([
+			[".model-group h3", "--text-sm"],
+			[".model-region", "--text-xs"],
+			[".model-row h4", "--text-base"],
+			[".model-note", "--text-sm"],
+			[".model-facts", "--text-xs"],
+		])("sets %s in %s", (selector, token) => {
+			expect(rule(selector)).toContain(`font-size: var(${token})`);
+		});
+
+		it("never writes a size of its own", () => {
+			expect(style).not.toMatch(/font-size:\s*[\d.]+(px|rem|em)/);
+		});
 	});
 
 	it("draws an empty state and keeps the dialog dismissible", async () => {

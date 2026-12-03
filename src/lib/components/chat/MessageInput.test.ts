@@ -4335,7 +4335,32 @@ describe("MessageInput composer bar (Direction B)", () => {
 		expect(event.defaultPrevented).toBe(false);
 	});
 
-	it("keeps the context ring away until there is context to measure", () => {
+	const ringContextStatus = {
+		conversationId: "conv-1",
+		userId: "user-1",
+		estimatedTokens: 4200,
+		promptTokens: 4200,
+		promptTokensSource: "estimated" as const,
+		maxContextTokens: 128000,
+		thresholdTokens: 96000,
+		targetTokens: 64000,
+		compactionApplied: false,
+		compactionMode: "none" as const,
+		routingStage: "deterministic" as const,
+		routingConfidence: 1,
+		verificationStatus: "skipped" as const,
+		layersUsed: [],
+		workingSetCount: 0,
+		workingSetArtifactIds: [],
+		workingSetApplied: false,
+		taskStateApplied: false,
+		promptArtifactCount: 0,
+		recentTurnCount: 2,
+		summary: null,
+		updatedAt: Date.now(),
+	};
+
+	it("keeps the context ring away from a composer that is not in a chat", () => {
 		const { container, queryByLabelText } = render(MessageInput);
 		expect(queryByLabelText("No context yet")).toBeNull();
 		expect(
@@ -4343,36 +4368,87 @@ describe("MessageInput composer bar (Direction B)", () => {
 		).toBeNull();
 	});
 
-	it("shows the ring once there is context", () => {
+	it("keeps the ring off the landing page's composer once its conversation is prepared", () => {
+		// The landing page and a project make a conversation when the person types
+		// and hand its id down while nothing has been sent: that is a draft, not
+		// a chat, so there is nothing to measure.
 		const { container } = render(MessageInput, {
-			contextStatus: {
-				conversationId: "conv-1",
-				userId: "user-1",
-				estimatedTokens: 4200,
-				promptTokens: 4200,
-				promptTokensSource: "estimated",
-				maxContextTokens: 128000,
-				thresholdTokens: 96000,
-				targetTokens: 64000,
-				compactionApplied: false,
-				compactionMode: "none",
-				routingStage: "deterministic",
-				routingConfidence: 1,
-				verificationStatus: "skipped",
-				layersUsed: [],
-				workingSetCount: 0,
-				workingSetArtifactIds: [],
-				workingSetApplied: false,
-				taskStateApplied: false,
-				promptArtifactCount: 0,
-				recentTurnCount: 2,
-				summary: null,
-				updatedAt: Date.now(),
-			},
+			conversationId: "prepared-by-typing",
+			ensureConversation: async () => "prepared-by-typing",
+			draftText: "h",
 		});
 		expect(
 			container.querySelector('[data-testid="context-usage-ring"]'),
-		).not.toBeNull();
+		).toBeNull();
+	});
+
+	it("draws the ring in an open chat with the figure it has", () => {
+		const { getByTestId } = render(MessageInput, {
+			conversationId: "conv-1",
+			contextStatus: ringContextStatus,
+		});
+		expect(getByTestId("context-usage-ring")).toHaveAttribute(
+			"title",
+			"3% of this chat's room used",
+		);
+	});
+
+	it("draws the ring in an older chat nothing has measured yet, in its empty state", () => {
+		const { getByTestId } = render(MessageInput, {
+			conversationId: "older-chat",
+			contextStatus: null,
+		});
+		expect(getByTestId("context-usage-ring")).toHaveAttribute(
+			"title",
+			"Room used shows after the next reply",
+		);
+	});
+
+	it("tells the Room used card the model costs nothing, from the list it loads", async () => {
+		// A self-hosted model with no price and no tick: the chat page's own list has
+		// no price fields, so the composer's own (the one the model chip reads) is
+		// the only place that can say it is free.
+		selectedModel.set("provider:home:flash");
+		fetchAvailableModelsMock.mockResolvedValueOnce({
+			providers: [
+				{
+					id: "home",
+					name: "home",
+					displayName: "At home",
+					iconAssetId: null,
+					iconUrl: null,
+					processingRegionCode: null,
+					privacyPolicyUrl: null,
+					allowsPersonalData: true,
+					models: [
+						{
+							id: "provider:home:flash",
+							displayName: "Flash",
+							iconUrl: null,
+							guideNoteEn: null,
+							guideNoteHu: null,
+							guideBadge: null,
+							guideNoCost: false,
+							estimatedTokensPerSecond: null,
+							maxModelContext: null,
+							inputUsdMicrosPer1m: 0,
+							outputUsdMicrosPer1m: 0,
+							supportsReasoningControls: true,
+							supportsImages: false,
+						},
+					],
+				},
+			],
+			modelAliases: {},
+		});
+		const { getByTestId, findByText } = render(MessageInput, {
+			conversationId: "conv-1",
+			contextStatus: ringContextStatus,
+			totalCostUsd: 0,
+			lastTurnCostUsd: 0,
+		});
+		await fireEvent.click(getByTestId("context-usage-ring"));
+		expect(await findByText("Cost: Free")).toBeVisible();
 	});
 
 	it("shows no count bubble on the accounts icon when nothing is on", async () => {

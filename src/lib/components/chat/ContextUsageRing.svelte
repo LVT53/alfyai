@@ -14,7 +14,7 @@ let {
 	contextStatus = null,
 	totalCostUsd = null,
 	lastTurnCostUsd = null,
-	localReply = false,
+	modelIsFree = false,
 	summedMessageCount = 0,
 	summary = null,
 	onStartNewChat,
@@ -22,7 +22,8 @@ let {
 	contextStatus?: ConversationContextStatus | null;
 	totalCostUsd?: number | null;
 	lastTurnCostUsd?: number | null;
-	localReply?: boolean;
+	/** The model costs nothing (`modelRunsFree`): a zero or missing figure reads "Free". */
+	modelIsFree?: boolean;
 	summedMessageCount?: number;
 	summary?: string | null;
 	onStartNewChat?: () => Promise<void>;
@@ -54,9 +55,11 @@ const ratio = $derived(
 );
 const percent = $derived(ratio === null ? null : Math.round(ratio * 100));
 const almostFull = $derived((ratio ?? 0) >= 0.92);
+// A chat nothing has measured yet (the figure is the reply's, so an older chat
+// has none until its next reply) keeps the ring's empty state and says so.
 const tooltip = $derived(
 	percent === null
-		? $t("contextRoom.unavailable")
+		? $t("contextRoom.notMeasured")
 		: $t("contextRoom.tooltip", { percent }),
 );
 const items = $derived(
@@ -77,17 +80,40 @@ const segments = $derived(
 	items.map(({ share, color }) => ({ value: share, color })),
 );
 
-function formatCost(value: number | null) {
-	if (!value && localReply) return $t("contextRoom.free");
-	if (value === null || value === 0) return $t("contextRoom.costUnavailable");
+function positive(value: number | null) {
+	return value !== null && value > 0 ? value : null;
+}
+
+function estimate(value: number) {
 	const amount = new Intl.NumberFormat(intlLocale($uiLanguage), {
 		style: "currency",
 		currency: "USD",
-		maximumFractionDigits: value > 0 && value < 0.01 ? 4 : 2,
+		maximumFractionDigits: value < 0.01 ? 4 : 2,
 		currencyDisplay: "narrowSymbol",
 	}).format(value);
 	return $t("contextRoom.estimate", { amount });
 }
+
+// What the card says about money. A figure above zero is an estimate. A zero
+// or missing one is "Free" when the model costs nothing, and otherwise an
+// unknown price, which the card leaves out rather than calling "Unavailable";
+// with nothing to say there is no cost line at all.
+const costLine = $derived.by(() => {
+	const spentTotal = positive(totalCostUsd);
+	const spentLast = positive(lastTurnCostUsd);
+	if (modelIsFree && spentTotal === null && spentLast === null) {
+		return $t("contextRoom.costFree");
+	}
+	const free = modelIsFree ? $t("contextRoom.free") : null;
+	const total = spentTotal === null ? free : estimate(spentTotal);
+	const last = spentLast === null ? free : estimate(spentLast);
+	if (total !== null && last !== null) {
+		return $t("contextRoom.cost", { total, last });
+	}
+	if (total !== null) return $t("contextRoom.costTotal", { total });
+	if (last !== null) return $t("contextRoom.costLast", { last });
+	return null;
+});
 
 function closeCard() {
 	open = false;
@@ -126,7 +152,7 @@ async function startNewChat() {
 
 <Menu {open} {trigger} label={$t("contextRoom.label")} onClose={closeCard} variant="popover" class="popover--card" align="end" side="above">
 	<div class="room-card" data-testid="context-usage-popover">
-		<h2>{percent === null ? $t("contextRoom.unavailable") : $t("contextRoom.title", { percent })}</h2>
+		<h2>{percent === null ? $t("contextRoom.notMeasured") : $t("contextRoom.title", { percent })}</h2>
 		{#if contextStatus?.promptTokensSource === "estimated"}
 			<p class="text-text-muted">{$t("contextRoom.roomEstimated")}</p>
 		{/if}
@@ -157,7 +183,9 @@ async function startNewChat() {
 				{/snippet}
 			</Notice>
 		{/if}
-		<p class="room-cost">{$t("contextRoom.cost", { total: formatCost(totalCostUsd), last: formatCost(lastTurnCostUsd) })}</p>
+		{#if costLine}
+			<p class="room-cost">{costLine}</p>
+		{/if}
 	</div>
 </Menu>
 
