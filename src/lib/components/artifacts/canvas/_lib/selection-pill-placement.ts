@@ -34,6 +34,7 @@ export type SelectionPillPlacement = {
 	y: number;
 	/** How much further than its usual gap the pill hangs from the block, on the screen. Below the block: the block's own toolbar is under it, and the pill stands under that (CV-B2). Above it: the toolbar is taller than the usual clearance reckons with (a phone's, 52 px), and the pill stands over it. Left out when it is none. */
 	lift?: number;
+	overflow?: true;
 };
 
 type Camera = { x: number; y: number; zoom: number };
@@ -46,6 +47,8 @@ export function selectionPillPlacement(
 	options: {
 		/** The pill's size on the screen, as measured: a phone's is taller. */
 		size?: Size;
+		/** An overflow button takes the same actions when both sides are crowded. */
+		overflowSize?: Size;
 		/** Where the change pill is on the screen: this pill keeps off it. */
 		avoid?: ScreenRect | null;
 		/** Where the picked block's own toolbar is on the screen. Below the block (it had no room above), the pill hangs under it; above it, as ever, the pill clears it. */
@@ -54,7 +57,7 @@ export function selectionPillPlacement(
 		controls?: readonly ScreenRect[];
 	} = {},
 ): SelectionPillPlacement {
-	const size = options.size ?? DEFAULT_SIZE;
+	let size = options.size ?? DEFAULT_SIZE;
 	const avoid = options.avoid ?? null;
 	const controls = options.controls ?? [];
 	const centre = box.x + box.width / 2;
@@ -74,12 +77,6 @@ export function selectionPillPlacement(
 		toolbar !== null && toolbar.bottom <= screenTop
 			? Math.max(0, screenTop - toolbar.top + AVOID_GAP - ABOVE_CLEARANCE)
 			: 0;
-	const noRoom =
-		known &&
-		screenBottom + GAP + lift + size.height >
-			pane.height - BOARD_TOOLBAR_CLEARANCE;
-	const preferred = noRoom ? "above" : "below";
-	const sides = [preferred, preferred === "below" ? "above" : "below"] as const;
 
 	const inside = (centreX: number): number => {
 		if (!known) return centreX;
@@ -113,28 +110,45 @@ export function selectionPillPlacement(
 		...(side === "above" && rise > 0 ? { lift: rise } : {}),
 	});
 
-	// The middle of the block first, then on its other side, then slid to either
-	// side of the change pill (the side that comes first is the block's preferred).
-	const middle = inside(screenCentre);
-	const candidates: { side: "below" | "above"; centreX: number }[] = [
-		...sides.map((side) => ({ side, centreX: middle })),
-	];
-	if (avoid !== null) {
-		for (const side of sides) {
-			candidates.push(
-				{
-					side,
-					centreX: inside(avoid.right + AVOID_GAP + size.width / 2),
-				},
-				{
-					side,
-					centreX: inside(avoid.left - AVOID_GAP - size.width / 2),
-				},
-			);
+	function candidates() {
+		const noRoom =
+			known &&
+			screenBottom + GAP + lift + size.height >
+				pane.height - BOARD_TOOLBAR_CLEARANCE;
+		const preferred = noRoom ? "above" : "below";
+		const sides = [
+			preferred,
+			preferred === "below" ? "above" : "below",
+		] as const;
+
+		// Try the centre of either side first, then slide past the obstructions.
+		const middle = inside(screenCentre);
+		const candidates: { side: "below" | "above"; centreX: number }[] =
+			sides.map((side) => ({ side, centreX: middle }));
+		for (const obstacle of avoid ? [avoid, ...controls] : controls) {
+			for (const side of sides) {
+				candidates.push(
+					{
+						side,
+						centreX: inside(obstacle.right + AVOID_GAP + size.width / 2),
+					},
+					{ side, centreX: inside(obstacle.left - AVOID_GAP - size.width / 2) },
+				);
+			}
 		}
+		return {
+			fallback: candidates[0],
+			fit: candidates.find(({ side, centreX }) => fits(rectOf(side, centreX))),
+		};
 	}
-	const found =
-		candidates.find(({ side, centreX }) => fits(rectOf(side, centreX))) ??
-		candidates[0];
+
+	const ordinary = candidates();
+	if (!ordinary.fit && options.overflowSize) {
+		size = options.overflowSize;
+		const compact = candidates().fit;
+		if (compact)
+			return { ...placed(compact.side, compact.centreX), overflow: true };
+	}
+	const found = ordinary.fit ?? ordinary.fallback;
 	return placed(found.side, found.centreX);
 }

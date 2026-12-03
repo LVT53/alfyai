@@ -293,6 +293,25 @@ describe("where the selection's pill stands clear of the controls over the board
 		expect(placement.side).toBe("below");
 	});
 
+	it("places a compact action beside Zoom when both regular positions are blocked", () => {
+		const placement = selectionPillPlacement(
+			{ x: 172, y: 103, width: 116, height: 37 },
+			CAMERA,
+			{ width: 320, height: 308 },
+			{
+				size: { width: 262, height: 52 },
+				overflowSize: { width: 44, height: 44 },
+				toolbar: { left: 23, top: 40, right: 310, bottom: 92 },
+				controls: [
+					{ left: 120, top: 156, right: 308, bottom: 206 },
+					{ left: 12, top: 208, right: 308, bottom: 308 },
+				],
+			},
+		);
+		expect(placement).toMatchObject({ overflow: true, side: "below" });
+		expect(placement.x + 22).toBeLessThan(120);
+	});
+
 	it("falls back to the preferred side when both are covered, as it does for the change pill", () => {
 		const everywhere = { left: 0, top: 0, right: 390, bottom: 640 };
 		const placement = selectionPillPlacement(LOW_BLOCK, CAMERA, PHONE_PANE, {
