@@ -1630,6 +1630,12 @@ test.describe("the Canvas kind, in the panel", () => {
 			expect(size && size.width >= 44 && size.height >= 44).toBe(true);
 		}
 		// The zoom sits above the toolbar, not under it.
+		const ask = await toolbar
+			.getByRole("button", { name: "Ask Alfy" })
+			.boundingBox();
+		const select = await page.getByTestId("canvas-tool-select").boundingBox();
+		if (!ask || !select) throw new Error("Toolbar buttons have no layout");
+		expect(ask.y).toBeCloseTo(select.y);
 		const zoom = await page.getByTestId("canvas-zoom").boundingBox();
 		expect(zoom && box && zoom.y + zoom.height <= box.y).toBe(true);
 		await expect(
