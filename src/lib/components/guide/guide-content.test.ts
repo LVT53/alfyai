@@ -298,6 +298,7 @@ describe("the feature guide's content", () => {
 			"asksFirst",
 			"listenToAReply",
 			"videos",
+			"history",
 			"memory",
 			"picturesAndVideos",
 			"yourVoices",

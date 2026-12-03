@@ -806,8 +806,12 @@ async function buildLogicalDocumentRecordsFromRows(params: {
 			}
 
 			existing.artifacts.push(artifact);
+			const version = metadata.versionNumber ?? 1;
+			const latestVersion = existing.metadata.versionNumber ?? 1;
 			const latest =
-				artifact.updatedAt > existing.latest.updatedAt
+				version > latestVersion ||
+				(version === latestVersion &&
+					artifact.updatedAt > existing.latest.updatedAt)
 					? artifact
 					: existing.latest;
 			existing.latest = latest;

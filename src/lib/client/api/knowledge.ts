@@ -1,4 +1,5 @@
 import type { I18nKey } from "$lib/i18n";
+import type { GeneratedFileVersion } from "$lib/server/services/knowledge/store/generated-file-history";
 import type {
 	ArtifactSummary,
 	KnowledgeDocumentItem,
@@ -780,4 +781,28 @@ export async function readKnowledgeText(
 
 export async function fetchDocumentPreviewText(url: string): Promise<string> {
 	return requestText(url, undefined, "Failed to load document preview.");
+}
+
+export function listFileHistory(artifactId: string) {
+	return requestJson<{ versions: GeneratedFileVersion[] }>(
+		`/api/knowledge/${encodeURIComponent(artifactId)}/file-history`,
+		undefined,
+		"Failed to load file history",
+	);
+}
+
+export function restoreFileVersion(
+	artifactId: string,
+	versionId: string,
+	expectedCurrentId: string,
+) {
+	return requestJson<{ versions: GeneratedFileVersion[] }>(
+		`/api/knowledge/${encodeURIComponent(artifactId)}/file-history`,
+		{
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({ versionId, expectedCurrentId }),
+		},
+		"Failed to restore file version",
+	);
 }

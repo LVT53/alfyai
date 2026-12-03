@@ -1102,136 +1102,111 @@ describe("DocumentWorkspace", () => {
 	});
 
 	// Existing tests below...
-	it("shows version history for the active document family and switches to an open version", async () => {
-		const onSelectDocument = vi.fn();
+	it("shows one History clock for generated files and restores an earlier version from Compare with now", async () => {
+		const older = {
+			id: "artifact-v1",
+			title: "Notes",
+			filename: "notes.txt",
+			mimeType: "text/plain",
+			createdAt: 1,
+			version: 1,
+			restoredFrom: null,
+		};
+		const current = { ...older, id: "artifact-v2", version: 2 };
+		const restored = {
+			...older,
+			id: "artifact-v3",
+			version: 3,
+			restoredFrom: 1,
+		};
 		const onOpenDocument = vi.fn();
+		vi.mocked(fetch).mockImplementation(async (input, config) => {
+			const url = String(input);
+			if (url.endsWith("/file-history")) {
+				return Response.json({
+					versions:
+						config?.method === "POST"
+							? [restored, current, older]
+							: [current, older],
+				});
+			}
+			return new Response(
+				url.includes("artifact-v1") ? "First result" : "Current result",
+			);
+		});
 
 		renderWorkspace({
 			open: true,
 			documents: [
-				{
-					id: "doc-v2",
-					source: "knowledge_artifact",
-					filename: "brief-v2.pdf",
-					title: "Client Brief",
-					documentFamilyId: "family-brief",
-					documentFamilyStatus: "historical",
-					documentLabel: "Client Brief",
-					documentRole: "brief",
-					versionNumber: 2,
-					mimeType: "application/pdf",
-					artifactId: null,
-				},
-				{
-					id: "doc-v1",
-					source: "knowledge_artifact",
-					filename: "brief-v1.pdf",
-					title: "Client Brief",
-					documentFamilyId: "family-brief",
-					documentLabel: "Client Brief",
-					documentRole: "brief",
-					versionNumber: 1,
-					mimeType: "application/pdf",
-					artifactId: null,
-				},
+				makeWorkspaceDocument({
+					id: "chat-file-v2",
+					source: "chat_generated_file",
+					sourceChatFileId: "chat-file-v2",
+					documentFamilyId: "notes-family",
+					artifactId: current.id,
+					filename: current.filename,
+					mimeType: current.mimeType,
+					kind: "file",
+				}),
 			],
-			availableDocuments: [],
-			activeDocumentId: "doc-v2",
-			onSelectDocument,
+			activeDocumentId: "chat-file-v2",
 			onOpenDocument,
-			onCloseDocument: vi.fn(),
-			onCloseWorkspace: vi.fn(),
 		});
-
-		const desktopWorkspace = screen.getByRole("complementary", {
-			name: WORKSPACE_LANDMARK,
-		});
-		expect(
-			within(desktopWorkspace).getByText("Version History"),
-		).toBeInTheDocument();
-		expect(
-			within(desktopWorkspace).getByTestId("document-version-control"),
-		).toBeInTheDocument();
-		expect(
-			desktopWorkspace.querySelector(".workspace-history-item"),
-		).not.toBeInTheDocument();
-		const versionBadges = within(desktopWorkspace).getAllByTestId(
-			"document-version-badge",
+		const panel = within(
+			screen.getByRole("complementary", { name: WORKSPACE_LANDMARK }),
 		);
-		expect(versionBadges).toHaveLength(2);
-		expect(versionBadges[0]).toHaveClass("workspace-version-badge");
-		expect(
-			within(desktopWorkspace).getByTestId("document-provenance"),
-		).toHaveTextContent("Brief · Historical");
-		expect(within(desktopWorkspace).getByText("Latest")).toBeInTheDocument();
-		expect(
-			within(desktopWorkspace).queryByText("Current"),
-		).not.toBeInTheDocument();
-		expect(
-			versionBadges[0].querySelector(".workspace-history-version"),
-		).toHaveClass("workspace-history-version-current");
-
+		await fireEvent.click(panel.getByRole("button", { name: "History" }));
 		await fireEvent.click(
-			within(desktopWorkspace).getByRole("button", { name: /v1/i }),
+			await panel.findByRole("button", { name: "Compare with now" }),
 		);
-
-		expect(onSelectDocument).toHaveBeenCalledWith("doc-v1");
-		expect(onOpenDocument).not.toHaveBeenCalled();
+		const history = within(panel.getByTestId("file-history"));
+		expect(await history.findByText(/First result/)).toBeInTheDocument();
+		expect(await history.findByText(/Current result/)).toBeInTheDocument();
+		await fireEvent.click(
+			panel.getByRole("button", { name: "Restore this version" }),
+		);
+		expect(
+			await panel.findByText("Restored as version 3."),
+		).toBeInTheDocument();
+		expect(panel.getByText("Version 2")).toBeInTheDocument();
+		expect(panel.getByText("Version 1")).toBeInTheDocument();
+		expect(fetch).toHaveBeenCalledWith(
+			"/api/knowledge/artifact-v2/file-history",
+			expect.objectContaining({
+				method: "POST",
+				body: JSON.stringify({
+					versionId: "artifact-v1",
+					expectedCurrentId: "artifact-v2",
+				}),
+			}),
+		);
+		await fireEvent.click(
+			panel.getByRole("button", { name: "Open current version" }),
+		);
+		expect(onOpenDocument).toHaveBeenCalledWith(
+			expect.objectContaining({ artifactId: restored.id }),
+		);
 	});
 
-	it("selects a related family version without opening a new workspace document", async () => {
-		const onSelectDocument = vi.fn();
-		const onOpenDocument = vi.fn();
-
+	it("keeps a library upload single-version", () => {
 		renderWorkspace({
 			open: true,
 			documents: [
-				{
-					id: "doc-v2",
+				makeWorkspaceDocument({
+					id: "upload",
 					source: "knowledge_artifact",
-					filename: "brief-v2.pdf",
-					title: "Client Brief",
-					documentFamilyId: "family-brief",
-					documentLabel: "Client Brief",
-					documentRole: "brief",
-					versionNumber: 2,
-					mimeType: "application/pdf",
-					artifactId: null,
-				},
+					artifactId: "upload",
+					filename: "upload.txt",
+				}),
 			],
-			availableDocuments: [
-				{
-					id: "doc-v3",
-					source: "knowledge_artifact",
-					filename: "brief-v3.pdf",
-					title: "Client Brief",
-					documentFamilyId: "family-brief",
-					documentLabel: "Client Brief",
-					documentRole: "brief",
-					versionNumber: 3,
-					mimeType: "application/pdf",
-					artifactId: "artifact-v3",
-				},
-			],
-			activeDocumentId: "doc-v2",
-			onSelectDocument,
-			onOpenDocument,
-			onCloseDocument: vi.fn(),
-			onCloseWorkspace: vi.fn(),
+			activeDocumentId: "upload",
 		});
-
-		const desktopWorkspace = screen.getByRole("complementary", {
-			name: WORKSPACE_LANDMARK,
-		});
-		expect(
-			within(desktopWorkspace).queryByTestId("open-documents-rail"),
-		).not.toBeInTheDocument();
-		await fireEvent.click(
-			within(desktopWorkspace).getByRole("button", { name: /v3/i }),
+		const panel = within(
+			screen.getByRole("complementary", { name: WORKSPACE_LANDMARK }),
 		);
-
-		expect(onSelectDocument).toHaveBeenCalledWith("doc-v3");
-		expect(onOpenDocument).not.toHaveBeenCalled();
+		expect(
+			panel.queryByRole("button", { name: "History" }),
+		).not.toBeInTheDocument();
 	});
 
 	it("uses the header document title as the source-message affordance for origin metadata", async () => {
@@ -1297,117 +1272,6 @@ describe("DocumentWorkspace", () => {
 		);
 	});
 
-	it("renders compare mode for text family documents and loads both versions", async () => {
-		(global.fetch as ReturnType<typeof vi.fn>).mockImplementation(
-			async (input: string | URL | Request) => {
-				const url =
-					typeof input === "string"
-						? input
-						: input instanceof URL
-							? input.toString()
-							: input.url;
-				if (url.includes("artifact-v2")) {
-					return {
-						ok: true,
-						text: () => Promise.resolve("Title\nCurrent draft\nShared ending"),
-					};
-				}
-				if (url.includes("artifact-v1")) {
-					return {
-						ok: true,
-						text: () => Promise.resolve("Title\nPrevious draft\nShared ending"),
-					};
-				}
-
-				throw new Error(`Unexpected fetch: ${url}`);
-			},
-		);
-
-		renderWorkspace({
-			open: true,
-			documents: [
-				{
-					id: "doc-v2",
-					source: "knowledge_artifact",
-					filename: "brief-v2.md",
-					title: "Client Brief",
-					documentFamilyId: "family-brief",
-					documentLabel: "Client Brief",
-					documentRole: "brief",
-					versionNumber: 2,
-					mimeType: "text/markdown",
-					artifactId: "artifact-v2",
-				},
-			],
-			availableDocuments: [
-				{
-					id: "doc-v1",
-					source: "knowledge_artifact",
-					filename: "brief-v1.md",
-					title: "Client Brief",
-					documentFamilyId: "family-brief",
-					documentLabel: "Client Brief",
-					documentRole: "brief",
-					versionNumber: 1,
-					mimeType: "text/markdown",
-					artifactId: "artifact-v1",
-				},
-			],
-			activeDocumentId: "doc-v2",
-			onSelectDocument: vi.fn(),
-			onOpenDocument: vi.fn(),
-			onCloseDocument: vi.fn(),
-			onCloseWorkspace: vi.fn(),
-		});
-
-		const desktopWorkspace = screen.getByRole("complementary", {
-			name: WORKSPACE_LANDMARK,
-		});
-		await fireEvent.click(
-			within(desktopWorkspace).getByRole("button", {
-				name: /compare versions/i,
-			}),
-		);
-
-		await waitFor(() => {
-			expect(
-				within(desktopWorkspace).getByText("Compare Versions"),
-			).toBeInTheDocument();
-			expect(
-				within(desktopWorkspace).getByText(/1 changed/i),
-			).toBeInTheDocument();
-			expect(
-				within(desktopWorkspace).getAllByText("Current").length,
-			).toBeGreaterThan(0);
-			expect(
-				within(desktopWorkspace).getByText("Compared"),
-			).toBeInTheDocument();
-		});
-
-		const currentPanel = within(desktopWorkspace)
-			.getByText("Current")
-			.closest(".workspace-compare-panel") as HTMLElement;
-		const comparedPanel = within(desktopWorkspace)
-			.getByText("Compared")
-			.closest(".workspace-compare-panel") as HTMLElement;
-		expect(
-			currentPanel.querySelector(".workspace-diff-line-added"),
-		).toHaveTextContent("+Current draft");
-		expect(
-			comparedPanel.querySelector(".workspace-diff-line-removed"),
-		).toHaveTextContent("-Previous draft");
-		expect(
-			currentPanel.querySelector(".workspace-diff-line-unchanged"),
-		).toHaveTextContent("Title");
-
-		expect(global.fetch).toHaveBeenCalledWith(
-			"/api/knowledge/artifact-v2/preview",
-		);
-		expect(global.fetch).toHaveBeenCalledWith(
-			"/api/knowledge/artifact-v1/preview",
-		);
-	});
-
 	it("keeps mobile workspace taps inside the workspace and only closes on backdrop taps", async () => {
 		const onCloseWorkspace = vi.fn();
 		const { container } = renderWorkspace({
@@ -1447,109 +1311,6 @@ describe("DocumentWorkspace", () => {
 
 		await fireEvent.click(mobileBackdrop);
 		expect(onCloseWorkspace).toHaveBeenCalledTimes(1);
-	});
-
-	it("renders exactly one panel body per section in the mobile compare view (no duplicated compared content)", async () => {
-		(global.fetch as ReturnType<typeof vi.fn>).mockImplementation(
-			async (input: string | URL | Request) => {
-				const url =
-					typeof input === "string"
-						? input
-						: input instanceof URL
-							? input.toString()
-							: input.url;
-				if (url.includes("artifact-v2")) {
-					return {
-						ok: true,
-						text: () => Promise.resolve("Title\nCurrent draft\nShared ending"),
-					};
-				}
-				if (url.includes("artifact-v1")) {
-					return {
-						ok: true,
-						text: () => Promise.resolve("Title\nPrevious draft\nShared ending"),
-					};
-				}
-
-				throw new Error(`Unexpected fetch: ${url}`);
-			},
-		);
-
-		renderWorkspace({
-			open: true,
-			documents: [
-				{
-					id: "doc-v2",
-					source: "knowledge_artifact",
-					filename: "brief-v2.md",
-					title: "Client Brief",
-					documentFamilyId: "family-brief",
-					documentLabel: "Client Brief",
-					documentRole: "brief",
-					versionNumber: 2,
-					mimeType: "text/markdown",
-					artifactId: "artifact-v2",
-				},
-			],
-			availableDocuments: [
-				{
-					id: "doc-v1",
-					source: "knowledge_artifact",
-					filename: "brief-v1.md",
-					title: "Client Brief",
-					documentFamilyId: "family-brief",
-					documentLabel: "Client Brief",
-					documentRole: "brief",
-					versionNumber: 1,
-					mimeType: "text/markdown",
-					artifactId: "artifact-v1",
-				},
-			],
-			activeDocumentId: "doc-v2",
-			onSelectDocument: vi.fn(),
-			onOpenDocument: vi.fn(),
-			onCloseDocument: vi.fn(),
-			onCloseWorkspace: vi.fn(),
-		});
-
-		const mobileWorkspace = document.querySelector(
-			".workspace-shell-mobile",
-		) as HTMLElement;
-		expect(mobileWorkspace).toBeInTheDocument();
-
-		await fireEvent.click(
-			within(mobileWorkspace).getByRole("button", {
-				name: /compare versions/i,
-			}),
-		);
-
-		await waitFor(() => {
-			expect(
-				within(mobileWorkspace).getByText("Compare Versions"),
-			).toBeInTheDocument();
-		});
-
-		// Direct selector: one body per section (current + compared) = 2, not 3.
-		const bodies = mobileWorkspace.querySelectorAll(
-			".workspace-compare-panel-body",
-		);
-		expect(bodies).toHaveLength(2);
-
-		// Each section must contain exactly one body.
-		const sections = mobileWorkspace.querySelectorAll(
-			".workspace-compare-panel",
-		);
-		expect(sections).toHaveLength(2);
-		sections.forEach((section) => {
-			expect(
-				section.querySelectorAll(".workspace-compare-panel-body"),
-			).toHaveLength(1);
-		});
-
-		// The compared content must appear exactly once.
-		expect(
-			mobileWorkspace.querySelectorAll(".workspace-diff-line-removed"),
-		).toHaveLength(1);
 	});
 });
 

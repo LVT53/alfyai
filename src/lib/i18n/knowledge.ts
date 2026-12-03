@@ -177,6 +177,22 @@ const knowledgeDict = {
 
 		"filePreview.close": "Close file preview",
 		"filePreview.download": "Download {filename}",
+		"fileHistory.compareSummary":
+			"Changed {changed} · Added {added} · Removed {removed}",
+		"fileHistory.loading": "Loading file history…",
+		"fileHistory.loadingComparison": "Loading comparison…",
+		"fileHistory.compare": "Compare with now",
+		"fileHistory.restore": "Restore",
+		"fileHistory.restoreThis": "Restore this version",
+		"fileHistory.restored": "Restored as version {n}.",
+		"fileHistory.restoredFrom": "Restored from version {n}",
+		"fileHistory.openCurrent": "Open current version",
+		"fileHistory.restoreExplanation":
+			"Restoring makes this the current version and keeps all earlier versions.",
+		"fileHistory.loadFailed": "Couldn’t load file history.",
+		"fileHistory.restoreFailed": "Couldn’t restore this version. Try again.",
+		"fileHistory.conflict":
+			"The current version changed. Pick a version to restore.",
 		"filePreview.couldntOpen": "Couldn't open this file.",
 		"filePreview.downloadInstead": "Download instead",
 		"filePreview.fitWidth": "Fit to width",
@@ -908,6 +924,23 @@ const knowledgeDict = {
 
 		"filePreview.close": "Fájlelőnézet bezárása",
 		"filePreview.download": "{filename} letöltése",
+		"fileHistory.compareSummary":
+			"Módosult {changed} · Hozzáadva {added} · Eltávolítva {removed}",
+		"fileHistory.loading": "A fájl előzményeinek betöltése…",
+		"fileHistory.loadingComparison": "Az összehasonlítás betöltése…",
+		"fileHistory.compare": "Összehasonlítás a mostanival",
+		"fileHistory.restore": "Visszaállítás",
+		"fileHistory.restoreThis": "Változat visszaállítása",
+		"fileHistory.restored": "Visszaállítva {n}. változatként.",
+		"fileHistory.restoredFrom": "Visszaállítva a(z) {n}. változatból",
+		"fileHistory.openCurrent": "A jelenlegi változat megnyitása",
+		"fileHistory.restoreExplanation":
+			"A visszaállítással ez lesz a jelenlegi változat, és minden korábbi változat megmarad.",
+		"fileHistory.loadFailed": "Nem sikerült betölteni a fájl előzményeit.",
+		"fileHistory.restoreFailed":
+			"Nem sikerült visszaállítani ezt a változatot. Próbáld újra.",
+		"fileHistory.conflict":
+			"A jelenlegi változat megváltozott. Válassz egy visszaállítandó változatot.",
 		"filePreview.couldntOpen": "Nem sikerült megnyitni a fájlt.",
 		"filePreview.downloadInstead": "Inkább letöltöm",
 		"filePreview.fitWidth": "Szélességhez igazítás",

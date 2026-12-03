@@ -24,6 +24,7 @@ import type { Snippet } from "svelte";
 import { t, type I18nKey } from "$lib/i18n";
 import type { ArtifactKind } from "$lib/shared/artifacts/kinds";
 import { ARTIFACT_KIND_ICONS } from "./kind-icons";
+import FileHistoryButton from "$lib/components/document-workspace/FileHistoryButton.svelte";
 import type { MomentPhrase } from "./history/moment-phrase";
 
 let {
@@ -69,9 +70,12 @@ let KindIcon = $derived(ARTIFACT_KIND_ICONS[kind]);
 				<span>{$t(kind === "file" ? 'artifacts.panel.fileBack' : 'artifacts.panel.crumb')}</span>
 			</button>
 		{/if}
-		{#if actions}
+		{#if actions || (kind === "file" && onHistory)}
 			<div class="artifact-panel-header-actions">
-				{@render actions()}
+				{#if kind === "file" && onHistory}
+					<FileHistoryButton open={historyOpen} onclick={onHistory} />
+				{/if}
+				{@render actions?.()}
 			</div>
 		{/if}
 	</div>

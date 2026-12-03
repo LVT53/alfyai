@@ -172,7 +172,7 @@ Do not:
 Rules:
 
 - Direct library uploads through `/api/knowledge/upload` may omit `conversationId`; when present, Knowledge Upload Intake must validate that the conversation belongs to the user before any artifact insert or link write
-- File versioning is NOT supported - single version per file
+- Uploads remain single-version. History and Restore apply only to AlfyAI-generated file families. Restore appends a current version referencing the original stored result through its existing ownership and storage rules. Every earlier result stays intact.
 - Auto-rename on name conflicts (counter suffix) - no overwrite
 - File preview uses client-side libraries (pdf.js, mammoth, exceljs, pptxviewjs), no external services
 - Storage quota is display-only - no enforcement
@@ -181,7 +181,7 @@ Rules:
 
 Do not:
 
-- add file versioning/history
+- add versioning or history to uploaded files
 - add in-app file editing for uploaded or generated files (Artifacts are the one in-place-edited kind; see [ADR-0065](../../../../../docs/adr/0065-living-documents-are-edited-in-place.md) and [ADR-0066](../../../../../docs/adr/0066-artifacts-are-a-family-of-five-types.md))
 - allow AI to edit existing uploaded library files (AI generates NEW files only; Artifacts are the ADR-0065/0066 exception)
 - add batch operations

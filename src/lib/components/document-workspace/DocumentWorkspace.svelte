@@ -2,11 +2,6 @@
 import type { ImageMark } from "$lib/shared/artifacts/image-body";
 import { type Component, onDestroy, tick, untrack } from "svelte";
 import { browser } from "$app/environment";
-import { determinePreviewFileType } from "$lib/utils/file-preview";
-import {
-	computeSideBySideDiff,
-	summarizeTextComparison,
-} from "$lib/utils/text-compare";
 import type { DocumentWorkspaceItem } from "$lib/server/services/knowledge/types";
 import { handleDownloadAnchorClick } from "$lib/client/downloads";
 import { dockedPanelWidth, dockedWidthCss } from "$lib/client/workspace-dock";
@@ -28,7 +23,8 @@ import {
 	refreshArtifactTour,
 } from "$lib/client/api/artifact-tours";
 import { ApiError } from "$lib/client/api/http";
-import { fetchDocumentPreviewText } from "$lib/client/api/knowledge";
+import FileHistoryButton from "./FileHistoryButton.svelte";
+import type { GeneratedFileVersion } from "$lib/server/services/knowledge/store/generated-file-history";
 import {
 	deregisterDialog,
 	hasOpenDialog,
@@ -105,8 +101,6 @@ import {
 	Minimize2,
 	MessageSquareText,
 	X,
-	ArrowLeftRight,
-	Link,
 	LayoutGrid,
 	MoreHorizontal,
 	Trash2,
@@ -524,6 +518,15 @@ type HistoryPartsModule =
 let HistoryModeComponent = $state<HistoryPartsModule["HistoryMode"] | null>(
 	null,
 );
+let FileHistoryComponent = $state<
+	typeof import("./FileHistory.svelte").default | null
+>(null);
+let fileHistoryArtifactId = $derived(
+	activeArtifactKind === "file" && !incognito &&
+		activeDocument?.sourceChatFileId && activeDocument.documentFamilyId
+		? activeDocument.artifactId ?? null
+		: null,
+);
 let historyOpen = $state(false);
 let historyOpening = false;
 /** A restore (or an Undo of one) changed what is stored while History was open. */
@@ -549,11 +552,17 @@ let historyInitialVersionId = $state<string | undefined>(undefined);
 
 async function openHistory(versionId?: string): Promise<void> {
 	if (historyOpening || historyOpen) return;
-	if (!activeDocument || !kindHasHistory(activeArtifactKind)) return;
+	if (!activeDocument) return;
+	if (!fileHistoryArtifactId && !kindHasHistory(activeArtifactKind)) return;
+	const openingItem = activeDocument.id;
 	historyInitialVersionId = versionId;
 	historyOpening = true;
 	try {
-		const loading = ensureHistoryMode();
+		const loading = fileHistoryArtifactId
+			? import("./FileHistory.svelte").then((module) => {
+				FileHistoryComponent = module.default;
+			})
+			: ensureHistoryMode();
 		const flush = bodyPanelActions?.flush;
 		if (flush) {
 			await Promise.race([
@@ -564,7 +573,9 @@ async function openHistory(versionId?: string): Promise<void> {
 			]);
 		}
 		await loading;
-		historyOpen = true;
+		if (activeDocument?.id === openingItem && shouldShowWorkspaceShell && !renderListShell) {
+			historyOpen = true;
+		}
 	} finally {
 		historyOpening = false;
 	}
@@ -595,6 +606,25 @@ function toggleHistory(): void {
 }
 
 /** A restore (or the Undo of one) wrote a version: the open body loads what is stored when History is left. */
+function openFileHistoryVersion(version: GeneratedFileVersion): void {
+	closeHistory({ restoreFocus: false });
+	onOpenDocument?.({
+		id: version.id,
+		artifactId: version.id,
+		source: "knowledge_artifact",
+		kind: "file",
+		filename: version.filename,
+		title: version.title,
+		mimeType: version.mimeType,
+		sizeBytes: version.sizeBytes,
+		sourceChatFileId: version.sourceChatFileId,
+		documentFamilyId: activeDocument?.documentFamilyId,
+		versionNumber: version.version,
+		conversationId: version.conversationId,
+		extractedTextId: version.id,
+	});
+}
+
 function handleHistoryRestored(): void {
 	historyChangedBody = true;
 }
@@ -866,24 +896,12 @@ $effect(() => {
 		cancelled = true;
 	};
 });
-let compareMode = $state(false);
 let mobileDocumentsSheetOpen = $state(false);
-let compareDocumentId: string | null = $state(null);
-let compareCurrentTextHtml: string | null = $state(null);
-let compareOtherTextHtml: string | null = $state(null);
-let compareSummary: ReturnType<typeof summarizeTextComparison> | null =
-	$state(null);
-let compareLoading = $state(false);
-let compareError: string | null = $state(null);
-let syncScrollEnabled = $state(false);
 let atlasDownloadTrigger = $state<HTMLButtonElement | null>(null);
 $effect(() => {
 	activeDocument?.id;
 	atlasDownloadTrigger = null;
 });
-let leftPanelBody: HTMLDivElement | null = $state(null);
-let rightPanelBody: HTMLDivElement | null = $state(null);
-let isSyncingScroll = false;
 let documentPreviewRendererModulePromise: Promise<DocumentPreviewRendererModule> | null =
 	null;
 let desktopShellElement: HTMLElement | null = $state(null);
@@ -1757,18 +1775,6 @@ function artifactCardViewFor(item: DocumentWorkspaceItem): ArtifactCardView {
 	};
 }
 
-function getDocumentVersionLabel(
-	document: DocumentWorkspaceItem,
-): string | null {
-	const versionNumber =
-		document.versionNumber && document.versionNumber > 0
-			? document.versionNumber
-			: document.source === "chat_generated_file"
-				? 1
-				: null;
-	return versionNumber ? `v${versionNumber}` : null;
-}
-
 function getDocumentMeta(document: DocumentWorkspaceItem): string {
 	return [
 		getDocumentSourceLabel(document),
@@ -1789,109 +1795,10 @@ function getDocumentSourceLabel(document: DocumentWorkspaceItem): string {
 		: $t("documentWorkspace.fromKnowledgeBase");
 }
 
-let familyDocuments: DocumentWorkspaceItem[] = $state([]);
-
-$effect(() => {
-	const activeDoc = activeDocument;
-	if (!activeDoc?.documentFamilyId) {
-		familyDocuments = [];
-		return;
-	}
-
-	const currentAvailable = availableDocuments;
-	const currentDocuments = documents;
-
-	const mergedById = new Map<string, DocumentWorkspaceItem>();
-	for (const document of [...currentAvailable, ...currentDocuments]) {
-		if (document.documentFamilyId !== activeDoc.documentFamilyId) continue;
-		const existing = mergedById.get(document.id);
-		mergedById.set(
-			document.id,
-			existing ? { ...existing, ...document } : document,
-		);
-	}
-
-	familyDocuments = Array.from(mergedById.values()).sort((left, right) => {
-		const leftVersion = left.versionNumber ?? 0;
-		const rightVersion = right.versionNumber ?? 0;
-		if (rightVersion !== leftVersion) return rightVersion - leftVersion;
-		if (left.id === activeDoc.id) return -1;
-		if (right.id === activeDoc.id) return 1;
-		return getDocumentTitle(left).localeCompare(getDocumentTitle(right));
-	});
-});
-
-function isCurrentFamilyDocument(document: DocumentWorkspaceItem): boolean {
-	return document.id === activeDocument?.id;
-}
-
-function isLatestFamilyDocument(document: DocumentWorkspaceItem): boolean {
-	return familyDocuments[0]?.id === document.id;
-}
-
-function handleFamilyDocumentOpen(document: DocumentWorkspaceItem) {
-	onSelectDocument(document.id);
-}
-
 function canJumpToSource(document: DocumentWorkspaceItem): boolean {
 	return Boolean(
 		document.originConversationId && document.originAssistantMessageId,
 	);
-}
-
-function isTextDocument(document: DocumentWorkspaceItem): boolean {
-	return (
-		determinePreviewFileType(document.mimeType, document.filename) === "text"
-	);
-}
-
-function getDefaultCompareDocumentId(
-	documentsInFamily: DocumentWorkspaceItem[],
-): string | null {
-	if (!(activeDocument && documentsInFamily.length > 1)) return null;
-	const currentIndex = documentsInFamily.findIndex(
-		(document) => document.id === activeDocument.id,
-	);
-	if (currentIndex === -1) return documentsInFamily[0]?.id ?? null;
-	if (currentIndex === 0) return documentsInFamily[1]?.id ?? null;
-	return documentsInFamily[currentIndex - 1]?.id ?? null;
-}
-
-let canCompareActiveDocument = $derived(
-	Boolean(
-		activeDocument &&
-			isTextDocument(activeDocument) &&
-			familyDocuments.length > 1,
-	),
-);
-let comparedDocument = $derived(
-	compareDocumentId
-		? (familyDocuments.find((document) => document.id === compareDocumentId) ??
-				null)
-		: null,
-);
-
-$effect(() => {
-	if (!canCompareActiveDocument) {
-		compareMode = false;
-		compareDocumentId = null;
-		return;
-	}
-
-	const nextCompareId = getDefaultCompareDocumentId(familyDocuments);
-	if (
-		!compareDocumentId ||
-		!familyDocuments.some((document) => document.id === compareDocumentId)
-	) {
-		compareDocumentId = nextCompareId;
-	}
-});
-
-function getDocumentPreviewUrl(document: DocumentWorkspaceItem): string | null {
-	if (document.previewUrl) return document.previewUrl;
-	if (document.artifactId)
-		return `/api/knowledge/${document.artifactId}/preview`;
-	return null;
 }
 
 function getDocumentDownloadUrl(
@@ -2258,17 +2165,6 @@ function handleDocumentPointerdown(event: PointerEvent) {
 	stepOutOfExpanded();
 }
 
-async function loadComparePreview(
-	document: DocumentWorkspaceItem,
-): Promise<string> {
-	const previewUrl = getDocumentPreviewUrl(document);
-	if (!previewUrl) {
-		throw new Error("Preview not available for comparison");
-	}
-
-	return fetchDocumentPreviewText(previewUrl);
-}
-
 async function ensureDocumentPreviewRendererModule() {
 	if (!documentPreviewRendererModulePromise) {
 		documentPreviewRendererModulePromise = import(
@@ -2287,128 +2183,6 @@ $effect(() => {
 		});
 	}
 });
-
-function renderHighlightedCompareText(
-	currentText: string,
-	comparedText: string,
-	side: "current" | "compared",
-) {
-	return renderTextComparisonHtml(currentText, comparedText, side);
-}
-
-function escapeHtml(value: string): string {
-	return value
-		.replace(/&/g, "&amp;")
-		.replace(/</g, "&lt;")
-		.replace(/>/g, "&gt;")
-		.replace(/"/g, "&quot;")
-		.replace(/'/g, "&#39;");
-}
-
-function renderTextComparisonHtml(
-	currentText: string,
-	comparedText: string,
-	side: "current" | "compared",
-): string {
-	const diff = computeSideBySideDiff(currentText, comparedText);
-	const lines = side === "current" ? diff.leftLines : diff.rightLines;
-	const renderedLines: string[] = [];
-
-	for (const line of lines) {
-		const cssState =
-			line.type === "add"
-				? "added"
-				: line.type === "remove"
-					? "removed"
-					: "unchanged";
-		const sign = line.type === "add" ? "+" : line.type === "remove" ? "-" : " ";
-		renderedLines.push(
-			`<span class="workspace-diff-line workspace-diff-line-${cssState}"><span class="workspace-diff-gutter">${sign}</span><span class="workspace-diff-content">${escapeHtml(line.text) || "&nbsp;"}</span></span>`,
-		);
-	}
-
-	return `<pre class="workspace-diff"><code>${renderedLines.join("\n")}</code></pre>`;
-}
-
-$effect(() => {
-	if (
-		!(
-			browser &&
-			compareMode &&
-			activeDocument &&
-			comparedDocument &&
-			canCompareActiveDocument
-		)
-	) {
-		compareCurrentTextHtml = null;
-		compareOtherTextHtml = null;
-		compareSummary = null;
-		compareLoading = false;
-		compareError = null;
-		return;
-	}
-
-	let cancelled = false;
-	compareLoading = true;
-	compareError = null;
-	compareCurrentTextHtml = null;
-	compareOtherTextHtml = null;
-	compareSummary = null;
-
-	void (async () => {
-		try {
-			const [currentText, otherText] = await Promise.all([
-				loadComparePreview(activeDocument),
-				loadComparePreview(comparedDocument),
-			]);
-			const currentHtml = renderHighlightedCompareText(
-				currentText,
-				otherText,
-				"current",
-			);
-			const otherHtml = renderHighlightedCompareText(
-				currentText,
-				otherText,
-				"compared",
-			);
-
-			if (cancelled) return;
-			compareCurrentTextHtml = currentHtml;
-			compareOtherTextHtml = otherHtml;
-			compareSummary = summarizeTextComparison(currentText, otherText);
-		} catch (error) {
-			if (cancelled) return;
-			compareError =
-				error instanceof Error
-					? error.message
-					: "Failed to load comparison preview";
-		} finally {
-			if (!cancelled) {
-				compareLoading = false;
-			}
-		}
-	})();
-
-	return () => {
-		cancelled = true;
-	};
-});
-
-function syncScroll(
-	source: HTMLDivElement | null | undefined,
-	target: HTMLDivElement | null | undefined,
-) {
-	if (!syncScrollEnabled || isSyncingScroll || !target) return;
-	isSyncingScroll = true;
-	target.scrollTop = source?.scrollTop ?? 0;
-	requestAnimationFrame(() => {
-		isSyncingScroll = false;
-	});
-}
-
-function toggleSyncScroll() {
-	syncScrollEnabled = !syncScrollEnabled;
-}
 
 </script>
 
@@ -2767,7 +2541,16 @@ function toggleSyncScroll() {
 	{/snippet}
 
 	{#snippet historySlot()}
-		{#if historyOpen && HistoryModeComponent && activeDocument}
+		{#if historyOpen && fileHistoryArtifactId && FileHistoryComponent}
+			<div class="workspace-history-slot" transition:historySlotFade={{ duration: MOTION_DURATION.standard }}>
+				{#key fileHistoryArtifactId}
+					<FileHistoryComponent
+						artifactId={fileHistoryArtifactId}
+						onOpenVersion={onOpenDocument ? openFileHistoryVersion : undefined}
+					/>
+				{/key}
+			</div>
+		{:else if historyOpen && HistoryModeComponent && activeDocument}
 			{@const HistoryView = HistoryModeComponent}
 			{@const historyArtifactId = activeDocument.artifactId ?? activeDocument.id}
 			{@const chatVersions = artifactVersionMessages?.get(historyArtifactId)}
@@ -2942,7 +2725,7 @@ function toggleSyncScroll() {
 					title={getDocumentTitle(activeDocument)}
 					phrase={activeMomentPhrase}
 					fileMeta={activeArtifactKind === "file" ? getDocumentMeta(activeDocument) : undefined}
-					onHistory={kindHasHistory(activeArtifactKind) ? toggleHistory : undefined}
+					onHistory={fileHistoryArtifactId || kindHasHistory(activeArtifactKind) ? toggleHistory : undefined}
 					{historyOpen}
 					onBack={list ? handleBackToList : activeArtifactKind === "file" ? handleCloseWorkspace : undefined}
 					actions={mobileHeaderActions}
@@ -2990,6 +2773,9 @@ function toggleSyncScroll() {
 								{@render readAloudReportSpeaker(shouldRenderMobilePreview)}
 								{@render artifactPanelActions()}
 								{@render atlasDownloadControl(activeDocument, shouldRenderMobilePreview)}
+								{#if fileHistoryArtifactId}
+									<FileHistoryButton open={historyOpen} onclick={toggleHistory} />
+								{/if}
 								{@render fileOptions(shouldRenderMobilePreview)}
 								{#if showPresentationToggle}
 									<button
@@ -3014,21 +2800,7 @@ function toggleSyncScroll() {
 						</div>
 						<div class="workspace-meta-row" data-testid="document-provenance">
 <span>{getDocumentMeta(activeDocument)}</span>
-							{#if canCompareActiveDocument}
-								<button
-									type="button"
-									class="workspace-compare-toggle"
-									class:workspace-compare-toggle-active={compareMode}
-									onclick={() => {
-										compareMode = !compareMode;
-									}}
-									aria-label={compareMode ? $t('documentWorkspace.closeCompare') : $t('documentWorkspace.compareVersions')}
-									title={compareMode ? $t('documentWorkspace.closeCompare') : $t('documentWorkspace.compareVersions')}
-									aria-pressed={compareMode}
-								>
-									<ArrowLeftRight size={13} strokeWidth={2.1} aria-hidden="true" />
-								</button>
-							{/if}
+
 						</div>
 					</div>
 				</div>
@@ -3044,36 +2816,6 @@ function toggleSyncScroll() {
 				{onSelectDocument}
 				{onCloseDocument}
 			/>
-
-			{#if familyDocuments.length > 1}
-				 <div class="workspace-history" data-testid="document-version-control" aria-label={$t('documentWorkspace.versionHistory')}>
-					<div class="workspace-history-label">{$t('documentWorkspace.versionHistory')}</div>
-					<div class="workspace-history-list">
-						{#each familyDocuments as document (document.id)}
-							<button
-								type="button"
-								class="workspace-history-chip workspace-version-badge"
-								class:workspace-history-chip-current={isCurrentFamilyDocument(document)}
-								data-testid="document-version-badge"
-								onclick={() => handleFamilyDocumentOpen(document)}
-							>
-								<div class="workspace-history-topline">
-									<span
-										class="workspace-history-version"
-										class:workspace-history-version-current={isCurrentFamilyDocument(document)}
-									>
-										{getDocumentVersionLabel(document) ?? $t('documentWorkspace.version')}
-									</span>
-									{#if isLatestFamilyDocument(document)}
-										<span class="workspace-history-badge">{$t('documentWorkspace.latest')}</span>
-									{/if}
-								</div>
-								<div class="workspace-history-title">{getDocumentTitle(document)}</div>
-							</button>
-						{/each}
-					</div>
-				</div>
-			{/if}
 
 			<div class="workspace-stage">
 			{#if shouldRenderMobilePreview}
@@ -3112,72 +2854,6 @@ function toggleSyncScroll() {
 							/>
 						{/key}
 					{/if}
-				{:else if compareMode && comparedDocument}
-					<div class="workspace-compare">
-					<div class="workspace-compare-header">
-						<div class="workspace-compare-header-left">
-							<div>
-								<div class="workspace-compare-title">{$t('documentWorkspace.compareVersionsTitle')}</div>
-								{#if compareSummary}
-									<div class="workspace-compare-summary">
-										{$t('documentWorkspace.compareSummary', { changed: compareSummary.changedLines, added: compareSummary.addedLines, removed: compareSummary.removedLines })}
-									</div>
-								{/if}
-							</div>
-							<button
-								type="button"
-								class="btn-icon-bare workspace-sync-scroll-button"
-								class:workspace-sync-scroll-active={syncScrollEnabled}
-								onclick={toggleSyncScroll}
-								aria-label={syncScrollEnabled ? $t('documentWorkspace.disableSyncScroll') : $t('documentWorkspace.enableSyncScroll')}
-								title={syncScrollEnabled ? $t('documentWorkspace.disableSyncScroll') : $t('documentWorkspace.enableSyncScroll')}
-								aria-pressed={syncScrollEnabled}
-							>
-							<Link size={16} strokeWidth={2} aria-hidden="true" />
-							</button>
-						</div>
-						<label class="workspace-compare-select-wrap">
-							<span class="workspace-compare-select-label">{$t('documentWorkspace.against')}</span>
-							<select
-								class="workspace-compare-select"
-								bind:value={compareDocumentId}
-							>
-								{#each familyDocuments.filter((document) => document.id !== activeDocument.id) as document (document.id)}
-									<option value={document.id}>
-										{getDocumentVersionLabel(document) ?? getDocumentTitle(document)}
-									</option>
-								{/each}
-							</select>
-						</label>
-					</div>
-
-						{#if compareLoading}
-							<div class="workspace-compare-state">{$t('documentWorkspace.loadingComparison')}</div>
-						{:else if compareError}
-							<div class="workspace-compare-state workspace-compare-state-error">{compareError}</div>
-						{:else if compareCurrentTextHtml && compareOtherTextHtml}
-							<div class="workspace-compare-grid">
-								<section class="workspace-compare-panel">
-									<div class="workspace-compare-panel-head">
-										<span class="workspace-compare-panel-label">{$t('documentWorkspace.current')}</span>
-										<span class="workspace-compare-panel-meta">{getDocumentTitle(activeDocument)} {getDocumentVersionLabel(activeDocument) ?? ''}</span>
-									</div>
-									<div class="workspace-compare-panel-body" bind:this={leftPanelBody} onscroll={() => syncScroll(leftPanelBody, rightPanelBody)}>
-										{@html compareCurrentTextHtml}
-									</div>
-								</section>
-								<section class="workspace-compare-panel">
-									<div class="workspace-compare-panel-head">
-										<span class="workspace-compare-panel-label">{$t('documentWorkspace.compared')}</span>
-										<span class="workspace-compare-panel-meta">{getDocumentTitle(comparedDocument)} {getDocumentVersionLabel(comparedDocument) ?? ''}</span>
-									</div>
-									<div class="workspace-compare-panel-body" bind:this={rightPanelBody} onscroll={() => syncScroll(rightPanelBody, leftPanelBody)}>
-										{@html compareOtherTextHtml}
-									</div>
-								</section>
-							</div>
-						{/if}
-					</div>
 				{:else}
 					{#if shouldRenderMobilePreview}
 						{#await ensureDocumentPreviewRendererModule() then { default: DocumentPreviewRendererComponent }}
@@ -3196,8 +2872,8 @@ function toggleSyncScroll() {
 								{readAloudReport}
 							/>
 						{:catch}
-							<div class="workspace-compare-state workspace-compare-state-error">
-								Failed to load document preview.
+							<div class="workspace-preview-error">
+								{$t("filePreview.couldntOpen")}
 							</div>
 						{/await}
 					{/if}
@@ -3273,7 +2949,7 @@ function toggleSyncScroll() {
 				title={getDocumentTitle(activeDocument)}
 				phrase={activeMomentPhrase}
 					fileMeta={activeArtifactKind === "file" ? getDocumentMeta(activeDocument) : undefined}
-				onHistory={kindHasHistory(activeArtifactKind) ? toggleHistory : undefined}
+				onHistory={fileHistoryArtifactId || kindHasHistory(activeArtifactKind) ? toggleHistory : undefined}
 				{historyOpen}
 				onBack={list ? handleBackToList : activeArtifactKind === "file" ? handleCloseWorkspace : undefined}
 				actions={desktopHeaderActions}
@@ -3305,6 +2981,9 @@ function toggleSyncScroll() {
 							{@render readAloudReportSpeaker(shouldRenderDesktopPreview)}
 							{@render artifactPanelActions()}
 							{@render atlasDownloadControl(activeDocument, shouldRenderDesktopPreview)}
+								{#if fileHistoryArtifactId}
+									<FileHistoryButton open={historyOpen} onclick={toggleHistory} />
+								{/if}
 								{@render fileOptions(shouldRenderDesktopPreview)}
 							{#if showPresentationToggle && presentation !== "expanded"}
 								<button
@@ -3339,21 +3018,7 @@ function toggleSyncScroll() {
 					</div>
 					<div class="workspace-meta-row" data-testid="document-provenance">
 <span>{getDocumentMeta(activeDocument)}</span>
-						{#if canCompareActiveDocument}
-							<button
-								type="button"
-								class="workspace-compare-toggle"
-								class:workspace-compare-toggle-active={compareMode}
-								onclick={() => {
-									compareMode = !compareMode;
-								}}
-								aria-label={compareMode ? $t('documentWorkspace.closeCompare') : $t('documentWorkspace.compareVersions')}
-								title={compareMode ? $t('documentWorkspace.closeCompare') : $t('documentWorkspace.compareVersions')}
-								aria-pressed={compareMode}
-							>
-								<ArrowLeftRight size={13} strokeWidth={2.1} aria-hidden="true" />
-							</button>
-						{/if}
+
 					</div>
 				</div>
 			</div>
@@ -3394,35 +3059,6 @@ function toggleSyncScroll() {
 		{/if}
 
 		<div class="workspace-document-column" data-testid="workspace-document-column">
-			{#if familyDocuments.length > 1}
-				 <div class="workspace-history" data-testid="document-version-control" aria-label={$t('documentWorkspace.versionHistory')}>
-					<div class="workspace-history-label">{$t('documentWorkspace.versionHistory')}</div>
-					<div class="workspace-history-list">
-						{#each familyDocuments as document (document.id)}
-							<button
-						type="button"
-						class="workspace-history-chip workspace-version-badge"
-						class:workspace-history-chip-current={isCurrentFamilyDocument(document)}
-						data-testid="document-version-badge"
-						onclick={() => handleFamilyDocumentOpen(document)}
-					>
-								<div class="workspace-history-topline">
-									<span
-										class="workspace-history-version"
-										class:workspace-history-version-current={isCurrentFamilyDocument(document)}
-									>
-										{getDocumentVersionLabel(document) ?? $t('documentWorkspace.version')}
-									</span>
-									{#if isLatestFamilyDocument(document)}
-										<span class="workspace-history-badge">{$t('documentWorkspace.latest')}</span>
-									{/if}
-								</div>
-								<div class="workspace-history-title">{getDocumentTitle(document)}</div>
-							</button>
-						{/each}
-					</div>
-				</div>
-			{/if}
 
 	<div class="workspace-stage">
 	{#if shouldRenderDesktopPreview}
@@ -3461,70 +3097,7 @@ function toggleSyncScroll() {
 					/>
 				{/key}
 			{/if}
-		{:else if compareMode && comparedDocument}
-			<div class="workspace-compare">
-				<div class="workspace-compare-header">
-					<div class="workspace-compare-header-left">
-						<div>
-							<div class="workspace-compare-title">{$t('documentWorkspace.compareVersionsTitle')}</div>
-							{#if compareSummary}
-								<div class="workspace-compare-summary">
-									{$t('documentWorkspace.compareSummary', { changed: compareSummary.changedLines, added: compareSummary.addedLines, removed: compareSummary.removedLines })}
-								</div>
-							{/if}
-						</div>
-						<button
-							type="button"
-							class="btn-icon-bare workspace-sync-scroll-button"
-							class:workspace-sync-scroll-active={syncScrollEnabled}
-							onclick={toggleSyncScroll}
-							aria-label={syncScrollEnabled ? $t('documentWorkspace.disableSyncScroll') : $t('documentWorkspace.enableSyncScroll')}
-							title={syncScrollEnabled ? $t('documentWorkspace.disableSyncScroll') : $t('documentWorkspace.enableSyncScroll')}
-							aria-pressed={syncScrollEnabled}
-						>
-							<Link size={16} strokeWidth={2} aria-hidden="true" />
-						</button>
-					</div>
-					<label class="workspace-compare-select-wrap">
-						<span class="workspace-compare-select-label">{$t('documentWorkspace.against')}</span>
-						<select class="workspace-compare-select" bind:value={compareDocumentId}>
-							{#each familyDocuments.filter((document) => document.id !== activeDocument.id) as document (document.id)}
-								<option value={document.id}>
-									{getDocumentVersionLabel(document) ?? getDocumentTitle(document)}
-								</option>
-							{/each}
-						</select>
-					</label>
-				</div>
-
-				{#if compareLoading}
-					<div class="workspace-compare-state">{$t('documentWorkspace.loadingComparison')}</div>
-				{:else if compareError}
-					<div class="workspace-compare-state workspace-compare-state-error">{compareError}</div>
-				{:else if compareCurrentTextHtml && compareOtherTextHtml}
-					<div class="workspace-compare-grid">
-						<section class="workspace-compare-panel">
-							<div class="workspace-compare-panel-head">
-								<span class="workspace-compare-panel-label">{$t('documentWorkspace.current')}</span>
-								<span class="workspace-compare-panel-meta">{getDocumentTitle(activeDocument)} {getDocumentVersionLabel(activeDocument) ?? ''}</span>
-							</div>
-							<div class="workspace-compare-panel-body" bind:this={leftPanelBody} onscroll={() => syncScroll(leftPanelBody, rightPanelBody)}>
-								{@html compareCurrentTextHtml}
-							</div>
-						</section>
-						<section class="workspace-compare-panel">
-							<div class="workspace-compare-panel-head">
-								<span class="workspace-compare-panel-label">{$t('documentWorkspace.compared')}</span>
-								<span class="workspace-compare-panel-meta">{getDocumentTitle(comparedDocument)} {getDocumentVersionLabel(comparedDocument) ?? ''}</span>
-							</div>
-							<div class="workspace-compare-panel-body" bind:this={rightPanelBody} onscroll={() => syncScroll(rightPanelBody, leftPanelBody)}>
-								{@html compareOtherTextHtml}
-							</div>
-						</section>
-					</div>
-				{/if}
-			</div>
-			{:else}
+		{:else}
 				{#if shouldRenderDesktopPreview}
 					{#await ensureDocumentPreviewRendererModule() then { default: DocumentPreviewRendererComponent }}
 						<DocumentPreviewRendererComponent
@@ -3542,7 +3115,7 @@ function toggleSyncScroll() {
 							{readAloudReport}
 						/>
 					{:catch}
-						<div class="workspace-compare-state workspace-compare-state-error">
+						<div class="workspace-preview-error">
 							{$t('documentWorkspace.previewLoadFailed')}
 						</div>
 					{/await}
@@ -3742,55 +3315,6 @@ function toggleSyncScroll() {
 		white-space: nowrap;
 	}
 
-	.workspace-compare-toggle {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 1.68rem;
-		height: 1.68rem;
-		border: 1px solid var(--border-subtle);
-		border-radius: 999px;
-		background: color-mix(in srgb, var(--surface-elevated) 66%, var(--surface-page) 34%);
-		color: var(--text-muted);
-		cursor: pointer;
-		transition:
-			border-color var(--duration-fast) ease,
-			background-color var(--duration-fast) ease,
-			color var(--duration-fast) ease,
-			transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
-			box-shadow var(--duration-fast) ease;
-	}
-
-	.workspace-compare-toggle:hover,
-	.workspace-compare-toggle:focus-visible,
-	.workspace-compare-toggle-active {
-		border-color: color-mix(in srgb, var(--accent) 52%, var(--border-default) 48%);
-		background: color-mix(in srgb, var(--accent) 12%, var(--surface-elevated) 88%);
-		color: var(--text-primary);
-	}
-
-	.workspace-compare-toggle:hover {
-		transform: translateY(-1px);
-		box-shadow: 0 7px 16px color-mix(in srgb, var(--shadow-color, #000) 9%, transparent 91%);
-	}
-
-	.workspace-compare-toggle:focus-visible {
-		outline: 2px solid color-mix(in srgb, var(--focus-ring) 70%, transparent 30%);
-		outline-offset: 0.16rem;
-	}
-
-	/* Touch devices: grow the hit area to the ≥44px accessible minimum
-	 * without changing the icon's visual size. The query mirrors
-	 * isTouchDevice() (hover: none + pointer: coarse), matching the pattern
-	 * in CodeBlock.svelte. Applies in both the mobile and desktop shell
-	 * branches since it targets the shared .workspace-compare-toggle class. */
-	@media (hover: none) and (pointer: coarse) {
-		.workspace-compare-toggle {
-			width: 44px;
-			height: 44px;
-		}
-	}
-
 	.workspace-close-button {
 		flex-shrink: 0;
 	}
@@ -3952,313 +3476,9 @@ function toggleSyncScroll() {
 		flex: 1 1 min(76rem, 100%);
 	}
 
-	.workspace-compare {
-		display: flex;
-		flex: 1 1 auto;
-		min-height: 0;
-		flex-direction: column;
-		background: var(--surface-page);
-	}
-
-	.workspace-compare-header {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: 0.9rem;
-		padding: 0.95rem 1rem 0.8rem;
-		border-bottom: 1px solid var(--border-default);
-		background: color-mix(in srgb, var(--surface-elevated) 72%, var(--surface-page) 28%);
-	}
-
-	.workspace-compare-header-left {
-		display: flex;
-		align-items: center;
-		gap: 0.6rem;
-	}
-
-	.workspace-compare-title {
-		font-family: 'Nimbus Sans L', sans-serif;
-		font-size: 0.9rem;
-		font-weight: 700;
-		color: var(--text-primary);
-	}
-
-	.workspace-compare-summary {
-		margin-top: 0.2rem;
-		font-size: 0.76rem;
-		color: var(--text-secondary);
-	}
-
-	.workspace-compare-select-wrap {
-		display: flex;
-		flex-direction: column;
-		gap: 0.28rem;
-	}
-
-	.workspace-compare-select-label {
-		font-family: 'Nimbus Sans L', sans-serif;
-		font-size: 0.68rem;
-		font-weight: 600;
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-		color: var(--text-muted);
-	}
-
-	.workspace-compare-select {
-		min-width: 9rem;
-		padding: 0.45rem 0.72rem;
-		border: 1px solid var(--border-default);
-		border-radius: 0.75rem;
-		background: var(--surface-page);
-		font-size: 0.8rem;
-		color: var(--text-primary);
-	}
-
-	.workspace-compare-state {
+	.workspace-preview-error {
 		padding: 1rem;
-		font-size: 0.86rem;
 		color: var(--text-secondary);
-	}
-
-	.workspace-compare-state-error {
-		color: var(--danger);
-	}
-
-	.workspace-sync-scroll-button {
-		color: var(--text-muted);
-		transition: color 150ms var(--ease-out);
-	}
-
-	.workspace-sync-scroll-button:hover {
-		color: var(--text-secondary);
-	}
-
-	.workspace-sync-scroll-button.workspace-sync-scroll-active {
-		color: var(--accent);
-	}
-
-	.workspace-compare-grid {
-		display: grid;
-		flex: 1 1 auto;
-		min-height: 0;
-		grid-template-columns: 1fr;
-	}
-
-	.workspace-compare-panel {
-		display: flex;
-		min-height: 0;
-		flex-direction: column;
-		border-bottom: 1px solid var(--border-default);
-	}
-
-	.workspace-compare-panel:last-child {
-		border-bottom: none;
-	}
-
-	.workspace-compare-panel-head {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: 0.5rem;
-		padding: 0.8rem 1rem;
-		border-bottom: 1px solid var(--border-subtle);
-		background: color-mix(in srgb, var(--surface-page) 90%, transparent 10%);
-	}
-
-	.workspace-compare-panel-label {
-		font-family: 'Nimbus Sans L', sans-serif;
-		font-size: 0.68rem;
-		font-weight: 700;
-		letter-spacing: 0.1em;
-		text-transform: uppercase;
-		color: var(--text-muted);
-	}
-
-	.workspace-compare-panel-meta {
-		font-size: 0.78rem;
-		color: var(--text-secondary);
-	}
-
-	.workspace-compare-panel-body {
-		min-height: 0;
-		flex: 1 1 auto;
-		overflow: auto;
-		padding: 1rem;
-	}
-
-	.workspace-compare-panel-body :global(pre) {
-		margin: 0;
-	}
-
-	.workspace-compare-panel-body :global(.workspace-diff) {
-		width: max-content;
-		min-width: 100%;
-		font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-		font-size: 0.78rem;
-		line-height: 1.55;
-	}
-
-	.workspace-compare-panel-body :global(.workspace-diff code) {
-		display: block;
-		width: max-content;
-		min-width: 100%;
-	}
-
-	.workspace-compare-panel-body :global(.workspace-diff-line) {
-		display: grid;
-		grid-template-columns: 2.15rem minmax(max-content, 1fr);
-		width: max-content;
-		min-width: 100%;
-		border-left: 3px solid transparent;
-	}
-
-	.workspace-compare-panel-body :global(.workspace-diff-line-added) {
-		border-left-color: color-mix(in srgb, var(--success, #248a3d) 70%, var(--border-default) 30%);
-		background: color-mix(in srgb, var(--success, #248a3d) 14%, transparent 86%);
-	}
-
-	.workspace-compare-panel-body :global(.workspace-diff-line-removed) {
-		border-left-color: color-mix(in srgb, var(--danger) 70%, var(--border-default) 30%);
-		background: color-mix(in srgb, var(--danger) 12%, transparent 88%);
-	}
-
-	.workspace-compare-panel-body :global(.workspace-diff-gutter) {
-		position: sticky;
-		left: 0;
-		z-index: 1;
-		display: inline-flex;
-		align-items: flex-start;
-		justify-content: center;
-		background: inherit;
-		color: var(--text-muted);
-		font-weight: 700;
-		user-select: none;
-	}
-
-	.workspace-compare-panel-body :global(.workspace-diff-content) {
-		display: inline-block;
-		min-width: 0;
-		padding-right: 1rem;
-		white-space: pre;
-	}
-
-	.workspace-history {
-		display: flex;
-		flex-direction: column;
-		align-items: stretch;
-		gap: 0.42rem;
-		padding: 0.58rem 0.75rem 0.64rem;
-		border-bottom: 1px solid var(--border-default);
-		background: color-mix(in srgb, var(--surface-page) 94%, transparent 6%);
-	}
-
-	.workspace-history-label {
-		font-family: 'Nimbus Sans L', sans-serif;
-		font-size: 0.66rem;
-		font-weight: 600;
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-		color: var(--text-muted);
-		white-space: nowrap;
-	}
-
-	.workspace-history-list {
-		display: flex;
-		min-width: 0;
-		gap: 0.35rem;
-		overflow-x: auto;
-		padding: 0.18rem 0.1rem 0.42rem;
-	}
-
-	.workspace-history-chip {
-		display: inline-flex;
-		flex-direction: column;
-		align-items: stretch;
-		min-width: 8.5rem;
-		max-width: 13.5rem;
-		gap: 0.28rem;
-		padding: 0.36rem 0.48rem;
-		border: 1px solid var(--border-default);
-		border-radius: 0.5rem;
-		background: var(--surface-elevated);
-		text-align: left;
-		color: var(--text-secondary);
-		cursor: pointer;
-		transition:
-			border-color var(--duration-fast) ease,
-			background-color var(--duration-fast) ease,
-			color var(--duration-fast) ease,
-			transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
-			box-shadow var(--duration-fast) ease;
-	}
-
-	.workspace-history-chip:hover {
-		border-color: var(--border-strong);
-		background: color-mix(in srgb, var(--surface-elevated) 86%, var(--surface-page) 14%);
-		color: var(--text-primary);
-		transform: translateY(-1px);
-		box-shadow: 0 8px 18px color-mix(in srgb, var(--shadow-color, #000) 10%, transparent 90%);
-	}
-
-	.workspace-version-badge {
-		flex: 0 0 auto;
-	}
-
-	.workspace-history-chip-current {
-		border-color: color-mix(in srgb, var(--text-primary) 18%, var(--border-default) 82%);
-		background: color-mix(in srgb, var(--surface-elevated) 78%, var(--surface-page) 22%);
-		color: var(--text-primary);
-	}
-
-	.workspace-history-topline {
-		display: flex;
-		flex-wrap: nowrap;
-		align-items: center;
-		gap: 0.35rem;
-		min-width: 0;
-	}
-
-	.workspace-history-version,
-	.workspace-history-badge {
-		display: inline-flex;
-		align-items: center;
-		border-radius: 0.35rem;
-		padding: 0.1rem 0.34rem;
-		font-family: 'Nimbus Sans L', sans-serif;
-		font-size: 0.62rem;
-		font-weight: 600;
-		letter-spacing: 0.04em;
-		text-transform: uppercase;
-	}
-
-	.workspace-history-version {
-		border: 1px solid var(--border-default);
-		color: var(--text-secondary);
-		background: var(--surface-page);
-	}
-
-	.workspace-history-version-current {
-		border-color: color-mix(in srgb, var(--accent) 68%, var(--border-default) 32%);
-		background: color-mix(in srgb, var(--accent) 16%, var(--surface-page) 84%);
-		color: var(--text-primary);
-	}
-
-	.workspace-history-badge {
-		color: var(--text-muted);
-		background: color-mix(in srgb, var(--surface-page) 85%, transparent 15%);
-	}
-
-	.workspace-history-title {
-		min-width: 0;
-		font-family: 'Nimbus Sans L', sans-serif;
-		font-size: 0.76rem;
-		line-height: 1.2;
-		color: inherit;
-		white-space: nowrap;
-		text-overflow: ellipsis;
-		overflow: hidden;
 	}
 
 	@media (min-width: 768px) {
@@ -4366,18 +3586,6 @@ function toggleSyncScroll() {
 
 		.workspace-resize-handle:hover {
 			background: var(--accent);
-		}
-
-		.workspace-compare-grid {
-			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-		}
-
-		.workspace-compare-panel {
-			border-bottom: none;
-		}
-
-		.workspace-compare-panel + .workspace-compare-panel {
-			border-left: 1px solid var(--border-default);
 		}
 
 		.workspace-mobile-backdrop {
