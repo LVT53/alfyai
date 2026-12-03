@@ -1011,6 +1011,12 @@ suggest_instruction are withheld per conversation), never the same ones in anoth
                       "maxLength": 128,
                       "description": "The id of the node to change."
                     },
+                    "photoWidth": {
+                      "description": "For a photo only: its new width in board units. Its picture content and aspect ratio stay the same. Use empty data to resize only.",
+                      "type": "number",
+                      "minimum": 220,
+                      "maximum": 2000
+                    },
                     "data": {
                       "type": "object",
                       "propertyNames": {
