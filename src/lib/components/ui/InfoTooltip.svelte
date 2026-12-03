@@ -65,11 +65,23 @@ $effect(() => {
 	const viewport = window.visualViewport;
 
 	// A bubble inside a scrollable panel is clipped at the panel's padding box.
-	const clips: { parent: HTMLElement; horizontal: boolean; vertical: boolean }[] = [];
-	for (let parent = anchor.parentElement; parent && parent !== document.documentElement; parent = parent.parentElement) {
+	const clips: {
+		parent: HTMLElement;
+		horizontal: boolean;
+		vertical: boolean;
+	}[] = [];
+	for (
+		let parent = anchor.parentElement;
+		parent && parent !== document.documentElement;
+		parent = parent.parentElement
+	) {
 		const style = getComputedStyle(parent);
-		const horizontal = /^(auto|scroll|hidden|clip|overlay)$/.test(style.overflowX);
-		const vertical = /^(auto|scroll|hidden|clip|overlay)$/.test(style.overflowY);
+		const horizontal = /^(auto|scroll|hidden|clip|overlay)$/.test(
+			style.overflowX,
+		);
+		const vertical = /^(auto|scroll|hidden|clip|overlay)$/.test(
+			style.overflowY,
+		);
 		if (horizontal || vertical) clips.push({ parent, horizontal, vertical });
 	}
 
