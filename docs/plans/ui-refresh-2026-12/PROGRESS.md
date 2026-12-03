@@ -63,7 +63,7 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 | H5. OwnTracks: only your own devices | done | 98d039df2 | 231 unit tests, 3 Chromium cases, check 0/0, migrations/build/Fallow passed. Removed unfiltered recorder queries, ownership-only binding helpers, stale home overwrite and NUL separator. | Existing connections need assignment and reconnect; labels/home survive. Recorder stubbed. |
 | H6. What is deleted is gone, and the words are true | done | 63e4226eb | 372 focused tests, 2 Chromium cases, 0/0 check, clean build/Fallow/migrations/db:prepare. Removed Sentry replay options/config, title snapshot writes, terminal expired payloads, stale dialog/archive claims and removed-memory journal/cache text. | New explicit removals redact their own records. Historical completed removals and ambiguous independent evidence remain. R22 draft awaits approval and production retention confirmation. |
 | Z1. The rules, and the check | done | a91a62f47 | 50 focused tests, check 0/0, targeted Biome/TS passed. Added/stale baseline probes failed as expected. Baseline 721 across 69 files: 590 restyles, 92 reserved-class definitions, 39 hex, zero dialogs/layers. Folded duplicate X1 detector loop into full scan and replaced first-media-block assumption. | — |
-| Z2. Sweep and release gate | building | — | Pending | — |
+| Z2. Sweep and release gate | verifying | 452403f2d, 33e41c733, d20282d0c; integration c52a7824a | Sweep removed 532/721 findings; 189 remaining with rationales in Z2-SWEEP.md. Release gate at /private/tmp/alfyai-ui-refresh-release-c52a7824 port 4500. Final visual matrix underway. | P4 retains published text. |
 
 ## Home ownership until S22
 
