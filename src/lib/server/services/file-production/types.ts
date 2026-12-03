@@ -147,6 +147,8 @@ export interface FileProductionJob {
 	stage?: string | null;
 	createdAt: number;
 	updatedAt: number;
+	attemptStartedAt?: number;
+	lastHeartbeatAt?: number;
 	files: FileProductionJobFile[];
 	warnings: string[];
 	dismissed: boolean;

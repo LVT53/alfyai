@@ -85,6 +85,20 @@ describe("FileProductionCard", () => {
 		}
 	});
 
+	it("times the current attempt and stays active while the worker is reporting progress", () => {
+		const now = Date.now();
+		const { getByTestId, queryByText } = renderCard({
+			job: makeJob({
+				status: "running",
+				createdAt: now - 86_400_000,
+				attemptStartedAt: now - 100_000,
+				lastHeartbeatAt: now - 1_000,
+			}),
+		});
+		expect(queryByText("Still working… or stalled.")).not.toBeInTheDocument();
+		expect(getByTestId("file-production-elapsed")).toHaveTextContent("1:40");
+	});
+
 	it("renders the stale honesty state (amber heading) for a running job older than 90s", () => {
 		const created = 1_700_000_000_000;
 		vi.useFakeTimers();

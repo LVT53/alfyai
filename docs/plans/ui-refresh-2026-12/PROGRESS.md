@@ -276,3 +276,5 @@ Hungarian chat terminology. Replaced csevegés in AlfyAI chat labels, including 
 V11 and V19 verification. The landing test now samples after the reply peek and finite animations settle. The refusal fixture uses the same wrong-type operation as Claude’s 320 px evidence.
 
 Files F9. All available scopes can be selected before typing, as requested. Search results retain their existing count-based behavior. Search unit and browser guards cover the change. The scope was selected by keyboard or touch across all eight visual cells.
+
+Files F2. Regenerate and Try again show the elapsed time for the current attempt and use its heartbeat to judge stalled work. The server and file-card suites passed 114 tests. Verified the resumed card starts at zero in all eight cells.

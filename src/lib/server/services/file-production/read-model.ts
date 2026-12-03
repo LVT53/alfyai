@@ -434,47 +434,41 @@ function mapError(
 	};
 }
 
-/**
- * Warnings of each succeeded job's current attempt, by job id. Only a
- * SUCCEEDED job carries warnings — a failed job's diagnostics describe the
- * failure, which `error` already reports.
- */
-async function loadSucceededJobWarnings(
+type AttemptView = Pick<
+	typeof fileProductionJobAttempts.$inferSelect,
+	"id" | "jobId" | "startedAt" | "heartbeatAt" | "diagnosticsJson"
+>;
+
+/** One batch supplies live attempt timing and the finished attempt's deliverable warnings. */
+async function loadCurrentAttempts(
 	jobs: Array<typeof fileProductionJobs.$inferSelect>,
-): Promise<Map<string, string[]>> {
-	const attemptIdsByJobId = new Map<string, string>();
-	for (const job of jobs) {
-		if (job.status === "succeeded" && job.currentAttemptId) {
-			attemptIdsByJobId.set(job.id, job.currentAttemptId);
-		}
-	}
-	const warningsByJobId = new Map<string, string[]>();
-	if (attemptIdsByJobId.size === 0) return warningsByJobId;
+) {
+	const ids = jobs.flatMap((job) =>
+		(job.status === "running" || job.status === "succeeded") &&
+		job.currentAttemptId
+			? [job.currentAttemptId]
+			: [],
+	);
+	if (!ids.length) return new Map<string, AttemptView>();
 	const attempts = await db
 		.select({
 			id: fileProductionJobAttempts.id,
 			jobId: fileProductionJobAttempts.jobId,
+			startedAt: fileProductionJobAttempts.startedAt,
+			heartbeatAt: fileProductionJobAttempts.heartbeatAt,
 			diagnosticsJson: fileProductionJobAttempts.diagnosticsJson,
 		})
 		.from(fileProductionJobAttempts)
-		.where(
-			inArray(fileProductionJobAttempts.id, [...attemptIdsByJobId.values()]),
-		);
-	for (const attempt of attempts) {
-		if (attemptIdsByJobId.get(attempt.jobId) !== attempt.id) continue;
-		const warnings = parseFileProductionAttemptWarnings(
-			attempt.diagnosticsJson,
-		);
-		if (warnings.length > 0) warningsByJobId.set(attempt.jobId, warnings);
-	}
-	return warningsByJobId;
+		.where(inArray(fileProductionJobAttempts.id, ids));
+	return new Map(attempts.map((attempt) => [attempt.id, attempt]));
 }
 
 export function mapFileProductionJobRow(
 	job: typeof fileProductionJobs.$inferSelect,
 	files: FileProductionJob["files"],
-	warnings: string[] = [],
+	attempt?: AttemptView,
 ): FileProductionJob {
+	const current = attempt?.jobId === job.id ? attempt : undefined;
 	return {
 		id: job.id,
 		conversationId: job.conversationId,
@@ -484,8 +478,20 @@ export function mapFileProductionJobRow(
 		stage: job.phase,
 		createdAt: job.createdAt.getTime(),
 		updatedAt: job.updatedAt.getTime(),
+		...(job.status === "queued"
+			? { attemptStartedAt: job.updatedAt.getTime() }
+			: {}),
+		...(job.status === "running" && current
+			? {
+					attemptStartedAt: current.startedAt?.getTime(),
+					lastHeartbeatAt: current.heartbeatAt?.getTime(),
+				}
+			: {}),
 		files,
-		warnings,
+		warnings:
+			job.status === "succeeded" && current
+				? parseFileProductionAttemptWarnings(current.diagnosticsJson)
+				: [],
 		dismissed: Boolean(job.dismissed),
 		error: mapError(job),
 		sourceMode: job.sourceMode,
@@ -550,7 +556,7 @@ export async function listConversationFileProductionJobs(
 	const fileById = new Map(
 		[...userFiles, ...linkedFiles].map((file) => [file.id, file]),
 	);
-	const warningsByJobId = await loadSucceededJobWarnings(jobs);
+	const attempts = await loadCurrentAttempts(jobs);
 
 	return jobs.map((job) => {
 		const jobLinks = (linksByJobId.get(job.id) ?? []).sort(
@@ -562,7 +568,7 @@ export async function listConversationFileProductionJobs(
 				.map((link) => fileById.get(link.chatGeneratedFileId))
 				.filter((file): file is ReadModelChatFile => Boolean(file))
 				.map(mapChatFileToProducedFile),
-			warningsByJobId.get(job.id),
+			job.currentAttemptId ? attempts.get(job.currentAttemptId) : undefined,
 		);
 		// A succeeded job that promised a file and has none left: its files were
 		// deleted. It used to vanish from the list without a trace; the chat now
@@ -612,8 +618,12 @@ export async function getConversationFileProductionJob(input: {
 		.select()
 		.from(fileProductionJobFiles)
 		.where(eq(fileProductionJobFiles.jobId, job.id));
+	const attempts = await loadCurrentAttempts([job]);
+	const attempt = job.currentAttemptId
+		? attempts.get(job.currentAttemptId)
+		: undefined;
 	if (links.length === 0) {
-		return mapFileProductionJobRow(job, []);
+		return mapFileProductionJobRow(job, [], attempt);
 	}
 
 	const files = (
@@ -623,7 +633,6 @@ export async function getConversationFileProductionJob(input: {
 		)
 	).filter((file) => file.userId === input.userId);
 	const fileById = new Map(files.map((file) => [file.id, file]));
-	const warningsByJobId = await loadSucceededJobWarnings([job]);
 
 	return mapFileProductionJobRow(
 		job,
@@ -632,7 +641,7 @@ export async function getConversationFileProductionJob(input: {
 			.map((link) => fileById.get(link.chatGeneratedFileId))
 			.filter((file): file is ReadModelChatFile => Boolean(file))
 			.map(mapChatFileToProducedFile),
-		warningsByJobId.get(job.id),
+		attempt,
 	);
 }
 

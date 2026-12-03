@@ -1579,9 +1579,12 @@ describe("file production service", () => {
 	});
 
 	it("retries a retryable failed job under the same job identity with a new attempt number", async () => {
-		const { createFileProductionJob, retryFileProductionJob } = await import(
-			"./index"
-		);
+		const {
+			createFileProductionJob,
+			retryFileProductionJob,
+			listConversationFileProductionJobs,
+			getConversationFileProductionJob,
+		} = await import("./index");
 		const { fileProductionJob } = await import("./production-job");
 		const { claimNext, fail } = await import(
 			"$lib/server/services/jobs/ledger"
@@ -1636,6 +1639,23 @@ describe("file production service", () => {
 			},
 			attempt: { number: 2 },
 		});
+		expect(retried?.attemptStartedAt).toBe(retried?.updatedAt);
+		const expectedTiming = {
+			attemptStartedAt: Date.parse("2026-05-03T19:56:00Z"),
+			lastHeartbeatAt: Date.parse("2026-05-03T19:56:00Z"),
+		};
+		const owned = { userId: "user-1", conversationId: "conv-1", jobId: job.id };
+		expect(await getConversationFileProductionJob(owned)).toMatchObject(
+			expectedTiming,
+		);
+		expect(
+			(
+				await listConversationFileProductionJobs(
+					owned.userId,
+					owned.conversationId,
+				)
+			).find((item) => item.id === job.id),
+		).toMatchObject(expectedTiming);
 		// Same job, two attempts: the first failed with the code it gave, the
 		// second is the one running.
 		const { db } = await import("$lib/server/db");

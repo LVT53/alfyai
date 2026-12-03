@@ -188,7 +188,8 @@ function handlePreviewIntent(file: FileProductionJobFile) {
 			{@const canRetry = failed && item.error?.retryable === true}
 			{@const quiet = stopped || FILE_PRODUCTION_STOP_CODES.has(item.error?.code ?? '')}
 			{@const pending = isPendingFileProductionJobId(item.id)}
-			{@const stale = active && isStaleJob(item.createdAt, nowMs)}
+			{@const start = item.attemptStartedAt ?? item.createdAt}
+			{@const stale = active && isStaleJob(item.lastHeartbeatAt ?? start, nowMs)}
 			{@const progressLabel = $t(item.status === 'queued' ? 'fileProduction.queuedDescription' : 'fileProduction.runningDescription')}
 			{#if item.filesDeleted}
 				<div class="file-output-group" data-testid="file-production-files">
@@ -233,7 +234,7 @@ function handlePreviewIntent(file: FileProductionJobFile) {
 										<span class="file-meta">
 											<span>{progressLabel}</span>
 											<span aria-hidden="true"> · </span>
-											<span class="job-elapsed" data-testid="file-production-elapsed">{formatElapsed(item.createdAt, nowMs)}</span>
+											<span class="job-elapsed" data-testid="file-production-elapsed">{formatElapsed(start, nowMs)}</span>
 										</span>
 									{/if}
 								</span>
