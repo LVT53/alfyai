@@ -320,3 +320,5 @@ V28. The release hover audit caught the tab background and text switching instan
 V20. The health notice’s global exit retained interactive controls from the old page after navigation. Scope the outro to a real dismissal. The Home browser regression checks immediate single-composer ownership and dismissal motion. Restore the original strict context-relevance tests and navigation helper.
 
 V2. The Instructions sheet’s nested Cancel and Save pair again shares available width. The four viewport cases in ui-kit.spec.ts:498 compare their widths and keyboard access. Direct three-action footers still stack on phones.
+
+V28 verification. The eight admin browser cells now check that both tab colors transition in normal motion and the duration goes to zero with reduced motion.

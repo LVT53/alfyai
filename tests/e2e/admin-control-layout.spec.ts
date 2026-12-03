@@ -145,11 +145,18 @@ for (const width of [390, 1440]) {
 					await selectAdministrationSection(page, "diagnostics");
 					const tab = page.locator("#sys-tab-effectiveConfig");
 					await expect(tab).toBeVisible();
+					const item = tab.locator("..");
+					await page.emulateMedia({ reducedMotion: "reduce" });
+					await expect(item).toHaveCSS("transition-duration", "0s");
+					await page.emulateMedia({ reducedMotion: "no-preference" });
+					await expect(item).toHaveCSS(
+						"transition-property",
+						"background-color, color",
+					);
 					expect(
 						await tab.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
 					).toBe(true);
 					if (width === 1440) {
-						const item = tab.locator("..");
 						await page.mouse.move(0, 0);
 						const initial = await item.evaluate(
 							(el) => getComputedStyle(el).backgroundColor,
