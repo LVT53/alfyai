@@ -575,14 +575,12 @@ test.describe("settings connections tab", () => {
 		const id = randomUUID();
 		const email = `owntracks-${id}@local`;
 		const password = "synthetic-owntracks-password";
-		await db
-			.insert(users)
-			.values({
-				id,
-				email,
-				passwordHash: await hash(password, 4),
-				role: "user",
-			});
+		await db.insert(users).values({
+			id,
+			email,
+			passwordHash: await hash(password, 4),
+			role: "user",
+		});
 		try {
 			await login(page, email, password);
 			await openConnectionsTab(page);

@@ -52,10 +52,12 @@ let flashId = $state<string | null>(null);
 let flashTimer: ReturnType<typeof setTimeout> | null = null;
 let appliedGoto = -1;
 
-let pins = $derived(threads.flatMap((note) => {
-	const at = pinAt(note, nodes);
-	return at ? [{ id: note.id, at, body: note.body }] : [];
-}));
+let pins = $derived(
+	threads.flatMap((note) => {
+		const at = pinAt(note, nodes);
+		return at ? [{ id: note.id, at, body: note.body }] : [];
+	}),
+);
 let draftPin = $derived(anchorPoint(draft, nodes));
 
 let pinScale = $derived(viewport.zoom > 0 ? 1 / viewport.zoom : 1);

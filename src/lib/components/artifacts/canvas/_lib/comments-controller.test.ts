@@ -67,7 +67,7 @@ describe("what the list shows", () => {
 			thread("b", "resolved"),
 			thread("c"),
 		]);
-		expect(controller.openCount).toBe(3);
+		expect(controller.visibleNotes).toHaveLength(3);
 	});
 
 	it("starts with the list and removed-notes fold closed", () => {

@@ -58,7 +58,6 @@ function make() {
 		guard: vi.fn(() => ({ version: 2, bodyHash: "h2" })),
 		saved: vi.fn(),
 		adopt: vi.fn(() => null),
-		openHistory: vi.fn(),
 		reportCount: vi.fn(),
 	};
 	return { controller: new CanvasReviewController(host), host };

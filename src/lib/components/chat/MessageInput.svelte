@@ -389,7 +389,11 @@ let {
 	waitingForServerUpdate?: boolean;
 	conversationId?: string | null;
 	docked?: boolean;
-	replyPeek?: { failed: boolean; text: string; retry?: (() => void) | undefined } | null;
+	replyPeek?: {
+		failed: boolean;
+		text: string;
+		retry?: (() => void) | undefined;
+	} | null;
 	onOpenChat?: (() => void) | undefined;
 	attachmentsEnabled?: boolean;
 	ensureConversation?: (() => Promise<string>) | null;
@@ -621,7 +625,13 @@ let pendingSkill = $state<PendingSkillSelection | null>(null);
 // (see `expandQuotesIntoMessage`), the same way the command tray's own
 // transient state is: they are expanded into the message on send and
 // cleared with every other per-turn selection.
-type PendingQuote = { id: string; text: string; label: string; passage?: string; selection?: import("$lib/shared/artifacts/canvas").CanvasSelection };
+type PendingQuote = {
+	id: string;
+	text: string;
+	label: string;
+	passage?: string;
+	selection?: import("$lib/shared/artifacts/canvas").CanvasSelection;
+};
 const quoteHighlights = new Map<string, () => void>();
 let pendingQuotes = $state<PendingQuote[]>([]);
 let quoteIdSeed = 0;
@@ -990,7 +1000,9 @@ let hasAttachmentFailure = $derived(
 
 $effect(() => {
 	if (!isHydrated || editing || disabled) return;
-	return registerComposerQuotes(conversationId, (quote) => insertQuoteAtCursor(quote.text, quote));
+	return registerComposerQuotes(conversationId, (quote) =>
+		insertQuoteAtCursor(quote.text, quote),
+	);
 });
 
 // Issue 7.4 fix pass — C1's guarantee (re-entrant send() must not dispatch
@@ -2036,16 +2048,26 @@ function insertQuoteAtCursor(quote: string, request?: ComposerQuote) {
 		quoteIdSeed += 1;
 		pendingQuotes = [
 			...pendingQuotes.filter((entry) => !entry.selection),
-			{ id: `quote-${quoteIdSeed}`, label: request.label, passage: request.label, text: quote ? `${request.title}: “${quote}”` : "", selection: request.selection },
+			{
+				id: `quote-${quoteIdSeed}`,
+				label: request.label,
+				passage: request.label,
+				text: quote ? `${request.title}: “${quote}”` : "",
+				selection: request.selection,
+			},
 		];
 		draftEmissionVersion += 1;
 		void emitDraftChange();
 		return;
 	}
-	const passage = request?.kind === "passage"
-		? quote.trim().replace(/\r?\n(?:[^\S\n]*\r?\n)*/g, "\n")
-		: undefined;
-	const text = request?.kind === "passage" ? request.title + ": “" + passage + "”" : quote.trim();
+	const passage =
+		request?.kind === "passage"
+			? quote.trim().replace(/\r?\n(?:[^\S\n]*\r?\n)*/g, "\n")
+			: undefined;
+	const text =
+		request?.kind === "passage"
+			? request.title + ": “" + passage + "”"
+			: quote.trim();
 	if (!quote.trim()) return;
 	// Focus within the gesture for mobile browsers that gate the keyboard.
 	textarea?.focus();
@@ -2054,10 +2076,16 @@ function insertQuoteAtCursor(quote: string, request?: ComposerQuote) {
 	if (pendingQuotes.some((entry) => entry.text === text)) return;
 	quoteIdSeed += 1;
 	const id = "quote-" + quoteIdSeed;
-	if (request?.kind === "passage" && request.highlight) quoteHighlights.set(id, request.highlight());
+	if (request?.kind === "passage" && request.highlight)
+		quoteHighlights.set(id, request.highlight());
 	pendingQuotes = [
 		...pendingQuotes,
-		{ id, text, label: request?.kind === "passage" ? request.title : quoteChipLabel(text), ...(passage !== undefined ? { passage } : {}) },
+		{
+			id,
+			text,
+			label: request?.kind === "passage" ? request.title : quoteChipLabel(text),
+			...(passage !== undefined ? { passage } : {}),
+		},
 	];
 	draftEmissionVersion += 1;
 	void emitDraftChange();
@@ -2090,7 +2118,10 @@ function removePendingQuote(id: string) {
  */
 function expandQuotesIntoMessage(text: string): string {
 	if (pendingQuotes.length === 0) return text;
-	const quoted = pendingQuotes.map((entry) => entry.text).filter(Boolean).join("\n\n");
+	const quoted = pendingQuotes
+		.map((entry) => entry.text)
+		.filter(Boolean)
+		.join("\n\n");
 	if (!quoted) return text;
 	const typed = text.trim();
 	return typed ? `${quoted}\n\n${typed}` : quoted;
@@ -2309,7 +2340,9 @@ function getInteractiveCommandRows(): CommandTrayRow[] {
 }
 
 function messageLength(text: string): number {
-	return pendingQuotes.length > 0 ? expandQuotesIntoMessage(text).length : text.length;
+	return pendingQuotes.length > 0
+		? expandQuotesIntoMessage(text).length
+		: text.length;
 }
 
 function canSubmitMessageText(text: string): boolean {
@@ -2570,7 +2603,8 @@ function send(nextMessage: string = message) {
 	if (sendPending) return;
 	if (!canSubmitMessageText(nextMessage)) {
 		if (
-			(nextMessage.trim().length > 0 || pendingQuotes.some((quote) => quote.text)) &&
+			(nextMessage.trim().length > 0 ||
+				pendingQuotes.some((quote) => quote.text)) &&
 			messageLength(nextMessage) <= maxLength &&
 			(isUploadingAttachment || hasBusyAttachment) &&
 			// A turn carrying a terminally failed attachment can never become

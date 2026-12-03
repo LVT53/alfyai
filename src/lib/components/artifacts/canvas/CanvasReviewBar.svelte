@@ -5,7 +5,17 @@ import { MOTION_DURATION, reducedMotionAware } from "$lib/utils/motion";
 import ReviewBar from "../ReviewBar.svelte";
 import type { CanvasReviewController } from "./_lib/review-controller.svelte";
 
-let { controller, keptCount = 0, onAskAgain, onDone }: { controller: CanvasReviewController; keptCount?: number; onAskAgain?: (id: string) => void; onDone?: () => void } = $props();
+let {
+	controller,
+	keptCount = 0,
+	onAskAgain,
+	onDone,
+}: {
+	controller: CanvasReviewController;
+	keptCount?: number;
+	onAskAgain?: (id: string) => void;
+	onDone?: () => void;
+} = $props();
 
 /**
  * Redesign §7.2 #12 (the bar rises and fades in, sinks and fades out), and the room
@@ -31,18 +41,47 @@ function room(
 }
 const barRoom = reducedMotionAware(room);
 
-let shown = $derived(!controller.working && Boolean(controller.change || controller.refusal || controller.undoResult || keptCount));
+let shown = $derived(
+	!controller.working &&
+		Boolean(
+			controller.change ||
+				controller.refusal ||
+				controller.undoResult ||
+				keptCount,
+		),
+);
 let refusalLine = $derived.by(() => {
 	const items = controller.refusal?.items ?? [];
 	if (!items.length) return undefined;
-	if (controller.refusedShown) return items.map(({ label, reason }) => `${label}: ${reason}`).join(" · ");
-	return $t(items.length === 1 ? "artifacts.canvas.changes.leftAloneOne" : "artifacts.canvas.changes.leftAlone", { count: items.length, reason: items[0].reason });
+	if (controller.refusedShown)
+		return items.map(({ label, reason }) => `${label}: ${reason}`).join(" · ");
+	return $t(
+		items.length === 1
+			? "artifacts.canvas.changes.leftAloneOne"
+			: "artifacts.canvas.changes.leftAlone",
+		{ count: items.length, reason: items[0].reason },
+	);
 });
-let typingLine = $derived([
-	keptCount ? $t(keptCount === 1 ? "artifacts.canvas.changes.keptYoursOne" : "artifacts.canvas.changes.keptYours", { count: keptCount }) : "",
-	controller.undoResult,
-	controller.undoRefused ? (controller.undoRefused === "user_edited" ? $t("artifacts.canvas.changes.changedSince") : $t("artifacts.canvas.review.undoFailed")) : "",
-].filter(Boolean).join(" · ") || undefined);
+let typingLine = $derived(
+	[
+		keptCount
+			? $t(
+					keptCount === 1
+						? "artifacts.canvas.changes.keptYoursOne"
+						: "artifacts.canvas.changes.keptYours",
+					{ count: keptCount },
+				)
+			: "",
+		controller.undoResult,
+		controller.undoRefused
+			? controller.undoRefused === "user_edited"
+				? $t("artifacts.canvas.changes.changedSince")
+				: $t("artifacts.canvas.review.undoFailed")
+			: "",
+	]
+		.filter(Boolean)
+		.join(" · ") || undefined,
+);
 </script>
 
 {#if shown}

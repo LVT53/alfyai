@@ -4,7 +4,12 @@ import CommentsSurface from "../CommentsSurface.svelte";
 import { t } from "$lib/i18n";
 import MarginPanel from "./MarginPanel.svelte";
 
-let { onClose, ...notes }: Omit<ComponentProps<typeof MarginPanel>, "layout" | "onClose"> & { onClose: () => void } = $props();
+let {
+	onClose,
+	...notes
+}: Omit<ComponentProps<typeof MarginPanel>, "layout" | "onClose"> & {
+	onClose: () => void;
+} = $props();
 
 function handleGotoAnchor(blockId: string, from: number, to: number) {
 	notes.onGotoAnchor?.(blockId, from, to);

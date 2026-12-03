@@ -1,6 +1,12 @@
 <script lang="ts">
 import { t } from "$lib/i18n";
-import { ChevronLeft, ChevronRight, Maximize, Minus, Plus } from "@lucide/svelte";
+import {
+	ChevronLeft,
+	ChevronRight,
+	Maximize,
+	Minus,
+	Plus,
+} from "@lucide/svelte";
 
 let {
 	pageKind = null,

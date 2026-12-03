@@ -238,7 +238,11 @@ let {
 	/** The rendered composer-layer height, for the jump-to-latest button above it. */
 	onLayerHeightChange?: ((height: number) => void) | undefined;
 	dock?: HTMLElement | null;
-	replyPeek?: { failed: boolean; text: string; retry?: (() => void) | undefined } | null;
+	replyPeek?: {
+		failed: boolean;
+		text: string;
+		retry?: (() => void) | undefined;
+	} | null;
 	onOpenChat?: (() => void) | undefined;
 } = $props();
 

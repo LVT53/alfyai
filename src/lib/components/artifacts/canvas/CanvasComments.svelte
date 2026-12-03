@@ -16,7 +16,10 @@ import { metaFor } from "./_lib/block-meta";
 import { isOrphaned, nodeWords } from "./_lib/comments";
 import type { CanvasCommentsController } from "./_lib/comments-controller.svelte";
 
-let { controller, panelWidth }: {
+let {
+	controller,
+	panelWidth,
+}: {
 	controller: CanvasCommentsController;
 	panelWidth: number;
 } = $props();

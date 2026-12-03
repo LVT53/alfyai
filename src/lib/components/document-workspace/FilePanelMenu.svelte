@@ -1,7 +1,10 @@
 <script lang="ts">
 import { Ellipsis, Eye, FolderPlus, Pencil, Trash2 } from "@lucide/svelte";
 import { t } from "$lib/i18n";
-import { readKnowledgeText, renameKnowledgeFile } from "$lib/client/api/knowledge";
+import {
+	readKnowledgeText,
+	renameKnowledgeFile,
+} from "$lib/client/api/knowledge";
 import { fetchProjects, linkProjectFiles } from "$lib/client/api/projects";
 import DialogShell from "$lib/components/ui/DialogShell.svelte";
 import Menu from "$lib/components/ui/Menu.svelte";

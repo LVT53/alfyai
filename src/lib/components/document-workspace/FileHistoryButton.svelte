@@ -3,7 +3,9 @@ import { Clock } from "@lucide/svelte";
 import { t } from "$lib/i18n";
 
 let { open, onclick }: { open: boolean; onclick: () => void } = $props();
-let label = $derived($t(open ? "artifacts.history.close" : "artifacts.history.title"));
+let label = $derived(
+	$t(open ? "artifacts.history.close" : "artifacts.history.title"),
+);
 </script>
 
 <button

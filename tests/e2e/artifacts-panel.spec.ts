@@ -409,11 +409,9 @@ test.describe("the chat header's artifact count button and panel", () => {
 				.getByRole("button", { name: "Restore this version" })
 				.click();
 			await expect(
-				page
-					.getByTestId("toast-entry")
-					.filter({
-						hasText: "Restored version 1 as version 3. Nothing was lost.",
-					}),
+				page.getByTestId("toast-entry").filter({
+					hasText: "Restored version 1 as version 3. Nothing was lost.",
+				}),
 			).toBeVisible();
 			await expect(
 				history.getByText("Version 2", { exact: true }),

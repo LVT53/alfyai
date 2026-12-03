@@ -1450,7 +1450,7 @@ describe("SearchModal", () => {
 			for (const [title, badge, icon] of expected) {
 				const element = row(title);
 				expect(
-					element?.querySelector(".search-badge")?.textContent,
+					element?.querySelector(".chip--status")?.textContent,
 					title,
 				).toBe(badge);
 				expect(
