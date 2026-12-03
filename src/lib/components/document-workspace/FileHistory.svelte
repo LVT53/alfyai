@@ -2,16 +2,26 @@
 import { ChevronLeft } from "@lucide/svelte";
 import { tick } from "svelte";
 import { ApiError } from "$lib/client/api/http";
-import { fetchDocumentPreviewText, listFileHistory, restoreFileVersion } from "$lib/client/api/knowledge";
+import {
+	fetchDocumentPreviewText,
+	listFileHistory,
+	restoreFileVersion,
+} from "$lib/client/api/knowledge";
 import { t } from "$lib/i18n";
 import type { GeneratedFileVersion } from "$lib/server/services/knowledge/store/generated-file-history";
 import { determinePreviewFileType } from "$lib/utils/file-preview";
-import { computeSideBySideDiff, summarizeTextComparison } from "$lib/utils/text-compare";
+import {
+	computeSideBySideDiff,
+	summarizeTextComparison,
+} from "$lib/utils/text-compare";
 import { uiLanguage } from "$lib/stores/settings";
 import { showToast } from "$lib/stores/toast";
 import DocumentPreviewRenderer from "./DocumentPreviewRenderer.svelte";
 
-let { artifactId, onOpenVersion }: {
+let {
+	artifactId,
+	onOpenVersion,
+}: {
 	artifactId: string;
 	onOpenVersion?: (version: GeneratedFileVersion) => void;
 } = $props();
@@ -22,7 +32,12 @@ let comparison = $state<ReturnType<typeof compareText> | null>(null);
 let versions = $state<GeneratedFileVersion[] | null>(null);
 let restoring = $state(false);
 let restoreError = $state<"conflict" | "failed" | null>(null);
-let dateFormatter = $derived(new Intl.DateTimeFormat($uiLanguage, { dateStyle: "medium", timeStyle: "short" }));
+let dateFormatter = $derived(
+	new Intl.DateTimeFormat($uiLanguage, {
+		dateStyle: "medium",
+		timeStyle: "short",
+	}),
+);
 let historyHeading = $state<HTMLElement>();
 let comparisonHeading = $state<HTMLElement>();
 
@@ -30,7 +45,10 @@ function previewUrl(version: GeneratedFileVersion) {
 	return `/api/knowledge/${encodeURIComponent(version.id)}/preview`;
 }
 
-async function compareText(earlier: GeneratedFileVersion, current: GeneratedFileVersion) {
+async function compareText(
+	earlier: GeneratedFileVersion,
+	current: GeneratedFileVersion,
+) {
 	const [before, now] = await Promise.all([
 		fetchDocumentPreviewText(previewUrl(earlier)),
 		fetchDocumentPreviewText(previewUrl(current)),
@@ -38,15 +56,25 @@ async function compareText(earlier: GeneratedFileVersion, current: GeneratedFile
 	// The line-diff algorithm uses a matrix. Large files fall back to their
 	// ordinary previews so compare never allocates a matrix for an entire log.
 	if (before.length > 200_000 || now.length > 200_000) return null;
-	if (before.split("\n").length > 1000 || now.split("\n").length > 1000) return null;
-	return { ...computeSideBySideDiff(now, before), summary: summarizeTextComparison(now, before) };
+	if (before.split("\n").length > 1000 || now.split("\n").length > 1000)
+		return null;
+	return {
+		...computeSideBySideDiff(now, before),
+		summary: summarizeTextComparison(now, before),
+	};
 }
 
-function showComparison(earlier: GeneratedFileVersion, current: GeneratedFileVersion) {
+function showComparison(
+	earlier: GeneratedFileVersion,
+	current: GeneratedFileVersion,
+) {
 	selection = earlier;
 	comparison = [earlier, current].every(
-		(version) => determinePreviewFileType(version.mimeType, version.filename) === "text",
-	) ? compareText(earlier, current) : null;
+		(version) =>
+			determinePreviewFileType(version.mimeType, version.filename) === "text",
+	)
+		? compareText(earlier, current)
+		: null;
 	void tick().then(() => comparisonHeading?.focus());
 }
 
@@ -56,16 +84,26 @@ function backToHistory() {
 	void tick().then(() => historyHeading?.focus());
 }
 
-async function restore(version: GeneratedFileVersion, current: GeneratedFileVersion) {
+async function restore(
+	version: GeneratedFileVersion,
+	current: GeneratedFileVersion,
+) {
 	if (restoring) return;
 	restoring = true;
 	restoreError = null;
 	try {
-		const response = await restoreFileVersion(artifactId, version.id, current.id);
+		const response = await restoreFileVersion(
+			artifactId,
+			version.id,
+			current.id,
+		);
 		versions = response.versions;
 		showToast({
 			type: "success",
-			message: $t("fileHistory.restored", { from: version.version, n: response.versions[0].version }),
+			message: $t("fileHistory.restored", {
+				from: version.version,
+				n: response.versions[0].version,
+			}),
 		});
 		backToHistory();
 	} catch (error) {

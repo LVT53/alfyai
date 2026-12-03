@@ -108,7 +108,6 @@ export interface ReviewHost {
 	 */
 	adopt: (detail: ArtifactDetailResponse) => AdoptedBoard | null;
 	/** Opens History on the board: where the notice for an Undo that cannot be done points. */
-	openHistory: () => void;
 	/** The number the chat's card, the list row and the count button show. */
 	reportCount: (count: number) => void;
 }
@@ -210,10 +209,6 @@ export class CanvasReviewController {
 		);
 	}
 
-	get currentTarget(): ReviewTarget | undefined {
-		return this.targets[this.index];
-	}
-
 	open(id: string, anchor: HTMLElement): void {
 		if (!this.targets.some((target) => target.id === id)) return;
 		this.opened = { id, anchor };
@@ -228,22 +223,11 @@ export class CanvasReviewController {
 		return this.refusal?.items.find((item) => item.id)?.id;
 	}
 
-	recheck(board: CanvasBody): void {
-		this.currentBoard = board;
-	}
-
 	canUndo(target: ReviewTarget): boolean {
 		return (
 			this.currentBoard !== null &&
 			undoReviewTargets(this.currentBoard, [target]).left === 0
 		);
-	}
-
-	/** Each comment reply that made a change wears its change's state as a chip. */
-
-	/** There is a block to show ("See what Alfy did"). */
-	get canSeeChange(): boolean {
-		return (this.change?.touched.length ?? 0) > 0;
 	}
 
 	// ---- Arranging -----------------------------------------------------------
@@ -579,18 +563,6 @@ export class CanvasReviewController {
 				? "artifacts.canvas.review.undoRefused"
 				: "artifacts.canvas.review.undoFailed",
 		);
-	}
-
-	dismissUndoRefused(): void {
-		this.undoRefused = null;
-	}
-
-	dismissRefusal(): void {
-		this.refusal = null;
-	}
-
-	openHistory(): void {
-		this.#host.openHistory();
 	}
 
 	// ---- The stepper ---------------------------------------------------------

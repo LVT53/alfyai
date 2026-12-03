@@ -1,9 +1,22 @@
 <script lang="ts">
 import Menu from "$lib/components/ui/Menu.svelte";
 import { t } from "$lib/i18n";
-import { blockVisibleText, parseDocument } from "$lib/shared/artifact-document/blocks";
+import {
+	blockVisibleText,
+	parseDocument,
+} from "$lib/shared/artifact-document/blocks";
 
-let { anchor, summary, previous, previousText, beforeLabel, details = [], unavailable, onUndo, onClose }: {
+let {
+	anchor,
+	summary,
+	previous,
+	previousText,
+	beforeLabel,
+	details = [],
+	unavailable,
+	onUndo,
+	onClose,
+}: {
 	anchor: HTMLElement;
 	summary?: string | undefined;
 	previous?: string;
@@ -15,7 +28,14 @@ let { anchor, summary, previous, previousText, beforeLabel, details = [], unavai
 	onClose: () => void;
 } = $props();
 
-let shownPrevious = $derived(previousText ?? (previous !== undefined ? parseDocument(previous, { mint: false }).blocks.map(blockVisibleText).join("\n") : undefined));
+let shownPrevious = $derived(
+	previousText ??
+		(previous !== undefined
+			? parseDocument(previous, { mint: false })
+					.blocks.map(blockVisibleText)
+					.join("\n")
+			: undefined),
+);
 </script>
 
 <Menu open trigger={anchor} variant="popover" phonePresentation="anchored" class="popover--md"

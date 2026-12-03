@@ -2,7 +2,12 @@
 import { CircleAlert, Sparkles } from "@lucide/svelte";
 import { t } from "$lib/i18n";
 
-let { failed, text, retry, onOpenChat }: {
+let {
+	failed,
+	text,
+	retry,
+	onOpenChat,
+}: {
 	failed: boolean;
 	text: string;
 	retry?: (() => void) | undefined;

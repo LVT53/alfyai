@@ -712,12 +712,21 @@
 	pointer-events: none;
 }
 
+.seg.seg--tabs {
+	display: inline-grid;
+	grid-auto-flow: column;
+	grid-auto-columns: minmax(0, 1fr);
+}
 .seg--tabs .seg-option {
 	display: inline-flex;
-	flex: 1 1 0;
 	align-items: center;
 	gap: var(--space-xs);
+	padding: 0.25rem 0.75rem;
 	white-space: nowrap;
+}
+.seg--tabs .seg-option,
+.seg--tabs .seg-option[aria-selected="true"] {
+	font-weight: 600;
 }
 .seg--tabs .seg-option:disabled {
 	opacity: 0.55;

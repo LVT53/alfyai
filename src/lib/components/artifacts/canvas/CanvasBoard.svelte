@@ -90,7 +90,10 @@ import {
 } from "./_lib/board";
 import { DEFAULT_INK, isDrawingTool, type Tool } from "./_lib/tools";
 import type { BoardLayerApi } from "./_lib/board-layers";
-import { type BoardHistoryReplay, createBoardHistory } from "./_lib/board-history";
+import {
+	type BoardHistoryReplay,
+	createBoardHistory,
+} from "./_lib/board-history";
 import { type BlockPicture, provideBoardContext } from "./_lib/board-context";
 import {
 	bodyOfState,
@@ -440,7 +443,10 @@ export function flush(): CanvasBody {
 }
 
 /** Draw a server change without making it one of the reader's steps. */
-export function land(next: CanvasBody, replay: BoardHistoryReplay | "frame" | null = null): void {
+export function land(
+	next: CanvasBody,
+	replay: BoardHistoryReplay | "frame" | null = null,
+): void {
 	fitted = null;
 	nodes = toFlowNodes(next.nodes);
 	edges = toFlowEdges(next.edges, next.nodes);
@@ -998,9 +1004,12 @@ $effect(() => {
 /** The toolbar's Ask Alfy: the selected blocks, or the board as the reader is looking at it. */
 function handleAsk(): void {
 	if (readonly) return;
-	onask?.([...nodes, ...edges].filter((block) => block.selected).map((block) => block.id));
+	onask?.(
+		[...nodes, ...edges]
+			.filter((block) => block.selected)
+			.map((block) => block.id),
+	);
 }
-
 
 // The picked block's own small toolbar is hung by the library, centred above the block; the
 // pane keeps it from being cut off at its top or its sides (`placeToolbar`, CV-B2). The

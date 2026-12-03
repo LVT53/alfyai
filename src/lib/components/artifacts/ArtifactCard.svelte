@@ -306,11 +306,16 @@ let rowAccessibleName = $derived.by(() => {
 	const sayKind = !detailParts.some(
 		(part) => part.toLowerCase() === kindLabel.toLowerCase(),
 	);
-	const reviewState = (view.kind === "document" || view.kind === "canvas") ? null : view.pendingReviewCount
-		? $t("artifacts.panel.pendingReview", { count: view.pendingReviewCount })
-		: view.pendingReviewCount === 0
-			? $t("artifacts.panel.reviewed")
-			: null;
+	const reviewState =
+		view.kind === "document" || view.kind === "canvas"
+			? null
+			: view.pendingReviewCount
+				? $t("artifacts.panel.pendingReview", {
+						count: view.pendingReviewCount,
+					})
+				: view.pendingReviewCount === 0
+					? $t("artifacts.panel.reviewed")
+					: null;
 	return [
 		view.title,
 		...(sayKind ? [kindLabel] : []),

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
 import { render, screen } from "@testing-library/svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AppVersionPreview from "./AppVersionPreview.svelte";
@@ -48,26 +49,18 @@ describe("AppVersionPreview — the Preview/Code control", () => {
 	it("gives both segments equal inner padding in one equal-track control", async () => {
 		const { container } = render(AppVersionPreview, props);
 		await screen.findByRole("tab", { name: /Preview/ });
-		expect(container.querySelector(".preview-tabs")).not.toBeNull();
-		expect(container.querySelectorAll(".seg-tab")).toHaveLength(2);
+		expect(container.querySelector(".seg--tabs")).not.toBeNull();
+		expect(container.querySelectorAll(".seg-option")).toHaveLength(2);
 
-		const source = await import("./AppVersionPreview.svelte?raw");
-		const styleText =
-			source.default.match(/<style>([\s\S]*)<\/style>/)?.[1] ?? "";
-		const segRule = styleText.match(/\.preview-tabs\s*\{([^}]*)\}/)?.[1] ?? "";
-		expect(segRule).toMatch(/display:\s*inline-grid/);
-		expect(segRule).toMatch(/grid-auto-flow:\s*column/);
-		expect(segRule).toMatch(/grid-auto-columns:\s*1fr/);
-
-		const tabRule = styleText.match(/\.seg-tab\s*\{([^}]*)\}/)?.[1] ?? "";
-		expect(tabRule).toMatch(/padding:\s*0\.25rem 0\.75rem/);
-		// No width shift on selection: this control's selected state changes
-		// only the surface and colour; the weight is the same in both states,
-		// unlike AppBody's bold-selected label (which reserves its bold width).
-		expect(tabRule).toMatch(/font-weight:\s*600/);
-		const selectedRule =
-			styleText.match(/\.seg-tab\[aria-selected='true'\]\s*\{([^}]*)\}/)?.[1] ??
-			"";
-		expect(selectedRule).not.toMatch(/font-weight/);
+		const kit = readFileSync("src/lib/styles/kit/30-fields.css", "utf8");
+		const track = kit.match(/\.seg\.seg--tabs\s*\{([^}]*)\}/)?.[1];
+		const tab = kit.match(/\.seg--tabs \.seg-option\s*\{([^}]*)\}/)?.[1];
+		expect(track).toMatch(/display:\s*inline-grid/);
+		expect(track).toMatch(/grid-auto-flow:\s*column/);
+		expect(track).toMatch(/grid-auto-columns:\s*minmax\(0, 1fr\)/);
+		expect(tab).toMatch(/padding:\s*0\.25rem 0\.75rem/);
+		expect(kit).toMatch(
+			/\.seg--tabs \.seg-option,\s*\.seg--tabs \.seg-option\[aria-selected="true"\]\s*\{\s*font-weight:\s*600/,
+		);
 	});
 });

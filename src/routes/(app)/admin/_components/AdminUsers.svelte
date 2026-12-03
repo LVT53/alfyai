@@ -8,7 +8,10 @@ import {
 	revokeAdminUserSessions,
 	updateAdminUserRole,
 } from "$lib/client/api/settings";
-import { updateAdminUserExplicitPictureFilter, updateAdminUserOwnTracksUser } from "$lib/client/api/admin";
+import {
+	updateAdminUserExplicitPictureFilter,
+	updateAdminUserOwnTracksUser,
+} from "$lib/client/api/admin";
 import { goto } from "$app/navigation";
 import { onMount } from "svelte";
 import { ApiError } from "$lib/client/api/http";
@@ -197,7 +200,10 @@ async function handleRevokeSessions(userId: string) {
 	);
 }
 
-async function handleSetOwnTracksUser(userId: string, owntracksUser: string | null) {
+async function handleSetOwnTracksUser(
+	userId: string,
+	owntracksUser: string | null,
+) {
 	await runUserAction(
 		userId,
 		() => updateAdminUserOwnTracksUser(userId, owntracksUser),

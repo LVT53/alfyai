@@ -154,8 +154,6 @@ interface Props {
 	conversationId?: string | null;
 	/** Hands the panel header its Download trigger (the PNG export), Comments, and what History needs of the board: saving its last step first (`flush`) and loading what is stored after a restore (`reload`). */
 	registerPanelActions?: (actions: ArtifactPanelBodyActions) => void;
-	/** Opens History on this board (`ArtifactBodyProps.onOpenHistory`): where the notice for an Undo that cannot be done points. */
-	onOpenHistory?: () => void;
 	onDirtyChange?: (dirty: boolean) => void;
 	onBodyChange?: (body: string) => void;
 	/** The open threads, for the header's Comments button: reported from load and after every change. */
@@ -190,7 +188,6 @@ let {
 	conversationId = null,
 	canQuoteToComposer = false,
 	registerPanelActions,
-	onOpenHistory,
 	onDirtyChange,
 	onBodyChange,
 	onCommentCountChange,
@@ -381,7 +378,7 @@ function handleBoardChange(next: CanvasBody): void {
 	if (autosave.stopped) return;
 	void loadRebase();
 	setBoardNodes(next.nodes);
-	review?.recheck(next);
+	if (review) review.currentBoard = next;
 	latestJson = boardJson(next);
 	saveState = "saving";
 	onDirtyChange?.(true);
@@ -739,7 +736,6 @@ const reviewHost: ReviewHost = {
 		onDirtyChange?.(false);
 	},
 	adopt: adoptBoard,
-	openHistory: () => onOpenHistory?.(),
 	reportCount: (count) => onPendingReviewCountChange?.(count),
 };
 

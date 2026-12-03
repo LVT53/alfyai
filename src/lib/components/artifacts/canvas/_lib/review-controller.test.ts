@@ -98,7 +98,6 @@ function make(options: { board?: CanvasBody; mounted?: boolean } = {}) {
 			.mockReturnValue({ version: 3, bodyHash: "h3" }),
 		saved: vi.fn(),
 		adopt: vi.fn<ReviewHost["adopt"]>(() => null),
-		openHistory: vi.fn(),
 		reportCount: vi.fn(),
 	};
 	return { controller: new CanvasReviewController(host), host, surface };
@@ -273,9 +272,8 @@ describe("what Alfy skipped", () => {
 		expect(controller.refusal?.items).toEqual([
 			{ label: "a new block", reason: "nothing is at that position any more" },
 		]);
-		expect(controller.canSeeChange).toBe(true);
-		controller.dismissRefusal();
-		expect(controller.refusal).toBeNull();
+		expect(controller.change?.touched).toContain(MOVE.id);
+		expect(controller.targets).toHaveLength(1);
 	});
 
 	it("tells a highlight-only call from one that changed the board: it rings and does not fetch a board", async () => {

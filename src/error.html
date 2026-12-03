@@ -105,19 +105,20 @@
   </div>
 
   <div class="fb-actions">
-    <a class="fb-btn" href=""><span lang="en">Reload</span><span lang="hu">Újratöltés</span></a>
+    <a class="fb-btn" href="?" id="fallback-retry"><span lang="en">Reload</span><span lang="hu">Újratöltés</span></a>
   </div>
 </main>
 
 <script>
-  // Tiny and dependency-free: it picks the language and nothing else. With scripts blocked both languages show.
-  (function () {
-    var root = document.documentElement;
-    var forced = /[?&]lang=(en|hu)\b/.exec(location.search);
-    var asked = (navigator.languages && navigator.languages[0]) || navigator.language || "en";
-    var lang = forced ? forced[1] : (/^hu(?:-|$)/i.test(asked) ? "hu" : "en");
+  // With scripts blocked, both languages show and Reload retries the same path.
+  (() => {
+    const root = document.documentElement;
+    const forced = /[?&]lang=(en|hu)\b/.exec(location.search);
+    const asked = navigator.languages?.[0] || navigator.language || "en";
+    const lang = forced ? forced[1] : (/^hu(?:-|$)/i.test(asked) ? "hu" : "en");
     root.setAttribute("data-lang", lang);
     root.lang = lang;
+    document.getElementById("fallback-retry").href = location.pathname + location.search;
     if (lang === "hu") document.title = "Hiba történt (%sveltekit.status%)";
   })();
 </script>

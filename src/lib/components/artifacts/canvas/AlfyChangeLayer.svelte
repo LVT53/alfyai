@@ -4,7 +4,13 @@ import { t } from "$lib/i18n";
 import type { CanvasNode, Pt } from "$lib/shared/artifacts/canvas";
 import ChangePopover from "../document/ChangePopover.svelte";
 import type { ReviewTarget } from "./_lib/review-targets";
-import { type Box, boxOf, outOfView, padded, rectsOf } from "./_lib/review-geometry";
+import {
+	type Box,
+	boxOf,
+	outOfView,
+	padded,
+	rectsOf,
+} from "./_lib/review-geometry";
 
 const FRAME_PADDING = 14;
 
@@ -49,17 +55,26 @@ let frame = $derived.by<Box | null>(() => {
 	const box = arrangingIds ? boxOf(arrangingIds, nodes) : null;
 	return box ? padded(box, FRAME_PADDING) : null;
 });
-let targetsById = $derived(new Map(targets.map((target) => [target.id, target])));
+let targetsById = $derived(
+	new Map(targets.map((target) => [target.id, target])),
+);
 let refusedSet = $derived(new Set(refusedIds));
 let pulseSet = $derived(new Set(pulseIds));
 let rings = $derived.by(() => {
 	const wanted = new Set([...pulseIds, ...refusedIds, ...targetsById.keys()]);
 	return rectsOf([...wanted], nodes).map(({ id, box }) => ({
 		id,
-		box: nodes.find((node) => node.id === id)?.type === "frame" ? padded(box, FRAME_PADDING) : box,
+		box:
+			nodes.find((node) => node.id === id)?.type === "frame"
+				? padded(box, FRAME_PADDING)
+				: box,
 	}));
 });
-let ghosts = $derived(targets.filter((target) => target.ghost && !nodes.some((node) => node.id === target.id)));
+let ghosts = $derived(
+	targets.filter(
+		(target) => target.ghost && !nodes.some((node) => node.id === target.id),
+	),
+);
 let openTarget = $derived(opened ? targetsById.get(opened.id) : undefined);
 
 function pointAt(id: string): Box | undefined {
@@ -80,8 +95,12 @@ $effect(() => {
 			const box = pointAt(id);
 			return box ? [box] : [];
 		});
-		if (boxes.length && paneSize.width > 0 &&
-			boxes.every((box) => outOfView(box, viewport, paneSize))) center(boxes[0]);
+		if (
+			boxes.length &&
+			paneSize.width > 0 &&
+			boxes.every((box) => outOfView(box, viewport, paneSize))
+		)
+			center(boxes[0]);
 	});
 });
 

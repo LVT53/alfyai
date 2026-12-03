@@ -296,7 +296,7 @@ let statusDetail = $derived(
 		<button
 			type="button"
 			class="take-card-icon-button"
-			aria-label={$t('artifacts.take.more')}
+			aria-label={title || $t('artifacts.take.more')}
 			aria-haspopup="menu"
 			aria-expanded={menuOpen}
 			bind:this={menuTrigger}
@@ -309,7 +309,7 @@ let statusDetail = $derived(
 	</div>
 </div>
 
-<Menu open={menuOpen} trigger={menuTrigger} label={$t('artifacts.take.more')}
+<Menu open={menuOpen} trigger={menuTrigger} label={title || $t('artifacts.take.more')}
 	align="end" testId="{kind}-card-menu" onClose={() => (menuOpen = false)}
 >
 	{@render menu({ close: () => { menuOpen = false; menuTrigger?.focus(); }, ready })}

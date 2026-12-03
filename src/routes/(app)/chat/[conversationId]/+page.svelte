@@ -36,7 +36,13 @@ import {
 	marksRequest,
 } from "$lib/components/chat/composer-pictures";
 import { page, updated } from "$app/state";
-import { beforeNavigate, goto, invalidate, pushState, replaceState } from "$app/navigation";
+import {
+	beforeNavigate,
+	goto,
+	invalidate,
+	pushState,
+	replaceState,
+} from "$app/navigation";
 import { browser } from "$app/environment";
 import {
 	cleanupPreparedConversation,
@@ -1585,9 +1591,17 @@ let activeWorkspaceDocument = $derived(
 let activeArtifactId = $derived(activeWorkspaceDocument?.artifactId ?? null);
 let documentComposerDock = $state<HTMLElement | null>(null);
 let documentReplyPeek = $derived.by(() => {
-	if (!documentComposerDock || isSending || normalChatRuntimeActive) return null;
+	if (!documentComposerDock || isSending || normalChatRuntimeActive)
+		return null;
 	if (sendError) {
-		return { failed: true, text: "", retry: normalChatRuntimeCanRetry && !editingMessage && !questionOpen ? handleRetry : undefined };
+		return {
+			failed: true,
+			text: "",
+			retry:
+				normalChatRuntimeCanRetry && !editingMessage && !questionOpen
+					? handleRetry
+					: undefined,
+		};
 	}
 	const latest = $messages.at(-1);
 	if (latest?.role !== "assistant") return null;
@@ -1596,7 +1610,8 @@ let documentReplyPeek = $derived.by(() => {
 });
 
 function openChatFromDocumentPeek(): void {
-	if (window.matchMedia("(max-width: 767.98px)").matches) documentChatShown = true;
+	if (window.matchMedia("(max-width: 767.98px)").matches)
+		documentChatShown = true;
 	else workspacePresentation = "docked";
 }
 
@@ -2425,7 +2440,11 @@ async function openArtifactFromChat(
 	const { showLanding, ...workspaceItem } = document;
 	let target = workspaceItem;
 	documentChatShown = false;
-	if (showLanding && activeArtifactId === document.artifactId && showDocumentLanding) {
+	if (
+		showLanding &&
+		activeArtifactId === document.artifactId &&
+		showDocumentLanding
+	) {
 		await tick();
 		showDocumentLanding();
 		return;

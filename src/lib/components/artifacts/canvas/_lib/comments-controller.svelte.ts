@@ -55,10 +55,6 @@ export class CanvasCommentsController {
 		this.threads = deps.threads;
 	}
 
-	get openCount(): number {
-		return this.visibleNotes.length;
-	}
-
 	/** What the pins draw as on: the thread under the pointer, else the one that was picked. */
 	get activeId(): string | null {
 		return this.hoverId ?? this.selectedId;

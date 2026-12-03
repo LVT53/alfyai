@@ -6,16 +6,32 @@ import type { ArtifactComment } from "$lib/server/services/artifacts/types";
 import type { AnchorResolution } from "$lib/shared/artifacts/anchor";
 import { type DocumentBlock } from "$lib/shared/artifact-document/blocks";
 import { prefersReducedMotion } from "$lib/utils/motion";
-import { groupResolvableByTab, orderCommentsByPosition, otherTabRows, resolveCommentAnchors } from "./comment-threads";
+import {
+	groupResolvableByTab,
+	orderCommentsByPosition,
+	otherTabRows,
+	resolveCommentAnchors,
+} from "./comment-threads";
 import NoteCard from "./NoteCard.svelte";
 
 type CardRequest = { commentId: string; token: number };
 
 let {
-	comments, blocks, resolutions: resolutionsProp, tabs, activeTabId,
-	layout = "rail", activeCommentId = null, focusRequest = null,
-	revealRequest = null, onEdit, onDelete, onGotoAnchor, onActiveCommentChange,
-	onActivateTab, onClose,
+	comments,
+	blocks,
+	resolutions: resolutionsProp,
+	tabs,
+	activeTabId,
+	layout = "rail",
+	activeCommentId = null,
+	focusRequest = null,
+	revealRequest = null,
+	onEdit,
+	onDelete,
+	onGotoAnchor,
+	onActiveCommentChange,
+	onActivateTab,
+	onClose,
 }: {
 	comments: ArtifactComment[];
 	blocks: DocumentBlock[];
@@ -34,11 +50,27 @@ let {
 	onClose?: (() => void) | undefined;
 } = $props();
 
-const resolutions = $derived(resolutionsProp ?? resolveCommentAnchors(comments, blocks));
-const grouped = $derived(groupResolvableByTab(comments, resolutions, blocks, tabs));
-const inView = $derived(layout === "grouped" ? grouped : grouped.filter((group) => !group.tab || group.tab.id === activeTabId));
-const orphaned = $derived(orderCommentsByPosition(comments.filter((comment) => resolutions.get(comment.id)?.blockId == null), resolutions, blocks));
-const otherTabs = $derived(layout === "rail" ? otherTabRows(comments, blocks, tabs, activeTabId) : []);
+const resolutions = $derived(
+	resolutionsProp ?? resolveCommentAnchors(comments, blocks),
+);
+const grouped = $derived(
+	groupResolvableByTab(comments, resolutions, blocks, tabs),
+);
+const inView = $derived(
+	layout === "grouped"
+		? grouped
+		: grouped.filter((group) => !group.tab || group.tab.id === activeTabId),
+);
+const orphaned = $derived(
+	orderCommentsByPosition(
+		comments.filter((comment) => resolutions.get(comment.id)?.blockId == null),
+		resolutions,
+		blocks,
+	),
+);
+const otherTabs = $derived(
+	layout === "rail" ? otherTabRows(comments, blocks, tabs, activeTabId) : [],
+);
 let pointerInside = false;
 let focusInside = false;
 
@@ -51,7 +83,11 @@ function gotoFor(comment: ArtifactComment): (() => void) | undefined {
 
 function handleCardClick(event: MouseEvent, comment: ArtifactComment) {
 	const target = event.target;
-	if (!(target instanceof Element) || target.closest("button, a, textarea, input, form")) return;
+	if (
+		!(target instanceof Element) ||
+		target.closest("button, a, textarea, input, form")
+	)
+		return;
 	if (!window.getSelection()?.toString()) gotoFor(comment)?.();
 }
 
@@ -111,7 +147,6 @@ function revealOnRequest(
 	apply(params);
 	return { update: apply };
 }
-
 </script>
 
 {#snippet card(comment: ArtifactComment)}

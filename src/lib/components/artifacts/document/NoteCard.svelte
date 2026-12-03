@@ -11,7 +11,16 @@ import {
 	splitSkippedOps,
 } from "$lib/shared/artifact-document/alfy-reply";
 
-let { comment, active, onGoto, onSave, onDelete, location, goneText, testId = "document-note" }: {
+let {
+	comment,
+	active,
+	onGoto,
+	onSave,
+	onDelete,
+	location,
+	goneText,
+	testId = "document-note",
+}: {
 	comment: ArtifactComment;
 	location?: string;
 	goneText?: string;
@@ -28,9 +37,16 @@ let failed = $state(false);
 let draft = $state("");
 let field = $state<HTMLTextAreaElement>();
 let editButton = $state<HTMLButtonElement>();
-const quote = $derived(comment.anchor?.kind === "text" ? comment.anchor.quote : null);
+const quote = $derived(
+	comment.anchor?.kind === "text" ? comment.anchor.quote : null,
+);
 const date = $derived(new Date(comment.createdAt));
-const formattedDate = $derived(new Intl.DateTimeFormat($uiLanguage, { dateStyle: "medium", timeStyle: "short" }).format(date));
+const formattedDate = $derived(
+	new Intl.DateTimeFormat($uiLanguage, {
+		dateStyle: "medium",
+		timeStyle: "short",
+	}).format(date),
+);
 
 async function edit(): Promise<void> {
 	draft = comment.body;
@@ -64,21 +80,30 @@ async function save(event: SubmitEvent): Promise<void> {
 function legacyText(raw: string): string {
 	const { text: body, skipped } = splitSkippedOps(raw);
 	const partial = body.endsWith(ALFY_PARTIAL_REFUSAL_SUFFIX);
-	const text = partial ? body.slice(0, -ALFY_PARTIAL_REFUSAL_SUFFIX.length) : body;
+	const text = partial
+		? body.slice(0, -ALFY_PARTIAL_REFUSAL_SUFFIX.length)
+		: body;
 	let words = text;
 	if (text === ALFY_EMPTY_REPLY_MARKER) words = $t("artifacts.note.alfyDone");
 	if (text === ALFY_REFUSED_MARKER) {
-		words = $t(location ? "artifacts.canvas.note.alfyRefused" : "artifacts.note.alfyRefused");
+		words = $t(
+			location
+				? "artifacts.canvas.note.alfyRefused"
+				: "artifacts.note.alfyRefused",
+		);
 	}
 	const lines = [words];
 	if (partial) lines.push($t("artifacts.note.alfyPartialRefusal"));
 	for (const item of skipped) {
 		const key = `artifacts.canvas.refusal.${item.reason}` as I18nKey;
 		const reason = $t(key);
-		lines.push($t("artifacts.canvas.note.skippedItem", {
-			target: item.target,
-			reason: reason === key ? $t("artifacts.note.alfyPartialRefusal") : reason,
-		}));
+		lines.push(
+			$t("artifacts.canvas.note.skippedItem", {
+				target: item.target,
+				reason:
+					reason === key ? $t("artifacts.note.alfyPartialRefusal") : reason,
+			}),
+		);
 	}
 	return lines.join("\n");
 }

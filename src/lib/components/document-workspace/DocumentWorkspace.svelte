@@ -260,7 +260,10 @@ let {
 	 */
 	mobileChatShown?: boolean;
 	onShowMobileChat?: () => void;
-	onFinishLandingReady?: (finish: (() => Promise<void>) | null, show: (() => void) | null) => void;
+	onFinishLandingReady?: (
+		finish: (() => Promise<void>) | null,
+		show: (() => void) | null,
+	) => void;
 	onFlushReady?: ((flush: (() => Promise<void>) | null) => void) | undefined;
 	/**
 	 * Which loaded chat message made which version of which item (artifact id →
@@ -532,9 +535,11 @@ let FileHistoryComponent = $state<
 	typeof import("./FileHistory.svelte").default | null
 >(null);
 let fileHistoryArtifactId = $derived(
-	activeArtifactKind === "file" && !incognito &&
-		activeDocument?.sourceChatFileId && activeDocument.documentFamilyId
-		? activeDocument.artifactId ?? null
+	activeArtifactKind === "file" &&
+		!incognito &&
+		activeDocument?.sourceChatFileId &&
+		activeDocument.documentFamilyId
+		? (activeDocument.artifactId ?? null)
 		: null,
 );
 let historyOpen = $state(false);
@@ -570,8 +575,8 @@ async function openHistory(versionId?: string): Promise<void> {
 	try {
 		const loading = fileHistoryArtifactId
 			? import("./FileHistory.svelte").then((module) => {
-				FileHistoryComponent = module.default;
-			})
+					FileHistoryComponent = module.default;
+				})
 			: ensureHistoryMode();
 		const flush = bodyPanelActions?.flush;
 		if (flush) {
@@ -583,7 +588,11 @@ async function openHistory(versionId?: string): Promise<void> {
 			]);
 		}
 		await loading;
-		if (activeDocument?.id === openingItem && shouldShowWorkspaceShell && !renderListShell) {
+		if (
+			activeDocument?.id === openingItem &&
+			shouldShowWorkspaceShell &&
+			!renderListShell
+		) {
 			historyOpen = true;
 		}
 	} finally {
@@ -731,15 +740,18 @@ let openBodyPanel = $derived(
 );
 let bodyPanelActions = $derived(openBodyPanel?.actions ?? null);
 $effect(() => {
-	const flush = bodyPanelActions?.finishLanding ? null : bodyPanelActions?.flush ?? null;
+	const flush = bodyPanelActions?.finishLanding
+		? null
+		: (bodyPanelActions?.flush ?? null);
 	untrack(() => onFlushReady?.(flush));
 	return () => untrack(() => onFlushReady?.(null));
 });
-let registeredLanding: { key: string; finish: () => Promise<void> } | null = null;
+let registeredLanding: { key: string; finish: () => Promise<void> } | null =
+	null;
 $effect(() => {
 	const key = open ? activeBodyKey : null;
 	const finish = bodyPanelActions?.finishLanding ?? null;
-	const show = key && finish ? bodyPanelActions?.reviewPending ?? null : null;
+	const show = key && finish ? (bodyPanelActions?.reviewPending ?? null) : null;
 	untrack(() => {
 		if (registeredLanding && registeredLanding.key !== key) {
 			void registeredLanding.finish();
@@ -975,16 +987,23 @@ let shouldRenderDesktopPreview = $derived(previewRendererSurface === "desktop");
 let mobileComposerDock = $state<HTMLDivElement>();
 let expandedComposerDock = $state<HTMLDivElement>();
 let canDockComposer = $derived(
-	allowDocumentComposer !== undefined && Boolean(conversationId) &&
-	(activeDocument?.kind === "document" || activeDocument?.kind === "canvas") &&
-	activeDocument.conversationId === conversationId,
+	allowDocumentComposer !== undefined &&
+		Boolean(conversationId) &&
+		(activeDocument?.kind === "document" ||
+			activeDocument?.kind === "canvas") &&
+		activeDocument.conversationId === conversationId,
 );
-let canQuoteToComposer = $derived(Boolean(allowDocumentComposer) && canDockComposer);
+let canQuoteToComposer = $derived(
+	Boolean(allowDocumentComposer) && canDockComposer,
+);
 let keyboardInset = $state(0);
 $effect(() => {
-	composerDock = canDockComposer && !historyOpen && !mobileChatShown
-		? (shouldRenderMobilePreview ? mobileComposerDock : expandedComposerDock) ?? null
-		: null;
+	composerDock =
+		canDockComposer && !historyOpen && !mobileChatShown
+			? ((shouldRenderMobilePreview
+					? mobileComposerDock
+					: expandedComposerDock) ?? null)
+			: null;
 });
 $effect(() => {
 	const dock = composerDock;
@@ -992,10 +1011,17 @@ $effect(() => {
 	const stage = dock.parentElement;
 	const viewport = window.visualViewport;
 	const measure = () => {
-		keyboardInset = viewport?.scale === 1 ? Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) : 0;
-		stage?.style.setProperty("--document-composer-height", dock.offsetHeight + "px");
+		keyboardInset =
+			viewport?.scale === 1
+				? Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)
+				: 0;
+		stage?.style.setProperty(
+			"--document-composer-height",
+			dock.offsetHeight + "px",
+		);
 	};
-	const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+	const observer =
+		typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
 	observer?.observe(dock);
 	viewport?.addEventListener("resize", measure);
 	viewport?.addEventListener("scroll", measure);
@@ -1653,7 +1679,12 @@ function formatRoleLabel(role: string | null | undefined): string | null {
 let renamedFiles = $state<Record<string, string>>({});
 
 function getDocumentTitle(document: DocumentWorkspaceItem): string {
-	return renamedFiles[document.artifactId ?? document.id] ?? document.documentLabel ?? document.title ?? document.filename;
+	return (
+		renamedFiles[document.artifactId ?? document.id] ??
+		document.documentLabel ??
+		document.title ??
+		document.filename
+	);
 }
 
 /** The names more than one row of the list has (FB-5, F9): those rows say when they were made. */
@@ -1733,9 +1764,12 @@ let panelGridTiles = $derived.by((): ItemGridTile[] => {
 			title: getDocumentTitle(item),
 			meta: $t(`artifacts.type.${kind}`),
 			time: row.updatedAtLabel ?? null,
-			badge: row.kind !== "canvas" && row.pendingReviewCount
-				? $t("artifacts.panel.pendingReview", { count: row.pendingReviewCount })
-				: null,
+			badge:
+				row.kind !== "canvas" && row.pendingReviewCount
+					? $t("artifacts.panel.pendingReview", {
+							count: row.pendingReviewCount,
+						})
+					: null,
 			icon: ARTIFACT_KIND_ICONS[kind],
 			thumbnail: rowThumbnailFor(item),
 			current: item.id === activeDocumentId,
@@ -1776,7 +1810,10 @@ function artifactCardViewFor(item: DocumentWorkspaceItem): ArtifactCardView {
 		item.updatedAt != null
 			? formatRelativeTime(item.updatedAt, { t: $t })
 			: null;
-	const pendingReviewCount = item.kind === "document" || item.kind === "canvas" ? undefined : item.pendingReviewCount;
+	const pendingReviewCount =
+		item.kind === "document" || item.kind === "canvas"
+			? undefined
+			: item.pendingReviewCount;
 	const rowExtras = {
 		updatedAtLabel,
 		pendingReviewCount,
@@ -1817,7 +1854,9 @@ function getDocumentMeta(document: DocumentWorkspaceItem): string {
 		document.documentFamilyStatus === "historical"
 			? $t("documentWorkspace.historical")
 			: null,
-	].filter(Boolean).join(" · ");
+	]
+		.filter(Boolean)
+		.join(" · ");
 }
 
 function isAiGeneratedDocument(document: DocumentWorkspaceItem): boolean {
@@ -2218,7 +2257,6 @@ $effect(() => {
 		});
 	}
 });
-
 </script>
 
 <!-- "What this chat made" (Task 22b): its List / Grid toggle, and its items as

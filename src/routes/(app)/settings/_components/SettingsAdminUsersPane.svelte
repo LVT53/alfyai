@@ -62,7 +62,10 @@ let {
 		userId: string,
 		exempt: boolean,
 	) => void | Promise<void>;
-	onSetOwnTracksUser: (userId: string, owntracksUser: string | null) => void | Promise<void>;
+	onSetOwnTracksUser: (
+		userId: string,
+		owntracksUser: string | null,
+	) => void | Promise<void>;
 	/** Whether the ADMIN has a factor: the reset dialog then asks for a code. */
 	adminHasTwoStep?: boolean;
 	onResetTwoStep: (
