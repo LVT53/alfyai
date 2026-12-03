@@ -98,7 +98,7 @@ function openEntry(entry: Entry, button: HTMLButtonElement) {
   {#if !searching && index && index.currentCount > 0}
    <button class="list-main memory-overview-row" type="button" data-memory-overview onclick={onOpenOverview}>
     <span class="memory-overview-mark"><Sparkle size={16} strokeWidth={1.8} aria-hidden="true"/></span>
-    <span class="memory-overview-copy"><span class="memory-overview-title">{$t(scopeValue === "personal" ? "memorySubjects.overviewPersonal" : "memorySubjects.overviewProject")}</span><span class="memory-overview-hint">{$t("memorySubjects.overviewHint")}</span></span>
+    <span class="memory-overview-copy"><span class="memory-overview-title">{$t(scopeValue === "personal" ? "memorySubjects.overviewPersonal" : "memorySubjects.overviewProject")}</span><span class="memory-overview-hint list-muted-on-fill">{$t("memorySubjects.overviewHint")}</span></span>
     <ChevronRight size={16} strokeWidth={1.8} class="memory-overview-chevron" aria-hidden="true"/>
    </button>
   {/if}
@@ -120,7 +120,7 @@ function openEntry(entry: Entry, button: HTMLButtonElement) {
     {#each index.subjects as item (item.subject)}
      <button type="button" class="list-main memory-subject-row" class:memory-subject-current={opened === item.subject} aria-current={opened === item.subject ? "true" : undefined} data-memory-subject={item.subject} onclick={(event) => onOpenSubject(item.subject, event.currentTarget)}>
       <span class="memory-subject-head"><span class="memory-subject-name">{$t(subjectWordKey(item.subject))}</span> {#if item.active}<span class="chip chip--tint" data-kit>{$t("memorySubjects.active")}</span>{/if}</span>
-      <span class="memory-subject-count"><span aria-hidden="true">{item.count}</span><span class="sr-only">{$t("memorySubjects.entryCount", { count: item.count })}</span><ChevronRight size={14} strokeWidth={1.8} class="memory-subject-chevron" aria-hidden="true"/></span>
+      <span class="memory-subject-count list-muted-on-fill"><span aria-hidden="true">{item.count}</span><span class="sr-only">{$t("memorySubjects.entryCount", { count: item.count })}</span><ChevronRight size={14} strokeWidth={1.8} class="memory-subject-chevron" aria-hidden="true"/></span>
       <span class="memory-subject-preview">{item.preview}</span>
      </button>
     {/each}

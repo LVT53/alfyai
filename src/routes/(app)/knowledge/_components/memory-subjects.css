@@ -90,7 +90,6 @@
 .memory-overview-hint {
 	font-size: 14px;
 	line-height: 1.4;
-	color: var(--text-muted);
 }
 .memory-overview-chevron {
 	flex: none;
@@ -141,7 +140,6 @@
 	align-self: start;
 	padding-top: 2px;
 	font-size: 14px;
-	color: var(--text-muted);
 	font-variant-numeric: tabular-nums;
 }
 /* A subject's preview wraps to two lines and then ends in an ellipsis, as

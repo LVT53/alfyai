@@ -13,6 +13,7 @@ import {
 	CONVERSATION_MESSAGE_WINDOW_DEFAULT_LIMIT,
 	createMessage,
 } from "../../src/lib/server/services/messages";
+import { MOTION_DURATION } from "../../src/lib/utils/motion";
 import { setUiLanguage } from "./artifact-document-polish-helpers";
 import {
 	login,
@@ -459,11 +460,19 @@ test("the hover treatment has real inset and motion, and long rows fit at 320px"
 	const padding = await item.evaluate((node) => ({
 		left: parseFloat(getComputedStyle(node).paddingLeft),
 		right: parseFloat(getComputedStyle(node).paddingRight),
-		duration: getComputedStyle(node).transitionDuration,
 	}));
 	expect(padding.left).toBeGreaterThanOrEqual(12);
 	expect(padding.right).toBeGreaterThanOrEqual(12);
-	expect(padding.duration).toContain("0.15s");
+	await expect(item).toHaveCSS("transition-property", "background-color");
+	await expect(item).toHaveCSS(
+		"transition-duration",
+		`${MOTION_DURATION.micro / 1000}s`,
+	);
+	await expect(chevron).toHaveCSS("transition-property", "transform");
+	await expect(chevron).toHaveCSS(
+		"transition-duration",
+		`${MOTION_DURATION.standard / 1000}s`,
+	);
 	await page.setViewportSize({ width: 320, height: 740 });
 	await page.route("**/api/knowledge/memory?*", (route) =>
 		route.fulfill({

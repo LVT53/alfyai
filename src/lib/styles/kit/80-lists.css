@@ -85,6 +85,9 @@
 	line-height: 1.4;
 	color: var(--text-muted);
 }
+.list-muted-on-fill {
+	color: color-mix(in srgb, var(--text-muted) 80%, var(--text-primary));
+}
 .list-trail {
 	display: flex;
 	flex: none;
