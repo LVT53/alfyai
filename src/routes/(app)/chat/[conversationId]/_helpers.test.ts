@@ -1514,6 +1514,18 @@ describe("file production chat helpers", () => {
 	// Owner idea (variant A) — the terminal data-stream-metadata frame also
 	// carries followUps (mirroring thoughtSteps above), so the action row's
 	// chips populate in the same session, without a reload.
+	it("keeps the personal-data notice when live activities are cleared", () => {
+		const finalized = finalizeStreamingMessageList(
+			[createAssistantPlaceholder("assistant-1")],
+			{
+				placeholderId: "assistant-1",
+				clientUserMessageId: null,
+				metadata: { personalDataWithheld: true },
+			},
+		);
+		expect(finalized[0].personalDataWithheld).toBe(true);
+	});
+
 	it("carries followUps onto the finalized message at completion, without a reload", () => {
 		const list = [createAssistantPlaceholder("assistant-1")];
 

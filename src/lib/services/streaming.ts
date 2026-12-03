@@ -53,6 +53,7 @@ import {
 } from "./stream-timeline";
 
 export interface StreamMetadata {
+	personalDataWithheld?: boolean;
 	normalChatFinalization?: NormalChatFinalizationFailure;
 	observation?: NormalChatTurnObservation;
 	thinkingTokenCount?: number;
@@ -474,6 +475,8 @@ function buildStreamMetadata(data: unknown): StreamMetadata | undefined {
 			state: "unavailable",
 		};
 	const nextMetadata: StreamMetadata = {
+		personalDataWithheld:
+			parsed.personalDataWithheld === true ? true : undefined,
 		observation,
 		normalChatFinalization: marker,
 		thinkingTokenCount: parsed.thinkingTokenCount as

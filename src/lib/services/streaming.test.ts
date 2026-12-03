@@ -742,6 +742,17 @@ describe("streamChat", () => {
 
 	// The user's per-turn choices ride the terminal metadata frame (see
 	// $lib/message-user-intent.ts) and are validated on the way in.
+	it("passes the personal-data restriction from terminal metadata to the browser", async () => {
+		const { callbacks, done } = runStreamWithMockedResponse({
+			responseChunks: [endEvent({ personalDataWithheld: true })],
+		});
+		await done;
+		expect(callbacks.onEnd).toHaveBeenCalledWith(
+			"",
+			expect.objectContaining({ personalDataWithheld: true }),
+		);
+	});
+
 	it("carries a valid userIntent from the terminal metadata frame", async () => {
 		const userIntent = {
 			skill: { id: "skill-1", displayName: "Invoice reply" },

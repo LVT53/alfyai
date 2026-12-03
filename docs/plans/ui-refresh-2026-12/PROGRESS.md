@@ -250,3 +250,5 @@ V10. Document change details compare visible words, show removed wording, and om
 V11. Board waits until the review bar enters, then fits the changed blocks and removed ghost above the floating controls. The Hungarian phone toolbar occupies one row. The focused Hungarian landing regression checks all five marks. Initial walker measurements exposed an early measurement, corrected before this checkpoint. Repeat visual walk in progress.
 
 V12. The Board can shrink below 320 px in height, and the selection trigger can move to a free position above the composer. The selection-placement unit suite passed 25 checks. artifact-canvas-keyboard.spec.ts covers the short viewport and hit targets. Eight short-keyboard visual cells are under verification.
+
+V9. The terminal stream retains the personal-data decision on the live reply, including a saved reply after finalization failure. Three regression tests failed on the previous behavior. The three suites passed all 416 tests. The visual probe confirmed the note before and after reload across all eight cells.

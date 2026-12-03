@@ -449,6 +449,9 @@ export async function completeStreamTurn(
 	// skip/failure) simply omits the field from that payload — see
 	// `sendEndAndClose` below, mirroring `thoughtSteps`'s `.length > 0` gate.
 	let followUps: string[] | null = null;
+	const personalDataNotice = params.completionTurn?.personalDataWithheld
+		? { personalDataWithheld: true }
+		: {};
 	const sendEndAndClose = (
 		userMsgId: string | undefined,
 		assistantMsgId: string,
@@ -490,6 +493,7 @@ export async function completeStreamTurn(
 				totalTokenCount,
 				thinking: thinkingContent || undefined,
 				wasStopped,
+				...personalDataNotice,
 				...(completionWarningCodes.length > 0
 					? {
 							completionWarningCodes,
@@ -966,6 +970,7 @@ export async function completeStreamTurn(
 				streamDataPartEvent("data-stream-metadata", {
 					observation,
 					finalContent: error.finalContent,
+					...personalDataNotice,
 					assistantMessageId: error.assistantMessageId,
 					normalChatFinalization: error.normalChatFinalization,
 				}),

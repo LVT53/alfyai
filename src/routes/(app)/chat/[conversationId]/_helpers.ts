@@ -1313,6 +1313,7 @@ export function finalizeStreamingMessageList(
 				// immediately, not just after a reload (server persistence already
 				// round-trips this field; this closes the same-tab gap).
 				wasStopped: params.metadata?.wasStopped ? true : message.wasStopped,
+				personalDataWithheld: params.metadata?.personalDataWithheld,
 				normalChatFinalization:
 					params.metadata?.normalChatFinalization ??
 					message.normalChatFinalization,

@@ -1048,6 +1048,18 @@ describe("completeStreamTurn", () => {
 		expect(assistantCall?.[5]).not.toHaveProperty("pictures");
 	});
 
+	it("sends the same personal-data restriction as the saved reply", async () => {
+		await completeStreamTurn({
+			...defaultParams,
+			completionTurn: {
+				personalDataWithheld: true,
+				getSnapshot: () => null,
+				finish: async () => {},
+			},
+		});
+		expect(getLatestEndPayload()).toHaveProperty("personalDataWithheld", true);
+	});
+
 	it("omits instructionsApplied from persisted metadata when no scope applied", async () => {
 		await completeStreamTurn(defaultParams);
 
