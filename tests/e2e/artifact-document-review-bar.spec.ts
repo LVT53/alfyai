@@ -582,8 +582,8 @@ test.describe("Review bar on a phone, flush with the bottom (Hungarian)", () => 
 				"the bar's right edge vs the text column's",
 			).toBeLessThanOrEqual(1);
 
-			// Nothing of the text shows beneath or beside it: every point of the
-			// bar's bottom row and its two side columns belongs to the bar.
+			// Sample painted pixel centres inside the bar. Fractional points near
+			// the shared border can round into the docked composer in Chromium.
 			for (const [fx, fy] of [
 				[0.01, 0.99],
 				[0.5, 0.99],
@@ -595,10 +595,21 @@ test.describe("Review bar on a phone, flush with the bottom (Hungarian)", () => 
 				const hit = await bar.evaluate(
 					(el, args) => {
 						const rect = el.getBoundingClientRect();
-						const top = document.elementFromPoint(
-							rect.left + rect.width * args.fx,
-							rect.top + rect.height * args.fy,
+						const x = Math.min(
+							Math.floor(rect.right) - 1,
+							Math.max(
+								Math.ceil(rect.left),
+								Math.floor(rect.left + rect.width * args.fx),
+							),
 						);
+						const y = Math.min(
+							Math.floor(rect.bottom) - 1,
+							Math.max(
+								Math.ceil(rect.top),
+								Math.floor(rect.top + rect.height * args.fy),
+							),
+						);
+						const top = document.elementFromPoint(x, y);
 						return !!top && el.contains(top);
 					},
 					{ fx, fy },
