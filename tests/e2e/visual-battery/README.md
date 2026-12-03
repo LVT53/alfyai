@@ -2,7 +2,7 @@
 
 The release gate runs the main state matrix, the supplemental inventory and the formerly missing states as ordinary Playwright specs. Each uses the production build and the active Playwright worker’s own SQLite database, with synthetic fixtures. The cells are 1440 px English light, 390 px Hungarian dark, 1024 px Hungarian light and 320 px Hungarian dark. The main matrix runs twice per cell. The reduced-motion pass evaluates all nine enforced rules. The normal-motion pass guards R10 for every captured state using the Chromium animation listener. Supplemental inventory and service states use reduced motion.
 
-Run the three specs through the agent gate. Add `UI_BATTERY_EVIDENCE=/absolute/path` to retain one PNG and one JSON report for each measured state. Normal test output attaches new findings to the failing test. An unsuccessful state setup or probe fails its test. A desktop-only or phone-only control is exercised at the widths where the product offers it. For example, the desktop attachment button opens the native file chooser. Its check picks a synthetic file and measures the attachment chip. The phone check measures the open attachment sheet. The file drop overlay is visible from 768 px.
+Run the three specs through the agent gate. Add `UI_BATTERY_EVIDENCE=/absolute/path` to retain one PNG and one JSON report for each measured state. The JSON retains raw flags and the indices of flags classified as noise, including informational file-card names and Board handles. Normal test output attaches new findings to the failing test. An unsuccessful state setup or probe fails its test. A desktop-only or phone-only control is exercised at the widths where the product offers it. For example, the desktop attachment button opens the native file chooser. Its check picks a synthetic file and measures the attachment chip. The phone check measures the open attachment sheet. The file drop overlay is visible from 768 px.
 
 ```sh
 export PLAYWRIGHT_SKIP_BROWSER_GC=1
@@ -20,7 +20,7 @@ scripts/gates.sh agent /private/tmp/alfyai-visual --port 4400 \
 | R2 | A text node or placeholder is clipped. | Informational. Ellipses can be deliberate, especially for filenames. |
 | R3 | A control label wraps across lines. | Informational. A file card's name is user content. |
 | R4 | The page or a scroll container overflows horizontally. | New overflow fails. Intentional existing scrollers are identified individually by the baseline. |
-| R5 | Another element covers a control's centre. | Ignores a toast, the Board's toolbar above a note, canvas objects and connection handles. An overlay over unrelated background content is expected. Covers inside the same overlay are checked. |
+| R5 | Another element covers a control's centre. Inert previews contain no interactive controls. | Ignores a toast, the Board's toolbar above a note, canvas objects and connection handles. An overlay over unrelated background content is expected. Covers inside the same overlay are checked. |
 | R6 | A filled button loses its background or contrast under forced hover, focus-visible or active. | Checks up to eight distinct controls with Chromium's CSS domain. Missing protocol measurements fail. |
 | R7 | A destructive control has initial dialog focus. | Informational. Dedicated dialog specs assert the intended initial focus. |
 | R8 | A class on an element has no matching selector in the stylesheets. | Informational. Styling hooks can share a class with scripts. |
@@ -35,7 +35,7 @@ Chromium samples up to ten findings per rule per state. The JSON reports include
 
 ## Baseline
 
-The reference build is `f6b7073d1`, after Claude's two merges and before the Round 3 product fixes. The baseline contains the calibrated flags measured in the archived captures and in a detached copy of that revision running the same worker-isolated fixtures. Entries are scoped to a state and cell. Within a state, the fingerprint uses the rule and selector, with the offending word, property, message, animation or forced button state when relevant. Only stable selector parts are compared. A missing entry means zero expected findings.
+The reference build is `f6b7073d1`, after Claude's two merges and before the Round 3 product fixes. The baseline contains the calibrated flags measured in the archived captures and in a detached copy of that revision running the same worker-isolated fixtures. Entries are scoped to a state and cell. Within a state, the fingerprint uses the rule and selector, with the offending word, property, message, animation or forced button state when relevant. Each enforced rule returns every measured flag. The ten-example display limit applies only to informational rules. Only stable selector parts are compared. A missing entry means zero expected findings.
 
 Run the *same* fixtures on the reference SHA and candidate when investigating a new finding. Retain the raw JSON and screenshot for each. Check the control on both builds before changing a baseline entry. Adding a fixture can expose an existing defect that was outside the earlier captures.
 
@@ -52,3 +52,7 @@ The standalone error and public 404 fixtures run the built SvelteKit server in a
 The media fixture functions accept the owner's synthetic user ID and a fresh conversation ID. `seedDemoPictures` stores three takes. `seedDemoVideo` makes two different five-second MP4s, attaches both to the same artifact and writes a message with the playable video card. They use local Sharp and ffmpeg. The retired Home memory notice has no live state to measure.
 
 Intermediate scroll captures focus a representative row and check its centre with hit testing. Guide illustrations and the section navigator intentionally stay pinned as other rows scroll beneath. R5 still records those overlaps. For a covered control outside the current focus, the probe scrolls it into view, focuses it and hit-tests again. Only a control that actually moves and becomes topmost is classified as reachable scroll content. A focused or unreachable control remains a finding.
+
+R13 excludes rendered assistant Markdown along with other authored content. Interface labels next to the reply are still checked.
+
+The picture History capture selects an earlier take, opens its prompt dialog, verifies the complete synthetic prompt and dismisses it with Escape in each cell. The reference capture shows the corresponding pre-refresh disclosure.

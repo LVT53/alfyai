@@ -10,20 +10,25 @@ const enforced = new Set([
 	"R13",
 	"R14",
 ]);
-export function fingerprint(state, flag, motion) {
+export function isNoise(state, flag, motion) {
 	const { rule, measure, selector, text } = flag;
-	if (!enforced.has(rule)) return null;
+	if (rule === "R3" && selector.includes("file-open")) return true;
+	if (
+		rule === "R12" &&
+		/xyflow|canvas-node|draggable|nodrag/.test(selector + text)
+	)
+		return true;
 	if (
 		rule === "R10" &&
 		((motion && measure.type === "CSSTransition") ||
 			(!motion && measure.durationMs > 0 && measure.durationMs < 1))
 	)
-		return null;
+		return true;
 	if (
 		rule === "R13" &&
 		["Model 1", "Model 2", "English", "Magyar"].includes(text)
 	)
-		return null;
+		return true;
 	if (
 		rule === "R14" &&
 		[
@@ -34,8 +39,8 @@ export function fingerprint(state, flag, motion) {
 		].includes(state) &&
 		text.includes("Failed to load resource")
 	)
-		return null;
-	if (rule === "R11" && selector.includes("svelte-flow")) return null;
+		return true;
+	if (rule === "R11" && selector.includes("svelte-flow")) return true;
 	if (
 		rule === "R5" &&
 		(measure.kind === "toast" ||
@@ -44,7 +49,13 @@ export function fingerprint(state, flag, motion) {
 			/Connection point|Kapcsolódási pont/.test(text) ||
 			/draggable|nodrag|canvas-node|xyflow/.test(selector))
 	)
-		return null;
+		return true;
+	return false;
+}
+
+export function fingerprint(state, flag, motion) {
+	const { rule, measure, selector, text } = flag;
+	if (!enforced.has(rule) || isNoise(state, flag, motion)) return null;
 	const normalize = (value) =>
 		String(value)
 			.replace(/https?:\/\/(?:127\.0\.0\.1|localhost):\d+/g, "LOCAL")

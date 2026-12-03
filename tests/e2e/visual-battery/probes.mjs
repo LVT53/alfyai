@@ -2,7 +2,7 @@
 // serializes PAGE_LIB into Chromium. No application or user data leaves the worker.
 import { languagePairs } from "./language-pairs";
 
-const MAX_FLAGS = 10;
+const MAX_INFORMATIONAL_FLAGS = 10;
 const R6_MAX_BUTTONS = 8;
 const RULES = [
 	"R1",
@@ -105,8 +105,6 @@ function parseCell(cell) {
 	if (out.touch === null && out.width !== null) out.touch = out.width < 500;
 	return out;
 }
-
-const cap = (list, n = MAX_FLAGS) => list.slice(0, n);
 
 // ---------------------------------------------------------------------------------------------
 // Page side: installed once per document as window.__z2b
@@ -457,7 +455,10 @@ function PAGE_LIB() {
 		}
 		const flag = (rule, selector, text, measure) => {
 			counts[rule]++;
-			if (flags[rule].length < opts.max)
+			if (
+				!["R2", "R3", "R7", "R8", "R12"].includes(rule) ||
+				flags[rule].length < opts.max
+			)
 				flags[rule].push({ rule, selector, text, measure });
 		};
 		const timed = (rule, fn) => {
@@ -851,6 +852,7 @@ function PAGE_LIB() {
 				const s = S(el);
 				if (
 					s.pointerEvents === "none" ||
+					el.closest("[inert]") ||
 					el.matches(":disabled") ||
 					el.getAttribute("aria-disabled") === "true"
 				)
@@ -1300,7 +1302,7 @@ function PAGE_LIB() {
 				return { re, literal: p.literal };
 			});
 			const skip =
-				'[contenteditable="true"],.ProseMirror,code,pre,[data-user-content],textarea,[lang="en"],[translate="no"]';
+				'[contenteditable="true"],.ProseMirror,code,pre,[data-user-content],[data-testid="assistant-message"] .markdown-container .prose,textarea,[lang="en"],[translate="no"]';
 			const found = [];
 			for (const { node, el } of texts) {
 				const raw = norm(node.nodeValue);
@@ -1549,7 +1551,7 @@ export async function runBattery(page, { stateKey = "", cell = "" } = {}) {
 		run = await page.evaluate((opts) => window.__z2b.run(opts), {
 			stateKey,
 			cell: { width: info.width, language, touch: info.touch },
-			max: MAX_FLAGS,
+			max: MAX_INFORMATIONAL_FLAGS,
 			r6max: R6_MAX_BUTTONS,
 			rules: RULES.filter((r) => r !== "R14"),
 			i18n: language === "en" ? null : languagePairs,
@@ -1571,7 +1573,7 @@ export async function runBattery(page, { stateKey = "", cell = "" } = {}) {
 			const r6 = await runR6(page, c, run.r6);
 			r6Skipped = r6.skipped;
 			result.counts.R6 = r6.flags.length;
-			result.flags.push(...cap(r6.flags));
+			result.flags.push(...r6.flags);
 			result.counts.checked.R6 = run.r6.length;
 		}
 	}
@@ -1585,19 +1587,18 @@ export async function runBattery(page, { stateKey = "", cell = "" } = {}) {
 		if (seenAnim.has(key)) continue;
 		seenAnim.add(key);
 		result.counts.R10++;
-		if (result.flags.filter((f) => f.rule === "R10").length < MAX_FLAGS)
-			result.flags.push({
-				rule: "R10",
-				selector: "",
-				text: a.name,
-				measure: {
-					source: "cdp",
-					type: a.type,
-					durationMs: a.duration,
-					delay: a.delay,
-					iterations: a.iterations,
-				},
-			});
+		result.flags.push({
+			rule: "R10",
+			selector: "",
+			text: a.name,
+			measure: {
+				source: "cdp",
+				type: a.type,
+				durationMs: a.duration,
+				delay: a.delay,
+				iterations: a.iterations,
+			},
+		});
 	}
 	const durations = anims
 		.map((a) => a.duration)
@@ -1616,7 +1617,7 @@ export async function runBattery(page, { stateKey = "", cell = "" } = {}) {
 		else byText.set(k, { ...e, count: 1 });
 	}
 	result.counts.R14 = byText.size;
-	for (const e of cap([...byText.values()]))
+	for (const e of byText.values())
 		result.flags.push({
 			rule: "R14",
 			selector: e.url ? `${e.url}:${e.line}` : "",
