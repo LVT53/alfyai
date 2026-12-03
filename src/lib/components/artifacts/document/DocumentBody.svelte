@@ -29,6 +29,8 @@ function loadEditorModule(): Promise<typeof DocumentEditorModule> {
 }
 </script>
 
+<svelte:document onvisibilitychange={saveWhenHidden} />
+
 <script lang="ts">
 /**
  * The Document body the panel's registry loads (Feature 2 · Artifacts,
@@ -1356,6 +1358,34 @@ function reloadFromServer(): void {
 	retryLoad();
 }
 
+let copyingConflict = $state(false);
+
+async function reloadAfterConflict(): Promise<void> {
+	const current = editor;
+	if (!current || copyingConflict) return;
+	const editable = current.isEditable;
+	copyingConflict = true;
+	try {
+		current.setEditable(false, false);
+		await navigator.clipboard.writeText(current.getText({ blockSeparator: "\n\n" }));
+		if (current !== editor) return;
+		autosave?.stop();
+		showToast({ type: "success", message: $t("artifacts.document.conflict.copied") });
+		reloadFromServer();
+	} catch {
+		showToast({ type: "error", message: $t("artifacts.document.conflict.copyFailed") });
+	} finally {
+		if (current === editor && !current.isDestroyed) current.setEditable(editable, false);
+		copyingConflict = false;
+	}
+}
+
+function saveWhenHidden(): void {
+	if (document.visibilityState === "hidden" && saveNotice !== "conflict") {
+		void autosave?.flush({ keepalive: true });
+	}
+}
+
 /** Steps the review to the first change still waiting, for History's "Review" link. */
 function showFirstPendingChange(): void {
 	reviewIndex = 0;
@@ -1713,7 +1743,7 @@ function bindAutosave(id: string, conversationId: string | null): void {
 		// (`handleSaveResult` below). Without a `baseHash` at all, the route
 		// has nothing to refuse a second tab's save against, and ruling 47's
 		// coalescing means both tabs' `expectVersion` can legally agree too.
-		save: (markdown, saveOptions) =>
+		save: (markdown, saveOptions, keepalive) =>
 			saveArtifactBody(
 				id,
 				markdown,
@@ -1722,6 +1752,7 @@ function bindAutosave(id: string, conversationId: string | null): void {
 				undefined,
 				{
 					baseHash: knownBodyHash ?? undefined,
+					...(keepalive ? { keepalive } : {}),
 					// An Undo or Redo of Alfy's change records its own version summary,
 					// naming the Alfy version it acts on.
 					...(saveOptions?.summaryKind
@@ -2402,7 +2433,12 @@ function saveNoticeText(notice: SaveNotice): string {
 		</div>
 		{#if saveNotice === 'offline' || saveNotice === 'tooLarge' || saveNotice === 'conflict'}
 			<div class="document-save-banner" role="status">
-				{saveNoticeText(saveNotice)}
+				<span>{saveNoticeText(saveNotice)}</span>
+				{#if saveNotice === 'conflict'}
+					<button type="button" class="btn-secondary btn-sm conflict-reload" disabled={copyingConflict} onclick={reloadAfterConflict}>
+						{$t('artifacts.document.conflict.reload')}
+					</button>
+				{/if}
 			</div>
 		{/if}
 	</div>
@@ -3120,7 +3156,12 @@ function saveNoticeText(notice: SaveNotice): string {
 		color: var(--text-primary);
 	}
 
+	.conflict-reload { margin-inline-start: auto; }
+
 	.document-save-banner {
+		display: flex;
+		align-items: center;
+		gap: var(--space-sm);
 		padding: 0.5rem 1.25rem;
 		border-top: 1px solid var(--border-subtle);
 		color: var(--text-muted);

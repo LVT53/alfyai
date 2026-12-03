@@ -431,7 +431,7 @@ $effect(() => {
 {#if deleteTarget}
 	<ConfirmDialog
 		title={$t('artifacts.document.tab.delete')}
-		message={$t('artifacts.document.tab.deleteConfirm', { name: deleteTarget.title })}
+		message={$t(tabs[0]?.id === deleteTarget.id ? 'artifacts.document.tab.deleteConfirmFirst' : 'artifacts.document.tab.deleteConfirm', { name: deleteTarget.title })}
 		confirmVariant="danger"
 		onConfirm={confirmDelete}
 		onCancel={cancelDelete}

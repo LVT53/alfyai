@@ -110,7 +110,9 @@ export interface DocumentAutosaveHandle {
 	/** Queues `markdown` to save after the debounce delay. A no-op once stopped. */
 	schedule: (markdown: string, options?: DocumentAutosaveSaveOptions) => void;
 	/** Cancels any pending timer and saves immediately, if anything is queued. */
-	flush: () => Promise<DocumentAutosaveResult | null>;
+	flush: (options?: {
+		keepalive?: boolean;
+	}) => Promise<DocumentAutosaveResult | null>;
 	/** Stops accepting new schedules (a non-transient refusal: too_large, not_found). */
 	stop: () => void;
 	/** Re-arms the loop after `stop()` — used once the deleted-document escape hatch lands on a new artifact. */
@@ -123,6 +125,7 @@ export function createDocumentAutosave(options: {
 	save: (
 		markdown: string,
 		saveOptions?: DocumentAutosaveSaveOptions,
+		keepalive?: boolean,
 	) => Promise<DocumentAutosaveResult>;
 	onResult?: (result: DocumentAutosaveResult, markdown: string) => void;
 	delayMs?: number;
@@ -147,12 +150,17 @@ export function createDocumentAutosave(options: {
 	async function runSave(
 		markdown: string,
 		saveOptions?: DocumentAutosaveSaveOptions,
+		keepalive = false,
 	): Promise<DocumentAutosaveResult> {
 		// Called with the markdown alone when there is nothing more to say, so a
 		// plain autosave reaches `save` exactly as it always has.
 		const saveGeneration = generation;
 		const run = (
-			saveOptions ? options.save(markdown, saveOptions) : options.save(markdown)
+			keepalive
+				? options.save(markdown, saveOptions, true)
+				: saveOptions
+					? options.save(markdown, saveOptions)
+					: options.save(markdown)
 		).then(
 			(result) => {
 				if (saveGeneration === generation) options.onResult?.(result, markdown);
@@ -240,10 +248,16 @@ export function createDocumentAutosave(options: {
 				if (next) void runSave(next.markdown, next.saveOptions);
 			}, delayMs);
 		},
-		async flush() {
+		async flush({ keepalive } = {}) {
 			clearTimer();
+			if (keepalive && inFlight && pending !== null) {
+				const saveGeneration = generation;
+				await inFlight;
+				if (saveGeneration !== generation) return null;
+				clearTimer();
+			}
 			const next = takePending();
-			if (next) return runSave(next.markdown, next.saveOptions);
+			if (next) return runSave(next.markdown, next.saveOptions, keepalive);
 			return inFlight;
 		},
 		stop() {

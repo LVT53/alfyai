@@ -117,7 +117,7 @@ describe("Tabs", () => {
 		});
 		const visibleBadge = screen.getByText("3");
 		expect(visibleBadge).toHaveAttribute("aria-hidden", "true");
-		expect(screen.getByText("3 open comments")).toBeInTheDocument();
+		expect(screen.getByText("Notes (3)")).toBeInTheDocument();
 	});
 
 	// rd/review-2-5.md:223-228 (third sub-item, follow-up chip) — a tablist owns
@@ -450,22 +450,31 @@ describe("Tabs", () => {
 			expect(onChange).not.toHaveBeenCalled();
 		});
 
-		it("deleting a tab asks first, via the shared confirm dialog", async () => {
-			const onChange = vi.fn();
-			render(Tabs, {
-				// tab-1 is the target, so it must be the active one to have a menu.
-				tabs: tabs("Plan", "Budget"),
-				activeTabId: "tab-1",
-				onActivate: vi.fn(),
-				onChange,
-			});
-			await openActiveTabMenu();
-			await fireEvent.click(
-				screen.getByRole("menuitem", { name: "Delete tab" }),
-			);
-			expect(onChange).not.toHaveBeenCalled();
-			expect(screen.getByTestId("confirm-delete")).toBeInTheDocument();
-		});
+		it.each([
+			["tab-0", "Plan", "after"],
+			["tab-1", "Budget", "before"],
+		])(
+			"explains where the removed tab's text joins for %s",
+			async (tabId, title, direction) => {
+				const onChange = vi.fn();
+				render(Tabs, {
+					tabs: tabs("Plan", "Budget"),
+					activeTabId: tabId,
+					onActivate: vi.fn(),
+					onChange,
+				});
+				await openActiveTabMenu();
+				await fireEvent.click(
+					screen.getByRole("menuitem", { name: "Delete tab" }),
+				);
+				expect(onChange).not.toHaveBeenCalled();
+				expect(
+					screen.getByText(
+						`Delete the tab “${title}”? Its text joins the tab ${direction} it.`,
+					),
+				).toBeInTheDocument();
+			},
+		);
 
 		it("confirming delete removes exactly that tab; the others are byte-identical", async () => {
 			const onChange = vi.fn();

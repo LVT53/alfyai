@@ -659,6 +659,8 @@ export async function saveArtifactBody(
 	 */
 	guard?: {
 		baseHash?: string;
+		/** Let a save sent as the page hides finish after navigation if it fits Fetch’s limit. */
+		keepalive?: boolean;
 		coalesce?: boolean;
 		/** What the save says about itself besides "the user typed" — see `parseSaveSummaryKind`. */
 		summaryKind?: SaveSummaryKind;
@@ -668,26 +670,31 @@ export async function saveArtifactBody(
 		summaryFromVersion?: number;
 	},
 ): Promise<SaveArtifactBodyResult> {
+	const encodedBody = JSON.stringify({
+		body,
+		...(expectVersion !== undefined ? { expectVersion } : {}),
+		...(guard?.baseHash !== undefined ? { baseHash: guard.baseHash } : {}),
+		...(guard?.coalesce !== undefined ? { coalesce: guard.coalesce } : {}),
+		...(guard?.summaryKind !== undefined
+			? { summaryKind: guard.summaryKind }
+			: {}),
+		...(guard?.summaryVersion !== undefined
+			? { summaryVersion: guard.summaryVersion }
+			: {}),
+		...(guard?.summaryFromVersion !== undefined
+			? { summaryFromVersion: guard.summaryFromVersion }
+			: {}),
+	});
 	const response = await fetchImpl(
 		`/api/artifacts/${encodeURIComponent(artifactId)}/body${withConversationQuery(conversationId)}`,
 		{
 			method: "PATCH",
 			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({
-				body,
-				...(expectVersion !== undefined ? { expectVersion } : {}),
-				...(guard?.baseHash !== undefined ? { baseHash: guard.baseHash } : {}),
-				...(guard?.coalesce !== undefined ? { coalesce: guard.coalesce } : {}),
-				...(guard?.summaryKind !== undefined
-					? { summaryKind: guard.summaryKind }
-					: {}),
-				...(guard?.summaryVersion !== undefined
-					? { summaryVersion: guard.summaryVersion }
-					: {}),
-				...(guard?.summaryFromVersion !== undefined
-					? { summaryFromVersion: guard.summaryFromVersion }
-					: {}),
-			}),
+			body: encodedBody,
+			...(guard?.keepalive &&
+			new TextEncoder().encode(encodedBody).byteLength <= 64 * 1024
+				? { keepalive: true }
+				: {}),
 		},
 	);
 	const payload = (await response
