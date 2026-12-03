@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
+import {
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+	within,
+} from "@testing-library/svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	deregisterDialog,
@@ -153,8 +159,8 @@ describe("CampaignCropModal keyboard and focus", () => {
 
 	// The crop controls only become usable once the image has loaded and
 	// reported a size.
-	async function loadImage(container: HTMLElement) {
-		const image = container.querySelector("img");
+	async function loadImage() {
+		const image = screen.getByRole("dialog").querySelector("img");
 		if (!(image instanceof HTMLImageElement)) {
 			throw new Error("Expected the crop image to render.");
 		}
@@ -197,8 +203,8 @@ describe("CampaignCropModal keyboard and focus", () => {
 			() => {},
 		);
 		const onCancel = vi.fn();
-		const { container } = renderCrop({ onCancel });
-		await loadImage(container);
+		renderCrop({ onCancel });
+		await loadImage();
 
 		await fireEvent.click(screen.getByRole("button", { name: "Save crop" }));
 		await waitFor(() =>
@@ -211,9 +217,11 @@ describe("CampaignCropModal keyboard and focus", () => {
 	});
 
 	it("wraps Tab from the last enabled control to the first, and Shift+Tab back", async () => {
-		const { container } = renderCrop();
-		await loadImage(container);
-		const close = screen.getByRole("button", { name: "Close" });
+		renderCrop();
+		await loadImage();
+		const close = within(screen.getByRole("dialog")).getByRole("button", {
+			name: "Close",
+		});
 		const save = screen.getByRole("button", { name: "Save crop" });
 
 		save.focus();
@@ -230,7 +238,9 @@ describe("CampaignCropModal keyboard and focus", () => {
 		// Before the image loads Reset, the slider and Save are disabled, so
 		// Cancel is the last stop.
 		renderCrop();
-		const close = screen.getByRole("button", { name: "Close" });
+		const close = within(screen.getByRole("dialog")).getByRole("button", {
+			name: "Close",
+		});
 		const cancel = screen.getByRole("button", { name: "Cancel" });
 
 		cancel.focus();
@@ -244,8 +254,8 @@ describe("CampaignCropModal keyboard and focus", () => {
 	});
 
 	it("leaves Tab between the two ends to the browser", async () => {
-		const { container } = renderCrop();
-		await loadImage(container);
+		renderCrop();
+		await loadImage();
 		const reset = screen.getByRole("button", { name: "Reset" });
 
 		reset.focus();
@@ -281,7 +291,9 @@ describe("CampaignCropModal keyboard and focus", () => {
 		document.body.append(opener);
 		try {
 			await renderFocused();
-			const close = screen.getByRole("button", { name: "Close" });
+			const close = within(screen.getByRole("dialog")).getByRole("button", {
+				name: "Close",
+			});
 
 			opener.focus();
 			const event = pressKey("Tab");
@@ -297,8 +309,8 @@ describe("CampaignCropModal keyboard and focus", () => {
 		vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation(
 			() => {},
 		);
-		const { container, dialog } = await renderFocused();
-		await loadImage(container);
+		const { dialog } = await renderFocused();
+		await loadImage();
 		await fireEvent.click(screen.getByRole("button", { name: "Save crop" }));
 		await waitFor(() =>
 			expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled(),

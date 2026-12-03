@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
+import {
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+	within,
+} from "@testing-library/svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	deregisterDialog,
@@ -86,7 +92,9 @@ describe("ModelForm as a dialog: how it closes", () => {
 	it("closes from its close button and from Cancel", async () => {
 		const onClose = renderForm();
 
-		await fireEvent.click(screen.getByRole("button", { name: "Close" }));
+		await fireEvent.click(
+			within(screen.getByRole("dialog")).getByRole("button", { name: "Close" }),
+		);
 		await fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
 		expect(onClose).toHaveBeenCalledTimes(2);
@@ -141,17 +149,19 @@ describe("ModelForm as a modal dialog", () => {
 	it("wraps Tab from the last control to the first, and Shift+Tab back", async () => {
 		renderForm();
 		await waitFor(() => expect(dialog()).toHaveFocus());
-		const close = screen.getByRole("button", { name: "Close" });
-		const cancel = screen.getByRole("button", { name: "Cancel" });
+		const close = within(screen.getByRole("dialog")).getByRole("button", {
+			name: "Close",
+		});
+		const save = screen.getByRole("button", { name: "Save Changes" });
 
-		cancel.focus();
+		save.focus();
 		const forward = pressKey("Tab");
 		expect(forward.defaultPrevented).toBe(true);
 		expect(close).toHaveFocus();
 
 		const backward = pressKey("Tab", { shiftKey: true });
 		expect(backward.defaultPrevented).toBe(true);
-		expect(cancel).toHaveFocus();
+		expect(save).toHaveFocus();
 	});
 
 	it("wraps Shift+Tab pressed on the dialog itself, where focus starts, to the last control", async () => {
@@ -161,7 +171,7 @@ describe("ModelForm as a modal dialog", () => {
 		const event = pressKey("Tab", { shiftKey: true });
 
 		expect(event.defaultPrevented).toBe(true);
-		expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus();
+		expect(screen.getByRole("button", { name: "Save Changes" })).toHaveFocus();
 	});
 
 	it("pulls focus that has left the dialog back to its first control", async () => {
@@ -174,7 +184,9 @@ describe("ModelForm as a modal dialog", () => {
 		const event = pressKey("Tab");
 
 		expect(event.defaultPrevented).toBe(true);
-		expect(screen.getByRole("button", { name: "Close" })).toHaveFocus();
+		expect(
+			within(screen.getByRole("dialog")).getByRole("button", { name: "Close" }),
+		).toHaveFocus();
 	});
 
 	it("cancels the Escape key it closes on", () => {

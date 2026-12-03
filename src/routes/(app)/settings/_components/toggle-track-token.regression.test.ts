@@ -20,34 +20,14 @@ function readComponent(fileName: string): string {
 	return readFileSync(join(settingsComponentsDir, fileName), "utf-8");
 }
 
-const handRolledSites: Array<{ file: string; label: string }> = [
-	{
-		file: "ModelForm.svelte",
-		label: "ModelForm.svelte (model enabled toggle)",
-	},
-];
-
 const migratedSites: Array<{ file: string; label: string }> = [
+	{ file: "ModelForm.svelte", label: "ModelForm.svelte" },
 	{
 		file: "SettingsAdminSystemPane.svelte",
 		label: "SettingsAdminSystemPane.svelte",
 	},
 	{ file: "ProviderList.svelte", label: "ProviderList.svelte" },
 ];
-
-describe("Hand-rolled toggle off-state track uses a defined token", () => {
-	for (const { file, label } of handRolledSites) {
-		it(`${label}: no bg-surface-secondary remains`, () => {
-			expect(readComponent(file)).not.toContain("bg-surface-secondary");
-		});
-
-		it(`${label}: track uses bg-border and keeps peer-checked:bg-accent`, () => {
-			expect(readComponent(file)).toMatch(
-				/bg-border[^"]*peer-checked:bg-accent/,
-			);
-		});
-	}
-});
 
 describe("Migrated toggles use the shared switch", () => {
 	for (const { file, label } of migratedSites) {
