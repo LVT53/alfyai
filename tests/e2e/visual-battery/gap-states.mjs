@@ -322,7 +322,17 @@ add("shell-toast-error", "full", async (h) => {
 	await h.ready(h.id("toast-entry"), 8000);
 });
 add("shell-signed-out", "out", async (h) => {
-	await h.goto("/");
+	const [landingNote] = await Promise.all([
+		h.page.waitForResponse(
+			(response) =>
+				new URL(response.url()).pathname === "/api/campaigns/feature-note",
+		),
+		h.goto("/"),
+	]);
+	if (!landingNote.ok())
+		throw new Error(
+			`The signed-in landing check returned ${landingNote.status()}`,
+		);
 	await h.context.addCookies([
 		{
 			name: "session",
@@ -330,7 +340,15 @@ add("shell-signed-out", "out", async (h) => {
 			url: h.page.url(),
 		},
 	]);
-	await h.page.keyboard.press("ControlOrMeta+k");
+	const [search] = await Promise.all([
+		h.page.waitForResponse(
+			(response) =>
+				new URL(response.url()).pathname === "/api/workspace-search",
+		),
+		h.page.keyboard.press("ControlOrMeta+k"),
+	]);
+	if (search.status() !== 401)
+		throw new Error(`The expired search returned ${search.status()}`);
 	await h.ready(h.id("session-expired-notice"), 15000);
 });
 
