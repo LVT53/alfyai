@@ -436,7 +436,7 @@ $effect(() => {
 					<ul class="list" data-kit>
 						{#each helpers as helper (helper.id)}
 							{@const label = helperLabel(helper)}
-							<li class="list-row helper-row">
+							<li class="list-row list-row--with-action">
 								<div class="list-main list-main--static">
 									<span class="list-lead"><Sparkles size={18} strokeWidth={1.75} aria-hidden="true" /></span>
 									<div class="list-text">
@@ -445,7 +445,7 @@ $effect(() => {
 									</div>
 								</div>
 								<div class="list-trail">
-									<button type="button" class="btn-secondary btn-sm" aria-label={$t("skills.makeMineA11y", { name: label.displayName })} onclick={() => makeVersion(helper)}>
+									<button type="button" class="btn-secondary btn-sm btn-wrap" aria-label={$t("skills.makeMineA11y", { name: label.displayName })} onclick={() => makeVersion(helper)}>
 										{$t("skills.makeMine")}
 									</button>
 								</div>
@@ -577,34 +577,10 @@ $effect(() => {
 		margin-block-end: var(--space-xl);
 	}
 
-	.helper-row .list-trail {
-		padding-inline-end: var(--space-sm);
-	}
-
-	.helper-row .btn-secondary {
-		white-space: normal;
-		overflow-wrap: anywhere;
-		hyphens: auto;
-	}
-
 	.skills-policy-grid:not(.hidden) {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
 		gap: var(--space-sm);
 	}
 
-	@container (max-width: 420px) {
-		.helper-row {
-			flex-wrap: wrap;
-		}
-
-		.helper-row .list-main {
-			flex-basis: 100%;
-		}
-
-		.helper-row .list-trail {
-			margin-inline-start: 62px;
-			padding-block-end: var(--space-sm);
-		}
-	}
 </style>

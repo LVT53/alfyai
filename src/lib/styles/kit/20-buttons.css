@@ -242,3 +242,9 @@
 		min-height: 44px;
 	}
 }
+
+.btn-wrap {
+	white-space: normal;
+	overflow-wrap: anywhere;
+	hyphens: auto;
+}
