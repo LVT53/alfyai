@@ -39,8 +39,8 @@ function press() {
 
 <button
 	type="button"
-	class="voice-play"
-	class:on={playing}
+	class="btn-icon btn-touch voice-play"
+	class:is-on={playing}
 	aria-label={playing ? pauseLabel : label}
 	onclick={press}
 >
@@ -55,38 +55,7 @@ function press() {
 
 <style>
 	.voice-play {
-		display: inline-flex;
 		flex: none;
-		align-items: center;
-		justify-content: center;
-		width: 32px;
-		height: 32px;
-		padding: 0;
-		border: 1px solid var(--border-default);
-		border-radius: 50%;
-		background: var(--surface-elevated);
-		color: var(--icon-primary);
-		cursor: pointer;
-		transition:
-			background-color var(--duration-standard) var(--ease-out),
-			border-color var(--duration-standard) var(--ease-out),
-			color var(--duration-standard) var(--ease-out);
-	}
-
-	.voice-play:hover {
-		border-color: var(--accent);
-		color: var(--accent);
-	}
-
-	.voice-play.on {
-		border-color: var(--accent);
-		background: var(--accent);
-		color: var(--accent-contrast);
-	}
-
-	.voice-play:focus-visible {
-		outline: 2px solid var(--border-focus);
-		outline-offset: 2px;
 	}
 
 	/* A phone's finger: the same look in a 44 px target. */
@@ -96,7 +65,6 @@ function press() {
 		}
 
 		.voice-play::after {
-			content: "";
 			position: absolute;
 			inset: -6px;
 		}

@@ -181,7 +181,7 @@ function confirmDelete() {
 			</button>
 
 			{#if conversationId}
-				<button type="button" class="header-title" bind:this={titleTrigger}
+				<button type="button" class="btn-ghost btn-sm btn-touch header-title" bind:this={titleTrigger}
 					aria-label={$t('header.chatMenu')}
 					aria-describedby={titleDescriptionId}
 					aria-haspopup="menu" aria-expanded={menuOpen}
@@ -310,28 +310,8 @@ function confirmDelete() {
 	.header-incognito-armed { color: var(--accent-text); }
 
 	.header-title {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		justify-content: center;
 		justify-self: center;
 		max-width: 100%;
-		min-height: 44px;
-		padding-inline: 8px;
-		gap: 2px;
-		border-radius: var(--radius-md);
-		color: var(--text-primary);
-		cursor: pointer;
-		transition: background-color var(--duration-micro) var(--ease-out);
-	}
-
-	.header-title:hover {
-		background: var(--surface-hover);
-	}
-
-	.header-title:focus-visible {
-		outline: 2px solid var(--focus-ring);
-		outline-offset: 2px;
 	}
 
 	.header-project {

@@ -56,7 +56,7 @@ function describe(key: string): string {
 					<div class="voice-base" data-selected={selected === voice.key ? "" : undefined}>
 						<button
 							type="button"
-							class="voice-base-pick"
+							class="list-main voice-base-pick"
 							aria-pressed={selected === voice.key}
 							onclick={() => onSelect(voice.key)}
 						>
@@ -121,20 +121,7 @@ function describe(key: string): string {
 		flex: 1;
 		flex-direction: column;
 		align-items: flex-start;
-		min-width: 0;
-		padding: 4px 6px 4px 8px;
-		border: 0;
-		border-radius: calc(var(--radius-md) - 4px);
-		background: transparent;
-		color: var(--text-primary);
-		font-family: var(--font-sans);
 		text-align: left;
-		cursor: pointer;
-	}
-
-	.voice-base-pick:focus-visible {
-		outline: 2px solid var(--border-focus);
-		outline-offset: 1px;
 	}
 
 	.voice-base-name {
@@ -154,7 +141,6 @@ function describe(key: string): string {
 		}
 
 		.voice-base-pick {
-			min-height: 44px;
 			justify-content: center;
 		}
 	}

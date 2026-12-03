@@ -90,7 +90,7 @@ function reset() {
 		{#if moved}
 			<button
 				type="button"
-				class="voice-knob-reset"
+				class="btn-icon btn-sm btn-touch voice-knob-reset"
 				aria-label={$t("readAloud.editor.reset", { knob: name })}
 				onclick={reset}
 			>
@@ -153,27 +153,6 @@ function reset() {
 
 	.voice-knob-reset {
 		flex: none;
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 24px;
-		height: 24px;
-		padding: 0;
-		border: 0;
-		border-radius: 6px;
-		background: transparent;
-		color: var(--icon-muted);
-		cursor: pointer;
-		transition: color var(--duration-standard) var(--ease-out);
-	}
-
-	.voice-knob-reset:hover {
-		color: var(--accent);
-	}
-
-	.voice-knob-reset:focus-visible {
-		outline: 2px solid var(--border-focus);
-		outline-offset: 1px;
 	}
 
 	.voice-knob-word {

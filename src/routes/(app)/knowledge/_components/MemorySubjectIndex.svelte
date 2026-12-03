@@ -96,7 +96,7 @@ function openEntry(entry: Entry, button: HTMLButtonElement) {
   <form class="memory-search memory-subjects-search" onsubmit={(event) => { event.preventDefault(); onSearch(); }} role="search"><Search size={17} strokeWidth={1.8} aria-hidden="true"/><input type="search" data-memory-search aria-label={$t("memorySubjects.search")} placeholder={$t("memorySubjects.search")} bind:value={query} oninput={onSearch}/></form>
   <button class="btn-secondary memory-button memory-subjects-add" type="button" data-memory-add aria-label={$t("memoryNew.add")} onclick={onAdd} {disabled}><Plus size={16} strokeWidth={1.8} aria-hidden="true"/>{$t("memorySubjects.add")}</button>
   {#if !searching && index && index.currentCount > 0}
-   <button class="memory-overview-row" type="button" data-memory-overview onclick={onOpenOverview}>
+   <button class="list-main memory-overview-row" type="button" data-memory-overview onclick={onOpenOverview}>
     <span class="memory-overview-mark"><Sparkle size={16} strokeWidth={1.8} aria-hidden="true"/></span>
     <span class="memory-overview-copy"><span class="memory-overview-title">{$t(scopeValue === "personal" ? "memorySubjects.overviewPersonal" : "memorySubjects.overviewProject")}</span><span class="memory-overview-hint">{$t("memorySubjects.overviewHint")}</span></span>
     <ChevronRight size={16} strokeWidth={1.8} class="memory-overview-chevron" aria-hidden="true"/>
@@ -107,7 +107,7 @@ function openEntry(entry: Entry, button: HTMLButtonElement) {
   {#if loading && !page}<p class="memory-empty" role="status">{$t("memoryNew.loading")}</p>
   {:else if page?.rows.length}
    <div class="memory-list-caption"><span>{$t("memoryNew.remembered")}</span><span>{page.total}</span></div>
-   <div class="memory-rows">{#each page.rows as row (`${row.ref.generation}:${row.ref.rowId}`)}<button class="memory-row" type="button" data-memory-row={row.ref.rowId} onclick={(event) => onOpen(row, event.currentTarget)}><span class="memory-row-copy"><span class="memory-row-text">{row.text}</span>{#if row.updatedAt}<time datetime={row.updatedAt}>{date(row.updatedAt)}</time>{/if}</span><ChevronRight size={16} strokeWidth={1.8} class="memory-row-chevron" aria-hidden="true"/></button>{/each}</div>
+   <div class="memory-rows">{#each page.rows as row (`${row.ref.generation}:${row.ref.rowId}`)}<button class="list-main memory-row" type="button" data-memory-row={row.ref.rowId} onclick={(event) => onOpen(row, event.currentTarget)}><span class="memory-row-copy"><span class="memory-row-text">{row.text}</span>{#if row.updatedAt}<time datetime={row.updatedAt}>{date(row.updatedAt)}</time>{/if}</span><ChevronRight size={16} strokeWidth={1.8} class="memory-row-chevron" aria-hidden="true"/></button>{/each}</div>
    {#if page.nextCursor}<div class="memory-more"><button type="button" class="btn-secondary memory-button" onclick={onMore} disabled={loading}>{$t("memoryNew.more")}</button></div>{/if}
   {:else if page}<div class="memory-empty"><h3>{$t("memoryNew.noResults")}</h3><button type="button" class="btn-secondary memory-button" onclick={() => { query = ""; onSearch(); }}>{$t("memoryNew.clearSearch")}</button></div>{/if}
  {:else if !index}
@@ -118,14 +118,14 @@ function openEntry(entry: Entry, button: HTMLButtonElement) {
   <div class="memory-subjects-body">
    <nav class="memory-subject-index" aria-label={$t("memorySubjects.subjects")}>
     {#each index.subjects as item (item.subject)}
-     <button type="button" class="memory-subject-row" class:memory-subject-current={opened === item.subject} aria-current={opened === item.subject ? "true" : undefined} data-memory-subject={item.subject} onclick={(event) => onOpenSubject(item.subject, event.currentTarget)}>
+     <button type="button" class="list-main memory-subject-row" class:memory-subject-current={opened === item.subject} aria-current={opened === item.subject ? "true" : undefined} data-memory-subject={item.subject} onclick={(event) => onOpenSubject(item.subject, event.currentTarget)}>
       <span class="memory-subject-head"><span class="memory-subject-name">{$t(subjectWordKey(item.subject))}</span> {#if item.active}<span class="chip chip--tint" data-kit>{$t("memorySubjects.active")}</span>{/if}</span>
       <span class="memory-subject-count"><span aria-hidden="true">{item.count}</span><span class="sr-only">{$t("memorySubjects.entryCount", { count: item.count })}</span><ChevronRight size={14} strokeWidth={1.8} class="memory-subject-chevron" aria-hidden="true"/></span>
       <span class="memory-subject-preview">{item.preview}</span>
      </button>
     {/each}
     {#if index.earlier.count > 0}
-     <button type="button" class="memory-earlier-row memory-index-earlier" class:memory-subject-current={opened === "all"} aria-current={opened === "all" ? "true" : undefined} data-memory-subject="all" onclick={(event) => onOpenSubject("all", event.currentTarget)}>
+     <button type="button" class="list-main memory-earlier-row memory-index-earlier" class:memory-subject-current={opened === "all"} aria-current={opened === "all" ? "true" : undefined} data-memory-subject="all" onclick={(event) => onOpenSubject("all", event.currentTarget)}>
       <ChevronRight size={14} strokeWidth={2} class="memory-earlier-caret" aria-hidden="true"/>
       <span class="memory-earlier-copy"><span class="memory-earlier-title">{$t("memorySubjects.earlier")} <span class="memory-earlier-dot">·</span> <span class="memory-earlier-count">{index.earlier.count}</span></span> {#if index.earlier.preview.length}<span class="memory-earlier-preview">{index.earlier.preview.join(", ")}</span>{/if}</span>
      </button>

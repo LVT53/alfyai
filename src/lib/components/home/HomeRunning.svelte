@@ -13,7 +13,7 @@ const elapsed = $derived(
 );
 </script>
 
-<a class="running-line" href={`/chat/${running.conversationId}`} data-testid="home-running-line"
+<a class="list-main running-line" href={`/chat/${running.conversationId}`} data-testid="home-running-line"
 	aria-label={`${running.title}, ${running.phase}, ${$t('home.runningProgress', { percent: running.progressPercent })}, ${elapsed}`}>
 	<LoaderCircle class="running-spinner" size={16} aria-hidden="true" />
 	<span class="running-title">{running.title}</span>
@@ -31,17 +31,7 @@ const elapsed = $derived(
 	.running-line {
 		display: flex;
 		align-items: center;
-		min-width: 0;
-		gap: 10px;
-		min-height: 40px;
-		padding: 0 12px;
-		border-radius: var(--radius-control);
-		font-size: var(--text-sm);
-		color: var(--text-primary);
-		text-decoration: none;
 	}
-
-	.running-line:hover { background: var(--surface-hover); }
 	.running-line :global(.running-spinner) { flex: none; color: var(--accent); animation: spin 1s linear infinite; }
 	.running-title, .running-phase { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 	.running-title { flex-shrink: 1; font-weight: 600; }
@@ -51,7 +41,6 @@ const elapsed = $derived(
 	.running-line .progress-bar { display: block; }
 	@keyframes spin { to { rotate: 360deg; } }
 	@media (max-width: 767px) {
-		.running-line { min-height: 44px; padding-inline: 4px; gap: 8px; }
 		.running-line .progress { flex-basis: 32px; }
 	}
 	@media (prefers-reduced-motion: reduce) {

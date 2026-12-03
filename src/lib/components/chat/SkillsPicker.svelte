@@ -265,10 +265,6 @@ onMount(() => {
 		text-align: left;
 	}
 
-	.skills-picker__row--selected {
-		background: color-mix(in srgb, var(--accent) 13%, transparent);
-	}
-
 	.skills-picker__radio {
 		flex: 0 0 auto;
 		width: 1rem;
@@ -279,7 +275,7 @@ onMount(() => {
 		box-shadow: inset 0 0 0 3px var(--surface-page);
 	}
 
-	.skills-picker__row--selected .skills-picker__radio {
+	.is-selected .skills-picker__radio {
 		border-color: var(--accent);
 		background: var(--accent);
 	}

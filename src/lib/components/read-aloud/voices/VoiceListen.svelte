@@ -165,7 +165,7 @@ function onWordsKey(event: KeyboardEvent) {
 	{#if useOwnWords}
 		<input
 			bind:this={wordsField}
-			class="voice-listen-words"
+			class="input voice-listen-words"
 			type="text"
 			maxlength={OWN_WORDS_MAX}
 			value={words}
@@ -268,18 +268,6 @@ function onWordsKey(event: KeyboardEvent) {
 	.voice-listen-words {
 		width: 100%;
 		min-height: 40px;
-		padding: 8px 10px;
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-md);
-		background: var(--surface-page);
-		color: var(--text-primary);
-		font-family: var(--font-sans);
-		font-size: 13.5px;
-	}
-
-	.voice-listen-words:focus-visible {
-		outline: 2px solid var(--border-focus);
-		outline-offset: 1px;
 	}
 
 	.voice-listen-switches {
@@ -298,9 +286,6 @@ function onWordsKey(event: KeyboardEvent) {
 	}
 
 	@media (max-width: 639px) {
-		.voice-listen-words {
-			font-size: 16px;
-		}
 
 		.voice-compare button {
 			min-height: 40px;
