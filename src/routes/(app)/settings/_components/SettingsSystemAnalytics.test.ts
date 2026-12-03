@@ -921,7 +921,7 @@ describe("SettingsSystemAnalytics (Phase B wave B3)", () => {
 			);
 		});
 
-		await fireEvent.change(getByLabelText("Model"), {
+		await fireEvent.change(getByLabelText("Model", { selector: "select" }), {
 			target: { value: "model-active" },
 		});
 
