@@ -413,6 +413,83 @@ test.describe("Alfy's change lands where the reader can see it", () => {
 		}
 	});
 
+	test("toolbar Undo and Redo keep a reader move across an Alfy landing", async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 1440, height: 900 });
+		const scene = await open(page);
+		try {
+			const position = async (id: string) =>
+				(await storedBoard(scene.artifactId)).nodes.find(
+					(node) => node.id === id,
+				)?.position;
+			const dinnerBefore = await position(DINNER);
+			const dinner = await nodeBox(page, DINNER);
+			await dragBetween(
+				page,
+				{ x: dinner.x + 8, y: dinner.y + 8 },
+				{ x: dinner.x + 52, y: dinner.y + 38 },
+			);
+			await savedStatus(page);
+			const readerMove = await position(DINNER);
+			expect(readerMove).not.toEqual(dinnerBefore);
+
+			const museumAfter = { x: 470, y: 80 };
+			const planAfter = { x: 480, y: 350 };
+			await askAlfy(page, scene.artifactId, [
+				{ op: "move", id: MUSEUM, to: museumAfter },
+				{ op: "move", id: PLAN, to: planAfter },
+			]);
+			await landed(page);
+			await expect(bar(page)).toContainText("Alfy changed 2 blocks");
+			const undo = page.getByTestId("canvas-undo");
+			const redo = page.getByTestId("canvas-redo");
+			await expect(undo).toBeEnabled();
+			await undo.click();
+			await expect.poll(() => position(DINNER)).toEqual(dinnerBefore);
+			expect(await position(MUSEUM)).toEqual(museumAfter);
+			expect(await position(PLAN)).toEqual(planAfter);
+			await redo.click();
+			await expect.poll(() => position(DINNER)).toEqual(readerMove);
+			expect(await position(MUSEUM)).toEqual(museumAfter);
+			expect(await position(PLAN)).toEqual(planAfter);
+		} finally {
+			await scene.cleanup();
+		}
+	});
+
+	test("toolbar drops a move on a block Alfy touched", async ({ page }) => {
+		await page.setViewportSize({ width: 1440, height: 900 });
+		const scene = await open(page);
+		try {
+			const dinner = await nodeBox(page, DINNER);
+			await dragBetween(
+				page,
+				{ x: dinner.x + 8, y: dinner.y + 8 },
+				{ x: dinner.x + 52, y: dinner.y + 38 },
+			);
+			await savedStatus(page);
+			const undo = page.getByTestId("canvas-undo");
+			await expect(undo).toBeEnabled();
+			const dinnerAfter = { x: 510, y: 210 };
+			await askAlfy(
+				page,
+				scene.artifactId,
+				[{ op: "move", id: DINNER, to: dinnerAfter }],
+				"Moved dinner",
+			);
+			await landed(page);
+			await expect(bar(page)).toContainText("Moved dinner");
+			await expect(undo).toBeDisabled();
+			const saved = await storedBoard(scene.artifactId);
+			expect(saved.nodes.find(({ id }) => id === DINNER)?.position).toEqual(
+				dinnerAfter,
+			);
+		} finally {
+			await scene.cleanup();
+		}
+	});
+
 	test("on a phone the board changes bar shows its short title and 44px actions", async ({
 		page,
 	}) => {

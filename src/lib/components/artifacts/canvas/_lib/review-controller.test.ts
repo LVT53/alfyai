@@ -407,7 +407,10 @@ describe("a call of Alfy's on this board", () => {
 			versions: [],
 			comments: [],
 		});
-		host.adopt.mockReturnValue(after);
+		host.adopt.mockReturnValue({
+			body: after,
+			revision: { before: sampleBoard(), after },
+		});
 		controller.onActivity(call(), { settledAtMount: null, ready: true });
 		controller.onActivity(settled(), { settledAtMount: null, ready: true });
 		controller.onActivity(settled(), { settledAtMount: null, ready: true });
@@ -425,7 +428,10 @@ describe("a call of Alfy's on this board", () => {
 			versions: [],
 			comments: [],
 		});
-		host.adopt.mockReturnValue(landed(sampleBoard(), MOVE));
+		host.adopt.mockReturnValue({
+			body: landed(sampleBoard(), MOVE),
+			revision: { before: sampleBoard(), after: landed(sampleBoard(), MOVE) },
+		});
 		controller.onActivity(settled(), { settledAtMount: null, ready: true });
 		expect(controller.arranging?.label).toBe("Planned Sunday");
 		await vi.advanceTimersByTimeAsync(ARRANGING_MIN_MS + 50);
@@ -448,7 +454,10 @@ describe("a call of Alfy's on this board", () => {
 			versions: [],
 			comments: [],
 		});
-		host.adopt.mockReturnValue(landed(sampleBoard(), MOVE));
+		host.adopt.mockReturnValue({
+			body: landed(sampleBoard(), MOVE),
+			revision: { before: sampleBoard(), after: landed(sampleBoard(), MOVE) },
+		});
 		controller.onActivity(settled(), { settledAtMount: null, ready: false });
 		await vi.advanceTimersByTimeAsync(10);
 		expect(api.fetchArtifact).not.toHaveBeenCalled();

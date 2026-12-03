@@ -620,7 +620,10 @@ test.describe("comments on the Canvas", () => {
 		await sheet.getByRole("textbox").fill("On my phone");
 		await sheet.locator("button[type='submit']").click();
 		await expect(cards(page)).toHaveCount(1);
-		await sheet.getByRole("button", { name: "Close" }).click();
+		await expect(sheet).toContainText(
+			"Your own notes on this board. Alfy does not read them.",
+		);
+		await sheet.getByTestId("board-notes-close").click();
 		await expect(sheet).toHaveCount(0);
 
 		await expect(pinsOf(page)).toHaveCount(1);

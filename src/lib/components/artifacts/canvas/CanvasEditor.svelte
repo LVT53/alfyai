@@ -93,6 +93,7 @@ import type {
 	toggleComments,
 } from "./_lib/comments-controller.svelte";
 import type {
+	AdoptedBoard,
 	CanvasReviewController,
 	changeLayerProps,
 	ReviewHost,
@@ -485,11 +486,12 @@ async function refreshBlock(
  * bookkeeping are taken here, at once; the drawing (a landing) follows, and a second
  * one waits for the first.
  */
-function adoptBoard(detail: ArtifactDetailResponse): CanvasBody | null {
+function adoptBoard(detail: ArtifactDetailResponse): AdoptedBoard | null {
 	try {
 		const stored = detail.artifact.body;
 		const read = normalizeCanvasBody(stored?.trim() ? JSON.parse(stored) : {});
 		const serverJson = boardJson(read.body);
+		const revision = { before: savedJson, after: serverJson };
 		// A step still inside the board's settle delay is the reader's too: it is
 		// settled before anything is judged, so a landing never draws over it.
 		const live = boardApi?.flush();
@@ -536,7 +538,7 @@ function adoptBoard(detail: ArtifactDetailResponse): CanvasBody | null {
 			onDirtyChange?.(true);
 			autosave.schedule(latestJson);
 		}
-		return drawn;
+		return { body: drawn, revision };
 	} catch {
 		// A body that will not read is left to the next load.
 		return null;
@@ -554,7 +556,7 @@ function adoptServerBoard(detail: ArtifactDetailResponse): void {
 	const next = adoptBoard(detail);
 	if (!next) return;
 	void ensureReview().then((controller) =>
-		controller ? controller.landChange(next) : boardApi?.land(next),
+		controller ? controller.landChange(next.body, { revision: next.revision }) : boardApi?.land(next.body),
 	);
 }
 

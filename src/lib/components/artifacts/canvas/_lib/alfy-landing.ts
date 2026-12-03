@@ -21,6 +21,8 @@
 import { tick } from "svelte";
 import { type BoardDelta, diffBoards } from "$lib/shared/artifacts/board-diff";
 import type { CanvasBody, Pt } from "$lib/shared/artifacts/canvas";
+import type { BoardHistoryReplay } from "./board-history";
+import { type BoardRevision, replayBoardHistory } from "./board-history-replay";
 
 /** The glide of a block to its new place. */
 export const MOVE_MS = 620;
@@ -49,6 +51,7 @@ export interface LandingPlan {
 	final: CanvasBody;
 	moves: LandingMove[];
 	delta: BoardDelta;
+	revision: BoardRevision;
 	/** What to ring: every block the change touched, and every one a `highlight` op pointed at, that is on the new board. */
 	touched: string[];
 }
@@ -85,6 +88,7 @@ export function planLanding(
 		final: after,
 		moves: delta.movedNodes.map((move) => ({ ...move })),
 		delta,
+		revision: { before, after },
 		touched,
 	};
 }
@@ -92,7 +96,7 @@ export function planLanding(
 /** What a landing draws on: the board component's own surface, nothing else. */
 export interface LandingPort {
 	/** Replaces the blocks, the arrows and the marks at once. It is not a step of the reader's. */
-	land(body: CanvasBody): void;
+	land(body: CanvasBody, replay?: BoardHistoryReplay | "frame"): void;
 	/** Puts blocks at these positions (each in its own space); nothing else changes. */
 	place(positions: ReadonlyMap<string, Pt>): void;
 	/** A landing is drawing: the reader's gestures and steps wait until it lets go. */
@@ -100,6 +104,7 @@ export interface LandingPort {
 }
 
 export interface LandingOptions {
+	revision?: BoardRevision;
 	/** No glide: the board lands at once. */
 	reducedMotion: boolean;
 	/** True when this landing has been overtaken (the board was replaced): it stops drawing. */
@@ -154,14 +159,15 @@ export async function runLanding(
 	const now = options.now ?? (() => performance.now());
 	const frame =
 		options.frame ?? ((callback) => requestAnimationFrame(callback));
+	const replay = replayBoardHistory(options.revision ?? plan.revision);
 	port.hold(true);
 	try {
 		if (options.reducedMotion || plan.moves.length === 0) {
 			// Nothing to glide (or told not to): the board lands as it is.
-			port.land(plan.final);
+			port.land(plan.final, replay);
 			return;
 		}
-		port.land(plan.structural);
+		port.land(plan.structural, "frame");
 		await tick();
 		if (options.aborted?.()) return;
 		await glide(port, plan.moves, {
@@ -170,7 +176,7 @@ export async function runLanding(
 			aborted: options.aborted,
 		});
 		if (options.aborted?.()) return;
-		port.land(plan.final);
+		port.land(plan.final, replay);
 	} finally {
 		port.hold(false);
 	}

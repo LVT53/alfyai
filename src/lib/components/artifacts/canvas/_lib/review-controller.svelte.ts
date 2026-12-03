@@ -62,6 +62,7 @@ import {
 	planLanding,
 	runLanding,
 } from "./alfy-landing";
+import type { BoardRevision } from "./board-history-replay";
 import type { BoardLayerApi } from "./board-layers";
 import { nodeWords } from "./comments";
 
@@ -81,6 +82,8 @@ type WriteResult =
 
 /** What a write of the reader's own is checked against: the version and body hash the editor last saw. */
 export type WriteGuard = { version: number | null; bodyHash: string | null };
+
+export type AdoptedBoard = { body: CanvasBody; revision: BoardRevision };
 
 export interface ReviewHost {
 	artifactId: string;
@@ -103,7 +106,7 @@ export interface ReviewHost {
 	 * hash as its own, and answers the board to draw, or null when there is
 	 * nothing to draw (the reader's own save seen early, or a conflict it has said so about).
 	 */
-	adopt: (detail: ArtifactDetailResponse) => CanvasBody | null;
+	adopt: (detail: ArtifactDetailResponse) => AdoptedBoard | null;
 	/** Opens History on the board: where the notice for an Undo that cannot be done points. */
 	openHistory: () => void;
 	/** The number the chat's card, the list row and the count button show. */
@@ -290,19 +293,23 @@ export class CanvasReviewController {
 	/** Draws the board the server holds and shows what is waiting. */
 	landChange(
 		next: CanvasBody,
-		options: { highlight?: readonly string[] } = {},
+		options: { highlight?: readonly string[]; revision?: BoardRevision } = {},
 	): Promise<void> {
-		return this.#enqueue(() => this.#landChange(next, options.highlight ?? []));
+		return this.#enqueue(() =>
+			this.#landChange(next, options.highlight ?? [], options.revision),
+		);
 	}
 
 	async #landChange(
 		next: CanvasBody,
 		highlight: readonly string[],
+		revision?: BoardRevision,
 	): Promise<void> {
 		const board = this.#host.board();
 		if (!board) return;
 		const plan = planLanding(board.current(), next, highlight);
 		await runLanding(board, plan, {
+			revision,
 			reducedMotion: prefersReducedMotion(),
 			aborted: () => this.#host.board() !== board,
 		});
@@ -320,10 +327,11 @@ export class CanvasReviewController {
 	async settleActivity(
 		activity: DocumentAlfyActivity,
 		next: CanvasBody | null,
+		revision?: BoardRevision,
 	): Promise<void> {
 		const highlight = highlightedByOps(acceptedCanvasOps(activity));
 		this.#showRefusal(activity, this.#host.board()?.current() ?? null);
-		if (next) await this.landChange(next, { highlight });
+		if (next) await this.landChange(next, { highlight, revision });
 		else if (highlight.length > 0) this.#ring(highlight);
 		await this.endArranging();
 	}
@@ -678,7 +686,7 @@ export class CanvasReviewController {
 			await this.endArranging();
 			return;
 		}
-		let next: CanvasBody | null = null;
+		let next: AdoptedBoard | null = null;
 		if (activity.appliedCount > 0) {
 			try {
 				next = this.#host.adopt(
@@ -688,7 +696,7 @@ export class CanvasReviewController {
 				// Not read: it is drawn by the next read of the artifact.
 			}
 		}
-		await this.settleActivity(activity, next);
+		await this.settleActivity(activity, next?.body ?? null, next?.revision);
 	}
 
 	/** Ctrl/Cmd+Alt+Z takes Alfy's change back, and +Shift puts it back: the Document's chord, and never the reader's own undo. */
