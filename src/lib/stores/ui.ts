@@ -150,14 +150,19 @@ export const sidebarCollapsed = writable<boolean>(
  * nothing on screen but lets the reader's press on that rail stand.
  */
 export const sidebarFoldedForPanel = writable<boolean>(false);
+export const sidebarDockWidthLimit = writable(Number.POSITIVE_INFINITY);
 let sidebarFoldDismissed = false;
 let sidebarFoldNeeded = false;
 
 /** The chat page says whether its docked panel needs the sidebar's room right now. */
-export function setSidebarFoldNeeded(needed: boolean): void {
+export function setSidebarFoldNeeded(
+	needed: boolean,
+	widthLimit = Number.POSITIVE_INFINITY,
+): void {
+	sidebarDockWidthLimit.set(widthLimit);
 	sidebarFoldNeeded = needed;
-	// The panel went, or fits: the next squeeze folds the sidebar again.
-	if (!needed) sidebarFoldDismissed = false;
+	// Closing the dock ends the explicit choice to keep the sidebar open.
+	if (!needed && !Number.isFinite(widthLimit)) sidebarFoldDismissed = false;
 	sidebarFoldedForPanel.set(needed && !sidebarFoldDismissed);
 }
 
@@ -176,6 +181,13 @@ export function toggleSidebarCollapsed(): void {
 		return;
 	}
 	sidebarCollapsed.set(true);
+}
+
+/** A manual width change keeps the open sidebar in place for this dock session. */
+export function resizeSidebar(width: number): void {
+	const limit = get(sidebarDockWidthLimit);
+	if (Number.isFinite(limit)) sidebarFoldDismissed = true;
+	sidebarWidth.set(clampSidebarWidth(Math.min(width, limit)));
 }
 
 function readProjectFolderExpanded(): Record<string, boolean> {

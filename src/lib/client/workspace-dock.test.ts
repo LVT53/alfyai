@@ -24,15 +24,15 @@ describe("the docked panel's width", () => {
 	});
 
 	it("is never narrower than a panel can be used", () => {
-		// A 768 window cannot hold the floor and a usable panel: the panel keeps its minimum.
-		expect(dockedPanelWidth(950, 768)).toBe(440);
+		// At the dock breakpoint the chat keeps its floor and the divider still has room to move.
+		expect(dockedPanelWidth(950, 768)).toBe(404);
 		// And never more than the stage there is.
 		expect(dockedPanelWidth(950, 300)).toBe(300);
 	});
 
 	it("is spelled in CSS the same way, so the browser and the script cannot disagree", () => {
 		expect(dockedWidthCss(950)).toBe(
-			"max(min(440px, 100%), min(950px, 68%, calc(100% - 364px)))",
+			"max(min(320px, 100%), min(950px, 68%, calc(100% - 364px)))",
 		);
 	});
 });

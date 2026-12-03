@@ -895,15 +895,20 @@ describe("DocumentWorkspace", () => {
 				configurable: true,
 			});
 
-			await fireEvent.mouseDown(resizeHandle, { clientX: 500 });
-			document.dispatchEvent(
-				new MouseEvent("mousemove", { clientX: 400, bubbles: true }),
+			resizeHandle.setPointerCapture = vi.fn();
+			await fireEvent.pointerDown(resizeHandle, {
+				clientX: 500,
+				button: 0,
+				isPrimary: true,
+			});
+			resizeHandle.dispatchEvent(
+				new PointerEvent("pointermove", { clientX: 400, bubbles: true }),
 			);
 			await tick();
-			document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+			await fireEvent.pointerUp(resizeHandle);
 			await tick();
 
-			expect(askedWidth(desktopWorkspace)).toMatch(/\d+px/);
+			expect(askedWidth(desktopWorkspace)).toBe("600px");
 		});
 
 		it("resets the docked workspace width when the resize handle is double-clicked", async () => {
@@ -938,11 +943,16 @@ describe("DocumentWorkspace", () => {
 				configurable: true,
 			});
 
-			await fireEvent.mouseDown(resizeHandle, { clientX: 500 });
-			document.dispatchEvent(
-				new MouseEvent("mousemove", { clientX: 400, bubbles: true }),
+			resizeHandle.setPointerCapture = vi.fn();
+			await fireEvent.pointerDown(resizeHandle, {
+				clientX: 500,
+				button: 0,
+				isPrimary: true,
+			});
+			resizeHandle.dispatchEvent(
+				new PointerEvent("pointermove", { clientX: 400, bubbles: true }),
 			);
-			document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+			await fireEvent.pointerUp(resizeHandle);
 			await tick();
 			expect(askedWidth(desktopWorkspace)).not.toBe("950px");
 
@@ -984,16 +994,21 @@ describe("DocumentWorkspace", () => {
 				configurable: true,
 			});
 
-			await fireEvent.mouseDown(resizeHandle, { clientX: 500 });
-			document.dispatchEvent(
-				new MouseEvent("mousemove", { clientX: 1000, bubbles: true }),
+			resizeHandle.setPointerCapture = vi.fn();
+			await fireEvent.pointerDown(resizeHandle, {
+				clientX: 500,
+				button: 0,
+				isPrimary: true,
+			});
+			resizeHandle.dispatchEvent(
+				new PointerEvent("pointermove", { clientX: 1000, bubbles: true }),
 			);
 			await tick();
-			document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+			await fireEvent.pointerUp(resizeHandle);
 			await tick();
 
 			const width = parseInt(askedWidth(desktopWorkspace), 10);
-			expect(width).toBeGreaterThanOrEqual(620);
+			expect(width).toBe(320);
 		});
 
 		it("respects maximum width constraint during resize", async () => {
@@ -1028,12 +1043,17 @@ describe("DocumentWorkspace", () => {
 				configurable: true,
 			});
 
-			await fireEvent.mouseDown(resizeHandle, { clientX: 500 });
-			document.dispatchEvent(
-				new MouseEvent("mousemove", { clientX: 0, bubbles: true }),
+			resizeHandle.setPointerCapture = vi.fn();
+			await fireEvent.pointerDown(resizeHandle, {
+				clientX: 500,
+				button: 0,
+				isPrimary: true,
+			});
+			resizeHandle.dispatchEvent(
+				new PointerEvent("pointermove", { clientX: 0, bubbles: true }),
 			);
 			await tick();
-			document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+			await fireEvent.pointerUp(resizeHandle);
 			await tick();
 
 			const width = parseInt(askedWidth(desktopWorkspace), 10);

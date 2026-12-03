@@ -172,7 +172,7 @@ const guideDict = {
 			"Choose Search under New chat. Search shows your top match first. Narrow the results with the chips, or use a quick action before you type.",
 		"guide.entry.tidySidebar.name": "Tidy the sidebar",
 		"guide.entry.tidySidebar.line":
-			"Pin, drag into folders, or select many at once. In Recent, choose Show more to see older chats. On a phone, tap the chat title for its options.",
+			"On larger screens, drag the edge of the sidebar or Chat Artifacts to resize it. Pin chats, drag them into folders, or select many at once. In Recent, choose Show more to see older chats. On a phone, tap the chat title for its options.",
 		"guide.entry.incognito.name": "Incognito",
 		"guide.entry.incognito.line":
 			"A chat Alfy learns nothing from. Use the Incognito chip before your first message.",
@@ -367,7 +367,7 @@ const guideDict = {
 			"Válaszd az Új beszélgetés alatti Keresést. A legjobb találat kerül előre. A szűrőkkel szűkítheted a találatokat, gépelés előtt pedig gyorsműveletet választhatsz.",
 		"guide.entry.tidySidebar.name": "Rendezd az oldalsávot",
 		"guide.entry.tidySidebar.line":
-			"Rögzíts, húzz mappákba, vagy jelölj ki egyszerre többet. A Legutóbbiak alatt a Továbbiak régebbi beszélgetéseket mutat. Telefonon a beszélgetés címére koppintva nyithatod meg a beállításait.",
+			"Nagyobb képernyőn húzd az oldalsáv vagy a beszélgetés elemeit mutató panel szélét a szélesség módosításához. Rögzíts beszélgetéseket, húzd őket mappákba, vagy jelölj ki egyszerre többet. A Legutóbbiak alatt a Továbbiak régebbi beszélgetéseket mutat. Telefonon a beszélgetés címére koppintva nyithatod meg a beállításait.",
 		"guide.entry.incognito.name": "Inkognitó",
 		"guide.entry.incognito.line":
 			"Olyan beszélgetés, amiből Alfy semmit sem tanul. Az első üzenet előtt használd az Inkognitó kapcsolót.",
