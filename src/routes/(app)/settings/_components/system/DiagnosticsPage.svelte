@@ -12,6 +12,7 @@ import type {
 } from "$lib/client/api/admin-system-health";
 import { SURFACED_ADMIN_CONFIG_KEYS } from "$lib/config/admin-config-registry";
 import { t, type I18nKey } from "$lib/i18n";
+import { getHumanReadableToolNameKey } from "$lib/utils/tool-calls";
 import SettingsAdminRoutingRegions from "../SettingsAdminRoutingRegions.svelte";
 import SystemTabs from "./SystemTabs.svelte";
 import "./system.css";
@@ -70,6 +71,28 @@ const EFFECTIVE_CONFIG_RESOLVED_FROM_LABEL: Record<
 		"admin.effectiveConfig.models.resolvedFrom.admin_config_env",
 	unresolved: "admin.effectiveConfig.models.resolvedFrom.unresolved",
 };
+
+type Translate = (key: I18nKey, params?: Record<string, string | number>) => string;
+
+function toolName(name: string, translate: Translate) {
+	if (name === "document_extraction") return translate("admin.system.integrations.documentExtraction");
+	if (name === "map_route") return translate("admin.toolHealth.routePlanning");
+	if (name === "run_python") return translate("admin.toolHealth.calculation");
+	const key = getHumanReadableToolNameKey(name);
+	return key === "toolCalls.generic" ? name : translate(key);
+}
+
+function diagnosticDetail(detail: string | null, translate: Translate) {
+	if (!detail) return "—";
+	return detail.split(" · ").map((part) => {
+		if (part === "not configured") return translate("admin.toolHealth.status.unconfigured");
+		if (part === "not probed") return translate("admin.toolHealth.notChecked");
+		if (part.startsWith("connection count unavailable")) return translate("admin.toolHealth.noCount");
+		if (part.includes("ECONNREFUSED")) return translate("admin.toolHealth.refused");
+		const connected = /^(\d+) connected$/.exec(part);
+		return connected ? translate("admin.toolHealth.connectedCount", { count: connected[1] }) : part;
+	}).join(" · ");
+}
 
 function formatCheckedAt(iso: string): string {
 	if (!iso) return "";
@@ -195,7 +218,7 @@ const filteredEffectiveConfig = $derived.by(() => {
 						<tbody>
 							{#each toolHealth.tools as tool (tool.id)}
 								<tr data-testid={`tool-health-row-${tool.id}`}>
-									<td class="sys-td-primary sys-mono">{tool.tool === 'location' ? $t('connections.capability.location') : tool.tool}</td>
+									<td class="sys-td-primary sys-mono">{toolName(tool.tool, $t)}</td>
 									<td>{tool.backend === 'per-user connection' ? $t('admin.toolHealth.perPerson') : tool.backend}</td>
 									<td>
 										<span
@@ -206,12 +229,7 @@ const filteredEffectiveConfig = $derived.by(() => {
 										</span>
 									</td>
 									<td class="sys-num">{formatLatency(tool.latencyMs)}</td>
-									<td class="sys-xs" style="max-width: 28rem">{#if tool.detail?.includes('ECONNREFUSED')}{$t('admin.toolHealth.refused')}
-										{:else if tool.detail?.startsWith('connection count unavailable')}{$t('admin.toolHealth.noCount')}
-										{:else if tool.detail === 'not configured'}{$t('admin.toolHealth.status.unconfigured')}
-										{:else if tool.detail === 'not probed'}{$t('admin.toolHealth.notChecked')}
-										{:else if tool.connectedConnections !== null && tool.detail === `${tool.connectedConnections} connected`}{$t('admin.toolHealth.connectedCount', { count: String(tool.connectedConnections) })}
-										{:else}{tool.detail ?? '—'}{/if}</td>
+									<td class="sys-xs" style="max-width: 28rem">{diagnosticDetail(tool.detail, $t)}</td>
 									<td class="sys-xs sys-num">{formatCheckedAt(tool.checkedAt)}</td>
 								</tr>
 							{/each}
