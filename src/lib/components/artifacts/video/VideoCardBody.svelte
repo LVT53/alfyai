@@ -175,7 +175,7 @@ async function pressDownloadGif(close: () => void): Promise<void> {
 		<button
 			type="button"
 			role="menuitem"
-			class="take-card-menu-row"
+			class="menu-item"
 			data-testid="video-card-download"
 			disabled={!ready || !clip || gifBusy}
 			onclick={() => pressDownload(close)}
@@ -188,7 +188,7 @@ async function pressDownloadGif(close: () => void): Promise<void> {
 		<button
 			type="button"
 			role="menuitem"
-			class="take-card-menu-row"
+			class="menu-item"
 			data-testid="video-card-download-gif"
 			disabled={!ready || !clip || gifBusy}
 			aria-busy={gifBusy ? 'true' : undefined}
@@ -200,7 +200,7 @@ async function pressDownloadGif(close: () => void): Promise<void> {
 		<button
 			type="button"
 			role="menuitem"
-			class="take-card-menu-row"
+			class="menu-item"
 			data-testid="video-card-history"
 			title={$t('artifacts.video.card.historyUnavailable')}
 			disabled

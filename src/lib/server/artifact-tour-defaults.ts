@@ -65,8 +65,8 @@ export const ARTIFACT_TOUR_DEFAULTS: Record<
 					hu: "Mit tudsz benne csinálni",
 				},
 				body: {
-					en: "Type directly, tick off checklists, and add tables or tabs. Alfy's changes arrive highlighted, with Keep and Undo beside them.",
-					hu: "Írhatsz közvetlenül, kipipálhatod a listákat, és táblázatokat vagy füleket adhatsz hozzá. Alfy módosításai kiemelve érkeznek, mellettük a „Megtartom” és a „Visszavonom” gomb.",
+					en: "Type directly, tick off checklists, and add tables or tabs. Alfy's changes arrive highlighted. Choose Undo this change for a single change or Done to finish reviewing.",
+					hu: "Írhatsz közvetlenül, kipipálhatod a listákat, és táblázatokat vagy füleket adhatsz hozzá. Alfy módosításai kiemelve érkeznek. Egy módosításhoz válaszd a „Módosítás visszavonása” gombot, az áttekintés végén pedig a „Kész” gombot.",
 				},
 			},
 			{

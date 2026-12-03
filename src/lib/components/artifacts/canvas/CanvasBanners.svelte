@@ -35,93 +35,46 @@ let {
 </script>
 
 {#if missingBlocks.length > 0}
-	<div class="notice notice--warning" role="status" data-testid="canvas-export-missing">
-		<span>
+	<div class="notice notice--card notice--warning notice--compact" role="status" data-testid="canvas-export-missing">
+		<span class="notice-text">
 			{$t("artifacts.canvas.exportMissingPosters", {
 				count: missingBlocks.length,
 				names: missingBlocks.join(", "),
 			})}
 		</span>
-		<button type="button" class="notice__button" onclick={ondismissmissing}>
+		<button type="button" class="btn-secondary btn-sm" onclick={ondismissmissing}>
 			{$t("artifacts.canvas.dismiss")}
 		</button>
 	</div>
 {/if}
 {#if droppedCount > 0}
-	<div class="notice notice--warning" role="status" data-testid="canvas-dropped-notice">
-		<span>{$t("artifacts.canvas.blockDropped", { count: droppedCount })}</span>
-		<button type="button" class="notice__button" onclick={ondismiss}>
+	<div class="notice notice--card notice--warning notice--compact" role="status" data-testid="canvas-dropped-notice">
+		<span class="notice-text">{$t("artifacts.canvas.blockDropped", { count: droppedCount })}</span>
+		<button type="button" class="btn-secondary btn-sm" onclick={ondismiss}>
 			{$t("artifacts.canvas.dismiss")}
 		</button>
 	</div>
 {/if}
 {#if banner === "offline"}
-	<div class="notice notice--warning" role="alert" data-testid="canvas-offline">
-		<span>{$t("artifacts.canvas.offline")}</span>
+	<div class="notice notice--card notice--warning notice--compact" role="alert" data-testid="canvas-offline">
+		<span class="notice-text">{$t("artifacts.canvas.offline")}</span>
 	</div>
 {:else if banner === "failed"}
-	<div class="notice notice--warning" role="alert" data-testid="canvas-save-failed">
-		<span>{$t("artifacts.canvas.saveFailed")}</span>
-		<button type="button" class="notice__button" onclick={onretry}>
+	<div class="notice notice--card notice--warning notice--compact" role="alert" data-testid="canvas-save-failed">
+		<span class="notice-text">{$t("artifacts.canvas.saveFailed")}</span>
+		<button type="button" class="btn-secondary btn-sm" onclick={onretry}>
 			{$t("artifacts.canvas.retry")}
 		</button>
 	</div>
 {:else if banner === "conflict"}
-	<div class="notice notice--warning" role="alert" data-testid="canvas-conflict">
-		<span>{$t("artifacts.canvas.saveConflict")}</span>
-		<button type="button" class="notice__button" onclick={onreload}>
+	<div class="notice notice--card notice--warning notice--compact" role="alert" data-testid="canvas-conflict">
+		<span class="notice-text">{$t("artifacts.canvas.saveConflict")}</span>
+		<button type="button" class="btn-secondary btn-sm" onclick={onreload}>
 			{$t("artifacts.canvas.reload")}
 		</button>
 	</div>
 {:else if banner === "tooLarge"}
-	<div class="notice notice--warning" role="alert" data-testid="canvas-too-large">
-		<span>{$t("artifacts.canvas.tooLarge")}</span>
+	<div class="notice notice--card notice--warning notice--compact" role="alert" data-testid="canvas-too-large">
+		<span class="notice-text">{$t("artifacts.canvas.tooLarge")}</span>
 	</div>
 {/if}
-
-<style>
-	.notice {
-		display: flex;
-		align-items: center;
-		gap: var(--space-sm);
-		padding: 6px 10px;
-		border: 1px solid var(--border-default);
-		border-radius: 8px;
-		background: var(--surface-page);
-		box-shadow: var(--shadow-md);
-		color: var(--text-primary);
-		font-size: var(--text-sm);
-		pointer-events: auto;
-	}
-
-	.notice--warning {
-		border-color: color-mix(in srgb, var(--warning) 45%, transparent);
-		background: color-mix(in srgb, var(--warning-tint) 100%, var(--surface-page));
-		color: var(--warning-text);
-	}
-
-	.notice__button {
-		flex: none;
-		padding: 2px 8px;
-		border: 1px solid currentColor;
-		border-radius: 6px;
-		background: transparent;
-		color: inherit;
-		font: inherit;
-		font-weight: 600;
-		cursor: pointer;
-	}
-
-	.notice__button:focus-visible {
-		outline: 2px solid var(--focus-ring);
-		outline-offset: 1px;
-	}
-
-	/* A finger needs the whole 44 px: the notices' buttons (Dismiss, Retry, Reload) are small for a pointer. */
-	@media (max-width: 767px), (pointer: coarse) {
-		.notice__button {
-			min-height: 44px;
-			min-width: 44px;
-		}
-	}
-</style>

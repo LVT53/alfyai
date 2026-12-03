@@ -20,6 +20,15 @@ import {
 let {
 	open,
 	trigger,
+	embedded = false,
+	horizontalKeys = false,
+	onNavigate,
+	keepOpenOnTarget,
+	dismissOnPress = false,
+	testId,
+	scrimTestId,
+	grabberTestId,
+	panel = $bindable<HTMLDivElement>(),
 	label,
 	onClose,
 	children,
@@ -36,7 +45,19 @@ let {
 	class: className = "",
 }: {
 	open: boolean;
-	trigger: HTMLElement | null | undefined;
+	trigger?: HTMLElement | null;
+	/** Use inside an existing popover that owns positioning, dismissal and focus return. */
+	embedded?: boolean;
+	horizontalKeys?: boolean;
+	/** Optional keys for a menu with a grid of actions. Prevent default for keys it handles. */
+	onNavigate?: (event: KeyboardEvent) => void;
+	/** Related elements a menu branch owns outside its layer. */
+	keepOpenOnTarget?: (target: EventTarget | null) => boolean;
+	dismissOnPress?: boolean;
+	testId?: string;
+	scrimTestId?: string;
+	grabberTestId?: string;
+	panel?: HTMLDivElement;
 	label: string;
 	onClose: () => void;
 	children: Snippet;
@@ -57,14 +78,13 @@ const id = Symbol();
 const itemSelector =
 	'[role^="menuitem"]:not(:disabled):not([aria-disabled="true"])';
 let phone = $state(false);
-let panel = $state<HTMLDivElement>();
 let layer = $state<HTMLDivElement>();
 let sheet = $derived(
 	phone && variant !== "tray" && phonePresentation === "sheet",
 );
 
 $effect.pre(() => {
-	if (!open) return;
+	if (!open || embedded) return;
 	const landscape = window.matchMedia?.(
 		"(pointer: coarse) and (orientation: landscape) and (max-height: 480px)",
 	);
@@ -91,7 +111,7 @@ $effect.pre(() => {
 
 $effect(() => {
 	const surface = panel;
-	if (!open || !surface) return;
+	if (!open || embedded || !surface) return;
 	if (sheet) {
 		const viewport = window.visualViewport;
 		const wrapper = layer;
@@ -159,19 +179,41 @@ $effect(() => {
 	};
 });
 
+function moveFocus(event: KeyboardEvent, surface: HTMLElement) {
+	if (event.defaultPrevented || (event.target instanceof HTMLElement &&
+		(event.target.matches("input,textarea,select") || event.target.isContentEditable))) return;
+	const rows = getFocusableElements(surface, itemSelector);
+	if (rows.length === 0) return;
+	const current = rows.indexOf(document.activeElement as HTMLElement);
+	const down = (current + 1) % rows.length;
+	const up = current <= 0 ? rows.length - 1 : current - 1;
+	const offsets: Record<string, number> = {
+		ArrowDown: down,
+		ArrowUp: up,
+		Home: 0,
+		End: rows.length - 1,
+	};
+	const next = horizontalKeys && event.key === "ArrowRight" ? down
+		: horizontalKeys && event.key === "ArrowLeft" ? up : offsets[event.key];
+	if (typeof next !== "number") return;
+	event.preventDefault();
+	rows[next]?.focus();
+}
+
 function dismiss() {
 	trigger?.focus({ preventScroll: true });
+	layer?.setAttribute("aria-hidden", "true");
 	onClose();
 }
 
 $effect(() => {
 	const surface = panel;
 	const wrapper = layer;
-	if (!open || !surface || !wrapper) return;
+	if (!open || embedded || !surface || !wrapper) return;
 	if (!untrack(() => covered && sheet)) wrapper.removeAttribute("aria-hidden");
 	registerDialog(id);
 	let dismissing = false;
-	const topmost = () => !dismissing && open && isTopmostDialog(id);
+	const topmost = () => !covered && !dismissing && open && isTopmostDialog(id);
 	const trapTab = () => sheet || variant === "popover";
 	const items = () => getFocusableElements(surface, itemSelector);
 	const removeTrap = focusTrap({
@@ -202,6 +244,8 @@ $effect(() => {
 
 	function onKeydown(event: KeyboardEvent) {
 		if (!topmost() || event.defaultPrevented) return;
+		onNavigate?.(event);
+		if (event.defaultPrevented) return;
 		if (event.key === "Escape" || (parentMenu && event.key === "ArrowLeft")) {
 			event.preventDefault();
 			event.stopImmediatePropagation();
@@ -219,22 +263,10 @@ $effect(() => {
 		const fromTrigger =
 			focused === trigger && ["ArrowDown", "ArrowUp"].includes(event.key);
 		if (!surface?.contains(focused) && !fromTrigger) return;
-		const rows = items();
-		if (rows.length === 0) return;
-		const current = rows.indexOf(focused as HTMLElement);
-		const offsets: Record<string, number> = {
-			ArrowDown: (current + 1) % rows.length,
-			ArrowUp: current <= 0 ? rows.length - 1 : current - 1,
-			Home: 0,
-			End: rows.length - 1,
-		};
-		const next = offsets[event.key];
-		if (typeof next !== "number") return;
-		event.preventDefault();
-		rows[next]?.focus();
+		moveFocus(event, surface);
 	}
-	function onOutside(event: MouseEvent) {
-		if (!topmost()) return;
+	function onOutside(event: MouseEvent | TouchEvent) {
+		if (!topmost() || keepOpenOnTarget?.(event.target)) return;
 		const target = event.target as Node;
 		if (surface?.contains(target) || trigger?.contains(target)) return;
 		const parent = parentMenu ? trigger?.closest('[role="menu"]') : null;
@@ -251,10 +283,13 @@ $effect(() => {
 		else onClose();
 	}
 	window.addEventListener("keydown", onKeydown, true);
-	window.addEventListener("click", onOutside, true);
+	const outsideMouseEvent = untrack(() => dismissOnPress) ? "mousedown" : "click";
+	window.addEventListener(outsideMouseEvent, onOutside, true);
+	if (outsideMouseEvent === "mousedown") window.addEventListener("touchstart", onOutside, true);
 	return () => {
 		window.removeEventListener("keydown", onKeydown, true);
-		window.removeEventListener("click", onOutside, true);
+		window.removeEventListener(outsideMouseEvent, onOutside, true);
+		if (outsideMouseEvent === "mousedown") window.removeEventListener("touchstart", onOutside, true);
 		if (!open) wrapper.setAttribute("aria-hidden", "true");
 		if (typeof removeTrap === "function") removeTrap();
 		deregisterDialog(id);
@@ -283,7 +318,22 @@ const surfaceMotion = reducedMotionAware(
 const scrimMotion = reducedMotionAware(fade);
 </script>
 
-{#if open}
+{#if open && embedded}
+	<div
+		bind:this={panel}
+		class={["menu", "menu--embedded", className]}
+		role="menu"
+		aria-label={label}
+		data-testid={testId}
+		tabindex="-1"
+		onkeydown={(event) => {
+			onNavigate?.(event);
+			if (panel) moveFocus(event, panel);
+		}}
+	>
+		{@render children()}
+	</div>
+{:else if open}
 	<div class="menu-layer" bind:this={layer} use:portalToBody
 		role={sheet ? 'dialog' : undefined}
 		aria-modal={sheet && !covered ? true : undefined}
@@ -291,13 +341,14 @@ const scrimMotion = reducedMotionAware(fade);
 		aria-hidden={sheet && covered ? true : undefined}>
 
 		{#if sheet}
-			<button type="button" class="menu-scrim" aria-label={$t('common.close')}
+			<button type="button" class="menu-scrim" class:menu-scrim--covered={covered} data-testid={scrimTestId} aria-label={$t('common.close')}
 				in:scrimMotion={{ duration: MOTION_DURATION.standard }}
 				out:scrimMotion={{ duration: MOTION_DURATION.micro }}
 			></button>
 		{/if}
 		<div
 			bind:this={panel}
+			data-testid={testId}
 			class={[variant === 'popover' ? 'popover' : 'menu', className]}
 			class:menu--tray={variant === 'tray'}
 			class:menu--sheet={sheet}
@@ -307,7 +358,14 @@ const scrimMotion = reducedMotionAware(fade);
 			in:surfaceMotion={{ sheet, closing: false }}
 			out:surfaceMotion={{ sheet, closing: true }}
 		>
-			{#if sheet}<div class="sheet-grabber" aria-hidden="true"></div>{/if}
+			{#if sheet}
+				{#if grabberTestId}
+					<button type="button" class="menu-grabber" aria-label={$t('common.close')}
+						data-testid={grabberTestId} onclick={dismiss}><span class="sheet-grabber"></span></button>
+				{:else}
+					<div class="sheet-grabber" aria-hidden="true"></div>
+				{/if}
+			{/if}
 			{@render children()}
 		</div>
 	</div>

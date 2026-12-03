@@ -18,7 +18,7 @@
 	pointer-events: none;
 }
 
-.toast-region .toast {
+:is(.toast-region .toast, .toast--local) {
 	flex: none;
 	display: flex;
 	align-items: center;
@@ -53,7 +53,7 @@
 	color: var(--toast-tone);
 }
 
-.toast-region .toast-text {
+.toast-text {
 	flex: 1 1 0%;
 	min-width: 0;
 	color: var(--text-primary);
@@ -63,12 +63,12 @@
 	overflow-wrap: anywhere;
 }
 
-.toast-region .toast-action,
+.toast-action,
 .toast-region .btn-icon-bare.toast-close {
 	margin-block: calc(0px - var(--space-sm) + 2px);
 }
 
-.toast-region .toast-action {
+.toast-action {
 	flex: none;
 	max-width: 50%;
 	font-size: var(--text-sm);
@@ -175,7 +175,11 @@ button.chip {
 	padding: 2px var(--space-sm);
 	border-radius: var(--radius-full);
 	color: var(--status-ink, var(--text-muted));
-	background: color-mix(in srgb, var(--status-ink, var(--text-muted)) 14%, transparent);
+	background: color-mix(
+		in srgb,
+		var(--status-ink, var(--text-muted)) 14%,
+		transparent
+	);
 	font-size: var(--text-2xs);
 	font-weight: 600;
 	cursor: inherit;
@@ -526,4 +530,41 @@ button.chip {
 
 .notice--inline :is(.notice-close, .notice-actions > .btn-secondary) {
 	min-height: max(var(--control-h-sm), var(--hit));
+}
+
+.toast.toast--local {
+	width: max-content;
+	max-width: calc(100% - 2 * var(--space-md));
+	color: var(--text-primary);
+}
+
+.notice.notice--compact {
+	padding: var(--space-sm) var(--space-md);
+	box-shadow: none;
+	pointer-events: auto;
+}
+
+.chip.chip--toolbar {
+	flex: none;
+	justify-content: center;
+	-webkit-touch-callout: none;
+	-webkit-tap-highlight-color: transparent;
+	user-select: none;
+}
+
+.chip.chip--icon {
+	min-width: max(32px, var(--hit));
+	padding-inline: 7px;
+}
+
+.chip.chip--icon.is-open {
+	--chip-fill: var(--accent-tint);
+	color: var(--accent-text);
+}
+
+@container composer-toolbar (max-width: 20rem) {
+	.chip.chip--toolbar {
+		gap: var(--space-xs);
+		padding-inline: var(--space-xs);
+	}
 }

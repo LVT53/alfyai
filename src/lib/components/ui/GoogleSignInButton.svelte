@@ -74,9 +74,9 @@ function handleClick() {
 		height: 40px;
 		min-width: 64px;
 		padding: 0 12px 0 0;
-		border: 1px solid #747775;
+		border: 1px solid var(--google-signin-border);
 		border-radius: 4px;
-		background: #fff;
+		background: var(--google-signin-fill);
 		cursor: pointer;
 		transition:
 			background var(--duration-standard, 0.15s),
@@ -90,7 +90,7 @@ function handleClick() {
 	}
 
 	.google-signin-btn:focus-visible {
-		outline: 2px solid #4285f4;
+		outline: 2px solid var(--google-signin-focus);
 		outline-offset: 2px;
 	}
 
@@ -121,14 +121,10 @@ function handleClick() {
 		font-size: 14px;
 		font-weight: 500;
 		letter-spacing: 0.25px;
-		color: #1f1f1f;
+		color: var(--google-signin-text);
 		line-height: 1;
 	}
 
-	:global(.dark) .google-signin-btn {
-		background: #131314;
-		border-color: #8e918f;
-	}
 
 	:global(.dark) .google-signin-btn:hover:not(:disabled) {
 		box-shadow:
@@ -136,7 +132,4 @@ function handleClick() {
 			0 1px 3px 1px rgba(0, 0, 0, 0.3);
 	}
 
-	:global(.dark) .google-signin-btn-label {
-		color: #e3e3e3;
-	}
 </style>

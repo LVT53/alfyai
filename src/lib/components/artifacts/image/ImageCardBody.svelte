@@ -465,7 +465,7 @@ function takeNumber(take: ImageTakeView): number {
 		<button
 			type="button"
 			role="menuitem"
-			class="take-card-menu-row"
+			class="menu-item"
 			data-testid="image-card-attach"
 			disabled={!ready || !shown?.fileId}
 			onclick={() => pressAttach(close)}
@@ -476,7 +476,7 @@ function takeNumber(take: ImageTakeView): number {
 		<button
 			type="button"
 			role="menuitem"
-			class="take-card-menu-row"
+			class="menu-item"
 			data-testid="image-card-download"
 			disabled={!ready || !shown?.fileId}
 			onclick={() => pressDownload(close)}
@@ -487,7 +487,7 @@ function takeNumber(take: ImageTakeView): number {
 		<button
 			type="button"
 			role="menuitem"
-			class="take-card-menu-row"
+			class="menu-item"
 			data-testid="image-card-history"
 			disabled={!card.artifactId}
 			onclick={() => pressHistory(close)}

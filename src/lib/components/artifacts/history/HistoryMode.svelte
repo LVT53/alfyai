@@ -1139,10 +1139,10 @@ const oneVersion = $derived(status === "ready" && allEntries.length === 1);
 
 {#snippet states()}
 	{#if status === 'loading'}
-		<div class="skeleton" aria-busy="true" data-testid="history-loading">
-			<span class="sk"></span>
-			<span class="sk short"></span>
-			<span class="sk"></span>
+		<div class="skeleton p-4" aria-busy="true" data-testid="history-loading">
+			<span class="skeleton-line"></span>
+			<span class="skeleton-line" style:--w="55%"></span>
+			<span class="skeleton-line"></span>
 		</div>
 	{:else if status === 'error'}
 		<div class="state" role="alert">
@@ -1160,10 +1160,10 @@ const oneVersion = $derived(status === "ready" && allEntries.length === 1);
 
 {#snippet toastView()}
 	{#if toast}
-		<div class="toast" role="status" data-testid="history-toast" transition:toastFly={{ y: 8, duration: MOTION_DURATION.standard, easing: cubicOut }}>
-			<span class="toast-message">{toast.message}</span>
+		<div class="toast toast--local history-feedback" role="status" data-testid="history-toast" transition:toastFly={{ y: 8, duration: MOTION_DURATION.standard, easing: cubicOut }}>
+			<span class="toast-text">{toast.message}</span>
 			{#if toast.undo}
-				<button type="button" class="toast-undo" data-testid="history-toast-undo" onclick={undoRestore}>
+				<button type="button" class="btn-ghost btn-sm toast-action" data-testid="history-toast-undo" onclick={undoRestore}>
 					{$t('artifacts.history.undo')}
 				</button>
 			{/if}
@@ -1188,7 +1188,7 @@ const oneVersion = $derived(status === "ready" && allEntries.length === 1);
 			</div>
 		</div>
 	{:else if view === 'list'}
-		<div class="list-pane">
+		<div class="flex min-h-0 min-w-0 flex-auto flex-col">
 			{@render railPane()}
 		</div>
 	{:else}
@@ -1351,7 +1351,6 @@ const oneVersion = $derived(status === "ready" && allEntries.length === 1);
 		background: var(--surface-page);
 	}
 
-	.list-pane,
 	.push-pane {
 		display: flex;
 		flex: 1 1 auto;
@@ -1543,58 +1542,16 @@ const oneVersion = $derived(status === "ready" && allEntries.length === 1);
 		min-height: 2.75rem;
 	}
 
-	/* The restore toast stands at the foot of the panel, never over the header's
-	   actions (versioning.md §5.5; the redesign's #33). */
-	.toast {
+	/* Keep the feedback with the restored item in the panel. */
+	.history-feedback {
 		position: absolute;
-		left: 50%;
-		bottom: 1rem;
+		inset: auto var(--space-md) var(--space-md);
 		z-index: 5;
-		display: flex;
-		align-items: center;
-		gap: 0.75rem;
-		max-width: calc(100% - 2rem);
-		transform: translateX(-50%);
-		padding: 0.5rem 0.75rem 0.5rem 1rem;
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-lg);
-		background: var(--surface-elevated);
-		box-shadow: 0 6px 24px color-mix(in srgb, var(--text-primary) 16%, transparent);
-		color: var(--text-primary);
-		font-size: 0.8125rem;
-		font-weight: 600;
+		margin-inline: auto;
 	}
 
-	.toast-message {
-		min-width: 0;
-		overflow-wrap: anywhere;
-	}
 
-	.toast-undo {
-		flex-shrink: 0;
-		min-height: 2rem;
-		padding: 0 0.75rem;
-		border: 0;
-		border-radius: var(--radius-md);
-		background: transparent;
-		color: var(--accent-text);
-		font-family: var(--font-sans);
-		font-size: 0.8125rem;
-		font-weight: 800;
-		cursor: pointer;
-	}
-
-	.toast-undo:hover {
-		background: var(--accent-tint);
-	}
-
-	.toast-undo:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
-	}
-
-	.state,
-	.skeleton {
+	.state {
 		display: flex;
 		flex: 1 1 auto;
 		flex-direction: column;
@@ -1608,15 +1565,6 @@ const oneVersion = $derived(status === "ready" && allEntries.length === 1);
 		align-items: flex-start;
 	}
 
-	.sk {
-		height: 0.875rem;
-		border-radius: var(--radius-sm);
-		background: var(--surface-elevated);
-	}
-
-	.sk.short {
-		width: 55%;
-	}
 
 	@media (max-width: 639px) {
 		.step {

@@ -265,7 +265,7 @@ const keyCopyLabel = $derived(
 		padding: var(--space-md);
 		border: 1px solid var(--border-default);
 		border-radius: var(--radius-md);
-		background: #fff;
+		background: var(--media-foreground);
 	}
 
 	.two-step-qr :global(svg) {

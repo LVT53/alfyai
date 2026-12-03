@@ -1034,9 +1034,9 @@ $effect(() => {
 	{#if phase === "loading"}
 		<div class="canvas-editor__skeleton" role="status" aria-busy="true" data-testid="canvas-loading">
 			<span class="sr-only">{$t("artifacts.canvas.loading")}</span>
-			<span class="skeleton-card skeleton-card--a" aria-hidden="true"></span>
-			<span class="skeleton-card skeleton-card--b" aria-hidden="true"></span>
-			<span class="skeleton-card skeleton-card--c" aria-hidden="true"></span>
+			<span class="skeleton skeleton-block skeleton--positioned" style:top="12%" style:left="8%" style:--w="34%" style:--h="22%" aria-hidden="true"></span>
+			<span class="skeleton skeleton-block skeleton--positioned" style:top="18%" style:left="52%" style:--w="30%" style:--h="30%" aria-hidden="true"></span>
+			<span class="skeleton skeleton-block skeleton--positioned" style:top="56%" style:left="20%" style:--w="40%" style:--h="20%" aria-hidden="true"></span>
 		</div>
 	{:else if phase === "load_error" || phase === "no_access" || saveState === "deleted"}
 		{#if stateViews}
@@ -1177,52 +1177,7 @@ $effect(() => {
 		background-size: 18px 18px;
 	}
 
-	.skeleton-card {
-		position: absolute;
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-lg);
-		background: var(--surface-elevated);
-		animation: canvas-skeleton-pulse 1.4s ease-in-out infinite;
-	}
 
-	.skeleton-card--a {
-		top: 12%;
-		left: 8%;
-		width: 34%;
-		height: 22%;
-	}
-
-	.skeleton-card--b {
-		top: 18%;
-		left: 52%;
-		width: 30%;
-		height: 30%;
-		animation-delay: 0.2s;
-	}
-
-	.skeleton-card--c {
-		top: 56%;
-		left: 20%;
-		width: 40%;
-		height: 20%;
-		animation-delay: 0.4s;
-	}
-
-	@keyframes canvas-skeleton-pulse {
-		0%,
-		100% {
-			opacity: 0.55;
-		}
-		50% {
-			opacity: 1;
-		}
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.skeleton-card {
-			animation: none;
-		}
-	}
 
 	.canvas-editor__notices {
 		position: absolute;

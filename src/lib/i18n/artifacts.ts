@@ -354,10 +354,10 @@ const artifactsDict = {
 		"artifacts.document.deleted.saveCopy": "Save it as a new document",
 		"artifacts.document.notFound": "This document is not available.",
 		// The inline change pill (Slice 1, T8; redesigned Wave 2.5 Step 10 as a
-		// ProseMirror widget decoration): "✦ Alfy · Keep · Undo", "Redo" after
+		// ProseMirror widget decoration): an Undo action and "Redo" after
 		// Undo (redesign §7.2 #13/#14: "Kept"/"Undone · Redo").
 		"artifacts.document.change.alfy": "Alfy",
-		"artifacts.document.change.keep": "Keep",
+
 		"artifacts.document.change.undo": "Undo",
 		"artifacts.document.change.redo": "Redo",
 		"artifacts.document.change.undoneNotice": "Undone",
@@ -366,7 +366,7 @@ const artifactsDict = {
 		// §4.4: the pill is `role="group"` named "Alfy's change: '…'"; its own
 		// buttons keep short VISIBLE text (above) but a fuller accessible name.
 		"artifacts.document.change.groupLabel": "Alfy's change: {quote}",
-		"artifacts.document.change.keepA11y": "Keep Alfy's change",
+
 		"artifacts.document.change.undoA11y": "Undo Alfy's change",
 		"artifacts.document.change.redoA11y": "Redo Alfy's change",
 		// The tooltips of the pill's Undo and Redo: the same wording and the chord
@@ -398,7 +398,7 @@ const artifactsDict = {
 		// never drifts from this card's. Mirrors the mockup's `revLeft`.
 		"artifacts.document.refused.reviewBarLeft": "Left {count} alone.",
 		// The shared review bar (redesign §4.2 item 5/6, §8's `ReviewBar` row,
-		// Wave 2.5 Step 10) — "Alfy changed N part(s).", the stepper, Keep all /
+		// Wave 2.5 Step 10) — "Alfy changed N part(s).", the stepper,
 		// Undo all. `regionLabel` and `summary` together are also this
 		// component's own polite landing announcement (§4.4: "Alfy changed 1
 		// part and left 1 alone. Review it below the text.") — the region is
@@ -420,7 +420,7 @@ const artifactsDict = {
 		"artifacts.document.review.next": "Next change",
 		"artifacts.document.review.undoAll": "Undo all",
 		// FB-6, F13 (ruling 77): what the two buttons say on a phone, where the bar is one
-		// row; their accessible names stay "Keep all" and "Undo all".
+		// row; Undo all keeps its accessible name.
 		// The quiet "Alfy is at work" strip above the text: from Alfy's first look at the
 		// open Document in a turn until its change has landed (Slice 1, T8; FB-6, F6,
 		// ruling 77: the board's "arranging" strings are its model). Until the edit call
@@ -671,7 +671,7 @@ const artifactsDict = {
 			"I left the board as it is — this comment didn't lead to a change I could make safely.",
 		"artifacts.canvas.note.skippedItem": "{target}: {reason}",
 		// Alfy's change on the board (S3-A, ruling 63): the arranging state, the
-		// landing, and the one review of it (Keep or Undo for the whole change).
+		// landing and its review.
 		"artifacts.canvas.arranging": "Alfy is arranging the board…",
 		"artifacts.canvas.changes.title": "Alfy changed {count} blocks",
 		"artifacts.canvas.changes.titleOne": "Alfy changed 1 block",
@@ -1474,7 +1474,7 @@ const artifactsDict = {
 		"artifacts.document.deleted.saveCopy": "Mentés új dokumentumként",
 		"artifacts.document.notFound": "Ez a dokumentum nem érhető el.",
 		"artifacts.document.change.alfy": "Alfy",
-		"artifacts.document.change.keep": "Megtartom",
+
 		"artifacts.document.change.undo": "Visszavonom",
 		"artifacts.document.change.redo": "Újra",
 		"artifacts.document.change.undoneNotice": "Visszavonva",
@@ -1486,7 +1486,7 @@ const artifactsDict = {
 		// ("Megtartom"/"Visszavonom"/"Újra" above) — the previous possessive
 		// phrasing ("...megtartása"/"...visszavonása"/"...megismétlése") used a
 		// different word form and did not.
-		"artifacts.document.change.keepA11y": "Megtartom — Alfy módosítása",
+
 		"artifacts.document.change.undoA11y": "Visszavonom — Alfy módosítása",
 		"artifacts.document.change.redoA11y": "Újra — Alfy módosítása",
 		"artifacts.document.change.undoWithShortcut":

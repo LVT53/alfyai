@@ -343,3 +343,9 @@
 		animation: none;
 	}
 }
+
+.skeleton.skeleton--positioned {
+	position: absolute;
+	width: var(--w);
+	border: 1px solid var(--border-default);
+}

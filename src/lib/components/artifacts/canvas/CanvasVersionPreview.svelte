@@ -297,10 +297,10 @@ const tagLabels = $derived({
 			</button>
 		</div>
 	{:else if boardBody === null}
-		<div class="skeleton" aria-hidden="true">
-			<span class="card card-a"></span>
-			<span class="card card-b"></span>
-			<span class="card card-c"></span>
+		<div class="relative min-h-56 flex-auto" aria-hidden="true">
+			<span class="skeleton skeleton-block skeleton--positioned" style:top="18%" style:left="12%" style:--w="26%" style:--h="4.5rem"></span>
+			<span class="skeleton skeleton-block skeleton--positioned" style:top="30%" style:left="46%" style:--w="24%" style:--h="3.5rem"></span>
+			<span class="skeleton skeleton-block skeleton--positioned" style:top="56%" style:left="22%" style:--w="30%" style:--h="5rem"></span>
 		</div>
 	{:else}
 		{#key boardKey}
@@ -360,46 +360,6 @@ const tagLabels = $derived({
 		font-size: 0.875rem;
 	}
 
-	.skeleton {
-		position: relative;
-		flex: 1 1 auto;
-		min-height: 14rem;
-	}
-
-	.card {
-		position: absolute;
-		display: block;
-		border-radius: var(--radius-md);
-		background: var(--surface-elevated);
-		animation: history-board-pulse 1.4s ease-in-out infinite;
-	}
-
-	.card-a {
-		left: 12%;
-		top: 18%;
-		width: 26%;
-		height: 4.5rem;
-	}
-
-	.card-b {
-		left: 46%;
-		top: 30%;
-		width: 24%;
-		height: 3.5rem;
-	}
-
-	.card-c {
-		left: 22%;
-		top: 56%;
-		width: 30%;
-		height: 5rem;
-	}
-
-	@keyframes history-board-pulse {
-		50% {
-			opacity: 0.55;
-		}
-	}
 
 	/* What the comparison found (or did not), over the top of the board. */
 	.note {

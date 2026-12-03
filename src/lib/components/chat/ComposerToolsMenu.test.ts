@@ -120,7 +120,7 @@ describe("ComposerToolsMenu phone sheet", () => {
 		const { container } = render(ComposerToolsMenu, baseProps());
 
 		const menu = screen.getByTestId("composer-tools-menu");
-		expect(menu.parentElement).toBe(document.body);
+		expect(menu.closest(".menu-layer")?.parentElement).toBe(document.body);
 		expect(container.contains(menu)).toBe(false);
 	});
 
@@ -174,7 +174,7 @@ describe("ComposerToolsMenu phone sheet", () => {
 		await fireEvent.mouseDown(document.body);
 		expect(onClose).not.toHaveBeenCalled();
 		expect(screen.getByTestId("composer-tools-menu-scrim")).toHaveClass(
-			"tools-menu__scrim--covered",
+			"menu-scrim--covered",
 		);
 	});
 });
@@ -183,7 +183,7 @@ describe("ComposerToolsMenu phone sheet", () => {
 // offset that cannot see the window. On a short screen with the composer at
 // the bottom of a conversation, the top of the menu was cut off.
 describe("ComposerToolsMenu desktop placement", () => {
-	it("is portalled to the body and fixed to the trigger's rect", () => {
+	it("is portalled to the body and fixed to the trigger's rect", async () => {
 		stubPhone(false);
 		const trigger = stubTrigger();
 		const { container } = render(
@@ -192,26 +192,33 @@ describe("ComposerToolsMenu desktop placement", () => {
 		);
 
 		const menu = screen.getByTestId("composer-tools-menu");
-		expect(menu.parentElement).toBe(document.body);
+		expect(menu.closest(".menu-layer")?.parentElement).toBe(document.body);
 		expect(container.contains(menu)).toBe(false);
-		expect(menu.className).toContain("tools-menu--anchored");
+		expect(menu.className).toContain("menu--cols");
 
 		// 656px of room above, so it hangs above the trigger and is capped at
-		// what is actually up there rather than growing off the top.
-		expect(menu.style.left).toBe("300px");
+		// the shared menu’s viewport margins rather than growing off the top.
+		await waitFor(() => expect(menu.style.left).toBe("300px"));
 		expect(menu.style.bottom).toBe("72px");
-		expect(menu.style.maxHeight).toBe("640px");
+		expect(menu.style.maxHeight).toBe("632px");
 		expect(menu.style.top).toBe("");
 	});
 
-	it("flips below the trigger when the composer sits near the top", () => {
+	it("flips below the trigger when the composer sits near the top", async () => {
 		stubPhone(false);
+		const heights = vi
+			.spyOn(HTMLElement.prototype, "scrollHeight", "get")
+			.mockReturnValue(320);
 		const trigger = stubTrigger(120);
 		render(ComposerToolsMenu, baseProps({ triggerElement: trigger }));
 
 		const menu = screen.getByTestId("composer-tools-menu");
-		expect(menu.style.top).toBe("162px");
-		expect(menu.style.bottom).toBe("");
+		try {
+			await waitFor(() => expect(menu.style.top).toBe("162px"));
+			expect(menu.style.bottom).toBe("");
+		} finally {
+			heights.mockRestore();
+		}
 	});
 
 	// Rendered without a trigger there is nothing to measure against, so the
@@ -223,7 +230,7 @@ describe("ComposerToolsMenu desktop placement", () => {
 
 		const menu = screen.getByTestId("composer-tools-menu");
 		expect(container.contains(menu)).toBe(true);
-		expect(menu.className).not.toContain("tools-menu--anchored");
+		expect(menu).toHaveClass("menu--embedded");
 	});
 });
 
@@ -244,7 +251,7 @@ describe("ComposerToolsMenu accounts", () => {
 		render(ComposerToolsMenu, baseProps({ triggerElement: stubTrigger() }));
 
 		const headings = Array.from(
-			document.querySelectorAll(".menu-section__title"),
+			document.querySelectorAll(".menu-heading-text"),
 		).map((node) => node.textContent?.trim());
 		expect(headings).toEqual(["This message", "Switches", "This conversation"]);
 	});

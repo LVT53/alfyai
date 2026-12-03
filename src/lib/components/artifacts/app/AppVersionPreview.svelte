@@ -268,12 +268,12 @@ const note = $derived(
 	data-kind="app"
 >
 	<div class="bar">
-		<div class="preview-tabs" role="tablist" aria-label={$t('artifacts.app.tabs.a11y')}>
+		<div class="seg seg--sm seg--tabs" role="tablist" aria-label={$t('artifacts.app.tabs.a11y')}>
 			<button
 				type="button"
 				role="tab"
 				id="{idBase}-tab-preview"
-				class="seg-tab"
+				class="seg-option"
 				aria-selected={tab === 'preview'}
 				aria-controls="{idBase}-panel-preview"
 				tabindex={tab === 'preview' ? 0 : -1}
@@ -289,7 +289,7 @@ const note = $derived(
 				type="button"
 				role="tab"
 				id="{idBase}-tab-code"
-				class="seg-tab"
+				class="seg-option"
 				aria-selected={tab === 'code'}
 				aria-controls="{idBase}-panel-code"
 				tabindex={tab === 'code' ? 0 : -1}
@@ -333,7 +333,7 @@ const note = $derived(
 			data-testid="history-app-preview"
 		>
 			{#if runnable === 'checking'}
-				<div class="skeleton" aria-hidden="true"><span class="block"></span></div>
+				<div class="skeleton py-3" aria-hidden="true"><span class="skeleton skeleton-block" style:--h="10rem"></span></div>
 			{:else}
 				<p class="runs" data-testid="history-app-runs">{$t('artifacts.history.appRuns')}</p>
 				<div class="frame">
@@ -361,11 +361,11 @@ const note = $derived(
 			data-testid="history-app-code"
 		>
 			{#if status === 'loading'}
-				<div class="skeleton" aria-hidden="true">
-					<span class="line-skel"></span>
-					<span class="line-skel short"></span>
-					<span class="line-skel"></span>
-					<span class="line-skel medium"></span>
+				<div class="skeleton py-3" aria-hidden="true">
+					<span class="skeleton skeleton-line" style:--w="90%"></span>
+					<span class="skeleton skeleton-line" style:--w="45%"></span>
+					<span class="skeleton skeleton-line" style:--w="90%"></span>
+					<span class="skeleton skeleton-line" style:--w="70%"></span>
 				</div>
 			{:else if empty}
 				<p class="runs">{$t('artifacts.history.app.noSource')}</p>
@@ -424,49 +424,6 @@ const note = $derived(
 		padding: 0.625rem 1rem 0.375rem;
 	}
 
-	/* The App's own segmented control, as small. W11 (UI wishes, 2026-11):
-	   the same equal 1fr tracks as AppBody's control, so both segments are one
-	   width and the selected Preview keeps its right padding too. */
-	.preview-tabs {
-		display: inline-grid;
-		grid-auto-flow: column;
-		grid-auto-columns: 1fr;
-		padding: 2px;
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-md);
-		background: var(--surface-elevated);
-	}
-
-	.seg-tab {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.375rem;
-		min-height: 2rem;
-		padding: 0.25rem 0.75rem;
-		border: 0;
-		border-radius: calc(var(--radius-md) - 2px);
-		background: transparent;
-		color: var(--text-muted);
-		font-size: 0.8125rem;
-		font-weight: 600;
-		cursor: pointer;
-	}
-
-	.seg-tab[aria-selected='true'] {
-		background: var(--surface-page);
-		color: var(--text-primary);
-		box-shadow: var(--shadow-sm, 0 1px 2px rgba(0, 0, 0, 0.08));
-	}
-
-	.seg-tab:disabled {
-		opacity: 0.45;
-		cursor: not-allowed;
-	}
-
-	.seg-tab:focus-visible {
-		outline: 2px solid var(--focus-ring);
-		outline-offset: 1px;
-	}
 
 	.note {
 		margin: 0;
@@ -605,50 +562,9 @@ const note = $derived(
 		outline-offset: -2px;
 	}
 
-	.skeleton {
-		display: flex;
-		flex-direction: column;
-		gap: 0.5rem;
-		padding: 0.75rem 0;
-	}
-
-	.block {
-		display: block;
-		height: 10rem;
-		border-radius: var(--radius-md);
-		background: var(--surface-elevated);
-		animation: history-app-pulse 1.4s ease-in-out infinite;
-	}
-
-	.line-skel {
-		display: block;
-		height: 0.75rem;
-		width: 90%;
-		border-radius: var(--radius-sm);
-		background: var(--surface-elevated);
-		animation: history-app-pulse 1.4s ease-in-out infinite;
-	}
-
-	.line-skel.short {
-		width: 45%;
-	}
-
-	.line-skel.medium {
-		width: 70%;
-	}
-
-	@keyframes history-app-pulse {
-		50% {
-			opacity: 0.55;
-		}
-	}
-
 	/* A finger needs 44 px: the tabs and a fold are targets on a phone. */
 	@media (max-width: 639px), (pointer: coarse) {
-		.seg-tab {
-			min-height: 2.75rem;
-			padding-inline: 1rem;
-		}
+
 
 		.fold {
 			min-height: 2.75rem;

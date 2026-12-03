@@ -63,8 +63,10 @@ function png(width: number, height: number): Buffer {
 	return Buffer.concat([signature, ihdr]);
 }
 
-// The published 2.2 decks describe the navigation people saw in 2.2.
-const archivedNavigationLabels: Record<string, { en: string; hu: string }> = {
+// Published release decks quote the labels that shipped with them.
+const archivedLabels: Record<string, { en: string; hu: string }> = {
+	"artifacts.document.change.keep": { en: "Keep", hu: "Megtartom" },
+	"artifacts.note.add": { en: "Comment", hu: "Megjegyzés" },
 	"sidebar.knowledgeBase": { en: "Knowledge base", hu: "Tudásbázis" },
 	"sidebar.settings": { en: "Profile & Settings", hu: "Profil és beállítások" },
 	settingsProfile: { en: "Profile", hu: "Profil" },
@@ -985,7 +987,7 @@ describe("create-release-campaign", () => {
 				settingsDict,
 			];
 			const label = (key: string, language: "en" | "hu"): string => {
-				const archivedLabel = archivedNavigationLabels[key]?.[language];
+				const archivedLabel = archivedLabels[key]?.[language];
 				if (archivedLabel) return archivedLabel;
 				for (const dictionary of dictionaries) {
 					const value = (
@@ -1274,7 +1276,7 @@ describe("create-release-campaign", () => {
 				settingsDict,
 			];
 			const label = (key: string, language: "en" | "hu"): string => {
-				const archivedLabel = archivedNavigationLabels[key]?.[language];
+				const archivedLabel = archivedLabels[key]?.[language];
 				if (archivedLabel) return archivedLabel;
 				for (const dictionary of dictionaries) {
 					const value = (

@@ -1122,28 +1122,7 @@ $effect(() => {
 {/if}
 
 <style>
-	:global(.pref-pill) {
-		padding: 0.375rem 0.875rem;
-		border-radius: var(--radius-full);
-		border: 1px solid var(--border-default);
-		font-size: 0.8125rem;
-		color: var(--text-secondary);
-		background: var(--surface-page);
-		cursor: pointer;
-		transition: all var(--duration-standard);
-	}
 
-	:global(.pref-pill:hover) {
-		border-color: var(--accent);
-		color: var(--text-primary);
-	}
-
-	:global(.pref-pill-active) {
-		border-color: var(--accent);
-		color: var(--accent);
-		background: color-mix(in srgb, var(--accent) 10%, var(--surface-page) 90%);
-		font-weight: 500;
-	}
 
 	/* Settings and Administration share their content width. */
 	.settings-shell {

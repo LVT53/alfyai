@@ -615,7 +615,7 @@ function downloadFile() {
 		overflow: hidden;
 		border: 1px solid var(--border-default);
 		border-radius: 0.55rem;
-		background: #ffffff;
+		background: var(--media-foreground);
 		box-shadow: 0 0.75rem 1.8rem rgba(0, 0, 0, 0.08);
 	}
 
@@ -623,14 +623,14 @@ function downloadFile() {
 		position: absolute;
 		right: 0.55rem;
 		bottom: 0.55rem;
-		border: 1px solid color-mix(in srgb, #ffffff 72%, #1b1815 28%);
+		border: 1px solid color-mix(in srgb, var(--media-foreground) 72%, var(--rendered-slide-label-border) 28%);
 		border-radius: 999px;
 		background: rgba(255, 255, 255, 0.88);
 		padding: 0.18rem 0.5rem;
 		font-size: 0.75rem;
 		font-weight: 700;
 		line-height: 1.2;
-		color: #3e3933;
+		color: var(--rendered-slide-label-text);
 		backdrop-filter: blur(6px);
 	}
 
@@ -674,7 +674,7 @@ function downloadFile() {
 		display: block;
 		width: 100%;
 		height: auto;
-		background: #ffffff;
+		background: var(--media-foreground);
 	}
 
 	:global(.file-text-preview .shiki),

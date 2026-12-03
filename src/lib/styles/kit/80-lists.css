@@ -963,3 +963,11 @@
 .table--editable tr.sys-tr-dirty td:first-child {
 	box-shadow: inset 2px 0 0 var(--accent);
 }
+
+.list-row--option.list-row--active-fill {
+	width: 100%;
+	text-align: start;
+}
+.list-row--active-fill.is-active {
+	background: var(--surface-hover);
+}

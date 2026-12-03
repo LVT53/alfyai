@@ -413,7 +413,7 @@ const tags = $derived(
 		padding: 0 var(--space-xs);
 		border-radius: var(--radius-sm) 0 var(--radius-sm) 0;
 		/* The mark colours are data, the same in both themes, and so is the letter on them. */
-		color: #fff;
+		color: var(--on-accent);
 		font-family: var(--font-sans);
 		font-size: var(--text-2xs);
 		font-weight: 800;

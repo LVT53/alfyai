@@ -28,7 +28,7 @@ import { type Snippet, untrack } from "svelte";
 import { fade } from "svelte/transition";
 import { t } from "$lib/i18n";
 import { MOTION_DURATION, reducedMotionAware } from "$lib/utils/motion";
-import AnchoredPopover from "../AnchoredPopover.svelte";
+import Menu from "$lib/components/ui/Menu.svelte";
 import {
 	COUNTDOWN_TICK_MS,
 	createEtaCountdown,
@@ -110,6 +110,7 @@ const countdown = createEtaCountdown();
 /** Bumped by every reading, so the countdown is read again once it is re-aimed. */
 let readings = $state(0);
 let menuOpen = $state(false);
+let menuTrigger = $state<HTMLButtonElement>();
 
 let cardState: TakeCardState = $derived(
 	take
@@ -296,7 +297,9 @@ let statusDetail = $derived(
 			type="button"
 			class="take-card-icon-button"
 			aria-label={$t('artifacts.take.more')}
-			aria-haspopup="dialog"
+			aria-haspopup="menu"
+			aria-expanded={menuOpen}
+			bind:this={menuTrigger}
 			disabled={Boolean(gone)}
 			data-testid={menuAnchorId}
 			onclick={() => (menuOpen = !menuOpen)}
@@ -306,18 +309,8 @@ let statusDetail = $derived(
 	</div>
 </div>
 
-{#if menuOpen}
-	<AnchoredPopover
-		{title}
-		anchorTestId={menuAnchorId}
-		popoverTestId="{kind}-card-menu"
-		closeLabel={$t('common.close')}
-		width={220}
-		boundarySelector=".chat-main"
-		onClose={() => (menuOpen = false)}
-	>
-		<div class="take-card-menu" role="menu" aria-label={$t('artifacts.take.more')}>
-			{@render menu({ close: () => (menuOpen = false), ready })}
-		</div>
-	</AnchoredPopover>
-{/if}
+<Menu open={menuOpen} trigger={menuTrigger} label={$t('artifacts.take.more')}
+	align="end" testId="{kind}-card-menu" onClose={() => (menuOpen = false)}
+>
+	{@render menu({ close: () => { menuOpen = false; menuTrigger?.focus(); }, ready })}
+</Menu>

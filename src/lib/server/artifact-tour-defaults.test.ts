@@ -229,8 +229,8 @@ describe("ARTIFACT_TOUR_DEFAULTS", () => {
 						hu: "Mit tudsz benne csinálni",
 					},
 					body: {
-						en: "Type directly, tick off checklists, and add tables or tabs. Alfy's changes arrive highlighted, with Keep and Undo beside them.",
-						hu: "Írhatsz közvetlenül, kipipálhatod a listákat, és táblázatokat vagy füleket adhatsz hozzá. Alfy módosításai kiemelve érkeznek, mellettük a „Megtartom” és a „Visszavonom” gomb.",
+						en: "Type directly, tick off checklists, and add tables or tabs. Alfy's changes arrive highlighted. Choose Undo this change for a single change or Done to finish reviewing.",
+						hu: "Írhatsz közvetlenül, kipipálhatod a listákat, és táblázatokat vagy füleket adhatsz hozzá. Alfy módosításai kiemelve érkeznek. Egy módosításhoz válaszd a „Módosítás visszavonása” gombot, az áttekintés végén pedig a „Kész” gombot.",
 					},
 				},
 				{
@@ -396,13 +396,13 @@ describe("ARTIFACT_TOUR_DEFAULTS", () => {
 
 	// RC-T Minor 8(a): the Document tour sends the reader to the change pill's
 	// two buttons, so it must call them what they are called, in each language.
-	it("names the Document change pill's buttons by their real labels, in both languages", () => {
+	it("names the Document review controls by their real labels, in both languages", () => {
 		const body = ARTIFACT_TOUR_DEFAULTS.document.slides[1]?.body;
 		expect(body).toBeTruthy();
 		for (const language of ["en", "hu"] as const) {
 			for (const key of [
-				"artifacts.document.change.keep",
-				"artifacts.document.change.undo",
+				"artifacts.document.changes.done",
+				"artifacts.document.changes.undoThis",
 			] as const) {
 				const label = artifactsDict[language][key];
 				expect(label, `${language} ${key}`).toBeTruthy();

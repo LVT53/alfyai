@@ -699,7 +699,7 @@ let extension = $derived(extensionStart > 0 ? label.slice(extensionStart) : "");
 		padding: 0 5px;
 		border-radius: 0 0 var(--radius-sm) 0;
 		background: var(--chip-mark-colour);
-		color: #fff;
+		color: var(--on-accent);
 		font-size: 0.6875rem;
 		font-weight: 700;
 		line-height: 1.4;

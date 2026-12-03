@@ -202,7 +202,6 @@ function handleTest() {
 					id="provider-form-processing-region"
 					type="text"
 					class="input sys-input-sm"
-					style="text-transform: uppercase"
 					bind:value={formProcessingRegionCode}
 					placeholder={$t('admin.providerProcessingRegionPlaceholder')}
 					maxlength="2"

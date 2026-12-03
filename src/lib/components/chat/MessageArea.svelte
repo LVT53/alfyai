@@ -2018,7 +2018,7 @@ async function scrollToMessage(messageId: string) {
 	/* C1 chip-divider compaction marker. The pill is centered between two
 	   hairline gradient lines. Gold tint for done/in-progress, red for failed. */
 	.context-compression-chip {
-		--compaction-gold: #b8945f;
+		--compaction-gold: var(--warning);
 		display: flex;
 		flex-direction: column;
 		width: 100%;

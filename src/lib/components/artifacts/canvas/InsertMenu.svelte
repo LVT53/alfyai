@@ -4,8 +4,8 @@
  * groups (what they write, and blocks that carry content of their own), then
  * "From this chat" — the files, Apps, maps, charts, photos and web searches the
  * board's own chat made, and a new web search typed into the menu.
- * It is one menu with one tab stop and arrow keys between every row; the popover
- * or sheet around it, its Escape and its focus return belong to `AnchoredPopover`.
+ * The shared Menu handles the row keys. AnchoredPopover owns the enclosing
+ * popover or sheet, Escape and focus return.
  *
  * "From this chat" is its own component, loaded when the menu opens and only where
  * there is a chat to read (`useChatContext().load`): a board that never inserts a
@@ -14,6 +14,7 @@
  * the same order without this menu knowing what they are.
  */
 import { onMount } from "svelte";
+import Menu from "$lib/components/ui/Menu.svelte";
 import { t, type I18nKey } from "$lib/i18n";
 import type { CanvasBlockData } from "$lib/shared/artifacts/canvas-blocks";
 import { useChatContext } from "./_lib/chat-context";
@@ -43,7 +44,6 @@ const groups = $derived(
 );
 
 let active = $state(0);
-let menu = $state<HTMLElement | null>(null);
 let Section = $state.raw<typeof ChatBlocksSection | null>(null);
 
 // The section is fetched when the menu opens, not before: nothing about it is
@@ -73,69 +73,26 @@ function pickFromChat(kind: ChatBlockKind, data: CanvasBlockData): void {
 	if (row?.schema.safeParse(data).success) onpick(row, data);
 }
 
-/** Every row there is right now, written ones first, in the order they are drawn. */
-function allRows(): HTMLButtonElement[] {
-	return menu
-		? [...menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
-		: [];
-}
-
-function move(to: number): void {
-	const all = allRows();
-	if (all.length === 0) return;
-	all[(to + all.length) % all.length]?.focus();
-}
-
-function handleKeydown(event: KeyboardEvent): void {
-	// A field inside the menu (the web search's query) keeps its own keys: the
-	// arrows, Home and End move the cursor in what is being typed, not the focus.
-	if (
-		event.target instanceof HTMLInputElement ||
-		event.target instanceof HTMLTextAreaElement
-	) {
-		return;
-	}
-	const all = allRows();
-	const current = all.indexOf(document.activeElement as HTMLButtonElement);
-	const from = current === -1 ? active : current;
-	if (event.key === "ArrowDown" || event.key === "ArrowRight") {
-		event.preventDefault();
-		move(from + 1);
-	} else if (event.key === "ArrowUp" || event.key === "ArrowLeft") {
-		event.preventDefault();
-		move(from - 1);
-	} else if (event.key === "Home") {
-		event.preventDefault();
-		move(0);
-	} else if (event.key === "End") {
-		event.preventDefault();
-		move(all.length - 1);
-	}
-}
 </script>
 
-<!-- The keys are the menu's own: the rows are the buttons that take them. -->
-<div
+<Menu open embedded horizontalKeys
 	class="insert-menu"
-	role="menu"
-	tabindex="-1"
-	aria-label={$t("artifacts.canvas.insert.block")}
-	data-testid="canvas-insert-menu-list"
-	bind:this={menu}
-	onkeydown={handleKeydown}
+	label={$t("artifacts.canvas.insert.block")}
+	testId="canvas-insert-menu-list"
+	onClose={() => {}}
 >
 	{#each groups as group, groupIndex (groupIndex)}
 		<div class="insert-menu__group" role="group">
 			{#each group as row (row.kind)}
-				{@const index = rows.indexOf(row)}
 				{@const Icon = row.icon}
+				{@const index = rows.indexOf(row)}
 				<button
 					type="button"
 					role="menuitem"
-					class="insert-menu__row"
+					class="menu-item"
 					tabindex={index === active ? 0 : -1}
-					data-testid="canvas-insert-{row.kind}"
 					onfocus={() => (active = index)}
+					data-testid="canvas-insert-{row.kind}"
 					onclick={() => onpick(row)}
 				>
 					<Icon size={16} strokeWidth={1.75} aria-hidden="true" />
@@ -147,10 +104,10 @@ function handleKeydown(event: KeyboardEvent): void {
 	{#if Section && chat.load}
 		<Section load={chat.load} onpick={pickFromChat} iconFor={iconFor} search={chat.searchWeb} />
 	{/if}
-</div>
+</Menu>
 
 <style>
-	.insert-menu {
+	:global(.insert-menu) {
 		display: flex;
 		flex-direction: column;
 		gap: 4px;
@@ -168,34 +125,4 @@ function handleKeydown(event: KeyboardEvent): void {
 		border-top: 1px solid var(--border-subtle);
 	}
 
-	.insert-menu__row {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		min-height: 36px;
-		padding: 7px 8px;
-		border: 0;
-		border-radius: 6px;
-		background: transparent;
-		color: var(--text-primary);
-		font: inherit;
-		font-size: var(--text-md);
-		text-align: left;
-		cursor: pointer;
-	}
-
-	.insert-menu__row:hover {
-		background: var(--surface-elevated);
-	}
-
-	.insert-menu__row:focus-visible {
-		outline: 2px solid var(--focus-ring);
-		outline-offset: -2px;
-	}
-
-	@media (max-width: 767px), (pointer: coarse) {
-		.insert-menu__row {
-			min-height: 44px;
-		}
-	}
 </style>
