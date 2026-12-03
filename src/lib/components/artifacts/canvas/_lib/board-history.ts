@@ -1,54 +1,127 @@
-/**
- * The board's own undo and redo (ruling 16): a bounded stack of what the board
- * looked like before each of the reader's recent steps. It is transient by
- * design — closing the panel forgets it — and it is NOT how Alfy's changes or an
- * earlier session's are undone: that is a version restore, through History.
- *
- * A snapshot is the board's canonical JSON without its camera (`structuralJson`),
- * so two states that differ only in where the reader was looking are the same
- * step, and undoing never moves the camera.
- */
-
-/** One snapshot per step, this many steps back: bounded memory. */
+/** The reader's recent board steps, in memory for the lifetime of the board. */
 export const HISTORY_LIMIT = 50;
 
-export interface BoardHistory {
-	/** Records the state a step just left. A repeat of the latest entry is not a step, and a new step forgets what was undone. */
-	push(before: string): void;
-	/** The state before the latest step, given the current one (which becomes redoable); `null` when there is nothing to undo. */
-	undo(current: string): string | null;
-	/** The state after the latest undone step, given the current one (which becomes undoable again); `null` when there is nothing to redo. */
-	redo(current: string): string | null;
-	readonly undoDepth: number;
-	readonly redoDepth: number;
+const fields = ["nodes", "edges", "annotations"] as const;
+type Field = (typeof fields)[number];
+type Entity = { id: string };
+type BoardState = Record<Field, Entity[]>;
+
+type Delta = {
+	field: Field;
+	items: { id: string; before?: Entity; after?: Entity }[];
+	order?: { before: string[]; after: string[] };
+};
+
+type Step = Delta[];
+type Direction = "before" | "after";
+export type BoardHistoryReplay = (
+	steps: readonly string[],
+	before: string,
+	landed: string,
+) => string[];
+
+const byId = (entities: Entity[]) =>
+	new Map(entities.map((entity) => [entity.id, entity]));
+
+function stepBetween(beforeJson: string, afterJson: string): Step {
+	const before: BoardState = JSON.parse(beforeJson);
+	const after: BoardState = JSON.parse(afterJson);
+	return fields.flatMap((field) => {
+		const previous = byId(before[field]);
+		const next = byId(after[field]);
+		const items = [...new Set([...previous.keys(), ...next.keys()])].flatMap(
+			(id) => {
+				const before = previous.get(id);
+				const after = next.get(id);
+				return JSON.stringify(before) === JSON.stringify(after)
+					? []
+					: [{ id, before, after }];
+			},
+		);
+		const orderedBefore = [...previous.keys()];
+		const orderedAfter = [...next.keys()];
+		const order =
+			orderedBefore.length === orderedAfter.length &&
+			orderedBefore.every((id, index) => id === orderedAfter[index])
+				? undefined
+				: { before: orderedBefore, after: orderedAfter };
+		return items.length || order ? [{ field, items, order }] : [];
+	});
 }
 
-export function createBoardHistory(limit = HISTORY_LIMIT): BoardHistory {
-	const past: string[] = [];
-	const future: string[] = [];
+function apply(json: string, step: Step, direction: Direction): string {
+	const board: BoardState = JSON.parse(json);
+	for (const { field, items, order } of step) {
+		const entities = byId(board[field]);
+		for (const item of items) {
+			const value = item[direction];
+			if (value) entities.set(item.id, value);
+			else entities.delete(item.id);
+		}
+		board[field] = [];
+		for (const id of order?.[direction] ?? []) {
+			const entity = entities.get(id);
+			if (entity) board[field].push(entity);
+			entities.delete(id);
+		}
+		board[field].push(...entities.values());
+	}
+	return JSON.stringify(board);
+}
 
-	function remember(stack: string[], snapshot: string): void {
-		if (stack[stack.length - 1] === snapshot) return;
-		stack.push(snapshot);
-		if (stack.length > limit) stack.shift();
+export function createBoardHistory(limit = HISTORY_LIMIT) {
+	const past: Step[] = [];
+	const future: Step[] = [];
+
+	function rebaseStack(
+		stack: Step[],
+		direction: Direction,
+		before: string,
+		landed: string,
+		replay: BoardHistoryReplay,
+	) {
+		let cursor = before;
+		const snapshots = [...stack]
+			.reverse()
+			.map((step) => (cursor = apply(cursor, step, direction)))
+			.reverse();
+		cursor = landed;
+		const next = replay(snapshots, before, landed)
+			.reverse()
+			.map((target) => {
+				const step =
+					direction === "before"
+						? stepBetween(target, cursor)
+						: stepBetween(cursor, target);
+				cursor = target;
+				return step;
+			});
+		stack.splice(0, stack.length, ...next.reverse());
 	}
 
 	return {
-		push(before) {
-			remember(past, before);
+		rebase(before: string, landed: string, replay: BoardHistoryReplay) {
+			rebaseStack(past, "before", before, landed, replay);
+			rebaseStack(future, "after", before, landed, replay);
+		},
+		push(before: string, after: string) {
+			const step = stepBetween(before, after);
+			if (!step.length) return;
+			past.push(step);
+			if (past.length > limit) past.shift();
 			future.length = 0;
 		},
-		undo(current) {
-			const previous = past.pop();
-			if (previous === undefined) return null;
-			remember(future, current);
-			return previous;
+		undo(current: string) {
+			const step = past.pop();
+			if (!step) return null;
+			future.push(step);
+			return apply(current, step, "before");
 		},
-		redo(current) {
-			const next = future.pop();
-			if (next === undefined) return null;
-			remember(past, current);
-			return next;
+		redo(current: string) {
+			const step = future.pop();
+			if (!step) return null;
+			past.push(step);
+			return apply(current, step, "after");
 		},
 		get undoDepth() {
 			return past.length;

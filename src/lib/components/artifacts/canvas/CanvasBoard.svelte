@@ -90,7 +90,7 @@ import {
 } from "./_lib/board";
 import { DEFAULT_INK, isDrawingTool, type Tool } from "./_lib/tools";
 import type { BoardLayerApi } from "./_lib/board-layers";
-import { type BoardHistory, createBoardHistory } from "./_lib/board-history";
+import { type BoardHistoryReplay, createBoardHistory } from "./_lib/board-history";
 import { type BlockPicture, provideBoardContext } from "./_lib/board-context";
 import {
 	bodyOfState,
@@ -264,7 +264,7 @@ let posterFailedIds = $state.raw<ReadonlySet<string>>(new Set());
 /** A landing is drawing (Alfy's change): the reader's gestures and steps wait until it lets go. */
 let held = $state(false);
 
-let history: BoardHistory = createBoardHistory();
+const history = createBoardHistory();
 let canUndo = $state(false);
 let canRedo = $state(false);
 let committedJson = structuralJson(snapshot());
@@ -412,7 +412,7 @@ function commit(): void {
 	const next = snapshot();
 	const nextJson = structuralJson(next);
 	if (nextJson === committedJson) return;
-	history.push(committedJson);
+	history.push(committedJson, nextJson);
 	committedJson = nextJson;
 	syncHistoryFlags();
 	onchange(next);
@@ -439,23 +439,16 @@ export function flush(): CanvasBody {
 	return snapshot();
 }
 
-/**
- * Draws a board the server changed under the reader (Alfy answered a comment
- * with a change): the blocks, connections and marks are replaced, the camera is
- * left where it is, and stays: a board that took in what it held follows no more
- * (the room the change takes, the bar that comes for it) until the reader fits it
- * again, so a change on screen is not met by a camera that zooms to it and glides
- * back (F12). It is not a step of the reader's (Alfy's change is a
- * version, ruling 16), so the reader's own undo is emptied: it could only take
- * them back to before Alfy's change and save that over it.
- */
-export function land(next: CanvasBody): void {
+/** Draw a server change without making it one of the reader's steps. */
+export function land(next: CanvasBody, replay: BoardHistoryReplay | "frame" | null = null): void {
 	fitted = null;
 	nodes = toFlowNodes(next.nodes);
 	edges = toFlowEdges(next.edges, next.nodes);
 	annotations = [...next.annotations];
-	history = createBoardHistory();
-	committedJson = structuralJson(snapshot());
+	if (replay === "frame") return;
+	const landed = structuralJson(snapshot());
+	history.rebase(committedJson, landed, replay ?? (() => []));
+	committedJson = landed;
 	syncHistoryFlags();
 }
 
@@ -604,7 +597,7 @@ function keepFocusInBoard(): void {
 }
 
 function undo(): void {
-	if (readonly) return;
+	if (readonly || held) return;
 	commit();
 	const previous = history.undo(committedJson);
 	if (previous !== null) restore(previous);
@@ -612,7 +605,7 @@ function undo(): void {
 }
 
 function redo(): void {
-	if (readonly) return;
+	if (readonly || held) return;
 	commit();
 	const next = history.redo(committedJson);
 	if (next !== null) restore(next);

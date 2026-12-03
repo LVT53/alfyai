@@ -118,12 +118,14 @@ $effect(() => {
 
 {#snippet list(shape: 'rail' | 'drawer' | 'sheet')}
 	<div class="canvas-comments" data-layout={shape}>
-		<header class="canvas-notes-heading">
-			<h2>{$t('artifacts.note.title')}</h2>
-			{#if shape === 'drawer'}
-				<button type="button" class="btn-icon-bare" aria-label={$t('common.close')} onclick={() => controller.hide()}><X size={16} aria-hidden="true" /></button>
-			{/if}
-		</header>
+		{#if shape !== 'sheet'}
+			<header class="canvas-notes-heading">
+				<h2>{$t('artifacts.note.title')}</h2>
+				{#if shape === 'drawer'}
+					<button type="button" class="btn-icon-bare" aria-label={$t('common.close')} onclick={() => controller.hide()}><X size={16} aria-hidden="true" /></button>
+				{/if}
+			</header>
+		{/if}
 		<div class="canvas-comments-list" data-testid="canvas-comments-list" bind:this={listEl}>
 			{#if controller.draft}
 				{@const anchor = controller.draft}
@@ -182,10 +184,15 @@ $effect(() => {
 		<CommentsSurface
 			{presentation}
 			title={$t('artifacts.note.title')}
+			description={$t('artifacts.canvas.note.sheetDescription')}
+			showSheetTitle
 			onClose={() => controller.hide()}
 		>
 			{#snippet children({ presentation: shown })}
 				{@render list(shown)}
+			{/snippet}
+			{#snippet footer()}
+				<button type="button" class="btn-secondary canvas-notes-close" data-testid="board-notes-close" onclick={() => controller.hide()}>{$t('common.close')}</button>
 			{/snippet}
 		</CommentsSurface>
 	{/if}
@@ -243,6 +250,8 @@ $effect(() => {
 		align-items: center;
 		justify-content: space-between;
 	}
+
+	.canvas-notes-close { width: 100%; }
 
 	.canvas-notes-heading h2 {
 		margin: 0;

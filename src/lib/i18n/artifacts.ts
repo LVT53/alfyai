@@ -662,6 +662,8 @@ const artifactsDict = {
 		"artifacts.canvas.note.pinDraft": "New note",
 		"artifacts.canvas.note.spot": "A spot on the board",
 		"artifacts.canvas.note.removedFold": "Notes on removed blocks ({count})",
+		"artifacts.canvas.note.sheetDescription":
+			"Your own notes on this board. Alfy does not read them.",
 		"artifacts.canvas.note.gone": "The block this note was on is gone.",
 		"artifacts.canvas.note.placed": "Note started. Write it in the notes list.",
 		// A colon, not a suffix, joins the target: the target is a block's own words.
@@ -1715,6 +1717,8 @@ const artifactsDict = {
 		"artifacts.canvas.note.pinDraft": "Új jegyzet",
 		"artifacts.canvas.note.spot": "Egy pont a táblán",
 		"artifacts.canvas.note.removedFold": "Törölt blokkok jegyzetei ({count})",
+		"artifacts.canvas.note.sheetDescription":
+			"Saját jegyzeteid ezen a táblán. Alfy nem olvassa őket.",
 		"artifacts.canvas.note.gone":
 			"A blokk, amelyhez ez a jegyzet tartozott, eltűnt.",
 		"artifacts.canvas.note.placed":
