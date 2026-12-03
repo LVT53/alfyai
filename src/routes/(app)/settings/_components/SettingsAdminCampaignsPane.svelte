@@ -133,7 +133,9 @@ let cropJob = $state<CropJob | null>(null);
 
 let activeSlideIndex = $state(0);
 let selectedEditLocale = $state<ChecklistLocale>();
-let editLocale = $derived(selectedEditLocale ?? ($uiLanguage === "hu" ? "hu" : "en"));
+let editLocale = $derived(
+	selectedEditLocale ?? ($uiLanguage === "hu" ? "hu" : "en"),
+);
 let previewDevice = $state<"desktop" | "mobile">("desktop");
 let showCreateDialog = $state(false);
 let showDetailsDialog = $state(false);
