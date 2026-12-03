@@ -472,6 +472,20 @@ describe("watchKeyboardReveal", () => {
 		expect(options).toEqual({ duration: REVEAL_PAN_MS });
 	});
 
+	it("also clears the zoom controls where they sit over the note", () => {
+		const zoom = document.createElement("div");
+		zoom.dataset.testid = "canvas-zoom";
+		root.append(zoom);
+		place(zoom, () => rect(188, 400, 378, 450));
+
+		focusIn(field);
+		paneIs(508);
+		expect(setViewport).toHaveBeenCalledExactlyOnceWith(
+			{ x: 10, y: 50 + (400 - REVEAL_MARGIN - 650), zoom: 0.74 },
+			{ duration: REVEAL_PAN_MS },
+		);
+	});
+
 	it("leaves a field alone that takes the focus when nothing around it is changing", () => {
 		// The keyboard is up already (another note was being typed in), and this block is under the toolbar.
 		paneRect = rect(0, 100, 390, 508);
