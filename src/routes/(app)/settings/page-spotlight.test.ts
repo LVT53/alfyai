@@ -24,6 +24,8 @@ vi.mock("$app/state", () => ({
 }));
 
 vi.mock("$app/navigation", () => ({
+	onNavigate: vi.fn(),
+	afterNavigate: vi.fn(),
 	goto: vi.fn(),
 	invalidate: vi.fn(),
 }));

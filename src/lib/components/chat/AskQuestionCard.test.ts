@@ -1659,7 +1659,11 @@ describe("AskQuestionCard", () => {
 			expect(rule(phone, ".own-input")).toMatch(/font-size:\s*16px/);
 			// Decide for me and Send are a thumb's size too.
 			expect(rule(phone, ".quiet")).toMatch(/min-height:\s*44px/);
-			expect(rule(phone, ".btn-send")).toMatch(/min-height:\s*44px/);
+			expect(source).toContain('class="btn-primary btn-sm btn-touch"');
+			const kit = readFileSync("src/lib/styles/kit/20-buttons.css", "utf8");
+			expect(kit).toMatch(
+				/@media \(max-width: 767px\), \(pointer: coarse\)\s*\{\s*\.btn-touch\s*\{\s*min-width: 44px;\s*min-height: 44px;/,
+			);
 			expect(rule(source, ".opt")).toMatch(/width:\s*100%/);
 			// And the X is 28 px above that.
 			const desktopClose = rule(source, ".ask-x");
@@ -1768,7 +1772,7 @@ describe("AskQuestionCard", () => {
 			expect(rule(source, ".ask")).not.toMatch(/transition|animation/);
 		});
 
-		it("gives every control on the card the answers' animated hover: one transition and one hover rule, on the standard duration", () => {
+		it("shares the answers' hover in the card and the primary hover on Send", () => {
 			// The answers eased their hover and the other controls snapped (owner, 2026-11-05:
 			// "so it's consistent"). Now one rule eases the colours of all of them, and the
 			// answers' own hover rule is the one the outline controls take: same properties,
@@ -1786,7 +1790,6 @@ describe("AskQuestionCard", () => {
 			expect(easing).toHaveLength(1);
 			expect([...easing[0].selectors].sort()).toEqual([
 				".ask-x",
-				".btn-send",
 				".mini-send",
 				".opt",
 				".quiet",
@@ -1819,14 +1822,15 @@ describe("AskQuestionCard", () => {
 			expect(answersHover?.body).toMatch(/border-color:\s*color-mix\(/);
 			// The filled Send buttons use the same contrast-preserving hover as the kit.
 			const sendHover = rules.find(({ selectors }) =>
-				selectors.includes(".btn-send:hover:not(:disabled)"),
+				selectors.includes(".mini-send:hover:not(:disabled)"),
 			);
-			expect(sendHover?.selectors).toEqual([
-				".btn-send:hover:not(:disabled)",
-				".mini-send:hover:not(:disabled)",
-			]);
+			expect(sendHover?.selectors).toEqual([".mini-send:hover:not(:disabled)"]);
 			expect(sendHover?.body).toMatch(
 				/background:\s*var\(--accent-fill-hover\)/,
+			);
+			const kit = readFileSync("src/lib/styles/kit/20-buttons.css", "utf8");
+			expect(kit).toMatch(
+				/\.btn-primary:hover:not\(:disabled\),[^{]+\{\s*background-color: color-mix\([^)]+var\(--accent-fill\)/,
 			);
 		});
 

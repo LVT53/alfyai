@@ -178,7 +178,7 @@ describe("the toolbar", () => {
 			"Green ink",
 			"Graphite ink",
 		]);
-		expect(names[15]).toBe("Comment");
+		expect(names[15]).toBe("Note");
 		expect(names[16]).toMatch(/^Undo/);
 		expect(names[17]).toMatch(/^Redo/);
 		expect(names[18]).toBe("Insert");
@@ -189,14 +189,14 @@ describe("the toolbar", () => {
 		}
 	});
 
-	it("offers the Comment tool as a mode: pressed while it is on, and it hands over 'comment' when pressed", async () => {
+	it("offers the Note tool as a mode: pressed while it is on, and it hands over 'comment' when pressed", async () => {
 		const { ontoolchange, rerender } = mount({ tool: "select" });
-		const button = screen.getByRole("button", { name: "Comment" });
+		const button = screen.getByRole("button", { name: "Note" });
 		expect(button.getAttribute("aria-pressed")).toBe("false");
 		await fireEvent.click(button);
 		expect(ontoolchange).toHaveBeenCalledWith("comment");
 		await rerender({ tool: "comment" });
-		const on = screen.getByRole("button", { name: "Comment" });
+		const on = screen.getByRole("button", { name: "Note" });
 		expect(on.getAttribute("aria-pressed")).toBe("true");
 		// It is not a drawing tool: the tray stays shut.
 		expect(screen.queryByTestId("canvas-draw-tray")).toBeNull();
@@ -204,13 +204,13 @@ describe("the toolbar", () => {
 		expect(ontoolchange).toHaveBeenLastCalledWith("select");
 	});
 
-	it("keeps the Comment tool on a narrow board, and turns it off with the rest when the board cannot change", () => {
+	it("keeps the Note tool on a narrow board, and turns it off with the rest when the board cannot change", () => {
 		const narrow = mount({ compact: true });
-		expect(screen.getByRole("button", { name: "Comment" })).toBeTruthy();
+		expect(screen.getByRole("button", { name: "Note" })).toBeTruthy();
 		narrow.unmount();
 		mount({ disabled: true });
 		expect(
-			(screen.getByRole("button", { name: "Comment" }) as HTMLButtonElement)
+			(screen.getByRole("button", { name: "Note" }) as HTMLButtonElement)
 				.disabled,
 		).toBe(true);
 	});
@@ -229,7 +229,7 @@ describe("the toolbar", () => {
 		uiLanguage.set("hu");
 		mount({ tool: "pen" });
 		expect(screen.getByRole("button", { name: "Rajzolás" })).toBeTruthy();
-		expect(screen.getByRole("button", { name: "Megjegyzés" })).toBeTruthy();
+		expect(screen.getByRole("button", { name: "Jegyzet" })).toBeTruthy();
 		expect(screen.getByRole("button", { name: "Radír" })).toBeTruthy();
 		expect(screen.getByRole("button", { name: "Kék tinta" })).toBeTruthy();
 		expect(

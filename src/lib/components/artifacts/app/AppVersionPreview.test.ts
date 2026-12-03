@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+// @always-run: reads the shared kit stylesheet for equal preview tracks.
 import { readFileSync } from "node:fs";
 import { render, screen } from "@testing-library/svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

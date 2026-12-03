@@ -5887,7 +5887,7 @@ describe("MessageBubble user timestamp", () => {
 		expect(container.querySelector(".timestamp-label")?.textContent).toBe(
 			"5 Mar",
 		);
-		expect(container.querySelector(".tooltip-value")?.textContent).toBe(
+		expect(container.querySelector(".timestamp-tooltip")?.textContent).toBe(
 			"5 March 2024, 14:52",
 		);
 	});
@@ -5902,7 +5902,7 @@ describe("MessageBubble user timestamp", () => {
 		expect(container.querySelector(".timestamp-label")?.textContent).toBe(
 			"márc. 5.",
 		);
-		expect(container.querySelector(".tooltip-value")?.textContent).toBe(
+		expect(container.querySelector(".timestamp-tooltip")?.textContent).toBe(
 			"2024. március 5., 14:52",
 		);
 	});

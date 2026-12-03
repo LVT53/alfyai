@@ -241,3 +241,11 @@
 	min-width: 44px;
 	min-height: 44px;
 }
+
+/* Keep the visible target full size when it sits by other tight controls. */
+@media (max-width: 767px), (pointer: coarse) {
+	.btn-touch {
+		min-width: 44px;
+		min-height: 44px;
+	}
+}

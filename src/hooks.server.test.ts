@@ -1231,11 +1231,7 @@ describe("hooks.server.ts", () => {
 		).toBeLessThan(mockValidateSession.mock.invocationCallOrder[0]);
 		expect(mockValidateSession).toHaveBeenCalledWith("session-token");
 		expect(event.locals.user).toEqual(sessionUser);
-		expect(mockSentrySetUser).toHaveBeenCalledWith({
-			id: "user-1",
-			email: "test@example.com",
-			username: "Test User",
-		});
+		expect(mockSentrySetUser).toHaveBeenCalledWith({ id: "user-1" });
 		expect(resolve).toHaveBeenCalledOnce();
 	});
 

@@ -1772,8 +1772,8 @@ describe("DocumentWorkspace panel header (Wave 2.5 Step 3)", () => {
 				expect(onListOpenChange).toHaveBeenCalledWith(false);
 			});
 
-			// Round 2: a tile keeps what a row says about its item (review waiting, when).
-			it("keeps a Document's changes waiting for review and its time on its tile", async () => {
+			// Applied changes are reviewed inside the Document.
+			it("keeps a Document's time and omits the former pending-review badge", async () => {
 				renderWorkspace({
 					documents: [],
 					activeDocumentId: null,
@@ -1796,9 +1796,7 @@ describe("DocumentWorkspace panel header (Wave 2.5 Step 3)", () => {
 					within(list).getByRole("button", { name: "Grid view" }),
 				);
 				const tile = within(list).getByTestId("artifact-panel-grid-tile");
-				expect(within(tile).getByTestId("item-grid-badge")).toHaveTextContent(
-					/2/,
-				);
+				expect(within(tile).queryByTestId("item-grid-badge")).toBeNull();
 				expect(tile).toHaveTextContent(/Document · 2 min/);
 			});
 
