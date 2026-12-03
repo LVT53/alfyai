@@ -49,7 +49,9 @@ for (const c of cells) {
 	for (const [id, state] of eligible) {
 		const group = twoStep.has(id) ? "two-step" : id.split("-")[0];
 		let last = groups.findLast(([name]) => name.startsWith(`${group}/`));
-		if (!last || last[1].length >= 7) {
+		// Real chat turns can include a tool job, a held stream or a rendered map.
+		const statesPerTest = group === "chat" ? 3 : 7;
+		if (!last || last[1].length >= statesPerTest) {
 			last = [`${group}/${groups.length + 1}`, []];
 			groups.push(last);
 		}
