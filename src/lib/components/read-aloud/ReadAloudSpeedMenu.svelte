@@ -37,7 +37,6 @@ function pick(value: number) {
 	onSelect(value);
 	close(true);
 }
-
 </script>
 
 <div class="read-aloud-speed">

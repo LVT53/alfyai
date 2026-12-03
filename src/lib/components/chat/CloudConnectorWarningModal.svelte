@@ -259,7 +259,6 @@ async function run(action: () => void | Promise<void>) {
 
 		.cloud-actions-right :global(.dialog-btn) {
 			flex: 1 1 0;
-			min-height: 44px;
 		}
 	}
 </style>

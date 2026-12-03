@@ -692,13 +692,22 @@ async function disconnectConnectionById(id: string) {
 	const provider = providerDisplayName(connection.provider, $t);
 	switch (revocation) {
 		case "revoked":
-			showToast({ type: "success", message: $t("connections.disconnect.revoked", { provider }) });
+			showToast({
+				type: "success",
+				message: $t("connections.disconnect.revoked", { provider }),
+			});
 			break;
 		case "requested":
-			showToast({ type: "success", message: $t("connections.disconnect.requested", { provider }) });
+			showToast({
+				type: "success",
+				message: $t("connections.disconnect.requested", { provider }),
+			});
 			break;
 		case "failed":
-			showToast({ type: "error", message: $t("connections.disconnect.revokeFailed", { provider }) });
+			showToast({
+				type: "error",
+				message: $t("connections.disconnect.revokeFailed", { provider }),
+			});
 			break;
 	}
 }

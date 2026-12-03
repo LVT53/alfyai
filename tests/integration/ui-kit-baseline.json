@@ -1,16 +1,4 @@
 {
-	"src/lib/components/artifacts/ReviewBar.svelte": [
-		["restyle", ".review-bar-nav :global(button.btn-icon)", "height"],
-		["restyle", ".review-bar-nav :global(button.btn-icon)", "min-height"],
-		["restyle", ".review-bar-nav :global(button.btn-icon)", "min-height"],
-		["restyle", ".review-bar-nav :global(button.btn-icon)", "min-width"],
-		["restyle", ".review-bar-nav :global(button.btn-icon)", "min-width"],
-		["restyle", ".review-bar-nav :global(button.btn-icon)", "padding"],
-		["restyle", ".review-bar-nav :global(button.btn-icon)", "width"]
-	],
-	"src/lib/components/artifacts/app/AppBody.svelte": [
-		["restyle", ".app-bar > .btn-primary", "min-height"]
-	],
 	"src/lib/components/artifacts/canvas/CommentPins.svelte": [
 		["restyle", ".board-pin", "transform"],
 		["restyle", ".board-pin.is-draft", "pointer-events"]
@@ -35,29 +23,6 @@
 			"animation"
 		]
 	],
-	"src/lib/components/artifacts/history/MomentPreviewToolbar.svelte": [
-		["restyle", ".toolbar", "display"],
-		["restyle", ".toolbar", "flex-direction"],
-		["restyle", ".toolbar", "gap"],
-		["restyle", ".toolbar", "padding"]
-	],
-	"src/lib/components/artifacts/history/MomentRail.svelte": [
-		["restyle", ".link", "background"],
-		["restyle", ".link", "border"],
-		["restyle", ".link", "color"],
-		["restyle", ".link", "cursor"],
-		["restyle", ".link", "font-family"],
-		["restyle", ".link", "font-size"],
-		["restyle", ".link", "font-weight"],
-		["restyle", ".link", "min-height"],
-		["restyle", ".link", "min-height"],
-		["restyle", ".link", "min-width"],
-		["restyle", ".link", "padding"],
-		["restyle", ".link:focus-visible", "border-radius"],
-		["restyle", ".link:focus-visible", "box-shadow"],
-		["restyle", ".link:focus-visible", "outline"],
-		["restyle", ".link:hover", "text-decoration"]
-	],
 	"src/lib/components/artifacts/tour/illustrations/TourArtCanvas.svelte": [
 		["restyle", ".block-head", "fill"]
 	],
@@ -68,25 +33,8 @@
 		["restyle", ".layer-stage:has(.campaign-dialog)", "padding"],
 		["restyle", ".layer:has(.campaign-dialog)", "overflow"]
 	],
-	"src/lib/components/chat/CloudConnectorWarningModal.svelte": [
-		["restyle", ".cloud-actions-right :global(.dialog-btn)", "min-height"]
-	],
 	"src/lib/components/chat/ComposerToolbar.svelte": [
 		["restyle", ".model-chip", "max-width"]
-	],
-	"src/lib/components/chat/FileProductionCard.svelte": [
-		["restyle", ".file-card.card--flush", "background-color"],
-		["restyle", ".file-card.card--flush", "border-color"],
-		["restyle", ".file-card.card--flush", "border-radius"],
-		["restyle", ".file-card.card--flush", "container-type"],
-		["restyle", ".file-card.card--flush", "min-width"],
-		["restyle", ".file-card.card--flush", "width"],
-		[
-			"restyle",
-			".file-card.card--flush.file-card--deleted",
-			"background-color"
-		],
-		["restyle", ".file-card.card--flush.file-card--deleted", "border-style"]
 	],
 	"src/lib/components/chat/ImageLightbox.svelte": [
 		["restyle", ".slide-zoom :global(.btn-ghost)", "padding-inline"],
@@ -112,9 +60,6 @@
 			".composer-input-surface.pointer-focus:has(textarea:focus-visible)",
 			"outline"
 		]
-	],
-	"src/lib/components/chat/WriteConfirmCard.svelte": [
-		["restyle", ".write-card__actions :global(.dialog-btn)", "min-height"]
 	],
 	"src/lib/components/drawings/DrawnChatCard.svelte": [
 		["restyle", ".tile", "align-items"],
@@ -257,10 +202,6 @@
 		["restyle", ".composer-layer", "transform"],
 		["restyle", ".composer-layer", "transition"]
 	],
-	"src/lib/components/layout/Header.svelte": [
-		["restyle", ".header-grid > .btn-icon-bare", "min-height"],
-		["restyle", ".header-grid > .btn-icon-bare", "min-width"]
-	],
 	"src/lib/components/layout/Sidebar.svelte": [
 		["restyle", ".sidebar-panel", "max-width"],
 		["restyle", ".sidebar-panel", "opacity"],
@@ -315,16 +256,6 @@
 		["restyle", ".composer-layer", "pointer-events"],
 		["restyle", ".composer-layer.composer-docked", "padding"]
 	],
-	"src/routes/(app)/guide/+page.svelte": [
-		["restyle", ".page-title", "font-size"],
-		["restyle", ".page-title", "letter-spacing"],
-		["restyle", ".page-title", "line-height"]
-	],
-	"src/routes/(app)/knowledge/+page.svelte": [
-		["restyle", ".page-title", "font-size"],
-		["restyle", ".page-title", "letter-spacing"],
-		["restyle", ".page-title", "line-height"]
-	],
 	"src/routes/(app)/knowledge/_components/DocumentsList.svelte": [
 		["restyle", ".document-rows > .document-row > .list-row", "padding-inline"],
 		["restyle", ".documents-toolbar > :global(.search)", "min-width"],
@@ -354,10 +285,5 @@
 		["restyle", ".helper-row .btn-secondary", "white-space"],
 		["restyle", ".helper-row .list-trail", "padding-block-end"],
 		["restyle", ".helper-row .list-trail", "padding-inline-end"]
-	],
-	"src/routes/(app)/settings/_components/connections/RecoveryCard.svelte": [
-		["restyle", ".recovery-actions :global(.btn-primary)", "align-items"],
-		["restyle", ".recovery-actions :global(.btn-primary)", "display"],
-		["restyle", ".recovery-actions :global(.btn-primary)", "gap"]
 	]
 }

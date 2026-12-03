@@ -1265,8 +1265,7 @@ const regeneratePopoverFocusTrap = focusTrap({
 
 	/* ── Phone: 44px touch targets (redesign §6.4), 16px inline padding ─ */
 	@media (max-width: 639px) {
-		.app-seg-tab,
-		.app-bar > .btn-primary {
+		.app-seg-tab {
 			min-height: 44px;
 		}
 

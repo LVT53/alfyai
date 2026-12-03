@@ -62,7 +62,9 @@ let {
 
 let owntracksUser = $state(untrack(() => user.owntracksUser ?? ""));
 const owntracksName = $derived(owntracksUser.trim());
-const owntracksInputInvalid = $derived(owntracksName !== "" && !isOwnTracksName(owntracksName));
+const owntracksInputInvalid = $derived(
+	owntracksName !== "" && !isOwnTracksName(owntracksName),
+);
 
 const TOAST_TIMEOUT_MS = 8000;
 

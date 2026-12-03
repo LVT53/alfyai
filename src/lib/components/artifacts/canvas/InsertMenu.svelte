@@ -72,7 +72,6 @@ function pickFromChat(kind: ChatBlockKind, data: CanvasBlockData): void {
 	// by the next save.
 	if (row?.schema.safeParse(data).success) onpick(row, data);
 }
-
 </script>
 
 <Menu open embedded horizontalKeys

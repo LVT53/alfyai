@@ -231,7 +231,9 @@ function closeSubmenu(rowId: "style" | "atlas") {
 
 // A picker is portalled beside the menu. A press on its options stays in this branch.
 function isPickerTarget(target: EventTarget | null): boolean {
-	return target instanceof Element && Boolean(target.closest(".composer-submenu"));
+	return (
+		target instanceof Element && Boolean(target.closest(".composer-submenu"))
+	);
 }
 
 function registerRow(node: HTMLButtonElement, id: string) {
@@ -263,7 +265,12 @@ function handleMenuKeydown(event: KeyboardEvent) {
 		}
 		return; // Menu closes the main panel and restores focus
 	}
-	if (activeDropdown || !(event.target instanceof Node) || !root?.contains(event.target)) return;
+	if (
+		activeDropdown ||
+		!(event.target instanceof Node) ||
+		!root?.contains(event.target)
+	)
+		return;
 	const next = nextMenuIndex(rows, focusedIndex, event.key, !isPhone);
 	if (next === null) return;
 	event.preventDefault();

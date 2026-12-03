@@ -289,7 +289,11 @@ const selectedDetail = $derived.by(() => {
 	return [summary, detail].filter(Boolean).join(" · ") || null;
 });
 const restoreLabel = $derived(
-	$t(hasMomentUndo(kind) ? "artifacts.history.restoreVersion" : "artifacts.history.restore"),
+	$t(
+		hasMomentUndo(kind)
+			? "artifacts.history.restoreVersion"
+			: "artifacts.history.restore",
+	),
 );
 
 /** An App version the rules now forbid is shown as Code only; bringing it back would make it the live App (ruling 58). */
@@ -386,7 +390,8 @@ const restoreLines = $derived.by(() => {
 				: $t("artifacts.history.restoreElsewhereGeneric"),
 		);
 	}
-	if (!hasMomentUndo(kind) && restoreTakesWaiting) lines.push($t("artifacts.history.restoreWaiting"));
+	if (!hasMomentUndo(kind) && restoreTakesWaiting)
+		lines.push($t("artifacts.history.restoreWaiting"));
 	return lines;
 });
 
@@ -799,10 +804,16 @@ async function undoHistoryChange(entry: RailEntry): Promise<void> {
 	undoBusy = true;
 	undoProblem = null;
 	try {
-		const prepare = targetKind === "canvas"
-			? (await import("../canvas/_lib/history-undo")).prepareBoardHistoryUndo
-			: prepareDocumentHistoryUndo;
-		const result = await undoHistoryMoment(targetArtifactId, targetConversationId, entry, prepare);
+		const prepare =
+			targetKind === "canvas"
+				? (await import("../canvas/_lib/history-undo")).prepareBoardHistoryUndo
+				: prepareDocumentHistoryUndo;
+		const result = await undoHistoryMoment(
+			targetArtifactId,
+			targetConversationId,
+			entry,
+			prepare,
+		);
 		if (typeof result === "object") {
 			onRestored?.(result.version);
 			await landOnTop();
@@ -810,13 +821,18 @@ async function undoHistoryChange(entry: RailEntry): Promise<void> {
 		}
 		let message = $t("artifacts.history.undoChangeFailed");
 		if (result === "changed") {
-			message = $t(targetKind === "canvas"
-				? "artifacts.history.changedSinceBlocks"
-				: "artifacts.history.changedSince");
+			message = $t(
+				targetKind === "canvas"
+					? "artifacts.history.changedSinceBlocks"
+					: "artifacts.history.changedSince",
+			);
 		}
 		undoProblem = { key: entry.key, message };
 	} catch {
-		undoProblem = { key: entry.key, message: $t("artifacts.history.undoChangeFailed") };
+		undoProblem = {
+			key: entry.key,
+			message: $t("artifacts.history.undoChangeFailed"),
+		};
 	} finally {
 		undoBusy = false;
 	}

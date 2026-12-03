@@ -69,7 +69,7 @@ let {
 		<div class="review-bar-nav">
 			<button
 				type="button"
-				class="btn-icon"
+				class="btn-icon btn-sm"
 				aria-label={$t('artifacts.document.review.prev')}
 				disabled={pendingCount < 2}
 				onclick={onPrev}
@@ -79,7 +79,7 @@ let {
 			<span class="review-bar-pos">{currentIndex + 1} / {pendingCount}</span>
 			<button
 				type="button"
-				class="btn-icon"
+				class="btn-icon btn-sm"
 				aria-label={$t('artifacts.document.review.next')}
 				disabled={pendingCount < 2}
 				onclick={onNext}
@@ -188,15 +188,6 @@ let {
 		color: var(--text-muted);
 	}
 
-	/* The mockup's `.review-nav .btn-icon`: 28px, not the app's 40px ghost
-	   button (the global phone rule still lifts it to 44px, `!important`). */
-	.review-bar-nav :global(button.btn-icon) {
-		width: 1.75rem;
-		height: 1.75rem;
-		min-width: 0;
-		min-height: 0;
-		padding: 0;
-	}
 
 	.review-bar-pos {
 		min-width: 2.75rem;
@@ -210,9 +201,6 @@ let {
 		gap: 0.375rem;
 		margin-left: auto;
 	}
-
-	/* The mockup's `.btn-sm` puts 5px between a button's icon and its label;
-	   the app's own `.btn-sm` puts none (same fix as the refusal card's). */
 	.review-bar-actions :global(button) {
 		gap: 0.3125rem;
 	}
@@ -313,16 +301,6 @@ let {
 			display: none;
 		}
 
-		/* Review 2.5 (rd/review-2-5.md:45-56, "4b's open item #4"): the global
-		   `@media (max-width: 767px) .btn-icon` rule in app.css already
-		   targets 44px, but this bar's own prev/next need to hit that target
-		   deterministically without depending on a cross-file cascade —
-		   `min-width`/`min-height` here are the local, self-contained source
-		   of truth for this specific control. */
-		.review-bar-nav :global(button.btn-icon) {
-			min-height: 44px;
-			min-width: 44px;
-		}
 	}
 	.changes-notices {
 		display: flex;

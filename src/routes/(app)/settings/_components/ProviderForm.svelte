@@ -71,7 +71,9 @@ $effect(() => {
 	formPrivacyPolicyUrl = provider?.privacyPolicyUrl ?? "";
 });
 let formKeepsNoData = $state(untrack(() => provider?.keepsNoData ?? false));
-$effect(() => { formKeepsNoData = provider?.keepsNoData ?? false; });
+$effect(() => {
+	formKeepsNoData = provider?.keepsNoData ?? false;
+});
 let formEnabled = $state(untrack(() => provider?.enabled ?? true));
 let formRateLimitFallbackEnabled = $state(
 	untrack(() => provider?.rateLimitFallbackEnabled ?? false),

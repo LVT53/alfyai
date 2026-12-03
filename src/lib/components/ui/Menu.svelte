@@ -180,8 +180,13 @@ $effect(() => {
 });
 
 function moveFocus(event: KeyboardEvent, surface: HTMLElement) {
-	if (event.defaultPrevented || (event.target instanceof HTMLElement &&
-		(event.target.matches("input,textarea,select") || event.target.isContentEditable))) return;
+	if (
+		event.defaultPrevented ||
+		(event.target instanceof HTMLElement &&
+			(event.target.matches("input,textarea,select") ||
+				event.target.isContentEditable))
+	)
+		return;
 	const rows = getFocusableElements(surface, itemSelector);
 	if (rows.length === 0) return;
 	const current = rows.indexOf(document.activeElement as HTMLElement);
@@ -193,8 +198,12 @@ function moveFocus(event: KeyboardEvent, surface: HTMLElement) {
 		Home: 0,
 		End: rows.length - 1,
 	};
-	const next = horizontalKeys && event.key === "ArrowRight" ? down
-		: horizontalKeys && event.key === "ArrowLeft" ? up : offsets[event.key];
+	const next =
+		horizontalKeys && event.key === "ArrowRight"
+			? down
+			: horizontalKeys && event.key === "ArrowLeft"
+				? up
+				: offsets[event.key];
 	if (typeof next !== "number") return;
 	event.preventDefault();
 	rows[next]?.focus();
@@ -283,13 +292,17 @@ $effect(() => {
 		else onClose();
 	}
 	window.addEventListener("keydown", onKeydown, true);
-	const outsideMouseEvent = untrack(() => dismissOnPress) ? "mousedown" : "click";
+	const outsideMouseEvent = untrack(() => dismissOnPress)
+		? "mousedown"
+		: "click";
 	window.addEventListener(outsideMouseEvent, onOutside, true);
-	if (outsideMouseEvent === "mousedown") window.addEventListener("touchstart", onOutside, true);
+	if (outsideMouseEvent === "mousedown")
+		window.addEventListener("touchstart", onOutside, true);
 	return () => {
 		window.removeEventListener("keydown", onKeydown, true);
 		window.removeEventListener(outsideMouseEvent, onOutside, true);
-		if (outsideMouseEvent === "mousedown") window.removeEventListener("touchstart", onOutside, true);
+		if (outsideMouseEvent === "mousedown")
+			window.removeEventListener("touchstart", onOutside, true);
 		if (!open) wrapper.setAttribute("aria-hidden", "true");
 		if (typeof removeTrap === "function") removeTrap();
 		deregisterDialog(id);

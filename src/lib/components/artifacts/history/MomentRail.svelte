@@ -315,7 +315,7 @@ function fromChat(entry: RailEntry): boolean {
 									</button>
 								{/if}
 								{#if fromChat(entry) && onFromChat && selected}
-									<button type="button" class="link" data-testid="history-from-chat" onclick={() => onFromChat(entry)}>
+									<button type="button" class="link link--muted link--sm link--control" data-testid="history-from-chat" onclick={() => onFromChat(entry)}>
 										{$t('artifacts.history.fromChat')} ›
 									</button>
 								{/if}
@@ -607,28 +607,6 @@ function fromChat(entry: RailEntry): boolean {
 		padding: 0 0.5rem 0.25rem;
 	}
 
-	.link {
-		min-height: 1.5rem;
-		padding: 0;
-		border: 0;
-		background: transparent;
-		color: var(--text-muted);
-		font-family: var(--font-sans);
-		font-size: 0.72rem;
-		font-weight: 700;
-		cursor: pointer;
-	}
-
-
-	.link:hover {
-		text-decoration: underline;
-	}
-
-	.link:focus-visible {
-		outline: none;
-		border-radius: var(--radius-sm);
-		box-shadow: 0 0 0 2px var(--focus-ring);
-	}
 
 	.older {
 		display: block;
@@ -700,10 +678,6 @@ function fromChat(entry: RailEntry): boolean {
 			padding: 0.5rem 0.75rem;
 		}
 
-		.link {
-			min-height: 2.75rem;
-			min-width: 2.75rem;
-		}
 
 		.history-filter {
 			height: 2rem;

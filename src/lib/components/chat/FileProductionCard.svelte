@@ -164,8 +164,9 @@ function handlePreviewIntent(file: FileProductionJobFile) {
 
 {#if jobs.length > 0}
 	<div
-		class="card card--flush file-card"
-		class:file-card--deleted={jobs.length === 1 && Boolean(jobs[0]?.filesDeleted)}
+		class="card card--flush card--quiet file-card w-full @container"
+		class:card--unavailable={jobs.length === 1 && Boolean(jobs[0]?.filesDeleted)}
+		data-files-deleted={jobs.length === 1 && Boolean(jobs[0]?.filesDeleted)}
 		data-kit
 		data-testid="file-production-card"
 	>
@@ -290,19 +291,8 @@ function handlePreviewIntent(file: FileProductionJobFile) {
 {/if}
 
 <style>
-	.file-card.card--flush {
-		container-type: inline-size;
-		width: 100%;
-		min-width: 0;
-		border-color: color-mix(in srgb, var(--text-primary) 7%, transparent);
-		border-radius: calc(var(--radius-control) + 2px);
-		background-color: color-mix(in srgb, var(--text-primary) 4%, var(--surface-page));
-	}
-	.file-card.card--flush.file-card--deleted {
-		border-style: dashed;
-		background-color: transparent;
-	}
-	.file-card--deleted .file-name {
+
+	[data-files-deleted="true"] .file-name {
 		color: var(--text-muted);
 		font-weight: 400;
 	}

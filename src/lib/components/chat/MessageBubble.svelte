@@ -648,7 +648,11 @@ let userQuoteSplit = $derived(
 				message.content,
 				userOutlineEntries,
 				conversationArtifacts
-					.filter((artifact) => artifact.kind === "document" && artifact.conversationId === conversationId)
+					.filter(
+						(artifact) =>
+							artifact.kind === "document" &&
+							artifact.conversationId === conversationId,
+					)
 					.map((artifact) => artifact.title),
 			)
 		: { quoteLabels: [], body: message.content, passages: undefined },

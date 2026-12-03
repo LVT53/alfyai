@@ -171,6 +171,13 @@
 	border-bottom: 1px solid var(--border-default);
 	vertical-align: middle;
 }
+:where(.table-wrap) > .table--editable td {
+	color: var(--text-muted);
+	vertical-align: top;
+}
+:where(.table-wrap) > .table.table--editable .sys-td-primary {
+	color: var(--text-primary);
+}
 /* The row fill runs flush to the edges of the table's framed box. */
 :where(.table-wrap) > .table tbody tr {
 	border-radius: 0;
@@ -943,13 +950,7 @@
 .list-row--settings:is(:hover, :focus-within) {
 	background: var(--surface-hover);
 }
-:where(.table-wrap) > .table.table--editable td {
-	color: var(--text-muted);
-	vertical-align: top;
-}
-:where(.table-wrap) > .table.table--editable .sys-td-primary {
-	color: var(--text-primary);
-}
+
 .table--editable .sys-mono {
 	font-family: var(--font-mono);
 	color: var(--text-primary);
@@ -970,4 +971,25 @@
 }
 .list-row--active-fill.is-active {
 	background: var(--surface-hover);
+}
+
+.card:where([data-kit]).card--quiet {
+	border-color: color-mix(in srgb, var(--text-primary) 7%, transparent);
+	border-radius: calc(var(--radius-control) + 2px);
+	background-color: color-mix(
+		in srgb,
+		var(--text-primary) 4%,
+		var(--surface-page)
+	);
+}
+.card:where([data-kit]).card--unavailable {
+	border-style: dashed;
+	background-color: transparent;
+}
+
+.toolbar:where([data-kit]).toolbar--stack {
+	flex-direction: column;
+	align-items: stretch;
+	gap: var(--space-xs);
+	padding: var(--space-sm) var(--space-md) var(--space-xs);
 }

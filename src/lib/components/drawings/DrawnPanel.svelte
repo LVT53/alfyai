@@ -8,7 +8,14 @@
  * `DocumentWorkspace.svelte`'s header actions. The body is whatever the drawing
  * puts in it.
  */
-import { ChevronLeft, Clock, Download, Ellipsis, Volume2, X } from "@lucide/svelte";
+import {
+	ChevronLeft,
+	Clock,
+	Download,
+	Ellipsis,
+	Volume2,
+	X,
+} from "@lucide/svelte";
 import type { Snippet } from "svelte";
 import { t } from "$lib/i18n";
 import DrawnBar from "./DrawnBar.svelte";

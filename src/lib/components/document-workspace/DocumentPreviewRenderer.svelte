@@ -106,7 +106,9 @@ function handleReportZoom(event: MessageEvent) {
 }
 
 let officePreviewRef = $state<HTMLDivElement | null>(null);
-let missingPreviewSource = $derived(!resolvePreviewSourceUrl({ artifactId, previewUrl }));
+let missingPreviewSource = $derived(
+	!resolvePreviewSourceUrl({ artifactId, previewUrl }),
+);
 let PdfPreviewComponent = $state<PdfPreviewComponentType | null>(null);
 let ImagePreviewComponent = $state<ImagePreviewComponentType | null>(null);
 let previewLoadToken = 0;
@@ -151,7 +153,6 @@ $effect(() => {
 	invalidatePreviewLoad();
 	resetPreviewState();
 	isLoading = false;
-
 });
 
 $effect(() => {

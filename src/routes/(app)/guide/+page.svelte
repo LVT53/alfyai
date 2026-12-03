@@ -42,11 +42,3 @@ export const snapshot: Snapshot<number> = {
 		</div>
 	</div>
 </div>
-
-<style>
-	.page-title {
-		font-size: 1.75rem;
-		letter-spacing: -0.02em;
-		line-height: 1.2;
-	}
-</style>
