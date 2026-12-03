@@ -4,6 +4,8 @@ Local integration branch `codex/ui-refresh`. Slice acceptance and dependencies a
 
 **Current working rules (owner, quota-saving mode).** At most two Sol workers. One isolated slice per worktree, small local commits with deletion inventories. Read only the slice and targeted source/rule ranges. Use typecheck, slice unit tests and focused checks of changed behavior; run only affected cases when a known failure needs verification. No more grouped gates. Run the full release gate once at the end, including pinned Fallow, and validate both dictionaries. One English/light visual comparison per surface group at desktop and phone; dark and Hungarian at Z2. Keep the final acceptance and difference list. Nothing ships.
 
+**Final handoff requested by owner.** After all 54 slices, the full release gate and final mockup walk, post a note to Claude requesting independent full end-to-end verification of the exact local integration SHA. Include the gate evidence, visual differences, acceptance checklist and limits. Record delivery here.
+
 **Current handoff.** 48/54 complete under current approved scope, including P4 layout. H3 is complete. Existing accounts keep their saved setting. S19 generated-file Restore is complete. All observed failures from the two former grouped runs were resolved with focused checks. Release-wide verification remains pending.
 
 | Slice | State | Commits | Gate | Owner question |
