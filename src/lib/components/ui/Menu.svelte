@@ -88,8 +88,13 @@ let dismissing = false;
  * assistive technology and deaf to Escape and outside presses.
  */
 function reopened() {
+	const resumeFocus = dismissing && (focusOnOpen || sheet);
 	dismissing = false;
-	if (!(covered && sheet)) layer?.removeAttribute("aria-hidden");
+	if (covered && sheet) return;
+	layer?.removeAttribute("aria-hidden");
+	if (resumeFocus && panel && isTopmostDialog(id)) {
+		(initialFocusTarget(panel) ?? panel).focus({ preventScroll: true });
+	}
 }
 /**
  * The trigger, or nothing once the state it comes from is gone. A caller that closes its menu
@@ -241,6 +246,22 @@ function moveFocus(event: KeyboardEvent, surface: HTMLElement) {
 	rows[next]?.focus();
 }
 
+function initialFocusTarget(surface: HTMLElement) {
+	const targets = getFocusableElements(
+		surface,
+		variant === "popover" ? undefined : itemSelector,
+	);
+	const target = last ? targets.at(-1) : targets[0];
+	if (target && surface.scrollHeight > surface.clientHeight) {
+		const item = target.getBoundingClientRect();
+		const bounds = surface.getBoundingClientRect();
+		const zoom = surface.currentCSSZoom || 1;
+		if (item.bottom > bounds.bottom)
+			surface.scrollTop += (item.bottom - bounds.bottom) / zoom;
+	}
+	return target;
+}
+
 function dismiss() {
 	currentTrigger()?.focus({ preventScroll: true });
 	layer?.setAttribute("aria-hidden", "true");
@@ -256,7 +277,6 @@ $effect(() => {
 	dismissing = false;
 	const topmost = () => !covered && !dismissing && open && isTopmostDialog(id);
 	const trapTab = () => sheet || variant === "popover";
-	const items = () => getFocusableElements(surface, itemSelector);
 	const removeTrap = focusTrap({
 		selector: untrack(() =>
 			variant === "popover" ? undefined : `${itemSelector}, .menu-scrim`,
@@ -265,20 +285,7 @@ $effect(() => {
 		preventScroll: true,
 		focus: untrack(() => focusOnOpen || sheet)
 			? {
-					target: () =>
-						untrack(() => {
-							const targets =
-								variant === "popover" ? getFocusableElements(surface) : items();
-							const target = last ? targets.at(-1) : targets[0];
-							if (target && surface.scrollHeight > surface.clientHeight) {
-								const item = target.getBoundingClientRect();
-								const bounds = surface.getBoundingClientRect();
-								const zoom = surface.currentCSSZoom || 1;
-								if (item.bottom > bounds.bottom)
-									surface.scrollTop += (item.bottom - bounds.bottom) / zoom;
-							}
-							return target;
-						}),
+					target: () => untrack(() => initialFocusTarget(surface)),
 				}
 			: undefined,
 	})(wrapper);
@@ -338,7 +345,6 @@ $effect(() => {
 		window.removeEventListener(outsideMouseEvent, onOutside, true);
 		if (outsideMouseEvent === "mousedown")
 			window.removeEventListener("touchstart", onOutside, true);
-		if (!open) wrapper.setAttribute("aria-hidden", "true");
 		if (typeof removeTrap === "function") removeTrap();
 		deregisterDialog(id);
 	};
