@@ -2046,6 +2046,9 @@ function minimizeSettledRemoval(
 		facts: intent.facts.map(({ id, sourceId }) => ({ id, sourceId, text: "" })),
 		plan: { forget: [], replace: [], preserve: [] },
 		redactedRemoval: true,
+		removedBefore: intent.before
+			? { hash: memoryTextHash(intent.before), length: intent.before.length }
+			: undefined,
 		removedPhrases: intent.plan?.forget.filter(Boolean).map((text) => ({
 			hash: memoryTextHash(text),
 			length: text.length,
@@ -2643,30 +2646,42 @@ export function prepareUnchangedSourceCuration(
  * source at the point of review. Never persist that phrase in the receipt.
  * Cap the search so an import cannot turn review into a scan of a whole chat.
  */
-function removalPlanFromSources(
+function removalReviewFromEvidence(
 	intent: ActionIntentRecord,
 	sources: Array<Pick<Source, "text">>,
-): ActionIntentRecord["plan"] {
-	if (!intent.redactedRemoval || !intent.removedPhrases?.length)
-		return undefined;
+):
+	| { before: string; plan: NonNullable<ActionIntentRecord["plan"]> }
+	| undefined {
+	if (!intent.redactedRemoval) return undefined;
 	const corpus = sources
 		.map(({ text }) => text)
 		.join("\n")
 		.slice(0, 100_000);
-	const forget: string[] = [];
-	for (const { hash, length } of intent.removedPhrases) {
+	const attest = ({ hash, length }: { hash: string; length: number }) => {
 		if (length > 512) return undefined;
-		let found = false;
 		for (const { index } of corpus.matchAll(/[^\s]+/g)) {
 			const phrase = corpus.slice(index, index + length);
-			if (memoryTextHash(phrase) !== hash) continue;
-			forget.push(phrase);
-			found = true;
-			break;
+			if (memoryTextHash(phrase) === hash) return phrase;
 		}
-		if (!found) return undefined;
-	}
-	return { forget, replace: [], preserve: [] };
+		return undefined;
+	};
+	// The receipt for the displayed entry records what the person actually
+	// removed. A model's earlier plan can refer to an older version of the
+	// assertion, so use the verified entry when that wording is unavailable.
+	const attestedBefore = intent.removedBefore
+		? attest(intent.removedBefore)
+		: undefined;
+	if (intent.removedBefore && !attestedBefore) return undefined;
+	const phrases = (intent.removedPhrases ?? []).map(attest);
+	const forget =
+		phrases.length && phrases.every((phrase) => phrase !== undefined)
+			? phrases
+			: attestedBefore
+				? [attestedBefore]
+				: [];
+	const before = attestedBefore ?? forget.join("\n");
+	if (!before) return undefined;
+	return { before, plan: { forget, replace: [], preserve: [] } };
 }
 
 function replayRedactedRemoval(
@@ -2815,16 +2830,23 @@ export async function replaySourceCuration(
 			? resumedMeaningCheck(intent.meaningCheck, source.id, originals)
 			: undefined;
 		const reviewed = resumed?.baseline ?? originals;
-		const recoveredPlan = removalPlanFromSources(
-			intent,
-			sourcesFor(source.bankId, mappedIds),
-		);
-		const replayPlan = recoveredPlan ?? requirePlan(intent);
-		const before = recoveredPlan?.forget.join("\n") ?? intent.before;
+		// The originals are the live facts of exactly the authorized replay
+		// sources. They can include an earlier accepted replay edit, whose
+		// wording may never have appeared in the original chat.
+		const recovered = removalReviewFromEvidence(intent, [
+			...sourcesFor(source.bankId, permitted),
+			...originals,
+		]);
+		const replayPlan = recovered?.plan ?? requirePlan(intent);
+		const before = recovered?.before ?? intent.before;
 		const proposal: EditedFact[] =
 			resumed?.proposal ??
-			(intent.redactedRemoval && !recoveredPlan
-				? replayRedactedRemoval(action.id, originals, intent.sourceIds)
+			(intent.redactedRemoval && !recovered
+				? replayRedactedRemoval(
+						intent.replayOriginActionId ?? action.id,
+						originals,
+						intent.sourceIds,
+					)
 				: await applyMemoryEdit(
 						{
 							before,
@@ -2977,15 +2999,17 @@ export async function replaySourceCuration(
 						replays,
 					},
 					{
-						before: first?.before ?? "",
+						before: checks[0]?.before ?? first?.before ?? "",
 						after: last
 							? last.request.kind === "remove"
 								? ""
 								: last.request.text
 							: source.text,
-						intent: last
-							? requirePlan(last)
-							: { forget: [], replace: [], preserve: [] },
+						intent:
+							checks.at(-1)?.intent ??
+							(last
+								? requirePlan(last)
+								: { forget: [], replace: [], preserve: [] }),
 						orderedEdits: replays.length ? orderedChecks(replays) : undefined,
 					},
 					model,
@@ -3539,17 +3563,17 @@ export async function checkSourceDependencyCuration(
 		if (!authorized.has(prior.id)) continue;
 		// The predecessor's approved native facts already reflect earlier edits.
 		// The checker must know their intent to tell unchanged wording from a new assertion.
-		const recoveredPlan = removalPlanFromSources(
+		const recovered = removalReviewFromEvidence(
 			saved,
 			saved.sourceIds.flatMap((id) => {
 				const source = recorded.get(id);
 				return source ? [source] : [];
 			}),
 		);
-		if (saved.redactedRemoval && !recoveredPlan)
+		if (saved.redactedRemoval && !recovered)
 			throw new NativeMemoryError("memory_dependency_check_rejected", false);
 		const plan =
-			recoveredPlan ??
+			recovered?.plan ??
 			saved.plan ??
 			(await planMemoryEdit(saved.before, prior.text ?? "", model));
 		if (!saved.plan) await saveIntent(ctx, prior.id, { ...saved, plan });
@@ -3568,7 +3592,7 @@ export async function checkSourceDependencyCuration(
 			replayOrder: saved.replayOrder,
 			sources: [...new Set([...directIds, ...manualIds])],
 			originals: [],
-			before: recoveredPlan?.forget.join("\n") ?? saved.before,
+			before: recovered?.before ?? saved.before,
 			after: prior.text ?? "",
 			intent: plan,
 			chatRevision: prior.kind === "source_edit",
