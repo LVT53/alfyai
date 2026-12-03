@@ -96,6 +96,7 @@ export const HISTORY_PREVIEWS: Partial<
 		import("../canvas/CanvasEditor.svelte").then((editor) =>
 			editor.loadHistoryPreview(),
 		),
+	video: () => import("../video/VideoVersionPreview.svelte"),
 	image: () => import("../image/ImageVersionPreview.svelte"),
 };
 

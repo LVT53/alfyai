@@ -13,16 +13,14 @@
 // L loop, F fullscreen (the same toggle as its button). A click toggles play; a
 // double click toggles fullscreen. Nothing here animates a size or a position;
 // the one fade is a control's opacity, gone under `prefers-reduced-motion`.
-import {
-	Maximize2,
-	Minimize2,
-	Pause,
-	Play,
-	Repeat,
-	RepeatOff,
-	Volume2,
-	VolumeX,
-} from "@lucide/svelte";
+import Maximize2 from "@lucide/svelte/icons/maximize-2";
+import Minimize2 from "@lucide/svelte/icons/minimize-2";
+import Pause from "@lucide/svelte/icons/pause";
+import Play from "@lucide/svelte/icons/play";
+import Repeat from "@lucide/svelte/icons/repeat";
+import RepeatOff from "@lucide/svelte/icons/repeat-off";
+import Volume2 from "@lucide/svelte/icons/volume-2";
+import VolumeX from "@lucide/svelte/icons/volume-x";
 import { t } from "$lib/i18n";
 import { videoDurationLabel, videoFileUrl } from "./video-card-view";
 import {
@@ -37,12 +35,16 @@ let {
 	title,
 	conversationId = null,
 	testId = "video-player",
+	onMediaReady,
+	onMediaError,
 }: {
 	fileId: string;
 	posterFileId: string;
 	title: string;
 	conversationId?: string | null;
 	testId?: string;
+	onMediaReady?: () => void;
+	onMediaError?: () => void;
 } = $props();
 
 const helpId = $props.id();
@@ -400,7 +402,8 @@ const poster = $derived(
 		onplay={handlePlay}
 		onpause={handlePause}
 		onended={handleEnded}
-		onloadedmetadata={() => syncTime({ force: true })}
+		onloadedmetadata={() => { syncTime({ force: true }); onMediaReady?.(); }}
+		onerror={onMediaError}
 		ondurationchange={() => syncTime()}
 		ontimeupdate={() => syncTime()}
 		onprogress={() => syncTime()}

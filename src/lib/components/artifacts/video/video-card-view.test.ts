@@ -71,7 +71,6 @@ describe("the video dictionary", () => {
 		"artifacts.video.card.downloadGif",
 		"artifacts.video.panel.downloadMp4",
 		"artifacts.video.panel.downloadTitle",
-		"artifacts.video.card.historyUnavailable",
 		"artifacts.video.card.lengthA11y",
 		"artifacts.video.card.goneDetail",
 		"artifacts.video.panel.loading",

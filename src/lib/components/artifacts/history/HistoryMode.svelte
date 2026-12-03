@@ -325,6 +325,7 @@ const canRestore = $derived(
 		online &&
 		!codeOnly &&
 		!checkingRunnable &&
+		(kind !== "video" || (previewVersionId === selected.versionId && previewState.status === "ready")) &&
 		!previewFailed,
 );
 const restoreDisabledReason = $derived(
