@@ -31,7 +31,7 @@ scripts/gates.sh agent /private/tmp/alfyai-visual --port 4400 \
 | R13 | Hungarian UI contains a matching English label from the app dictionary. | English and Magyar language choices and the names Model 1 and Model 2 are intentional. The dictionary is built from the current source for each test run. |
 | R14 | The browser reports a console error or page error. | The original four intentional resource-failure states retain their 404/503/504 exception. Built asset hashes, local ports and stack line numbers are unstable. The baseline preserves the message and state. |
 
-Chromium samples up to ten findings per rule per state. The JSON reports include counts before the cap. The guard enforces R1, R4, R5, R6, R9, R10, R11, R13 and R14. A synthetic overflowing page tests the guard independently.
+Chromium keeps every finding for enforced rules and samples up to ten for information-only rules. The JSON reports include the counts before sampling. The guard enforces R1, R4, R5, R6, R9, R10, R11, R13 and R14. A synthetic overflowing page tests the guard independently.
 
 ## Baseline
 
