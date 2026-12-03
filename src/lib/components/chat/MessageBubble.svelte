@@ -1698,6 +1698,7 @@ function sendFollowUp(question: string) {
 	     A segment the reply goes on from has neither row: they appear once, under
 	     the reply's last segment, and only when no question waits
 	     (reply-segments.ts). -->
+	{#snippet replyActions()}
 	{#if !message.isStreaming && !beingEdited && !continuedBelow}
 		<!-- Two rows, one reveal. The action row (copy, regenerate, ...) and the
 		     follow-up chips under it wait for the pointer on a device that can
@@ -1826,7 +1827,7 @@ function sendFollowUp(question: string) {
 					<div class="timestamp-container">
 						<button
 							type="button"
-							class="btn-ghost btn-sm btn-touch timestamp-label font-mono tabular-nums"
+							class="btn-ghost btn-sm btn-touch timestamp-label font-mono tabular-nums text-icon-muted hover:text-icon-primary"
 							onclick={toggleTimestampTooltip}
 						>{timestampLabel}</button>
 						<div class="timestamp-tooltip" class:visible={showTimestampTooltip}>
@@ -1911,10 +1912,20 @@ function sendFollowUp(question: string) {
 			{/if}
 		</div>
 	{/if}
+	{/snippet}
+	<!-- The last reply's logo sits at the start of its action row's line (the owner's
+	     call, 2026-12-03): at rest a reply shows the logo alone, with no empty band
+	     where the hidden actions wait, and the actions appear beside it. While Alfy
+	     writes there are no actions yet, so the animated logo holds the line alone. -->
 	{#if showLogoBelow}
-		<div class="logo-signature">
-			<LogoMark animated={isGenerating} size={42} />
+		<div class="reply-foot">
+			<div class="logo-signature">
+				<LogoMark animated={isGenerating} size={24} />
+			</div>
+			{@render replyActions()}
 		</div>
+	{:else}
+		{@render replyActions()}
 	{/if}
 </div>
 
@@ -2394,20 +2405,34 @@ function sendFollowUp(question: string) {
 		display: inline-flex;
 	}
 
+	/* The Info bubble sits over its button as the kit's tooltip does
+	 * (`ui/InfoTooltip`, `kit/40-menus.css`): one `--space-xs` off the trigger,
+	 * start-aligned because the panel is wide, a fade with no slide, and quicker
+	 * out than in. What it draws (surface, border, radius, shadow, padding) is the
+	 * panel's own: `ResponseAuditDetails`, the kit's rich bubble. */
 	.info-popover {
 		position: absolute;
-		bottom: calc(100% + 8px);
+		bottom: calc(100% + var(--space-xs));
 		left: 0;
-		transform: translateY(4px);
 		opacity: 0;
 		visibility: hidden;
 		transition:
-			opacity var(--duration-standard) var(--ease-out),
-			transform var(--duration-standard) var(--ease-out),
-			visibility var(--duration-standard);
+			opacity var(--duration-micro) var(--ease-in),
+			visibility var(--duration-micro);
 		z-index: var(--z-tooltip);
 		pointer-events: none;
 		max-width: calc(100vw - 2rem);
+	}
+
+	/* Joins the bubble to its button so a mouse can cross the gap, as the kit's
+	 * tooltip does. It takes the pointer only while the bubble does. */
+	.info-popover::before {
+		content: "";
+		position: absolute;
+		top: 100%;
+		right: 0;
+		left: 0;
+		height: var(--space-xs);
 	}
 
 	/* ADR-0043: hover + focus-within are the DESKTOP reveal path (quiet by
@@ -2419,8 +2444,10 @@ function sendFollowUp(question: string) {
 		.info-container:focus-within .info-popover {
 			opacity: 1;
 			visibility: visible;
-			transform: translateY(0);
 			pointer-events: auto;
+			transition:
+				opacity var(--duration-standard) var(--ease-out),
+				visibility var(--duration-standard);
 		}
 	}
 
@@ -2428,8 +2455,10 @@ function sendFollowUp(question: string) {
 	.info-popover.info-popover-open {
 		opacity: 1;
 		visibility: visible;
-		transform: translateY(0);
 		pointer-events: auto;
+		transition:
+			opacity var(--duration-standard) var(--ease-out),
+			visibility var(--duration-standard);
 	}
 
 	/* Workspaces Slice E — the "Project files" row points at the Sources panel
@@ -2446,8 +2475,10 @@ function sendFollowUp(question: string) {
 	.info-container .info-popover.info-popover-forced-closed {
 		opacity: 0;
 		visibility: hidden;
-		transform: translateY(4px);
 		pointer-events: none;
+		transition:
+			opacity var(--duration-micro) var(--ease-in),
+			visibility var(--duration-micro);
 	}
 
 	.timestamp-container {
@@ -2496,32 +2527,20 @@ function sendFollowUp(question: string) {
 		}
 	}
 
-	.timestamp-tooltip {
-		position: absolute;
-		bottom: calc(100% + 8px);
-		left: 50%;
-		transform: translateX(-50%) translateY(4px);
-		opacity: 0;
-		visibility: hidden;
-		transition:
-			opacity var(--duration-standard) var(--ease-out),
-			transform var(--duration-standard) var(--ease-out),
-			visibility var(--duration-standard);
-		z-index: var(--z-tooltip);
-		pointer-events: none;
-	}
-
+	/* The row's labels sit over their buttons as the kit's tooltip does, like the Info
+	 * bubble above: one `--space-xs` off the trigger, centred, a fade with no slide,
+	 * quicker out than in. Their surface is `.tooltip-content`'s, the kit's bubble. */
+	.timestamp-tooltip,
 	.action-tooltip {
 		position: absolute;
-		bottom: calc(100% + 8px);
+		bottom: calc(100% + var(--space-xs));
 		left: 50%;
-		transform: translateX(-50%) translateY(4px);
+		transform: translateX(-50%);
 		opacity: 0;
 		visibility: hidden;
 		transition:
-			opacity var(--duration-standard) var(--ease-out),
-			transform var(--duration-standard) var(--ease-out),
-			visibility var(--duration-standard);
+			opacity var(--duration-micro) var(--ease-in),
+			visibility var(--duration-micro);
 		z-index: var(--z-tooltip);
 		pointer-events: none;
 	}
@@ -2530,22 +2549,47 @@ function sendFollowUp(question: string) {
 	.timestamp-tooltip.visible {
 		opacity: 1;
 		visibility: visible;
-		transform: translateX(-50%) translateY(0);
 		pointer-events: auto;
+		transition:
+			opacity var(--duration-standard) var(--ease-out),
+			visibility var(--duration-standard);
 	}
 
 	.action-tooltip-container:hover .action-tooltip,
 	.action-tooltip-container:focus-within .action-tooltip {
 		opacity: 1;
 		visibility: visible;
-		transform: translateX(-50%) translateY(0);
+		transition:
+			opacity var(--duration-standard) var(--ease-out),
+			visibility var(--duration-standard);
+	}
+
+	/* The logo and the action row share one line: the logo in a box as tall as a
+	   reply action (28px, 44px on touch), the actions and the chips beside it. */
+	.reply-foot {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+		column-gap: var(--space-xs);
+		align-items: start;
+		margin-top: var(--space-sm);
+	}
+
+	.reply-foot > :global(.message-actions) {
+		margin-top: 0;
 	}
 
 	.logo-signature {
 		display: flex;
+		align-items: center;
 		justify-content: flex-start;
-		margin-top: var(--space-xs);
+		height: 28px;
 		opacity: 0.85;
+	}
+
+	@media (hover: none) and (pointer: coarse) {
+		.logo-signature {
+			height: 44px;
+		}
 	}
 
 	@media (prefers-reduced-motion: reduce) {

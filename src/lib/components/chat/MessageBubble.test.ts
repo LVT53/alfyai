@@ -3409,6 +3409,89 @@ describe("MessageBubble", () => {
 		expect(forcedClosedRule).toMatch(/pointer-events:\s*none/);
 	});
 
+	describe("a reply's hover bubbles are drawn as the kit's tooltip is", () => {
+		const read = (path: string) =>
+			readFileSync(`${process.cwd()}/${path}`, "utf-8");
+		const source = read("src/lib/components/chat/MessageBubble.svelte");
+		// A rule at the first indent of the style block, up to its closing brace.
+		const rule = (selector: string) =>
+			source.match(
+				new RegExp(`\\n\\t${selector} \\{([\\s\\S]*?)\\n\\t\\}`),
+			)?.[1] ?? "";
+
+		it("places the Info bubble one spacing step off its button, fades it, and closes it quicker than it opens", () => {
+			const closed = rule("\\.info-popover");
+			expect(closed).toMatch(/bottom:\s*calc\(100% \+ var\(--space-xs\)\)/);
+			// The kit's tooltip fades and does not slide.
+			expect(closed).not.toContain("transform");
+			expect(closed).toMatch(
+				/opacity var\(--duration-micro\) var\(--ease-in\)/,
+			);
+			for (const open of [
+				/\.info-container:focus-within \.info-popover \{([^}]*)\}/,
+				/\n\t\.info-popover\.info-popover-open \{([^}]*)\}/,
+			]) {
+				const body = source.match(open)?.[1] ?? "";
+				expect(body).toMatch(
+					/opacity var\(--duration-standard\) var\(--ease-out\)/,
+				);
+				expect(body).not.toContain("transform");
+			}
+			// A press that closes Info closes it at the quick pace, whatever the hover says.
+			expect(
+				source.match(
+					/\n\t\.info-container \.info-popover\.info-popover-forced-closed \{([^}]*)\}/,
+				)?.[1],
+			).toMatch(/opacity var\(--duration-micro\) var\(--ease-in\)/);
+			// The bridge over the gap, as the kit's tooltip has one: it takes the pointer
+			// only while the bubble does, since it inherits `pointer-events` from it.
+			expect(rule("\\.info-popover::before")).toMatch(
+				/height:\s*var\(--space-xs\)/,
+			);
+		});
+
+		it("places the row's labels the same way", () => {
+			const labels = rule("\\.timestamp-tooltip,\\n\\t\\.action-tooltip");
+			expect(labels).toMatch(/bottom:\s*calc\(100% \+ var\(--space-xs\)\)/);
+			expect(labels).toMatch(/transform:\s*translateX\(-50%\);/);
+			expect(labels).not.toContain("translateY");
+			expect(source).not.toContain("translateY(4px)");
+		});
+
+		it("draws the date under a message in the colour of the action icons beside it", () => {
+			// The date and the icons share one row.
+			const { container } = render(MessageBubble, {
+				message: {
+					id: "user-date",
+					role: "user",
+					content: "Plan a weekend by the lake.",
+					timestamp: Date.now(),
+				},
+				onStartEdit: vi.fn(),
+			});
+			const row = container.querySelector(".copy-action-row");
+			const date = row?.querySelector(".timestamp-label");
+			expect(date).not.toBeNull();
+			expect(row?.querySelector(".btn-icon-bare")).not.toBeNull();
+			// The icons rest on `--icon-muted` and brighten to `--icon-primary`. The date is
+			// a ghost button, whose own face is the text colour (white in the dark theme),
+			// so it takes the same two tokens through the colour utilities, which sit in a
+			// later layer than the kit's. The kit forbids a local colour on a kit control.
+			const kit = read("src/lib/styles/kit/20-buttons.css");
+			expect(kit).toMatch(
+				/\.btn-icon,\n\.btn-icon-bare \{[^}]*color:\s*var\(--icon-muted\)/,
+			);
+			expect(kit).toMatch(
+				/\.btn-icon-bare:hover:not\(:disabled\) \{[^}]*color:\s*var\(--icon-primary\)/,
+			);
+			expect(date).toHaveClass("btn-ghost", "text-icon-muted");
+			expect(date?.classList.contains("hover:text-icon-primary")).toBe(true);
+			const tailwind = read("tailwind.config.ts");
+			expect(tailwind).toMatch(/primary:\s*'var\(--icon-primary\)'/);
+			expect(tailwind).toMatch(/muted:\s*'var\(--icon-muted\)'/);
+		});
+	});
+
 	it("renders styled hover tooltip labels for message action icons", () => {
 		const assistantMessage: ChatMessage = {
 			id: "assistant-tooltip-actions",
