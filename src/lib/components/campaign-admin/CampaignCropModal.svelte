@@ -1,16 +1,10 @@
 <script lang="ts">
-import { fade, scale } from "svelte/transition";
 import type {
 	CampaignAssetCropGeometry,
 	CampaignAssetVariant,
 } from "$lib/client/api/campaign-assets";
-import {
-	deregisterDialog,
-	isTopmostDialog,
-	registerDialog,
-} from "$lib/components/ui/DialogShell.svelte";
+import DialogShell from "$lib/components/ui/DialogShell.svelte";
 import { t } from "$lib/i18n";
-import { focusTrap } from "$lib/utils/focus-trap";
 
 type SavePayload = {
 	file: File;
@@ -47,10 +41,8 @@ const FRAME_LONG_EDGE = 520;
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 3;
 
-let dialogRef = $state<HTMLDivElement | null>(null);
 let imageEl = $state<HTMLImageElement | null>(null);
 let previewCanvas = $state<HTMLCanvasElement | null>(null);
-const dialogId = Symbol("campaign-crop-modal");
 
 let naturalWidth = $state(0);
 let naturalHeight = $state(0);
@@ -242,73 +234,18 @@ async function saveCrop() {
 		0.9,
 	);
 }
-
-function handleBackdropClick() {
-	if (!isSaving) onCancel?.();
-}
-
-// Joins the DialogShell open-dialog stack, so Escape and the Tab trap belong to
-// whichever layer is on top. The trap pulls stray focus back into its dialog,
-// so one that stayed live under a dialog opened above it would fight that
-// dialog for every Tab.
-$effect(() => {
-	registerDialog(dialogId);
-	return () => deregisterDialog(dialogId);
-});
-
-// Tab/Shift+Tab wrapping, the pull-back of stray focus and the topmost-only
-// gate are the shared utility's (src/lib/utils/focus-trap.ts). What stays here
-// is what belongs to this dialog: Escape cancels unless a crop is being saved,
-// the panel itself (not a control) takes the first focus, and neither that
-// focus nor its return to the opener may scroll the settings page behind it.
-const cropFocusTrap = focusTrap({
-	isTopmost: () => isTopmostDialog(dialogId),
-	onEscape: (event) => {
-		if (isSaving) return;
-		event.preventDefault();
-		onCancel?.();
-	},
-	focus: { target: () => dialogRef },
-	restoreFocusOnCleanup: true,
-	preventScroll: true,
-});
 </script>
 
-<div class="fixed inset-0 z-panel-dialog flex h-[100dvh] items-start justify-center overflow-y-auto overscroll-contain p-sm sm:items-center sm:p-md" transition:fade={{ duration: 120 }}>
-	<button
-		type="button"
-		class="absolute inset-0 cursor-pointer bg-surface-page opacity-80 backdrop-blur-sm"
-		aria-label={$t('campaignCrop.backdropClose')}
-		onclick={handleBackdropClick}
-	></button>
-
-	<div
-		bind:this={dialogRef}
-		{@attach cropFocusTrap}
-		role="dialog"
-		aria-modal="true"
-		aria-labelledby="campaign-crop-title"
-		tabindex="-1"
-		class="relative my-sm flex max-h-[calc(100dvh-1rem)] w-full max-w-[920px] flex-col gap-md overflow-y-auto rounded-lg border border-border bg-surface-page p-md shadow-lg outline-none sm:my-md sm:max-h-[calc(100dvh-2rem)]"
-		transition:scale={{ duration: 120, start: 0.96 }}
-	>
-		<div class="flex items-start justify-between gap-md">
-			<div>
-				<h2 id="campaign-crop-title" class="text-lg font-semibold text-text-primary">{dialogTitle}</h2>
-				<p class="mt-1 text-xs text-text-muted">{cropMetadata}</p>
-			</div>
-			<button
-				type="button"
-				class="btn-icon-bare cursor-pointer"
-				aria-label={$t('common.close')}
-				title={$t('common.close')}
-				disabled={isSaving}
-				onclick={() => onCancel?.()}
-			>
-				×
-			</button>
-		</div>
-
+<DialogShell
+	title={dialogTitle}
+	description={cropMetadata}
+	onClose={isSaving ? undefined : onCancel}
+	maxWidthClass="max-w-[920px]"
+	fixedHeader
+	scrollPanel
+	showClose
+>
+	<div class="flex flex-col gap-md">
 		<div class="grid min-h-0 gap-md md:grid-cols-[minmax(0,1fr)_152px]">
 			<div class="min-w-0">
 				<div
@@ -375,26 +312,22 @@ const cropFocusTrap = focusTrap({
 			<p class="text-sm text-danger" role="alert">{errorMessage}</p>
 		{/if}
 
-		<div class="-mx-md -mb-md flex flex-wrap justify-between gap-sm border-t border-border bg-surface-page/95 px-md py-md backdrop-blur">
-			<button type="button" class="btn-secondary cursor-pointer" disabled={!imageReady || isSaving} onclick={resetCrop}>
-				{$t('campaignCrop.reset')}
-			</button>
-			<div class="flex gap-sm">
-				<button type="button" class="btn-secondary cursor-pointer" disabled={isSaving} onclick={() => onCancel?.()}>
-					{$t('common.cancel')}
-				</button>
-				<button type="button" class="btn-primary cursor-pointer" disabled={!imageReady || isSaving} onclick={saveCrop}>
-					{isSaving ? $t('common.saving') : $t('campaignCrop.save')}
-				</button>
-			</div>
 		</div>
-	</div>
-</div>
+	{#snippet footer()}
+		<button type="button" class="btn-ghost" disabled={!imageReady || isSaving} onclick={resetCrop}>
+			{$t('campaignCrop.reset')}
+		</button>
+		<button type="button" class="btn-secondary" disabled={isSaving} onclick={onCancel}>
+			{$t('common.cancel')}
+		</button>
+		<button type="button" class="btn-primary" disabled={!imageReady || isSaving} onclick={saveCrop}>
+			{isSaving ? $t('common.saving') : $t('campaignCrop.save')}
+		</button>
+	{/snippet}
+</DialogShell>
 
 <style>
-	.crop-frame:focus-visible,
-	button:focus-visible,
-	input:focus-visible {
+	.crop-frame:focus-visible {
 		outline: 2px solid var(--accent);
 		outline-offset: 2px;
 	}

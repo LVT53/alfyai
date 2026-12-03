@@ -39,7 +39,7 @@ export const panelSlide = reducedMotionAware(
 // Backed by the same stack primitive src/lib/utils/focus-trap.ts hands to
 // every migrated trap, but kept as its OWN instance here rather than a
 // shared default: every dialog that is not a DialogShell but nests inside or
-// beside one (CampaignModal, CampaignCropModal, ImageLightbox,
+// beside one (CampaignModal, ImageLightbox,
 // the artifact popovers and drawers)
 // imports these three functions directly to join this exact stack, so this
 // module-level singleton has to stay the one source of truth for "is a dialog
@@ -284,6 +284,7 @@ const dialogFocusTrap = focusTrap({
 		target: () => (fixedHeader ? panel : undefined),
 	},
 	restoreFocusOnCleanup: true,
+	preventScroll: true,
 });
 
 onMount(() => {
@@ -402,7 +403,7 @@ function closeFromScrim(event: MouseEvent) {
         <header class="dialog-heading" class:dialog-heading--actions={showClose}>
           <div>{@render heading()}</div>
           {#if showClose}
-            <button type="button" class="btn-icon-bare btn-touch" aria-label={$t('common.close')} onclick={onClose}><X aria-hidden="true" size={18}/></button>
+            <button type="button" class="btn-icon-bare btn-touch" aria-label={$t('common.close')} disabled={!onClose} onclick={onClose}><X aria-hidden="true" size={18}/></button>
           {/if}
         </header>
       {/if}
