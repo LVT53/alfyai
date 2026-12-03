@@ -197,6 +197,7 @@ describe("what the pins and the catcher are given", () => {
 		setTool: vi.fn(),
 		toBoard: (point: { x: number; y: number }) => point,
 		centerOn: vi.fn(),
+		setCamera: vi.fn(),
 		announce: vi.fn(),
 		size: { width: 800, height: 600 },
 		readonly: false,

@@ -1056,6 +1056,7 @@ let layerApi = $derived<BoardLayerApi>({
 	tool,
 	setTool,
 	toBoard: (point) => flow.screenToFlowPosition(point),
+	setCamera,
 	centerOn,
 	announce,
 	size: { width: boardWidth, height: boardHeight },
@@ -1429,6 +1430,7 @@ function minimapColor(node: {
 	   --artifact-overlay-z, the library's own layers up to 2000 — stays inside it,
 	   so it can neither sit over the app's sheets nor be covered by them. */
 	.canvas-board {
+		container: board / inline-size;
 		position: relative;
 		outline: none;
 		isolation: isolate;

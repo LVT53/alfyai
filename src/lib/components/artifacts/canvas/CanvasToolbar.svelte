@@ -261,6 +261,7 @@ let redoLabel = $derived(
 		disabled={disabled}
 		aria-haspopup="menu"
 		aria-expanded={insertOpen}
+		aria-label={$t("artifacts.canvas.insert")}
 		data-testid="canvas-insert-button"
 		onpointerenter={warmInsert}
 		onfocus={warmInsert}
@@ -391,6 +392,7 @@ let redoLabel = $derived(
 	}
 
 	.canvas-toolbar--compact {
+		max-width: calc(100% - 8px);
 		flex-wrap: wrap;
 		justify-content: center;
 		column-gap: 0;
@@ -399,4 +401,16 @@ let redoLabel = $derived(
 	.canvas-toolbar--compact :global(.sep) {
 		margin: 0 1px;
 	}
+	/* At the smallest width seven 44px tools fit as icons in one row. */
+	@container board (width <= 375px) {
+		.canvas-toolbar--compact {
+			max-width: 100%;
+		}
+
+		.canvas-toolbar--compact .tool--labelled span,
+		.canvas-toolbar--compact :global(.sep) {
+			display: none;
+		}
+	}
+
 </style>

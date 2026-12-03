@@ -19,6 +19,12 @@ export type BoardLayerApi = {
 	toBoard: (point: { x: number; y: number }) => Pt;
 	/** Moves the camera so a board point is in the middle of the pane. */
 	centerOn: (point: Pt) => void;
+	/** Place the group of changed blocks in the unobstructed part of a phone pane. */
+	setCamera: (camera: {
+		x: number;
+		y: number;
+		zoom: number;
+	}) => Promise<boolean>;
 	/** Says something to a screen reader, politely. */
 	announce: (message: string) => void;
 	/** The pane's size, for a layer that places itself where there is room. */

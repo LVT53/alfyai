@@ -707,13 +707,14 @@ export function changeLayerProps(
 		activeId: controller.activeId,
 		goto: controller.goto,
 		paneSize: api.size,
-		landed: controller.landed,
+		landed: controller.working ? 0 : controller.landed,
 		opened: controller.opened,
 		onopen: (id: string, anchor: HTMLElement) => controller.open(id, anchor),
 		onclose: () => {
 			controller.opened = null;
 		},
 		oncenter: api.centerOn,
+		oncamera: api.setCamera,
 		canUndo: (target: ReviewTarget) => controller.canUndo(target),
 		onundo: (id: string) => void controller.undo(id),
 	};

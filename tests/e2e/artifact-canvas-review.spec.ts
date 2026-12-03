@@ -30,7 +30,12 @@ import {
 	snapshotUserModelPreference,
 	updateUserModelPreference,
 } from "./artifact-live-edit.helpers";
-import { createEmptyConversation, login, sendMessage } from "./helpers";
+import { setLanguage } from "./chat-item-turn-helpers";
+import {
+	createEmptyConversation,
+	login,
+	sendMessage,
+} from "./helpers";
 
 // Alfy's change to a board, seen and decided (Feature 2 · Artifacts, Slice 3, T6
 // and ruling 63). A REAL `edit_artifact` call on a board, driven through the real
@@ -625,6 +630,84 @@ test.describe("Alfy's change lands where the reader can see it", () => {
 			await scene.cleanup();
 		}
 	});
+});
+
+test.describe("Board changes on a Hungarian touch phone", () => {
+	test.use({
+		hasTouch: true,
+		isMobile: true,
+		viewport: { width: 390, height: 844 },
+	});
+	test.beforeEach(() => setLanguage("hu"));
+	test.afterEach(() => setLanguage("en"));
+
+	test("lands with every changed block and the removed ghost above the single toolbar row", async ({
+		page,
+	}) => {
+		const scene = await open(page);
+		try {
+			const toolbar = page.getByTestId("canvas-toolbar");
+			await expect
+				.poll(() =>
+					toolbar
+						.getByRole("button")
+						.evaluateAll(
+							(buttons) =>
+								new Set(
+									buttons.map((button) =>
+										Math.round(button.getBoundingClientRect().top),
+									),
+								).size,
+						),
+				)
+				.toBe(1);
+			await page.getByTestId("canvas-fit").tap();
+			await askAlfy(page, scene.artifactId, [
+				{ op: "move", id: MUSEUM, to: { x: 470, y: 80 } },
+				{ op: "update_node", id: DINNER, data: { text: "Dinner, 20:30" } },
+				{ op: "move", id: LUNCH, to: { x: 65, y: 100 } },
+				{
+					op: "add_node",
+					node: {
+						id: "note-brunch",
+						type: "sticky",
+						position: { x: 420, y: 280 },
+						data: { kind: "sticky", text: "Brunch, 10:30", tone: "mint" },
+					},
+				},
+				{ op: "remove_node", id: PLAN },
+			]);
+			await expect(bar(page)).toBeVisible({ timeout: 30_000 });
+			await expect(page.getByTestId("canvas-alfy-ghost")).toHaveCount(1);
+			const marks = page
+				.getByTestId("canvas-alfy-ring")
+				.or(page.getByTestId("canvas-alfy-ghost"));
+			await expect(marks).toHaveCount(5);
+			await expect
+				.poll(async () => {
+					const zoom = await page.getByTestId("canvas-zoom").boundingBox();
+					const pane = await page.getByTestId("canvas-board").boundingBox();
+					if (!zoom || !pane) return false;
+					return marks.evaluateAll(
+						(items, room) =>
+							items.every((item) => {
+								const box = item.getBoundingClientRect();
+								return (
+									box.left >= room.x &&
+									box.right <= room.x + room.width &&
+									box.top >= room.y &&
+									box.bottom <= room.bottom
+								);
+							}),
+						{ ...pane, bottom: zoom.y },
+					);
+				})
+				.toBe(true);
+		} finally {
+			await scene.cleanup();
+		}
+	});
+
 });
 
 test("the toolbar's Ask Alfy waits while Alfy is arranging, and says why, then is back", async ({

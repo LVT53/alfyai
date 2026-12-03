@@ -173,20 +173,21 @@ export type Camera = { x: number; y: number; zoom: number };
 export function fitCamera(
 	box: Rect,
 	pane: { width: number; height: number },
+	padding: {
+		top: number;
+		right: number;
+		bottom: number;
+		left: number;
+	} = FIT_PADDING,
+	maxZoom = PREVIEW_MAX_ZOOM,
 ): Camera {
 	if (!(pane.width > 0) || !(pane.height > 0)) {
 		return { x: -box.x, y: -box.y, zoom: PREVIEW_MAX_ZOOM };
 	}
-	const roomWidth = Math.max(
-		1,
-		pane.width - FIT_PADDING.left - FIT_PADDING.right,
-	);
-	const roomHeight = Math.max(
-		1,
-		pane.height - FIT_PADDING.top - FIT_PADDING.bottom,
-	);
+	const roomWidth = Math.max(1, pane.width - padding.left - padding.right);
+	const roomHeight = Math.max(1, pane.height - padding.top - padding.bottom);
 	const zoom = Math.min(
-		PREVIEW_MAX_ZOOM,
+		maxZoom,
 		Math.max(
 			PREVIEW_MIN_ZOOM,
 			Math.min(
@@ -196,8 +197,8 @@ export function fitCamera(
 		),
 	);
 	return {
-		x: FIT_PADDING.left + (roomWidth - box.width * zoom) / 2 - box.x * zoom,
-		y: FIT_PADDING.top + (roomHeight - box.height * zoom) / 2 - box.y * zoom,
+		x: padding.left + (roomWidth - box.width * zoom) / 2 - box.x * zoom,
+		y: padding.top + (roomHeight - box.height * zoom) / 2 - box.y * zoom,
 		zoom,
 	};
 }

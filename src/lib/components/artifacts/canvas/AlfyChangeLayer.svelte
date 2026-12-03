@@ -3,6 +3,7 @@ import { untrack } from "svelte";
 import { t } from "$lib/i18n";
 import type { CanvasNode, Pt } from "$lib/shared/artifacts/canvas";
 import ChangePopover from "../document/ChangePopover.svelte";
+import { fitCamera, unionOf } from "./_lib/history-view";
 import type { ReviewTarget } from "./_lib/review-targets";
 import {
 	type Box,
@@ -27,6 +28,7 @@ let {
 	landed = 0,
 	opened = null,
 	oncenter,
+	oncamera,
 	onopen,
 	onclose,
 	canUndo,
@@ -43,6 +45,7 @@ let {
 	paneSize?: { width: number; height: number };
 	landed?: number;
 	opened?: { id: string; anchor: HTMLElement } | null;
+	oncamera: (camera: { x: number; y: number; zoom: number }) => void;
 	oncenter: (point: Pt) => void;
 	onopen: (id: string, anchor: HTMLElement) => void;
 	onclose: () => void;
@@ -85,16 +88,71 @@ function center(box: Box): void {
 	oncenter({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
 }
 
+let layer = $state<HTMLDivElement>();
+
+// Measure after the changes bar has taken its space beneath the pane. Its
+// entrance shortens the board and lifts both floating controls as it plays.
+async function revealLanding(boxes: Box[], board: HTMLElement, token: number) {
+	const camera = viewport;
+	await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+	const bar = board.parentElement?.querySelector(".review-bar-slot");
+	await Promise.allSettled(
+		bar?.getAnimations().map((animation) => animation.finished) ?? [],
+	);
+	if (
+		!board.isConnected ||
+		landed !== token ||
+		viewport.x !== camera.x ||
+		viewport.y !== camera.y ||
+		viewport.zoom !== camera.zoom
+	)
+		return;
+	const bounds = unionOf(boxes);
+	const zoom = board.querySelector(".canvas-corner")?.getBoundingClientRect();
+	const toolbar = board
+		.querySelector(".canvas-toolbar")
+		?.getBoundingClientRect();
+	if (!bounds || !zoom || !toolbar) return;
+	const pane = board.getBoundingClientRect();
+	const room = {
+		width: pane.width,
+		height: Math.min(zoom.top, toolbar.top) - pane.top,
+	};
+	const left = camera.x + bounds.x * camera.zoom;
+	const top = camera.y + bounds.y * camera.zoom;
+	const margin = 8;
+	if (
+		left >= margin &&
+		top >= margin &&
+		left + bounds.width * camera.zoom <= room.width - margin &&
+		top + bounds.height * camera.zoom <= room.height - margin
+	)
+		return;
+	oncamera(
+		fitCamera(
+			bounds,
+			room,
+			{ top: margin, right: margin, bottom: margin, left: margin },
+			camera.zoom,
+		),
+	);
+}
+
 let seenLanding = untrack(() => landed);
 $effect(() => {
 	const token = landed;
-	if (token === seenLanding) return;
+	if (!token || token === seenLanding) return;
 	seenLanding = token;
 	untrack(() => {
 		const boxes = targets.flatMap(({ id }) => {
 			const box = pointAt(id);
 			return box ? [box] : [];
 		});
+		const board = layer?.closest<HTMLElement>(".canvas-board");
+		if (boxes.length && board?.querySelector(".canvas-toolbar--compact")) {
+			void revealLanding(boxes, board, token);
+			return;
+		}
 		if (
 			boxes.length &&
 			paneSize.width > 0 &&
@@ -116,7 +174,7 @@ $effect(() => {
 });
 </script>
 
-<div class="alfy-layer" style:--inv={inv} data-testid="alfy-change-layer">
+<div bind:this={layer} class="alfy-layer" style:--inv={inv} data-testid="alfy-change-layer">
 	{#if frame}
 		<div class="board-work" data-testid="canvas-arranging-frame" aria-hidden="true"
 			style:left="{frame.x}px" style:top="{frame.y}px" style:width="{frame.width}px" style:height="{frame.height}px"></div>
