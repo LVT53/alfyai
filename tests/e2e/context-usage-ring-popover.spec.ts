@@ -1,4 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { desc, eq } from "drizzle-orm";
+import { db } from "../../src/lib/server/db";
+import { conversations } from "../../src/lib/server/db/schema";
 import { seedConversationWithContext } from "./context-ring-helpers";
 import { login, waitForHydration } from "./helpers";
 
@@ -104,7 +107,22 @@ test("carries a valid summary to an unsent draft in the same project", async ({
 
 test("Show me lights the recent chat’s Room used ring", async ({ page }) => {
 	const id = "e2e-guide-room-used";
-	await seedConversationWithContext(id, "Room used guide", { percent: 64 });
+	const userId = await seedConversationWithContext(id, "Room used guide", {
+		percent: 64,
+	});
+	const latest = await db
+		.select({ updatedAt: conversations.updatedAt })
+		.from(conversations)
+		.where(eq(conversations.userId, userId))
+		.orderBy(desc(conversations.updatedAt))
+		.limit(1)
+		.get();
+	// The shared worker can have chats with the same second-resolution timestamp.
+	if (!latest) throw new Error("Missing Room used fixture");
+	await db
+		.update(conversations)
+		.set({ updatedAt: new Date(latest.updatedAt.getTime() + 1_000) })
+		.where(eq(conversations.id, id));
 	await login(page);
 	await page.goto("/guide");
 	await waitForHydration(page);
