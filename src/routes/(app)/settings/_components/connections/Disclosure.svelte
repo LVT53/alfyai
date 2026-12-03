@@ -36,7 +36,7 @@ const bodyId = `disclosure-${uid}`;
 <div class="disclosure">
 	<button
 		type="button"
-		class="disclosure-trigger"
+		class="btn-ghost btn-sm btn-touch"
 		aria-expanded={open}
 		aria-controls={bodyId}
 		data-testid={testId}
@@ -55,28 +55,6 @@ const bodyId = `disclosure-${uid}`;
 </div>
 
 <style>
-	.disclosure-trigger {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.375rem;
-		padding: 0.25rem 0.375rem 0.25rem 0.125rem;
-		border: none;
-		background: transparent;
-		border-radius: var(--radius-md);
-		font-size: 0.75rem;
-		color: var(--text-secondary);
-		cursor: pointer;
-		transition: color var(--duration-standard) var(--ease-out);
-	}
-
-	.disclosure-trigger:hover {
-		color: var(--text-primary);
-	}
-
-	.disclosure-trigger:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
-	}
 
 	.disclosure-chevron {
 		display: inline-flex;

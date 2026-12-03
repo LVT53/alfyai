@@ -48,7 +48,7 @@ let {
 		{#if loadFailed}
 			<p class="privacy-unknown" data-testid="connections-locality-failed">
 				{$t('connections.locality.unknown')}
-				<button type="button" class="privacy-retry" onclick={() => onRetry?.()}>
+				<button type="button" class="btn-secondary btn-sm btn-touch" onclick={() => onRetry?.()}>
 					<RefreshCw size={12} strokeWidth={2.2} aria-hidden="true" />
 					{$t('connections.actions.tryAgain')}
 				</button>
@@ -56,9 +56,9 @@ let {
 		{/if}
 	</div>
 	<span
-		class="privacy-badge"
-		class:on={localDistill && !loadFailed}
-		class:unknown={loadFailed}
+		class="chip chip--status max-[34rem]:hidden"
+		class:chip--success={localDistill && !loadFailed}
+		class:chip--danger={loadFailed}
 		data-testid="connections-locality-state"
 	>
 		<Shield size={11} strokeWidth={2.2} aria-hidden="true" />
@@ -106,24 +106,6 @@ let {
 		vertical-align: middle;
 	}
 
-	.privacy-badge {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.3125rem;
-		flex-shrink: 0;
-		margin-top: 0.125rem;
-		padding: 0.1875rem 0.5rem;
-		border-radius: 9999px;
-		border: 1px solid var(--border-default);
-		font-size: 0.6875rem;
-		font-weight: 600;
-		color: var(--text-muted);
-		transition:
-			color var(--duration-standard) var(--ease-out),
-			border-color var(--duration-standard) var(--ease-out),
-			background var(--duration-standard) var(--ease-out);
-	}
-
 	.privacy-unknown {
 		display: flex;
 		align-items: center;
@@ -135,49 +117,4 @@ let {
 		color: var(--danger);
 	}
 
-	.privacy-retry {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.3125rem;
-		padding: 0.25rem 0.5625rem;
-		border-radius: var(--radius-md);
-		border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent);
-		background: transparent;
-		font: inherit;
-		font-size: 0.75rem;
-		font-weight: 600;
-		color: var(--danger);
-		cursor: pointer;
-		transition:
-			background var(--duration-standard) var(--ease-out),
-			border-color var(--duration-standard) var(--ease-out);
-	}
-
-	.privacy-retry:hover {
-		border-color: var(--danger);
-		background: color-mix(in srgb, var(--danger) 8%, transparent);
-	}
-
-	.privacy-retry:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
-	}
-
-	.privacy-badge.unknown {
-		color: var(--danger);
-		border-color: color-mix(in srgb, var(--danger) 38%, transparent);
-		background: color-mix(in srgb, var(--danger) 8%, transparent);
-	}
-
-	.privacy-badge.on {
-		color: var(--success);
-		border-color: color-mix(in srgb, var(--success) 38%, transparent);
-		background: color-mix(in srgb, var(--success) 8%, transparent);
-	}
-
-	@media (max-width: 34rem) {
-		.privacy-badge {
-			display: none;
-		}
-	}
 </style>
