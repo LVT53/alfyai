@@ -26,7 +26,7 @@ let {
 	modelIcon,
 	modelOpen,
 	onModel,
-	hasConnections,
+	connectionsNeedSetup,
 	accountsOn,
 	connectionCount,
 	connectionsLabel,
@@ -63,7 +63,7 @@ let {
 	modelIcon: string | null;
 	modelOpen: boolean;
 	onModel: () => void;
-	hasConnections: boolean;
+	connectionsNeedSetup: boolean;
 	accountsOn: boolean;
 	connectionCount: number | null;
 	connectionsLabel: string;
@@ -154,9 +154,9 @@ let {
 		class="chip chip--toolbar connections-chip"
 		onclick={onConnections}
 		{disabled}
-		aria-disabled={!hasConnections}
+		aria-haspopup={connectionsNeedSetup ? "dialog" : undefined}
 		aria-pressed={accountsOn}
-		aria-expanded={hasConnections ? connectionsOpen : undefined}
+		aria-expanded={connectionsOpen}
 		aria-label={connectionsLabel}
 		title={connectionsLabel}
 		onpointerdown={() => onLongPress(connectionsLabel)}

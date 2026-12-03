@@ -50,6 +50,7 @@ import {
 	toggleAccount,
 	toggleMaster,
 } from "$lib/client/connections/composer-selection";
+import DialogShell from "$lib/components/ui/DialogShell.svelte";
 import ConnectionsPopover from "./ConnectionsPopover.svelte";
 import {
 	type AvailableModelsResponse,
@@ -1517,13 +1518,12 @@ $effect(() => {
 	activeCapabilities = computeActiveCapabilities();
 });
 
-// Whether the user has any connected service. The composer toggle is always
-// shown, but greyed/disabled (with a connect-in-settings tooltip) when false.
+// Servers can report served capabilities without a per-account list.
 const hasConnections = $derived(availableCapabilities.length > 0);
+const connectionsNeedSetup = $derived(!hasConnections && connectionAccounts.length === 0);
 
 function toggleConnections() {
-	// No-op when the user has no connections yet — the button is shown but
-	// disabled (greyed) with a tooltip pointing to settings.
+	// Individual accounts that need attention cannot be enabled here.
 	if (!hasConnections) return;
 	connectionsEnabled = !connectionsEnabled;
 	const id = conversationId ?? resolvedConversationId;
@@ -1538,8 +1538,12 @@ function toggleConnections() {
 // Connections redesign — the plug now OPENS the account list rather than
 // flipping a single switch. It still opens on a server that doesn't send the
 // account list; the popover then just shows the master switch.
+function openConnectionSettings() {
+	showConnectionsPopover = false;
+	goto("/settings?section=connections");
+}
+
 function openConnectionsPopover() {
-	if (!hasConnections) return;
 	showConnectionsPopover = !showConnectionsPopover;
 	if (showConnectionsPopover) showIncognitoPopover = false;
 }
@@ -5043,7 +5047,7 @@ async function emitDraftChange(
 			modelIcon={selectedModelIcon}
 			modelOpen={modelGuideOpen}
 			onModel={openModelGuide}
-			{hasConnections}
+			{connectionsNeedSetup}
 			{accountsOn}
 			connectionCount={accountsCountBadge}
 			connectionsLabel={accountsLabel}
@@ -5093,7 +5097,17 @@ async function emitDraftChange(
 				{/if}
 			{/snippet}
 			{#snippet connections()}
-				{#if showConnectionsPopover}
+				{#if showConnectionsPopover && connectionsNeedSetup}
+					<DialogShell
+						title={$t("settingsConnections")}
+						onClose={() => (showConnectionsPopover = false)}
+					>
+						<p class="dialog-desc">{$t("connections.chat.setupHint")}</p>
+						{#snippet footer()}
+							<button type="button" class="btn-primary" onclick={openConnectionSettings}>{$t("connections.chat.openSettings")}</button>
+						{/snippet}
+					</DialogShell>
+				{:else if showConnectionsPopover}
 					<ConnectionsPopover
 						triggerElement={connectionsTrigger}
 						connections={connectionAccounts}
@@ -5103,10 +5117,7 @@ async function emitDraftChange(
 							: connectionsEnabled}
 						onToggleMaster={handleToggleConnectionsMaster}
 						onToggleAccount={handleToggleConnectionAccount}
-						onManage={() => {
-							showConnectionsPopover = false;
-							goto('/settings?section=connections');
-						}}
+						onManage={openConnectionSettings}
 						onClose={() => (showConnectionsPopover = false)}
 					/>
 				{/if}

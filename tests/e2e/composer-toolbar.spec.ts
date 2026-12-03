@@ -121,6 +121,26 @@ test("Thinking starts on and retains a fresh account's choice", async ({
 	await expect(thinking).toHaveAttribute("aria-checked", "false");
 });
 
+test("the empty Connections button opens setup in the profile", async ({
+	page,
+}) => {
+	await login(page);
+	await page.route("**/api/connections/active-capabilities", (route) =>
+		route.fulfill({
+			json: { served: [], defaultOn: [], connections: [], accounts: [] },
+		}),
+	);
+	for (const width of [1440, 320]) {
+		await page.setViewportSize({ width, height: 800 });
+		await page.goto("/");
+		await page.getByTestId("connections-toggle").click();
+		const dialog = page.getByRole("dialog", { name: "Connections" });
+		await expect(dialog.getByRole("switch")).toHaveCount(0);
+		await dialog.getByRole("button", { name: "Open Connections" }).click();
+		await expect(page.getByTestId("connections-locality")).toBeInViewport();
+	}
+});
+
 test("the landing connections popover keeps a long account list on screen", async ({
 	page,
 }) => {

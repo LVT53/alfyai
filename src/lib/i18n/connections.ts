@@ -870,6 +870,9 @@ const connectionsDict = {
 		"connections.wizard.contacts.subtitle": "Not available on its own yet.",
 
 		// Chat surfaces.
+		"connections.chat.setupHint":
+			"Connect an account in your profile to use it in chat.",
+		"connections.chat.openSettings": "Open Connections",
 		"connections.chat.useMyConnections": "Use my connections",
 		"connections.chat.accountsEnabled": "{enabled} of {total} accounts enabled",
 		"connections.chat.noAccounts": "No accounts connected yet",
@@ -1747,6 +1750,9 @@ const connectionsDict = {
 			"Bármely naptárhoz vagy címjegyzékhez, amely a szabványos protokollt beszéli.",
 		"connections.wizard.contacts.subtitle": "Önállóan még nem elérhető.",
 
+		"connections.chat.setupHint":
+			"A profilodban kapcsolhatsz fiókot a csevegéshez.",
+		"connections.chat.openSettings": "Kapcsolatok megnyitása",
 		"connections.chat.useMyConnections": "Használja a kapcsolataimat",
 		"connections.chat.accountsEnabled":
 			"{total} fiókból {enabled} engedélyezve",

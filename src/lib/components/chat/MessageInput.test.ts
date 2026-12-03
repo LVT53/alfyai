@@ -3497,23 +3497,22 @@ describe("MessageInput Connections toggle", () => {
 		setConversationMemoryIncognitoMock.mockResolvedValue({});
 	});
 
-	it("renders the toggle disabled (greyed) with a connect-in-settings tooltip when the user has no connections", async () => {
+	it("guides a person with no connections straight to their profile settings", async () => {
 		fetchActiveCapabilitiesMock.mockResolvedValue({
 			served: [],
 			defaultOn: [],
-			accounts: [],
+			connections: [],
 		});
 		const { getByTestId } = render(MessageInput);
-
-		await waitFor(() => {
-			expect(fetchActiveCapabilitiesMock).toHaveBeenCalled();
-		});
-
-		const toggle = getByTestId("connections-toggle");
-		// Always shown now, but disabled + pointing the user to Settings.
-		expect(toggle).toBeInTheDocument();
-		expect(toggle).toHaveAttribute("aria-disabled", "true");
-		expect(toggle.getAttribute("title") ?? "").toMatch(/settings/i);
+		await waitFor(() => expect(fetchActiveCapabilitiesMock).toHaveBeenCalled());
+		const trigger = getByTestId("connections-toggle");
+		await fireEvent.click(trigger);
+		const dialog = screen.getByRole("dialog", { name: "Connections" });
+		expect(within(dialog).queryByRole("switch")).toBeNull();
+		await fireEvent.click(
+			within(dialog).getByRole("button", { name: "Open Connections" }),
+		);
+		expect(gotoMock).toHaveBeenCalledWith("/settings?section=connections");
 	});
 
 	it("renders the toggle defaulting on, and sends the defaultOn set in the payload", async () => {
