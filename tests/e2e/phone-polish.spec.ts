@@ -510,11 +510,6 @@ test.describe("keyboard chords stay on a desktop with a mouse", () => {
 	});
 });
 
-/**
- * FB-6 made the phone's review bar one row with two short words; in Hungarian
- * "Megtart" / "Visszavon" read as clipped verb stems (ruling 77's amendment: short,
- * natural Hungarian that does not crowd a row). The words are the pills' own.
- */
 for (const [width, height, pendingOps] of [
 	[390, 844, 1],
 	[390, 844, 2],
@@ -546,7 +541,7 @@ for (const [width, height, pendingOps] of [
 			await expect(bar).toBeVisible({ timeout: 30_000 });
 			await waitForMotionToSettle(page);
 
-			// The accessible names do not change; the visible words are the pills' own.
+			// Both compact actions remain readable and accessible.
 			const done = bar.getByRole("button", { name: "Kész" });
 			const undo = bar.getByRole("button", { name: "Mind vissza" });
 			await expect(done).toHaveText("Kész", { useInnerText: true });

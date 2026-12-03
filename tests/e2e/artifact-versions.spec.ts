@@ -270,38 +270,24 @@ test.describe("one latest moment on every surface", () => {
 				true,
 			);
 
-			// History says the change waits for the reader, and "Review" leads back to
-			// the one place that decides it (the pill and the review bar, never History).
+			// History links the current change to its source message.
 			await historyButton(page).click();
 			const region = page.getByRole("region", {
 				name: "History of Moment walk",
 			});
 			await expect(region).toBeVisible();
-			const top = region.getByRole("option").first();
-			await expect(top).toContainText("Waiting for you");
-			await expect(top).toContainText("Now");
-			await expect(
-				region.getByRole("button", { name: /Review/ }).first(),
-			).toBeVisible();
-			// "From the chat": the message whose call made the version, flashed.
+			await expect(region.getByRole("option").first()).toContainText("Now");
 			await region
 				.getByRole("button", { name: /From the chat/ })
 				.first()
 				.click();
 			await expect(page.locator(".history-flash")).toHaveCount(1);
-			await region
-				.getByRole("button", { name: /Review/ })
-				.first()
-				.click();
+			await doneButton(page).click();
 			await expect(region).toHaveCount(0);
-			await expect(page.getByTestId("alfy-change-bar")).toBeVisible();
 
-			// v4 — the reader undoes Alfy's change with a click on the pill: its own
-			// version, naming the Alfy version it undid.
-			await page
-				.getByTestId("alfy-change-bar")
-				.getByRole("button", { name: "Undo Alfy's change" })
-				.click();
+			// Undo the marked part in the editor and record a new version.
+			await page.locator(".document-editor-host .change-mark").click();
+			await page.getByRole("button", { name: "Undo this change" }).click();
 			await expectSurfaces(
 				page,
 				artifactId,
@@ -313,15 +299,14 @@ test.describe("one latest moment on every surface", () => {
 				/^Undid Alfy's change: v3$/,
 			);
 
-			// History tells the two as one story, "↳ You undid it", and prints no "v4".
+			// The landing and its undo have separate readable entries, with no raw version number.
 			await historyButton(page).click();
 			await expect(region).toBeVisible();
 			const options = region.getByRole("option");
 			await expect(options).toHaveCount(4);
 			await expect(options.nth(0)).toHaveAccessibleName(
-				/Today \d\d:\d\d, Alfy.*Undone\./,
+				/Alfy changed 1 part\. Scripted edit\./,
 			);
-			await expect(options.nth(0)).toContainText("Undone");
 			await expect(options.nth(1)).toContainText("You undid it");
 			await expect(region).not.toContainText(/\bv4\b/);
 			// ↓ moves the selection, and the preview follows.

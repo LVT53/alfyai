@@ -17,8 +17,6 @@ type Keys = {
 	undo: string;
 	redo: string;
 	redoAlt: string;
-	alfyUndo: string;
-	alfyRedo: string;
 	undoName: string;
 	redoName: string;
 };
@@ -28,8 +26,6 @@ const WINDOWS_LINUX: Keys = {
 	undo: "Control+z",
 	redo: "Control+Shift+z",
 	redoAlt: "Control+y",
-	alfyUndo: "Control+Alt+z",
-	alfyRedo: "Control+Alt+Shift+z",
 	undoName: "Undo (Ctrl+Z)",
 	redoName: "Redo (Ctrl+Y)",
 };
@@ -39,8 +35,6 @@ const MAC: Keys = {
 	undo: "Meta+z",
 	redo: "Meta+Shift+z",
 	redoAlt: "Meta+y",
-	alfyUndo: "Meta+Alt+z",
-	alfyRedo: "Meta+Alt+Shift+z",
 	undoName: "Undo (⌘Z)",
 	redoName: "Redo (⇧⌘Z)",
 };
@@ -69,12 +63,12 @@ async function probeKeys(page: Page): Promise<void> {
 	});
 }
 
-async function lastKeyWasClaimed(page: Page): Promise<boolean> {
+async function lastKeyWasClaimed(page: Page): Promise<boolean | undefined> {
 	return page.evaluate(() => {
 		const probe = (
 			window as unknown as { __keys: { key: string; prevented: boolean }[] }
 		).__keys;
-		return probe[probe.length - 1]?.prevented ?? false;
+		return probe.at(-1)?.prevented;
 	});
 }
 
@@ -237,14 +231,11 @@ test.describe("Keyboard undo and redo: what must keep its own", () => {
 		await login(page);
 	});
 
-	test("Ctrl+Z in the comment box undoes the comment's own typing and leaves the document alone", async ({
+	test("Ctrl+Z in the note box stays with the note and leaves the document alone", async ({
 		page,
 	}) => {
 		await page.setViewportSize({ width: 1440, height: 900 });
-		const conversationId = await createEmptyConversation(
-			page,
-			"Keys in comment",
-		);
+		const conversationId = await createEmptyConversation(page, "Keys in note");
 		await seedDocument(conversationId, {
 			markdown: "Alpha and beta.\n\nBeta.\n\nGamma.",
 		});
@@ -256,15 +247,23 @@ test.describe("Keyboard undo and redo: what must keep its own", () => {
 		await page.waitForTimeout(700);
 		expect(await text(pm)).toBe("Alpha and beta. | Beta. mine | Gamma.");
 
-		// Select a word and open the comment composer, then type into its box.
-		await pm.getByText("Alpha and beta.").dblclick();
-		await page.keyboard.press("Control+Alt+m");
-		const box = page.getByRole("textbox").last();
-		await box.waitFor({ timeout: 10_000 });
-		await box.fill("A comment about it");
+		// Select a word and open the note composer, then type into its box.
+		await pm
+			.getByText("Alpha and beta.")
+			.dblclick({ position: { x: 12, y: 8 } });
+		await page
+			.getByTestId("selection-bubble")
+			.getByRole("button", { name: "Note", exact: true })
+			.click();
+		const box = page.getByPlaceholder("Write a note…");
+		await expect(box).toBeFocused();
+		await page.keyboard.type("A note about it");
+		await expect(box).toHaveValue("A note about it");
+		await probeKeys(page);
 		await box.press("Control+z");
+		expect(await lastKeyWasClaimed(page)).toBe(false);
 
-		// The document is untouched: the key was the comment box's own.
+		// The document is untouched: the key was the note box's own.
 		expect(await text(pm)).toBe("Alpha and beta. | Beta. mine | Gamma.");
 		await expect(box).toBeFocused();
 	});
@@ -288,16 +287,16 @@ test.describe("Keyboard: Alfy's change stays apart from the text history", () =>
 		});
 		const shell = await openDocument(page, conversationId);
 		const pm = shell.locator(".document-editor-host .ProseMirror");
-		await expect(shell.getByTestId("alfy-change-bar")).toHaveCount(2, {
+		await expect(pm.locator(".change-mark")).toHaveCount(2, {
 			timeout: 30_000,
 		});
 		return { shell, pm };
 	}
 
-	test("the reader's undo never takes Alfy's changes back; only Keep and Undo do", async ({
+	test("the reader's undo preserves Alfy's changes and their marks", async ({
 		page,
 	}) => {
-		const { shell, pm } = await seedTwoChanges(page);
+		const { pm } = await seedTwoChanges(page);
 		await pm.getByText("Gamma.").click();
 		await page.keyboard.press("End");
 		await page.keyboard.type(" mine");
@@ -306,92 +305,67 @@ test.describe("Keyboard: Alfy's change stays apart from the text history", () =>
 		await page.keyboard.press("Control+z");
 		expect(await text(pm)).not.toContain("mine");
 		// A second, third and fourth undo have nothing of the reader's to take
-		// back: Alfy's text and both pills stay.
+		// back: Alfy's text and both marks stay.
 		for (let i = 0; i < 3; i++) await page.keyboard.press("Control+z");
 		const after = await text(pm);
 		expect(after).toContain("Alpha. (Alfy edit 0)");
 		expect(after).toContain("Beta. (Alfy edit 1)");
-		await expect(shell.getByTestId("alfy-change-bar")).toHaveCount(2);
+		await expect(pm.locator(".change-mark")).toHaveCount(2);
 	});
 
-	test("Ctrl+Alt+Z undoes the Alfy change in the block the caret is in, keeps the focus in the text, and Ctrl+Alt+Shift+Z brings it back", async ({
+	test("Ctrl+Alt+Z undoes Alfy's change in the caret's block and keeps the editor focused", async ({
 		page,
 	}) => {
 		const { shell, pm } = await seedTwoChanges(page);
-		// The caret at the start of the second changed block (clicking its middle
-		// could land on the pill that follows the text).
 		await pm
-			.getByText("Beta. (Alfy edit 1)")
+			.locator("p")
+			.nth(1)
 			.click({ position: { x: 4, y: 8 } });
-
+		await probeKeys(page);
 		await page.keyboard.press("Control+Alt+z");
-		// Only the second change is undone, and its "Undone · Redo" pill sits at the
-		// end of ITS block (the text got shorter: the pill must not have slid into
-		// the next paragraph); the first still reads as Alfy's, pending.
+		expect(await lastKeyWasClaimed(page)).toBe(true);
 		await expect
 			.poll(() => text(pm))
-			.toContain(
-				"Alpha. (Alfy edit 0) | Alfy | Keep | Undo | Beta. | Undone | Redo | Gamma.",
-			);
+			.toBe("Alpha. (Alfy edit 0) | Beta. | Gamma.");
 		expect(await isEditorFocused(page)).toBe(true);
 		await expect(
-			shell.getByRole("button", { name: "Redo Alfy's change" }),
+			shell.getByRole("region", { name: "Alfy changed 1 part" }),
 		).toBeVisible();
+		await expect(pm.locator(".change-mark")).toHaveCount(1);
 
-		await page.keyboard.press("Control+Alt+Shift+z");
+		await page.keyboard.press("Control+z");
 		await expect
 			.poll(() => text(pm))
-			.toContain("Beta. (Alfy edit 1) | Alfy | Keep | Undo");
-		await expect(shell.getByTestId("alfy-change-bar")).toHaveCount(2);
-		// The reader's own text history was not involved either way.
-		await page.keyboard.press("Control+z");
-		expect(await text(pm)).toContain("Beta. (Alfy edit 1)");
+			.toBe("Alpha. (Alfy edit 0) | Beta. | Gamma.");
 	});
 
-	test("Tab reaches a pill's Keep and Undo; Enter and Space operate them as buttons and edit nothing in the text", async ({
+	test("Tab reaches a changed part, Enter and Space open its popover, and Escape restores focus", async ({
 		page,
 	}) => {
-		const { shell, pm } = await seedTwoChanges(page);
-		const blocks = () =>
-			pm.evaluate((el) => Array.from(el.children).map((c) => c.tagName));
-		expect(await blocks()).toEqual(["P", "P", "P"]);
+		const { pm } = await seedTwoChanges(page);
+		const mark = pm.getByRole("button", { name: /Alfy edit 0/ });
+		const undo = page.getByRole("button", { name: "Undo this change" });
 		await pm.getByText("Gamma.").click();
 		await page.keyboard.press("Tab");
-		await expect(
-			shell.getByRole("button", { name: "Keep Alfy's change" }).first(),
-		).toBeFocused();
-		await page.keyboard.press("Tab");
-		const undo = shell
-			.getByRole("button", { name: "Undo Alfy's change" })
-			.first();
-		await expect(undo).toBeFocused();
-		await expect(undo).toHaveAttribute(
-			"title",
-			"Undo Alfy's change (Ctrl+Alt+Z)",
-		);
-
-		// Enter is the button's, not the editor's ("split the paragraph"): the first
-		// change is undone, the focus lands on its Redo, and no block was inserted.
+		await expect(mark).toBeFocused();
 		await page.keyboard.press("Enter");
-		const redo = shell.getByRole("button", { name: "Redo Alfy's change" });
-		await expect(redo).toBeVisible();
-		await expect(redo).toBeFocused();
-		expect(await blocks()).toEqual(["P", "P", "P"]);
-		expect(await text(pm)).toContain("Alpha. | Undone | Redo |");
-
-		// Space does the same on Redo, and is not typed into the text; the focus
-		// moves to the fresh pill's Undo so the two can be toggled from the keys.
+		await expect(undo).toBeFocused();
+		await expect(page.getByText(/^Before/)).toContainText("Alpha.");
+		await page.keyboard.press("Escape");
+		await expect(undo).toBeHidden();
+		await expect(mark).toBeFocused();
 		await page.keyboard.press("Space");
-		await expect(shell.getByTestId("alfy-change-bar")).toHaveCount(2);
-		await expect(redo).toHaveCount(0);
-		await expect(
-			shell.getByRole("button", { name: "Undo Alfy's change" }).first(),
-		).toBeFocused();
-		expect(await blocks()).toEqual(["P", "P", "P"]);
-		expect(await text(pm)).toContain("Alpha. (Alfy edit 0)");
+		await expect(undo).toBeFocused();
+		await page.keyboard.press("Enter");
+		await expect(undo).toBeHidden();
+		await expect
+			.poll(() => text(pm))
+			.toBe("Alpha. | Beta. (Alfy edit 1) | Gamma.");
+		await expect(pm.locator(":scope > p")).toHaveCount(3);
+		await expect(pm.locator(".change-mark")).toHaveCount(1);
 	});
 
-	test("Ctrl+Z with the focus on a pill's button undoes the reader's own typing, not Alfy's change", async ({
+	test("Ctrl+Z with the focus on the review bar undoes the reader's own typing, not Alfy's change", async ({
 		page,
 	}) => {
 		const { shell, pm } = await seedTwoChanges(page);
@@ -399,22 +373,14 @@ test.describe("Keyboard: Alfy's change stays apart from the text history", () =>
 		await page.keyboard.press("End");
 		await page.keyboard.type(" mine");
 		expect(await text(pm)).toContain("Gamma. mine");
-		await shell
-			.getByRole("button", { name: "Keep Alfy's change" })
-			.first()
-			.focus();
+		await shell.getByRole("button", { name: "Undo all" }).first().focus();
 		await page.keyboard.press("Control+z");
 		expect(await text(pm)).not.toContain("mine");
-		await expect(shell.getByTestId("alfy-change-bar")).toHaveCount(2);
+		await expect(pm.locator(".change-mark")).toHaveCount(2);
 		expect(await text(pm)).toContain("Alpha. (Alfy edit 0)");
 	});
 
-	// After every Keep the whole Document body was rebuilt — editor, caret, undo
-	// history, pending pills — because the workspace rendered it inside an
-	// `{#await}` that shows its pending state when a `flushSync` (`tick()`, which
-	// Keep's focus move awaits) lands in the turn its expression is re-read. The
-	// reader's own undo history did not survive a Keep.
-	test("Keep does not rebuild the editor: the same element, and what the reader typed is still undoable", async ({
+	test("Done leaves the editor mounted and preserves the reader's undo history", async ({
 		page,
 	}) => {
 		const { shell, pm } = await seedTwoChanges(page);
@@ -423,40 +389,36 @@ test.describe("Keyboard: Alfy's change stays apart from the text history", () =>
 		await page.keyboard.type(" mine");
 		expect(await text(pm)).toContain("Gamma. mine");
 		await pm.evaluate((el) => {
-			(el as HTMLElement & { __kept?: boolean }).__kept = true;
+			(el as HTMLElement & { __originalEditor?: boolean }).__originalEditor =
+				true;
 		});
 
-		await shell
-			.getByRole("button", { name: "Keep Alfy's change" })
-			.first()
-			.click();
-		// Keep's own settle window (1.4s) and the focus move have both run.
-		await expect(shell.getByTestId("alfy-change-bar")).toHaveCount(1, {
-			timeout: 10_000,
-		});
-		await page.waitForTimeout(600);
+		await shell.getByRole("button", { name: "Done" }).press("Space");
+		await expect(pm.locator(".change-mark")).toHaveCount(0);
 		expect(
 			await pm.evaluate(
-				(el) => (el as HTMLElement & { __kept?: boolean }).__kept === true,
+				(el) =>
+					(el as HTMLElement & { __originalEditor?: boolean })
+						.__originalEditor === true,
 			),
 		).toBe(true);
 
-		// The focus is on the review bar or in the text; either way the key acts.
+		await pm.getByText("Gamma. mine").click();
 		await page.keyboard.press("Control+z");
 		expect(await text(pm)).not.toContain("mine");
 	});
 
-	test("the chords are written in Hungarian on a Hungarian UI", async ({
+	test("the popover action and the editor shortcut are labeled in Hungarian", async ({
 		page,
 	}) => {
 		await setUiLanguage("hu");
 		try {
-			const { shell } = await seedTwoChanges(page);
+			const { shell, pm } = await seedTwoChanges(page);
+			await pm.getByRole("button", { name: /Alfy edit 0/ }).press("Enter");
 			await expect(
-				shell
-					.getByRole("button", { name: /^Visszavonom — Alfy módosítása/ })
-					.first(),
-			).toHaveAttribute("title", "Visszavonom — Alfy módosítása (Ctrl+Alt+Z)");
+				page.getByRole("button", { name: "Módosítás visszavonása" }),
+			).toBeFocused();
+			await page.keyboard.press("Escape");
 			await expect(
 				shell.getByRole("button", { name: "Visszavonás (Ctrl+Z)" }),
 			).toBeVisible();
