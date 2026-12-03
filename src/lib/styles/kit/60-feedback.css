@@ -212,7 +212,7 @@ button.chip {
 	--status-ink: var(--danger);
 }
 .chip--accent {
-	--status-ink: var(--accent);
+	--status-ink: var(--accent-text);
 }
 .chip--muted {
 	--status-ink: var(--text-muted);

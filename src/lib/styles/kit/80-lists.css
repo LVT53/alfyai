@@ -1021,6 +1021,9 @@
 .list-row--active-fill.is-active {
 	background: var(--surface-hover);
 }
+.list-row--active-fill.is-active :is(.setting-key, .list-meta) {
+	color: var(--text-secondary);
+}
 
 .card:where([data-kit]).card--quiet {
 	border-color: color-mix(in srgb, var(--text-primary) 7%, transparent);

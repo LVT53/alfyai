@@ -417,10 +417,6 @@ async function handleSave() {
 		margin-bottom: 0.25rem;
 	}
 
-	.instructions-head > :global(.scope-token) {
-		min-width: 0;
-		max-width: 100%;
-	}
 
 	.instructions-description {
 		margin: 0 0 var(--space-md, 0.75rem);
