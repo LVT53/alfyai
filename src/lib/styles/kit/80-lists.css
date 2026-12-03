@@ -306,6 +306,8 @@
 	background-color: var(--surface-overlay);
 }
 .card:where([data-kit]).card--link {
+	color: var(--text-primary);
+	text-decoration: none;
 	padding: 12px 14px;
 	transition:
 		background-color var(--duration-standard) var(--ease-out),

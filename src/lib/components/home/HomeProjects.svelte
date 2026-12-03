@@ -105,8 +105,6 @@ function filesLabel(project: HomeProjectCard): string {
 		flex-direction: column;
 		gap: 5px;
 		min-width: 0;
-		text-decoration: none;
-		color: var(--text-primary);
 	}
 	.home-project-name, .project-card-line, .home-project-indicator {
 		display: flex;
