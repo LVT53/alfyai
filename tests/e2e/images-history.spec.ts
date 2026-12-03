@@ -29,13 +29,17 @@ const MODES = [
 ] as const;
 
 /** A reader with one Image: Alfy's picture, two changes of Alfy's in a row (one moment), then a take they picked. */
-async function readerWithPicture(page: Page, language: "en" | "hu" = "en") {
+async function readerWithPicture(
+	page: Page,
+	language: "en" | "hu" = "en",
+	pickedIndex = 3,
+) {
 	const user = await createTourUser(language);
 	await markToursSeen(user);
 	const chatId = await startChatAs(page, user);
 	const seeded = await seedImageItem(user, chatId, {
 		versions: 4,
-		authorOf: (index) => (index === 3 ? "picked" : "alfy"),
+		authorOf: (index) => (index === pickedIndex ? "picked" : "alfy"),
 		decorate: (index) =>
 			index === 1
 				? {
@@ -347,6 +351,74 @@ for (const [width, language] of [
 			.last()
 			.click();
 		await expect(prompt).toBeFocused();
+	});
+}
+
+for (const [width, language] of [
+	[1024, "en"],
+	[320, "hu"],
+] as const) {
+	test(`a chosen take is titled once and its edit actions match at ${width}px`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height: 820 });
+		await page.emulateMedia({ reducedMotion: "reduce" });
+		await readerWithPicture(page, language, 1);
+		await page
+			.locator('[data-testid="artifact-history-button"]:visible')
+			.first()
+			.click();
+		const history = page.getByTestId("artifact-history");
+		const choice =
+			language === "en"
+				? "You picked another take"
+				: "Másik változatot választottál";
+		const option = history.getByRole("option").filter({ hasText: choice });
+		await option.click();
+		const version = language === "en" ? "Version 2" : "2. változat";
+		await expect(history.getByTestId("history-title")).toContainText(version);
+		await expect(
+			history
+				.getByTestId("history-toolbar")
+				.getByText(version, { exact: true }),
+		).toHaveCount(1);
+		await expect(history.getByTestId("history-title")).not.toContainText(
+			choice,
+		);
+		const restore = page.locator('[data-testid="history-restore"]:visible');
+		await expect(restore).toHaveClass(/btn-secondary/);
+		if (width === 1024) {
+			const controls = [
+				history.getByTestId("history-compare-now"),
+				history.getByTestId("history-name"),
+				restore,
+			];
+			const [compare, name, action] = await Promise.all(
+				controls.map((c) => c.boundingBox()),
+			);
+			if (!compare || !name || !action)
+				throw new Error("Missing version controls");
+			expect(name.x - compare.x - compare.width).toBeCloseTo(
+				action.x - name.x - name.width,
+				0,
+			);
+		}
+		await history.getByTestId("image-version-edit").click();
+		const buttons = history.locator(".ivp-actions button:visible");
+		await expect(history.getByTestId("image-body-mark")).toBeVisible();
+		const sizes = await buttons.evaluateAll((nodes) =>
+			nodes.map((n) => ({
+				w: n.getBoundingClientRect().width,
+				h: n.getBoundingClientRect().height,
+			})),
+		);
+		for (const { w, h } of sizes) {
+			expect(h).toBe(sizes[0].h);
+			if (width === 320) {
+				expect(w).toBeGreaterThanOrEqual(44);
+				expect(h).toBeGreaterThanOrEqual(44);
+			}
+		}
 	});
 }
 
