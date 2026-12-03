@@ -6,10 +6,13 @@ import {
 	parseDocument,
 } from "$lib/shared/artifact-document/blocks";
 
+import { diffWords } from "../history/document-diff";
+
 let {
 	anchor,
 	summary,
 	previous,
+	current,
 	previousText,
 	beforeLabel,
 	details = [],
@@ -20,6 +23,7 @@ let {
 	anchor: HTMLElement;
 	summary?: string | undefined;
 	previous?: string;
+	current?: string;
 	previousText?: string;
 	beforeLabel?: string;
 	details?: string[];
@@ -28,24 +32,31 @@ let {
 	onClose: () => void;
 } = $props();
 
-let shownPrevious = $derived(
-	previousText ??
-		(previous !== undefined
-			? parseDocument(previous, { mint: false })
-					.blocks.map(blockVisibleText)
-					.join("\n")
-			: undefined),
-);
+function visibleText(markdown: string) {
+	return parseDocument(markdown, { mint: false })
+		.blocks.map(blockVisibleText)
+		.join("\n");
+}
+
+let shownPrevious = $derived.by(() => {
+	if (previousText !== undefined) return previousText;
+	if (previous === undefined) return undefined;
+	return diffWords(visibleText(previous), visibleText(current ?? ""))
+		.filter((part) => part.type === "del")
+		.map((part) => part.text.trim())
+		.filter(Boolean)
+		.join(" … ");
+});
 </script>
 
-<Menu open trigger={anchor} variant="popover" phonePresentation="anchored" class="popover--md"
+<Menu open trigger={anchor} variant="popover" class="popover--md"
 	label={$t('artifacts.document.changes.undoThis')} {onClose}>
 	<div class="change-pop">
 		{#if summary}<p>{summary}</p>{/if}
 		{#each details as detail}<p>{detail}</p>{/each}
-		{#if shownPrevious !== undefined}<p>{beforeLabel ?? $t('artifacts.document.changes.before')} <s>“{shownPrevious}”</s></p>{/if}
+		{#if shownPrevious}<p>{beforeLabel ?? $t('artifacts.document.changes.before')} <s>“{shownPrevious}”</s></p>{/if}
 		{#if unavailable}<p role="status">{unavailable}</p>
-		{:else}<button class="btn-secondary" type="button" onclick={onUndo}>{$t('artifacts.document.changes.undoThis')}</button>{/if}
+		{:else}<button class="btn-primary" type="button" onclick={onUndo}>{$t('artifacts.document.changes.undoThis')}</button>{/if}
 	</div>
 </Menu>
 

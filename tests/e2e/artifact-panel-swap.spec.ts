@@ -493,7 +493,7 @@ test.describe("A live Alfy edit is applied once, however often the Document is o
 			const editor = page.locator(".document-editor-host .document-content");
 			const change = editor.locator(".change-mark").first();
 			await change.click();
-			await expect(page.getByText(/^Before/)).toContainText("Book the hotel.");
+			await expect(page.getByText(/^Before/)).toHaveCount(0);
 			const saves: string[] = [];
 			page.on("request", (request) => {
 				if (

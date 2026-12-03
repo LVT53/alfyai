@@ -2451,6 +2451,7 @@ function saveNoticeText(notice: SaveNotice): string {
 			anchor={changePopover.anchor}
 			summary={landingSummary}
 			previous={change.entry.previousMarkdown}
+			current={change.appliedMarkdown}
 			onUndo={() => void undoChanges([change.entry.changeId])}
 			onClose={() => (changePopover = null)}
 		/>

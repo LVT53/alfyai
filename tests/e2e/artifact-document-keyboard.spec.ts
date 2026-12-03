@@ -350,7 +350,7 @@ test.describe("Keyboard: Alfy's change stays apart from the text history", () =>
 		await expect(mark).toBeFocused();
 		await page.keyboard.press("Enter");
 		await expect(undo).toBeFocused();
-		await expect(page.getByText(/^Before/)).toContainText("Alpha.");
+		await expect(page.getByText(/^Before/)).toHaveCount(0);
 		await page.keyboard.press("Escape");
 		await expect(undo).toBeHidden();
 		await expect(mark).toBeFocused();

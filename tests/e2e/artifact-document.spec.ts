@@ -1446,7 +1446,7 @@ test.describe("T8 live — a real edit_artifact call reaches the open panel", ()
 			await expect(editorContent).not.toContainText("This should never land.");
 
 			await change.click();
-			await expect(page.getByText(/^Before/)).toBeVisible();
+			await expect(page.getByText(/^Before/)).toHaveCount(0);
 			await expect(
 				page.getByRole("button", { name: "Undo this change" }),
 			).toBeVisible();
