@@ -293,7 +293,7 @@ const tone = $derived(
 					{:else}
 						<button
 							type="button"
-							class="fold"
+							class="btn-ghost btn-sm btn-touch fold"
 							data-testid="history-fold"
 							onclick={() => openFold(item)}
 						>
@@ -494,29 +494,8 @@ const tone = $derived(
 	}
 
 	.fold {
-		display: block;
 		width: 100%;
 		margin: 0.25rem 0 0.75rem;
-		padding: 0.375rem 0.75rem;
-		border: 1px dashed var(--border-default);
-		border-radius: var(--radius-md);
-		background: transparent;
-		color: var(--text-muted);
-		font-family: var(--font-sans);
-		font-size: 0.78rem;
-		font-weight: 600;
-		text-align: left;
-		cursor: pointer;
-	}
-
-	.fold:hover {
-		background: var(--surface-elevated);
-		color: var(--text-primary);
-	}
-
-	.fold:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
 	}
 
 	.state {

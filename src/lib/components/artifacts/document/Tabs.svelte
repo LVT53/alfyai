@@ -283,7 +283,7 @@ $effect(() => {
 		{#if !editingTabId}
 			<button
 				type="button"
-				class="document-tab-icon-button"
+				class="btn-icon btn-sm btn-touch document-tab-icon-button"
 				bind:this={optionsButtonEl}
 				aria-label={$t('artifacts.document.tab.menu')}
 				title={$t('artifacts.document.tab.menu')}
@@ -316,7 +316,7 @@ $effect(() => {
 		{/if}
 		<button
 			type="button"
-			class="document-tab-add"
+			class="btn-icon btn-sm btn-touch document-tab-add"
 			aria-label={$t('artifacts.document.tab.add')}
 			title={$t('artifacts.document.tab.add')}
 			onclick={addTab}
@@ -334,7 +334,7 @@ $effect(() => {
 	<div class="document-tabs document-tabs-single" data-testid="document-tabs-single">
 		<button
 			type="button"
-			class="document-tab-add document-tab-add-labelled"
+			class="btn-ghost btn-sm btn-touch document-tab-add document-tab-add-labelled"
 			onclick={addTab}
 		>
 			<Plus size={14} strokeWidth={2} aria-hidden="true" />
@@ -446,56 +446,21 @@ $effect(() => {
 		top: 50%;
 		left: 0;
 		transform: translateY(-50%);
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 1.25rem;
-		height: 1.25rem;
-		border: none;
-		background: none;
-		color: var(--text-muted);
-		cursor: pointer;
-	}
-
-	.document-tab-icon-button:hover {
-		color: var(--text-primary);
 	}
 
 	.document-tab-add {
-		display: inline-flex;
 		/* A flex item of the scrolling strip: it keeps its own size and the strip
 		   scrolls instead — squeezed by the tabs it was 14px wide on a phone. */
 		flex: none;
-		align-items: center;
-		justify-content: center;
-		width: 1.5rem;
-		height: 1.5rem;
-		border: none;
-		border-radius: var(--radius-md);
-		background: none;
-		color: var(--text-muted);
-		cursor: pointer;
-	}
-
-	.document-tab-add:hover {
-		background-color: var(--surface-elevated);
-		color: var(--text-primary);
 	}
 
 	/* The labelled form (a single-tab strip): the plus and its words, a button the
 	   width of what it says. */
 	.document-tab-add-labelled {
-		width: auto;
-		gap: 0.375rem;
-		padding-inline: 0.5rem 0.625rem;
-		font-family: var(--font-sans);
-		font-size: var(--text-xs);
 		white-space: nowrap;
 	}
 
-	.document-tab-button:focus-visible,
-	.document-tab-icon-button:focus-visible,
-	.document-tab-add:focus-visible {
+	.document-tab-button:focus-visible {
 		outline: 2px solid var(--border-focus);
 		outline-offset: 1px;
 	}
@@ -528,17 +493,6 @@ $effect(() => {
 
 		.document-tab-active {
 			margin-right: 2.875rem;
-		}
-
-		.document-tab-icon-button,
-		.document-tab-add {
-			width: 44px;
-			height: 44px;
-		}
-
-		.document-tab-add-labelled {
-			width: auto;
-			min-width: 44px;
 		}
 	}
 

@@ -1118,7 +1118,7 @@ const oneVersion = $derived(status === "ready" && allEntries.length === 1);
 	     press from the list or a pushed preview, where the grabber and Escape peel a layer. -->
 	<button
 		type="button"
-		class="step"
+		class="btn-icon btn-sm btn-touch step"
 		data-testid="history-close"
 		aria-label={$t('artifacts.history.close')}
 		title={$t('artifacts.history.close')}
@@ -1130,7 +1130,7 @@ const oneVersion = $derived(status === "ready" && allEntries.length === 1);
 
 {#snippet pushHeader()}
 	<div class="push-head">
-		<button type="button" class="back" onclick={backToList}>
+		<button type="button" class="btn-ghost btn-sm btn-touch back" onclick={backToList}>
 			<ChevronLeft size={16} strokeWidth={2.2} aria-hidden="true" />
 			{$t('artifacts.history.back')}
 		</button>
@@ -1142,7 +1142,7 @@ const oneVersion = $derived(status === "ready" && allEntries.length === 1);
 			<span class="moment-stepper">
 				<button
 					type="button"
-					class="step"
+					class="btn-icon btn-sm btn-touch step"
 					data-testid="history-prev-moment"
 					aria-label={$t('artifacts.history.momentPrev')}
 					disabled={!hasOlderEntry}
@@ -1152,7 +1152,7 @@ const oneVersion = $derived(status === "ready" && allEntries.length === 1);
 				</button>
 				<button
 					type="button"
-					class="step"
+					class="btn-icon btn-sm btn-touch step"
 					data-testid="history-next-moment"
 					aria-label={$t('artifacts.history.momentNext')}
 					disabled={!hasNewerEntry}
@@ -1274,7 +1274,7 @@ const oneVersion = $derived(status === "ready" && allEntries.length === 1);
 				<div class="bottom-bar">
 					<button
 						type="button"
-						class="bar-step"
+						class="btn-icon btn-icon--touch bar-step"
 						aria-label={$t('artifacts.history.momentPrev')}
 						disabled={!hasOlderEntry}
 						onclick={() => stepMoment('older')}
@@ -1283,7 +1283,7 @@ const oneVersion = $derived(status === "ready" && allEntries.length === 1);
 					</button>
 					<button
 						type="button"
-						class="bar-step"
+						class="btn-icon btn-icon--touch bar-step"
 						aria-label={$t('artifacts.history.momentNext')}
 						disabled={!hasNewerEntry}
 						onclick={() => stepMoment('newer')}
@@ -1405,34 +1405,6 @@ const oneVersion = $derived(status === "ready" && allEntries.length === 1);
 		margin-bottom: var(--space-xs);
 	}
 
-	.back {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.125rem;
-		height: 1.75rem;
-		padding: 0 0.5rem 0 0.25rem;
-		border: 0;
-		border-radius: var(--radius-md);
-		background: transparent;
-		color: var(--text-muted);
-		font-family: var(--font-sans);
-		font-size: 0.78rem;
-		font-weight: 700;
-		cursor: pointer;
-	}
-
-	.back:hover {
-		background: var(--surface-elevated);
-		color: var(--text-primary);
-	}
-
-	.back:focus-visible,
-	.step:focus-visible,
-	.bar-step:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
-	}
-
 	.grow {
 		flex: 1 1 auto;
 	}
@@ -1440,32 +1412,6 @@ const oneVersion = $derived(status === "ready" && allEntries.length === 1);
 	.moment-stepper {
 		display: inline-flex;
 		gap: 0.125rem;
-	}
-
-	.step,
-	.bar-step {
-		display: inline-grid;
-		place-items: center;
-		width: 1.75rem;
-		height: 1.75rem;
-		padding: 0;
-		border: 0;
-		border-radius: var(--radius-md);
-		background: transparent;
-		color: var(--text-muted);
-		cursor: pointer;
-	}
-
-	.step:disabled,
-	.bar-step:disabled {
-		opacity: 0.35;
-		cursor: default;
-	}
-
-	.step:hover:not(:disabled),
-	.bar-step:hover:not(:disabled) {
-		background: var(--surface-elevated);
-		color: var(--text-primary);
 	}
 
 	.sheet {
@@ -1502,11 +1448,6 @@ const oneVersion = $derived(status === "ready" && allEntries.length === 1);
 		align-items: center;
 		gap: 0.5rem;
 		width: 100%;
-	}
-
-	.bar-step {
-		width: 2.75rem;
-		height: 2.75rem;
 	}
 
 	.bottom-bar > :last-child {
@@ -1585,17 +1526,5 @@ const oneVersion = $derived(status === "ready" && allEntries.length === 1);
 
 	.state {
 		align-items: flex-start;
-	}
-
-
-	@media (max-width: 639px) {
-		.step {
-			width: 2.75rem;
-			height: 2.75rem;
-		}
-
-		.back {
-			min-height: 2.75rem;
-		}
 	}
 </style>

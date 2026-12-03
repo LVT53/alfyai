@@ -40,14 +40,14 @@ function selectDocument(documentId: string) {
 	<div class="mobile-documents-sheet" data-testid="mobile-documents-sheet">
 		<div class="mobile-documents-sheet-header">
 			<div>{$t('documentWorkspace.openDocuments')}</div>
-			<button type="button" class="mobile-documents-sheet-close" onclick={() => onOpenChange(false)} aria-label={$t('documentWorkspace.closeDocumentsList')}>
+			<button type="button" class="btn-icon btn-touch mobile-documents-sheet-close" onclick={() => onOpenChange(false)} aria-label={$t('documentWorkspace.closeDocumentsList')}>
 				<X size={15} strokeWidth={2.1} aria-hidden="true" />
 			</button>
 		</div>
 		<div class="mobile-documents-list">
 			{#each documents as document (document.id)}
 				<div class="mobile-documents-row" class:mobile-documents-row-active={document.id === activeDocumentId}>
-					<button type="button" class="mobile-documents-select" onclick={() => selectDocument(document.id)}>
+					<button type="button" class="list-main mobile-documents-select" onclick={() => selectDocument(document.id)}>
 						<span class="mobile-documents-title">{getDocumentTitle(document)}</span>
 						{#if getDocumentVersionLabel(document)}
 							<span class="mobile-documents-meta">{getDocumentVersionLabel(document)}</span>
@@ -55,7 +55,7 @@ function selectDocument(documentId: string) {
 					</button>
 					<button
 						type="button"
-						class="mobile-documents-close-document"
+						class="btn-icon btn-touch mobile-documents-close-document"
 						onclick={() => onCloseDocument(document.id)}
 						aria-label={$t('documentWorkspace.closeDocumentLabel', { title: getDocumentTitle(document) })}
 					>
@@ -96,25 +96,12 @@ function selectDocument(documentId: string) {
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		width: 1.75rem;
-		height: 1.75rem;
-		border: none;
-		border-radius: 999px;
-		background: transparent;
-		color: var(--icon-muted);
 	}
 
 	/* Touch devices: grow the hit area to the ≥44px accessible minimum
 	 * (including the destructive close-document control) without changing
 	 * the icon's visual size. The query mirrors isTouchDevice() (hover: none
 	 * + pointer: coarse), matching the pattern in CodeBlock.svelte. */
-	@media (hover: none) and (pointer: coarse) {
-		.mobile-documents-sheet-close,
-		.mobile-documents-close-document {
-			width: 44px;
-			height: 44px;
-		}
-	}
 
 	.mobile-documents-list {
 		display: flex;
@@ -137,14 +124,8 @@ function selectDocument(documentId: string) {
 
 	.mobile-documents-select {
 		display: flex;
-		min-width: 0;
 		flex-direction: column;
-		gap: 0.12rem;
-		border: none;
-		background: transparent;
-		padding: 0.55rem 0.65rem;
 		text-align: left;
-		color: var(--text-primary);
 	}
 
 	.mobile-documents-title,

@@ -400,8 +400,7 @@ test.describe("the App kind, in the panel", () => {
 
 		const previewTab = page.getByRole("tab", { name: /Preview/ });
 		const codeTab = page.getByRole("tab", { name: /Code/ });
-		const thumb = page.locator(".app-seg-thumb");
-		const control = page.locator(".app-seg");
+		const control = page.getByTestId("app-tabs");
 
 		// The panel animates in: let its motion finish, wait for the control's
 		// box, and then read the tab and thumb rects in ONE evaluate so the
@@ -419,16 +418,23 @@ test.describe("the App kind, in the panel", () => {
 						height: box.height,
 					};
 				};
-				const [previewEl, codeEl] = el.querySelectorAll(".app-seg-tab");
-				const thumbEl = el.querySelector(".app-seg-thumb");
-				if (!previewEl || !codeEl || !thumbEl) {
+				const [previewEl, codeEl] = el.querySelectorAll(".seg-option");
+				const pill = getComputedStyle(el, "::before");
+				if (!previewEl || !codeEl || pill.content === "none") {
 					throw new Error("the segmented control is incomplete");
 				}
 				return {
 					control: rect(el),
 					preview: rect(previewEl),
 					code: rect(codeEl),
-					thumb: rect(thumbEl),
+					thumb: {
+						x:
+							rect(el).x +
+							el.clientLeft +
+							Number.parseFloat(pill.left) +
+							new DOMMatrixReadOnly(pill.transform).m41,
+						width: Number.parseFloat(pill.width),
+					},
 				};
 			});
 		const innerPadding = (locator: Locator) =>
@@ -474,7 +480,12 @@ test.describe("the App kind, in the panel", () => {
 		// slides, so wait for it to settle and read every box together again.
 		await codeTab.click();
 		await waitForMotionToSettle(page);
-		await waitForStableBoundingBox(thumb);
+		await expect
+			.poll(async () => {
+				const { thumb, code } = await readSegments();
+				return Math.abs(thumb.x - code.x);
+			})
+			.toBeLessThanOrEqual(1);
 		await waitForStableBoundingBox(control);
 		const after = await readSegments();
 		expect(

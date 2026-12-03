@@ -64,7 +64,7 @@ let KindIcon = $derived(ARTIFACT_KIND_ICONS[kind]);
 		{#if onBack}
 			<button
 				type="button"
-				class="artifact-panel-header-crumb"
+				class="btn-ghost btn-sm btn-touch artifact-panel-header-crumb"
 				onclick={onBack}
 				aria-label={backLabel ?? $t(kind === "file" ? 'artifacts.panel.fileBack' : 'artifacts.panel.backA11y')}
 			>
@@ -106,7 +106,7 @@ let KindIcon = $derived(ARTIFACT_KIND_ICONS[kind]);
 			<span class="artifact-panel-header-history-wrap" data-testid="artifact-version-pill">
 				<button
 					type="button"
-					class="artifact-panel-header-history"
+					class="btn-secondary btn-sm btn-touch artifact-panel-header-history"
 					class:is-open={historyOpen}
 					data-testid="artifact-history-button"
 					onclick={onHistory}
@@ -154,38 +154,11 @@ let KindIcon = $derived(ARTIFACT_KIND_ICONS[kind]);
 	}
 
 	.artifact-panel-header-crumb {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.25rem;
 		margin-left: -0.5rem;
-		height: 1.75rem;
-		padding: 0 0.56rem 0 0.3rem;
-		border: 0;
-		border-radius: var(--radius-md);
-		background: transparent;
-		color: var(--text-muted);
-		font-family: var(--font-sans);
-		font-size: 0.6875rem;
-		font-weight: 700;
-		letter-spacing: 0.08em;
 
 		/* One line, always: a wrapped way back ("EZ A / BESZÉLGETÉS") was two lines of small capitals (F28). */
 		white-space: nowrap;
 		flex-shrink: 0;
-		cursor: pointer;
-		transition:
-			background-color var(--duration-standard) var(--ease-out),
-			color var(--duration-standard) var(--ease-out);
-	}
-
-	.artifact-panel-header-crumb:hover {
-		background: var(--surface-elevated);
-		color: var(--text-primary);
-	}
-
-	.artifact-panel-header-crumb:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
 	}
 
 	/* The actions' box takes the room beside the breadcrumb itself and keeps the buttons
@@ -246,7 +219,6 @@ let KindIcon = $derived(ARTIFACT_KIND_ICONS[kind]);
 		max-width: 100%;
 	}
 
-	.artifact-panel-header-history,
 	.artifact-panel-header-history-static {
 		display: inline-flex;
 		align-items: center;
@@ -262,35 +234,17 @@ let KindIcon = $derived(ARTIFACT_KIND_ICONS[kind]);
 	}
 
 	.artifact-panel-header-history {
+		max-width: 100%;
+	}
+
+	.artifact-panel-header-history {
 		position: relative;
-		border: 0;
-		background: transparent;
-		font-family: var(--font-sans);
-		cursor: pointer;
 	}
 
 	.artifact-panel-header-history::after {
-		content: "";
 		position: absolute;
 		/* 24px visible + 2 * 4px = 32px. */
 		inset: -0.25rem -0.125rem;
-	}
-
-	.artifact-panel-header-history:hover {
-		background: var(--surface-elevated);
-		color: var(--text-primary);
-	}
-
-	.artifact-panel-header-history.is-open,
-	.artifact-panel-header-history.is-open:hover {
-		background: var(--accent-tint-strong);
-		color: var(--accent-text);
-		font-weight: 600;
-	}
-
-	.artifact-panel-header-history:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
 	}
 
 	.artifact-panel-header-history-when {
@@ -310,7 +264,6 @@ let KindIcon = $derived(ARTIFACT_KIND_ICONS[kind]);
 		}
 
 		.artifact-panel-header-crumb::after {
-			content: "";
 			position: absolute;
 			/* 28px visible height + 2*8px = 44px. */
 			inset: -0.5rem -0.25rem;
@@ -334,9 +287,6 @@ let KindIcon = $derived(ARTIFACT_KIND_ICONS[kind]);
 
 	.file-header .artifact-panel-header-crumb {
 		grid-area: back;
-		text-transform: none;
-		letter-spacing: normal;
-		font-size: 0.8125rem;
 	}
 
 	.file-header .artifact-panel-header-title {

@@ -24,7 +24,7 @@ let {
 <div class="zoom" role="group" aria-label={$t("artifacts.canvas.zoom")} data-testid="canvas-zoom">
 	<button
 		type="button"
-		class="zoom__button"
+		class="btn-icon btn-sm btn-touch zoom__button"
 		aria-label={$t("artifacts.canvas.zoomOut")}
 		title={$t("artifacts.canvas.zoomOut")}
 		data-testid="canvas-zoom-out"
@@ -35,7 +35,7 @@ let {
 	<span class="zoom__level" aria-live="off" data-testid="canvas-zoom-level">{Math.round(zoom * 100)}%</span>
 	<button
 		type="button"
-		class="zoom__button"
+		class="btn-icon btn-sm btn-touch zoom__button"
 		aria-label={$t("artifacts.canvas.zoomIn")}
 		title={$t("artifacts.canvas.zoomIn")}
 		data-testid="canvas-zoom-in"
@@ -45,7 +45,7 @@ let {
 	</button>
 	<button
 		type="button"
-		class="zoom__button"
+		class="btn-icon btn-sm btn-touch zoom__button"
 		aria-label={$t("artifacts.canvas.fitView")}
 		title={$t("artifacts.canvas.fitView")}
 		data-testid="canvas-fit"
@@ -72,36 +72,5 @@ let {
 		min-width: 3.2em;
 		text-align: center;
 		font-variant-numeric: tabular-nums;
-	}
-
-	.zoom__button {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 28px;
-		height: 28px;
-		padding: 0;
-		border: 0;
-		border-radius: 6px;
-		background: transparent;
-		color: inherit;
-		cursor: pointer;
-	}
-
-	.zoom__button:hover {
-		background: var(--surface-elevated);
-		color: var(--text-primary);
-	}
-
-	.zoom__button:focus-visible {
-		outline: 2px solid var(--focus-ring);
-		outline-offset: 1px;
-	}
-
-	@media (max-width: 767px), (pointer: coarse) {
-		.zoom__button {
-			width: 44px;
-			height: 44px;
-		}
 	}
 </style>

@@ -1,4 +1,5 @@
 <script lang="ts">
+import SegmentedControl from "$lib/components/ui/SegmentedControl.svelte";
 // The App's panel body (Feature 2 · Artifacts, Slice 2; redesigned Wave 2.5
 // Step 13): a status row (fact-check line, Alfy's note, glitches), a
 // segmented Preview/Code control beside "Change this app…", the running
@@ -467,7 +468,7 @@ const regeneratePopoverFocusTrap = focusTrap({
 	<textarea
 		id="app-regen-input-{artifactId}"
 		bind:this={regenerateTextareaEl}
-		class="app-regen-textarea"
+		class="textarea app-regen-textarea"
 		bind:value={regeneratePromptText}
 		disabled={regenerateBusy}
 	></textarea>
@@ -503,7 +504,7 @@ const regeneratePopoverFocusTrap = focusTrap({
 	{#if loadFailed}
 		<div class="app-body-state app-body-error" role="alert">
 			<p>{$t('artifacts.app.serve.failed')}</p>
-			<button type="button" class="app-body-retry" onclick={() => load(artifactId)}>
+			<button type="button" class="btn-secondary btn-sm btn-touch app-body-retry" onclick={() => load(artifactId)}>
 				{$t('artifacts.action.retry')}
 			</button>
 		</div>
@@ -589,43 +590,22 @@ const regeneratePopoverFocusTrap = focusTrap({
 		</div>
 
 		<div class="app-bar">
-			<div class="app-seg" role="tablist" aria-label={$t('artifacts.app.tabs.a11y')}>
-				<span
-					class="app-seg-thumb"
-					class:app-seg-thumb-code={activeTab === 'code'}
-					aria-hidden="true"
-				></span>
-				<button
-					type="button"
-					role="tab"
-					id="app-tab-preview-{artifactId}"
-					aria-selected={activeTab === 'preview'}
-					aria-controls="app-panel-preview-{artifactId}"
-					class="app-seg-tab"
-					onclick={() => (activeTab = 'preview')}
-				>
-					<Eye size={14} strokeWidth={1.75} aria-hidden="true" />
-					<span class="app-seg-label">
-						<span class="app-seg-label-visible">{$t('artifacts.app.tab.preview')}</span>
-						<span class="app-seg-label-bold" aria-hidden="true">{$t('artifacts.app.tab.preview')}</span>
-					</span>
-				</button>
-				<button
-					type="button"
-					role="tab"
-					id="app-tab-code-{artifactId}"
-					aria-selected={activeTab === 'code'}
-					aria-controls="app-panel-code-{artifactId}"
-					class="app-seg-tab"
-					onclick={() => (activeTab = 'code')}
-				>
-					<CodeXml size={14} strokeWidth={1.75} aria-hidden="true" />
-					<span class="app-seg-label">
-						<span class="app-seg-label-visible">{$t('artifacts.app.tab.code')}</span>
-						<span class="app-seg-label-bold" aria-hidden="true">{$t('artifacts.app.tab.code')}</span>
-					</span>
-				</button>
-			</div>
+			<SegmentedControl
+				items={[
+					{ id: 'preview', label: $t('artifacts.app.tab.preview'), controlId: 'app-tab-preview-' + artifactId, panelId: 'app-panel-preview-' + artifactId },
+					{ id: 'code', label: $t('artifacts.app.tab.code'), controlId: 'app-tab-code-' + artifactId, panelId: 'app-panel-code-' + artifactId },
+				]}
+				bind:value={activeTab}
+				ariaLabel={$t('artifacts.app.tabs.a11y')}
+				testId="app-tabs"
+				size="sm" equal tabs
+			>
+				{#snippet option(tab)}
+					{@const label = tab === 'preview' ? $t('artifacts.app.tab.preview') : $t('artifacts.app.tab.code')}
+					{#if tab === 'preview'}<Eye size={14} strokeWidth={1.75} aria-hidden="true" />{:else}<CodeXml size={14} strokeWidth={1.75} aria-hidden="true" />{/if}
+					<span class="seg-label-stable" data-label={label}><span>{label}</span></span>
+				{/snippet}
+			</SegmentedControl>
 			<span class="app-bar-grow"></span>
 			<button
 				type="button"
@@ -672,7 +652,7 @@ const regeneratePopoverFocusTrap = focusTrap({
 					class="app-body-code"
 				>
 					<div class="app-body-code-actions">
-						<button type="button" class="app-body-copy" onclick={copyCode}>
+						<button type="button" class="btn-secondary btn-sm btn-touch app-body-copy" onclick={copyCode}>
 							{#if copyLabel === 'copied'}
 								<Check size={14} strokeWidth={1.75} aria-hidden="true" />
 								{$t('artifacts.app.code.copied')}
@@ -807,15 +787,6 @@ const regeneratePopoverFocusTrap = focusTrap({
 		color: var(--danger);
 	}
 
-	.app-body-retry {
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-md);
-		background: var(--surface-elevated);
-		padding: 0.3rem 0.7rem;
-		color: var(--text-primary);
-		cursor: pointer;
-	}
-
 	.app-body-empty {
 		text-align: center;
 	}
@@ -947,79 +918,6 @@ const regeneratePopoverFocusTrap = focusTrap({
 	   the sliding thumb assumes halves — the selected Preview lost the right
 	   edge of its own padding. Equal tracks give both segments one width, and
 	   the thumb covers one exactly in both states. */
-	.app-seg {
-		position: relative;
-		display: inline-grid;
-		grid-auto-flow: column;
-		grid-auto-columns: 1fr;
-		border-radius: var(--radius-md);
-		background: var(--surface-elevated);
-		padding: 2px;
-	}
-
-	.app-seg-thumb {
-		position: absolute;
-		top: 2px;
-		left: 2px;
-		width: calc(50% - 2px);
-		height: calc(100% - 4px);
-		border-radius: calc(var(--radius-md) - 2px);
-		background: var(--surface-page);
-		box-shadow: var(--shadow-sm);
-		transition: transform var(--duration-standard) var(--ease-emphasis);
-	}
-
-	.app-seg-thumb-code {
-		transform: translateX(100%);
-	}
-
-	.app-seg-tab {
-		position: relative;
-		z-index: 1;
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		gap: 0.3rem;
-		border: none;
-		background: transparent;
-		padding: 0.35rem 0.7rem;
-		color: var(--text-muted);
-		font-size: var(--text-sm);
-		cursor: pointer;
-		white-space: nowrap;
-	}
-
-	/* W11: a track must not resize with the selected weight. The visible
-	   label's cell also holds a hidden bold copy, stacked in the same place,
-	   so the cell is always as wide as the bold face — the selected tab stays
-	   as wide as it was unselected, and the control does not shift when the
-	   selection moves. */
-	.app-seg-label {
-		display: inline-grid;
-	}
-
-	.app-seg-label > span {
-		grid-area: 1 / 1;
-		white-space: nowrap;
-	}
-
-	.app-seg-label-bold {
-		height: 0;
-		visibility: hidden;
-		font-weight: 600;
-	}
-
-	.app-seg-tab[aria-selected='true'] {
-		color: var(--text-primary);
-		font-weight: 600;
-	}
-
-	.app-seg-tab:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
-		border-radius: calc(var(--radius-md) - 2px);
-	}
-
 	/* ── The stage: frame/code + the busy veil ───────────────────── */
 	.app-stage {
 		position: relative;
@@ -1126,19 +1024,6 @@ const regeneratePopoverFocusTrap = focusTrap({
 		justify-content: flex-end;
 	}
 
-	.app-body-copy {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.3rem;
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-md);
-		background: var(--surface-elevated);
-		padding: 0.2rem 0.5rem;
-		color: var(--text-primary);
-		font-size: var(--text-xs);
-		cursor: pointer;
-	}
-
 	.app-body-code-block {
 		border: 1px solid var(--border-default);
 		border-radius: var(--radius-md);
@@ -1155,9 +1040,6 @@ const regeneratePopoverFocusTrap = focusTrap({
 	/* W7 (UI wishes, 2026-11): the trigger's icon and label touched. 0.3rem
 	   (4.8px at the 16px root) is the measured gap of the neighbouring
 	   Preview/Code tab in this same bar, not a new guess. */
-	.app-regen-trigger {
-		gap: 0.3rem;
-	}
 
 	/* ── The regenerate popover (desktop) ────────────────────────── */
 	/* W7: the same shell and rhythm as `AnchoredPopover.svelte` (the family's
@@ -1215,18 +1097,7 @@ const regeneratePopoverFocusTrap = focusTrap({
 	.app-regen-textarea {
 		width: 100%;
 		min-height: 64px;
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-md);
-		background: var(--surface-page);
-		color: var(--text-primary);
-		padding: var(--space-xs, 0.375rem) 0.5rem;
-		font-family: var(--font-sans);
 		resize: none;
-	}
-
-	.app-regen-textarea:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
 	}
 
 	.app-regen-error {
@@ -1265,9 +1136,6 @@ const regeneratePopoverFocusTrap = focusTrap({
 
 	/* ── Phone: 44px touch targets (redesign §6.4), 16px inline padding ─ */
 	@media (max-width: 639px) {
-		.app-seg-tab {
-			min-height: 44px;
-		}
 
 		.app-status,
 		.app-bar,

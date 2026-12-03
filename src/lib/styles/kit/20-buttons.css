@@ -150,6 +150,18 @@
 	border-radius: var(--radius-control-sm);
 }
 
+/* A foreground and surface stay together over arbitrary image pixels. */
+.btn-over-media {
+	border-radius: var(--radius-full);
+	background-color: var(--surface-overlay);
+	color: var(--text-primary);
+	box-shadow: var(--shadow-sm);
+}
+.btn-over-media:hover:not(:disabled) {
+	background-color: var(--surface-raised);
+	color: var(--text-primary);
+}
+
 .btn-icon.is-on,
 .btn-icon-bare.is-on {
 	color: var(--accent-text);

@@ -380,7 +380,7 @@ const note = $derived(
 							{:else}
 								<button
 									type="button"
-									class="fold"
+									class="btn-ghost btn-sm btn-touch fold"
 									data-testid="history-fold"
 									onclick={() => openFold(index)}
 								>
@@ -539,35 +539,8 @@ const note = $derived(
 	}
 
 	.fold {
-		display: block;
 		width: 100%;
-		min-height: 1.75rem;
-		padding: 0.125rem 0.625rem;
-		border: 0;
-		border-block: 1px dashed var(--border-default);
-		background: transparent;
-		color: var(--text-muted);
-		font: inherit;
-		font-size: 0.75rem;
-		text-align: left;
-		cursor: pointer;
-	}
-
-	.fold:hover {
-		background: color-mix(in srgb, var(--text-primary) 5%, transparent);
-	}
-
-	.fold:focus-visible {
-		outline: 2px solid var(--focus-ring);
-		outline-offset: -2px;
 	}
 
 	/* A finger needs 44 px: the tabs and a fold are targets on a phone. */
-	@media (max-width: 639px), (pointer: coarse) {
-
-
-		.fold {
-			min-height: 2.75rem;
-		}
-	}
 </style>

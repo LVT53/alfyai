@@ -2379,7 +2379,7 @@ function saveNoticeText(notice: SaveNotice): string {
 				<div class="document-rail-collapsed">
 					<button
 						type="button"
-						class="document-rail-collapsed-button"
+						class="btn-icon btn-sm btn-touch document-rail-collapsed-button"
 						data-testid="document-comments-affordance"
 						aria-label={$t('artifacts.note.show')}
 						title={$t('artifacts.note.show')}
@@ -2540,29 +2540,6 @@ function saveNoticeText(notice: SaveNotice): string {
 		padding-top: 0.5rem;
 		border-left: 1px solid var(--border-subtle);
 		background-color: var(--surface-page);
-	}
-
-	.document-rail-collapsed-button {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 2rem;
-		height: 2rem;
-		border: none;
-		border-radius: var(--radius-md);
-		background: none;
-		color: var(--text-muted);
-		cursor: pointer;
-	}
-
-	.document-rail-collapsed-button:hover {
-		background-color: var(--surface-elevated);
-		color: var(--text-primary);
-	}
-
-	.document-rail-collapsed-button:focus-visible {
-		outline: 2px solid var(--border-focus);
-		outline-offset: 1px;
 	}
 
 	/* The comment column: its own height, its own scrolling list

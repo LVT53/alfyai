@@ -292,7 +292,7 @@ let markNote = $derived(
 			     scales: placed with the frame's own container-unit size. -->
 			<button
 				type="button"
-				class="image-body-enlarge"
+				class="btn-icon btn-over-media btn-touch image-body-enlarge"
 				style:--ratio={picture.width / picture.height}
 				style:--natural-width="{picture.width}px"
 				aria-label={$t('artifacts.image.enlarge')}
@@ -404,23 +404,6 @@ let markNote = $derived(
 		top: calc((100cqh - var(--frame-width) / var(--ratio)) / 2 + var(--space-sm));
 		right: calc((100cqw - var(--frame-width)) / 2 + var(--space-sm));
 		z-index: 1;
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 2.25rem;
-		height: 2.25rem;
-		padding: 0;
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-full);
-		background: var(--surface-overlay);
-		box-shadow: var(--shadow-sm);
-		color: var(--text-primary);
-		cursor: pointer;
-	}
-
-	.image-body-enlarge:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
 	}
 
 	.image-body-picture,
@@ -442,12 +425,6 @@ let markNote = $derived(
 	}
 
 	/* Enlarge is a 44 px target on a phone, as Mark is. */
-	@media (hover: none) and (pointer: coarse) {
-		.image-body-enlarge {
-			width: 44px;
-			height: 44px;
-		}
-	}
 
 	.image-body-error {
 		margin: 0;

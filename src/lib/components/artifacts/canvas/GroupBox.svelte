@@ -307,7 +307,7 @@ function handleKeydown(event: KeyboardEvent): void {
 			<span class="count" aria-hidden="true">{ids.length}</span>
 			<button
 				type="button"
-				class="delete"
+				class="btn-icon btn-sm is-danger delete"
 				aria-label={deleteLabel}
 				title={deleteLabel}
 				data-testid="canvas-group-delete"
@@ -452,38 +452,9 @@ function handleKeydown(event: KeyboardEvent): void {
 		font-weight: 600;
 	}
 
-	.delete {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		min-width: 30px;
-		height: 30px;
-		padding: 0;
-		border: 0;
-		border-radius: 8px;
-		background: transparent;
-		color: var(--text-secondary);
-		cursor: pointer;
-	}
-
-	.delete:hover {
-		background: var(--surface-sunken, var(--accent-tint));
-		color: var(--text-primary);
-	}
-
-	.delete:focus-visible {
-		outline: 2px solid var(--focus-ring);
-		outline-offset: 1px;
-	}
-
 	@media (max-width: 767px), (pointer: coarse) {
 		.group-toolbar {
 			height: 48px;
-		}
-
-		.delete {
-			min-width: 44px;
-			height: 44px;
 		}
 	}
 </style>

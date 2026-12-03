@@ -27,7 +27,7 @@ let {
 	{#if onReplayTour}
 		<button
 			type="button"
-			class="artifact-empty__replay"
+			class="link link--sm artifact-empty__replay"
 			data-testid="{testId}-replay"
 			onclick={() => onReplayTour()}
 		>
@@ -57,36 +57,10 @@ let {
 	   may lay the block over something that must stay clickable (the Canvas's
 	   empty board), with the block itself letting every click through. */
 	.artifact-empty__replay {
-		padding: 0.25rem 0;
-		border: 0;
-		background: none;
-		color: var(--text-secondary);
-		font: inherit;
-		font-size: var(--text-sm);
-		text-decoration: underline;
-		text-underline-offset: 0.2em;
-		cursor: pointer;
 		pointer-events: auto;
-		border-radius: var(--radius-sm);
-	}
-
-	.artifact-empty__replay:hover {
-		color: var(--text-primary);
-	}
-
-	.artifact-empty__replay:focus-visible {
-		outline: 2px solid var(--focus-ring);
-		outline-offset: 2px;
 	}
 
 	/* A finger's size on a phone, where it is the only way into the tour from
 	   here: tall enough to hit (the words are wider than 44 px already), and
 	   with no side padding, so a left-aligned host's link stays under its line. */
-	@media (max-width: 767.98px), (pointer: coarse) {
-		.artifact-empty__replay {
-			display: inline-flex;
-			align-items: center;
-			min-height: 2.75rem;
-		}
-	}
 </style>

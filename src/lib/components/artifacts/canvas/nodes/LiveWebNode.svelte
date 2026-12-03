@@ -151,7 +151,7 @@ async function refresh(): Promise<void> {
 					{/snippet}
 					{#if isHttpSourceUrl(source.url)}
 						<a
-							class="web__source"
+							class="link link--sm web__source"
 							href={source.url}
 							target="_blank"
 							rel="noopener noreferrer"
@@ -182,7 +182,7 @@ async function refresh(): Promise<void> {
 		{#if chat.refreshBlock}
 			<button
 				type="button"
-				class="web__refresh nodrag"
+				class="btn-ghost btn-sm btn-touch web__refresh nodrag"
 				data-export-skip
 				data-testid="canvas-liveweb-refresh"
 				aria-busy={refreshing}
@@ -222,25 +222,7 @@ async function refresh(): Promise<void> {
 	}
 
 	.web__source {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		min-width: 0;
 		margin: 0 -6px;
-		padding: 4px 6px;
-		border-radius: 5px;
-		color: inherit;
-		font-size: var(--text-sm);
-		text-decoration: none;
-	}
-
-	a.web__source:hover {
-		background: var(--surface-overlay);
-	}
-
-	a.web__source:focus-visible {
-		outline: 2px solid var(--focus-ring);
-		outline-offset: -2px;
 	}
 
 	.web__favicon {
@@ -321,38 +303,8 @@ async function refresh(): Promise<void> {
 	}
 
 	.web__refresh {
-		display: inline-flex;
 		flex: none;
-		align-items: center;
-		gap: 5px;
-		min-height: 28px;
 		margin-left: auto;
-		padding: 2px 8px;
-		border: 1px solid var(--border-default);
-		border-radius: 6px;
-		background: var(--surface-page);
-		color: var(--text-primary);
-		font: inherit;
-		font-size: var(--text-xs);
-		cursor: pointer;
-	}
-
-	.web__refresh:hover {
-		background: var(--surface-elevated);
-	}
-
-	.web__refresh:focus-visible {
-		outline: 2px solid var(--focus-ring);
-		outline-offset: 2px;
-	}
-
-	.web__refresh[aria-disabled="true"] {
-		cursor: default;
-		opacity: 0.65;
-	}
-
-	.web__refresh[aria-disabled="true"]:hover {
-		background: var(--surface-page);
 	}
 
 	:global(.web__spin) {
@@ -374,17 +326,6 @@ async function refresh(): Promise<void> {
 	@media (prefers-reduced-motion: reduce) {
 		:global(.web__spin) {
 			animation: none;
-		}
-	}
-
-	@media (max-width: 767px), (pointer: coarse) {
-		.web__source {
-			min-height: 44px;
-		}
-
-		.web__refresh {
-			min-height: 44px;
-			padding: 4px 12px;
 		}
 	}
 </style>

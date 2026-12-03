@@ -230,7 +230,7 @@ function press(event: MouseEvent) {
 	<button
 		bind:this={pill}
 		type="button"
-		class="read-from-here report-read-from-here"
+		class="btn-secondary btn-sm btn-touch read-from-here report-read-from-here"
 		class:placed={place !== null}
 		style:top="{place?.top ?? 0}px"
 		style:left="{place?.left ?? 0}px"
@@ -251,32 +251,13 @@ function press(event: MouseEvent) {
 	.read-from-here {
 		position: absolute;
 		z-index: 2;
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-		height: 32px;
-		padding: 0 12px 0 10px;
-		border: 0;
-		border-radius: 999px;
-		background: var(--read-aloud-chip-bg);
-		color: var(--read-aloud-chip-fg);
-		box-shadow: var(--shadow-lg);
-		font-family: var(--font-sans);
-		font-size: 12.5px;
-		font-weight: 600;
 		white-space: nowrap;
-		cursor: pointer;
 		visibility: hidden;
 	}
 
 	.read-from-here.placed {
 		visibility: visible;
 		animation: report-read-from-here-in var(--duration-standard) var(--ease-out);
-	}
-
-	.read-from-here:focus-visible {
-		outline: 2px solid var(--border-focus);
-		outline-offset: 2px;
 	}
 
 	@keyframes report-read-from-here-in {

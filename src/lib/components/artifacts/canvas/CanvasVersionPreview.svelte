@@ -329,7 +329,7 @@ const tagLabels = $derived({
 			<ul class="changes" aria-label={$t('artifacts.history.canvas.changesLabel')} data-testid="history-board-changes">
 				{#each view.changes as change (change.id)}
 					<li>
-						<button type="button" class="change" onclick={() => showChange(change)}>{nameOf(change)}</button>
+						<button type="button" class="btn-ghost btn-sm btn-touch change" onclick={() => showChange(change)}>{nameOf(change)}</button>
 					</li>
 				{/each}
 			</ul>
@@ -409,21 +409,6 @@ const tagLabels = $derived({
 	}
 
 	.change {
-		display: block;
 		width: 100%;
-		min-height: 2rem;
-		padding: 0.25rem 0.625rem;
-		border: 0;
-		border-radius: var(--radius-sm);
-		background: transparent;
-		color: var(--text-primary);
-		font-size: 0.8125rem;
-		text-align: left;
-		cursor: pointer;
-	}
-
-	.change:focus-visible {
-		outline: 2px solid var(--focus-ring);
-		outline-offset: -2px;
 	}
 </style>

@@ -88,13 +88,13 @@ function handlePageInputKeydown(event: KeyboardEvent) {
 	<div class="preview-toolbar-controls">
 		{#if zoom !== null && onZoomIn && onZoomOut && onResetZoom}
 			<div class="preview-toolbar-zoom">
-				<button type="button" class="preview-toolbar-button" onclick={onZoomOut} disabled={zoom <= 0.5} aria-label={$t('filePreview.zoomOut')}><Minus size={16} aria-hidden="true" /></button>
-				<button type="button" class="preview-toolbar-zoom-reset" onclick={onResetZoom} aria-label={$t('filePreview.resetZoom')}>
+				<button type="button" class="btn-icon btn-sm btn-touch preview-toolbar-button" onclick={onZoomOut} disabled={zoom <= 0.5} aria-label={$t('filePreview.zoomOut')}><Minus size={16} aria-hidden="true" /></button>
+				<button type="button" class="btn-ghost btn-sm btn-touch preview-toolbar-zoom-reset" onclick={onResetZoom} aria-label={$t('filePreview.resetZoom')}>
 					{Math.round(zoom * 100)}%
 				</button>
-				<button type="button" class="preview-toolbar-button" onclick={onZoomIn} disabled={zoom >= 3} aria-label={$t('filePreview.zoomIn')}><Plus size={16} aria-hidden="true" /></button>
+				<button type="button" class="btn-icon btn-sm btn-touch preview-toolbar-button" onclick={onZoomIn} disabled={zoom >= 3} aria-label={$t('filePreview.zoomIn')}><Plus size={16} aria-hidden="true" /></button>
 				{#if onFit}
-					<button type="button" class="preview-toolbar-zoom-reset" onclick={onFit} aria-label={fitLabel ?? $t('documentWorkspace.fitImage')}>
+					<button type="button" class="btn-ghost btn-sm btn-touch preview-toolbar-zoom-reset" onclick={onFit} aria-label={fitLabel ?? $t('documentWorkspace.fitImage')}>
 						<Maximize size={16} aria-hidden="true" />
 					</button>
 				{/if}
@@ -105,7 +105,7 @@ function handlePageInputKeydown(event: KeyboardEvent) {
 			<div class="preview-toolbar-pages">
 				<button
 					type="button"
-					class="preview-toolbar-button"
+					class="btn-icon btn-sm btn-touch preview-toolbar-button"
 					onclick={() => setPage(currentPage - 1)}
 					disabled={currentPage <= 1}
 					aria-label={previousLabel}
@@ -116,7 +116,7 @@ function handlePageInputKeydown(event: KeyboardEvent) {
 					<span>{pageLabel}</span>
 					<input
 						class:preview-toolbar-input-error={pageInputError}
-						class="preview-toolbar-page-input"
+						class="input preview-toolbar-page-input"
 						type="text"
 						value={pageInputValue}
 						oninput={handlePageInput}
@@ -128,7 +128,7 @@ function handlePageInputKeydown(event: KeyboardEvent) {
 				</label>
 				<button
 					type="button"
-					class="preview-toolbar-button"
+					class="btn-icon btn-sm btn-touch preview-toolbar-button"
 					onclick={() => setPage(currentPage + 1)}
 					disabled={currentPage >= totalPages}
 					aria-label={nextLabel}
@@ -242,32 +242,11 @@ function handlePageInputKeydown(event: KeyboardEvent) {
 
 	.preview-toolbar-button,
 	.preview-toolbar-zoom-reset {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
 		min-width: 1.9rem;
-		height: 1.9rem;
-		border: 1px solid var(--border-default);
-		border-radius: 0.4rem;
-		background: var(--surface-page);
-		color: var(--text-secondary);
-		font-size: 0.78rem;
-	}
-
-	.preview-toolbar-button:disabled {
-		opacity: 0.4;
-		cursor: not-allowed;
 	}
 
 	.preview-toolbar-page-input {
 		width: 2.8rem;
-		height: 1.9rem;
-		border: 1px solid var(--border-default);
-		border-radius: 0.4rem;
-		background: var(--surface-page);
-		color: var(--text-primary);
-		text-align: center;
-		font-size: 0.78rem;
 	}
 
 	.preview-toolbar-input-error {

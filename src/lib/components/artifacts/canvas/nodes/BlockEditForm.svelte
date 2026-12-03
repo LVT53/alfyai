@@ -199,7 +199,7 @@ const ownKeys: Attachment<HTMLFormElement> = (element) => {
 			<input
 				{@attach phone ? undefined : focusFirst}
 				type="text"
-				class="edit__input"
+				class="input edit__input"
 				bind:value={title}
 				maxlength={LABEL_MAX_CHARS}
 				enterkeyhint="done"
@@ -210,7 +210,7 @@ const ownKeys: Attachment<HTMLFormElement> = (element) => {
 			<label class="edit__field edit__field--grow">
 				<span class="edit__label">{sourceLabel}</span>
 				<textarea
-					class="edit__source"
+					class="textarea edit__source"
 					bind:value={source}
 					spellcheck="false"
 					autocapitalize="off"
@@ -313,28 +313,15 @@ const ownKeys: Attachment<HTMLFormElement> = (element) => {
 	.edit__source {
 		box-sizing: border-box;
 		width: 100%;
-		padding: 5px 7px;
-		border: 1px solid var(--border-default);
-		border-radius: 5px;
-		background: var(--surface-page);
-		color: var(--text-primary);
-		font: inherit;
-		font-size: var(--text-sm);
 	}
 
 	.edit__source {
 		flex: 1 1 auto;
 		min-height: 150px;
 		resize: none;
-		font-family: var(--font-mono);
-		font-size: var(--text-xs);
-		line-height: 1.45;
 		white-space: pre;
-		overflow: auto;
 	}
 
-	.edit__input:focus-visible,
-	.edit__source:focus-visible,
 	.edit__button:focus-visible {
 		outline: 2px solid var(--focus-ring);
 		outline-offset: 1px;
@@ -395,11 +382,6 @@ const ownKeys: Attachment<HTMLFormElement> = (element) => {
 	.edit--sheet {
 		padding: 0;
 		font-size: var(--text-sm);
-	}
-
-	.edit--sheet .edit__input,
-	.edit--sheet .edit__source {
-		font-size: 1rem;
 	}
 
 	.edit--sheet .edit__input {

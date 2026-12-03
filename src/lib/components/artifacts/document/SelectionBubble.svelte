@@ -167,17 +167,17 @@ function handleComposerKeydown(event: KeyboardEvent): void {
 
 {#snippet triggerButtons()}
 	{#if onAskAlfy}
-		<button type="button" class="selection-bubble-action" onclick={onAskAlfy}>
+		<button type="button" class="btn-ghost btn-sm btn-touch selection-bubble-action" onclick={onAskAlfy}>
 			<Sparkles size={14} strokeWidth={2} aria-hidden="true" />
 			<span class="selection-bubble-label">{$t('artifacts.document.selectionAsk')}</span>
 		</button>
 	{/if}
-	<button type="button" class="selection-bubble-action" onclick={openNote}>
+	<button type="button" class="btn-ghost btn-sm btn-touch selection-bubble-action" onclick={openNote}>
 		<MessageSquare size={14} strokeWidth={2} aria-hidden="true" />
 		<span class="selection-bubble-label">{$t('artifacts.note.add')}</span>
 	</button>
 	{#if onReadFromHere}
-		<button type="button" class="selection-bubble-action" onclick={onReadFromHere}>
+		<button type="button" class="btn-ghost btn-sm btn-touch selection-bubble-action" onclick={onReadFromHere}>
 			<Play size={14} strokeWidth={2} aria-hidden="true" />
 			<span class="selection-bubble-label">{$t('readAloud.readFromHere')}</span>
 		</button>
@@ -193,7 +193,7 @@ function handleComposerKeydown(event: KeyboardEvent): void {
 	{/if}
 	<textarea
 		bind:this={textareaEl}
-		class="selection-bubble-textarea"
+		class="textarea selection-bubble-textarea"
 		placeholder={$t('artifacts.note.placeholder')}
 		bind:value={draftText}
 		disabled={posting}
@@ -302,27 +302,7 @@ function handleComposerKeydown(event: KeyboardEvent): void {
 	}
 
 	.selection-bubble-action {
-		display: flex;
-		align-items: center;
-		gap: 0.375rem;
-		padding: 0.375rem 0.625rem;
-		border-radius: var(--radius-sm);
-		font-size: 0.8125rem;
-		color: var(--text-primary);
-		background: none;
-		border: none;
-		cursor: pointer;
-		text-align: left;
 		white-space: nowrap;
-	}
-
-	.selection-bubble-action:hover {
-		background-color: var(--surface-elevated);
-	}
-
-	.selection-bubble-action:focus-visible {
-		outline: 2px solid var(--border-focus);
-		outline-offset: 1px;
 	}
 
 	.selection-bubble-composer {
@@ -357,12 +337,6 @@ function handleComposerKeydown(event: KeyboardEvent): void {
 
 	.selection-bubble-textarea {
 		min-height: 4.5rem;
-		padding: 0.5rem;
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-sm);
-		background-color: var(--surface-page);
-		color: var(--text-primary);
-		font: inherit;
 		resize: vertical;
 	}
 
@@ -403,7 +377,6 @@ function handleComposerKeydown(event: KeyboardEvent): void {
 	.selection-docked-bar .selection-bubble-action {
 		flex: 1;
 		min-width: 44px;
-		justify-content: center;
 		min-height: 44px; /* redesign §4.4: "on phones they get a 44px hit area". */
 	}
 

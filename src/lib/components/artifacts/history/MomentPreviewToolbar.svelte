@@ -195,7 +195,7 @@ const counter = $derived(
 			<span class="stepper" role="group" aria-label={$t('artifacts.history.change.countA11y', { i: Math.max(1, changeIndex + 1), n: changeCount })}>
 				<button
 					type="button"
-					class="step"
+					class="btn-icon btn-sm btn-touch step"
 					data-testid="history-prev-change"
 					aria-label={$t('artifacts.history.change.prev')}
 					title={$t('artifacts.history.change.prev')}
@@ -206,7 +206,7 @@ const counter = $derived(
 				<span class="count" data-testid="history-change-count" aria-hidden="true">{counter}</span>
 				<button
 					type="button"
-					class="step"
+					class="btn-icon btn-sm btn-touch step"
 					data-testid="history-next-change"
 					aria-label={$t('artifacts.history.change.next')}
 					title={$t('artifacts.history.change.next')}
@@ -223,7 +223,7 @@ const counter = $derived(
 						<input
 							bind:this={nameInput}
 							bind:value={nameDraft}
-							class="name-input"
+							class="input name-input"
 							type="text"
 							maxlength={VERSION_LABEL_MAX_CHARS}
 							autocomplete="off"
@@ -428,19 +428,6 @@ const counter = $derived(
 	.name-input {
 		width: 13rem;
 		max-width: 100%;
-		height: 1.75rem;
-		padding: 0 0.5rem;
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-md);
-		background: var(--surface-page);
-		color: var(--text-primary);
-		font-family: var(--font-sans);
-		font-size: 0.8125rem;
-	}
-
-	.name-input:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
 	}
 
 	.question {
@@ -524,26 +511,7 @@ const counter = $derived(
 	}
 
 	.step {
-		display: inline-grid;
-		place-items: center;
 		width: 1.5rem;
-		height: 1.5rem;
-		padding: 0;
-		border: 0;
-		border-radius: var(--radius-sm);
-		background: transparent;
-		color: var(--text-muted);
-		cursor: pointer;
-	}
-
-	.step:hover {
-		background: var(--surface-elevated);
-		color: var(--text-primary);
-	}
-
-	.step:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 2px var(--focus-ring);
 	}
 
 	.count {
