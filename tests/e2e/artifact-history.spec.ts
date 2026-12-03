@@ -413,7 +413,7 @@ test.describe("History mode", () => {
 
 		// A polite live region says the selected moment once its preview has loaded.
 		await expect(page.getByTestId("artifact-history-live")).toContainText(
-			"Moved the museum to Thursday",
+			"Alfy changed it",
 		);
 
 		await page.keyboard.press("Escape");
