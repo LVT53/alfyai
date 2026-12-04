@@ -229,8 +229,8 @@ function buildPrimaryRows(): AuditRow[] {
 }
 </script>
 
-<div class="audit-panel" role="region" aria-labelledby={`response-audit-title-${message.id}`}>
-	<div class="audit-heading" id={`response-audit-title-${message.id}`}>
+<div class="audit-panel popover popover-surface" role="region" aria-labelledby={`response-audit-title-${message.id}`}>
+	<div class="audit-heading popover-title" id={`response-audit-title-${message.id}`}>
 		{$t('messageBubble.info')}
 	</div>
 
@@ -275,34 +275,20 @@ function buildPrimaryRows(): AuditRow[] {
 </div>
 
 <style>
+	/* The box and the scroll are the reply's; the surface (fill, border,
+	   radius, shadow, padding) and the heading type belong to the kit's
+	   popover, `kit/40-menus.css` via the classes above. */
 	.audit-panel {
 		width: min(20rem, calc(100vw - 2rem));
 		max-height: min(72vh, 32rem);
 		overflow-y: auto;
-		/* The kit's rich tooltip: `.tooltip-bubble.tooltip-bubble--rich`. */
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-control-sm);
-		background: var(--surface-overlay);
-		box-shadow: var(--shadow-pop);
-		padding: 0.65rem 0.75rem;
-		font-family: var(--font-sans);
-		color: var(--text-primary);
-	}
-
-	.audit-heading {
-		margin-bottom: var(--space-xs);
-		font-size: 0.74rem;
-		font-weight: 700;
-		letter-spacing: 0.03em;
-
-		color: var(--text-muted);
 	}
 
 	.audit-section {
 		display: flex;
 		min-width: 0;
 		flex-direction: column;
-		gap: var(--space-xs);
+		gap: var(--space-sm);
 	}
 
 	.audit-row {
@@ -311,8 +297,8 @@ function buildPrimaryRows(): AuditRow[] {
 		align-items: flex-start;
 		justify-content: space-between;
 		gap: var(--space-md);
-		font-size: var(--text-2xs);
-		line-height: 1.4;
+		font-size: var(--text-sm);
+		line-height: 1.45;
 	}
 
 	.audit-label {

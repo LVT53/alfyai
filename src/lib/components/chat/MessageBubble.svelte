@@ -2405,23 +2405,38 @@ function sendFollowUp(question: string) {
 		display: inline-flex;
 	}
 
-	/* The Info bubble sits over its button as the kit's tooltip does
-	 * (`ui/InfoTooltip`, `kit/40-menus.css`): one `--space-xs` off the trigger,
-	 * start-aligned because the panel is wide, a fade with no slide, and quicker
-	 * out than in. What it draws (surface, border, radius, shadow, padding) is the
-	 * panel's own: `ResponseAuditDetails`, the kit's rich bubble. */
+	/* The Info panel is the kit's popover, not a tooltip (`kit/40-menus.css`,
+	 * the "Menu, popover" motion row): one `--space-xs` off the trigger,
+	 * start-aligned and anchored at the button, a fade and a small scale
+	 * (.96 to 1) over `--duration-standard`/`--ease-out`, and gone quicker
+	 * over `--duration-micro`/`--ease-in`. Both durations are the tokens
+	 * app.css collapses for reduced motion, so a reader who asked for none
+	 * gets the same states without the movement. What it draws (surface,
+	 * border, radius, shadow, padding) is the panel's own:
+	 * `ResponseAuditDetails`, the kit's `popover popover-surface`. */
 	.info-popover {
 		position: absolute;
 		bottom: calc(100% + var(--space-xs));
 		left: 0;
+		display: none;
 		opacity: 0;
-		visibility: hidden;
+		transform: scale(0.98);
+		transform-origin: bottom left;
 		transition:
 			opacity var(--duration-micro) var(--ease-in),
-			visibility var(--duration-micro);
-		z-index: var(--z-tooltip);
+			transform var(--duration-micro) var(--ease-in),
+			display var(--duration-micro) allow-discrete;
+		z-index: var(--z-menu);
 		pointer-events: none;
 		max-width: calc(100vw - 2rem);
+	}
+
+	/* The kit's opening state: a popover grows from .96 to its full size. */
+	@starting-style {
+		.info-popover {
+			opacity: 0;
+			transform: scale(0.96);
+		}
 	}
 
 	/* Joins the bubble to its button so a mouse can cross the gap, as the kit's
@@ -2442,23 +2457,27 @@ function sendFollowUp(question: string) {
 	@media (hover: hover) {
 		.info-container:hover .info-popover,
 		.info-container:focus-within .info-popover {
+			display: block;
 			opacity: 1;
-			visibility: visible;
+			transform: scale(1);
 			pointer-events: auto;
 			transition:
 				opacity var(--duration-standard) var(--ease-out),
-				visibility var(--duration-standard);
+				transform var(--duration-standard) var(--ease-out),
+				display var(--duration-standard) allow-discrete;
 		}
 	}
 
 	/* ADR-0043: touch tap-toggle (no hover/focus-within on touch). */
 	.info-popover.info-popover-open {
+		display: block;
 		opacity: 1;
-		visibility: visible;
+		transform: scale(1);
 		pointer-events: auto;
 		transition:
 			opacity var(--duration-standard) var(--ease-out),
-			visibility var(--duration-standard);
+			transform var(--duration-standard) var(--ease-out),
+			display var(--duration-standard) allow-discrete;
 	}
 
 	/* Workspaces Slice E — the "Project files" row points at the Sources panel
@@ -2473,12 +2492,14 @@ function sendFollowUp(question: string) {
 	 * button's own tap, so it is a state, not a one-shot: the next deliberate
 	 * open works. */
 	.info-container .info-popover.info-popover-forced-closed {
+		display: none;
 		opacity: 0;
-		visibility: hidden;
+		transform: scale(0.98);
 		pointer-events: none;
 		transition:
 			opacity var(--duration-micro) var(--ease-in),
-			visibility var(--duration-micro);
+			transform var(--duration-micro) var(--ease-in),
+			display var(--duration-micro) allow-discrete;
 	}
 
 	.timestamp-container {

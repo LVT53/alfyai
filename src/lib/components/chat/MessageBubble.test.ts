@@ -3404,12 +3404,12 @@ describe("MessageBubble", () => {
 				/\n\t+\.info-container \.info-popover\.info-popover-forced-closed \{([\s\S]*?)\n\t+\}/,
 			)?.[1] ?? "";
 		expect(forcedClosedRule).not.toBe("");
+		expect(forcedClosedRule).toMatch(/display:\s*none/);
 		expect(forcedClosedRule).toMatch(/opacity:\s*0/);
-		expect(forcedClosedRule).toMatch(/visibility:\s*hidden/);
 		expect(forcedClosedRule).toMatch(/pointer-events:\s*none/);
 	});
 
-	describe("a reply's hover bubbles are drawn as the kit's tooltip is", () => {
+	describe("a reply's Info panel is the kit's popover and its labels are its tooltips", () => {
 		const read = (path: string) =>
 			readFileSync(`${process.cwd()}/${path}`, "utf-8");
 		const source = read("src/lib/components/chat/MessageBubble.svelte");
@@ -3419,43 +3419,65 @@ describe("MessageBubble", () => {
 				new RegExp(`\\n\\t${selector} \\{([\\s\\S]*?)\\n\\t\\}`),
 			)?.[1] ?? "";
 
-		it("places the Info bubble one spacing step off its button, fades it, and closes it quicker than it opens", () => {
-			const closed = rule("\\.info-popover");
-			expect(closed).toMatch(/bottom:\s*calc\(100% \+ var\(--space-xs\)\)/);
-			// The kit's tooltip fades and does not slide.
-			expect(closed).not.toContain("transform");
-			expect(closed).toMatch(
-				/opacity var\(--duration-micro\) var\(--ease-in\)/,
-			);
-			for (const open of [
-				/\.info-container:focus-within \.info-popover \{([^}]*)\}/,
-				/\n\t\.info-popover\.info-popover-open \{([^}]*)\}/,
-			]) {
-				const body = source.match(open)?.[1] ?? "";
-				expect(body).toMatch(
-					/opacity var\(--duration-standard\) var\(--ease-out\)/,
-				);
-				expect(body).not.toContain("transform");
-			}
-			// A press that closes Info closes it at the quick pace, whatever the hover says.
-			expect(
-				source.match(
-					/\n\t\.info-container \.info-popover\.info-popover-forced-closed \{([^}]*)\}/,
-				)?.[1],
-			).toMatch(/opacity var\(--duration-micro\) var\(--ease-in\)/);
-			// The bridge over the gap, as the kit's tooltip has one: it takes the pointer
-			// only while the bubble does, since it inherits `pointer-events` from it.
-			expect(rule("\\.info-popover::before")).toMatch(
-				/height:\s*var\(--space-xs\)/,
-			);
-		});
-
 		it("places the row's labels the same way", () => {
 			const labels = rule("\\.timestamp-tooltip,\\n\\t\\.action-tooltip");
 			expect(labels).toMatch(/bottom:\s*calc\(100% \+ var\(--space-xs\)\)/);
 			expect(labels).toMatch(/transform:\s*translateX\(-50%\);/);
 			expect(labels).not.toContain("translateY");
 			expect(source).not.toContain("translateY(4px)");
+		});
+
+		it("opens and closes the Info panel with the kit's popover recipe", () => {
+			const closed = rule("\\.info-popover");
+			expect(closed).toMatch(/bottom:\s*calc\(100% \+ var\(--space-xs\)\)/);
+			expect(closed).toMatch(/left:\s*0/);
+			// A caller-placed popover: the kit's hidden state, its anchor and its
+			// quicker close. A tooltip only fades; this grows from the button.
+			expect(closed).toMatch(/display:\s*none/);
+			expect(closed).toMatch(/opacity:\s*0/);
+			expect(closed).toMatch(/transform:\s*scale\(0\.98\)/);
+			expect(closed).toMatch(/transform-origin:\s*bottom left/);
+			expect(closed).toMatch(
+				/opacity var\(--duration-micro\) var\(--ease-in\)/,
+			);
+			expect(closed).toMatch(
+				/transform var\(--duration-micro\) var\(--ease-in\)/,
+			);
+			expect(closed).toMatch(/display var\(--duration-micro\) allow-discrete/);
+			expect(closed).toMatch(/z-index:\s*var\(--z-menu\)/);
+			for (const open of [
+				/\.info-container:focus-within \.info-popover \{([^}]*)\}/,
+				/\n\t\.info-popover\.info-popover-open \{([^}]*)\}/,
+			]) {
+				const body = source.match(open)?.[1] ?? "";
+				expect(body).toMatch(/display:\s*block/);
+				expect(body).toMatch(/transform:\s*scale\(1\)/);
+				expect(body).toMatch(
+					/opacity var\(--duration-standard\) var\(--ease-out\)/,
+				);
+				expect(body).toMatch(
+					/transform var\(--duration-standard\) var\(--ease-out\)/,
+				);
+			}
+			// It starts at .96 and the hidden state shrinks to .98, as the kit's
+			// motion table says.
+			const starting =
+				source.match(/@starting-style \{([\s\S]*?)\n\t\}/)?.[1] ?? "";
+			expect(starting).toMatch(
+				/\.info-popover[^{]*\{[^}]*opacity:\s*0;[^}]*transform:\s*scale\(0\.96\)/,
+			);
+			// Reduced motion: both directions read the duration tokens app.css
+			// collapses to 0.01ms, so the same states arrive without movement.
+			// The panel is CSS-driven, so no Svelte transition bypasses that reset.
+			expect(read("src/app.css")).toMatch(
+				/@media \(prefers-reduced-motion: reduce\)[\s\S]*--duration-micro: 0\.01ms/,
+			);
+			expect(source).not.toContain('from "svelte/transition"');
+			// The bridge over the gap, as the kit's tooltip has one: it takes the
+			// pointer only while the panel does, since it inherits `pointer-events`.
+			expect(rule("\\.info-popover::before")).toMatch(
+				/height:\s*var\(--space-xs\)/,
+			);
 		});
 
 		it("draws the date under a message in the colour of the action icons beside it", () => {

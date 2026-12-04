@@ -1816,9 +1816,9 @@ function readBubble(element: Element) {
 	};
 }
 
-test.describe("A reply's info and action tooltips use the kit's tooltip", () => {
+test.describe("A reply's Info panel is the kit's popover and its labels are its tooltips", () => {
 	for (const scheme of ["light", "dark"] as const) {
-		test(`the Info bubble and the action labels draw the kit's bubble (${scheme})`, async ({
+		test(`the Info panel and the action labels draw the kit's pieces (${scheme})`, async ({
 			page,
 		}) => {
 			await page.setViewportSize({ width: 1440, height: 900 });
@@ -1835,16 +1835,32 @@ test.describe("A reply's info and action tooltips use the kit's tooltip", () => 
 			const reply = page.getByTestId("assistant-message").first().locator("..");
 			await reply.hover();
 			await reply.getByRole("button", { name: "Info", exact: true }).hover();
+			const infoPopover = reply.locator(".info-popover");
 			const panel = reply.locator(".info-popover .audit-panel");
 			await expect(panel).toBeVisible();
 			await waitForMotionToSettle(page);
+			// Read the panel while it is genuinely open: a closed popover still
+			// answers `getComputedStyle`, so reading it after the pointer left
+			// would prove only the stylesheet, not the panel the reader sees.
+			const shownPanel = await panel.evaluate(readBubble);
+			await expect
+				.poll(() =>
+					infoPopover.evaluate((element) => getComputedStyle(element).display),
+				)
+				.toBe("block");
 			const copy = reply.getByRole("button", { name: /^copy/i }).first();
 			await copy.hover();
 			const label = copy.locator("xpath=..").locator(".tooltip-content");
 			await expect(label).toBeVisible();
 			await waitForMotionToSettle(page);
 
-			const shownPanel = await panel.evaluate(readBubble);
+			// The panel's own close is the kit's quicker one; display flips to
+			// none when it finishes.
+			await expect
+				.poll(() =>
+					infoPopover.evaluate((element) => getComputedStyle(element).display),
+				)
+				.toBe("none");
 			const shownLabel = await label.evaluate(readBubble);
 			// The reference is the kit's own bubble, drawn by its classes on a probe.
 			const draw = (classes: string) =>
@@ -1863,10 +1879,15 @@ test.describe("A reply's info and action tooltips use the kit's tooltip", () => 
 					},
 					[readBubble.toString(), classes] as const,
 				);
-			const rich = await draw("tooltip-bubble tooltip-bubble--rich");
+			const popover = await draw("popover-surface popover");
 			const plain = await draw("tooltip-bubble");
-			// The Info bubble is the kit's rich bubble: surface, border, radius, shadow, padding.
-			expect(shownPanel).toEqual({ ...rich, fontSize: shownPanel.fontSize });
+			// The Info panel is the kit's caller-placed popover: surface, border,
+			// radius, shadow, padding. Its rows carry their own type, so the
+			// panel's inherited font size is not part of the surface.
+			expect(shownPanel).toEqual({
+				...popover,
+				fontSize: shownPanel.fontSize,
+			});
 			// An action's label is the kit's plain bubble, type included.
 			expect(shownLabel).toEqual(plain);
 		});

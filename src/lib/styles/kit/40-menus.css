@@ -134,6 +134,22 @@
 	padding: 0;
 }
 
+/* A popover whose caller places and sizes it (the reply's Info panel): the
+   same surface `.popover-surface` paints, plus the popover's own 12px inset
+   and its heading role. A tip is `.tooltip-*`; this is a panel. */
+.popover-surface.popover {
+	padding: 12px;
+	text-align: start;
+}
+
+/* The heading of a popover's free content, as the mockup kit's is. */
+.popover-title {
+	margin: 0 0 0.5rem;
+	font-size: var(--text-sm);
+	font-weight: 700;
+	line-height: 1.3;
+}
+
 :is(.menu-layer, .menu--embedded) .menu-item {
 	display: flex;
 	align-items: center;

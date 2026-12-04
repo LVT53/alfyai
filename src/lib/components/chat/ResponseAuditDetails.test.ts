@@ -1,10 +1,18 @@
 // @vitest-environment jsdom
+// @always-run: exercises file or process inputs outside Vitest’s import graph.
+import { readFileSync } from "node:fs";
 import { cleanup, render, screen, within } from "@testing-library/svelte";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { ChatMessage } from "$lib/server/services/messages-types";
 import { projects } from "$lib/stores/projects";
 import { uiLanguage } from "$lib/stores/settings";
 import ResponseAuditDetails from "./ResponseAuditDetails.svelte";
+
+const read = (path: string) =>
+	readFileSync(`${process.cwd()}/${path}`, "utf-8");
+const rule = (source: string, selector: string) =>
+	source.match(new RegExp(`\\n\\t${selector} \\{([\\s\\S]*?)\\n\\t\\}`))?.[1] ??
+	"";
 
 function buildMessage(overrides: Partial<ChatMessage> = {}): ChatMessage {
 	return {
@@ -207,5 +215,67 @@ describe("ResponseAuditDetails project files row", () => {
 		expect(screen.queryByText(/Wien itinerary/)).toBeNull();
 		expect(screen.queryByText(/\.md/)).toBeNull();
 		expect(projectFilesRow()).toHaveTextContent("1 read · see Sources ↓");
+	});
+});
+
+// The owner's item 12: the Info bubble is a popover, not a tooltip. A popover
+// holds free content; a tooltip holds a short label. jsdom can see the classes
+// and the stylesheet the browser will apply, not the pixels: the surface's
+// computed values are a real-browser fact (`tests/e2e/ui-kit.spec.ts`).
+describe("ResponseAuditDetails is the kit's popover", () => {
+	function renderPanel() {
+		const { container } = render(ResponseAuditDetails, {
+			message: buildMessage({
+				providerDisplayName: "Local Provider",
+				modelDisplayName: "Model 1",
+			}),
+		});
+		return container.querySelector(".audit-panel") as HTMLElement;
+	}
+
+	it("takes its surface and 12px inset from the kit's popover owner", () => {
+		const panel = renderPanel();
+		expect(panel).not.toBeNull();
+		expect(panel).toHaveClass("popover-surface", "popover");
+
+		const kit = read("src/lib/styles/kit/40-menus.css");
+		const surface = kit.match(/\.popover-surface,[\s\S]*?\n\}/)?.[0] ?? "";
+		expect(surface).toMatch(/border:\s*1px solid var\(--menu-border\)/);
+		expect(surface).toMatch(/border-radius:\s*12px/);
+		expect(surface).toMatch(/background:\s*var\(--menu-surface\)/);
+		expect(surface).toMatch(/box-shadow:\s*var\(--menu-shadow\)/);
+		// A popover its caller places keeps the popover's own 12px inset.
+		expect(kit).toMatch(/\.popover-surface\.popover\s*\{[^}]*padding:\s*12px/);
+
+		// The panel paints no surface of its own: only its box and its scroll
+		// stay local to the reply.
+		const panelRule = rule(
+			read("src/lib/components/chat/ResponseAuditDetails.svelte"),
+			"\\.audit-panel",
+		);
+		expect(panelRule).toMatch(/max-height:/);
+		expect(panelRule).toMatch(/overflow-y:\s*auto/);
+		expect(panelRule).not.toMatch(
+			/\b(?:background|border|border-radius|box-shadow|padding|font-family|color)\s*:/,
+		);
+	});
+
+	it("sets the heading, rows and section spacing in the kit's popover roles", () => {
+		const panel = renderPanel();
+		expect(panel.querySelector(".audit-heading")).toHaveClass("popover-title");
+
+		const kit = read("src/lib/styles/kit/40-menus.css");
+		const title = kit.match(/\.popover-title\s*\{([^}]*)\}/)?.[1] ?? "";
+		expect(title).toMatch(/font-size:\s*var\(--text-sm\)/);
+		expect(title).toMatch(/font-weight:\s*700/);
+		expect(title).toMatch(/line-height:\s*1\.3/);
+
+		const source = read("src/lib/components/chat/ResponseAuditDetails.svelte");
+		const rows = rule(source, "\\.audit-row");
+		expect(rows).toMatch(/font-size:\s*var\(--text-sm\)/);
+		expect(rows).toMatch(/line-height:\s*1\.45/);
+		expect(rule(source, "\\.audit-section")).toMatch(
+			/gap:\s*var\(--space-sm\)/,
+		);
 	});
 });
