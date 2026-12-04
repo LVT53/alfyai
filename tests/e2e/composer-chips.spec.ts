@@ -332,17 +332,14 @@ test.describe("composer chips — one pill, one row", () => {
 		expect(Number.parseFloat(radius)).toBeGreaterThanOrEqual(14);
 	});
 
-	test("/web is a NEUTRAL pill — it is material now, not behaviour", async ({
-		page,
-	}) => {
+	test("/web carries the accent — a source, like a skill", async ({ page }) => {
 		await bootstrap(page);
 		await addWebChip(page);
 
 		const chip = page.getByTestId("composer-chip-web");
 		await expect(chip).toHaveAttribute("data-chip-kind", "web");
-		// The owner's amendment to the board: only /web sets this now, so it
-		// gets no tint.
-		await expect(chip).toHaveAttribute("data-chip-tint", "neutral");
+		// 3.0: web is a source, so it carries the same accent as a skill.
+		await expect(chip).toHaveAttribute("data-chip-tint", "accent");
 		await expect(chip).toContainText("Web search");
 	});
 

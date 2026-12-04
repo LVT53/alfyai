@@ -152,8 +152,8 @@ for (const { width, height, theme, language } of cells)
 					.filter({ hasText: name })
 					.click();
 				await page
+					.getByTestId("campaign-asset-desktop")
 					.locator('input[type=file][accept="image/*"]')
-					.first()
 					.setInputFiles("tests/e2e/visual-battery/photo.png");
 				await expect(page.getByRole("dialog")).toBeVisible();
 				await checkState(page, "adm-campaign-crop", cell);
