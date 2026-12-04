@@ -17,9 +17,6 @@
 	"src/lib/components/artifacts/tour/illustrations/TourArtCanvas.svelte": [
 		["restyle", ".block-head", "fill"]
 	],
-	"src/lib/components/chat/ComposerToolbar.svelte": [
-		["restyle", ".model-chip", "max-width"]
-	],
 	"src/lib/components/chat/MessageInput.svelte": [
 		[
 			"restyle",

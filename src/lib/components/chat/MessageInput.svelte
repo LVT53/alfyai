@@ -292,6 +292,7 @@ let {
 	waitingForServerUpdate = false,
 	conversationId = null,
 	docked = false,
+	dockKind = null,
 	replyPeek = null,
 	onOpenChat,
 	attachmentsEnabled = false,
@@ -389,6 +390,14 @@ let {
 	waitingForServerUpdate?: boolean;
 	conversationId?: string | null;
 	docked?: boolean;
+	/**
+	 * Which of a docked composer's two feet it is in, when the host knows: the
+	 * expanded desktop panel's (`"expanded"`), which asks for the field and the
+	 * send alone with no passage pill on top, or a phone's (`"phone"`), where
+	 * that pill is the only way to see and drop the quote. Unset keeps the pill:
+	 * a host that docks without naming the foot is not the expanded panel.
+	 */
+	dockKind?: "phone" | "expanded" | null;
 	replyPeek?: {
 		failed: boolean;
 		text: string;
@@ -632,6 +641,8 @@ type PendingQuote = {
 };
 const quoteHighlights = new Map<string, () => void>();
 let pendingQuotes = $state<PendingQuote[]>([]);
+// Passage and board selections are drawn as the kit's `.composer-quote` pills
+// in their own wrapping row; an outline quote is a chip in the chip row.
 let quoteIdSeed = 0;
 // "preparing" is gone. It used to arrive on a fixed delay after an upload
 // started, from a timer that knew nothing about the file, and it lied in both
@@ -1184,7 +1195,7 @@ let hasComposerChips = $derived(
 		pictureRefs.length > 0 ||
 		Boolean(imageMarks) ||
 		optimisticUploads.length > 0 ||
-		pendingQuotes.length > 0 ||
+		pendingQuotes.some((quote) => !quote.passage) ||
 		(composerCommandRegistryEnabled && effectiveLinkedSources.length > 0),
 );
 // One-time "Press / to start typing" coach hint (ADR-0043 Slice 10, Fix C).
@@ -4816,11 +4827,8 @@ async function emitDraftChange(
 						</li>
 					{/each}
 
-					{#each pendingQuotes.filter((quote) => !docked || !quote.passage) as quote (quote.id)}
+					{#each pendingQuotes.filter((quote) => !quote.passage) as quote (quote.id)}
 						<li class="composer-chip-item">
-							{#if quote.passage}
-								{@render passageQuote(quote)}
-							{:else}
 							<ComposerChip
 								kind="quote"
 								label={quote.label}
@@ -4829,7 +4837,6 @@ async function emitDraftChange(
 								onRemove={() => removePendingQuote(quote.id)}
 								testId="composer-chip-quote"
 							/>
-							{/if}
 						</li>
 					{/each}
 
@@ -4857,13 +4864,26 @@ async function emitDraftChange(
 			</ComposerChipRow>
 		{/if}
 		{/snippet}
+		{#snippet passageQuoteRow()}
+			{#if !editing && pendingQuotes.some((quote) => quote.passage)}
+				<div class="composer-quote-group" data-testid="composer-quote-group">
+					{#each pendingQuotes.filter((quote) => quote.passage) as quote (quote.id)}
+						{@render passageQuote(quote)}
+					{/each}
+				</div>
+			{/if}
+		{/snippet}
 		{#if docked}
 			{@render quoteLengthCounter()}
-			{#each pendingQuotes.filter((quote) => quote.passage) as quote (quote.id)}
-				{@render passageQuote(quote)}
-			{/each}
+			<!-- The expanded desktop panel asks for the field and the send alone; a
+			     phone's panel covers the chat, so its docked composer keeps the pill
+			     that is the only way to see and drop the passage (owner, 2026-12). -->
+			{#if dockKind !== "expanded"}
+				{@render passageQuoteRow()}
+			{/if}
 		{:else}
 			{@render composerChips()}
+			{@render passageQuoteRow()}
 		{/if}
 
 		<!-- The chips' extraction state, spoken once per real change. A chip

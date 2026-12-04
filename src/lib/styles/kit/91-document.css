@@ -14,10 +14,10 @@
 
 .composer-quote {
 	display: flex;
-	align-items: flex-start;
+	align-items: center;
 	gap: 8px;
 	min-width: 0;
-	margin: 0 0 8px;
+	margin: 0;
 	padding: 6px 4px 6px 12px;
 	border-radius: var(--radius-md);
 	background-color: color-mix(in srgb, var(--text-primary) 5%, transparent);
@@ -26,11 +26,28 @@
 	line-height: 1.45;
 }
 
+/* Several passages picked for one turn share a row and wrap only when they no
+   longer fit. 24rem keeps two pills across the 780px desktop composer
+   (2 x 24rem + the 6px gap = 774px) and leaves a phone's 366px row to one;
+   a short passage stays its own width until it can share a row again. */
+.composer-quote-group {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	min-width: 0;
+	margin: 0 0 8px;
+}
+
+.composer-quote-group > .composer-quote {
+	flex: 0 1 auto;
+	max-width: min(100%, 24rem);
+}
+
 .composer-quote-text {
 	display: -webkit-box;
 	flex: 1 1 auto;
 	min-width: 0;
-	margin: 2px 0 0;
+	margin: 0;
 	padding: 0;
 	overflow: hidden;
 	overflow-wrap: anywhere;
@@ -40,7 +57,7 @@
 }
 
 .composer-quote-remove {
-	align-self: flex-start;
+	align-self: center;
 }
 
 .msg-quote {

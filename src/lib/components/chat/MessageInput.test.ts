@@ -8903,3 +8903,201 @@ describe("MessageInput with Send with Enter", () => {
 		expect(onEditCancel).not.toHaveBeenCalled();
 	});
 });
+
+// The passage/selection pills are one wrapping row above the field. The chat
+// composer and a phone's docked (Document-panel) composer keep them; the
+// expanded desktop panel's docked composer draws the field and the send alone
+// (`dockKind`, owner 2026-12). jsdom cannot measure a wrap, so the geometry
+// contract is read from the quote owner's stylesheet and the grouping is
+// asserted in the DOM.
+describe("MessageInput quote pills", () => {
+	function quoteCss() {
+		return readFileSync(
+			`${process.cwd()}/src/lib/styles/kit/91-document.css`,
+			"utf-8",
+		);
+	}
+
+	function rule(selector: string): string {
+		const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+		return (
+			quoteCss().match(new RegExp(`${escaped}\\s*\\{([^}]*)\\}`))?.[1] ?? ""
+		);
+	}
+
+	function renderQuotes(
+		props: Record<string, unknown> = {},
+		conversationId = "conv-quote-pills",
+	) {
+		return {
+			conversationId,
+			...render(MessageInput, {
+				conversationId,
+				attachmentsEnabled: true,
+				...props,
+			}),
+		};
+	}
+
+	async function addQuote(
+		conversationId: string,
+		quote: Parameters<typeof requestComposerQuote>[1],
+	) {
+		// The composer registers its receiver in an effect; give it one tick.
+		await tick();
+		expect(requestComposerQuote(conversationId, quote)).toBe(true);
+		await tick();
+	}
+
+	function passage(text: string, title: string) {
+		return {
+			kind: "passage" as const,
+			text: `${title}: “${text}”`,
+			title,
+		};
+	}
+
+	function board(label: string) {
+		return {
+			kind: "board" as const,
+			text: `Weekend board: “${label}”`,
+			title: "Weekend board",
+			label,
+			selection: { artifactId: "artifact-1", blockIds: ["block-1"] },
+		};
+	}
+
+	it("puts several passage and selection pills in one wrapping row above the field", async () => {
+		const view = renderQuotes({}, "conv-quote-group");
+		// An outline quote keeps the chip row itself on screen, so the test can
+		// see that the pills live outside it.
+		await addQuote(view.conversationId, {
+			kind: "outline",
+			text: "A quoted section of the document.",
+		});
+		await addQuote(
+			view.conversationId,
+			passage("The first selected passage.", "Notes"),
+		);
+		await addQuote(view.conversationId, board("Museum, 14:00"));
+
+		await waitFor(() =>
+			expect(view.getAllByTestId("composer-passage-quote")).toHaveLength(1),
+		);
+		const group = view.getByTestId("composer-quote-group");
+		expect(group.querySelectorAll(".composer-quote")).toHaveLength(2);
+		expect(view.getByTestId("composer-board-quote")).toBe(group.children[1]);
+		// The pills no longer live inside the chip row: that row is for
+		// attachments, linked documents and outline quote chips.
+		expect(
+			view.getByTestId("composer-chip-row").querySelector(".composer-quote"),
+		).toBeNull();
+		expect(view.getByTestId("composer-chip-quote")).toBeInTheDocument();
+		// Above the field, as the kit's 3.0 composer places the quote row.
+		const field = view.getByTestId("message-input");
+		expect(
+			group.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING,
+		).toBeTruthy();
+	});
+
+	it("keeps the outline quote as a chip, since only passage pills group", async () => {
+		const view = renderQuotes({}, "conv-quote-outline");
+		await addQuote(view.conversationId, {
+			kind: "outline",
+			text: "A quoted section of the document.",
+		});
+
+		await waitFor(() =>
+			expect(view.queryByTestId("composer-chip-quote")).not.toBeNull(),
+		);
+		expect(view.queryByTestId("composer-quote-group")).toBeNull();
+		expect(view.queryAllByTestId("composer-passage-quote")).toHaveLength(0);
+	});
+
+	it("draws the passage and selection pill above a phone's docked composer, and drops it there", async () => {
+		const view = renderQuotes(
+			{
+				docked: true,
+				dockKind: "phone",
+				hasQueuedMessage: true,
+				queuedMessagePreview: "The follow-up waiting behind this reply",
+			},
+			"conv-quote-docked-phone",
+		);
+		await addQuote(
+			view.conversationId,
+			passage("A passage selected in the Document.", "Trip plan"),
+		);
+		await addQuote(view.conversationId, board("Dinner, 19:30"));
+
+		// The queue strip and the field are untouched.
+		expect(view.getByTestId("queued-message-banner")).toHaveTextContent(
+			"The follow-up waiting behind this reply",
+		);
+		expect(view.getByTestId("message-input")).toBeInTheDocument();
+		// The panel covers the chat on a phone, so the docked composer's pill is the
+		// only way to see and remove the quote: it stays, with its own X.
+		const group = view.getByTestId("composer-quote-group");
+		expect(group.querySelectorAll(".composer-quote")).toHaveLength(2);
+		expect(view.getByTestId("composer-passage-quote")).toHaveTextContent(
+			"A passage selected in the Document.",
+		);
+		expect(view.getByTestId("composer-board-quote")).toHaveTextContent(
+			"Dinner, 19:30",
+		);
+		await fireEvent.click(
+			within(view.getByTestId("composer-passage-quote")).getByRole("button", {
+				name: "Remove the quoted passage",
+			}),
+		);
+		expect(view.queryByTestId("composer-passage-quote")).toBeNull();
+		expect(view.getByTestId("composer-board-quote")).toBeInTheDocument();
+	});
+
+	it("draws no passage or selection pill above the expanded desktop panel's composer", async () => {
+		const view = renderQuotes(
+			{
+				docked: true,
+				dockKind: "expanded",
+				hasQueuedMessage: true,
+				queuedMessagePreview: "The follow-up waiting behind this reply",
+			},
+			"conv-quote-docked-expanded",
+		);
+		await addQuote(
+			view.conversationId,
+			passage("A passage selected in the Document.", "Trip plan"),
+		);
+		await addQuote(view.conversationId, board("Dinner, 19:30"));
+
+		// The field and the queue strip are untouched...
+		expect(view.getByTestId("message-input")).toBeInTheDocument();
+		expect(view.getByTestId("queued-message-banner")).toHaveTextContent(
+			"The follow-up waiting behind this reply",
+		);
+		// ...and the panel's foot is the field and the send alone: the chat stays
+		// behind it, so nothing is put on top of the composer.
+		expect(view.queryByTestId("composer-quote-group")).toBeNull();
+		expect(view.queryByTestId("composer-passage-quote")).toBeNull();
+		expect(view.queryByTestId("composer-board-quote")).toBeNull();
+		expect(view.container.querySelector(".composer-quote")).toBeNull();
+	});
+
+	it("keeps the kit's two-line clamp, centred quote icon and aligned X", () => {
+		expect(rule(".composer-quote")).toMatch(/align-items:\s*center/);
+		expect(rule(".composer-quote-text")).toMatch(/-webkit-line-clamp:\s*2/);
+		expect(rule(".composer-quote-text")).toMatch(/\bmargin:\s*0/);
+		expect(rule(".composer-quote-remove")).toMatch(/align-self:\s*center/);
+	});
+
+	it("wraps the pills side by side until they no longer fit", () => {
+		const group = rule(".composer-quote-group");
+		expect(group).toMatch(/display:\s*flex/);
+		expect(group).toMatch(/flex-wrap:\s*wrap/);
+		// Two capped pills fit across the 780px desktop composer (2 × 24rem +
+		// the 6px gap = 774px) and one fills a phone's row; three wrap.
+		expect(rule(".composer-quote-group > .composer-quote")).toMatch(
+			/max-width:\s*min\(100%,\s*24rem\)/,
+		);
+	});
+});

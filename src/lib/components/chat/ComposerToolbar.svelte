@@ -110,7 +110,7 @@ let {
 	<button
 		type="button"
 		data-testid="attach-toggle"
-		class="chip chip--toolbar attach-chip btn-touch"
+		class="chip chip--toolbar attach-chip chip--fold-2 btn-touch"
 		use:spotlightTarget={"composer.attach"}
 		onclick={onAttach}
 		disabled={disabled || attachDisabled}
@@ -151,7 +151,7 @@ let {
 		type="button"
 		bind:this={connectionsTrigger}
 		data-testid="connections-toggle"
-		class="chip chip--toolbar connections-chip"
+		class="chip chip--toolbar connections-chip chip--fold-1"
 		onclick={onConnections}
 		{disabled}
 		aria-haspopup={connectionsNeedSetup ? "dialog" : undefined}
@@ -179,7 +179,7 @@ let {
 			bind:this={incognitoFaceTrigger}
 			data-testid={onToggleIncognito ? "incognito-arm" : "incognito-face"}
 			use:spotlightTarget={onToggleIncognito ? "home.incognito" : undefined}
-			class="chip chip--toolbar incognito-chip"
+			class="chip chip--toolbar incognito-chip chip--fold-1"
 			onclick={onToggleIncognito ?? onIncognito}
 			disabled={Boolean(onToggleIncognito && (disabled || incognitoToggleDisabled))}
 			aria-pressed={incognitoOn}
@@ -213,6 +213,7 @@ let {
 		container: composer-toolbar / inline-size;
 		display: flex;
 		align-items: center;
+		flex-wrap: nowrap;
 		gap: 6px;
 		min-width: 0;
 		padding-top: 6px;
@@ -236,12 +237,6 @@ let {
 
 	.composer-toolbar.is-editing { display: none; }
 
-
-	.model-chip {
-		flex: 0 1 auto;
-		max-width: 12rem;
-	}
-
 	.toolbar-end {
 		flex: none;
 		margin-inline-start: auto;
@@ -264,20 +259,4 @@ let {
 		text-overflow: ellipsis;
 	}
 
-	@container composer-toolbar (max-width: 28rem) {
-		.connections-chip > .chip-label { display: none; }
-	}
-
-	@container composer-toolbar (max-width: 24rem) {
-		.incognito-chip > .chip-label { display: none; }
-	}
-
-	@container composer-toolbar (max-width: 22rem) {
-		.attach-chip > .chip-label { display: none; }
-	}
-
-	@container composer-toolbar (max-width: 20rem) {
-		.model-chip > .chip-label { display: none; }
-
-	}
 </style>

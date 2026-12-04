@@ -590,6 +590,17 @@ button.chip {
 	user-select: none;
 }
 
+/* The model chip is the composer row's one chip that shrinks: it keeps its
+   content width and gives it back first (the label clamps with the
+   .chip-label ellipsis), so the fixed chips and the ring never leave the row.
+   It has no cap of its own, so a long name shows whole while the space
+   allows; it does not grow into empty space (the kit's composer mockup keeps
+   it content-sized). */
+.chip.chip--toolbar.model-chip {
+	flex: 0 1 auto;
+	min-width: 0;
+}
+
 .chip.chip--icon {
 	min-width: max(32px, var(--hit));
 	padding-inline: 7px;
@@ -600,9 +611,44 @@ button.chip {
 	color: var(--accent-text);
 }
 
-@container composer-toolbar (max-width: 20rem) {
+/* Folding is the row's own width, never the device's: the composer layer keeps
+   12px gutters, so a 390px phone gives the toolbar 366px (22.9rem) and a 320px
+   phone 296px (18.5rem). Fold in the kit's order: Connections (and Incognito,
+   which the kit also marks fold-1), then Attach, then the model's name. The
+   label leaves the page visually only; every button keeps its aria-label.
+   Attach folds at 24rem, not the kit mockup's 22rem: 22rem left its word on a
+   390px phone, and the owner asked for icon-only Attach there on 2026-12-04;
+   the app's extra Incognito chip is the other 2rem. Re-tune both together if a
+   label's length changes. */
+@container composer-toolbar (max-width: 28rem) {
+	.chip--fold-1 > .chip-label {
+		display: none;
+	}
+}
+
+@container composer-toolbar (max-width: 24rem) {
+	.chip--fold-2 > .chip-label {
+		display: none;
+	}
+
+	/* With Attach folded the row is a phone's, so its faces take the tighter
+	   gap and padding together: the model's icon and chevron have to keep their
+	   room beside the folded chips and the ring. */
 	.chip.chip--toolbar {
 		gap: var(--space-xs);
 		padding-inline: var(--space-xs);
+	}
+}
+
+/* A folded chip is an icon, not a smaller target: `--hit` is 0 on a mouse and
+   44px on a phone, so the face keeps its width there. */
+.chip--fold-1,
+.chip--fold-2 {
+	min-width: var(--hit);
+}
+
+@container composer-toolbar (max-width: 20rem) {
+	.chip.model-chip > .chip-label {
+		display: none;
 	}
 }
