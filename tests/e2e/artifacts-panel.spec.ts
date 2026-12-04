@@ -183,7 +183,18 @@ test.describe("the chat header's artifact count button and panel", () => {
 			await page.reload();
 			await expect(dock.getByTestId("page-scroll-container")).toBeVisible();
 			await expect.poll(() => widthOf(dock)).toBe(max - 46);
-			await expect.poll(() => widthOf(sidebar)).toBe(tablet ? 266 : 251);
+			if (tablet) {
+				await expect.poll(() => widthOf(sidebar)).toBe(266);
+			} else {
+				// The restored panel is the surface being read, so on a desktop its
+				// open reload folds the list to its rail (owner, 2026-12). The
+				// reader's own width is behind the fold, not overwritten: a press on
+				// the rail brings it back at the width they left.
+				await expect(sidebar).toHaveClass(/sidebar-collapsed/);
+				await sidebar.getByRole("button", { name: "Expand sidebar" }).click();
+				await expect(sidebar).not.toHaveClass(/sidebar-collapsed/);
+				await expect.poll(() => widthOf(sidebar)).toBe(251);
+			}
 			await right.press("ArrowLeft");
 			await expect.poll(() => widthOf(dock)).toBe(max - 26);
 			await page.setViewportSize({ width: 390, height: 844 });

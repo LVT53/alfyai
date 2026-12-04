@@ -22,6 +22,13 @@ import {
 	readAloudPlayerInPanel,
 	readAloudView,
 } from "$lib/stores/read-aloud";
+import {
+	MOTION_DURATION,
+	MOTION_EASING,
+	type MotionAnimation,
+	prefersReducedMotion,
+	reducedMotionAnimate,
+} from "$lib/utils/motion";
 import type { DraftChangePayload, SendPayload } from "../_helpers";
 
 let {
@@ -93,6 +100,7 @@ let {
 	placeholder = null,
 	onLayerHeightChange = undefined,
 	dock = null,
+	dockKind = null,
 	replyPeek = null,
 	onOpenChat,
 }: {
@@ -231,6 +239,14 @@ let {
 	/** The rendered composer-layer height, for the jump-to-latest button above it. */
 	onLayerHeightChange?: ((height: number) => void) | undefined;
 	dock?: HTMLElement | null;
+	/**
+	 * Which foot `dock` is, from the page: the expanded desktop panel's or a
+	 * phone's. The expanded panel asks for the field and the send alone, with no
+	 * quote pills on top; a phone's docked composer keeps them, being the only
+	 * way to see and drop a passage there. A host that docks without naming the
+	 * foot keeps the pills, so the difference is never guessed here.
+	 */
+	dockKind?: "phone" | "expanded" | null;
 	replyPeek?: {
 		failed: boolean;
 		text: string;
@@ -262,15 +278,48 @@ $effect(() => {
 
 // Keep the layer and its draft in the same component. The marker is the
 // layer's home when the Document no longer covers the chat.
+//
+// The one composer moves between the chat's foot and the Document panel's foot
+// (spec §2.11: the same `MessageInput`, never a remount). Its arrival in the
+// panel belongs to the panel's own shape change (`DocumentWorkspace`'s
+// `moveComposerFoot`: the foot rides the expanding shell and fades in with it).
+// Coming home after a dock or a close, it fades and rises into the chat on the
+// kit's arrive recipe instead of popping in once the panel is gone. Reduced
+// motion brings it home at once.
 function dockComposer(node: HTMLElement): { destroy: () => void } {
 	const origin = document.createComment("chat composer");
 	node.before(origin);
+	let wasDocked = false;
+	let returnMotion: MotionAnimation | null = null;
 	$effect(() => {
-		if (dock) dock.append(node);
-		else origin.after(node);
+		const target = dock;
+		if (target) {
+			wasDocked = true;
+			target.append(node);
+			return;
+		}
+		origin.after(node);
+		if (!wasDocked) return;
+		wasDocked = false;
+		returnMotion?.cancel();
+		returnMotion = null;
+		if (prefersReducedMotion()) return;
+		returnMotion = reducedMotionAnimate(
+			node,
+			[
+				{ opacity: 0, transform: "translateY(8px)" },
+				{ opacity: 1, transform: "translateY(0)" },
+			],
+			{
+				duration: MOTION_DURATION.standard,
+				easing: MOTION_EASING.out,
+				fill: "none",
+			},
+		);
 	});
 	return {
 		destroy() {
+			returnMotion?.cancel();
 			origin.remove();
 			node.remove();
 		},
@@ -309,6 +358,7 @@ const reading = $derived(
 		>
 			<MessageInput
 				docked={Boolean(dock)}
+				{dockKind}
 				{replyPeek}
 				{onOpenChat}
 				{dropState}

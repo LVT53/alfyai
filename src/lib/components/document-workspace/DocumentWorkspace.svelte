@@ -14,6 +14,7 @@ import { formatRelativeTime } from "$lib/utils/time";
 import {
 	MOTION_DURATION,
 	MOTION_EASING,
+	type MotionAnimation,
 	prefersReducedMotion,
 	reducedMotionAnimate,
 	reducedMotionAware,
@@ -314,6 +315,8 @@ let {
 let isVisible = $state(false);
 let shouldRender = $state(false);
 let closeAnimationTimer: ReturnType<typeof setTimeout> | null = null;
+/** The docked composer's own arrival/departure while the panel changes shape (`moveComposerFoot`). */
+let composerFootMotion: MotionAnimation | null = null;
 // list.open can show the shell with zero open tabs: the count button opens
 // straight onto "what this chat made" even before anything has been opened
 // in this session.
@@ -1452,6 +1455,10 @@ $effect(() => {
 	}
 
 	isVisible = false;
+	// The X closes whatever shape the panel is in: a foot motion still running
+	// from an interrupted shape change goes with the content it belongs to.
+	composerFootMotion?.cancel();
+	composerFootMotion = null;
 	if (shouldRender && !closeAnimationTimer) {
 		// §7.2 #2: "content fades out" — the content wrapper's own fade, not
 		// the shell's; reducedMotionAnimate jumps straight to hidden under
@@ -1949,6 +1956,51 @@ async function holdContent(size: HeldContent): Promise<() => void> {
 }
 
 /**
+ * The composer docked at the expanded panel's foot travels with the panel's
+ * shape (owner, 2026-12). A shape change holds the panel's content at the size
+ * it ends at, so the foot of that content stands
+ * `shellHeight - heldHeight` px below a shell that is still docked-high: left
+ * alone the composer is cut off by the shell until the last frames and then
+ * pops in. Keeping the foot on the shell's moving bottom edge — `delta` is
+ * where it would stand at the first frame, relative to its held place — and
+ * fading it in on the way makes the arrival part of the same motion, on the
+ * same curve and duration as the shell's own insets. Docking is the mirror:
+ * the foot stays on the shrinking shell's bottom edge while it fades out. A
+ * reader who asked for reduced motion gets both states at once, with no
+ * movement (both requests return before this runs). The animation is handed
+ * back so the request that started it lets go of that one only: a dock pressed
+ * mid-expand replaces it, and the expand's own continuation must not cancel
+ * the dock's.
+ */
+function moveComposerFoot(
+	delta: number,
+	direction: "in" | "out",
+): MotionAnimation | null {
+	composerFootMotion?.cancel();
+	composerFootMotion = null;
+	const foot = expandedComposerDock;
+	if (!foot || prefersReducedMotion()) return null;
+	const motion = reducedMotionAnimate(
+		foot,
+		direction === "in"
+			? [
+					{ opacity: 0, transform: `translateY(${delta}px)` },
+					{ opacity: 1, transform: "translateY(0)" },
+				]
+			: [
+					{ opacity: 1, transform: `translateY(${delta}px)` },
+					{ opacity: 0, transform: "translateY(0)" },
+				],
+		{
+			duration: MOTION_DURATION.emphasis,
+			easing: MOTION_EASING.emphasis,
+		},
+	);
+	composerFootMotion = motion;
+	return motion;
+}
+
+/**
  * Expand grows the panel from where its column stands to the whole window, in
  * the same motion every layout change here has (FB-3, F26): the old rect is the
  * first keyframe, and the overlay's own insets are the last. The content is laid
@@ -1970,13 +2022,21 @@ async function requestExpandedPresentation(): Promise<void> {
 			easing: MOTION_EASING.emphasis,
 		});
 	if (!end || end.width <= 0 || end.height <= 0) {
-		animate();
+		const footMotion = moveComposerFoot(0, "in");
+		await animate().finished.catch(() => undefined);
+		footMotion?.cancel();
+		if (composerFootMotion === footMotion) composerFootMotion = null;
 		return;
 	}
 	const release = await holdContent({ width: end.width, height: end.height });
+	const footMotion = moveComposerFoot(from.height - end.height, "in");
 	await animate()
 		.finished.catch(() => undefined)
 		.then(release);
+	// The foot's arrival ends with the shape; let go so it is the element's own
+	// style again (its last frame is that style, so nothing moves).
+	footMotion?.cancel();
+	if (composerFootMotion === footMotion) composerFootMotion = null;
 }
 
 /**
@@ -2013,9 +2073,14 @@ async function requestDockedPresentation(): Promise<void> {
 		onPresentationChange?.("docked");
 		return;
 	}
+	const from = shell.getBoundingClientRect();
 	const target = slot.getBoundingClientRect();
 	const hold = dockedContentHold(shell, target);
 	const release = hold ? await holdContent(hold) : () => undefined;
+	const footMotion = moveComposerFoot(
+		hold ? from.height - target.height : 0,
+		"out",
+	);
 	const animation = shell.animate(
 		[{ offset: 1, ...insetsOf(target), borderRadius: "0px" }],
 		{
@@ -2030,6 +2095,9 @@ async function requestDockedPresentation(): Promise<void> {
 	// Docked now: the column's own rule holds the same size, so letting go moves nothing.
 	release();
 	animation.cancel();
+	// A motion a newer shape change started is that change's to end.
+	footMotion?.cancel();
+	if (composerFootMotion === footMotion) composerFootMotion = null;
 }
 
 /** The X: the panel closes, in whatever shape it is in. */
@@ -2678,7 +2746,6 @@ $effect(() => {
 			<button
 				type="button"
 				class="btn-icon-bare workspace-comments-button"
-				class:workspace-note-button={activeArtifactKind === "document" || activeArtifactKind === "canvas"}
 				data-testid="artifact-comments-button"
 				onclick={() => bodyPanelActions?.toggleComments?.()}
 				aria-pressed={documentCommentsShown}
@@ -2686,9 +2753,6 @@ $effect(() => {
 				title={$t(documentCommentsShown ? 'artifacts.note.hide' : 'artifacts.note.show')}
 			>
 				<MessageSquareText size={18} strokeWidth={2} aria-hidden="true" />
-				{#if activeArtifactKind === 'document' || activeArtifactKind === 'canvas'}
-					<span class="workspace-note-label" aria-hidden="true">{$t('artifacts.note.title')}</span>
-				{/if}
 				{#if documentOpenCommentCount > 0}
 					<span class="workspace-comments-count" aria-hidden="true">{documentOpenCommentCount}</span>
 				{/if}
@@ -3418,40 +3482,6 @@ $effect(() => {
 	   `.btn-icon .count` uses. */
 	.workspace-comments-button {
 		position: relative;
-	}
-
-	/* Notes (Document, Canvas) is an icon with its word beside it: as wide as the two, and
-	   never narrower than the icon buttons around it. The kit's fixed square squeezed the
-	   icon down to a dot beside the word. */
-	.workspace-note-button {
-		width: auto;
-		min-width: var(--icon-btn);
-		gap: 0.3rem;
-	}
-
-	@media (min-width: 768px) {
-		.workspace-note-button {
-			margin-inline: 0.25rem;
-		}
-	}
-
-	.workspace-note-label {
-		font-size: var(--text-xs);
-		white-space: nowrap;
-	}
-
-	.workspace-note-button .workspace-comments-count {
-		position: static;
-	}
-
-	/* On a phone Notes is its icon alone (the words stay in its aria-label and title) so the
-	   bar keeps its room for the name, and an open-thread count sits on the icon's corner. */
-	@media (max-width: 767px) {
-		.workspace-note-label { display: none; }
-
-		.workspace-note-button .workspace-comments-count {
-			position: absolute;
-		}
 	}
 
 	/* Pressed = the comments are showing. The mockup's own `.btn-icon.is-on`:

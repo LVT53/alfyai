@@ -58,6 +58,8 @@ type WorkspaceRenderOptions = {
 	marks?: ImageMarksRequest | null;
 	onMarksChange?: (marks: ImageMarksRequest | null) => void;
 	readAloudComposer?: boolean;
+	reserveDock?: boolean;
+	allowDocumentComposer?: boolean;
 };
 
 export function makeWorkspaceDocument(

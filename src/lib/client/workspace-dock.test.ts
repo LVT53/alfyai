@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
 	CHAT_COLUMN_FLOOR,
-	chatWouldBeSqueezed,
 	dockedPanelWidth,
 	dockedWidthCss,
+	sidebarFoldsForPanel,
 } from "./workspace-dock";
 
 describe("the docked panel's width", () => {
@@ -37,19 +37,24 @@ describe("the docked panel's width", () => {
 	});
 });
 
-describe("when the chat is squeezed", () => {
-	it("is not at 1440 with the sidebar open, and is at 1280", () => {
-		expect(chatWouldBeSqueezed(950, 1140)).toBe(false);
-		expect(chatWouldBeSqueezed(950, 980)).toBe(true);
+describe("the sidebar folded for an open panel", () => {
+	it("folds at every desktop width while the panel is open, not only where the chat is squeezed", () => {
+		// The old rule left the sidebar open at 1440 (the chat had room) and folded it at 1280.
+		expect(sidebarFoldsForPanel(true, "desktop", 1440)).toBe(true);
+		expect(sidebarFoldsForPanel(true, "desktop", 1280)).toBe(true);
+		expect(sidebarFoldsForPanel(true, "desktop", 1100)).toBe(true);
 	});
 
-	it("is not once the sidebar is on its rail", () => {
-		expect(chatWouldBeSqueezed(950, 1280 - 48)).toBe(false);
+	it("leaves the reader's sidebar alone while the panel is closed", () => {
+		expect(sidebarFoldsForPanel(false, "desktop", 1440)).toBe(false);
 	});
 
-	it("takes the panel's own ask into account", () => {
-		// Narrowed by hand to 620, the panel leaves the chat its floor on a 1020 px stage as it is.
-		expect(chatWouldBeSqueezed(950, 1020)).toBe(true);
-		expect(chatWouldBeSqueezed(620, 1020)).toBe(false);
+	it("never folds a phone's drawer or a tablet's", () => {
+		expect(sidebarFoldsForPanel(true, "phone", 390)).toBe(false);
+		expect(sidebarFoldsForPanel(true, "tablet", 900)).toBe(false);
+	});
+
+	it("waits for the browser to measure its window", () => {
+		expect(sidebarFoldsForPanel(true, "desktop", 0)).toBe(false);
 	});
 });

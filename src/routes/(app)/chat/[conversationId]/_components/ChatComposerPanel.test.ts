@@ -3,12 +3,14 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fireEvent, render, waitFor } from "@testing-library/svelte";
+import { tick } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	idleReadAloudView,
 	setReadAloudAvailable,
 	setReadAloudView,
 } from "$lib/stores/read-aloud";
+import { MOTION_DURATION, MOTION_EASING } from "$lib/utils/motion";
 import ChatComposerPanel from "./ChatComposerPanel.svelte";
 
 beforeEach(() => {
@@ -347,5 +349,85 @@ describe("ChatComposerPanel: the read-aloud player", () => {
 	it("has no player while read aloud is off", () => {
 		const view = renderComposerPanel();
 		expect(view.container.querySelector(".read-aloud-slot")).toBeNull();
+	});
+});
+
+/**
+ * Spec §2.11: one `MessageInput`, moved between the chat's foot and the
+ * Document panel's foot, never remounted. The arrival in the panel belongs to
+ * the panel's shape change (`DocumentWorkspace`'s `moveComposerFoot`); this is
+ * the other half — coming home, it fades and rises into the chat instead of
+ * popping there once the panel is gone, and a reader who asked for no motion
+ * gets it at once. jsdom cannot measure the motion; the tokens and keyframes
+ * are the contract a real browser then plays.
+ */
+describe("ChatComposerPanel: the one composer's two homes", () => {
+	let animateSpy: ReturnType<typeof vi.fn>;
+
+	beforeEach(() => {
+		animateSpy = vi.fn(() => ({
+			finished: Promise.resolve(),
+			cancel: vi.fn(),
+		}));
+		HTMLElement.prototype.animate =
+			animateSpy as unknown as typeof HTMLElement.prototype.animate;
+	});
+
+	it("fades and rises the composer back into the chat when the panel lets it go", async () => {
+		const dock = document.createElement("div");
+		document.body.append(dock);
+		const view = renderComposerPanel({ dock, dockKind: "expanded" });
+		await waitFor(() =>
+			expect(dock.querySelector(".composer-layer")).not.toBeNull(),
+		);
+		// Arriving in the panel is the panel's own motion, never a second one here.
+		expect(animateSpy).not.toHaveBeenCalled();
+
+		await view.rerender({ dock: null, dockKind: null });
+		await tick();
+		expect(
+			view.container.querySelector(".composer-layer"),
+			"the composer did not come home",
+		).not.toBeNull();
+		expect(animateSpy).toHaveBeenCalledWith(
+			[
+				{ opacity: 0, transform: "translateY(8px)" },
+				{ opacity: 1, transform: "translateY(0)" },
+			],
+			expect.objectContaining({
+				duration: MOTION_DURATION.standard,
+				easing: MOTION_EASING.out,
+				fill: "none",
+			}),
+		);
+		dock.remove();
+	});
+
+	it("brings it home at once for a reader who asked for no motion", async () => {
+		Object.defineProperty(window, "matchMedia", {
+			writable: true,
+			value: vi.fn().mockImplementation((query: string) => ({
+				matches: query.includes("prefers-reduced-motion"),
+				media: query,
+				onchange: null,
+				addListener: vi.fn(),
+				removeListener: vi.fn(),
+				addEventListener: vi.fn(),
+				removeEventListener: vi.fn(),
+				dispatchEvent: vi.fn(),
+			})),
+		});
+		const dock = document.createElement("div");
+		document.body.append(dock);
+		const view = renderComposerPanel({ dock, dockKind: "phone" });
+		await waitFor(() =>
+			expect(dock.querySelector(".composer-layer")).not.toBeNull(),
+		);
+
+		await view.rerender({ dock: null, dockKind: null });
+		await tick();
+		expect(view.container.querySelector(".composer-layer")).not.toBeNull();
+		expect(animateSpy).not.toHaveBeenCalled();
+		dock.remove();
 	});
 });

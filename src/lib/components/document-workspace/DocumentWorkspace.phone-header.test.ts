@@ -29,16 +29,29 @@ describe("DocumentWorkspace on a phone", () => {
 		).toMatch(/justify-content:\s*center/);
 	});
 
-	it("shows Notes as its icon alone below 768px, its count on the icon's corner", () => {
-		expect(style).toMatch(
-			/@media \(max-width: 767px\) \{\s*\.workspace-note-label \{ display: none; \}\s*\.workspace-note-button \.workspace-comments-count\s*\{[^}]*position:\s*absolute/,
+	it("draws the Notes control as its icon alone: no word beside it, the count on the icon's corner", () => {
+		// Owner (3.0): "it would be enough if it was only the icon at the top,
+		// without the 'Notes' text next to it." The icon stays, with its count,
+		// its accessible name and its pressed state; the visible word does not.
+		const markup = readFileSync(
+			join(here, "DocumentWorkspace.svelte"),
+			"utf8",
+		).split("<style>")[0];
+		expect(markup).not.toContain("workspace-note-label");
+		expect(markup).not.toMatch(/\$t\(["']artifacts\.note\.title["']\)/);
+		expect(markup).toMatch(/aria-label=\{\$t\(["']artifacts\.note\.count["']/);
+		expect(markup).toMatch(/aria-pressed=\{documentCommentsShown\}/);
+		expect(markup).toContain("workspace-comments-count");
+		expect(rule(style, ".workspace-comments-count")).toMatch(
+			/position:\s*absolute/,
 		);
 	});
 
-	it("lets the Notes button be as wide as its icon and word, so the icon is not squeezed to a dot", () => {
-		const note = rule(style, ".workspace-note-button");
-		expect(note).toMatch(/width:\s*auto/);
-		expect(note).toMatch(/min-width:\s*var\(--icon-btn\)/);
+	it("leaves the button the kit's own icon-button size, with no word-shaped override", () => {
+		const source = readFileSync(join(here, "DocumentWorkspace.svelte"), "utf8");
+		// The width/gap/static-badge rules existed only to make room for the word.
+		expect(source).not.toContain("workspace-note-button");
+		expect(source).not.toContain("workspace-note-label");
 	});
 
 	it("lets the name of an item with no kind wrap, and its crowded actions wrap, below 768px", () => {

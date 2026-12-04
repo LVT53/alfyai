@@ -1103,6 +1103,68 @@ async function quoteDocumentParagraph(page: Page, text: string) {
 		.click();
 }
 
+// Owner's 3.0 call (2026-12): the passage pill belongs to the composer in the
+// chat beside the panel and to a phone's docked composer, where it is the only
+// way to see and drop the quote. The expanded desktop panel asks for "only the
+// composer… without any pills on top". It is one MessageInput either way: the
+// same node, the same draft and the same pending quote across the shape change.
+test.describe("the quote pill and the panel's docked composer", () => {
+	test.beforeEach(async ({ page }) => {
+		await page.setViewportSize({ width: 1440, height: 900 });
+		await login(page);
+	});
+
+	test("expanding the panel keeps the pending passage and its composer, without the pill; docking brings it back", async ({
+		page,
+	}) => {
+		const conversationId = await createEmptyConversation(page);
+		await seedDocument({
+			conversationId,
+			title: "Trip plan",
+			markdown: "Book the hotel.\n\nBook the flight.",
+		});
+		await openChatAndReload(page, conversationId);
+		await openDocumentFromPanel(page);
+
+		const field = page.getByTestId("message-input");
+		await field.fill("Keep this");
+		const composerNode = await field.elementHandle();
+		await quoteDocumentParagraph(page, "Book the hotel.");
+		await expect(page.getByTestId("composer-passage-quote")).toContainText(
+			"Book the hotel.",
+		);
+
+		// Expand: the one composer moves into the panel's foot, with its draft and
+		// its pending quote, and the pill leaves the field alone.
+		await workspacePanel(page)
+			.getByRole("button", { name: /expand/i })
+			.click();
+		const expanded = page.locator(".workspace-shell-expanded:visible");
+		await expect(expanded).toHaveCount(1);
+		await expect(expanded.getByTestId("message-input")).toHaveValue(
+			"Keep this",
+		);
+		expect(
+			await field.evaluate((node, original) => node === original, composerNode),
+		).toBe(true);
+		await expect(expanded.getByTestId("composer-quote-group")).toHaveCount(0);
+		await expect(expanded.getByTestId("composer-passage-quote")).toHaveCount(0);
+
+		// Docked again: the chat's own composer, and the quote is still pending.
+		await expanded
+			.getByRole("button", { name: /to the docked workspace/ })
+			.click();
+		await expect(page.locator(".workspace-shell-expanded")).toHaveCount(0);
+		await expect(page.getByTestId("message-input")).toHaveValue("Keep this");
+		await expect(page.getByTestId("composer-passage-quote")).toContainText(
+			"Book the hotel.",
+		);
+		expect(
+			await field.evaluate((node, original) => node === original, composerNode),
+		).toBe(true);
+	});
+});
+
 test.describe("T8 live — a real edit_artifact call reaches the open panel", () => {
 	const fakeProvider = createOpenAICompatibleProviderHarness();
 

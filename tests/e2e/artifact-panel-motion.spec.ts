@@ -529,6 +529,80 @@ test.describe("deleting, expanding and closing the open item", () => {
 });
 
 /**
+ * Owner, 2026-12: the composer arrives with the expanding panel, not after it.
+ * The shape change holds the panel's content at the overlay's end size, so the
+ * composer's foot would stand below a shell that is still docked-high and be
+ * cut off by it until the last frames. The foot rides the shell's moving bottom
+ * edge instead (and fades in on the way): while the panel grows, the composer's
+ * bottom edge is the panel's own. The composer stays the one `MessageInput` —
+ * only its home changes.
+ */
+test.describe("the docked composer arrives with the expanding panel", () => {
+	test("the composer's foot rides the panel's growing bottom edge, from the first frames", async ({
+		page,
+	}) => {
+		await readerWithItems(page);
+		await openItem(page, "Trip notes");
+		await expectItemBody(page, "document");
+		await expect(visibleTitle(page)).toBeVisible();
+		await waitForMotionToSettle(page);
+		await page.waitForTimeout(300);
+
+		await startRecording(page, {
+			panel: "aside.workspace-shell-desktop",
+			composer: ".composer-shell",
+		});
+		await page.locator(".workspace-expand-button:visible").first().click();
+		await expect(page.locator(".workspace-shell-expanded:visible")).toHaveCount(
+			1,
+		);
+		const run = await settleAndStop(page);
+
+		const panel = profile(run.frames, "panelW");
+		// The frames where the panel is really growing, away from both ends.
+		const growing = run.frames.filter((frame) => {
+			const box = frame.tracked.panel;
+			if (!box) return false;
+			const travelled = Math.abs(box.w - panel.first);
+			return travelled > panel.total * 0.2 && travelled < panel.total * 0.9;
+		});
+		const offsets = growing.flatMap((frame) => {
+			const panelBox = frame.tracked.panel;
+			const composerBox = frame.tracked.composer;
+			if (!panelBox || !composerBox) return [];
+			return [
+				{
+					bottomOffset:
+						composerBox.y + composerBox.h - (panelBox.y + panelBox.h),
+					width: composerBox.w,
+				},
+			];
+		});
+		noteNumbers("composer-arrival", {
+			panelTravel: panel.total,
+			growingFrames: growing.length,
+			bottomOffsets: offsets.map((entry) => Math.round(entry.bottomOffset)),
+		});
+
+		expect(panel.total).toBeGreaterThan(300);
+		expect(
+			offsets.length,
+			"the composer was not on screen while the panel grew",
+		).toBeGreaterThanOrEqual(3);
+		for (const { bottomOffset, width } of offsets) {
+			expect(
+				Math.abs(bottomOffset),
+				"the composer's foot was cut off below the panel while it grew",
+			).toBeLessThanOrEqual(10);
+			expect(
+				width,
+				"the composer had no usable width while it arrived",
+			).toBeGreaterThan(200);
+		}
+	});
+});
+
+/**
  * Plan 2b T3b: the shell holds its content at the size a shape change ends at.
  * Shape changes that overlap, and a window that changes under a hold, must still
  * end with the content at the shape's own size and the hold let go; a hold that
@@ -721,15 +795,15 @@ test.describe("shape changes that overlap, and a window that changes under them"
 });
 
 /**
- * F3: the sidebar open next to a docked panel squeezed the chat to a composer of
- * 319 / 268 / 134 px at 1440 / 1280 / 1100 and ran the header's project crumb
- * into the count chip. Now the chat column keeps a floor: the sidebar folds to
- * its rail while the panel needs the room (and comes back with it), and the
- * panel gives up width before the chat goes under the floor.
+ * F3 and the owner's 3.0 call: opening the right panel folds the left sidebar to
+ * its rail at every desktop width (the list itself and an item alike, from any
+ * entry point), and the panel gives up width before the chat goes under its
+ * floor. The fold is temporary: the reader's own sidebar comes back when the
+ * panel goes, and a press on the rail while the panel stays keeps it open.
  */
 test.describe("the chat keeps its room beside a docked panel", () => {
 	for (const width of [1100, 1280, 1440]) {
-		test(`with the sidebar open at ${width}, the composer stays usable and the crumb clear of the count chip`, async ({
+		test(`opening the panel at ${width} folds the sidebar, and the composer stays usable`, async ({
 			page,
 		}) => {
 			await page.setViewportSize({ width, height: 900 });
@@ -755,6 +829,11 @@ test.describe("the chat keeps its room beside a docked panel", () => {
 			const openWidth = (await sidebar.boundingBox())?.width ?? 0;
 			expect(openWidth).toBeGreaterThan(200);
 
+			// The panel's list alone folds it: the count button is an entry point too,
+			// not only an item opened from the chat.
+			await page.getByTestId("artifact-count-button").click();
+			await expect(panelList(page)).toBeVisible();
+			await expect(sidebar).toHaveClass(/sidebar-collapsed/);
 			await openItem(page, "Trip notes");
 			await expect(visibleTitle(page)).toBeVisible();
 			await waitForMotionToSettle(page);
@@ -775,10 +854,8 @@ test.describe("the chat keeps its room beside a docked panel", () => {
 			expect(chat.width).toBeGreaterThanOrEqual(CHAT_COLUMN_FLOOR - 1);
 			expect(composer.width).toBeGreaterThanOrEqual(CHAT_COLUMN_FLOOR - 25);
 			expect(panel.width).toBeGreaterThanOrEqual(439);
-			// Where the sidebar had to give way, it is on its rail; where it did not, it was left alone.
-			if (width < 1440) {
-				await expect(sidebar).toHaveClass(/sidebar-collapsed/);
-			}
+			// The panel is the surface being read: the list is on its rail at every desktop width.
+			await expect(sidebar).toHaveClass(/sidebar-collapsed/);
 			// The header's crumb stops short of the count chip.
 			expect(crumb.x + crumb.width).toBeLessThanOrEqual(count.x);
 

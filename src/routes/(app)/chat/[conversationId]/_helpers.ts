@@ -922,6 +922,39 @@ export function getWorkspacePresentationAfterDocumentOpen(
 	return options.preservePresentation ? currentPresentation : "docked";
 }
 
+/** Which of the panel's two composer feet the one `MessageInput` is docked in. */
+export type ComposerDockKind = "phone" | "expanded";
+
+/**
+ * Which foot the chat's one composer is docked in, read from what the page
+ * already knows (owner, 2026-12). The composer is docked only while the panel's
+ * foot slot holds it (`docked`), and the panel's shape names the foot.
+ *
+ * - `expanded`: the desktop overlay's foot. The chat stays behind it, so the
+ *   composer there is the field and the send alone — no quote pills on top.
+ * - `phone`: the panel's own mobile shell covers the chat, so its docked
+ *   composer is the only way to see and remove the passage. That shell is the
+ *   panel's breakpoint (below 768 px, `DocumentWorkspace`'s
+ *   `DESKTOP_PREVIEW_MEDIA_QUERY`), not the viewport tier: a 700 px window is
+ *   the `tablet` tier but the panel is already the mobile shell, and a stale
+ *   `expanded` presentation read there must not be taken for the desktop
+ *   overlay.
+ *
+ * `docked: false` is `null`: beside a docked panel the composer is the chat's
+ * own, and a chat composer keeps its pills wherever the panel is.
+ */
+export function composerDockKindFor(input: {
+	docked: boolean;
+	presentation: WorkspacePresentation;
+	/** The panel's own preview shell: its mobile one below 768, whatever the viewport tier is. */
+	mobileSurface: boolean;
+}): ComposerDockKind | null {
+	if (!input.docked) return null;
+	return input.presentation === "expanded" && !input.mobileSurface
+		? "expanded"
+		: "phone";
+}
+
 export function createAssistantPlaceholder(
 	id: string,
 	timestamp = Date.now(),

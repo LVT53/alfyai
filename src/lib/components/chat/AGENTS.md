@@ -172,6 +172,8 @@ The Attach pill carries `composer.attach`. The Thinking row in the `+` menu carr
 
 Important component boundaries:
 
+- **A docked composer names its foot.** `MessageInput`'s `dockKind` (`"phone"` or `"expanded"`, from the page's `composerDockKindFor`) says which panel foot holds the one composer: the expanded desktop panel draws the field and the send alone, with no passage or selection pill on top (owner, 2026-12), while a phone's docked composer keeps that pill because the panel covers the chat and it is the only way to see and drop the quote. The same `MessageInput` node moves between the two feet (spec §2.11); do not give either foot a second composer.
+
 - [`src/lib/components/chat/MessageInput.svelte`](MessageInput.svelte)
   - composer UI, attachments, local draft emission
   - not cross-page orchestration

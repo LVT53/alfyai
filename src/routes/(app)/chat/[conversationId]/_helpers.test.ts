@@ -30,6 +30,7 @@ import {
 	awaitOpenStepSave,
 	buildPendingFileProductionJobPlaceholder,
 	cloneSendPayload,
+	composerDockKindFor,
 	composerMarksFromSend,
 	composerPicturesFromSend,
 	composerPlaceholderKey,
@@ -356,6 +357,57 @@ describe("workspace presentation helpers", () => {
 				preservePresentation: true,
 			}),
 		).toBe("expanded");
+	});
+
+	describe("which foot the composer is docked in", () => {
+		it("names the expanded desktop panel's foot", () => {
+			expect(
+				composerDockKindFor({
+					docked: true,
+					presentation: "expanded",
+					mobileSurface: false,
+				}),
+			).toBe("expanded");
+			// The panel's desktop shell starts at 768, so a 900 px `tablet` window is
+			// the desktop overlay and keeps the chat behind it.
+			expect(
+				composerDockKindFor({
+					docked: true,
+					presentation: "expanded",
+					mobileSurface: false,
+				}),
+			).toBe("expanded");
+		});
+
+		it("names a phone's foot whenever the panel's own mobile shell holds it", () => {
+			expect(
+				composerDockKindFor({
+					docked: true,
+					presentation: "docked",
+					mobileSurface: true,
+				}),
+			).toBe("phone");
+			// 700 px is the `tablet` tier, but the panel's shell is already its mobile
+			// one: a restored `expanded` is not the desktop overlay, and the pill is
+			// the only way to see the quote there.
+			expect(
+				composerDockKindFor({
+					docked: true,
+					presentation: "expanded",
+					mobileSurface: true,
+				}),
+			).toBe("phone");
+		});
+
+		it("is nothing while the composer sits beside the panel in the chat", () => {
+			expect(
+				composerDockKindFor({
+					docked: false,
+					presentation: "docked",
+					mobileSurface: false,
+				}),
+			).toBeNull();
+		});
 	});
 });
 

@@ -13,11 +13,14 @@
  * The browser resolves the width itself: `dockedWidthCss` is the arithmetic as
  * a CSS `min()`/`max()`, so the panel's width follows the stage in the very
  * frame the stage changes (the sidebar folding, a window resize) with no script
- * between. `dockedPanelWidth` is the same arithmetic as a number, for the two
- * things that need the number itself: the panel's content, which is laid out at
+ * between. `dockedPanelWidth` is the same arithmetic as a number, for the one
+ * thing that needs the number itself: the panel's content, which is laid out at
  * its final width while the column grows (so the editor does not re-wrap through
- * every width on the way), and the sidebar's decision whether the chat has room.
- * `workspace-dock.test.ts` holds the two to each other.
+ * every width on the way). `workspace-dock.test.ts` holds the two to each other.
+ *
+ * The sidebar's fold is its own rule (`sidebarFoldsForPanel`): the panel is the
+ * surface being read while it is open, so the list steps back to its rail at
+ * every desktop width, not only where the chat would be squeezed under the floor.
  */
 
 /** The narrowest the chat column may be made by a docked panel. */
@@ -43,11 +46,24 @@ export function dockedWidthCss(preferred: number): string {
 }
 
 /**
- * Whether the chat column would be under the floor on a stage of `stage` px if
- * the panel took all it asks for, which is the moment the sidebar folds to its
- * rail to give the stage its room back.
+ * Whether the left sidebar steps back to its rail while the side panel is open
+ * (owner, 2026-12: opening the panel folds the list at every desktop width, the
+ * list itself and an item alike, from any entry point — a card, the count
+ * button, search, a restored panel). The panel is what the person is reading;
+ * the list keeps a press away. The fold is the temporary one
+ * (`setSidebarFoldNeeded`): the reader's own `sidebarCollapsed` is never
+ * written, a press on the rail while the panel stays keeps it open
+ * (`sidebarFoldDismissed`), and it returns to the reader's state when the panel
+ * closes. A phone's panel is a drawer of its own and folds nothing.
+ *
+ * `tier` is the app's viewport tier, and `windowWidth > 0` is the browser's own
+ * measure: the fold is only ever a desktop state, and nothing is folded before
+ * the client has measured its window.
  */
-export function chatWouldBeSqueezed(preferred: number, stage: number): boolean {
-	const asked = Math.min(preferred, (stage * DOCK_MAX_PERCENT) / 100);
-	return stage - asked < CHAT_COLUMN_FLOOR;
+export function sidebarFoldsForPanel(
+	panelOpen: boolean,
+	tier: "phone" | "tablet" | "desktop",
+	windowWidth: number,
+): boolean {
+	return panelOpen && tier === "desktop" && windowWidth > 0;
 }

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ARTIFACT_BODIES } from "$lib/components/artifacts/artifact-bodies";
 import type { DocumentWorkspaceItem } from "$lib/server/services/knowledge/types";
 import { clearToasts, toasts } from "$lib/stores/toast";
-import { MOTION_EASING } from "$lib/utils/motion";
+import { MOTION_DURATION, MOTION_EASING } from "$lib/utils/motion";
 import { fakeFlush } from "./__fixtures__/fake-flush";
 import {
 	makeWorkspaceDocument,
@@ -2562,6 +2562,205 @@ describe("DocumentWorkspace panel motion (Wave 2.5 Step 4)", () => {
 			[{ opacity: 1 }, { opacity: 0 }],
 			expect.objectContaining({ easing: MOTION_EASING.in }),
 		);
+	});
+});
+
+/**
+ * Owner, 2026-12: expanding the panel moves the docked composer with an eased
+ * transition, no pop and no perceptible delay. The shape change holds the
+ * panel's content at the size it ends at, so the composer's foot stands below
+ * a shell that is still docked-high: left alone it is cut off by the shell
+ * until the last frames and then pops in. The foot rides the shell's moving
+ * bottom edge (`delta`, the first frame's offset) on the shell's own curve and
+ * fades in on the way; docking is the mirror, fading out while it rides the
+ * shrinking shell. jsdom has no layout, so every rect is zero here and the
+ * delta reads 0 — the browser holds the geometry
+ * (`artifact-panel-motion.spec.ts`), and these hold the contract: the same
+ * tokens as the shell, both directions, and nothing under reduced motion.
+ */
+describe("DocumentWorkspace docked composer motion (owner, 2026-12)", () => {
+	let animateSpy: ReturnType<typeof vi.fn>;
+
+	function stubMedia({ reduced = false } = {}) {
+		vi.stubGlobal(
+			"matchMedia",
+			vi.fn((query: string) => ({
+				matches: query.includes("prefers-reduced-motion") ? reduced : true,
+				media: query,
+				onchange: null,
+				addListener: () => undefined,
+				removeListener: () => undefined,
+				addEventListener: () => undefined,
+				removeEventListener: () => undefined,
+				dispatchEvent: () => false,
+			})),
+		);
+	}
+
+	beforeEach(() => {
+		vi.clearAllMocks();
+		localStorage.clear();
+		global.fetch = vi.fn();
+		ARTIFACT_BODIES.document = () =>
+			import("./__fixtures__/FakeArtifactBody.svelte");
+		stubMedia();
+		animateSpy = vi.fn(() => ({
+			finished: Promise.resolve(),
+			cancel: vi.fn(),
+		}));
+		HTMLElement.prototype.animate =
+			animateSpy as unknown as typeof HTMLElement.prototype.animate;
+	});
+
+	afterEach(() => {
+		delete ARTIFACT_BODIES.document;
+		vi.unstubAllGlobals();
+	});
+
+	const composerDocument = makeWorkspaceDocument({
+		id: "doc-1",
+		kind: "document",
+		conversationId: "conv-1",
+		title: "Trip plan",
+	});
+
+	/** The animations that moved the composer's foot (the shell's own insets carry no opacity). */
+	function footCalls() {
+		return animateSpy.mock.calls.filter(([frames]) =>
+			(frames as Keyframe[]).some(
+				(frame) =>
+					"opacity" in frame &&
+					String(frame.transform ?? "").startsWith("translateY("),
+			),
+		);
+	}
+
+	it("brings the composer in on the panel's own curve, starting with it rather than after it settles", async () => {
+		let rerender: ((props: Record<string, unknown>) => Promise<void>) | null =
+			null;
+		const base = {
+			presentation: "docked" as const,
+			reserveDock: true,
+			allowDocumentComposer: true,
+			conversationId: "conv-1",
+			documents: [composerDocument],
+			activeDocumentId: "doc-1",
+		};
+		const view = renderWorkspace({
+			...base,
+			onPresentationChange: (next) => {
+				void rerender?.({ ...base, presentation: next });
+			},
+		});
+		rerender = view.rerender as unknown as (
+			props: Record<string, unknown>,
+		) => Promise<void>;
+		await tick();
+		animateSpy.mockClear();
+
+		await fireEvent.click(
+			within(
+				screen.getByRole("complementary", { name: WORKSPACE_LANDMARK }),
+			).getByRole("button", { name: /expand document workspace/i }),
+		);
+		await tick();
+		await tick();
+		await tick();
+
+		const [foot] = footCalls();
+		expect(
+			foot,
+			"the composer's foot did not move with the panel",
+		).toBeTruthy();
+		expect(foot?.[0]).toEqual([
+			{ opacity: 0, transform: "translateY(0px)" },
+			{ opacity: 1, transform: "translateY(0)" },
+		]);
+		expect(foot?.[1]).toEqual(
+			expect.objectContaining({
+				duration: MOTION_DURATION.emphasis,
+				easing: MOTION_EASING.emphasis,
+			}),
+		);
+		// The shell's own shape animation started in the same breath.
+		expect(
+			animateSpy.mock.calls.some(([frames]) =>
+				(frames as Keyframe[]).some((frame) => "top" in frame),
+			),
+		).toBe(true);
+	});
+
+	it("lets the composer leave with the panel when it docks, on the same curve", async () => {
+		renderWorkspace({
+			presentation: "expanded",
+			reserveDock: true,
+			allowDocumentComposer: true,
+			conversationId: "conv-1",
+			documents: [composerDocument],
+			activeDocumentId: "doc-1",
+		});
+		await tick();
+		animateSpy.mockClear();
+
+		await fireEvent.click(
+			within(
+				screen.getByRole("complementary", { name: WORKSPACE_LANDMARK }),
+			).getByRole("button", { name: /return .* docked workspace/i }),
+		);
+		await tick();
+
+		const [foot] = footCalls();
+		expect(
+			foot,
+			"the composer's foot stayed behind while the panel docked",
+		).toBeTruthy();
+		expect(foot?.[0]).toEqual([
+			{ opacity: 1, transform: "translateY(0px)" },
+			{ opacity: 0, transform: "translateY(0)" },
+		]);
+		expect(foot?.[1]).toEqual(
+			expect.objectContaining({
+				duration: MOTION_DURATION.emphasis,
+				easing: MOTION_EASING.emphasis,
+			}),
+		);
+	});
+
+	it("puts the composer in the panel at once for a reader who asked for no motion", async () => {
+		stubMedia({ reduced: true });
+		const base = {
+			presentation: "docked" as const,
+			reserveDock: true,
+			allowDocumentComposer: true,
+			conversationId: "conv-1",
+			documents: [composerDocument],
+			activeDocumentId: "doc-1",
+		};
+		const view = renderWorkspace(base);
+		await tick();
+		animateSpy.mockClear();
+
+		await fireEvent.click(
+			within(
+				screen.getByRole("complementary", { name: WORKSPACE_LANDMARK }),
+			).getByRole("button", { name: /expand document workspace/i }),
+		);
+		await tick();
+		// No shape animation and no composer motion: the parent flips the shape,
+		// and the composer is in the panel in the same state.
+		expect(footCalls()).toHaveLength(0);
+		expect(animateSpy).not.toHaveBeenCalled();
+
+		await view.rerender({
+			...base,
+			presentation: "expanded",
+		});
+		await tick();
+
+		expect(
+			view.container.querySelector(".workspace-composer-foot"),
+			"the composer's foot is not in the expanded panel",
+		).not.toBeNull();
 	});
 });
 

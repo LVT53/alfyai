@@ -150,18 +150,14 @@ import {
 import {
 	CHAT_COLUMN_FLOOR,
 	DOCK_MIN_WIDTH,
-	chatWouldBeSqueezed,
+	sidebarFoldsForPanel,
 } from "$lib/client/workspace-dock";
 import {
 	createPanelHistory,
 	type PanelLayer,
 	panelPageState,
 } from "$lib/client/panel-history";
-import {
-	currentConversationId,
-	setSidebarFoldNeeded,
-	sidebarWidth,
-} from "$lib/stores/ui";
+import { currentConversationId, setSidebarFoldNeeded } from "$lib/stores/ui";
 import { viewportStore } from "$lib/utils/viewport.svelte";
 import { projects } from "$lib/stores/projects";
 import {
@@ -282,6 +278,7 @@ import {
 	type HeldComposer,
 	marksOutdated,
 	composerPlaceholderKey,
+	composerDockKindFor,
 	dropPendingFileProductionJobs,
 	editResendPictures,
 	failPendingFileProductionJobPlaceholder,
@@ -1542,21 +1539,20 @@ let isArtifactPanelOpen = $derived(
 	workspaceOpen && (artifactListOpen || workspaceDocuments.length > 0),
 );
 
-// While the panel is docked beside the chat, the chat column keeps a floor
-// (`CHAT_COLUMN_FLOOR`): the panel gives up width before the chat goes under it
-// (the panel's own CSS), and when the chat would be under it anyway because the
-// sidebar is open, the sidebar folds to its rail and comes back when the panel
-// goes (FB-3, F3). The reader's own choice of sidebar is never changed by the
-// fold, and the page says what the panel needs whatever that choice is (a press on
-// the reader's own rail has to be able to stand: FB-9).
+// Opening the right panel folds the left sidebar to its rail on a desktop — the
+// list itself and an item alike, from any entry point (owner, 2026-12; FB-3,
+// F3). The panel is what the person is reading; the list stays one press away.
+// The fold is the temporary one (`setSidebarFoldNeeded`): the reader's own
+// sidebar choice is never changed, a press on the rail while the panel stays
+// keeps it open (FB-9), and it returns to the reader's state when the panel
+// goes. On a phone the panel is the drawer of its own, and nothing folds.
+// `sidebarDockWidthLimit` is the most the sidebar may take while the panel is
+// open and still leave the chat its floor (`CHAT_COLUMN_FLOOR`) and the panel
+// its minimum dock (`DOCK_MIN_WIDTH`), for the reader who opens the sidebar
+// over the panel and resizes it.
 let windowWidth = $state(browser ? window.innerWidth : 0);
-let dockPreferredWidth = $state(950);
 let sidebarNeededForPanel = $derived(
-	browser &&
-		isArtifactPanelOpen &&
-		viewportStore.tier === "desktop" &&
-		windowWidth > 0 &&
-		chatWouldBeSqueezed(dockPreferredWidth, windowWidth - $sidebarWidth),
+	sidebarFoldsForPanel(isArtifactPanelOpen, viewportStore.tier, windowWidth),
 );
 $effect(() => {
 	setSidebarFoldNeeded(
@@ -1599,6 +1595,26 @@ let activeWorkspaceDocument = $derived(
  */
 let activeArtifactId = $derived(activeWorkspaceDocument?.artifactId ?? null);
 let documentComposerDock = $state<HTMLElement | null>(null);
+/**
+ * Which foot the one composer is docked in (owner, 2026-12): the expanded
+ * desktop panel's, where it is the field and the send alone, or a phone's (and
+ * the narrow panel the same mobile shell draws), where the passage pill is the
+ * only way to see and drop the quote. The shell is the panel's own: below its
+ * 768 px breakpoint (`DocumentWorkspace`'s `DESKTOP_PREVIEW_MEDIA_QUERY`) it is
+ * the mobile one, whatever the viewport tier says. Beside the panel the
+ * composer is the chat's own and the kind is null; its pills stay there.
+ */
+const PANEL_MOBILE_PREVIEW_MAX_WIDTH = 768;
+let panelMobileSurface = $derived(
+	windowWidth > 0 && windowWidth < PANEL_MOBILE_PREVIEW_MAX_WIDTH,
+);
+let documentComposerDockKind = $derived(
+	composerDockKindFor({
+		docked: Boolean(documentComposerDock),
+		presentation: workspacePresentation,
+		mobileSurface: panelMobileSurface,
+	}),
+);
 let documentReplyPeek = $derived.by(() => {
 	if (!documentComposerDock || isSending || normalChatRuntimeActive)
 		return null;
@@ -5949,6 +5965,7 @@ function handleDrop(event: DragEvent) {
 
 			<ChatComposerPanel
 				dock={documentComposerDock}
+				dockKind={documentComposerDockKind}
 				replyPeek={documentReplyPeek}
 				onOpenChat={openChatFromDocumentPeek}
 				dropState={fileDragActive ? (fileDragRejected ? "blocked" : "ready") : undefined}
@@ -6032,7 +6049,6 @@ function handleDrop(event: DragEvent) {
 			readAloudComposer
 			allowDocumentComposer={!isConversationReadOnlyForChat && !questionOpen && !editingMessage && !isEditResendPending && incognitoChoicePending !== data.conversation.id}
 			bind:composerDock={documentComposerDock}
-			onDockPreferredChange={(width) => (dockPreferredWidth = width)}
 			documents={liveWorkspaceDocuments}
 			availableDocuments={availableWorkspaceDocumentsWithArtifacts}
 			activeDocumentId={activeWorkspaceDocumentId}
