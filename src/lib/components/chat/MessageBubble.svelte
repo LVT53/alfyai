@@ -2407,8 +2407,9 @@ function sendFollowUp(question: string) {
 
 	/* The Info panel is the kit's popover, not a tooltip (`kit/40-menus.css`,
 	 * the "Menu, popover" motion row): one `--space-xs` off the trigger,
-	 * start-aligned and anchored at the button, a fade and a small scale
-	 * (.96 to 1) over `--duration-standard`/`--ease-out`, and gone quicker
+ * start-aligned and anchored at the button, a fade and a small scale
+	 * (.96 to 1) over `--duration-emphasis`/`--ease-out` (the owner wanted the
+	 * rich panel to settle at the surrounding hover's slower pace), and gone quicker
 	 * over `--duration-micro`/`--ease-in`. Both durations are the tokens
 	 * app.css collapses for reduced motion, so a reader who asked for none
 	 * gets the same states without the movement. What it draws (surface,
@@ -2462,9 +2463,9 @@ function sendFollowUp(question: string) {
 			transform: scale(1);
 			pointer-events: auto;
 			transition:
-				opacity var(--duration-standard) var(--ease-out),
-				transform var(--duration-standard) var(--ease-out),
-				display var(--duration-standard) allow-discrete;
+				opacity var(--duration-emphasis) var(--ease-out),
+				transform var(--duration-emphasis) var(--ease-out),
+				display var(--duration-emphasis) allow-discrete;
 		}
 	}
 
@@ -2475,9 +2476,9 @@ function sendFollowUp(question: string) {
 		transform: scale(1);
 		pointer-events: auto;
 		transition:
-			opacity var(--duration-standard) var(--ease-out),
-			transform var(--duration-standard) var(--ease-out),
-			display var(--duration-standard) allow-discrete;
+			opacity var(--duration-emphasis) var(--ease-out),
+			transform var(--duration-emphasis) var(--ease-out),
+			display var(--duration-emphasis) allow-discrete;
 	}
 
 	/* Workspaces Slice E — the "Project files" row points at the Sources panel

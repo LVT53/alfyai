@@ -19,18 +19,16 @@ import {
 // truncates before the label, and the thumbnail that falls back rather than
 // leaving a broken image in the pill.
 
-describe("composerChipTint — two tints, not eight", () => {
-	it("tints only the two kinds that change how the turn RUNS", () => {
+describe("composerChipTint — the 3.0 source accents", () => {
+	it("gives a skill and a web source the accent, Atlas its warning", () => {
 		expect(composerChipTint("skill")).toBe("accent");
+		expect(composerChipTint("web")).toBe("accent");
 		expect(composerChipTint("atlas")).toBe("warning");
 	});
 
-	// The owner's amendment to the board: web search is rare now that only an
-	// explicit /web sets it, so it is material like an attachment. If this
-	// flips back to a tint, it is a decision, not a drive-by.
-	it("leaves web search neutral, like everything else you attach or quote", () => {
+	// Material stays neutral; only the source/behaviour kinds carry a tint.
+	it("leaves attachments, pictures, quotes and library links neutral", () => {
 		for (const kind of [
-			"web",
 			"file",
 			"image",
 			"quote",

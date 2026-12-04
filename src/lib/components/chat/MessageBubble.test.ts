@@ -3453,10 +3453,10 @@ describe("MessageBubble", () => {
 				expect(body).toMatch(/display:\s*block/);
 				expect(body).toMatch(/transform:\s*scale\(1\)/);
 				expect(body).toMatch(
-					/opacity var\(--duration-standard\) var\(--ease-out\)/,
+					/opacity var\(--duration-emphasis\) var\(--ease-out\)/,
 				);
 				expect(body).toMatch(
-					/transform var\(--duration-standard\) var\(--ease-out\)/,
+					/transform var\(--duration-emphasis\) var\(--ease-out\)/,
 				);
 			}
 			// It starts at .96 and the hidden state shrinks to .98, as the kit's
@@ -4174,8 +4174,8 @@ describe("MessageBubble", () => {
 
 			const chip = screen.getByTestId("message-provenance-web");
 			expect(chip.dataset.chipSize).toBe("message");
-			// Owner amendment to the board: web search is neutral, not blue.
-			expect(chip.dataset.chipTint).toBe("neutral");
+			// 3.0: the web source pill carries the accent, like the skill chip.
+			expect(chip.dataset.chipTint).toBe("accent");
 			expect(chip.querySelector("button")).toBeNull();
 		});
 

@@ -7,11 +7,11 @@
 // two kinds that change how the turn RUNS — a 7% tint. Nothing else: not the
 // shape, not the radius, not an uppercase eyebrow.
 //
-// Tints, after the owner's amendment to the board: web search is rare now
-// (only an explicit `/web` sets it), so it is material like everything else
-// and carries NO tint. That leaves exactly two:
+// Tints in 3.0: web search is a source indicator and carries the accent, like
+// a skill. Atlas keeps the warning tint. Everything else is material:
 //
 //   skill  -> --accent    (the turn runs someone's instructions)
+//   web    -> --accent    (the source pill follows the 3.0 accent scheme)
 //   atlas  -> --warning   (the slow, billable one)
 //
 // Attachments, images, quotes, linked Library documents and a queued message
@@ -43,6 +43,7 @@ export type ComposerChipTint = "accent" | "warning" | "neutral";
  */
 export function composerChipTint(kind: ComposerChipKind): ComposerChipTint {
 	if (kind === "skill") return "accent";
+	if (kind === "web") return "accent";
 	if (kind === "atlas") return "warning";
 	return "neutral";
 }

@@ -485,7 +485,7 @@ function openDocument(item: MessageEvidenceItem) {
 					<TypeIcon
 						size={13}
 						strokeWidth={1.8}
-						class="evidence-type-icon"
+						class="evidence-type-icon evidence-type-icon--web"
 						aria-hidden="true"
 					/>
 				</span>
@@ -572,6 +572,12 @@ function openDocument(item: MessageEvidenceItem) {
 		color: var(--text-primary);
 	}
 
+	/* The open Sources tab carries the accent with its book. */
+	.evidence-toggle[aria-expanded="true"] .evidence-label,
+	.evidence-toggle[aria-expanded="true"] .chevron {
+		color: var(--accent-text);
+	}
+
 	.evidence-summary-line {
 		font-size: var(--text-xs);
 		color: var(--text-muted);
@@ -610,6 +616,10 @@ function openDocument(item: MessageEvidenceItem) {
 	.evidence-group--cited {
 		border-left: 2px solid var(--accent);
 		padding-left: 0.6rem;
+	}
+
+	.evidence-group--cited .evidence-group-title {
+		color: var(--accent-text);
 	}
 
 	.evidence-group--reference,
@@ -706,6 +716,11 @@ function openDocument(item: MessageEvidenceItem) {
 	.evidence-type-icon {
 		color: var(--icon-muted);
 		flex-shrink: 0;
+	}
+
+	/* A web source carries the 3.0 accent, like its provenance pill. */
+	.evidence-type-icon--web {
+		color: var(--accent);
 	}
 
 	.evidence-type-icon-stack {
