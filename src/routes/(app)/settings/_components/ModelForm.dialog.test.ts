@@ -101,6 +101,34 @@ describe("ModelForm as a dialog: how it closes", () => {
 	});
 });
 
+// The panel's width is a Tailwind class on the shell, and the project's
+// spacing scale is named xs/sm/md/lg/xl/2xl (tailwind.config.ts), which are
+// also Tailwind's size names: `max-w-xl` is therefore `max-width:
+// var(--space-xl)`, 32px, not 36rem. The editor opened as a 50px sliver with
+// its form squeezed to nothing. Only an arbitrary value says what it means.
+describe("ModelForm's panel width", () => {
+	it("is a width in rem or px, not a name the spacing scale also owns", () => {
+		renderForm();
+
+		const classes = screen
+			.getByRole("dialog", { name: "Edit Model" })
+			.className.split(/\s+/);
+
+		expect(
+			classes.filter((name) => /^max-w-(xs|sm|md|lg|\d?xl)$/.test(name)),
+		).toEqual([]);
+		const widths = classes.filter((name) =>
+			/^max-w-\[[\d.]+(rem|px)\]$/.test(name),
+		);
+		expect(widths).toHaveLength(1);
+		// A form with a pricing table does not fit in less than 30rem.
+		const [, amount, unit] = widths[0].match(/\[([\d.]+)(rem|px)\]/) ?? [];
+		expect(Number(amount) * (unit === "rem" ? 16 : 1)).toBeGreaterThanOrEqual(
+			480,
+		);
+	});
+});
+
 describe("ModelForm among other dialogs", () => {
 	it("sits on the open-dialog stack while it is mounted", () => {
 		expect(hasOpenDialog()).toBe(false);

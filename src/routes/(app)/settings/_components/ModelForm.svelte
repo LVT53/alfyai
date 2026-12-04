@@ -536,7 +536,7 @@ async function handleSavePriceWindows() {
 <DialogShell
 	title={isCreate ? $t('admin.addModel') : $t('admin.editModel')}
 	{onClose}
-	maxWidthClass="max-w-xl"
+	maxWidthClass="max-w-[36rem]"
 	fixedHeader
 	scrollPanel
 	showClose

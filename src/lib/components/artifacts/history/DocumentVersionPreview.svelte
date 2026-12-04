@@ -272,7 +272,7 @@ const tone = $derived(
 			</button>
 		</div>
 	{:else if status === 'loading' && items.length === 0}
-		<div class="mx-auto max-w-2xl p-6" aria-hidden="true">
+		<div class="mx-auto max-w-[42rem] p-6" aria-hidden="true">
 			<span class="skeleton skeleton-line"></span>
 			<span class="skeleton skeleton-line" style:--w="40%"></span>
 			<span class="skeleton skeleton-line"></span>

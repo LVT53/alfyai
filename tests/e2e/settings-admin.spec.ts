@@ -20,6 +20,7 @@ import {
 	openAdministration,
 	selectAdministrationSection,
 	TEST_PASSWORD,
+	waitForStableBoundingBox,
 } from "./helpers";
 import {
 	comfyRequests,
@@ -404,6 +405,24 @@ test.describe("Admin model form dialog", () => {
 
 	test.afterEach(async () => {
 		await db.delete(providers).where(eq(providers.id, providerId));
+	});
+
+	// The width is a Tailwind class on the shell, and a name like `max-w-xl`
+	// reads the project's own spacing token (32px) instead of 36rem: the editor
+	// opened 50px wide with its fields squeezed out of sight. Only a measure in
+	// a real browser can see that; visibility and focus pass either way.
+	test("opens wide enough to use, with its fields at a readable width", async ({
+		page,
+	}) => {
+		await page.getByRole("button", { name: `Edit ${modelName}` }).click();
+		const form = page.getByRole("dialog", { name: "Edit Model" });
+		await expect(form).toBeVisible();
+		await waitForStableBoundingBox(form);
+
+		const panel = await form.boundingBox();
+		expect(panel?.width).toBeGreaterThanOrEqual(480);
+		const field = await form.locator("#model-form-display-name").boundingBox();
+		expect(field?.width).toBeGreaterThanOrEqual(200);
 	});
 
 	test("one Escape in the icon crop closes the crop and leaves the form and its unsaved edit", async ({
