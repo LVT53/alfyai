@@ -18,6 +18,7 @@ import type {
 } from "$lib/memory-types";
 import MemorySubjectEntry from "./MemorySubjectEntry.svelte";
 import { subjectWordKey } from "./memory-subject-words";
+import { formatCountBadge } from "$lib/utils/format";
 let {
 	scope,
 	subject,
@@ -82,18 +83,23 @@ function toggle() {
 onDestroy(() => abort?.abort());
 </script>
 <div class="memory-earlier-fold" data-testid="memory-earlier-fold">
- <button type="button" class="list-main memory-earlier-row" aria-expanded={open} aria-controls={listId} onclick={toggle}>
-  <ChevronRight size={14} strokeWidth={2} class={open ? "memory-earlier-caret memory-earlier-caret-open" : "memory-earlier-caret"} aria-hidden="true"/>
-  <span class="memory-earlier-copy"><span class="memory-earlier-title">{$t("memorySubjects.earlierIn", { subject: $t(subjectWordKey(subject)) })} · {count}</span> {#if !open && preview.length}<span class="memory-earlier-preview">{preview.join(", ")}</span>{/if}</span>
- </button>
+ <div class="list-row">
+  <button type="button" class="list-main memory-earlier-row" aria-expanded={open} aria-controls={listId} onclick={toggle}>
+   <ChevronRight size={14} strokeWidth={2} class={open ? "memory-earlier-caret memory-earlier-caret-open icon--muted" : "memory-earlier-caret icon--muted"} aria-hidden="true"/>
+   <span class="list-text">
+    <span class="list-title">{$t("memorySubjects.earlierIn", { subject: $t(subjectWordKey(subject)) })} · {formatCountBadge(count)}</span>
+    {#if !open && preview.length}<span class="list-snip clamp memory-earlier-copy">{preview.join(", ")}</span>{/if}
+   </span>
+  </button>
+ </div>
  {#if open}
   <div id={listId} class="memory-earlier-entries">
    {#if failed}<p class="memory-description">{$t("memoryNew.loadFailed")}</p>
-   {:else if !page}<p class="memory-description" role="status">{$t("memoryNew.loading")}</p>
+   {:else if !page}<p class="memory-status" role="status">{$t("memoryNew.loading")}</p>
    {:else}
-    <ul class="memory-entries">{#each page.entries as entry (entry.ref.rowId)}<li><MemorySubjectEntry {entry} onOpen={onOpenEntry}/></li>{/each}</ul>
-    {#if moreFailed}<div class="memory-more"><p class="memory-description" role="alert">{$t("memoryNew.loadFailed")}</p><button type="button" class="btn-secondary btn-sm btn-touch memory-button" disabled={loading} onclick={() => void load({ pages: pagesShown + 1 })}>{$t("memorySubjects.tryAgain")}</button></div>
-    {:else if page.nextCursor}<div class="memory-more"><button type="button" class="btn-secondary btn-sm btn-touch memory-button" disabled={loading} onclick={() => void load({ cursor: page?.nextCursor ?? undefined })}>{$t("memoryNew.more")}</button></div>{/if}
+    <ul class="list memory-entries" data-kit>{#each page.entries as entry (entry.ref.rowId)}<li class="list-row"><MemorySubjectEntry {entry} onOpen={onOpenEntry}/></li>{/each}</ul>
+    {#if moreFailed}<div class="memory-status" role="alert"><p>{$t("memoryNew.loadFailed")}</p><button type="button" class="btn-secondary btn-sm" disabled={loading} onclick={() => void load({ pages: pagesShown + 1 })}>{$t("memorySubjects.tryAgain")}</button></div>
+    {:else if page.nextCursor}<div class="list-more"><button type="button" class="btn-ghost btn-sm" disabled={loading} onclick={() => void load({ cursor: page?.nextCursor ?? undefined })}>{$t("memoryNew.more")}</button></div>{/if}
    {/if}
   </div>
  {/if}

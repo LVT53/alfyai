@@ -31,15 +31,17 @@ const whenWords = $derived(
 );
 </script>
 <button type="button" class="list-main memory-entry" data-memory-row={entry.ref.rowId} onclick={(event) => onOpen(entry, event.currentTarget)}>
- <span class="memory-entry-text">{entry.text}</span>
- {#each entry.earlierStates as state, index (index)}
-  {@const stateDate = monthAndYear(state.saidAt, new Date(), $uiLanguage)}
-  <span class="memory-entry-earlier">{stateDate ? $t("memorySubjects.earlierState", { text: state.text, when: stateDate }) : $t("memorySubjects.earlierStateUndated", { text: state.text })}</span>
- {/each}
- <span class="memory-entry-meta">
-  {#if showSubject}<span>{$t(subjectWordKey(entry.subject))}</span>{/if}
-  {#if whenWords}<span>{$t("memorySubjects.lastMentioned", { when: whenWords })}</span>{/if}
-  {#if entry.kind === "ongoing" && entry.timeState === "current"}<span class="chip chip--tint" data-kit>{$t("memorySubjects.active")}</span>
-  {:else if entry.timeState === "quiet" && entry.quietWeeks !== null}<span class="chip" data-kit>{$t("memorySubjects.quiet", { weeks: entry.quietWeeks })}</span>{/if}
+ <span class="list-text">
+  <span class="list-title list-title--wrap">{entry.text}</span>
+  {#each entry.earlierStates as state, index (index)}
+   {@const stateDate = monthAndYear(state.saidAt, new Date(), $uiLanguage)}
+   <span class="list-meta list-meta--wrap memory-entry-earlier">{stateDate ? $t("memorySubjects.earlierState", { text: state.text, when: stateDate }) : $t("memorySubjects.earlierStateUndated", { text: state.text })}</span>
+  {/each}
+  <span class="list-meta list-meta--wrap memory-entry-meta">
+   {#if showSubject}<span>{$t(subjectWordKey(entry.subject))}</span>{/if}
+   {#if whenWords}<span>{$t("memorySubjects.lastMentioned", { when: whenWords })}</span>{/if}
+   {#if entry.kind === "ongoing" && entry.timeState === "current"}<span class="chip chip--status chip--accent">{$t("memorySubjects.active")}</span>
+   {:else if entry.timeState === "quiet" && entry.quietWeeks !== null}<span class="chip chip--status">{$t("memorySubjects.quiet", { weeks: entry.quietWeeks })}</span>{/if}
+  </span>
  </span>
 </button>

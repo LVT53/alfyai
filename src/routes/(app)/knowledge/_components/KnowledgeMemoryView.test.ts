@@ -1374,4 +1374,155 @@ describe("the subject index (layout C)", () => {
 			expect(screen.getByText("First page entry g2.")).toBeTruthy();
 		});
 	});
+
+	// The 3.0 refresh: the tab draws the kit's list rows and type roles, and a
+	// row's classes say nothing about whether a subject is open, so opening one
+	// cannot restyle the rail (jsdom cannot measure the box; the browser checks
+	// the geometry, and these hold the markup contract that keeps it stable).
+	describe("the kit's row roles", () => {
+		const rowClasses = () =>
+			[...document.querySelectorAll<HTMLElement>(".memory-subject-row")].map(
+				(row) => row.className,
+			);
+
+		it("keeps every subject row an identical kit row when the pane opens", async () => {
+			render(KnowledgeMemoryView, { memoryEnabled: true, layout: "subjects" });
+			await screen.findByRole("button", { name: /Projects/ });
+			const before = rowClasses();
+			expect(before.length).toBeGreaterThan(0);
+			for (const row of document.querySelectorAll<HTMLElement>(
+				".memory-subject-row",
+			)) {
+				// The one anatomy: a row wraps the button, the text is a column,
+				// the preview is the kit's two-line clamp and the count its time.
+				expect(row.parentElement?.classList.contains("list-row")).toBe(true);
+				expect(row.querySelector(":scope > .list-text")).toBeTruthy();
+				expect(row.querySelector(".list-text > .list-title")).toBeTruthy();
+				expect(
+					row
+						.querySelector(".memory-subject-preview")
+						?.classList.contains("clamp"),
+				).toBe(true);
+				expect(
+					row
+						.querySelector(".memory-subject-count")
+						?.classList.contains("list-time"),
+				).toBe(true);
+			}
+			// The Earlier row's preview keeps the class (and two-line clamp) the
+			// end-to-end spec measures.
+			expect(
+				document
+					.querySelector(".memory-index-earlier .memory-earlier-copy")
+					?.classList.contains("clamp"),
+			).toBe(true);
+
+			await fireEvent.click(
+				await screen.findByRole("button", { name: /Projects/ }),
+			);
+			await screen.findByTestId("memory-subject-pane");
+			expect(
+				screen
+					.getByTestId("memory-subjects")
+					.classList.contains("memory-subjects-has-subject"),
+			).toBe(true);
+			// The open pane changes the grid, not the rows: same classes, and the
+			// two-line preview is still there to keep the row's height.
+			expect(rowClasses()).toEqual(before);
+			expect(document.querySelectorAll(".memory-subject-preview")).toHaveLength(
+				before.length,
+			);
+			for (const row of document.querySelectorAll<HTMLElement>(
+				".memory-subject-row",
+			))
+				expect(row.classList.contains("memory-subjects-has-subject")).toBe(
+					false,
+				);
+		});
+
+		it("puts an entry's words and meta in the kit's text column, at the row's left edge", async () => {
+			render(KnowledgeMemoryView, { memoryEnabled: true, layout: "subjects" });
+			await fireEvent.click(
+				await screen.findByRole("button", { name: /Projects/ }),
+			);
+			const pane = await screen.findByTestId("memory-subject-pane");
+			const entry = within(pane).getByRole("button", {
+				name: /You own a green/,
+			});
+			expect(entry.classList.contains("list-main")).toBe(true);
+			expect(entry.classList.contains("memory-entry")).toBe(true);
+			// One child, the column: no auto-width sibling for .list-main's
+			// align-items:center to centre (which put "Last mentioned" mid-row).
+			const children = [...entry.children];
+			expect(children).toHaveLength(1);
+			const text = children[0] as HTMLElement;
+			expect(text.classList.contains("list-text")).toBe(true);
+			const meta = entry.querySelector(".memory-entry-meta");
+			expect(meta?.classList.contains("list-meta")).toBe(true);
+			expect(meta?.classList.contains("list-meta--wrap")).toBe(true);
+			expect(meta?.closest(".list-text")).toBe(text);
+			expect(meta?.textContent).toContain("Last mentioned today");
+			expect(entry.querySelector(":scope > .memory-entry-meta")).toBeNull();
+			// A status word, in the kit's chip, not a tint invented here.
+			expect(meta?.querySelector(".chip.chip--status")).toBeTruthy();
+			expect(document.querySelector(".chip--tint")).toBeNull();
+		});
+
+		it("draws the remembered count as a section head, an empty result and More as the kit's", async () => {
+			render(KnowledgeMemoryView, { memoryEnabled: true, layout: "subjects" });
+			await fireEvent.input(await screen.findByRole("searchbox"), {
+				target: { value: "kayak" },
+			});
+			await waitFor(() =>
+				expect(api.fetchMemoryPage).toHaveBeenLastCalledWith(
+					expect.objectContaining({ query: "kayak" }),
+					expect.anything(),
+				),
+			);
+			const head = document.querySelector(".section-head");
+			expect(head?.querySelector(".section-title")?.textContent).toBe(
+				"Remembered",
+			);
+			expect(head?.querySelector(".section-count")?.textContent).toBe("1");
+			expect(document.querySelector(".memory-list-caption")).toBeNull();
+			expect(
+				document
+					.querySelector(".memory-row")
+					?.parentElement?.classList.contains("list-row"),
+			).toBe(true);
+		});
+
+		it("shows an empty search as the kit's empty state and its More as the kit's list-more", async () => {
+			api.fetchMemoryPage.mockResolvedValue({
+				...page,
+				rows: [],
+				total: 0,
+				nextCursor: null,
+			});
+			render(KnowledgeMemoryView, { memoryEnabled: true, layout: "subjects" });
+			await fireEvent.input(await screen.findByRole("searchbox"), {
+				target: { value: "nothing" },
+			});
+			await waitFor(() =>
+				expect(document.querySelector(".empty[data-kit]")).toBeTruthy(),
+			);
+			const empty = document.querySelector(".empty[data-kit]");
+			expect(empty?.querySelector(".empty-title")?.textContent).toBe(
+				"No matching memories",
+			);
+			expect(
+				empty?.querySelector(".empty-actions button")?.textContent,
+			).toContain("Clear search");
+			expect(document.querySelector(".memory-empty")).toBeNull();
+
+			api.fetchMemoryPage.mockResolvedValue({ ...page, nextCursor: "more" });
+			await fireEvent.input(screen.getByRole("searchbox"), {
+				target: { value: "kayak" },
+			});
+			await waitFor(() =>
+				expect(document.querySelector(".list-more .btn-ghost")).toBeTruthy(),
+			);
+			expect(document.querySelector(".memory-more")).toBeNull();
+		});
+	});
 });

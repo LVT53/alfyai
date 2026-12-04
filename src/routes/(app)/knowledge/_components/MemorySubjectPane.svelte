@@ -44,11 +44,11 @@ const headingId = $props.id();
  <button type="button" class="btn-ghost btn-sm btn-touch memory-subject-back" data-memory-subject-back aria-label={$t("memorySubjects.backLabel")} onclick={onBack}><ChevronLeft size={16} strokeWidth={1.8} aria-hidden="true"/>{$t("memorySubjects.back")}</button>
  <h3 id={headingId} class="memory-subject-title" tabindex="-1" data-memory-subject-heading>{$t(subjectWordKey(subject))}</h3>
  {#if failed && !page}<p class="memory-description">{$t("memoryNew.loadFailed")}</p>
- {:else if !page}<p class="memory-description" role="status">{$t("memoryNew.loading")}</p>
+ {:else if !page}<p class="memory-status" role="status">{$t("memoryNew.loading")}</p>
  {:else}
   {#if page.entries.length}
-   <ul class="memory-entries">{#each page.entries as entry (entry.ref.rowId)}<li><MemorySubjectEntry {entry} showSubject={subject === "all"} onOpen={onOpenEntry}/></li>{/each}</ul>
-   {#if page.nextCursor}<div class="memory-more"><button type="button" class="btn-secondary btn-sm btn-touch memory-button" disabled={loading} onclick={onMore}>{$t("memoryNew.more")}</button></div>{/if}
+   <ul class="list memory-entries" data-kit>{#each page.entries as entry (entry.ref.rowId)}<li class="list-row"><MemorySubjectEntry {entry} showSubject={subject === "all"} onOpen={onOpenEntry}/></li>{/each}</ul>
+   {#if page.nextCursor}<div class="list-more"><button type="button" class="btn-ghost btn-sm" disabled={loading} onclick={onMore}>{$t("memoryNew.more")}</button></div>{/if}
   {:else}<p class="memory-description">{$t("memorySubjects.nothingCurrent")}</p>{/if}
  {/if}
  {#if subject !== "all" && summary && summary.earlierCount > 0}

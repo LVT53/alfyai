@@ -6,7 +6,7 @@
  * what it was written from, Rewrite and Done. Closing it while it is written
  * leaves the writing to finish on the server, so it is there next time.
  */
-import { LoaderCircle, Sparkle, X } from "@lucide/svelte";
+import { Sparkle, X } from "@lucide/svelte";
 import { onMount } from "svelte";
 import {
 	fetchMemoryOverview,
@@ -14,6 +14,7 @@ import {
 } from "$lib/client/api/memory";
 import { ApiError } from "$lib/client/api/http";
 import DialogShell from "$lib/components/ui/DialogShell.svelte";
+import Spinner from "$lib/components/ui/Spinner.svelte";
 import { t } from "$lib/i18n";
 import type { MemoryOverview, MemoryScope } from "$lib/memory-types";
 import { uiLanguage } from "$lib/stores/settings";
@@ -109,21 +110,21 @@ const footnote = $derived.by(() => {
 <DialogShell {title} titleVisuallyHidden {onClose} maxWidthClass="max-w-[640px]" phonePresentation="sheet">
  <div class="memory-overview-sheet" data-testid="memory-overview-sheet" aria-busy={phase === "loading" || phase === "writing"}>
   <div class="memory-overview-sheet-head">
-   <span class="memory-overview-mark"><Sparkle size={16} strokeWidth={1.8} aria-hidden="true"/></span>
+   <span class="tile tile--accent" data-kit><Sparkle size={18} strokeWidth={1.75} aria-hidden="true"/></span>
    <span class="memory-overview-sheet-title" aria-hidden="true">{title}</span>
    <button type="button" class="btn-icon btn-touch memory-overview-close" aria-label={$t("common.close")} onclick={onClose}><X size={20} strokeWidth={1.8} aria-hidden="true"/></button>
   </div>
   {#if phase === "writing"}
    <div class="memory-overview-writing" role="status">
-    <LoaderCircle size={28} strokeWidth={2} class="memory-overview-spinner" aria-hidden="true"/>
+    <Spinner size={24} class="memory-overview-spinner" />
     <p class="memory-overview-writing-title">{$t("memorySubjects.writing")}</p>
     {#if count > 0}<p class="memory-overview-writing-from">{$t("memorySubjects.writingFrom", { count })}</p>{/if}
    </div>
   {/if}
   {#if phase === "loading" || phase === "writing"}
-   <div class="memory-overview-skeleton" aria-hidden="true"><span></span><span></span><span></span></div>
+   <div class="memory-overview-skeleton" aria-hidden="true"><span class="skeleton skeleton-line" style="--w: 92%"></span><span class="skeleton skeleton-line" style="--w: 82%"></span><span class="skeleton skeleton-line" style="--w: 64%"></span></div>
   {:else if phase === "written" && overview?.text}
-   <p class="memory-overview-text" data-memory-overview-text>{overview.text}</p>
+   <p class="memory-prose memory-overview-text" data-memory-overview-text>{overview.text}</p>
    <p class="memory-overview-footnote">{footnote}</p>
    <div class="memory-overview-actions"><button type="button" class="btn-secondary memory-overview-action" onclick={() => void write(true)}>{$t("memorySubjects.rewrite")}</button><button type="button" class="btn-primary memory-overview-action" onclick={onClose}>{$t("memorySubjects.done")}</button></div>
   {:else if phase === "failed"}
@@ -133,23 +134,84 @@ const footnote = $derived.by(() => {
  </div>
 </DialogShell>
 <style>
-.memory-overview-sheet{font-family:var(--font-sans);color:var(--text-primary)}
-.memory-overview-sheet-head{display:flex;align-items:center;gap:14px;margin-bottom:18px}
-.memory-overview-mark{display:inline-flex;flex:none;align-items:center;justify-content:center;width:40px;height:40px;border-radius:var(--radius-md);background:var(--accent-tint);color:var(--accent-text)}
-.memory-overview-sheet-title{flex:1;min-width:0;font-size:20px;font-weight:600;line-height:1.35}
-.memory-overview-close{flex:none;margin-right:-8px}
-.memory-overview-writing{display:flex;flex-direction:column;align-items:center;gap:6px;padding:20px 0 8px;text-align:center}
-:global(.memory-overview-spinner){color:var(--accent);animation:memory-overview-spin 1s linear infinite;margin-bottom:10px}
-@media (prefers-reduced-motion:reduce){:global(.memory-overview-spinner){animation:none}}
-@keyframes memory-overview-spin{to{transform:rotate(360deg)}}
-.memory-overview-writing-title{margin:0;font-size:17px;font-weight:600}
-.memory-overview-writing-from{margin:0;font-size:15px;color:var(--text-muted)}
-.memory-overview-skeleton{display:flex;flex-direction:column;gap:12px;padding:24px 0 8px}
-.memory-overview-skeleton span{display:block;height:14px;border-radius:var(--radius-full);background:color-mix(in srgb,var(--text-primary) 7%,transparent)}
-.memory-overview-skeleton span:nth-child(1){width:92%}.memory-overview-skeleton span:nth-child(2){width:82%}.memory-overview-skeleton span:nth-child(3){width:64%}
-.memory-overview-text{margin:0;font-size:17px;line-height:1.7;overflow-wrap:anywhere}
-.memory-overview-footnote{margin:16px 0 0;font-size:14px;line-height:1.55;color:var(--text-muted)}
-.memory-overview-failed{margin:0;font-size:15px;line-height:1.55}
-.memory-overview-actions{display:flex;justify-content:flex-end;gap:12px;margin-top:24px}
-@media (max-width:639.98px){.memory-overview-actions{justify-content:stretch}.memory-overview-action{flex:1}}
+.memory-overview-sheet {
+	color: var(--text-primary);
+}
+.memory-overview-sheet-head {
+	display: flex;
+	align-items: center;
+	gap: var(--space-md);
+	margin-bottom: var(--space-md);
+}
+.memory-overview-sheet-title {
+	flex: 1;
+	min-width: 0;
+	font-size: var(--text-lg);
+	font-weight: 600;
+	line-height: 1.3;
+	overflow-wrap: anywhere;
+}
+.memory-overview-close {
+	flex: none;
+	margin-inline-end: calc(-1 * var(--space-sm));
+}
+.memory-overview-writing {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--space-xs);
+	padding: var(--space-md) 0 var(--space-sm);
+	text-align: center;
+}
+:global(.memory-overview-spinner) {
+	margin-bottom: var(--space-sm);
+	color: var(--accent);
+}
+@media (prefers-reduced-motion: reduce) {
+	:global(.memory-overview-spinner) {
+		animation: none;
+	}
+}
+.memory-overview-writing-title {
+	font-size: var(--text-base);
+	font-weight: 600;
+	line-height: 1.3;
+}
+.memory-overview-writing-from {
+	font-size: var(--text-sm);
+	line-height: 1.5;
+	color: var(--text-muted);
+}
+.memory-overview-skeleton {
+	display: flex;
+	flex-direction: column;
+	padding: var(--space-lg) 0 var(--space-sm);
+}
+.memory-overview-text {
+	margin: 0;
+}
+.memory-overview-footnote {
+	margin-top: var(--space-md);
+	font-size: var(--text-sm);
+	line-height: 1.5;
+	color: var(--text-muted);
+}
+.memory-overview-failed {
+	font-size: var(--text-sm);
+	line-height: 1.6;
+}
+.memory-overview-actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: var(--space-sm);
+	margin-top: var(--space-lg);
+}
+@media (max-width: 639.98px) {
+	.memory-overview-actions {
+		justify-content: stretch;
+	}
+	.memory-overview-action {
+		flex: 1;
+	}
+}
 </style>

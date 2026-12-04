@@ -44,6 +44,20 @@
 .list-main:not(.list-main--static):active {
 	background-color: var(--surface-hover);
 }
+/* the open item of a list that works like a nav beside its pane (a Memory
+   subject): the soft fill stays while the pointer is over it too */
+.list-main[aria-current="true"],
+.list-main[aria-current="true"]:hover,
+.list-main[aria-current="true"]:active {
+	background-color: var(--surface-selected);
+}
+/* Muted subtext on the selected fill needs the stronger mix: --text-muted on
+   --surface-selected is 4.35:1 in the light theme, under AA's 4.5:1 for the
+   small row text. The same rule keeps a selected row's preview and count
+   readable in both themes. */
+.list-main[aria-current="true"] :is(.list-snip, .list-meta, .list-time) {
+	color: color-mix(in srgb, var(--text-muted) 72%, var(--text-primary));
+}
 .list-lead {
 	display: grid;
 	flex: none;
@@ -84,6 +98,26 @@
 	font-size: 0.75rem;
 	line-height: 1.4;
 	color: var(--text-muted);
+}
+/* a row title that shows all its words: prose in a row (a remembered
+   statement), where an ellipsis would hide what the row is for */
+.list-title--wrap {
+	overflow: visible;
+	text-overflow: clip;
+	white-space: normal;
+	hyphens: auto;
+	overflow-wrap: anywhere;
+}
+/* a meta line of parts (a subject, when it was last mentioned, a status chip)
+   that stays on one line and wraps as a whole when the column is narrow */
+.list-meta--wrap {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0 var(--space-sm);
+	overflow: visible;
+	text-overflow: clip;
+	white-space: normal;
 }
 .list-muted-on-fill {
 	color: color-mix(in srgb, var(--text-muted) 80%, var(--text-primary));
@@ -574,6 +608,48 @@ button.media-thumb--zoom {
 /* a read-only row: no wash and no pointer (a list of things you cannot open) */
 .list-main--static {
 	cursor: default;
+}
+/* A compact navigation row: the chat scroller lists turns with one --text-sm
+   line, a tight 5px 9px, and the row the reader is on in the accent. --row-h
+   sets its height; 30px is one 20px line plus the padding. The hover wash and
+   the focus ring stay the base list-main's, so the row needs no local styling. */
+.list-main--nav {
+	display: block;
+	width: 100%;
+	min-height: var(--row-h, 30px);
+	padding: 5px 9px;
+	overflow: hidden;
+	color: var(--text-muted);
+	font-family: var(--font-sans);
+	font-size: var(--text-sm);
+	line-height: 20px;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	transition:
+		background-color var(--duration-micro) var(--ease-out),
+		color var(--duration-micro) var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+	.list-main--nav:not(.list-main--static):hover {
+		color: var(--text-primary);
+	}
+}
+.list-main--nav:not(.list-main--static):active {
+	color: var(--text-primary);
+}
+/* the row the reader is on: the accent and a bold line, in every state */
+.list-main--nav[aria-current="true"],
+.list-main--nav[aria-current="true"]:hover {
+	color: var(--accent-text);
+	font-weight: 700;
+}
+/* The same row at touch size, for the capsule's sheet (the chat scroller in a
+   narrow chat): 44px through --row-h, one --text-base line, and the sheet's
+   own 12px above and below. */
+.list-main--nav-lg {
+	--row-h: 44px;
+	padding: 12px var(--space-sm);
+	font-size: var(--text-base);
 }
 /* a compact row: 52px (--row-h still overrides), 6px above and below, square corners so it sits flush inside a card */
 .list-row--compact > .list-main {
