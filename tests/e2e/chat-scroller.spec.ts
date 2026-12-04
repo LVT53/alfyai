@@ -120,6 +120,14 @@ test.describe("Chat Scroller", () => {
 		await expect(list).toBeVisible();
 		const current = list.locator('[aria-current="true"]');
 		await expect(current).toHaveCount(1);
+		// The kit's compact navigation row: one --text-sm line with 5px above
+		// and below (30px), never the generic 56px list row the kit sweep left
+		// behind. A roomy row is what the owner saw as "oversized way too big".
+		const currentBox = await current.boundingBox();
+		expect(
+			currentBox?.height ?? Number.POSITIVE_INFINITY,
+		).toBeGreaterThanOrEqual(28);
+		expect(currentBox?.height ?? Number.POSITIVE_INFINITY).toBeLessThan(40);
 		await expect
 			.poll(async () => {
 				const listBox = await list.boundingBox();
@@ -239,6 +247,14 @@ test.describe("Chat Scroller", () => {
 			await expect(
 				sheet.locator('[data-testid="jump-rail-row"][aria-current="true"]'),
 			).toBeInViewport();
+
+			// The sheet keeps the old 44px touch row, not the generic 56px one.
+			const sheetRowBox = await sheet
+				.getByTestId("jump-rail-row")
+				.nth(5)
+				.boundingBox();
+			expect(sheetRowBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+			expect(sheetRowBox?.height ?? Number.POSITIVE_INFINITY).toBeLessThan(50);
 
 			// A row jumps and closes it. A middle row, so the message can reach
 			// the reading area's top rather than being clamped at the list's end.

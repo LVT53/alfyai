@@ -314,7 +314,8 @@ function jump(id: string) {
 	{#each turns as turn, i (turn.id)}
 		<button
 			type="button"
-			class="list-main jr-row"
+			class="list-main list-main--nav"
+			class:list-main--nav-lg={inSheet}
 			data-testid="jump-rail-row"
 			data-jump-row=""
 			data-current={turn.id === activeId ? "" : undefined}
@@ -417,15 +418,6 @@ function jump(id: string) {
 		to {
 			opacity: 1;
 		}
-	}
-
-	/* A row reads as a ToolActivityRow: one quiet line that fills on hover. */
-	.jr-row {
-		display: block;
-		width: 100%;
-		text-align: left;
-		white-space: nowrap;
-		text-overflow: ellipsis;
 	}
 
 	/* Narrow chat: one capsule, only once the reader has left the bottom. */

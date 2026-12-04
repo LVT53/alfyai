@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+// @always-run: exercises file or process inputs outside Vitest’s import graph.
+import { readFileSync } from "node:fs";
 import {
 	fireEvent,
 	render,
@@ -6,6 +8,7 @@ import {
 	waitFor,
 	within,
 } from "@testing-library/svelte";
+import { parse } from "postcss";
 import { tick } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatMessage } from "$lib/server/services/messages-types";
@@ -56,6 +59,23 @@ function nav() {
 
 function rows() {
 	return screen.queryAllByTestId("jump-rail-row");
+}
+
+/**
+ * The declarations of one rule in the kit's list owner. jsdom cannot measure
+ * the rows, so the test reads the owner's source: the compact row's metrics
+ * and the accent on the current one have to live there and nowhere else.
+ */
+function kitDeclarations(selector: string) {
+	const sheet = parse(readFileSync("src/lib/styles/kit/80-lists.css", "utf8"));
+	const declarations: Record<string, string> = {};
+	sheet.walkRules((rule) => {
+		if (!rule.selectors.includes(selector)) return;
+		rule.walkDecls((declaration) => {
+			declarations[declaration.prop] = declaration.value;
+		});
+	});
+	return declarations;
 }
 
 describe("ConversationJumpRail", () => {
@@ -300,6 +320,21 @@ describe("ConversationJumpRail", () => {
 			expect(current[0]).toHaveAttribute("aria-current", "true");
 		});
 
+		it("wears the kit's compact navigation-row variant on every row", async () => {
+			render(ConversationJumpRail, {
+				props: { messages: conversation(8), scrollToMessage: vi.fn() },
+			});
+			await fireEvent.click(trigger(), { detail: 1 });
+
+			for (const row of rows()) {
+				expect(row).toHaveClass("list-main");
+				expect(row).toHaveClass("list-main--nav");
+				// The ruler list is the compact one; the touch-size modifier is
+				// the sheet's.
+				expect(row).not.toHaveClass("list-main--nav-lg");
+			}
+		});
+
 		it("takes the last turn as current when no turn is given", async () => {
 			render(ConversationJumpRail, {
 				props: { messages: conversation(8), scrollToMessage: vi.fn() },
@@ -498,6 +533,28 @@ describe("ConversationJumpRail", () => {
 			await waitFor(() => expect(current[0]).toHaveFocus());
 		});
 
+		it("wears the kit's touch-size navigation-row modifier on the sheet's rows", async () => {
+			render(ConversationJumpRail, {
+				props: {
+					messages: conversation(30),
+					scrollToMessage: vi.fn(),
+					compact: true,
+					showLatest: true,
+				},
+			});
+
+			await fireEvent.click(screen.getByTestId("jump-rail-capsule-where"));
+			const dialog = await screen.findByRole("dialog");
+			const sheetRows = within(dialog).getAllByTestId("jump-rail-row");
+
+			expect(sheetRows).toHaveLength(30);
+			for (const row of sheetRows) {
+				expect(row).toHaveClass("list-main");
+				expect(row).toHaveClass("list-main--nav");
+				expect(row).toHaveClass("list-main--nav-lg");
+			}
+		});
+
 		it("jumps and closes the sheet when a row is chosen", async () => {
 			const scrollToMessage = vi.fn();
 			render(ConversationJumpRail, {
@@ -544,6 +601,43 @@ describe("ConversationJumpRail", () => {
 				expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
 			);
 			expect(screen.getByTestId("conversation-jump-rail")).toBeInTheDocument();
+		});
+	});
+
+	describe("the kit's navigation row", () => {
+		it("keeps the ruler list's old compact single-line metrics in the owner", () => {
+			const nav = kitDeclarations(".list-main--nav");
+
+			expect(nav["min-height"]).toBe("var(--row-h, 30px)");
+			expect(nav.padding).toBe("5px 9px");
+			expect(nav["font-size"]).toBe("var(--text-sm)");
+			expect(nav["line-height"]).toBe("20px");
+			expect(nav.color).toBe("var(--text-muted)");
+		});
+
+		it("marks the current row with the accent on top of the kit's selected fill", () => {
+			const current = kitDeclarations('.list-main--nav[aria-current="true"]');
+
+			expect(current.color).toBe("var(--accent-text)");
+			expect(current["font-weight"]).toBe("700");
+			// The fill, the hover wash and the focus ring are the base
+			// list-main's; the variant must not declare a second background.
+			expect(current["background-color"]).toBeUndefined();
+			expect(current.outline).toBeUndefined();
+			// The current row's fill is the one the kit gives every list row it
+			// marks, so the accent lands on a filled row in the list and the
+			// sheet alike.
+			expect(
+				kitDeclarations('.list-main[aria-current="true"]')["background-color"],
+			).toBe("var(--surface-selected)");
+		});
+
+		it("gives the sheet's rows 44px and the sheet's own type", () => {
+			const sheet = kitDeclarations(".list-main--nav-lg");
+
+			expect(sheet["--row-h"]).toBe("44px");
+			expect(sheet.padding).toBe("12px var(--space-sm)");
+			expect(sheet["font-size"]).toBe("var(--text-base)");
 		});
 	});
 });
