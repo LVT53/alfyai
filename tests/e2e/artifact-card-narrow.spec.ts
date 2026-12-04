@@ -33,6 +33,11 @@ import {
 // takes a row of its own under the text, the meta line stays one line (it
 // ends in an ellipsis before it wraps) and nothing overlaps.
 //
+// The card's NAME follows the same rule (owner, 2026-12-04): when it does not
+// fit its column it ends in an ellipsis before the action, never under the
+// translucent "Open" label. Two names longer than any card here are seeded
+// (English and Hungarian) and measured beside and under the action.
+//
 // Seeded the way FX-C's meta-line spec seeds its card (the artifact rows and
 // the message carrying the call's own record: the layout does not depend on how
 // the item came to be); the panel is docked by a REAL click on the first card,
@@ -55,7 +60,7 @@ type Box = {
 type CardGeometry = {
 	card: Box;
 	title: Box | null;
-	/** The column the title and the meta line share (the title's own box is only as wide as its words). */
+	/** The column the title and the meta line share (the title's box is exactly this column). */
 	textColumn: Box | null;
 	/** How tall the facts line is, in lines of its own text (1 is one line). */
 	factsLines: number | null;
@@ -68,6 +73,12 @@ type CardGeometry = {
 	action: Box | null;
 	/** What its words alone cover (the box has padding around them). */
 	actionWords: Box | null;
+	/** Whether the title's text is wider than the title's own box (the ellipsis is doing work). */
+	titleClipped: boolean | null;
+	/** The title box's computed clipping rules; only a block container honours them. */
+	titleOverflowX: string | null;
+	titleTextOverflow: string | null;
+	titleWhiteSpace: string | null;
 };
 
 async function testUserId(): Promise<string> {
@@ -179,10 +190,17 @@ const TITLES = {
 	file: "Trip summary",
 } as const;
 
+/** Names longer than the widest card the chat leaves, in both languages. */
+const LONG_CARDS = [
+	"Vienna itinerary with museum tickets, restaurant reservations and the full December spending report for the whole family",
+	"Kedvezményezetti nyilatkozat és jövedelemigazolás a 2026-os adóbevalláshoz minden szükséges melléklettel",
+] as const;
+
 /**
- * One chat with the five cards the layout has to read for: a reviewed Document
+ * One chat with the cards the layout has to read for: a reviewed Document
  * (the first: the click that docks the panel), a Document with a change to
- * review, a board, an App, and a Document that was deleted.
+ * review, two names longer than the head, a board, an App, and a Document that
+ * was deleted.
  */
 async function seedChat(page: Page): Promise<string> {
 	const userId = await testUserId();
@@ -264,6 +282,24 @@ async function seedChat(page: Page): Promise<string> {
 		kind: "document",
 		title: TITLES.pending,
 	});
+
+	// Names longer than the card's text column: each must end in an ellipsis
+	// inside its column, whichever row the action takes.
+	for (const title of LONG_CARDS) {
+		const long = await createDocumentArtifact({
+			userId,
+			conversationId,
+			title,
+			markdown: `# ${title}\n\nA long name.`,
+			author: "alfy",
+			summary: "Alfy wrote the first draft",
+		});
+		await seedCallMessage(conversationId, {
+			id: long.id,
+			kind: "document",
+			title,
+		});
+	}
 
 	const board: CanvasBody = {
 		version: 1,
@@ -478,6 +514,7 @@ async function readGeometry(card: Locator): Promise<CardGeometry> {
 		const title = one(".artifact-card-title");
 		const textColumn = one(".artifact-card-headtext");
 		const facts = one(".artifact-card-facts");
+		const titleStyle = title ? getComputedStyle(title) : null;
 		return {
 			// The height of the line in units of its own font: a second line would
 			// double it.
@@ -496,6 +533,10 @@ async function readGeometry(card: Locator): Promise<CardGeometry> {
 			),
 			action: action ? toBox(action.getBoundingClientRect()) : null,
 			actionWords,
+			titleClipped: title ? title.scrollWidth > title.clientWidth : null,
+			titleOverflowX: titleStyle?.overflowX ?? null,
+			titleTextOverflow: titleStyle?.textOverflow ?? null,
+			titleWhiteSpace: titleStyle?.whiteSpace ?? null,
 		};
 	});
 }
@@ -682,6 +723,40 @@ function expectOneLine(geometry: CardGeometry, where: string): void {
 	}
 }
 
+/**
+ * The owner's rule: a name too long for its column ends in an ellipsis inside
+ * the column, never under the Open action. The box is the column's width, its
+ * text is wider than the box, and the box clips it with dots.
+ */
+function expectTheNameEndsInItsEllipsis(
+	geometry: CardGeometry,
+	where: string,
+): void {
+	const title = geometry.title as Box;
+	const column = geometry.textColumn as Box;
+	expect
+		.soft(title.right, `${where}: the name's box ends at its column`)
+		.toBeLessThanOrEqual(column.right + 0.5);
+	expect
+		.soft(title.left, `${where}: the name's box starts at its column`)
+		.toBeGreaterThanOrEqual(column.left - 0.5);
+	expect
+		.soft(geometry.titleOverflowX, `${where}: the name's box clips its text`)
+		.toBe("hidden");
+	expect
+		.soft(geometry.titleTextOverflow, `${where}: how the name is cut`)
+		.toBe("ellipsis");
+	expect
+		.soft(geometry.titleWhiteSpace, `${where}: the name stays on one line`)
+		.toBe("nowrap");
+	expect
+		.soft(
+			geometry.titleClipped,
+			`${where}: the name is longer than its column, so the dots show`,
+		)
+		.toBe(true);
+}
+
 /** The lowest edge of what the card says (title, meta line, pills). */
 function lowestText(geometry: CardGeometry): number {
 	return Math.max(
@@ -797,6 +872,19 @@ async function expectEveryCardOnItsOwnRow(
 		expect.soft(geometry.action, `${where}: no action`).toBeNull();
 		expectTheCardReads(geometry, where, minColumn);
 	}
+
+	// A name longer than the column: the card's own width cuts it with dots,
+	// and the action still takes its row of its own.
+	for (const title of LONG_CARDS) {
+		await expect(card(page, title)).toBeVisible();
+		await waitForStableBoundingBox(card(page, title));
+		const geometry = await readGeometry(card(page, title));
+		report(title, label, geometry);
+		const where = `"${title.slice(0, 24)}…" ${label} (card ${Math.round(geometry.card.width)} px wide)`;
+		expectOneLine(geometry, where);
+		expectTheActionOnItsOwnRow(geometry, where, minColumn);
+		expectTheNameEndsInItsEllipsis(geometry, where);
+	}
 }
 
 test.describe("the in-chat artifact card at a docked panel's narrow chat column", () => {
@@ -889,6 +977,16 @@ test.describe("the in-chat artifact card at a docked panel's narrow chat column"
 			gone,
 			`the deleted card at 1440 px, panel closed (card ${Math.round(gone.card.width)} px wide)`,
 		);
+
+		// The name comes before the Open action: a long one ends in an ellipsis
+		// clear of it instead of running under its translucent hover fill.
+		for (const title of LONG_CARDS) {
+			const geometry = await readGeometry(card(page, title));
+			const where = `"${title.slice(0, 24)}…" at 1440 px, panel closed (card ${Math.round(geometry.card.width)} px wide)`;
+			expectOneLine(geometry, where);
+			expectTheActionBesideTheText(geometry, where);
+			expectTheNameEndsInItsEllipsis(geometry, where);
+		}
 	});
 
 	test("a phone's card is a narrow card too: its action has a row of its own and nothing is drawn over it (390 px, Hungarian)", async ({

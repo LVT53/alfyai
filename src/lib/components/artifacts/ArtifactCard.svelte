@@ -832,7 +832,14 @@ function handleOpen(): void {
 		color: var(--accent-text);
 	}
 
+	/* The name is ONE line that ends in an ellipsis inside the head's text
+	   column. `overflow` and `text-overflow` only apply to a block container, so
+	   the title must be one: as an inline span it ignored both, and a long name
+	   ran on under the Open action (which hover paints translucent) instead of
+	   being cut with dots before it. The card's own width still decides where
+	   the cut is; the element's box never leaves the column the grid gives it. */
 	.artifact-card-title {
+		display: block;
 		flex: 1 1 auto;
 		min-width: 0;
 		overflow: hidden;
