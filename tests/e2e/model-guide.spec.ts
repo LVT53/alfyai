@@ -316,7 +316,9 @@ test("the Hungarian toolbar folds its long labels on 390px and 320px phones", as
 		await expect(connections.locator(".count-badge")).toHaveText("1");
 		await expect(connections.locator(".chip-label")).toHaveText("Kapcsolatok");
 		await expect(connections.locator(".chip-label")).toBeHidden();
-		await expect(attach.locator(".chip-label")).toBeVisible();
+		// The owner's 2026-12-04 rule: on a phone Attach is its icon alone too
+		// (the label stays as its accessible name), so 390px already folds it.
+		await expect(attach.locator(".chip-label")).toBeHidden();
 
 		for (const width of [390, 320]) {
 			await page.setViewportSize({ width, height: 844 });

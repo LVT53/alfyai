@@ -193,13 +193,23 @@ function compareKinds(image: PanelMetrics, document: PanelMetrics) {
 	const curves = (metrics: PanelMetrics) =>
 		[
 			...metrics.transitions
-				.filter((entry) => /^workspace/.test(entry.target))
+				.filter(
+					(entry) =>
+						/^workspace/.test(entry.target) &&
+						// The Document's own text column (its Notes rail) is content,
+						// not the panel shell the picture shares; it has no picture twin.
+						entry.target !== "workspace-document-column",
+				)
 				.map(
 					(entry) =>
 						`${entry.target} ${entry.property} ${Math.round(entry.duration)}ms ${entry.easing}`,
 				),
 			...metrics.animations
-				.filter((entry) => /^workspace/.test(entry.target))
+				.filter(
+					(entry) =>
+						/^workspace/.test(entry.target) &&
+						entry.target !== "workspace-document-column",
+				)
 				.map(
 					(entry) =>
 						`${entry.target} ${entry.properties.join("+")} ${Math.round(entry.duration)}ms ${entry.easing}`,
@@ -1398,7 +1408,14 @@ function historyCurves(metrics: HistoryMetrics) {
 	return [
 		...new Set(
 			metrics.animations
-				.filter((entry) => !HISTORY_PICTURE_PART.test(entry.target))
+				.filter(
+					(entry) =>
+						!HISTORY_PICTURE_PART.test(entry.target) &&
+						// The composer's dock/return motion is chat chrome (it rides the
+						// Document panel's foot); it is not the History curve the picture
+						// shares, and a picture panel has no chat composer to move.
+						entry.target !== "composer-layer",
+				)
 				.map(
 					(entry) =>
 						`${entry.target} ${entry.properties.join("+")} ${entry.duration}ms ${entry.easing}`,

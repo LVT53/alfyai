@@ -39,6 +39,17 @@ const evidence = async (name: string, bytes: Buffer | string) => {
 };
 async function painted(group: Locator, name: string, dark: boolean) {
 	await group.scrollIntoViewIfNeeded();
+	// The theme's 150 ms crossfade starts on the frame after the click that
+	// changes it: waiting for motion in the same task can see no animation
+	// yet and sample the blended mid-crossfade colours.
+	await group
+		.page()
+		.evaluate(
+			() =>
+				new Promise<void>((resolve) =>
+					requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+				),
+		);
 	await waitForMotionToSettle(group.page());
 	const button = group
 		.locator("[aria-selected=true],[aria-pressed=true]")
