@@ -3,9 +3,48 @@ import { desc, eq } from "drizzle-orm";
 import { db } from "../../src/lib/server/db";
 import { conversations } from "../../src/lib/server/db/schema";
 import { seedConversationWithContext } from "./context-ring-helpers";
-import { login, waitForHydration } from "./helpers";
+import { login, waitForHydration, waitForMotionToSettle } from "./helpers";
 
 test.use({ viewport: { width: 1440, height: 900 } });
+
+test.describe("on a phone", () => {
+	test.use({ viewport: { width: 390, height: 844 } });
+
+	test("the Meter sheet gives its card the popover's padding", async ({
+		page,
+	}) => {
+		const id = "e2e-room-meter-phone";
+		await seedConversationWithContext(id, "Room used", { percent: 64 });
+		await login(page);
+		await page.goto(`/chat/${id}`);
+		await waitForHydration(page);
+		await page.getByTestId("context-usage-ring").click();
+		const sheet = page.locator(".menu--sheet");
+		const card = page.getByTestId("context-usage-popover");
+		await expect(sheet).toBeVisible();
+		await waitForMotionToSettle(page);
+		const sheetBox = (await sheet.boundingBox()) as {
+			x: number;
+			y: number;
+			width: number;
+			height: number;
+		};
+		const cardBox = (await card.boundingBox()) as {
+			x: number;
+			y: number;
+			width: number;
+			height: number;
+		};
+		// 12px at the sides and the foot; the top has the sheet's grabber.
+		expect(cardBox.x - sheetBox.x).toBeGreaterThanOrEqual(11);
+		expect(
+			sheetBox.x + sheetBox.width - (cardBox.x + cardBox.width),
+		).toBeGreaterThanOrEqual(11);
+		expect(
+			sheetBox.y + sheetBox.height - (cardBox.y + cardBox.height),
+		).toBeGreaterThanOrEqual(11);
+	});
+});
 
 for (const percent of [12, 64, 92, 100]) {
 	test(`Room used shows the live Meter card at ${percent}%`, async ({

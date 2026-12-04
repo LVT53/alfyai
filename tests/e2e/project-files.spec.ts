@@ -263,6 +263,46 @@ test.describe("Project files", () => {
 		);
 	});
 
+	test("cuts a long file name inside its column, never under the facts", async ({
+		page,
+	}) => {
+		const documentName = `Vienna itinerary with museum tickets and the whole December spending report ${randomUUID().slice(0, 6)}.txt`;
+		const projectId = await createProject(
+			page,
+			`Long names ${randomUUID().slice(0, 8)}`,
+		);
+		await linkArtifacts(page, projectId, [
+			await uploadLibraryDocument(page, { name: documentName }),
+		]);
+		const dialog = await openFilesDialog(page, projectId);
+		const row = fileRow(dialog, documentName);
+		await expect(row).toBeVisible();
+		const name = row.getByTestId("project-file-name");
+		const metrics = await name.evaluate((element) => {
+			const style = getComputedStyle(element);
+			return {
+				scrollWidth: element.scrollWidth,
+				clientWidth: element.clientWidth,
+				overflowX: style.overflowX,
+				textOverflow: style.textOverflow,
+			};
+		});
+		expect(metrics.scrollWidth).toBeGreaterThan(metrics.clientWidth);
+		expect(metrics.overflowX).toBe("hidden");
+		expect(metrics.textOverflow).toBe("ellipsis");
+		const nameBox = (await name.boundingBox()) as {
+			x: number;
+			width: number;
+		};
+		const typeBox = (await row.locator(".files-type").boundingBox()) as {
+			x: number;
+		};
+		expect(
+			nameBox.x + nameBox.width,
+			"the name's box ends before the type cell",
+		).toBeLessThanOrEqual(typeBox.x + 0.5);
+	});
+
 	test("does not let a slow list read put back a file that was just removed", async ({
 		page,
 	}) => {

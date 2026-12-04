@@ -126,23 +126,19 @@ describe("ComposerToolbar — folding by the row's own width", () => {
 		expect(screen.getByTestId("attach-toggle")).toHaveClass("chip--fold-2");
 	});
 
-	it("folds Connections, then Attach, then the model name in the kit", () => {
+	it("folds Connections and Attach together, then the model name in the kit", () => {
 		const css = read(CHIP_CSS);
 		expect(containerRule(css, "28rem")).toContain(
 			".chip--fold-1 > .chip-label",
 		);
-		expect(containerRule(css, "24rem")).toContain(
+		expect(containerRule(css, "28rem")).toContain(
 			".chip--fold-2 > .chip-label",
 		);
 		expect(containerRule(css, "20rem")).toContain(
 			".chip.model-chip > .chip-label",
 		);
-		// Order, not just presence: Connections goes before Attach, and Attach
-		// before the model name.
+		// Order, not just presence: the folded chips go before the model name.
 		expect(css.indexOf("max-width: 28rem")).toBeLessThan(
-			css.indexOf("max-width: 24rem"),
-		);
-		expect(css.indexOf("max-width: 24rem")).toBeLessThan(
 			css.indexOf("max-width: 20rem"),
 		);
 		// The rule is the container's, never the device's, and it lives in the

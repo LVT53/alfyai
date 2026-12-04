@@ -613,20 +613,15 @@ button.chip {
 
 /* Folding is the row's own width, never the device's: the composer layer keeps
    12px gutters, so a 390px phone gives the toolbar 366px (22.9rem) and a 320px
-   phone 296px (18.5rem). Fold in the kit's order: Connections (and Incognito,
-   which the kit also marks fold-1), then Attach, then the model's name. The
-   label leaves the page visually only; every button keeps its aria-label.
-   Attach folds at 24rem, not the kit mockup's 22rem: 22rem left its word on a
-   390px phone, and the owner asked for icon-only Attach there on 2026-12-04;
-   the app's extra Incognito chip is the other 2rem. Re-tune both together if a
+   phone 296px (18.5rem). Connections, Incognito and Attach fold together at
+   28rem; the model's name follows at 20rem. The owner's wider phone still
+   showed Attach's word at 24rem, so the fold moved to the same 28rem as the
+   other two: 28rem covers the common phone rows (up to about 448px) and keeps
+   the labels on a tablet or a desktop row. The label leaves the page visually
+   only; every button keeps its aria-label. Re-tune all three together if a
    label's length changes. */
 @container composer-toolbar (max-width: 28rem) {
-	.chip--fold-1 > .chip-label {
-		display: none;
-	}
-}
-
-@container composer-toolbar (max-width: 24rem) {
+	.chip--fold-1 > .chip-label,
 	.chip--fold-2 > .chip-label {
 		display: none;
 	}

@@ -271,8 +271,11 @@
 	border-radius: 16px 16px 0 0;
 }
 
-/* A medium popover's form has room for wrapped labels in a phone sheet. */
-.menu-layer > .popover--md.menu--sheet {
+/* A popover on a phone is a sheet with the popover's own inset: 12px at the
+   sides and the foot (the Meter card had only the sheet's 4px edge and read as
+   cramped). Menus keep their tighter sheet edge, which their rows supply
+   themselves. */
+.menu-layer > .popover.menu--sheet {
 	padding-inline-start: max(12px, env(safe-area-inset-left));
 	padding-inline-end: max(12px, env(safe-area-inset-right));
 	padding-block-end: max(12px, env(safe-area-inset-bottom));

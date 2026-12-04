@@ -667,9 +667,12 @@ $effect(() => {
 	/* A button that reads as the name it is: the row's own text, an underline when
 	   it is pointed at or focused, and the focus ring a link has. */
 	.files-name {
+		display: block;
 		max-width: 100%;
+		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+		text-align: start;
 	}
 
 	/* The line under a made item's name: which chat made it. */

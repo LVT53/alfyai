@@ -284,7 +284,7 @@ test("an empty or failed catalog remains dismissible and can retry", async ({
 	await expect(page.getByTestId("model-chip")).toBeFocused();
 });
 
-test("the Hungarian toolbar folds its long labels on 390px and 320px phones", async ({
+test("the Hungarian toolbar folds its long labels on 430, 390 and 320px phones", async ({
 	page,
 }) => {
 	const name = "Hosszú modellnév a beszélgetés tetejéhez";
@@ -318,6 +318,10 @@ test("the Hungarian toolbar folds its long labels on 390px and 320px phones", as
 		await expect(connections.locator(".chip-label")).toBeHidden();
 		// The owner's 2026-12-04 rule: on a phone Attach is its icon alone too
 		// (the label stays as its accessible name), so 390px already folds it.
+		await expect(attach.locator(".chip-label")).toBeHidden();
+		// A wider phone (430px) folds both too: the owner saw Attach's word there.
+		await page.setViewportSize({ width: 430, height: 844 });
+		await expect(connections.locator(".chip-label")).toBeHidden();
 		await expect(attach.locator(".chip-label")).toBeHidden();
 
 		for (const width of [390, 320]) {

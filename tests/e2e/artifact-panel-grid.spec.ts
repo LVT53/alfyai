@@ -132,6 +132,24 @@ test.describe("the panel list's gallery (Task 22b)", () => {
 				(panel?.x ?? 0) + (panel?.width ?? 0) + 1,
 			);
 		}
+		// A card fills its grid row: a shorter title must not leave a shorter
+		// card beside its neighbours.
+		const tileBoxes = await tiles.evaluateAll((nodes) =>
+			nodes.map((node) => {
+				const box = node.getBoundingClientRect();
+				return { top: Math.round(box.top), height: Math.round(box.height) };
+			}),
+		);
+		const rows = new Map<number, number[]>();
+		for (const box of tileBoxes) {
+			rows.set(box.top, [...(rows.get(box.top) ?? []), box.height]);
+		}
+		for (const [top, heights] of rows) {
+			expect(
+				Math.max(...heights) - Math.min(...heights),
+				`cards in the grid row at ${top}px share one height`,
+			).toBeLessThanOrEqual(1);
+		}
 
 		// A tile opens its item as a row does.
 		await tiles.filter({ hasText: "Harbour at dusk" }).click();

@@ -122,6 +122,7 @@ let {
 	}
 
 	.item-grid-item {
+		display: flex;
 		min-width: 0;
 	}
 
@@ -129,6 +130,9 @@ let {
 		display: flex;
 		flex-direction: column;
 		width: 100%;
+		/* The grid row is as tall as its tallest tile; every tile fills it, so
+		   a one-line title beside a two-line one does not leave a short card. */
+		height: 100%;
 	}
 
 	/* The tile's content. The kit's gallery card pads 4px, which crowded the square against
