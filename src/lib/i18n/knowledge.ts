@@ -117,6 +117,12 @@ const knowledgeDict = {
 		"memoryNew.preparing": "Your new memory is being prepared",
 		"memoryNew.preparingHelp":
 			"Your earlier memories haven’t been imported yet.",
+		"memoryNew.legacy": "This account still uses the earlier memory",
+		"memoryNew.legacyHelp":
+			"The new memory page opens after this account is moved to the new memory.",
+		"memoryNew.keptOut": "This account is kept out of the new memory",
+		"memoryNew.keptOutHelp":
+			"It uses the earlier memory. The new memory page is read-only for this account.",
 		"memoryNew.unknownDate": "Date unavailable",
 		"memoryNew.project": "Project",
 		"memoryNew.sourceCount": "{count} sources",
@@ -871,6 +877,12 @@ const knowledgeDict = {
 			"Nem sikerült frissíteni az emlékeket. A legutóbbi mentett emlékek továbbra is elérhetők.",
 		"memoryNew.preparing": "Az új memória előkészítés alatt áll",
 		"memoryNew.preparingHelp": "A korábbi emlékeid még nincsenek importálva.",
+		"memoryNew.legacy": "Ez a fiók még a korábbi memóriát használja",
+		"memoryNew.legacyHelp":
+			"Az új memóriaoldal akkor nyílik meg, miután ezt a fiókot átmozgatják.",
+		"memoryNew.keptOut": "Ez a fiók ki van zárva az új memóriából",
+		"memoryNew.keptOutHelp":
+			"A korábbi memóriát használja. Az új memóriaoldal ezen a fiókon csak olvasható.",
 		"memoryNew.unknownDate": "A dátum nem érhető el",
 		"memoryNew.project": "Projekt",
 		"memoryNew.sourceCount": "{count} forrás",

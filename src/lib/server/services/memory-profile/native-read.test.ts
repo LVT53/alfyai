@@ -168,6 +168,24 @@ it("does not enroll legacy users, exposes no cross-user or foreign project rows"
 		read.listMemory(h.userId, { scope: { kind: "personal" } }),
 	).toMatchObject({ authority: "legacy", rows: [] });
 });
+it("reports a stale preparing state as the tester's exclusion, not as a preparation", async () => {
+	const f = await fixture();
+	const read = await import("./native-read");
+	f.db.update(f.s.memoryAccounts).set({ authority: "preparing" }).run();
+	f.db.update(f.s.users).set({ memoryMigrationExcluded: true }).run();
+	expect(
+		read.listMemory(h.userId, { scope: { kind: "personal" } }),
+	).toMatchObject({
+		authority: "legacy",
+		migrationExcluded: true,
+		rows: [],
+	});
+	// A preparing account the tester rule does not exclude is still preparing.
+	f.db.update(f.s.users).set({ memoryMigrationExcluded: false }).run();
+	expect(
+		read.listMemory(h.userId, { scope: { kind: "personal" } }),
+	).toMatchObject({ authority: "preparing", rows: [] });
+});
 it("manual source without conversation is explicit and off does not expose rows", async () => {
 	const f = await fixture();
 	const read = await import("./native-read");

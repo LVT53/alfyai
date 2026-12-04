@@ -267,10 +267,25 @@ describe("published Memory UI", () => {
 		});
 		render(KnowledgeMemoryView, { memoryEnabled: true });
 		expect(
-			await screen.findByText(
-				"Your earlier memories haven’t been imported yet.",
-			),
+			await screen.findByText("This account still uses the earlier memory"),
 		).toBeVisible();
+		expect(screen.getByRole("button", { name: "Add memory" })).toBeDisabled();
+	});
+	it("names the permanent tester exclusion instead of calling it a preparation", async () => {
+		api.fetchMemoryPage.mockResolvedValue({
+			...page,
+			authority: "legacy",
+			migrationExcluded: true,
+			rows: [],
+			total: 0,
+		});
+		render(KnowledgeMemoryView, { memoryEnabled: true });
+		expect(
+			await screen.findByText("This account is kept out of the new memory"),
+		).toBeVisible();
+		expect(screen.getByTestId("memory-excluded-notice")).toHaveTextContent(
+			"The new memory page is read-only for this account.",
+		);
 		expect(screen.getByRole("button", { name: "Add memory" })).toBeDisabled();
 	});
 	it("keeps memory off controls in Profile and translates the new views", async () => {

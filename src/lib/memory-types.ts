@@ -59,6 +59,8 @@ export interface MemoryRow {
 }
 export interface MemoryPage {
 	authority: "legacy" | "preparing" | "hindsight";
+	/** The permanent tester rule keeps this account out of every memory migration. */
+	migrationExcluded?: boolean;
 	scope: MemoryScope;
 	generation: string;
 	rows: MemoryRow[];

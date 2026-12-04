@@ -103,33 +103,18 @@
 	color: var(--text-muted);
 }
 
-/* An account-wide condition (memory off, its labels being prepared, a wording
-   that moved on): a quiet block with an icon, a line of meaning and an
-   optional action. */
-.memory-notice {
-	display: flex;
-	align-items: flex-start;
-	gap: var(--space-sm);
+/* An account-wide condition is the kit's inline notice; these place it and
+   give the stale state's quoted memory its own quiet rule. */
+.memory-notice-slot {
 	margin-bottom: var(--space-md);
-	padding: var(--space-md);
-	border: 1px solid var(--border-default);
-	border-radius: var(--radius-lg);
-	background-color: var(--surface-elevated);
-	font-size: var(--text-sm);
-	line-height: 1.6;
 }
-.memory-notice > svg {
-	flex: none;
-	margin-top: 2px;
-	color: var(--icon-muted);
-}
-.memory-notice blockquote {
+.memory-note-quote {
 	margin-block: var(--space-sm);
 	padding-inline-start: var(--space-sm);
 	border-inline-start: 2px solid var(--border-default);
 	color: var(--text-secondary);
 }
-.memory-notice .btn-secondary {
+.memory-note-actions {
 	margin-top: var(--space-sm);
 }
 

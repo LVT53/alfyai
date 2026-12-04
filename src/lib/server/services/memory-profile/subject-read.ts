@@ -73,7 +73,10 @@ export function readScopeEntries(
 ): ScopeEntries {
 	return db.transaction(() => {
 		const { user, account, bank } = readMemoryScope(userId, scope);
-		const authority = authorityOf(account);
+		const authority = authorityOf(
+			account,
+			Boolean(user.memoryMigrationExcluded),
+		);
 		const empty: ScopeEntries = {
 			bankId: null,
 			authority,

@@ -1,7 +1,7 @@
 <script lang="ts">
 import { onMount, tick, untrack } from "svelte";
 import { fly } from "svelte/transition";
-import { ArrowLeft, Check, Info } from "@lucide/svelte";
+import { ArrowLeft, Check, Info, TriangleAlert } from "@lucide/svelte";
 import { t, type I18nKey } from "$lib/i18n";
 import { projects } from "$lib/stores/projects";
 import {
@@ -15,6 +15,7 @@ import {
 } from "$lib/client/api/memory";
 import { ApiError } from "$lib/client/api/http";
 import ErrorMessage from "$lib/components/chat/ErrorMessage.svelte";
+import Notice from "$lib/components/ui/Notice.svelte";
 import type {
 	MemoryAction,
 	MemoryDetail as Detail,
@@ -993,15 +994,47 @@ onMount(() => {
 	};
 });
 </script>
+{#snippet noticeInfo()}<Info size={18} strokeWidth={1.8} aria-hidden="true" />{/snippet}
+{#snippet noticeWarning()}<TriangleAlert size={18} strokeWidth={1.8} aria-hidden="true" />{/snippet}
 <section class="memory-replacement" bind:this={root} data-testid="memory-replacement">
  <div class="sr-only" role="status" aria-live="polite">{notice}</div>
  {#if error}<ErrorMessage {error} canRetry={errorRetry!==null&&(!memoryOff||errorRetry!==retryMutation)} onRetry={()=>errorRetry?.()} onClose={()=>clearError()}/>{/if}
- {#if memoryOff}<div class="memory-notice" data-testid="memory-off-notice" role="status"><Info size={18} strokeWidth={1.8} aria-hidden="true"/><div><strong>{$t('memoryNew.off')}</strong><p>{$t('memoryNew.offHelp')}</p></div></div>{/if}
- {#if page?.authority==='legacy'||page?.authority==='preparing'}<div class="memory-notice"><Info size={18} strokeWidth={1.8} aria-hidden="true"/><div><strong>{$t('memoryNew.preparing')}</strong><p>{$t('memoryNew.preparingHelp')}</p></div></div>{/if}
+ {#if memoryOff}
+  <div class="memory-notice-slot">
+   <Notice shape="inline" role="status" testId="memory-off-notice" title={$t('memoryNew.off')} text={$t('memoryNew.offHelp')} icon={noticeInfo} />
+  </div>
+ {:else if page?.authority==='preparing'}
+  <div class="memory-notice-slot">
+   <Notice shape="inline" role="status" testId="memory-preparing-notice" title={$t('memoryNew.preparing')} text={$t('memoryNew.preparingHelp')} icon={noticeInfo} />
+  </div>
+ {:else if page?.authority==='legacy'}
+  <div class="memory-notice-slot">
+   <Notice shape="inline" role="status" testId={page.migrationExcluded ? 'memory-excluded-notice' : 'memory-legacy-notice'} title={$t(page.migrationExcluded ? 'memoryNew.keptOut' : 'memoryNew.legacy')} text={$t(page.migrationExcluded ? 'memoryNew.keptOutHelp' : 'memoryNew.legacyHelp')} icon={noticeInfo} />
+  </div>
+ {/if}
   {#if detached.length}<p class="memory-status" role="status">{$t("memoryNew.statusUnknown")}<button class="btn-ghost btn-sm btn-touch" onclick={()=>void reconcileDetached()}>{$t("memoryNew.checkStatus")}</button></p>{/if}
   {#if pendingHere&&busy}<p class="memory-status" role="status">{$t('memoryNew.pending')}<button type="button" class="btn-ghost btn-sm btn-touch" onclick={()=>void recheck()} disabled={polling||submitting}>{$t('memoryNew.checkStatus')}</button></p>{:else if pendingHere&&operation?.exclusionAcknowledged&&operation.cleanupPending}<p class="memory-status" role="status">{$t('memoryNew.excluded')}</p>{/if}
  {#if detailLoading}<p class="memory-status" role="status">{$t('memoryNew.loading')}</p>{/if}
-  {#if stale}<div class="memory-notice"><Info size={18} strokeWidth={1.8} aria-hidden="true"/><div><p>{$t('memoryNew.stale')}</p>{#if latestDetail}<blockquote>{latestDetail.row.text}</blockquote><button type="button" class="btn-secondary btn-sm btn-touch" onclick={continueEditing}>{$t('memoryNew.continueEditing')}</button>{:else if missingLatest}<p>{$t("memoryNew.identityChanged")}</p><button type="button" class="btn-secondary btn-sm btn-touch" onclick={()=>void back()}>{$t("memoryNew.back")}</button>{:else}<button type="button" class="btn-secondary btn-sm btn-touch" onclick={()=>void checkLatest()} disabled={detailLoading}>{$t('memoryNew.reviewLatest')}</button>{/if}</div></div>{/if}
+  {#if stale}
+   <div class="memory-notice-slot">
+    <Notice shape="inline" role="status" tone="warning" testId="memory-stale-notice" title={$t('memoryNew.stale')} text={!latestDetail && missingLatest ? $t('memoryNew.identityChanged') : ''} icon={noticeWarning}>
+     {#if latestDetail}
+      <blockquote class="memory-note-quote">{latestDetail.row.text}</blockquote>
+      <div class="memory-note-actions">
+       <button type="button" class="btn-secondary btn-sm btn-touch" onclick={continueEditing}>{$t('memoryNew.continueEditing')}</button>
+      </div>
+     {:else if missingLatest}
+      <div class="memory-note-actions">
+       <button type="button" class="btn-secondary btn-sm btn-touch" onclick={()=>void back()}>{$t("memoryNew.back")}</button>
+      </div>
+     {:else}
+      <div class="memory-note-actions">
+       <button type="button" class="btn-secondary btn-sm btn-touch" onclick={()=>void checkLatest()} disabled={detailLoading}>{$t('memoryNew.reviewLatest')}</button>
+      </div>
+     {/if}
+    </Notice>
+   </div>
+  {/if}
  {#key view}<div in:change={{x:view==='list'?-8:8,duration:MOTION_DURATION.standard,easing:MOTION_EASE.out}}>
  {#if view==='list'}
   {#if layout==='subjects'}<h2 class="sr-only" tabindex="-1" data-memory-heading>{$t('memoryNew.title')}</h2>{:else}<header class="memory-heading"><h2 tabindex="-1" data-memory-heading>{$t('memoryNew.title')}</h2><p class="memory-description">{$t('memoryNew.intro')}</p></header>{/if}

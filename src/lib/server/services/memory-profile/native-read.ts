@@ -140,10 +140,12 @@ function legacySupportingDates(
 }
 export function authorityOf(
 	account: { authority: string } | undefined,
+	/** An excluded account is not "being prepared": the migration guard will never run for it. */
+	excluded = false,
 ): MemoryPage["authority"] {
 	return account?.authority === "hindsight"
 		? "hindsight"
-		: account?.authority === "preparing"
+		: account?.authority === "preparing" && !excluded
 			? "preparing"
 			: "legacy";
 }
@@ -234,9 +236,11 @@ export function listMemory(
 	const terms = searchTerms(query);
 	return db.transaction(() => {
 		const { user, account, bank } = readMemoryScope(userId, scope);
-		const authority = authorityOf(account);
+		const migrationExcluded = Boolean(user.memoryMigrationExcluded);
+		const authority = authorityOf(account, migrationExcluded);
 		const base: MemoryPage = {
 			authority,
+			migrationExcluded,
 			scope,
 			generation: bank?.generation ?? "",
 			rows: [],
