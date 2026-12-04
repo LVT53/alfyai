@@ -383,6 +383,12 @@ function fromChat(entry: RailEntry): boolean {
 		font-weight: 500;
 	}
 
+	/* The first date title starts at the list's own top: no empty band above it.
+	   Every later day keeps the 1rem that spaces one group from the last. */
+	.rail-list > .day:first-child > .day-heading {
+		padding-top: 0;
+	}
+
 	.entry {
 		position: relative;
 	}

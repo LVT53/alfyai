@@ -121,4 +121,15 @@ describe("a rail row", () => {
 		expect(keyframes).toContain("opacity");
 		expect(keyframes).not.toMatch(/height|width|top|left/);
 	});
+
+	it("starts the first date at the top, and keeps the gap between later days", () => {
+		// The list's own top padding is the only space above the first date
+		// title; the day heading's 1rem stays for every later group.
+		expect(source).toMatch(
+			/\.rail-list > \.day:first-child > \.day-heading \{\s*padding-top: 0;/,
+		);
+		expect(source).toMatch(
+			/\.day-heading \{\s*padding: 1rem 0\.5rem 0\.375rem;/,
+		);
+	});
 });

@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+// @always-run: exercises file or process inputs outside Vitest’s import graph.
+import { readFileSync } from "node:fs";
 import {
 	cleanup,
 	fireEvent,
@@ -280,4 +282,21 @@ it("offers Board undo on an older Alfy moment and explains a changed block", asy
 		await screen.findByText("These blocks changed since. Use Restore."),
 	).toBeTruthy();
 	expect(screen.queryByTestId("history-review")).toBeNull();
+});
+
+// The toolbar's time and its version line sit on one row; jsdom applies no
+// stylesheet, so the row's own rule is read from the component the browser
+// draws. A baseline put the shorter version line on the time's baseline and
+// left it looking low; the two lines are centred against each other.
+describe("History's top row", () => {
+	const source = readFileSync(
+		`${process.cwd()}/src/lib/components/artifacts/history/MomentPreviewToolbar.svelte`,
+		"utf-8",
+	);
+
+	it("centres the time and the version block against each other", () => {
+		const titleBlock = /\.title-block\s*\{([^}]*)\}/.exec(source)?.[1] ?? "";
+		expect(titleBlock).toMatch(/align-items:\s*center/);
+		expect(titleBlock).not.toMatch(/align-items:\s*baseline/);
+	});
 });

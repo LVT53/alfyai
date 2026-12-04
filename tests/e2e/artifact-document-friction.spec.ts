@@ -1,5 +1,8 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { readDocumentForAlfy } from "../../src/lib/server/services/artifacts";
+import {
+	createComment,
+	readDocumentForAlfy,
+} from "../../src/lib/server/services/artifacts";
 import {
 	AI_SMOKE_EDIT_DOCUMENT_SLOWLY_FINAL_TEXT,
 	AI_SMOKE_EDIT_DOCUMENT_SLOWLY_MARKER,
@@ -28,8 +31,9 @@ import {
 
 // The friction build's Document findings (ruling 77, FB-6): F6 Alfy is visibly at
 // work, F13 a one-row landing bar on a phone,
-// F24 the Notes column takes no room until there is a note, F28 the add-tab button says what it does. Hungarian, the
-// owner's language; every action is a real pointer, key or touch.
+// F24/3.0 the Notes column takes no room until the reader opens it (even when
+// the Document already has notes), F28 the add-tab button says what it does.
+// Hungarian, the owner's language; every action is a real pointer, key or touch.
 
 const MARKDOWN = [
 	"# Bécsi hétvége",
@@ -195,7 +199,7 @@ test.describe("F28 the add-tab button says what it does", () => {
 	});
 });
 
-test.describe("F24 the Notes column takes no room until there is a note", () => {
+test.describe("F24 the Notes column takes no room until the reader opens it", () => {
 	test("a Document with no notes has no column, a quiet way to open one, and the text gets the room", async ({
 		page,
 	}) => {
@@ -246,6 +250,53 @@ test.describe("F24 the Notes column takes no room until there is a note", () => 
 		await expect(shell.getByTestId("document-comments-affordance")).toHaveCount(
 			0,
 		);
+	});
+
+	test("a Document that already has a note still opens with the column closed, and the header's Notes control opens it", async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 1440, height: 900 });
+		const conversationId = await createEmptyConversation(page, "F24 notes");
+		const artifactId = await seedDocument(conversationId, {
+			markdown: MARKDOWN,
+			title: "Bécsi hétvége",
+		});
+		const userId = await testUserId();
+		const read = await readDocumentForAlfy({
+			userId,
+			artifactId,
+			conversationId,
+		});
+		const block = read.blocks.find((candidate) =>
+			candidate.text.includes("Naschmarkt"),
+		);
+		if (!block) throw new Error("the seeded Document must hold Naschmarkt");
+		const at = block.text.indexOf("Naschmarkt");
+		await createComment({
+			userId,
+			artifactId,
+			anchor: {
+				kind: "text",
+				blockId: block.blockId,
+				quote: "Naschmarkt",
+				prefix: block.text.slice(0, at),
+				suffix: block.text.slice(at + "Naschmarkt".length),
+			},
+			author: "user",
+			body: "Ide menjünk ebédelni.",
+		});
+
+		const shell = await openDocument(page, conversationId);
+		// 3.0 (owner): the notes do not open the column by themselves.
+		await expect(shell.locator(".document-content-rail")).toHaveCount(0);
+		const toggle = shell.getByTestId("artifact-comments-button");
+		await expect(toggle).toHaveAttribute("aria-pressed", "false");
+
+		await toggle.click();
+		const rail = shell.locator(".document-content-rail");
+		await expect(rail).toBeVisible();
+		await expect(rail.getByText("Ide menjünk ebédelni.")).toBeVisible();
+		await expect(toggle).toHaveAttribute("aria-pressed", "true");
 	});
 
 	test("the quiet way opens the empty column, and the header's button closes it again", async ({

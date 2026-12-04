@@ -1020,6 +1020,10 @@ describe("DocumentBody", () => {
 				title: "Trip plan",
 				body: null,
 			});
+			// The column starts closed (3.0): the quiet strip is the way in here.
+			await fireEvent.click(
+				await screen.findByTestId("document-comments-affordance"),
+			);
 			await waitFor(() =>
 				expect(screen.getByText("Too early?")).toBeInTheDocument(),
 			);
@@ -1170,6 +1174,8 @@ describe("DocumentBody", () => {
 			await waitFor(() =>
 				expect(screen.getByTestId("selection-bubble")).toBeInTheDocument(),
 			);
+			// 3.0: the column is closed while the note is written...
+			expect(document.querySelector(".document-content-rail")).toBeNull();
 
 			await fireEvent.click(screen.getByRole("button", { name: "Note" }));
 			await fireEvent.input(screen.getByRole("textbox"), {
@@ -1190,6 +1196,10 @@ describe("DocumentBody", () => {
 					"Too early?",
 					"conv-1",
 				),
+			);
+			// ...and the reader's own new note opens it, pinned to this Document.
+			await waitFor(() =>
+				expect(document.querySelector(".document-content-rail")).not.toBeNull(),
 			);
 			await waitFor(() => {
 				expect(screen.getByText("Too early?")).toBeInTheDocument();
@@ -1566,7 +1576,7 @@ describe("DocumentBody", () => {
 			vi.restoreAllMocks();
 		});
 
-		it("the header's toggle hides and shows the inline column, remembers it, and reports its state", async () => {
+		it("starts closed however many notes there are, and the header's toggle opens and closes it", async () => {
 			mockFetchArtifact.mockResolvedValue(
 				ARTIFACT_DETAIL({ body: TEXT }, TWO_THREADS),
 			);
@@ -1576,18 +1586,17 @@ describe("DocumentBody", () => {
 			await waitFor(() => expect(registerPanelActions).toHaveBeenCalled());
 			const actions = registerPanelActions.mock.calls.at(-1)?.[0];
 			await waitFor(() =>
-				expect(document.querySelector(".document-content-rail")).not.toBeNull(),
+				expect(mockCreateDocumentEditor).toHaveBeenCalledTimes(1),
 			);
+			// 3.0 (owner): an opened Document starts with the notes column closed,
+			// however many notes it holds; the header's control is how it opens.
+			expect(document.querySelector(".document-content-rail")).toBeNull();
+			expect(
+				screen.getByTestId("document-comments-affordance"),
+			).toBeInTheDocument();
 			await waitFor(() =>
-				expect(onCommentsShownChange).toHaveBeenLastCalledWith(true),
+				expect(onCommentsShownChange).toHaveBeenLastCalledWith(false),
 			);
-
-			actions.toggleComments();
-			await waitFor(() =>
-				expect(document.querySelector(".document-content-rail")).toBeNull(),
-			);
-			expect(onCommentsShownChange).toHaveBeenLastCalledWith(false);
-			expect(localStorage.getItem("documentCommentsRailHidden")).toBe("true");
 
 			actions.toggleComments();
 			await waitFor(() =>
@@ -1595,6 +1604,13 @@ describe("DocumentBody", () => {
 			);
 			expect(onCommentsShownChange).toHaveBeenLastCalledWith(true);
 			expect(localStorage.getItem("documentCommentsRailHidden")).toBe("false");
+
+			actions.toggleComments();
+			await waitFor(() =>
+				expect(document.querySelector(".document-content-rail")).toBeNull(),
+			);
+			expect(onCommentsShownChange).toHaveBeenLastCalledWith(false);
+			expect(localStorage.getItem("documentCommentsRailHidden")).toBe("true");
 		});
 
 		it("starts hidden when this device switched the column off", async () => {
@@ -1613,6 +1629,7 @@ describe("DocumentBody", () => {
 				ARTIFACT_DETAIL({ body: TEXT }, TWO_THREADS),
 			);
 			mount();
+			await fireEvent.click(screen.getByTestId("document-comments-affordance"));
 			await waitFor(() =>
 				expect(document.querySelector(".document-content-rail")).not.toBeNull(),
 			);
@@ -1628,6 +1645,7 @@ describe("DocumentBody", () => {
 				ARTIFACT_DETAIL({ body: TEXT }, TWO_THREADS),
 			);
 			mount();
+			await fireEvent.click(screen.getByTestId("document-comments-affordance"));
 			await waitFor(() =>
 				expect(document.querySelector(".document-content-rail")).not.toBeNull(),
 			);
@@ -1769,6 +1787,10 @@ describe("DocumentBody", () => {
 				mount();
 				await waitFor(() =>
 					expect(mockCreateDocumentEditor).toHaveBeenCalledTimes(1),
+				);
+				// The column starts closed (3.0): the quiet strip opens it.
+				await fireEvent.click(
+					screen.getByTestId("document-comments-affordance"),
 				);
 				await waitFor(() =>
 					expect(screen.getAllByTestId("document-note")).toHaveLength(2),

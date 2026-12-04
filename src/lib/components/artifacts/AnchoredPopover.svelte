@@ -1,3 +1,27 @@
+<script module lang="ts">
+import {
+	MOTION_DURATION,
+	MOTION_EASE,
+	reducedMotionAware,
+} from "$lib/utils/motion";
+
+/**
+ * The kit's popover motion (kit README 6.12, "Menu, popover"): a fade and a
+ * small scale from .96 to 1 on `--duration-standard`/`--ease-out`, and a
+ * quicker close on `--duration-micro`/`--ease-in` to .98, instant under
+ * reduced motion. Exported so its test can ask the wrapped transition itself
+ * (jsdom plays none).
+ */
+export const popoverMotion = reducedMotionAware(
+	(_node: Element, { closing }: { closing: boolean }) => ({
+		duration: closing ? MOTION_DURATION.micro : MOTION_DURATION.standard,
+		easing: closing ? MOTION_EASE.in : MOTION_EASE.out,
+		css: (t: number, u: number) =>
+			`opacity:${t};transform:scale(${1 - u * (closing ? 0.02 : 0.04)})`,
+	}),
+);
+</script>
+
 <script lang="ts">
 /**
  * The shell the panel header's popovers share (Wave 2.5 polish G1-B): a
@@ -21,14 +45,12 @@
  */
 import { X } from "@lucide/svelte";
 import { type Snippet, untrack } from "svelte";
-import { scale } from "svelte/transition";
 import DialogShell, {
 	deregisterDialog,
 	isTopmostDialog,
 	registerDialog,
 } from "$lib/components/ui/DialogShell.svelte";
 import { focusTrap } from "$lib/utils/focus-trap";
-import { MOTION_DURATION, reducedMotionAware } from "$lib/utils/motion";
 import { portalToBody } from "$lib/utils/portal";
 import {
 	isPhoneViewport,
@@ -72,7 +94,8 @@ let placementStyle = $state<string | undefined>(undefined);
 let headEl = $state<HTMLElement | undefined>(undefined);
 let bodyEl = $state<HTMLElement | undefined>(undefined);
 const popoverId = Symbol("anchored-popover");
-const popoverScale = reducedMotionAware(scale);
+/** A press outside is the reader going elsewhere; the close motion's focus return must not undo it. */
+let suppressFocusRestore = false;
 
 // Shown until (and unless) the trigger can be measured: near the top right,
 // never at the browser's default fixed position.
@@ -134,7 +157,13 @@ $effect(() => {
 	if (isPhone) return;
 	registerDialog(popoverId);
 	const anchor = findAnchorEl();
-	anchor?.setAttribute("aria-expanded", "true");
+	// A caller that binds `aria-expanded` itself owns it (the canvas Insert
+	// button does: `aria-expanded={insertOpen}`). The popover only lends the
+	// attribute to a trigger that has none, and gives it back on close; taking
+	// over a bound one left the trigger without the `"false"` Svelte had just
+	// written when the close motion delayed this cleanup past that update.
+	const ownsExpanded = Boolean(anchor && !anchor.hasAttribute("aria-expanded"));
+	if (ownsExpanded) anchor?.setAttribute("aria-expanded", "true");
 	measure();
 	// Size observers do not see position changes from transforms.
 	let closed = false;
@@ -159,7 +188,10 @@ $effect(() => {
 		const target = event.target as Node;
 		if (findAnchorEl()?.contains(target)) return;
 		const popover = document.querySelector(`[data-testid="${popoverTestId}"]`);
-		if (popover && !popover.contains(target)) onClose();
+		if (popover && !popover.contains(target)) {
+			suppressFocusRestore = true;
+			onClose();
+		}
 	};
 	window.addEventListener("resize", handleReflow);
 	window.addEventListener("scroll", handleReflow, true);
@@ -168,7 +200,7 @@ $effect(() => {
 	return () => {
 		closed = true;
 		deregisterDialog(popoverId);
-		anchor?.removeAttribute("aria-expanded");
+		if (ownsExpanded) anchor?.removeAttribute("aria-expanded");
 		window.removeEventListener("resize", handleReflow);
 		window.removeEventListener("scroll", handleReflow, true);
 		document.removeEventListener("mousedown", handlePointerDown);
@@ -198,6 +230,7 @@ const popoverFocusTrap = focusTrap({
 	},
 	focus: { defer: true, target: () => initialFocus?.() },
 	restoreFocusOnCleanup: true,
+	shouldRestoreFocus: () => !suppressFocusRestore,
 });
 </script>
 
@@ -221,7 +254,8 @@ const popoverFocusTrap = focusTrap({
 		data-testid={popoverTestId}
 		use:portalToBody
 		{@attach popoverFocusTrap}
-		transition:popoverScale={{ duration: MOTION_DURATION.standard, start: 0.98 }}
+		in:popoverMotion|global={{ closing: false }}
+		out:popoverMotion|global={{ closing: true }}
 	>
 		<div class="anchored-popover-head" bind:this={headEl}>
 			<h2>{title}</h2>

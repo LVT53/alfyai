@@ -296,11 +296,11 @@ sidebarPinnedExpanded.subscribe((value) =>
 
 /**
  * Whether the person switched the Document's comment column off on this
- * device (the panel header's Comments button). Off is the exception: the
- * column is shown whenever the panel is wide enough to hold it beside the
- * text, so the stored value only ever records "hidden". Local-only, like the
- * other layout preferences here; a narrow panel and a phone open comments as
- * a drawer or sheet instead, and those are never remembered.
+ * device (the panel header's Notes control). 3.0 starts every opened Document
+ * with the column closed, so this only records a reader's earlier "off"
+ * choice; opening the column clears it. Local-only, like the other layout
+ * preferences here; a narrow panel and a phone open notes as a drawer or
+ * sheet instead, and those are never remembered.
  */
 const initialDocumentCommentsRailHiddenValue = browser
 	? read(DOCUMENT_COMMENTS_RAIL_HIDDEN_KEY, "false", isValidBool)

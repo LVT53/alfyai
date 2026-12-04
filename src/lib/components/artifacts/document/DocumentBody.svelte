@@ -443,24 +443,25 @@ let handledActivityKey = "";
  * text at 1440 with the sidebar open) on "No comments yet", so until the first
  * comment a quiet strip stands in its place (`commentsAffordanceShown`) and the
  * reader opens the empty column on purpose (`railPinned`, this body's own, closed
- * again by the header's button). The first comment brings the column by itself.
+ * again by the header's button).
+ *
+ * 3.0 (owner): an opened Document starts with the column closed however many
+ * notes it holds — the header's Notes control (or the quiet strip) is how it
+ * opens, and the reader's own new note opens it too. `railPinned` is that
+ * ask, per open body; the old device-wide "switched off" mark still keeps a
+ * reader's earlier choice, and opening clears it.
  */
 let railPinned = $state(false);
-let railHasContent = $derived(notes.length > 0);
-/** The inline column beside the text: room for it, not on a phone, not switched off on this device, and something to list (or opened on purpose). */
+/** The inline column beside the text: room for it, not on a phone, not switched off on this device, and asked for on this open Document. */
 let commentsRailShown = $derived(
 	!isPhone &&
 		!isNarrowPanel &&
 		!$documentCommentsRailHidden &&
-		(railHasContent || railPinned),
+		railPinned,
 );
-/** The strip that stands in for the column while it has nothing to list. */
+/** The strip that stands in for the column while it is closed. */
 let commentsAffordanceShown = $derived(
-	!isPhone &&
-		!isNarrowPanel &&
-		!$documentCommentsRailHidden &&
-		!railHasContent &&
-		!railPinned,
+	!isPhone && !isNarrowPanel && !commentsRailShown,
 );
 /** What the header's Comments button reports as pressed: whichever surface applies is showing. */
 let commentsShown = $derived(
@@ -652,7 +653,11 @@ async function handleSelectionSubmit(anchor: Anchor, body: string): Promise<void
 	clearSelectionBubble();
 	announce($t("artifacts.note.added"));
 	if (isPhone || isNarrowPanel) openCommentsOverlay();
-	else documentCommentsRailHidden.set(false);
+	else {
+		// The reader's own new note opens the column, pinned to this Document.
+		railPinned = true;
+		documentCommentsRailHidden.set(false);
+	}
 	revealCommentRequest = { commentId: created.id, token: ++revealCommentToken, force: true };
 }
 
@@ -1410,15 +1415,15 @@ function toggleComments(): void {
 		commentsOverlayOpen = !commentsOverlayOpen;
 		return;
 	}
-	// Nothing to list (F24): the column is the reader's to open and to close, for
-	// this body only; with something in it, the device-wide choice as before.
-	if (!railHasContent) {
-		const opening = !commentsRailShown;
-		railPinned = opening;
-		if (opening) documentCommentsRailHidden.set(false);
+	// The column is the reader's to open and to close, for this body only: an
+	// opened Document starts closed, however many notes it holds.
+	if (commentsRailShown) {
+		railPinned = false;
+		documentCommentsRailHidden.set(true);
 		return;
 	}
-	documentCommentsRailHidden.update((hidden) => !hidden);
+	railPinned = true;
+	documentCommentsRailHidden.set(false);
 }
 
 // Wave 2.5 Step 3: hands the panel header the sheet triggers above, so
@@ -2082,7 +2087,12 @@ function handleEditorAnchorActivate(event: Event): void {
 	// surface it is reacts to `focusCommentRequest` on mount, not just on
 	// change.
 	if (isPhone || isNarrowPanel) openCommentsOverlay();
-	else if ($documentCommentsRailHidden) documentCommentsRailHidden.set(false);
+	else {
+		// The note whose words were pressed needs the column showing, and this
+		// Document's column starts closed.
+		railPinned = true;
+		documentCommentsRailHidden.set(false);
+	}
 	// A request left in place would be replayed by the NEXT surface that
 	// mounts (the column toggled off and on again): drop it once whichever
 	// surface was going to act on it has.

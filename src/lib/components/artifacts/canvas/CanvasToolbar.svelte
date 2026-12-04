@@ -138,8 +138,19 @@ async function pick(
 	data?: CanvasBlockData,
 ): Promise<void> {
 	closeInsert();
-	// The menu hands focus back to Insert as it closes; the block lands after
-	// that, so a note that opens for typing is the last to take the focus.
+	// The menu hands focus back to Insert when its close motion ends (the kit's
+	// popover outro), and the block must land after that, so a note that opens
+	// for typing is the last to take the focus. A fixed tick put the block in
+	// first and the menu's restore stole it back a frame later.
+	const started = performance.now();
+	while (
+		document.querySelector('[data-testid="canvas-insert-menu"]') &&
+		performance.now() - started < 500
+	) {
+		await new Promise<void>((resolve) =>
+			requestAnimationFrame(() => resolve()),
+		);
+	}
 	await tick();
 	// A block made from the chat is placed in the room its own data takes (a pie is taller than a bar chart).
 	oninsert(data ? { ...row, size: insertSize(row, data) } : row, data);

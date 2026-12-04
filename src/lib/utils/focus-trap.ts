@@ -183,6 +183,14 @@ export interface FocusTrapOptions {
 	 */
 	restoreFocusOnCleanup?: boolean;
 	/**
+	 * Asked at cleanup, after the close motion, whether the opener should take
+	 * the focus back. A reader who pressed elsewhere has gone elsewhere: the
+	 * popover that closed under them must not pull the focus back to its
+	 * trigger a moment later. Defaults to true, so every existing caller keeps
+	 * the restore it had.
+	 */
+	shouldRestoreFocus?: () => boolean;
+	/**
 	 * Call `focus({ preventScroll: true })` for the two focus moves the trap
 	 * makes on its own, the initial focus and the restore on cleanup, so opening
 	 * or closing a dialog never scrolls the page behind it (bringing an opener
@@ -252,7 +260,11 @@ export function focusTrap(
 		return () => {
 			window.removeEventListener("keydown", onKeydown);
 			if (focusTimer !== null) clearTimeout(focusTimer);
-			if (options.restoreFocusOnCleanup) focusOwnMove(previousFocus);
+			if (
+				options.restoreFocusOnCleanup &&
+				(options.shouldRestoreFocus?.() ?? true)
+			)
+				focusOwnMove(previousFocus);
 		};
 	};
 }

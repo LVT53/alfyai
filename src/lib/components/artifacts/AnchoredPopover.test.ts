@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+// @always-run: exercises file or process inputs outside Vitest’s import graph.
+import { readFileSync } from "node:fs";
 import {
 	cleanup,
 	fireEvent,
@@ -8,7 +10,8 @@ import {
 } from "@testing-library/svelte";
 import { createRawSnippet } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import AnchoredPopover from "./AnchoredPopover.svelte";
+import { MOTION_DURATION, MOTION_EASE } from "$lib/utils/motion";
+import AnchoredPopover, { popoverMotion } from "./AnchoredPopover.svelte";
 
 const children = createRawSnippet(() => ({
 	render: () => `<p data-testid="popover-content">Hello</p>`,
@@ -58,6 +61,22 @@ function renderPopover(onClose = vi.fn()) {
 			children,
 		}),
 	};
+}
+
+function stubMatchMedia(reduced: boolean) {
+	vi.stubGlobal(
+		"matchMedia",
+		vi.fn((query: string) => ({
+			matches: reduced,
+			media: query,
+			onchange: null,
+			addListener: () => undefined,
+			removeListener: () => undefined,
+			addEventListener: () => undefined,
+			removeEventListener: () => undefined,
+			dispatchEvent: () => false,
+		})),
+	);
 }
 
 describe("AnchoredPopover", () => {
@@ -219,5 +238,68 @@ describe("AnchoredPopover", () => {
 		expect(
 			screen.getByRole("dialog", { name: "Versions" }),
 		).toBeInTheDocument();
+	});
+});
+
+// The kit's popover recipe (kit README 6.12, "Menu, popover"): a fade and a
+// small scale from .96 to 1, on --duration-standard/--ease-out when it opens,
+// quicker on --duration-micro/--ease-in when it closes, instant under reduced
+// motion. jsdom plays no transition, so the wrapped transition itself is asked.
+describe("AnchoredPopover motion", () => {
+	const source = readFileSync(
+		`${process.cwd()}/src/lib/components/artifacts/AnchoredPopover.svelte`,
+		"utf-8",
+	);
+
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	it("opens with a fade and a small grow to 1, standard and ease-out", () => {
+		stubMatchMedia(false);
+		const open = popoverMotion(document.createElement("div"), {
+			closing: false,
+		});
+
+		expect(open.duration).toBe(MOTION_DURATION.standard);
+		expect(open.easing).toBe(MOTION_EASE.out);
+		expect(open.css?.(0, 1)).toContain("opacity:0");
+		expect(open.css?.(0, 1)).toContain("scale(0.96)");
+		expect(open.css?.(1, 0)).toContain("opacity:1");
+		expect(open.css?.(1, 0)).toContain("scale(1)");
+	});
+
+	it("closes quicker, micro and ease-in, back to .98", () => {
+		stubMatchMedia(false);
+		const close = popoverMotion(document.createElement("div"), {
+			closing: true,
+		});
+
+		expect(close.duration).toBe(MOTION_DURATION.micro);
+		expect(close.easing).toBe(MOTION_EASE.in);
+		expect(close.css?.(1, 0)).toContain("opacity:1");
+		expect(close.css?.(1, 0)).toContain("scale(1)");
+		expect(close.css?.(0, 1)).toContain("opacity:0");
+		expect(close.css?.(0, 1)).toContain("scale(0.98)");
+	});
+
+	it("is instant under prefers-reduced-motion, both ways", () => {
+		stubMatchMedia(true);
+		const element = document.createElement("div");
+
+		expect(popoverMotion(element, { closing: false })).toEqual({
+			duration: 0,
+		});
+		expect(popoverMotion(element, { closing: true })).toEqual({
+			duration: 0,
+		});
+	});
+
+	it("plays both directions in the markup, so the close is not skipped", () => {
+		// A popover unmounts because the panel above it changes, not the block
+		// it sits in: `|global` is what lets the close run at all.
+		expect(source).toContain("in:popoverMotion|global={{ closing: false }}");
+		expect(source).toContain("out:popoverMotion|global={{ closing: true }}");
+		expect(source).not.toContain("svelte/transition");
 	});
 });

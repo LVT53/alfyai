@@ -339,7 +339,9 @@ const counter = $derived(
 
 	.title-block {
 		display: flex;
-		align-items: baseline;
+		/* The date line and the shorter version line are centred against each
+		   other; a baseline left the version text sitting low. */
+		align-items: center;
 		gap: 0.5rem;
 		min-width: 0;
 	}

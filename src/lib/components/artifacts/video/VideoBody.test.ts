@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 // @always-run: exercises file or process inputs outside Vitest’s import graph.
 import { readFileSync } from "node:fs";
-import { fireEvent, render, screen, within } from "@testing-library/svelte";
+import {
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+	within,
+} from "@testing-library/svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as artifactsApi from "$lib/client/api/artifacts";
 import {
@@ -194,7 +200,11 @@ describe("VideoBody (the panel)", () => {
 			{ fallbackFilename: "Harbour at dawn.gif" },
 		);
 		expect(startAuthenticatedDownload).not.toHaveBeenCalled();
-		expect(screen.queryByTestId("video-download-popover")).toBeNull();
+		// The popover closes with the kit's popover motion now: it leaves the
+		// DOM once the short outro has run.
+		await waitFor(() =>
+			expect(screen.queryByTestId("video-download-popover")).toBeNull(),
+		);
 	});
 
 	it("shows the GIF row busy while it is made, and says so when it failed", async () => {

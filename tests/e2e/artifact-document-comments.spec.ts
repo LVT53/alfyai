@@ -171,6 +171,10 @@ test("shows a resolved legacy thread and Alfy's earlier answer as a note", async
 	await expect(
 		shell.getByRole("button", { name: "Notes (1)", exact: true }),
 	).toBeVisible();
+	// 3.0: a Document's notes no longer open the column by themselves; the
+	// header's Notes control does.
+	await shell.getByTestId("artifact-comments-button").click();
+	await expect(shell.locator(".document-content-rail")).toBeVisible();
 	const card = page.getByTestId("document-note");
 	await expect(card).toContainText("Earlier note.");
 	await expect(card).toContainText("Alfy, earlier:");

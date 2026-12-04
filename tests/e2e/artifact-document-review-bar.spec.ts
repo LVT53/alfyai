@@ -240,6 +240,11 @@ test.describe("Review bar positioning while scrolling (Wave 2.5 review fix, Impo
 		});
 		await openChatAndReload(page, conversationId);
 		const shell = await openDocumentFromPanel(page);
+		// 3.0: an opened Document starts with the Notes column closed. Open it
+		// from the header, so the bar's "never over the rail" check below has
+		// the column to measure against.
+		await shell.getByTestId("artifact-comments-button").click();
+		await expect(shell.locator(".document-content-rail")).toBeVisible();
 
 		const bar = shell.getByRole("region", {
 			name: /^Alfy changed \d+ parts?$/,

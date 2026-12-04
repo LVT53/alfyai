@@ -102,6 +102,9 @@ test.describe("Document type", () => {
 		expect(thread, "the seeded comment must be created").toBeTruthy();
 
 		const shell = await openDocument(page, conversationId);
+		// 3.0: the notes column starts closed; the note's own quote is in it.
+		await shell.getByTestId("artifact-comments-button").click();
+		await expect(shell.locator(".document-content-rail")).toBeVisible();
 		const content = shell.locator(".document-editor-host .document-content");
 		await expect(content).toContainText("Október végén");
 		await expect(
