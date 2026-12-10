@@ -14,7 +14,7 @@ import {
 	finalizeChatTurn,
 } from "$lib/server/services/chat-turn/finalize";
 import { getConversation } from "$lib/server/services/conversations";
-import type { FileProductionJob } from "$lib/server/services/file-production/types";
+import type { listConversationFileProductionJobs } from "$lib/server/services/file-production";
 import type {
 	ContextDebugState,
 	ConversationContextStatus,
@@ -216,10 +216,7 @@ export interface CompleteStreamTurnParams extends StreamCompletionFacts {
 		conversationId: string,
 		assistantMessageId: string,
 	) => ReturnType<typeof getChatFilesForAssistantMessage>;
-	getFileProductionJobs: (
-		userId: string,
-		conversationId: string,
-	) => Promise<FileProductionJob[]>;
+	getFileProductionJobs: typeof listConversationFileProductionJobs;
 	assignFileProductionJobsToAssistantMessage: (
 		userId: string,
 		conversationId: string,

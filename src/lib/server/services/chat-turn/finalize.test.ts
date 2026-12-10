@@ -693,7 +693,7 @@ describe("finalizeChatTurn", () => {
 	});
 
 	it.each(["stream", "send"] as const)(
-		"makes linked files canonically visible before %s heavy projection",
+		"links a successful retry and keeps its dismissed failure hidden before %s heavy projection",
 		async (turnKind) => {
 			const { db } = await import("$lib/server/db");
 			const schema = await import("$lib/server/db/schema");
@@ -704,6 +704,7 @@ describe("finalizeChatTurn", () => {
 			const { assignFileProductionJobsToAssistantMessage } = await import(
 				"../file-production/job-links"
 			);
+			const { dismissFileProductionJob } = await import("../file-production");
 			const { finalizeChatTurn } = await import("./finalize");
 			const userId = randomUUID(),
 				conversationId = randomUUID(),
@@ -778,6 +779,16 @@ describe("finalizeChatTurn", () => {
 					sortOrder: 0,
 				});
 			}
+			const failedJobId = randomUUID();
+			await db.insert(schema.fileProductionJobs).values({
+				id: failedJobId,
+				userId,
+				conversationId,
+				title: "First attempt",
+				status: "failed",
+				origin: "unified_produce",
+			});
+			await dismissFileProductionJob({ userId, jobId: failedJobId });
 			mockCreateMessage.mockImplementation(async (_conversationId, role) =>
 				makeChatMessage(
 					role === "assistant" ? assistantId : randomUUID(),
@@ -814,6 +825,12 @@ describe("finalizeChatTurn", () => {
 						{
 							name: "produce_file",
 							input: {},
+							status: "failed",
+							metadata: { jobId: failedJobId, jobStatus: "failed" },
+						},
+						{
+							name: "produce_file",
+							input: {},
 							status: "done",
 							metadata: { jobId: ids.current },
 						},
@@ -840,9 +857,10 @@ describe("finalizeChatTurn", () => {
 				},
 			});
 			try {
-				await (turnKind === "stream"
-					? atReceipt.promise
-					: atProjection.promise);
+				await Promise.race([
+					turnKind === "stream" ? atReceipt.promise : atProjection.promise,
+					completion,
+				]);
 				expect(turnKind === "stream" ? receiptFiles : projectedFiles).toEqual([
 					`file-${ids.current}`,
 				]);
@@ -853,7 +871,18 @@ describe("finalizeChatTurn", () => {
 				expect(
 					jobs.find((job) => job.id === ids.current)?.assistantMessageId,
 				).toBe(assistantId);
-				for (const job of jobs.filter((job) => job.id !== ids.current)) {
+				expect(jobs.find((job) => job.id === failedJobId)).toMatchObject({
+					assistantMessageId: assistantId,
+					dismissed: true,
+				});
+				expect(
+					(
+						await listConversationFileProductionJobs(userId, conversationId)
+					).map((job) => job.id),
+				).not.toContain(failedJobId);
+				for (const job of jobs.filter(
+					(job) => job.id !== ids.current && job.id !== failedJobId,
+				)) {
 					expect(job.assistantMessageId).toBe(
 						job.id === ids.assigned ? otherAssistantId : null,
 					);
@@ -863,7 +892,7 @@ describe("finalizeChatTurn", () => {
 					userId,
 					conversationId,
 					assistantId,
-					[ids.current],
+					[failedJobId, ids.current],
 				);
 			} finally {
 				heavy.resolve({
@@ -872,20 +901,23 @@ describe("finalizeChatTurn", () => {
 					contextDebug: null,
 					workCapsule: undefined,
 				});
-				const result = await completion;
-				if (turnKind === "send")
-					expect(result.generatedFiles.map((file) => file.id)).toEqual([
-						`file-${ids.current}`,
-					]);
-				expect(sync).toHaveBeenCalledTimes(1);
-				await db
-					.delete(schema.conversations)
-					.where(eq(schema.conversations.id, otherConversationId));
-				await db
-					.delete(schema.conversations)
-					.where(eq(schema.conversations.id, conversationId));
-				await db.delete(schema.users).where(eq(schema.users.id, userId));
-				await db.delete(schema.users).where(eq(schema.users.id, otherUserId));
+				try {
+					const result = await completion;
+					if (turnKind === "send")
+						expect(result.generatedFiles.map((file) => file.id)).toEqual([
+							`file-${ids.current}`,
+						]);
+					expect(sync).toHaveBeenCalledTimes(1);
+				} finally {
+					await db
+						.delete(schema.conversations)
+						.where(eq(schema.conversations.id, otherConversationId));
+					await db
+						.delete(schema.conversations)
+						.where(eq(schema.conversations.id, conversationId));
+					await db.delete(schema.users).where(eq(schema.users.id, userId));
+					await db.delete(schema.users).where(eq(schema.users.id, otherUserId));
+				}
 			}
 		},
 	);

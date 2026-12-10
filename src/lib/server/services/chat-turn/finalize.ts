@@ -92,8 +92,7 @@ export type GeneratedOutputReconciliationParams = {
 	// evidence filtering. No chronology/global-conversation delta grants ownership.
 	fileProductionToolCalls?: ToolCallEntry[];
 	getFileProductionJobs?: (
-		userId: string,
-		conversationId: string,
+		...args: Parameters<typeof listConversationFileProductionJobs>
 	) => Promise<FileProductionJobSummary[]>;
 	assignFileProductionJobsToAssistantMessage?: (
 		userId: string,
@@ -336,7 +335,10 @@ async function reconcileGeneratedOutputsForAssistantMessage(params: {
 	const getFiles =
 		params.reconciliation.getChatFilesForAssistantMessage ??
 		getChatFilesForAssistantMessage;
-	const jobs = await getJobs(params.userId, params.conversationId);
+	// Dismissal hides a card, but its job is still part of the turn's receipts.
+	const jobs = await getJobs(params.userId, params.conversationId, {
+		includeDismissed: true,
+	});
 	const newJobs = jobs.filter(
 		(job) =>
 			exactIds.has(job.id) &&
