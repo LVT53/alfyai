@@ -1034,7 +1034,7 @@ describe("the label migration", () => {
 		const personal = await seedAccount("user-1", fake.facts, { count: 3 });
 		const { db, schema, revisions, verified, migration } = await modules();
 		const { eq } = await import("drizzle-orm");
-		const { HINDSIGHT_ENGINE_COMMIT } = await import("./contracts");
+		const { NATIVE_BANK_CONFIG_1_VERSION } = await import("./contracts");
 		db.insert(schema.projects)
 			.values({ id: "synthetic-project", userId: "user-1", name: "Garden" })
 			.run();
@@ -1044,7 +1044,7 @@ describe("the label migration", () => {
 		});
 		// Still on config 1: its next delivery would upgrade it, not this run.
 		db.update(schema.memoryBanks)
-			.set({ nativeConfigVersion: HINDSIGHT_ENGINE_COMMIT })
+			.set({ nativeConfigVersion: NATIVE_BANK_CONFIG_1_VERSION })
 			.where(eq(schema.memoryBanks.id, project.id))
 			.run();
 		fake.facts.set(project.id, rawFacts("project", 2, "project plan"));
@@ -1092,7 +1092,7 @@ describe("the label migration", () => {
 				.from(schema.memoryBanks)
 				.where(eq(schema.memoryBanks.id, project.id))
 				.get()?.version,
-		).toBe(HINDSIGHT_ENGINE_COMMIT);
+		).toBe(NATIVE_BANK_CONFIG_1_VERSION);
 	});
 
 	it("asks the memory model path at background priority, in the account's tenant lane", async () => {

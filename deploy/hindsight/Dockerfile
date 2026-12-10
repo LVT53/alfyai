@@ -1,6 +1,6 @@
 FROM python:3.12-slim-bookworm
-ARG HINDSIGHT_COMMIT=9fb28dbd724dc1ce4da7cb4c49008e601db76c5f
-RUN test "$HINDSIGHT_COMMIT" = 9fb28dbd724dc1ce4da7cb4c49008e601db76c5f \
+ARG HINDSIGHT_COMMIT=931ace5ed911be6e988ed388f115823eb25109f6
+RUN test "$HINDSIGHT_COMMIT" = 931ace5ed911be6e988ed388f115823eb25109f6 \
  && apt-get update && apt-get install -y --no-install-recommends git libgomp1 \
  && rm -rf /var/lib/apt/lists/* \
  && git init /opt/hindsight && cd /opt/hindsight \

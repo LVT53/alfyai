@@ -1,6 +1,6 @@
 # Private native Memory service
 
-This is the full replacement's service definition, not deployment authorization. It runs upstream Hindsight at commit `9fb28dbd724dc1ce4da7cb4c49008e601db76c5f` with native extraction, ONNX embeddings and Flashrank multilingual reranking. No real account is enrolled by starting it. The app's per-user authority gates migration separately.
+This is the full replacement's service definition, not deployment authorization. The build targets Hindsight v1.3.1 at commit `931ace5ed911be6e988ed388f115823eb25109f6` with native extraction, ONNX embeddings and Flashrank multilingual reranking. No real account is enrolled by starting it. The app's per-user authority gates migration separately.
 
 ## Configuration
 

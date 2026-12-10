@@ -21,6 +21,10 @@ export class NativeMemoryError extends Error {
 }
 
 export const HINDSIGHT_ENGINE_COMMIT =
+	"931ace5ed911be6e988ed388f115823eb25109f6";
+
+// Config 1 was originally persisted as the engine commit that introduced it.
+export const NATIVE_BANK_CONFIG_1_VERSION =
 	"9fb28dbd724dc1ce4da7cb4c49008e601db76c5f";
 export const NATIVE_DELIVERY_ATTEMPT_LIMIT = 3;
 
@@ -61,7 +65,7 @@ export const EXPLICIT_EDIT_RETENTION_GUIDANCE =
 	"Explicit memory edit. Extract only new or changed user assertions from after. Before and unchanged wording serve only to identify those assertions. If a property of an already owned object changes, state the focused property claim and use a possessive to identify the object. For 'I own a blue bicycle' changed to 'I own a red bicycle', state 'The user's bicycle is red' and leave the existing ownership assertion at its old date. Keep genuinely new claims separate. In every output field, including why and entity annotations, exclude editorial commentary, superseded values, and omitted details. Keep causal reasons and other details that the user actually asserts as part of a changed claim in after. Preserve explicit negation.";
 /**
  * Config 1: what the first release configured, byte for byte. A bank whose
- * stored version is `HINDSIGHT_ENGINE_COMMIT` holds it and is upgraded to
+ * stored version is `NATIVE_BANK_CONFIG_1_VERSION` holds it and is upgraded to
  * config 3 by its next delivery or curation; paths that only verify accept it.
  */
 export const PREVIOUS_NATIVE_BANK_CONFIG = {
@@ -86,7 +90,7 @@ export function isVerifiedNativeBankConfigVersion(
 	return (
 		version === NATIVE_BANK_CONFIG_VERSION ||
 		version === NATIVE_BANK_CONFIG_2_VERSION ||
-		version === HINDSIGHT_ENGINE_COMMIT
+		version === NATIVE_BANK_CONFIG_1_VERSION
 	);
 }
 

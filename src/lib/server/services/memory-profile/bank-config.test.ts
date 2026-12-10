@@ -11,6 +11,7 @@ import {
 	HINDSIGHT_ENGINE_COMMIT,
 	isVerifiedNativeBankConfigVersion,
 	KNOWN_NATIVE_BANK_CONFIGS,
+	NATIVE_BANK_CONFIG_1_VERSION,
 	NATIVE_BANK_CONFIG_2_VERSION,
 	NATIVE_BANK_CONFIG_LEGACY_UNKNOWN,
 	NATIVE_BANK_CONFIG_PENDING,
@@ -247,15 +248,22 @@ describe("bank configuration 3", () => {
 	});
 
 	it("stores its own version, and every stored version of a verified config is known", () => {
+		expect(NATIVE_BANK_CONFIG_1_VERSION).toBe(
+			"9fb28dbd724dc1ce4da7cb4c49008e601db76c5f",
+		);
+		expect(HINDSIGHT_ENGINE_COMMIT).toBe(
+			"931ace5ed911be6e988ed388f115823eb25109f6",
+		);
 		expect(NATIVE_BANK_CONFIG_VERSION).toBe("alfyai-bank-config-3");
 		expect(NATIVE_BANK_CONFIG_2_VERSION).toBe("alfyai-bank-config-2");
 		for (const version of [
-			HINDSIGHT_ENGINE_COMMIT,
+			NATIVE_BANK_CONFIG_1_VERSION,
 			NATIVE_BANK_CONFIG_2_VERSION,
 			NATIVE_BANK_CONFIG_VERSION,
 		])
 			expect(isVerifiedNativeBankConfigVersion(version)).toBe(true);
 		for (const version of [
+			HINDSIGHT_ENGINE_COMMIT,
 			NATIVE_BANK_CONFIG_PENDING,
 			NATIVE_BANK_CONFIG_LEGACY_UNKNOWN,
 			null,

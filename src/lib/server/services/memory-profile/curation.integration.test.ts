@@ -1903,13 +1903,13 @@ it("uses the existing configured binding after the active key changes", async ()
 		{ valid: true, issues: [] },
 		ckOkay,
 	]);
-	const { HINDSIGHT_ENGINE_COMMIT } = await import("./contracts");
+	const { NATIVE_BANK_CONFIG_1_VERSION } = await import("./contracts");
 	f.db
 		.update(f.s.memoryBanks)
 		.set({
 			nativeBaseUrl: "http://synthetic",
 			nativeCredentialHash: "retained-key-hash",
-			nativeConfigVersion: HINDSIGHT_ENGINE_COMMIT,
+			nativeConfigVersion: NATIVE_BANK_CONFIG_1_VERSION,
 		})
 		.run();
 	const actions = await import("./curation-actions");

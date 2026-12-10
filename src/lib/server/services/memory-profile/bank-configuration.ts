@@ -3,8 +3,8 @@ import { db } from "$lib/server/db";
 import { memoryBanks, type memoryDeliveryJobs } from "$lib/server/db/schema";
 import type { JobRunContext, Tx } from "../jobs/types";
 import {
-	HINDSIGHT_ENGINE_COMMIT,
 	KNOWN_NATIVE_BANK_CONFIGS,
+	NATIVE_BANK_CONFIG_1_VERSION,
 	NATIVE_BANK_CONFIG_2_VERSION,
 	NATIVE_BANK_CONFIG_PENDING,
 	NATIVE_BANK_CONFIG_VERSION,
@@ -47,7 +47,7 @@ export async function verifySubmittedBankConfig(
  * created behind the single-submission fence (`NATIVE_BANK_CONFIG_PENDING`),
  * because a reset must not delete it while its creating PATCH may still land.
  * A bank an earlier release configured (config 1, stored as
- * `HINDSIGHT_ENGINE_COMMIT`, or config 2, stored as
+ * `NATIVE_BANK_CONFIG_1_VERSION`, or config 2, stored as
  * `NATIVE_BANK_CONFIG_2_VERSION`) already holds the person's data, so it is
  * upgraded with a plain PATCH that may be sent again: config 3 is the same
  * whoever sends it, and the bank keeps its version until a readback proves
@@ -81,14 +81,14 @@ export async function ensureConfiguredBank(
 			// upgraded; a bank the first release created may hold facts it never
 			// saw, so it marks the epoch again. A bank on config 2 or 3 labels
 			// every new fact, so moving between them marks nothing.
-			if (to === HINDSIGHT_ENGINE_COMMIT)
+			if (to === NATIVE_BANK_CONFIG_1_VERSION)
 				markMemoryLabelsUnverified(
 					tx,
 					current.userId,
 					current.epoch,
 					"created_by_previous_release",
 				);
-			else if (from === HINDSIGHT_ENGINE_COMMIT)
+			else if (from === NATIVE_BANK_CONFIG_1_VERSION)
 				markMemoryLabelsUnverified(
 					tx,
 					current.userId,
@@ -117,14 +117,14 @@ export async function ensureConfiguredBank(
 	}
 	const earlier = bank.nativeConfigVersion;
 	if (
-		earlier === HINDSIGHT_ENGINE_COMMIT ||
+		earlier === NATIVE_BANK_CONFIG_1_VERSION ||
 		earlier === NATIVE_BANK_CONFIG_2_VERSION
 	) {
 		// The live config must be one this app set for this kind of bank, as an
 		// older release's own check is: a config 2 bank holds config 2 (or 3, when
 		// an upgrade's version write was lost), a config 1 bank any of the three.
 		await client.verifyConfig([
-			...(earlier === HINDSIGHT_ENGINE_COMMIT
+			...(earlier === NATIVE_BANK_CONFIG_1_VERSION
 				? [PREVIOUS_NATIVE_BANK_CONFIG]
 				: []),
 			nativeBankConfig2ForScopeKey(bank.scopeKey),
@@ -193,7 +193,7 @@ export async function restoreNativeBankConfig2(
  * release compares config 1's keys one by one and fails a bank on config 2 or
  * 3, so every bank this release or the one before it upgraded needs this
  * before the old code serves Memory again; its stored version then goes back
- * to `HINDSIGHT_ENGINE_COMMIT`.
+ * to `NATIVE_BANK_CONFIG_1_VERSION`.
  */
 export async function restorePreviousNativeBankConfig(client: HindsightClient) {
 	await client.configure(
@@ -214,7 +214,7 @@ export async function liveConfigVersion(
 	const candidates: Array<[string, NativeBankConfig]> = [
 		[NATIVE_BANK_CONFIG_VERSION, nativeBankConfigForScopeKey(scopeKey)],
 		[NATIVE_BANK_CONFIG_2_VERSION, nativeBankConfig2ForScopeKey(scopeKey)],
-		[HINDSIGHT_ENGINE_COMMIT, PREVIOUS_NATIVE_BANK_CONFIG],
+		[NATIVE_BANK_CONFIG_1_VERSION, PREVIOUS_NATIVE_BANK_CONFIG],
 	];
 	for (const [version, config] of candidates)
 		if (await holdsConfig(client, config)) return version;

@@ -188,13 +188,13 @@ describe("Memory delivery through real job engine", () => {
 	});
 	it("erasure tombstone survives local account deletion with no text", async () => {
 		const f = await setup();
-		const { HINDSIGHT_ENGINE_COMMIT } = await import("./contracts");
+		const { NATIVE_BANK_CONFIG_1_VERSION } = await import("./contracts");
 		f.db
 			.update(f.schema.memoryBanks)
 			.set({
 				nativeBaseUrl: "http://synthetic",
 				nativeCredentialHash: "synthetic-hash",
-				nativeConfigVersion: HINDSIGHT_ENGINE_COMMIT,
+				nativeConfigVersion: NATIVE_BANK_CONFIG_1_VERSION,
 			})
 			.run();
 		await f.jobs.prepareNativeMemoryErasure(h.userId);
@@ -848,7 +848,7 @@ describe("bank configuration 3 reaches every bank", () => {
 	it("upgrades a config-1 bank straight to config 3 with one PATCH, and no sentinel", async () => {
 		const native = await import("./contracts");
 		const { f, state, patches } = await boundAt(
-			native.HINDSIGHT_ENGINE_COMMIT,
+			native.NATIVE_BANK_CONFIG_1_VERSION,
 			native.PREVIOUS_NATIVE_BANK_CONFIG,
 		);
 		await f.enqueue();
@@ -862,7 +862,7 @@ describe("bank configuration 3 reaches every bank", () => {
 		);
 		// The bank holds the person's data, so it stays at config 1 until the
 		// readback proves config 3: nothing can hold it in between.
-		expect(state.versionAtPatch).toBe(native.HINDSIGHT_ENGINE_COMMIT);
+		expect(state.versionAtPatch).toBe(native.NATIVE_BANK_CONFIG_1_VERSION);
 		expect(
 			f.db.select().from(f.schema.memoryBanks).get()?.nativeConfigVersion,
 		).toBe(native.NATIVE_BANK_CONFIG_VERSION);
@@ -872,7 +872,7 @@ describe("bank configuration 3 reaches every bank", () => {
 		const native = await import("./contracts");
 		const { memoryLabelsVerified } = await import("./labels-verified");
 		const { f } = await boundAt(
-			native.HINDSIGHT_ENGINE_COMMIT,
+			native.NATIVE_BANK_CONFIG_1_VERSION,
 			native.PREVIOUS_NATIVE_BANK_CONFIG,
 		);
 		expect(memoryLabelsVerified(h.userId)).toBe(true);
@@ -888,7 +888,7 @@ describe("bank configuration 3 reaches every bank", () => {
 		const native = await import("./contracts");
 		const labels = await import("./labels-verified");
 		const { f } = await boundAt(
-			native.HINDSIGHT_ENGINE_COMMIT,
+			native.NATIVE_BANK_CONFIG_1_VERSION,
 			native.PREVIOUS_NATIVE_BANK_CONFIG,
 		);
 		// What migration 143 and then the label migration did before this
@@ -1117,7 +1117,7 @@ describe("bank configuration 3 reaches every bank", () => {
 			"succeeded",
 		);
 		expect(patches()).toHaveLength(1);
-		expect(state.versionAtPatch).toBe(native.HINDSIGHT_ENGINE_COMMIT);
+		expect(state.versionAtPatch).toBe(native.NATIVE_BANK_CONFIG_1_VERSION);
 		expect(
 			f.db.select().from(f.schema.memoryBanks).get()?.nativeConfigVersion,
 		).toBe(native.NATIVE_BANK_CONFIG_VERSION);
@@ -1127,7 +1127,7 @@ describe("bank configuration 3 reaches every bank", () => {
 	async function lostUpgrade() {
 		const native = await import("./contracts");
 		const bound = await boundAt(
-			native.HINDSIGHT_ENGINE_COMMIT,
+			native.NATIVE_BANK_CONFIG_1_VERSION,
 			native.PREVIOUS_NATIVE_BANK_CONFIG,
 		);
 		const upgrading = bound.f.fetcher.getMockImplementation();
@@ -2050,13 +2050,13 @@ describe("a cleanup wait on a retain Hindsight has forgotten", () => {
 	it("erases the bank", async () => {
 		const f = await setup();
 		const forgotten = f.source.nativeOperationId as string;
-		const { HINDSIGHT_ENGINE_COMMIT } = await import("./contracts");
+		const { NATIVE_BANK_CONFIG_1_VERSION } = await import("./contracts");
 		f.db
 			.update(f.schema.memoryBanks)
 			.set({
 				nativeBaseUrl: "http://synthetic",
 				nativeCredentialHash: "synthetic-hash",
-				nativeConfigVersion: HINDSIGHT_ENGINE_COMMIT,
+				nativeConfigVersion: NATIVE_BANK_CONFIG_1_VERSION,
 			})
 			.run();
 		const fake = forgottenRetain(f);

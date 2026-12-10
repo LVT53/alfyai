@@ -15,7 +15,7 @@ import {
 } from "$lib/server/db/schema";
 import { memoryAdmissionFor } from "./admission";
 import {
-	HINDSIGHT_ENGINE_COMMIT,
+	NATIVE_BANK_CONFIG_1_VERSION,
 	type NativeMemory,
 	NativeMemoryError,
 } from "./contracts";
@@ -388,7 +388,7 @@ async function migrateAccount(
 			.all();
 		entry.banks = banks.length;
 		entry.configOneBanks = banks.filter(
-			(bank) => bank.nativeConfigVersion === HINDSIGHT_ENGINE_COMMIT,
+			(bank) => bank.nativeConfigVersion === NATIVE_BANK_CONFIG_1_VERSION,
 		).length;
 		const read = async () => {
 			const result: (BankRead & { todo: Fact[] })[] = [];

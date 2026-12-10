@@ -43,7 +43,7 @@ async function fixture() {
 				nativeConfigVersion: version,
 			})
 			.run();
-	bank("old", "project:p1", native.HINDSIGHT_ENGINE_COMMIT);
+	bank("old", "project:p1", native.NATIVE_BANK_CONFIG_1_VERSION);
 	bank("retired", "project:p2", native.NATIVE_BANK_CONFIG_VERSION, "retired");
 	// Config 3's neighbours: a project bank on config 3, and a bank on config 2.
 	bank("upgraded-project", "project:p3", native.NATIVE_BANK_CONFIG_VERSION);
@@ -56,7 +56,7 @@ async function fixture() {
 			? native.nativeBankConfigForScopeKey(scopeKey)
 			: version === native.NATIVE_BANK_CONFIG_2_VERSION
 				? native.nativeBankConfig2ForScopeKey(scopeKey)
-				: version === native.HINDSIGHT_ENGINE_COMMIT
+				: version === native.NATIVE_BANK_CONFIG_1_VERSION
 					? native.PREVIOUS_NATIVE_BANK_CONFIG
 					: {};
 	for (const row of db.select().from(schema.memoryBanks).all())
@@ -110,7 +110,7 @@ async function fixture() {
 		h.fixture.seedUser(userId);
 		const other = revisions.ensureMemoryBank(userId, { kind: "personal" });
 		db.update(schema.memoryBanks)
-			.set({ nativeConfigVersion: native.HINDSIGHT_ENGINE_COMMIT })
+			.set({ nativeConfigVersion: native.NATIVE_BANK_CONFIG_1_VERSION })
 			.where(eq(schema.memoryBanks.id, other.id))
 			.run();
 		live.set(other.id, native.PREVIOUS_NATIVE_BANK_CONFIG);
@@ -173,15 +173,17 @@ describe("restoring config 1 for a rollback to the first release", () => {
 			"upgraded-project",
 		]);
 		for (const id of ["upgraded", "upgraded-project", "on-config-2", "old"])
-			expect(f.version(id)).toBe(f.native.HINDSIGHT_ENGINE_COMMIT);
+			expect(f.version(id)).toBe(f.native.NATIVE_BANK_CONFIG_1_VERSION);
 		expect(f.version("retired")).toBe(f.native.NATIVE_BANK_CONFIG_VERSION);
 	});
 
 	it("restores config 1 by default, as the command always did", async () => {
 		const f = await fixture();
 		await f.restoreBankConfigs({ execute: true, clientFor: f.clientFor });
-		expect(f.version("upgraded")).toBe(f.native.HINDSIGHT_ENGINE_COMMIT);
-		expect(f.version("on-config-2")).toBe(f.native.HINDSIGHT_ENGINE_COMMIT);
+		expect(f.version("upgraded")).toBe(f.native.NATIVE_BANK_CONFIG_1_VERSION);
+		expect(f.version("on-config-2")).toBe(
+			f.native.NATIVE_BANK_CONFIG_1_VERSION,
+		);
 	});
 
 	// The previous release writes facts without labels, so after a roll forward
@@ -286,7 +288,7 @@ describe("restoring config 2 for a rollback of one release", () => {
 		expect(f.version("on-config-2")).toBe(
 			f.native.NATIVE_BANK_CONFIG_2_VERSION,
 		);
-		expect(f.version("old")).toBe(f.native.HINDSIGHT_ENGINE_COMMIT);
+		expect(f.version("old")).toBe(f.native.NATIVE_BANK_CONFIG_1_VERSION);
 		expect(f.version("retired")).toBe(f.native.NATIVE_BANK_CONFIG_VERSION);
 	});
 
@@ -404,7 +406,7 @@ describe("restoring banks whose version and live config disagree", () => {
 			...f.native.PREVIOUS_NATIVE_BANK_CONFIG,
 			entity_labels: null,
 		});
-		expect(f.version("old")).toBe(f.native.HINDSIGHT_ENGINE_COMMIT);
+		expect(f.version("old")).toBe(f.native.NATIVE_BANK_CONFIG_1_VERSION);
 		expect(f.verifiedEpoch()).toBeNull();
 	});
 

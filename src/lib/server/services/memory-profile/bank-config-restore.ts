@@ -7,7 +7,7 @@ import {
 	restorePreviousNativeBankConfig,
 } from "./bank-configuration";
 import {
-	HINDSIGHT_ENGINE_COMMIT,
+	NATIVE_BANK_CONFIG_1_VERSION,
 	NATIVE_BANK_CONFIG_2_VERSION,
 	NATIVE_BANK_CONFIG_PENDING,
 	NATIVE_BANK_CONFIG_VERSION,
@@ -30,7 +30,7 @@ import { memoryMigrationGuard } from "./migration-guard";
  *   every account's label verification stay.
  * - `to: 1` (the default), for a rollback to the first release: every bank on
  *   config 3 or config 2 goes back to config 1 with its labels cleared, and
- *   its stored version back to `HINDSIGHT_ENGINE_COMMIT`. It also takes back
+ *   its stored version back to `NATIVE_BANK_CONFIG_1_VERSION`. It also takes back
  *   every account's label verification (`revokeMemoryLabelsVerified`): the
  *   first release writes facts without labels into any account's banks, and
  *   may create config-1 banks, so each account it will serve gets today's
@@ -112,7 +112,8 @@ export async function restoreBankConfigs(input: {
 		if (version === NATIVE_BANK_CONFIG_VERSION) report.versions.config3++;
 		else if (version === NATIVE_BANK_CONFIG_2_VERSION)
 			report.versions.config2++;
-		else if (version === HINDSIGHT_ENGINE_COMMIT) report.versions.config1++;
+		else if (version === NATIVE_BANK_CONFIG_1_VERSION)
+			report.versions.config1++;
 		else if (version === NATIVE_BANK_CONFIG_PENDING) report.versions.pending++;
 		else report.versions.other++;
 	}
@@ -126,13 +127,13 @@ export async function restoreBankConfigs(input: {
 		return report;
 	}
 	const target =
-		to === 2 ? NATIVE_BANK_CONFIG_2_VERSION : HINDSIGHT_ENGINE_COMMIT;
+		to === 2 ? NATIVE_BANK_CONFIG_2_VERSION : NATIVE_BANK_CONFIG_1_VERSION;
 	for (const { bank, tenantId } of banks) {
 		const stored = bank.nativeConfigVersion;
 		if (
 			stored !== NATIVE_BANK_CONFIG_VERSION &&
 			stored !== NATIVE_BANK_CONFIG_2_VERSION &&
-			stored !== HINDSIGHT_ENGINE_COMMIT
+			stored !== NATIVE_BANK_CONFIG_1_VERSION
 		)
 			continue;
 		try {
@@ -147,7 +148,7 @@ export async function restoreBankConfigs(input: {
 			const patch =
 				to === 2
 					? live === NATIVE_BANK_CONFIG_VERSION
-					: live !== HINDSIGHT_ENGINE_COMMIT;
+					: live !== NATIVE_BANK_CONFIG_1_VERSION;
 			if (patch) {
 				if (to === 2) await restoreNativeBankConfig2(client, bank.scopeKey);
 				else await restorePreviousNativeBankConfig(client);

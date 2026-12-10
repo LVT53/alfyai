@@ -16,7 +16,7 @@ services:
     restart: unless-stopped
   hindsight:
     build: .
-    image: alfyai-hindsight:9fb28dbd724dc1ce4da7cb4c49008e601db76c5f
+    image: alfyai-hindsight:931ace5ed911be6e988ed388f115823eb25109f6
     env_file:
       - native-tenants.env
       - native-model.env

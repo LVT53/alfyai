@@ -7,7 +7,7 @@ from hindsight_api.extensions.http import HttpExtension
 from hindsight_api.models import RequestContext
 from hindsight_api.extensions.tenant import AuthenticationError
 
-ENGINE_COMMIT = "9fb28dbd724dc1ce4da7cb4c49008e601db76c5f"
+ENGINE_COMMIT = "931ace5ed911be6e988ed388f115823eb25109f6"
 
 class AlfyIdentity(HttpExtension):
     def get_router(self, memory):
