@@ -32,7 +32,7 @@ import {
 const EXPECTED = {
 	pdfTier: "standard",
 	serverVersion: "4.1.7",
-	parserVersion: "mineru4/2",
+	parserVersion: "mineru4/3",
 };
 
 function caseById(id: string) {
@@ -123,7 +123,7 @@ describe("compare: a MinerU row", () => {
 		const old = faithfulRun("pdf");
 		old.actual.parserVersion = "mineru4/1";
 		expect(compareRun(old)).toEqual([
-			"extractionParserVersion: expected mineru4/2, got mineru4/1",
+			"extractionParserVersion: expected mineru4/3, got mineru4/1",
 		]);
 		const server = faithfulRun("pdf");
 		server.actual.serverParserVersion = "4.0.12";

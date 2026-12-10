@@ -80,6 +80,10 @@ export const MINERU_PROTOCOL_FIXTURE_ROOT = join(
 	HERE,
 	"../../../../../../fixtures/mineru-v41/protocol",
 );
+export const MINERU_44_FIXTURE_ROOT = join(
+	HERE,
+	"../../../../../../fixtures/mineru-v44",
+);
 
 /** Reads a captured 4.1 body: `readMineruProtocolFixture("server/tiers.json")`. */
 export function readMineruProtocolFixture<T = unknown>(
@@ -477,10 +481,13 @@ function pageRangeProblem(value: unknown): boolean {
 	return true;
 }
 
-/** The result ZIP an input name stands for: a 4.1 capture, else the 4.0.4 corpus. */
+/** The result ZIP an input name stands for across recorded protocol versions. */
 function resultZipPathFor(input: string): string {
-	const own = join(MINERU_PROTOCOL_FIXTURE_ROOT, "zips", `${input}.zip`);
-	return existsSync(own) ? own : join(MINERU_FIXTURE_ROOT, input, "result.zip");
+	const captured = [
+		join(MINERU_44_FIXTURE_ROOT, input, "result.zip"),
+		join(MINERU_PROTOCOL_FIXTURE_ROOT, "zips", `${input}.zip`),
+	].find(existsSync);
+	return captured ?? join(MINERU_FIXTURE_ROOT, input, "result.zip");
 }
 
 const FILE_OUTCOMES: readonly FakeMineruFileOutcome[] = [
@@ -574,7 +581,7 @@ function checkOptions(candidate: FakeMineruServerOptions): void {
 	const zip = resultZipPathFor(input);
 	if (!existsSync(zip)) {
 		refuse(
-			`fixtureInput "${input}" names no result ZIP; looked for ${join(MINERU_PROTOCOL_FIXTURE_ROOT, "zips", `${input}.zip`)} and ${zip}`,
+			`fixtureInput "${input}" names no result ZIP; looked for ${join(MINERU_44_FIXTURE_ROOT, input, "result.zip")}, ${join(MINERU_PROTOCOL_FIXTURE_ROOT, "zips", `${input}.zip`)}, and ${zip}`,
 		);
 	}
 

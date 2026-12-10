@@ -1,7 +1,7 @@
 // @always-run: exercises file or process inputs outside Vitest’s import graph.
 // The whole phase, end to end, with nothing faked below the HTTP handler
 // except MinerU itself — and MinerU is a real server on a real socket
-// speaking the 4.1 protocol and serving recorded results.
+// speaking the v1 protocol and serving recorded 4.1 and 4.4.1 results.
 //
 //   POST /api/knowledge/upload
 //     -> upload-intake        (magic bytes, storage, artifact row)
@@ -40,6 +40,7 @@ import { resetSeams } from "$lib/server/services/extraction/testing/runner-seams
 import {
 	createFakeMineruServer,
 	type FakeMineruServer,
+	MINERU_44_FIXTURE_ROOT,
 	MINERU_FIXTURE_ROOT,
 } from "./testing/fake-server";
 
@@ -116,143 +117,186 @@ async function postUpload(file: File): Promise<Response> {
 }
 
 describe("upload → MinerU 4 → chunks with pages → a cited prompt snippet", () => {
-	it("carries a page number all the way from the zip to the model's context", async () => {
-		const pdf = await readFile(join(MINERU_FIXTURE_ROOT, "pdf", "sample.pdf"));
-
-		// 1. The upload returns as soon as the bytes are stored.
-		const response = await postUpload(
-			new File([pdf], "sample.pdf", { type: "application/pdf" }),
-		);
-		expect(response.status).toBe(200);
-		const payload = (await response.json()) as {
-			artifact: { id: string };
-			promptReady: boolean;
-			extraction: { status: string; intakeRoute: string };
-		};
-		expect(payload.extraction.intakeRoute).toBe("mineru");
-		expect(payload.extraction.status).toBe("queued");
-		expect(payload.promptReady).toBe(false);
-
-		// 2. The engine runs the REAL extractor against the fake server. No
-		//    `persistResult` override: `persist.ts` is in the path too.
-		const outcome = await runExtractionOnce(fixture.sqlite);
-		expect(outcome).toEqual({
-			jobId: expect.any(String),
-			status: "succeeded",
-		});
-
-		// The protocol really happened, in order: health, create the task, PUT the
-		// bytes to the link it handed out, poll, download the one result.
-		const paths = server.requests.map(
-			(entry) => `${entry.method} ${entry.path}`,
-		);
-		const order = [
-			"GET /v1/health",
-			"POST /v1/tasks",
-			/^PUT \/v1\/tasks\/[^/]+\/uploads\/[^/]+$/,
-			/^GET \/v1\/tasks\/[^/]+$/,
-			/^GET \/v1\/files\/[^/]+\/content$/,
-		];
-		let at = -1;
-		for (const step of order) {
-			const next = paths.findIndex(
-				(path, index) =>
-					index > at &&
-					(typeof step === "string" ? path === step : step.test(path)),
-			);
-			expect(next, `${step} after request ${at}`).toBeGreaterThan(at);
-			at = next;
-		}
-		// …and none of the 4.0 protocol is left on the wire.
-		expect(paths.filter((path) => /\/v1\/(uploads|parse)/.test(path))).toEqual(
-			[],
-		);
-
-		// 3. A real normalized artifact, carrying the structured metadata.
-		const [link] = fixture.db
-			.select({ artifact: schema.artifacts })
-			.from(schema.artifactLinks)
-			.innerJoin(
-				schema.artifacts,
-				eq(schema.artifactLinks.artifactId, schema.artifacts.id),
-			)
-			.where(
-				and(
-					eq(schema.artifactLinks.relatedArtifactId, payload.artifact.id),
-					eq(schema.artifactLinks.linkType, "derived_from"),
-					eq(schema.artifacts.type, "normalized_document"),
-				),
-			)
-			.all();
-		const normalized = link?.artifact;
-		expect(normalized).toBeDefined();
-		const metadata = JSON.parse(normalized?.metadataJson ?? "{}") as Record<
-			string,
-			unknown
-		>;
-		expect(metadata.extractionProducer).toBe("mineru");
-		// `extensions.mineru.tier`, not the job's tier — the job's lies.
-		expect(metadata.extractionTier).toBe("basic");
-		expect(metadata.pageCount).toBe(3);
-		expect(metadata.pageCountKind).toBe("physical");
-
-		// 4. The bundle is on disk, under the OWNER's directory.
-		const { readMineruParseManifest, readMineruPageIndex } = await import(
-			"./bundle"
-		);
-		const manifest = await readMineruParseManifest(
-			USER_ID,
-			payload.artifact.id,
-		);
-		expect(manifest?.normalizedArtifactId).toBe(normalized?.id);
-		expect(manifest?.pageCountKind).toBe("physical");
-		// The page index is the text that was actually persisted, not a parse
-		// ahead of it.
-		const pages = await readMineruPageIndex(USER_ID, payload.artifact.id, {
-			expectedMarkdown: normalized?.contentText ?? "",
-		});
-		expect(pages).not.toBeNull();
-		expect(pages?.length).toBe(3);
-
-		// 5. Chunk rows carry a page range.
-		const chunks = fixture.db
-			.select()
-			.from(schema.artifactChunks)
-			.where(eq(schema.artifactChunks.artifactId, normalized?.id ?? ""))
-			.all();
-		expect(chunks.length).toBeGreaterThan(0);
-		for (const chunk of chunks) {
-			expect(chunk.pageStart).not.toBeNull();
-			expect(chunk.pageEnd).not.toBeNull();
-			expect(chunk.pageStart as number).toBeGreaterThanOrEqual(1);
-			expect(chunk.pageEnd as number).toBeGreaterThanOrEqual(
-				chunk.pageStart as number,
-			);
-			expect(chunk.pageEnd as number).toBeLessThanOrEqual(3);
-		}
-
-		// 6. And the snippet the MODEL sees names the page.
-		const { getPromptArtifactSnippets } = await import(
-			"$lib/server/services/task-state/artifacts"
-		);
-		const { mapArtifact } = await import(
-			"$lib/server/services/knowledge/store/core"
-		);
-		const snippets = await getPromptArtifactSnippets({
-			userId: USER_ID,
-			artifacts: [mapArtifact(normalized as never)],
+	it.each([
+		{
+			fixtureInput: "pdf",
+			version: "4.1.7",
+			path: join(MINERU_FIXTURE_ROOT, "pdf", "sample.pdf"),
+			pageCount: 3,
+			tier: "basic",
 			query: "ALFA",
-		});
-		const snippet = snippets.get(normalized?.id ?? "") ?? "";
-		expect(snippet).toMatch(/\[p\. \d/);
-		// The cited page is one the document really has.
-		const cited = [...snippet.matchAll(/\[p\. (\d+)(?:–(\d+))?\]/g)].flatMap(
-			(match) => [Number(match[1]), Number(match[2] ?? match[1])],
-		);
-		expect(cited.length).toBeGreaterThan(0);
-		for (const page of cited) {
-			expect(page).toBeGreaterThanOrEqual(1);
-			expect(page).toBeLessThanOrEqual(3);
-		}
-	});
+		},
+		{
+			fixtureInput: "pdf-tall",
+			version: "4.4.1",
+			path: join(MINERU_44_FIXTURE_ROOT, "pdf-tall", "sample.pdf"),
+			pageCount: 2,
+			tier: "standard",
+			query: "Copper Appendix",
+		},
+	])(
+		"carries $fixtureInput source pages from the zip to the model's context",
+		async (scenario) => {
+			server.setOptions({
+				fixtureInput: scenario.fixtureInput,
+				version: scenario.version,
+			});
+			const pdf = await readFile(scenario.path);
+
+			// 1. The upload returns as soon as the bytes are stored.
+			const response = await postUpload(
+				new File([pdf], "sample.pdf", { type: "application/pdf" }),
+			);
+			expect(response.status).toBe(200);
+			const payload = (await response.json()) as {
+				artifact: { id: string };
+				promptReady: boolean;
+				extraction: { status: string; intakeRoute: string };
+			};
+			expect(payload.extraction.intakeRoute).toBe("mineru");
+			expect(payload.extraction.status).toBe("queued");
+			expect(payload.promptReady).toBe(false);
+
+			// 2. The engine runs the REAL extractor against the fake server. No
+			//    `persistResult` override: `persist.ts` is in the path too.
+			const outcome = await runExtractionOnce(fixture.sqlite);
+			expect(outcome).toEqual({
+				jobId: expect.any(String),
+				status: "succeeded",
+			});
+
+			// The protocol really happened, in order: health, create the task, PUT the
+			// bytes to the link it handed out, poll, download the one result.
+			const paths = server.requests.map(
+				(entry) => `${entry.method} ${entry.path}`,
+			);
+			const order = [
+				"GET /v1/health",
+				"POST /v1/tasks",
+				/^PUT \/v1\/tasks\/[^/]+\/uploads\/[^/]+$/,
+				/^GET \/v1\/tasks\/[^/]+$/,
+				/^GET \/v1\/files\/[^/]+\/content$/,
+			];
+			let at = -1;
+			for (const step of order) {
+				const next = paths.findIndex(
+					(path, index) =>
+						index > at &&
+						(typeof step === "string" ? path === step : step.test(path)),
+				);
+				expect(next, `${step} after request ${at}`).toBeGreaterThan(at);
+				at = next;
+			}
+			// …and none of the 4.0 protocol is left on the wire.
+			expect(
+				paths.filter((path) => /\/v1\/(uploads|parse)/.test(path)),
+			).toEqual([]);
+
+			// 3. A real normalized artifact, carrying the structured metadata.
+			const [link] = fixture.db
+				.select({ artifact: schema.artifacts })
+				.from(schema.artifactLinks)
+				.innerJoin(
+					schema.artifacts,
+					eq(schema.artifactLinks.artifactId, schema.artifacts.id),
+				)
+				.where(
+					and(
+						eq(schema.artifactLinks.relatedArtifactId, payload.artifact.id),
+						eq(schema.artifactLinks.linkType, "derived_from"),
+						eq(schema.artifacts.type, "normalized_document"),
+					),
+				)
+				.all();
+			const normalized = link?.artifact;
+			expect(normalized).toBeDefined();
+			const metadata = JSON.parse(normalized?.metadataJson ?? "{}") as Record<
+				string,
+				unknown
+			>;
+			expect(metadata.extractionProducer).toBe("mineru");
+			// `extensions.mineru.tier`, not the job's tier — the job's lies.
+			expect(metadata.extractionTier).toBe(scenario.tier);
+			expect(metadata.pageCount).toBe(scenario.pageCount);
+			expect(metadata.pageCountKind).toBe("physical");
+
+			// 4. The bundle is on disk, under the OWNER's directory.
+			const { readMineruParseManifest, readMineruPageIndex } = await import(
+				"./bundle"
+			);
+			const manifest = await readMineruParseManifest(
+				USER_ID,
+				payload.artifact.id,
+			);
+			expect(manifest?.normalizedArtifactId).toBe(normalized?.id);
+			expect(manifest?.pageCountKind).toBe("physical");
+			// The page index is the text that was actually persisted, not a parse
+			// ahead of it.
+			const pages = await readMineruPageIndex(USER_ID, payload.artifact.id, {
+				expectedMarkdown: normalized?.contentText ?? "",
+			});
+			expect(pages).not.toBeNull();
+			expect(pages?.length).toBe(scenario.pageCount);
+
+			// 5. Chunk rows carry a page range.
+			const chunks = fixture.db
+				.select()
+				.from(schema.artifactChunks)
+				.where(eq(schema.artifactChunks.artifactId, normalized?.id ?? ""))
+				.all();
+			expect(chunks.length).toBeGreaterThan(0);
+			for (const chunk of chunks) {
+				expect(chunk.pageStart).not.toBeNull();
+				expect(chunk.pageEnd).not.toBeNull();
+				expect(chunk.pageStart as number).toBeGreaterThanOrEqual(1);
+				expect(chunk.pageEnd as number).toBeGreaterThanOrEqual(
+					chunk.pageStart as number,
+				);
+				expect(chunk.pageEnd as number).toBeLessThanOrEqual(scenario.pageCount);
+			}
+
+			// 6. And the snippet the MODEL sees names the page.
+			const { getPromptArtifactSnippets } = await import(
+				"$lib/server/services/task-state/artifacts"
+			);
+			const { mapArtifact } = await import(
+				"$lib/server/services/knowledge/store/core"
+			);
+			const snippetRequest = {
+				userId: USER_ID,
+				artifacts: [mapArtifact(normalized as never)],
+				query: scenario.query,
+			};
+			const snippets = await getPromptArtifactSnippets(snippetRequest);
+			const snippet = snippets.get(normalized?.id ?? "") ?? "";
+			expect(snippet).toMatch(/\[p\. \d/);
+			// The cited page is one the document really has.
+			const cited = [...snippet.matchAll(/\[p\. (\d+)(?:–(\d+))?\]/g)].flatMap(
+				(match) => [Number(match[1]), Number(match[2] ?? match[1])],
+			);
+			expect(cited.length).toBeGreaterThan(0);
+			for (const page of cited) {
+				expect(page).toBeGreaterThanOrEqual(1);
+				expect(page).toBeLessThanOrEqual(scenario.pageCount);
+			}
+			if (scenario.fixtureInput === "pdf-tall") {
+				expect(manifest?.stats.pageNumberSource).toBe("pagination_map");
+				expect(cited).toContain(2);
+				// Small documents use the same bundle without persisted chunks.
+				fixture.db
+					.delete(schema.artifactChunks)
+					.where(eq(schema.artifactChunks.artifactId, normalized?.id ?? ""))
+					.run();
+				const fullSnippets = await getPromptArtifactSnippets({
+					...snippetRequest,
+					perArtifactCharBudget: 3000,
+				});
+				const full = fullSnippets.get(normalized?.id ?? "") ?? "";
+				expect(full).toMatch(
+					/\[p\. 1\].*Long Sheet Alpha.*Long Sheet Middle.*Long Sheet Omega.*\[p\. 2\].*Copper Appendix/s,
+				);
+				expect(full.match(/\[p\. \d+\]/g)).toEqual(["[p. 1]", "[p. 2]"]);
+			}
+		},
+	);
 });

@@ -668,18 +668,17 @@ restart before it counts (step 3 below did exactly that). The app needs **MinerU
 it talks to the service (the protocol, tiers, restarts, the old-server rule) is in
 [docs/uploads.md](../docs/uploads.md); this section is the box.
 
-**Since 2026-11-18 MinerU 4.2.3 (`mineru42.service`) serves `:8004` in 4.1.7's place.** Its unit, its
-watchdog, the install record and the rollback are in [deploy/mineru/README.md](mineru/README.md).
-4.1.7 (`mineru41`) was retired the same evening, and its unit and files are deleted, so what this
-section says about `mineru41` is the record of 4.1.7 and the recipe for installing it again. The VLM
-container, the key file and the telemetry rules still hold.
+**MinerU 4.4.1 (`mineru441.service`) serves `127.0.0.1:8005` with long-page pagination enabled.**
+The app must support the page map before this service is enabled. The rollback units are
+`mineru43.service` and `mineru43-watchdog.timer` on the same port. The 4.1 and 4.2 details below
+record earlier deployments. The VLM container, key file and telemetry rules still apply.
 
 ### The services
 
 | Service | Runs | Listens on | Role |
 |---|---|---|---|
-| `mineru42.service` | MinerU 4.2.3 | `127.0.0.1:8004` | the MinerU server: both apps (production and ai.dev) call it, through `MINERU_API_URL` in their `admin_config` |
-| `mineru42-watchdog.timer` | `/usr/local/sbin/mineru-watchdog` | | restarts `mineru42` when its hang guard leaves it refusing work ([deploy/mineru/README.md](mineru/README.md)) |
+| `mineru441.service` | MinerU 4.4.1 | `127.0.0.1:8005` | both apps call it through `MINERU_API_URL` |
+| `mineru441-watchdog.timer` | `/usr/local/sbin/mineru-watchdog` | | restarts `mineru441` when its hang guard leaves it refusing work ([deploy/mineru/README.md](mineru/README.md)) |
 | `mineru-openai-server` | the vision-language model | `127.0.0.1:30001` | a **Docker container, not a systemd unit** (`systemctl` does not know it); MinerU calls it for the Standard tier (`--vlm-server-url`) |
 
 Two more units ran here until 2026-11-09 and are gone: `mineru4.service` (MinerU 4.0.12,

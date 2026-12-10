@@ -104,18 +104,18 @@ const expectedPdfTier = process.env.LIVE_EXTRACTION_EXPECTED_TIER ?? "standard";
 /**
  * The MinerU the deployment is expected to talk to (`/v1/health` `version`, read
  * through the admin status card) and, per document, `parse.parser_version`
- * (`extractionServerParserVersion`). Exact on purpose: a newer 4.2.x is a
- * reason to read its release notes and re-capture, not to pass silently.
+ * (`extractionServerParserVersion`). Each service upgrade requires fresh
+ * captures and an explicit expectation.
  */
 const expectedServerVersion =
-	process.env.LIVE_EXTRACTION_EXPECTED_SERVER_VERSION ?? "4.2.3";
+	process.env.LIVE_EXTRACTION_EXPECTED_SERVER_VERSION ?? "4.4.1";
 /**
  * The app's own renderer version (`MINERU_PARSER_VERSION` in `mineru/result.ts`,
- * stored as `extractionParserVersion`): `mineru4/2` since the 4.1 release,
- * `mineru4/1` for a document the 4.0 client read.
+ * stored as `extractionParserVersion`). Version `mineru4/3` resolves source
+ * pages for documents that MinerU paginates before parsing.
  */
 const expectedParserVersion =
-	process.env.LIVE_EXTRACTION_EXPECTED_PARSER_VERSION ?? "mineru4/2";
+	process.env.LIVE_EXTRACTION_EXPECTED_PARSER_VERSION ?? "mineru4/3";
 
 function requireEnv(name: string, value: string | undefined): string {
 	if (!value) throw new Error(`${name} is required`);
@@ -892,7 +892,7 @@ type ActualExtraction = {
 	outlineLength: number;
 	outlinePages: number;
 	unknownBlockTypes: unknown;
-	/** The app's renderer version (`mineru4/2`). */
+	/** The app's renderer version (`mineru4/3`). */
 	parserVersion: unknown;
 	/** MinerU's own `parse.parser_version` for this file (`4.1.7`). */
 	serverParserVersion: unknown;

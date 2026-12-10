@@ -293,7 +293,7 @@ describe("every recorded input reaches a normalized artifact", () => {
 
 			// The structured payload P4-B reads, flat plus the bundle manifest.
 			const structured = call.structured as Record<string, unknown>;
-			expect(structured.parserVersion).toBe("mineru4/2");
+			expect(structured.parserVersion).toBe("mineru4/3");
 			expect(structured.markdown).toBe(call.text);
 			expect(Array.isArray(structured.pages)).toBe(true);
 			expect(structured.bundle).not.toBeNull();

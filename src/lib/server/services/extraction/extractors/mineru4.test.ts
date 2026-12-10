@@ -680,7 +680,7 @@ describe("the happy path", () => {
 		// Flat, so `structured.outline` / `.pageCount` / `.effectiveTier` read
 		// exactly as the spec's persist contract writes them.
 		expect(structured.markdown).toBe(result.text);
-		expect(structured.parserVersion).toBe("mineru4/2");
+		expect(structured.parserVersion).toBe("mineru4/3");
 		// What the RESULT says it was made by and at (the 4.0.4 capture this fake
 		// serves)…
 		expect(structured.producerVersion).toBe("4.0.4");

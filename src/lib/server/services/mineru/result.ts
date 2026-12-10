@@ -11,7 +11,8 @@
  *      extensions, is_full_document}`. Blocks carry `type` and a Markdown
  *      string `content`; `bbox` is a flat array of four 0..1 floats whose key
  *      is ABSENT (never null) for Office/HTML/EPUB/CSV. There are no ids, no
- *      locators and no page numbers — the page number is the array index + 1.
+ *      locators or source page numbers. MinerU 4.4 adds a separate page map
+ *      for PDFs and images split before parsing.
  *   2. `fixtures/mineru-v1` holds `flash` and `basic` output of MinerU 4.0.4,
  *      and `fixtures/mineru-v41/results` holds MinerU 4.1.7's answers, `standard`
  *      among them. A PDF at the standard or basic tier yields `equation`,
@@ -54,7 +55,7 @@ import { MINERU_MAX_DOWNLOAD_BYTES } from "./config";
  * output, so a reviewer can tell which rows were produced by which renderer.
  * Persisted as `metadata.extractionParserVersion`.
  */
-export const MINERU_PARSER_VERSION = "mineru4/2";
+export const MINERU_PARSER_VERSION = "mineru4/3";
 
 // ── block vocabulary ───────────────────────────────────────────────────────
 
@@ -350,7 +351,7 @@ export interface RenderedFigure {
 
 /** One rendered block, with everything a chunker or a citation needs. */
 export interface RenderedBlock {
-	/** 1-based. The page's array index + 1. */
+	/** 1-based page in the uploaded source. */
 	page: number;
 	/** 0-based ordinal within the page, BEFORE any filtering. */
 	blockIndex: number;
@@ -400,7 +401,7 @@ export interface MineruOutlineEntry {
  * Where a block's page number came from. `page_idx` when the parsed indices are
  * trustworthy, `array_index` when they are not and position had to stand in.
  */
-export type PageNumberSource = "page_idx" | "array_index";
+export type PageNumberSource = "page_idx" | "array_index" | "pagination_map";
 
 export interface StructuredExtractionStats {
 	/** Every block in `structured_content`, including the dropped running heads. */
@@ -450,12 +451,13 @@ export const MINERU_ZIP_MIDDLE_JSON = "middle_json.json";
 export const MINERU_ZIP_MODEL_OUTPUT = "model_output.json";
 export const MINERU_ZIP_IMAGE_PREFIX = "images/";
 
-/** The four artifacts the recorded zips carry, plus `images/`. */
-const EXPECTED_ROOT_ENTRIES: ReadonlySet<string> = new Set([
+const MINERU_ZIP_PAGINATION = "pagination/plan.json";
+const EXPECTED_RESULT_ENTRIES: ReadonlySet<string> = new Set([
 	MINERU_ZIP_MARKDOWN,
 	MINERU_ZIP_MIDDLE_JSON,
 	MINERU_ZIP_STRUCTURED_CONTENT,
 	MINERU_ZIP_MODEL_OUTPUT,
+	MINERU_ZIP_PAGINATION,
 ]);
 
 /**
@@ -731,7 +733,7 @@ export async function openMineruResultZip(input: {
 			}
 		}
 
-		if (EXPECTED_ROOT_ENTRIES.has(name)) {
+		if (EXPECTED_RESULT_ENTRIES.has(name)) {
 			accepted.set(name, declared ?? 0);
 			continue;
 		}
@@ -1063,6 +1065,131 @@ export function resolvePageNumbers(pages: readonly StructuredPage[]): {
 			};
 }
 
+const paginationIndex = z
+	.number()
+	.int()
+	.min(0)
+	.max(MAX_STRUCTURED_PAGE_COUNT - 1);
+const paginationCount = z.number().int().min(1).max(MAX_STRUCTURED_PAGE_COUNT);
+const paginationDigest = z.string().regex(/^[a-f0-9]{64}$/);
+const paginationSchema = z.union([
+	z.object({
+		schema_version: z.literal(1),
+		source_pdf_sha256: paginationDigest,
+		scope: z.enum(["document", "selection", "unknown"]).optional(),
+		source_page_count: paginationCount,
+		output_page_count: paginationCount,
+		page_mappings: z
+			.array(
+				z.object({
+					output_page_index: paginationIndex,
+					source_page_index: paginationIndex,
+				}),
+			)
+			.max(MAX_STRUCTURED_PAGE_COUNT),
+	}),
+	z.object({
+		schema_version: z.literal(1),
+		source_sha256: paginationDigest,
+		height_px: z.number().int().positive(),
+		cuts: z
+			.array(z.number().int().nonnegative())
+			.min(2)
+			.max(MAX_STRUCTURED_PAGE_COUNT + 1),
+	}),
+]);
+
+interface MappedPage {
+	content: StructuredPage;
+	number: number;
+	isSlice: boolean;
+}
+
+interface SourcePagination {
+	pageCount: number;
+	pages: MappedPage[];
+}
+
+function readSourcePagination(
+	raw: string,
+	pages: StructuredPage[],
+): SourcePagination {
+	function invalid(reason: string): never {
+		throw new MineruResultError(
+			"structured_content_invalid",
+			`Invalid MinerU pagination plan: ${reason}`,
+		);
+	}
+
+	let json: unknown;
+	try {
+		json = JSON.parse(raw);
+	} catch {
+		invalid("invalid JSON");
+	}
+	const parsed = paginationSchema.safeParse(json);
+	if (!parsed.success) invalid("unrecognized shape");
+	const plan = parsed.data;
+	let sourcePages: number[];
+	let pageCount: number;
+	if ("page_mappings" in plan) {
+		pageCount = plan.source_page_count;
+		if (plan.page_mappings.length !== plan.output_page_count)
+			invalid("incomplete page map");
+		let previous = -1;
+		sourcePages = plan.page_mappings.map(
+			({ output_page_index, source_page_index }, index) => {
+				if (
+					output_page_index !== index ||
+					source_page_index >= pageCount ||
+					source_page_index < previous
+				) {
+					invalid("invalid page mapping");
+				}
+				previous = source_page_index;
+				return source_page_index + 1;
+			},
+		);
+		if (plan.scope === "document" && new Set(sourcePages).size !== pageCount)
+			invalid("missing source page");
+	} else {
+		pageCount = 1;
+		const { cuts } = plan;
+		if (
+			cuts[0] !== 0 ||
+			cuts.at(-1) !== plan.height_px ||
+			cuts.some((cut, index) => index > 0 && cut <= cuts[index - 1])
+		) {
+			invalid("invalid image cuts");
+		}
+		sourcePages = Array<number>(cuts.length - 1).fill(1);
+	}
+	const byOutputIndex = new Map<number, StructuredPage>();
+	for (const page of pages) {
+		const index = page.page_idx;
+		if (
+			typeof index !== "number" ||
+			!Number.isInteger(index) ||
+			index < 0 ||
+			index >= sourcePages.length ||
+			byOutputIndex.has(index)
+		) {
+			invalid("structured page cannot be matched to the map");
+		}
+		byOutputIndex.set(index, page);
+	}
+	return {
+		pageCount,
+		pages: sourcePages.flatMap((number, index) => {
+			const content = byOutputIndex.get(index);
+			// A slice's bounding boxes are relative to the slice.
+			const isSlice =
+				sourcePages[index - 1] === number || sourcePages[index + 1] === number;
+			return content ? [{ content, number, isSlice }] : [];
+		}),
+	};
+}
+
 interface RenderDraft {
 	page: number;
 	blockIndex: number;
@@ -1079,6 +1206,7 @@ function renderInternal(
 	sc: StructuredContent,
 	options: MineruRenderOptions | undefined,
 	mode: "faithful" | "prompt",
+	pagination?: SourcePagination,
 ): PromptMarkdownRender {
 	const levelOffset = headingLevelOffsetForFormat(resolveFormatId(options));
 	// On a slide deck every `page_footnote` is a slide's speaker notes. The kind
@@ -1093,11 +1221,15 @@ function renderInternal(
 	// `page_idx` is the producer's own page number and the only thing that is
 	// right when the array is sparse or reordered. Position is the fallback,
 	// not the rule.
-	const pageNumbers = resolvePageNumbers(sc.pages).numbers;
-
-	for (let pageIndex = 0; pageIndex < sc.pages.length; pageIndex++) {
-		const page = sc.pages[pageIndex];
-		const pageNumber = pageNumbers[pageIndex];
+	const pageNumbers = pagination ? [] : resolvePageNumbers(sc.pages).numbers;
+	const pages =
+		pagination?.pages ??
+		sc.pages.map((content, index) => ({
+			content,
+			number: pageNumbers[index],
+			isSlice: false,
+		}));
+	for (const { content: page, number: pageNumber, isSlice } of pages) {
 		const blocks = page.blocks ?? [];
 
 		for (let blockIndex = 0; blockIndex < blocks.length; blockIndex++) {
@@ -1148,7 +1280,7 @@ function renderInternal(
 						path,
 						caption: captions[0] ?? null,
 						page: pageNumber,
-						bbox: readBbox(block),
+						bbox: isSlice ? null : readBbox(block),
 					};
 					figures.push(figure);
 				}
@@ -1225,7 +1357,7 @@ function renderInternal(
 		// The offsets table must be able to answer about every page a block
 		// claims, which a sparse `page_idx` pushes past `pages.length`.
 		pages: buildPageOffsets(
-			Math.max(sc.pages.length, ...pageNumbers, 0),
+			pagination?.pageCount ?? Math.max(sc.pages.length, ...pageNumbers, 0),
 			blocks,
 			markdown.length,
 		),
@@ -1362,7 +1494,10 @@ function normalizePageCountKind(
 	}
 }
 
-function collectStats(sc: StructuredContent): StructuredExtractionStats {
+function collectStats(
+	sc: StructuredContent,
+	pageNumberSource: PageNumberSource,
+): StructuredExtractionStats {
 	const unknownTypes: Record<string, number> = {};
 	let blockCount = 0;
 	let droppedRunningHeads = 0;
@@ -1391,7 +1526,7 @@ function collectStats(sc: StructuredContent): StructuredExtractionStats {
 		unknownTypes,
 		bboxPresent,
 		anchorsPresent,
-		pageNumberSource: resolvePageNumbers(sc.pages).source,
+		pageNumberSource,
 	};
 }
 
@@ -1413,13 +1548,16 @@ export interface BuildStructuredExtractionResultInput {
  */
 export function buildStructuredExtractionResult(
 	input: BuildStructuredExtractionResultInput,
+	pagination?: SourcePagination,
 ): StructuredExtractionResult {
 	const sc = input.content;
 	const options: MineruRenderOptions = {
 		sourceFilename: input.sourceFilename ?? null,
 		sourceMimeType: input.sourceMimeType ?? null,
 	};
-	const rendered = renderPromptMarkdown(sc, options);
+	const rendered = pagination
+		? renderInternal(sc, options, "prompt", pagination)
+		: renderPromptMarkdown(sc, options);
 
 	const document = sc.metadata?.document ?? {};
 	const declaredPageCount =
@@ -1432,7 +1570,9 @@ export function buildStructuredExtractionResult(
 	// `rendered.pages` already spans the highest page any block claims, which a
 	// sparse `page_idx` pushes past `pages.length`.
 	const pageCount =
-		declaredPageCount ?? Math.max(sc.pages.length, rendered.pages.length);
+		pagination?.pageCount ??
+		declaredPageCount ??
+		Math.max(sc.pages.length, rendered.pages.length);
 
 	// `pages` must cover every page the index can be asked about. The declared
 	// count wins for `pageCount` (the spec's rule), but a page that really
@@ -1465,7 +1605,10 @@ export function buildStructuredExtractionResult(
 			blocks: rendered.blocks,
 			pages: offsets,
 		}),
-		stats: collectStats(sc),
+		stats: collectStats(
+			sc,
+			pagination ? "pagination_map" : resolvePageNumbers(sc.pages).source,
+		),
 	};
 }
 
@@ -1514,13 +1657,17 @@ export async function parseMineruResultZip(input: {
 	}
 
 	const content = parseStructuredContent(structuredContentJson);
-	const result = buildStructuredExtractionResult({
-		content,
-		jobTier: input.jobTier ?? null,
-		serverParserVersion: input.serverParserVersion ?? null,
-		sourceFilename: input.sourceFilename ?? null,
-		sourceMimeType: input.sourceMimeType ?? null,
-	});
+	const plan = await zip.readText(MINERU_ZIP_PAGINATION);
+	const result = buildStructuredExtractionResult(
+		{
+			content,
+			jobTier: input.jobTier ?? null,
+			serverParserVersion: input.serverParserVersion ?? null,
+			sourceFilename: input.sourceFilename ?? null,
+			sourceMimeType: input.sourceMimeType ?? null,
+		},
+		plan === null ? undefined : readSourcePagination(plan, content.pages),
+	);
 
 	if (!result.markdown.trim()) {
 		throw new MineruResultError(
