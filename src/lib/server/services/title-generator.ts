@@ -17,6 +17,7 @@ import {
 	resolveLocalHelperProvider,
 } from "./normal-chat-model/local-helper-provider";
 import { createOpenAICompatibleProviderForNormalChatModelRun } from "./normal-chat-model/openai-compatible-provider";
+import { buildShortLocalCallThinkingFields } from "./normal-chat-model/provider-compatibility";
 import { resolveModelCallSampling } from "./normal-chat-model/sampling";
 import {
 	DEFAULT_MODEL_MAX_RETRIES,
@@ -33,7 +34,6 @@ function createTitleGenProvider(
 		modelName: string;
 	} | null,
 ) {
-	const qwenThinkingOff = { enable_thinking: false };
 	const apiKey = overrideProvider
 		? overrideProvider.apiKey
 		: config.titleGenApiKey || undefined;
@@ -45,17 +45,27 @@ function createTitleGenProvider(
 		modelName,
 		apiKey,
 	};
+	const thinkingFields = includeVllmControls
+		? buildShortLocalCallThinkingFields(provider)
+		: undefined;
+	const extraBody = thinkingFields?.chat_template_kwargs
+		? {
+				extra_body: {
+					chat_template_kwargs: thinkingFields.chat_template_kwargs,
+				},
+			}
+		: undefined;
 	return {
 		openaiCompatible: createOpenAICompatibleProviderForNormalChatModelRun({
 			provider,
 			fetch: fetchLocalModel,
 			includeUsage: false,
 			normalizeStreaming: false,
-			transformRequestBody: includeVllmControls
+			transformRequestBody: thinkingFields
 				? (args: Record<string, unknown>) => ({
 						...args,
-						chat_template_kwargs: qwenThinkingOff,
-						extra_body: { chat_template_kwargs: qwenThinkingOff },
+						...thinkingFields,
+						...(extraBody ?? {}),
 					})
 				: undefined,
 		}),

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	buildNormalChatModelRunCompatibilityProviderOptions,
+	buildShortLocalCallThinkingFields,
 	isMiMoProvider,
 	type NormalChatModelRunCompatibilityProvider,
 	type OpenAICompatibleProviderFamily,
@@ -127,6 +128,7 @@ describe("provider family compatibility policy", () => {
 		{ family: "kimi", modelName: "kimi-k2.7-code" },
 		{ family: "glm", modelName: "glm-5.2[1m]" },
 		{ family: "qwen", modelName: "qwen3.7-max" },
+		{ family: "nemochonk", modelName: "nemochonk-nano-uncensored" },
 		{ family: "mistral", modelName: "mistral-medium-3-5" },
 		{
 			family: "nvidia_nemotron",
@@ -844,6 +846,54 @@ describe("OpenAI-compatible provider adapter profiles", () => {
 			qwenProvider,
 		);
 		expect(none).not.toHaveProperty("chat_template_kwargs");
+	});
+
+	it("uses the served reasoning_effort control for Nemochonk/Mistral 5 and maps a short call off to low", () => {
+		const provider: NormalChatModelRunCompatibilityProvider = {
+			name: "model1",
+			displayName: "Mistral 5 Nano Uncensored",
+			baseUrl: "http://192.168.1.96:30000/v1",
+			modelName: "nemochonk-nano-uncensored",
+			reasoningEffort: "high",
+			thinkingType: "enabled",
+		};
+
+		expect(resolveOpenAICompatibleProviderAdapterProfile(provider).family).toBe(
+			"nemochonk",
+		);
+		expect(
+			buildNormalChatModelRunCompatibilityProviderOptions(provider, "off"),
+		).toEqual({ reasoningEffort: "low" });
+		expect(
+			buildNormalChatModelRunCompatibilityProviderOptions(provider, undefined),
+		).toEqual({ reasoningEffort: "high" });
+		expect(
+			buildShortLocalCallThinkingFields({
+				...provider,
+				displayName: "Title Generation",
+			}),
+		).toEqual({ reasoning_effort: "low" });
+
+		const transformed = transformNormalChatModelRunRequestBody(
+			{
+				model: "nemochonk-nano-uncensored",
+				messages: [{ role: "user", content: "Hi" }],
+			},
+			provider,
+		);
+		expect(transformed).not.toHaveProperty("thinking");
+		expect(transformed).not.toHaveProperty("chat_template_kwargs");
+	});
+
+	it("recognises the Mistral 5 served alias without a provider hint", () => {
+		expect(
+			resolveOpenAICompatibleProviderAdapterProfile({
+				name: "gateway",
+				displayName: "Gateway",
+				baseUrl: "https://gateway.example.test/v1",
+				modelName: "mistral-5-nano-uncensored",
+			}).family,
+		).toBe("nemochonk");
 	});
 });
 

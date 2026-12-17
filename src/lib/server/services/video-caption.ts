@@ -35,6 +35,7 @@ import {
 import type { LtxVideoVariant } from "$lib/server/services/images/comfyui/ltx-spec";
 import type { VideoDurationSeconds } from "$lib/server/services/images/video/request";
 import { buildOpenAICompatibleUrl } from "$lib/server/services/openai-compatible-url";
+import { buildShortLocalCallThinkingFields } from "./normal-chat-model/provider-compatibility";
 
 /**
  * ComfyUI's LTX-2.5 image-to-video instruction, verbatim (the trailing newline
@@ -241,6 +242,13 @@ async function requestCaption(
 	const signal = options.signal
 		? AbortSignal.any([options.signal, timeout])
 		: timeout;
+	const captionModel = getLtxCaptionModel();
+	const thinkingFields = buildShortLocalCallThinkingFields({
+		name: "ltx-caption",
+		displayName: "LTX Caption",
+		baseUrl: endpoint,
+		modelName: captionModel,
+	});
 	const response = await fetchLocalModel(
 		url,
 		{
@@ -250,7 +258,7 @@ async function requestCaption(
 				...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}),
 			},
 			body: JSON.stringify({
-				model: getLtxCaptionModel(),
+				model: captionModel,
 				messages: [
 					{
 						role: "system",
@@ -269,10 +277,11 @@ async function requestCaption(
 				// A reasoning model answers with its thinking and an empty `content`
 				// (measured: 2.8k tokens of reasoning, 0 characters of caption, and the
 				// token cap spent before the answer started), so the rewrite asks for
-				// the template without thinking. A server that does not know the field
-				// ignores it, and one that rejects it fails into the same fallback the
-				// person's own wording is.
-				chat_template_kwargs: { enable_thinking: false },
+				// the thinking-off form that model's server reads: Qwen's
+				// chat_template_kwargs, or Mistral 5's lowest reasoning effort. A
+				// server that does not know a field ignores it, and one that rejects
+				// it fails into the same fallback the person's own wording is.
+				...thinkingFields,
 				max_tokens: 1200,
 			}),
 			signal,

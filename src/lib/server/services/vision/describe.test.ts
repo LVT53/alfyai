@@ -212,6 +212,20 @@ describe("describeImage", () => {
 		expect(body.chat_template_kwargs).toEqual({ enable_thinking: false });
 	});
 
+	it("uses reasoning_effort low for Nemochonk/Mistral 5 instead of a template field its tokenizer rejects", async () => {
+		await describeImage({
+			provider: seeingProvider({
+				modelName: "nemochonk-nano-uncensored",
+				displayName: "Mistral 5 Nano Uncensored",
+			}),
+			image: preparedImage(),
+		});
+
+		const body = sentBody();
+		expect(body.reasoning_effort).toBe("low");
+		expect(body).not.toHaveProperty("chat_template_kwargs");
+	});
+
 	it("sends a family with no sampling profile none of the three, and no thinking switch", async () => {
 		await describeImage({
 			provider: seeingProvider({

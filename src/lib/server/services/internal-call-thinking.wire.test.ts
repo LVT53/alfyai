@@ -53,12 +53,12 @@ import { generateTitle } from "./title-generator";
 
 const LOCAL_URL = "http://192.168.1.96:30000/v1";
 
-function qwenConfig() {
+function localConfig(modelName: string, displayName: string) {
 	const model = {
 		baseUrl: LOCAL_URL,
 		apiKey: "",
-		modelName: "qwen3-6-27b",
-		displayName: "Local Qwen",
+		modelName,
+		displayName,
 		maxTokens: 8192,
 		reasoningEffort: null,
 	};
@@ -67,13 +67,21 @@ function qwenConfig() {
 		model1: model,
 		model2: model,
 		titleGenUrl: LOCAL_URL,
-		titleGenModel: "qwen3-6-27b",
+		titleGenModel: modelName,
 		titleGenApiKey: "",
 		titleGenSystemPromptEn: "",
 		titleGenSystemPromptHu: "",
 		titleGenSystemPromptCodeAppendixEn: "",
 		titleGenSystemPromptCodeAppendixHu: "",
 	};
+}
+
+function qwenConfig() {
+	return localConfig("qwen3-6-27b", "Local Qwen");
+}
+
+function nemochonkConfig() {
+	return localConfig("nemochonk-nano-uncensored", "Mistral 5 Nano Uncensored");
 }
 
 let fetchMock: ReturnType<typeof vi.fn>;
@@ -182,5 +190,80 @@ describe("short internal calls on a qwen-family model: thinking is off in the fo
 			responseLanguage: "hu",
 		});
 		expect(sentBody().chat_template_kwargs).toEqual({ enable_thinking: false });
+	});
+});
+
+describe("short internal calls on the Nemochonk/Mistral 5 family: reasoning_effort low, no Mistral-rejected template fields", () => {
+	beforeEach(() => {
+		mocks.getConfig.mockReturnValue(nemochonkConfig());
+	});
+
+	const calls: Array<[string, () => Promise<unknown>]> = [
+		[
+			"title generation",
+			async () => {
+				fetchMock.mockImplementation(async () => chatCompletion("Heti étrend"));
+				await generateTitle(HU_USER, HU_REPLY, "hu");
+			},
+		],
+		[
+			"thought-step classifier (the status line)",
+			() =>
+				classifyThoughtStepChunk({
+					userId: "u1",
+					conversationId: "c1",
+					chunkText:
+						"The user wants a weekly meal plan in Hungarian, so I should list dishes per day.",
+					currentActivityClass: null,
+					targetLanguage: "hu",
+				}),
+		],
+		[
+			"conversation language (the verdict after a reply)",
+			() =>
+				readConversationLanguage({
+					userId: "u1",
+					conversationId: "c1",
+					latestUserMessage: HU_USER,
+					reply: HU_REPLY,
+				}),
+		],
+		[
+			"turn acknowledgment",
+			() =>
+				resolveTurnAcknowledgment({
+					userId: "u1",
+					conversationId: "c1",
+					message: HU_USER,
+				}),
+		],
+		[
+			"rail summary",
+			() =>
+				persistAssistantRailSummary({
+					userId: "u1",
+					conversationId: "c1",
+					assistantMessageId: "m1",
+					assistantResponse: HU_REPLY,
+					responseLanguage: "hu",
+				}),
+		],
+		[
+			"follow-up suggestions",
+			() =>
+				generateFollowUpSuggestions({
+					userId: "u1",
+					conversationId: "c1",
+					userMessage: HU_USER,
+					assistantResponse: HU_REPLY,
+					responseLanguage: "hu",
+				}),
+		],
+	];
+
+	it.each(calls)("%s", async (_name, run) => {
+		await run();
+		expect(sentBody().reasoning_effort).toBe("low");
+		expect(sentBody()).not.toHaveProperty("chat_template_kwargs");
 	});
 });

@@ -33,6 +33,7 @@ export type OpenAICompatibleProviderFamily =
 	| "kimi"
 	| "glm"
 	| "qwen"
+	| "nemochonk"
 	| "mistral"
 	| "nvidia_nemotron"
 	| "minimax"
@@ -79,6 +80,11 @@ type AdapterBehavior = {
 	// from real history and SDK-native tool continuations.
 	prefetchToolMessages?: "native" | "flatten";
 	thinkingOptions?: "kimi" | "qwen" | "none" | "minimax";
+	// A server that reads `reasoning_effort` (low/high/max) has no true
+	// thinking-off switch. A short internal call that wants no thinking takes
+	// this lowest effort instead of omitting the field (which would let the
+	// server fall back to its default, usually high).
+	reasoningEffortWhenThinkingOff?: NormalChatModelRunCompatibilityProvider["reasoningEffort"];
 	toolChoicePolicy?:
 		| "auto-only"
 		| "deepseek-legacy-reasoner-when-thinking"
@@ -222,6 +228,21 @@ const PROVIDER_FAMILY_REGISTRY: ProviderFamilyRegistryEntry[] = [
 		weakPatterns: [/\bqwen\b/, /dashscope/, /qwencloud/, /aliyun/, /alibaba/],
 	},
 	{
+		// Mistral 5 Nano/Flash served through Mistral's vLLM fork: the
+		// Mistral tokenizer rejects chat_template_kwargs, and the server reads
+		// the reasoning control from the top-level `reasoning_effort`
+		// (low/high/max). It has no thinking-off value, so "off" becomes low
+		// for the app's short internal calls; normal turns use the model's
+		// configured effort.
+		behavior: {
+			family: "nemochonk",
+			thinkingOptions: "none",
+			reasoningEffortWhenThinkingOff: "low",
+		},
+		modelPatterns: [/^nemochonk(?:[-_/]|$)/, /^mistral-5-/],
+		weakPatterns: [/\bnemochonk\b/],
+	},
+	{
 		behavior: {
 			family: "mistral",
 			thinkingOptions: "none",
@@ -309,6 +330,24 @@ export function transformNormalChatModelRunRequestBody(
 	).transformRequestBody(body, provider);
 }
 
+/**
+ * Raw request fields that ask a local model for a short answer without
+ * reasoning in the form that provider's server reads. Qwen-family vLLM
+ * deployments read `chat_template_kwargs.enable_thinking`; a Mistral-tokenizer
+ * vLLM rejects that field and only has `reasoning_effort` low/high/max, so its
+ * short calls take `low`. Other families keep the Qwen form here: local helper
+ * models have historically been Qwen deployments, and an unsupported field still
+ * falls back to the strict request in the title path.
+ */
+export function buildShortLocalCallThinkingFields(
+	provider: NormalChatModelRunCompatibilityProvider,
+): NormalChatProviderOptions {
+	return resolveOpenAICompatibleProviderAdapterProfile(provider).family ===
+		"nemochonk"
+		? { reasoning_effort: "low" }
+		: { chat_template_kwargs: { enable_thinking: false } };
+}
+
 export function isMiMoProvider(
 	provider: NormalChatModelRunCompatibilityProvider,
 ): boolean {
@@ -372,7 +411,7 @@ function resolveForwardedReasoningEffort(
 	thinkingMode: ThinkingMode | undefined,
 	behavior: AdapterBehavior,
 ): NormalChatModelRunCompatibilityProvider["reasoningEffort"] {
-	if (thinkingMode === "off") return undefined;
+	if (thinkingMode === "off") return behavior.reasoningEffortWhenThinkingOff;
 	if (behavior.thinkingOptions === "qwen") return undefined;
 	return provider.reasoningEffort;
 }

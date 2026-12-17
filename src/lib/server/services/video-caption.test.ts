@@ -367,6 +367,25 @@ describe("buildVideoPrompt", () => {
 		]);
 	});
 
+	it("asks Mistral 5 Nano at its lowest reasoning effort instead of sending a template field its tokenizer rejects", async () => {
+		config.model = "nemochonk-nano-uncensored";
+		const fetchImpl = vi.fn(async () =>
+			jsonResponse("A slow tide fills the frame."),
+		);
+		await buildVideoPrompt("the tide comes in slowly", {
+			fetchImpl: fetchImpl as unknown as typeof fetch,
+		});
+
+		const [, init] = fetchImpl.mock.calls[0] as unknown as [
+			string,
+			RequestInit,
+		];
+		const body = JSON.parse(String(init.body));
+		expect(body.model).toBe("nemochonk-nano-uncensored");
+		expect(body.reasoning_effort).toBe("low");
+		expect(body).not.toHaveProperty("chat_template_kwargs");
+	});
+
 	it("gets its caption from an endpoint that refuses a system message anywhere but first", async () => {
 		// Qwen's chat template answers 400 "System message must be at the
 		// beginning." (measured on the box on 2026-11-17, when the house rules
