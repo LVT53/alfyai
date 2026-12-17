@@ -14,6 +14,16 @@ import { tmpdir } from "node:os";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
+/**
+ * The local served names a reviewed historical-merge receipt may name after
+ * AlfyAI moved to Mistral 5 Nano. The receipt is evidence a local model made
+ * the review decision; it is not an alias list for provider selection.
+ */
+const REVIEWED_LOCAL_MODEL_NAMES = new Set([
+	"nemochonk-nano-uncensored",
+	"mistral-5-nano-uncensored",
+]);
+
 export function parseMemoryBackfillArguments(args: string[]) {
 	const allowed = new Set([
 		"--mode",
@@ -252,7 +262,7 @@ async function main() {
 							!receipt.nativeFactId
 						: receipt.verdict !== "clear" ||
 							receipt.verdictSource !== "local_model" ||
-							receipt.model !== "qwen3-6-27b" ||
+							!REVIEWED_LOCAL_MODEL_NAMES.has(receipt.model) ||
 							receipt.checks !== 2 ||
 							receipt.policy !== "reviewed-historical-merge-v1") ||
 					typeof receipt.sourceId !== "string" ||
