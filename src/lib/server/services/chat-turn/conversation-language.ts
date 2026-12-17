@@ -29,7 +29,7 @@ import { callShortLocalControlModel } from "./short-local-text";
 export const CONVERSATION_LANGUAGE_FEATURE = "conversation_language";
 
 /** On the turn's path: cut short, so a slow model costs the chain, not the wait. */
-const CONVERSATION_LANGUAGE_TIMEOUT_MS = 4_000;
+const CONVERSATION_LANGUAGE_TIMEOUT_MS = 6_000;
 /** At most this many in flight; a call over the cap is null, with no attempt. */
 const CONVERSATION_LANGUAGE_MAX_CONCURRENT = 6;
 /** A two-value JSON verdict; no reasoning. */

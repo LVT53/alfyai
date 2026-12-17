@@ -12,6 +12,7 @@ import {
 	type NormalChatModelRunProvider,
 } from "$lib/server/services/normal-chat-model";
 import { resolveLocalHelperProvider } from "$lib/server/services/normal-chat-model/local-helper-provider";
+import { shortLocalCallMaxTokensFloor } from "$lib/server/services/normal-chat-model/provider-compatibility";
 import { resolveModelCallSampling } from "$lib/server/services/normal-chat-model/sampling";
 import { DEFAULT_MODEL_MAX_RETRIES } from "$lib/server/services/normal-chat-model-config";
 import { normalizeWhitespace } from "$lib/server/utils/text";
@@ -93,7 +94,10 @@ export async function describeImage(params: {
 		],
 		temperature: sampling.temperature,
 		topP: sampling.topP,
-		maxOutputTokens: IMAGE_DESCRIPTION_MAX_TOKENS,
+		maxOutputTokens: Math.max(
+			IMAGE_DESCRIPTION_MAX_TOKENS,
+			shortLocalCallMaxTokensFloor(provider) ?? 0,
+		),
 		maxRetries: DEFAULT_MODEL_MAX_RETRIES,
 		abortSignal: params.signal,
 		timeout: IMAGE_DESCRIPTION_TIMEOUT_MS,

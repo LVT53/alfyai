@@ -17,7 +17,10 @@ import {
 	resolveLocalHelperProvider,
 } from "./normal-chat-model/local-helper-provider";
 import { createOpenAICompatibleProviderForNormalChatModelRun } from "./normal-chat-model/openai-compatible-provider";
-import { buildShortLocalCallThinkingFields } from "./normal-chat-model/provider-compatibility";
+import {
+	buildShortLocalCallThinkingFields,
+	shortLocalCallMaxTokensFloor,
+} from "./normal-chat-model/provider-compatibility";
 import { resolveModelCallSampling } from "./normal-chat-model/sampling";
 import {
 	DEFAULT_MODEL_MAX_RETRIES,
@@ -77,6 +80,12 @@ function createTitleGenProvider(
 		sampling: resolveModelCallSampling(provider, {
 			profilelessTemperature: TITLE_GEN_TEMPERATURE,
 		}),
+		// A title is a short call, but a reasoning-first model still spends
+		// tokens before the title; leave enough room for both.
+		maxOutputTokens: Math.max(
+			TITLE_GEN_MAX_TOKENS,
+			shortLocalCallMaxTokensFloor(provider) ?? 0,
+		),
 	};
 }
 
@@ -97,11 +106,8 @@ async function generateTitleWithAiSdk(
 	const resolvedModelName = overrideProvider?.modelName ?? config.titleGenModel;
 
 	const tryCall = async (includeVllmControls: boolean): Promise<string> => {
-		const { openaiCompatible, sampling } = createTitleGenProvider(
-			config,
-			includeVllmControls,
-			overrideProvider,
-		);
+		const { openaiCompatible, sampling, maxOutputTokens } =
+			createTitleGenProvider(config, includeVllmControls, overrideProvider);
 
 		const systemContent = messages.find((m) => m.role === "system")?.content;
 		const nonSystemMessages = messages.filter((m) => m.role !== "system");
@@ -115,7 +121,7 @@ async function generateTitleWithAiSdk(
 			}>,
 			temperature: sampling.temperature,
 			topP: sampling.topP,
-			maxOutputTokens: TITLE_GEN_MAX_TOKENS,
+			maxOutputTokens,
 			maxRetries: DEFAULT_MODEL_MAX_RETRIES,
 		});
 		return result.text;

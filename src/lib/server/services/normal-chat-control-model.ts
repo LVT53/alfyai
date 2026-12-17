@@ -24,6 +24,7 @@ import {
 	resolveConfiguredLocalSummaryProvider,
 	resolveLocalHelperProvider,
 } from "./normal-chat-model/local-helper-provider";
+import { shortLocalCallMaxTokensFloor } from "./normal-chat-model/provider-compatibility";
 import { resolveModelCallSampling } from "./normal-chat-model/sampling";
 import {
 	CONTROL_MODEL_DEFAULT_MAX_TOKENS,
@@ -431,6 +432,17 @@ export async function sendJsonControlMessageViaProvider(
 		profilelessTemperature:
 			options.profilelessTemperature ?? CONTROL_MODEL_TEMPERATURE,
 	});
+	const requestedMaxOutputTokens =
+		options.maxTokens ??
+		(provider.maxOutputTokens != null
+			? Math.min(provider.maxOutputTokens, CONTROL_MODEL_MAX_TOKEN_CAP)
+			: CONTROL_MODEL_DEFAULT_MAX_TOKENS);
+	// A reasoning-first model spends part of a short call on private reasoning
+	// even at its lowest effort; leave room for the actual JSON/short answer.
+	const maxOutputTokens = Math.max(
+		requestedMaxOutputTokens,
+		shortLocalCallMaxTokensFloor(provider) ?? 0,
+	);
 	const messages: ModelMessage[] = [{ role: "user", content: message }];
 	const generate = (params: { useJsonFallbackOutput?: boolean }) =>
 		generateText({
@@ -447,11 +459,7 @@ export async function sendJsonControlMessageViaProvider(
 					}),
 			temperature: sampling.temperature,
 			topP: sampling.topP,
-			maxOutputTokens:
-				options.maxTokens ??
-				(provider.maxOutputTokens != null
-					? Math.min(provider.maxOutputTokens, CONTROL_MODEL_MAX_TOKEN_CAP)
-					: CONTROL_MODEL_DEFAULT_MAX_TOKENS),
+			maxOutputTokens,
 			maxRetries: DEFAULT_MODEL_MAX_RETRIES,
 			abortSignal: options.signal,
 			timeout: requestTimeoutMs,

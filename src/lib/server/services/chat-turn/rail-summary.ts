@@ -38,10 +38,10 @@ export const RAIL_SUMMARY_FEATURE = "rail_summary";
 // once per turn (well after generation), not repeatedly across the turn.
 export const RAIL_SUMMARY_MAX_CONCURRENT = 2;
 
-// Hard timeout, same budget class as the thought-step classifier (6s): real
+// Hard timeout, same budget class as the thought-step classifier: real
 // headroom under a busy self-hosted endpoint while staying fire-and-forget. On
 // timeout the call resolves `null` and the rail keeps its truncation fallback.
-export const RAIL_SUMMARY_TIMEOUT_MS = 6000;
+export const RAIL_SUMMARY_TIMEOUT_MS = 8000;
 
 // Below this length the jump-rail's 120-char verbatim start already shows
 // essentially the whole reply, so a control-model call would buy nothing — the

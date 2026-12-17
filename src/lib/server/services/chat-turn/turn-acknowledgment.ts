@@ -31,8 +31,10 @@ import { callShortLocalControlModel } from "./short-local-text";
  */
 
 /** Hard timeout for the control call. Never on the critical path — the turn's
- * first token must never wait for this. */
-export const TURN_ACKNOWLEDGMENT_TIMEOUT_MS = 800;
+ * first token must never wait for this. The local reasoning model cannot answer
+ * this inside the old 800 ms Qwen budget, so allow a few seconds while the
+ * turn's own context is still being assembled. */
+export const TURN_ACKNOWLEDGMENT_TIMEOUT_MS = 4000;
 
 /** A tiny JSON payload ({"intentClass":"...","topic":"..."}); no reasoning
  * (thinkingMode "off"), so this is generous headroom, not a real budget. */

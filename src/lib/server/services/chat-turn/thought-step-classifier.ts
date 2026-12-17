@@ -285,9 +285,10 @@ function logClassifierFailure(reason: unknown): void {
  * calls against the concurrency cap above. */
 // The control model can share a busy self-hosted endpoint with the main
 // generation, so a very tight budget silently starves the rail (every call
-// times out -> catch -> null -> zero steps, invisibly). 6s gives real
-// headroom under load while staying fire-and-forget.
-export const THOUGHT_STEP_CLASSIFIER_TIMEOUT_MS = 6000;
+// times out -> catch -> null -> zero steps, invisibly). The local reasoning
+// model needs longer than the old Qwen control call; 10s gives it real headroom
+// under load while staying fire-and-forget.
+export const THOUGHT_STEP_CLASSIFIER_TIMEOUT_MS = 10000;
 
 const THOUGHT_STEP_CLASSIFIER_MAX_TOKENS = 150;
 

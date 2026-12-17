@@ -63,6 +63,7 @@ export type OpenAICompatibleProviderAdapterProfile = {
 		body: Record<string, unknown>,
 		provider: NormalChatModelRunCompatibilityProvider,
 	) => Record<string, unknown>;
+	shortLocalCallMaxTokensFloor?: number;
 	defaultSampling?: NormalChatModelRunSamplingDefaults;
 };
 
@@ -85,6 +86,12 @@ type AdapterBehavior = {
 	// this lowest effort instead of omitting the field (which would let the
 	// server fall back to its default, usually high).
 	reasoningEffortWhenThinkingOff?: NormalChatModelRunCompatibilityProvider["reasoningEffort"];
+	// A reasoning-first model spends part of every completion on private
+	// reasoning even at its lowest effort. Short control calls still need enough
+	// room to finish their JSON or sentence after that, or the server stops on
+	// `length` with an empty content channel. This floor is applied by the shared
+	// short-call routes; null/undefined keeps the caller's own budget.
+	shortLocalCallMaxTokensFloor?: number;
 	toolChoicePolicy?:
 		| "auto-only"
 		| "deepseek-legacy-reasoner-when-thinking"
@@ -238,6 +245,7 @@ const PROVIDER_FAMILY_REGISTRY: ProviderFamilyRegistryEntry[] = [
 			family: "nemochonk",
 			thinkingOptions: "none",
 			reasoningEffortWhenThinkingOff: "low",
+			shortLocalCallMaxTokensFloor: 1024,
 		},
 		modelPatterns: [/^nemochonk(?:[-_/]|$)/, /^mistral-5-/],
 		weakPatterns: [/\bnemochonk\b/],
@@ -348,6 +356,13 @@ export function buildShortLocalCallThinkingFields(
 		: { chat_template_kwargs: { enable_thinking: false } };
 }
 
+export function shortLocalCallMaxTokensFloor(
+	provider: NormalChatModelRunCompatibilityProvider,
+): number | undefined {
+	return resolveOpenAICompatibleProviderAdapterProfile(provider)
+		.shortLocalCallMaxTokensFloor;
+}
+
 export function isMiMoProvider(
 	provider: NormalChatModelRunCompatibilityProvider,
 ): boolean {
@@ -363,6 +378,7 @@ function createProviderAdapterProfile(
 	return {
 		family: behavior.family,
 		defaultSampling: behavior.defaultSampling,
+		shortLocalCallMaxTokensFloor: behavior.shortLocalCallMaxTokensFloor,
 		usesMaxCompletionTokens: behavior.usesMaxCompletionTokens === true,
 		replaysReasoningContentForToolCalls:
 			behavior.replaysReasoningContentForToolCalls === true,

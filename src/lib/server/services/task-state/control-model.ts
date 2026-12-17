@@ -4,12 +4,16 @@ import {
 	fetchLocalModel,
 	isLocalModelUrl,
 } from "$lib/server/outbound/private-model";
-import type { NormalChatModelRunProvider } from "$lib/server/services/normal-chat-model";
+import {
+	buildNormalChatModelRunProviderOptions,
+	type NormalChatModelRunProvider,
+} from "$lib/server/services/normal-chat-model";
 import {
 	isHelperProviderModelId,
 	resolveConfiguredLocalSummaryProvider,
 } from "$lib/server/services/normal-chat-model/local-helper-provider";
 import { createOpenAICompatibleProviderForNormalChatModelRun } from "$lib/server/services/normal-chat-model/openai-compatible-provider";
+import { shortLocalCallMaxTokensFloor } from "$lib/server/services/normal-chat-model/provider-compatibility";
 import { resolveModelCallSampling } from "$lib/server/services/normal-chat-model/sampling";
 import { CONTROL_MODEL_TEMPERATURE } from "$lib/server/services/normal-chat-model-config";
 
@@ -196,16 +200,25 @@ export async function requestContextSummarizer(params: {
 		machineReadTemperature: params.temperature,
 		profilelessTemperature: CONTROL_MODEL_TEMPERATURE,
 	});
+	const providerOptions = buildNormalChatModelRunProviderOptions(
+		provider,
+		"off",
+	);
+	const maxOutputTokens = Math.max(
+		params.maxTokens,
+		shortLocalCallMaxTokensFloor(provider) ?? 0,
+	);
 
 	try {
 		const result = await generateText({
 			model: openaiCompatible(provider.modelName),
 			system: params.system,
 			messages: [{ role: "user", content: params.user }],
-			maxOutputTokens: params.maxTokens,
+			maxOutputTokens,
 			temperature: sampling.temperature,
 			topP: sampling.topP,
 			maxRetries: 0,
+			providerOptions,
 		});
 		return result.text.trim() || null;
 	} catch (error) {
@@ -236,6 +249,14 @@ export async function requestStructuredControlModel<
 		machineReadTemperature: params.temperature,
 		profilelessTemperature: CONTROL_MODEL_TEMPERATURE,
 	});
+	const providerOptions = buildNormalChatModelRunProviderOptions(
+		provider,
+		"off",
+	);
+	const maxOutputTokens = Math.max(
+		params.maxTokens,
+		shortLocalCallMaxTokensFloor(provider) ?? 0,
+	);
 
 	try {
 		const result = await generateText({
@@ -243,10 +264,11 @@ export async function requestStructuredControlModel<
 			system: params.system,
 			messages: [{ role: "user", content: params.user }],
 			output: Output.json(),
-			maxOutputTokens: params.maxTokens,
+			maxOutputTokens,
 			temperature: sampling.temperature,
 			topP: sampling.topP,
 			maxRetries: 0,
+			providerOptions,
 		});
 		if (!result.output) return null;
 		const output = result.output as Record<string, unknown>;

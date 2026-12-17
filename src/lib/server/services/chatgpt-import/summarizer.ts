@@ -1,7 +1,10 @@
 import { generateText } from "ai";
 import { getConfig } from "$lib/server/config-store";
 import { fetchLocalModel } from "$lib/server/outbound/private-model";
-import { createOpenAICompatibleProviderForNormalChatModelRun } from "$lib/server/services/normal-chat-model";
+import {
+	buildNormalChatModelRunProviderOptions,
+	createOpenAICompatibleProviderForNormalChatModelRun,
+} from "$lib/server/services/normal-chat-model";
 import {
 	resolveConfiguredLocalSummaryProvider,
 	resolveLocalHelperProvider,
@@ -10,6 +13,7 @@ import {
 	type ModelCallSampling,
 	resolveModelCallSampling,
 } from "$lib/server/services/normal-chat-model/sampling";
+import { shortLocalCallMaxTokensFloor } from "$lib/server/services/normal-chat-model/provider-compatibility";
 import {
 	SUMMARIZER_MAX_RETRIES,
 	SUMMARIZER_MAX_TOKENS,
@@ -27,6 +31,8 @@ type SummaryLanguageModel = ReturnType<SummaryOpenAICompatibleProvider>;
 type SummaryModelCall = {
 	model: SummaryLanguageModel;
 	sampling: ModelCallSampling;
+	providerOptions: ReturnType<typeof buildNormalChatModelRunProviderOptions>;
+	maxOutputTokens: number;
 };
 export function estimateChars(
 	messages: { role: string; content: string }[],
@@ -86,6 +92,8 @@ async function createSummaryModelProvider(): Promise<{
 	provider: SummaryOpenAICompatibleProvider;
 	modelName: string;
 	sampling: ModelCallSampling;
+	providerOptions: ReturnType<typeof buildNormalChatModelRunProviderOptions>;
+	maxOutputTokens: number;
 }> {
 	const config = getConfig();
 	const modelProvider =
@@ -112,6 +120,14 @@ async function createSummaryModelProvider(): Promise<{
 		sampling: resolveModelCallSampling(modelProvider, {
 			machineReadTemperature: SUMMARIZER_TEMPERATURE,
 		}),
+		providerOptions: buildNormalChatModelRunProviderOptions(
+			modelProvider,
+			"off",
+		),
+		maxOutputTokens: Math.max(
+			SUMMARIZER_MAX_TOKENS,
+			shortLocalCallMaxTokensFloor(modelProvider) ?? 0,
+		),
 	};
 }
 
@@ -129,8 +145,14 @@ export async function summarizeConversation(
 		throw new Error("Cannot summarize empty conversation");
 	}
 
-	const { provider, modelName, sampling } = await createSummaryModelProvider();
-	const call: SummaryModelCall = { model: provider(modelName), sampling };
+	const { provider, modelName, sampling, providerOptions, maxOutputTokens } =
+		await createSummaryModelProvider();
+	const call: SummaryModelCall = {
+		model: provider(modelName),
+		sampling,
+		providerOptions,
+		maxOutputTokens,
+	};
 
 	const totalChars = estimateChars(messages);
 	const needsChunking = totalChars > MAX_CHARS_BEFORE_CHUNKING;
@@ -145,7 +167,7 @@ export async function summarizeConversation(
 async function summarizeDirect(
 	messages: { role: string; content: string }[],
 	title: string,
-	{ model, sampling }: SummaryModelCall,
+	{ model, sampling, providerOptions, maxOutputTokens }: SummaryModelCall,
 ): Promise<string> {
 	const formatted = formatMessagesForPrompt(messages);
 
@@ -160,8 +182,9 @@ async function summarizeDirect(
 		],
 		temperature: sampling.temperature,
 		topP: sampling.topP,
-		maxOutputTokens: SUMMARIZER_MAX_TOKENS,
+		maxOutputTokens,
 		maxRetries: SUMMARIZER_MAX_RETRIES,
+		providerOptions,
 	});
 
 	return result.text.trim();
@@ -170,7 +193,7 @@ async function summarizeDirect(
 async function summarizeWithChunking(
 	messages: { role: string; content: string }[],
 	title: string,
-	{ model, sampling }: SummaryModelCall,
+	{ model, sampling, providerOptions, maxOutputTokens }: SummaryModelCall,
 ): Promise<string> {
 	const chunks = chunkMessages(messages);
 
@@ -191,8 +214,9 @@ async function summarizeWithChunking(
 			],
 			temperature: sampling.temperature,
 			topP: sampling.topP,
-			maxOutputTokens: SUMMARIZER_MAX_TOKENS,
+			maxOutputTokens,
 			maxRetries: SUMMARIZER_MAX_RETRIES,
+			providerOptions,
 		});
 
 		chunkSummaries.push(result.text.trim());
@@ -202,7 +226,12 @@ async function summarizeWithChunking(
 		return chunkSummaries[0];
 	}
 
-	return combineChunkSummaries(chunkSummaries, title, { model, sampling });
+	return combineChunkSummaries(chunkSummaries, title, {
+		model,
+		sampling,
+		providerOptions,
+		maxOutputTokens,
+	});
 }
 
 const COMBINE_SYSTEM_PROMPT = [
@@ -216,7 +245,7 @@ const COMBINE_SYSTEM_PROMPT = [
 async function combineChunkSummaries(
 	chunkSummaries: string[],
 	title: string,
-	{ model, sampling }: SummaryModelCall,
+	{ model, sampling, providerOptions, maxOutputTokens }: SummaryModelCall,
 ): Promise<string> {
 	const combined = chunkSummaries
 		.map((summary, i) => `Summary part ${i + 1}:\n${summary}`)
@@ -233,8 +262,9 @@ async function combineChunkSummaries(
 		],
 		temperature: sampling.temperature,
 		topP: sampling.topP,
-		maxOutputTokens: SUMMARIZER_MAX_TOKENS,
+		maxOutputTokens,
 		maxRetries: SUMMARIZER_MAX_RETRIES,
+		providerOptions,
 	});
 
 	return result.text.trim();

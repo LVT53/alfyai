@@ -6,6 +6,7 @@ import {
 	type NormalChatModelRunCompatibilityProvider,
 	type OpenAICompatibleProviderFamily,
 	resolveOpenAICompatibleProviderAdapterProfile,
+	shortLocalCallMaxTokensFloor,
 	transformNormalChatModelRunRequestBody,
 } from "./provider-compatibility";
 
@@ -873,6 +874,7 @@ describe("OpenAI-compatible provider adapter profiles", () => {
 				displayName: "Title Generation",
 			}),
 		).toEqual({ reasoning_effort: "low" });
+		expect(shortLocalCallMaxTokensFloor(provider)).toBe(1024);
 
 		const transformed = transformNormalChatModelRunRequestBody(
 			{

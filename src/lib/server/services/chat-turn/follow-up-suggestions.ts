@@ -55,10 +55,10 @@ export function goneMarkLettersOf(
 
 export const FOLLOW_UP_SUGGESTIONS_FEATURE = "follow_up_suggestions";
 
-// Same budget class as the thought-step classifier / rail summary (6s):
-// real headroom under a busy self-hosted endpoint, while staying bounded —
-// this call sits on the turn's own terminal frame, so it must not hang.
-export const FOLLOW_UP_SUGGESTIONS_TIMEOUT_MS = 6000;
+// Same budget class as the thought-step classifier / rail summary: real
+// headroom under a busy self-hosted endpoint, while staying bounded — this
+// call sits on the turn's own terminal frame, so it must not hang.
+export const FOLLOW_UP_SUGGESTIONS_TIMEOUT_MS = 8000;
 
 // Kept small, mirroring the rail summary's budget — this fires once per
 // completed turn, well after generation, not repeatedly during it.

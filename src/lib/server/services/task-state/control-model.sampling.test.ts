@@ -120,6 +120,27 @@ describe("task-state control-model wire-level sampling", () => {
 			expect(body).not.toHaveProperty("top_p");
 			expect(body).not.toHaveProperty("top_k");
 		});
+
+		it("gives a NemoChonk summarizer the low reasoning effort and enough budget to finish", async () => {
+			mockGetConfig.mockReturnValue({
+				contextSummarizerUrl: "http://192.168.1.96:30000/v1",
+				contextSummarizerModel: "nemochonk-nano-uncensored",
+				contextSummarizerApiKey: "",
+			});
+			const mockFetch = vi.mocked(fetch);
+			mockFetch.mockResolvedValue(jsonResponse("Plain response text."));
+
+			await requestContextSummarizer({
+				system: "You are helpful.",
+				user: "Hello",
+				maxTokens: 140,
+			});
+
+			const body = requestBody(mockFetch);
+			expect(body.reasoning_effort).toBe("low");
+			expect(body.max_tokens).toBe(1024);
+			expect(body).not.toHaveProperty("chat_template_kwargs");
+		});
 	});
 
 	describe("requestStructuredControlModel", () => {
@@ -163,6 +184,27 @@ describe("task-state control-model wire-level sampling", () => {
 			expect(body.temperature).toBe(0.1);
 			expect(body).not.toHaveProperty("top_p");
 			expect(body).not.toHaveProperty("top_k");
+		});
+
+		it("gives a NemoChonk structured control call the low reasoning effort and enough budget", async () => {
+			mockGetConfig.mockReturnValue({
+				contextSummarizerUrl: "http://192.168.1.96:30000/v1",
+				contextSummarizerModel: "nemochonk-nano-uncensored",
+				contextSummarizerApiKey: "",
+			});
+			const mockFetch = vi.mocked(fetch);
+			mockFetch.mockResolvedValue(jsonResponse('{"ok":true}'));
+
+			await requestStructuredControlModel({
+				system: "Return JSON.",
+				user: "data",
+				maxTokens: 100,
+			});
+
+			const body = requestBody(mockFetch);
+			expect(body.reasoning_effort).toBe("low");
+			expect(body.max_tokens).toBe(1024);
+			expect(body).not.toHaveProperty("chat_template_kwargs");
 		});
 	});
 });
