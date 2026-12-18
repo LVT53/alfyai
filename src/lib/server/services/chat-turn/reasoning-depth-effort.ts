@@ -281,7 +281,7 @@ function requestedReasoningEffort(
 	profile: DepthAppliedProfile,
 	configured: ReasoningEffort,
 ): ReasoningEffort {
-	if (profile === "standard") return "low";
+	if (profile === "standard") return "high";
 	if (profile === "extended") return "medium";
 	if (profile === "maximum") return configured;
 	return "low";

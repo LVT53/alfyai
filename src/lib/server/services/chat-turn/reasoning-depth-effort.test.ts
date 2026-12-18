@@ -127,7 +127,7 @@ describe("resolveReasoningDepthEffort", () => {
 		expect(quick.providerReasoning.thinkingMode).toBe("off");
 		expect(thorough.providerReasoning).toMatchObject({
 			thinkingMode: "auto",
-			reasoningEffort: "low",
+			reasoningEffort: "high",
 		});
 		// The only difference the toggle makes is provider reasoning — tool
 		// steps and the web-source budget stay identical.
