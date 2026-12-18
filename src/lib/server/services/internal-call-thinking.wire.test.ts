@@ -266,5 +266,6 @@ describe("short internal calls on the Nemochonk/Mistral 5 family: reasoning_effo
 		expect(sentBody().reasoning_effort).toBe("low");
 		expect(sentBody()).not.toHaveProperty("chat_template_kwargs");
 		expect(sentBody().max_tokens).toBeGreaterThanOrEqual(1024);
+		expect(sentBody().priority).toBe(-1);
 	});
 });

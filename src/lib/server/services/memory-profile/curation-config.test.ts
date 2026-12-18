@@ -118,6 +118,7 @@ it("uses the private inference binding without a selectable chat model", async (
 		top_p: 0.95,
 		temperature: 0,
 		max_tokens: 8192,
+		priority: 1,
 		response_format: {
 			type: "json_schema",
 			json_schema: { name: "memory_edit", strict: true },
@@ -203,6 +204,7 @@ it.each([undefined, "on"] as const)(
 			enable_thinking: thinkingMode === "on",
 			chat_template_kwargs: { enable_thinking: thinkingMode === "on" },
 			max_tokens: 8192,
+			priority: 1,
 		});
 		transport.mockClear();
 		if (thinkingMode === "on") {
@@ -376,6 +378,7 @@ it.each([
 			temperature,
 			top_p: 0.95,
 			top_k: 20,
+			priority: 1,
 		});
 	},
 );

@@ -51,6 +51,11 @@ export function createOpenAICompatibleProviderForNormalChatModelRun(params: {
 	const provider = { ...params.provider };
 	const adapterProfile =
 		resolveOpenAICompatibleProviderAdapterProfile(provider);
+	// Chat/control calls to the local Mistral 5 family run ahead of Memory's
+	// background requests. Hindsight memory calls override this to a lower
+	// priority; the gateway's curation body carries its own value.
+	const requestPriority =
+		adapterProfile.family === "nemochonk" ? -1 : undefined;
 	const compatibilityFetch = composeOpenAICompatibleProviderAdapterFetch({
 		provider,
 		adapterProfile,
@@ -66,9 +71,13 @@ export function createOpenAICompatibleProviderForNormalChatModelRun(params: {
 		supportsStructuredOutputs: params.supportsStructuredOutputs,
 		transformRequestBody: (body) => {
 			const transformed = adapterProfile.transformRequestBody(body, provider);
+			const withPriority =
+				requestPriority !== undefined && transformed.priority === undefined
+					? { ...transformed, priority: requestPriority }
+					: transformed;
 			return params.transformRequestBody
-				? params.transformRequestBody(transformed)
-				: transformed;
+				? params.transformRequestBody(withPriority)
+				: withPriority;
 		},
 		fetch: compatibilityFetch,
 	});

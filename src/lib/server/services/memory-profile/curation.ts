@@ -25,6 +25,31 @@ export interface EditIntent {
 	replace: string[];
 	preserve: string[];
 }
+
+/**
+ * Mark a Memory request below the chat family's vLLM priority. The provider
+ * factory defaults Mistral-family requests to the chat priority, so this
+ * rewrites the already-serialized body before it reaches Hindsight's gateway;
+ * the gateway forwards the body to vLLM unchanged.
+ */
+function withMemoryPriority(
+	init: RequestInit | undefined,
+): RequestInit | undefined {
+	if (!init || typeof init.body !== "string") return init;
+	try {
+		const body = JSON.parse(init.body) as unknown;
+		if (!body || typeof body !== "object" || Array.isArray(body)) return init;
+		return {
+			...init,
+			body: JSON.stringify({
+				...(body as Record<string, unknown>),
+				priority: 1,
+			}),
+		};
+	} catch {
+		return init;
+	}
+}
 export interface EditedFact {
 	id: string;
 	text: string;
@@ -250,10 +275,15 @@ export function createCurationModel(
 					memoryAdmissionHeaders(admission),
 				))
 					headers.set(name, value);
-				return fetchPrivateMemory(url, { ...init, headers }, undefined, () => {
-					beforeDispatch?.();
-					assertCurrent?.();
-				});
+				return fetchPrivateMemory(
+					url,
+					withMemoryPriority({ ...init, headers }),
+					undefined,
+					() => {
+						beforeDispatch?.();
+						assertCurrent?.();
+					},
+				);
 			},
 			thinkingMode,
 			maxTokens: 8192,
