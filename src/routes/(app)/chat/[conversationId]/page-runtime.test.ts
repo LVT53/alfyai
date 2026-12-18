@@ -6384,6 +6384,66 @@ describe("chat page runtime integration", () => {
 		}
 	});
 
+	it("retries a transient evidence poll failure instead of stranding the Sources panel", async () => {
+		vi.useFakeTimers();
+		try {
+			vi.mocked(fetchMessageEvidence)
+				.mockRejectedValueOnce(new Error("connection reset"))
+				.mockResolvedValueOnce({
+					status: "ready",
+					evidenceSummary: {
+						structuredWebSearch: false,
+						groups: [
+							{
+								sourceType: "document",
+								label: "Documents",
+								reranked: false,
+								items: [
+									{
+										id: "evidence-1",
+										title: "Recovered evidence",
+										sourceType: "document",
+										status: "selected",
+									},
+								],
+							},
+						],
+					},
+				});
+
+			renderPage(
+				pageData({
+					messages: [
+						{
+							id: "assistant-evidence-pending",
+							role: "assistant",
+							content: "Completed answer.",
+							timestamp: 1,
+							evidencePending: true,
+						},
+					],
+				}),
+			);
+
+			expect(screen.getByText("Evidence is loading…")).toBeInTheDocument();
+
+			await vi.advanceTimersByTimeAsync(300);
+			await Promise.resolve();
+
+			await waitFor(() => {
+				expect(
+					screen.getByRole("button", { name: /^Sources$/i }),
+				).toBeInTheDocument();
+			});
+			expect(
+				screen.queryByText("Evidence is loading…"),
+			).not.toBeInTheDocument();
+			expect(fetchMessageEvidence).toHaveBeenCalledTimes(2);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	// Workspaces Slice E — the evidence answer carries two fields written
 	// together by the server: the summary and the count of project files the
 	// turn read. The summary drives the message's Sources panel and the count

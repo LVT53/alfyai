@@ -4384,7 +4384,14 @@ async function pollMessageEvidence(messageId: string) {
 				if ((error as Error).name === "AbortError") {
 					return;
 				}
-				return;
+				// A transient proxy/backend reset must not strand the Sources
+				// panel on "Evidence is loading…" for the rest of the session.
+				// Keep the bounded poll alive and back off like a pending answer.
+				const shouldContinue = await waitForEvidencePollDelay(
+					evidencePollDelayMs(attempt),
+					controller.signal,
+				);
+				if (!shouldContinue) return;
 			}
 		}
 	} finally {
