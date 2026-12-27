@@ -401,14 +401,16 @@ describe("hooks.server.ts", () => {
 		expect(initOptions?.registerEsmLoaderHooks).toBe(false);
 	});
 
-	it("keeps model calls out of Sentry and sends SDK warnings to the server log", async () => {
+	it("keeps conversation text out of Sentry and sends SDK warnings to the server log", async () => {
 		const previous = globalThis.AI_SDK_LOG_WARNINGS;
-		const { withoutAiIntegrations } = await import("$lib/sentry-config");
+		const { withoutConversationTextIntegrations } = await import(
+			"$lib/sentry-config"
+		);
 
 		await import("./hooks.server");
 
 		expect(mockSentryInit.mock.calls[0]?.[0]?.integrations).toBe(
-			withoutAiIntegrations,
+			withoutConversationTextIntegrations,
 		);
 		const { logSdkWarnings } = await import(
 			"$lib/server/services/normal-chat-model/sdk-warnings"

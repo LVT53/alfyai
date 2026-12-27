@@ -8,7 +8,7 @@ import {
 	filterSentryEvent,
 	parseSentryTracePropagationTargets,
 	parseSentryTracesSampleRate,
-	withoutAiIntegrations,
+	withoutConversationTextIntegrations,
 } from "$lib/sentry-config";
 import { getConfig, refreshConfig } from "$lib/server/config-store";
 import { db } from "$lib/server/db";
@@ -187,7 +187,7 @@ Sentry.init({
 	),
 	sendDefaultPii: false,
 	beforeSend: filterSentryEvent,
-	integrations: withoutAiIntegrations,
+	integrations: withoutConversationTextIntegrations,
 	// Disable OpenTelemetry setup and the import-in-the-middle ESM loader hook.
 	// @sentry/node v10 uses OpenTelemetry internally for performance tracing, which
 	// registers `import-in-the-middle/hook.mjs` as a global ESM loader hook via
