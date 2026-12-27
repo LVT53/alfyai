@@ -652,7 +652,8 @@ const CASES: Case[] = [
 				},
 			],
 		},
-		{ state: "needs_look", reason: "deletion_failed", since: 2 * HOUR },
+		// It is tried again by itself, also with Memory off (`deletionRetryAt`).
+		{ state: "repairing", since: 2 * HOUR },
 	],
 	[
 		"an erased bank that could not be deleted",
