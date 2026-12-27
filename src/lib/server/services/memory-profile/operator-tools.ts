@@ -9,7 +9,8 @@ import {
 	memorySourceRevisions,
 } from "$lib/server/db/schema";
 import { drainUser, recover, reopen, retry } from "../jobs";
-import { memoryLanePaused } from "./bank-repair-rules";
+import type { Tx } from "../jobs/types";
+import { memoryLanePaused, refusedBehindEdit } from "./bank-repair-rules";
 import { neverSentAgain } from "./bank-repair-worker";
 import { memoryDeliveryEnabled, memoryDeliveryJob } from "./delivery-job";
 import { freshDeliveryAttempts } from "./delivery-policy";
@@ -202,7 +203,31 @@ function failedSourceDelivery(userId: string, jobId: string) {
 		throw new Refusal(`source_${source.state}`);
 	if (!source.nativeOperationId || !source.nativeSubmitted)
 		throw new Refusal("source_never_sent");
-	return { job, source, ...liveBank(userId, job.bankId) };
+	const live = liveBank(userId, job.bankId);
+	if (db.transaction((tx) => behindEdit(tx, live.bank, job.id, source)))
+		throw new Refusal(EDIT_FIRST);
+	return { job, source, ...live };
+}
+
+const EDIT_FIRST = "edit_first";
+
+/**
+ * Whether this chat has to wait for a half-done Edit of its bank, as every
+ * other Retry of it does (`refusedBehindEdit`). Asked at the first look, before
+ * anything is deleted, and in the write that reopens the job.
+ */
+function behindEdit(
+	tx: Tx,
+	bank: Pick<Bank, "id" | "epoch">,
+	jobId: string,
+	source: Pick<SourceRevision, "id" | "userId">,
+) {
+	const job = tx
+		.select({ errorCode: memoryDeliveryJobs.errorCode })
+		.from(memoryDeliveryJobs)
+		.where(eq(memoryDeliveryJobs.id, jobId))
+		.get();
+	return !!job && refusedBehindEdit(tx, bank, [{ job, source }]).size > 0;
 }
 
 /** Still the revision the checks read: same operation, still sent, still awaiting its end. */
@@ -324,7 +349,20 @@ export function resendDelivery(input: {
 		if (deleteLanded && facts > 0) {
 			await step(
 				"delete_document",
-				() => client.deleteDocument(source.id),
+				async () => {
+					let refused = false;
+					try {
+						await client.deleteDocument(source.id, () => {
+							refused = db.transaction((tx) =>
+								behindEdit(tx, found.bank, job.id, source),
+							);
+							if (refused) throw new Refusal(EDIT_FIRST);
+						});
+					} catch (error) {
+						// The client has its own word for what stopped a request.
+						throw refused ? new Refusal(EDIT_FIRST) : error;
+					}
+				},
 				() => ({ ids: [source.id] }),
 			);
 			// Hindsight drops every observation that cited the document's facts and
@@ -357,6 +395,7 @@ export function resendDelivery(input: {
 		await step(
 			"resend",
 			async () => {
+				let refusal = "reopen_refused";
 				const reopened = await reopen(memoryDeliveryJob, job.id, {
 					userId: input.userId,
 					from: ["failed"],
@@ -367,6 +406,10 @@ export function resendDelivery(input: {
 							.where(eq(memorySourceRevisions.id, source.id))
 							.get();
 						if (!unchanged(current, source) || !current) return false;
+						if (behindEdit(tx, found.bank, job.id, source)) {
+							refusal = EDIT_FIRST;
+							return false;
+						}
 						// A chat that had landed starts over: its delivery acknowledged
 						// facts that are gone now.
 						tx.update(memorySourceRevisions)
@@ -377,7 +420,7 @@ export function resendDelivery(input: {
 					},
 					retryState: (state) => freshDeliveryAttempts(state, job.attemptCount),
 				});
-				if (!reopened) throw new Refusal("reopen_refused");
+				if (!reopened) throw new Refusal(refusal);
 			},
 			() => ({ ids: [job.id, freshId] }),
 		);
@@ -427,6 +470,7 @@ export function reattachDelivery(input: {
 		await step(
 			"reattach",
 			async () => {
+				let refusal = "reopen_refused";
 				const reopened = await reopen(memoryDeliveryJob, job.id, {
 					userId: input.userId,
 					from: ["failed"],
@@ -437,6 +481,10 @@ export function reattachDelivery(input: {
 							.where(eq(memorySourceRevisions.id, source.id))
 							.get();
 						if (!unchanged(current, source) || !current) return false;
+						if (behindEdit(tx, found.bank, job.id, source)) {
+							refusal = EDIT_FIRST;
+							return false;
+						}
 						const { [RETAIN_ENDED]: ended, ...envelope } = parseJsonRecord(
 							current.context,
 						);
@@ -455,7 +503,7 @@ export function reattachDelivery(input: {
 					},
 					retryState: (state) => freshDeliveryAttempts(state, job.attemptCount),
 				});
-				if (!reopened) throw new Refusal("reopen_refused");
+				if (!reopened) throw new Refusal(refusal);
 			},
 			() => ({ ids: [job.id] }),
 		);
