@@ -44,6 +44,8 @@ interface MadeEdit {
 	added: string[];
 	kept: string[];
 	taken: string[];
+	/** Of what it left, what Hindsight had learned in one with what it took away. */
+	cut: string[];
 	/** What the entry said before. */
 	before: string[];
 	/** Hindsight had these in the entry too, and did not say so. */
@@ -79,6 +81,7 @@ function oracle({ valuesIn, answers, payloads, things }: Account) {
 			added: ["purple"],
 			kept: [],
 			taken: [],
+			cut: [],
 			before: [],
 			at: EDITED_AT.getTime(),
 			asked: 0,
@@ -93,8 +96,9 @@ function oracle({ valuesIn, answers, payloads, things }: Account) {
 		}
 	};
 	const standing = () => edits.filter(({ state }) => state === "applied");
-	/** What an Edit's card stands on: what it added, else what it left. */
-	const own = ({ added, kept }: MadeEdit) => (added.length ? added : kept);
+	/** What an Edit's card stands on: what it added or changed, else what it left. */
+	const own = ({ added, cut, kept }: MadeEdit) =>
+		[added, cut, kept].find((values) => values.length) ?? [];
 
 	/** The judge's last word on each Edit and what was said, once that was learned. */
 	const applyAnswers = () => {
@@ -343,7 +347,17 @@ function oracle({ valuesIn, answers, payloads, things }: Account) {
 									!edits.some(
 										(edit) =>
 											["applied", "over"].includes(edit.state) &&
-											own(edit).some((mine) => group.has(mine)),
+											own(edit).some(
+												(mine) =>
+													group.has(mine) &&
+													// The person's next Edit left it as it was.
+													!standing().some(
+														(next) =>
+															next !== edit &&
+															next.kept.includes(mine) &&
+															!own(next).includes(mine),
+													),
+											),
 									),
 							),
 					),
@@ -685,6 +699,11 @@ async function history(seed: number) {
 				log.push(
 					`${how} ${row.text} to ${text}${judge.down ? ", down" : ""}${judge.refuses ? ", refused" : ""}`,
 				);
+				const taken = values.filter((value) => !now.includes(value));
+				const cut = [...f.hindsight.facts.values()]
+					.map((fact) => valuesIn(fact.text))
+					.filter((learned) => learned.some((value) => taken.includes(value)))
+					.flat();
 				const operation = await act({ kind: "edit", rowId: row.id, text });
 				if (operation) {
 					const edit: MadeEdit = {
@@ -692,7 +711,8 @@ async function history(seed: number) {
 						text,
 						added: now.filter((value) => !values.includes(value)),
 						kept: now.filter((value) => values.includes(value)),
-						taken: values.filter((value) => !now.includes(value)),
+						taken,
+						cut: now.filter((value) => cut.includes(value)),
 						before: values,
 						at: Date.now(),
 						asked: c.answers.length,

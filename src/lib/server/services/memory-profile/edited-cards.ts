@@ -398,10 +398,16 @@ export function cardRule(cards: EditedCard[], rows: readonly Row[]) {
 	const covered = new Set<string>();
 	/** Facts only a card stated that states them no more. */
 	const uncovered = new Set<string>();
+	/** What an Edit before the person's next one stood on. */
+	const before = new Set<string>();
 	for (const card of cards) {
 		for (const id of card.overruled) hidden.add(id);
-		// What the person's next Edit left of an entry is that Edit's to state.
-		if (card.ended === "edit") continue;
+		// What the person's next Edit left of an entry is that Edit's to state. An
+		// observation of it may still say what this one took away.
+		if (card.ended === "edit") {
+			for (const { id } of card.own) before.add(id);
+			continue;
+		}
 		for (const { id } of card.own) {
 			if (card.ended) hidden.add(id);
 			else own.set(id, card);
@@ -433,7 +439,7 @@ export function cardRule(cards: EditedCard[], rows: readonly Row[]) {
 		uncovered,
 		/** Whether an entry over these facts is shown, left out, or already said by a card. */
 		of(factIds: readonly string[]): "shown" | "left_out" | "covered" {
-			if (factIds.some((id) => own.has(id) || hidden.has(id)))
+			if (factIds.some((id) => own.has(id) || hidden.has(id) || before.has(id)))
 				return "left_out";
 			// Also with one another entry shows: that one stays by itself.
 			return factIds.some((id) => covered.has(id)) &&

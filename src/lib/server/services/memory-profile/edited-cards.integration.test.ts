@@ -920,6 +920,76 @@ describe("something taken away that Hindsight had joined with something else", (
 		expect(f.shown()).toEqual([...after, "Has an oar"].sort());
 	});
 
+	it("never says again what an Edit took away, also once the person edited the entry again", async () => {
+		const f = await editedMemory(h);
+		agreeing(f);
+		// One fact says two things, and an older observation has it with another.
+		await f.say("boat", "Owns a green boat and a harp", NEWER, () => {
+			f.hindsight.observations.push(
+				{
+					id: "o-boat",
+					text: "Owns a green boat and a harp",
+					facts: ["boat"],
+				},
+				{
+					id: "o-both",
+					text: "Has a garden, a green boat and a harp",
+					facts: ["garden", "boat"],
+				},
+			);
+		});
+		const editing = (plan: object, change: (text: string) => string) =>
+			f.model.mockImplementation(async (_prompt, input) => {
+				const payload = input as Record<string, unknown>;
+				if (!("edit_plan" in payload)) return plan;
+				return "proposed_facts" in payload ||
+					"displayed_observations" in payload
+					? valid
+					: {
+							facts: (payload.facts as Array<{ id: string; text: string }>).map(
+								({ id, text }) => ({ id, text: change(text) }),
+							),
+						};
+			});
+		editing({ forget: ["harp"], replace: [], preserve: ["boat"] }, (text) =>
+			text.replace(" and a harp", ""),
+		);
+		await f.act({ kind: "edit", rowId: "o-boat", text: "Owns a green boat" });
+		expect(f.hindsight.facts.get("boat")?.text).toBe("Owns a green boat");
+		expect(f.shown().join()).not.toContain("harp");
+		// It adds something and leaves what the first left.
+		f.hindsight.takes = () => "Owns a drum";
+		editing(
+			{ forget: [], replace: ["drum"], preserve: ["boat"] },
+			(text) => text,
+		);
+		const row = f.pub
+			.readPublishedMemory(h.userId, f.bank.id)
+			.find(({ text }) => text === "Owns a green boat");
+		await f.act({
+			kind: "edit",
+			rowId: row?.nativeId as string,
+			text: "Owns a green boat and a drum",
+		});
+		// Hindsight may go on saying it in the old words.
+		f.hindsight.observations = f.hindsight.observations.filter(
+			({ id }) => id !== "o-both",
+		);
+		f.hindsight.observations.push({
+			id: "o-both",
+			text: "Has a garden, a green boat and a harp",
+			facts: ["garden", "boat"],
+		});
+		agreeing(f);
+		await f.say("tea", "Drinks green tea", NEWER);
+		expect(f.shown()).toEqual([
+			"Drinks green tea",
+			"Has a garden",
+			"Owns a green boat and a drum",
+			"The kayak is purple",
+		]);
+	});
+
 	it("lets the bank learn on after a Remove of an entry that did not say one of its facts", async () => {
 		const f = await editedMemory(h);
 		agreeing(f);
