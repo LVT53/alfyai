@@ -13,6 +13,7 @@ import {
 	runMemoryHealthAction,
 } from "$lib/client/api/admin-memory-health";
 import { ApiError } from "$lib/client/api/http";
+import { createRepeatedRead } from "$lib/client/repeated-read";
 import Stat from "$lib/components/analytics/Stat.svelte";
 import Notice from "$lib/components/ui/Notice.svelte";
 import { t } from "$lib/i18n";
@@ -26,7 +27,6 @@ import type {
 import { noteMemoryHealth } from "$lib/stores/memory-attention";
 import { uiLanguage } from "$lib/stores/settings";
 import { showToast } from "$lib/stores/toast";
-import { createRepeatedRead } from "../../../../knowledge/_components/memory-refresh";
 import "../system.css";
 import MemoryAccountDialog from "./MemoryAccountDialog.svelte";
 import MemoryAccountList from "./MemoryAccountList.svelte";

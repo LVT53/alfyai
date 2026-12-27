@@ -1,5 +1,5 @@
 <script lang="ts">
-import { ChevronDown, ChevronRight } from "@lucide/svelte";
+import { ChevronDown, ChevronRight, TriangleAlert } from "@lucide/svelte";
 import { tick, untrack } from "svelte";
 import { on } from "svelte/events";
 import { fade } from "svelte/transition";
@@ -491,7 +491,12 @@ function handleKey(event: KeyboardEvent) {
 		class:section-index-indent={Boolean(item.group && !item.icon)}
 		href={item.href ?? `#${encodeURIComponent(item.id)}`}
 		aria-label={item.label}
-		aria-describedby={item.count === undefined ? undefined : `${sheetId}-count-${item.id}`}
+		aria-describedby={[
+			item.mark && `${sheetId}-mark-${item.id}`,
+			item.count !== undefined && `${sheetId}-count-${item.id}`,
+		]
+			.filter(Boolean)
+			.join(" ") || undefined}
 		aria-current={item.id === selected ? "true" : undefined}
 		data-testid={item.testId}
 		use:spotlightTarget={measured ? item.spotlight : undefined}
@@ -500,6 +505,10 @@ function handleKey(event: KeyboardEvent) {
 	>
 		{#if item.icon}<item.icon size={18} strokeWidth={1.9} aria-hidden="true" />{/if}
 		<span class="section-index-label" title={item.label}>{item.label}</span>
+		{#if item.mark}
+			<span class="section-index-mark" aria-hidden="true" title={item.mark}><TriangleAlert size={16} strokeWidth={2} /></span>
+			<span class="sr-only" id={`${sheetId}-mark-${item.id}`}>{item.mark}</span>
+		{/if}
 		{#if item.count !== undefined}
 			{@const exact = new Intl.NumberFormat($uiLanguage).format(item.count)}
 			<span class="section-index-count" aria-hidden="true" title={exact}>{formatCountBadge(item.count)}</span>

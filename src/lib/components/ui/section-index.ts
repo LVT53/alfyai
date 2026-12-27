@@ -10,6 +10,8 @@ export type SectionIndexItem = {
 		"aria-hidden"?: "true";
 	}>;
 	count?: number;
+	/** Something here needs looking at that no count can say, in words; drawn as a warning sign. */
+	mark?: string;
 	group?: string;
 	href?: string;
 	spotlight?: SpotlightId;

@@ -33,7 +33,7 @@ bold italic list-ordered heading-2 qr-code shield-check user-round camera image-
 signal wifi messages-square message-circle square-pen pen-line trash panel-right panel-right-close panel-right-open
 panel-left-open layout-list command corner-down-left x-circle check-check circle-check-big circle-plus copy-check
 dollar-sign mouse-pointer download-cloud cloud-upload cloud-download save rotate-cw refresh-ccw
-shield-alert
+shield-alert circle-pause hourglass settings-2 unplug
 `
 	.split(/\s+/)
 	.filter(Boolean);

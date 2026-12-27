@@ -34,6 +34,7 @@ circle-check-big
 circle-dot
 circle-exclamation-point
 circle-help
+circle-pause
 circle-plus
 circle-question-mark
 circle-x
@@ -82,6 +83,7 @@ hard-drive
 hash
 heading-2
 history
+hourglass
 house
 image
 image-plus
@@ -157,6 +159,7 @@ search
 send
 server
 settings
+settings-2
 share
 shield
 shield-alert
@@ -182,6 +185,7 @@ triangle-alert
 triangle-exclamation-point
 type
 undo-2
+unplug
 upload
 user
 user-round

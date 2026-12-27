@@ -96,6 +96,38 @@
 
 	</section>
 
+	<!-- ====================================================================== MEMORY (built first, drawn after the app, 2026-12-27) -->
+	<section data-topic="memory" data-title="Memory" data-hu-title="Memória">
+		<p class="kit-intro">Tells an administrator, on Home and in a chat, that something is wrong with people's Memory, and leads to Administration, Memory. Nobody else sees it, and nothing is asked on their behalf. The app had it first (2026-12-27), so this is drawn after the app; there is no Before.</p>
+
+		<h2 class="kit-h2">What it does</h2>
+		<ul class="kit-changes">
+			<li>Learning has stopped comes first: it is switched off (or a restored backup is being checked) and something waits. That is the case an administrator most needs to hear about. A fresh install, where nothing waits, is left alone, and so is a restart.</li>
+			<li>Then the accounts that need attention, with their number, and then deletions of accounts that no longer exist which did not finish.</li>
+			<li>One band at a time, under the composer. Dismissing one message never hides another: the next one shows. A dismissed one comes back when there is more of the same, or when the trouble went away and returned.</li>
+			<li>On a phone the text stays when it is the news itself (learning has stopped, deletions are left); for accounts the title is enough.</li>
+			<li>Administration's index says the same: the number of accounts beside Memory, and a warning sign for what no number can say (Settings and Administration, Memory topic).</li>
+		</ul>
+
+		<div class="kit-controls">
+			<span class="small muted">What is true</span>
+			<div class="seg seg--sm" role="group" aria-label="What is true" data-memory-state>
+				<button type="button" class="seg-option" aria-pressed="true" data-value="accounts">Accounts need attention</button>
+				<button type="button" class="seg-option" aria-pressed="false" data-value="off">Learning has stopped</button>
+				<button type="button" class="seg-option" aria-pressed="false" data-value="deletions">Deletions are left</button>
+				<button type="button" class="seg-option" aria-pressed="false" data-value="all">All three</button>
+				<button type="button" class="seg-option" aria-pressed="false" data-value="fine">Nothing</button>
+			</div>
+		</div>
+		<p class="kit-note">Try it: pick All three and dismiss them one after the other.</p>
+
+		<div class="kit-pane" data-view="after">
+			<div class="frame-desktop"><div class="app" data-build="memory-desktop"></div></div>
+			<div class="frame-phone"><div class="app app--col" data-build="memory-phone"></div></div>
+		</div>
+
+	</section>
+
 	<!-- ====================================================================== FEATURE NOTES -->
 	<section data-topic="feature-notes" data-title="Feature notes">
 		<p class="kit-intro">The note over Home or the chat that tells everyone about a new feature. An admin writes it in Settings, Administration, Campaigns. The owner has set its maximum length to 200 characters.</p>

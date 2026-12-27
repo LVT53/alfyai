@@ -114,7 +114,7 @@
 
 	<!-- ============================================================ admin -->
 	<section data-topic="admin" data-title="Administration" data-hu-title="Adminisztráció">
-		<p class="kit-intro">Administration is its own page, opened by "Administration ›" at the end of Settings (admins only). The same section index runs it, in switch mode: one pane at a time. System's eight panes are one group, then Users and Campaigns, then Analytics as a second group of five (Overview, Usage by model, Tools &amp; latency, Parallel API, By user). General and Users are drawn properly; the other panes are a title and one line (Analytics is drawn in full on the Your activity and Analytics page).</p>
+		<p class="kit-intro">Administration is its own page, opened by "Administration ›" at the end of Settings (admins only). The same section index runs it, in switch mode: one pane at a time. System's nine panes are one group, then Users and Campaigns, then Analytics as a second group of five (Overview, Usage by model, Tools &amp; latency, Parallel API, By user). General, Users and Memory (its own topic) are drawn properly; the other panes are a title and one line (Analytics is drawn in full on the Your activity and Analytics page).</p>
 
 		<h2 class="kit-h2">What changes</h2>
 		<ul class="kit-changes">
@@ -122,8 +122,9 @@
 			<li>Administration was a third tab inside Settings. It is a page of its own now, reached from Settings and with a "‹ Settings" back.</li>
 			<li>General had a bar that always said "All changes saved". The bar now appears only when something changed ("Unsaved changes", Discard, Save). Setting names such as COMPOSER_COMMAND_REGISTRY_ENABLED stay in small type, under a plain label.</li>
 			<li>Users was a wide table cut off at the right, with a detail panel beside it. It is a people list now: avatar, name, last seen and a two-step chip. A tap opens a sheet with the person's numbers and actions. Add person is a sheet too.</li>
-			<li>Analytics sat under a strip of five tabs. Its five panes are a group in the index, like System's eight, so there is one index and no tab strip.</li>
-			<li>The other panes (Models &amp; providers to Diagnostics, and Campaigns) are drawn as a title and one line here. Their content moves in as it is today.</li>
+			<li>Analytics sat under a strip of five tabs. Its five panes are a group in the index, like System's nine, so there is one index and no tab strip.</li>
+			<li>Memory is new (2026-12-27), between Advanced and Diagnostics. Its number is the accounts that need attention; a warning sign beside it says that nobody learns. See the Memory topic.</li>
+			<li>The other panes (Models &amp; providers to Advanced, Diagnostics, and Campaigns) are drawn as a title and one line here. Their content moves in as it is today.</li>
 		</ul>
 
 		<div class="kit-controls">
@@ -147,12 +148,44 @@
 
 	</section>
 
+	<!-- ============================================================ memory: built first, drawn after the app (2026-12-27) -->
+	<section data-topic="memory" data-title="Memory" data-hu-title="Memória">
+		<p class="kit-intro">Administration, System, Memory: whether everybody's Memory is all right, and what to press when it is not. The app had this page first (2026-12-27) and the owner approved its screens, so this topic is drawn after the app, with the app's own words. There is no Before: the page is new, and until then only the server's log told.</p>
+
+		<h2 class="kit-h2">What it does</h2>
+		<ul class="kit-changes">
+			<li>One sentence at the top answers the question. What stops learning for everybody comes first (it is switched off, a restored backup is being checked, the app is about to restart, Hindsight does not answer), so a page of quiet accounts never reads as healthy while nothing is learned.</li>
+			<li>Four numbers, the state of Hindsight with Re-check, then the accounts: the ones that need attention first, everyone else under them. State chips carry an icon and words, never a colour alone.</li>
+			<li>A tap opens the account: what is wrong in a sentence or two, since when, the problems (one line for all that failed in the same way), and only the actions that would change something now, each with what it does and to how many.</li>
+			<li>Try again and Resume act at once. Repair, Clear and Pause ask first, and say what changes and what does not. What happened is written at the top of the dialog.</li>
+			<li>The page refreshes itself quietly and never shows what somebody wrote: no message, memory or title, only counts, times and states.</li>
+		</ul>
+
+		<div class="kit-controls">
+			<span class="small muted">State</span>
+			<div class="seg seg--sm" role="group" aria-label="State" data-mem-state>
+				<button type="button" class="seg-option" aria-pressed="false" data-value="fine">All right</button>
+				<button type="button" class="seg-option" aria-pressed="true" data-value="blocked">An account is blocked</button>
+				<button type="button" class="seg-option" aria-pressed="false" data-value="off">Switched off</button>
+				<button type="button" class="seg-option" aria-pressed="false" data-value="unreachable">Hindsight unreachable</button>
+			</div>
+		</div>
+		<p class="kit-note">Try it: open Dóra Kiss, then Try again, Repair, Clear or Pause; pick a state again to start over. Switched off: the index shows the warning sign, and Open the setting leads to Advanced. The notice that brings an administrator here is on the System notices page. Address in the demo: <code class="pf-addr" data-topic="memory">/admin#memory</code></p>
+
+		<div class="kit-pane" data-view="after">
+			<div class="frame-desktop"><div class="app" data-build data-ctx="me-d" data-dev="desktop" data-page="admin" data-pane="memory"></div></div>
+			<div class="frame-phone"><div class="app app--col" data-build data-ctx="me-m" data-dev="phone" data-page="admin" data-pane="memory"></div></div>
+		</div>
+
+	</section>
+
 </main>
 
 <script src="../kit/icons.js"></script>
 <script src="../kit/kit.js"></script>
 <script src="prefs-data.js"></script>
 <script src="prefs-chrome.js"></script>
+<script src="prefs-memory.js"></script>
 <script src="prefs.js"></script>
 </body>
 </html>

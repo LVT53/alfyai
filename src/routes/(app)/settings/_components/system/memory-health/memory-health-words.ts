@@ -32,7 +32,6 @@ import {
 	type MemoryProblemGroup,
 	type MemoryProblemKind,
 } from "$lib/memory-health-types";
-import type { AdminManagedUserSummary } from "$lib/server/services/user-admin";
 import { userInitials, userLabel } from "../../users/users-table";
 
 type Icon = typeof TriangleAlert;
@@ -135,11 +134,9 @@ export const REASON_WORDS: Readonly<Record<MemoryAccountReason, I18nKey>> = {
 	blocked: "admin.memoryHealth.reason.blocked",
 };
 
-/** An account's name and initials as the Users page draws them; both read the name and email alone. */
+/** An account's name and initials as the Users page draws them. */
 export function accountName(account: MemoryAccountHealth) {
-	const { name, email } = account;
-	const user = { name, email } as AdminManagedUserSummary;
-	return { label: userLabel(user), initials: userInitials(user) };
+	return { label: userLabel(account), initials: userInitials(account) };
 }
 
 /** What is wrong with an account, in a sentence or two. */

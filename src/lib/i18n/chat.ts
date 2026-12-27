@@ -91,10 +91,19 @@ const chatDict = {
 		"chat.degradedBanner.tool.document_extraction": "reading documents",
 		"chat.degradedBanner.tool.other": "another tool",
 		"chat.degradedBanner.tool.research_web": "web research",
-		"chat.memoryBand.title":
+		"chat.memoryBand.stopped.title": "Memory has stopped learning",
+		"chat.memoryBand.off.description":
+			"Its background work is switched off. New messages, changes and deletions are waiting.",
+		"chat.memoryBand.hold.description":
+			"A restored backup is being checked. Until that is finished, new messages, changes and deletions wait.",
+		"chat.memoryBand.accounts.title":
 			"Memory needs attention for {count} {count, plural, one {account} other {accounts}}",
-		"chat.memoryBand.description":
+		"chat.memoryBand.accounts.description":
 			"Something could not be learned, changed or deleted.",
+		"chat.memoryBand.deletions.title":
+			"{count} {count, plural, one {deletion} other {deletions}} did not finish",
+		"chat.memoryBand.deletions.description":
+			"Memories of accounts that no longer exist may still be in Hindsight.",
 		"chat.memoryBand.link": "Open Memory",
 		"chat.edit": "Edit",
 		// The turn's gate is asked before an edit deletes anything; when that
@@ -1414,9 +1423,18 @@ const chatDict = {
 		"chat.degradedBanner.tool.document_extraction": "dokumentumok olvasása",
 		"chat.degradedBanner.tool.other": "egyéb eszköz",
 		"chat.degradedBanner.tool.research_web": "webes kutatás",
-		"chat.memoryBand.title": "{count} fiók memóriája figyelmet igényel",
-		"chat.memoryBand.description":
+		"chat.memoryBand.stopped.title": "Alfy most semmi újat nem jegyez meg",
+		"chat.memoryBand.off.description":
+			"A memória háttérfeldolgozása ki van kapcsolva. Az új üzenetek, módosítások és törlések várnak.",
+		"chat.memoryBand.hold.description":
+			"Egy visszaállított mentés ellenőrzése folyik. Az új üzenetek, módosítások és törlések addig várnak.",
+		"chat.memoryBand.accounts.title":
+			"{count} fiók memóriája figyelmet igényel",
+		"chat.memoryBand.accounts.description":
 			"Valamit nem sikerült megjegyezni, módosítani vagy törölni.",
+		"chat.memoryBand.deletions.title": "{count} törlés nem fejeződött be",
+		"chat.memoryBand.deletions.description":
+			"A már nem létező fiókok emlékeiből maradhatott valami a Hindsightban.",
 		"chat.memoryBand.link": "Memória megnyitása",
 		"chat.edit": "Szerkesztés",
 		"chat.editCheckFailed":

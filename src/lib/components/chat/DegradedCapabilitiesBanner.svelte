@@ -3,9 +3,9 @@
 // server reports degraded tool backends. Polls /api/system/capabilities on
 // mount and every DEGRADED_CAPABILITIES_POLL_MS; dismissal is session-scoped
 // and keyed by the set of degraded tools so a new outage re-shows the banner.
-// A second band of the same kind says when somebody's Memory needs attention;
-// its number is shared with Administration (stores/memory-attention.ts) and is
-// read at most once per poll, not on every mount.
+// A second band of the same kind says when nobody's Memory learns or somebody's
+// needs attention: one message at a time, shared with Administration's menu
+// (stores/memory-attention.ts) and read at most once per poll, not on every mount.
 
 import { Brain, TriangleAlert } from "@lucide/svelte";
 import { onMount } from "svelte";
@@ -20,13 +20,13 @@ import {
 	degradedSignature,
 	degradedToolLabels,
 	dismissDegradedBanner,
-	dismissMemoryBand,
 	isDegradedBannerDismissed,
-	memoryBandDismissedFor,
+	MEMORY_TROUBLE_WORDS,
 } from "$lib/client/degraded-capabilities";
 import {
 	checkMemoryAttention,
-	memoryAttention,
+	dismissMemoryTrouble,
+	memoryBand,
 } from "$lib/stores/memory-attention";
 
 let {
@@ -47,22 +47,6 @@ const visible = $derived(
 	isAdmin && degraded.length > 0 && dismissedSignature !== signature,
 );
 const toolLabels = $derived(degradedToolLabels(degraded, (key) => $t(key)));
-
-let memoryDismissedFor = $state(memoryBandDismissedFor());
-const memoryCount = $derived($memoryAttention ?? 0);
-const memoryVisible = $derived(isAdmin && memoryCount > memoryDismissedFor);
-
-function dismissMemory(count: number) {
-	dismissMemoryBand(count);
-	memoryDismissedFor = count;
-}
-
-// What was dismissed falls with the real number, so trouble that is put right
-// and comes back shows again.
-$effect(() => {
-	if ($memoryAttention !== null && $memoryAttention < memoryDismissedFor)
-		dismissMemory($memoryAttention);
-});
 
 async function refresh() {
 	try {
@@ -118,16 +102,18 @@ onMount(() => {
 	</div>
 {/if}
 
-{#if memoryVisible}
+{#if isAdmin && $memoryBand}
+	{@const trouble = $memoryBand}
+	{@const words = MEMORY_TROUBLE_WORDS[trouble.kind]}
 	<div class:chat-health={variant === 'card'}>
 		<Notice
 			shape="band"
-			hideDescriptionWhenNarrow
+			hideDescriptionWhenNarrow={trouble.kind === 'accounts'}
 			tone="warning"
 			role="status"
-			title={$t('chat.memoryBand.title', { count: memoryCount })}
-			text={$t('chat.memoryBand.description')}
-			close={{ label: $t('chat.degradedBanner.dismiss'), onclick: () => dismissMemory(memoryCount) }}
+			title={$t(words.title, { count: trouble.count })}
+			text={$t(words.text)}
+			close={{ label: $t('chat.degradedBanner.dismiss'), onclick: () => dismissMemoryTrouble(trouble) }}
 			testId="memory-attention-band"
 		>
 			{#snippet icon()}<Brain size={18} aria-hidden="true" />{/snippet}
