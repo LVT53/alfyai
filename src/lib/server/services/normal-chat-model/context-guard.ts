@@ -2,6 +2,7 @@ import type { ToolResultOutput } from "@ai-sdk/provider-utils";
 import {
 	asSchema,
 	type ModelMessage,
+	mapToolResults,
 	type PrepareStepFunction,
 	type ToolSet,
 } from "ai";
@@ -95,6 +96,7 @@ const MAX_TEXT_TRUNCATION_PASSES = 8;
 type ToolResultSlot = {
 	messageIndex: number;
 	partIndex: number;
+	output: ToolResultOutput;
 	tokens: number;
 };
 
@@ -117,35 +119,6 @@ const NOT_THE_PERSONS_WORDS = 0;
 const OLDER_USER_MESSAGE = 1;
 const NEWEST_USER_MESSAGE = 2;
 
-function cloneMessage(message: ModelMessage): ModelMessage {
-	// The step functions only ever replace parts, never mutate them, so a
-	// shallow copy of every message and part is enough. The model's input list
-	// is the SDK's, and is never written to.
-	switch (message.role) {
-		case "system":
-			return { ...message };
-		case "user":
-			return typeof message.content === "string"
-				? { ...message }
-				: {
-						...message,
-						content: message.content.map((part) => ({ ...part })),
-					};
-		case "assistant":
-			return typeof message.content === "string"
-				? { ...message }
-				: {
-						...message,
-						content: message.content.map((part) => ({ ...part })),
-					};
-		case "tool":
-			return {
-				...message,
-				content: message.content.map((part) => ({ ...part })),
-			};
-	}
-}
-
 function withStringContent(message: ModelMessage, text: string): ModelMessage {
 	switch (message.role) {
 		case "system":
@@ -161,18 +134,11 @@ function withStringContent(message: ModelMessage, text: string): ModelMessage {
 
 function toolResultSlots(messages: ModelMessage[]): ToolResultSlot[] {
 	const slots: ToolResultSlot[] = [];
-	for (const [messageIndex, message] of messages.entries()) {
-		if (typeof message.content === "string") continue;
-		if (message.role !== "assistant" && message.role !== "tool") continue;
-		for (const [partIndex, part] of message.content.entries()) {
-			if (part.type !== "tool-result") continue;
-			slots.push({
-				messageIndex,
-				partIndex,
-				tokens: estimateTokenCount(JSON.stringify(part.output)),
-			});
-		}
-	}
+	// Only read here: a transform that returns nothing changes nothing.
+	mapToolResults(messages, ({ messageIndex, partIndex, output }) => {
+		const tokens = estimateTokenCount(JSON.stringify(output));
+		slots.push({ messageIndex, partIndex, output, tokens });
+	});
 	return slots.sort(
 		(a, b) =>
 			b.tokens - a.tokens ||
@@ -292,36 +258,6 @@ function textSlots(messages: ModelMessage[]): TextSlot[] {
 	);
 }
 
-function replaceToolResultAt(
-	messages: ModelMessage[],
-	slot: ToolResultSlot,
-	text: string,
-): void {
-	const message = messages[slot.messageIndex];
-	if (!message) return;
-	if (message.role === "tool") {
-		messages[slot.messageIndex] = {
-			...message,
-			content: message.content.map((part, index) =>
-				index === slot.partIndex && part.type === "tool-result"
-					? { ...part, output: { type: "text" as const, value: text } }
-					: part,
-			),
-		};
-		return;
-	}
-	if (message.role === "assistant" && typeof message.content !== "string") {
-		messages[slot.messageIndex] = {
-			...message,
-			content: message.content.map((part, index) =>
-				index === slot.partIndex && part.type === "tool-result"
-					? { ...part, output: { type: "text" as const, value: text } }
-					: part,
-			),
-		};
-	}
-}
-
 function replaceTextAt(
 	messages: ModelMessage[],
 	slot: TextSlot,
@@ -424,18 +360,16 @@ export function buildContextGuardPrepareStep(input: {
 		const requiredBefore = requiredTokens(promptBefore);
 		if (requiredBefore <= maxModelContext) return undefined;
 
-		const next = messages.map(cloneMessage);
+		// Every change below puts a new message into this copy of the list; the
+		// SDK's messages and parts are never written to.
+		let next = messages.slice();
 		let prompt = promptBefore;
 		let shrunk = 0;
 
 		// Largest tool results first: each is what most likely owns the window.
 		for (const slot of toolResultSlots(next)) {
 			if (requiredTokens(prompt) <= maxModelContext) break;
-			const message = next[slot.messageIndex];
-			if (!message || typeof message.content === "string") continue;
-			const part = message.content[slot.partIndex];
-			if (part?.type !== "tool-result") continue;
-			const replacement = toolResultDigestText(part.output);
+			const replacement = toolResultDigestText(slot.output);
 			const replacementTokens = estimateTokenCount(
 				JSON.stringify({ type: "text", value: replacement }),
 			);
@@ -443,7 +377,11 @@ export function buildContextGuardPrepareStep(input: {
 			// smaller than its notice) is left alone; the last resort below
 			// still has a say.
 			if (replacementTokens >= slot.tokens) continue;
-			replaceToolResultAt(next, slot, replacement);
+			next = mapToolResults(next, ({ messageIndex, partIndex }) =>
+				messageIndex === slot.messageIndex && partIndex === slot.partIndex
+					? { type: "text", value: replacement }
+					: undefined,
+			);
 			shrunk += 1;
 			prompt = promptTokens(next);
 		}
