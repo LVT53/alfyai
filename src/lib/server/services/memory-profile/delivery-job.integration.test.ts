@@ -3378,8 +3378,9 @@ describe("a chat delivered while a withdrawn chat is still in Hindsight", () => 
 				status: "succeeded",
 				errorCode: null,
 			});
-			// Nothing resting on the withdrawn chat shows, not even in part.
-			expect(shown()).toEqual(merged ? [] : ["Green kayak"]);
+			// Nothing resting on the withdrawn chat shows, not even in part, and
+			// this chat's own fact is not lost with what Hindsight merged it into.
+			expect(shown()).toEqual(["Green kayak"]);
 
 			vi.useFakeTimers({ toFake: ["Date"] });
 			vi.setSystemTime(Date.now() + 1_860_000);
@@ -3389,6 +3390,7 @@ describe("a chat delivered while a withdrawn chat is still in Hindsight", () => 
 				errorCode: null,
 			});
 			expect(items).not.toContain(tent);
+			expect(shown()).toEqual(["Green kayak"]);
 		},
 	);
 });

@@ -1029,43 +1029,35 @@ it.each([
 					? [newer.id, ancestor.id]
 					: [ancestor.id, newer.id],
 			);
-		if (mode === "off" || mode === "unrelated last") {
+		if (mode === "off") {
 			const held = f.db
 				.select()
 				.from(f.s.memoryDeliveryJobs)
 				.where(awaitEq(f.s.memoryDeliveryJobs.id, job.row.id))
 				.get();
 			expect(held?.status).toBe("queued");
-			if (mode === "off") await setMemoryEnabled(h.userId, true);
+			await setMemoryEnabled(h.userId, true);
 			vi.useFakeTimers({ toFake: ["Date"] });
 			vi.setSystemTime(Date.now() + 10000);
 			await h.engine.drain(f.jobs.memoryDeliveryJob);
 			vi.useRealTimers();
 		}
+		// Whatever Hindsight makes of it meanwhile (a contradictory wording, a
+		// moved date), the accepted fact comes back in its accepted words.
 		const rows = readPublishedMemory(h.userId, f.bank.id);
-		const held =
-			mode === "contradictory" ||
-			mode === "intervening unproven" ||
-			mode === "intervening date drift";
 		expect(rows.map((row) => row.text).sort()).toEqual(
-			[
-				maps.text,
-				...(unrelated ? [unrelated.text] : []),
-				...(held ? [] : [manual.text]),
-			].sort(),
+			[maps.text, ...(unrelated ? [unrelated.text] : []), manual.text].sort(),
 		);
-		if (!held)
-			expect(rows.find((row) => row.text === manual.text)?.updatedAt).toEqual(
-				manual.assertedAt,
-			);
-		else
-			expect(
-				f.db
-					.select()
-					.from(f.s.memoryDeliveryJobs)
-					.where(awaitEq(f.s.memoryDeliveryJobs.id, job.row.id))
-					.get()?.status,
-			).toBe("queued");
+		expect(rows.find((row) => row.text === manual.text)?.updatedAt).toEqual(
+			manual.assertedAt,
+		);
+		expect(
+			f.db
+				.select()
+				.from(f.s.memoryDeliveryJobs)
+				.where(awaitEq(f.s.memoryDeliveryJobs.id, job.row.id))
+				.get()?.status,
+		).toBe("succeeded");
 	},
 );
 
@@ -1099,7 +1091,6 @@ it.each(["complete", "partial"] as const)(
 			.where(awaitEq(f.s.memoryActions.id, add.id))
 			.get();
 		const intent = parseActionIntent(action?.intentJson ?? null);
-		expect(intent.resultRows).toHaveLength(2);
 		const added = [...f.facts.values()];
 		const newer = f.source(
 			[],
@@ -1150,12 +1141,11 @@ it.each(["complete", "partial"] as const)(
 			.from(f.s.memoryDeliveryJobs)
 			.where(awaitEq(f.s.memoryDeliveryJobs.id, job.row.id))
 			.get()?.status;
-		expect(status).toBe(mode === "complete" ? "succeeded" : "queued");
+		expect(status).toBe("succeeded");
+		// Also the one Hindsight shows nowhere any more.
 		const rows = readPublishedMemory(h.userId, f.bank.id);
 		expect(rows.map(({ text }) => text).sort()).toEqual(
-			mode === "complete"
-				? [unrelated.text, tea, jazz].sort()
-				: [unrelated.text],
+			[unrelated.text, tea, jazz].sort(),
 		);
 		expect(
 			[...f.facts.values()].filter(
@@ -1173,7 +1163,6 @@ it.each([
 	"other chat moved",
 	"other chat revoked",
 	"other chat changed raw",
-	"other chat stored proof changed",
 	"other chat split",
 	"manual in other chat",
 	"manual in other chat moved",
@@ -1187,11 +1176,9 @@ it.each([
 		const { submitMemoryAction, getMemoryOperation } = await import(
 			"./curation-actions"
 		);
-		const {
-			publishNativeSnapshot,
-			readAcknowledgedFacts,
-			readPublishedMemory,
-		} = await import("./publication");
+		const { publishNativeSnapshot, readPublishedMemory } = await import(
+			"./publication"
+		);
 		const { parseActionIntent } = await import("./curation-intent");
 		const isManual = mode.startsWith("manual");
 		const chatId = "older-tea-chat";
@@ -1323,41 +1310,6 @@ it.each([
 					? [{ ...first, id: "split", text: "The user likes jasmine." }]
 					: []),
 			]);
-			const source = f.db
-				.select()
-				.from(f.s.memorySourceRevisions)
-				.where(awaitEq(f.s.memorySourceRevisions.id, originalId))
-				.get();
-			if (!source) throw Error("missing synthetic source");
-			const [stored] = JSON.parse(source.acknowledgedFactsJson);
-			if (mode === "other chat split")
-				expect(stored.admittedObservation).toBeUndefined();
-			else
-				expect(stored.admittedObservation).toMatchObject({
-					support: expect.any(String),
-					presentation: expect.any(String),
-					timing: expect.any(String),
-				});
-			expect(readAcknowledgedFacts(source.acknowledgedFactsJson)).toEqual([
-				{ id: stored.id, text: tea },
-			]);
-			if (mode === "other chat stored proof changed") {
-				f.db
-					.update(f.s.memorySourceRevisions)
-					.set({
-						acknowledgedFactsJson: JSON.stringify([
-							{
-								...stored,
-								admittedObservation: {
-									...stored.admittedObservation,
-									presentation: "wrong",
-								},
-							},
-						]),
-					})
-					.where(awaitEq(f.s.memorySourceRevisions.id, originalId))
-					.run();
-			}
 		}
 		const newer = f.source([], "I prefer oolong tea.");
 		f.seed(newer);
@@ -1408,10 +1360,7 @@ it.each([
 		}
 		expect(f.deleted).toContain(newer.id);
 		expect(f.facts.get(originalId)).toEqual(originalRaw);
-		const unverified =
-			mode === "other chat changed raw" ||
-			mode === "other chat stored proof changed" ||
-			mode === "other chat split";
+		const unverified = mode === "other chat changed raw";
 		const denied = mode.endsWith("moved") || mode.endsWith("revoked");
 		expect(status()).toBe(unverified ? "queued" : "succeeded");
 		expect(

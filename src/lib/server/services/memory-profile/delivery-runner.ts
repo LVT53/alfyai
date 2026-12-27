@@ -696,7 +696,6 @@ export async function runMemoryDelivery(
 				bankId: row.bankId,
 				epoch: row.epoch,
 				expectedRevision: bank.revision,
-				withdrawnSourceId: source.id,
 				memories: repair.memories,
 			};
 			const assertPublicationCurrent = (tx: Tx) => {
@@ -747,13 +746,12 @@ export async function runMemoryDelivery(
 					assertPublicationCurrent(tx);
 					if (recovery.kind !== "exact")
 						throw new NativeMemoryError(
-							recovery.kind === "waiting"
-								? "memory_cleanup_publication_pending"
-								: "memory_cleanup_publication_unverified",
+							"memory_cleanup_publication_unverified",
 							true,
 						);
 					publishNativeSnapshot(tx, {
 						...recoveryInput,
+						memories: recovery.memories,
 						prepared: recovery.prepared,
 						onUnpublishedChat: "wait",
 					});

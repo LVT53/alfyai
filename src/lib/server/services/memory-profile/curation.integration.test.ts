@@ -5398,6 +5398,11 @@ it.each([
 		expect(rows).not.toContainEqual(
 			expect.objectContaining({ text: "green kayak" }),
 		);
+		// The edit's own words stay on the page unless the newer note replaced them.
+		if (!newer)
+			expect(rows).toContainEqual(
+				expect.objectContaining({ text: "purple kayak" }),
+			);
 		expect(reads.getMemoryDetail(h.userId, corrected)).toMatchObject({
 			row: { text: "purple kayak" },
 			versions: [{ text: "kayak" }],

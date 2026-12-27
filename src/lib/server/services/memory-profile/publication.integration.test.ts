@@ -841,7 +841,8 @@ describe("accepted native publication", () => {
 		}
 		// Its wording is revoked whatever it is (as the refusal writes it), and
 		// Hindsight still holds it merged with the paddling into one card: the
-		// card is left out whole, and the rest of the bank publishes.
+		// card is left out whole, the rest of the bank publishes, and so does the
+		// paddling in its own accepted words.
 		f.db
 			.insert(f.schema.memoryRevocations)
 			.values({
@@ -877,7 +878,7 @@ describe("accepted native publication", () => {
 			...maps,
 		);
 		republish(f);
-		expect(visibleTexts(f)).toEqual(["Collects maps"]);
+		expect(visibleTexts(f)).toEqual(["Collects maps", "Paddles on Sundays"]);
 		// Hindsight rebuilt the paddling alone once the kayak was invalidated:
 		// what the edit left publishes again.
 		f.memories.splice(

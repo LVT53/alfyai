@@ -5126,53 +5126,17 @@ it.each([
 		}
 		const before = visible();
 		if (variant.startsWith("withdrawn")) {
-			// A withdrawn corroborating chat cannot be restored exactly while a
-			// sibling shares the authored fact: the cleanup is put back to try
-			// again, and later history waits behind it instead of being sent.
+			// The sibling still shows the statement's fact, so the page lost
+			// none with the chat and its cleanup publishes nothing; what
+			// Hindsight made of the statement is not taken over, and later
+			// history still fails closed.
 			expect(
 				db
 					.select()
 					.from(s.memoryDeliveryJobs)
 					.all()
 					.find((job) => job.kind === "source_cleanup"),
-			).toMatchObject({
-				status: "queued",
-				errorCode: "memory_cleanup_publication_unverified",
-			});
-			expect(
-				claimNext(jobs.memoryDeliveryJob, {
-					workerId: "corroboration-lifecycle",
-					jobId: jobFor(second.id)?.id ?? "",
-				}),
-			).toBeNull();
-			expect(jobFor(second.id)).toMatchObject({
-				status: "queued",
-				startedAt: null,
-			});
-			// Its counted retries run out and it ends; then later history runs
-			// and still fails closed.
-			const cleanupJob = () =>
-				db
-					.select()
-					.from(s.memoryDeliveryJobs)
-					.all()
-					.find((job) => job.kind === "source_cleanup");
-			for (
-				let round = 0;
-				round < 5 && cleanupJob()?.status === "queued";
-				round++
-			) {
-				db.update(s.memoryDeliveryJobs)
-					.set({ runAfter: null })
-					.where(eq(s.memoryDeliveryJobs.id, cleanupJob()?.id ?? ""))
-					.run();
-				await claim(cleanupJob()?.id ?? "");
-			}
-			expect(cleanupJob()).toMatchObject({
-				status: "failed",
-				errorCode: "memory_cleanup_publication_unverified",
-				retryable: true,
-			});
+			).toMatchObject({ status: "succeeded", errorCode: null });
 		}
 		await claim(jobFor(second.id)?.id ?? "");
 		if (variant === "later history") {
