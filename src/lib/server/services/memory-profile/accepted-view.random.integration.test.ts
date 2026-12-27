@@ -277,6 +277,8 @@ function oracle({ valuesIn, answers, payloads, things }: Account) {
 				before: string[];
 				recalled: string[];
 				entries: Array<Array<ReadonlySet<string>>>;
+				/** What Hindsight had in the page's entries, said there or not. */
+				held: ReadonlySet<string>;
 				/** The words of the facts Hindsight holds. */
 				learned: ReadonlySet<string>;
 				/** What Hindsight went on showing since the last page. */
@@ -440,6 +442,20 @@ function oracle({ valuesIn, answers, payloads, things }: Account) {
 					),
 					"what replaced an edit is on the page",
 				).toEqual([]);
+			// No accepted fact leaves the page by itself: an entry holds it, if it
+			// does not say so, or it has its own line.
+			if (view.quiet && view.published)
+				expect(
+					missing(view.page)(
+						[...taken].filter(
+							(value) =>
+								wanted.has(value) &&
+								!unsure.has(value) &&
+								!view.held.has(value),
+						),
+					),
+					"everything learned is on the page",
+				).toEqual([]);
 			// What such a Remove was rebuilding, and what Hindsight had joined with
 			// it, stays off the page until the Remove ends.
 			if (last && !view.stuck)
@@ -577,6 +593,7 @@ async function history(seed: number) {
 				// Only a publication looks at Hindsight again, and not a deletion's:
 				// that one says what was accepted already.
 				cited: published && !deleted ? cited : new Set(),
+				held: new Set(page.flatMap((text) => [...c.behind(text)])),
 				learned: new Set(
 					[...f.hindsight.facts.values()].map(({ text }) => text),
 				),

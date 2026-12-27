@@ -210,52 +210,60 @@ async function checkCandidate(
 	// The checker judges exactly what publication would show: an item a
 	// refused Remove or a held source left out is not part of the candidate,
 	// and another edited memory Hindsight stopped citing still is.
-	const { bank, memories, prepared, leftOut, cardRows, pending, previousRows } =
-		db.transaction((tx) => {
-			const bank = actionFence(tx, ctx);
-			const action = ctx.row.actionId
-				? tx
-						.select()
-						.from(memoryActions)
-						.where(eq(memoryActions.id, ctx.row.actionId))
-						.get()
+	const {
+		bank,
+		memories,
+		prepared,
+		kept,
+		leftOut,
+		cardRows,
+		pending,
+		previousRows,
+	} = db.transaction((tx) => {
+		const bank = actionFence(tx, ctx);
+		const action = ctx.row.actionId
+			? tx
+					.select()
+					.from(memoryActions)
+					.where(eq(memoryActions.id, ctx.row.actionId))
+					.get()
+			: undefined;
+		// The Edit being judged. Putting one back judges the page without it.
+		const pending =
+			action?.kind === "edit" && !edit.restorePrevious
+				? {
+						actionId: action.id,
+						intent: parseActionIntent(action.intentJson),
+					}
 				: undefined;
-			// The Edit being judged. Putting one back judges the page without it.
-			const pending =
-				action?.kind === "edit" && !edit.restorePrevious
-					? {
-							actionId: action.id,
-							intent: parseActionIntent(action.intentJson),
-						}
-					: undefined;
-			const excluded = evidenceLeftOut(tx, ctx, bank, sourceIds);
-			if (edit.restorePrevious)
-				for (const id of neverPublished(tx, bank, [...sourceIds]))
-					excluded.sourceIds.add(id);
-			// What publication leaves out was taken away, or is no longer the
-			// person's: its words never go to the model as something to preserve.
-			const leftOut = new Set(excluded.factIds);
-			for (const fact of admittedNativeFacts(bank.userId, bank.id, tx))
-				if (excluded.sourceIds.has(fact.source.id)) leftOut.add(fact.id);
-			return {
-				bank,
-				leftOut,
+		const excluded = evidenceLeftOut(tx, ctx, bank, sourceIds);
+		if (edit.restorePrevious)
+			for (const id of neverPublished(tx, bank, [...sourceIds]))
+				excluded.sourceIds.add(id);
+		// What publication leaves out was taken away, or is no longer the
+		// person's: its words never go to the model as something to preserve.
+		const leftOut = new Set(excluded.factIds);
+		for (const fact of admittedNativeFacts(bank.userId, bank.id, tx))
+			if (excluded.sourceIds.has(fact.source.id)) leftOut.add(fact.id);
+		return {
+			bank,
+			leftOut,
+			pending,
+			// The page as it reads now, with the rows a withdrawal hides.
+			previousRows: bank.generation
+				? shownRows(tx, bank, bank.generation).rows
+				: [],
+			...acceptedView(tx, bank, candidate.memories, {
+				excluded,
+				stagedSourceIds: sourceIds,
 				pending,
-				// The page as it reads now, with the rows a withdrawal hides.
-				previousRows: bank.generation
-					? shownRows(tx, bank, bank.generation).rows
-					: [],
-				...acceptedView(tx, bank, candidate.memories, {
-					excluded,
-					stagedSourceIds: sourceIds,
-					pending,
-					rewritten: pending && {
-						sourceIds: new Set(pending.intent.sourceIds),
-						lostFactIds: new Set(pending.intent.lostFactIds),
-					},
-				}),
-			};
-		});
+				rewritten: pending && {
+					sourceIds: new Set(pending.intent.sourceIds),
+					lostFactIds: new Set(pending.intent.lostFactIds),
+				},
+			}),
+		};
+	});
 	const originalFacts = [
 		...new Map(
 			[...replays.flatMap((r) => r.originals), ...candidate.originalFacts].map(
@@ -277,6 +285,9 @@ async function checkCandidate(
 			.map((m) => [m.id, m.text]),
 	);
 	const changedRows = new Set<string>();
+	const onPage = new Set(
+		previousRows.flatMap((row) => statedFacts(row).map(({ id }) => id)),
+	);
 	const observations = memories.flatMap((row) => {
 		if (row.fact_type !== "observation") return [];
 		const previous = previousById.get(row.id);
@@ -287,6 +298,14 @@ async function checkCandidate(
 				...(card?.covered.map(({ id }) => id) ?? []),
 			]),
 		];
+		// An accepted fact that was on no line and gets its own is not news of
+		// this delivery's.
+		if (
+			kept.has(row.id) &&
+			!card &&
+			!ids.some((id) => affected.has(id) || onPage.has(id))
+		)
+			return [];
 		// An edited memory reads as its Edit says it. The one judged now shows
 		// Hindsight's wording of it, which its row keeps (`acceptedView`).
 		const text =

@@ -783,3 +783,111 @@ it("learns a chat that touches no edit while the model is down", async () => {
 	for (const [, payload] of f.model.mock.calls)
 		expect(JSON.stringify(payload)).toContain("Collects maps");
 });
+
+describe("an accepted fact no entry holds", () => {
+	const recalls = async (f: Edited, query: string) => {
+		const native = f.fetcher.getMockImplementation() as NonNullable<
+			ReturnType<typeof f.fetcher.getMockImplementation>
+		>;
+		f.fetcher.mockImplementation(async (url, init) =>
+			String(url).endsWith("/memories/recall")
+				? new Response(
+						JSON.stringify({
+							results: f.hindsight.observations.map(({ id, text, facts }) => ({
+								id,
+								text,
+								type: "observation",
+								source_fact_ids: facts,
+							})),
+						}),
+					)
+				: native(url, init),
+		);
+		const { recallMemory } = await import("../memory-context/native");
+		const got = await recallMemory(h.userId, {
+			conversationId: "garden-chat",
+			query,
+			tokenBudget: 2000,
+		});
+		return got.map(({ text }) => text);
+	};
+	const exported = async (f: Edited) =>
+		f.pub
+			.readPublishedMemory(
+				h.userId,
+				f.bank.id,
+				undefined,
+				undefined,
+				"owner-export",
+			)
+			.map(({ text }) => text)
+			.sort();
+	const rowsOf = (f: Edited, text: string) =>
+		f.pub
+			.readPublishedMemory(h.userId, f.bank.id)
+			.filter((row) => row.text === text)
+			.map(({ nativeId }) => nativeId);
+
+	it("has its own line until an observation takes it up, and then does not come and go", async () => {
+		const f = await editedMemory(h);
+		f.answer(() => valid);
+		await f.say("maps", "Collects maps", NEWER, () => {});
+		expect(rowsOf(f, "Collects maps")).toEqual(["stated:maps"]);
+		expect(await recalls(f, "Which maps do I collect")).toContain(
+			"Collects maps",
+		);
+		expect(await exported(f)).toEqual(f.shown());
+		await f.say("tea", "Drinks green tea", NEWER);
+		expect(rowsOf(f, "Collects maps")).toEqual(["stated:maps"]);
+		f.hindsight.observations.push({
+			id: "o-maps",
+			text: "Collects maps",
+			facts: ["maps"],
+		});
+		await f.say("chess", "Plays chess", NEWER);
+		expect(rowsOf(f, "Collects maps")).toEqual(["o-maps"]);
+		// Hindsight drops it again and again: the line stays the one it was.
+		f.hindsight.observations.pop();
+		f.hindsight.observations = f.hindsight.observations.filter(
+			({ id }) => id !== "o-maps",
+		);
+		for (const id of ["harp", "drum"]) {
+			await f.say(id, `Owns a ${id}`, NEWER);
+			expect(rowsOf(f, "Collects maps")).toEqual(["o-maps"]);
+		}
+	});
+
+	it("gets it with the first publication after the update, and nobody is asked about it", async () => {
+		const f = await editedMemory(h);
+		f.answer(() => valid);
+		await f.say("maps", "Collects maps", NEWER, () => {});
+		// The release before this one left it out.
+		f.db
+			.delete(f.s.memoryPublishedRows)
+			.where(eq(f.s.memoryPublishedRows.nativeId, "stated:maps"))
+			.run();
+		expect(f.shown()).not.toContain("Collects maps");
+		f.model.mockClear();
+		await f.say("tea", "Drinks green tea", NEWER);
+		expect(f.shown()).toEqual([
+			"Collects maps",
+			"Drinks green tea",
+			"Has a garden",
+			"The kayak is purple",
+		]);
+		expect(JSON.stringify(f.model.mock.calls)).not.toContain("maps");
+	});
+
+	it("does not before its chat is accepted, nor once it is gone", async () => {
+		const f = await editedMemory(h);
+		f.answer(() => valid);
+		const waiting = await f.say("maps", "Collects maps", NEWER, () => {}, true);
+		expect(f.shown().join()).not.toContain("maps");
+		await f.drain();
+		expect(f.shown()).toContain("Collects maps");
+		await f.forget(waiting.source.id);
+		expect(f.shown().join()).not.toContain("maps");
+		await f.say("tea", "Drinks green tea", NEWER);
+		expect(f.shown().join()).not.toContain("maps");
+	});
+});
