@@ -721,15 +721,24 @@ export function replacementOf(
 	const wanted = now.some((word) => telling.has(word))
 		? now.filter((word) => telling.has(word))
 		: now;
-	const [words] = facts
+	// An answer that repeats more of the message than the value: the fact about
+	// what the Edit was about says it.
+	const [stating] = facts
 		.map((fact) => {
 			const said = new Set(wordsOf(factWords(fact)));
-			return wanted.filter((word) => said.has(word));
+			return {
+				words: wanted.filter((word) => said.has(word)),
+				shared: sharedWords(factWords(fact), saved),
+			};
 		})
-		.sort((a, b) => b.length - a.length);
-	return words?.length
-		? { lineageId: source.lineageId, words: words.map(memoryTextHash) }
-		: undefined;
+		.filter(({ words }) => words.length)
+		.sort((a, b) => b.shared - a.shared || b.words.length - a.words.length);
+	return (
+		stating && {
+			lineageId: source.lineageId,
+			words: stating.words.map(memoryTextHash),
+		}
+	);
 }
 
 /** Whether a text states the value an Edit was replaced with (`replacementOf`). */

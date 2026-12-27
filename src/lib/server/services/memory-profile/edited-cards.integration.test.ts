@@ -1361,6 +1361,41 @@ describe("what replaced an edit, filed where no entry says it", () => {
 		);
 	};
 
+	it("is the fact about the edited thing, also when the judge repeats the whole message", async () => {
+		const f = await editedMemory(h);
+		const both = "The boat is a small grey dinghy. The kayak is green";
+		f.model.mockImplementation(async (_prompt, input) =>
+			"new_assertion" in (input as object)
+				? {
+						relation: "different_value",
+						saved_value: "The kayak is purple",
+						new_value: both,
+					}
+				: valid,
+		);
+		const said = await f.say("boat", both, NEWER, () => {
+			const { document, at } = f.hindsight.facts.get("boat") as {
+				document: string;
+				at: string;
+			};
+			f.hindsight.facts.set("boat", {
+				text: "The boat is a small grey dinghy",
+				document,
+				at,
+			});
+			f.hindsight.facts.set("green", { text: GREEN, document, at });
+			f.hindsight.observations = [
+				{
+					id: "o-garden",
+					text: "Has a garden",
+					facts: ["garden", "boat", "green"],
+				},
+			];
+		});
+		expect(said.source.id).toBeTruthy();
+		// The boat stays unsaid, as any fact Hindsight files so.
+		expect(f.shown()).toEqual(["Has a garden", GREEN]);
+	});
 	it("stands on its own line until an entry says it", async () => {
 		const { f } = await replacedUnsaid();
 		expect(kayak(f)).toEqual([GREEN]);
