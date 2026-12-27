@@ -12,6 +12,7 @@ import {
 	type ThoughtStepClassifierVerdict,
 } from "$lib/response-activity-types";
 import { recordControlModelUsage } from "../analytics";
+import { errorForLog } from "../error-cause";
 import type { SupportedLanguage } from "../language";
 import { parseJsonWithEnvelopeExtraction } from "../memory-judge/schema";
 import type { JsonControlResponseSchema } from "../normal-chat-control-model";
@@ -269,14 +270,15 @@ let inFlightThoughtStepClassifierCalls = 0;
 // surfaces in `[THOUGHT_STEP_CLASSIFIER]` without flooding the stream logs.
 let lastClassifierFailureLogAt = 0;
 const CLASSIFIER_FAILURE_LOG_INTERVAL_MS = 60_000;
-function logClassifierFailure(reason: unknown): void {
+function logClassifierFailure(conversationId: string, error: unknown): void {
 	const now = Date.now();
 	if (now - lastClassifierFailureLogAt < CLASSIFIER_FAILURE_LOG_INTERVAL_MS) {
 		return;
 	}
 	lastClassifierFailureLogAt = now;
 	console.warn("[THOUGHT_STEP_CLASSIFIER] classify call failed", {
-		reason: reason instanceof Error ? reason.message : String(reason),
+		conversationId,
+		error: errorForLog(error),
 	});
 }
 
@@ -941,7 +943,7 @@ export async function classifyThoughtStepChunk(params: {
 			...(summary ? { summary } : {}),
 		};
 	} catch (error) {
-		logClassifierFailure(error);
+		logClassifierFailure(params.conversationId, error);
 		return null;
 	} finally {
 		inFlightThoughtStepClassifierCalls -= 1;

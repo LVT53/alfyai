@@ -20,6 +20,11 @@ import {
 } from "$lib/server/db/in-memory";
 import * as schema from "$lib/server/db/schema";
 import type { ToolCallEntry } from "$lib/server/services/messages-types";
+import {
+	captureServerLog,
+	MARKED_TEXT,
+	refusalRepeatingInput,
+} from "../error-cause.test-helpers";
 
 let memory: InMemoryDatabase;
 
@@ -54,7 +59,14 @@ vi.mock("$lib/server/services/conversation-drafts", () => ({
 	clearConversationDraft: vi.fn(),
 }));
 
-const { persistAssistantEvidence } = await import("./finalize-steps");
+const { ensureConversationTitle } = vi.hoisted(() => ({
+	ensureConversationTitle: vi.fn(),
+}));
+vi.mock("./conversation-title", () => ({ ensureConversationTitle }));
+
+const { nameConversationAfterTurn, persistAssistantEvidence } = await import(
+	"./finalize-steps"
+);
 const { createNormalChatTools, createToolCallRecorder } = await import(
 	"$lib/server/services/normal-chat-tools"
 );
@@ -679,5 +691,28 @@ describe("persistAssistantEvidence — what the turn made", () => {
 			madeGroup(await stored(CONVERSATION, OTHER_MESSAGE)),
 		).toBeUndefined();
 		expect((await stored())?.status).toBe("pending");
+	});
+});
+
+describe("nameConversationAfterTurn", () => {
+	it("logs which chat has no title and none of what it says", async () => {
+		ensureConversationTitle.mockRejectedValueOnce(refusalRepeatingInput(422));
+		const log = captureServerLog();
+		try {
+			nameConversationAfterTurn({
+				turnKind: "stream",
+				userId: "user-1",
+				conversationId: "conv-1",
+			});
+			await vi.waitFor(() =>
+				expect(log.text()).toContain("Conversation title failed"),
+			);
+		} finally {
+			log.restore();
+		}
+
+		expect(log.text()).not.toContain(MARKED_TEXT);
+		expect(log.text()).toContain("conv-1");
+		expect(log.text()).toContain("422");
 	});
 });
