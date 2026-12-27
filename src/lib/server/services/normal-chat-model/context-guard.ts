@@ -44,8 +44,8 @@ export const CONTEXT_GUARD_MARGIN_TOKENS = 4_096;
  * (chat-turn/context-budget.ts, `fitContextLimitsToRequest`), so the two cannot
  * count it differently.
  *
- * `asSchema(...).jsonSchema` is a value or a promise (`ai` 6.0.193 over
- * `@ai-sdk/provider-utils` 4.0.27: a lazily created schema resolves on first
+ * `asSchema(...).jsonSchema` is a value or a promise (`ai` 7 over
+ * `@ai-sdk/provider-utils` 5: a lazily created schema resolves on first
  * read), so it is awaited. A turn with no tools costs nothing.
  */
 export async function countToolCatalogueTokens(
@@ -396,6 +396,8 @@ function shrinkTextSlot(
  * truncation notice; then, if nothing else can be freed, text is cut starting
  * with the model's own prose and older turns, and the person's newest message
  * only when nothing else is left. The caller's message list is never mutated.
+ * The SDK carries the returned messages into later steps, so what was shortened
+ * stays shortened.
  *
  * One content-free line is logged per shrink, and only the numbers and the
  * count: no prompt text, no tool payload, no message content.

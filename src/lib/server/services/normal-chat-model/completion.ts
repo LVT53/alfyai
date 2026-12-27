@@ -1183,8 +1183,8 @@ export async function* runNormalChatCompletion(
 			if (Date.now() >= deadline) throw new CompletionExit("deadline");
 			preparedStepNumber = options.stepNumber;
 			const current = ensureStep(options.stepNumber);
-			// SDK 6 cannot override maxOutputTokens from prepareStep. Closing's
-			// exact projected step-zero input and cap were fixed before invocation.
+			// Closing's exact projected step-zero input and output cap were fixed
+			// before invocation; this step reuses them.
 			const input = closingInput
 				? clone(closingInput)
 				: await prepareInput(current);

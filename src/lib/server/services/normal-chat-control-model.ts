@@ -237,7 +237,7 @@ function readFiniteNumber(value: unknown): number | undefined {
 		: undefined;
 }
 
-// Surface token usage from a control-model call. The AI SDK v5 exposes usage on
+// Surface token usage from a control-model call. The AI SDK exposes usage on
 // `result.usage` (inputTokens/outputTokens/totalTokens). When that is absent we
 // fall back to the raw OpenAI-shaped usage on the response body
 // (prompt_tokens/completion_tokens/total_tokens). Returns undefined when neither
@@ -461,6 +461,8 @@ export async function sendJsonControlMessageViaProvider(
 			topP: sampling.topP,
 			maxOutputTokens,
 			maxRetries: DEFAULT_MODEL_MAX_RETRIES,
+			// Left out unless asked for; truncation, cached tokens and the
+			// reasoning fallback are read from it.
 			include: { responseBody: true },
 			abortSignal: options.signal,
 			timeout: requestTimeoutMs,
