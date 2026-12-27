@@ -17,7 +17,7 @@ import { prepareNormalChatTurn } from "./prepared-normal-chat-turn";
 import type { NormalChatSendModelBaseParams } from "./shared-normal-chat-model-run-helpers";
 export type StreamingNormalChatSendModelParams = Omit<
 	NormalChatSendModelBaseParams,
-	"disableTools" | "forceProduceFileTool" | "canPause"
+	"disableTools" | "canPause"
 >;
 export type StreamingNormalChatPreparedContext = {
 	contextStatus?: ConversationContextStatus;
@@ -72,7 +72,6 @@ export async function runStreamingNormalChatSendModel(
 		...params,
 		canPause: true,
 		disableTools: false,
-		forceProduceFileTool: false,
 	});
 	return run.stream();
 }

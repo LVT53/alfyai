@@ -615,7 +615,7 @@ describe("runStreamingNormalChatSendModel", () => {
 		});
 	});
 
-	it("does not force a named first-step tool choice for forced web search (guidance carries it instead)", async () => {
+	it("does not force a tool choice for forced web search (guidance carries it instead)", async () => {
 		await runStreamingNormalChatSendModel({
 			userId: "user-1",
 			runtimeConfig,
@@ -626,27 +626,11 @@ describe("runStreamingNormalChatSendModel", () => {
 		});
 
 		expect(mocks.runStreamingNormalChatModelRun).toHaveBeenCalledWith(
-			expect.objectContaining({
-				firstStepToolChoice: undefined,
-			}),
+			expect.not.objectContaining({ toolChoice: expect.anything() }),
 		);
 	});
 
-	it("does not force a first-step tool choice when forceWebSearch is false", async () => {
-		await runStreamingNormalChatSendModel({
-			userId: "user-1",
-			runtimeConfig,
-			message: "What changed today?",
-			conversationId: "conv-1",
-			modelId: "provider:provider-1",
-		});
-
-		expect(mocks.runStreamingNormalChatModelRun).toHaveBeenCalledWith(
-			expect.objectContaining({ firstStepToolChoice: undefined }),
-		);
-	});
-
-	it("does not force a first-step tool choice when research_web is unavailable, even with forceWebSearch", async () => {
+	it("does not force a tool choice when research_web is unavailable, even with forceWebSearch", async () => {
 		mocks.createNormalChatTools.mockReturnValue({
 			tools: {
 				produce_file: { __testTool: true },
@@ -664,7 +648,7 @@ describe("runStreamingNormalChatSendModel", () => {
 		});
 
 		expect(mocks.runStreamingNormalChatModelRun).toHaveBeenCalledWith(
-			expect.objectContaining({ firstStepToolChoice: undefined }),
+			expect.not.objectContaining({ toolChoice: expect.anything() }),
 		);
 	});
 
