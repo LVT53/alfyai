@@ -910,7 +910,7 @@ async function maybePrefetchWebSearch(params: {
 			sessionId: params.sessionId,
 			modelId: params.modelId ?? "model1",
 			prefetchReason: "pasted_url",
-			error: error instanceof Error ? error.message : String(error),
+			error: errorForLog(error),
 		});
 		return emptyWebPrefetchResult(params.inputValue);
 	} finally {
@@ -2080,7 +2080,7 @@ async function runProactiveConnectorContextStage(input: {
 			{
 				sessionId: params.sessionId,
 				modelId: params.modelId ?? "model1",
-				error: error instanceof Error ? error.message : String(error),
+				error: errorForLog(error),
 			},
 		);
 		return null;
