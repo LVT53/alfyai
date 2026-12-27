@@ -33,6 +33,7 @@ window.PREFS_MEMORY = (function () {
 	};
 	// why, where a state has more than one cause: said instead of the state's own words. `attention` where the state alone asks for none
 	const REASONS = {
+		hindsightAway: { text: "Hindsight has finished nothing for hours, so this person's messages are not learned. Usually Hindsight or its model is not working, and sometimes it is one message it cannot take. The app keeps trying and leaves nothing out for good because of it. Check Hindsight and its model first." },
 		repeatedSetAsides: { text: "Three messages were left out within a day, so the app stopped repairing by itself. The cause is probably bigger than a single message." },
 		bankClosed: { text: "A change or a deletion touched more of this person's Memory than the app can redo safely, so it closed that part. Alfy neither uses it nor adds to it. Nothing on this page can open it again." },
 		moveUnfinished: { text: "This account's move to Hindsight was begun and never finished, so Alfy learns nothing new about this person. It does not go on by itself, and nothing on this page can finish it." },
@@ -123,6 +124,11 @@ window.PREFS_MEMORY = (function () {
 			const accounts = quiet();
 			accounts.lili = { state: "needs", reason: "moveUnfinished", since: 30 * DAY };
 			accounts.dora = { state: "needs", reason: "bankClosed", last: 6 * DAY };
+			// Hindsight still answers, but its model does nothing: its own tile says "Working"
+			accounts.marton = {
+				state: "needs", reason: "hindsightAway", since: 3 * HOUR, last: 5 * HOUR, waiting: 1, oldest: 2 * HOUR, repairing: 1, made: 4 * HOUR, retry: 1,
+				problems: [{ title: "Hindsight did not finish in time", what: "1 message", count: 1, status: "being tried again", since: 3 * HOUR, code: "native_operation_timeout", ids: ["job-0d61"] }],
+			};
 			accounts.anna = { state: "stuck", reason: "deletionWaiting", since: 3 * HOUR, last: 10 * MIN, waiting: 1, oldest: 3 * HOUR };
 			accounts.eszter = {
 				state: "leftOut", reason: "manySetAside", since: 20 * DAY, last: 7 * HOUR, leftOut: 3, retry: 3, made: 20 * DAY,

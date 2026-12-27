@@ -183,6 +183,80 @@ describe("an edit a newer chat replaced, once the person changed that chat's wor
 	});
 });
 
+describe("a deletion that Hindsight takes only days later", () => {
+	afterEach(() => vi.useRealTimers());
+	/** Hindsight is away from here on; `back` ends it. Each day the worker ticks hourly. */
+	const away = (f: Awaited<ReturnType<typeof editedMemory>>) => {
+		vi.useFakeTimers({ toFake: ["Date"], now: Date.now() });
+		const native = f.fetcher.getMockImplementation();
+		if (!native) throw Error("missing fake Hindsight");
+		f.fetcher.mockImplementation(async () => {
+			throw new TypeError("fetch failed");
+		});
+		const days = async (count: number, each: () => void = () => {}) => {
+			const { retryDeletions } = await import("./deletion-retry");
+			const { memoryDeliveryJob, enqueueMemoryMutation } = await import(
+				"./delivery-job"
+			);
+			for (let hour = 0; hour < count * 24; hour++) {
+				vi.setSystemTime(Date.now() + 3_600_000);
+				await retryDeletions({
+					kind: memoryDeliveryJob,
+					enqueue: enqueueMemoryMutation,
+				});
+				await f.drain();
+				each();
+			}
+		};
+		return { days, back: () => f.fetcher.mockImplementation(native) };
+	};
+	const everyJobEnded = (f: Awaited<ReturnType<typeof editedMemory>>) =>
+		f.db
+			.select()
+			.from(f.s.memoryDeliveryJobs)
+			.all()
+			.map(({ status }) => status)
+			.every((status) => status === "succeeded");
+
+	it("a Remove of an edited memory: gone at once, and its chat's cleanup or Hindsight's return bring nothing back", async () => {
+		const f = await editedMemory(h);
+		agreeing(f);
+		const { days, back } = away(f);
+		await f.act({ kind: "remove", rowId: "o-kayak" });
+		expect(kayak(f)).toEqual([]);
+		await days(3, () => expect(kayak(f)).toEqual([]));
+		expect(everyJobEnded(f)).toBe(false);
+		back();
+		await days(1, () => expect(kayak(f)).toEqual([]));
+		expect(everyJobEnded(f)).toBe(true);
+		await f.threeUnrelatedChats();
+		expect(kayak(f)).toEqual([]);
+	});
+
+	it("the chat that replaced an edit: gone at once, and the edit stays ended when its cleanup is done", async () => {
+		const f = await editedMemory(h);
+		agreeing(f);
+		const chat = await f.say("blue", "The kayak is blue", NEWER, () => {
+			f.hindsight.observations[1] = {
+				id: "o-kayak",
+				text: "The kayak is blue",
+				facts: ["purple", "blue"],
+			};
+		});
+		expect(kayak(f)).toEqual(["The kayak is blue"]);
+		const { days, back } = away(f);
+		await f.forget(chat.source.id);
+		await days(3, () => expect(kayak(f)).toEqual([]));
+		expect(everyJobEnded(f)).toBe(false);
+		back();
+		await days(1, () => expect(kayak(f)).toEqual([]));
+		expect(everyJobEnded(f)).toBe(true);
+		alone(f);
+		await f.threeUnrelatedChats();
+		expect(kayak(f)).toEqual([]);
+	});
+});
+
 describe("a newer fact Hindsight groups with an edit later (the stated limit)", () => {
 	const waxed = async () => {
 		const f = await editedMemory(h);

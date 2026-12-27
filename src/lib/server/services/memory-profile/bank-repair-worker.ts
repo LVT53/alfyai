@@ -8,47 +8,16 @@ import {
 } from "$lib/server/db/schema";
 import type { JobRunContext, Tx } from "../jobs/types";
 import { chatToSetAside, repairedSourceId } from "./bank-repair-rules";
+import { neverSentAgain } from "./bank-repair-steps";
 import { NativeMemoryError } from "./contracts";
 import { BANK_REPAIR_WAITING } from "./delivery-policy";
 import { recordRefusedSourceEdit } from "./edited-resend";
 import type { HindsightClient } from "./hindsight-client";
 import { parseJsonRecord } from "./internal-json";
-import {
-	RETAIN_ENDED,
-	RETAIN_RESENT_FROM,
-	RETAIN_RESUBMITTED_FROM,
-	retainEndRecorded,
-} from "./revisions";
-
-type Source = typeof memorySourceRevisions.$inferSelect;
+import { retainEndRecorded } from "./revisions";
 
 /** How soon a waiting set-aside looks again. */
 const RECHECK_MS = 15_000;
-
-/**
- * A chat's row as it is written once its document is out of Hindsight: never
- * sent, nothing acknowledged, under an operation id nobody used. Hindsight
- * answers an id it knows with that old operation, so a retry under the old one
- * would learn nothing. The old id is kept for whoever reads the logs.
- */
-export function neverSentAgain(
-	source: Source,
-	operationId: string,
-	resentFrom: string | null,
-) {
-	const {
-		[RETAIN_RESUBMITTED_FROM]: _resubmitted,
-		[RETAIN_ENDED]: _ended,
-		...envelope
-	} = parseJsonRecord(source.context);
-	return {
-		nativeOperationId: operationId,
-		nativeSubmitted: false,
-		nativeAcknowledged: false,
-		acknowledgedFactsJson: "[]",
-		context: JSON.stringify({ ...envelope, [RETAIN_RESENT_FROM]: resentFrom }),
-	};
-}
 
 /** Where a set-aside stands, in its job's checkpoint. */
 interface SetAsideStep {

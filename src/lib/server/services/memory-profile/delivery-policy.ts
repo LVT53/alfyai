@@ -61,24 +61,6 @@ export const NATIVE_WAIT_CODES: Readonly<Record<string, NativeWaitKind>> = {
 	[BANK_REPAIR_WAITING]: "repair",
 };
 
-/**
- * Hindsight, or the local model that judges for Memory, could not be reached or
- * is not set up: nothing was said about the chat. Retried after growing delays
- * for as long as it lasts (`bank-repair-rules.ts`).
- */
-export const MODEL_OUTAGES: ReadonlySet<string> = new Set([
-	"memory_curation_admission_required",
-	"memory_curation_model_not_local",
-	"memory_curation_model_unavailable",
-	"memory_curation_model_unconfigured",
-	"memory_curation_unavailable",
-	"memory_label_unavailable",
-]);
-export const MEMORY_OUTAGES: ReadonlySet<string> = new Set([
-	"native_unavailable",
-	...MODEL_OUTAGES,
-]);
-
 /** What a chat ends with whose own final check refused it. */
 export const REFUSED_BY_CHECK = "memory_dependency_check_rejected";
 
@@ -98,10 +80,10 @@ export const NATIVE_WAIT_REQUEUE_DELAY_MS = 5_000;
 export interface RepairTries {
 	/** Reopened to see whether it works now: once for a chat, then it is set aside. */
 	tried: number;
-	/** Reopened because Hindsight could not be reached. */
+	/** Reopened though nothing said that Hindsight works again. */
 	outages: number;
-	/** Reopened because a wait on Hindsight ran out. */
-	timeouts: number;
+	/** Reopened once another chat proved that Hindsight works. */
+	proven: number;
 	/** Reopened to test whether its bank learns again. */
 	tests: number;
 	/**
@@ -114,7 +96,7 @@ export interface RepairTries {
 export const NO_REPAIR_TRIES: Readonly<RepairTries> = {
 	tried: 0,
 	outages: 0,
-	timeouts: 0,
+	proven: 0,
 	tests: 0,
 	judged: 0,
 };
@@ -188,7 +170,7 @@ function repairTriesIn(value: unknown): RepairTries {
 	return {
 		tried: attemptsIn(record.tried),
 		outages: attemptsIn(record.outages),
-		timeouts: attemptsIn(record.timeouts),
+		proven: attemptsIn(record.proven),
 		tests: attemptsIn(record.tests),
 		judged: attemptsIn(record.judged),
 	};
@@ -219,6 +201,15 @@ export function parseDeliveryRetryState(state: unknown): DeliveryRetryState {
 				: null,
 		repair: repairTriesIn(record.repair),
 	};
+}
+
+/** The same out of the job's column; a damaged one reads as nothing done yet. */
+export function deliveryRetryStateOf(column: string | null) {
+	try {
+		return parseDeliveryRetryState(JSON.parse(column ?? "null"));
+	} catch {
+		return EMPTY;
+	}
 }
 
 function waitStartedAt(diagnostics: unknown): number | null {
@@ -338,11 +329,8 @@ export function countedDeliveryAttempt(
 	row: { retryState: string | null },
 	attemptNumber: number,
 ): number {
-	let state: unknown = null;
-	try {
-		state = row.retryState ? JSON.parse(row.retryState) : null;
-	} catch {
-		state = null;
-	}
-	return Math.max(1, attemptNumber - parseDeliveryRetryState(state).waits);
+	return Math.max(
+		1,
+		attemptNumber - deliveryRetryStateOf(row.retryState).waits,
+	);
 }

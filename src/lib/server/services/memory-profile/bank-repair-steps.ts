@@ -2,9 +2,14 @@
 // every repair goes through. What to do, and why it ends, is in
 // `bank-repair-rules.ts`; the deliberate actions are in `bank-repair.ts`.
 
-import { eq } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+import { eq, inArray } from "drizzle-orm";
 import { db } from "$lib/server/db";
-import { memoryBanks, type memoryDeliveryJobs } from "$lib/server/db/schema";
+import {
+	memoryBanks,
+	type memoryDeliveryJobs,
+	memorySourceRevisions,
+} from "$lib/server/db/schema";
 import { reopen } from "../jobs";
 import type { JobKind, Tx } from "../jobs/types";
 import {
@@ -12,18 +17,27 @@ import {
 	failedRepairJobId,
 	nextRepairRequestId,
 	planBankRepair,
+	RETAIN_LEFT_FACTS,
 	type ReopenReason,
-	type RepairStep,
 } from "./bank-repair-rules";
+import type { OwnerVerdict } from "./bank-retry-rules";
 import { errorClass } from "./delivery-errors";
 import {
 	freshDeliveryAttempts,
-	MEMORY_OUTAGES,
 	parseDeliveryRetryState,
 	type RepairTries,
 } from "./delivery-policy";
+import { failedOutside } from "./hindsight-evidence";
+import { parseJsonRecord } from "./internal-json";
+import {
+	RETAIN_ENDED,
+	RETAIN_RESENT_FROM,
+	RETAIN_RESUBMITTED_FROM,
+	retainEndRecorded,
+} from "./revisions";
 
 type Job = typeof memoryDeliveryJobs.$inferSelect;
+type Source = typeof memorySourceRevisions.$inferSelect;
 
 /**
  * The Memory kind and its enqueue, handed in by whoever asks: the kind's own
@@ -59,23 +73,72 @@ function triesAfter(
 		case "try":
 			return { ...before, tried: before.tried + 1 };
 		case "outage":
-			return { ...before, outages: before.outages + 1 };
-		case "timeout":
-			return { ...before, timeouts: before.timeouts + 1 };
+			// Its try is still to come: nobody can hold this one against it.
+			return { ...before, tried: 0, outages: before.outages + 1 };
+		case "proven":
+			return { ...before, tried: 0, proven: before.proven + 1 };
 		case "test":
 			return { ...before, tests: before.tests + 1 };
 		case "freed":
 			// Only a chat not sent is freed: one that had its try was set aside
 			// since, and starts over.
 			return {
+				...before,
 				tried: 0,
 				tests: 0,
-				outages: before.outages + (MEMORY_OUTAGES.has(code ?? "") ? 1 : 0),
-				timeouts:
-					before.timeouts + (code === "native_operation_timeout" ? 1 : 0),
+				proven: before.proven + (failedOutside(code) ? 1 : 0),
 				judged: 0,
 			};
 	}
+}
+
+/**
+ * A chat's row as it is written once Hindsight holds nothing of it: never sent,
+ * nothing acknowledged, under an operation id nobody used. Hindsight answers an
+ * id it knows with that old operation, so a retry under the old one would learn
+ * nothing. The old id is kept for whoever reads the logs.
+ */
+export function neverSentAgain(
+	source: Source,
+	operationId: string,
+	resentFrom: string | null,
+) {
+	const {
+		[RETAIN_RESUBMITTED_FROM]: _resubmitted,
+		[RETAIN_ENDED]: _ended,
+		...envelope
+	} = parseJsonRecord(source.context);
+	return {
+		nativeOperationId: operationId,
+		nativeSubmitted: false,
+		nativeAcknowledged: false,
+		acknowledgedFactsJson: "[]",
+		context: JSON.stringify({ ...envelope, [RETAIN_RESENT_FROM]: resentFrom }),
+	};
+}
+
+/**
+ * A chat whose retain Hindsight ended without a fact carries that end, and every
+ * later attempt would only repeat it. Sent again, it is a new one.
+ */
+function forgetRetainEnd(tx: Tx, job: Job) {
+	const source =
+		job.kind === "source" && job.sourceId
+			? tx
+					.select()
+					.from(memorySourceRevisions)
+					.where(eq(memorySourceRevisions.id, job.sourceId))
+					.get()
+			: undefined;
+	if (
+		source &&
+		job.errorCode !== RETAIN_LEFT_FACTS &&
+		retainEndRecorded(source)
+	)
+		tx.update(memorySourceRevisions)
+			.set(neverSentAgain(source, randomUUID(), source.nativeOperationId))
+			.where(eq(memorySourceRevisions.id, source.id))
+			.run();
 }
 
 /** Reopens a settled Memory job with its whole attempt limit, if `allow` agrees in the write. */
@@ -93,7 +156,9 @@ export async function reopenFresh(
 		from,
 		allow: (tx, row) => {
 			found = row;
-			return allow(tx);
+			if (!allow(tx)) return false;
+			forgetRetainEnd(tx, row);
+			return true;
 		},
 		retryState: (state) =>
 			found &&
@@ -105,23 +170,74 @@ export async function reopenFresh(
 	}));
 }
 
-/** Queues one chat's set-aside, or takes up the last one that failed, if `allow` agrees in the write. */
+/**
+ * Reopens a job that is no chat's (`OwnerVerdict` says whose), with its whole
+ * attempt limit, if `verdictOf` agrees now and in the write. It carries the
+ * account's settings as they are now, and so do the replacements it saved: made
+ * under older ones, it would be refused again for that alone.
+ */
+export async function reopenOwner(
+	queue: MemoryQueue,
+	verdictOf: (tx: Tx) => OwnerVerdict,
+	tries: (before: Readonly<RepairTries>) => Readonly<RepairTries>,
+): Promise<OwnerVerdict> {
+	const before = db.transaction(verdictOf);
+	if (!before.applies) return before;
+	let verdict: OwnerVerdict = { applies: false, why: "changed_meanwhile" };
+	let attempts = 0;
+	await reopen(queue.kind, before.jobId, {
+		userId: before.ownerId,
+		from: ["failed", "cancelled"],
+		// An action's repair plan stands in its own row; what a job kept is its own.
+		keepCheckpoint: true,
+		allow: (tx, row) => {
+			attempts = row.attemptCount;
+			verdict = verdictOf(tx);
+			if (!verdict.applies) return false;
+			if (verdict.replacementIds.length)
+				tx.update(memorySourceRevisions)
+					.set({ controlRevision: verdict.controlRevision })
+					.where(inArray(memorySourceRevisions.id, verdict.replacementIds))
+					.run();
+			return true;
+		},
+		patch: () =>
+			verdict.applies ? { controlRevision: verdict.controlRevision } : {},
+		retryState: (state) =>
+			freshDeliveryAttempts(
+				state,
+				attempts,
+				tries(parseDeliveryRetryState(state).repair),
+			),
+	});
+	return verdict;
+}
+
+/**
+ * Queues one chat's set-aside, or takes up the last one that failed, if `allow`
+ * agrees in the write. One an administrator asked for is final.
+ */
 export async function setAside(
 	queue: MemoryQueue,
-	chat: { userId: string; bankId: string; sourceId: string },
+	chat: {
+		userId: string;
+		bankId: string;
+		sourceId: string;
+		byPerson: boolean;
+	},
 	allow: (tx: Tx) => boolean,
 ): Promise<boolean> {
-	const { userId, bankId, sourceId } = chat;
-	const failed = db.transaction((tx) =>
-		failedRepairJobId(tx, userId, sourceId),
-	);
+	const { userId, bankId, sourceId, byPerson } = chat;
+	const lastFailed = (tx: Tx) =>
+		failedRepairJobId(tx, userId, sourceId, byPerson);
+	const failed = db.transaction(lastFailed);
 	if (failed)
 		return reopenFresh(
 			queue,
 			failed,
 			userId,
 			["failed"],
-			(tx) => failedRepairJobId(tx, userId, sourceId) === failed && allow(tx),
+			(tx) => lastFailed(tx) === failed && allow(tx),
 			(before) => ({ ...before, tried: before.tried + 1 }),
 		);
 	const queued = await queue.enqueue((tx) => {
@@ -130,15 +246,14 @@ export async function setAside(
 			.from(memoryBanks)
 			.where(eq(memoryBanks.id, bankId))
 			.get();
-		if (!bank || failedRepairJobId(tx, userId, sourceId) || !allow(tx))
-			return [];
+		if (!bank || lastFailed(tx) || !allow(tx)) return [];
 		return [
 			{
 				userId,
 				bankId,
 				epoch: bank.epoch,
 				kind: "bank_repair",
-				requestId: nextRepairRequestId(tx, userId, sourceId),
+				requestId: nextRepairRequestId(tx, userId, sourceId, byPerson),
 				priority: SET_ASIDE_PRIORITY,
 			},
 		];
@@ -146,70 +261,68 @@ export async function setAside(
 	return queued.length > 0;
 }
 
-/** The step still stands: the same one, worked out afresh inside its write. */
-function stillPlanned(
-	tx: Tx,
+/**
+ * One bank's step. A batch of chats is planned and reopened in one transaction,
+ * so nothing can change in between and one plan does for all of them: `reopen`
+ * does its whole work before it returns its promise. A set-aside is queued by a
+ * write of its own, which plans once more.
+ */
+async function takeStep(
+	queue: MemoryQueue,
 	userId: string,
 	bankId: string,
-	step: RepairStep,
-	jobId?: string,
-) {
-	const now = planBankRepair(tx, userId, bankId).step;
+): Promise<string | null> {
+	const { step, reopened } = db.transaction((tx) => {
+		const { step } = planBankRepair(tx, userId, bankId);
+		return {
+			step,
+			reopened:
+				step.do === "reopen"
+					? step.jobIds.map((jobId) =>
+							reopenFresh(
+								queue,
+								jobId,
+								userId,
+								["failed"],
+								() => true,
+								(before, job) => triesAfter(before, step.why, job.errorCode),
+							),
+						)
+					: [],
+		};
+	});
 	if (step.do === "reopen")
-		return (
-			now.do === "reopen" &&
-			now.why === step.why &&
-			!!jobId &&
-			now.jobIds.includes(jobId)
-		);
-	return (
-		step.do === "set_aside" &&
-		now.do === "set_aside" &&
-		now.sourceId === step.sourceId
+		return (await Promise.all(reopened)).some(Boolean) ? step.why : null;
+	if (step.do !== "set_aside") return null;
+	const { sourceId } = step;
+	const queued = await setAside(
+		queue,
+		{ userId, bankId, sourceId, byPerson: false },
+		(tx) => {
+			const now = planBankRepair(tx, userId, bankId).step;
+			return now.do === "set_aside" && now.sourceId === sourceId;
+		},
 	);
+	return queued ? step.do : null;
 }
 
 /**
  * The coordinator, on every tick of the worker: one step for each bank that
  * needs one. Database reads and engine calls only, so it cannot hang; it does
- * nothing at all while nothing failed. One bank's error holds up no other's.
+ * nothing at all while nothing failed. One bank's error holds up no other's, and
+ * requests get their turn between two banks.
  */
 export async function coordinateBankRepairs(queue: MemoryQueue): Promise<void> {
 	for (const { userId, bankId } of db.transaction(banksToRepair)) {
 		try {
-			const { step } = db.transaction((tx) =>
-				planBankRepair(tx, userId, bankId),
-			);
-			let taken = false;
-			if (step.do === "set_aside")
-				taken = await setAside(
-					queue,
-					{ userId, bankId, sourceId: step.sourceId },
-					(tx) => stillPlanned(tx, userId, bankId, step),
-				);
-			else if (step.do === "reopen")
-				for (const jobId of step.jobIds)
-					if (
-						await reopenFresh(
-							queue,
-							jobId,
-							userId,
-							["failed"],
-							(tx) => stillPlanned(tx, userId, bankId, step, jobId),
-							(before, job) => triesAfter(before, step.why, job.errorCode),
-						)
-					)
-						taken = true;
-			if (taken)
-				console.info("[MEMORY] Self-repair", {
-					bankId,
-					step: step.do === "reopen" ? step.why : step.do,
-				});
+			const step = await takeStep(queue, userId, bankId);
+			if (step) console.info("[MEMORY] Self-repair", { bankId, step });
 		} catch (error) {
 			console.error("[MEMORY] Self-repair failed", {
 				bankId,
 				error: errorClass(error),
 			});
 		}
+		await new Promise((resolve) => setImmediate(resolve));
 	}
 }

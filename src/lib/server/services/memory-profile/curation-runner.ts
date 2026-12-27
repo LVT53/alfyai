@@ -48,7 +48,7 @@ import {
 } from "./curation-intent";
 import { memorySaidAt, readNativeCurationLineage } from "./curation-lineage";
 import { memoryDeliveryFailure } from "./delivery-errors";
-import { countedDeliveryAttempt, MODEL_OUTAGES } from "./delivery-policy";
+import { countedDeliveryAttempt } from "./delivery-policy";
 import {
 	type NativeSettlement,
 	runDependencyRepair,
@@ -60,6 +60,7 @@ import {
 	type NativeBinding,
 	NativeMemoryError,
 } from "./hindsight-client";
+import { judgeAway } from "./hindsight-evidence";
 import { parseJsonRecord } from "./internal-json";
 import {
 	admittedNativeFacts,
@@ -2341,7 +2342,7 @@ export async function askAboutEdits(
 			if (
 				!isLastTry ||
 				!(error instanceof NativeMemoryError) ||
-				!MODEL_OUTAGES.has(error.code)
+				!judgeAway(error.code)
 			)
 				throw error;
 		}

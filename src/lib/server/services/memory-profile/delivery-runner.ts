@@ -42,6 +42,7 @@ import {
 	NativeMemoryError,
 	nativeMemoryClient,
 } from "./hindsight-client";
+import { neverHeld } from "./hindsight-evidence";
 import { parseJsonRecord } from "./internal-json";
 import {
 	assertDefaultHistoryWithdrawalBoundary,
@@ -663,6 +664,13 @@ export async function runMemoryDelivery(
 				!(await ctx.write((tx) => finishEditResend(tx, source)))
 			)
 				return;
+			if (
+				db.transaction((tx) => neverHeld(tx, bank)) &&
+				!(await client.bankExists())
+			) {
+				await ctx.succeed();
+				return;
+			}
 			if (source.nativeSubmitted) {
 				if (
 					!source.nativeAcknowledged &&

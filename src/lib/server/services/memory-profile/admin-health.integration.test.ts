@@ -91,6 +91,8 @@ interface JobSpec {
 	/** How often it was reopened because Hindsight was out of reach. */
 	outages?: number;
 	retryable?: boolean;
+	/** Its chat left a fact. */
+	learned?: boolean;
 	/** A repair that did set its chat aside. */
 	settled?: boolean;
 	/** A sent, unpublished note or replacement is held for it. */
@@ -103,6 +105,8 @@ interface JobSpec {
 	touched?: number;
 	ended?: number;
 	claimed?: number;
+	/** When Hindsight first failed it, with its code. */
+	failing?: number;
 	/** Seconds from now. */
 	due?: number;
 	attempts?: number;
@@ -296,6 +300,21 @@ function addJob(userId: string, job: JobSpec): string {
 			status: "running",
 			claimed_at: now - (job.claimed ?? 0),
 		});
+	if (job.learned)
+		h.fixture.sqlite
+			.prepare(
+				`UPDATE memory_source_revisions SET acknowledged_facts_json = '[{"id":"fact"}]' WHERE id = ?`,
+			)
+			.run(sourceId ?? "");
+	if (job.failing !== undefined)
+		insert("memory_delivery_attempts", {
+			id: randomUUID(),
+			job_id: id,
+			attempt_number: 1,
+			status: "failed",
+			error_code: job.code ?? null,
+			created_at: now - job.failing,
+		});
 	return id;
 }
 
@@ -316,6 +335,25 @@ const failedChat = (more: JobSpec = {}): JobSpec => ({
 	code: "memory_candidate_unaccepted",
 	sent: true,
 	ended: 3 * HOUR,
+	...more,
+});
+
+/** A chat Hindsight failed, for a reason that may be Hindsight's own. */
+const unanswered = (more: JobSpec): JobSpec =>
+	failedChat({
+		code: "native_operation_failed",
+		made: 4 * HOUR,
+		ended: MIN,
+		...more,
+	});
+/** A deletion that ended on Hindsight a minute ago. */
+const undone = (more: JobSpec): JobSpec => ({
+	kind: "source_cleanup",
+	source: "revoked",
+	status: "failed",
+	code: "native_unavailable",
+	retryable: true,
+	ended: MIN,
 	...more,
 });
 
@@ -516,6 +554,61 @@ const CASES: Case[] = [
 			setAsideNow: { resent: true, attempts: 3, made: 9 * HOUR, touched: MIN },
 		},
 		{ state: "waiting", since: 9 * HOUR },
+	],
+	[
+		"a chat Hindsight has done nothing for, for three hours",
+		{ jobs: [unanswered({ failing: 3 * HOUR })] },
+		{ state: "needs_look", reason: "hindsight_away", since: 3 * HOUR },
+	],
+	[
+		"the same, while that chat has its next try",
+		{
+			jobs: [
+				unanswered({
+					status: "queued",
+					code: "native_retain_waiting",
+					outages: 2,
+					failing: 3 * HOUR,
+				}),
+			],
+		},
+		{ state: "needs_look", reason: "hindsight_away", since: 3 * HOUR },
+	],
+	[
+		"the same for an hour",
+		{ jobs: [unanswered({ failing: HOUR })] },
+		{ state: "repairing", since: MIN },
+	],
+	[
+		"the same for three hours, but another chat was learned since",
+		{
+			jobs: [
+				unanswered({ failing: 3 * HOUR }),
+				{
+					status: "succeeded",
+					source: "accepted",
+					learned: true,
+					claimed: 2.5 * HOUR,
+					ended: 2 * HOUR,
+				},
+			],
+		},
+		{ state: "repairing", since: MIN },
+	],
+	[
+		"a deletion Hindsight did not do an hour ago, tried again by itself",
+		{ jobs: [undone({ made: HOUR })] },
+		{ state: "repairing", since: MIN },
+	],
+	[
+		"the same, asked for three hours ago",
+		{ jobs: [undone({ made: 3 * HOUR })] },
+		{ state: "stuck", reason: "deletion_waiting", since: 3 * HOUR },
+	],
+	[
+		"the same, with Memory switched off and the lane paused",
+		{ off: HOUR, paused: 3 * HOUR, jobs: [undone({ made: 3 * HOUR })] },
+		{ state: "stuck", reason: "deletion_waiting", since: 3 * HOUR },
 	],
 	[
 		"a deleted chat that could not be taken out",
@@ -1136,6 +1229,7 @@ describe("counts, lanes and the overall numbers", () => {
 			insert("memory_delivery_jobs", {
 				id,
 				user_id: "tenant-of-nobody",
+				tenant_id: "tenant-of-nobody",
 				bank_id: id,
 				epoch: 0,
 				kind: "cleanup",
@@ -1146,19 +1240,28 @@ describe("counts, lanes and the overall numbers", () => {
 			});
 		gone("old", 3 * HOUR);
 		gone("new", HOUR);
+		// One Hindsight did not do goes on by itself as well, and one that nothing
+		// can mend does not.
+		gone("undone", 4 * HOUR);
+		gone("broken", HOUR);
+		const failed = h.fixture.sqlite.prepare(
+			"UPDATE memory_delivery_jobs SET status = 'failed', error_code = ?, retryable = ?, completed_at = ? WHERE id = ?",
+		);
+		failed.run("native_unavailable", 1, now - MIN, "undone");
+		failed.run("memory_job_malformed", 0, now - MIN, "broken");
 		const { readMemoryHealth } = await health();
 		const counted = () => readMemoryHealth().overall.deletedAccounts;
-		expect(counted()).toEqual({ waiting: 2, late: 1, failed: 0 });
+		expect(counted()).toEqual({ waiting: 3, late: 2, failed: 1 });
 		expect(healthHeadline(readMemoryHealth(), "ok")).toMatchObject({
 			tone: "warning",
 			title: "admin.memoryHealth.headline.deletedAccounts",
-			count: 1,
+			count: 3,
 		});
 		// The worker is back since an hour: it had no time yet.
 		h.fixture.sqlite
 			.prepare("UPDATE memory_worker_lanes SET updated_at = ?")
 			.run(now - HOUR);
-		expect(counted()).toEqual({ waiting: 2, late: 0, failed: 0 });
+		expect(counted()).toEqual({ waiting: 3, late: 0, failed: 1 });
 		expect(healthHeadline(readMemoryHealth(), "ok").text).not.toBe(
 			"admin.memoryHealth.headline.fineText",
 		);
@@ -1656,14 +1759,6 @@ describe("one account's problems", () => {
 				code: "memory_edit_rejected",
 				ended: 6 * HOUR,
 			}),
-			removal: addJob(h.userId, {
-				kind: "action",
-				action: "remove",
-				status: "failed",
-				cleanupPending: true,
-				code: "native_unavailable",
-				ended: 5 * HOUR,
-			}),
 			cleanup: addJob(h.userId, {
 				kind: "source_cleanup",
 				source: "revoked",
@@ -1692,6 +1787,15 @@ describe("one account's problems", () => {
 				attempts: 2,
 				due: 30,
 				made: 50 * MIN,
+			}),
+			// A deletion Hindsight did not do goes on by itself.
+			removal: addJob(h.userId, {
+				kind: "action",
+				action: "remove",
+				status: "failed",
+				cleanupPending: true,
+				code: "native_unavailable",
+				ended: 5 * HOUR,
 			}),
 		};
 		// Normal: waiting for its turn, and for Hindsight.
@@ -1752,7 +1856,7 @@ describe("one account's problems", () => {
 		]);
 		expect(line(ids.removal)).toEqual([
 			"removal",
-			"failed",
+			"retrying",
 			"unreachable",
 			"native_unavailable",
 			true,
@@ -1790,7 +1894,9 @@ describe("one account's problems", () => {
 			since: at(9 * HOUR),
 			nextTryAt: null,
 		});
-		expect(detail?.problems.at(-1)).toMatchObject({
+		expect(
+			detail?.problems.find(({ jobId }) => jobId === ids.retrying),
+		).toMatchObject({
 			status: "retrying",
 			attempts: 2,
 			since: at(50 * MIN),
@@ -1862,7 +1968,9 @@ it("reads 20 accounts and 20,000 jobs with a fixed number of queries for each ba
 		process.stdout.write(`${JSON.stringify({ runs, one })}\n`);
 	// Four of the accounts have 1,000 failures each, the others none.
 	for (const run of runs) expect(run.queries).toBeLessThan(7 + 4 * 45);
-	for (const run of one) expect(run.queries).toBeLessThan(9);
+	// Two of them for all accounts at once: the deletions that go on by
+	// themselves, and the banks whose chat has its next try right now.
+	for (const run of one) expect(run.queries).toBeLessThan(10);
 	// Generous: it takes about 150 ms on a quiet machine (35 without a failure),
 	// and gates share theirs.
 	expect(Math.min(...runs.map((run) => run.ms))).toBeLessThan(1_500);
