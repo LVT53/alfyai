@@ -36,6 +36,7 @@ import {
 	sourceEditTakenFacts,
 } from "./curation-intent";
 import { readNativeCurationLineage } from "./curation-lineage";
+import { memoryDeliveryFailure } from "./delivery-errors";
 import { countedDeliveryAttempt } from "./delivery-policy";
 import {
 	type NativeSettlement,
@@ -827,30 +828,23 @@ export async function runMemoryAction(
 				true,
 			);
 		}
-		const code =
-			error instanceof NativeMemoryError
-				? error.code
-				: error instanceof Error
-					? error.message
-					: "memory_edit_invalid";
-		const terminal =
-			error instanceof NativeMemoryError
-				? !error.retryable
-				: (action?.kind === "edit" && action.cleanupPending) ||
-					[
-						"memory_edit_rejected",
-						"memory_edit_invalid",
-						"memory_edit_too_large",
-					].includes(code);
+		// A plain error's own words can quote a memory, so only a listed code is
+		// kept, and the list says whether another attempt can end differently.
+		const { code, retryable } = memoryDeliveryFailure(error);
+		// Another try is pointless after the last one: what this action already
+		// wrote would hold back everything the bank learns next. A failure of
+		// Hindsight's own keeps its write for the retry that finds it well again.
+		const triesUsedUp =
+			countedDeliveryAttempt(ctx.row, ctx.attempt.number) >=
+				NATIVE_DELIVERY_ATTEMPT_LIMIT &&
+			(code === collectiveRejection || !(error instanceof NativeMemoryError));
+		const terminal = !retryable || triesUsedUp;
 		if (
 			action?.kind === "edit" &&
 			action.cleanupPending &&
 			intent?.proposal &&
 			!intent.outcome &&
-			(terminal ||
-				(code === collectiveRejection &&
-					countedDeliveryAttempt(ctx.row, ctx.attempt.number) >=
-						NATIVE_DELIVERY_ATTEMPT_LIMIT)) &&
+			terminal &&
 			code !== "memory_control_changed" &&
 			code !== "memory_cancelled"
 		) {
@@ -931,6 +925,7 @@ export async function runMemoryAction(
 					.run();
 			});
 		}
+		if (triesUsedUp) throw new NativeMemoryError(code, false);
 		throw error;
 	}
 }

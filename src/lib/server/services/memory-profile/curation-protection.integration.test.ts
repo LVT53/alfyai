@@ -58,6 +58,11 @@ async function setup() {
 		/** What a chat's text becomes once retained. */
 		learns: new Map<string, () => void>(),
 	};
+	let joining: { id: string; text: string } | undefined;
+	/** What the person types next joins this observation, reworded. */
+	const joinNext = (id: string, text: string) => {
+		joining = { id, text };
+	};
 	const archived = new Map<
 		string,
 		{ text: string; document: string; at: string }
@@ -89,19 +94,29 @@ async function setup() {
 			const learn = hindsight.learns.get(item.document_id);
 			if (learn) learn();
 			else {
-				// A correction the person typed on the Memory page.
-				const { after } = JSON.parse(item.content);
+				// What the person typed on the Memory page.
+				const after = item.content.startsWith("{")
+					? JSON.parse(item.content).after
+					: item.content;
 				const id = `corrected-${hindsight.facts.size}`;
 				hindsight.facts.set(id, {
 					text: after,
 					document: item.document_id,
 					at: item.timestamp,
 				});
-				hindsight.observations.push({
-					id: `o-${id}`,
-					text: after,
-					facts: [id],
-				});
+				const joined = hindsight.observations.find(
+					(row) => row.id === joining?.id,
+				);
+				if (joined && joining) {
+					joined.text = joining.text;
+					joined.facts = [...joined.facts, id];
+					joining = undefined;
+				} else
+					hindsight.observations.push({
+						id: `o-${id}`,
+						text: after,
+						facts: [id],
+					});
 			}
 			data = { operation_id: body.operation_id };
 		} else if (path.endsWith("/consolidate"))
@@ -367,22 +382,32 @@ async function setup() {
 			.sort();
 	const act = async (
 		input:
+			| { kind: "add"; text: string }
 			| { kind: "remove"; rowId: string }
 			| { kind: "edit"; rowId: string; text: string },
 	) => {
 		const actions = await import("./curation-actions");
 		const generation = db.select().from(s.memoryBanks).get()?.generation;
-		const { id } = await actions.submitMemoryAction(h.userId, {
-			...(input.kind === "edit"
-				? { kind: "edit" as const, text: input.text }
-				: { kind: "remove" as const }),
-			ref: {
-				scope: { kind: "personal" },
-				generation: generation ?? "",
-				rowId: input.rowId,
-			},
-			requestId: randomUUID(),
+		const requestId = randomUUID();
+		const scope = { kind: "personal" as const };
+		const ref = (rowId: string) => ({
+			scope,
+			generation: generation ?? "",
+			rowId,
 		});
+		const { id } = await actions.submitMemoryAction(
+			h.userId,
+			input.kind === "add"
+				? { kind: "add", scope, text: input.text, requestId }
+				: input.kind === "edit"
+					? {
+							kind: "edit",
+							ref: ref(input.rowId),
+							text: input.text,
+							requestId,
+						}
+					: { kind: "remove", ref: ref(input.rowId), requestId },
+		);
 		await drain();
 		return actions.getMemoryOperation(h.userId, { id });
 	};
@@ -419,6 +444,7 @@ async function setup() {
 		shown,
 		threeUnrelatedChats,
 		act,
+		joinNext,
 		garden,
 		edit,
 	};
@@ -762,5 +788,116 @@ describe("a memory the person edited, once Hindsight changed what shows it", () 
 			.run();
 		await f.threeUnrelatedChats();
 		expect(f.shown()).not.toContain("The kayak is purple");
+	});
+
+	it("lets the bank learn on after the person's own note is refused", async () => {
+		const f = await setup();
+		f.answer(keepsEverything);
+		f.joinNext("o-kayak", "The kayak is green");
+		const operation = await f.act({ kind: "add", text: "Paints things green" });
+		expect(operation).toMatchObject({
+			status: "failed",
+			errorCode: "memory_dependency_check_rejected",
+		});
+		await f.threeUnrelatedChats();
+		expect(f.shown()).toContain("The kayak is purple");
+	});
+
+	it("takes a note that can never publish out of Hindsight again", async () => {
+		const f = await setup();
+		f.hindsight.facts.set("ghost", {
+			text: "Nobody accepted this",
+			document: "unknown-document",
+			at: NEWER.toISOString(),
+		});
+		f.hindsight.observations.push({
+			id: "o-ghost",
+			text: "Nobody accepted this",
+			facts: ["ghost"],
+		});
+		const operation = await f.act({ kind: "add", text: "Paints things" });
+		expect(operation).toMatchObject({
+			status: "failed",
+			errorCode: "memory_candidate_unaccepted",
+		});
+		expect([...f.hindsight.facts.keys()]).toEqual([
+			"garden",
+			"purple",
+			"ghost",
+		]);
+	});
+});
+
+describe("an Edit whose attempt fails with a plain error", () => {
+	/** Edits the kayak to orange, failing the first `failures` final checks' attempts with `fail`. */
+	async function editing(fail: (f: Awaited<ReturnType<typeof setup>>) => void) {
+		const f = await setup();
+		f.model.mockImplementation(async (_prompt, input) => {
+			const payload = input as Partial<Payload> & {
+				edit_plan?: { replace: string[] };
+			};
+			if (!payload.edit_plan)
+				return { forget: [], replace: ["orange"], preserve: [] };
+			if (!("proposed_facts" in payload))
+				return { facts: [{ id: "purple", text: "" }] };
+			if (!payload.displayed_observations) return valid;
+			if (!payload.edit_plan.replace.length)
+				return keepsEverything(payload as Payload);
+			fail(f);
+			return valid;
+		});
+		return {
+			f,
+			operation: await f.act({
+				kind: "edit",
+				rowId: "o-kayak",
+				text: "The kayak is orange",
+			}),
+		};
+	}
+	const moveOn = ({ db, s }: Awaited<ReturnType<typeof setup>>) => {
+		const revision = db.select().from(s.memoryBanks).get()?.revision ?? 0;
+		db.update(s.memoryBanks)
+			.set({ revision: revision + 1 })
+			.run();
+	};
+
+	it("tries again when only its snapshot was outdated", async () => {
+		let failures = 1;
+		const { f, operation } = await editing((f) => {
+			if (failures-- > 0) moveOn(f);
+		});
+		expect(operation).toMatchObject({ status: "applied" });
+		expect(f.shown()).toEqual(["Has a garden", "The kayak is orange"]);
+	});
+
+	it("puts the memory back once its tries are used up, so the bank learns on", async () => {
+		const { f, operation } = await editing(moveOn);
+		expect(operation).toMatchObject({
+			status: "failed",
+			errorCode: "memory_publication_stale",
+			cleanupPending: false,
+		});
+		expect(f.shown()).toEqual(["Has a garden", "The kayak is purple"]);
+		await f.threeUnrelatedChats();
+	});
+
+	it("records a listed code, never the error's own words", async () => {
+		const { f, operation } = await editing(({ pub }) => {
+			vi.spyOn(pub, "publishedEditResult").mockImplementation(() => {
+				throw new Error("The kayak is orange, unexpectedly");
+			});
+		});
+		expect(operation).toMatchObject({
+			status: "failed",
+			errorCode: "memory_preparation_failed",
+		});
+		const stored = f.db
+			.select()
+			.from(f.s.memoryActions)
+			.all()
+			.map(({ intentJson }) => JSON.parse(intentJson ?? "{}").rejectionCode);
+		expect(stored).toContain("memory_preparation_failed");
+		expect(f.shown()).toEqual(["Has a garden", "The kayak is purple"]);
 	});
 });
