@@ -1,3 +1,5 @@
+// @always-run: every source of this folder, for the codes it throws
+
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
