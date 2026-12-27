@@ -447,7 +447,7 @@ export async function sendJsonControlMessageViaProvider(
 	const generate = (params: { useJsonFallbackOutput?: boolean }) =>
 		generateText({
 			model: openaiCompatible(provider.modelName),
-			system: params.useJsonFallbackOutput
+			instructions: params.useJsonFallbackOutput
 				? withJsonKeywordGuard({ systemPrompt, message })
 				: systemPrompt,
 			messages,

@@ -1160,6 +1160,11 @@ export async function* runNormalChatCompletion(
 			notify();
 		};
 		type PreparedInput = { system?: string; messages: ModelMessage[] };
+		// We say `system`; the SDK's option is `instructions`.
+		const toSdkPrompt = ({ system, ...input }: PreparedInput) => ({
+			...input,
+			instructions: system,
+		});
 		let closingInput: PreparedInput | undefined;
 		let invocationOutput =
 			params.maxOutputTokens ?? params.provider.maxOutputTokens;
@@ -1271,7 +1276,7 @@ export async function* runNormalChatCompletion(
 
 			assertActive();
 			requestOutstanding = true;
-			return input;
+			return toSdkPrompt(input);
 		};
 		try {
 			deps.validateTools?.(tools);
@@ -1308,7 +1313,7 @@ export async function* runNormalChatCompletion(
 			await assertFits(input, tools, invocationOutput);
 			const request = {
 				model: deps.model,
-				...input,
+				...toSdkPrompt(input),
 				tools,
 				...(phase === "working"
 					? {

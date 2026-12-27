@@ -1393,7 +1393,7 @@ async function runPlainNormalChatModelRunAttempt(
 	const request = {
 		model: provider(params.provider.modelName),
 		messages: params.messages,
-		system: params.system,
+		instructions: params.system,
 		tools: params.tools,
 		toolChoice: params.toolChoice,
 		stopWhen,
@@ -1828,7 +1828,7 @@ async function* streamStreamingNormalChatModelRunAttempt(
 	) => ({
 		model: provider(params.provider.modelName),
 		messages: params.messages,
-		system: params.system,
+		instructions: params.system,
 		tools,
 		toolChoice: params.toolChoice,
 		stopWhen: toolStopWhen,

@@ -212,7 +212,7 @@ export async function requestContextSummarizer(params: {
 	try {
 		const result = await generateText({
 			model: openaiCompatible(provider.modelName),
-			system: params.system,
+			instructions: params.system,
 			messages: [{ role: "user", content: params.user }],
 			maxOutputTokens,
 			temperature: sampling.temperature,
@@ -261,7 +261,7 @@ export async function requestStructuredControlModel<
 	try {
 		const result = await generateText({
 			model: openaiCompatible(provider.modelName),
-			system: params.system,
+			instructions: params.system,
 			messages: [{ role: "user", content: params.user }],
 			output: Output.json(),
 			maxOutputTokens,

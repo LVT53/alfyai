@@ -393,7 +393,7 @@ async function generateForFixture(params: {
 
 	const result = await generateText({
 		model,
-		system,
+		instructions: system,
 		messages: fixture.messages,
 		tools,
 		// Explicit for clarity — this is already generateText's default, and
