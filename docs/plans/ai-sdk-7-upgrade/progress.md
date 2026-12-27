@@ -37,3 +37,4 @@ Integration branch `feat/ai-sdk-7`, worktree `.claude/worktrees/ai-sdk-7`, base 
 | 2026-12-27 | WP-34 dropped, its test merged | Two prototypes saved 3 and 6 of 1,968 lines, and a Stop just before the closing request was no longer in the snapshot |
 | 2026-12-27 | WP-32: the replay stays | A call made after a resume with the connector gate on has its reasoning only through the replay. In work: made-up call ids (`call_compat_N`) could repeat after a resume |
 | 2026-12-27 | WP-32 merged | Made-up call ids are random now, so they no longer repeat after a resume or failover; a stored `call_compat_0` still resumes. Its tests fail without the change |
+| 2026-12-27 | WP-35 merged | context-guard.ts 485 to 423 lines, output pinned over 140 conversations before the change |
