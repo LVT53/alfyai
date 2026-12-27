@@ -32,9 +32,18 @@ Add work under [Unreleased] as it lands and rename that heading on release.
 - A chat that is waiting for your answer shows a question mark in the sidebar,
   keeps the question on screen after a reload and on your other devices, and
   takes no new message until you answer or close the question.
+- Administration has a Memory page: whether Hindsight answers, how each person's
+  Memory is doing and since when, and buttons to retry, repair, clear, pause and
+  resume one account. It shows counts and times, never what anybody's Memory says.
+- Administrators see a notice on Home and in chat when somebody's Memory needs
+  attention, or when Memory has stopped learning for everybody.
 
 ### Changed
 
+- A new account's Memory works from its first chat with nobody preparing
+  anything, however the account was made.
+- One person's long Memory backlog no longer holds up everybody else's: accounts
+  take turns.
 - A message you send while AlfyAI is being updated now waits instead of failing:
   the message shows "AlfyAI is being updated. Waiting for it to come back..." and
   is sent by itself once the update is done, so you do not press anything. Stop
@@ -136,6 +145,17 @@ Add work under [Unreleased] as it lands and rename that heading on release.
 
 ### Fixed
 
+- The Memory page no longer flashes while it is updating: it stays usable, and
+  an open memory, the focus and the scroll position stay where they were.
+- The Memory page no longer says "Updating" for ever because of a chat that was
+  deleted before it was learned.
+- One message Memory could not learn no longer stops everything the person says
+  after it. It is tried again, then set aside for an administrator to retry,
+  and the rest goes on.
+- After Hindsight was unreachable, waiting messages are learned by themselves.
+- An edited message is no longer lost to Memory when its first version had never
+  been learned.
+- A restart no longer uses up one of the tries a message has to be learned.
 - Bullet and numbered lists in a Document now show their bullets and numbers.
 - Alfy no longer answers an English message in Hungarian because a word list
   guessed the language wrong: the model reads the message and replies in its
@@ -209,6 +229,17 @@ Add work under [Unreleased] as it lands and rename that heading on release.
 
 ### Security and operations
 
+- The app's own worker (`HINDSIGHT_WORKER_ENABLED=true`) now serves every account
+  on Hindsight and comes back with every deploy; no service per account is
+  needed. Turn off any worker of your own before you switch it on. The deploy
+  says at the end whether it is back for every account.
+- `HINDSIGHT_NEW_ACCOUNTS_ENABLED` now defaults to `true`. Set it to `false` only
+  to keep new accounts off Hindsight for a while; a `false` you set earlier still
+  does.
+- New operator commands look at or act on many accounts at once
+  (`scripts/memory-retry-failed.ts`, `-settle-dead`, `-upgrade-banks`, `-lanes`
+  and `-fresh-start`). They only look unless told to act, and then need a recent
+  backup.
 - The deploy now waits up to 3 minutes for running replies to finish before it
   restarts the server (it used to wait 2 minutes), prints how many are still running every 30
   seconds, and says how long it waited if it gives up. `DRAIN_TIMEOUT_SECONDS`
