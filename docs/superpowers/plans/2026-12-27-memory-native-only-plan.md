@@ -1,0 +1,388 @@
+# Memory on Hindsight only: implementation plan for a sub-agent workflow
+
+Status: **approved by the owner on 2026-12-27 with all six recommendations in section 2.** Release 1 is being built on `memory/native-only`. An independent judge reviewed it against the code (section 11). It authorizes no push, deployment or production write; each production step (P…) needs its own go-ahead.
+
+**Goal**
+1. Find and fix why messages failed, then learn every message that is stuck.
+2. Memory workers that restart with every deploy and serve new accounts by themselves.
+3. An Administration page that shows any Memory problem.
+4. The old memory system fully gone: code, screens, settings, data.
+5. The Memory page in the 3.0 design, without the flashing.
+
+**Builds on**
+- `2026-12-27-hindsight-1-4-upgrade.md` ("the upgrade plan"). Its Phase M and Phase 6 are replaced by this plan. Its Phases 1 to 5 stay valid and are placed in section 8.
+- Four code maps in `2026-12-27-memory-maps/` (`rootcause.md`, `workers.md`, `admin.md`, `legacy.md`), with file:line evidence at `665ff2985` and the production counts. Each brief names the map section to read. **Line numbers are from that commit: find by name, not by line.**
+- The branch `claude/memory-part-5-retire-legacy`, for cherry-picks only (R2).
+
+Short paths: `mp/` = `src/lib/server/services/memory-profile/`; `jobs/` = `src/lib/server/services/jobs/`.
+
+---
+
+## 1. What went wrong
+
+| Finding | How sure |
+|---|---|
+| **Account 2.** A saved memory this person had edited before the move to Hindsight carries a leftover migration rule: its wording and its evidence may never change. Hindsight merged a fact from a new chat into it, as it is meant to. The rule refuses that for good, so the chat was never published. Retrying repeats the failure; an attempt on 18 December did | Proven |
+| **One bad chat blocks the whole account.** Once a chat's facts are in Hindsight but unpublished, every later chat ends with `memory_bank_unpublished_facts`. Nothing in the app retries or repairs that; only an operator can | Proven |
+| **The real error is thrown away.** `delivery-runner.ts` turns every plain error into `memory_preparation_failed`. More than 30 different causes look the same, so the first failures of accounts 3, 5 and 8 cannot be explained from the records | Proven |
+| **Two edited messages on account 8** failed `memory_edit_readback_mismatch`, then `memory_predecessor_invalid` when retried | Cause not known; T2 investigates |
+| **Workers stop at each deploy** because each one is pinned to a release. A restart also uses up one of a job's three tries (5 jobs so far) | Proven |
+| **"Updating…" for ever.** 27 queued jobs belong to deleted chats and can never run | Proven |
+
+Accounts 1 and 8 each hold one edited memory with the same rule, so the account 2 failure can happen to them.
+
+---
+
+## 2. Decisions for the owner
+
+| # | Question | Recommended | Otherwise |
+|---|---|---|---|
+| 1 | **Where do the workers run?** | **Inside the app, one lane per account**: its own turn, pause, heartbeat and status. A deploy cannot leave it behind, and a new account has its lane at once. The graphics card still does one memory job at a time, so lanes make turns fair, not parallel | One separate service with the same lanes. Isolated from chat, but another thing to install and watch. One system service per account would need the web app to have root rights; rejected |
+| 2 | **The Tester account** | **Fresh start on Hindsight**, nothing carried over (your November decision). Its chats and files stay; its old memory entries are deleted | Delete and recreate the account; loses its chats and files |
+| 3 | **When Hindsight rewrites a memory someone edited.** Four memories edited before the move have frozen wording (accounts 1 and 8: one each, account 2: two) | **Let go of the exact words when the evidence under them changes.** Until then they show as today. Afterwards Hindsight's wording of the same facts shows, and the person can edit it again. In rare cases such a memory is missing from the page until Hindsight has written it up again; the fact itself is kept. A new chat that touches an edited memory is still checked by the local model | Check every rewrite with the model. More code, and a refusal could again block an account |
+| 4 | **A chat that keeps failing** | **Try it once more, then set it aside automatically:** take its facts out of Hindsight, let the account's other messages continue, and show it in Administration to retry | Stay blocked until someone presses Repair |
+| 5 | **35 things people told the old memory to forget** (3 on account 1, 32 on account 8) | **Keep them** in a small new table, so old chats quoting them stay hidden from recall | Drop them with the old tables |
+| 6 | **Alerts** | A count in Administration plus the existing warning band on Home and in chat | Also push notifications; needs a new opt-in |
+
+Already settled when you approved the upgrade plan: accept the engine's new earlier-state behaviour, and keep operation rows 30 days at most.
+
+---
+
+## 3. Releases
+
+| Release | Contains | Production steps |
+|---|---|---|
+| **R1 Learning again** | Causes fixed, self-repair, workers in the app, Memory page in Administration, no more flashing, tools for the Tester and the old banks | P1 to P7: deploy, Tester fresh start, move the workers over, retry everything stuck, upgrade 12 old banks |
+| **R2 Old system gone** | Legacy and migration code removed, retention gaps closed, Memory page as dialogs | P8, P9: deploy, privacy repairs |
+| **R3 Old tables dropped** | One irreversible migration, one release later | P10, P11: backup, deploy, remove the seven old units |
+
+Then the engine upgrade to v1.4.1 (section 8). Three releases, because the repo's rule is that a migration may not remove anything the previous release still reads.
+
+---
+
+## 4. How the workflow runs
+
+**Orchestrator (me)**
+- Works from a new branch `memory/native-only`, cut from `origin/main` in its own worktree. The local `main` is 6 commits behind and is left alone.
+- Gives each task to one fresh sub-agent in its own worktree, cut from the integration branch's tip. Merges one task at a time, and starts the next wave only after the wave's check passes.
+- **At most three writers at once.** The Mac is shared and heavy gates queue.
+- Reads each diff itself before merging. A sub-agent's report is not proof.
+- Stops and asks the owner when a task needs a decision not in section 2, a production write, or a weaker test.
+
+**Model per task:** the bounded ones run on Sonnet; those marked **high risk** run on the session's own model.
+
+**Every brief contains:** the goal, the files it owns and may not touch, the map section to read, the interfaces it consumes and produces, the tests to write first, and the rules below.
+
+**Rules in every brief**
+1. Read root `AGENTS.md` and every folder `AGENTS.md` above the files you change. Check current Svelte, SvelteKit, Drizzle and Vitest docs before framework code.
+2. Write the failing test first. For a bug, show it failing for the described reason.
+3. Edit only the files you own. If you need another, stop and report.
+4. Synthetic data only. No server access, push, deploy, or production database copy.
+5. No memory text, message text, titles or prompts in logs, reports, codes or admin responses.
+6. English and Hungarian for every string; Lucide icons; existing kit pieces only.
+7. No test skipped, loosened or deleted, except with the code it tested, named in the commit.
+8. Small commits that say why, ending `Memory-Native-Task: T<n>` and the co-author line.
+9. While working, run only your own test files. At the end run `scripts/gates.sh agent <out> --port <base> <your specs>` once. Node 22; never `check` or `test` during a build.
+10. Report: what changed, what was run with its numbers, what is unproven.
+
+**Checks**
+- *After each wave:* merge, then `gates.sh agent` on the merged tree.
+- *Before each release:* two fresh reviewers on the whole diff, who did not write any of it. One hunts data loss, privacy and races; the other checks the owner's requirements, the UI and both languages. Each finding needs a failing test before its fix. Then `gates.sh release`, then staging.
+
+**Migration numbers, one owner each**
+
+| Number | Task | Content |
+|---|---|---|
+| 152 | T4 | `memory_worker_lanes` |
+| 153 | T17 | `memory_forgotten_statements`, filled from the old rows; marks on the 29 sources that let them stand without the old tables |
+| 154 | T20 | Drops the 12 quarantine triggers; sets remaining `legacy`/`preparing` accounts to `hindsight`; adds an insert trigger that sets `hindsight` on new rows, so going back to Release 1 keeps new accounts' Memory |
+| 155 | T23 | Drops 154's trigger **first**, then the old tables and columns |
+
+If `main` gains a migration first, the orchestrator renumbers before merging.
+
+**Release 2's briefs are written again before it starts.** Release 1 changes several of the same files. The orchestrator refreshes T13 to T22 against the merged Release 1, and a fresh judge reviews those briefs.
+
+---
+
+## 5. Release 1: Learning again
+
+| Wave | In parallel |
+|---|---|
+| 1 | T1 delivery errors · T3 engine turns · T6 new accounts |
+| 2 | T2 old and regrouped edits · T4 lanes · T5 dead jobs and status |
+| 3 | T7 self-repair · T8 Admin data · T9 deploy check |
+| 4 | T10 Admin page · T11 actions and tools |
+| 5 | T12 end-to-end, docs · then the two reviewers |
+
+### T1. Keep the real error
+- **Owns:** all of `mp/delivery-runner.ts` in this wave; new `mp/delivery-errors.ts`; their tests.
+- **Do:** a closed list of known codes. A plain `Error` whose message is on the list keeps it as its code; anything else stays `memory_preparation_failed` and logs only the error's class and the step. Give each code a retry rule. An outdated snapshot retries. `memory_fence_stale` has several meanings (Memory off, account being erased, old epoch): read which one before deciding. Check `refusedForGood` and `SOURCE_EDIT_REFUSALS`, which read plain messages today.
+- **Investigate:** account 3's case: a chat whose retain completed with **no** facts, resumed on a second attempt, failed within a second. Reproduce it with a fake engine. If it reproduces, fix it: nothing to learn is a success. If not, report what was tried.
+- **Tests:** every `Error("memory_…")` in the folder is on the list; an unknown message never reaches the code column, the log or the row.
+- **Produces:** `memoryDeliveryErrorCode(error)` and the code list T8 groups.
+
+### T2. Old edits let go; regrouped edits do not block (after T1) (**high risk**)
+- **Owns:** `mp/publication.ts`, `mp/curation.ts`, `mp/curation-runner.ts`, `mp/curation-lineage.ts`, `mp/delivery-runner.ts`, `mp/delivery-errors.ts`, `migration.integration.test.ts` and their tests.
+- **Read:** `rootcause.md`.
+- **Do, part 1, frozen wording:** the first pin block in `publishNativeSnapshot` becomes display-only and **never throws**. First set aside the observations that match an unpinned earlier row (`samePriorObservation`). Then give each pinned row its exact words if exactly one remaining observation has the same evidence (`sameSupport`). Otherwise Hindsight's wording shows. Do not simply delete the block: a statement with companion rows would then lose its words with no merge at all. The judge tried this version: 401 of 401 tests passed in the four integration files, with only the old refusal assertion removed. Change that assertion to the new behaviour. The general check that every shown observation rests only on accepted, unchanged, unrevoked facts stays.
+- **Do, part 2, edits made since the move:** `verifyNewAssertionCuration` throws `memory_candidate_curation_drift` in three cases that are nobody's fault. (a) The change holds no fact of the incoming chat: Hindsight only regrouped the same accepted facts, for example after a deletion. Let it go, no check; Edit already changed the facts themselves. (b) The chat is not newer than the edited row it touches. Do not reuse the normal new-chat check: it treats the chat as the newest evidence and would let it overrule the edit. Give `checkMemoryEdit` a late-chat mode: the edit is newer and wins; the older chat may add facts or history, but every claim of the edited memory must still be shown as current. Account 8's 23 late chats need this. (c) No observation cites the edited memory any more, although its facts are unchanged in Hindsight. `curatedObservationChanges` throws this itself when there is no incoming chat, and otherwise blames the incoming chat. With no incoming chat, let it go. With one, keep today's check, but if the model refuses, check again without the missing memory; if nothing is left to check, or that passes, publish. A chat is refused only for memories its own facts touch. The check runs before the write, as today; the publish call is synchronous and cannot call the model. `publishNativeSnapshot` must accept all three.
+- **Investigate:** account 8's two edited resends: `memory_edit_readback_mismatch`, then `memory_predecessor_invalid` on retry, never sent. Reproduce with a fake engine and fix, or report exactly what blocks reproduction.
+- **Tests:** a merged pinned statement publishes, twice in a row; an unmerged one keeps the exact words, for all three kinds of pin and with companion rows; a revoked, changed or unaccepted fact is still refused; a deletion regroups an accepted edit, then three unrelated chats publish; a deletion leaves an edited memory with no observation, then a cleanup and three unrelated chats publish; a late chat merging into an edited row publishes after the check; a late chat that contradicts a later edit is refused, and the edit still shows; a new chat that contradicts the edit is refused, and only that chat.
+
+### T3. Fair turns and a sign of life
+- **Owns:** `jobs/{types,define,scheduler,ledger}.ts`, their tests, `jobs/AGENTS.md`.
+- **Do:** two options a job kind may use. `onTick` runs at start and on each enabled idle tick, before the empty-queue return; a throw is logged and ignored. `turns: "least-recent-user"` orders users by who was served longest ago, after priority; within one user, oldest first as today. Defaults unchanged for the other kinds.
+- **Tests:** one account with 200 jobs does not hold up another; other kinds keep their order; `onTick` fires on an empty queue and never while disabled.
+
+### T4. Worker lanes (after T3)
+- **Owns:** migration 152, `schema.ts`, journal, `scripts/prepare-db.ts`, account-lifecycle table lists, new `mp/worker-lanes.ts`, `mp/delivery-job.ts`, `mp/delivery-policy.ts`, a small draining-flag module and `chat-turn/active-streams.ts`.
+- **Do:** as `workers.md` 3.1, 3.2 and 4.
+  - One lane row per account: worker, release, last seen, paused. Written on `onTick`, so a new account gets one within a tick. `pauseLane` creates the row itself, so an account can be paused while the worker is still off.
+  - A paused lane holds that account's jobs, T7's `bank_repair` included, but never the person's own deletions (`cleanup`, `source_cleanup`, a Remove).
+  - No new claims while a deploy drains.
+  - `memory_worker_lost` does not count as a try, at most 5 times per job.
+  - `prepareNativeMemoryErasure` stops relying on the column default `legacy`.
+- **Tests:** two processes never run two memory jobs at once; pause holds one account only, also when set before the worker first runs; draining stops claims and undoing it resumes them; the sixth lost attempt counts.
+- **Produces:** `readWorkerStatus()`, `pauseLane`, `resumeLane`.
+
+### T5. Dead jobs, and an honest status line
+- **Owns:** `mp/chat-delivery.ts`, `mp/revisions.ts`, `mp/native-read.ts`; in `src/routes/(app)/knowledge/_components/`: `KnowledgeMemoryView.svelte`, `MemorySubjectIndex.svelte`, `MemoryList.svelte`; and their tests.
+- **Do:**
+  - Withdrawing a chat cancels its queued job **through the engine**, only if it was never sent. A sent one stays, because its cleanup needs it.
+  - `memoryBankStatus` ignores jobs of withdrawn or already accepted messages and any kind it does not know (T7's repair), and still counts deletions.
+  - The page separates first load from background refresh. A refresh disables and dims nothing. Polling backs off from 3 to 30 seconds and stops on "failed".
+  - `ensureMemoryBank` stops relying on the column default `legacy`.
+- **Tests:** a refresh never disables the switcher; deleting an unsent chat leaves no queued job; deleting a sent one still cleans up; a failed old job on a withdrawn message does not show "couldn't be updated".
+
+### T6. New accounts always on Hindsight
+- **Owns:** `user-admin.ts`, `env.ts`, `config-store.ts`, `scripts/seed-user.ts`, `scripts/seed-admin.ts`, `mp/migration.ts` (only `initializeNewMemoryAccount`), `mp/migration-policy.ts` (only `accountFor`), `.env.example`, `README.md`.
+- **Do:** cherry-pick `1f4a58e08`. Seed scripts create the memory account too. `accountFor` passes `hindsight` instead of relying on the column default.
+- **Tests:** an account made in Administration or by either script is on Hindsight and its first chat is delivered with no other step.
+
+### T7. Self-repair (after T1, T2, T4) (**high risk**)
+- **Owns:** `mp/delivery-runner.ts`, `mp/delivery-errors.ts`, `mp/delivery-job.ts`, `mp/delivery-policy.ts`, new `mp/bank-repair.ts`, `mp/operator-tools.ts`.
+- **Shape:** no job ever waits for another one. The worker runs one job at a time, so that would deadlock. Two parts:
+
+  **1. A coordinator on `onTick`.** Plain database reads and engine calls, no Hindsight. It works out each bank's state from the rows every time, so a crash, a rollback or a missed event cannot lose a repair.
+
+  It skips paused lanes, accounts with Memory off and accounts being erased. "Wanted" means the source is `pending` or `staged`, in the current epoch and control revision.
+
+  Rows are read from the top; the first that matches a chat wins. The last four are about the bank, not one chat.
+
+  | It finds | It does |
+  |---|---|
+  | A blocker that is a person's note, or a replacement whose owning job is not a chat | Never sets it aside, which could delete the person's own words. Shown in Administration, with Retry for the job that owns it |
+  | A wanted, sent, failed chat, whose failure was `native_unavailable` | Reopens it with a growing delay, without limit. Never counts towards a set-aside, so an engine outage cannot cost anyone a good chat |
+  | The same, failed with `native_operation_timeout` | The same, but at most three times; then it counts as any other failure |
+  | A chat whose own repair sent replacements (`dependency:<job id>:…`), any other failure, refusals included | Never sets it aside, which would strand the accepted chats it holds. Reopens it once, then shows it in Administration. Its replacements follow it |
+  | A sent chat refused by the model for its content | Queues a `bank_repair` job at once, with no repair try: its facts can be merged into someone's edited memory and hide it |
+  | A sent chat with any other failure, no repair try yet. This includes `memory_worker_lost`, whose first five losses T4 already forgives, and failures from before this release | Reopens it once with fresh tries, without resetting T4's count of lost attempts |
+  | The same, after its repair try | Queues a `bank_repair` job for it |
+  | No blocker left | Reopens the chats that failed only with `memory_bank_unpublished_facts` |
+  | Only blockers it may not touch | Reopens the oldest waiting chat as a test, with a growing delay. The rows only say a bank *may* be blocked; whether facts landed is Hindsight's to say |
+  | Two blocking chats | One at a time, oldest first. Reopened together, each would refuse the other |
+  | Three set-asides in one bank within a day | Stops and shows "needs a look" |
+
+  *Remembering the repair try:* a named field in `DeliveryRetryState`, carried through every branch of `delivery-policy.ts` (which drops unknown fields today) and written through the engine's `reopen`. Not in the checkpoint, which a failure clears. A set-aside and an admin's Retry clear it.
+
+  **2. The `bank_repair` job** only sets one chat aside: delete its document, wait until the bank settles, confirm no fact is left. It saves its step and hands itself back while Hindsight works, under its own waiting code and limit, so a Remove or an Edit is never held up. Then, in **one write**, what `resendDelivery` writes today: a new operation id, not sent, not acknowledged, no facts, both retain marks cleared, the old id kept as "resent from". Without the new id Hindsight would answer a later retry with the old operation, and nothing would be learned. A failed `bank_repair` is tried again with a growing delay, never on every tick.
+- **Order:** a chat older than what is already published should go first. So a chat **not yet sent** is not claimed while an older wanted chat of its bank waits only because of the block. This never holds the blocker being retried or the bank's first chat in flight: the blocker can be the newer one, because imported history has older dates and runs last. The rule holds nothing once the coordinator has nothing automatic left to do. While a set-aside is under way, no chat of that bank is claimed.
+- **Details:** `source_id` stays empty on the repair row and the chat's id goes in the checkpoint, so an older release fails the row harmlessly instead of treating it as a chat. A finished or cancelled repair must not stop a later one: reopen it, or use a new key per try.
+- **Must hold:** an accepted chat is never deleted; a crash at any step resumes safely; a deleted chat is never sent again; Memory off and account erasure win over repair.
+- **Tests:** account 2's exact story end to end, publishing without a set-aside; a live chat blocks, older imported chats fail behind it, and everything is learned; an outage longer than two full rounds of tries ends with the chat learned and nothing deleted; a repair try survives waits, failures and a restart, and is never repeated; a job that crashes the worker every time ends set aside or shown, not retried for ever; a sent leftover with no facts does not stall the bank; a paused lane is left alone; a chat that fails twice is set aside and the rest are learned, oldest first; set aside, then retried, and its facts really are extracted again; refused merge into an edited memory, then the edited memory is back; a crash after each step; two blocking chats; the person deletes the blocking chat during repair; Hindsight down; Memory switched off; a Remove during repair.
+- **Produces:** `requestBankRepair`, and `reopenChatDelivery`: engine `reopen` with fresh tries for **any** failed chat still wanted, whatever its code, sent or not, with or without facts. The person's Retry and `memory-drain` refuse the non-retryable ones, and the resend tools refuse chats never sent.
+
+### T8. Admin data (after T1, T4)
+- **Owns:** new `mp/admin-health.ts`, `mp/admin-health-codes.ts`, `mp/hindsight-status.ts`, the GET routes in `src/routes/api/admin/memory-health/**`, `src/lib/client/api/admin-memory-health.ts`, and the shared types including the action requests T10 and T11 use.
+- **Do:** as `admin.md` sections 2 and 5. One state per account, worst first; plain-word groups for every code; a cached check that tells "unreachable", "wrong version" and "wrong setup" apart.
+- **Tests:** a marker word in every text column appears in no response or log; every code has a group; a member gets 403.
+
+### T9. The deploy proves the workers are back (after T4)
+- **Owns:** `scripts/deploy.sh`, `deploy-dev.sh`, `deploy-lib.sh`, `deploy.test.ts`, new `src/routes/api/admin/memory-workers/+server.ts`, `src/hooks.server.ts`.
+- **Do:** as `workers.md` 3.4 and 3.5. After the health check, wait up to 60 seconds until every lane was seen on the new release. If not, a red warning naming the accounts by id, repeated at the end. No rollback and no second restart: chat is healthy and memory jobs wait safely.
+- **Tests:** ok, late, switched off, older release without the route, no key, timeout; never a non-zero exit; both scripts stay identical in structure.
+
+### T10. Memory in Administration (after T8)
+- **Owns:** new `settings/_components/system/memory-health/**`, `system/pages.ts`, `SettingsAdminSystemPane.svelte`, `admin/+page.svelte`, `DegradedCapabilitiesBanner.svelte`, `i18n/settings.ts`, `i18n/chat.ts`.
+- **Do:** as `admin.md` section 3: a "Memory" item in the System group before Diagnostics.
+  - Top: one sentence of health, a Re-check button, four numbers (need attention, waiting, failed, oldest waiting).
+  - Then accounts, those needing attention first, with one state each.
+  - An account opens in a dialog (a sheet on a phone): what is wrong in plain words, since when, last learned, its worker, and only the actions that apply. Repair, Clear and Pause ask first.
+  - The number of accounts needing attention appears on the menu item; the existing admin band on Home and in chat links here.
+- **Tests:** each state in both languages, at 360 px, light and dark; keyboard and focus.
+
+### T11. Actions and tools (after T7, T8)
+- **Owns:** new `mp/admin-health-actions.ts`, the POST route in `src/routes/api/admin/memory-health/**`, new `scripts/memory-{retry-failed,settle-dead,fresh-start,upgrade-banks,lanes}.ts` with tests, `.fallowrc.json` entries for them, the runbook.
+- **Admin actions**, all through the job engine:
+
+| Action | Rule |
+|---|---|
+| Retry | `reopenChatDelivery` for every failed chat still wanted, oldest first, and the owning job of a blocking note or replacement. In a blocked bank the coordinator decides the order. An edited message whose edit was refused fails again by design: show the reason |
+| Repair | `requestBankRepair`; never works inside the request |
+| Clear | Only never-sent chat jobs whose chat is gone. Never deletions or edits |
+| Pause / Resume | The lane. Never the person's own Memory switch |
+
+- **Tools:** each is a dry run unless `--execute`, prints counts and ids only, and refuses without a fresh paired backup.
+  - *Retry failed* and *lanes* (list, pause, resume): the same functions as the actions.
+  - *Settle dead:* cancel queued jobs of withdrawn or accepted, never-sent messages.
+  - *Fresh start:* rewrite the branch's tool, which refuses the Tester's real state (`legacy.md` 5). Excluded account only: cancel its jobs, move to a new epoch, delete its manifest and legacy rows, start an empty Hindsight account, clear the exclusion. Keep the branch tool's closed history (declined choice, control interval), or old imported chats could be taken up later. It reads the jobs again inside the write, because a `preparing` account keeps queuing. If something was sent after all, it erases that bank with the existing `cleanup` job.
+  - *Upgrade banks:* one `provision` job per bank on the old configuration; refuses a bank whose account's labels are not verified for the current epoch.
+- **Tests:** a second press does nothing; retry reaches each kind of failure in `rootcause.md`; the Tester tool on an account with the Tester's exact state, never sent and sent.
+
+### T12. End to end, words, docs
+- **Owns:** `tests/e2e/**` for these features, the affected `AGENTS.md` files, `docs/configuration.md`, `deploy/README.md`, `deploy/hindsight/README.md`, an ADR-0071 note.
+- **Do:** new `admin-memory-health.spec.ts` with a `@smoke` case; page lists in the existing admin specs; a status-line spec for the Memory page.
+
+**Release 1 is done when**, on staging: a new account learns from its first chat with nobody doing anything; a deploy brings all lanes back by itself; a planted blocked account repairs itself while a second one keeps learning; each planted problem shows on the Admin page; the Memory page sits still during updates.
+
+---
+
+## 6. Release 2: Old system gone
+
+Starts after P7. Before that, the Tester and the old banks still need the code being removed. Expect more conflicts than `legacy.md` lists, because Release 1 changes some of the same files.
+
+| Wave | In parallel |
+|---|---|
+| 1 | T13 judge and consolidation · T14 retention gaps · T15 Memory page dialogs |
+| 2 | T16 old projection and migration tools |
+| 3 | T17 free live data from old rows |
+| 4 | T18 imported history, migration code |
+| 5 | T19 labels, old bank configurations |
+| 6 | T20 last states, columns, triggers |
+| 7 | T21 words, docs, Fallow · T22 end to end · then the two reviewers |
+
+Every task runs its own unit tests, and `npm run check` must be clean at each merge.
+
+**T13. Remove the judge, nightly consolidation and their settings**
+- *Owns:* `memory-judge/`, `memory-consolidation/`, `memory-recuration.ts`, `memory-control-model.ts`, their importers under `chat-turn/`, `env.ts`, `config-store.ts`, the admin settings registry and AI tasks page, `i18n/settings.ts`, `local-helper-provider.ts`.
+- *Do:* cherry-pick `bee06b630`, then `fc871334e`. Move shared helpers out of `memory-control-model.ts` before deleting it. In `context-selection.ts` **keep main's `allowPersonalData === false` guards; they protect privacy.**
+- *Tests:* chat, streaming, conversation, settings-admin, login specs.
+
+**T14. Close the retention gaps** (the upgrade plan's tasks 1.1 to 1.6)
+- *Owns:* `deploy/hindsight/**`, `mp/hindsight-client.ts`, the cleanup branch of `mp/delivery-runner.ts`, `mp/bank-repair.ts`.
+- *Tests:* as written there, plus: a set-aside chat's operation row goes too.
+
+**T15. The Memory page as dialogs** (the upgrade plan's M3 and M4)
+- *Owns:* every Memory file in `src/routes/(app)/knowledge/_components/`, `i18n/knowledge.ts`, the Guide entry and drawing, `memory-replacement.spec.ts`, `memory-subjects.spec.ts`. It also deletes `MemoryList.svelte`, `MemoryQuarantineReview.svelte` and the old-system notices, so nobody else edits this page.
+
+| Today | Becomes |
+|---|---|
+| Entry: a page of four cards | One dialog, a sheet on a phone |
+| Edit: its own page | The same dialog, switched to editing |
+| Add: its own page, "Save changes" | A small dialog, "Add" |
+| Remove: its own page | A confirmation dialog |
+
+- *Tests:* unsaved text, an entry changed meanwhile, and "we don't know if that saved" still work inside the dialog; a search link opens the entry over the list; both languages, light and dark, phone and desktop.
+
+**T16. Remove the old projection and the migration tools** (after T13)
+- *Owns:* the files in `8cebd728e`, `1f43756fc`, `c73548b39`, `a3f577bfd`, cherry-picked in that order.
+- *Do:* re-export `countVisiblePersonalMemory`. Do not take the branch's other commits.
+- *Tests:* knowledge, home and chat specs.
+
+**T17. Free live data from old rows** (after T16) (**high risk**)
+- *Owns:* migration 153, `schema.ts`, journal, `prepare-db.ts`, `account-lifecycle/user-scoped-tables.ts`, the owner's data export, `mp/revisions.ts`, `mp/publication.ts`, `memory-context/policy-screening.ts`, `mp/quarantine-policy.ts`.
+- *Do:* 29 accepted memories are checked against old tables on every use (`assertAuthoredMigrationSourceCurrent`, `verifiedMigrationAuthoredWording`). The migration picks accepted sources whose context names a `legacyItemId` or `legacyReviewResolutionId`, sets the exact-wording mark where the old row says the person edited it, and removes the two references. Check first whether any stored hash covers the context. Then the code reads only the new places. Forgotten statements (decision 5) go into their own table, which account deletion and Clear Memory must also empty and the export must include. Release 1's code must still work with the migration applied.
+- *Tests:* on a synthetic database with every kind of old row: same visible memories, wording and hidden chats before and after, with the old tables emptied.
+
+**T18. Replace the imported-history rule, delete the migration code** (after T14, T15, T17) (**high risk**)
+- *Owns:* `mp/imported-history.ts`, `mp/migration*.ts`, `mp/quarantine*.ts` with its route and hook, `mp/delivery-runner.ts`, `mp/delivery-job.ts`, `migration.integration.test.ts`.
+- *Do:* `inspectMemoryMigration` still decides which imported ChatGPT messages enter Memory. Write a small native version giving the same answer, including the text match against forgotten statements from T17's table (`knownQuarantineWithdrawal`). Run old and new side by side on every existing test case, then switch. First move `initializeNewMemoryAccount`, `setMemoryEnabled` and `accountFor` to live files (`legacy.md` 3a). Then delete the rest (3b, 3c).
+- *Tests:* imported history, delivery, publication, ChatGPT import; the authored-publication cases move out of the migration test before it goes.
+
+**T19. Remove the label tools and bank configurations 1 and 2** (after T18)
+- *Owns:* `mp/label-*.ts`, `mp/fact-classifier.ts`, `mp/labels-verified.ts`, `mp/bank-config-restore.ts`, `mp/bank-configuration.ts`, `mp/contracts.ts`, their scripts.
+- *Do:* put configuration 3's text in one place first. After this there is no way back to a release that knows only configuration 2.
+
+**T20. Remove the last states** (after T19)
+- *Owns:* migration 154, `schema.ts`, journal, `prepare-db.ts`, `account-lifecycle/**` lists, every reader of `authority` and `memory_migration_excluded` (`legacy.md` 3e).
+- *Do:* stop reading **and declaring** everything migration 155 will drop. Drizzle names every declared column in each read, so a leftover declaration would break sign-in while Release 3 deploys.
+- *Tests:* Release 2 runs against a database that already has 155 applied (a draft of it is written here); Release 1's code gives Memory to an account Release 2 created.
+
+**T21. Unused words, docs, `.fallowrc.json`, the dead admin settings rows.** Fallow keeps one known cycle.
+
+**T22. End to end:** knowledge, memory and settings specs; a ChatGPT import; account deletion; Clear Memory.
+
+**Release 2 is done when** a search for the judge, consolidation pipeline, projection, migration, quarantine, `legacy` and `preparing` finds only database history and docs, and one account's memories are the same before and after on a synthetic copy.
+
+---
+
+## 7. Release 3: Old tables dropped
+
+- **T23.** Migration 155 drops the tables with no reader left (`legacy.md` 3d), `authority`, `memory_migration_excluded`, `home_memory_review_dismissed_at`, and 154's trigger. *Owns:* the migration, journal, `prepare-db.ts`, `seed-campaign-data.ts`. Release 2 must already serve against it (T20's test), because it keeps running during the deploy, and an automatic rollback does not restore the database.
+
+---
+
+## 8. The engine upgrade, afterwards
+
+The upgrade plan's Phases 2 to 5, unchanged, once Release 2 is stable. Two corrections: "re-pin any scoped workers" disappears, and pausing delivery means switching Memory's worker off in Administration. Starting it only then means a problem has one possible cause, not two.
+
+---
+
+## 9. Production steps
+
+Before every write: a paired backup (app database, Hindsight database, secrets) no older than four hours. Every tool runs dry first and its counts come to you. Reads are ids, counts, states and times only.
+
+| Step | What | If it goes wrong |
+|---|---|---|
+| **P0** | **Staging, one-time setup.** ai.dev has no Memory today. Connect it to the spare engine on the same server with its own keys, **never production's**. First check whether that engine shares the graphics card's queue with production | Remove the settings |
+| **P1** | Release 1 on staging. Plant problems, watch repair and the Admin page. Measure chat while a large account learns: this decides whether decision 1 holds | Do not go on |
+| **P2** | Deploy Release 1 to production, app worker still off. The seven old workers stop by themselves, as at every deploy. Check that the app has every setting the old workers had. Refresh the server's own copy of the deploy script once | Normal rollback |
+| **P3** | Run "settle dead": 27 jobs plus account 2's leftover one | Nothing was ever sent, so nothing is lost |
+| **P4** | **Tester fresh start.** Before the workers move: the app's worker would otherwise send its 6 old chats | From the backup |
+| **P5** | **Move the workers.** Disable the seven units. Pause every lane. Set the worker switch on, remove the new-accounts `false`, restart the app. Resume one account first and watch one chat being learned, then the others one by one | Switch off in Administration at once, no restart. Clear that switch again afterwards: it beats the server's setting and would outlast the next deploy |
+| **P6** | **Retry everything stuck.** Resuming account 2 lets the self-repair retry its blocking chat and then its 35, oldest first. Then "retry failed" for account 8's 23 and the single failures no repair picks up. Recount before starting. Done when every failed message is learned, withdrawn, or listed with its reason | The chat is set aside; the others continue |
+| **P7** | Upgrade the 12 old banks, then watch a few days | Banks keep working on the old configuration |
+| **P8** | Deploy Release 2, staging first. After it the seven old units cannot return | Rollback works: no table is gone |
+| **P9** | Privacy repairs: the missing database rule in 9 schemas, 249 leftover message copies (permanent), 30-day limit. Explain the ninth schema, which has no account, before touching it | Permanent; counts shown first |
+| **P10** | Backup, then deploy Release 3 | **Cannot be undone** except from the backup |
+| **P11** | Delete the seven units, permits, dispatcher and re-pin script | Kept in the backup |
+
+**Success after P6:** no account blocked, no failed message without a reason on the Admin page, and account 2's "last learned" is current.
+
+---
+
+## 10. Risks
+
+| Risk | Guard |
+|---|---|
+| Memory work slows chat | Measured in P1 before production; the same lanes can move into a separate service |
+| Self-repair deletes too much | Only unpublished chats, only after one more try, never for an outage, never a person's note, stops after three in a day, tested with a crash at each step |
+| Late retries refused for their date | Oldest first, before the account's newer chats |
+| Two workers during the move | Claims are atomic and limits are counted in the database; the old worker also refuses to run when the app's is on |
+| Removing old code changes someone's memories | T17 and T18 compare before and after on the same data |
+| The large removal hides a mistake | Three releases, one merge at a time, two reviewers who wrote none of it |
+
+**Not proven yet:** what first failed on accounts 3 and 8 (T1, T2); chat smoothness with memory in the same process (P1); whether staging's engine shares production's queue (P0); why there are nine schemas for eight accounts (P9).
+
+---
+
+## 11. The independent judge
+
+A fresh agent that had not written any of this read the plan against the deployed code, the engine's source and the old branch, in three passes. It also tried the T2 change in a scratch copy and ran the memory integration tests. **Final verdict: approve with changes, no blocker left.** The last three changes are its own wording, put in as written; it stated that with them it has no open blocker or major finding.
+
+| First pass: 5 blockers, 8 major | Change |
+|---|---|
+| Switching the workers on would have sent the Tester's old chats | Tester fresh start moved before the workers (P4) |
+| A refused merge would hide an edited memory and block later chats | Frozen wording lets go (T2); a refused chat is set aside at once (T7) |
+| Non-retryable failures had no way to be retried | `reopenChatDelivery`, used by the Admin page and a tool (T7, T11) |
+| A set-aside chat would later have been "learned" with no facts | New operation id, written out in T7 |
+| T2's check could not run where it was placed | T2 rewritten, and much smaller |
+| Hindsight can regroup edited memories with no new chat | Second part of T2 |
+| Self-repair would have deadlocked, lost its trigger, or set aside account 2's good chat | T7 redesigned as a coordinator plus a small job |
+| Two tasks needed the same file | Waves reordered |
+| Release 3 could have broken sign-in while deploying; going back from Release 2 would have cost new accounts their Memory | T20 and migration 154 |
+| Release 2's briefs were too thin | Files and tests added, and a second review before it starts |
+
+| Second pass: 1 blocker, 4 major | Change |
+|---|---|
+| The order rule could hold back the very chat that unblocks the account | Applies only to unsent chats, never to the blocker |
+| Deleting the old wording rule loses exact words without a merge | Kept for display only, never refuses |
+| A short outage would have set good chats aside | Outages never count |
+| A refused regrouping would have set aside one innocent chat after another | Regrouping is let go; late chats get the normal check |
+| The coordinator could not remember its own tries, and had dead ends | Exact conditions, a stored field, and a way out for each case |
+
+| Third pass: 3 major | Change |
+|---|---|
+| The coordinator's rows overlapped, and one could retry a crashing job for ever | Rows have an order and limits |
+| An edited memory nothing cites any more would still block innocent chats | Case (c) in T2 |
+| The check for late chats would have let an older message undo a newer edit | A separate late-chat check in T2 |
