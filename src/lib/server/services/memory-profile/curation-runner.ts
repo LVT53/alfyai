@@ -180,14 +180,23 @@ async function checkCandidate(
 	// and another edited memory Hindsight stopped citing still is.
 	const { bank, memories, prepared } = db.transaction((tx) => {
 		const bank = actionFence(tx, ctx);
+		const excluded = unpublishableEvidence(
+			tx,
+			bank,
+			ctx.row.actionId ?? undefined,
+		);
+		// A message sent again unchanged carries its withdrawn owners' facts.
+		const refused = excludedNativeEvidence(
+			tx,
+			bank,
+			ctx.row.actionId ?? undefined,
+		).sourceIds;
+		for (const id of sourceIds)
+			if (!refused.has(id)) excluded.sourceIds.delete(id);
 		return {
 			bank,
 			...withAcceptedEdits(tx, bank, candidate.memories, {
-				excluded: excludedNativeEvidence(
-					tx,
-					bank,
-					ctx.row.actionId ?? undefined,
-				),
+				excluded,
 				// Putting an edit back changes nothing: what was shown stays so.
 				changedSourceIds: edit.restorePrevious ? undefined : sourceIds,
 			}),

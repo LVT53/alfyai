@@ -829,9 +829,13 @@ describe("a memory the person edited, once Hindsight changed what shows it", () 
 });
 
 describe("an Edit whose attempt fails with a plain error", () => {
-	/** Edits the kayak to orange, failing the first `failures` final checks' attempts with `fail`. */
-	async function editing(fail: (f: Awaited<ReturnType<typeof setup>>) => void) {
+	/** Edits the kayak to orange; `atCheck` runs whenever its final check is asked. */
+	async function editing(
+		atCheck: (f: Awaited<ReturnType<typeof setup>>) => void,
+		before?: (f: Awaited<ReturnType<typeof setup>>) => void,
+	) {
 		const f = await setup();
+		before?.(f);
 		f.model.mockImplementation(async (_prompt, input) => {
 			const payload = input as Partial<Payload> & {
 				edit_plan?: { replace: string[] };
@@ -843,7 +847,7 @@ describe("an Edit whose attempt fails with a plain error", () => {
 			if (!payload.displayed_observations) return valid;
 			if (!payload.edit_plan.replace.length)
 				return keepsEverything(payload as Payload);
-			fail(f);
+			atCheck(f);
 			return valid;
 		});
 		return {
@@ -868,6 +872,36 @@ describe("an Edit whose attempt fails with a plain error", () => {
 			if (failures-- > 0) moveOn(f);
 		});
 		expect(operation).toMatchObject({ status: "applied" });
+		expect(f.shown()).toEqual(["Has a garden", "The kayak is orange"]);
+	});
+
+	it("is not judged on a withdrawn chat Hindsight still holds, nor shows it", async () => {
+		const judged: string[] = [];
+		const { f, operation } = await editing(
+			(f) => {
+				const [, payload] = f.model.mock.calls.at(-1) ?? [];
+				judged.push(
+					...(payload as Payload).displayed_observations.map(
+						({ text }) => text,
+					),
+				);
+			},
+			(f) => {
+				const oar = f.learned("oar", "Owns an oar", NEWER);
+				f.hindsight.observations.push({
+					id: "o-oar",
+					text: "Owns an oar",
+					facts: ["oar"],
+				});
+				f.db
+					.update(f.s.memorySourceRevisions)
+					.set({ state: "revoked" })
+					.where(eq(f.s.memorySourceRevisions.id, oar.id))
+					.run();
+			},
+		);
+		expect(operation).toMatchObject({ status: "applied" });
+		expect(judged).toEqual(["The kayak is orange"]);
 		expect(f.shown()).toEqual(["Has a garden", "The kayak is orange"]);
 	});
 
