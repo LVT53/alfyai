@@ -32,8 +32,10 @@ export type MemoryAccountState = (typeof MEMORY_ACCOUNT_STATES)[number];
 
 /** Why, where a state has more than one cause. */
 export type MemoryAccountReason =
-	/** `needs_look`: held up by a note, an Edit or a repair that must not be deleted. */
+	/** `needs_look`: held up by a note, an Edit or a chat that must not be deleted. */
 	| "blocked_for_good"
+	/** `needs_look`: a change touched too much, and the app closed the bank for good. */
+	| "bank_closed"
 	/** `needs_look`: repair set three chats aside within a day and stopped. */
 	| "repeated_set_asides"
 	/** `needs_look`: something the person deleted may still be in Hindsight. */

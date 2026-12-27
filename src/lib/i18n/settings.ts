@@ -2380,6 +2380,8 @@ const settingsDict = {
 			"Nothing is waiting and nothing has failed.",
 		"admin.memoryHealth.reason.blockedForGood":
 			"Something in this person's Memory did not end properly in Hindsight, often a memory they added or changed, and newer messages may be waiting behind it. The app leaves it alone, because clearing it away could delete the person's own words.",
+		"admin.memoryHealth.reason.bankClosed":
+			"A change or a deletion touched more of this person's Memory than the app can redo safely, so it closed that part. Alfy neither uses it nor adds to it. Nothing on this page can open it again.",
 		"admin.memoryHealth.reason.repeatedSetAsides":
 			"Three messages were left out within a day, so the app stopped repairing by itself. The cause is probably bigger than a single message.",
 		"admin.memoryHealth.reason.deletionFailed":
@@ -4933,6 +4935,8 @@ const settingsDict = {
 			"Semmi sem vár, és semmi sem hiúsult meg.",
 		"admin.memoryHealth.reason.blockedForGood":
 			"Valami nem fejeződött be rendesen a Hindsightban, gyakran egy hozzáadott vagy módosított emlék, és lehet, hogy újabb üzenetek várnak miatta. Az alkalmazás nem nyúl hozzá, mert azzal a felhasználó saját szavait törölhetné.",
+		"admin.memoryHealth.reason.bankClosed":
+			"Egy módosítás vagy törlés a felhasználó memóriájából többet érintett, mint amennyit az alkalmazás biztonságosan újra tud dolgozni, ezért azt a részt lezárta. Alfy nem használja, és nem is bővíti. Ezen az oldalon semmivel sem lehet újra megnyitni.",
 		"admin.memoryHealth.reason.repeatedSetAsides":
 			"Egy napon belül három üzenet maradt ki, ezért az alkalmazás abbahagyta az automatikus javítást. A baj valószínűleg nem egyetlen üzenettel van.",
 		"admin.memoryHealth.reason.deletionFailed":

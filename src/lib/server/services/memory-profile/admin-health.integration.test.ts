@@ -23,7 +23,7 @@ let settings: Record<string, unknown>;
 
 beforeEach(async () => {
 	h = await bootEngine("memory-admin-health");
-	vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+	vi.useFakeTimers({ toFake: ["Date"], now: NOW.getTime() - 24 * HOUR * 1000 });
 	settings = { hindsightWorkerEnabled: true, hindsightRestoreHold: false };
 	const config = await import("$lib/server/config-store");
 	const base = config.getConfig();
@@ -31,6 +31,9 @@ beforeEach(async () => {
 		...base,
 		...settings,
 	}));
+	// The worker has been on for a day.
+	(await import("./worker-lanes")).memoryDeliveryEnabled();
+	vi.setSystemTime(NOW);
 });
 afterEach(() => {
 	vi.useRealTimers();
@@ -57,12 +60,16 @@ interface AccountSpec {
 	/** Seconds since the worker was seen; null: never. */
 	seen?: number | null;
 	paused?: number;
+	/** Seconds since its lane opened: made, resumed, or seen again after a break. */
+	served?: number;
 	/** The worker's switch. */
 	workerOff?: boolean;
 	madeAgo?: number;
 	jobs?: JobSpec[];
 	/** Chats repair set aside, seconds ago. */
 	setAsides?: number[];
+	/** What became of those chats since. Default: still set aside. */
+	setAsideNow?: JobSpec;
 }
 interface JobSpec {
 	/** Default `source`, a chat. */
@@ -132,6 +139,7 @@ function account(userId: string, spec: AccountSpec = {}): string {
 			release: seen === null ? null : "1bcb4ba69",
 			seen_at: seen === null ? null : now - seen,
 			paused_at: spec.paused === undefined ? null : now - spec.paused,
+			updated_at: now - (spec.served ?? spec.paused ?? 30 * 24 * HOUR),
 		});
 	insert("memory_banks", {
 		id: `bank-${userId}`,
@@ -141,12 +149,22 @@ function account(userId: string, spec: AccountSpec = {}): string {
 	});
 	for (const job of spec.jobs ?? []) addJob(userId, job);
 	for (const ago of spec.setAsides ?? []) {
-		addJob(userId, {
+		const chat = addJob(
+			userId,
+			spec.setAsideNow ?? failedChat({ sent: false, resent: true, ended: ago }),
+		);
+		const repair = addJob(userId, {
 			kind: "bank_repair",
 			status: "succeeded",
 			ended: ago,
 			settled: true,
 		});
+		h.fixture.sqlite
+			.prepare(
+				`UPDATE memory_delivery_jobs SET request_id = 'bank-repair:' ||
+					(SELECT source_id FROM memory_delivery_jobs WHERE id = ?) || ':0' WHERE id = ?`,
+			)
+			.run(chat, repair);
 	}
 	return userId;
 }
@@ -359,6 +377,23 @@ const CASES: Case[] = [
 		{ state: "needs_look", reason: "repeated_set_asides", since: HOUR },
 	],
 	[
+		"a fourth chat to set aside, with three learned since",
+		{
+			setAsides: [HOUR, 5 * HOUR, 23 * HOUR],
+			setAsideNow: { status: "succeeded", source: "accepted", ended: HOUR },
+			jobs: [failedChat({ repairTry: 1, ended: MIN })],
+		},
+		{ state: "needs_look", reason: "repeated_set_asides", since: HOUR },
+	],
+	[
+		"three set-asides in a day, all taken up by a Retry since",
+		{
+			setAsides: [HOUR, 5 * HOUR, 23 * HOUR],
+			setAsideNow: { resent: true, attempts: 3, made: 9 * HOUR, touched: MIN },
+		},
+		{ state: "waiting", since: 9 * HOUR },
+	],
+	[
 		"a deleted chat that could not be taken out",
 		{
 			jobs: [
@@ -439,6 +474,32 @@ const CASES: Case[] = [
 			],
 		},
 		{ state: "waiting", since: 3 * HOUR },
+	],
+	[
+		"the same, resumed a minute ago after a pause of days",
+		{ served: MIN, jobs: [{ made: 50 * HOUR }] },
+		{ state: "waiting", since: 50 * HOUR },
+	],
+	[
+		"the same, resumed over two hours ago",
+		{ served: 2.5 * HOUR, jobs: [{ made: 50 * HOUR }] },
+		{ state: "stuck", reason: "waiting_too_long", since: 2.5 * HOUR },
+	],
+	[
+		"a failed chat that holds the bank, with a queue behind it",
+		{ jobs: [failedChat(), { made: 4 * HOUR }] },
+		{ state: "failed", reason: "blocked", since: 3 * HOUR },
+	],
+	[
+		"the same, with a deletion that nothing takes up either",
+		{
+			jobs: [
+				failedChat(),
+				{ made: 4 * HOUR },
+				{ kind: "source_cleanup", source: "revoked", made: 4 * HOUR },
+			],
+		},
+		{ state: "stuck", reason: "waiting_too_long", since: 3 * HOUR },
 	],
 	[
 		"an old job reopened a minute ago",
@@ -546,6 +607,11 @@ const CASES: Case[] = [
 			],
 		},
 		{ state: "repairing", since: HOUR },
+	],
+	[
+		"what self-repair takes up, resumed a minute ago after a long pause",
+		{ served: MIN, jobs: [failedChat({ ended: 50 * HOUR })] },
+		{ state: "repairing", since: 50 * HOUR },
 	],
 	[
 		"an outage of a few minutes",
@@ -706,6 +772,55 @@ describe("an account's state", () => {
 		settings.hindsightWorkerEnabled = false;
 		account(h.userId, { seen: 9 * HOUR, jobs: [{ made: 5 * HOUR }] });
 		expect((await shown(h.userId)).state).toBe("waiting");
+	});
+
+	it("gives a worker that was just switched on, or started again, its time", async () => {
+		settings.hindsightWorkerEnabled = false;
+		account(h.userId, {
+			seen: 72 * HOUR,
+			jobs: [{ made: 60 * HOUR }, failedChat({ ended: 50 * HOUR })],
+		});
+		account("off", {
+			seen: 72 * HOUR,
+			off: 70 * HOUR,
+			jobs: [{ kind: "source_cleanup", source: "revoked", made: 60 * HOUR }],
+		});
+		const { touchLanes } = await import("./worker-lanes");
+		const later = (seconds: number) =>
+			vi.setSystemTime(NOW.getTime() + seconds * 1000);
+		const states = async () => [
+			(await shown(h.userId)).state,
+			(await shown("off")).state,
+		];
+		expect(await states()).toEqual(["failed", "off"]);
+		settings.hindsightWorkerEnabled = true;
+		// Before its first tick, and after.
+		expect(await states()).toEqual(["repairing", "off"]);
+		later(20);
+		touchLanes("memory:host:43:0c4b");
+		expect(await states()).toEqual(["repairing", "off"]);
+		// It is there, but nothing moves.
+		for (let seconds = 50; seconds < 2.2 * HOUR; seconds += 60) {
+			later(seconds);
+			touchLanes("memory:host:43:0c4b");
+		}
+		expect(await states()).toEqual(["failed", "stuck"]);
+		expect((await shown("off")).since).toBe(
+			new Date(NOW.getTime() + 20_000).toISOString(),
+		);
+	});
+
+	it("still says that a worker which never comes is missing", async () => {
+		settings.hindsightWorkerEnabled = false;
+		account(h.userId, { seen: 72 * HOUR });
+		await shown(h.userId);
+		settings.hindsightWorkerEnabled = true;
+		await shown(h.userId);
+		vi.setSystemTime(NOW.getTime() + 4 * MIN * 1000);
+		expect(await shown(h.userId)).toMatchObject({
+			state: "worker_missing",
+			since: at(72 * HOUR),
+		});
 	});
 
 	it("does not call a queue stuck while a deploy drains", async () => {
@@ -1299,7 +1414,7 @@ describe("what the actions do", () => {
 		h.fixture.sqlite.exec("UPDATE memory_banks SET status = 'repair_blocked'");
 		expect(await shown(h.userId)).toMatchObject({
 			state: "needs_look",
-			reason: "blocked_for_good",
+			reason: "bank_closed",
 			since: null,
 		});
 	});
