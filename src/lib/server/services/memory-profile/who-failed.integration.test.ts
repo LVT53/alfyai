@@ -99,6 +99,7 @@ describe("Hindsight answers without its model", () => {
 			goesOn: [chat.jobId],
 		});
 
+		vi.setSystemTime(Date.now() + 5_000);
 		// One that left nothing may never have reached the model.
 		const silent = await said("hello", "2026-12-02T10:00:00Z");
 		f.hindsight.silent.add(silent.id);
