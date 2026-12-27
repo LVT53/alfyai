@@ -104,6 +104,26 @@ async function get(
 	});
 }
 
+async function act(
+	body: unknown,
+	user: User = ADMIN,
+	userId = "user-1",
+): Promise<Response> {
+	const { POST } = await import("./[userId]/actions/+server");
+	const url = new URL(
+		`http://localhost/api/admin/memory-health/${userId}/actions`,
+	);
+	return POST({
+		locals: { user },
+		params: { userId },
+		request: new Request(url, {
+			method: "POST",
+			body: typeof body === "string" ? body : JSON.stringify(body),
+		}),
+		url,
+	} as unknown as Parameters<typeof POST>[0]);
+}
+
 const run = (statement: string, ...values: unknown[]) =>
 	h.fixture.sqlite.prepare(statement).run(...values);
 
@@ -235,6 +255,101 @@ describe("what the routes answer", () => {
 	);
 });
 
+describe("what an administrator may do", () => {
+	it("acts, answers with the account as it is now, and records who did it", async () => {
+		seedAccount();
+		const before = await (await get("account")).json();
+		const response = await act({ action: "retry" });
+		expect(response.status).toBe(200);
+		expect(response.headers.get("cache-control")).toBe(NO_STORE);
+		const answer = await response.json();
+		expect(answer).toMatchObject({
+			action: "retry",
+			affected: before.account.actions.retry,
+		});
+		expect(answer.affected).toBeGreaterThan(0);
+		const { generatedAt: _, ...now } = await (await get("account")).json();
+		expect(answer.detail).toEqual(now);
+		expect(logs).toEqual([
+			`"[MEMORY] Administration action" ${JSON.stringify({
+				adminId: "admin-1",
+				userId: "user-1",
+				action: "retry",
+				affected: answer.affected,
+			})}`,
+		]);
+	});
+
+	it.each([
+		["not JSON", "{"],
+		["no object", '"retry"'],
+		["a list", ["retry"]],
+		["nothing", null],
+		["an unknown action", { action: "erase" }],
+		["an inherited name", { action: "toString" }],
+		["more than the action", { action: "retry", jobId: "source-failed" }],
+	])("refuses a body that is %s, and does nothing", async (_name, body) => {
+		seedAccount();
+		const response = await act(body);
+		expect(response.status).toBe(400);
+		expect(response.headers.get("cache-control")).toBe(NO_STORE);
+		expect(await response.text()).not.toContain("erase");
+		expect(
+			app
+				.prepare(
+					"SELECT count(*) AS n FROM memory_delivery_jobs WHERE status = 'failed'",
+				)
+				.get(),
+		).toEqual({ n: 7 });
+		expect(logs).toEqual([]);
+	});
+
+	it("is for administrators alone, whatever they ask", async () => {
+		seedAccount();
+		const body = { action: "pause" };
+		await expect(
+			act(body, { id: "user-1", role: "user" }),
+		).rejects.toMatchObject({ status: 403 });
+		await expect(act(body, null)).rejects.toMatchObject({ status: 302 });
+		expect(
+			app.prepare("SELECT paused_at AS at FROM memory_worker_lanes").get(),
+		).toEqual({ at: null });
+	});
+
+	it("knows no such account", async () => {
+		const response = await act({ action: "retry" }, ADMIN, "nobody");
+		expect(response.status).toBe(404);
+		expect(response.headers.get("cache-control")).toBe(NO_STORE);
+		expect(logs).toEqual([]);
+	});
+
+	it("never talks to Hindsight", async () => {
+		seedAccount();
+		h.fixture.seedUser("admin-1");
+		const { fetchPrivateMemory } = await import(
+			"$lib/server/services/memory-profile/private-endpoint"
+		);
+		for (const action of ["pause", "resume", "clear", "repair", "retry"])
+			expect((await act({ action })).status).toBe(200);
+		expect(fetchPrivateMemory).not.toHaveBeenCalled();
+	});
+
+	it("says that it failed without the error's words", async () => {
+		seedAccount();
+		vi.spyOn(
+			await import("$lib/server/services/memory-profile/worker-lanes"),
+			"readWorkerStatus",
+		).mockImplementation(() => {
+			throw new Error(MARKER);
+		});
+		const response = await act({ action: "retry" });
+		expect(response.status).toBe(500);
+		expect(await response.text()).not.toContain(MARKER);
+		expect(logs).toHaveLength(1);
+		expect(logs.join()).not.toContain(MARKER);
+	});
+});
+
 it("never shows or logs what stands in any text column", async () => {
 	seedAccount();
 	app.pragma("foreign_keys = OFF");
@@ -325,6 +440,23 @@ it("never shows or logs what stands in any text column", async () => {
 	expect(failed).toEqual([]);
 	expect([...seen]).toEqual([SHOWN]);
 	expect(logs).toEqual([]);
+
+	// An action may fail over a damaged row, but never quotes it.
+	for (const [table, column] of planted) {
+		if (!table.startsWith("memory_")) continue;
+		app.exec("BEGIN");
+		try {
+			app.exec(`UPDATE "${table}" SET "${column}" = ${words[0]}`);
+			for (const action of ["retry", "repair", "clear"]) {
+				const body = await (await act({ action })).text();
+				if (`${table}.${column}` !== SHOWN) expect(body).not.toContain(MARKER);
+			}
+		} finally {
+			app.exec("ROLLBACK");
+		}
+	}
+	expect(logs.join()).not.toContain(MARKER);
+	logs = [];
 
 	const hindsight = await get("hindsight");
 	expect(await hindsight.text()).not.toContain(MARKER);

@@ -2,7 +2,11 @@
 
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { MemoryAccountState } from "$lib/memory-health-types";
+import type {
+	MemoryAccountState,
+	MemoryHealthAction,
+	MemoryHealthActionResponse,
+} from "$lib/memory-health-types";
 import { MEMORY_ACCOUNT_STATES } from "$lib/memory-health-types";
 import { bootEngine, type EngineHarness } from "../jobs/testing/harness";
 
@@ -53,6 +57,8 @@ interface AccountSpec {
 	/** Seconds since the worker was seen; null: never. */
 	seen?: number | null;
 	paused?: number;
+	/** The worker's switch. */
+	workerOff?: boolean;
 	madeAgo?: number;
 	jobs?: JobSpec[];
 	/** Chats repair set aside, seconds ago. */
@@ -65,6 +71,8 @@ interface JobSpec {
 	code?: string;
 	action?: "add" | "edit" | "remove";
 	cleanupPending?: boolean;
+	/** The action's saved plan. */
+	intent?: object;
 	/** The message's state, or `gone`. Default `pending` for a chat. */
 	source?: string;
 	sent?: boolean;
@@ -72,11 +80,15 @@ interface JobSpec {
 	consent?: number;
 	epoch?: number;
 	repairTry?: unknown;
+	/** How often it was reopened because Hindsight was out of reach. */
+	outages?: number;
+	retryable?: boolean;
 	/** A repair that did set its chat aside. */
 	settled?: boolean;
 	/** A sent, unpublished note or replacement is held for it. */
 	holds?: "note" | "replacement";
 	/** Seconds ago. */
+	said?: number;
 	made?: number;
 	touched?: number;
 	ended?: number;
@@ -90,6 +102,7 @@ interface JobSpec {
 function account(userId: string, spec: AccountSpec = {}): string {
 	if (userId !== h.userId) h.fixture.seedUser(userId);
 	const { authority = "hindsight", seen = 10 } = spec;
+	if (spec.workerOff) settings.hindsightWorkerEnabled = false;
 	if (authority !== "none")
 		insert("memory_accounts", {
 			user_id: userId,
@@ -147,6 +160,8 @@ function addSource(
 		sent?: boolean;
 		context?: string;
 		consent?: number;
+		epoch?: number;
+		said?: number;
 	},
 ): string {
 	const id = randomUUID();
@@ -154,13 +169,13 @@ function addSource(
 		id,
 		bank_id: bankId,
 		user_id: userId,
-		epoch: 1,
+		epoch: row.epoch ?? 1,
 		event_id: row.event,
 		lineage_id: id,
 		text: "Synthetic",
 		context: row.context ?? "",
 		text_hash: "hash",
-		asserted_at: now,
+		asserted_at: now - (row.said ?? 0),
 		state: row.state,
 		native_submitted: row.sent ? 1 : 0,
 		control_revision: row.consent ?? 1,
@@ -184,6 +199,8 @@ function addJob(userId: string, job: JobSpec): string {
 						event: `message:${id}`,
 						sent: job.sent,
 						consent: job.consent,
+						epoch: job.epoch,
+						said: job.said,
 						context: job.resent
 							? JSON.stringify({ nativeRetainResentFrom: "operation" })
 							: "",
@@ -198,6 +215,7 @@ function addJob(userId: string, job: JobSpec): string {
 			request_id: actionId,
 			kind: job.action ?? "edit",
 			cleanup_pending: job.cleanupPending ? 1 : 0,
+			intent_json: JSON.stringify(job.intent ?? {}),
 		});
 	if (job.holds)
 		addSource(userId, bankId, {
@@ -213,6 +231,7 @@ function addJob(userId: string, job: JobSpec): string {
 		user_id: kind === "cleanup" ? `tenant-${userId}` : userId,
 		bank_id: bankId,
 		epoch: job.epoch ?? 1,
+		control_revision: job.consent ?? 1,
 		kind,
 		status,
 		source_id: sourceId,
@@ -220,9 +239,13 @@ function addJob(userId: string, job: JobSpec): string {
 		request_id: id,
 		error_code: job.code ?? null,
 		retry_state_json:
-			job.repairTry === undefined
+			job.repairTry === undefined && job.outages === undefined
 				? null
-				: JSON.stringify({ waits: 1, repair: { tried: job.repairTry } }),
+				: JSON.stringify({
+						waits: 1,
+						repair: { tried: job.repairTry, outages: job.outages },
+					}),
+		retryable: job.retryable ? 1 : 0,
 		cleanup_settled: job.settled ? 1 : 0,
 		attempt_count: job.attempts ?? (status === "queued" ? 0 : 1),
 		current_attempt_id: attemptId,
@@ -425,14 +448,50 @@ const CASES: Case[] = [
 
 	// Not learned.
 	[
-		"a chat that failed",
-		{ jobs: [failedChat(), failedChat({ ended: HOUR })] },
+		"a chat that failed, and hours later nothing took it up",
+		{ jobs: [failedChat(), failedChat({ ended: 2.5 * HOUR })] },
 		{ state: "failed", since: 3 * HOUR },
 	],
 	[
-		"chats behind one that could not be published",
-		{ jobs: [failedChat(), { status: "failed", code: BLOCKED, ended: HOUR }] },
+		"chats behind one that could not be published, the same",
+		{
+			jobs: [
+				failedChat(),
+				{ status: "failed", code: BLOCKED, ended: 2.5 * HOUR },
+			],
+		},
 		{ state: "failed", reason: "blocked", since: 3 * HOUR },
+	],
+	[
+		"a chat never sent that failed on its own account",
+		{ jobs: [{ status: "failed", code: "memory_edit_rejected", ended: MIN }] },
+		{ state: "failed", since: MIN },
+	],
+	[
+		"an outage of hours, though its chat is tried again every quarter hour",
+		{
+			jobs: [
+				failedChat({
+					code: "native_unavailable",
+					retryable: true,
+					outages: 12,
+					made: 3 * HOUR,
+					ended: MIN,
+				}),
+				{ status: "failed", code: BLOCKED, retryable: true, ended: MIN },
+			],
+		},
+		{ state: "failed", since: 3 * HOUR },
+	],
+	[
+		"the same, while the chat has its next try",
+		{ jobs: [{ sent: true, outages: 12, made: 3 * HOUR, touched: MIN }] },
+		{ state: "failed", since: 3 * HOUR },
+	],
+	[
+		"a chat that failed and a worker that is off",
+		{ workerOff: true, jobs: [failedChat({ ended: MIN })] },
+		{ state: "failed", since: MIN },
 	],
 	[
 		"a chat holding replacements before repair tried it again",
@@ -473,6 +532,45 @@ const CASES: Case[] = [
 	],
 
 	// Under way.
+	[
+		"a chat that failed just now, which self-repair sends once more",
+		{ jobs: [failedChat({ ended: MIN })] },
+		{ state: "repairing", since: MIN },
+	],
+	[
+		"chats behind one that could not be published, which it frees",
+		{
+			jobs: [
+				failedChat({ ended: HOUR }),
+				{ status: "failed", code: BLOCKED, ended: MIN },
+			],
+		},
+		{ state: "repairing", since: HOUR },
+	],
+	[
+		"an outage of a few minutes",
+		{
+			jobs: [
+				failedChat({
+					code: "native_unavailable",
+					retryable: true,
+					outages: 3,
+					ended: MIN,
+				}),
+			],
+		},
+		{ state: "repairing", since: MIN },
+	],
+	[
+		"a chat to be taken out, after its one more try",
+		{ jobs: [failedChat({ repairTry: 1, ended: MIN })] },
+		{ state: "repairing", since: MIN },
+	],
+	[
+		"what self-repair would take up, held by a pause",
+		{ paused: 5 * HOUR, jobs: [failedChat()] },
+		{ state: "paused", since: 5 * HOUR },
+	],
 	[
 		"a repair running, with the chats it is about still failed",
 		{
@@ -696,7 +794,7 @@ describe("counts, lanes and the overall numbers", () => {
 		account("blocked", {
 			jobs: [
 				failedChat(),
-				{ status: "failed", code: BLOCKED },
+				{ status: "failed", code: BLOCKED, ended: 3 * HOUR },
 				failedChat({ sent: false, resent: true }),
 			],
 		});
@@ -723,6 +821,7 @@ describe("counts, lanes and the overall numbers", () => {
 			failed: 2,
 			setAside: 1,
 		});
+		expect(report.accounts[0].counts).not.toHaveProperty("repairing");
 		expect(report.accounts[1]).toMatchObject({
 			name: null,
 			email: `${h.userId}@example.com`,
@@ -745,6 +844,25 @@ describe("counts, lanes and the overall numbers", () => {
 			worker: { on: true, restoreHold: false, draining: false },
 			deletedAccounts: { waiting: 1, failed: 1 },
 		});
+	});
+
+	it("counts what goes on by itself apart from what failed", async () => {
+		account(h.userId, {
+			jobs: [
+				failedChat({ ended: MIN }),
+				{ status: "failed", code: BLOCKED, ended: MIN },
+				{ status: "failed", code: "memory_edit_rejected", ended: MIN },
+			],
+		});
+		const { readMemoryHealth, readMemoryAccountHealth } = await health();
+		const counts = { waiting: 0, failed: 1, repairing: 2, setAside: 0 };
+		expect((await shown(h.userId)).counts).toEqual(counts);
+		expect(readMemoryHealth().overall).toMatchObject(counts);
+		expect(
+			readMemoryAccountHealth(h.userId)
+				?.problems.map(({ status }) => status)
+				.sort(),
+		).toEqual(["failed", "retrying", "retrying"]);
 	});
 
 	it("says that the worker is off or held", async () => {
@@ -867,15 +985,312 @@ describe("which actions apply", () => {
 		expect((await shown(h.userId)).actions).toEqual({ ...none, ...expected });
 	});
 
-	it("reads the same facts inside a write", async () => {
-		account(h.userId, { jobs: [failedChat(), { source: "gone" }] });
+	it("says of each job what it says of the account", async () => {
+		account(h.userId, {
+			jobs: [failedChat(), failedChat(), { source: "gone" }, {}],
+		});
+		const { readMemoryJobs } = await health();
+		const jobs = readMemoryJobs(h.userId);
+		const { actions } = await shown(h.userId);
+		expect(jobs.filter((job) => job.retryNow)).toHaveLength(actions.retry);
+		expect(jobs.filter((job) => job.repairNow)).toHaveLength(actions.repair);
+		expect(jobs.filter((job) => job.clearNow)).toHaveLength(actions.clear);
+		expect(actions).toMatchObject({ retry: 1, repair: 1, clear: 1 });
+	});
+});
+
+describe("what the actions do", () => {
+	const press = async (
+		action: MemoryHealthAction,
+		userId = h.userId,
+	): Promise<MemoryHealthActionResponse> => {
+		const { runMemoryHealthAction } = await import("./admin-health-actions");
+		const answer = await runMemoryHealthAction({ userId, action, by: "admin" });
+		if (!answer) throw new Error("no such account");
+		return answer;
+	};
+	const jobRows = () =>
+		h.fixture.sqlite
+			.prepare(
+				"SELECT id, status, error_code AS code, control_revision AS consent, retry_state_json AS state FROM memory_delivery_jobs",
+			)
+			.all() as {
+			id: string;
+			status: string;
+			code: string | null;
+			consent: number;
+			state: string | null;
+		}[];
+	const status = (id: string) => jobRows().find((row) => row.id === id)?.status;
+
+	/** One job of every kind there is a rule about, and what Retry does with it. */
+	function mixed() {
+		account(h.userId);
+		insert("projects", { id: "garden", user_id: h.userId, name: "Garden" });
+		insert("memory_banks", {
+			id: "bank-garden",
+			user_id: h.userId,
+			scope_key: "project:garden",
+			epoch: 1,
+		});
+		const add = (job: JobSpec) => addJob(h.userId, job);
+		const failedAction = (job: JobSpec): JobSpec => ({
+			kind: "action",
+			status: "failed",
+			...job,
+		});
+		return {
+			taken: {
+				erasedBank: add({ kind: "cleanup", status: "failed", epoch: 0 }),
+				withdrawnChat: add({
+					kind: "source_cleanup",
+					source: "revoked",
+					status: "failed",
+				}),
+				removal: add(failedAction({ action: "remove", cleanupPending: true })),
+				cancelledRemoval: add(
+					failedAction({
+						action: "remove",
+						cleanupPending: true,
+						status: "cancelled",
+						consent: 0,
+					}),
+				),
+				note: add(
+					failedAction({ action: "add", holds: "note", bank: "bank-garden" }),
+				),
+				halfDoneEdit: add(
+					failedAction({ cleanupPending: true, intent: { proposal: [] } }),
+				),
+				undoneEdit: add(
+					failedAction({
+						status: "cancelled",
+						consent: 0,
+						intent: { proposal: [], rollbackPending: true },
+					}),
+				),
+				firstSent: add(failedChat({ said: 9 })),
+				neverSent: add({ status: "failed", code: BLOCKED }),
+				setAside: add(failedChat({ sent: false, resent: true })),
+				refusedEdit: add({ status: "failed", code: "memory_edit_rejected" }),
+			},
+			byThemselves: { nextSent: add(failedChat({ said: 5 })) },
+			needRetry: {
+				alreadyTried: add(failedChat({ repairTry: 1 })),
+				// Behind the project bank's note.
+				refused: add(
+					failedChat({
+						bank: "bank-garden",
+						code: "memory_dependency_check_rejected",
+					}),
+				),
+				// Behind the half-done Edit.
+				refusedUnsent: add(
+					failedChat({ sent: false, code: "memory_dependency_check_rejected" }),
+				),
+			},
+			left: {
+				withdrawn: add(failedChat({ source: "revoked" })),
+				learned: add(failedChat({ source: "accepted" })),
+				beforeSwitchOff: add(failedChat({ consent: 0 })),
+				cancelledEdit: add(
+					failedAction({ status: "cancelled", holds: "replacement" }),
+				),
+				plainEdit: add(failedAction({})),
+				// It met the half-done one; its person starts it again.
+				editNotStarted: add(
+					failedAction({ code: "memory_curation_publication_held" }),
+				),
+				setup: add({ kind: "provision", status: "failed" }),
+				gone: add({ source: "gone" }),
+				queued: add({}),
+				learnedUnsent: add({ source: "accepted" }),
+			},
+		};
+	}
+
+	it("offers for Retry exactly what Retry takes up, whatever failed", async () => {
+		const jobs = mixed();
+		const { actions } = await shown(h.userId);
+		const { readMemoryAccountHealth } = await health();
+		const offered = readMemoryAccountHealth(h.userId)
+			?.problems.filter((problem) => problem.retryable)
+			.map((problem) => problem.jobId);
+		const before = new Map(jobRows().map((row) => [row.id, row.status]));
+
+		const answer = await press("retry");
+
+		const taken = jobRows()
+			.filter((row) => row.status !== before.get(row.id))
+			.map((row) => row.id);
+		expect(new Set(taken)).toEqual(new Set(Object.values(jobs.taken)));
+		expect(new Set(offered)).toEqual(new Set(taken));
+		expect(answer).toMatchObject({
+			action: "retry",
+			affected: taken.length,
+			later: {
+				byThemselves: Object.keys(jobs.byThemselves).length,
+				needRetry: Object.keys(jobs.needRetry).length,
+			},
+		});
+		expect(actions.retry).toBe(taken.length);
+		for (const id of taken)
+			expect(jobRows().find((row) => row.id === id)).toMatchObject({
+				status: "queued",
+				code: null,
+				state: expect.stringContaining('"waits":1'),
+			});
+		// Settings of before the last switch would refuse them again.
+		for (const id of [jobs.taken.cancelledRemoval, jobs.taken.undoneEdit])
+			expect(jobRows().find((row) => row.id === id)?.consent).toBe(1);
+		expect(answer.detail.account).toEqual(await shown(h.userId));
+
+		const after = jobRows();
+		expect(answer.detail.account.actions.retry).toBe(0);
+		expect(await press("retry")).toMatchObject({ affected: 0 });
+		expect(jobRows()).toEqual(after);
+	});
+
+	it("agrees with the verdict of each job, asked one by one", async () => {
+		const jobs = mixed();
 		const { db } = await import("$lib/server/db");
-		const rules = await health();
+		const rules = await import("./bank-repair-rules");
+		const retry = await import("./bank-retry-rules");
 		db.transaction((tx) => {
-			const [facts] = rules.readMemoryAccounts(tx, h.userId);
-			const jobs = rules.readMemoryJobs(h.userId, tx);
-			expect(jobs.filter((job) => rules.canRetry(facts, job))).toHaveLength(1);
-			expect(jobs.filter(rules.canClear)).toHaveLength(1);
+			const outlook = retry.readRepairOutlook(tx, h.userId);
+			const planned = new Set(outlook.retry.map(({ jobId }) => jobId));
+			// Only for want of its turn: the verdict of the job alone allows it,
+			// or says that an Edit comes first.
+			const later = new Set([...outlook.following, ...outlook.remaining]);
+			const behindEdit = new Set<string>();
+			for (const { id } of jobRows()) {
+				const ask = { userId: h.userId, jobId: id };
+				const verdicts = [
+					rules.chatReopenVerdict(tx, ask),
+					retry.ownerReopenVerdict(tx, ask),
+				];
+				if (verdicts.some((said) => !said.applies && said.why === "edit_first"))
+					behindEdit.add(id);
+				expect(
+					verdicts.some(({ applies }) => applies) || behindEdit.has(id),
+					id,
+				).toBe(planned.has(id) || later.has(id));
+			}
+			expect(behindEdit).toEqual(new Set([jobs.needRetry.refusedUnsent]));
+		});
+	});
+
+	it("repairs one chat for each bank, and clears only what is dead", async () => {
+		const jobs = mixed();
+		const { actions } = await shown(h.userId);
+		expect(actions).toMatchObject({ repair: 2, clear: 1 });
+
+		const cleared = await press("clear");
+		expect(cleared.affected).toBe(1);
+		expect(status(jobs.left.gone)).toBe("cancelled");
+		expect(status(jobs.left.queued)).toBe("queued");
+		expect((await press("clear")).affected).toBe(0);
+
+		const repaired = await press("repair");
+		expect(repaired.affected).toBe(2);
+		expect(repaired).not.toHaveProperty("later");
+		expect(
+			h.fixture.sqlite
+				.prepare(
+					"SELECT count(*) AS n FROM memory_delivery_jobs WHERE kind = 'bank_repair' AND status = 'queued'",
+				)
+				.get(),
+		).toEqual({ n: 2 });
+		expect(repaired.detail.account.actions.repair).toBe(0);
+		expect((await press("repair")).affected).toBe(0);
+	});
+
+	it("retries deletions while the person's Memory is off, and nothing else", async () => {
+		const jobs = mixed();
+		h.fixture.sqlite.exec("UPDATE users SET memory_enabled = 0");
+		expect((await shown(h.userId)).actions.retry).toBe(4);
+		const answer = await press("retry");
+		expect(answer.affected).toBe(4);
+		const { erasedBank, withdrawnChat, removal, cancelledRemoval, ...rest } =
+			jobs.taken;
+		for (const id of [erasedBank, withdrawnChat, removal, cancelledRemoval])
+			expect(status(id)).toBe("queued");
+		for (const id of Object.values(rest)) expect(status(id)).not.toBe("queued");
+	});
+
+	it("retries the cleanup of a Memory being deleted, and nothing for a stranger", async () => {
+		account("other", {
+			jobs: [{ kind: "cleanup", status: "failed", epoch: 0 }],
+		});
+		account(h.userId, {
+			lifecycle: "erasing",
+			jobs: [
+				{ kind: "cleanup", status: "failed", epoch: 0 },
+				{ kind: "source_cleanup", source: "revoked", status: "failed" },
+			],
+		});
+		expect((await shown(h.userId)).actions.retry).toBe(1);
+		expect((await press("retry")).affected).toBe(1);
+		expect((await shown("other")).actions.retry).toBe(1);
+	});
+
+	it("pauses and resumes the lane, never the person's Memory, and wakes the worker", async () => {
+		account(h.userId);
+		h.fixture.seedUser("admin");
+		const jobs = await import("../jobs");
+		const wake = vi.spyOn(jobs, "wake").mockImplementation(() => {});
+		const paused = await press("pause");
+		expect(paused).toMatchObject({
+			affected: 1,
+			detail: { account: { state: "paused", actions: { resume: true } } },
+		});
+		expect((await press("pause")).affected).toBe(0);
+		expect(
+			h.fixture.sqlite
+				.prepare("SELECT paused_by AS by FROM memory_worker_lanes")
+				.get(),
+		).toEqual({ by: "admin" });
+		expect(wake).not.toHaveBeenCalled();
+		expect(await press("resume")).toMatchObject({
+			affected: 1,
+			detail: { account: { state: "healthy" } },
+		});
+		expect(wake).toHaveBeenCalledTimes(1);
+		expect((await press("resume")).affected).toBe(0);
+		expect(wake).toHaveBeenCalledTimes(1);
+		expect(
+			h.fixture.sqlite
+				.prepare("SELECT memory_enabled AS on_ FROM users WHERE id = ?")
+				.get(h.userId),
+		).toEqual({ on_: 1 });
+	});
+
+	it("shows a failed repair no longer once its chat needs none", async () => {
+		account(h.userId);
+		const chat = addSource(h.userId, `bank-${h.userId}`, {
+			state: "accepted",
+			event: "message:chat",
+			sent: true,
+		});
+		const repair = addJob(h.userId, { kind: "bank_repair", status: "failed" });
+		const named = h.fixture.sqlite.prepare(
+			"UPDATE memory_delivery_jobs SET request_id = ? WHERE id = ?",
+		);
+		named.run(`bank-repair:${chat}:0`, repair);
+		expect((await shown(h.userId)).state).toBe("healthy");
+		h.fixture.sqlite.exec(
+			"UPDATE memory_source_revisions SET state = 'pending'",
+		);
+		expect((await shown(h.userId)).state).toBe("failed");
+	});
+
+	it("says that a bank a repair closed needs a look", async () => {
+		account(h.userId);
+		h.fixture.sqlite.exec("UPDATE memory_banks SET status = 'repair_blocked'");
+		expect(await shown(h.userId)).toMatchObject({
+			state: "needs_look",
+			reason: "blocked_for_good",
+			since: null,
 		});
 	});
 });
@@ -885,7 +1300,10 @@ describe("one account's problems", () => {
 		account("someone-else", { jobs: [failedChat()] });
 		account(h.userId);
 		const ids = {
-			chat: addJob(h.userId, failedChat({ attempts: 3, ended: 9 * HOUR })),
+			chat: addJob(
+				h.userId,
+				failedChat({ sent: false, attempts: 3, ended: 9 * HOUR }),
+			),
 			aside: addJob(
 				h.userId,
 				failedChat({ sent: false, resent: true, ended: 8 * HOUR }),
@@ -1004,14 +1422,14 @@ describe("one account's problems", () => {
 			"failed",
 			"unreachable",
 			"native_unavailable",
-			false,
+			true,
 		]);
 		expect(line(ids.cleanup)).toEqual([
 			"cleanup",
 			"failed",
 			"unknown",
 			null,
-			false,
+			true,
 		]);
 		expect(line(ids.repair)).toEqual([
 			"repair",
@@ -1074,7 +1492,7 @@ describe("one account's problems", () => {
 	});
 });
 
-it("reads 20 accounts and 20,000 jobs with a fixed handful of queries", async () => {
+it("reads 20 accounts and 20,000 jobs with a fixed number of queries for each bank that has failures", async () => {
 	const users = Array.from({ length: 20 }, (_, i) => account(`many-${i}`));
 	const states = [
 		"queued",
@@ -1109,12 +1527,14 @@ it("reads 20 accounts and 20,000 jobs with a fixed handful of queries", async ()
 	);
 	if (process.env.MEMORY_HEALTH_TIMINGS)
 		process.stdout.write(`${JSON.stringify({ runs, one })}\n`);
-	for (const run of runs) expect(run.queries).toBe(5);
-	for (const run of one) expect(run.queries).toBe(6);
-	// Generous: it takes about 30 ms on a quiet machine, and gates share theirs.
+	// Four of the accounts have 1,000 failures each, the others none.
+	for (const run of runs) expect(run.queries).toBeLessThan(7 + 4 * 45);
+	for (const run of one) expect(run.queries).toBeLessThan(9);
+	// Generous: it takes about 150 ms on a quiet machine (35 without a failure),
+	// and gates share theirs.
 	expect(Math.min(...runs.map((run) => run.ms))).toBeLessThan(1_500);
 	expect(readMemoryHealth().overall).toMatchObject({
 		waiting: 4_000,
-		failed: 4_000,
+		repairing: 4_000,
 	});
 }, 60_000);

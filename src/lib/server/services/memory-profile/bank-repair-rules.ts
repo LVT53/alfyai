@@ -35,6 +35,9 @@
 //                                   after a growing delay; once a chat was
 //                                   published again, all of them
 //
+// A chat refused for its content is not sent again while an Edit of the bank is
+// half done, by self-repair or by a person (`refusedBehindEdit`).
+//
 // While anything of the bank is on its way (a sent chat, a set-aside) the
 // answer is "wait". A note, a replacement of another job's repair, a dead Edit:
 // never touched, only listed (`readBankBlockers`).
@@ -102,6 +105,20 @@ function testDelayMs(times: number) {
 	return Math.min(360, 5 * 2 ** Math.min(times, 7)) * MINUTE_MS;
 }
 
+/**
+ * From this many reopenings on, Hindsight was out of reach for two hours or
+ * more: long enough for an administrator to hear of it.
+ */
+export const LONG_OUTAGE_REOPENS = reopensWithin(120 * MINUTE_MS, retryDelayMs);
+const LONG_TEST_REOPENS = reopensWithin(120 * MINUTE_MS, testDelayMs);
+
+/** How many reopenings it takes until their delays add up to `totalMs`. */
+function reopensWithin(totalMs: number, delay: (times: number) => number) {
+	let times = 0;
+	for (let spent = 0; spent < totalMs; times++) spent += delay(times);
+	return times;
+}
+
 function retryStateOf(job: Pick<Job, "retryState">) {
 	try {
 		return parseDeliveryRetryState(JSON.parse(job.retryState ?? "null"));
@@ -137,6 +154,12 @@ type BlockerReason =
 	/** A repair found more than it may touch and closed the bank. */
 	| "bank_closed";
 
+/** The reasons a failed chat itself is out of self-repair's hands. */
+const PERSON_DECIDES: ReadonlySet<BlockerReason> = new Set([
+	"cannot_set_aside",
+	"set_aside_limit",
+]);
+
 /** Ids, a code and a reason only: never anything a person wrote. */
 export interface BankBlocker {
 	bankId: string;
@@ -156,15 +179,21 @@ interface BankRepairPlan {
 	blockers: BankBlocker[];
 	/** When the oldest chat that only waits was said, epoch ms. */
 	oldestWaitingAt: number | null;
+	/**
+	 * The failed jobs that need nobody: self-repair, or a person's change that
+	 * is still at work, takes them up again. For Administration, which must not
+	 * call them failed.
+	 */
+	goesOn: string[];
 }
 
 /** When the person said it, or last changed it. */
-function saidAt(source: Pick<Source, "assertedAt" | "explicitEditAt">) {
+export function saidAt(source: Pick<Source, "assertedAt" | "explicitEditAt">) {
 	return (source.explicitEditAt ?? source.assertedAt).getTime();
 }
 
 /** The bank, when its account learns with Hindsight and Memory is on. */
-function learningBank(tx: Tx, userId: string, bankId: string) {
+export function learningBank(tx: Tx, userId: string, bankId: string) {
 	const bank = tx
 		.select()
 		.from(memoryBanks)
@@ -386,8 +415,52 @@ function mayNotBeSetAside(tx: Tx, sources: ChatSource[]): Set<string> {
 	return kept;
 }
 
+/** The bank's Edits that are half written, or half undone: publication waits for them. */
+function halfDoneEdits(tx: Tx, bank: { id: string; epoch: number }) {
+	return tx
+		.select({ id: memoryActions.id })
+		.from(memoryActions)
+		.where(
+			and(
+				eq(memoryActions.bankId, bank.id),
+				eq(memoryActions.epoch, bank.epoch),
+				eq(memoryActions.kind, "edit"),
+				or(
+					sql`json_extract(${memoryActions.intentJson}, '$.rollbackPending') = 1`,
+					and(
+						sql`json_type(${memoryActions.intentJson}, '$.proposal') = 'array'`,
+						sql`json_extract(${memoryActions.intentJson}, '$.outcome') IS NULL`,
+					),
+				),
+			),
+		)
+		.all();
+}
+
+/**
+ * Those of these ended chats that may not be sent again yet: refused for their
+ * content, while an Edit of the bank is half done. Publication leaves such a
+ * chat out only while its job stays ended. On its way again, the Edit's undo
+ * would wait for it, it would wait for the Edit, and the bank would never learn
+ * again. Not only during the undo: an Edit half written that meets the chat's
+ * facts is undone for them.
+ */
+export function refusedBehindEdit(
+	tx: Tx,
+	bank: { id: string; epoch: number },
+	chats: EndedChat[],
+	refused: ReadonlySet<string> = refusedChats(tx, chats),
+): ReadonlySet<string> {
+	return refused.size && halfDoneEdits(tx, bank).length ? refused : new Set();
+}
+
+type EndedChat = {
+	job: Pick<Job, "errorCode">;
+	source: Pick<Source, "id" | "userId">;
+};
+
 /** The chats refused for their content: a retry is refused again. */
-function refusedChats(tx: Tx, failed: FailedChat[]): Set<string> {
+function refusedChats(tx: Tx, failed: EndedChat[]): Set<string> {
 	const refused = new Set(
 		failed
 			.filter(({ job }) => job.errorCode === REFUSED)
@@ -437,7 +510,7 @@ const CHAT_SOURCE = {
 type ChatJob = Pick<Job, keyof typeof CHAT_JOB>;
 type ChatSource = Pick<Source, keyof typeof CHAT_SOURCE>;
 
-interface FailedChat {
+export interface FailedChat {
 	job: ChatJob;
 	source: ChatSource;
 	tries: Readonly<RepairTries>;
@@ -492,6 +565,15 @@ function failedChats(tx: Tx, bank: typeof memoryBanks.$inferSelect) {
 	};
 }
 
+/** What the rules read of a bank first, for a caller that asks several of them. */
+export function readBankChats(tx: Tx, bank: typeof memoryBanks.$inferSelect) {
+	return {
+		...failedChats(tx, bank),
+		writers: unpublishedChats(tx, bank).chats,
+	};
+}
+export type BankChatReading = ReturnType<typeof readBankChats>;
+
 function endedAt(job: Pick<Job, "completedAt">) {
 	return job.completedAt?.getTime() ?? 0;
 }
@@ -520,6 +602,33 @@ function reopenLater({ job, tries }: FailedChat) {
 	return null;
 }
 
+/** Whether self-repair would send a failed, sent chat once more, rather than set it aside. */
+function repairSendsAgain(
+	chat: FailedChat,
+	refused: ReadonlySet<string>,
+	kept: ReadonlySet<string>,
+) {
+	const id = chat.source.id;
+	return (
+		reopenLater(chat) !== null ||
+		(!chat.tries.tried && (kept.has(id) || !refused.has(id)))
+	);
+}
+
+/** Which of a bank's failed, sent chats self-repair will send once more by itself. */
+export function sentAgainByRepair(tx: Tx, sent: FailedChat[]): Set<string> {
+	const refused = refusedChats(tx, sent);
+	const kept = mayNotBeSetAside(
+		tx,
+		sent.map(({ source }) => source),
+	);
+	return new Set(
+		sent
+			.filter((chat) => repairSendsAgain(chat, refused, kept))
+			.map(({ source }) => source.id),
+	);
+}
+
 /** How many chats of the bank were set aside within the last day. */
 function setAsideToday(tx: Tx, bankId: string, now: number) {
 	return tx
@@ -543,24 +652,7 @@ function unfinishedChanges(
 	tx: Tx,
 	bank: typeof memoryBanks.$inferSelect,
 ): BankBlocker[] {
-	const actions = tx
-		.select({ id: memoryActions.id, kind: memoryActions.kind })
-		.from(memoryActions)
-		.where(
-			and(
-				eq(memoryActions.bankId, bank.id),
-				eq(memoryActions.epoch, bank.epoch),
-				eq(memoryActions.kind, "edit"),
-				or(
-					sql`json_extract(${memoryActions.intentJson}, '$.rollbackPending') = 1`,
-					and(
-						sql`json_type(${memoryActions.intentJson}, '$.proposal') = 'array'`,
-						sql`json_extract(${memoryActions.intentJson}, '$.outcome') IS NULL`,
-					),
-				),
-			),
-		)
-		.all();
+	const actions = halfDoneEdits(tx, bank);
 	if (!actions.length) return [];
 	const jobs = tx
 		.select()
@@ -602,7 +694,7 @@ function blocker(
 }
 
 /** The job behind a note or a replacement, for its Retry. */
-function owningJob(tx: Tx, sourceId: string) {
+export function owningJob(tx: Tx, sourceId: string) {
 	const eventId =
 		tx
 			.select({ eventId: memorySourceRevisions.eventId })
@@ -639,6 +731,7 @@ const NO_PLAN: BankRepairPlan = {
 	automatic: false,
 	blockers: [],
 	oldestWaitingAt: null,
+	goesOn: [],
 };
 
 /** The bank's state and its one next step. See the top of this file. */
@@ -647,12 +740,12 @@ export function planBankRepair(
 	userId: string,
 	bankId: string,
 	now: number = Date.now(),
+	reading?: BankChatReading,
 ): BankRepairPlan {
 	const learning = learningBank(tx, userId, bankId);
 	if (!learning) return NO_PLAN;
 	const { bank } = learning;
-	const { failed, queued } = failedChats(tx, bank);
-	const writers = unpublishedChats(tx, bank).chats;
+	const { failed, queued, writers } = reading ?? readBankChats(tx, bank);
 	const sent = failed.filter(({ source }) => source.nativeSubmitted);
 	const waiting = failed.filter(
 		(chat) =>
@@ -665,7 +758,9 @@ export function planBankRepair(
 		tx,
 		sent.map(({ source }) => source),
 	);
+	const behindEdit = refusedBehindEdit(tx, bank, sent, refused);
 	const blockers = unfinishedChanges(tx, bank);
+	const editEnded = blockers.length > 0;
 	const own = new Set(sent.map(({ source }) => source.id));
 	for (const writer of writers)
 		if (!writer.live && !own.has(writer.id))
@@ -676,12 +771,30 @@ export function planBankRepair(
 					owningJob(tx, writer.id),
 				),
 			);
-	const plan = (step: RepairStep, automatic: boolean): BankRepairPlan => ({
-		step: lanePausedIn(tx, userId) ? { do: "nothing" } : step,
-		automatic,
-		blockers,
-		oldestWaitingAt: waiting.length ? saidAt(waiting[0].source) : null,
-	});
+	const plan = (
+		step: RepairStep,
+		automatic: boolean,
+		goesOn: FailedChat[] = automatic ? [...sent, ...waiting] : [],
+		repairJobId?: string,
+	): BankRepairPlan => {
+		// A chat whose own replacements hold the bank is listed there too, and
+		// still gets its one try.
+		const stuck = new Set(
+			blockers
+				.filter(({ why }) => PERSON_DECIDES.has(why))
+				.map(({ jobId }) => jobId),
+		);
+		return {
+			step: lanePausedIn(tx, userId) ? { do: "nothing" } : step,
+			automatic,
+			blockers,
+			oldestWaitingAt: waiting.length ? saidAt(waiting[0].source) : null,
+			goesOn: [
+				...goesOn.map(({ job }) => job.id),
+				...(repairJobId ? [repairJobId] : []),
+			].filter((id) => !stuck.has(id)),
+		};
+	};
 	const busy =
 		writers.some(({ live }) => live) ||
 		!!tx
@@ -704,6 +817,8 @@ export function planBankRepair(
 			continue;
 		}
 		if (busy) return plan({ do: "wait" }, true);
+		if (behindEdit.has(source.id) && repairSendsAgain(chat, refused, kept))
+			return plan({ do: editEnded ? "nothing" : "wait" }, !editEnded);
 		if (later)
 			return plan(
 				now < later.dueAt
@@ -711,23 +826,29 @@ export function planBankRepair(
 					: { do: "reopen", why: later.why, jobIds: [job.id] },
 				true,
 			);
-		if (kept.has(source.id) || (!refused.has(source.id) && !tries.tried))
+		if (repairSendsAgain(chat, refused, kept))
 			return plan({ do: "reopen", why: "try", jobIds: [job.id] }, true);
 		if (setAsideToday(tx, bankId, now) >= SET_ASIDE_LIMIT) {
 			blockers.push(blocker(bankId, "set_aside_limit", job));
 			return plan({ do: "nothing" }, false);
 		}
 		const [last] = repairJobs(tx, userId, source.id);
-		const againAt =
-			last?.status === "failed"
-				? endedAt(last) +
-					(wasOutage(last) ? retryDelayMs : testDelayMs)(
-						retryStateOf(last).repair.tried,
-					)
-				: 0;
+		const lastFailed = last?.status === "failed" ? last : null;
+		const triedAgain = lastFailed ? retryStateOf(lastFailed).repair.tried : 0;
+		const againAt = lastFailed
+			? endedAt(lastFailed) +
+				(wasOutage(lastFailed) ? retryDelayMs : testDelayMs)(triedAgain)
+			: 0;
+		// It is tried again for ever, but not for ever without a word.
+		const tooLong =
+			lastFailed &&
+			triedAgain >=
+				(wasOutage(lastFailed) ? LONG_OUTAGE_REOPENS : LONG_TEST_REOPENS);
 		return plan(
 			now < againAt ? { do: "wait" } : { do: "set_aside", sourceId: source.id },
 			true,
+			undefined,
+			tooLong ? undefined : lastFailed?.id,
 		);
 	}
 
@@ -735,7 +856,11 @@ export function planBankRepair(
 	// An unfinished Edit or Remove refuses every chat for certain: nothing to
 	// test, and nothing to do before it ends or a person retries it.
 	if (publicationHeld(tx, bank))
-		return plan({ do: blockers.length ? "nothing" : "wait" }, false);
+		return plan(
+			{ do: blockers.length ? "nothing" : "wait" },
+			false,
+			blockers.length ? [] : waiting,
+		);
 	const publishedAt = blockers.length ? lastPublishedChatAt(tx, bank) : 0;
 	const free = blockers.length
 		? waiting.filter(({ job }) => endedAt(job) < publishedAt)
@@ -916,7 +1041,8 @@ export type RepairVerdict =
  * Whether an admin's Retry may reopen this chat's delivery now
  * (`reopenChatDelivery`). It reads only. Any failure will do, sent or not. A
  * chat already sent waits while another one of its bank is on its way: the two
- * would refuse each other, and self-repair takes it in turn.
+ * would refuse each other, and self-repair takes it in turn. One refused for its
+ * content waits for an Edit that is half done (`refusedBehindEdit`).
  */
 export function chatReopenVerdict(
 	tx: Tx,
@@ -973,6 +1099,8 @@ export function chatReopenVerdict(
 		)
 	)
 		return refuse("being_set_aside");
+	if (refusedBehindEdit(tx, bank, [{ job, source }]).size)
+		return refuse("edit_first");
 	if (
 		source.nativeSubmitted &&
 		unpublishedChats(tx, bank, [source.id]).chats.some(({ live }) => live)
@@ -989,6 +1117,7 @@ export function chatReopenVerdict(
 export function bankRepairVerdict(
 	tx: Tx,
 	input: { userId: string; bankId: string },
+	reading?: BankChatReading,
 ): RepairVerdict {
 	const refuse = (why: string) => ({ applies: false as const, why });
 	const learning = learningBank(tx, input.userId, input.bankId);
@@ -1006,11 +1135,9 @@ export function bankRepairVerdict(
 		)
 		.get();
 	if (underWay) return refuse("being_set_aside");
-	if (unpublishedChats(tx, bank).chats.some(({ live }) => live))
-		return refuse("another_chat_first");
-	const sent = failedChats(tx, bank).failed.filter(
-		({ source }) => source.nativeSubmitted,
-	);
+	const { failed, writers } = reading ?? readBankChats(tx, bank);
+	if (writers.some(({ live }) => live)) return refuse("another_chat_first");
+	const sent = failed.filter(({ source }) => source.nativeSubmitted);
 	const kept = mayNotBeSetAside(
 		tx,
 		sent.map(({ source }) => source),

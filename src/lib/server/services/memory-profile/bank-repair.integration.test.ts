@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { MemoryHealthAction } from "$lib/memory-health-types";
 import { bootEngine, type EngineHarness } from "../jobs/testing/harness";
 
 /**
@@ -1498,6 +1499,432 @@ describe("the deliberate actions", () => {
 			why: "job_succeeded",
 		});
 		everyRetainWasNew(f);
+	});
+});
+
+describe("a chat refused for its content while an Edit is half done", () => {
+	const REFUSED = "memory_dependency_check_rejected";
+	const INTENT = {
+		before: "",
+		facts: [],
+		sourceIds: [],
+		request: {
+			kind: "add",
+			scope: { kind: "personal" },
+			text: "synthetic",
+			requestId: "00000000-0000-4000-8000-000000000001",
+		},
+	};
+	/** An Edit of the bank with its job, as a run left it. */
+	async function edit(
+		f: Fixture,
+		id: string,
+		intent: Record<string, unknown>,
+		job: Parameters<Fixture["setJob"]>[1],
+	) {
+		f.db
+			.insert(f.s.memoryActions)
+			.values({
+				id,
+				userId: h.userId,
+				bankId: f.bank.id,
+				epoch: 0,
+				requestId: id,
+				kind: "edit",
+				intentJson: JSON.stringify({ ...INTENT, ...intent }),
+			})
+			.run();
+		const { row } = await f.jobs.enqueueMemoryDelivery({
+			userId: h.userId,
+			bankId: f.bank.id,
+			epoch: 0,
+			kind: "action",
+			actionId: id,
+			requestId: `action:${id}`,
+		});
+		f.setJob(row.id, job);
+		return row.id;
+	}
+	const ended = {
+		status: "failed",
+		errorCode: "memory_curation_unavailable",
+		retryable: true,
+		completedAt: new Date(START),
+	} as const;
+	const reopen = (f: Fixture, chat: Chat) =>
+		f.repair.reopenChatDelivery({ userId: h.userId, jobId: chat.jobId });
+	const waits = { applies: false, why: "edit_first" };
+
+	it("is not retried, whether the Edit is writing or being undone, at work or dead", async () => {
+		const f = await setup();
+		const refused = await f.say("kayak is green", "2026-12-01T10:00:00Z");
+		f.landed(refused, REFUSED);
+		const resent = await f.say("oar is red", "2026-12-02T10:00:00Z");
+		f.landed(resent, "memory_edit_rejected");
+		f.db
+			.insert(f.s.memoryActions)
+			.values({
+				id: "resend",
+				userId: h.userId,
+				bankId: f.bank.id,
+				epoch: 0,
+				requestId: resent.id,
+				kind: "source_edit",
+				intentJson: JSON.stringify({ ...INTENT, outcome: "rejected" }),
+			})
+			.run();
+		const job = await edit(f, "edit", { proposal: [] }, { status: "queued" });
+		for (const [intent, state] of [
+			[{ proposal: [] }, { status: "queued" }],
+			[{ proposal: [], rollbackPending: true }, { status: "queued" }],
+			[{ proposal: [], rollbackPending: true }, ended],
+		] as const) {
+			f.db
+				.update(f.s.memoryActions)
+				.set({ intentJson: JSON.stringify({ ...INTENT, ...intent }) })
+				.where(eq(f.s.memoryActions.id, "edit"))
+				.run();
+			f.setJob(job, state);
+			expect(await reopen(f, refused)).toEqual(waits);
+			expect(await reopen(f, resent)).toEqual(waits);
+		}
+		// Any other failure is no part of it: publication waits for that chat.
+		f.setJob(refused.jobId, { errorCode: "memory_preparation_failed" });
+		expect(await reopen(f, refused)).toMatchObject({ applies: true });
+		f.setJob(refused.jobId, { status: "failed", errorCode: REFUSED });
+
+		f.db
+			.update(f.s.memoryActions)
+			.set({
+				intentJson: JSON.stringify({ ...INTENT, outcome: "accepted" }),
+			})
+			.where(eq(f.s.memoryActions.id, "edit"))
+			.run();
+		expect(await reopen(f, refused)).toMatchObject({ applies: true });
+	});
+
+	it("is not sent again by self-repair either: it waits for the Edit, or for a person", async () => {
+		const f = await setup();
+		// Two that self-repair would send again though they were refused: one it
+		// may not set aside, and one whose last try met an outage.
+		const own = await f.say("kayak is green", "2026-12-01T10:00:00Z", {
+			context: { migrationAuthoredId: "synthetic" },
+		});
+		f.landed(own, REFUSED);
+		const again = { do: "reopen", why: "try", jobIds: [own.jobId] };
+		expect(f.plan().step).toEqual(again);
+		const job = await edit(
+			f,
+			"edit",
+			{ proposal: [], rollbackPending: true },
+			{ status: "queued" },
+		);
+		expect(f.plan()).toMatchObject({ step: { do: "wait" }, automatic: true });
+		f.setJob(job, ended);
+		expect(f.plan()).toMatchObject({
+			step: { do: "nothing" },
+			automatic: false,
+			goesOn: [],
+			blockers: [{ why: "unfinished_change", jobId: job }],
+		});
+		await f.coordinate();
+		expect(f.job(own.jobId)?.status).toBe("failed");
+
+		f.db
+			.insert(f.s.memoryActions)
+			.values({
+				id: "resend",
+				userId: h.userId,
+				bankId: f.bank.id,
+				epoch: 0,
+				requestId: own.id,
+				kind: "source_edit",
+				intentJson: JSON.stringify({ ...INTENT, outcome: "rejected" }),
+			})
+			.run();
+		f.setJob(own.jobId, { errorCode: "native_unavailable", retryable: true });
+		vi.setSystemTime(Date.now() + 20 * 60_000);
+		expect(f.plan().step).toEqual({ do: "nothing" });
+
+		f.db
+			.delete(f.s.memoryActions)
+			.where(eq(f.s.memoryActions.id, "edit"))
+			.run();
+		expect(f.plan().step).toEqual({ ...again, why: "outage" });
+	});
+});
+
+describe("what an administrator sees and does", () => {
+	/** The worker is alive, and the account is read as the page reads it. */
+	async function seen(f: Fixture) {
+		f.lanes.touchLanes("memory:probe");
+		const { readMemoryHealth } = await import("./admin-health");
+		const [account] = readMemoryHealth().accounts;
+		return account;
+	}
+	const press = async (action: MemoryHealthAction) => {
+		const { runMemoryHealthAction } = await import("./admin-health-actions");
+		const answer = await runMemoryHealthAction({
+			userId: h.userId,
+			action,
+			by: h.userId,
+		});
+		if (!answer) throw new Error("no account");
+		return answer;
+	};
+
+	it("shows a chat the worker really set aside, and learns it after Retry", async () => {
+		const f = await setup();
+		const chat = await f.say("kayak is green", "2026-12-01T10:00:00Z");
+		const behind = await f.say("oar is red", "2026-12-02T10:00:00Z");
+		f.refuses.set(chat.id, {
+			code: "memory_candidate_curation_drift",
+			times: 2,
+		});
+		await f.drain();
+		expect(await seen(f)).toMatchObject({
+			state: "repairing",
+			needsAttention: false,
+			counts: { failed: 0, repairing: 2 },
+		});
+		await f.pass(6);
+		expect(f.hindsight.deleted).toEqual([chat.id]);
+		expect(accepted(f, behind)).toEqual(["accepted"]);
+		expect(await seen(f)).toMatchObject({
+			state: "set_aside",
+			needsAttention: false,
+			counts: { waiting: 0, failed: 0, setAside: 1 },
+			actions: { retry: 1, repair: 0 },
+		});
+
+		const requests = f.hindsight.requests;
+		expect(await press("retry")).toMatchObject({
+			affected: 1,
+			detail: { account: { counts: { waiting: 1, setAside: 0 } } },
+		});
+		expect(await press("retry")).toMatchObject({ affected: 0 });
+		expect(f.hindsight.requests).toBe(requests);
+		await f.pass(1);
+		expect(accepted(f, chat)).toEqual(["accepted"]);
+		expect(f.shown()).toEqual(["kayak is green", "oar is red"]);
+		expect(await seen(f)).toMatchObject({
+			state: "healthy",
+			actions: { retry: 0 },
+		});
+		everyRetainWasNew(f);
+	});
+
+	it("asks for a look after three real set-asides in a day", async () => {
+		const f = await setup();
+		for (let n = 1; n <= 4; n++) {
+			const chat = await f.say(`oar${n} is red`, `2026-12-0${n}T10:00:00Z`);
+			f.refuses.set(chat.id, {
+				code: "memory_candidate_curation_drift",
+				times: Number.POSITIVE_INFINITY,
+			});
+		}
+		await f.pass(60);
+		expect(f.hindsight.deleted).toHaveLength(3);
+		expect(await seen(f)).toMatchObject({
+			state: "needs_look",
+			reason: "repeated_set_asides",
+			needsAttention: true,
+			counts: { failed: 1, setAside: 3 },
+			// The three were taken out; the fourth is still in Hindsight.
+			actions: { retry: 4, repair: 1 },
+		});
+	});
+
+	it("learns everything of an account with one blocking chat and 35 behind it, with one Retry", async () => {
+		const f = await setup();
+		const day = (n: number) => new Date(Date.parse("2026-10-01") + n * 864e5);
+		const chats: Chat[] = [];
+		for (let n = 0; n < 36; n++)
+			chats.push(await f.say(`oar${n} is red`, day(n).toISOString()));
+		const blocking = chats[7];
+		f.landed(blocking, "memory_preparation_failed");
+		// Self-repair had its try with it already, so only Retry is left.
+		f.setJob(blocking.jobId, {
+			retryState: JSON.stringify({ waits: 3, repair: { tried: 1 } }),
+		});
+		for (const chat of chats)
+			if (chat !== blocking)
+				f.failed(chat, "memory_bank_unpublished_facts", true);
+
+		expect((await seen(f)).actions.retry).toBe(36);
+		const answer = await press("retry");
+		expect(answer.affected).toBe(36);
+		expect(answer).not.toHaveProperty("later");
+		await f.pass(5);
+
+		expect(accepted(f, ...chats)).toEqual(Array(36).fill("accepted"));
+		expect(f.hindsight.deleted).toEqual([]);
+		// The blocking one was sent long ago; the rest go out oldest first.
+		expect(f.sentInOrder()).toEqual(
+			chats.filter((chat) => chat !== blocking).map(({ text }) => text),
+		);
+		expect((await seen(f)).state).toBe("healthy");
+	});
+
+	it("takes up one of two sent chats, says the other follows by itself, and it does", async () => {
+		const f = await setup();
+		const chats = [
+			await f.say("kayak is green", "2026-12-01T10:00:00Z"),
+			await f.say("oar is red", "2026-12-02T10:00:00Z"),
+			await f.say("tent is blue", "2026-12-03T10:00:00Z"),
+		];
+		f.hindsight.silent.add(chats[0].id);
+		f.landed(chats[0], "memory_preparation_failed");
+		f.landed(chats[1], "memory_dependency_check_rejected");
+		f.landed(chats[2], "memory_preparation_failed");
+		expect((await seen(f)).actions.retry).toBe(1);
+		const answer = await press("retry");
+		expect(answer).toMatchObject({
+			affected: 1,
+			later: { byThemselves: 1, needRetry: 1 },
+		});
+		await f.pass(12);
+		expect(accepted(f, chats[0], chats[2])).toEqual(["accepted", "accepted"]);
+		// Refused for its content, it was set aside, as the answer said.
+		expect(f.source(chats[1].id)?.nativeSubmitted).toBe(false);
+		await press("retry");
+		await f.pass(1);
+		expect(accepted(f, ...chats)).toEqual(Array(3).fill("accepted"));
+	});
+
+	it("finishes a refused note that still held the bank, though its job ended not retryable", async () => {
+		const f = await setup();
+		const behind = await f.say("oar is red", "2026-12-02T10:00:00Z");
+		f.failed(behind, "memory_bank_unpublished_facts", true);
+		const note = await f.say("kayak is green", "2026-12-01T10:00:00Z");
+		f.landed(note, "memory_preparation_failed");
+		f.db
+			.insert(f.s.memoryActions)
+			.values({
+				id: "add",
+				userId: h.userId,
+				bankId: f.bank.id,
+				epoch: 0,
+				requestId: "add",
+				kind: "add",
+				cleanupPending: true,
+				intentJson: JSON.stringify({
+					before: "",
+					request: {
+						kind: "add",
+						scope: { kind: "personal" },
+						text: note.text,
+						requestId: "00000000-0000-4000-8000-000000000001",
+					},
+					facts: [],
+					sourceIds: [],
+					addedSourceId: note.id,
+					outcome: "rejected",
+					rejectionCode: "memory_no_facts",
+				}),
+			})
+			.run();
+		f.setSource(note.id, { eventId: "manual:add" });
+		f.setJob(note.jobId, { kind: "action", actionId: "add", sourceId: null });
+		const refused = await f.repair.reopenOwningJob({
+			userId: "somebody-else",
+			jobId: note.jobId,
+		});
+		expect(refused).toEqual({ applies: false, why: "job_not_found" });
+		expect(await seen(f)).toMatchObject({
+			state: "needs_look",
+			reason: "blocked_for_good",
+			actions: { retry: 2 },
+		});
+
+		expect((await press("retry")).affected).toBe(2);
+		expect(
+			await f.repair.reopenOwningJob({ userId: h.userId, jobId: note.jobId }),
+		).toEqual({ applies: false, why: "job_queued" });
+		await f.pass(8);
+
+		expect(f.hindsight.deleted).toEqual([note.id]);
+		expect(f.source(note.id)?.state).toBe("revoked");
+		expect(accepted(f, behind)).toEqual(["accepted"]);
+		expect(f.rules.readBankBlockers(h.userId)).toEqual([]);
+		expect(f.shown()).toEqual(["oar is red"]);
+	});
+
+	it("takes a withdrawn chat out of Hindsight at last, with the person's Memory off", async () => {
+		const f = await setup();
+		const chat = await f.say("kayak is green", "2026-12-01T10:00:00Z");
+		f.landed(chat, "memory_preparation_failed");
+		f.setSource(chat.id, { state: "revoked" });
+		const { row } = await f.jobs.enqueueMemoryDelivery({
+			userId: h.userId,
+			bankId: f.bank.id,
+			epoch: 0,
+			kind: "source_cleanup",
+			sourceId: chat.id,
+			requestId: `source-cleanup:${chat.id}`,
+		});
+		f.hindsight.down = true;
+		await f.pass(5);
+		f.hindsight.down = false;
+		expect(f.job(row.id)?.status).toBe("failed");
+		f.db.update(f.s.users).set({ memoryEnabled: false }).run();
+		await f.pass(5);
+		expect(await seen(f)).toMatchObject({
+			state: "needs_look",
+			reason: "deletion_failed",
+			actions: { retry: 1 },
+		});
+		expect((await press("retry")).affected).toBe(1);
+		await f.pass(3);
+		expect(f.hindsight.deleted).toEqual([chat.id]);
+		expect(f.job(row.id)?.status).toBe("succeeded");
+		expect((await seen(f)).state).toBe("off");
+	});
+
+	it("moves an older bank to today's configuration through the operator's tool", async () => {
+		const f = await setup();
+		const contracts = await import("./contracts");
+		const { upgradeBanksTool } = await import("./operator-accounts");
+		f.db
+			.update(f.s.memoryBanks)
+			.set({
+				nativeBaseUrl: "http://synthetic",
+				nativeCredentialHash: "synthetic-hash",
+				nativeConfigVersion: contracts.NATIVE_BANK_CONFIG_1_VERSION,
+			})
+			.run();
+		const look = upgradeBanksTool.look(h.userId);
+		expect((await upgradeBanksTool.act(h.userId, look)).ids).toEqual([
+			f.bank.id,
+		]);
+		expect(f.hindsight.requests).toBe(0);
+		await f.pass(1);
+		expect(f.db.select().from(f.s.memoryBanks).get()?.nativeConfigVersion).toBe(
+			contracts.NATIVE_BANK_CONFIG_VERSION,
+		);
+		expect(upgradeBanksTool.accounts()).toEqual([]);
+	});
+
+	it("calls an outage a repair at first, and asks for a look once it lasts for hours", async () => {
+		const f = await setup();
+		const chat = await f.say("kayak is green", "2026-12-01T10:00:00Z");
+		f.landed(chat, "native_unavailable", true);
+		f.hindsight.down = true;
+		await f.pass(30);
+		const early = await seen(f);
+		expect(early.needsAttention).toBe(false);
+		await f.pass(150);
+		for (let minute = 0; minute < 20; minute++) {
+			await f.pass(1);
+			expect(await seen(f)).toMatchObject({
+				state: "failed",
+				needsAttention: true,
+			});
+		}
+		f.hindsight.down = false;
+		await f.pass(18);
+		expect((await seen(f)).state).toBe("healthy");
+		expect(accepted(f, chat)).toEqual(["accepted"]);
 	});
 });
 
