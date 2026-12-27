@@ -17,7 +17,7 @@
 
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray, isNull, ne, type SQL, sql } from "drizzle-orm";
-import { db } from "$lib/server/db";
+import { db, sqlite } from "$lib/server/db";
 import {
 	memoryAccounts,
 	memoryActions,
@@ -37,20 +37,12 @@ import { bankCleanupInputs, memoryDeliveryJob } from "./delivery-job";
 import { HISTORY_POLICY_VERSION } from "./history-eligibility";
 import { parseJsonRecord } from "./internal-json";
 import { memoryMigrationGuard } from "./migration-guard";
+import {
+	OLD_MEMORY_TABLES,
+	OLD_MEMORY_VECTORS,
+	oldMemoryFingerprint,
+} from "./old-memory";
 import type { AccountReport, AccountTool } from "./operator-accounts";
-
-/** The old Memory's own tables. Nobody reads them once the account is on Hindsight. */
-export const OLD_MEMORY_TABLES = [
-	"memory_profile_items",
-	"memory_profile_item_provenance",
-	"memory_review_items",
-	"memory_review_resolutions",
-	"memory_projection_state",
-	"conversation_memory_watermarks",
-	"memory_consolidation_reports",
-	"memory_dirty_ledger",
-	"memory_rework_telemetry",
-] as const;
 
 /**
  * What a deleted bank takes with it, asked of the database itself: the look
@@ -92,7 +84,7 @@ function doomedRows(tx: Tx, userId: string): Record<string, number> {
 		[
 			"semantic_embeddings",
 			count(
-				sql`semantic_embeddings WHERE user_id = ${userId} AND subject_type = 'memory_profile_item'`,
+				sql`semantic_embeddings WHERE user_id = ${userId} AND ${sql.raw(OLD_MEMORY_VECTORS)}`,
 			),
 		],
 		["memory_delivery_jobs", count(sql`${jobs}`)],
@@ -240,16 +232,22 @@ const refusedReport = (userId: string, error: unknown): AccountReport => {
 	};
 };
 
-/** The rows only the old Memory wrote: the ones a chat cannot bring back. */
-const oldRows = (counts: Record<string, number>) =>
-	JSON.stringify(OLD_MEMORY_TABLES.map((table) => counts[table] ?? 0));
+/**
+ * What the old Memory held at each look, kept beside the report and not in it:
+ * reports are printed.
+ */
+const heldAtLook = new WeakMap<AccountReport, string>();
 
 export const freshStartTool: AccountTool = {
 	/** Only ever the account the operator names. */
 	accounts: () => [],
 	look(userId) {
 		try {
-			return db.transaction((tx) => lookIn(tx, userId));
+			return db.transaction((tx) => {
+				const report = lookIn(tx, userId);
+				heldAtLook.set(report, oldMemoryFingerprint(sqlite, userId));
+				return report;
+			});
 		} catch (error) {
 			return refusedReport(userId, error);
 		}
@@ -261,7 +259,7 @@ export const freshStartTool: AccountTool = {
 				const now = lookIn(tx, userId);
 				// The old system still serves the account: what it wrote since the look
 				// is in no backup.
-				if (oldRows(now.counts) !== oldRows(seen.counts))
+				if (oldMemoryFingerprint(sqlite, userId) !== heldAtLook.get(seen))
 					return refuse("old_memory_changed_since_the_look");
 				const { account, banks } = expectedState(tx, userId);
 				// Before the banks go: a bank that reached Hindsight is erased there.
@@ -299,7 +297,7 @@ function startOver(tx: Tx, account: typeof memoryAccounts.$inferSelect) {
 	for (const table of OLD_MEMORY_TABLES)
 		tx.run(sql`DELETE FROM ${sql.identifier(table)} WHERE user_id = ${userId}`);
 	tx.run(
-		sql`DELETE FROM semantic_embeddings WHERE user_id = ${userId} AND subject_type = 'memory_profile_item'`,
+		sql`DELETE FROM semantic_embeddings WHERE user_id = ${userId} AND ${sql.raw(OLD_MEMORY_VECTORS)}`,
 	);
 
 	const closed = {

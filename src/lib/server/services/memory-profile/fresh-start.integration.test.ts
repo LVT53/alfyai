@@ -684,14 +684,40 @@ describe("what it refuses", () => {
 		});
 	});
 
-	it("an old Memory that changed since the look, which no backup holds", async () => {
+	it.each([
+		["a row gone", "DELETE FROM memory_profile_items WHERE id = 'item-7'"],
+		[
+			"a row written anew in place",
+			"UPDATE memory_profile_items SET statement = 'CANARY said since' WHERE id = 'item-50'",
+		],
+		[
+			"a row put in another's place",
+			"UPDATE semantic_embeddings SET embedding_json = '[2]' WHERE id = 'vector-old'",
+		],
+	])(
+		"an old Memory that changed since the look, which no backup holds: %s",
+		async (_name, change) => {
+			const freshStart = await tool();
+			const seen = freshStart.look(TESTER);
+			run(change);
+			const before = everything();
+			const answer = await freshStart.act(TESTER, seen);
+			expect(answer).toMatchObject({
+				refused: "old_memory_changed_since_the_look",
+			});
+			expect(everything()).toBe(before);
+			// Only that it changed, never what: no text, and no hash of it either.
+			expect(JSON.stringify([seen, answer])).not.toMatch(
+				/CANARY|[0-9a-f]{32}|kayak/,
+			);
+		},
+	);
+
+	it("a look it did not make itself", async () => {
 		const freshStart = await tool();
-		const seen = freshStart.look(TESTER);
-		run("DELETE FROM memory_profile_items WHERE id = 'item-7'");
-		const before = everything();
-		expect(await freshStart.act(TESTER, seen)).toMatchObject({
+		const copied = structuredClone(freshStart.look(TESTER));
+		expect(await freshStart.act(TESTER, copied)).toMatchObject({
 			refused: "old_memory_changed_since_the_look",
 		});
-		expect(everything()).toBe(before);
 	});
 });
