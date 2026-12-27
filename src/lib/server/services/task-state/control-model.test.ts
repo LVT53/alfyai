@@ -321,7 +321,7 @@ describe("requestContextSummarizer failure log", () => {
 
 		expect(log.mock.calls).toEqual([
 			[
-				"[CONTEXT_SUMMARIZER] Request failed: APICallError 422 (url=http://localhost:8080/v1, model=test-model)",
+				"[CONTEXT_SUMMARIZER] Request failed: APICallError 422 (url=http://localhost:8080, model=test-model)",
 			],
 		]);
 		log.mockRestore();
@@ -561,5 +561,58 @@ describe("requestStructuredControlModel", () => {
 			[`[TASK_STATE] Structured control model request failed: ${logged}`],
 		]);
 		vi.restoreAllMocks();
+	});
+});
+
+describe("the log after a failed summarizer call", () => {
+	const fail = async (contextSummarizerUrl: string) => {
+		mockGetConfig.mockReturnValue({
+			contextSummarizerUrl,
+			contextSummarizerModel: "local-model",
+		});
+		mockGenerateText.mockRejectedValueOnce(
+			Object.assign(new Error("synthetic refusal"), { name: "APICallError" }),
+		);
+		// The line names the configured address, whichever provider answers.
+		const helper = await import(
+			"$lib/server/services/normal-chat-model/local-helper-provider"
+		);
+		const resolve = vi
+			.spyOn(helper, "resolveConfiguredLocalSummaryProvider")
+			.mockResolvedValueOnce({
+				id: "context-summarizer",
+				name: "context-summarizer",
+				displayName: "Context Summarizer",
+				baseUrl: "http://127.0.0.1:9/v1",
+				apiKey: "",
+				modelName: "local-model",
+			});
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		try {
+			const { requestContextSummarizer } = await import("./control-model");
+			await requestContextSummarizer({
+				system: "s",
+				user: "u",
+				maxTokens: 10,
+			});
+			return warn.mock.calls.flat().join("\n");
+		} finally {
+			warn.mockRestore();
+			resolve.mockRestore();
+		}
+	};
+
+	it("names the summarizer by its origin, never its path, query or credentials", async () => {
+		const logged = await fail(
+			"http://name-5f1c:pass-9d77@127.0.0.1:9/tok-3a41/v1?key=tok-8b02",
+		);
+		expect(logged).toContain("(url=http://127.0.0.1:9, model=local-model)");
+		expect(logged).not.toMatch(/name-5f1c|pass-9d77|tok-3a41|tok-8b02/);
+	});
+
+	it("names no address it cannot parse", async () => {
+		const logged = await fail("127.0.0.1:9/tok-3a41");
+		expect(logged).toContain("(model=local-model)");
+		expect(logged).not.toContain("tok-3a41");
 	});
 });
