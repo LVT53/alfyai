@@ -79,6 +79,13 @@ export interface ActionIntentRecord {
 	rejectionCode?: string;
 	rollbackPending?: boolean;
 	/**
+	 * It is being ended another way (`action-way-out.ts`), and Hindsight may
+	 * already have lost what it touched: every chat to be learned again. Written
+	 * before the first is deleted, and gone only once each is recorded to be
+	 * learned, so nothing that stops the job in between forgets one.
+	 */
+	wayOut?: { begun: true; sourceIds?: string[] };
+	/**
 	 * A per-chat forget step for an approved unlocated removal (migration.ts):
 	 * the chat revisions whose native facts it began to edit, those whose
 	 * latest edit then passed the final review, and for each edited revision

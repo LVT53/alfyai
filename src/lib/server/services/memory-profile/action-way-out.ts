@@ -15,6 +15,12 @@
 // first and may be repeated; ending the action and recording the messages are
 // one write, and the worker's tick queues what was recorded
 // (`deliverRecorded`), so a crash loses none and doubles none.
+//
+// What has to be learned again is a debt from before the first DELETE: the
+// action's own row says which messages (`wayOut`), and an Edit's also that it is
+// refused and being undone. Memory switched off, a pause, a restart, a Retry or
+// a release that knows none of this may stop the job in between. None ends the
+// debt: only recording the messages does, or the person deleting them.
 
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray, like, ne, or } from "drizzle-orm";
@@ -45,8 +51,6 @@ import { assertMemoryBankAccess, memoryTextHash } from "./revisions";
 type Source = typeof memorySourceRevisions.$inferSelect;
 type Action = typeof memoryActions.$inferSelect;
 type Context = JobRunContext<typeof memoryDeliveryJobs>;
-/** Kept in the action's own row: a job loses its checkpoint when it fails. */
-type StuckIntent = ActionIntentRecord & { wayOut?: { begun: true } };
 
 /** Its own failures: one more try as it was meant, like a chat's. */
 const OWN_TRIES = 1;
@@ -83,7 +87,12 @@ function heldBeside(tx: Tx, ctx: Context, sourceIds: string[]) {
 }
 
 /** The notes and messages an action touched or was about to, one list of revisions each. */
-function touched(tx: Tx, ctx: Context, action: Action, intent: StuckIntent) {
+function touched(
+	tx: Tx,
+	ctx: Context,
+	action: Action,
+	intent: ActionIntentRecord,
+) {
 	const plan = readDependencyRepairPlan(
 		ctx.row.checkpoint ?? action.intentJson ?? "{}",
 		ctx.row,
@@ -91,6 +100,8 @@ function touched(tx: Tx, ctx: Context, action: Action, intent: StuckIntent) {
 	const held = heldBeside(tx, ctx, intent.sourceIds);
 	const ids = [
 		...intent.sourceIds,
+		// Those an earlier run deleted: a job loses its checkpoint when it fails.
+		...(intent.wayOut?.sourceIds ?? []),
 		...intent.facts.map(({ sourceId }) => sourceId),
 		...(plan?.steps ?? []).flatMap((step) => [
 			step.originalId,
@@ -126,7 +137,7 @@ function touched(tx: Tx, ctx: Context, action: Action, intent: StuckIntent) {
 }
 
 /** What a Remove takes out of each fact, and an Edit had changed of it. */
-function factsAfter(action: Action, intent: StuckIntent) {
+function factsAfter(action: Action, intent: ActionIntentRecord) {
 	const entry = new Set(
 		intent.entryFactIds ?? intent.facts.map(({ id }) => id),
 	);
@@ -147,7 +158,7 @@ function factsAfter(action: Action, intent: StuckIntent) {
 }
 
 /** Facts of an Edit that something else took away meanwhile: not to be put back. */
-function takenByOthers(action: Action, intent: StuckIntent) {
+function takenByOthers(action: Action, intent: ActionIntentRecord) {
 	const texts = new Map(intent.facts.map(({ id, text }) => [id, text]));
 	return new Set(
 		db
@@ -189,7 +200,7 @@ export async function endStuckAction(
 			.get();
 		if (!action || (action.kind !== "edit" && action.kind !== "remove"))
 			return undefined;
-		const intent = parseActionIntent(action.intentJson) as StuckIntent;
+		const intent = parseActionIntent(action.intentJson);
 		const isOpen =
 			action.kind === "remove"
 				? action.cleanupPending && intent.outcome !== "accepted"
@@ -232,10 +243,25 @@ export async function endStuckAction(
 		!(await ctx.write((tx) => {
 			const { action, intent } = fence(tx);
 			work = touched(tx, ctx, action, intent);
+			const begun: ActionIntentRecord = {
+				...intent,
+				wayOut: {
+					begun: true,
+					sourceIds: [...work.messages.flat(), ...work.notes].map(
+						({ id }) => id,
+					),
+				},
+				// From here on an Edit is refused and being undone, and whatever knows
+				// that of any other knows it of this one: Memory off and on again,
+				// Retry, and the publications that wait for it.
+				...(action.kind === "edit" && {
+					outcome: "rejected",
+					rejectionCode: intent.rejectionCode ?? "memory_edit_rejected",
+					rollbackPending: true,
+				}),
+			};
 			tx.update(memoryActions)
-				.set({
-					intentJson: JSON.stringify({ ...intent, wayOut: { begun: true } }),
-				})
+				.set({ cleanupPending: true, intentJson: JSON.stringify(begun) })
 				.where(eq(memoryActions.id, actionId))
 				.run();
 		})) ||
