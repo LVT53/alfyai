@@ -212,6 +212,36 @@ describe("a Stop closes every tool row", () => {
 		stopped(seen.completion);
 	});
 
+	it("in the closing step, closes a call the working attempt left open", async () => {
+		// The working deadline cuts the call and its tool answers at that moment,
+		// too late for the SDK to deliver. Stop then lands in the closing step.
+		const seen = await stopRun({
+			primary: [calls("slow"), H.stalled([H.textChunk("closing words")])],
+			tools: {
+				// `async`, so that the answer counts as a success: the run then
+				// goes on to the closing step instead of ending as uncertain.
+				slow: async (signal) =>
+					new Promise((resolve) =>
+						signal?.addEventListener(
+							"abort",
+							() => resolve({ partial: true }),
+							{ once: true },
+						),
+					),
+			},
+			policy: { deadlineAt: Date.now() + 1000, totalTimeoutMs: 1000 },
+			atWords: true,
+		});
+		expect(seen.rows).toEqual([
+			"call:c1",
+			expect.stringMatching(/^(result|error):c1=/),
+		]);
+		expect(seen.completion).toMatchObject({
+			outcome: "stopped",
+			phase: "closing",
+		});
+	});
+
 	// An iterator is not a final result: the call ends uncertain, never as one.
 	const streaming = async () =>
 		(async function* () {

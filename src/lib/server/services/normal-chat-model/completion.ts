@@ -1600,24 +1600,6 @@ export async function* runNormalChatCompletion(
 					output: entry.output,
 				};
 			}
-		// A Stop closes the stream the same way, and every row is closed for it,
-		// a call that ended before the Stop with its
-		// own result, and one it cut off, or that never started, as stopped. Events
-		// only: the execution keeps its state, so nothing is run, asked or replayed
-		// differently.
-		if (streaming && stopped())
-			for (const entry of openCalls.values()) {
-				if (entry.attemptId !== attemptId) continue;
-				const call = { callId: entry.callId, toolName: entry.toolName };
-				const outcome =
-					settledCalls.get(entry) ??
-					(entry.providerExecuted && entry.state === "succeeded"
-						? { ok: true as const, output: entry.output }
-						: { ok: false as const, error: "user_stop" });
-				yield outcome.ok
-					? { type: "tool_result", ...call, output: outcome.output }
-					: { type: "tool_error", ...call, error: String(outcome.error) };
-			}
 		if (streaming && !stopped())
 			for (const [key, entry] of openCalls) {
 				if (
@@ -1864,6 +1846,23 @@ export async function* runNormalChatCompletion(
 				: stopCause;
 		phase = "closing";
 	}
+	// A Stop closes the stream the same way, and every row is closed for it,
+	// whichever attempt left it open: a call that ended before the Stop with its
+	// own result, and one it cut off, or that never started, as stopped. Events
+	// only: the execution keeps its state, so nothing is run, asked or replayed
+	// differently.
+	if (streaming && stopped())
+		for (const entry of openCalls.values()) {
+			const call = { callId: entry.callId, toolName: entry.toolName };
+			const outcome =
+				settledCalls.get(entry) ??
+				(entry.providerExecuted && entry.state === "succeeded"
+					? { ok: true as const, output: entry.output }
+					: { ok: false as const, error: "user_stop" });
+			yield outcome.ok
+				? { type: "tool_result", ...call, output: outcome.output }
+				: { type: "tool_error", ...call, error: String(outcome.error) };
+		}
 	if (!closingAttempted) workingCause = stopCause;
 	const lastSettledExecution = snapshot.executions
 		.filter((entry) => entry.segmentId === policy.segmentId)
