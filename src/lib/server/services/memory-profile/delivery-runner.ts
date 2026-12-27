@@ -599,6 +599,11 @@ export async function runMemoryDelivery(
 			);
 			return;
 		}
+		if (row.kind === "bank_repair") {
+			const { runBankRepair } = await import("./bank-repair-worker");
+			await runBankRepair(ctx, client);
+			return;
+		}
 		if (row.kind === "provision") {
 			const fence = (tx: Tx) => {
 				const fenced = assertMemoryBankFence(

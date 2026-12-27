@@ -13,6 +13,8 @@ import {
 } from "$lib/server/db/schema";
 import { cancelAll, defineJobKind, enqueueAtomic, reopen } from "../jobs";
 import type { JobRunContext, Tx } from "../jobs/types";
+import { chatOrderHolds } from "./bank-repair-rules";
+import { coordinateBankRepairs } from "./bank-repair-steps";
 import {
 	NATIVE_BANK_CONFIG_LEGACY_UNKNOWN,
 	NATIVE_BANK_CONFIG_PENDING,
@@ -77,6 +79,11 @@ const IN_FLIGHT = sql`
  */
 const TICK_STEPS = {
 	lanes: touchLanes,
+	repair: (): Promise<void> =>
+		coordinateBankRepairs({
+			kind: memoryDeliveryJob,
+			enqueue: enqueueMemoryMutation,
+		}),
 };
 
 /**
@@ -123,12 +130,13 @@ export const memoryDeliveryJob = defineJobKind({
 	// Hindsight (it waits before its own repair writes anything while a chat
 	// is in flight). The runner checks again before a chat's first send
 	// (`unpublishedChats`), so a bank whose unpublished chat failed for good
-	// takes in no chat until it is repaired.
+	// takes in no chat until it is repaired: `chatOrderHolds` then keeps the
+	// bank's chats in order around the repair (`bank-repair-rules.ts`).
 	claimable: (jobs) =>
 		sql`${laneOpen(jobs)} AND NOT EXISTS (
 			SELECT 1 FROM memory_delivery_jobs running
 			WHERE running.bank_id = ${jobs.bankId} AND running.status = 'running'
-		) AND (
+		) AND ${chatOrderHolds(jobs)} AND (
 			${jobs.kind} <> 'source'
 			OR ${jobs.bankId} NOT IN (SELECT flight.bank_id ${IN_FLIGHT})
 			OR ${jobs.id} IN (
@@ -209,7 +217,8 @@ export interface EnqueueMemoryDelivery {
 		| "action"
 		| "cleanup"
 		| "provision"
-		| "quarantine_extract";
+		| "quarantine_extract"
+		| "bank_repair";
 	sourceId?: string;
 	actionId?: string;
 	requestId: string;
