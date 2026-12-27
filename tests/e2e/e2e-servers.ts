@@ -274,6 +274,7 @@ const SQLITE_PRELOAD = () =>
 export function serverCommand(
 	slot: number,
 	mode: E2eServerMode,
+	extraEnv: NodeJS.ProcessEnv = {},
 ): { args: string[]; env: NodeJS.ProcessEnv } {
 	const port = e2ePort(slot);
 	const dbPath = e2eDatabasePath(slot);
@@ -298,6 +299,7 @@ export function serverCommand(
 		DATABASE_PATH: dbPath,
 		E2E_DATABASE_PATH: dbPath,
 		SESSION_SECRET: e2eSessionSecret(),
+		...extraEnv,
 	};
 	if (mode === "build") {
 		// `production` would make the session cookie Secure, which a plain-http test
@@ -368,15 +370,20 @@ async function waitUntilServing(
 	);
 }
 
+/**
+ * `extraEnv` is for a spec that needs a server set up differently and starts one
+ * of its own, on a slot past the workers' (`memory-new-account.spec.ts`).
+ */
 export async function startSlotServer(
 	slot: number,
 	mode: E2eServerMode,
+	extraEnv: NodeJS.ProcessEnv = {},
 ): Promise<SlotServer> {
 	const logDir = join(ROOT(), "data", "e2e-servers");
 	mkdirSync(logDir, { recursive: true });
 	const logPath = join(logDir, `slot-${slot}.log`);
 	const log = createWriteStream(logPath);
-	const { args, env } = serverCommand(slot, mode);
+	const { args, env } = serverCommand(slot, mode, extraEnv);
 	const sharesGateGroup =
 		process.env.ALFYAI_GATE_WORKER_GROUP === "1" && mode === "build";
 	const child = spawn(process.execPath, args, {
