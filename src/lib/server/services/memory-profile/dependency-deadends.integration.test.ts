@@ -165,3 +165,29 @@ it("a deleted message whose cleanup was refused", async () => {
 	await c.wait();
 	await c.ended(["lamp"]);
 });
+
+it.each([
+	["leaves", "Owns a lamp", ["lamp"]],
+	["replaces with something else", "Owns a bell", ["bell"]],
+])(
+	"an Edit of what two messages said together, both learned again, that %s",
+	async (_what, text, left) => {
+		const c = await account();
+		await c.send("first", ["mug"]);
+		await c.send("second", ["vase"]);
+		await c.send("third", ["lamp"]);
+		c.join(["vase"], ["lamp"]);
+		await c.send("other", ["drum"]);
+		const row = c.f.pub
+			.readPublishedMemory(h.userId, c.f.bank.id)
+			.find((entry) => entry.text.includes("vase"));
+		expect(row?.text).toContain("lamp");
+		expect(
+			await c.f.act({ kind: "edit", rowId: row?.nativeId ?? "", text }),
+		).toMatchObject({ status: "applied" });
+		expect(await c.change("remove", "mug")).toMatchObject({
+			status: "applied",
+		});
+		await c.ended([...left, "drum"]);
+	},
+);

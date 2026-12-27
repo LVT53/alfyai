@@ -2493,7 +2493,15 @@ function assertReplaySources(
 			.from(memorySourceRevisions)
 			.where(eq(memorySourceRevisions.id, id))
 			.get();
-		if (!source || source.bankId !== bank.id || source.state !== "accepted")
+		if (
+			!source ||
+			source.bankId !== bank.id ||
+			!(
+				source.state === "accepted" ||
+				// Not withdrawn: a repair learns it again, after this one or before.
+				(source.state === "repair_held" && source.acceptedGeneration)
+			)
+		)
 			throw new NativeMemoryError("memory_edit_source_withdrawn", true);
 		try {
 			assertMemoryCurationSourceCurrent(tx, source, bank);
