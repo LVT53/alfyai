@@ -14,7 +14,7 @@
 // model answers with what it has. A stop of the person, or any abort that is not
 // that timer, keeps the call uncertain, and so does the cut of a tool that did
 // not say it only reads.
-import type { LanguageModelV3StreamPart } from "@ai-sdk/provider";
+import type { LanguageModelV4StreamPart } from "@ai-sdk/provider";
 import type { Tool, ToolExecutionOptions } from "ai";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ToolCallEntry } from "$lib/server/services/messages-types";
@@ -94,7 +94,7 @@ beforeEach(() => {
 
 /** What the engine is handed besides the turn: a mock model, and a failover hook when the test has one. */
 function engineDependencies(
-	forModel: import("ai/test").MockLanguageModelV3,
+	forModel: import("ai/test").MockLanguageModelV4,
 ): NormalChatCompletionDependencies {
 	return {
 		model: forModel,
@@ -167,7 +167,7 @@ async function runTurnWithTool(params: {
 	/** Told when the model is called, with the number of the call (0 is the first). */
 	onModelCall?: (n: number) => void;
 }) {
-	const { MockLanguageModelV3 } = await import("ai/test");
+	const { MockLanguageModelV4 } = await import("ai/test");
 	const { tool } = await import("ai");
 	const { z } = await import("zod");
 	const shared = await import("../normal-chat-tools/shared");
@@ -185,14 +185,14 @@ async function runTurnWithTool(params: {
 		toolName: params.toolName,
 		input: params.rawToolInput ?? JSON.stringify(params.toolInput),
 	};
-	const streamOf = (parts: LanguageModelV3StreamPart[]) =>
-		new ReadableStream<LanguageModelV3StreamPart>({
+	const streamOf = (parts: LanguageModelV4StreamPart[]) =>
+		new ReadableStream<LanguageModelV4StreamPart>({
 			start(controller) {
 				for (const part of parts) controller.enqueue(part);
 				controller.close();
 			},
 		});
-	const model = new MockLanguageModelV3({
+	const model = new MockLanguageModelV4({
 		doGenerate: async (callOptions) => {
 			const n = generations++;
 			params.onModelCall?.(n);
@@ -234,7 +234,7 @@ async function runTurnWithTool(params: {
 				};
 			if (n === 1 && params.secondCallHangsUntilAborted)
 				return {
-					stream: new ReadableStream<LanguageModelV3StreamPart>({
+					stream: new ReadableStream<LanguageModelV4StreamPart>({
 						start(controller) {
 							callOptions.abortSignal?.addEventListener(
 								"abort",
@@ -671,9 +671,9 @@ it.each(transports)(
 it.each(transports)(
 	"closes on the same provider after the cut, with a fallback provider configured (%s)",
 	async (_transport, streaming) => {
-		const { MockLanguageModelV3 } = await import("ai/test");
+		const { MockLanguageModelV4 } = await import("ai/test");
 		const answer = "The search did not come back in time.";
-		const backup = new MockLanguageModelV3({
+		const backup = new MockLanguageModelV4({
 			doGenerate: async () => ({
 				content: [{ type: "text" as const, text: "The fallback answered." }],
 				finishReason: { unified: "stop" as const, raw: "stop" },
@@ -813,9 +813,9 @@ it("says how a call ended once: a search that failed by its own timeout (the str
 it.each(transports)(
 	"closes on the same provider when the working deadline cuts the model call after a finished search, with a fallback provider configured (%s)",
 	async (_transport, streaming) => {
-		const { MockLanguageModelV3 } = await import("ai/test");
+		const { MockLanguageModelV4 } = await import("ai/test");
 		const answer = "Here is what I found before the time ran out.";
-		const backup = new MockLanguageModelV3({
+		const backup = new MockLanguageModelV4({
 			doGenerate: async () => ({
 				content: [{ type: "text" as const, text: "The fallback answered." }],
 				finishReason: { unified: "stop" as const, raw: "stop" },

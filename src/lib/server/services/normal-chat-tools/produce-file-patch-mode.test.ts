@@ -1343,7 +1343,7 @@ it.each([
 			createPlainNormalChatModelRunResult,
 		} = await import("../chat-turn/plain-normal-chat-model-run.test-helpers");
 		const { createStepImageQueue } = await import("../vision/step-images");
-		const { MockLanguageModelV3 } = await import("ai/test");
+		const { MockLanguageModelV4 } = await import("ai/test");
 		const { runNormalChatCompletion } = await import(
 			"../normal-chat-model/completion"
 		);
@@ -1354,7 +1354,7 @@ it.each([
 		const fallback = vi.fn(async () => null);
 		let generations = 0;
 		const toolAvailability: boolean[] = [];
-		const model = new MockLanguageModelV3({
+		const model = new MockLanguageModelV4({
 			doGenerate: async (options) => {
 				const toolsOn = Boolean(options.tools?.length);
 				toolAvailability.push(toolsOn);
