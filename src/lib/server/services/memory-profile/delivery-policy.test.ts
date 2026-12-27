@@ -147,10 +147,17 @@ describe("the Memory delivery failure policy", () => {
 			requeue: false,
 			retryable: true,
 			code: "native_operation_timeout",
-			state: { waits: 3, waiting: null, since: null, firstWaitAt: null },
+			state: {
+				waits: 3,
+				lost: 0,
+				waiting: null,
+				since: null,
+				firstWaitAt: null,
+			},
 		});
 		expect(state).toEqual({
 			waits: 3,
+			lost: 0,
 			waiting: null,
 			since: null,
 			firstWaitAt: null,
@@ -227,6 +234,7 @@ describe("the Memory delivery failure policy", () => {
 		const reopened = freshDeliveryAttempts(ended.state, ended.attempts);
 		expect(parseDeliveryRetryState(reopened)).toEqual({
 			waits: 3,
+			lost: 0,
 			waiting: null,
 			since: null,
 			firstWaitAt: null,
@@ -245,13 +253,20 @@ describe("the Memory delivery failure policy", () => {
 		for (const state of [null, undefined, "x", 3, [], { waits: "2" }])
 			expect(parseDeliveryRetryState(state)).toEqual({
 				waits: 0,
+				lost: 0,
 				waiting: null,
 				since: null,
 				firstWaitAt: null,
 			});
 		expect(
 			parseDeliveryRetryState({ waits: 2.7, waiting: "retain", since: 9 }),
-		).toEqual({ waits: 2, waiting: "retain", since: 9, firstWaitAt: null });
+		).toEqual({
+			waits: 2,
+			lost: 0,
+			waiting: "retain",
+			since: 9,
+			firstWaitAt: null,
+		});
 	});
 
 	it("counts an attempt by the real tries before it, waits left out", () => {
@@ -320,5 +335,94 @@ describe("the Memory delivery failure policy", () => {
 			},
 		]);
 		expect(decisions.map((d) => d.requeue)).toEqual([true, true, true]);
+	});
+
+	describe("a try lost with its worker", () => {
+		const lost = failure("memory_worker_lost");
+		const waiting = failure("native_retain_waiting", {
+			diagnostics: { waitStartedAt: 8_000_000 },
+		});
+		const real = failure("native_unavailable");
+		const at = (list: JobFailure[]) =>
+			list.map((f, i) => ({ failure: f, atMs: 8_000_000 + i * 60_000 }));
+
+		it("is free five times and counts from the sixth", () => {
+			const { decisions, state, attempts } = run(at(Array(8).fill(lost)));
+			// Five free, then the three tries every job has.
+			expect(decisions.map((d) => d.requeue)).toEqual([
+				...Array(7).fill(true),
+				false,
+			]);
+			expect(decisions.at(-1)).toMatchObject({ retryable: true });
+			expect(parseDeliveryRetryState(state)).toMatchObject({
+				waits: 5,
+				lost: 8,
+			});
+			expect(attempts).toBe(8);
+		});
+
+		it("leaves the three real tries whole", () => {
+			const { decisions } = run(at([lost, real, lost, real, lost, real]));
+			expect(decisions.map((d) => d.requeue)).toEqual([
+				true,
+				true,
+				true,
+				true,
+				true,
+				false,
+			]);
+		});
+
+		it("waits a moment before the next try, as a first failure does", () => {
+			const { decisions } = run(at([lost, lost]));
+			for (const decision of decisions)
+				expect(decision).toMatchObject({ requeue: true, delayMs: 5_000 });
+		});
+
+		it("is read by a handler as no try at all", () => {
+			const { state, attempts } = run(at([lost, lost]));
+			expect(
+				countedDeliveryAttempt(
+					{ retryState: JSON.stringify(state) },
+					attempts + 1,
+				),
+			).toBe(1);
+		});
+
+		it.each([
+			["a wait", waiting],
+			[
+				"a wait that ran out",
+				{ ...waiting, diagnostics: { waitStartedAt: 1 } },
+			],
+			["a real failure", real],
+			["an end that needs a repair", failure(UNPUBLISHED_CHAT_FACTS)],
+			["a failure for good", failure("memory_x", { retryable: false })],
+		])("keeps its count through %s", (_, between) => {
+			const { state } = run(at([lost, lost, between]));
+			expect(parseDeliveryRetryState(state).lost).toBe(2);
+		});
+
+		it("keeps its count through an operator's reopen, which gives fresh tries only", () => {
+			const five = run(at(Array(5).fill(lost)));
+			const reopened = freshDeliveryAttempts(five.state, five.attempts);
+			expect(parseDeliveryRetryState(reopened)).toMatchObject({
+				waits: 5,
+				lost: 5,
+			});
+			const after = run(at(Array(3).fill(lost)), {
+				attempts: five.attempts,
+				state: reopened,
+			});
+			expect(after.decisions.map((d) => d.requeue)).toEqual([
+				true,
+				true,
+				false,
+			]);
+		});
+
+		it("reads a state the previous release wrote as no loss yet", () => {
+			expect(parseDeliveryRetryState({ waits: 2 }).lost).toBe(0);
+		});
 	});
 });

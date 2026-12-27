@@ -18,9 +18,12 @@ import { NATIVE_DELIVERY_ATTEMPT_LIMIT } from "./contracts";
  * allows, measured from when the streak began, and never longer in all than
  * both waits together, however the job switches between them. Past it the job ends
  * `native_operation_timeout`, retryable, so an operator's drain or the
- * person's retry can take it up again. Every other failure counts against
- * `NATIVE_DELIVERY_ATTEMPT_LIMIT` exactly as before, attempts spent waiting
- * left out.
+ * person's retry can take it up again. A try lost with its worker (a restart, a
+ * crash) says nothing about the job either: it is free
+ * `FREE_LOST_ATTEMPTS` times per job, and counts after that, so a job that
+ * takes its worker down every time still ends. Every other failure counts
+ * against `NATIVE_DELIVERY_ATTEMPT_LIMIT` exactly as before, the free
+ * attempts left out.
  */
 export type NativeWaitKind = "retain" | "consolidation";
 
@@ -51,13 +54,28 @@ export const NATIVE_WAIT_CODES: Readonly<Record<string, NativeWaitKind>> = {
 	[BANK_BUSY_WAITING]: "consolidation",
 };
 
+/** The code of a try the engine took back because its worker was gone. */
+export const WORKER_LOST = "memory_worker_lost";
+
+/** How many tries a job may lose with their worker before one counts. */
+const FREE_LOST_ATTEMPTS = 5;
+
 /** How soon a waiting job is claimable again when its failure names no delay. */
 export const NATIVE_WAIT_REQUEUE_DELAY_MS = 5_000;
 
-/** What the policy remembers between attempts, in the job's `retry_state_json`. */
+/**
+ * What the policy remembers between attempts, in the job's `retry_state_json`.
+ * A new field goes here, in `EMPTY` and in `parseDeliveryRetryState`; every
+ * decision then carries it by itself (`nextRetryState`).
+ */
 export interface DeliveryRetryState {
-	/** Attempts that ended waiting on Hindsight (or were discounted by a reopen): never counted. */
+	/**
+	 * Attempts never counted: those that ended waiting on Hindsight, those lost
+	 * for free with their worker, and those a reopen discounted.
+	 */
 	waits: number;
+	/** Attempts lost with their worker over the job's whole life. Nothing resets it. */
+	lost: number;
 	/** The wait the current streak is for. Null: no streak. */
 	waiting: NativeWaitKind | null;
 	/** When the current streak began, epoch ms. */
@@ -72,10 +90,37 @@ export interface DeliveryRetryState {
 
 const EMPTY: DeliveryRetryState = {
 	waits: 0,
+	lost: 0,
 	waiting: null,
 	since: null,
 	firstWaitAt: null,
 };
+
+/** A whole number of attempts, or 0 for anything else. */
+function attemptsIn(value: unknown): number {
+	return typeof value === "number" && Number.isFinite(value)
+		? Math.max(0, Math.trunc(value))
+		: 0;
+}
+
+/**
+ * The state after a decision: the state before it with `change` applied. Every
+ * decision and every reopen builds its state here and nowhere else, so a field
+ * nobody mentions is carried, never dropped. Only the wait streak is not: it
+ * ends unless `change` goes on with it.
+ */
+function nextRetryState(
+	state: DeliveryRetryState,
+	change: Partial<DeliveryRetryState> = {},
+): DeliveryRetryState {
+	return {
+		...state,
+		waiting: null,
+		since: null,
+		firstWaitAt: null,
+		...change,
+	};
+}
 
 export function parseDeliveryRetryState(state: unknown): DeliveryRetryState {
 	if (!state || typeof state !== "object" || Array.isArray(state)) return EMPTY;
@@ -83,7 +128,8 @@ export function parseDeliveryRetryState(state: unknown): DeliveryRetryState {
 	if (typeof record.waits !== "number" || !Number.isFinite(record.waits))
 		return EMPTY;
 	return {
-		waits: Math.max(0, Math.trunc(record.waits)),
+		waits: attemptsIn(record.waits),
+		lost: attemptsIn(record.lost),
 		waiting:
 			record.waiting === "retain" || record.waiting === "consolidation"
 				? record.waiting
@@ -133,36 +179,40 @@ export function decideMemoryDeliveryFailure(
 				delayMs: failure.retryAfterMs ?? NATIVE_WAIT_REQUEUE_DELAY_MS,
 				code: failure.code,
 				retryable: true,
-				state: { waits: state.waits + 1, waiting: kind, since, firstWaitAt },
+				state: nextRetryState(state, {
+					waits: state.waits + 1,
+					waiting: kind,
+					since,
+					firstWaitAt,
+				}),
 			};
 		return {
 			requeue: false,
 			retryable: true,
 			code: "native_operation_timeout",
-			state: {
-				waits: state.waits + 1,
-				waiting: null,
-				since: null,
-				firstWaitAt: null,
-			},
+			state: nextRetryState(state, { waits: state.waits + 1 }),
 		};
 	}
-	// A real failure ends any streak; the attempts spent waiting stay discounted.
-	const counted = history.attempts - state.waits;
-	const next: DeliveryRetryState = {
-		waits: state.waits,
-		waiting: null,
-		since: null,
-		firstWaitAt: null,
-	};
+	// Any other failure ends the streak; the free attempts stay discounted.
 	// Retrying cannot help until an operator repairs the bank, and the job
 	// sent nothing: it ends now, its attempt discounted like a wait.
 	if (failure.code === UNPUBLISHED_CHAT_FACTS)
 		return {
 			requeue: false,
 			retryable: true,
-			state: { ...next, waits: state.waits + 1 },
+			state: nextRetryState(state, { waits: state.waits + 1 }),
 		};
+	const counted = history.attempts - state.waits;
+	const lost = failure.code === WORKER_LOST ? state.lost + 1 : state.lost;
+	// Discounted through `waits`, which the runner and the release before this
+	// one read already.
+	if (lost > state.lost && lost <= FREE_LOST_ATTEMPTS)
+		return {
+			requeue: true,
+			delayMs: Math.min(60_000, 5_000 * counted),
+			state: nextRetryState(state, { waits: state.waits + 1, lost }),
+		};
+	const next = nextRetryState(state, { lost });
 	return failure.retryable && counted < NATIVE_DELIVERY_ATTEMPT_LIMIT
 		? {
 				requeue: true,
@@ -175,24 +225,23 @@ export function decideMemoryDeliveryFailure(
 /**
  * The retry state for a job an operator deliberately reopens (the resend and
  * reattach tools): every attempt it has had so far is discounted, so it gets
- * the whole attempt limit again. Never used by the person's Retry, which keeps
- * the job's history.
+ * the whole attempt limit again. What the job lost with its workers is kept: a
+ * reopen must not make a job that takes its worker down free again. Never used
+ * by the person's Retry, which keeps the job's history.
  */
 export function freshDeliveryAttempts(
 	state: unknown,
 	attemptCount: number,
 ): DeliveryRetryState {
-	return {
-		waits: Math.max(parseDeliveryRetryState(state).waits, attemptCount),
-		waiting: null,
-		since: null,
-		firstWaitAt: null,
-	};
+	const before = parseDeliveryRetryState(state);
+	return nextRetryState(before, {
+		waits: Math.max(before.waits, attemptCount),
+	});
 }
 
 /**
- * Which real try this attempt is: its number less the attempts that only
- * waited on Hindsight before it. What a handler compares with
+ * Which real try this attempt is: its number less the attempts before it that
+ * only waited on Hindsight or were lost for free. What a handler compares with
  * `NATIVE_DELIVERY_ATTEMPT_LIMIT` (curation's last-try rules), never the raw
  * attempt number, which waits push past the limit.
  */
