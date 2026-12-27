@@ -38,3 +38,5 @@ Integration branch `feat/ai-sdk-7`, worktree `.claude/worktrees/ai-sdk-7`, base 
 | 2026-12-27 | WP-32: the replay stays | A call made after a resume with the connector gate on has its reasoning only through the replay. In work: made-up call ids (`call_compat_N`) could repeat after a resume |
 | 2026-12-27 | WP-32 merged | Made-up call ids are random now, so they no longer repeat after a resume or failover; a stored `call_compat_0` still resumes. Its tests fail without the change |
 | 2026-12-27 | WP-35 merged | context-guard.ts 485 to 423 lines, output pinned over 140 conversations before the change |
+| 2026-12-27 | R3 (Opus) | Ready after fixes: no double run, no tool after a Stop. In work: half-written calls after DeepSeek's and vLLM's own cut-off reasons, streams without `index`, two rare open rows after a Stop, log details |
+| 2026-12-27 | WP-36 merged | `defineTool` holds what 20 tools repeated: index.ts 4,008 to 3,253 lines, shared.ts +127. The catalogue and the envelope's behaviour were pinned first and are unchanged. `make_video` and the six named in the plan stay |
