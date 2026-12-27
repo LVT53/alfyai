@@ -259,8 +259,6 @@ export function buildCompletionTools(context: {
 										original.execute?.(input, executionOptions),
 									);
 									const settle = pending.then(async (output) => {
-										if (!options.abortSignal?.aborted)
-											settled(entry, { ok: true, output: clone(output) });
 										// Streaming tool executors require explicit finality; never mistake an iterator for a final result.
 										if (
 											output &&
@@ -271,6 +269,8 @@ export function buildCompletionTools(context: {
 											throw failure("uncertain_execution");
 										}
 										entry.output = clone(output);
+										if (!options.abortSignal?.aborted)
+											settled(entry, { ok: true, output: entry.output });
 										entry.state =
 											policy.classifyExecution?.(entry, {
 												success: true,

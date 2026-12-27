@@ -42,6 +42,7 @@ async function stopRun(options: {
 	holdAt?: number;
 	/** Stop the moment the call is announced, before its tool is started. */
 	atOnce?: boolean;
+	noStop?: boolean;
 }) {
 	const stop = new AbortController();
 	const ran: string[] = [];
@@ -80,6 +81,7 @@ async function stopRun(options: {
 			rows.push(`result:${event.callId}=${JSON.stringify(event.output)}`);
 		if (event.type === "tool_error")
 			rows.push(`error:${event.callId}=${event.error}`);
+		if (options.noStop) continue;
 		if (options.atOnce) stop.abort();
 		else if (announced === (options.holdAt ?? 1) && !timer) {
 			timer = setTimeout(() => stop.abort(), 30);
@@ -180,6 +182,38 @@ describe("a Stop closes every tool row", () => {
 		});
 		expect(seen.rows.slice(2).sort()).toEqual([
 			"error:c1=user_stop",
+			"error:c2=user_stop",
+		]);
+		stopped(seen.completion);
+	});
+
+	// An iterator is not a final result: the call ends uncertain, never as one.
+	const streaming = async () =>
+		(async function* () {
+			yield "part";
+		})();
+
+	it("a streamed output ends the turn as an uncertain execution", async () => {
+		const seen = await stopRun({
+			primary: calls("lookup"),
+			tools: { lookup: streaming },
+			noStop: true,
+		});
+		expect(seen.rows.filter((row) => row.startsWith("result"))).toEqual([]);
+		expect(seen.completion).toMatchObject({
+			outcome: "incomplete",
+			stopCause: "uncertain_execution",
+		});
+	});
+
+	it("a streamed output is no result for a Stop either", async () => {
+		const seen = await stopRun({
+			primary: calls("lookup", "other"),
+			tools: { lookup: streaming, other: never },
+			holdAt: 2,
+		});
+		expect(seen.rows.slice(2).sort()).toEqual([
+			expect.stringMatching(/^error:c1=.*uncertain_execution/),
 			"error:c2=user_stop",
 		]);
 		stopped(seen.completion);
