@@ -1273,7 +1273,7 @@ describe("Normal Chat Model Run OpenAI-compatible provider factory", () => {
 			model,
 			prompt: "Hello",
 			maxRetries: 0,
-		}).fullStream) {
+		}).stream) {
 			// Consume the stream so the AI SDK sends the request.
 		}
 

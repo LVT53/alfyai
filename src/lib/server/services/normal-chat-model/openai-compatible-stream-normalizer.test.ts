@@ -577,7 +577,7 @@ describe("OpenAI-compatible stream normalizer", () => {
 				prompt: "Exercise provider stream fixture.",
 				tools: fixtureTools,
 				maxRetries: 0,
-			}).fullStream) {
+			}).stream) {
 				parts.push(part);
 			}
 
@@ -657,7 +657,7 @@ function providerConfigFromFixture(
 type AiSdkStreamPart =
 	Awaited<
 		ReturnType<typeof streamText<typeof fixtureTools>>
-	>["fullStream"] extends AsyncIterable<infer Part>
+	>["stream"] extends AsyncIterable<infer Part>
 		? Part
 		: never;
 

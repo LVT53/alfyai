@@ -1879,7 +1879,7 @@ async function* streamStreamingNormalChatModelRunAttempt(
 	// event as the model reaching for one it was never given (the App generator,
 	// artifacts/app/generate.ts, fails the attempt on it).
 	const yieldStreamEvents = async function* (
-		fullStream: AsyncIterable<TextStreamPart<ToolSet>>,
+		stream: AsyncIterable<TextStreamPart<ToolSet>>,
 		offeredTools: ToolSet | undefined,
 	): AsyncGenerator<StreamingNormalChatModelRunAttemptEvent, void, undefined> {
 		const isShown = (toolName: string) =>
@@ -1891,7 +1891,7 @@ async function* streamStreamingNormalChatModelRunAttempt(
 		let stepCount = 0;
 		let lastStepOutputTokens: number | undefined;
 		let droppedToolCalls = 0;
-		for await (const part of fullStream) {
+		for await (const part of stream) {
 			switch (part.type) {
 				case "text-delta":
 					if (typeof part.text === "string") {
@@ -2028,7 +2028,7 @@ async function* streamStreamingNormalChatModelRunAttempt(
 	try {
 		try {
 			yield* yieldStreamEvents(
-				streamText(buildStreamConfig(params.tools, stopWhen)).fullStream,
+				streamText(buildStreamConfig(params.tools, stopWhen)).stream,
 				params.tools,
 			);
 		} catch (innerError) {
@@ -2047,7 +2047,7 @@ async function* streamStreamingNormalChatModelRunAttempt(
 			responseModelName = params.provider.modelName;
 
 			yield* yieldStreamEvents(
-				streamText(buildStreamConfig(undefined, undefined)).fullStream,
+				streamText(buildStreamConfig(undefined, undefined)).stream,
 				undefined,
 			);
 		}

@@ -1355,7 +1355,7 @@ export async function* runNormalChatCompletion(
 			if (streaming) {
 				const result = streamText({ ...request, onError: () => {} });
 				let streamStepNumber = -1;
-				for await (const part of result.fullStream) {
+				for await (const part of result.stream) {
 					if (
 						part.type === "text-start" ||
 						part.type === "text-delta" ||
