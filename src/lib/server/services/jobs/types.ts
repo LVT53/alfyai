@@ -234,6 +234,15 @@ export interface JobKindDefinition<
 	 * staleAfterMs: how long without a beat before the attempt is reclaimed.
 	 */
 	lease(): { heartbeatMs: number; staleAfterMs: number };
+	/**
+	 * A sign of life: called when the kind starts and on every idle tick while it
+	 * is enabled, with work queued or not. Never awaited, and never run beside
+	 * itself: while one call is still going the next ones are skipped, so it has
+	 * to bound its own waits. A throw or rejection is logged by class and ignored.
+	 * No transaction is open when it runs, so it may call the engine (enqueue,
+	 * reopen); what it queues is claimed without waiting for another tick.
+	 */
+	onTick?(info: { workerId: string }): void | Promise<void>;
 	/** An extra claim condition. Atlas: the reply message is linked. */
 	claimable?(jobs: J): SQL;
 	/** Progress phases in order. A report may repeat a phase or move forward, never back. */
