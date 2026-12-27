@@ -471,3 +471,5 @@ A fresh agent that had not written any of this read the plan against the deploye
 | T2, dead ends | Both have short histories. The second needs no changed message: two actions on one chat, one after the other. An Edit then stops the account; a Remove leaves later messages off the page | memory/t2-deadends |
 | T2, dead ends | Self-repair and Retry do not take up such a job, and a stuck Remove is shown nowhere in Administration | Same branch: recovery, also for jobs written by the live release |
 | T2, seed 6413 | A new note ends the Edit and its card goes, but the note's words appear only with a later publication | Author checks whether that wait can last for good |
+| T2, seed 6413 | A fault after all: what ended an Edit can stay off the page for good when Hindsight files it under an entry without saying it. Nothing taken away comes back | Being fixed: it stands on its own line until an entry says it. Then 2000 fresh histories |
+| T2, seed 6413 | Without any Edit, a note Hindsight files the same way reports "applied" and is not on the page either | Not in this release. Author finds out whether live does the same and whether recall finds it; for Release 2 |
