@@ -14,6 +14,7 @@ import { uiLanguage } from "$lib/stores/settings";
 import {
 	ACTION_WORDS,
 	accountName,
+	actionResult,
 	ageText,
 	explainAccount,
 	groupProblems,
@@ -118,8 +119,16 @@ function everyKey(): I18nKey[] {
 				healthHeadline(report({}, {}, []), "ok"),
 				healthHeadline(report({ waiting: 1 }), "ok"),
 				healthHeadline(report({ setAside: 1 }), "ok"),
+				healthHeadline(report({}, {}, [account({ state: "repairing" })]), "ok"),
 			)
 			.flatMap(({ title, text }) => [title, text]),
+		"admin.memoryHealth.action.retryWaits",
+		"admin.memoryHealth.action.retryFollows",
+		"admin.memoryHealth.action.retryAgain",
+		"admin.memoryHealth.actions.noneNow",
+		"admin.memoryHealth.stat.repairing",
+		"admin.memoryHealth.account.repairing",
+		"admin.memoryHealth.problems.waitsBehind",
 	];
 }
 
@@ -190,6 +199,19 @@ describe("the sentence at the top", () => {
 		expect(title(report(troubled), "ok")).toBe("attention");
 	});
 
+	it("does not say that nothing failed while something repairs itself", () => {
+		const text = (...args: Parameters<typeof report>) =>
+			healthHeadline(report(...args), "ok").text;
+		const repairing = account({ state: "repairing" });
+		expect(text({ repairing: 2 }, {}, [repairing])).toBe(
+			"admin.memoryHealth.headline.repairingText",
+		);
+		// A pause holds the repair, so nothing is being tried just now.
+		expect(text({ repairing: 2 }, {}, [account({ state: "paused" })])).toBe(
+			"admin.memoryHealth.headline.leftoversText",
+		);
+	});
+
 	it("does not wait for Hindsight's answer", () => {
 		expect(title(report(), null)).toBe("fine");
 		expect(title(report({ waiting: 4 }), null)).toBe("working");
@@ -213,9 +235,23 @@ describe("grouped problems", () => {
 			count: 35,
 			since: "2026-12-27T10:25:00.000Z",
 			codes: ["hindsight_unreachable"],
-			retryAlone: false,
+			hint: null,
 		});
-		expect(groups[1]).toMatchObject({ count: 1, codes: [], retryAlone: true });
+		expect(groups[1]).toMatchObject({ count: 1, codes: [] });
+	});
+
+	it("says what a second try cannot solve, and only of messages", () => {
+		const [setup, behind, edit, deletion] = groupProblems([
+			problem({ group: "setup" }),
+			problem({ group: "blocked" }),
+			// Retry takes these up to finish what was begun.
+			problem({ kind: "edit", group: "edit_refused" }),
+			problem({ kind: "cleanup", group: "setup" }),
+		]).map(({ hint }) => hint);
+		expect(setup).toBe("admin.memoryHealth.problems.retryAlone");
+		expect(behind).toBe("admin.memoryHealth.problems.waitsBehind");
+		expect(edit).toBeNull();
+		expect(deletion).toBeNull();
 	});
 
 	it("keeps apart what is given up and what is still tried", () => {
@@ -227,7 +263,51 @@ describe("grouped problems", () => {
 	});
 });
 
+describe("what an action did", () => {
+	const said = (
+		affected: number,
+		later?: { byThemselves: number; needRetry: number },
+	) => actionResult(get(t), { action: "retry", affected, later });
+
+	it("says how many were taken up, follow by themselves and need another press", () => {
+		expect(said(1)).toBe("1 item will be tried again. This can take a while.");
+		expect(said(2, { byThemselves: 1, needRetry: 0 })).toBe(
+			"2 items will be tried again. This can take a while. 1 more follows by itself after that.",
+		);
+		expect(said(1, { byThemselves: 3, needRetry: 2 })).toBe(
+			"1 item will be tried again. This can take a while. 3 more follow by themselves, one after the other. To try 2 more as well, press Try again once more when the others are done.",
+		);
+		expect(said(1, { byThemselves: 0, needRetry: 1 })).toContain(
+			"To try 1 more as well, press Try again once more when the others are done.",
+		);
+	});
+
+	it("does not say that nothing was left while something waits its turn", () => {
+		expect(said(0)).toBe("There was nothing left to try again.");
+		expect(said(0, { byThemselves: 1, needRetry: 0 })).toBe(
+			"Nothing new could start, because something of this account is still under way. 1 more follows by itself after that.",
+		);
+	});
+
+	it("says it in Hungarian too", () => {
+		uiLanguage.set("hu");
+		expect(said(1, { byThemselves: 1, needRetry: 1 })).toBe(
+			"1 elemet újrapróbál az alkalmazás. Ez eltarthat egy ideig. További 1 elem ezután magától sorra kerül. További 1 elemhez nyomd meg még egyszer az Újrapróbálás gombot, ha a többi elkészült.",
+		);
+	});
+});
+
 describe("an account's words", () => {
+	it("says that deletions go on where nothing is learned", () => {
+		expect(get(t)(STATE_WORDS.off.explain)).toContain("Deletions still");
+	});
+
+	it("says before a pause what still finishes and what may wait", () => {
+		const { change, keep } = ACTION_WORDS.pause.confirm ?? {};
+		expect(get(t)(change as I18nKey)).toContain("already running finishes");
+		expect(get(t)(keep as I18nKey)).toContain("Deletions still start");
+	});
+
 	it("gives the reason where there is one", () => {
 		expect(explainAccount(account({ state: "failed" }))).toBe(
 			STATE_WORDS.failed.explain,
