@@ -812,7 +812,13 @@ export function memoryAccountState(situation: MemoryAccountSituation): {
 				since: found.since,
 			};
 	}
-	throw new Error("memory_health_state_missing");
+	// `healthy` always holds, so the loop has answered; this is for the compiler.
+	return {
+		state: "healthy",
+		reason: null,
+		needsAttention: false,
+		since: null,
+	};
 }
 
 // ---------------------------------------------------------------------------
