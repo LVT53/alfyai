@@ -22,6 +22,7 @@ import {
 	overruledFact,
 	prepareNativeSnapshot,
 } from "./accepted-view";
+import { endStuckAction } from "./action-way-out";
 import { memoryAdmissionFor } from "./admission";
 import { ensureConfiguredBank } from "./bank-configuration";
 import {
@@ -877,6 +878,8 @@ export async function runMemoryAction(
 		});
 		throw new NativeMemoryError("memory_dependency_paused", true);
 	};
+	// Before the deletions of a switched-off Memory, which follow the saved plan.
+	if (await endStuckAction(ctx, client, native)) return;
 	await cleanupWhileOff();
 	try {
 		if (initial?.kind === "edit" && saved?.rollbackPending) {

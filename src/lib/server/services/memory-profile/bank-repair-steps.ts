@@ -50,9 +50,10 @@ export interface MemoryQueue {
 			userId: string;
 			bankId: string;
 			epoch: number;
-			kind: "bank_repair";
+			kind: "bank_repair" | "source";
+			sourceId?: string;
 			requestId: string;
-			priority: number;
+			priority?: number;
 		}>,
 	): Promise<unknown[]>;
 }

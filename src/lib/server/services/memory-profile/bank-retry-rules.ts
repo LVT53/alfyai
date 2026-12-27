@@ -155,7 +155,10 @@ export function ownerReopenVerdict(
 			return refuse("no_longer_wanted");
 	}
 	const replacements = staleReplacements(tx, account, job, action?.intentJson);
-	return replacements ? go(replacements) : refuse("changed_since");
+	// An Edit or a Remove does not need its plan to end (`action-way-out.ts`).
+	return replacements || job.kind === "action"
+		? go(replacements ?? [])
+		: refuse("changed_since");
 }
 
 /**

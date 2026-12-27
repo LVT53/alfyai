@@ -80,8 +80,11 @@
 // half done, by self-repair or by a person (`refusedBehindEdit`).
 //
 // While anything of the bank is on its way (a sent chat, a set-aside) the
-// answer is "wait". A note, a replacement of another job's repair, a dead Edit:
-// never touched, only listed (`readBankBlockers`).
+// answer is "wait". A note, a replacement of another job's repair, an Edit that
+// ended half done: not touched here, only listed (`readBankBlockers`). That Edit
+// is taken up by `deletion-retry.ts`, as a Remove is, and once its tries are used
+// up it is ended and its chats are recorded once more (`action-way-out.ts`).
+// Those are chats like any other to everything above.
 //
 // "Refused for its content" is read from what was recorded, not from the code
 // alone: `memory_dependency_check_rejected`, or a changed resend whose
