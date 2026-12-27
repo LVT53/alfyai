@@ -9,12 +9,14 @@ import { and, asc, eq, isNull, ne, sql } from "drizzle-orm";
 import { db } from "$lib/server/db";
 import {
 	memoryAccounts,
+	memoryActions,
 	memoryDeliveryJobs,
 	memorySourceRevisions,
 	users,
 } from "$lib/server/db/schema";
 import type { Tx } from "../jobs/types";
 import type { MemoryQueue } from "./bank-repair-steps";
+import { parseActionIntent, sourcesOfPageChange } from "./curation-intent";
 import { isEditResendWithdrawal, memorySaidAt } from "./curation-lineage";
 import { livingRevision } from "./dependency-plan";
 import { parseJsonRecord } from "./internal-json";
@@ -242,27 +244,32 @@ function revisionOf(tx: Tx, sourceId: unknown, own: Source) {
 function messagesTakenFrom(tx: Tx, sources: Source[]) {
 	const [first] = sources;
 	if (!first) return new Set<string>();
-	const lineages = sql.join(
-		sources.map(({ lineageId }) => sql`${lineageId}`),
-		sql`, `,
+	const taken = new Set(
+		tx
+			.select()
+			.from(memoryActions)
+			.where(
+				and(
+					eq(memoryActions.userId, first.userId),
+					eq(memoryActions.bankId, first.bankId),
+					eq(memoryActions.epoch, first.epoch),
+				),
+			)
+			.all()
+			.flatMap((action) =>
+				action.intentJson
+					? [
+							...sourcesOfPageChange(
+								action,
+								parseActionIntent(action.intentJson),
+							),
+						]
+					: [],
+			),
 	);
 	return new Set(
-		tx
-			.all<{ lineageId: string }>(
-				sql`
-				SELECT DISTINCT source.lineage_id AS lineageId
-				FROM memory_actions action
-				JOIN (SELECT '$.facts' AS path UNION ALL SELECT '$.overruledFacts') list
-				JOIN json_each(action.intent_json, list.path) fact
-				JOIN memory_source_revisions source
-					ON source.id = json_extract(fact.value, '$.sourceId')
-				WHERE action.user_id = ${first.userId} AND action.bank_id = ${first.bankId}
-					AND action.epoch = ${first.epoch}
-					AND (action.exclusion_acknowledged = 1
-						OR (action.kind = 'edit'
-							AND json_extract(action.intent_json, '$.outcome') = 'accepted'))
-					AND source.lineage_id IN (${lineages})`,
-			)
+		sources
+			.filter((source) => lineageOf(tx, source).some(({ id }) => taken.has(id)))
 			.map(({ lineageId }) => lineageId),
 	);
 }

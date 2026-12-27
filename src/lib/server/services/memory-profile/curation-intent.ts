@@ -202,6 +202,38 @@ export function parseActionIntent(json: string | null): ActionIntentRecord {
 }
 
 /**
+ * The messages and notes a change made on the Memory page rests on, for as long
+ * as it stands: an accepted Edit, or a Remove from the moment it was asked for.
+ * This is the one answer to "did the person take something away from this
+ * message?". Not only by the facts it names: a Remove whose message another one
+ * rebuilt first ends with none left to take, and a message found to state what
+ * an Edit corrected is in its `overruledFacts` alone. Each may be an earlier
+ * version of the message, so whoever asks goes by its lineage. The steps of a
+ * repair are not among them: those messages were only learned beside these.
+ */
+export function sourcesOfPageChange(
+	action: { kind: string; exclusionAcknowledged: boolean },
+	intent: Pick<
+		ActionIntentRecord,
+		"outcome" | "sourceIds" | "facts" | "overruledFacts"
+	>,
+): ReadonlySet<string> {
+	const stands =
+		action.exclusionAcknowledged ||
+		(action.kind === "edit" && intent.outcome === "accepted");
+	return new Set(
+		stands
+			? [
+					...intent.sourceIds,
+					...[...intent.facts, ...(intent.overruledFacts ?? [])].map(
+						({ sourceId }) => sourceId,
+					),
+				]
+			: [],
+	);
+}
+
+/**
  * A message's sentences and lines, each with its spacing folded and its
  * closing mark dropped, with how many times each occurs.
  */
