@@ -1349,7 +1349,7 @@ export async function* runNormalChatCompletion(
 				maxRetries: 0,
 				abortSignal: signal,
 				headers: params.headers,
-				experimental_repairToolCall: toolCallRepairFunction,
+				repairToolCall: toolCallRepairFunction,
 				onStepEnd: finishStep,
 			};
 			if (streaming) {

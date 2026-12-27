@@ -1410,7 +1410,7 @@ async function runPlainNormalChatModelRunAttempt(
 		abortSignal: createProviderAttemptAbortSignal(params),
 		headers: params.headers,
 		providerOptions: params.providerOptions,
-		experimental_repairToolCall: toolCallRepairFunction,
+		repairToolCall: toolCallRepairFunction,
 		onStepEnd: ({
 			stepNumber,
 			finishReason,
@@ -1851,7 +1851,7 @@ async function* streamStreamingNormalChatModelRunAttempt(
 		abortSignal: createProviderAttemptAbortSignal(params),
 		headers: params.headers,
 		providerOptions: params.providerOptions,
-		experimental_repairToolCall: toolCallRepairFunction,
+		repairToolCall: toolCallRepairFunction,
 		onError: () => undefined,
 		onStepEnd: ({
 			stepNumber,
