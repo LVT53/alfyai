@@ -17,6 +17,7 @@ const CODES: Readonly<Record<MemoryProblemGroup, readonly string[]>> = {
 	/** Also the waits themselves: no failure, but they can stand on a job that runs out of time. */
 	too_slow: [
 		"native_bank_busy_waiting",
+		"native_bank_repair_waiting",
 		"native_consolidation_waiting",
 		"native_operation_timeout",
 		"native_retain_resubmit_due",

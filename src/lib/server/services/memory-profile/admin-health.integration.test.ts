@@ -72,6 +72,8 @@ interface JobSpec {
 	consent?: number;
 	epoch?: number;
 	repairTry?: unknown;
+	/** A repair that did set its chat aside. */
+	settled?: boolean;
 	/** A sent, unpublished note or replacement is held for it. */
 	holds?: "note" | "replacement";
 	/** Seconds ago. */
@@ -126,13 +128,11 @@ function account(userId: string, spec: AccountSpec = {}): string {
 	});
 	for (const job of spec.jobs ?? []) addJob(userId, job);
 	for (const ago of spec.setAsides ?? []) {
-		const id = addJob(userId, { kind: "bank_repair", status: "succeeded" });
-		insert("memory_delivery_attempts", {
-			id: randomUUID(),
-			job_id: id,
-			attempt_number: 1,
+		addJob(userId, {
+			kind: "bank_repair",
 			status: "succeeded",
-			finished_at: now - ago,
+			ended: ago,
+			settled: true,
 		});
 	}
 	return userId;
@@ -222,7 +222,8 @@ function addJob(userId: string, job: JobSpec): string {
 		retry_state_json:
 			job.repairTry === undefined
 				? null
-				: JSON.stringify({ waits: 1, repairTry: job.repairTry }),
+				: JSON.stringify({ waits: 1, repair: { tried: job.repairTry } }),
+		cleanup_settled: job.settled ? 1 : 0,
 		attempt_count: job.attempts ?? (status === "queued" ? 0 : 1),
 		current_attempt_id: attemptId,
 		run_after: job.due === undefined ? null : now + job.due,

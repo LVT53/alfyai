@@ -64,8 +64,8 @@ export const MEMORY_HEALTH_LIMITS = {
 
 /** The job that takes one chat out of a blocked bank. Read by name: a release without it has no such row. */
 const REPAIR_KIND = "bank_repair";
-/** Where a chat's `retry_state_json` says that repair already tried it once more. Missing: it did not. */
-const REPAIR_TRY_FIELD = "repairTry";
+/** Where a chat's `retry_state_json` says that repair already tried it once more (`RepairTries`). Missing: it did not. */
+const REPAIR_TRY_FIELD = "repair.tried";
 
 /** How many problems an account's detail lists. */
 const PROBLEMS_SHOWN = 200;
@@ -854,18 +854,21 @@ function readMovement(userId: string | null): Map<string, Movement> {
 	);
 }
 
-/** The people one of whose banks had so many chats set aside in a day that repair stopped. */
+/**
+ * The people one of whose banks had so many chats set aside in a day that repair
+ * stopped. A repair that found nothing left to do settled nothing and is not
+ * counted (`setAsideToday` in bank-repair-rules.ts).
+ */
 function readRepeatedSetAsides(
 	now: number,
 	userId: string | null,
 ): Map<string, number> {
 	const from = Math.floor((now - MEMORY_HEALTH_LIMITS.setAsideWindowMs) / 1000);
 	const rows = db.all<{ owner: string; at: number }>(sql`
-		SELECT j.user_id AS owner, max(attempt.finished_at) AS at
+		SELECT j.user_id AS owner, max(j.completed_at) AS at
 		FROM memory_delivery_jobs j
-		JOIN memory_delivery_attempts attempt ON attempt.job_id = j.id
-		WHERE j.kind = ${REPAIR_KIND} AND attempt.status = 'succeeded'
-			AND attempt.finished_at >= ${from}
+		WHERE j.kind = ${REPAIR_KIND} AND j.status = 'succeeded'
+			AND j.cleanup_settled = 1 AND j.completed_at >= ${from}
 			${userId === null ? sql`` : sql`AND j.user_id = ${userId}`}
 		GROUP BY j.user_id, j.bank_id
 		HAVING count(*) >= ${MEMORY_HEALTH_LIMITS.setAsides}`);

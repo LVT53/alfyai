@@ -419,3 +419,7 @@ A fresh agent that had not written any of this read the plan against the deploye
 | T8 | A failed deletion was shown, but the plan gave no way to retry it | T11: Retry also covers failed cleanups and Removes, and a failed edit that left something behind; for deletions also while the person's Memory is off |
 | T8 | The state list ranks "worker missing" above "stuck" and "failed", because it is their cause. A chat already set aside is shown but does not count as needing attention, because it holds nothing up | T10 |
 | T8 | Two setup faults look alike to the status check: a wrong tenant binding reads as "wrong version", and the extension's build mismatch as "unreachable" | T14, which owns `hindsight-client.ts` |
+| T7 | Self-repair lives in four files (`bank-repair-rules/-steps/-worker` and `bank-repair.ts`), because one made an import cycle. The chat's id is in the job's request id, since the engine clears a checkpoint on failure | T12 documents it |
+| T7 | A note or a replacement whose job ended as "do not retry" can be released by nothing: the engine's Retry refuses it, and the new functions are for chats only | T11: a deliberate reopen for exactly those jobs |
+| T7 | A failure that self-repair will take up by itself (an outage, a first failure) still reads "failed, needs attention" in the Admin data for some minutes | T11: ask the repair plan whether it goes on by itself |
+| T7 | `drain` does not run the worker's tick, so the operator's drain repairs nothing | P6 relies on the running worker, not on a drain |
