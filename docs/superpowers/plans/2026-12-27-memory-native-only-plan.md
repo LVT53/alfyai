@@ -386,3 +386,16 @@ A fresh agent that had not written any of this read the plan against the deploye
 | The coordinator's rows overlapped, and one could retry a crashing job for ever | Rows have an order and limits |
 | An edited memory nothing cites any more would still block innocent chats | Case (c) in T2 |
 | The check for late chats would have let an older message undo a newer edit | A separate late-chat check in T2 |
+
+---
+
+## 12. Changes made while building
+
+| When | What was found | Where it goes |
+|---|---|---|
+| T1 | Account 3's failure reproduces when a chat with no facts tried to publish a bank that still held a withdrawn chat's facts. Fixed. That this was account 3's real cause cannot be proven: the old record lost it | T1 |
+| T1 | A chat **with** facts beside a withdrawn chat that is not cleaned up yet still fails for good, and then blocks that cleanup too | T2, part 3 |
+| T1 | A failed edit can store a raw error message on its job, and an edit that only met an outdated snapshot is undone for good | T2, part 3 |
+| T1 | The job engine logs whole error objects; a database error can quote its values | T4 (`jobs/runner.ts`) |
+| T1 | Accounts still `preparing` keep the old generic code, because `migration-recovery.ts` needs it | Removed with that file in T18 |
+| T6 | The pause switch is honoured wherever an account row is made, not only at sign-up | T4 and T5 do the same; the switch goes in Release 2 |
