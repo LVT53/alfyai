@@ -707,7 +707,7 @@ const ckOkay = { valid: true, issues: [] };
 const ckReject = { valid: false, issues: [{ id: "sister", problem: "loss" }] };
 
 it.each([false, true])(
-	"binds a regenerated correction to the saved Edit only with unique support (split: %s)",
+	"shows a saved Edit as one card however many facts it was learned as (split: %s)",
 	async (split) => {
 		const f = await setup();
 		const replies: unknown[] = [
@@ -778,14 +778,19 @@ it.each([false, true])(
 		const operation = actions.getMemoryOperation(h.userId, { id: op.id });
 		expect(operation.status).toBe("applied");
 		const page = reads.listMemory(h.userId, { scope: ckRef.scope });
-		const corrected = page.rows.find((row) => row.text === "purple kayak");
+		// In the person's own words, never in Hindsight's.
+		expect(page.rows.map(({ text }) => text).sort()).toEqual([
+			"I paddle a purple kayak",
+			"sister bicycle",
+		]);
+		const corrected = page.rows.find(
+			(row) => row.text === "I paddle a purple kayak",
+		);
 		if (!corrected) throw Error("missing corrected memory");
 		const detail = reads.getMemoryDetail(h.userId, corrected.ref);
-		if (split) {
-			expect(operation.ref).toBeNull();
-			expect(detail.versions).toEqual([]);
-		} else {
-			expect(operation.ref).toEqual(corrected.ref);
+		expect(operation.ref).toEqual(corrected.ref);
+		expect(detail.versions).toMatchObject([{ text: "kayak" }]);
+		if (!split) {
 			expect(corrected.sourceCount).toBe(1);
 			expect(detail).toMatchObject({
 				origin: "conversation",
@@ -838,7 +843,7 @@ it.each([false, true])(
 			if (!afterOmission.ref) throw Error("missing edited result");
 			expect(reads.getMemoryDetail(h.userId, afterOmission.ref)).toMatchObject({
 				origin: "conversation",
-				versions: [{ text: "purple kayak" }, { text: "kayak" }],
+				versions: [{ text: "I paddle a purple kayak" }, { text: "kayak" }],
 				sources: [
 					{ quote: "green kayak and sister's bicycle", available: true },
 				],
@@ -903,7 +908,8 @@ it.each([false, true])(
 				if ("displayed_observations" in payload) {
 					finalVerification = payload;
 					return payload.ordered_edits?.some(
-						(edit: { before: string }) => edit.before === "purple kayak",
+						(edit: { before: string }) =>
+							edit.before === "I paddle a purple kayak",
 					) &&
 						payload.proposed_facts.some(
 							(fact: { id: string; text: string }) =>
@@ -961,7 +967,7 @@ it.each([false, true])(
 					.listMemory(h.userId, { scope: ckRef.scope })
 					.rows.map(({ text }) => text)
 					.sort(),
-			).toEqual(["I play chess.", "kayak", "sister bicycle"]);
+			).toEqual(["I paddle a kayak", "I play chess.", "sister bicycle"]);
 		}
 	},
 );
@@ -1023,7 +1029,7 @@ it("a removal-only Edit keeps the retained claim at its original date without a 
 	expect(rows).toEqual(
 		expect.arrayContaining([
 			expect.objectContaining({
-				text: "kayak",
+				text: "I own a kayak",
 				updatedAt: f.source.assertedAt.toISOString(),
 			}),
 			expect.objectContaining({ text: "sister bicycle" }),
@@ -1224,7 +1230,12 @@ it.each(["rewritten", "unchanged", "independent later"] as const)(
 		});
 		expect(rows.map(({ text, updatedAt }) => ({ text, updatedAt }))).toEqual([
 			...(independent
-				? [{ text: laterClaim, updatedAt: laterDate.toISOString() }]
+				? [
+						{
+							text: "I own a kayak. I paddle on Mondays.",
+							updatedAt: laterDate.toISOString(),
+						},
+					]
 				: []),
 			{ text: ownership, updatedAt: olderDate.toISOString() },
 		]);
@@ -1717,7 +1728,9 @@ it("a completed Edit preserves verified history through refresh, job pruning and
 	expect(a.getMemoryOperation(h.userId, { id: op.id }).status).toBe("applied");
 	const read = await import("./native-read");
 	const refreshed = read.listMemory(h.userId, { scope: { kind: "personal" } });
-	const row = refreshed.rows.find((r) => r.text === "purple kayak");
+	const row = refreshed.rows.find(
+		(r) => r.text === "I now paddle a purple kayak",
+	);
 	expect(row?.ref.rowId).toBe("observation-kayak");
 	expect(
 		read.verifiedMemoryHistory(h.userId, f.bank.id, 0, "observation-kayak"),
@@ -2087,7 +2100,7 @@ it("settles the retained Edit’s native consolidation before requesting a propo
 	expect(fixture.model).toHaveBeenCalledTimes(4);
 });
 
-it("lifecycle regression: Edit withholds a candidate missing its requested visible change", async () => {
+it("lifecycle regression: an Edit shows its change also where Hindsight shows nothing of it", async () => {
 	const f = await setup();
 	const fixture = await nativeFixture(f, []);
 	fixture.model
@@ -2134,18 +2147,19 @@ it("lifecycle regression: Edit withholds a candidate missing its requested visib
 	});
 	await h.engine.drain(jobs.memoryDeliveryJob);
 	expect(a.getMemoryOperation(h.userId, { id: op.id })).toMatchObject({
-		status: "queued",
-		cleanupPending: true,
-		retryable: true,
+		status: "applied",
+		cleanupPending: false,
 	});
 	expect(
 		(await import("./native-read"))
 			.listMemory(h.userId, { scope: { kind: "personal" } })
 			.rows.map((r) => r.text)
 			.sort(),
-	).toEqual(["kayak", "sister"]);
+	).toEqual(["purple kayak", "sister bicycle"]);
 	expect(fixture.model.mock.calls.at(-1)?.[1]).toMatchObject({
-		displayed_observations: [{ text: "sister bicycle" }],
+		displayed_observations: expect.arrayContaining([
+			expect.objectContaining({ text: "purple kayak" }),
+		]),
 	});
 	expect(fixture.model).toHaveBeenCalledTimes(4);
 });
@@ -4233,7 +4247,16 @@ it.each([
 			);
 			return;
 		}
-		if (mode === "wrong-generation" || mode === "ambiguous-submitted") {
+		if (mode === "ambiguous-submitted") {
+			// Sent once and never accepted: what that left in Hindsight goes, and
+			// the message is learned like one said for the first time.
+			expect(delivery?.status).toBe("succeeded");
+			expect(nativeDeletes).toContain(previous.id);
+			expect(retains).toHaveLength(1);
+			expect(texts).toEqual([assertion]);
+			return;
+		}
+		if (mode === "wrong-generation") {
 			expect(delivery).toMatchObject({
 				status: "queued",
 				errorCode: "memory_unchanged_source_unverified",
@@ -4299,6 +4322,20 @@ it.each([
 								),
 							};
 						if ("original_facts" in input) return ckOkay;
+						// Whether what they now say states another value for the edit's.
+						if ("saved_memory" in input) {
+							expect(input).toMatchObject({
+								saved_memory: corrected,
+								newer_message: { text: thirdText },
+							});
+							return newAssertion
+								? {
+										relation: "different_value",
+										saved_value: tea,
+										new_value: freshFact,
+									}
+								: { relation: "both_true", saved_value: "", new_value: "" };
+						}
 						return { forget: [], replace: [freshFact], preserve: [drink] };
 					},
 				);
@@ -5282,6 +5319,17 @@ it.each([
 											? ["correction", "incoming"]
 											: ["correction"],
 							},
+							// Hindsight ranks each observation it holds, the note's too.
+							...(kind === "newer replaces native support"
+								? []
+								: [
+										{
+											id: "observation-incoming",
+											text: newAssertion,
+											type: "observation",
+											source_fact_ids: ["incoming"],
+										},
+									]),
 						],
 					}),
 				);
@@ -5346,13 +5394,21 @@ it.each([
 					assertCurrent?.();
 					verification = payload;
 					if (withdrawAtPublication) await withdraw();
-					return yes;
+					return {
+						relation: "different_value",
+						saved_value: "purple",
+						new_value: "blue",
+					};
 				},
 			);
 		} else {
 			fixture.model.mockImplementationOnce(async (_prompt, payload) => {
 				verification = payload;
-				return newer ? yes : ckReject;
+				return {
+					relation: newer ? "different_value" : "both_true",
+					saved_value: "purple",
+					new_value: newer ? "blue" : "",
+				};
 			});
 		}
 		const add = await actions.submitMemoryAction(h.userId, {
@@ -5372,10 +5428,7 @@ it.each([
 		if (withdrawAtDispatch || withdrawAtPublication) {
 			expect(withdrew).toBe(true);
 			if (withdrawAtDispatch) expect(verification).toBeUndefined();
-			else
-				expect(verification).toMatchObject({
-					previous_displayed_observations: [{ text: "purple kayak" }],
-				});
+			else expect(verification).toMatchObject({ saved_memory: "purple kayak" });
 			expect(operation).toMatchObject({
 				status: "queued",
 				errorCode: "memory_dependency_source_changed",
@@ -5387,11 +5440,9 @@ it.each([
 		}
 		if (extraSupport)
 			expect(verification).toMatchObject({
-				new_assertion: { text: newAssertion, assertedAt: expect.any(String) },
-				previous_displayed_observations: [{ text: "purple kayak" }],
-				displayed_observations: [
-					{ text: newer ? "blue kayak" : "green kayak" },
-				],
+				saved_memory: "purple kayak",
+				newer_message: { text: newAssertion, said_at: expect.any(String) },
+				learned_facts: [{ id: "incoming", text: newAssertion }],
 			});
 		else expect(verification).toBeUndefined();
 		const rows = reads.listMemory(h.userId, { scope }).rows;
@@ -5403,10 +5454,16 @@ it.each([
 			expect(rows).toContainEqual(
 				expect.objectContaining({ text: "purple kayak" }),
 			);
-		expect(reads.getMemoryDetail(h.userId, corrected)).toMatchObject({
-			row: { text: "purple kayak" },
-			versions: [{ text: "kayak" }],
-		});
+		// Once replaced it is gone from a page still open on the generation before.
+		if (newer)
+			expect(() => reads.getMemoryDetail(h.userId, corrected)).toThrow(
+				"stale_memory",
+			);
+		else
+			expect(reads.getMemoryDetail(h.userId, corrected)).toMatchObject({
+				row: { text: "purple kayak" },
+				versions: [{ text: "kayak" }],
+			});
 		const { recallMemory } = await import("../memory-context/native");
 		const recalled = await recallMemory(h.userId, {
 			conversationId: "paddling",
@@ -5415,21 +5472,27 @@ it.each([
 		});
 		if (newer) {
 			expect(operation.status).toBe("applied");
-			expect(rows).toContainEqual(
-				expect.objectContaining({ text: "blue kayak" }),
+			// Hindsight joined the two: the note is shown in its own words.
+			const said =
+				kind === "newer replaces native support" ? "blue kayak" : newAssertion;
+			expect(rows).toContainEqual(expect.objectContaining({ text: said }));
+			expect(rows).not.toContainEqual(
+				expect.objectContaining({ text: "purple kayak" }),
 			);
-			expect(recalled.map((row) => row.text)).toContain("blue kayak");
+			expect(recalled.map((row) => row.text)).toContain(said);
 		} else {
-			// Hindsight rewording the edit over its own evidence is not the
-			// unrelated note's doing: the note applies and the edit's words stay.
-			if (extraSupport) expect(operation.status).not.toBe("applied");
-			else expect(operation.status).toBe("applied");
+			// However Hindsight words the edit or joins it with the unrelated note,
+			// the note applies and the edit's words stay.
+			expect(operation.status).toBe("applied");
+			expect(rows).toContainEqual(
+				expect.objectContaining({ text: newAssertion }),
+			);
 			expect(recalled.map((row) => row.text)).not.toContain("green kayak");
 		}
 	},
 );
 
-it("re-review: revocation cannot turn a captured split into a verified history", async () => {
+it("re-review: an Edit of the live release keeps its history whatever Hindsight joins its fact with", async () => {
 	const f = await setup();
 	const pub = await import("./publication");
 	const reads = await import("./native-read");
@@ -5530,13 +5593,23 @@ it("re-review: revocation cannot turn a captured split into a verified history",
 		})
 		.run();
 	const ref = { scope, generation, rowId: "only-kayak" };
-	expect(reads.getMemoryDetail(h.userId, ref).versions).toEqual([]);
+	const card = () => {
+		expect(
+			reads.listMemory(h.userId, { scope }).rows.map(({ text }) => text),
+		).toContain("green kayak");
+		expect(reads.getMemoryDetail(h.userId, ref)).toMatchObject({
+			row: { text: "green kayak" },
+			versions: [{ text: "Old kayak" }],
+		});
+		expect(
+			reads
+				.verifiedMemoryHistory(h.userId, f.bank.id, 0, "only-kayak")
+				.map(({ id }) => id),
+		).toEqual(["accepted-edit"]);
+	};
+	card();
 	rev.revokeMemorySources(h.userId, [source2.id]);
-	// Filtering revoked rows does not change the split in the captured generation.
-	expect(reads.getMemoryDetail(h.userId, ref).versions).toEqual([]);
-	expect(
-		reads.verifiedMemoryHistory(h.userId, f.bank.id, 0, "only-kayak"),
-	).toEqual([]);
+	card();
 });
 
 it("re-review: an edited chat never sends withdrawn sibling wording to the checker", async () => {

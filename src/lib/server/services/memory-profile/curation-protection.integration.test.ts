@@ -145,7 +145,7 @@ describe("a memory the person edited, once Hindsight changed what shows it", () 
 		expect(f.shown()).not.toContain("The kayak is purple");
 	});
 
-	it("learns a late chat that merged into it, once the check finds the edit still current", async () => {
+	it("goes on showing it as the person wrote it when a late chat merged into it, whose old value is never shown", async () => {
 		const f = await setup();
 		f.answer((payload) => {
 			expect(payload.new_assertion).toBeUndefined();
@@ -166,10 +166,7 @@ describe("a memory the person edited, once Hindsight changed what shows it", () 
 			errorCode: null,
 		});
 		expect(f.model).toHaveBeenCalledTimes(1);
-		expect(f.shown()).toEqual([
-			"Has a garden",
-			"The kayak is purple; it was green before",
-		]);
+		expect(f.shown()).toEqual(["Has a garden", "The kayak is purple"]);
 	});
 
 	it("counts a chat as late by when the person edited, not by the date of the facts the edit left", async () => {
@@ -190,11 +187,11 @@ describe("a memory the person edited, once Hindsight changed what shows it", () 
 				facts: ["purple", "green"],
 			};
 		});
-		expect(said.job()?.errorCode).toBe("memory_dependency_check_rejected");
-		expect(f.shown()).toContain("The kayak is purple");
+		expect(said.job()).toMatchObject({ status: "succeeded", errorCode: null });
+		expect(f.shown()).toEqual(["Has a garden", "The kayak is purple"]);
 	});
 
-	it("refuses a late chat that contradicts it, and keeps showing it while others learn", async () => {
+	it("never shows what a late chat says against it, and learns that chat and others", async () => {
 		const f = await setup();
 		f.answer(keepsEverything);
 		const said = await f.say("green", "The kayak is green", LATE, () => {
@@ -204,10 +201,7 @@ describe("a memory the person edited, once Hindsight changed what shows it", () 
 				facts: ["purple", "green"],
 			};
 		});
-		expect(said.job()).toMatchObject({
-			status: "failed",
-			errorCode: "memory_dependency_check_rejected",
-		});
+		expect(said.job()).toMatchObject({ status: "succeeded", errorCode: null });
 		expect(f.shown()).toEqual(["Has a garden", "The kayak is purple"]);
 		await f.threeUnrelatedChats();
 		expect(f.shown()).toContain("The kayak is purple");
@@ -217,15 +211,15 @@ describe("a memory the person edited, once Hindsight changed what shows it", () 
 	it("still protects it from a second late chat after a first one joined it", async () => {
 		const f = await setup();
 		f.answer(keepsEverything);
-		const both = "The kayak is purple; it was green before";
+		const page = ["Has a garden", "The kayak is purple"];
 		await f.say("green", "The kayak is green", LATE, () => {
 			f.hindsight.observations[1] = {
 				id: "o-kayak",
-				text: both,
+				text: "The kayak is purple; it was green before",
 				facts: ["purple", "green"],
 			};
 		});
-		expect(f.shown()).toContain(both);
+		expect(f.shown()).toEqual(page);
 		const second = await f.say("red", "The kayak is red", LATE, () => {
 			f.hindsight.observations[1] = {
 				id: "o-kayak",
@@ -233,16 +227,14 @@ describe("a memory the person edited, once Hindsight changed what shows it", () 
 				facts: ["purple", "green", "red"],
 			};
 		});
-		expect(second.job()).toMatchObject({
-			status: "failed",
-			errorCode: "memory_dependency_check_rejected",
-		});
+		expect(second.job()).toMatchObject({ status: "succeeded" });
+		expect(f.shown()).toEqual(page);
 		await f.threeUnrelatedChats();
-		expect(f.shown()).toContain(both);
+		expect(f.shown()).toEqual(expect.arrayContaining(page));
 		expect(f.shown()).not.toContain("The kayak is red");
 	});
 
-	it("refuses a new chat that contradicts it without support, and only that chat", async () => {
+	it("learns a new chat beside it, not the wording Hindsight joined the two in", async () => {
 		const f = await setup();
 		f.answer((payload) => {
 			if (payload.new_assertion?.text === "Paddles in green water")
@@ -256,10 +248,12 @@ describe("a memory the person edited, once Hindsight changed what shows it", () 
 				facts: ["purple", "water"],
 			};
 		});
-		expect(said.job()).toMatchObject({
-			status: "failed",
-			errorCode: "memory_dependency_check_rejected",
-		});
+		expect(said.job()).toMatchObject({ status: "succeeded" });
+		expect(f.shown()).toEqual([
+			"Has a garden",
+			"Paddles in green water",
+			"The kayak is purple",
+		]);
 		await f.threeUnrelatedChats();
 		expect(f.shown()).toContain("The kayak is purple");
 		expect(f.shown()).not.toContain("The kayak is green");
@@ -270,8 +264,8 @@ describe("a memory the person edited, once Hindsight changed what shows it", () 
 		f.answer(() => refused);
 		f.hindsight.observations.splice(1, 1);
 		await f.threeUnrelatedChats();
-		// None of them says anything about it, so there is nothing to ask.
-		expect(f.model).not.toHaveBeenCalled();
+		// Asked once: Hindsight stopped citing it as the first of them arrived.
+		expect(f.model).toHaveBeenCalledTimes(1);
 		expect(f.shown()).toContain("The kayak is purple");
 	});
 
@@ -367,15 +361,17 @@ describe("a memory the person edited, once Hindsight changed what shows it", () 
 		expect(f.shown()).not.toContain("The kayak is purple");
 	});
 
-	it("lets the bank learn on after the person's own note is refused", async () => {
+	it("adds the person's own note beside it, not the wording Hindsight joined the two in", async () => {
 		const f = await setup();
 		f.answer(keepsEverything);
 		f.joinNext("o-kayak", "The kayak is green");
 		const operation = await f.act({ kind: "add", text: "Paints things green" });
-		expect(operation).toMatchObject({
-			status: "failed",
-			errorCode: "memory_dependency_check_rejected",
-		});
+		expect(operation).toMatchObject({ status: "applied", errorCode: null });
+		expect(f.shown()).toEqual([
+			"Has a garden",
+			"Paints things green",
+			"The kayak is purple",
+		]);
 		await f.threeUnrelatedChats();
 		expect(f.shown()).toContain("The kayak is purple");
 	});
@@ -694,13 +690,14 @@ describe("a message the person edited and sent again", () => {
 		},
 	);
 
-	it("is not learned whole when the person removed a memory of its first version", async () => {
+	it("is learned without what the person removed from its first version", async () => {
 		const c = await chatting();
 		const first = await c.write("first", BEFORE);
 		await c.f.drain();
 		c.f.answer((payload) => {
 			if (!("edit_plan" in payload))
 				return { forget: [BEFORE], replace: [], preserve: [] };
+			// "Whether it repeats what they removed" too: AFTER does not.
 			return "proposed_facts" in payload || "displayed_observations" in payload
 				? valid
 				: { facts: [{ id: "first", text: "" }] };
@@ -721,11 +718,10 @@ describe("a message the person edited and sent again", () => {
 		);
 		await c.retry(second.source.id);
 		expect(c.jobOf(second.source.id)).toMatchObject({
-			status: "failed",
-			errorCode: "memory_predecessor_invalid",
+			status: "succeeded",
+			errorCode: null,
 		});
-		expect(c.sent(second.source.id)).toEqual([]);
-		expect(c.f.shown()).toEqual(["Has a garden", "The kayak is purple"]);
+		expect(c.f.shown()).toEqual(["Has a garden", AFTER, "The kayak is purple"]);
 	});
 
 	it("is learned whole when it was edited twice before anything was sent, and leaves with its message", async () => {

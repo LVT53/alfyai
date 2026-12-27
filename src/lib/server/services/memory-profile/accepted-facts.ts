@@ -8,7 +8,7 @@ import {
 } from "$lib/server/db/schema";
 import type { Tx } from "../jobs/types";
 import type { NativeMemory } from "./contracts";
-import { memorySaidAt } from "./curation-lineage";
+import { isEditResendWithdrawal, memorySaidAt } from "./curation-lineage";
 import {
 	assertMemoryActionOriginCurrent,
 	assertMemoryBankAccess,
@@ -28,11 +28,8 @@ export type StoredFact = AcknowledgedFact & {
 	admittedObservation?: unknown;
 	/** On a published row's facts: publication kept the row (`isKeptRow`). */
 	kept?: true;
-	/**
-	 * On a published row's facts: a newer chat had replaced the Edit this fact
-	 * is from, so the row was shown without a check for that Edit.
-	 */
-	replaced?: true;
+	/** On a published row's facts: the Edit whose card the row is (`edited-cards.ts`). */
+	edit?: string;
 };
 
 export function readStoredFacts(json: string): StoredFact[] {
@@ -49,7 +46,7 @@ export function readStoredFacts(json: string): StoredFact[] {
 
 export function readAcknowledgedFacts(json: string): AcknowledgedFact[] {
 	return readStoredFacts(json).map(
-		({ admittedObservation: _, kept: __, replaced: ___, ...fact }) => fact,
+		({ admittedObservation: _, kept: __, edit: ___, ...fact }) => fact,
 	);
 }
 
@@ -153,13 +150,36 @@ export type AcceptedFact = AcknowledgedFact & {
 export const factWords = ({ text }: { text: string }) =>
 	text.split(" | ")[0].trim();
 
-/** The accepted, unrevoked facts, and those of the sources a publication takes in now. */
+/**
+ * Whether a source a publication or its check takes in may be: never one that
+ * was withdrawn, except the message a resend carries on, which is withdrawn
+ * only until then.
+ */
+export function isTakenIn(
+	source: typeof memorySourceRevisions.$inferSelect,
+	withdrawn: ReadonlySet<string | null>,
+) {
+	return source.state === "revoked"
+		? isEditResendWithdrawal(source)
+		: !withdrawn.has(source.id);
+}
+
+/**
+ * The accepted, unrevoked facts, and those of the sources a publication takes
+ * in now. A source an Edit has rewritten in Hindsight, whose result is only
+ * being judged (`rewritten`), has what Hindsight holds of it, and those of its
+ * facts Hindsight had already lost.
+ */
 export function acceptedFacts(
 	tx: Tx,
 	bank: typeof memoryBanks.$inferSelect,
 	raw: ReadonlyMap<string, NativeMemory>,
 	stagedSourceIds: ReadonlySet<string>,
 	mode?: "memory" | "owner-export",
+	rewritten?: {
+		sourceIds: ReadonlySet<string>;
+		lostFactIds: ReadonlySet<string>;
+	},
 ) {
 	const facts = new Map<string, AcceptedFact>();
 	for (const { source, ...fact } of admittedNativeFacts(
@@ -167,18 +187,24 @@ export function acceptedFacts(
 		bank.id,
 		tx,
 		mode,
-	))
+	)) {
+		const held = raw.get(fact.id)?.text;
+		const isRewritten = rewritten?.sourceIds.has(source.id);
+		if (isRewritten && !held && !rewritten?.lostFactIds.has(fact.id)) continue;
 		facts.set(fact.id, {
 			...fact,
+			...(isRewritten && held ? { text: held } : {}),
 			source,
 			saidAt: memorySaidAt(tx, source).getTime(),
 		});
+	}
 	if (!stagedSourceIds.size) return facts;
 	const revoked = tx
 		.select()
 		.from(memoryRevocations)
 		.where(eq(memoryRevocations.bankId, bank.id))
 		.all();
+	const withdrawn = new Set(revoked.map(({ sourceId }) => sourceId));
 	for (const source of tx
 		.select()
 		.from(memorySourceRevisions)
@@ -186,11 +212,15 @@ export function acceptedFacts(
 			and(
 				eq(memorySourceRevisions.bankId, bank.id),
 				inArray(memorySourceRevisions.id, [...stagedSourceIds]),
-				not(inArray(memorySourceRevisions.state, ["accepted", "revoked"])),
+				not(eq(memorySourceRevisions.state, "accepted")),
 			),
 		)
 		.all()) {
-		const acknowledged = readAcknowledgedFacts(source.acknowledgedFactsJson);
+		if (!isTakenIn(source, withdrawn)) continue;
+		const acknowledged =
+			source.state === "revoked"
+				? []
+				: readAcknowledgedFacts(source.acknowledgedFactsJson);
 		// Before its publication, only Hindsight says what a chat became.
 		const own = acknowledged.length
 			? acknowledged
@@ -199,10 +229,9 @@ export function acceptedFacts(
 			if (
 				!revoked.some(
 					(row) =>
-						row.sourceId === source.id ||
-						(row.nativeFactId === id &&
-							(row.nativeTextHash === null ||
-								row.nativeTextHash === memoryTextHash(text))),
+						row.nativeFactId === id &&
+						(row.nativeTextHash === null ||
+							row.nativeTextHash === memoryTextHash(text)),
 				)
 			)
 				facts.set(id, {

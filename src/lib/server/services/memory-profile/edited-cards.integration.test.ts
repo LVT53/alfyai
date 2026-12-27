@@ -1,0 +1,683 @@
+import { eq, inArray } from "drizzle-orm";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { bootEngine, type EngineHarness } from "../jobs/testing/harness";
+import {
+	editedMemory,
+	editedMemoryChat,
+	keepsEverything,
+	LATE,
+	NEWER,
+	type Payload,
+	refused,
+	valid,
+} from "./testing/edited-memory";
+
+let h: EngineHarness;
+beforeEach(async () => {
+	h = await bootEngine("edited-cards");
+});
+afterEach(() => {
+	vi.restoreAllMocks();
+	h.cleanup();
+});
+
+type Edited = Awaited<ReturnType<typeof editedMemory>>;
+
+/** Agrees with everything; a Remove or a changed message forgets what it names. */
+const agreeing = (f: Edited, replace: string[] = []) =>
+	f.model.mockImplementation(async (_prompt, input) => {
+		const payload = input as Record<string, unknown>;
+		if ("new_assertion" in payload || "older_assertion" in payload)
+			return keepsEverything(input as Payload);
+		if (!("edit_plan" in payload))
+			return { forget: replace.length ? [] : ["it"], replace, preserve: [] };
+		if ("proposed_facts" in payload || "displayed_observations" in payload)
+			return valid;
+		return {
+			facts: ((payload.facts ?? []) as Array<{ id: string }>).map(({ id }) => ({
+				id,
+				text: "",
+			})),
+		};
+	});
+const kayak = (f: Edited) => f.shown().filter((t) => t.includes("kayak"));
+/** One observation a fact, but none for the edit a newer chat replaced. */
+const alone = (f: Edited, but = "purple") => {
+	f.hindsight.observations = [...f.hindsight.facts].flatMap(([id, { text }]) =>
+		id === but ? [] : [{ id: `alone-${id}`, text, facts: [id] }],
+	);
+};
+
+/**
+ * The harness writes messages in the future, which no later message may take as
+ * its context, so nothing in it ever depends on an earlier message. This says
+ * the message `minutes` ago instead, as the app would.
+ */
+const saidAgo = (
+	c: Awaited<ReturnType<typeof editedMemoryChat>>,
+	id: string,
+	minutes: number,
+) => {
+	const at = new Date(Date.now() - minutes * 60_000);
+	c.f.db
+		.update(c.f.s.memoryControlIntervals)
+		.set({ startedAt: new Date(Date.now() - 86_400_000) })
+		.run();
+	c.f.db
+		.update(c.f.s.messages)
+		.set({ createdAt: at })
+		.where(inArray(c.f.s.messages.id, [id, `${id}-reply`]))
+		.run();
+	c.f.db
+		.update(c.f.s.memorySourceRevisions)
+		.set({ assertedAt: at })
+		.where(eq(c.f.s.memorySourceRevisions.messageId, id))
+		.run();
+};
+
+describe("a newer chat message that replaced an edit", () => {
+	/** Message 1, then message 2 which replaces the edit. */
+	const replacedByMessage = async () => {
+		const c = await editedMemoryChat(h);
+		agreeing(c.f);
+		const first = await c.write("first", "Owns a green boat");
+		saidAgo(c, "first", 50);
+		await c.f.drain();
+		// In the future of the edit and of the first message.
+		const second = await c.write("second", "The kayak is blue now");
+		saidAgo(c, "second", 40);
+		c.f.hindsight.learns.set(second.source.id, () => {
+			c.f.hindsight.facts.set("second", {
+				text: "The kayak is blue now",
+				document: second.source.id,
+				at: new Date().toISOString(),
+			});
+			c.f.hindsight.observations = c.f.hindsight.observations.filter(
+				(o) => o.id !== "o-kayak",
+			);
+			c.f.hindsight.observations.push({
+				id: "o-kayak",
+				text: "The kayak is blue now",
+				facts: ["second"],
+			});
+		});
+		await c.f.drain();
+		expect(kayak(c.f)).toEqual(["The kayak is blue now"]);
+		c.f.hindsight.learns.clear();
+		return { c, first, second };
+	};
+	it("goes on replacing it when an earlier message's memory is removed", async () => {
+		const { c } = await replacedByMessage();
+		await c.f.act({ kind: "remove", rowId: "o-first" });
+		alone(c.f);
+		await c.f.say("maps", "Collects maps", NEWER);
+		expect(c.f.shown()).toContain("Collects maps");
+		expect(kayak(c.f)).toEqual(["The kayak is blue now"]);
+	});
+	it("goes on replacing it when an earlier message is edited", async () => {
+		const { c } = await replacedByMessage();
+		agreeing(c.f, ["boat"]);
+		await c.write("first-b", "Owns a red boat", "first");
+		await c.f.drain();
+		alone(c.f);
+		await c.f.say("maps", "Collects maps", NEWER);
+		expect(c.f.shown()).toContain("Collects maps");
+		expect(kayak(c.f)).toEqual(["The kayak is blue now"]);
+	});
+	it("shows its words or the edit's when it is sent again unchanged and that fails for good", async () => {
+		const { c } = await replacedByMessage();
+		const again = await c.write("second-b", "The kayak is blue now", "second");
+		c.f.hindsight.learns.delete(again.source.id);
+		c.f.model.mockImplementation(async () => refused);
+		const original = c.f.fetcher.getMockImplementation();
+		c.f.fetcher.mockImplementation(async (url, init) =>
+			String(url).endsWith("/memories") && init?.method === "POST"
+				? new Response("{}", { status: 422 })
+				: (original as NonNullable<typeof original>)(url, init),
+		);
+		await c.f.drain();
+		expect(kayak(c.f).length).toBeGreaterThan(0);
+	});
+});
+
+describe("an edit a newer chat replaced, once the person changed that chat's words", () => {
+	const blue = async () => {
+		const f = await editedMemory(h);
+		agreeing(f);
+		const chat = await f.say("blue", "The kayak is blue", NEWER, () => {
+			f.hindsight.observations[1] = {
+				id: "o-kayak",
+				text: "The kayak is blue",
+				facts: ["purple", "blue"],
+			};
+		});
+		alone(f);
+		await f.say("maps", "Collects maps", NEWER);
+		expect(kayak(f)).toEqual(["The kayak is blue"]);
+		return { f, chat };
+	};
+	it("does not come back beside the chat when Hindsight shows the two apart", async () => {
+		const { f } = await blue();
+		alone(f, "");
+		await f.say("tea", "Drinks green tea", NEWER);
+		expect(kayak(f)).toEqual(["The kayak is blue"]);
+	});
+	it("does not come back beside their newest edit when that chat is deleted", async () => {
+		const { f, chat } = await blue();
+		agreeing(f, ["teal"]);
+		await f.act({
+			kind: "edit",
+			rowId: "alone-blue",
+			text: "The kayak is teal",
+		});
+		expect(kayak(f)).toEqual(["The kayak is teal"]);
+		await f.forget(chat.source.id);
+		expect(kayak(f)).toEqual(["The kayak is teal"]);
+	});
+	it("does not come back when that chat is deleted after they removed it", async () => {
+		const { f, chat } = await blue();
+		await f.act({ kind: "remove", rowId: "alone-blue" });
+		expect(kayak(f)).toEqual([]);
+		await f.forget(chat.source.id);
+		expect(kayak(f)).toEqual([]);
+	});
+});
+
+describe("a newer fact Hindsight groups with an edit later (the stated limit)", () => {
+	const waxed = async () => {
+		const f = await editedMemory(h);
+		agreeing(f);
+		// Learned on its own: it touches no edit, so nothing is asked.
+		await f.say("wax", "The kayak needs wax", NEWER);
+		expect(kayak(f)).toEqual(["The kayak is purple", "The kayak needs wax"]);
+		// Any later consolidation words the two by one of them.
+		await f.say("maps", "Collects maps", NEWER, () => {
+			f.hindsight.observations = [
+				f.hindsight.observations[0],
+				{ id: "o-both", text: "The kayak needs wax", facts: ["purple", "wax"] },
+				{ id: "o-maps", text: "Collects maps", facts: ["maps"] },
+			];
+		});
+		return f;
+	};
+	it("still says what the person corrected", async () => {
+		const f = await waxed();
+		expect(f.shown().join()).toContain("purple");
+	});
+	it("says it again at least once Hindsight cites the edit nowhere", async () => {
+		const f = await waxed();
+		f.hindsight.observations = [
+			f.hindsight.observations[0],
+			{ id: "o-wax2", text: "The kayak needs wax", facts: ["wax"] },
+			{ id: "o-maps", text: "Collects maps", facts: ["maps"] },
+		];
+		await f.say("tea", "Drinks green tea", NEWER);
+		await f.say("chess", "Plays chess", NEWER);
+		// Asked once, about the chat at whose arrival it was cited no more: the
+		// tea says nothing about the kayak, so nothing ended the edit.
+		expect(f.model).toHaveBeenCalledTimes(1);
+		expect(
+			f.db
+				.select()
+				.from(f.s.memoryActions)
+				.all()
+				.map((a) => JSON.parse(a.intentJson ?? "{}").ended),
+		).toEqual([undefined]);
+		expect(f.shown().join()).toContain("purple");
+	});
+	it("does not let an older chat's value in under the unchecked wording", async () => {
+		const f = await waxed();
+		f.model.mockClear();
+		await f.say("green", "The kayak is green", LATE);
+		await f.say("tea", "Drinks green tea", NEWER, () => {
+			f.hindsight.observations = f.hindsight.observations.filter(
+				(o) => o.id !== "o-green" && o.id !== "o-both",
+			);
+			f.hindsight.observations.push(
+				{ id: "o-g", text: "The kayak is green", facts: ["green"] },
+				{ id: "o-both", text: "The kayak needs wax", facts: ["purple", "wax"] },
+				{ id: "o-tea", text: "Drinks green tea", facts: ["tea"] },
+			);
+		});
+		// The page now says only the value the person corrected away.
+		expect(kayak(f)).not.toEqual(["The kayak is green", "The kayak needs wax"]);
+	});
+});
+
+describe("a newer chat that says it in other words", () => {
+	it("replaces an edit Hindsight then cites nowhere", async () => {
+		const f = await editedMemory(h);
+		f.answer(() => valid);
+		await f.say("canoe", "Repainted my boat, it is blue now", NEWER, () => {
+			f.hindsight.observations = [
+				f.hindsight.observations[0],
+				{ id: "o-blue", text: "The boat is blue", facts: ["canoe"] },
+			];
+		});
+		expect(f.model).toHaveBeenCalled();
+		expect(f.shown()).toEqual(["Has a garden", "The boat is blue"]);
+	});
+});
+
+describe("an edit whose fact Hindsight lost", () => {
+	const lost = async () => {
+		const f = await editedMemory(h);
+		agreeing(f, ["teal"]);
+		const answer = f.model.getMockImplementation() as NonNullable<
+			ReturnType<typeof f.model.getMockImplementation>
+		>;
+		// Judges an arriving chat truly: what was shown must still be said.
+		f.model.mockImplementation(async (prompt, input) =>
+			"new_assertion" in (input as object)
+				? keepsEverything(input as Payload)
+				: answer(prompt, input),
+		);
+		f.hindsight.facts.delete("purple");
+		f.hindsight.observations.splice(1);
+		return f;
+	};
+	it("does not stop the account learning", async () => {
+		const f = await lost();
+		const first = await f.say("maps", "Collects maps", NEWER);
+		expect(first.job()).toMatchObject({ status: "succeeded" });
+	});
+	it("lets a Remove of it end the block", async () => {
+		const f = await lost();
+		await f.act({ kind: "remove", rowId: "o-kayak" });
+		const first = await f.say("maps", "Collects maps", NEWER);
+		expect(first.job()).toMatchObject({ status: "succeeded" });
+	});
+	it("lets an Edit of it end the block", async () => {
+		const f = await lost();
+		await f.act({ kind: "edit", rowId: "o-kayak", text: "The kayak is teal" });
+		const first = await f.say("maps", "Collects maps", NEWER);
+		expect(first.job()).toMatchObject({ status: "succeeded" });
+	});
+});
+
+describe("a Remove that ends unfinished", () => {
+	it.each([1, 2, 3, 4, 5])(
+		"brings nothing back and tells the model nothing when the model fails from its call %i on",
+		async (working) => {
+			const f = await editedMemory(h);
+			const seen: string[] = [];
+			const payloads = (calls: unknown[][]) => JSON.stringify(calls);
+			agreeing(f);
+			const oar = f.learned(
+				"oar",
+				"Owns a zebrine oar",
+				new Date("2026-11-02"),
+			);
+			const pond = f.learned("pond", "Digs a pond", new Date("2026-11-03"));
+			f.hindsight.observations = [
+				{
+					id: "o-both",
+					text: "Has a garden and owns a zebrine oar",
+					facts: ["garden", "oar"],
+				},
+				{ id: "o-kayak", text: "The kayak is purple", facts: ["purple"] },
+				{
+					id: "o-three",
+					text: "Digs a pond near the zebrine oar",
+					facts: ["pond", "oar"],
+				},
+			];
+			f.publish([oar.id, pond.id]);
+			const answer = f.model.getMockImplementation();
+			let calls = 0;
+			f.model.mockImplementation(async (prompt, input) => {
+				if (++calls >= working) throw Error("down");
+				return (answer as NonNullable<typeof answer>)(prompt, input);
+			});
+			await f.act({ kind: "remove", rowId: "o-both" });
+			const page = () => {
+				seen.push(...f.shown());
+				expect(f.shown().join()).not.toContain("zebrine");
+			};
+			page();
+			f.model.mockClear();
+			agreeing(f);
+			alone(f, "");
+			await f.say(
+				"maps",
+				"Collects zebrine maps kayak".replace("zebrine ", ""),
+				NEWER,
+				() => {
+					f.hindsight.observations.push({
+						id: "o-mix",
+						text: "The kayak is purple; collects maps",
+						facts: ["purple", "maps"],
+					});
+				},
+			);
+			page();
+			await f.say("tea", "Drinks green tea", NEWER, () => {
+				f.hindsight.observations = f.hindsight.observations.slice(0, 1);
+				f.hindsight.observations.push({
+					id: "o-tea",
+					text: "Drinks green tea",
+					facts: ["tea"],
+				});
+			});
+			page();
+			await f.forget(pond.id);
+			page();
+			expect(payloads(f.model.mock.calls)).not.toContain("zebrine");
+		},
+	);
+});
+
+describe("what is left of a deleted chat's words", () => {
+	it("is in no row, action or job once the cleanup ended", async () => {
+		const f = await editedMemory(h);
+		agreeing(f);
+		const green = await f.say("green", "The kayak was zebrine", LATE, () => {
+			f.hindsight.observations[1] = {
+				id: "o-kayak",
+				text: "The kayak is purple; it was zebrine before",
+				facts: ["purple", "green"],
+			};
+		});
+		expect(f.shown().join()).toContain("zebrine");
+		await f.forget(green.source.id);
+		expect(f.shown().join()).not.toContain("zebrine");
+		const where = (name: string, rows: unknown[]) =>
+			JSON.stringify(rows).includes("zebrine") ? [name] : [];
+		expect([
+			...where(
+				"published rows",
+				f.db.select().from(f.s.memoryPublishedRows).all(),
+			),
+			...where("actions", f.db.select().from(f.s.memoryActions).all()),
+			...where("jobs", f.db.select().from(f.s.memoryDeliveryJobs).all()),
+		]).toEqual([]);
+	});
+});
+
+describe("a changed message that is refused, with a later message in its chat", () => {
+	it("leaves the later message's memory on the page", async () => {
+		const c = await editedMemoryChat(h);
+		agreeing(c.f, ["boat"]);
+		await c.write("first", "Owns a green boat");
+		saidAgo(c, "first", 50);
+		await c.f.drain();
+		await c.write("second", "Rows on Sundays");
+		saidAgo(c, "second", 40);
+		await c.f.drain();
+		c.f.hindsight.learns.clear();
+		expect(c.f.shown()).toContain("Rows on Sundays");
+		const asked = c.f.model.getMockImplementation();
+		c.f.model.mockImplementation(async (prompt, input) => {
+			const answer = await (asked as NonNullable<typeof asked>)(prompt, input);
+			return "displayed_observations" in (input as object) &&
+				JSON.stringify(input).includes("red boat")
+				? refused
+				: answer;
+		});
+		await c.write("first-b", "Owns a red boat", "first");
+		await c.f.drain();
+		expect(c.f.shown()).toContain("Rows on Sundays");
+	});
+});
+
+describe("self-repair and an edit", () => {
+	/** The worker's next minutes: the coordinator's tick, then the queue. */
+	const repairing = async (f: Edited) => {
+		vi.useFakeTimers({ toFake: ["Date"], now: Date.now() });
+		const steps = await import("./bank-repair-steps");
+		const jobs = await import("./delivery-job");
+		const repair = await import("./bank-repair");
+		// The harness learns a document again on its delete; a set-aside must not.
+		const native = f.fetcher.getMockImplementation() as NonNullable<
+			ReturnType<typeof f.fetcher.getMockImplementation>
+		>;
+		f.fetcher.mockImplementation(async (url, init) => {
+			const path = String(url);
+			if (!path.includes("/documents/") || init?.method !== "DELETE")
+				return native(url, init);
+			const id = decodeURIComponent(path.split("/documents/")[1]);
+			const learn = f.hindsight.learns.get(id);
+			f.hindsight.learns.delete(id);
+			const answer = await native(url, init);
+			if (learn) f.hindsight.learns.set(id, learn);
+			return answer;
+		});
+		const pass = async (minutes = 3) => {
+			for (let i = 0; i < minutes; i++) {
+				vi.setSystemTime(Date.now() + 60_000);
+				await steps.coordinateBankRepairs({
+					kind: jobs.memoryDeliveryJob,
+					enqueue: jobs.enqueueMemoryMutation,
+				});
+				await f.drain();
+			}
+		};
+		const again = async (sourceId: string) => {
+			const row = f.db
+				.select()
+				.from(f.s.memoryDeliveryJobs)
+				.all()
+				.find((j) => j.sourceId === sourceId && j.kind === "source");
+			const verdict = await repair.reopenChatDelivery({
+				userId: h.userId,
+				jobId: row?.id ?? "",
+			});
+			await f.drain();
+			return verdict;
+		};
+		return { pass, again };
+	};
+	afterEach(() => vi.useRealTimers());
+
+	it("sets nothing aside for an edit: a chat that joined it is learned beside it", async () => {
+		const f = await editedMemory(h);
+		const { pass } = await repairing(f);
+		// The judge does not find that the one replaces the other.
+		f.answer(() => refused);
+		const chat = await f.say("blue", "The kayak is blue", NEWER, () => {
+			f.hindsight.observations[1] = {
+				id: "o-kayak",
+				text: "The kayak is blue",
+				facts: ["purple", "blue"],
+			};
+		});
+		await pass();
+		expect(chat.job()).toMatchObject({ status: "succeeded" });
+		expect(kayak(f)).toEqual(["The kayak is blue", "The kayak is purple"]);
+		await f.say("maps", "Collects maps", NEWER);
+		expect(f.shown()).toContain("Collects maps");
+		expect(kayak(f)).toEqual(["The kayak is blue", "The kayak is purple"]);
+	});
+
+	it.each([false, true])(
+		"learns a changed message on a Retry after it was refused and set aside (its first version edited on the page: %s)",
+		async (curated) => {
+			const c = await editedMemoryChat(h);
+			const { pass, again } = await repairing(c.f);
+			agreeing(c.f, ["boat"]);
+			await c.write("first", "Owns a green boat");
+			saidAgo(c, "first", 50);
+			await c.f.drain();
+			if (curated) {
+				await c.f.act({
+					kind: "edit",
+					rowId: "o-first",
+					text: "Owns a small boat",
+				});
+				expect(c.f.shown()).toContain("Owns a small boat");
+			}
+			const asked = c.f.model.getMockImplementation() as NonNullable<
+				ReturnType<typeof c.f.model.getMockImplementation>
+			>;
+			c.f.model.mockImplementation(async (prompt, input) =>
+				"displayed_observations" in (input as object) &&
+				JSON.stringify(input).includes("drum")
+					? refused
+					: asked(prompt, input),
+			);
+			const second = await c.write("first-b", "Owns a drum", "first");
+			await c.f.drain();
+			await pass();
+			c.f.model.mockImplementation(asked);
+			const verdict = await again(second.source.id);
+			expect(verdict).toMatchObject({ applies: true });
+			expect(c.f.shown()).toContain("Owns a drum");
+		},
+	);
+
+	it.each([false, true])(
+		"learns the message once more changed after a refused one (set aside in between: %s)",
+		async (aside) => {
+			const c = await editedMemoryChat(h);
+			const { pass } = await repairing(c.f);
+			agreeing(c.f, ["boat"]);
+			await c.write("first", "Owns a green boat");
+			saidAgo(c, "first", 50);
+			await c.f.drain();
+			const asked = c.f.model.getMockImplementation() as NonNullable<
+				ReturnType<typeof c.f.model.getMockImplementation>
+			>;
+			c.f.model.mockImplementation(async (prompt, input) =>
+				"displayed_observations" in (input as object) &&
+				JSON.stringify(input).includes("a drum")
+					? refused
+					: asked(prompt, input),
+			);
+			await c.write("first-b", "Owns a drum", "first");
+			await c.f.drain();
+			if (aside) await pass();
+			c.f.model.mockImplementation(asked);
+			const third = await c.write("first-c", "Owns a big harp", "first-b");
+			await c.f.drain();
+			await pass();
+			expect(c.jobOf(third.source.id)).toMatchObject({ status: "succeeded" });
+			expect(c.f.shown()).toContain("Owns a big harp");
+		},
+	);
+
+	it.each(["changed", "unchanged"])(
+		"learns a first message sent again %s after it was refused and set aside",
+		async (how) => {
+			const c = await editedMemoryChat(h);
+			const { pass } = await repairing(c.f);
+			// Hindsight takes the first version for no request it knows.
+			const native = c.f.fetcher.getMockImplementation() as NonNullable<
+				ReturnType<typeof c.f.fetcher.getMockImplementation>
+			>;
+			c.f.fetcher.mockImplementation(async (url, init) =>
+				String(url).endsWith("/memories") && init?.method === "POST"
+					? new Response("{}", { status: 422 })
+					: String(url).includes("/operations/")
+						? new Response("{}", { status: 404 })
+						: native(url, init),
+			);
+			const first = await c.write("first", "The kayak is blue");
+			saidAgo(c, "first", 1);
+			c.f.hindsight.learns.set(first.source.id, () => {
+				c.f.hindsight.facts.set("first", {
+					text: "The kayak is blue",
+					document: first.source.id,
+					at: NEWER.toISOString(),
+				});
+				c.f.hindsight.observations[1] = {
+					id: "o-kayak",
+					text: "The kayak is blue",
+					facts: ["purple", "first"],
+				};
+			});
+			await c.f.drain();
+			await pass();
+			expect(c.jobOf(first.source.id)?.status).toBe("failed");
+			c.f.fetcher.mockImplementation(native);
+			c.f.answer(() => valid);
+			const words = how === "changed" ? "Owns a drum" : "The kayak is blue";
+			const again = await c.write("first-b", words, "first");
+			await c.f.drain();
+			await pass();
+			expect(c.jobOf(again.source.id)).toMatchObject({ status: "succeeded" });
+			expect(c.f.shown()).toContain(words);
+		},
+	);
+
+	it("frees the account after a changed message whose first version's memory was removed is refused", async () => {
+		const c = await editedMemoryChat(h);
+		const { pass, again } = await repairing(c.f);
+		agreeing(c.f);
+		await c.write("first", "Owns a green boat");
+		saidAgo(c, "first", 50);
+		await c.f.drain();
+		await c.f.act({ kind: "remove", rowId: "o-first" });
+		expect(c.f.shown()).not.toContain("Owns a green boat");
+		// The check of the changed message is refused, as a model may.
+		c.f.model.mockImplementation(async (_prompt, input) => {
+			const payload = input as Record<string, unknown>;
+			if (!("edit_plan" in payload))
+				return { forget: [], replace: ["drum"], preserve: [] };
+			if ("displayed_observations" in payload) return refused;
+			if ("proposed_facts" in payload) return valid;
+			return {
+				facts: ((payload.facts ?? []) as Array<{ id: string }>).map(
+					({ id }) => ({ id, text: "" }),
+				),
+			};
+		});
+		const second = await c.write("first-b", "Owns a drum", "first");
+		await c.f.drain();
+		agreeing(c.f, ["teal"]);
+		await pass(200);
+		const later = await c.f.say("maps", "Collects maps", NEWER);
+		await pass(200);
+		expect.soft(later.job()).toMatchObject({ status: "succeeded" });
+		await c.f.act({
+			kind: "edit",
+			rowId: "o-kayak",
+			text: "The kayak is teal",
+		});
+		expect.soft(kayak(c.f)).toEqual(["The kayak is teal"]);
+		await again(second.source.id);
+		for (const { id, kind } of c.f.db
+			.select()
+			.from(c.f.s.memoryDeliveryJobs)
+			.all())
+			if (kind === "action") await c.retryJob(id).catch(() => {});
+		await pass(20);
+		expect.soft(later.job()).toMatchObject({ status: "succeeded" });
+	});
+
+	it.each(["Owns a green boat", "The person has a green boat"])(
+		"goes on learning after the person removes an entry (%s) and edits the message it came from",
+		async (entry) => {
+			const c = await editedMemoryChat(h);
+			const { pass, again } = await repairing(c.f);
+			agreeing(c.f, ["green"]);
+			const first = await c.write("first", "Owns a green boat");
+			c.f.hindsight.learns.set(first.source.id, () => {
+				c.f.hindsight.facts.set("first", {
+					text: "Owns a green boat",
+					document: first.source.id,
+					at: NEWER.toISOString(),
+				});
+				c.f.hindsight.observations.push({
+					id: "o-first",
+					text: entry,
+					facts: ["first"],
+				});
+			});
+			await c.f.drain();
+			expect(c.f.shown()).toContain(entry);
+			await c.f.act({ kind: "remove", rowId: "o-first" });
+			expect(c.f.shown()).not.toContain(entry);
+			agreeing(c.f);
+			const second = await c.write("first-b", "Owns a drum", "first");
+			await c.f.drain();
+			await pass(60);
+			const later = await c.f.say("maps", "Collects maps", NEWER);
+			await pass(200);
+			await again(second.source.id).catch(() => {});
+			await pass(20);
+			expect.soft(later.job()).toMatchObject({ status: "succeeded" });
+			expect.soft(c.f.shown()).toContain("Collects maps");
+			expect.soft(c.f.shown()).toContain("Owns a drum");
+		},
+	);
+});

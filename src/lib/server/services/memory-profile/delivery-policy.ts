@@ -61,6 +61,27 @@ export const NATIVE_WAIT_CODES: Readonly<Record<string, NativeWaitKind>> = {
 	[BANK_REPAIR_WAITING]: "repair",
 };
 
+/**
+ * Hindsight, or the local model that judges for Memory, could not be reached or
+ * is not set up: nothing was said about the chat. Retried after growing delays
+ * for as long as it lasts (`bank-repair-rules.ts`).
+ */
+export const MODEL_OUTAGES: ReadonlySet<string> = new Set([
+	"memory_curation_admission_required",
+	"memory_curation_model_not_local",
+	"memory_curation_model_unavailable",
+	"memory_curation_model_unconfigured",
+	"memory_curation_unavailable",
+	"memory_label_unavailable",
+]);
+export const MEMORY_OUTAGES: ReadonlySet<string> = new Set([
+	"native_unavailable",
+	...MODEL_OUTAGES,
+]);
+
+/** What a chat ends with whose own final check refused it. */
+export const REFUSED_BY_CHECK = "memory_dependency_check_rejected";
+
 /** The code of a try the engine took back because its worker was gone. */
 export const WORKER_LOST = "memory_worker_lost";
 
@@ -83,6 +104,11 @@ export interface RepairTries {
 	timeouts: number;
 	/** Reopened to test whether its bank learns again. */
 	tests: number;
+	/**
+	 * 1 once this release refused the chat for its content. The release before
+	 * it drops the mark, and refuses chats this one learns.
+	 */
+	judged: number;
 }
 
 export const NO_REPAIR_TRIES: Readonly<RepairTries> = {
@@ -90,6 +116,7 @@ export const NO_REPAIR_TRIES: Readonly<RepairTries> = {
 	outages: 0,
 	timeouts: 0,
 	tests: 0,
+	judged: 0,
 };
 
 /**
@@ -163,6 +190,7 @@ function repairTriesIn(value: unknown): RepairTries {
 		outages: attemptsIn(record.outages),
 		timeouts: attemptsIn(record.timeouts),
 		tests: attemptsIn(record.tests),
+		judged: attemptsIn(record.judged),
 	};
 }
 
@@ -264,7 +292,12 @@ export function decideMemoryDeliveryFailure(
 			delayMs: Math.min(60_000, 5_000 * counted),
 			state: nextRetryState(state, { waits: state.waits + 1, lost }),
 		};
-	const next = nextRetryState(state, { lost });
+	const next = nextRetryState(state, {
+		lost,
+		...(failure.code === REFUSED_BY_CHECK && {
+			repair: { ...state.repair, judged: 1 },
+		}),
+	});
 	return failure.retryable && counted < NATIVE_DELIVERY_ATTEMPT_LIMIT
 		? {
 				requeue: true,

@@ -33,6 +33,8 @@ import {
 	matchesAllTerms,
 	searchTerms,
 } from "$lib/shared/workspace-search-text";
+import type { Tx } from "../jobs/types";
+import { shownRows } from "./edited-cards";
 import { isJsonRecord } from "./internal-json";
 import {
 	MemoryRequestError,
@@ -328,12 +330,7 @@ export function listMemory(
 		const status = memoryBankStatus(userId, bank);
 		const sourceIndex = new Map<string, Set<string>>();
 		const sources = conversationSources(userId, bank.id, bank.epoch);
-		const history = publishedMemoryHistory(
-			userId,
-			bank.id,
-			bank.epoch,
-			generation,
-		);
+		const history = publishedMemoryHistory(bank, generation);
 		for (const source of sources.values()) {
 			for (const fact of readAcknowledgedFacts(source.acknowledgedFactsJson)) {
 				const ids = sourceIndex.get(fact.id) ?? new Set<string>();
@@ -631,9 +628,7 @@ export function getMemoryDetail(
 		const row = published.find((r) => r.nativeId === ref.rowId);
 		if (!row) throw new MemoryRequestError("stale_memory", 409);
 		const verified =
-			publishedMemoryHistory(userId, bank.id, bank.epoch, ref.generation).get(
-				row.nativeId,
-			) ?? [];
+			publishedMemoryHistory(bank, ref.generation).get(row.nativeId) ?? [];
 		const { sources, conversationOrigin } = sourceEvidence(
 			userId,
 			ref.scope,
@@ -682,7 +677,7 @@ export function verifiedMemoryHistory(
 	database: Pick<DatabaseInstance, "select"> = db,
 ) {
 	const bank = database
-		.select({ generation: memoryBanks.generation })
+		.select()
 		.from(memoryBanks)
 		.where(
 			and(
@@ -694,23 +689,31 @@ export function verifiedMemoryHistory(
 		.get();
 	if (!bank?.generation) return [];
 	return (
-		publishedMemoryHistory(
-			userId,
-			bankId,
-			epoch,
-			bank.generation,
-			database,
-		).get(nativeId) ?? []
+		publishedMemoryHistory(bank, bank.generation, database).get(nativeId) ?? []
 	).map(({ action }) => action);
 }
 
+/**
+ * What the person did to each entry, by its row id, the latest first. An edited
+ * memory's own Edit is known by its card, which also says how much of the words
+ * the person once saved may still be read (`edited-cards.ts`): those that repeat
+ * a chat deleted since are gone from here too.
+ */
 function publishedMemoryHistory(
-	userId: string,
-	bankId: string,
-	epoch: number,
+	bank: typeof memoryBanks.$inferSelect,
 	generation: string,
 	database: Pick<DatabaseInstance, "select"> = db,
 ) {
+	const { id: bankId, userId, epoch } = bank;
+	const page = shownRows(database as Tx, bank, generation, {
+		mode: "owner-export",
+	});
+	const cards = new Map(page.cards.map((card) => [card.action.id, card]));
+	const cardRowIds = new Map(
+		page.rows.flatMap(({ editActionId, nativeId }) =>
+			editActionId ? [[editActionId, nativeId] as const] : [],
+		),
+	);
 	// Live revocations may hide a competing result but cannot change the native capture.
 	const rows = publishedRowsForGeneration(database, bankId, epoch, generation);
 	const resultRows = new Map(
@@ -740,8 +743,15 @@ function publishedMemoryHistory(
 		try {
 			const intent: unknown = JSON.parse(action.intentJson ?? "null");
 			if (!isJsonRecord(intent) || intent.outcome !== "accepted") continue;
+			const card = cards.get(action.id);
 			history.set(action.id, {
-				action,
+				action: card
+					? {
+							...action,
+							text: card.ended && card.originsStand ? action.text : card.words,
+							previousText: card.originsStand ? action.previousText : null,
+						}
+					: action,
 				sourceIds: Array.isArray(intent.resultOriginSourceIds)
 					? intent.resultOriginSourceIds.filter((id) => typeof id === "string")
 					: [],
@@ -769,20 +779,22 @@ function publishedMemoryHistory(
 	for (const entry of history.values()) {
 		const { support, action } = entry;
 		const row = support ? resultRows.get(support) : undefined;
-		const nativeId = support
-			? row &&
-				(entry.presentation
-					? memoryPresentationFingerprint(row.text, row.nativeText) ===
-						entry.presentation
-					: entry.generation === generation &&
-						row.nativeId === action.resultRowId)
-				? row.nativeId
-				: undefined
-			: action.resultRowId &&
-					entry.generation === generation &&
-					rowIds.has(action.resultRowId)
-				? action.resultRowId
-				: undefined;
+		const nativeId = cards.has(action.id)
+			? cardRowIds.get(action.id)
+			: support
+				? row &&
+					(entry.presentation
+						? memoryPresentationFingerprint(row.text, row.nativeText) ===
+							entry.presentation
+						: entry.generation === generation &&
+							row.nativeId === action.resultRowId)
+					? row.nativeId
+					: undefined
+				: action.resultRowId &&
+						entry.generation === generation &&
+						rowIds.has(action.resultRowId)
+					? action.resultRowId
+					: undefined;
 		if (!nativeId || result.has(nativeId)) continue;
 		const lineage = [entry];
 		const seen = new Set([action.id]);

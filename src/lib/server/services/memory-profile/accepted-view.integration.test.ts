@@ -152,7 +152,8 @@ describe("an older chat beside a memory the person edited", () => {
 				facts: ["purple", "green"],
 			};
 		});
-		expect(f.shown()).toContain(both);
+		// The card says what the person wrote; the old value is not shown.
+		expect(f.shown()).toEqual(["Has a garden", "The kayak is purple"]);
 		await f.say(
 			"red",
 			"The kayak is red",
@@ -396,11 +397,21 @@ describe("a chat, a resend or a Remove that met another", () => {
 			};
 		});
 		await c.f.drain();
-		expect(c.f.shown()).toContain("The kayak is purple, and owns a green boat");
+		// Each in its own words, not in the ones Hindsight joined them in.
+		expect(c.f.shown()).toEqual([
+			"Has a garden",
+			BEFORE,
+			"The kayak is purple",
+		]);
 		await c.f.say("maps", "Collects maps", NEWER, undefined, true);
 		await c.write("second", BEFORE, "first");
 		await c.f.drain();
-		expect(c.f.shown().join()).toContain("The kayak is purple");
+		expect(c.f.shown()).toEqual([
+			"Collects maps",
+			"Has a garden",
+			BEFORE,
+			"The kayak is purple",
+		]);
 	});
 	it("does not send a later Edit's model what a failed Remove hid", async () => {
 		const f = await editedMemory(h);
@@ -469,7 +480,7 @@ describe("a newer chat about a memory the person edited", () => {
 				facts: ["purple", "blue"],
 			};
 		});
-	it("replaces it for as long as that chat stands", async () => {
+	it("replaces it for good, also once that chat is deleted", async () => {
 		const f = await editedMemory(h);
 		f.answer(() => valid);
 		const chat = await blue(f);
@@ -489,13 +500,12 @@ describe("a newer chat about a memory the person edited", () => {
 			"The kayak is blue",
 		]);
 		await f.forget(chat.source.id);
-		expect(f.shown()).toContain("The kayak is purple");
 		await f.say("oars", "Owns two oars", NEWER);
-		expect(f.shown()).toContain("The kayak is purple");
+		expect(f.shown().join()).not.toContain("kayak");
 	});
 
 	it.each(["edited", "removed"])(
-		"still replaces it once the person %s what it says, until that chat goes",
+		"still replaces it once the person %s what it says, also when that chat goes",
 		async (change) => {
 			const f = await editedMemory(h);
 			f.answer(() => valid);
@@ -531,11 +541,11 @@ describe("a newer chat about a memory the person edited", () => {
 			await f.say("tea", "Drinks green tea", NEWER);
 			expect(about()).toEqual(now);
 			await f.forget(chat.source.id);
-			expect(about()).toEqual(["The kayak is purple", ...now]);
+			expect(about()).toEqual(now);
 		},
 	);
 
-	it("gives it back whole when that chat goes, also from a row Hindsight had put it in", async () => {
+	it("goes on showing what Hindsight groups with it, but never it, once that chat goes", async () => {
 		const f = await editedMemory(h);
 		f.answer(() => valid);
 		const chat = await blue(f);
@@ -545,7 +555,6 @@ describe("a newer chat about a memory the person edited", () => {
 			facts: ["blue"],
 		};
 		await f.say("tea", "Drinks green tea", NEWER);
-		// With the edit replaced, nothing checks what Hindsight groups it with.
 		await f.say("wax", "Bought wax in spring", LATE, () => {
 			f.hindsight.observations.push({
 				id: "o-wax",
@@ -554,12 +563,7 @@ describe("a newer chat about a memory the person edited", () => {
 			});
 		});
 		expect(f.shown()).toContain("Bought wax in spring");
-		const page = [
-			"Bought wax in spring",
-			"Drinks green tea",
-			"Has a garden",
-			"The kayak is purple",
-		];
+		const page = ["Bought wax in spring", "Drinks green tea", "Has a garden"];
 		await f.forget(chat.source.id);
 		expect(f.shown()).toEqual(page);
 		await f.say("maps", "Collects maps", NEWER);
@@ -608,6 +612,16 @@ it("learns a chat that touches no edit while the model is down", async () => {
 	});
 	f.hindsight.observations.splice(1, 1);
 	await f.threeUnrelatedChats();
-	expect(f.shown()).toContain("The kayak is purple");
-	expect(f.model).not.toHaveBeenCalled();
+	expect(f.shown()).toEqual([
+		"Collects maps",
+		"Drinks green tea",
+		"Has a garden",
+		"Plays chess",
+		"The kayak is purple",
+	]);
+	// Asked only for the chat at whose arrival Hindsight stopped citing the
+	// edit, on each of its three tries.
+	expect(f.model).toHaveBeenCalledTimes(3);
+	for (const [, payload] of f.model.mock.calls)
+		expect(JSON.stringify(payload)).toContain("Collects maps");
 });

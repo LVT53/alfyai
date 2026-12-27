@@ -2154,6 +2154,13 @@ async function migrationReplayNative() {
 					],
 					corrected_fact_ids: [],
 				};
+			if (properties.repeated_fact_ids)
+				return {
+					repeated_fact_ids: (v.proposed_facts ?? [])
+						.filter(({ text }) => text.includes(replayOldBicycle))
+						.map(({ id }) => id),
+					unclear: false,
+				};
 			if (properties.valid)
 				return {
 					valid: true,
@@ -2570,16 +2577,15 @@ it.each([
 				]);
 				expect(
 					migration.verifyMemoryMigration(h.userId, prepared.id).ready,
-				).toBe(false);
+				).toBe(true);
+				// One fact says the removed thing and another at once: it stays out
+				// whole, and the chat is learned without it.
 				expect(
 					db
 						.select()
 						.from(s.memoryDeliveryJobs)
 						.all()
-						.some(
-							({ errorCode }) =>
-								errorCode === "memory_dependency_check_rejected",
-						),
+						.every(({ status }) => status === "succeeded"),
 				).toBe(true);
 				return;
 			}
@@ -8315,16 +8321,16 @@ it("counts per scope the unlocated actions no approval can lift, which keep merg
 	expect(unliftable()).toEqual({});
 });
 
-it("a covered chat's forget step does not excuse it from the new-assertion check", async () => {
+it("a covered chat's forget step does not excuse it from the question about edited memories", async () => {
 	const t = await meaningCheckAttempts();
 	const runner = await import("./curation-runner");
-	const verifyNew = vi.spyOn(runner, "verifyNewAssertionCuration");
+	const askAboutEdits = vi.spyOn(runner, "askAboutEdits");
 	await h.engine.drain(t.jobs.memoryDeliveryJob);
 	expect(t.job()?.status).toBe("succeeded");
 	expect(t.published()).toEqual(["My dog is Rex."]);
-	expect(verifyNew).toHaveBeenCalledWith(
+	expect(askAboutEdits).toHaveBeenCalledWith(
 		expect.anything(),
-		t.source()?.id,
+		expect.arrayContaining([t.source()?.id]),
 		expect.anything(),
 		expect.anything(),
 	);

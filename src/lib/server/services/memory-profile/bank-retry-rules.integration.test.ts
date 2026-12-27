@@ -86,13 +86,15 @@ describe("Retry around an Edit that ended half done", () => {
 	it("undoes the Edit first and leaves the refused chat alone until then, so neither holds the other", async () => {
 		const f = await setup();
 		f.answers("refuses");
-		const chat = await f.say("blue", "The kayak is blue", NEWER, () => {
-			f.hindsight.observations = f.hindsight.observations.map((row) =>
-				row.id === "o-kayak"
-					? { ...row, text: "The kayak is blue", facts: ["purple", "blue"] }
-					: row,
-			);
-		});
+		// Whatever may refuse a chat for its content; an Edit no longer does.
+		const { NativeMemoryError } = await import("./contracts");
+		vi.spyOn(
+			await import("./curation-runner"),
+			"askAboutEdits",
+		).mockRejectedValueOnce(
+			new NativeMemoryError("memory_dependency_check_rejected", false),
+		);
+		const chat = await f.say("oar", "The oar is red", NEWER);
 		expect(chat.job()).toMatchObject({
 			status: "failed",
 			errorCode: "memory_dependency_check_rejected",

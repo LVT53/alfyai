@@ -175,7 +175,7 @@ export async function editedMemory(h: EngineHarness) {
 		},
 	);
 	vi.spyOn(curation, "createCurationModel").mockReturnValue(
-		withDatedNativeFacts(model),
+		withDatedNativeFacts(answeringEditQuestions(model)),
 	);
 
 	const publish = (sourceIds: string[] = []) =>
@@ -448,16 +448,95 @@ export async function editedMemory(h: EngineHarness) {
 	};
 }
 
-/** Whether every previous entry's words are still somewhere in what is shown. */
+/** "The kayak is purple" and "The kayak is blue": the same thing, with another value. */
+const statesOtherwise = (saved: string, said: string) => {
+	const [, thing, value] = /(The \w+ is) (\w+)/.exec(saved) ?? [];
+	const [, other] = (thing && RegExp(`${thing} (\\w+)`).exec(said)) || [];
+	return !!other && other !== value;
+};
+
+/**
+ * Judges truly. An arriving chat replaces an edited memory only with another
+ * value for the same thing, and an older one that states such a value is
+ * refused it; elsewhere every previous entry's words must still be shown.
+ */
 export const keepsEverything = ({
 	displayed_observations,
 	previous_displayed_observations,
-}: Payload) =>
-	previous_displayed_observations.every((previous) =>
+	new_assertion,
+	older_assertion,
+}: Payload) => {
+	if (new_assertion || older_assertion) {
+		const differs = previous_displayed_observations.some((previous) =>
+			displayed_observations.some((row) =>
+				statesOtherwise(previous.text, row.text),
+			),
+		);
+		return differs === !!new_assertion ? valid : refused;
+	}
+	return previous_displayed_observations.every((previous) =>
 		displayed_observations.some((row) => row.text.includes(previous.text)),
 	)
 		? valid
 		: refused;
+};
+
+/**
+ * Lets a test judge every question the same way. The two questions about an
+ * edited memory (`replacesSavedMemory`, `correctedBySavedMemory`) reach the
+ * test's judge as `new_assertion` or `older_assertion` beside what is shown,
+ * and its `valid` or `refused` is the clear answer: a newer chat replaces the
+ * Edit or both stand; an older chat's facts stand or state what was corrected.
+ * An answer in the question's own words is passed on as it is.
+ */
+function answeringEditQuestions(
+	model: (prompt: string, payload: unknown) => Promise<unknown>,
+) {
+	return async (prompt: string, input: unknown) => {
+		const payload = input as {
+			saved_memory?: string;
+			learned_facts: Array<{ id: string; text: string }>;
+			newer_message?: { text: string };
+			older_message?: { text: string };
+			still_remembered?: string[];
+		};
+		if (payload?.still_remembered) {
+			// "Does it repeat what the person took away": `valid` is "no", and
+			// `refused` cannot tell.
+			const answer = (await model(prompt, {
+				...payload,
+				edit_plan: { forget: [], replace: [], preserve: [] },
+			})) as { valid?: boolean };
+			return typeof answer?.valid === "boolean"
+				? { repeated_fact_ids: [], unclear: !answer.valid }
+				: answer;
+		}
+		if (!payload?.saved_memory) return model(prompt, input);
+		const { saved_memory, learned_facts, newer_message, older_message } =
+			payload;
+		const answer = (await model(prompt, {
+			...payload,
+			edit_plan: { forget: [], replace: [], preserve: [] },
+			...(newer_message ? { new_assertion: newer_message } : {}),
+			...(older_message ? { older_assertion: older_message } : {}),
+			displayed_observations: learned_facts,
+			previous_displayed_observations: [{ text: saved_memory }],
+		})) as { valid?: boolean };
+		if (typeof answer?.valid !== "boolean") return answer;
+		return newer_message
+			? {
+					relation: answer.valid ? "different_value" : "both_true",
+					saved_value: saved_memory,
+					new_value: newer_message.text,
+				}
+			: {
+					answers: learned_facts.map(({ id }) => ({
+						id,
+						relation: answer.valid ? "both_true" : "corrected_value",
+					})),
+				};
+	};
+}
 
 /** A chat whose messages reach Memory the way the app delivers them. */
 export async function editedMemoryChat(h: EngineHarness) {

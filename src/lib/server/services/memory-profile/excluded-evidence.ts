@@ -8,9 +8,14 @@ import {
 import type { Tx } from "../jobs/types";
 import type { NativeMemory } from "./contracts";
 import { parseActionIntent } from "./curation-intent";
-import { BANK_BUSY_WAITING, UNPUBLISHED_CHAT_FACTS } from "./delivery-policy";
+import {
+	BANK_BUSY_WAITING,
+	REFUSED_BY_CHECK,
+	UNPUBLISHED_CHAT_FACTS,
+} from "./delivery-policy";
 import { NativeMemoryError } from "./hindsight-client";
 import { parseJsonRecord } from "./internal-json";
+import { RETAIN_RESENT_FROM } from "./revisions";
 
 /** The repair steps a delivery's checkpoint records, or none when it records none. */
 function heldRepairSteps(
@@ -28,8 +33,82 @@ function heldRepairSteps(
 		: [];
 }
 
-/** The code a source delivery ends with when its own final check refused it. */
-const HELD_SOURCE_REFUSAL = "memory_dependency_check_rejected";
+/**
+ * The later messages a chat that ended had held for its own repair, and their
+ * replacements: their extraction read a message nobody will publish. The
+ * cleanup of the version it was to change rebuilds them; until then they are
+ * nobody's to publish. A failed job keeps no checkpoint, so they are known by
+ * the replacements that carry its id, and by being held with no job at work and
+ * no change of the person's holding them.
+ */
+function heldByEnded(
+	tx: Tx,
+	bank: { id: string; epoch: number },
+	jobIds: ReadonlySet<string>,
+): string[] {
+	const held = tx
+		.select({
+			id: memorySourceRevisions.id,
+			eventId: memorySourceRevisions.eventId,
+			originalId: memorySourceRevisions.predecessorSourceId,
+		})
+		.from(memorySourceRevisions)
+		.where(
+			and(
+				eq(memorySourceRevisions.bankId, bank.id),
+				eq(memorySourceRevisions.epoch, bank.epoch),
+				eq(memorySourceRevisions.state, "repair_held"),
+			),
+		)
+		.all();
+	if (!held.length) return [];
+	const jobOf = (eventId: string) => {
+		const [prefix, jobId] = eventId.split(":");
+		return prefix === "dependency" ? jobId : undefined;
+	};
+	const ended = held.filter(({ eventId }) => jobIds.has(jobOf(eventId) ?? ""));
+	const ids = new Set(
+		ended.flatMap(({ id, originalId }) =>
+			originalId ? [id, originalId] : [id],
+		),
+	);
+	const kept = new Set([
+		...held
+			.filter(({ id }) => !ids.has(id))
+			.flatMap(({ originalId }) => (originalId ? [originalId] : [])),
+		...tx
+			.select({ checkpoint: memoryDeliveryJobs.checkpoint })
+			.from(memoryDeliveryJobs)
+			.where(
+				and(
+					eq(memoryDeliveryJobs.bankId, bank.id),
+					inArray(memoryDeliveryJobs.status, ["queued", "running"]),
+				),
+			)
+			.all()
+			.flatMap(({ checkpoint }) => heldRepairSteps(checkpoint))
+			.flatMap(({ originalId, replacementId }) => [originalId, replacementId]),
+		...tx
+			.select({ intentJson: memoryActions.intentJson })
+			.from(memoryActions)
+			.where(
+				and(
+					eq(memoryActions.bankId, bank.id),
+					eq(memoryActions.epoch, bank.epoch),
+					sql`json_type(${memoryActions.intentJson}, '$.dependencyRepair') = 'object'`,
+				),
+			)
+			.all()
+			.flatMap(
+				({ intentJson }) =>
+					parseActionIntent(intentJson).dependencyRepair?.steps ?? [],
+			)
+			.flatMap(({ originalId, replacementId }) => [originalId, replacementId]),
+	]);
+	for (const { id, eventId } of held)
+		if (!jobOf(eventId) && !kept.has(id)) ids.add(id);
+	return [...ids];
+}
 
 /**
  * What publication leaves out for good instead of waiting on it, so a
@@ -53,7 +132,8 @@ const HELD_SOURCE_REFUSAL = "memory_dependency_check_rejected";
  * A source refused for its content (its delivery failed
  * `memory_dependency_check_rejected`, or its changed resend's source edit was
  * refused for good) never published, and its native facts are left out with
- * it. A source still queued or running is not here: it is waited for, as
+ * it, as is one self-repair set aside; so is what it had held for its repair
+ * (`heldByEnded`). A source still queued or running is not here: it is waited for, as
  * before.
  */
 export function excludedNativeEvidence(
@@ -128,7 +208,10 @@ export function excludedNativeEvidence(
 			id: memorySourceRevisions.id,
 			status: memoryDeliveryJobs.status,
 			errorCode: memoryDeliveryJobs.errorCode,
+			jobId: memoryDeliveryJobs.id,
 			checkpoint: memoryDeliveryJobs.checkpoint,
+			submitted: memorySourceRevisions.nativeSubmitted,
+			context: memorySourceRevisions.context,
 		})
 		.from(memorySourceRevisions)
 		.innerJoin(
@@ -183,20 +266,27 @@ export function excludedNativeEvidence(
 					.map(({ requestId }) => requestId)
 			: [],
 	);
-	for (const { id, status, errorCode, checkpoint } of stopped) {
-		if (
-			!(status === "failed" && errorCode === HELD_SOURCE_REFUSAL) &&
-			!refusedEdits.has(id)
-		)
-			continue;
+	const ended = stopped.filter(
+		({ id, status, errorCode, submitted, context }) =>
+			(status === "failed" && errorCode === REFUSED_BY_CHECK) ||
+			refusedEdits.has(id) ||
+			(!submitted &&
+				parseJsonRecord(context)[RETAIN_RESENT_FROM] !== undefined),
+	);
+	for (const { id, checkpoint } of ended) {
 		sourceIds.add(id);
-		// The later messages its own dependency repair held, and their
-		// replacements: their extraction read the refused resend.
 		for (const step of heldRepairSteps(checkpoint)) {
 			sourceIds.add(step.originalId);
 			sourceIds.add(step.replacementId);
 		}
 	}
+	if (ended.length)
+		for (const id of heldByEnded(
+			tx,
+			bank,
+			new Set(ended.map(({ jobId }) => jobId)),
+		))
+			sourceIds.add(id);
 	return { factIds, sourceIds };
 }
 

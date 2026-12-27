@@ -49,10 +49,24 @@ export interface ActionIntentRecord {
 	previousResultActionId?: string;
 	addedSourceId?: string;
 	/**
-	 * An accepted Edit: the newer chats whose check found that they replaced it.
-	 * It stops being protected while one of them stands (`acceptedView`).
+	 * How an accepted Edit stands with what is shown (`edited-cards.ts`): the
+	 * facts of the entry the person edited; the facts a rebuild of one of its
+	 * chats wrote for it, each with the chat it replaces; the facts of older
+	 * chats found to state what it corrected, each with its chat; the last generation this release
+	 * published it in; and how it ended, once it did.
 	 */
-	supersededBySourceIds?: string[];
+	entryFactIds?: string[];
+	/** Of the facts this action read, those Hindsight no longer held. */
+	lostFactIds?: string[];
+	rebuiltFacts?: Array<{
+		id: string;
+		text: string;
+		sourceId: string;
+		replaces: string;
+	}>;
+	overruledFacts?: Array<{ id: string; sourceId: string; textHash: string }>;
+	cardGeneration?: string;
+	ended?: { by: "edit" | "remove" | "chat" | "upgrade"; at: number };
 	nativeFacts?: EditedFact[];
 	/** A possibly submitted, one-time targeted consolidation retry. */
 	observationResetFactId?: string;
@@ -155,9 +169,17 @@ export function parseActionIntent(json: string | null): ActionIntentRecord {
 		(value.familyFactIds !== undefined &&
 			(!Array.isArray(value.familyFactIds) ||
 				value.familyFactIds.some((id) => typeof id !== "string"))) ||
-		(value.supersededBySourceIds !== undefined &&
-			(!Array.isArray(value.supersededBySourceIds) ||
-				value.supersededBySourceIds.some((id) => typeof id !== "string"))) ||
+		[value.entryFactIds, value.lostFactIds].some(
+			(ids) =>
+				ids !== undefined &&
+				(!Array.isArray(ids) || ids.some((id) => typeof id !== "string")),
+		) ||
+		[value.rebuiltFacts, value.overruledFacts].some(
+			(facts) =>
+				facts !== undefined &&
+				(!Array.isArray(facts) || !facts.every(isJsonRecord)),
+		) ||
+		(value.ended !== undefined && !isJsonRecord(value.ended)) ||
 		(value.excludedFactIds !== undefined &&
 			(!Array.isArray(value.excludedFactIds) ||
 				value.excludedFactIds.some((id) => typeof id !== "string"))) ||

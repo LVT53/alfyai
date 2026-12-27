@@ -17,15 +17,22 @@
 // everybody else's. Oldest first, one at a time (reopened together, two would
 // refuse each other), the first line that matches:
 //
-//   Hindsight could not be reached  reopen after a growing delay, no limit
+//   Hindsight, or the local model   reopen after a growing delay, no limit
+//   that judges, was out of reach
 //   a wait on Hindsight ran out     the same, three times, then as below
 //   it may not be set aside (*)     reopen once, then "needs a look"
-//   refused for its content         set aside at once
+//   refused for its content (**)    set aside at once
 //   anything else                   reopen once
 //   anything else, tried already    set aside; at most three a day per bank
 //
-//   (*) its own repair holds accepted chats, its edit is half written into
-//   accepted facts, or it is a statement the person wrote themselves.
+//   (*) it is a statement the person wrote themselves. Nothing else: the later
+//   chats its own repair had held are left out of publication until the
+//   cleanup of its earlier version, or its own Retry, rebuilds them
+//   (`heldByEnded`), and an edit it had half written is recorded refused as it
+//   is set aside (`recordRefusedSourceEdit`).
+//   (**) by this release. A refusal of the release before it carries no mark
+//   (`RepairTries.judged`): that one refuses chats for an Edit this one learns
+//   beside it, so such a chat is reopened once first.
 //
 // Then the bank, once no chat above has a step left:
 //
@@ -44,11 +51,10 @@
 //
 // "Refused for its content" is read from what was recorded, not from the code
 // alone: `memory_dependency_check_rejected`, or a changed resend whose
-// `source_edit` was recorded `rejected`. The delivery records that for
-// `memory_edit_rejected`, `memory_edit_invalid`, `memory_edit_too_large`,
-// `memory_source_edit_protected_fact` and `memory_edit_readback_mismatch`
-// alike, and a retry then ends at once, so a try would be wasted. With no such
-// record those codes are "anything else".
+// `source_edit` was recorded `rejected`, which the delivery does for every end
+// no retry of that edit can change (`refusedForGood`, `delivery-runner.ts`).
+// With no such record those codes are "anything else". Once set aside, a Retry
+// learns such a message on its own instead (`resendStandsAlone`).
 
 import { and, desc, eq, gte, inArray, lt, or, sql } from "drizzle-orm";
 import { db } from "$lib/server/db";
@@ -64,7 +70,9 @@ import {
 import type { Tx } from "../jobs/types";
 import { errorClass } from "./delivery-errors";
 import {
+	MEMORY_OUTAGES,
 	parseDeliveryRetryState,
+	REFUSED_BY_CHECK,
 	type RepairTries,
 	UNPUBLISHED_CHAT_FACTS,
 } from "./delivery-policy";
@@ -82,8 +90,6 @@ const WAITED_FOR_BANK = [
 	UNPUBLISHED_CHAT_FACTS,
 	"memory_curation_publication_held",
 ];
-const REFUSED = "memory_dependency_check_rejected";
-const OUTAGE = "native_unavailable";
 const TIMEOUT = "native_operation_timeout";
 const TIMEOUT_LIMIT = 3;
 /** How many chats of one bank may be set aside within a day. */
@@ -320,19 +326,12 @@ export function chatToSetAside(
 }
 
 /**
- * The chats setting aside would harm somebody else's memory, or the person's
- * own words:
- * - its own repair holds accepted chats: their replacements hang on its job
- *   (`dependency:<job id>:…`), or, for a resend, the bank still holds an
- *   accepted chat no replacement was written for;
- * - its edit was written into accepted facts and has no verdict yet, which only
- *   its own delivery can finish;
- * - it is a statement the person wrote (moved from the old memory).
+ * The chats that may not be set aside: statements the person wrote themselves
+ * (moved from the old memory).
  */
 function mayNotBeSetAside(tx: Tx, sources: ChatSource[]): Set<string> {
 	if (!sources.length) return new Set();
-	const [{ userId, bankId, epoch }] = sources;
-	const kept = new Set(
+	return new Set(
 		tx
 			.select({
 				id: memorySourceRevisions.id,
@@ -352,67 +351,6 @@ function mayNotBeSetAside(tx: Tx, sources: ChatSource[]): Set<string> {
 			)
 			.map(({ id }) => id),
 	);
-	for (const edit of tx
-		.select({ requestId: memoryActions.requestId })
-		.from(memoryActions)
-		.where(
-			and(
-				eq(memoryActions.userId, userId),
-				eq(memoryActions.kind, "source_edit"),
-				inArray(
-					memoryActions.requestId,
-					sources.map(({ id }) => id),
-				),
-				sql`json_type(${memoryActions.intentJson}, '$.proposal') = 'array'`,
-				sql`json_extract(${memoryActions.intentJson}, '$.outcome') IS NULL`,
-			),
-		)
-		.all())
-		kept.add(edit.requestId);
-	const held = tx
-		.select({
-			id: memorySourceRevisions.id,
-			eventId: memorySourceRevisions.eventId,
-			original: memorySourceRevisions.predecessorSourceId,
-			accepted: memorySourceRevisions.acceptedGeneration,
-		})
-		.from(memorySourceRevisions)
-		.where(
-			and(
-				eq(memorySourceRevisions.bankId, bankId),
-				eq(memorySourceRevisions.state, "repair_held"),
-				eq(memorySourceRevisions.epoch, epoch),
-			),
-		)
-		.all();
-	if (!held.length) return kept;
-	const replaced = new Set(held.map(({ original }) => original));
-	const orphaned = held.some(
-		({ id, accepted }) => accepted !== null && !replaced.has(id),
-	);
-	const repairing = new Set(
-		held.flatMap(({ eventId }) => {
-			const [prefix, jobId] = eventId.split(":");
-			return prefix === "dependency" && jobId ? [jobId] : [];
-		}),
-	);
-	const owners = repairing.size
-		? tx
-				.select({ sourceId: memoryDeliveryJobs.sourceId })
-				.from(memoryDeliveryJobs)
-				.where(
-					and(
-						inArray(memoryDeliveryJobs.id, [...repairing]),
-						eq(memoryDeliveryJobs.kind, "source"),
-					),
-				)
-				.all()
-		: [];
-	for (const { sourceId } of owners) if (sourceId) kept.add(sourceId);
-	if (orphaned)
-		for (const source of sources)
-			if (source.predecessorSourceId) kept.add(source.id);
-	return kept;
 }
 
 /** The bank's Edits that are half written, or half undone: publication waits for them. */
@@ -463,7 +401,7 @@ type EndedChat = {
 function refusedChats(tx: Tx, failed: EndedChat[]): Set<string> {
 	const refused = new Set(
 		failed
-			.filter(({ job }) => job.errorCode === REFUSED)
+			.filter(({ job }) => job.errorCode === REFUSED_BY_CHECK)
 			.map(({ source }) => source.id),
 	);
 	if (!failed.length) return refused;
@@ -579,12 +517,12 @@ function endedAt(job: Pick<Job, "completedAt">) {
 }
 
 /**
- * Hindsight could not be reached, or was too busy. `native_unavailable` is also
+ * Hindsight, or the model that judges, could not be reached, or was too busy. `native_unavailable` is also
  * what a plain refusal of the request is stored as, not retryable: that one is
  * a failure like any other, or it would be asked for ever.
  */
 function wasOutage(job: Pick<Job, "errorCode" | "retryable">) {
-	return job.errorCode === OUTAGE && job.retryable;
+	return MEMORY_OUTAGES.has(job.errorCode ?? "") && job.retryable;
 }
 
 /** The delayed reopen an outage or a timeout gets, or null for any other failure. */
@@ -602,6 +540,14 @@ function reopenLater({ job, tries }: FailedChat) {
 	return null;
 }
 
+/**
+ * Refused by the final check of the release before this one, which judged the
+ * chat by a rule this one no longer has.
+ */
+function refusedElsewhere({ job, tries }: FailedChat) {
+	return job.errorCode === REFUSED_BY_CHECK && !tries.judged;
+}
+
 /** Whether self-repair would send a failed, sent chat once more, rather than set it aside. */
 function repairSendsAgain(
 	chat: FailedChat,
@@ -611,7 +557,8 @@ function repairSendsAgain(
 	const id = chat.source.id;
 	return (
 		reopenLater(chat) !== null ||
-		(!chat.tries.tried && (kept.has(id) || !refused.has(id)))
+		(!chat.tries.tried &&
+			(kept.has(id) || !refused.has(id) || refusedElsewhere(chat)))
 	);
 }
 
@@ -952,7 +899,7 @@ export function banksToRepair(
 					eq(memorySourceRevisions.nativeSubmitted, true),
 					inArray(memoryDeliveryJobs.errorCode, [
 						...WAITED_FOR_BANK,
-						OUTAGE,
+						...MEMORY_OUTAGES,
 						TIMEOUT,
 					]),
 				),

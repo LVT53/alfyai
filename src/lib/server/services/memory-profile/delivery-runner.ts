@@ -24,7 +24,11 @@ import {
 } from "./contracts";
 import { memoryResendTransitions } from "./curation-lineage";
 import { errorClass, memoryDeliveryFailure } from "./delivery-errors";
-import { countedDeliveryAttempt, type NativeWaitKind } from "./delivery-policy";
+import {
+	countedDeliveryAttempt,
+	type NativeWaitKind,
+	REFUSED_BY_CHECK,
+} from "./delivery-policy";
 import { runDependencyRepair } from "./dependency-repair";
 import { RESEND_STANDS_ALONE, resendStandsAlone } from "./edited-resend";
 import {
@@ -49,6 +53,7 @@ import {
 	admittedNativeFacts,
 	approvedMigrationObservationWording,
 	assertCurationPublication,
+	deleteWithdrawnRows,
 	keepPublishedGeneration,
 	landedChats,
 	prepareNativeSnapshot,
@@ -429,35 +434,41 @@ function finishEditResend(
 }
 /** What a source edit's refusal looks like, as opposed to a wait, a fence or a lost context. */
 const SOURCE_EDIT_REFUSALS = new Set([
-	"memory_edit_rejected",
+	"memory_action_corrupt",
+	"memory_action_missing",
+	"memory_candidate_unaccepted",
+	"memory_dependency_cycle",
+	"memory_dependency_default_history",
+	"memory_dependency_plan_corrupt",
+	"memory_dependency_source_missing",
 	"memory_edit_invalid",
 	"memory_edit_readback_mismatch",
-	"memory_source_edit_protected_fact",
-	"memory_edit_too_large",
-]);
-
-/** The plain errors that are content refusals: publication's and the edit model's. */
-const PLAIN_REFUSALS = new Set([
-	"memory_candidate_unaccepted",
 	"memory_edit_rejected",
-	"memory_edit_invalid",
+	"memory_edit_source_withdrawn",
 	"memory_edit_too_large",
+	"memory_predecessor_invalid",
+	"memory_source_edit_protected_fact",
 ]);
 
-/** Whether a failure ends a changed resend for good: a content refusal on its last counted attempt. */
+/**
+ * Whether a failure ends a changed resend for good as an edit of its earlier
+ * version: any end no retry can change (each would find the same saved plan,
+ * half written perhaps), or the final check's refusal on its last counted
+ * attempt. Recorded as the edit's outcome, it holds nothing up: self-repair
+ * sets the message aside, and a Retry or a later version is learned as a
+ * message of its own (`resendStandsAlone`).
+ */
 function refusedForGood(
 	error: unknown,
 	row: typeof memoryDeliveryJobs.$inferSelect,
 	attemptNumber: number,
 ) {
-	if (!(error instanceof NativeMemoryError))
-		return error instanceof Error && PLAIN_REFUSALS.has(error.message);
-	if (error.code === "memory_dependency_check_rejected")
-		return (
-			countedDeliveryAttempt(row, attemptNumber) >=
-			NATIVE_DELIVERY_ATTEMPT_LIMIT
-		);
-	return !error.retryable && SOURCE_EDIT_REFUSALS.has(error.code);
+	const failure = memoryDeliveryFailure(error);
+	return failure.code === REFUSED_BY_CHECK
+		? !failure.retryable ||
+				countedDeliveryAttempt(row, attemptNumber) >=
+					NATIVE_DELIVERY_ATTEMPT_LIMIT
+		: !failure.retryable && SOURCE_EDIT_REFUSALS.has(failure.code);
 }
 
 /**
@@ -717,6 +728,15 @@ export async function runMemoryDelivery(
 				apply: (tx) => {
 					repair.assertContextCurrent?.(tx);
 					repair.apply(tx);
+					// Whatever is published, no generation kept says its words again.
+					const forgetRows = () =>
+						deleteWithdrawnRows(
+							tx,
+							bank.id,
+							readAcknowledgedFacts(source.acknowledgedFactsJson).map(
+								({ id }) => id,
+							),
+						);
 					if (repair.sourceIds.length) {
 						publishNativeSnapshot(tx, {
 							userId: row.userId,
@@ -728,6 +748,7 @@ export async function runMemoryDelivery(
 							sourceIds: repair.sourceIds,
 							onUnpublishedChat: "wait",
 						});
+						forgetRows();
 						return;
 					}
 					const user = tx
@@ -740,7 +761,10 @@ export async function runMemoryDelivery(
 						...recoveryInput,
 						learningEnabled,
 					});
-					if (!recovery) return;
+					if (!recovery) {
+						forgetRows();
+						return;
+					}
 					if (!learningEnabled)
 						throw new NativeMemoryError("memory_dependency_paused", true);
 					assertPublicationCurrent(tx);
@@ -755,6 +779,7 @@ export async function runMemoryDelivery(
 						prepared: recovery.prepared,
 						onUnpublishedChat: "wait",
 					});
+					forgetRows();
 				},
 			});
 			return;
@@ -982,7 +1007,8 @@ export async function runMemoryDelivery(
 			unchangedSourceInventory,
 			checkSourceDependencyCuration,
 			excludeRefusedSourceEdit,
-			verifyNewAssertionCuration,
+			leaveOutTakenAway,
+			askAboutEdits,
 		} = await import("./curation-runner");
 		const checkPendingCuration = (tx: Tx) =>
 			assertCurationPublication(tx, bank.id, bank.epoch, {
@@ -1315,6 +1341,14 @@ export async function runMemoryDelivery(
 		const consolidation = await client.consolidate();
 		await settle(client, [consolidation], ctx.signal);
 		let memories = await captureSettledNative(client, ctx.signal);
+		if (source.predecessorSourceId && !unchanged)
+			await leaveOutTakenAway(
+				ctx,
+				client,
+				{ capture: captureSettledNative, settle },
+				source,
+				standsAlone,
+			);
 		step = "replay";
 		const replayed = await replaySourceCuration(ctx, client, source);
 		if (replayed.sourceIds.length)
@@ -1380,16 +1414,16 @@ export async function runMemoryDelivery(
 			account?.authority === "hindsight";
 		step = "check";
 		const prepared = prepareNativeSnapshot(memories);
-		// A per-chat forget step checks only the deleted memory: the person's
-		// own curation still needs the new-assertion check.
-		const verifiedCuratedChanges =
-			!!curated ||
-			replayed.checks.some((check) => !check.meaningCheck) ||
-			repair.replays.length > 0;
-		const verifiedCuratedDiff =
-			verifiedCuratedChanges || nothingLearned
-				? undefined
-				: await verifyNewAssertionCuration(ctx, source.id, memories, prepared);
+		const sourceIds = [
+			...new Set([
+				...(curated?.sourceIds ?? [source.id]),
+				...repair.sourceIds,
+				...replayed.sourceIds,
+			]),
+		];
+		const editVerdicts = nothingLearned
+			? undefined
+			: await askAboutEdits(ctx, sourceIds, memories, prepared);
 		step = "publish";
 		await ctx.succeed({
 			apply: (tx) => {
@@ -1420,7 +1454,7 @@ export async function runMemoryDelivery(
 							{ sourceId: source.id, scopeKey: bank.scopeKey },
 						);
 				}
-				verifiedCuratedDiff?.assertCurrent(tx);
+				editVerdicts?.assertCurrent(tx);
 				repair.assertContextCurrent?.(tx);
 				replayed.apply(tx, memories);
 				curated?.apply(tx);
@@ -1458,19 +1492,12 @@ export async function runMemoryDelivery(
 					expectedRevision: bank.revision,
 					memories,
 					prepared,
-					verifiedCuratedChanges,
-					verifiedCuratedDiff,
+					editVerdicts,
 					onUnpublishedChat: "end",
 					checkedActionIds: [...replayed.checks, ...repair.replays].map(
 						(r) => r.actionId,
 					),
-					sourceIds: [
-						...new Set([
-							...(curated?.sourceIds ?? [source.id]),
-							...repair.sourceIds,
-							...replayed.sourceIds,
-						]),
-					],
+					sourceIds,
 				});
 			},
 		});

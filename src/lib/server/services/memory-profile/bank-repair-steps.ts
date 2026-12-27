@@ -18,6 +18,7 @@ import {
 import { errorClass } from "./delivery-errors";
 import {
 	freshDeliveryAttempts,
+	MEMORY_OUTAGES,
 	parseDeliveryRetryState,
 	type RepairTries,
 } from "./delivery-policy";
@@ -69,9 +70,10 @@ function triesAfter(
 			return {
 				tried: 0,
 				tests: 0,
-				outages: before.outages + (code === "native_unavailable" ? 1 : 0),
+				outages: before.outages + (MEMORY_OUTAGES.has(code ?? "") ? 1 : 0),
 				timeouts:
 					before.timeouts + (code === "native_operation_timeout" ? 1 : 0),
+				judged: 0,
 			};
 	}
 }

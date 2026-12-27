@@ -210,17 +210,15 @@ async function setup() {
 	});
 	/** Chats whose own check fails after their facts landed: the code, and how often. */
 	const refuses = new Map<string, { code: string; times: number }>();
-	const check = runner.verifyNewAssertionCuration;
-	vi.spyOn(runner, "verifyNewAssertionCuration").mockImplementation(
-		async (...args) => {
-			const refusal = refuses.get(args[1]);
-			if (refusal && refusal.times > 0) {
-				refusal.times -= 1;
-				throw new contracts.NativeMemoryError(refusal.code, false);
-			}
-			return check(...args);
-		},
-	);
+	const check = runner.askAboutEdits;
+	vi.spyOn(runner, "askAboutEdits").mockImplementation(async (...args) => {
+		const refusal = args[1].flatMap((id) => refuses.get(id) ?? [])[0];
+		if (refusal && refusal.times > 0) {
+			refusal.times -= 1;
+			throw new contracts.NativeMemoryError(refusal.code, false);
+		}
+		return check(...args);
+	});
 
 	/** A chat of the bank with its delivery queued. */
 	async function say(
@@ -280,9 +278,21 @@ async function setup() {
 			.set(values)
 			.where(eq(s.memorySourceRevisions.id, id))
 			.run();
-	/** As an older release left it: failed for good, nothing about repair on it. */
-	const failed = (chat: Chat, code: string, retryable = false) =>
+	/**
+	 * Failed for good, nothing about repair on it. A chat refused for its
+	 * content is marked as this release marks it; with `judged` false, as the
+	 * release before it left it.
+	 */
+	const failed = (
+		chat: Chat,
+		code: string,
+		retryable = false,
+		judged = code === "memory_dependency_check_rejected",
+	) =>
 		setJob(chat.jobId, {
+			retryState: judged
+				? JSON.stringify({ waits: 1, repair: { judged: 1 } })
+				: null,
 			status: "failed",
 			errorCode: code,
 			retryable,
@@ -291,13 +301,18 @@ async function setup() {
 			completedAt: new Date(Date.now() - 600_000),
 		});
 	/** Sent, its facts in Hindsight, and its delivery failed. */
-	const landed = (chat: Chat, code: string, retryable = false) => {
+	const landed = (
+		chat: Chat,
+		code: string,
+		retryable = false,
+		judged?: boolean,
+	) => {
 		const row = source(chat.id);
 		if (!row?.nativeOperationId) throw new Error("no operation id");
 		hindsight.operations.set(row.nativeOperationId, "completed");
 		learn(row.bankId, chat.id, chat.text);
 		setSource(chat.id, { nativeSubmitted: true, nativeAcknowledged: true });
-		failed(chat, code, retryable);
+		failed(chat, code, retryable, judged);
 	};
 	const drain = () => h.engine.drain(jobs.memoryDeliveryJob);
 	/** The coordinator's part of the worker's tick, until it is done. */
@@ -1159,7 +1174,7 @@ describe("what self-repair leaves alone", () => {
 		await nothing();
 	});
 
-	it("a chat whose own repair holds accepted chats, whose edit is half written, or that the person wrote: one try, then shown", async () => {
+	it("only a statement the person wrote: one try, then shown; a chat whose own repair holds others, or whose edit is half written, is set aside", async () => {
 		const f = await setup();
 		const kept: Record<string, Chat> = {
 			repair: await f.say("kayak is green", "2026-12-01T10:00:00Z"),
@@ -1188,32 +1203,49 @@ describe("what self-repair leaves alone", () => {
 				epoch: 0,
 				requestId: kept.edit.id,
 				kind: "source_edit",
-				intentJson: JSON.stringify({ proposal: [], facts: [], sourceIds: [] }),
+				intentJson: JSON.stringify({
+					request: {
+						kind: "edit",
+						requestId: randomUUID(),
+						ref: {
+							scope: { kind: "personal" },
+							generation: "none",
+							rowId: "earlier-version",
+						},
+						text: "oar is red",
+					},
+					before: "oar is blue",
+					proposal: [],
+					facts: [],
+					sourceIds: [],
+				}),
 			})
 			.run();
-		// Refused for its content or not makes no difference to them.
 		f.landed(kept.repair, "memory_dependency_check_rejected");
 		f.landed(kept.edit, "memory_preparation_failed");
 		f.landed(kept.own, "memory_preparation_failed");
-		const reopened: string[] = [];
-		for (let round = 0; round < 6; round++) {
-			const { step } = f.plan();
-			await f.coordinate();
-			if (step.do !== "reopen") continue;
-			reopened.push(...step.jobIds);
-			for (const id of step.jobIds)
-				f.setJob(id, {
-					status: "failed",
-					errorCode: "memory_preparation_failed",
-					completedAt: new Date(),
-				});
-		}
-		expect(reopened).toEqual([
-			kept.repair.jobId,
-			kept.edit.jobId,
-			kept.own.jobId,
-		]);
-		expect(f.repairs()).toEqual([]);
+		for (const { id } of [kept.edit, kept.own])
+			f.refuses.set(id, {
+				code: "memory_preparation_failed",
+				times: Number.POSITIVE_INFINITY,
+			});
+		await f.pass(20);
+		expect(
+			Object.values(kept).map(({ jobId }) => f.tries(jobId).tried),
+		).toEqual([0, 1, 1]);
+		const reopened = [kept.own.jobId];
+		for (const { id } of [kept.repair, kept.edit])
+			expect(f.source(id)?.nativeSubmitted).toBe(false);
+		// Its half-written edit ends as refused, so what it took away stays out.
+		expect(
+			JSON.parse(
+				f.db
+					.select()
+					.from(f.s.memoryActions)
+					.where(eq(f.s.memoryActions.id, "half-written"))
+					.get()?.intentJson ?? "{}",
+			),
+		).toMatchObject({ outcome: "rejected" });
 		expect(
 			f.rules
 				.readBankBlockers(h.userId)
