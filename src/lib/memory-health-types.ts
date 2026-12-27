@@ -99,14 +99,12 @@ export type MemoryProblemKind =
 	| "repair"
 	| "bank_setup";
 
-export const MEMORY_HEALTH_ACTIONS = [
-	"retry",
-	"repair",
-	"clear",
-	"pause",
-	"resume",
-] as const;
-export type MemoryHealthAction = (typeof MEMORY_HEALTH_ACTIONS)[number];
+export type MemoryHealthAction =
+	| "retry"
+	| "repair"
+	| "clear"
+	| "pause"
+	| "resume";
 
 /**
  * What each action would act on now. An action that applies to nothing (0,
