@@ -244,7 +244,12 @@ async function readWeb(params: {
 		const answer = await Promise.race([
 			search.execute(
 				{ query: params.query },
-				{ toolCallId: randomUUID(), messages: [], abortSignal: stop.signal },
+				{
+					toolCallId: randomUUID(),
+					messages: [],
+					abortSignal: stop.signal,
+					context: undefined,
+				},
 			),
 			ended,
 		]);

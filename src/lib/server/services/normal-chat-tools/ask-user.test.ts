@@ -52,7 +52,7 @@ function ctx() {
 	};
 }
 
-function opts(toolCallId: string): ToolExecutionOptions {
+function opts(toolCallId: string): ToolExecutionOptions<unknown> {
 	return toolCallOptions(toolCallId);
 }
 

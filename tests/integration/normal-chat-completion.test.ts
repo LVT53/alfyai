@@ -913,15 +913,13 @@ describe("opt-in structural completion with real SDK", () => {
 		expect(requests).toBe(2);
 		expect(result.text).toBe("answer");
 	});
-	it("keeps completed execution when the wire breaks before step finish and closes without repeating", async () => {
+	// D3: the call is run once the model's message is complete, so a wire that
+	// breaks before that leaves nothing run, and the next request asks afresh.
+	it("starts no tool when the wire breaks before the message ends, and asks again", async () => {
 		const args = setup();
 		let executions = 0;
 		let requests = 0;
 		let wire!: ReadableStreamDefaultController<Uint8Array>;
-		let release!: () => void;
-		const outputSettled = new Promise<void>((resolve) => {
-			release = resolve;
-		});
 		const snapshots: unknown[] = [];
 		const source = new ReadableStream<Uint8Array>({
 			start(controller) {
@@ -940,7 +938,6 @@ describe("opt-in structural completion with real SDK", () => {
 					...args.completionPolicy,
 					onSnapshot: (s) => {
 						snapshots.push(s);
-						if (s.executions.some((e) => e.state === "succeeded")) release();
 					},
 				},
 				tools: {
@@ -948,30 +945,27 @@ describe("opt-in structural completion with real SDK", () => {
 						inputSchema: z.object({}),
 						execute: async () => {
 							executions++;
-							return "full result before lost finish";
+							return "must not run";
 						},
 					}),
 				},
 				fetch: async () => {
 					requests++;
-					return requests === 1
-						? new Response(source, {
-								headers: { "content-type": "text/event-stream" },
-							})
-						: streamed([{ content: "closed" }]);
+					if (requests > 1) return streamed([{ content: "closed" }]);
+					// No snapshot is published for a call that was only proposed.
+					setTimeout(() => wire.error(new Error("lost transport")), 20);
+					return new Response(source, {
+						headers: { "content-type": "text/event-stream" },
+					});
 				},
 			})) {
 			}
 		})();
-		await outputSettled;
-		wire.error(new Error("lost transport"));
 		await run;
-		expect(executions).toBe(1);
+		expect(executions).toBe(0);
 		expect(requests).toBe(2);
 		expect(projectNormalChatOutput(args.output).answer).toBe("closed");
-		expect(JSON.stringify(snapshots.at(-1))).toContain(
-			"full result before lost finish",
-		);
+		expect(JSON.stringify(snapshots.at(-1))).not.toContain("must not run");
 		expect(JSON.stringify(snapshots.at(-1))).toContain("native before loss");
 	}, 1500);
 	it("does not retry an uncertain envelope even under a fresh provider call id", async () => {

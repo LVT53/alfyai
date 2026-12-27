@@ -906,7 +906,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
 							inputSchema: fetchUrlInputSchema,
 							execute: async (
 								input: z.infer<typeof fetchUrlInputSchema>,
-								options: ToolExecutionOptions,
+								options: ToolExecutionOptions<unknown>,
 							) => {
 								const safeInput = sanitizeFetchUrlInput(input);
 								return executeToolWithEnvelope({
@@ -1128,7 +1128,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
 				),
 				execute: async (
 					input: z.infer<typeof memoryContextInputSchema>,
-					options: ToolExecutionOptions,
+					options: ToolExecutionOptions<unknown>,
 				) => {
 					const safeInput = sanitizeMemoryContextInput(input);
 					const historyLookup =
@@ -1236,7 +1236,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
 				),
 				execute: async (
 					input: z.infer<typeof imageSearchInputSchema>,
-					options: ToolExecutionOptions,
+					options: ToolExecutionOptions<unknown>,
 				) => {
 					const safeInput = imageSearchInputSchema.parse(input);
 					return executeToolWithEnvelope<Record<string, unknown>>({
@@ -1412,7 +1412,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
 				inputSchema: produceFileModelInputSchema,
 				execute: async (
 					input: z.infer<typeof produceFileModelInputSchema>,
-					options: ToolExecutionOptions,
+					options: ToolExecutionOptions<unknown>,
 				) => {
 					const refuse = (params: {
 						input: Record<string, unknown>;
@@ -1880,7 +1880,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
 				inputSchema: runPythonInputSchema,
 				execute: async (
 					input: z.infer<typeof runPythonInputSchema>,
-					options: ToolExecutionOptions,
+					options: ToolExecutionOptions<unknown>,
 				) => {
 					const safeInput = sanitizeRunPythonInput(input);
 					return executeToolWithEnvelope({
@@ -1974,7 +1974,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
 				inputSchema: readGeneratedFileInputSchema,
 				execute: async (
 					input: z.infer<typeof readGeneratedFileInputSchema>,
-					options: ToolExecutionOptions,
+					options: ToolExecutionOptions<unknown>,
 				) => {
 					// Parsed with the EXECUTION schema, not the advertised one: it
 					// is the only place the undocumented `page` (OQ5, undocumented
@@ -2095,7 +2095,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
 					input: z.infer<
 						ReturnType<typeof buildCreateArtifactModelInputSchema>
 					>,
-					options: ToolExecutionOptions,
+					options: ToolExecutionOptions<unknown>,
 				) => {
 					// Parsed again with the EXECUTION schema (the server's bounds),
 					// mirroring read_generated_file's split: a validation failure is
@@ -2207,7 +2207,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
 				inputSchema: readArtifactInputSchema,
 				execute: async (
 					input: z.infer<typeof readArtifactInputSchema>,
-					options: ToolExecutionOptions,
+					options: ToolExecutionOptions<unknown>,
 				) => {
 					return executeToolWithEnvelope<ReadArtifactModelPayload>({
 						toolName: "read_artifact",
@@ -2277,7 +2277,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
 				),
 				execute: async (
 					input: z.infer<typeof editArtifactInputSchema>,
-					options: ToolExecutionOptions,
+					options: ToolExecutionOptions<unknown>,
 				) => {
 					const parsedInput = editArtifactInputSchema.safeParse(input);
 					if (!parsedInput.success) {
@@ -2361,7 +2361,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
 							inputSchema: filesToolInputSchema,
 							execute: async (
 								input: z.infer<typeof filesToolInputSchema>,
-								options: ToolExecutionOptions,
+								options: ToolExecutionOptions<unknown>,
 							) => {
 								const safeInput = sanitizeFilesToolInput(input);
 								return executeToolWithEnvelope({
@@ -2460,7 +2460,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
 							inputSchema: calendarToolInputSchema,
 							execute: async (
 								input: z.infer<typeof calendarToolInputSchema>,
-								options: ToolExecutionOptions,
+								options: ToolExecutionOptions<unknown>,
 							) => {
 								const safeInput = sanitizeCalendarToolInput(input);
 								return executeToolWithEnvelope({
@@ -2543,7 +2543,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
 							inputSchema: teamsToolInputSchema,
 							execute: async (
 								input: z.infer<typeof teamsToolInputSchema>,
-								options: ToolExecutionOptions,
+								options: ToolExecutionOptions<unknown>,
 							) => {
 								const safeInput = sanitizeTeamsToolInput(input);
 								return executeToolWithEnvelope({
@@ -2627,7 +2627,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
 							inputSchema: emailToolInputSchema,
 							execute: async (
 								input: z.infer<typeof emailToolInputSchema>,
-								options: ToolExecutionOptions,
+								options: ToolExecutionOptions<unknown>,
 							) => {
 								const safeInput = sanitizeEmailToolInput(input);
 								return executeToolWithEnvelope({
@@ -2712,7 +2712,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
 							inputSchema: makeImageInputSchema,
 							execute: async (
 								input: MakeImageInput,
-								options: ToolExecutionOptions,
+								options: ToolExecutionOptions<unknown>,
 							) => {
 								return executeToolWithEnvelope<MakeImagePayload>({
 									toolName: "make_image",
@@ -2807,7 +2807,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
 							inputSchema: makeVideoInputSchema,
 							execute: async (
 								input: MakeVideoInput,
-								options: ToolExecutionOptions,
+								options: ToolExecutionOptions<unknown>,
 							) => {
 								// What this call has queued, for a timeout that must still say
 								// the clip is on its way.
@@ -2911,7 +2911,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
 							inputSchema: photosToolInputSchema,
 							execute: async (
 								input: z.infer<typeof photosToolInputSchema>,
-								options: ToolExecutionOptions,
+								options: ToolExecutionOptions<unknown>,
 							) => {
 								const safeInput = sanitizePhotosToolInput(input);
 								return executeToolWithEnvelope({
@@ -3000,7 +3000,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
 							inputSchema: mediaToolInputSchema,
 							execute: async (
 								input: z.infer<typeof mediaToolInputSchema>,
-								options: ToolExecutionOptions,
+								options: ToolExecutionOptions<unknown>,
 							) => {
 								const safeInput = sanitizeMediaToolInput(input);
 								return executeToolWithEnvelope({
@@ -3086,7 +3086,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
 							inputSchema: locationToolInputSchema,
 							execute: async (
 								input: z.infer<typeof locationToolInputSchema>,
-								options: ToolExecutionOptions,
+								options: ToolExecutionOptions<unknown>,
 							) => {
 								const safeInput = sanitizeLocationToolInput(input);
 								return executeToolWithEnvelope({
@@ -3167,7 +3167,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
 							inputSchema: contactsToolInputSchema,
 							execute: async (
 								input: z.infer<typeof contactsToolInputSchema>,
-								options: ToolExecutionOptions,
+								options: ToolExecutionOptions<unknown>,
 							) => {
 								const safeInput = sanitizeContactsToolInput(input);
 								return executeToolWithEnvelope({
@@ -3248,7 +3248,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
 							inputSchema: cyclingToolInputSchema,
 							execute: async (
 								input: z.infer<typeof cyclingToolInputSchema>,
-								options: ToolExecutionOptions,
+								options: ToolExecutionOptions<unknown>,
 							) => {
 								const safeInput = input;
 								return executeToolWithEnvelope({
@@ -3332,7 +3332,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
 							inputSchema: reposToolInputSchema,
 							execute: async (
 								input: z.infer<typeof reposToolInputSchema>,
-								options: ToolExecutionOptions,
+								options: ToolExecutionOptions<unknown>,
 							) => {
 								const safeInput = sanitizeReposToolInput(input);
 								return executeToolWithEnvelope({
@@ -3418,7 +3418,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
 							inputSchema: tasksToolInputSchema,
 							execute: async (
 								input: z.infer<typeof tasksToolInputSchema>,
-								options: ToolExecutionOptions,
+								options: ToolExecutionOptions<unknown>,
 							) => {
 								const safeInput = sanitizeTasksToolInput(input);
 								return executeToolWithEnvelope({
@@ -3511,7 +3511,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
 							),
 							execute: async (
 								input: z.infer<typeof routingToolInputSchema>,
-								options: ToolExecutionOptions,
+								options: ToolExecutionOptions<unknown>,
 							) => {
 								const safeInput = sanitizeRoutingToolInput(input);
 								return executeToolWithEnvelope({
@@ -3652,7 +3652,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
 				inputSchema: useSkillInputSchema,
 				execute: async (
 					input: z.infer<typeof useSkillInputSchema>,
-					options: ToolExecutionOptions,
+					options: ToolExecutionOptions<unknown>,
 				) => {
 					const safeInput = { name: input.name.trim() };
 					return executeToolWithEnvelope<UseSkillModelPayload>({
@@ -3781,7 +3781,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
 				inputSchema: suggestInstructionInputSchema,
 				execute: async (
 					input: z.infer<typeof suggestInstructionInputSchema>,
-					options: ToolExecutionOptions,
+					options: ToolExecutionOptions<unknown>,
 				) => {
 					// What the tool call records as its input. Bounded, because
 					// the refused case is exactly the one where the text is a

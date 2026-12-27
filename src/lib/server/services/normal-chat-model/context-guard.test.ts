@@ -47,7 +47,12 @@ function stepOptions(messages: ModelMessage[], stepNumber = 0): StepOptions {
 		stepNumber,
 		steps: [],
 		model: {} as StepOptions["model"],
-		experimental_context: undefined,
+		initialMessages: messages,
+		responseMessages: [],
+		instructions: undefined,
+		initialInstructions: undefined,
+		toolsContext: {},
+		runtimeContext: {},
 	};
 }
 

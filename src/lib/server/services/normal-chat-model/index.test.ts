@@ -2572,9 +2572,21 @@ describe("Plain Normal Chat Model Run", () => {
 								index: 0,
 								message: {
 									role: "assistant",
-									content: "Queued the report.",
+									content: null,
+									tool_calls: [
+										{
+											id: "call-1",
+											type: "function",
+											function: {
+												name: "produce_file",
+												arguments: JSON.stringify({
+													title: "Quarterly report",
+												}),
+											},
+										},
+									],
 								},
-								finish_reason: "stop",
+								finish_reason: "tool_calls",
 							},
 						],
 						usage: {
@@ -2609,6 +2621,8 @@ describe("Plain Normal Chat Model Run", () => {
 				produce_file: createProduceFileTool(),
 			},
 			toolChoice: { type: "tool", toolName: "produce_file" },
+			// The forced call is made once; a second step would have to make it again.
+			maxToolSteps: 1,
 			fetch,
 		});
 
@@ -2641,9 +2655,21 @@ describe("Plain Normal Chat Model Run", () => {
 								index: 0,
 								message: {
 									role: "assistant",
-									content: "Queued the report.",
+									content: null,
+									tool_calls: [
+										{
+											id: "call-1",
+											type: "function",
+											function: {
+												name: "produce_file",
+												arguments: JSON.stringify({
+													title: "Quarterly report",
+												}),
+											},
+										},
+									],
 								},
-								finish_reason: "stop",
+								finish_reason: "tool_calls",
 							},
 						],
 					}),
@@ -2670,6 +2696,8 @@ describe("Plain Normal Chat Model Run", () => {
 				produce_file: createProduceFileTool(),
 			},
 			toolChoice: { type: "tool", toolName: "produce_file" },
+			// The forced call is made once; a second step would have to make it again.
+			maxToolSteps: 1,
 			fetch,
 		});
 
@@ -2746,21 +2774,34 @@ describe("Plain Normal Chat Model Run", () => {
 					JSON.stringify({
 						id: "chatcmpl-2",
 						model: "provider-returned-model",
-						created: 1_717_171_718,
+						created: 1_717_171_717,
 						choices: [
 							{
 								index: 0,
 								message: {
 									role: "assistant",
-									content: "Queued the report.",
+									content: null,
+									reasoning_content: "I should create the requested file.",
+									tool_calls: [
+										{
+											id: "call-2",
+											type: "function",
+											function: {
+												name: "produce_file",
+												arguments: JSON.stringify({
+													title: "Quarterly report",
+												}),
+											},
+										},
+									],
 								},
-								finish_reason: "stop",
+								finish_reason: "tool_calls",
 							},
 						],
 						usage: {
-							prompt_tokens: 12,
-							completion_tokens: 4,
-							total_tokens: 16,
+							prompt_tokens: 11,
+							completion_tokens: 7,
+							total_tokens: 18,
 						},
 					}),
 					{
@@ -2786,6 +2827,8 @@ describe("Plain Normal Chat Model Run", () => {
 				produce_file: createProduceFileTool(toolExecute),
 			},
 			toolChoice: { type: "tool", toolName: "produce_file" },
+			// Both steps make the forced call; the run ends after the second.
+			maxToolSteps: 2,
 			fetch,
 		});
 
@@ -4763,7 +4806,8 @@ describe("Streaming Normal Chat Model Run", () => {
 				expect.objectContaining({
 					role: "tool",
 					tool_call_id: "call-habit",
-					content: sdkError,
+					// D5: AI SDK 7 puts the error's class before its message.
+					content: `AI_NoSuchToolError: ${sdkError}`,
 				}),
 			);
 

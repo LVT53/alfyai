@@ -32,6 +32,7 @@ import { estimateTokenCount } from "$lib/utils/tokens";
 import { estimateHistoryMessagesTokens } from "../chat-turn/conversation-history";
 import { providerAllowsPersonalData } from "../connections/host-locality";
 import { boundedWebReadFailure } from "../normal-chat-tools/model-payload-budget";
+import { CALL_NOT_STARTED_ERROR } from "../normal-chat-tools/shared";
 import { stableStringify } from "../normal-chat-tools/stable-stringify";
 import {
 	providerCanSeeImages,
@@ -465,7 +466,10 @@ export async function* runNormalChatCompletion(
 					(entry) =>
 						entry.attemptId === step.attemptId &&
 						entry.stepId === step.stepId &&
-						entry.state === "definitely_not_executed" &&
+						// A call the SDK never started (the reply was cut off, or the
+						// connection was lost before it ended) stays "proposed".
+						(entry.state === "definitely_not_executed" ||
+							entry.state === "proposed") &&
 						!results.has(entry.callId),
 				)
 				.map((entry) => entry.callId),
@@ -723,6 +727,7 @@ export async function* runNormalChatCompletion(
 		let preparedStepNumber = 0;
 		let attemptFinished = false;
 		let attemptError = false;
+		let attemptOver = false;
 		let rawError: unknown;
 		let attemptCause: NormalChatStopCause | undefined;
 		let lastReason: string | null = null;
@@ -943,6 +948,7 @@ export async function* runNormalChatCompletion(
 			resumed,
 			priorExecutions,
 			workingDeadlineAt: snapshot.deadlineAt - reserve,
+			attemptOver: () => attemptOver,
 			stopped,
 			ledger,
 			recordCall,
@@ -971,7 +977,6 @@ export async function* runNormalChatCompletion(
 			firstOutputController.signal,
 			...(params.abortSignal ? [params.abortSignal] : []),
 		]);
-		let cumulativeMessageCount = 0;
 		// The tool events this attempt has told the consumer about, by tool and call
 		// id: a call it announced and never closed is one whose result part the SDK
 		// did not deliver (see the end of the attempt).
@@ -1095,11 +1100,8 @@ export async function* runNormalChatCompletion(
 					}
 				}
 			current.toolAttempted ||= event.toolCalls.length > 0;
-			// Native response.messages is cumulative WITHIN this SDK invocation, never across attempts.
-			current.response = clone(
-				event.response.messages.slice(cumulativeMessageCount),
-			);
-			cumulativeMessageCount = event.response.messages.length;
+			// A step's response.messages holds that step's messages only.
+			current.response = clone(event.response.messages);
 			for (const call of event.toolCalls) {
 				const entry = ledger(
 					call.toolCallId,
@@ -1506,6 +1508,10 @@ export async function* runNormalChatCompletion(
 						attemptError = true;
 						throw part.error;
 					}
+					if (part.type === "abort") {
+						attemptError = true;
+						throw signal.reason;
+					}
 					if (part.type === "finish") {
 						attemptFinished = true;
 						finalFinish = part.finishReason;
@@ -1529,6 +1535,7 @@ export async function* runNormalChatCompletion(
 					usage.totalTokens !== null;
 			}
 		} catch (error) {
+			attemptOver = true;
 			if (
 				error instanceof CompletionExit &&
 				error.causeCode === "context_capacity" &&
@@ -1591,6 +1598,25 @@ export async function* runNormalChatCompletion(
 					callId: entry.callId,
 					toolName: entry.toolName,
 					output: entry.output,
+				};
+			}
+		if (streaming && !stopped())
+			for (const entry of snapshot.executions) {
+				const key = callKey(entry.toolName, entry.callId);
+				if (
+					entry.attemptId !== attemptId ||
+					entry.state !== "proposed" ||
+					entry.providerExecuted ||
+					!announcedCalls.has(key) ||
+					closedCalls.has(key)
+				)
+					continue;
+				closedCalls.add(key);
+				yield {
+					type: "tool_error",
+					callId: entry.callId,
+					toolName: entry.toolName,
+					error: CALL_NOT_STARTED_ERROR,
 				};
 			}
 		// A callback can finish a step before its stream parts are consumed. Keep its ID stable.

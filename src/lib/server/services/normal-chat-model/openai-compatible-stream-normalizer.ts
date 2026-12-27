@@ -2,6 +2,10 @@ type SyntheticToolCallIdFactory = () => string;
 
 type StreamNormalizerState = {
 	toolCallIds: Map<string, string>;
+	sawChoice?: boolean;
+	sawFinish?: boolean;
+	sawToolCall?: boolean;
+	sawFailure?: boolean;
 	toolCalls: Map<string, ToolCallStreamState>;
 };
 
@@ -58,7 +62,9 @@ async function normalizeOpenAICompatibleJsonResponse(
 		return response;
 	}
 
-	const normalized = normalizeChatCompletionUsage(parsed);
+	const normalized = normalizeChatCompletionUsage(
+		normalizeJsonFinishReason(parsed),
+	);
 	if (normalized === parsed) return response;
 
 	const headers = new Headers(response.headers);
@@ -186,8 +192,27 @@ function normalizeServerSentEvent(
 	const dataLineIndex = dataLineIndexes[0];
 	const payload = lines[dataLineIndex].slice("data:".length).trimStart();
 	if (payload === "[DONE]") {
+		// Only a reply that closed properly is complete: after an error or a chunk
+		// that could not be read, a reason of ours would let the SDK run its calls.
+		const missingFinish =
+			state.sawChoice && !state.sawFinish && !state.sawFailure
+				? [
+						{
+							choices: [
+								{
+									index: 0,
+									delta: {},
+									finish_reason: state.sawToolCall ? "tool_calls" : "stop",
+								},
+							],
+						},
+					]
+				: [];
 		return `${formatSyntheticServerSentEvents(
-			createParameterlessToolCallArgumentChunks(undefined, state),
+			[
+				...createParameterlessToolCallArgumentChunks(undefined, state),
+				...missingFinish,
+			],
 			separator,
 		)}${rawEvent}`;
 	}
@@ -197,11 +222,20 @@ function normalizeServerSentEvent(
 	try {
 		parsed = JSON.parse(payload);
 	} catch {
+		state.sawFailure = true;
 		return rawEvent;
 	}
 
+	// The SDK reports a chunk with no choices as an error, too.
+	if (
+		!isRecord(parsed) ||
+		parsed.error != null ||
+		!Array.isArray(parsed.choices)
+	)
+		state.sawFailure = true;
+
 	const normalized = normalizeChatCompletionChunk(
-		parsed,
+		normalizeStreamedFinishReason(parsed, state),
 		state,
 		createSyntheticId,
 	);
@@ -518,4 +552,69 @@ function idPart(value: unknown, fallback: number): string {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+const KNOWN_FINISH_REASONS = new Set<unknown>([
+	"stop",
+	"length",
+	"content_filter",
+	"tool_calls",
+	"function_call",
+]);
+
+function holdsToolCall(message: unknown): boolean {
+	return (
+		isRecord(message) &&
+		Array.isArray(message.tool_calls) &&
+		message.tool_calls.length > 0
+	);
+}
+
+/**
+ * The SDK runs a tool only after `stop` or `tool_calls`, also when an error came
+ * before it, so a reason that follows a failure is dropped. A provider that sends a
+ * reason of its own after a call means the latter; an empty one is no reason.
+ */
+function normalizeStreamedFinishReason(
+	value: unknown,
+	state: StreamNormalizerState,
+): unknown {
+	if (!isRecord(value) || !Array.isArray(value.choices)) return value;
+	let changed = false;
+	const choices = value.choices.map((choice) => {
+		if (!isRecord(choice)) return choice;
+		state.sawChoice = true;
+		if (holdsToolCall(choice.delta)) state.sawToolCall = true;
+		const reason = choice.finish_reason;
+		if (reason === undefined || reason === null) return choice;
+		if (reason === "" || state.sawFailure) {
+			changed = true;
+			return { ...choice, finish_reason: null };
+		}
+		state.sawFinish = true;
+		if (KNOWN_FINISH_REASONS.has(reason) || !state.sawToolCall) return choice;
+		changed = true;
+		return { ...choice, finish_reason: "tool_calls" };
+	});
+	return changed ? { ...value, choices } : value;
+}
+
+/**
+ * A whole JSON reply whose tool calls carry no reason the SDK knows: say so, or
+ * the calls would not run. A text reply is left as it is.
+ */
+function normalizeJsonFinishReason(value: unknown): unknown {
+	if (!isRecord(value) || !Array.isArray(value.choices)) return value;
+	let changed = false;
+	const choices = value.choices.map((choice) => {
+		if (
+			!isRecord(choice) ||
+			KNOWN_FINISH_REASONS.has(choice.finish_reason) ||
+			!holdsToolCall(choice.message)
+		)
+			return choice;
+		changed = true;
+		return { ...choice, finish_reason: "tool_calls" };
+	});
+	return changed ? { ...value, choices } : value;
 }

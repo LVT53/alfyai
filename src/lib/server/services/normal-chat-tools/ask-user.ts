@@ -163,7 +163,7 @@ export function createAskUserTool(ctx: {
 	// the way suggest_instruction records a refusal: a later turn replays what the
 	// model was told.
 	const entryForNothingAsked = (
-		options: ToolExecutionOptions,
+		options: ToolExecutionOptions<unknown>,
 		questions: AskQuestion[],
 		reason: NothingAskedReason,
 		outputSummary: string,
@@ -179,7 +179,7 @@ export function createAskUserTool(ctx: {
 
 	async function execute(
 		input: AskUserInput,
-		options: ToolExecutionOptions,
+		options: ToolExecutionOptions<unknown>,
 	): Promise<AskUserModelPayload> {
 		const { questions } = input;
 		const recordNothingAsked = (

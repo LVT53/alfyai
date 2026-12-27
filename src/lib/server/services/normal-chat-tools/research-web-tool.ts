@@ -107,7 +107,7 @@ export function createResearchWebTool(params: CreateResearchWebToolParams) {
 			inputSchema: researchWebInputSchema,
 			execute: async (
 				input: z.infer<typeof researchWebInputSchema>,
-				options: ToolExecutionOptions,
+				options: ToolExecutionOptions<unknown>,
 			) => {
 				const safeInput = sanitizeResearchWebInput(input);
 				// readPages is consumed here, not forwarded to Parallel search —

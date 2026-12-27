@@ -1,11 +1,10 @@
-// What a whole turn sends and reports on AI SDK 6, through the real engine and
-// the real SDK: requests per step, the context ring's tokens, when a tool
+// What a whole turn sends and reports, through the real engine and the real SDK: requests per step, the context ring's tokens, when a tool
 // starts, what the model reads of a failed call, a question cut off, the privacy
 // gate, and the control model. See ai-sdk-boundary-streams.test.ts for why.
 //
-// Every expectation is what happens on AI SDK 6. The ones that change on purpose
-// (section 3 of the upgrade plan) are all in `CHANGES` below: the upgrade edits
-// its `v6` values and nothing else in this file.
+// The expectations that changed on purpose with AI SDK 7 (section 3 of the
+// upgrade plan) are all in `CHANGES` below: `now` is what happens, `v6` is what
+// AI SDK 6 did and `why` says what changed. The rest are as on AI SDK 6.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sendJsonControlMessageViaProvider } from "$lib/server/services/normal-chat-control-model";
 import {
@@ -47,38 +46,48 @@ const CHANGES = {
 	// case: a tool call sent, the reply not finished yet
 	toolStart: {
 		d: "D2",
-		v6: 1, // times the tool has run
-		v7: "0: it runs when the model's message is complete",
+		now: 0, // times the tool has run
+		v6: 1,
+		why: "it runs when the model's message is complete",
 	},
 	// case: what the model reads of a call that threw "bad"
-	failedCall: { d: "D5", v6: "bad", v7: "Error: bad" },
+	failedCall: {
+		d: "D5",
+		now: "Error: bad",
+		v6: "bad",
+		why: "the SDK words the failure",
+	},
 	// case: what it reads of a call to a tool that is not offered
 	unknownTool: {
 		d: "D5",
+		now: "AI_NoSuchToolError: Model tried to call unavailable tool 'done'. Available tools: lookup.",
 		v6: "Model tried to call unavailable tool 'done'. Available tools: lookup.",
-		v7: "AI_NoSuchToolError: …",
+		why: "the SDK names its error class",
 	},
 	// case: tokens of a whole (not streamed) run on the older path (App verify)
 	olderPlainTokens: {
 		d: "D7",
+		now: TOKENS,
 		v6: {
 			"one step": "100/100",
 			"two steps": "200/200",
 			"three steps": "300/300",
 		},
-		v7: "the same as TOKENS",
+		why: "all steps are billed, not the last one only",
 	},
 	// case: ask_user in a reply cut at `length`
 	askAtLength: {
 		d: "D9",
+		now: "2+0 | 0+0 | answered/natural_stop | primary second | call:q error:q",
 		v6: CARD,
-		v7: "no card (not paused); the turn answers without asking",
+		why: "no card; the turn answers without asking",
 	},
 	// case: ask_user in a reply whose connection drops
 	askDropped: {
 		d: "D9",
+		now: "1+2 | 0+1 | answered/natural_stop | fallback answer | call:fb-1 result:fb-1",
 		v6: CARD,
-		v7: "no card (not paused); the fallback answers without asking",
+		why: "no card; the fallback answers without asking",
 	},
 };
 
@@ -169,7 +178,7 @@ describe.each(["engine", "older"] as const)("%s path", (path) => {
 				).toEqual(SENT[turn]);
 				const expected =
 					path === "older" && transport === "plain"
-						? CHANGES.olderPlainTokens.v6
+						? CHANGES.olderPlainTokens.now
 						: TOKENS;
 				expect(`${usage?.inputTokens}/${usage?.lastStepInputTokens}`).toBe(
 					expected[turn],
@@ -191,7 +200,7 @@ async function runOlderPlain(params: unknown) {
 describe.each(["engine", "older"] as const)("%s path", (path) => {
 	const run = path === "engine" ? H.engine : H.older;
 
-	it("D2: starts a tool while the model is still writing", async () => {
+	it("D2: starts no tool while the model is still writing", async () => {
 		let ranBeforeTheReplyEnded: number | undefined;
 		const h = run("streaming", {
 			primary: [
@@ -215,7 +224,7 @@ describe.each(["engine", "older"] as const)("%s path", (path) => {
 			],
 		});
 		await h.observe();
-		expect(ranBeforeTheReplyEnded).toBe(CHANGES.toolStart.v6);
+		expect(ranBeforeTheReplyEnded).toBe(CHANGES.toolStart.now);
 		expect(h.ran.primary).toBe(1);
 	});
 
@@ -241,11 +250,11 @@ describe.each(["engine", "older"] as const)("%s path", (path) => {
 				await reads("lookup", async () => {
 					throw new Error("bad");
 				}),
-			).toBe(CHANGES.failedCall.v6);
+			).toBe(CHANGES.failedCall.now);
 		});
 
 		it("D5: names no SDK error class for an unknown tool", async () => {
-			expect(await reads("done")).toBe(CHANGES.unknownTool.v6);
+			expect(await reads("done")).toBe(CHANGES.unknownTool.now);
 		});
 	});
 });
@@ -255,24 +264,21 @@ describe("a question in a reply that is cut off", () => {
 	it.each([
 		{
 			cut: "at `length`",
-			expected: CHANGES.askAtLength.v6,
+			expected: CHANGES.askAtLength.now,
 			primary: H.wire([...lead, H.chunk({}, "length"), H.DONE]),
 		},
 		{
 			cut: "by a dropped connection",
-			expected: CHANGES.askDropped.v6,
+			expected: CHANGES.askDropped.now,
 			primary: H.dropped(H.DROPS.ECONNRESET, lead),
 		},
-	])(
-		"D9: still shows its card when cut $cut",
-		async ({ primary, expected }) => {
-			const seen = await H.engine("streaming", {
-				primary: [primary],
-				askUser: true,
-			}).observe();
-			expect(H.line(seen)).toBe(expected);
-		},
-	);
+	])("D9: shows no card when cut $cut", async ({ primary, expected }) => {
+		const seen = await H.engine("streaming", {
+			primary: [primary],
+			askUser: true,
+		}).observe();
+		expect(H.line(seen)).toBe(expected);
+	});
 });
 
 describe.each(H.TRANSPORTS)(

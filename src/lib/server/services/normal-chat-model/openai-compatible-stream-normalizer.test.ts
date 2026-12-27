@@ -279,7 +279,11 @@ describe("OpenAI-compatible stream normalizer", () => {
 		);
 		const frames = parseServerSentEventData(await response.text());
 
-		expect(frames).toHaveLength(2);
+		// D1: the stream closed with [DONE] and no reason, so one is filled in.
+		expect(frames).toHaveLength(3);
+		expect(JSON.parse(frames[1] ?? "")).toMatchObject({
+			choices: [{ delta: {}, finish_reason: "tool_calls" }],
+		});
 		expect(JSON.parse(frames[0] ?? "")).toMatchObject({
 			choices: [
 				{
@@ -301,7 +305,7 @@ describe("OpenAI-compatible stream normalizer", () => {
 				},
 			],
 		});
-		expect(frames[1]).toBe("[DONE]");
+		expect(frames[2]).toBe("[DONE]");
 	});
 
 	it("completes parameterless tool calls that stream an empty arguments string", async () => {
