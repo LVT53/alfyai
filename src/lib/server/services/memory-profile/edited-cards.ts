@@ -241,10 +241,11 @@ export function editedCards(
 /**
  * The facts that state what an Edit corrected: those an older chat's question
  * found, and what the same chat says instead once it was learned anew. In the
- * same words it is known by them. In other words, whatever of it is new is held
- * against the facts it no longer says: it stays out unless it reads more like
- * one the Edit had nothing against. No person or model is asked, so a doubt
- * costs a line of an old chat, never the Edit.
+ * same words it is known by them. In other words, a judge was asked as it was
+ * learned (`leaveOutTakenAway`), but not by every release. So whatever of it is
+ * new is also held against the facts it no longer says: it stays out unless it
+ * reads more like one the Edit had nothing against. A doubt costs a line of an
+ * old chat, never the Edit.
  */
 function overruledNow(
 	tx: Tx,
@@ -262,14 +263,22 @@ function overruledNow(
 			said.set(fact.source.id, [...(said.get(fact.source.id) ?? []), fact]);
 	}
 	for (const facts of said.values()) {
-		const [previous] = memorySourcePredecessors(tx, facts[0].source);
-		const before = readAcknowledgedFacts(previous?.acknowledgedFactsJson);
-		const texts = new Set(before.map(({ text }) => text));
+		const isOverruled = ({ id, text }: { id: string; text: string }) =>
+			ids.has(id) || hashes.has(memoryTextHash(text));
+		// Back to the version that said it: one between may never have been
+		// learned, or have been learned without it.
+		const before: AcknowledgedFact[] = [];
+		for (const previous of memorySourcePredecessors(tx, facts[0].source)) {
+			if (previous.textHash !== facts[0].source.textHash) break;
+			before.push(...readAcknowledgedFacts(previous.acknowledgedFactsJson));
+			if (before.some(isOverruled)) break;
+		}
+		const texts = new Set(
+			before.filter((fact) => !isOverruled(fact)).map(({ text }) => text),
+		);
 		const unsaid = before.filter(
 			({ text }) => !facts.some((fact) => fact.text === text),
 		);
-		const isOverruled = ({ id, text }: { id: string; text: string }) =>
-			ids.has(id) || hashes.has(memoryTextHash(text));
 		const likeness = (text: string, others: typeof unsaid) =>
 			Math.max(0, ...others.map((other) => sharedWords(text, other.text)));
 		const corrected = unsaid.filter(isOverruled);
@@ -277,9 +286,11 @@ function overruledNow(
 		for (const { id, text } of facts)
 			if (
 				hashes.has(memoryTextHash(text)) ||
-				(corrected.length > 0 &&
-					!texts.has(text) &&
-					likeness(text, others) <= likeness(text, corrected))
+				(!texts.has(text) &&
+					// Nothing left to compare it with: all that is new stays out.
+					(!before.some(isOverruled) ||
+						(corrected.length > 0 &&
+							likeness(text, others) <= likeness(text, corrected))))
 			)
 				ids.add(id);
 	}

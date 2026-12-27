@@ -13,7 +13,7 @@ import {
 	users,
 } from "$lib/server/db/schema";
 import type { JobRunContext, Tx } from "../jobs/types";
-import { factWords } from "./accepted-facts";
+import { type AcknowledgedFact, factWords } from "./accepted-facts";
 import {
 	acceptedView,
 	type EditVerdicts,
@@ -25,6 +25,7 @@ import {
 import { endStuckAction } from "./action-way-out";
 import { memoryAdmissionFor } from "./admission";
 import { ensureConfiguredBank } from "./bank-configuration";
+import { neverSentAgain } from "./bank-repair-steps";
 import {
 	EXPLICIT_EDIT_RETENTION_GUIDANCE,
 	NATIVE_DELIVERY_ATTEMPT_LIMIT,
@@ -55,7 +56,7 @@ import {
 	runDependencyRepair,
 } from "./dependency-repair";
 import { replacementOf, type ShownRow, shownRows } from "./edited-cards";
-import { recordRefusedSourceEdit } from "./edited-resend";
+import { RESEND_STANDS_ALONE, recordRefusedSourceEdit } from "./edited-resend";
 import {
 	type HindsightClient,
 	type NativeBinding,
@@ -2961,7 +2962,10 @@ async function replayRedactedRemoval(
 	}));
 }
 
-/** The person's own Edits and Removes on the Memory page that rest on these chats. */
+/**
+ * The person's own Edits and Removes on the Memory page that rest on these
+ * chats, and the Edits these were found to contradict (`overruledFacts`).
+ */
 function pageChangesOf(source: Source, sourceIds: ReadonlySet<string>) {
 	return db
 		.select()
@@ -2978,53 +2982,87 @@ function pageChangesOf(source: Source, sourceIds: ReadonlySet<string>) {
 			const intent = parseActionIntent(action.intentJson);
 			const applies =
 				intent.outcome === "accepted" || action.exclusionAcknowledged;
-			return applies &&
-				intent.facts.some(({ sourceId }) => sourceIds.has(sourceId))
-				? [{ action, intent }]
+			const isOf = ({ sourceId }: { sourceId: string }) =>
+				sourceIds.has(sourceId);
+			const overrules = intent.overruledFacts?.some(isOf) ?? false;
+			return applies && (overrules || intent.facts.some(isOf))
+				? [{ action, intent, overrules }]
 				: [];
 		});
 }
 
 /**
- * Before a changed message is judged or published: what the person took away
- * on the Memory page from an earlier version of it must not come back with it.
- * An edit of an accepted version checks that itself (`earlier` in
- * `checkSourceDependencyCuration`), except for a Remove whose words are gone;
- * a message learned on its own (`resendStandsAlone`) has nothing else to check
- * it. So one question decides which of its facts repeat something taken away.
- * Only those are left out, for good, and nothing is refused: the rest of the
- * message is learned.
+ * The facts a message is remembered by, of all its earlier versions. One that
+ * was learned whole, by a repair or on its own, says itself what is left of
+ * those before it: theirs may still be what the person corrected since.
+ */
+function rememberedFacts(lineage: Source[]) {
+	const facts: AcknowledgedFact[] = [];
+	let replaced: string | null = null;
+	for (const previous of lineage) {
+		if (previous.id !== replaced)
+			facts.push(...readAcknowledgedFacts(previous.acknowledgedFactsJson));
+		if (!previous.acceptedGeneration) continue;
+		if (parseJsonRecord(previous.context)[RESEND_STANDS_ALONE] === true) break;
+		if (previous.eventId.startsWith("dependency:"))
+			replaced = previous.predecessorSourceId;
+	}
+	return facts;
+}
+
+/**
+ * Before a message learned again is judged or published: what the person took
+ * away on the Memory page must not come back with it, under a new id or in
+ * other words. All three ways of learning again come through here:
+ *
+ * - a changed message. An edit of an accepted version checks its own Edits and
+ *   Removes itself (`earlier` in `checkSourceDependencyCuration`), except for a
+ *   Remove whose words are gone;
+ * - a message learned on its own (`resendStandsAlone`), which has nothing else
+ *   to check it;
+ * - a repair (`inRepair`), which has just done its own Edits and Removes over
+ *   again (`replaySourceCuration`), and consolidates afterwards.
+ *
+ * In each, an Edit of what another chat said may have corrected this one too.
+ * So one question decides which of its facts repeat something taken away. Those
+ * are left out, for good, and nothing is refused: the rest of the message is
+ * learned. A fact in words that are still remembered is not asked about, and
+ * what the judge cannot tell stays out until the person says it again.
  */
 export async function leaveOutTakenAway(
 	ctx: Context,
 	client: HindsightClient,
-	native: NativeSettlement,
+	native: NativeSettlement | "inRepair",
 	source: Source,
 	standsAlone: boolean,
 	modelOverride?: CurationModel,
-) {
+	/** Facts a repair wrote as the person's own Edit has them. */
+	settled: ReadonlySet<string> = new Set(),
+): Promise<Set<string>> {
 	const lineage = db.transaction((tx) => [
 		...memorySourcePredecessors(tx, source),
 	]);
 	const earlierIds = new Set(lineage.map(({ id }) => id));
-	const changes = pageChangesOf(source, earlierIds).filter(
-		({ intent }) =>
+	const ofLineage = pageChangesOf(source, earlierIds);
+	const changes = ofLineage.filter(
+		({ intent, overrules }) =>
+			overrules ||
 			standsAlone ||
-			(intent.redactedRemoval && !removalReviewFromEvidence(intent, lineage)),
+			(native !== "inRepair" &&
+				intent.redactedRemoval &&
+				!removalReviewFromEvidence(intent, lineage)),
 	);
-	if (!changes.length) return;
-	const revoked = () =>
-		db
-			.select()
-			.from(memoryRevocations)
-			.where(
-				and(
-					eq(memoryRevocations.bankId, source.bankId),
-					eq(memoryRevocations.epoch, source.epoch),
-				),
-			)
-			.all();
-	const before = revoked();
+	if (!changes.length) return new Set();
+	const before = db
+		.select()
+		.from(memoryRevocations)
+		.where(
+			and(
+				eq(memoryRevocations.bankId, source.bankId),
+				eq(memoryRevocations.epoch, source.epoch),
+			),
+		)
+		.all();
 	const isRevoked = ({ id, text }: { id: string; text: string }) =>
 		before.some(
 			(row) =>
@@ -3035,40 +3073,65 @@ export async function leaveOutTakenAway(
 		(fact) =>
 			fact.fact_type !== "observation" && fact.document_id === source.id,
 	);
-	const facts = own.filter((fact) => !isRevoked(fact));
+	const facts = own.filter((fact) => !isRevoked(fact) && !settled.has(fact.id));
 	const byChange = new Set(changes.map(({ action }) => action.id));
-	const takenHashes = new Set(
-		before.flatMap(({ actionId, nativeTextHash }) =>
+	const overruled = changes.flatMap(
+		({ intent }) => intent.overruledFacts ?? [],
+	);
+	const overruledIds = new Set(overruled.map(({ id }) => id));
+	const takenHashes = new Set([
+		...before.flatMap(({ actionId, nativeTextHash }) =>
 			actionId && byChange.has(actionId) && nativeTextHash
 				? [nativeTextHash]
 				: [],
 		),
+		...overruled.map(({ textHash }) => textHash),
+	]);
+	const repeated = new Set(
+		facts.flatMap(({ id, text }) =>
+			takenHashes.has(memoryTextHash(text)) ? [id] : [],
+		),
 	);
-	const repeated = facts.length
-		? await repeatsTakenAway(
+	const kept = [
+		...rememberedFacts(lineage)
+			.filter(
+				(fact) =>
+					!isRevoked(fact) &&
+					!overruledIds.has(fact.id) &&
+					!takenHashes.has(memoryTextHash(fact.text)),
+			)
+			.map(factWords),
+		...ofLineage.flatMap(({ action, intent }) =>
+			action.kind === "edit" && !intent.ended && action.text
+				? [action.text]
+				: [],
+		),
+	];
+	const known = new Set(kept);
+	const unfamiliar = facts.filter(
+		(fact) => !repeated.has(fact.id) && !known.has(factWords(fact)),
+	);
+	if (unfamiliar.length)
+		try {
+			for (const id of await repeatsTakenAway(
 				{
 					earlier: lineage.map(({ text }) => text),
-					kept: [
-						...lineage
-							.flatMap((previous) =>
-								readAcknowledgedFacts(previous.acknowledgedFactsJson),
-							)
-							.filter((fact) => !isRevoked(fact))
-							.map(factWords),
-						...changes.flatMap(({ action, intent }) =>
-							action.kind === "edit" && !intent.ended && action.text
-								? [action.text]
-								: [],
-						),
-					],
+					kept,
 					now: source.text,
-					facts,
+					facts: unfamiliar,
 				},
 				guardedModel(ctx, modelOverride),
+			))
+				repeated.add(id);
+		} catch (error) {
+			if (
+				standsAlone &&
+				error instanceof NativeMemoryError &&
+				judgeAway(error.code)
 			)
-		: new Set<string>();
-	for (const { id, text } of facts)
-		if (takenHashes.has(memoryTextHash(text))) repeated.add(id);
+				await takeBack(ctx, client, source.id);
+			throw error;
+		}
 	if (
 		repeated.size &&
 		!(await ctx.write((tx) => {
@@ -3090,7 +3153,6 @@ export async function leaveOutTakenAway(
 	const leaving = own.filter(
 		(fact) => repeated.has(fact.id) || isRevoked(fact),
 	);
-	if (!leaving.length) return;
 	for (const fact of leaving) {
 		await fence(ctx);
 		await client.editFact(fact.id, {
@@ -3098,8 +3160,40 @@ export async function leaveOutTakenAway(
 			reason: "Taken away by the user on their Memory page",
 		});
 	}
-	await fence(ctx);
-	await native.settle(client, [await client.consolidate()], ctx.signal);
+	if (leaving.length && native !== "inRepair") {
+		await fence(ctx);
+		await native.settle(client, [await client.consolidate()], ctx.signal);
+	}
+	return new Set(leaving.map(({ id }) => id));
+}
+
+/**
+ * Takes a message out of Hindsight until the judge can be asked: its facts,
+ * there and unpublished, would hold up every other chat of the account. As a
+ * set-aside does, it first gets an operation id Hindsight never heard of, so
+ * whatever stops this, the next try sends it again.
+ */
+async function takeBack(ctx: Context, client: HindsightClient, id: string) {
+	const asNeverSent = (submitted: boolean) =>
+		ctx.write((tx) => {
+			actionFence(tx, ctx);
+			const [source] = tx
+				.select()
+				.from(memorySourceRevisions)
+				.where(eq(memorySourceRevisions.id, id))
+				.all();
+			if (!source) return;
+			tx.update(memorySourceRevisions)
+				.set({
+					...neverSentAgain(source, randomUUID(), source.nativeOperationId),
+					nativeSubmitted: submitted,
+				})
+				.where(eq(memorySourceRevisions.id, id))
+				.run();
+		});
+	if (!(await asNeverSent(true))) return;
+	await client.deleteDocument(id);
+	await asNeverSent(false);
 }
 
 /**
@@ -3416,6 +3510,30 @@ export async function replaySourceCuration(
 			assertProvenance,
 			...(intent.meaningCheck ? { meaningCheck: true as const } : {}),
 		});
+	}
+	if (options) {
+		const replayed = new Map(
+			updates.flatMap(({ originals }) =>
+				originals.map(({ id, text }) => [id, text] as const),
+			),
+		);
+		const leftOut = await leaveOutTakenAway(
+			ctx,
+			client,
+			"inRepair",
+			source,
+			false,
+			modelOverride,
+			new Set(
+				[...expected].flatMap(([id, text]) =>
+					replayed.has(id) && replayed.get(id) !== text ? [id] : [],
+				),
+			),
+		);
+		// Not lost: neither the replay nor its review looks for them.
+		for (const id of leftOut) if (expected.has(id)) expected.set(id, "");
+		for (const check of checks)
+			check.originals = check.originals.filter(({ id }) => !leftOut.has(id));
 	}
 	return {
 		sourceIds: [...new Set(updates.flatMap((u) => u.sourceIds))],

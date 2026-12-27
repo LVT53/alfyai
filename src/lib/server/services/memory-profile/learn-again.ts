@@ -234,7 +234,7 @@ function revisionOf(tx: Tx, sourceId: unknown, own: Source) {
 
 /**
  * The messages of these that the person took something away from or corrected on
- * their Memory page. Learned again they are left out of what is learned beside
+ * their Memory page, there or in what another chat said. Learned again they are left out of what is learned beside
  * the others: until their own delivery ends nothing tells which of their words
  * that was, and the answer to them may repeat it.
  */
@@ -251,7 +251,8 @@ function messagesTakenFrom(tx: Tx, sources: Source[]) {
 				sql`
 				SELECT DISTINCT source.lineage_id AS lineageId
 				FROM memory_actions action
-				JOIN json_each(action.intent_json, '$.facts') fact
+				JOIN (SELECT '$.facts' AS path UNION ALL SELECT '$.overruledFacts') list
+				JOIN json_each(action.intent_json, list.path) fact
 				JOIN memory_source_revisions source
 					ON source.id = json_extract(fact.value, '$.sourceId')
 				WHERE action.user_id = ${first.userId} AND action.bank_id = ${first.bankId}
