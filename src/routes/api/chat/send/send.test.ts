@@ -225,6 +225,11 @@ import {
 	touchConversation,
 } from "$lib/server/services/conversations";
 import {
+	captureServerLog,
+	MARKED_TEXT,
+	refusalRepeatingInput,
+} from "$lib/server/services/error-cause.test-helpers";
+import {
 	assignFileProductionJobsToAssistantMessage,
 	listConversationFileProductionJobs,
 } from "$lib/server/services/file-production";
@@ -1395,6 +1400,35 @@ describe("POST /api/chat/send", () => {
 		);
 	});
 
+	it("logs which chat's send failed and none of its text", async () => {
+		seedConversationTurn(mockGetConversation, mockCreateMessage);
+		const configured = vi.mocked(getConfig).getMockImplementation();
+		const config = { ...getConfig(), attachmentTraceDebug: true };
+		vi.mocked(getConfig).mockImplementation(() => config);
+		mockRunPlainNormalChatSendModel.mockRejectedValue(
+			refusalRepeatingInput(422),
+		);
+		const log = captureServerLog();
+		try {
+			await POST(
+				makeEvent({
+					message: "Use this file",
+					conversationId: "conv-1",
+					attachmentIds: ["artifact-1"],
+				}),
+			);
+		} finally {
+			log.restore();
+			if (configured) vi.mocked(getConfig).mockImplementation(configured);
+		}
+
+		expect(log.text()).not.toContain(MARKED_TEXT);
+		expect(log.text()).toContain("Normal Chat Model Run send error");
+		expect(log.text()).toContain("send_failure");
+		expect(log.text()).toContain("conv-1");
+		expect(log.text()).toContain("422");
+	});
+
 	it("returns the saved identity and separate effective failure when send association fails", async () => {
 		seedConversationTurn(mockGetConversation, mockCreateMessage);
 		const modelCompletion = {
@@ -1456,14 +1490,13 @@ describe("POST /api/chat/send", () => {
 				makeEvent({ message: "Make file", conversationId: "conv-1" }),
 			);
 			expect(response.status).toBe(502);
-			expect(errorSpy.mock.calls.at(-1)?.[1]).toHaveProperty(
-				"message",
-				"association unavailable",
-			);
 			expect(writer).toHaveBeenCalledTimes(1);
-			expect(errorSpy.mock.calls.at(-1)?.[1]).toHaveProperty(
-				"normalChatFinalization",
-			);
+			expect(errorSpy.mock.calls.at(-1)?.[1]).toEqual({
+				conversationId: "conv-1",
+				error: { name: "FileAssociationFinalizationError" },
+				assistantMessageId: expect.any(String),
+				normalChatFinalization: expect.any(Object),
+			});
 			expect(await response.json()).toMatchObject({
 				assistantMessageId: "assistant-msg",
 				normalChatFinalization: marker,

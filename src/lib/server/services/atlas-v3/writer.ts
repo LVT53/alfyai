@@ -18,6 +18,7 @@
 
 import type { SupportedLanguage } from "$lib/server/services/language";
 import { parseJsonFromText, salvageTruncatedJson } from "../atlas/json-extract";
+import { errorForLog } from "../error-cause";
 import { atlasV3AnswerTableEvidenceIds } from "./answer-table";
 import {
 	ATLAS_V3_MAX_EVIDENCE_PER_SENTENCE,
@@ -875,14 +876,14 @@ export async function writeAtlasV3Verdict(
 			console.warn("[ATLAS v3] Verdict did not parse", {
 				jobId: input.jobId ?? null,
 				finishReason: call.finishReason,
-				textHead: call.text.slice(0, 600),
+				textLength: call.text.length,
 			});
 			return null;
 		} catch (error) {
 			console.warn("[ATLAS v3] Verdict did not parse", {
 				jobId: input.jobId ?? null,
 				finishReason: "error",
-				textHead: error instanceof Error ? error.message : String(error),
+				error: errorForLog(error),
 			});
 			return null;
 		}

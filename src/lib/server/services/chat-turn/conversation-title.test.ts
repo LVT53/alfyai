@@ -54,6 +54,7 @@ vi.mock("$lib/server/services/home-summary", () => ({
 }));
 
 import { DEFAULT_CONVERSATION_TITLE } from "$lib/shared/conversation-title";
+import { captureServerLog, MARKED_TEXT } from "../error-cause.test-helpers";
 import { ensureConversationTitle } from "./conversation-title";
 
 const TURN = { userId: "user-1", conversationId: "conv-1" };
@@ -89,6 +90,21 @@ describe("ensureConversationTitle", () => {
 				title,
 			}),
 		);
+	});
+
+	it("logs which chat was named and never the name", async () => {
+		generateTitleMock.mockResolvedValue(MARKED_TEXT);
+		const log = captureServerLog();
+		try {
+			await expect(ensureConversationTitle(TURN)).resolves.toBe(MARKED_TEXT);
+		} finally {
+			log.restore();
+		}
+
+		expect(log.text()).not.toContain(MARKED_TEXT);
+		expect(log.text()).toContain("Title generated");
+		expect(log.text()).toContain("conv-1");
+		expect(log.text()).toContain(`titleLength: ${MARKED_TEXT.length}`);
 	});
 
 	it("names an untitled conversation from its latest exchange, with no page involved", async () => {

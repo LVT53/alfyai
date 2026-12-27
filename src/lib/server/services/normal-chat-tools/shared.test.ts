@@ -6,6 +6,11 @@ import type { ToolCallEntry } from "$lib/server/services/messages-types";
 import { ToolCallRefusedError } from "$lib/server/utils/tool-refusal";
 import { TurnDeadlineReason } from "$lib/server/utils/turn-deadline-reason";
 import { estimateTokenCount } from "$lib/utils/tokens";
+import {
+	captureServerLog,
+	MARKED_TEXT,
+	refusalRepeatingInput,
+} from "../error-cause.test-helpers";
 import { bindReadResultGrant } from "./model-payload-budget";
 import {
 	compactModelPayload,
@@ -1560,6 +1565,18 @@ describe("reason codes", () => {
 			]) {
 				expect(line, secret).not.toContain(secret);
 			}
+		});
+
+		it("logs a refused model call by name and status, never its message", async () => {
+			const log = captureServerLog();
+			try {
+				await failingCall({ throws: refusalRepeatingInput(422) });
+			} finally {
+				log.restore();
+			}
+			expect(log.text()).not.toContain(MARKED_TEXT);
+			expect(log.text()).toContain("tool=test_tool");
+			expect(log.text()).toContain("error=AI_APICallError 422");
 		});
 
 		it("puts a message on one line and cuts it at 200 characters", async () => {

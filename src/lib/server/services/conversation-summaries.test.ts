@@ -6,8 +6,28 @@ import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as schema from "$lib/server/db/schema";
+import {
+	captureServerLog,
+	MARKED_TEXT,
+	unreadableReply,
+} from "./error-cause.test-helpers";
 
 let dbPath: string;
+
+const { canUseContextSummarizer, requestContextSummarizer } = vi.hoisted(
+	() => ({
+		canUseContextSummarizer: vi.fn(() => false),
+		requestContextSummarizer: vi.fn(),
+	}),
+);
+vi.mock(
+	"$lib/server/services/task-state/control-model",
+	async (importOriginal) => ({
+		...(await importOriginal<object>()),
+		canUseContextSummarizer,
+		requestContextSummarizer,
+	}),
+);
 
 function openSeedDatabase() {
 	const sqlite = new Database(dbPath);
@@ -129,6 +149,32 @@ describe("conversation summaries", () => {
 					"The assistant response is also long enough to exercise the insert path.",
 			}),
 		).resolves.toBeNull();
+	});
+
+	it("logs a failed refresh with its conversation and none of its text", async () => {
+		openSeedDatabase().sqlite.close();
+		canUseContextSummarizer.mockReturnValueOnce(true);
+		requestContextSummarizer.mockRejectedValueOnce(unreadableReply());
+		const { refreshConversationSummary } = await import(
+			"./conversation-summaries"
+		);
+		const log = captureServerLog();
+		try {
+			await refreshConversationSummary({
+				userId: "user-1",
+				conversationId: "conv-1",
+				userMessage: "A message that is long enough to be worth a summary.",
+				assistantResponse:
+					"An answer that is long enough to be worth a summary as well.",
+			});
+		} finally {
+			log.restore();
+		}
+
+		expect(log.text()).not.toContain(MARKED_TEXT);
+		expect(log.text()).toContain("Model summary refresh failed");
+		expect(log.text()).toContain("conv-1");
+		expect(log.text()).toContain("AI_NoObjectGeneratedError");
 	});
 
 	it("does not persist stale summary work after memory reset advances", async () => {

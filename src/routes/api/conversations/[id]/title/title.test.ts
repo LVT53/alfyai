@@ -1,5 +1,10 @@
 import type { RequestEvent } from "@sveltejs/kit";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+	captureServerLog,
+	MARKED_TEXT,
+	refusalRepeatingInput,
+} from "$lib/server/services/error-cause.test-helpers";
 
 const { ensureConversationTitleMock } = vi.hoisted(() => ({
 	ensureConversationTitleMock: vi.fn(),
@@ -54,5 +59,20 @@ describe("POST /api/conversations/[id]/title", () => {
 
 		expect(response.status).toBe(401);
 		expect(ensureConversationTitleMock).not.toHaveBeenCalled();
+	});
+
+	it("logs which chat has no title and none of what it says", async () => {
+		ensureConversationTitleMock.mockRejectedValue(refusalRepeatingInput(422));
+		const log = captureServerLog();
+		try {
+			await POST(makeEvent({ id: "user-1" }));
+		} finally {
+			log.restore();
+		}
+
+		expect(log.text()).not.toContain(MARKED_TEXT);
+		expect(log.text()).toContain("Failed to generate title");
+		expect(log.text()).toContain("conv-1");
+		expect(log.text()).toContain("422");
 	});
 });

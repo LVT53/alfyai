@@ -1,6 +1,11 @@
 import sharp from "sharp";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { NormalChatModelRunProvider } from "$lib/server/services/normal-chat-model";
+import {
+	captureServerLog,
+	MARKED_TEXT,
+	refusalRepeatingInput,
+} from "../error-cause.test-helpers";
 
 // What the photos tool may do with the pixels of an Immich result: show them to
 // the model (a thumbnail in the step after the call), have a local model that
@@ -1184,6 +1189,25 @@ describe("describePhotoThumbnails", () => {
 		});
 
 		expect([...described.entries()]).toEqual([["asset-3", "seen asset-3"]]);
+	});
+
+	it("logs a refused description and none of the provider's words", async () => {
+		arrange({ distill: true, seeingModels: [LOCAL_SEEING_MODEL] });
+		mocks.describeImage.mockRejectedValue(refusalRepeatingInput(422));
+		const log = captureServerLog();
+		try {
+			await describePhotoThumbnails({
+				userId: "user-1",
+				connectionId: "conn-1",
+				photos: photos(1),
+			});
+		} finally {
+			log.restore();
+		}
+
+		expect(log.text()).not.toContain(MARKED_TEXT);
+		expect(log.text()).toContain("Thumbnail not looked at");
+		expect(log.text()).toContain("422");
 	});
 
 	it("describes at most two at a time", async () => {

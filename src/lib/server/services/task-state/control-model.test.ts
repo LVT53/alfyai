@@ -298,6 +298,36 @@ describe("requestContextSummarizer", () => {
 	});
 });
 
+describe("requestContextSummarizer failure log", () => {
+	it("says which summarizer call failed and none of the provider's text", async () => {
+		mockGetConfig.mockReturnValue({
+			contextSummarizerUrl: "http://localhost:8080/v1",
+			contextSummarizerModel: "test-model",
+			contextSummarizerApiKey: "",
+		});
+		mockGenerateText.mockRejectedValueOnce(
+			Object.assign(new Error("Invalid input: SYNTHETIC-USER-TEXT"), {
+				name: "APICallError",
+				statusCode: 422,
+				responseBody: "SYNTHETIC-USER-TEXT",
+			}),
+		);
+		const log = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+		const { requestContextSummarizer } = await import("./control-model");
+		await expect(
+			requestContextSummarizer({ system: "s", user: "data", maxTokens: 100 }),
+		).resolves.toBeNull();
+
+		expect(log.mock.calls).toEqual([
+			[
+				"[CONTEXT_SUMMARIZER] Request failed: APICallError 422 (url=http://localhost:8080/v1, model=test-model)",
+			],
+		]);
+		log.mockRestore();
+	});
+});
+
 describe("requestStructuredControlModel", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();

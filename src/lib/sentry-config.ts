@@ -74,6 +74,7 @@ export type FilterableSentryEvent = {
 	user?: { id?: string | number };
 	request?: {
 		url?: string;
+		data?: unknown;
 	};
 	exception?: {
 		values?: Array<{
@@ -159,6 +160,10 @@ export function filterSentryEvent<T extends FilterableSentryEvent>(
 	) {
 		return null;
 	}
+
+	// A request body is a person's message. `sendDefaultPii` is off, so the SDK
+	// does not collect one today; this keeps it out if that ever changes.
+	if (event.request) delete event.request.data;
 
 	const id = event.user?.id;
 	if (event.user) event.user = id === undefined ? undefined : { id };

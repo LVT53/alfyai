@@ -3,10 +3,11 @@ import { createHash } from "node:crypto";
 import type { JSONSchema7 } from "@ai-sdk/provider";
 import { asSchema } from "@ai-sdk/provider-utils";
 import type { Tool, ToolExecutionOptions } from "ai";
-import { jsonSchema } from "ai";
+import { AISDKError, jsonSchema } from "ai";
 import { z } from "zod";
 import { SANDBOX_TIMEOUT_MS } from "$lib/server/sandbox/config";
 import { UserStopReason } from "$lib/server/services/chat-turn/active-streams";
+import { errorLabelForLog } from "$lib/server/services/error-cause";
 import type { ToolCallEntry } from "$lib/server/services/messages-types";
 import { ToolCallRefusedError } from "$lib/server/utils/tool-refusal";
 import { abortedByTurnDeadline } from "$lib/server/utils/turn-deadline-reason";
@@ -342,6 +343,9 @@ const QUOTED_IN_MESSAGE =
 const LOGGED_MESSAGE_MAX_CHARS = 200;
 
 function redactedErrorForLog(error: unknown): string {
+	// A model call a tool made: the message is the provider's text or the
+	// model's, and taking the quoted spans out of it is not enough.
+	if (AISDKError.isInstance(error)) return errorLabelForLog(error);
 	const errorClass =
 		error instanceof Error
 			? error.constructor?.name || error.name || "Error"

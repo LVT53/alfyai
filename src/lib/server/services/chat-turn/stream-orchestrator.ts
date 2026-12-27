@@ -59,7 +59,10 @@ import type {
 } from "$lib/server/services/chat-turn/types";
 import { listPendingWritesForConversation } from "$lib/server/services/connections/pending-writes";
 import { touchConversation } from "$lib/server/services/conversations";
-import { isAbortErrorCause } from "$lib/server/services/error-cause";
+import {
+	errorForLog,
+	isAbortErrorCause,
+} from "$lib/server/services/error-cause";
 import {
 	assignFileProductionJobsToAssistantMessage,
 	listConversationFileProductionJobs,
@@ -1428,20 +1431,15 @@ export function runChatStreamOrchestrator(
 				console.error("[STREAM] Chat stream error", {
 					conversationId,
 					userId: user.id,
-					message: error instanceof Error ? error.message : String(error),
-					stack: error instanceof Error ? error.stack : undefined,
-					cause:
-						error instanceof Error && "cause" in error
-							? (error as Error & { cause?: unknown }).cause
-							: undefined,
+					streamId,
+					error: errorForLog(error),
 				});
 				if (attachmentTraceId) {
 					logAttachmentTrace("stream_failure", {
 						traceId: attachmentTraceId,
 						conversationId,
 						attachmentIds: safeAttachmentIds,
-						errorMessage:
-							error instanceof Error ? error.message : String(error),
+						error: errorForLog(error),
 					});
 				}
 				failStream(classifyStreamErrorCause(error));

@@ -7,6 +7,7 @@ import { artifacts, imageDescriptions, users } from "$lib/server/db/schema";
 import type { NormalChatModelRunProvider } from "$lib/server/services/normal-chat-model";
 import { createProviderModel } from "$lib/server/services/provider-models";
 import { createProvider, deleteProvider } from "$lib/server/services/providers";
+import { captureServerLog, MARKED_TEXT } from "../error-cause.test-helpers";
 import {
 	describeImage,
 	IMAGE_DESCRIPTION_PROMPT,
@@ -567,6 +568,32 @@ describe("scheduleImageDescriptions", () => {
 		scheduleImageDescriptions({ userId, provider, images: [kitchen] });
 		await waitForDescription(userId, kitchen.artifactId);
 		expect(fetchMock).toHaveBeenCalledTimes(2);
+	});
+
+	it("logs which picture was refused and none of the provider's words", async () => {
+		const userId = await seedUser();
+		const kitchen = await seedPicture(userId, "kitchen.jpg");
+		fetchMock.mockResolvedValueOnce(
+			new Response(JSON.stringify({ error: { message: MARKED_TEXT } }), {
+				status: 422,
+				headers: { "Content-Type": "application/json" },
+			}),
+		);
+		const log = captureServerLog();
+		try {
+			scheduleImageDescriptions({
+				userId,
+				provider: seeingProvider(),
+				images: [kitchen],
+			});
+			await vi.waitFor(() => expect(log.text()).toContain("not described"));
+		} finally {
+			log.restore();
+		}
+
+		expect(log.text()).not.toContain(MARKED_TEXT);
+		expect(log.text()).toContain(kitchen.artifactId);
+		expect(log.text()).toContain("422");
 	});
 
 	it("stores nothing when the model answers with nothing", async () => {

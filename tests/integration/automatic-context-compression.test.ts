@@ -276,7 +276,7 @@ describe("automatic context compression in the chat turn", () => {
 				expect.objectContaining({
 					trigger: "automatic",
 					status: "failed",
-					failureReason: expect.stringContaining("control model unavailable"),
+					failureReason: "Context compression model call failed: Error",
 				}),
 			]);
 			expect(warn).toHaveBeenCalledWith(

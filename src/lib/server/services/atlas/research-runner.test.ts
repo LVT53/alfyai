@@ -14,6 +14,11 @@ import {
 	createJobsFixture,
 	type JobsFixture,
 } from "$lib/server/services/jobs/testing/fixture";
+import {
+	captureServerLog,
+	MARKED_TEXT,
+	refusalRepeatingInput,
+} from "../error-cause.test-helpers";
 import { createPreEngineAtlasDatabase } from "./testing/pre-engine-database";
 
 // Atlas runs pipeline v3 exclusively (Phase B of the v3-only consolidation).
@@ -608,6 +613,25 @@ describe("Atlas research runner", () => {
 			errorMessage: "boom",
 			retryable: true,
 		});
+	});
+
+	it("logs which job a refused model call failed, and none of its text", async () => {
+		const { drain, atlasResearchJob } = await engine();
+		const { jobId } = await kickoffAtlasJob();
+		mocks.runAtlasV3PipelineForClaimedJob.mockRejectedValueOnce(
+			refusalRepeatingInput(422),
+		);
+		const log = captureServerLog();
+		try {
+			await drain(atlasResearchJob);
+		} finally {
+			log.restore();
+		}
+
+		expect(log.text()).not.toContain(MARKED_TEXT);
+		expect(log.text()).toContain("[ATLAS] Job failed");
+		expect(log.text()).toContain(jobId);
+		expect(log.text()).toContain("422");
 	});
 
 	it("fails the job when the kickoff message's query cannot be resolved", async () => {

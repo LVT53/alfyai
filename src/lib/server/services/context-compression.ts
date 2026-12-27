@@ -7,6 +7,7 @@ import { db } from "$lib/server/db";
 import { contextCompressionSnapshots, messages } from "$lib/server/db/schema";
 import { estimateTokenCount } from "$lib/utils/tokens";
 import { storedToolCallDigests } from "./chat-turn/conversation-history";
+import { errorLabelForLog } from "./error-cause";
 import { messageOrderAsc } from "./message-ordering";
 import { parseModelJsonObject } from "./model-json";
 
@@ -1182,10 +1183,10 @@ function buildSourceRefs(params: {
 	];
 }
 
+// The reason is stored, logged and repeated to the model, so it never holds the
+// error's own text: a provider's message can quote the conversation it was sent.
 function compressionFailureReason(error: unknown): string {
-	const message = error instanceof Error ? error.message : String(error);
-	const reason = `Context compression model call failed: ${message}`;
-	return reason.length > 1000 ? `${reason.slice(0, 1000)}...` : reason;
+	return `Context compression model call failed: ${errorLabelForLog(error)}`;
 }
 
 export async function runContextCompression(

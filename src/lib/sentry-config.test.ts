@@ -18,6 +18,22 @@ describe("sentry-config", () => {
 		).toBeUndefined();
 	});
 
+	it("strips the request body and keeps where the request went", () => {
+		const event = {
+			type: undefined,
+			request: {
+				url: "https://alfy.example.test/api/chat/send",
+				method: "POST",
+				data: JSON.stringify({ message: "marked private words" }),
+			},
+		};
+
+		expect(filterSentryEvent(event)?.request).toEqual({
+			url: "https://alfy.example.test/api/chat/send",
+			method: "POST",
+		});
+	});
+
 	it("drops SvelteKit redirects captured through generic unhandled rejection handling", () => {
 		const event = {
 			type: undefined,

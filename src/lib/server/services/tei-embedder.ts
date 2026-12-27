@@ -1,5 +1,5 @@
 import { getConfig } from "$lib/server/config-store";
-import { postToTei } from "./tei-client";
+import { postToTei, TeiRequestError } from "./tei-client";
 
 type TeiEmbedResponse =
 	| number[]
@@ -57,8 +57,7 @@ export function resetLearnedTeiBatchLimitForTests(): void {
 }
 
 function parseServerBatchLimit(error: unknown): number | null {
-	const message = error instanceof Error ? error.message : String(error);
-	const match = SERVER_BATCH_LIMIT_RE.exec(message);
+	const match = SERVER_BATCH_LIMIT_RE.exec(TeiRequestError.answerOf(error));
 	if (!match) return null;
 	const limit = Number.parseInt(match[1], 10);
 	return Number.isFinite(limit) && limit >= 1 ? limit : null;

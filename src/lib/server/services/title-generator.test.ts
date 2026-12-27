@@ -219,6 +219,27 @@ describe("generateTitle", () => {
 		);
 	});
 
+	it("logs a title in the wrong language without the title", async () => {
+		vi.mocked(fetch).mockResolvedValue(
+			new Response(
+				JSON.stringify({
+					choices: [
+						{ message: { content: "How the Zq7marked garden is planned" } },
+					],
+				}),
+				{ status: 200, headers: { "Content-Type": "application/json" } },
+			),
+		);
+		const log = vi.spyOn(console, "info").mockImplementation(() => {});
+
+		await generateTitle("Kert", "Rendben.", "hu", "hu");
+
+		const lines = JSON.stringify(log.mock.calls);
+		log.mockRestore();
+		expect(lines).toContain("language mismatch");
+		expect(lines).not.toContain("Zq7marked");
+	});
+
 	it("resolves an 'auto' title language to English when the message is ambiguous and uiLanguage is English", async () => {
 		const mockFetch = vi.mocked(fetch);
 		mockFetch.mockResolvedValue(
