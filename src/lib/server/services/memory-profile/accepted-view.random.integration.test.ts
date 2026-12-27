@@ -291,8 +291,8 @@ function oracle({ valuesIn, answers, payloads, things }: Account) {
 				published: boolean;
 				/** Whether every job ended well. */
 				quiet: boolean;
-				/** Whether a Remove stopped where no Retry can take it further. */
-				stuck: boolean;
+				/** What an Edit or a Remove has not finished. */
+				unfinished: string[];
 			},
 			last = false,
 		) => {
@@ -456,13 +456,12 @@ function oracle({ valuesIn, answers, payloads, things }: Account) {
 					),
 					"everything learned is on the page",
 				).toEqual([]);
-			// What such a Remove was rebuilding, and what Hindsight had joined with
-			// it, stays off the page until the Remove ends.
-			if (last && !view.stuck)
-				expect(
-					missing(view.page)([...wanted].filter((value) => !unsure.has(value))),
-					"everything still wanted is on the page",
-				).toEqual([]);
+			if (!last) return;
+			expect(view.unfinished, "nothing is left half done").toEqual([]);
+			expect(
+				missing(view.page)([...wanted].filter((value) => !unsure.has(value))),
+				"everything still wanted is on the page",
+			).toEqual([]);
 		},
 	};
 }
@@ -501,25 +500,30 @@ async function history(seed: number) {
 			.from(f.s.memoryDeliveryJobs)
 			.all()
 			.filter(({ status }) => status !== "succeeded");
-	/**
-	 * Two known faults of `dependency-repair.ts`, older than the cards: a Remove
-	 * that was relearning a later message never ends once its result was refused,
-	 * or when that message was itself changed before. Nothing comes back by it.
-	 */
-	const stuckRemove = () =>
-		jobs().some(
-			({ actionId, errorCode }) =>
-				[
-					"memory_dependency_context_changed",
-					"memory_source_changed",
-					"memory_source_revoked",
-				].includes(errorCode ?? "") &&
-				f.db
-					.select()
-					.from(f.s.memoryActions)
-					.all()
-					.some(({ id, kind }) => id === actionId && kind === "remove"),
-		);
+	/** Edits and Removes that did not end, and messages one of them still holds. */
+	const unfinished = () => [
+		...f.db
+			.select()
+			.from(f.s.memoryActions)
+			.all()
+			.filter(({ kind, cleanupPending, intentJson }) => {
+				const { outcome, rollbackPending, proposal } = JSON.parse(
+					intentJson ?? "{}",
+				);
+				return (
+					["edit", "remove"].includes(kind) &&
+					// One that was never planned changed nothing: it is asked for again.
+					(cleanupPending || rollbackPending || (proposal && !outcome))
+				);
+			})
+			.map(({ kind }) => kind),
+		...f.db
+			.select()
+			.from(f.s.memorySourceRevisions)
+			.all()
+			.filter(({ state }) => state === "repair_held")
+			.map(({ text }) => `held: ${text}`),
+	];
 	/** What each observation of Hindsight's rests on now. */
 	const observed = () =>
 		f.hindsight.observations.map(
@@ -531,8 +535,6 @@ async function history(seed: number) {
 				),
 		);
 	const notes: Array<{ id: string; value: string }> = [];
-	/** The messages said before the clock last moved on. */
-	const past = new Set<string>();
 	/** Something was deleted since the last look at the page. */
 	let deleted = false;
 	let lastPublished: string | null | undefined;
@@ -609,7 +611,7 @@ async function history(seed: number) {
 					]),
 				published,
 				quiet: jobs().length === 0,
-				stuck: stuckRemove(),
+				unfinished: last ? unfinished() : [],
 			},
 			last,
 		);
@@ -621,22 +623,23 @@ async function history(seed: number) {
 		const done = c.settle(forGood);
 		const before = { ...judge };
 		Object.assign(judge, { down: false, refuses: false, vague: 0 });
-		const steps = await import("./bank-repair-steps");
+		const { coordinateBankRepairs } = await import("./bank-repair-steps");
+		const { retryDeletions } = await import("./deletion-retry");
 		const { runMemoryHealthAction } = await import("./admin-health-actions");
 		const { memoryDeliveryJob, enqueueMemoryMutation } = await import(
 			"./delivery-job"
 		);
-		for (const id of written) past.add(id);
+		/** The worker's tick some hours on, and what it sets going. */
+		const tick = async () => {
+			const queue = { kind: memoryDeliveryJob, enqueue: enqueueMemoryMutation };
+			vi.setSystemTime(Date.now() + 6 * 3_600_000);
+			await retryDeletions(queue);
+			await coordinateBankRepairs(queue);
+			await f.drain();
+		};
 		for (let round = 0; round < 6 && jobs().length; round++) {
 			if (chance(0.5) || forGood)
-				for (let minute = 0; minute < 4; minute++) {
-					vi.setSystemTime(Date.now() + 6 * 3_600_000);
-					await steps.coordinateBankRepairs({
-						kind: memoryDeliveryJob,
-						enqueue: enqueueMemoryMutation,
-					});
-					await f.drain();
-				}
+				for (let minute = 0; minute < 4; minute++) await tick();
 			const pressed = await runMemoryHealthAction({
 				userId: h.userId,
 				action: "retry",
@@ -645,6 +648,8 @@ async function history(seed: number) {
 			log.push(`retry takes ${pressed?.affected}`);
 			await f.drain();
 		}
+		// What the last Retry left to be learned again is queued by a tick.
+		await tick();
 		Object.assign(judge, before);
 		done();
 	};
@@ -693,17 +698,14 @@ async function history(seed: number) {
 	};
 	/**
 	 * Every message has those before it as its context, and is learned again
-	 * when what it was learned with is taken away. So has one written once the
-	 * clock moved on (`past`). None of those is sent again: an Edit beneath a
-	 * message like that which was changed never ends.
+	 * when what it was learned with is taken away: in half the histories from
+	 * the first, in the others from when the clock moved on.
 	 */
 	const inThePast = chance(0.5);
-	const written = new Set<string>();
 	/** The conversation's last message: what it says, and its id. */
 	let message: {
 		id: string;
 		said: Array<{ value: string; text: string }>;
-		alone: boolean;
 	} | null = null;
 	const write = async (
 		said: Array<{ value: string; text: string }>,
@@ -721,10 +723,7 @@ async function history(seed: number) {
 		person.say([...kept]);
 		await c.write(id, textOf(said), replaces);
 		if (inThePast) saidAgo(c, id, 600 - count);
-		written.delete(replaces ?? "");
-		past.delete(replaces ?? "");
-		message = { id, said, alone: !inThePast && !past.size };
-		written.add(id);
+		message = { id, said };
 	};
 	const steps: Record<string, () => Promise<void>> = {
 		learn: async () => void (await learn()),
@@ -822,7 +821,7 @@ async function history(seed: number) {
 			// Several others publish between a message and the next version of it.
 			if (chance(0.3)) for (const _ of [1, 2]) await learn(true);
 			const old = message?.said ?? [];
-			const how = message?.alone
+			const how = message
 				? pick(["new", "unchanged", "changed", "partly"])
 				: "new";
 			judge.refuses = chance(0.15);
