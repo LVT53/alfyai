@@ -17,7 +17,8 @@
 // An Edit ends once and for good: by the person's next Edit of the entry, by
 // their Remove of it, by a newer chat its question found to state a different
 // value for the same thing, or because the live release, which records none of
-// this, had already let it go.
+// this, had already let it go. What that chat said instead stands on its own
+// line until an entry over it says so (`replacementOf`, `statesValue`).
 
 import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import {
@@ -27,6 +28,7 @@ import {
 	memoryRevocations,
 	memorySourceRevisions,
 } from "$lib/server/db/schema";
+import { foldForSearch } from "$lib/shared/workspace-search-text";
 import type { Tx } from "../jobs/types";
 import { mentionWords } from "../memory-context/earlier-mention";
 import {
@@ -478,16 +480,10 @@ export function cardRule(cards: EditedCard[], rows: readonly Row[]) {
 	const covered = new Set<string>();
 	/** Facts only a card stated that states them no more. */
 	const uncovered = new Set<string>();
-	/** What an Edit before the person's next one stood on. */
-	const before = new Set<string>();
 	for (const card of cards) {
 		for (const id of card.overruled) hidden.add(id);
-		// What the person's next Edit left of an entry is that Edit's to state. An
-		// observation of it may still say what this one took away.
-		if (card.ended === "edit") {
-			for (const { id } of card.own) before.add(id);
-			continue;
-		}
+		// What the person's next Edit left of an entry is that Edit's to state.
+		if (card.ended === "edit") continue;
 		for (const { id } of card.own) {
 			if (card.ended) hidden.add(id);
 			else own.set(id, card);
@@ -519,7 +515,7 @@ export function cardRule(cards: EditedCard[], rows: readonly Row[]) {
 		uncovered,
 		/** Whether an entry over these facts is shown, left out, or already said by a card. */
 		of(factIds: readonly string[]): "shown" | "left_out" | "covered" {
-			if (factIds.some((id) => own.has(id) || hidden.has(id) || before.has(id)))
+			if (factIds.some((id) => own.has(id) || hidden.has(id)))
 				return "left_out";
 			// Also with one another entry shows: that one stays by itself.
 			return factIds.some((id) => covered.has(id)) &&
@@ -665,7 +661,9 @@ function shownRow(
 export function recordOnEdit(
 	tx: Tx,
 	actionId: string,
-	change: Pick<ActionIntentRecord, "overruledFacts"> & { ended?: EditEnd },
+	change: Pick<ActionIntentRecord, "overruledFacts" | "replacedBy"> & {
+		ended?: EditEnd;
+	},
 ) {
 	const action = tx
 		.select()
@@ -679,7 +677,10 @@ export function recordOnEdit(
 			intentJson: JSON.stringify({
 				...intent,
 				...(change.ended && !intent.ended
-					? { ended: { by: change.ended, at: Date.now() } }
+					? {
+							ended: { by: change.ended, at: Date.now() },
+							...(change.replacedBy && { replacedBy: change.replacedBy }),
+						}
 					: {}),
 				...(change.overruledFacts?.length
 					? {
@@ -693,6 +694,57 @@ export function recordOnEdit(
 		})
 		.where(eq(memoryActions.id, actionId))
 		.run();
+}
+
+const wordsOf = (text: string) =>
+	foldForSearch(text)
+		.split(/[^\p{L}\p{N}]+/u)
+		.filter(Boolean);
+
+/**
+ * What an Edit remembers of the newer chat that replaced it: the words by which
+ * the fact that says so states the new `value`. Hashed, as the chat may be
+ * deleted. None when no fact of it states the value in a word of the judge's.
+ */
+export function replacementOf(
+	value: string,
+	saved: string,
+	source: Pick<AcceptedFact["source"], "lineageId">,
+	facts: readonly AcceptedFact[],
+): ActionIntentRecord["replacedBy"] {
+	const old = new Set(wordsOf(saved));
+	const telling = new Set([
+		...mentionWords(value),
+		...wordsOf(value).filter((word) => /\p{N}/u.test(word)),
+	]);
+	const now = [...new Set(wordsOf(value))].filter((word) => !old.has(word));
+	const wanted = now.some((word) => telling.has(word))
+		? now.filter((word) => telling.has(word))
+		: now;
+	// An answer that repeats more of the message than the value: the fact about
+	// what the Edit was about says it.
+	const [stating] = facts
+		.map((fact) => {
+			const said = new Set(wordsOf(factWords(fact)));
+			return {
+				words: wanted.filter((word) => said.has(word)),
+				shared: sharedWords(factWords(fact), saved),
+			};
+		})
+		.filter(({ words }) => words.length)
+		.sort((a, b) => b.shared - a.shared || b.words.length - a.words.length);
+	return (
+		stating && {
+			lineageId: source.lineageId,
+			words: stating.words.map(memoryTextHash),
+		}
+	);
+}
+
+/** Whether a text states the value an Edit was replaced with (`replacementOf`). */
+export function statesValue(text: string, words: readonly string[]) {
+	const said = new Set(wordsOf(text).map(memoryTextHash));
+	return words.length > 0 && words.every((word) => said.has(word));
 }
 
 /** Ends the Edits whose own facts the person's Remove of an entry takes away. */

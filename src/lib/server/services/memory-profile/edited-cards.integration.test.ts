@@ -299,7 +299,15 @@ describe("a newer fact Hindsight groups with an edit later (the stated limit)", 
 describe("a newer chat that says it in other words", () => {
 	it("replaces an edit Hindsight then cites nowhere", async () => {
 		const f = await editedMemory(h);
-		f.answer(() => valid);
+		f.model.mockImplementation(async (_prompt, input) =>
+			"new_assertion" in (input as object)
+				? {
+						relation: "different_value",
+						saved_value: "purple",
+						new_value: "blue",
+					}
+				: valid,
+		);
 		await f.say("canoe", "Repainted my boat, it is blue now", NEWER, () => {
 			f.hindsight.observations = [
 				f.hindsight.observations[0],
@@ -1290,4 +1298,246 @@ it("takes what an earlier version said off the page once a later one is learned 
 	await c.f.say("tea", "Drinks green tea", NEWER);
 	expect(c.f.shown().join()).not.toMatch(/harp|drum/);
 	expect([...c.f.hindsight.facts.keys()]).not.toContain("first");
+});
+
+describe("what replaced an edit, filed where no entry says it", () => {
+	const GREEN = "The kayak is green";
+	/** Hindsight cites the edit no more, and puts what the chat says under the garden. */
+	const replacedUnsaid = async () => {
+		const c = await editedMemoryChat(h);
+		const { f } = c;
+		agreeing(f);
+		await c.write("first", "Owns a harp");
+		saidAgo(c, "first", 50);
+		await f.drain();
+		f.hindsight.observations = f.hindsight.observations.filter(
+			({ facts }) => !facts.includes("purple"),
+		);
+		const second = await c.write("second", GREEN);
+		saidAgo(c, "second", 40);
+		const hides = (id: string, text: string, document: string) => {
+			f.hindsight.facts.set(id, {
+				text,
+				document,
+				at: new Date().toISOString(),
+			});
+			f.hindsight.observations
+				.find(({ facts }) => facts.includes("garden"))
+				?.facts.push(id);
+		};
+		f.hindsight.learns.set(second.source.id, () => {
+			f.hindsight.learns.delete(second.source.id);
+			hides("green", GREEN, second.source.id);
+		});
+		f.model.mockImplementation(async () => valid);
+		await f.drain();
+		agreeing(f);
+		return { c, f, second, hides };
+	};
+	const recalled = async () => {
+		const { recallMemory } = await import("../memory-context/native");
+		const got = await recallMemory(h.userId, {
+			conversationId: "garden-chat",
+			query: "What colour is my kayak",
+			tokenBudget: 2000,
+		});
+		return got.map(({ text }) => text).filter((text) => text.includes("kayak"));
+	};
+	const recalls = (f: Edited) => {
+		const native = f.fetcher.getMockImplementation();
+		f.fetcher.mockImplementation(async (url, init) =>
+			String(url).endsWith("/memories/recall")
+				? new Response(
+						JSON.stringify({
+							results: f.hindsight.observations.map(({ id, text, facts }) => ({
+								id,
+								text,
+								type: "observation",
+								source_fact_ids: facts,
+							})),
+						}),
+					)
+				: (native as NonNullable<typeof native>)(url, init),
+		);
+	};
+
+	it("is the fact about the edited thing, also when the judge repeats the whole message", async () => {
+		const f = await editedMemory(h);
+		const both = "The boat is a small grey dinghy. The kayak is green";
+		f.model.mockImplementation(async (_prompt, input) =>
+			"new_assertion" in (input as object)
+				? {
+						relation: "different_value",
+						saved_value: "The kayak is purple",
+						new_value: both,
+					}
+				: valid,
+		);
+		const said = await f.say("boat", both, NEWER, () => {
+			const { document, at } = f.hindsight.facts.get("boat") as {
+				document: string;
+				at: string;
+			};
+			f.hindsight.facts.set("boat", {
+				text: "The boat is a small grey dinghy",
+				document,
+				at,
+			});
+			f.hindsight.facts.set("green", { text: GREEN, document, at });
+			f.hindsight.observations = [
+				{
+					id: "o-garden",
+					text: "Has a garden",
+					facts: ["garden", "boat", "green"],
+				},
+			];
+		});
+		expect(said.source.id).toBeTruthy();
+		// The boat stays unsaid, as any fact Hindsight files so.
+		expect(f.shown()).toEqual(["Has a garden", GREEN]);
+	});
+	it("stands on its own line until an entry says it", async () => {
+		const { f } = await replacedUnsaid();
+		expect(kayak(f)).toEqual([GREEN]);
+		expect(f.shown()).toContain("Has a garden");
+		recalls(f);
+		expect(await recalled()).toEqual([GREEN]);
+		await f.say("tea", "Drinks green tea", NEWER);
+		// That tea is green says nothing of a kayak filed elsewhere.
+		expect(kayak(f)).toEqual([GREEN]);
+		// Hindsight says it in other words: the line has done its work.
+		const garden = f.hindsight.observations.find(({ facts }) =>
+			facts.includes("garden"),
+		);
+		if (garden) garden.text = "Has a garden, and a kayak that is green";
+		await f.say("maps", "Collects maps", NEWER);
+		expect(kayak(f)).toEqual(["Has a garden, and a kayak that is green"]);
+		expect(await recalled()).toEqual([
+			"Has a garden, and a kayak that is green",
+		]);
+	});
+
+	it("does so for a note too", async () => {
+		const f = await editedMemory(h);
+		f.hindsight.observations = f.hindsight.observations.filter(
+			({ facts }) => !facts.includes("purple"),
+		);
+		f.model.mockImplementation(async () => valid);
+		f.joinNext("o-garden", "Has a garden");
+		expect(await f.act({ kind: "add", text: GREEN })).toMatchObject({
+			status: "applied",
+		});
+		expect(f.shown()).toEqual(["Has a garden", GREEN]);
+	});
+
+	it("brings nothing else that Hindsight files unsaid", async () => {
+		const { c, f, hides } = await replacedUnsaid();
+		const third = await c.write("third", "Owns a drum");
+		saidAgo(c, "third", 30);
+		f.hindsight.learns.set(third.source.id, () => {
+			f.hindsight.learns.delete(third.source.id);
+			hides("drum", "Owns a drum", third.source.id);
+		});
+		await f.drain();
+		expect(c.jobOf(third.source.id)).toMatchObject({ status: "succeeded" });
+		expect(f.shown()).not.toContain("Owns a drum");
+		expect(kayak(f)).toEqual([GREEN]);
+	});
+
+	/** The first message goes, which the second was learned with. */
+	const learnedAnew = async (
+		made: Awaited<ReturnType<typeof replacedUnsaid>>,
+	) => {
+		const { f, hides } = made;
+		f.hindsight.takes = () => {
+			const source = f.db
+				.select()
+				.from(f.s.memorySourceRevisions)
+				.all()
+				.findLast(({ eventId }) => eventId.startsWith("dependency:"));
+			hides("green-again", "Their kayak is green", source?.id ?? "");
+			// Hindsight observes only what the fake is told to.
+			return "Is awake early";
+		};
+		f.model.mockImplementation(async (_prompt, input) => {
+			const payload = input as {
+				edit_plan?: object;
+				facts?: Array<{ id: string; text: string }>;
+				proposed_facts?: object;
+			};
+			if (!payload.edit_plan)
+				return { forget: ["harp"], replace: [], preserve: [] };
+			return payload.proposed_facts || !payload.facts
+				? valid
+				: {
+						facts: payload.facts.map(({ id, text }) => ({
+							id,
+							text: text.includes("harp") ? "" : text,
+						})),
+					};
+		});
+		expect(await f.act({ kind: "remove", rowId: "o-first" })).toMatchObject({
+			status: "applied",
+		});
+		agreeing(f);
+		expect(kayak(f)).toContain("Their kayak is green");
+		expect(f.shown()).not.toContain(GREEN);
+	};
+
+	describe.each([false, true])("learned anew: %s", (anew) => {
+		const made = async () => {
+			const all = await replacedUnsaid();
+			if (anew) await learnedAnew(all);
+			return all;
+		};
+		const greenRow = (f: Edited) =>
+			f.pub
+				.readPublishedMemory(h.userId, f.bank.id)
+				.find(({ text }) => text.includes("green"))?.nativeId ?? "";
+		const stays = async (f: Edited, unsaid: string[]) => {
+			await f.say("maps", "Collects maps", NEWER);
+			expect(f.shown()).toContain("Collects maps");
+			for (const text of f.shown())
+				for (const word of unsaid) expect(text).not.toContain(word);
+			recalls(f);
+			for (const text of await recalled())
+				for (const word of unsaid) expect(text).not.toContain(word);
+		};
+
+		it("goes with its chat, and the edit does not come back", async () => {
+			const { c, f } = await made();
+			const { revokeDeletedMemoryMessages } = await import("./chat-delivery");
+			const { deleteMessages } = await import("../messages");
+			await revokeDeletedMemoryMessages(["second"]);
+			expect(f.shown().join()).not.toContain("green");
+			await deleteMessages(["second", "second-reply"]);
+			await f.drain();
+			expect(c.f.shown().join()).not.toContain("green");
+			await stays(f, ["green", "purple"]);
+		});
+
+		it("goes when the person removes it", async () => {
+			const { f } = await made();
+			expect(await f.act({ kind: "remove", rowId: greenRow(f) })).toMatchObject(
+				{ status: "applied" },
+			);
+			await stays(f, ["green", "purple"]);
+		});
+
+		it("gives way when the person edits it", async () => {
+			const { f } = await made();
+			agreeing(f, ["kayak"]);
+			f.hindsight.takes = (typed) => typed;
+			expect(
+				await f.act({
+					kind: "edit",
+					rowId: greenRow(f),
+					text: "The kayak is orange",
+				}),
+			).toMatchObject({ status: "applied" });
+			expect(f.shown()).toContain("The kayak is orange");
+			await stays(f, ["green", "purple"]);
+			expect(f.shown()).toContain("The kayak is orange");
+		});
+	});
 });

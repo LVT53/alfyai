@@ -67,6 +67,8 @@ export interface ActionIntentRecord {
 	overruledFacts?: Array<{ id: string; sourceId: string; textHash: string }>;
 	cardGeneration?: string;
 	ended?: { by: "edit" | "remove" | "chat" | "upgrade"; at: number };
+	/** What a newer chat replaced it with: the chat, and hashes of the value's words. */
+	replacedBy?: { lineageId: string; words: string[] };
 	nativeFacts?: EditedFact[];
 	/** A possibly submitted, one-time targeted consolidation retry. */
 	observationResetFactId?: string;
@@ -180,6 +182,11 @@ export function parseActionIntent(json: string | null): ActionIntentRecord {
 				(!Array.isArray(facts) || !facts.every(isJsonRecord)),
 		) ||
 		(value.ended !== undefined && !isJsonRecord(value.ended)) ||
+		(value.replacedBy !== undefined &&
+			(!isJsonRecord(value.replacedBy) ||
+				typeof value.replacedBy.lineageId !== "string" ||
+				!Array.isArray(value.replacedBy.words) ||
+				value.replacedBy.words.some((word) => typeof word !== "string"))) ||
 		(value.excludedFactIds !== undefined &&
 			(!Array.isArray(value.excludedFactIds) ||
 				value.excludedFactIds.some((id) => typeof id !== "string"))) ||

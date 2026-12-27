@@ -692,11 +692,11 @@ async function askedOnce(
 	}
 }
 
-/** Whether what the person said later states a different value for what they had saved. */
+/** The different value the person stated later for what they had saved; none unless that is clear. */
 export async function replacesSavedMemory(
 	input: EditComparison,
 	model: CurationModel,
-): Promise<boolean> {
+): Promise<string | undefined> {
 	const { said, ...rest } = comparison(input);
 	const answer = await askedOnce(
 		model,
@@ -704,11 +704,12 @@ export async function replacesSavedMemory(
 		{ ...rest, newer_message: said },
 		newerThanEditSchema,
 	);
-	if (!object(answer) || answer.relation !== "different_value") return false;
+	if (!object(answer) || answer.relation !== "different_value")
+		return undefined;
 	const [saved, now] = [answer.saved_value, answer.new_value].map((value) =>
 		typeof value === "string" ? value.normalize().trim().toLowerCase() : "",
 	);
-	return !!saved && !!now && saved !== now;
+	return saved && now && saved !== now ? now : undefined;
 }
 
 /**

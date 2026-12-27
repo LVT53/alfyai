@@ -70,6 +70,10 @@ function oracle({ valuesIn, answers, payloads, things }: Account) {
 	/** Values nobody can tell: the judge was vague, or a wording hid them. */
 	const unsure = new Set<string>();
 	const seen = new Set<string>();
+	/** What the app said it learned, also where no entry of Hindsight says it yet. */
+	const taken = new Set<string>();
+	/** What a chat said instead of an Edit it replaced. */
+	const instead = new Set<string>();
 	/** In a message that is gone while nobody withdrew it yet. */
 	const vanished = new Set<string>();
 	/** What the last page's entries rested on: one set for each it may have been. */
@@ -117,7 +121,9 @@ function oracle({ valuesIn, answers, payloads, things }: Account) {
 		);
 		for (const answer of last.values()) {
 			if (answer.about !== "newer" || !answer.replaces) continue;
-			const learned = valuesIn(answer.said).some((value) => seen.has(value));
+			const learned = valuesIn(answer.said).some(
+				(value) => seen.has(value) || taken.has(value),
+			);
 			for (const edit of standing()) {
 				if (
 					answers.lastIndexOf(answer) < edit.asked ||
@@ -127,6 +133,10 @@ function oracle({ valuesIn, answers, payloads, things }: Account) {
 				if (learned) {
 					edit.state = "over";
 					lose(own(edit), "replaced");
+					const about = new Set(own(edit).map((value) => things.get(value)));
+					for (const value of valuesIn(answer.said))
+						if (things.get(value) && about.has(things.get(value)))
+							instead.add(value);
 				} else for (const value of own(edit)) unsure.add(value);
 			}
 		}
@@ -199,6 +209,7 @@ function oracle({ valuesIn, answers, payloads, things }: Account) {
 		},
 		/** An older chat Hindsight joined with an Edit is judged before it is shown. */
 		learned: (said: string[], at: number, joined: Array<Set<string>>) => {
+			for (const value of said) taken.add(value);
 			for (const edit of standing())
 				if (at < edit.at)
 					for (const value of said)
@@ -217,6 +228,8 @@ function oracle({ valuesIn, answers, payloads, things }: Account) {
 								`"${value}" was judged beside "${edit.text}"`,
 							).toBe(true);
 		},
+		/** A note the person was told is saved. */
+		saved: (value: string) => void taken.add(value),
 		/** A note the person was told is not saved. */
 		refuse: (value: string) => lose([value], "refused"),
 		remove: (values: string[], unsaid: string[]) => {
@@ -264,6 +277,8 @@ function oracle({ valuesIn, answers, payloads, things }: Account) {
 				before: string[];
 				recalled: string[];
 				entries: Array<Array<ReadonlySet<string>>>;
+				/** What Hindsight had in the page's entries, said there or not. */
+				held: ReadonlySet<string>;
 				/** The words of the facts Hindsight holds. */
 				learned: ReadonlySet<string>;
 				/** What Hindsight went on showing since the last page. */
@@ -416,6 +431,31 @@ function oracle({ valuesIn, answers, payloads, things }: Account) {
 				entries = view.entries;
 				goneThen = new Set(gone.keys());
 			}
+			// Its card went for these, so they are said, wherever Hindsight put them;
+			// what a Remove holds comes back once it is done.
+			if (view.quiet)
+				expect(
+					missing(view.page)(
+						[...instead].filter(
+							(value) => wanted.has(value) && !unsure.has(value),
+						),
+					),
+					"what replaced an edit is on the page",
+				).toEqual([]);
+			// No accepted fact leaves the page by itself: an entry holds it, if it
+			// does not say so, or it has its own line.
+			if (view.quiet && view.published)
+				expect(
+					missing(view.page)(
+						[...taken].filter(
+							(value) =>
+								wanted.has(value) &&
+								!unsure.has(value) &&
+								!view.held.has(value),
+						),
+					),
+					"everything learned is on the page",
+				).toEqual([]);
 			// What such a Remove was rebuilding, and what Hindsight had joined with
 			// it, stays off the page until the Remove ends.
 			if (last && !view.stuck)
@@ -501,6 +541,7 @@ async function history(seed: number) {
 			const { status, retryable } = actions.getMemoryOperation(h.userId, {
 				id,
 			});
+			if (status === "applied") person.saved(value);
 			if (status === "failed" && !retryable) person.refuse(value);
 		}
 		for (const edit of person.edits)
@@ -552,6 +593,7 @@ async function history(seed: number) {
 				// Only a publication looks at Hindsight again, and not a deletion's:
 				// that one says what was accepted already.
 				cited: published && !deleted ? cited : new Set(),
+				held: new Set(page.flatMap((text) => [...c.behind(text)])),
 				learned: new Set(
 					[...f.hindsight.facts.values()].map(({ text }) => text),
 				),

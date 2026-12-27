@@ -33,6 +33,7 @@ import {
 	type EditedCard,
 	editedCards,
 	partlyTakenFacts,
+	statesValue,
 } from "./edited-cards";
 import {
 	excludedNativeEvidence,
@@ -157,13 +158,10 @@ function citingObservations(live: NativeMemory[], own: ReadonlySet<string>) {
  * Hindsight's snapshot as publication shows it: every standing Edit as its
  * card, and of Hindsight's observations those the cards leave (`cardRule`).
  *
- * What our own rules take off the page does not take accepted facts with it:
- * an observation left out for a card, or because it rests on something
- * excluded, and an entry whose other facts were withdrawn. Such a fact is shown
- * again unless an observation still shows it: as the entry it was, or in its
- * own accepted words. A kept row stays until Hindsight shows its facts again or
- * they are withdrawn. A fact Hindsight itself shows nowhere, with no rule of
- * ours in play, stays off the page.
+ * No accepted fact leaves the page by itself. One that still stands and that no
+ * shown entry rests on is shown as the entry it was, or on its own line in its
+ * accepted words, until an observation takes it up or it is withdrawn. Why
+ * nothing shows it, a rule of ours or Hindsight, is not asked.
  */
 export function acceptedView(
 	tx: Tx,
@@ -199,27 +197,18 @@ export function acceptedView(
 		raw.get(id)?.document_id === accepted.get(id)?.source.id;
 	const idsOf = ({ facts }: AcceptedEntry) => facts.map(({ id }) => id);
 	const shown = new Set<string>();
-	/** Facts an observation or an entry stopped showing by a rule of ours. */
-	const takenOff = new Set(rule.uncovered);
-	const visible = new Set(included.map(({ id }) => id));
-	for (const memory of live)
-		if (memory.fact_type === "observation" && !visible.has(memory.id))
-			for (const id of memory.source_memory_ids ?? []) takenOff.add(id);
 	const intact = (entry: AcceptedEntry) =>
 		entry.facts.length > 0 &&
 		entry.facts.every(({ id, text }) => stands(id, text)) &&
 		!isOutdated(idsOf(entry), entry.text) &&
 		rule.of(idsOf(entry)) === "shown";
-	for (const entry of published)
-		if (isKeptRow(entry.row) || !intact(entry))
-			for (const id of idsOf(entry)) takenOff.add(id);
 
 	const memories = included.filter((memory) => {
 		if (memory.fact_type !== "observation") return true;
 		const ids = memory.source_memory_ids ?? [];
 		const isShown =
 			rule.of(ids) === "shown" && !isOutdated(ids, prepared.get(memory.id));
-		for (const id of ids) (isShown ? shown : takenOff).add(id);
+		if (isShown) for (const id of ids) shown.add(id);
 		return isShown;
 	});
 	const taken = new Set(memories.map(({ id }) => id));
@@ -295,31 +284,51 @@ export function acceptedView(
 		add(id, entry);
 		kept.add(id);
 	};
-	const returns = (id: string) => {
+	const isShowable = ({ id, source }: AcceptedFact) =>
+		stands(id) &&
+		rule.isFree(id) &&
+		// What a publication takes in now was checked by whoever brings it.
+		(options.stagedSourceIds?.has(source.id) ||
+			isStillTheirs(tx, bank, source, options.stagedSourceIds));
+	const isUnheld = (id: string) => {
 		const fact = accepted.get(id);
-		return (
-			!!fact &&
-			takenOff.has(id) &&
-			stands(id) &&
-			!shown.has(id) &&
-			rule.isFree(id) &&
-			// What a publication takes in now was checked by whoever brings it.
-			(options.stagedSourceIds?.has(fact.source.id) ||
-				isStillTheirs(tx, bank, fact.source, options.stagedSourceIds))
-		);
+		return !!fact && !shown.has(id) && isShowable(fact);
 	};
 	for (const entry of published)
 		if (
 			!cardActionId(entry.row) &&
 			intact(entry) &&
-			idsOf(entry).every(returns)
+			idsOf(entry).every(isUnheld)
 		)
 			show(entry);
-	for (const id of takenOff) {
-		const fact = accepted.get(id);
-		if (!fact || !returns(id)) continue;
+	for (const [id, fact] of accepted) {
+		if (!isUnheld(id)) continue;
 		const text = factWords(fact);
 		show({ id: `stated:${id}`, text, nativeText: text, facts: [fact] });
+	}
+	// What ended an Edit took its card off the page. Until an entry over it says
+	// the value, it does so itself: Hindsight may file a fact where nobody reads it.
+	for (const { ended, intent } of cards) {
+		if (ended !== "chat" || !intent.replacedBy) continue;
+		const { lineageId, words } = intent.replacedBy;
+		const stating = [...accepted.values()]
+			.filter(
+				(fact) =>
+					fact.source.lineageId === lineageId &&
+					statesValue(factWords(fact), words) &&
+					isShowable(fact),
+			)
+			.sort((a, b) => (a.id < b.id ? -1 : 1));
+		const said = memories.some(
+			({ id, fact_type, source_memory_ids: ids = [] }) =>
+				fact_type === "observation" &&
+				stating.some((fact) => ids.includes(fact.id)) &&
+				statesValue(prepared.get(id) ?? "", words),
+		);
+		const [fact] = stating;
+		if (!fact || said) continue;
+		const text = factWords(fact);
+		show({ id: `stated:${fact.id}`, text, nativeText: text, facts: [fact] });
 	}
 	return { memories, prepared, kept, cards, cardRows };
 }
@@ -419,8 +428,8 @@ export interface EditVerdicts {
 	generation: string | null;
 	/** Each question answered (`editQuestionKey`). */
 	answered: ReadonlySet<string>;
-	/** The Edits a newer chat replaced. */
-	replaced: ReadonlySet<string>;
+	/** The Edits a newer chat replaced, each with what it says instead. */
+	replaced: ReadonlyMap<string, ActionIntentRecord["replacedBy"]>;
 	/** By Edit, the facts of older chats that state what it corrected. */
 	overruled: ReadonlyMap<
 		string,
