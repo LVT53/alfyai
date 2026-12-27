@@ -467,3 +467,7 @@ A fresh agent that had not written any of this read the plan against the deploye
 | T2, round 3 | The test's expectation was changed for eight seeds | The fresh reviewer checks each |
 | Owner, 2026-12-27 | "Yes, switch to the stricter rule if it fails": if the wide run of fresh histories finds another way something taken away comes back, the stricter rule replaces the present one. If it passes, nothing changes for people | Decided |
 | Owner, 2026-12-27 | The Spaces session starts work overnight beside this one | Its rules were sent earlier; the Mac and staging are shared |
+| T2, wide run 6000-7799 | 1800 fresh histories: nothing taken away came back. One real fault (a wanted fact left the page after an Edit of a message sent again unchanged), fixed; one wrong expectation (6413) | Present rule stays unless 8000-9999 finds one |
+| T2, dead ends | Both have short histories. The second needs no changed message: two actions on one chat, one after the other. An Edit then stops the account; a Remove leaves later messages off the page | memory/t2-deadends |
+| T2, dead ends | Self-repair and Retry do not take up such a job, and a stuck Remove is shown nowhere in Administration | Same branch: recovery, also for jobs written by the live release |
+| T2, seed 6413 | A new note ends the Edit and its card goes, but the note's words appear only with a later publication | Author checks whether that wait can last for good |
