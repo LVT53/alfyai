@@ -3074,8 +3074,11 @@ export async function leaveOutTakenAway(
 			),
 		)
 		.all();
-	const isRevoked = ({ id, text }: { id: string; text: string }) =>
-		before.some(
+	const isRevoked = (
+		{ id, text }: { id: string; text: string },
+		revoked = before,
+	) =>
+		revoked.some(
 			(row) =>
 				row.nativeFactId === id &&
 				(!row.nativeTextHash || row.nativeTextHash === memoryTextHash(text)),
@@ -3103,11 +3106,31 @@ export async function leaveOutTakenAway(
 			takenHashes.has(memoryTextHash(text)) ? [id] : [],
 		),
 	);
+	// What a refused version of this message left out, everything it had carried,
+	// is the app's caution and not something the person took away.
+	const cautious = new Set(
+		db
+			.select({ id: memoryActions.id })
+			.from(memoryActions)
+			.where(
+				and(
+					eq(memoryActions.bankId, source.bankId),
+					eq(memoryActions.kind, "source_edit"),
+					inArray(memoryActions.requestId, [...earlierIds, source.id]),
+					sql`json_extract(${memoryActions.intentJson}, '$.outcome') = 'rejected'`,
+				),
+			)
+			.all()
+			.map(({ id }) => id),
+	);
+	const byPerson = before.filter(
+		({ actionId }) => !actionId || !cautious.has(actionId),
+	);
 	const kept = [
 		...rememberedFacts(lineage)
 			.filter(
 				(fact) =>
-					!isRevoked(fact) &&
+					!isRevoked(fact, byPerson) &&
 					!overruledIds.has(fact.id) &&
 					!takenHashes.has(memoryTextHash(fact.text)),
 			)
@@ -3126,7 +3149,10 @@ export async function leaveOutTakenAway(
 		try {
 			for (const id of await repeatsTakenAway(
 				{
-					earlier: lineage.map(({ text }) => text),
+					// From a version that never was on the page nothing was taken away.
+					earlier: lineage.flatMap(({ text, acceptedGeneration }) =>
+						acceptedGeneration ? [text] : [],
+					),
 					kept,
 					now: source.text,
 					facts: unfamiliar,
