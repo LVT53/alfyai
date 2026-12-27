@@ -1,12 +1,15 @@
 import { inArray } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { bootEngine, type EngineHarness } from "../jobs/testing/harness";
-import { randomAccount } from "./testing/random-account";
+import {
+	deleteMessage,
+	type SteadyAccount,
+	steadyAccount,
+} from "./testing/steady-account";
 
 /**
  * A Remove or an Edit always ends, whatever became of the messages it has to
- * learn again. The account is the random histories' own, with nothing left to
- * chance: Hindsight shows one entry for each thing said and the judge is right.
+ * learn again.
  */
 let h: EngineHarness;
 beforeEach(async () => {
@@ -19,157 +22,7 @@ afterEach(() => {
 	h.cleanup();
 });
 
-const VALUES = ["mug", "lamp", "vase", "drum", "rug", "bell"];
-
-async function account() {
-	const c = await randomAccount(h, {
-		chance: () => false,
-		pick: ([first]) => first,
-	});
-	c.settle(true);
-	const { f } = c;
-	for (const value of VALUES) c.things.set(value, null);
-	f.db
-		.update(f.s.memoryControlIntervals)
-		.set({ startedAt: new Date(Date.now() - 86_400_000) })
-		.run();
-	let minutes = 600;
-	/** The person sends a message; the ones before it are its context. */
-	const write = async (id: string, said: string[], replaces = "") => {
-		await c.write(
-			id,
-			said.map((value) => `Owns a ${value}`).join(". "),
-			replaces,
-		);
-		// The fake writes them in the future, where nothing is anything's context.
-		const at = new Date(Date.now() - --minutes * 60_000);
-		f.db
-			.update(f.s.messages)
-			.set({ createdAt: at })
-			.where(inArray(f.s.messages.id, [id, `${id}-reply`]))
-			.run();
-		f.db
-			.update(f.s.memorySourceRevisions)
-			.set({ assertedAt: at })
-			.where(inArray(f.s.memorySourceRevisions.messageId, [id]))
-			.run();
-	};
-	const send = async (id: string, said: string[], replaces = "") => {
-		await write(id, said, replaces);
-		await f.drain();
-	};
-	const page = () =>
-		f
-			.shown()
-			.flatMap(c.valuesIn)
-			.filter((value) => VALUES.includes(value))
-			.sort();
-	const rowOf = (value: string) =>
-		f.pub
-			.readPublishedMemory(h.userId, f.bank.id)
-			.find(({ text }) => c.valuesIn(text).includes(value))?.nativeId ??
-		expect.fail(`no entry says ${value}`);
-	const change = (kind: "remove" | "edit", value: string, now = "bell") =>
-		f.act(
-			kind === "remove"
-				? { kind, rowId: rowOf(value) }
-				: { kind, rowId: rowOf(value), text: `Owns a ${now}` },
-		);
-	const jobs = () =>
-		f.db
-			.select()
-			.from(f.s.memoryDeliveryJobs)
-			.all()
-			.filter(({ status }) => status !== "succeeded")
-			.map(({ kind, status, errorCode }) => `${kind} ${status} ${errorCode}`);
-	/** What Hindsight holds of documents no accepted message or note owns. */
-	const leftovers = () => {
-		const owned = new Set(
-			f.db
-				.select()
-				.from(f.s.memorySourceRevisions)
-				.all()
-				.filter(({ state }) => state === "accepted")
-				.map(({ id }) => id),
-		);
-		return [...f.hindsight.facts.values()]
-			.filter(({ document }) => !owned.has(document))
-			.map(({ text }) => text);
-	};
-	/** What goes on by itself for a day. */
-	const wait = async () => {
-		const { coordinateBankRepairs } = await import("./bank-repair-steps");
-		const { retryDeletions } = await import("./deletion-retry");
-		const { memoryDeliveryJob, enqueueMemoryMutation } = await import(
-			"./delivery-job"
-		);
-		const queue = { kind: memoryDeliveryJob, enqueue: enqueueMemoryMutation };
-		for (let n = 0; n < 4; n++) {
-			vi.setSystemTime(Date.now() + 6 * 3_600_000);
-			await retryDeletions(queue);
-			await coordinateBankRepairs(queue);
-			await f.drain();
-		}
-	};
-	/** The judge refuses the finished result, not the change itself, while it is on. */
-	const refuseResult = { on: false, asked: 0 };
-	const judged = f.model.getMockImplementation();
-	f.model.mockImplementation(async (prompt, payload) => {
-		if (
-			refuseResult.on &&
-			(payload as { displayed_observations?: unknown }).displayed_observations
-		) {
-			refuseResult.asked++;
-			return { valid: false, issues: ["refused"] };
-		}
-		return judged?.(prompt, payload);
-	});
-	/** Once, while Hindsight learns something of these words. */
-	const whileLearning = (value: string, then: () => Promise<unknown>) => {
-		const native = f.fetcher.getMockImplementation();
-		let done = false;
-		f.fetcher.mockImplementation(async (url, init) => {
-			if (
-				!done &&
-				init?.method === "POST" &&
-				String(url).endsWith("/memories") &&
-				String(init.body).includes(value)
-			) {
-				done = true;
-				await then();
-			}
-			return native?.(url, init) ?? new Response("{}");
-		});
-		return () => done;
-	};
-	/** Everything ended, only what is owned is left, and new chats are learned. */
-	const ended = async (shown: string[]) => {
-		expect(jobs()).toEqual([]);
-		expect(page()).toEqual([...shown].sort());
-		expect(leftovers()).toEqual([]);
-		await send("one-more", ["rug"]);
-		expect(jobs()).toEqual([]);
-		expect(page()).toEqual([...shown, "rug"].sort());
-	};
-	return {
-		...c,
-		refuseResult,
-		whileLearning,
-		write,
-		send,
-		page,
-		change,
-		jobs,
-		wait,
-		ended,
-	};
-}
-type Account = Awaited<ReturnType<typeof account>>;
-
-const deleteMessage = async (id: string) => {
-	const { deleteMessages } = await import("../messages");
-	await deleteMessages([id, `${id}-reply`]);
-};
+const account = () => steadyAccount(h);
 
 describe.each(["remove", "edit"] as const)("%s", (kind) => {
 	const now = kind === "edit" ? ["bell"] : [];
@@ -227,7 +80,7 @@ describe.each(["remove", "edit"] as const)("%s", (kind) => {
 		await c.ended(["lamp", ...now]);
 	});
 
-	it.each<[string, (c: Account) => Promise<unknown>, string[]]>([
+	it.each<[string, (c: SteadyAccount) => Promise<unknown>, string[]]>([
 		[
 			"changed",
 			(c) => c.write("changed", ["lamp", "drum"], "second"),
