@@ -252,6 +252,30 @@ describe("the Memory page", () => {
 		).toHaveTextContent("2 deletions did not finish");
 	});
 
+	it("counts what repairs itself apart from what failed", async () => {
+		const mending = account("Bea", {
+			state: "repairing",
+			counts: { waiting: 0, failed: 0, repairing: 2, setAside: 1 },
+		});
+		health.mockResolvedValue(
+			report([mending], {}, { repairing: 2, setAside: 1 }),
+		);
+		accountHealth.mockResolvedValue(detailOf(mending));
+		show();
+		expect(await screen.findByTestId("memory-headline")).toHaveTextContent(
+			"Memory is working",
+		);
+		expect(screen.getByTestId("memory-headline")).toHaveTextContent(
+			"putting it right by itself",
+		);
+		expect(screen.getByTestId("system-page-memory")).toHaveTextContent(
+			"and 1 left out, and 2 being repaired",
+		);
+		const dialog = await openAccount("Bea");
+		expect(dialog).toHaveTextContent("There is nothing for you to do.");
+		expect(dialog).toHaveTextContent(/Puts itself right\s*2/);
+	});
+
 	it("leaves for Settings when the admin role is gone", async () => {
 		health.mockRejectedValue(new ApiError("no", { status: 403 }));
 		show();
@@ -368,8 +392,24 @@ describe("one account", () => {
 		accountHealth.mockResolvedValue(detailOf(stuck(0)));
 		const { unmount } = show();
 		let dialog = await openAccount("Bea");
-		expect(within(dialog).getByTestId("memory-no-action")).toBeInTheDocument();
+		expect(within(dialog).getByTestId("memory-no-action")).toHaveTextContent(
+			"No button on this page can solve this yet.",
+		);
 		unmount();
+
+		// What a Retry took up is on its way: that is no dead end.
+		const onItsWay = {
+			...stuck(0),
+			counts: { waiting: 1, failed: 1, setAside: 0 },
+		};
+		health.mockResolvedValue(report([onItsWay]));
+		accountHealth.mockResolvedValue(detailOf(onItsWay));
+		const second = show();
+		dialog = await openAccount("Bea");
+		expect(within(dialog).getByTestId("memory-no-action")).toHaveTextContent(
+			"Look again once",
+		);
+		second.unmount();
 
 		health.mockResolvedValue(report([stuck(2)]));
 		accountHealth.mockResolvedValue(detailOf(stuck(2)));
@@ -411,6 +451,27 @@ describe("one account", () => {
 		);
 		// The row it was opened from has moved to the other group.
 		await waitFor(() => expect(row("Bea")).toHaveFocus());
+	});
+
+	it("says what else a Retry leaves for later, and never as an error", async () => {
+		run.mockResolvedValue({
+			action: "retry",
+			affected: 1,
+			later: { byThemselves: 3, needRetry: 1 },
+			detail: detailOf(blocked(), problems(4)),
+		});
+		show();
+		const dialog = await openAccount("Bea");
+		await fireEvent.click(
+			within(dialog).getByRole("button", { name: "Try again" }),
+		);
+		const result = within(dialog).getByTestId("memory-action-result");
+		await waitFor(() =>
+			expect(within(result).getByRole("status")).toHaveTextContent(
+				/1 item will.*3 more follow by themselves.*To try 1 more as well/,
+			),
+		);
+		expect(within(result).queryByRole("alert")).not.toBeInTheDocument();
 	});
 
 	it.each([

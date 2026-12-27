@@ -2291,6 +2291,8 @@ const settingsDict = {
 			"Some messages are waiting to be learned. That is normal.",
 		"admin.memoryHealth.headline.leftoversText":
 			"Some things could not be learned yet, but nothing needs your help.",
+		"admin.memoryHealth.headline.repairingText":
+			"Something did not work, and the app is putting it right by itself. There is nothing for you to do.",
 		"admin.memoryHealth.headline.fine": "Everybody's Memory is all right",
 		"admin.memoryHealth.headline.fineText":
 			"Nothing is waiting and nothing has failed.",
@@ -2314,6 +2316,7 @@ const settingsDict = {
 		"admin.memoryHealth.stat.failed": "Failed",
 		"admin.memoryHealth.stat.oldestWaiting": "Longest wait",
 		"admin.memoryHealth.stat.setAside": "and {count} left out",
+		"admin.memoryHealth.stat.repairing": "and {count} being repaired",
 		"admin.memoryHealth.stat.none": "None",
 		"admin.memoryHealth.age.now": "Under 1 min",
 		"admin.memoryHealth.age.minutes": "{count} min",
@@ -2360,15 +2363,15 @@ const settingsDict = {
 		"admin.memoryHealth.explain.setAside":
 			"A message could not be learned, so it was left out and the others went on. Nothing waits behind it.",
 		"admin.memoryHealth.explain.repairing":
-			"Alfy is putting a problem right. There is nothing for you to do.",
+			"Something did not work. The app tries it again by itself, and leaves a message out if it keeps failing, so the others can go on. There is nothing for you to do.",
 		"admin.memoryHealth.explain.paused":
-			"An administrator paused this account. New messages wait until you resume it. What Alfy already remembers stays in use.",
+			"An administrator paused this account. New messages and repairs wait until you resume it. What Alfy already remembers stays in use.",
 		"admin.memoryHealth.explain.learning":
 			"Alfy is learning from this person's messages right now.",
 		"admin.memoryHealth.explain.waiting":
 			"Messages are waiting their turn. The accounts take turns.",
 		"admin.memoryHealth.explain.off":
-			"This person switched Memory off, so nothing is learned. Only they can switch it on again.",
+			"This person switched Memory off, so nothing is learned. Deletions still go through. Only they can switch it on again.",
 		"admin.memoryHealth.explain.erasing":
 			"This person's Memory is being deleted.",
 		"admin.memoryHealth.explain.notOnHindsight":
@@ -2376,7 +2379,7 @@ const settingsDict = {
 		"admin.memoryHealth.explain.healthy":
 			"Nothing is waiting and nothing has failed.",
 		"admin.memoryHealth.reason.blockedForGood":
-			"Something this person added or changed did not get into Hindsight properly, and newer messages may be waiting behind it. The app leaves it alone, because clearing it away could delete the person's own words.",
+			"Something in this person's Memory did not end properly in Hindsight, often a memory they added or changed, and newer messages may be waiting behind it. The app leaves it alone, because clearing it away could delete the person's own words.",
 		"admin.memoryHealth.reason.repeatedSetAsides":
 			"Three messages were left out within a day, so the app stopped repairing by itself. The cause is probably bigger than a single message.",
 		"admin.memoryHealth.reason.deletionFailed":
@@ -2393,6 +2396,7 @@ const settingsDict = {
 		"admin.memoryHealth.account.worker": "Last looked at",
 		"admin.memoryHealth.account.workerNever": "Not yet",
 		"admin.memoryHealth.account.pausedSince": "Paused since",
+		"admin.memoryHealth.account.repairing": "Puts itself right",
 		"admin.memoryHealth.account.gone": "This account no longer exists.",
 		"admin.memoryHealth.problems.title": "Problems",
 		"admin.memoryHealth.problems.loading": "Loading the problems…",
@@ -2402,6 +2406,8 @@ const settingsDict = {
 			"Counted from the oldest {shown} of {total}.",
 		"admin.memoryHealth.problems.retryAlone":
 			"Trying again will not solve this on its own.",
+		"admin.memoryHealth.problems.waitsBehind":
+			"It goes on once that is solved.",
 		"admin.memoryHealth.problems.nextTry":
 			"The app tries again by itself: {time}",
 		"admin.memoryHealth.problem.unreachable":
@@ -2418,6 +2424,7 @@ const settingsDict = {
 		"admin.memoryHealth.problem.withdrawn": "The person changed or withdrew it",
 		"admin.memoryHealth.problem.setup": "Something is not set up correctly",
 		"admin.memoryHealth.problem.unknown": "Unknown problem",
+		"admin.memoryHealth.problem.earlierTry": "An earlier try did not work",
 		"admin.memoryHealth.kind.chat":
 			"{count} {count, plural, one {message} other {messages}}",
 		"admin.memoryHealth.kind.note":
@@ -2441,6 +2448,8 @@ const settingsDict = {
 		"admin.memoryHealth.details.release": "Release",
 		"admin.memoryHealth.actions.none":
 			"No button on this page can solve this yet.",
+		"admin.memoryHealth.actions.noneNow":
+			"There is no button for this right now. Look again once what is waiting has been done.",
 		"admin.memoryHealth.action.retry": "Try again",
 		"admin.memoryHealth.action.retryText":
 			"Tries {count} failed {count, plural, one {item} other {items}} again.",
@@ -2448,6 +2457,12 @@ const settingsDict = {
 			"{count} {count, plural, one {item} other {items}} will be tried again. This can take a while.",
 		"admin.memoryHealth.action.retryNothing":
 			"There was nothing left to try again.",
+		"admin.memoryHealth.action.retryWaits":
+			"Nothing new could start, because something of this account is still under way.",
+		"admin.memoryHealth.action.retryFollows":
+			"{count} more {count, plural, one {follows by itself after that} other {follow by themselves, one after the other}}.",
+		"admin.memoryHealth.action.retryAgain":
+			"To try {count} more as well, press Try again once more when the others are done.",
 		"admin.memoryHealth.action.repair": "Repair…",
 		"admin.memoryHealth.action.repairText":
 			"Leaves out {count} {count, plural, one {message} other {messages}} that failed, so the others can go on.",
@@ -2480,7 +2495,7 @@ const settingsDict = {
 			"Stops learning for this account until you resume it.",
 		"admin.memoryHealth.action.pauseTitle": "Pause {name}'s Memory?",
 		"admin.memoryHealth.action.pauseChange":
-			"Alfy stops learning from this person's messages until you resume. New messages wait.",
+			"Alfy stops learning from this person's messages until you resume. New messages wait. What is already running finishes.",
 		"admin.memoryHealth.action.pauseKeep":
 			"The person's own Memory switch does not change, and Alfy still uses what it already remembers. Deletions still start, but one may have to wait behind a change that is on hold or a message already sent to Hindsight.",
 		"admin.memoryHealth.action.pauseConfirm": "Pause",
@@ -4832,6 +4847,8 @@ const settingsDict = {
 			"Néhány üzenet még feldolgozásra vár. Ez így rendben van.",
 		"admin.memoryHealth.headline.leftoversText":
 			"Néhány dolgot még nem sikerült megjegyezni, de most nincs teendőd.",
+		"admin.memoryHealth.headline.repairingText":
+			"Valami nem sikerült, de az alkalmazás magától rendbe teszi. Nincs teendőd.",
 		"admin.memoryHealth.headline.fine": "Mindenki memóriája rendben van",
 		"admin.memoryHealth.headline.fineText":
 			"Semmi sem vár, és semmi sem hiúsult meg.",
@@ -4855,6 +4872,7 @@ const settingsDict = {
 		"admin.memoryHealth.stat.failed": "Sikertelen",
 		"admin.memoryHealth.stat.oldestWaiting": "Leghosszabb várakozás",
 		"admin.memoryHealth.stat.setAside": "és {count} kimaradt",
+		"admin.memoryHealth.stat.repairing": "és {count} javítás alatt",
 		"admin.memoryHealth.stat.none": "Nincs",
 		"admin.memoryHealth.age.now": "1 percen belül",
 		"admin.memoryHealth.age.minutes": "{count} perc",
@@ -4898,15 +4916,15 @@ const settingsDict = {
 		"admin.memoryHealth.explain.setAside":
 			"Egy üzenetet nem sikerült feldolgozni, ezért kimaradt, a többi pedig sorra került. Semmi sem vár miatta.",
 		"admin.memoryHealth.explain.repairing":
-			"Alfy éppen helyrehoz egy hibát. Nincs teendőd.",
+			"Valami nem sikerült. Az alkalmazás magától újrapróbálja, és ha egy üzenettel többször sem boldogul, kihagyja, hogy a többi haladhasson. Nincs teendőd.",
 		"admin.memoryHealth.explain.paused":
-			"Ezt a fiókot egy adminisztrátor szüneteltette. Az új üzenetek a folytatásig várnak. Amire Alfy már emlékszik, azt továbbra is használja.",
+			"Ezt a fiókot egy adminisztrátor szüneteltette. Az új üzenetek és a javítások a folytatásig várnak. Amire Alfy már emlékszik, azt továbbra is használja.",
 		"admin.memoryHealth.explain.learning":
 			"Alfy most tanul ennek a felhasználónak az üzeneteiből.",
 		"admin.memoryHealth.explain.waiting":
 			"Üzenetek várnak a sorukra. A fiókok felváltva kerülnek sorra.",
 		"admin.memoryHealth.explain.off":
-			"A felhasználó kikapcsolta a memóriát, ezért Alfy semmit sem jegyez meg. Csak ő kapcsolhatja vissza.",
+			"A felhasználó kikapcsolta a memóriát, ezért Alfy semmit sem jegyez meg. A törlések ilyenkor is lefutnak. Csak ő kapcsolhatja vissza.",
 		"admin.memoryHealth.explain.erasing":
 			"Ennek a felhasználónak a memóriája törlés alatt áll.",
 		"admin.memoryHealth.explain.notOnHindsight":
@@ -4914,7 +4932,7 @@ const settingsDict = {
 		"admin.memoryHealth.explain.healthy":
 			"Semmi sem vár, és semmi sem hiúsult meg.",
 		"admin.memoryHealth.reason.blockedForGood":
-			"Amit a felhasználó hozzáadott vagy módosított, az nem került be rendesen a Hindsightba, és lehet, hogy újabb üzenetek várnak miatta. Az alkalmazás nem nyúl hozzá, mert azzal a felhasználó saját szavait törölhetné.",
+			"Valami nem fejeződött be rendesen a Hindsightban, gyakran egy hozzáadott vagy módosított emlék, és lehet, hogy újabb üzenetek várnak miatta. Az alkalmazás nem nyúl hozzá, mert azzal a felhasználó saját szavait törölhetné.",
 		"admin.memoryHealth.reason.repeatedSetAsides":
 			"Egy napon belül három üzenet maradt ki, ezért az alkalmazás abbahagyta az automatikus javítást. A baj valószínűleg nem egyetlen üzenettel van.",
 		"admin.memoryHealth.reason.deletionFailed":
@@ -4931,6 +4949,7 @@ const settingsDict = {
 		"admin.memoryHealth.account.worker": "Utoljára sorra került",
 		"admin.memoryHealth.account.workerNever": "Még nem",
 		"admin.memoryHealth.account.pausedSince": "Szünetel azóta",
+		"admin.memoryHealth.account.repairing": "Magától rendbe jön",
 		"admin.memoryHealth.account.gone": "Ez a fiók már nem létezik.",
 		"admin.memoryHealth.problems.title": "Problémák",
 		"admin.memoryHealth.problems.loading": "A problémák betöltése…",
@@ -4940,6 +4959,8 @@ const settingsDict = {
 			"A legrégebbi {shown} alapján, összesen {total} van.",
 		"admin.memoryHealth.problems.retryAlone":
 			"Az újrapróbálás önmagában nem oldja meg.",
+		"admin.memoryHealth.problems.waitsBehind":
+			"Folytatódik, amint az megoldódott.",
 		"admin.memoryHealth.problems.nextTry":
 			"Az alkalmazás magától újrapróbálja: {time}",
 		"admin.memoryHealth.problem.unreachable":
@@ -4959,6 +4980,8 @@ const settingsDict = {
 			"A felhasználó módosította vagy visszavonta",
 		"admin.memoryHealth.problem.setup": "Valami nincs jól beállítva",
 		"admin.memoryHealth.problem.unknown": "Ismeretlen hiba",
+		"admin.memoryHealth.problem.earlierTry":
+			"Egy korábbi próbálkozás nem sikerült",
 		"admin.memoryHealth.kind.chat": "{count} üzenet",
 		"admin.memoryHealth.kind.note": "{count} hozzáadott emlék",
 		"admin.memoryHealth.kind.edit": "{count} módosítás",
@@ -4976,12 +4999,20 @@ const settingsDict = {
 		"admin.memoryHealth.details.release": "Kiadás",
 		"admin.memoryHealth.actions.none":
 			"Erre a bajra ezen az oldalon még nincs gomb.",
+		"admin.memoryHealth.actions.noneNow":
+			"Erre most nincs gomb. Nézd meg újra, ha a várakozó elemek elkészültek.",
 		"admin.memoryHealth.action.retry": "Újrapróbálás",
 		"admin.memoryHealth.action.retryText":
 			"Újra megpróbál {count} sikertelen elemet.",
 		"admin.memoryHealth.action.retryDone":
 			"{count} elemet újrapróbál az alkalmazás. Ez eltarthat egy ideig.",
 		"admin.memoryHealth.action.retryNothing": "Már nem volt mit újrapróbálni.",
+		"admin.memoryHealth.action.retryWaits":
+			"Most nem indulhatott semmi új, mert ennél a fióknál még folyamatban van valami.",
+		"admin.memoryHealth.action.retryFollows":
+			"További {count} elem ezután magától sorra kerül.",
+		"admin.memoryHealth.action.retryAgain":
+			"További {count} elemhez nyomd meg még egyszer az Újrapróbálás gombot, ha a többi elkészült.",
 		"admin.memoryHealth.action.repair": "Javítás…",
 		"admin.memoryHealth.action.repairText":
 			"Kihagy {count} sikertelen üzenetet, hogy a többi haladhasson.",
@@ -5012,7 +5043,7 @@ const settingsDict = {
 		"admin.memoryHealth.action.pauseTitle":
 			"Szünetelteted a memóriát? ({name})",
 		"admin.memoryHealth.action.pauseChange":
-			"Alfy a folytatásig nem tanul ennek a felhasználónak az üzeneteiből. Az új üzenetek várnak.",
+			"Alfy a folytatásig nem tanul ennek a felhasználónak az üzeneteiből. Az új üzenetek várnak. Ami már folyamatban van, az befejeződik.",
 		"admin.memoryHealth.action.pauseKeep":
 			"A felhasználó saját memóriakapcsolója nem változik, és Alfy továbbra is használja, amire már emlékszik. A törlések ilyenkor is elindulnak, de előfordulhat, hogy meg kell várniuk egy várakozó módosítást vagy egy már a Hindsightnak elküldött üzenetet.",
 		"admin.memoryHealth.action.pauseConfirm": "Szüneteltetés",
