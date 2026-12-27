@@ -25,9 +25,15 @@ afterEach(async () => {
 	vi.restoreAllMocks();
 });
 
+// By name: a path built from a variable reads as an import of every script here.
+const load = {
+	"seed-user": () => import("./seed-user"),
+	"seed-admin": () => import("./seed-admin"),
+};
+
 /** Runs a seed script against the fixture database, with a synthetic `.env`. */
 async function runScript(
-	script: "seed-user" | "seed-admin",
+	script: keyof typeof load,
 	args: string[],
 	dotenv: Record<string, string> = {},
 ) {
@@ -45,7 +51,7 @@ async function runScript(
 		.spyOn(process, "exit")
 		.mockImplementation(() => undefined as never);
 	process.argv = ["node", `${script}.ts`, ...args];
-	await import(`./${script}.ts`);
+	await load[script]();
 	await vi.waitFor(() => expect(log).toHaveBeenCalled());
 	exit.mockRestore();
 	log.mockRestore();
