@@ -2,11 +2,11 @@ import { createHash } from "node:crypto";
 import {
 	APICallError,
 	type FinishReason,
+	type GenerateTextStepEndEvent,
 	generateText,
 	isStepCount,
 	type LanguageModelUsage,
 	type ModelMessage,
-	type OnStepFinishEvent,
 	type StopCondition,
 	streamText,
 	type TextStreamPart,
@@ -1411,11 +1411,11 @@ async function runPlainNormalChatModelRunAttempt(
 		headers: params.headers,
 		providerOptions: params.providerOptions,
 		experimental_repairToolCall: toolCallRepairFunction,
-		onStepFinish: ({
+		onStepEnd: ({
 			stepNumber,
 			finishReason,
 			usage,
-		}: OnStepFinishEvent<ToolSet>) => {
+		}: GenerateTextStepEndEvent<ToolSet>) => {
 			console.warn("[NORMAL_CHAT_MODEL] plain step finish", {
 				providerId: params.provider.id,
 				stepNumber,
@@ -1853,11 +1853,11 @@ async function* streamStreamingNormalChatModelRunAttempt(
 		providerOptions: params.providerOptions,
 		experimental_repairToolCall: toolCallRepairFunction,
 		onError: () => undefined,
-		onStepFinish: ({
+		onStepEnd: ({
 			stepNumber,
 			finishReason,
 			usage,
-		}: OnStepFinishEvent<ToolSet>) => {
+		}: GenerateTextStepEndEvent<ToolSet>) => {
 			console.warn("[NORMAL_CHAT_MODEL] stream step finish", {
 				providerId: params.provider.id,
 				stepNumber,
