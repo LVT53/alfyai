@@ -9,12 +9,14 @@
      data-page  settings | admin       which page
      data-dev   desktop | phone        which shell around it
      data-view  main | skills          (settings only) which of its two pages is open
+     data-pane  a pane's id            (admin only) the pane that is open first; General when it is missing
    Sections of this file: helpers, small HTML builders, Settings, Skills, Administration, sheets and menus,
    frames and state, forms, actions, listeners. */
 (function () {
 	"use strict";
 	const { PERSON, INSTR, SECTIONS, ASK, SCOPE, MINE, HELPERS, CODES, ADMIN_INDEX, GENERAL, USERS } = window.PREFS_DATA;
 	const CHROME = window.PREFS_CHROME;
+	const MEMORY = window.PREFS_MEMORY; // Administration > Memory: prefs-memory.js
 
 	/* ---------------------------------------------------------------- helpers */
 	const $ = (s, r) => (r || document).querySelector(s);
@@ -170,7 +172,7 @@
 		updateSummaries(root);
 	}
 
-	/* ---------------------------------------------------------------- Administration: the index, System > General, Users, and a title and one line for the rest */
+	/* ---------------------------------------------------------------- Administration: the index, System > General, Users, Memory (prefs-memory.js), and a title and one line for the rest */
 	// every pane in index order; the panes of a group that is drawn on another page carry that page's name (`drawn`)
 	const adminPanes = () => ADMIN_INDEX.flatMap((e) => (e.group ? e.items.map((x) => ({ ...x, drawn: e.drawn })) : [e]));
 	function adminIndex(p) {
@@ -211,7 +213,7 @@
 		return `<section data-section="${e.id}" aria-labelledby="${p}-h-${e.id}" hidden><h2 class="section-heading" id="${p}-h-${e.id}">${esc(e.name)}</h2><p class="section-lede">${e.lede}</p><div class="empty empty--compact"><span class="empty-icon">${ic(icon, 20, 1.75)}</span><p class="empty-title">${title}</p><p class="empty-text">${text}</p></div></section>`;
 	}
 	function adminPage(p) {
-		const panes = adminPanes().map((e) => (e.id === "general" ? adminGeneral(p, e) : e.id === "users" ? adminUsers(p, e) : adminPlain(p, e))).join("");
+		const panes = adminPanes().map((e) => (e.id === "general" ? adminGeneral(p, e) : e.id === "users" ? adminUsers(p, e) : e.id === "memory" ? MEMORY.pane(p) : adminPlain(p, e))).join("");
 		return `<div class="page-shell page-shell--index" data-page-view="main"><div class="page-back"><a class="btn-ghost" href="#structure" data-goto-topic="structure">${ic("chevron-left", 18, 2)}<span>Settings</span></a></div><h1 class="page-title">Administration</h1>
 			<div class="section-layout">${adminIndex(p)}<div class="section-body">${panes}</div></div></div>`;
 	}
@@ -260,7 +262,7 @@
 			`<button type="button" class="btn-ghost btn-sm self-start" data-act="user-gen">${ic("wand-sparkles", 16, 2)}Make a password for me</button>` +
 			`<div class="field"><span class="field-label">Role</span><div class="seg" role="group" aria-label="Role" data-pref="new-role"><button type="button" class="seg-option" aria-pressed="true" data-value="Member">Member</button><button type="button" class="seg-option" aria-pressed="false" data-value="Admin">Admin</button></div><p class="field-help">An admin can read every chat's details, change models for everyone and delete accounts.</p></div>`,
 			foot(`<button type="button" class="btn-primary" data-act="user-save">Add person</button>`), 520);
-		return user + add + confirmLayer(`${p}-conf`);
+		return user + add + confirmLayer(`${p}-conf`) + MEMORY.layers(p);
 	}
 
 	/* ---------------------------------------------------------------- Settings: sheets, confirms and menus */
@@ -372,6 +374,11 @@
 		sc.scrollTop = view === "main" && s.scroll != null ? s.scroll : 0;
 		showAddr(root, true);
 	}
+	// a topic about one pane starts on it: the index and the panes say so before the kit reads them
+	function openPane(root, id) {
+		$$(".section-index-item", root).forEach((a) => (a.getAttribute("href") === "#" + id ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current")));
+		$$("[data-section]", root).forEach((pane) => (pane.hidden = pane.dataset.section !== id));
+	}
 	function build(root) {
 		const p = root.dataset.ctx, dev = root.dataset.dev, page = root.dataset.page || "settings";
 		root.classList.add("pf-root");
@@ -384,7 +391,11 @@
 		const body = page === "admin" ? adminPage(p) : settingsPage(p) + skillsPage(p);
 		const layers = page === "admin" ? adminLayers(p) : settingsLayers(p);
 		root.innerHTML = `${CHROME.before(p, dev, PERSON, page === "admin" ? "Administration" : "Settings")}<div class="main"><div class="main-scroll">${body}</div></div>${layers}${CHROME.after(p, dev, PERSON)}`;
-		if (page === "admin") renderUsers(root); else renderSkills(root);
+		if (page === "admin") {
+			renderUsers(root);
+			MEMORY.render(root);
+			if (root.dataset.pane) openPane(root, root.dataset.pane);
+		} else renderSkills(root);
 		render(root);
 	}
 

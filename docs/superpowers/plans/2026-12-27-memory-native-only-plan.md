@@ -112,7 +112,7 @@ If `main` gains a migration first, the orchestrator renumbers before merging.
 | 2 | T2 old and regrouped edits · T4 lanes · T5 dead jobs and status |
 | 3 | T7 self-repair · T8 Admin data · T9 deploy check |
 | 4 | T10 Admin page · T11 actions and tools |
-| 5 | T12 end-to-end, docs · then the two reviewers |
+| 5 | T12a mockups · T12 end-to-end, docs · then the two reviewers |
 
 ### T1. Keep the real error
 - **Owns:** all of `mp/delivery-runner.ts` in this wave; new `mp/delivery-errors.ts`; their tests.
@@ -229,6 +229,12 @@ If `main` gains a migration first, the orchestrator renumbers before merging.
   - *Upgrade banks:* one `provision` job per bank on the old configuration; refuses a bank whose account's labels are not verified for the current epoch.
 - **Tests:** a second press does nothing; retry reaches each kind of failure in `rootcause.md`; the Tester tool on an account with the Tester's exact state, never sent and sent.
 
+### T12a. Mockups show what was built (owner, 27 December; after T10 and T11)
+- **Rule for the whole plan:** a task that adds or changes a screen also updates the 3.0 design package (`docs/design/ui-refresh-2026-12/`), so later agents see the app as it is: the clickable mockup, its pictures in `shots/`, the words in `SPEC.md`, the lists in `README.md`. The owner approved T10's screens as built.
+- **Release 1:** Administration's Memory page, the account dialog and its confirmations (`mockups/prefs/`); the notice on Home and in chat (`mockups/notices/`, and `home/` if it draws the notice).
+- **Release 2:** T15 does the same for the Memory page and its dialogs, which the package does not draw today; T13 and T21 for settings they remove.
+- **Check:** `check-pages.mjs`, `verify.mjs`, and each new topic compared side by side with the real app.
+
 ### T12. End to end, words, docs
 - **Owns:** `tests/e2e/**` for these features, the affected `AGENTS.md` files, `docs/configuration.md`, `deploy/README.md`, `deploy/hindsight/README.md`, an ADR-0071 note.
 - **Do:** new `admin-memory-health.spec.ts` with a `@smoke` case; page lists in the existing admin specs; a status-line spec for the Memory page.
@@ -272,6 +278,7 @@ Every task runs its own unit tests, and `npm run check` must be clean at each me
 | Add: its own page, "Save changes" | A small dialog, "Add" |
 | Remove: its own page | A confirmation dialog |
 
+- *Mockups:* the Memory page and its dialogs join the 3.0 package in the same task (rule in T12a).
 - *Tests:* unsaved text, an entry changed meanwhile, and "we don't know if that saved" still work inside the dialog; a search link opens the entry over the list; both languages, light and dark, phone and desktop.
 
 **T16. Remove the old projection and the migration tools** (after T13)
@@ -423,3 +430,6 @@ A fresh agent that had not written any of this read the plan against the deploye
 | T7 | A note or a replacement whose job ended as "do not retry" can be released by nothing: the engine's Retry refuses it, and the new functions are for chats only | T11: a deliberate reopen for exactly those jobs |
 | T7 | A failure that self-repair will take up by itself (an outage, a first failure) still reads "failed, needs attention" in the Admin data for some minutes | T11: ask the repair plan whether it goes on by itself |
 | T7 | `drain` does not run the worker's tick, so the operator's drain repairs nothing | P6 relies on the running worker, not on a drain |
+| T2, second round | Protection now rests on the accepted Edit; one function (`acceptedView`) decides what publication and both checks see, and accepted facts a rule of ours took off the page come back in accepted words. Seeded random histories test it. The earlier row about a chat merged with a withdrawn one is out of date: nothing stays hidden there | T12 rewrites those paragraphs of `mp/AGENTS.md` |
+| T2, second round | A chat refused for its content must not be reopened while an Edit's undo is pending: the two block each other | T11 (`chatReopenVerdict`) |
+| T2, second round | Newer facts Hindsight later groups with an edit are shown unchecked, and that wording can leave out the edited value | Known limit; the review judges it |

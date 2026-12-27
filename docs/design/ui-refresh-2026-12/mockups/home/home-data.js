@@ -117,6 +117,13 @@ window.HM_DATA = {
 		dismiss: "Dismiss",
 	},
 
+	/* ---- the admin's Memory line, under the tool-health one (in the app since 2026-12-27; every message is on the System notices page) ---- */
+	memoryNotices: [
+		{ title: "Memory has stopped learning", text: "Its background work is switched off. New messages, changes and deletions are waiting." },
+		{ short: true, title: "Memory needs attention for 2 accounts", text: "Something could not be learned, changed or deleted." },
+	],
+	memoryAction: "Open Memory",
+
 	/* ---- the "Where it went" table: today's piece, what happens to it, where it lives in 3.0 ---- */
 	map: [
 		{ piece: "The recent-chats row: three lines of “title · when · message count”", fate: "Removed", where: "Chats are found in the sidebar's Recent list, which grows in place. There is no All chats page. Nothing below the composer is a list of chats." },
@@ -129,7 +136,7 @@ window.HM_DATA = {
 		{ piece: "The old composer: a bordered box with + paperclip plug brain", fate: "Changed", where: "The 3.0 composer (the Composer page): a slim field, pills under it, and the Incognito chip at the end of the row." },
 		{ piece: "The project cards: bordered boxes, the second line running out of its card on a phone", fate: "Kept, redesigned", where: "Kit cards: the folder, the name, two lines that end in an ellipsis. At most three; they scroll sideways on a phone." },
 		{ piece: "“Running now”: the fourth line under the chats", fate: "Moved", where: "Its own line directly under the composer, in one line: spinner, title, phase, progress, time. Only while something runs." },
-		{ piece: "The tool-health strip: an amber dot and a muted line", fate: "Kept, restyled", where: "A kit notice, the last line, for admins only. It says the tools in plain words; today it also shows two raw ids." },
+		{ piece: "The tool-health strip: an amber dot and a muted line", fate: "Kept, restyled", where: "A kit notice, the last line, for admins only. It says the tools in plain words; today it also shows two raw ids. Memory has a band of its own under it, for admins too (2026-12-27)." },
 		{ piece: "No projects, no chats (a new account)", fate: "Same", where: "The greeting and the composer, nothing else. No empty lists." },
 		{ piece: "Typing, the landing draft, “Starting conversation”", fate: "Same", where: "The hand-off into a new chat works as today: the greeting steps aside, your message shows with “Starting conversation”." },
 		{ piece: "The Feature Guide's Home entry: “Recent chats, projects and your week”", fate: "Changed", where: "“What's running, your projects and your week.” Its drawing drops the recent list and “All conversations”; Show me for incognito rings the chip." },

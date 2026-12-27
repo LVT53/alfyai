@@ -2,7 +2,7 @@
 import { invalidate, pushState } from "$app/navigation";
 import { page } from "$app/state";
 import { ChevronLeft, Megaphone, Users } from "@lucide/svelte";
-import { untrack } from "svelte";
+import { onMount, untrack } from "svelte";
 import { ApiError } from "$lib/client/api/http";
 import { provideFieldRefusals } from "../settings/_components/system/field-refusals";
 import { updateAdminConfig } from "$lib/client/api/admin";
@@ -16,6 +16,11 @@ import SectionLayout from "$lib/components/ui/SectionLayout.svelte";
 import type { SectionIndexItem } from "$lib/components/ui/section-index";
 import { t } from "$lib/i18n";
 import { currentAnalyticsMonth } from "$lib/stores/analytics-period";
+import { MEMORY_TROUBLE_WORDS } from "$lib/client/degraded-capabilities";
+import {
+	checkMemoryAttention,
+	memoryTroubles,
+} from "$lib/stores/memory-attention";
 import SettingsAdminSystemPane from "../settings/_components/SettingsAdminSystemPane.svelte";
 import SettingsAdminCampaignsPane from "../settings/_components/SettingsAdminCampaignsPane.svelte";
 import SettingsSystemAnalytics, {
@@ -59,12 +64,26 @@ const analyticsTab: SystemTab | undefined = $derived(
 	analyticsPages.find((item) => item.id === current)?.tab,
 );
 
+// Memory holds no settings: its number is the accounts that need attention, and
+// what is not about an account (nobody learns, a deletion is left) is a mark.
+const memoryNotes: Pick<SectionIndexItem, "count" | "mark"> = $derived.by(
+	() => {
+		const other = $memoryTroubles.find(({ kind }) => kind !== "accounts");
+		return {
+			count: $memoryTroubles.find(({ kind }) => kind === "accounts")?.count,
+			mark:
+				other &&
+				$t(MEMORY_TROUBLE_WORDS[other.kind].title, { count: other.count }),
+		};
+	},
+);
+
 const items: SectionIndexItem[] = $derived([
 	...SYSTEM_PAGE_IDS.map((id) => ({
 		id: systemAnchor(id),
 		label: $t(SYSTEM_PAGE_LABEL_KEY[id]),
 		group: $t("settings_systemTab"),
-		count: dirtyByPage[id],
+		...(id === "memory" ? memoryNotes : { count: dirtyByPage[id] }),
 		testId: `admin-section-${systemAnchor(id)}`,
 	})),
 	{
@@ -87,6 +106,8 @@ const items: SectionIndexItem[] = $derived([
 		testId: `admin-section-${id}`,
 	})),
 ]);
+
+onMount(() => void checkMemoryAttention());
 
 function resetPaneScroll() {
 	scrollRoot?.scrollTo({ top: 0, behavior: "instant" });

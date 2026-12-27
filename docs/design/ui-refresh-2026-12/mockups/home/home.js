@@ -43,6 +43,8 @@
 		admin: false,
 		fresh: false,
 		noticeOpen: true,
+		memory: false,
+		memoryDismissed: 0, // how many of Memory's messages were dismissed: the next one shows
 		greet: 0, // the incognito greeting picked when it was armed
 		run: { ...D.running },
 	};
@@ -90,10 +92,15 @@
 		const n = D.notice;
 		return `<div class="notice notice--band notice--warning" role="status"><span class="notice-icon">${ico("triangle-alert", 18, 2)}</span><div class="notice-body"><p class="notice-title">${esc(n.title)}</p><p class="notice-text">${esc(n.text)}</p></div><button type="button" class="btn-secondary btn-sm" data-toast="In the app this opens Tool health in Administration.">${esc(n.action)}</button><button type="button" class="btn-icon-bare btn-sm notice-close" data-hm-act="dismiss-notice" aria-label="${esc(n.dismiss)}">${ico("x", 16, 2)}</button></div>`;
 	};
+	const memoryHtml = () => {
+		const n = D.memoryNotices[S.memoryDismissed];
+		return `<div class="notice notice--band notice--warning notice--full" role="status"><span class="notice-icon">${ico("brain", 18, 2)}</span><div class="notice-body"><p class="notice-title">${esc(n.title)}</p><p class="notice-text${n.short ? " phone-hide" : ""}">${esc(n.text)}</p></div><button type="button" class="btn-secondary btn-sm" data-toast="In the app this opens Administration, Memory.">${esc(D.memoryAction)}</button><button type="button" class="btn-icon-bare btn-sm notice-close" data-hm-act="dismiss-memory" aria-label="${esc(D.notice.dismiss)}">${ico("x", 16, 2)}</button></div>`;
+	};
 	const PARTS = {
 		running: { html: runningHtml, tag: "div", want: () => S.running && !S.fresh && !S.incognito },
 		projects: { html: () => cardsHtml(D.projects, true), tag: "section", want: () => !S.fresh && !S.incognito },
 		notice: { html: noticeHtml, tag: "div", want: () => S.admin && S.noticeOpen && !S.incognito },
+		memory: { html: memoryHtml, tag: "div", want: () => S.memory && S.memoryDismissed < D.memoryNotices.length && !S.incognito },
 	};
 
 	/* ------------------------------------------------------------------ the + menu (as the Composer page draws it; its rows only toast here) */
@@ -159,7 +166,7 @@
 		<div data-hm="composer">${composerHtml(p)}</div>
 		<p class="hm-hint" id="${p}incog-hint" data-hm="hint" role="status" hidden>${esc(D.incognitoHint)}</p>
 		<div class="hm-opening" role="status">${ico("loader", 16, 2, "spinner")}<span>${esc(D.opening)}</span></div>
-		<div class="hm-board" data-hm="board"><div class="hm-slot hm-slot--running" data-hm-slot="running"></div><div class="hm-slot" data-hm-slot="projects"></div><div class="hm-slot" data-hm-slot="notice"></div></div>
+		<div class="hm-board" data-hm="board"><div class="hm-slot hm-slot--running" data-hm-slot="running"></div><div class="hm-slot" data-hm-slot="projects"></div><div class="hm-slot" data-hm-slot="notice"></div><div class="hm-slot" data-hm-slot="memory"></div></div>
 	</div>
 </div></div>${CH.menus(p, { drawer: this.phone, current: false, fresh: S.fresh })}${toolsMenu(p)}`;
 			this.q = {};
@@ -359,6 +366,13 @@
 		scenes.forEach((s) => s.syncBoard(true));
 		log(on ? "Admin notice shown as Home's last line" : "Admin notice hidden");
 	}
+	function setMemory(on) {
+		S.memory = on;
+		S.memoryDismissed = 0;
+		syncSwitches();
+		scenes.forEach((s) => s.syncBoard(true));
+		log(on ? "Memory's notice shown under the composer" : "Memory's notice hidden");
+	}
 	function setFresh(on) {
 		S.fresh = on;
 		syncSwitches();
@@ -442,6 +456,17 @@
 					S.noticeOpen = false;
 					scenes.forEach((s) => s.syncBoard(true));
 					log("Admin notice dismissed (the switch brings it back)");
+				} else if (act === "dismiss-memory") {
+					S.memoryDismissed += 1;
+					scenes.forEach((s) => {
+						const part = $('[data-hm-part="memory"]', s.app);
+						if (part && PARTS.memory.want()) {
+							part.innerHTML = memoryHtml();
+							window.kitIcons(part);
+						}
+						s.syncBoard(true);
+					});
+					log(PARTS.memory.want() ? "Dismissed: the next message shows" : "Memory's notice dismissed (the switch brings it back)");
 				}
 				event.stopPropagation();
 			},
@@ -455,6 +480,7 @@
 				if (key === "incognito") setIncognito(on);
 				else if (key === "running") setRunning(on);
 				else if (key === "admin") setAdmin(on);
+				else if (key === "memory") setMemory(on);
 				else if (key === "fresh") setFresh(on);
 				return;
 			}

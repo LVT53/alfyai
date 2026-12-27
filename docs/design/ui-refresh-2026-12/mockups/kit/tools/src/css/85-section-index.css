@@ -123,6 +123,12 @@
 	font-variant-numeric: tabular-nums;
 	color: var(--text-muted);
 }
+/* something here needs looking at that no number can say (Administration's Memory when nobody learns): a warning sign, before the count.
+   Its words are in its title and, for a screen reader, in the item's description. */
+.section-index-mark {
+	flex: none;
+	color: var(--warning-text);
+}
 .section-index-item:is(:hover, .is-hover):not([aria-current="true"], [aria-current="page"], [aria-current="location"], .is-current) {
 	background-color: color-mix(in srgb, var(--text-primary) 4%, transparent);
 	color: var(--text-primary);

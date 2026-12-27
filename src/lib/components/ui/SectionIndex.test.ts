@@ -54,6 +54,27 @@ it("shows counts, follows keyboard focus, and allows choosing an internal link",
 	expect(second).toHaveAttribute("aria-current", "true");
 });
 
+it("marks a section in words and an icon, with or without a count", () => {
+	render(SectionIndex, {
+		props: {
+			items: [
+				{ id: "one", label: "One", mark: "Has stopped" },
+				{ id: "two", label: "Two", mark: "Has stopped", count: 2 },
+				{ id: "three", label: "Three" },
+			],
+			mode: "switch",
+			ariaLabel: "Example",
+			hash: "none",
+		},
+	});
+	const link = (name: string) => screen.getByRole("link", { name });
+	expect(link("One")).toHaveAccessibleDescription("Has stopped");
+	expect(link("One").querySelector("svg")).toBeInTheDocument();
+	expect(link("Two")).toHaveAccessibleDescription("Has stopped 2");
+	expect(link("Three")).not.toHaveAttribute("aria-describedby");
+	expect(link("Three").querySelector("svg")).not.toBeInTheDocument();
+});
+
 it("keeps the initial section on a hashless visit and handles hash changes", async () => {
 	const { pushState } = await import("$app/navigation");
 	render(SectionIndex, {

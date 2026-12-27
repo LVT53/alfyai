@@ -13,6 +13,11 @@ import {
 import type { Tx } from "../jobs/types";
 import type { NativeMemory } from "./contracts";
 import { type ActionIntentRecord, parseActionIntent } from "./curation-intent";
+import {
+	isEditResendWithdrawal,
+	memorySaidAt,
+	repeatsSource,
+} from "./curation-lineage";
 import { BANK_BUSY_WAITING, UNPUBLISHED_CHAT_FACTS } from "./delivery-policy";
 import { recordNativeFactLabels } from "./fact-labels";
 import { NativeMemoryError } from "./hindsight-client";
@@ -33,13 +38,16 @@ export interface AcknowledgedFact {
 	mentionedAt?: string | null;
 	assertedAtMs?: number;
 }
-type ObservationReceipt = {
-	support: string;
-	presentation: string;
-	timing: string;
-};
 type StoredFact = AcknowledgedFact & {
-	admittedObservation?: ObservationReceipt;
+	/** A display receipt older versions stored beside a fact; nothing reads it. */
+	admittedObservation?: unknown;
+	/** On a published row's facts: publication kept the row (`isKeptRow`). */
+	kept?: true;
+	/**
+	 * On a published row's facts: a newer chat had replaced the Edit this fact
+	 * is from, so the row was shown without a check for that Edit.
+	 */
+	replaced?: true;
 };
 
 function readStoredFacts(json: string): StoredFact[] {
@@ -56,7 +64,7 @@ function readStoredFacts(json: string): StoredFact[] {
 
 export function readAcknowledgedFacts(json: string): AcknowledgedFact[] {
 	return readStoredFacts(json).map(
-		({ admittedObservation: _, ...fact }) => fact,
+		({ admittedObservation: _, kept: __, replaced: ___, ...fact }) => fact,
 	);
 }
 
@@ -75,129 +83,6 @@ export function memoryPresentationFingerprint(
 	nativeText: string,
 ): string {
 	return memoryTextHash(JSON.stringify([text, nativeText]));
-}
-
-function memoryTimingFingerprint(facts: AcknowledgedFact[]) {
-	return memoryTextHash(
-		JSON.stringify(
-			facts
-				.map(
-					({ id, mentionedAt, assertedAtMs }) =>
-						[id, mentionedAt ?? null, assertedAtMs ?? null] as const,
-				)
-				.sort(([a], [b]) => a.localeCompare(b)),
-		),
-	);
-}
-
-/** Keep exact, individually attributable manual rows after display generations rotate. */
-export function manualPublicationReceipts(
-	tx: Tx,
-	bankId: string,
-	epoch: number,
-	generation: string,
-	memories: NativeMemory[],
-	sourceId: string,
-) {
-	const ids = new Set(
-		memories
-			.filter(
-				(fact) =>
-					fact.fact_type !== "observation" && fact.document_id === sourceId,
-			)
-			.map(({ id }) => id),
-	);
-	if (!ids.size || ids.size > 100) return;
-	const rows = uniquePublishedSupport(
-		publishedRowsForGeneration(tx, bankId, epoch, generation),
-	).filter(({ facts }) => facts.every((fact) => ids.has(fact.id)));
-	if (!rows.length || rows.length > 64) return;
-	return rows.map(({ row, facts }) => observationReceipt(row, facts));
-}
-
-function observationReceipt(
-	row: Pick<typeof memoryPublishedRows.$inferSelect, "text" | "nativeText">,
-	facts: AcknowledgedFact[],
-): ObservationReceipt {
-	return {
-		support: memorySupportFingerprint(facts),
-		presentation: memoryPresentationFingerprint(row.text, row.nativeText),
-		timing: memoryTimingFingerprint(facts),
-	};
-}
-
-function isIndependentPhysicalSource(
-	source: typeof memorySourceRevisions.$inferSelect,
-) {
-	return (
-		!!(source.conversationId && source.messageId) ||
-		parseJsonRecord(source.context).migrationAuthoredId === source.lineageId
-	);
-}
-
-function recordIndependentSourceObservations(
-	tx: Tx,
-	bank: typeof memoryBanks.$inferSelect,
-	generation: string,
-	sources: Array<typeof memorySourceRevisions.$inferSelect>,
-	ownership: ReadonlyMap<
-		string,
-		{ source: typeof memorySourceRevisions.$inferSelect }
-	>,
-	raw: ReadonlyMap<string, NativeMemory>,
-) {
-	const tracked = new Map(
-		sources
-			.filter(
-				(source) =>
-					source.state === "staged" &&
-					source.nativeAcknowledged &&
-					source.userId === bank.userId &&
-					source.epoch === bank.epoch &&
-					isIndependentPhysicalSource(source),
-			)
-			.map((source) => [source.id, new Map<string, ObservationReceipt>()]),
-	);
-	if (!tracked.size) return;
-	for (const { row, facts } of uniquePublishedSupport(
-		publishedRowsForGeneration(tx, bank.id, bank.epoch, generation),
-	)) {
-		const id = facts[0].id;
-		const sourceId = ownership.get(id)?.source.id;
-		const receipts = sourceId ? tracked.get(sourceId) : undefined;
-		if (
-			receipts &&
-			facts.every(
-				(fact) =>
-					ownership.get(fact.id)?.source.id === sourceId &&
-					raw.get(fact.id)?.document_id === sourceId,
-			)
-		)
-			receipts.set(id, observationReceipt(row, facts));
-	}
-	for (const source of sources) {
-		const receipts = tracked.get(source.id);
-		if (!receipts?.size || receipts.size > 64) continue;
-		try {
-			assertMemoryCurationSourceCurrent(tx, source, bank);
-		} catch {
-			continue;
-		}
-		const facts = readStoredFacts(source.acknowledgedFactsJson);
-		if (facts.length > 100) continue;
-		tx.update(memorySourceRevisions)
-			.set({
-				acknowledgedFactsJson: JSON.stringify(
-					facts.map((fact) => ({
-						...fact,
-						admittedObservation:
-							receipts.get(fact.id) ?? fact.admittedObservation,
-					})),
-				),
-			})
-			.where(eq(memorySourceRevisions.id, source.id))
-			.run();
-	}
 }
 
 export function publishedRowsForGeneration(
@@ -358,8 +243,8 @@ function matchAcceptedSnapshot(
 	memories: NativeMemory[],
 	admitted: ReturnType<typeof admittedNativeFacts>,
 	accepted: ReturnType<typeof snapshotObservationProof>[],
-	prepared = prepareNativeSnapshot(memories),
 ) {
+	const prepared = prepareNativeSnapshot(memories);
 	const raw = new Map(
 		memories
 			.filter((memory) => memory.fact_type !== "observation")
@@ -421,7 +306,15 @@ function matchAcceptedSnapshot(
 	return { prepared, renumbered };
 }
 
-/** A source-only withdrawal can uncover an already admitted independent observation. */
+/**
+ * What a deletion's cleanup publishes. An entry that rested on the deleted chat
+ * left the page with it, and so did whatever else it held. This is the page as
+ * it stands with those accepted facts on it again (`acceptedView`), in words
+ * already accepted: what Hindsight made of them meanwhile has no chat to answer
+ * for it here, and comes with the next one's publication. Nothing when no
+ * accepted fact went missing; "unverified" while Hindsight no longer holds one
+ * of them as it was accepted.
+ */
 export function verifiedSourceCleanupSnapshot(
 	tx: Tx,
 	input: {
@@ -429,370 +322,111 @@ export function verifiedSourceCleanupSnapshot(
 		bankId: string;
 		epoch: number;
 		expectedRevision: number;
-		withdrawnSourceId: string;
 		memories: NativeMemory[];
+		/** Off, nothing is published, and a chat's permission says nothing yet. */
 		learningEnabled: boolean;
 	},
-) {
+):
+	| {
+			kind: "exact";
+			memories: NativeMemory[];
+			prepared: ReadonlyMap<string, string>;
+	  }
+	| { kind: "unverified" }
+	| undefined {
+	const mode = "owner-export";
 	const bank = assertMemoryBankAccess(
 		tx,
 		input.userId,
 		input.bankId,
 		input.epoch,
-		"owner-export",
+		mode,
 	);
-	if (
-		!bank.generation ||
-		!bank.previousGeneration ||
-		bank.revision !== input.expectedRevision
-	)
-		return;
-	const withdrawn = tx
-		.select()
-		.from(memorySourceRevisions)
-		.where(
-			and(
-				eq(memorySourceRevisions.id, input.withdrawnSourceId),
-				eq(memorySourceRevisions.userId, bank.userId),
-				eq(memorySourceRevisions.bankId, bank.id),
-				eq(memorySourceRevisions.epoch, bank.epoch),
-				eq(memorySourceRevisions.state, "revoked"),
-				eq(memorySourceRevisions.nativeAcknowledged, true),
-			),
-		)
-		.get();
-	if (!withdrawn) return;
-	const nativeOwners = new Set(
-		input.memories
-			.filter((fact) => fact.fact_type !== "observation")
-			.map((fact) => fact.document_id),
+	if (!bank.generation || bank.revision !== input.expectedRevision) return;
+	const raw = input.memories.filter(
+		(memory) => memory.fact_type !== "observation",
 	);
-	if (nativeOwners.has(withdrawn.id)) return;
-	// One deletion can schedule several cleanup jobs for the physical sources
-	// of the same edited chat message. The last job sees the complete readback.
-	const lineage = withdrawn.conversationId
-		? tx
-				.select()
-				.from(memorySourceRevisions)
-				.where(
-					and(
-						eq(memorySourceRevisions.userId, bank.userId),
-						eq(memorySourceRevisions.bankId, bank.id),
-						eq(memorySourceRevisions.epoch, bank.epoch),
-						eq(memorySourceRevisions.conversationId, withdrawn.conversationId),
-						eq(memorySourceRevisions.lineageId, withdrawn.lineageId),
-						eq(memorySourceRevisions.state, "revoked"),
-						eq(memorySourceRevisions.nativeAcknowledged, true),
-						eq(memorySourceRevisions.acceptedGeneration, bank.generation),
-					),
-				)
-				.limit(65)
-				.all()
-		: [];
-	if (lineage.length > 64) return;
-	const removed = new Map(
-		[withdrawn, ...lineage]
-			.filter((source) => !nativeOwners.has(source.id))
-			.flatMap((source) => readAcknowledgedFacts(source.acknowledgedFactsJson))
-			.map(({ id, text }) => [id, text]),
-	);
-	if (!removed.size) return;
-	const candidates = new Map<string, string>();
-	for (const row of publishedRowsForGeneration(
-		tx,
-		bank.id,
-		bank.epoch,
-		bank.generation,
-	)) {
-		const facts = readAcknowledgedFacts(row.sourceFingerprintsJson);
-		if (!facts.some((fact) => removed.get(fact.id) === fact.text)) continue;
-		for (const fact of facts)
-			if (!removed.has(fact.id)) candidates.set(fact.id, fact.text);
-	}
-	if (!candidates.size) return;
-	const admitted = admittedNativeFacts(
-		bank.userId,
-		bank.id,
-		tx,
-		"owner-export",
-	);
-	const survivors = admitted.filter(
-		(fact) =>
-			candidates.get(fact.id) === fact.text &&
-			fact.source.userId === bank.userId &&
-			fact.source.epoch === bank.epoch &&
-			fact.source.nativeAcknowledged &&
-			(fact.source.eventId === `manual:${fact.source.lineageId}` ||
-				isIndependentPhysicalSource(fact.source)),
-	);
-	if (!survivors.length) return;
-	const survivingOwners = new Map(
-		survivors.map(({ source }) => [source.id, source]),
-	);
-	const manualActions = [
-		...new Set(
-			survivors.flatMap(({ source }) =>
-				source.eventId === `manual:${source.lineageId}`
-					? [source.lineageId]
-					: [],
-			),
-		),
-	];
-	const unverified = { kind: "unverified" as const };
-	if (
-		survivors.length > 100 ||
-		survivingOwners.size > 64 ||
-		!input.learningEnabled
-	)
-		return unverified;
-	const actions = tx
-		.select()
-		.from(memoryActions)
-		.where(
-			and(
-				eq(memoryActions.userId, bank.userId),
-				eq(memoryActions.bankId, bank.id),
-				eq(memoryActions.epoch, bank.epoch),
-				inArray(memoryActions.kind, ["add", "edit"]),
-				inArray(memoryActions.id, manualActions),
-			),
-		)
-		.all();
-	const receipts = new Map(
-		actions.map((action) => [action.id, parseActionIntent(action.intentJson)]),
-	);
-	const currentOwners = new Set<string>();
-	for (const source of survivingOwners.values()) {
-		try {
-			if (source.eventId === `manual:${source.lineageId}`) {
-				const receipt = receipts.get(source.lineageId);
-				if (
-					receipt?.outcome !== "accepted" ||
-					receipt.addedSourceId !== source.id ||
-					(receipt.originConversationId ?? null) !== source.conversationId
-				)
-					continue;
-				assertMemoryActionOriginCurrent(tx, bank, receipt.originConversationId);
-			} else assertMemoryCurationSourceCurrent(tx, source, bank);
-			currentOwners.add(source.id);
-		} catch {
-			// Permission can change while the native delete is being settled.
-		}
-	}
-	const authorized = new Set(
-		survivors
-			.filter(({ source }) => currentOwners.has(source.id))
+	const accepted = acceptedFacts(tx, bank, new Map(), new Set(), mode);
+	const standing = new Set(
+		raw
+			.filter(
+				({ id, text, document_id }) =>
+					accepted.get(id)?.text === text &&
+					accepted.get(id)?.source.id === document_id,
+			)
 			.map(({ id }) => id),
 	);
-	if (!authorized.size) return;
-	const existing = readPublishedMemory(
-		bank.userId,
-		bank.id,
-		bank.generation,
-		tx,
-		"owner-export",
+	const captured = publishedEntries(tx, bank);
+	// The deleted chat may have been what replaced an Edit: that Edit holds again.
+	const holding = new Set(
+		acceptedEdits(tx, bank, accepted, captured)
+			.filter(({ replaced }) => !replaced)
+			.flatMap(({ own }) => [...own]),
 	);
-	const accepted = existing.map(snapshotObservationProof);
-	const currentSignatures = new Set(
-		accepted.map((row) => `${row.support}:${row.presentation}`),
+	const readable = captured.filter(
+		(entry) =>
+			!wasUnchecked(entry, holding) &&
+			entry.facts.every(({ id, text }) => accepted.get(id)?.text === text),
 	);
-	const uniquePriorIds = new Set(
-		uniquePublishedSupport(
-			publishedRowsForGeneration(
-				tx,
-				bank.id,
-				bank.epoch,
-				bank.previousGeneration,
-			),
-		).map(({ row }) => row.nativeId),
+	const shown = new Set(
+		readable.flatMap(({ facts }) => facts.map(({ id }) => id)),
 	);
-	const recoverable = readPublishedMemory(
-		bank.userId,
-		bank.id,
-		bank.previousGeneration,
-		tx,
-		"owner-export",
-	)
-		.map(snapshotObservationProof)
-		.filter(
-			({ id, facts, support, presentation }) =>
-				uniquePriorIds.has(id) &&
-				!currentSignatures.has(`${support}:${presentation}`) &&
-				facts.every((fact) => authorized.has(fact.id)),
-		);
-	const knownSupport = new Set(
-		[...accepted, ...recoverable].map((row) => row.support),
+	const excluded = unpublishableEvidence(tx, bank);
+	const missing = new Set(
+		[
+			...captured.flatMap(({ facts }) => facts.map(({ id }) => id)),
+			...[...holding].filter((id) => standing.has(id)),
+		].filter((id) => {
+			const source = accepted.get(id)?.source;
+			return (
+				source &&
+				!shown.has(id) &&
+				!excluded.factIds.has(id) &&
+				!excluded.sourceIds.has(source.id) &&
+				(!input.learningEnabled || isStillTheirs(tx, bank, source))
+			);
+		}),
 	);
-	// As publication shows it: an edited memory Hindsight stopped citing or
-	// reworded is still the row it was, not a difference to explain.
-	const { memories, prepared } = withAcceptedEdits(tx, bank, input.memories, {
-		excluded: { factIds: new Set(), sourceIds: new Set() },
-		mode: "owner-export",
-	});
-	const durable = durableCleanupProofs(
-		memories,
-		prepared,
-		admitted,
-		authorized,
-		receipts,
-		knownSupport,
-	);
-	const known = [...accepted, ...recoverable, ...durable];
-	const covered = new Set(
-		known.flatMap(({ facts }) => facts.map(({ id }) => id)),
-	);
-	const match =
-		[...authorized].every((id) => covered.has(id)) &&
-		matchAcceptedSnapshot(memories, admitted, known, prepared);
-	if (match && (recoverable.length || durable.length))
-		return { kind: "exact" as const, prepared: match.prepared };
-	if (match) return;
-
-	// Another withdrawal in this bank can hold the complete readback. Keep
-	// this job responsible for its own family until that source has settled.
-	const admittedIds = new Set(admitted.map(({ id }) => id));
-	const extra = input.memories.filter(
-		(fact) => fact.fact_type !== "observation" && !admittedIds.has(fact.id),
-	);
-	const owners = [...new Set(extra.flatMap((fact) => fact.document_id ?? []))];
-	if (!owners.length || owners.length > 64) return unverified;
-	const pending = tx
-		.selectDistinct({ source: memorySourceRevisions })
-		.from(memorySourceRevisions)
-		.innerJoin(
-			memoryDeliveryJobs,
-			and(
-				eq(memoryDeliveryJobs.sourceId, memorySourceRevisions.id),
-				eq(memoryDeliveryJobs.userId, bank.userId),
-				eq(memoryDeliveryJobs.bankId, bank.id),
-				eq(memoryDeliveryJobs.epoch, bank.epoch),
-				eq(memoryDeliveryJobs.kind, "source_cleanup"),
-				inArray(memoryDeliveryJobs.status, ["queued", "running"]),
-			),
-		)
-		.where(
-			and(
-				inArray(memorySourceRevisions.id, owners),
-				eq(memorySourceRevisions.userId, bank.userId),
-				eq(memorySourceRevisions.bankId, bank.id),
-				eq(memorySourceRevisions.epoch, bank.epoch),
-				eq(memorySourceRevisions.state, "revoked"),
-				eq(memorySourceRevisions.nativeAcknowledged, true),
-			),
-		)
-		.all();
-	const pendingFacts = new Map(
-		pending.map(({ source }) => [
-			source.id,
-			new Map(
-				readAcknowledgedFacts(source.acknowledgedFactsJson).map(
-					({ id, text }) => [id, text],
-				),
-			),
-		]),
-	);
-	if (
-		!extra.every(
-			(fact) =>
-				fact.document_id &&
-				pendingFacts.get(fact.document_id)?.get(fact.id) === fact.text,
-		)
-	)
-		return unverified;
-	if (
-		pending.some(
-			({ source }) =>
-				source.conversationId !== withdrawn.conversationId ||
-				source.lineageId !== withdrawn.lineageId,
-		)
-	)
-		return { kind: "waiting" as const };
-}
-
-function durableCleanupProofs(
-	memories: NativeMemory[],
-	prepared: ReadonlyMap<string, string>,
-	admitted: ReturnType<typeof admittedNativeFacts>,
-	affected: ReadonlySet<string>,
-	receipts: ReadonlyMap<string, ActionIntentRecord>,
-	knownSupport: ReadonlySet<string>,
-) {
-	const raw = new Map(
-		memories
-			.filter((fact) => fact.fact_type !== "observation")
-			.map((fact) => [fact.id, fact]),
-	);
-	const liveFacts = new Map(admitted.map((fact) => [fact.id, fact]));
-	return memories.flatMap((row) => {
-		if (row.fact_type !== "observation") return [];
-		const ids = row.source_memory_ids ?? [];
-		const source = liveFacts.get(ids[0])?.source;
-		if (
-			!source ||
-			!ids.some((id) => affected.has(id)) ||
-			new Set(ids).size !== ids.length
-		)
-			return [];
-		const candidate = receipts.get(source.lineageId);
-		const receipt =
-			candidate?.addedSourceId === source.id ? candidate : undefined;
-		const assertedAtMs = (source.explicitEditAt ?? source.assertedAt).getTime();
-		const facts: AcknowledgedFact[] = [];
-		for (const id of ids) {
-			const fact = raw.get(id);
-			const accepted = liveFacts.get(id);
-			if (
-				!fact ||
-				accepted?.source.id !== source.id ||
-				fact.document_id !== source.id ||
-				fact.text !== accepted.text
-			)
-				return [];
-			facts.push({
+	if (!missing.size) return;
+	if ([...missing].some((id) => !standing.has(id)))
+		return { kind: "unverified" };
+	// A kept row comes back by the rule that kept it, so it stays marked.
+	const page = readable.filter(({ row }) => row && !isKeptRow(row));
+	return {
+		kind: "exact",
+		memories: [
+			...raw,
+			...page.map(({ id, nativeText, facts }) => ({
 				id,
-				text: fact.text,
-				mentionedAt: fact.mentioned_at ?? null,
-				assertedAtMs,
-			});
-		}
-		const support = memorySupportFingerprint(facts);
-		if (knownSupport.has(support)) return [];
-		const presentation = memoryPresentationFingerprint(
-			prepared.get(row.id) ?? row.text,
-			row.text,
-		);
-		const timing = memoryTimingFingerprint(facts);
-		const stored =
-			receipt?.resultRows ??
-			readStoredFacts(source.acknowledgedFactsJson).flatMap(
-				({ admittedObservation }) =>
-					admittedObservation ? [admittedObservation] : [],
-			);
-		const recorded = stored.some(
-			(entry) =>
-				entry.support === support &&
-				entry.presentation === presentation &&
-				entry.timing === timing,
-		);
-		const legacyEdit =
-			!stored.length &&
-			receipt?.resultSupport === support &&
-			receipt.resultPresentation === presentation &&
-			receipt.nativeFacts?.length === facts.length &&
-			facts.every((fact) =>
-				receipt.nativeFacts?.some(
-					(record) =>
-						record.id === fact.id &&
-						record.text === fact.text &&
-						record.native_mentioned_at === fact.mentionedAt &&
-						Date.parse(record.assertion_at ?? "") === fact.assertedAtMs,
-				),
-			);
-		return recorded || legacyEdit
-			? [{ id: row.id, support, presentation, facts }]
-			: [];
-	});
+				text: nativeText,
+				fact_type: "observation",
+				source_memory_ids: facts.map(({ id }) => id),
+			})),
+		],
+		prepared: new Map(page.map(({ id, text }) => [id, text])),
+	};
 }
+
+/**
+ * Whether a source may still show its facts in this bank: its chat is there, in
+ * the same scope and unchanged. Withdrawing the rest is its own job's work;
+ * nothing brings one of its facts back meanwhile.
+ */
+function isStillTheirs(
+	tx: Tx,
+	bank: typeof memoryBanks.$inferSelect,
+	source: typeof memorySourceRevisions.$inferSelect,
+) {
+	try {
+		if (source.eventId === `manual:${source.lineageId}`)
+			assertMemoryActionOriginCurrent(tx, bank, source.conversationId);
+		else assertMemoryCurationSourceCurrent(tx, source, bank);
+		return true;
+	} catch {
+		return false;
+	}
+}
+
 export function admittedNativeFacts(
 	userId: string,
 	bankId: string,
@@ -1581,35 +1215,170 @@ export function publishedSupportRankKeys(
 	return keys;
 }
 
-/** A published row that shows a memory the person edited. */
-export interface AcceptedEditRow {
-	row: typeof memoryPublishedRows.$inferSelect;
+/** One entry as the page shows it, with the accepted facts under it. */
+export interface AcceptedEntry {
+	id: string;
+	text: string;
+	nativeText: string;
 	facts: AcknowledgedFact[];
-	/** The facts of the row the edit itself left: what has to stay shown. */
-	own: ReadonlySet<string>;
-	/** When the person last edited it: an older chat never overrules it. */
-	editedAt: number;
-	/** The row is the edit's own result, not one that other evidence joined later. */
-	exact: boolean;
+	/** The published row it is; none when it is a fact in its own accepted words. */
+	row?: typeof memoryPublishedRows.$inferSelect;
 }
 
 /**
- * The current generation's rows that show an edited memory, every fact still
- * accepted, unchanged and not revoked: the edit's own result, and a row that
- * Hindsight later joined it with. The joined row stays protected, or the second
- * late chat to reach it would overrule the edit unchecked.
+ * A memory the person edited. What protects it is the accepted Edit itself and
+ * the facts that Edit left, for as long as those stand: never what the last
+ * generation happened to show, which a deletion, a resend or another chat's
+ * publication changes.
  */
-function acceptedEditRows(
+export interface AcceptedEdit {
+	actionId: string;
+	/** When the person edited it: what was said before never overrules it. */
+	editedAt: number;
+	/** The facts the edit left. A later Edit or Remove of one takes it out. */
+	own: ReadonlySet<string>;
+	/** What stands for it now: the page's entries that rest on `own`, else its own words. */
+	entries: AcceptedEntry[];
+}
+
+type AcceptedFact = AcknowledgedFact & {
+	source: typeof memorySourceRevisions.$inferSelect;
+	/** When the person said it; an unchanged resend keeps the date it repeats. */
+	saidAt: number;
+};
+
+/** A fact as the person reads it: Hindsight's extraction adds labels after " | ". */
+const factWords = ({ text }: { text: string }) => text.split(" | ")[0].trim();
+
+/** Whether publication kept a row that Hindsight itself does not show (`acceptedView`). */
+export function isKeptRow(
+	row: Pick<typeof memoryPublishedRows.$inferSelect, "sourceFingerprintsJson">,
+) {
+	return readStoredFacts(row.sourceFingerprintsJson).some(({ kept }) => kept);
+}
+
+/**
+ * The page as the current generation shows it, the entries that say least
+ * first: when several could stand for a fact, the one that repeats least does,
+ * and always the same one.
+ */
+function publishedEntries(
 	tx: Tx,
 	bank: typeof memoryBanks.$inferSelect,
-	mode: "memory" | "owner-export" = "memory",
-): AcceptedEditRow[] {
-	if (!bank.generation) return [];
-	const edits = tx
-		.select({
-			createdAt: memoryActions.createdAt,
-			intentJson: memoryActions.intentJson,
-		})
+): AcceptedEntry[] {
+	return (
+		bank.generation
+			? publishedRowsForGeneration(tx, bank.id, bank.epoch, bank.generation)
+			: []
+	)
+		.map((row) => ({
+			id: row.nativeId,
+			text: row.text,
+			nativeText: row.nativeText,
+			facts: readAcknowledgedFacts(row.sourceFingerprintsJson),
+			row,
+		}))
+		.sort((a, b) => a.facts.length - b.facts.length || (a.id < b.id ? -1 : 1));
+}
+
+/**
+ * Whether a row was shown while a newer chat replaced an Edit that holds again
+ * now (`holding`, the facts such Edits left): what it says of that Edit was
+ * never checked, so it is not an accepted entry any more.
+ */
+function wasUnchecked({ row }: AcceptedEntry, holding: ReadonlySet<string>) {
+	return readStoredFacts(row?.sourceFingerprintsJson ?? "[]").some(
+		({ id, replaced }) => replaced && holding.has(id),
+	);
+}
+
+/** The accepted, unrevoked facts, and those of the sources a publication takes in now. */
+function acceptedFacts(
+	tx: Tx,
+	bank: typeof memoryBanks.$inferSelect,
+	raw: ReadonlyMap<string, NativeMemory>,
+	stagedSourceIds: ReadonlySet<string>,
+	mode?: "memory" | "owner-export",
+) {
+	const facts = new Map<string, AcceptedFact>();
+	for (const { source, ...fact } of admittedNativeFacts(
+		bank.userId,
+		bank.id,
+		tx,
+		mode,
+	))
+		facts.set(fact.id, {
+			...fact,
+			source,
+			saidAt: memorySaidAt(tx, source).getTime(),
+		});
+	if (!stagedSourceIds.size) return facts;
+	const revoked = tx
+		.select()
+		.from(memoryRevocations)
+		.where(eq(memoryRevocations.bankId, bank.id))
+		.all();
+	for (const source of tx
+		.select()
+		.from(memorySourceRevisions)
+		.where(
+			and(
+				eq(memorySourceRevisions.bankId, bank.id),
+				inArray(memorySourceRevisions.id, [...stagedSourceIds]),
+				not(inArray(memorySourceRevisions.state, ["accepted", "revoked"])),
+			),
+		)
+		.all()) {
+		const acknowledged = readAcknowledgedFacts(source.acknowledgedFactsJson);
+		// Before its publication, only Hindsight says what a chat became.
+		const own = acknowledged.length
+			? acknowledged
+			: [...raw.values()].filter((fact) => fact.document_id === source.id);
+		for (const { id, text } of own)
+			if (
+				!revoked.some(
+					(row) =>
+						row.sourceId === source.id ||
+						(row.nativeFactId === id &&
+							(row.nativeTextHash === null ||
+								row.nativeTextHash === memoryTextHash(text))),
+				)
+			)
+				facts.set(id, {
+					id,
+					text,
+					source,
+					saidAt: memorySaidAt(tx, source).getTime(),
+				});
+	}
+	return facts;
+}
+
+/** The accepted Edits that still hold, each with the accepted facts it left. */
+function acceptedEdits(
+	tx: Tx,
+	bank: typeof memoryBanks.$inferSelect,
+	accepted: ReadonlyMap<string, AcceptedFact>,
+	rows: AcceptedEntry[],
+) {
+	const standing = tx
+		.select()
+		.from(memorySourceRevisions)
+		.where(
+			and(
+				eq(memorySourceRevisions.bankId, bank.id),
+				eq(memorySourceRevisions.epoch, bank.epoch),
+				not(eq(memorySourceRevisions.state, "revoked")),
+			),
+		)
+		.all();
+	/** Whether a chat was not deleted; one sent again unchanged stands in the resend. */
+	const stands = (id: string) =>
+		standing.some(
+			(source) => source.id === id || repeatsSource(tx, source, id),
+		);
+	return tx
+		.select()
 		.from(memoryActions)
 		.where(
 			and(
@@ -1620,71 +1389,36 @@ function acceptedEditRows(
 				sql`json_extract(${memoryActions.intentJson}, '$.outcome') = 'accepted'`,
 			),
 		)
-		.all();
-	if (!edits.length) return [];
-	const admitted = new Map(
-		admittedNativeFacts(bank.userId, bank.id, tx, mode).map((fact) => [
-			fact.id,
-			fact,
-		]),
-	);
-	const exact = new Set(
-		acceptedEditPresentations(tx, bank).map(({ row }) => row.id),
-	);
-	const marks = edits.map(({ createdAt, intentJson }) => {
-		const intent = parseActionIntent(intentJson);
-		const added = [...admitted.values()].filter(
-			({ source }) => source.id === intent.addedSourceId,
-		);
-		return {
-			editedAt: createdAt.getTime(),
-			support: intent.resultSupport,
-			facts: new Map(
-				(added.length
-					? added
-					: (intent.proposal ?? []).filter(({ text }) => text.trim())
-				).map(({ id, text }) => [id, text]),
-			),
-		};
-	});
-	return publishedRowsForGeneration(
-		tx,
-		bank.id,
-		bank.epoch,
-		bank.generation,
-	).flatMap((row) => {
-		const facts = readAcknowledgedFacts(row.sourceFingerprintsJson);
-		if (
-			!facts.length ||
-			facts.some((fact) => admitted.get(fact.id)?.text !== fact.text)
-		)
-			return [];
-		const own = new Set<string>();
-		const dates: number[] = [];
-		const result = exact.has(row.id);
-		const support = memorySupportFingerprint(facts);
-		for (const mark of marks) {
-			const held = facts.filter(
-				(fact) => mark.facts.get(fact.id) === fact.text,
+		.all()
+		.map((action) => {
+			const intent = parseActionIntent(action.intentJson);
+			const before = new Map(intent.facts.map(({ id, text }) => [id, text]));
+			const left = (intent.proposal ?? []).filter(({ text }) => text.trim());
+			const added = [...accepted.values()].filter(
+				(fact) => fact.source.id === intent.addedSourceId,
 			);
-			for (const { id } of held) own.add(id);
-			if (held.length || (result && mark.support === support))
-				dates.push(mark.editedAt);
-		}
-		if (!own.size && !result) return [];
-		return [
-			{
-				row,
-				facts,
-				own: own.size ? own : new Set(facts.map(({ id }) => id)),
-				editedAt: Math.max(
-					...dates,
-					...(result ? [row.updatedAt.getTime()] : []),
+			let facts: Array<{ id: string; text: string }> = added.length
+				? [...added, ...left.filter(({ id, text }) => before.get(id) !== text)]
+				: left;
+			// An edit recorded before its facts were: the entry it is known by.
+			if (!facts.length)
+				facts =
+					rows.find(
+						(row) =>
+							memorySupportFingerprint(row.facts) === intent.resultSupport,
+					)?.facts ?? [];
+			return {
+				actionId: action.id,
+				editedAt: action.createdAt.getTime(),
+				own: new Set(
+					facts.flatMap(({ id, text }) =>
+						accepted.get(id)?.text === text ? [id] : [],
+					),
 				),
-				exact: result,
-			},
-		];
-	});
+				/** A newer chat its check found to replace it, while that chat stands. */
+				replaced: (intent.supersededBySourceIds ?? []).some(stands),
+			};
+		});
 }
 
 /**
@@ -1717,208 +1451,323 @@ function soleObservations(
 	return found;
 }
 
+/** What an arriving chat or note's own facts turned one observation into. */
+export interface CuratedChange {
+	observation: NativeMemory;
+	text: string;
+	facts: NativeMemory[];
+	/** The edited memories this observation would change. */
+	edits: AcceptedEdit[];
+	/** One of them was edited after the arriving chat was said. */
+	late: boolean;
+	/** Hindsight also put in something older that the page showed apart from the edit. */
+	mixed: boolean;
+}
+
 /**
- * Hindsight's snapshot as publication shows it, with every memory the person
- * edited still in it. Hindsight decides how it groups and words its
- * observations, and a chat that has nothing to do with an edit cannot answer
- * for that, so:
+ * Hindsight's snapshot as publication shows it. Hindsight decides how it
+ * groups and words its observations, and nobody checks that; two rules hold
+ * whatever it did.
  *
- * - an edit reworded over exactly its own evidence keeps the accepted words;
- * - an edit no shown observation rests on any more, its facts unchanged in
- *   Hindsight, stays as the row it was. Otherwise a deletion, or an older chat
- *   refused for contradicting it, would take the edit off the page.
+ * What rests on an edited memory (`AcceptedEdit`) is shown only as it was
+ * accepted. Over the same evidence the accepted words stay. An observation
+ * that brings in anything said before the edit is left out: Hindsight may
+ * have worded it by the older value. What an arriving source changes is listed
+ * (`changes`) and needs its check; only what was said after the edit may join
+ * it unchecked later.
  *
- * Both rest on nothing but the row's own facts, which publication checks like
- * any other observation's.
+ * What our own rules take off the page does not take accepted facts with it:
+ * an observation left out here, or because it rests on something excluded,
+ * and an entry whose other facts were withdrawn. Such a fact, and every fact
+ * an edit left, is shown again unless an observation still shows it: as the
+ * entry it was, or in its own accepted words. A kept row stays until
+ * Hindsight shows its facts again or they are withdrawn. A fact Hindsight
+ * itself shows nowhere, with no rule of ours in play, stays off the page.
  */
-export function withAcceptedEdits(
+export function acceptedView(
 	tx: Tx,
 	bank: typeof memoryBanks.$inferSelect,
 	live: NativeMemory[],
 	options: {
 		prepared?: ReadonlyMap<string, string>;
 		excluded?: ReturnType<typeof excludedNativeEvidence>;
-		/** Rows a newer chat replaced, as its check found (`NewAssertionReview`). */
-		superseded?: ReadonlySet<string>;
-		/** Sources whose own change is being published or checked: their rows are not kept. */
-		changedSourceIds?: ReadonlySet<string>;
+		/** Sources this publication accepts, or a check reads as if it did. */
+		stagedSourceIds?: ReadonlySet<string>;
+		/** A check of their own judged what those sources change. */
+		stagedChecked?: boolean;
+		/** What the check of an arriving source decided. */
+		review?: Pick<NewAssertionReview, "replacedActionIds" | "setAside">;
 		mode?: "memory" | "owner-export";
 	} = {},
 ) {
 	const excluded = options.excluded ?? excludedNativeEvidence(tx, bank);
-	let memories = withoutExcludedEvidence(live, excluded);
-	const prepared = new Map(options.prepared ?? prepareNativeSnapshot(memories));
-	/** Kept rows that no observation of Hindsight's cites, not even one left out. */
-	const uncited: AcceptedEditRow[] = [];
-	/** Edits' own results whose facts Hindsight itself no longer holds unchanged. */
-	const lost: AcceptedEditRow[] = [];
-	const view = () => ({ memories, prepared, uncited, lost });
-	const rows = acceptedEditRows(tx, bank, options.mode);
-	if (!rows.length || !bank.generation) return view();
-	const owners = new Map(
-		admittedNativeFacts(bank.userId, bank.id, tx, options.mode).map((fact) => [
-			fact.id,
-			fact.source.id,
-		]),
-	);
-	// A row resting on what a refused item left out is left out with it.
-	const kept = rows.filter(
-		({ row, facts }) =>
-			!options.superseded?.has(row.id) &&
-			!facts.some(({ id }) => {
-				const owner = owners.get(id) ?? "";
-				return (
-					excluded.factIds.has(id) ||
-					excluded.sourceIds.has(owner) ||
-					options.changedSourceIds?.has(owner)
-				);
-			}),
-	);
+	const staged = options.stagedSourceIds ?? new Set<string>();
+	const included = withoutExcludedEvidence(live, excluded);
+	const prepared = new Map(options.prepared ?? prepareNativeSnapshot(included));
 	const raw = new Map(
-		memories.filter((m) => m.fact_type !== "observation").map((m) => [m.id, m]),
+		included.filter((m) => m.fact_type !== "observation").map((m) => [m.id, m]),
 	);
-	const intact = ({ facts }: AcceptedEditRow) =>
-		facts.every((fact) => {
-			const current = raw.get(fact.id);
+	const accepted = acceptedFacts(tx, bank, raw, staged, options.mode);
+	/** Accepted, not left out, and in Hindsight exactly as it was accepted. */
+	const stands = (id: string, text = accepted.get(id)?.text) =>
+		text !== undefined &&
+		accepted.get(id)?.text === text &&
+		raw.get(id)?.text === text &&
+		raw.get(id)?.document_id === accepted.get(id)?.source.id;
+	const published = publishedEntries(tx, bank);
+	const intact = ({ facts }: AcceptedEntry) =>
+		facts.length > 0 && facts.every(({ id, text }) => stands(id, text));
+	const inOwnWords = (id: string): AcceptedEntry[] => {
+		const fact = accepted.get(id);
+		if (!fact) return [];
+		const text = factWords(fact);
+		return [{ id: `stated:${id}`, text, nativeText: text, facts: [fact] }];
+	};
+
+	/** Edits the page shows whose facts Hindsight no longer holds as accepted. */
+	const lost: AcceptedEdit[] = [];
+	const edits: AcceptedEdit[] = [];
+	const everyEdit = acceptedEdits(tx, bank, accepted, published);
+	const holdingEdits = everyEdit.filter(
+		({ actionId, replaced }) =>
+			!replaced && !options.review?.replacedActionIds.has(actionId),
+	);
+	const holding = new Set(holdingEdits.flatMap(({ own }) => [...own]));
+	const replacedFacts = new Set(
+		everyEdit.flatMap(({ own }) => [...own]).filter((id) => !holding.has(id)),
+	);
+	const rows = published.filter((entry) => !wasUnchecked(entry, holding));
+	for (const { replaced: _, ...edit } of holdingEdits) {
+		const shown = rows.filter(({ facts }) =>
+			facts.some(({ id }) => edit.own.has(id)),
+		);
+		const gone = [...edit.own].filter((id) => {
+			const owner = accepted.get(id)?.source.id ?? "";
 			return (
-				current?.text === fact.text &&
-				current.document_id === owners.get(fact.id)
+				!stands(id) &&
+				!excluded.factIds.has(id) &&
+				!excluded.sourceIds.has(owner) &&
+				!staged.has(owner)
 			);
 		});
-	const keptRows = new Set(kept.map(({ row }) => row.id));
+		if (
+			gone.length &&
+			shown.some(({ facts }) => facts.every(({ id }) => edit.own.has(id)))
+		)
+			lost.push({ ...edit, entries: shown });
+		const own = new Set([...edit.own].filter((id) => stands(id)));
+		if (!own.size) continue;
+		const entries = shown.filter(intact);
+		edits.push({
+			...edit,
+			own,
+			entries: entries.length ? entries : [...own].flatMap(inOwnWords),
+		});
+	}
+
+	const editRows = new Set(edits.flatMap(({ entries }) => entries));
 	const reworded = soleObservations(
-		kept.filter(intact).map(({ row }) => row),
-		publishedRowsForGeneration(tx, bank.id, bank.epoch, bank.generation).filter(
-			(row) => !keptRows.has(row.id),
+		[...editRows].flatMap(({ row }) => (row ? [row] : [])),
+		rows.flatMap((entry) =>
+			entry.row && !editRows.has(entry) ? [entry.row] : [],
 		),
-		memories,
+		included,
 		raw,
 	);
-	memories = memories.map((memory) => {
-		const row = reworded.get(memory.id);
-		if (!row) return memory;
-		prepared.set(memory.id, row.text);
-		return { ...memory, text: row.nativeText };
-	});
-	const citedBy = (snapshot: NativeMemory[]) =>
-		new Set(
-			snapshot.flatMap((memory) =>
-				memory.fact_type === "observation"
-					? (memory.source_memory_ids ?? [])
-					: [],
-			),
-		);
-	const shown = citedBy(memories);
-	const anywhere = citedBy(live);
-	const taken = new Set(live.map(({ id }) => id));
-	for (const edit of kept) {
-		if ([...edit.own].every((id) => shown.has(id))) continue;
-		if (!intact(edit)) {
-			if (edit.exact) lost.push(edit);
-			continue;
-		}
-		const { row, facts } = edit;
-		const id = taken.has(row.nativeId) ? row.id : row.nativeId;
-		taken.add(id);
-		prepared.set(id, row.text);
-		memories = [
-			...memories,
-			{
-				id,
-				text: row.nativeText,
-				fact_type: "observation",
-				source_memory_ids: facts.map((fact) => fact.id),
-			},
-		];
-		if (![...edit.own].every((factId) => anywhere.has(factId)))
-			uncited.push(edit);
-	}
-	return view();
-}
+	const incoming = options.stagedChecked
+		? new Set<string>()
+		: sayingSomethingNew(tx, staged);
+	const changes: CuratedChange[] = [];
+	const shown = new Set<string>();
+	/** Facts an observation or an entry stopped showing by a rule of ours. */
+	const takenOff = new Set<string>();
+	const kept = new Set<string>();
+	const cited = new Set(
+		live.flatMap((memory) => memory.source_memory_ids ?? []),
+	);
+	const visible = new Set(included.map(({ id }) => id));
+	for (const memory of live)
+		if (memory.fact_type === "observation" && !visible.has(memory.id))
+			for (const id of memory.source_memory_ids ?? []) takenOff.add(id);
+	for (const entry of published)
+		if (
+			!rows.includes(entry) ||
+			(entry.row && isKeptRow(entry.row)) ||
+			!intact(entry)
+		)
+			for (const { id } of entry.facts) takenOff.add(id);
 
-export interface CuratedChange {
-	observation: NativeMemory;
-	text: string;
-	facts: NativeMemory[];
-	/** The rows showing an edited memory that this observation would change. */
-	previous: AcceptedEditRow[];
-	/** One of them was edited after the arriving chat was said. */
-	late: boolean;
+	const memories = included.flatMap((memory) => {
+		if (memory.fact_type !== "observation") return [memory];
+		const ids = memory.source_memory_ids ?? [];
+		const keep = (observation = memory) => {
+			for (const id of ids) shown.add(id);
+			return [observation];
+		};
+		const leaveOut = () => {
+			for (const id of ids) takenOff.add(id);
+			return [];
+		};
+		const same = reworded.get(memory.id);
+		if (same) {
+			prepared.set(memory.id, same.text);
+			return keep({ ...memory, text: same.nativeText });
+		}
+		const facts = ids.flatMap((id) => raw.get(id) ?? []);
+		const holds = (sourceIds: ReadonlySet<string>) =>
+			facts.some((fact) => sourceIds.has(fact.document_id ?? ""));
+		if (options.stagedChecked && holds(staged)) return keep();
+		const text = prepared.get(memory.id) ?? memory.text;
+		const touched = edits.filter(
+			({ own, entries }) =>
+				ids.some((id) => own.has(id)) &&
+				!entries.some(
+					(entry) => entry.text === text && entry.nativeText === memory.text,
+				),
+		);
+		const older = ({ own, editedAt }: AcceptedEdit) =>
+			ids.filter(
+				(id) =>
+					!own.has(id) && (accepted.get(id)?.saidAt ?? Infinity) <= editedAt,
+			);
+		const isIncoming = (id: string) =>
+			incoming.has(raw.get(id)?.document_id ?? "");
+		if (!holds(incoming))
+			return touched.some((edit) => older(edit).length) ? leaveOut() : keep();
+		const change: CuratedChange = {
+			observation: memory,
+			text,
+			facts,
+			edits: touched,
+			late: touched.some((edit) => older(edit).some(isIncoming)),
+			mixed: touched.some((edit) =>
+				older(edit).some(
+					(id) =>
+						!isIncoming(id) &&
+						!edit.entries.some((entry) =>
+							entry.facts.some((fact) => fact.id === id),
+						),
+				),
+			),
+		};
+		if (options.review?.setAside.has(curatedChangeProof(bank, change)))
+			return leaveOut();
+		changes.push(change);
+		return keep();
+	});
+
+	const taken = new Set(live.map(({ id }) => id));
+	const show = (entry: AcceptedEntry) => {
+		const id = entry.row && taken.has(entry.id) ? entry.row.id : entry.id;
+		if (taken.has(id)) return;
+		taken.add(id);
+		kept.add(id);
+		prepared.set(id, entry.text);
+		memories.push({
+			id,
+			text: entry.nativeText,
+			fact_type: "observation",
+			source_memory_ids: entry.facts.map((fact) => fact.id),
+		});
+		for (const fact of entry.facts) shown.add(fact.id);
+	};
+	/** Edits no observation of Hindsight's rests on, not even one left out. */
+	const uncited = edits.filter(({ own }) =>
+		[...own].some((id) => !cited.has(id)),
+	);
+	/** Edits whose accepted entry Hindsight now rests on the newer chat alone, by Edit. */
+	const supersededBy = new Map<string, string[]>();
+	for (const { actionId, editedAt, own, entries } of edits)
+		for (const entry of entries) {
+			if (!entry.facts.some(({ id }) => own.has(id) && !shown.has(id)))
+				continue;
+			const rest = entry.facts.filter(({ id }) => !own.has(id));
+			const newer = memories.find(
+				({ id, fact_type, source_memory_ids: ids = [] }) =>
+					fact_type === "observation" &&
+					prepared.get(id) === entry.text &&
+					ids.length > 0 &&
+					ids.every(
+						(id) =>
+							rest.some((fact) => fact.id === id) &&
+							(accepted.get(id)?.saidAt ?? 0) > editedAt,
+					),
+			);
+			if (newer) {
+				for (const id of own) replacedFacts.add(id);
+				supersededBy.set(
+					actionId,
+					(newer.source_memory_ids ?? []).flatMap(
+						(id) => accepted.get(id)?.source.id ?? [],
+					),
+				);
+			} else show(entry);
+		}
+	const returns = (id: string) => {
+		const fact = accepted.get(id);
+		return (
+			!!fact &&
+			stands(id) &&
+			!shown.has(id) &&
+			!replacedFacts.has(id) &&
+			isStillTheirs(tx, bank, fact.source)
+		);
+	};
+	for (const entry of rows)
+		if (
+			intact(entry) &&
+			entry.facts.every(({ id }) => takenOff.has(id) && returns(id))
+		)
+			show(entry);
+	for (const id of new Set([
+		...edits.flatMap(({ own }) => [...own]),
+		...takenOff,
+	]))
+		if (returns(id)) for (const entry of inOwnWords(id)) show(entry);
+	return {
+		memories,
+		prepared,
+		kept,
+		replacedFacts,
+		supersededBy,
+		changes,
+		uncited,
+		lost,
+	};
 }
 
 /**
- * The observations that hold a fact of an arriving source, and what each would
- * change of the memories the person edited. An observation without such a fact
- * only regroups what was already accepted: the edit changed the facts
- * themselves, so it needs no check and is not listed.
+ * Of `sourceIds`, those that say something new. A message sent again unchanged
+ * was accepted before, and a repair's replacement (`dependency:`) only repeats
+ * an accepted chat.
  */
-export function curatedObservationChanges(
-	tx: Tx,
-	bank: typeof memoryBanks.$inferSelect,
-	/** The snapshot as publication shows it (`withAcceptedEdits`). */
-	view: Pick<ReturnType<typeof withAcceptedEdits>, "memories" | "prepared">,
-	incomingSourceIds: ReadonlySet<string>,
-): CuratedChange[] {
-	if (!incomingSourceIds.size) return [];
-	const rows = acceptedEditRows(tx, bank);
-	const saidAt = new Map(
+function sayingSomethingNew(tx: Tx, sourceIds: ReadonlySet<string>) {
+	if (!sourceIds.size) return new Set<string>();
+	return new Set(
 		tx
 			.select()
 			.from(memorySourceRevisions)
-			.where(inArray(memorySourceRevisions.id, [...incomingSourceIds]))
+			.where(inArray(memorySourceRevisions.id, [...sourceIds]))
 			.all()
-			.map((source) => [
-				source.id,
-				(source.explicitEditAt ?? source.assertedAt).getTime(),
-			]),
+			.flatMap((source) =>
+				source.acceptedGeneration || source.eventId.startsWith("dependency:")
+					? []
+					: [source.id],
+			),
 	);
-	const raw = new Map(
-		view.memories
-			.filter((m) => m.fact_type !== "observation")
-			.map((m) => [m.id, m]),
-	);
-	return view.memories.flatMap((observation) => {
-		if (observation.fact_type !== "observation") return [];
-		const facts = (observation.source_memory_ids ?? []).flatMap((id) => {
-			const fact = raw.get(id);
-			return fact ? [fact] : [];
-		});
-		const said = facts.flatMap((fact) =>
-			fact.document_id && incomingSourceIds.has(fact.document_id)
-				? [saidAt.get(fact.document_id) ?? 0]
-				: [],
-		);
-		if (!said.length) return [];
-		const text = view.prepared.get(observation.id) ?? observation.text;
-		const cited = new Map(facts.map((fact) => [fact.id, fact.text]));
-		const isLate = ({ editedAt }: AcceptedEditRow) =>
-			said.some((at) => at <= editedAt);
-		const previous = rows.filter((edit) => {
-			const { row, facts: held, own, exact } = edit;
-			if (row.text === text && row.nativeText === observation.text)
-				return false;
-			// A row other evidence joined is guarded only from an older chat, and
-			// only for what the edit itself left: newer words may move on from it.
-			return exact
-				? row.nativeId === observation.id ||
-						held.some((fact) => cited.get(fact.id) === fact.text)
-				: isLate(edit) && [...own].some((id) => cited.has(id));
-		});
-		return [
-			{ observation, text, facts, previous, late: previous.some(isLate) },
-		];
-	});
 }
 
 /** What a check of `change` judged, so publication can tell it is the same. */
 export function curatedChangeProof(
-	generation: string | null,
-	{ observation, text, facts, previous }: CuratedChange,
+	bank: Pick<typeof memoryBanks.$inferSelect, "generation">,
+	{ observation, text, facts, edits }: CuratedChange,
 ) {
 	return memoryTextHash(
 		JSON.stringify({
-			generation,
-			previous: previous.map(({ row }) => row.id).sort(),
+			generation: bank.generation,
+			previous: edits
+				.flatMap(({ entries }) => entries.map((entry) => entry.id))
+				.sort(),
 			id: observation.id,
 			text,
 			nativeText: observation.text,
@@ -1937,8 +1786,37 @@ export interface NewAssertionReview {
 	sourceId: string;
 	/** The changes that passed their check (`curatedChangeProof`). */
 	proofs: ReadonlySet<string>;
-	/** The rows of the current generation the check found replaced. */
-	superseded: ReadonlySet<string>;
+	/** The changes left out instead: the arriving chat did not cause them. */
+	setAside: ReadonlySet<string>;
+	/** The Edits the arriving chat replaced, recorded with its publication. */
+	replacedActionIds: ReadonlySet<string>;
+}
+
+/** An Edit a newer chat replaced stays replaced for as long as that chat stands. */
+function recordReplacedEdits(
+	tx: Tx,
+	replaced: ReadonlyMap<string, readonly string[]>,
+) {
+	for (const [actionId, sourceIds] of replaced) {
+		const action = tx
+			.select()
+			.from(memoryActions)
+			.where(eq(memoryActions.id, actionId))
+			.get();
+		if (!action) continue;
+		const intent = parseActionIntent(action.intentJson);
+		tx.update(memoryActions)
+			.set({
+				intentJson: JSON.stringify({
+					...intent,
+					supersededBySourceIds: [
+						...new Set([...(intent.supersededBySourceIds ?? []), ...sourceIds]),
+					],
+				} satisfies ActionIntentRecord),
+			})
+			.where(eq(memoryActions.id, actionId))
+			.run();
+	}
 }
 
 /** Called only inside the engine's fenced synchronous write. Capturing all pages happens before this transaction. */
@@ -2243,7 +2121,7 @@ export function publishNativeSnapshot(
 		expectedRevision: number;
 		memories: NativeMemory[];
 		sourceIds?: string[];
-		prepared?: Map<string, string>;
+		prepared?: ReadonlyMap<string, string>;
 		checkedActionIds?: string[];
 		verifiedCuratedChanges?: boolean;
 		verifiedCuratedDiff?: NewAssertionReview;
@@ -2271,13 +2149,12 @@ export function publishNativeSnapshot(
 	assertCurationPublication(tx, bank.id, bank.epoch, input);
 	// A refused item is left out for good instead of holding the bank, and a
 	// memory the person edited stays shown whatever Hindsight did around it.
-	const view = withAcceptedEdits(tx, bank, input.memories, {
+	const view = acceptedView(tx, bank, input.memories, {
 		prepared: snapshot,
 		excluded: unpublishableEvidence(tx, bank, input.ownActionId),
-		superseded: input.verifiedCuratedDiff?.superseded,
-		changedSourceIds: input.verifiedCuratedChanges
-			? new Set(input.sourceIds)
-			: undefined,
+		stagedSourceIds: new Set(input.sourceIds),
+		stagedChecked: input.verifiedCuratedChanges,
+		review: input.verifiedCuratedDiff,
 	});
 	const { memories, prepared } = view;
 	const sources = tx
@@ -2442,20 +2319,11 @@ export function publishNativeSnapshot(
 	if (
 		!input.verifiedCuratedChanges &&
 		(view.lost.length ||
-			curatedObservationChanges(
-				tx,
-				bank,
-				view,
-				new Set(
-					sources
-						.filter((source) => source.state === "staged")
-						.map((source) => source.id),
-				),
-			).some(
+			view.changes.some(
 				(change) =>
-					change.previous.length &&
+					change.edits.length &&
 					!input.verifiedCuratedDiff?.proofs.has(
-						curatedChangeProof(bank.generation, change),
+						curatedChangeProof(bank, change),
 					),
 			))
 	)
@@ -2552,20 +2420,53 @@ export function publishNativeSnapshot(
 						text: acknowledged.get(id)?.text,
 						mentionedAt: raw.get(id)?.mentioned_at ?? null,
 						assertedAtMs: dates[index],
+						...(view.kept.has(observation.id) && { kept: true }),
+						...(view.replacedFacts.has(id) && { replaced: true }),
 					})),
 				),
 				updatedAt: new Date(Math.max(...dates)),
 			})
 			.run();
 	}
-	recordIndependentSourceObservations(
+	const { sourceId, replacedActionIds } = input.verifiedCuratedDiff ?? {};
+	recordReplacedEdits(
 		tx,
-		bank,
-		generation,
-		sources,
-		acknowledged,
-		raw,
+		new Map([
+			...view.supersededBy,
+			...[...(replacedActionIds ?? [])].map(
+				(id) => [id, sourceId ? [sourceId] : []] as const,
+			),
+		]),
 	);
+	// A message withdrawn only until its resend is delivered was accepted here
+	// too: the resend proves what it carries by this generation, however many
+	// other chats publish before it.
+	const resending = bank.generation
+		? tx
+				.select()
+				.from(memorySourceRevisions)
+				.where(
+					and(
+						eq(memorySourceRevisions.userId, input.userId),
+						eq(memorySourceRevisions.bankId, bank.id),
+						eq(memorySourceRevisions.epoch, bank.epoch),
+						eq(memorySourceRevisions.state, "revoked"),
+						eq(memorySourceRevisions.acceptedGeneration, bank.generation),
+					),
+				)
+				.all()
+				.filter(isEditResendWithdrawal)
+		: [];
+	if (resending.length)
+		tx.update(memorySourceRevisions)
+			.set({ acceptedGeneration: generation })
+			.where(
+				inArray(
+					memorySourceRevisions.id,
+					resending.map(({ id }) => id),
+				),
+			)
+			.run();
 	tx.update(memorySourceRevisions)
 		.set({ state: "accepted", acceptedGeneration: generation })
 		.where(

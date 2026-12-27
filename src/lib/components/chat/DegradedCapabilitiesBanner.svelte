@@ -3,8 +3,11 @@
 // server reports degraded tool backends. Polls /api/system/capabilities on
 // mount and every DEGRADED_CAPABILITIES_POLL_MS; dismissal is session-scoped
 // and keyed by the set of degraded tools so a new outage re-shows the banner.
+// A second band of the same kind says when nobody's Memory learns or somebody's
+// needs attention: one message at a time, shared with Administration's menu
+// (stores/memory-attention.ts) and read at most once per poll, not on every mount.
 
-import { TriangleAlert } from "@lucide/svelte";
+import { Brain, TriangleAlert } from "@lucide/svelte";
 import { onMount } from "svelte";
 import { t } from "$lib/i18n";
 import Notice from "$lib/components/ui/Notice.svelte";
@@ -18,7 +21,13 @@ import {
 	degradedToolLabels,
 	dismissDegradedBanner,
 	isDegradedBannerDismissed,
+	MEMORY_TROUBLE_WORDS,
 } from "$lib/client/degraded-capabilities";
+import {
+	checkMemoryAttention,
+	dismissMemoryTrouble,
+	memoryBand,
+} from "$lib/stores/memory-attention";
 
 let {
 	isAdmin = false,
@@ -61,9 +70,11 @@ function dismiss() {
 onMount(() => {
 	if (!isAdmin) return;
 	void refresh();
+	void checkMemoryAttention();
 	if (pollMs <= 0) return;
 	const timer = setInterval(() => {
 		void refresh();
+		void checkMemoryAttention({ force: true });
 	}, pollMs);
 	return () => clearInterval(timer);
 });
@@ -85,6 +96,30 @@ onMount(() => {
 			{#snippet action()}
 				<a class="btn-secondary btn-sm" href="/settings?section=tool-health" data-testid="degraded-capabilities-admin-link">
 					{$t('chat.degradedBanner.adminLink')}
+				</a>
+			{/snippet}
+		</Notice>
+	</div>
+{/if}
+
+{#if isAdmin && $memoryBand}
+	{@const trouble = $memoryBand}
+	{@const words = MEMORY_TROUBLE_WORDS[trouble.kind]}
+	<div class:chat-health={variant === 'card'}>
+		<Notice
+			shape="band"
+			hideDescriptionWhenNarrow={trouble.kind === 'accounts'}
+			tone="warning"
+			role="status"
+			title={$t(words.title, { count: trouble.count })}
+			text={$t(words.text)}
+			close={{ label: $t('chat.degradedBanner.dismiss'), onclick: () => dismissMemoryTrouble(trouble) }}
+			testId="memory-attention-band"
+		>
+			{#snippet icon()}<Brain size={18} aria-hidden="true" />{/snippet}
+			{#snippet action()}
+				<a class="btn-secondary btn-sm" href="/admin#memory" data-testid="memory-attention-link">
+					{$t('chat.memoryBand.link')}
 				</a>
 			{/snippet}
 		</Notice>

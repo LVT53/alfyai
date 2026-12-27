@@ -46,9 +46,13 @@ export interface ActionIntentRecord {
 	resultSupport?: string;
 	resultPresentation?: string;
 	resultOriginSourceIds?: string[];
-	resultRows?: Array<{ support: string; presentation: string; timing: string }>;
 	previousResultActionId?: string;
 	addedSourceId?: string;
+	/**
+	 * An accepted Edit: the newer chats whose check found that they replaced it.
+	 * It stops being protected while one of them stands (`acceptedView`).
+	 */
+	supersededBySourceIds?: string[];
 	nativeFacts?: EditedFact[];
 	/** A possibly submitted, one-time targeted consolidation retry. */
 	observationResetFactId?: string;
@@ -151,6 +155,9 @@ export function parseActionIntent(json: string | null): ActionIntentRecord {
 		(value.familyFactIds !== undefined &&
 			(!Array.isArray(value.familyFactIds) ||
 				value.familyFactIds.some((id) => typeof id !== "string"))) ||
+		(value.supersededBySourceIds !== undefined &&
+			(!Array.isArray(value.supersededBySourceIds) ||
+				value.supersededBySourceIds.some((id) => typeof id !== "string"))) ||
 		(value.excludedFactIds !== undefined &&
 			(!Array.isArray(value.excludedFactIds) ||
 				value.excludedFactIds.some((id) => typeof id !== "string"))) ||

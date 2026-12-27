@@ -1,12 +1,15 @@
 import type { AdminManagedUserSummary } from "$lib/server/services/user-admin";
 
+/** All that naming a person takes, so any list with a name and an email can. */
+type NamedUser = Pick<AdminManagedUserSummary, "name" | "email">;
+
 export type UserRoleFilter = "all" | "admin";
 
-export function userLabel(user: AdminManagedUserSummary): string {
+export function userLabel(user: NamedUser): string {
 	return user.name?.trim() || user.email;
 }
 
-export function userInitials(user: AdminManagedUserSummary): string {
+export function userInitials(user: NamedUser): string {
 	const label = userLabel(user).trim();
 	// An email fallback initials off its local part only, so "anna@alfy.hu"
 	// reads as AN rather than borrowing a letter from the domain.

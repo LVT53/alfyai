@@ -69,6 +69,16 @@ window.NOTICES_DATA = {
 		},
 	},
 
+	// Memory, for administrators (in the app since 2026-12-27: src/lib/i18n/chat.ts, chat.memoryBand.*). One band, the first of
+	// these that is true and not dismissed; "hold" is the third way to say the first.
+	memory: {
+		off: { title: "Memory has stopped learning", text: "Its background work is switched off. New messages, changes and deletions are waiting." },
+		accounts: { short: true, title: "Memory needs attention for 2 accounts", text: "Something could not be learned, changed or deleted." },
+		deletions: { title: "1 deletion did not finish", text: "Memories of accounts that no longer exist may still be in Hindsight." },
+		action: "Open Memory",
+		dismiss: "Dismiss",
+	},
+
 	// The feature note an admin writes in Settings > Administration > Campaigns.
 	// "short" is today's guide length (120), "long" is the new limit the owner set (200).
 	featureNote: {

@@ -1,9 +1,9 @@
 /**
- * A read the Memory page repeats on its own. One timer: each plan replaces the
- * last, and a read plans the next only when it has ended, so none overlap. The
- * wait starts at `fastest`, doubles while nothing changes and stops at
- * `slowest`. Nothing is planned while the tab is hidden: whoever plans it does
- * so again when the tab is shown.
+ * A read a page repeats on its own while it is open. One timer: each plan
+ * replaces the last, and a read plans the next only when it has ended, so none
+ * overlap. The wait starts at `fastest`, doubles while nothing changes and stops
+ * at `slowest`. Nothing is planned while the tab is hidden: whoever plans it
+ * does so again when the tab is shown.
  */
 export function createRepeatedRead(
 	read: () => void,
