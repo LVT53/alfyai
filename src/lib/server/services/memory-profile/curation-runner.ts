@@ -13,6 +13,10 @@ import {
 	users,
 } from "$lib/server/db/schema";
 import type { JobRunContext, Tx } from "../jobs/types";
+import {
+	mentionsMemoryEntry,
+	mentionWords,
+} from "../memory-context/earlier-mention";
 import { memoryAdmissionFor } from "./admission";
 import { ensureConfiguredBank } from "./bank-configuration";
 import {
@@ -35,7 +39,7 @@ import {
 	sourceEditChangedFacts,
 	sourceEditTakenFacts,
 } from "./curation-intent";
-import { readNativeCurationLineage } from "./curation-lineage";
+import { memorySaidAt, readNativeCurationLineage } from "./curation-lineage";
 import { memoryDeliveryFailure } from "./delivery-errors";
 import { countedDeliveryAttempt } from "./delivery-policy";
 import {
@@ -49,14 +53,13 @@ import {
 } from "./hindsight-client";
 import { parseJsonRecord } from "./internal-json";
 import {
-	type AcceptedEditRow,
+	type AcceptedEdit,
+	acceptedView,
 	admittedNativeFacts,
 	assertCurationPublication,
 	type CuratedChange,
 	curatedChangeProof,
-	curatedObservationChanges,
 	excludedNativeEvidence,
-	manualPublicationReceipts,
 	type NewAssertionReview,
 	prepareNativeSnapshot,
 	publishedEditResult,
@@ -66,7 +69,6 @@ import {
 	readPublishedMemory,
 	republishRenumberedNativeObservations,
 	unpublishableEvidence,
-	withAcceptedEdits,
 	withoutExcludedEvidence,
 } from "./publication";
 import {
@@ -178,7 +180,7 @@ async function checkCandidate(
 	// The checker judges exactly what publication would show: an item a
 	// refused Remove or a held source left out is not part of the candidate,
 	// and another edited memory Hindsight stopped citing still is.
-	const { bank, memories, prepared } = db.transaction((tx) => {
+	const { bank, memories, prepared, leftOut } = db.transaction((tx) => {
 		const bank = actionFence(tx, ctx);
 		const excluded = unpublishableEvidence(
 			tx,
@@ -193,12 +195,19 @@ async function checkCandidate(
 		).sourceIds;
 		for (const id of sourceIds)
 			if (!refused.has(id)) excluded.sourceIds.delete(id);
+		// What publication leaves out was taken away, or is no longer the
+		// person's: its words never go to the model as something to preserve.
+		const leftOut = new Set(excluded.factIds);
+		for (const fact of admittedNativeFacts(bank.userId, bank.id, tx))
+			if (excluded.sourceIds.has(fact.source.id)) leftOut.add(fact.id);
 		return {
 			bank,
-			...withAcceptedEdits(tx, bank, candidate.memories, {
+			leftOut,
+			...acceptedView(tx, bank, candidate.memories, {
 				excluded,
+				stagedSourceIds: sourceIds,
 				// Putting an edit back changes nothing: what was shown stays so.
-				changedSourceIds: edit.restorePrevious ? undefined : sourceIds,
+				stagedChecked: !edit.restorePrevious,
 			}),
 		};
 	});
@@ -277,7 +286,9 @@ async function checkCandidate(
 	);
 	const previous = compared.flatMap(({ row, facts, ids }) => {
 		const isWithdrawn = (id: string) =>
-			withdrawn.has(id) || candidate.withdrawnFactIds?.has(id);
+			withdrawn.has(id) ||
+			leftOut.has(id) ||
+			candidate.withdrawnFactIds?.has(id);
 		if (ids.some(isWithdrawn))
 			return facts
 				.filter((fact) => !isWithdrawn(fact.id))
@@ -1448,8 +1459,9 @@ async function executeMemoryAction(
 			: [];
 	const { bank, sharedSupportObservations } = db.transaction((tx) => {
 		checkSources(tx);
+		const bank = actionFence(tx, ctx);
 		return {
-			bank: actionFence(tx, ctx),
+			bank,
 			sharedSupportObservations: readSharedSupport(tx),
 		};
 	});
@@ -2000,16 +2012,6 @@ async function executeMemoryAction(
 						resultSupport: editResult?.support,
 						resultPresentation: editResult?.presentation,
 						resultOriginSourceIds: editResult?.originSourceIds,
-						resultRows: intent.addedSourceId
-							? manualPublicationReceipts(
-									tx,
-									bank.id,
-									bank.epoch,
-									generation,
-									memories,
-									intent.addedSourceId,
-								)
-							: undefined,
 						outcome: "accepted",
 					}),
 					resultRowId:
@@ -2117,28 +2119,46 @@ export async function verifyNewAssertionCuration(
 ): Promise<
 	(NewAssertionReview & { assertCurrent: (tx: Tx) => void }) | undefined
 > {
-	const { arriving, uncited, lost, source, bank } = db.transaction((tx) => {
-		const bank = actionFence(tx, ctx);
-		const view = withAcceptedEdits(tx, bank, memories, {
-			prepared,
-			excluded: unpublishableEvidence(tx, bank),
-		});
-		return {
-			bank,
-			arriving: curatedObservationChanges(tx, bank, view, new Set([sourceId])),
-			uncited: view.uncited,
-			lost: view.lost,
-			source: sourcesFor(bank.id, [sourceId])[0],
-		};
-	});
-	const assertedAt = source?.explicitEditAt ?? source?.assertedAt;
-	const newerThan = ({ editedAt }: AcceptedEditRow) =>
+	const { changes, uncited, lost, source, assertedAt, bank } = db.transaction(
+		(tx) => {
+			const bank = actionFence(tx, ctx);
+			const source = sourcesFor(bank.id, [sourceId])[0];
+			return {
+				bank,
+				source,
+				assertedAt: source && memorySaidAt(tx, source),
+				...acceptedView(tx, bank, memories, {
+					prepared,
+					excluded: unpublishableEvidence(tx, bank),
+					stagedSourceIds: new Set([sourceId]),
+				}),
+			};
+		},
+	);
+	const newerThan = ({ editedAt }: AcceptedEdit) =>
 		!!assertedAt && assertedAt.getTime() > editedAt;
-	const late = arriving.filter((change) => change.late);
-	const current = arriving.filter((change) => !change.late);
-	const touching = current.filter(({ previous }) => previous.length);
-	// Only something this arrival says can have replaced an edit.
-	const replaced = current.length ? uncited.filter(newerThan) : [];
+	const late = changes.filter((change) => change.late);
+	const current = changes.filter((change) => !change.late);
+	const touching = current.filter(({ edits }) => edits.length);
+	// Only something this arrival says can have replaced an edit, and only
+	// what is about the same thing: nothing else asks the model.
+	const said = mentionWords(
+		[
+			source?.text ?? "",
+			...current.flatMap(({ facts }) =>
+				facts.flatMap((fact) =>
+					fact.document_id === sourceId ? [fact.text] : [],
+				),
+			),
+		].join("\n"),
+	);
+	const replaced = current.length
+		? uncited.filter(
+				(edit) =>
+					newerThan(edit) &&
+					edit.entries.some(({ text }) => mentionsMemoryEntry(said, text)),
+			)
+		: [];
 	if (!late.length && !touching.length && !replaced.length && !lost.length)
 		return undefined;
 	if (
@@ -2161,8 +2181,7 @@ export async function verifyNewAssertionCuration(
 			live.epoch !== ctx.row.epoch ||
 			live.textHash !== source.textHash ||
 			live.state === "revoked" ||
-			(live.explicitEditAt ?? live.assertedAt).getTime() !==
-				assertedAt.getTime() ||
+			memorySaidAt(tx, live).getTime() !== assertedAt.getTime() ||
 			(ctx.row.kind === "source"
 				? ctx.row.sourceId !== live.id
 				: live.eventId !== `manual:${ctx.row.actionId}`)
@@ -2172,13 +2191,16 @@ export async function verifyNewAssertionCuration(
 	};
 	const model = guardedModel(ctx, modelOverride, assertCurrent);
 	const proofs = new Set<string>();
+	const setAside = new Set<string>();
 	const check = async (changes: CuratedChange[], older = false) => {
 		if (!changes.length) return;
 		const previous = [
 			...new Map(
 				changes
-					.flatMap((change) => change.previous)
-					.map((edit) => [edit.row.id, edit]),
+					.flatMap(({ edits }) => edits)
+					.flatMap(({ entries, editedAt }) =>
+						entries.map((entry) => [entry.id, { ...entry, editedAt }] as const),
+					),
 			).values(),
 		];
 		const facts = new Map(
@@ -2218,9 +2240,9 @@ export async function verifyNewAssertionCuration(
 					text,
 					sourceFactIds: observation.source_memory_ids,
 				})),
-				previousObservations: previous.map(({ row, facts, editedAt }) => ({
-					id: row.nativeId,
-					text: row.text,
+				previousObservations: previous.map(({ id, text, facts, editedAt }) => ({
+					id,
+					text,
 					sourceFactIds: facts.map(({ id }) => id),
 					...(older ? { savedAt: new Date(editedAt).toISOString() } : {}),
 				})),
@@ -2229,39 +2251,62 @@ export async function verifyNewAssertionCuration(
 		);
 	};
 	await check(late, true);
-	let superseded: AcceptedEditRow[] = [];
-	const absent = [...lost, ...replaced];
-	if (absent.length) {
+	/** Whether the check passes; false when it refused, or could not judge what this chat did not cause. */
+	const passes = async (changes: CuratedChange[]) => {
 		try {
-			await check(
-				current.map((change) => ({
-					...change,
-					previous: [...change.previous, ...absent],
-				})),
-			);
-			superseded = absent;
+			await check(changes);
+			return true;
 		} catch (error) {
-			// The arrival did not replace them. What Hindsight still holds stays
-			// shown, and only what the arrival touches can refuse it.
 			if (
-				lost.length ||
 				!(error instanceof NativeMemoryError) ||
-				(error.code !== "memory_dependency_check_rejected" &&
-					error.code !== "memory_edit_too_large")
+				!UNDECIDED_CHECKS.has(error.code)
 			)
 				throw error;
+			return false;
 		}
+	};
+	const absent = [...lost, ...replaced];
+	const withAbsent = current.map((change) => ({
+		...change,
+		edits: [...change.edits, ...absent],
+	}));
+	let supersedes = false;
+	if (lost.length) {
+		await check(withAbsent);
+		supersedes = true;
+	} else if (absent.length) supersedes = await passes(withAbsent);
+	// When it replaced nothing, what Hindsight still holds stays shown, and the
+	// arrival answers only for what it touches itself: where Hindsight also
+	// put in something older the page showed apart, that observation is left
+	// out and the edit and the arrival are shown each on its own.
+	if (!supersedes) {
+		await check(touching.filter(({ mixed }) => !mixed));
+		for (const change of touching.filter(({ mixed }) => mixed))
+			if (!(await passes([change])))
+				setAside.add(curatedChangeProof(bank, change));
 	}
-	if (!superseded.length) await check(touching);
 	for (const change of [...late, ...touching])
-		proofs.add(curatedChangeProof(bank.generation, change));
+		proofs.add(curatedChangeProof(bank, change));
 	return {
 		sourceId,
 		proofs,
-		superseded: new Set(superseded.map(({ row }) => row.id)),
+		setAside,
+		replacedActionIds: new Set(
+			supersedes ? absent.map(({ actionId }) => actionId) : [],
+		),
 		assertCurrent,
 	};
 }
+
+/** How a check ends without an answer for the arriving chat to act on. */
+const UNDECIDED_CHECKS = new Set([
+	collectiveRejection,
+	"memory_edit_too_large",
+	"memory_curation_unavailable",
+	"memory_curation_incomplete",
+	"memory_curation_model_unavailable",
+	"memory_curation_model_unconfigured",
+]);
 
 function sourceCurationActions(
 	source: Source,
@@ -2543,6 +2588,20 @@ export function prepareUnchangedSourceCuration(
 		const bank = actionFence(tx, ctx);
 		if (!bank.generation) return true;
 		const { memories, facts } = shown(live, tx);
+		// Another publication while the resend waited showed nothing of the
+		// withdrawn message: keeping that generation would hide it.
+		const listed = new Set(
+			publishedRowsForGeneration(
+				tx,
+				bank.id,
+				bank.epoch,
+				bank.generation,
+			).flatMap((row) =>
+				readAcknowledgedFacts(row.sourceFingerprintsJson).map(({ id }) => id),
+			),
+		);
+		const cited = new Set(live.flatMap((row) => row.source_memory_ids ?? []));
+		if (facts.some(({ id }) => cited.has(id) && !listed.has(id))) return true;
 		const raw = new Map(
 			memories
 				.filter((fact) => fact.fact_type !== "observation")

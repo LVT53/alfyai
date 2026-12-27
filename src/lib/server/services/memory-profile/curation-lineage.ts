@@ -49,6 +49,30 @@ export function* memorySourcePredecessors(
 	}
 }
 
+/**
+ * When the person said what a source holds. A message sent again unchanged
+ * keeps the date of the version it repeats, which its own revision gets only
+ * once it is accepted.
+ */
+export function memorySaidAt(tx: Tx, source: Source): Date {
+	if (!source.explicitEditAt && source.eventId.startsWith("message:"))
+		for (const previous of memorySourcePredecessors(tx, source)) {
+			if (previous.textHash !== source.textHash) break;
+			if (previous.explicitEditAt) return previous.explicitEditAt;
+		}
+	return source.explicitEditAt ?? source.assertedAt;
+}
+
+/** Whether a source is the message `id` held, sent again unchanged since. */
+export function repeatsSource(tx: Tx, source: Source, id: string): boolean {
+	if (!source.eventId.startsWith("message:")) return false;
+	for (const previous of memorySourcePredecessors(tx, source)) {
+		if (previous.textHash !== source.textHash) return false;
+		if (previous.id === id) return true;
+	}
+	return false;
+}
+
 /** Continue through exact withdrawals only while the intervening sources were never admitted. */
 export function memoryResendTransitions(tx: Tx, source: Source): Source[] {
 	if (!source.eventId.startsWith("message:") || !source.predecessorSourceId)
