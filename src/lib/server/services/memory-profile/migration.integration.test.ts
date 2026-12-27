@@ -4382,22 +4382,35 @@ it.each([
 		if (!terminalBank || !account) throw Error("test_cutover_missing");
 		const client = nativeMemoryClient(bank.id, account.tenantId);
 		const exact = await client.list();
+		// Hindsight merging the pinned statement with other accepted evidence
+		// lets go of the exact words instead of refusing the bank's publication.
+		const mergedText = "Radio and trail evidence, merged.";
 		const drifted = exact.map((r) =>
 			r.fact_type === "observation" && r.id === prior.nativeId
-				? { ...r, source_memory_ids: [support, independent] }
+				? {
+						...r,
+						text: mergedText,
+						source_memory_ids: [support, independent],
+					}
 				: r,
 		);
+		let merged: Array<{ nativeId: string; text: string }> = [];
 		expect(() =>
-			db.transaction((tx) =>
+			db.transaction((tx) => {
 				publishNativeSnapshot(tx, {
 					userId: h.userId,
 					bankId: bank.id,
 					epoch: bank.epoch,
 					expectedRevision: terminalBank.revision,
 					memories: drifted,
-				}),
-			),
-		).toThrow("memory_migration_authored_observation_changed");
+				});
+				merged = readPublishedMemory(h.userId, bank.id, undefined, tx);
+				throw Error("test_roll_back");
+			}),
+		).toThrow("test_roll_back");
+		expect(merged.find((row) => row.nativeId === prior.nativeId)?.text).toBe(
+			mergedText,
+		);
 		expect(readPublishedMemory(h.userId, bank.id)).toEqual(visible);
 		const renamed = exact.map((r) =>
 			r.fact_type === "observation" && r.id === prior.nativeId

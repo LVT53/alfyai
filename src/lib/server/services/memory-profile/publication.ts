@@ -2033,6 +2033,10 @@ export function publishNativeSnapshot(
 	)
 		throw Error("memory_candidate_unaccepted");
 
+	// A pinned statement keeps its exact words while one observation rests on
+	// exactly the evidence it had. This only chooses the wording: once Hindsight
+	// merged, split or dated that evidence anew, its own wording shows, and the
+	// check below still decides what may be shown at all.
 	if (bank.generation) {
 		const prior = readPublishedMemory(
 			input.userId,
@@ -2047,23 +2051,21 @@ export function publishNativeSnapshot(
 			prior,
 			true,
 		);
-		const required = new Set(
-			prior
-				.filter((row) => approved.has(row.nativeId))
-				.flatMap((row) =>
-					readAcknowledgedFacts(row.sourceFingerprintsJson).map((f) => f.id),
-				),
-		);
-		if (required.size) {
-			const family = prior.filter((row) =>
-				readAcknowledgedFacts(row.sourceFingerprintsJson).some((f) =>
-					required.has(f.id),
+		if (approved.size) {
+			// A companion on the same evidence keeps its own words, so it is no
+			// candidate for the statement's.
+			const companions = prior.filter((row) => !approved.has(row.nativeId));
+			const open = new Set(
+				memories.filter(
+					(memory) =>
+						memory.fact_type === "observation" &&
+						!companions.some((row) => samePriorObservation(row, memory, raw)),
 				),
 			);
-			const matched = reconnectVerifiedObservations(family, memories, approved);
-			if (
-				!matched ||
-				family.some((row) =>
+			for (const row of prior) {
+				const wording = approved.get(row.nativeId);
+				if (
+					!wording ||
 					readAcknowledgedFacts(row.sourceFingerprintsJson).some((fact) => {
 						const source = acknowledged.get(fact.id)?.source;
 						return (
@@ -2072,14 +2074,16 @@ export function publishNativeSnapshot(
 							fact.assertedAtMs !==
 								(source.explicitEditAt ?? source.assertedAt).getTime()
 						);
-					}),
+					})
 				)
-			)
-				throw new NativeMemoryError(
-					"memory_migration_authored_observation_changed",
-					false,
+					continue;
+				const [match, ambiguous] = [...open].filter((memory) =>
+					sameSupport(row, memory, raw),
 				);
-			for (const [id, text] of matched) prepared.set(id, text);
+				if (!match || ambiguous) continue;
+				open.delete(match);
+				prepared.set(match.id, wording);
+			}
 		}
 	}
 

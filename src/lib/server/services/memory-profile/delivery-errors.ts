@@ -135,7 +135,6 @@ const NATIVE_ERRORS = [
 	"memory_label_unavailable",
 	"memory_meaning_check_interrupted",
 	"memory_meaning_check_missing",
-	"memory_migration_authored_observation_changed",
 	"memory_migration_recovery_unverified",
 	"memory_no_facts",
 	"memory_no_observations",
