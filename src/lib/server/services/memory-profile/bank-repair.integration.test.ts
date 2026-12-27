@@ -743,6 +743,78 @@ describe("self-repair of a blocked bank", () => {
 		expect(accepted(f, known)).toEqual(["accepted"]);
 	});
 
+	it("brings back a memory the person edited, once the refused chat Hindsight merged into it is set aside", async () => {
+		const f = await setup();
+		const pub = await import("./publication");
+		const note = await f.say("kayak is purple", "2026-12-01T10:00:00Z");
+		await f.drain();
+		const [row] = pub.readPublishedMemory(h.userId, f.bank.id);
+		const [fact] = f.hindsight.facts;
+		const evidence = [{ id: fact.id, text: fact.text }];
+		// The note is what an accepted Edit left, as `curation-runner` records it.
+		const edit = randomUUID();
+		f.setSource(note.id, { eventId: `manual:${edit}`, lineageId: edit });
+		f.db
+			.insert(f.s.memoryActions)
+			.values({
+				id: edit,
+				userId: h.userId,
+				bankId: f.bank.id,
+				epoch: 0,
+				kind: "edit",
+				requestId: randomUUID(),
+				rowId: "before",
+				resultRowId: row.id,
+				text: note.text,
+				exclusionAcknowledged: true,
+				createdAt: new Date("2026-12-01T10:00:00Z"),
+				intentJson: JSON.stringify({
+					request: {
+						kind: "edit",
+						ref: {
+							scope: { kind: "personal" },
+							generation: "before",
+							rowId: "before",
+						},
+						text: note.text,
+						requestId: edit,
+					},
+					before: "kayak is blue",
+					sourceIds: [],
+					facts: [],
+					plan: { forget: [], replace: [note.text], preserve: [] },
+					proposal: [],
+					nativeFacts: evidence,
+					addedSourceId: note.id,
+					outcome: "accepted",
+					resultGeneration: f.db.select().from(f.s.memoryBanks).get()
+						?.generation,
+					resultSupport: pub.memorySupportFingerprint(evidence),
+					resultPresentation: pub.memoryPresentationFingerprint(
+						note.text,
+						note.text,
+					),
+				}),
+			})
+			.run();
+		const refused = await f.say("kayak is green", "2026-12-02T10:00:00Z");
+		f.refuses.set(refused.id, {
+			code: "memory_dependency_check_rejected",
+			times: 9,
+		});
+		await f.drain();
+		expect(status(f, refused)).toBe("failed memory_dependency_check_rejected");
+
+		await f.pass(3);
+		expect(f.hindsight.deleted).toEqual([refused.id]);
+		const next = await f.say("oar is red", "2026-12-03T10:00:00Z");
+		await f.pass(1);
+		expect(accepted(f, note, next)).toEqual(["accepted", "accepted"]);
+		expect(f.shown()).toEqual(["kayak is purple", "oar is red"]);
+		// The edit still stands behind it: the same words, on its own evidence.
+		expect(f.hindsight.facts).toContainEqual(fact);
+	});
+
 	it("rebuilds what other accepted chats shared with it, and nothing a person withdrew", async () => {
 		const f = await setup();
 		await f.say("kayak is long", "2026-12-01T10:00:00Z");
