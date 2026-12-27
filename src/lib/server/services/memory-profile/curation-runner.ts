@@ -1192,9 +1192,17 @@ async function restoreCancelledEdit(
 	await fence(ctx);
 	await native.settle(client, [await client.consolidate()], ctx.signal);
 	const restored = await native.capture(client, ctx.signal);
+	// Taken away before, and still in Hindsight as it was: a Remove leaves a
+	// fact there its entry did not say. No reader shows it, and it was not this
+	// Edit's to change, so there is nothing to put back.
+	const taken = new Map(
+		intent.facts.flatMap(({ id, text }) =>
+			inventory.withdrawnFactIds.has(id) ? [[id, text]] : [],
+		),
+	);
 	try {
 		verifySourceResult(
-			restored,
+			restored.filter(({ id, text }) => taken.get(id) !== text),
 			intent.sourceIds.filter((id) => !inventory.rebuild.has(id)),
 			inventory.facts,
 		);
@@ -3473,6 +3481,8 @@ export async function replaySourceCuration(
 					memories,
 					update.actionId,
 					update.originals,
+					undefined,
+					true,
 				);
 			}
 		},
@@ -3481,8 +3491,6 @@ export async function replaySourceCuration(
 /** A source edit preserves original dates on unchanged old facts; changed claims were extracted by native retain. */
 export async function prepareSourceCuration(
 	ctx: Context,
-					undefined,
-					true,
 	client: HindsightClient,
 	source: Source,
 	predecessor: Source,

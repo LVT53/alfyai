@@ -944,3 +944,68 @@ it("takes what an earlier version said off the page once a later one is learned 
 	expect(c.f.shown().join()).not.toMatch(/harp|drum/);
 	expect([...c.f.hindsight.facts.keys()]).not.toContain("first");
 });
+
+	it("undoes a refused Edit of a chat that still holds a fact a Remove took unsaid", async () => {
+		const f = await editedMemory(h);
+		agreeing(f);
+		await f.say("maps", "Collects maps", NEWER);
+		// One chat with two facts; Hindsight joins one with the maps, unsaid.
+		await f.say("boat", "Owns a green boat", NEWER, () => {
+			f.hindsight.facts.set("harp", {
+				...(f.hindsight.facts.get("boat") as { document: string; at: string }),
+				text: "Plays the harp",
+			});
+			f.hindsight.observations = f.hindsight.observations.filter(
+				({ id }) => id !== "o-maps",
+			);
+			f.hindsight.observations.push(
+				{ id: "o-maps", text: "Collects maps", facts: ["maps", "harp"] },
+				{ id: "o-boat", text: "Owns a green boat", facts: ["boat"] },
+			);
+		});
+		const words = (input: unknown, change: (text: string) => string) => ({
+			facts: (
+				(input as { facts?: Array<{ id: string; text: string }> }).facts ?? []
+			).map(({ id, text }) => ({ id, text: change(text) })),
+		});
+		f.model.mockImplementation(async (_prompt, input) => {
+			const payload = input as Record<string, unknown>;
+			if (!("edit_plan" in payload))
+				return { forget: ["maps"], replace: [], preserve: [] };
+			return "proposed_facts" in payload || "displayed_observations" in payload
+				? valid
+				: words(input, (text) => (text.includes("maps") ? "" : text));
+		});
+		expect(await f.act({ kind: "remove", rowId: "o-maps" })).toMatchObject({
+			status: "applied",
+		});
+		expect(f.hindsight.facts.has("harp")).toBe(true);
+		expect(f.shown().join()).not.toMatch(/maps|harp/);
+		// The next Edit's check refuses it, its undoing's does not.
+		f.hindsight.takes = () => "Owns a drum";
+		f.model.mockImplementation(async (_prompt, input) => {
+			const payload = input as Record<string, unknown>;
+			if (!("edit_plan" in payload))
+				return { forget: [], replace: ["drum"], preserve: ["boat"] };
+			if ("displayed_observations" in payload)
+				return payload.displayed_before === payload.user_saved_after
+					? valid
+					: refused;
+			return "proposed_facts" in payload ? valid : words(input, (text) => text);
+		});
+		const edit = await f.act({
+			kind: "edit",
+			rowId: "o-boat",
+			text: "Owns a green boat and a drum",
+		});
+		expect(edit).toMatchObject({ status: "failed" });
+		expect(f.shown()).toContain("Owns a green boat");
+		agreeing(f);
+		await f.say("tea", "Drinks green tea", NEWER);
+		expect(f.shown()).toEqual([
+			"Drinks green tea",
+			"Has a garden",
+			"Owns a green boat",
+			"The kayak is purple",
+		]);
+	});
