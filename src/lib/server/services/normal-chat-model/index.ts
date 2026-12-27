@@ -229,13 +229,16 @@ export type PlainNormalChatModelRunParams = NormalChatModelRunBaseParams & {
 	// pictures a tool queued for the model to see (the photos tool's Immich
 	// thumbnails). A tool result reaches the model as text, so each attempt
 	// hands them over in a user message that follows the result, built for the
-	// model that attempt runs on. The run without a policy ignores it.
+	// model that attempt runs on. A run without a policy refuses it (see
+	// assertNoCompletionEngineOnlyOptions).
+	stepImages?: StepImageQueue;
 	maxToolSteps?: number;
 	stopWhen?: StopCondition<ToolSet> | Array<StopCondition<ToolSet>>;
 	// Completion engine only: the turn's own rule for what each attempt may be
 	// sent, applied after the pictures a model that cannot see are taken out, to
 	// every request and with the provider it goes to, so the rule is decided per
-	// provider and never once for the run. The run without a policy ignores it.
+	// provider and never once for the run. A run without a policy refuses it
+	// (see assertNoCompletionEngineOnlyOptions).
 	gateMessagesForAttempt?: NormalChatModelRunMessageGate;
 };
 
@@ -250,6 +253,22 @@ export type StreamingNormalChatModelRunParams = NormalChatModelRunBaseParams & {
 	// See PlainNormalChatModelRunParams.gateMessagesForAttempt.
 	gateMessagesForAttempt?: NormalChatModelRunMessageGate;
 };
+
+// Only the completion engine applies these two. The gate decides what may leave
+// the person's machine, so a run that would drop either without a word fails
+// before it sends anything.
+function assertNoCompletionEngineOnlyOptions(
+	params: Pick<
+		StreamingNormalChatModelRunParams,
+		"gateMessagesForAttempt" | "stepImages"
+	>,
+): void {
+	if (params.gateMessagesForAttempt || params.stepImages) {
+		throw new Error(
+			"Normal Chat model run: gateMessagesForAttempt and stepImages need a completionPolicy",
+		);
+	}
+}
 
 export type PlainNormalChatModelRunResult = {
 	completion?: NormalChatCompletion;
@@ -1219,6 +1238,7 @@ export async function runPlainNormalChatModelRun(
 			if (next.done) return next.value;
 		}
 	}
+	assertNoCompletionEngineOnlyOptions(params);
 	let currentProvider = params.provider;
 	const originalModelId =
 		params.modelId ?? params.provider.modelId ?? params.provider.id;
@@ -1458,6 +1478,7 @@ export function runStreamingNormalChatModelRun(
 			{ ...params, completionPolicy: params.completionPolicy },
 			true,
 		);
+	assertNoCompletionEngineOnlyOptions(params);
 	assertNormalChatModelRunCapabilities({
 		provider: params.provider,
 		streaming: true,

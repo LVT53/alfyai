@@ -6923,3 +6923,59 @@ describe("Normal Chat Model Run asking the user", () => {
 		);
 	});
 });
+
+// The turn's gate decides what may leave the person's machine, and the queued
+// pictures are held back per attempt. Only the completion engine does either,
+// so a run without it must refuse them rather than drop them without a word.
+describe("Normal Chat Model Run options only the completion engine applies", () => {
+	const provider = {
+		id: "provider-1",
+		name: "local",
+		displayName: "Local",
+		baseUrl: "https://vllm.example/v1",
+		modelName: "flash-next",
+		apiKey: "plain-secret",
+	};
+
+	describe.each([
+		[
+			"gateMessagesForAttempt",
+			() => ({
+				gateMessagesForAttempt: (messages: StreamRunArgs["messages"]) =>
+					messages,
+			}),
+		],
+		["stepImages", () => ({ stepImages: createStepImageQueue() })],
+	] as const)("%s without a completionPolicy", (_option, option) => {
+		function args(fetch: typeof globalThis.fetch): StreamRunArgs {
+			return {
+				provider,
+				messages: [{ role: "user", content: "Hello" }],
+				fetch,
+				maxRetries: 0,
+				...option(),
+			};
+		}
+
+		it("is refused by the plain run before any request", async () => {
+			const fetch = vi.fn<typeof globalThis.fetch>();
+
+			await expect(runPlainNormalChatModelRun(args(fetch))).rejects.toThrow(
+				"need a completionPolicy",
+			);
+			expect(fetch).not.toHaveBeenCalled();
+		});
+
+		it("is refused by the streaming run at the call, before anything reads the stream", async () => {
+			const fetch = vi.fn<typeof globalThis.fetch>();
+
+			expect(() => runStreamingNormalChatModelRun(args(fetch))).toThrow(
+				"need a completionPolicy",
+			);
+			await expect(collectStreamingEvents(args(fetch))).rejects.toThrow(
+				"need a completionPolicy",
+			);
+			expect(fetch).not.toHaveBeenCalled();
+		});
+	});
+});
