@@ -1,4 +1,4 @@
-import { and, eq, inArray, not } from "drizzle-orm";
+import { and, eq, inArray, not, or } from "drizzle-orm";
 import { type DatabaseInstance, db } from "$lib/server/db";
 import {
 	memoryBanks,
@@ -254,7 +254,8 @@ export function acceptedFacts(
  * the same scope and unchanged. Withdrawing the rest is its own job's work;
  * nothing brings one of its facts back meanwhile. A changed message still shows
  * what it carries of its earlier version (`carriedMemorySources`), also in the
- * publication that is taking the changed one in (`staged`).
+ * publication that is taking the changed one in, or another version it carries
+ * (`staged`).
  */
 export function isStillTheirs(
 	tx: Tx,
@@ -281,7 +282,10 @@ export function isStillTheirs(
 				.from(memorySourceRevisions)
 				.where(
 					and(
-						inArray(memorySourceRevisions.id, [...staged]),
+						or(
+							inArray(memorySourceRevisions.id, [...staged]),
+							eq(memorySourceRevisions.state, "accepted"),
+						),
 						eq(memorySourceRevisions.bankId, bank.id),
 						eq(memorySourceRevisions.lineageId, source.lineageId),
 					),
@@ -296,6 +300,7 @@ export function isStillTheirs(
 								// Accepted before: its generation says so, or this throws.
 								{ ...tip, state: "accepted" },
 								bank,
+								staged,
 							)?.some(({ id }) => id === source.id) ?? false
 						);
 					}),

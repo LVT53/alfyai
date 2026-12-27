@@ -142,6 +142,69 @@ it("keeps what a changed message left as it was when the person edits what it ch
 	);
 });
 
+it.each(["edit", "remove"] as const)(
+	"keeps what a message sent again carries when the person changes something else it said (%s)",
+	async (kind) => {
+		const c = await editedMemoryChat(h);
+		const { f } = c;
+		let removing = false;
+		f.model.mockImplementation(async (_prompt, input) => {
+			const payload = input as Record<string, unknown>;
+			if (!("edit_plan" in payload))
+				return removing
+					? { forget: ["boat"], replace: [], preserve: [] }
+					: { forget: [], replace: ["lute"], preserve: [] };
+			if ("proposed_facts" in payload || "displayed_observations" in payload)
+				return valid;
+			return {
+				facts: (
+					(payload.facts ?? []) as Array<{ id: string; text: string }>
+				).map(({ id, text }) => ({ id, text: removing ? "" : text })),
+			};
+		});
+		await c.write("first", "Rows a boat");
+		await f.drain();
+		const changed = await c.write(
+			"second",
+			"Rows a boat. Owns a tent",
+			"first",
+		);
+		f.hindsight.learns.set(changed.source.id, () => {
+			f.hindsight.learns.delete(changed.source.id);
+			f.hindsight.facts.set("second", {
+				text: "Owns a tent",
+				document: changed.source.id,
+				at: NEWER.toISOString(),
+			});
+			f.hindsight.observations.push({
+				id: "o-second",
+				text: "Owns a tent",
+				facts: ["second"],
+			});
+		});
+		await f.drain();
+		await c.write("third", "Rows a boat. Owns a tent", "second");
+		await f.drain();
+		expect(f.shown()).toEqual(
+			expect.arrayContaining(["Rows a boat", "Owns a tent"]),
+		);
+		if (kind === "edit") f.joinNext("o-second", "Owns a tent");
+		else {
+			removing = true;
+			const tent = f.hindsight.observations.find(({ id }) => id === "o-second");
+			// No observation of what an Edit states is shown: the tent speaks alone.
+			tent?.facts.push("purple");
+		}
+		const operation = await f.act(
+			kind === "edit"
+				? { kind, rowId: "o-first", text: "Rows a boat; owns a lute" }
+				: { kind, rowId: "o-first" },
+		);
+		expect(operation.status).toBe("applied");
+		expect(f.shown()).toContain("Owns a tent");
+		expect(f.shown()).not.toContain("Rows a boat");
+	},
+);
 it("lets three unrelated chats be learned after a message sent again unchanged behind two others", async () => {
 	const c = await editedMemoryChat(h);
 	await c.write("first", BEFORE);
