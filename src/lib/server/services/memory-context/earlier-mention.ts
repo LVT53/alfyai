@@ -157,7 +157,7 @@ function wordKey(word: string): string {
  * go on too long past their shared letters to match: "exam" and "example",
  * "interest" and "interview", "kerul" and "keruletbe".
  */
-function sameWord(a: string, b: string): boolean {
+export function sameWord(a: string, b: string): boolean {
 	if (a === b) return true;
 	const [shorter, longer] = a.length <= b.length ? [a, b] : [b, a];
 	let shared = 0;

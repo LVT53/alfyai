@@ -24,6 +24,7 @@ export async function editingJudge() {
 			const payload = input as {
 				saved_memory?: string;
 				newer_message?: string | { text: string };
+				saved_facts?: Array<{ id: string; text: string }>;
 				learned_facts?: Array<{ id: string; text: string }>;
 				displayed_before?: string;
 				user_saved_after?: string;
@@ -35,13 +36,15 @@ export async function editingJudge() {
 					typeof payload.newer_message === "string"
 						? payload.newer_message
 						: payload.newer_message.text;
-				return replaces(said, payload.saved_memory)
-					? {
-							relation: "different_value",
-							saved_value: payload.saved_memory,
+				return {
+					replaced: (payload.saved_facts ?? [])
+						.filter(({ text }) => replaces(said, text))
+						.map(({ id, text }) => ({
+							id,
+							saved_value: text,
 							new_value: said,
-						}
-					: { relation: "both_true", saved_value: "", new_value: "" };
+						})),
+				};
 			}
 			if (payload.saved_memory)
 				return {

@@ -41,6 +41,7 @@ type Payload = Record<string, unknown> & {
 	displayed_observations?: Array<{ text: string }>;
 	previous_displayed_observations?: Array<{ text: string }>;
 	saved_memory?: string;
+	saved_facts?: Array<{ id: string; text: string }>;
 	learned_facts?: Array<{ id: string; text: string }>;
 	newer_message?: { text: string } | string;
 	older_message?: { text: string };
@@ -50,6 +51,7 @@ type Payload = Record<string, unknown> & {
 
 /** What the judge was asked about the person's Edits and Removes, and answered. */
 export type Answer =
+	/** One fact of an Edit beside a newer message. */
 	| { about: "newer"; saved: string; said: string; replaces: boolean }
 	| { about: "older"; saved: string; factTexts: string[]; corrected: string[] }
 	| { about: "taken away"; leftOut: string[] };
@@ -76,16 +78,28 @@ export async function randomAccount(
 			text: thing ? `The ${thing} is ${value}` : `Owns a ${value}`,
 		};
 	};
+	/** A thing said before, in the person's words or in others of theirs. */
+	const say = (value: string, otherwise = false) => {
+		const thing = things.get(value);
+		if (otherwise)
+			return thing ? `My ${thing} is a ${value} one` : `Has got a ${value}`;
+		return thing ? `The ${thing} is ${value}` : `Owns a ${value}`;
+	};
 	/** The same in Hindsight's words. */
 	const learnedAs = (value: string) => {
 		const thing = things.get(value);
 		return thing
 			? pick([
 					`The ${thing} is ${value}`,
-					`The person's ${thing} is ${value}`,
+					`The user's ${thing} is ${value}`,
 					`${value} is the ${thing} they have`,
 				])
-			: pick([`Owns a ${value}`, `The person has a ${value}`]);
+			: // The last one in words of its own, so that nobody can tell a card says it.
+				pick([
+					`Owns a ${value}`,
+					`The user has a ${value}`,
+					`The person was given a ${value}`,
+				]);
 	};
 
 	/** The values each observation held at some time since `watchRefusals`. */
@@ -229,6 +243,11 @@ export async function randomAccount(
 	/** Everything the judge was sent, in order. */
 	const payloads: string[] = [];
 	const judge = { down: false, vague: 0, refuses: false };
+	/**
+	 * Changes, by what they were to say, that the judge refuses since Hindsight no
+	 * longer says something else the page showed: that would be lost with them.
+	 */
+	const unsaidBeside = new Set<string>();
 	/** What an observation held at some time with something a refused change was about. */
 	const besideRefused = new Set<string>();
 	const all = (rows?: Array<{ text: string }>) =>
@@ -280,17 +299,18 @@ export async function randomAccount(
 		const facts = payload.learned_facts ?? [];
 		if (payload.newer_message) {
 			const said = textOf(payload.newer_message);
-			const replaces = !vague && contradicts(saved, said);
-			answers.push({ about: "newer", saved, said, replaces });
-			if (vague && chance(0.5)) return { relation: "different_value" };
+			const asked = (payload.saved_facts ?? []).map((fact) => ({
+				...fact,
+				replaces: !vague && contradicts(fact.text, said),
+			}));
+			for (const { text, replaces } of asked)
+				answers.push({ about: "newer", saved: text, said, replaces });
+			if (vague && chance(0.5))
+				return { replaced: asked.map(({ id }) => ({ id })) };
 			return {
-				relation: replaces
-					? "different_value"
-					: vague
-						? "unclear"
-						: "both_true",
-				saved_value: replaces ? saved : "",
-				new_value: replaces ? said : "",
+				replaced: asked
+					.filter(({ replaces }) => replaces)
+					.map(({ id, text }) => ({ id, saved_value: text, new_value: said })),
 			};
 		}
 		const corrected = vague
@@ -329,14 +349,19 @@ export async function randomAccount(
 		const added = changes ? without(after, before) : [];
 		const proposed = all(payload.proposed_facts);
 		const displayed = all(payload.displayed_observations);
+		const lost = payload.displayed_observations
+			? [...all(payload.previous_displayed_observations)].filter(
+					(value) =>
+						!displayed.has(value) && !gone.has(value) && proposed.has(value),
+				)
+			: [];
+		if (lost.length && !lost.some((value) => before.has(value)))
+			unsaidBeside.add(payload.user_saved_after ?? "");
 		const holds =
+			!lost.length &&
 			(payload.displayed_observations
 				? [...added].every((value) => displayed.has(value)) &&
-					![...gone].some((value) => displayed.has(value)) &&
-					[...all(payload.previous_displayed_observations)].every(
-						(value) =>
-							displayed.has(value) || gone.has(value) || !proposed.has(value),
-					)
+					![...gone].some((value) => displayed.has(value))
 				: true) &&
 			![...gone].some((value) => proposed.has(value)) &&
 			(last ||
@@ -409,11 +434,13 @@ export async function randomAccount(
 		things,
 		valuesIn,
 		claim,
+		say,
 		answers,
 		payloads,
 		judge,
 		settle,
 		besideRefused,
+		unsaidBeside,
 		/** From here on, what a refusal takes along is told anew. */
 		watchRefusals: () => {
 			besideRefused.clear();

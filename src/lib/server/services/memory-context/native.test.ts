@@ -808,6 +808,8 @@ async function seedEditResult(mode: (typeof EDIT_RESULT_MODES)[number]) {
 				sourceIds: [],
 				before: "Old kayak",
 				outcome: "accepted",
+				entryFactIds: facts.map(({ id }) => id),
+				proposal: facts,
 				resultGeneration: "g",
 				resultSupport: memorySupportFingerprint(facts),
 				resultPresentation: memoryPresentationFingerprint(

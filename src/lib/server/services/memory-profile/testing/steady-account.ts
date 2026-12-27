@@ -167,6 +167,7 @@ export async function steadyAccount(h: EngineHarness) {
 		write,
 		send,
 		page,
+		rowOf,
 		change,
 		jobs,
 		tick,

@@ -40,11 +40,12 @@ import {
 	type EditedFact,
 	planMemoryEdit,
 	repeatsTakenAway,
-	replacesSavedMemory,
+	replacedSavedFacts,
 } from "./curation";
 import {
 	type ActionIntentRecord,
 	parseActionIntent,
+	type Replacement,
 	type ReplayCheck,
 	type sourceEditChangedFacts,
 	sourcesOfPageChange,
@@ -57,11 +58,13 @@ import {
 	runDependencyRepair,
 } from "./dependency-repair";
 import {
+	type EditedCard,
 	editFacts,
 	isStoodFor,
 	replacementOf,
 	type ShownRow,
 	shownRows,
+	withReplaced,
 } from "./edited-cards";
 import { RESEND_STANDS_ALONE, recordRefusedSourceEdit } from "./edited-resend";
 import {
@@ -219,60 +222,51 @@ async function checkCandidate(
 	// The checker judges exactly what publication would show: an item a
 	// refused Remove or a held source left out is not part of the candidate,
 	// and another edited memory Hindsight stopped citing still is.
-	const {
-		bank,
-		memories,
-		prepared,
-		kept,
-		leftOut,
-		cardRows,
-		pending,
-		previousRows,
-	} = db.transaction((tx) => {
-		const bank = actionFence(tx, ctx);
-		const action = ctx.row.actionId
-			? tx
-					.select()
-					.from(memoryActions)
-					.where(eq(memoryActions.id, ctx.row.actionId))
-					.get()
-			: undefined;
-		// The Edit being judged. Putting one back judges the page without it.
-		const pending =
-			action?.kind === "edit" && !edit.restorePrevious
-				? {
-						actionId: action.id,
-						intent: parseActionIntent(action.intentJson),
-					}
+	const { bank, memories, prepared, kept, leftOut, cardRows, previousRows } =
+		db.transaction((tx) => {
+			const bank = actionFence(tx, ctx);
+			const action = ctx.row.actionId
+				? tx
+						.select()
+						.from(memoryActions)
+						.where(eq(memoryActions.id, ctx.row.actionId))
+						.get()
 				: undefined;
-		const excluded = evidenceLeftOut(tx, ctx, bank, sourceIds);
-		if (edit.restorePrevious)
-			for (const id of neverPublished(tx, bank, [...sourceIds]))
-				excluded.sourceIds.add(id);
-		// What publication leaves out was taken away, or is no longer the
-		// person's: its words never go to the model as something to preserve.
-		const leftOut = new Set(excluded.factIds);
-		for (const fact of admittedNativeFacts(bank.userId, bank.id, tx))
-			if (excluded.sourceIds.has(fact.source.id)) leftOut.add(fact.id);
-		return {
-			bank,
-			leftOut,
-			pending,
-			// The page as it reads now, with the rows a withdrawal hides.
-			previousRows: bank.generation
-				? shownRows(tx, bank, bank.generation).rows
-				: [],
-			...acceptedView(tx, bank, candidate.memories, {
-				excluded,
-				stagedSourceIds: sourceIds,
-				pending,
-				rewritten: pending && {
-					sourceIds: new Set(pending.intent.sourceIds),
-					lostFactIds: new Set(pending.intent.lostFactIds),
-				},
-			}),
-		};
-	});
+			// The Edit being judged. Putting one back judges the page without it.
+			const pending =
+				action?.kind === "edit" && !edit.restorePrevious
+					? {
+							actionId: action.id,
+							intent: parseActionIntent(action.intentJson),
+						}
+					: undefined;
+			const excluded = evidenceLeftOut(tx, ctx, bank, sourceIds);
+			if (edit.restorePrevious)
+				for (const id of neverPublished(tx, bank, [...sourceIds]))
+					excluded.sourceIds.add(id);
+			// What publication leaves out was taken away, or is no longer the
+			// person's: its words never go to the model as something to preserve.
+			const leftOut = new Set(excluded.factIds);
+			for (const fact of admittedNativeFacts(bank.userId, bank.id, tx))
+				if (excluded.sourceIds.has(fact.source.id)) leftOut.add(fact.id);
+			return {
+				bank,
+				leftOut,
+				// The page as it reads now, with the rows a withdrawal hides.
+				previousRows: bank.generation
+					? shownRows(tx, bank, bank.generation).rows
+					: [],
+				...acceptedView(tx, bank, candidate.memories, {
+					excluded,
+					stagedSourceIds: sourceIds,
+					pending,
+					rewritten: pending && {
+						sourceIds: new Set(pending.intent.sourceIds),
+						lostFactIds: new Set(pending.intent.lostFactIds),
+					},
+				}),
+			};
+		});
 	const originalFacts = [
 		...new Map(
 			[...replays.flatMap((r) => r.originals), ...candidate.originalFacts].map(
@@ -315,12 +309,8 @@ async function checkCandidate(
 			!ids.some((id) => affected.has(id) || onPage.has(id))
 		)
 			return [];
-		// An edited memory reads as its Edit says it. The one judged now shows
-		// Hindsight's wording of it, which its row keeps (`acceptedView`).
-		const text =
-			card && card.action.id !== pending?.actionId
-				? card.words
-				: (prepared.get(row.id) ?? row.text);
+		// An edited memory reads as its Edit says it, also the one judged now.
+		const text = card?.words ?? prepared.get(row.id) ?? row.text;
 		const nativeText = card ? text : row.text;
 		const fingerprints = previous ? statedFacts(previous) : [];
 		const changed =
@@ -599,7 +589,6 @@ function withEditRecord(tx: Tx, actionId: string, intent: ActionIntentRecord) {
 		...intent,
 		...(now.ended && { ended: now.ended }),
 		...(now.overruledFacts && { overruledFacts: now.overruledFacts }),
-		...(now.cardGeneration && { cardGeneration: now.cardGeneration }),
 	} satisfies ActionIntentRecord);
 }
 
@@ -2187,7 +2176,6 @@ async function executeMemoryAction(
 									),
 								]
 							: undefined,
-						...(editResult && { cardGeneration: generation }),
 						outcome: "accepted",
 					}),
 					resultRowId:
@@ -2310,8 +2298,9 @@ function liveRemovalFamily(
  * messages have to do with the memories the person edited (`editQuestions`).
  * None of them is refused for it. Both outcomes that change something are for
  * good, so each needs a clear answer: a newer one that states a different value
- * for the same thing ends the Edit, and a fact of an older one that states what
- * the Edit corrected is never shown. Else both stand.
+ * for the same thing replaces the facts of the Edit that state the old one, and
+ * a fact of an older one that states what the Edit corrected is never shown.
+ * Else both stand.
  *
  * A model that cannot be reached is asked again. A newer chat's last try goes
  * on without it, both standing. An older chat waits for an answer, as it would
@@ -2363,17 +2352,12 @@ export async function askAboutEdits(
 	const isLastTry =
 		countedDeliveryAttempt(ctx.row, ctx.attempt.number) >=
 		NATIVE_DELIVERY_ATTEMPT_LIMIT;
-	const replaced = new Map<string, ActionIntentRecord["replacedBy"]>();
+	const replaced = new Map<EditedCard, Map<string, Replacement>>();
 	const overruled = new Map<string, ReturnType<typeof overruledFact>[]>();
 	for (const { card, source, saidAt, newer, facts, message } of questions) {
 		const comparison = {
 			saved: {
-				// A newer chat ends an Edit only for what the person changed: what they
-				// left of the entry is not the Edit's to lose, nor to lose it for.
-				text:
-					newer && card.covered.length
-						? card.own.map(factWords).join("; ")
-						: card.words,
+				text: card.words,
 				at: new Date(card.editedAt),
 				...(newer ? {} : { before: card.before }),
 			},
@@ -2390,12 +2374,18 @@ export async function askAboutEdits(
 			continue;
 		}
 		try {
-			const value = await replacesSavedMemory(comparison, model);
-			if (value !== undefined)
-				replaced.set(
-					card.action.id,
-					replacementOf(value, comparison.saved.text, source, message),
-				);
+			// What the person left of the entry as it was is not the Edit's to lose.
+			const savedFacts = card.own.map(factWords);
+			const values = await replacedSavedFacts(
+				{ ...comparison, savedFacts },
+				model,
+			);
+			const found = replaced.get(card) ?? new Map<string, Replacement>();
+			for (const [index, value] of values) {
+				const by = replacementOf(value, savedFacts[index], source, message);
+				if (by) found.set(card.own[index].id, by);
+			}
+			if (found.size) replaced.set(card, found);
 		} catch (error) {
 			if (
 				!isLastTry ||
@@ -2408,7 +2398,12 @@ export async function askAboutEdits(
 	return {
 		generation: bank.generation,
 		answered: new Set(questions.map(editQuestionKey)),
-		replaced,
+		replaced: new Map(
+			[...replaced].map(([card, found]) => [
+				card.action.id,
+				withReplaced(card, found),
+			]),
+		),
 		overruled,
 		assertCurrent,
 	};
@@ -3222,14 +3217,13 @@ async function takeBack(ctx: Context, client: HindsightClient, id: string) {
  */
 function rebuiltEditFacts(
 	intent: ActionIntentRecord,
-	rows: Parameters<typeof editFacts>[1],
 	replaces: string,
 	sourceId: string,
 	live: ReadonlyArray<{ id: string; text: string; sourceId: string }>,
 	replayed: EditedFact[],
 	added: EditedFact[] = [],
 ): Partial<ActionIntentRecord> {
-	const { own, covered } = editFacts(intent, rows);
+	const { own, covered, replaced } = editFacts(intent);
 	const before = new Map(intent.facts.map((fact) => [fact.id, fact.text]));
 	const gone = own.filter((fact) => fact.sourceId === replaces);
 	if (!gone.length && !covered.some((fact) => fact.sourceId === replaces))
@@ -3258,7 +3252,8 @@ function rebuiltEditFacts(
 						...again.map(({ id, text }) => ({ id, text, sourceId })),
 					]
 				: own),
-			...covered.map((fact) => ({ ...fact, covered: true as const })),
+			...replaced,
+			...covered,
 		],
 	};
 }
@@ -3505,12 +3500,6 @@ export async function replaySourceCuration(
 				...intent,
 				...rebuiltEditFacts(
 					entry.intent,
-					db.transaction((tx) => {
-						const { generation, id, epoch } = actionFence(tx, ctx);
-						return generation
-							? publishedRowsForGeneration(tx, id, epoch, generation)
-							: [];
-					}),
 					options.replacesSourceId,
 					source.id,
 					originals,

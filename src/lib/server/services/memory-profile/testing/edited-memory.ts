@@ -144,6 +144,20 @@ export async function editedMemory(h: EngineHarness) {
 				archived.delete(id);
 				hindsight.facts.set(id, fact);
 			} else if (fact) fact.text = patch.text;
+		} else if (path.endsWith("/observations") && init?.method === "DELETE") {
+			// Asked for only where nothing cites the fact: Hindsight reads it again.
+			const id = path.split("/").at(-2) ?? "";
+			const cited = hindsight.observations.filter(({ facts }) =>
+				facts.includes(id),
+			);
+			const fact = hindsight.facts.get(id);
+			if (!cited.length && fact)
+				hindsight.observations.push({
+					id: `o-again-${id}`,
+					text: fact.text,
+					facts: [id],
+				});
+			data = { deleted_count: cited.length };
 		} else if (/\/memories\/[^/?]+$/.test(path) && archived.size) {
 			const id = path.split("/").at(-1) ?? "";
 			const fact = archived.get(id);
@@ -282,6 +296,7 @@ export async function editedMemory(h: EngineHarness) {
 					requestId: actionId,
 				},
 				before: "The kayak is green",
+				entryFactIds: ["green"],
 				sourceIds: [],
 				facts: [],
 				plan: { forget: [], replace: ["The kayak is purple"], preserve: [] },
@@ -487,7 +502,7 @@ export const keepsEverything = ({
 
 /**
  * Lets a test judge every question the same way. The two questions about an
- * edited memory (`replacesSavedMemory`, `correctedBySavedMemory`) reach the
+ * edited memory (`replacedSavedFacts`, `correctedBySavedMemory`) reach the
  * test's judge as `new_assertion` or `older_assertion` beside what is shown,
  * and its `valid` or `refused` is the clear answer: a newer chat replaces the
  * Edit or both stand; an older chat's facts stand or state what was corrected.
@@ -499,7 +514,8 @@ function answeringEditQuestions(
 	return async (prompt: string, input: unknown) => {
 		const payload = input as {
 			saved_memory?: string;
-			learned_facts: Array<{ id: string; text: string }>;
+			saved_facts?: Array<{ id: string; text: string }>;
+			learned_facts: Array<{ id: string; text: string }> | string[];
 			newer_message?: { text: string };
 			older_message?: { text: string };
 			still_remembered?: string[];
@@ -516,25 +532,51 @@ function answeringEditQuestions(
 				: answer;
 		}
 		if (!payload?.saved_memory) return model(prompt, input);
-		const { saved_memory, learned_facts, newer_message, older_message } =
-			payload;
+		const { saved_memory, saved_facts, newer_message, older_message } = payload;
+		const learned = payload.learned_facts.map((fact) =>
+			typeof fact === "string" ? { id: "", text: fact } : fact,
+		);
 		const answer = (await model(prompt, {
 			...payload,
 			edit_plan: { forget: [], replace: [], preserve: [] },
 			...(newer_message ? { new_assertion: newer_message } : {}),
 			...(older_message ? { older_assertion: older_message } : {}),
-			displayed_observations: learned_facts,
+			displayed_observations: learned,
 			previous_displayed_observations: [{ text: saved_memory }],
-		})) as { valid?: boolean };
-		if (typeof answer?.valid !== "boolean") return answer;
+		})) as {
+			valid?: boolean;
+			relation?: string;
+			saved_value?: string;
+			new_value?: string;
+		};
+		if (typeof answer?.valid !== "boolean") {
+			// Short for "the facts that say this value".
+			const { relation, saved_value, new_value } = answer ?? {};
+			const saying = saved_facts?.filter(({ text }) =>
+				text.toLowerCase().includes(saved_value?.toLowerCase() ?? ""),
+			);
+			return saved_facts && relation === "different_value" && saved_value
+				? {
+						replaced: (saying?.length ? saying : saved_facts).map(({ id }) => ({
+							id,
+							saved_value,
+							new_value,
+						})),
+					}
+				: answer;
+		}
 		return newer_message
 			? {
-					relation: answer.valid ? "different_value" : "both_true",
-					saved_value: saved_memory,
-					new_value: newer_message.text,
+					replaced: answer.valid
+						? saved_facts?.map(({ id, text }) => ({
+								id,
+								saved_value: text,
+								new_value: newer_message.text,
+							}))
+						: [],
 				}
 			: {
-					answers: learned_facts.map(({ id }) => ({
+					answers: learned.map(({ id }) => ({
 						id,
 						relation: answer.valid ? "both_true" : "corrected_value",
 					})),

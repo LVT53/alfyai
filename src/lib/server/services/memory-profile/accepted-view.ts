@@ -18,7 +18,6 @@ import {
 	factWords,
 	isKeptRow,
 	isStillTheirs,
-	memoryPresentationFingerprint,
 	memorySupportFingerprint,
 	publishedRowsForGeneration,
 	readAcknowledgedFacts,
@@ -27,7 +26,6 @@ import type { NativeMemory } from "./contracts";
 import type { ActionIntentRecord } from "./curation-intent";
 import {
 	cardActionId,
-	cardRowFacts,
 	cardRowId,
 	cardRule,
 	type EditedCard,
@@ -142,7 +140,6 @@ function groundOf(
 	const cards = editedCards(tx, bank, accepted, {
 		pending: options.pending,
 		staged,
-		rows: published.map(({ row }) => row),
 	});
 	return { included, raw, accepted, published, cards };
 }
@@ -201,13 +198,13 @@ export function acceptedView(
 		entry.facts.length > 0 &&
 		entry.facts.every(({ id, text }) => stands(id, text)) &&
 		!isOutdated(idsOf(entry), entry.text) &&
-		rule.of(idsOf(entry)) === "shown";
+		rule.of(idsOf(entry), entry.text) === "shown";
 
 	const memories = included.filter((memory) => {
 		if (memory.fact_type !== "observation") return true;
 		const ids = memory.source_memory_ids ?? [];
-		const isShown =
-			rule.of(ids) === "shown" && !isOutdated(ids, prepared.get(memory.id));
+		const text = prepared.get(memory.id) ?? memory.text;
+		const isShown = rule.of(ids, text) === "shown" && !isOutdated(ids, text);
 		if (isShown) for (const id of ids) shown.add(id);
 		return isShown;
 	});
@@ -229,44 +226,32 @@ export function acceptedView(
 	/** Rows Hindsight itself shows nothing of. */
 	const kept = new Set<string>();
 	for (const card of rule.standing) {
-		const facts = cardRowFacts(card);
+		const facts = card.own;
 		const support = memorySupportFingerprint(facts);
 		const own = new Set(card.own.map(({ id }) => id));
 		const citing = citingObservations(live, own);
 		const isPending = card.action.id === options.pending?.actionId;
 		const before = isPending
 			? undefined
-			: (published.find(({ row }) => cardActionId(row) === card.action.id) ??
-				published.find(
-					(entry) =>
-						memorySupportFingerprint(entry.facts) === support &&
-						(!card.intent.resultPresentation ||
-							memoryPresentationFingerprint(entry.text, entry.nativeText) ===
-								card.intent.resultPresentation),
-				));
+			: published.find(({ row }) => cardActionId(row) === card.action.id);
 		const sole =
 			isPending &&
 			citing.length === 1 &&
 			citing[0].source_memory_ids?.length === facts.length &&
 			facts.every(({ id }) => citing[0].source_memory_ids?.includes(id))
-				? {
-						text: prepared.get(citing[0].id) ?? citing[0].text,
-						nativeText: citing[0].text,
-					}
+				? citing[0]
 				: undefined;
-		// Hindsight's wording of the Edit's own facts, as the Edit's check read
-		// it, for the live release to go on with; never the Edit's words once
-		// they say more than its own facts do.
+		// The row keeps what it was first stored with, for the live release to go
+		// on with; never the Edit's words once they say more than its facts do.
 		const wording =
-			sole ??
-			(before &&
+			before &&
 			memorySupportFingerprint(before.facts) === support &&
 			(card.whole || before.text !== card.action.text)
 				? before
-				: { text: card.words, nativeText: card.words });
+				: { text: card.words, nativeText: sole?.text ?? card.words };
 		const wanted =
 			before?.id ??
-			(sole && citing[0].id) ??
+			sole?.id ??
 			published.find((entry) => idsOf(entry).some((id) => own.has(id)))?.id ??
 			citing.map(({ id }) => id).sort()[0] ??
 			card.action.resultRowId ??
@@ -306,24 +291,20 @@ export function acceptedView(
 		const text = factWords(fact);
 		show({ id: `stated:${id}`, text, nativeText: text, facts: [fact] });
 	}
-	// What ended an Edit took its card off the page. Until an entry over it says
-	// the value, it does so itself: Hindsight may file a fact where nobody reads it.
-	for (const { ended, intent } of cards) {
-		if (ended !== "chat" || !intent.replacedBy) continue;
-		const { lineageId, words } = intent.replacedBy;
-		const stating = [...accepted.values()]
-			.filter(
-				(fact) =>
-					fact.source.lineageId === lineageId &&
-					statesValue(factWords(fact), words) &&
-					isShowable(fact),
-			)
+	// What replaced a fact of an Edit took it off the page. Until an entry over it
+	// says the new value, it does so itself: Hindsight may file a fact where
+	// nobody reads it.
+	for (const { by, newerIds } of cards.flatMap(({ replaced }) => replaced)) {
+		if (!by.words.length) continue;
+		const stating = newerIds
+			.flatMap((id) => accepted.get(id) ?? [])
+			.filter(isShowable)
 			.sort((a, b) => (a.id < b.id ? -1 : 1));
 		const said = memories.some(
 			({ id, fact_type, source_memory_ids: ids = [] }) =>
 				fact_type === "observation" &&
 				stating.some((fact) => ids.includes(fact.id)) &&
-				statesValue(prepared.get(id) ?? "", words),
+				statesValue(prepared.get(id) ?? "", by.words),
 		);
 		const [fact] = stating;
 		if (!fact || said) continue;
@@ -433,8 +414,8 @@ export interface EditVerdicts {
 	generation: string | null;
 	/** Each question answered (`editQuestionKey`). */
 	answered: ReadonlySet<string>;
-	/** The Edits a newer chat replaced, each with what it says instead. */
-	replaced: ReadonlyMap<string, ActionIntentRecord["replacedBy"]>;
+	/** The Edits newer chats replaced facts of: what to record, and whether that is all of it. */
+	replaced: ReadonlyMap<string, { facts: EditedCard["facts"]; isAll: boolean }>;
 	/** By Edit, the facts of older chats that state what it corrected. */
 	overruled: ReadonlyMap<
 		string,
@@ -450,6 +431,7 @@ export function editQuestionKey({ card, source, newer, facts }: EditQuestion) {
 			source.id,
 			newer,
 			facts.map(({ id, text }) => [id, text]).sort(),
+			card.own.map(({ id, text }) => [id, text]).sort(),
 		]),
 	);
 }

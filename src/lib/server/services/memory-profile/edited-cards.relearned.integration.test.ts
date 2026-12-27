@@ -200,7 +200,8 @@ describe("an Edit that only took something away, its chat learned again", () => 
 		// The next day, so it is newer than the Edit.
 		vi.setSystemTime(Date.now() + 24 * 3_600_000);
 		await c.send("third", ["bell"]);
-		expect(c.shown()).toEqual(["Owns a bell"]);
+		// Once where Hindsight put it, and once by itself.
+		expect(c.shown()).toEqual(["Owns a bell", "Owns a bell"]);
 	});
 });
 

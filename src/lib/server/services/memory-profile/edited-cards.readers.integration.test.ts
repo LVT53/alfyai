@@ -93,7 +93,7 @@ describe("the words of an edited memory's stored row", () => {
 	it("are not what a row the live release joined with others gives", async () => {
 		const f = await editedMemory(h);
 		f.answer(keepsEverything);
-		asLiveReleaseLeftIt(h, f, "joined");
+		asLiveReleaseLeftIt(h, f, "joined", { madeHere: true });
 		expect(stored(f)).toContain("The kayak is green and needs wax");
 		const said = [
 			"Has a garden",
@@ -111,6 +111,36 @@ describe("the words of an edited memory's stored row", () => {
 			thatSay(await everyReader(h, f, ["kayak"]), "green and needs wax"),
 		).toEqual([]);
 	});
+});
+
+it("goes by what the live release shows of an Edit made there", async () => {
+	const f = await editedMemory(h);
+	f.answer(keepsEverything);
+	const { sourceOf } = asLiveReleaseLeftIt(h, f, "joined");
+	const joined = "The kayak is green and needs wax";
+	expect(f.shown()).toEqual(["Has a garden", joined]);
+	f.model.mockClear();
+	await f.say("tea", "Drinks green tea", NEWER);
+	expect(f.shown()).toEqual(["Drinks green tea", "Has a garden", joined]);
+	// Nothing is asked for an Edit that has no card.
+	expect(f.model).not.toHaveBeenCalled();
+	// Edited here, it is an Edit like any other.
+	correcting(f, "green", "red");
+	const now = "The kayak is red and needs wax";
+	f.hindsight.takes = () => "The kayak is red";
+	expect(
+		await f.act({ kind: "edit", rowId: "o-kayak", text: now }),
+	).toMatchObject({ status: "applied" });
+	// The first Edit was filed under that entry, which never said it.
+	expect(f.shown()).toEqual([
+		"Drinks green tea",
+		"Has a garden",
+		"The kayak is purple",
+		now,
+	]);
+	await f.forget(sourceOf("The kayak needs wax").id);
+	expect(f.shown().join()).not.toMatch(/green$|wax/);
+	expect(f.shown().join()).toContain("red");
 });
 
 describe("the words of an Edit that repeat a chat the person then deletes", () => {
@@ -138,6 +168,8 @@ describe("the words of an Edit that repeat a chat the person then deletes", () =
 			const f = await editedMemory(h);
 			f.answer(keepsEverything);
 			const { sourceOf } = asLiveReleaseLeftIt(h, f, "edited");
+			// As that release shows it, until this one publishes.
+			expect(f.shown()).toContain(whole);
 			return { f, sourceId: sourceOf("Owns a boat called Zebrine").id };
 		},
 	};
@@ -146,9 +178,16 @@ describe("the words of an Edit that repeat a chat the person then deletes", () =
 		"are read nowhere from the moment it is deleted (edited on %s)",
 		async (release) => {
 			const { f, sourceId } = await chats[release]();
-			expect(f.shown()).toContain(whole);
 			await f.say("maps", "Collects maps", NEWER);
-			expect(f.shown()).toContain(whole);
+			// Without a card its facts speak for themselves, and not of Vienna.
+			expect(f.shown()).toEqual(
+				expect.arrayContaining(
+					release === "this release"
+						? [whole]
+						: ["Owns a boat called Zebrine", "The boat is moored in Graz"],
+				),
+			);
+			expect(f.shown().join()).not.toContain("Vienna");
 			const before = await everyReader(h, f, ["boat"]);
 			expect(thatSay(before, "Zebrine")).toEqual(
 				expect.arrayContaining([
@@ -194,7 +233,7 @@ describe("the words of an Edit that repeat a chat the person then deletes", () =
 			expect(thatSay(after, "called Zebrine")).toEqual([]);
 			expect(f.shown().join()).toContain("Graz");
 			// The question about the late chat was asked, without them.
-			expect(modelRead(f)).toContain("Graz");
+			if (release === "this release") expect(modelRead(f)).toContain("Graz");
 			expect(modelRead(f)).not.toContain("Zebrine");
 			expect(stored(f)).not.toContain("Zebrine");
 		},
@@ -202,7 +241,7 @@ describe("the words of an Edit that repeat a chat the person then deletes", () =
 });
 
 describe("what the live release left behind", () => {
-	it("keeps an edited memory a newer chat replaced there off the page, also once that chat goes", async () => {
+	it("shows an edited memory a newer chat replaced there as any fact it accepted", async () => {
 		const f = await editedMemory(h);
 		f.answer(keepsEverything);
 		const { sourceOf } = asLiveReleaseLeftIt(h, f, "replaced");
@@ -212,6 +251,7 @@ describe("what the live release left behind", () => {
 			"Drinks green tea",
 			"Has a garden",
 			"The kayak is blue",
+			"The kayak is purple",
 		]);
 		await f.forget(sourceOf("The kayak is blue").id);
 		await f.say("maps", "Collects maps", NEWER);
@@ -219,6 +259,7 @@ describe("what the live release left behind", () => {
 			"Collects maps",
 			"Drinks green tea",
 			"Has a garden",
+			"The kayak is purple",
 		]);
 	});
 
@@ -247,7 +288,7 @@ describe("what the live release left behind", () => {
 				.all()
 				.map(({ kind, status }) => [kind, status]),
 		).toEqual([["source", "succeeded"]]);
-		// It says the kayak is blue now, so it replaces what they had saved.
+		// Whatever Hindsight makes of the two, as that release would show it.
 		expect(f.shown()).toEqual(["Has a garden", "The kayak is blue"]);
 	});
 });
