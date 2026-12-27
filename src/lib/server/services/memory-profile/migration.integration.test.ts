@@ -13,6 +13,13 @@ const RECALL_TEST_BUDGET = 100 + estimateTokenCount(RECALL_TIMES_NOTE);
 let h: EngineHarness;
 beforeEach(async () => {
 	h = await bootEngine("memory-migration");
+	// These tests migrate accounts from before native Memory. The pause keeps a
+	// row made for one on the way (a history choice, the Memory switch) legacy.
+	const config = await import("$lib/server/config-store");
+	vi.spyOn(config, "getConfig").mockReturnValue({
+		...config.getConfig(),
+		hindsightNewAccountsEnabled: false,
+	});
 });
 afterEach(() => {
 	vi.restoreAllMocks();
