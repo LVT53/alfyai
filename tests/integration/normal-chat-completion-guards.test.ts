@@ -8,7 +8,10 @@ import {
 	type NormalChatExecution,
 	runNormalChatCompletion,
 } from "$lib/server/services/normal-chat-model/completion";
-import { buildCompletionTools } from "$lib/server/services/normal-chat-model/completion-tools";
+import {
+	buildCompletionTools,
+	createCompletionReadBudget,
+} from "$lib/server/services/normal-chat-model/completion-tools";
 import { toolCallOptions } from "$lib/server/services/normal-chat-tools/tool-options.test-helpers";
 import { sanitizeNormalChatAnswer } from "$lib/shared/normal-chat-output";
 
@@ -163,6 +166,8 @@ it.each(["dispatched", "uncertain"] as const)(
 			toolName: "lookup",
 			input: {},
 			state: "proposed",
+			providerExecuted: false,
+			preliminary: false,
 		};
 		const prior: NormalChatExecution = {
 			...entry,
@@ -204,6 +209,7 @@ it.each(["dispatched", "uncertain"] as const)(
 				tools: { lookup: tool({ inputSchema: z.object({}), execute }) },
 			},
 			resumed: false,
+			readBudget: createCompletionReadBudget(),
 			priorExecutions: [],
 			workingDeadlineAt: Date.now() + 1000,
 			stopped: () => false,
