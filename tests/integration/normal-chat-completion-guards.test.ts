@@ -1,6 +1,6 @@
-import type { LanguageModelV3StreamPart } from "@ai-sdk/provider";
+import type { LanguageModelV4StreamPart } from "@ai-sdk/provider";
 import { tool } from "ai";
-import { MockLanguageModelV3 } from "ai/test";
+import { MockLanguageModelV4 } from "ai/test";
 import { afterEach, expect, it, vi } from "vitest";
 import { z } from "zod";
 import {
@@ -34,11 +34,11 @@ it.each(["working", "first-output"])(
 		let calls = 0;
 		let aborted = false;
 		const parent = new AbortController();
-		const model = new MockLanguageModelV3({
+		const model = new MockLanguageModelV4({
 			doStream: async ({ abortSignal }) => {
 				calls++;
 				return {
-					stream: new ReadableStream<LanguageModelV3StreamPart>({
+					stream: new ReadableStream<LanguageModelV4StreamPart>({
 						start(controller) {
 							if (calls > 1) {
 								controller.enqueue({ type: "text-start", id: "b" });

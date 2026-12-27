@@ -1,9 +1,9 @@
 import type {
-	LanguageModelV3CallOptions,
-	LanguageModelV3StreamPart,
+	LanguageModelV4CallOptions,
+	LanguageModelV4StreamPart,
 } from "@ai-sdk/provider";
 import { type ModelMessage, tool } from "ai";
-import { MockLanguageModelV3 } from "ai/test";
+import { MockLanguageModelV4 } from "ai/test";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { createModelCapabilitySet } from "$lib/model-capabilities";
@@ -23,8 +23,8 @@ const usage = {
 	inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
 	outputTokens: { total: 1, text: 1, reasoning: 0 },
 };
-function stream(parts: LanguageModelV3StreamPart[]) {
-	return new ReadableStream<LanguageModelV3StreamPart>({
+function stream(parts: LanguageModelV4StreamPart[]) {
+	return new ReadableStream<LanguageModelV4StreamPart>({
 		start(controller) {
 			for (const part of parts) controller.enqueue(part);
 			controller.close();
@@ -41,7 +41,7 @@ const provider = {
 	maxOutputTokens: 1000,
 	maxModelContext: 32000,
 };
-function dependencies(model: MockLanguageModelV3) {
+function dependencies(model: MockLanguageModelV4) {
 	return {
 		model,
 		maxModelContext: 32000,
@@ -66,7 +66,7 @@ async function collect(run: ReturnType<typeof runNormalChatCompletion>) {
 }
 
 describe("installed SDK native shapes", () => {
-	function textParts(text: string): LanguageModelV3StreamPart[] {
+	function textParts(text: string): LanguageModelV4StreamPart[] {
 		return [
 			{ type: "text-start", id: "b" },
 			{ type: "text-delta", id: "b", delta: text },
@@ -75,7 +75,7 @@ describe("installed SDK native shapes", () => {
 	}
 	function finish(
 		reason: "stop" | "length" | "tool-calls" = "stop",
-	): LanguageModelV3StreamPart {
+	): LanguageModelV4StreamPart {
 		return {
 			type: "finish",
 			usage,
@@ -152,7 +152,7 @@ describe("installed SDK native shapes", () => {
 		});
 		const events: NormalChatOutputEvent[] = [];
 		let calls = 0;
-		const model = new MockLanguageModelV3({
+		const model = new MockLanguageModelV4({
 			doStream: async () => ({
 				stream: stream(
 					calls++ === 0
@@ -217,7 +217,7 @@ describe("installed SDK native shapes", () => {
 		let calls = 0;
 		let dispatches = 0;
 		const availability: boolean[] = [];
-		const model = new MockLanguageModelV3({
+		const model = new MockLanguageModelV4({
 			doGenerate: async (options) => {
 				const toolsOn = Boolean(options.tools?.length);
 				availability.push(toolsOn);
@@ -291,7 +291,7 @@ describe("installed SDK native shapes", () => {
 	it("keeps a thrown reused-ID invocation uncertain despite stale success classification", async () => {
 		let generations = 0,
 			executions = 0;
-		const model = new MockLanguageModelV3({
+		const model = new MockLanguageModelV4({
 			doGenerate: async () => ({
 				content: [
 					{
@@ -345,7 +345,7 @@ describe("installed SDK native shapes", () => {
 
 	it("does not let a known refusal clear another uncertain execution", async () => {
 		let generations = 0;
-		const model = new MockLanguageModelV3({
+		const model = new MockLanguageModelV4({
 			doGenerate: async () => {
 				generations++;
 				return {
@@ -423,7 +423,7 @@ describe("installed SDK native shapes", () => {
 				images: [picture, picture, picture],
 			});
 			const seen: unknown[] = [];
-			const model = new MockLanguageModelV3({
+			const model = new MockLanguageModelV4({
 				doGenerate: async (input) => {
 					seen.push(input.prompt);
 					return {
@@ -478,7 +478,7 @@ describe("installed SDK native shapes", () => {
 			const queue = createStepImageQueue();
 			const seen: unknown[] = [];
 			let executions = 0;
-			const model = new MockLanguageModelV3({
+			const model = new MockLanguageModelV4({
 				doGenerate: async (input) => {
 					seen.push(input.prompt);
 					return {
@@ -569,7 +569,7 @@ describe("installed SDK native shapes", () => {
 			const queue = createStepImageQueue();
 			queue.push({ label: "retry picture", images: [picture] });
 			const seen: unknown[] = [];
-			const failed = new MockLanguageModelV3({
+			const failed = new MockLanguageModelV4({
 				doGenerate: async (input) => {
 					seen.push(input.prompt);
 					throw new Error("offline before response");
@@ -579,7 +579,7 @@ describe("installed SDK native shapes", () => {
 					throw new Error("offline before response");
 				},
 			});
-			const recovered = new MockLanguageModelV3({
+			const recovered = new MockLanguageModelV4({
 				doGenerate: async (input) => {
 					seen.push(input.prompt);
 					return {
@@ -635,7 +635,7 @@ describe("installed SDK native shapes", () => {
 			const queue = createStepImageQueue();
 			queue.push({ label: "unfinished picture", images: [picture] });
 			const seen: unknown[] = [];
-			const model = new MockLanguageModelV3({
+			const model = new MockLanguageModelV4({
 				doGenerate: async (input) => {
 					seen.push(input.prompt);
 					const end = seen.length === 1 ? first : closing;
@@ -678,7 +678,7 @@ describe("installed SDK native shapes", () => {
 			);
 			expect(pixelCount(result.continuation?.steps[0].inserts)).toBe(1);
 			const resumedInputs: unknown[] = [];
-			const resumedModel = new MockLanguageModelV3({
+			const resumedModel = new MockLanguageModelV4({
 				doGenerate: async (input) => {
 					resumedInputs.push(input.prompt);
 					return {
@@ -722,7 +722,7 @@ describe("installed SDK native shapes", () => {
 		const prepared = new Promise<void>((resolve) => {
 			nextStepPrepared = resolve;
 		});
-		const model = new MockLanguageModelV3({
+		const model = new MockLanguageModelV4({
 			doStream: async () => {
 				if (++calls > 1) nextStepPrepared();
 				return {
@@ -819,7 +819,7 @@ describe("installed SDK native shapes", () => {
 		"requires a visible character for working and closing answers (%s)",
 		async (mode) => {
 			let calls = 0;
-			const model = new MockLanguageModelV3({
+			const model = new MockLanguageModelV4({
 				doStream: async () => {
 					calls++;
 					return { stream: stream([...textParts("\u200B"), finish()]) };
@@ -872,7 +872,7 @@ describe("installed SDK native shapes", () => {
 		"does not let earlier delivery mask later %s work or closing %s",
 		async (workingEnd, closingEnd, workingStopCause, outcome) => {
 			let calls = 0;
-			const model = new MockLanguageModelV3({
+			const model = new MockLanguageModelV4({
 				doStream: async () => ({
 					stream: stream(
 						++calls === 1
@@ -954,7 +954,7 @@ describe("installed SDK native shapes", () => {
 		async (blankFollowup) => {
 			let calls = 0;
 			const base = params();
-			const model = new MockLanguageModelV3({
+			const model = new MockLanguageModelV4({
 				doStream: async () => {
 					calls++;
 					if (calls > 1) return { stream: stream([finish()]) };
@@ -1010,7 +1010,7 @@ describe("installed SDK native shapes", () => {
 
 	it("preserves multiple native block IDs within a single clean answer", async () => {
 		const output: NormalChatOutputEvent[] = [];
-		const model = new MockLanguageModelV3({
+		const model = new MockLanguageModelV4({
 			doStream: {
 				stream: stream([
 					{ type: "stream-start", warnings: [] },
@@ -1050,14 +1050,14 @@ describe("installed SDK native shapes", () => {
 		).toEqual(["block-a", "block-b"]);
 	});
 	it("retains provider execution and signed reasoning before a lost step finish", async () => {
-		let controller!: ReadableStreamDefaultController<LanguageModelV3StreamPart>;
+		let controller!: ReadableStreamDefaultController<LanguageModelV4StreamPart>;
 		let recorded!: () => void;
 		const settled = new Promise<void>((resolve) => {
 			recorded = resolve;
 		});
 		let final: NormalChatContinuationSnapshot | undefined;
 		let calls = 0;
-		const model = new MockLanguageModelV3({
+		const model = new MockLanguageModelV4({
 			doStream: async () =>
 				++calls > 1
 					? {
@@ -1074,7 +1074,7 @@ describe("installed SDK native shapes", () => {
 							]),
 						}
 					: {
-							stream: new ReadableStream<LanguageModelV3StreamPart>({
+							stream: new ReadableStream<LanguageModelV4StreamPart>({
 								start(c) {
 									controller = c;
 									c.enqueue({ type: "stream-start", warnings: [] });
@@ -1149,7 +1149,7 @@ describe("lossless closing admission", () => {
 	async function retainedWork() {
 		let seed: NormalChatContinuationSnapshot | undefined;
 		const execute = vi.fn(async () => "exact evidence ".repeat(1000));
-		const model = new MockLanguageModelV3({
+		const model = new MockLanguageModelV4({
 			doGenerate: async (options) => ({
 				content: options.tools?.length
 					? [
@@ -1243,14 +1243,14 @@ describe("lossless closing admission", () => {
 		async (kind) => {
 			const { seed, execute } = await retainedWork();
 			const doGenerate = vi.fn(
-				async (_options: LanguageModelV3CallOptions) => ({
+				async (_options: LanguageModelV4CallOptions) => ({
 					content: [{ type: "text" as const, text: "Closed." }],
 					finishReason: { unified: "stop" as const, raw: "stop" },
 					usage,
 					warnings: [],
 				}),
 			);
-			const model = new MockLanguageModelV3({ doGenerate });
+			const model = new MockLanguageModelV4({ doGenerate });
 			const destination = {
 				...provider,
 				maxOutputTokens: kind === "unknown-output" ? undefined : 2048,
@@ -1327,13 +1327,13 @@ describe("lossless closing admission", () => {
 				messages,
 			}),
 		);
-		const doGenerate = vi.fn(async (_options: LanguageModelV3CallOptions) => ({
+		const doGenerate = vi.fn(async (_options: LanguageModelV4CallOptions) => ({
 			content: [{ type: "text" as const, text: "Closed." }],
 			finishReason: { unified: "stop" as const, raw: "stop" },
 			usage,
 			warnings: [],
 		}));
-		const model = new MockLanguageModelV3({ doGenerate });
+		const model = new MockLanguageModelV4({ doGenerate });
 		const result = await collect(
 			runNormalChatCompletion(
 				{
@@ -1387,14 +1387,14 @@ describe("lossless closing admission", () => {
 			let queued = false;
 			let pendingAtNotification: number | undefined;
 			const doGenerate = vi.fn(
-				async (_options: LanguageModelV3CallOptions) => ({
+				async (_options: LanguageModelV4CallOptions) => ({
 					content: [{ type: "text" as const, text: "Stale answer." }],
 					finishReason: { unified: "stop" as const, raw: "stop" },
 					usage,
 					warnings: [],
 				}),
 			);
-			const doStream = vi.fn(async (_options: LanguageModelV3CallOptions) => ({
+			const doStream = vi.fn(async (_options: LanguageModelV4CallOptions) => ({
 				stream: stream([
 					{ type: "text-start", id: "late" },
 					{ type: "text-delta", id: "late", delta: "Stale answer." },
@@ -1406,7 +1406,7 @@ describe("lossless closing admission", () => {
 					},
 				]),
 			}));
-			const model = new MockLanguageModelV3({ doGenerate, doStream });
+			const model = new MockLanguageModelV4({ doGenerate, doStream });
 			const result = await collect(
 				runNormalChatCompletion(
 					{
@@ -1460,7 +1460,7 @@ describe("lossless closing admission", () => {
 			const controller = new AbortController();
 			const queue = createStepImageQueue();
 			const doGenerate = vi.fn();
-			const model = new MockLanguageModelV3({ doGenerate });
+			const model = new MockLanguageModelV4({ doGenerate });
 			const now = Date.now();
 			const clock = vi.spyOn(Date, "now").mockReturnValue(now);
 			try {

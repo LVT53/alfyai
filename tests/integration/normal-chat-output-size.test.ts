@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import type { LanguageModelV3StreamPart } from "@ai-sdk/provider";
-import { MockLanguageModelV3 } from "ai/test";
+import type { LanguageModelV4StreamPart } from "@ai-sdk/provider";
+import { MockLanguageModelV4 } from "ai/test";
 import { describe, expect, it } from "vitest";
 import { streamNormalChatOutputEvent } from "$lib/server/services/chat-turn/stream";
 import { runNormalChatCompletion } from "$lib/server/services/normal-chat-model/completion";
@@ -17,8 +17,8 @@ const usage = {
 	inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
 	outputTokens: { total: 1, text: 1, reasoning: 0 },
 };
-function stream(parts: LanguageModelV3StreamPart[]) {
-	return new ReadableStream<LanguageModelV3StreamPart>({
+function stream(parts: LanguageModelV4StreamPart[]) {
+	return new ReadableStream<LanguageModelV4StreamPart>({
 		start(controller) {
 			for (const part of parts) controller.enqueue(part);
 			controller.close();
@@ -35,7 +35,7 @@ const provider = {
 	maxOutputTokens: 1000,
 	maxModelContext: 32000,
 };
-function dependencies(model: MockLanguageModelV3) {
+function dependencies(model: MockLanguageModelV4) {
 	return {
 		model,
 		maxModelContext: 32000,
@@ -60,7 +60,7 @@ const segmentId = createHash("sha256")
 	.digest("hex");
 
 async function measure(reasoningTokens: number, answerTokens: number) {
-	const parts: LanguageModelV3StreamPart[] = [];
+	const parts: LanguageModelV4StreamPart[] = [];
 	if (reasoningTokens > 0) {
 		parts.push({ type: "reasoning-start", id: "reasoning-0" });
 		for (let i = 0; i < reasoningTokens; i++)
@@ -80,7 +80,7 @@ async function measure(reasoningTokens: number, answerTokens: number) {
 		usage,
 		finishReason: { unified: "stop", raw: "stop" },
 	});
-	const model = new MockLanguageModelV3({
+	const model = new MockLanguageModelV4({
 		doStream: async () => ({ stream: stream(parts) }),
 	});
 	const wireEvents: NormalChatOutputEvent[] = [];
