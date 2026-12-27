@@ -59,7 +59,7 @@ Five tools act on many accounts, or start one over. Each looks first and prints 
 **What the app does by itself**, so that none of these is needed for it, as long as the worker is on:
 
 - **Hindsight or its model was away.** Chats that failed for that are tried again until a chat of any account proves that it works, and then all of them are learned. None is left out for the outage. After two hours the account asks for a look in Administration; look at Hindsight and its model first, not at the chats.
-- **A deletion did not finish.** It is tried again after a minute, then less and less often, at least once an hour, without end: also with Memory off, on a paused lane, and for an account that no longer exists.
+- **A deletion did not finish.** It is tried again after a minute, then less and less often, at least once an hour, without end: also with Memory off, on a paused lane, and for an account that no longer exists. With Memory off, one that shows `memory_dependency_paused` has taken the chat out of Hindsight and the app; only other chats' memories are still to be put right, which happens when the person turns Memory on, and Administration does not ask for a look.
 - **An old `native_not_found` cleanup** of a withdrawn chat ends well within an hour when Hindsight does not hold the bank and no chat of it was ever sent. One that stays failed belongs to a bank that may have held something: find out where it went before anything else.
 
 ## Label migration

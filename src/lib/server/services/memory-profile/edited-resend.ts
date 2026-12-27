@@ -84,10 +84,9 @@ export function resendStandsAlone(tx: Tx, source: Source): Source[] | null {
 			break;
 		}
 	}
-	// Sent unchanged again: nothing of it was learned the first time either.
-	if (!accepted && unaccepted.some((previous) => previous.nativeSubmitted))
-		alone = true;
-	if (!superseded.length) alone = true;
+	// Nothing of it was learned before. Whether it was sent is not asked: one to
+	// be sent again reads as not sent, and Hindsight may still hold it.
+	if (!accepted) alone = true;
 	return alone && !acceptedSibling(tx, source, superseded) ? unaccepted : null;
 }
 

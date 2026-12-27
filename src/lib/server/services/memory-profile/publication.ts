@@ -45,6 +45,7 @@ import {
 } from "./edited-cards";
 import {
 	factsTakenWithTheirEntry,
+	neverPublished,
 	type UnpublishedChat,
 	type UnpublishedChatAnswer,
 	unpublishableEvidence,
@@ -77,6 +78,7 @@ export {
 export {
 	excludedNativeEvidence,
 	landedChats,
+	neverPublished,
 	type UnpublishedChat,
 	type UnpublishedChatAnswer,
 	unpublishableEvidence,
@@ -1010,7 +1012,7 @@ export function publishNativeSnapshot(
 	// memory the person edited stays shown whatever Hindsight did around it.
 	const excluded = unpublishableEvidence(tx, bank, input.ownActionId);
 	if (input.leaveOutUnpublished)
-		for (const { id } of unpublishedChats(tx, bank, input.sourceIds).chats)
+		for (const id of neverPublished(tx, bank, input.sourceIds ?? []))
 			excluded.sourceIds.add(id);
 	for (const id of factsTakenWithTheirEntry(tx, bank)) excluded.factIds.add(id);
 	const options = {

@@ -125,22 +125,34 @@ const interrupted = async (
 	return chat;
 };
 
-it("an Edit refused beside a chat whose worker died is undone, and both go on", async () => {
-	const f = await repairableAccount(h);
-	const judge = await editingJudge();
-	const { edit, shown, status } = await editing(f);
-	const chat = await interrupted(f, "tent fact3");
-	const { id } = await edit("kayak fact1", "kayak edit4");
-	judge.asked.length = 0;
-	await f.drain();
-	expect(status(id)).toBe("failed");
-	expect(shown().sort()).toEqual(["kayak fact1", "tent fact2"]);
-	// The page put back is judged without what was never on it.
-	expect(judge.asked.at(-1)).not.toContain("fact3");
-	await f.pass(30);
-	expect(accepted(f, chat)).toEqual(["accepted"]);
-	expect(shown().sort()).toEqual(["kayak fact1", "tent fact2 / tent fact3"]);
-});
+it.each([
+	["a chat whose worker died", true],
+	["such a chat the release before called unsent", false],
+])(
+	"an Edit refused beside %s is undone, and both go on",
+	async (_name, sent) => {
+		const f = await repairableAccount(h);
+		const judge = await editingJudge();
+		const { edit, shown, status } = await editing(f);
+		const chat = await interrupted(f, "tent fact3");
+		if (!sent)
+			f.db
+				.update(f.s.memorySourceRevisions)
+				.set({ nativeSubmitted: false })
+				.where(eq(f.s.memorySourceRevisions.id, chat.id))
+				.run();
+		const { id } = await edit("kayak fact1", "kayak edit4");
+		judge.asked.length = 0;
+		await f.drain();
+		expect(status(id)).toBe("failed");
+		expect(shown().sort()).toEqual(["kayak fact1", "tent fact2"]);
+		// The page put back is judged without what was never on it.
+		expect(judge.asked.at(-1)).not.toContain("fact3");
+		await f.pass(30);
+		expect(accepted(f, chat)).toEqual(["accepted"]);
+		expect(shown().sort()).toEqual(["kayak fact1", "tent fact2 / tent fact3"]);
+	},
+);
 
 it("an Edit of what such a chat is about is saved, and the chat learned beside it", async () => {
 	const f = await repairableAccount(h);

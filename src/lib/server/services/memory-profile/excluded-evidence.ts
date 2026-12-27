@@ -374,8 +374,8 @@ export function unpublishableEvidence(
 				eq(memorySourceRevisions.userId, bank.userId),
 				eq(memorySourceRevisions.bankId, bank.id),
 				eq(memorySourceRevisions.epoch, bank.epoch),
+				// Sent or not: one that was to be sent again was sent before.
 				eq(memorySourceRevisions.state, "revoked"),
-				eq(memorySourceRevisions.nativeSubmitted, true),
 			),
 		)
 		.all())
@@ -421,6 +421,34 @@ export interface UnpublishedChat {
 	kind: "chat" | "note" | "replacement";
 	/** The job that sends and publishes it is queued or running: it will publish or end. */
 	live: boolean;
+}
+
+/**
+ * Every writer nothing was published of, sent or not: what an Edit being undone
+ * leaves out. A chat to be sent again reads as not sent and may still have facts
+ * in Hindsight, and the undoing must not wait for it.
+ */
+export function neverPublished(
+	tx: Tx,
+	bank: { id: string; userId: string; epoch: number },
+	except: string[],
+): string[] {
+	return [
+		...unpublishedChats(tx, bank, except).chats.map(({ id }) => id),
+		...tx
+			.select({ id: memorySourceRevisions.id })
+			.from(memorySourceRevisions)
+			.where(
+				and(
+					eq(memorySourceRevisions.userId, bank.userId),
+					eq(memorySourceRevisions.bankId, bank.id),
+					eq(memorySourceRevisions.epoch, bank.epoch),
+					eq(memorySourceRevisions.state, "pending"),
+				),
+			)
+			.all()
+			.flatMap(({ id }) => (except.includes(id) ? [] : [id])),
+	];
 }
 
 /** The owner of a note (`manual:<action id>`) or a replacement (`dependency:<job id>:…`). */

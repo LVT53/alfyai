@@ -91,6 +91,8 @@ export interface RepairTries {
 	 * it drops the mark, and refuses chats this one learns.
 	 */
 	judged: number;
+	/** Reopened as `proven` once more, because the try before it never sent the chat. */
+	idle?: number;
 }
 
 export const NO_REPAIR_TRIES: Readonly<RepairTries> = {
@@ -126,6 +128,18 @@ export interface DeliveryRetryState {
 	firstWaitAt: number | null;
 	/** What self-repair did with the job. The release before this one ignores it. */
 	repair: Readonly<RepairTries>;
+	/** How its chat stood when the job was last reopened; none, it never was. */
+	reopened?: Readonly<ReopenedChat>;
+}
+
+/** A chat as a reopening found it: what the run after it did is told by the difference. */
+export interface ReopenedChat {
+	/** Epoch ms. */
+	at: number;
+	/** The operation Hindsight was given, or will be. */
+	operationId: string | null;
+	/** Sent already under that id: the run begins by asking about it. */
+	sent: boolean;
 }
 
 const EMPTY: DeliveryRetryState = {
@@ -173,7 +187,22 @@ function repairTriesIn(value: unknown): RepairTries {
 		proven: attemptsIn(record.proven),
 		tests: attemptsIn(record.tests),
 		judged: attemptsIn(record.judged),
+		...(attemptsIn(record.idle) && { idle: attemptsIn(record.idle) }),
 	};
+}
+
+function reopenedIn(value: unknown): { reopened?: ReopenedChat } {
+	if (!value || typeof value !== "object") return {};
+	const { at, operationId, sent } = value as Record<string, unknown>;
+	return typeof at === "number" && Number.isFinite(at)
+		? {
+				reopened: {
+					at,
+					operationId: typeof operationId === "string" ? operationId : null,
+					sent: sent === true,
+				},
+			}
+		: {};
 }
 
 export function parseDeliveryRetryState(state: unknown): DeliveryRetryState {
@@ -200,6 +229,7 @@ export function parseDeliveryRetryState(state: unknown): DeliveryRetryState {
 				? record.firstWaitAt
 				: null,
 		repair: repairTriesIn(record.repair),
+		...reopenedIn(record.reopened),
 	};
 }
 

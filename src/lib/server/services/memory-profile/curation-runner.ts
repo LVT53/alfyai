@@ -66,6 +66,7 @@ import {
 	admittedNativeFacts,
 	assertCurationPublication,
 	excludedNativeEvidence,
+	neverPublished,
 	publishedEditResult,
 	publishedRowsForGeneration,
 	publishNativeSnapshot,
@@ -73,7 +74,6 @@ import {
 	readPublishedMemory,
 	republishRenumberedNativeObservations,
 	unpublishableEvidence,
-	unpublishedChats,
 	withoutExcludedEvidence,
 } from "./publication";
 import {
@@ -230,7 +230,7 @@ async function checkCandidate(
 					: undefined;
 			const excluded = evidenceLeftOut(tx, ctx, bank, sourceIds);
 			if (edit.restorePrevious)
-				for (const { id } of unpublishedChats(tx, bank, [...sourceIds]).chats)
+				for (const id of neverPublished(tx, bank, [...sourceIds]))
 					excluded.sourceIds.add(id);
 			// What publication leaves out was taken away, or is no longer the
 			// person's: its words never go to the model as something to preserve.

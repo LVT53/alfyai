@@ -27,6 +27,15 @@ import { failedOutside } from "./hindsight-evidence";
 
 type Job = typeof memoryDeliveryJobs.$inferSelect;
 
+/**
+ * What a deletion ends with while Memory is off and all but its last part is
+ * done: writing what is left of the bank anew, which would be learning.
+ */
+export const WAITS_FOR_MEMORY: readonly string[] = [
+	"memory_dependency_paused",
+	"memory_dependency_repair_paused",
+];
+
 /** Doubling from one minute, an hour at most. */
 function delayMs(times: number) {
 	return Math.min(60, 2 ** Math.min(times, 6)) * 60_000;
@@ -106,9 +115,9 @@ function stillToDelete(
 			: null;
 		if (job.kind === "source_cleanup" && source?.state !== "revoked")
 			return no("wanted_again");
-		// Its chat is gone from Hindsight already; the rest needs Memory on.
+		// Another try would stop at the same place: the rest needs Memory on.
 		if (
-			job.errorCode === "memory_dependency_paused" &&
+			WAITS_FOR_MEMORY.includes(job.errorCode ?? "") &&
 			!tx
 				.select({ on: users.memoryEnabled })
 				.from(users)
