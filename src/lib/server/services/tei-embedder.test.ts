@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { captureServerLog, MARKED_TEXT } from "./error-cause.test-helpers";
 
 const { mockRuntimeConfig } = vi.hoisted(() => ({
 	mockRuntimeConfig: {
@@ -152,6 +153,26 @@ describe("tei-embedder service", () => {
 			"TEI request failed: 422",
 		);
 		expect(fetch).toHaveBeenCalledTimes(1);
+	});
+
+	it("keeps what the server answered out of anything that logs the failure", async () => {
+		vi.mocked(fetch).mockResolvedValueOnce(
+			new Response(JSON.stringify({ error: `bad input: ${MARKED_TEXT}` }), {
+				status: 422,
+				statusText: "Unprocessable Entity",
+			}),
+		);
+		const { embedTexts } = await import("./tei-embedder");
+		const failure = await embedTexts([MARKED_TEXT]).catch((error) => error);
+
+		const log = captureServerLog();
+		console.error("[SEMANTIC_EMBEDDINGS] Refresh failed", { error: failure });
+		console.error(failure.message);
+		log.restore();
+
+		expect(log.text()).not.toContain(MARKED_TEXT);
+		expect(log.text()).toContain("TEI request failed: 422");
+		expect(failure).toMatchObject({ name: "TeiRequestError", statusCode: 422 });
 	});
 
 	it("returns null without calling fetch when the embedder is not configured", async () => {
