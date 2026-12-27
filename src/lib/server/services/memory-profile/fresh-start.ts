@@ -52,16 +52,17 @@ export const OLD_MEMORY_TABLES = [
 	"memory_rework_telemetry",
 ] as const;
 
-/** What a deleted bank takes with it, each by its `bank_id`. */
-const BANK_TABLES = [
-	"memory_source_revisions",
-	"memory_published_rows",
-	"memory_overviews",
-	"memory_fact_labels",
-	"memory_label_relabels",
-	"memory_revocations",
-	"memory_actions",
-] as const;
+/**
+ * What a deleted bank takes with it, asked of the database itself: the look
+ * names every table, one a later release adds included.
+ */
+const bankTables = (tx: Tx) =>
+	tx.all<{ name: string; bankColumn: string }>(sql`
+		SELECT tables.name AS name, fk."from" AS bankColumn
+		FROM sqlite_master tables, pragma_foreign_key_list(tables.name) fk
+		WHERE tables.type = 'table' AND fk."table" = 'memory_banks'
+			AND fk.on_delete = 'CASCADE'
+		ORDER BY tables.name`);
 
 /** Looked at to say that they stay. */
 const KEPT_TABLES = ["messages", "artifacts", "memory_events"] as const;
@@ -104,9 +105,11 @@ function doomedRows(tx: Tx, userId: string): Record<string, number> {
 			count(sql`memory_migration_manifests WHERE user_id = ${userId}`),
 		],
 		["memory_banks", count(sql`${banks}`)],
-		...BANK_TABLES.map((table) => [
-			table,
-			count(sql`${sql.identifier(table)} WHERE bank_id IN ${banks}`),
+		...bankTables(tx).map(({ name, bankColumn }) => [
+			name,
+			count(
+				sql`${sql.identifier(name)} WHERE ${sql.identifier(bankColumn)} IN ${banks}`,
+			),
 		]),
 	]);
 }
