@@ -11,15 +11,24 @@ import {
 	users,
 } from "$lib/server/db/schema";
 import type { JobRunContext, Tx } from "../jobs/types";
-import type { NativeMemory } from "./contracts";
+import {
+	EXPLICIT_EDIT_RETENTION_GUIDANCE,
+	type NativeMemory,
+} from "./contracts";
 import type { ReplayCheck } from "./curation-intent";
 import { memoryResendTransitions } from "./curation-lineage";
 import type { NativeWaitKind } from "./delivery-policy";
 import {
+	carryUnfinishedRemoves,
 	createDependencyRepairPlan,
+	followLivingMessages,
+	giveToLivingWording,
 	orderDependencySources,
+	presentRevisionId,
 	type RepairPlan,
 	readDependencyRepairPlan,
+	relearnedRevision,
+	standingWording,
 	unfinishedDependencyDraft,
 	withdrawnDependencySourceId,
 } from "./dependency-plan";
@@ -39,6 +48,12 @@ import {
 } from "./revisions";
 
 type Source = typeof memorySourceRevisions.$inferSelect;
+/** What the checks of `revisions.ts` say of a message that is not as it was. */
+const CHANGED_MEANWHILE: ReadonlySet<string> = new Set([
+	"memory_dependency_source_changed",
+	"memory_source_changed",
+	"memory_source_revoked",
+]);
 type Context = JobRunContext<typeof memoryDeliveryJobs>;
 
 export interface NativeSettlement {
@@ -105,6 +120,32 @@ function contextSourceIds(source: Source): string[] {
 				.filter((id): id is string => !!id && id !== "$current"),
 		),
 	];
+}
+
+/**
+ * This revision's document is gone from Hindsight for good. The new wording of
+ * a message sent again has nothing of it left to edit or to carry, so it is
+ * learned whole (`resendStandsAlone`), as after its cleanup.
+ */
+function setTakenOut(tx: Tx, sourceId: string) {
+	const source = tx
+		.select()
+		.from(memorySourceRevisions)
+		.where(eq(memorySourceRevisions.id, sourceId))
+		.get();
+	if (!source) return;
+	tx.update(memorySourceRevisions)
+		.set({
+			state: "revoked",
+			...(isEditResendWithdrawal(source) && {
+				context: JSON.stringify({
+					...parseJsonRecord(source.context),
+					editResendWithdrawal: false,
+				}),
+			}),
+		})
+		.where(eq(memorySourceRevisions.id, source.id))
+		.run();
 }
 
 /** Finite repair remains part of its parent job, never publishes a partial family. */
@@ -302,21 +343,52 @@ export async function runDependencyRepair(
 	const sourceCleanup = ctx.row.kind === "source_cleanup";
 	const rootWithdrawals =
 		input.withdrawnSourceIds ?? (sourceCleanup ? input.rootSourceIds : []);
-	const withdrawnOriginals = db.transaction(
-		(tx) =>
-			new Map(
-				active.steps.flatMap((step) => {
-					const id = withdrawnDependencySourceId(tx, ctx.row, step.originalId);
-					return id ? [[step.originalId, id]] : [];
-				}),
-			),
-	);
-	const withdrawnSteps = active.steps.filter((step) =>
-		withdrawnOriginals.has(step.originalId),
-	);
-	const originalIds = new Set(active.steps.map(({ originalId }) => originalId));
-	const unfinished = db.transaction((tx) =>
-		active.steps.flatMap((step) => {
+	let memories = input.memories;
+	async function deleteRepairDocument(source: Source) {
+		db.transaction((tx) => fence(tx));
+		if (
+			source.nativeSubmitted &&
+			!source.nativeAcknowledged &&
+			source.nativeOperationId &&
+			// A dependent chat whose own delivery recorded its retain's end: that
+			// retain never runs again, and Hindsight may have forgotten it.
+			!retainEndRecorded(source)
+		)
+			await native.settle(
+				client,
+				[source.nativeOperationId],
+				ctx.signal,
+				true,
+				"retain",
+			);
+		await native.capture(client, ctx.signal);
+		// Whatever its row says of having been sent: one to be sent again reads as
+		// not sent, and Hindsight keeps a document it found no fact in.
+		await client.deleteDocument(source.id);
+		memories = await native.capture(client, ctx.signal);
+		if (memories.some((m) => m.document_id === source.id))
+			throw new NativeMemoryError("memory_dependency_cleanup_incomplete", true);
+	}
+	function withdrawnContextSourceId(tx: Tx, sourceId: string) {
+		const id = withdrawnDependencySourceId(
+			tx,
+			ctx.row,
+			presentRevisionId(tx, sourceId),
+		);
+		if (id && !isEditResendWithdrawal(sourceById(id))) return id;
+	}
+	/** What the chats say now of the documents in the plan. */
+	function surveyPlan(tx: Tx) {
+		const withdrawnOriginals = new Map(
+			active.steps.flatMap((step) => {
+				const id = withdrawnDependencySourceId(tx, ctx.row, step.originalId);
+				return id ? [[step.originalId, id] as const] : [];
+			}),
+		);
+		const originalIds = new Set(
+			active.steps.map(({ originalId }) => originalId),
+		);
+		const unfinished = active.steps.flatMap((step) => {
 			if (withdrawnOriginals.has(step.originalId)) return [];
 			const source = unfinishedDependencyDraft(
 				tx,
@@ -325,101 +397,175 @@ export async function runDependencyRepair(
 				step.originalId,
 			);
 			return source ? [{ step, source }] : [];
-		}),
-	);
-	const unfinishedIds = new Set(unfinished.map(({ source }) => source.id));
-	function withdrawnContextSourceId(tx: Tx, sourceId: string) {
-		const id = withdrawnDependencySourceId(tx, ctx.row, sourceId);
-		if (id && !isEditResendWithdrawal(sourceById(id))) return id;
-	}
-	const withdrawals = db.transaction((tx) => [
-		...new Set([
-			...rootWithdrawals,
-			...withdrawnOriginals.values(),
-			...active.steps.flatMap(({ originalId }) =>
-				contextSourceIds(sourceById(originalId)).flatMap((id) => {
-					const withdrawn = withdrawnContextSourceId(tx, id);
-					return withdrawn ? [withdrawn] : [];
-				}),
+		});
+		const withdrawals = [
+			...new Set([
+				...rootWithdrawals,
+				...withdrawnOriginals.values(),
+				...active.steps.flatMap(({ originalId }) =>
+					contextSourceIds(sourceById(originalId)).flatMap((id) => {
+						const withdrawn = withdrawnContextSourceId(tx, id);
+						return withdrawn ? [withdrawn] : [];
+					}),
+				),
+			]),
+		];
+		return {
+			withdrawnOriginals,
+			withdrawnSteps: active.steps.filter((step) =>
+				withdrawnOriginals.has(step.originalId),
 			),
-		]),
-	]);
+			unfinished,
+			withdrawals,
+			replacements: sourceCleanup
+				? rebuiltBefore(tx, withdrawals)
+				: new Map<string, string>(),
+		};
+	}
 	// A previous verified compensation may already have rebuilt these exact
 	// descendants without the deleted roots. Reuse only an admitted successor.
-	const replacements = sourceCleanup
-		? db.transaction((tx) => {
-				const bank = fence(tx);
-				const liveDocuments = new Set(input.memories.map((m) => m.document_id));
-				const originals = active.steps.map((step) => step.originalId);
-				const discarded = tx
-					.select()
-					.from(memorySourceRevisions)
-					.where(
-						and(
-							eq(memorySourceRevisions.bankId, bank.id),
-							eq(memorySourceRevisions.epoch, bank.epoch),
-							eq(memorySourceRevisions.userId, ctx.row.userId),
-							eq(memorySourceRevisions.state, "revoked"),
-							inArray(memorySourceRevisions.id, originals),
+	function rebuiltBefore(tx: Tx, withdrawals: string[]) {
+		const bank = fence(tx);
+		const liveDocuments = new Set(input.memories.map((m) => m.document_id));
+		const originals = active.steps.map((step) => step.originalId);
+		const discarded = tx
+			.select()
+			.from(memorySourceRevisions)
+			.where(
+				and(
+					eq(memorySourceRevisions.bankId, bank.id),
+					eq(memorySourceRevisions.epoch, bank.epoch),
+					eq(memorySourceRevisions.userId, ctx.row.userId),
+					eq(memorySourceRevisions.state, "revoked"),
+					inArray(memorySourceRevisions.id, originals),
+				),
+			)
+			.all()
+			.filter(
+				(source) =>
+					source.predecessorSourceId &&
+					source.eventId.startsWith("dependency:") &&
+					!source.acceptedGeneration &&
+					!liveDocuments.has(source.id),
+			);
+		const accepted = tx
+			.select()
+			.from(memorySourceRevisions)
+			.where(
+				and(
+					eq(memorySourceRevisions.userId, ctx.row.userId),
+					eq(memorySourceRevisions.bankId, bank.id),
+					eq(memorySourceRevisions.epoch, bank.epoch),
+					eq(memorySourceRevisions.state, "accepted"),
+					inArray(memorySourceRevisions.predecessorSourceId, [
+						...originals,
+						...discarded.flatMap((source) =>
+							source.predecessorSourceId ? [source.predecessorSourceId] : [],
 						),
-					)
-					.all()
-					.filter(
-						(source) =>
-							source.predecessorSourceId &&
-							source.eventId.startsWith("dependency:") &&
-							!source.acceptedGeneration &&
-							!liveDocuments.has(source.id),
-					);
-				const accepted = tx
-					.select()
-					.from(memorySourceRevisions)
+					]),
+				),
+			)
+			.all();
+		const covered = new Map<string, string>();
+		for (const source of accepted) {
+			const previous = source.predecessorSourceId;
+			const removed = parseJsonRecord(source.context).withdrawnSourceIds;
+			if (
+				!previous ||
+				liveDocuments.has(previous) ||
+				!bank.generation ||
+				source.acceptedGeneration !== bank.generation ||
+				!Array.isArray(removed) ||
+				!withdrawals.every((id) => removed.includes(id))
+			)
+				continue;
+			assertMemorySourceCurrent(tx, source.id, ctx.row.userId, bank.id);
+			covered.set(previous, source.id);
+			for (const attempt of discarded) {
+				if (
+					attempt.predecessorSourceId === previous &&
+					attempt.lineageId === source.lineageId &&
+					attempt.conversationId === source.conversationId &&
+					attempt.messageId === source.messageId &&
+					attempt.textHash === source.textHash
+				)
+					covered.set(attempt.id, source.id);
+			}
+		}
+		return covered;
+	}
+	await followMessages();
+	const {
+		withdrawnOriginals,
+		withdrawnSteps,
+		unfinished,
+		withdrawals,
+		replacements,
+	} = db.transaction(surveyPlan);
+	const unfinishedIds = new Set(unfinished.map(({ source }) => source.id));
+	/**
+	 * Takes out the documents of messages that were changed or are gone. Nothing
+	 * of them is learned again: what they still held is the present wording's.
+	 */
+	async function followMessages() {
+		let superseded: ReturnType<typeof followLivingMessages> = [];
+		await checkpoint((tx) => {
+			const bank = fence(tx);
+			const { replacements } = surveyPlan(tx);
+			superseded = followLivingMessages(
+				tx,
+				{ ...ctx.row, bankId: bank.id },
+				active,
+				ctx.row.id,
+				new Set(replacements.keys()),
+			);
+			return active;
+		});
+		for (const { step, into } of superseded) {
+			const original = sourceById(step.originalId);
+			const draft = draftOf(step);
+			for (const source of draft ? [draft, original] : [original])
+				await deleteRepairDocument(source);
+			await checkpoint((tx) => {
+				fence(tx);
+				if (relearnedRevision(tx, original)?.original.id !== into)
+					throw new NativeMemoryError("memory_dependency_source_changed", true);
+				if (into) giveToLivingWording(tx, active, original.id, into);
+				active.steps = active.steps.filter((other) => other !== step);
+				active.originalFacts = active.originalFacts.filter(
+					({ sourceId }) => sourceId !== original.id,
+				);
+				tx.update(memorySourceRevisions)
+					.set({ state: "revoked" })
 					.where(
-						and(
-							eq(memorySourceRevisions.userId, ctx.row.userId),
-							eq(memorySourceRevisions.bankId, bank.id),
-							eq(memorySourceRevisions.epoch, bank.epoch),
-							eq(memorySourceRevisions.state, "accepted"),
-							inArray(memorySourceRevisions.predecessorSourceId, [
-								...originals,
-								...discarded.flatMap((source) =>
-									source.predecessorSourceId
-										? [source.predecessorSourceId]
-										: [],
-								),
-							]),
-						),
+						inArray(memorySourceRevisions.id, [
+							original.id,
+							...(draft ? [draft.id] : []),
+						]),
 					)
-					.all();
-				const covered = new Map<string, string>();
-				for (const source of accepted) {
-					const previous = source.predecessorSourceId;
-					const removed = parseJsonRecord(source.context).withdrawnSourceIds;
-					if (
-						!previous ||
-						liveDocuments.has(previous) ||
-						!bank.generation ||
-						source.acceptedGeneration !== bank.generation ||
-						!Array.isArray(removed) ||
-						!withdrawals.every((id) => removed.includes(id))
-					)
-						continue;
-					assertMemorySourceCurrent(tx, source.id, ctx.row.userId, bank.id);
-					covered.set(previous, source.id);
-					for (const attempt of discarded) {
-						if (
-							attempt.predecessorSourceId === previous &&
-							attempt.lineageId === source.lineageId &&
-							attempt.conversationId === source.conversationId &&
-							attempt.messageId === source.messageId &&
-							attempt.textHash === source.textHash
-						)
-							covered.set(attempt.id, source.id);
-					}
-				}
-				return covered;
-			})
-		: new Map<string, string>();
+					.run();
+				return active;
+			});
+		}
+	}
+	/** What an earlier run made of a step, if it is this repair's to discard. */
+	function draftOf(step: RepairPlan["steps"][number]) {
+		const draft = db
+			.select()
+			.from(memorySourceRevisions)
+			.where(eq(memorySourceRevisions.id, step.replacementId))
+			.get();
+		if (
+			draft &&
+			(draft.predecessorSourceId !== step.originalId ||
+				draft.userId !== ctx.row.userId ||
+				draft.bankId !== ctx.row.bankId ||
+				draft.epoch !== ctx.row.epoch ||
+				draft.acceptedGeneration !== null)
+		)
+			throw new NativeMemoryError("memory_dependency_source_changed", true);
+		return draft;
+	}
 	let steps = active.steps.filter(
 		(step) =>
 			!replacements.has(step.originalId) &&
@@ -448,6 +594,11 @@ export async function runDependencyRepair(
 		[...liveSources].map(([physical, live]) => [live, physical]),
 	);
 	const physicalId = (id: string) => physicalSources.get(id) ?? id;
+	/** The step that learns again what a context names, by whichever revision. */
+	const stepOf = (tx: Tx, id: string) => {
+		const originalId = physicalId(presentRevisionId(tx, id));
+		return steps.find((step) => step.originalId === originalId);
+	};
 	const stepContext = (context: string, mapId: (id: string) => string) => {
 		// The original's retain bookkeeping belongs to its operations, not to the replacement.
 		const envelope = withoutRetainBookkeeping(parseJsonRecord(context));
@@ -461,16 +612,25 @@ export async function runDependencyRepair(
 			),
 		};
 	};
-	steps = orderDependencySources(
-		steps.map((step) => {
-			const original = sourceById(step.originalId);
-			return {
-				id: original.id,
-				context: JSON.stringify(stepContext(original.context, physicalId)),
-				step,
-			};
-		}),
-	).map(({ step }) => step);
+	steps = db
+		.transaction((tx) =>
+			orderDependencySources(
+				steps.map((step) => {
+					const original = sourceById(step.originalId);
+					return {
+						id: original.id,
+						context: JSON.stringify(
+							stepContext(
+								original.context,
+								(id) => stepOf(tx, id)?.originalId ?? id,
+							),
+						),
+						step,
+					};
+				}),
+			),
+		)
+		.map(({ step }) => step);
 	// Preparation gives default history no context, so it never depends on
 	// another source. A rebuild of one would carry no per-chat forget step of
 	// its own and stay in verify's `meaningCheckMissing` for good.
@@ -482,12 +642,25 @@ export async function runDependencyRepair(
 		)
 	)
 		throw new NativeMemoryError("memory_dependency_default_history", false);
+	/**
+	 * A message changed or withdrawn while this runs is no refusal of what the
+	 * person asked: the next try finds it so and goes on (`followMessages`).
+	 */
+	function changedMeanwhile(error: unknown) {
+		return error instanceof Error &&
+			!(error instanceof NativeMemoryError) &&
+			CHANGED_MEANWHILE.has(error.message)
+			? new NativeMemoryError("memory_dependency_source_changed", true)
+			: error;
+	}
 	function assertStepCurrent(tx: Tx, originalId: string, enabled = false) {
-		const result = assertMemoryDependencySourceCurrent(
-			tx,
-			originalId,
-			fence(tx, enabled),
-		);
+		const bank = fence(tx, enabled);
+		let result: ReturnType<typeof assertMemoryDependencySourceCurrent>;
+		try {
+			result = assertMemoryDependencySourceCurrent(tx, originalId, bank);
+		} catch (error) {
+			throw changedMeanwhile(error);
+		}
 		if (result.live.id !== liveSources.get(originalId))
 			throw new NativeMemoryError("memory_dependency_source_changed", true);
 		return result;
@@ -502,8 +675,10 @@ export async function runDependencyRepair(
 			throw new NativeMemoryError("memory_dependency_source_changed", true);
 		// Context consists solely of currently verified native facts, never removed raw chat wording.
 		const facts: Array<{ text: string; asserted_at: string }> = [];
-		for (const parentId of contextSourceIds(original)) {
-			const root = input.verifiedRoots?.get(parentId);
+		for (const namedId of contextSourceIds(original)) {
+			const parentId = presentRevisionId(tx, namedId);
+			const root =
+				input.verifiedRoots?.get(namedId) ?? input.verifiedRoots?.get(parentId);
 			const repaired = steps.find((s) => s.originalId === physicalId(parentId));
 			const mapped =
 				root ??
@@ -512,10 +687,13 @@ export async function runDependencyRepair(
 				parentId;
 			// Deleted source roots have no surviving context.
 			if (
+				withdrawals.includes(namedId) ||
 				withdrawals.includes(parentId) ||
 				withdrawnOriginals.has(parentId) ||
 				withdrawnContextSourceId(tx, parentId) ||
-				(active.roots.includes(parentId) && !root)
+				(!root &&
+					(active.roots.includes(parentId) ||
+						sourceById(parentId).state === "revoked"))
 			)
 				continue;
 			const owners = (Array.isArray(mapped) ? mapped : [mapped]).flatMap(
@@ -645,35 +823,13 @@ export async function runDependencyRepair(
 	}
 
 	const replayed: Array<Awaited<ReturnType<typeof input.replay>>> = [];
-	let memories = input.memories;
-	async function deleteRepairDocument(source: Source) {
-		db.transaction((tx) => fence(tx));
-		if (
-			source.nativeSubmitted &&
-			!source.nativeAcknowledged &&
-			source.nativeOperationId &&
-			// A dependent chat whose own delivery recorded its retain's end: that
-			// retain never runs again, and Hindsight may have forgotten it.
-			!retainEndRecorded(source)
-		)
-			await native.settle(
-				client,
-				[source.nativeOperationId],
-				ctx.signal,
-				true,
-				"retain",
-			);
-		await native.capture(client, ctx.signal);
-		await client.deleteDocument(source.id);
-		memories = await native.capture(client, ctx.signal);
-		if (memories.some((m) => m.document_id === source.id))
-			throw new NativeMemoryError("memory_dependency_cleanup_incomplete", true);
-	}
 	function resetSubmission(tx: Tx, step: RepairPlan["steps"][number]) {
 		step.operationId = randomUUID();
 		step.submittedContext = undefined;
 		tx.update(memorySourceRevisions)
 			.set({
+				state: "repair_held",
+				controlRevision: ctx.row.controlRevision,
 				nativeSubmitted: false,
 				nativeAcknowledged: false,
 				nativeOperationId: step.operationId,
@@ -690,36 +846,24 @@ export async function runDependencyRepair(
 	for (const step of withdrawnSteps) {
 		// Both the old assertion and any unaccepted repair of it are deletion-only.
 		const original = sourceById(step.originalId);
-		const discarded = db
-			.select()
-			.from(memorySourceRevisions)
-			.where(eq(memorySourceRevisions.id, step.replacementId))
-			.get();
+		const discarded = draftOf(step);
 		if (
-			discarded &&
-			(discarded.predecessorSourceId !== original.id ||
-				discarded.userId !== original.userId ||
-				discarded.bankId !== original.bankId ||
-				discarded.epoch !== original.epoch ||
-				discarded.acceptedGeneration !== null)
+			step.deleted &&
+			(!discarded || discarded.state === "revoked") &&
+			!memories.some((m) =>
+				[original.id, discarded?.id].includes(m.document_id ?? undefined),
+			)
 		)
-			throw new NativeMemoryError("memory_dependency_source_changed", true);
-		for (const source of discarded ? [original, discarded] : [original]) {
-			const live = memories.some((m) => m.document_id === source.id);
-			// A submitted document can still exist when extraction returned no facts.
-			if (source.nativeSubmitted || live) await deleteRepairDocument(source);
-		}
-		if (step.deleted && (!discarded || discarded.state === "revoked")) continue;
+			continue;
+		for (const source of discarded ? [original, discarded] : [original])
+			await deleteRepairDocument(source);
 		await checkpoint((tx) => {
 			fence(tx);
 			if (!withdrawnDependencySourceId(tx, ctx.row, original.id))
 				throw new NativeMemoryError("memory_dependency_source_changed", true);
 			step.deleted = true;
-			if (discarded)
-				tx.update(memorySourceRevisions)
-					.set({ state: "revoked" })
-					.where(eq(memorySourceRevisions.id, discarded.id))
-					.run();
+			if (discarded) setTakenOut(tx, discarded.id);
+			if (isEditResendWithdrawal(original)) setTakenOut(tx, original.id);
 			return active;
 		});
 	}
@@ -727,14 +871,11 @@ export async function runDependencyRepair(
 	// staged document. Rebuild the authored reply once and discard its draft.
 	for (const { step, source } of unfinished) {
 		if (source.state === "revoked" && step.deleted) continue;
-		if (source.nativeSubmitted) await deleteRepairDocument(source);
+		await deleteRepairDocument(source);
 		await checkpoint((tx) => {
 			fence(tx);
 			step.deleted = true;
-			tx.update(memorySourceRevisions)
-				.set({ state: "revoked" })
-				.where(eq(memorySourceRevisions.id, source.id))
-				.run();
+			setTakenOut(tx, source.id);
 			return active;
 		});
 	}
@@ -761,11 +902,8 @@ export async function runDependencyRepair(
 					previousRestore.epoch !== original.epoch ||
 					previousRestore.predecessorSourceId !== original.id ||
 					previousRestore.conversationId !== original.conversationId ||
-					previousRestore.messageId !==
-						sourceById(liveSources.get(original.id) ?? original.id).messageId ||
 					previousRestore.lineageId !== original.lineageId ||
 					previousRestore.textHash !== original.textHash ||
-					previousRestore.state !== "repair_held" ||
 					previousRestore.acceptedGeneration !== null)
 			)
 				throw new NativeMemoryError("memory_dependency_source_changed", true);
@@ -774,9 +912,13 @@ export async function runDependencyRepair(
 				.from(memorySourceRevisions)
 				.where(eq(memorySourceRevisions.id, step.replacementId))
 				.get();
-			if (discarded?.nativeSubmitted) {
+			if (discarded) {
 				db.transaction((tx) => fence(tx, true));
-				if (!discarded.nativeAcknowledged && discarded.nativeOperationId)
+				if (
+					discarded.nativeSubmitted &&
+					!discarded.nativeAcknowledged &&
+					discarded.nativeOperationId
+				)
 					await native.settle(
 						client,
 						[discarded.nativeOperationId],
@@ -790,12 +932,7 @@ export async function runDependencyRepair(
 				if (memories.some((m) => m.document_id === discarded.id))
 					throw new NativeMemoryError("memory_edit_restore_incomplete", true);
 			}
-			if (
-				previousRestore &&
-				(previousRestore.nativeSubmitted ||
-					memories.some((memory) => memory.document_id === previousRestore.id))
-			)
-				await deleteRepairDocument(previousRestore);
+			if (previousRestore) await deleteRepairDocument(previousRestore);
 			await checkpoint((tx) => {
 				fence(tx, true);
 				if (discarded)
@@ -925,26 +1062,20 @@ export async function runDependencyRepair(
 	try {
 		for (const step of steps) {
 			const original = sourceById(step.originalId);
-			const staged = db
-				.select()
-				.from(memorySourceRevisions)
-				.where(eq(memorySourceRevisions.id, step.replacementId))
-				.get();
+			// Only what this repair knows the context of counts as learned: a try
+			// that ended took that knowledge with it, and another repair may have
+			// discarded what it left. The rest is taken out and learned anew.
+			const staged = draftOf(step);
 			if (
-				staged?.nativeSubmitted &&
-				step.submittedContext !== undefined &&
-				db.transaction((tx) => resolveContext(tx, step)) !==
-					step.submittedContext
+				staged &&
+				(staged.state !== "repair_held" ||
+					(staged.nativeSubmitted &&
+						db.transaction(
+							(tx) =>
+								assertStepCurrent(tx, original.id, true).live.messageId !==
+									staged.messageId || resolveContext(tx, step),
+						) !== step.submittedContext))
 			) {
-				if (
-					staged.state !== "repair_held" ||
-					staged.acceptedGeneration !== null ||
-					staged.predecessorSourceId !== original.id ||
-					staged.userId !== ctx.row.userId ||
-					staged.bankId !== ctx.row.bankId ||
-					staged.epoch !== ctx.row.epoch
-				)
-					throw new NativeMemoryError("memory_dependency_source_changed", true);
 				await deleteRepairDocument(staged);
 				await checkpoint((tx) => {
 					assertStepCurrent(tx, original.id, true);
@@ -955,14 +1086,14 @@ export async function runDependencyRepair(
 			await write(ctx, (tx) => {
 				const { live } = assertStepCurrent(tx, original.id, true);
 				const context = JSON.stringify({
-					...stepContext(
-						original.context,
-						(id) =>
-							replacements.get(physicalId(id)) ??
-							steps.find((step) => step.originalId === physicalId(id))
-								?.replacementId ??
-							id,
-					),
+					...stepContext(original.context, (id) => {
+						const present = presentRevisionId(tx, id);
+						return (
+							stepOf(tx, id)?.replacementId ??
+							replacements.get(physicalId(present)) ??
+							present
+						);
+					}),
 					withdrawnSourceIds: withdrawals,
 				});
 				tx.insert(memorySourceRevisions)
@@ -985,7 +1116,12 @@ export async function runDependencyRepair(
 					.onConflictDoNothing()
 					.run();
 				tx.update(memorySourceRevisions)
-					.set({ context })
+					.set({
+						context,
+						messageId: live.messageId,
+						nativeOperationId: step.operationId,
+						controlRevision: ctx.row.controlRevision,
+					})
 					.where(
 						and(
 							eq(memorySourceRevisions.id, step.replacementId),
@@ -1018,12 +1154,31 @@ export async function runDependencyRepair(
 						"memory_dependency_context_changed",
 						true,
 					);
+				// What the change left as it was is still learned from the wording
+				// before it, which is no part of this repair, or was just edited by
+				// it: like the change itself, this says only what is new.
+				const earlier = db.transaction((tx) => standingWording(tx, original));
 				await native.settle(
 					client,
 					await client.retain(
 						{
-							content: original.text,
-							context,
+							content: earlier
+								? JSON.stringify({
+										kind: "source_edit",
+										before: earlier.text,
+										after: original.text,
+										original_asserted_at: original.assertedAt.toISOString(),
+										explicit_edit_at: (
+											original.explicitEditAt ?? original.assertedAt
+										).toISOString(),
+									})
+								: original.text,
+							context: earlier
+								? JSON.stringify({
+										...parseJsonRecord(context),
+										edit_guidance: EXPLICIT_EDIT_RETENTION_GUIDANCE,
+									})
+								: context,
 							timestamp: (
 								original.explicitEditAt ?? original.assertedAt
 							).toISOString(),
@@ -1049,7 +1204,11 @@ export async function runDependencyRepair(
 				});
 			}
 			replacement = sourceById(step.replacementId);
-			replayed.push(await input.replay(replacement, original));
+			try {
+				replayed.push(await input.replay(replacement, original));
+			} catch (error) {
+				throw changedMeanwhile(error);
+			}
 			await native.settle(client, [await client.consolidate()], ctx.signal);
 			memories = await native.capture(client, ctx.signal);
 			await write(ctx, (tx) => {
@@ -1078,10 +1237,15 @@ export async function runDependencyRepair(
 	const sourceAssertions = steps.map((step) => {
 		const original = sourceById(step.originalId);
 		const withdrawnContextSourceIds = new Set<string>();
-		for (const sourceId of contextSourceIds(original)) {
-			const id = withdrawnOriginals.get(sourceId) ?? sourceId;
-			if (withdrawals.includes(id)) withdrawnContextSourceIds.add(id);
-		}
+		for (const namedId of contextSourceIds(original))
+			for (const id of [
+				namedId,
+				db.transaction((tx) => presentRevisionId(tx, namedId)),
+			]) {
+				const withdrawn = withdrawnOriginals.get(id) ?? id;
+				if (withdrawals.includes(withdrawn))
+					withdrawnContextSourceIds.add(withdrawn);
+			}
 		return {
 			id: step.replacementId,
 			originalSourceId: step.originalId,
@@ -1115,8 +1279,11 @@ export async function runDependencyRepair(
 			fence(tx, true);
 			verifyWithdrawn(tx);
 			for (const replay of replayed) replay.apply(tx, memories);
+			const replaced = new Map<string, string>();
 			for (const step of steps) {
 				const { live } = assertStepCurrent(tx, step.originalId, true);
+				for (const id of [step.originalId, live.id])
+					replaced.set(id, step.replacementId);
 				if (sourceById(step.replacementId).messageId !== live.messageId)
 					throw new NativeMemoryError("memory_dependency_source_changed", true);
 				tx.update(memorySourceRevisions)
@@ -1128,6 +1295,19 @@ export async function runDependencyRepair(
 					.where(eq(memorySourceRevisions.id, step.replacementId))
 					.run();
 			}
+			carryUnfinishedRemoves(
+				tx,
+				ctx.row,
+				ctx.row.actionId,
+				replaced,
+				(sourceId) =>
+					memories
+						.filter(
+							(m) =>
+								m.fact_type !== "observation" && m.document_id === sourceId,
+						)
+						.map(({ id, text }) => ({ id, text })),
+			);
 		},
 	};
 }

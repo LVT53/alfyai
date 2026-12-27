@@ -20,13 +20,14 @@ import {
 import type { Tx } from "../jobs/types";
 import {
 	carriedMemorySources,
-	hasExactCarryOwner,
 	isEditResendWithdrawal,
 	memorySourcePredecessors,
 } from "./curation-lineage";
 import {
 	holdExplicitDependents,
+	livingRevision,
 	type RepairPlan,
+	relearnedRevision,
 	unfinishedDependencyDraft,
 	withdrawnDependencySourceId,
 } from "./dependency-plan";
@@ -521,7 +522,12 @@ export function assertMemoryCurationSourceCurrent(
 			throw error;
 	}
 	const tip = assertCarriedMemoryTip(tx, source, bank);
+	// Not asked while one of them is being learned again: the receipts below
+	// name this one too, and are saved with its acceptance.
 	if (
+		![tip, ...memorySourcePredecessors(tx, tip)].some(
+			({ state }) => state === "repair_held",
+		) &&
 		carriedMemorySources(tx, tip, bank)?.some((owner) => owner.id === source.id)
 	)
 		return tip;
@@ -579,25 +585,20 @@ export function assertMemoryDependencySourceCurrent(
 		original.state !== "repair_held"
 	)
 		throw new Error("memory_dependency_source_changed");
-	try {
-		return {
-			original,
-			live: assertMemorySourceCurrent(tx, sourceId, bank.userId, bank.id),
-		};
-	} catch (error) {
-		if (!(error instanceof Error) || error.message !== "memory_source_changed")
-			throw error;
-	}
-	const live = assertCarriedMemoryTip(tx, original, bank);
-	if (!hasExactCarryOwner(tx, live, bank, original))
+	const now = relearnedRevision(tx, original);
+	if (now?.original.id !== original.id)
 		throw new Error("memory_dependency_source_changed");
-	return { original, live };
+	return {
+		original,
+		live: assertMemorySourceCurrent(tx, now.live.id, bank.userId, bank.id),
+	};
 }
 
 /**
  * The replacements a saved repair still needs, for its job to go on under the
- * account's present settings: not those whose original was withdrawn, nor of an
- * unfinished draft. Throws when a chat behind one of the others changed.
+ * account's present settings: not those whose original was withdrawn, is no
+ * longer what its message says (`followLivingMessages`), or is an unfinished
+ * draft. Throws when a chat behind one of the others may not be learned.
  */
 export function currentReplacementIds(
 	tx: Tx,
@@ -609,11 +610,19 @@ export function currentReplacementIds(
 	bank: typeof memoryBanks.$inferSelect,
 ): string[] {
 	const originalIds = new Set(steps.map(({ originalId }) => originalId));
-	const kept = steps.filter(
-		({ originalId }) =>
+	const kept = steps.filter(({ originalId }) => {
+		const source = tx
+			.select()
+			.from(memorySourceRevisions)
+			.where(eq(memorySourceRevisions.id, originalId))
+			.get();
+		return (
+			source &&
 			!withdrawnDependencySourceId(tx, owner, originalId) &&
-			!unfinishedDependencyDraft(tx, owner, originalIds, originalId),
-	);
+			!unfinishedDependencyDraft(tx, owner, originalIds, originalId) &&
+			relearnedRevision(tx, source)?.original.id === originalId
+		);
+	});
 	for (const { originalId } of kept)
 		assertMemoryDependencySourceCurrent(tx, originalId, bank);
 	return kept.map(({ replacementId }) => replacementId);
@@ -637,25 +646,16 @@ function assertCarriedMemoryTip(
 			.get()
 	)
 		throw new Error("memory_source_changed");
-	const live = tx
-		.select({ source: memorySourceRevisions })
-		.from(memorySourceRevisions)
-		.innerJoin(messages, eq(messages.id, memorySourceRevisions.messageId))
-		.where(
-			and(
-				eq(memorySourceRevisions.userId, bank.userId),
-				eq(memorySourceRevisions.bankId, bank.id),
-				eq(memorySourceRevisions.epoch, bank.epoch),
-				eq(memorySourceRevisions.conversationId, source.conversationId),
-				eq(memorySourceRevisions.lineageId, source.lineageId),
-				eq(memorySourceRevisions.state, "accepted"),
-				eq(memorySourceRevisions.acceptedGeneration, bank.generation),
-			),
-		)
-		.limit(2)
-		.all();
-	if (live.length !== 1) throw new Error("memory_source_changed");
-	const tip = live[0].source;
+	// A repair may hold the present wording to learn it again: it still is what
+	// the message says, and the earlier wording still holds the rest of it.
+	const tip = livingRevision(tx, source);
+	if (
+		!tip ||
+		!(tip.state === "accepted"
+			? tip.acceptedGeneration === bank.generation
+			: tip.state === "repair_held")
+	)
+		throw new Error("memory_source_changed");
 	assertMemorySourceCurrent(tx, tip.id, bank.userId, bank.id);
 	const withdrawn = tx
 		.select({ id: memoryRevocations.id })
