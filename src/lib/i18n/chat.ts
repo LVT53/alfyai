@@ -101,7 +101,7 @@ const chatDict = {
 		"chat.memoryBand.accounts.description":
 			"Something could not be learned, changed or deleted.",
 		"chat.memoryBand.deletions.title":
-			"{count} {count, plural, one {deletion} other {deletions}} did not finish",
+			"{count} {count, plural, one {deletion has} other {deletions have}} not finished",
 		"chat.memoryBand.deletions.description":
 			"Memories of accounts that no longer exist may still be in Hindsight.",
 		"chat.memoryBand.link": "Open Memory",

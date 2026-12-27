@@ -45,7 +45,7 @@ function troublesOf(overall: Overall): MemoryTrouble[] {
 		{ kind: "hold", count: Number(stopped && worker.restoreHold) },
 		{ kind: "off", count: Number(stopped && !worker.restoreHold) },
 		{ kind: "accounts", count: needsAttention },
-		{ kind: "deletions", count: deletedAccounts.failed },
+		{ kind: "deletions", count: deletedAccounts.failed + deletedAccounts.late },
 	];
 	return all.filter(({ count }) => count > 0);
 }

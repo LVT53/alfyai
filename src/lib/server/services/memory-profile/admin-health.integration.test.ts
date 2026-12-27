@@ -8,6 +8,7 @@ import type {
 	MemoryHealthActionResponse,
 } from "$lib/memory-health-types";
 import { MEMORY_ACCOUNT_STATES } from "$lib/memory-health-types";
+import { healthHeadline } from "../../../../routes/(app)/settings/_components/system/memory-health/memory-health-words";
 import { bootEngine, type EngineHarness } from "../jobs/testing/harness";
 
 const NOW = new Date("2026-12-27T12:00:00.000Z");
@@ -314,6 +315,8 @@ type Case = [
 		reason?: string;
 		/** Seconds ago; null: not known. */
 		since: number | null;
+		/** Where it is not the state's own (`ATTENTION`). */
+		attention?: boolean;
 	},
 ];
 const ATTENTION: readonly MemoryAccountState[] = [
@@ -323,7 +326,116 @@ const ATTENTION: readonly MemoryAccountState[] = [
 	"failed",
 ];
 
+const DAY = 24 * HOUR;
 const CASES: Case[] = [
+	[
+		"an account whose move to Hindsight was begun and left",
+		{ authority: "preparing", seen: null, jobs: [{ made: 30 * DAY }] },
+		{ state: "needs_look", reason: "move_unfinished", since: 30 * DAY },
+	],
+	[
+		"an account being moved, with something done a minute ago",
+		{
+			authority: "preparing",
+			jobs: [
+				{ made: 30 * DAY },
+				{ status: "succeeded", source: "accepted", ended: MIN },
+			],
+		},
+		{ state: "not_on_hindsight", since: null },
+	],
+	[
+		"an account whose way back to the old Memory was refused",
+		{ lifecycle: "rollback_blocked" },
+		{ state: "needs_look", reason: "move_unfinished", since: 30 * DAY },
+	],
+	[
+		"a move that was left, with Memory switched off",
+		{ authority: "preparing", off: 9 * HOUR },
+		{ state: "not_on_hindsight", since: null },
+	],
+	[
+		"a pause of three days, with chats waiting as long",
+		{ paused: 3 * DAY, jobs: [{ made: 5 * DAY }] },
+		{
+			state: "paused",
+			reason: "paused_too_long",
+			since: 3 * DAY,
+			attention: true,
+		},
+	],
+	[
+		"a pause of three days that holds a repair",
+		{
+			paused: 3 * DAY,
+			jobs: [
+				failedChat({ sent: false, resent: true }),
+				failedChat({ made: 5 * DAY, ended: 4 * DAY }),
+			],
+		},
+		{
+			state: "paused",
+			reason: "paused_too_long",
+			since: 3 * DAY,
+			attention: true,
+		},
+	],
+	[
+		"a pause of three days, with a chat of an hour ago",
+		{ paused: 3 * DAY, jobs: [{ made: HOUR }] },
+		{ state: "paused", since: 3 * DAY },
+	],
+	[
+		"a pause of three days with nothing waiting",
+		{ paused: 3 * DAY },
+		{ state: "paused", since: 3 * DAY },
+	],
+	[
+		"three chats left out over some weeks",
+		{
+			jobs: [20, 10, 5].map((days) =>
+				failedChat({ sent: false, resent: true, ended: days * DAY }),
+			),
+		},
+		{
+			state: "set_aside",
+			reason: "many_set_aside",
+			since: 20 * DAY,
+			attention: true,
+		},
+	],
+	[
+		"a deletion that waits since three hours, while others are learned",
+		{
+			jobs: [
+				{ status: "running", claimed: 60 },
+				{
+					kind: "source_cleanup",
+					source: "revoked",
+					code: "native_unavailable",
+					made: 3 * HOUR,
+					touched: MIN,
+				},
+			],
+		},
+		{ state: "stuck", reason: "deletion_waiting", since: 3 * HOUR },
+	],
+	[
+		"a deletion that waits since three hours, the worker back a minute ago",
+		{
+			served: MIN,
+			jobs: [{ kind: "source_cleanup", source: "revoked", made: 3 * HOUR }],
+		},
+		{ state: "waiting", since: 3 * HOUR },
+	],
+	[
+		"a Memory whose deletion has not finished for a day",
+		{
+			lifecycle: "erasing",
+			jobs: [{ kind: "cleanup", made: DAY, touched: MIN, epoch: 0 }],
+		},
+		{ state: "stuck", reason: "deletion_waiting", since: DAY },
+	],
 	// Nothing puts these right by itself.
 	[
 		"a failed note still in Hindsight",
@@ -499,7 +611,7 @@ const CASES: Case[] = [
 				{ kind: "source_cleanup", source: "revoked", made: 4 * HOUR },
 			],
 		},
-		{ state: "stuck", reason: "waiting_too_long", since: 3 * HOUR },
+		{ state: "stuck", reason: "deletion_waiting", since: 4 * HOUR },
 	],
 	[
 		"an old job reopened a minute ago",
@@ -579,12 +691,9 @@ const CASES: Case[] = [
 		{ state: "failed", since: HOUR },
 	],
 	[
-		"a chat repair took out, with two set-asides today",
-		{
-			setAsides: [HOUR, 2 * HOUR],
-			jobs: [failedChat({ sent: false, resent: true })],
-		},
-		{ state: "set_aside", since: 3 * HOUR },
+		"two chats repair took out today",
+		{ setAsides: [HOUR, 2 * HOUR] },
+		{ state: "set_aside", since: 2 * HOUR },
 	],
 	[
 		"a chat sent again by hand that then met a blocked bank",
@@ -659,18 +768,18 @@ const CASES: Case[] = [
 		{ state: "paused", since: 5 * HOUR },
 	],
 	[
-		"a paused lane that holds up a deletion, with Memory switched off",
+		"a paused lane and an old deletion, with Memory switched off",
 		{
 			paused: 5 * HOUR,
 			off: 9 * HOUR,
 			jobs: [{ kind: "source_cleanup", source: "revoked", made: 4 * HOUR }],
 		},
-		{ state: "paused", since: 5 * HOUR },
+		{ state: "stuck", reason: "deletion_waiting", since: 4 * HOUR },
 	],
 	[
 		"an erased bank's cleanup, which no pause holds",
 		{ paused: 5 * HOUR, jobs: [{ kind: "cleanup", made: 4 * HOUR }] },
-		{ state: "stuck", reason: "waiting_too_long", since: 4 * HOUR },
+		{ state: "stuck", reason: "deletion_waiting", since: 4 * HOUR },
 	],
 	[
 		"a pause, with Memory switched off and nothing left to do",
@@ -724,8 +833,8 @@ const CASES: Case[] = [
 		{ state: "not_on_hindsight", since: null },
 	],
 	[
-		"an account being moved, with queued work",
-		{ authority: "preparing", jobs: [{ made: 30 * HOUR }] },
+		"an account whose move began a moment ago, with queued work",
+		{ authority: "preparing", madeAgo: MIN, jobs: [{ made: 30 * HOUR }] },
 		{ state: "not_on_hindsight", since: null },
 	],
 	[
@@ -758,9 +867,32 @@ describe("an account's state", () => {
 			state: expected.state,
 			reason: expected.reason ?? null,
 			since: expected.since === null ? null : at(expected.since),
-			needsAttention: ATTENTION.includes(expected.state),
+			needsAttention: expected.attention ?? ATTENTION.includes(expected.state),
 		});
 	});
+
+	it.each(CASES)(
+		"is no success at the top without reason: %s",
+		async (_name, spec) => {
+			account(h.userId, spec);
+			const { readMemoryHealth } = await health();
+			const { tone } = healthHeadline(readMemoryHealth(), "ok");
+			const learnsNothing =
+				spec.off === undefined &&
+				(spec.paused !== undefined ||
+					spec.workerOff ||
+					spec.lifecycle === "rollback_blocked" ||
+					["legacy", "preparing"].includes(spec.authority ?? ""));
+			const oldDeletion = (spec.jobs ?? []).some(
+				(job) =>
+					(job.kind === "cleanup" || job.kind === "source_cleanup") &&
+					job.status !== "succeeded" &&
+					(job.made ?? 0) > 2 * HOUR &&
+					(spec.served ?? DAY) > 2 * HOUR,
+			);
+			if (learnsNothing || oldDeletion) expect(tone).not.toBe("success");
+		},
+	);
 
 	it("covers every state", () => {
 		expect(new Set(CASES.map(([, , { state }]) => state))).toEqual(
@@ -805,9 +937,11 @@ describe("an account's state", () => {
 			touchLanes("memory:host:43:0c4b");
 		}
 		expect(await states()).toEqual(["failed", "stuck"]);
-		expect((await shown("off")).since).toBe(
-			new Date(NOW.getTime() + 20_000).toISOString(),
-		);
+		// Counted from when the worker was back, said as long as it is.
+		expect(await shown("off")).toMatchObject({
+			reason: "deletion_waiting",
+			since: at(60 * HOUR),
+		});
 	});
 
 	it("still says that a worker which never comes is missing", async () => {
@@ -957,8 +1091,65 @@ describe("counts, lanes and the overall numbers", () => {
 			setAside: 1,
 			oldestWaitingAt: at(2 * HOUR),
 			worker: { on: true, restoreHold: false, draining: false },
-			deletedAccounts: { waiting: 1, failed: 1 },
+			notLearning: { paused: 0, notOnHindsight: 0 },
+			deletedAccounts: { waiting: 1, late: 0, failed: 1 },
 		});
+	});
+
+	it("counts who learns nothing, whatever else their state says", async () => {
+		account(h.userId);
+		account("paused", { paused: HOUR });
+		account("paused-failed", {
+			paused: HOUR,
+			jobs: [{ status: "failed", code: "memory_edit_rejected", ended: MIN }],
+		});
+		account("paused-off", { paused: HOUR, off: HOUR });
+		account("legacy", { authority: "legacy" });
+		account("legacy-off", { authority: "legacy", off: HOUR });
+		account("moving", { authority: "preparing" });
+		// Never used Memory: the first message makes the account.
+		account("nobody", { authority: "none", seen: null });
+		const { readMemoryHealth } = await health();
+		const counted = () => readMemoryHealth().overall.notLearning;
+		settings.hindsightNewAccountsEnabled = true;
+		expect(counted()).toEqual({ paused: 2, notOnHindsight: 2 });
+		// Then that account would be on the old Memory.
+		settings.hindsightNewAccountsEnabled = false;
+		expect(counted()).toEqual({ paused: 2, notOnHindsight: 3 });
+	});
+
+	it("counts a deleted account's deletion as late after two hours of a worker at work", async () => {
+		account(h.userId);
+		const gone = (id: string, made: number) =>
+			insert("memory_delivery_jobs", {
+				id,
+				user_id: "tenant-of-nobody",
+				bank_id: id,
+				epoch: 0,
+				kind: "cleanup",
+				status: "queued",
+				request_id: id,
+				created_at: now - made,
+				updated_at: now - MIN,
+			});
+		gone("old", 3 * HOUR);
+		gone("new", HOUR);
+		const { readMemoryHealth } = await health();
+		const counted = () => readMemoryHealth().overall.deletedAccounts;
+		expect(counted()).toEqual({ waiting: 2, late: 1, failed: 0 });
+		expect(healthHeadline(readMemoryHealth(), "ok")).toMatchObject({
+			tone: "warning",
+			title: "admin.memoryHealth.headline.deletedAccounts",
+			count: 1,
+		});
+		// The worker is back since an hour: it had no time yet.
+		h.fixture.sqlite
+			.prepare("UPDATE memory_worker_lanes SET updated_at = ?")
+			.run(now - HOUR);
+		expect(counted()).toEqual({ waiting: 2, late: 0, failed: 0 });
+		expect(healthHeadline(readMemoryHealth(), "ok").text).not.toBe(
+			"admin.memoryHealth.headline.fineText",
+		);
 	});
 
 	it("counts what goes on by itself apart from what failed", async () => {

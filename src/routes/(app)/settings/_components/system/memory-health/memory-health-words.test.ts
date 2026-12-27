@@ -62,7 +62,8 @@ function report(
 			failed: 0,
 			setAside: 0,
 			oldestWaitingAt: null,
-			deletedAccounts: { waiting: 0, failed: 0 },
+			notLearning: { paused: 0, notOnHindsight: 0 },
+			deletedAccounts: { waiting: 0, late: 0, failed: 0 },
 			...overall,
 			worker: { on: true, restoreHold: false, draining: false, ...worker },
 		},
@@ -83,6 +84,76 @@ function problem(over: Partial<MemoryProblem> = {}): MemoryProblem {
 		...over,
 	};
 }
+
+/** Every number the page has, and what the sentence at the top makes of it. */
+const NUMBERS: [
+	name: string,
+	overall: Partial<Overall>,
+	said: { tone: string; title: string; text?: string; count?: number },
+][] = [
+	["nothing", {}, { tone: "success", title: "fine", text: "fineText" }],
+	[
+		"accounts in trouble",
+		{ needsAttention: 2 },
+		{ tone: "warning", title: "attention", count: 2 },
+	],
+	[
+		"messages waiting",
+		{ waiting: 1 },
+		{ tone: "success", title: "working", text: "workingText" },
+	],
+	[
+		"something that failed, which is always an account's trouble",
+		{ failed: 1, needsAttention: 1 },
+		{ tone: "warning", title: "attention", count: 1 },
+	],
+	[
+		"repairs held for the moment",
+		{ repairing: 1 },
+		{ tone: "success", title: "working", text: "leftoversText" },
+	],
+	[
+		"a message left out here and there",
+		{ setAside: 4 },
+		{ tone: "success", title: "working", text: "leftoversText" },
+	],
+	[
+		"many messages left out",
+		{ setAside: 5 },
+		{ tone: "warning", title: "leftOut", count: 5 },
+	],
+	[
+		"paused accounts, with nothing waiting",
+		{ notLearning: { paused: 1, notOnHindsight: 0 } },
+		{ tone: "accent", title: "paused", count: 1 },
+	],
+	[
+		"paused accounts, with messages waiting and left out",
+		{
+			notLearning: { paused: 3, notOnHindsight: 1 },
+			waiting: 39,
+			setAside: 9,
+			repairing: 2,
+		},
+		{ tone: "accent", title: "paused", count: 3 },
+	],
+	[
+		"accounts not on Hindsight",
+		{ notLearning: { paused: 0, notOnHindsight: 2 }, waiting: 4 },
+		{ tone: "accent", title: "notOnHindsight", count: 2 },
+	],
+	[
+		"deletions of deleted accounts under way",
+		{ deletedAccounts: { waiting: 2, late: 0, failed: 0 } },
+		{ tone: "success", title: "working", text: "deletingText" },
+	],
+	[
+		"deletions that did not finish, or wait for hours",
+		{ deletedAccounts: { waiting: 4, late: 2, failed: 1 } },
+		{ tone: "warning", title: "deletedAccounts", count: 3 },
+	],
+	["a long wait", { oldestWaitingAt: NOW }, { tone: "success", title: "fine" }],
+];
 
 const HINDSIGHT_STATUSES = Object.keys(
 	HINDSIGHT_WORDS,
@@ -112,11 +183,9 @@ function everyKey(): I18nKey[] {
 				healthHeadline(report({}, { restoreHold: true }), null),
 				healthHeadline(report({}, { draining: true }), null),
 				healthHeadline(report({ needsAttention: 2 }), "ok"),
-				healthHeadline(
-					report({ deletedAccounts: { waiting: 0, failed: 1 } }),
-					"ok",
-				),
 				healthHeadline(report({}, {}, []), "ok"),
+				...NUMBERS.map(([, overall]) => healthHeadline(report(overall), "ok")),
+				healthHeadline(report({}, {}, [account({ state: "erasing" })]), "ok"),
 				healthHeadline(report({ waiting: 1 }), "ok"),
 				healthHeadline(report({ setAside: 1 }), "ok"),
 				healthHeadline(report({}, {}, [account({ state: "repairing" })]), "ok"),
@@ -189,6 +258,58 @@ describe("the sentence at the top", () => {
 			(status) => status !== "ok" && status !== "not_checked",
 		))
 			expect(healthHeadline(report(), status).tone).not.toBe("success");
+	});
+
+	it.each(NUMBERS)("says it of %s", (_name, overall, said) => {
+		const { title, text, tone, count } = healthHeadline(report(overall), "ok");
+		const short = (key: string) => key.split(".").at(-1);
+		expect({ tone, title: short(title), text: short(text), count }).toEqual({
+			text: short(text),
+			count: undefined,
+			...said,
+		});
+	});
+
+	it("has every number of the page in that table", () => {
+		const told = new Set(
+			NUMBERS.flatMap(([, overall]) => Object.keys(overall)),
+		);
+		// `worker` stops everybody, and is told above.
+		expect(new Set([...told, "worker"])).toEqual(
+			new Set([...Object.keys(report().overall), "repairing"]),
+		);
+	});
+
+	it("is a success beside no state in which somebody learns nothing", () => {
+		// `off` is the person's own choice; `erasing` too, until it takes too long.
+		const fine = ["set_aside", "repairing", "learning", "waiting"];
+		const quiet = ["off", "erasing", "healthy"];
+		/** What the server counts of an account in this state. */
+		const counted: Partial<
+			Record<MemoryAccountHealth["state"], Partial<Overall>>
+		> = {
+			paused: { notLearning: { paused: 1, notOnHindsight: 0 } },
+			not_on_hindsight: { notLearning: { paused: 0, notOnHindsight: 1 } },
+		};
+		for (const state of MEMORY_ACCOUNT_STATES) {
+			const mine = [...fine, ...quiet].includes(state)
+				? {}
+				: (counted[state] ?? { needsAttention: 1 });
+			const { tone } = healthHeadline(
+				report(mine, {}, [account(), account({ userId: "u2", state })]),
+				"ok",
+			);
+			expect(tone === "success", state).toBe(
+				[...fine, ...quiet].includes(state),
+			);
+		}
+	});
+
+	it("does not say that nothing waits while somebody's Memory is being deleted", () => {
+		const erasing = [account(), account({ userId: "u2", state: "erasing" })];
+		expect(healthHeadline(report({}, {}, erasing), "ok").text).toBe(
+			"admin.memoryHealth.headline.deletingText",
+		);
 	});
 
 	it("names the cause of everybody's trouble before the accounts it troubles", () => {
