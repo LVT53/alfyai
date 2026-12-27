@@ -2407,6 +2407,27 @@ describe("work in flight holds its bank", () => {
 		expect(claim()).toBe(other.id);
 	});
 
+	it("starts no third chat while two wait out Hindsight's outage, and holds neither of those", async () => {
+		const { f, first, enqueue, putBack, claim } = await bankWork();
+		const second = await enqueue(f.bank.id, "second");
+		const third = await enqueue(f.bank.id, "third");
+		putBack(first, { code: "native_unavailable", due: false });
+		putBack(second.id, { code: "native_unavailable", due: false });
+		expect(claim()).toBeNull();
+		// Put back for something else, it says nothing about Hindsight.
+		putBack(second.id, { code: "memory_worker_lost", due: false });
+		expect(claim()).toBe(third.id);
+	});
+
+	it("takes up a chat that waited out an outage when it is due, though another still waits", async () => {
+		const { f, first, enqueue, putBack, claim } = await bankWork();
+		const second = await enqueue(f.bank.id, "second");
+		await enqueue(f.bank.id, "third");
+		putBack(first, { code: "native_unavailable" });
+		putBack(second.id, { code: "native_unavailable", due: false });
+		expect(claim()).toBe(first);
+	});
+
 	it("holds the bank behind a chat put back in the middle of its dependency repair, though it sent no chat", async () => {
 		// An unchanged resend never sends its chat, but its repair retains
 		// replacements that nothing published yet.

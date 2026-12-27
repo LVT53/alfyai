@@ -46,7 +46,11 @@ import {
 	UNPUBLISHED_CHAT_FACTS,
 } from "./delivery-policy";
 import { RETAIN_RESENT_FROM } from "./revisions";
-import { readWorkerStatus, type WorkerStatus } from "./worker-lanes";
+import {
+	readWorkerStatus,
+	WORKER_SEEN_MS,
+	type WorkerStatus,
+} from "./worker-lanes";
 
 const MINUTE = 60_000;
 /**
@@ -57,8 +61,7 @@ const MINUTE = 60_000;
 export const MEMORY_HEALTH_LIMITS = {
 	/** A cleanup due later than this is held in reserve: `memoryBankStatus`'s rule. */
 	dueSoonMs: 5 * MINUTE,
-	/** The worker is seen every 30 seconds; a restart takes less than this. */
-	workerSeenMs: 3 * MINUTE,
+	workerSeenMs: WORKER_SEEN_MS,
 	runningMs: 45 * MINUTE,
 	/** With work due and nothing of the account moving: its turn comes far sooner. */
 	idleMs: 120 * MINUTE,
@@ -150,7 +153,28 @@ export interface MemoryAccountFacts {
 	pausedAt: number | null;
 	/** When the worker last had the lane. */
 	seenAt: number | null;
+	/**
+	 * Since when its work could be done without a break: the lane made or
+	 * resumed, or the worker back after it was off or away. Idle time counts
+	 * from here at the earliest.
+	 */
+	openSince: number;
 }
+
+/** One value out of a JSON column that may be damaged. */
+const json = (column: SQL, path: string) =>
+	sql`CASE WHEN json_valid(${column}) THEN json_extract(${column}, ${`$.${path}`}) END`;
+
+/** The chat a repair is about, by the repair's request id (`nextRepairRequestId`). */
+const repairedChat = (repair: SQL) =>
+	sql`substr(${repair}.request_id, 13, instr(substr(${repair}.request_id, 13), ':') - 1)`;
+
+/** Repair took the chat out of Hindsight, and its delivery waits for a Retry. */
+const setAsideChat = (job: SQL, source: SQL) => sql`(
+	${job}.kind = 'source' AND ${job}.status = 'failed'
+	AND coalesce(${job}.error_code, '') <> ${UNPUBLISHED_CHAT_FACTS}
+	AND ${source}.native_submitted = 0 AND ${source}.state IN ('pending', 'staged')
+	AND (${json(sql`${source}.context`, RETAIN_RESENT_FROM)}) IS NOT NULL)`;
 
 const flag = (condition: SQL) => sql`coalesce((${condition}), 0)`;
 
@@ -162,6 +186,8 @@ interface RepairReading {
 	goesOn: string[];
 	/** The people one of whose banks a repair closed. */
 	closed: Set<string>;
+	/** The people for whom repair would set one more chat aside, but for the day's limit. */
+	limited: Set<string>;
 }
 
 /**
@@ -177,6 +203,7 @@ function readRepairs(tx: Tx, userId: string | null): RepairReading {
 		blocks: [],
 		goesOn: [],
 		closed: new Set(),
+		limited: new Set(),
 	};
 	for (const person of peopleWithFailures(tx, userId)) {
 		let outlook: ReturnType<typeof readRepairOutlook>;
@@ -191,9 +218,9 @@ function readRepairs(tx: Tx, userId: string | null): RepairReading {
 		reading.goesOn.push(...goesOn);
 		for (const { why, jobId } of outlook.blockers) {
 			if (why === "bank_closed") reading.closed.add(person);
-			// The daily limit has a state of its own, and ends by itself.
-			else if (jobId && !goesOn.has(jobId) && why !== "set_aside_limit")
-				reading.blocks.push(jobId);
+			// The daily limit has a reason of its own, and ends by itself.
+			else if (why === "set_aside_limit") reading.limited.add(person);
+			else if (jobId && !goesOn.has(jobId)) reading.blocks.push(jobId);
 		}
 	}
 	return reading;
@@ -212,8 +239,6 @@ function openJobs(
 	repairs: RepairReading,
 ): SQL {
 	const soon = Math.floor((now + MEMORY_HEALTH_LIMITS.dueSoonMs) / 1000);
-	const json = (column: SQL, path: string) =>
-		sql`CASE WHEN json_valid(${column}) THEN json_extract(${column}, ${`$.${path}`}) END`;
 	const named = (ids: string[]) =>
 		sql`j.id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`;
 	const own =
@@ -236,11 +261,7 @@ function openJobs(
 			coalesce(source.native_submitted, 0) AS sent,
 			${flag(sql`j.kind = 'cleanup' OR (j.epoch = account.epoch
 				AND coalesce(bank.status, '') <> 'retired')`)} AS current,
-			CASE WHEN j.kind = 'source' AND j.status = 'failed' AND source.native_submitted = 0
-				AND source.state IN ('pending', 'staged')
-				AND coalesce(j.error_code, '') <> ${UNPUBLISHED_CHAT_FACTS}
-				THEN ${flag(sql`(${json(sql`source.context`, RETAIN_RESENT_FROM)}) IS NOT NULL`)}
-				ELSE 0 END AS setAside,
+			${flag(setAsideChat(sql`j`, sql`source`))} AS setAside,
 			${flag(sql`(${json(sql`j.retry_state_json`, REPAIR_TRY_FIELD)}) NOT IN (0, '')`)} AS repairTried,
 			${flag(named(repairs.retry))} AS retryNow,
 			${flag(named(repairs.repair))} AS repairNow,
@@ -267,7 +288,7 @@ function openJobs(
 		LEFT JOIN memory_source_revisions source ON source.id = j.source_id
 		LEFT JOIN memory_actions action ON action.id = j.action_id
 		LEFT JOIN memory_source_revisions repaired ON j.kind = ${REPAIR_KIND}
-			AND repaired.id = substr(j.request_id, 13, instr(substr(j.request_id, 13), ':') - 1)
+			AND repaired.id = ${repairedChat(sql`j`)}
 		LEFT JOIN memory_delivery_attempts attempt ON j.status = 'running'
 			AND attempt.id = j.current_attempt_id
 		WHERE (j.status IN ('queued', 'running', 'failed')
@@ -463,6 +484,7 @@ export function readMemoryAccounts(
 			const lane = lanes.get(row.userId);
 			const seenAt = lane?.seenAt?.getTime() ?? null;
 			const pausedAt = lane?.pausedAt?.getTime() ?? null;
+			const switchedOnAt = worker.switchedOnAt ?? 0;
 			const { workerId = null, release = null } = lane ?? {};
 			return {
 				...row,
@@ -471,6 +493,13 @@ export function readMemoryAccounts(
 				erasingSince: row.erasingSince?.getTime() ?? null,
 				seenAt,
 				pausedAt,
+				openSince: Math.max(
+					lane?.sameSince?.getTime() ?? 0,
+					// Switched on after a break, and its first tick is still to come.
+					switchedOnAt - (seenAt ?? 0) > MEMORY_HEALTH_LIMITS.workerSeenMs
+						? switchedOnAt
+						: 0,
+				),
 				lane:
 					seenAt === null && pausedAt === null
 						? null
@@ -588,10 +617,12 @@ export interface MemoryAccountSituation {
 	jobs: readonly MemoryJobGroup[];
 	/** The worker is switched on, and nothing holds it. */
 	workerOn: boolean;
+	/** When it was switched on, if this process saw it. */
+	switchedOnAt: number | null;
 	draining: boolean;
 	/** When an attempt of any of the account's jobs last began or ended. */
 	movedAt: number | null;
-	/** When repair set aside the chat that made it stop, in the last day. */
+	/** When repair set aside the chat that made it stop, while that still shows. */
 	setAsidesAt: number | null;
 	/** A repair found more than it may touch and closed one of the banks. */
 	bankClosed: boolean;
@@ -618,6 +649,28 @@ function first(
 
 /** Still waiting for its turn, as far as the account's own lane goes. */
 const waits = (job: MemoryJobFacts) => job.status === "queued";
+
+/**
+ * Which jobs are chats waiting in a bank that a failed one holds and nothing
+ * takes up: a chat that was sent, or one that was itself turned away by such a
+ * chat.
+ */
+function behindBlock(
+	jobs: readonly MemoryJobFacts[],
+): (job: MemoryJobFacts) => boolean {
+	const held = new Set(
+		jobs
+			.filter(
+				(job) =>
+					ended(job) &&
+					!job.goesOn &&
+					wantedChat(job) &&
+					(job.sent || job.code === UNPUBLISHED_CHAT_FACTS),
+			)
+			.map(({ bankId }) => bankId),
+	);
+	return (job) => waits(job) && job.kind === "source" && held.has(job.bankId);
+}
 
 /** What self-repair is doing, or will do next, for the account. */
 function repairAtWork(
@@ -668,7 +721,7 @@ const STATE_RULES: Readonly<
 				"endedAt",
 				"blocked_for_good",
 			) ??
-			(bankClosed ? { since: null, reason: "blocked_for_good" } : null) ??
+			(bankClosed ? { since: null, reason: "bank_closed" } : null) ??
 			(setAsidesAt === null
 				? null
 				: { since: setAsidesAt, reason: "repeated_set_asides" }) ??
@@ -680,12 +733,14 @@ const STATE_RULES: Readonly<
 	},
 	worker_missing: {
 		attention: true,
-		when: ({ account, workerOn, now }) => {
-			// An account made a moment ago gets its lane at the next tick.
+		when: ({ account, workerOn, switchedOnAt, now }) => {
+			// An account made a moment ago gets its lane at the next tick, and so
+			// does every account once the worker is switched on.
 			const since = account.seenAt ?? account.createdAt;
 			return learns(account) &&
 				workerOn &&
-				now - (since ?? 0) > MEMORY_HEALTH_LIMITS.workerSeenMs
+				now - Math.max(since ?? 0, switchedOnAt ?? 0) >
+					MEMORY_HEALTH_LIMITS.workerSeenMs
 				? { since }
 				: null;
 		},
@@ -702,16 +757,20 @@ const STATE_RULES: Readonly<
 			if (!workerOn || draining || jobs.some((job) => job.status === "running"))
 				return null;
 			// A pause holds the account's own jobs; an erased bank's cleanup is
-			// its tenant's, and goes on.
+			// its tenant's, and goes on. What waits behind a block does not wait
+			// for the worker: then the block is what there is to say.
+			const behind = behindBlock(jobs);
 			const due = first(
 				jobs.filter(
 					(job) =>
-						waits(job) && (account.pausedAt === null || job.kind === "cleanup"),
+						waits(job) &&
+						!behind(job) &&
+						(account.pausedAt === null || job.kind === "cleanup"),
 				),
 				"dueAt",
 			);
 			if (due?.since == null) return null;
-			const since = Math.max(due.since, movedAt ?? 0);
+			const since = Math.max(due.since, movedAt ?? 0, account.openSince);
 			return now - since > MEMORY_HEALTH_LIMITS.idleMs
 				? { since, reason: "waiting_too_long" }
 				: null;
@@ -727,7 +786,8 @@ const STATE_RULES: Readonly<
 				first(
 					failed,
 					"endedAt",
-					failed.some((job) => job.code === UNPUBLISHED_CHAT_FACTS)
+					failed.some((job) => job.code === UNPUBLISHED_CHAT_FACTS) ||
+						jobs.some(behindBlock(jobs))
 						? "blocked"
 						: undefined,
 				) ??
@@ -862,16 +922,24 @@ function readMovement(userId: string | null): Map<string, Movement> {
 
 /**
  * The people one of whose banks had so many chats set aside in a day that repair
- * stopped. A repair that found nothing left to do settled nothing and is not
- * counted (`setAsideToday` in bank-repair-rules.ts).
+ * stopped, while that still shows: one of those chats is still set aside, or the
+ * limit keeps another in the bank. A repair that found nothing left to do
+ * settled nothing and is not counted (`setAsideToday` in bank-repair-rules.ts).
  */
 function readRepeatedSetAsides(
 	now: number,
 	userId: string | null,
+	{ limited }: RepairReading,
 ): Map<string, number> {
 	const from = Math.floor((now - MEMORY_HEALTH_LIMITS.setAsideWindowMs) / 1000);
-	const rows = db.all<{ owner: string; at: number }>(sql`
-		SELECT j.user_id AS owner, max(j.completed_at) AS at
+	const rows = db.all<{ owner: string; at: number; open: number }>(sql`
+		SELECT j.user_id AS owner, max(j.completed_at) AS at,
+			max(EXISTS (
+				SELECT 1 FROM memory_source_revisions source
+				JOIN memory_delivery_jobs delivery ON delivery.source_id = source.id
+				WHERE source.id = ${repairedChat(sql`j`)}
+					AND ${setAsideChat(sql`delivery`, sql`source`)}
+			)) AS open
 		FROM memory_delivery_jobs j
 		WHERE j.kind = ${REPAIR_KIND} AND j.status = 'succeeded'
 			AND j.cleanup_settled = 1 AND j.completed_at >= ${from}
@@ -879,8 +947,9 @@ function readRepeatedSetAsides(
 		GROUP BY j.user_id, j.bank_id
 		HAVING count(*) >= ${MEMORY_HEALTH_LIMITS.setAsides}`);
 	const latest = new Map<string, number>();
-	for (const { owner, at } of rows)
-		latest.set(owner, Math.max(latest.get(owner) ?? 0, at * 1000));
+	for (const { owner, at, open } of rows)
+		if (open || limited.has(owner))
+			latest.set(owner, Math.max(latest.get(owner) ?? 0, at * 1000));
 	return latest;
 }
 
@@ -902,8 +971,8 @@ interface Read {
 
 /**
  * Whether "goes on by itself" holds: the worker is on and moved something of the
- * account's lately. One that is dead, or has not come round to it for hours,
- * repairs nothing. A pause is somebody's choice and says so itself.
+ * account's lately, or could not until lately. One that is dead, or has not come
+ * round to it for hours, repairs nothing. A pause is somebody's choice and says so itself.
  */
 function repairMoves(
 	account: MemoryAccountFacts,
@@ -914,8 +983,8 @@ function repairMoves(
 	return (
 		account.pausedAt !== null ||
 		(worker.workerEnabled &&
-			movedAt !== null &&
-			now - movedAt <= MEMORY_HEALTH_LIMITS.idleMs)
+			now - Math.max(movedAt ?? 0, account.openSince) <=
+				MEMORY_HEALTH_LIMITS.idleMs)
 	);
 }
 
@@ -934,7 +1003,7 @@ function readHealth(userId: string | null): Read {
 	const repairs = db.transaction((tx) => readRepairs(tx, userId));
 	const groups = readJobGroups(db, now, userId, repairs);
 	const movement = readMovement(userId);
-	const setAsides = readRepeatedSetAsides(now, userId);
+	const setAsides = readRepeatedSetAsides(now, userId, repairs);
 	const moving = new Set<string>();
 	const health = accounts.map((account): MemoryAccountHealth => {
 		const all = groups.get(account.userId) ?? [];
@@ -948,6 +1017,7 @@ function readHealth(userId: string | null): Read {
 			account,
 			jobs,
 			workerOn: worker.workerEnabled,
+			switchedOnAt: worker.switchedOnAt,
 			draining: worker.draining,
 			movedAt: moved?.movedAt ?? null,
 			setAsidesAt: learns(account)

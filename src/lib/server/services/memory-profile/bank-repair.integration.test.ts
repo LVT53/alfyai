@@ -567,6 +567,34 @@ describe("self-repair of a blocked bank", () => {
 		expect(accepted(f, chat)).toEqual(["accepted"]);
 	});
 
+	it("spends the tries of two chats on an outage, not of the whole queue, and learns them all in order after it", async () => {
+		const f = await setup();
+		const chats: Chat[] = [];
+		for (let n = 1; n <= 12; n++)
+			chats.push(
+				await f.say(
+					`oar${n} is red`,
+					`2026-12-${String(n).padStart(2, "0")}T10:00:00Z`,
+				),
+			);
+		f.hindsight.down = true;
+		// The first minutes as the worker sees them, a drain every five seconds.
+		for (let step = 0; step < 60; step++) {
+			await f.drain();
+			if (step % 6 === 0) await f.coordinate();
+			vi.setSystemTime(Date.now() + 5_000);
+		}
+		expect(chats.map((chat) => f.job(chat.jobId)?.attemptCount)).toEqual([
+			expect.any(Number),
+			expect.any(Number),
+			...Array(10).fill(0),
+		]);
+		f.hindsight.down = false;
+		await f.pass(20);
+		expect(accepted(f, ...chats)).toEqual(Array(12).fill("accepted"));
+		expect(f.sentInOrder()).toEqual(chats.map(({ text }) => text));
+	});
+
 	it("counts a refused request as a failure like any other, not as an outage", async () => {
 		const f = await setup();
 		const chat = await f.say("kayak is green", "2026-12-01T10:00:00Z");
@@ -1766,7 +1794,7 @@ describe("what an administrator sees and does", () => {
 		expect((await seen(f)).state).toBe("healthy");
 	});
 
-	it("takes up one of two sent chats, says the other follows by itself, and it does", async () => {
+	it("takes up one of three sent chats, says the others need nobody now, and they do not", async () => {
 		const f = await setup();
 		const chats = [
 			await f.say("kayak is green", "2026-12-01T10:00:00Z"),
@@ -1781,7 +1809,7 @@ describe("what an administrator sees and does", () => {
 		const answer = await press("retry");
 		expect(answer).toMatchObject({
 			affected: 1,
-			later: { byThemselves: 1, needRetry: 1 },
+			later: { byThemselves: 2, needRetry: 0 },
 		});
 		await f.pass(12);
 		expect(accepted(f, chats[0], chats[2])).toEqual(["accepted", "accepted"]);
