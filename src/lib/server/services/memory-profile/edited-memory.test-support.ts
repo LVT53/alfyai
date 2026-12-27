@@ -1,0 +1,558 @@
+import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
+import { expect, vi } from "vitest";
+import type { EngineHarness } from "../jobs/testing/harness";
+import { withDatedNativeFacts } from "./curation.test-support";
+
+/**
+ * An account with one memory its person edited, against a fake Hindsight that
+ * holds exactly the facts and observations a test gives it.
+ */
+export type Observation = { id: string; text: string; facts: string[] };
+export type Payload = {
+	new_assertion?: { text: string };
+	older_assertion?: { text: string };
+	displayed_observations: Array<{ text: string }>;
+	previous_displayed_observations: Array<{ text: string }>;
+};
+
+export const EDITED_AT = new Date("2026-12-20T10:00:00Z");
+export const LATE = new Date("2026-12-10T10:00:00Z");
+export const NEWER = new Date("2026-12-22T10:00:00Z");
+export const valid = { valid: true, issues: [] };
+export const refused = { valid: false, issues: ["refused"] };
+
+/** An account whose person corrected their kayak to purple, beside another chat's fact. */
+export async function editedMemory(h: EngineHarness) {
+	const { db } = await import("$lib/server/db");
+	const s = await import("$lib/server/db/schema");
+	const rev = await import("./revisions");
+	const pub = await import("./publication");
+	const jobs = await import("./delivery-job");
+	const contracts = await import("./contracts");
+	const clientModule = await import("./hindsight-client");
+	const config = await import("$lib/server/config-store");
+	const curation = await import("./curation");
+	vi.spyOn(config, "getConfig").mockReturnValue({
+		...config.getConfig(),
+		hindsightWorkerEnabled: true,
+		hindsightConcurrency: 1,
+	});
+	const bank = rev.ensureMemoryBank(h.userId, { kind: "personal" });
+	db.update(s.memoryAccounts).set({ authority: "hindsight" }).run();
+
+	const hindsight = {
+		facts: new Map<string, { text: string; document: string; at: string }>(),
+		observations: [] as Observation[],
+		/** What a chat's text becomes once retained. */
+		learns: new Map<string, () => void>(),
+	};
+	let typed = 0;
+	let joining: { id: string; text: string } | undefined;
+	/** What the person types next joins this observation, reworded. */
+	const joinNext = (id: string, text: string) => {
+		joining = { id, text };
+	};
+	const archived = new Map<
+		string,
+		{ text: string; document: string; at: string }
+	>();
+	const items = () => [
+		...[...hindsight.facts].map(([id, fact]) => ({
+			id,
+			text: fact.text,
+			fact_type: "world",
+			document_id: fact.document,
+			mentioned_at: fact.at,
+			consolidated_at: "2026-12-22T00:00:00Z",
+		})),
+		...hindsight.observations.map(({ id, text, facts }) => ({
+			id,
+			text,
+			fact_type: "observation",
+			source_memory_ids: facts,
+		})),
+	];
+	const fetcher = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+		const path = String(url);
+		let data: unknown = {};
+		if (path.endsWith("/config"))
+			data = { config: contracts.nativeBankConfig("personal") };
+		else if (path.endsWith("/memories") && init?.method === "POST") {
+			const body = JSON.parse(String(init.body));
+			const [item] = body.items;
+			const learn = hindsight.learns.get(item.document_id);
+			if (learn) learn();
+			else {
+				// What the person typed on the Memory page.
+				const after = item.content.startsWith("{")
+					? JSON.parse(item.content).after
+					: item.content;
+				const id = `corrected-${++typed}`;
+				hindsight.facts.set(id, {
+					text: after,
+					document: item.document_id,
+					at: item.timestamp,
+				});
+				const joined = hindsight.observations.find(
+					(row) => row.id === joining?.id,
+				);
+				if (joined && joining) {
+					joined.text = joining.text;
+					joined.facts = [...joined.facts, id];
+					joining = undefined;
+				} else
+					hindsight.observations.push({
+						id: `o-${id}`,
+						text: after,
+						facts: [id],
+					});
+			}
+			data = { operation_id: body.operation_id };
+		} else if (path.endsWith("/consolidate"))
+			data = { operation_id: "consolidation" };
+		else if (path.includes("/operations?")) data = { operations: [] };
+		else if (path.includes("/operations/")) data = { status: "completed" };
+		else if (path.includes("/documents/") && init?.method === "DELETE") {
+			const document = decodeURIComponent(path.split("/documents/")[1]);
+			const gone = new Set(
+				[...hindsight.facts]
+					.filter(([, fact]) => fact.document === document)
+					.map(([id]) => id),
+			);
+			for (const id of gone) hindsight.facts.delete(id);
+			hindsight.observations = hindsight.observations.filter(
+				(row) => !row.facts.some((id) => gone.has(id)),
+			);
+			hindsight.learns.get(document)?.();
+		} else if (path.includes("/memories/") && init?.method === "PATCH") {
+			const id = path.split("/").at(-1) ?? "";
+			const patch = JSON.parse(String(init.body));
+			const fact = hindsight.facts.get(id) ?? archived.get(id);
+			if (patch.state === "invalidated" && fact) {
+				archived.set(id, fact);
+				hindsight.facts.delete(id);
+				hindsight.observations = hindsight.observations.filter(
+					(row) => !row.facts.includes(id),
+				);
+			} else if (patch.state === "valid" && fact) {
+				// Hindsight does not have to observe a fact it gets back.
+				archived.delete(id);
+				hindsight.facts.set(id, fact);
+			} else if (fact) fact.text = patch.text;
+		} else if (/\/memories\/[^/?]+$/.test(path) && archived.size) {
+			const id = path.split("/").at(-1) ?? "";
+			const fact = archived.get(id);
+			data = {
+				id,
+				text: fact?.text,
+				document_id: fact?.document,
+				state: "invalidated",
+				type: "world",
+			};
+		} else if (path.includes("/memories/list")) {
+			const rows = items();
+			data = { items: rows, total: rows.length, offset: 0 };
+		}
+		return new Response(JSON.stringify(data));
+	});
+	vi.spyOn(clientModule, "configuredNativeBinding").mockReturnValue({
+		baseUrl: "http://synthetic",
+		credentialHash: "key-hash",
+	});
+	vi.spyOn(clientModule, "nativeMemoryClient").mockImplementation(
+		() =>
+			new clientModule.HindsightClient({
+				baseUrl: "http://synthetic",
+				apiKey: "key",
+				bankId: bank.id,
+				fetcher,
+			}),
+	);
+	const model = vi.fn(
+		async (_prompt: string, _payload: unknown): Promise<unknown> => {
+			throw Error("unexpected model call");
+		},
+	);
+	vi.spyOn(curation, "createCurationModel").mockReturnValue(
+		withDatedNativeFacts(model),
+	);
+
+	const publish = (sourceIds: string[] = []) =>
+		db.transaction((tx) =>
+			pub.publishNativeSnapshot(tx, {
+				userId: h.userId,
+				bankId: bank.id,
+				epoch: 0,
+				expectedRevision: tx.select().from(s.memoryBanks).get()?.revision ?? -1,
+				memories: items(),
+				sourceIds,
+			}),
+		);
+	/** A chat Hindsight already learned and the page shows. */
+	const learned = (
+		id: string,
+		text: string,
+		at: Date,
+		eventId = `event-${id}`,
+	) => {
+		const source = rev.recordMemorySource({
+			userId: h.userId,
+			bankId: bank.id,
+			epoch: 0,
+			eventId,
+			lineageId: eventId.startsWith("manual:") ? eventId.slice(7) : id,
+			text,
+			context: "User statement",
+			assertedAt: at,
+		});
+		hindsight.facts.set(id, {
+			text,
+			document: source.id,
+			at: at.toISOString(),
+		});
+		db.update(s.memorySourceRevisions)
+			.set({
+				state: "staged",
+				nativeSubmitted: true,
+				nativeAcknowledged: true,
+				acknowledgedFactsJson: JSON.stringify([{ id, text }]),
+			})
+			.where(eq(s.memorySourceRevisions.id, source.id))
+			.run();
+		return source;
+	};
+	const actionId = randomUUID();
+	const gardenAt = new Date("2026-11-01");
+	db.insert(s.conversations)
+		.values({ id: "garden-chat", userId: h.userId, title: "Garden" })
+		.run();
+	db.insert(s.messages)
+		.values({
+			id: "garden-message",
+			conversationId: "garden-chat",
+			role: "user",
+			content: "Has a garden",
+			createdAt: gardenAt,
+		})
+		.run();
+	const garden = learned("garden", "Has a garden", gardenAt);
+	db.update(s.memorySourceRevisions)
+		.set({ conversationId: "garden-chat", messageId: "garden-message" })
+		.where(eq(s.memorySourceRevisions.id, garden.id))
+		.run();
+	const edit = learned(
+		"purple",
+		"The kayak is purple",
+		EDITED_AT,
+		`manual:${actionId}`,
+	);
+	hindsight.observations = [
+		{ id: "o-garden", text: "Has a garden", facts: ["garden"] },
+		{ id: "o-kayak", text: "The kayak is purple", facts: ["purple"] },
+	];
+	const generation = publish([garden.id, edit.id]);
+	db.insert(s.memoryActions)
+		.values({
+			id: actionId,
+			userId: h.userId,
+			bankId: bank.id,
+			epoch: 0,
+			kind: "edit",
+			requestId: randomUUID(),
+			requestHash: "hash",
+			rowId: "o-old",
+			resultRowId: "o-kayak",
+			text: "The kayak is purple",
+			exclusionAcknowledged: true,
+			createdAt: EDITED_AT,
+			intentJson: JSON.stringify({
+				request: {
+					kind: "edit",
+					ref: {
+						scope: { kind: "personal" },
+						generation: "before",
+						rowId: "o-old",
+					},
+					text: "The kayak is purple",
+					requestId: actionId,
+				},
+				before: "The kayak is green",
+				sourceIds: [],
+				facts: [],
+				plan: { forget: [], replace: ["The kayak is purple"], preserve: [] },
+				proposal: [],
+				nativeFacts: [{ id: "purple", text: "The kayak is purple" }],
+				addedSourceId: edit.id,
+				outcome: "accepted",
+				resultGeneration: generation,
+				resultSupport: pub.memorySupportFingerprint([
+					{ id: "purple", text: "The kayak is purple" },
+				]),
+				resultPresentation: pub.memoryPresentationFingerprint(
+					"The kayak is purple",
+					"The kayak is purple",
+				),
+			}),
+		} as typeof s.memoryActions.$inferInsert)
+		.run();
+
+	/**
+	 * The person says something: its chat is delivered, and Hindsight then
+	 * holds the fact `id` and whatever `then` makes of the observations
+	 * (default: one of its own). With `wait` it only joins the queue.
+	 */
+	const say = async (
+		id: string,
+		text: string,
+		at: Date,
+		then?: () => void,
+		wait = false,
+	) => {
+		const source = rev.recordMemorySource({
+			userId: h.userId,
+			bankId: bank.id,
+			epoch: 0,
+			eventId: `event-${id}`,
+			lineageId: id,
+			text,
+			context: "User statement",
+			assertedAt: at,
+		});
+		hindsight.learns.set(source.id, () => {
+			hindsight.facts.set(id, {
+				text,
+				document: source.id,
+				at: at.toISOString(),
+			});
+			if (then) then();
+			else hindsight.observations.push({ id: `o-${id}`, text, facts: [id] });
+		});
+		const { row } = await jobs.enqueueMemoryDelivery({
+			userId: h.userId,
+			bankId: bank.id,
+			epoch: 0,
+			kind: "source",
+			sourceId: source.id,
+			requestId: `request-${id}`,
+		});
+		if (!wait) await drain();
+		return { source, job: () => job(row.id) };
+	};
+	const job = (id: string) =>
+		db
+			.select()
+			.from(s.memoryDeliveryJobs)
+			.where(eq(s.memoryDeliveryJobs.id, id))
+			.get();
+	/** Runs every job until each succeeded or used up its tries. */
+	const drain = async () => {
+		for (let round = 0; round < 6; round++) {
+			db.update(s.memoryDeliveryJobs)
+				.set({ runAfter: null })
+				.where(eq(s.memoryDeliveryJobs.status, "queued"))
+				.run();
+			await h.engine.drain(jobs.memoryDeliveryJob);
+		}
+	};
+	/** The person deletes a chat; `then` is what Hindsight makes of what is left. */
+	const forget = async (sourceId: string, then?: () => void) => {
+		rev.revokeMemorySources(h.userId, [sourceId]);
+		if (then) hindsight.learns.set(sourceId, then);
+		else hindsight.learns.delete(sourceId);
+		const { row } = await jobs.enqueueMemoryDelivery({
+			userId: h.userId,
+			bankId: bank.id,
+			epoch: 0,
+			kind: "source_cleanup",
+			sourceId,
+			requestId: `cleanup-${sourceId}`,
+		});
+		await drain();
+		return () => job(row.id);
+	};
+	const shown = () =>
+		pub
+			.readPublishedMemory(h.userId, bank.id)
+			.map((row) => row.text)
+			.sort();
+	const act = async (
+		input:
+			| { kind: "add"; text: string }
+			| { kind: "remove"; rowId: string }
+			| { kind: "edit"; rowId: string; text: string },
+	) => {
+		const actions = await import("./curation-actions");
+		const generation = db.select().from(s.memoryBanks).get()?.generation;
+		const requestId = randomUUID();
+		const scope = { kind: "personal" as const };
+		const ref = (rowId: string) => ({
+			scope,
+			generation: generation ?? "",
+			rowId,
+		});
+		const { id } = await actions.submitMemoryAction(
+			h.userId,
+			input.kind === "add"
+				? { kind: "add", scope, text: input.text, requestId }
+				: input.kind === "edit"
+					? {
+							kind: "edit",
+							ref: ref(input.rowId),
+							text: input.text,
+							requestId,
+						}
+					: { kind: "remove", ref: ref(input.rowId), requestId },
+		);
+		await drain();
+		return actions.getMemoryOperation(h.userId, { id });
+	};
+	const threeUnrelatedChats = async () => {
+		for (const [id, text] of [
+			["maps", "Collects maps"],
+			["tea", "Drinks green tea"],
+			["chess", "Plays chess"],
+		]) {
+			const said = await say(id, text, NEWER);
+			expect(said.job()).toMatchObject({
+				status: "succeeded",
+				errorCode: null,
+			});
+			expect(shown()).toContain(text);
+		}
+	};
+	const answer = (judge: (payload: Payload, prompt: string) => unknown) =>
+		model.mockImplementation(async (prompt, payload) =>
+			judge(payload as Payload, prompt),
+		);
+	return {
+		db,
+		s,
+		pub,
+		bank,
+		hindsight,
+		model,
+		answer,
+		learned,
+		publish,
+		say,
+		forget,
+		shown,
+		threeUnrelatedChats,
+		act,
+		joinNext,
+		drain,
+		fetcher,
+		garden,
+		edit,
+	};
+}
+
+/** Whether every previous entry's words are still somewhere in what is shown. */
+export const keepsEverything = ({
+	displayed_observations,
+	previous_displayed_observations,
+}: Payload) =>
+	previous_displayed_observations.every((previous) =>
+		displayed_observations.some((row) => row.text.includes(previous.text)),
+	)
+		? valid
+		: refused;
+
+/** A chat whose messages reach Memory the way the app delivers them. */
+export async function editedMemoryChat(h: EngineHarness) {
+	const f = await editedMemory(h);
+	const chat = await import("./chat-delivery");
+	const { deleteMessages } = await import("../messages");
+	const jobs = await import("./delivery-job");
+	f.db
+		.insert(f.s.memoryControlIntervals)
+		.values({
+			id: randomUUID(),
+			userId: h.userId,
+			epoch: 0,
+			enabled: true,
+			startedAt: new Date(Date.now() - 60_000),
+		})
+		.run();
+	f.db
+		.insert(f.s.conversations)
+		.values({ id: "boat-chat", userId: h.userId, title: "Boat" })
+		.run();
+	let sequence = 0;
+	/** Writes a message, `replaces` being the one it edits, and queues its delivery. */
+	const write = async (id: string, text: string, replaces?: string) => {
+		if (replaces)
+			await deleteMessages([replaces, `${replaces}-reply`], {
+				editSourceMessageId: replaces,
+			});
+		const memoryAcceptance = chat.captureMemoryTurnAcceptance(
+			h.userId,
+			"boat-chat",
+		);
+		const createdAt = new Date(Date.now() + ++sequence * 10_000);
+		for (const role of ["user", "assistant"] as const)
+			f.db
+				.insert(f.s.messages)
+				.values({
+					id: role === "user" ? id : `${id}-reply`,
+					conversationId: "boat-chat",
+					role,
+					content: role === "user" ? text : "Understood.",
+					messageSequence: sequence * 2 + (role === "user" ? 0 : 1),
+					createdAt,
+				})
+				.run();
+		await chat.deliverCompletedMemoryTurn({
+			memoryAcceptance,
+			userId: h.userId,
+			conversationId: "boat-chat",
+			userMessageId: id,
+			assistantMessageId: `${id}-reply`,
+			...(replaces && {
+				turnOrigin: "edit_resend",
+				editSourceMessageId: replaces,
+			}),
+		});
+		const source = f.db
+			.select()
+			.from(f.s.memorySourceRevisions)
+			.where(eq(f.s.memorySourceRevisions.messageId, id))
+			.get();
+		if (!source) throw Error("missing recorded source");
+		const learn = () => {
+			f.hindsight.learns.delete(source.id);
+			f.hindsight.facts.set(id, {
+				text,
+				document: source.id,
+				at: createdAt.toISOString(),
+			});
+			f.hindsight.observations.push({ id: `o-${id}`, text, facts: [id] });
+		};
+		f.hindsight.learns.set(source.id, learn);
+		return { source, learn };
+	};
+	const jobOf = (sourceId: string, kind = "source") =>
+		f.db
+			.select()
+			.from(f.s.memoryDeliveryJobs)
+			.all()
+			.find((job) => job.sourceId === sourceId && job.kind === kind);
+	const retryJob = async (id = "") => {
+		await h.engine.retry(jobs.memoryDeliveryJob, id, { userId: h.userId });
+		await f.drain();
+	};
+	const retry = (sourceId: string) => retryJob(jobOf(sourceId)?.id);
+	/** What was sent to Hindsight for a chat. */
+	const sent = (sourceId: string) =>
+		f.fetcher.mock.calls.flatMap(([url, init]) =>
+			String(url).endsWith("/memories") && init?.method === "POST"
+				? JSON.parse(String(init.body))
+						.items.filter(
+							(item: { document_id: string }) => item.document_id === sourceId,
+						)
+						.map((item: { content: string }) => item.content)
+				: [],
+		);
+	return { f, write, jobOf, retry, retryJob, sent };
+}
