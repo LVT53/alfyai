@@ -32,6 +32,7 @@ import {
 	type MemoryProblem,
 	type MemoryProblemGroup,
 	type MemoryProblemKind,
+	type MemoryWaitCause,
 } from "$lib/memory-health-types";
 import { userInitials, userLabel } from "../../users/users-table";
 
@@ -207,6 +208,18 @@ export const PROBLEM_STATUS_WORDS: Readonly<
 	set_aside: "admin.memoryHealth.status.setAside",
 	retrying: "admin.memoryHealth.status.retrying",
 	running_too_long: "admin.memoryHealth.status.runningTooLong",
+	unfinished: "admin.memoryHealth.status.unfinished",
+};
+
+export const WAIT_WORDS: Readonly<Record<MemoryWaitCause, I18nKey>> = {
+	other_work: "admin.memoryHealth.waitsFor.otherWork",
+	repair: "admin.memoryHealth.waitsFor.repair",
+	hindsight: "admin.memoryHealth.waitsFor.hindsight",
+	answer: "admin.memoryHealth.waitsFor.answer",
+	resume: "admin.memoryHealth.waitsFor.resume",
+	turn: "admin.memoryHealth.waitsFor.turn",
+	next_try: "admin.memoryHealth.waitsFor.nextTry",
+	running: "admin.memoryHealth.waitsFor.running",
 };
 
 interface ActionWords {
@@ -535,6 +548,14 @@ function hintFor({ kind, status, group, retryable }: MemoryProblem) {
 		: null;
 }
 
+function titleOf({ status, group, code, waitsFor }: MemoryProblem): I18nKey {
+	if (waitsFor) return WAIT_WORDS[waitsFor];
+	// Taken up again, a job no longer says what stopped it the last time.
+	return status === "retrying" && code === null
+		? "admin.memoryHealth.problem.earlierTry"
+		: MEMORY_PROBLEM_GROUPS[group].labelKey;
+}
+
 /** One line for all that failed in the same way, in the order they first came up. */
 export function groupProblems(
 	problems: readonly MemoryProblem[],
@@ -553,11 +574,7 @@ export function groupProblems(
 			count: 0,
 			since: null,
 			nextTryAt: null,
-			title:
-				status === "retrying" && problem.code === null
-					? // Taken up again, a job no longer says what stopped it the last time.
-						"admin.memoryHealth.problem.earlierTry"
-					: MEMORY_PROBLEM_GROUPS[group].labelKey,
+			title: titleOf(problem),
 			hint: hintFor(problem),
 			codes: [],
 			jobIds: [],

@@ -105,6 +105,8 @@ interface JobSpec {
 	touched?: number;
 	ended?: number;
 	claimed?: number;
+	/** When it was first tried, however often it was put back since. */
+	began?: number;
 	/** When Hindsight first failed it, with its code. */
 	failing?: number;
 	/** Seconds from now. */
@@ -284,7 +286,12 @@ function addJob(userId: string, job: JobSpec): string {
 		attempt_count: job.attempts ?? (status === "queued" ? 0 : 1),
 		current_attempt_id: attemptId,
 		run_after: job.due === undefined ? null : now + job.due,
-		started_at: status === "queued" ? null : now - made,
+		started_at:
+			job.began !== undefined
+				? now - job.began
+				: status === "queued"
+					? null
+					: now - made,
 		completed_at:
 			status === "queued" || status === "running"
 				? null
@@ -338,6 +345,13 @@ const failedChat = (more: JobSpec = {}): JobSpec => ({
 	...more,
 });
 
+/** Tried for the first time 30 hours ago, and put back by a person a minute ago. */
+const RETRIED: JobSpec = {
+	made: 31 * HOUR,
+	began: 30 * HOUR,
+	touched: MIN,
+	attempts: 3,
+};
 /** A chat Hindsight failed, for a reason that may be Hindsight's own. */
 const unanswered = (more: JobSpec): JobSpec =>
 	failedChat({
@@ -719,9 +733,108 @@ const CASES: Case[] = [
 		{ state: "stuck", reason: "deletion_waiting", since: 4 * HOUR },
 	],
 	[
-		"an old job reopened a minute ago",
+		"an old job, never tried, that became due a minute ago",
 		{ jobs: [{ made: 30 * HOUR, touched: MIN }] },
 		{ state: "waiting", since: 30 * HOUR },
+	],
+	[
+		"a chat that failed for a day, after a Retry a minute ago",
+		{ jobs: [RETRIED] },
+		{ state: "stuck", reason: "waiting_too_long", since: 30 * HOUR },
+	],
+	[
+		"the same, while it runs",
+		{ jobs: [{ ...RETRIED, status: "running", claimed: MIN }] },
+		{ state: "stuck", reason: "waiting_too_long", since: 30 * HOUR },
+	],
+	[
+		"the same, with a message that only waits, and one that was learned ten hours ago",
+		{
+			jobs: [
+				RETRIED,
+				{ made: MIN },
+				{ status: "succeeded", source: "accepted", ended: 10 * HOUR },
+			],
+		},
+		{ state: "stuck", reason: "waiting_too_long", since: 10 * HOUR },
+	],
+	[
+		"the same, and something was cleaned up an hour ago",
+		{
+			jobs: [
+				RETRIED,
+				{
+					kind: "source_cleanup",
+					source: "revoked",
+					status: "succeeded",
+					ended: HOUR,
+				},
+			],
+		},
+		{ state: "waiting", since: 31 * HOUR },
+	],
+	[
+		"the same, though a repair found nothing to do an hour ago",
+		{
+			jobs: [
+				RETRIED,
+				{ kind: "bank_repair", status: "succeeded", ended: HOUR },
+			],
+		},
+		{ state: "stuck", reason: "waiting_too_long", since: 30 * HOUR },
+	],
+	[
+		"a chat first tried under two hours ago that waits on Hindsight",
+		{
+			jobs: [
+				{
+					code: "native_consolidation_waiting",
+					made: 5 * HOUR,
+					began: 1.9 * HOUR,
+					touched: MIN,
+					attempts: 9,
+				},
+			],
+		},
+		{ state: "waiting", since: 5 * HOUR },
+	],
+	[
+		"an old chat that self-repair took up again a minute ago",
+		{ jobs: [{ ...RETRIED, outages: 2 }] },
+		{ state: "waiting", since: 31 * HOUR },
+	],
+	[
+		"a chat repair had set aside a day ago, after a Retry a minute ago",
+		{ setAsides: [26 * HOUR], setAsideNow: { ...RETRIED, resent: true } },
+		{ state: "waiting", since: 31 * HOUR },
+	],
+	[
+		"a long import: one was tried hours ago, and they are learned one by one",
+		{
+			jobs: [
+				{ ...RETRIED, code: "native_bank_busy_waiting" },
+				...[1, 2, 3].map(() => ({ made: 40 * HOUR })),
+				{ status: "succeeded", source: "accepted", ended: 20 * MIN },
+			],
+		},
+		{ state: "waiting", since: 40 * HOUR },
+	],
+	[
+		"a chat tried before a pause",
+		{ paused: 5 * HOUR, jobs: [RETRIED] },
+		{ state: "paused", since: 5 * HOUR },
+	],
+	[
+		"the same, resumed an hour ago",
+		{ served: HOUR, jobs: [RETRIED] },
+		{ state: "waiting", since: 31 * HOUR },
+	],
+	[
+		"a deletion of hours ago, after a Retry a minute ago",
+		{
+			jobs: [{ ...RETRIED, kind: "source_cleanup", source: "revoked" }],
+		},
+		{ state: "stuck", reason: "deletion_waiting", since: 31 * HOUR },
 	],
 
 	// Not learned.
@@ -1732,6 +1845,120 @@ describe("what the actions do", () => {
 });
 
 describe("one account's problems", () => {
+	/** The one line of an account that needs a look though nothing failed. */
+	const cause = async (spec: AccountSpec) => {
+		account(h.userId, spec);
+		const { readMemoryAccountHealth } = await health();
+		const detail = readMemoryAccountHealth(h.userId);
+		expect(detail?.account.needsAttention).toBe(true);
+		expect(detail?.problemsTotal).toBe(detail?.problems.length);
+		return detail?.problems.map(({ kind, status, waitsFor, since }) => [
+			kind,
+			status,
+			waitsFor,
+			since,
+		]);
+	};
+	const old: JobSpec = { ...RETRIED, made: 50 * HOUR };
+	it.each<[string, AccountSpec, string, string, number]>([
+		[
+			"work nobody took up",
+			{ jobs: [{ made: 3 * HOUR }, { made: 4 * HOUR }] },
+			"chat",
+			"turn",
+			4 * HOUR,
+		],
+		["a retried chat", { jobs: [old] }, "chat", "turn", 50 * HOUR],
+		[
+			"one behind other work of its Memory",
+			{ jobs: [{ ...old, code: "native_bank_busy_waiting" }] },
+			"chat",
+			"other_work",
+			50 * HOUR,
+		],
+		[
+			"one behind a repair",
+			{ jobs: [{ ...old, code: "native_bank_repair_waiting" }] },
+			"chat",
+			"repair",
+			50 * HOUR,
+		],
+		[
+			"one Hindsight still works on",
+			{ jobs: [{ ...old, code: "native_retain_waiting" }] },
+			"chat",
+			"hindsight",
+			50 * HOUR,
+		],
+		[
+			"one that is being worked on",
+			{ jobs: [{ ...old, status: "running", claimed: MIN }] },
+			"chat",
+			"running",
+			50 * HOUR,
+		],
+		[
+			"a pause of days",
+			{ paused: 30 * HOUR, jobs: [{ made: 28 * HOUR }] },
+			"chat",
+			"resume",
+			28 * HOUR,
+		],
+		[
+			"a deletion, though a message waits longer",
+			{
+				jobs: [
+					{ made: 60 * HOUR },
+					{
+						...old,
+						kind: "source_cleanup",
+						source: "revoked",
+						code: "native_bank_busy_waiting",
+					},
+				],
+			},
+			"cleanup",
+			"other_work",
+			50 * HOUR,
+		],
+		[
+			"a long outage, on its next try",
+			{ jobs: [{ ...old, outages: 12 }] },
+			"chat",
+			"turn",
+			50 * HOUR,
+		],
+		[
+			"a chat on its next try after its own check",
+			{
+				jobs: [
+					{ ...old, repairTry: 1 },
+					{ made: 3 * HOUR, began: 3 * HOUR },
+				],
+			},
+			"chat",
+			"turn",
+			50 * HOUR,
+		],
+	])(
+		"name the oldest one waiting when nothing failed: %s",
+		async (_name, spec, kind, waitsFor, since) => {
+			expect(await cause(spec)).toEqual([
+				[kind, "unfinished", waitsFor, at(since)],
+			]);
+		},
+	);
+
+	it("name nothing that waits where something failed, or nobody is asked to look", async () => {
+		account(h.userId, { jobs: [failedChat(), { made: 4 * HOUR }] });
+		account("fine", { jobs: [{ made: HOUR }] });
+		const { readMemoryAccountHealth } = await health();
+		expect(
+			readMemoryAccountHealth(h.userId)?.problems.map(({ status }) => status),
+		).toEqual(["failed"]);
+		expect(readMemoryAccountHealth("fine")?.problems).toEqual([]);
+	});
+
 	it("lists each with its kind, group, tries and next try, and nothing that is normal", async () => {
 		account("someone-else", { jobs: [failedChat()] });
 		account(h.userId);

@@ -2410,7 +2410,7 @@ const settingsDict = {
 		"admin.memoryHealth.reason.runningTooLong":
 			"Alfy has been working on the same thing for far too long.",
 		"admin.memoryHealth.reason.waitingTooLong":
-			"There is work to do, but nothing has moved for hours.",
+			"There is work to do, but nothing has been finished for hours.",
 		"admin.memoryHealth.reason.deletionWaiting":
 			"Something this person deleted has been waiting for hours to be taken out of Hindsight.",
 		"admin.memoryHealth.reason.pausedTooLong":
@@ -2471,6 +2471,19 @@ const settingsDict = {
 		"admin.memoryHealth.status.setAside": "left out",
 		"admin.memoryHealth.status.retrying": "being tried again",
 		"admin.memoryHealth.status.runningTooLong": "taking too long",
+		"admin.memoryHealth.status.unfinished": "not done yet",
+		"admin.memoryHealth.waitsFor.otherWork":
+			"Waiting for something else in the same Memory to finish",
+		"admin.memoryHealth.waitsFor.repair":
+			"Waiting for a repair of the same Memory to finish",
+		"admin.memoryHealth.waitsFor.hindsight":
+			"Waiting for Hindsight to finish it",
+		"admin.memoryHealth.waitsFor.answer":
+			"Waiting for Hindsight or the local model to answer again",
+		"admin.memoryHealth.waitsFor.resume": "Waiting for the pause to be ended",
+		"admin.memoryHealth.waitsFor.turn": "Waiting for its turn",
+		"admin.memoryHealth.waitsFor.nextTry": "Waiting for its next try",
+		"admin.memoryHealth.waitsFor.running": "Being worked on right now",
 		"admin.memoryHealth.details.title": "Technical details",
 		"admin.memoryHealth.details.more": "and {count} more",
 		"admin.memoryHealth.details.worker": "Worker",
@@ -4991,7 +5004,7 @@ const settingsDict = {
 		"admin.memoryHealth.reason.runningTooLong":
 			"Alfy túl régóta dolgozik ugyanazon.",
 		"admin.memoryHealth.reason.waitingTooLong":
-			"Lenne mit feldolgozni, de órák óta semmi sem halad.",
+			"Lenne mit feldolgozni, de órák óta semmi sem készült el.",
 		"admin.memoryHealth.reason.deletionWaiting":
 			"Amit a felhasználó törölt, abból valami már órák óta arra vár, hogy a Hindsightból is kikerüljön.",
 		"admin.memoryHealth.reason.pausedTooLong":
@@ -5050,6 +5063,19 @@ const settingsDict = {
 		"admin.memoryHealth.status.setAside": "kimaradt",
 		"admin.memoryHealth.status.retrying": "újrapróbálás alatt",
 		"admin.memoryHealth.status.runningTooLong": "túl sokáig tart",
+		"admin.memoryHealth.status.unfinished": "még nincs kész",
+		"admin.memoryHealth.waitsFor.otherWork":
+			"Arra vár, hogy ugyanebben a memóriában valami más befejeződjön",
+		"admin.memoryHealth.waitsFor.repair":
+			"Arra vár, hogy ugyanennek a memóriának a javítása befejeződjön",
+		"admin.memoryHealth.waitsFor.hindsight":
+			"Arra vár, hogy a Hindsight végezzen vele",
+		"admin.memoryHealth.waitsFor.answer":
+			"Arra vár, hogy a Hindsight vagy a helyi modell újra válaszoljon",
+		"admin.memoryHealth.waitsFor.resume": "Arra vár, hogy véget érjen a szünet",
+		"admin.memoryHealth.waitsFor.turn": "Arra vár, hogy sorra kerüljön",
+		"admin.memoryHealth.waitsFor.nextTry": "A következő próbálkozásra vár",
+		"admin.memoryHealth.waitsFor.running": "Alfy éppen dolgozik rajta",
 		"admin.memoryHealth.details.title": "Technikai részletek",
 		"admin.memoryHealth.details.more": "és még {count}",
 		"admin.memoryHealth.details.worker": "Feldolgozó",
