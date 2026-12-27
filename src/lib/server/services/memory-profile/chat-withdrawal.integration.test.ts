@@ -379,3 +379,23 @@ describe("an edited message", () => {
 		expect([...f.documents.keys()]).toEqual([f.sourceOf("again")?.id]);
 	});
 });
+
+describe("a deleted project", () => {
+	it("cancels what was never sent to its bank, and nothing of another bank", async () => {
+		const f = await setup();
+		f.db
+			.update(f.s.conversations)
+			.set({ projectId: "p" })
+			.where(f.eq(f.s.conversations.id, "d"))
+			.run();
+		await f.say("m", "My kayak is green.");
+		await f.say("unsent", "The mast is oak.", undefined, "d");
+		await f.say("sent", "The sail is white.", undefined, "d");
+		f.markSent("sent");
+		const { retireProjectMemory } = await import("./delivery-job");
+		await retireProjectMemory(h.userId, "p", () => true);
+		expect(f.jobsOf("unsent")).toEqual(["source:cancelled"]);
+		expect(f.jobsOf("sent")).toEqual(["source:queued"]);
+		expect(f.jobsOf("m")).toEqual(["source:queued"]);
+	});
+});

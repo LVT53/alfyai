@@ -477,6 +477,23 @@ export async function retireProjectMemory(
 				.run();
 		return bankCleanupInputs(tx, account, banks);
 	});
+	// What was never sent has nothing to clean up, and its bank takes no more.
+	// Housekeeping after the deletion is committed: it never fails it.
+	if (changed)
+		await cancelAll(memoryDeliveryJob, {
+			userId,
+			where: (jobs) =>
+				sql`${jobs.kind} = 'source' AND ${jobs.status} = 'queued' AND EXISTS (
+					SELECT 1 FROM memory_source_revisions source
+					JOIN memory_banks bank ON bank.id = source.bank_id
+					WHERE source.id = ${jobs.sourceId} AND bank.status = 'retired'
+						AND source.native_submitted = 0
+						AND source.native_acknowledged = 0
+						AND source.accepted_generation IS NULL
+				)`,
+		}).catch(() => {
+			console.error("[MEMORY] retired_delivery_cancel_failed");
+		});
 	return changed;
 }
 
