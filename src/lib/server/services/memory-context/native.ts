@@ -30,6 +30,7 @@ import {
 	admittedNativeFacts,
 	approvedMigrationRankFamily,
 	curatedNativeRankKeys,
+	isKeptRow,
 	matchVerifiedObservationRows,
 	nativeRankSupportKey,
 	publishedSupportRankKeys,
@@ -510,13 +511,48 @@ export async function recallMemory(
 					return order;
 				};
 			}
+			// How common each word is among the bank's entries, read once and only
+			// for an Earlier entry at the top or a kept row no search reached.
+			let bankWords: MentionBank | undefined;
+			const mentioned = (text: string) => {
+				bankWords ??= mentionBank(accepted.map((row) => row.text));
+				return mentions(text, bankWords);
+			};
+			// A row publication kept on the page (`acceptedView`) while Hindsight
+			// shows its facts in no observation, or in one left out: no rank can be
+			// the row itself. An observation that holds one of its facts gives it
+			// its place; without one, the message's own words do, just below the
+			// top places, and the basics list ends with it.
+			const kept = answered ? accepted.filter(isKeptRow) : [];
+			const placeKept = (
+				order: Map<string, number>,
+				ranking: NativeMemory[],
+				list: RecallList,
+			) => {
+				for (const row of kept) {
+					if (order.has(row.nativeId)) continue;
+					const ids = new Set(
+						readAcknowledgedFacts(row.sourceFingerprintsJson).map(
+							(fact) => fact.id,
+						),
+					);
+					const place = ranking.findIndex((rank) =>
+						rank.source_memory_ids?.some((id) => ids.has(id)),
+					);
+					if (place >= 0) order.set(row.nativeId, place);
+					else if (list === "core") order.set(row.nativeId, ranking.length);
+					else if (mentioned(row.text))
+						order.set(row.nativeId, EARLIER_TOP_PLACES - 0.5);
+				}
+				return order;
+			};
 			// Each list holds the verified rows of its own search, in its order:
 			// none when that search failed while another answered.
 			const listRows = (list: RecallList) => {
 				if (!answered) return offerable;
 				const ranking = search?.rankings.get(list);
 				if (!ranking) return [];
-				const order = verifiedOrder(ranking);
+				const order = placeKept(verifiedOrder(ranking), ranking, list);
 				return offerable
 					.filter(({ row }) => order.has(row.nativeId))
 					.sort(
@@ -549,13 +585,6 @@ export async function recallMemory(
 					timeState: view.timeState,
 					...(states.length ? { earlierStates: states } : {}),
 				};
-			};
-			// How common each word is among the bank's entries, read once and
-			// only for an Earlier entry at the top.
-			let bankWords: MentionBank | undefined;
-			const mentioned = (text: string) => {
-				bankWords ??= mentionBank(accepted.map((row) => row.text));
-				return mentions(text, bankWords);
 			};
 			const lists: RecallList[] = input.core
 				? ["message", "core"]
