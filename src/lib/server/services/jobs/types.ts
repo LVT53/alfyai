@@ -235,6 +235,14 @@ export interface JobKindDefinition<
 	 */
 	lease(): { heartbeatMs: number; staleAfterMs: number };
 	/**
+	 * Whose job a free slot takes. Priority always comes first, and one user's
+	 * jobs always run in their own order (priority, then age). Unset: across
+	 * users, the oldest job first. "least-recent-user": the user whose latest
+	 * attempt began longest ago first, a user with none before all, so one
+	 * account's backlog cannot hold up another's job.
+	 */
+	turns?: "least-recent-user";
+	/**
 	 * A sign of life: called when the kind starts and on every idle tick while it
 	 * is enabled, with work queued or not. Never awaited, and never run beside
 	 * itself: while one call is still going the next ones are skipped, so it has

@@ -437,6 +437,51 @@ export interface ClaimOptions {
 }
 
 /**
+ * The per-user heads in turn order: priority, then the user whose latest
+ * attempt began longest ago (never served first). The sort is stable, so ties
+ * keep the order they came in (age). `rowid` separates attempts begun within one
+ * second, the resolution of `created_at`. Attempts go with their jobs, so a
+ * user whose finished jobs were deleted counts as served less recently.
+ */
+function inTurnOrder<H extends { userId: string; priority: number }>(
+	tx: Tx,
+	kind: JobKind,
+	heads: H[],
+): H[] {
+	if (heads.length < 2) return heads;
+	const { jobs, attempts } = internalsOf(kind);
+	const served = new Map(
+		tx
+			.select({
+				userId: jobs.userId,
+				at: sql<number>`max(${attempts.createdAt})`,
+				seq: sql<number>`max(${attempts}.rowid)`,
+			})
+			.from(jobs)
+			// A job's current attempt is its latest, through every requeue, reopen
+			// and settle, so this is one attempt per job and needs no index of its own.
+			.innerJoin(attempts, eq(attempts.id, jobs.currentAttemptId))
+			.where(
+				inArray(
+					jobs.userId,
+					heads.map((head) => head.userId),
+				),
+			)
+			.groupBy(jobs.userId)
+			.all()
+			.map((row) => [row.userId, row] as const),
+	);
+	const never = { at: 0, seq: 0 };
+	return [...heads].sort((a, b) => {
+		const left = served.get(a.userId) ?? never;
+		const right = served.get(b.userId) ?? never;
+		return (
+			a.priority - b.priority || left.at - right.at || left.seq - right.seq
+		);
+	});
+}
+
+/**
  * Takes the next claimable job and opens an attempt on it, or returns null.
  *
  * The whole body is one transaction, so the count that enforces the caps and the
@@ -482,19 +527,22 @@ export function claimNext(
 		);
 
 		// One row PER USER, that user's first claimable job, and only then ordered
-		// by priority and age. See CLAIM_CANDIDATE_LIMIT.
+		// by priority and age. See CLAIM_CANDIDATE_LIMIT. A kind that takes turns
+		// reorders the heads before the limit, so it reads all of them (one per
+		// user with work waiting).
+		const takesTurns = definition.turns === "least-recent-user";
 		//
 		// `rowid` is the tie-break, NOT `id`. `created_at` has one-second
 		// resolution, so a burst of jobs ties on it routinely, and `id` is a random
 		// UUID: ordering by it would shuffle jobs queued in the same second into an
 		// arbitrary order. `rowid` is insertion order, which is what "oldest" means
 		// once the timestamp has run out of resolution.
-		const headIds = tx
-			.all<{ id: string }>(
-				sql`
-					select id from (
+		const heads = tx.all<{ id: string; userId: string; priority: number }>(
+			sql`
+					select id, user_id as "userId", priority from (
 						select
 							${jobs.id} as id,
+							${jobs.userId} as user_id,
 							${jobs.priority} as priority,
 							${jobs.createdAt} as created_at,
 							rowid as seq,
@@ -507,10 +555,12 @@ export function claimNext(
 					)
 					where user_rank = 1
 					order by priority asc, created_at asc, seq asc
-					limit ${CLAIM_CANDIDATE_LIMIT}
+					limit ${takesTurns ? -1 : CLAIM_CANDIDATE_LIMIT}
 				`,
-			)
-			.map((row) => row.id);
+		);
+		const headIds = (takesTurns ? inTurnOrder(tx, kind, heads) : heads)
+			.slice(0, CLAIM_CANDIDATE_LIMIT)
+			.map((head) => head.id);
 		if (headIds.length === 0) return null;
 
 		const byId = new Map(
