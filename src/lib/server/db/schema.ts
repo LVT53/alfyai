@@ -3377,6 +3377,31 @@ export const memoryAccounts = sqliteTable("memory_accounts", {
 		.notNull()
 		.default(sql`(unixepoch())`),
 });
+/**
+ * One account's lane through the app's Memory worker: which worker last had it,
+ * and whether an operator paused it. Times, ids and nothing a person wrote.
+ * Read and written through `memory-profile/worker-lanes.ts` only.
+ */
+export const memoryWorkerLanes = sqliteTable("memory_worker_lanes", {
+	userId: text("user_id")
+		.primaryKey()
+		.references(() => users.id, { onDelete: "cascade" }),
+	/** The worker process that last served the lane. Null: none has yet. */
+	workerId: text("worker_id"),
+	release: text("release"),
+	seenAt: integer("seen_at", { mode: "timestamp" }),
+	/** Set: the lane is paused. The person's own Memory switch is another thing. */
+	pausedAt: integer("paused_at", { mode: "timestamp" }),
+	pausedBy: text("paused_by").references(() => users.id, {
+		onDelete: "set null",
+	}),
+	createdAt: integer("created_at", { mode: "timestamp" })
+		.notNull()
+		.default(sql`(unixepoch())`),
+	updatedAt: integer("updated_at", { mode: "timestamp" })
+		.notNull()
+		.default(sql`(unixepoch())`),
+});
 export const memoryBanks = sqliteTable(
 	"memory_banks",
 	{

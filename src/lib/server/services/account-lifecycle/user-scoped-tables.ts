@@ -54,6 +54,7 @@ import {
 	memoryRevocations,
 	memoryReworkTelemetry,
 	memorySourceRevisions,
+	memoryWorkerLanes,
 	messageAnalytics,
 	projectKnowledgeLinks,
 	projects,
@@ -199,6 +200,15 @@ export const USER_SCOPED_TABLES: readonly UserScopedTable[] = [
 		name: "memory_accounts",
 		table: memoryAccounts,
 		userColumn: memoryAccounts.userId,
+		erasure: "cascade",
+		resets: [],
+	},
+	{
+		// The lane belongs to the account, not to what it remembers: a reset keeps
+		// it, and an operator's pause with it.
+		name: "memory_worker_lanes",
+		table: memoryWorkerLanes,
+		userColumn: memoryWorkerLanes.userId,
 		erasure: "cascade",
 		resets: [],
 	},
