@@ -36,6 +36,10 @@ type ReadProposal = Pick<
 	| "input"
 >;
 
+export type NormalChatCallOutcome =
+	| { ok: true; output: unknown }
+	| { ok: false; error: unknown };
+
 /** Call/result framing and SDK JSON wrapper, separate from payload spending. */
 export function measureReadResultFraming(
 	entry: Pick<ReadProposal, "callId" | "toolName" | "input">,
@@ -158,6 +162,11 @@ export function buildCompletionTools(context: {
 	notify(): void;
 	clearFirstOutputTimeout(): void;
 	executionsForStep(): NormalChatExecution[];
+	/**
+	 * What a call ended with, told only while the attempt's signal is live: what
+	 * a tool returns or throws after the abort says nothing about the call.
+	 */
+	settled(entry: NormalChatExecution, outcome: NormalChatCallOutcome): void;
 	failure(cause: NormalChatStopCause): Error;
 }): ToolSet | undefined {
 	const {
@@ -176,6 +185,7 @@ export function buildCompletionTools(context: {
 		notify,
 		clearFirstOutputTimeout,
 		executionsForStep,
+		settled,
 		failure,
 	} = context;
 	const wrapped: ToolSet = {};
@@ -230,6 +240,7 @@ export function buildCompletionTools(context: {
 										entry.modelOutput = clone(prior.modelOutput);
 										responseResult(entry);
 										notify();
+										settled(entry, { ok: true, output: entry.output });
 										return clone(prior.output);
 									}
 									if (decision.kind !== "new") {
@@ -248,6 +259,8 @@ export function buildCompletionTools(context: {
 										original.execute?.(input, executionOptions),
 									);
 									const settle = pending.then(async (output) => {
+										if (!options.abortSignal?.aborted)
+											settled(entry, { ok: true, output: clone(output) });
 										// Streaming tool executors require explicit finality; never mistake an iterator for a final result.
 										if (
 											output &&
@@ -306,6 +319,8 @@ export function buildCompletionTools(context: {
 										remove();
 									}
 								} catch (error) {
+									if (!options.abortSignal?.aborted)
+										settled(entry, { ok: false, error });
 									if (error instanceof ReadResultCapacityError) {
 										entry.state = options.abortSignal?.aborted
 											? "uncertain"
