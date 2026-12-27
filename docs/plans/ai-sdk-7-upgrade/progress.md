@@ -11,3 +11,5 @@ Integration branch `feat/ai-sdk-7`, worktree `.claude/worktrees/ai-sdk-7`, base 
 | 2026-12-27 | R0 review of WP-01 and WP-02 (Sonnet) | No behaviour change, no lost guard; 14 guards broken one by one, each turned a test red. One older gap: nothing tests the privacy gate on closing requests. Added to WP-03 |
 | 2026-12-27 | WP-03 merged | 297 boundary cases in 3.4 s, three clean runs. The failing `send` test was out of date since `217304fd5`; the test was corrected. Privacy gate on closing requests now covered |
 | 2026-12-27 | Do the boundary tests catch the known faults? | Yes. On v7 with the trial patch: 148 cases differ from v6, no double run. With the patch's double-run guards removed: 21 cases change, and the "at most one tool run" check fails |
+| 2026-12-27 | Phase 0 gate at `15a51858b` (4m49s) | Type-check, Biome, Fallow, build, chunks ok; browser 97 of 97; unit 13,869 pass, 1 fails: the pause test lacks its `@always-run` header. WP-10 adds it |
+| 2026-12-27 | WP-10 started | One Sonnet agent, worktree `ai-sdk-7-wp-10` |
