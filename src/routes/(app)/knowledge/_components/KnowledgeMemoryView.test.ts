@@ -680,15 +680,21 @@ it("keeps reconciling background work after one scheduled transport failure", as
 		.mockResolvedValueOnce({ ...page, status: "working" })
 		.mockRejectedValueOnce(new Error("offline"))
 		.mockResolvedValue({ ...page, status: "ready" });
-	render(KnowledgeMemoryView, { memoryEnabled: true });
-	await screen.findByText(/Updating/);
-	await waitFor(() => expect(api.fetchMemoryPage).toHaveBeenCalledTimes(3), {
-		timeout: 8000,
-	});
-	await waitFor(() =>
-		expect(screen.queryByText(/Updating/)).not.toBeInTheDocument(),
-	);
-}, 10000);
+	vi.useFakeTimers();
+	try {
+		render(KnowledgeMemoryView, { memoryEnabled: true });
+		// The line shows once the work has lasted a moment, and a failed read
+		// neither takes it away nor stops the reading.
+		await vi.advanceTimersByTimeAsync(5000);
+		expect(screen.getByText(/Updating/)).toBeVisible();
+		expect(api.fetchMemoryPage).toHaveBeenCalledTimes(2);
+		await vi.advanceTimersByTimeAsync(5000);
+		expect(api.fetchMemoryPage).toHaveBeenCalledTimes(3);
+		expect(screen.queryByText(/Updating/)).not.toBeInTheDocument();
+	} finally {
+		vi.useRealTimers();
+	}
+});
 it("does not reopen an editor cancelled while its request is running", async () => {
 	api.submitMemoryAction.mockResolvedValue({ ...failed, status: "queued" });
 	api.fetchMemoryOperation.mockResolvedValue({
@@ -1256,9 +1262,9 @@ describe("the subject index (layout C)", () => {
 	});
 
 	describe("a refresh while a subject is open", () => {
-		// Memory refreshes itself every three seconds while it updates (the
-		// list's status is queued, working or failed) and when the window is
-		// focused again; both run `load("refresh")`, which the focus event starts.
+		// Memory refreshes itself while it updates (the list's status is queued
+		// or working) and when the window is focused again; both run
+		// `refreshQuietly`, which the focus event starts.
 		const entryOf = (rowId: string, text: string) => ({
 			...subjectPage.entries[0],
 			ref: { ...ref, rowId },

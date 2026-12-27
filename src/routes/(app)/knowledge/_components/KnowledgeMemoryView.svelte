@@ -35,6 +35,7 @@ import {
 	MOTION_DURATION,
 	MOTION_EASE,
 } from "$lib/utils/motion";
+import { createRepeatedRead } from "./memory-refresh";
 import type { MemoryVisit } from "./memory-visit";
 import MemoryList from "./MemoryList.svelte";
 import MemoryQuarantineReview from "./MemoryQuarantineReview.svelte";
@@ -83,6 +84,7 @@ const scopeLabel = $derived(
 );
 let page = $state<MemoryPage | null>(null);
 let detail = $state<Detail | null>(null);
+/** A read the person waits for: the first one of a scope, a search, or More. */
 let loading = $state(true);
 let detailLoading = $state(false);
 let operation = $state<MemoryOperation | null>(null);
@@ -90,7 +92,10 @@ let action = $state<MemoryAction | null>(null);
 let pending = $state<MemoryVisit["pending"]>(null);
 let submitting = $state(false);
 let unknownAcknowledgement = $state(false);
-let polling = $state(false);
+/** The person's own check of a pending change; the page's own checks show nothing. */
+let checking = $state(false);
+let polling = false;
+let polledState = "";
 let staleRef = $state<MemoryRef | null>(null);
 let latestDetail = $state<Detail | null>(null);
 let missingLatest = $state(false);
@@ -105,7 +110,6 @@ let navigationEpoch = 0;
 let submissionEpoch = -1;
 let detached = $state<NonNullable<MemoryVisit["pending"]>[]>([]);
 let reconcilingDetached = false;
-let detachedTimer: ReturnType<typeof setTimeout> | undefined;
 let loadSequence = 0;
 let detailSequence = 0;
 let reviewSequence = 0;
@@ -130,8 +134,22 @@ let subjectPages = 1;
 let indexAbort: AbortController | undefined;
 let subjectAbort: AbortController | undefined;
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
-let pollTimer: ReturnType<typeof setTimeout> | undefined;
-let backgroundTimer: ReturnType<typeof setTimeout> | undefined;
+// The page's own repeated reads: the list, the pending change (someone is
+// waiting for it, so it is asked about more often) and the detached ones.
+const listRefresh = createRepeatedRead(() => refreshQuietly());
+const changePoll = createRepeatedRead(() => void poll(), {
+	fastest: 2000,
+	slowest: 10_000,
+});
+const detachedPoll = createRepeatedRead(() => void reconcileDetached());
+/** A background read of the list is under way; it shows nothing. */
+let refreshing = false;
+/** Something asked for a refresh during another read: it runs right after. */
+let refreshOwed = false;
+/** The last background read failed: ask again, though nothing is updating. */
+let refreshFailed = false;
+/** What the last read showed, to tell a change from more of the same. */
+let seenState = "";
 const change = reducedMotionAware(fly);
 const scopeKey = (value: MemoryScope) =>
 	value.kind === "personal" ? "personal" : value.projectId;
@@ -159,6 +177,38 @@ const stale = $derived(
 const excludedHere = $derived(
 	pendingHere && Boolean(operation?.exclusionAcknowledged),
 );
+const isUpdating = (value: MemoryPage | null) =>
+	value?.status === "queued" || value?.status === "working";
+/**
+ * The updating line shows once the work has lasted `UPDATING_AFTER`, a little
+ * more than the time to the second read, so a short job never shows it, and it
+ * then stays at least `UPDATING_FOR`. It goes at once with its scope and gives
+ * way at once to a failure.
+ */
+const UPDATING_AFTER = 4000;
+const UPDATING_FOR = 4000;
+const updating = $derived(isUpdating(page));
+const updateEnded = $derived(page?.status === "ready");
+let updatingShown = $state(false);
+let updatingSince = 0;
+$effect(() => {
+	const next = updating;
+	const lingers = updateEnded;
+	if (next === untrack(() => updatingShown)) return;
+	const show = () => {
+		updatingShown = next;
+		updatingSince = Date.now();
+	};
+	if (!next && !lingers) {
+		show();
+		return;
+	}
+	const timer = setTimeout(
+		show,
+		next ? UPDATING_AFTER : updatingSince + UPDATING_FOR - Date.now(),
+	);
+	return () => clearTimeout(timer);
+});
 const memoryOff = $derived(memoryEnabled === false || page?.status === "off");
 const disabled = $derived(
 	!page || memoryOff || page.authority !== "hindsight" || busy,
@@ -229,16 +279,30 @@ function discardScopeContent() {
 	view = "list";
 	resetRecordFeedback();
 }
+/**
+ * Asks again while Memory updates, or after a background read that failed. An
+ * update that failed waits for the person, so nothing is asked then.
+ */
 function scheduleBackground() {
-	clearTimeout(backgroundTimer);
-	if (
-		page?.status === "queued" ||
-		page?.status === "working" ||
-		page?.status === "failed"
-	)
-		backgroundTimer = setTimeout(() => {
-			if (alive) void load("refresh");
-		}, 3000);
+	listRefresh.stop();
+	if (!alive || !page) return;
+	const state = `${scopeValue}:${page.status}:${page.generation}:${page.total}`;
+	const changed = state !== seenState;
+	seenState = state;
+	if (isUpdating(page) || (refreshFailed && page.status === "ready"))
+		listRefresh.plan(changed);
+}
+/**
+ * Reads what is shown again without the person noticing: nothing is disabled,
+ * dimmed or cleared, and a read they asked for is never cut short. `asked` is
+ * for a refresh that follows something they did: it is owed when another read
+ * is under way, and it says so when it fails.
+ */
+function refreshQuietly(asked = false) {
+	if (!alive) return;
+	if (loading || refreshing) refreshOwed ||= asked;
+	// With nothing shown yet there is nothing to keep still.
+	else void load("refresh", page ? (asked ? "asked" : "quiet") : "shown");
 }
 function forgetSubject() {
 	subjectSequence++;
@@ -259,16 +323,24 @@ const SUBJECT_RESTARTS = 2;
  */
 async function loadSubjectPage(
 	subject: MemorySubjectKey,
-	options: { cursor?: string; pages?: number; restarts?: number } = {},
+	options: {
+		cursor?: string;
+		pages?: number;
+		restarts?: number;
+		/** A background refresh: what is shown stays as it is until it lands. */
+		quiet?: boolean;
+	} = {},
 ) {
-	const { cursor, pages = 1, restarts = 0 } = options;
+	const { cursor, pages = 1, restarts = 0, quiet = false } = options;
 	const seq = ++subjectSequence;
 	const key = scopeValue;
 	subjectAbort?.abort();
 	const abort = new AbortController();
 	subjectAbort = abort;
-	subjectLoading = true;
-	subjectFailed = false;
+	if (!quiet) {
+		subjectLoading = true;
+		subjectFailed = false;
+	}
 	const read = (after?: string) =>
 		fetchMemorySubject(
 			{
@@ -296,6 +368,7 @@ async function loadSubjectPage(
 		}
 		subjectPage = { ...result, entries };
 		subjectPages = count;
+		subjectFailed = false;
 	} catch (cause) {
 		if (isAbort(cause) || !current()) return;
 		// Memory changed between pages: read again from the top, as many pages
@@ -306,10 +379,12 @@ async function loadSubjectPage(
 			cause instanceof ApiError &&
 			cause.status === 409
 		)
-			void loadSubjectPage(subject, {
+			await loadSubjectPage(subject, {
 				pages: cursor ? subjectPages + 1 : pages,
 				restarts: restarts + 1,
+				quiet,
 			});
+		else if (quiet) refreshFailed = true;
 		else subjectFailed = true;
 	} finally {
 		if (seq === subjectSequence) subjectLoading = false;
@@ -321,10 +396,13 @@ async function loadSubjectPage(
  * also ends the pages' cursors), and then as many pages as they had. A read the
  * person asked for, opening the subject or More, is never cut short.
  */
-function refreshOpenedSubject(next: MemorySubjectIndex) {
+async function refreshOpenedSubject(next: MemorySubjectIndex) {
 	if (!opened || subjectLoading) return;
 	if (subjectPage?.generation === next.generation) return;
-	void loadSubjectPage(opened, { pages: subjectPage ? subjectPages : 1 });
+	await loadSubjectPage(
+		opened,
+		subjectPage ? { pages: subjectPages, quiet: true } : {},
+	);
 }
 /** The subject index and the opened subject, read again with the list. */
 async function loadSubjects() {
@@ -345,10 +423,11 @@ async function loadSubjects() {
 			);
 		}
 		indexFailed = false;
-		refreshOpenedSubject(next);
+		await refreshOpenedSubject(next);
 	} catch (cause) {
 		if (isAbort(cause) || !alive || seq !== indexSequence) return;
 		if (accessLost(cause)) subjectIndex = null;
+		else refreshFailed = true;
 		indexFailed = true;
 	}
 }
@@ -377,17 +456,41 @@ async function closeSubject() {
 			)
 			?.focus();
 }
-async function load(mode: "replace" | "more" | "refresh" = "replace") {
+/** The next read waits for all of this one, the subject index included. */
+async function planNextRead(seq: number, subjects?: Promise<void>) {
+	await subjects;
+	if (seq !== loadSequence) return;
+	refreshing = false;
+	if (refreshOwed) {
+		refreshOwed = false;
+		refreshQuietly(true);
+	} else scheduleBackground();
+}
+/**
+ * Reads the list. `shown` is a read the person waits for; a `quiet` one runs
+ * behind what they are looking at and an `asked` one does too, but says when it
+ * fails (see `refreshQuietly`).
+ */
+async function load(
+	mode: "replace" | "more" | "refresh" = "replace",
+	manner: "shown" | "quiet" | "asked" = "shown",
+) {
+	listRefresh.stop();
+	refreshFailed = false;
 	// A search shows today's rows, not the index: it is read again when the
 	// search is cleared.
-	if (mode !== "more" && !query.trim()) void loadSubjects();
+	const subjects =
+		mode !== "more" && !query.trim() ? loadSubjects() : undefined;
 	const seq = ++loadSequence;
 	const requestedScope = scope;
 	const requestedQuery = query;
 	const requestedKey = scopeValue;
 	listAbort?.abort();
 	listAbort = new AbortController();
-	loading = true;
+	if (manner === "shown") {
+		loading = true;
+		listRefresh.quicken();
+	} else refreshing = true;
 	const wanted = mode === "refresh" ? pagesLoaded : 1;
 	const base = mode === "more" ? page : null;
 	const firstCursor = base?.nextCursor;
@@ -440,16 +543,17 @@ async function load(mode: "replace" | "more" | "refresh" = "replace") {
 		}
 		pagesLoaded = count;
 		clearError("list");
-		scheduleBackground();
 	} catch (cause) {
 		if (!isAbort(cause) && alive && seq === loadSequence) {
+			refreshFailed = true;
 			if (accessLost(cause)) discardScopeContent();
-			scheduleBackground();
-			fail("memoryNew.loadFailed", () => void load(mode), "list");
+			if (manner !== "quiet" || !page)
+				fail("memoryNew.loadFailed", () => void load(mode), "list");
 		}
 	} finally {
 		if (seq === loadSequence) loading = false;
 	}
+	void planNextRead(seq, subjects);
 }
 function search() {
 	clearTimeout(searchTimer);
@@ -481,7 +585,7 @@ async function open(
 	const seq = ++detailSequence;
 	detailAbort?.abort();
 	detailAbort = new AbortController();
-	detailLoading = true;
+	if (!refresh) detailLoading = true;
 	try {
 		const result = await fetchMemoryDetail(row.ref, detailAbort.signal);
 		if (!activeRead(epoch, key) || seq !== detailSequence) return;
@@ -495,7 +599,7 @@ async function open(
 			return;
 		if (accessLost(cause)) {
 			discardScopeContent();
-			fail("memoryNew.unavailable", () => void load("refresh"));
+			fail("memoryNew.unavailable", () => refreshQuietly(true));
 			return;
 		}
 		if (
@@ -511,11 +615,10 @@ async function open(
 			}
 			fail(
 				cause.status === 409 ? "memoryNew.stale" : "memoryNew.unavailable",
-				() => void load("refresh"),
+				() => refreshQuietly(true),
 			);
-			void load("refresh");
-		} else
-			fail("memoryNew.loadFailed", () => void open(row, undefined, refresh));
+			refreshQuietly(true);
+		} else if (!refresh) fail("memoryNew.loadFailed", () => void open(row));
 	} finally {
 		if (seq === detailSequence) detailLoading = false;
 	}
@@ -655,9 +758,13 @@ function continueEditing() {
 	clearError();
 }
 function schedulePoll() {
-	clearTimeout(pollTimer);
-	if (alive && pending && (busy || operation?.cleanupPending))
-		pollTimer = setTimeout(() => void poll(), 2000);
+	// A poll under way plans the next one itself, when it has ended.
+	if (polling) return;
+	changePoll.stop();
+	if (!alive || !pending || !(busy || operation?.cleanupPending)) return;
+	const state = `${pending.requestId}:${operation?.status}:${operation?.cleanupPending}`;
+	changePoll.plan(state !== polledState);
+	polledState = state;
 }
 async function settle(result: MemoryOperation, showCompletion = true) {
 	if (!alive) return;
@@ -685,7 +792,7 @@ async function settle(result: MemoryOperation, showCompletion = true) {
 				result.retryable && action ? retryMutation : null,
 				"operation",
 			);
-		if (result.exclusionAcknowledged) void load("refresh");
+		if (result.exclusionAcknowledged) refreshQuietly(true);
 		schedulePoll();
 		return;
 	}
@@ -695,13 +802,13 @@ async function settle(result: MemoryOperation, showCompletion = true) {
 		pending = null;
 		action = null;
 		operation = null;
-		clearTimeout(pollTimer);
+		changePoll.stop();
 	}
 	notice = relevant
 		? $t(completed?.kind === "remove" ? "memoryNew.removed" : "memoryNew.saved")
 		: notice;
 	const epoch = navigationEpoch;
-	void load("refresh");
+	refreshQuietly(true);
 	if (!showCompletion || !relevant || !activeRead(epoch, scopeValue)) return;
 	// Leave the editor before fetching the accepted detail: a failed refresh must
 	// never leave Save pointing at an already completed action.
@@ -742,8 +849,17 @@ async function poll() {
 	}
 }
 async function recheck() {
-	if (unknownAcknowledgement && action && !memoryOff) await send(true);
-	else await poll();
+	changePoll.quicken();
+	if (unknownAcknowledgement && action && !memoryOff) {
+		await send(true);
+		return;
+	}
+	checking = true;
+	try {
+		await poll();
+	} finally {
+		checking = false;
+	}
 }
 async function send(retry = false) {
 	if (submitting || memoryOff) return;
@@ -831,7 +947,8 @@ async function send(retry = false) {
 async function reconcileDetached() {
 	if (reconcilingDetached) return;
 	reconcilingDetached = true;
-	clearTimeout(detachedTimer);
+	detachedPoll.stop();
+	const before = detached.length;
 	try {
 		for (const request of [...detached]) {
 			try {
@@ -847,7 +964,7 @@ async function reconcileDetached() {
 					detached = detached.filter(
 						(item) => item.requestId !== request.requestId,
 					);
-					if (scopeKey(request.scope) === scopeValue) void load("refresh");
+					if (scopeKey(request.scope) === scopeValue) refreshQuietly(true);
 				} else
 					detached = detached.map((item) =>
 						item.requestId === request.requestId
@@ -860,8 +977,7 @@ async function reconcileDetached() {
 		}
 	} finally {
 		reconcilingDetached = false;
-		if (alive && detached.length)
-			detachedTimer = setTimeout(() => void reconcileDetached(), 3000);
+		if (alive && detached.length) detachedPoll.plan(detached.length !== before);
 	}
 }
 // `view` changes while `open` awaits; a function reads it afresh where a
@@ -971,12 +1087,22 @@ onMount(() => {
 	if (pending) void poll();
 	if (detached.length) void reconcileDetached();
 	const refresh = () => {
-		void load("refresh");
+		listRefresh.quicken();
+		changePoll.quicken();
+		detachedPoll.quicken();
+		refreshQuietly();
 		if (pending) void poll();
 		if (detached.length) void reconcileDetached();
 		if (view === "detail" && detail) void open(detail.row, undefined, true);
 	};
+	const shownOrHidden = () => {
+		if (!document.hidden) return refresh();
+		listRefresh.stop();
+		changePoll.stop();
+		detachedPoll.stop();
+	};
 	window.addEventListener("focus", refresh);
+	document.addEventListener("visibilitychange", shownOrHidden);
 	return () => {
 		alive = false;
 		invalidateNavigation();
@@ -987,10 +1113,11 @@ onMount(() => {
 		subjectSequence++;
 		subjectAbort?.abort();
 		clearTimeout(searchTimer);
-		clearTimeout(pollTimer);
-		clearTimeout(backgroundTimer);
-		clearTimeout(detachedTimer);
+		changePoll.stop();
+		listRefresh.stop();
+		detachedPoll.stop();
 		window.removeEventListener("focus", refresh);
+		document.removeEventListener("visibilitychange", shownOrHidden);
 	};
 });
 </script>
@@ -1013,7 +1140,7 @@ onMount(() => {
   </div>
  {/if}
   {#if detached.length}<p class="memory-status" role="status">{$t("memoryNew.statusUnknown")}<button class="btn-ghost btn-sm btn-touch" onclick={()=>void reconcileDetached()}>{$t("memoryNew.checkStatus")}</button></p>{/if}
-  {#if pendingHere&&busy}<p class="memory-status" role="status">{$t('memoryNew.pending')}<button type="button" class="btn-ghost btn-sm btn-touch" onclick={()=>void recheck()} disabled={polling||submitting}>{$t('memoryNew.checkStatus')}</button></p>{:else if pendingHere&&operation?.exclusionAcknowledged&&operation.cleanupPending}<p class="memory-status" role="status">{$t('memoryNew.excluded')}</p>{/if}
+  {#if pendingHere&&busy}<p class="memory-status" role="status">{$t('memoryNew.pending')}<button type="button" class="btn-ghost btn-sm btn-touch" onclick={()=>void recheck()} disabled={checking||submitting}>{$t('memoryNew.checkStatus')}</button></p>{:else if pendingHere&&operation?.exclusionAcknowledged&&operation.cleanupPending}<p class="memory-status" role="status">{$t('memoryNew.excluded')}</p>{/if}
  {#if detailLoading}<p class="memory-status" role="status">{$t('memoryNew.loading')}</p>{/if}
   {#if stale}
    <div class="memory-notice-slot">
@@ -1038,8 +1165,10 @@ onMount(() => {
  {#key view}<div in:change={{x:view==='list'?-8:8,duration:MOTION_DURATION.standard,easing:MOTION_EASE.out}}>
  {#if view==='list'}
   {#if layout==='subjects'}<h2 class="sr-only" tabindex="-1" data-memory-heading>{$t('memoryNew.title')}</h2>{:else}<header class="memory-heading"><h2 tabindex="-1" data-memory-heading>{$t('memoryNew.title')}</h2><p class="memory-description">{$t('memoryNew.intro')}</p></header>{/if}
-  {#if page?.status==='queued'||page?.status==='working'}<p class="memory-status" role="status">{$t('memoryNew.updating')} {$t('memoryNew.updatingHelp')}</p>{:else if page?.status==='failed'&&backgroundErrorDismissed!==`${scopeValue}:${page.generation}`}<ErrorMessage error={$t('memoryNew.backgroundFailed')} canRetry={false} onRetry={()=>{}} onClose={()=>backgroundErrorDismissed=`${scopeValue}:${page?.generation}`}/>{/if}
-  <MemoryQuarantineReview projects={$projects} {memoryOff} preparing={page?.authority === "preparing"} onKeep={() => void load("refresh")}/>
+  <!-- The region stays and its line comes and goes, so a screen reader hears the line once and never a refresh. -->
+  <div role="status">{#if updatingShown}<p class="memory-status">{$t('memoryNew.updating')} {$t('memoryNew.updatingHelp')}</p>{/if}</div>
+  {#if page?.status==='failed'&&backgroundErrorDismissed!==`${scopeValue}:${page.generation}`}<ErrorMessage error={$t('memoryNew.backgroundFailed')} canRetry={false} onRetry={()=>{}} onClose={()=>backgroundErrorDismissed=`${scopeValue}:${page?.generation}`}/>{/if}
+  <MemoryQuarantineReview projects={$projects} {memoryOff} preparing={page?.authority === "preparing"} onKeep={() => refreshQuietly(true)}/>
   {#if layout==='subjects'}<MemorySubjectIndexView index={subjectIndex} {page} bind:query {scopeValue} projects={$projects} {loading} {indexFailed} {disabled} {opened} {subjectPage} {subjectLoading} {subjectFailed} onScope={selectScope} onSearch={search} onOpen={open} onAdd={startAdd} onMore={()=>void load("more")} onOpenSubject={(subject)=>void openSubject(subject)} onCloseSubject={()=>void closeSubject()} onSubjectMore={()=>{if(opened&&subjectPage?.nextCursor)void loadSubjectPage(opened,{cursor:subjectPage.nextCursor});}} onOpenOverview={()=>overviewOpen=true}/>
   {:else}<MemoryList {page} bind:query {scopeValue} projects={$projects} {loading} {disabled} busy={false} onScope={selectScope} onSearch={search} onOpen={open} onAdd={startAdd} onMore={()=>void load("more")}/>{/if}
   {#if notice}<p class="memory-status"><Check size={15} strokeWidth={1.8} aria-hidden="true"/>{notice}</p>{/if}
