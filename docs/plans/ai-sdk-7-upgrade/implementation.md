@@ -47,6 +47,11 @@ These are the only differences a reviewer should accept. All but D7 and D8 were 
 | D9 | A question to the user (`ask_user`) in a reply that is cut off by `length` or a dropped connection still shows its card | The card does not appear; the turn answers without asking. Follows from D3 and D4 |
 | D10 | App and Atlas end quietly on a provider timeout or an outside abort | They get an error |
 
+Found while pinning v6 (WP-03), and part of the rows above:
+- D6, "the same provider is asked again" is what the engine does. The older path (App, Atlas) ends with an error on a provider error, with half the text on a bare `[DONE]`, and with a thrown error on a cut JSON reply. After the change it asks the fallback too.
+- D3 also covers a chunk that cannot be read, has no `choices`, or is rejected by the SDK. The engine asks the same provider again, as now, but the tool no longer runs first.
+- D7 shows on every plain run of the older path that uses tools, not only App verify.
+
 **Must stay as now:** a tool call whose reason is unknown (for example `eos`), or missing in a whole JSON reply, still runs. A whole JSON text reply with no reason still counts as unfinished: `does not call unfinished output answered` pins that on purpose. The browser's event format stays the same. The new finish reason `interrupted` is sent on as `other`.
 
 ## 4. Before the first agent starts
@@ -137,7 +142,7 @@ The orchestrator does these. Items marked **owner** need a yes first.
    - requests sent for a one, two and three step turn, streamed and not (catches S1);
    - context-ring tokens come from the last step (S5);
    - user stop, deadline and first-output timeout, each reaching the failover hook with its own reason (S6);
-   - an outside abort of the older path gives an `error` event, never quiet half-text (S12);
+   - an outside abort of the older path: v6 ends quietly with half the text; from v7 on it must give an `error` event (S12, D10);
    - control model: truncation is detected, cached tokens counted, reasoning fallback used (S3);
    - the finish-reason cases of D1, streamed and whole: missing, empty, `eos`, `length`, each with text and with a tool call;
    - a tool call, then an error chunk (503, overloaded), an unreadable chunk, valid JSON without `choices`, or a chunk whose `choices` the SDK rejects (for example `content: 5`, which only the guard in `completion-tools.ts` stops); then nothing, `[DONE]`, or a late `tool_calls` or `eos`; sent all at once and 15 ms apart: **count tool runs on both providers. A turn must never run the tool on both**. Port the kept probes rather than starting over;
@@ -168,7 +173,7 @@ The orchestrator does these. Items marked **owner** need a yes first.
 | S14 rows | `completion.ts`, end of the attempt | an announced call that never started gets one `tool_error`, and none on a user stop. Its own words, in English and Hungarian, need `src/lib/shared/tool-reasons.ts`, `src/lib/utils/tool-reason-words.ts` with its test, and `src/lib/i18n/tool-rows.ts`, which this package also owns |
 | types | `canvas-web.ts`, `ask-capture.ts`, `stream-completion.ts`, `model-payload-budget.ts` | `interrupted` leaves as `other` |
 
-3. Update exactly these expectations, and no others:
+3. Update exactly these expectations, and no others. For the `ai-sdk-boundary` tests, [boundary-on-v7-trial.txt](boundary-on-v7-trial.txt) lists what the trial patch did in each of the 148 cases that change:
    - D3, three tests: `keeps a tool that settled inside the failed step…` and `the wire dies while the tool is still running…` (failover), `keeps completed execution when the wire breaks before step finish…` (completion). They wait for a tool that no longer starts. Cut the connection on a timer, since no snapshot is published for a call that was only proposed, and assert D3. Keep separate coverage that a tool that did start and ended uncertain still stops the turn with no second run.
    - D5, three tests: `goes on after a call to a tool it does not offer…`.
    - S9, three tests that name a tool: make the fake model call it. The fourth goes with WP-01.
