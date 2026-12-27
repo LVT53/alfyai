@@ -149,7 +149,7 @@ it("binds an effective model tool pack and preregisters before granting dispatch
 });
 
 it("runs a human-authorized second creation without replaying the first and blocks retained uncertainty", async () => {
-	const { MockLanguageModelV3 } = await import("ai/test");
+	const { MockLanguageModelV4 } = await import("ai/test");
 	const { tool } = await import("ai");
 	const { z } = await import("zod");
 	const { runNormalChatCompletion } = await import(
@@ -164,7 +164,7 @@ it("runs a human-authorized second creation without replaying the first and bloc
 	let lastAdapter:
 		| import("../normal-chat-model").NormalChatAttemptPolicy
 		| undefined;
-	const model = new MockLanguageModelV3({
+	const model = new MockLanguageModelV4({
 		doGenerate: async () => {
 			const n = generations++;
 			const call =
@@ -452,7 +452,7 @@ it("keeps explicit answer control bytes until the shared finalizer can extract t
 it.each(["success", "repeat", "stopped"] as const)(
 	"retains working-step Skill Control through the actual prepared/model path (%s)",
 	async (mode) => {
-		const { MockLanguageModelV3 } = await import("ai/test");
+		const { MockLanguageModelV4 } = await import("ai/test");
 		const { tool } = await import("ai");
 		const { z } = await import("zod");
 		const { runNormalChatCompletion } = await import(
@@ -479,7 +479,7 @@ it.each(["success", "repeat", "stopped"] as const)(
 		const abort = new AbortController();
 		let generations = 0,
 			executions = 0;
-		const model = new MockLanguageModelV3({
+		const model = new MockLanguageModelV4({
 			doGenerate: async () => {
 				const first = generations++ === 0;
 				return {
@@ -673,7 +673,7 @@ async function reserveFixture(
 	} = {},
 ) {
 	const { deriveModelContextBudget } = await import("./context-budget");
-	const { MockLanguageModelV3 } = await import("ai/test");
+	const { MockLanguageModelV4 } = await import("ai/test");
 	const { runNormalChatCompletion } = await import(
 		"../normal-chat-model/completion"
 	);
@@ -719,7 +719,7 @@ async function reserveFixture(
 	});
 	const sdkCaps: Array<number | undefined> = [];
 	let generations = 0;
-	const model = new MockLanguageModelV3({
+	const model = new MockLanguageModelV4({
 		doGenerate: async (call) => {
 			sdkCaps.push(call.maxOutputTokens);
 			generations++;
@@ -742,7 +742,7 @@ async function reserveFixture(
 			const reason = options.closing && generations === 1 ? "length" : "stop";
 			return {
 				stream: new ReadableStream<
-					import("@ai-sdk/provider").LanguageModelV3StreamPart
+					import("@ai-sdk/provider").LanguageModelV4StreamPart
 				>({
 					start(c) {
 						c.enqueue({ type: "stream-start", warnings: [] });
@@ -1002,7 +1002,7 @@ it("permits typed local-only image projection but refuses unprojectable original
 it.each(["success", "throw-after-success"] as const)(
 	"keeps actual plain SDK execution records and reused-ID uncertainty (%s)",
 	async (mode) => {
-		const { MockLanguageModelV3 } = await import("ai/test");
+		const { MockLanguageModelV4 } = await import("ai/test");
 		const { tool } = await import("ai");
 		const { z } = await import("zod");
 		const { createToolCallRecorder, executeToolWithEnvelope } = await import(
@@ -1014,7 +1014,7 @@ it.each(["success", "throw-after-success"] as const)(
 		const recorder = createToolCallRecorder();
 		let generations = 0;
 		let executions = 0;
-		const model = new MockLanguageModelV3({
+		const model = new MockLanguageModelV4({
 			doGenerate: async () => {
 				const step = generations++;
 				const call =
