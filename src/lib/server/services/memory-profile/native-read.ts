@@ -1,4 +1,13 @@
-import { and, desc, eq, inArray, isNotNull, notLike, sql } from "drizzle-orm";
+import {
+	and,
+	desc,
+	eq,
+	inArray,
+	isNotNull,
+	ne,
+	notLike,
+	sql,
+} from "drizzle-orm";
 import type {
 	MemoryDetail,
 	MemoryPage,
@@ -159,6 +168,23 @@ export function rowsFor(userId: string, bankId: string, generation?: string) {
 		throw error;
 	}
 }
+/**
+ * The jobs the page's status line is about, by kind: everything a person said,
+ * did or took back that Memory has still to carry out. It is an allow-list: a
+ * kind not named here (the operator's repairs, for one) says nothing to the
+ * person.
+ *
+ * A chat's delivery counts while its message is still to be learned. Once the
+ * message is withdrawn or held the delivery can change nothing, however it
+ * ended, and while a repair holds the message that repair is the work.
+ */
+const STATUS_KINDS: Record<string, (sourceState: string | null) => boolean> = {
+	source: (state) => state === "pending" || state === "staged",
+	source_cleanup: () => true,
+	action: () => true,
+	provision: () => true,
+	quarantine_extract: () => true,
+};
 /** Whether the bank's Memory is being updated, or an update failed: the page's status line. */
 export function memoryBankStatus(
 	userId: string,
@@ -168,42 +194,37 @@ export function memoryBankStatus(
 		.select({
 			status: memoryDeliveryJobs.status,
 			kind: memoryDeliveryJobs.kind,
-			actionId: memoryDeliveryJobs.actionId,
+			sourceState: memorySourceRevisions.state,
+			cleanupPending: memoryActions.cleanupPending,
 		})
 		.from(memoryDeliveryJobs)
+		.leftJoin(
+			memorySourceRevisions,
+			eq(memorySourceRevisions.id, memoryDeliveryJobs.sourceId),
+		)
+		.leftJoin(memoryActions, eq(memoryActions.id, memoryDeliveryJobs.actionId))
 		.where(
 			and(
 				eq(memoryDeliveryJobs.userId, userId),
 				eq(memoryDeliveryJobs.bankId, bank.id),
 				eq(memoryDeliveryJobs.epoch, bank.epoch),
+				ne(memoryDeliveryJobs.status, "succeeded"),
 			),
 		)
-		.all();
-	const outstandingCleanup = new Set(
-		db
-			.select({ id: memoryActions.id })
-			.from(memoryActions)
-			.where(
-				and(
-					eq(memoryActions.bankId, bank.id),
-					eq(memoryActions.cleanupPending, true),
-				),
-			)
-			.all()
-			.map((a) => a.id),
-	);
-	return jobs.some((j) => j.status === "running")
-		? "working"
-		: jobs.some((j) => j.status === "queued")
-			? "queued"
-			: jobs.some(
-						(j) =>
-							(j.status === "failed" && j.kind !== "action") ||
-							((j.status === "failed" || j.status === "cancelled") &&
-								outstandingCleanup.has(j.actionId ?? "")),
-					)
-				? "failed"
-				: "ready";
+		.all()
+		.filter((job) => STATUS_KINDS[job.kind]?.(job.sourceState));
+	if (jobs.some((job) => job.status === "running")) return "working";
+	if (jobs.some((job) => job.status === "queued")) return "queued";
+	// An action that failed with nothing left to clean up changed nothing: its
+	// own dialog said so. One that still has something to take out stays shown,
+	// cancelled or not.
+	return jobs.some((job) =>
+		job.kind === "action"
+			? job.cleanupPending
+			: job.status === "failed" || job.cleanupPending,
+	)
+		? "failed"
+		: "ready";
 }
 interface Cursor {
 	bank: string;

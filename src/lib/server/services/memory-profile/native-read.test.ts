@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { bootEngine, type EngineHarness } from "../jobs/testing/harness";
 
 let h: EngineHarness;
@@ -619,4 +619,137 @@ it("entryLastSaidAt takes the newest source date of an entry's facts", async () 
 	expect(entryLastSaidAt(["c", "a"], times)).toBe("2026-02-01T00:00:00.000Z");
 	expect(entryLastSaidAt(["unknown"], times)).toBeNull();
 	expect(entryLastSaidAt([], times)).toBeNull();
+});
+
+describe("the Memory page's status", () => {
+	type Job = {
+		kind: string;
+		status: string;
+		/** The state of the job's source, when it has one. */
+		source?: string;
+		/** Its action, and whether that still has something to clean up. */
+		cleanupPending?: boolean;
+	};
+	async function statusWith(jobs: Job[]) {
+		const f = await fixture();
+		const { memoryBankStatus } = await import("./native-read");
+		for (const [index, job] of jobs.entries()) {
+			let sourceId: string | null = null;
+			if (job.source) {
+				sourceId = f.r.recordMemorySource({
+					userId: h.userId,
+					bankId: f.bank.id,
+					epoch: 0,
+					eventId: `status-${index}`,
+					lineageId: `status-${index}`,
+					text: "Synthetic",
+					context: "",
+					assertedAt: new Date("2026-11-01"),
+				}).id;
+				h.fixture.sqlite
+					.prepare("UPDATE memory_source_revisions SET state = ? WHERE id = ?")
+					.run(job.source, sourceId);
+			}
+			let actionId: string | null = null;
+			if (job.cleanupPending !== undefined) {
+				actionId = `action-${index}`;
+				f.db
+					.insert(f.s.memoryActions)
+					.values({
+						id: actionId,
+						userId: h.userId,
+						bankId: f.bank.id,
+						epoch: 0,
+						requestId: actionId,
+						kind: "remove",
+						cleanupPending: job.cleanupPending,
+					} as never)
+					.run();
+			}
+			h.fixture.sqlite
+				.prepare(
+					"INSERT INTO memory_delivery_jobs (id, user_id, bank_id, epoch, kind, status, source_id, action_id, request_id, created_at, updated_at) VALUES (?, ?, ?, 0, ?, ?, ?, ?, ?, 0, 0)",
+				)
+				.run(
+					`job-${index}`,
+					h.userId,
+					f.bank.id,
+					job.kind,
+					job.status,
+					sourceId,
+					actionId,
+					`request-${index}`,
+				);
+		}
+		return memoryBankStatus(h.userId, f.bank);
+	}
+
+	it.each<[string, Job]>([
+		[
+			"a failed delivery of a withdrawn message",
+			{ kind: "source", status: "failed", source: "revoked" },
+		],
+		[
+			"a queued delivery of a withdrawn message",
+			{ kind: "source", status: "queued", source: "revoked" },
+		],
+		[
+			"a running delivery of a withdrawn message",
+			{ kind: "source", status: "running", source: "revoked" },
+		],
+		[
+			"a failed delivery of a message Memory holds",
+			{ kind: "source", status: "failed", source: "accepted" },
+		],
+		[
+			"a queued delivery of a message Memory holds",
+			{ kind: "source", status: "queued", source: "accepted" },
+		],
+		["a failed bank repair", { kind: "bank_repair", status: "failed" }],
+		["a queued bank repair", { kind: "bank_repair", status: "queued" }],
+		[
+			"a running job of a kind it does not know",
+			{ kind: "x", status: "running" },
+		],
+		[
+			"a failed edit with nothing left to clean up",
+			{ kind: "action", status: "failed", cleanupPending: false },
+		],
+		[
+			"finished work",
+			{ kind: "source", status: "succeeded", source: "pending" },
+		],
+	])("ignores %s", async (_name, job) => {
+		expect(await statusWith([job])).toBe("ready");
+	});
+
+	it.each<[string, Job]>([
+		["queued", { kind: "source", status: "queued", source: "pending" }],
+		["working", { kind: "source", status: "running", source: "staged" }],
+		["failed", { kind: "source", status: "failed", source: "pending" }],
+		["queued", { kind: "source_cleanup", status: "queued", source: "revoked" }],
+		[
+			"working",
+			{ kind: "source_cleanup", status: "running", source: "revoked" },
+		],
+		["failed", { kind: "source_cleanup", status: "failed", source: "revoked" }],
+		["queued", { kind: "action", status: "queued", cleanupPending: false }],
+		["failed", { kind: "action", status: "failed", cleanupPending: true }],
+		["failed", { kind: "action", status: "cancelled", cleanupPending: true }],
+		["queued", { kind: "provision", status: "queued" }],
+		["failed", { kind: "provision", status: "failed" }],
+		["working", { kind: "quarantine_extract", status: "running" }],
+	])("says %s for real work: %o", async (status, job) => {
+		expect(await statusWith([job])).toBe(status);
+	});
+
+	it("shows the pending message, not the old failure of a withdrawn one", async () => {
+		expect(
+			await statusWith([
+				{ kind: "source", status: "failed", source: "revoked" },
+				{ kind: "bank_repair", status: "running" },
+				{ kind: "source", status: "queued", source: "pending" },
+			]),
+		).toBe("queued");
+	});
 });
