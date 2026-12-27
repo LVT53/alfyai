@@ -1,9 +1,9 @@
 import {
+	type GenerateTextStepEndEvent,
 	generateText,
 	type JSONValue,
 	type LanguageModel,
 	type ModelMessage,
-	type OnStepFinishEvent,
 	type PrepareStepFunction,
 	streamText,
 	type TextStreamPart,
@@ -205,7 +205,7 @@ export type NormalChatCompletionDependencies = {
 	firstOutputTimeoutMs?: () => Promise<number | null>;
 	metadata: (responseModel: string) => NormalChatModelRunModelMetadata;
 	mapUsage: (
-		usage: OnStepFinishEvent<ToolSet>["usage"],
+		usage: GenerateTextStepEndEvent<ToolSet>["usage"],
 		metadata?: unknown,
 	) => NormalChatModelRunUsage;
 	fallback?: (error: unknown) => Promise<{
@@ -1081,7 +1081,7 @@ export async function* runNormalChatCompletion(
 				finishReason,
 			});
 		};
-		const finishStep = (event: OnStepFinishEvent<ToolSet>) => {
+		const finishStep = (event: GenerateTextStepEndEvent<ToolSet>) => {
 			requestOutstanding = false;
 			receivedUpstreamOutput = true;
 			clearFirstOutputTimeout();
@@ -1160,6 +1160,11 @@ export async function* runNormalChatCompletion(
 			notify();
 		};
 		type PreparedInput = { system?: string; messages: ModelMessage[] };
+		// We say `system`; the SDK's option is `instructions`.
+		const toSdkPrompt = ({ system, ...input }: PreparedInput) => ({
+			...input,
+			instructions: system,
+		});
 		let closingInput: PreparedInput | undefined;
 		let invocationOutput =
 			params.maxOutputTokens ?? params.provider.maxOutputTokens;
@@ -1271,7 +1276,7 @@ export async function* runNormalChatCompletion(
 
 			assertActive();
 			requestOutstanding = true;
-			return input;
+			return toSdkPrompt(input);
 		};
 		try {
 			deps.validateTools?.(tools);
@@ -1308,7 +1313,7 @@ export async function* runNormalChatCompletion(
 			await assertFits(input, tools, invocationOutput);
 			const request = {
 				model: deps.model,
-				...input,
+				...toSdkPrompt(input),
 				tools,
 				...(phase === "working"
 					? {
@@ -1344,13 +1349,13 @@ export async function* runNormalChatCompletion(
 				maxRetries: 0,
 				abortSignal: signal,
 				headers: params.headers,
-				experimental_repairToolCall: toolCallRepairFunction,
-				onStepFinish: finishStep,
+				repairToolCall: toolCallRepairFunction,
+				onStepEnd: finishStep,
 			};
 			if (streaming) {
 				const result = streamText({ ...request, onError: () => {} });
 				let streamStepNumber = -1;
-				for await (const part of result.fullStream) {
+				for await (const part of result.stream) {
 					if (
 						part.type === "text-start" ||
 						part.type === "text-delta" ||

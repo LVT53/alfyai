@@ -114,7 +114,7 @@ async function generateTitleWithAiSdk(
 
 		const result = await generateText({
 			model: openaiCompatible(resolvedModelName),
-			system: systemContent,
+			instructions: systemContent,
 			messages: nonSystemMessages as Array<{
 				role: "system" | "user" | "assistant";
 				content: string;

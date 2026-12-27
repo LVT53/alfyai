@@ -161,7 +161,7 @@ describe("requestContextSummarizer", () => {
 		expect(mockGenerateText).not.toHaveBeenCalled();
 	});
 
-	it("uses top-level system param instead of system role in messages", async () => {
+	it("uses the top-level instructions option instead of system role in messages", async () => {
 		mockGetConfig.mockReturnValue({
 			contextSummarizerUrl: "http://localhost:8080/v1",
 			contextSummarizerModel: "test-model",
@@ -177,7 +177,7 @@ describe("requestContextSummarizer", () => {
 		});
 
 		const callArgs = mockGenerateText.mock.calls[0][0];
-		expect(callArgs.system).toBe("You are helpful.");
+		expect(callArgs.instructions).toBe("You are helpful.");
 		expect(callArgs.messages).toEqual([{ role: "user", content: "Hello" }]);
 		expect(callArgs.allowSystemInMessages).toBeUndefined();
 	});
@@ -342,7 +342,7 @@ describe("requestStructuredControlModel", () => {
 		expect(mockOutputJson).toHaveBeenCalled();
 	});
 
-	it("uses top-level system param instead of allowSystemInMessages", async () => {
+	it("uses the top-level instructions option instead of allowSystemInMessages", async () => {
 		mockGetConfig.mockReturnValue({
 			contextSummarizerUrl: "http://localhost:8080/v1",
 			contextSummarizerModel: "test-model",
@@ -361,7 +361,7 @@ describe("requestStructuredControlModel", () => {
 		});
 
 		const callArgs = mockGenerateText.mock.calls[0][0];
-		expect(callArgs.system).toBe("Return JSON with projectId.");
+		expect(callArgs.instructions).toBe("Return JSON with projectId.");
 		expect(callArgs.messages).toEqual([{ role: "user", content: "data" }]);
 		expect(callArgs.allowSystemInMessages).toBeUndefined();
 	});

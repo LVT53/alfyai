@@ -1,6 +1,13 @@
 import * as Sentry from "@sentry/sveltekit";
-import { generateText, jsonSchema, stepCountIs, streamText, tool } from "ai";
-import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
+import {
+	generateText,
+	isStepCount,
+	jsonSchema,
+	simulateReadableStream,
+	streamText,
+	tool,
+} from "ai";
+import { MockLanguageModelV4 } from "ai/test";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withoutConversationTextIntegrations } from "./sentry-config";
 
@@ -123,7 +130,7 @@ describe("Sentry without the integrations that carry conversation text", () => {
 						execute: async () => "MARKTOOLOUTPUT",
 					}),
 				},
-				stopWhen: stepCountIs(2),
+				stopWhen: isStepCount(2),
 			});
 			await streamText({
 				model: toolThenTextModel(),

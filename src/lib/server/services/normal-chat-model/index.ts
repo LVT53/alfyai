@@ -2,12 +2,12 @@ import { createHash } from "node:crypto";
 import {
 	APICallError,
 	type FinishReason,
+	type GenerateTextStepEndEvent,
 	generateText,
+	isStepCount,
 	type LanguageModelUsage,
 	type ModelMessage,
-	type OnStepFinishEvent,
 	type StopCondition,
-	stepCountIs,
 	streamText,
 	type TextStreamPart,
 	type ToolChoice,
@@ -153,7 +153,7 @@ function askedTheUser(): StopCondition<ToolSet> {
 // the SDK's own end of the loop. These conditions end it early, when the person
 // is asked, when the calls stop getting anywhere, or when the step budget is spent.
 function buildToolStopWhen(maxToolSteps: number): StopCondition<ToolSet>[] {
-	return [askedTheUser(), stagnantProgress(), stepCountIs(maxToolSteps)];
+	return [askedTheUser(), stagnantProgress(), isStepCount(maxToolSteps)];
 }
 
 type NormalChatReasoningEffort = NonNullable<ModelConfig["reasoningEffort"]>;
@@ -1393,7 +1393,7 @@ async function runPlainNormalChatModelRunAttempt(
 	const request = {
 		model: provider(params.provider.modelName),
 		messages: params.messages,
-		system: params.system,
+		instructions: params.system,
 		tools: params.tools,
 		toolChoice: params.toolChoice,
 		stopWhen,
@@ -1410,12 +1410,12 @@ async function runPlainNormalChatModelRunAttempt(
 		abortSignal: createProviderAttemptAbortSignal(params),
 		headers: params.headers,
 		providerOptions: params.providerOptions,
-		experimental_repairToolCall: toolCallRepairFunction,
-		onStepFinish: ({
+		repairToolCall: toolCallRepairFunction,
+		onStepEnd: ({
 			stepNumber,
 			finishReason,
 			usage,
-		}: OnStepFinishEvent<ToolSet>) => {
+		}: GenerateTextStepEndEvent<ToolSet>) => {
 			console.warn("[NORMAL_CHAT_MODEL] plain step finish", {
 				providerId: params.provider.id,
 				stepNumber,
@@ -1463,7 +1463,7 @@ async function runPlainNormalChatModelRunAttempt(
 		},
 		model: modelMetadata(
 			params.provider,
-			result.response.modelId,
+			result.finalStep.response.modelId,
 			params.modelId ?? params.provider.modelId ?? params.provider.id,
 		),
 	};
@@ -1828,7 +1828,7 @@ async function* streamStreamingNormalChatModelRunAttempt(
 	) => ({
 		model: provider(params.provider.modelName),
 		messages: params.messages,
-		system: params.system,
+		instructions: params.system,
 		tools,
 		toolChoice: params.toolChoice,
 		stopWhen: toolStopWhen,
@@ -1851,13 +1851,13 @@ async function* streamStreamingNormalChatModelRunAttempt(
 		abortSignal: createProviderAttemptAbortSignal(params),
 		headers: params.headers,
 		providerOptions: params.providerOptions,
-		experimental_repairToolCall: toolCallRepairFunction,
+		repairToolCall: toolCallRepairFunction,
 		onError: () => undefined,
-		onStepFinish: ({
+		onStepEnd: ({
 			stepNumber,
 			finishReason,
 			usage,
-		}: OnStepFinishEvent<ToolSet>) => {
+		}: GenerateTextStepEndEvent<ToolSet>) => {
 			console.warn("[NORMAL_CHAT_MODEL] stream step finish", {
 				providerId: params.provider.id,
 				stepNumber,
@@ -1879,7 +1879,7 @@ async function* streamStreamingNormalChatModelRunAttempt(
 	// event as the model reaching for one it was never given (the App generator,
 	// artifacts/app/generate.ts, fails the attempt on it).
 	const yieldStreamEvents = async function* (
-		fullStream: AsyncIterable<TextStreamPart<ToolSet>>,
+		stream: AsyncIterable<TextStreamPart<ToolSet>>,
 		offeredTools: ToolSet | undefined,
 	): AsyncGenerator<StreamingNormalChatModelRunAttemptEvent, void, undefined> {
 		const isShown = (toolName: string) =>
@@ -1891,7 +1891,7 @@ async function* streamStreamingNormalChatModelRunAttempt(
 		let stepCount = 0;
 		let lastStepOutputTokens: number | undefined;
 		let droppedToolCalls = 0;
-		for await (const part of fullStream) {
+		for await (const part of stream) {
 			switch (part.type) {
 				case "text-delta":
 					if (typeof part.text === "string") {
@@ -2028,7 +2028,7 @@ async function* streamStreamingNormalChatModelRunAttempt(
 	try {
 		try {
 			yield* yieldStreamEvents(
-				streamText(buildStreamConfig(params.tools, stopWhen)).fullStream,
+				streamText(buildStreamConfig(params.tools, stopWhen)).stream,
 				params.tools,
 			);
 		} catch (innerError) {
@@ -2047,7 +2047,7 @@ async function* streamStreamingNormalChatModelRunAttempt(
 			responseModelName = params.provider.modelName;
 
 			yield* yieldStreamEvents(
-				streamText(buildStreamConfig(undefined, undefined)).fullStream,
+				streamText(buildStreamConfig(undefined, undefined)).stream,
 				undefined,
 			);
 		}

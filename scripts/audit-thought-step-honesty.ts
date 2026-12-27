@@ -553,7 +553,7 @@ async function callFaithfulnessJudgeOnce(params: {
 }): Promise<FaithfulnessVerdict> {
 	const result = await generateText({
 		model: params.judgeModel.model,
-		system: FAITHFULNESS_JUDGE_SYSTEM_PROMPT,
+		instructions: FAITHFULNESS_JUDGE_SYSTEM_PROMPT,
 		messages: [
 			{
 				role: "user",

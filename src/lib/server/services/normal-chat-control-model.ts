@@ -447,7 +447,7 @@ export async function sendJsonControlMessageViaProvider(
 	const generate = (params: { useJsonFallbackOutput?: boolean }) =>
 		generateText({
 			model: openaiCompatible(provider.modelName),
-			system: params.useJsonFallbackOutput
+			instructions: params.useJsonFallbackOutput
 				? withJsonKeywordGuard({ systemPrompt, message })
 				: systemPrompt,
 			messages,
@@ -477,13 +477,13 @@ export async function sendJsonControlMessageViaProvider(
 	const reply = async (params: { useJsonFallbackOutput: boolean }) => {
 		try {
 			const result = await generate(params);
-			const rawResponse = result.response.body;
+			const rawResponse = result.finalStep.response.body;
 			return {
 				text: resultText({
 					text: result.text,
 					output: () => result.output,
 					rawResponse,
-					reasoningText: result.reasoningText,
+					reasoningText: result.finalStep.reasoningText,
 					allowReasoningFallback: options.allowReasoningFallback,
 					allowEmptyTextOnLengthFinish: options.allowEmptyTextOnLengthFinish,
 				}),
