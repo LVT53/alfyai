@@ -93,6 +93,55 @@ describe("a message sent again while other chats publish", () => {
 	);
 });
 
+it("keeps what a changed message left as it was when the person edits what it changed", async () => {
+	const c = await editedMemoryChat(h);
+	const { f } = c;
+	f.model.mockImplementation(async (_prompt, input) => {
+		const payload = input as Record<string, unknown>;
+		if (!("edit_plan" in payload))
+			return { forget: ["flute"], replace: ["tent"], preserve: [] };
+		if ("proposed_facts" in payload || "displayed_observations" in payload)
+			return valid;
+		return {
+			facts: ((payload.facts ?? []) as Array<{ id: string; text: string }>).map(
+				({ id, text }) => ({ id, text: text.includes("dory") ? text : "" }),
+			),
+		};
+	});
+	const learns = (source: { id: string }, texts: Record<string, string>) =>
+		f.hindsight.learns.set(source.id, () => {
+			f.hindsight.learns.delete(source.id);
+			for (const [id, text] of Object.entries(texts)) {
+				f.hindsight.facts.set(id, {
+					text,
+					document: source.id,
+					at: new Date().toISOString(),
+				});
+				f.hindsight.observations.push({ id: `o-${id}`, text, facts: [id] });
+			}
+		});
+	const first = await c.write("first", "Owns a dory and a flute");
+	learns(first.source, { dory: "Owns a dory", flute: "Owns a flute" });
+	await f.drain();
+	const second = await c.write(
+		"second",
+		"Owns a dory. The tent is red",
+		"first",
+	);
+	learns(second.source, { tent: "The tent is red" });
+	await f.drain();
+	const others = ["Has a garden", "The kayak is purple"];
+	expect(f.shown().sort()).toEqual(
+		[...others, "Owns a dory", "The tent is red"].sort(),
+	);
+	// Hindsight joins the edit with what the first version had said.
+	f.joinNext("o-dory", "Owns a dory and a blue tent");
+	await f.act({ kind: "edit", rowId: "o-tent", text: "The tent is blue" });
+	expect(f.shown().sort()).toEqual(
+		[...others, "Owns a dory", "The tent is blue"].sort(),
+	);
+});
+
 it("lets three unrelated chats be learned after a message sent again unchanged behind two others", async () => {
 	const c = await editedMemoryChat(h);
 	await c.write("first", BEFORE);

@@ -291,7 +291,7 @@ export function acceptedView(
 			rule.isFree(id) &&
 			// What a publication takes in now was checked by whoever brings it.
 			(options.stagedSourceIds?.has(fact.source.id) ||
-				isStillTheirs(tx, bank, fact.source))
+				isStillTheirs(tx, bank, fact.source, options.stagedSourceIds))
 		);
 	};
 	for (const entry of published)

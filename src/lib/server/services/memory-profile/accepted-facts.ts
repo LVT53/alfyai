@@ -8,11 +8,16 @@ import {
 } from "$lib/server/db/schema";
 import type { Tx } from "../jobs/types";
 import type { NativeMemory } from "./contracts";
-import { isEditResendWithdrawal, memorySaidAt } from "./curation-lineage";
+import {
+	carriedMemorySources,
+	isEditResendWithdrawal,
+	memorySaidAt,
+} from "./curation-lineage";
 import {
 	assertMemoryActionOriginCurrent,
 	assertMemoryBankAccess,
 	assertMemoryCurationSourceCurrent,
+	assertMemorySourceCurrent,
 	memoryTextHash,
 } from "./revisions";
 
@@ -247,21 +252,55 @@ export function acceptedFacts(
 /**
  * Whether a source may still show its facts in this bank: its chat is there, in
  * the same scope and unchanged. Withdrawing the rest is its own job's work;
- * nothing brings one of its facts back meanwhile.
+ * nothing brings one of its facts back meanwhile. A changed message still shows
+ * what it carries of its earlier version (`carriedMemorySources`), also in the
+ * publication that is taking the changed one in (`staged`).
  */
 export function isStillTheirs(
 	tx: Tx,
 	bank: typeof memoryBanks.$inferSelect,
 	source: typeof memorySourceRevisions.$inferSelect,
+	staged: ReadonlySet<string> = new Set(),
 ) {
-	try {
-		if (source.eventId === `manual:${source.lineageId}`)
-			assertMemoryActionOriginCurrent(tx, bank, source.conversationId);
-		else assertMemoryCurationSourceCurrent(tx, source, bank);
-		return true;
-	} catch {
-		return false;
-	}
+	const holds = (check: () => unknown) => {
+		try {
+			return check() !== false;
+		} catch {
+			return false;
+		}
+	};
+	if (source.eventId === `manual:${source.lineageId}`)
+		return holds(() =>
+			assertMemoryActionOriginCurrent(tx, bank, source.conversationId),
+		);
+	return (
+		holds(() => assertMemoryCurationSourceCurrent(tx, source, bank)) ||
+		(staged.size > 0 &&
+			tx
+				.select()
+				.from(memorySourceRevisions)
+				.where(
+					and(
+						inArray(memorySourceRevisions.id, [...staged]),
+						eq(memorySourceRevisions.bankId, bank.id),
+						eq(memorySourceRevisions.lineageId, source.lineageId),
+					),
+				)
+				.all()
+				.some((tip) =>
+					holds(() => {
+						assertMemorySourceCurrent(tx, tip.id, bank.userId, bank.id);
+						return (
+							carriedMemorySources(
+								tx,
+								// Accepted before: its generation says so, or this throws.
+								{ ...tip, state: "accepted" },
+								bank,
+							)?.some(({ id }) => id === source.id) ?? false
+						);
+					}),
+				))
+	);
 }
 
 /**
