@@ -12,13 +12,14 @@ const overall = ({ worker, ...over }: Overall = {}): MemoryHealthOverall => ({
 	failed: 0,
 	setAside: 0,
 	oldestWaitingAt: null,
-	deletedAccounts: { waiting: 0, failed: 0 },
+	notLearning: { paused: 0, notOnHindsight: 0 },
+	deletedAccounts: { waiting: 0, late: 0, failed: 0 },
 	...over,
 	worker: { on: true, restoreHold: false, draining: false, ...worker },
 });
 const OFF = { waiting: 3, worker: { on: false } };
 const HELD = { waiting: 3, worker: { on: false, restoreHold: true } };
-const DELETIONS = { deletedAccounts: { waiting: 0, failed: 2 } };
+const DELETIONS = { deletedAccounts: { waiting: 1, late: 1, failed: 1 } };
 
 /** The store as a fresh page load has it; the session's own storage stays. */
 async function load() {

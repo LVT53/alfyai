@@ -129,10 +129,14 @@ export const STATE_WORDS: Readonly<
 export const REASON_WORDS: Readonly<Record<MemoryAccountReason, I18nKey>> = {
 	blocked_for_good: "admin.memoryHealth.reason.blockedForGood",
 	bank_closed: "admin.memoryHealth.reason.bankClosed",
+	move_unfinished: "admin.memoryHealth.reason.moveUnfinished",
 	repeated_set_asides: "admin.memoryHealth.reason.repeatedSetAsides",
 	deletion_failed: "admin.memoryHealth.reason.deletionFailed",
 	running_too_long: "admin.memoryHealth.reason.runningTooLong",
 	waiting_too_long: "admin.memoryHealth.reason.waitingTooLong",
+	deletion_waiting: "admin.memoryHealth.reason.deletionWaiting",
+	paused_too_long: "admin.memoryHealth.reason.pausedTooLong",
+	many_set_aside: "admin.memoryHealth.reason.manySetAside",
 	blocked: "admin.memoryHealth.reason.blocked",
 };
 
@@ -370,10 +374,21 @@ const HINDSIGHT_HEADLINES: Partial<Record<HindsightStatus, HealthHeadline>> = {
 	},
 };
 
+/** So many messages left out over all accounts, though of nobody many, are worth a look. */
+const MANY_LEFT_OUT = 5;
+
+/** Deletions of accounts that no longer exist that failed or have waited for hours. */
+export function overdueDeletions({
+	deletedAccounts,
+}: MemoryHealthReport["overall"]): number {
+	return deletedAccounts.failed + deletedAccounts.late;
+}
+
 /**
  * Whether everybody's Memory is all right, as one sentence. What stops learning
  * for everyone comes first, so a page of quiet accounts never reads as healthy
- * while nothing is learned.
+ * while nothing is learned. A success is said only when nobody who has Memory on
+ * goes without learning and no deletion waits too long.
  */
 export function healthHeadline(
 	{ overall, accounts }: MemoryHealthReport,
@@ -415,13 +430,14 @@ export function healthHeadline(
 			text: "admin.memoryHealth.headline.attentionText",
 			count: overall.needsAttention,
 		};
-	if (overall.deletedAccounts.failed > 0)
+	const deletions = overdueDeletions(overall);
+	if (deletions > 0)
 		return {
 			tone: "warning",
 			icon: TriangleAlert,
 			title: "admin.memoryHealth.headline.deletedAccounts",
 			text: "admin.memoryHealth.deletedAccounts.failed",
-			count: overall.deletedAccounts.failed,
+			count: deletions,
 		};
 	if (accounts.every((account) => account.state === "not_on_hindsight"))
 		return {
@@ -429,6 +445,31 @@ export function healthHeadline(
 			icon: CloudOff,
 			title: "admin.memoryHealth.headline.nobody",
 			text: "admin.memoryHealth.headline.nobodyText",
+		};
+	const { paused, notOnHindsight } = overall.notLearning;
+	if (paused > 0)
+		return {
+			tone: "accent",
+			icon: CirclePause,
+			title: "admin.memoryHealth.headline.paused",
+			text: "admin.memoryHealth.headline.pausedText",
+			count: paused,
+		};
+	if (notOnHindsight > 0)
+		return {
+			tone: "accent",
+			icon: CloudOff,
+			title: "admin.memoryHealth.headline.notOnHindsight",
+			text: "admin.memoryHealth.headline.notOnHindsightText",
+			count: notOnHindsight,
+		};
+	if (overall.setAside >= MANY_LEFT_OUT)
+		return {
+			tone: "warning",
+			icon: TriangleAlert,
+			title: "admin.memoryHealth.headline.leftOut",
+			text: "admin.memoryHealth.headline.leftOutText",
+			count: overall.setAside,
 		};
 	const working = {
 		tone: "success",
@@ -442,6 +483,11 @@ export function healthHeadline(
 		return { ...working, text: "admin.memoryHealth.headline.leftoversText" };
 	if (overall.waiting > 0)
 		return { ...working, text: "admin.memoryHealth.headline.workingText" };
+	if (
+		overall.deletedAccounts.waiting > 0 ||
+		accounts.some((account) => account.state === "erasing")
+	)
+		return { ...working, text: "admin.memoryHealth.headline.deletingText" };
 	return {
 		...working,
 		title: "admin.memoryHealth.headline.fine",

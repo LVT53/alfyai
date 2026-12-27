@@ -74,7 +74,7 @@ window.NOTICES_DATA = {
 	memory: {
 		off: { title: "Memory has stopped learning", text: "Its background work is switched off. New messages, changes and deletions are waiting." },
 		accounts: { short: true, title: "Memory needs attention for 2 accounts", text: "Something could not be learned, changed or deleted." },
-		deletions: { title: "1 deletion did not finish", text: "Memories of accounts that no longer exist may still be in Hindsight." },
+		deletions: { title: "1 deletion has not finished", text: "Memories of accounts that no longer exist may still be in Hindsight." },
 		action: "Open Memory",
 		dismiss: "Dismiss",
 	},

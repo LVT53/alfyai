@@ -30,6 +30,7 @@ import { db } from "$lib/server/db";
 import {
 	memoryAccounts,
 	memoryControlIntervals,
+	memoryMigrationManifests,
 	memoryResetGenerations,
 	users,
 } from "$lib/server/db/schema";
@@ -63,8 +64,14 @@ export const MEMORY_HEALTH_LIMITS = {
 	dueSoonMs: 5 * MINUTE,
 	workerSeenMs: WORKER_SEEN_MS,
 	runningMs: 45 * MINUTE,
-	/** With work due and nothing of the account moving: its turn comes far sooner. */
+	/** With work due and nothing of the account moving, or for one deletion in all: its turn comes far sooner. */
 	idleMs: 120 * MINUTE,
+	/** A move to Hindsight that begins or does something is given this long for its next step. */
+	movingMs: 30 * MINUTE,
+	/** A pause that holds something up is somebody's choice for so long, and then forgotten. */
+	pausedMs: 24 * 60 * MINUTE,
+	/** So many of one person's chats left out, over whatever time, are no accident. */
+	manySetAside: 3,
 	/** So many set aside in one bank within the window, and repair stops (bank-repair.ts). */
 	setAsides: 3,
 	setAsideWindowMs: 24 * 60 * MINUTE,
@@ -117,6 +124,8 @@ export interface MemoryJobFacts {
 	longOutage: boolean;
 	/** A failed repair of a chat that needs none any more. */
 	moot: boolean;
+	/** A deletion that has been queued or running for `idleMs` since it was asked for. */
+	lateDeletion: boolean;
 	/**
 	 * An edited message's old wording, to be cleaned up only if the new one has
 	 * not done it by then. Any other queued job with a late time is waiting.
@@ -147,6 +156,8 @@ export interface MemoryAccountFacts {
 	lifecycle: string | null;
 	/** When the Memory account was made. */
 	createdAt: number | null;
+	/** When its move to Hindsight was last begun. */
+	moveBegunAt: number | null;
 	offSince: number | null;
 	erasingSince: number | null;
 	lane: MemoryAccountHealth["lane"];
@@ -239,6 +250,7 @@ function openJobs(
 	repairs: RepairReading,
 ): SQL {
 	const soon = Math.floor((now + MEMORY_HEALTH_LIMITS.dueSoonMs) / 1000);
+	const late = Math.floor((now - MEMORY_HEALTH_LIMITS.idleMs) / 1000);
 	const named = (ids: string[]) =>
 		sql`j.id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`;
 	const own =
@@ -272,6 +284,8 @@ function openJobs(
 				AND (${json(sql`j.retry_state_json`, REPAIR_OUTAGES_FIELD)}) >= ${LONG_OUTAGE_REOPENS}`)} AS longOutage,
 			${flag(sql`j.kind = ${REPAIR_KIND} AND j.status = 'failed' AND repaired.id IS NOT NULL
 				AND NOT (repaired.native_submitted = 1 AND repaired.state IN ('pending', 'staged'))`)} AS moot,
+			${flag(sql`j.status IN ('queued', 'running') AND j.created_at < ${late}
+				AND (j.kind IN ('cleanup', 'source_cleanup') OR action.kind = 'remove')`)} AS lateDeletion,
 			${flag(sql`j.kind = 'source_cleanup' AND j.status = 'queued' AND j.run_after > ${soon}`)} AS reserved,
 			j.created_at AS createdAt,
 			max(j.updated_at, coalesce(j.run_after, 0)) AS dueAt,
@@ -297,7 +311,7 @@ function openJobs(
 
 /** The columns of `openJobs` that are facts: what equal jobs are grouped by. */
 const FACT_COLUMNS = sql.raw(
-	"owner, bankId, kind, status, code, actionKind, cleanupPending, sourceState, sent, current, setAside, repairTried, retryNow, repairNow, clearNow, blocks, goesOn, longOutage, moot, reserved",
+	"owner, bankId, kind, status, code, actionKind, cleanupPending, sourceState, sent, current, setAside, repairTried, retryNow, repairNow, clearNow, blocks, goesOn, longOutage, moot, lateDeletion, reserved",
 );
 
 type Flags =
@@ -313,6 +327,7 @@ type Flags =
 	| "goesOn"
 	| "longOutage"
 	| "moot"
+	| "lateDeletion"
 	| "reserved";
 /** A row as SQLite gives it: flags are 0 or 1, times are seconds. */
 type FactRow = Omit<MemoryJobFacts, Flags> &
@@ -338,6 +353,7 @@ function factsOf(row: FactRow): MemoryJobFacts {
 		goesOn: row.goesOn === 1,
 		longOutage: row.longOutage === 1,
 		moot: row.moot === 1,
+		lateDeletion: row.lateDeletion === 1,
 		reserved: row.reserved === 1,
 	};
 }
@@ -452,6 +468,10 @@ export function readMemoryAccounts(
 			authority: memoryAccounts.authority,
 			lifecycle: memoryAccounts.lifecycleState,
 			createdAt: memoryAccounts.createdAt,
+			moveBegunAt: sql<
+				number | null
+			>`(SELECT max(${memoryMigrationManifests.createdAt})
+				FROM ${memoryMigrationManifests} WHERE ${memoryMigrationManifests.userId} = ${users.id})`,
 			offSince: memoryControlIntervals.startedAt,
 			erasingSince: memoryResetGenerations.advancedAt,
 		})
@@ -489,6 +509,7 @@ export function readMemoryAccounts(
 			return {
 				...row,
 				createdAt: row.createdAt?.getTime() ?? null,
+				moveBegunAt: row.moveBegunAt === null ? null : row.moveBegunAt * 1000,
 				offSince: row.offSince?.getTime() ?? null,
 				erasingSince: row.erasingSince?.getTime() ?? null,
 				seenAt,
@@ -525,6 +546,33 @@ function served(account: MemoryAccountFacts): boolean {
 /** Something new may be learned: served, and the person has Memory on. */
 function learns(account: MemoryAccountFacts): boolean {
 	return served(account) && account.memoryEnabled;
+}
+
+/** The person's Memory is being deleted (`erasureStates` in delivery-job.ts). */
+function erasing(account: MemoryAccountFacts): boolean {
+	return account.lifecycle?.startsWith("erasing") ?? false;
+}
+
+/**
+ * On neither Memory for the time being: its move to Hindsight, or its way back,
+ * was begun. Nothing of the person is learned until that ends.
+ */
+function betweenMemories(account: MemoryAccountFacts): boolean {
+	return (
+		account.lifecycle === "rollback_blocked" ||
+		(account.lifecycle === "active" && account.authority === "preparing")
+	);
+}
+
+/**
+ * The person has Memory on, and Alfy learns nothing of them on Hindsight. Somebody
+ * without a Memory account never wrote anything yet: the first message makes one,
+ * where new accounts start.
+ */
+function notOnHindsight(account: MemoryAccountFacts): boolean {
+	if (!account.memoryEnabled || erasing(account) || served(account))
+		return false;
+	return account.authority !== null || !getConfig().hindsightNewAccountsEnabled;
 }
 
 /** A chat's message that is still to be learned. */
@@ -619,6 +667,8 @@ export interface MemoryAccountSituation {
 	workerOn: boolean;
 	/** When it was switched on, if this process saw it. */
 	switchedOnAt: number | null;
+	/** Since when it has been at work without a break, for all accounts. */
+	workerSince: number;
 	draining: boolean;
 	/** When an attempt of any of the account's jobs last began or ended. */
 	movedAt: number | null;
@@ -631,6 +681,8 @@ export interface MemoryAccountSituation {
 interface Finding {
 	since: number | null;
 	reason?: MemoryAccountReason;
+	/** Asks an administrator to look though its state does not. */
+	attention?: true;
 }
 
 const total = (jobs: readonly MemoryJobGroup[]) =>
@@ -672,6 +724,60 @@ function behindBlock(
 	return (job) => waits(job) && job.kind === "source" && held.has(job.bankId);
 }
 
+/** What a pause holds up: all but the deletions, and what was set aside before it. */
+const heldUp = (
+	account: MemoryAccountFacts,
+	jobs: readonly MemoryJobGroup[],
+) =>
+	account.pausedAt === null
+		? []
+		: jobs.filter(
+				(job) =>
+					!isDeletion(job) && !job.setAside && (!ended(job) || job.goesOn),
+			);
+
+/** A move to Hindsight that was begun and that nothing takes further. */
+function unfinishedMove({
+	account,
+	movedAt,
+	now,
+}: MemoryAccountSituation): Finding | null {
+	if (!account.memoryEnabled || !betweenMemories(account)) return null;
+	const since = Math.max(
+		account.moveBegunAt ?? 0,
+		account.createdAt ?? 0,
+		movedAt ?? 0,
+	);
+	return now - since > MEMORY_HEALTH_LIMITS.movingMs
+		? { since, reason: "move_unfinished" }
+		: null;
+}
+
+/**
+ * A deletion the person asked for hours ago. No pause holds one, and that others
+ * of the account's jobs go on is no excuse.
+ */
+function lateDeletion({
+	account,
+	jobs,
+	workerSince,
+	now,
+}: MemoryAccountSituation): Finding | null {
+	const patience = now - MEMORY_HEALTH_LIMITS.idleMs;
+	if (Math.max(workerSince, account.openSince) >= patience) return null;
+	const late = first(
+		jobs.filter((job) => job.lateDeletion),
+		"createdAt",
+		"deletion_waiting",
+	);
+	if (late) return late;
+	return erasing(account) &&
+		account.erasingSince !== null &&
+		account.erasingSince < patience
+		? { since: account.erasingSince, reason: "deletion_waiting" }
+		: null;
+}
+
 /** What self-repair is doing, or will do next, for the account. */
 function repairAtWork(
 	account: MemoryAccountFacts,
@@ -701,7 +807,8 @@ function repairAtWork(
  * of `MEMORY_ACCOUNT_STATES`, is the account's. `attention` says whether an
  * administrator is asked to look: not for what repairs itself, for what a person
  * or an administrator chose, nor for a chat already set aside, which holds
- * nothing up and may well be refused again.
+ * nothing up and may well be refused again. A finding asks for it all the same
+ * where that goes too far: a pause that is forgotten, or many chats set aside.
  */
 const STATE_RULES: Readonly<
 	Record<
@@ -714,22 +821,29 @@ const STATE_RULES: Readonly<
 > = {
 	needs_look: {
 		attention: true,
-		when: ({ jobs, setAsidesAt, bankClosed }) =>
-			first(
-				// Publication leaves out all that a Remove holds: it blocks nobody.
-				jobs.filter((job) => job.blocks && !isRemoval(job)),
-				"endedAt",
-				"blocked_for_good",
-			) ??
-			(bankClosed ? { since: null, reason: "bank_closed" } : null) ??
-			(setAsidesAt === null
-				? null
-				: { since: setAsidesAt, reason: "repeated_set_asides" }) ??
-			first(
-				jobs.filter((job) => isDeletion(job) && ended(job)),
-				"endedAt",
-				"deletion_failed",
-			),
+		// A bank whose repair goes on for too long belongs here as well, once the
+		// bank's plan says so: read it in `readRepairs`, beside `closed`.
+		when: (situation) => {
+			const { jobs, setAsidesAt, bankClosed } = situation;
+			return (
+				unfinishedMove(situation) ??
+				first(
+					// Publication leaves out all that a Remove holds: it blocks nobody.
+					jobs.filter((job) => job.blocks && !isRemoval(job)),
+					"endedAt",
+					"blocked_for_good",
+				) ??
+				(bankClosed ? { since: null, reason: "bank_closed" } : null) ??
+				(setAsidesAt === null
+					? null
+					: { since: setAsidesAt, reason: "repeated_set_asides" }) ??
+				first(
+					jobs.filter((job) => isDeletion(job) && ended(job)),
+					"endedAt",
+					"deletion_failed",
+				)
+			);
+		},
 	},
 	worker_missing: {
 		attention: true,
@@ -747,26 +861,27 @@ const STATE_RULES: Readonly<
 	},
 	stuck: {
 		attention: true,
-		when: ({ account, jobs, workerOn, draining, movedAt, now }) => {
+		when: (situation) => {
+			const { account, jobs, workerOn, draining, movedAt, now } = situation;
 			const long = jobs.filter(
 				(job) =>
 					job.runningAt !== null &&
 					now - job.runningAt > MEMORY_HEALTH_LIMITS.runningMs,
 			);
 			if (long.length) return first(long, "runningAt", "running_too_long");
-			if (!workerOn || draining || jobs.some((job) => job.status === "running"))
+			if (!workerOn || draining) return null;
+			const late = lateDeletion(situation);
+			if (late) return late;
+			if (
+				account.pausedAt !== null ||
+				jobs.some((job) => job.runningAt !== null)
+			)
 				return null;
-			// A pause holds the account's own jobs; an erased bank's cleanup is
-			// its tenant's, and goes on. What waits behind a block does not wait
-			// for the worker: then the block is what there is to say.
+			// What waits behind a block does not wait for the worker: then the block
+			// is what there is to say.
 			const behind = behindBlock(jobs);
 			const due = first(
-				jobs.filter(
-					(job) =>
-						waits(job) &&
-						!behind(job) &&
-						(account.pausedAt === null || job.kind === "cleanup"),
-				),
+				jobs.filter((job) => waits(job) && !behind(job) && !isDeletion(job)),
 				"dueAt",
 			);
 			if (due?.since == null) return null;
@@ -801,14 +916,17 @@ const STATE_RULES: Readonly<
 	},
 	set_aside: {
 		attention: false,
-		// All that is left, so not while a repair is still at work beside it.
-		when: ({ account, jobs }) =>
-			repairAtWork(account, jobs)
-				? null
-				: first(
-						jobs.filter((job) => job.setAside),
-						"endedAt",
-					),
+		// All that is left, so not while a repair is still at work beside it, or a
+		// pause holds something up.
+		when: ({ account, jobs }) => {
+			if (repairAtWork(account, jobs) || heldUp(account, jobs).length)
+				return null;
+			const left = jobs.filter((job) => job.setAside);
+			const found = first(left, "endedAt");
+			return found && total(left) >= MEMORY_HEALTH_LIMITS.manySetAside
+				? { ...found, reason: "many_set_aside", attention: true }
+				: found;
+		},
 	},
 	repairing: {
 		attention: false,
@@ -817,12 +935,23 @@ const STATE_RULES: Readonly<
 	paused: {
 		attention: false,
 		// With Memory off it matters only while a deletion waits behind it.
-		when: ({ account, jobs }) =>
-			served(account) &&
-			account.pausedAt !== null &&
-			(account.memoryEnabled || jobs.length > 0)
-				? { since: account.pausedAt }
-				: null,
+		when: ({ account, jobs, now }) => {
+			if (
+				!served(account) ||
+				account.pausedAt === null ||
+				!(account.memoryEnabled || jobs.length)
+			)
+				return null;
+			const waiting = first(heldUp(account, jobs), "createdAt")?.since ?? now;
+			return now - Math.max(waiting, account.pausedAt) >
+				MEMORY_HEALTH_LIMITS.pausedMs
+				? {
+						since: account.pausedAt,
+						reason: "paused_too_long",
+						attention: true,
+					}
+				: { since: account.pausedAt };
+		},
 	},
 	learning: {
 		attention: false,
@@ -849,14 +978,11 @@ const STATE_RULES: Readonly<
 	erasing: {
 		attention: false,
 		when: ({ account }) =>
-			account.lifecycle !== null && account.lifecycle !== "active"
-				? { since: account.erasingSince }
-				: null,
+			erasing(account) ? { since: account.erasingSince } : null,
 	},
 	not_on_hindsight: {
 		attention: false,
-		when: ({ account }) =>
-			account.authority === "hindsight" ? null : { since: null },
+		when: ({ account }) => (served(account) ? null : { since: null }),
 	},
 	healthy: { attention: false, when: () => ({ since: null }) },
 };
@@ -874,7 +1000,7 @@ export function memoryAccountState(situation: MemoryAccountSituation): {
 			return {
 				state,
 				reason: found.reason ?? null,
-				needsAttention: rule.attention,
+				needsAttention: found.attention ?? rule.attention,
 				since: found.since,
 			};
 	}
@@ -962,6 +1088,8 @@ interface Read {
 	repairs: RepairReading;
 	/** The accounts whose repairs do go on (`repairMoves`). */
 	moving: Set<string>;
+	/** Since when the worker has been at work without a break. */
+	workerSince: number;
 	health: MemoryAccountHealth[];
 	/** The open jobs of accounts that no longer exist. */
 	orphans: MemoryJobGroup[];
@@ -988,6 +1116,17 @@ function repairMoves(
 	);
 }
 
+/**
+ * Since when the worker has been at work without a break, by the lane it has had
+ * the longest: a pause, a resume and a new account each begin only their own.
+ */
+function atWorkSince({ lanes, switchedOnAt }: WorkerStatus): number {
+	const since = lanes.flatMap((lane) =>
+		lane.served && lane.seenAt ? (lane.sameSince?.getTime() ?? []) : [],
+	);
+	return Math.max(switchedOnAt ?? 0, since.length ? Math.min(...since) : 0);
+}
+
 /** The same jobs, nothing of which goes on by itself. */
 const left = <J extends MemoryJobFacts>(jobs: readonly J[]): J[] =>
 	jobs.map((job) => ({ ...job, goesOn: false }));
@@ -1005,6 +1144,7 @@ function readHealth(userId: string | null): Read {
 	const movement = readMovement(userId);
 	const setAsides = readRepeatedSetAsides(now, userId, repairs);
 	const moving = new Set<string>();
+	const workerSince = atWorkSince(worker);
 	const health = accounts.map((account): MemoryAccountHealth => {
 		const all = groups.get(account.userId) ?? [];
 		const moved = movement.get(account.userId);
@@ -1018,6 +1158,7 @@ function readHealth(userId: string | null): Read {
 			jobs,
 			workerOn: worker.workerEnabled,
 			switchedOnAt: worker.switchedOnAt,
+			workerSince,
 			draining: worker.draining,
 			movedAt: moved?.movedAt ?? null,
 			setAsidesAt: learns(account)
@@ -1053,6 +1194,7 @@ function readHealth(userId: string | null): Read {
 		worker,
 		repairs,
 		moving,
+		workerSince,
 		health,
 		orphans: groups.get(null) ?? [],
 		groups,
@@ -1060,8 +1202,14 @@ function readHealth(userId: string | null): Read {
 	};
 }
 
-function overallOf({ worker, health, orphans }: Read): MemoryHealthOverall {
+function overallOf(read: Read): MemoryHealthOverall {
+	const { worker, health, orphans } = read;
 	const config = getConfig();
+	const people = (applies: (account: MemoryAccountFacts) => boolean) =>
+		[...read.facts.values()].filter(applies).length;
+	const hadTime =
+		read.now - read.workerSince > MEMORY_HEALTH_LIMITS.idleMs &&
+		worker.workerEnabled;
 	const sum = (count: (account: MemoryAccountHealth) => number) =>
 		health.reduce((all, account) => all + count(account), 0);
 	return {
@@ -1079,8 +1227,13 @@ function overallOf({ worker, health, orphans }: Read): MemoryHealthOverall {
 			restoreHold: config.hindsightRestoreHold,
 			draining: worker.draining,
 		},
+		notLearning: {
+			paused: people((account) => learns(account) && account.pausedAt !== null),
+			notOnHindsight: people(notOnHindsight),
+		},
 		deletedAccounts: {
 			waiting: total(orphans.filter((job) => !ended(job))),
+			late: hadTime ? total(orphans.filter((job) => job.lateDeletion)) : 0,
 			failed: total(orphans.filter(ended)),
 		},
 	};

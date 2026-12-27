@@ -2286,9 +2286,23 @@ const settingsDict = {
 		"admin.memoryHealth.headline.nobody": "Nobody uses Hindsight yet",
 		"admin.memoryHealth.headline.nobodyText":
 			"There is nothing to watch here until the first account does.",
+		"admin.memoryHealth.headline.paused":
+			"{count} {count, plural, one {account is} other {accounts are}} paused",
+		"admin.memoryHealth.headline.pausedText":
+			"Alfy learns nothing new there until you open {count, plural, one {the account} other {each account}} below and press Resume.",
+		"admin.memoryHealth.headline.notOnHindsight":
+			"{count} {count, plural, one {account does} other {accounts do}} not use Hindsight",
+		"admin.memoryHealth.headline.notOnHindsightText":
+			"Nothing is learned there, although Memory is on. The other accounts need nothing from you.",
+		"admin.memoryHealth.headline.leftOut":
+			"{count} {count, plural, one {message was} other {messages were}} left out",
+		"admin.memoryHealth.headline.leftOutText":
+			"They are spread over several accounts, so the cause is probably bigger than a single message. Open the accounts below that say so, and press Try again.",
 		"admin.memoryHealth.headline.working": "Memory is working",
 		"admin.memoryHealth.headline.workingText":
 			"Some messages are waiting to be learned. That is normal.",
+		"admin.memoryHealth.headline.deletingText":
+			"Some deletions are still under way. That is normal.",
 		"admin.memoryHealth.headline.leftoversText":
 			"Some things could not be learned yet, but nothing needs your help.",
 		"admin.memoryHealth.headline.repairingText":
@@ -2297,7 +2311,7 @@ const settingsDict = {
 		"admin.memoryHealth.headline.fineText":
 			"Nothing is waiting and nothing has failed.",
 		"admin.memoryHealth.deletedAccounts.failed":
-			"Some memories of accounts that no longer exist may still be in Hindsight: {count} {count, plural, one {deletion} other {deletions}} did not finish.",
+			"Some memories of accounts that no longer exist may still be in Hindsight: {count} {count, plural, one {deletion has} other {deletions have}} not finished.",
 		"admin.memoryHealth.deletedAccounts.waiting":
 			"Memories of accounts that no longer exist are still being deleted: {count} left.",
 		"admin.memoryHealth.hindsight.title": "Hindsight",
@@ -2382,6 +2396,8 @@ const settingsDict = {
 			"Something in this person's Memory did not end properly in Hindsight, often a memory they added or changed, and newer messages may be waiting behind it. The app leaves it alone, because clearing it away could delete the person's own words.",
 		"admin.memoryHealth.reason.bankClosed":
 			"A change or a deletion touched more of this person's Memory than the app can redo safely, so it closed that part. Alfy neither uses it nor adds to it. Nothing on this page can open it again.",
+		"admin.memoryHealth.reason.moveUnfinished":
+			"This account's move to Hindsight was begun and never finished, so Alfy learns nothing new about this person. It does not go on by itself, and nothing on this page can finish it.",
 		"admin.memoryHealth.reason.repeatedSetAsides":
 			"Three messages were left out within a day, so the app stopped repairing by itself. The cause is probably bigger than a single message.",
 		"admin.memoryHealth.reason.deletionFailed":
@@ -2390,6 +2406,12 @@ const settingsDict = {
 			"Alfy has been working on the same thing for far too long.",
 		"admin.memoryHealth.reason.waitingTooLong":
 			"There is work to do, but nothing has moved for hours.",
+		"admin.memoryHealth.reason.deletionWaiting":
+			"Something this person deleted has been waiting for hours to be taken out of Hindsight.",
+		"admin.memoryHealth.reason.pausedTooLong":
+			"This account is paused, and something has been waiting because of that for more than a day. Press Resume if the pause is no longer needed.",
+		"admin.memoryHealth.reason.manySetAside":
+			"Several of this person's messages could not be learned, so they were left out. Try them again. If they are left out once more, the cause is probably bigger than a single message.",
 		"admin.memoryHealth.reason.blocked":
 			"One message could not be finished, and the newer ones wait behind it. Nothing new is learned until that is solved.",
 		"admin.memoryHealth.account.since": "Since",
@@ -4844,9 +4866,21 @@ const settingsDict = {
 			"Még senki sem használja a Hindsightot",
 		"admin.memoryHealth.headline.nobodyText":
 			"Az első ilyen fiókig itt nincs mit figyelni.",
+		"admin.memoryHealth.headline.paused": "{count} fiók szünetel",
+		"admin.memoryHealth.headline.pausedText":
+			"Alfy ott semmi újat nem jegyez meg, amíg lent meg nem nyitod a fiókot, és meg nem nyomod a Folytatás gombot.",
+		"admin.memoryHealth.headline.notOnHindsight":
+			"{count} fiók nem használja a Hindsightot",
+		"admin.memoryHealth.headline.notOnHindsightText":
+			"Oda semmi sem kerül be, pedig a memória be van kapcsolva. A többi fiókkal nincs teendőd.",
+		"admin.memoryHealth.headline.leftOut": "{count} üzenet kimaradt",
+		"admin.memoryHealth.headline.leftOutText":
+			"Több fiókból maradtak ki, ezért a baj valószínűleg nem egyetlen üzenettel van. Nyisd meg lent azokat a fiókokat, amelyeknél ezt látod, és nyomd meg az Újrapróbálás gombot.",
 		"admin.memoryHealth.headline.working": "A memória működik",
 		"admin.memoryHealth.headline.workingText":
 			"Néhány üzenet még feldolgozásra vár. Ez így rendben van.",
+		"admin.memoryHealth.headline.deletingText":
+			"Néhány törlés még folyamatban van. Ez így rendben van.",
 		"admin.memoryHealth.headline.leftoversText":
 			"Néhány dolgot még nem sikerült megjegyezni, de most nincs teendőd.",
 		"admin.memoryHealth.headline.repairingText":
@@ -4937,6 +4971,8 @@ const settingsDict = {
 			"Valami nem fejeződött be rendesen a Hindsightban, gyakran egy hozzáadott vagy módosított emlék, és lehet, hogy újabb üzenetek várnak miatta. Az alkalmazás nem nyúl hozzá, mert azzal a felhasználó saját szavait törölhetné.",
 		"admin.memoryHealth.reason.bankClosed":
 			"Egy módosítás vagy törlés a felhasználó memóriájából többet érintett, mint amennyit az alkalmazás biztonságosan újra tud dolgozni, ezért azt a részt lezárta. Alfy nem használja, és nem is bővíti. Ezen az oldalon semmivel sem lehet újra megnyitni.",
+		"admin.memoryHealth.reason.moveUnfinished":
+			"A fiók átköltöztetése a Hindsightra elkezdődött, de nem fejeződött be, ezért Alfy erről a felhasználóról semmi újat nem jegyez meg. Ez magától nem folytatódik, és ezen az oldalon semmivel sem lehet befejezni.",
 		"admin.memoryHealth.reason.repeatedSetAsides":
 			"Egy napon belül három üzenet maradt ki, ezért az alkalmazás abbahagyta az automatikus javítást. A baj valószínűleg nem egyetlen üzenettel van.",
 		"admin.memoryHealth.reason.deletionFailed":
@@ -4945,6 +4981,12 @@ const settingsDict = {
 			"Alfy túl régóta dolgozik ugyanazon.",
 		"admin.memoryHealth.reason.waitingTooLong":
 			"Lenne mit feldolgozni, de órák óta semmi sem halad.",
+		"admin.memoryHealth.reason.deletionWaiting":
+			"Amit a felhasználó törölt, abból valami már órák óta arra vár, hogy a Hindsightból is kikerüljön.",
+		"admin.memoryHealth.reason.pausedTooLong":
+			"Ez a fiók szünetel, és emiatt valami már több mint egy napja vár. Ha a szünetre már nincs szükség, nyomd meg a Folytatás gombot.",
+		"admin.memoryHealth.reason.manySetAside":
+			"A felhasználó több üzenetét nem sikerült feldolgozni, ezért kimaradtak. Próbáld újra őket. Ha megint kimaradnak, a baj valószínűleg nem egyetlen üzenettel van.",
 		"admin.memoryHealth.reason.blocked":
 			"Egy üzenet feldolgozását nem sikerült befejezni, és az újabbak emiatt várnak. Amíg ez nem oldódik meg, Alfy semmi újat nem jegyez meg.",
 		"admin.memoryHealth.account.since": "Mióta",
