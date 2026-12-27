@@ -24,7 +24,12 @@ import {
 	isEditResendWithdrawal,
 	memorySourcePredecessors,
 } from "./curation-lineage";
-import { holdExplicitDependents } from "./dependency-plan";
+import {
+	holdExplicitDependents,
+	type RepairPlan,
+	unfinishedDependencyDraft,
+	withdrawnDependencySourceId,
+} from "./dependency-plan";
 import { isHistoricalMemorySourceEligible } from "./history-eligibility";
 import { parseJsonRecord } from "./internal-json";
 import {
@@ -587,6 +592,31 @@ export function assertMemoryDependencySourceCurrent(
 	if (!hasExactCarryOwner(tx, live, bank, original))
 		throw new Error("memory_dependency_source_changed");
 	return { original, live };
+}
+
+/**
+ * The replacements a saved repair still needs, for its job to go on under the
+ * account's present settings: not those whose original was withdrawn, nor of an
+ * unfinished draft. Throws when a chat behind one of the others changed.
+ */
+export function currentReplacementIds(
+	tx: Tx,
+	owner: Pick<
+		typeof memorySourceRevisions.$inferSelect,
+		"userId" | "bankId" | "epoch"
+	>,
+	steps: RepairPlan["steps"],
+	bank: typeof memoryBanks.$inferSelect,
+): string[] {
+	const originalIds = new Set(steps.map(({ originalId }) => originalId));
+	const kept = steps.filter(
+		({ originalId }) =>
+			!withdrawnDependencySourceId(tx, owner, originalId) &&
+			!unfinishedDependencyDraft(tx, owner, originalIds, originalId),
+	);
+	for (const { originalId } of kept)
+		assertMemoryDependencySourceCurrent(tx, originalId, bank);
+	return kept.map(({ replacementId }) => replacementId);
 }
 
 function assertCarriedMemoryTip(

@@ -1774,6 +1774,123 @@ describe("the Memory operator tools", () => {
 	});
 });
 
+// Sent again then, the chat waits for the Edit while the Edit's undo waits for
+// it, and the bank never learns again.
+describe("a chat refused for its content while an Edit is half done", () => {
+	const tools = {
+		resend: { name: "resendDelivery", retain: "failed", more: {} },
+		"resend of a landed chat": {
+			name: "resendDelivery",
+			retain: "completed",
+			more: { deleteLanded: true, clock: testClock },
+		},
+		reattach: { name: "reattachDelivery", retain: "completed", more: {} },
+	} as const;
+	type Tool = keyof typeof tools;
+	async function refusedChat(tool: Tool) {
+		const f = await setup();
+		vi.useFakeTimers({ toFake: ["Date"] });
+		const { name, retain, more } = tools[tool];
+		const jobId = await f.failedDelivery(retain);
+		f.setJob(jobId, { errorCode: "memory_dependency_check_rejected" });
+		const run = (execute: boolean) =>
+			f.tools[name]({ userId: h.userId, jobId, execute, ...more });
+		const beginEdit = () =>
+			f.db
+				.insert(f.schema.memoryActions)
+				.values({
+					id: "edit",
+					userId: h.userId,
+					bankId: f.bank.id,
+					epoch: 0,
+					requestId: "edit",
+					kind: "edit",
+					intentJson: JSON.stringify({ proposal: [], rollbackPending: true }),
+				})
+				.onConflictDoNothing()
+				.run();
+		const endEdit = () => f.db.delete(f.schema.memoryActions).run();
+		/** The Edit begins while the tool waits for this answer of Hindsight. */
+		const beginEditDuring = (
+			when: (path: string, method: string) => boolean,
+		) => {
+			const inner = f.fetcher.getMockImplementation();
+			if (!inner) throw Error("Missing fixture fetch");
+			f.fetcher.mockImplementation(async (url, init) => {
+				const method = init?.method ?? "GET";
+				const answer = await inner(url, init);
+				if (method === "DELETE") f.hindsight.pending.length = 0;
+				if (when(String(url), method)) beginEdit();
+				return answer;
+			});
+		};
+		return { f, run, beginEdit, endEdit, beginEditDuring };
+	}
+	const each = it.each(Object.keys(tools) as Tool[]);
+	const listing = (path: string) => path.includes("/memories/list");
+
+	each(
+		"%s: refuses at its first look, and goes on once the Edit has ended",
+		async (tool) => {
+			const { f, run, beginEdit, endEdit } = await refusedChat(tool);
+			beginEdit();
+			const before = written(f);
+			for (const execute of [false, true]) {
+				const report = await run(execute);
+				expect(report.outcome).toBe("refused");
+				expect(report.steps.at(-1)).toMatchObject({
+					step: "job",
+					code: "edit_first",
+				});
+			}
+			expect(written(f)).toEqual(before);
+			endEdit();
+			expect((await run(false)).outcome).toBe("dry_run");
+		},
+	);
+
+	each(
+		"%s: refuses an Edit that began since the look, deleting nothing",
+		async (tool) => {
+			const { f, run, beginEditDuring } = await refusedChat(tool);
+			beginEditDuring(listing);
+			const before = written(f);
+			const report = await run(true);
+			expect(report.outcome).toBe("refused");
+			expect(report.steps.at(-1)).toMatchObject({
+				step: {
+					resend: "resend",
+					"resend of a landed chat": "delete_document",
+					reattach: "reattach",
+				}[tool],
+				code: "edit_first",
+			});
+			expect(written(f)).toEqual(before);
+		},
+	);
+
+	it("is not reopened when the Edit began after its document was deleted, and is once it ended", async () => {
+		const { f, run, beginEditDuring, endEdit } = await refusedChat(
+			"resend of a landed chat",
+		);
+		let began = false;
+		beginEditDuring((_path, method) => {
+			const now = method === "DELETE" && !began;
+			began ||= now;
+			return now;
+		});
+		expect((await run(true)).steps.at(-1)).toMatchObject({
+			step: "resend",
+			code: "edit_first",
+		});
+		expect(f.job()?.status).toBe("failed");
+		endEdit();
+		expect((await run(true)).outcome).toBe("done");
+		expect(f.hindsight.deleted).toEqual([f.source.id]);
+		expect(f.job()?.status).toBe("queued");
+	});
+});
+
 it("prints nothing of a chat's text in any report", async () => {
 	const f = await setup();
 	const jobId = await f.failedDelivery("completed");

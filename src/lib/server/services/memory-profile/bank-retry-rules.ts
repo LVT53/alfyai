@@ -28,13 +28,9 @@ import {
 	saidAt,
 	sentAgainByRepair,
 } from "./bank-repair-rules";
-import {
-	readDependencyRepairPlan,
-	unfinishedDependencyDraft,
-	withdrawnDependencySourceId,
-} from "./dependency-plan";
+import { readDependencyRepairPlan } from "./dependency-plan";
 import { parseJsonRecord } from "./internal-json";
-import { assertMemoryDependencySourceCurrent } from "./revisions";
+import { currentReplacementIds } from "./revisions";
 
 type Job = typeof memoryDeliveryJobs.$inferSelect;
 type Account = typeof memoryAccounts.$inferSelect;
@@ -164,7 +160,7 @@ export function ownerReopenVerdict(
 
 /**
  * The replacements an earlier try saved, when the account's settings moved on
- * since: `resumeDependencyRepairs`'s rule, which renews them when the person
+ * since. `resumeDependencyRepairs` renews them by the same rule when the person
  * switches Memory on. Null when one of the chats behind them changed.
  */
 function staleReplacements(
@@ -178,18 +174,11 @@ function staleReplacements(
 	// With Memory off nothing is written again, only taken out.
 	if (!learning) return [];
 	try {
-		const steps =
-			readDependencyRepairPlan(job.checkpoint ?? intentJson ?? "{}", job)
-				?.steps ?? [];
-		const originals = new Set(steps.map(({ originalId }) => originalId));
-		const kept = steps.filter(
-			({ originalId }) =>
-				!withdrawnDependencySourceId(tx, job, originalId) &&
-				!unfinishedDependencyDraft(tx, job, originals, originalId),
+		const plan = readDependencyRepairPlan(
+			job.checkpoint ?? intentJson ?? "{}",
+			job,
 		);
-		for (const { originalId } of kept)
-			assertMemoryDependencySourceCurrent(tx, originalId, learning.bank);
-		return kept.map(({ replacementId }) => replacementId);
+		return currentReplacementIds(tx, job, plan?.steps ?? [], learning.bank);
 	} catch {
 		return null;
 	}
