@@ -42,6 +42,12 @@
 		"scripts/memory-reattach.ts",
 		"scripts/memory-recover-consolidation.ts",
 		"scripts/memory-drain.ts",
+		// The operator's tools over accounts (the same runbook, "Operator tools over accounts").
+		"scripts/memory-retry-failed.ts",
+		"scripts/memory-settle-dead.ts",
+		"scripts/memory-fresh-start.ts",
+		"scripts/memory-upgrade-banks.ts",
+		"scripts/memory-lanes.ts",
 		// The label migration's command (docs/plans/hindsight-memory/migration-runbook.md, "Label migration").
 		"scripts/memory-label-migration.ts",
 		// The read-only Memory quality report and its judge's check on synthetic entries, run by hand
