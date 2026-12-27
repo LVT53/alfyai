@@ -344,7 +344,8 @@ function oracle({ valuesIn, answers, payloads, things }: Account) {
 				if (
 					!edit.reworded &&
 					[...valuesIn(edit.text), ...edit.unsaid].every(
-						(value) => !gone.has(value) && !vanished.has(value),
+						(value) =>
+							!gone.has(value) && !vanished.has(value) && !unsure.has(value),
 					)
 				)
 					expect(rows[0]).toBe(edit.text);
@@ -709,9 +710,13 @@ async function history(seed: number) {
 			judge.down = chance(0.12);
 			judge.refuses = chance(0.12);
 			const values = valuesIn(row.text);
-			const unsaid = c
-				.behind(row.text)
-				.filter((value) => !values.includes(value));
+			// An edited entry goes on holding what it held.
+			const unsaid = [
+				...c.behind(row.text),
+				...person.edits.flatMap((edit) =>
+					edit.text === row.text ? edit.unsaid : [],
+				),
+			].filter((value) => !values.includes(value));
 			const how = pick(["remove", "replace", "replace", "extend", "shorten"]);
 			if (how === "remove" || (how === "shorten" && values.length < 2)) {
 				log.push(`remove ${row.text}${judge.down ? ", down" : ""}`);
