@@ -8,7 +8,6 @@ import DialogShell from "$lib/components/ui/DialogShell.svelte";
 import Notice from "$lib/components/ui/Notice.svelte";
 import { t } from "$lib/i18n";
 import {
-	MEMORY_PROBLEM_GROUPS,
 	type MemoryAccountDetail,
 	type MemoryAccountHealth,
 	type MemoryHealthAction,
@@ -192,6 +191,12 @@ function moment(iso: string): string {
 				{#if account.oldestWaitingAt}
 					{@render when($t('admin.memoryHealth.account.oldestWaiting'), account.oldestWaitingAt, '')}
 				{/if}
+				{#if account.counts.repairing}
+					<div class="meta-row">
+						<dt>{$t('admin.memoryHealth.account.repairing')}</dt>
+						<dd>{account.counts.repairing}</dd>
+					</div>
+				{/if}
 				{#if account.state !== 'not_on_hindsight'}
 					{@render when($t('admin.memoryHealth.account.worker'), account.lane?.seenAt, $t('admin.memoryHealth.account.workerNever'))}
 				{/if}
@@ -216,7 +221,7 @@ function moment(iso: string): string {
 					<ul class="problems">
 						{#each problems as problem (problem.key)}
 							<li class="problem" data-testid="memory-problem">
-								<span class="problem-title">{$t(MEMORY_PROBLEM_GROUPS[problem.group].labelKey)}</span>
+								<span class="problem-title">{$t(problem.title)}</span>
 								<span class="problem-meta">
 									{[
 										$t(KIND_WORDS[problem.kind], { count: problem.count }),
@@ -228,8 +233,8 @@ function moment(iso: string): string {
 								</span>
 								{#if problem.nextTryAt}
 									<span class="problem-meta">{$t('admin.memoryHealth.problems.nextTry', { time: moment(problem.nextTryAt) })}</span>
-								{:else if problem.retryAlone}
-									<span class="problem-meta">{$t('admin.memoryHealth.problems.retryAlone')}</span>
+								{:else if problem.hint}
+									<span class="problem-meta">{$t(problem.hint)}</span>
 								{/if}
 							</li>
 						{/each}
@@ -265,7 +270,7 @@ function moment(iso: string): string {
 				</section>
 			{/if}
 			{#if account.needsAttention && !actions.some(({ action }) => action !== 'pause')}
-				<p class="account-section sys-sm sys-muted" data-testid="memory-no-action">{$t('admin.memoryHealth.actions.none')}</p>
+				<p class="account-section sys-sm sys-muted" data-testid="memory-no-action">{$t(account.counts.waiting || account.counts.repairing ? 'admin.memoryHealth.actions.noneNow' : 'admin.memoryHealth.actions.none')}</p>
 			{/if}
 
 			{#if technical}

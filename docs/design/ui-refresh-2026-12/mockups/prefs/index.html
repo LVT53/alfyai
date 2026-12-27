@@ -155,22 +155,26 @@
 		<h2 class="kit-h2">What it does</h2>
 		<ul class="kit-changes">
 			<li>One sentence at the top answers the question. What stops learning for everybody comes first (it is switched off, a restored backup is being checked, the app is about to restart, Hindsight does not answer), so a page of quiet accounts never reads as healthy while nothing is learned.</li>
+			<li>It is a success only when nobody with Memory on goes without learning and no deletion waits too long. A pause and an account that is not on Hindsight are no alarm, but the sentence names them; a pause that has held something up for over a day counts as needing attention, and so does a move to Hindsight that was never finished.</li>
 			<li>Four numbers, the state of Hindsight with Re-check, then the accounts: the ones that need attention first, everyone else under them. State chips carry an icon and words, never a colour alone.</li>
 			<li>A tap opens the account: what is wrong in a sentence or two, since when, the problems (one line for all that failed in the same way), and only the actions that would change something now, each with what it does and to how many.</li>
-			<li>Try again and Resume act at once. Repair, Clear and Pause ask first, and say what changes and what does not. What happened is written at the top of the dialog.</li>
+			<li>What the app repairs by itself is told apart from what failed: "Being repaired" asks for nothing, and the Failed tile counts it apart ("and 4 being repaired").</li>
+			<li>Try again and Resume act at once. After Try again it also says how many follow by themselves and how many need another press, because only one sent message of an account is on its way at a time: that is no error. Repair, Clear and Pause ask first, and say what changes and what does not. What happened is written at the top of the dialog.</li>
 			<li>The page refreshes itself quietly and never shows what somebody wrote: no message, memory or title, only counts, times and states.</li>
 		</ul>
 
 		<div class="kit-controls">
 			<span class="small muted">State</span>
-			<div class="seg seg--sm" role="group" aria-label="State" data-mem-state>
-				<button type="button" class="seg-option" aria-pressed="false" data-value="fine">All right</button>
-				<button type="button" class="seg-option" aria-pressed="true" data-value="blocked">An account is blocked</button>
-				<button type="button" class="seg-option" aria-pressed="false" data-value="off">Switched off</button>
-				<button type="button" class="seg-option" aria-pressed="false" data-value="unreachable">Hindsight unreachable</button>
+			<div class="chips" role="group" aria-label="State" data-single data-mem-state>
+				<button type="button" class="chip" aria-pressed="false" data-value="fine"><span class="chip-label">All right</span></button>
+				<button type="button" class="chip" aria-pressed="true" data-value="blocked"><span class="chip-label">An account is blocked</span></button>
+				<button type="button" class="chip" aria-pressed="false" data-value="overlooked"><span class="chip-label">Easy to overlook</span></button>
+				<button type="button" class="chip" aria-pressed="false" data-value="paused"><span class="chip-label">Paused</span></button>
+				<button type="button" class="chip" aria-pressed="false" data-value="off"><span class="chip-label">Switched off</span></button>
+				<button type="button" class="chip" aria-pressed="false" data-value="unreachable"><span class="chip-label">Hindsight unreachable</span></button>
 			</div>
 		</div>
-		<p class="kit-note">Try it: open Dóra Kiss, then Try again, Repair, Clear or Pause; pick a state again to start over. Switched off: the index shows the warning sign, and Open the setting leads to Advanced. The notice that brings an administrator here is on the System notices page. Address in the demo: <code class="pf-addr" data-topic="memory">/admin#memory</code></p>
+		<p class="kit-note">Try it: open Dóra Kiss, then Try again, Repair, Clear or Pause; open Eszter Nagy and press Try again to see what is left for later; pick a state again to start over. Easy to overlook: one account for each quieter reason, a closed part of the Memory and an unfinished move among them. Switched off: the index shows the warning sign, and Open the setting leads to Advanced. The notice that brings an administrator here is on the System notices page. Address in the demo: <code class="pf-addr" data-topic="memory">/admin#memory</code></p>
 
 		<div class="kit-pane" data-view="after">
 			<div class="frame-desktop"><div class="app" data-build data-ctx="me-d" data-dev="desktop" data-page="admin" data-pane="memory"></div></div>

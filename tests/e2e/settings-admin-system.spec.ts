@@ -42,6 +42,7 @@ const PAGES = [
 	{ id: "limits", card: "system-page-limits" },
 	{ id: "skills", card: "system-page-skills" },
 	{ id: "advanced", card: "system-page-advanced" },
+	{ id: "memory", card: "system-page-memory" },
 ] as const;
 
 async function openSystemScreen(page: Page) {

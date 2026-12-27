@@ -263,17 +263,24 @@ describe("on a real database", () => {
 
 	it("must hold the old Memory as it is now, for the fresh start", () => {
 		backUp();
-		const check = () =>
-			checkFreshStartBackup(dir, "tester", app.dbPath, [
-				"memory_projection_state",
-				"memory_profile_items",
-			]);
+		const check = () => checkFreshStartBackup(dir, "tester", app.dbPath);
 		expect(check()).toMatchObject({ ok: true });
 		app.sqlite.exec(
 			"INSERT INTO memory_profile_items (id, user_id, projection_state_id, item_key, category, statement) VALUES ('new', 'tester', 'projection', 'new', 'about_you', 'x')",
 		);
 		expect(check()).toEqual({ ok: false, code: "backup_differs_from_live" });
 		backUp();
+		expect(check()).toMatchObject({ ok: true });
+		// Written anew in its place: as many rows as before, and the same last one.
+		app.sqlite.exec(
+			"UPDATE memory_profile_items SET statement = 'CANARY y' WHERE id = 'new'",
+		);
+		expect(check()).toEqual({ ok: false, code: "backup_differs_from_live" });
+		backUp();
+		// Somebody else's changes are none of its business.
+		app.sqlite.exec(
+			"UPDATE memory_profile_items SET statement = 'z' WHERE user_id <> 'tester'",
+		);
 		expect(check()).toMatchObject({ ok: true });
 		app.sqlite.exec("UPDATE memory_accounts SET epoch = 1");
 		expect(check()).toEqual({ ok: false, code: "backup_differs_from_live" });

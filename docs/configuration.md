@@ -126,18 +126,42 @@ Settings. Rotate deliberately, not as a reflex to a startup error.
 | `CONTEXT_SUMMARIZER_API_KEY` | No | falls back to `TITLE_GEN_API_KEY` | API key for the context summarizer | Set it when the summarizer has separate auth | If unset, the title generation key is reused |
 | `CONTEXT_SUMMARIZER_MODEL` | No | empty | Model name used for context summarization | Set it if summarization is enabled and uses a dedicated model | Empty means no dedicated summarizer model is configured |
 
-## Memory v2 (Local Judge-Gated Memory)
+## Memory
 
-AlfyAI runs a local, judge-gated long-term memory pipeline (ADRs
+New accounts keep their Memory in a private Hindsight service that you run beside the app
+([ADR-0071](adr/0071-native-memory-with-small-app-owned-control-boundaries.md), [setup](../deploy/hindsight/README.md)). The
+app's own worker delivers every account's chats to it: a new account learns from its first chat with
+nobody preparing anything, and nothing has to be attached again after a deploy.
+
+| Variable | Required? | Default | What it does | When to set it | Caveats |
+|---|---|---:|---|---|---|
+| `HINDSIGHT_WORKER_ENABLED` | For Memory | `false` | Runs the Memory worker inside the app | Set it to `true` once Hindsight answers and its keys are in place | Only `true` turns it on. Can also be overridden in admin config ("Hindsight background processing"), **which beats this value and outlasts the next deploy**: after switching it off there in a hurry, clear the override again. Takes effect at once, without a restart. While it is off nothing is lost: chats wait, and administrators are told that Memory has stopped learning |
+| `HINDSIGHT_URL` | For Memory | `http://127.0.0.1:8888` | Private address of the Hindsight service | Set it when Hindsight listens elsewhere | Can also be overridden in admin config, but only with an address this value or `HINDSIGHT_ALLOWED_URLS` names |
+| `HINDSIGHT_ALLOWED_URLS` | No | empty | More private addresses the app may use, comma-separated | When accounts are still bound to an earlier address | Environment only |
+| `HINDSIGHT_TENANT_MASTER_KEYS` | For Memory | `{}` | The keys each account's own access is derived from, as JSON by version | Generate them with `deploy/hindsight/provision.py` | Environment only. Must match the service's. A new account needs these: the static `HINDSIGHT_TENANT_KEYS` serve only the accounts they name |
+| `HINDSIGHT_TENANT_ACTIVE_KEY` | For Memory | empty | Which of those versions new accounts use | With the keys | Environment only |
+| `HINDSIGHT_CONCURRENCY` | No | `1` | Most Memory jobs that run at once, over every process that uses the database | Leave it at `1` | From `1` to `6`. The app's worker takes one job at a time whatever it says, so a higher value matters only beside a second process. Can also be overridden in admin config |
+| `HINDSIGHT_NEW_ACCOUNTS_ENABLED` | No | `true` | New accounts start on Hindsight | Set it to `false` only as an emergency pause | Environment only. Only an explicit `false` pauses. Accounts made meanwhile start on the old Memory below, and accounts that exist are not affected. A service that is down needs no pause: a new account's chats wait for it |
+| `HINDSIGHT_RESTORE_HOLD` | No | `false` | Keeps a restored copy offline: every page answers 503 and no worker starts | Set it to `true` before starting the app on a restored database ([Restore hold](../deploy/hindsight/README.md#restore-hold)) | Environment only, needs a restart. Any value but `false` holds |
+
+Administration, Memory shows whether Hindsight answers, how each account is doing, and what can be done
+about it (Retry, Repair, Clear, Pause and Resume). `HINDSIGHT_CURATION_MODEL` and the other Memory
+settings are described in the [README](../README.md#native-memory-editing-model).
+
+### The old Memory, and recall
+
+Accounts made before Hindsight and not moved to it use the local, judge-gated pipeline (ADRs
 [0045](adr/0045-memory-v2-judge-gated-local-memory.md) and
-[0057](adr/0057-memory-v2-internal-hardening.md)). There is no external memory service.
+[0057](adr/0057-memory-v2-internal-hardening.md)); `MEMORY_JUDGE_*` and `MEMORY_CONSOLIDATION_*`, except
+`MEMORY_CONSOLIDATION_WAIT_MINUTES`, are for them alone. The `MEMORY_RECALL_*`, `MEMORY_TEMPORARY_*`,
+`MEMORY_ONGOING_*`, `MEMORY_EARLIER_*` and `*_WAIT_MINUTES` settings are for accounts on Hindsight.
 
 | Variable | Required? | Default | What it does | When to set it | Caveats |
 |---|---|---:|---|---|---|
 | `MEMORY_JUDGE_MODEL` | No | `model1` | Model that judges post-turn candidate memories | Set it to `model1`, `model2`, or `provider:<providerId>:<modelId>` for a dedicated judge model | Can also be overridden in admin config |
 | `MEMORY_CONSOLIDATION_MODEL` | No | `model1` | Model that runs the nightly memory consolidation / persona-summary pass | Set it to a dedicated model when consolidation should differ from the judge | Can also be overridden in admin config |
 | `MEMORY_JUDGE_IDLE_MINUTES` | No | `30` | Idle minutes after the last turn before the deferred memory judge runs for a user | Lower it to persist memories sooner; raise it to batch more per run | Can also be overridden in admin config |
-| `MEMORY_CONSOLIDATION_INTERVAL_MINUTES` | No | `1440` | Minutes between nightly consolidation sweeps | Lower it for more frequent consolidation | `0` disables the consolidation scheduler |
+| `MEMORY_CONSOLIDATION_INTERVAL_MINUTES` | No | `1440` | Minutes between nightly consolidation sweeps | Lower it for more frequent consolidation | At least `1`: a `0` is read as `1` and does not turn the sweeps off |
 | `MEMORY_JUDGE_DRY_RUN` | No | `false` | When `true`, the judge logs decisions without writing memory-profile changes | Turn it on to observe judge behavior without mutating memory | Boolean; only `true` enables dry-run |
 | `MEMORY_MAINTENANCE_INTERVAL_MINUTES` | No | `0` | Minutes between per-user memory maintenance sweeps (e.g. embedding backfill) | Set it to a positive number to turn on the maintenance scheduler | `0` disables the scheduler entirely |
 | `MEMORY_RECALL_CORE_PERCENT` | No | `25` | Percent of each chat's memory space native Memory recall keeps for the person's basics | Raise it when chats miss the person's standing preferences; lower it to leave more room for what the message is about | Whole number from `0` to `100`; anything else keeps the default. Can also be overridden in admin config |

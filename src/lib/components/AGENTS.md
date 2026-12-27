@@ -87,7 +87,7 @@ ui/
 ### Knowledge (`src/routes/(app)/knowledge/+page.svelte`)
 - `ui/SectionLayout.svelte` and `ui/SectionIndex.svelte` in switch mode — Documents and Memory, with hash navigation and the narrow-column sheet
 - `ui/ConfirmDialog.svelte` — delete confirmations
-- Route-local `_components/` — `DocumentsList`, `KnowledgeMemoryModal`, `KnowledgeMemoryView`, `MemoryPortraitCard`, `MemoryCategorySection`, `MemoryRow`, `MemoryRailCards`, `KnowledgeWorkspaceCoordinator`
+- Route-local `_components/` — `DocumentsList`, `KnowledgeWorkspaceCoordinator`, `KnowledgeMemoryView` with its two layouts (`MemorySubjectIndex`, `MemoryList`) and their `Memory*` parts
 
 ### Settings (`src/routes/(app)/settings/+page.svelte`)
 - `ui/SectionLayout.svelte` and `ui/SectionIndex.svelte` in scroll mode — one settings body, with an Administration link for admins
@@ -97,6 +97,7 @@ ui/
 
 ### Administration (`src/routes/(app)/admin/+page.svelte`)
 - `ui/SectionLayout.svelte` and `ui/SectionIndex.svelte` in switch mode — admin panes selected by hash
+- Route-local `settings/_components/system/memory-health/` — the Memory page: overview, account list and account dialog
 - `analytics/` — shared data pieces for system analytics
 
 ### Guide (`src/routes/(app)/guide/+page.svelte`)
@@ -148,7 +149,7 @@ ui/
 
 Pages may have `_components/` directories for page-scoped UI:
 - `src/routes/(app)/chat/[conversationId]/_components/` — `ChatComposerPanel`, `ChatMessagePane`
-- `src/routes/(app)/knowledge/_components/` — `DocumentsList`, `KnowledgeMemoryModal`, `KnowledgeMemoryView`, `MemoryPortraitCard`, `MemoryCategorySection`, `MemoryRow`, `MemoryRailCards`, `KnowledgeWorkspaceCoordinator`
+- `src/routes/(app)/knowledge/_components/` — `DocumentsList`, `KnowledgeWorkspaceCoordinator`, `KnowledgeMemoryView` with its two layouts (`MemorySubjectIndex`, `MemoryList`) and their `Memory*` parts
 - `src/routes/(app)/settings/_components/` — settings tabs, admin panes, password field, and account/user modals
 
 These are **page-internal** — do not import them from other pages. If logic becomes shared, move to `src/lib/components/` or `src/lib/client/api/`.
@@ -211,7 +212,7 @@ The [UI refresh specification](../../../docs/design/ui-refresh-2026-12/SPEC.md) 
 
 - **One source per piece.** Use the owner below. Feature components place kit pieces with margins, grid placement, order, self-alignment, flex sizing, positioning, layer tokens, visibility, `display: none` and documented parameters. Put variants for color, size, radius, padding, typography, borders and shadows in the owner. Delete the CSS and implementation a shared piece replaces in the same change.
 - **Soft controls.** Use solid clay for primary actions and soft gray without an outline for secondary actions. Reserve solid red for a dialog's destructive confirm. Clay and red fills keep white text in both themes.
-- **Section index.** Use the shared section index for pages with sections or panes. Scroll mode navigates a continuous body and switch mode selects a pane. Use the index's sheet in narrow columns. Keep segmented controls for compact choices within a section.
+- **Section index.** Use the shared section index for pages with sections or panes. Scroll mode navigates a continuous body and switch mode selects a pane. Use the index's sheet in narrow columns. Keep segmented controls for compact choices within a section. An item can carry a `count` and, for what a count cannot say, a `mark`: a warning sign beside the count whose words a screen reader reads (Administration's Memory item when learning has stopped).
 - **Browser dialogs.** Use the app's dialog, sheet or toast for user feedback and confirmation. Browser `alert()`, `confirm()` and `prompt()` are forbidden.
 - **Notices and toasts.** Put system notices in the main-column notice layer. That layer sits above toasts and leaves Send available. Each message appears once.
 - **Charts.** Use plain SVG through the shared data pieces and the clay-led chart palette. Reserve status colors for status.

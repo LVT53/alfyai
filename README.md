@@ -2,9 +2,9 @@
 
 AlfyAI is a self-hosted SvelteKit chat application for OpenAI-compatible AI workflows through the
 Vercel AI SDK. It provides streaming chat with roughly 18 app-owned model-facing tools (web research,
-routing/maps, file production, connected accounts, and more), a user-scoped knowledge base, local
-judge-gated long-term memory ("Memory v2"), a Connections subsystem for linking external accounts, and
-SQLite persistence — all in a single Node deployment.
+routing/maps, file production, connected accounts, and more), a user-scoped knowledge base,
+long-term memory kept in a private Hindsight service you run yourself, a Connections subsystem for
+linking external accounts, and SQLite persistence — all in a single Node deployment.
 
 ## Stack At A Glance
 
@@ -27,8 +27,8 @@ SQLite persistence — all in a single Node deployment.
   [docs/architecture.md](docs/architecture.md#tools).
 - **Atlas deep-research reports** — long-form, cited reports with selectable v1/v2/v3 pipelines. See
   [docs/atlas.md](docs/atlas.md).
-- **Memory v2** — local, judge-gated long-term memory with no external memory service. See
-  [docs/architecture.md](docs/architecture.md#memory-v2-local-judge-gated).
+- **Memory** — what matters from your chats, remembered per person and per project in a private
+  Hindsight service beside the app. See [docs/configuration.md](docs/configuration.md#memory).
 - **Connections** — link Google, Nextcloud, GitHub, IMAP, CalDAV, Immich, Plex, OwnTracks, and more,
   and expose their data to chat tools. See [docs/architecture.md](docs/architecture.md#connections).
 - **Knowledge base and working documents** — file-backed uploads, a shared rich previewer, and
@@ -286,7 +286,7 @@ nullable and pending. Legacy message usage retains its existing delayed-cost rea
 AlfyAI runs as a single SvelteKit application with server routes, client UI, and SQLite persistence in
 one repository. Server hooks validate sessions, load config overrides, and start optional schedulers; a
 shared chat-turn pipeline handles request parsing, model execution over the Vercel AI SDK, tool calls,
-memory/context updates, and persistence. Subsystems (Memory v2, Connections, MinerU extraction, maps
+memory/context updates, and persistence. Subsystems (Memory, Connections, MinerU extraction, maps
 and routing, Atlas) sit behind server service boundaries. The full picture, with links to the relevant
 ADRs, is in [docs/architecture.md](docs/architecture.md).
 
@@ -308,11 +308,11 @@ The Hindsight replacement uses `HINDSIGHT_CURATION_MODEL` for deliberate edits a
 
 For a server-only curation binding, leave `HINDSIGHT_CURATION_MODEL` unset and load `HINDSIGHT_CURATION_GATEWAY_MODEL` with the gateway’s exact model name and `HINDSIGHT_API_HTTP_INFERENCE_KEY` with its paired inference key. The app derives the endpoint from the approved Hindsight URL and lists no additional chat model. An explicit admin Memory editing model takes precedence. Remove the gateway model setting to turn off the dedicated binding.
 
-### Native Memory replacement (gated)
+### Native Memory
 
 Review-only draft extraction additionally requires `HINDSIGHT_QUARANTINE_ENABLED=true` in the app and `HINDSIGHT_API_ENABLE_DRY_RUN_EXTRACT=true` on the private native deployment. Both default to off in the AlfyAI configuration. Draft extraction cannot enroll an account or publish a memory.
 
-The replacement uses a private, pinned Hindsight service for native extraction and consolidation. AlfyAI owns authenticated tenant/scope routing, immutable source revisions, deliberate edit/remove intent, job delivery and coherent published UI generations. Personal memories may be used in every chat; project facts stay inside their project. Project awareness outside it is an explicit minimal disclosure, not permission to recall the project's contents. Legacy memory tables remain for controlled migration/rollback; no account is enrolled by enabling a worker alone.
+The replacement uses a private, pinned Hindsight service for native extraction and consolidation. AlfyAI owns authenticated tenant/scope routing, immutable source revisions, deliberate edit/remove intent, job delivery and coherent published UI generations. Personal memories may be used in every chat; project facts stay inside their project. Project awareness outside it is an explicit minimal disclosure, not permission to recall the project's contents. The app's own worker serves every account on Hindsight, so a new account needs no step of its own; enabling it moves no account from the old Memory, whose tables remain for controlled migration and rollback.
 
 When Memory is on, eligible earlier chats can contribute to Memory without a separate setting. Migration preserves recorded declines, periods when Memory was off, and reset, withdrawal and project boundaries. For earlier messages admitted by the default, the service receives only the eligible user-authored message. Chats imported from a ChatGPT export count as earlier chats, judged by their own dates under the same rules (a recorded decline, periods when Memory was off and a past Clear Memory apply by that date): only the person's own messages can reach Memory, never ChatGPT's replies, and neither a message the export gives no time nor the copies an import makes of ChatGPT's branches counts. An account already on native Memory takes up the chats just imported, queued behind the person's own Memory work, and memory maintenance or switching Memory back on catches up any it missed, chats imported before this rule included; a message a removal or an edit touches waits for an operator's preparation (`scripts/memory-backfill.ts`), and a deleted chat is never taken up again.
 

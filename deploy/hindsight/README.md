@@ -1,6 +1,6 @@
 # Private native Memory service
 
-This is the full replacement's service definition, not deployment authorization. The build targets Hindsight v1.3.1 at commit `931ace5ed911be6e988ed388f115823eb25109f6` with native extraction, ONNX embeddings and Flashrank multilingual reranking. No real account is enrolled by starting it. The app's per-user authority gates migration separately.
+This is the service definition of the app's Memory, not deployment authorization. The build targets Hindsight v1.3.1 at commit `931ace5ed911be6e988ed388f115823eb25109f6` with native extraction, ONNX embeddings and Flashrank multilingual reranking. Starting it enrolls nobody. In the app, new accounts start on it and the app's own worker serves every account that is on it ([configuration](../../docs/configuration.md#memory)); moving an account over from the old Memory is a separate, per-account step.
 
 ## Configuration
 
@@ -17,6 +17,13 @@ Native database LLM request traces and OpenTelemetry traces are disabled in the 
 The native review-only extraction endpoint is off by default in Compose. Set `HINDSIGHT_API_ENABLE_DRY_RUN_EXTRACT=true` in the private Compose interpolation environment and `HINDSIGHT_QUARANTINE_ENABLED=true` in the app only for an authorized deployment. The app submits a single eligible source through its bound tenant and verified bank configuration. It supplies no neighboring conversation and accepts only text with attribution to a chunk of that source. The native call uses the shared inference gateway and may increment inference counters. It creates no facts, documents, or embeddings. Tenant authentication may initialize that tenant's schema before any preview.
 
 For an existing installation adding the worker setting, preserve the configured worker ID in `native-db.env`. Remove any shell-level `HINDSIGHT_API_WORKER_ID` override before running Compose so it uses the deployment value. If a previous installation used the container hostname, verify that it has drained its native processing jobs before changing the ID, or reconcile those jobs using the supported native recovery workflow. Hindsight recovers interrupted work using the recorded worker ID.
+
+## The app's side
+
+- **The worker** is part of the app and is switched on with `HINDSIGHT_WORKER_ENABLED=true`, once this service answers and the keys match. A deploy needs no further step ([deploy/README.md](../README.md), "The Memory worker check"). Production still runs one service unit per account, pinned to a release and installed outside this repository, until its workers are moved over (plan step P5).
+- **A new account** gets its tenant and first bank here by its first delivery, never at sign-up, so an outage of this service cannot stop an account from being made; its chats wait. This needs the master keys: a static key serves only the accounts it names. `HINDSIGHT_NEW_ACCOUNTS_ENABLED=false` in the app is the emergency pause.
+- **An outage** needs no operator either. Deliveries that failed for it are taken up again after a growing delay, without limit. Administration, Memory shows whether this service answers and whether it is the engine the release was built for ("Re-check" asks again).
+- **Pausing everything**, for a backup or an upgrade of this service: switch the worker off, wait until no job runs, and check that no native operation is outstanding. Deletions wait too while the worker is off; an account's Pause lets them through.
 
 ## Existing GPU embedding and reranking services
 

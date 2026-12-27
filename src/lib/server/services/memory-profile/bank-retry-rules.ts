@@ -194,10 +194,14 @@ export interface RetryTarget {
 export interface AccountRepairOutlook {
 	/** What Retry takes up now, in this order. */
 	retry: RetryTarget[];
-	/** Failed chats Retry cannot take up yet, and self-repair sends again in their turn. */
-	following: string[];
-	/** Failed chats Retry cannot take up yet, and that need another Retry afterwards. */
-	remaining: string[];
+	/** Failed chats Retry cannot take up yet. */
+	left: string[];
+	/**
+	 * Those of them that go on by themselves once Retry took up the others. Asked
+	 * in the same transaction, and only by who says it beforehand: it plans each
+	 * of those banks once more.
+	 */
+	following: () => string[];
 	/** The chat Repair takes out of Hindsight, one for each bank it can work in. */
 	repair: Array<{ bankId: string; jobId: string }>;
 	/** What holds a bank and does not end by itself (`readBankBlockers`). */
@@ -213,7 +217,7 @@ export interface AccountRepairOutlook {
  * Retry goes in this order: deletions; then the owners of what holds a bank;
  * then chats, the oldest first. A chat already sent waits while another writer
  * of its bank is on its way, and the ones before it in this list will be. One
- * refused for its content waits for a half-done Edit, and needs another Retry.
+ * refused for its content waits for a half-done Edit.
  */
 export function readRepairOutlook(
 	tx: Tx,
@@ -221,8 +225,8 @@ export function readRepairOutlook(
 ): AccountRepairOutlook {
 	const outlook: AccountRepairOutlook = {
 		retry: [],
-		following: [],
-		remaining: [],
+		left: [],
+		following: () => [],
 		repair: [],
 		blockers: [],
 		goesOn: [],
@@ -268,6 +272,10 @@ export function readRepairOutlook(
 			)
 				take(jobId, "owner");
 		const of = bankChats(tx, account, bank, reading, taken);
+		of.editTaken = plan.blockers.some(
+			({ why, jobId }) =>
+				why === "unfinished_change" && !!jobId && taken.has(jobId),
+		);
 		banks.push(of);
 		// A chat whose delivery was cancelled is no failed one, but it holds the
 		// bank all the same.
@@ -292,52 +300,98 @@ export function readRepairOutlook(
 	for (const { bank, chat } of waiting) {
 		const { job, source } = chat;
 		if (bank.settingAside.has(source.id) || bank.behindEdit.has(source.id))
-			outlook.remaining.push(job.id);
-		else if (source.nativeSubmitted && bank.busy) bank.later.push(chat);
+			bank.left.push(chat);
+		else if (source.nativeSubmitted && bank.busy) bank.left.push(chat);
 		else {
 			take(job.id, "chat");
 			if (source.nativeSubmitted || bank.writerJobs.has(job.id))
 				bank.busy = true;
 		}
 	}
-	for (const { later } of banks) {
-		const again = sentAgainByRepair(tx, later);
-		for (const { job, source } of later)
-			(again.has(source.id) ? outlook.following : outlook.remaining).push(
-				job.id,
-			);
-	}
+	const behind = banks.filter(({ left }) => left.length);
+	outlook.left.push(
+		...behind.flatMap(({ left }) => left.map(({ job }) => job.id)),
+	);
+	outlook.following = () =>
+		behind.flatMap((bank) => followingRetry(tx, userId, bank, taken));
 	return outlook;
 }
 
+/**
+ * Which of a bank's chats that Retry leaves will go on by themselves: the plan
+ * of the bank as it is once Retry's jobs are queued. The Retry itself reads this
+ * again afterwards (`retryFailedMemory`); this is for saying it beforehand.
+ */
+function followingRetry(
+	tx: Tx,
+	userId: string,
+	{ bankId, reading, writerJobs, left, editTaken }: BankChats,
+	taken: ReadonlySet<string>,
+): string[] {
+	const sources = new Set(
+		reading.failed
+			.filter(({ job }) => taken.has(job.id))
+			.map(({ source }) => source.id),
+	);
+	const { goesOn, blockers } = planBankRepair(tx, userId, bankId, Date.now(), {
+		failed: reading.failed.filter(({ job }) => !taken.has(job.id)),
+		queued: reading.queued || sources.size > 0,
+		writers: reading.writers.map((writer) => ({
+			...writer,
+			live:
+				writer.live ||
+				sources.has(writer.id) ||
+				[...writerJobs].some(
+					([jobId, owned]) => taken.has(jobId) && owned.has(writer.id),
+				),
+		})),
+	});
+	// The rows still say that the Edit ended. At work again, it is what a chat
+	// that will be sent once more waits for, and the bank goes on after it.
+	const sent = left.filter(({ source }) => source.nativeSubmitted);
+	if (editTaken && sentAgainByRepair(tx, sent).size)
+		return sent
+			.map(({ job }) => job.id)
+			.filter((id) => !blockers.some(({ jobId }) => jobId === id));
+	const follows = new Set(goesOn);
+	return left.map(({ job }) => job.id).filter((id) => follows.has(id));
+}
+
 interface BankChats {
+	bankId: string;
+	reading: BankChatReading;
 	/** The failed chats still wanted, as `chatReopenVerdict` sees them. */
 	chats: FailedChat[];
 	/** The chats a set-aside is under way for. */
 	settingAside: Set<string>;
 	/** Refused chats that wait for a half-done Edit. */
 	behindEdit: ReadonlySet<string>;
-	/** The jobs that own a note or a replacement, sent and unpublished. */
-	writerJobs: Set<string>;
+	/** The jobs that own a note or a replacement, sent and unpublished, with those. */
+	writerJobs: Map<string, Set<string>>;
 	/** One of those is on its way, or will be with what Retry takes up. */
 	busy: boolean;
-	/** Sent chats that have to wait for the busy bank. */
-	later: FailedChat[];
+	/** Retry takes up the Edit that ended half done. */
+	editTaken: boolean;
+	/** Chats that Retry cannot take up yet. */
+	left: FailedChat[];
 }
 
 function bankChats(
 	tx: Tx,
 	account: Account,
 	bank: typeof memoryBanks.$inferSelect,
-	{ failed, writers }: BankChatReading,
+	reading: BankChatReading,
 	taken: ReadonlySet<string>,
 ): BankChats {
-	const writerJobs = new Set(
-		writers
-			// A chat's own delivery is told by the chat having been sent.
-			.filter(({ live, kind }) => !live && kind !== "chat")
-			.flatMap(({ id }) => owningJob(tx, id)?.id ?? []),
-	);
+	const { failed, writers } = reading;
+	const writerJobs = new Map<string, Set<string>>();
+	for (const { id, live, kind } of writers) {
+		// A chat's own delivery is told by the chat having been sent.
+		if (live || kind === "chat") continue;
+		const owner = owningJob(tx, id)?.id;
+		if (owner)
+			writerJobs.set(owner, (writerJobs.get(owner) ?? new Set()).add(id));
+	}
 	const own = tx
 		.select({
 			id: memoryDeliveryJobs.id,
@@ -375,14 +429,17 @@ function bankChats(
 		own.filter(({ kind }) => kind === "source").map(({ id }) => id),
 	);
 	return {
+		bankId: bank.id,
+		reading,
 		chats: failed.filter(({ job }) => !outdated.has(job.id)),
 		settingAside,
 		behindEdit: refusedBehindEdit(tx, bank, failed),
 		writerJobs,
 		busy:
 			writers.some(({ live }) => live) ||
-			[...writerJobs].some((id) => taken.has(id)),
-		later: [],
+			[...writerJobs.keys()].some((id) => taken.has(id)),
+		editTaken: false,
+		left: [],
 	};
 }
 

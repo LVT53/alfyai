@@ -27,6 +27,7 @@ import {
 	type MemoryAccountReason,
 	type MemoryAccountState,
 	type MemoryHealthAction,
+	type MemoryHealthActionResponse,
 	type MemoryHealthReport,
 	type MemoryProblem,
 	type MemoryProblemGroup,
@@ -127,10 +128,15 @@ export const STATE_WORDS: Readonly<
 
 export const REASON_WORDS: Readonly<Record<MemoryAccountReason, I18nKey>> = {
 	blocked_for_good: "admin.memoryHealth.reason.blockedForGood",
+	bank_closed: "admin.memoryHealth.reason.bankClosed",
+	move_unfinished: "admin.memoryHealth.reason.moveUnfinished",
 	repeated_set_asides: "admin.memoryHealth.reason.repeatedSetAsides",
 	deletion_failed: "admin.memoryHealth.reason.deletionFailed",
 	running_too_long: "admin.memoryHealth.reason.runningTooLong",
 	waiting_too_long: "admin.memoryHealth.reason.waitingTooLong",
+	deletion_waiting: "admin.memoryHealth.reason.deletionWaiting",
+	paused_too_long: "admin.memoryHealth.reason.pausedTooLong",
+	many_set_aside: "admin.memoryHealth.reason.manySetAside",
 	blocked: "admin.memoryHealth.reason.blocked",
 };
 
@@ -281,6 +287,41 @@ export function offeredActions(
 		.filter(({ count }) => count > 0);
 }
 
+/**
+ * What an action did. After a Retry also what it could not take up yet: that is
+ * how a retry goes, one after the other, and no failure.
+ */
+export function actionResult(
+	translate: Translate,
+	{
+		action,
+		affected,
+		later,
+	}: Pick<MemoryHealthActionResponse, "action" | "affected" | "later">,
+): string {
+	const words = ACTION_WORDS[action];
+	const said: string[] = [
+		affected > 0
+			? translate(words.done, { count: affected })
+			: translate(
+					later ? "admin.memoryHealth.action.retryWaits" : words.nothing,
+				),
+	];
+	if (later?.byThemselves)
+		said.push(
+			translate("admin.memoryHealth.action.retryFollows", {
+				count: later.byThemselves,
+			}),
+		);
+	if (later?.needRetry)
+		said.push(
+			translate("admin.memoryHealth.action.retryAgain", {
+				count: later.needRetry,
+			}),
+		);
+	return said.join(" ");
+}
+
 // ---------------------------------------------------------------------------
 // The sentence at the top
 // ---------------------------------------------------------------------------
@@ -333,10 +374,21 @@ const HINDSIGHT_HEADLINES: Partial<Record<HindsightStatus, HealthHeadline>> = {
 	},
 };
 
+/** So many messages left out over all accounts, though of nobody many, are worth a look. */
+const MANY_LEFT_OUT = 5;
+
+/** Deletions of accounts that no longer exist that failed or have waited for hours. */
+export function overdueDeletions({
+	deletedAccounts,
+}: MemoryHealthReport["overall"]): number {
+	return deletedAccounts.failed + deletedAccounts.late;
+}
+
 /**
  * Whether everybody's Memory is all right, as one sentence. What stops learning
  * for everyone comes first, so a page of quiet accounts never reads as healthy
- * while nothing is learned.
+ * while nothing is learned. A success is said only when nobody who has Memory on
+ * goes without learning and no deletion waits too long.
  */
 export function healthHeadline(
 	{ overall, accounts }: MemoryHealthReport,
@@ -378,13 +430,14 @@ export function healthHeadline(
 			text: "admin.memoryHealth.headline.attentionText",
 			count: overall.needsAttention,
 		};
-	if (overall.deletedAccounts.failed > 0)
+	const deletions = overdueDeletions(overall);
+	if (deletions > 0)
 		return {
 			tone: "warning",
 			icon: TriangleAlert,
 			title: "admin.memoryHealth.headline.deletedAccounts",
 			text: "admin.memoryHealth.deletedAccounts.failed",
-			count: overall.deletedAccounts.failed,
+			count: deletions,
 		};
 	if (accounts.every((account) => account.state === "not_on_hindsight"))
 		return {
@@ -393,15 +446,48 @@ export function healthHeadline(
 			title: "admin.memoryHealth.headline.nobody",
 			text: "admin.memoryHealth.headline.nobodyText",
 		};
+	const { paused, notOnHindsight } = overall.notLearning;
+	if (paused > 0)
+		return {
+			tone: "accent",
+			icon: CirclePause,
+			title: "admin.memoryHealth.headline.paused",
+			text: "admin.memoryHealth.headline.pausedText",
+			count: paused,
+		};
+	if (notOnHindsight > 0)
+		return {
+			tone: "accent",
+			icon: CloudOff,
+			title: "admin.memoryHealth.headline.notOnHindsight",
+			text: "admin.memoryHealth.headline.notOnHindsightText",
+			count: notOnHindsight,
+		};
+	if (overall.setAside >= MANY_LEFT_OUT)
+		return {
+			tone: "warning",
+			icon: TriangleAlert,
+			title: "admin.memoryHealth.headline.leftOut",
+			text: "admin.memoryHealth.headline.leftOutText",
+			count: overall.setAside,
+		};
 	const working = {
 		tone: "success",
 		icon: CircleCheck,
 		title: "admin.memoryHealth.headline.working",
 	} as const;
-	if (overall.failed + overall.setAside > 0)
+	// A paused account's repairs are held, and that is no `repairing`.
+	if (accounts.some((account) => account.state === "repairing"))
+		return { ...working, text: "admin.memoryHealth.headline.repairingText" };
+	if (overall.failed + (overall.repairing ?? 0) + overall.setAside > 0)
 		return { ...working, text: "admin.memoryHealth.headline.leftoversText" };
 	if (overall.waiting > 0)
 		return { ...working, text: "admin.memoryHealth.headline.workingText" };
+	if (
+		overall.deletedAccounts.waiting > 0 ||
+		accounts.some((account) => account.state === "erasing")
+	)
+		return { ...working, text: "admin.memoryHealth.headline.deletingText" };
 	return {
 		...working,
 		title: "admin.memoryHealth.headline.fine",
@@ -421,10 +507,23 @@ export interface GroupedProblems {
 	count: number;
 	since: string | null;
 	nextTryAt: string | null;
-	/** Trying the same thing again cannot end differently by itself. */
-	retryAlone: boolean;
+	title: I18nKey;
+	/** What a failed message needs besides another try. */
+	hint: I18nKey | null;
 	codes: string[];
 	jobIds: string[];
+}
+
+/**
+ * Only of messages: a note, a change or a deletion is offered for Retry when
+ * that finishes what was begun, whatever stopped it the last time.
+ */
+function hintFor({ kind, status, group, retryable }: MemoryProblem) {
+	if (kind !== "chat" || status !== "failed") return null;
+	if (group === "blocked") return "admin.memoryHealth.problems.waitsBehind";
+	return retryable && !MEMORY_PROBLEM_GROUPS[group].retryHelps
+		? "admin.memoryHealth.problems.retryAlone"
+		: null;
 }
 
 /** One line for all that failed in the same way, in the order they first came up. */
@@ -445,10 +544,12 @@ export function groupProblems(
 			count: 0,
 			since: null,
 			nextTryAt: null,
-			retryAlone:
-				status === "failed" &&
-				problem.retryable &&
-				!MEMORY_PROBLEM_GROUPS[group].retryHelps,
+			title:
+				status === "retrying" && problem.code === null
+					? // Taken up again, a job no longer says what stopped it the last time.
+						"admin.memoryHealth.problem.earlierTry"
+					: MEMORY_PROBLEM_GROUPS[group].labelKey,
+			hint: hintFor(problem),
 			codes: [],
 			jobIds: [],
 		};

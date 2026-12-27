@@ -37,6 +37,7 @@ const PAGES = [
 	"limits",
 	"skills",
 	"advanced",
+	"memory",
 	"diagnostics",
 ] as const;
 

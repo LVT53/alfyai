@@ -25,7 +25,8 @@ const overall = (over: object = {}) => ({
 	setAside: 0,
 	oldestWaitingAt: null,
 	worker: { on: true, restoreHold: false, draining: false },
-	deletedAccounts: { waiting: 0, failed: 0 },
+	notLearning: { paused: 0, notOnHindsight: 0 },
+	deletedAccounts: { waiting: 0, late: 0, failed: 0 },
 	...over,
 });
 const needing = (needsAttention: number) => ({
@@ -233,11 +234,13 @@ describe("DegradedCapabilitiesBanner", () => {
 
 		it("says when memories of deleted accounts may be left", async () => {
 			mockSummary.mockResolvedValue({
-				overall: overall({ deletedAccounts: { waiting: 0, failed: 1 } }),
+				overall: overall({
+					deletedAccounts: { waiting: 0, late: 0, failed: 1 },
+				}),
 			});
 			render(DegradedCapabilitiesBanner, { pollMs: 0, isAdmin: true });
 			await waitFor(() =>
-				expect(band()).toHaveTextContent("1 deletion did not finish"),
+				expect(band()).toHaveTextContent("1 deletion has not finished"),
 			);
 			expect(band()).toHaveTextContent("accounts that no longer exist");
 		});

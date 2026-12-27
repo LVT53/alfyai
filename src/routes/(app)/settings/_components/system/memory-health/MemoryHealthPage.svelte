@@ -31,10 +31,11 @@ import "../system.css";
 import MemoryAccountDialog from "./MemoryAccountDialog.svelte";
 import MemoryAccountList from "./MemoryAccountList.svelte";
 import {
-	ACTION_WORDS,
+	actionResult,
 	ageText,
 	HINDSIGHT_WORDS,
 	healthHeadline,
+	overdueDeletions,
 } from "./memory-health-words";
 import StatusChip from "./StatusChip.svelte";
 
@@ -63,6 +64,17 @@ const headline = $derived(
 	report ? healthHeadline(report, hindsight?.status ?? null) : null,
 );
 const deleted = $derived(report?.overall.deletedAccounts);
+const overdue = $derived(report ? overdueDeletions(report.overall) : 0);
+/** What is neither learned nor counted as failed. */
+const notFailed = $derived.by(() => {
+	const { setAside = 0, repairing = 0 } = report?.overall ?? {};
+	return [
+		setAside && $t("admin.memoryHealth.stat.setAside", { count: setAside }),
+		repairing && $t("admin.memoryHealth.stat.repairing", { count: repairing }),
+	]
+		.filter(Boolean)
+		.join(", ");
+});
 
 let mounted = false;
 let reading = false;
@@ -191,17 +203,10 @@ async function act(action: MemoryHealthAction) {
 	acting = action;
 	result = null;
 	epoch++;
-	const words = ACTION_WORDS[action];
 	let outcome: { failed: boolean; text: string };
 	try {
 		const response = await runMemoryHealthAction(userId, action);
-		outcome = {
-			failed: false,
-			text:
-				response.affected > 0
-					? $t(words.done, { count: response.affected })
-					: $t(words.nothing),
-		};
+		outcome = { failed: false, text: actionResult($t, response) };
 		if (userId === selected?.userId) showDetail(response.detail);
 	} catch (error) {
 		if (accessLost(error)) return;
@@ -307,9 +312,7 @@ onMount(() => {
 				variant="tile"
 				value={String(report.overall.failed)}
 				label={$t('admin.memoryHealth.stat.failed')}
-				note={report.overall.setAside > 0
-					? $t('admin.memoryHealth.stat.setAside', { count: report.overall.setAside })
-					: undefined}
+				note={notFailed || undefined}
 			/>
 			<Stat
 				variant="tile"
@@ -354,10 +357,10 @@ onMount(() => {
 	</section>
 
 	{#if report}
-		{#if deleted?.failed}
-			{#if headline?.count !== deleted.failed || headline.title !== 'admin.memoryHealth.headline.deletedAccounts'}
+		{#if overdue}
+			{#if headline?.title !== 'admin.memoryHealth.headline.deletedAccounts'}
 				<p class="sys-sm" data-testid="memory-deleted-accounts">
-					{$t('admin.memoryHealth.deletedAccounts.failed', { count: deleted.failed })}
+					{$t('admin.memoryHealth.deletedAccounts.failed', { count: overdue })}
 				</p>
 			{/if}
 		{:else if deleted?.waiting}

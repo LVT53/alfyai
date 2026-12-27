@@ -32,8 +32,12 @@ export type MemoryAccountState = (typeof MEMORY_ACCOUNT_STATES)[number];
 
 /** Why, where a state has more than one cause. */
 export type MemoryAccountReason =
-	/** `needs_look`: held up by a note, an Edit or a repair that must not be deleted. */
+	/** `needs_look`: held up by a note, an Edit or a chat that must not be deleted. */
 	| "blocked_for_good"
+	/** `needs_look`: a change touched too much, and the app closed the bank for good. */
+	| "bank_closed"
+	/** `needs_look`: its move to Hindsight was begun and left, and it learns nothing. */
+	| "move_unfinished"
 	/** `needs_look`: repair set three chats aside within a day and stopped. */
 	| "repeated_set_asides"
 	/** `needs_look`: something the person deleted may still be in Hindsight. */
@@ -41,6 +45,12 @@ export type MemoryAccountReason =
 	/** `stuck` */
 	| "running_too_long"
 	| "waiting_too_long"
+	/** `stuck`: something the person deleted waits for hours to be taken out of Hindsight. */
+	| "deletion_waiting"
+	/** `paused`, for over a day, with something waiting behind it. */
+	| "paused_too_long"
+	/** `set_aside`: several of the person's chats. */
+	| "many_set_aside"
 	/** `failed`: later chats wait behind one that could not be published. */
 	| "blocked";
 
@@ -169,8 +179,18 @@ export interface MemoryHealthOverall {
 		/** The app is about to restart and starts nothing new. */
 		draining: boolean;
 	};
-	/** Memories of accounts that no longer exist, still to be deleted in Hindsight. */
-	deletedAccounts: { waiting: number; failed: number };
+	/** People with Memory on of whom nothing is learned, whatever their account's state says. */
+	notLearning: {
+		/** An administrator paused them. */
+		paused: number;
+		/** Still on the old Memory, or on the way from it. */
+		notOnHindsight: number;
+	};
+	/**
+	 * Memories of accounts that no longer exist, still to be deleted in Hindsight.
+	 * `late` are those of the `waiting` that have been for hours.
+	 */
+	deletedAccounts: { waiting: number; late: number; failed: number };
 }
 
 /** GET /api/admin/memory-health */
@@ -222,7 +242,7 @@ export interface MemoryHealthActionResponse {
 	 * there is nothing to say.
 	 */
 	later?: {
-		/** They follow by themselves, one after the other. */
+		/** They go on by themselves: sent again in turn, or left out. */
 		byThemselves: number;
 		/** They need another Retry once the ones before them are through. */
 		needRetry: number;

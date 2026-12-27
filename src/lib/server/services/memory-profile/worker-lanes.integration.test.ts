@@ -225,6 +225,44 @@ describe("an account's lane", () => {
 		expect(laneRow(f, h.userId)?.seenAt?.getTime()).toBe(first + 2 * TICK_MS);
 	});
 
+	it("says since when it is served without a break: a tick keeps that, a gap, a pause and a resume do not", async () => {
+		const f = await load();
+		native(f, h.userId);
+		await startWorker(f);
+		const since = () => laneRow(f, h.userId)?.updatedAt.getTime() ?? 0;
+		const now = () => Math.floor(Date.now() / 1000) * 1000;
+		const made = since();
+		// Rows keep whole seconds, and a tick writes a few milliseconds before `now`
+		// is read: both must fall into the same second, so the clock is put mid-second.
+		vi.setSystemTime(Math.ceil(Date.now() / 1000) * 1000 + 500);
+		for (let n = 0; n < 8; n++) await tick();
+		expect(since()).toBe(made);
+
+		// A restart is no gap; the worker switched off for longer is one.
+		vi.setSystemTime(Date.now() + 100_000);
+		await tick();
+		expect(since()).toBe(made);
+		workerOn = false;
+		for (let n = 0; n < 8; n++) await tick();
+		expect(since()).toBe(made);
+		workerOn = true;
+		await tick();
+		expect(since()).toBe(now());
+
+		for (const change of [
+			() => f.lanes.pauseLane(h.userId, null),
+			() => f.lanes.resumeLane(h.userId),
+		]) {
+			for (let n = 0; n < 3; n++) await tick();
+			expect(since()).toBeLessThan(now());
+			change();
+			const changed = now();
+			expect(since()).toBe(changed);
+			await tick();
+			expect(since()).toBe(changed);
+		}
+	});
+
 	it("is not seen while the worker is switched off", async () => {
 		const f = await load();
 		native(f, h.userId);
@@ -457,6 +495,7 @@ describe("the worker's status", () => {
 		workerOn = false;
 		expect(f.lanes.readWorkerStatus()).toEqual({
 			workerEnabled: false,
+			switchedOnAt: null,
 			draining: false,
 			workerId: null,
 			release: null,
@@ -467,6 +506,7 @@ describe("the worker's status", () => {
 					workerId: null,
 					release: null,
 					seenAt: null,
+					sameSince: null,
 					pausedAt: null,
 					pausedBy: null,
 				})),
@@ -476,6 +516,7 @@ describe("the worker's status", () => {
 					workerId: null,
 					release: null,
 					seenAt: null,
+					sameSince: expect.any(Date),
 					pausedAt: expect.any(Date),
 					pausedBy: null,
 				},

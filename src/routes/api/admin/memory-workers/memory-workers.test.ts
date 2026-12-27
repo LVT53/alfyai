@@ -106,6 +106,7 @@ describe("GET /api/admin/memory-workers", () => {
 		const body = await response.json();
 		expect(body).toEqual({
 			workerEnabled: false,
+			switchedOnAt: null,
 			draining: false,
 			workerId: WORKER,
 			release: null,
@@ -116,6 +117,7 @@ describe("GET /api/admin/memory-workers", () => {
 					workerId: WORKER,
 					release: null,
 					seenAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT[\d:.]+Z$/),
+					sameSince: expect.stringMatching(/^\d{4}-\d\d-\d\dT[\d:.]+Z$/),
 					pausedAt: null,
 					pausedBy: null,
 				},

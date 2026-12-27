@@ -41,10 +41,27 @@ const RELEASE = ((): string | null => {
 /** This process's worker, once it has ticked. */
 let ownWorkerId: string | null = null;
 
-/** Whether Memory jobs may run in this process: the worker switch, and no restore hold. */
+/**
+ * The worker is seen every 30 seconds; a restart takes less than this. A lane
+ * not seen for longer was closed to the worker meanwhile.
+ */
+export const WORKER_SEEN_MS = 3 * 60_000;
+
+/** The last answer of `memoryDeliveryEnabled`, and since when it is a yes after a no. */
+let wasEnabled: boolean | null = null;
+let switchedOnAt: number | null = null;
+
+/**
+ * Whether Memory jobs may run in this process: the worker switch, and no restore
+ * hold. The engine asks on every tick, also while it is off, so the time it was
+ * switched on is known before the worker has touched a lane.
+ */
 export function memoryDeliveryEnabled(): boolean {
 	const config = getConfig();
-	return config.hindsightWorkerEnabled && !config.hindsightRestoreHold;
+	const enabled = config.hindsightWorkerEnabled && !config.hindsightRestoreHold;
+	if (enabled && wasEnabled === false) switchedOnAt = Date.now();
+	wasEnabled = enabled;
+	return enabled;
 }
 
 /** The accounts the worker serves: on Hindsight, and not being erased. */
@@ -58,6 +75,10 @@ const SERVED = and(
  * that are missing: an account has its own within a tick of being made. One
  * statement, whatever the number of accounts. Never touches a pause, so a
  * paused lane still shows its worker alive.
+ *
+ * `updated_at` says since when the lane is as it is: seen without a break, and
+ * not paused or resumed since. A tick leaves it, unless the lane was not seen
+ * for `WORKER_SEEN_MS`: the worker was off, or away.
  */
 export function touchLanes(workerId: string): void {
 	ownWorkerId = workerId;
@@ -71,7 +92,9 @@ export function touchLanes(workerId: string): void {
 			worker_id = excluded.worker_id,
 			release = excluded.release,
 			seen_at = excluded.seen_at,
-			updated_at = excluded.updated_at`);
+			updated_at = CASE
+				WHEN coalesce(${memoryWorkerLanes.seenAt}, 0) < ${now - WORKER_SEEN_MS / 1000}
+				THEN excluded.updated_at ELSE ${memoryWorkerLanes.updatedAt} END`);
 }
 
 /**
@@ -148,6 +171,8 @@ interface WorkerLane {
 	workerId: string | null;
 	release: string | null;
 	seenAt: Date | null;
+	/** Since when the worker has it without a break, a pause or a resume (`touchLanes`). */
+	sameSince: Date | null;
 	pausedAt: Date | null;
 	pausedBy: string | null;
 }
@@ -155,6 +180,8 @@ interface WorkerLane {
 export interface WorkerStatus {
 	/** The worker switch is on, and no restore hold is. */
 	workerEnabled: boolean;
+	/** When this process saw it switched on, epoch ms; null when it was on from the start. */
+	switchedOnAt: number | null;
 	/** This process is being emptied ahead of a restart and starts nothing. */
 	draining: boolean;
 	/** This process's own worker: null until its first tick, or while switched off since start. */
@@ -166,8 +193,10 @@ export interface WorkerStatus {
 
 export function readWorkerStatus(): WorkerStatus {
 	const lane = memoryWorkerLanes;
+	const workerEnabled = memoryDeliveryEnabled();
 	return {
-		workerEnabled: memoryDeliveryEnabled(),
+		workerEnabled,
+		switchedOnAt: workerEnabled ? switchedOnAt : null,
 		draining: isDraining(),
 		workerId: ownWorkerId,
 		release: RELEASE,
@@ -178,6 +207,7 @@ export function readWorkerStatus(): WorkerStatus {
 				workerId: lane.workerId,
 				release: lane.release,
 				seenAt: lane.seenAt,
+				sameSince: lane.updatedAt,
 				pausedAt: lane.pausedAt,
 				pausedBy: lane.pausedBy,
 			})
