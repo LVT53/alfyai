@@ -21,15 +21,10 @@ import {
 } from "./contracts";
 import { errorClass } from "./delivery-errors";
 import { decideMemoryDeliveryFailure, WORKER_LOST } from "./delivery-policy";
-import {
-	type RepairPlan,
-	readDependencyRepairPlan,
-	unfinishedDependencyDraft,
-	withdrawnDependencySourceId,
-} from "./dependency-plan";
+import { type RepairPlan, readDependencyRepairPlan } from "./dependency-plan";
 import {
 	assertMemoryBankFence,
-	assertMemoryDependencySourceCurrent,
+	currentReplacementIds,
 	retainEndRecorded,
 } from "./revisions";
 import {
@@ -553,7 +548,6 @@ export async function resumeDependencyRepairs(userId: string) {
 		}
 		if (!plan && !restoreCancelledEdit) continue;
 		const steps = plan?.steps ?? [];
-		const originalIds = new Set(steps.map(({ originalId }) => originalId));
 		let revision = candidate.controlRevision;
 
 		const allow = (tx: Tx) => {
@@ -571,22 +565,10 @@ export async function resumeDependencyRepairs(userId: string) {
 					.get();
 				if (!account) return false;
 				revision = account.controlRevision;
-				const retained = steps.filter(
-					(step) =>
-						!withdrawnDependencySourceId(tx, candidate, step.originalId) &&
-						!unfinishedDependencyDraft(
-							tx,
-							candidate,
-							originalIds,
-							step.originalId,
-						),
-				);
-				for (const step of retained)
-					assertMemoryDependencySourceCurrent(tx, step.originalId, bank);
-				for (const step of retained)
+				for (const id of currentReplacementIds(tx, candidate, steps, bank))
 					tx.update(memorySourceRevisions)
 						.set({ controlRevision: revision })
-						.where(eq(memorySourceRevisions.id, step.replacementId))
+						.where(eq(memorySourceRevisions.id, id))
 						.run();
 				return true;
 			} catch {
