@@ -699,11 +699,16 @@ describe("hooks.server.ts", () => {
 			}
 		});
 
-		// The two service-assertion routes authenticate on their own (a bearer
+		// The service-assertion routes authenticate on their own (a bearer
 		// token equal to ALFYAI_API_SIGNING_KEY), which is why they are on the
 		// public list. The 401 gate must not start intercepting them, or the
-		// deploy's drain call and the file-production callback would break.
-		it.each(["/api/admin/drain", "/api/chat/files/produce"])(
+		// deploy's drain call, its Memory worker check and the file-production
+		// callback would break.
+		it.each([
+			"/api/admin/drain",
+			"/api/admin/memory-workers",
+			"/api/chat/files/produce",
+		])(
 			"lets the service-assertion route %s reach its own auth check",
 			async (path) => {
 				const { handle } = await import("./hooks.server");

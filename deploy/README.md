@@ -218,6 +218,12 @@ its health check, and was rolled back). Failures in the best-effort steps surfac
 during the run and are repeated verbatim under `=== N deploy warning(s) ===` after the success
 banner, so a green deploy with warnings is still worth reading to the bottom.
 
+**The Memory worker check (step 10b).** After the health check the deploy waits up to 60 seconds until
+the new process has taken up every account's Memory lane, and says how many are back. A worker that is
+switched off is a plain notice. Accounts still missing are named by id in the very last lines of the
+output. It never changes the exit code, restarts or rolls back anything: chat is healthy by then and
+Memory jobs wait safely.
+
 **Which copy of the script actually runs.** The deploy never checks out into the app-root working
 tree — it only does `git fetch` plus `git archive` — so the two environments pick up a change to the
 deploy scripts at different moments:
