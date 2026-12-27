@@ -272,3 +272,63 @@ export function isRetryableErrorCause(cause: ErrorCause): boolean {
 export function isTerminalErrorCause(cause: ErrorCause): boolean {
 	return cause === "abort" || cause === "auth" || cause === "invalid_request";
 }
+
+// What a log line may say about an error. An error can hold a person's words:
+// `APICallError` keeps the request and response bodies and takes the provider's
+// text as its message, the SDK's parse errors quote the model's reply, and
+// `JSON.parse` quotes what it was given. So a message, a stack, a cause or the
+// error itself never goes into the server log after a model call; these do.
+
+export type ErrorLogFacts = { name: string; status?: number; code?: string };
+
+const LOGGED_ERROR_NAME = /^[A-Za-z][A-Za-z0-9_.-]{0,63}$/;
+const LOGGED_ERROR_CODE = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
+
+/** The error, then what caused it: `cause`, or a `RetryError`'s last try. */
+function errorChain(error: unknown): CauseLikeError[] {
+	const chain: CauseLikeError[] = [];
+	let current = asCauseLike(error);
+	while (current && !chain.includes(current)) {
+		chain.push(current);
+		current = asCauseLike(
+			current.cause ?? (current as { lastError?: unknown }).lastError,
+		);
+	}
+	return chain;
+}
+
+/**
+ * The parts of an error that are safe to log: its name, its HTTP status and its
+ * machine code, never its text. The caller adds what failed and for which id.
+ */
+export function errorForLog(error: unknown): ErrorLogFacts {
+	const chain = errorChain(error);
+	const own =
+		error instanceof Error
+			? error.name === "Error"
+				? error.constructor.name
+				: error.name
+			: typeof error;
+	const name =
+		typeof own === "string" && LOGGED_ERROR_NAME.test(own) ? own : "Error";
+	const status = chain
+		.map((link) => readErrorHttpStatus(link))
+		.find((value) => value !== null);
+	const code = chain
+		.map((link) => link.code)
+		.find(
+			(value): value is string =>
+				typeof value === "string" && LOGGED_ERROR_CODE.test(value),
+		);
+	return {
+		name,
+		...(typeof status === "number" ? { status } : {}),
+		...(code ? { code } : {}),
+	};
+}
+
+/** `errorForLog` as one short string, for a line or a stored reason. */
+export function errorLabelForLog(error: unknown): string {
+	const { name, status, code } = errorForLog(error);
+	return [name, status, code].filter((part) => part !== undefined).join(" ");
+}

@@ -1,11 +1,18 @@
-import { InvalidPromptError, LoadAPIKeyError } from "ai";
+import { inspect } from "node:util";
+import { InvalidPromptError, LoadAPIKeyError, RetryError } from "ai";
 import { describe, expect, it } from "vitest";
 import {
 	classifyErrorCause,
+	errorForLog,
 	isAbortErrorCause,
 	isRetryableErrorCause,
 	readErrorHttpStatus,
 } from "./error-cause";
+import {
+	MARKED_TEXT,
+	refusalRepeatingInput,
+	unreadableReply,
+} from "./error-cause.test-helpers";
 
 describe("classifyErrorCause", () => {
 	it("classifies a structured AbortError by name, not message text", () => {
@@ -144,5 +151,71 @@ describe("isRetryableErrorCause", () => {
 		] as const) {
 			expect(isRetryableErrorCause(cause)).toBe(false);
 		}
+	});
+});
+
+describe("errorForLog", () => {
+	it("keeps the name and status of a refused model call and none of its text", () => {
+		expect(errorForLog(refusalRepeatingInput(422))).toEqual({
+			name: "AI_APICallError",
+			status: 422,
+		});
+		expect(errorForLog(unreadableReply())).toEqual({
+			name: "AI_NoObjectGeneratedError",
+		});
+	});
+
+	it("reads the status of the last try when the SDK gave up retrying", () => {
+		const last = refusalRepeatingInput(503);
+		expect(
+			errorForLog(
+				new RetryError({
+					message: `Failed after 3 attempts. Last error: ${last.message}`,
+					reason: "maxRetriesExceeded",
+					errors: [last, last, last],
+				}),
+			),
+		).toEqual({ name: "AI_RetryError", status: 503 });
+	});
+
+	it("keeps the machine code of a connection that failed, wherever the chain has it", () => {
+		const error = new TypeError("fetch failed", {
+			cause: Object.assign(new Error("connect ECONNREFUSED 127.0.0.1:9"), {
+				code: "ECONNREFUSED",
+			}),
+		});
+		expect(errorForLog(error)).toEqual({
+			name: "TypeError",
+			code: "ECONNREFUSED",
+		});
+	});
+
+	it("names an error class that never set a name of its own", () => {
+		class ReportFailure extends Error {}
+		expect(errorForLog(new ReportFailure(MARKED_TEXT))).toEqual({
+			name: "ReportFailure",
+		});
+	});
+
+	it("lets no text through a name, a code, a cause or a thrown value", () => {
+		const cyclic = Object.assign(new Error(MARKED_TEXT), {
+			name: MARKED_TEXT,
+			code: MARKED_TEXT,
+			status: MARKED_TEXT,
+		});
+		cyclic.cause = cyclic;
+		for (const thrown of [
+			cyclic,
+			new Error(MARKED_TEXT, { cause: MARKED_TEXT }),
+			MARKED_TEXT,
+			{ message: MARKED_TEXT },
+			null,
+			undefined,
+		]) {
+			expect(inspect(errorForLog(thrown), { depth: null })).not.toContain(
+				"marked",
+			);
+		}
+		expect(errorForLog(MARKED_TEXT)).toEqual({ name: "string" });
 	});
 });
