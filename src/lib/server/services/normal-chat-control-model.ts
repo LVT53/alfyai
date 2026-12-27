@@ -477,13 +477,13 @@ export async function sendJsonControlMessageViaProvider(
 	const reply = async (params: { useJsonFallbackOutput: boolean }) => {
 		try {
 			const result = await generate(params);
-			const rawResponse = result.response.body;
+			const rawResponse = result.finalStep.response.body;
 			return {
 				text: resultText({
 					text: result.text,
 					output: () => result.output,
 					rawResponse,
-					reasoningText: result.reasoningText,
+					reasoningText: result.finalStep.reasoningText,
 					allowReasoningFallback: options.allowReasoningFallback,
 					allowEmptyTextOnLengthFinish: options.allowEmptyTextOnLengthFinish,
 				}),

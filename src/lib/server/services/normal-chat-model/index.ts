@@ -1463,7 +1463,7 @@ async function runPlainNormalChatModelRunAttempt(
 		},
 		model: modelMetadata(
 			params.provider,
-			result.response.modelId,
+			result.finalStep.response.modelId,
 			params.modelId ?? params.provider.modelId ?? params.provider.id,
 		),
 	};
