@@ -274,9 +274,13 @@ export async function requestStructuredControlModel<
 		const output = result.output as Record<string, unknown>;
 		return output && typeof output === "object" ? (output as T) : null;
 	} catch (error) {
+		// Name and status only: the SDK's error for a reply that does not parse
+		// carries the model's text, which can quote the user.
+		const status = APICallError.isInstance(error)
+			? error.statusCode
+			: undefined;
 		console.error(
-			"[TASK_STATE] Structured control model request failed:",
-			error,
+			`[TASK_STATE] Structured control model request failed: ${error instanceof Error ? error.name : "unknown error"}${status ? ` ${status}` : ""}`,
 		);
 		handleContextSummarizerError(error, config);
 		if (APICallError.isInstance(error)) {
