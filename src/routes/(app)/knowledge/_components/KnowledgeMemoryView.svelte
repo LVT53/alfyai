@@ -13,6 +13,7 @@ import {
 	fetchMemorySubjectIndex,
 	submitMemoryAction,
 } from "$lib/client/api/memory";
+import { createRepeatedRead } from "$lib/client/repeated-read";
 import { ApiError } from "$lib/client/api/http";
 import ErrorMessage from "$lib/components/chat/ErrorMessage.svelte";
 import Notice from "$lib/components/ui/Notice.svelte";
@@ -35,7 +36,6 @@ import {
 	MOTION_DURATION,
 	MOTION_EASE,
 } from "$lib/utils/motion";
-import { createRepeatedRead } from "./memory-refresh";
 import type { MemoryVisit } from "./memory-visit";
 import MemoryList from "./MemoryList.svelte";
 import MemoryQuarantineReview from "./MemoryQuarantineReview.svelte";
