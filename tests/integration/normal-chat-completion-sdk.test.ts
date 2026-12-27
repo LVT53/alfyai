@@ -1316,6 +1316,48 @@ describe("lossless closing admission", () => {
 			}
 		},
 	);
+	it.each([false, true])(
+		"keeps the closing step and its pictures when a Stop lands before dispatch, streaming=%s",
+		async (streaming) => {
+			const { seed } = await retainedWork();
+			const entry = { label: "Waiting picture", images: [] };
+			seed.pendingImageEntries.push(entry);
+			const controller = new AbortController();
+			const doGenerate = vi.fn();
+			const doStream = vi.fn();
+			const result = await collect(
+				runNormalChatCompletion(
+					{
+						provider,
+						messages: [],
+						abortSignal: controller.signal,
+						completionPolicy: {
+							turnId: "t",
+							segmentId: "s",
+							deadlineAt: seed.deadlineAt,
+							totalTimeoutMs: seed.totalTimeoutMs,
+							continuation: seed,
+							forAttempt: () => {
+								controller.abort();
+								return {};
+							},
+						},
+					},
+					dependencies(new MockLanguageModelV4({ doGenerate, doStream })),
+					streaming,
+				),
+			);
+			expect(doGenerate).not.toHaveBeenCalled();
+			expect(doStream).not.toHaveBeenCalled();
+			expect(result.completion?.outcome).toBe("stopped");
+			expect(result.continuation?.pendingImageEntries).toEqual([]);
+			expect(result.continuation?.steps.at(-1)).toMatchObject({
+				phase: "closing",
+				finished: false,
+				imageEntries: [entry],
+			});
+		},
+	);
 	it("caches the complete projected closing input with pending images before allocating its cap", async () => {
 		const { seed } = await retainedWork();
 		const label = "pending picture label ".repeat(500);
