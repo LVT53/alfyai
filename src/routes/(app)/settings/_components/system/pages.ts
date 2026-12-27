@@ -13,6 +13,7 @@ export const SYSTEM_PAGE_IDS = [
 	"limits",
 	"skills",
 	"advanced",
+	"memory",
 	"diagnostics",
 ] as const;
 
@@ -26,6 +27,7 @@ export const SYSTEM_PAGE_LABEL_KEY: Record<SystemPageId, I18nKey> = {
 	limits: "admin.system.pages.limits",
 	skills: "admin.system.pages.skills",
 	advanced: "admin.system.pages.advanced",
+	memory: "admin.system.pages.memory",
 	diagnostics: "admin.system.pages.diagnostics",
 };
 

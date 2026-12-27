@@ -61,6 +61,7 @@ import GeneralPage from "./system/GeneralPage.svelte";
 import IntegrationsPage from "./system/IntegrationsPage.svelte";
 import LeaveGuardDialog from "./system/LeaveGuardDialog.svelte";
 import LimitsPage from "./system/LimitsPage.svelte";
+import MemoryHealthPage from "./system/memory-health/MemoryHealthPage.svelte";
 import ModelsPage from "./system/ModelsPage.svelte";
 import SkillDialog from "./system/SkillDialog.svelte";
 import SkillsPage from "./system/SkillsPage.svelte";
@@ -1041,6 +1042,11 @@ function goToSearchResult(item: SystemSearchItem) {
 	highlight(key);
 }
 
+function openSetting(key: string) {
+	onSelect?.(pageForKey(key) ?? "advanced");
+	highlight(key);
+}
+
 function highlight(key: string) {
 	highlightKey = key;
 	clearTimeout(highlightTimer);
@@ -1173,6 +1179,8 @@ function highlight(key: string) {
 				{resetValue}
 				{revertValue}
 			/>
+		{:else if current === 'memory'}
+			<MemoryHealthPage onOpenSetting={openSetting} />
 		{:else}
 			<DiagnosticsPage
 				bind:activeTab={diagnosticsTab}

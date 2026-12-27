@@ -2,7 +2,7 @@
 import { invalidate, pushState } from "$app/navigation";
 import { page } from "$app/state";
 import { ChevronLeft, Megaphone, Users } from "@lucide/svelte";
-import { untrack } from "svelte";
+import { onMount, untrack } from "svelte";
 import { ApiError } from "$lib/client/api/http";
 import { provideFieldRefusals } from "../settings/_components/system/field-refusals";
 import { updateAdminConfig } from "$lib/client/api/admin";
@@ -16,6 +16,10 @@ import SectionLayout from "$lib/components/ui/SectionLayout.svelte";
 import type { SectionIndexItem } from "$lib/components/ui/section-index";
 import { t } from "$lib/i18n";
 import { currentAnalyticsMonth } from "$lib/stores/analytics-period";
+import {
+	checkMemoryAttention,
+	memoryAttention,
+} from "$lib/stores/memory-attention";
 import SettingsAdminSystemPane from "../settings/_components/SettingsAdminSystemPane.svelte";
 import SettingsAdminCampaignsPane from "../settings/_components/SettingsAdminCampaignsPane.svelte";
 import SettingsSystemAnalytics, {
@@ -64,7 +68,8 @@ const items: SectionIndexItem[] = $derived([
 		id: systemAnchor(id),
 		label: $t(SYSTEM_PAGE_LABEL_KEY[id]),
 		group: $t("settings_systemTab"),
-		count: dirtyByPage[id],
+		// Memory holds no settings: its number is the accounts that need attention.
+		count: id === "memory" ? $memoryAttention || undefined : dirtyByPage[id],
 		testId: `admin-section-${systemAnchor(id)}`,
 	})),
 	{
@@ -87,6 +92,8 @@ const items: SectionIndexItem[] = $derived([
 		testId: `admin-section-${id}`,
 	})),
 ]);
+
+onMount(() => void checkMemoryAttention());
 
 function resetPaneScroll() {
 	scrollRoot?.scrollTo({ top: 0, behavior: "instant" });
