@@ -10,6 +10,7 @@ Browser-side API clients and session state management. Thin wrappers around `fet
 api/
   _utils.ts        - Shared internal helpers (e.g., _unwrapList for list responses)
   admin.ts         - Admin user management CRUD (list/create/update/delete/revoke-sessions)
+  admin-memory-health.ts - Administration's Memory page: the overview, one account, whether Hindsight answers, and the five actions
   auth.ts          - Login/logout calls
   http.ts          - Base fetch wrapper, error handling
   ask-questions.ts - Read a chat's "Ask me first" questions (the list the card and its folded line are drawn from); the answer is not here, it goes through `streamChat`'s `questionAnswer`
@@ -23,6 +24,8 @@ api/
   read-aloud.ts    - Read aloud's session routes: open a reading, cancel it, report the sentence playing, the two stream addresses
   settings.ts      - Settings, account, avatar, admin calls (re-exports from admin.ts)
 conversation-session.ts - Landing draft IDs, pending message replay
+repeated-read.ts - A read a page repeats on its own while it is open
+degraded-capabilities.ts - The notice on Home and in chat: its dismissals and words
 read-aloud/      - Read aloud in the browser: the speech script, the timeline, the reading machine and controller, the language detector (rules in its own AGENTS.md)
 ```
 
@@ -33,6 +36,8 @@ read-aloud/      - Read aloud in the browser: the speech script, the timeline, t
 | Auth flows | `api/auth.ts` |
 | HTTP errors, base fetch | `api/http.ts` |
 | Admin user management | `api/admin.ts` |
+| Administration's Memory page | `api/admin-memory-health.ts` |
+| A page that refreshes itself | `repeated-read.ts` |
 | The turn's gate, asked without a turn | `api/chat-turn.ts` |
 | A chat's "Ask me first" questions (read only) | `api/ask-questions.ts` |
 | Whether the server is up, draining, away behind the proxy or unreachable (an update in progress, or not) | `api/health.ts` |
@@ -101,6 +106,9 @@ Rules:
 - `src/lib/client/api/settings.ts` owns reusable settings/account/avatar/admin/analytics browser calls.
 - `src/lib/client/api/settings.ts` re-exports admin functions from `api/admin.ts` for backward compat; admin calls live in `api/admin.ts`
 - `conversation-session.ts` owns landing draft IDs, pending first-message replay, previous-conversation markers, draft cleanup rules, the Feature Guide's Try it hand-off (`home-composer-seed`: the example Home puts in its message box, stored once, taken once and dropped at sign-out; `src/lib/components/guide/AGENTS.md`, "Try it"), and the hold on a chat's words that a failed save must not lose (`DraftKeeper`: one per chat, module-level; "The Draft" in `src/lib/components/chat/AGENTS.md`).
+
+- `repeated-read.ts` (`createRepeatedRead`) is the one timer for a page that refreshes itself (the Memory page, Administration's Memory page). It plans the next read only after the last one ended, waits longer while nothing changes and plans nothing in a hidden tab. Such a read shows nothing while it runs: it never disables, dims or replaces what is on screen, and only what changed is redrawn (`tests/e2e/memory-refresh-still.spec.ts` measures it).
+- `degraded-capabilities.ts` keeps what an administrator dismissed on the notice in the session: `alfyai:degraded-capabilities:dismissed` (the set of tools) and `…:memory` (per kind of trouble, the count it was dismissed at, so one more shows it again).
 
 
 Do not:

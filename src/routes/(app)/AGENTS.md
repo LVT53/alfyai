@@ -42,7 +42,7 @@ Do not:
   - Route-local `_components/` and `*_helpers.ts` files are acceptable for chat render scaffolding and pure page-only transforms, but Normal Chat client turn runtime semantics should stay in the client runtime module.
 - [`src/routes/(app)/knowledge/+page.svelte`](knowledge/+page.svelte)
   - The primary column uses `SectionLayout` and the switch-mode `SectionIndex` for Documents and Memory. The hash selects the section and Back restores it. A narrow column opens the index as a sheet.
-  - The Memory section is `KnowledgeMemoryView`, which keeps every dialog and change for both of its layouts: the subject index (`MemorySubjectIndex`, layout C) once the account's labels are verified, today's list (`MemoryList`) until then. The server load decides which (`memoryLayout`, from `memory-profile/labels-verified.ts`) before the first paint.
+  - The Memory section is `KnowledgeMemoryView`, which keeps every dialog and change for both of its layouts: the subject index (`MemorySubjectIndex`, layout C) once the account's labels are verified, today's list (`MemoryList`) until then. The server load decides which (`memoryLayout`, from `memory-profile/labels-verified.ts`) before the first paint. It refreshes quietly while something is updating (`$lib/client/repeated-read.ts`): the controls, the open memory, the focus and the scroll position stay.
   - Upload, search, and document-management behavior lives inside the main library panel.
   - Also owns the knowledge-side working-document workspace shell and cross-route workspace handoff from global search.
   - It may contain page-local fetches for page-only actions, but shared browser API logic should still move to `src/lib/client/api/` if reused.
@@ -53,6 +53,7 @@ Do not:
   - Skills opens its dedicated manager from the Assistant section. Personal analytics lives in Your activity.
 - [`src/routes/(app)/admin/+page.svelte`](admin/+page.svelte)
   - Admin-only runtime configuration, Users, Campaigns, and system analytics. Its loader owns the admin configuration payload. `SectionLayout` holds the switch-mode `SectionIndex`, which selects panes by hash.
+  - `#memory` is the Memory page (`settings/_components/system/memory-health/`): it reads everything itself once opened, so the loader asks nothing for it, and refreshes quietly. Its menu item and the notice on Home and in chat read `stores/memory-attention.ts`.
   - Route-local `_components/`, `*_helpers.ts`, or `*.svelte.ts` files next to the page are acceptable when splitting page-only UI/controller logic without creating a new shared boundary.
 
 

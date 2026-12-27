@@ -33,6 +33,7 @@ SQLite persistence with Drizzle ORM. Schema definitions and connection bootstrap
 **Memory Tables:**
 - `task_states` - Project continuity, checkpoints, evidence links
 - `memory_events` - State change log (deadlines, preferences, supersession)
+- `memory_worker_lanes` - One row per account the Memory worker serves (which worker, its release, when last seen) and an administrator's pause; ids, times and booleans only. Migration `1777140000152`. One writer: `services/memory-profile/worker-lanes.ts`. Goes with the account; Clear Memory and Clear Workspace keep it
 - `memory_projects` / `memory_project_task_links` - Continuity buckets and task associations
 - `projects` - Project folders with durable sidebar order state; use direct project fields rather than a separate sidebar preferences table for first-party sidebar organization
 

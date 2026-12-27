@@ -506,7 +506,7 @@ test.describe("Admin system screen at phone width", () => {
 		await openAdministration(page);
 	});
 
-	for (const section of ["models", "diagnostics"]) {
+	for (const section of ["models", "memory", "diagnostics"]) {
 		test(`keeps the save bar and its buttons on screen on ${section}`, async ({
 			page,
 		}) => {

@@ -222,7 +222,29 @@ banner, so a green deploy with warnings is still worth reading to the bottom.
 the new process has taken up every account's Memory lane, and says how many are back. A worker that is
 switched off is a plain notice. Accounts still missing are named by id in the very last lines of the
 output. It never changes the exit code, restarts or rolls back anything: chat is healthy by then and
-Memory jobs wait safely.
+Memory jobs wait safely. It asks `GET /api/admin/memory-workers` with `ALFYAI_API_SIGNING_KEY` and is
+skipped, with a line saying so, without that key or on a release that has no such route.
+
+What to do when it warns:
+
+| The last lines say | Do |
+| --- | --- |
+| The worker has NOT come back for some accounts, or has not started | Look for `[MEMORY]` lines in `journalctl -u <service>`, and open Administration, Memory: an account the worker has not been seen on is marked there. A worker that is only late shows up by itself within a minute or two. If it does not, restart the app once no reply is running |
+| The app answering is another release | The service did not restart into this release. Check it as after any deploy |
+| The app refused the signing key, or did not answer | The check could not be made, which says nothing about Memory. Look at Administration, Memory instead |
+| Paused, so not checked | An administrator paused those accounts. Resume them in Administration when the reason is gone |
+
+**Nothing to attach again.** With the app's own worker on (`HINDSIGHT_WORKER_ENABLED=true`), the worker is
+the app: a deploy, a rollback or a crash restart brings it back for every account, new ones included, and
+no release has to be pinned anywhere. **Production does not run this way yet.** Until its workers are moved
+over (step P5 of `docs/superpowers/plans/2026-12-27-memory-native-only-plan.md`) the app's worker is
+switched off there, so the check prints its plain notice, and each account has a service unit of its own,
+installed on the server and pinned to one release. Those units stop at every deploy and have to be pinned
+to the new release by hand, as before. Never run them beside the app's worker after the move.
+
+**Switching the worker off in a hurry.** Use Administration ("Hindsight background processing"): it takes
+effect at once, and only new jobs are held, so a running one finishes. Clear that override afterwards.
+It beats the environment's value and would outlast the next deploy. For one account, use Pause instead.
 
 **Which copy of the script actually runs.** The deploy never checks out into the app-root working
 tree — it only does `git fetch` plus `git archive` — so the two environments pick up a change to the
