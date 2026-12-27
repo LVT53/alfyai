@@ -11,7 +11,7 @@ import {
 	type Payload,
 	refused,
 	valid,
-} from "./edited-memory.test-support";
+} from "./testing/edited-memory";
 
 /**
  * What publication does with a memory the person edited once Hindsight merges,

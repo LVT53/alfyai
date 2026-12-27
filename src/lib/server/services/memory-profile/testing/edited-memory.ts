@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { expect, vi } from "vitest";
-import type { EngineHarness } from "../jobs/testing/harness";
-import { withDatedNativeFacts } from "./curation.test-support";
+import type { EngineHarness } from "../../jobs/testing/harness";
+import { withDatedNativeFacts } from "../curation.test-support";
 
 /**
  * An account with one memory its person edited, against a fake Hindsight that
@@ -26,13 +26,13 @@ export const refused = { valid: false, issues: ["refused"] };
 export async function editedMemory(h: EngineHarness) {
 	const { db } = await import("$lib/server/db");
 	const s = await import("$lib/server/db/schema");
-	const rev = await import("./revisions");
-	const pub = await import("./publication");
-	const jobs = await import("./delivery-job");
-	const contracts = await import("./contracts");
-	const clientModule = await import("./hindsight-client");
+	const rev = await import("../revisions");
+	const pub = await import("../publication");
+	const jobs = await import("../delivery-job");
+	const contracts = await import("../contracts");
+	const clientModule = await import("../hindsight-client");
 	const config = await import("$lib/server/config-store");
-	const curation = await import("./curation");
+	const curation = await import("../curation");
 	vi.spyOn(config, "getConfig").mockReturnValue({
 		...config.getConfig(),
 		hindsightWorkerEnabled: true,
@@ -382,7 +382,7 @@ export async function editedMemory(h: EngineHarness) {
 			| { kind: "remove"; rowId: string }
 			| { kind: "edit"; rowId: string; text: string },
 	) => {
-		const actions = await import("./curation-actions");
+		const actions = await import("../curation-actions");
 		const generation = db.select().from(s.memoryBanks).get()?.generation;
 		const requestId = randomUUID();
 		const scope = { kind: "personal" as const };
@@ -462,9 +462,9 @@ export const keepsEverything = ({
 /** A chat whose messages reach Memory the way the app delivers them. */
 export async function editedMemoryChat(h: EngineHarness) {
 	const f = await editedMemory(h);
-	const chat = await import("./chat-delivery");
-	const { deleteMessages } = await import("../messages");
-	const jobs = await import("./delivery-job");
+	const chat = await import("../chat-delivery");
+	const { deleteMessages } = await import("../../messages");
+	const jobs = await import("../delivery-job");
 	f.db
 		.insert(f.s.memoryControlIntervals)
 		.values({

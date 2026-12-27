@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { bootEngine, type EngineHarness } from "../jobs/testing/harness";
-import { editedMemoryChat, LATE, NEWER } from "./edited-memory.test-support";
+import { editedMemoryChat, LATE, NEWER } from "./testing/edited-memory";
 
 /**
  * What publication promises, whatever Hindsight makes of a bank. Each seed is

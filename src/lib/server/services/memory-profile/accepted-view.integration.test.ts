@@ -11,7 +11,7 @@ import {
 	type Payload,
 	refused,
 	valid,
-} from "./edited-memory.test-support";
+} from "./testing/edited-memory";
 
 /**
  * What the page keeps when chats, resends, deletions and actions meet in the
