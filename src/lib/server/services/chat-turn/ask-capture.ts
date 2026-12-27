@@ -122,6 +122,11 @@ function toolResultParts(messages: readonly ModelMessage[]): ToolResultPart[] {
 	);
 }
 
+/** `Array.isArray` does not narrow the read-only arrays of the SDK's JSON type. */
+function isJsonArray(value: object): value is readonly unknown[] {
+	return Array.isArray(value);
+}
+
 export function capturedMemoryLookup(
 	messages: readonly ModelMessage[],
 	scope: "persona" | "past",
@@ -133,7 +138,7 @@ export function capturedMemoryLookup(
 		return (
 			!!value &&
 			typeof value === "object" &&
-			!Array.isArray(value) &&
+			!isJsonArray(value) &&
 			value.success === true &&
 			(scope === "past"
 				? value.mode === "history" || value.mode === "project"

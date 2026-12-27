@@ -1,13 +1,13 @@
-// What a turn does with a provider's odd reply, on AI SDK 6, through the real
-// engine and the real SDK. Written before the move to AI SDK 7
+// What a turn does with a provider's odd reply, through the real engine and the
+// real SDK. Written before the move to AI SDK 7
 // (docs/plans/ai-sdk-7-upgrade/implementation.md), where a trial upgrade passed
 // every unit test while a tool ran twice after a provider error.
 //
 // Every row is one line (see `line` in the helpers):
 //   requests primary+fallback | tool runs primary+fallback | end | answer | tool events
-// Every `v6` value is what happens today. A row with a D-number (section 3 of the
-// plan) changes on purpose; `v7` says what is expected then. The upgrade edits
-// those `v6` values only. Rows without a D-number must stay as they are.
+// `now` is what happens. A row with a D-number (section 3 of the plan) changed on
+// purpose with AI SDK 7: `v6` is what AI SDK 6 did and `why` says what changed.
+// Every other row is as it was on AI SDK 6.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as H from "./ai-sdk-boundary.test-helpers";
 
@@ -24,7 +24,7 @@ vi.mock("$lib/server/services/provider-models", () => ({
 	getProviderModel: (id: string) => H.providerModelsMock.getProviderModel(id),
 }));
 
-type Row = { v6: string; d?: string; v7?: string };
+type Row = { now: string; d?: string; v6?: string; why?: string };
 
 // ----- outcomes shared by many rows ----------------------------------------
 
@@ -40,15 +40,19 @@ const OLDER_TOOL_THEN_ANSWER =
 	"2+0 | 1+0 | finish:stop | primary second | call:c1 result:c1";
 const OLDER_PLAIN_TOOL_THEN_ANSWER =
 	"2+0 | 1+0 | finish:stop | primary second | ";
+/** The fallback is asked, is given the tools, and answers. */
+const FALLBACK_ANSWERS =
+	"1+2 | 0+1 | answered/natural_stop | fallback answer | call:fb-1 result:fb-1";
+const OLDER_FALLBACK_ANSWERS =
+	"1+2 | 1+0 | finish:stop | fallback answer | call:fb-1 result:fb-1";
 
-const V7 = {
-	complete: "the reply is complete as it stands: 1+0, answer 'half' (D1)",
-	olderStop: "the same, ending finish:stop (D1)",
-	lengthTool:
-		"the tool does not run (0+0), its row ends as failed, the turn still answers",
-	lost: "the fallback is asked (1+1 or more), as for any lost connection",
+const WHY = {
+	complete: "the reply is complete as it stands",
+	lengthTool: "the tool does not run; the turn still answers",
+	lost: "the fallback is asked, as for any lost connection",
 	lostTool:
-		"the tool does not run on the primary (0+…); the fallback is asked, with tools",
+		"the tool does not run on the primary; the fallback is asked, with tools",
+	notStarted: "the tool never starts, because the reply was never complete",
 };
 
 // ----- 1. finish reasons ----------------------------------------------------
@@ -65,54 +69,76 @@ type Reason = keyof typeof REASONS;
 
 const STREAMED: Record<string, { engine: Row; older: Row }> = {
 	"missing, text": {
-		engine: { v6: ASKED_AGAIN, d: "D1", v7: V7.complete },
-		older: {
-			v6: "1+0 | 0+0 | finish:other | half | ",
+		engine: {
+			now: "1+0 | 0+0 | answered/natural_stop | half | ",
 			d: "D1",
-			v7: V7.olderStop,
+			v6: ASKED_AGAIN,
+			why: WHY.complete,
+		},
+		older: {
+			now: "1+0 | 0+0 | finish:stop | half | ",
+			d: "D1",
+			v6: "1+0 | 0+0 | finish:other | half | ",
+			why: WHY.complete,
 		},
 	},
 	"missing, tool": {
-		engine: { v6: TOOL_THEN_ANSWER },
-		older: { v6: OLDER_TOOL_THEN_ANSWER },
+		engine: { now: TOOL_THEN_ANSWER },
+		older: { now: OLDER_TOOL_THEN_ANSWER },
 	},
 	"empty, text": {
-		engine: { v6: ASKED_AGAIN, d: "D1", v7: V7.complete },
-		older: {
-			v6: "1+0 | 0+0 | finish:other | half | ",
+		engine: {
+			now: "1+0 | 0+0 | answered/natural_stop | half | ",
 			d: "D1",
-			v7: V7.olderStop,
+			v6: ASKED_AGAIN,
+			why: WHY.complete,
+		},
+		older: {
+			now: "1+0 | 0+0 | finish:stop | half | ",
+			d: "D1",
+			v6: "1+0 | 0+0 | finish:other | half | ",
+			why: WHY.complete,
 		},
 	},
 	"empty, tool": {
-		engine: { v6: TOOL_THEN_ANSWER },
-		older: { v6: OLDER_TOOL_THEN_ANSWER },
+		engine: { now: TOOL_THEN_ANSWER },
+		older: { now: OLDER_TOOL_THEN_ANSWER },
 	},
 	"eos, text": {
-		engine: { v6: ASKED_AGAIN },
-		older: { v6: "1+0 | 0+0 | finish:other | half | " },
+		engine: { now: ASKED_AGAIN },
+		older: { now: "1+0 | 0+0 | finish:other | half | " },
 	},
 	"eos, tool": {
-		engine: { v6: TOOL_THEN_ANSWER },
-		older: { v6: OLDER_TOOL_THEN_ANSWER },
+		engine: { now: TOOL_THEN_ANSWER },
+		older: { now: OLDER_TOOL_THEN_ANSWER },
 	},
 	"length, text": {
-		engine: { v6: ASKED_AGAIN },
-		older: { v6: "1+0 | 0+0 | finish:length | half | " },
+		engine: { now: ASKED_AGAIN },
+		older: { now: "1+0 | 0+0 | finish:length | half | " },
 	},
 	"length, tool": {
-		engine: { v6: TOOL_THEN_ANSWER, d: "D4", v7: V7.lengthTool },
-		older: { v6: OLDER_TOOL_THEN_ANSWER, d: "D4", v7: V7.lengthTool },
+		engine: {
+			now: "2+0 | 0+0 | answered/natural_stop | primary second | call:c1 error:c1",
+			d: "D4",
+			v6: TOOL_THEN_ANSWER,
+			why: WHY.lengthTool,
+		},
+		older: {
+			now: "1+0 | 0+0 | finish:length |  | call:c1",
+			d: "D4",
+			v6: OLDER_TOOL_THEN_ANSWER,
+			why: WHY.lengthTool,
+		},
 	},
 };
 
 const WHOLE_TEXT = {
-	engine: { v6: ASKED_AGAIN },
-	older: { v6: "1+0 | 0+0 | finish:other | whole | " },
+	engine: { now: ASKED_AGAIN },
+	older: { now: "1+0 | 0+0 | finish:other | whole | " },
 };
 const WHOLE_TOOL = {
-	engine: { v6: PLAIN_TOOL_THEN_ANSWER },
-	older: { v6: OLDER_PLAIN_TOOL_THEN_ANSWER },
+	engine: { now: PLAIN_TOOL_THEN_ANSWER },
+	older: { now: OLDER_PLAIN_TOOL_THEN_ANSWER },
 };
 const WHOLE: Record<
 	`${Reason}, ${"text" | "tool"}`,
@@ -127,16 +153,30 @@ const WHOLE: Record<
 	"eos, text": WHOLE_TEXT,
 	"eos, tool": WHOLE_TOOL,
 	"length, text": {
-		engine: { v6: ASKED_AGAIN },
-		older: { v6: "1+0 | 0+0 | finish:length | whole | " },
+		engine: { now: ASKED_AGAIN },
+		older: { now: "1+0 | 0+0 | finish:length | whole | " },
 	},
 	"length, tool": {
-		engine: { v6: PLAIN_TOOL_THEN_ANSWER, d: "D4", v7: V7.lengthTool },
-		older: { v6: OLDER_PLAIN_TOOL_THEN_ANSWER, d: "D4", v7: V7.lengthTool },
+		engine: {
+			now: ASKED_AGAIN,
+			d: "D4",
+			v6: PLAIN_TOOL_THEN_ANSWER,
+			why: WHY.lengthTool,
+		},
+		older: {
+			now: "1+0 | 0+0 | finish:length |  | ",
+			d: "D4",
+			v6: OLDER_PLAIN_TOOL_THEN_ANSWER,
+			why: WHY.lengthTool,
+		},
 	},
 };
 
 // ----- 2. replies that close too early --------------------------------------
+
+// A whole reply that arrives and cannot be read (cut off, not JSON, an error
+// object) is no lost connection: the SDK names its own parse error as the cause,
+// so it is treated as it was on AI SDK 6.
 
 const cutBody = () =>
 	H.jsonResponse(H.wholeReply({ text: "half" }, "stop").slice(0, 60));
@@ -152,44 +192,74 @@ const CLOSED_EARLY: Array<{
 		name: "text, closed with no [DONE] and no reason",
 		transport: "streaming",
 		primary: H.wire([H.textChunk("half")]),
-		engine: { v6: ASKED_AGAIN, d: "D6", v7: V7.lost },
-		older: { v6: "1+0 | 0+0 | finish:other | half | ", d: "D6", v7: V7.lost },
+		engine: {
+			now: FALLBACK_ANSWERS,
+			d: "D6",
+			v6: ASKED_AGAIN,
+			why: WHY.lost,
+		},
+		older: {
+			now: "1+0 | 0+0 | error | half | ",
+			d: "D6",
+			v6: "1+0 | 0+0 | finish:other | half | ",
+			why: WHY.lost,
+		},
 	},
 	{
 		name: "tool, closed with no [DONE] and no reason",
 		transport: "streaming",
 		primary: H.wire([H.callChunk()]),
-		engine: { v6: TOOL_THEN_ANSWER, d: "D6", v7: V7.lostTool },
-		older: { v6: OLDER_TOOL_THEN_ANSWER, d: "D6", v7: V7.lostTool },
+		engine: {
+			now: "1+2 | 0+1 | answered/natural_stop | fallback answer | call:c1 error:c1 call:fb-1 result:fb-1",
+			d: "D6",
+			v6: TOOL_THEN_ANSWER,
+			why: WHY.lostTool,
+		},
+		older: {
+			now: "1+0 | 0+0 | error |  | call:c1",
+			d: "D6",
+			v6: OLDER_TOOL_THEN_ANSWER,
+			why: WHY.lostTool,
+		},
 	},
 	{
 		name: "a stream holding only [DONE]",
 		transport: "streaming",
 		primary: H.wire([H.DONE]),
-		engine: { v6: ASKED_AGAIN, d: "D6", v7: V7.lost },
-		older: { v6: "1+0 | 0+0 | finish:other |  | ", d: "D6", v7: V7.lost },
+		engine: {
+			now: FALLBACK_ANSWERS,
+			d: "D6",
+			v6: ASKED_AGAIN,
+			why: WHY.lost,
+		},
+		older: {
+			now: OLDER_FALLBACK_ANSWERS,
+			d: "D6",
+			v6: "1+0 | 0+0 | finish:other |  | ",
+			why: WHY.lost,
+		},
 	},
 	{
 		name: "a whole reply cut off midway",
 		transport: "plain",
 		primary: cutBody,
-		engine: { v6: ASKED_AGAIN, d: "D6", v7: V7.lost },
-		older: { v6: "1+0 | 0+0 | throws |  | ", d: "D6", v7: V7.lost },
+		engine: { now: ASKED_AGAIN },
+		older: { now: "1+0 | 0+0 | throws |  | " },
 	},
 	{
 		name: "a whole reply that is an error object",
 		transport: "plain",
 		primary: () =>
 			H.jsonResponse(JSON.stringify({ error: { message: "boom", code: 503 } })),
-		engine: { v6: ASKED_AGAIN, d: "D6", v7: V7.lost },
-		older: { v6: "1+0 | 0+0 | throws |  | ", d: "D6", v7: V7.lost },
+		engine: { now: ASKED_AGAIN },
+		older: { now: "1+0 | 0+0 | throws |  | " },
 	},
 	{
 		name: "a whole reply that is not JSON",
 		transport: "plain",
 		primary: () => H.jsonResponse("{oops"),
-		engine: { v6: ASKED_AGAIN, d: "D6", v7: V7.lost },
-		older: { v6: "1+0 | 0+0 | throws |  | ", d: "D6", v7: V7.lost },
+		engine: { now: ASKED_AGAIN },
+		older: { now: "1+0 | 0+0 | throws |  | " },
 	},
 ];
 
@@ -216,32 +286,76 @@ const TAILS = {
 	"a late tool_calls": [H.chunk({}, "tool_calls"), H.DONE],
 	"a late eos": [H.chunk({}, "eos"), H.DONE],
 };
-/** Every error with every tail ends the same way today. */
+/** An error the provider reports, as against a chunk the SDK cannot read. */
+const PROVIDER_ERRORS = new Set<string>(["503", "overloaded"]);
+
+/** The same for every tail, and whether the parts arrive at once or apart. */
 const AFTER_ERROR = {
-	tool: {
-		// All at once, the call is announced and its row is never closed.
+	/** After a call, a provider error: the fallback is asked. */
+	call: {
 		engineAtOnce: {
+			now: FALLBACK_ANSWERS,
+			d: "D2, D6",
+			// All at once, the call was announced and its row never closed.
 			v6: "2+0 | 1+0 | answered/natural_stop | primary second | call:c1",
-			d: "D2, D6",
-			v7: V7.lostTool,
+			why: WHY.lostTool,
 		},
-		engineSpaced: { v6: TOOL_THEN_ANSWER, d: "D2, D6", v7: V7.lostTool },
-		older: {
-			v6: "1+0 | 1+0 | error |  | call:c1",
+		engineSpaced: {
+			now: FALLBACK_ANSWERS,
 			d: "D2, D6",
-			v7: "the tool does not run (0+0); the fallback may be asked",
+			v6: TOOL_THEN_ANSWER,
+			why: WHY.lostTool,
+		},
+		olderAtOnce: {
+			now: OLDER_FALLBACK_ANSWERS,
+			d: "D2, D6",
+			v6: "1+0 | 1+0 | error |  | call:c1",
+			why: WHY.lostTool,
 		},
 		olderSpaced: {
-			v6: "1+0 | 1+0 | error |  | call:c1 result:c1",
+			now: OLDER_FALLBACK_ANSWERS,
 			d: "D2, D6",
-			v7: "the tool does not run (0+0); the fallback may be asked",
+			v6: "1+0 | 1+0 | error |  | call:c1 result:c1",
+			why: WHY.lostTool,
 		},
 	},
-	text: {
-		engine: { v6: ASKED_AGAIN, d: "D6", v7: V7.lost },
-		older: {
-			v6: "1+0 | 0+0 | error | half | ",
+	/** After a call, a chunk that cannot be read: the same provider, as before. */
+	callThenBadChunk: {
+		engineAtOnce: {
+			now: ASKED_AGAIN,
+			d: "D2, D3",
+			v6: "2+0 | 1+0 | answered/natural_stop | primary second | call:c1",
+			why: WHY.notStarted,
 		},
+		engineSpaced: {
+			now: ASKED_AGAIN,
+			d: "D2, D3",
+			v6: TOOL_THEN_ANSWER,
+			why: WHY.notStarted,
+		},
+		olderAtOnce: {
+			now: "1+0 | 0+0 | error |  | ",
+			d: "D2, D3",
+			v6: "1+0 | 1+0 | error |  | call:c1",
+			why: WHY.notStarted,
+		},
+		olderSpaced: {
+			now: "1+0 | 0+0 | error |  | ",
+			d: "D2, D3",
+			v6: "1+0 | 1+0 | error |  | call:c1 result:c1",
+			why: WHY.notStarted,
+		},
+	},
+	/** After text. */
+	text: {
+		engine: {
+			now: FALLBACK_ANSWERS,
+			d: "D6",
+			v6: ASKED_AGAIN,
+			why: WHY.lost,
+		},
+		engineBadChunk: { now: ASKED_AGAIN },
+		older: { now: "1+0 | 0+0 | error | half | " },
 	},
 };
 
@@ -264,7 +378,7 @@ async function check(
 	const seen = await PATHS[path](transport, { primary: [primary] }).observe();
 	// The one thing no version may do: run the tool for both providers, or twice.
 	expect(seen.ran[0] + seen.ran[1]).toBeLessThanOrEqual(1);
-	expect(H.line(seen), row.d ?? "must not change").toBe(row.v6);
+	expect(H.line(seen), row.d ?? "must not change").toBe(row.now);
 }
 
 describe.each(["engine", "older"] as const)("%s path", (path) => {
@@ -313,15 +427,10 @@ describe.each(["engine", "older"] as const)("%s path, an error", (path) => {
 	it.each(errorCases)(
 		"a call, then $error, then $tail, $gap ms apart",
 		async (c) => {
-			const rows = AFTER_ERROR.tool;
-			const row =
-				path === "engine"
-					? c.gap
-						? rows.engineSpaced
-						: rows.engineAtOnce
-					: c.gap
-						? rows.olderSpaced
-						: rows.older;
+			const rows = PROVIDER_ERRORS.has(c.error)
+				? AFTER_ERROR.call
+				: AFTER_ERROR.callThenBadChunk;
+			const row = rows[`${path}${c.gap ? "Spaced" : "AtOnce"}`];
 			await check(
 				path,
 				"streaming",
@@ -338,7 +447,11 @@ describe.each(["engine", "older"] as const)("%s path, an error", (path) => {
 				path,
 				"streaming",
 				H.wire([H.textChunk("half"), ERRORS[c.error], ...TAILS[c.tail]], c.gap),
-				AFTER_ERROR.text[path],
+				path === "older"
+					? AFTER_ERROR.text.older
+					: PROVIDER_ERRORS.has(c.error)
+						? AFTER_ERROR.text.engine
+						: AFTER_ERROR.text.engineBadChunk,
 			);
 		},
 	);

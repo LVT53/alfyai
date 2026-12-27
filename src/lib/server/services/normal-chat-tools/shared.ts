@@ -808,7 +808,7 @@ export async function executeToolWithEnvelope<
 >(params: {
 	toolName: string;
 	timeoutMs: number;
-	options: Pick<ToolExecutionOptions, "toolCallId" | "abortSignal">;
+	options: Pick<ToolExecutionOptions<unknown>, "toolCallId" | "abortSignal">;
 	recorder: ToolCallRecorder;
 	/**
 	 * The tool only reads, searches or fetches: running it again changes nothing

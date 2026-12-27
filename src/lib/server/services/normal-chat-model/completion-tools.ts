@@ -145,6 +145,8 @@ export function buildCompletionTools(context: {
 	priorExecutions: NormalChatExecution[];
 	workingDeadlineAt: number;
 	stopped(): boolean;
+	/** The engine has given this attempt up; a tool the SDK starts late must not run. */
+	attemptOver?(): boolean;
 	ledger(
 		callId: string,
 		toolName: string,
@@ -185,6 +187,7 @@ export function buildCompletionTools(context: {
 				...(original.execute
 					? {
 							execute: async (input, options) => {
+								if (context.attemptOver?.()) throw failure("transport_error");
 								const entry = ledger(options.toolCallId, name, input);
 								recordCall(entry);
 								if (

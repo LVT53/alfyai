@@ -461,6 +461,7 @@ export async function sendJsonControlMessageViaProvider(
 			topP: sampling.topP,
 			maxOutputTokens,
 			maxRetries: DEFAULT_MODEL_MAX_RETRIES,
+			include: { responseBody: true },
 			abortSignal: options.signal,
 			timeout: requestTimeoutMs,
 			providerOptions: buildProviderOptions({

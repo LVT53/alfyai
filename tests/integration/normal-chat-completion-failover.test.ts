@@ -520,32 +520,29 @@ describe("provider failover after a tool settled, while the next step was stream
 		});
 	});
 
-	it("keeps a tool that settled inside the failed step with its result, without that step's words", async () => {
+	// D3: a call is run once the model's message is complete, so one in a message
+	// that broke off never runs. No snapshot is published for a call that was only
+	// proposed, hence the timer.
+	it("never starts a call in the step that broke off, and closes on the settled step only", async () => {
 		const h = setup("streaming");
 		const wire = dyingWire({
 			reasoning: "REASONING-C",
 			text: "PARTIAL-C",
 			call: "lookup-2",
 		});
-		h.hooks.snapshot = (next) => {
-			if (
-				next.executions.some(
-					(e) => e.callId === "lookup-2" && e.state === "succeeded",
-				)
-			)
-				setTimeout(wire.die);
-		};
 		h.network.script(
 			PRIMARY,
 			(c) => respond(c.transport, { call: "lookup-1" }),
-			() => wire.response,
+			() => {
+				setTimeout(wire.die, 20);
+				return wire.response;
+			},
 		);
 		h.network.script(FALLBACK, (c) =>
 			respond(c.transport, { text: "fallback closing answer" }),
 		);
 		await h.run();
-		// Each call ran once, on the provider that proposed it; the fallback ran none.
-		expect(h.ran).toEqual({ primary: 2, fallback: 0 });
+		expect(h.ran).toEqual({ primary: 1, fallback: 0 });
 		expect(h.network.to(FALLBACK)).toHaveLength(1);
 		const closing = h.network.to(FALLBACK)[0];
 		expect(closing.body.tools).toBeUndefined();
@@ -558,42 +555,31 @@ describe("provider failover after a tool settled, while the next step was stream
 		const answered = messages
 			.filter((m) => m.role === "tool")
 			.map((m) => m.tool_call_id);
-		expect(called.sort()).toEqual(["lookup-1", "lookup-2"]);
-		expect(answered.sort()).toEqual(["lookup-1", "lookup-2"]);
+		expect(called).toEqual(["lookup-1"]);
+		expect(answered).toEqual(["lookup-1"]);
+		expect(h.answer).toBe("fallback closing answer");
 	});
 });
 
 describe("no failover while a tool is running or after an uncertain execution", () => {
-	it("streaming: the wire dies while the tool is still running; no fallback, no second run", async () => {
-		let release: () => void = () => {};
-		const running = new Promise<void>((resolve) => {
-			release = resolve;
-		});
-		const h = setup("streaming", {
-			primaryTool: async () => {
-				await running;
-				return { fact: "LATE" };
-			},
-		});
+	it("streaming: the wire dies before the message ends; the call never starts and the fallback is asked", async () => {
+		const h = setup("streaming");
 		const wire = dyingWire({ call: "lookup-1" });
-		h.hooks.snapshot = (next) => {
-			if (
-				next.executions.some(
-					(e) => e.callId === "lookup-1" && e.state === "dispatched",
-				)
-			)
-				setTimeout(wire.die);
-		};
-		h.network.script(PRIMARY, () => wire.response);
+		h.network.script(PRIMARY, () => {
+			setTimeout(wire.die, 20);
+			return wire.response;
+		});
 		h.network.script(FALLBACK, (c) =>
-			respond(c.transport, { text: "must not be asked" }),
+			respond(c.transport, { text: "fallback answer" }),
 		);
 		await h.run();
-		release();
-		expect(h.network.to(FALLBACK)).toHaveLength(0);
+		// D3: nothing ran, so the fallback answers, with tools to use.
+		expect(h.ran).toEqual({ primary: 0, fallback: 0 });
 		expect(h.network.to(PRIMARY)).toHaveLength(1);
-		expect(h.ran).toEqual({ primary: 1, fallback: 0 });
-		expect(h.completion).toMatchObject({ stopCause: "uncertain_execution" });
+		expect(h.network.to(FALLBACK)).toHaveLength(1);
+		expect(h.network.to(FALLBACK)[0].body.tools).toHaveLength(1);
+		expect(h.answer).toBe("fallback answer");
+		expect(h.completion).toMatchObject({ outcome: "answered" });
 	});
 
 	it.each(TRANSPORTS)(

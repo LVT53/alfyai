@@ -1,7 +1,8 @@
 // @always-run: tests/integration/fixtures/ai-sdk-v6-pause.json
 // A reply that paused on `ask_user` must resume after an SDK upgrade, and after
 // a rollback: the pause is stored with the SDK's message shapes inside
-// (continuation-codec.ts). None of these expectations changes with AI SDK 7.
+// (continuation-codec.ts). A pause made on AI SDK 6 reads back word for word; one
+// made on AI SDK 7 differs only in how the SDK words a failed call (D5).
 //
 // fixtures/ai-sdk-v6-pause.json is a pause made on AI SDK 6 (ai 6.0.193). It is
 // what `pauseOnDisk()` below returned there: the real engine and SDK ran the two
@@ -190,7 +191,17 @@ async function resume(stored: string, transport: Transport) {
 	return { answer, sent: messagesOf(network.calls[0].body) };
 }
 
-function expectTheWholePause(seen: Awaited<ReturnType<typeof resume>>) {
+/** What the model was told of the lookup that threw, by the SDK that paused. */
+const FAILED_LOOKUP = {
+	now: "Error: the lookup is not available",
+	// D5: AI SDK 6 sent the words as they were, and a pause it made keeps them.
+	v6: "the lookup is not available",
+};
+
+function expectTheWholePause(
+	seen: Awaited<ReturnType<typeof resume>>,
+	failedLookup: string,
+) {
 	expect(seen.answer).toBe("Planned.");
 	expect(seen.sent.map((m) => m.role)).toEqual([
 		"system",
@@ -214,7 +225,7 @@ function expectTheWholePause(seen: Awaited<ReturnType<typeof resume>>) {
 	});
 	expect(failed).toMatchObject({
 		tool_call_id: "look-1",
-		content: "the lookup is not available",
+		content: failedLookup,
 	});
 	expect(asked).toMatchObject({
 		content: "One thing before I plan it.",
@@ -227,7 +238,10 @@ function expectTheWholePause(seen: Awaited<ReturnType<typeof resume>>) {
 
 describe.each(TRANSPORTS)("a paused reply, %s", (transport) => {
 	it("is saved, loaded and carried on with everything it said and read", async () => {
-		expectTheWholePause(await resume(await pauseOnDisk(transport), transport));
+		expectTheWholePause(
+			await resume(await pauseOnDisk(transport), transport),
+			FAILED_LOOKUP.now,
+		);
 	});
 
 	it("made on AI SDK 6 is carried on", async () => {
@@ -239,6 +253,6 @@ describe.each(TRANSPORTS)("a paused reply, %s", (transport) => {
 				),
 			),
 		);
-		expectTheWholePause(await resume(stored, transport));
+		expectTheWholePause(await resume(stored, transport), FAILED_LOOKUP.v6);
 	});
 });

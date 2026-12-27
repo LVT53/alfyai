@@ -966,7 +966,7 @@ describe.each(transports)(
 				const expected = await (
 					tools(createToolCallRecorder())[toolName].execute as unknown as (
 						input: unknown,
-						options: ToolExecutionOptions,
+						options: ToolExecutionOptions<unknown>,
 					) => Promise<{ error: string }>
 				)(input, toolCallOptions("probe"));
 				expect(expected.error).toEqual(expect.any(String));

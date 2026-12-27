@@ -77,6 +77,26 @@ export function isAbortErrorCause(
 }
 
 /**
+ * A reply that broke off while it was being read. The SDK reports it as an
+ * `APICallError` with the reply's own 2xx status and the real failure as `cause`;
+ * the status says nothing about the failure, so the cause is what is classified.
+ * A 2xx reply that arrived whole and could not be parsed (an SDK error as the
+ * cause) is not one.
+ */
+export function unwrapBrokenReplyError(error: unknown): unknown {
+	if (
+		APICallError.isInstance(error) &&
+		error.statusCode !== undefined &&
+		error.statusCode >= 200 &&
+		error.statusCode < 300 &&
+		error.cause !== undefined &&
+		!AISDKError.isInstance(error.cause)
+	)
+		return error.cause;
+	return error;
+}
+
+/**
  * Structured HTTP status-code extraction, walking the `cause` chain. Shared
  * by every call site that previously re-implemented this lookup locally.
  */
@@ -176,6 +196,7 @@ const PREMATURE_COMPLETION_TERMS = [
 	"before usable assistant answer",
 	"stream ended unexpectedly",
 	"stream closed unexpectedly",
+	"stream ended without a finish reason",
 ];
 const AUTH_TERMS = [
 	"invalid api key",
@@ -201,7 +222,8 @@ function includesAny(message: string, terms: string[]): boolean {
  * technical terms is used only as a last resort for bare `Error(message)`
  * values that carry no other signal.
  */
-export function classifyErrorCause(error: unknown): ErrorCause {
+export function classifyErrorCause(thrown: unknown): ErrorCause {
+	const error = unwrapBrokenReplyError(thrown);
 	if (isAbortErrorCause(error)) return "abort";
 	if (isInvalidPromptErrorCause(error)) return "invalid_request";
 	if (isApiKeyErrorCause(error)) return "auth";

@@ -1,10 +1,11 @@
-import { InvalidPromptError, LoadAPIKeyError } from "ai";
+import { APICallError, InvalidPromptError, LoadAPIKeyError } from "ai";
 import { describe, expect, it } from "vitest";
 import {
 	classifyErrorCause,
 	isAbortErrorCause,
 	isRetryableErrorCause,
 	readErrorHttpStatus,
+	unwrapBrokenReplyError,
 } from "./error-cause";
 
 describe("classifyErrorCause", () => {
@@ -144,5 +145,39 @@ describe("isRetryableErrorCause", () => {
 		] as const) {
 			expect(isRetryableErrorCause(cause)).toBe(false);
 		}
+	});
+});
+
+describe("unwrapBrokenReplyError", () => {
+	// What AI SDK 7 throws when the connection breaks while a reply is being
+	// read: the reply's own 200 and the real failure as the cause.
+	const reply = (statusCode: number, cause?: unknown) =>
+		new APICallError({
+			message: "Failed to process successful response",
+			url: "https://provider.invalid/v1/chat/completions",
+			requestBodyValues: {},
+			statusCode,
+			cause,
+		});
+
+	it("classifies a broken reply by its cause, not by its 200", () => {
+		const cause = Object.assign(new Error("read ECONNRESET"), {
+			code: "ECONNRESET",
+		});
+		const broken = reply(200, cause);
+		expect(unwrapBrokenReplyError(broken)).toBe(cause);
+		expect(classifyErrorCause(broken)).toBe("network");
+		expect(isRetryableErrorCause(classifyErrorCause(broken))).toBe(true);
+	});
+
+	it("leaves a reply that could not be parsed, a refusal and a bare 200 as they are", () => {
+		const unreadable = reply(
+			200,
+			new InvalidPromptError({ prompt: [], message: "synthetic" }),
+		);
+		const refused = reply(503, new Error("synthetic"));
+		const bare = reply(200);
+		for (const error of [unreadable, refused, bare])
+			expect(unwrapBrokenReplyError(error)).toBe(error);
 	});
 });

@@ -1453,13 +1453,12 @@ async function runPlainNormalChatModelRunAttempt(
 		text: result.text || "",
 		finishReason: result.finishReason,
 		usage: {
-			// generateText's `usage` is already the LAST step's usage (its
-			// `totalUsage` is the all-steps sum), so the last-step input count
-			// is the same figure here; it is carried separately as its own
-			// field for the context usage ring to read directly.
-			...mapUsage(result.usage, result.providerMetadata),
-			...(typeof result.usage.inputTokens === "number"
-				? { lastStepInputTokens: result.usage.inputTokens }
+			// generateText's `usage` is the sum of all steps, which is what is
+			// billed. The context usage ring wants the size of the last prompt,
+			// so the last step's input count is carried as its own field.
+			...mapUsage(result.usage, result.finalStep.providerMetadata),
+			...(typeof result.finalStep.usage.inputTokens === "number"
+				? { lastStepInputTokens: result.finalStep.usage.inputTokens }
 				: {}),
 		},
 		model: modelMetadata(
@@ -2008,6 +2007,18 @@ async function* streamStreamingNormalChatModelRunAttempt(
 						rawError: part.error,
 					};
 					break;
+				case "abort": {
+					const reason: unknown = params.abortSignal?.reason;
+					yield {
+						type: "internal_error",
+						error:
+							reason === undefined
+								? (part.reason ?? "aborted")
+								: errorMessage(reason),
+						rawError: reason,
+					};
+					break;
+				}
 				default:
 					break;
 			}

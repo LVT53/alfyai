@@ -569,7 +569,11 @@ export async function completeStreamTurn(
 		);
 		enqueueChunk(
 			streamFinishEvent(
-				streamClosedWithoutFinish ? "error" : (upstreamFinishReason ?? "stop"),
+				streamClosedWithoutFinish
+					? "error"
+					: upstreamFinishReason === "interrupted"
+						? "other"
+						: (upstreamFinishReason ?? "stop"),
 			),
 		);
 		enqueueChunk(createUiMessageStreamDoneFrame());
@@ -1145,6 +1149,7 @@ function classifyCompletionFinishWarning(params: {
 		case "error":
 			return "provider_error";
 		case "other":
+		case "interrupted":
 			return "non_standard_finish";
 		default:
 			return null;

@@ -127,7 +127,7 @@ const GRANT = {
 
 function search(
 	recorder: ToolCallRecorder,
-	options: ToolExecutionOptions = toolCallOptions("call"),
+	options: ToolExecutionOptions<unknown> = toolCallOptions("call"),
 ) {
 	const tool = createResearchWebTool({
 		userId: "user-1",

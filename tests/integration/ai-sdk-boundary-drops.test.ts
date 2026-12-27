@@ -1,5 +1,5 @@
-// Dropped connections, stops and timeouts on AI SDK 6, through the real engine
-// and the real SDK. See ai-sdk-boundary-streams.test.ts for why these exist.
+// Dropped connections, stops and timeouts, through the real engine and the real
+// SDK. See ai-sdk-boundary-streams.test.ts for why these exist.
 //
 // The connection dies with the error shapes production sees (undici's
 // `terminated`, `ECONNRESET`, `socket hang up`), not a TimeoutError, which AI
@@ -7,9 +7,10 @@
 //
 // Every row is one line:
 //   requests primary+fallback | tool runs primary+fallback | end | answer | tool events
-// Every `v6` value is what happens today. A row with a D-number (section 3 of the
-// upgrade plan) changes on purpose; `v7` says what is expected then. Rows without
-// one must stay as they are.
+// `now` is what happens. A row with a D-number (section 3 of the upgrade plan,
+// docs/plans/ai-sdk-7-upgrade/implementation.md) changed on purpose with AI SDK
+// 7: `v6` is what AI SDK 6 did and `why` says what changed. Every other row is as
+// it was on AI SDK 6.
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { tool } from "ai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -39,10 +40,10 @@ vi.mock("$lib/server/services/provider-models", () => ({
 	getProviderModel: (id: string) => H.providerModelsMock.getProviderModel(id),
 }));
 
-type Row = { v6: string; d?: string; v7?: string };
+type Row = { now: string; d?: string; v6?: string; why?: string };
 
 const NO_TOOL_D3 =
-	"the tool never ran on the primary; the fallback answers with tools: 1+2 | 0+1";
+	"the tool never ran on the primary; the fallback answers with tools";
 
 // ----- streamed: the connection dies ----------------------------------------
 
@@ -50,31 +51,33 @@ const STREAMED_DROP = {
 	"before any output": {
 		parts: [] as string[],
 		engine: {
-			v6: "1+2 | 0+1 | answered/natural_stop | fallback answer | call:fb-1 result:fb-1",
+			now: "1+2 | 0+1 | answered/natural_stop | fallback answer | call:fb-1 result:fb-1",
 		} as Row,
 		// The older path hands the fallback the primary's tool, hence 1+0.
 		older: {
-			v6: "1+2 | 1+0 | finish:stop | fallback answer | call:fb-1 result:fb-1",
+			now: "1+2 | 1+0 | finish:stop | fallback answer | call:fb-1 result:fb-1",
 		} as Row,
 	},
 	"after text": {
 		parts: [H.textChunk("half")],
 		engine: {
-			v6: "1+2 | 0+1 | answered/natural_stop | fallback answer | call:fb-1 result:fb-1",
+			now: "1+2 | 0+1 | answered/natural_stop | fallback answer | call:fb-1 result:fb-1",
 		} as Row,
-		older: { v6: "1+0 | 0+0 | error | half | " } as Row,
+		older: { now: "1+0 | 0+0 | error | half | " } as Row,
 	},
 	"after a tool call": {
 		parts: [H.callChunk()],
 		engine: {
-			v6: "1+1 | 1+0 | answered/natural_stop | fallback answer | call:c1 result:c1",
+			now: "1+2 | 0+1 | answered/natural_stop | fallback answer | call:fb-1 result:fb-1",
 			d: "D3",
-			v7: NO_TOOL_D3,
+			v6: "1+1 | 1+0 | answered/natural_stop | fallback answer | call:c1 result:c1",
+			why: NO_TOOL_D3,
 		} as Row,
 		older: {
-			v6: "1+0 | 1+0 | error |  | call:c1 result:c1",
+			now: "1+2 | 1+0 | finish:stop | fallback answer | call:fb-1 result:fb-1",
 			d: "D3",
-			v7: "the tool never ran; the fallback is asked (1+2 | 1+0, its own call)",
+			v6: "1+0 | 1+0 | error |  | call:c1 result:c1",
+			why: "the tool never ran; the fallback is asked, and makes its own call",
 		} as Row,
 	},
 };
@@ -85,33 +88,45 @@ const WHOLE = H.wholeReply(
 	{ text: "half", call: { id: "c1", name: "lookup" } },
 	"stop",
 );
-const CUT_V7 = "the fallback is asked, as for any lost connection";
+const CUT = "the fallback is asked, as for any lost connection";
 
 const WHOLE_DROP = {
 	"before any reply": {
 		parts: null as string[] | null,
 		engine: {
-			v6: "1+2 | 0+1 | answered/natural_stop | fallback answer | ",
+			now: "1+2 | 0+1 | answered/natural_stop | fallback answer | ",
 		} as Row,
-		older: { v6: "1+2 | 1+0 | finish:stop | fallback answer | " } as Row,
+		older: { now: "1+2 | 1+0 | finish:stop | fallback answer | " } as Row,
 	},
 	"with the reply half read": {
 		parts: [WHOLE.slice(0, 60)],
 		engine: {
-			v6: "2+0 | 0+0 | answered/natural_stop | primary second | ",
+			now: "1+2 | 0+1 | answered/natural_stop | fallback answer | ",
 			d: "D6",
-			v7: CUT_V7,
+			v6: "2+0 | 0+0 | answered/natural_stop | primary second | ",
+			why: CUT,
 		} as Row,
-		older: { v6: "1+0 | 0+0 | throws |  | ", d: "D6", v7: CUT_V7 } as Row,
+		older: {
+			now: "1+2 | 1+0 | finish:stop | fallback answer | ",
+			d: "D6",
+			v6: "1+0 | 0+0 | throws |  | ",
+			why: CUT,
+		} as Row,
 	},
 	"with the call already received": {
 		parts: [WHOLE.slice(0, -40)],
 		engine: {
-			v6: "2+0 | 0+0 | answered/natural_stop | primary second | ",
+			now: "1+2 | 0+1 | answered/natural_stop | fallback answer | ",
 			d: "D6",
-			v7: CUT_V7,
+			v6: "2+0 | 0+0 | answered/natural_stop | primary second | ",
+			why: CUT,
 		} as Row,
-		older: { v6: "1+0 | 0+0 | throws |  | ", d: "D6", v7: CUT_V7 } as Row,
+		older: {
+			now: "1+2 | 1+0 | finish:stop | fallback answer | ",
+			d: "D6",
+			v6: "1+0 | 0+0 | throws |  | ",
+			why: CUT,
+		} as Row,
 	},
 };
 
@@ -132,7 +147,7 @@ const ENDINGS: Array<{
 		transport: "streaming",
 		parts: [H.textChunk("half")],
 		by: "stop",
-		row: { v6: "1+0 | 0+0 | stopped/user_stop |  | " },
+		row: { now: "1+0 | 0+0 | stopped/user_stop |  | " },
 	},
 	{
 		name: "a user stop",
@@ -140,7 +155,7 @@ const ENDINGS: Array<{
 		transport: "plain",
 		parts: [],
 		by: "stop",
-		row: { v6: "1+0 | 0+0 | stopped/user_stop |  | " },
+		row: { now: "1+0 | 0+0 | stopped/user_stop |  | " },
 	},
 	{
 		name: "an outside abort mid-text",
@@ -149,9 +164,10 @@ const ENDINGS: Array<{
 		parts: [H.textChunk("half")],
 		by: "stop",
 		row: {
-			v6: "1+0 | 0+0 | quiet | half | ",
+			now: "1+0 | 0+0 | error | half | ",
 			d: "D10",
-			v7: "an error event: end 'error', never quiet half-text",
+			v6: "1+0 | 0+0 | quiet | half | ",
+			why: "an error event, never quiet half-text",
 		},
 	},
 	{
@@ -160,7 +176,7 @@ const ENDINGS: Array<{
 		transport: "plain",
 		parts: [],
 		by: "stop",
-		row: { v6: "1+0 | 0+0 | throws |  | " },
+		row: { now: "1+0 | 0+0 | throws |  | " },
 	},
 	{
 		name: "a provider timeout mid-text",
@@ -168,7 +184,12 @@ const ENDINGS: Array<{
 		transport: "streaming",
 		parts: [H.textChunk("half")],
 		by: "timeout",
-		row: { v6: "1+0 | 0+0 | quiet | half | ", d: "D10", v7: "an error event" },
+		row: {
+			now: "1+0 | 0+0 | error | half | ",
+			d: "D10",
+			v6: "1+0 | 0+0 | quiet | half | ",
+			why: "an error event",
+		},
 	},
 	{
 		name: "a provider timeout before any output",
@@ -176,7 +197,12 @@ const ENDINGS: Array<{
 		transport: "streaming",
 		parts: [],
 		by: "timeout",
-		row: { v6: "1+0 | 0+0 | quiet |  | ", d: "D10", v7: "an error event" },
+		row: {
+			now: "1+0 | 0+0 | error |  | ",
+			d: "D10",
+			v6: "1+0 | 0+0 | quiet |  | ",
+			why: "an error event",
+		},
 	},
 	{
 		name: "a provider timeout after a tool call",
@@ -185,9 +211,10 @@ const ENDINGS: Array<{
 		parts: [H.callChunk()],
 		by: "timeout",
 		row: {
-			v6: "1+0 | 1+0 | quiet |  | call:c1 result:c1",
+			now: "1+0 | 0+0 | error |  | ",
 			d: "D10, D3",
-			v7: "the tool does not run; an error event",
+			v6: "1+0 | 1+0 | quiet |  | call:c1 result:c1",
+			why: "the tool does not run; an error event",
 		},
 	},
 	{
@@ -196,7 +223,7 @@ const ENDINGS: Array<{
 		transport: "plain",
 		parts: [],
 		by: "timeout",
-		row: { v6: "1+2 | 1+0 | finish:stop | fallback answer | " },
+		row: { now: "1+2 | 1+0 | finish:stop | fallback answer | " },
 	},
 ];
 
@@ -216,7 +243,7 @@ async function check(
 ) {
 	const seen = await PATHS[path](transport, options).observe();
 	expect(seen.ran[0] + seen.ran[1]).toBeLessThanOrEqual(1);
-	expect(H.line(seen), row.d ?? "must not change").toBe(row.v6);
+	expect(H.line(seen), row.d ?? "must not change").toBe(row.now);
 }
 
 describe.each(Object.entries(H.DROPS))("%s", (_shape, error) => {

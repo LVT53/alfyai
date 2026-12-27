@@ -331,10 +331,10 @@ describe("Task 2 opaque read-result grants", () => {
 
 	it("binds only the fresh exact options object while preserving every SDK field by identity", () => {
 		expect(bindReadResultGrant).toBeTypeOf("function");
-		const options: ToolExecutionOptions & { extension: object } = {
+		const options: ToolExecutionOptions<unknown> & { extension: object } = {
 			...toolCallOptions("call", {
 				abortSignal: new AbortController().signal,
-				experimental_context: Object.freeze({ unrelated: "preserved" }),
+				context: Object.freeze({ unrelated: "preserved" }),
 			}),
 			extension: {},
 		};

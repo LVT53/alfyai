@@ -4308,7 +4308,7 @@ describe("createNormalChatTools", () => {
 			const tool = tools[name] as unknown as {
 				execute: (
 					input: unknown,
-					options: ToolExecutionOptions,
+					options: ToolExecutionOptions<unknown>,
 				) => Promise<{ success: boolean; message: string }>;
 			};
 			const result = await tool.execute(input, toolCallOptions(`call-${name}`));
@@ -5340,7 +5340,7 @@ describe("createNormalChatTools", () => {
 				turnId: "turn-1",
 			});
 
-			const description = tools.image_search.description ?? "";
+			const description = (tools.image_search.description ?? "") as string;
 			expect(description).toContain("![alt text](url)");
 			expect(description).toContain("invisible");
 			// Guards against the description regressing back to the ~6-word
