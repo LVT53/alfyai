@@ -60,6 +60,29 @@ function messageOf(error: unknown): string {
 	return "The job failed.";
 }
 
+/** The SQLite result code of an error or of what caused it, and no other code. */
+function sqliteCodeOf(error: unknown): string | null {
+	for (const at of [error, (error as { cause?: unknown } | null)?.cause]) {
+		const code = (at as { code?: unknown } | null | undefined)?.code;
+		if (typeof code === "string" && /^SQLITE_[A-Z_]+$/.test(code)) return code;
+	}
+	return null;
+}
+
+/**
+ * An error as the log may show it: its class, and SQLite's code when it has one.
+ * Never the error itself: a failed write's message or parameters can carry the
+ * row it was writing, which is a person's text.
+ */
+function loggedError(error: unknown): { error: string; code?: string } {
+	const code = sqliteCodeOf(error);
+	return {
+		error:
+			error instanceof Error ? error.constructor.name || "Error" : typeof error,
+		...(code ? { code } : {}),
+	};
+}
+
 export interface RunAttemptOptions {
 	/** The worker id the claim was made under: the fencing token's second half. */
 	workerId: string;
@@ -81,7 +104,7 @@ export async function runAttempt(
 		console.error(`${kind.logPrefix} Attempt run failed`, {
 			jobId: claimed.row.id,
 			attemptId: claimed.attempt.id,
-			error,
+			...loggedError(error),
 		});
 	}
 }
@@ -175,7 +198,7 @@ async function run(
 				// the whole window the sweep takes the attempt anyway.
 				console.warn(`${prefix} Heartbeat write failed`, {
 					...identity,
-					error,
+					...loggedError(error),
 				});
 				if (Date.now() - lastBeatOkAtMs >= lease.staleAfterMs / 2) {
 					abort("lease-lost");
@@ -255,7 +278,10 @@ async function run(
 		return (...args: Args): Promise<Result> => {
 			const promise = work(...args);
 			promise.catch((error: unknown) => {
-				console.warn(`${prefix} ${what} failed`, { ...identity, error });
+				console.warn(`${prefix} ${what} failed`, {
+					...identity,
+					...loggedError(error),
+				});
 			});
 			return promise;
 		};
@@ -335,7 +361,7 @@ async function run(
 			} catch (settleError) {
 				console.error(`${prefix} Could not record a failed attempt`, {
 					...identity,
-					error: settleError,
+					...loggedError(settleError),
 				});
 			}
 		}
