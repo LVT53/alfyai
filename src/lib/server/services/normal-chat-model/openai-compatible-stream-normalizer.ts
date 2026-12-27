@@ -13,9 +13,7 @@ type ToolCallStreamState = {
 	id: string;
 	name?: string;
 	emitted: boolean;
-	argumentsText: string;
 	pendingArguments: string;
-	injectedParameterlessArguments: boolean;
 };
 
 const OMIT_SERVER_SENT_EVENT = Symbol("omit-server-sent-event");
@@ -208,13 +206,7 @@ function normalizeServerSentEvent(
 						},
 					]
 				: [];
-		return `${formatSyntheticServerSentEvents(
-			[
-				...createParameterlessToolCallArgumentChunks(undefined, state),
-				...missingFinish,
-			],
-			separator,
-		)}${rawEvent}`;
+		return `${formatSyntheticServerSentEvents(missingFinish, separator)}${rawEvent}`;
 	}
 	if (!payload) return rawEvent;
 
@@ -242,17 +234,10 @@ function normalizeServerSentEvent(
 	if (normalized === OMIT_SERVER_SENT_EVENT) {
 		return "";
 	}
-	const parameterlessArgumentEvents = formatSyntheticServerSentEvents(
-		createParameterlessToolCallArgumentChunks(
-			normalized === parsed ? parsed : normalized,
-			state,
-		),
-		separator,
-	);
-	if (normalized === parsed) return `${parameterlessArgumentEvents}${rawEvent}`;
+	if (normalized === parsed) return rawEvent;
 
 	lines[dataLineIndex] = `data: ${JSON.stringify(normalized)}`;
-	return `${parameterlessArgumentEvents}${lines.join(newline)}${separator}`;
+	return `${lines.join(newline)}${separator}`;
 }
 
 function normalizeChatCompletionChunk(
@@ -327,7 +312,6 @@ function normalizeChatCompletionChunkToolCalls(
 					const argumentsText =
 						toolCallState.pendingArguments + (argumentsDelta ?? "");
 					toolCallState.pendingArguments = "";
-					toolCallState.argumentsText += argumentsText;
 					toolCallState.emitted = true;
 					changed = true;
 					choiceChanged = true;
@@ -342,10 +326,6 @@ function normalizeChatCompletionChunkToolCalls(
 							},
 						},
 					];
-				}
-
-				if (argumentsDelta != null) {
-					toolCallState.argumentsText += argumentsDelta;
 				}
 
 				if (toolCall.id === toolCallState.id) return [toolCall];
@@ -468,64 +448,10 @@ function getToolCallState(
 	const created: ToolCallStreamState = {
 		id,
 		emitted: false,
-		argumentsText: "",
 		pendingArguments: "",
-		injectedParameterlessArguments: false,
 	};
 	state.toolCalls.set(stateKey, created);
 	return created;
-}
-
-function createParameterlessToolCallArgumentChunks(
-	value: unknown,
-	state: StreamNormalizerState,
-): unknown[] {
-	if (value !== undefined && !chunkFinishesToolCalls(value)) return [];
-
-	const choices = Array.from(state.toolCalls.entries()).flatMap(
-		([stateKey, toolCallState]) => {
-			if (
-				!toolCallState.emitted ||
-				!toolCallState.name ||
-				toolCallState.argumentsText.length > 0 ||
-				toolCallState.pendingArguments.length > 0 ||
-				toolCallState.injectedParameterlessArguments
-			) {
-				return [];
-			}
-
-			toolCallState.injectedParameterlessArguments = true;
-			toolCallState.argumentsText = "{}";
-			const [choiceIndex, toolCallIndex] = stateKey.split(":");
-			return [
-				{
-					index: numberFromIdPart(choiceIndex, 0),
-					delta: {
-						tool_calls: [
-							{
-								index: numberFromIdPart(toolCallIndex, 0),
-								id: toolCallState.id,
-								type: "function",
-								function: { arguments: "{}" },
-							},
-						],
-					},
-					finish_reason: null,
-				},
-			];
-		},
-	);
-
-	if (choices.length === 0) return [];
-	const base = isRecord(value) ? value : {};
-	return [{ ...base, choices }];
-}
-
-function chunkFinishesToolCalls(value: unknown): boolean {
-	if (!isRecord(value) || !Array.isArray(value.choices)) return false;
-	return value.choices.some(
-		(choice) => isRecord(choice) && choice.finish_reason === "tool_calls",
-	);
 }
 
 function formatSyntheticServerSentEvents(
@@ -535,12 +461,6 @@ function formatSyntheticServerSentEvents(
 	return chunks
 		.map((chunk) => `data: ${JSON.stringify(chunk)}${separator || "\n\n"}`)
 		.join("");
-}
-
-function numberFromIdPart(value: string | undefined, fallback: number): number {
-	if (value === undefined) return fallback;
-	const number = Number(value);
-	return Number.isFinite(number) ? number : fallback;
 }
 
 function idPart(value: unknown, fallback: number): string {
