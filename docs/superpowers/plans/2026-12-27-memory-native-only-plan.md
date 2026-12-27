@@ -112,7 +112,7 @@ If `main` gains a migration first, the orchestrator renumbers before merging.
 | 2 | T2 old and regrouped edits · T4 lanes · T5 dead jobs and status |
 | 3 | T7 self-repair · T8 Admin data · T9 deploy check |
 | 4 | T10 Admin page · T11 actions and tools |
-| 5 | T12 end-to-end, docs · then the two reviewers |
+| 5 | T12a mockups · T12 end-to-end, docs · then the two reviewers |
 
 ### T1. Keep the real error
 - **Owns:** all of `mp/delivery-runner.ts` in this wave; new `mp/delivery-errors.ts`; their tests.
@@ -229,6 +229,12 @@ If `main` gains a migration first, the orchestrator renumbers before merging.
   - *Upgrade banks:* one `provision` job per bank on the old configuration; refuses a bank whose account's labels are not verified for the current epoch.
 - **Tests:** a second press does nothing; retry reaches each kind of failure in `rootcause.md`; the Tester tool on an account with the Tester's exact state, never sent and sent.
 
+### T12a. Mockups show what was built (owner, 27 December; after T10 and T11)
+- **Rule for the whole plan:** a task that adds or changes a screen also updates the 3.0 design package (`docs/design/ui-refresh-2026-12/`), so later agents see the app as it is: the clickable mockup, its pictures in `shots/`, the words in `SPEC.md`, the lists in `README.md`. The owner approved T10's screens as built.
+- **Release 1:** Administration's Memory page, the account dialog and its confirmations (`mockups/prefs/`); the notice on Home and in chat (`mockups/notices/`, and `home/` if it draws the notice).
+- **Release 2:** T15 does the same for the Memory page and its dialogs, which the package does not draw today; T13 and T21 for settings they remove.
+- **Check:** `check-pages.mjs`, `verify.mjs`, and each new topic compared side by side with the real app.
+
 ### T12. End to end, words, docs
 - **Owns:** `tests/e2e/**` for these features, the affected `AGENTS.md` files, `docs/configuration.md`, `deploy/README.md`, `deploy/hindsight/README.md`, an ADR-0071 note.
 - **Do:** new `admin-memory-health.spec.ts` with a `@smoke` case; page lists in the existing admin specs; a status-line spec for the Memory page.
@@ -272,6 +278,7 @@ Every task runs its own unit tests, and `npm run check` must be clean at each me
 | Add: its own page, "Save changes" | A small dialog, "Add" |
 | Remove: its own page | A confirmation dialog |
 
+- *Mockups:* the Memory page and its dialogs join the 3.0 package in the same task (rule in T12a).
 - *Tests:* unsaved text, an entry changed meanwhile, and "we don't know if that saved" still work inside the dialog; a search link opens the entry over the list; both languages, light and dark, phone and desktop.
 
 **T16. Remove the old projection and the migration tools** (after T13)
