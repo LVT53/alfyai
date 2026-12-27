@@ -1,6 +1,13 @@
 import * as Sentry from "@sentry/sveltekit";
-import { generateText, isStepCount, jsonSchema, streamText, tool } from "ai";
-import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
+import {
+	generateText,
+	isStepCount,
+	jsonSchema,
+	simulateReadableStream,
+	streamText,
+	tool,
+} from "ai";
+import { MockLanguageModelV4 } from "ai/test";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withoutConversationTextIntegrations } from "./sentry-config";
 
