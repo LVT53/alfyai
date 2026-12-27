@@ -1101,7 +1101,9 @@ export async function runDependencyRepair(
 						...original,
 						context,
 						messageId: live.messageId,
-						createdAt: new Date(),
+						// By the clock of every other revision: the newest one is
+						// what a message sent again follows.
+						createdAt: undefined,
 						id: step.replacementId,
 						eventId: `${ownRepairPrefix}${original.id}${step.compensating ? ":restore" : ""}`,
 						predecessorSourceId: original.id,
