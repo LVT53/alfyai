@@ -113,6 +113,7 @@ describe("review D: server producer", () => {
 		// a realistic scope: segment id is a sha256 hex in production
 		const sha = "a".repeat(64);
 		const { output, result } = await run(model, {}, { turnId: sha }, sha);
+		if (!result.continuation) throw new Error("No continuation snapshot");
 		const json = JSON.stringify({
 			version: 1,
 			events: result.continuation.events,

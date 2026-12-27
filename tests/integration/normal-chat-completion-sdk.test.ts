@@ -7,6 +7,7 @@ import { MockLanguageModelV4 } from "ai/test";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { createModelCapabilitySet } from "$lib/model-capabilities";
+import type { ModelId } from "$lib/model-types";
 import type { PlainNormalChatModelRunResult } from "$lib/server/services/normal-chat-model";
 import {
 	type NormalChatContinuationSnapshot,
@@ -606,7 +607,7 @@ describe("installed SDK native shapes", () => {
 						...dependencies(failed),
 						fallback: async () => ({
 							provider: { ...provider, capabilities: seeing },
-							modelId: "native",
+							modelId: "native" as ModelId,
 							dependencies: dependencies(recovered),
 						}),
 					},
@@ -709,7 +710,7 @@ describe("installed SDK native shapes", () => {
 			);
 			expect(resumed.completion?.outcome).toBe("answered");
 			expect(resumedInputs.map(pixelCount)).toEqual([
-				closing === "stop" || first === "stop" ? 1 : 2,
+				[first, closing].includes("stop") ? 1 : 2,
 			]);
 			expect(pixelCount(resumed.continuation?.steps[0].inserts)).toBe(1);
 		},
@@ -1381,7 +1382,7 @@ describe("lossless closing admission", () => {
 			const lateEntry = {
 				label: "Late picture evidence",
 				images: [],
-				localOnly: true,
+				localOnly: true as const,
 				labelWithoutNames: "Late private evidence",
 			};
 			let queued = false;

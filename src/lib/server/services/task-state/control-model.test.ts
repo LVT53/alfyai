@@ -490,4 +490,46 @@ describe("requestStructuredControlModel", () => {
 
 		expect(result).toBeNull();
 	});
+
+	it.each([
+		[
+			"a reply that does not parse",
+			Object.assign(new Error("No object generated."), {
+				name: "AI_NoObjectGeneratedError",
+				text: "SYNTHETIC-MODEL-TEXT",
+				cause: new Error("Text: SYNTHETIC-MODEL-TEXT"),
+			}),
+			"AI_NoObjectGeneratedError",
+		],
+		[
+			"an HTTP error",
+			Object.assign(new Error("SYNTHETIC-MODEL-TEXT"), {
+				name: "APICallError",
+				statusCode: 503,
+				responseBody: "SYNTHETIC-MODEL-TEXT",
+			}),
+			"APICallError 503",
+		],
+	])("logs only the name and status of %s", async (_name, failure, logged) => {
+		mockGetConfig.mockReturnValue({
+			contextSummarizerUrl: "http://localhost:8080/v1",
+			contextSummarizerModel: "test-model",
+			contextSummarizerApiKey: "",
+		});
+		mockGenerateText.mockRejectedValueOnce(failure);
+		const log = vi.spyOn(console, "error").mockImplementation(() => {});
+		vi.spyOn(console, "warn").mockImplementation(() => {});
+
+		const { requestStructuredControlModel } = await import("./control-model");
+		await requestStructuredControlModel({
+			system: "Return JSON.",
+			user: "data",
+			maxTokens: 100,
+		});
+
+		expect(log.mock.calls).toEqual([
+			[`[TASK_STATE] Structured control model request failed: ${logged}`],
+		]);
+		vi.restoreAllMocks();
+	});
 });

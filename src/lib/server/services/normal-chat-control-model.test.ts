@@ -1015,4 +1015,91 @@ describe("Normal Chat JSON control model sender", () => {
 			}),
 		);
 	});
+
+	const cutOffText = '{"verdicts":[{"itemId":"synthetic","ver';
+	const schemaOptions = {
+		systemPrompt: "context-compression",
+		jsonSchema: {
+			name: "control_result",
+			schema: {
+				type: "object",
+				properties: { verdicts: { type: "array" } },
+				required: ["verdicts"],
+			},
+		},
+	};
+	const reply = (content: string, finishReason: string) =>
+		Response.json({
+			id: "chatcmpl-1",
+			model: "provider-returned-model",
+			choices: [
+				{
+					index: 0,
+					message: { role: "assistant", content },
+					finish_reason: finishReason,
+				},
+			],
+			usage: { prompt_tokens: 11, completion_tokens: 7, total_tokens: 18 },
+		});
+	const unsupportedSchema = () =>
+		Response.json(
+			{
+				error: {
+					message: "response_format json_schema is not supported",
+					type: "invalid_request_error",
+				},
+			},
+			{ status: 400 },
+		);
+
+	it.each([
+		["the first call", false],
+		["the JSON fallback call", true],
+	])(
+		"returns the text, body and usage of a reply cut off by the length limit on %s",
+		async (_name, viaFallback) => {
+			const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+				reply(cutOffText, "length"),
+			);
+			if (viaFallback)
+				fetch.mockImplementationOnce(async () => unsupportedSchema());
+
+			await expect(
+				sendJsonControlMessage("Return JSON", "model1", {
+					...schemaOptions,
+					fetch,
+				}),
+			).resolves.toEqual({
+				text: cutOffText,
+				rawResponse: expect.objectContaining({
+					model: "provider-returned-model",
+				}),
+				modelId: "model1",
+				modelDisplayName: "Model One",
+				usage: { promptTokens: 11, completionTokens: 7, totalTokens: 18 },
+			});
+			expect(fetch).toHaveBeenCalledTimes(viaFallback ? 2 : 1);
+		},
+	);
+
+	it.each([
+		["the first call", false],
+		["the JSON fallback call", true],
+	])(
+		"still throws for a finished reply that is not JSON on %s",
+		async (_name, viaFallback) => {
+			const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+				reply(cutOffText, "stop"),
+			);
+			if (viaFallback)
+				fetch.mockImplementationOnce(async () => unsupportedSchema());
+
+			await expect(
+				sendJsonControlMessage("Return JSON", "model1", {
+					...schemaOptions,
+					fetch,
+				}),
+			).rejects.toMatchObject({ name: "AI_NoObjectGeneratedError" });
+		},
+	);
 });

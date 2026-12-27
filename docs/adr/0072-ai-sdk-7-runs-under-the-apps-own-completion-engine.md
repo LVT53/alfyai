@@ -38,7 +38,7 @@ The app ran on `ai` 6.0.193. There is no 8.x, so 7.1 is the newest line, and mov
 | D3 | If the reply breaks after a tool call but before the message ends (a lost connection, an unreadable or rejected chunk), the tool never ran and no row appears. The turn can be recovered with tools still available. |
 | D4 | A tool call in a reply cut off by `length` does not run. In chat its row ends as failed, saying the step never started, and the turn still ends with an answer. |
 | D5 | The model reads a failed call as `Error: <message>`, and a call to a tool it was not offered as `AI_NoSuchToolError: …`. |
-| D6 | A stream that closes with neither `[DONE]` nor a reason, a provider error such as 503 or overloaded, a whole JSON reply cut off midway and a stream holding only `[DONE]` are lost connections: the fallback is asked, where the same provider used to be asked again or App and Atlas took a half reply as finished. On the older path a bare close after some output ends in an error. |
+| D6 | A stream that closes with neither `[DONE]` nor a reason, a provider error such as 503 or overloaded, a whole JSON reply whose connection drops midway and a stream holding only `[DONE]` are lost connections: the fallback is asked, where the same provider used to be asked again or App and Atlas took a half reply as finished. On the older path a bare close after some output ends in an error. |
 | D7 | The older path records the tokens of all steps of a run that uses tools (seen most in App checks), not only of the last. |
 | D8 | On the older path, a tool result the context guard shortened stays shortened in later steps. |
 | D9 | An `ask_user` card does not appear when its reply is cut off; the turn answers without asking. |

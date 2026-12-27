@@ -31,8 +31,8 @@ import {
 import { estimateTokenCount } from "$lib/utils/tokens";
 import { estimateHistoryMessagesTokens } from "../chat-turn/conversation-history";
 import { providerAllowsPersonalData } from "../connections/host-locality";
+import { CALL_NOT_STARTED_ERROR } from "../normal-chat-tools/call-not-started";
 import { boundedWebReadFailure } from "../normal-chat-tools/model-payload-budget";
-import { CALL_NOT_STARTED_ERROR } from "../normal-chat-tools/shared";
 import { stableStringify } from "../normal-chat-tools/stable-stringify";
 import {
 	providerCanSeeImages,
