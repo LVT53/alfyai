@@ -94,6 +94,9 @@ const EARLIER_PER_TURN = 3;
 /** The handle recall reads the database through, inside one transaction. */
 type RecallTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
+const shownFactIds = (row: { sourceFingerprintsJson: string }) =>
+	readAcknowledgedFacts(row.sourceFingerprintsJson).map(({ id }) => id);
+
 /** The searches recall runs on a bank: the message's, and the basics'. */
 type RecallList = "message" | "core";
 
@@ -303,18 +306,25 @@ export async function recallMemory(
 				answeredRankings.some((ranking) => ranking.length) &&
 				isStillActive(db)
 			) {
-				const { bridge, family, rerendered, shown } = db.transaction((tx) => {
-					const shown = readPublishedMemory(userId, bank.id, undefined, tx);
-					return {
-						bridge: curatedNativeRankKeys(tx, bank),
-						rerendered: publishedSupportRankKeys(tx, bank),
-						shown: new Map(shown.map((row) => [row.nativeId, row])),
-						family: approvedMigrationRankFamily(tx, userId, bank.id, shown),
-					};
-				});
+				const { bridge, edited, family, rerendered, shown } = db.transaction(
+					(tx) => {
+						const shown = readPublishedMemory(userId, bank.id, undefined, tx);
+						return {
+							edited: new Set(
+								shown.flatMap((row) =>
+									row.editActionId ? shownFactIds(row) : [],
+								),
+							),
+							bridge: curatedNativeRankKeys(tx, bank),
+							rerendered: publishedSupportRankKeys(tx, bank),
+							shown: new Map(shown.map((row) => [row.nativeId, row])),
+							family: approvedMigrationRankFamily(tx, userId, bank.id, shown),
+						};
+					},
+				);
 				// A rank that is a published row as it was published needs no
 				// confirmation; one that reaches a row only through its support
-				// (an Edit's result, or an observation Hindsight re-rendered) does.
+				// (a pinned statement, or an observation Hindsight re-rendered) does.
 				const exactlyShown = (rank: NativeMemory, key: string) => {
 					const row = shown.get(rank.id);
 					return (
@@ -333,6 +343,9 @@ export async function recallMemory(
 						ranking.some((rank) => {
 							const support = rank.source_memory_ids ?? [];
 							const key = nativeRankSupportKey(support);
+							// An edited memory is shown in its own words wherever one of
+							// its facts ranks: nothing of the rank itself is read.
+							if (support.some((id) => edited.has(id))) return false;
 							return (
 								support.some((id) => family?.ids.has(id)) ||
 								(key &&
@@ -396,9 +409,16 @@ export async function recallMemory(
 					: { kind: "project", projectId: bank.scopeKey.slice(8) };
 			if (search?.rankings.has("message")) answeredMessages.add(scope.kind);
 			// Only a row whose sources can be read is offered.
+			// An entry in the very words of an edited memory only repeats it.
+			const editedWords = new Set(
+				accepted.flatMap((row) => (row.editActionId ? [row.text] : [])),
+			);
 			const offerable = accepted.flatMap((row) => {
 				const ids: unknown = JSON.parse(row.sourceIdsJson);
-				return Array.isArray(ids) ? [{ row, ids }] : [];
+				return Array.isArray(ids) &&
+					(row.editActionId || !editedWords.has(row.text))
+					? [{ row, ids }]
+					: [];
 			});
 			// A bank whose every search failed offers every row in stored order.
 			const answered = search?.outcomes.includes("answered") ?? false;
@@ -518,28 +538,34 @@ export async function recallMemory(
 				bankWords ??= mentionBank(accepted.map((row) => row.text));
 				return mentions(text, bankWords);
 			};
-			// A row publication kept on the page (`acceptedView`) while Hindsight
-			// shows its facts in no observation, or in one left out: no rank can be
-			// the row itself. An observation that holds one of its facts gives it
-			// its place; without one, the message's own words do, just below the
-			// top places, and the basics list ends with it.
-			const kept = answered ? accepted.filter(isKeptRow) : [];
+			// An edited memory (`edited-cards.ts`) and a row publication kept on
+			// the page (`acceptedView`): Hindsight may show their facts in no
+			// observation, or in one left out, so a rank need not be the row. The
+			// best place of an observation that holds one of its facts is the
+			// row's; the others an edited memory was joined with come right behind
+			// it. Without one, the message's own words give a place, just below
+			// the top ones, and the basics list ends with it.
+			const kept = answered
+				? accepted.filter((row) => row.editActionId || isKeptRow(row))
+				: [];
 			const placeKept = (
 				order: Map<string, number>,
 				ranking: NativeMemory[],
 				list: RecallList,
 			) => {
 				for (const row of kept) {
-					if (order.has(row.nativeId)) continue;
-					const ids = new Set(
-						readAcknowledgedFacts(row.sourceFingerprintsJson).map(
-							(fact) => fact.id,
-						),
-					);
+					const known = order.get(row.nativeId);
+					if (known !== undefined && !row.editActionId) continue;
+					const ids = new Set(shownFactIds(row));
 					const place = ranking.findIndex((rank) =>
 						rank.source_memory_ids?.some((id) => ids.has(id)),
 					);
-					if (place >= 0) order.set(row.nativeId, place);
+					if (place >= 0)
+						order.set(
+							row.nativeId,
+							row.editActionId ? Math.min(place, known ?? place) : place + 0.5,
+						);
+					else if (known !== undefined) continue;
 					else if (list === "core") order.set(row.nativeId, ranking.length);
 					else if (mentioned(row.text))
 						order.set(row.nativeId, EARLIER_TOP_PLACES - 0.5);

@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { and, eq, inArray, isNotNull } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { db } from "$lib/server/db";
 import {
+	memoryActions,
 	memoryDeliveryJobs,
 	memorySourceRevisions,
 } from "$lib/server/db/schema";
@@ -10,6 +11,7 @@ import { chatToSetAside, repairedSourceId } from "./bank-repair-rules";
 import { neverSentAgain } from "./bank-repair-steps";
 import { NativeMemoryError } from "./contracts";
 import { BANK_REPAIR_WAITING } from "./delivery-policy";
+import { recordRefusedSourceEdit } from "./edited-resend";
 import type { HindsightClient } from "./hindsight-client";
 import { parseJsonRecord } from "./internal-json";
 import { retainEndRecorded } from "./revisions";
@@ -57,6 +59,22 @@ function changeUnderWay(tx: Tx, bankId: string) {
 				eq(memoryDeliveryJobs.status, "queued"),
 				isNotNull(memoryDeliveryJobs.startedAt),
 				isNotNull(memoryDeliveryJobs.errorCode),
+			),
+		)
+		.get();
+}
+
+/** Whether a changed message's edit of the version before it was planned in full and never ended. */
+function halfWrittenEdit(tx: Tx, sourceId: string) {
+	return !!tx
+		.select({ id: memoryActions.id })
+		.from(memoryActions)
+		.where(
+			and(
+				eq(memoryActions.requestId, sourceId),
+				eq(memoryActions.kind, "source_edit"),
+				sql`json_type(${memoryActions.intentJson}, '$.proposal') = 'array'`,
+				sql`json_extract(${memoryActions.intentJson}, '$.outcome') IS NULL`,
 			),
 		)
 		.get();
@@ -120,6 +138,10 @@ export async function runBankRepair(
 			prepareCheckpoint: (tx) => {
 				const current = chat(tx);
 				if (!current) return null;
+				// Its edit of an accepted message was half written: nobody will
+				// finish it, so it ends refused, and what it took away stays out.
+				if (halfWrittenEdit(tx, current.id))
+					recordRefusedSourceEdit(tx, current);
 				begun = {
 					operationId,
 					sentAs:

@@ -832,7 +832,7 @@ describe("what self-repair leaves alone", () => {
 		await nothing();
 	});
 
-	it("a chat whose own repair holds accepted chats, whose edit is half written, or that the person wrote: one try, then shown", async () => {
+	it("only a statement the person wrote: one try, then shown; a chat whose own repair holds others, or whose edit is half written, is set aside", async () => {
 		const f = await setup();
 		const kept: Record<string, Chat> = {
 			repair: await f.say("kayak is green", "2026-12-01T10:00:00Z"),
@@ -861,32 +861,49 @@ describe("what self-repair leaves alone", () => {
 				epoch: 0,
 				requestId: kept.edit.id,
 				kind: "source_edit",
-				intentJson: JSON.stringify({ proposal: [], facts: [], sourceIds: [] }),
+				intentJson: JSON.stringify({
+					request: {
+						kind: "edit",
+						requestId: randomUUID(),
+						ref: {
+							scope: { kind: "personal" },
+							generation: "none",
+							rowId: "earlier-version",
+						},
+						text: "oar is red",
+					},
+					before: "oar is blue",
+					proposal: [],
+					facts: [],
+					sourceIds: [],
+				}),
 			})
 			.run();
-		// Refused for its content or not makes no difference to them.
 		f.landed(kept.repair, "memory_dependency_check_rejected");
 		f.landed(kept.edit, "memory_preparation_failed");
 		f.landed(kept.own, "memory_preparation_failed");
-		const reopened: string[] = [];
-		for (let round = 0; round < 6; round++) {
-			const { step } = f.plan();
-			await f.coordinate();
-			if (step.do !== "reopen") continue;
-			reopened.push(...step.jobIds);
-			for (const id of step.jobIds)
-				f.setJob(id, {
-					status: "failed",
-					errorCode: "memory_preparation_failed",
-					completedAt: new Date(),
-				});
-		}
-		expect(reopened).toEqual([
-			kept.repair.jobId,
-			kept.edit.jobId,
-			kept.own.jobId,
-		]);
-		expect(f.repairs()).toEqual([]);
+		for (const { id } of [kept.edit, kept.own])
+			f.refuses.set(id, {
+				code: "memory_preparation_failed",
+				times: Number.POSITIVE_INFINITY,
+			});
+		await f.pass(20);
+		expect(
+			Object.values(kept).map(({ jobId }) => f.tries(jobId).tried),
+		).toEqual([0, 1, 1]);
+		const reopened = [kept.own.jobId];
+		for (const { id } of [kept.repair, kept.edit])
+			expect(f.source(id)?.nativeSubmitted).toBe(false);
+		// Its half-written edit ends as refused, so what it took away stays out.
+		expect(
+			JSON.parse(
+				f.db
+					.select()
+					.from(f.s.memoryActions)
+					.where(eq(f.s.memoryActions.id, "half-written"))
+					.get()?.intentJson ?? "{}",
+			),
+		).toMatchObject({ outcome: "rejected" });
 		expect(
 			f.rules
 				.readBankBlockers(h.userId)

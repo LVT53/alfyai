@@ -459,6 +459,60 @@ describe("one chat Hindsight cannot take", () => {
 	});
 });
 
+describe("the model that judges gives no answer", () => {
+	it.each(["memory_curation_unavailable", "memory_label_unavailable"])(
+		"%s for 30 hours while everybody else learns: tried ever more seldom, never set aside, learned after it",
+		async (code) => {
+			const f = await setup();
+			const said = f.neighbour();
+			const [asks, ...behind] = await oars(f, 4);
+			f.refuses.set(asks.id, { code, times: Number.POSITIVE_INFINITY });
+			for (let hour = 1; hour <= 30; hour++) {
+				// Learned without asking it anything, which says nothing about it.
+				await said(`canoe${hour} is blue`, "2026-12-03T10:00:00Z");
+				await until(f, START + hour * HOUR);
+			}
+			expect(f.repairs()).toEqual([]);
+			expect(f.hindsight.deleted).toEqual([]);
+			expect(f.tries(asks.jobId)).toMatchObject({ tried: 0, proven: 0 });
+			// Each quarter of an hour once the delay has grown.
+			expect(f.job(asks.jobId)?.attemptCount).toBeGreaterThan(30);
+			expect(f.job(asks.jobId)?.attemptCount).toBeLessThan(130);
+			for (const chat of behind)
+				expect(f.job(chat.jobId)?.attemptCount).toBeLessThan(130);
+			expect(f.plan().goesOn).toContain(asks.jobId);
+
+			f.refuses.clear();
+			await f.pass(20);
+			expect(accepted(f, asks, ...behind)).toEqual(Array(4).fill("accepted"));
+			everyRetainWasNew(f);
+		},
+		60_000,
+	);
+
+	it("goes on being asked though Hindsight failed the chat twice before", async () => {
+		const f = await setup();
+		const said = f.neighbour();
+		const chat = await f.say("kayak is green", "2026-12-01T10:00:00Z");
+		f.landed(chat, "memory_curation_unavailable", true);
+		f.setJob(chat.jobId, {
+			retryState: JSON.stringify({ waits: 3, repair: { proven: 2 } }),
+		});
+		await said("canoe is blue", "2026-12-03T10:00:00Z");
+		expect(f.plan().goesOn).toEqual([chat.jobId]);
+		await f.pass(20);
+		expect(accepted(f, chat)).toEqual(["accepted"]);
+	});
+
+	it("takes up a chat it kept from being sent at all", async () => {
+		const f = await setup();
+		const chat = await f.say("kayak is green", "2026-12-01T10:00:00Z");
+		f.failed(chat, "memory_label_unavailable", true);
+		await f.pass(20);
+		expect(accepted(f, chat)).toEqual(["accepted"]);
+	});
+});
+
 describe("a person's deletion", () => {
 	const jobsOf = (f: Fixture, kind: "cleanup" | "source_cleanup") =>
 		f.db

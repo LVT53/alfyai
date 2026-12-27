@@ -3189,7 +3189,7 @@ it.each([
 		const published = publication
 			.readPublishedMemory(h.userId, f.bank.id)
 			.map(({ text }) => text);
-		if (mode === "response lost" || mode === "unexpected links") {
+		if (mode === "unexpected links") {
 			expect(published).toEqual(expect.arrayContaining([oldName, green]));
 			expect(published).not.toContain(newName);
 			expect(

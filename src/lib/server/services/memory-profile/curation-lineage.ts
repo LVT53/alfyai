@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, or, sql } from "drizzle-orm";
 import {
 	memoryActions,
 	memoryBanks,
@@ -61,16 +61,6 @@ export function memorySaidAt(tx: Tx, source: Source): Date {
 			if (previous.explicitEditAt) return previous.explicitEditAt;
 		}
 	return source.explicitEditAt ?? source.assertedAt;
-}
-
-/** Whether a source is the message `id` held, sent again unchanged since. */
-export function repeatsSource(tx: Tx, source: Source, id: string): boolean {
-	if (!source.eventId.startsWith("message:")) return false;
-	for (const previous of memorySourcePredecessors(tx, source)) {
-		if (previous.textHash !== source.textHash) return false;
-		if (previous.id === id) return true;
-	}
-	return false;
 }
 
 /** Continue through exact withdrawals only while the intervening sources were never admitted. */
@@ -143,11 +133,16 @@ export function hasExactCarryOwner(
 	return false;
 }
 
-/** The accepted logical revision keeps the existing native document owners. */
+/**
+ * The accepted logical revision keeps the existing native document owners. One
+ * of them may be `staged` by the very publication that asks: an Edit or Remove
+ * takes its sources in anew.
+ */
 export function carriedMemorySources(
 	tx: Tx,
 	source: typeof memorySourceRevisions.$inferSelect,
 	bank: typeof memoryBanks.$inferSelect,
+	staged: ReadonlySet<string> = new Set(),
 ) {
 	const carry = parseJsonRecord(source.context).carriedSourceIds;
 	const edited =
@@ -185,7 +180,13 @@ export function carriedMemorySources(
 				eq(memorySourceRevisions.userId, source.userId),
 				eq(memorySourceRevisions.bankId, source.bankId),
 				eq(memorySourceRevisions.epoch, source.epoch),
-				eq(memorySourceRevisions.state, "accepted"),
+				or(
+					eq(memorySourceRevisions.state, "accepted"),
+					and(
+						eq(memorySourceRevisions.state, "staged"),
+						inArray(memorySourceRevisions.id, [...staged]),
+					),
+				),
 				inArray(memorySourceRevisions.id, ids),
 			),
 		)

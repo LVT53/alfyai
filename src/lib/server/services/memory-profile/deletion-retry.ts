@@ -5,10 +5,19 @@
 // which belongs to a tenant and outlives its account. Also while the person's
 // Memory is off or their lane is paused: nothing is learned by it.
 //
+// So is an Edit that ended half done, while the person has Memory on: until it
+// ends the bank learns nothing. It is still listed for an administrator
+// (`readBankBlockers`), whose Retry is sooner.
+//
+// An Edit and a Remove are taken up whatever they ended with, and not for ever
+// as they were meant: their tries are counted as a chat's are (`triesAfter`),
+// and once they are used up the job ends them another way
+// (`action-way-out.ts`).
+//
 // Not taken up: one whose own row is damaged, which no wait mends, and one that
 // must not delete any more (`stillToDelete`, `ownerReopenVerdict`).
 
-import { and, asc, eq, inArray, or } from "drizzle-orm";
+import { and, asc, eq, inArray, or, type SQL, sql } from "drizzle-orm";
 import { db } from "$lib/server/db";
 import {
 	memoryAccounts,
@@ -22,8 +31,9 @@ import type { Tx } from "../jobs/types";
 import { type MemoryQueue, reopenOwner } from "./bank-repair-steps";
 import { type OwnerVerdict, ownerReopenVerdict } from "./bank-retry-rules";
 import { errorClass } from "./delivery-errors";
-import { deliveryRetryStateOf } from "./delivery-policy";
-import { failedOutside } from "./hindsight-evidence";
+import { deliveryRetryStateOf, type RepairTries } from "./delivery-policy";
+import { failedOutside, hindsightWorkedSince } from "./hindsight-evidence";
+import { deliverRecorded } from "./learn-again";
 
 type Job = typeof memoryDeliveryJobs.$inferSelect;
 
@@ -36,50 +46,98 @@ export const WAITS_FOR_MEMORY: readonly string[] = [
 	"memory_dependency_repair_paused",
 ];
 
+/** What no other try can mend: the row itself cannot be read. */
+const DAMAGED: ReadonlySet<string> = new Set([
+	"memory_action_corrupt",
+	"memory_action_missing",
+]);
+
 /** Doubling from one minute, an hour at most. */
 function delayMs(times: number) {
 	return Math.min(60, 2 ** Math.min(times, 6)) * 60_000;
 }
 
 /**
- * When a failed deletion is tried again by itself, epoch ms; null when it is
- * not. A code Hindsight caused counts whatever it says of a retry: "not
- * retryable" is about the next seconds.
+ * When a failed deletion or action is tried again by itself, epoch ms; null when
+ * it is not. An action is, whatever it ended with. Of the others a code
+ * Hindsight caused counts whatever it says of a retry: "not retryable" is about
+ * the next seconds.
  */
 export function deletionRetryAt(
 	job: Pick<
 		Job,
-		"status" | "errorCode" | "retryable" | "completedAt" | "retryState"
+		"kind" | "status" | "errorCode" | "retryable" | "completedAt" | "retryState"
 	>,
 ): number | null {
 	if (
 		job.status !== "failed" ||
-		!(job.retryable || failedOutside(job.errorCode))
+		!(job.kind === "action"
+			? !DAMAGED.has(job.errorCode ?? "")
+			: job.retryable || failedOutside(job.errorCode))
 	)
 		return null;
-	const { outages } = deliveryRetryStateOf(job.retryState).repair;
-	return (job.completedAt?.getTime() ?? 0) + delayMs(outages);
+	const { outages, tried, proven } = deliveryRetryStateOf(
+		job.retryState,
+	).repair;
+	return (job.completedAt?.getTime() ?? 0) + delayMs(outages + tried + proven);
+}
+
+/**
+ * The tries of a job reopened now. An action's say when to stop doing it as it
+ * was meant (`wayOutIsDue`), so what failed it is told apart as for a chat: its
+ * own check, or Hindsight, which counts only once it is known to have worked
+ * since. A wait for Memory to be on says nothing about it.
+ */
+function triesAfter(
+	job: Pick<Job, "kind" | "errorCode" | "completedAt">,
+	before: Readonly<RepairTries>,
+	workedSince: number,
+): RepairTries {
+	if (job.kind === "action" && !WAITS_FOR_MEMORY.includes(job.errorCode ?? ""))
+		if (!failedOutside(job.errorCode))
+			return { ...before, tried: before.tried + 1 };
+		else if (workedSince > (job.completedAt?.getTime() ?? 0))
+			return { ...before, proven: before.proven + 1 };
+	return { ...before, outages: before.outages + 1 };
 }
 
 /** The deletions that ended unfinished, whoever's they are, the oldest first. */
 function failedDeletions(tx: Tx): Job[] {
+	return failedJobs(
+		tx,
+		or(
+			inArray(memoryDeliveryJobs.kind, ["cleanup", "source_cleanup"]),
+			and(
+				eq(memoryDeliveryJobs.kind, "action"),
+				eq(memoryActions.kind, "remove"),
+				eq(memoryActions.cleanupPending, true),
+			),
+		),
+	);
+}
+
+/** The Edits that ended half done, or half undone: `ownerReopenVerdict` says which hold their bank. */
+function failedEdits(tx: Tx): Job[] {
+	return failedJobs(
+		tx,
+		and(
+			eq(memoryDeliveryJobs.kind, "action"),
+			eq(memoryActions.kind, "edit"),
+			or(
+				eq(memoryActions.cleanupPending, true),
+				sql`json_extract(${memoryActions.intentJson}, '$.outcome') IS NULL`,
+				sql`json_extract(${memoryActions.intentJson}, '$.rollbackPending') = 1`,
+			),
+		),
+	);
+}
+
+function failedJobs(tx: Tx, which: SQL | undefined): Job[] {
 	return tx
 		.select({ job: memoryDeliveryJobs })
 		.from(memoryDeliveryJobs)
 		.leftJoin(memoryActions, eq(memoryActions.id, memoryDeliveryJobs.actionId))
-		.where(
-			and(
-				eq(memoryDeliveryJobs.status, "failed"),
-				or(
-					inArray(memoryDeliveryJobs.kind, ["cleanup", "source_cleanup"]),
-					and(
-						eq(memoryDeliveryJobs.kind, "action"),
-						eq(memoryActions.kind, "remove"),
-						eq(memoryActions.cleanupPending, true),
-					),
-				),
-			),
-		)
+		.where(and(eq(memoryDeliveryJobs.status, "failed"), which))
 		.orderBy(asc(memoryDeliveryJobs.createdAt), asc(memoryDeliveryJobs.id))
 		.all()
 		.map(({ job }) => job);
@@ -163,17 +221,30 @@ export function deletionsGoingOn(tx: Tx): string[] {
 }
 
 /**
- * The step on the worker's tick: takes up every unfinished deletion that is
- * due. Database reads and engine calls only, so it cannot hang; one deletion's
+ * The step on the worker's tick: takes up every unfinished deletion, and every
+ * half-done Edit, that is due, and queues what one of them left to be learned
+ * again. Database reads and engine calls only, so it cannot hang; one deletion's
  * error holds up no other.
  */
 export async function retryDeletions(queue: MemoryQueue): Promise<void> {
-	for (const { id } of db.transaction(failedDeletions)) {
+	try {
+		await deliverRecorded(queue.enqueue);
+	} catch (error) {
+		console.error("[MEMORY] Queueing what is learned again failed", {
+			error: errorClass(error),
+		});
+	}
+	const { jobs, workedSince } = db.transaction((tx) => ({
+		jobs: [...failedDeletions(tx), ...failedEdits(tx)],
+		workedSince: hindsightWorkedSince(tx),
+	}));
+	for (const job of jobs) {
+		const { id } = job;
 		try {
 			await reopenOwner(
 				queue,
 				(tx) => stillToDelete(tx, id),
-				(before) => ({ ...before, outages: before.outages + 1 }),
+				(before) => triesAfter(job, before, workedSince),
 			);
 		} catch (error) {
 			console.error("[MEMORY] Deletion retry failed", {

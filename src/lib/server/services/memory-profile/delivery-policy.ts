@@ -61,6 +61,9 @@ export const NATIVE_WAIT_CODES: Readonly<Record<string, NativeWaitKind>> = {
 	[BANK_REPAIR_WAITING]: "repair",
 };
 
+/** What a chat ends with whose own final check refused it. */
+export const REFUSED_BY_CHECK = "memory_dependency_check_rejected";
+
 /** The code of a try the engine took back because its worker was gone. */
 export const WORKER_LOST = "memory_worker_lost";
 
@@ -83,6 +86,11 @@ export interface RepairTries {
 	proven: number;
 	/** Reopened to test whether its bank learns again. */
 	tests: number;
+	/**
+	 * 1 once this release refused the chat for its content. The release before
+	 * it drops the mark, and refuses chats this one learns.
+	 */
+	judged: number;
 	/** Reopened as `proven` once more, because the try before it never sent the chat. */
 	idle?: number;
 }
@@ -92,6 +100,7 @@ export const NO_REPAIR_TRIES: Readonly<RepairTries> = {
 	outages: 0,
 	proven: 0,
 	tests: 0,
+	judged: 0,
 };
 
 /**
@@ -177,6 +186,7 @@ function repairTriesIn(value: unknown): RepairTries {
 		outages: attemptsIn(record.outages),
 		proven: attemptsIn(record.proven),
 		tests: attemptsIn(record.tests),
+		judged: attemptsIn(record.judged),
 		...(attemptsIn(record.idle) && { idle: attemptsIn(record.idle) }),
 	};
 }
@@ -303,7 +313,12 @@ export function decideMemoryDeliveryFailure(
 			delayMs: Math.min(60_000, 5_000 * counted),
 			state: nextRetryState(state, { waits: state.waits + 1, lost }),
 		};
-	const next = nextRetryState(state, { lost });
+	const next = nextRetryState(state, {
+		lost,
+		...(failure.code === REFUSED_BY_CHECK && {
+			repair: { ...state.repair, judged: 1 },
+		}),
+	});
 	return failure.retryable && counted < NATIVE_DELIVERY_ATTEMPT_LIMIT
 		? {
 				requeue: true,

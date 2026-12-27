@@ -7,6 +7,7 @@ interface Fact {
 	bankId: string;
 	document: string;
 	text: string;
+	at?: string;
 }
 interface Observation {
 	id: string;
@@ -79,6 +80,8 @@ export async function repairableAccount(h: EngineHarness) {
 		/** What it was sent, by document, until its DELETE: also when it found no fact, or failed. */
 		documents: new Map<string, { bankId: string; text: string }>(),
 		observations: [] as Observation[],
+		/** What an Edit or a Remove invalidated: it can be put back. */
+		archived: new Map<string, Fact>(),
 		operations: new Map([["rebuild", "completed"]]),
 		/** Every retain that reached Hindsight, in order. */
 		posted: [] as Array<{ operationId: string; document: string }>,
@@ -109,6 +112,7 @@ export async function repairableAccount(h: EngineHarness) {
 			bankId: string;
 			document?: string;
 			text: string;
+			saidAt?: string;
 			at: number;
 		}>,
 		/** Any request matching answers 500. */
@@ -150,10 +154,23 @@ export async function repairableAccount(h: EngineHarness) {
 			}),
 		];
 	};
-	const learn = (bankId: string, document: string, text: string) => {
+	const learn = (
+		bankId: string,
+		document: string,
+		said: string,
+		at?: string,
+	) => {
+		// Of an Edit typed on the page, the words after it.
+		const text = said.startsWith("{") ? JSON.parse(said).after : said;
 		hindsight.facts = hindsight.facts.filter((f) => f.document !== document);
 		if (!hindsight.silent.has(document))
-			hindsight.facts.push({ id: `fact-${++made}`, bankId, document, text });
+			hindsight.facts.push({
+				id: `fact-${++made}`,
+				bankId,
+				document,
+				text,
+				at,
+			});
 		observe(bankId);
 	};
 	const respond = async (
@@ -211,11 +228,12 @@ export async function repairableAccount(h: EngineHarness) {
 						bankId,
 						document: item.document_id,
 						text: item.content,
+						saidAt: item.timestamp,
 						at: Date.now(),
 					});
 				} else {
 					hindsight.operations.set(body.operation_id, "completed");
-					learn(bankId, item.document_id, item.content);
+					learn(bankId, item.document_id, item.content, item.timestamp);
 				}
 			}
 			return { operation_id: body.operation_id };
@@ -253,13 +271,39 @@ export async function repairableAccount(h: EngineHarness) {
 			const id = decodeURIComponent(path.split("/operations/")[1]);
 			return { status: hindsight.operations.get(id) ?? "not_found" };
 		}
+		const factId = /\/memories\/([^/?]+)$/.exec(path)?.[1] ?? "";
+		if (factId !== "list" && init?.method === "PATCH") {
+			const patch = JSON.parse(String(init.body));
+			const known = hindsight.facts.find(({ id }) => id === factId);
+			const kept = hindsight.archived.get(factId);
+			if (patch.state === "invalidated" && known) {
+				hindsight.archived.set(factId, known);
+				hindsight.facts = hindsight.facts.filter((f) => f !== known);
+			} else if (patch.state === "valid" && kept) {
+				hindsight.archived.delete(factId);
+				hindsight.facts.push(kept);
+			} else if (known && patch.text) known.text = patch.text;
+			observe(bankId);
+			return {};
+		}
+		if (hindsight.archived.has(factId)) {
+			const fact = hindsight.archived.get(factId);
+			return {
+				id: factId,
+				text: fact?.text,
+				document_id: fact?.document,
+				state: "invalidated",
+				type: "world",
+			};
+		}
 		if (path.includes("/memories/list")) {
 			if (hindsight.deleted.length) await hindsight.on.list?.();
 			const facts = hindsight.facts.filter((f) => f.bankId === bankId);
 			const items = [
-				...facts.map(({ id, text, document }) => ({
+				...facts.map(({ id, text, document, at }) => ({
 					id,
 					text,
+					...(at && { mentioned_at: at }),
 					fact_type: "world",
 					document_id: document,
 					consolidated_at: "2026-12-27T00:00:00Z",
@@ -342,17 +386,15 @@ export async function repairableAccount(h: EngineHarness) {
 	});
 	/** Chats whose own check fails after their facts landed: the code, and how often. */
 	const refuses = new Map<string, { code: string; times: number }>();
-	const check = runner.verifyNewAssertionCuration;
-	vi.spyOn(runner, "verifyNewAssertionCuration").mockImplementation(
-		async (...args) => {
-			const refusal = refuses.get(args[1]);
-			if (refusal && refusal.times > 0) {
-				refusal.times -= 1;
-				throw new contracts.NativeMemoryError(refusal.code, false);
-			}
-			return check(...args);
-		},
-	);
+	const check = runner.askAboutEdits;
+	vi.spyOn(runner, "askAboutEdits").mockImplementation(async (...args) => {
+		const refusal = args[1].flatMap((id) => refuses.get(id) ?? [])[0];
+		if (refusal && refusal.times > 0) {
+			refusal.times -= 1;
+			throw new contracts.NativeMemoryError(refusal.code, false);
+		}
+		return check(...args);
+	});
 
 	const epochOf = (bankId: string) =>
 		db
@@ -426,9 +468,21 @@ export async function repairableAccount(h: EngineHarness) {
 			.set(values)
 			.where(eq(s.memorySourceRevisions.id, id))
 			.run();
-	/** As an older release left it: failed for good, nothing about repair on it. */
-	const failed = (chat: Chat, code: string, retryable = false) =>
+	/**
+	 * Failed for good, nothing about repair on it. A chat refused for its
+	 * content is marked as this release marks it; with `judged` false, as the
+	 * release before it left it.
+	 */
+	const failed = (
+		chat: Chat,
+		code: string,
+		retryable = false,
+		judged = code === "memory_dependency_check_rejected",
+	) =>
 		setJob(chat.jobId, {
+			retryState: judged
+				? JSON.stringify({ waits: 1, repair: { judged: 1 } })
+				: null,
 			status: "failed",
 			errorCode: code,
 			retryable,
@@ -437,13 +491,18 @@ export async function repairableAccount(h: EngineHarness) {
 			completedAt: new Date(Date.now() - 600_000),
 		});
 	/** Sent, its facts in Hindsight, and its delivery failed. */
-	const landed = (chat: Chat, code: string, retryable = false) => {
+	const landed = (
+		chat: Chat,
+		code: string,
+		retryable = false,
+		judged?: boolean,
+	) => {
 		const row = source(chat.id);
 		if (!row?.nativeOperationId) throw new Error("no operation id");
 		hindsight.operations.set(row.nativeOperationId, "completed");
 		learn(row.bankId, chat.id, chat.text);
 		setSource(chat.id, { nativeSubmitted: true, nativeAcknowledged: true });
-		failed(chat, code, retryable);
+		failed(chat, code, retryable, judged);
 	};
 	const drain = () => h.engine.drain(jobs.memoryDeliveryJob);
 	/** The coordinator's part of the worker's tick, until it is done. */
@@ -542,7 +601,7 @@ export async function repairableAccount(h: EngineHarness) {
 		hindsight.hang = false;
 		for (const t of hindsight.taken.splice(0)) {
 			hindsight.operations.set(t.operationId, "completed");
-			if (t.document) learn(t.bankId, t.document, t.text);
+			if (t.document) learn(t.bankId, t.document, t.text, t.saidAt);
 		}
 	};
 	return {

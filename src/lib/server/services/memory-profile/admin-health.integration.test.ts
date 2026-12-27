@@ -97,6 +97,8 @@ interface JobSpec {
 	settled?: boolean;
 	/** A sent, unpublished note or replacement is held for it. */
 	holds?: "note" | "replacement";
+	/** A statement the person wrote themselves, moved from the old memory. */
+	authored?: boolean;
 	/** Seconds ago. */
 	said?: number;
 	made?: number;
@@ -226,7 +228,9 @@ function addJob(userId: string, job: JobSpec): string {
 						said: job.said,
 						context: job.resent
 							? JSON.stringify({ nativeRetainResentFrom: "operation" })
-							: "",
+							: job.authored
+								? JSON.stringify({ migrationAuthoredId: "synthetic" })
+								: "",
 					});
 	const actionId = kind === "action" ? `action-${id}` : null;
 	if (actionId)
@@ -262,11 +266,18 @@ function addJob(userId: string, job: JobSpec): string {
 		request_id: id,
 		error_code: job.code ?? null,
 		retry_state_json:
-			job.repairTry === undefined && job.outages === undefined
+			job.repairTry === undefined &&
+			job.outages === undefined &&
+			job.code !== REFUSED
 				? null
 				: JSON.stringify({
 						waits: 1,
-						repair: { tried: job.repairTry, outages: job.outages },
+						repair: {
+							tried: job.repairTry,
+							outages: job.outages,
+							// This release marks what it refused for its content.
+							judged: job.code === REFUSED ? 1 : 0,
+						},
 					}),
 		retryable: job.retryable ? 1 : 0,
 		cleanup_settled: job.settled ? 1 : 0,
@@ -318,6 +329,7 @@ async function shown(userId: string) {
 }
 
 const BLOCKED = "memory_bank_unpublished_facts";
+const REFUSED = "memory_dependency_check_rejected";
 const failedChat = (more: JobSpec = {}): JobSpec => ({
 	status: "failed",
 	code: "memory_candidate_unaccepted",
@@ -514,8 +526,8 @@ const CASES: Case[] = [
 		{ state: "needs_look", reason: "blocked_for_good", since: HOUR },
 	],
 	[
-		"a chat holding replacements that repair already tried again",
-		{ jobs: [failedChat({ holds: "replacement", repairTry: 1 })] },
+		"a statement the person wrote that repair already tried again",
+		{ jobs: [failedChat({ authored: true, repairTry: 1 })] },
 		{ state: "needs_look", reason: "blocked_for_good", since: 3 * HOUR },
 	],
 	[
@@ -1322,8 +1334,13 @@ describe("which actions apply", () => {
 			{},
 		],
 		[
-			"a chat that holds accepted ones",
+			"a chat whose own repair holds accepted ones",
 			{ jobs: [failedChat({ holds: "replacement" })] },
+			{ retry: 1, repair: 1 },
+		],
+		[
+			"a statement the person wrote",
+			{ jobs: [failedChat({ authored: true })] },
 			{ retry: 1 },
 		],
 		[

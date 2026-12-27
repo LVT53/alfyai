@@ -897,7 +897,7 @@ async function seedEditResult(mode: (typeof EDIT_RESULT_MODES)[number]) {
 	});
 }
 it.each(EDIT_RESULT_MODES)(
-	"uses only a unique currently admitted Edit result for replacement native ranks (%s)",
+	"recalls an edited memory in the person's words, whatever Hindsight made of its facts, until they are withdrawn (%s)",
 	async (mode) => {
 		await seedEditResult(mode);
 		const { recallMemory } = await import("./native");
@@ -906,24 +906,32 @@ it.each(EDIT_RESULT_MODES)(
 			query: "kayak",
 			tokenBudget: 500,
 		});
-		if (mode === "exact")
-			expect(result).toEqual([
-				expect.objectContaining({
-					ref: { scope: { kind: "personal" }, generation: "g", rowId: "n-b1" },
-					text: "Accepted purple kayak",
-					sources: [expect.objectContaining({ quote: "" })],
-				}),
-			]);
-		else expect(result).toEqual([]);
+		if (mode === "late revoke") {
+			expect(result).toEqual([]);
+			return;
+		}
+		// Nothing of the rank itself is read, so no snapshot has to confirm it.
+		expect(list).not.toHaveBeenCalled();
+		expect(result).toEqual([
+			expect.objectContaining({
+				ref: {
+					scope: { kind: "personal" },
+					...(mode === "new generation"
+						? { generation: "new", rowId: "different-new-id" }
+						: { generation: "g", rowId: "n-b1" }),
+				},
+				text: "Accepted purple kayak",
+				sources: [expect.objectContaining({ quote: "" })],
+			}),
+		]);
 	},
 );
 it("keeps the answered rankings when the evidence snapshot fails", async () => {
-	await seedEditResult("exact");
-	list.mockRejectedValue(new Error("offline"));
+	seedRerendered("snapshot fails");
 	const { recallMemory } = await import("./native");
 	const input = {
 		conversationId: "personal",
-		query: "kayak",
+		query: "sewing box",
 		tokenBudget: 500,
 	};
 	const tool = await recallMemory("u", input);
@@ -931,7 +939,7 @@ it("keeps the answered rankings when the evidence snapshot fails", async () => {
 	expect(turn.map(({ ref }) => ref.rowId).sort()).toEqual(
 		tool.map(({ ref }) => ref.rowId).sort(),
 	);
-	// As today: the unconfirmed Edit result is not offered, and the answered
+	// The unconfirmed re-rendered row is not offered, and the answered
 	// search keeps stored order out.
 	expect(tool).toEqual([]);
 });
@@ -1337,15 +1345,15 @@ it.each([
 ])(
 	"logs the evidence snapshot as $snapshot when $why",
 	async ({ snapshot, rows, arrange }) => {
-		// An Edit's result is ranked under a new id, so only the bank's live
-		// snapshot confirms it (the migrated accounts' path).
-		await seedEditResult("exact");
+		// A row Hindsight re-rendered is ranked under a new id, so only the
+		// bank's live snapshot confirms it.
+		seedRerendered("re-rendered");
 		await arrange();
 		const { recallMemory } = await import("./native");
 		const lines = await recallLines(() =>
 			recallMemory("u", {
 				conversationId: "personal",
-				query: "kayak",
+				query: "sewing box",
 				tokenBudget: 500,
 			}),
 		);
@@ -1357,7 +1365,7 @@ it.each([
 				rows,
 			}),
 		]);
-		expect(JSON.stringify(lines)).not.toContain("kayak");
+		expect(JSON.stringify(lines)).not.toContain("sewing");
 	},
 );
 it.each([false, true])(

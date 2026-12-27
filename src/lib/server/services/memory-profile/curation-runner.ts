@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, eq, inArray, or, sql } from "drizzle-orm";
 import { db } from "$lib/server/db";
 import {
 	memoryAccounts,
@@ -13,12 +13,19 @@ import {
 	users,
 } from "$lib/server/db/schema";
 import type { JobRunContext, Tx } from "../jobs/types";
+import { type AcknowledgedFact, factWords } from "./accepted-facts";
 import {
-	mentionsMemoryEntry,
-	mentionWords,
-} from "../memory-context/earlier-mention";
+	acceptedView,
+	type EditVerdicts,
+	editQuestionKey,
+	editQuestions,
+	overruledFact,
+	prepareNativeSnapshot,
+} from "./accepted-view";
+import { endStuckAction } from "./action-way-out";
 import { memoryAdmissionFor } from "./admission";
 import { ensureConfiguredBank } from "./bank-configuration";
+import { neverSentAgain } from "./bank-repair-steps";
 import {
 	EXPLICIT_EDIT_RETENTION_GUIDANCE,
 	NATIVE_DELIVERY_ATTEMPT_LIMIT,
@@ -28,16 +35,18 @@ import {
 	applyMemoryEdit,
 	type CurationModel,
 	checkMemoryEdit,
+	correctedBySavedMemory,
 	createCurationModel,
 	type EditedFact,
 	planMemoryEdit,
+	repeatsTakenAway,
+	replacesSavedMemory,
 } from "./curation";
 import {
 	type ActionIntentRecord,
 	parseActionIntent,
 	type ReplayCheck,
-	sourceEditChangedFacts,
-	sourceEditTakenFacts,
+	type sourceEditChangedFacts,
 } from "./curation-intent";
 import { memorySaidAt, readNativeCurationLineage } from "./curation-lineage";
 import { memoryDeliveryFailure } from "./delivery-errors";
@@ -47,21 +56,25 @@ import {
 	runDependencyRepair,
 } from "./dependency-repair";
 import {
+	editFacts,
+	isStoodFor,
+	replacementOf,
+	type ShownRow,
+	shownRows,
+} from "./edited-cards";
+import { RESEND_STANDS_ALONE, recordRefusedSourceEdit } from "./edited-resend";
+import {
 	type HindsightClient,
 	type NativeBinding,
 	NativeMemoryError,
 } from "./hindsight-client";
+import { judgeAway } from "./hindsight-evidence";
 import { parseJsonRecord } from "./internal-json";
 import {
-	type AcceptedEdit,
-	acceptedView,
 	admittedNativeFacts,
 	assertCurationPublication,
-	type CuratedChange,
-	curatedChangeProof,
 	excludedNativeEvidence,
-	type NewAssertionReview,
-	prepareNativeSnapshot,
+	neverPublished,
 	publishedEditResult,
 	publishedRowsForGeneration,
 	publishNativeSnapshot,
@@ -155,6 +168,31 @@ function assertComparisonSourcesCurrent(
 		throw new NativeMemoryError("memory_dependency_source_changed", true);
 }
 
+/**
+ * What publication would leave out (`unpublishableEvidence`), read before the
+ * sources it takes in are recorded as such: a message sent again carries its
+ * withdrawn owners' facts.
+ */
+function evidenceLeftOut(
+	tx: Tx,
+	ctx: Context,
+	bank: typeof memoryBanks.$inferSelect,
+	sourceIds: ReadonlySet<string>,
+) {
+	const actionId = ctx.row.actionId ?? undefined;
+	const excluded = unpublishableEvidence(tx, bank, actionId);
+	const refused = excludedNativeEvidence(tx, bank, actionId).sourceIds;
+	for (const id of sourceIds)
+		if (!refused.has(id)) excluded.sourceIds.delete(id);
+	return excluded;
+}
+
+/** The facts a row states: under a card also those its words say besides its own. */
+const statedFacts = (row: ShownRow) => [
+	...readAcknowledgedFacts(row.sourceFingerprintsJson),
+	...(row.covered ?? []),
+];
+
 async function checkCandidate(
 	ctx: Context,
 	candidate: CandidateCheck,
@@ -180,21 +218,36 @@ async function checkCandidate(
 	// The checker judges exactly what publication would show: an item a
 	// refused Remove or a held source left out is not part of the candidate,
 	// and another edited memory Hindsight stopped citing still is.
-	const { bank, memories, prepared, leftOut } = db.transaction((tx) => {
+	const {
+		bank,
+		memories,
+		prepared,
+		kept,
+		leftOut,
+		cardRows,
+		pending,
+		previousRows,
+	} = db.transaction((tx) => {
 		const bank = actionFence(tx, ctx);
-		const excluded = unpublishableEvidence(
-			tx,
-			bank,
-			ctx.row.actionId ?? undefined,
-		);
-		// A message sent again unchanged carries its withdrawn owners' facts.
-		const refused = excludedNativeEvidence(
-			tx,
-			bank,
-			ctx.row.actionId ?? undefined,
-		).sourceIds;
-		for (const id of sourceIds)
-			if (!refused.has(id)) excluded.sourceIds.delete(id);
+		const action = ctx.row.actionId
+			? tx
+					.select()
+					.from(memoryActions)
+					.where(eq(memoryActions.id, ctx.row.actionId))
+					.get()
+			: undefined;
+		// The Edit being judged. Putting one back judges the page without it.
+		const pending =
+			action?.kind === "edit" && !edit.restorePrevious
+				? {
+						actionId: action.id,
+						intent: parseActionIntent(action.intentJson),
+					}
+				: undefined;
+		const excluded = evidenceLeftOut(tx, ctx, bank, sourceIds);
+		if (edit.restorePrevious)
+			for (const id of neverPublished(tx, bank, [...sourceIds]))
+				excluded.sourceIds.add(id);
 		// What publication leaves out was taken away, or is no longer the
 		// person's: its words never go to the model as something to preserve.
 		const leftOut = new Set(excluded.factIds);
@@ -203,11 +256,19 @@ async function checkCandidate(
 		return {
 			bank,
 			leftOut,
+			pending,
+			// The page as it reads now, with the rows a withdrawal hides.
+			previousRows: bank.generation
+				? shownRows(tx, bank, bank.generation).rows
+				: [],
 			...acceptedView(tx, bank, candidate.memories, {
 				excluded,
 				stagedSourceIds: sourceIds,
-				// Putting an edit back changes nothing: what was shown stays so.
-				stagedChecked: !edit.restorePrevious,
+				pending,
+				rewritten: pending && {
+					sourceIds: new Set(pending.intent.sourceIds),
+					lostFactIds: new Set(pending.intent.lostFactIds),
+				},
 			}),
 		};
 	});
@@ -225,18 +286,6 @@ async function checkCandidate(
 		...originalFacts.map((f) => f.id),
 		...proposedFacts.map((f) => f.id),
 	]);
-	const previousRows = bank.generation
-		? db
-				.select()
-				.from(memoryPublishedRows)
-				.where(
-					and(
-						eq(memoryPublishedRows.bankId, bank.id),
-						eq(memoryPublishedRows.generation, bank.generation),
-					),
-				)
-				.all()
-		: [];
 	const previousById = new Map(previousRows.map((row) => [row.nativeId, row]));
 	const raw = new Map(
 		memories
@@ -244,21 +293,43 @@ async function checkCandidate(
 			.map((m) => [m.id, m.text]),
 	);
 	const changedRows = new Set<string>();
+	const onPage = new Set(
+		previousRows.flatMap((row) => statedFacts(row).map(({ id }) => id)),
+	);
 	const observations = memories.flatMap((row) => {
 		if (row.fact_type !== "observation") return [];
 		const previous = previousById.get(row.id);
-		const ids = row.source_memory_ids ?? [];
-		const text = prepared.get(row.id) ?? row.text;
-		const fingerprints = previous
-			? readAcknowledgedFacts(previous.sourceFingerprintsJson)
-			: [];
+		const card = cardRows.get(row.id);
+		const ids = [
+			...new Set([
+				...(row.source_memory_ids ?? []),
+				...(card?.covered.map(({ id }) => id) ?? []),
+			]),
+		];
+		// An accepted fact that was on no line and gets its own is not news of
+		// this delivery's.
+		if (
+			kept.has(row.id) &&
+			!card &&
+			!ids.some((id) => affected.has(id) || onPage.has(id))
+		)
+			return [];
+		// An edited memory reads as its Edit says it. The one judged now shows
+		// Hindsight's wording of it, which its row keeps (`acceptedView`).
+		const text =
+			card && card.action.id !== pending?.actionId
+				? card.words
+				: (prepared.get(row.id) ?? row.text);
+		const nativeText = card ? text : row.text;
+		const fingerprints = previous ? statedFacts(previous) : [];
 		const changed =
 			!previous ||
 			previous.text !== text ||
-			previous.nativeText !== row.text ||
+			previous.nativeText !== nativeText ||
 			fingerprints.length !== ids.length ||
 			fingerprints.some(
-				(fact) => !ids.includes(fact.id) || raw.get(fact.id) !== fact.text,
+				(fact) =>
+					!ids.includes(fact.id) || (raw.get(fact.id) !== fact.text && !card),
 			);
 		if (changed) changedRows.add(row.id);
 		if (!changed && !ids.some((id) => affected.has(id))) return [];
@@ -270,7 +341,7 @@ async function checkCandidate(
 			.map((row) => row.id),
 	);
 	const compared = previousRows.flatMap((row) => {
-		const facts = readAcknowledgedFacts(row.sourceFingerprintsJson);
+		const facts = statedFacts(row);
 		const ids = facts.map((fact) => fact.id);
 		if (
 			!changedRows.has(row.nativeId) &&
@@ -506,12 +577,29 @@ async function saveIntents(
 			actionFence(tx, ctx);
 			for (const { actionId, intent } of intents)
 				tx.update(memoryActions)
-					.set({ intentJson: JSON.stringify(intent) })
+					.set({ intentJson: withEditRecord(tx, actionId, intent) })
 					.where(eq(memoryActions.id, actionId))
 					.run();
 		}))
 	)
 		throw new NativeMemoryError("memory_cancelled", false);
+}
+
+/** An intent to save, with what became of its Edit since it was read (`edited-cards.ts`). */
+function withEditRecord(tx: Tx, actionId: string, intent: ActionIntentRecord) {
+	const now = parseActionIntent(
+		tx
+			.select({ intentJson: memoryActions.intentJson })
+			.from(memoryActions)
+			.where(eq(memoryActions.id, actionId))
+			.get()?.intentJson ?? null,
+	);
+	return JSON.stringify({
+		...intent,
+		...(now.ended && { ended: now.ended }),
+		...(now.overruledFacts && { overruledFacts: now.overruledFacts }),
+		...(now.cardGeneration && { cardGeneration: now.cardGeneration }),
+	} satisfies ActionIntentRecord);
 }
 
 /**
@@ -731,14 +819,27 @@ function acceptedUpdates(
 	memories: NativeMemory[],
 	actionId: string,
 	originals: ActionIntentRecord["facts"],
+	/** Facts Hindsight had already lost that this action has nothing to do with. */
+	lostFactIds: ReadonlySet<string> = new Set(),
+	/**
+	 * An earlier Edit done again on a message learned anew: the publication is
+	 * told of that message only, and the other chats the entry came from would
+	 * stay staged, off the page for good.
+	 */
+	again = false,
 ) {
 	actionFence(tx, ctx);
 	for (const source of sourcesFor(ctx.row.bankId, sourceIds)) {
-		const facts = memories
-			.filter(
-				(m) => m.fact_type !== "observation" && m.document_id === source.id,
-			)
-			.map((m) => ({ id: m.id, text: m.text }));
+		const facts = [
+			...memories
+				.filter(
+					(m) => m.fact_type !== "observation" && m.document_id === source.id,
+				)
+				.map((m) => ({ id: m.id, text: m.text })),
+			...readAcknowledgedFacts(source.acknowledgedFactsJson).filter(({ id }) =>
+				lostFactIds.has(id),
+			),
+		];
 		// Exact old-text revocation survives later source re-extraction; saved intent handles new IDs.
 		for (const old of originals.filter((f) => f.sourceId === source.id)) {
 			const current = facts.find((f) => f.id === old.id);
@@ -756,7 +857,10 @@ function acceptedUpdates(
 					.run();
 		}
 		tx.update(memorySourceRevisions)
-			.set({ state: "staged", acknowledgedFactsJson: JSON.stringify(facts) })
+			.set({
+				state: again && source.state === "accepted" ? "accepted" : "staged",
+				acknowledgedFactsJson: JSON.stringify(facts),
+			})
 			.where(eq(memorySourceRevisions.id, source.id))
 			.run();
 	}
@@ -800,6 +904,8 @@ export async function runMemoryAction(
 		});
 		throw new NativeMemoryError("memory_dependency_paused", true);
 	};
+	// Before the deletions of a switched-off Memory, which follow the saved plan.
+	if (await endStuckAction(ctx, client, native)) return;
 	await cleanupWhileOff();
 	try {
 		if (initial?.kind === "edit" && saved?.rollbackPending) {
@@ -1030,7 +1136,10 @@ async function restoreCancelledEdit(
 				(id) => !withdrawn.has(id) && !rebuild.has(id),
 			),
 			facts: intent.facts.filter(
-				(f) => !withdrawnFactIds.has(f.id) && !rebuild.has(f.sourceId),
+				(f) =>
+					!withdrawnFactIds.has(f.id) &&
+					!rebuild.has(f.sourceId) &&
+					!intent.lostFactIds?.includes(f.id),
 			),
 		};
 	};
@@ -1112,9 +1221,17 @@ async function restoreCancelledEdit(
 	await fence(ctx);
 	await native.settle(client, [await client.consolidate()], ctx.signal);
 	const restored = await native.capture(client, ctx.signal);
+	// Taken away before, and still in Hindsight as it was: a Remove leaves a
+	// fact there its entry did not say. No reader shows it, and it was not this
+	// Edit's to change, so there is nothing to put back.
+	const taken = new Map(
+		intent.facts.flatMap(({ id, text }) =>
+			inventory.withdrawnFactIds.has(id) ? [[id, text]] : [],
+		),
+	);
 	try {
 		verifySourceResult(
-			restored,
+			restored.filter(({ id, text }) => taken.get(id) !== text),
 			intent.sourceIds.filter((id) => !inventory.rebuild.has(id)),
 			inventory.facts,
 		);
@@ -1184,12 +1301,12 @@ async function restoreCancelledEdit(
 					epoch: bank.epoch,
 					expectedRevision: bank.revision,
 					memories: repair.memories,
-					verifiedCuratedChanges: true,
 					sourceIds: repair.sourceIds,
 					checkedActionIds: [
 						action.id,
 						...repair.replays.map((r) => r.actionId),
 					],
+					leaveOutUnpublished: true,
 				});
 				if (intent.addedSourceId)
 					tx.update(memorySourceRevisions)
@@ -1325,28 +1442,34 @@ function removeSharedSupportObservations(
 	action: typeof memoryActions.$inferSelect,
 	intent: ActionIntentRecord,
 ) {
-	const rows = tx
-		.select()
-		.from(memoryPublishedRows)
-		.where(
-			and(
-				eq(memoryPublishedRows.bankId, action.bankId),
-				eq(memoryPublishedRows.epoch, action.epoch),
-				eq(memoryPublishedRows.generation, action.generation ?? ""),
-			),
-		)
-		.orderBy(memoryPublishedRows.nativeId)
-		.all();
-	const target = rows.find((row) => row.nativeId === action.rowId);
-	if (!target) throw new NativeMemoryError("stale_memory", false);
 	const originals = new Map(intent.facts.map((fact) => [fact.id, fact.text]));
-	const targetIds = new Set(
-		readAcknowledgedFacts(target.sourceFingerprintsJson)
-			.filter((fact) => originals.get(fact.id) === fact.text)
-			.map((fact) => fact.id),
-	);
+	const target = publishedRowsForGeneration(
+		tx,
+		action.bankId,
+		action.epoch,
+		action.generation ?? "",
+	).find((row) => row.nativeId === action.rowId);
+	const entry =
+		intent.entryFactIds ??
+		(target &&
+			readAcknowledgedFacts(target.sourceFingerprintsJson)
+				.filter((fact) => originals.get(fact.id) === fact.text)
+				.map((fact) => fact.id));
+	if (!entry) throw new NativeMemoryError("stale_memory", false);
+	const targetIds = new Set(entry);
+	const bank = tx
+		.select()
+		.from(memoryBanks)
+		.where(eq(memoryBanks.id, action.bankId))
+		.get();
+	// The entries as the person saw them, those of this Remove's facts too.
+	const rows = bank
+		? shownRows(tx, bank, action.generation ?? "", {
+				withdrawn: intent.facts,
+			}).rows.sort((a, b) => (a.nativeId < b.nativeId ? -1 : 1))
+		: [];
 	const siblings = rows.flatMap((row) => {
-		if (row.nativeId === target.nativeId) return [];
+		if (row.nativeId === action.rowId) return [];
 		const facts = readAcknowledgedFacts(row.sourceFingerprintsJson);
 		// The prewrite model only sees the targeted raw facts. Do not let an
 		// observation borrowing other evidence move that claim to those facts.
@@ -1569,8 +1692,16 @@ async function executeMemoryAction(
 		await saveIntent(ctx, action.id, intent);
 	} else {
 		if (!intent.plan) {
+			const held = new Set((await client.list()).map(({ id }) => id));
+			intent = {
+				...intent,
+				entryFactIds: intent.entryFactIds ?? entryBeforeUpgrade(action),
+				lostFactIds: intent.facts
+					.filter(({ id }) => !held.has(id))
+					.map(({ id }) => id),
+			};
 			const plan = await planMemoryEdit(
-				intent.before,
+				statedBefore(intent),
 				action.text ?? "",
 				model,
 				sharedSupportObservations,
@@ -1642,7 +1773,7 @@ async function executeMemoryAction(
 						{
 							content: JSON.stringify({
 								kind: "source_edit",
-								before: intent.before,
+								before: statedBefore(intent),
 								after: action.text,
 								original_asserted_at: new Date(
 									Math.min(
@@ -1712,8 +1843,12 @@ async function executeMemoryAction(
 							...timing(addedSourceId, fact),
 						}))
 				: undefined;
-			const facts = intent.facts.map((f) => {
+			const lost = new Set(intent.lostFactIds);
+			const facts = intent.facts.flatMap((f) => {
 				const live = current.find((m) => m.id === f.id);
+				// Hindsight lost it: there is nothing to change, and what the person
+				// saves says it anew.
+				if (!live && lost.has(f.id)) return [];
 				if (!live || live.text !== f.text || live.document_id !== f.sourceId)
 					throw new NativeMemoryError("stale_memory", false);
 				return {
@@ -1736,24 +1871,32 @@ async function executeMemoryAction(
 				...intent,
 				...(familyFactIds ? { familyFactIds } : {}),
 				nativeFacts: newFacts,
-				proposal: await applyMemoryEdit(
-					{
-						before: intent.before,
-						after: action.text ?? "",
-						intent: requirePlan(intent),
-						facts,
-						removalOnly: intent.removalOnly,
-						newFacts,
-						earlierPreservedFacts: earlierFacts,
-						sharedSupportObservations,
-						verifyNewAssertionTiming: action.kind === "edit",
-					},
-					model,
-				),
+				proposal: !facts.length
+					? []
+					: await applyMemoryEdit(
+							{
+								before: statedBefore(intent),
+								after: action.text ?? "",
+								intent: requirePlan(intent),
+								facts,
+								removalOnly: intent.removalOnly,
+								newFacts,
+								earlierPreservedFacts: earlierFacts,
+								sharedSupportObservations,
+								verifyNewAssertionTiming: action.kind === "edit",
+							},
+							model,
+						),
 			};
 			await saveIntent(ctx, action.id, intent);
 		}
 		if (!intent.proposal) throw Error("memory_action_corrupt");
+		if (
+			action.kind === "edit" &&
+			!intent.nativeFacts?.length &&
+			intent.entryFactIds?.every((id) => intent.lostFactIds?.includes(id))
+		)
+			throw new NativeMemoryError("memory_no_facts", false);
 		if (
 			action.kind === "edit" &&
 			intent.nativeFacts?.some((fact) => !fact.assertion_at)
@@ -1961,28 +2104,31 @@ async function executeMemoryAction(
 	);
 	if (action.kind === "add" && relevant.length === 0)
 		throw new NativeMemoryError("memory_no_observations", false);
-	const verifiedCuratedDiff =
-		action.kind === "add" && intent.addedSourceId
-			? await verifyNewAssertionCuration(
-					ctx,
-					intent.addedSourceId,
-					memories,
-					prepared,
-					modelOverride,
-				)
+	const editVerdicts =
+		action.kind === "add"
+			? await askAboutEdits(ctx, sourceIds, memories, prepared, modelOverride)
 			: undefined;
 	await ctx.succeed({
 		apply: (tx) => {
 			actionFence(tx, ctx);
 			checkSources(tx);
-			verifiedCuratedDiff?.assertCurrent(tx);
+			editVerdicts?.assertCurrent(tx);
 			repaired?.assertContextCurrent?.(tx);
 			repaired?.apply(tx);
 			const publicationMemories =
 				action.kind === "remove"
 					? removalPublicationSnapshot(tx, action, bank, sourceIds, memories)
 					: memories;
-			acceptedUpdates(tx, ctx, sourceIds, memories, action.id, intent.facts);
+			const entry = new Set(intent.entryFactIds);
+			acceptedUpdates(
+				tx,
+				ctx,
+				sourceIds,
+				memories,
+				action.id,
+				intent.facts,
+				new Set(intent.lostFactIds?.filter((id) => !entry.has(id))),
+			);
 			const generation = publishNativeSnapshot(tx, {
 				userId: action.userId,
 				bankId: bank.id,
@@ -1991,8 +2137,9 @@ async function executeMemoryAction(
 				memories: publicationMemories,
 				prepared,
 				sourceIds,
-				verifiedCuratedChanges: !!repaired,
-				verifiedCuratedDiff,
+				editVerdicts,
+				pendingEdit:
+					action.kind === "edit" ? { actionId: action.id, intent } : undefined,
 				ownActionId: action.id,
 				checkedActionIds: [
 					action.id,
@@ -2001,12 +2148,27 @@ async function executeMemoryAction(
 			});
 			const editResult =
 				action.kind === "edit"
-					? publishedEditResult(tx, action, intent, generation)
+					? publishedEditResult(tx, bank, action.id, generation)
 					: null;
 			const savedIntent =
 				action.kind === "remove"
 					? minimizeSettledRemoval(tx, action, intent, generation)
 					: intent;
+			const learnedRows =
+				action.kind === "add"
+					? publishedRowsForGeneration(tx, bank.id, bank.epoch, generation)
+							.filter((row) =>
+								readAcknowledgedFacts(row.sourceFingerprintsJson).some(
+									({ id }) =>
+										memories.some(
+											(fact) =>
+												fact.id === id &&
+												sourceIds.includes(fact.document_id ?? ""),
+										),
+								),
+							)
+							.map(({ nativeId }) => nativeId)
+					: [];
 			tx.update(memoryActions)
 				.set({
 					...(action.kind === "remove" ? { previousText: null } : {}),
@@ -2015,20 +2177,60 @@ async function executeMemoryAction(
 						resultGeneration: generation,
 						resultSupport: editResult?.support,
 						resultPresentation: editResult?.presentation,
-						resultOriginSourceIds: editResult?.originSourceIds,
+						resultOriginSourceIds: editResult
+							? [
+									...new Set(
+										intent.facts
+											.filter(({ id }) => entry.has(id))
+											.map(({ sourceId }) => sourceId),
+									),
+								]
+							: undefined,
+						...(editResult && { cardGeneration: generation }),
 						outcome: "accepted",
 					}),
 					resultRowId:
 						editResult?.rowId ??
-						(action.kind === "add" && relevant.length === 1
-							? (relevant[0]?.id ?? null)
-							: null),
+						(learnedRows.length === 1 ? learnedRows[0] : null),
 					cleanupPending: false,
 				})
 				.where(eq(memoryActions.id, action.id))
 				.run();
 		},
 	});
+}
+
+/** The entry an action submitted by the live release was made on, which recorded only its row. */
+function entryBeforeUpgrade(action: typeof memoryActions.$inferSelect) {
+	const row = publishedRowsForGeneration(
+		db,
+		action.bankId,
+		action.epoch,
+		action.generation ?? "",
+	).find(({ nativeId }) => nativeId === action.rowId);
+	return row
+		? readAcknowledgedFacts(row.sourceFingerprintsJson).map(({ id }) => id)
+		: undefined;
+}
+
+/**
+ * What the entry says as far as Hindsight still holds it: the whole of it, or,
+ * once it lost some of the entry's facts, only the others, so that the Edit's
+ * own statement says everything else anew.
+ */
+function statedBefore({
+	before,
+	facts,
+	entryFactIds = [],
+	lostFactIds = [],
+}: ActionIntentRecord) {
+	// What a chat stands for is in what that chat says, under another id.
+	if (!entryFactIds.some((id) => lostFactIds.includes(id) && !isStoodFor(id)))
+		return before;
+	return facts
+		.filter(({ id }) => entryFactIds.includes(id) && !lostFactIds.includes(id))
+		.map(factWords)
+		.join("\n");
 }
 
 function minimizeSettledRemoval(
@@ -2103,214 +2305,113 @@ function liveRemovalFamily(
 }
 
 /**
- * Checks what one arriving chat or note would change of the memories the
- * person edited, before anything is written. Only observations holding one of
- * its own facts are checked, so it is refused for nothing else:
+ * Asks, before anything is published, what arriving chats, notes and changed
+ * messages have to do with the memories the person edited (`editQuestions`).
+ * None of them is refused for it. Both outcomes that change something are for
+ * good, so each needs a clear answer: a newer one that states a different value
+ * for the same thing ends the Edit, and a fact of an older one that states what
+ * the Edit corrected is never shown. Else both stand.
  *
- * - one that is newer than the edits it touches may change them, if its own
- *   words support that;
- * - one said before an edit it touches may add to it, never overrule it;
- * - an edit Hindsight no longer cites may have been replaced by a newer
- *   arrival. When the check does not find that, the edit is kept as it is and
- *   the arrival is judged on what it touches alone.
+ * A model that cannot be reached is asked again. A newer chat's last try goes
+ * on without it, both standing. An older chat waits for an answer, as it would
+ * for Hindsight: its old value is never shown as if it had been judged.
  */
-export async function verifyNewAssertionCuration(
+export async function askAboutEdits(
 	ctx: Context,
-	sourceId: string,
+	sourceIds: string[],
 	memories: NativeMemory[],
 	prepared: Map<string, string>,
 	modelOverride?: CurationModel,
-): Promise<
-	(NewAssertionReview & { assertCurrent: (tx: Tx) => void }) | undefined
-> {
-	const { changes, uncited, lost, source, assertedAt, bank } = db.transaction(
-		(tx) => {
-			const bank = actionFence(tx, ctx);
-			const source = sourcesFor(bank.id, [sourceId])[0];
-			return {
-				bank,
-				source,
-				assertedAt: source && memorySaidAt(tx, source),
-				...acceptedView(tx, bank, memories, {
-					prepared,
-					excluded: unpublishableEvidence(tx, bank),
-					stagedSourceIds: new Set([sourceId]),
-				}),
-			};
-		},
+): Promise<(EditVerdicts & { assertCurrent: (tx: Tx) => void }) | undefined> {
+	const { bank, questions } = db.transaction((tx) => {
+		const bank = actionFence(tx, ctx);
+		return {
+			bank,
+			...editQuestions(tx, bank, memories, {
+				prepared,
+				excluded: evidenceLeftOut(tx, ctx, bank, new Set(sourceIds)),
+				stagedSourceIds: new Set(sourceIds),
+			}),
+		};
+	});
+	if (!questions.length) return undefined;
+	const verifiedSources = new Set(sourceIds);
+	const compared = new Set(
+		questions.flatMap(({ card, facts }) =>
+			[...card.own, ...card.covered, ...facts].map(({ id }) => id),
+		),
 	);
-	const newerThan = ({ editedAt }: AcceptedEdit) =>
-		!!assertedAt && assertedAt.getTime() > editedAt;
-	const late = changes.filter((change) => change.late);
-	const current = changes.filter((change) => !change.late);
-	const touching = current.filter(({ edits }) => edits.length);
-	// Only something this arrival says can have replaced an edit, and only
-	// what is about the same thing: nothing else asks the model.
-	const said = mentionWords(
-		[
-			source?.text ?? "",
-			...current.flatMap(({ facts }) =>
-				facts.flatMap((fact) =>
-					fact.document_id === sourceId ? [fact.text] : [],
-				),
-			),
-		].join("\n"),
-	);
-	const replaced = current.length
-		? uncited.filter(
-				(edit) =>
-					newerThan(edit) &&
-					edit.entries.some(({ text }) => mentionsMemoryEntry(said, text)),
-			)
-		: [];
-	if (!late.length && !touching.length && !replaced.length && !lost.length)
-		return undefined;
-	if (
-		!source ||
-		!assertedAt ||
-		// An edit's facts are gone from Hindsight or changed there: only a newer
-		// arrival that replaced them explains it.
-		(lost.length && !(current.length && lost.every(newerThan)))
-	)
-		throw new NativeMemoryError("memory_candidate_curation_drift", true);
-	const verifiedSources = new Set([sourceId]);
-	const compared = new Set<string>();
 	const assertCurrent = (tx: Tx) => {
 		const active = actionFence(tx, ctx);
-		const live = sourcesFor(active.id, [sourceId])[0];
 		if (
 			active.revision !== bank.revision ||
-			!live ||
-			live.userId !== ctx.row.userId ||
-			live.epoch !== ctx.row.epoch ||
-			live.textHash !== source.textHash ||
-			live.state === "revoked" ||
-			memorySaidAt(tx, live).getTime() !== assertedAt.getTime() ||
-			(ctx.row.kind === "source"
-				? ctx.row.sourceId !== live.id
-				: live.eventId !== `manual:${ctx.row.actionId}`)
+			questions.some(({ source, saidAt }) => {
+				const live = sourcesFor(active.id, [source.id])[0];
+				return (
+					!live ||
+					live.textHash !== source.textHash ||
+					live.state === "revoked" ||
+					memorySaidAt(tx, live).getTime() !== saidAt
+				);
+			})
 		)
 			throw new NativeMemoryError("memory_candidate_curation_drift", true);
 		assertComparisonSourcesCurrent(tx, ctx, active, compared, verifiedSources);
 	};
 	const model = guardedModel(ctx, modelOverride, assertCurrent);
-	const proofs = new Set<string>();
-	const setAside = new Set<string>();
-	const check = async (changes: CuratedChange[], older = false) => {
-		if (!changes.length) return;
-		const previous = [
-			...new Map(
-				changes
-					.flatMap(({ edits }) => edits)
-					.flatMap(({ entries, editedAt }) =>
-						entries.map((entry) => [entry.id, { ...entry, editedAt }] as const),
-					),
-			).values(),
-		];
-		const facts = new Map(
-			changes
-				.flatMap((change) => change.facts)
-				.map(({ id, text, document_id }) => [
-					id,
-					{ id, text, sourceId: document_id },
-				]),
-		);
-		for (const { facts } of previous)
-			for (const { id } of facts) compared.add(id);
-		for (const id of facts.keys()) compared.add(id);
-		const assertion = {
-			sourceId,
-			text: source.text,
-			assertedAt: assertedAt.toISOString(),
-		};
-		await checkMemoryEdit(
-			{
-				before: "",
-				after: "",
-				intent: { forget: [], replace: [], preserve: [] },
-				...(older
-					? { olderAssertion: assertion }
-					: { newAssertion: assertion }),
-				originalFacts: [
-					...new Map(
-						previous
-							.flatMap(({ facts }) => facts)
-							.map(({ id, text }) => [id, { id, text }]),
-					).values(),
-				],
-				proposedFacts: [...facts.values()],
-				observations: changes.map(({ observation, text }) => ({
-					id: observation.id,
-					text,
-					sourceFactIds: observation.source_memory_ids,
-				})),
-				previousObservations: previous.map(({ id, text, facts, editedAt }) => ({
-					id,
-					text,
-					sourceFactIds: facts.map(({ id }) => id),
-					...(older ? { savedAt: new Date(editedAt).toISOString() } : {}),
-				})),
+	const isLastTry =
+		countedDeliveryAttempt(ctx.row, ctx.attempt.number) >=
+		NATIVE_DELIVERY_ATTEMPT_LIMIT;
+	const replaced = new Map<string, ActionIntentRecord["replacedBy"]>();
+	const overruled = new Map<string, ReturnType<typeof overruledFact>[]>();
+	for (const { card, source, saidAt, newer, facts } of questions) {
+		const comparison = {
+			saved: {
+				// A newer chat ends an Edit only for what the person changed: what they
+				// left of the entry is not the Edit's to lose, nor to lose it for.
+				text:
+					newer && card.covered.length
+						? card.own.map(factWords).join("; ")
+						: card.words,
+				at: new Date(card.editedAt),
+				...(newer ? {} : { before: card.before }),
 			},
-			model,
-		);
-	};
-	await check(late, true);
-	/** Whether the check passes; false when it refused, or could not judge what this chat did not cause. */
-	const passes = async (changes: CuratedChange[]) => {
+			said: { text: source.text, at: new Date(saidAt) },
+			facts: facts.map((fact) => ({ id: fact.id, text: factWords(fact) })),
+		};
+		if (!newer) {
+			const corrected = await correctedBySavedMemory(comparison, model);
+			if (corrected.size)
+				overruled.set(card.action.id, [
+					...(overruled.get(card.action.id) ?? []),
+					...facts.filter(({ id }) => corrected.has(id)).map(overruledFact),
+				]);
+			continue;
+		}
 		try {
-			await check(changes);
-			return true;
+			const value = await replacesSavedMemory(comparison, model);
+			if (value !== undefined)
+				replaced.set(
+					card.action.id,
+					replacementOf(value, comparison.saved.text, source, facts),
+				);
 		} catch (error) {
 			if (
+				!isLastTry ||
 				!(error instanceof NativeMemoryError) ||
-				!UNDECIDED_CHECKS.has(error.code)
+				!judgeAway(error.code)
 			)
 				throw error;
-			return false;
 		}
-	};
-	const absent = [...lost, ...replaced];
-	const withAbsent = current.map((change) => ({
-		...change,
-		edits: [...change.edits, ...absent],
-	}));
-	let supersedes = false;
-	if (lost.length) {
-		await check(withAbsent);
-		supersedes = true;
-	} else if (absent.length) supersedes = await passes(withAbsent);
-	// When it replaced nothing, what Hindsight still holds stays shown, and the
-	// arrival answers only for what it touches itself: where Hindsight also
-	// put in something older the page showed apart, that observation is left
-	// out and the edit and the arrival are shown each on its own.
-	if (!supersedes) {
-		await check(touching.filter(({ mixed }) => !mixed));
-		for (const change of touching.filter(({ mixed }) => mixed))
-			if (!(await passes([change])))
-				setAside.add(curatedChangeProof(bank, change));
 	}
-	for (const change of [...late, ...touching])
-		proofs.add(curatedChangeProof(bank, change));
 	return {
-		sourceId,
-		proofs,
-		setAside,
-		replacedActionIds: new Set(
-			supersedes ? absent.map(({ actionId }) => actionId) : [],
-		),
+		generation: bank.generation,
+		answered: new Set(questions.map(editQuestionKey)),
+		replaced,
+		overruled,
 		assertCurrent,
 	};
 }
-
-/** How a check ends without an answer for the arriving chat to act on. */
-const UNDECIDED_CHECKS = new Set([
-	collectiveRejection,
-	"memory_edit_too_large",
-	"memory_curation_unavailable",
-	"memory_curation_incomplete",
-	"memory_curation_model_unavailable",
-	"memory_curation_model_unconfigured",
-]);
 
 function sourceCurationActions(
 	source: Source,
@@ -2400,7 +2501,15 @@ function assertReplaySources(
 			.from(memorySourceRevisions)
 			.where(eq(memorySourceRevisions.id, id))
 			.get();
-		if (!source || source.bankId !== bank.id || source.state !== "accepted")
+		if (
+			!source ||
+			source.bankId !== bank.id ||
+			!(
+				source.state === "accepted" ||
+				// Not withdrawn: a repair learns it again, after this one or before.
+				(source.state === "repair_held" && source.acceptedGeneration)
+			)
+		)
 			throw new NativeMemoryError("memory_edit_source_withdrawn", true);
 		try {
 			assertMemoryCurationSourceCurrent(tx, source, bank);
@@ -2681,11 +2790,12 @@ export function prepareUnchangedSourceCuration(
 			throw new NativeMemoryError("memory_unchanged_source_unverified", true);
 	}
 	const verifiedOwners = new Set([source.id, predecessor.id, ...sourceIds]);
-	const checks: ReplayCheck[] = sourceCurationActions(
-		source,
-		predecessor.id,
-		true,
-	).map(({ action, intent, order }) => ({
+	// A Remove the model has not planned yet has written nothing to check again,
+	// and what it takes away is left out already (`excludedNativeEvidence`).
+	const planned = sourceCurationActions(source, predecessor.id, true).filter(
+		({ intent }) => intent.plan,
+	);
+	const checks: ReplayCheck[] = planned.map(({ action, intent, order }) => ({
 		actionId: action.id,
 		revision: intent.revision ?? 0,
 		actionAt: action.createdAt.getTime(),
@@ -2818,11 +2928,13 @@ function removalReviewFromEvidence(
 	return { before, plan: { forget, replace: [], preserve: [] } };
 }
 
-function replayRedactedRemoval(
+async function replayRedactedRemoval(
 	actionId: string,
 	facts: ActionIntentRecord["facts"],
 	sourceIds: string[],
-): EditedFact[] {
+	message: { earlier: string; now: string },
+	model: CurationModel,
+): Promise<EditedFact[]> {
 	const oldHashes = new Set(
 		db
 			.select({ hash: memoryRevocations.nativeTextHash })
@@ -2832,28 +2944,321 @@ function replayRedactedRemoval(
 			.map(({ hash }) => hash)
 			.filter(Boolean),
 	);
-	const accepted = new Set(
-		sourceIds.flatMap((id) => {
-			const source = db
-				.select({ facts: memorySourceRevisions.acknowledgedFactsJson })
+	const accepted = sourceIds.flatMap((id) => {
+		const source = db
+			.select({ facts: memorySourceRevisions.acknowledgedFactsJson })
+			.from(memorySourceRevisions)
+			.where(eq(memorySourceRevisions.id, id))
+			.get();
+		return source ? readAcknowledgedFacts(source.facts) : [];
+	});
+	const acceptedHashes = new Set(
+		accepted.map(({ text }) => memoryTextHash(text)),
+	);
+	const unfamiliar = facts.filter(({ text }) => {
+		const hash = memoryTextHash(text);
+		return !oldHashes.has(hash) && !acceptedHashes.has(hash);
+	});
+	// The old words are gone: only a judge can say whether an unfamiliar
+	// extraction says them again. What it cannot tell stays out.
+	const repeated = unfamiliar.length
+		? await repeatsTakenAway(
+				{
+					earlier: [message.earlier],
+					kept: accepted.map(factWords),
+					now: message.now,
+					facts: unfamiliar,
+				},
+				model,
+			)
+		: new Set<string>();
+	return facts.map(({ id, text }) => ({
+		id,
+		text: oldHashes.has(memoryTextHash(text)) || repeated.has(id) ? "" : text,
+	}));
+}
+
+/**
+ * The person's own Edits and Removes on the Memory page that rest on these
+ * chats, and the Edits these were found to contradict (`overruledFacts`).
+ */
+function pageChangesOf(source: Source, sourceIds: ReadonlySet<string>) {
+	return db
+		.select()
+		.from(memoryActions)
+		.where(
+			and(
+				eq(memoryActions.bankId, source.bankId),
+				eq(memoryActions.epoch, source.epoch),
+				inArray(memoryActions.kind, ["edit", "remove"]),
+			),
+		)
+		.all()
+		.flatMap((action) => {
+			const intent = parseActionIntent(action.intentJson);
+			const applies =
+				intent.outcome === "accepted" || action.exclusionAcknowledged;
+			const isOf = ({ sourceId }: { sourceId: string }) =>
+				sourceIds.has(sourceId);
+			const overrules = intent.overruledFacts?.some(isOf) ?? false;
+			return applies && (overrules || intent.facts.some(isOf))
+				? [{ action, intent, overrules }]
+				: [];
+		});
+}
+
+/**
+ * The facts a message is remembered by, of all its earlier versions. One that
+ * was learned whole, by a repair or on its own, says itself what is left of
+ * those before it: theirs may still be what the person corrected since.
+ */
+function rememberedFacts(lineage: Source[]) {
+	const facts: AcknowledgedFact[] = [];
+	let replaced: string | null = null;
+	for (const previous of lineage) {
+		if (previous.id !== replaced)
+			facts.push(...readAcknowledgedFacts(previous.acknowledgedFactsJson));
+		if (!previous.acceptedGeneration) continue;
+		if (parseJsonRecord(previous.context)[RESEND_STANDS_ALONE] === true) break;
+		if (previous.eventId.startsWith("dependency:"))
+			replaced = previous.predecessorSourceId;
+	}
+	return facts;
+}
+
+/**
+ * Before a message learned again is judged or published: what the person took
+ * away on the Memory page must not come back with it, under a new id or in
+ * other words. All three ways of learning again come through here:
+ *
+ * - a changed message. An edit of an accepted version checks its own Edits and
+ *   Removes itself (`earlier` in `checkSourceDependencyCuration`), except for a
+ *   Remove whose words are gone;
+ * - a message learned on its own (`resendStandsAlone`), which has nothing else
+ *   to check it;
+ * - a repair (`inRepair`), which has just done its own Edits and Removes over
+ *   again (`replaySourceCuration`), and consolidates afterwards.
+ *
+ * In each, an Edit of what another chat said may have corrected this one too.
+ * So one question decides which of its facts repeat something taken away. Those
+ * are left out, for good, and nothing is refused: the rest of the message is
+ * learned. A fact in words that are still remembered is not asked about, and
+ * what the judge cannot tell stays out until the person says it again.
+ */
+export async function leaveOutTakenAway(
+	ctx: Context,
+	client: HindsightClient,
+	native: NativeSettlement | "inRepair",
+	source: Source,
+	standsAlone: boolean,
+	modelOverride?: CurationModel,
+	/** Facts a repair wrote as the person's own Edit has them. */
+	settled: ReadonlySet<string> = new Set(),
+): Promise<Set<string>> {
+	const lineage = db.transaction((tx) => [
+		...memorySourcePredecessors(tx, source),
+	]);
+	const earlierIds = new Set(lineage.map(({ id }) => id));
+	const ofLineage = pageChangesOf(source, earlierIds);
+	const changes = ofLineage.filter(
+		({ intent, overrules }) =>
+			overrules ||
+			standsAlone ||
+			(native !== "inRepair" &&
+				intent.redactedRemoval &&
+				!removalReviewFromEvidence(intent, lineage)),
+	);
+	if (!changes.length) return new Set();
+	const before = db
+		.select()
+		.from(memoryRevocations)
+		.where(
+			and(
+				eq(memoryRevocations.bankId, source.bankId),
+				eq(memoryRevocations.epoch, source.epoch),
+			),
+		)
+		.all();
+	const isRevoked = ({ id, text }: { id: string; text: string }) =>
+		before.some(
+			(row) =>
+				row.nativeFactId === id &&
+				(!row.nativeTextHash || row.nativeTextHash === memoryTextHash(text)),
+		);
+	const own = (await client.list()).filter(
+		(fact) =>
+			fact.fact_type !== "observation" && fact.document_id === source.id,
+	);
+	const facts = own.filter((fact) => !isRevoked(fact) && !settled.has(fact.id));
+	const byChange = new Set(changes.map(({ action }) => action.id));
+	const overruled = changes.flatMap(
+		({ intent }) => intent.overruledFacts ?? [],
+	);
+	const overruledIds = new Set(overruled.map(({ id }) => id));
+	const takenHashes = new Set([
+		...before.flatMap(({ actionId, nativeTextHash }) =>
+			actionId && byChange.has(actionId) && nativeTextHash
+				? [nativeTextHash]
+				: [],
+		),
+		...overruled.map(({ textHash }) => textHash),
+	]);
+	const repeated = new Set(
+		facts.flatMap(({ id, text }) =>
+			takenHashes.has(memoryTextHash(text)) ? [id] : [],
+		),
+	);
+	const kept = [
+		...rememberedFacts(lineage)
+			.filter(
+				(fact) =>
+					!isRevoked(fact) &&
+					!overruledIds.has(fact.id) &&
+					!takenHashes.has(memoryTextHash(fact.text)),
+			)
+			.map(factWords),
+		...ofLineage.flatMap(({ action, intent }) =>
+			action.kind === "edit" && !intent.ended && action.text
+				? [action.text]
+				: [],
+		),
+	];
+	const known = new Set(kept);
+	const unfamiliar = facts.filter(
+		(fact) => !repeated.has(fact.id) && !known.has(factWords(fact)),
+	);
+	if (unfamiliar.length)
+		try {
+			for (const id of await repeatsTakenAway(
+				{
+					earlier: lineage.map(({ text }) => text),
+					kept,
+					now: source.text,
+					facts: unfamiliar,
+				},
+				guardedModel(ctx, modelOverride),
+			))
+				repeated.add(id);
+		} catch (error) {
+			if (
+				standsAlone &&
+				error instanceof NativeMemoryError &&
+				judgeAway(error.code)
+			)
+				await takeBack(ctx, client, source.id);
+			throw error;
+		}
+	if (
+		repeated.size &&
+		!(await ctx.write((tx) => {
+			const bank = actionFence(tx, ctx);
+			for (const nativeFactId of repeated)
+				tx.insert(memoryRevocations)
+					.values({
+						id: randomUUID(),
+						userId: bank.userId,
+						bankId: bank.id,
+						epoch: bank.epoch,
+						nativeFactId,
+					})
+					.run();
+		}))
+	)
+		throw new NativeMemoryError("memory_cancelled", false);
+	// Also those an attempt that stopped here had already left out.
+	const leaving = own.filter(
+		(fact) => repeated.has(fact.id) || isRevoked(fact),
+	);
+	for (const fact of leaving) {
+		await fence(ctx);
+		await client.editFact(fact.id, {
+			state: "invalidated",
+			reason: "Taken away by the user on their Memory page",
+		});
+	}
+	if (leaving.length && native !== "inRepair") {
+		await fence(ctx);
+		await native.settle(client, [await client.consolidate()], ctx.signal);
+	}
+	return new Set(leaving.map(({ id }) => id));
+}
+
+/**
+ * Takes a message out of Hindsight until the judge can be asked: its facts,
+ * there and unpublished, would hold up every other chat of the account. As a
+ * set-aside does, it first gets an operation id Hindsight never heard of, so
+ * whatever stops this, the next try sends it again.
+ */
+async function takeBack(ctx: Context, client: HindsightClient, id: string) {
+	const asNeverSent = (submitted: boolean) =>
+		ctx.write((tx) => {
+			actionFence(tx, ctx);
+			const [source] = tx
+				.select()
 				.from(memorySourceRevisions)
 				.where(eq(memorySourceRevisions.id, id))
-				.get();
-			return source
-				? readAcknowledgedFacts(source.facts).map((fact) =>
-						memoryTextHash(fact.text),
-					)
-				: [];
-		}),
-	);
-	return facts.map(({ id, text }) => {
-		const hash = memoryTextHash(text);
-		if (oldHashes.has(hash)) return { id, text: "" };
-		if (accepted.has(hash)) return { id, text };
-		// With the old words gone there is no evidence an unfamiliar
-		// extraction is unrelated. Keep it out of publication.
-		throw new NativeMemoryError("memory_dependency_check_rejected", false);
-	});
+				.all();
+			if (!source) return;
+			tx.update(memorySourceRevisions)
+				.set({
+					...neverSentAgain(source, randomUUID(), source.nativeOperationId),
+					nativeSubmitted: submitted,
+				})
+				.where(eq(memorySourceRevisions.id, id))
+				.run();
+		});
+	if (!(await asNeverSent(true))) return;
+	await client.deleteDocument(id);
+	await asNeverSent(false);
+}
+
+/**
+ * What an Edit stands on once a chat it rests on was rebuilt: the statement it
+ * added, retained anew, or what the replay made of the facts it had reworded in
+ * that chat. Where the replay had nothing to reword, the card finds its facts
+ * itself (`editedCards`).
+ */
+function rebuiltEditFacts(
+	intent: ActionIntentRecord,
+	rows: Parameters<typeof editFacts>[1],
+	replaces: string,
+	sourceId: string,
+	live: ReadonlyArray<{ id: string; text: string; sourceId: string }>,
+	replayed: EditedFact[],
+	added: EditedFact[] = [],
+): Partial<ActionIntentRecord> {
+	const { own, covered } = editFacts(intent, rows);
+	const before = new Map(intent.facts.map((fact) => [fact.id, fact.text]));
+	const gone = own.filter((fact) => fact.sourceId === replaces);
+	if (!gone.length && !covered.some((fact) => fact.sourceId === replaces))
+		return {};
+	const isStatement = intent.addedSourceId === replaces;
+	const again = isStatement
+		? added
+		: gone.some(({ id, text }) => before.get(id) !== text)
+			? replayed.filter(
+					({ id, text }) =>
+						text.trim() &&
+						live.some(
+							(fact) =>
+								fact.id === id &&
+								fact.sourceId === sourceId &&
+								fact.text !== text,
+						),
+				)
+			: [];
+	return {
+		...(isStatement && again.length && { nativeFacts: again }),
+		rebuiltFacts: [
+			...(again.length
+				? [
+						...own.filter((fact) => !gone.includes(fact)),
+						...again.map(({ id, text }) => ({ id, text, sourceId })),
+					]
+				: own),
+			...covered.map((fact) => ({ ...fact, covered: true as const })),
+		],
+	};
 }
 
 /** Apply only saved actions bound to this old source; a genuinely new assertion never inherits a topic ban. */
@@ -2976,10 +3381,19 @@ export async function replaySourceCuration(
 		const proposal: EditedFact[] =
 			resumed?.proposal ??
 			(intent.redactedRemoval && !recovered
-				? replayRedactedRemoval(
+				? await replayRedactedRemoval(
 						intent.replayOriginActionId ?? action.id,
 						originals,
 						intent.sourceIds,
+						{
+							earlier:
+								(options &&
+									sourcesFor(source.bankId, [options.replacesSourceId])[0]
+										?.text) ??
+								source.text,
+							now: source.text,
+						},
+						model,
 					)
 				: await applyMemoryEdit(
 						{
@@ -3084,6 +3498,24 @@ export async function replaySourceCuration(
 				throw new NativeMemoryError("memory_edit_date_readback", true);
 		for (const id of permitted) checkedSources.add(id);
 		if (sourceEditId) checkedSources.add(sourceEditId);
+		if (options && action.kind === "edit")
+			intent = {
+				...intent,
+				...rebuiltEditFacts(
+					entry.intent,
+					db.transaction((tx) => {
+						const { generation, id, epoch } = actionFence(tx, ctx);
+						return generation
+							? publishedRowsForGeneration(tx, id, epoch, generation)
+							: [];
+					}),
+					options.replacesSourceId,
+					source.id,
+					originals,
+					proposal,
+					newFacts,
+				),
+			};
 		for (const fact of reviewed) expected.set(fact.id, fact.text);
 		for (const fact of newFacts ?? []) expected.set(fact.id, fact.text);
 		for (const fact of proposal) expected.set(fact.id, fact.text);
@@ -3108,6 +3540,30 @@ export async function replaySourceCuration(
 			assertProvenance,
 			...(intent.meaningCheck ? { meaningCheck: true as const } : {}),
 		});
+	}
+	if (options) {
+		const replayed = new Map(
+			updates.flatMap(({ originals }) =>
+				originals.map(({ id, text }) => [id, text] as const),
+			),
+		);
+		const leftOut = await leaveOutTakenAway(
+			ctx,
+			client,
+			"inRepair",
+			source,
+			false,
+			modelOverride,
+			new Set(
+				[...expected].flatMap(([id, text]) =>
+					replayed.has(id) && replayed.get(id) !== text ? [id] : [],
+				),
+			),
+		);
+		// Not lost: neither the replay nor its review looks for them.
+		for (const id of leftOut) if (expected.has(id)) expected.set(id, "");
+		for (const check of checks)
+			check.originals = check.originals.filter(({ id }) => !leftOut.has(id));
 	}
 	return {
 		sourceIds: [...new Set(updates.flatMap((u) => u.sourceIds))],
@@ -3187,7 +3643,9 @@ export async function replaySourceCuration(
 			);
 			for (const update of updates) {
 				tx.update(memoryActions)
-					.set({ intentJson: JSON.stringify(update.intent) })
+					.set({
+						intentJson: withEditRecord(tx, update.actionId, update.intent),
+					})
 					.where(eq(memoryActions.id, update.actionId))
 					.run();
 				acceptedUpdates(
@@ -3197,6 +3655,8 @@ export async function replaySourceCuration(
 					memories,
 					update.actionId,
 					update.originals,
+					undefined,
+					true,
 				);
 			}
 		},
@@ -3296,9 +3756,10 @@ export async function prepareSourceCuration(
 	}
 	if (!action) throw Error("memory_action_missing");
 	let intent = parseActionIntent(action.intentJson);
-	// A changed resend refused for good stays refused: a retry never writes its
-	// proposal again, and what its edit took away stays excluded
-	// (`excludeRefusedSourceEdit`, run again by the failure).
+	// A changed resend refused for good stays refused as an edit: a retry never
+	// writes its proposal again, and what its edit took away stays excluded
+	// (`excludeRefusedSourceEdit`, run again by the failure). Once set aside, a
+	// retry learns it as a message of its own (`resendStandsAlone`).
 	if (intent.outcome === "rejected")
 		throw new NativeMemoryError("memory_edit_rejected", false);
 	const owners = sourcesFor(source.bankId, intent.sourceIds);
@@ -3704,8 +4165,9 @@ export async function checkSourceDependencyCuration(
 				return source ? [source] : [];
 			}),
 		);
-		if (saved.redactedRemoval && !recovered)
-			throw new NativeMemoryError("memory_dependency_check_rejected", false);
+		// Its words are gone. Whether the message says them again was asked
+		// before (`leaveOutTakenAway`).
+		if (saved.redactedRemoval && !recovered) continue;
 		const plan =
 			recovered?.plan ??
 			saved.plan ??
@@ -3832,6 +4294,8 @@ export async function checkSourceDependencyCuration(
  *   it is published (limit D).
  * - Hindsight then invalidates each taken fact still live under its chat.
  *
+ * The first of these is `recordRefusedSourceEdit` (`edited-resend.ts`).
+ *
  * Each other fact the refused proposal changed (a re-assertion that only adds
  * words, or any change when the edit only added sentences) goes back in
  * Hindsight to its admitted text; a fact no longer admitted is never put back.
@@ -3888,75 +4352,9 @@ export async function excludeRefusedSourceEdit(
 	};
 	if (
 		!(await ctx.write((tx) => {
-			const bank = actionFence(tx, ctx);
-			const action = read(tx);
-			if (!action) return;
-			const intent = parseActionIntent(action.intentJson);
-			if (intent.outcome === "accepted") return;
-			// Refused and put back before this rule: nothing excluded later.
-			if (intent.outcome === "rejected" && !intent.excludedFactIds) return;
-			refused.settled = false;
-			const protectedSources = new Set(
-				sourcesFor(action.bankId, intent.sourceIds)
-					.filter((owner) => owner.eventId.startsWith("manual:"))
-					.map(({ id }) => id),
-			);
-			refused.changed = sourceEditChangedFacts(intent);
-			refused.taken = sourceEditTakenFacts(intent, protectedSources);
-			const taken = new Set(refused.taken.map(({ id }) => id));
-			const family = new Set(taken);
-			if (taken.size && bank.generation)
-				for (const row of publishedRowsForGeneration(
-					tx,
-					bank.id,
-					bank.epoch,
-					bank.generation,
-				)) {
-					const ids = readAcknowledgedFacts(row.sourceFingerprintsJson).map(
-						({ id }) => id,
-					);
-					if (ids.some((id) => taken.has(id)))
-						for (const id of ids) family.add(id);
-				}
-			tx.update(memoryActions)
-				.set({
-					intentJson: JSON.stringify({
-						...intent,
-						outcome: "rejected",
-						excludedFactIds: [
-							...new Set([...(intent.excludedFactIds ?? []), ...family]),
-						],
-					}),
-				})
-				.where(eq(memoryActions.id, action.id))
-				.run();
-			const revoked = new Set(
-				tx
-					.select({ factId: memoryRevocations.nativeFactId })
-					.from(memoryRevocations)
-					.where(
-						and(
-							eq(memoryRevocations.bankId, action.bankId),
-							eq(memoryRevocations.epoch, action.epoch),
-							eq(memoryRevocations.actionId, action.id),
-							isNull(memoryRevocations.nativeTextHash),
-						),
-					)
-					.all()
-					.map(({ factId }) => factId),
-			);
-			for (const id of taken)
-				if (!revoked.has(id))
-					tx.insert(memoryRevocations)
-						.values({
-							id: randomUUID(),
-							userId: action.userId,
-							bankId: action.bankId,
-							epoch: action.epoch,
-							nativeFactId: id,
-							actionId: action.id,
-						})
-						.run();
+			actionFence(tx, ctx);
+			const recorded = recordRefusedSourceEdit(tx, source);
+			if (recorded) Object.assign(refused, recorded, { settled: false });
 		}))
 	)
 		throw new NativeMemoryError("memory_cancelled", false);

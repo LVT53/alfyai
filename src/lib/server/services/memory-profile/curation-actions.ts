@@ -12,16 +12,14 @@ import {
 	memorySourceRevisions,
 } from "$lib/server/db/schema";
 import { enqueueAtomic, retry } from "../jobs";
+import { acceptedFacts } from "./accepted-facts";
 import { type ActionIntentRecord, parseActionIntent } from "./curation-intent";
 import { memoryDeliveryJob, resumeDependencyRepairs } from "./delivery-job";
 import { createDependencyRepairPlan } from "./dependency-plan";
+import { endEditsOf } from "./edited-cards";
 import { isJsonRecord } from "./internal-json";
 import { MemoryRequestError, parseMemoryAction } from "./memory-request";
-import {
-	getMemoryDetail,
-	readMemoryScope,
-	verifiedMemoryHistory,
-} from "./native-read";
+import { getMemoryDetail, readMemoryScope } from "./native-read";
 import {
 	assertCurationPublication,
 	publishedRowsForGeneration,
@@ -150,21 +148,13 @@ export async function submitMemoryAction(
 			).find((r) => r.nativeId === action.ref.rowId);
 			if (!row) throw new MemoryRequestError("stale_memory", 409);
 			before = row.text;
-			if (action.kind === "edit") {
-				const previous = verifiedMemoryHistory(
-					userId,
-					bank.id,
-					bank.epoch,
-					row.nativeId,
-				)[0];
-				if (
-					previous?.kind === "edit" &&
-					parseActionIntent(previous.intentJson).resultSupport
-				)
-					previousResultActionId = previous.id;
-			}
+			if (action.kind === "edit") previousResultActionId = row.editActionId;
+			// An edited memory also says what its Edit left as it was.
 			targetIds = new Set(
-				readAcknowledgedFacts(row.sourceFingerprintsJson).map((f) => f.id),
+				[
+					...readAcknowledgedFacts(row.sourceFingerprintsJson),
+					...(row.covered ?? []),
+				].map((f) => f.id),
 			);
 			// Every row of the generation the person saw, hidden ones too (a
 			// row whose other chat is withdrawn for the moment still shares the
@@ -195,10 +185,11 @@ export async function submitMemoryAction(
 					),
 				)
 				.all()
-				.filter((s) =>
-					readAcknowledgedFacts(s.acknowledgedFactsJson).some((f) =>
-						targetIds.has(f.id),
-					),
+				.filter(
+					(s) =>
+						readAcknowledgedFacts(s.acknowledgedFactsJson).some((f) =>
+							targetIds.has(f.id),
+						) || row.stoodFor?.some(({ sourceId }) => sourceId === s.id),
 				);
 			sourceIds = sources.map((s) => s.id);
 			facts = sources.flatMap((s) =>
@@ -207,6 +198,8 @@ export async function submitMemoryAction(
 					sourceId: s.id,
 				})),
 			);
+			// Hindsight holds none of these: the change is made to what the chat says.
+			facts.push(...(row.stoodFor ?? []));
 			if (!sourceIds.length || facts.length > 100)
 				throw new MemoryRequestError("memory_edit_too_large", 422);
 		}
@@ -224,6 +217,7 @@ export async function submitMemoryAction(
 			before,
 			sourceIds,
 			facts,
+			...(targetIds.size ? { entryFactIds: [...targetIds] } : {}),
 			...(familyFactIds ? { familyFactIds } : {}),
 		};
 		tx.insert(memoryActions)
@@ -243,7 +237,14 @@ export async function submitMemoryAction(
 				cleanupPending: action.kind === "remove",
 			})
 			.run();
-		if (action.kind === "remove")
+		// Ended with the request: a Remove that fails brings nothing back.
+		if (action.kind === "remove") {
+			endEditsOf(
+				tx,
+				current,
+				acceptedFacts(tx, current, new Map(), new Set()),
+				targetIds,
+			);
 			for (const fact of facts.filter((f) => targetIds.has(f.id)))
 				tx.insert(memoryRevocations)
 					.values({
@@ -256,6 +257,7 @@ export async function submitMemoryAction(
 						actionId: id,
 					})
 					.run();
+		}
 		return [
 			{
 				values: {
