@@ -1,6 +1,8 @@
-// The engine's own guard against a tool the SDK starts after the attempt has
-// failed, without the stream normalizer's guard in front of it. AI SDK 7 runs a
-// call when a reply ends with `tool_calls`, also when an error came before that.
+// Calls the SDK did not start when the model made them: the engine's own guard
+// against one it starts after the attempt has failed, without the stream
+// normalizer's guard in front of it (AI SDK 7 runs a call when a reply ends with
+// `tool_calls`, also when an error came before that), and the row of one it
+// never starts.
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { tool } from "ai";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -13,9 +15,38 @@ import {
 	type NormalChatCompletionDependencies,
 	runNormalChatCompletion,
 } from "$lib/server/services/normal-chat-model/completion";
+import { sharedReasonForToolError } from "$lib/server/services/normal-chat-tools/shared";
 import * as H from "./ai-sdk-boundary.test-helpers";
 
+// Lazy wrappers: the helpers import the mocked modules themselves.
+vi.mock("$lib/server/services/providers", () => ({
+	getProviderByName: async () => null,
+	getProviderWithSecrets: (id: string) =>
+		H.providersMock.getProviderWithSecrets(id),
+	decryptApiKey: () => "synthetic",
+}));
+vi.mock("$lib/server/services/provider-models", () => ({
+	listEnabledProviderModels: (id: string) =>
+		H.providerModelsMock.listEnabledProviderModels(id),
+	getProviderModel: (id: string) => H.providerModelsMock.getProviderModel(id),
+}));
+
 afterEach(() => vi.restoreAllMocks());
+
+describe("the row of a call that was announced and never started", () => {
+	it("says so with a reason of its own", async () => {
+		vi.spyOn(console, "warn").mockImplementation(() => {});
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		const h = H.engine("streaming", {
+			primary: [H.wire([H.callChunk(), H.chunk({}, "length"), H.DONE])],
+		});
+		await h.run();
+		const errors = h.events.flatMap((event) =>
+			event.type === "tool_error" ? [event.error] : [],
+		);
+		expect(errors.map(sharedReasonForToolError)).toEqual(["not_started"]);
+	});
+});
 
 describe("a call the SDK starts after its attempt failed", () => {
 	it.each([0, 15])("does not run, with the parts %i ms apart", async (gap) => {

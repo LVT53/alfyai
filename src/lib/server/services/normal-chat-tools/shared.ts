@@ -664,7 +664,14 @@ export function sharedReasonFor(
 }
 
 /**
- * The same three outcomes, read from the text of a `tool_error` event, which
+ * What the completion engine reports of a call it announced and never started:
+ * the model's reply ended (cut off, or lost) before the call was complete.
+ */
+export const CALL_NOT_STARTED_ERROR =
+	"The call was not started: the model's reply ended before it was complete.";
+
+/**
+ * The same outcomes, read from the text of a `tool_error` event, which
  * carries a message and no error. The completion engine's wrapper throws
  * `user_stop` and `deadline` to the SDK before or while a call runs (the SDK
  * words an Error as "Error: <message>"), and a tool's own time limit is the
@@ -675,6 +682,7 @@ export function sharedReasonForToolError(
 	message: string,
 ): SharedReasonCode | null {
 	const text = message.replace(/^Error:\s*/, "").trim();
+	if (text === CALL_NOT_STARTED_ERROR) return "not_started";
 	if (text === "user_stop") return "stopped";
 	if (text === "deadline") return "out_of_time";
 	return isToolTimeoutError(new Error(text)) ? "timed_out" : null;

@@ -85,6 +85,7 @@ const SHARED_WORDS: Record<SharedReasonCode, ReasonWords> = {
 	stopped: stop("toolRows.shared.stopped"),
 	timed_out: fail("toolRows.shared.timed_out"),
 	out_of_time: stop("toolRows.shared.out_of_time"),
+	not_started: fail("toolRows.shared.not_started"),
 };
 
 /**

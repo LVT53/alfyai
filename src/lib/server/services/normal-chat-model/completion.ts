@@ -32,6 +32,7 @@ import { estimateTokenCount } from "$lib/utils/tokens";
 import { estimateHistoryMessagesTokens } from "../chat-turn/conversation-history";
 import { providerAllowsPersonalData } from "../connections/host-locality";
 import { boundedWebReadFailure } from "../normal-chat-tools/model-payload-budget";
+import { CALL_NOT_STARTED_ERROR } from "../normal-chat-tools/shared";
 import { stableStringify } from "../normal-chat-tools/stable-stringify";
 import {
 	providerCanSeeImages,
@@ -1615,8 +1616,7 @@ export async function* runNormalChatCompletion(
 					type: "tool_error",
 					callId: entry.callId,
 					toolName: entry.toolName,
-					error:
-						"The call was not started: the model's reply ended before it was complete.",
+					error: CALL_NOT_STARTED_ERROR,
 				};
 			}
 		// A callback can finish a step before its stream parts are consumed. Keep its ID stable.

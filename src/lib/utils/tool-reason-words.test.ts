@@ -283,7 +283,7 @@ describe("the words of every tool outcome", () => {
 		});
 	});
 
-	it("the three shared outcomes have words for every tool", () => {
+	it("the four shared outcomes have words for every tool", () => {
 		const tools = Object.keys(TOOL_REASON_WORDS);
 		expect(tools.length).toBeGreaterThanOrEqual(25);
 		for (const tool of tools) {
@@ -293,8 +293,13 @@ describe("the words of every tool outcome", () => {
 				key: "toolRows.shared.out_of_time",
 			});
 			expect(resolveToolReason(tool, "timed_out").kind).toBe("fail");
+			expect(resolveToolReason(tool, "not_started")).toMatchObject({
+				kind: "fail",
+				key: "toolRows.shared.not_started",
+			});
 		}
 		expect([...SHARED_REASON_CODES].sort()).toEqual([
+			"not_started",
 			"out_of_time",
 			"stopped",
 			"timed_out",

@@ -109,6 +109,8 @@ const toolRowsDict = {
 		"toolRows.shared.timed_out": "This took too long, so Alfy stopped waiting.",
 		"toolRows.shared.out_of_time":
 			"The time for this reply ran out, so Alfy stopped here.",
+		"toolRows.shared.not_started":
+			"The reply was cut off, so this step never started.",
 		// A step still running when its reply ended without a Stop (an update, a
 		// dropped connection): the browser's own reading of a call the server never
 		// closed, so no server list holds it.
@@ -725,6 +727,8 @@ const toolRowsDict = {
 			"Ez túl sokáig tartott, ezért Alfy nem várt tovább.",
 		"toolRows.shared.out_of_time":
 			"A válaszra szánt idő lejárt, ezért Alfy itt abbahagyta.",
+		"toolRows.shared.not_started":
+			"A válasz félbeszakadt, ezért ez a lépés el sem indult.",
 		"toolRows.shared.unfinished":
 			"Ez a lépés nem fejeződött be, mielőtt a válasz véget ért.",
 		"toolRows.shared.request_adjusted": "Alfy pontosította a kérést.",
