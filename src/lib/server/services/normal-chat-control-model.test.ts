@@ -1102,4 +1102,44 @@ describe("Normal Chat JSON control model sender", () => {
 			).rejects.toMatchObject({ name: "AI_NoObjectGeneratedError" });
 		},
 	);
+
+	it.each([
+		["the first call", false],
+		["the JSON fallback call", true],
+	])(
+		"reads the reasoning of a cut-off reply that holds only spaces on %s",
+		async (_name, viaFallback) => {
+			const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+				Response.json({
+					choices: [
+						{
+							index: 0,
+							message: {
+								role: "assistant",
+								content: " \n",
+								reasoning_content: "synthetic reasoning",
+							},
+							finish_reason: "length",
+						},
+					],
+				}),
+			);
+			const send = (allowReasoningFallback: boolean) => {
+				if (viaFallback)
+					fetch.mockImplementationOnce(async () => unsupportedSchema());
+				return sendJsonControlMessage("Return JSON", "model1", {
+					...schemaOptions,
+					allowReasoningFallback,
+					fetch,
+				});
+			};
+
+			await expect(send(true)).resolves.toMatchObject({
+				text: "synthetic reasoning",
+			});
+			await expect(send(false)).rejects.toMatchObject({
+				name: "AI_NoObjectGeneratedError",
+			});
+		},
+	);
 });

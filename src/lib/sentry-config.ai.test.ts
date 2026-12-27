@@ -2,9 +2,10 @@ import * as Sentry from "@sentry/sveltekit";
 import { generateText, jsonSchema, stepCountIs, streamText, tool } from "ai";
 import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { withoutAiIntegrations } from "./sentry-config";
+import { withoutConversationTextIntegrations } from "./sentry-config";
 
-const AI_NAMES = [
+const REMOVED_NAMES = [
+	"Console",
 	"VercelAI",
 	"OpenAI",
 	"Anthropic_AI",
@@ -64,7 +65,7 @@ function toolThenTextModel() {
 	});
 }
 
-describe("Sentry without the AI integrations", () => {
+describe("Sentry without the integrations that carry conversation text", () => {
 	const envelopes: string[] = [];
 
 	beforeAll(() => {
@@ -77,7 +78,7 @@ describe("Sentry without the AI integrations", () => {
 			tracesSampleRate: 1,
 			sendDefaultPii: true,
 			registerEsmLoaderHooks: false,
-			integrations: withoutAiIntegrations,
+			integrations: withoutConversationTextIntegrations,
 			transport: () => ({
 				send: async (envelope: unknown) => {
 					envelopes.push(JSON.stringify(envelope));
@@ -97,12 +98,14 @@ describe("Sentry without the AI integrations", () => {
 		const names = defaults.map((integration) => integration.name);
 
 		// An upgrade that renames one of these must not pass unnoticed.
-		expect(names).toEqual(expect.arrayContaining(AI_NAMES));
+		expect(names).toEqual(expect.arrayContaining(REMOVED_NAMES));
 		expect(
-			withoutAiIntegrations(defaults).map((integration) => integration.name),
-		).toEqual(names.filter((name) => !AI_NAMES.includes(name)));
+			withoutConversationTextIntegrations(defaults).map(
+				(integration) => integration.name,
+			),
+		).toEqual(names.filter((name) => !REMOVED_NAMES.includes(name)));
 
-		for (const name of AI_NAMES) {
+		for (const name of REMOVED_NAMES) {
 			expect(Sentry.getClient()?.getIntegrationByName(name)).toBeUndefined();
 		}
 		expect(Sentry.getClient()?.getIntegrationByName("Http")).toBeDefined();
@@ -132,6 +135,26 @@ describe("Sentry without the AI integrations", () => {
 		const sent = envelopes.join("\n");
 		// The surrounding span arrived, so an empty result would mean something.
 		expect(sent).toContain('"transaction":"turn"');
+		expect(sent.match(/MARK[A-Z]+/g)).toBeNull();
+	});
+
+	it("attaches no server log line to a later event", async () => {
+		envelopes.length = 0;
+		// No spy on console here: it would replace the wrapper an integration
+		// puts on it, and the test could not fail.
+		// Built at run time: the captured error quotes this file's own lines.
+		const mark = (name: string) => ["MARK", name].join("");
+
+		console.error(`[SYNTHETIC] reply was ${mark("LOGGED")}`);
+		console.error(
+			"[SYNTHETIC] request failed:",
+			Object.assign(new Error(mark("ERROR")), { text: mark("ERRORTEXT") }),
+		);
+		Sentry.captureException(new Error("an unrelated failure, later"));
+		await Sentry.flush(2000);
+
+		const sent = envelopes.join("\n");
+		expect(sent).toContain("an unrelated failure, later");
 		expect(sent.match(/MARK[A-Z]+/g)).toBeNull();
 	});
 });

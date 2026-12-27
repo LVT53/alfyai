@@ -498,14 +498,18 @@ export async function sendJsonControlMessageViaProvider(
 			// find the envelope, keep the summary).
 			if (
 				!NoObjectGeneratedError.isInstance(error) ||
-				error.finishReason === "stop" ||
-				!error.text?.trim()
+				error.finishReason === "stop"
 			) {
 				throw error;
 			}
 			const rawResponse = extractRawResponseBody(error.response);
+			const text =
+				error.text?.trim() ||
+				(options.allowReasoningFallback &&
+					extractReasoningFallbackText(rawResponse));
+			if (!text) throw error;
 			return {
-				text: error.text.trim(),
+				text,
 				rawResponse,
 				modelDisplayName: provider.displayName,
 				usage: extractControlModelUsage({ usage: error.usage, rawResponse }),
