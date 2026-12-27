@@ -1,3 +1,4 @@
+import { and, eq } from "drizzle-orm";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { bootEngine, type EngineHarness } from "../jobs/testing/harness";
 import {
@@ -8,10 +9,12 @@ import {
 
 /**
  * Random histories of a bank: chats that Hindsight or their own check refuses,
- * deletions, Retry and Repair, workers that die or come back, Hindsight out of
- * reach, and Hindsight without its model, in any order. Some quiet days after
- * the last fault every chat is learned, but for one that failed by itself, and
- * every deletion is done.
+ * deletions, Retry and Repair, Memory switched off and on, Clear Memory, two
+ * banks, workers that die or come back, Hindsight out of reach, without its
+ * model, or failing what it took, in any order. Some quiet days after the last
+ * fault every chat is learned, but for one that failed by itself, and every
+ * deletion is done. At no time is anything of a deleted chat in Hindsight with
+ * nobody at work on it.
  *
  * More of them: `SEEDS=200 FROM=0 npx vitest run <this file>`.
  */
@@ -53,11 +56,65 @@ it.each(SEEDS)(
 		const upTo = (count: number) => Math.floor(random() * count);
 		const pick = <T>(list: readonly T[]) => list[upTo(list.length)];
 		const wrong: string[] = [];
-		const chats: Chat[] = [];
+		let chats: Chat[] = [];
 		const withdrawn = new Set<string>();
 		const everAccepted = new Set<string>();
 		/** Failed at least once by themselves: these may stay unlearned. */
 		const ownFault = new Set<string>();
+		const { setMemoryEnabled } = await import("./migration-policy");
+		const { deletionsGoingOn } = await import("./deletion-retry");
+		const { readMemoryHealth } = await import("./admin-health");
+		const { clearMemoryAndKnowledgeForUser } = await import(
+			"../account-lifecycle"
+		);
+		f.db
+			.insert(f.s.projects)
+			.values({ id: "p", userId: h.userId, name: "Synthetic" })
+			.run();
+		const ownBanks = () => [
+			f.rev.ensureMemoryBank(h.userId, { kind: "personal" }).id,
+			f.rev.ensureMemoryBank(h.userId, { kind: "project", projectId: "p" }).id,
+		];
+		let banks = ownBanks();
+		/** The banks before a Clear Memory: nothing of them may stay. */
+		const cleared = new Set<string>();
+		let memoryOn = true;
+		const switchMemory = async (on: boolean) => {
+			memoryOn = on;
+			await setMemoryEnabled(h.userId, on);
+			// What was not learned yet is not wanted any more.
+			for (const chat of chats)
+				if (f.source(chat.id)?.state === "revoked") withdrawn.add(chat.id);
+		};
+		const lostWorkers = (chat: Chat): number =>
+			JSON.parse(f.job(chat.jobId)?.retryState ?? "{}").lost ?? 0;
+		const cleanupsOf = (chat: Chat) =>
+			f.db
+				.select()
+				.from(f.s.memoryDeliveryJobs)
+				.where(
+					and(
+						eq(f.s.memoryDeliveryJobs.sourceId, chat.id),
+						eq(f.s.memoryDeliveryJobs.kind, "source_cleanup"),
+					),
+				)
+				.all();
+		/** What Hindsight has of deleted chats that no deletion will take out. */
+		const forgotten = () => {
+			const goesOn = new Set(f.db.transaction(deletionsGoingOn));
+			return chats
+				.filter(
+					(chat) =>
+						withdrawn.has(chat.id) &&
+						(f.hindsight.documents.has(chat.id) ||
+							f.hindsight.facts.some(({ document }) => document === chat.id)) &&
+						!cleanupsOf(chat).some(
+							({ id, status }) =>
+								["queued", "running"].includes(status) || goesOn.has(id),
+						),
+				)
+				.map(({ text }) => text);
+		};
 		let chaosRate = 0;
 		f.hindsight.chaos = (when, path, method) => {
 			if (method === "DELETE" && when === "before") {
@@ -77,14 +134,22 @@ it.each(SEEDS)(
 			await said("paddle is blue", "2026-12-02T10:00:00Z"),
 		];
 		const log: string[] = [];
+		let saidSoFar = 0;
+		const endFaults = () => {
+			f.hindsight.down = false;
+			f.hindsight.givesUpAfterMs = 0;
+			f.hindsight.endsRetains = null;
+			f.unhang();
+		};
 		const steps = 14 + upTo(14);
 		for (let step = 0; step < steps; step++) {
 			const roll = random();
 			chaosRate = random() < 0.5 ? 0 : 0.06;
-			if (roll < 0.33 || chats.length < 2) {
+			if (memoryOn && (roll < 0.33 || chats.length < 2)) {
 				const chat = await f.say(
-					`${pick(["oar", "kayak", "tent", "stove"])} fact${chats.length}`,
+					`${pick(["oar", "kayak", "tent", "stove"])} fact${++saidSoFar}`,
 					new Date(START - upTo(20) * 3_600_000).toISOString(),
+					{ bankId: random() < 0.75 ? banks[0] : banks[1] },
 				);
 				chats.push(chat);
 				if (random() < 0.4) {
@@ -103,7 +168,7 @@ it.each(SEEDS)(
 				log.push(`say ${chat.text}`);
 			} else if (roll < 0.45) {
 				const chat = pick(chats);
-				if (withdrawn.has(chat.id)) continue;
+				if (!chat || withdrawn.has(chat.id)) continue;
 				withdrawn.add(chat.id);
 				await f.withdraw(chat);
 				log.push(`withdraw ${chat.text}`);
@@ -120,10 +185,8 @@ it.each(SEEDS)(
 				await actions.retryFailedMemory(h.userId);
 				log.push("retry");
 			} else if (roll < 0.69) {
-				await f.repair.requestBankRepair({
-					userId: h.userId,
-					bankId: f.bank.id,
-				});
+				for (const bankId of banks)
+					await f.repair.requestBankRepair({ userId: h.userId, bankId });
 				// What a person set aside is theirs to take up again.
 				for (const chat of chats)
 					if (
@@ -133,6 +196,31 @@ it.each(SEEDS)(
 					)
 						ownFault.add(chat.id);
 				log.push("repair");
+			} else if (roll < 0.74) {
+				await switchMemory(!memoryOn);
+				log.push(`memory ${memoryOn}`);
+			} else if (roll < 0.755) {
+				await clearMemoryAndKnowledgeForUser(h.userId);
+				for (const bankId of banks) cleared.add(bankId);
+				banks = ownBanks();
+				chats = [];
+				log.push("clear");
+			} else if (roll < 0.8) {
+				f.hindsight.endsRetains = f.hindsight.endsRetains
+					? null
+					: {
+							as: pick(["failed", "cancelled"] as const),
+							withFacts: random() < 0.5,
+						};
+				log.push(`ends retains ${JSON.stringify(f.hindsight.endsRetains)}`);
+			} else if (roll < 0.82) {
+				theirs.push(
+					await said(
+						`canoe fact${theirs.length}`,
+						new Date(START - upTo(20) * 3_600_000).toISOString(),
+					),
+				);
+				log.push("the other person says");
 			} else {
 				const minutes = pick([1, 3, 8, 20, 60]);
 				await f.pass(minutes);
@@ -140,46 +228,93 @@ it.each(SEEDS)(
 			}
 			for (const chat of chats)
 				if (f.source(chat.id)?.state === "accepted") everAccepted.add(chat.id);
+			for (const text of forgotten())
+				wrong.push(`in Hindsight, and no deletion at work: ${text}, ${step}`);
+			// Its facts would be held against the next chat that is published.
+			for (const chat of [...theirs, ...chats])
+				if (
+					f.source(chat.id)?.state === "pending" &&
+					!f.source(chat.id)?.nativeSubmitted &&
+					f.hindsight.facts.some(({ document }) => document === chat.id)
+				)
+					wrong.push(`called unsent, its facts there: ${chat.text}, ${step}`);
 		}
 
+		if (!memoryOn) {
+			// Off for good, it is over too: nobody is asked to look at anything.
+			chaosRate = 0;
+			endFaults();
+			await f.quiet(2);
+			for (const text of forgotten())
+				wrong.push(`left with Memory off: ${text}`);
+			const mine = readMemoryHealth().accounts.find(
+				({ userId }) => userId === h.userId,
+			);
+			if (mine?.needsAttention)
+				wrong.push(`Memory off, but ${mine.state} ${mine.reason}`);
+			await switchMemory(true);
+		}
 		chaosRate = 0;
-		f.hindsight.down = false;
-		f.hindsight.givesUpAfterMs = 0;
-		f.unhang();
+		endFaults();
 		// A deletion that waits for its bank is repeated each hour; that is all right.
 		const deletes = () =>
 			f.hindsight.deleted.filter((id) => !withdrawn.has(id)).length;
 		const deletesBefore = deletes();
-		await f.quiet(5);
+		await f.quiet(6);
+		// Chats that lost their worker too often are sent only once another one is
+		// learned: if everybody's are, the next thing anybody says is that one.
+		const resting = theirs.filter(
+			(chat) =>
+				f.source(chat.id)?.state !== "accepted" &&
+				f.job(chat.jobId)?.errorCode === "memory_worker_lost" &&
+				lostWorkers(chat) >= 17,
+		);
+		if (resting.length) {
+			theirs.push(await said("anorak fact", new Date(START).toISOString()));
+			await f.quiet(3);
+		}
 
 		const jobs = f.db.select().from(f.s.memoryDeliveryJobs).all();
 		for (const job of jobs)
 			if (job.status === "queued" || job.status === "running")
 				wrong.push(`${job.kind} still ${job.status} ${job.errorCode}`);
-		if (f.repairs().length > chats.length * 4) wrong.push("many set-asides");
-		if (deletes() - deletesBefore > chats.length * 4)
+		if (f.repairs().length > (saidSoFar + theirs.length) * 4)
+			wrong.push("many set-asides");
+		if (deletes() - deletesBefore > (saidSoFar + theirs.length) * 4)
 			wrong.push("many deletes");
 		for (const chat of theirs)
 			if (
 				f.source(chat.id)?.state !== "accepted" ||
 				!f.hindsight.facts.some(({ document }) => document === chat.id)
 			)
-				wrong.push("the other person's Memory changed");
+				wrong.push(
+					`the other person's, not learned: ${chat.text}, ${status(f, chat)}, ${JSON.stringify(f.tries(chat.jobId))}`,
+				);
+		for (const [document, { bankId, text }] of f.hindsight.documents)
+			if (cleared.has(bankId) && f.hindsight.documents.has(document))
+				wrong.push(`left after Clear Memory: ${text}`);
 		for (const chat of chats) {
 			const source = f.source(chat.id);
 			const holds = f.hindsight.facts.some(
 				({ document }) => document === chat.id,
 			);
-			const shown = f
-				.shown()
+			const shown = banks
+				.flatMap((bankId) => f.shown(bankId))
 				.some((text) => text.split(" / ").includes(chat.text));
 			const say = (what: string) =>
 				wrong.push(`${what}: ${chat.text}, ${status(f, chat)}`);
 			if (withdrawn.has(chat.id)) {
 				if (holds) say("withdrawn and still in Hindsight");
+				if (f.hindsight.documents.has(chat.id))
+					say("withdrawn, its document still in Hindsight");
+				if (
+					f.hindsight.posted.some(({ document }) => document === chat.id) &&
+					!f.hindsight.deleted.includes(chat.id)
+				)
+					say("sent, withdrawn, and never deleted");
 				if (shown) say("withdrawn and still shown");
-				if (f.cleanupOf(chat)?.status !== "succeeded")
-					say(`deletion unfinished (${f.cleanupOf(chat)?.errorCode})`);
+				for (const { status, errorCode } of cleanupsOf(chat))
+					if (status !== "succeeded") say(`deletion ${status} (${errorCode})`);
 			} else if (source?.state === "accepted") {
 				if (holds === f.hindsight.silent.has(chat.id)) say("facts not as said");
 				if (shown === f.hindsight.silent.has(chat.id)) say("not shown right");
