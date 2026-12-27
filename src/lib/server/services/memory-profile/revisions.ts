@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { and, desc, eq, inArray, lt, or, sql } from "drizzle-orm";
 import type { MemoryScope } from "$lib/memory-types";
+import { getConfig } from "$lib/server/config-store";
 import { db } from "$lib/server/db";
 import {
 	conversations,
@@ -90,8 +91,16 @@ export function ensureMemoryBank(userId: string, scope: MemoryScope) {
 				.get()
 		)
 			throw new Error("memory_unauthorized");
+		// An account without a row is a new one here, as in migration-policy.ts;
+		// a row that is already there keeps its authority.
 		tx.insert(memoryAccounts)
-			.values({ userId, tenantId: randomUUID() })
+			.values({
+				userId,
+				tenantId: randomUUID(),
+				authority: getConfig().hindsightNewAccountsEnabled
+					? "hindsight"
+					: "legacy",
+			})
 			.onConflictDoNothing()
 			.run();
 		const account = tx
