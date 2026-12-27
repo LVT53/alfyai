@@ -158,3 +158,61 @@ describe("the account row made later for an account that has none", () => {
 		expect(accountOf(h.userId)?.tenantId).toBe("synthetic-tenant");
 	});
 });
+
+/** The other place a row can be made: the first bank of an account that has none. */
+describe("the account row made with an account's first bank", () => {
+	async function firstBank(userId: string) {
+		const { ensureMemoryBank } = await import("./revisions");
+		ensureMemoryBank(userId, { kind: "personal" });
+		return accountOf(userId)?.authority;
+	}
+	const existing = (authority: string) =>
+		h.fixture.sqlite
+			.prepare(
+				"INSERT INTO memory_accounts (user_id, tenant_id, authority) VALUES (?, 'synthetic-tenant', ?)",
+			)
+			.run(h.userId, authority);
+
+	it("is native", async () => {
+		expect(await firstBank(h.userId)).toBe("hindsight");
+	});
+
+	it("stays out of native Memory under an explicit pause", async () => {
+		const config = await import("$lib/server/config-store");
+		vi.spyOn(config, "getConfig").mockReturnValue({
+			...config.getConfig(),
+			hindsightNewAccountsEnabled: false,
+		});
+		expect(await firstBank(h.userId)).toBe("legacy");
+	});
+
+	it.each(["legacy", "preparing", "hindsight"])(
+		"never changes a %s row that is already there",
+		async (authority) => {
+			existing(authority);
+			expect(await firstBank(h.userId)).toBe(authority);
+			expect(accountOf(h.userId)?.tenantId).toBe("synthetic-tenant");
+		},
+	);
+
+	it("still prepares an existing legacy account before it is native", async () => {
+		existing("legacy");
+		const { prepareMemoryMigration } = await import("./migration");
+		await prepareMemoryMigration(h.userId);
+		expect(accountOf(h.userId)?.authority).toBe("preparing");
+	});
+
+	it("still refuses a Memory action from an existing legacy account", async () => {
+		existing("legacy");
+		const { submitMemoryAction } = await import("./curation-actions");
+		await expect(
+			submitMemoryAction(h.userId, {
+				requestId: "11111111-1111-4111-8111-111111111111",
+				kind: "add",
+				scope: { kind: "personal" },
+				text: "Synthetic",
+			} as never),
+		).rejects.toThrow();
+		expect(accountOf(h.userId)?.authority).toBe("legacy");
+	});
+});
