@@ -4870,7 +4870,7 @@ const settingsDict = {
 			"Az első ilyen fiókig itt nincs mit figyelni.",
 		"admin.memoryHealth.headline.paused": "{count} fiók szünetel",
 		"admin.memoryHealth.headline.pausedText":
-			"Alfy ott semmi újat nem jegyez meg, amíg lent meg nem nyitod a fiókot, és meg nem nyomod a Folytatás gombot.",
+			"Alfy ott semmi újat nem jegyez meg, amíg lent meg nem nyitod {count, plural, one {a fiókot} other {a fiókokat}}, és meg nem nyomod a Folytatás gombot.",
 		"admin.memoryHealth.headline.notOnHindsight":
 			"{count} fiók nem használja a Hindsightot",
 		"admin.memoryHealth.headline.notOnHindsightText":
