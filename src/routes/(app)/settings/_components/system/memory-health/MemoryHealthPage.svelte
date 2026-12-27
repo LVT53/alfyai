@@ -35,6 +35,7 @@ import {
 	ageText,
 	HINDSIGHT_WORDS,
 	healthHeadline,
+	overdueDeletions,
 } from "./memory-health-words";
 import StatusChip from "./StatusChip.svelte";
 
@@ -63,6 +64,7 @@ const headline = $derived(
 	report ? healthHeadline(report, hindsight?.status ?? null) : null,
 );
 const deleted = $derived(report?.overall.deletedAccounts);
+const overdue = $derived(report ? overdueDeletions(report.overall) : 0);
 /** What is neither learned nor counted as failed. */
 const notFailed = $derived.by(() => {
 	const { setAside = 0, repairing = 0 } = report?.overall ?? {};
@@ -355,10 +357,10 @@ onMount(() => {
 	</section>
 
 	{#if report}
-		{#if deleted?.failed}
-			{#if headline?.count !== deleted.failed || headline.title !== 'admin.memoryHealth.headline.deletedAccounts'}
+		{#if overdue}
+			{#if headline?.title !== 'admin.memoryHealth.headline.deletedAccounts'}
 				<p class="sys-sm" data-testid="memory-deleted-accounts">
-					{$t('admin.memoryHealth.deletedAccounts.failed', { count: deleted.failed })}
+					{$t('admin.memoryHealth.deletedAccounts.failed', { count: overdue })}
 				</p>
 			{/if}
 		{:else if deleted?.waiting}

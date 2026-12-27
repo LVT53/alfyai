@@ -28,7 +28,7 @@ await accountToolMain({
 		"usage: npx tsx scripts/memory-fresh-start.ts --user <id> [--execute --backup <dir>]",
 	oneAccount: true,
 	run: async (args, live) => {
-		const { freshStartTool, OLD_MEMORY_TABLES } = await import(
+		const { freshStartTool } = await import(
 			"../src/lib/server/services/memory-profile/fresh-start"
 		);
 		return runAccountTool({
@@ -41,8 +41,7 @@ await accountToolMain({
 				"the account's bank is made in Hindsight by the worker, with its first new chat",
 				"a bank that had reached Hindsight is deleted there by the worker, not by this tool",
 			],
-			checkBackup: (dir, [userId]) =>
-				checkFreshStartBackup(dir, userId, live, OLD_MEMORY_TABLES),
+			checkBackup: (dir, [userId]) => checkFreshStartBackup(dir, userId, live),
 			log: console.log,
 		});
 	},

@@ -8,6 +8,7 @@
  */
 import { join } from "node:path";
 import Database from "better-sqlite3";
+import { oldMemoryFingerprint } from "../src/lib/server/services/memory-profile/old-memory";
 import type {
 	AccountReport,
 	AccountTool,
@@ -75,14 +76,13 @@ export function checkAccountsBackup(
 
 /**
  * For the fresh start, which deletes the account's old Memory: the backup must
- * also hold every table of it as the live database does now (how many rows, and
- * the last one written), and the account on the same epoch.
+ * also hold every row of it as the live database does now, value for value
+ * (`oldMemoryFingerprint`), and the account on the same epoch.
  */
 export function checkFreshStartBackup(
 	dir: string,
 	userId: string,
 	live: string,
-	tables: readonly string[],
 	now = new Date(),
 ): PairedBackup {
 	const paired = checkAccountsBackup(dir, [userId], live, now);
@@ -99,13 +99,7 @@ export function checkFreshStartBackup(
 						"SELECT epoch, authority FROM memory_accounts WHERE user_id = ?",
 					)
 					.get(userId),
-				...tables.map((table) =>
-					database
-						.prepare(
-							`SELECT count(*) AS n, max(rowid) AS last FROM "${table}" WHERE user_id = ?`,
-						)
-						.get(userId),
-				),
+				oldMemoryFingerprint(database, userId),
 			]);
 		} finally {
 			database.close();

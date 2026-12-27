@@ -99,7 +99,8 @@ function report(
 			failed: sum("failed"),
 			setAside: sum("setAside"),
 			oldestWaitingAt: accounts[0]?.oldestWaitingAt ?? null,
-			deletedAccounts: { waiting: 0, failed: 0 },
+			notLearning: { paused: 0, notOnHindsight: 0 },
+			deletedAccounts: { waiting: 0, late: 0, failed: 0 },
 			...overall,
 			worker: { on: true, restoreHold: false, draining: false, ...worker },
 		},
@@ -244,12 +245,16 @@ describe("the Memory page", () => {
 
 	it("warns of memories of deleted accounts beside other trouble", async () => {
 		health.mockResolvedValue(
-			report([blocked()], {}, { deletedAccounts: { waiting: 0, failed: 2 } }),
+			report(
+				[blocked()],
+				{},
+				{ deletedAccounts: { waiting: 3, late: 1, failed: 1 } },
+			),
 		);
 		show();
 		expect(
 			await screen.findByTestId("memory-deleted-accounts"),
-		).toHaveTextContent("2 deletions did not finish");
+		).toHaveTextContent("2 deletions have not finished");
 	});
 
 	it("counts what repairs itself apart from what failed", async () => {
