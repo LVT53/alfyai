@@ -2,8 +2,8 @@
  * The shared command line of the Memory operator tools (`memory-resend.ts`,
  * `memory-reattach.ts`, `memory-recover-consolidation.ts`, `memory-drain.ts`):
  * the arguments, one printed line per step, the report as JSON last, and the
- * exit code. Imports nothing of the app, so it loads before the app's
- * environment is checked.
+ * exit code. Imports nothing of the app before the arguments are read, so bad
+ * ones are told before the app's environment is checked.
  */
 import type { OperatorReport } from "../src/lib/server/services/memory-profile/operator-tools";
 
@@ -104,5 +104,8 @@ export async function runOperatorCli(
 		process.exitCode = 2;
 		return;
 	}
+	// A process of its own sees Administration's settings only once it asks.
+	const { refreshConfig } = await import("../src/lib/server/config-store");
+	await refreshConfig();
 	process.exitCode = printOperatorReport(await run(args));
 }

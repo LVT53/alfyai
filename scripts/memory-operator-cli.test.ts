@@ -78,6 +78,36 @@ it.each([
 	},
 );
 
+it("asks for Administration's settings before the tool runs", async () => {
+	const order: string[] = [];
+	vi.doMock("../src/lib/server/config-store", () => ({
+		refreshConfig: async () => void order.push("settings"),
+	}));
+	const argv = process.argv;
+	const exitCode = process.exitCode;
+	const log = vi.spyOn(console, "log").mockImplementation(() => {});
+	try {
+		process.argv = ["node", "memory-tool.ts", "--user", "u1"];
+		await runOperatorCli("drain", "usage: memory-tool", async () => {
+			order.push("tool");
+			return {
+				tool: "drain",
+				userId: "u1",
+				execute: false,
+				outcome: "dry_run",
+				steps: [],
+			};
+		});
+		expect(order).toEqual(["settings", "tool"]);
+		expect(process.exitCode).toBe(0);
+	} finally {
+		process.argv = argv;
+		process.exitCode = exitCode;
+		log.mockRestore();
+		vi.doUnmock("../src/lib/server/config-store");
+	}
+});
+
 it("prints one line per step, the skipped jobs, then the report, and says how it ended", () => {
 	const lines: string[] = [];
 	const report: OperatorReport = {
