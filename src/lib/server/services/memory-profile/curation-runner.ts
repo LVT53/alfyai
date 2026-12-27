@@ -934,8 +934,9 @@ export async function runMemoryAction(
 					.where(eq(memoryActions.id, action.id))
 					.run();
 			});
+			// Its write is gone, so a Retry would have nothing to go on with.
+			if (triesUsedUp) throw new NativeMemoryError(code, false);
 		}
-		if (triesUsedUp) throw new NativeMemoryError(code, false);
 		throw error;
 	}
 }

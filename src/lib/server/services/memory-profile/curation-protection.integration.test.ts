@@ -918,6 +918,34 @@ describe("an Edit whose attempt fails with a plain error", () => {
 		await f.threeUnrelatedChats();
 	});
 
+	it("leaves a Remove that met the same its Retry, and the memory hidden", async () => {
+		const f = await setup();
+		f.answer((payload) => {
+			if (!("edit_plan" in payload))
+				return {
+					forget: ["The kayak is purple"],
+					replace: [],
+					preserve: [],
+				};
+			if (!("proposed_facts" in payload) && !payload.displayed_observations)
+				return { facts: [{ id: "purple", text: "" }] };
+			moveOn(f);
+			return valid;
+		});
+		await f.act({ kind: "remove", rowId: "o-kayak" });
+		const job = f.db
+			.select()
+			.from(f.s.memoryDeliveryJobs)
+			.all()
+			.find(({ kind }) => kind === "action");
+		expect(job).toMatchObject({
+			status: "failed",
+			errorCode: "memory_publication_stale",
+			retryable: true,
+		});
+		expect(f.shown()).toEqual(["Has a garden"]);
+	});
+
 	it("records a listed code, never the error's own words", async () => {
 		const { f, operation } = await editing(({ pub }) => {
 			vi.spyOn(pub, "publishedEditResult").mockImplementation(() => {
