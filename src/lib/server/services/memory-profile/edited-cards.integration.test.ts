@@ -1303,7 +1303,7 @@ it("takes what an earlier version said off the page once a later one is learned 
 describe("what replaced an edit, filed where no entry says it", () => {
 	const GREEN = "The kayak is green";
 	/** Hindsight cites the edit no more, and puts what the chat says under the garden. */
-	const replacedUnsaid = async () => {
+	const replacedUnsaid = async (answer: object = valid) => {
 		const c = await editedMemoryChat(h);
 		const { f } = c;
 		agreeing(f);
@@ -1329,7 +1329,7 @@ describe("what replaced an edit, filed where no entry says it", () => {
 			f.hindsight.learns.delete(second.source.id);
 			hides("green", GREEN, second.source.id);
 		});
-		f.model.mockImplementation(async () => valid);
+		f.model.mockImplementation(async () => answer);
 		await f.drain();
 		agreeing(f);
 		return { c, f, second, hides };
@@ -1428,6 +1428,35 @@ describe("what replaced an edit, filed where no entry says it", () => {
 			status: "applied",
 		});
 		expect(f.shown()).toEqual(["Has a garden", GREEN]);
+	});
+
+	it("is what the message said before, when only a change of it was answered", async () => {
+		const { c, f, hides } = await replacedUnsaid({ relation: "unclear" });
+		expect(kayak(f)).toContain("The kayak is purple");
+		const both = `${GREEN}. Owns a drum`;
+		const changed = await c.write("second-b", both, "second");
+		saidAgo(c, "second-b", 30);
+		f.hindsight.learns.set(changed.source.id, () => {
+			f.hindsight.learns.delete(changed.source.id);
+			hides("drum", "Owns a drum", changed.source.id);
+		});
+		f.model.mockImplementation(async (_prompt, input) => {
+			const payload = input as Record<string, unknown>;
+			if ("new_assertion" in payload)
+				return {
+					relation: "different_value",
+					saved_value: "The kayak is purple",
+					new_value: both,
+				};
+			if (!("edit_plan" in payload))
+				return { forget: [], replace: ["a drum"], preserve: [GREEN] };
+			if ("proposed_facts" in payload || "displayed_observations" in payload)
+				return valid;
+			return { facts: payload.facts };
+		});
+		await f.drain();
+		expect(c.jobOf(changed.source.id)).toMatchObject({ status: "succeeded" });
+		expect(kayak(f)).toEqual([GREEN]);
 	});
 
 	it("brings nothing else that Hindsight files unsaid", async () => {
