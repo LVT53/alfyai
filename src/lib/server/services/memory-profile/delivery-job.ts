@@ -99,6 +99,21 @@ async function runDelivery(
 	}
 }
 
+/**
+ * The banks where two chats wait to try Hindsight again after it could not be
+ * reached, for as long as both wait. One may have met something of its own; two
+ * say that it is Hindsight, and a third would only use up its tries. It ends by
+ * itself when either is due, a minute at most, and once one of them failed
+ * `chatOrderHolds` keeps the newer ones. Read once per claim, like `IN_FLIGHT`.
+ */
+const banksInOutage = () => sql`
+	SELECT outage.bank_id FROM memory_delivery_jobs outage
+	WHERE outage.status = 'queued' AND outage.kind = 'source'
+		AND outage.bank_id IS NOT NULL
+		AND outage.error_code = 'native_unavailable'
+		AND outage.run_after > ${Math.floor(Date.now() / 1000)}
+	GROUP BY outage.bank_id HAVING count(*) > 1`;
+
 export const memoryDeliveryJob = defineJobKind({
 	name: "memory",
 	logPrefix: "[MEMORY]",
@@ -126,12 +141,17 @@ export const memoryDeliveryJob = defineJobKind({
 	// is in flight). The runner checks again before a chat's first send
 	// (`unpublishedChats`), so a bank whose unpublished chat failed for good
 	// takes in no chat until it is repaired: `chatOrderHolds` then keeps the
-	// bank's chats in order around the repair (`bank-repair-rules.ts`).
+	// bank's chats in order around the repair (`bank-repair-rules.ts`). While
+	// Hindsight is out of reach, a bank spends the tries of two chats and not of
+	// its whole queue (`banksInOutage`).
 	claimable: (jobs) =>
 		sql`${laneOpen(jobs)} AND NOT EXISTS (
 			SELECT 1 FROM memory_delivery_jobs running
 			WHERE running.bank_id = ${jobs.bankId} AND running.status = 'running'
 		) AND ${chatOrderHolds(jobs)} AND (
+			${jobs.kind} <> 'source'
+			OR ${jobs.bankId} NOT IN (${banksInOutage()})
+		) AND (
 			${jobs.kind} <> 'source'
 			OR ${jobs.bankId} NOT IN (SELECT flight.bank_id ${IN_FLIGHT})
 			OR ${jobs.id} IN (

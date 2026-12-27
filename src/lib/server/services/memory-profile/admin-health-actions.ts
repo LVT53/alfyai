@@ -31,29 +31,37 @@ import { pauseLane, resumeLane } from "./worker-lanes";
 export interface RetryResult {
 	/** The jobs that are queued again, in the order they were taken up. */
 	jobIds: string[];
-	/** Failed chats behind one of those, which self-repair sends again in turn. */
-	byThemselves: number;
+	/** Failed chats behind one of those that now go on without anybody's help. */
+	byThemselves: string[];
 	/** Failed chats behind one of those that need another Retry afterwards. */
-	needRetry: number;
+	needRetry: string[];
 }
 
 /**
  * Retry: everything `readRepairOutlook` names, in its order. Where a bank is
- * blocked, self-repair and the claim decide what goes out when.
+ * blocked, self-repair and the claim decide what goes out when: what becomes of
+ * the chats that had to wait is read once the others are queued, from the same
+ * answer as Administration's counts.
  */
 export async function retryFailedMemory(userId: string): Promise<RetryResult> {
-	const { retry, following, remaining } = db.transaction((tx) =>
-		readRepairOutlook(tx, userId),
-	);
+	const read = () => db.transaction((tx) => readRepairOutlook(tx, userId));
+	const { retry, left } = read();
 	const jobIds: string[] = [];
 	for (const { jobId, is } of retry) {
 		const reopen = is === "chat" ? reopenChatDelivery : reopenOwningJob;
 		if ((await reopen({ userId, jobId })).applies) jobIds.push(jobId);
 	}
+	if (!left.length) return { jobIds, byThemselves: [], needRetry: [] };
+	const after = read();
+	const goesOn = new Set(after.goesOn);
+	const failed = new Set([
+		...after.left,
+		...after.retry.map(({ jobId }) => jobId),
+	]);
 	return {
 		jobIds,
-		byThemselves: following.length,
-		needRetry: remaining.length,
+		byThemselves: left.filter((id) => goesOn.has(id)),
+		needRetry: left.filter((id) => failed.has(id) && !goesOn.has(id)),
 	};
 }
 
@@ -119,7 +127,11 @@ export async function runMemoryHealthAction(input: {
 			const { jobIds, byThemselves, needRetry } =
 				await retryFailedMemory(userId);
 			affected = jobIds.length;
-			if (byThemselves || needRetry) later = { byThemselves, needRetry };
+			if (byThemselves.length || needRetry.length)
+				later = {
+					byThemselves: byThemselves.length,
+					needRetry: needRetry.length,
+				};
 			break;
 		}
 		case "repair":

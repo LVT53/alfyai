@@ -19,6 +19,7 @@ import type { Tx } from "../jobs/types";
 import {
 	clearDeadDeliveries,
 	pauseMemory,
+	type RetryResult,
 	resumeMemory,
 	retryFailedMemory,
 } from "./admin-health-actions";
@@ -110,17 +111,15 @@ function failedJobs(userId: string) {
 		ORDER BY job.created_at, job.rowid`);
 }
 
-/** Every failed job but `taken`, with what becomes of it. */
+/** Every failed job but the ones Retry takes, with what becomes of it. */
 function leftFailed(
 	userId: string,
-	taken: ReadonlySet<string>,
+	{ jobIds, byThemselves, needRetry }: RetryResult,
 ): AccountReport["left"] {
-	const { following, remaining } = db.transaction((tx) =>
-		readRepairOutlook(tx, userId),
-	);
+	const taken = new Set(jobIds);
 	const later = new Map([
-		...following.map((id) => [id, "goes_on_by_itself"] as const),
-		...remaining.map((id) => [id, "needs_another_retry"] as const),
+		...byThemselves.map((id) => [id, "goes_on_by_itself"] as const),
+		...needRetry.map((id) => [id, "needs_another_retry"] as const),
 	]);
 	const ENDED: Record<string, string> = {
 		revoked: "withdrawn",
@@ -139,39 +138,41 @@ function leftFailed(
 		}));
 }
 
+const laterCounts = ({ byThemselves, needRetry }: RetryResult) => ({
+	by_themselves: byThemselves.length,
+	need_retry: needRetry.length,
+});
+
 /** Retry failed: Administration's Retry, for one account or for all. */
 export const retryFailedTool: AccountTool = {
 	accounts: () => peopleWithFailures(db, null),
 	look(userId) {
 		const refused = refusal(userId);
 		if (refused) return refuse(userId, refused);
-		const { retry, following, remaining } = db.transaction((tx) =>
-			readRepairOutlook(tx, userId),
-		);
-		const ids = retry.map(({ jobId }) => jobId);
+		const { retry, left, following } = db.transaction((tx) => {
+			const outlook = readRepairOutlook(tx, userId);
+			return { ...outlook, following: outlook.following() };
+		});
+		const expected: RetryResult = {
+			jobIds: retry.map(({ jobId }) => jobId),
+			byThemselves: following,
+			needRetry: left.filter((id) => !following.includes(id)),
+		};
 		return {
 			userId,
-			counts: {
-				retry: ids.length,
-				by_themselves: following.length,
-				need_retry: remaining.length,
-			},
-			ids,
-			left: leftFailed(userId, new Set(ids)),
+			counts: { retry: retry.length, ...laterCounts(expected) },
+			ids: expected.jobIds,
+			left: leftFailed(userId, expected),
 			notes: standstill(userId),
 		};
 	},
 	async act(userId) {
-		const { jobIds, byThemselves, needRetry } = await retryFailedMemory(userId);
+		const done = await retryFailedMemory(userId);
 		return {
 			userId,
-			counts: {
-				retried: jobIds.length,
-				by_themselves: byThemselves,
-				need_retry: needRetry,
-			},
-			ids: jobIds,
-			left: leftFailed(userId, new Set(jobIds)),
+			counts: { retried: done.jobIds.length, ...laterCounts(done) },
+			ids: done.jobIds,
+			left: leftFailed(userId, done),
 			notes: standstill(userId),
 		};
 	},
