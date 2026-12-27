@@ -1,3 +1,4 @@
+// @always-run: tests/integration/fixtures/ai-sdk-v6-pause.json
 // A reply that paused on `ask_user` must resume after an SDK upgrade, and after
 // a rollback: the pause is stored with the SDK's message shapes inside
 // (continuation-codec.ts). None of these expectations changes with AI SDK 7.
