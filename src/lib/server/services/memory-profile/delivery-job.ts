@@ -17,7 +17,7 @@ import {
 	NATIVE_BANK_CONFIG_LEGACY_UNKNOWN,
 	NATIVE_BANK_CONFIG_PENDING,
 } from "./contracts";
-import { decideMemoryDeliveryFailure } from "./delivery-policy";
+import { decideMemoryDeliveryFailure, WORKER_LOST } from "./delivery-policy";
 import {
 	type RepairPlan,
 	readDependencyRepairPlan,
@@ -29,6 +29,14 @@ import {
 	assertMemoryDependencySourceCurrent,
 	retainEndRecorded,
 } from "./revisions";
+import {
+	laneOpen,
+	memoryDeliveryEnabled,
+	runTickSteps,
+	touchLanes,
+} from "./worker-lanes";
+
+export { memoryDeliveryEnabled } from "./worker-lanes";
 
 /**
  * A bank's work in flight, as the FROM and WHERE of a subquery over `flight`
@@ -59,11 +67,17 @@ const IN_FLIGHT = sql`
 						AND instr(coalesce(flight.checkpoint_json, ''), '"dependencyRepair"') > 0)))
 		)`;
 
-/** Whether Memory jobs may run in this process: the worker switch, and no restore hold. */
-export function memoryDeliveryEnabled(): boolean {
-	const config = getConfig();
-	return config.hindsightWorkerEnabled && !config.hindsightRestoreHold;
-}
+/**
+ * What the worker does on every idle tick (30 s) while it is enabled, work or
+ * none: one line per step. The steps do not wait for each other, and one that
+ * fails is logged and tried again on the next tick. One that never ends is
+ * never called again until the process restarts, so a step that talks to
+ * Hindsight must put a time limit on it.
+ */
+const TICK_STEPS = {
+	lanes: touchLanes,
+};
+
 export const memoryDeliveryJob = defineJobKind({
 	name: "memory",
 	logPrefix: "[MEMORY]",
@@ -72,6 +86,9 @@ export const memoryDeliveryJob = defineJobKind({
 	// One active mutation per user is stricter than per-bank and prevents native bank overlap.
 	limits: () => ({ global: getConfig().hindsightConcurrency, perUser: 1 }),
 	lease: () => ({ heartbeatMs: 15_000, staleAfterMs: 120_000 }),
+	// One slot for everybody: an account's backlog must not hold up another's.
+	turns: "least-recent-user",
+	onTick: ({ workerId }) => runTickSteps(TICK_STEPS, workerId),
 	// A job put back mid-flight is queued, not running, yet its writes may sit
 	// in Hindsight unpublished, and publication refuses every observation on
 	// another chat's unpublished fact: an import's delivery waited on
@@ -89,7 +106,7 @@ export const memoryDeliveryJob = defineJobKind({
 	// (`unpublishedChats`), so a bank whose unpublished chat failed for good
 	// takes in no chat until it is repaired.
 	claimable: (jobs) =>
-		sql`NOT EXISTS (
+		sql`${laneOpen(jobs)} AND NOT EXISTS (
 			SELECT 1 FROM memory_delivery_jobs running
 			WHERE running.bank_id = ${jobs.bankId} AND running.status = 'running'
 		) AND (
@@ -153,10 +170,11 @@ export const memoryDeliveryJob = defineJobKind({
 		)`,
 	phases: ["prepare", "retain", "consolidate", "publish"],
 	lostAttempt: () => ({
-		code: "memory_worker_lost",
+		code: WORKER_LOST,
 		message: "Memory preparation was interrupted.",
 	}),
-	// Waiting on Hindsight spends no attempt; see delivery-policy.ts.
+	// Waiting on Hindsight spends no attempt, and a lost worker spends one only
+	// from the sixth time; see delivery-policy.ts.
 	onFailure: (failure, history) =>
 		decideMemoryDeliveryFailure(failure, history),
 	userRetry: { from: ["failed"], requireRetryable: true },
