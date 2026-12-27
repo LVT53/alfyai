@@ -9,11 +9,11 @@ import {
 	resolveConfiguredLocalSummaryProvider,
 	resolveLocalHelperProvider,
 } from "$lib/server/services/normal-chat-model/local-helper-provider";
+import { shortLocalCallMaxTokensFloor } from "$lib/server/services/normal-chat-model/provider-compatibility";
 import {
 	type ModelCallSampling,
 	resolveModelCallSampling,
 } from "$lib/server/services/normal-chat-model/sampling";
-import { shortLocalCallMaxTokensFloor } from "$lib/server/services/normal-chat-model/provider-compatibility";
 import {
 	SUMMARIZER_MAX_RETRIES,
 	SUMMARIZER_MAX_TOKENS,

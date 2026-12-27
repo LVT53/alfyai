@@ -1520,6 +1520,7 @@ describe("POST /api/chat/send", () => {
 			1,
 			"user-1",
 			"conv-1",
+			{ includeDismissed: true },
 		);
 		expect(
 			mockListFileProductionJobs.mock.invocationCallOrder[0],
