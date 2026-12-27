@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { MemoryHealthAction } from "$lib/memory-health-types";
 import { bootEngine, type EngineHarness } from "../jobs/testing/harness";
 
 /**
@@ -1498,6 +1499,256 @@ describe("the deliberate actions", () => {
 			why: "job_succeeded",
 		});
 		everyRetainWasNew(f);
+	});
+});
+
+describe("what an administrator sees and does", () => {
+	/** The worker is alive, and the account is read as the page reads it. */
+	async function seen(f: Fixture) {
+		f.lanes.touchLanes("memory:probe");
+		const { readMemoryHealth } = await import("./admin-health");
+		const [account] = readMemoryHealth().accounts;
+		return account;
+	}
+	const press = async (action: MemoryHealthAction) => {
+		const { runMemoryHealthAction } = await import("./admin-health-actions");
+		const answer = await runMemoryHealthAction({
+			userId: h.userId,
+			action,
+			by: h.userId,
+		});
+		if (!answer) throw new Error("no account");
+		return answer;
+	};
+
+	it("shows a chat the worker really set aside, and learns it after Retry", async () => {
+		const f = await setup();
+		const chat = await f.say("kayak is green", "2026-12-01T10:00:00Z");
+		const behind = await f.say("oar is red", "2026-12-02T10:00:00Z");
+		f.refuses.set(chat.id, {
+			code: "memory_candidate_curation_drift",
+			times: 2,
+		});
+		await f.drain();
+		expect(await seen(f)).toMatchObject({
+			state: "repairing",
+			needsAttention: false,
+			counts: { failed: 0, repairing: 2 },
+		});
+		await f.pass(6);
+		expect(f.hindsight.deleted).toEqual([chat.id]);
+		expect(accepted(f, behind)).toEqual(["accepted"]);
+		expect(await seen(f)).toMatchObject({
+			state: "set_aside",
+			needsAttention: false,
+			counts: { waiting: 0, failed: 0, setAside: 1 },
+			actions: { retry: 1, repair: 0 },
+		});
+
+		const requests = f.hindsight.requests;
+		expect(await press("retry")).toMatchObject({
+			affected: 1,
+			detail: { account: { counts: { waiting: 1, setAside: 0 } } },
+		});
+		expect(await press("retry")).toMatchObject({ affected: 0 });
+		expect(f.hindsight.requests).toBe(requests);
+		await f.pass(1);
+		expect(accepted(f, chat)).toEqual(["accepted"]);
+		expect(f.shown()).toEqual(["kayak is green", "oar is red"]);
+		expect(await seen(f)).toMatchObject({
+			state: "healthy",
+			actions: { retry: 0 },
+		});
+		everyRetainWasNew(f);
+	});
+
+	it("asks for a look after three real set-asides in a day", async () => {
+		const f = await setup();
+		for (let n = 1; n <= 4; n++) {
+			const chat = await f.say(`oar${n} is red`, `2026-12-0${n}T10:00:00Z`);
+			f.refuses.set(chat.id, {
+				code: "memory_candidate_curation_drift",
+				times: Number.POSITIVE_INFINITY,
+			});
+		}
+		await f.pass(60);
+		expect(f.hindsight.deleted).toHaveLength(3);
+		expect(await seen(f)).toMatchObject({
+			state: "needs_look",
+			reason: "repeated_set_asides",
+			needsAttention: true,
+			counts: { failed: 1, setAside: 3 },
+			// The three were taken out; the fourth is still in Hindsight.
+			actions: { retry: 4, repair: 1 },
+		});
+	});
+
+	it("learns everything of an account with one blocking chat and 35 behind it, with one Retry", async () => {
+		const f = await setup();
+		const day = (n: number) => new Date(Date.parse("2026-10-01") + n * 864e5);
+		const chats: Chat[] = [];
+		for (let n = 0; n < 36; n++)
+			chats.push(await f.say(`oar${n} is red`, day(n).toISOString()));
+		const blocking = chats[7];
+		f.landed(blocking, "memory_preparation_failed");
+		// Self-repair had its try with it already, so only Retry is left.
+		f.setJob(blocking.jobId, {
+			retryState: JSON.stringify({ waits: 3, repair: { tried: 1 } }),
+		});
+		for (const chat of chats)
+			if (chat !== blocking)
+				f.failed(chat, "memory_bank_unpublished_facts", true);
+
+		expect((await seen(f)).actions.retry).toBe(36);
+		const answer = await press("retry");
+		expect(answer.affected).toBe(36);
+		expect(answer).not.toHaveProperty("later");
+		await f.pass(5);
+
+		expect(accepted(f, ...chats)).toEqual(Array(36).fill("accepted"));
+		expect(f.hindsight.deleted).toEqual([]);
+		// The blocking one was sent long ago; the rest go out oldest first.
+		expect(f.sentInOrder()).toEqual(
+			chats.filter((chat) => chat !== blocking).map(({ text }) => text),
+		);
+		expect((await seen(f)).state).toBe("healthy");
+	});
+
+	it("takes up one of two sent chats, says the other follows by itself, and it does", async () => {
+		const f = await setup();
+		const chats = [
+			await f.say("kayak is green", "2026-12-01T10:00:00Z"),
+			await f.say("oar is red", "2026-12-02T10:00:00Z"),
+			await f.say("tent is blue", "2026-12-03T10:00:00Z"),
+		];
+		f.hindsight.silent.add(chats[0].id);
+		f.landed(chats[0], "memory_preparation_failed");
+		f.landed(chats[1], "memory_dependency_check_rejected");
+		f.landed(chats[2], "memory_preparation_failed");
+		expect((await seen(f)).actions.retry).toBe(1);
+		const answer = await press("retry");
+		expect(answer).toMatchObject({
+			affected: 1,
+			later: { byThemselves: 1, needRetry: 1 },
+		});
+		await f.pass(12);
+		expect(accepted(f, chats[0], chats[2])).toEqual(["accepted", "accepted"]);
+		// Refused for its content, it was set aside, as the answer said.
+		expect(f.source(chats[1].id)?.nativeSubmitted).toBe(false);
+		await press("retry");
+		await f.pass(1);
+		expect(accepted(f, ...chats)).toEqual(Array(3).fill("accepted"));
+	});
+
+	it("finishes a refused note that still held the bank, though its job ended not retryable", async () => {
+		const f = await setup();
+		const behind = await f.say("oar is red", "2026-12-02T10:00:00Z");
+		f.failed(behind, "memory_bank_unpublished_facts", true);
+		const note = await f.say("kayak is green", "2026-12-01T10:00:00Z");
+		f.landed(note, "memory_preparation_failed");
+		f.db
+			.insert(f.s.memoryActions)
+			.values({
+				id: "add",
+				userId: h.userId,
+				bankId: f.bank.id,
+				epoch: 0,
+				requestId: "add",
+				kind: "add",
+				cleanupPending: true,
+				intentJson: JSON.stringify({
+					before: "",
+					request: {
+						kind: "add",
+						scope: { kind: "personal" },
+						text: note.text,
+						requestId: "00000000-0000-4000-8000-000000000001",
+					},
+					facts: [],
+					sourceIds: [],
+					addedSourceId: note.id,
+					outcome: "rejected",
+					rejectionCode: "memory_no_facts",
+				}),
+			})
+			.run();
+		f.setSource(note.id, { eventId: "manual:add" });
+		f.setJob(note.jobId, { kind: "action", actionId: "add", sourceId: null });
+		const refused = await f.repair.reopenOwningJob({
+			userId: "somebody-else",
+			jobId: note.jobId,
+		});
+		expect(refused).toEqual({ applies: false, why: "job_not_found" });
+		expect(await seen(f)).toMatchObject({
+			state: "needs_look",
+			reason: "blocked_for_good",
+			actions: { retry: 2 },
+		});
+
+		expect((await press("retry")).affected).toBe(2);
+		expect(
+			await f.repair.reopenOwningJob({ userId: h.userId, jobId: note.jobId }),
+		).toEqual({ applies: false, why: "job_queued" });
+		await f.pass(8);
+
+		expect(f.hindsight.deleted).toEqual([note.id]);
+		expect(f.source(note.id)?.state).toBe("revoked");
+		expect(accepted(f, behind)).toEqual(["accepted"]);
+		expect(f.rules.readBankBlockers(h.userId)).toEqual([]);
+		expect(f.shown()).toEqual(["oar is red"]);
+	});
+
+	it("takes a withdrawn chat out of Hindsight at last, with the person's Memory off", async () => {
+		const f = await setup();
+		const chat = await f.say("kayak is green", "2026-12-01T10:00:00Z");
+		f.landed(chat, "memory_preparation_failed");
+		f.setSource(chat.id, { state: "revoked" });
+		const { row } = await f.jobs.enqueueMemoryDelivery({
+			userId: h.userId,
+			bankId: f.bank.id,
+			epoch: 0,
+			kind: "source_cleanup",
+			sourceId: chat.id,
+			requestId: `source-cleanup:${chat.id}`,
+		});
+		f.hindsight.down = true;
+		await f.pass(5);
+		f.hindsight.down = false;
+		expect(f.job(row.id)?.status).toBe("failed");
+		f.db.update(f.s.users).set({ memoryEnabled: false }).run();
+		await f.pass(5);
+		expect(await seen(f)).toMatchObject({
+			state: "needs_look",
+			reason: "deletion_failed",
+			actions: { retry: 1 },
+		});
+		expect((await press("retry")).affected).toBe(1);
+		await f.pass(3);
+		expect(f.hindsight.deleted).toEqual([chat.id]);
+		expect(f.job(row.id)?.status).toBe("succeeded");
+		expect((await seen(f)).state).toBe("off");
+	});
+
+	it("calls an outage a repair at first, and asks for a look once it lasts for hours", async () => {
+		const f = await setup();
+		const chat = await f.say("kayak is green", "2026-12-01T10:00:00Z");
+		f.landed(chat, "native_unavailable", true);
+		f.hindsight.down = true;
+		await f.pass(30);
+		const early = await seen(f);
+		expect(early.needsAttention).toBe(false);
+		await f.pass(150);
+		for (let minute = 0; minute < 20; minute++) {
+			await f.pass(1);
+			expect(await seen(f)).toMatchObject({
+				state: "failed",
+				needsAttention: true,
+			});
+		}
+		f.hindsight.down = false;
+		await f.pass(18);
+		expect((await seen(f)).state).toBe("healthy");
+		expect(accepted(f, chat)).toEqual(["accepted"]);
 	});
 });
 
