@@ -17,7 +17,6 @@ import {
 	failedRepairJobId,
 	nextRepairRequestId,
 	planBankRepair,
-	RETAIN_LEFT_FACTS,
 	type ReopenReason,
 } from "./bank-repair-rules";
 import type { OwnerVerdict } from "./bank-retry-rules";
@@ -25,9 +24,10 @@ import { errorClass } from "./delivery-errors";
 import {
 	freshDeliveryAttempts,
 	parseDeliveryRetryState,
+	type ReopenedChat,
 	type RepairTries,
 } from "./delivery-policy";
-import { failedOutside } from "./hindsight-evidence";
+import { failedOutside, sentSinceReopened } from "./hindsight-evidence";
 import { parseJsonRecord } from "./internal-json";
 import {
 	RETAIN_ENDED,
@@ -68,7 +68,14 @@ function triesAfter(
 	before: Readonly<RepairTries>,
 	why: ReopenReason,
 	code: string | null,
+	sent: boolean,
 ): RepairTries {
+	// Only a try that sent the chat says anything about it: this one takes the
+	// place of one that did not.
+	const proven =
+		before.proven && !sent
+			? { idle: (before.idle ?? 0) + 1 }
+			: { proven: before.proven + 1 };
 	switch (why) {
 		case "try":
 			return { ...before, tried: before.tried + 1 };
@@ -76,7 +83,7 @@ function triesAfter(
 			// Its try is still to come: nobody can hold this one against it.
 			return { ...before, tried: 0, outages: before.outages + 1 };
 		case "proven":
-			return { ...before, tried: 0, proven: before.proven + 1 };
+			return { ...before, tried: 0, ...proven };
 		case "test":
 			return { ...before, tests: before.tests + 1 };
 		case "freed":
@@ -86,16 +93,18 @@ function triesAfter(
 				...before,
 				tried: 0,
 				tests: 0,
-				proven: before.proven + (failedOutside(code) ? 1 : 0),
+				...(failedOutside(code) && proven),
 			};
 	}
 }
 
 /**
- * A chat's row as it is written once Hindsight holds nothing of it: never sent,
- * nothing acknowledged, under an operation id nobody used. Hindsight answers an
- * id it knows with that old operation, so a retry under the old one would learn
- * nothing. The old id is kept for whoever reads the logs.
+ * A chat's row as it is written to be sent again: nothing on its way, nothing
+ * acknowledged, under an operation id nobody used. Hindsight answers an id it
+ * knows with that old operation, so a retry under the old one would learn
+ * nothing. It says nothing about what Hindsight still holds: a document stays
+ * until its DELETE, also one without a fact. The old id says that it was sent
+ * once (`neverHeld`).
  */
 export function neverSentAgain(
 	source: Source,
@@ -116,11 +125,29 @@ export function neverSentAgain(
 	};
 }
 
+/** Whether the end written down is the one with facts in Hindsight: only a DELETE goes past it. */
+function leftFacts(source: Source) {
+	const ended = parseJsonRecord(source.context)[RETAIN_ENDED];
+	return (
+		!!ended &&
+		typeof ended === "object" &&
+		"reason" in ended &&
+		ended.reason === "facts_left_behind"
+	);
+}
+
 /**
  * A chat whose retain Hindsight ended without a fact carries that end, and every
- * later attempt would only repeat it. Sent again, it is a new one.
+ * later attempt would only repeat it. Sent again, it is a new one. One whose
+ * delivery never heard how its retain ended asks first, and may have it sent
+ * once more: the resubmission it had belongs to the run before. Returns how the
+ * chat stands now and whether the run before sent it; nothing for a job that is
+ * no chat's.
  */
-function forgetRetainEnd(tx: Tx, job: Job) {
+function freshChat(
+	tx: Tx,
+	job: Job,
+): { reopened: ReopenedChat; sent: boolean } | undefined {
 	const source =
 		job.kind === "source" && job.sourceId
 			? tx
@@ -129,15 +156,41 @@ function forgetRetainEnd(tx: Tx, job: Job) {
 					.where(eq(memorySourceRevisions.id, job.sourceId))
 					.get()
 			: undefined;
-	if (
-		source &&
-		job.errorCode !== RETAIN_LEFT_FACTS &&
-		retainEndRecorded(source)
-	)
+	if (!source) return;
+	const {
+		[RETAIN_RESUBMITTED_FROM]: resubmitted,
+		[RETAIN_RESENT_FROM]: resentFrom,
+		...context
+	} = parseJsonRecord(source.context);
+	const sent = sentSinceReopened(job, source, resentFrom);
+	const change = retainEndRecorded(source)
+		? // Its last run may have met an outage before it could say so again.
+			!leftFacts(source) &&
+			neverSentAgain(source, randomUUID(), source.nativeOperationId)
+		: source.nativeSubmitted &&
+			(resubmitted !== undefined ||
+				resentFrom === source.nativeOperationId) && {
+				context: JSON.stringify({
+					...context,
+					...(resentFrom !== source.nativeOperationId && {
+						[RETAIN_RESENT_FROM]: resentFrom,
+					}),
+				}),
+			};
+	if (change)
 		tx.update(memorySourceRevisions)
-			.set(neverSentAgain(source, randomUUID(), source.nativeOperationId))
+			.set(change)
 			.where(eq(memorySourceRevisions.id, source.id))
 			.run();
+	const now = { ...source, ...change };
+	return {
+		reopened: {
+			at: Date.now(),
+			operationId: now.nativeOperationId,
+			sent: now.nativeSubmitted,
+		},
+		sent,
+	};
 }
 
 /** Reopens a settled Memory job with its whole attempt limit, if `allow` agrees in the write. */
@@ -147,25 +200,37 @@ export async function reopenFresh(
 	userId: string,
 	from: Array<"failed" | "cancelled">,
 	allow: (tx: Tx) => boolean,
-	tries: (before: Readonly<RepairTries>, job: Job) => Readonly<RepairTries>,
+	tries: (
+		before: Readonly<RepairTries>,
+		job: Job,
+		/** Whether its last run sent the chat (`sentSinceReopened`). */
+		sent: boolean,
+	) => Readonly<RepairTries>,
 ): Promise<boolean> {
 	let found: Job | undefined;
+	let chat: ReturnType<typeof freshChat>;
 	return !!(await reopen(queue.kind, jobId, {
 		userId,
 		from,
 		allow: (tx, row) => {
 			found = row;
 			if (!allow(tx)) return false;
-			forgetRetainEnd(tx, row);
+			chat = freshChat(tx, row);
 			return true;
 		},
 		retryState: (state) =>
-			found &&
-			freshDeliveryAttempts(
-				state,
-				found.attemptCount,
-				tries(parseDeliveryRetryState(state).repair, found),
-			),
+			found && {
+				...freshDeliveryAttempts(
+					state,
+					found.attemptCount,
+					tries(
+						parseDeliveryRetryState(state).repair,
+						found,
+						chat?.sent ?? true,
+					),
+				),
+				...(chat && { reopened: chat.reopened }),
+			},
 	}));
 }
 
@@ -284,7 +349,8 @@ async function takeStep(
 								userId,
 								["failed"],
 								() => true,
-								(before, job) => triesAfter(before, step.why, job.errorCode),
+								(before, job, sent) =>
+									triesAfter(before, step.why, job.errorCode, sent),
 							),
 						)
 					: [],

@@ -33,6 +33,7 @@
 //
 //   Hindsight worked since          reopen: at once, and once more a day later;
 //                                   failed again both times, it is given up
+//                                   (a try that never sent it does not count)
 //   nothing says that it did        one chat of the bank at a time, after a
 //                                   growing delay, without limit
 //   it is in the way (**), and      set aside. Not given up: unsent now, it is
@@ -101,10 +102,12 @@ import {
 	failedOutside,
 	hindsightAwaySince,
 	hindsightWorkedSince,
+	RETAIN_LEFT_FACTS,
+	sentSinceReopened,
 } from "./hindsight-evidence";
 import { parseJsonRecord } from "./internal-json";
 import { assertCurationPublication, unpublishedChats } from "./publication";
-import { assertMemoryBankFence } from "./revisions";
+import { assertMemoryBankFence, RETAIN_RESENT_FROM } from "./revisions";
 
 type Job = typeof memoryDeliveryJobs.$inferSelect;
 type Source = typeof memorySourceRevisions.$inferSelect;
@@ -117,13 +120,13 @@ const WAITED_FOR_BANK = [
 	"memory_curation_publication_held",
 ];
 const REFUSED = "memory_dependency_check_rejected";
-/** Its retain ended badly with facts in Hindsight: every later try ends at once. */
-export const RETAIN_LEFT_FACTS = "native_retain_left_facts";
 /**
  * How often a chat is tried again once Hindsight is known to work, a day apart:
  * one such try can still fall into the next outage, two hardly ever do.
  */
 const PROVEN_TRIES = 2;
+/** And how often such a try may end before it sent the chat, which says nothing about it. */
+const IDLE_TRIES = 7;
 /** How often a chat's worker is lost in its first run: the free ones, and three. */
 const FIRST_CRASHES = 8;
 /** And with three tries more, of three each. */
@@ -555,6 +558,7 @@ const CHAT_SOURCE = {
 	predecessorSourceId: memorySourceRevisions.predecessorSourceId,
 	nativeSubmitted: memorySourceRevisions.nativeSubmitted,
 	nativeAcknowledged: memorySourceRevisions.nativeAcknowledged,
+	nativeOperationId: memorySourceRevisions.nativeOperationId,
 	assertedAt: memorySourceRevisions.assertedAt,
 	explicitEditAt: memorySourceRevisions.explicitEditAt,
 };
@@ -565,12 +569,24 @@ export interface FailedChat {
 	job: ChatJob;
 	source: ChatSource;
 	tries: Readonly<RepairTries>;
+	/** Whether its last run sent it (`sentSinceReopened`). */
+	sentLast: boolean;
 }
 
 /** The bank's wanted chats whose delivery failed and is not on its way, oldest first. */
 function failedChats(tx: Tx, bank: typeof memoryBanks.$inferSelect) {
 	const rows = tx
-		.select({ job: CHAT_JOB, source: CHAT_SOURCE })
+		.select({
+			job: CHAT_JOB,
+			source: CHAT_SOURCE,
+			// Read for a chat reopened after it was sent, and for no other: a
+			// context can be long.
+			resentFrom: sql<
+				string | null
+			>`CASE WHEN instr(${memoryDeliveryJobs.retryState}, '"sent":true') > 0
+				AND json_valid(${memorySourceRevisions.context}) THEN
+				json_extract(${memorySourceRevisions.context}, ${`$.${RETAIN_RESENT_FROM}`}) END`,
+		})
 		.from(memoryDeliveryJobs)
 		.innerJoin(
 			memorySourceRevisions,
@@ -599,7 +615,7 @@ function failedChats(tx: Tx, bank: typeof memoryBanks.$inferSelect) {
 			.map(({ source }) => source.id),
 	);
 	const latest = new Map<string, FailedChat>();
-	for (const { job, source } of rows) {
+	for (const { job, source, resentFrom } of rows) {
 		if (other.has(source.id)) continue;
 		const known = latest.get(source.id);
 		if (!known || endedAt(known.job) <= endedAt(job))
@@ -607,6 +623,7 @@ function failedChats(tx: Tx, bank: typeof memoryBanks.$inferSelect) {
 				job,
 				source,
 				tries: deliveryRetryStateOf(job.retryState).repair,
+				sentLast: sentSinceReopened(job, source, resentFrom),
 			});
 	}
 	return {
@@ -652,6 +669,13 @@ function endedAt(job: Pick<Job, "completedAt">) {
 	return job.completedAt?.getTime() ?? 0;
 }
 
+/** Whether a chat is still due a try that sends it while Hindsight works. */
+function provenTryLeft({ tries, sentLast }: FailedChat) {
+	return tries.proven > 0 && !sentLast
+		? (tries.idle ?? 0) < IDLE_TRIES
+		: tries.proven < PROVEN_TRIES;
+}
+
 /**
  * What is left to do for a chat that failed outside itself (`failedOutside`):
  * `proven`, Hindsight works, so it is tried now; `later`, the same tomorrow;
@@ -660,14 +684,15 @@ function endedAt(job: Pick<Job, "completedAt">) {
 type Standing = "proven" | "later" | "unproven" | "given_up";
 
 function standingOf(
-	{ job, source, tries }: FailedChat,
+	chat: FailedChat,
 	workedSince: number,
 	setAsides: SetAside[],
 	now: number,
 ): Standing {
+	const { job, source, tries } = chat;
 	const at = endedAt(job);
 	if (
-		tries.proven >= PROVEN_TRIES ||
+		!provenTryLeft(chat) ||
 		(!source.nativeSubmitted &&
 			setAsides.some(
 				(aside) =>
@@ -712,7 +737,7 @@ export function sentAgainByRepair(tx: Tx, sent: FailedChat[]): Set<string> {
 		sent
 			.filter((chat) =>
 				failedOutside(chat.job.errorCode)
-					? chat.tries.proven < PROVEN_TRIES
+					? provenTryLeft(chat)
 					: repairSendsAgain(chat, refused, kept),
 			)
 			.map(({ source }) => source.id),
