@@ -301,7 +301,13 @@ export function isTerminalErrorCause(cause: ErrorCause): boolean {
 // `JSON.parse` quotes what it was given. So a message, a stack, a cause or the
 // error itself never goes into the server log after a model call; these do.
 
-export type ErrorLogFacts = { name: string; status?: number; code?: string };
+export type ErrorLogFacts = {
+	name: string;
+	status?: number;
+	code?: string;
+	cause?: ErrorCause;
+	at?: string[];
+};
 
 const LOGGED_ERROR_NAME = /^[A-Za-z][A-Za-z0-9_.-]{0,63}$/;
 const LOGGED_ERROR_CODE = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
@@ -319,11 +325,52 @@ function errorChain(error: unknown): CauseLikeError[] {
 	return chain;
 }
 
+const MAX_LOGGED_FRAMES = 5;
+// The full form of a V8 frame: `at fn (place:line:column)` or `at place:line:column`,
+// where a place is a file, a `node:` module or a path. A function name is an
+// identifier chain only: V8 names a function after a computed key, which is data.
+const FRAME_FUNCTION = "[A-Za-z_$<][\\w$<>.]*";
+const FRAME_PLACE = "(?:file:\\/\\/|node:|\\/)[^()?#]*:\\d+:\\d+";
+const NAMED_FRAME = new RegExp(
+	`^ {4}at (?:async )?(?:new )?(${FRAME_FUNCTION})(?: \\[as [\\w$]+\\])? \\((${FRAME_PLACE})\\)$`,
+);
+const BARE_FRAME = new RegExp(`^ {4}at (?:async )?(${FRAME_PLACE})$`);
+
 /**
- * The parts of an error that are safe to log: its name, its HTTP status and its
- * machine code, never its text. The caller adds what failed and for which id.
+ * Where the error was thrown. A stack starts with the message, which can hold
+ * anything, lines that look like frames too: frames are read only from what is
+ * left after the exact `name: message` head, and from none when it is not there.
  */
-export function errorForLog(error: unknown): ErrorLogFacts {
+function framesForLog(error: unknown): string[] {
+	if (!(error instanceof Error)) return [];
+	const { name, message, stack } = error;
+	if (typeof stack !== "string") return [];
+	const head = name && message ? `${name}: ${message}` : `${name || message}`;
+	if (!stack.startsWith(`${head}\n`)) return [];
+	const frames: string[] = [];
+	for (const line of stack.slice(head.length + 1).split("\n")) {
+		const named = NAMED_FRAME.exec(line);
+		const frame = named
+			? `${named[1]} ${named[2]}`
+			: BARE_FRAME.exec(line)?.[1];
+		if (frame) frames.push(frame);
+		if (frames.length === MAX_LOGGED_FRAMES) break;
+	}
+	return frames;
+}
+
+/** A log line must not fail on the error it is about. */
+function causeForLog(error: unknown): ErrorCause {
+	try {
+		return classifyErrorCause(error);
+	} catch {
+		return "unknown";
+	}
+}
+
+function factsForLog(
+	error: unknown,
+): Pick<ErrorLogFacts, "name" | "status" | "code"> {
 	const chain = errorChain(error);
 	const own =
 		error instanceof Error
@@ -349,8 +396,25 @@ export function errorForLog(error: unknown): ErrorLogFacts {
 	};
 }
 
-/** `errorForLog` as one short string, for a line or a stored reason. */
+/**
+ * The parts of an error that are safe to log: its name, its HTTP status, its
+ * machine code, the kind of failure and where it was thrown, never its text. The
+ * caller adds what failed and for which id.
+ */
+export function errorForLog(error: unknown): ErrorLogFacts {
+	const at = framesForLog(error);
+	return {
+		...factsForLog(error),
+		cause: causeForLog(error),
+		...(at.length ? { at } : {}),
+	};
+}
+
+/**
+ * Name, status and code as one short string, for a line or a stored reason. A
+ * stored reason is shown to the model, so this one does not grow with the log.
+ */
 export function errorLabelForLog(error: unknown): string {
-	const { name, status, code } = errorForLog(error);
+	const { name, status, code } = factsForLog(error);
 	return [name, status, code].filter((part) => part !== undefined).join(" ");
 }

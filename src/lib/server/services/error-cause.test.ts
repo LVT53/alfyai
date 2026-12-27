@@ -199,9 +199,13 @@ describe("errorForLog", () => {
 		expect(errorForLog(refusalRepeatingInput(422))).toEqual({
 			name: "AI_APICallError",
 			status: 422,
+			cause: "invalid_request",
+			at: expect.any(Array),
 		});
 		expect(errorForLog(unreadableReply())).toEqual({
 			name: "AI_NoObjectGeneratedError",
+			cause: "provider_error",
+			at: expect.any(Array),
 		});
 	});
 
@@ -215,7 +219,12 @@ describe("errorForLog", () => {
 					errors: [last, last, last],
 				}),
 			),
-		).toEqual({ name: "AI_RetryError", status: 503 });
+		).toEqual({
+			name: "AI_RetryError",
+			status: 503,
+			cause: "provider_error",
+			at: expect.any(Array),
+		});
 	});
 
 	it("keeps the machine code of a connection that failed, wherever the chain has it", () => {
@@ -227,6 +236,8 @@ describe("errorForLog", () => {
 		expect(errorForLog(error)).toEqual({
 			name: "TypeError",
 			code: "ECONNREFUSED",
+			cause: "network",
+			at: expect.any(Array),
 		});
 	});
 
@@ -234,6 +245,8 @@ describe("errorForLog", () => {
 		class ReportFailure extends Error {}
 		expect(errorForLog(new ReportFailure(MARKED_TEXT))).toEqual({
 			name: "ReportFailure",
+			cause: "unknown",
+			at: expect.any(Array),
 		});
 	});
 
@@ -256,6 +269,92 @@ describe("errorForLog", () => {
 				"marked",
 			);
 		}
-		expect(errorForLog(MARKED_TEXT)).toEqual({ name: "string" });
+		expect(errorForLog(MARKED_TEXT)).toEqual({
+			name: "string",
+			cause: "unknown",
+		});
+	});
+
+	it("tells an app's own timeout, a dropped connection and a bug from one another", () => {
+		const causes = [
+			new Error("Timed out waiting for first upstream output"),
+			new Error("socket hang up"),
+			new Error("Provider model is disabled"),
+		].map((error) => errorForLog(error).cause);
+		expect(causes).toEqual(["timeout", "network", "unknown"]);
+	});
+
+	it("tells a reply whose connection dropped from a whole reply that could not be read", () => {
+		const reply = (cause: Error) =>
+			errorForLog(
+				new APICallError({
+					message: "synthetic",
+					url: "http://127.0.0.1:9",
+					requestBodyValues: {},
+					statusCode: 200,
+					cause,
+				}),
+			).cause;
+		expect(reply(new Error("socket hang up"))).not.toBe(
+			reply(new SyntaxError("Unexpected token")),
+		);
+	});
+
+	it("says where a bug happened: up to five frames of function and place", () => {
+		const fail = (depth: number): never => {
+			if (depth === 0) throw new TypeError(MARKED_TEXT);
+			return fail(depth - 1);
+		};
+		let thrown: unknown;
+		try {
+			fail(8);
+		} catch (error) {
+			thrown = error;
+		}
+		const { at } = errorForLog(thrown);
+		expect(at).toHaveLength(5);
+		for (const frame of at ?? [])
+			expect(frame).toMatch(/^fail .*error-cause\.test\.ts:\d+:\d+$/);
+	});
+
+	it("takes no frame out of a message that looks like one", () => {
+		const forged = `    at ${MARKED_TEXT.replaceAll(" ", "_")} (/marked/path.ts:1:2)`;
+		const error = new Error(`first line\n${forged}\n    at /marked/other:3:4`);
+		const { at } = errorForLog(error);
+		expect(at?.length).toBeGreaterThan(0);
+		expect(at?.join("\n")).not.toContain("marked");
+	});
+
+	it("takes only whole frame lines, and only their function and place", () => {
+		const error = new Error("synthetic");
+		error.stack = [
+			"Error: synthetic",
+			"    at run (file:///app/build/server.js:10:5)",
+			"    at async Object.send [as post] (/app/src/send.ts:2:3)",
+			"    at /app/src/plain.ts:4:5",
+			`    at ${MARKED_TEXT} (/app/src/named.ts:6:7)`,
+			"    at run (https://example.com/marked?q=marked:1:2)",
+			`    at run (/app/src/a.ts:1:2) ${MARKED_TEXT}`,
+			`    ${MARKED_TEXT}`,
+		].join("\n");
+		expect(errorForLog(error).at).toEqual([
+			"run file:///app/build/server.js:10:5",
+			"Object.send /app/src/send.ts:2:3",
+			"/app/src/plain.ts:4:5",
+		]);
+	});
+
+	it("gives no frames when the stack does not start with the error's own head", () => {
+		const error = new Error("synthetic");
+		// V8 writes the stack when it is first read, so read it before the change.
+		expect(error.stack).toContain("synthetic");
+		error.message = "changed after it was thrown";
+		expect(errorForLog(error)).not.toHaveProperty("at");
+	});
+
+	it("never throws on an error with odd fields", () => {
+		const error = new Error("synthetic");
+		Object.assign(error, { message: 5, stack: 7 });
+		expect(errorForLog(error)).toEqual({ name: "Error", cause: "unknown" });
 	});
 });

@@ -2347,7 +2347,7 @@ describe("prepareOutboundChatContext", () => {
 				"[NORMAL_CHAT_CONTEXT] Automatic context compression skipped",
 				expect.objectContaining({
 					sessionId: "conv-1",
-					error: { name: "Error" },
+					error: { name: "Error", cause: "unknown", at: expect.any(Array) },
 				}),
 			);
 			expect(findBudgetDiagnosticPayload(warn)).toEqual(
