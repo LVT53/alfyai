@@ -47,6 +47,7 @@ import {
 	parseActionIntent,
 	type ReplayCheck,
 	type sourceEditChangedFacts,
+	sourcesOfPageChange,
 } from "./curation-intent";
 import { memorySaidAt, readNativeCurationLineage } from "./curation-lineage";
 import { memoryDeliveryFailure } from "./delivery-errors";
@@ -2996,12 +2997,13 @@ function pageChangesOf(source: Source, sourceIds: ReadonlySet<string>) {
 		.all()
 		.flatMap((action) => {
 			const intent = parseActionIntent(action.intentJson);
-			const applies =
-				intent.outcome === "accepted" || action.exclusionAcknowledged;
-			const isOf = ({ sourceId }: { sourceId: string }) =>
-				sourceIds.has(sourceId);
-			const overrules = intent.overruledFacts?.some(isOf) ?? false;
-			return applies && (overrules || intent.facts.some(isOf))
+			const overrules =
+				intent.overruledFacts?.some(({ sourceId }) =>
+					sourceIds.has(sourceId),
+				) ?? false;
+			return [...sourcesOfPageChange(action, intent)].some((id) =>
+				sourceIds.has(id),
+			)
 				? [{ action, intent, overrules }]
 				: [];
 		});

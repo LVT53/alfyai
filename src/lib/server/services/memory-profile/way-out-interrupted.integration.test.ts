@@ -1,0 +1,380 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { bootEngine, type EngineHarness } from "../jobs/testing/harness";
+import {
+	deleteMessage,
+	type SteadyAccount,
+	steadyAccount,
+} from "./testing/steady-account";
+
+/**
+ * Once an Edit or a Remove is being ended another way (`action-way-out.ts`),
+ * Hindsight may have lost chats the person still wants. What is to be learned
+ * again is written down first, and nothing that can end, cancel, replace or skip
+ * the job in between ends that debt.
+ */
+let h: EngineHarness;
+beforeEach(async () => {
+	h = await bootEngine("memory-way-out-interrupted");
+	vi.useFakeTimers({ toFake: ["Date"], now: Date.now() });
+});
+afterEach(() => {
+	vi.useRealTimers();
+	vi.restoreAllMocks();
+	h.cleanup();
+});
+
+const OWN = "memory_edit_readback_mismatch";
+const VALUES = ["mug", "vase", "lamp", "drum", "bell", "cup"];
+
+/** The first action of the account that is not the one it starts with. */
+const intentOf = (c: SteadyAccount) => {
+	const action = c.f.db
+		.select()
+		.from(c.f.s.memoryActions)
+		.all()
+		.find(({ text }) => text !== "The kayak is purple");
+	return {
+		action,
+		intent: JSON.parse(action?.intentJson ?? "{}") as {
+			outcome?: string;
+			proposal?: unknown;
+			wayOut?: { sourceIds: string[] };
+		},
+	};
+};
+const inHindsight = (c: SteadyAccount) =>
+	[...c.f.hindsight.facts.values()]
+		.flatMap(({ text }) => c.valuesIn(text))
+		.filter((value) => VALUES.includes(value))
+		.sort();
+const messageJobs = (c: SteadyAccount) =>
+	c.f.db
+		.select()
+		.from(c.f.s.memoryDeliveryJobs)
+		.all()
+		.filter(({ kind }) => kind === "source");
+const memory = async (on: boolean) => {
+	const { setMemoryEnabled } = await import("./migration-policy");
+	await setMemoryEnabled(h.userId, on);
+};
+const administrator = async (
+	c: SteadyAccount,
+	action: "pause" | "resume" | "retry" | "repair" | "clear",
+) => {
+	const { runMemoryHealthAction } = await import("./admin-health-actions");
+	await runMemoryHealthAction({ userId: h.userId, action, by: h.userId });
+	await c.f.drain();
+};
+
+type Which = readonly [string, "edit" | "remove", number];
+const KINDS: readonly Which[] = [
+	["a Remove", "remove", 8],
+	["an Edit not planned yet", "edit", 8],
+	["an Edit half written", "edit", 30],
+];
+
+/**
+ * "mug" is changed, and every try as it was meant stops at `step`. Ended the
+ * other way, `during` is told of each call.
+ */
+async function stuck(
+	[, kind, step]: Which,
+	during: (call: number, path: string) => unknown,
+) {
+	const c = await steadyAccount(h);
+	c.things.set("cup", null);
+	await c.send("first", ["mug", "vase"]);
+	await c.send("second", ["lamp"]);
+	await c.send("third", ["drum"]);
+	const { NativeMemoryError } = await import("./contracts");
+	const own = { stopped: true, attempt: "", calls: 0, out: 0 };
+	const count = async (path: string) => {
+		const job = c.f.db
+			.select()
+			.from(c.f.s.memoryDeliveryJobs)
+			.all()
+			.find(({ status }) => status === "running");
+		const { action, intent } = intentOf(c);
+		if (job?.kind !== "action" || job.actionId !== action?.id) return;
+		if (intent.wayOut) {
+			await during(++own.out, path);
+			return;
+		}
+		const now = `${job.id}:${job.attemptCount}`;
+		if (now !== own.attempt) own.calls = 0;
+		own.attempt = now;
+		if (own.stopped && ++own.calls >= step)
+			throw new NativeMemoryError(OWN, false);
+	};
+	const native = c.f.fetcher.getMockImplementation();
+	c.f.fetcher.mockImplementation(async (url, init) => {
+		await count(String(url));
+		return native?.(url, init) ?? new Response("{}");
+	});
+	const judge = c.f.model.getMockImplementation();
+	c.f.model.mockImplementation(async (prompt, payload) => {
+		await count("");
+		return judge?.(prompt, payload);
+	});
+	return {
+		c,
+		own,
+		change: () => c.change(kind, "mug", "cup"),
+		/** What the person still wants of it all, whichever way "mug" ended. */
+		wanted: (mug: string[] = kind === "remove" ? [] : ["mug"]) => [
+			...mug,
+			"vase",
+			"lamp",
+			"drum",
+		],
+	};
+}
+
+/** The same, once its chats are deleted and Hindsight went away before the end. */
+async function halfWayOut(which: Which) {
+	const { NativeMemoryError } = await import("./contracts");
+	let away = true;
+	const it = await stuck(which, (_call, path) => {
+		if (away && path.endsWith("/consolidate"))
+			throw new NativeMemoryError("native_unavailable", true);
+	});
+	await it.change();
+	await it.c.wait();
+	expect(inHindsight(it.c)).toEqual([]);
+	const { intent } = intentOf(it.c);
+	if (which[1] === "edit") expect(!!intent.proposal).toBe(which[2] === 30);
+	expect(intent.wayOut?.sourceIds.length).toBeGreaterThanOrEqual(3);
+	const back = async () => {
+		away = false;
+		await it.c.wait();
+		await it.c.wait();
+	};
+	return { ...it, back };
+}
+
+async function endsWith(c: SteadyAccount, wanted: string[]) {
+	expect(new Set(c.page())).toEqual(new Set(wanted));
+	expect(inHindsight(c)).toEqual([...wanted].sort());
+	expect(intentOf(c).intent.wayOut).toBeUndefined();
+	expect(intentOf(c).action?.cleanupPending).toBe(false);
+	await c.send("one-more", ["rug"]);
+	expect(new Set(c.page())).toEqual(new Set([...wanted, "rug"]));
+}
+
+describe.each(KINDS)("%s, once its chats are deleted", (...which) => {
+	it.each<[string, (c: SteadyAccount) => Promise<unknown>]>([
+		["nothing else", async () => {}],
+		[
+			"Memory off and on",
+			async () => {
+				await memory(false);
+				await memory(true);
+			},
+		],
+		[
+			"Memory off for days, and on",
+			async (c) => {
+				await memory(false);
+				await c.wait();
+				await c.wait();
+				expect(inHindsight(c)).toEqual([]);
+				await memory(true);
+			},
+		],
+		[
+			"Memory off and on twice",
+			async (c) => {
+				for (let n = 0; n < 2; n++) {
+					await memory(false);
+					await c.f.drain();
+					await memory(true);
+					await c.f.drain();
+				}
+			},
+		],
+		[
+			"a pause",
+			async (c) => {
+				await administrator(c, "pause");
+				await c.wait();
+				await administrator(c, "resume");
+			},
+		],
+		["Retry", (c) => administrator(c, "retry")],
+		["Clear", (c) => administrator(c, "clear")],
+		["Repair", (c) => administrator(c, "repair")],
+		[
+			"Memory off, then Clear, Retry and Repair, and on",
+			async (c) => {
+				await memory(false);
+				await administrator(c, "clear");
+				await administrator(c, "retry");
+				await administrator(c, "repair");
+				await memory(true);
+			},
+		],
+	])("%s loses none", async (_what, then) => {
+		const { c, back, wanted } = await halfWayOut(which);
+		await then(c);
+		await back();
+		await endsWith(c, wanted());
+	});
+
+	it("a self-repair of the same bank loses none", async () => {
+		const { c, back, wanted } = await halfWayOut(which);
+		const judge = c.f.model.getMockImplementation();
+		c.f.model.mockRejectedValue(new Error("away"));
+		await c.send("between", ["bell"]);
+		await administrator(c, "repair");
+		await c.wait();
+		c.f.model.mockImplementation(async (...asked) => judge?.(...asked));
+		await back();
+		await endsWith(c, [...wanted(), "bell"]);
+	});
+
+	it("a chat learned meanwhile loses none", async () => {
+		const { c, back, wanted } = await halfWayOut(which);
+		await c.send("between", ["bell"]);
+		await back();
+		await endsWith(c, [...wanted(), "bell"]);
+	});
+
+	it("a release that knows none of this loses none", async () => {
+		const { c, own, back, wanted } = await halfWayOut(which);
+		const out = await import("./action-way-out");
+		// It does the action as it was meant, whatever was deleted.
+		const spy = vi.spyOn(out, "endStuckAction").mockResolvedValue(false);
+		own.stopped = false;
+		await administrator(c, "retry");
+		await c.wait();
+		await memory(false);
+		await memory(true);
+		await c.wait();
+		expect(spy).toHaveBeenCalled();
+		spy.mockRestore();
+		await back();
+		await endsWith(c, wanted());
+	});
+
+	// A Remove's entry is off the page already: what was said with it is changed.
+	// Behind an Edit that is being undone any change waits, as it always did.
+	const entry = which[1] === "remove" ? "vase" : "mug";
+	it.each(["edit", "remove"] as const)(
+		`another %s, of "${entry}", loses none`,
+		async (kind) => {
+			const { c, back, wanted } = await halfWayOut(which);
+			let next: Awaited<ReturnType<typeof c.change>> | undefined;
+			if (which[1] === "remove") next = await c.change(kind, entry);
+			else
+				await expect(c.change(kind, entry)).rejects.toThrow(
+					"memory_action_pending",
+				);
+			await back();
+			next ??= await c.change(kind, entry);
+			const { getMemoryOperation } = await import("./curation-actions");
+			const ended = getMemoryOperation(h.userId, { id: next.id });
+			expect(ended.cleanupPending).toBe(false);
+			expect(ended.exclusionAcknowledged).toBe(kind === "remove");
+			const left = wanted().filter((value) => value !== entry);
+			if (kind === "edit")
+				left.push(ended.status === "applied" ? "bell" : entry);
+			await endsWith(c, left);
+		},
+	);
+
+	it("a chat the person deletes is owed no more, the others are", async () => {
+		const { c, back, wanted } = await halfWayOut(which);
+		await deleteMessage("second");
+		await memory(false);
+		await memory(true);
+		await back();
+		await endsWith(
+			c,
+			wanted().filter((value) => value !== "lamp"),
+		);
+	});
+
+	it("erasing Memory ends it", async () => {
+		const { c, back } = await halfWayOut(which);
+		const { prepareNativeMemoryErasure } = await import("./delivery-job");
+		await prepareNativeMemoryErasure(h.userId);
+		await back();
+		const deleted = c.f.fetcher.mock.calls.filter(
+			([url, init]) =>
+				init?.method === "DELETE" && !String(url).includes("/documents/"),
+		);
+		expect(deleted.length).toBeGreaterThan(0);
+		expect(messageJobs(c)).toEqual([]);
+	});
+});
+
+describe.each(KINDS)(
+	"%s, at each call while it ends the other way",
+	(...which) => {
+		const CALLS = Array.from({ length: 20 }, (_, n) => n + 1);
+
+		it.each(CALLS)("Memory off at call %i, then on", async (at) => {
+			const { c, own, change, wanted } = await stuck(which, async (call) => {
+				if (call === at) await memory(false);
+			});
+			await change();
+			await c.wait();
+			await memory(true);
+			await c.wait();
+			await c.wait();
+			expect(own.out).toBeGreaterThan(0);
+			await endsWith(c, wanted());
+		});
+
+		it.each(CALLS)("Memory off and on again during call %i", async (at) => {
+			const { c, change, wanted } = await stuck(which, async (call) => {
+				if (call !== at) return;
+				await memory(false);
+				await memory(true);
+			});
+			await change();
+			await c.wait();
+			await c.wait();
+			await endsWith(c, wanted());
+		});
+
+		it.each(CALLS)(
+			"the worker lost at call %i, then Memory off and on",
+			async (at) => {
+				const { NativeMemoryError } = await import("./contracts");
+				const { c, change, wanted } = await stuck(which, (call) => {
+					if (call === at) throw new NativeMemoryError(OWN, false);
+				});
+				await change();
+				for (let n = 0; n < 3; n++) await c.tick();
+				await memory(false);
+				await memory(true);
+				await c.wait();
+				await c.wait();
+				await endsWith(c, wanted());
+			},
+		);
+	},
+);
+
+describe("Memory switched off for an Edit that sent its text and was never planned", () => {
+	it.each(Array.from({ length: 12 }, (_, n) => n + 1))(
+		"takes that text out of Hindsight and ends the Edit, stopped at step %i",
+		async (step) => {
+			const { c, own, change, wanted } = await stuck(
+				["", "edit", step],
+				() => {},
+			);
+			await change();
+			await memory(false);
+			await c.f.drain();
+			await c.wait();
+			expect(inHindsight(c)).toEqual(wanted(["mug"]).sort());
+			expect(c.f.hindsight.facts.size).toBeGreaterThan(0);
+			await memory(true);
+			await c.wait();
+			expect(own.out).toBe(0);
+			await endsWith(c, wanted(["mug"]));
+		},
+	);
+});
