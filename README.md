@@ -11,7 +11,7 @@ SQLite persistence — all in a single Node deployment.
 - SvelteKit with Svelte 5 and Tailwind CSS 4
 - `@sveltejs/adapter-node` for Node server deployment
 - SQLite with `better-sqlite3` and Drizzle ORM
-- Vercel AI SDK (`ai` v6) with OpenAI-compatible providers for Normal Chat
+- Vercel AI SDK (`ai` v7) with OpenAI-compatible providers for Normal Chat
 - OpenAI-compatible endpoints for chat, title generation, and optional context summarization
 - Optional Hugging Face Text Embeddings Inference (TEI) endpoints for embeddings and reranking
 - MinerU 4.1 or newer, run as a service of its own, for document/upload extraction and OCR
