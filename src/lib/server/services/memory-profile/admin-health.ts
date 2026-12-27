@@ -41,7 +41,7 @@ import { describeMemoryCode } from "./admin-health-codes";
 import { LONG_OUTAGE_REOPENS } from "./bank-repair-rules";
 import { peopleWithFailures, readRepairOutlook } from "./bank-retry-rules";
 import { deadDeliveries } from "./dead-deliveries";
-import { deletionsGoingOn } from "./deletion-retry";
+import { deletionsGoingOn, WAITS_FOR_MEMORY } from "./deletion-retry";
 import {
 	countedDeliveryAttempt,
 	NATIVE_WAIT_CODES,
@@ -255,6 +255,10 @@ function readRepairs(tx: Tx, userId: string | null): RepairReading {
 	return reading;
 }
 
+/** The jobs `j` of one person, their tenant's included. */
+const ofPerson = (userId: string) => sql`(j.user_id = ${userId}
+	OR j.user_id = (SELECT tenant_id FROM memory_accounts WHERE user_id = ${userId}))`;
+
 /**
  * Every job that is not over, one row each, for one account or for all: queued,
  * running and failed ones, and the cancelled ones that may leave something in
@@ -271,11 +275,7 @@ function openJobs(
 	const late = Math.floor((now - MEMORY_HEALTH_LIMITS.idleMs) / 1000);
 	const named = (ids: string[]) =>
 		sql`j.id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`;
-	const own =
-		userId === null
-			? sql``
-			: sql`AND (j.user_id = ${userId}
-				OR j.user_id = (SELECT tenant_id FROM memory_accounts WHERE user_id = ${userId}))`;
+	const own = userId === null ? sql`` : sql`AND ${ofPerson(userId)}`;
 	return sql`
 		SELECT
 			j.id AS id,
@@ -645,7 +645,18 @@ function countedJobs<J extends MemoryJobFacts>(
 	jobs: readonly J[],
 ): J[] {
 	return jobs.filter(
-		(job) => matters(job) && (learns(account) || isDeletion(job)),
+		(job) =>
+			matters(job) &&
+			(learns(account) ||
+				(isDeletion(job) &&
+					// The deleted chat has left Hindsight and the page; what stays is put
+					// in order once the person has Memory on again.
+					!(
+						job.kind === "source_cleanup" &&
+						job.status === "failed" &&
+						!account.memoryEnabled &&
+						WAITS_FOR_MEMORY.includes(job.code ?? "")
+					))),
 	);
 }
 
@@ -1045,19 +1056,23 @@ interface Movement {
 	movedAt: number | null;
 }
 
-/** When each owner (a person, or a tenant's cleanups) last learned and last had anything run. */
+/**
+ * When each person last learned and last had anything run: an erased bank's
+ * cleanup, which belongs to their tenant, is theirs too.
+ */
 function readMovement(userId: string | null): Map<string, Movement> {
 	const rows = db.all<{
 		owner: string;
 		learnedAt: number | null;
 		movedAt: number | null;
 	}>(sql`
-		SELECT user_id AS owner,
-			max(CASE WHEN kind = 'source' AND status = 'succeeded' THEN completed_at END) AS learnedAt,
-			max(CASE WHEN attempt_count > 0 AND status <> 'cancelled' THEN updated_at END) AS movedAt
-		FROM memory_delivery_jobs
-		${userId === null ? sql`` : sql`WHERE user_id = ${userId}`}
-		GROUP BY user_id`);
+		SELECT coalesce(tenant.user_id, j.user_id) AS owner,
+			max(CASE WHEN j.kind = 'source' AND j.status = 'succeeded' THEN j.completed_at END) AS learnedAt,
+			max(CASE WHEN j.attempt_count > 0 AND j.status <> 'cancelled' THEN j.updated_at END) AS movedAt
+		FROM memory_delivery_jobs j
+		LEFT JOIN memory_accounts tenant ON j.kind = 'cleanup' AND tenant.tenant_id = j.user_id
+		${userId === null ? sql`` : sql`WHERE ${ofPerson(userId)}`}
+		GROUP BY owner`);
 	return new Map(
 		rows.map((row) => [
 			row.owner,
