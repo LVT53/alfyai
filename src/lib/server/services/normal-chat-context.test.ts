@@ -2347,14 +2347,14 @@ describe("prepareOutboundChatContext", () => {
 				"[NORMAL_CHAT_CONTEXT] Automatic context compression skipped",
 				expect.objectContaining({
 					sessionId: "conv-1",
-					error: "compression model unavailable",
+					error: { name: "Error" },
 				}),
 			);
 			expect(findBudgetDiagnosticPayload(warn)).toEqual(
 				expect.objectContaining({
 					automaticCompressionOutcome: "failed",
 					automaticCompressionAttempted: true,
-					automaticCompressionReason: "compression model unavailable",
+					automaticCompressionReason: "compression_threw",
 				}),
 			);
 		} finally {

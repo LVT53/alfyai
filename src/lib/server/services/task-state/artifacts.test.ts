@@ -3,6 +3,11 @@ import type {
 	Artifact,
 	ArtifactChunk,
 } from "$lib/server/services/knowledge/types";
+import {
+	captureServerLog,
+	MARKED_TEXT,
+	unreadableReply,
+} from "../error-cause.test-helpers";
 
 const mockDelete = vi.fn();
 const mockInsert = vi.fn();
@@ -1129,5 +1134,34 @@ describe("artifacts", () => {
 
 			expect(snippets.get(artifact.id)).toContain("Chunked content");
 		});
+	});
+});
+
+describe("summarizeHistoricalContext", () => {
+	it("logs a failed summary with its task and none of its text", async () => {
+		const control = await import("./control-model");
+		vi.mocked(control.canUseContextSummarizer).mockReturnValueOnce(true);
+		vi.mocked(control.requestContextSummarizer).mockRejectedValueOnce(
+			unreadableReply(),
+		);
+		const { summarizeHistoricalContext } = await import("./artifacts");
+		const log = captureServerLog();
+		try {
+			await expect(
+				summarizeHistoricalContext({
+					message: "And now?",
+					taskState: { taskId: "task-1", objective: "Plan" } as never,
+					sectionBodies: [{ title: "Earlier", body: "Text" }],
+					targetTokens: 900,
+				}),
+			).resolves.toBeNull();
+		} finally {
+			log.restore();
+		}
+
+		expect(log.text()).not.toContain(MARKED_TEXT);
+		expect(log.text()).toContain("Historical context summarization failed");
+		expect(log.text()).toContain("task-1");
+		expect(log.text()).toContain("AI_NoObjectGeneratedError");
 	});
 });

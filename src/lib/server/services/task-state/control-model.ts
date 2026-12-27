@@ -4,6 +4,7 @@ import {
 	fetchLocalModel,
 	isLocalModelUrl,
 } from "$lib/server/outbound/private-model";
+import { errorLabelForLog } from "$lib/server/services/error-cause";
 import {
 	buildNormalChatModelRunProviderOptions,
 	type NormalChatModelRunProvider,
@@ -177,7 +178,7 @@ function handleContextSummarizerError(
 ): void {
 	if (APICallError.isInstance(error)) {
 		console.warn(
-			`[CONTEXT_SUMMARIZER] Request failed: ${error.statusCode} ${error.message} ` +
+			`[CONTEXT_SUMMARIZER] Request failed: ${errorLabelForLog(error)} ` +
 				`(url=${config.contextSummarizerUrl}, model=${config.contextSummarizerModel})`,
 		);
 	}
