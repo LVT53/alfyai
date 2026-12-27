@@ -776,8 +776,8 @@ export function unpublishableEvidence(
 				eq(memorySourceRevisions.userId, bank.userId),
 				eq(memorySourceRevisions.bankId, bank.id),
 				eq(memorySourceRevisions.epoch, bank.epoch),
+				// Sent or not: one that was to be sent again was sent before.
 				eq(memorySourceRevisions.state, "revoked"),
-				eq(memorySourceRevisions.nativeSubmitted, true),
 			),
 		)
 		.all())

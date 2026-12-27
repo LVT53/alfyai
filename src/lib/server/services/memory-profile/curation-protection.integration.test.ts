@@ -626,34 +626,71 @@ describe("a message the person edited and sent again", () => {
 		};
 	};
 
-	it("is learned when its first version reached Hindsight but was never accepted", async () => {
-		const c = await chatting();
-		const first = await c.write("first", BEFORE);
-		// Its delivery ended after Hindsight had learned it.
-		first.learn();
-		c.f.db
-			.update(c.f.s.memorySourceRevisions)
-			.set({ nativeSubmitted: true, nativeAcknowledged: true })
-			.where(eq(c.f.s.memorySourceRevisions.id, first.source.id))
-			.run();
-		c.f.db
-			.update(c.f.s.memoryDeliveryJobs)
-			.set({ status: "failed", errorCode: "memory_preparation_failed" })
-			.where(eq(c.f.s.memoryDeliveryJobs.sourceId, first.source.id))
-			.run();
-		c.f.answer(() => ({ forget: [], replace: [AFTER], preserve: [] }));
+	it.each([
+		["", { nativeSubmitted: true, nativeAcknowledged: true }],
+		[
+			", and was to be sent again",
+			{
+				nativeSubmitted: false,
+				context: JSON.stringify({
+					messages: [],
+					nativeRetainResentFrom: "older",
+				}),
+			},
+		],
+	])(
+		"is learned when its first version reached Hindsight but was never accepted%s",
+		async (_name, sent) => {
+			const c = await chatting();
+			const first = await c.write("first", BEFORE);
+			// Its delivery ended after Hindsight had learned it.
+			first.learn();
+			c.f.db
+				.update(c.f.s.memorySourceRevisions)
+				.set(sent)
+				.where(eq(c.f.s.memorySourceRevisions.id, first.source.id))
+				.run();
+			c.f.db
+				.update(c.f.s.memoryDeliveryJobs)
+				.set({ status: "failed", errorCode: "memory_preparation_failed" })
+				.where(eq(c.f.s.memoryDeliveryJobs.sourceId, first.source.id))
+				.run();
+			c.f.answer(() => ({ forget: [], replace: [AFTER], preserve: [] }));
 
-		const second = await c.write("second", AFTER, "first");
-		await c.f.drain();
-		expect(c.jobOf(second.source.id)).toMatchObject({
-			status: "succeeded",
-			errorCode: null,
-		});
-		expect(c.f.shown()).toEqual(["Has a garden", AFTER, "The kayak is purple"]);
-		expect(c.f.hindsight.facts.has("first")).toBe(false);
-		// Whole, not as a change to a message nobody learned.
-		expect(c.sent(second.source.id)).toEqual([AFTER]);
-	});
+			const second = await c.write("second", AFTER, "first");
+			await c.f.drain();
+			expect(c.jobOf(second.source.id)).toMatchObject({
+				status: "succeeded",
+				errorCode: null,
+			});
+			expect(c.f.shown()).toEqual([
+				"Has a garden",
+				AFTER,
+				"The kayak is purple",
+			]);
+			expect(c.f.hindsight.facts.has("first")).toBe(false);
+			// Whole, not as a change to a message nobody learned.
+			expect(c.sent(second.source.id)).toEqual([AFTER]);
+			// And after the first is gone: Hindsight would merge the two.
+			const calls = c.f.fetcher.mock.calls.map(([url, init]) => [
+				init?.method,
+				String(url),
+				String(init?.body),
+			]);
+			const deleted = calls.findIndex(
+				([method, url]) =>
+					method === "DELETE" && url?.endsWith(first.source.id),
+			);
+			const sentAt = calls.findIndex(
+				([method, url, body]) =>
+					method === "POST" &&
+					url?.endsWith("/memories") &&
+					body?.includes(second.source.id),
+			);
+			expect(deleted).toBeGreaterThan(-1);
+			expect(deleted).toBeLessThan(sentAt);
+		},
+	);
 
 	it.each([
 		["changed", AFTER],
