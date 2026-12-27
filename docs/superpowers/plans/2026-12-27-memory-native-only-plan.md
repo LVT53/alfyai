@@ -433,3 +433,8 @@ A fresh agent that had not written any of this read the plan against the deploye
 | T2, second round | Protection now rests on the accepted Edit; one function (`acceptedView`) decides what publication and both checks see, and accepted facts a rule of ours took off the page come back in accepted words. Seeded random histories test it. The earlier row about a chat merged with a withdrawn one is out of date: nothing stays hidden there | T12 rewrites those paragraphs of `mp/AGENTS.md` |
 | T2, second round | A chat refused for its content must not be reopened while an Edit's undo is pending: the two block each other | T11 (`chatReopenVerdict`) |
 | T2, second round | Newer facts Hindsight later groups with an edit are shown unchecked, and that wording can leave out the edited value | Known limit; the review judges it |
+| T11 | Every tool run with `--execute` needs a backup at most four hours old, pausing and resuming included. Pause and Resume in Administration need none | P5 uses the Admin page for resuming one account after another |
+| T11 | "Upgrade banks" also lists banks on configuration 2 | P7 may show more than 12 |
+| T11 | The Tester's fresh start also deletes that account's 3 forgotten statements, so decision 5's table will hold the other people's only | Said to the owner before P4 |
+| T11 | Failed bank upgrades and failed repairs are not covered by Retry | Run "upgrade banks" again; repair goes on by itself |
+| T11 | The older resend and reattach tools do not know the rule about a half-done Edit | T11's author, before the reviews |
