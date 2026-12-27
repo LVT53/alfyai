@@ -31,6 +31,7 @@ import {
 	VIDEO_CAPTION_MAX_CHARS,
 	VIDEO_CAPTION_TEXT_RULES,
 } from "$lib/server/services/video-caption";
+import { captureServerLog, MARKED_TEXT } from "./error-cause.test-helpers";
 
 beforeEach(() => {
 	config.url = "http://127.0.0.1:11434";
@@ -530,5 +531,20 @@ describe("buildVideoPrompt", () => {
 			role: "user",
 			content: "User Raw Input Prompt: the tide comes in.",
 		});
+	});
+
+	it("logs an answer that is not JSON without quoting it", async () => {
+		const log = captureServerLog();
+		try {
+			await buildVideoPrompt("the tide comes in", {
+				fetchImpl: (async () => new Response(MARKED_TEXT)) as typeof fetch,
+			});
+		} finally {
+			log.restore();
+		}
+
+		expect(log.text()).not.toContain("marked");
+		expect(log.text()).toContain("The caption step failed");
+		expect(log.text()).toContain("SyntaxError");
 	});
 });

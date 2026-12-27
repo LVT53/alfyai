@@ -6,6 +6,7 @@ import {
 } from "$lib/server/outbound/private-model";
 import { getAvailableModelProviderGroups } from "$lib/server/services/available-models";
 import { normalizeAssistantOutput } from "$lib/server/services/chat-turn/normalizer";
+import { errorForLog } from "$lib/server/services/error-cause";
 import {
 	buildNormalChatModelRunProviderOptions,
 	createOpenAICompatibleProviderForNormalChatModelRun,
@@ -210,11 +211,11 @@ export function scheduleImageDescriptions(params: {
 			try {
 				await describeAndStore({ userId, provider, picture });
 			} catch (error) {
-				// Content-free on purpose: the artifact and the reason, never the
-				// picture or the words about it.
+				// Content-free on purpose: the artifact and the kind of error, never
+				// the picture or the words about it (a provider repeats its input).
 				console.warn("[ATTACHMENTS] Image not described", {
 					artifactId: picture.artifactId,
-					reason: error instanceof Error ? error.message : String(error),
+					error: errorForLog(error),
 				});
 			} finally {
 				pending.delete(key);

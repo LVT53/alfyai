@@ -32,6 +32,7 @@ import {
 	fetchLocalModel,
 	isLocalModelUrl,
 } from "$lib/server/outbound/private-model";
+import { errorForLog } from "$lib/server/services/error-cause";
 import type { LtxVideoVariant } from "$lib/server/services/images/comfyui/ltx-spec";
 import type { VideoDurationSeconds } from "$lib/server/services/images/video/request";
 import { buildOpenAICompatibleUrl } from "$lib/server/services/openai-compatible-url";
@@ -224,7 +225,7 @@ export async function buildVideoPrompt(
 		return caption ?? motion;
 	} catch (error) {
 		console.warn("[VIDEO] The caption step failed; using the motion idea", {
-			reason: error instanceof Error ? error.message : String(error),
+			error: errorForLog(error),
 		});
 		return motion;
 	}
