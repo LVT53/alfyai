@@ -26,6 +26,7 @@ import { memoryResendTransitions } from "./curation-lineage";
 import { errorClass, memoryDeliveryFailure } from "./delivery-errors";
 import { countedDeliveryAttempt, type NativeWaitKind } from "./delivery-policy";
 import { runDependencyRepair } from "./dependency-repair";
+import { RESEND_STANDS_ALONE, resendStandsAlone } from "./edited-resend";
 import {
 	configuredNativeBinding,
 	type HindsightClient,
@@ -395,7 +396,20 @@ function assertDelivery(tx: Tx, row: typeof memoryDeliveryJobs.$inferSelect) {
 				false,
 			);
 	}
-	return { bank, source, transitions: memoryResendTransitions(tx, source) };
+	const unaccepted = resendStandsAlone(tx, source);
+	// Sent as a message of its own, it can only go on so: a retry that finds an
+	// earlier version accepted or curated meanwhile has nothing to check it with.
+	if (
+		!unaccepted &&
+		parseJsonRecord(source.context)[RESEND_STANDS_ALONE] === true
+	)
+		throw new NativeMemoryError("memory_predecessor_invalid", false);
+	return {
+		bank,
+		source,
+		standsAlone: unaccepted !== null,
+		transitions: unaccepted ?? memoryResendTransitions(tx, source),
+	};
 }
 
 function finishEditResend(
@@ -921,18 +935,21 @@ export async function runMemoryDelivery(
 		}
 		if (!source.nativeOperationId)
 			throw new NativeMemoryError("memory_operation_identity_missing", false);
-		const predecessor = source.predecessorSourceId
-			? db
-					.select()
-					.from(memorySourceRevisions)
-					.where(eq(memorySourceRevisions.id, source.predecessorSourceId))
-					.get()
-			: null;
+		const { standsAlone } = delivery;
+		const predecessor =
+			source.predecessorSourceId && !standsAlone
+				? db
+						.select()
+						.from(memorySourceRevisions)
+						.where(eq(memorySourceRevisions.id, source.predecessorSourceId))
+						.get()
+				: null;
 		// Backfill can carry an existing edited revision into an empty bank.
 		// Its immutable dates and persisted message are fenced by assertDelivery.
 		if (
 			source.explicitEditAt &&
 			!predecessor &&
+			!standsAlone &&
 			parseJsonRecord(source.context).migration !== true
 		)
 			throw new NativeMemoryError("memory_predecessor_missing", false);
@@ -1079,6 +1096,10 @@ export async function runMemoryDelivery(
 		const clearedChats = source.nativeSubmitted
 			? null
 			: await chatsClearedForSend(client, row, bank);
+		if (standsAlone && !source.nativeSubmitted)
+			// A withdrawn version nobody accepted: Hindsight would merge it with this one.
+			for (const previous of delivery.transitions)
+				if (previous.nativeSubmitted) await client.deleteDocument(previous.id);
 		// A retain an earlier attempt saw finish is never sent or asked about again.
 		// A job requeued while it waits on Hindsight comes back here, and Hindsight
 		// forgets an operation's receipt in time: a POST of the same ID then would
@@ -1086,7 +1107,10 @@ export async function runMemoryDelivery(
 		if (!(source.nativeSubmitted && source.nativeAcknowledged)) {
 			if (
 				!(await ctx.write((tx) => {
-					source = assertDelivery(tx, row).source;
+					const current = assertDelivery(tx, row);
+					if (current.standsAlone !== standsAlone)
+						throw new NativeMemoryError("memory_predecessor_invalid", true);
+					source = current.source;
 					checkPendingCuration(tx);
 					if (clearedChats) {
 						const unchecked = unpublishedChats(
@@ -1099,7 +1123,15 @@ export async function runMemoryDelivery(
 							throw unpublishedChatsError(unchecked, "wait");
 					}
 					tx.update(memorySourceRevisions)
-						.set({ nativeSubmitted: true })
+						.set({
+							nativeSubmitted: true,
+							...(standsAlone && {
+								context: JSON.stringify({
+									...parseJsonRecord(source.context),
+									[RESEND_STANDS_ALONE]: true,
+								}),
+							}),
+						})
 						.where(eq(memorySourceRevisions.id, source.id))
 						.run();
 				}))

@@ -445,6 +445,8 @@ async function setup() {
 		threeUnrelatedChats,
 		act,
 		joinNext,
+		drain,
+		fetcher,
 		garden,
 		edit,
 	};
@@ -933,5 +935,267 @@ describe("an Edit whose attempt fails with a plain error", () => {
 			.map(({ intentJson }) => JSON.parse(intentJson ?? "{}").rejectionCode);
 		expect(stored).toContain("memory_preparation_failed");
 		expect(f.shown()).toEqual(["Has a garden", "The kayak is purple"]);
+	});
+});
+
+describe("a message the person edited and sent again", () => {
+	const BEFORE = "Owns a green boat and a drum";
+	const AFTER = "Owns a red boat and a drum";
+	/** A chat whose messages reach Memory the way the app delivers them. */
+	async function chatting() {
+		const f = await setup();
+		const chat = await import("./chat-delivery");
+		const { deleteMessages } = await import("../messages");
+		const jobs = await import("./delivery-job");
+		f.db
+			.insert(f.s.memoryControlIntervals)
+			.values({
+				id: randomUUID(),
+				userId: h.userId,
+				epoch: 0,
+				enabled: true,
+				startedAt: new Date(Date.now() - 60_000),
+			})
+			.run();
+		f.db
+			.insert(f.s.conversations)
+			.values({ id: "boat-chat", userId: h.userId, title: "Boat" })
+			.run();
+		let sequence = 0;
+		/** Writes a message, `replaces` being the one it edits, and queues its delivery. */
+		const write = async (id: string, text: string, replaces?: string) => {
+			if (replaces)
+				await deleteMessages([replaces, `${replaces}-reply`], {
+					editSourceMessageId: replaces,
+				});
+			const memoryAcceptance = chat.captureMemoryTurnAcceptance(
+				h.userId,
+				"boat-chat",
+			);
+			const createdAt = new Date(Date.now() + ++sequence * 10_000);
+			for (const role of ["user", "assistant"] as const)
+				f.db
+					.insert(f.s.messages)
+					.values({
+						id: role === "user" ? id : `${id}-reply`,
+						conversationId: "boat-chat",
+						role,
+						content: role === "user" ? text : "Understood.",
+						messageSequence: sequence * 2 + (role === "user" ? 0 : 1),
+						createdAt,
+					})
+					.run();
+			await chat.deliverCompletedMemoryTurn({
+				memoryAcceptance,
+				userId: h.userId,
+				conversationId: "boat-chat",
+				userMessageId: id,
+				assistantMessageId: `${id}-reply`,
+				...(replaces && {
+					turnOrigin: "edit_resend",
+					editSourceMessageId: replaces,
+				}),
+			});
+			const source = f.db
+				.select()
+				.from(f.s.memorySourceRevisions)
+				.where(eq(f.s.memorySourceRevisions.messageId, id))
+				.get();
+			if (!source) throw Error("missing recorded source");
+			const learn = () => {
+				f.hindsight.learns.delete(source.id);
+				f.hindsight.facts.set(id, {
+					text,
+					document: source.id,
+					at: createdAt.toISOString(),
+				});
+				f.hindsight.observations.push({ id: `o-${id}`, text, facts: [id] });
+			};
+			f.hindsight.learns.set(source.id, learn);
+			return { source, learn };
+		};
+		const jobOf = (sourceId: string, kind = "source") =>
+			f.db
+				.select()
+				.from(f.s.memoryDeliveryJobs)
+				.all()
+				.find((job) => job.sourceId === sourceId && job.kind === kind);
+		const retryJob = async (id = "") => {
+			await h.engine.retry(jobs.memoryDeliveryJob, id, { userId: h.userId });
+			await f.drain();
+		};
+		const retry = (sourceId: string) => retryJob(jobOf(sourceId)?.id);
+		/** What was sent to Hindsight for a chat. */
+		const sent = (sourceId: string) =>
+			f.fetcher.mock.calls.flatMap(([url, init]) =>
+				String(url).endsWith("/memories") && init?.method === "POST"
+					? JSON.parse(String(init.body))
+							.items.filter(
+								(item: { document_id: string }) =>
+									item.document_id === sourceId,
+							)
+							.map((item: { content: string }) => item.content)
+					: [],
+			);
+		return { f, write, jobOf, retry, retryJob, sent };
+	}
+	type Chatting = Awaited<ReturnType<typeof chatting>>;
+	/** Another chat whose facts sit in Hindsight unpublished: the bank takes in no chat. */
+	const block = async ({ f }: Chatting) => {
+		const stuck = f.learned("stuck", "Has a kite", NEWER);
+		f.hindsight.observations.push({
+			id: "o-stuck",
+			text: "Has a kite",
+			facts: ["stuck"],
+		});
+		f.db
+			.update(f.s.memorySourceRevisions)
+			.set({ state: "pending", acknowledgedFactsJson: "[]" })
+			.where(eq(f.s.memorySourceRevisions.id, stuck.id))
+			.run();
+		const jobs = await import("./delivery-job");
+		const { row } = await jobs.enqueueMemoryDelivery({
+			userId: h.userId,
+			bankId: f.bank.id,
+			epoch: 0,
+			kind: "source",
+			sourceId: stuck.id,
+			requestId: "request-stuck",
+		});
+		f.db
+			.update(f.s.memoryDeliveryJobs)
+			.set({
+				status: "failed",
+				errorCode: "memory_preparation_failed",
+				startedAt: new Date(),
+			})
+			.where(eq(f.s.memoryDeliveryJobs.id, row.id))
+			.run();
+		return () => {
+			f.hindsight.facts.delete("stuck");
+			f.hindsight.observations = f.hindsight.observations.filter(
+				({ id }) => id !== "o-stuck",
+			);
+		};
+	};
+
+	it("is learned when its first version reached Hindsight but was never accepted", async () => {
+		const c = await chatting();
+		const first = await c.write("first", BEFORE);
+		// Its delivery ended after Hindsight had learned it.
+		first.learn();
+		c.f.db
+			.update(c.f.s.memorySourceRevisions)
+			.set({ nativeSubmitted: true, nativeAcknowledged: true })
+			.where(eq(c.f.s.memorySourceRevisions.id, first.source.id))
+			.run();
+		c.f.db
+			.update(c.f.s.memoryDeliveryJobs)
+			.set({ status: "failed", errorCode: "memory_preparation_failed" })
+			.where(eq(c.f.s.memoryDeliveryJobs.sourceId, first.source.id))
+			.run();
+		c.f.answer(() => ({ forget: [], replace: [AFTER], preserve: [] }));
+
+		const second = await c.write("second", AFTER, "first");
+		await c.f.drain();
+		expect(c.jobOf(second.source.id)).toMatchObject({
+			status: "succeeded",
+			errorCode: null,
+		});
+		expect(c.f.shown()).toEqual(["Has a garden", AFTER, "The kayak is purple"]);
+		expect(c.f.hindsight.facts.has("first")).toBe(false);
+		// Whole, not as a change to a message nobody learned.
+		expect(c.sent(second.source.id)).toEqual([AFTER]);
+	});
+
+	it.each([
+		["changed", AFTER],
+		["unchanged", BEFORE],
+	])(
+		"is learned on a retry after its first version was cleaned up before it was ever sent (%s)",
+		async (_name, text) => {
+			const c = await chatting();
+			const first = await c.write("first", BEFORE);
+			await c.f.drain();
+			expect(c.f.shown()).toContain(BEFORE);
+
+			const unblock = await block(c);
+			const second = await c.write("second", text, "first");
+			await c.f.drain();
+			expect(c.jobOf(second.source.id)).toMatchObject({
+				status: "failed",
+				errorCode: "memory_bank_unpublished_facts",
+			});
+			expect(c.sent(second.source.id)).toEqual([]);
+			unblock();
+			const cleanup = c.jobOf(first.source.id, "source_cleanup");
+			if (cleanup?.status === "failed") await c.retryJob(cleanup.id);
+			expect(c.jobOf(first.source.id, "source_cleanup")?.status).toBe(
+				"succeeded",
+			);
+			expect(c.f.hindsight.facts.has("first")).toBe(false);
+
+			await c.retry(second.source.id);
+			expect(c.jobOf(second.source.id)).toMatchObject({
+				status: "succeeded",
+				errorCode: null,
+			});
+			expect(c.sent(second.source.id)).toEqual([text]);
+			expect(c.f.shown()).toEqual(
+				["Has a garden", text, "The kayak is purple"].sort(),
+			);
+		},
+	);
+
+	it("is not learned whole when the person removed a memory of its first version", async () => {
+		const c = await chatting();
+		const first = await c.write("first", BEFORE);
+		await c.f.drain();
+		c.f.answer((payload) => {
+			if (!("edit_plan" in payload))
+				return { forget: [BEFORE], replace: [], preserve: [] };
+			return "proposed_facts" in payload || "displayed_observations" in payload
+				? valid
+				: { facts: [{ id: "first", text: "" }] };
+		});
+		expect(await c.f.act({ kind: "remove", rowId: "o-first" })).toMatchObject({
+			status: "applied",
+		});
+		expect(c.f.shown()).not.toContain(BEFORE);
+
+		const unblock = await block(c);
+		const second = await c.write("second", AFTER, "first");
+		await c.f.drain();
+		unblock();
+		const cleanup = c.jobOf(first.source.id, "source_cleanup");
+		if (cleanup?.status === "failed") await c.retryJob(cleanup.id);
+		expect(c.jobOf(first.source.id, "source_cleanup")?.status).toBe(
+			"succeeded",
+		);
+		await c.retry(second.source.id);
+		expect(c.jobOf(second.source.id)).toMatchObject({
+			status: "failed",
+			errorCode: "memory_predecessor_invalid",
+		});
+		expect(c.sent(second.source.id)).toEqual([]);
+		expect(c.f.shown()).toEqual(["Has a garden", "The kayak is purple"]);
+	});
+
+	it("is learned whole when it was edited twice before anything was sent, and leaves with its message", async () => {
+		const c = await chatting();
+		await c.write("first", BEFORE);
+		await c.f.drain();
+		await c.write("second", "Owns a blue boat and a drum", "first");
+		const third = await c.write("third", AFTER, "second");
+		await c.f.drain();
+		expect(c.jobOf(third.source.id)?.status).toBe("succeeded");
+		expect(c.sent(third.source.id)).toEqual([AFTER]);
+		expect(c.f.shown()).toEqual(["Has a garden", AFTER, "The kayak is purple"]);
+
+		const { deleteMessages } = await import("../messages");
+		await deleteMessages(["third"]);
+		expect(c.f.shown()).toEqual(["Has a garden", "The kayak is purple"]);
+		await c.f.drain();
+		expect([...c.f.hindsight.facts.keys()]).toEqual(["garden", "purple"]);
 	});
 });
