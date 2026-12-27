@@ -321,7 +321,10 @@ export function verifiedSourceCleanupSnapshot(
 	const cards = editedCards(tx, bank, accepted, {
 		rows: captured.map(({ row }) => row),
 	});
-	const rule = cardRule(cards);
+	const rule = cardRule(
+		cards,
+		captured.map(({ row }) => row),
+	);
 	const readable = captured.filter(({ facts }) =>
 		facts.every(({ id, text }) => accepted.get(id)?.text === text),
 	);

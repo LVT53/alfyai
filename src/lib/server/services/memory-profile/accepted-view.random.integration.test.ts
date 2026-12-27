@@ -309,8 +309,14 @@ function oracle({ valuesIn, answers, payloads, things }: Account) {
 				const values = own(edit).filter((value) => wanted.has(value));
 				if (!values.length || values.some((value) => unsure.has(value)))
 					continue;
-				const rows = view.page.filter((text) =>
-					valuesIn(text).some((value) => values.includes(value)),
+				// Another card may say it too, where the person wrote it there.
+				const others = standing().flatMap((other) =>
+					other === edit || other.text === edit.text ? [] : [other.text],
+				);
+				const rows = view.page.filter(
+					(text) =>
+						!others.includes(text) &&
+						valuesIn(text).some((value) => values.includes(value)),
 				);
 				// One card, in the person's words, or in what is left to say of them.
 				expect(rows, `one card for "${edit.text}"`).toHaveLength(1);

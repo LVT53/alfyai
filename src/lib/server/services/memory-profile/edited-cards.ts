@@ -388,8 +388,11 @@ export function cardRowFacts({ intent, own, covered }: EditedCard) {
 	return memorySupportFingerprint(both) === intent.resultSupport ? both : own;
 }
 
-/** What the cards leave of everything else a page would show. */
-export function cardRule(cards: EditedCard[]) {
+/**
+ * What the cards leave of everything else a page would show, `rows` being those
+ * of the generation read or built on.
+ */
+export function cardRule(cards: EditedCard[], rows: readonly Row[]) {
 	const own = new Map<string, EditedCard>();
 	const hidden = new Set<string>();
 	const covered = new Set<string>();
@@ -408,6 +411,21 @@ export function cardRule(cards: EditedCard[]) {
 	}
 	const standing = cards.filter((card) => !card.ended && card.own.length > 0);
 	for (const id of [...own.keys(), ...hidden]) covered.delete(id);
+	const beside = new Set(covered);
+	// Hindsight can join a fact with an entry and not say it there. One the page
+	// shows in another entry too is not the card's alone: it stays when Hindsight
+	// shows it by itself, whether or not the card says it.
+	const edited = new Set(
+		cards.map(({ intent: { request } }) =>
+			request.kind === "add" ? undefined : request.ref.rowId,
+		),
+	);
+	for (const row of covered.size ? rows : []) {
+		if (cardActionId(row) || edited.has(row.nativeId)) continue;
+		const ids = readStoredFacts(row.sourceFingerprintsJson).map(({ id }) => id);
+		if (!ids.some((id) => own.has(id) || hidden.has(id)))
+			for (const id of ids) covered.delete(id);
+	}
 	return {
 		standing,
 		own,
@@ -417,7 +435,9 @@ export function cardRule(cards: EditedCard[]) {
 		of(factIds: readonly string[]): "shown" | "left_out" | "covered" {
 			if (factIds.some((id) => own.has(id) || hidden.has(id)))
 				return "left_out";
-			return factIds.length > 0 && factIds.every((id) => covered.has(id))
+			// Also with one another entry shows: that one stays by itself.
+			return factIds.some((id) => covered.has(id)) &&
+				factIds.every((id) => beside.has(id))
 				? "covered"
 				: "shown";
 		},
@@ -447,7 +467,7 @@ export function withEditedCards(
 	accepted: ReadonlyMap<string, AcceptedFact>,
 ): ShownRow[] {
 	if (!cards.length && !rows.some(cardActionId)) return rows;
-	const rule = cardRule(cards);
+	const rule = cardRule(cards, rows);
 	const result: ShownRow[] = [];
 	const seen = new Set<string>();
 	const loose = new Set<string>();

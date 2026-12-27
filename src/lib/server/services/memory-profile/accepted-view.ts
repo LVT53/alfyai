@@ -178,7 +178,10 @@ export function acceptedView(
 		options,
 	);
 	const prepared = new Map(options.prepared ?? prepareNativeSnapshot(included));
-	const rule = cardRule(cards);
+	const rule = cardRule(
+		cards,
+		published.flatMap(({ row }) => (row ? [row] : [])),
+	);
 	/** Accepted, not left out, and in Hindsight exactly as it was accepted. */
 	const stands = (id: string, text = accepted.get(id)?.text) =>
 		text !== undefined &&
@@ -340,7 +343,7 @@ export function editQuestions(
 	const staged = [...(options.stagedSourceIds ?? [])];
 	if (!staged.length) return { questions, overruled };
 	const { accepted, published, cards } = groundOf(tx, bank, live, options);
-	const { standing } = cardRule(cards);
+	const { standing } = cardRule(cards, []);
 	if (!standing.length) return { questions, overruled };
 	for (const source of tx
 		.select()
