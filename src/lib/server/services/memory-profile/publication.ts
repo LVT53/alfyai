@@ -1121,6 +1121,37 @@ export function excludedNativeEvidence(
 }
 
 /**
+ * What a publication leaves out (`excludedNativeEvidence`), and with it every
+ * withdrawn chat whose document Hindsight still holds. Its own cleanup deletes
+ * it, but can come after another chat's delivery: failing that delivery for
+ * good left its facts unpublished in Hindsight, which then ended the cleanup,
+ * each blocking the other. What Hindsight merged with a withdrawn fact stays
+ * out too, until a publication after the cleanup.
+ */
+export function unpublishableEvidence(
+	tx: Tx,
+	bank: { id: string; userId: string; epoch: number },
+	ownActionId?: string,
+) {
+	const { factIds, sourceIds } = excludedNativeEvidence(tx, bank, ownActionId);
+	for (const { id } of tx
+		.select({ id: memorySourceRevisions.id })
+		.from(memorySourceRevisions)
+		.where(
+			and(
+				eq(memorySourceRevisions.userId, bank.userId),
+				eq(memorySourceRevisions.bankId, bank.id),
+				eq(memorySourceRevisions.epoch, bank.epoch),
+				eq(memorySourceRevisions.state, "revoked"),
+				eq(memorySourceRevisions.nativeSubmitted, true),
+			),
+		)
+		.all())
+		sourceIds.add(id);
+	return { factIds, sourceIds };
+}
+
+/**
  * Hindsight's snapshot without the excluded raw facts and without every
  * observation that rests on one of them, even in part: an observation is the
  * smallest thing publication shows.
@@ -2242,7 +2273,7 @@ export function publishNativeSnapshot(
 	// memory the person edited stays shown whatever Hindsight did around it.
 	const view = withAcceptedEdits(tx, bank, input.memories, {
 		prepared: snapshot,
-		excluded: excludedNativeEvidence(tx, bank, input.ownActionId),
+		excluded: unpublishableEvidence(tx, bank, input.ownActionId),
 		superseded: input.verifiedCuratedDiff?.superseded,
 		changedSourceIds: input.verifiedCuratedChanges
 			? new Set(input.sourceIds)

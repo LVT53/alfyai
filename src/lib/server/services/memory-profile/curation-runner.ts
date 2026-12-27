@@ -65,6 +65,7 @@ import {
 	readAcknowledgedFacts,
 	readPublishedMemory,
 	republishRenumberedNativeObservations,
+	unpublishableEvidence,
 	withAcceptedEdits,
 	withoutExcludedEvidence,
 } from "./publication";
@@ -2108,7 +2109,10 @@ export async function verifyNewAssertionCuration(
 > {
 	const { arriving, uncited, lost, source, bank } = db.transaction((tx) => {
 		const bank = actionFence(tx, ctx);
-		const view = withAcceptedEdits(tx, bank, memories, { prepared });
+		const view = withAcceptedEdits(tx, bank, memories, {
+			prepared,
+			excluded: unpublishableEvidence(tx, bank),
+		});
 		return {
 			bank,
 			arriving: curatedObservationChanges(tx, bank, view, new Set([sourceId])),
