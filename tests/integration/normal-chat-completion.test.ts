@@ -1182,7 +1182,7 @@ describe("opt-in structural completion with real SDK", () => {
 				maxOutputTokens,
 				maxToolSteps: 3,
 				toolChoice: "required" as const,
-				firstStepToolChoice: { type: "tool" as const, toolName: "lookup" },
+
 				tools,
 				completionPolicy: {
 					...args.completionPolicy,

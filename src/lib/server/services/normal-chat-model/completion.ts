@@ -38,7 +38,7 @@ import {
 	providerRunsLocally,
 } from "../vision/provider-vision";
 import {
-	buildVisionPrepareStep,
+	projectStepImageEntries,
 	type StepImageEntry,
 } from "../vision/step-images";
 import { buildStepImagesMessage, stripImageParts } from "../vision/turn-images";
@@ -519,27 +519,14 @@ export async function* runNormalChatCompletion(
 								providerAllowsPersonalData(params.provider),
 						),
 					);
-			const imageProjection = await buildVisionPrepareStep({
-				queue: {
-					drain: () => entries,
-					push: () => {},
-					reserve: () => 0,
-					release: () => {},
-					room: () => 0,
-				},
-				providerCanSee: providerCanSeeImages(params.provider),
-				providerIsLocal: providerRunsLocally(params.provider),
-			})({
-				stepNumber: 0,
-				steps: [],
-				messages: [],
-				model: deps.model,
-				experimental_context: undefined,
-			});
 			messages.splice(
 				start,
 				saved.inserts.length,
-				...(imageProjection?.messages ?? []),
+				...projectStepImageEntries({
+					entries,
+					providerCanSee: providerCanSeeImages(params.provider),
+					providerIsLocal: providerRunsLocally(params.provider),
+				}),
 			);
 		}
 		// Apply whole-context policy AFTER the typed entries have been projected.
@@ -1168,10 +1155,6 @@ export async function* runNormalChatCompletion(
 			usage.outputTokens = addKnown(usage.outputTokens, mapped.outputTokens);
 			usage.totalTokens = addKnown(usage.totalTokens, mapped.totalTokens);
 			if (!streaming) settleOutputStep(current, event.finishReason);
-			if ("onStepMessages" in params)
-				params.onStepMessages?.(
-					clone(canonical().slice(snapshot.original.messages.length)),
-				);
 			notify();
 		};
 		type PreparedInput = { system?: string; messages: ModelMessage[] };
@@ -1286,14 +1269,7 @@ export async function* runNormalChatCompletion(
 
 			assertActive();
 			requestOutstanding = true;
-			return {
-				...input,
-				...(phase === "working" &&
-				options.stepNumber === 0 &&
-				params.firstStepToolChoice
-					? { toolChoice: params.firstStepToolChoice }
-					: {}),
-			};
+			return input;
 		};
 		try {
 			deps.validateTools?.(tools);
