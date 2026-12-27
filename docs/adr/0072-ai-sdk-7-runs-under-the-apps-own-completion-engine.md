@@ -43,6 +43,7 @@ The app ran on `ai` 6.0.193. There is no 8.x, so 7.1 is the newest line, and mov
 | D8 | On the older path, a tool result the context guard shortened stays shortened in later steps. |
 | D9 | An `ask_user` card does not appear when its reply is cut off; the turn answers without asking. |
 | D10 | App and Atlas get an error on a provider timeout or an outside abort, where they used to end quietly. |
+| D11 | A tool call in a reply that ends with `content_filter` does not run, and the turn ends with the notice that the reply was filtered. A reply in the `refusal` field ends the same way, where the model used to be asked again. The owner accepted both on 2026-12-27. |
 
 ## Consequences
 
