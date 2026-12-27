@@ -21,12 +21,20 @@ vi.mock("node:child_process", async (importOriginal) => {
 vi.mock("bcryptjs", () => ({
 	default: { hashSync: vi.fn().mockReturnValue("hashed-password") },
 }));
-vi.mock("$lib/server/db/index", () => ({
-	db: {
-		insert: vi.fn().mockReturnValue({
-			values: vi.fn().mockResolvedValue(undefined),
-		}),
-	},
+vi.mock("$lib/server/db/index", () => {
+	const insert = vi.fn().mockReturnValue({
+		values: vi.fn().mockReturnValue({ run: vi.fn() }),
+	});
+	return {
+		db: {
+			insert,
+			transaction: vi.fn((work: (tx: unknown) => unknown) => work({ insert })),
+		},
+	};
+});
+// seed-memory-account.test.ts runs this against a real database.
+vi.mock("$lib/server/services/memory-profile/migration", () => ({
+	initializeNewMemoryAccount: vi.fn(),
 }));
 vi.mock("$lib/server/db/schema", () => ({ users: {} }));
 
