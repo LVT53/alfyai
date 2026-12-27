@@ -110,11 +110,16 @@ describe("accepted native publication", () => {
 			),
 		).toThrow("memory_publication_stale");
 	});
-	it("rejects cross-user access and defaults new accounts to legacy", async () => {
+	it("rejects cross-user access and a source of an account on legacy Memory", async () => {
 		const f = await fixture();
 		expect(f.pub.readPublishedMemory("other", f.bank.id)).toEqual([]);
 		const other = h.fixture.seedUser("other");
 		const bank = f.rev.ensureMemoryBank(other, { kind: "personal" });
+		h.fixture.sqlite
+			.prepare(
+				"UPDATE memory_accounts SET authority = 'legacy' WHERE user_id = ?",
+			)
+			.run(other);
 		expect(() =>
 			f.rev.recordMemorySource({
 				userId: other,
