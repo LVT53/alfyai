@@ -400,14 +400,15 @@ describe("a person's deletion", () => {
 	it.each([
 		"another chat of the bank was learned",
 		"another chat of the bank was taken",
+		"another chat of the bank was sent",
 	])("in a bank Hindsight lost stays an error: %s", async (held) => {
 		const f = await setup();
 		const other = await learned(f);
-		if (held.endsWith("taken")) {
+		if (!held.endsWith("learned")) {
 			f.setSource(other.id, {
 				state: "pending",
 				acceptedGeneration: null,
-				nativeAcknowledged: true,
+				nativeAcknowledged: held.endsWith("taken"),
 			});
 			f.db.update(f.s.memoryBanks).set({ generation: null }).run();
 		}

@@ -158,9 +158,9 @@ export function hindsightAwayDuringTries(
 }
 
 /**
- * Whether Hindsight never confirmed a thing of this bank: nothing published, and
- * no chat it said it had taken. Only then does a bank it does not know mean that
- * nothing is there; one that held something and is gone is an error.
+ * Whether nothing of this bank can be in Hindsight: nothing was published, and no
+ * chat of it was sent. Only then does a bank Hindsight does not know mean that
+ * nothing is there; one that may have held something and is gone is an error.
  */
 export function neverHeld(
 	tx: Tx,
@@ -175,6 +175,7 @@ export function neverHeld(
 				and(
 					eq(memorySourceRevisions.bankId, bank.id),
 					or(
+						eq(memorySourceRevisions.nativeSubmitted, true),
 						eq(memorySourceRevisions.nativeAcknowledged, true),
 						isNotNull(memorySourceRevisions.acceptedGeneration),
 					),
