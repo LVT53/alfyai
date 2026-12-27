@@ -8,6 +8,31 @@ const LEGACY_SENTRY_FRAME_PATTERNS = [
 	/(^|\/)sentry\/scripts\/views\.js$/i,
 ];
 
+// Sentry's integrations that record model calls: prompts, replies, tool inputs
+// and outputs. The server SDK turns them on by itself once tracing is on. A
+// plain array, so that the browser bundle drops it together with the function.
+const AI_INTEGRATION_NAMES = [
+	"VercelAI",
+	"OpenAI",
+	"Anthropic_AI",
+	"Google_GenAI",
+	"LangChain",
+	"LangGraph",
+];
+
+/**
+ * For `Sentry.init({ integrations })`: every default integration except the AI
+ * ones. People's conversations stay out of Sentry whatever `sendDefaultPii`,
+ * tracing or OpenTelemetry are set to.
+ */
+export function withoutAiIntegrations<T extends { name: string }>(
+	defaults: T[],
+): T[] {
+	return defaults.filter(
+		(integration) => !AI_INTEGRATION_NAMES.includes(integration.name),
+	);
+}
+
 export function cleanSentryEnvValue(
 	value: string | undefined,
 ): string | undefined {
