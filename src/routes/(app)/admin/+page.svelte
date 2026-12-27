@@ -16,9 +16,10 @@ import SectionLayout from "$lib/components/ui/SectionLayout.svelte";
 import type { SectionIndexItem } from "$lib/components/ui/section-index";
 import { t } from "$lib/i18n";
 import { currentAnalyticsMonth } from "$lib/stores/analytics-period";
+import { MEMORY_TROUBLE_WORDS } from "$lib/client/degraded-capabilities";
 import {
 	checkMemoryAttention,
-	memoryAttention,
+	memoryTroubles,
 } from "$lib/stores/memory-attention";
 import SettingsAdminSystemPane from "../settings/_components/SettingsAdminSystemPane.svelte";
 import SettingsAdminCampaignsPane from "../settings/_components/SettingsAdminCampaignsPane.svelte";
@@ -63,13 +64,26 @@ const analyticsTab: SystemTab | undefined = $derived(
 	analyticsPages.find((item) => item.id === current)?.tab,
 );
 
+// Memory holds no settings: its number is the accounts that need attention, and
+// what is not about an account (nobody learns, a deletion is left) is a mark.
+const memoryNotes: Pick<SectionIndexItem, "count" | "mark"> = $derived.by(
+	() => {
+		const other = $memoryTroubles.find(({ kind }) => kind !== "accounts");
+		return {
+			count: $memoryTroubles.find(({ kind }) => kind === "accounts")?.count,
+			mark:
+				other &&
+				$t(MEMORY_TROUBLE_WORDS[other.kind].title, { count: other.count }),
+		};
+	},
+);
+
 const items: SectionIndexItem[] = $derived([
 	...SYSTEM_PAGE_IDS.map((id) => ({
 		id: systemAnchor(id),
 		label: $t(SYSTEM_PAGE_LABEL_KEY[id]),
 		group: $t("settings_systemTab"),
-		// Memory holds no settings: its number is the accounts that need attention.
-		count: id === "memory" ? $memoryAttention || undefined : dirtyByPage[id],
+		...(id === "memory" ? memoryNotes : { count: dirtyByPage[id] }),
 		testId: `admin-section-${systemAnchor(id)}`,
 	})),
 	{

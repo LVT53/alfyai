@@ -15,7 +15,7 @@ import type {
 	MemoryHealthReport,
 	MemoryProblem,
 } from "$lib/memory-health-types";
-import { memoryAttention } from "$lib/stores/memory-attention";
+import { memoryTroubles } from "$lib/stores/memory-attention";
 import { uiLanguage } from "$lib/stores/settings";
 
 vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
@@ -190,7 +190,7 @@ describe("the Memory page", () => {
 		expect(screen.getByTestId("memory-accounts-others")).toHaveTextContent(
 			"Up to date",
 		);
-		expect(get(memoryAttention)).toBe(1);
+		expect(get(memoryTroubles)).toEqual([{ kind: "accounts", count: 1 }]);
 	});
 
 	it("does not look healthy while the setting is off, and leads to it", async () => {

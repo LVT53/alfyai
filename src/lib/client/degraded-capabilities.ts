@@ -1,7 +1,7 @@
 // Browser-side helpers for the degraded-capabilities banner: session-scoped
 // dismissal (keyed by the set of degraded tools, so a NEW degradation re-shows
-// the banner; for Memory by how many accounts need attention, so one more
-// re-shows it) and the tool -> i18n label mapping.
+// the banner; for Memory by the kind of trouble and how much of it, so another
+// kind or one more re-shows it) and the words for a tool and for a trouble.
 
 import type { DegradedCapability } from "$lib/client/api/system";
 import type { I18nKey } from "$lib/i18n";
@@ -44,20 +44,56 @@ export function dismissDegradedBanner(degraded: DegradedCapability[]): void {
 	}
 }
 
-/** For how many accounts the band about Memory was dismissed: it shows for more than that. */
-export function memoryBandDismissedFor(): number {
+/** One thing to tell an administrator about people's Memory, and how much of it there is. */
+export interface MemoryTrouble {
+	/** Nobody learns (a restore hold, or the setting is off), accounts in trouble, or deletions left by deleted accounts. */
+	kind: "hold" | "off" | "accounts" | "deletions";
+	count: number;
+}
+
+export const MEMORY_TROUBLE_WORDS = {
+	hold: {
+		title: "chat.memoryBand.stopped.title",
+		text: "chat.memoryBand.hold.description",
+	},
+	off: {
+		title: "chat.memoryBand.stopped.title",
+		text: "chat.memoryBand.off.description",
+	},
+	accounts: {
+		title: "chat.memoryBand.accounts.title",
+		text: "chat.memoryBand.accounts.description",
+	},
+	deletions: {
+		title: "chat.memoryBand.deletions.title",
+		text: "chat.memoryBand.deletions.description",
+	},
+} as const satisfies Record<
+	MemoryTrouble["kind"],
+	{ title: I18nKey; text: I18nKey }
+>;
+
+/** For each kind, the count it was dismissed at. */
+export type MemoryDismissals = Partial<Record<MemoryTrouble["kind"], number>>;
+
+export function readMemoryDismissals(): MemoryDismissals {
 	try {
-		return Number(storage()?.getItem(MEMORY_DISMISSED_STORAGE_KEY)) || 0;
+		return {
+			...JSON.parse(storage()?.getItem(MEMORY_DISMISSED_STORAGE_KEY) ?? "{}"),
+		};
 	} catch {
-		return 0;
+		return {};
 	}
 }
 
-export function dismissMemoryBand(needsAttention: number): void {
+export function storeMemoryDismissals(dismissals: MemoryDismissals): void {
 	try {
-		storage()?.setItem(MEMORY_DISMISSED_STORAGE_KEY, String(needsAttention));
+		storage()?.setItem(
+			MEMORY_DISMISSED_STORAGE_KEY,
+			JSON.stringify(dismissals),
+		);
 	} catch {
-		// As above: the band simply shows again.
+		// As above: after a reload the band simply shows again.
 	}
 }
 
