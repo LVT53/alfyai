@@ -1,0 +1,960 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the whole tool catalogue > is what it was with every condition on 1`] = `
+"{"sent":{"type":"function","function":{"name":"research_web","description":"Search the web for current or verifiable facts: prices, specs, news, policies, comparisons. Call with {\\"query\\": \\"the exact research question\\"}; optionally \`objective\` and 2-3 short keyword \`searchQueries\` (no site: operators, no years unless historical). Set \`readPages\` to 1-2 when the answer needs page-level detail (an exact price, a spec, official documentation, one named article), so it finishes here rather than in a separate fetch_url step; else 0. Do not use it for a URL the user already gave (fetch_url), for distance, route or travel time (map_route), for pictures to show (image_search), or when this turn already has web research results. Returns sources and evidence, plus \`pages\` with \`readPages\`; cite what you use as [title](url) links with the exact returned URLs; prefer primary sources when they conflict.","parameters":{"type":"object","properties":{"query":{"type":"string"},"objective":{"type":"string"},"searchQueries":{"maxItems":5,"type":"array","items":{"type":"string"}},"readPages":{"type":"integer","minimum":0,"maximum":2}},"required":["query"]}}},"timeoutMs":60000,"readBudgeted":true}
+{"sent":{"type":"function","function":{"name":"fetch_url","description":"Read named web pages: {\\"urls\\": [\\"https://example.com\\"]} (always an array, at most 5) plus an optional \`objective\` saying what to extract. Call for a link the user gave, or a detail only that page has. Do not use it to find pages you have no URL for (research_web finds them, and its \`readPages\` returns page text), nor for stored files or files in this conversation (files, read_generated_file). Returns the pages and evidence; cite what you use as [title](url) links with their exact URLs.","parameters":{"type":"object","properties":{"urls":{"minItems":1,"maxItems":5,"type":"array","items":{"type":"string","format":"uri"}},"objective":{"type":"string"}},"required":["urls"]}}},"timeoutMs":45000,"readBudgeted":true}
+{"sent":{"type":"function","function":{"name":"memory_context","description":"Use \`mode\` \`persona\` (default) for current remembered facts, preferences and goals. Search older conversations only when the person's latest message explicitly asks about a past chat or discussion. Then use \`history\` with a \`query\`, followed by a returned \`historyConversationId\` + \`maxMessages\` for detail, or \`project\` for past discussions in a named project folder and a returned \`siblingConversationId\` for detail. Do not use chat search for a current fact or a question just about a project. For this conversation use the dialogue already in context. For stored files use files. \`conversationId\` is supplied automatically; never ask for or pass user, folder or project ids. An empty result is not proof no memory exists.","parameters":{"type":"object","properties":{"mode":{"description":"persona (default), project, or history.","type":"string","enum":["persona","project","history"]},"query":{"description":"What to look up; for project mode, include the folder name.","type":"string"},"maxSiblings":{"description":"Max project conversations to return (keep at or below 16).","type":"integer","minimum":1},"siblingConversationId":{"description":"A conversation id this tool returned in a previous project result; never invent one.","type":"string"},"maxMessages":{"description":"Max recent messages per selected conversation.","type":"integer","minimum":1},"maxHistoryConversations":{"description":"Max history conversations to return.","type":"integer","minimum":1},"historyConversationId":{"description":"A conversation id this tool returned in a history result; never invent one.","type":"string"},"includeAttachments":{"description":"Include full text of earlier attachments.","type":"boolean"}}}}},"timeoutMs":15000,"readBudgeted":false}
+{"sent":{"type":"function","function":{"name":"image_search","description":"Use supplied pictures first. Show one photo for recognition, comparison or a technique. For recipes, show the dish or a key stage (browned butter, risen dough). Do not use for facts alone, decoration, directions (map_route) or personal photos (photos). Inspect resultIds for visual details. Embed ![alt text](url) or it is invisible. Cite sourcePageUrl.","parameters":{"type":"object","properties":{"action":{"type":"string","enum":["search","inspect"]},"query":{"type":"string","description":"Short visual keywords; preserve local names and accents."},"additionalQueries":{"description":"Optional complementary international terms. Honor any requested search language.","maxItems":2,"type":"array","items":{"type":"string","maxLength":200}},"objective":{"description":"What the picture must visibly show.","type":"string","maxLength":5000},"resultIds":{"minItems":1,"maxItems":2,"type":"array","items":{"type":"string","pattern":"^image-search:[0-9a-f]{12}$"},"description":"One or two image IDs from this turn's search results. No URLs."}}}}},"timeoutMs":30000,"readBudgeted":false}
+{"sent":{"type":"function","function":{"name":"produce_file","description":"Create a downloadable file (PDF, DOCX, XLSX, PPTX, CSV, Markdown, ...). Call it only when the user asks for a file, after dependent tools have returned real content — never placeholder or empty content. Do not use it to work the data out (run_python first), to read a file back (read_generated_file), or when no download was asked for — a summary, table or list belongs in your reply. A request for a document with no file format named is a Document: create_artifact, not a file. Simple form: \`requestTitle\`, \`filename\` or \`outputType\`, and \`markdown\`; the server picks the production mode. Do not mix PDF/DOCX/HTML with md/txt/csv/tsv/json/code in one request; call twice. To change an existing file, call \`read_generated_file\` first, then resend it in full or send \`patches\` [{oldText, newText}] with each oldText an exact, unique excerpt of 20+ characters. Use \`program\` only for artifacts that need code to build (XLSX, PPTX, ZIP): name the type in \`outputType\`/\`requestedOutputs\`, and the code must write into \`/output\` (e.g. \`/output/report.xlsx\`) — a bare filename is lost. Use \`documentSource\` blocks only when structure clearly improves a PDF/DOCX/HTML report: heading{level,text}, paragraph{text}, list{style,items}, table{columns:[{key,label}],rows:[{key:value}]}, chart{chartType:bar|stackedBar|line|area|pie|scatter|donut,title,labelKey,valueKey,seriesKey(stackedBar only),data:[{label,value}]}, code{language,text}, callout{tone,text}. Never draw tables or charts as text (no pipe tables, no block-character bars); encode line breaks as \\\\n in JSON strings. Returns \`status\`: \`succeeded\` with \`files\` — only then say the file is ready; \`failed\` with \`errorCode\`/\`message\` — if \`retryable\`, fix it and resubmit once, else say plainly why it failed; \`running\` — still being made, not ready.","parameters":{"type":"object","properties":{"requestTitle":{"type":"string"},"filename":{"type":"string"},"outputType":{"description":"File type, e.g. xlsx, docx, pptx, pdf, csv, zip, md.","type":"string"},"requestedOutputs":{"description":"Only for several formats of one artifact: [{\\"type\\":\\"pdf\\"},{\\"type\\":\\"docx\\"}].","minItems":1,"type":"array","items":{"type":"object","properties":{"type":{"type":"string"}},"required":["type"]}},"sourceMode":{"type":"string","enum":["program","document_source"]},"markdown":{"type":"string"},"content":{"type":"string"},"patches":{"minItems":1,"type":"array","items":{"type":"object","properties":{"oldText":{"type":"string"},"newText":{"type":"string"}},"required":["oldText","newText"]}},"program":{"description":"Code that builds the file. It must write into /output (e.g. /output/report.xlsx); only /output is collected. Needs outputType or requestedOutputs.","type":"object","properties":{"language":{"type":"string","enum":["python","javascript"]},"sourceCode":{"type":"string"},"filename":{"type":"string"}},"required":["language","sourceCode"]},"documentSource":{"type":"object","propertyNames":{"type":"string"}}}}}},"timeoutMs":40000,"readBudgeted":false}
+{"sent":{"type":"function","function":{"name":"run_python","description":"Run a short Python 3.11 script for scratch work: arithmetic beyond mental math, unit and date/time conversions, parsing or aggregating data the user gave you, quick algorithms. Pass {\\"code\\": \\"...\\"} and optionally a one-line \`purpose\`; print() the values you need. Do not use it to deliver a file (produce_file — files written to /output are NOT delivered), to reach the network (there is none), or for one step you can state and check in prose. Only the Python standard library is available (no numpy, no pandas, no pip installs); openpyxl, xlsxwriter, python-docx and python-pptx are present for produce_file's program mode, not here. Returns stdout, stderr and the exit code only, capped at 8,000 characters each (head and tail kept). Isolated Docker sandbox, 90-second limit; a run that times out is reported, not silently dropped.","parameters":{"type":"object","properties":{"code":{"type":"string"},"purpose":{"type":"string"}},"required":["code"]}}},"timeoutMs":105000,"readBudgeted":false}
+{"sent":{"type":"function","function":{"name":"read_generated_file","description":"Read a file's full current text in THIS conversation or its project — one produced here, one uploaded or linked here (under Conversation Files), or one linked to the project (under Project Files) — by \`filename\` or \`requestTitle\`. Name a project's file to read it: that list only says it exists. Call it before \`produce_file\` patches (a non-exact oldText is rejected), or when the user wants more of a document than your context shows. Long text arrives in windows: on \`hasMore\`, call again with \`from: nextFrom\`. Pass \`query\` for up to 3 passages about a topic instead of the window. For a paged document pass \`page\`; excerpts carry citable \`[p. 3]\`/\`[slide 2]\` markers. Do not use it for connected cloud storage (files), web pages (fetch_url), remembered preferences (memory_context), or a passage already quoted in your context. Returns text with \`hasMore\`/\`nextFrom\`, or not found / ambiguous (several files match — retry with one exact name); say so, don't guess.","parameters":{"type":"object","properties":{"filename":{"type":"string"},"requestTitle":{"type":"string"},"from":{"description":"Character offset to continue from. Pass the previous result's nextFrom to read the next window.","type":"integer","minimum":0},"query":{"description":"Instead of the text window, return up to 3 passages of this one file about the query.","type":"string","maxLength":300},"page":{"description":"1-based page to start at, for a paged document. \`query\` and \`from\` take precedence.","type":"integer","minimum":1},"part":{"description":"\\"source\\": the program that built this file instead of its text, to edit and resend.","type":"string","enum":["text","source"]}}}}},"timeoutMs":10000,"readBudgeted":false}
+{"sent":{"type":"function","function":{"name":"create_artifact","description":"Keep something beside the chat that the user will return to, open and edit with you. Do not use it for an answer that is already complete in your reply, or when the user asked for a downloadable file or named a format (PDF, DOCX, ...) — that is produce_file's job, not this one. A request for a document with no file format named is a Document: this tool, not produce_file. Use it for a checklist, plan, itinerary, letter, draft, tracker, small interactive tool or board the user keeps working on. Choose artifactType by what you are keeping: document for rich text read and edited over time — plans, checklists, itineraries, letters, drafts, trackers; app for an interactive tool with inputs and results — a calculator, splitter, quiz; canvas for a board of notes and frames arranged in space, with arrows between them. There is no artifactType \\"file\\": anything the user asked to download is produce_file's job, and it shows up as a File. Make at most one per request — say what you made and offer to open it, and do not also paste the same content into your reply. Example: {\\"artifactType\\":\\"document\\",\\"title\\":\\"Vienna weekend plan\\",\\"body\\":\\"# Vienna weekend\\\\n- [ ] Book train\\"}. Never invent an id afterward — read_artifact returns the one you edit against. On a refusal, read the reason, fix that one thing, and retry at most once.","parameters":{"type":"object","properties":{"artifactType":{"type":"string","enum":["document","app","canvas"],"description":"document, app or canvas"},"title":{"type":"string","description":"What the user will see in the card and the panel."},"body":{"type":"string","description":"Documents: Markdown. Apps: a brief of what the app is for and does, in the user's words — never HTML (the app is built from it). Canvas: the board as JSON, e.g. {\\"nodes\\":[{\\"id\\":\\"sat\\",\\"type\\":\\"frame\\",\\"position\\":{\\"x\\":40,\\"y\\":40},\\"data\\":{\\"kind\\":\\"frame\\",\\"label\\":\\"Saturday\\",\\"width\\":300,\\"height\\":240}},{\\"id\\":\\"museum\\",\\"type\\":\\"sticky\\",\\"parentId\\":\\"sat\\",\\"position\\":{\\"x\\":20,\\"y\\":60},\\"data\\":{\\"kind\\":\\"sticky\\",\\"text\\":\\"Museum, 10:00\\",\\"tone\\":\\"yellow\\"}},{\\"id\\":\\"lunch\\",\\"type\\":\\"sticky\\",\\"parentId\\":\\"sat\\",\\"position\\":{\\"x\\":20,\\"y\\":150},\\"data\\":{\\"kind\\":\\"sticky\\",\\"text\\":\\"Lunch at the market\\",\\"tone\\":\\"mint\\"}}],\\"edges\\":[{\\"id\\":\\"e1\\",\\"source\\":\\"museum\\",\\"target\\":\\"lunch\\"}]} — or {} for an empty board. Edges go in \\"edges\\", never in \\"nodes\\". Sizes: a block you add is 190 wide (a checklist 340, a chart 360, a diagram 480, a frame the size you give it); a note is 64 tall for up to two lines (about 18 characters a line), plus 18 for each further line; a checklist is 74 plus 26 an item; a chart is 228 tall (397 for a pie, doughnut, radar or polar chart). Leave 10 or more between blocks, and make each frame big enough for its blocks; or leave a block's position out and it is placed in its parentId frame's next free place (the frame grows to fit)."}},"required":["artifactType","title","body"]}}},"timeoutMs":120000,"readBudgeted":false}
+{"sent":{"type":"function","function":{"name":"read_artifact","description":"See a Document, App, Canvas or File item's current content and structure, addressed by the id from create_artifact, a prior call, or the artifact catalogue. Do not use it to guess at an id — read the catalogue first, and never invent one. Pass detail:\\"blocks\\" to get the addressable ids and hashes edit_artifact needs (read this before every edit_artifact call: baseHash always comes from here, never guessed); omit detail, or pass \\"full\\", for the whole body. An unknown id returns the conversation's own candidates instead of a body — pick one of those rather than retrying the same id.","parameters":{"type":"object","properties":{"artifactId":{"type":"string"},"detail":{"type":"string","enum":["blocks","full"]}},"required":["artifactId"]}}},"timeoutMs":10000,"readBudgeted":false}
+{"sent":{"type":"function","function":{"name":"edit_artifact","description":"Change a Document, App or Canvas item you already made, addressed by the id from create_artifact or read_artifact. Do not use it before reading the item first — call read_artifact and use the baseHash it just gave you; a refusal usually means the user edited that part since you last read it, so tell them rather than retrying the same patch. Documents: send patches, one op per block, each with the baseHash you read. Canvas: send ops, one per change to the board, addressing nodes and edges by the ids read_artifact gave (there is no baseHash) — at most 40 ops and 24 new nodes. A frame goes earlier in the list than what goes inside it. Sizes: a block you add is 190 wide (a checklist 340, a chart 360, a diagram 480, a frame the size you give it); a note is 64 tall for up to two lines (about 18 characters a line), plus 18 for each further line; a checklist is 74 plus 26 an item; a chart is 228 tall (397 for a pie, doughnut, radar or polar chart). Leave position out and the block is placed for you (beside near, else in its parentId frame, else on free ground); a position you give is kept if free, else moved. A block's kind cannot change: remove it and add a new one. Apps: send instruction — what to change, in one call (no read first); the whole App is rebuilt before the call returns. Example: {\\"artifactId\\":\\"a1\\",\\"patches\\":[{\\"op\\":\\"replaceBlock\\",\\"blockId\\":\\"b3\\",\\"baseHash\\":\\"9f2c1a04\\",\\"text\\":\\"New text for this block.\\"}]}. Canvas example: {\\"artifactId\\":\\"a2\\",\\"ops\\":[{\\"op\\":\\"add_frame\\",\\"id\\":\\"sun\\",\\"label\\":\\"Sunday\\",\\"position\\":{\\"x\\":40,\\"y\\":480},\\"size\\":{\\"width\\":360,\\"height\\":260}},{\\"op\\":\\"add_node\\",\\"node\\":{\\"id\\":\\"brunch\\",\\"type\\":\\"sticky\\",\\"parentId\\":\\"sun\\",\\"position\\":{\\"x\\":20,\\"y\\":60},\\"data\\":{\\"kind\\":\\"sticky\\",\\"text\\":\\"Brunch, 10:30\\",\\"tone\\":\\"yellow\\"}}},{\\"op\\":\\"add_edge\\",\\"edge\\":{\\"id\\":\\"e2\\",\\"source\\":\\"brunch\\",\\"target\\":\\"note-museum\\"}},{\\"op\\":\\"move\\",\\"id\\":\\"note-museum\\",\\"to\\":{\\"x\\":500,\\"y\\":140}}],\\"summary\\":\\"Planned Sunday\\"}. App example: {\\"artifactId\\":\\"a3\\",\\"instruction\\":\\"Add a Reset button.\\"}. A batch applies partially: whatever it can, it does, and each refused op comes back with its own reason, so tell the user what changed and what did not rather than assuming the whole thing landed. Never make a new item to work around a refused edit — tell the user instead.","parameters":{"type":"object","properties":{"artifactId":{"type":"string","description":"The id from create_artifact, read_artifact or the artifact catalogue."},"patches":{"description":"Documents only, one op per block — each op's exact fields are in this array's own schema. Read the artifact first; baseHash must be the hash you last read.","minItems":1,"maxItems":40,"type":"array","items":{"oneOf":[{"type":"object","properties":{"op":{"type":"string","const":"replaceBlock"},"blockId":{"type":"string","description":"The block id from read_artifact."},"baseHash":{"type":"string","description":"The block's hash from read_artifact's last read."},"text":{"type":"string","description":"The block's new full text."}},"required":["op","blockId","baseHash","text"]},{"type":"object","properties":{"op":{"type":"string","const":"insertText"},"blockId":{"type":"string","description":"The block id from read_artifact."},"baseHash":{"type":"string","description":"The block's hash from read_artifact's last read."},"text":{"type":"string","description":"Text to add to the block."},"at":{"description":"Where to add it inside the block; default \\"end\\".","type":"string","enum":["start","end"]}},"required":["op","blockId","baseHash","text"]},{"type":"object","properties":{"op":{"type":"string","const":"replaceRange"},"blockId":{"type":"string","description":"The block id from read_artifact."},"baseHash":{"type":"string","description":"The block's hash from read_artifact's last read."},"find":{"type":"string","description":"The exact text inside the block to replace — must occur exactly once."},"text":{"description":"The replacement text; omit to delete \`find\`.","type":"string"}},"required":["op","blockId","baseHash","find"]},{"type":"object","properties":{"op":{"type":"string","const":"toggleTask"},"blockId":{"type":"string","description":"The block id from read_artifact."},"baseHash":{"type":"string","description":"The block's hash from read_artifact's last read."},"checked":{"description":"Set the checkbox to this; omit to flip its current state.","type":"boolean"}},"required":["op","blockId","baseHash"]},{"type":"object","properties":{"op":{"type":"string","const":"addTableRow"},"blockId":{"type":"string","description":"The block id from read_artifact."},"baseHash":{"type":"string","description":"The block's hash from read_artifact's last read."},"cells":{"minItems":1,"type":"array","items":{"anyOf":[{"type":"string"},{"type":"object","properties":{"chip":{"type":"object","properties":{"kind":{"type":"string","enum":["status","date"]},"value":{"type":"string"}},"required":["kind","value"]}},"required":["chip"]}]},"description":"One cell per column, in the table's column order."}},"required":["op","blockId","baseHash","cells"]}]}},"ops":{"description":"Canvas only, one op per change to the board — each op's exact fields are in this array's own schema. Address nodes and edges by the ids read_artifact gave; you choose the id of anything you add.","minItems":1,"maxItems":40,"type":"array","items":{"oneOf":[{"type":"object","properties":{"op":{"type":"string","const":"add_frame"},"id":{"type":"string","maxLength":128,"description":"A new id you choose for the frame."},"label":{"type":"string","maxLength":500,"description":"The frame's title."},"position":{"description":"The frame's top-left corner, in board coordinates. Leave it out and the frame is placed on free ground.","type":"object","properties":{"x":{"type":"number"},"y":{"type":"number"}},"required":["x","y"]},"near":{"description":"The id of a block to put this one beside: to its right, else under it, in its frame if it has one. Leave position out when you use it.","type":"string","maxLength":128},"size":{"type":"object","properties":{"width":{"type":"number","exclusiveMinimum":0},"height":{"type":"number","exclusiveMinimum":0}},"required":["width","height"],"description":"The frame's size, in board units."}},"required":["op","id","label","size"]},{"type":"object","properties":{"op":{"type":"string","const":"add_node"},"node":{"type":"object","properties":{"id":{"type":"string","maxLength":128,"description":"A new id you choose for the node."},"type":{"type":"string","description":"The block kind: one of frame, sticky, text, checklist, chart, mermaid (mermaid is a flowchart or other diagram). It must equal data.kind."},"parentId":{"description":"The id of a frame: the node then sits inside it and position is relative to the frame's top-left corner.","type":"string","maxLength":128},"position":{"description":"Board coordinates, or relative to the frame's top-left corner when parentId is set. Leave it out and the block is placed for you: beside near, else in the next free place of its parentId frame (the frame grows to fit), else on free ground.","type":"object","properties":{"x":{"type":"number"},"y":{"type":"number"}},"required":["x","y"]},"near":{"description":"The id of a block to put this one beside: to its right, else under it, in its frame if it has one. Leave position out when you use it.","type":"string","maxLength":128},"data":{"oneOf":[{"type":"object","properties":{"kind":{"type":"string","const":"frame"},"label":{"type":"string","maxLength":500},"width":{"type":"number","exclusiveMinimum":0},"height":{"type":"number","exclusiveMinimum":0}},"required":["kind","label","width","height"]},{"type":"object","properties":{"kind":{"type":"string","const":"sticky"},"text":{"type":"string","maxLength":20000},"tone":{"type":"string","enum":["yellow","mint","blue","plain"]}},"required":["kind","text","tone"]},{"type":"object","properties":{"kind":{"type":"string","const":"text"},"text":{"type":"string","maxLength":20000}},"required":["kind","text"]},{"type":"object","properties":{"kind":{"type":"string","const":"checklist"},"label":{"type":"string","maxLength":500},"items":{"maxItems":200,"type":"array","items":{"type":"object","properties":{"id":{"type":"string","maxLength":128},"text":{"type":"string","maxLength":1000},"done":{"type":"boolean"}},"required":["id","text","done"]}}},"required":["kind","items"]},{"type":"object","properties":{"kind":{"type":"string","const":"chart"},"label":{"type":"string","maxLength":500},"subtitle":{"type":"string","maxLength":500},"code":{"anyOf":[{"type":"string","maxLength":100000},{"type":"object","propertyNames":{"type":"string"}}],"description":"The Chart.js config, as an object ({type, data, options}) or as JSON text."}},"required":["kind","code"]},{"type":"object","properties":{"kind":{"type":"string","const":"mermaid"},"label":{"type":"string","maxLength":500},"subtitle":{"type":"string","maxLength":500},"code":{"type":"string","maxLength":50000,"description":"Mermaid source as in a chat reply's \`\`\`mermaid fence, without the fence: a flowchart, sequence, state, class, ER, gantt or pie diagram. A label with ( ) in it must be quoted; otherwise avoid double quotes (inside this JSON each needs an escape)."}},"required":["kind","code"]}]}},"required":["id","type","data"]}},"required":["op","node"]},{"type":"object","properties":{"op":{"type":"string","const":"move"},"id":{"type":"string","maxLength":128,"description":"The id of the node to move."},"to":{"type":"object","properties":{"x":{"type":"number"},"y":{"type":"number"}},"required":["x","y"],"description":"The new position, in the node's own space: relative to its frame for a node inside one."}},"required":["op","id","to"]},{"type":"object","properties":{"op":{"type":"string","const":"add_edge"},"edge":{"type":"object","properties":{"id":{"type":"string","maxLength":128,"description":"A new id you choose for the edge."},"source":{"type":"string","maxLength":128,"description":"The id of the node the edge starts at."},"target":{"type":"string","maxLength":128,"description":"The id of the node the edge ends at."},"label":{"type":"string","maxLength":500}},"required":["id","source","target"]}},"required":["op","edge"]},{"type":"object","properties":{"op":{"type":"string","const":"remove_edge"},"id":{"type":"string","maxLength":128,"description":"The id of the edge to remove."}},"required":["op","id"]},{"type":"object","properties":{"op":{"type":"string","const":"update_node"},"id":{"type":"string","maxLength":128,"description":"The id of the node to change."},"photoWidth":{"description":"For a photo only: its new width in board units. Its picture content and aspect ratio stay the same. Use empty data to resize only.","type":"number","minimum":220,"maximum":2000},"data":{"type":"object","propertyNames":{"type":"string"},"description":"Only the fields to change; the node's other fields stay. The kind cannot change."}},"required":["op","id","data"]},{"type":"object","properties":{"op":{"type":"string","const":"remove_node"},"id":{"type":"string","maxLength":128,"description":"The id of the node to remove. Its edges go with it; nodes inside it stay on the board."}},"required":["op","id"]},{"type":"object","properties":{"op":{"type":"string","const":"highlight"},"ids":{"minItems":1,"maxItems":40,"type":"array","items":{"type":"string","maxLength":128},"description":"Node ids to point the reader at. Changes nothing."}},"required":["op","ids"]}]}},"instruction":{"description":"Apps only: what to change, in the user's own words (never HTML) — the App is rebuilt from the current one and this.","type":"string","maxLength":4000},"summary":{"description":"What you changed, in the conversation's language: one short past-tense line with no subject and never in the first person; shown next to Keep/Undo and in History.","type":"string","maxLength":200}},"required":["artifactId"]}}},"timeoutMs":120000,"readBudgeted":false}
+{"sent":{"type":"function","function":{"name":"files","description":"Use Nextcloud, OneDrive or Google Drive. list counts a folder (default root); search finds names across the tree; read returns text by path; stat returns metadata. Entries include path, size and modification time for newest-file questions. Do not use for photos/videos (photos), conversation files (read_generated_file), web pages (fetch_url) or preferences (memory_context). save, move/rename (destinationPath), delete (recoverable trash), create_folder and share_link propose changes requiring enabled writes, provider permission and user confirmation. share_link exposes a public link to anyone with the URL, except Teams links are organization-only. Results appear as file cards with image previews; never paste a file URL in the reply. For Teams use teamId and channelId from its directory and channel-relative paths. To upload original attachment bytes, save with sourceId and omit content; use selected for exactly one current attachment. On Drive use paths from list/search to distinguish same-name files. For multiple accounts pass account (provider, label or email).","parameters":{"type":"object","properties":{"action":{"type":"string","enum":["list","search","read","stat","save","move","delete","create_folder","share_link"]},"sourceId":{"type":"string","maxLength":256},"teamId":{"type":"string","maxLength":1024},"channelId":{"type":"string","maxLength":1024},"query":{"type":"string"},"path":{"type":"string"},"destinationPath":{"type":"string"},"content":{"type":"string"},"account":{"type":"string"}},"required":["action"]}}},"timeoutMs":20000,"readBudgeted":false}
+{"sent":{"type":"function","function":{"name":"calendar","description":"Read Google, Apple iCloud, CalDAV and Outlook schedules. list_events reads upcoming or ranged events. list_calendars discovers calendarId for scoped reads or writes. Google and Outlook support scoped event lists. check_availability combines busy periods across accounts, using Google/Outlook default calendars and configured DAV collections unless scoped. Report any unchecked accounts. Select an account by provider, label or email. Do not use for to-dos, due dates or checklists (tasks), or travel time (map_route). create_event/update_event/delete_event on write-enabled Google, Outlook or Apple calendars propose changes requiring user confirmation. Use YYYY-MM-DD for all-day events (Outlook also accepts IANA timeZone), or times with seconds and Z or a UTC offset. Ask whether to change one occurrence or the whole recurring series.","parameters":{"type":"object","properties":{"action":{"type":"string","enum":["list_events","list_calendars","check_availability","create_event","update_event","delete_event"]},"start":{"type":"string"},"end":{"type":"string"},"query":{"type":"string"},"title":{"type":"string"},"location":{"type":"string"},"description":{"type":"string"},"eventId":{"type":"string"},"timeZone":{"type":"string"},"calendarId":{"type":"string"},"recurringScope":{"type":"string","enum":["this_event","series"]},"account":{"type":"string"}},"required":["action"]}}},"timeoutMs":20000,"readBudgeted":false}
+{"sent":{"type":"function","function":{"name":"teams","description":"Read work or school Microsoft Teams. List chats, joined teams and channels, read messages and threaded replies. Send a plain-text chat or channel post, reply, or add or remove your own reaction only after confirmation. Use files with teamId and channelId for channel files. Ask which account or channel when unclear. Do not use for email or public web searches.","parameters":{"type":"object","properties":{"action":{"type":"string","enum":["list_chats","list_teams","list_channels","list_messages","list_replies","read_message","send","reply","set_reaction","remove_reaction"]},"account":{"type":"string","maxLength":320},"chatId":{"type":"string","pattern":"^[\\\\w:!@.~-]{1,1024}$"},"teamId":{"type":"string","pattern":"^[\\\\w:!@.~-]{1,1024}$"},"channelId":{"type":"string","pattern":"^[\\\\w:!@.~-]{1,1024}$"},"messageId":{"type":"string","pattern":"^[\\\\w:!@.~-]{1,1024}$"},"replyId":{"type":"string","pattern":"^[\\\\w:!@.~-]{1,1024}$"},"body":{"type":"string","maxLength":8000},"reaction":{"type":"string","maxLength":32,"pattern":"^\\\\p{Extended_Pictographic}(?:\\\\p{Emoji_Modifier}|\\\\uFE0F|\\\\u200D\\\\p{Extended_Pictographic})*$"},"limit":{"type":"integer","minimum":1,"maximum":50}},"required":["action"]}}},"timeoutMs":20000,"readBudgeted":false}
+{"sent":{"type":"function","function":{"name":"email","description":"Read IMAP, Apple, Outlook or Gmail. List recent messages, search free text, sender, subject or dates, count matches (defaults to unread), list_folders or read a uid and attachment metadata. The default folder is Inbox. Pass the folder path and account from the result. IMAP and Apple use numeric uids. Gmail and Outlook use opaque strings. Do not use for attachment contents or stored documents (files), or calendar events (calendar). Send, trash or flag a message only with enabled writes. Each proposal needs confirmation. Sent mail cannot be unsent. Gmail and Outlook support draft and edit_draft without sending. Use send_draft with only the saved draft uid to review and send it in place. For a reply pass the original uid with send. With Gmail, read_thread takes a threadId from a message. Use list_folders to find a labelId (the label path), then label with uid, labelId and value to add or remove that user label. Confirm recipient, subject and body before sending.","parameters":{"type":"object","properties":{"action":{"type":"string","enum":["recent","search","count","read","list_folders","read_thread","label","send","draft","edit_draft","send_draft","trash","flag"]},"query":{"type":"string"},"threadId":{"type":"string"},"labelId":{"type":"string"},"unseenOnly":{"type":"boolean"},"uid":{"anyOf":[{"type":"number"},{"type":"string"}]},"folder":{"type":"string"},"from":{"type":"string"},"since":{"type":"string"},"before":{"type":"string"},"to":{"type":"string"},"cc":{"type":"string"},"subject":{"type":"string"},"body":{"type":"string"},"inReplyTo":{"type":"string"},"flag":{"type":"string","enum":["seen","flagged"]},"value":{"type":"boolean"},"account":{"type":"string"}},"required":["action"]}}},"timeoutMs":20000,"readBudgeted":false}
+{"sent":{"type":"function","function":{"name":"make_image","description":"Make a new picture from words, or change one: a picture in this message (its number) or an Image from \\"In this chat\\" (its id). Only on a clear request to make or change a picture; when they might want photos found or a description, ask with ask_user first. One picture per call. For several, count them first, then make every call in one step: different pictures, one call each (up to 8); options of one picture, the identical call repeated (up to 4). Write \`prompt\` in English: what changes and what stays. Do not use it to find, show or describe existing pictures. No explicit, sexual or nude pictures: decline such a request in your reply, without calling make_image.","parameters":{"type":"object","properties":{"prompt":{"type":"string","maxLength":2000,"description":"The instruction for the picture model, in English: what to make or change, and what must stay as it is. Refer to \`pictures\` as <image1>, <image2> in their order."},"pictures":{"description":"Pictures to start from: a picture number from this message (\\"3\\") or an Image id from \\"In this chat\\". Put the picture being changed first. When the user says \\"it\\", it is the picture open in the panel, else the newest Image in \\"In this chat\\".","maxItems":10,"type":"array","items":{"type":"string"}},"title":{"description":"A title, 2-5 words, in the conversation's language: name the subject as a person would title a picture (\\"Meowing Orange Cat\\"), never restating the request or its verbs (make, change, add). Title Case in English, normal capitalisation in Hungarian. Give it on every call that does not change an Image of this chat in place: a new picture, a change of the user's photo, or a picture made from several. A change of an Image keeps that Image's title.","type":"string","maxLength":80},"summary":{"description":"What you changed, in the conversation's language: one short past-tense line with no subject and never in the first person; shown in History.","type":"string","maxLength":200},"size":{"description":"Only for a new picture, when the user's words ask for a shape (\\"for my phone\\" is tall). A change keeps its picture's shape.","type":"string","enum":["landscape","portrait","square","wide","tall"]},"print":{"description":"True only when the user wants print or wallpaper quality (about 4 MP, slower). The Qwen picture model doubles the canvas for it; MiniMax-H3-Image makes new pictures at 12 MP and changes keep the picture's shape at a 2048 px short edge, so print has no effect there.","type":"boolean"},"transparent":{"description":"True when the user wants a cut-out on a transparent background. Only the Qwen picture model can make transparent pictures: under MiniMax-H3-Image the request is refused, and the user must switch the Admin \\"Picture model\\" to Qwen. Never route a transparent request yourself.","type":"boolean"},"startNew":{"description":"True to start a separate picture even though the first picture is an existing Image.","type":"boolean"},"retryOf":{"description":"A takeId from this turn whose result clearly missed: makes it again once; the better one is kept.","type":"string","maxLength":64}},"required":["prompt"]}}},"timeoutMs":120000,"readBudgeted":false}
+{"sent":{"type":"function","function":{"name":"make_video","description":"Make a short video. A picture is optional. With no \`picture\` it animates the newest picture this turn made, else the open one; with neither it makes the clip from the words alone. \`picture\` may name a message picture number, an Image id from \\"In this chat\\", or a make_image takeId. Only when the user asks for a video, clip or animation in so many words; if they only wish it moved, ask with ask_user first. One at a time, minutes each. Write \`prompt\` in English: what moves, how the camera moves, what stays. 5 seconds by default, 10 only when asked. Do not use it for stills (make_image), video edits or sound. No explicit, sexual or nude videos: decline such a request in your reply, without calling make_video.","parameters":{"type":"object","properties":{"prompt":{"type":"string","maxLength":2000,"description":"The motion idea, in English: what moves in the clip, how the camera moves, and what stays as it is. This is the idea a caption is written from, not the final caption."},"picture":{"description":"The still to animate, when the user named one: a picture number from this message (\\"3\\"), an Image id from \\"In this chat\\", or the takeId a make_image call returned. Leave it out to animate the newest picture this turn made, else the picture open in the panel; if neither exists, the clip is made from the words alone.","type":"string","maxLength":64},"title":{"description":"A title, 2-5 words, in the conversation's language: name the clip's subject as a person would (\\"Harbour at dawn\\"), never restating the request or its verbs (make, animate). Title Case in English, normal capitalisation in Hungarian. Give it on every call: a clip always starts a new Video, so it never keeps an earlier one's title.","type":"string","maxLength":80},"summary":{"description":"What the clip shows, in the conversation's language: one short line with no subject and never in the first person; shown in History.","type":"string","maxLength":200},"durationSeconds":{"default":5,"description":"The clip's length: 5 seconds by default, 10 only when the user asks for ten. There is nothing longer.","anyOf":[{"type":"number","const":5},{"type":"number","const":10}]}},"required":["prompt"]}}},"timeoutMs":270000,"readBudgeted":false}
+{"sent":{"type":"function","function":{"name":"photos","description":"Find the user's own photos/videos in their connected library (Immich). \`search\` is a natural-language SMART search matching visual/semantic CONTENT (what a photo depicts) — use it for 'a beach at sunset' or 'my dog in the snow'. For PRECISE filtering use \`search_by_date\`: a capture-date range (\`from\`/\`to\`, YYYY-MM-DD), place (\`city\`/\`country\`), media \`type\` (IMAGE/VIDEO), \`favorites\`, and/or a \`personName\` — this answers 'photos from June 2019', 'my favourites', or 'photos of a named person'. \`list_albums\` and \`album\` (by \`albumId\`) browse albums; \`list_people\` finds a recognized person's exact name. Do not use it for pictures from the web (image_search), for non-media documents (files), or for where the user was at a time (location). Each result includes an \`imageUrl\` — to SHOW a photo rather than list its filename, embed it as a markdown image \`![short caption](imageUrl)\`; prefer a few relevant photos over a filename table. Can also add photos to an 'AlfyAI' album (requires the user to have enabled writes) — this only PROPOSES a pending, confirm-required change and never deletes or modifies the originals. With several accounts connected, pass \`account\` (provider, label, or email).","parameters":{"type":"object","properties":{"action":{"type":"string","enum":["search","search_by_date","list_albums","album","list_people","add_to_album"]},"query":{"type":"string"},"limit":{"type":"number"},"look":{"description":"Set true only when you must see the photos to answer, such as choosing the sharpest or best lit; you then get small thumbnails of up to 8 results.","type":"boolean"},"from":{"type":"string"},"to":{"type":"string"},"city":{"type":"string"},"country":{"type":"string"},"type":{"type":"string","enum":["IMAGE","VIDEO"]},"favorites":{"type":"boolean"},"personName":{"type":"string"},"albumId":{"type":"string"},"assetIds":{"type":"array","items":{"type":"string"}},"account":{"type":"string"}},"required":["action"]}}},"timeoutMs":20000,"readBudgeted":false}
+{"sent":{"type":"function","function":{"name":"media","description":"Read the user's Plex movies, TV and music. Use library_search on owned titles by type, artist or album; recent for new additions. Use returned IDs for details, extras and children (artist albums, album tracklists, show seasons, episodes, collection members). List playlists then playlist_items for their contents. Use watch_history for listening or viewing history; libraries, collections and continue_watching are also available. Page with offset/limit, select a server with account. Do not use it for personal photos (photos), public facts (research_web) or storage (files).","parameters":{"type":"object","properties":{"action":{"type":"string","enum":["watch_history","libraries","continue_watching","library_search","recent","details","children","playlists","playlist_items","collections","extras"]},"type":{"type":"string","enum":["movie","show","season","episode","artist","album","track"]},"id":{"description":"Plex ID from a previous result, required for details, children, playlist_items and extras.","type":"string","pattern":"^\\\\d{1,20}$"},"artist":{"type":"string"},"album":{"type":"string"},"offset":{"description":"Catalog offset. For recent additions, at most 1000.","type":"integer","minimum":0,"maximum":1000000},"query":{"type":"string"},"since":{"type":"string"},"limit":{"type":"number"},"account":{"type":"string"}},"required":["action"]}}},"timeoutMs":20000,"readBudgeted":false}
+{"sent":{"type":"function","function":{"name":"location","description":"Read the user's OWN current or past position from their connected OwnTracks device: \`last\` (where am I now), \`history\` (raw fixes over a range), \`places\` (a compact 'places visited' summary — best for 'where was I yesterday' or 'was I at the office'), and \`distance\` (straight-line — from the current fix to a given lat/lon, across a range for 'how far did I travel', or to a saved home). Do not use it for road or transit distance and travel time, or for any place that is not the user's own device — that is map_route; call this first only when a route needs the user's coordinates. Returns coordinates, timestamps and place labels. Read-only; with several devices connected, pass \`account\` (provider, label, or email).","parameters":{"type":"object","properties":{"action":{"type":"string","enum":["last","history","places","distance"]},"from":{"type":"string"},"to":{"type":"string"},"limit":{"type":"number"},"lat":{"type":"number"},"lon":{"type":"number"},"account":{"type":"string"}},"required":["action"]}}},"timeoutMs":20000,"readBudgeted":false}
+{"sent":{"type":"function","function":{"name":"contacts","description":"Look up a contact's identity (email/phone/organization) by name with the \`lookup\` action, or list everyone in a named contact group (e.g. 'Family', 'Work') with the \`group\` action, across the user's connected sources (Google, Apple iCloud, CardDAV, and Outlook default contacts; groups are Google-only for now). Call when the user asks for someone's email/phone/company, or who's in a contact group. Do not use it to find messages from that person (email), to look up a public company or public figure (research_web), or to turn an address into a location (map_route). Returns matching contacts. Read-only; pass \`account\` (provider, label, or email) to narrow to one source.","parameters":{"type":"object","properties":{"action":{"type":"string","enum":["lookup","group"]},"query":{"type":"string"},"account":{"type":"string"}},"required":["action","query"]}}},"timeoutMs":20000,"readBudgeted":false}
+{"sent":{"type":"function","function":{"name":"cycling","description":"Read the user's own bikes, rides and cycling stats from Bosch Flow, even when they do not name the app. Start here for their bike, latest ride, distance or ride history. Use bikes/rides for IDs, summary for period totals (start/end), then detail actions for components, service, metrics or recorded routes. Continue with nextOffset; flag cached or incomplete data. Do not use for directions or live tracking.","parameters":{"type":"object","properties":{"action":{"type":"string","enum":["bikes","rides","summary","bike_profile","bike_pass","bike_registration","service_history","software_updates","battery_capacity","ride_detail","ride_stream","ride_fitness","ride_route"]},"account":{"type":"string"},"start":{"type":"string","format":"date-time","pattern":"^(?:(?:\\\\d\\\\d[2468][048]|\\\\d\\\\d[13579][26]|\\\\d\\\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\\\d|30)|(?:02)-(?:0[1-9]|1\\\\d|2[0-8])))T(?:(?:[01]\\\\d|2[0-3]):[0-5]\\\\d:[0-5]\\\\d(?:\\\\.\\\\d+)?(?:Z|([+-](?:[01]\\\\d|2[0-3]):[0-5]\\\\d)))$"},"end":{"type":"string","format":"date-time","pattern":"^(?:(?:\\\\d\\\\d[2468][048]|\\\\d\\\\d[13579][26]|\\\\d\\\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\\\d|30)|(?:02)-(?:0[1-9]|1\\\\d|2[0-8])))T(?:(?:[01]\\\\d|2[0-3]):[0-5]\\\\d:[0-5]\\\\d(?:\\\\.\\\\d+)?(?:Z|([+-](?:[01]\\\\d|2[0-3]):[0-5]\\\\d)))$"},"limit":{"type":"integer","minimum":1,"maximum":50},"offset":{"type":"integer","minimum":0,"maximum":2000000},"id":{"description":"Selected Bosch bike or ride ID from bikes or rides; required for detailed reads.","type":"string","maxLength":150},"field":{"description":"Optional exact field or prefix, e.g. driveUnit.odometer or batteries.0.","type":"string","maxLength":240},"textOffset":{"description":"For a long text value, pass its exact field and nextTextOffset here.","type":"integer","minimum":0,"maximum":12582912},"batteryIndex":{"description":"Battery shown on bike_profile, default 0; battery_capacity only.","type":"integer","minimum":0,"maximum":49}},"required":["action"]}}},"timeoutMs":45000,"readBudgeted":false}
+{"sent":{"type":"function","function":{"name":"repos","description":"Read the user's connected repositories (GitHub, or a Gitea/GHE-compatible server): \`list_repos\` (most recently pushed first); \`list_issues\`, \`list_prs\` (pull requests) and \`list_commits\` (scoped to a repo via \`owner\`+\`repo\`, issues/PRs optionally filtered by \`state\`); \`read_file\` to open one file by \`path\` (optionally at a specific \`ref\`); \`ci_status\` for recent CI/Actions runs; \`search_code\` to search the user's repositories with \`query\`. Call when the user asks about their code, a repo's issues/PRs/commits, build/CI status, or to find something in their code. Do not use it for public documentation or a third-party project the user has no repository for (research_web, fetch_url), or for files on their storage (files). Read-only — this connector never creates, comments on, merges, or pushes anything.","parameters":{"type":"object","properties":{"action":{"type":"string","enum":["list_repos","read_file","list_issues","list_prs","list_commits","ci_status","search_code"]},"owner":{"type":"string"},"repo":{"type":"string"},"path":{"type":"string"},"query":{"type":"string"},"state":{"type":"string","enum":["open","closed","all"]},"ref":{"type":"string"},"limit":{"type":"number"}},"required":["action"]}}},"timeoutMs":20000,"readBudgeted":false}
+{"sent":{"type":"function","function":{"name":"tasks","description":"Read Google Tasks and CalDAV to-dos. list_tasks and search_tasks return open tasks with optional query or due (YYYY-MM-DD or overdue). list_task_lists discovers Google list IDs. For confirmed Google changes, use create_task (title), update_task (changed title, notes or due), complete_task or delete_task. Pass listId for writes and taskId for existing tasks; returned projectId is the listId. Set due to null to clear it. Select an account by label or email. Do not use for appointments (calendar).","parameters":{"type":"object","properties":{"action":{"type":"string","enum":["list_tasks","search_tasks","list_task_lists","create_task","update_task","complete_task","delete_task"]},"query":{"type":"string"},"due":{"type":["string","null"]},"account":{"type":"string"},"listId":{"type":"string"},"taskId":{"type":"string"},"title":{"type":"string","maxLength":1024},"notes":{"type":"string","maxLength":8192}},"required":["action"]}}},"timeoutMs":20000,"readBudgeted":false}
+{"sent":{"type":"function","function":{"name":"map_route","description":"Places, distances, travel times, routes and public transport departures on OpenStreetMap data. Call for \\"how far\\", \\"how long to get there\\", \\"route/directions\\", \\"what is within 20 minutes\\", a transit journey or the next departures, and to turn a place name into coordinates. Do not use research_web or image_search for any of those, and do not use this tool to find out where the user is — it does not know; call \`location\` first for their coordinates. Pass one \`action\`: \`geocode\` (query, optional near/limit), \`route\` (origin, destination, optional waypoints), \`matrix\` (origins, destinations), \`isochrone\` (origin, ranges_s in seconds), \`transit\` (public transport journey with times and lines: origin, destination, optional departure or arrive_by and max_walk_minutes), \`timetable\` (the next departures between two places: origin, destination, optional from, window_minutes, rows) or \`journey\` (mixed modes in order, e.g. bike, train, walk; give \`legs\` plus origin/destination and either arrive_by or departure). A place is a name string or {\\"lat\\":52.52,\\"lng\\":13.4}; \`mode\` is drive (default), walk or bike. Example: {\\"action\\":\\"route\\",\\"origin\\":\\"Berlin Hbf\\",\\"destination\\":\\"Brandenburg Gate\\",\\"mode\\":\\"walk\\"}. Returns summary, distance_m, duration_s, steps, legs and polygons (transit and journey add local clock times, lines and changes), and renders a map card already showing the FULL directions or timeline — so summarise the journey's key turns or changes and the times, not every step, and always include \\"© OpenStreetMap contributors\\". IMPORTANT: the routing map data on this server covers ONLY Hungary. Do not call route/matrix/isochrone for places outside it — say the location is outside the routing coverage instead, and do not estimate. TIMETABLES: public transport timetables are loaded for Budapest only. Do not call transit/timetable elsewhere — say timetables are unavailable there, and never invent departure times.","parameters":{"type":"object","properties":{"action":{"type":"string","enum":["geocode","route","matrix","isochrone","transit","timetable","journey"]},"query":{"type":"string","description":"geocode: the place to look up"},"near":{"type":"object","properties":{"lat":{"type":"number"},"lng":{"type":"number"}},"description":"geocode: bias results near these coordinates"},"limit":{"type":"integer","maximum":10},"origin":{"description":"route/isochrone start. Place: a name string or {\\"lat\\":52.52,\\"lng\\":13.4}."},"destination":{"description":"route end. Place: a name string or {\\"lat\\":52.52,\\"lng\\":13.4}."},"waypoints":{"type":"array","maxItems":25,"items":{"description":"Place: a name string or {\\"lat\\":52.52,\\"lng\\":13.4}."}},"origins":{"type":"array","maxItems":25,"items":{"description":"Place: a name string or {\\"lat\\":52.52,\\"lng\\":13.4}."}},"destinations":{"type":"array","maxItems":25,"items":{"description":"Place: a name string or {\\"lat\\":52.52,\\"lng\\":13.4}."}},"ranges_s":{"type":"array","items":{"type":"number"},"description":"isochrone: travel-time ranges in seconds"},"departure":{"type":"string","description":"transit: leave at this local time, e.g. \\"08:30\\" or \\"2026-09-08T08:30\\". Omit for \\"now\\"."},"arrive_by":{"type":"string","description":"transit: arrive by this local time instead of leaving at one"},"max_walk_minutes":{"type":"integer","maximum":120,"description":"transit/timetable: longest walk to or from a stop (default 15)"},"from":{"type":"string","description":"timetable: start of the window, local time (default \\"now\\")"},"window_minutes":{"type":"integer","maximum":720,"description":"timetable: how far ahead to look (default 120)"},"rows":{"type":"integer","maximum":12,"description":"timetable: how many departures to return (default 6)"},"legs":{"type":"array","maxItems":6,"items":{"type":"object","properties":{"mode":{"type":"string","enum":["drive","walk","bike","transit"]},"from":{"description":"Place: a name string or {\\"lat\\":52.52,\\"lng\\":13.4}."},"to":{"description":"Place: a name string or {\\"lat\\":52.52,\\"lng\\":13.4}."}},"required":["mode"]},"description":"journey: the modes in order. Consecutive legs chain, so only name a place where it changes: [{\\"mode\\":\\"bike\\",\\"to\\":\\"Cork Kent station\\"},{\\"mode\\":\\"transit\\",\\"to\\":\\"Dublin Heuston\\"},{\\"mode\\":\\"walk\\"}]."},"mode":{"type":"string","enum":["drive","walk","bike"]}},"required":["action"]}}},"timeoutMs":20000,"readBudgeted":false}
+{"sent":{"type":"function","function":{"name":"use_skill","description":"Load a skill's full instructions, by exact \`name\` from \\"## Skills available\\". Call it once, before answering, when the user's request matches a listed skill, then follow the returned instructions for the rest of this turn instead of improvising. Do not use it for a skill absent from that list, do not guess or translate a name, and do not call it twice for the same skill. Returns the skill's instruction text.","parameters":{"type":"object","properties":{"name":{"type":"string","maxLength":200,"description":"Exact skill name from \\"## Skills available\\""}},"required":["name"]}}},"timeoutMs":10000,"readBudgeted":false}
+{"sent":{"type":"function","function":{"name":"suggest_instruction","description":"Offer to add a standing instruction when the user just stated a rule for the future (\\"from now on…\\", \\"always…\\", \\"never…\\"), in their own words: {\\"text\\": \\"Only suggest trains, no flights.\\", \\"scope\\": \\"project\\"}. The user sees a row with Review and Dismiss; nothing is saved until they review it. Do not use it for a one-off request, to restate an offer you already made, or when the user asked to save a skill — draft the skill instead.","parameters":{"type":"object","properties":{"text":{"type":"string"},"scope":{"type":"string","enum":["personal","project"]}},"required":["text"]}}},"timeoutMs":10000,"readBudgeted":false}
+{"sent":{"type":"function","function":{"name":"ask_user","description":"Ask the user one question with 2-4 options, when the choice is truly theirs: before you make something, at a fork in the conversation, or while talking an idea through. A card holds one question: ask the one that matters most, and the next after the answer if you still need it. Your reply pauses here until they choose, then goes on in the same reply with their choice as this call's result. Mark exactly one option recommended on a one-pick question (any number with multiple: true). Phrase questions and options in the conversation's language. Do not use it for what you can find out or decide yourself, or to ask again what the user closed.","parameters":{"type":"object","properties":{"questions":{"minItems":1,"maxItems":1,"type":"array","items":{"type":"object","properties":{"question":{"type":"string","maxLength":160,"description":"The question itself, one short sentence."},"detail":{"description":"Optional explanation of the question, one or two sentences.","type":"string","maxLength":280},"multiple":{"description":"true when the user may pick several options.","type":"boolean"},"options":{"minItems":2,"maxItems":4,"type":"array","items":{"type":"object","properties":{"label":{"type":"string","maxLength":50,"description":"The option, a few words."},"note":{"description":"Optional one-line note on what this option means.","type":"string","maxLength":100},"recommended":{"description":"Your recommendation.","type":"boolean"}},"required":["label"]},"description":"2-4 options, in the order to show them."}},"required":["question","options"]},"description":"Exactly 1 question, the one that matters most."}},"required":["questions"]}}},"timeoutMs":10000,"readBudgeted":false}"
+`;
+
+exports[`the whole tool catalogue > is what it was: a run that can pause 1`] = `
+{
+  "changed": [],
+  "names": [
+    "research_web",
+    "fetch_url",
+    "memory_context",
+    "image_search",
+    "produce_file",
+    "run_python",
+    "read_generated_file",
+    "create_artifact",
+    "read_artifact",
+    "edit_artifact",
+    "files",
+    "calendar",
+    "teams",
+    "email",
+    "make_image",
+    "make_video",
+    "photos",
+    "media",
+    "location",
+    "contacts",
+    "cycling",
+    "repos",
+    "tasks",
+    "map_route",
+    "use_skill",
+    "suggest_instruction",
+    "ask_user",
+  ],
+}
+`;
+
+exports[`the whole tool catalogue > is what it was: explicit-picture filter not said 1`] = `
+{
+  "changed": [],
+  "names": [
+    "research_web",
+    "fetch_url",
+    "memory_context",
+    "image_search",
+    "produce_file",
+    "run_python",
+    "read_generated_file",
+    "create_artifact",
+    "read_artifact",
+    "edit_artifact",
+    "files",
+    "calendar",
+    "teams",
+    "email",
+    "make_image",
+    "make_video",
+    "photos",
+    "media",
+    "location",
+    "contacts",
+    "cycling",
+    "repos",
+    "tasks",
+    "map_route",
+    "use_skill",
+    "suggest_instruction",
+    "ask_user",
+  ],
+}
+`;
+
+exports[`the whole tool catalogue > is what it was: no Parallel key 1`] = `
+{
+  "changed": [],
+  "names": [
+    "memory_context",
+    "image_search",
+    "produce_file",
+    "run_python",
+    "read_generated_file",
+    "create_artifact",
+    "read_artifact",
+    "edit_artifact",
+    "files",
+    "calendar",
+    "teams",
+    "email",
+    "make_image",
+    "make_video",
+    "photos",
+    "media",
+    "location",
+    "contacts",
+    "cycling",
+    "repos",
+    "tasks",
+    "map_route",
+    "use_skill",
+    "suggest_instruction",
+    "ask_user",
+  ],
+}
+`;
+
+exports[`the whole tool catalogue > is what it was: no explicit-picture filter 1`] = `
+{
+  "changed": [
+    "{"sent":{"type":"function","function":{"name":"make_image","description":"Make a new picture from words, or change one: a picture in this message (its number) or an Image from \\"In this chat\\" (its id). Only on a clear request to make or change a picture; when they might want photos found or a description, ask with ask_user first. One picture per call. For several, count them first, then make every call in one step: different pictures, one call each (up to 8); options of one picture, the identical call repeated (up to 4). Write \`prompt\` in English: what changes and what stays. Do not use it to find, show or describe existing pictures.","parameters":{"type":"object","properties":{"prompt":{"type":"string","maxLength":2000,"description":"The instruction for the picture model, in English: what to make or change, and what must stay as it is. Refer to \`pictures\` as <image1>, <image2> in their order."},"pictures":{"description":"Pictures to start from: a picture number from this message (\\"3\\") or an Image id from \\"In this chat\\". Put the picture being changed first. When the user says \\"it\\", it is the picture open in the panel, else the newest Image in \\"In this chat\\".","maxItems":10,"type":"array","items":{"type":"string"}},"title":{"description":"A title, 2-5 words, in the conversation's language: name the subject as a person would title a picture (\\"Meowing Orange Cat\\"), never restating the request or its verbs (make, change, add). Title Case in English, normal capitalisation in Hungarian. Give it on every call that does not change an Image of this chat in place: a new picture, a change of the user's photo, or a picture made from several. A change of an Image keeps that Image's title.","type":"string","maxLength":80},"summary":{"description":"What you changed, in the conversation's language: one short past-tense line with no subject and never in the first person; shown in History.","type":"string","maxLength":200},"size":{"description":"Only for a new picture, when the user's words ask for a shape (\\"for my phone\\" is tall). A change keeps its picture's shape.","type":"string","enum":["landscape","portrait","square","wide","tall"]},"print":{"description":"True only when the user wants print or wallpaper quality (about 4 MP, slower). The Qwen picture model doubles the canvas for it; MiniMax-H3-Image makes new pictures at 12 MP and changes keep the picture's shape at a 2048 px short edge, so print has no effect there.","type":"boolean"},"transparent":{"description":"True when the user wants a cut-out on a transparent background. Only the Qwen picture model can make transparent pictures: under MiniMax-H3-Image the request is refused, and the user must switch the Admin \\"Picture model\\" to Qwen. Never route a transparent request yourself.","type":"boolean"},"startNew":{"description":"True to start a separate picture even though the first picture is an existing Image.","type":"boolean"},"retryOf":{"description":"A takeId from this turn whose result clearly missed: makes it again once; the better one is kept.","type":"string","maxLength":64}},"required":["prompt"]}}},"timeoutMs":120000,"readBudgeted":false}",
+    "{"sent":{"type":"function","function":{"name":"make_video","description":"Make a short video. A picture is optional. With no \`picture\` it animates the newest picture this turn made, else the open one; with neither it makes the clip from the words alone. \`picture\` may name a message picture number, an Image id from \\"In this chat\\", or a make_image takeId. Only when the user asks for a video, clip or animation in so many words; if they only wish it moved, ask with ask_user first. One at a time, minutes each. Write \`prompt\` in English: what moves, how the camera moves, what stays. 5 seconds by default, 10 only when asked. Do not use it for stills (make_image), video edits or sound.","parameters":{"type":"object","properties":{"prompt":{"type":"string","maxLength":2000,"description":"The motion idea, in English: what moves in the clip, how the camera moves, and what stays as it is. This is the idea a caption is written from, not the final caption."},"picture":{"description":"The still to animate, when the user named one: a picture number from this message (\\"3\\"), an Image id from \\"In this chat\\", or the takeId a make_image call returned. Leave it out to animate the newest picture this turn made, else the picture open in the panel; if neither exists, the clip is made from the words alone.","type":"string","maxLength":64},"title":{"description":"A title, 2-5 words, in the conversation's language: name the clip's subject as a person would (\\"Harbour at dawn\\"), never restating the request or its verbs (make, animate). Title Case in English, normal capitalisation in Hungarian. Give it on every call: a clip always starts a new Video, so it never keeps an earlier one's title.","type":"string","maxLength":80},"summary":{"description":"What the clip shows, in the conversation's language: one short line with no subject and never in the first person; shown in History.","type":"string","maxLength":200},"durationSeconds":{"default":5,"description":"The clip's length: 5 seconds by default, 10 only when the user asks for ten. There is nothing longer.","anyOf":[{"type":"number","const":5},{"type":"number","const":10}]}},"required":["prompt"]}}},"timeoutMs":270000,"readBudgeted":false}",
+  ],
+  "names": [
+    "research_web",
+    "fetch_url",
+    "memory_context",
+    "image_search",
+    "produce_file",
+    "run_python",
+    "read_generated_file",
+    "create_artifact",
+    "read_artifact",
+    "edit_artifact",
+    "files",
+    "calendar",
+    "teams",
+    "email",
+    "make_image",
+    "make_video",
+    "photos",
+    "media",
+    "location",
+    "contacts",
+    "cycling",
+    "repos",
+    "tasks",
+    "map_route",
+    "use_skill",
+    "suggest_instruction",
+    "ask_user",
+  ],
+}
+`;
+
+exports[`the whole tool catalogue > is what it was: no picture server 1`] = `
+{
+  "changed": [],
+  "names": [
+    "research_web",
+    "fetch_url",
+    "memory_context",
+    "image_search",
+    "produce_file",
+    "run_python",
+    "read_generated_file",
+    "create_artifact",
+    "read_artifact",
+    "edit_artifact",
+    "files",
+    "calendar",
+    "teams",
+    "email",
+    "make_video",
+    "photos",
+    "media",
+    "location",
+    "contacts",
+    "cycling",
+    "repos",
+    "tasks",
+    "map_route",
+    "use_skill",
+    "suggest_instruction",
+    "ask_user",
+  ],
+}
+`;
+
+exports[`the whole tool catalogue > is what it was: no route coverage label 1`] = `
+{
+  "changed": [
+    "{"sent":{"type":"function","function":{"name":"map_route","description":"Places, distances, travel times, routes and public transport departures on OpenStreetMap data. Call for \\"how far\\", \\"how long to get there\\", \\"route/directions\\", \\"what is within 20 minutes\\", a transit journey or the next departures, and to turn a place name into coordinates. Do not use research_web or image_search for any of those, and do not use this tool to find out where the user is — it does not know; call \`location\` first for their coordinates. Pass one \`action\`: \`geocode\` (query, optional near/limit), \`route\` (origin, destination, optional waypoints), \`matrix\` (origins, destinations), \`isochrone\` (origin, ranges_s in seconds), \`transit\` (public transport journey with times and lines: origin, destination, optional departure or arrive_by and max_walk_minutes), \`timetable\` (the next departures between two places: origin, destination, optional from, window_minutes, rows) or \`journey\` (mixed modes in order, e.g. bike, train, walk; give \`legs\` plus origin/destination and either arrive_by or departure). A place is a name string or {\\"lat\\":52.52,\\"lng\\":13.4}; \`mode\` is drive (default), walk or bike. Example: {\\"action\\":\\"route\\",\\"origin\\":\\"Berlin Hbf\\",\\"destination\\":\\"Brandenburg Gate\\",\\"mode\\":\\"walk\\"}. Returns summary, distance_m, duration_s, steps, legs and polygons (transit and journey add local clock times, lines and changes), and renders a map card already showing the FULL directions or timeline — so summarise the journey's key turns or changes and the times, not every step, and always include \\"© OpenStreetMap contributors\\". TIMETABLES: public transport timetables are loaded for Budapest only. Do not call transit/timetable elsewhere — say timetables are unavailable there, and never invent departure times.","parameters":{"type":"object","properties":{"action":{"type":"string","enum":["geocode","route","matrix","isochrone","transit","timetable","journey"]},"query":{"type":"string","description":"geocode: the place to look up"},"near":{"type":"object","properties":{"lat":{"type":"number"},"lng":{"type":"number"}},"description":"geocode: bias results near these coordinates"},"limit":{"type":"integer","maximum":10},"origin":{"description":"route/isochrone start. Place: a name string or {\\"lat\\":52.52,\\"lng\\":13.4}."},"destination":{"description":"route end. Place: a name string or {\\"lat\\":52.52,\\"lng\\":13.4}."},"waypoints":{"type":"array","maxItems":25,"items":{"description":"Place: a name string or {\\"lat\\":52.52,\\"lng\\":13.4}."}},"origins":{"type":"array","maxItems":25,"items":{"description":"Place: a name string or {\\"lat\\":52.52,\\"lng\\":13.4}."}},"destinations":{"type":"array","maxItems":25,"items":{"description":"Place: a name string or {\\"lat\\":52.52,\\"lng\\":13.4}."}},"ranges_s":{"type":"array","items":{"type":"number"},"description":"isochrone: travel-time ranges in seconds"},"departure":{"type":"string","description":"transit: leave at this local time, e.g. \\"08:30\\" or \\"2026-09-08T08:30\\". Omit for \\"now\\"."},"arrive_by":{"type":"string","description":"transit: arrive by this local time instead of leaving at one"},"max_walk_minutes":{"type":"integer","maximum":120,"description":"transit/timetable: longest walk to or from a stop (default 15)"},"from":{"type":"string","description":"timetable: start of the window, local time (default \\"now\\")"},"window_minutes":{"type":"integer","maximum":720,"description":"timetable: how far ahead to look (default 120)"},"rows":{"type":"integer","maximum":12,"description":"timetable: how many departures to return (default 6)"},"legs":{"type":"array","maxItems":6,"items":{"type":"object","properties":{"mode":{"type":"string","enum":["drive","walk","bike","transit"]},"from":{"description":"Place: a name string or {\\"lat\\":52.52,\\"lng\\":13.4}."},"to":{"description":"Place: a name string or {\\"lat\\":52.52,\\"lng\\":13.4}."}},"required":["mode"]},"description":"journey: the modes in order. Consecutive legs chain, so only name a place where it changes: [{\\"mode\\":\\"bike\\",\\"to\\":\\"Cork Kent station\\"},{\\"mode\\":\\"transit\\",\\"to\\":\\"Dublin Heuston\\"},{\\"mode\\":\\"walk\\"}]."},"mode":{"type":"string","enum":["drive","walk","bike"]}},"required":["action"]}}},"timeoutMs":20000,"readBudgeted":false}",
+  ],
+  "names": [
+    "research_web",
+    "fetch_url",
+    "memory_context",
+    "image_search",
+    "produce_file",
+    "run_python",
+    "read_generated_file",
+    "create_artifact",
+    "read_artifact",
+    "edit_artifact",
+    "files",
+    "calendar",
+    "teams",
+    "email",
+    "make_image",
+    "make_video",
+    "photos",
+    "media",
+    "location",
+    "contacts",
+    "cycling",
+    "repos",
+    "tasks",
+    "map_route",
+    "use_skill",
+    "suggest_instruction",
+    "ask_user",
+  ],
+}
+`;
+
+exports[`the whole tool catalogue > is what it was: no route server 1`] = `
+{
+  "changed": [],
+  "names": [
+    "research_web",
+    "fetch_url",
+    "memory_context",
+    "image_search",
+    "produce_file",
+    "run_python",
+    "read_generated_file",
+    "create_artifact",
+    "read_artifact",
+    "edit_artifact",
+    "files",
+    "calendar",
+    "teams",
+    "email",
+    "make_image",
+    "make_video",
+    "photos",
+    "media",
+    "location",
+    "contacts",
+    "cycling",
+    "repos",
+    "tasks",
+    "use_skill",
+    "suggest_instruction",
+    "ask_user",
+  ],
+}
+`;
+
+exports[`the whole tool catalogue > is what it was: no timetables 1`] = `
+{
+  "changed": [
+    "{"sent":{"type":"function","function":{"name":"map_route","description":"Places, distances, travel times, routes and public transport departures on OpenStreetMap data. Call for \\"how far\\", \\"how long to get there\\", \\"route/directions\\", \\"what is within 20 minutes\\", a transit journey or the next departures, and to turn a place name into coordinates. Do not use research_web or image_search for any of those, and do not use this tool to find out where the user is — it does not know; call \`location\` first for their coordinates. Pass one \`action\`: \`geocode\` (query, optional near/limit), \`route\` (origin, destination, optional waypoints), \`matrix\` (origins, destinations), \`isochrone\` (origin, ranges_s in seconds), \`transit\` (public transport journey with times and lines: origin, destination, optional departure or arrive_by and max_walk_minutes), \`timetable\` (the next departures between two places: origin, destination, optional from, window_minutes, rows) or \`journey\` (mixed modes in order, e.g. bike, train, walk; give \`legs\` plus origin/destination and either arrive_by or departure). A place is a name string or {\\"lat\\":52.52,\\"lng\\":13.4}; \`mode\` is drive (default), walk or bike. Example: {\\"action\\":\\"route\\",\\"origin\\":\\"Berlin Hbf\\",\\"destination\\":\\"Brandenburg Gate\\",\\"mode\\":\\"walk\\"}. Returns summary, distance_m, duration_s, steps, legs and polygons (transit and journey add local clock times, lines and changes), and renders a map card already showing the FULL directions or timeline — so summarise the journey's key turns or changes and the times, not every step, and always include \\"© OpenStreetMap contributors\\". IMPORTANT: the routing map data on this server covers ONLY Hungary. Do not call route/matrix/isochrone for places outside it — say the location is outside the routing coverage instead, and do not estimate. TIMETABLES: no region on this server has public transport timetables loaded right now; do not call transit/timetable.","parameters":{"type":"object","properties":{"action":{"type":"string","enum":["geocode","route","matrix","isochrone","transit","timetable","journey"]},"query":{"type":"string","description":"geocode: the place to look up"},"near":{"type":"object","properties":{"lat":{"type":"number"},"lng":{"type":"number"}},"description":"geocode: bias results near these coordinates"},"limit":{"type":"integer","maximum":10},"origin":{"description":"route/isochrone start. Place: a name string or {\\"lat\\":52.52,\\"lng\\":13.4}."},"destination":{"description":"route end. Place: a name string or {\\"lat\\":52.52,\\"lng\\":13.4}."},"waypoints":{"type":"array","maxItems":25,"items":{"description":"Place: a name string or {\\"lat\\":52.52,\\"lng\\":13.4}."}},"origins":{"type":"array","maxItems":25,"items":{"description":"Place: a name string or {\\"lat\\":52.52,\\"lng\\":13.4}."}},"destinations":{"type":"array","maxItems":25,"items":{"description":"Place: a name string or {\\"lat\\":52.52,\\"lng\\":13.4}."}},"ranges_s":{"type":"array","items":{"type":"number"},"description":"isochrone: travel-time ranges in seconds"},"departure":{"type":"string","description":"transit: leave at this local time, e.g. \\"08:30\\" or \\"2026-09-08T08:30\\". Omit for \\"now\\"."},"arrive_by":{"type":"string","description":"transit: arrive by this local time instead of leaving at one"},"max_walk_minutes":{"type":"integer","maximum":120,"description":"transit/timetable: longest walk to or from a stop (default 15)"},"from":{"type":"string","description":"timetable: start of the window, local time (default \\"now\\")"},"window_minutes":{"type":"integer","maximum":720,"description":"timetable: how far ahead to look (default 120)"},"rows":{"type":"integer","maximum":12,"description":"timetable: how many departures to return (default 6)"},"legs":{"type":"array","maxItems":6,"items":{"type":"object","properties":{"mode":{"type":"string","enum":["drive","walk","bike","transit"]},"from":{"description":"Place: a name string or {\\"lat\\":52.52,\\"lng\\":13.4}."},"to":{"description":"Place: a name string or {\\"lat\\":52.52,\\"lng\\":13.4}."}},"required":["mode"]},"description":"journey: the modes in order. Consecutive legs chain, so only name a place where it changes: [{\\"mode\\":\\"bike\\",\\"to\\":\\"Cork Kent station\\"},{\\"mode\\":\\"transit\\",\\"to\\":\\"Dublin Heuston\\"},{\\"mode\\":\\"walk\\"}]."},"mode":{"type":"string","enum":["drive","walk","bike"]}},"required":["action"]}}},"timeoutMs":20000,"readBudgeted":false}",
+  ],
+  "names": [
+    "research_web",
+    "fetch_url",
+    "memory_context",
+    "image_search",
+    "produce_file",
+    "run_python",
+    "read_generated_file",
+    "create_artifact",
+    "read_artifact",
+    "edit_artifact",
+    "files",
+    "calendar",
+    "teams",
+    "email",
+    "make_image",
+    "make_video",
+    "photos",
+    "media",
+    "location",
+    "contacts",
+    "cycling",
+    "repos",
+    "tasks",
+    "map_route",
+    "use_skill",
+    "suggest_instruction",
+    "ask_user",
+  ],
+}
+`;
+
+exports[`the whole tool catalogue > is what it was: no video server 1`] = `
+{
+  "changed": [],
+  "names": [
+    "research_web",
+    "fetch_url",
+    "memory_context",
+    "image_search",
+    "produce_file",
+    "run_python",
+    "read_generated_file",
+    "create_artifact",
+    "read_artifact",
+    "edit_artifact",
+    "files",
+    "calendar",
+    "teams",
+    "email",
+    "make_image",
+    "photos",
+    "media",
+    "location",
+    "contacts",
+    "cycling",
+    "repos",
+    "tasks",
+    "map_route",
+    "use_skill",
+    "suggest_instruction",
+    "ask_user",
+  ],
+}
+`;
+
+exports[`the whole tool catalogue > is what it was: nothing connected 1`] = `
+{
+  "changed": [],
+  "names": [
+    "research_web",
+    "fetch_url",
+    "memory_context",
+    "image_search",
+    "produce_file",
+    "run_python",
+    "read_generated_file",
+    "create_artifact",
+    "read_artifact",
+    "edit_artifact",
+    "make_image",
+    "make_video",
+    "map_route",
+    "use_skill",
+    "suggest_instruction",
+    "ask_user",
+  ],
+}
+`;
+
+exports[`the whole tool catalogue > is what it was: routing on demand 1`] = `
+{
+  "changed": [
+    "{"sent":{"type":"function","function":{"name":"map_route","description":"Places, distances, travel times, routes and public transport departures on OpenStreetMap data. Call for \\"how far\\", \\"how long to get there\\", \\"route/directions\\", \\"what is within 20 minutes\\", a transit journey or the next departures, and to turn a place name into coordinates. Do not use research_web or image_search for any of those, and do not use this tool to find out where the user is — it does not know; call \`location\` first for their coordinates. Pass one \`action\`: \`geocode\` (query, optional near/limit), \`route\` (origin, destination, optional waypoints), \`matrix\` (origins, destinations), \`isochrone\` (origin, ranges_s in seconds), \`transit\` (public transport journey with times and lines: origin, destination, optional departure or arrive_by and max_walk_minutes), \`timetable\` (the next departures between two places: origin, destination, optional from, window_minutes, rows) or \`journey\` (mixed modes in order, e.g. bike, train, walk; give \`legs\` plus origin/destination and either arrive_by or departure). A place is a name string or {\\"lat\\":52.52,\\"lng\\":13.4}; \`mode\` is drive (default), walk or bike. Example: {\\"action\\":\\"route\\",\\"origin\\":\\"Berlin Hbf\\",\\"destination\\":\\"Brandenburg Gate\\",\\"mode\\":\\"walk\\"}. Returns summary, distance_m, duration_s, steps, legs and polygons (transit and journey add local clock times, lines and changes), and renders a map card already showing the FULL directions or timeline — so summarise the journey's key turns or changes and the times, not every step, and always include \\"© OpenStreetMap contributors\\". TIMETABLES: public transport timetables are loaded for Budapest only. Do not call transit/timetable elsewhere — say timetables are unavailable there, and never invent departure times.","parameters":{"type":"object","properties":{"action":{"type":"string","enum":["geocode","route","matrix","isochrone","transit","timetable","journey"]},"query":{"type":"string","description":"geocode: the place to look up"},"near":{"type":"object","properties":{"lat":{"type":"number"},"lng":{"type":"number"}},"description":"geocode: bias results near these coordinates"},"limit":{"type":"integer","maximum":10},"origin":{"description":"route/isochrone start. Place: a name string or {\\"lat\\":52.52,\\"lng\\":13.4}."},"destination":{"description":"route end. Place: a name string or {\\"lat\\":52.52,\\"lng\\":13.4}."},"waypoints":{"type":"array","maxItems":25,"items":{"description":"Place: a name string or {\\"lat\\":52.52,\\"lng\\":13.4}."}},"origins":{"type":"array","maxItems":25,"items":{"description":"Place: a name string or {\\"lat\\":52.52,\\"lng\\":13.4}."}},"destinations":{"type":"array","maxItems":25,"items":{"description":"Place: a name string or {\\"lat\\":52.52,\\"lng\\":13.4}."}},"ranges_s":{"type":"array","items":{"type":"number"},"description":"isochrone: travel-time ranges in seconds"},"departure":{"type":"string","description":"transit: leave at this local time, e.g. \\"08:30\\" or \\"2026-09-08T08:30\\". Omit for \\"now\\"."},"arrive_by":{"type":"string","description":"transit: arrive by this local time instead of leaving at one"},"max_walk_minutes":{"type":"integer","maximum":120,"description":"transit/timetable: longest walk to or from a stop (default 15)"},"from":{"type":"string","description":"timetable: start of the window, local time (default \\"now\\")"},"window_minutes":{"type":"integer","maximum":720,"description":"timetable: how far ahead to look (default 120)"},"rows":{"type":"integer","maximum":12,"description":"timetable: how many departures to return (default 6)"},"legs":{"type":"array","maxItems":6,"items":{"type":"object","properties":{"mode":{"type":"string","enum":["drive","walk","bike","transit"]},"from":{"description":"Place: a name string or {\\"lat\\":52.52,\\"lng\\":13.4}."},"to":{"description":"Place: a name string or {\\"lat\\":52.52,\\"lng\\":13.4}."}},"required":["mode"]},"description":"journey: the modes in order. Consecutive legs chain, so only name a place where it changes: [{\\"mode\\":\\"bike\\",\\"to\\":\\"Cork Kent station\\"},{\\"mode\\":\\"transit\\",\\"to\\":\\"Dublin Heuston\\"},{\\"mode\\":\\"walk\\"}]."},"mode":{"type":"string","enum":["drive","walk","bike"]}},"required":["action"]}}},"timeoutMs":20000,"readBudgeted":false}",
+  ],
+  "names": [
+    "research_web",
+    "fetch_url",
+    "memory_context",
+    "image_search",
+    "produce_file",
+    "run_python",
+    "read_generated_file",
+    "create_artifact",
+    "read_artifact",
+    "edit_artifact",
+    "files",
+    "calendar",
+    "teams",
+    "email",
+    "make_image",
+    "make_video",
+    "photos",
+    "media",
+    "location",
+    "contacts",
+    "cycling",
+    "repos",
+    "tasks",
+    "map_route",
+    "use_skill",
+    "suggest_instruction",
+    "ask_user",
+  ],
+}
+`;
+
+exports[`the whole tool catalogue > is what it was: routing on demand with no route server and regions loaded 1`] = `
+{
+  "changed": [
+    "{"sent":{"type":"function","function":{"name":"map_route","description":"Places, distances, travel times, routes and public transport departures on OpenStreetMap data. Call for \\"how far\\", \\"how long to get there\\", \\"route/directions\\", \\"what is within 20 minutes\\", a transit journey or the next departures, and to turn a place name into coordinates. Do not use research_web or image_search for any of those, and do not use this tool to find out where the user is — it does not know; call \`location\` first for their coordinates. Pass one \`action\`: \`geocode\` (query, optional near/limit), \`route\` (origin, destination, optional waypoints), \`matrix\` (origins, destinations), \`isochrone\` (origin, ranges_s in seconds), \`transit\` (public transport journey with times and lines: origin, destination, optional departure or arrive_by and max_walk_minutes), \`timetable\` (the next departures between two places: origin, destination, optional from, window_minutes, rows) or \`journey\` (mixed modes in order, e.g. bike, train, walk; give \`legs\` plus origin/destination and either arrive_by or departure). A place is a name string or {\\"lat\\":52.52,\\"lng\\":13.4}; \`mode\` is drive (default), walk or bike. Example: {\\"action\\":\\"route\\",\\"origin\\":\\"Berlin Hbf\\",\\"destination\\":\\"Brandenburg Gate\\",\\"mode\\":\\"walk\\"}. Returns summary, distance_m, duration_s, steps, legs and polygons (transit and journey add local clock times, lines and changes), and renders a map card already showing the FULL directions or timeline — so summarise the journey's key turns or changes and the times, not every step, and always include \\"© OpenStreetMap contributors\\". COVERAGE: regions loaded right now: Austria. Other regions are downloaded and built on demand the first time they are needed (10–40 minutes); if the tool reports a region is being prepared, tell the user to ask again later and do not estimate. TIMETABLES: public transport timetables are loaded for Budapest only. Do not call transit/timetable elsewhere — say timetables are unavailable there, and never invent departure times.","parameters":{"type":"object","properties":{"action":{"type":"string","enum":["geocode","route","matrix","isochrone","transit","timetable","journey"]},"query":{"type":"string","description":"geocode: the place to look up"},"near":{"type":"object","properties":{"lat":{"type":"number"},"lng":{"type":"number"}},"description":"geocode: bias results near these coordinates"},"limit":{"type":"integer","maximum":10},"origin":{"description":"route/isochrone start. Place: a name string or {\\"lat\\":52.52,\\"lng\\":13.4}."},"destination":{"description":"route end. Place: a name string or {\\"lat\\":52.52,\\"lng\\":13.4}."},"waypoints":{"type":"array","maxItems":25,"items":{"description":"Place: a name string or {\\"lat\\":52.52,\\"lng\\":13.4}."}},"origins":{"type":"array","maxItems":25,"items":{"description":"Place: a name string or {\\"lat\\":52.52,\\"lng\\":13.4}."}},"destinations":{"type":"array","maxItems":25,"items":{"description":"Place: a name string or {\\"lat\\":52.52,\\"lng\\":13.4}."}},"ranges_s":{"type":"array","items":{"type":"number"},"description":"isochrone: travel-time ranges in seconds"},"departure":{"type":"string","description":"transit: leave at this local time, e.g. \\"08:30\\" or \\"2026-09-08T08:30\\". Omit for \\"now\\"."},"arrive_by":{"type":"string","description":"transit: arrive by this local time instead of leaving at one"},"max_walk_minutes":{"type":"integer","maximum":120,"description":"transit/timetable: longest walk to or from a stop (default 15)"},"from":{"type":"string","description":"timetable: start of the window, local time (default \\"now\\")"},"window_minutes":{"type":"integer","maximum":720,"description":"timetable: how far ahead to look (default 120)"},"rows":{"type":"integer","maximum":12,"description":"timetable: how many departures to return (default 6)"},"legs":{"type":"array","maxItems":6,"items":{"type":"object","properties":{"mode":{"type":"string","enum":["drive","walk","bike","transit"]},"from":{"description":"Place: a name string or {\\"lat\\":52.52,\\"lng\\":13.4}."},"to":{"description":"Place: a name string or {\\"lat\\":52.52,\\"lng\\":13.4}."}},"required":["mode"]},"description":"journey: the modes in order. Consecutive legs chain, so only name a place where it changes: [{\\"mode\\":\\"bike\\",\\"to\\":\\"Cork Kent station\\"},{\\"mode\\":\\"transit\\",\\"to\\":\\"Dublin Heuston\\"},{\\"mode\\":\\"walk\\"}]."},"mode":{"type":"string","enum":["drive","walk","bike"]}},"required":["action"]}}},"timeoutMs":20000,"readBudgeted":false}",
+  ],
+  "names": [
+    "research_web",
+    "fetch_url",
+    "memory_context",
+    "image_search",
+    "produce_file",
+    "run_python",
+    "read_generated_file",
+    "create_artifact",
+    "read_artifact",
+    "edit_artifact",
+    "files",
+    "calendar",
+    "teams",
+    "email",
+    "make_image",
+    "make_video",
+    "photos",
+    "media",
+    "location",
+    "contacts",
+    "cycling",
+    "repos",
+    "tasks",
+    "map_route",
+    "use_skill",
+    "suggest_instruction",
+    "ask_user",
+  ],
+}
+`;
+
+exports[`the whole tool catalogue > is what it was: without any Teams capability 1`] = `
+{
+  "changed": [],
+  "names": [
+    "research_web",
+    "fetch_url",
+    "memory_context",
+    "image_search",
+    "produce_file",
+    "run_python",
+    "read_generated_file",
+    "create_artifact",
+    "read_artifact",
+    "edit_artifact",
+    "files",
+    "calendar",
+    "email",
+    "make_image",
+    "make_video",
+    "photos",
+    "media",
+    "location",
+    "contacts",
+    "cycling",
+    "repos",
+    "tasks",
+    "map_route",
+    "use_skill",
+    "suggest_instruction",
+    "ask_user",
+  ],
+}
+`;
+
+exports[`the whole tool catalogue > is what it was: without any files service 1`] = `
+{
+  "changed": [],
+  "names": [
+    "research_web",
+    "fetch_url",
+    "memory_context",
+    "image_search",
+    "produce_file",
+    "run_python",
+    "read_generated_file",
+    "create_artifact",
+    "read_artifact",
+    "edit_artifact",
+    "calendar",
+    "teams",
+    "email",
+    "make_image",
+    "make_video",
+    "photos",
+    "media",
+    "location",
+    "contacts",
+    "cycling",
+    "repos",
+    "tasks",
+    "map_route",
+    "use_skill",
+    "suggest_instruction",
+    "ask_user",
+  ],
+}
+`;
+
+exports[`the whole tool catalogue > is what it was: without calendar 1`] = `
+{
+  "changed": [],
+  "names": [
+    "research_web",
+    "fetch_url",
+    "memory_context",
+    "image_search",
+    "produce_file",
+    "run_python",
+    "read_generated_file",
+    "create_artifact",
+    "read_artifact",
+    "edit_artifact",
+    "files",
+    "teams",
+    "email",
+    "make_image",
+    "make_video",
+    "photos",
+    "media",
+    "location",
+    "contacts",
+    "cycling",
+    "repos",
+    "tasks",
+    "map_route",
+    "use_skill",
+    "suggest_instruction",
+    "ask_user",
+  ],
+}
+`;
+
+exports[`the whole tool catalogue > is what it was: without contacts 1`] = `
+{
+  "changed": [],
+  "names": [
+    "research_web",
+    "fetch_url",
+    "memory_context",
+    "image_search",
+    "produce_file",
+    "run_python",
+    "read_generated_file",
+    "create_artifact",
+    "read_artifact",
+    "edit_artifact",
+    "files",
+    "calendar",
+    "teams",
+    "email",
+    "make_image",
+    "make_video",
+    "photos",
+    "media",
+    "location",
+    "cycling",
+    "repos",
+    "tasks",
+    "map_route",
+    "use_skill",
+    "suggest_instruction",
+    "ask_user",
+  ],
+}
+`;
+
+exports[`the whole tool catalogue > is what it was: without cycling 1`] = `
+{
+  "changed": [],
+  "names": [
+    "research_web",
+    "fetch_url",
+    "memory_context",
+    "image_search",
+    "produce_file",
+    "run_python",
+    "read_generated_file",
+    "create_artifact",
+    "read_artifact",
+    "edit_artifact",
+    "files",
+    "calendar",
+    "teams",
+    "email",
+    "make_image",
+    "make_video",
+    "photos",
+    "media",
+    "location",
+    "contacts",
+    "repos",
+    "tasks",
+    "map_route",
+    "use_skill",
+    "suggest_instruction",
+    "ask_user",
+  ],
+}
+`;
+
+exports[`the whole tool catalogue > is what it was: without email 1`] = `
+{
+  "changed": [],
+  "names": [
+    "research_web",
+    "fetch_url",
+    "memory_context",
+    "image_search",
+    "produce_file",
+    "run_python",
+    "read_generated_file",
+    "create_artifact",
+    "read_artifact",
+    "edit_artifact",
+    "files",
+    "calendar",
+    "teams",
+    "make_image",
+    "make_video",
+    "photos",
+    "media",
+    "location",
+    "contacts",
+    "cycling",
+    "repos",
+    "tasks",
+    "map_route",
+    "use_skill",
+    "suggest_instruction",
+    "ask_user",
+  ],
+}
+`;
+
+exports[`the whole tool catalogue > is what it was: without files 1`] = `
+{
+  "changed": [],
+  "names": [
+    "research_web",
+    "fetch_url",
+    "memory_context",
+    "image_search",
+    "produce_file",
+    "run_python",
+    "read_generated_file",
+    "create_artifact",
+    "read_artifact",
+    "edit_artifact",
+    "files",
+    "calendar",
+    "teams",
+    "email",
+    "make_image",
+    "make_video",
+    "photos",
+    "media",
+    "location",
+    "contacts",
+    "cycling",
+    "repos",
+    "tasks",
+    "map_route",
+    "use_skill",
+    "suggest_instruction",
+    "ask_user",
+  ],
+}
+`;
+
+exports[`the whole tool catalogue > is what it was: without location 1`] = `
+{
+  "changed": [],
+  "names": [
+    "research_web",
+    "fetch_url",
+    "memory_context",
+    "image_search",
+    "produce_file",
+    "run_python",
+    "read_generated_file",
+    "create_artifact",
+    "read_artifact",
+    "edit_artifact",
+    "files",
+    "calendar",
+    "teams",
+    "email",
+    "make_image",
+    "make_video",
+    "photos",
+    "media",
+    "contacts",
+    "cycling",
+    "repos",
+    "tasks",
+    "map_route",
+    "use_skill",
+    "suggest_instruction",
+    "ask_user",
+  ],
+}
+`;
+
+exports[`the whole tool catalogue > is what it was: without media 1`] = `
+{
+  "changed": [],
+  "names": [
+    "research_web",
+    "fetch_url",
+    "memory_context",
+    "image_search",
+    "produce_file",
+    "run_python",
+    "read_generated_file",
+    "create_artifact",
+    "read_artifact",
+    "edit_artifact",
+    "files",
+    "calendar",
+    "teams",
+    "email",
+    "make_image",
+    "make_video",
+    "photos",
+    "location",
+    "contacts",
+    "cycling",
+    "repos",
+    "tasks",
+    "map_route",
+    "use_skill",
+    "suggest_instruction",
+    "ask_user",
+  ],
+}
+`;
+
+exports[`the whole tool catalogue > is what it was: without photos 1`] = `
+{
+  "changed": [],
+  "names": [
+    "research_web",
+    "fetch_url",
+    "memory_context",
+    "image_search",
+    "produce_file",
+    "run_python",
+    "read_generated_file",
+    "create_artifact",
+    "read_artifact",
+    "edit_artifact",
+    "files",
+    "calendar",
+    "teams",
+    "email",
+    "make_image",
+    "make_video",
+    "media",
+    "location",
+    "contacts",
+    "cycling",
+    "repos",
+    "tasks",
+    "map_route",
+    "use_skill",
+    "suggest_instruction",
+    "ask_user",
+  ],
+}
+`;
+
+exports[`the whole tool catalogue > is what it was: without repos 1`] = `
+{
+  "changed": [],
+  "names": [
+    "research_web",
+    "fetch_url",
+    "memory_context",
+    "image_search",
+    "produce_file",
+    "run_python",
+    "read_generated_file",
+    "create_artifact",
+    "read_artifact",
+    "edit_artifact",
+    "files",
+    "calendar",
+    "teams",
+    "email",
+    "make_image",
+    "make_video",
+    "photos",
+    "media",
+    "location",
+    "contacts",
+    "cycling",
+    "tasks",
+    "map_route",
+    "use_skill",
+    "suggest_instruction",
+    "ask_user",
+  ],
+}
+`;
+
+exports[`the whole tool catalogue > is what it was: without tasks 1`] = `
+{
+  "changed": [],
+  "names": [
+    "research_web",
+    "fetch_url",
+    "memory_context",
+    "image_search",
+    "produce_file",
+    "run_python",
+    "read_generated_file",
+    "create_artifact",
+    "read_artifact",
+    "edit_artifact",
+    "files",
+    "calendar",
+    "teams",
+    "email",
+    "make_image",
+    "make_video",
+    "photos",
+    "media",
+    "location",
+    "contacts",
+    "cycling",
+    "repos",
+    "map_route",
+    "use_skill",
+    "suggest_instruction",
+    "ask_user",
+  ],
+}
+`;
+
+exports[`the whole tool catalogue > is what it was: without teams_channels 1`] = `
+{
+  "changed": [],
+  "names": [
+    "research_web",
+    "fetch_url",
+    "memory_context",
+    "image_search",
+    "produce_file",
+    "run_python",
+    "read_generated_file",
+    "create_artifact",
+    "read_artifact",
+    "edit_artifact",
+    "files",
+    "calendar",
+    "teams",
+    "email",
+    "make_image",
+    "make_video",
+    "photos",
+    "media",
+    "location",
+    "contacts",
+    "cycling",
+    "repos",
+    "tasks",
+    "map_route",
+    "use_skill",
+    "suggest_instruction",
+    "ask_user",
+  ],
+}
+`;
+
+exports[`the whole tool catalogue > is what it was: without teams_chat 1`] = `
+{
+  "changed": [],
+  "names": [
+    "research_web",
+    "fetch_url",
+    "memory_context",
+    "image_search",
+    "produce_file",
+    "run_python",
+    "read_generated_file",
+    "create_artifact",
+    "read_artifact",
+    "edit_artifact",
+    "files",
+    "calendar",
+    "teams",
+    "email",
+    "make_image",
+    "make_video",
+    "photos",
+    "media",
+    "location",
+    "contacts",
+    "cycling",
+    "repos",
+    "tasks",
+    "map_route",
+    "use_skill",
+    "suggest_instruction",
+    "ask_user",
+  ],
+}
+`;
+
+exports[`the whole tool catalogue > is what it was: without teams_files 1`] = `
+{
+  "changed": [],
+  "names": [
+    "research_web",
+    "fetch_url",
+    "memory_context",
+    "image_search",
+    "produce_file",
+    "run_python",
+    "read_generated_file",
+    "create_artifact",
+    "read_artifact",
+    "edit_artifact",
+    "files",
+    "calendar",
+    "teams",
+    "email",
+    "make_image",
+    "make_video",
+    "photos",
+    "media",
+    "location",
+    "contacts",
+    "cycling",
+    "repos",
+    "tasks",
+    "map_route",
+    "use_skill",
+    "suggest_instruction",
+    "ask_user",
+  ],
+}
+`;
