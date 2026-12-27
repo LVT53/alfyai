@@ -538,6 +538,182 @@ describe("OpenAI-compatible stream normalizer", () => {
 		},
 	);
 
+	it.each([
+		"insufficient_system_resource",
+		"aborted",
+		"abort",
+		"error",
+		"repetition",
+	])(
+		"leaves a call's cut-off reason %s as the provider sent it",
+		async (reason) => {
+			const read = await readWithSdk([
+				toolCallFrame({
+					index: 0,
+					id: "call-provider-1",
+					type: "function",
+					function: { name: "produce_file", arguments: '{"title":"Rep' },
+				}),
+				{ choices: [{ index: 0, delta: {}, finish_reason: reason }] },
+				"[DONE]",
+			]);
+
+			// `other` with the raw reason: the SDK runs no tool after it.
+			expect(read.finish).toEqual({ unified: "other", raw: reason });
+		},
+	);
+
+	const lookupCall = {
+		index: 0,
+		id: "call-provider-1",
+		type: "function",
+		function: { name: "produce_file", arguments: '{"title":"Report"}' },
+	};
+	const report = {
+		id: "call-provider-1",
+		name: "produce_file",
+		input: { title: "Report" },
+	};
+
+	it.each([
+		["empty arguments", { index: 0, function: { arguments: "" } }],
+		["no function", { index: 0, id: "call-empty" }],
+		["a blank name", { index: 0, function: { name: "" } }],
+		["no index", { function: { arguments: "" } }],
+	])("drops a call delta that never gets a name: %s", async (_shape, empty) => {
+		const read = await readWithSdk([
+			{ choices: [{ index: 0, delta: { content: "The whole answer." } }] },
+			toolCallFrame(empty),
+			"[DONE]",
+		]);
+
+		// The answer stays an answer, also when the reason is one we fill in.
+		expect(read).toMatchObject({
+			failed: false,
+			text: "The whole answer.",
+			calls: [],
+			finish: { unified: "stop" },
+		});
+	});
+
+	it("runs a real call once when an empty nameless one follows at the next index", async () => {
+		const read = await readWithSdk([
+			toolCallFrame(lookupCall),
+			toolCallFrame({ index: 1, function: { arguments: "" } }),
+			{ choices: [{ index: 0, delta: {}, finish_reason: "tool_calls" }] },
+			"[DONE]",
+		]);
+
+		expect(read).toMatchObject({ failed: false, calls: [report] });
+	});
+
+	it("keeps the id of an empty delta for the name that comes later", async () => {
+		const read = await readWithSdk([
+			toolCallFrame({ index: 0, id: "call-provider-1", function: {} }),
+			toolCallFrame({ index: 0, function: lookupCall.function }),
+			"[DONE]",
+		]);
+
+		expect(read.calls).toEqual([report]);
+	});
+
+	/** Deltas without an `index`, as a provider that does not document it may send. */
+	const bare = (args?: string, name?: string, id?: string) =>
+		toolCallFrame({
+			...(id === undefined ? {} : { id }),
+			function: {
+				...(name === undefined ? {} : { name }),
+				...(args === undefined ? {} : { arguments: args }),
+			},
+		});
+
+	it.each([
+		[
+			"the id alone",
+			[
+				bare(undefined, undefined, "a"),
+				bare('{"title":"A"}', "produce_file", "a"),
+			],
+		],
+		[
+			"a blank name",
+			[bare('{"title":', "", "a"), bare('"A"}', "produce_file", "a")],
+		],
+		[
+			"arguments",
+			[bare('{"title":', undefined, "a"), bare('"A"}', "produce_file", "a")],
+		],
+		[
+			"arguments without any id",
+			[bare('{"title":'), bare('"A"}', "produce_file")],
+		],
+		[
+			"a name that every delta repeats",
+			[bare('{"title":', "produce_file"), bare('"A"}', "produce_file")],
+		],
+	])(
+		"runs a call without index that starts with %s",
+		async (_shape, deltas) => {
+			const read = await readWithSdk([...deltas, "[DONE]"]);
+
+			expect(read.failed).toBe(false);
+			expect(read.calls).toMatchObject([
+				{ name: "produce_file", input: { title: "A" } },
+			]);
+		},
+	);
+
+	it.each([
+		[
+			"whole arguments",
+			[
+				bare('{"title":"A"}', "produce_file"),
+				bare('{"title":"B"}', "produce_file"),
+			],
+		],
+		[
+			"one has an index",
+			[
+				toolCallFrame(lookupCall),
+				bare(undefined, undefined, "b"),
+				bare('{"title":"B"}', "produce_file"),
+			],
+		],
+	])("keeps two calls without index apart: %s", async (_shape, deltas) => {
+		const read = await readWithSdk([...deltas, "[DONE]"]);
+
+		expect(read.failed).toBe(false);
+		expect(read.calls).toHaveLength(2);
+		expect(read.calls[1]).toMatchObject({
+			name: "produce_file",
+			input: { title: "B" },
+		});
+		expect(read.calls[0]?.id).not.toBe(read.calls[1]?.id);
+	});
+
+	it.each([
+		["the second call", bare('{"title":"A"}', "produce_file", "a"), "b"],
+		["another id than the first delta", bare('{"title":', undefined, "a"), "b"],
+	])(
+		"fails rather than guess when arguments precede the name of %s",
+		async (_shape, first, id) => {
+			await expect(
+				readWithSdk([
+					first,
+					bare('{"title":', undefined, id),
+					bare('"B"}', "produce_file", id),
+					"[DONE]",
+				]),
+			).rejects.toThrow("function.name");
+		},
+	);
+
+	it("fails a call without index that has arguments and never a name", async () => {
+		await expect(
+			readWithSdk([bare('{"title":"A"}'), "[DONE]"]),
+		).rejects.toThrow("function.name");
+	});
+
 	it("leaves provider stream fixtures raw when normalization is disabled", async () => {
 		const fixture = providerStreamFixtures.xiaomiMiMoArgumentsBeforeName;
 		const adapterFetch = composeOpenAICompatibleProviderAdapterFetch({
@@ -579,6 +755,33 @@ async function collectSdkToolCalls(response: Response) {
 		parts.push(part);
 	}
 	return collectAiSdkToolCalls(parts);
+}
+
+/** A reply as the real SDK reads it from a stream behind the normalizer. */
+async function readWithSdk(frames: Parameters<typeof eventStreamResponse>[0]) {
+	const provider = createOpenAICompatibleProviderForNormalChatModelRun({
+		provider: providerConfigFromFixture(
+			providerStreamFixtures.glm5ParameterlessTool,
+		),
+		fetch: vi.fn(async () => eventStreamResponse(frames)),
+	});
+	const parts = [];
+	for await (const part of streamText({
+		model: provider("fixture-model"),
+		prompt: "Exercise provider stream.",
+		tools: fixtureTools,
+		maxRetries: 0,
+		onError: () => {},
+	}).stream) {
+		parts.push(part);
+	}
+	const step = parts.find((part) => part.type === "finish-step");
+	return {
+		calls: collectAiSdkToolCalls(parts),
+		text: collectAiSdkTextDeltas(parts).join(""),
+		failed: parts.some((part) => part.type === "error"),
+		finish: step && { unified: step.finishReason, raw: step.rawFinishReason },
+	};
 }
 
 function toolCallFrame(toolCall: Record<string, unknown>) {

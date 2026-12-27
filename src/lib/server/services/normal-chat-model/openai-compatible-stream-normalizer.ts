@@ -2,6 +2,8 @@ type SyntheticToolCallIdFactory = () => string;
 
 type StreamNormalizerState = {
 	toolCallIds: Map<string, string>;
+	/** The reply's first call while its name is still to come; `null`: fill nothing. */
+	lateName?: { id: unknown } | null;
 	sawChoice?: boolean;
 	sawFinish?: boolean;
 	sawToolCall?: boolean;
@@ -265,34 +267,47 @@ function normalizeChatCompletionChunkToolCalls(
 
 		const choiceIndex = idPart(choice.index, choicePosition);
 		let choiceChanged = false;
-		const normalizedToolCalls = toolCalls.map((toolCall, toolCallPosition) => {
-			if (!isRecord(toolCall)) return toolCall;
-			const id = normalizeToolCallId(
-				toolCall,
-				state,
-				`${choiceIndex}:${idPart(toolCall.index, toolCallPosition)}`,
-				createSyntheticId,
-			);
-			const functionDelta = toolCall.function ?? {};
-			const blankName =
-				isRecord(functionDelta) &&
-				typeof functionDelta.name === "string" &&
-				functionDelta.name.trim() === "";
-			if (
-				id === toolCall.id &&
-				functionDelta === toolCall.function &&
-				!blankName
-			) {
-				return toolCall;
-			}
+		const normalizedToolCalls = toolCalls.flatMap(
+			(toolCall, toolCallPosition) => {
+				if (!isRecord(toolCall)) return toolCall;
+				const alone = toolCalls.length === 1;
+				const index = lateNameIndex(state, toolCall, alone);
+				const id = normalizeToolCallId(
+					toolCall,
+					state,
+					`${choiceIndex}:${idPart(toolCall.index, toolCallPosition)}`,
+					createSyntheticId,
+				);
+				// Its id is remembered above. The SDK fails a call that never gets a name.
+				if (isEmptyCallDelta(toolCall)) {
+					choiceChanged = true;
+					return [];
+				}
+				const functionDelta = toolCall.function ?? {};
+				const blankName =
+					isRecord(functionDelta) &&
+					typeof functionDelta.name === "string" &&
+					functionDelta.name.trim() === "";
+				if (
+					index === toolCall.index &&
+					id === toolCall.id &&
+					functionDelta === toolCall.function &&
+					!blankName
+				) {
+					return toolCall;
+				}
 
-			choiceChanged = true;
-			return {
-				...toolCall,
-				id,
-				function: blankName ? { ...functionDelta, name: null } : functionDelta,
-			};
-		});
+				choiceChanged = true;
+				return {
+					...toolCall,
+					index,
+					id,
+					function: blankName
+						? { ...functionDelta, name: null }
+						: functionDelta,
+				};
+			},
+		);
 
 		if (!choiceChanged) return choice;
 		changed = true;
@@ -303,6 +318,46 @@ function normalizeChatCompletionChunkToolCalls(
 	});
 
 	return changed ? { ...value, choices } : value;
+}
+
+/** No name and no arguments: it says nothing about a call. */
+function isEmptyCallDelta(toolCall: unknown): boolean {
+	if (!isRecord(toolCall)) return false;
+	const fn = toolCall.function ?? {};
+	if (!isRecord(fn)) return false;
+	const name = typeof fn.name === "string" ? fn.name.trim() : fn.name;
+	return !name && !fn.arguments;
+}
+
+/**
+ * The SDK waits for a late name only for a delta with an `index`, which not every
+ * provider sends (Fireworks does not document it). Without one, only the reply's
+ * first call can be told apart safely. It gets an index no provider sends, up to its
+ * name; whatever does not fit is left to the SDK, which fails what is ambiguous.
+ */
+function lateNameIndex(
+	state: StreamNormalizerState,
+	toolCall: Record<string, unknown>,
+	alone: boolean,
+): unknown {
+	const fn = isRecord(toolCall.function) ? toolCall.function : {};
+	const named = String(fn.name ?? "").trim() !== "";
+	const fits =
+		alone &&
+		toolCall.index == null &&
+		(!toolCall.id || !state.lateName || toolCall.id === state.lateName.id);
+	// A numeric id is replaced by one per array position, so it tells no calls apart.
+	const opens =
+		state.lateName === undefined &&
+		!named &&
+		Boolean(fn.arguments) &&
+		typeof toolCall.id !== "number";
+	const waits = fits && (opens || Boolean(state.lateName));
+	if (waits && !named) state.lateName ??= { id: toolCall.id };
+	else if (state.lateName || named || toolCall.index != null || !alone) {
+		state.lateName = null;
+	}
+	return waits ? -1 : toolCall.index;
 }
 
 function normalizeChatCompletionChunkChoiceUsage(value: unknown): unknown {
@@ -409,7 +464,27 @@ const KNOWN_FINISH_REASONS = new Set<unknown>([
 	"function_call",
 ]);
 
-function holdsToolCall(message: unknown): boolean {
+/**
+ * Documented for a reply the provider cut off (DeepSeek the first two, vLLM the
+ * others). Its call may be half written, so it stays a reason the SDK does not
+ * know, and no tool runs.
+ */
+const CUT_OFF_FINISH_REASONS = new Set<unknown>([
+	"insufficient_system_resource",
+	"aborted",
+	"abort",
+	"error",
+	"repetition",
+]);
+
+/** Whether a call in a reply that ends with `reason` is taken as `tool_calls`. */
+function mayMeanToolCalls(reason: unknown): boolean {
+	return (
+		!KNOWN_FINISH_REASONS.has(reason) && !CUT_OFF_FINISH_REASONS.has(reason)
+	);
+}
+
+function holdsToolCall(message: unknown): message is { tool_calls: unknown[] } {
 	return (
 		isRecord(message) &&
 		Array.isArray(message.tool_calls) &&
@@ -420,7 +495,8 @@ function holdsToolCall(message: unknown): boolean {
 /**
  * The SDK runs a tool only after `stop` or `tool_calls`, also when an error came
  * before it, so a reason that follows a failure is dropped. A provider that sends a
- * reason of its own after a call means the latter; an empty one is no reason.
+ * reason of its own after a call means the latter, unless it names a cut-off; an
+ * empty one is no reason.
  */
 function normalizeStreamedFinishReason(
 	value: unknown,
@@ -431,7 +507,11 @@ function normalizeStreamedFinishReason(
 	const choices = value.choices.map((choice) => {
 		if (!isRecord(choice)) return choice;
 		state.sawChoice = true;
-		if (holdsToolCall(choice.delta)) state.sawToolCall = true;
+		if (
+			holdsToolCall(choice.delta) &&
+			!choice.delta.tool_calls.every(isEmptyCallDelta)
+		)
+			state.sawToolCall = true;
 		const reason = choice.finish_reason;
 		if (reason === undefined || reason === null) return choice;
 		if (reason === "" || state.sawFailure) {
@@ -439,7 +519,7 @@ function normalizeStreamedFinishReason(
 			return { ...choice, finish_reason: null };
 		}
 		state.sawFinish = true;
-		if (KNOWN_FINISH_REASONS.has(reason) || !state.sawToolCall) return choice;
+		if (!mayMeanToolCalls(reason) || !state.sawToolCall) return choice;
 		changed = true;
 		return { ...choice, finish_reason: "tool_calls" };
 	});
@@ -448,7 +528,7 @@ function normalizeStreamedFinishReason(
 
 /**
  * A whole JSON reply whose tool calls carry no reason the SDK knows: say so, or
- * the calls would not run. A text reply is left as it is.
+ * the calls would not run. A text reply, and a cut-off one, is left as it is.
  */
 function normalizeJsonFinishReason(value: unknown): unknown {
 	if (!isRecord(value) || !Array.isArray(value.choices)) return value;
@@ -456,7 +536,7 @@ function normalizeJsonFinishReason(value: unknown): unknown {
 	const choices = value.choices.map((choice) => {
 		if (
 			!isRecord(choice) ||
-			KNOWN_FINISH_REASONS.has(choice.finish_reason) ||
+			!mayMeanToolCalls(choice.finish_reason) ||
 			!holdsToolCall(choice.message)
 		)
 			return choice;
