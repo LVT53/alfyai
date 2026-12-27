@@ -471,9 +471,15 @@ const CASES: Case[] = [
 		"an outage of hours, though its chat is tried again every quarter hour",
 		{
 			jobs: [
-				failedChat({ code: "native_unavailable", outages: 12, made: 3 * HOUR }),
-				{ status: "failed", code: BLOCKED, ended: MIN },
-			].map((job) => ({ ...job, ended: MIN, retryable: true })),
+				failedChat({
+					code: "native_unavailable",
+					retryable: true,
+					outages: 12,
+					made: 3 * HOUR,
+					ended: MIN,
+				}),
+				{ status: "failed", code: BLOCKED, retryable: true, ended: MIN },
+			],
 		},
 		{ state: "failed", since: 3 * HOUR },
 	],

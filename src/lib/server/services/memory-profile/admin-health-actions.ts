@@ -66,11 +66,23 @@ async function repairMemory(userId: string): Promise<number> {
 	return queued;
 }
 
-/** Clear: cancels what can never deliver anything (`deadDeliveries`). */
-function clearDeadDeliveries(userId: string): Promise<number> {
+/**
+ * Clear: cancels what can never deliver anything (`deadDeliveries`). The
+ * operator's settle-dead also takes a chat learned without being sent
+ * (`learned`), and only the jobs it showed before (`only`).
+ */
+export function clearDeadDeliveries(
+	userId: string,
+	{ learned, only }: { learned?: boolean; only?: readonly string[] } = {},
+): Promise<number> {
 	return cancelAll(memoryDeliveryJob, {
 		userId,
-		where: (jobs) => sql`${jobs.id} IN ${deadDeliveries()}`,
+		where: (jobs) =>
+			sql`${jobs.id} IN ${deadDeliveries({ learned })}${
+				only
+					? sql` AND ${jobs.id} IN (SELECT value FROM json_each(${JSON.stringify(only)}))`
+					: sql``
+			}`,
 	});
 }
 

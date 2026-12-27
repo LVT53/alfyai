@@ -1,4 +1,8 @@
 import { type SQL, sql } from "drizzle-orm";
+import { db } from "$lib/server/db";
+
+/** Why each of `deadDeliveries`' jobs is dead. */
+type DeadWhy = "gone" | "withdrawn" | "learned";
 
 /**
  * The queued chat deliveries that can never do anything: nothing of the chat
@@ -23,4 +27,18 @@ export function deadDeliveries({ learned = false } = {}): SQL {
 					AND chat.acknowledged_facts_json = '[]')
 				${learned ? sql`OR (chat.state = 'accepted' AND chat.native_submitted = 0)` : sql``})
 	)`;
+}
+
+/** Everything the operator's settle-dead would cancel, of one account or of all. */
+export function readDeadDeliveries(
+	userId: string | null,
+): Array<{ id: string; userId: string; why: DeadWhy }> {
+	return db.all(sql`
+		SELECT job.id AS id, job.user_id AS userId,
+			CASE chat.state WHEN 'revoked' THEN 'withdrawn' WHEN 'accepted' THEN 'learned' ELSE 'gone' END AS why
+		FROM memory_delivery_jobs job
+		LEFT JOIN memory_source_revisions chat ON chat.id = job.source_id
+		WHERE job.id IN ${deadDeliveries({ learned: true })}
+			${userId === null ? sql`` : sql`AND job.user_id = ${userId}`}
+		ORDER BY job.user_id, job.created_at, job.rowid`);
 }

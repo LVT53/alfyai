@@ -1729,6 +1729,30 @@ describe("what an administrator sees and does", () => {
 		expect((await seen(f)).state).toBe("off");
 	});
 
+	it("moves an older bank to today's configuration through the operator's tool", async () => {
+		const f = await setup();
+		const contracts = await import("./contracts");
+		const { upgradeBanksTool } = await import("./operator-accounts");
+		f.db
+			.update(f.s.memoryBanks)
+			.set({
+				nativeBaseUrl: "http://synthetic",
+				nativeCredentialHash: "synthetic-hash",
+				nativeConfigVersion: contracts.NATIVE_BANK_CONFIG_1_VERSION,
+			})
+			.run();
+		const look = upgradeBanksTool.look(h.userId);
+		expect((await upgradeBanksTool.act(h.userId, look)).ids).toEqual([
+			f.bank.id,
+		]);
+		expect(f.hindsight.requests).toBe(0);
+		await f.pass(1);
+		expect(f.db.select().from(f.s.memoryBanks).get()?.nativeConfigVersion).toBe(
+			contracts.NATIVE_BANK_CONFIG_VERSION,
+		);
+		expect(upgradeBanksTool.accounts()).toEqual([]);
+	});
+
 	it("calls an outage a repair at first, and asks for a look once it lasts for hours", async () => {
 		const f = await setup();
 		const chat = await f.say("kayak is green", "2026-12-01T10:00:00Z");
