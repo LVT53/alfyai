@@ -130,6 +130,7 @@ export const REASON_WORDS: Readonly<Record<MemoryAccountReason, I18nKey>> = {
 	blocked_for_good: "admin.memoryHealth.reason.blockedForGood",
 	bank_closed: "admin.memoryHealth.reason.bankClosed",
 	move_unfinished: "admin.memoryHealth.reason.moveUnfinished",
+	hindsight_away: "admin.memoryHealth.reason.hindsightAway",
 	repeated_set_asides: "admin.memoryHealth.reason.repeatedSetAsides",
 	deletion_failed: "admin.memoryHealth.reason.deletionFailed",
 	running_too_long: "admin.memoryHealth.reason.runningTooLong",

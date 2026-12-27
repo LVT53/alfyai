@@ -3,13 +3,15 @@ import { and, eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MemoryHealthAction } from "$lib/memory-health-types";
 import { bootEngine, type EngineHarness } from "../jobs/testing/harness";
+import {
+	accepted,
+	type Chat,
+	everyRetainWasNew,
+	type Fixture,
+	repairableAccount,
+	status,
+} from "./testing/repairable-account";
 
-/**
- * Self-repair end to end: the real worker, coordinator, publication and claim
- * rules against a Hindsight that keeps documents, facts and merged
- * observations, forgets nothing it was told once, and rebuilds what is left
- * after a delete.
- */
 let h: EngineHarness;
 const START = Date.parse("2026-12-27T08:00:00Z");
 beforeEach(async () => {
@@ -22,382 +24,7 @@ afterEach(() => {
 	h.cleanup();
 });
 
-interface Fact {
-	id: string;
-	bankId: string;
-	document: string;
-	text: string;
-}
-interface Observation {
-	id: string;
-	bankId: string;
-	facts: string[];
-}
-
-async function setup() {
-	const { db } = await import("$lib/server/db");
-	const s = await import("$lib/server/db/schema");
-	const rev = await import("./revisions");
-	const pub = await import("./publication");
-	const jobs = await import("./delivery-job");
-	const repair = await import("./bank-repair");
-	const rules = await import("./bank-repair-rules");
-	const { internalsOf } = await import("../jobs/define");
-	const steps = await import("./bank-repair-steps");
-	const policy = await import("./delivery-policy");
-	const lanes = await import("./worker-lanes");
-	const contracts = await import("./contracts");
-	const clientModule = await import("./hindsight-client");
-	const config = await import("$lib/server/config-store");
-	const runner = await import("./curation-runner");
-	vi.spyOn(console, "info").mockImplementation(() => {});
-	vi.spyOn(console, "error").mockImplementation(() => {});
-	vi.spyOn(config, "getConfig").mockReturnValue({
-		...config.getConfig(),
-		hindsightWorkerEnabled: true,
-		hindsightConcurrency: 1,
-	});
-	const bank = rev.ensureMemoryBank(h.userId, { kind: "personal" });
-	db.update(s.memoryAccounts).set({ authority: "hindsight" }).run();
-
-	const hindsight = {
-		facts: [] as Fact[],
-		observations: [] as Observation[],
-		operations: new Map([["rebuild", "completed"]]),
-		/** Every retain that reached Hindsight, in order. */
-		posted: [] as Array<{ operationId: string; document: string }>,
-		deleted: [] as string[],
-		/** How many more looks find the bank busy. */
-		busyLooks: 0,
-		/** How many looks a delete keeps the bank busy for. */
-		busyAfterDelete: 1,
-		down: false,
-		/** true: a chat's words leave no fact. */
-		silent: new Set<string>(),
-		/** Runs before a delete goes out, right before (`-`) or after (`+`) it lands, or on a listing after one. */
-		on: {} as Partial<
-			Record<"dispatch" | "-delete" | "+delete" | "list", () => unknown>
-		>,
-		requests: 0,
-	};
-	let made = 0;
-	/** The facts said about one topic (the text's first word) share an observation. */
-	const observe = (bankId: string) => {
-		const topics = new Map<string, string[]>();
-		for (const fact of hindsight.facts)
-			if (fact.bankId === bankId) {
-				const topic = fact.text.split(" ")[0];
-				topics.set(topic, [...(topics.get(topic) ?? []), fact.id]);
-			}
-		const before = hindsight.observations.filter((o) => o.bankId === bankId);
-		hindsight.observations = [
-			...hindsight.observations.filter((o) => o.bankId !== bankId),
-			...[...topics.values()].map((facts) => {
-				// It grows under its id; one that lost a fact was dropped and rebuilt.
-				const known = before.find((o) =>
-					o.facts.every((id) => facts.includes(id)),
-				);
-				return { id: known?.id ?? `observation-${++made}`, bankId, facts };
-			}),
-		];
-	};
-	const learn = (bankId: string, document: string, text: string) => {
-		hindsight.facts = hindsight.facts.filter((f) => f.document !== document);
-		if (!hindsight.silent.has(document))
-			hindsight.facts.push({ id: `fact-${++made}`, bankId, document, text });
-		observe(bankId);
-	};
-	const respond = async (
-		bankId: string,
-		path: string,
-		init?: RequestInit,
-	): Promise<unknown> => {
-		if (path.endsWith("/config"))
-			return {
-				config: contracts.nativeBankConfig(
-					bankId === bank.id ? "personal" : "project",
-				),
-			};
-		if (path.includes("/documents/") && init?.method === "DELETE") {
-			const document = decodeURIComponent(path.split("/documents/")[1]);
-			await hindsight.on["-delete"]?.();
-			hindsight.deleted.push(document);
-			hindsight.facts = hindsight.facts.filter((f) => f.document !== document);
-			observe(bankId);
-			hindsight.busyLooks = hindsight.busyAfterDelete;
-			await hindsight.on["+delete"]?.();
-			return {};
-		}
-		if (path.endsWith("/memories") && init?.method === "POST") {
-			const body = JSON.parse(String(init.body));
-			const [item] = body.items;
-			hindsight.posted.push({
-				operationId: body.operation_id,
-				document: item.document_id,
-			});
-			// Hindsight answers an id it knows with that old operation.
-			if (!hindsight.operations.has(body.operation_id)) {
-				hindsight.operations.set(body.operation_id, "completed");
-				learn(bankId, item.document_id, item.content);
-			}
-			return { operation_id: body.operation_id };
-		}
-		if (path.endsWith("/consolidate")) {
-			const id = `consolidation-${++made}`;
-			hindsight.operations.set(id, "completed");
-			return { operation_id: id };
-		}
-		if (path.includes("/operations?")) {
-			if (!path.includes("status=pending") || hindsight.busyLooks <= 0)
-				return { operations: [] };
-			hindsight.busyLooks -= 1;
-			return { operations: [{ id: "rebuild", status: "pending" }] };
-		}
-		if (path.includes("/operations/")) {
-			const id = decodeURIComponent(path.split("/operations/")[1]);
-			return { status: hindsight.operations.get(id) ?? "not_found" };
-		}
-		if (path.includes("/memories/list")) {
-			if (hindsight.deleted.length) await hindsight.on.list?.();
-			const facts = hindsight.facts.filter((f) => f.bankId === bankId);
-			const items = [
-				...facts.map(({ id, text, document }) => ({
-					id,
-					text,
-					fact_type: "world",
-					document_id: document,
-					consolidated_at: "2026-12-27T00:00:00Z",
-				})),
-				...hindsight.observations
-					.filter((o) => o.bankId === bankId)
-					.map((o) => ({
-						id: o.id,
-						text: facts
-							.filter((f) => o.facts.includes(f.id))
-							.map((f) => f.text)
-							.join(" / "),
-						fact_type: "observation",
-						source_memory_ids: o.facts,
-					})),
-			];
-			return { total: items.length, offset: 0, items };
-		}
-		return {};
-	};
-	vi.spyOn(clientModule, "configuredNativeBinding").mockReturnValue({
-		baseUrl: "http://synthetic",
-		credentialHash: "synthetic-hash",
-	});
-	vi.spyOn(clientModule, "nativeMemoryClient").mockImplementation((bankId) => {
-		const client = new clientModule.HindsightClient({
-			baseUrl: "http://synthetic",
-			apiKey: "synthetic",
-			bankId,
-			fetcher: async (url: RequestInfo | URL, init?: RequestInit) => {
-				hindsight.requests += 1;
-				if (hindsight.down) throw new TypeError("fetch failed");
-				return new Response(
-					JSON.stringify(await respond(bankId, String(url), init)),
-				);
-			},
-		});
-		const remove = client.deleteDocument.bind(client);
-		client.deleteDocument = async (id, beforeDispatch) => {
-			await hindsight.on.dispatch?.();
-			return remove(id, beforeDispatch);
-		};
-		return client;
-	});
-	/** Chats whose own check fails after their facts landed: the code, and how often. */
-	const refuses = new Map<string, { code: string; times: number }>();
-	const check = runner.verifyNewAssertionCuration;
-	vi.spyOn(runner, "verifyNewAssertionCuration").mockImplementation(
-		async (...args) => {
-			const refusal = refuses.get(args[1]);
-			if (refusal && refusal.times > 0) {
-				refusal.times -= 1;
-				throw new contracts.NativeMemoryError(refusal.code, false);
-			}
-			return check(...args);
-		},
-	);
-
-	/** A chat of the bank with its delivery queued. */
-	async function say(
-		text: string,
-		at: string,
-		options: { bankId?: string; priority?: number; context?: object } = {},
-	) {
-		const source = rev.recordMemorySource({
-			userId: h.userId,
-			bankId: options.bankId ?? bank.id,
-			epoch: 0,
-			eventId: `event-${text}`,
-			lineageId: `message-${text}`,
-			text,
-			context: JSON.stringify({ messages: [], ...options.context }),
-			assertedAt: new Date(at),
-		});
-		const { row } = await jobs.enqueueMemoryDelivery({
-			userId: h.userId,
-			bankId: source.bankId,
-			epoch: 0,
-			kind: "source",
-			sourceId: source.id,
-			requestId: `source:${source.id}`,
-			priority: options.priority,
-		});
-		return { id: source.id, jobId: row.id, text };
-	}
-	type Chat = Awaited<ReturnType<typeof say>>;
-	const job = (id: string) =>
-		db
-			.select()
-			.from(s.memoryDeliveryJobs)
-			.where(eq(s.memoryDeliveryJobs.id, id))
-			.get();
-	const source = (id: string) =>
-		db
-			.select()
-			.from(s.memorySourceRevisions)
-			.where(eq(s.memorySourceRevisions.id, id))
-			.get();
-	const setJob = (
-		id: string,
-		values: Partial<typeof s.memoryDeliveryJobs.$inferInsert>,
-	) =>
-		db
-			.update(s.memoryDeliveryJobs)
-			.set(values)
-			.where(eq(s.memoryDeliveryJobs.id, id))
-			.run();
-	const setSource = (
-		id: string,
-		values: Partial<typeof s.memorySourceRevisions.$inferInsert>,
-	) =>
-		db
-			.update(s.memorySourceRevisions)
-			.set(values)
-			.where(eq(s.memorySourceRevisions.id, id))
-			.run();
-	/** As an older release left it: failed for good, nothing about repair on it. */
-	const failed = (chat: Chat, code: string, retryable = false) =>
-		setJob(chat.jobId, {
-			status: "failed",
-			errorCode: code,
-			retryable,
-			attemptCount: 3,
-			startedAt: new Date(Date.now() - 600_000),
-			completedAt: new Date(Date.now() - 600_000),
-		});
-	/** Sent, its facts in Hindsight, and its delivery failed. */
-	const landed = (chat: Chat, code: string, retryable = false) => {
-		const row = source(chat.id);
-		if (!row?.nativeOperationId) throw new Error("no operation id");
-		hindsight.operations.set(row.nativeOperationId, "completed");
-		learn(row.bankId, chat.id, chat.text);
-		setSource(chat.id, { nativeSubmitted: true, nativeAcknowledged: true });
-		failed(chat, code, retryable);
-	};
-	const drain = () => h.engine.drain(jobs.memoryDeliveryJob);
-	/** The coordinator's part of the worker's tick, until it is done. */
-	const coordinate = () =>
-		steps.coordinateBankRepairs({
-			kind: jobs.memoryDeliveryJob,
-			enqueue: jobs.enqueueMemoryMutation,
-		});
-	/** The worker's whole tick, as the engine calls it. */
-	const tick = () =>
-		internalsOf(jobs.memoryDeliveryJob).definition.onTick?.({
-			workerId: "memory:probe",
-		});
-	/** The worker's next `minutes` minutes, its tick once in each. */
-	const pass = async (minutes = 1) => {
-		for (let minute = 0; minute < minutes; minute++) {
-			vi.setSystemTime(Date.now() + 60_000);
-			await coordinate();
-			await drain();
-		}
-	};
-	const repairs = () =>
-		db
-			.select()
-			.from(s.memoryDeliveryJobs)
-			.where(eq(s.memoryDeliveryJobs.kind, "bank_repair"))
-			.all();
-	const tries = (id: string) =>
-		policy.parseDeliveryRetryState(JSON.parse(job(id)?.retryState ?? "null"))
-			.repair;
-	const shown = (bankId = bank.id) =>
-		pub
-			.readPublishedMemory(h.userId, bankId)
-			.map((row) => row.text)
-			.sort();
-	/** The chats retained, in order, by what was said. */
-	const sentInOrder = () =>
-		hindsight.posted.map(({ document }) => source(document)?.text);
-	const plan = (bankId = bank.id) =>
-		db.transaction((tx) => rules.planBankRepair(tx, h.userId, bankId));
-	/** The worker died: its job is taken back while the dead attempt runs on. */
-	const takeBack = () =>
-		h.engine.recover(jobs.memoryDeliveryJob, {
-			staleBefore: new Date(Date.now() + 60_000),
-		});
-	/** Everything a person could lose or gain, and every write to Hindsight. */
-	const written = () =>
-		JSON.stringify([
-			db.select().from(s.memoryDeliveryJobs).all(),
-			db.select().from(s.memorySourceRevisions).all(),
-			db.select().from(s.memoryBanks).all(),
-			hindsight.posted,
-			hindsight.deleted,
-		]);
-	return {
-		db,
-		s,
-		rev,
-		jobs,
-		repair,
-		rules,
-		policy,
-		lanes,
-		bank,
-		hindsight,
-		refuses,
-		say,
-		job,
-		source,
-		setJob,
-		setSource,
-		failed,
-		landed,
-		drain,
-		coordinate,
-		tick,
-		pass,
-		repairs,
-		tries,
-		shown,
-		sentInOrder,
-		plan,
-		takeBack,
-		written,
-	};
-}
-type Fixture = Awaited<ReturnType<typeof setup>>;
-type Chat = Awaited<ReturnType<Fixture["say"]>>;
-
-const accepted = (f: Fixture, ...chats: Chat[]) =>
-	chats.map((chat) => f.source(chat.id)?.state);
-const status = (f: Fixture, chat: Chat) => {
-	const row = f.job(chat.jobId);
-	return `${row?.status} ${row?.errorCode ?? "-"}`;
-};
-/** No operation id reached Hindsight for two different deliveries. */
-const everyRetainWasNew = (f: Fixture) => {
-	const ids = f.hindsight.posted.map(({ operationId }) => operationId);
-	expect(new Set(ids).size).toBe(ids.length);
-};
+const setup = () => repairableAccount(h);
 
 describe("self-repair of a blocked bank", () => {
 	it("publishes account 2's blocking chat on its retry, then the chats it held, oldest first, with nothing set aside", async () => {
@@ -595,48 +222,52 @@ describe("self-repair of a blocked bank", () => {
 		expect(f.sentInOrder()).toEqual(chats.map(({ text }) => text));
 	});
 
-	it("counts a refused request as a failure like any other, not as an outage", async () => {
+	it("holds a request Hindsight refused against nobody before Hindsight is known to have worked", async () => {
 		const f = await setup();
 		const chat = await f.say("kayak is green", "2026-12-01T10:00:00Z");
 		f.landed(chat, "native_unavailable", false);
-		expect(f.plan().step).toMatchObject({ do: "reopen", why: "try" });
+		expect(f.plan().step).toMatchObject({ do: "reopen", why: "outage" });
 	});
 
-	it("takes up a wait that ran out three times, then tries it once, then sets it aside", async () => {
+	it("tries a chat whose wait runs out without end while it holds nobody, and sets it aside after one more try once it does", async () => {
 		const f = await setup();
 		const chat = await f.say("kayak is green", "2026-12-01T10:00:00Z");
 		f.landed(chat, "native_operation_timeout", true);
-		const steps: string[] = [];
-		for (let round = 0; round < 6; round++) {
-			vi.setSystemTime(Date.now() + 20 * 60_000);
+		const round = async () => {
+			vi.setSystemTime(Date.now() + 7 * 3_600_000);
 			const { step } = f.plan();
-			steps.push(step.do === "reopen" ? step.why : step.do);
 			await f.coordinate();
 			// Hindsight never ends its work: the wait runs out again.
-			if (step.do === "reopen")
+			if (step.do === "reopen" && step.jobIds.includes(chat.jobId))
 				f.setJob(chat.jobId, {
 					status: "failed",
 					errorCode: "native_operation_timeout",
 					retryable: true,
 					completedAt: new Date(),
 				});
-		}
-		expect(steps).toEqual([
-			"timeout",
-			"timeout",
-			"timeout",
-			"try",
-			"set_aside",
-			"wait",
-		]);
+			return step.do === "reopen" ? step.why : step.do;
+		};
+		for (let n = 0; n < 6; n++) expect(await round()).toBe("outage");
+		const other = await f.say("oar is red", "2026-12-02T10:00:00Z");
+		f.failed(other, "memory_bank_unpublished_facts", true);
+		f.setJob(other.jobId, { completedAt: new Date() });
+		expect(await round()).toBe("try");
+		// Turned away again after that try, and by nothing else.
+		f.setJob(other.jobId, {
+			status: "failed",
+			errorCode: "memory_bank_unpublished_facts",
+			retryable: true,
+			completedAt: new Date(),
+		});
+		expect(await round()).toBe("set_aside");
 	});
 
-	it("ends a chat that takes its worker down every time: set aside, not retried for ever", async () => {
+	it("ends a chat that takes its worker down every time: one more try, then left alone until it holds another chat", async () => {
 		const f = await setup();
 		const chat = await f.say("kayak is green", "2026-12-01T10:00:00Z");
 		f.landed(chat, "memory_worker_lost", true);
 		let crashes = 0;
-		for (let round = 0; round < 40 && !f.repairs().length; round++) {
+		for (let round = 0; round < 80; round++) {
 			vi.setSystemTime(Date.now() + 60_000);
 			await f.coordinate();
 			if (f.job(chat.jobId)?.status !== "queued") continue;
@@ -663,11 +294,18 @@ describe("self-repair of a blocked bank", () => {
 				.run();
 			await f.takeBack();
 		}
-		// Five forgiven once in its life, then the whole limit, once.
-		expect(crashes).toBe(8);
+		// Five forgiven once in its life, then the whole limit, and one more try.
+		expect(crashes).toBe(11);
+		expect(f.repairs()).toEqual([]);
+		const other = await f.say("oar is red", "2026-12-02T10:00:00Z");
+		await f.pass(3);
 		expect(f.repairs()).toHaveLength(1);
-		await f.pass(4);
 		expect(f.hindsight.deleted).toEqual([chat.id]);
+		vi.setSystemTime(Date.now() + 60_000);
+		await f.drain();
+		await f.coordinate();
+		await f.drain();
+		expect(accepted(f, other)).toEqual(["accepted"]);
 		expect(status(f, chat)).toBe("failed memory_worker_lost");
 	});
 
@@ -1109,25 +747,15 @@ describe("a step whose reason went away before its write", () => {
 				.set({ lifecycleState: "erasing_account" })
 				.run(),
 	};
-	it.each(
-		Object.keys(changes).flatMap((change) => [
-			[change, "reopen"] as const,
-			[change, "set_aside"] as const,
-		]),
-	)("%s: nothing is written (%s)", async (change, step) => {
+	it.each(Object.keys(changes))("%s: nothing is set aside", async (change) => {
 		const f = await setup();
 		const chat = await f.say("kayak is green", "2026-12-01T10:00:00Z");
-		f.landed(
-			chat,
-			step === "reopen"
-				? "memory_preparation_failed"
-				: "memory_dependency_check_rejected",
-		);
+		f.landed(chat, "memory_dependency_check_rejected");
 		const real = f.rules.planBankRepair;
 		let after = "";
 		vi.spyOn(f.rules, "planBankRepair").mockImplementationOnce((...args) => {
 			const plan = real(...args);
-			expect(plan.step.do).toBe(step);
+			expect(plan.step.do).toBe("set_aside");
 			changes[change](f, chat);
 			after = f.written();
 			return plan;
@@ -1135,6 +763,23 @@ describe("a step whose reason went away before its write", () => {
 		await f.coordinate();
 		expect(after).not.toBe("");
 		expect(f.written()).toBe(after);
+	});
+
+	it("a chat is reopened in the write that planned it: nothing comes in between", async () => {
+		const f = await setup();
+		const chat = await f.say("kayak is green", "2026-12-01T10:00:00Z");
+		f.landed(chat, "memory_preparation_failed");
+		const real = f.rules.planBankRepair;
+		let atOnce: string | undefined;
+		vi.spyOn(f.rules, "planBankRepair").mockImplementationOnce((...args) => {
+			expect(f.db.$client.inTransaction).toBe(true);
+			queueMicrotask(() => {
+				atOnce = f.job(chat.jobId)?.status;
+			});
+			return real(...args);
+		});
+		await f.coordinate();
+		expect(atOnce).toBe("queued");
 	});
 
 	it.each(["it was accepted", "the person retried it"])(
@@ -1647,11 +1292,13 @@ describe("a chat refused for its content while an Edit is half done", () => {
 			{ proposal: [], rollbackPending: true },
 			{ status: "queued" },
 		);
-		expect(f.plan()).toMatchObject({ step: { do: "wait" }, automatic: true });
+		expect(f.plan()).toMatchObject({
+			step: { do: "wait" },
+			goesOn: [own.jobId],
+		});
 		f.setJob(job, ended);
 		expect(f.plan()).toMatchObject({
 			step: { do: "nothing" },
-			automatic: false,
 			goesOn: [],
 			blockers: [{ why: "unfinished_change", jobId: job }],
 		});
@@ -1892,14 +1539,16 @@ describe("what an administrator sees and does", () => {
 			requestId: `source-cleanup:${chat.id}`,
 		});
 		f.hindsight.down = true;
-		await f.pass(5);
+		for (let attempt = 0; attempt < 4; attempt++) {
+			await f.drain();
+			vi.setSystemTime(Date.now() + 20_000);
+		}
 		f.hindsight.down = false;
 		expect(f.job(row.id)?.status).toBe("failed");
 		f.db.update(f.s.users).set({ memoryEnabled: false }).run();
-		await f.pass(5);
 		expect(await seen(f)).toMatchObject({
-			state: "needs_look",
-			reason: "deletion_failed",
+			state: "repairing",
+			needsAttention: false,
 			actions: { retry: 1 },
 		});
 		expect((await press("retry")).affected).toBe(1);
@@ -1945,7 +1594,8 @@ describe("what an administrator sees and does", () => {
 		for (let minute = 0; minute < 20; minute++) {
 			await f.pass(1);
 			expect(await seen(f)).toMatchObject({
-				state: "failed",
+				state: "needs_look",
+				reason: "hindsight_away",
 				needsAttention: true,
 			});
 		}
@@ -1958,7 +1608,7 @@ describe("what an administrator sees and does", () => {
 
 describe("what a job's retry state says of self-repair", () => {
 	const waits = { retainMs: 1_000, consolidationMs: 1_000 };
-	const repair = { tried: 1, outages: 2, timeouts: 3, tests: 4 };
+	const repair = { tried: 1, outages: 2, proven: 3, tests: 4 };
 
 	it.each([
 		["native_retain_waiting", true, 0],
