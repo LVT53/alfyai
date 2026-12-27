@@ -30,3 +30,4 @@ Integration branch `feat/ai-sdk-7`, worktree `.claude/worktrees/ai-sdk-7`, base 
 | 2026-12-27 | Atlas notes on their token cap | Not the upgrade: 4,697 requests per version compared, only the user agent differs. The owner accepts Atlas as it was before |
 | 2026-12-27 | WP-20 merged | Diff read: renames only, request bodies byte-identical, no deprecated reference left but the `image` part. Kept: the hyphenated `providerOptions` key (its name also keys metadata in stored pauses). R2 done by the orchestrator |
 | 2026-12-27 | Added by the owner | A tool row must not stay "running" after Stop (WP-37). The engine skips closing calls when the person stopped |
+| 2026-12-27 | WP-37 merged | After a Stop every announced tool row is closed: `stopped`, or its real result if it had finished. Without the engine change its 7 tests fail. For the owner: whether a stopped step that writes should add "It may still have gone through." |
