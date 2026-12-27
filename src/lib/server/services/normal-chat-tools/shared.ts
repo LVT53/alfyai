@@ -5,7 +5,6 @@ import { asSchema } from "@ai-sdk/provider-utils";
 import type { Tool, ToolExecutionOptions } from "ai";
 import { jsonSchema } from "ai";
 import { z } from "zod";
-
 import { SANDBOX_TIMEOUT_MS } from "$lib/server/sandbox/config";
 import { UserStopReason } from "$lib/server/services/chat-turn/active-streams";
 import type { ToolCallEntry } from "$lib/server/services/messages-types";
@@ -20,6 +19,7 @@ import {
 	type ToolWithReasons,
 } from "$lib/shared/tool-reasons";
 import { estimateTokenCount } from "$lib/utils/tokens";
+import { CALL_NOT_STARTED_ERROR } from "./call-not-started";
 import {
 	boundedWebReadFailure,
 	capModelPayload,
@@ -662,13 +662,6 @@ export function sharedReasonFor(
 	if (isToolTimeoutError(error)) return "timed_out";
 	return null;
 }
-
-/**
- * What the completion engine reports of a call it announced and never started:
- * the model's reply ended (cut off, or lost) before the call was complete.
- */
-export const CALL_NOT_STARTED_ERROR =
-	"The call was not started: the model's reply ended before it was complete.";
 
 /**
  * The same outcomes, read from the text of a `tool_error` event, which
