@@ -238,8 +238,27 @@ if [ -n "$ALFYAI_API_SIGNING_KEY" ]; then
   # process would turn every new message away until someone restarted it by hand,
   # so the exit undoes the drain. Step 10 clears the trap once the new process is
   # up (a new process starts undrained, so a finished deploy needs no undo).
+  # Retried for a while: after a rollback the server may still be starting. If it
+  # cannot be undone, or confirmed, these are the deploy's last lines. Written
+  # here and not in deploy-lib.sh: a rollback deploy sources an older one.
   undo_drain() {
-    curl -fsS --max-time 10 -X POST -H "Authorization: Bearer $ALFYAI_API_SIGNING_KEY" -H "Content-Type: application/json" -d '{"draining":false}' "http://localhost:$HEALTH_PORT/api/admin/drain" >/dev/null 2>&1 || true
+    local until=$((SECONDS + 30))
+    while :; do
+      if curl -fsS --max-time 10 -X POST -H "Authorization: Bearer $ALFYAI_API_SIGNING_KEY" -H "Content-Type: application/json" -d '{"draining":false}' "http://localhost:$HEALTH_PORT/api/admin/drain" >/dev/null 2>&1; then
+        return 0
+      fi
+      # A process that says it is not draining holds nothing.
+      if curl -fsS --max-time 5 "http://localhost:$HEALTH_PORT/api/health" 2>/dev/null | grep -q '"draining":false'; then
+        return 0
+      fi
+      [ "$SECONDS" -lt "$until" ] || break
+      sleep 3
+    done
+    echo -e "${RED}⚠⚠⚠ THE DRAIN MAY STILL BE ON: it could not be undone.${NC}"
+    echo -e "${RED}  While it is on, the app turns new messages away and starts no Memory job.${NC}"
+    echo -e "${RED}  Restart it now:  sudo systemctl restart $SERVICE_NAME${NC}"
+    echo -e "${RED}  Then check that http://localhost:$HEALTH_PORT/api/health says \"draining\":false.${NC}"
+    return 0
   }
   trap undo_drain EXIT
   curl -fsS --max-time 10 -X POST -H "Authorization: Bearer $ALFYAI_API_SIGNING_KEY" -H "Content-Type: application/json" -d '{"draining":true}' "http://localhost:$HEALTH_PORT/api/admin/drain" >/dev/null 2>&1 || true
@@ -324,6 +343,17 @@ trap - EXIT
 echo -e "${GREEN}✓ Health check passed${NC}"
 echo ""
 
+# Says whether every account's Memory worker is back. It only reports: chat is
+# healthy by now, so nothing here rolls back, restarts or fails the deploy. The
+# helper of an older release, which a rollback sources, has no such check.
+echo -e "${YELLOW}10b. Checking that the Memory worker is back...${NC}"
+if declare -F verify_memory_workers >/dev/null; then
+  verify_memory_workers "$HEALTH_PORT" "$RELEASE_SHA" || true
+else
+  echo "  This release's deploy-lib.sh cannot do that; skipping the Memory worker check."
+fi
+echo ""
+
 echo -e "${YELLOW}11. Pruning old releases (keeping last $RELEASES_TO_KEEP)...${NC}"
 prune_old_releases "$RELEASES_DIR" "$RELEASES_TO_KEEP" "$APP_DIR/current" "$RELEASE_DIR"
 echo ""
@@ -331,3 +361,7 @@ echo ""
 echo -e "${GREEN}=== Deployment complete! current -> releases/$RELEASE_SHA ===${NC}"
 echo ""
 print_deploy_warnings
+# Nothing may be printed after this: missing Memory workers are the last lines.
+if declare -F print_memory_worker_warnings >/dev/null; then
+  print_memory_worker_warnings
+fi

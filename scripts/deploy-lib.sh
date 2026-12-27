@@ -634,3 +634,165 @@ prune_old_releases() {
   echo -e "${YELLOW}    sudo chown -R \"\$(id -un):\$(id -gn)\" $releases_dir${NC}"
   return 0
 }
+
+# ----------------------------------------------------------------------------
+# The Memory worker after a release
+#
+#   verify_memory_workers <port> <release sha>
+#
+# The app's own worker serves every account's Memory. This asks the new process
+# (GET /api/admin/memory-workers) until every account it should serve has been
+# seen by it, and says which are missing. It only reports: chat is healthy by
+# now and Memory jobs wait safely, so it always returns 0, and it never restarts
+# or rolls back anything.
+#
+# "Seen by the new process" is a lane whose worker id is the answering process's
+# own. A worker id carries a nonce made at every start, so this holds for the
+# same commit deployed again, which no release name or timestamp would tell
+# apart for sure.
+# ----------------------------------------------------------------------------
+
+MEMORY_WORKER_CHECK_SECONDS=60
+# What print_memory_worker_warnings repeats at the very end of the deploy.
+MEMORY_WORKER_WARNING=""
+
+memory_worker_warn() {
+  MEMORY_WORKER_WARNING="$1"
+  echo -e "${RED}⚠⚠⚠ $1${NC}"
+}
+
+print_memory_worker_warnings() {
+  [ -n "$MEMORY_WORKER_WARNING" ] || return 0
+  echo -e "${RED}=== Memory worker: read this ===${NC}"
+  echo -e "${RED}⚠⚠⚠ $MEMORY_WORKER_WARNING${NC}"
+}
+
+# Reads one answer of the status route on stdin and prints four lines: the
+# verdict (back, late, other, off or invalid), how many accounts are back or
+# which release answered, the late accounts' ids, the paused accounts' ids.
+memory_worker_verdict() {
+  node -e '
+    let status = null;
+    try { status = JSON.parse(require("fs").readFileSync(0, "utf8")); } catch {}
+    if (!status || typeof status.workerEnabled !== "boolean" || !Array.isArray(status.lanes)) {
+      console.log("invalid");
+      process.exit(0);
+    }
+    const safe = (value) => String(value).replace(/[^\w.-]/g, "?");
+    const ids = (lanes) => lanes.map((lane) => safe(lane.userId)).join(" ");
+    const served = status.lanes.filter((lane) => lane && lane.served);
+    const paused = served.filter((lane) => lane.pausedAt);
+    const watched = served.filter((lane) => !lane.pausedAt);
+    const late = watched.filter((lane) => !status.workerId || lane.workerId !== status.workerId);
+    let lines;
+    if (!status.workerEnabled) lines = ["off", "", "", ""];
+    else if (status.release && status.release !== process.argv[1]) lines = ["other", safe(status.release), ids(watched), ids(paused)];
+    else if (!status.workerId || late.length) lines = ["late", late.length, ids(late), ids(paused)];
+    else lines = ["back", watched.length, "", ids(paused)];
+    console.log(lines.join("\n"));
+  ' "$1" 2>/dev/null
+}
+
+memory_worker_check() {
+  local port="$1" release_sha="$2"
+  local service="${SERVICE_NAME:-the app service}"
+  local deadline=$((SECONDS + MEMORY_WORKER_CHECK_SECONDS))
+  local limit response code body answer verdict detail late paused problem=""
+
+  if [ -z "${ALFYAI_API_SIGNING_KEY:-}" ]; then
+    echo -e "${YELLOW}⚠ ALFYAI_API_SIGNING_KEY not set; skipping the Memory worker check${NC}"
+    return 0
+  fi
+
+  while :; do
+    limit=$((deadline - SECONDS))
+    [ "$limit" -le 5 ] || limit=5
+    [ "$limit" -ge 1 ] || limit=1
+    # The key goes in on stdin, so it is in no process list.
+    response=$(curl -sS --max-time "$limit" -w '\n%{http_code}' -H @- "http://localhost:$port/api/admin/memory-workers" <<<"Authorization: Bearer $ALFYAI_API_SIGNING_KEY" 2>/dev/null) || response=$'\n000'
+    code="${response##*$'\n'}"
+    body="${response%$'\n'*}"
+
+    case "$code" in
+      200)
+        answer=$(printf '%s' "$body" | memory_worker_verdict "$release_sha") || answer="invalid"
+        verdict="" detail="" late="" paused=""
+        {
+          read -r verdict || :
+          read -r detail || :
+          read -r late || :
+          read -r paused || :
+        } <<<"$answer"
+        case "$verdict" in
+          off)
+            echo "  The Memory worker is switched off (or held after a restore), so there is nothing to check."
+            return 0
+            ;;
+          back)
+            echo -e "${GREEN}✓ Memory worker is back for $detail account(s)${NC}"
+            [ -z "$paused" ] || echo "  Paused, so not checked: $paused"
+            return 0
+            ;;
+          late)
+            if [ -n "$late" ]; then
+              problem="The Memory worker has NOT come back for $detail account(s): $late. Chat works and their Memory jobs wait safely. Look in: journalctl -u $service (lines marked [MEMORY])."
+            else
+              problem="The app's Memory worker has not started, though it is switched on. Look in: journalctl -u $service (lines marked [MEMORY])."
+            fi
+            ;;
+          other)
+            problem="The Memory worker could not be checked: the app answering is release $detail, not $release_sha. Check that $service really restarted."
+            ;;
+          *)
+            problem="The Memory worker could not be checked: the status answer cannot be read."
+            ;;
+        esac
+        ;;
+      303 | 404)
+        echo "  This release has no worker status route; skipping the Memory worker check."
+        return 0
+        ;;
+      401)
+        # A release from before the route does not know the path, and its
+        # sign-in gate answers for it.
+        case "$body" in
+          *'"session_expired"'*)
+            echo "  This release has no worker status route; skipping the Memory worker check."
+            return 0
+            ;;
+        esac
+        memory_worker_warn "The Memory worker could not be checked: the app refused the signing key."
+        return 0
+        ;;
+      000)
+        problem="The Memory worker could not be checked: the app did not answer."
+        ;;
+      *)
+        problem="The Memory worker could not be checked: the status route answered HTTP $code."
+        ;;
+    esac
+
+    [ "$SECONDS" -lt "$deadline" ] || break
+    sleep 3
+  done
+
+  # What the last answer said; the earlier ones were still waiting.
+  [ -z "${paused:-}" ] || echo "  Paused, so not checked: $paused"
+  memory_worker_warn "$problem"
+  return 0
+}
+
+verify_memory_workers() {
+  # A trace (bash -x) would print the signing key.
+  local traced=""
+  case $- in *x*)
+    traced=1
+    set +x
+    ;;
+  esac
+  memory_worker_check "$1" "$2"
+  if [ -n "$traced" ]; then
+    set -x
+  fi
+  return 0
+}

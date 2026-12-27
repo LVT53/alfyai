@@ -1421,3 +1421,458 @@ describe("scripts/deploy-dev.sh mirrors scripts/deploy.sh", () => {
 		expect(deployScript).toMatch(/HEALTH_PORT:-3001/);
 	});
 });
+
+// ---------------------------------------------------------------------------
+// The Memory worker check after a release (step 10b), executed: the helper from
+// deploy-lib.sh in a real bash under `set -euo pipefail`, with a fake curl that
+// answers in turn and a fake sleep that moves `$SECONDS`. The parsing is real
+// (node), because a parser that fails under `set -e` is the failure that matters.
+// ---------------------------------------------------------------------------
+
+const SIGNING_KEY = "test-signing-key-7f3a";
+const RELEASE = "abc1234";
+const NEW_WORKER = "memory:box:200:new";
+const OLD_WORKER = "memory:box:100:old";
+
+type FakeAnswer = { code: number; body: string };
+
+function lane(
+	userId: string,
+	options: { workerId?: string; paused?: boolean; served?: boolean } = {},
+) {
+	return {
+		userId,
+		served: options.served ?? true,
+		workerId: options.workerId ?? NEW_WORKER,
+		release: RELEASE,
+		seenAt: "2026-12-27T10:00:00.000Z",
+		pausedAt: options.paused ? "2026-12-27T09:00:00.000Z" : null,
+		pausedBy: null,
+	};
+}
+
+function status(
+	lanes: ReturnType<typeof lane>[],
+	overrides: Record<string, unknown> = {},
+): FakeAnswer {
+	return {
+		code: 200,
+		body: JSON.stringify({
+			workerEnabled: true,
+			draining: false,
+			workerId: NEW_WORKER,
+			release: RELEASE,
+			lanes,
+			...overrides,
+		}),
+	};
+}
+
+const UNREACHABLE: FakeAnswer = { code: 0, body: "" };
+
+/** Answers are given in turn; the last one for ever. */
+function runWorkerCheck(
+	answers: FakeAnswer[],
+	options: { key?: string | null; lines?: string[] } = {},
+): {
+	status: number;
+	output: string;
+	argv: string[];
+	headers: string[];
+} {
+	const dir = mkdtempSync(join(tmpdir(), "alfyai-deploy-workers-"));
+	answers.forEach((answer, index) => {
+		writeFileSync(
+			join(dir, `answer-${index}`),
+			`${answer.body}\n${String(answer.code).padStart(3, "0")}`,
+		);
+	});
+	const key = options.key === undefined ? SIGNING_KEY : options.key;
+	const script = [
+		"set -euo pipefail",
+		`source "${DEPLOY_LIB_SH_PATH}"`,
+		key === null
+			? "unset ALFYAI_API_SIGNING_KEY"
+			: `ALFYAI_API_SIGNING_KEY='${key}'`,
+		"SERVICE_NAME=test.service",
+		`D='${dir}'`,
+		"sleep() { SECONDS=$((SECONDS + $1)); }",
+		"curl() {",
+		'  echo "$*" >> "$D/argv"',
+		'  case "$*" in *"-H @-"*) cat >> "$D/headers" ;; esac',
+		'  local n=0; [ -f "$D/count" ] && n=$(cat "$D/count")',
+		'  echo $((n + 1)) > "$D/count"',
+		`  [ "$n" -lt ${answers.length} ] || n=${answers.length - 1}`,
+		'  cat "$D/answer-$n"',
+		'  case "$(tail -c 3 "$D/answer-$n")" in 000) return 7 ;; esac',
+		"}",
+		...(options.lines ?? []),
+		`verify_memory_workers 3001 ${RELEASE}`,
+		"echo '--- rest of the deploy ---'",
+		"print_deploy_warnings",
+		"print_memory_worker_warnings",
+	].join("\n");
+	const result = spawnSync("bash", ["-c", script], {
+		encoding: "utf8",
+		env: { PATH: process.env.PATH ?? "" },
+	});
+	const read = (name: string) =>
+		existsSync(join(dir, name))
+			? readFileSync(join(dir, name), "utf8").split("\n").filter(Boolean)
+			: [];
+	const run = {
+		status: result.status ?? -1,
+		output: `${result.stdout ?? ""}${result.stderr ?? ""}`,
+		argv: read("argv"),
+		headers: read("headers"),
+	};
+	rmSync(dir, { recursive: true, force: true });
+	return run;
+}
+
+/** What is printed after the rest of the deploy: its very last lines. */
+function lastLines(output: string): string {
+	return output.split("--- rest of the deploy ---")[1] ?? "";
+}
+
+describe("scripts/deploy-lib.sh verify_memory_workers (executed)", () => {
+	it("says how many accounts are back, with the key never in the output or a process list", () => {
+		const run = runWorkerCheck([status([lane("u1"), lane("u2")])]);
+
+		expect(run.status).toBe(0);
+		expect(run.output).toContain("Memory worker is back for 2 account(s)");
+		expect(lastLines(run.output).trim()).toBe("");
+		expect(run.argv).toHaveLength(1);
+		expect(run.argv[0]).toContain(
+			"http://localhost:3001/api/admin/memory-workers",
+		);
+		expect(run.argv[0]).toMatch(/--max-time \d+/);
+		expect(run.argv.join()).not.toContain(SIGNING_KEY);
+		expect(run.headers).toEqual([`Authorization: Bearer ${SIGNING_KEY}`]);
+		expect(run.output).not.toContain(SIGNING_KEY);
+	});
+
+	it("keeps the key out of a trace", () => {
+		const run = runWorkerCheck([status([lane("u1")])], {
+			lines: ["set -x"],
+		});
+
+		expect(run.status).toBe(0);
+		// The harness's own assignment is above `set -x`; nothing after it may.
+		expect(run.output).not.toContain(SIGNING_KEY);
+		// The trace is on again afterwards.
+		expect(run.output).toMatch(/\+ echo '--- rest of the deploy ---'/);
+	});
+
+	it("waits for a lane the new process has not seen yet", () => {
+		const run = runWorkerCheck([
+			UNREACHABLE,
+			status([lane("u1", { workerId: OLD_WORKER })], { workerId: null }),
+			status([lane("u1", { workerId: OLD_WORKER })]),
+			status([lane("u1")]),
+		]);
+
+		expect(run.status).toBe(0);
+		expect(run.argv).toHaveLength(4);
+		expect(run.output).toContain("Memory worker is back for 1 account(s)");
+		expect(lastLines(run.output).trim()).toBe("");
+	});
+
+	it("does not take the lanes of the process before the restart, on the same commit, for the new one's", () => {
+		// The same commit deployed again: same release, fresh times, another process.
+		const run = runWorkerCheck([
+			status([lane("u1", { workerId: OLD_WORKER })]),
+		]);
+
+		expect(run.status).toBe(0);
+		expect(run.output).not.toContain("is back");
+		expect(lastLines(run.output)).toMatch(/NOT come back.*: u1\b/);
+		// Bounded: about 60 s of 3 s waits.
+		expect(run.argv.length).toBeGreaterThan(10);
+		expect(run.argv.length).toBeLessThanOrEqual(21);
+	});
+
+	it("does not take another release answering for the one just deployed", () => {
+		const run = runWorkerCheck([status([lane("u1")], { release: "0ld0ld0" })]);
+
+		expect(run.status).toBe(0);
+		expect(run.output).not.toContain("is back");
+		expect(lastLines(run.output)).toContain("0ld0ld0");
+	});
+
+	it("names the late accounts again as the very last lines, and leaves the others out", () => {
+		const run = runWorkerCheck([
+			status([
+				lane("u-back"),
+				lane("u-late", { workerId: OLD_WORKER }),
+				lane("u-paused", { workerId: OLD_WORKER, paused: true }),
+				lane("u-not-served", { workerId: OLD_WORKER, served: false }),
+			]),
+		]);
+
+		expect(run.status).toBe(0);
+		const tail = lastLines(run.output);
+		expect(tail).toMatch(/NOT come back for 1 account\(s\): u-late\b/);
+		expect(tail).not.toContain("u-back");
+		expect(tail).not.toContain("u-paused");
+		expect(tail).not.toContain("u-not-served");
+		expect(run.output).toContain("Paused, so not checked: u-paused");
+		// Said where the check ran, too.
+		expect(run.output.split("--- rest of the deploy ---")[0]).toContain(
+			"u-late",
+		);
+	});
+
+	it("lists paused lanes as paused, not as missing", () => {
+		const run = runWorkerCheck([
+			status([lane("u1"), lane("u2", { workerId: OLD_WORKER, paused: true })]),
+		]);
+
+		expect(run.status).toBe(0);
+		expect(run.output).toContain("Memory worker is back for 1 account(s)");
+		expect(run.output).toContain("Paused, so not checked: u2");
+		expect(lastLines(run.output).trim()).toBe("");
+	});
+
+	it("warns when the worker never ticked, though there is no account to name", () => {
+		const run = runWorkerCheck([status([], { workerId: null })]);
+
+		expect(run.status).toBe(0);
+		expect(lastLines(run.output)).toContain("has not started");
+	});
+
+	it("says the worker is switched off as a plain notice, at once", () => {
+		const run = runWorkerCheck([
+			status([lane("u1", { workerId: OLD_WORKER })], {
+				workerEnabled: false,
+				workerId: null,
+			}),
+		]);
+
+		expect(run.status).toBe(0);
+		expect(run.argv).toHaveLength(1);
+		expect(run.output).toContain("switched off");
+		expect(run.output).not.toContain("NOT");
+		expect(run.output).not.toContain("⚠");
+		expect(lastLines(run.output).trim()).toBe("");
+	});
+
+	it.each([
+		["404", { code: 404, body: "Not found" }],
+		["a redirect to the sign-in", { code: 303, body: "" }],
+		[
+			"the sign-in refusal an older release gives a path it does not know",
+			{ code: 401, body: '{"error":"x","code":"session_expired"}' },
+		],
+	])("skips with a note on %s", (_name, answer) => {
+		const run = runWorkerCheck([answer]);
+
+		expect(run.status).toBe(0);
+		expect(run.argv).toHaveLength(1);
+		expect(run.output).toContain("no worker status");
+		expect(run.output).not.toContain("⚠⚠⚠");
+		expect(lastLines(run.output).trim()).toBe("");
+	});
+
+	it.each([
+		["unset", null],
+		["empty", ""],
+	])("skips with a note when the signing key is %s", (_state, key) => {
+		const run = runWorkerCheck([status([])], { key });
+
+		expect(run.status).toBe(0);
+		expect(run.argv).toEqual([]);
+		expect(run.output).toContain("ALFYAI_API_SIGNING_KEY");
+		expect(lastLines(run.output).trim()).toBe("");
+	});
+
+	it.each([
+		["unreachable", UNREACHABLE, "did not answer"],
+		["a server error", { code: 503, body: "" }, "HTTP 503"],
+		["not JSON", { code: 200, body: "<html>no</html>" }, "cannot be read"],
+		["the wrong shape", { code: 200, body: '{"lanes":3}' }, "cannot be read"],
+		[
+			"a refused key",
+			{ code: 401, body: '{"error":"Unauthorized"}' },
+			"refused",
+		],
+	])("warns, last, when the answer is %s", (_name, answer, words) => {
+		const run = runWorkerCheck([answer]);
+
+		expect(run.status).toBe(0);
+		expect(lastLines(run.output)).toContain(words);
+		expect(run.output).not.toContain(SIGNING_KEY);
+		expect(run.output).not.toContain("is back");
+	});
+
+	it("survives a host where node fails", () => {
+		const run = runWorkerCheck([status([lane("u1")])], {
+			lines: ["node() { return 127; }"],
+		});
+
+		expect(run.status).toBe(0);
+		expect(lastLines(run.output)).toContain("cannot be read");
+	});
+});
+
+/** Everything from step 10b to the end of the script, as it runs. */
+function workerCheckTailOf(script: string): {
+	check: string;
+	end: string;
+} {
+	const heading = script.indexOf("10b. Checking that the Memory worker");
+	const prune = script.indexOf("11. Pruning old releases");
+	const warnings = script.lastIndexOf("print_deploy_warnings");
+	if (heading === -1 || prune === -1) throw new Error("step 10b not found");
+	return {
+		check: script.slice(
+			script.lastIndexOf("\n", heading) + 1,
+			script.lastIndexOf("\n", prune) + 1,
+		),
+		end: script.slice(warnings),
+	};
+}
+
+describe.each([
+	["scripts/deploy.sh", deployScript],
+	["scripts/deploy-dev.sh", deployDevScript],
+])("%s step 10b (Memory worker check)", (_label, script) => {
+	it("runs after the health check has passed and before the prune", () => {
+		const passed = script.indexOf("Health check passed");
+		const check = script.indexOf("verify_memory_workers ");
+		const prune = script.indexOf('prune_old_releases "$RELEASES_DIR"');
+
+		expect(check).toBeGreaterThan(passed);
+		expect(prune).toBeGreaterThan(check);
+		expect(script).toContain(
+			'verify_memory_workers "$HEALTH_PORT" "$RELEASE_SHA"',
+		);
+	});
+
+	it("never restarts, rolls back or exits because of it", () => {
+		const { check, end } = workerCheckTailOf(script);
+		for (const part of [check, end]) {
+			expect(part).not.toContain("restart_service");
+			expect(part).not.toContain("mv -Tf");
+			expect(part).not.toMatch(/\bexit\b/);
+		}
+	});
+
+	it("prints the worker warning last, and exits 0 when the check itself fails", () => {
+		const { check, end } = workerCheckTailOf(script);
+		const run = spawnSync(
+			"bash",
+			[
+				"-c",
+				[
+					"set -e",
+					"YELLOW=''; NC=''; RED=''",
+					"HEALTH_PORT=3001; RELEASE_SHA=abc",
+					"verify_memory_workers() { false; echo ran; return 1; }",
+					"print_deploy_warnings() { echo summary; }",
+					"print_memory_worker_warnings() { echo worker-warning; }",
+					check,
+					end,
+				].join("\n"),
+			],
+			{ encoding: "utf8", env: { PATH: process.env.PATH ?? "" } },
+		);
+
+		expect(run.status).toBe(0);
+		expect(run.stdout.trim().split("\n").at(-1)).toBe("worker-warning");
+		expect(run.stdout.indexOf("summary")).toBeLessThan(
+			run.stdout.indexOf("worker-warning"),
+		);
+	});
+
+	it("skips with a note, exit 0, when the release's helper predates the check (a rollback)", () => {
+		const { check, end } = workerCheckTailOf(script);
+		const run = spawnSync(
+			"bash",
+			[
+				"-c",
+				[
+					"set -e",
+					"YELLOW=''; NC=''; RED=''",
+					"HEALTH_PORT=3001; RELEASE_SHA=abc",
+					"print_deploy_warnings() { :; }",
+					check,
+					end,
+				].join("\n"),
+			],
+			{ encoding: "utf8", env: { PATH: process.env.PATH ?? "" } },
+		);
+
+		expect(run.status).toBe(0);
+		expect(run.stdout).toContain("skipping the Memory worker check");
+		expect(run.stderr).toBe("");
+	});
+});
+
+// The route the check reads must be reachable without a session cookie.
+describe("the Memory worker status route", () => {
+	it("is on the public list of hooks.server.ts, like the drain route", () => {
+		const hooks = readFileSync(
+			resolve(__dirname, "../src/hooks.server.ts"),
+			"utf8",
+		);
+		expect(hooks).toContain('"/api/admin/memory-workers",');
+	});
+});
+
+describe.each([
+	["scripts/deploy.sh", deployScript],
+	["scripts/deploy-dev.sh", deployDevScript],
+])("%s when a drain cannot be undone", (_label, script) => {
+	/** Step 7b and a failure after it; the POST that undoes the drain fails. */
+	function runStuckDrain(healthBody: string): {
+		status: number;
+		output: string;
+	} {
+		const harness = [
+			"set -e",
+			"YELLOW=''; GREEN=''; RED=''; NC=''",
+			"HEALTH_PORT=3001; SERVICE_NAME=test.service",
+			`ALFYAI_API_SIGNING_KEY=${SIGNING_KEY}`,
+			"DRAIN_TIMEOUT_SECONDS=0",
+			"sleep() { SECONDS=$((SECONDS + $1)); }",
+			"curl() {",
+			`  case "$*" in *'"draining":true'*) return 0 ;; *"-X POST"*) return 7 ;; esac`,
+			healthBody === "" ? "  return 7" : `  echo '${healthBody}'`,
+			"}",
+			drainStepOf(script),
+			"false",
+		].join("\n");
+		const result = spawnSync("bash", ["-c", harness], {
+			encoding: "utf8",
+			env: { PATH: process.env.PATH ?? "" },
+		});
+		return {
+			status: result.status ?? -1,
+			output: `${result.stdout ?? ""}${result.stderr ?? ""}`,
+		};
+	}
+
+	it.each([
+		["the app still says it drains", DRAINING_BODY],
+		["the app does not answer", ""],
+	])("says so as the last lines, with what to do, when %s", (_name, body) => {
+		const run = runStuckDrain(body);
+
+		// The deploy still fails for the reason it failed.
+		expect(run.status).toBe(1);
+		const tail = run.output.trim().split("\n").slice(-4).join("\n");
+		expect(tail).toContain("THE DRAIN MAY STILL BE ON");
+		expect(tail).toContain("new messages");
+		expect(tail).toContain("Memory");
+		expect(tail).toContain("systemctl restart test.service");
+		expect(run.output).not.toContain(SIGNING_KEY);
+	});
+
+	it("says nothing when the app answers that it is not draining", () => {
+		const run = runStuckDrain(UNDRAINED_BODY);
+
+		expect(run.status).toBe(1);
+		expect(run.output).not.toContain("DRAIN MAY STILL BE ON");
+	});
+});
