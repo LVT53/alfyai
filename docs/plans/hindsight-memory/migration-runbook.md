@@ -139,7 +139,7 @@ Retain permitted legacy data for at most the 30-day rollback window recorded at 
 
 ## New-account rollout
 
-`HINDSIGHT_NEW_ACCOUNTS_ENABLED` defaults false and is separate from worker pause. With an authorized rollout configuration, only genuine new account creation receives native authority and an opaque tenant/known interval atomically. Existing accounts are unchanged. A missing/offline native service leaves the new account native and unavailable/pending; account creation itself performs no network request and never silently falls back to legacy. Use the normal application environment/configuration when invoking the CLI; it does not choose an implicit database or grant historical permission.
+`HINDSIGHT_NEW_ACCOUNTS_ENABLED` defaults true (Memory part 5; it defaulted false before) and is separate from worker pause. Only genuine new account creation receives native authority and an opaque tenant/known interval atomically; an explicit `false` pauses that. Existing accounts are unchanged. A missing/offline native service leaves the new account native and unavailable/pending; account creation itself performs no network request and never silently falls back to legacy. Use the normal application environment/configuration when invoking the CLI; it does not choose an implicit database or grant historical permission.
 
 ## Owner-approved review of a held cohort
 

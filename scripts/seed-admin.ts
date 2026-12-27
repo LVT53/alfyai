@@ -21,8 +21,15 @@ if (!existsSync(dbDir)) mkdirSync(dbDir, { recursive: true });
 
 import bcrypt from "bcryptjs";
 import { eq } from "drizzle-orm";
-import { db } from "$lib/server/db/index";
-import { users } from "$lib/server/db/schema";
+
+// Application modules are imported here, not statically: a static import is
+// evaluated before the lines above run, so the app would read its settings
+// without `.env` and open its database before the directory exists.
+const { db } = await import("$lib/server/db/index");
+const { users } = await import("$lib/server/db/schema");
+const { initializeNewMemoryAccount } = await import(
+	"$lib/server/services/memory-profile/migration"
+);
 
 async function main() {
 	execSync("npm run db:prepare", { stdio: "inherit" });
@@ -73,7 +80,11 @@ async function main() {
 	}
 
 	const id = randomUUID();
-	await db.insert(users).values({ id, email, name, passwordHash, role });
+	// The account and its Memory start together, as in createManagedUser.
+	db.transaction((tx) => {
+		tx.insert(users).values({ id, email, name, passwordHash, role }).run();
+		initializeNewMemoryAccount(tx, id);
+	});
 	console.log(`✓ Created ${role} user: ${email} (id: ${id})`);
 }
 

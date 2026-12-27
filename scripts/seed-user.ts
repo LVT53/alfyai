@@ -28,9 +28,15 @@ if (!existsSync(dbDir)) {
 }
 
 import bcrypt from "bcryptjs";
-// Import our application modules (now safe - env vars are already set and directory exists)
-import { db } from "$lib/server/db/index";
-import { users } from "$lib/server/db/schema";
+
+// Application modules are imported here, not statically: a static import is
+// evaluated before the lines above run, so the app would read its settings
+// without `.env` and open its database before the directory exists.
+const { db } = await import("$lib/server/db/index");
+const { users } = await import("$lib/server/db/schema");
+const { initializeNewMemoryAccount } = await import(
+	"$lib/server/services/memory-profile/migration"
+);
 
 async function main() {
 	const args = process.argv.slice(2);
@@ -54,11 +60,10 @@ async function main() {
 	const passwordHash = bcrypt.hashSync(password, 10);
 
 	try {
-		await db.insert(users).values({
-			id,
-			email,
-			name,
-			passwordHash,
+		// The account and its Memory start together, as in createManagedUser.
+		db.transaction((tx) => {
+			tx.insert(users).values({ id, email, name, passwordHash }).run();
+			initializeNewMemoryAccount(tx, id);
 		});
 		console.log(`User created: ${email} (id: ${id})`);
 	} catch (err: unknown) {

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, isNull, lte, ne, or, sql } from "drizzle-orm";
 import type { HistoryImportStatus } from "$lib/memory-types";
+import { getConfig } from "$lib/server/config-store";
 import { db } from "$lib/server/db";
 import {
 	conversations,
@@ -29,8 +30,16 @@ function accountFor(userId: string) {
 		.where(eq(users.id, userId))
 		.get();
 	if (!user) throw new Error("memory_account_unavailable");
+	// The column still defaults to the retired `legacy`, so a row made here says
+	// which authority it has: native, unless new accounts are paused.
 	db.insert(memoryAccounts)
-		.values({ userId, tenantId: randomUUID() })
+		.values({
+			userId,
+			tenantId: randomUUID(),
+			authority: getConfig().hindsightNewAccountsEnabled
+				? "hindsight"
+				: "legacy",
+		})
 		.onConflictDoNothing()
 		.run();
 	const account = db
