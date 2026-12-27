@@ -8,6 +8,12 @@
 // another chat proves that Hindsight, and the model behind it, worked after it.
 // Hindsight is one engine for everybody: any account's chat will do. That it
 // answers a request proves nothing, since it answers without its model.
+//
+// "Was it sent?" is two questions, and `nativeSubmitted` answers only the first:
+// is a retain of it on its way or done? A chat to be sent again reads no, though
+// it was sent before. "May Hindsight hold anything of it?" is no only after a
+// DELETE that went through, or when nothing was ever sent (`neverHeld`); whoever
+// deletes does not ask, and deletes.
 
 import {
 	and,
@@ -16,6 +22,7 @@ import {
 	gte,
 	inArray,
 	isNotNull,
+	lte,
 	ne,
 	or,
 	sql,
@@ -28,6 +35,7 @@ import {
 } from "$lib/server/db/schema";
 import type { Tx } from "../jobs/types";
 import { deliveryRetryStateOf, WORKER_LOST } from "./delivery-policy";
+import { RETAIN_RESENT_FROM } from "./revisions";
 
 /**
  * Whether a job ended for a reason outside itself, as far as its code tells:
@@ -37,15 +45,52 @@ export function failedOutside(code: string | null): boolean {
 	return !!code && (code.startsWith("native_") || code === WORKER_LOST);
 }
 
+/** Its retain ended badly with facts in Hindsight: every later try ends at once. */
+export const RETAIN_LEFT_FACTS = "native_retain_left_facts";
+
+/**
+ * Whether the chat was really sent since its delivery was last reopened, or its
+ * facts are there and only the rest was left. A run that met an outage before it
+ * sent, or that only heard how an earlier operation had ended, says nothing
+ * about the chat.
+ */
+export function sentSinceReopened(
+	job: Pick<typeof memoryDeliveryJobs.$inferSelect, "errorCode" | "retryState">,
+	chat: Pick<
+		typeof memorySourceRevisions.$inferSelect,
+		"nativeSubmitted" | "nativeAcknowledged" | "nativeOperationId"
+	>,
+	/** What its context has as `RETAIN_RESENT_FROM`. */
+	resentFrom: unknown,
+): boolean {
+	const { reopened } = deliveryRetryStateOf(job.retryState);
+	return (
+		!reopened ||
+		chat.nativeAcknowledged ||
+		job.errorCode === RETAIN_LEFT_FACTS ||
+		// Set aside since, it has another id again.
+		chat.nativeOperationId !== reopened.operationId ||
+		// Hindsight did not know the operation, so it was sent under the same id.
+		(chat.nativeSubmitted && resentFrom === chat.nativeOperationId) ||
+		(chat.nativeSubmitted && !reopened.sent)
+	);
+}
+
 /** How many of the latest learned chats are looked at. */
 const LATEST = 10;
 
-/** The chats learned last with something in them: when each run began and ended, epoch ms. */
+/**
+ * The chats learned last with something in them, by a run that sent them: when
+ * each run began and ended, epoch ms. One whose facts were there already can be
+ * published without the model. A time still to come is a clock that was wrong.
+ */
 function lastLearned(tx: Tx) {
+	const now = Date.now();
+	const state = memoryDeliveryJobs.retryState;
 	return tx
 		.select({
-			state: memoryDeliveryJobs.retryState,
-			startedAt: memoryDeliveryAttempts.createdAt,
+			state,
+			startedAt: memoryDeliveryJobs.startedAt,
 			endedAt: memoryDeliveryJobs.completedAt,
 		})
 		.from(memoryDeliveryJobs)
@@ -53,14 +98,14 @@ function lastLearned(tx: Tx) {
 			memorySourceRevisions,
 			eq(memorySourceRevisions.id, memoryDeliveryJobs.sourceId),
 		)
-		.innerJoin(
-			memoryDeliveryAttempts,
-			eq(memoryDeliveryAttempts.id, memoryDeliveryJobs.currentAttemptId),
-		)
 		.where(
 			and(
 				eq(memoryDeliveryJobs.kind, "source"),
 				eq(memoryDeliveryJobs.status, "succeeded"),
+				lte(memoryDeliveryJobs.completedAt, new Date(now)),
+				sql`NOT coalesce(CASE WHEN json_valid(${state}) THEN
+					json_extract(${state}, '$.reopened.sent') = 1
+					AND json_extract(${state}, '$.reopened.operationId') = ${memorySourceRevisions.nativeOperationId} END, 0)`,
 				// A chat that left nothing may never have reached the model.
 				ne(memorySourceRevisions.acknowledgedFactsJson, "[]"),
 			),
@@ -69,14 +114,13 @@ function lastLearned(tx: Tx) {
 		.limit(LATEST)
 		.all()
 		.map(({ state, startedAt, endedAt }) => ({
-			// A run is everything since the job's last failure or reopening, so its
-			// waits on Hindsight belong to it.
-			beganAt: Math.min(
-				startedAt.getTime(),
-				deliveryRetryStateOf(state).firstWaitAt ?? Number.POSITIVE_INFINITY,
-			),
+			// A run is everything since the job was first claimed, or reopened: it
+			// may have sent the chat at any time in between.
+			beganAt:
+				deliveryRetryStateOf(state).reopened?.at ?? startedAt?.getTime() ?? 0,
 			endedAt: endedAt?.getTime() ?? 0,
-		}));
+		}))
+		.filter(({ beganAt }) => beganAt <= now);
 }
 
 /**
@@ -159,13 +203,15 @@ export function hindsightAwayDuringTries(
 
 /**
  * Whether nothing of this bank can be in Hindsight: nothing was published, and no
- * chat of it was sent. Only then does a bank Hindsight does not know mean that
- * nothing is there; one that may have held something and is gone is an error.
+ * chat of it was ever sent, one that is to be sent again included. Only then does
+ * a bank Hindsight does not know mean that nothing is there; one that may have
+ * held something and is gone is an error.
  */
 export function neverHeld(
 	tx: Tx,
 	bank: Pick<typeof memoryBanks.$inferSelect, "id" | "generation">,
 ): boolean {
+	const { context } = memorySourceRevisions;
 	return (
 		!bank.generation &&
 		!tx
@@ -178,6 +224,8 @@ export function neverHeld(
 						eq(memorySourceRevisions.nativeSubmitted, true),
 						eq(memorySourceRevisions.nativeAcknowledged, true),
 						isNotNull(memorySourceRevisions.acceptedGeneration),
+						sql`CASE WHEN json_valid(${context}) THEN
+							json_type(${context}, ${`$.${RETAIN_RESENT_FROM}`}) IS NOT NULL END`,
 					),
 				),
 			)

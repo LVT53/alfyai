@@ -54,6 +54,16 @@ export async function repairableAccount(h: EngineHarness) {
 	const bank = rev.ensureMemoryBank(h.userId, { kind: "personal" });
 	db.update(s.memoryAccounts).set({ authority: "hindsight" }).run();
 
+	// SQL's own clock follows the faked one: a column's default is written by it.
+	const { sqlite } = await import("$lib/server/db");
+	sqlite.function("unixepoch", { varargs: true }, (...args: unknown[]) =>
+		Math.floor(
+			(args.length && args[0] !== "now"
+				? Date.parse(String(args[0]))
+				: Date.now()) / 1000,
+		),
+	);
+
 	/** The banks of projects; every other one is somebody's personal bank. */
 	const projects = {
 		has: (bankId: string) =>
@@ -66,6 +76,8 @@ export async function repairableAccount(h: EngineHarness) {
 	};
 	const hindsight = {
 		facts: [] as Fact[],
+		/** What it was sent, by document, until its DELETE: also when it found no fact, or failed. */
+		documents: new Map<string, { bankId: string; text: string }>(),
 		observations: [] as Observation[],
 		operations: new Map([["rebuild", "completed"]]),
 		/** Every retain that reached Hindsight, in order. */
@@ -82,6 +94,13 @@ export async function repairableAccount(h: EngineHarness) {
 		missing: new Set<string>(),
 		/** It answers, takes the work and never gets to it: its model is away. */
 		hang: false,
+		/** It ends every new retain at once like this, its facts written first or not. */
+		endsRetains: null as null | {
+			as: "failed" | "cancelled";
+			withFacts?: boolean;
+		},
+		/** A delete leaves the observations its facts were merged into. */
+		keepsMerged: false,
 		/** How long until it ends such work as failed; 0: never. */
 		givesUpAfterMs: 0,
 		/** What it took meanwhile; a consolidation has no document. */
@@ -151,6 +170,8 @@ export async function repairableAccount(h: EngineHarness) {
 		if (init?.method === "DELETE" && path.endsWith(`/${bankId}`)) {
 			hindsight.facts = hindsight.facts.filter((f) => f.bankId !== bankId);
 			observe(bankId);
+			for (const [id, document] of hindsight.documents)
+				if (document.bankId === bankId) hindsight.documents.delete(id);
 			hindsight.missing.add(bankId);
 			return {};
 		}
@@ -159,7 +180,8 @@ export async function repairableAccount(h: EngineHarness) {
 			await hindsight.on["-delete"]?.();
 			hindsight.deleted.push(document);
 			hindsight.facts = hindsight.facts.filter((f) => f.document !== document);
-			observe(bankId);
+			hindsight.documents.delete(document);
+			if (!hindsight.keepsMerged) observe(bankId);
 			hindsight.busyLooks = hindsight.busyAfterDelete;
 			await hindsight.on["+delete"]?.();
 			return {};
@@ -173,7 +195,16 @@ export async function repairableAccount(h: EngineHarness) {
 			});
 			// Hindsight answers an id it knows with that old operation.
 			if (!hindsight.operations.has(body.operation_id)) {
-				if (hindsight.hang) {
+				hindsight.documents.set(item.document_id, {
+					bankId,
+					text: item.content,
+				});
+				const { endsRetains } = hindsight;
+				if (endsRetains) {
+					hindsight.operations.set(body.operation_id, endsRetains.as);
+					if (endsRetains.withFacts)
+						learn(bankId, item.document_id, item.content);
+				} else if (hindsight.hang) {
 					hindsight.operations.set(body.operation_id, "pending");
 					hindsight.taken.push({
 						operationId: body.operation_id,
@@ -323,6 +354,12 @@ export async function repairableAccount(h: EngineHarness) {
 		},
 	);
 
+	const epochOf = (bankId: string) =>
+		db
+			.select({ epoch: s.memoryBanks.epoch })
+			.from(s.memoryBanks)
+			.where(eq(s.memoryBanks.id, bankId))
+			.get()?.epoch ?? 0;
 	/** A chat of the bank with its delivery queued. */
 	async function say(
 		text: string,
@@ -335,10 +372,12 @@ export async function repairableAccount(h: EngineHarness) {
 		} = {},
 	) {
 		const userId = options.userId ?? h.userId;
+		const bankId = options.bankId ?? bank.id;
+		const epoch = epochOf(bankId);
 		const source = rev.recordMemorySource({
 			userId,
-			bankId: options.bankId ?? bank.id,
-			epoch: 0,
+			bankId,
+			epoch,
 			eventId: `event-${text}`,
 			lineageId: `message-${text}`,
 			text,
@@ -347,8 +386,8 @@ export async function repairableAccount(h: EngineHarness) {
 		});
 		const { row } = await jobs.enqueueMemoryDelivery({
 			userId,
-			bankId: source.bankId,
-			epoch: 0,
+			bankId,
+			epoch,
 			kind: "source",
 			sourceId: source.id,
 			requestId: `source:${source.id}`,
@@ -444,7 +483,7 @@ export async function repairableAccount(h: EngineHarness) {
 				{
 					userId: h.userId,
 					bankId: source(chat.id)?.bankId ?? "",
-					epoch: 0,
+					epoch: source(chat.id)?.epoch ?? 0,
 					kind: "source_cleanup" as const,
 					sourceId: chat.id,
 					requestId: `source-cleanup:${chat.id}`,
@@ -512,6 +551,7 @@ export async function repairableAccount(h: EngineHarness) {
 		withdraw,
 		cleanupOf,
 		neighbour,
+		pub,
 		db,
 		s,
 		rev,

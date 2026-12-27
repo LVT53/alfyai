@@ -24,7 +24,11 @@ import {
 } from "./contracts";
 import { memoryResendTransitions } from "./curation-lineage";
 import { errorClass, memoryDeliveryFailure } from "./delivery-errors";
-import { countedDeliveryAttempt, type NativeWaitKind } from "./delivery-policy";
+import {
+	countedDeliveryAttempt,
+	deliveryRetryStateOf,
+	type NativeWaitKind,
+} from "./delivery-policy";
 import { runDependencyRepair } from "./dependency-repair";
 import { RESEND_STANDS_ALONE, resendStandsAlone } from "./edited-resend";
 import {
@@ -65,6 +69,7 @@ import {
 	assertMemorySourceCurrent,
 	isEditResendWithdrawal,
 	RETAIN_ENDED,
+	RETAIN_RESENT_FROM,
 	RETAIN_RESUBMITTED_FROM,
 	resolveMemorySourceContext,
 	retainEndRecorded,
@@ -654,22 +659,23 @@ export async function runMemoryDelivery(
 				await ctx.succeed();
 				return;
 			}
-			if (source.nativeSubmitted) {
-				if (
-					!source.nativeAcknowledged &&
-					source.nativeOperationId &&
-					!retainEndRecorded(source)
-				)
-					await settle(
-						client,
-						[source.nativeOperationId],
-						ctx.signal,
-						true,
-						"retain",
-					);
-				await drainNative(client, ctx.signal);
-				await client.deleteDocument(source.id);
-			}
+			if (
+				source.nativeSubmitted &&
+				!source.nativeAcknowledged &&
+				source.nativeOperationId &&
+				!retainEndRecorded(source)
+			)
+				await settle(
+					client,
+					[source.nativeOperationId],
+					ctx.signal,
+					true,
+					"retain",
+				);
+			await drainNative(client, ctx.signal);
+			// Whatever its row says: one to be sent again was sent before, and
+			// Hindsight keeps a document it found no fact in.
+			await client.deleteDocument(source.id);
 			// The withdrawn chat is out of Hindsight. Its repair waits while
 			// another chat is in flight (a DELETE of a missing document is a
 			// no-op, so the retry deletes again harmlessly), and never writes into
@@ -679,7 +685,15 @@ export async function runMemoryDelivery(
 				.chats.filter((chat) => chat.live);
 			if (liveChats.length) throw unpublishedChatsError(liveChats, "wait");
 			const memories = await captureSettledNative(client, ctx.signal);
-			if (memories.some((f) => f.document_id === source.id))
+			// An observation resting on a fact that is gone may still say it.
+			const held = new Set(memories.map((f) => f.id));
+			if (
+				memories.some(
+					(f) =>
+						f.document_id === source.id ||
+						f.source_memory_ids?.some((id) => !held.has(id)),
+				)
+			)
 				throw new NativeMemoryError("memory_cleanup_incomplete", true);
 			assertNoUnpublishedChatFacts(row, bank, [], memories);
 			const { checkDeletedSourceRepair, replaySourceCuration } = await import(
@@ -1009,19 +1023,22 @@ export async function runMemoryDelivery(
 				unchanged,
 				accepted,
 			);
-			if (source.nativeSubmitted) {
-				// An ended retain is never sent again and its end is known.
-				if (!source.nativeAcknowledged && !retainEndRecorded(source))
-					await settle(
-						client,
-						[source.nativeOperationId],
-						ctx.signal,
-						true,
-						"retain",
-					);
-				db.transaction((tx) => assertDelivery(tx, row));
-				await client.deleteDocument(source.id);
-			}
+			// An ended retain is never sent again and its end is known.
+			if (
+				source.nativeSubmitted &&
+				!source.nativeAcknowledged &&
+				!retainEndRecorded(source)
+			)
+				await settle(
+					client,
+					[source.nativeOperationId],
+					ctx.signal,
+					true,
+					"retain",
+				);
+			db.transaction((tx) => assertDelivery(tx, row));
+			// Also when its row says it was not sent: it may have been, before.
+			await client.deleteDocument(source.id);
 			const memories = await captureSettledNative(client, ctx.signal);
 			if (memories.some((fact) => fact.document_id === source.id))
 				throw new NativeMemoryError("memory_cleanup_incomplete", true);
@@ -1110,7 +1127,7 @@ export async function runMemoryDelivery(
 		if (standsAlone && !source.nativeSubmitted)
 			// A withdrawn version nobody accepted: Hindsight would merge it with this one.
 			for (const previous of delivery.transitions)
-				if (previous.nativeSubmitted) await client.deleteDocument(previous.id);
+				await client.deleteDocument(previous.id);
 		// A retain an earlier attempt saw finish is never sent or asked about again.
 		// A job requeued while it waits on Hindsight comes back here, and Hindsight
 		// forgets an operation's receipt in time: a POST of the same ID then would
@@ -1214,10 +1231,14 @@ export async function runMemoryDelivery(
 			 * Records the retain's terminal end on the revision (S2), fenced, and
 			 * gives back the error the delivery fails with.
 			 */
-			const endRetain = async (
-				operationId: string,
-				reason: RetainEndReason,
-			) => {
+			const endRetain = async (operationId: string, ended: RetainEndReason) => {
+				// However it ended, it may have written facts first: the one end after
+				// which the chat is not simply sent again.
+				const reason = (await client.list()).some(
+					(fact) => fact.document_id === source.id,
+				)
+					? "facts_left_behind"
+					: ended;
 				await ctx.write((tx) => {
 					const current = assertDelivery(tx, row).source;
 					tx.update(memorySourceRevisions)
@@ -1274,6 +1295,25 @@ export async function runMemoryDelivery(
 			// under its own ID; one still running is waited for.
 			ctx.signal.throwIfAborted();
 			const earlier = sent ? await operationStatus(client, sent) : null;
+			if (
+				sent &&
+				deliveryRetryStateOf(row.retryState).reopened &&
+				![...ENDED, "pending", "processing"].includes(earlier ?? "") &&
+				!(await ctx.write((tx) => {
+					const current = assertDelivery(tx, row).source;
+					// For whoever counts the chat's tries: this one sends it.
+					tx.update(memorySourceRevisions)
+						.set({
+							context: JSON.stringify({
+								...parseJsonRecord(current.context),
+								[RETAIN_RESENT_FROM]: sent,
+							}),
+						})
+						.where(eq(memorySourceRevisions.id, current.id))
+						.run();
+				}))
+			)
+				return;
 			let outcome: RetainOutcome =
 				earlier === "completed" ||
 				earlier === "failed" ||
