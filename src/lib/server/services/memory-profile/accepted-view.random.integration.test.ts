@@ -70,6 +70,8 @@ function oracle({ valuesIn, answers, payloads, things }: Account) {
 	/** Values nobody can tell: the judge was vague, or a wording hid them. */
 	const unsure = new Set<string>();
 	const seen = new Set<string>();
+	/** What the app said it learned, also where no entry of Hindsight says it yet. */
+	const taken = new Set<string>();
 	/** In a message that is gone while nobody withdrew it yet. */
 	const vanished = new Set<string>();
 	/** What the last page's entries rested on: one set for each it may have been. */
@@ -117,7 +119,9 @@ function oracle({ valuesIn, answers, payloads, things }: Account) {
 		);
 		for (const answer of last.values()) {
 			if (answer.about !== "newer" || !answer.replaces) continue;
-			const learned = valuesIn(answer.said).some((value) => seen.has(value));
+			const learned = valuesIn(answer.said).some(
+				(value) => seen.has(value) || taken.has(value),
+			);
 			for (const edit of standing()) {
 				if (
 					answers.lastIndexOf(answer) < edit.asked ||
@@ -199,6 +203,7 @@ function oracle({ valuesIn, answers, payloads, things }: Account) {
 		},
 		/** An older chat Hindsight joined with an Edit is judged before it is shown. */
 		learned: (said: string[], at: number, joined: Array<Set<string>>) => {
+			for (const value of said) taken.add(value);
 			for (const edit of standing())
 				if (at < edit.at)
 					for (const value of said)
@@ -217,6 +222,8 @@ function oracle({ valuesIn, answers, payloads, things }: Account) {
 								`"${value}" was judged beside "${edit.text}"`,
 							).toBe(true);
 		},
+		/** A note the person was told is saved. */
+		saved: (value: string) => void taken.add(value),
 		/** A note the person was told is not saved. */
 		refuse: (value: string) => lose([value], "refused"),
 		remove: (values: string[], unsaid: string[]) => {
@@ -501,6 +508,7 @@ async function history(seed: number) {
 			const { status, retryable } = actions.getMemoryOperation(h.userId, {
 				id,
 			});
+			if (status === "applied") person.saved(value);
 			if (status === "failed" && !retryable) person.refuse(value);
 		}
 		for (const edit of person.edits)
