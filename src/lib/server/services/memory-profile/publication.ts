@@ -11,98 +11,65 @@ import {
 	memorySourceRevisions,
 } from "$lib/server/db/schema";
 import type { Tx } from "../jobs/types";
+import {
+	type AcceptedFact,
+	type AcknowledgedFact,
+	acceptedFacts,
+	admittedNativeFacts,
+	factWords,
+	isKeptRow,
+	isStillTheirs,
+	memoryPresentationFingerprint,
+	memorySupportFingerprint,
+	publishedRowsForGeneration,
+	readAcknowledgedFacts,
+	readStoredFacts,
+} from "./accepted-facts";
 import type { NativeMemory } from "./contracts";
 import { type ActionIntentRecord, parseActionIntent } from "./curation-intent";
+import { isEditResendWithdrawal, repeatsSource } from "./curation-lineage";
 import {
-	isEditResendWithdrawal,
-	memorySaidAt,
-	repeatsSource,
-} from "./curation-lineage";
-import { BANK_BUSY_WAITING, UNPUBLISHED_CHAT_FACTS } from "./delivery-policy";
+	excludedNativeEvidence,
+	type UnpublishedChat,
+	type UnpublishedChatAnswer,
+	unpublishableEvidence,
+	unpublishedChats,
+	unpublishedChatsError,
+	withoutExcludedEvidence,
+} from "./excluded-evidence";
 import { recordNativeFactLabels } from "./fact-labels";
 import { NativeMemoryError } from "./hindsight-client";
 import { parseJsonRecord } from "./internal-json";
 import { splitNativeNotes } from "./presentation";
 import {
-	assertMemoryActionOriginCurrent,
 	assertMemoryBankAccess,
 	assertMemoryBankFence,
-	assertMemoryCurationSourceCurrent,
 	assertMemorySourceCurrent,
 	memoryTextHash,
 } from "./revisions";
 import { parseMemoryItemMetadata } from "./types";
-export interface AcknowledgedFact {
-	id: string;
-	text: string;
-	mentionedAt?: string | null;
-	assertedAtMs?: number;
-}
-type StoredFact = AcknowledgedFact & {
-	/** A display receipt older versions stored beside a fact; nothing reads it. */
-	admittedObservation?: unknown;
-	/** On a published row's facts: publication kept the row (`isKeptRow`). */
-	kept?: true;
-	/**
-	 * On a published row's facts: a newer chat had replaced the Edit this fact
-	 * is from, so the row was shown without a check for that Edit.
-	 */
-	replaced?: true;
-};
 
-function readStoredFacts(json: string): StoredFact[] {
-	const value: unknown = JSON.parse(json);
-	if (
-		!Array.isArray(value) ||
-		value.some(
-			(v) => !v || typeof v.id !== "string" || typeof v.text !== "string",
-		)
-	)
-		throw new Error("memory_source_corrupt");
-	return value;
-}
-
-export function readAcknowledgedFacts(json: string): AcknowledgedFact[] {
-	return readStoredFacts(json).map(
-		({ admittedObservation: _, kept: __, replaced: ___, ...fact }) => fact,
-	);
-}
-
-export function memorySupportFingerprint(facts: AcknowledgedFact[]): string {
-	return memoryTextHash(
-		JSON.stringify(
-			facts
-				.map(({ id, text }) => [id, text])
-				.sort(([a], [b]) => a.localeCompare(b)),
-		),
-	);
-}
-
-export function memoryPresentationFingerprint(
-	text: string,
-	nativeText: string,
-): string {
-	return memoryTextHash(JSON.stringify([text, nativeText]));
-}
-
-export function publishedRowsForGeneration(
-	database: Pick<DatabaseInstance, "select">,
-	bankId: string,
-	epoch: number,
-	generation: string,
-) {
-	return database
-		.select()
-		.from(memoryPublishedRows)
-		.where(
-			and(
-				eq(memoryPublishedRows.bankId, bankId),
-				eq(memoryPublishedRows.epoch, epoch),
-				eq(memoryPublishedRows.generation, generation),
-			),
-		)
-		.all();
-}
+export {
+	type AcknowledgedFact,
+	admittedNativeFacts,
+	entryLastSaidAt,
+	factSaidTimes,
+	isKeptRow,
+	memoryPresentationFingerprint,
+	memorySupportFingerprint,
+	publishedRowsForGeneration,
+	readAcknowledgedFacts,
+} from "./accepted-facts";
+export {
+	excludedNativeEvidence,
+	landedChats,
+	type UnpublishedChat,
+	type UnpublishedChatAnswer,
+	unpublishableEvidence,
+	unpublishedChats,
+	unpublishedChatsError,
+	withoutExcludedEvidence,
+} from "./excluded-evidence";
 
 export function uniquePublishedSupport(
 	rows: Array<typeof memoryPublishedRows.$inferSelect>,
@@ -407,111 +374,6 @@ export function verifiedSourceCleanupSnapshot(
 	};
 }
 
-/**
- * Whether a source may still show its facts in this bank: its chat is there, in
- * the same scope and unchanged. Withdrawing the rest is its own job's work;
- * nothing brings one of its facts back meanwhile.
- */
-function isStillTheirs(
-	tx: Tx,
-	bank: typeof memoryBanks.$inferSelect,
-	source: typeof memorySourceRevisions.$inferSelect,
-) {
-	try {
-		if (source.eventId === `manual:${source.lineageId}`)
-			assertMemoryActionOriginCurrent(tx, bank, source.conversationId);
-		else assertMemoryCurationSourceCurrent(tx, source, bank);
-		return true;
-	} catch {
-		return false;
-	}
-}
-
-export function admittedNativeFacts(
-	userId: string,
-	bankId: string,
-	database: DatabaseInstance | Tx = db,
-	mode: "memory" | "owner-export" = "memory",
-) {
-	return database.transaction((tx) => {
-		const bank = tx
-			.select()
-			.from(memoryBanks)
-			.where(and(eq(memoryBanks.id, bankId), eq(memoryBanks.userId, userId)))
-			.get();
-		if (!bank) return [];
-		assertMemoryBankAccess(tx, userId, bankId, bank.epoch, mode);
-		const revoked = tx
-			.select()
-			.from(memoryRevocations)
-			.where(eq(memoryRevocations.bankId, bankId))
-			.all();
-		return tx
-			.select()
-			.from(memorySourceRevisions)
-			.where(
-				and(
-					eq(memorySourceRevisions.bankId, bankId),
-					eq(memorySourceRevisions.state, "accepted"),
-				),
-			)
-			.all()
-			.flatMap((source) =>
-				revoked.some((r) => r.sourceId === source.id)
-					? []
-					: readAcknowledgedFacts(source.acknowledgedFactsJson)
-							.filter(
-								(f) =>
-									!revoked.some(
-										(r) =>
-											r.nativeFactId === f.id &&
-											(r.nativeTextHash === null ||
-												r.nativeTextHash === memoryTextHash(f.text)),
-									),
-							)
-							.map((f) => ({ ...f, source })),
-			);
-	});
-}
-/**
- * When each admitted fact was last said, in milliseconds: the newest of its
- * sources' dates, where an explicit edit counts as the day it was said again.
- * A fact several sources acknowledge has the newest of them.
- */
-export function factSaidTimes(
-	facts: ReadonlyArray<{
-		id: string;
-		source: { assertedAt: Date; explicitEditAt: Date | null };
-	}>,
-): Map<string, number> {
-	const times = new Map<string, number>();
-	for (const fact of facts) {
-		const said = (
-			fact.source.explicitEditAt ?? fact.source.assertedAt
-		).getTime();
-		const known = times.get(fact.id);
-		if (known === undefined || said > known) times.set(fact.id, said);
-	}
-	return times;
-}
-
-/**
- * When the person last said an entry, as an ISO date: the newest of its
- * facts' times (`factSaidTimes`), null when none of them is admitted. Recall
- * puts it after each entry, and Workspace Search shows it on a memory row, so
- * both give one answer.
- */
-export function entryLastSaidAt(
-	sourceFactIds: readonly string[],
-	saidAt: ReadonlyMap<string, number>,
-): string | null {
-	let newest: number | null = null;
-	for (const id of sourceFactIds) {
-		const said = saidAt.get(id);
-		if (said !== undefined && (newest === null || said > newest)) newest = said;
-	}
-	return newest === null ? null : new Date(newest).toISOString();
-}
 export function prepareNativeSnapshot(memories: NativeMemory[]) {
 	const ids = new Set<string>();
 	for (const memory of memories) {
@@ -564,476 +426,6 @@ function endedActionIds(tx: Tx, actionIds: string[]) {
 	}
 	for (const id of running) ended.delete(id);
 	return ended;
-}
-
-/** The repair steps a delivery's checkpoint records, or none when it records none. */
-function heldRepairSteps(
-	checkpoint: string | null,
-): Array<{ originalId: string; replacementId: string }> {
-	const plan = parseJsonRecord(checkpoint).dependencyRepair;
-	if (!plan || typeof plan !== "object" || !("steps" in plan)) return [];
-	const steps = (plan as { steps: unknown }).steps;
-	return Array.isArray(steps)
-		? steps.filter(
-				(step): step is { originalId: string; replacementId: string } =>
-					typeof step?.originalId === "string" &&
-					typeof step?.replacementId === "string",
-			)
-		: [];
-}
-
-/** The code a source delivery ends with when its own final check refused it. */
-const HELD_SOURCE_REFUSAL = "memory_dependency_check_rejected";
-
-/**
- * What publication leaves out for good instead of waiting on it, so a
- * refused item does not hold the bank's later learning.
- *
- * Every Remove the person asked for that has not applied keeps its
- * exclusion here, whether its job has ended, is queued again or runs, so
- * the exclusion never lapses between a check and a publication; only the
- * Remove's own job (`ownActionId`), which judges its own candidate, sees
- * past it. It covers the facts the Remove revoked, by id whatever their
- * native text is now; the dependents it held for repair (`repair_held`
- * sources and their replacements, whose extraction read the removed chat);
- * and, once its proposal was saved (its native write may have run before the
- * final check refused the result), the facts that shared an observation with
- * the targeted facts (`familyFactIds`) and the facts its proposal changed:
- * Hindsight rebuilt their observations and nobody approved them. A changed
- * resend refused for good leaves out, whatever its job is doing, every fact
- * its edit took away from the chats it carried, as its refusal recorded
- * them (`excludedFactIds`, the owner's privacy-first rule): a retry never
- * writes its proposal again.
- * A source refused for its content (its delivery failed
- * `memory_dependency_check_rejected`, or its changed resend's source edit was
- * refused for good) never published, and its native facts are left out with
- * it. A source still queued or running is not here: it is waited for, as
- * before.
- */
-export function excludedNativeEvidence(
-	tx: Tx,
-	bank: { id: string; userId: string; epoch: number },
-	ownActionId?: string,
-) {
-	const factIds = new Set<string>();
-	const sourceIds = new Set<string>();
-	const removals = tx
-		.select({ id: memoryActions.id, intentJson: memoryActions.intentJson })
-		.from(memoryActions)
-		.where(
-			and(
-				eq(memoryActions.userId, bank.userId),
-				eq(memoryActions.bankId, bank.id),
-				eq(memoryActions.epoch, bank.epoch),
-				eq(memoryActions.kind, "remove"),
-				eq(memoryActions.exclusionAcknowledged, true),
-				sql`coalesce(json_extract(${memoryActions.intentJson}, '$.outcome'), '') <> 'accepted'`,
-			),
-		)
-		.all()
-		.filter(({ id }) => id !== ownActionId);
-	if (removals.length) {
-		for (const revocation of tx
-			.select({ factId: memoryRevocations.nativeFactId })
-			.from(memoryRevocations)
-			.where(
-				and(
-					eq(memoryRevocations.bankId, bank.id),
-					eq(memoryRevocations.epoch, bank.epoch),
-					inArray(
-						memoryRevocations.actionId,
-						removals.map(({ id }) => id),
-					),
-				),
-			)
-			.all())
-			if (revocation.factId) factIds.add(revocation.factId);
-		for (const removal of removals) {
-			const intent = parseActionIntent(removal.intentJson);
-			for (const step of intent.dependencyRepair?.steps ?? []) {
-				sourceIds.add(step.originalId);
-				sourceIds.add(step.replacementId);
-			}
-			if (!intent.proposal) continue;
-			const original = new Map(intent.facts.map(({ id, text }) => [id, text]));
-			for (const id of intent.familyFactIds ?? [...original.keys()])
-				factIds.add(id);
-			for (const fact of intent.proposal)
-				if (original.get(fact.id) !== fact.text) factIds.add(fact.id);
-		}
-	}
-	for (const edit of tx
-		.select({ intentJson: memoryActions.intentJson })
-		.from(memoryActions)
-		.where(
-			and(
-				eq(memoryActions.userId, bank.userId),
-				eq(memoryActions.bankId, bank.id),
-				eq(memoryActions.epoch, bank.epoch),
-				eq(memoryActions.kind, "source_edit"),
-				sql`json_extract(${memoryActions.intentJson}, '$.outcome') = 'rejected'`,
-			),
-		)
-		.all())
-		for (const id of parseActionIntent(edit.intentJson).excludedFactIds ?? [])
-			factIds.add(id);
-	const sources = tx
-		.select({
-			id: memorySourceRevisions.id,
-			status: memoryDeliveryJobs.status,
-			errorCode: memoryDeliveryJobs.errorCode,
-			checkpoint: memoryDeliveryJobs.checkpoint,
-		})
-		.from(memorySourceRevisions)
-		.innerJoin(
-			memoryDeliveryJobs,
-			and(
-				eq(memoryDeliveryJobs.sourceId, memorySourceRevisions.id),
-				eq(memoryDeliveryJobs.kind, "source"),
-			),
-		)
-		.where(
-			and(
-				eq(memorySourceRevisions.userId, bank.userId),
-				eq(memorySourceRevisions.bankId, bank.id),
-				eq(memorySourceRevisions.epoch, bank.epoch),
-				inArray(memorySourceRevisions.state, ["pending", "staged"]),
-			),
-		)
-		.all();
-	const waiting = new Set(
-		sources
-			.filter(({ status }) => status === "queued" || status === "running")
-			.map(({ id }) => id),
-	);
-	// Only a source refused for its content is held: its own final check
-	// refused it, or its changed resend's source edit was refused for good
-	// (`excludeRefusedSourceEdit` records that as the edit's outcome). A
-	// source that failed for another reason (a wait, a hold, a migration step)
-	// may still be recovered and published, and is waited for.
-	const stopped = sources.filter(
-		({ id, status }) =>
-			(status === "failed" || status === "cancelled") && !waiting.has(id),
-	);
-	const refusedEdits = new Set(
-		stopped.length
-			? tx
-					.select({ requestId: memoryActions.requestId })
-					.from(memoryActions)
-					.where(
-						and(
-							eq(memoryActions.userId, bank.userId),
-							eq(memoryActions.bankId, bank.id),
-							eq(memoryActions.epoch, bank.epoch),
-							eq(memoryActions.kind, "source_edit"),
-							inArray(
-								memoryActions.requestId,
-								stopped.map(({ id }) => id),
-							),
-							sql`json_extract(${memoryActions.intentJson}, '$.outcome') = 'rejected'`,
-						),
-					)
-					.all()
-					.map(({ requestId }) => requestId)
-			: [],
-	);
-	for (const { id, status, errorCode, checkpoint } of stopped) {
-		if (
-			!(status === "failed" && errorCode === HELD_SOURCE_REFUSAL) &&
-			!refusedEdits.has(id)
-		)
-			continue;
-		sourceIds.add(id);
-		// The later messages its own dependency repair held, and their
-		// replacements: their extraction read the refused resend.
-		for (const step of heldRepairSteps(checkpoint)) {
-			sourceIds.add(step.originalId);
-			sourceIds.add(step.replacementId);
-		}
-	}
-	return { factIds, sourceIds };
-}
-
-/**
- * What a publication leaves out (`excludedNativeEvidence`), and with it every
- * withdrawn chat whose document Hindsight still holds. Its own cleanup deletes
- * it, but can come after another chat's delivery: failing that delivery for
- * good left its facts unpublished in Hindsight, which then ended the cleanup,
- * each blocking the other. What Hindsight merged with a withdrawn fact stays
- * out too, until a publication after the cleanup.
- */
-export function unpublishableEvidence(
-	tx: Tx,
-	bank: { id: string; userId: string; epoch: number },
-	ownActionId?: string,
-) {
-	const { factIds, sourceIds } = excludedNativeEvidence(tx, bank, ownActionId);
-	for (const { id } of tx
-		.select({ id: memorySourceRevisions.id })
-		.from(memorySourceRevisions)
-		.where(
-			and(
-				eq(memorySourceRevisions.userId, bank.userId),
-				eq(memorySourceRevisions.bankId, bank.id),
-				eq(memorySourceRevisions.epoch, bank.epoch),
-				eq(memorySourceRevisions.state, "revoked"),
-				eq(memorySourceRevisions.nativeSubmitted, true),
-			),
-		)
-		.all())
-		sourceIds.add(id);
-	return { factIds, sourceIds };
-}
-
-/**
- * Hindsight's snapshot without the excluded raw facts and without every
- * observation that rests on one of them, even in part: an observation is the
- * smallest thing publication shows.
- */
-export function withoutExcludedEvidence(
-	memories: NativeMemory[],
-	excluded: {
-		factIds: ReadonlySet<string>;
-		sourceIds: ReadonlySet<string>;
-	},
-) {
-	if (!excluded.factIds.size && !excluded.sourceIds.size) return memories;
-	const dropped = new Set(excluded.factIds);
-	for (const memory of memories)
-		if (
-			memory.fact_type !== "observation" &&
-			memory.document_id &&
-			excluded.sourceIds.has(memory.document_id)
-		)
-			dropped.add(memory.id);
-	return memories.filter((memory) =>
-		memory.fact_type === "observation"
-			? !(memory.source_memory_ids ?? []).some((id) => dropped.has(id))
-			: !dropped.has(memory.id),
-	);
-}
-
-/**
- * A writer of the bank whose facts Hindsight may hold unpublished
- * (`unpublishedChats`): a chat, a person's note or a repair's replacement.
- */
-export interface UnpublishedChat {
-	/** Its source revision, which is also its document in Hindsight. */
-	id: string;
-	kind: "chat" | "note" | "replacement";
-	/** The job that sends and publishes it is queued or running: it will publish or end. */
-	live: boolean;
-}
-
-/** The owner of a note (`manual:<action id>`) or a replacement (`dependency:<job id>:…`). */
-function writerOwner(
-	eventId: string,
-): { actionId: string } | { jobId: string } | null {
-	if (eventId.startsWith("manual:"))
-		return { actionId: eventId.slice("manual:".length) };
-	const [prefix, jobId] = eventId.split(":");
-	return prefix === "dependency" && jobId ? { jobId } : null;
-}
-
-/**
- * The bank's writers (source revisions) whose facts Hindsight may hold while
- * nothing published them: sent, not yet published or withdrawn, and not left
- * out for good (`excludedNativeEvidence`). Publication refuses any
- * observation resting on such a fact, so while one is there no other chat,
- * action or cleanup of the bank can publish, and a writer sent meanwhile adds
- * facts that refuse that one's publication in turn (an import, 2026-11-25:
- * one delivery waited on Hindsight, the next was sent, both failed, and so
- * did every later one of the bank). Three kinds: a chat, pending or staged,
- * which its own `source` job sends; a person's note (`manual:<action id>`),
- * pending or staged, which its action's job sends (a failed action takes its
- * note out of Hindsight itself); and a dependency repair's replacement
- * (`repair_held`, `dependency:<job id>:…`), which the repairing job sends. A
- * writer is live while a job that owns it is queued or running, and left out
- * once one succeeded; `ownJobId`'s own writers are never the asker's
- * obstacle. Whether its facts did land is Hindsight's to say: a writer sent
- * whose retain failed holds none.
- */
-export function unpublishedChats(
-	tx: Tx,
-	bank: { id: string; userId: string; epoch: number },
-	except: readonly string[] = [],
-	ownJobId?: string,
-): {
-	chats: UnpublishedChat[];
-	/** What publication leaves out anyway (`excludedNativeEvidence`): it holds nothing. */
-	excluded: ReturnType<typeof excludedNativeEvidence>;
-} {
-	const revisions = tx
-		.select({
-			id: memorySourceRevisions.id,
-			eventId: memorySourceRevisions.eventId,
-			state: memorySourceRevisions.state,
-		})
-		.from(memorySourceRevisions)
-		.where(
-			and(
-				eq(memorySourceRevisions.userId, bank.userId),
-				eq(memorySourceRevisions.bankId, bank.id),
-				eq(memorySourceRevisions.epoch, bank.epoch),
-				eq(memorySourceRevisions.nativeSubmitted, true),
-				inArray(memorySourceRevisions.state, [
-					"pending",
-					"staged",
-					"repair_held",
-				]),
-			),
-		)
-		.all();
-	// Nothing listed, nothing to judge: the exclusion read is skipped.
-	if (!revisions.length)
-		return {
-			chats: [],
-			excluded: { factIds: new Set<string>(), sourceIds: new Set<string>() },
-		};
-	const excluded = excludedNativeEvidence(tx, bank);
-	const left = new Set([...except, ...excluded.sourceIds]);
-	const candidates = revisions.filter(({ id }) => !left.has(id));
-	// Each writer's jobs: a chat's own `source` jobs, a note's action jobs, a
-	// replacement's repairing job.
-	const sourceJobs = tx
-		.select({
-			id: memoryDeliveryJobs.id,
-			sourceId: memoryDeliveryJobs.sourceId,
-			status: memoryDeliveryJobs.status,
-		})
-		.from(memoryDeliveryJobs)
-		.where(
-			and(
-				eq(memoryDeliveryJobs.kind, "source"),
-				inArray(
-					memoryDeliveryJobs.sourceId,
-					candidates.map(({ id }) => id),
-				),
-			),
-		)
-		.all();
-	const owners = candidates.map(({ eventId }) => writerOwner(eventId));
-	const actionIds = owners.flatMap((owner) =>
-		owner && "actionId" in owner ? [owner.actionId] : [],
-	);
-	const jobIds = owners.flatMap((owner) =>
-		owner && "jobId" in owner ? [owner.jobId] : [],
-	);
-	const ownerJobs =
-		actionIds.length || jobIds.length
-			? tx
-					.select({
-						id: memoryDeliveryJobs.id,
-						actionId: memoryDeliveryJobs.actionId,
-						status: memoryDeliveryJobs.status,
-					})
-					.from(memoryDeliveryJobs)
-					.where(
-						or(
-							actionIds.length
-								? and(
-										eq(memoryDeliveryJobs.kind, "action"),
-										inArray(memoryDeliveryJobs.actionId, actionIds),
-									)
-								: undefined,
-							jobIds.length
-								? inArray(memoryDeliveryJobs.id, jobIds)
-								: undefined,
-						),
-					)
-					.all()
-			: [];
-	const chats: UnpublishedChat[] = [];
-	candidates.forEach(({ id, state }, index) => {
-		const owner = owners[index];
-		const jobs = sourceJobs.some((job) => job.sourceId === id)
-			? state === "repair_held"
-				? []
-				: sourceJobs.filter((job) => job.sourceId === id)
-			: owner && "actionId" in owner && state !== "repair_held"
-				? ownerJobs.filter((job) => job.actionId === owner.actionId)
-				: owner && "jobId" in owner && state === "repair_held"
-					? ownerJobs.filter((job) => job.id === owner.jobId)
-					: [];
-		// A revision no job of these sends (an original held for its own
-		// repair) is that repair's to settle, not a writer here.
-		if (!jobs.length) return;
-		if (ownJobId && jobs.some((job) => job.id === ownJobId)) return;
-		if (jobs.some((job) => job.status === "succeeded")) return;
-		chats.push({
-			id,
-			kind: sourceJobs.some((job) => job.sourceId === id)
-				? "chat"
-				: state === "repair_held"
-					? "replacement"
-					: "note",
-			live: jobs.some(
-				(job) => job.status === "queued" || job.status === "running",
-			),
-		});
-	});
-	return { chats, excluded };
-}
-
-/**
- * The unpublished writers (`unpublishedChats`) whose facts in this snapshot
- * publication would refuse: a fact an observation rests on, once what
- * publication leaves out anyway is gone with every observation resting on it
- * (`withoutExcludedEvidence`), or one not consolidated yet, which the next
- * consolidation (the asker's own included) will put under an observation. A
- * consolidated fact no observation rests on refuses nothing: publication
- * judges observations.
- */
-export function landedChats(
-	found: ReturnType<typeof unpublishedChats>,
-	memories: NativeMemory[],
-): UnpublishedChat[] {
-	if (!found.chats.length) return [];
-	const judged = withoutExcludedEvidence(memories, found.excluded);
-	const cited = new Set(
-		judged.flatMap((memory) =>
-			memory.fact_type === "observation"
-				? (memory.source_memory_ids ?? [])
-				: [],
-		),
-	);
-	const landed = new Set<string>();
-	for (const fact of judged)
-		if (
-			fact.fact_type !== "observation" &&
-			fact.document_id &&
-			(cited.has(fact.id) ||
-				!fact.consolidated_at ||
-				fact.consolidation_failed_at)
-		)
-			landed.add(fact.document_id);
-	return found.chats.filter((chat) => landed.has(chat.id));
-}
-
-/** How soon a job waiting for another chat's delivery looks again. */
-const BANK_BUSY_RECHECK_MS = 30_000;
-
-/**
- * What a job does about another chat's unpublished facts: `wait` while that
- * chat's delivery is live (a chat not yet sent, a source cleanup: neither
- * holds that delivery back), `end` at once, retryable, either way (a chat
- * whose own facts are in Hindsight: the claim holds the other behind it, so
- * waiting would hold both). Ending leaves both for the operator's repair
- * (`delivery-policy.ts`).
- */
-export type UnpublishedChatAnswer = "wait" | "end";
-
-/** Why a job may not go on while these chats' facts sit unpublished. */
-export function unpublishedChatsError(
-	chats: UnpublishedChat[],
-	answer: UnpublishedChatAnswer,
-) {
-	return answer === "wait" && chats.some((chat) => chat.live)
-		? new NativeMemoryError(BANK_BUSY_WAITING, true, {
-				retryAfterMs: BANK_BUSY_RECHECK_MS,
-				waitStartedAt: Date.now(),
-			})
-		: new NativeMemoryError(UNPUBLISHED_CHAT_FACTS, true);
 }
 
 /**
@@ -1241,22 +633,6 @@ export interface AcceptedEdit {
 	entries: AcceptedEntry[];
 }
 
-type AcceptedFact = AcknowledgedFact & {
-	source: typeof memorySourceRevisions.$inferSelect;
-	/** When the person said it; an unchanged resend keeps the date it repeats. */
-	saidAt: number;
-};
-
-/** A fact as the person reads it: Hindsight's extraction adds labels after " | ". */
-const factWords = ({ text }: { text: string }) => text.split(" | ")[0].trim();
-
-/** Whether publication kept a row that Hindsight itself does not show (`acceptedView`). */
-export function isKeptRow(
-	row: Pick<typeof memoryPublishedRows.$inferSelect, "sourceFingerprintsJson">,
-) {
-	return readStoredFacts(row.sourceFingerprintsJson).some(({ kept }) => kept);
-}
-
 /**
  * The page as the current generation shows it, the entries that say least
  * first: when several could stand for a fact, the one that repeats least does,
@@ -1290,68 +666,6 @@ function wasUnchecked({ row }: AcceptedEntry, holding: ReadonlySet<string>) {
 	return readStoredFacts(row?.sourceFingerprintsJson ?? "[]").some(
 		({ id, replaced }) => replaced && holding.has(id),
 	);
-}
-
-/** The accepted, unrevoked facts, and those of the sources a publication takes in now. */
-function acceptedFacts(
-	tx: Tx,
-	bank: typeof memoryBanks.$inferSelect,
-	raw: ReadonlyMap<string, NativeMemory>,
-	stagedSourceIds: ReadonlySet<string>,
-	mode?: "memory" | "owner-export",
-) {
-	const facts = new Map<string, AcceptedFact>();
-	for (const { source, ...fact } of admittedNativeFacts(
-		bank.userId,
-		bank.id,
-		tx,
-		mode,
-	))
-		facts.set(fact.id, {
-			...fact,
-			source,
-			saidAt: memorySaidAt(tx, source).getTime(),
-		});
-	if (!stagedSourceIds.size) return facts;
-	const revoked = tx
-		.select()
-		.from(memoryRevocations)
-		.where(eq(memoryRevocations.bankId, bank.id))
-		.all();
-	for (const source of tx
-		.select()
-		.from(memorySourceRevisions)
-		.where(
-			and(
-				eq(memorySourceRevisions.bankId, bank.id),
-				inArray(memorySourceRevisions.id, [...stagedSourceIds]),
-				not(inArray(memorySourceRevisions.state, ["accepted", "revoked"])),
-			),
-		)
-		.all()) {
-		const acknowledged = readAcknowledgedFacts(source.acknowledgedFactsJson);
-		// Before its publication, only Hindsight says what a chat became.
-		const own = acknowledged.length
-			? acknowledged
-			: [...raw.values()].filter((fact) => fact.document_id === source.id);
-		for (const { id, text } of own)
-			if (
-				!revoked.some(
-					(row) =>
-						row.sourceId === source.id ||
-						(row.nativeFactId === id &&
-							(row.nativeTextHash === null ||
-								row.nativeTextHash === memoryTextHash(text))),
-				)
-			)
-				facts.set(id, {
-					id,
-					text,
-					source,
-					saidAt: memorySaidAt(tx, source).getTime(),
-				});
-	}
-	return facts;
 }
 
 /** The accepted Edits that still hold, each with the accepted facts it left. */

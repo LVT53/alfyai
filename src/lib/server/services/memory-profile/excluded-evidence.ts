@@ -1,0 +1,483 @@
+import { and, eq, inArray, or, sql } from "drizzle-orm";
+import {
+	memoryActions,
+	memoryDeliveryJobs,
+	memoryRevocations,
+	memorySourceRevisions,
+} from "$lib/server/db/schema";
+import type { Tx } from "../jobs/types";
+import type { NativeMemory } from "./contracts";
+import { parseActionIntent } from "./curation-intent";
+import { BANK_BUSY_WAITING, UNPUBLISHED_CHAT_FACTS } from "./delivery-policy";
+import { NativeMemoryError } from "./hindsight-client";
+import { parseJsonRecord } from "./internal-json";
+
+/** The repair steps a delivery's checkpoint records, or none when it records none. */
+function heldRepairSteps(
+	checkpoint: string | null,
+): Array<{ originalId: string; replacementId: string }> {
+	const plan = parseJsonRecord(checkpoint).dependencyRepair;
+	if (!plan || typeof plan !== "object" || !("steps" in plan)) return [];
+	const steps = (plan as { steps: unknown }).steps;
+	return Array.isArray(steps)
+		? steps.filter(
+				(step): step is { originalId: string; replacementId: string } =>
+					typeof step?.originalId === "string" &&
+					typeof step?.replacementId === "string",
+			)
+		: [];
+}
+
+/** The code a source delivery ends with when its own final check refused it. */
+const HELD_SOURCE_REFUSAL = "memory_dependency_check_rejected";
+
+/**
+ * What publication leaves out for good instead of waiting on it, so a
+ * refused item does not hold the bank's later learning.
+ *
+ * Every Remove the person asked for that has not applied keeps its
+ * exclusion here, whether its job has ended, is queued again or runs, so
+ * the exclusion never lapses between a check and a publication; only the
+ * Remove's own job (`ownActionId`), which judges its own candidate, sees
+ * past it. It covers the facts the Remove revoked, by id whatever their
+ * native text is now; the dependents it held for repair (`repair_held`
+ * sources and their replacements, whose extraction read the removed chat);
+ * and, once its proposal was saved (its native write may have run before the
+ * final check refused the result), the facts that shared an observation with
+ * the targeted facts (`familyFactIds`) and the facts its proposal changed:
+ * Hindsight rebuilt their observations and nobody approved them. A changed
+ * resend refused for good leaves out, whatever its job is doing, every fact
+ * its edit took away from the chats it carried, as its refusal recorded
+ * them (`excludedFactIds`, the owner's privacy-first rule): a retry never
+ * writes its proposal again.
+ * A source refused for its content (its delivery failed
+ * `memory_dependency_check_rejected`, or its changed resend's source edit was
+ * refused for good) never published, and its native facts are left out with
+ * it. A source still queued or running is not here: it is waited for, as
+ * before.
+ */
+export function excludedNativeEvidence(
+	tx: Tx,
+	bank: { id: string; userId: string; epoch: number },
+	ownActionId?: string,
+) {
+	const factIds = new Set<string>();
+	const sourceIds = new Set<string>();
+	const removals = tx
+		.select({ id: memoryActions.id, intentJson: memoryActions.intentJson })
+		.from(memoryActions)
+		.where(
+			and(
+				eq(memoryActions.userId, bank.userId),
+				eq(memoryActions.bankId, bank.id),
+				eq(memoryActions.epoch, bank.epoch),
+				eq(memoryActions.kind, "remove"),
+				eq(memoryActions.exclusionAcknowledged, true),
+				sql`coalesce(json_extract(${memoryActions.intentJson}, '$.outcome'), '') <> 'accepted'`,
+			),
+		)
+		.all()
+		.filter(({ id }) => id !== ownActionId);
+	if (removals.length) {
+		for (const revocation of tx
+			.select({ factId: memoryRevocations.nativeFactId })
+			.from(memoryRevocations)
+			.where(
+				and(
+					eq(memoryRevocations.bankId, bank.id),
+					eq(memoryRevocations.epoch, bank.epoch),
+					inArray(
+						memoryRevocations.actionId,
+						removals.map(({ id }) => id),
+					),
+				),
+			)
+			.all())
+			if (revocation.factId) factIds.add(revocation.factId);
+		for (const removal of removals) {
+			const intent = parseActionIntent(removal.intentJson);
+			for (const step of intent.dependencyRepair?.steps ?? []) {
+				sourceIds.add(step.originalId);
+				sourceIds.add(step.replacementId);
+			}
+			if (!intent.proposal) continue;
+			const original = new Map(intent.facts.map(({ id, text }) => [id, text]));
+			for (const id of intent.familyFactIds ?? [...original.keys()])
+				factIds.add(id);
+			for (const fact of intent.proposal)
+				if (original.get(fact.id) !== fact.text) factIds.add(fact.id);
+		}
+	}
+	for (const edit of tx
+		.select({ intentJson: memoryActions.intentJson })
+		.from(memoryActions)
+		.where(
+			and(
+				eq(memoryActions.userId, bank.userId),
+				eq(memoryActions.bankId, bank.id),
+				eq(memoryActions.epoch, bank.epoch),
+				eq(memoryActions.kind, "source_edit"),
+				sql`json_extract(${memoryActions.intentJson}, '$.outcome') = 'rejected'`,
+			),
+		)
+		.all())
+		for (const id of parseActionIntent(edit.intentJson).excludedFactIds ?? [])
+			factIds.add(id);
+	const sources = tx
+		.select({
+			id: memorySourceRevisions.id,
+			status: memoryDeliveryJobs.status,
+			errorCode: memoryDeliveryJobs.errorCode,
+			checkpoint: memoryDeliveryJobs.checkpoint,
+		})
+		.from(memorySourceRevisions)
+		.innerJoin(
+			memoryDeliveryJobs,
+			and(
+				eq(memoryDeliveryJobs.sourceId, memorySourceRevisions.id),
+				eq(memoryDeliveryJobs.kind, "source"),
+			),
+		)
+		.where(
+			and(
+				eq(memorySourceRevisions.userId, bank.userId),
+				eq(memorySourceRevisions.bankId, bank.id),
+				eq(memorySourceRevisions.epoch, bank.epoch),
+				inArray(memorySourceRevisions.state, ["pending", "staged"]),
+			),
+		)
+		.all();
+	const waiting = new Set(
+		sources
+			.filter(({ status }) => status === "queued" || status === "running")
+			.map(({ id }) => id),
+	);
+	// Only a source refused for its content is held: its own final check
+	// refused it, or its changed resend's source edit was refused for good
+	// (`excludeRefusedSourceEdit` records that as the edit's outcome). A
+	// source that failed for another reason (a wait, a hold, a migration step)
+	// may still be recovered and published, and is waited for.
+	const stopped = sources.filter(
+		({ id, status }) =>
+			(status === "failed" || status === "cancelled") && !waiting.has(id),
+	);
+	const refusedEdits = new Set(
+		stopped.length
+			? tx
+					.select({ requestId: memoryActions.requestId })
+					.from(memoryActions)
+					.where(
+						and(
+							eq(memoryActions.userId, bank.userId),
+							eq(memoryActions.bankId, bank.id),
+							eq(memoryActions.epoch, bank.epoch),
+							eq(memoryActions.kind, "source_edit"),
+							inArray(
+								memoryActions.requestId,
+								stopped.map(({ id }) => id),
+							),
+							sql`json_extract(${memoryActions.intentJson}, '$.outcome') = 'rejected'`,
+						),
+					)
+					.all()
+					.map(({ requestId }) => requestId)
+			: [],
+	);
+	for (const { id, status, errorCode, checkpoint } of stopped) {
+		if (
+			!(status === "failed" && errorCode === HELD_SOURCE_REFUSAL) &&
+			!refusedEdits.has(id)
+		)
+			continue;
+		sourceIds.add(id);
+		// The later messages its own dependency repair held, and their
+		// replacements: their extraction read the refused resend.
+		for (const step of heldRepairSteps(checkpoint)) {
+			sourceIds.add(step.originalId);
+			sourceIds.add(step.replacementId);
+		}
+	}
+	return { factIds, sourceIds };
+}
+
+/**
+ * What a publication leaves out (`excludedNativeEvidence`), and with it every
+ * withdrawn chat whose document Hindsight still holds. Its own cleanup deletes
+ * it, but can come after another chat's delivery: failing that delivery for
+ * good left its facts unpublished in Hindsight, which then ended the cleanup,
+ * each blocking the other. What Hindsight merged with a withdrawn fact stays
+ * out too, until a publication after the cleanup.
+ */
+export function unpublishableEvidence(
+	tx: Tx,
+	bank: { id: string; userId: string; epoch: number },
+	ownActionId?: string,
+) {
+	const { factIds, sourceIds } = excludedNativeEvidence(tx, bank, ownActionId);
+	for (const { id } of tx
+		.select({ id: memorySourceRevisions.id })
+		.from(memorySourceRevisions)
+		.where(
+			and(
+				eq(memorySourceRevisions.userId, bank.userId),
+				eq(memorySourceRevisions.bankId, bank.id),
+				eq(memorySourceRevisions.epoch, bank.epoch),
+				eq(memorySourceRevisions.state, "revoked"),
+				eq(memorySourceRevisions.nativeSubmitted, true),
+			),
+		)
+		.all())
+		sourceIds.add(id);
+	return { factIds, sourceIds };
+}
+
+/**
+ * Hindsight's snapshot without the excluded raw facts and without every
+ * observation that rests on one of them, even in part: an observation is the
+ * smallest thing publication shows.
+ */
+export function withoutExcludedEvidence(
+	memories: NativeMemory[],
+	excluded: {
+		factIds: ReadonlySet<string>;
+		sourceIds: ReadonlySet<string>;
+	},
+) {
+	if (!excluded.factIds.size && !excluded.sourceIds.size) return memories;
+	const dropped = new Set(excluded.factIds);
+	for (const memory of memories)
+		if (
+			memory.fact_type !== "observation" &&
+			memory.document_id &&
+			excluded.sourceIds.has(memory.document_id)
+		)
+			dropped.add(memory.id);
+	return memories.filter((memory) =>
+		memory.fact_type === "observation"
+			? !(memory.source_memory_ids ?? []).some((id) => dropped.has(id))
+			: !dropped.has(memory.id),
+	);
+}
+
+/**
+ * A writer of the bank whose facts Hindsight may hold unpublished
+ * (`unpublishedChats`): a chat, a person's note or a repair's replacement.
+ */
+export interface UnpublishedChat {
+	/** Its source revision, which is also its document in Hindsight. */
+	id: string;
+	kind: "chat" | "note" | "replacement";
+	/** The job that sends and publishes it is queued or running: it will publish or end. */
+	live: boolean;
+}
+
+/** The owner of a note (`manual:<action id>`) or a replacement (`dependency:<job id>:…`). */
+function writerOwner(
+	eventId: string,
+): { actionId: string } | { jobId: string } | null {
+	if (eventId.startsWith("manual:"))
+		return { actionId: eventId.slice("manual:".length) };
+	const [prefix, jobId] = eventId.split(":");
+	return prefix === "dependency" && jobId ? { jobId } : null;
+}
+
+/**
+ * The bank's writers (source revisions) whose facts Hindsight may hold while
+ * nothing published them: sent, not yet published or withdrawn, and not left
+ * out for good (`excludedNativeEvidence`). Publication refuses any
+ * observation resting on such a fact, so while one is there no other chat,
+ * action or cleanup of the bank can publish, and a writer sent meanwhile adds
+ * facts that refuse that one's publication in turn (an import, 2026-11-25:
+ * one delivery waited on Hindsight, the next was sent, both failed, and so
+ * did every later one of the bank). Three kinds: a chat, pending or staged,
+ * which its own `source` job sends; a person's note (`manual:<action id>`),
+ * pending or staged, which its action's job sends (a failed action takes its
+ * note out of Hindsight itself); and a dependency repair's replacement
+ * (`repair_held`, `dependency:<job id>:…`), which the repairing job sends. A
+ * writer is live while a job that owns it is queued or running, and left out
+ * once one succeeded; `ownJobId`'s own writers are never the asker's
+ * obstacle. Whether its facts did land is Hindsight's to say: a writer sent
+ * whose retain failed holds none.
+ */
+export function unpublishedChats(
+	tx: Tx,
+	bank: { id: string; userId: string; epoch: number },
+	except: readonly string[] = [],
+	ownJobId?: string,
+): {
+	chats: UnpublishedChat[];
+	/** What publication leaves out anyway (`excludedNativeEvidence`): it holds nothing. */
+	excluded: ReturnType<typeof excludedNativeEvidence>;
+} {
+	const revisions = tx
+		.select({
+			id: memorySourceRevisions.id,
+			eventId: memorySourceRevisions.eventId,
+			state: memorySourceRevisions.state,
+		})
+		.from(memorySourceRevisions)
+		.where(
+			and(
+				eq(memorySourceRevisions.userId, bank.userId),
+				eq(memorySourceRevisions.bankId, bank.id),
+				eq(memorySourceRevisions.epoch, bank.epoch),
+				eq(memorySourceRevisions.nativeSubmitted, true),
+				inArray(memorySourceRevisions.state, [
+					"pending",
+					"staged",
+					"repair_held",
+				]),
+			),
+		)
+		.all();
+	// Nothing listed, nothing to judge: the exclusion read is skipped.
+	if (!revisions.length)
+		return {
+			chats: [],
+			excluded: { factIds: new Set<string>(), sourceIds: new Set<string>() },
+		};
+	const excluded = excludedNativeEvidence(tx, bank);
+	const left = new Set([...except, ...excluded.sourceIds]);
+	const candidates = revisions.filter(({ id }) => !left.has(id));
+	// Each writer's jobs: a chat's own `source` jobs, a note's action jobs, a
+	// replacement's repairing job.
+	const sourceJobs = tx
+		.select({
+			id: memoryDeliveryJobs.id,
+			sourceId: memoryDeliveryJobs.sourceId,
+			status: memoryDeliveryJobs.status,
+		})
+		.from(memoryDeliveryJobs)
+		.where(
+			and(
+				eq(memoryDeliveryJobs.kind, "source"),
+				inArray(
+					memoryDeliveryJobs.sourceId,
+					candidates.map(({ id }) => id),
+				),
+			),
+		)
+		.all();
+	const owners = candidates.map(({ eventId }) => writerOwner(eventId));
+	const actionIds = owners.flatMap((owner) =>
+		owner && "actionId" in owner ? [owner.actionId] : [],
+	);
+	const jobIds = owners.flatMap((owner) =>
+		owner && "jobId" in owner ? [owner.jobId] : [],
+	);
+	const ownerJobs =
+		actionIds.length || jobIds.length
+			? tx
+					.select({
+						id: memoryDeliveryJobs.id,
+						actionId: memoryDeliveryJobs.actionId,
+						status: memoryDeliveryJobs.status,
+					})
+					.from(memoryDeliveryJobs)
+					.where(
+						or(
+							actionIds.length
+								? and(
+										eq(memoryDeliveryJobs.kind, "action"),
+										inArray(memoryDeliveryJobs.actionId, actionIds),
+									)
+								: undefined,
+							jobIds.length
+								? inArray(memoryDeliveryJobs.id, jobIds)
+								: undefined,
+						),
+					)
+					.all()
+			: [];
+	const chats: UnpublishedChat[] = [];
+	candidates.forEach(({ id, state }, index) => {
+		const owner = owners[index];
+		const jobs = sourceJobs.some((job) => job.sourceId === id)
+			? state === "repair_held"
+				? []
+				: sourceJobs.filter((job) => job.sourceId === id)
+			: owner && "actionId" in owner && state !== "repair_held"
+				? ownerJobs.filter((job) => job.actionId === owner.actionId)
+				: owner && "jobId" in owner && state === "repair_held"
+					? ownerJobs.filter((job) => job.id === owner.jobId)
+					: [];
+		// A revision no job of these sends (an original held for its own
+		// repair) is that repair's to settle, not a writer here.
+		if (!jobs.length) return;
+		if (ownJobId && jobs.some((job) => job.id === ownJobId)) return;
+		if (jobs.some((job) => job.status === "succeeded")) return;
+		chats.push({
+			id,
+			kind: sourceJobs.some((job) => job.sourceId === id)
+				? "chat"
+				: state === "repair_held"
+					? "replacement"
+					: "note",
+			live: jobs.some(
+				(job) => job.status === "queued" || job.status === "running",
+			),
+		});
+	});
+	return { chats, excluded };
+}
+
+/**
+ * The unpublished writers (`unpublishedChats`) whose facts in this snapshot
+ * publication would refuse: a fact an observation rests on, once what
+ * publication leaves out anyway is gone with every observation resting on it
+ * (`withoutExcludedEvidence`), or one not consolidated yet, which the next
+ * consolidation (the asker's own included) will put under an observation. A
+ * consolidated fact no observation rests on refuses nothing: publication
+ * judges observations.
+ */
+export function landedChats(
+	found: ReturnType<typeof unpublishedChats>,
+	memories: NativeMemory[],
+): UnpublishedChat[] {
+	if (!found.chats.length) return [];
+	const judged = withoutExcludedEvidence(memories, found.excluded);
+	const cited = new Set(
+		judged.flatMap((memory) =>
+			memory.fact_type === "observation"
+				? (memory.source_memory_ids ?? [])
+				: [],
+		),
+	);
+	const landed = new Set<string>();
+	for (const fact of judged)
+		if (
+			fact.fact_type !== "observation" &&
+			fact.document_id &&
+			(cited.has(fact.id) ||
+				!fact.consolidated_at ||
+				fact.consolidation_failed_at)
+		)
+			landed.add(fact.document_id);
+	return found.chats.filter((chat) => landed.has(chat.id));
+}
+
+/** How soon a job waiting for another chat's delivery looks again. */
+const BANK_BUSY_RECHECK_MS = 30_000;
+
+/**
+ * What a job does about another chat's unpublished facts: `wait` while that
+ * chat's delivery is live (a chat not yet sent, a source cleanup: neither
+ * holds that delivery back), `end` at once, retryable, either way (a chat
+ * whose own facts are in Hindsight: the claim holds the other behind it, so
+ * waiting would hold both). Ending leaves both for the operator's repair
+ * (`delivery-policy.ts`).
+ */
+export type UnpublishedChatAnswer = "wait" | "end";
+
+/** Why a job may not go on while these chats' facts sit unpublished. */
+export function unpublishedChatsError(
+	chats: UnpublishedChat[],
+	answer: UnpublishedChatAnswer,
+) {
+	return answer === "wait" && chats.some((chat) => chat.live)
+		? new NativeMemoryError(BANK_BUSY_WAITING, true, {
+				retryAfterMs: BANK_BUSY_RECHECK_MS,
+				waitStartedAt: Date.now(),
+			})
+		: new NativeMemoryError(UNPUBLISHED_CHAT_FACTS, true);
+}
