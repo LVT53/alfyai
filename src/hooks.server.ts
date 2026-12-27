@@ -76,6 +76,9 @@ const PUBLIC_PATHS = [
 	// keeps the global session gate above from redirecting the service call
 	// to /login before the route's own auth check runs.
 	"/api/admin/drain",
+	// Read by the deploy script with the same bearer token; the route answers
+	// 401 or 403 itself to everyone else.
+	"/api/admin/memory-workers",
 	"/api/chat/files/produce",
 	"/api/health",
 	// Redesign R6 (ADR 0044 Decision 5): the privacy policy's single surface
