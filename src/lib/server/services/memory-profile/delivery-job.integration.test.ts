@@ -3069,6 +3069,191 @@ describe("a person's note or a repair's replacement unpublished in Hindsight", (
 	});
 });
 
+describe("a chat with nothing to learn", () => {
+	/** What else the bank holds when the chat is resumed. */
+	const others = [
+		"nothing else",
+		"a chat that failed and left no fact",
+		"a chat that failed and left its facts unpublished",
+		"a withdrawn chat whose facts are still to clean up",
+		"a chat still waiting to be sent",
+	] as const;
+	const cases = [false, true].flatMap((acknowledged) =>
+		[false, true].flatMap((published) =>
+			others.map((other) => ({ acknowledged, published, other })),
+		),
+	);
+
+	// Production, 2026-12: a chat's retain outlived its first attempt
+	// (`native_retain_waiting`) and completed with no fact under its document;
+	// the resumed attempt failed within a second and its error was not kept.
+	// Publishing the bank for it makes it answer for facts that are not its own:
+	// beside a withdrawn chat still to clean up it failed for good exactly so.
+	it.each(cases)(
+		"succeeds when it is resumed (retain acknowledged: $acknowledged, earlier rows: $published, beside $other)",
+		async ({ acknowledged, published, other }) => {
+			const f = await setup();
+			const { eq } = await import("drizzle-orm");
+			const { readPublishedMemory } = await import("./publication");
+			const items: Array<Record<string, unknown>> = [];
+			let retaining = true;
+			const original = f.fetcher.getMockImplementation();
+			if (!original) throw new Error("Missing fixture fetch");
+			f.fetcher.mockImplementation(async (url, init) => {
+				const path = String(url);
+				if (path.includes("/memories/list"))
+					return new Response(
+						JSON.stringify({ total: items.length, offset: 0, items }),
+					);
+				if (path.endsWith(`/operations/${f.source.nativeOperationId}`)) {
+					if (retaining) vi.setSystemTime(Date.now() + 3 * 60_000);
+					return new Response(
+						JSON.stringify({ status: retaining ? "processing" : "completed" }),
+					);
+				}
+				return original(url, init);
+			});
+			const record = (name: string) =>
+				f.rev.recordMemorySource({
+					userId: h.userId,
+					bankId: f.bank.id,
+					epoch: 0,
+					eventId: `event-${name}`,
+					lineageId: name,
+					text: `Synthetic ${name}`,
+					context: "User statement",
+					assertedAt: new Date("2026-11-17"),
+				});
+			const send = (
+				sourceId: string,
+				kind: "source" | "source_cleanup" = "source",
+				runAfter?: Date,
+			) =>
+				f.jobs.enqueueMemoryDelivery({
+					userId: h.userId,
+					bankId: f.bank.id,
+					epoch: 0,
+					kind,
+					sourceId,
+					requestId: `${kind}:${sourceId}`,
+					runAfter,
+				});
+			const jobOf = (sourceId: string) =>
+				f.db
+					.select()
+					.from(f.schema.memoryDeliveryJobs)
+					.where(eq(f.schema.memoryDeliveryJobs.sourceId, sourceId))
+					.get();
+			if (published) {
+				const earlier = record("earlier");
+				items.push(
+					{
+						id: "earlier-fact",
+						text: "Red oar",
+						fact_type: "world",
+						consolidated_at: "2026-11-17T00:00:00Z",
+						document_id: earlier.id,
+					},
+					{
+						id: "earlier-observation",
+						text: "Red oar",
+						fact_type: "observation",
+						source_memory_ids: ["earlier-fact"],
+					},
+				);
+				await send(earlier.id);
+				await h.engine.drain(f.jobs.memoryDeliveryJob);
+				expect(jobOf(earlier.id)?.status).toBe("succeeded");
+			}
+			const shown = () =>
+				readPublishedMemory(h.userId, f.bank.id).map(({ text }) => text);
+			const before = shown();
+			expect(before).toEqual(published ? ["Red oar"] : []);
+
+			// The first attempt sends the chat and hands it back, still retaining.
+			vi.useFakeTimers({ toFake: ["Date"] });
+			await send(f.source.id);
+			await h.engine.drain(f.jobs.memoryDeliveryJob);
+			expect(jobOf(f.source.id)).toMatchObject({
+				status: "queued",
+				errorCode: "native_retain_waiting",
+			});
+
+			retaining = false;
+			if (acknowledged)
+				f.db
+					.update(f.schema.memorySourceRevisions)
+					.set({ nativeAcknowledged: true })
+					.where(eq(f.schema.memorySourceRevisions.id, f.source.id))
+					.run();
+			if (other === "a chat still waiting to be sent")
+				await send(
+					record("later").id,
+					"source",
+					new Date(Date.now() + 3_600_000),
+				);
+			else if (other !== "nothing else") {
+				const stopped = record("stopped");
+				f.db
+					.update(f.schema.memorySourceRevisions)
+					.set({ nativeSubmitted: true, nativeAcknowledged: true })
+					.where(eq(f.schema.memorySourceRevisions.id, stopped.id))
+					.run();
+				if (other !== "a chat that failed and left no fact")
+					items.push(
+						{
+							id: "stopped-fact",
+							text: "Blue tent",
+							fact_type: "world",
+							consolidated_at: "2026-11-17T00:00:00Z",
+							document_id: stopped.id,
+						},
+						{
+							id: "stopped-observation",
+							text: "Blue tent",
+							fact_type: "observation",
+							source_memory_ids: ["stopped-fact"],
+						},
+					);
+				if (other === "a withdrawn chat whose facts are still to clean up") {
+					f.rev.revokeMemorySources(h.userId, [stopped.id]);
+					await send(
+						stopped.id,
+						"source_cleanup",
+						new Date(Date.now() + 3_600_000),
+					);
+				} else {
+					await send(stopped.id);
+					f.db
+						.update(f.schema.memoryDeliveryJobs)
+						.set({
+							status: "failed",
+							errorCode: "memory_preparation_failed",
+							startedAt: new Date(),
+						})
+						.where(eq(f.schema.memoryDeliveryJobs.sourceId, stopped.id))
+						.run();
+				}
+			}
+
+			vi.setSystemTime(Date.now() + 61_000);
+			await h.engine.drain(f.jobs.memoryDeliveryJob);
+			expect(jobOf(f.source.id)).toMatchObject({
+				status: "succeeded",
+				errorCode: null,
+			});
+			expect(
+				f.db
+					.select()
+					.from(f.schema.memorySourceRevisions)
+					.where(eq(f.schema.memorySourceRevisions.id, f.source.id))
+					.get(),
+			).toMatchObject({ state: "accepted", acknowledgedFactsJson: "[]" });
+			expect(shown()).toEqual(before);
+		},
+	);
+});
+
 describe("what a failed delivery records", () => {
 	const jobRow = (f: Fixture) =>
 		f.db.select().from(f.schema.memoryDeliveryJobs).get();

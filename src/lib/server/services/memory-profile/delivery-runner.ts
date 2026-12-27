@@ -1337,6 +1337,12 @@ export async function runMemoryDelivery(
 				(m) => m.fact_type !== "observation" && m.document_id === source.id,
 			)
 			.map(({ id, text }) => ({ id, text }));
+		// Nothing to learn: the chat left no fact, and nothing else came of it.
+		const nothingLearned =
+			!acknowledged.length &&
+			!predecessor &&
+			!replayed.checks.length &&
+			account?.authority === "hindsight";
 		step = "check";
 		const prepared = prepareNativeSnapshot(memories);
 		// A per-chat forget step checks only the deleted memory: the person's
@@ -1346,7 +1352,7 @@ export async function runMemoryDelivery(
 			replayed.checks.some((check) => !check.meaningCheck) ||
 			repair.replays.length > 0;
 		const verifiedCuratedDiff =
-			verifiedCuratedChanges || unchanged
+			verifiedCuratedChanges || unchanged || nothingLearned
 				? undefined
 				: await verifyNewAssertionCuration(ctx, source.id, memories, prepared);
 		step = "publish";
@@ -1393,6 +1399,23 @@ export async function runMemoryDelivery(
 					})
 					.where(eq(memorySourceRevisions.id, source.id))
 					.run();
+				// It changes nothing the person sees, so it publishes nothing: what
+				// the rest of the bank holds in Hindsight (a withdrawn chat not
+				// cleaned up yet, another chat's unpublished facts) is not its to
+				// answer for and never fails it. A bank that never published holds
+				// no accepted fact, so its first generation is empty.
+				if (nothingLearned) {
+					const settled = {
+						userId: row.userId,
+						bankId: row.bankId,
+						epoch: row.epoch,
+						expectedRevision: bank.revision,
+						sourceIds: [source.id],
+					};
+					if (bank.generation) keepPublishedGeneration(tx, settled);
+					else publishNativeSnapshot(tx, { ...settled, memories: [] });
+					return;
+				}
 				publishNativeSnapshot(tx, {
 					userId: row.userId,
 					bankId: row.bankId,
