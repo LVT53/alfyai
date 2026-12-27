@@ -241,7 +241,9 @@ import {
 	asExecutableTool,
 	compactToolInputSchema,
 	createToolCallRecorder,
+	defineTool,
 	executeToolWithEnvelope,
+	failedOutcome,
 	isToolTimeoutError,
 	modelSafeToolError,
 	reasonMetadata,
@@ -249,6 +251,7 @@ import {
 	recordSchemaFailure,
 	TOOL_TIMEOUTS_MS,
 	type ToolCallRecorder,
+	type ToolOutcome,
 } from "./shared";
 import {
 	buildInstructionSuggestion,
@@ -1875,98 +1878,61 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
 		// in-band via the tool-health hint and a per-call execution error,
 		// rather than being hidden from the tool set.
 		run_python: asExecutableTool(
-			tool({
-				description: i18n.run_python.description,
-				inputSchema: runPythonInputSchema,
-				execute: async (
-					input: z.infer<typeof runPythonInputSchema>,
-					options: ToolExecutionOptions<unknown>,
-				) => {
-					const safeInput = sanitizeRunPythonInput(input);
-					return executeToolWithEnvelope({
-						toolName: "run_python",
-						timeoutMs: TOOL_TIMEOUTS_MS.run_python,
-						options,
-						recorder,
-						run: async () => {
-							// stdout/stderr only: run_python never delivers files (the
-							// description tells the model to use produce_file for that),
-							// so skip the /output inspection, archive pull, and the 1.5s
-							// re-inspection wait that would otherwise run on every
-							// successful scratch call.
-							const execution = await executeSandboxCode(
-								safeInput.code,
-								"python",
-								{ collectFiles: false },
-							);
-							const modelPayload = buildRunPythonModelPayload(execution);
-							const displayOutput = displayOutputOf(execution.stdout ?? "");
-							const reason = runPythonReasonOf(execution, modelPayload);
-							return {
-								modelPayload,
-								entry: {
-									callId: options.toolCallId,
-									name: "run_python",
-									input: safeInput,
-									status: "done",
-									outputSummary: summarizeRunPythonResult(modelPayload),
-									sourceType: "tool",
-									candidates: [],
-									metadata: {
-										ok: true,
-										evidenceReady: false,
-										exitCode: modelPayload.exitCode,
-										timedOut: modelPayload.timedOut,
-										truncated: modelPayload.truncated,
-										// A short copy of what the program printed, for the row:
-										// beside the payload, never in it, so what the model reads
-										// is as it was.
-										...(displayOutput === null
-											? {}
-											: { [DISPLAY_OUTPUT_KEY]: displayOutput }),
-										// A program that did not work is still a tool that did
-										// (`ok` stays true): the code says which way it went wrong.
-										...(reason ? reasonMetadata("run_python", reason) : {}),
-									},
-								},
-							};
-						},
-						onError: (error) => {
-							const message = modelSafeToolError(
-								error,
-								i18n.run_python.errorPrefix,
-							);
-							const modelPayload = {
-								success: false as const,
-								error: message,
-							};
-							return {
-								modelPayload,
-								entry: {
-									callId: options.toolCallId,
-									name: "run_python",
-									input: safeInput,
-									status: "done",
-									outputSummary: message,
-									sourceType: "tool",
-									candidates: [],
-									metadata: {
-										ok: false,
-										evidenceReady: false,
-										error: message,
-										// The sandbox could not run the program at all. A tool's own
-										// time limit is the envelope's `timed_out`, and a Stop and
-										// the deadline override either.
-										...(isToolTimeoutError(error)
-											? {}
-											: reasonMetadata("run_python", "sandbox_unavailable")),
-									},
-								},
-							};
-						},
-					});
-				},
-			}),
+			tool(
+				defineTool({
+					toolName: "run_python",
+					...i18n.run_python,
+					inputSchema: runPythonInputSchema,
+					recorder,
+					sourceType: "tool",
+					recordedInput: sanitizeRunPythonInput,
+					run: async ({ input }) => {
+						// stdout/stderr only: run_python never delivers files (the
+						// description tells the model to use produce_file for that),
+						// so skip the /output inspection, archive pull, and the 1.5s
+						// re-inspection wait that would otherwise run on every
+						// successful scratch call.
+						const execution = await executeSandboxCode(input.code, "python", {
+							collectFiles: false,
+						});
+						const modelPayload = buildRunPythonModelPayload(execution);
+						const displayOutput = displayOutputOf(execution.stdout ?? "");
+						const reason = runPythonReasonOf(execution, modelPayload);
+						return {
+							modelPayload,
+							outputSummary: summarizeRunPythonResult(modelPayload),
+							candidates: [],
+							metadata: {
+								ok: true,
+								evidenceReady: false,
+								exitCode: modelPayload.exitCode,
+								timedOut: modelPayload.timedOut,
+								truncated: modelPayload.truncated,
+								// A short copy of what the program printed, for the row:
+								// beside the payload, never in it, so what the model reads
+								// is as it was.
+								...(displayOutput === null
+									? {}
+									: { [DISPLAY_OUTPUT_KEY]: displayOutput }),
+								// A program that did not work is still a tool that did
+								// (`ok` stays true): the code says which way it went wrong.
+								...(reason ? reasonMetadata("run_python", reason) : {}),
+							},
+						};
+					},
+					onError: ({ message, error }) =>
+						failedOutcome(
+							message,
+							{ success: false as const, error: message },
+							// The sandbox could not run the program at all. A tool's own
+							// time limit is the envelope's `timed_out`, and a Stop and
+							// the deadline override either.
+							isToolTimeoutError(error)
+								? {}
+								: reasonMetadata("run_python", "sandbox_unavailable"),
+						),
+				}),
+			),
 		),
 		read_generated_file: asExecutableTool(
 			tool({
@@ -2202,61 +2168,39 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
 			}),
 		),
 		read_artifact: asExecutableTool(
-			tool({
-				description: artifactToolI18n.read_artifact.description,
-				inputSchema: readArtifactInputSchema,
-				execute: async (
-					input: z.infer<typeof readArtifactInputSchema>,
-					options: ToolExecutionOptions<unknown>,
-				) => {
-					return executeToolWithEnvelope<ReadArtifactModelPayload>({
-						toolName: "read_artifact",
-						timeoutMs: TOOL_TIMEOUTS_MS.read_artifact,
-						options,
-						recorder,
-						run: async (abortSignal) => {
-							const result = await runReadArtifactTool({
-								userId: ctx.userId,
-								conversationId: ctx.conversationId,
-								artifactId: input.artifactId,
-								detail: input.detail,
-								turnContext: { knownBoards },
-								abortSignal,
-							});
-							return {
-								modelPayload: result.modelPayload,
-								entry: {
-									callId: options.toolCallId,
-									name: "read_artifact",
-									input,
-									status: "done",
-									outputSummary: result.outputSummary,
-									sourceType: "tool",
-									metadata: result.metadata,
-								},
-							};
-						},
-						onError: (error) => {
-							const message = modelSafeToolError(
-								error,
-								artifactToolI18n.read_artifact.errorPrefix,
-							);
-							return {
-								modelPayload: { success: false, error: message },
-								entry: {
-									callId: options.toolCallId,
-									name: "read_artifact",
-									input,
-									status: "done",
-									outputSummary: message,
-									sourceType: "tool",
-									metadata: { ok: false, found: false, error: message },
-								},
-							};
-						},
-					});
-				},
-			}),
+			tool(
+				defineTool({
+					toolName: "read_artifact",
+					...artifactToolI18n.read_artifact,
+					inputSchema: readArtifactInputSchema,
+					recorder,
+					sourceType: "tool",
+					recordedInput: (input) => input,
+					run: async ({ input, abortSignal }) => {
+						const result = await runReadArtifactTool({
+							userId: ctx.userId,
+							conversationId: ctx.conversationId,
+							artifactId: input.artifactId,
+							detail: input.detail,
+							turnContext: { knownBoards },
+							abortSignal,
+						});
+						return {
+							modelPayload: result.modelPayload,
+							outputSummary: result.outputSummary,
+							metadata: result.metadata,
+						};
+					},
+					onError: ({ message }) => ({
+						modelPayload: {
+							success: false,
+							error: message,
+						} satisfies ReadArtifactModelPayload,
+						outputSummary: message,
+						metadata: { ok: false, found: false, error: message },
+					}),
+				}),
+			),
 		),
 		edit_artifact: asExecutableTool(
 			tool({
@@ -2704,95 +2648,71 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
 		...(includeMakeImageTool
 			? {
 					make_image: asExecutableTool(
-						tool({
-							description:
-								ctx.explicitPictureFilter === false
-									? i18n.make_image.description
-									: `${i18n.make_image.description} ${MAKE_IMAGE_EXPLICIT_LINE}`,
-							inputSchema: makeImageInputSchema,
-							execute: async (
-								input: MakeImageInput,
-								options: ToolExecutionOptions<unknown>,
-							) => {
-								return executeToolWithEnvelope<MakeImagePayload>({
-									toolName: "make_image",
-									timeoutMs: TOOL_TIMEOUTS_MS.make_image,
-									options,
-									recorder,
-									run: async (abortSignal) => {
-										const result = await runMakeImageTool({
-											userId: ctx.userId,
-											conversationId: ctx.conversationId,
-											turnId: ctx.turnId,
-											toolCallId: options.toolCallId,
-											input,
-											turnPictures: ctx.turnPictures ?? null,
-											turnTakes,
-											requestText: ctx.requestText ?? "",
-											signal: abortSignal,
-											onTick: ctx.onToolActivity,
-											stepImages: ctx.stepImages,
-											modelCanSee: await modelIdCanSeeImages(
-												ctx.modelId as ModelId | undefined,
-											),
-										});
-										const ok = result.modelPayload.ok;
-										return {
-											modelPayload: result.modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "make_image",
-												input,
-												status: "done",
-												outputSummary: !ok
-													? result.modelPayload.message
-													: result.modelPayload.status === "running"
-														? "Picture still being made"
-														: result.modelPayload.retried
-															? "Picture made (retried once)"
-															: "Picture made",
-												sourceType: "tool",
-												metadata: result.metadata,
-											},
-										};
+						tool(
+							defineTool({
+								toolName: "make_image",
+								description:
+									ctx.explicitPictureFilter === false
+										? i18n.make_image.description
+										: `${i18n.make_image.description} ${MAKE_IMAGE_EXPLICIT_LINE}`,
+								errorPrefix: i18n.make_image.errorPrefix,
+								inputSchema: makeImageInputSchema,
+								recorder,
+								sourceType: "tool",
+								recordedInput: (input: MakeImageInput) => input,
+								run: async ({ input, options, abortSignal }) => {
+									const result = await runMakeImageTool({
+										userId: ctx.userId,
+										conversationId: ctx.conversationId,
+										turnId: ctx.turnId,
+										toolCallId: options.toolCallId,
+										input,
+										turnPictures: ctx.turnPictures ?? null,
+										turnTakes,
+										requestText: ctx.requestText ?? "",
+										signal: abortSignal,
+										onTick: ctx.onToolActivity,
+										stepImages: ctx.stepImages,
+										modelCanSee: await modelIdCanSeeImages(
+											ctx.modelId as ModelId | undefined,
+										),
+									});
+									const ok = result.modelPayload.ok;
+									return {
+										modelPayload: result.modelPayload,
+										outputSummary: !ok
+											? result.modelPayload.message
+											: result.modelPayload.status === "running"
+												? "Picture still being made"
+												: result.modelPayload.retried
+													? "Picture made (retried once)"
+													: "Picture made",
+										metadata: result.metadata,
+									};
+								},
+								onError: ({ message, error, options }) => ({
+									modelPayload: {
+										ok: false,
+										errorCode: "image_error",
+										message,
+									} satisfies MakeImagePayload,
+									outputSummary: message,
+									// The row is made from the code, never from the model's words;
+									// a timeout may still land its picture on the card.
+									metadata: {
+										ok: false,
+										// Only a call that already queued a take can say the
+										// picture is still coming; a timeout while the inputs were
+										// prepared made nothing.
+										imageError:
+											isToolTimeoutError(error) &&
+											turnTakes.hasTakeForCall(options.toolCallId)
+												? "image_tool_timeout"
+												: "image_error",
 									},
-									onError: (error) => {
-										const message = modelSafeToolError(
-											error,
-											i18n.make_image.errorPrefix,
-										);
-										return {
-											modelPayload: {
-												ok: false,
-												errorCode: "image_error",
-												message,
-											},
-											entry: {
-												callId: options.toolCallId,
-												name: "make_image",
-												input,
-												status: "done",
-												outputSummary: message,
-												sourceType: "tool",
-												// The row is made from the code, never from the model's words;
-												// a timeout may still land its picture on the card.
-												metadata: {
-													ok: false,
-													// Only a call that already queued a take can say the
-													// picture is still coming; a timeout while the inputs were
-													// prepared made nothing.
-													imageError:
-														isToolTimeoutError(error) &&
-														turnTakes.hasTakeForCall(options.toolCallId)
-															? "image_tool_timeout"
-															: "image_error",
-												},
-											},
-										};
-									},
-								});
-							},
-						}),
+								}),
+							}),
+						),
 					),
 				}
 			: {}),
@@ -3503,241 +3423,130 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
 		...(orsConfigured
 			? {
 					map_route: asExecutableTool(
-						tool({
-							description: mapRouteDescription,
-							inputSchema: compactToolInputSchema(
-								routingToolInputSchema,
-								routingToolModelSchema as unknown as JSONSchema7,
-							),
-							execute: async (
-								input: z.infer<typeof routingToolInputSchema>,
-								options: ToolExecutionOptions<unknown>,
-							) => {
-								const safeInput = sanitizeRoutingToolInput(input);
-								return executeToolWithEnvelope({
-									toolName: "map_route",
-									timeoutMs: TOOL_TIMEOUTS_MS.map_route,
-									options,
-									recorder,
-									run: async (abortSignal) => {
-										const {
-											orsBaseUrl,
-											geocoderBaseUrl,
-											orsCoverageLabel,
-											routingOnDemandEnabled,
-										} = getConfig();
-										const providerDeps = {
-											fetch,
-											signal: abortSignal,
-											timeoutMs: TOOL_TIMEOUTS_MS.map_route,
-										};
-										const provider = routingOnDemandEnabled
-											? await (async () => {
-													const manager = getRoutingRegionManager();
-													const ready = await manager.listReadyRegions();
-													return createRegionalRoutingProvider({
-														manager,
-														onDemandEnabled: true,
-														requestedBy: ctx.userId ?? null,
-														readyRegionNames: ready.map((row) => row.name),
-														transitRegionNames: ready
-															.filter((row) => row.transitStatus === "ready")
-															.map((row) =>
-																transitCoverageLabelFor(
-																	row.id,
-																	row.name,
-																	loadedGtfsFeedIds(row.gtfsFeeds),
-																),
+						tool(
+							defineTool({
+								toolName: "map_route",
+								description: mapRouteDescription,
+								errorPrefix: i18n.map_route.errorPrefix,
+								inputSchema: compactToolInputSchema(
+									routingToolInputSchema,
+									routingToolModelSchema as unknown as JSONSchema7,
+								),
+								recorder,
+								sourceType: "tool",
+								recordedInput: sanitizeRoutingToolInput,
+								run: async ({ input, abortSignal }) => {
+									const {
+										orsBaseUrl,
+										geocoderBaseUrl,
+										orsCoverageLabel,
+										routingOnDemandEnabled,
+									} = getConfig();
+									const providerDeps = {
+										fetch,
+										signal: abortSignal,
+										timeoutMs: TOOL_TIMEOUTS_MS.map_route,
+									};
+									const provider = routingOnDemandEnabled
+										? await (async () => {
+												const manager = getRoutingRegionManager();
+												const ready = await manager.listReadyRegions();
+												return createRegionalRoutingProvider({
+													manager,
+													onDemandEnabled: true,
+													requestedBy: ctx.userId ?? null,
+													readyRegionNames: ready.map((row) => row.name),
+													transitRegionNames: ready
+														.filter((row) => row.transitStatus === "ready")
+														.map((row) =>
+															transitCoverageLabelFor(
+																row.id,
+																row.name,
+																loadedGtfsFeedIds(row.gtfsFeeds),
 															),
-														geocoder: createOrsProvider(
-															{ orsBaseUrl, geocoderBaseUrl },
+														),
+													geocoder: createOrsProvider(
+														{ orsBaseUrl, geocoderBaseUrl },
+														providerDeps,
+													),
+													createProvider: (baseUrl) =>
+														createOrsProvider(
+															{ orsBaseUrl: baseUrl, geocoderBaseUrl },
 															providerDeps,
 														),
-														createProvider: (baseUrl) =>
-															createOrsProvider(
-																{ orsBaseUrl: baseUrl, geocoderBaseUrl },
-																providerDeps,
-															),
-													});
-												})()
-											: createOrsProvider(
-													{
-														orsBaseUrl,
-														geocoderBaseUrl,
-														coverageLabel: orsCoverageLabel,
-													},
-													providerDeps,
-												);
-										const {
-											modelPayload,
-											candidates,
-											map,
-											reason,
-											reasonPlace,
-										} = await runRoutingTool(safeInput, { provider });
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "map_route",
-												input: safeInput,
-												status: "done",
-												outputSummary: modelPayload.message,
-												sourceType: "tool",
-												candidates,
-												metadata: {
-													ok: modelPayload.success,
-													evidenceReady:
-														modelPayload.success && candidates.length > 0,
-													action: modelPayload.action,
-													attribution: modelPayload.attribution,
-													// Why a call did not work, and the place words that did not
-													// resolve: beside the payload, never in it.
-													...(reason
-														? reasonMetadata("map_route", reason)
-														: {}),
-													...(reasonPlace !== undefined
-														? { [REASON_PLACE_KEY]: reasonPlace }
-														: {}),
+												});
+											})()
+										: createOrsProvider(
+												{
+													orsBaseUrl,
+													geocoderBaseUrl,
+													coverageLabel: orsCoverageLabel,
 												},
-												...(map ? { map } : {}),
-											},
-										};
-									},
-									onError: (error) => {
-										const message = modelSafeToolError(
-											error,
-											i18n.map_route.errorPrefix,
-										);
-										const modelPayload = {
-											success: false as const,
-											name: "map_route" as const,
-											sourceType: "tool" as const,
-											action: safeInput.action,
-											message,
-											attribution: OSM_ATTRIBUTION,
-										};
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "map_route",
-												input: safeInput,
-												status: "done",
-												outputSummary: message,
-												sourceType: "tool",
-												candidates: [],
-												metadata: {
-													ok: false,
-													evidenceReady: false,
-													error: message,
-													// An error thrown on the way carries no cause the app can name, so it
-													// names no code and the row says the route's own fallback. Only the
-													// provider saying so (`provider_error`, routing.ts) is "the route service
-													// did not answer"; a Stop, the working deadline and the tool's own time
-													// limit are the envelope's codes.
-												},
-											},
-										};
-									},
-								});
-							},
-						}),
+												providerDeps,
+											);
+									const { modelPayload, candidates, map, reason, reasonPlace } =
+										await runRoutingTool(input, { provider });
+									return {
+										modelPayload,
+										outputSummary: modelPayload.message,
+										candidates,
+										metadata: {
+											ok: modelPayload.success,
+											evidenceReady:
+												modelPayload.success && candidates.length > 0,
+											action: modelPayload.action,
+											attribution: modelPayload.attribution,
+											// Why a call did not work, and the place words that did not
+											// resolve: beside the payload, never in it.
+											...(reason ? reasonMetadata("map_route", reason) : {}),
+											...(reasonPlace !== undefined
+												? { [REASON_PLACE_KEY]: reasonPlace }
+												: {}),
+										},
+										...(map ? { map } : {}),
+									};
+								},
+								onError: ({ message, input }) =>
+									// An error thrown on the way carries no cause the app can name, so it
+									// names no code and the row says the route's own fallback. Only the
+									// provider saying so (`provider_error`, routing.ts) is "the route service
+									// did not answer"; a Stop, the working deadline and the tool's own time
+									// limit are the envelope's codes.
+									failedOutcome(message, {
+										success: false as const,
+										name: "map_route" as const,
+										sourceType: "tool" as const,
+										action: input.action,
+										message,
+										attribution: OSM_ATTRIBUTION,
+									}),
+							}),
+						),
 					),
 				}
 			: {}),
 		use_skill: asExecutableTool(
-			tool({
-				description: i18n.use_skill.description,
-				inputSchema: useSkillInputSchema,
-				execute: async (
-					input: z.infer<typeof useSkillInputSchema>,
-					options: ToolExecutionOptions<unknown>,
-				) => {
-					const safeInput = { name: input.name.trim() };
-					return executeToolWithEnvelope<UseSkillModelPayload>({
-						toolName: "use_skill",
-						timeoutMs: TOOL_TIMEOUTS_MS.use_skill,
-						options,
-						recorder,
-						run: async () => {
-							const result = await resolveSkillInstructionsForUse({
-								userId: ctx.userId,
-								name: safeInput.name,
-								requestText: ctx.requestText ?? "",
-							});
-							if (!result.ok) {
-								const message =
-									result.reason === "disabled"
-										? `Skill "${safeInput.name}" is not currently enabled.`
-										: `No skill named "${safeInput.name}" was found. Only call use_skill with a name from "## Skills available".`;
-								return {
-									modelPayload: {
-										found: false as const,
-										error: message,
-										displayName: null,
-										instructions: null,
-									},
-									entry: {
-										callId: options.toolCallId,
-										name: "use_skill",
-										input: safeInput,
-										status: "done",
-										outputSummary: message,
-										sourceType: "tool",
-										metadata: {
-											ok: false,
-											evidenceReady: false,
-											found: false,
-											error: message,
-											skillId: null,
-											skillOwnership: null,
-											skillDisplayName: null,
-											// No such skill, or one the person turned off.
-											...reasonMetadata(
-												"use_skill",
-												result.reason === "disabled"
-													? "skill_turned_off"
-													: "skill_not_found",
-											),
-										},
-									},
-								};
-							}
-							return {
-								modelPayload: {
-									found: true as const,
-									error: null,
-									displayName: result.displayName,
-									instructions: result.envelope,
-								},
-								entry: {
-									callId: options.toolCallId,
-									name: "use_skill",
-									input: safeInput,
-									status: "done",
-									outputSummary: `Loaded skill "${result.displayName}"`,
-									sourceType: "tool",
-									metadata: {
-										ok: true,
-										evidenceReady: false,
-										found: true,
-										error: null,
-										skillId: result.skillId,
-										skillOwnership: result.skillOwnership,
-										// Analytics overhaul (backend half) — carried through so
-										// recordToolCallActivityEvents can record a skill_use
-										// event named after the skill rather than the tool.
-										skillDisplayName: result.displayName,
-									},
-								},
-							};
-						},
-						onError: (error) => {
-							const message = modelSafeToolError(
-								error,
-								i18n.use_skill.errorPrefix,
-							);
+			tool(
+				defineTool({
+					toolName: "use_skill",
+					...i18n.use_skill,
+					inputSchema: useSkillInputSchema,
+					recorder,
+					sourceType: "tool",
+					recordedInput: ({ name }) => ({ name: name.trim() }),
+					run: async ({
+						input,
+					}): Promise<ToolOutcome<UseSkillModelPayload>> => {
+						const result = await resolveSkillInstructionsForUse({
+							userId: ctx.userId,
+							name: input.name,
+							requestText: ctx.requestText ?? "",
+						});
+						if (!result.ok) {
+							const message =
+								result.reason === "disabled"
+									? `Skill "${input.name}" is not currently enabled.`
+									: `No skill named "${input.name}" was found. Only call use_skill with a name from "## Skills available".`;
 							return {
 								modelPayload: {
 									found: false as const,
@@ -3745,28 +3554,67 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
 									displayName: null,
 									instructions: null,
 								},
-								entry: {
-									callId: options.toolCallId,
-									name: "use_skill",
-									input: safeInput,
-									status: "done",
-									outputSummary: message,
-									sourceType: "tool",
-									metadata: {
-										ok: false,
-										evidenceReady: false,
-										found: false,
-										error: message,
-										skillId: null,
-										skillOwnership: null,
-										skillDisplayName: null,
-									},
+								outputSummary: message,
+								metadata: {
+									ok: false,
+									evidenceReady: false,
+									found: false,
+									error: message,
+									skillId: null,
+									skillOwnership: null,
+									skillDisplayName: null,
+									// No such skill, or one the person turned off.
+									...reasonMetadata(
+										"use_skill",
+										result.reason === "disabled"
+											? "skill_turned_off"
+											: "skill_not_found",
+									),
 								},
 							};
+						}
+						return {
+							modelPayload: {
+								found: true as const,
+								error: null,
+								displayName: result.displayName,
+								instructions: result.envelope,
+							},
+							outputSummary: `Loaded skill "${result.displayName}"`,
+							metadata: {
+								ok: true,
+								evidenceReady: false,
+								found: true,
+								error: null,
+								skillId: result.skillId,
+								skillOwnership: result.skillOwnership,
+								// Analytics overhaul (backend half) — carried through so
+								// recordToolCallActivityEvents can record a skill_use
+								// event named after the skill rather than the tool.
+								skillDisplayName: result.displayName,
+							},
+						};
+					},
+					onError: ({ message }) => ({
+						modelPayload: {
+							found: false,
+							error: message,
+							displayName: null,
+							instructions: null,
+						} satisfies UseSkillModelPayload,
+						outputSummary: message,
+						metadata: {
+							ok: false,
+							evidenceReady: false,
+							found: false,
+							error: message,
+							skillId: null,
+							skillOwnership: null,
+							skillDisplayName: null,
 						},
-					});
-				},
-			}),
+					}),
+				}),
+			),
 		),
 		// The offer is registered for the whole conversation, never gated per
 		// turn: it renders inside the cached prompt prefix, and a turn-varying
