@@ -41,14 +41,14 @@ These are the only differences a reviewer should accept. All but D7 and D8 were 
 | D3 | The connection drops after a tool call but before the message ends: the tool has already run, and the fallback answers without tools or the turn stops as uncertain | The tool never ran and no row appears. The fallback answers with tools available |
 | D4 | A tool call in a reply cut off by `length` runs | It does not run, its row ends as failed, and the turn still ends with an answer |
 | D5 | The model reads a failed call as `bad` | It reads `Error: bad`. An unknown tool reads `AI_NoSuchToolError: …` |
-| D6 | A stream that closes without `[DONE]` and without a reason, or that carries a provider error such as 503 or overloaded: the same provider is asked again. The same goes for a whole JSON reply cut off midway and a stream holding only `[DONE]`. App and Atlas take the first case as finished | The fallback is asked, as for any lost connection |
+| D6 | A stream that closes without `[DONE]` and without a reason, or that carries a provider error such as 503 or overloaded: the same provider is asked again. The same goes for a whole JSON reply whose connection drops midway and a stream holding only `[DONE]`. App and Atlas take the first case as finished | The fallback is asked, as for any lost connection |
 | D7 | App verify records the tokens of its last step only | It records all steps |
 | D8 | App verify: when the context guard shortens an old tool result, the next step starts from the full one again | The shortened one is carried forward |
 | D9 | A question to the user (`ask_user`) in a reply that is cut off by `length` or a dropped connection still shows its card | The card does not appear; the turn answers without asking. Follows from D3 and D4 |
 | D10 | App and Atlas end quietly on a provider timeout or an outside abort | They get an error |
 
 Found while pinning v6 (WP-03), and part of the rows above:
-- D6, "the same provider is asked again" is what the engine does. The older path (App, Atlas) ends with an error on a provider error, with half the text on a bare `[DONE]`, and with a thrown error on a cut JSON reply. After the change it asks the fallback too.
+- D6, "the same provider is asked again" is what the engine does. The older path (App, Atlas) ends with an error on a provider error, with half the text on a bare `[DONE]`, and with a thrown error on a cut JSON reply. After the change it asks the fallback too, except for a bare close with no `[DONE]` after some output, where it ends with an error. A whole JSON reply that closes cleanly but is cut short, is not JSON, or is an error object is treated as before.
 - D3 also covers a chunk that cannot be read, has no `choices`, or is rejected by the SDK. The engine asks the same provider again, as now, but the tool no longer runs first.
 - D7 shows on every plain run of the older path that uses tools, not only App verify.
 

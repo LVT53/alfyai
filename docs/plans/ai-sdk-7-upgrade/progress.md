@@ -13,3 +13,5 @@ Integration branch `feat/ai-sdk-7`, worktree `.claude/worktrees/ai-sdk-7`, base 
 | 2026-12-27 | Do the boundary tests catch the known faults? | Yes. On v7 with the trial patch: 148 cases differ from v6, no double run. With the patch's double-run guards removed: 21 cases change, and the "at most one tool run" check fails |
 | 2026-12-27 | Phase 0 gate at `15a51858b` (4m49s) | Type-check, Biome, Fallow, build, chunks ok; browser 97 of 97; unit 13,869 pass, 1 fails: the pause test lacks its `@always-run` header. WP-10 adds it |
 | 2026-12-27 | WP-10 started | One Sonnet agent, worktree `ai-sdk-7-wp-10` |
+| 2026-12-27 | WP-10 merged: AI SDK 7.1.21 | Diff read against the patch and the plan. 21,722 tests pass, 0 fail; type-check and Biome 0. The same 148 boundary cases changed as in the trial, no tool ran on both providers, the v6 pause resumes. New row words `not_started` in both languages |
+| 2026-12-27 | Notes for later packages | WP-12: v7 also warns about a hyphenated provider name as a `providerOptions` key (`memory-curation`). R1: on the older path a call in a cut-off reply is announced and never closed |
