@@ -82,7 +82,9 @@ Tool usage guidance lives in the tool interface itself
 
 ## Memory v2 (local, judge-gated)
 
-Long-term memory is fully local and judge-gated — there is no external memory service (ADRs
+New accounts keep their long-term memory in a private Hindsight service beside the app
+([0071](adr/0071-native-memory-with-small-app-owned-control-boundaries.md)); this section describes the older system,
+which only accounts that never moved still use. That older memory is fully local and judge-gated (ADRs
 [0045](adr/0045-memory-v2-judge-gated-local-memory.md),
 [0057](adr/0057-memory-v2-internal-hardening.md); a guard test,
 `src/lib/server/services/no-honcho.test.ts`, enforces the absence of the retired external substrate).
