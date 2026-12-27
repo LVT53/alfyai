@@ -3068,3 +3068,122 @@ describe("a person's note or a repair's replacement unpublished in Hindsight", (
 		expect(posts()).toBe(1);
 	});
 });
+
+describe("what a failed delivery records", () => {
+	const jobRow = (f: Fixture) =>
+		f.db.select().from(f.schema.memoryDeliveryJobs).get();
+	const attemptCodes = (f: Fixture) =>
+		f.db
+			.select()
+			.from(f.schema.memoryDeliveryAttempts)
+			.all()
+			.map(({ errorCode }) => errorCode);
+
+	it("names an outdated snapshot, and publishes a fresh one on the next attempt", async () => {
+		const f = await setup();
+		vi.useFakeTimers({ toFake: ["Date"] });
+		const original = f.fetcher.getMockImplementation();
+		if (!original) throw new Error("Missing fixture fetch");
+		let moved = false;
+		f.fetcher.mockImplementation(async (url, init) => {
+			// The person removes something while the delivery reads Hindsight.
+			if (!moved && String(url).endsWith("/consolidate")) {
+				moved = true;
+				f.db.update(f.schema.memoryBanks).set({ revision: 5 }).run();
+			}
+			return original(url, init);
+		});
+		await f.enqueue();
+		await h.engine.drain(f.jobs.memoryDeliveryJob);
+		expect(jobRow(f)).toMatchObject({
+			status: "queued",
+			errorCode: "memory_publication_stale",
+		});
+		vi.setSystemTime(Date.now() + 61_000);
+		await h.engine.drain(f.jobs.memoryDeliveryJob);
+		expect(jobRow(f)).toMatchObject({ status: "succeeded", attemptCount: 2 });
+		expect(attemptCodes(f)).toEqual(["memory_publication_stale", null]);
+	});
+
+	it.each([
+		["withdrawn", "memory_source_revoked"],
+		["Memory switched off", "memory_fence_stale"],
+		["the epoch moved on", "memory_fence_stale"],
+		["the account being erased", "memory_fence_stale"],
+	])(
+		"names why a chat may no longer be learned and never retries it: %s",
+		async (reason, code) => {
+			const f = await setup();
+			await f.enqueue();
+			if (reason === "withdrawn")
+				f.rev.revokeMemorySources(h.userId, [f.source.id]);
+			else if (reason === "Memory switched off")
+				f.db.update(f.schema.users).set({ memoryEnabled: false }).run();
+			else if (reason === "the epoch moved on")
+				f.db.update(f.schema.memoryAccounts).set({ epoch: 1 }).run();
+			else
+				f.db
+					.update(f.schema.memoryAccounts)
+					.set({ lifecycleState: "erasing" })
+					.run();
+			await h.engine.drain(f.jobs.memoryDeliveryJob);
+			expect(jobRow(f)).toMatchObject({
+				status: "failed",
+				errorCode: code,
+				retryable: false,
+				attemptCount: 1,
+			});
+		},
+	);
+
+	it("keeps nothing of an error it does not know but its class and step, in the log", async () => {
+		const f = await setup();
+		const publication = await import("./publication");
+		vi.spyOn(publication, "prepareNativeSnapshot").mockImplementation(() => {
+			throw new TypeError("My kayak is green");
+		});
+		const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+		await f.enqueue();
+		await h.engine.drain(f.jobs.memoryDeliveryJob);
+		expect(jobRow(f)).toMatchObject({
+			status: "failed",
+			errorCode: "memory_preparation_failed",
+			retryable: false,
+		});
+		expect(logged.mock.calls).toEqual([
+			[
+				"[MEMORY] Delivery failed",
+				{
+					error: "TypeError",
+					step: "source:check",
+					code: "memory_preparation_failed",
+				},
+			],
+		]);
+		expect(
+			JSON.stringify([
+				f.db.select().from(f.schema.memoryDeliveryJobs).all(),
+				f.db.select().from(f.schema.memoryDeliveryAttempts).all(),
+			]),
+		).not.toContain("kayak");
+	});
+
+	it("keeps the one code an operator's recovery takes up while the account is still preparing, and logs the cause", async () => {
+		const f = await setup();
+		f.db.update(f.schema.memoryAccounts).set({ authority: "preparing" }).run();
+		const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+		await f.enqueue();
+		f.rev.revokeMemorySources(h.userId, [f.source.id]);
+		await h.engine.drain(f.jobs.memoryDeliveryJob);
+		expect(jobRow(f)).toMatchObject({
+			status: "failed",
+			errorCode: "memory_preparation_failed",
+			retryable: false,
+		});
+		expect(logged).toHaveBeenCalledWith("[MEMORY] Delivery failed", {
+			error: "Error",
+			step: "source:prepare",
+			code: "memory_source_revoked",
+		});
+	});
+});

@@ -23,6 +23,7 @@ import {
 	type NativeOperation,
 } from "./contracts";
 import { memoryResendTransitions } from "./curation-lineage";
+import { errorClass, memoryDeliveryFailure } from "./delivery-errors";
 import { countedDeliveryAttempt, type NativeWaitKind } from "./delivery-policy";
 import { runDependencyRepair } from "./dependency-repair";
 import {
@@ -445,10 +446,43 @@ function refusedForGood(
 	return !error.retryable && SOURCE_EDIT_REFUSALS.has(error.code);
 }
 
+/**
+ * The failure to store: its code from the closed list, with its retry rule
+ * (`delivery-errors.ts`). An account still preparing keeps the one code for
+ * every plain error: its operator's recovery (`migration-recovery.ts`) takes
+ * up only failures stored under it. What the stored code does not say is
+ * logged: the error's class, the step, and the code when it has one.
+ */
+function storedFailure(
+	error: unknown,
+	row: typeof memoryDeliveryJobs.$inferSelect,
+	step: string,
+): NativeMemoryError {
+	const failure = memoryDeliveryFailure(error);
+	const preparing =
+		!(error instanceof NativeMemoryError) &&
+		db
+			.select({ authority: memoryAccounts.authority })
+			.from(memoryAccounts)
+			.where(eq(memoryAccounts.userId, row.userId))
+			.get()?.authority === "preparing";
+	if (preparing || failure.code === "memory_preparation_failed")
+		console.error("[MEMORY] Delivery failed", {
+			error: errorClass(error),
+			step: `${row.kind}:${step}`,
+			code: failure.code,
+		});
+	return preparing
+		? new NativeMemoryError("memory_preparation_failed", false)
+		: failure;
+}
+
 export async function runMemoryDelivery(
 	ctx: JobRunContext<typeof memoryDeliveryJobs>,
 ): Promise<void> {
 	let excludeRefusedEdit: (() => Promise<void>) | undefined;
+	/** Where the attempt is, for the log line of a failure no code names. */
+	let step = "prepare";
 	try {
 		const row = ctx.row;
 		const account = db
@@ -1041,6 +1075,7 @@ export async function runMemoryDelivery(
 		// Hindsight unpublished: each would refuse the other's publication
 		// (`unpublishedChats`). The chats found without facts there are checked
 		// again in the fenced write that marks this one sent.
+		step = "retain";
 		const clearedChats = source.nativeSubmitted
 			? null
 			: await chatsClearedForSend(client, row, bank);
@@ -1241,9 +1276,11 @@ export async function runMemoryDelivery(
 			)
 				return;
 		}
+		step = "consolidate";
 		const consolidation = await client.consolidate();
 		await settle(client, [consolidation], ctx.signal);
 		let memories = await captureSettledNative(client, ctx.signal);
+		step = "replay";
 		const replayed = await replaySourceCuration(ctx, client, source);
 		if (replayed.sourceIds.length)
 			await settle(client, [await client.consolidate()], ctx.signal);
@@ -1261,6 +1298,7 @@ export async function runMemoryDelivery(
 					edited,
 				);
 		}
+		step = "edit";
 		const curated =
 			predecessor && !unchanged
 				? await prepareSourceCuration(ctx, client, source, predecessor, {
@@ -1269,6 +1307,7 @@ export async function runMemoryDelivery(
 					})
 				: null;
 		if (curated) memories = curated.memories;
+		step = "repair";
 		const repair = await runDependencyRepair(
 			ctx,
 			client,
@@ -1298,6 +1337,7 @@ export async function runMemoryDelivery(
 				(m) => m.fact_type !== "observation" && m.document_id === source.id,
 			)
 			.map(({ id, text }) => ({ id, text }));
+		step = "check";
 		const prepared = prepareNativeSnapshot(memories);
 		// A per-chat forget step checks only the deleted memory: the person's
 		// own curation still needs the new-assertion check.
@@ -1309,6 +1349,7 @@ export async function runMemoryDelivery(
 			verifiedCuratedChanges || unchanged
 				? undefined
 				: await verifyNewAssertionCuration(ctx, source.id, memories, prepared);
+		step = "publish";
 		await ctx.succeed({
 			apply: (tx) => {
 				const { transitions } = assertDelivery(tx, row);
@@ -1377,10 +1418,7 @@ export async function runMemoryDelivery(
 		});
 	} catch (error) {
 		if (ctx.signal.aborted) return;
-		let native =
-			error instanceof NativeMemoryError
-				? error
-				: new NativeMemoryError("memory_preparation_failed", false);
+		let native = storedFailure(error, ctx.row, step);
 		if (
 			excludeRefusedEdit &&
 			refusedForGood(error, ctx.row, ctx.attempt.number)

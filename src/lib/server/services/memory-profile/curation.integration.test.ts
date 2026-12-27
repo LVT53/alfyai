@@ -4468,7 +4468,7 @@ it.each([
 				expect(deliveryOf(edited.id)).toMatchObject({
 					status: "failed",
 					errorCode: atPublication
-						? "memory_preparation_failed"
+						? "memory_candidate_unaccepted"
 						: invalidationFailsOnce
 							? "native_unavailable"
 							: "memory_dependency_check_rejected",
