@@ -1,4 +1,3 @@
-import { eq, inArray } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { bootEngine, type EngineHarness } from "../jobs/testing/harness";
 import {
@@ -9,6 +8,7 @@ import {
 	NEWER,
 	type Payload,
 	refused,
+	saidAgo,
 	valid,
 } from "./testing/edited-memory";
 
@@ -46,33 +46,6 @@ const alone = (f: Edited, but = "purple") => {
 	f.hindsight.observations = [...f.hindsight.facts].flatMap(([id, { text }]) =>
 		id === but ? [] : [{ id: `alone-${id}`, text, facts: [id] }],
 	);
-};
-
-/**
- * The harness writes messages in the future, which no later message may take as
- * its context, so nothing in it ever depends on an earlier message. This says
- * the message `minutes` ago instead, as the app would.
- */
-const saidAgo = (
-	c: Awaited<ReturnType<typeof editedMemoryChat>>,
-	id: string,
-	minutes: number,
-) => {
-	const at = new Date(Date.now() - minutes * 60_000);
-	c.f.db
-		.update(c.f.s.memoryControlIntervals)
-		.set({ startedAt: new Date(Date.now() - 86_400_000) })
-		.run();
-	c.f.db
-		.update(c.f.s.messages)
-		.set({ createdAt: at })
-		.where(inArray(c.f.s.messages.id, [id, `${id}-reply`]))
-		.run();
-	c.f.db
-		.update(c.f.s.memorySourceRevisions)
-		.set({ assertedAt: at })
-		.where(eq(c.f.s.memorySourceRevisions.messageId, id))
-		.run();
 };
 
 describe("a newer chat message that replaced an edit", () => {
@@ -224,6 +197,11 @@ describe("a deletion that Hindsight takes only days later", () => {
 		const { days, back } = away(f);
 		await f.act({ kind: "remove", rowId: "o-kayak" });
 		expect(kayak(f)).toEqual([]);
+		// Over as soon as it was asked for, whatever becomes of the Remove.
+		const [edit] = f.db.select().from(f.s.memoryActions).all();
+		expect(JSON.parse(edit.intentJson ?? "{}").ended).toMatchObject({
+			by: "remove",
+		});
 		await days(3, () => expect(kayak(f)).toEqual([]));
 		expect(everyJobEnded(f)).toBe(false);
 		back();
@@ -756,6 +734,47 @@ describe("self-repair and an edit", () => {
 	);
 });
 
+describe("an edited memory whose chat is learned again in the same words", () => {
+	it("keeps all the person wrote when an earlier message's memory is removed", async () => {
+		const c = await editedMemoryChat(h);
+		agreeing(c.f);
+		await c.write("first", "Owns a green boat");
+		saidAgo(c, "first", 50);
+		await c.f.drain();
+		const second = await c.write("second", "Rows on Sundays");
+		saidAgo(c, "second", 40);
+		await c.f.drain();
+		// The Edit adds something and leaves what the chat said; the Remove below
+		// takes the boat.
+		c.f.hindsight.takes = () => "Owns a drum";
+		c.f.model.mockImplementation(async (_prompt, input) => {
+			const payload = input as Record<string, unknown>;
+			if (!("edit_plan" in payload))
+				return { forget: [], replace: ["drum"], preserve: ["Sundays"] };
+			if ("proposed_facts" in payload || "displayed_observations" in payload)
+				return valid;
+			return {
+				facts: (payload.facts as Array<{ id: string; text: string }>).map(
+					({ id, text }) => ({ id, text: text.includes("boat") ? "" : text }),
+				),
+			};
+		});
+		const whole = "Rows on Sundays; owns a drum";
+		await c.f.act({ kind: "edit", rowId: "o-second", text: whole });
+		expect(c.f.shown()).toContain(whole);
+		// The second message was learned with the first as its context.
+		c.f.hindsight.takes = (typed) => typed;
+		await c.f.act({ kind: "remove", rowId: "o-first" });
+		const again = [...c.f.hindsight.facts].find(
+			([, { text }]) => text === "Rows on Sundays",
+		);
+		expect(again?.[0]).not.toBe("second");
+		expect(again?.[1].document).not.toBe(second.source.id);
+		expect(again).toBeDefined();
+		expect(c.f.shown()).toEqual(["Has a garden", whole, "The kayak is purple"]);
+	});
+});
+
 describe("something taken away that Hindsight had joined with something else", () => {
 	it("does not take an edited memory with it when a changed message is refused", async () => {
 		const c = await editedMemoryChat(h);
@@ -831,7 +850,14 @@ describe("something taken away that Hindsight had joined with something else", (
 		});
 		await f.act({ kind: "remove", rowId: "o-both" });
 		expect(f.shown().join()).not.toContain("maps");
-		await f.say("tea", "Drinks green tea", NEWER);
+		// Hindsight has the fact it kept, and shows it on its own from now on.
+		expect(f.hindsight.facts.has("chess")).toBe(true);
+		await f.say("tea", "Drinks green tea", NEWER, () => {
+			f.hindsight.observations.push(
+				{ id: "o-chess", text: "Plays chess", facts: ["chess"] },
+				{ id: "o-tea", text: "Drinks green tea", facts: ["tea"] },
+			);
+		});
 		expect(f.shown()).toEqual([
 			"Drinks green tea",
 			"Has a garden",

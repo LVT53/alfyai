@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { expect, vi } from "vitest";
 import type { EngineHarness } from "../../jobs/testing/harness";
 import { withDatedNativeFacts } from "../curation.test-support";
@@ -638,4 +638,31 @@ export async function editedMemoryChat(h: EngineHarness) {
 				: [],
 		);
 	return { f, write, jobOf, retry, retryJob, sent };
+}
+
+/**
+ * The harness writes messages in the future, which no later message may take as
+ * its context, so nothing in it ever depends on an earlier message. This says
+ * the message `minutes` ago instead, as the app would.
+ */
+export function saidAgo(
+	c: Awaited<ReturnType<typeof editedMemoryChat>>,
+	id: string,
+	minutes: number,
+) {
+	const at = new Date(Date.now() - minutes * 60_000);
+	c.f.db
+		.update(c.f.s.memoryControlIntervals)
+		.set({ startedAt: new Date(Date.now() - 86_400_000) })
+		.run();
+	c.f.db
+		.update(c.f.s.messages)
+		.set({ createdAt: at })
+		.where(inArray(c.f.s.messages.id, [id, `${id}-reply`]))
+		.run();
+	c.f.db
+		.update(c.f.s.memorySourceRevisions)
+		.set({ assertedAt: at })
+		.where(eq(c.f.s.memorySourceRevisions.messageId, id))
+		.run();
 }
