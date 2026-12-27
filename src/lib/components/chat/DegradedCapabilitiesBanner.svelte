@@ -80,55 +80,59 @@ onMount(() => {
 });
 </script>
 
-{#if visible}
+<!-- One box for both: the chat page lays its status boxes out side by side on a narrow window. -->
+{#if visible || (isAdmin && $memoryBand)}
 	<div class:chat-health={variant === 'card'}>
-		<Notice
-			shape="band"
-			hideDescriptionWhenNarrow
-			tone="warning"
-			role="status"
-			title={$t('chat.degradedBanner.title', { tools: toolLabels.join(', ') })}
-			text={$t('chat.degradedBanner.description')}
-			close={{ label: $t('chat.degradedBanner.dismiss'), onclick: dismiss }}
-			testId="degraded-capabilities-banner"
-		>
-			{#snippet icon()}<TriangleAlert size={18} aria-hidden="true" />{/snippet}
-			{#snippet action()}
-				<a class="btn-secondary btn-sm" href="/settings?section=tool-health" data-testid="degraded-capabilities-admin-link">
-					{$t('chat.degradedBanner.adminLink')}
-				</a>
-			{/snippet}
-		</Notice>
-	</div>
-{/if}
+		{#if visible}
+			<Notice
+				shape="band"
+				hideDescriptionWhenNarrow
+				tone="warning"
+				role="status"
+				title={$t('chat.degradedBanner.title', { tools: toolLabels.join(', ') })}
+				text={$t('chat.degradedBanner.description')}
+				close={{ label: $t('chat.degradedBanner.dismiss'), onclick: dismiss }}
+				testId="degraded-capabilities-banner"
+			>
+				{#snippet icon()}<TriangleAlert size={18} aria-hidden="true" />{/snippet}
+				{#snippet action()}
+					<a class="btn-secondary btn-sm" href="/settings?section=tool-health" data-testid="degraded-capabilities-admin-link">
+						{$t('chat.degradedBanner.adminLink')}
+					</a>
+				{/snippet}
+			</Notice>
+		{/if}
 
-{#if isAdmin && $memoryBand}
-	{@const trouble = $memoryBand}
-	{@const words = MEMORY_TROUBLE_WORDS[trouble.kind]}
-	<div class:chat-health={variant === 'card'}>
-		<Notice
-			shape="band"
-			hideDescriptionWhenNarrow={trouble.kind === 'accounts'}
-			tone="warning"
-			role="status"
-			title={$t(words.title, { count: trouble.count })}
-			text={$t(words.text)}
-			close={{ label: $t('chat.degradedBanner.dismiss'), onclick: () => dismissMemoryTrouble(trouble) }}
-			testId="memory-attention-band"
-		>
-			{#snippet icon()}<Brain size={18} aria-hidden="true" />{/snippet}
-			{#snippet action()}
-				<a class="btn-secondary btn-sm" href="/admin#memory" data-testid="memory-attention-link">
-					{$t('chat.memoryBand.link')}
-				</a>
-			{/snippet}
-		</Notice>
+		{#if isAdmin && $memoryBand}
+			{@const trouble = $memoryBand}
+			{@const words = MEMORY_TROUBLE_WORDS[trouble.kind]}
+			<Notice
+				shape="band"
+				hideDescriptionWhenNarrow={trouble.kind === 'accounts'}
+				tone="warning"
+				role="status"
+				title={$t(words.title, { count: trouble.count })}
+				text={$t(words.text)}
+				close={{ label: $t('chat.degradedBanner.dismiss'), onclick: () => dismissMemoryTrouble(trouble) }}
+				testId="memory-attention-band"
+			>
+				{#snippet icon()}<Brain size={18} aria-hidden="true" />{/snippet}
+				{#snippet action()}
+					<a class="btn-secondary btn-sm" href="/admin#memory" data-testid="memory-attention-link">
+						{$t('chat.memoryBand.link')}
+					</a>
+				{/snippet}
+			</Notice>
+		{/if}
 	</div>
 {/if}
 
 <style>
 	.chat-health {
 		container: notices / inline-size;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-sm);
 		width: min(100%, 780px);
 		margin: 0 auto var(--space-sm);
 	}
