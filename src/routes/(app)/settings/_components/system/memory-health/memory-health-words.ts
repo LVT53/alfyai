@@ -388,8 +388,8 @@ export function overdueDeletions({
 /**
  * Whether everybody's Memory is all right, as one sentence. What stops learning
  * for everyone comes first, so a page of quiet accounts never reads as healthy
- * while nothing is learned. A success is said only when nobody who has Memory on
- * goes without learning and no deletion waits too long.
+ * while nothing is learned. A success is said only when Hindsight has answered,
+ * nobody who has Memory on goes without learning and no deletion waits too long.
  */
 export function healthHeadline(
 	{ overall, accounts }: MemoryHealthReport,
@@ -471,6 +471,14 @@ export function healthHeadline(
 			title: "admin.memoryHealth.headline.leftOut",
 			text: "admin.memoryHealth.headline.leftOutText",
 			count: overall.setAside,
+		};
+	// Being asked, could not be asked, or no account to ask with.
+	if (hindsight !== "ok")
+		return {
+			tone: "accent",
+			icon: Clock,
+			title: "admin.memoryHealth.headline.unknown",
+			text: "admin.memoryHealth.headline.unknownText",
 		};
 	const working = {
 		tone: "success",

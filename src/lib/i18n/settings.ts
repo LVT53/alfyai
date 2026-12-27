@@ -2307,6 +2307,9 @@ const settingsDict = {
 			"Some things could not be learned yet, but nothing needs your help.",
 		"admin.memoryHealth.headline.repairingText":
 			"Something did not work, and the app is putting it right by itself. There is nothing for you to do.",
+		"admin.memoryHealth.headline.unknown": "Hindsight's state is not known yet",
+		"admin.memoryHealth.headline.unknownText":
+			"No account needs attention, but Hindsight has not answered a check yet.",
 		"admin.memoryHealth.headline.fine": "Everybody's Memory is all right",
 		"admin.memoryHealth.headline.fineText":
 			"Nothing is waiting and nothing has failed.",
@@ -4887,6 +4890,10 @@ const settingsDict = {
 			"Néhány dolgot még nem sikerült megjegyezni, de most nincs teendőd.",
 		"admin.memoryHealth.headline.repairingText":
 			"Valami nem sikerült, de az alkalmazás magától rendbe teszi. Nincs teendőd.",
+		"admin.memoryHealth.headline.unknown":
+			"A Hindsight állapota még nem ismert",
+		"admin.memoryHealth.headline.unknownText":
+			"Egyik fiók sem igényel figyelmet, de a Hindsight még nem válaszolt az ellenőrzésre.",
 		"admin.memoryHealth.headline.fine": "Mindenki memóriája rendben van",
 		"admin.memoryHealth.headline.fineText":
 			"Semmi sem vár, és semmi sem hiúsult meg.",

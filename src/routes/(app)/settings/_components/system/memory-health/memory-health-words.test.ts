@@ -254,10 +254,18 @@ describe("the sentence at the top", () => {
 			expect(headline.tone).not.toBe("success");
 			expect(headline.everybody).toBe(true);
 		}
-		for (const status of HINDSIGHT_STATUSES.filter(
-			(status) => status !== "ok" && status !== "not_checked",
-		))
+		for (const status of HINDSIGHT_STATUSES.filter((status) => status !== "ok"))
 			expect(healthHeadline(report(), status).tone).not.toBe("success");
+	});
+
+	it("does not call Memory all right before Hindsight has answered", () => {
+		for (const status of [null, "not_checked"] as const) {
+			expect(title(report(), status)).toBe("unknown");
+			expect(title(report({ waiting: 1 }), status)).toBe("unknown");
+			// What is known to be wrong is still said.
+			expect(title(report({ needsAttention: 1 }), status)).toBe("attention");
+		}
+		expect(title(report(), "ok")).toBe("fine");
 	});
 
 	it.each(NUMBERS)("says it of %s", (_name, overall, said) => {
@@ -332,11 +340,6 @@ describe("the sentence at the top", () => {
 		expect(text({ repairing: 2 }, {}, [account({ state: "paused" })])).toBe(
 			"admin.memoryHealth.headline.leftoversText",
 		);
-	});
-
-	it("does not wait for Hindsight's answer", () => {
-		expect(title(report(), null)).toBe("fine");
-		expect(title(report({ waiting: 4 }), null)).toBe("working");
 	});
 });
 
