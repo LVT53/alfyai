@@ -10,7 +10,7 @@ The app ran on `ai` 6.0.193. There is no 8.x, so 7.1 is the newest line, and mov
 
 **1. Move to AI SDK 7.1 and keep behaviour, except for the changes listed below.** The provider-facing fixes keep the rest as it was.
 
-**2. A streamed reply with no `finish_reason` is complete only if it closed with `[DONE]`** (owner, 2026-12-27). It then ends as `tool-calls` when it holds a tool call and as `stop` otherwise; an empty reason counts as missing. Without `[DONE]` it is a lost connection. After an error or an unreadable chunk nothing is filled in. A tool call whose reason is unknown (for example `eos`), or missing in a whole JSON reply, still runs. A whole JSON text reply with no reason still counts as unfinished.
+**2. A streamed reply with no `finish_reason` is complete only if it closed with `[DONE]`** (owner, 2026-12-27). It then ends as `tool-calls` when it holds a tool call and as `stop` otherwise; an empty reason counts as missing. Without `[DONE]` it is a lost connection. After an error or an unreadable chunk nothing is filled in. A tool call whose reason is unknown (for example `eos`), or missing in a whole JSON reply, still runs, unless the reason says the reply was cut off (D12). A whole JSON text reply with no reason still counts as unfinished.
 
 **3. The app keeps its own completion engine** (`normal-chat-model/completion.ts`). It owns the execution ledger, retries, failover, the single closing request and pause/resume. Not adopted:
 
@@ -44,6 +44,7 @@ The app ran on `ai` 6.0.193. There is no 8.x, so 7.1 is the newest line, and mov
 | D9 | An `ask_user` card does not appear when its reply is cut off; the turn answers without asking. |
 | D10 | App and Atlas get an error on a provider timeout or an outside abort, where they used to end quietly. |
 | D11 | A tool call in a reply that ends with `content_filter` does not run, and the turn ends with the notice that the reply was filtered. A reply in the `refusal` field ends the same way, where the model used to be asked again. The owner accepted both on 2026-12-27. |
+| D12 | A tool call in a reply that ends with `insufficient_system_resource`, `aborted`, `abort`, `error` or `repetition` does not run, as in D4. The reason reaches the SDK as the provider sent it. |
 
 ## Consequences
 

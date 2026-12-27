@@ -57,6 +57,19 @@ const WHY = {
 
 // ----- 1. finish reasons ----------------------------------------------------
 
+/**
+ * Reasons a provider documents for a reply it cut off: DeepSeek's first two,
+ * vLLM's others. A call in such a reply may be half written.
+ */
+const CUT_OFF = [
+	"insufficient_system_resource",
+	"aborted",
+	"abort",
+	"error",
+	"repetition",
+] as const;
+type CutOff = (typeof CUT_OFF)[number];
+
 /** The reason as the last chunk (streamed) or the reply (whole) carries it. */
 const REASONS = {
 	missing: undefined,
@@ -64,10 +77,42 @@ const REASONS = {
 	empty: "",
 	eos: "eos",
 	length: "length",
+	...(Object.fromEntries(CUT_OFF.map((reason) => [reason, reason])) as {
+		[K in CutOff]: K;
+	}),
 } as const;
 type Reason = keyof typeof REASONS;
 
+/** Streamed: the rows of a text reply are as before, a call ends as after `length`. */
+const STREAMED_CUT_OFF = CUT_OFF.flatMap((reason) => [
+	[
+		`${reason}, text`,
+		{
+			engine: { now: ASKED_AGAIN },
+			older: { now: "1+0 | 0+0 | finish:other | half | " },
+		},
+	],
+	[
+		`${reason}, tool`,
+		{
+			engine: {
+				now: "2+0 | 0+0 | answered/natural_stop | primary second | call:c1 error:c1",
+				d: "D12",
+				v6: TOOL_THEN_ANSWER,
+				why: WHY.lengthTool,
+			},
+			older: {
+				now: "1+0 | 0+0 | finish:other |  | call:c1",
+				d: "D12",
+				v6: OLDER_TOOL_THEN_ANSWER,
+				why: WHY.lengthTool,
+			},
+		},
+	],
+]);
+
 const STREAMED: Record<string, { engine: Row; older: Row }> = {
+	...Object.fromEntries(STREAMED_CUT_OFF),
 	"missing, text": {
 		engine: {
 			now: "1+0 | 0+0 | answered/natural_stop | half | ",
@@ -140,10 +185,33 @@ const WHOLE_TOOL = {
 	engine: { now: PLAIN_TOOL_THEN_ANSWER },
 	older: { now: OLDER_PLAIN_TOOL_THEN_ANSWER },
 };
+const WHOLE_CUT_OFF = Object.fromEntries(
+	CUT_OFF.flatMap((reason) => [
+		[`${reason}, text`, WHOLE_TEXT],
+		[
+			`${reason}, tool`,
+			{
+				engine: {
+					now: ASKED_AGAIN,
+					d: "D12",
+					v6: PLAIN_TOOL_THEN_ANSWER,
+					why: WHY.lengthTool,
+				},
+				older: {
+					now: "1+0 | 0+0 | finish:other |  | ",
+					d: "D12",
+					v6: OLDER_PLAIN_TOOL_THEN_ANSWER,
+					why: WHY.lengthTool,
+				},
+			},
+		],
+	]),
+) as Record<`${CutOff}, ${"text" | "tool"}`, { engine: Row; older: Row }>;
 const WHOLE: Record<
 	`${Reason}, ${"text" | "tool"}`,
 	{ engine: Row; older: Row }
 > = {
+	...WHOLE_CUT_OFF,
 	"missing, text": WHOLE_TEXT,
 	"missing, tool": WHOLE_TOOL,
 	"null, text": WHOLE_TEXT,

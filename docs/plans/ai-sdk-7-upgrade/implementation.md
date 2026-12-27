@@ -46,13 +46,14 @@ These are the only differences a reviewer should accept. All but D7 and D8 were 
 | D8 | App verify: when the context guard shortens an old tool result, the next step starts from the full one again | The shortened one is carried forward |
 | D9 | A question to the user (`ask_user`) in a reply that is cut off by `length` or a dropped connection still shows its card | The card does not appear; the turn answers without asking. Follows from D3 and D4 |
 | D10 | App and Atlas end quietly on a provider timeout or an outside abort | They get an error |
+| D12 | A tool call in a reply that ends with `insufficient_system_resource` or `aborted` (DeepSeek), or `abort`, `error` or `repetition` (vLLM), runs | It does not run, like D4: the reply was cut off and the call may be half written |
 
 Found while pinning v6 (WP-03), and part of the rows above:
 - D6, "the same provider is asked again" is what the engine does. The older path (App, Atlas) ends with an error on a provider error, with half the text on a bare `[DONE]`, and with a thrown error on a cut JSON reply. After the change it asks the fallback too, except for a bare close with no `[DONE]` after some output, where it ends with an error. A whole JSON reply that closes cleanly but is cut short, is not JSON, or is an error object is treated as before.
 - D3 also covers a chunk that cannot be read, has no `choices`, or is rejected by the SDK. The engine asks the same provider again, as now, but the tool no longer runs first.
 - D7 shows on every plain run of the older path that uses tools, not only App verify.
 
-**Must stay as now:** a tool call whose reason is unknown (for example `eos`), or missing in a whole JSON reply, still runs. A whole JSON text reply with no reason still counts as unfinished: `does not call unfinished output answered` pins that on purpose. The browser's event format stays the same. The new finish reason `interrupted` is sent on as `other`.
+**Must stay as now:** a tool call whose reason is unknown (for example `eos`), or missing in a whole JSON reply, still runs, unless the reason is one of D12's five. A whole JSON text reply with no reason still counts as unfinished: `does not call unfinished output answered` pins that on purpose. The browser's event format stays the same. The new finish reason `interrupted` is sent on as `other`.
 
 ## 4. Before the first agent starts
 

@@ -409,6 +409,26 @@ const KNOWN_FINISH_REASONS = new Set<unknown>([
 	"function_call",
 ]);
 
+/**
+ * Documented for a reply the provider cut off (DeepSeek the first two, vLLM the
+ * others). Its call may be half written, so it stays a reason the SDK does not
+ * know, and no tool runs.
+ */
+const CUT_OFF_FINISH_REASONS = new Set<unknown>([
+	"insufficient_system_resource",
+	"aborted",
+	"abort",
+	"error",
+	"repetition",
+]);
+
+/** Whether a call in a reply that ends with `reason` is taken as `tool_calls`. */
+function mayMeanToolCalls(reason: unknown): boolean {
+	return (
+		!KNOWN_FINISH_REASONS.has(reason) && !CUT_OFF_FINISH_REASONS.has(reason)
+	);
+}
+
 function holdsToolCall(message: unknown): boolean {
 	return (
 		isRecord(message) &&
@@ -420,7 +440,8 @@ function holdsToolCall(message: unknown): boolean {
 /**
  * The SDK runs a tool only after `stop` or `tool_calls`, also when an error came
  * before it, so a reason that follows a failure is dropped. A provider that sends a
- * reason of its own after a call means the latter; an empty one is no reason.
+ * reason of its own after a call means the latter, unless it names a cut-off; an
+ * empty one is no reason.
  */
 function normalizeStreamedFinishReason(
 	value: unknown,
@@ -439,7 +460,7 @@ function normalizeStreamedFinishReason(
 			return { ...choice, finish_reason: null };
 		}
 		state.sawFinish = true;
-		if (KNOWN_FINISH_REASONS.has(reason) || !state.sawToolCall) return choice;
+		if (!mayMeanToolCalls(reason) || !state.sawToolCall) return choice;
 		changed = true;
 		return { ...choice, finish_reason: "tool_calls" };
 	});
@@ -448,7 +469,7 @@ function normalizeStreamedFinishReason(
 
 /**
  * A whole JSON reply whose tool calls carry no reason the SDK knows: say so, or
- * the calls would not run. A text reply is left as it is.
+ * the calls would not run. A text reply, and a cut-off one, is left as it is.
  */
 function normalizeJsonFinishReason(value: unknown): unknown {
 	if (!isRecord(value) || !Array.isArray(value.choices)) return value;
@@ -456,7 +477,7 @@ function normalizeJsonFinishReason(value: unknown): unknown {
 	const choices = value.choices.map((choice) => {
 		if (
 			!isRecord(choice) ||
-			KNOWN_FINISH_REASONS.has(choice.finish_reason) ||
+			!mayMeanToolCalls(choice.finish_reason) ||
 			!holdsToolCall(choice.message)
 		)
 			return choice;

@@ -538,6 +538,31 @@ describe("OpenAI-compatible stream normalizer", () => {
 		},
 	);
 
+	it.each([
+		"insufficient_system_resource",
+		"aborted",
+		"abort",
+		"error",
+		"repetition",
+	])(
+		"leaves a call's cut-off reason %s as the provider sent it",
+		async (reason) => {
+			const read = await readWithSdk([
+				toolCallFrame({
+					index: 0,
+					id: "call-provider-1",
+					type: "function",
+					function: { name: "produce_file", arguments: '{"title":"Rep' },
+				}),
+				{ choices: [{ index: 0, delta: {}, finish_reason: reason }] },
+				"[DONE]",
+			]);
+
+			// `other` with the raw reason: the SDK runs no tool after it.
+			expect(read.finish).toEqual({ unified: "other", raw: reason });
+		},
+	);
+
 	it("leaves provider stream fixtures raw when normalization is disabled", async () => {
 		const fixture = providerStreamFixtures.xiaomiMiMoArgumentsBeforeName;
 		const adapterFetch = composeOpenAICompatibleProviderAdapterFetch({
@@ -579,6 +604,33 @@ async function collectSdkToolCalls(response: Response) {
 		parts.push(part);
 	}
 	return collectAiSdkToolCalls(parts);
+}
+
+/** A reply as the real SDK reads it from a stream behind the normalizer. */
+async function readWithSdk(frames: Parameters<typeof eventStreamResponse>[0]) {
+	const provider = createOpenAICompatibleProviderForNormalChatModelRun({
+		provider: providerConfigFromFixture(
+			providerStreamFixtures.glm5ParameterlessTool,
+		),
+		fetch: vi.fn(async () => eventStreamResponse(frames)),
+	});
+	const parts = [];
+	for await (const part of streamText({
+		model: provider("fixture-model"),
+		prompt: "Exercise provider stream.",
+		tools: fixtureTools,
+		maxRetries: 0,
+		onError: () => {},
+	}).stream) {
+		parts.push(part);
+	}
+	const step = parts.find((part) => part.type === "finish-step");
+	return {
+		calls: collectAiSdkToolCalls(parts),
+		text: collectAiSdkTextDeltas(parts).join(""),
+		failed: parts.some((part) => part.type === "error"),
+		finish: step && { unified: step.finishReason, raw: step.rawFinishReason },
+	};
 }
 
 function toolCallFrame(toolCall: Record<string, unknown>) {
