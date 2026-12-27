@@ -25,7 +25,13 @@ import { NATIVE_DELIVERY_ATTEMPT_LIMIT } from "./contracts";
  * against `NATIVE_DELIVERY_ATTEMPT_LIMIT` exactly as before, the free
  * attempts left out.
  */
-export type NativeWaitKind = "retain" | "consolidation";
+export type NativeWaitKind = "retain" | "consolidation" | "repair";
+
+/**
+ * A `bank_repair` job waits for Hindsight, or for the person's own Edit or
+ * Remove, before its next step (`bank-repair-worker.ts`).
+ */
+export const BANK_REPAIR_WAITING = "native_bank_repair_waiting";
 
 /**
  * Another chat of the bank has facts in Hindsight that nobody published and
@@ -52,6 +58,7 @@ export const NATIVE_WAIT_CODES: Readonly<Record<string, NativeWaitKind>> = {
 	native_retain_resubmit_due: "retain",
 	// Another chat's delivery is publishing what it sent.
 	[BANK_BUSY_WAITING]: "consolidation",
+	[BANK_REPAIR_WAITING]: "repair",
 };
 
 /** The code of a try the engine took back because its worker was gone. */
@@ -62,6 +69,28 @@ const FREE_LOST_ATTEMPTS = 5;
 
 /** How soon a waiting job is claimable again when its failure names no delay. */
 export const NATIVE_WAIT_REQUEUE_DELAY_MS = 5_000;
+
+/**
+ * What self-repair already did with a failed job (`bank-repair-rules.ts`). A
+ * failure and a wait carry it; only a deliberate fresh start clears it.
+ */
+export interface RepairTries {
+	/** Reopened to see whether it works now: once for a chat, then it is set aside. */
+	tried: number;
+	/** Reopened because Hindsight could not be reached. */
+	outages: number;
+	/** Reopened because a wait on Hindsight ran out. */
+	timeouts: number;
+	/** Reopened to test whether its bank learns again. */
+	tests: number;
+}
+
+export const NO_REPAIR_TRIES: Readonly<RepairTries> = {
+	tried: 0,
+	outages: 0,
+	timeouts: 0,
+	tests: 0,
+};
 
 /**
  * What the policy remembers between attempts, in the job's `retry_state_json`.
@@ -86,6 +115,8 @@ export interface DeliveryRetryState {
 	 * or a deliberate reopen clears it.
 	 */
 	firstWaitAt: number | null;
+	/** What self-repair did with the job. The release before this one ignores it. */
+	repair: Readonly<RepairTries>;
 }
 
 const EMPTY: DeliveryRetryState = {
@@ -94,6 +125,7 @@ const EMPTY: DeliveryRetryState = {
 	waiting: null,
 	since: null,
 	firstWaitAt: null,
+	repair: NO_REPAIR_TRIES,
 };
 
 /** A whole number of attempts, or 0 for anything else. */
@@ -122,6 +154,18 @@ function nextRetryState(
 	};
 }
 
+function repairTriesIn(value: unknown): RepairTries {
+	const record = (
+		value && typeof value === "object" && !Array.isArray(value) ? value : {}
+	) as Record<string, unknown>;
+	return {
+		tried: attemptsIn(record.tried),
+		outages: attemptsIn(record.outages),
+		timeouts: attemptsIn(record.timeouts),
+		tests: attemptsIn(record.tests),
+	};
+}
+
 export function parseDeliveryRetryState(state: unknown): DeliveryRetryState {
 	if (!state || typeof state !== "object" || Array.isArray(state)) return EMPTY;
 	const record = state as Record<string, unknown>;
@@ -131,7 +175,9 @@ export function parseDeliveryRetryState(state: unknown): DeliveryRetryState {
 		waits: attemptsIn(record.waits),
 		lost: attemptsIn(record.lost),
 		waiting:
-			record.waiting === "retain" || record.waiting === "consolidation"
+			record.waiting === "retain" ||
+			record.waiting === "consolidation" ||
+			record.waiting === "repair"
 				? record.waiting
 				: null,
 		since:
@@ -143,6 +189,7 @@ export function parseDeliveryRetryState(state: unknown): DeliveryRetryState {
 			Number.isFinite(record.firstWaitAt)
 				? record.firstWaitAt
 				: null,
+		repair: repairTriesIn(record.repair),
 	};
 }
 
@@ -169,7 +216,12 @@ export function decideMemoryDeliveryFailure(
 				? state.since
 				: startedAt;
 		const firstWaitAt = state.firstWaitAt ?? startedAt;
-		const streak = kind === "retain" ? waits.retainMs : waits.consolidationMs;
+		const streak = {
+			retain: waits.retainMs,
+			consolidation: waits.consolidationMs,
+			// Its chat's retain may have to end first, then the bank settles.
+			repair: waits.retainMs + waits.consolidationMs,
+		}[kind];
 		if (
 			history.nowMs - since < streak &&
 			history.nowMs - firstWaitAt < waits.retainMs + waits.consolidationMs
@@ -223,19 +275,23 @@ export function decideMemoryDeliveryFailure(
 }
 
 /**
- * The retry state for a job an operator deliberately reopens (the resend and
- * reattach tools): every attempt it has had so far is discounted, so it gets
- * the whole attempt limit again. What the job lost with its workers is kept: a
- * reopen must not make a job that takes its worker down free again. Never used
- * by the person's Retry, which keeps the job's history.
+ * The retry state for a job deliberately reopened (an admin's Retry, the resend
+ * and reattach tools, self-repair): every attempt it has had so far is
+ * discounted, so it gets the whole attempt limit again. What the job lost with
+ * its workers is kept: a reopen must not make a job that takes its worker down
+ * free again. What self-repair did with it is forgotten, a fresh start, unless
+ * self-repair itself reopens and says what it did (`repair`). Never used by the
+ * person's Retry, which keeps the job's history.
  */
 export function freshDeliveryAttempts(
 	state: unknown,
 	attemptCount: number,
+	repair: Readonly<RepairTries> = NO_REPAIR_TRIES,
 ): DeliveryRetryState {
 	const before = parseDeliveryRetryState(state);
 	return nextRetryState(before, {
 		waits: Math.max(before.waits, attemptCount),
+		repair,
 	});
 }
 

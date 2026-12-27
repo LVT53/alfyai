@@ -151,6 +151,7 @@ const NATIVE_ERRORS = [
 	"native_acknowledgement_unknown",
 	"native_backlog_limit",
 	"native_bank_busy_waiting",
+	"native_bank_repair_waiting",
 	"native_binding_credentials_changed",
 	"native_cancelled",
 	"native_capability_mismatch",

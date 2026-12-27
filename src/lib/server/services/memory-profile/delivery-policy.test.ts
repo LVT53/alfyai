@@ -6,6 +6,7 @@ import {
 	decideMemoryDeliveryFailure,
 	freshDeliveryAttempts,
 	NATIVE_WAIT_CODES,
+	NO_REPAIR_TRIES,
 	parseDeliveryRetryState,
 	UNPUBLISHED_CHAT_FACTS,
 } from "./delivery-policy";
@@ -46,6 +47,7 @@ describe("the Memory delivery failure policy", () => {
 			native_consolidation_waiting: "consolidation",
 			native_retain_resubmit_due: "retain",
 			native_bank_busy_waiting: "consolidation",
+			native_bank_repair_waiting: "repair",
 		});
 	});
 
@@ -153,6 +155,7 @@ describe("the Memory delivery failure policy", () => {
 				waiting: null,
 				since: null,
 				firstWaitAt: null,
+				repair: NO_REPAIR_TRIES,
 			},
 		});
 		expect(state).toEqual({
@@ -161,6 +164,7 @@ describe("the Memory delivery failure policy", () => {
 			waiting: null,
 			since: null,
 			firstWaitAt: null,
+			repair: NO_REPAIR_TRIES,
 		});
 	});
 
@@ -238,6 +242,7 @@ describe("the Memory delivery failure policy", () => {
 			waiting: null,
 			since: null,
 			firstWaitAt: null,
+			repair: NO_REPAIR_TRIES,
 		});
 		const { decisions } = run(
 			[4, 5, 6].map((i) => ({
@@ -257,6 +262,7 @@ describe("the Memory delivery failure policy", () => {
 				waiting: null,
 				since: null,
 				firstWaitAt: null,
+				repair: NO_REPAIR_TRIES,
 			});
 		expect(
 			parseDeliveryRetryState({ waits: 2.7, waiting: "retain", since: 9 }),
@@ -266,6 +272,7 @@ describe("the Memory delivery failure policy", () => {
 			waiting: "retain",
 			since: 9,
 			firstWaitAt: null,
+			repair: NO_REPAIR_TRIES,
 		});
 	});
 
