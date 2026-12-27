@@ -58,3 +58,7 @@
 	border: 0;
 	background-color: var(--surface-page);
 }
+
+/* ---- Memory's notice: Home's last line, under the composer; the slot places it ---- */
+.nt-memory-slot { margin-top: var(--space-md); }
+.nt-memory-slot > .nt-memory { margin: 0; }

@@ -194,12 +194,13 @@
 		return `<div class="thread"><div class="thread-inner">${msgs.join("")}</div></div>`;
 	}
 
-	function homeHtml() {
+	function homeHtml(last = "") {
 		return `
 			<div class="home-stage">
 				<div class="home-column">
 					<div class="home-band"><h1 class="greeting"><span class="greeting-full">Midweek, Anna. What's moving?</span><span class="greeting-plain">Midweek. What's moving?</span></h1></div>
 					${composerHtml(true)}
+					${last}
 				</div>
 			</div>`;
 	}
@@ -241,6 +242,19 @@
 			</section>`;
 	}
 
+	// Memory, for administrators: a band under the composer, on Home and in a chat. On a phone the action goes under the words, and a `short` one drops its text.
+	// The slot shows one message at a time (showMemory below).
+	const memoryNotice = (key) => {
+		const n = D.memory[key];
+		return `
+			<section class="notice notice--band notice--warning notice--full nt-memory" role="status" aria-label="${esc(n.title)}">
+				<span class="notice-icon">${ico("brain", 18)}</span>
+				<div class="notice-body"><h2 class="notice-title">${esc(n.title)}</h2><p class="notice-text${n.short ? " phone-hide" : ""}">${esc(n.text)}</p></div>
+				<button type="button" class="btn-secondary btn-sm" data-toast="In the app this opens Administration, Memory.">${esc(D.memory.action)}</button>
+				<button type="button" class="btn-icon-bare btn-sm notice-close" data-memory-dismiss aria-label="${esc(D.memory.dismiss)}">${ico("x", 16)}</button>
+			</section>`;
+	};
+
 	// The feature note: a note card floating at the top of the main column. --notice-w is the kit's width knob for it.
 	function noteLayerHtml(text) {
 		const f = D.featureNote;
@@ -262,7 +276,7 @@
 	   Assemble the frames
 	   ====================================================================== */
 	$$(".app[data-build]").forEach((app, i) => {
-		const [kind, device] = app.getAttribute("data-build").split("-"); // chat or home; desktop or phone
+		const [kind, device] = app.getAttribute("data-build").split("-"); // chat, home or memory (Home with the Memory notice); desktop or phone
 		const phone = device === "phone";
 		const p = `nt${i + 1}-`;
 		let main;
@@ -270,6 +284,8 @@
 			const top = phone ? "" : `<div class="main-top"><span>${esc(D.chat.project)}</span><span>/</span><strong>${esc(D.chat.title)}</strong></div>`;
 			// the signed-out band is in flow, the first child of the main column; the floating notices sit in the layer
 			main = `<div class="main">${bandNotice()}${top}${threadHtml()}${composerHtml(false)}<div class="notice-layer">${floatingNotice("update")}${floatingNotice("draining")}</div></div>`;
+		} else if (kind === "memory") {
+			main = `<div class="main">${homeHtml('<div class="nt-memory-slot" data-memory-slot></div>')}</div>`;
 		} else {
 			main = `<div class="main">${homeHtml()}${noteLayerHtml(D.featureNote.long)}</div>`;
 		}
@@ -426,6 +442,29 @@
 			window.kitLog("The note shows again");
 		});
 	}
+
+	// ---- Memory: what is true (the switch), and what was dismissed. The first message not dismissed shows, so dismissing one
+	// never hides another; picking a situation again starts over, as trouble that went away and came back does.
+	const MEMORY_TRUE = { off: ["off"], accounts: ["accounts"], deletions: ["deletions"], all: ["off", "accounts", "deletions"], fine: [] };
+	let memoryLeft = MEMORY_TRUE.accounts;
+	function showMemory() {
+		$$("[data-memory-slot]").forEach((slot) => {
+			slot.innerHTML = memoryLeft.length ? memoryNotice(memoryLeft[0]) : "";
+			window.kitIcons(slot);
+		});
+	}
+	document.addEventListener("kit:change", (e) => {
+		if (!(e.target.closest && e.target.closest("[data-memory-state]")) || !(e.detail && e.detail.value)) return;
+		memoryLeft = MEMORY_TRUE[e.detail.value];
+		showMemory();
+	});
+	document.addEventListener("click", (e) => {
+		if (!e.target.closest("[data-memory-dismiss]")) return;
+		memoryLeft = memoryLeft.slice(1);
+		showMemory();
+		window.kitLog(memoryLeft.length ? "Dismissed: the next message shows" : "Dismissed for this visit");
+	});
+	showMemory();
 
 	// ---- The full-page "AlfyAI is updating" screen: the language the browser asks for.
 	// Beside the page the file is an iframe with a src, and "?lang=" forces the language. In the single published
