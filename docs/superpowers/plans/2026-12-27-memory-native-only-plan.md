@@ -408,3 +408,6 @@ A fresh agent that had not written any of this read the plan against the deploye
 | T5 | An account with old memories but no account row would now start on Hindsight without a migration. Production had none on 27 December | P2 checks again |
 | T5 | An open "Earlier in …" part of a subject closes when Memory changes | T15, which redesigns that page |
 | T5 | The page was not checked in a real browser | T12 |
+| T9 | Production runs the copy of the deploy script in its app folder, which no deploy updates | P2 refreshes it **first**, or that deploy will not run the new check |
+| T9 | Staging runs the previous release's script, so its first deploy does not check and the second does | P1 deploys twice |
+| T9 | Not tried against a real app or a real deploy yet | P1 |
