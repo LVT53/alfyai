@@ -712,7 +712,7 @@ describe("self-repair of a blocked bank", () => {
 		expect(f.rules.readBankBlockers(h.userId)).toEqual([]);
 	});
 
-	it("sets a chat refused for its content aside at once, and the memory it hid is back", async () => {
+	it("sets a chat refused for its content aside at once, and never hides the memory it was merged into", async () => {
 		const f = await setup();
 		const known = await f.say("kayak is purple", "2026-12-01T10:00:00Z");
 		await f.drain();
@@ -726,9 +726,9 @@ describe("self-repair of a blocked bank", () => {
 		const next = await f.say("oar is red", "2026-12-03T10:00:00Z");
 		await f.drain();
 		// Hindsight merged the refused words into the known memory: publication
-		// leaves that observation out, and the known memory with it.
+		// leaves that observation out, and shows the known memory as it was.
 		expect(accepted(f, next)).toEqual(["accepted"]);
-		expect(f.shown()).toEqual(["oar is red"]);
+		expect(f.shown()).toEqual(["kayak is purple", "oar is red"]);
 
 		await f.pass(3);
 		expect(f.hindsight.deleted).toEqual([refused.id]);
