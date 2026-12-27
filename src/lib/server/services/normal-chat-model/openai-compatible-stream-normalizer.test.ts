@@ -672,23 +672,6 @@ describe("OpenAI-compatible stream normalizer", () => {
 			],
 		],
 		[
-			"the name first",
-			[
-				bare("", "produce_file"),
-				bare('{"title":"A"}'),
-				bare("", "produce_file"),
-				bare('{"title":"B"}'),
-			],
-		],
-		[
-			"the second one's id first",
-			[
-				bare('{"title":"A"}', "produce_file", "a"),
-				bare('{"title":', undefined, "b"),
-				bare('"B"}', "produce_file", "b"),
-			],
-		],
-		[
 			"one has an index",
 			[
 				toolCallFrame(lookupCall),
@@ -707,6 +690,23 @@ describe("OpenAI-compatible stream normalizer", () => {
 		});
 		expect(read.calls[0]?.id).not.toBe(read.calls[1]?.id);
 	});
+
+	it.each([
+		["the second call", bare('{"title":"A"}', "produce_file", "a"), "b"],
+		["another id than the first delta", bare('{"title":', undefined, "a"), "b"],
+	])(
+		"fails rather than guess when arguments precede the name of %s",
+		async (_shape, first, id) => {
+			await expect(
+				readWithSdk([
+					first,
+					bare('{"title":', undefined, id),
+					bare('"B"}', "produce_file", id),
+					"[DONE]",
+				]),
+			).rejects.toThrow("function.name");
+		},
+	);
 
 	it("fails a call without index that has arguments and never a name", async () => {
 		await expect(
