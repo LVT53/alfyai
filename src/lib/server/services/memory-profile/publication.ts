@@ -838,8 +838,8 @@ function recordEditVerdicts(
 			!verdicts.answered.has(editQuestionKey(question))
 		)
 			throw new NativeMemoryError("memory_candidate_curation_drift", true);
-	for (const id of verdicts?.replaced ?? [])
-		recordOnEdit(tx, id, { ended: "chat" });
+	for (const [id, replacedBy] of verdicts?.replaced ?? [])
+		recordOnEdit(tx, id, { ended: "chat", replacedBy });
 	for (const [id, overruledFacts] of verdicts?.overruled ?? [])
 		recordOnEdit(tx, id, { overruledFacts });
 	for (const { card, fact } of overruled)

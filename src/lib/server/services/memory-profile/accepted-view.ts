@@ -33,6 +33,7 @@ import {
 	type EditedCard,
 	editedCards,
 	partlyTakenFacts,
+	statesValue,
 } from "./edited-cards";
 import {
 	excludedNativeEvidence,
@@ -295,18 +296,15 @@ export function acceptedView(
 		add(id, entry);
 		kept.add(id);
 	};
+	const isShowable = ({ id, source }: AcceptedFact) =>
+		stands(id) &&
+		rule.isFree(id) &&
+		// What a publication takes in now was checked by whoever brings it.
+		(options.stagedSourceIds?.has(source.id) ||
+			isStillTheirs(tx, bank, source, options.stagedSourceIds));
 	const returns = (id: string) => {
 		const fact = accepted.get(id);
-		return (
-			!!fact &&
-			takenOff.has(id) &&
-			stands(id) &&
-			!shown.has(id) &&
-			rule.isFree(id) &&
-			// What a publication takes in now was checked by whoever brings it.
-			(options.stagedSourceIds?.has(fact.source.id) ||
-				isStillTheirs(tx, bank, fact.source, options.stagedSourceIds))
-		);
+		return !!fact && takenOff.has(id) && !shown.has(id) && isShowable(fact);
 	};
 	for (const entry of published)
 		if (
@@ -320,6 +318,30 @@ export function acceptedView(
 		if (!fact || !returns(id)) continue;
 		const text = factWords(fact);
 		show({ id: `stated:${id}`, text, nativeText: text, facts: [fact] });
+	}
+	// What ended an Edit took its card off the page. Until an entry over it says
+	// the value, it does so itself: Hindsight may file a fact where nobody reads it.
+	for (const { ended, intent } of cards) {
+		if (ended !== "chat" || !intent.replacedBy) continue;
+		const { lineageId, words } = intent.replacedBy;
+		const stating = [...accepted.values()]
+			.filter(
+				(fact) =>
+					fact.source.lineageId === lineageId &&
+					statesValue(factWords(fact), words) &&
+					isShowable(fact),
+			)
+			.sort((a, b) => (a.id < b.id ? -1 : 1));
+		const said = memories.some(
+			({ id, fact_type, source_memory_ids: ids = [] }) =>
+				fact_type === "observation" &&
+				stating.some((fact) => ids.includes(fact.id)) &&
+				statesValue(prepared.get(id) ?? "", words),
+		);
+		const [fact] = stating;
+		if (!fact || said) continue;
+		const text = factWords(fact);
+		show({ id: `stated:${fact.id}`, text, nativeText: text, facts: [fact] });
 	}
 	return { memories, prepared, kept, cards, cardRows };
 }
@@ -419,8 +441,8 @@ export interface EditVerdicts {
 	generation: string | null;
 	/** Each question answered (`editQuestionKey`). */
 	answered: ReadonlySet<string>;
-	/** The Edits a newer chat replaced. */
-	replaced: ReadonlySet<string>;
+	/** The Edits a newer chat replaced, each with what it says instead. */
+	replaced: ReadonlyMap<string, ActionIntentRecord["replacedBy"]>;
 	/** By Edit, the facts of older chats that state what it corrected. */
 	overruled: ReadonlyMap<
 		string,

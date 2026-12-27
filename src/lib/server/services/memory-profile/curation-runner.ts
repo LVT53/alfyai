@@ -53,7 +53,7 @@ import {
 	type NativeSettlement,
 	runDependencyRepair,
 } from "./dependency-repair";
-import { type ShownRow, shownRows } from "./edited-cards";
+import { replacementOf, type ShownRow, shownRows } from "./edited-cards";
 import { recordRefusedSourceEdit } from "./edited-resend";
 import {
 	type HindsightClient,
@@ -2331,7 +2331,7 @@ export async function askAboutEdits(
 	const isLastTry =
 		countedDeliveryAttempt(ctx.row, ctx.attempt.number) >=
 		NATIVE_DELIVERY_ATTEMPT_LIMIT;
-	const replaced = new Set<string>();
+	const replaced = new Map<string, ActionIntentRecord["replacedBy"]>();
 	const overruled = new Map<string, ReturnType<typeof overruledFact>[]>();
 	for (const { card, source, saidAt, newer, facts } of questions) {
 		const comparison = {
@@ -2358,8 +2358,12 @@ export async function askAboutEdits(
 			continue;
 		}
 		try {
-			if (await replacesSavedMemory(comparison, model))
-				replaced.add(card.action.id);
+			const value = await replacesSavedMemory(comparison, model);
+			if (value !== undefined)
+				replaced.set(
+					card.action.id,
+					replacementOf(value, comparison.saved.text, source, facts),
+				);
 		} catch (error) {
 			if (
 				!isLastTry ||

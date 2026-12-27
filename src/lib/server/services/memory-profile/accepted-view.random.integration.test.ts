@@ -72,6 +72,8 @@ function oracle({ valuesIn, answers, payloads, things }: Account) {
 	const seen = new Set<string>();
 	/** What the app said it learned, also where no entry of Hindsight says it yet. */
 	const taken = new Set<string>();
+	/** What a chat said instead of an Edit it replaced. */
+	const instead = new Set<string>();
 	/** In a message that is gone while nobody withdrew it yet. */
 	const vanished = new Set<string>();
 	/** What the last page's entries rested on: one set for each it may have been. */
@@ -131,6 +133,10 @@ function oracle({ valuesIn, answers, payloads, things }: Account) {
 				if (learned) {
 					edit.state = "over";
 					lose(own(edit), "replaced");
+					const about = new Set(own(edit).map((value) => things.get(value)));
+					for (const value of valuesIn(answer.said))
+						if (things.get(value) && about.has(things.get(value)))
+							instead.add(value);
 				} else for (const value of own(edit)) unsure.add(value);
 			}
 		}
@@ -423,6 +429,17 @@ function oracle({ valuesIn, answers, payloads, things }: Account) {
 				entries = view.entries;
 				goneThen = new Set(gone.keys());
 			}
+			// Its card went for these, so they are said, wherever Hindsight put them;
+			// what a Remove holds comes back once it is done.
+			if (view.quiet)
+				expect(
+					missing(view.page)(
+						[...instead].filter(
+							(value) => wanted.has(value) && !unsure.has(value),
+						),
+					),
+					"what replaced an edit is on the page",
+				).toEqual([]);
 			// What such a Remove was rebuilding, and what Hindsight had joined with
 			// it, stays off the page until the Remove ends.
 			if (last && !view.stuck)
