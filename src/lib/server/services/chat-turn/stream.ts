@@ -875,7 +875,12 @@ export function createServerChunkRuntime({
 			});
 			if (duplicateRunningIndex !== -1) return;
 			if (findCompletedRecordIndexByInput() !== -1) return;
-		} else if (toolCallRecords.some(matchesCompletedRecord)) {
+		} else if (
+			toolCallRecords.some(matchesCompletedRecord) &&
+			// A provider may repeat a call id in a later step: that call has a
+			// running row of its own, and this is its ending.
+			!toolCallRecords.some(runningRecordMatchesCallId)
+		) {
 			return;
 		} else if (
 			callId &&

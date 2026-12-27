@@ -7,6 +7,10 @@ import {
 	CONTEXT_GUARD_MARGIN_TOKENS,
 	countToolCatalogueTokens,
 } from "$lib/server/services/normal-chat-model/context-guard";
+import {
+	createToolCallRecorder,
+	executeToolWithEnvelope,
+} from "$lib/server/services/normal-chat-tools/shared";
 import type { NormalChatCompletion } from "$lib/shared/normal-chat-completion";
 import {
 	type NormalChatOutputEvent,
@@ -909,15 +913,13 @@ describe("opt-in structural completion with real SDK", () => {
 		expect(requests).toBe(2);
 		expect(result.text).toBe("answer");
 	});
-	it("keeps completed execution when the wire breaks before step finish and closes without repeating", async () => {
+	// D3: the call is run once the model's message is complete, so a wire that
+	// breaks before that leaves nothing run, and the next request asks afresh.
+	it("starts no tool when the wire breaks before the message ends, and asks again", async () => {
 		const args = setup();
 		let executions = 0;
 		let requests = 0;
 		let wire!: ReadableStreamDefaultController<Uint8Array>;
-		let release!: () => void;
-		const outputSettled = new Promise<void>((resolve) => {
-			release = resolve;
-		});
 		const snapshots: unknown[] = [];
 		const source = new ReadableStream<Uint8Array>({
 			start(controller) {
@@ -936,7 +938,6 @@ describe("opt-in structural completion with real SDK", () => {
 					...args.completionPolicy,
 					onSnapshot: (s) => {
 						snapshots.push(s);
-						if (s.executions.some((e) => e.state === "succeeded")) release();
 					},
 				},
 				tools: {
@@ -944,30 +945,27 @@ describe("opt-in structural completion with real SDK", () => {
 						inputSchema: z.object({}),
 						execute: async () => {
 							executions++;
-							return "full result before lost finish";
+							return "must not run";
 						},
 					}),
 				},
 				fetch: async () => {
 					requests++;
-					return requests === 1
-						? new Response(source, {
-								headers: { "content-type": "text/event-stream" },
-							})
-						: streamed([{ content: "closed" }]);
+					if (requests > 1) return streamed([{ content: "closed" }]);
+					// No snapshot is published for a call that was only proposed.
+					setTimeout(() => wire.error(new Error("lost transport")), 20);
+					return new Response(source, {
+						headers: { "content-type": "text/event-stream" },
+					});
 				},
 			})) {
 			}
 		})();
-		await outputSettled;
-		wire.error(new Error("lost transport"));
 		await run;
-		expect(executions).toBe(1);
+		expect(executions).toBe(0);
 		expect(requests).toBe(2);
 		expect(projectNormalChatOutput(args.output).answer).toBe("closed");
-		expect(JSON.stringify(snapshots.at(-1))).toContain(
-			"full result before lost finish",
-		);
+		expect(JSON.stringify(snapshots.at(-1))).not.toContain("must not run");
 		expect(JSON.stringify(snapshots.at(-1))).toContain("native before loss");
 	}, 1500);
 	it("does not retry an uncertain envelope even under a fresh provider call id", async () => {
@@ -1182,7 +1180,7 @@ describe("opt-in structural completion with real SDK", () => {
 				maxOutputTokens,
 				maxToolSteps: 3,
 				toolChoice: "required" as const,
-				firstStepToolChoice: { type: "tool" as const, toolName: "lookup" },
+
 				tools,
 				completionPolicy: {
 					...args.completionPolicy,
@@ -2173,5 +2171,96 @@ describe("the words a reply writes before it asks with a card", () => {
 		expect(projection.answer).toBe("");
 		expect(roleOf(projection.blocks, intro)).toBe("activity");
 		expect(saved).toBe("");
+	});
+});
+
+describe("what a paused reply stores of a tool result", () => {
+	it("keeps the result exactly as the model was given it, cut by the envelope's ceiling", async () => {
+		const listing = {
+			success: true,
+			message: "Listed 6000 files.",
+			results: Array.from({ length: 6000 }, (_, index) => ({
+				name: `file-${index}.txt`,
+				path: `/Documents/file-${index}.txt`,
+			})),
+		};
+		const recorder = createToolCallRecorder();
+		const wires: Array<{
+			messages: Array<{ role: string; content: unknown }>;
+		}> = [];
+		const toolCall = (id: string, name: string) => ({
+			id,
+			type: "function",
+			function: { name, arguments: "{}" },
+		});
+		// A window wide enough that only the envelope cuts the listing.
+		const result = await runPlainNormalChatModelRun({
+			...setup(),
+			provider: { ...provider, maxModelContext: 400_000 },
+			tools: {
+				files: tool({
+					inputSchema: z.object({}),
+					execute: (input, options) =>
+						executeToolWithEnvelope({
+							toolName: "files",
+							timeoutMs: 5_000,
+							options,
+							recorder,
+							run: async () => ({
+								modelPayload: listing,
+								entry: {
+									callId: options.toolCallId,
+									name: "files",
+									input,
+									status: "done",
+									outputSummary: listing.message,
+									sourceType: "tool",
+									metadata: {},
+								},
+							}),
+							onError: (error) => {
+								throw error;
+							},
+						}),
+				}),
+				ask_user: tool({
+					inputSchema: z.object({}),
+					execute: async () => ({ status: "waiting_for_user" }),
+				}),
+			},
+			fetch: async (_url, init) => {
+				wires.push(JSON.parse(String(init?.body)));
+				return wires.length === 1
+					? reply("", "tool_calls", [toolCall("read", "files")])
+					: reply("", "tool_calls", [toolCall("ask", "ask_user")]);
+			},
+		});
+
+		expect(result.completion?.outcome).toBe("paused");
+		expect(wires).toHaveLength(2);
+		const given = wires[1]?.messages.find((m) => m.role === "tool")?.content;
+		const snapshot = parseNormalChatContinuation(
+			serializeNormalChatContinuation(
+				result.continuation as NormalChatContinuationSnapshot,
+			),
+		);
+		const stored = snapshot.steps
+			.flatMap((step) => step.response)
+			.flatMap((message) => (message.role === "tool" ? message.content : []))
+			.flatMap((part) =>
+				part.type === "tool-result" && part.toolCallId === "read"
+					? [part.output]
+					: [],
+			);
+		expect(stored).toHaveLength(1);
+		const output = stored[0] as {
+			type: string;
+			value: { truncated?: boolean; results: unknown[] };
+		};
+		expect(output.type).toBe("json");
+		expect(output.value.truncated).toBe(true);
+		expect(output.value.results.length).toBeGreaterThan(0);
+		expect(output.value.results.length).toBeLessThan(listing.results.length);
+		expect(JSON.stringify(output.value)).toBe(given);
 	});
 });

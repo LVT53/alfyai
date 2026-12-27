@@ -27,7 +27,11 @@ vi.mock("./provider-models", () => ({
 	listEnabledProviderModels: mocks.listEnabledProviderModels,
 }));
 
-import { sendJsonControlMessage } from "./normal-chat-control-model";
+import {
+	hasLengthFinishReason,
+	type JsonControlMessageOptions,
+	sendJsonControlMessage,
+} from "./normal-chat-control-model";
 
 const model1 = {
 	baseUrl: "https://openai-compatible.example/v1/chat/completions",
@@ -1014,5 +1018,440 @@ describe("Normal Chat JSON control model sender", () => {
 				}),
 			}),
 		);
+	});
+
+	const cutOffText = '{"verdicts":[{"itemId":"synthetic","ver';
+	const schemaOptions = {
+		systemPrompt: "context-compression",
+		jsonSchema: {
+			name: "control_result",
+			schema: {
+				type: "object",
+				properties: { verdicts: { type: "array" } },
+				required: ["verdicts"],
+			},
+		},
+	};
+	const reply = (content: string, finishReason: string) =>
+		Response.json({
+			id: "chatcmpl-1",
+			model: "provider-returned-model",
+			choices: [
+				{
+					index: 0,
+					message: { role: "assistant", content },
+					finish_reason: finishReason,
+				},
+			],
+			usage: { prompt_tokens: 11, completion_tokens: 7, total_tokens: 18 },
+		});
+	const unsupportedSchema = () =>
+		Response.json(
+			{
+				error: {
+					message: "response_format json_schema is not supported",
+					type: "invalid_request_error",
+				},
+			},
+			{ status: 400 },
+		);
+
+	it.each([
+		["the first call", false],
+		["the JSON fallback call", true],
+	])(
+		"returns the text, body and usage of a reply cut off by the length limit on %s",
+		async (_name, viaFallback) => {
+			const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+				reply(cutOffText, "length"),
+			);
+			if (viaFallback)
+				fetch.mockImplementationOnce(async () => unsupportedSchema());
+
+			await expect(
+				sendJsonControlMessage("Return JSON", "model1", {
+					...schemaOptions,
+					fetch,
+				}),
+			).resolves.toEqual({
+				text: cutOffText,
+				rawResponse: expect.objectContaining({
+					model: "provider-returned-model",
+				}),
+				modelId: "model1",
+				modelDisplayName: "Model One",
+				usage: { promptTokens: 11, completionTokens: 7, totalTokens: 18 },
+			});
+			expect(fetch).toHaveBeenCalledTimes(viaFallback ? 2 : 1);
+		},
+	);
+
+	it.each([
+		["the first call", false],
+		["the JSON fallback call", true],
+	])(
+		"still throws for a finished reply that is not JSON on %s",
+		async (_name, viaFallback) => {
+			const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+				reply(cutOffText, "stop"),
+			);
+			if (viaFallback)
+				fetch.mockImplementationOnce(async () => unsupportedSchema());
+
+			await expect(
+				sendJsonControlMessage("Return JSON", "model1", {
+					...schemaOptions,
+					fetch,
+				}),
+			).rejects.toMatchObject({ name: "AI_NoObjectGeneratedError" });
+		},
+	);
+
+	it.each([
+		["the first call", false],
+		["the JSON fallback call", true],
+	])(
+		"reads the reasoning of a cut-off reply that holds only spaces on %s",
+		async (_name, viaFallback) => {
+			const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+				Response.json({
+					choices: [
+						{
+							index: 0,
+							message: {
+								role: "assistant",
+								content: " \n",
+								reasoning_content: "synthetic reasoning",
+							},
+							finish_reason: "length",
+						},
+					],
+				}),
+			);
+			const send = (allowReasoningFallback: boolean) => {
+				if (viaFallback)
+					fetch.mockImplementationOnce(async () => unsupportedSchema());
+				return sendJsonControlMessage("Return JSON", "model1", {
+					...schemaOptions,
+					allowReasoningFallback,
+					fetch,
+				});
+			};
+
+			await expect(send(true)).resolves.toMatchObject({
+				text: "synthetic reasoning",
+			});
+			await expect(send(false)).rejects.toMatchObject({
+				name: "AI_NoObjectGeneratedError",
+			});
+		},
+	);
+});
+
+describe("Control model reply shapes", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		mocks.getSystemPrompt.mockReturnValue("Control task. Return only JSON.");
+		mocks.getProviderByName.mockResolvedValue(null);
+		mocks.listEnabledProviderModels.mockResolvedValue([]);
+		mockConfig();
+	});
+
+	const schema = {
+		type: "object",
+		properties: { ok: { type: "boolean" } },
+		required: ["ok"],
+	};
+	const calls = [
+		["the structured call", false],
+		["the JSON fallback call", true],
+	] as const;
+
+	const send = async (
+		body: Record<string, unknown>,
+		viaFallback: boolean,
+		options: Partial<JsonControlMessageOptions> = {},
+	) => {
+		const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+			Response.json(body),
+		);
+		if (viaFallback)
+			fetch.mockImplementationOnce(async () =>
+				Response.json(
+					{ error: { message: "response_format json_schema unsupported" } },
+					{ status: 400 },
+				),
+			);
+		try {
+			const result = await sendJsonControlMessage("Return JSON", "model1", {
+				systemPrompt: "context-compression",
+				jsonSchema: { name: "control_result", schema },
+				fetch,
+				...options,
+			});
+			return {
+				text: result.text,
+				cutOff: hasLengthFinishReason(result.rawResponse),
+				usage: result.usage,
+			};
+		} catch (error) {
+			return { throws: (error as Error).name };
+		} finally {
+			expect(fetch).toHaveBeenCalledTimes(viaFallback ? 2 : 1);
+		}
+	};
+	const body = (
+		message: Record<string, unknown>,
+		finishReason: string,
+		usage?: unknown,
+	) => ({
+		choices: [
+			{
+				index: 0,
+				message: { role: "assistant", ...message },
+				finish_reason: finishReason,
+			},
+		],
+		...(usage === undefined ? {} : { usage }),
+	});
+
+	// Today only the structured call is rescued from an empty finished reply:
+	// the fallback call runs inside the `catch` that would rescue it.
+	const rescues = (road: string, viaFallback: boolean) =>
+		!(road === "an empty finished reply" && viaFallback);
+
+	// Three roads lead to the reasoning fallback: an empty cut-off reply (the
+	// SDK parses nothing), a blank cut-off one and an empty finished one (both
+	// make the SDK throw NoObjectGeneratedError).
+	const roads = [
+		["an empty cut-off reply", "", "length"],
+		["a blank cut-off reply", " \n", "length"],
+		["an empty finished reply", "", "stop"],
+	] as const;
+	const NO_OUTPUT = "AI_NoOutputGeneratedError";
+	const NO_OBJECT = "AI_NoObjectGeneratedError";
+	const thinkingParts = [
+		{ type: "thinking", thinking: [{ type: "text", text: "from parts" }] },
+	];
+
+	// Each row: the message's fields, then what each road gives (null: throws).
+	// The SDK reads `reasoning_content` before `reasoning` and also reads
+	// Mistral's thinking parts. After a NoObjectGeneratedError the sender reads
+	// the raw body instead, `reasoning` first and no parts.
+	it.each([
+		["reasoning", { reasoning: " a " }, ["a", "a", "a"]],
+		["reasoning_content", { reasoning_content: " a " }, ["a", "a", "a"]],
+		[
+			"both, the same",
+			{ reasoning: "a", reasoning_content: "a" },
+			["a", "a", "a"],
+		],
+		[
+			"both, different",
+			{ reasoning: "r", reasoning_content: "c" },
+			["c", "r", "r"],
+		],
+		[
+			"an empty reasoning_content beside reasoning",
+			{ reasoning_content: "", reasoning: "r" },
+			[null, "r", "r"],
+		],
+		[
+			"an empty reasoning beside reasoning_content",
+			{ reasoning_content: "c", reasoning: "" },
+			["c", null, null],
+		],
+		["spaces only", { reasoning: "  " }, [null, null, null]],
+		["no reasoning", {}, [null, null, null]],
+	])("reads the reasoning fallback from %s", async (_name, fields, texts) => {
+		for (const [index, [road, content, finishReason]] of roads.entries()) {
+			const failure = road === "an empty cut-off reply" ? NO_OUTPUT : NO_OBJECT;
+			for (const [call, viaFallback] of calls) {
+				const got = await send(
+					body({ content, ...fields }, finishReason),
+					viaFallback,
+					{ allowReasoningFallback: true },
+				);
+				expect(got, `${road} on ${call}`).toEqual(
+					texts[index] === null || !rescues(road, viaFallback)
+						? { throws: failure }
+						: {
+								text: texts[index],
+								cutOff: finishReason === "length",
+								usage: undefined,
+							},
+				);
+			}
+		}
+	});
+
+	it.each(calls)(
+		"reads Mistral's thinking parts only where the SDK parsed the reply, on %s",
+		async (_call, viaFallback) => {
+			const options = { allowReasoningFallback: true };
+			await expect(
+				send(body({ content: thinkingParts }, "length"), viaFallback, options),
+			).resolves.toMatchObject({ text: "from parts" });
+			await expect(
+				send(body({ content: thinkingParts }, "stop"), viaFallback, options),
+			).resolves.toEqual({ throws: NO_OBJECT });
+		},
+	);
+
+	it.each(calls)(
+		"keeps the reasoning to itself unless asked, on %s",
+		async (_call, viaFallback) => {
+			for (const [road, content, finishReason] of roads) {
+				await expect(
+					send(body({ content, reasoning: "a" }, finishReason), viaFallback),
+					road,
+				).resolves.toHaveProperty("throws");
+			}
+		},
+	);
+
+	it.each(calls)(
+		"allows empty text only for a cut-off reply, on %s",
+		async (_call, viaFallback) => {
+			const options = { allowEmptyTextOnLengthFinish: true };
+			await expect(
+				send(body({ content: null }, "length"), viaFallback, options),
+			).resolves.toEqual({ text: "", cutOff: true, usage: undefined });
+			await expect(
+				send(body({ content: null }, "stop"), viaFallback, options),
+			).resolves.toEqual({ throws: NO_OBJECT });
+			await expect(
+				send(body({ content: null }, "length"), viaFallback),
+			).resolves.toEqual({ throws: NO_OUTPUT });
+		},
+	);
+
+	const tokens = (
+		promptTokens: number,
+		completionTokens: number,
+		totalTokens: number,
+		cache: Record<string, number> = {},
+	) => ({ promptTokens, completionTokens, totalTokens, ...cache });
+	const counts = { prompt_tokens: 100, completion_tokens: 20 };
+	const hit = { cachedInputTokens: 80, cacheHitTokens: 80 };
+
+	// `parsed` is the usage of a reply the SDK read (it adds the two counts up);
+	// `rescued` is that of a finished reply saved by the reasoning fallback,
+	// which keeps the provider's own total.
+	it.each([
+		[
+			"the OpenAI counts",
+			{ ...counts, total_tokens: 120 },
+			tokens(100, 20, 120),
+			tokens(100, 20, 120),
+		],
+		["no total", counts, tokens(100, 20, 120), tokens(100, 20, 120)],
+		[
+			"a total that is not the sum",
+			{ ...counts, total_tokens: 150 },
+			tokens(100, 20, 120),
+			tokens(100, 20, 150),
+		],
+		["only a total", { total_tokens: 150 }, tokens(0, 0, 0), tokens(0, 0, 150)],
+		["an empty usage", {}, tokens(0, 0, 0), undefined],
+		["a null usage", null, undefined, undefined],
+		["no usage", undefined, undefined, undefined],
+		[
+			"DeepSeek's cache fields",
+			{
+				...counts,
+				prompt_cache_hit_tokens: 80,
+				prompt_cache_miss_tokens: 20,
+			},
+			tokens(100, 20, 120, { ...hit, cacheMissTokens: 20 }),
+			tokens(100, 20, 120, { ...hit, cacheMissTokens: 20 }),
+		],
+		[
+			"camel-case cache fields",
+			{ ...counts, promptCacheHitTokens: 80, promptCacheMissTokens: 20 },
+			tokens(100, 20, 120, { ...hit, cacheMissTokens: 20 }),
+			tokens(100, 20, 120, { ...hit, cacheMissTokens: 20 }),
+		],
+		[
+			"only a cache miss count",
+			{ ...counts, prompt_cache_miss_tokens: 20 },
+			tokens(100, 20, 120, { cacheMissTokens: 20 }),
+			tokens(100, 20, 120, { cacheMissTokens: 20 }),
+		],
+		[
+			"cached_tokens in the details",
+			{ ...counts, prompt_tokens_details: { cached_tokens: 80 } },
+			tokens(100, 20, 120, hit),
+			tokens(100, 20, 120, hit),
+		],
+		[
+			"cachedTokens in the details",
+			{ ...counts, prompt_tokens_details: { cachedTokens: 80 } },
+			tokens(100, 20, 120, hit),
+			tokens(100, 20, 120, hit),
+		],
+	])("counts the tokens of %s", async (_name, usage, parsed, rescued) => {
+		for (const [call, viaFallback] of calls) {
+			for (const finishReason of ["stop", "length"]) {
+				await expect(
+					send(
+						body({ content: '{"ok":true}' }, finishReason, usage),
+						viaFallback,
+					),
+					`${finishReason} on ${call}`,
+				).resolves.toEqual({
+					text: '{"ok":true}',
+					cutOff: finishReason === "length",
+					usage: parsed,
+				});
+			}
+			await expect(
+				send(
+					body({ content: " ", reasoning: "a" }, "length", usage),
+					viaFallback,
+					{ allowReasoningFallback: true },
+				),
+				`blank cut-off reply on ${call}`,
+			).resolves.toEqual({ text: "a", cutOff: true, usage: parsed });
+			await expect(
+				send(
+					body({ content: "", reasoning: "a" }, "stop", usage),
+					viaFallback,
+					{ allowReasoningFallback: true },
+				),
+				`empty finished reply on ${call}`,
+			).resolves.toEqual(
+				rescues("an empty finished reply", viaFallback)
+					? { text: "a", cutOff: false, usage: rescued }
+					: { throws: NO_OBJECT },
+			);
+		}
+	});
+
+	it("sends these request bodies, byte for byte", async () => {
+		const fetch = vi
+			.fn<typeof globalThis.fetch>(async () =>
+				Response.json(body({ content: '{"ok":true}' }, "stop")),
+			)
+			.mockImplementationOnce(async () =>
+				Response.json(
+					{ error: { message: "response_format json_schema unsupported" } },
+					{ status: 400 },
+				),
+			);
+		await sendJsonControlMessage("Return JSON", "model1", {
+			systemPrompt: "context-compression",
+			jsonSchema: { name: "control_result", strict: true, schema },
+			fetch,
+		});
+
+		expect(
+			fetch.mock.calls.map((call) => call[1]?.body),
+		).toMatchInlineSnapshot(`
+			[
+			  "{"model":"gpt-4.1","max_tokens":4096,"temperature":0.1,"response_format":{"type":"json_schema","json_schema":{"schema":{"type":"object","properties":{"ok":{"type":"boolean"}},"required":["ok"]},"strict":true,"name":"control_result"}},"reasoning_effort":"high","messages":[{"role":"system","content":"[MODEL: Model One]\\n\\nControl task. Return only JSON."},{"role":"user","content":"Return JSON"}]}",
+			  "{"model":"gpt-4.1","max_tokens":4096,"temperature":0.1,"response_format":{"type":"json_object"},"reasoning_effort":"high","messages":[{"role":"system","content":"[MODEL: Model One]\\n\\nControl task. Return only JSON."},{"role":"user","content":"Return JSON"}]}",
+			]
+		`);
 	});
 });

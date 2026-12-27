@@ -7,6 +7,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { THOUGHT_STEP_CLASSIFIER_ACTIVITY_CLASSES } from "$lib/response-activity-types";
 import * as schema from "$lib/server/db/schema";
 import { deriveReasoningSpineState } from "$lib/utils/reasoning-spine";
+import {
+	captureServerLog,
+	MARKED_TEXT,
+	refusalRepeatingInput,
+} from "../error-cause.test-helpers";
 
 // Same seam turn-acknowledgment.test.ts mocks — every classifier call funnels
 // through this one control-model entrypoint.
@@ -104,6 +109,29 @@ describe("classifyThoughtStepChunk", () => {
 		} catch {
 			// best-effort
 		}
+	});
+
+	it("logs a refused classify call and none of the reasoning it sent", async () => {
+		sendJsonControlMessageMock.mockRejectedValue(refusalRepeatingInput(422));
+		const { classifyThoughtStepChunk } = await import(
+			"./thought-step-classifier"
+		);
+		const log = captureServerLog();
+		try {
+			await classifyThoughtStepChunk({
+				userId: "u1",
+				conversationId: "conv-1",
+				chunkText: "Let me compare the two options before I answer.",
+				currentActivityClass: null,
+			});
+		} finally {
+			log.restore();
+		}
+
+		expect(log.text()).not.toContain(MARKED_TEXT);
+		expect(log.text()).toContain("classify call failed");
+		expect(log.text()).toContain("conv-1");
+		expect(log.text()).toContain("422");
 	});
 
 	it("returns a new_step verdict with the class and a verbatim entity, and records cost", async () => {

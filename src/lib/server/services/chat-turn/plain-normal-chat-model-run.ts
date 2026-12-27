@@ -14,9 +14,8 @@ import type { DepthMetadata } from "./depth-metadata-types";
 import { prepareNormalChatTurn } from "./prepared-normal-chat-turn";
 import type { NormalChatSendModelBaseParams } from "./shared-normal-chat-model-run-helpers";
 export type PlainNormalChatSendModelParams = NormalChatSendModelBaseParams & {
-	// disableTools / forceProduceFileTool are inherited from the base type;
-	// they are plain-only options but typed on the shared base so the shared
-	// helpers can read them uniformly.
+	// disableTools is inherited from the base type; it is a plain-only option
+	// but typed on the shared base so the shared helpers can read it.
 };
 
 export type PlainNormalChatSendModelResult = {

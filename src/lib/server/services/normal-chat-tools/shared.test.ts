@@ -6,6 +6,11 @@ import type { ToolCallEntry } from "$lib/server/services/messages-types";
 import { ToolCallRefusedError } from "$lib/server/utils/tool-refusal";
 import { TurnDeadlineReason } from "$lib/server/utils/turn-deadline-reason";
 import { estimateTokenCount } from "$lib/utils/tokens";
+import {
+	captureServerLog,
+	MARKED_TEXT,
+	refusalRepeatingInput,
+} from "../error-cause.test-helpers";
 import { bindReadResultGrant } from "./model-payload-budget";
 import {
 	compactModelPayload,
@@ -23,6 +28,7 @@ import {
 	withToolExecutionFact,
 } from "./shared";
 import { stableStringify } from "./stable-stringify";
+import { toolCallOptions } from "./tool-options.test-helpers";
 
 describe("compactModelPayload", () => {
 	it("drops undefined, null, empty string, empty array and empty object values", () => {
@@ -1017,7 +1023,7 @@ describe("Task 2 granted web envelope commit", () => {
 	function bound(kind: "admitted" | "denied" = "admitted") {
 		expect(bindReadResultGrant).toBeTypeOf("function");
 		return bindReadResultGrant(
-			{ toolCallId: "call", messages: [] },
+			toolCallOptions("call"),
 			kind === "admitted" ? grant : { ...grant, kind, maxPayloadTokens: 0 },
 		);
 	}
@@ -1184,20 +1190,17 @@ describe("Task 2 granted web envelope commit", () => {
 it("Task 2 replaces a throwing onError with a known failed exact result", async () => {
 	const base = createToolCallRecorder();
 	const observed: unknown[] = [];
-	const options = bindReadResultGrant(
-		{ toolCallId: "throwing-error", messages: [] },
-		{
-			kind: "admitted",
-			turnId: "t",
-			segmentId: "s",
-			attemptId: "a",
-			stepId: "step",
-			executionId: "e",
-			proposalOrdinal: 0,
-			maxPayloadTokens: 1200,
-			maxFailurePayloadTokens: 256,
-		},
-	);
+	const options = bindReadResultGrant(toolCallOptions("throwing-error"), {
+		kind: "admitted",
+		turnId: "t",
+		segmentId: "s",
+		attemptId: "a",
+		stepId: "step",
+		executionId: "e",
+		proposalOrdinal: 0,
+		maxPayloadTokens: 1200,
+		maxFailurePayloadTokens: 256,
+	});
 	const returned = await executeToolWithEnvelope({
 		toolName: "research_web",
 		timeoutMs: 5000,
@@ -1229,20 +1232,17 @@ it("Task 2 replaces a throwing onError with a known failed exact result", async 
 it("Task 2 commits no unchecked payload when its denial has no failure allowance", async () => {
 	const base = createToolCallRecorder();
 	let reads = 0;
-	const options = bindReadResultGrant(
-		{ toolCallId: "no-failure-room", messages: [] },
-		{
-			kind: "denied",
-			turnId: "t",
-			segmentId: "s",
-			attemptId: "a",
-			stepId: "step",
-			executionId: "e",
-			proposalOrdinal: 0,
-			maxPayloadTokens: 0,
-			maxFailurePayloadTokens: 0,
-		},
-	);
+	const options = bindReadResultGrant(toolCallOptions("no-failure-room"), {
+		kind: "denied",
+		turnId: "t",
+		segmentId: "s",
+		attemptId: "a",
+		stepId: "step",
+		executionId: "e",
+		proposalOrdinal: 0,
+		maxPayloadTokens: 0,
+		maxFailurePayloadTokens: 0,
+	});
 	await expect(
 		executeToolWithEnvelope({
 			toolName: "research_web",
@@ -1415,11 +1415,7 @@ describe("reason codes", () => {
 				timeoutMs: params.timeoutMs ?? 5_000,
 				readOnly: true,
 				options: bindReadResultGrant(
-					{
-						toolCallId: "call",
-						messages: [],
-						abortSignal: params.abortSignal,
-					},
+					toolCallOptions("call", { abortSignal: params.abortSignal }),
 					grant,
 				),
 				recorder: base,
@@ -1481,10 +1477,11 @@ describe("reason codes", () => {
 				toolName: "research_web",
 				timeoutMs: 5_000,
 				readOnly: true,
-				options: bindReadResultGrant(
-					{ toolCallId: "call", messages: [] },
-					{ ...grant, kind: "denied" as const, maxPayloadTokens: 0 },
-				),
+				options: bindReadResultGrant(toolCallOptions("call"), {
+					...grant,
+					kind: "denied" as const,
+					maxPayloadTokens: 0,
+				}),
 				recorder: base,
 				run: async () => {
 					ran = true;
@@ -1514,11 +1511,9 @@ describe("reason codes", () => {
 				timeoutMs: 5_000,
 				readOnly: true,
 				options: bindReadResultGrant(
-					{
-						toolCallId: "call",
-						messages: [],
+					toolCallOptions("call", {
 						abortSignal: stoppedSignal(new UserStopReason()),
-					},
+					}),
 					{ ...grant, kind: "denied" as const, maxPayloadTokens: 0 },
 				),
 				recorder: base,
@@ -1572,6 +1567,18 @@ describe("reason codes", () => {
 			}
 		});
 
+		it("logs a refused model call by name and status, never its message", async () => {
+			const log = captureServerLog();
+			try {
+				await failingCall({ throws: refusalRepeatingInput(422) });
+			} finally {
+				log.restore();
+			}
+			expect(log.text()).not.toContain(MARKED_TEXT);
+			expect(log.text()).toContain("tool=test_tool");
+			expect(log.text()).toContain("error=AI_APICallError 422");
+		});
+
 		it("puts a message on one line and cuts it at 200 characters", async () => {
 			const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 			await failingCall({
@@ -1602,20 +1609,17 @@ describe("reason codes", () => {
 				toolName: "research_web",
 				timeoutMs: 5_000,
 				readOnly: true,
-				options: bindReadResultGrant(
-					{ toolCallId: "call", messages: [] },
-					{
-						kind: "admitted" as const,
-						turnId: "t",
-						segmentId: "s",
-						attemptId: "a",
-						stepId: "step",
-						executionId: "e",
-						proposalOrdinal: 0,
-						maxPayloadTokens: 1_200,
-						maxFailurePayloadTokens: 256,
-					},
-				),
+				options: bindReadResultGrant(toolCallOptions("call"), {
+					kind: "admitted" as const,
+					turnId: "t",
+					segmentId: "s",
+					attemptId: "a",
+					stepId: "step",
+					executionId: "e",
+					proposalOrdinal: 0,
+					maxPayloadTokens: 1_200,
+					maxFailurePayloadTokens: 256,
+				}),
 				recorder: base,
 				run: async () => {
 					throw new Error("Parallel search failed");

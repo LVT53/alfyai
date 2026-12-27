@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import type { ResolvedTurnInstructions } from "$lib/server/services/instructions";
 import { estimateTokenCount } from "$lib/utils/tokens";
+import { captureServerLog, MARKED_TEXT } from "./error-cause.test-helpers";
 
 const mocks = vi.hoisted(() => ({
 	buildConstructedContext: vi.fn(),
@@ -2347,14 +2348,14 @@ describe("prepareOutboundChatContext", () => {
 				"[NORMAL_CHAT_CONTEXT] Automatic context compression skipped",
 				expect.objectContaining({
 					sessionId: "conv-1",
-					error: "compression model unavailable",
+					error: { name: "Error", cause: "unknown", at: expect.any(Array) },
 				}),
 			);
 			expect(findBudgetDiagnosticPayload(warn)).toEqual(
 				expect.objectContaining({
 					automaticCompressionOutcome: "failed",
 					automaticCompressionAttempted: true,
-					automaticCompressionReason: "compression model unavailable",
+					automaticCompressionReason: "compression_threw",
 				}),
 			);
 		} finally {
@@ -3805,6 +3806,41 @@ describe("prepareOutboundChatContext", () => {
 		});
 	}
 
+	it("logs a failed web prefetch and a skipped connector without the error's text", async () => {
+		mocks.buildConstructedContext.mockResolvedValueOnce(
+			createConstructedContextResult("What does this page say?"),
+		);
+		mocks.fetchUrlViaParallel.mockRejectedValueOnce(
+			new Error(`socket hang up at ${MARKED_TEXT}`),
+		);
+		mocks.buildProactiveConnectorContext.mockRejectedValueOnce(
+			new Error(MARKED_TEXT),
+		);
+		const log = captureServerLog();
+		try {
+			await prepareOutboundChatContext({
+				message: "What does this page say? https://example.com/source",
+				sessionId: "conv-1",
+				modelConfig,
+				modelId: "model1",
+				user: { id: "user-1" },
+				activeConnectionCapabilities: new Set(["calendar"]),
+				contextLimits: {
+					maxModelContext: 262_144,
+					compactionUiThreshold: 209_715,
+					targetConstructedContext: 157_286,
+				},
+				logLabel: "provider request",
+			});
+			expect(log.text()).toContain("Web prefetch failed");
+			expect(log.text()).toContain("cause: 'network'");
+			expect(log.text()).toContain("Proactive connector context skipped");
+			expect(log.text()).not.toContain(MARKED_TEXT);
+		} finally {
+			log.restore();
+		}
+	});
+
 	it("names, on the prefetched fetch_url call, why a pasted page could not be read", async () => {
 		const url = "https://example.com/source";
 		const page = (await mocks.fetchUrlViaParallel({})) as Record<
@@ -4348,7 +4384,7 @@ describe("prepareOutboundChatContext", () => {
 					sessionId: "conv-1",
 					modelId: "model1",
 					prefetchReason: "pasted_url",
-					error: "extract backend down",
+					error: { name: "Error", cause: "unknown", at: expect.any(Array) },
 				}),
 			);
 		} finally {
@@ -4764,7 +4800,7 @@ describe("prepareOutboundChatContext", () => {
 					expect.objectContaining({
 						sessionId: "conv-1",
 						modelId: "model1",
-						error: "connector fetch exploded",
+						error: { name: "Error", cause: "network", at: expect.any(Array) },
 					}),
 				);
 			} finally {

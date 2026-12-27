@@ -9,8 +9,7 @@
 // (the chat turn's own tool set) and `verify.ts` (the fact-verification
 // pass) — the exact same tool, unchanged: the frozen catalogue snapshot
 // tests (`index.test.ts`) prove it.
-import { type ToolExecutionOptions, tool } from "ai";
-import type { z } from "zod";
+import { tool } from "ai";
 import { getConfig } from "$lib/server/config-store";
 import { recordParallelUsage } from "$lib/server/services/analytics";
 import type { ToolEvidenceCandidate } from "$lib/server/services/message-evidence";
@@ -46,10 +45,9 @@ import {
 // importing index.ts.
 import {
 	asExecutableTool,
-	executeToolWithEnvelope,
-	modelSafeToolError,
+	defineTool,
+	failedOutcome,
 	reasonMetadata,
-	TOOL_TIMEOUTS_MS,
 	type ToolCallRecorder,
 } from "./shared";
 import {
@@ -94,230 +92,189 @@ export interface CreateResearchWebToolParams {
  * reaching for anything).
  */
 export function createResearchWebTool(params: CreateResearchWebToolParams) {
-	// `ctx` is just `params` under its old name: the extracted tool body
-	// below reads ctx.userId/ctx.conversationId/ctx.turnId/ctx.modelId
-	// exactly as it did inside createNormalChatTools's own closure, so the
-	// move needed no substitution inside the body itself.
+	// `ctx` is `params` under the name the body used when it lived in index.ts.
 	const ctx = params;
 	const { recorder } = params;
 
 	const researchTool = asExecutableTool(
-		tool({
-			description: RESEARCH_WEB_TEXT.description,
-			inputSchema: researchWebInputSchema,
-			execute: async (
-				input: z.infer<typeof researchWebInputSchema>,
-				options: ToolExecutionOptions,
-			) => {
-				const safeInput = sanitizeResearchWebInput(input);
-				// readPages is consumed here, not forwarded to Parallel search —
-				// strip it before building the search request.
-				const { readPages, ...researchRequest } = safeInput;
-				return executeToolWithEnvelope({
-					toolName: "research_web",
-					timeoutMs: TOOL_TIMEOUTS_MS.research_web,
-					readOnly: true,
-					options,
-					recorder,
-					run: async (abortSignal) => {
-						const { parallelApiKey, parallelBaseUrl } = getConfig();
-						const parallelDeps = {
-							fetch,
-							config: { parallelApiKey, parallelBaseUrl },
-							signal: abortSignal,
-						};
-						// Per-conversation cache: an identical query/objective/searchQueries
-						// (and readPages) this conversation already paid Parallel for is
-						// served from memory, pages included, instead of paying and waiting
-						// twice (see tool-result-cache.ts).
-						type ResearchCacheEntry = {
-							result: GroundedWebResult;
-							pages: GroundedWebPage[];
-							pageCandidates: ToolEvidenceCandidate[];
-						};
-						const cacheKey = buildToolResultCacheKey({
+		tool(
+			defineTool({
+				toolName: "research_web",
+				...RESEARCH_WEB_TEXT,
+				inputSchema: researchWebInputSchema,
+				recorder,
+				sourceType: "web",
+				readOnly: true,
+				recordedInput: sanitizeResearchWebInput,
+				run: async ({ input, options, abortSignal }) => {
+					// readPages is consumed here, not forwarded to Parallel search —
+					// strip it before building the search request.
+					const { readPages, ...researchRequest } = input;
+					const { parallelApiKey, parallelBaseUrl } = getConfig();
+					const parallelDeps = {
+						fetch,
+						config: { parallelApiKey, parallelBaseUrl },
+						signal: abortSignal,
+					};
+					// Per-conversation cache: an identical query/objective/searchQueries
+					// (and readPages) this conversation already paid Parallel for is
+					// served from memory, pages included, instead of paying and waiting
+					// twice (see tool-result-cache.ts).
+					type ResearchCacheEntry = {
+						result: GroundedWebResult;
+						pages: GroundedWebPage[];
+						pageCandidates: ToolEvidenceCandidate[];
+					};
+					const cacheKey = buildToolResultCacheKey({
+						conversationId: ctx.conversationId,
+						toolName: "research_web",
+						input: input,
+					});
+					const cachedEntry = getCachedToolResult<ResearchCacheEntry>(cacheKey);
+					const cached = Boolean(cachedEntry);
+					let result: GroundedWebResult;
+					let pages: GroundedWebPage[] = [];
+					let pageCandidates: ToolEvidenceCandidate[] = [];
+					if (cachedEntry) {
+						({ result, pages, pageCandidates } = cachedEntry);
+					} else {
+						result = await researchWebViaParallel(
+							researchRequest,
+							parallelDeps,
+							{
+								sessionId: ctx.turnId,
+								excerptMaxChars: RESEARCH_WEB_EXCERPT_MAX_CHARS,
+							},
+						);
+						// Fire-and-forget Parallel Turbo usage tracking; never block or
+						// alter the tool result on analytics failure. Skipped entirely on
+						// a cache hit — a repeated identical call must not bill twice.
+						void recordParallelUsage({
+							userId: ctx.userId,
 							conversationId: ctx.conversationId,
-							toolName: "research_web",
-							input: safeInput,
-						});
-						const cachedEntry =
-							getCachedToolResult<ResearchCacheEntry>(cacheKey);
-						const cached = Boolean(cachedEntry);
-						let result: GroundedWebResult;
-						let pages: GroundedWebPage[] = [];
-						let pageCandidates: ToolEvidenceCandidate[] = [];
-						if (cachedEntry) {
-							({ result, pages, pageCandidates } = cachedEntry);
-						} else {
-							result = await researchWebViaParallel(
-								researchRequest,
-								parallelDeps,
-								{
-									sessionId: ctx.turnId,
-									excerptMaxChars: RESEARCH_WEB_EXCERPT_MAX_CHARS,
-								},
+							tool: "research_web",
+						}).catch(() => {});
+						// readPages: fetch the top N distinct result URLs in the
+						// SAME call, so a question needing page-level detail (an
+						// exact price, a spec, official documentation) doesn't need
+						// a separate fetch_url step. Best-effort: any failure here
+						// (a single page, or the whole batch) is swallowed — the
+						// search result already succeeded and stands on its own.
+						if (readPages && readPages > 0) {
+							const topUrls = selectTopDistinctSourceUrls(
+								result.sources,
+								readPages,
 							);
-							// Fire-and-forget Parallel Turbo usage tracking; never block or
-							// alter the tool result on analytics failure. Skipped entirely on
-							// a cache hit — a repeated identical call must not bill twice.
-							void recordParallelUsage({
-								userId: ctx.userId,
-								conversationId: ctx.conversationId,
-								tool: "research_web",
-							}).catch(() => {});
-							// readPages: fetch the top N distinct result URLs in the
-							// SAME call, so a question needing page-level detail (an
-							// exact price, a spec, official documentation) doesn't need
-							// a separate fetch_url step. Best-effort: any failure here
-							// (a single page, or the whole batch) is swallowed — the
-							// search result already succeeded and stands on its own.
-							if (readPages && readPages > 0) {
-								const topUrls = selectTopDistinctSourceUrls(
-									result.sources,
-									readPages,
+							if (topUrls.length > 0) {
+								const contextTokens = await resolveModelContextTokens(
+									ctx.modelId,
+								).catch(() => null);
+								// Divide the shared char-cap ceiling across the pages
+								// being read, so N pages together never exceed the
+								// same total budget a single fetch_url call would get.
+								const perPageCap = Math.max(
+									1,
+									Math.floor(
+										resolveFetchContentCharCap(contextTokens) / topUrls.length,
+									),
 								);
-								if (topUrls.length > 0) {
-									const contextTokens = await resolveModelContextTokens(
-										ctx.modelId,
-									).catch(() => null);
-									// Divide the shared char-cap ceiling across the pages
-									// being read, so N pages together never exceed the
-									// same total budget a single fetch_url call would get.
-									const perPageCap = Math.max(
-										1,
-										Math.floor(
-											resolveFetchContentCharCap(contextTokens) /
-												topUrls.length,
-										),
+								const settled = await Promise.allSettled(
+									topUrls.map((url) =>
+										fetchUrlViaParallel({ urls: [url] }, parallelDeps, {
+											sessionId: ctx.turnId,
+											maxCharsTotal: perPageCap,
+										}),
+									),
+								);
+								for (const outcome of settled) {
+									if (outcome.status !== "fulfilled") continue;
+									const pageResult = outcome.value;
+									const page = buildGroundedWebPageFromFetch(pageResult);
+									if (!page) continue;
+									pages.push(page);
+									pageCandidates.push(
+										...createGroundedWebCandidates(pageResult),
 									);
-									const settled = await Promise.allSettled(
-										topUrls.map((url) =>
-											fetchUrlViaParallel({ urls: [url] }, parallelDeps, {
-												sessionId: ctx.turnId,
-												maxCharsTotal: perPageCap,
-											}),
-										),
-									);
-									for (const outcome of settled) {
-										if (outcome.status !== "fulfilled") continue;
-										const pageResult = outcome.value;
-										const page = buildGroundedWebPageFromFetch(pageResult);
-										if (!page) continue;
-										pages.push(page);
-										pageCandidates.push(
-											...createGroundedWebCandidates(pageResult),
-										);
-										// Same usage-tracking shape as fetch_url's own
-										// call: fire-and-forget, never blocks the result.
-										void recordParallelUsage({
-											userId: ctx.userId,
-											conversationId: ctx.conversationId,
-											tool: "fetch_url",
-										}).catch(() => {});
-									}
+									// Same usage-tracking shape as fetch_url's own
+									// call: fire-and-forget, never blocks the result.
+									void recordParallelUsage({
+										userId: ctx.userId,
+										conversationId: ctx.conversationId,
+										tool: "fetch_url",
+									}).catch(() => {});
 								}
-							}
-
-							// Same discipline as fetch_url below: a search that came
-							// back with no sources found nothing and is worth
-							// re-running, so it is never pinned for the TTL.
-							if (result.sources.length > 0) {
-								setCachedToolResult(cacheKey, {
-									result,
-									pages,
-									pageCandidates,
-								});
 							}
 						}
 
-						const grant = getReadResultGrant(options);
-						const selected = grant
-							? boundGroundedWebView({
-									result,
-									pages,
-									name: "research_web",
-									cached,
-									maxPayloadTokens: grant.maxPayloadTokens,
-								})
-							: undefined;
-						const modelPayload = {
-							...(selected?.modelPayload ??
-								buildGroundedWebModelPayload(result)),
-							...(!selected && pages.length > 0 ? { pages } : {}),
+						// Same discipline as fetch_url below: a search that came
+						// back with no sources found nothing and is worth
+						// re-running, so it is never pinned for the TTL.
+						if (result.sources.length > 0) {
+							setCachedToolResult(cacheKey, {
+								result,
+								pages,
+								pageCandidates,
+							});
+						}
+					}
+
+					const grant = getReadResultGrant(options);
+					const selected = grant
+						? boundGroundedWebView({
+								result,
+								pages,
+								name: "research_web",
+								cached,
+								maxPayloadTokens: grant.maxPayloadTokens,
+							})
+						: undefined;
+					const modelPayload = {
+						...(selected?.modelPayload ?? buildGroundedWebModelPayload(result)),
+						...(!selected && pages.length > 0 ? { pages } : {}),
+						...(cached ? { cached: true as const } : {}),
+					};
+					const candidates = selected?.candidates ?? [
+						...createGroundedWebCandidates(result),
+						...pageCandidates,
+					];
+					// A read with no usable source or evidence found nothing: its row
+					// says so instead of drawing an empty list. The code rides on the
+					// entry beside the payload; the model reads what it always did.
+					const foundNothing = !(selected
+						? selected.modelPayload.success
+						: hasUsableWebEvidence({
+								sources: result.sources,
+								evidence: result.evidence,
+								pages,
+							}));
+					return {
+						modelPayload,
+						outputSummary: selected
+							? `${selected.modelPayload.sources.length} sources, ${selected.modelPayload.evidence.length} evidence items (${selected.modelPayload.coverage}).`
+							: summarizeGroundedWebResult(result),
+						candidates,
+						metadata: {
+							...(selected?.metadata ?? createGroundedWebMetadata(result)),
 							...(cached ? { cached: true as const } : {}),
-						};
-						const candidates = selected?.candidates ?? [
-							...createGroundedWebCandidates(result),
-							...pageCandidates,
-						];
-						// A read with no usable source or evidence found nothing: its row
-						// says so instead of drawing an empty list. The code rides on the
-						// entry beside the payload; the model reads what it always did.
-						const foundNothing = !(selected
-							? selected.modelPayload.success
-							: hasUsableWebEvidence({
-									sources: result.sources,
-									evidence: result.evidence,
-									pages,
-								}));
-						return {
-							modelPayload,
-							entry: {
-								callId: options.toolCallId,
-								name: "research_web",
-								input: safeInput,
-								status: "done",
-								outputSummary: selected
-									? `${selected.modelPayload.sources.length} sources, ${selected.modelPayload.evidence.length} evidence items (${selected.modelPayload.coverage}).`
-									: summarizeGroundedWebResult(result),
-								sourceType: "web",
-								candidates,
-								metadata: {
-									...(selected?.metadata ?? createGroundedWebMetadata(result)),
-									...(cached ? { cached: true as const } : {}),
-									...(foundNothing
-										? reasonMetadata("research_web", "nothing_found")
-										: {}),
-								},
-							},
-						};
-					},
-					onError: (error) => {
-						const message = modelSafeToolError(
-							error,
-							RESEARCH_WEB_TEXT.errorPrefix,
-						);
-						const modelPayload = {
-							success: false as const,
-							error: message,
-						};
-						return {
-							modelPayload,
-							entry: {
-								callId: options.toolCallId,
-								name: "research_web",
-								input: safeInput,
-								status: "done",
-								outputSummary: modelPayload.error,
-								sourceType: "web",
-								candidates: [],
-								metadata: {
-									ok: false,
-									evidenceReady: false,
-									error: modelPayload.error,
-									// A search service that answered with an error. A timeout and
-									// a Stop are the envelope's (`timed_out`, `stopped`); any other
-									// failure names nothing and the row says its own fallback.
-									...(error instanceof ParallelApiError
-										? reasonMetadata("research_web", "search_unavailable")
-										: {}),
-								},
-							},
-						};
-					},
-				});
-			},
-		}),
+							...(foundNothing
+								? reasonMetadata("research_web", "nothing_found")
+								: {}),
+						},
+					};
+				},
+				onError: ({ message, error }) =>
+					failedOutcome(
+						message,
+						{ success: false as const, error: message },
+						// A search service that answered with an error. A timeout and
+						// a Stop are the envelope's (`timed_out`, `stopped`); any other
+						// failure names nothing and the row says its own fallback.
+						error instanceof ParallelApiError
+							? reasonMetadata("research_web", "search_unavailable")
+							: {},
+					),
+			}),
+		),
 	);
 	return markBudgetedReadTool(researchTool);
 }

@@ -9,7 +9,7 @@
 
 import type { ToolHealthSnapshot } from "$lib/server/services/tool-health";
 
-type ToolLike = { description?: string };
+type ToolLike = { description?: unknown };
 
 export function collectDegradedToolHints(
 	snapshot: ToolHealthSnapshot | null,
@@ -33,16 +33,16 @@ export function collectDegradedToolHints(
 	return hints;
 }
 
-export function applyDegradedToolHints<T extends Record<string, ToolLike>>(
+export function applyDegradedToolHints<T extends object>(
 	tools: T,
 	hints: Map<string, string>,
 ): T {
 	if (hints.size === 0) return tools;
-	const next: Record<string, ToolLike> = { ...tools };
+	const next = { ...tools } as Record<string, ToolLike>;
 	for (const [name, hint] of hints) {
 		const entry = next[name];
 		if (!entry || typeof entry.description !== "string") continue;
 		next[name] = { ...entry, description: `${entry.description} ${hint}` };
 	}
-	return next as T;
+	return next as unknown as T;
 }

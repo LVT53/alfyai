@@ -355,20 +355,6 @@ describe("runPlainNormalChatSendModel", () => {
 		);
 	});
 
-	it("can force the produce_file tool after context-dependent file context is recovered", async () => {
-		await runSubject({
-			message:
-				"Could you please generate a pdf report with the content from AlmaLinux Server project folder? I want it to be detailed and long.",
-			forceProduceFileTool: true,
-		});
-
-		expect(mocks.runPlainNormalChatModelRun).toHaveBeenCalledWith(
-			expect.objectContaining({
-				toolChoice: { type: "tool", toolName: "produce_file" },
-			}),
-		);
-	});
-
 	it("leaves tool choice automatic for non-file chat requests", async () => {
 		await runSubject({
 			message: "Explain how PDF generation works",
@@ -560,40 +546,14 @@ describe("runPlainNormalChatSendModel", () => {
 		);
 	});
 
-	it("does not force a named first-step tool choice for forced web search (guidance carries it instead)", async () => {
+	it("does not force a tool choice for forced web search (guidance carries it instead)", async () => {
 		await runSubject({
 			message: "What changed today?",
 			forceWebSearch: true,
 		});
 
 		expect(mocks.runPlainNormalChatModelRun).toHaveBeenCalledWith(
-			expect.objectContaining({
-				firstStepToolChoice: undefined,
-			}),
-		);
-	});
-
-	it("does not force a first-step tool choice when forceWebSearch is false", async () => {
-		await runSubject({ message: "What changed today?" });
-
-		expect(mocks.runPlainNormalChatModelRun).toHaveBeenCalledWith(
-			expect.objectContaining({ firstStepToolChoice: undefined }),
-		);
-	});
-
-	it("prefers forcing produce_file over a forced-search first-step tool choice when both are requested", async () => {
-		await runSubject({
-			message:
-				"Could you please generate a pdf report with the content from AlmaLinux Server project folder? I want it to be detailed and long.",
-			forceProduceFileTool: true,
-			forceWebSearch: true,
-		});
-
-		expect(mocks.runPlainNormalChatModelRun).toHaveBeenCalledWith(
-			expect.objectContaining({
-				toolChoice: { type: "tool", toolName: "produce_file" },
-				firstStepToolChoice: undefined,
-			}),
+			expect.not.objectContaining({ toolChoice: expect.anything() }),
 		);
 	});
 
@@ -984,12 +944,11 @@ describe("runPlainNormalChatSendModel", () => {
 		});
 
 		expect(mocks.runPlainNormalChatModelRun).toHaveBeenCalledWith(
-			expect.objectContaining({
-				tools: undefined,
-				toolChoice: undefined,
-				maxToolSteps: 20,
-			}),
+			expect.objectContaining({ tools: undefined, maxToolSteps: 20 }),
 		);
+		expect(
+			mocks.runPlainNormalChatModelRun.mock.calls[0]?.[0].toolChoice,
+		).toBeUndefined();
 	});
 
 	// Issue 8.1 — resolveActiveCapabilities used to only be resolved inside

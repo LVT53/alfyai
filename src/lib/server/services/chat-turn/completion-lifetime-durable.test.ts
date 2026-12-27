@@ -405,13 +405,13 @@ it("accepts priced final usage before a later terminal snapshot", async () => {
 it.each([false, true])(
 	"settles priced SDK calls with terminal facts separate from attempts (closing=%s)",
 	async (closing) => {
-		const { MockLanguageModelV3 } = await import("ai/test");
+		const { MockLanguageModelV4 } = await import("ai/test");
 		const { runNormalChatCompletion } = await import(
 			"../normal-chat-model/completion"
 		);
 		const life = module.beginCompletionLifetime(input);
 		let generations = 0;
-		const model = new MockLanguageModelV3({
+		const model = new MockLanguageModelV4({
 			doGenerate: async () => {
 				const truncated = closing && generations++ === 0;
 				return {
@@ -810,7 +810,7 @@ it.each([false, true])(
 		vi.useFakeTimers({ toFake: ["Date"] });
 		try {
 			vi.setSystemTime(Date.parse("2026-11-12T10:00:00Z"));
-			const { MockLanguageModelV3 } = await import("ai/test");
+			const { MockLanguageModelV4 } = await import("ai/test");
 			const { runNormalChatCompletion } = await import(
 				"../normal-chat-model/completion"
 			);
@@ -818,7 +818,7 @@ it.each([false, true])(
 			// A truncated working call, then the closing call; or one answering call.
 			const takes = closing ? [1200, 800] : [1500];
 			let call = 0;
-			const model = new MockLanguageModelV3({
+			const model = new MockLanguageModelV4({
 				doGenerate: async () => {
 					const truncated = closing && call === 0;
 					vi.setSystemTime(Date.now() + takes[call++]);

@@ -49,7 +49,6 @@ describe("selectNormalChatToolsForRequest", () => {
 	it("keeps exposing memory when file-production tools are exposed", () => {
 		const selected = selectNormalChatToolsForRequest(fakeToolSet(), {
 			message: "Please create a file with the summary.",
-			forceProduceFileTool: true,
 		});
 		expect(selected).toHaveProperty("memory_context");
 		expect(selected).toHaveProperty("produce_file");
@@ -126,7 +125,7 @@ describe("selectNormalChatToolsForRequest", () => {
 	it("withholds memory even when file-production tools are exposed and memory is inactive", () => {
 		const selected = selectNormalChatToolsForRequest(fakeToolSet(), {
 			message: "Please create a file with the summary.",
-			forceProduceFileTool: true,
+
 			memoryActive: false,
 		});
 		expect(selected).not.toHaveProperty("memory_context");

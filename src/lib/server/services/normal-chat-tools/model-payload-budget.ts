@@ -136,9 +136,9 @@ export function supportsReadResultBudget(tool: Tool): boolean {
 	return !!tool.execute && budgetedExecutors.has(tool.execute);
 }
 export function bindReadResultGrant(
-	options: ToolExecutionOptions,
+	options: ToolExecutionOptions<unknown>,
 	grant: ReadResultGrantSpec,
-): ToolExecutionOptions {
+): ToolExecutionOptions<unknown> {
 	const bound = { ...options };
 	grants.set(
 		bound,

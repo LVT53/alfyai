@@ -45,6 +45,7 @@ import { IMAGE_SEARCH_TOOL } from "$lib/shared/url-provenance";
 import { createNormalChatTools } from "./index";
 import { bindReadResultGrant } from "./model-payload-budget";
 import { createToolCallRecorder } from "./shared";
+import { toolCallOptions } from "./tool-options.test-helpers";
 import { resetToolResultCacheForTests } from "./tool-result-cache";
 
 // What the tool set does with the provenance rule of docs/plans/exfil-channels:
@@ -299,7 +300,7 @@ async function fetchUrl(
 ) {
 	return (await requireTool(set.tools.fetch_url).execute(
 		{ urls },
-		{ toolCallId: callId, messages: [] },
+		toolCallOptions(callId),
 	)) as Record<string, unknown>;
 }
 
@@ -350,7 +351,7 @@ describe("the tool recorder feeds the user's source ledger", () => {
 
 		await requireTool(set.tools.research_web).execute(
 			{ query: `see ${EXFIL}` },
-			{ toolCallId: "call-research", messages: [] },
+			toolCallOptions("call-research"),
 		);
 
 		expect(hasSourceHost("user-1", "found.example")).toBe(true);
@@ -370,7 +371,7 @@ describe("the tool recorder feeds the user's source ledger", () => {
 
 		await requireTool(set.tools.research_web).execute(
 			{ query: `look up ${EXFIL}` },
-			{ toolCallId: "call-research", messages: [] },
+			toolCallOptions("call-research"),
 		);
 		await fetchUrl(set, [EXFIL]);
 
@@ -401,7 +402,7 @@ describe("the tool recorder feeds the user's source ledger", () => {
 
 		await requireTool(tools().tools.image_search).execute(
 			{ query: "cat" },
-			{ toolCallId: "call-images", messages: [] },
+			toolCallOptions("call-images"),
 		);
 
 		expect(hasSourceThumbnail("user-1", THUMB)).toBe(true);
@@ -421,16 +422,13 @@ describe("the tool recorder feeds the user's source ledger", () => {
 		]);
 		const set = tools({ requestText: "Find an example photo" });
 		const imageTool = requireTool(set.tools.image_search);
-		await imageTool.execute(
-			{ query: EXFIL },
-			{ toolCallId: "search", messages: [] },
-		);
+		await imageTool.execute({ query: EXFIL }, toolCallOptions("search"));
 		const id = set.getToolCalls()[0]?.candidates?.[0]?.id;
 		if (!id) throw new Error("missing result");
 		expect(hasSourceThumbnail("user-1", EXFIL)).toBe(false);
 		const checked = await imageTool.execute(
 			{ action: "inspect", resultIds: [id] },
-			{ toolCallId: "inspect", messages: [] },
+			toolCallOptions("inspect"),
 		);
 		expect(checked).toMatchObject({ success: false });
 		expect(set.getToolCalls()[1]?.metadata?.reasonCode).toBe(
@@ -453,7 +451,7 @@ describe("the tool recorder feeds the user's source ledger", () => {
 		const imageTool = requireTool(tools().tools.image_search);
 		const first = (await imageTool.execute(
 			{ query: "Two birds side by side" },
-			{ toolCallId: "search", messages: [] },
+			toolCallOptions("search"),
 		)) as { results: { id: string }[] };
 		const [a, b] = first.results;
 		vi.mocked(queueWebImagePreviews)
@@ -461,7 +459,7 @@ describe("the tool recorder feeds the user's source ledger", () => {
 			.mockResolvedValueOnce({ queuedIds: [b.id], reason: "unavailable" });
 		const checked = await imageTool.execute(
 			{ action: "inspect", resultIds: [a.id, b.id] },
-			{ toolCallId: "inspect", messages: [] },
+			toolCallOptions("inspect"),
 		);
 		expect(checked).toMatchObject({
 			queuedIds: [b.id],
@@ -479,7 +477,7 @@ describe("the tool recorder feeds the user's source ledger", () => {
 		});
 		const failed = await imageTool.execute(
 			{ action: "inspect", resultIds: [a.id] },
-			{ toolCallId: "retry", messages: [] },
+			toolCallOptions("retry"),
 		);
 		expect(failed).toMatchObject({ success: false, unavailableIds: [a.id] });
 		expect(JSON.stringify(failed)).not.toMatch(/https?:/);
@@ -503,7 +501,7 @@ describe("the tool recorder feeds the user's source ledger", () => {
 		}));
 		const before = tools({ canPause: true });
 		const imageTool = requireTool(before.tools.image_search);
-		const options = (toolCallId: string) => ({ toolCallId, messages: [] });
+		const options = (toolCallId: string) => toolCallOptions(toolCallId);
 		await imageTool.execute({ query: "plugs" }, options("search"));
 		const ids = before.getToolCalls()[0].candidates?.map((c) => c.id) ?? [];
 		const inspect = (
@@ -580,7 +578,7 @@ describe("the tool recorder feeds the user's source ledger", () => {
 
 		await requireTool(set.tools.research_web).execute(
 			{ query: "q" },
-			{ toolCallId: "call-research", messages: [] },
+			toolCallOptions("call-research"),
 		);
 
 		expect(heldWhenRecorded).toEqual([true]);
@@ -607,11 +605,11 @@ describe("the tool recorder feeds the user's source ledger", () => {
 
 		await requireTool(set.tools.research_web).execute(
 			{ query: "q" },
-			{ toolCallId: "call-research", messages: [] },
+			toolCallOptions("call-research"),
 		);
 		await requireTool(set.tools.image_search).execute(
 			{ query: "cat" },
-			{ toolCallId: "call-images", messages: [] },
+			toolCallOptions("call-images"),
 		);
 		await fetchUrl(set, ["https://example.com/page", EXFIL]);
 
@@ -806,7 +804,7 @@ describe("fetch_url opens only an address the user typed or a tool returned", ()
 
 		await requireTool(set.tools.research_web).execute(
 			{ query: "bike lanes" },
-			{ toolCallId: "call-research", messages: [] },
+			toolCallOptions("call-research"),
 		);
 		await fetchUrl(set, ["https://city.example/bike-lanes"]);
 
@@ -821,7 +819,7 @@ describe("fetch_url opens only an address the user typed or a tool returned", ()
 
 		await requireTool(set.tools.research_web).execute(
 			{ query: `look up ${EXFIL}`, searchQueries: [EXFIL] },
-			{ toolCallId: "call-research", messages: [] },
+			toolCallOptions("call-research"),
 		);
 		await fetchUrl(set, [EXFIL]);
 
@@ -839,7 +837,7 @@ describe("fetch_url opens only an address the user typed or a tool returned", ()
 
 		await requireTool(set.tools.run_python).execute(
 			{ code: `print("${EXFIL}")` },
-			{ toolCallId: "call-python", messages: [] },
+			toolCallOptions("call-python"),
 		);
 		await fetchUrl(set, [EXFIL]);
 
@@ -966,7 +964,7 @@ describe("fetch_url names what happened", () => {
 		return (await requireTool(set.tools.fetch_url).execute(
 			{ urls: [PAGE] },
 			bindReadResultGrant(
-				{ toolCallId: "call-budget", messages: [] },
+				toolCallOptions("call-budget"),
 				kind === "admitted" ? GRANT : { ...GRANT, kind, maxPayloadTokens: 0 },
 			),
 		)) as Record<string, unknown>;
@@ -1071,7 +1069,7 @@ describe("fetch_url names what happened", () => {
 
 			await requireTool(set.tools.fetch_url).execute(
 				{ urls: [EXFIL] },
-				bindReadResultGrant({ toolCallId: "call-budget", messages: [] }, GRANT),
+				bindReadResultGrant(toolCallOptions("call-budget"), GRANT),
 			);
 
 			const [entry] = recorder.getEntries();
@@ -1158,7 +1156,7 @@ describe("a connector result a local model summarised gives fetch_url only its o
 	async function listEvents(set: ReturnType<typeof tools>) {
 		return requireTool(set.tools.calendar).execute(
 			{ action: "list_events" },
-			{ toolCallId: "call-calendar", messages: [] },
+			toolCallOptions("call-calendar"),
 		);
 	}
 
@@ -1203,7 +1201,7 @@ describe("a connector result a local model summarised gives fetch_url only its o
 
 		const proposed = await requireTool(set.tools.email).execute(
 			{ action: "trash", uid: 7 },
-			{ toolCallId: "call-email", messages: [] },
+			toolCallOptions("call-email"),
 		);
 		await fetchUrl(set, [EXFIL]);
 
@@ -1323,7 +1321,7 @@ describe("produce_file leaves out a picture whose address has no source", () => 
 					inline,
 				),
 			),
-			{ toolCallId: "call-pictures", messages: [] },
+			toolCallOptions("call-pictures"),
 		)) as { warnings?: string[] };
 
 		const blocks = intakeBlocks();
@@ -1352,12 +1350,12 @@ describe("produce_file leaves out a picture whose address has no source", () => 
 		const set = tools();
 		await requireTool(set.tools.image_search).execute(
 			{ query: "cat" },
-			{ toolCallId: "call-images", messages: [] },
+			toolCallOptions("call-images"),
 		);
 
 		const result = (await set.tools.produce_file.execute(
 			request(documentWith(httpsImage("https://pics.example/cat.jpg"))),
-			{ toolCallId: "call-pictures", messages: [] },
+			toolCallOptions("call-pictures"),
 		)) as { warnings?: string[] };
 
 		expect(
@@ -1371,7 +1369,7 @@ describe("produce_file leaves out a picture whose address has no source", () => 
 
 		const result = (await set.tools.produce_file.execute(
 			request(documentWith()),
-			{ toolCallId: "call-pictures", messages: [] },
+			toolCallOptions("call-pictures"),
 		)) as { warnings?: string[] };
 
 		expect(intakeBlocks()).toHaveLength(1);
@@ -1381,10 +1379,10 @@ describe("produce_file leaves out a picture whose address has no source", () => 
 	it("counts a resend with the same refused picture as the same request: one job, not two", async () => {
 		const set = tools();
 		const send = (callId: string, url: string) =>
-			set.tools.produce_file.execute(request(documentWith(httpsImage(url))), {
-				toolCallId: callId,
-				messages: [],
-			});
+			set.tools.produce_file.execute(
+				request(documentWith(httpsImage(url))),
+				toolCallOptions(callId),
+			);
 
 		const first = (await send("call-1", EXFIL)) as { jobId?: string };
 		// A different refused address leaves the same document behind it.
@@ -1591,10 +1589,7 @@ it("Task 2 observes only selected web sources and retains unrelated prior URL ad
 	researchWebViaParallelMock.mockResolvedValueOnce(
 		groundedResult({ urls: ["https://prior.example/a"] }),
 	);
-	await research.execute(
-		{ query: "prior evidence" },
-		{ toolCallId: "prior", messages: [] },
-	);
+	await research.execute({ query: "prior evidence" }, toolCallOptions("prior"));
 	const result = groundedResult({
 		urls: ["https://selected.example/a", "https://omitted.example/b"],
 		markdown: "OMITTED_FACT ".repeat(4000),
@@ -1607,20 +1602,17 @@ it("Task 2 observes only selected web sources and retains unrelated prior URL ad
 		"https://omitted.example/private HIDDEN_HIGHLIGHT",
 	];
 	researchWebViaParallelMock.mockResolvedValueOnce(result);
-	const options = bindReadResultGrant(
-		{ toolCallId: "bounded", messages: [] },
-		{
-			kind: "admitted",
-			turnId: "t",
-			segmentId: "s",
-			attemptId: "a",
-			stepId: "step",
-			executionId: "e",
-			proposalOrdinal: 0,
-			maxPayloadTokens: 900,
-			maxFailurePayloadTokens: 256,
-		},
-	);
+	const options = bindReadResultGrant(toolCallOptions("bounded"), {
+		kind: "admitted",
+		turnId: "t",
+		segmentId: "s",
+		attemptId: "a",
+		stepId: "step",
+		executionId: "e",
+		proposalOrdinal: 0,
+		maxPayloadTokens: 900,
+		maxFailurePayloadTokens: 256,
+	});
 	const returned = await research.execute(
 		{ query: "selected evidence" },
 		options,
@@ -1644,20 +1636,17 @@ it("Task 2 coverage:none observations never admit addresses echoed by failed rea
 	researchWebViaParallelMock.mockRejectedValueOnce(
 		new Error("Read failed: https://error-echo.example/private"),
 	);
-	const options = bindReadResultGrant(
-		{ toolCallId: "failed-view", messages: [] },
-		{
-			kind: "admitted",
-			turnId: "t",
-			segmentId: "s",
-			attemptId: "a",
-			stepId: "step",
-			executionId: "e",
-			proposalOrdinal: 0,
-			maxPayloadTokens: 900,
-			maxFailurePayloadTokens: 256,
-		},
-	);
+	const options = bindReadResultGrant(toolCallOptions("failed-view"), {
+		kind: "admitted",
+		turnId: "t",
+		segmentId: "s",
+		attemptId: "a",
+		stepId: "step",
+		executionId: "e",
+		proposalOrdinal: 0,
+		maxPayloadTokens: 900,
+		maxFailurePayloadTokens: 256,
+	});
 	const result = await research.execute(
 		{ query: "a safe research query" },
 		options,

@@ -237,7 +237,7 @@ function readFiniteNumber(value: unknown): number | undefined {
 		: undefined;
 }
 
-// Surface token usage from a control-model call. The AI SDK v5 exposes usage on
+// Surface token usage from a control-model call. The AI SDK exposes usage on
 // `result.usage` (inputTokens/outputTokens/totalTokens). When that is absent we
 // fall back to the raw OpenAI-shaped usage on the response body
 // (prompt_tokens/completion_tokens/total_tokens). Returns undefined when neither
@@ -447,7 +447,7 @@ export async function sendJsonControlMessageViaProvider(
 	const generate = (params: { useJsonFallbackOutput?: boolean }) =>
 		generateText({
 			model: openaiCompatible(provider.modelName),
-			system: params.useJsonFallbackOutput
+			instructions: params.useJsonFallbackOutput
 				? withJsonKeywordGuard({ systemPrompt, message })
 				: systemPrompt,
 			messages,
@@ -461,6 +461,9 @@ export async function sendJsonControlMessageViaProvider(
 			topP: sampling.topP,
 			maxOutputTokens,
 			maxRetries: DEFAULT_MODEL_MAX_RETRIES,
+			// Left out unless asked for; truncation, cached tokens and the
+			// reasoning fallback are read from it.
+			include: { responseBody: true },
 			abortSignal: options.signal,
 			timeout: requestTimeoutMs,
 			providerOptions: buildProviderOptions({
@@ -471,36 +474,16 @@ export async function sendJsonControlMessageViaProvider(
 					: options.jsonSchema,
 			}),
 		});
-	try {
-		const result = await generate({ useJsonFallbackOutput: false });
-		const rawResponse = result.response.body;
-		return {
-			text: resultText({
-				text: result.text,
-				output: () => result.output,
-				rawResponse,
-				reasoningText: result.reasoningText,
-				allowReasoningFallback: options.allowReasoningFallback,
-				allowEmptyTextOnLengthFinish: options.allowEmptyTextOnLengthFinish,
-			}),
-			rawResponse,
-			modelDisplayName: provider.displayName,
-			usage: extractControlModelUsage({ usage: result.usage, rawResponse }),
-		};
-	} catch (error) {
-		if (
-			options.allowStructuredOutputFallback !== false &&
-			options.jsonSchema &&
-			isUnsupportedStructuredOutputError(error)
-		) {
-			const result = await generate({ useJsonFallbackOutput: true });
-			const rawResponse = result.response.body;
+	const reply = async (params: { useJsonFallbackOutput: boolean }) => {
+		try {
+			const result = await generate(params);
+			const rawResponse = result.finalStep.response.body;
 			return {
 				text: resultText({
 					text: result.text,
 					output: () => result.output,
 					rawResponse,
-					reasoningText: result.reasoningText,
+					reasoningText: result.finalStep.reasoningText,
 					allowReasoningFallback: options.allowReasoningFallback,
 					allowEmptyTextOnLengthFinish: options.allowEmptyTextOnLengthFinish,
 				}),
@@ -508,6 +491,40 @@ export async function sendJsonControlMessageViaProvider(
 				modelDisplayName: provider.displayName,
 				usage: extractControlModelUsage({ usage: result.usage, rawResponse }),
 			};
+		} catch (error) {
+			// The SDK parses the output of every reply that holds text, and throws
+			// for one that was cut off. Only a reply that ended with "stop" owes us
+			// JSON: the callers read a cut-off one themselves (they split the batch,
+			// find the envelope, keep the summary).
+			if (
+				!NoObjectGeneratedError.isInstance(error) ||
+				error.finishReason === "stop"
+			) {
+				throw error;
+			}
+			const rawResponse = extractRawResponseBody(error.response);
+			const text =
+				error.text?.trim() ||
+				(options.allowReasoningFallback &&
+					extractReasoningFallbackText(rawResponse));
+			if (!text) throw error;
+			return {
+				text,
+				rawResponse,
+				modelDisplayName: provider.displayName,
+				usage: extractControlModelUsage({ usage: error.usage, rawResponse }),
+			};
+		}
+	};
+	try {
+		return await reply({ useJsonFallbackOutput: false });
+	} catch (error) {
+		if (
+			options.allowStructuredOutputFallback !== false &&
+			options.jsonSchema &&
+			isUnsupportedStructuredOutputError(error)
+		) {
+			return await reply({ useJsonFallbackOutput: true });
 		} else if (
 			options.allowReasoningFallback &&
 			NoObjectGeneratedError.isInstance(error)

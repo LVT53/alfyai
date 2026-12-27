@@ -753,7 +753,13 @@ function publishedMemoryHistory(
 						}
 					: action,
 				sourceIds: Array.isArray(intent.resultOriginSourceIds)
-					? intent.resultOriginSourceIds.filter((id) => typeof id === "string")
+					? [
+							...intent.resultOriginSourceIds.filter(
+								(id) => typeof id === "string",
+							),
+							// The same chat learned again since.
+							...(card?.own.map(({ source }) => source.id) ?? []),
+						]
 					: [],
 				support:
 					typeof intent.resultSupport === "string"

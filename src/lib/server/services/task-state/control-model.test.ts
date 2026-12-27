@@ -161,7 +161,7 @@ describe("requestContextSummarizer", () => {
 		expect(mockGenerateText).not.toHaveBeenCalled();
 	});
 
-	it("uses top-level system param instead of system role in messages", async () => {
+	it("uses the top-level instructions option instead of system role in messages", async () => {
 		mockGetConfig.mockReturnValue({
 			contextSummarizerUrl: "http://localhost:8080/v1",
 			contextSummarizerModel: "test-model",
@@ -177,7 +177,7 @@ describe("requestContextSummarizer", () => {
 		});
 
 		const callArgs = mockGenerateText.mock.calls[0][0];
-		expect(callArgs.system).toBe("You are helpful.");
+		expect(callArgs.instructions).toBe("You are helpful.");
 		expect(callArgs.messages).toEqual([{ role: "user", content: "Hello" }]);
 		expect(callArgs.allowSystemInMessages).toBeUndefined();
 	});
@@ -298,6 +298,36 @@ describe("requestContextSummarizer", () => {
 	});
 });
 
+describe("requestContextSummarizer failure log", () => {
+	it("says which summarizer call failed and none of the provider's text", async () => {
+		mockGetConfig.mockReturnValue({
+			contextSummarizerUrl: "http://localhost:8080/v1",
+			contextSummarizerModel: "test-model",
+			contextSummarizerApiKey: "",
+		});
+		mockGenerateText.mockRejectedValueOnce(
+			Object.assign(new Error("Invalid input: SYNTHETIC-USER-TEXT"), {
+				name: "APICallError",
+				statusCode: 422,
+				responseBody: "SYNTHETIC-USER-TEXT",
+			}),
+		);
+		const log = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+		const { requestContextSummarizer } = await import("./control-model");
+		await expect(
+			requestContextSummarizer({ system: "s", user: "data", maxTokens: 100 }),
+		).resolves.toBeNull();
+
+		expect(log.mock.calls).toEqual([
+			[
+				"[CONTEXT_SUMMARIZER] Request failed: APICallError 422 (url=http://localhost:8080, model=test-model)",
+			],
+		]);
+		log.mockRestore();
+	});
+});
+
 describe("requestStructuredControlModel", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
@@ -342,7 +372,7 @@ describe("requestStructuredControlModel", () => {
 		expect(mockOutputJson).toHaveBeenCalled();
 	});
 
-	it("uses top-level system param instead of allowSystemInMessages", async () => {
+	it("uses the top-level instructions option instead of allowSystemInMessages", async () => {
 		mockGetConfig.mockReturnValue({
 			contextSummarizerUrl: "http://localhost:8080/v1",
 			contextSummarizerModel: "test-model",
@@ -361,7 +391,7 @@ describe("requestStructuredControlModel", () => {
 		});
 
 		const callArgs = mockGenerateText.mock.calls[0][0];
-		expect(callArgs.system).toBe("Return JSON with projectId.");
+		expect(callArgs.instructions).toBe("Return JSON with projectId.");
 		expect(callArgs.messages).toEqual([{ role: "user", content: "data" }]);
 		expect(callArgs.allowSystemInMessages).toBeUndefined();
 	});
@@ -489,5 +519,100 @@ describe("requestStructuredControlModel", () => {
 		});
 
 		expect(result).toBeNull();
+	});
+
+	it.each([
+		[
+			"a reply that does not parse",
+			Object.assign(new Error("No object generated."), {
+				name: "AI_NoObjectGeneratedError",
+				text: "SYNTHETIC-MODEL-TEXT",
+				cause: new Error("Text: SYNTHETIC-MODEL-TEXT"),
+			}),
+			"AI_NoObjectGeneratedError",
+		],
+		[
+			"an HTTP error",
+			Object.assign(new Error("SYNTHETIC-MODEL-TEXT"), {
+				name: "APICallError",
+				statusCode: 503,
+				responseBody: "SYNTHETIC-MODEL-TEXT",
+			}),
+			"APICallError 503",
+		],
+	])("logs only the name and status of %s", async (_name, failure, logged) => {
+		mockGetConfig.mockReturnValue({
+			contextSummarizerUrl: "http://localhost:8080/v1",
+			contextSummarizerModel: "test-model",
+			contextSummarizerApiKey: "",
+		});
+		mockGenerateText.mockRejectedValueOnce(failure);
+		const log = vi.spyOn(console, "error").mockImplementation(() => {});
+		vi.spyOn(console, "warn").mockImplementation(() => {});
+
+		const { requestStructuredControlModel } = await import("./control-model");
+		await requestStructuredControlModel({
+			system: "Return JSON.",
+			user: "data",
+			maxTokens: 100,
+		});
+
+		expect(log.mock.calls).toEqual([
+			[`[TASK_STATE] Structured control model request failed: ${logged}`],
+		]);
+		vi.restoreAllMocks();
+	});
+});
+
+describe("the log after a failed summarizer call", () => {
+	const fail = async (contextSummarizerUrl: string) => {
+		mockGetConfig.mockReturnValue({
+			contextSummarizerUrl,
+			contextSummarizerModel: "local-model",
+		});
+		mockGenerateText.mockRejectedValueOnce(
+			Object.assign(new Error("synthetic refusal"), { name: "APICallError" }),
+		);
+		// The line names the configured address, whichever provider answers.
+		const helper = await import(
+			"$lib/server/services/normal-chat-model/local-helper-provider"
+		);
+		const resolve = vi
+			.spyOn(helper, "resolveConfiguredLocalSummaryProvider")
+			.mockResolvedValueOnce({
+				id: "context-summarizer",
+				name: "context-summarizer",
+				displayName: "Context Summarizer",
+				baseUrl: "http://127.0.0.1:9/v1",
+				apiKey: "",
+				modelName: "local-model",
+			});
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		try {
+			const { requestContextSummarizer } = await import("./control-model");
+			await requestContextSummarizer({
+				system: "s",
+				user: "u",
+				maxTokens: 10,
+			});
+			return warn.mock.calls.flat().join("\n");
+		} finally {
+			warn.mockRestore();
+			resolve.mockRestore();
+		}
+	};
+
+	it("names the summarizer by its origin, never its path, query or credentials", async () => {
+		const logged = await fail(
+			"http://name-5f1c:pass-9d77@127.0.0.1:9/tok-3a41/v1?key=tok-8b02",
+		);
+		expect(logged).toContain("(url=http://127.0.0.1:9, model=local-model)");
+		expect(logged).not.toMatch(/name-5f1c|pass-9d77|tok-3a41|tok-8b02/);
+	});
+
+	it("names no address it cannot parse", async () => {
+		const logged = await fail("127.0.0.1:9/tok-3a41");
+		expect(logged).toContain("(model=local-model)");
+		expect(logged).not.toContain("tok-3a41");
 	});
 });

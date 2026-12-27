@@ -73,9 +73,9 @@
     "vitest": "^4.1.11"
   },
   "dependencies": {
-    "@ai-sdk/openai-compatible": "^2.0.48",
-    "@ai-sdk/provider": "3.0.10",
-    "@ai-sdk/provider-utils": "4.0.27",
+    "@ai-sdk/openai-compatible": "3.0.112",
+    "@ai-sdk/provider": "4.0.43",
+    "@ai-sdk/provider-utils": "5.0.99",
     "@lucide/svelte": "^1.17.0",
     "@oslojs/encoding": "1.1.0",
     "@oslojs/otp": "1.1.0",
@@ -93,7 +93,7 @@
     "@types/web-push": "^3.6.4",
     "@xyflow/svelte": "1.7.0",
     "@xyflow/system": "0.0.83",
-    "ai": "^6.0.193",
+    "ai": "7.1.21",
     "bcryptjs": "^3.0.3",
     "better-sqlite3": "^12.8.0",
     "chart.js": "^4.5.1",

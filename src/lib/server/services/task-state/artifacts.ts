@@ -11,6 +11,7 @@ import { scoreMatch } from "$lib/server/services/working-set";
 import { RERANK_CONFIDENCE_MIN } from "$lib/server/utils/constants";
 import { clipText } from "$lib/server/utils/text";
 import { type PageCountUnit, pageCountUnit } from "$lib/shared/page-count";
+import { errorForLog } from "../error-cause";
 import { canUseTeiReranker, rerankItems } from "../tei-reranker";
 import {
 	canUseContextSummarizer,
@@ -760,10 +761,10 @@ export async function summarizeHistoricalContext(params: {
 		});
 		return content ? content.trim() : null;
 	} catch (error) {
-		console.error(
-			"[TASK_STATE] Historical context summarization failed:",
-			error,
-		);
+		console.error("[TASK_STATE] Historical context summarization failed", {
+			taskId: params.taskState?.taskId ?? null,
+			error: errorForLog(error),
+		});
 		return null;
 	}
 }

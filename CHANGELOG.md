@@ -142,6 +142,18 @@ Add work under [Unreleased] as it lands and rename that heading on release.
   chat is deleted and for incognito chats too; it holds no user, chat or message
   id and none of the conversation, and an incognito chat's record carries no id
   at all, so it cannot be tied back to that chat or to the person.
+- A step Alfy takes while answering, such as a search, now starts and shows once
+  the model has finished writing its message, not while it is still writing.
+- If a reply is cut off or the connection to the model drops before that, the
+  step is not carried out, and a question Alfy was about to ask does not appear.
+  A step that was already shown says that it never started.
+- When the model's provider reports an error such as being overloaded, or stops
+  halfway, Alfy turns to the backup model, if one is set up, instead of asking
+  the same one again.
+- A reply that arrived complete but without the provider saying it had finished
+  is now kept instead of being asked for again.
+- The usage figures for checking an App count every step of the check, so they
+  can read higher than before.
 
 ### Fixed
 
@@ -161,6 +173,9 @@ Add work under [Unreleased] as it lands and rename that heading on release.
   guessed the language wrong: the model reads the message and replies in its
   language, and a request for a particular language, in the message or in your
   instructions, is followed.
+- A tool step you stop no longer stays shown as running: it says you stopped it,
+  in the live reply and after a reload, and a step that had already finished keeps
+  its result.
 - A sign-in now ends on the server when its time is up. Before, only the
   browser's cookie ended it: the expiry was stored in milliseconds in a column
   read as seconds, so a copied cookie outlived it.
@@ -218,6 +233,8 @@ Add work under [Unreleased] as it lands and rename that heading on release.
 - A tool call that a Qwen model writes out as text after a sentence
   (`<tool_call>{"name": ...}</tool_call>`) is no longer saved as the answer, and
   an answer that shows a tool-call format inside a code block is no longer erased.
+- An App or a deep research report that was cut short, by a dropped connection or
+  a provider time limit, now reports an error instead of being taken as finished.
 
 ### Removed
 

@@ -30,6 +30,7 @@ import {
 import { recordCompletedTurnContextUsage } from "$lib/server/services/chat-turn/context-usage";
 import { listPendingWritesForConversation } from "$lib/server/services/connections/pending-writes";
 import { touchConversation } from "$lib/server/services/conversations";
+import { errorForLog } from "$lib/server/services/error-cause";
 import {
 	createArtifactLink,
 	isAttachmentReadinessError,
@@ -164,17 +165,22 @@ export const POST: RequestHandler = async (event) => {
 			deadlineAt,
 		});
 	} catch (error) {
-		console.error("Normal Chat Model Run send error:", error);
+		console.error("Normal Chat Model Run send error", {
+			conversationId: turn?.conversationId ?? null,
+			error: errorForLog(error),
+			...(error instanceof FileAssociationFinalizationError
+				? {
+						assistantMessageId: error.assistantMessageId,
+						normalChatFinalization: error.normalChatFinalization,
+					}
+				: {}),
+		});
 		if (turn?.attachmentTraceId) {
 			logAttachmentTrace("send_failure", {
 				traceId: turn.attachmentTraceId,
 				conversationId: turn.conversationId,
 				attachmentIds: turn.attachmentIds,
-				errorMessage: error instanceof Error ? error.message : String(error),
-				errorCode:
-					typeof error === "object" && error !== null && "code" in error
-						? ((error as { code?: unknown }).code ?? null)
-						: null,
+				error: errorForLog(error),
 			});
 		}
 		if (isAttachmentReadinessError(error)) {

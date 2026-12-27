@@ -55,7 +55,13 @@ import {
 	type NativeSettlement,
 	runDependencyRepair,
 } from "./dependency-repair";
-import { replacementOf, type ShownRow, shownRows } from "./edited-cards";
+import {
+	editFacts,
+	isStoodFor,
+	replacementOf,
+	type ShownRow,
+	shownRows,
+} from "./edited-cards";
 import { RESEND_STANDS_ALONE, recordRefusedSourceEdit } from "./edited-resend";
 import {
 	type HindsightClient,
@@ -2218,7 +2224,9 @@ function statedBefore({
 	entryFactIds = [],
 	lostFactIds = [],
 }: ActionIntentRecord) {
-	if (!entryFactIds.some((id) => lostFactIds.includes(id))) return before;
+	// What a chat stands for is in what that chat says, under another id.
+	if (!entryFactIds.some((id) => lostFactIds.includes(id) && !isStoodFor(id)))
+		return before;
 	return facts
 		.filter(({ id }) => entryFactIds.includes(id) && !lostFactIds.includes(id))
 		.map(factWords)
@@ -2356,7 +2364,7 @@ export async function askAboutEdits(
 		NATIVE_DELIVERY_ATTEMPT_LIMIT;
 	const replaced = new Map<string, ActionIntentRecord["replacedBy"]>();
 	const overruled = new Map<string, ReturnType<typeof overruledFact>[]>();
-	for (const { card, source, saidAt, newer, facts } of questions) {
+	for (const { card, source, saidAt, newer, facts, message } of questions) {
 		const comparison = {
 			saved: {
 				// A newer chat ends an Edit only for what the person changed: what they
@@ -2385,7 +2393,7 @@ export async function askAboutEdits(
 			if (value !== undefined)
 				replaced.set(
 					card.action.id,
-					replacementOf(value, comparison.saved.text, source, facts),
+					replacementOf(value, comparison.saved.text, source, message),
 				);
 		} catch (error) {
 			if (
@@ -3205,42 +3213,50 @@ async function takeBack(ctx: Context, client: HindsightClient, id: string) {
 }
 
 /**
- * What an Edit has for its own once a chat it rests on was rebuilt: the
- * statement it added, retained anew, or what the replay made of the facts it
- * had reworded in that chat.
+ * What an Edit stands on once a chat it rests on was rebuilt: the statement it
+ * added, retained anew, or what the replay made of the facts it had reworded in
+ * that chat. Where the replay had nothing to reword, the card finds its facts
+ * itself (`editedCards`).
  */
 function rebuiltEditFacts(
-	{ facts, proposal = [], rebuiltFacts = [], ...intent }: ActionIntentRecord,
+	intent: ActionIntentRecord,
+	rows: Parameters<typeof editFacts>[1],
 	replaces: string,
 	sourceId: string,
 	live: ReadonlyArray<{ id: string; text: string; sourceId: string }>,
 	replayed: EditedFact[],
-	added: EditedFact[] | undefined,
+	added: EditedFact[] = [],
 ): Partial<ActionIntentRecord> {
-	if (intent.addedSourceId === sourceId)
-		return added?.length ? { nativeFacts: added } : {};
-	const before = new Map(facts.map((fact) => [fact.id, fact]));
-	const earlier = rebuiltFacts.filter((fact) => fact.sourceId === replaces);
-	const reworded =
-		earlier.length > 0 ||
-		proposal.some(
-			({ id, text }) =>
-				text.trim() &&
-				before.get(id)?.sourceId === replaces &&
-				before.get(id)?.text !== text &&
-				intent.entryFactIds?.includes(id),
-		);
-	if (!reworded) return {};
-	const original = earlier[0]?.replaces ?? replaces;
+	const { own, covered } = editFacts(intent, rows);
+	const before = new Map(intent.facts.map((fact) => [fact.id, fact.text]));
+	const gone = own.filter((fact) => fact.sourceId === replaces);
+	if (!gone.length && !covered.some((fact) => fact.sourceId === replaces))
+		return {};
+	const isStatement = intent.addedSourceId === replaces;
+	const again = isStatement
+		? added
+		: gone.some(({ id, text }) => before.get(id) !== text)
+			? replayed.filter(
+					({ id, text }) =>
+						text.trim() &&
+						live.some(
+							(fact) =>
+								fact.id === id &&
+								fact.sourceId === sourceId &&
+								fact.text !== text,
+						),
+				)
+			: [];
 	return {
+		...(isStatement && again.length && { nativeFacts: again }),
 		rebuiltFacts: [
-			...rebuiltFacts.filter((fact) => !earlier.includes(fact)),
-			...replayed.flatMap(({ id, text }) => {
-				const fact = live.find((fact) => fact.id === id);
-				return fact?.sourceId === sourceId && text.trim() && fact.text !== text
-					? [{ id, text, sourceId, replaces: original }]
-					: [];
-			}),
+			...(again.length
+				? [
+						...own.filter((fact) => !gone.includes(fact)),
+						...again.map(({ id, text }) => ({ id, text, sourceId })),
+					]
+				: own),
+			...covered.map((fact) => ({ ...fact, covered: true as const })),
 		],
 	};
 }
@@ -3486,7 +3502,13 @@ export async function replaySourceCuration(
 			intent = {
 				...intent,
 				...rebuiltEditFacts(
-					intent,
+					entry.intent,
+					db.transaction((tx) => {
+						const { generation, id, epoch } = actionFence(tx, ctx);
+						return generation
+							? publishedRowsForGeneration(tx, id, epoch, generation)
+							: [];
+					}),
 					options.replacesSourceId,
 					source.id,
 					originals,

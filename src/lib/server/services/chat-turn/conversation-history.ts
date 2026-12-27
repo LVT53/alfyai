@@ -108,8 +108,12 @@ export function buildHistoryToolDigest(
 	if (segment.status !== "done") {
 		return {
 			ok: false,
+			// A row the person's Stop closed carries no summary of its own: the
+			// call was interrupted, it did not fail.
 			summary:
-				segment.status === "failed"
+				segment.status === "failed" &&
+				(segment.outputSummary?.trim() ||
+					segment.metadata?.reasonCode !== "stopped")
 					? segment.outputSummary?.trim() || "The tool call failed."
 					: "The tool call was interrupted before it completed.",
 		};

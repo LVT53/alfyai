@@ -1,4 +1,9 @@
 import { describe, expect, it } from "vitest";
+import {
+	captureServerLog,
+	MARKED_TEXT,
+	refusalRepeatingInput,
+} from "../error-cause.test-helpers";
 import { atlasV3SectionBudget, getAtlasV3ProfileConfig } from "./config";
 import {
 	addAtlasV3Claim,
@@ -626,6 +631,48 @@ describe("parseAtlasV3Verdict / writeAtlasV3Verdict", () => {
 				},
 			}),
 		).toBeNull();
+	});
+
+	it("logs that a verdict did not parse without the model's words", async () => {
+		const log = captureServerLog();
+		const model = fakeModel({
+			"v3:verdict:retry": MARKED_TEXT,
+			"v3:verdict": MARKED_TEXT,
+		});
+		try {
+			await writeAtlasV3Verdict({
+				...verdictInput,
+				jobId: "job-1",
+				runModel: model.call,
+			});
+		} finally {
+			log.restore();
+		}
+
+		expect(log.text()).not.toContain(MARKED_TEXT);
+		expect(log.text()).toContain("Verdict did not parse");
+		expect(log.text()).toContain("job-1");
+		expect(log.text()).toContain("finishReason: 'stop'");
+		expect(log.text()).toContain(`textLength: ${MARKED_TEXT.length}`);
+	});
+
+	it("logs a refused verdict call by name and status only", async () => {
+		const log = captureServerLog();
+		try {
+			await writeAtlasV3Verdict({
+				...verdictInput,
+				jobId: "job-1",
+				runModel: async () => {
+					throw refusalRepeatingInput(422);
+				},
+			});
+		} finally {
+			log.restore();
+		}
+
+		expect(log.text()).not.toContain(MARKED_TEXT);
+		expect(log.text()).toContain("job-1");
+		expect(log.text()).toContain("422");
 	});
 
 	it("retries once, with the shape restated, when the reply is not JSON", async () => {

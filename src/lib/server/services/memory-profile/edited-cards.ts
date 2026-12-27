@@ -20,7 +20,7 @@
 // this, had already let it go. What that chat said instead stands on its own
 // line until an entry over it says so (`replacementOf`, `statesValue`).
 
-import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import {
 	memoryActions,
 	type memoryBanks,
@@ -44,8 +44,10 @@ import {
 	type StoredFact,
 } from "./accepted-facts";
 import { type ActionIntentRecord, parseActionIntent } from "./curation-intent";
-import { memorySourcePredecessors } from "./curation-lineage";
+import { memorySaidAt, memorySourcePredecessors } from "./curation-lineage";
 import { memoryTextHash } from "./revisions";
+
+const STOOD_FOR = "stood-for:";
 
 type Bank = typeof memoryBanks.$inferSelect;
 type Row = typeof memoryPublishedRows.$inferSelect;
@@ -61,7 +63,10 @@ export interface EditedCard {
 	words: string;
 	/** Whether those are the Edit's whole words, not its own facts' alone. */
 	whole: boolean;
-	/** Whether every chat the entry came from still stands. */
+	/**
+	 * Whether every chat the entry came from still stands, and no Remove took
+	 * anything of its facts: only then may what it said before be read.
+	 */
 	originsStand: boolean;
 	/** What the entry said before, unless a chat it came from is gone. */
 	before?: string;
@@ -72,6 +77,8 @@ export interface EditedCard {
 	/** The accepted facts of older chats that state what it corrected. */
 	overruled: string[];
 	ended: EditEnd | null;
+	/** What to record of its facts, once a chat learned again has them under other ids. */
+	rebuiltFacts?: ActionIntentRecord["rebuiltFacts"];
 }
 
 /** A fact as an Edit recorded it. */
@@ -161,17 +168,72 @@ export function editedCards(
 	};
 	const sourceStands = (id: string) =>
 		sources().some((source) => source.id === id || repeats(source, id));
-	const resolve = ({ id, text, sourceId }: RecordedFact) => {
+	/**
+	 * What became of a fact of an Edit: itself, or what its chat says instead once
+	 * it was learned again. In the same words that is known; in others, it is each
+	 * fact that reads more like it than like anything else the chat had said. When
+	 * none does, the chat still stands for it, and so the person's words do
+	 * (`standsBy`). Taken away or withdrawn, it is nothing.
+	 */
+	const resolve = (
+		{ id, text, sourceId }: RecordedFact,
+		group: RecordedFact[],
+	): { facts: AcceptedFact[]; standsBy?: AcceptedFact } => {
 		const fact = accepted.get(id);
-		if (fact?.text === text) return fact;
-		if (!sourceId) return undefined;
-		return [...accepted.values()].find(
-			(other) =>
-				other.text === text &&
-				other.source.id !== sourceId &&
-				repeats(other.source, sourceId),
+		if (fact?.text === text) return { facts: [fact] };
+		const source =
+			sourceId &&
+			sources()
+				.filter((other) => other.id !== sourceId && repeats(other, sourceId))
+				.at(-1);
+		if (!source) return { facts: [] };
+		const now = [...accepted.values()].filter(
+			(other) => other.source.id === source.id,
 		);
+		const same = now.find((other) => other.text === text);
+		if (same) return { facts: [same] };
+		const said = isTakenAway(tx, bank, { id, text })
+			? undefined
+			: saidWith(tx, source, { id, text });
+		if (!said) return { facts: [] };
+		const others = said.filter(
+			(other) => !group.some((fact) => fact.id === other.id),
+		);
+		return {
+			facts: now.filter((other) => {
+				const likeness = sharedWords(other.text, text);
+				return (
+					others.every(
+						({ text }) => sharedWords(other.text, text) < likeness,
+					) && likeness > 0
+				);
+			}),
+			standsBy: {
+				id: stoodForId(id),
+				text,
+				source,
+				saidAt: memorySaidAt(tx, source).getTime(),
+			},
+		};
 	};
+	const removed = new Set(
+		tx
+			.select({ factId: memoryRevocations.nativeFactId })
+			.from(memoryRevocations)
+			.innerJoin(
+				memoryActions,
+				eq(memoryActions.id, memoryRevocations.actionId),
+			)
+			.where(
+				and(
+					eq(memoryRevocations.bankId, bank.id),
+					eq(memoryRevocations.epoch, bank.epoch),
+					inArray(memoryActions.kind, ["remove", "migration_remove"]),
+				),
+			)
+			.all()
+			.map(({ factId }) => factId),
+	);
 	const cards = actions.flatMap((action): EditedCard[] => {
 		const intent =
 			action.id === pending?.actionId ? pending.intent : readableIntent(action);
@@ -179,10 +241,15 @@ export function editedCards(
 		const recorded = editFacts(intent, rows);
 		const own = resolveAll(recorded.own, resolve);
 		const covered = resolveAll(recorded.covered, resolve);
+		// A card always stands on something of its chat, until it ended.
+		if (!own.found.length && !intent.ended) own.found = own.standsBy;
 		const ownIds = new Set(own.found.map(({ id }) => id));
-		const originsStand = (
-			intent.resultOriginSourceIds ?? intent.sourceIds
-		).every(sourceStands);
+		const originsStand =
+			(intent.resultOriginSourceIds ?? intent.sourceIds).every(sourceStands) &&
+			![
+				...entryOf(intent),
+				...[...recorded.own, ...recorded.covered].map(({ id }) => id),
+			].some((id) => removed.has(id));
 		// The live release recorded no covered facts, only where they came from.
 		const whole =
 			!own.missing &&
@@ -202,6 +269,12 @@ export function editedCards(
 			covered: covered.found.filter(({ id }) => !ownIds.has(id)),
 			overruled: overruledNow(tx, intent, accepted, repeats),
 			ended: intent.ended?.by ?? null,
+			...((own.moved || covered.moved) && {
+				rebuiltFacts: [
+					...own.now,
+					...covered.now.map((fact) => ({ ...fact, covered: true as const })),
+				],
+			}),
 		};
 		return [card];
 	});
@@ -297,6 +370,41 @@ function overruledNow(
 	return [...accepted.keys()].filter((id) => ids.has(id));
 }
 
+/** The id of a fact Hindsight has no more and its chat still stands for on a card. */
+const stoodForId = (factId: string) => `${STOOD_FOR}${factId}`;
+export const isStoodFor = (factId: string) => factId.startsWith(STOOD_FOR);
+
+/** Whether something took this fact away since: a Remove, or an Edit of these words. */
+function isTakenAway(tx: Tx, bank: Bank, { id, text }: AcknowledgedFact) {
+	return tx
+		.select({ hash: memoryRevocations.nativeTextHash })
+		.from(memoryRevocations)
+		.where(
+			and(
+				eq(memoryRevocations.bankId, bank.id),
+				eq(memoryRevocations.epoch, bank.epoch),
+				inArray(memoryRevocations.nativeFactId, [id, stoodForId(id)]),
+			),
+		)
+		.all()
+		.some(({ hash }) => hash === null || hash === memoryTextHash(text));
+}
+
+/** All that a chat said with this fact, the last time it was learned with it. */
+function saidWith(
+	tx: Tx,
+	source: AcceptedFact["source"],
+	{ id, text }: AcknowledgedFact,
+) {
+	for (const previous of memorySourcePredecessors(tx, source)) {
+		if (previous.textHash !== source.textHash) return undefined;
+		const facts = readAcknowledgedFacts(previous.acknowledgedFactsJson);
+		if (facts.some((fact) => fact.id === id && fact.text === text))
+			return facts;
+	}
+	return undefined;
+}
+
 /** How many significant words two texts share. */
 function sharedWords(text: string, other: string) {
 	const words = mentionWords(other);
@@ -326,16 +434,36 @@ function entryOf({ entryFactIds, facts, proposal }: ActionIntentRecord) {
 
 function resolveAll(
 	recorded: RecordedFact[],
-	resolve: (fact: RecordedFact) => AcceptedFact | undefined,
+	resolve: (
+		fact: RecordedFact,
+		group: RecordedFact[],
+	) => { facts: AcceptedFact[]; standsBy?: AcceptedFact },
 ) {
 	const found = new Map<string, AcceptedFact>();
+	const standsBy: AcceptedFact[] = [];
+	const now = new Map<string, RecordedFact>();
 	let missing = false;
+	let moved = false;
 	for (const fact of recorded) {
-		const now = resolve(fact);
-		if (now) found.set(now.id, now);
+		const is = resolve(fact, recorded);
+		for (const other of is.facts) {
+			const { id, text, source } = other;
+			found.set(id, other);
+			now.set(id, { id, text, sourceId: source.id });
+			moved ||= id !== fact.id;
+		}
+		if (is.facts.length) continue;
+		now.set(fact.id, fact);
+		if (is.standsBy) standsBy.push(is.standsBy);
 		else missing = true;
 	}
-	return { found: [...found.values()], missing };
+	return {
+		found: [...found.values()],
+		standsBy,
+		missing,
+		moved,
+		now: [...now.values()],
+	};
 }
 
 /** Whether a card's own facts, as recorded or as they are now, are among these. */
@@ -356,11 +484,17 @@ export const cardRowId = (actionId: string) => `edit:${actionId}`;
  * its result showed (`resultSupport`), not which the entry held: what else it
  * reworded in the same chat is no part of the card.
  */
-function editFacts(
+export function editFacts(
 	intent: ActionIntentRecord,
 	rows: Row[],
 ): { own: RecordedFact[]; covered: RecordedFact[] } {
+	if (intent.rebuiltFacts)
+		return {
+			own: intent.rebuiltFacts.filter(({ covered }) => !covered),
+			covered: intent.rebuiltFacts.filter(({ covered }) => covered),
+		};
 	const before = new Map(intent.facts.map((fact) => [fact.id, fact]));
+	const added = new Set(intent.nativeFacts?.map(({ id }) => id));
 	const known: RecordedFact[] =
 		(!intent.entryFactIds &&
 			intent.resultSupport &&
@@ -368,14 +502,19 @@ function editFacts(
 				.map((row) => readStoredFacts(row.sourceFingerprintsJson))
 				.find(
 					(facts) => memorySupportFingerprint(facts) === intent.resultSupport,
-				)) ||
+				)
+				?.map(({ id, text }) => ({
+					id,
+					text,
+					sourceId: added.has(id)
+						? intent.addedSourceId
+						: before.get(id)?.sourceId,
+				}))) ||
 		[];
 	const entry = new Set(intent.entryFactIds ?? known.map(({ id }) => id));
 	const left = (intent.proposal ?? [])
 		.filter(({ id, text }) => entry.has(id) && text.trim())
 		.map(({ id, text }) => ({ id, text, sourceId: before.get(id)?.sourceId }));
-	const rebuilt = intent.rebuiltFacts ?? [];
-	const replaced = new Set(rebuilt.map(({ replaces }) => replaces));
 	const isUnchanged = ({ id, text }: RecordedFact) =>
 		before.get(id)?.text === text;
 	const own: RecordedFact[] = [
@@ -385,8 +524,7 @@ function editFacts(
 			sourceId: intent.addedSourceId,
 		})),
 		...left.filter((fact) => !isUnchanged(fact)),
-	].filter(({ sourceId }) => !replaced.has(sourceId ?? ""));
-	own.push(...rebuilt);
+	];
 	if (!own.length) return { own: left.length ? left : known, covered: [] };
 	const ownIds = new Set(own.map(({ id }) => id));
 	return {
@@ -545,6 +683,8 @@ export type ShownRow = Row & {
 	editActionId?: string;
 	/** The facts a card states besides those under it. */
 	covered?: AcknowledgedFact[];
+	/** What a chat stands for under a card without a fact of its own that says it. */
+	stoodFor?: ActionIntentRecord["facts"];
 };
 
 /**
@@ -616,6 +756,9 @@ export function withEditedCards(
 			covered: card.whole
 				? card.covered.map(({ id, text }) => ({ id, text }))
 				: [],
+			stoodFor: card.own
+				.filter(({ id }) => !accepted.has(id))
+				.map(({ id, text, source }) => ({ id, text, sourceId: source.id })),
 		});
 	}
 	const [anyRow] = rows;

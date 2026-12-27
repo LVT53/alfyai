@@ -30,6 +30,11 @@ import type {
 	NormalChatOutputEvent,
 	NormalChatOutputRole,
 } from "$lib/shared/normal-chat-output";
+import {
+	captureServerLog,
+	MARKED_TEXT,
+	refusalRepeatingInput,
+} from "../error-cause.test-helpers";
 import { type AskResumeInput, capturedProvenanceResults } from "./ask-capture";
 import {
 	runChatStreamOrchestrator,
@@ -682,6 +687,40 @@ describe("stream-orchestrator SSE contract", () => {
 		clearStreamBuffer("test-stream");
 		unregisterActiveChatStream("test-stream");
 		vi.useRealTimers();
+	});
+
+	it("logs which chat's stream failed and none of its text", async () => {
+		const { getConfig } = await import("$lib/server/config-store");
+		vi.mocked(getConfig).mockReturnValue({
+			...vi.mocked(getConfig)(),
+			requestTimeoutMs: 30000,
+			attachmentTraceDebug: true,
+		} as never);
+		const { runStreamingNormalChatSendModel } = await import(
+			"./streaming-normal-chat-model-run"
+		);
+		vi.mocked(runStreamingNormalChatSendModel).mockRejectedValue(
+			Object.assign(new Error(MARKED_TEXT), {
+				cause: refusalRepeatingInput(422),
+			}),
+		);
+		const log = captureServerLog();
+		try {
+			await readSseResponse(
+				runStream({
+					streamId: "refused-stream",
+					attachmentTraceId: "trace-1",
+				}),
+			);
+		} finally {
+			log.restore();
+		}
+
+		expect(log.text()).not.toContain(MARKED_TEXT);
+		expect(log.text()).toContain("[STREAM] Chat stream error");
+		expect(log.text()).toContain("test-conv");
+		expect(log.text()).toContain("stream_failure");
+		expect(log.text()).toContain("422");
 	});
 
 	it("persists structural completion and explicit narration without rebuilding a fallback", async () => {
