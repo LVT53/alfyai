@@ -124,6 +124,11 @@
 	color: color-mix(in srgb, var(--text-muted) 92%, var(--text-primary));
 }
 
+.section-index-mark {
+	flex: none;
+	color: var(--warning-text);
+}
+
 .section-index-item:hover {
 	background-color: color-mix(in srgb, var(--text-primary) 4%, transparent);
 	color: var(--text-primary);
