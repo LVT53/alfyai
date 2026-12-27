@@ -1493,7 +1493,11 @@ describe("POST /api/chat/send", () => {
 			expect(writer).toHaveBeenCalledTimes(1);
 			expect(errorSpy.mock.calls.at(-1)?.[1]).toEqual({
 				conversationId: "conv-1",
-				error: { name: "FileAssociationFinalizationError" },
+				error: {
+					name: "FileAssociationFinalizationError",
+					cause: "unknown",
+					at: expect.any(Array),
+				},
 				assistantMessageId: expect.any(String),
 				normalChatFinalization: expect.any(Object),
 			});

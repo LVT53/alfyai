@@ -171,15 +171,29 @@ function createContextSummarizerProvider(provider: NormalChatModelRunProvider) {
 	});
 }
 
+/**
+ * The origin of an address, for a log line: its path and query can hold a token
+ * and it may carry a password. Nothing for one that is not a web address.
+ */
+function originForLog(url: string): string | null {
+	try {
+		const { protocol, origin } = new URL(url);
+		return protocol === "http:" || protocol === "https:" ? origin : null;
+	} catch {
+		return null;
+	}
+}
+
 /** Shared error handler for context summarizer API call failures */
 function handleContextSummarizerError(
 	error: unknown,
 	config: ReturnType<typeof getConfig>,
 ): void {
 	if (APICallError.isInstance(error)) {
+		const origin = originForLog(config.contextSummarizerUrl);
 		console.warn(
 			`[CONTEXT_SUMMARIZER] Request failed: ${errorLabelForLog(error)} ` +
-				`(url=${config.contextSummarizerUrl}, model=${config.contextSummarizerModel})`,
+				`(${origin ? `url=${origin}, ` : ""}model=${config.contextSummarizerModel})`,
 		);
 	}
 }

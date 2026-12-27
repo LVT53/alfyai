@@ -21,7 +21,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 /** A tool that never answers, as one the person stops does not. */
 const never = () => new Promise<never>(() => {});
 
-type Execute = () => Promise<unknown>;
+type Execute = (signal?: AbortSignal) => Promise<unknown>;
 
 /** One reply that asks for these calls, all of them complete. */
 const calls = (...names: string[]) =>
@@ -36,7 +36,11 @@ const calls = (...names: string[]) =>
  * reading afterwards, as the orchestrator does.
  */
 async function stopRun(options: {
-	primary: H.Responder;
+	primary: H.Responder | H.Responder[];
+	/** Changes to the completion policy, as a near working deadline. */
+	policy?: Record<string, unknown>;
+	/** Stop at the first words of the reply, not at an announced call. */
+	atWords?: boolean;
 	tools: Record<string, Execute>;
 	/** Events are not read while this is true, so results pile up undelivered. */
 	holdAt?: number;
@@ -47,7 +51,7 @@ async function stopRun(options: {
 	const stop = new AbortController();
 	const ran: string[] = [];
 	const h = H.engine("stream", {
-		primary: [options.primary],
+		primary: [options.primary].flat(),
 		abortSignal: stop.signal,
 		params: {
 			tools: Object.fromEntries(
@@ -55,15 +59,16 @@ async function stopRun(options: {
 					name,
 					tool({
 						inputSchema: z.object({}),
-						execute: async () => {
+						execute: async (_input, call) => {
 							ran.push(name);
-							return execute();
+							return execute(call.abortSignal);
 						},
 					}),
 				]),
 			),
 		},
 	});
+	Object.assign(h.args.completionPolicy, options.policy);
 	const { runStreamingNormalChatModelRun } = await import(
 		"$lib/server/services/normal-chat-model"
 	);
@@ -82,7 +87,9 @@ async function stopRun(options: {
 		if (event.type === "tool_error")
 			rows.push(`error:${event.callId}=${event.error}`);
 		if (options.noStop) continue;
-		if (options.atOnce) stop.abort();
+		if (options.atWords) {
+			if (event.type === "text_delta") stop.abort();
+		} else if (options.atOnce) stop.abort();
 		else if (announced === (options.holdAt ?? 1) && !timer) {
 			timer = setTimeout(() => stop.abort(), 30);
 			// Not reading past the Stop keeps a settled call's result undelivered.
@@ -185,6 +192,54 @@ describe("a Stop closes every tool row", () => {
 			"error:c2=user_stop",
 		]);
 		stopped(seen.completion);
+	});
+
+	// Some providers count their call ids from zero in every reply.
+	it("closes the row of a later call that repeats an earlier call's id", async () => {
+		let runs = 0;
+		const seen = await stopRun({
+			primary: [calls("lookup"), calls("lookup")],
+			tools: { lookup: async () => (++runs === 1 ? { fact: 1 } : never()) },
+			holdAt: 2,
+		});
+		expect(seen.rows).toEqual([
+			"call:c1",
+			'result:c1={"fact":1}',
+			"call:c1",
+			"error:c1=user_stop",
+		]);
+		expect(seen.ran).toEqual(["lookup", "lookup"]);
+		stopped(seen.completion);
+	});
+
+	it("in the closing step, closes a call the working attempt left open", async () => {
+		// The working deadline cuts the call and its tool answers at that moment,
+		// too late for the SDK to deliver. Stop then lands in the closing step.
+		const seen = await stopRun({
+			primary: [calls("slow"), H.stalled([H.textChunk("closing words")])],
+			tools: {
+				// `async`, so that the answer counts as a success: the run then
+				// goes on to the closing step instead of ending as uncertain.
+				slow: async (signal) =>
+					new Promise((resolve) =>
+						signal?.addEventListener(
+							"abort",
+							() => resolve({ partial: true }),
+							{ once: true },
+						),
+					),
+			},
+			policy: { deadlineAt: Date.now() + 1000, totalTimeoutMs: 1000 },
+			atWords: true,
+		});
+		expect(seen.rows).toEqual([
+			"call:c1",
+			expect.stringMatching(/^(result|error):c1=/),
+		]);
+		expect(seen.completion).toMatchObject({
+			outcome: "stopped",
+			phase: "closing",
+		});
 	});
 
 	// An iterator is not a final result: the call ends uncertain, never as one.

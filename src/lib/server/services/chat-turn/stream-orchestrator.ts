@@ -1292,7 +1292,7 @@ export function runChatStreamOrchestrator(
 						case "tool_result": {
 							const matchingToolCall = modelRun
 								.getNormalChatToolCalls()
-								.find((record) => record.callId === upstreamEvent.callId);
+								.findLast((record) => record.callId === upstreamEvent.callId);
 							if (isFileProductionToolName(upstreamEvent.toolName)) {
 								fileProductionCapture.active = false;
 								if (!flushFileProductionCapture()) {
@@ -1332,7 +1332,7 @@ export function runChatStreamOrchestrator(
 						case "tool_error": {
 							const matchingToolCall = modelRun
 								.getNormalChatToolCalls()
-								.find((record) => record.callId === upstreamEvent.callId);
+								.findLast((record) => record.callId === upstreamEvent.callId);
 							if (isFileProductionToolName(upstreamEvent.toolName)) {
 								fileProductionCapture.active = false;
 								if (!flushFileProductionCapture()) {
