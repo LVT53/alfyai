@@ -404,3 +404,7 @@ A fresh agent that had not written any of this read the plan against the deploye
 | T4 | No lane rows exist until the worker has run once | T11's "pause all" takes its list from `readWorkerStatus().lanes`, which names every served account anyway |
 | T4 | If undoing a deploy's drain fails, chat and Memory stay held until a restart | T9: say so loudly |
 | T4 | A Remove or cleanup on a paused lane starts, but may still wait on a held Edit or a chat already sent | T11: the pause dialog says so |
+| T5 | Withdrawing any chat also cancels that person's older never-sent jobs, so some of the 27 dead jobs may be gone before P3 | P3 counts again first |
+| T5 | An account with old memories but no account row would now start on Hindsight without a migration. Production had none on 27 December | P2 checks again |
+| T5 | An open "Earlier in …" part of a subject closes when Memory changes | T15, which redesigns that page |
+| T5 | The page was not checked in a real browser | T12 |
