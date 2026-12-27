@@ -552,6 +552,36 @@ async function rearmAfterDrain(kind: JobKind): Promise<void> {
 	}
 }
 
+/** Set on a kind's scheduler state while its `onTick` call has not ended. */
+const TICK_HOOK_BUSY = Symbol.for("alfyai.jobs.tickHookBusy");
+
+/**
+ * Calls the kind's `onTick`, unless its last call is still going. Deferred to a
+ * microtask and never awaited: it can neither hold up the tick or another kind's
+ * start, nor run inside the caller's stack or an open transaction.
+ */
+function runTickHook(kind: JobKind): void {
+	const state: KindSchedulerState & { [TICK_HOOK_BUSY]?: boolean } =
+		kindScheduler(kind.name);
+	const { definition } = internalsOf(kind);
+	if (!definition.onTick || state[TICK_HOOK_BUSY]) return;
+	state[TICK_HOOK_BUSY] = true;
+	void Promise.resolve()
+		.then(async () => {
+			if (!state.running || jobsState().stopped) return;
+			await definition.onTick?.({ workerId: workerIdFor(kind.name) });
+		})
+		.catch((error: unknown) => {
+			// The class only: a message could carry what the hook was reading.
+			console.warn(`${definition.logPrefix} onTick failed`, {
+				error: error instanceof Error ? error.constructor.name : typeof error,
+			});
+		})
+		.finally(() => {
+			state[TICK_HOOK_BUSY] = false;
+		});
+}
+
 /**
  * The periodic sweep, and the only thing that runs on a box where nobody does
  * anything. Recovery latency after a crash is therefore bounded by roughly
@@ -581,6 +611,9 @@ async function runIdleTick(kind: JobKind): Promise<void> {
 		await startKindLoops(kind, { atProcessBoot: false });
 		return;
 	}
+
+	// Before the empty-queue return below: an idle queue is when it matters most.
+	runTickHook(kind);
 
 	const snapshot = readQueueSnapshot(kind, Date.now());
 	if (
@@ -681,6 +714,7 @@ async function startKindLoops(
 
 	startIdleTick(kind);
 	startDrain(kind);
+	runTickHook(kind);
 }
 
 export interface StartJobsTestOptions {
