@@ -185,6 +185,12 @@ const STATUS_KINDS: Record<string, (sourceState: string | null) => boolean> = {
 	provision: () => true,
 	quarantine_extract: () => true,
 };
+/**
+ * A queued job due later than this is held in reserve, not being worked on: an
+ * edited message's old wording is cleaned up 30 minutes on, unless the new
+ * wording's own delivery has done it by then. The retry delays are far shorter.
+ */
+const DUE_SOON_MS = 5 * 60 * 1000;
 /** Whether the bank's Memory is being updated, or an update failed: the page's status line. */
 export function memoryBankStatus(
 	userId: string,
@@ -196,6 +202,7 @@ export function memoryBankStatus(
 			kind: memoryDeliveryJobs.kind,
 			sourceState: memorySourceRevisions.state,
 			cleanupPending: memoryActions.cleanupPending,
+			runAfter: memoryDeliveryJobs.runAfter,
 		})
 		.from(memoryDeliveryJobs)
 		.leftJoin(
@@ -214,7 +221,14 @@ export function memoryBankStatus(
 		.all()
 		.filter((job) => STATUS_KINDS[job.kind]?.(job.sourceState));
 	if (jobs.some((job) => job.status === "running")) return "working";
-	if (jobs.some((job) => job.status === "queued")) return "queued";
+	const soon = Date.now() + DUE_SOON_MS;
+	if (
+		jobs.some(
+			(job) =>
+				job.status === "queued" && (job.runAfter?.getTime() ?? 0) <= soon,
+		)
+	)
+		return "queued";
 	// An action that failed with nothing left to clean up changed nothing: its
 	// own dialog said so. One that still has something to take out stays shown,
 	// cancelled or not.

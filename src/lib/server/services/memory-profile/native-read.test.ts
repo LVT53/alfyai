@@ -629,6 +629,8 @@ describe("the Memory page's status", () => {
 		source?: string;
 		/** Its action, and whether that still has something to clean up. */
 		cleanupPending?: boolean;
+		/** Not to run before this many minutes from now. */
+		dueInMinutes?: number;
 	};
 	async function statusWith(jobs: Job[]) {
 		const f = await fixture();
@@ -668,7 +670,7 @@ describe("the Memory page's status", () => {
 			}
 			h.fixture.sqlite
 				.prepare(
-					"INSERT INTO memory_delivery_jobs (id, user_id, bank_id, epoch, kind, status, source_id, action_id, request_id, created_at, updated_at) VALUES (?, ?, ?, 0, ?, ?, ?, ?, ?, 0, 0)",
+					"INSERT INTO memory_delivery_jobs (id, user_id, bank_id, epoch, kind, status, source_id, action_id, request_id, run_after, created_at, updated_at) VALUES (?, ?, ?, 0, ?, ?, ?, ?, ?, ?, 0, 0)",
 				)
 				.run(
 					`job-${index}`,
@@ -679,6 +681,9 @@ describe("the Memory page's status", () => {
 					sourceId,
 					actionId,
 					`request-${index}`,
+					job.dueInMinutes === undefined
+						? null
+						: Math.floor(Date.now() / 1000) + job.dueInMinutes * 60,
 				);
 		}
 		return memoryBankStatus(h.userId, f.bank);
@@ -705,6 +710,15 @@ describe("the Memory page's status", () => {
 			"a queued delivery of a message Memory holds",
 			{ kind: "source", status: "queued", source: "accepted" },
 		],
+		[
+			"the cleanup an edited message holds in reserve for later",
+			{
+				kind: "source_cleanup",
+				status: "queued",
+				source: "revoked",
+				dueInMinutes: 29,
+			},
+		],
 		["a failed bank repair", { kind: "bank_repair", status: "failed" }],
 		["a queued bank repair", { kind: "bank_repair", status: "queued" }],
 		[
@@ -728,6 +742,15 @@ describe("the Memory page's status", () => {
 		["working", { kind: "source", status: "running", source: "staged" }],
 		["failed", { kind: "source", status: "failed", source: "pending" }],
 		["queued", { kind: "source_cleanup", status: "queued", source: "revoked" }],
+		[
+			"queued",
+			{
+				kind: "source_cleanup",
+				status: "queued",
+				source: "revoked",
+				dueInMinutes: 1,
+			},
+		],
 		[
 			"working",
 			{ kind: "source_cleanup", status: "running", source: "revoked" },
