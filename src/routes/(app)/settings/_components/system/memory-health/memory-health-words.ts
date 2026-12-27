@@ -460,6 +460,7 @@ export interface GroupedProblems {
 	count: number;
 	since: string | null;
 	nextTryAt: string | null;
+	title: I18nKey;
 	/** What a failed message needs besides another try. */
 	hint: I18nKey | null;
 	codes: string[];
@@ -496,6 +497,11 @@ export function groupProblems(
 			count: 0,
 			since: null,
 			nextTryAt: null,
+			title:
+				status === "retrying" && problem.code === null
+					? // Taken up again, a job no longer says what stopped it the last time.
+						"admin.memoryHealth.problem.earlierTry"
+					: MEMORY_PROBLEM_GROUPS[group].labelKey,
 			hint: hintFor(problem),
 			codes: [],
 			jobIds: [],

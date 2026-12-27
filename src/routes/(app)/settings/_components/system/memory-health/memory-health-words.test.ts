@@ -129,6 +129,7 @@ function everyKey(): I18nKey[] {
 		"admin.memoryHealth.stat.repairing",
 		"admin.memoryHealth.account.repairing",
 		"admin.memoryHealth.problems.waitsBehind",
+		"admin.memoryHealth.problem.earlierTry",
 	];
 }
 
@@ -238,6 +239,20 @@ describe("grouped problems", () => {
 			hint: null,
 		});
 		expect(groups[1]).toMatchObject({ count: 1, codes: [] });
+	});
+
+	it("does not call a try that has only just begun an unknown problem", () => {
+		const title = (over: Partial<MemoryProblem>) =>
+			groupProblems([problem({ group: "unknown", code: null, ...over })])[0]
+				.title;
+		// Reopened, a job no longer says what stopped it the last time.
+		expect(title({ status: "retrying" })).toBe(
+			"admin.memoryHealth.problem.earlierTry",
+		);
+		expect(title({})).toBe("admin.memoryHealth.problem.unknown");
+		expect(title({ status: "retrying", group: "too_slow", code: "x" })).toBe(
+			"admin.memoryHealth.problem.tooSlow",
+		);
 	});
 
 	it("says what a second try cannot solve, and only of messages", () => {

@@ -2424,6 +2424,7 @@ const settingsDict = {
 		"admin.memoryHealth.problem.withdrawn": "The person changed or withdrew it",
 		"admin.memoryHealth.problem.setup": "Something is not set up correctly",
 		"admin.memoryHealth.problem.unknown": "Unknown problem",
+		"admin.memoryHealth.problem.earlierTry": "An earlier try did not work",
 		"admin.memoryHealth.kind.chat":
 			"{count} {count, plural, one {message} other {messages}}",
 		"admin.memoryHealth.kind.note":
@@ -4979,6 +4980,8 @@ const settingsDict = {
 			"A felhasználó módosította vagy visszavonta",
 		"admin.memoryHealth.problem.setup": "Valami nincs jól beállítva",
 		"admin.memoryHealth.problem.unknown": "Ismeretlen hiba",
+		"admin.memoryHealth.problem.earlierTry":
+			"Egy korábbi próbálkozás nem sikerült",
 		"admin.memoryHealth.kind.chat": "{count} üzenet",
 		"admin.memoryHealth.kind.note": "{count} hozzáadott emlék",
 		"admin.memoryHealth.kind.edit": "{count} módosítás",

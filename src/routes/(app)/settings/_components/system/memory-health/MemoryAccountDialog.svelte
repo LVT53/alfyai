@@ -8,7 +8,6 @@ import DialogShell from "$lib/components/ui/DialogShell.svelte";
 import Notice from "$lib/components/ui/Notice.svelte";
 import { t } from "$lib/i18n";
 import {
-	MEMORY_PROBLEM_GROUPS,
 	type MemoryAccountDetail,
 	type MemoryAccountHealth,
 	type MemoryHealthAction,
@@ -222,7 +221,7 @@ function moment(iso: string): string {
 					<ul class="problems">
 						{#each problems as problem (problem.key)}
 							<li class="problem" data-testid="memory-problem">
-								<span class="problem-title">{$t(MEMORY_PROBLEM_GROUPS[problem.group].labelKey)}</span>
+								<span class="problem-title">{$t(problem.title)}</span>
 								<span class="problem-meta">
 									{[
 										$t(KIND_WORDS[problem.kind], { count: problem.count }),
