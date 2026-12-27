@@ -1278,6 +1278,74 @@ describe("Memory judge service", () => {
 		).resolves.toMatchObject({ status: "ran", review: 1 });
 	});
 
+	it("does not send a segment again after its answer was cut off by the length limit (real control model)", async () => {
+		const { db } = openSeedDatabase();
+		seedUserAndConversation({ db });
+		seedMessages({
+			db,
+			conversationId: "c1",
+			entries: [
+				{ role: "user", content: "I prefer plain language." },
+				{ role: "assistant", content: "Noted." },
+			],
+		});
+		const { sendJsonControlMessageViaProvider } = await vi.importActual<
+			typeof import("../normal-chat-control-model")
+		>("../normal-chat-control-model");
+		sendJsonControlMessageMock.mockImplementation(
+			async (
+				message: string,
+				_model: string,
+				options: Parameters<typeof sendJsonControlMessageViaProvider>[2],
+			) => ({
+				...(await sendJsonControlMessageViaProvider(
+					message,
+					{
+						name: "openai",
+						displayName: "Synthetic",
+						baseUrl: "http://127.0.0.1:9/v1",
+						modelName: "synthetic",
+						apiKey: "synthetic-key",
+					} as Parameters<typeof sendJsonControlMessageViaProvider>[1],
+					{
+						...options,
+						localOnly: undefined,
+						fetch: async () =>
+							Response.json({
+								choices: [
+									{
+										index: 0,
+										message: {
+											role: "assistant",
+											content: '{"decisions":[{"action":"ad',
+										},
+										finish_reason: "length",
+									},
+								],
+							}),
+					},
+					5000,
+				)),
+				modelId: "model1",
+			}),
+		);
+
+		const { runMemoryJudgeOnSegment } = await import("./index");
+		const run = () =>
+			runMemoryJudgeOnSegment({
+				userId: "u1",
+				conversationId: "c1",
+				trigger: "idle",
+			});
+
+		expect([
+			(await run()).status,
+			(await run()).status,
+			(await run()).status,
+		]).toEqual(["ran", "empty", "empty"]);
+		expect(sendJsonControlMessageMock).toHaveBeenCalledTimes(1);
+	});
+
 	describe("update/strengthen target handling", () => {
 		const decision = (over: Record<string, unknown>) => ({
 			action: "update",

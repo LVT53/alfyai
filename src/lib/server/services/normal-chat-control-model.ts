@@ -474,29 +474,9 @@ export async function sendJsonControlMessageViaProvider(
 					: options.jsonSchema,
 			}),
 		});
-	try {
-		const result = await generate({ useJsonFallbackOutput: false });
-		const rawResponse = result.response.body;
-		return {
-			text: resultText({
-				text: result.text,
-				output: () => result.output,
-				rawResponse,
-				reasoningText: result.reasoningText,
-				allowReasoningFallback: options.allowReasoningFallback,
-				allowEmptyTextOnLengthFinish: options.allowEmptyTextOnLengthFinish,
-			}),
-			rawResponse,
-			modelDisplayName: provider.displayName,
-			usage: extractControlModelUsage({ usage: result.usage, rawResponse }),
-		};
-	} catch (error) {
-		if (
-			options.allowStructuredOutputFallback !== false &&
-			options.jsonSchema &&
-			isUnsupportedStructuredOutputError(error)
-		) {
-			const result = await generate({ useJsonFallbackOutput: true });
+	const reply = async (params: { useJsonFallbackOutput: boolean }) => {
+		try {
+			const result = await generate(params);
 			const rawResponse = result.response.body;
 			return {
 				text: resultText({
@@ -511,6 +491,36 @@ export async function sendJsonControlMessageViaProvider(
 				modelDisplayName: provider.displayName,
 				usage: extractControlModelUsage({ usage: result.usage, rawResponse }),
 			};
+		} catch (error) {
+			// The SDK parses the output of every reply that holds text, and throws
+			// for one that was cut off. Only a reply that ended with "stop" owes us
+			// JSON: the callers read a cut-off one themselves (they split the batch,
+			// find the envelope, keep the summary).
+			if (
+				!NoObjectGeneratedError.isInstance(error) ||
+				error.finishReason === "stop" ||
+				!error.text?.trim()
+			) {
+				throw error;
+			}
+			const rawResponse = extractRawResponseBody(error.response);
+			return {
+				text: error.text.trim(),
+				rawResponse,
+				modelDisplayName: provider.displayName,
+				usage: extractControlModelUsage({ usage: error.usage, rawResponse }),
+			};
+		}
+	};
+	try {
+		return await reply({ useJsonFallbackOutput: false });
+	} catch (error) {
+		if (
+			options.allowStructuredOutputFallback !== false &&
+			options.jsonSchema &&
+			isUnsupportedStructuredOutputError(error)
+		) {
+			return await reply({ useJsonFallbackOutput: true });
 		} else if (
 			options.allowReasoningFallback &&
 			NoObjectGeneratedError.isInstance(error)

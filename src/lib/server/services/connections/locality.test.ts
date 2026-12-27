@@ -305,4 +305,56 @@ describe("distillConnectorPayload", () => {
 
 		expect(result).toEqual({ unavailable: true });
 	});
+
+	it("keeps a summary that was cut off by the length limit (real control model)", async () => {
+		mockResolveProvider.mockResolvedValue(
+			providerWithBaseUrl("http://192.168.1.96:30000/v1"),
+		);
+		const { sendJsonControlMessageViaProvider } = await vi.importActual<
+			typeof import("$lib/server/services/normal-chat-control-model")
+		>("$lib/server/services/normal-chat-control-model");
+		const cutOff = '{"summary":"Three synthetic letters: the first';
+		sendJsonControlMessageMock.mockImplementation(
+			async (
+				message: string,
+				_model: string,
+				options: Parameters<typeof sendJsonControlMessageViaProvider>[2],
+			) =>
+				sendJsonControlMessageViaProvider(
+					message,
+					{
+						name: "openai",
+						displayName: "Synthetic",
+						baseUrl: "http://127.0.0.1:9/v1",
+						modelName: "synthetic",
+						apiKey: "synthetic-key",
+					} as Parameters<typeof sendJsonControlMessageViaProvider>[1],
+					{
+						...options,
+						localOnly: undefined,
+						fetch: async () =>
+							Response.json({
+								choices: [
+									{
+										index: 0,
+										message: { role: "assistant", content: cutOff },
+										finish_reason: "length",
+									},
+								],
+							}),
+					},
+					5000,
+				),
+		);
+		const { distillConnectorPayload } = await import("./locality");
+
+		const result = await distillConnectorPayload({
+			userId: "user-1",
+			capability: "files",
+			userQuestion: "What do the letters say?",
+			rawText: "synthetic",
+		});
+
+		expect(result).toEqual({ distilled: cutOff });
+	});
 });
