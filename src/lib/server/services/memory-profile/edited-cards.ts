@@ -63,7 +63,10 @@ export interface EditedCard {
 	words: string;
 	/** Whether those are the Edit's whole words, not its own facts' alone. */
 	whole: boolean;
-	/** Whether every chat the entry came from still stands. */
+	/**
+	 * Whether every chat the entry came from still stands, and no Remove took
+	 * anything of its facts: only then may what it said before be read.
+	 */
 	originsStand: boolean;
 	/** What the entry said before, unless a chat it came from is gone. */
 	before?: string;
@@ -213,6 +216,24 @@ export function editedCards(
 			},
 		};
 	};
+	const removed = new Set(
+		tx
+			.select({ factId: memoryRevocations.nativeFactId })
+			.from(memoryRevocations)
+			.innerJoin(
+				memoryActions,
+				eq(memoryActions.id, memoryRevocations.actionId),
+			)
+			.where(
+				and(
+					eq(memoryRevocations.bankId, bank.id),
+					eq(memoryRevocations.epoch, bank.epoch),
+					inArray(memoryActions.kind, ["remove", "migration_remove"]),
+				),
+			)
+			.all()
+			.map(({ factId }) => factId),
+	);
 	const cards = actions.flatMap((action): EditedCard[] => {
 		const intent =
 			action.id === pending?.actionId ? pending.intent : readableIntent(action);
@@ -223,9 +244,12 @@ export function editedCards(
 		// A card always stands on something of its chat, until it ended.
 		if (!own.found.length && !intent.ended) own.found = own.standsBy;
 		const ownIds = new Set(own.found.map(({ id }) => id));
-		const originsStand = (
-			intent.resultOriginSourceIds ?? intent.sourceIds
-		).every(sourceStands);
+		const originsStand =
+			(intent.resultOriginSourceIds ?? intent.sourceIds).every(sourceStands) &&
+			![
+				...entryOf(intent),
+				...[...recorded.own, ...recorded.covered].map(({ id }) => id),
+			].some((id) => removed.has(id));
 		// The live release recorded no covered facts, only where they came from.
 		const whole =
 			!own.missing &&

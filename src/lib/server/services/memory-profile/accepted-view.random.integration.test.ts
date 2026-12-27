@@ -342,20 +342,16 @@ function oracle({ valuesIn, answers, payloads, things }: Account) {
 						!others.includes(text) &&
 						valuesIn(text).some((value) => values.includes(value)),
 				);
-				// A message learned anew may be learned in other words. Nobody can
-				// tell that they say the same, so its line stands beside the card.
-				if (
-					edit.learnedAs.some(
-						(text) =>
-							!view.learned.has(text) &&
-							valuesIn(text).every((value) => wanted.has(value)),
-					)
-				) {
-					expect(rows).not.toEqual([]);
-					continue;
-				}
 				// One card, in the person's words, or in what is left to say of them.
-				expect(rows, `one card for "${edit.text}"`).toHaveLength(1);
+				// A message learned again may be learned in other words. Where nobody
+				// can tell that they say the same, its line stands beside the card.
+				const isLearnedAnew = edit.learnedAs.some(
+					(text) =>
+						!view.learned.has(text) &&
+						valuesIn(text).every((value) => wanted.has(value)),
+				);
+				if (isLearnedAnew) expect(rows).not.toEqual([]);
+				else expect(rows, `one card for "${edit.text}"`).toHaveLength(1);
 				if (
 					!edit.reworded &&
 					[...valuesIn(edit.text), ...edit.unsaid].every(
@@ -363,7 +359,7 @@ function oracle({ valuesIn, answers, payloads, things }: Account) {
 							!gone.has(value) && !vanished.has(value) && !unsure.has(value),
 					)
 				)
-					expect(rows[0]).toBe(edit.text);
+					expect(rows, "in the person's words").toContain(edit.text);
 			}
 			if (view.published)
 				expect(
@@ -442,19 +438,17 @@ function oracle({ valuesIn, answers, payloads, things }: Account) {
 					),
 					"what replaced an edit is on the page",
 				).toEqual([]);
-			// No accepted fact leaves the page by itself: an entry holds it, if it
-			// does not say so, or it has its own line.
+			// Every chat, note and message was learned, and no accepted fact leaves
+			// the page by itself: an entry holds it, if it does not say so, or it
+			// has its own line.
 			if (view.quiet && view.published)
 				expect(
 					missing(view.page)(
-						[...taken].filter(
-							(value) =>
-								wanted.has(value) &&
-								!unsure.has(value) &&
-								!view.held.has(value),
+						[...wanted].filter(
+							(value) => !unsure.has(value) && !view.held.has(value),
 						),
 					),
-					"everything learned is on the page",
+					"everything said and still wanted is on the page",
 				).toEqual([]);
 			if (!last) return;
 			expect(view.unfinished, "nothing is left half done").toEqual([]);

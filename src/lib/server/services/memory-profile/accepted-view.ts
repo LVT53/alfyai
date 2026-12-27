@@ -342,6 +342,8 @@ export interface EditQuestion {
 	newer: boolean;
 	/** The facts asked about: all it said, or for an older one those Hindsight joined. */
 	facts: AcceptedFact[];
+	/** What the message says in all: a changed one teaches only what is new in it. */
+	message: AcceptedFact[];
 }
 
 /**
@@ -417,6 +419,9 @@ export function editQuestions(
 					saidAt,
 					newer,
 					facts: newer ? said : joined,
+					message: [...accepted.values()].filter(
+						(fact) => fact.source.lineageId === source.lineageId,
+					),
 				});
 		}
 	}

@@ -2364,7 +2364,7 @@ export async function askAboutEdits(
 		NATIVE_DELIVERY_ATTEMPT_LIMIT;
 	const replaced = new Map<string, ActionIntentRecord["replacedBy"]>();
 	const overruled = new Map<string, ReturnType<typeof overruledFact>[]>();
-	for (const { card, source, saidAt, newer, facts } of questions) {
+	for (const { card, source, saidAt, newer, facts, message } of questions) {
 		const comparison = {
 			saved: {
 				// A newer chat ends an Edit only for what the person changed: what they
@@ -2393,7 +2393,7 @@ export async function askAboutEdits(
 			if (value !== undefined)
 				replaced.set(
 					card.action.id,
-					replacementOf(value, comparison.saved.text, source, facts),
+					replacementOf(value, comparison.saved.text, source, message),
 				);
 		} catch (error) {
 			if (
