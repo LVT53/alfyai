@@ -452,10 +452,6 @@ export async function prepareNormalChatTurn(
 			maxOutputTokens: outputLimit,
 			maxToolSteps: effort?.maxToolSteps ?? NORMAL_CHAT_MAX_TOOL_STEPS,
 			tools: initial.tools,
-			firstStepToolChoice: undefined,
-			toolChoice: params.forceProduceFileTool
-				? { type: "tool", toolName: "produce_file" }
-				: undefined,
 			resolveProviderOptions: (provider) =>
 				effort
 					? buildReasoningDepthProviderOptions(provider, effort)

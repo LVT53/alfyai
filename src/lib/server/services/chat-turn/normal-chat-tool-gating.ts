@@ -9,12 +9,10 @@ type NormalChatToolSet = ReturnType<typeof createNormalChatTools>["tools"];
 // the turn guidance holds only the catalogue (ruling 5). So nothing below
 // ever looks at the message: the set varies by conversation state (memory,
 // skills, incognito), never by what was just said.
-// `forceProduceFileTool` is kept for callers that force tool choice.
 export function selectNormalChatToolsForRequest(
 	tools: NormalChatToolSet,
 	params: {
 		message: string;
-		forceProduceFileTool?: boolean;
 		// Read-side memory master gate for this turn. Callers resolve
 		// isMemoryActiveForConversation (the single source of truth: master
 		// toggle AND non-incognito) and pass the result. Omitted/true keeps
