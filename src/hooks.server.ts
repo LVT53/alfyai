@@ -8,6 +8,7 @@ import {
 	filterSentryEvent,
 	parseSentryTracePropagationTargets,
 	parseSentryTracesSampleRate,
+	withoutAiIntegrations,
 } from "$lib/sentry-config";
 import { getConfig, refreshConfig } from "$lib/server/config-store";
 import { db } from "$lib/server/db";
@@ -40,6 +41,7 @@ import {
 	stopMemoryMaintenanceScheduler,
 } from "$lib/server/services/memory-maintenance";
 import { memoryDeliveryJob } from "$lib/server/services/memory-profile/delivery-job";
+import { installSdkWarningLog } from "$lib/server/services/normal-chat-model/sdk-warnings";
 import { seedDefaultProviders } from "$lib/server/services/providers";
 import {
 	ensureRoutingRegionScheduler,
@@ -164,6 +166,9 @@ function isBrowserNavigation(request: Request): boolean {
 		.includes("text/html");
 }
 
+// Before any model call: the SDK would otherwise print its warnings itself.
+installSdkWarningLog();
+
 const sentryDsn = cleanSentryEnvValue(
 	process.env.SENTRY_DSN ?? process.env.PUBLIC_SENTRY_DSN,
 );
@@ -182,6 +187,7 @@ Sentry.init({
 	),
 	sendDefaultPii: false,
 	beforeSend: filterSentryEvent,
+	integrations: withoutAiIntegrations,
 	// Disable OpenTelemetry setup and the import-in-the-middle ESM loader hook.
 	// @sentry/node v10 uses OpenTelemetry internally for performance tracing, which
 	// registers `import-in-the-middle/hook.mjs` as a global ESM loader hook via
