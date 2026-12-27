@@ -9,6 +9,8 @@ import {
 	memorySourceRevisions,
 } from "$lib/server/db/schema";
 import { drainUser, recover, reopen, retry } from "../jobs";
+import { memoryLanePaused } from "./bank-repair-rules";
+import { neverSentAgain } from "./bank-repair-worker";
 import { memoryDeliveryEnabled, memoryDeliveryJob } from "./delivery-job";
 import { freshDeliveryAttempts } from "./delivery-policy";
 import {
@@ -22,11 +24,7 @@ import {
 	MEMORY_MIGRATION_EXCLUDED,
 	memoryMigrationGuard,
 } from "./migration-guard";
-import {
-	RETAIN_ENDED,
-	RETAIN_RESENT_FROM,
-	RETAIN_RESUBMITTED_FROM,
-} from "./revisions";
+import { RETAIN_ENDED } from "./revisions";
 
 /**
  * The canonical operator tools for what the Hindsight rollout ran by hand
@@ -369,25 +367,10 @@ export function resendDelivery(input: {
 							.where(eq(memorySourceRevisions.id, source.id))
 							.get();
 						if (!unchanged(current, source) || !current) return false;
-						const {
-							[RETAIN_RESUBMITTED_FROM]: _resubmitted,
-							[RETAIN_ENDED]: _ended,
-							...envelope
-						} = parseJsonRecord(current.context);
+						// A chat that had landed starts over: its delivery acknowledged
+						// facts that are gone now.
 						tx.update(memorySourceRevisions)
-							.set({
-								nativeOperationId: freshId,
-								nativeSubmitted: false,
-								// A chat that had landed starts over: its delivery acknowledged
-								// facts that are gone now.
-								...(deleteLanded
-									? { nativeAcknowledged: false, acknowledgedFactsJson: "[]" }
-									: {}),
-								context: JSON.stringify({
-									...envelope,
-									[RETAIN_RESENT_FROM]: source.nativeOperationId,
-								}),
-							})
+							.set(neverSentAgain(current, freshId, source.nativeOperationId))
 							.where(eq(memorySourceRevisions.id, source.id))
 							.run();
 						return true;
@@ -676,6 +659,10 @@ function countByStatus(jobs: Array<{ status: string }>) {
  * longest a job the failure policy keeps waiting can last, so a job that never
  * becomes claimable cannot keep the drain for ever.
  *
+ * An account whose lane is paused is refused before anything is looked at, and
+ * a drain stops when its lane is paused while it runs: nothing it could claim
+ * is left, and it would wait until its deadline.
+ *
  * It never stops at a failed or held job, and ends with every job it did not
  * finish: its id, kind, status and error code.
  */
@@ -689,6 +676,10 @@ export function drainMemory(input: {
 	const maxMs = Math.max(1, input.maxMinutes ?? 60) * 60_000;
 	return runTool("drain", input.userId, input.execute, async (step) => {
 		await guard(step, input.userId);
+		if (memoryLanePaused(input.userId))
+			await step("lane", () => {
+				throw new Refusal("lane_paused");
+			});
 		await step(
 			"jobs",
 			() => userJobs(input.userId),
@@ -746,6 +737,7 @@ export function drainMemory(input: {
 				let rounds = 0;
 				let left = 0;
 				for (;;) {
+					if (memoryLanePaused(input.userId)) throw new Refusal("lane_paused");
 					rounds += 1;
 					await drainUser(
 						memoryDeliveryJob,

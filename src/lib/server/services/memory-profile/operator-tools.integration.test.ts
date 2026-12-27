@@ -1183,6 +1183,54 @@ describe("the Memory operator tools", () => {
 	});
 
 	describe("drain", () => {
+		it("says a paused account is paused and returns, and stops when it is paused while it runs", async () => {
+			vi.useFakeTimers({ toFake: ["Date"] });
+			const f = await setup();
+			const lanes = await import("./worker-lanes");
+			await f.enqueue();
+			lanes.pauseLane(h.userId, null);
+			const before = written(f);
+			const started = Date.now();
+			for (const execute of [false, true]) {
+				const report = await f.tools.drainMemory({
+					userId: h.userId,
+					execute,
+					clock: testClock,
+				});
+				expect(report.outcome).toBe("refused");
+				expect(report.steps).toEqual([
+					{ step: "guard", ok: true },
+					{ step: "lane", ok: false, code: "lane_paused" },
+				]);
+			}
+			expect(Date.now()).toBe(started);
+			expect(written(f)).toEqual(before);
+
+			// Held back an hour, and the lane is paused while the drain waits.
+			lanes.resumeLane(h.userId);
+			const { jobId } = await f.enqueueChat(
+				"later",
+				new Date(Date.now() + 50 * 60_000),
+			);
+			const report = await f.tools.drainMemory({
+				userId: h.userId,
+				execute: true,
+				clock: {
+					...testClock,
+					sleep: async (ms) => {
+						lanes.pauseLane(h.userId, null);
+						await testClock.sleep(ms);
+					},
+				},
+			});
+			expect(report.steps.at(-1)).toEqual({
+				step: "drain",
+				ok: false,
+				code: "lane_paused",
+			});
+			expect(f.jobById(jobId)?.status).toBe("queued");
+		});
+
 		it("retries what failed retryably, waits out holds, skips what cannot run and says why", async () => {
 			const f = await setup();
 			vi.useFakeTimers({ toFake: ["Date"] });
