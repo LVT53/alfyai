@@ -1262,6 +1262,7 @@ const settingsDict = {
 		"admin.system.pages.limits": "Limits",
 		"admin.system.pages.skills": "Skills",
 		"admin.system.pages.advanced": "Advanced",
+		"admin.system.pages.memory": "Memory",
 		"admin.system.pages.diagnostics": "Diagnostics",
 		"admin.system.search.placeholder": "Search system settings",
 		"admin.system.search.a11y": "Search system settings",
@@ -2239,6 +2240,262 @@ const settingsDict = {
 		"avatarEditor.errorProcess": "Failed to process image.",
 		"avatarEditor.errorUpload": "Failed to upload image.",
 		// ── END PROFILE REDESIGN + CONSISTENCY PASS ─────────────────────
+		// ── MEMORY HEALTH (Administration → Memory) ─────────────────────
+		"admin.memoryHealth.description":
+			"What Alfy learns about people from their chats, and whether that is working.",
+		"admin.memoryHealth.loading": "Loading everybody's Memory…",
+		"admin.memoryHealth.loadFailed": "Memory's state could not be loaded.",
+		"admin.memoryHealth.stale": "This is not up to date",
+		"admin.memoryHealth.staleText":
+			"The last check did not work. You see the state from {time}.",
+		"admin.memoryHealth.headline.workerOff":
+			"Memory is not learning: it is switched off",
+		"admin.memoryHealth.headline.workerOffText":
+			"The setting “{setting}” is off. New messages wait, and so do deletions. They go on once it is switched on again.",
+		"admin.memoryHealth.headline.workerOffAction": "Open the setting",
+		"admin.memoryHealth.headline.restoreHold":
+			"Memory is not learning: a restored backup is being checked",
+		"admin.memoryHealth.headline.restoreHoldText":
+			"Nothing is learned or deleted until the check on the server is finished.",
+		"admin.memoryHealth.headline.draining":
+			"Memory is not learning for a few minutes: the app is about to restart",
+		"admin.memoryHealth.headline.drainingText":
+			"It goes on by itself after the restart.",
+		"admin.memoryHealth.headline.unreachable":
+			"Memory is not learning: Hindsight cannot be reached",
+		"admin.memoryHealth.headline.unreachableText":
+			"Hindsight is the service that keeps people's memories. Check that it is running. New messages wait until then.",
+		"admin.memoryHealth.headline.wrongVersion":
+			"Memory may not work: Hindsight has the wrong version",
+		"admin.memoryHealth.headline.wrongVersionText":
+			"The app needs a different version of Hindsight from the one that is running. Update the older of the two.",
+		"admin.memoryHealth.headline.wrongSetup":
+			"Memory may not work: Hindsight is not set up correctly",
+		"admin.memoryHealth.headline.wrongSetupText":
+			"Something answers, but it does not accept the app. Check Hindsight's address and keys on the server.",
+		"admin.memoryHealth.headline.notConfigured":
+			"Memory is not learning: Hindsight is not set up",
+		"admin.memoryHealth.headline.notConfiguredText":
+			"The app has no address or no keys for Hindsight. They are set on the server.",
+		"admin.memoryHealth.headline.attention":
+			"{count} {count, plural, one {account needs} other {accounts need}} attention",
+		"admin.memoryHealth.headline.attentionText":
+			"Open an account below to see what is wrong and what you can do.",
+		"admin.memoryHealth.headline.deletedAccounts":
+			"{count} {count, plural, one {deletion has} other {deletions have}} not finished",
+		"admin.memoryHealth.headline.nobody": "Nobody uses Hindsight yet",
+		"admin.memoryHealth.headline.nobodyText":
+			"There is nothing to watch here until the first account does.",
+		"admin.memoryHealth.headline.working": "Memory is working",
+		"admin.memoryHealth.headline.workingText":
+			"Some messages are waiting to be learned. That is normal.",
+		"admin.memoryHealth.headline.leftoversText":
+			"Some things could not be learned yet, but nothing needs your help.",
+		"admin.memoryHealth.headline.fine": "Everybody's Memory is all right",
+		"admin.memoryHealth.headline.fineText":
+			"Nothing is waiting and nothing has failed.",
+		"admin.memoryHealth.deletedAccounts.failed":
+			"Some memories of accounts that no longer exist may still be in Hindsight: {count} {count, plural, one {deletion} other {deletions}} did not finish.",
+		"admin.memoryHealth.deletedAccounts.waiting":
+			"Memories of accounts that no longer exist are still being deleted: {count} left.",
+		"admin.memoryHealth.hindsight.title": "Hindsight",
+		"admin.memoryHealth.hindsight.description":
+			"The service that keeps people's memories.",
+		"admin.memoryHealth.hindsight.checkFailed": "Could not be checked",
+		"admin.memoryHealth.hindsight.ok": "Working",
+		"admin.memoryHealth.hindsight.unreachable": "Cannot be reached",
+		"admin.memoryHealth.hindsight.wrongVersion": "Wrong version",
+		"admin.memoryHealth.hindsight.wrongSetup": "Not set up correctly",
+		"admin.memoryHealth.hindsight.notConfigured": "Not set up",
+		"admin.memoryHealth.hindsight.notChecked":
+			"Not checked: no account uses it yet",
+		"admin.memoryHealth.stat.attention": "Need attention",
+		"admin.memoryHealth.stat.waiting": "Waiting",
+		"admin.memoryHealth.stat.failed": "Failed",
+		"admin.memoryHealth.stat.oldestWaiting": "Longest wait",
+		"admin.memoryHealth.stat.setAside": "and {count} left out",
+		"admin.memoryHealth.stat.none": "None",
+		"admin.memoryHealth.age.now": "Under 1 min",
+		"admin.memoryHealth.age.minutes": "{count} min",
+		"admin.memoryHealth.age.hours": "{count} h",
+		"admin.memoryHealth.age.days":
+			"{count} {count, plural, one {day} other {days}}",
+		"admin.memoryHealth.lasting.now": "just now",
+		"admin.memoryHealth.lasting.minutes": "for {count} min",
+		"admin.memoryHealth.lasting.hours": "for {count} h",
+		"admin.memoryHealth.lasting.days":
+			"for {count} {count, plural, one {day} other {days}}",
+		"admin.memoryHealth.ago.now": "just now",
+		"admin.memoryHealth.ago.minutes": "{count} min ago",
+		"admin.memoryHealth.ago.hours": "{count} h ago",
+		"admin.memoryHealth.ago.days":
+			"{count} {count, plural, one {day} other {days}} ago",
+		"admin.memoryHealth.accounts.title": "Accounts",
+		"admin.memoryHealth.accounts.attention": "Need attention",
+		"admin.memoryHealth.accounts.others": "Everyone else",
+		"admin.memoryHealth.accounts.empty": "There are no accounts yet",
+		"admin.memoryHealth.accounts.showAll": "Show all {count}",
+		"admin.memoryHealth.accounts.lastLearned": "Last learned: {when}",
+		"admin.memoryHealth.accounts.neverLearned": "Nothing learned yet",
+		"admin.memoryHealth.state.needsLook": "Needs a look",
+		"admin.memoryHealth.state.workerMissing": "Learning has stopped",
+		"admin.memoryHealth.state.stuck": "Stuck",
+		"admin.memoryHealth.state.failed": "Something failed",
+		"admin.memoryHealth.state.setAside": "A message was left out",
+		"admin.memoryHealth.state.repairing": "Being repaired",
+		"admin.memoryHealth.state.paused": "Paused",
+		"admin.memoryHealth.state.learning": "Learning now",
+		"admin.memoryHealth.state.waiting": "Waiting",
+		"admin.memoryHealth.state.off": "Memory is off",
+		"admin.memoryHealth.state.erasing": "Being deleted",
+		"admin.memoryHealth.state.notOnHindsight": "Not on Hindsight",
+		"admin.memoryHealth.state.healthy": "Up to date",
+		"admin.memoryHealth.explain.needsLook": "This does not put itself right.",
+		"admin.memoryHealth.explain.workerMissing":
+			"The part of the app that learns has not looked at this account for a while. If this does not change within a few minutes, restart the app.",
+		"admin.memoryHealth.explain.stuck":
+			"Something takes much longer than it should.",
+		"admin.memoryHealth.explain.failed":
+			"Something could not be learned, changed or deleted. The list below says what.",
+		"admin.memoryHealth.explain.setAside":
+			"A message could not be learned, so it was left out and the others went on. Nothing waits behind it.",
+		"admin.memoryHealth.explain.repairing":
+			"Alfy is putting a problem right. There is nothing for you to do.",
+		"admin.memoryHealth.explain.paused":
+			"An administrator paused this account. New messages wait until you resume it. What Alfy already remembers stays in use.",
+		"admin.memoryHealth.explain.learning":
+			"Alfy is learning from this person's messages right now.",
+		"admin.memoryHealth.explain.waiting":
+			"Messages are waiting their turn. The accounts take turns.",
+		"admin.memoryHealth.explain.off":
+			"This person switched Memory off, so nothing is learned. Only they can switch it on again.",
+		"admin.memoryHealth.explain.erasing":
+			"This person's Memory is being deleted.",
+		"admin.memoryHealth.explain.notOnHindsight":
+			"This account does not use Hindsight, so nothing is learned there.",
+		"admin.memoryHealth.explain.healthy":
+			"Nothing is waiting and nothing has failed.",
+		"admin.memoryHealth.reason.blockedForGood":
+			"Something this person added or changed did not get into Hindsight properly, and newer messages may be waiting behind it. The app leaves it alone, because clearing it away could delete the person's own words.",
+		"admin.memoryHealth.reason.repeatedSetAsides":
+			"Three messages were left out within a day, so the app stopped repairing by itself. The cause is probably bigger than a single message.",
+		"admin.memoryHealth.reason.deletionFailed":
+			"Something this person deleted may still be in Hindsight, because the deletion did not finish.",
+		"admin.memoryHealth.reason.runningTooLong":
+			"Alfy has been working on the same thing for far too long.",
+		"admin.memoryHealth.reason.waitingTooLong":
+			"There is work to do, but nothing has moved for hours.",
+		"admin.memoryHealth.reason.blocked":
+			"One message could not be finished, and the newer ones wait behind it. Nothing new is learned until that is solved.",
+		"admin.memoryHealth.account.since": "Since",
+		"admin.memoryHealth.account.lastLearned": "Last learned",
+		"admin.memoryHealth.account.oldestWaiting": "Waiting since",
+		"admin.memoryHealth.account.worker": "Last looked at",
+		"admin.memoryHealth.account.workerNever": "Not yet",
+		"admin.memoryHealth.account.pausedSince": "Paused since",
+		"admin.memoryHealth.account.gone": "This account no longer exists.",
+		"admin.memoryHealth.problems.title": "Problems",
+		"admin.memoryHealth.problems.loading": "Loading the problems…",
+		"admin.memoryHealth.problems.loadFailed":
+			"The problems could not be loaded.",
+		"admin.memoryHealth.problems.partial":
+			"Counted from the oldest {shown} of {total}.",
+		"admin.memoryHealth.problems.retryAlone":
+			"Trying again will not solve this on its own.",
+		"admin.memoryHealth.problems.nextTry":
+			"The app tries again by itself: {time}",
+		"admin.memoryHealth.problem.unreachable":
+			"Hindsight or the local model could not be reached",
+		"admin.memoryHealth.problem.tooSlow": "Hindsight did not finish in time",
+		"admin.memoryHealth.problem.interrupted": "The work was interrupted",
+		"admin.memoryHealth.problem.notLearned": "This could not be learned",
+		"admin.memoryHealth.problem.blocked":
+			"Waiting behind something else that failed",
+		"admin.memoryHealth.problem.editRefused": "The change was refused",
+		"admin.memoryHealth.problem.editUnfinished": "The change was not finished",
+		"admin.memoryHealth.problem.deletionUnfinished":
+			"The deletion was not finished",
+		"admin.memoryHealth.problem.withdrawn": "The person changed or withdrew it",
+		"admin.memoryHealth.problem.setup": "Something is not set up correctly",
+		"admin.memoryHealth.problem.unknown": "Unknown problem",
+		"admin.memoryHealth.kind.chat":
+			"{count} {count, plural, one {message} other {messages}}",
+		"admin.memoryHealth.kind.note":
+			"{count} added {count, plural, one {memory} other {memories}}",
+		"admin.memoryHealth.kind.edit":
+			"{count} {count, plural, one {change} other {changes}}",
+		"admin.memoryHealth.kind.removal":
+			"{count} removed {count, plural, one {memory} other {memories}}",
+		"admin.memoryHealth.kind.cleanup":
+			"{count} {count, plural, one {deletion} other {deletions}}",
+		"admin.memoryHealth.kind.repair":
+			"{count} {count, plural, one {repair} other {repairs}}",
+		"admin.memoryHealth.kind.bankSetup": "Preparing the Memory",
+		"admin.memoryHealth.status.failed": "failed",
+		"admin.memoryHealth.status.setAside": "left out",
+		"admin.memoryHealth.status.retrying": "being tried again",
+		"admin.memoryHealth.status.runningTooLong": "taking too long",
+		"admin.memoryHealth.details.title": "Technical details",
+		"admin.memoryHealth.details.more": "and {count} more",
+		"admin.memoryHealth.details.worker": "Worker",
+		"admin.memoryHealth.details.release": "Release",
+		"admin.memoryHealth.actions.none":
+			"No button on this page can solve this yet.",
+		"admin.memoryHealth.action.retry": "Try again",
+		"admin.memoryHealth.action.retryText":
+			"Tries {count} failed {count, plural, one {item} other {items}} again.",
+		"admin.memoryHealth.action.retryDone":
+			"{count} {count, plural, one {item} other {items}} will be tried again. This can take a while.",
+		"admin.memoryHealth.action.retryNothing":
+			"There was nothing left to try again.",
+		"admin.memoryHealth.action.repair": "Repair…",
+		"admin.memoryHealth.action.repairText":
+			"Leaves out {count} {count, plural, one {message} other {messages}} that failed, so the others can go on.",
+		"admin.memoryHealth.action.repairTitle": "Repair {name}'s Memory?",
+		"admin.memoryHealth.action.repairChange":
+			"What Hindsight kept from {count} failed {count, plural, one {message} other {messages}} is taken out again. The messages waiting behind can then go on.",
+		"admin.memoryHealth.action.repairKeep":
+			"The chats themselves stay as they are, and so does what Alfy learned from other messages. You can try the messages left out again later.",
+		"admin.memoryHealth.action.repairConfirm": "Repair",
+		"admin.memoryHealth.action.repairDone":
+			"The repair of {count} {count, plural, one {message} other {messages}} has been asked for. It runs by itself.",
+		"admin.memoryHealth.action.repairNothing":
+			"There was nothing left to repair.",
+		"admin.memoryHealth.action.clear": "Clear…",
+		"admin.memoryHealth.action.clearText":
+			"Removes {count} waiting {count, plural, one {message} other {messages}} deleted in the meantime.",
+		"admin.memoryHealth.action.clearTitle":
+			"Clear what is left of deleted messages?",
+		"admin.memoryHealth.action.clearChange":
+			"{count} deleted {count, plural, one {message} other {messages}} will no longer wait to be learned. Nothing of this ever reached Hindsight.",
+		"admin.memoryHealth.action.clearKeep":
+			"Existing chats, memories and deletions under way are not touched.",
+		"admin.memoryHealth.action.clearConfirm": "Clear",
+		"admin.memoryHealth.action.clearDone":
+			"{count} {count, plural, one {message was} other {messages were}} cleared away.",
+		"admin.memoryHealth.action.clearNothing":
+			"There was nothing left to clear.",
+		"admin.memoryHealth.action.pause": "Pause…",
+		"admin.memoryHealth.action.pauseText":
+			"Stops learning for this account until you resume it.",
+		"admin.memoryHealth.action.pauseTitle": "Pause {name}'s Memory?",
+		"admin.memoryHealth.action.pauseChange":
+			"Alfy stops learning from this person's messages until you resume. New messages wait.",
+		"admin.memoryHealth.action.pauseKeep":
+			"The person's own Memory switch does not change, and Alfy still uses what it already remembers. Deletions still start, but one may have to wait behind a change that is on hold or a message already sent to Hindsight.",
+		"admin.memoryHealth.action.pauseConfirm": "Pause",
+		"admin.memoryHealth.action.pauseDone":
+			"Paused. Nothing new is learned until you resume.",
+		"admin.memoryHealth.action.pauseNothing": "It was already paused.",
+		"admin.memoryHealth.action.resume": "Resume",
+		"admin.memoryHealth.action.resumeText":
+			"Learning goes on with what has been waiting.",
+		"admin.memoryHealth.action.resumeDone":
+			"Resumed. The waiting messages take their turn.",
+		"admin.memoryHealth.action.resumeNothing": "It was not paused any more.",
+		"admin.memoryHealth.action.failed":
+			"That did not work. Look at the state below, then try again.",
+		// ── END MEMORY HEALTH ───────────────────────────────────────────
 	},
 	hu: {
 		"memoryCleanup.pending":
@@ -3531,6 +3788,7 @@ const settingsDict = {
 		"admin.system.pages.limits": "Korlátok",
 		"admin.system.pages.skills": "Készségek",
 		"admin.system.pages.advanced": "Haladó",
+		"admin.system.pages.memory": "Memória",
 		"admin.system.pages.diagnostics": "Diagnosztika",
 		"admin.system.search.placeholder": "Rendszerbeállítások keresése",
 		"admin.system.search.a11y": "Keresés a rendszerbeállításokban",
@@ -4522,6 +4780,254 @@ const settingsDict = {
 		"avatarEditor.errorProcess": "A kép feldolgozása nem sikerült.",
 		"avatarEditor.errorUpload": "A kép feltöltése nem sikerült.",
 		// ── END PROFILE REDESIGN + CONSISTENCY PASS ─────────────────────
+		// ── MEMORY HEALTH (Administration → Memory) ─────────────────────
+		"admin.memoryHealth.description":
+			"Mit jegyez meg Alfy az emberekről a beszélgetéseikből, és rendben megy-e ez.",
+		"admin.memoryHealth.loading": "A fiókok memóriájának betöltése…",
+		"admin.memoryHealth.loadFailed":
+			"Nem sikerült betölteni a memória állapotát.",
+		"admin.memoryHealth.stale": "Ez nem friss",
+		"admin.memoryHealth.staleText":
+			"A legutóbbi ellenőrzés nem sikerült. Az itt látható állapot ideje: {time}.",
+		"admin.memoryHealth.headline.workerOff":
+			"Alfy most semmit sem jegyez meg: a memória ki van kapcsolva",
+		"admin.memoryHealth.headline.workerOffText":
+			"A „{setting}” beállítás ki van kapcsolva. Az új üzenetek várnak, és a törlések is. Bekapcsolás után folytatódnak.",
+		"admin.memoryHealth.headline.workerOffAction": "Beállítás megnyitása",
+		"admin.memoryHealth.headline.restoreHold":
+			"Alfy most semmit sem jegyez meg: egy visszaállított mentés ellenőrzése folyik",
+		"admin.memoryHealth.headline.restoreHoldText":
+			"Amíg a kiszolgálón az ellenőrzés be nem fejeződik, új emlék nem készül, és törlés sem történik.",
+		"admin.memoryHealth.headline.draining":
+			"Alfy pár percig semmit sem jegyez meg: az alkalmazás mindjárt újraindul",
+		"admin.memoryHealth.headline.drainingText":
+			"Az újraindulás után magától folytatja.",
+		"admin.memoryHealth.headline.unreachable":
+			"Alfy most semmit sem jegyez meg: a Hindsight nem érhető el",
+		"admin.memoryHealth.headline.unreachableText":
+			"A Hindsight az a szolgáltatás, amely az emlékeket őrzi. Nézd meg, hogy fut-e. Az új üzenetek addig várnak.",
+		"admin.memoryHealth.headline.wrongVersion":
+			"Lehet, hogy a memória nem működik: a Hindsight verziója nem megfelelő",
+		"admin.memoryHealth.headline.wrongVersionText":
+			"Az alkalmazásnak nem az a Hindsight-verzió kell, amelyik most fut. Frissítsd azt, amelyik a régebbi.",
+		"admin.memoryHealth.headline.wrongSetup":
+			"Lehet, hogy a memória nem működik: a Hindsight nincs jól beállítva",
+		"admin.memoryHealth.headline.wrongSetupText":
+			"Válasz érkezik, de az alkalmazást nem fogadja el. Ellenőrizd a kiszolgálón a Hindsight címét és kulcsait.",
+		"admin.memoryHealth.headline.notConfigured":
+			"Alfy most semmit sem jegyez meg: a Hindsight nincs beállítva",
+		"admin.memoryHealth.headline.notConfiguredText":
+			"Az alkalmazásnak hiányzik a Hindsight címe vagy kulcsa. Ezeket a kiszolgálón kell megadni.",
+		"admin.memoryHealth.headline.attention": "{count} fiók figyelmet igényel",
+		"admin.memoryHealth.headline.attentionText":
+			"Nyiss meg lent egy fiókot: ott látod, mi a baj, és mit tehetsz.",
+		"admin.memoryHealth.headline.deletedAccounts":
+			"{count} törlés nem fejeződött be",
+		"admin.memoryHealth.headline.nobody":
+			"Még senki sem használja a Hindsightot",
+		"admin.memoryHealth.headline.nobodyText":
+			"Az első ilyen fiókig itt nincs mit figyelni.",
+		"admin.memoryHealth.headline.working": "A memória működik",
+		"admin.memoryHealth.headline.workingText":
+			"Néhány üzenet még feldolgozásra vár. Ez így rendben van.",
+		"admin.memoryHealth.headline.leftoversText":
+			"Néhány dolgot még nem sikerült megjegyezni, de most nincs teendőd.",
+		"admin.memoryHealth.headline.fine": "Mindenki memóriája rendben van",
+		"admin.memoryHealth.headline.fineText":
+			"Semmi sem vár, és semmi sem hiúsult meg.",
+		"admin.memoryHealth.deletedAccounts.failed":
+			"A már nem létező fiókok emlékeiből maradhatott valami a Hindsightban: {count} törlés nem fejeződött be.",
+		"admin.memoryHealth.deletedAccounts.waiting":
+			"A már nem létező fiókok emlékeinek törlése még tart: {count} van hátra.",
+		"admin.memoryHealth.hindsight.title": "Hindsight",
+		"admin.memoryHealth.hindsight.description":
+			"Az emlékeket őrző szolgáltatás.",
+		"admin.memoryHealth.hindsight.checkFailed": "Nem sikerült ellenőrizni",
+		"admin.memoryHealth.hindsight.ok": "Működik",
+		"admin.memoryHealth.hindsight.unreachable": "Nem érhető el",
+		"admin.memoryHealth.hindsight.wrongVersion": "Nem megfelelő verzió",
+		"admin.memoryHealth.hindsight.wrongSetup": "Nincs jól beállítva",
+		"admin.memoryHealth.hindsight.notConfigured": "Nincs beállítva",
+		"admin.memoryHealth.hindsight.notChecked":
+			"Nincs ellenőrizve: még egy fiók sem használja",
+		"admin.memoryHealth.stat.attention": "Figyelmet igényel",
+		"admin.memoryHealth.stat.waiting": "Várakozik",
+		"admin.memoryHealth.stat.failed": "Sikertelen",
+		"admin.memoryHealth.stat.oldestWaiting": "Leghosszabb várakozás",
+		"admin.memoryHealth.stat.setAside": "és {count} kimaradt",
+		"admin.memoryHealth.stat.none": "Nincs",
+		"admin.memoryHealth.age.now": "1 percen belül",
+		"admin.memoryHealth.age.minutes": "{count} perc",
+		"admin.memoryHealth.age.hours": "{count} óra",
+		"admin.memoryHealth.age.days": "{count} nap",
+		"admin.memoryHealth.lasting.now": "az imént",
+		"admin.memoryHealth.lasting.minutes": "{count} perce",
+		"admin.memoryHealth.lasting.hours": "{count} órája",
+		"admin.memoryHealth.lasting.days": "{count} napja",
+		"admin.memoryHealth.ago.now": "az imént",
+		"admin.memoryHealth.ago.minutes": "{count} perce",
+		"admin.memoryHealth.ago.hours": "{count} órája",
+		"admin.memoryHealth.ago.days": "{count} napja",
+		"admin.memoryHealth.accounts.title": "Fiókok",
+		"admin.memoryHealth.accounts.attention": "Figyelmet igényelnek",
+		"admin.memoryHealth.accounts.others": "Mindenki más",
+		"admin.memoryHealth.accounts.empty": "Még nincsenek fiókok",
+		"admin.memoryHealth.accounts.showAll": "Mind a(z) {count} megjelenítése",
+		"admin.memoryHealth.accounts.lastLearned": "Utoljára tanult: {when}",
+		"admin.memoryHealth.accounts.neverLearned": "Még semmit sem jegyzett meg",
+		"admin.memoryHealth.state.needsLook": "Rá kell nézned",
+		"admin.memoryHealth.state.workerMissing": "Leállt a tanulás",
+		"admin.memoryHealth.state.stuck": "Elakadt",
+		"admin.memoryHealth.state.failed": "Valami nem sikerült",
+		"admin.memoryHealth.state.setAside": "Kimaradt egy üzenet",
+		"admin.memoryHealth.state.repairing": "Javítás alatt",
+		"admin.memoryHealth.state.paused": "Szünetel",
+		"admin.memoryHealth.state.learning": "Most tanul",
+		"admin.memoryHealth.state.waiting": "Várakozik",
+		"admin.memoryHealth.state.off": "Kikapcsolt memória",
+		"admin.memoryHealth.state.erasing": "Törlés alatt",
+		"admin.memoryHealth.state.notOnHindsight": "Nem használ Hindsightot",
+		"admin.memoryHealth.state.healthy": "Naprakész",
+		"admin.memoryHealth.explain.needsLook": "Ez nem jön rendbe magától.",
+		"admin.memoryHealth.explain.workerMissing":
+			"Az alkalmazás tanulásért felelős része egy ideje nem foglalkozott ezzel a fiókkal. Ha ez néhány percen belül nem változik, indítsd újra az alkalmazást.",
+		"admin.memoryHealth.explain.stuck":
+			"Valami sokkal tovább tart, mint kellene.",
+		"admin.memoryHealth.explain.failed":
+			"Valamit nem sikerült megjegyezni, módosítani vagy törölni. A lenti lista megmutatja, mit.",
+		"admin.memoryHealth.explain.setAside":
+			"Egy üzenetet nem sikerült feldolgozni, ezért kimaradt, a többi pedig sorra került. Semmi sem vár miatta.",
+		"admin.memoryHealth.explain.repairing":
+			"Alfy éppen helyrehoz egy hibát. Nincs teendőd.",
+		"admin.memoryHealth.explain.paused":
+			"Ezt a fiókot egy adminisztrátor szüneteltette. Az új üzenetek a folytatásig várnak. Amire Alfy már emlékszik, azt továbbra is használja.",
+		"admin.memoryHealth.explain.learning":
+			"Alfy most tanul ennek a felhasználónak az üzeneteiből.",
+		"admin.memoryHealth.explain.waiting":
+			"Üzenetek várnak a sorukra. A fiókok felváltva kerülnek sorra.",
+		"admin.memoryHealth.explain.off":
+			"A felhasználó kikapcsolta a memóriát, ezért Alfy semmit sem jegyez meg. Csak ő kapcsolhatja vissza.",
+		"admin.memoryHealth.explain.erasing":
+			"Ennek a felhasználónak a memóriája törlés alatt áll.",
+		"admin.memoryHealth.explain.notOnHindsight":
+			"Ez a fiók nem használja a Hindsightot, ezért oda semmi sem kerül be.",
+		"admin.memoryHealth.explain.healthy":
+			"Semmi sem vár, és semmi sem hiúsult meg.",
+		"admin.memoryHealth.reason.blockedForGood":
+			"Amit a felhasználó hozzáadott vagy módosított, az nem került be rendesen a Hindsightba, és lehet, hogy újabb üzenetek várnak miatta. Az alkalmazás nem nyúl hozzá, mert azzal a felhasználó saját szavait törölhetné.",
+		"admin.memoryHealth.reason.repeatedSetAsides":
+			"Egy napon belül három üzenet maradt ki, ezért az alkalmazás abbahagyta az automatikus javítást. A baj valószínűleg nem egyetlen üzenettel van.",
+		"admin.memoryHealth.reason.deletionFailed":
+			"Amit a felhasználó törölt, abból maradhatott valami a Hindsightban, mert a törlés nem fejeződött be.",
+		"admin.memoryHealth.reason.runningTooLong":
+			"Alfy túl régóta dolgozik ugyanazon.",
+		"admin.memoryHealth.reason.waitingTooLong":
+			"Lenne mit feldolgozni, de órák óta semmi sem halad.",
+		"admin.memoryHealth.reason.blocked":
+			"Egy üzenet feldolgozását nem sikerült befejezni, és az újabbak emiatt várnak. Amíg ez nem oldódik meg, Alfy semmi újat nem jegyez meg.",
+		"admin.memoryHealth.account.since": "Mióta",
+		"admin.memoryHealth.account.lastLearned": "Utoljára tanult",
+		"admin.memoryHealth.account.oldestWaiting": "Várakozás kezdete",
+		"admin.memoryHealth.account.worker": "Utoljára sorra került",
+		"admin.memoryHealth.account.workerNever": "Még nem",
+		"admin.memoryHealth.account.pausedSince": "Szünetel azóta",
+		"admin.memoryHealth.account.gone": "Ez a fiók már nem létezik.",
+		"admin.memoryHealth.problems.title": "Problémák",
+		"admin.memoryHealth.problems.loading": "A problémák betöltése…",
+		"admin.memoryHealth.problems.loadFailed":
+			"Nem sikerült betölteni a problémákat.",
+		"admin.memoryHealth.problems.partial":
+			"A legrégebbi {shown} alapján, összesen {total} van.",
+		"admin.memoryHealth.problems.retryAlone":
+			"Az újrapróbálás önmagában nem oldja meg.",
+		"admin.memoryHealth.problems.nextTry":
+			"Az alkalmazás magától újrapróbálja: {time}",
+		"admin.memoryHealth.problem.unreachable":
+			"A Hindsight vagy a helyi modell nem volt elérhető",
+		"admin.memoryHealth.problem.tooSlow": "A Hindsight nem végzett időben",
+		"admin.memoryHealth.problem.interrupted": "A munka félbeszakadt",
+		"admin.memoryHealth.problem.notLearned": "Ezt nem sikerült megjegyezni",
+		"admin.memoryHealth.problem.blocked":
+			"Egy másik, sikertelen elem tartja fel",
+		"admin.memoryHealth.problem.editRefused":
+			"A módosítást a rendszer elutasította",
+		"admin.memoryHealth.problem.editUnfinished":
+			"A módosítás nem fejeződött be",
+		"admin.memoryHealth.problem.deletionUnfinished":
+			"A törlés nem fejeződött be",
+		"admin.memoryHealth.problem.withdrawn":
+			"A felhasználó módosította vagy visszavonta",
+		"admin.memoryHealth.problem.setup": "Valami nincs jól beállítva",
+		"admin.memoryHealth.problem.unknown": "Ismeretlen hiba",
+		"admin.memoryHealth.kind.chat": "{count} üzenet",
+		"admin.memoryHealth.kind.note": "{count} hozzáadott emlék",
+		"admin.memoryHealth.kind.edit": "{count} módosítás",
+		"admin.memoryHealth.kind.removal": "{count} eltávolított emlék",
+		"admin.memoryHealth.kind.cleanup": "{count} törlés",
+		"admin.memoryHealth.kind.repair": "{count} javítás",
+		"admin.memoryHealth.kind.bankSetup": "A memória előkészítése",
+		"admin.memoryHealth.status.failed": "sikertelen",
+		"admin.memoryHealth.status.setAside": "kimaradt",
+		"admin.memoryHealth.status.retrying": "újrapróbálás alatt",
+		"admin.memoryHealth.status.runningTooLong": "túl sokáig tart",
+		"admin.memoryHealth.details.title": "Technikai részletek",
+		"admin.memoryHealth.details.more": "és még {count}",
+		"admin.memoryHealth.details.worker": "Feldolgozó",
+		"admin.memoryHealth.details.release": "Kiadás",
+		"admin.memoryHealth.actions.none":
+			"Erre a bajra ezen az oldalon még nincs gomb.",
+		"admin.memoryHealth.action.retry": "Újrapróbálás",
+		"admin.memoryHealth.action.retryText":
+			"Újra megpróbál {count} sikertelen elemet.",
+		"admin.memoryHealth.action.retryDone":
+			"{count} elemet újrapróbál az alkalmazás. Ez eltarthat egy ideig.",
+		"admin.memoryHealth.action.retryNothing": "Már nem volt mit újrapróbálni.",
+		"admin.memoryHealth.action.repair": "Javítás…",
+		"admin.memoryHealth.action.repairText":
+			"Kihagy {count} sikertelen üzenetet, hogy a többi haladhasson.",
+		"admin.memoryHealth.action.repairTitle": "Megjavítod a memóriát? ({name})",
+		"admin.memoryHealth.action.repairChange":
+			"Kikerül a Hindsightból, amit {count} sikertelen üzenetből eltárolt. Az emiatt várakozók ezután sorra kerülhetnek.",
+		"admin.memoryHealth.action.repairKeep":
+			"Maguk a beszélgetések változatlanok maradnak, és az is, amit Alfy más üzenetekből tanult. A kihagyott üzeneteket később újrapróbálhatod.",
+		"admin.memoryHealth.action.repairConfirm": "Javítás",
+		"admin.memoryHealth.action.repairDone":
+			"{count} üzenet javítása elindul, és magától lefut.",
+		"admin.memoryHealth.action.repairNothing": "Már nem volt mit javítani.",
+		"admin.memoryHealth.action.clear": "Takarítás…",
+		"admin.memoryHealth.action.clearText":
+			"Eltávolít {count} várakozó üzenetet, amelyet közben töröltek.",
+		"admin.memoryHealth.action.clearTitle":
+			"Eltávolítod a törölt üzenetek maradványait?",
+		"admin.memoryHealth.action.clearChange":
+			"{count} törölt üzenet kikerül a várakozók közül. Ebből semmi sem jutott el a Hindsightig.",
+		"admin.memoryHealth.action.clearKeep":
+			"A meglévő beszélgetésekhez, az emlékekhez és a folyamatban lévő törlésekhez nem nyúl.",
+		"admin.memoryHealth.action.clearConfirm": "Eltávolítás",
+		"admin.memoryHealth.action.clearDone": "{count} üzenet eltávolítva.",
+		"admin.memoryHealth.action.clearNothing": "Már nem volt mit eltávolítani.",
+		"admin.memoryHealth.action.pause": "Szüneteltetés…",
+		"admin.memoryHealth.action.pauseText":
+			"Ennél a fióknál leállítja a tanulást, amíg nem folytatod.",
+		"admin.memoryHealth.action.pauseTitle":
+			"Szünetelteted a memóriát? ({name})",
+		"admin.memoryHealth.action.pauseChange":
+			"Alfy a folytatásig nem tanul ennek a felhasználónak az üzeneteiből. Az új üzenetek várnak.",
+		"admin.memoryHealth.action.pauseKeep":
+			"A felhasználó saját memóriakapcsolója nem változik, és Alfy továbbra is használja, amire már emlékszik. A törlések ilyenkor is elindulnak, de előfordulhat, hogy meg kell várniuk egy várakozó módosítást vagy egy már a Hindsightnak elküldött üzenetet.",
+		"admin.memoryHealth.action.pauseConfirm": "Szüneteltetés",
+		"admin.memoryHealth.action.pauseDone":
+			"Szünetel. A folytatásig Alfy semmi újat nem jegyez meg.",
+		"admin.memoryHealth.action.pauseNothing": "Már eddig is szünetelt.",
+		"admin.memoryHealth.action.resume": "Folytatás",
+		"admin.memoryHealth.action.resumeText":
+			"A tanulás a várakozó üzenetekkel folytatódik.",
+		"admin.memoryHealth.action.resumeDone":
+			"Folytatódik. A várakozó üzenetek sorra kerülnek.",
+		"admin.memoryHealth.action.resumeNothing": "Már nem szünetelt.",
+		"admin.memoryHealth.action.failed":
+			"Ez nem sikerült. Nézd meg lent az állapotot, aztán próbáld újra.",
+		// ── END MEMORY HEALTH ───────────────────────────────────────────
 	},
 } as const;
 
