@@ -74,7 +74,10 @@ describe("OpenAI-compatible stream normalizer", () => {
 				await collectSdkToolCalls(createFixtureEventStreamResponse(fixture)),
 			).toEqual(
 				fixture.expected.toolCalls.map(({ id, name, input }) => ({
-					id,
+					// A made-up id is random; a provider's own id arrives as it is.
+					id: id?.startsWith("call_compat_")
+						? expect.stringMatching(/^call_compat_./)
+						: id,
 					name,
 					input,
 				})),
@@ -248,7 +251,7 @@ describe("OpenAI-compatible stream normalizer", () => {
 
 		expect(calls).toEqual([
 			{
-				id: "call_compat_0",
+				id: expect.stringMatching(/^call_compat_./),
 				name: "produce_file",
 				input: { title: "Quarterly report" },
 			},
@@ -514,7 +517,10 @@ describe("OpenAI-compatible stream normalizer", () => {
 			);
 			expect(collectAiSdkToolCalls(parts)).toEqual(
 				fixture.expected.toolCalls.map(({ id, name, input }) => ({
-					id,
+					// A made-up id is random; a provider's own id arrives as it is.
+					id: id?.startsWith("call_compat_")
+						? expect.stringMatching(/^call_compat_./)
+						: id,
 					name,
 					input,
 				})),
@@ -551,7 +557,7 @@ describe("OpenAI-compatible stream normalizer", () => {
 
 		expect(rawEventStream).toBe(fixture.expected.rawEventStream);
 		expect(rawEventStream).toContain('"id":42');
-		expect(rawEventStream).not.toContain("call_compat_0");
+		expect(rawEventStream).not.toContain("call_compat_");
 	});
 });
 

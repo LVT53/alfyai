@@ -11,8 +11,6 @@ type StreamNormalizerState = {
 export function createOpenAICompatibleStreamNormalizingFetch(
 	baseFetch: typeof fetch = fetch,
 ): typeof fetch {
-	let nextSyntheticToolCallId = 0;
-
 	return async (input, init) => {
 		const response = await baseFetch(input, init);
 		if (!response.body) return response;
@@ -26,7 +24,7 @@ export function createOpenAICompatibleStreamNormalizingFetch(
 		const normalizedBody = normalizeOpenAICompatibleEventStream(
 			response.body,
 			state,
-			() => `call_compat_${nextSyntheticToolCallId++}`,
+			createSyntheticToolCallId,
 		);
 
 		return new Response(normalizedBody, {
@@ -35,6 +33,15 @@ export function createOpenAICompatibleStreamNormalizingFetch(
 			headers: response.headers,
 		});
 	};
+}
+
+/**
+ * A turn spans several fetch instances (a resume, a failover), and rows, the
+ * ledger and stored pauses tell its calls apart by id, so a count would repeat.
+ * 40 characters of letters, digits and `_`, which a provider's limit allows.
+ */
+function createSyntheticToolCallId(): string {
+	return `call_compat_${crypto.randomUUID().replaceAll("-", "").slice(0, 28)}`;
 }
 
 async function normalizeOpenAICompatibleJsonResponse(

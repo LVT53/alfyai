@@ -143,7 +143,7 @@ describe("MiMo reasoning content replay", () => {
 			}),
 		});
 
-		await (
+		const firstReply = await (
 			await mimoFetch("https://provider.example/v1/chat/completions", {
 				method: "POST",
 				body: JSON.stringify({
@@ -151,6 +151,8 @@ describe("MiMo reasoning content replay", () => {
 				}),
 			})
 		).text();
+		const callId = /"id":"(call_compat_[^"]+)"/.exec(firstReply)?.[1];
+		expect(callId).toBeDefined();
 		await mimoFetch("https://provider.example/v1/chat/completions", {
 			method: "POST",
 			body: JSON.stringify({
@@ -160,7 +162,7 @@ describe("MiMo reasoning content replay", () => {
 						content: "",
 						tool_calls: [
 							{
-								id: "call_compat_0",
+								id: callId,
 								type: "function",
 								function: {
 									name: "produce_file",
@@ -171,7 +173,7 @@ describe("MiMo reasoning content replay", () => {
 					},
 					{
 						role: "tool",
-						tool_call_id: "call_compat_0",
+						tool_call_id: callId,
 						content: "Queued",
 					},
 				],
