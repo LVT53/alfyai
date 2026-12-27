@@ -16,7 +16,8 @@ vi.mock("$lib/server/db", () => ({
 		return drizzle(sqlite, { schema });
 	},
 }));
-vi.mock("./delivery-job", () => ({
+vi.mock("./delivery-job", async (importOriginal) => ({
+	...(await importOriginal<typeof import("./delivery-job")>()),
 	enqueueMemoryMutation: async (
 		prepare: (tx: unknown) => Array<Record<string, unknown>>,
 	) => {

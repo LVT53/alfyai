@@ -10,6 +10,7 @@ import {
 	messages,
 	users,
 } from "$lib/server/db/schema";
+import { cancelAll } from "../jobs";
 import type { Tx } from "../jobs/types";
 import { recordMemoryScopeMove } from "../memory-behavior-log";
 import { isMemoryActiveForConversation } from "../memory-controls";
@@ -17,6 +18,7 @@ import { readNativeCurationLineage } from "./curation-lineage";
 import {
 	type EnqueueMemoryDelivery,
 	enqueueMemoryMutation,
+	memoryDeliveryJob,
 } from "./delivery-job";
 import { isHistoricalMemorySourceEligible } from "./history-eligibility";
 import { isCurrentMemoryResetGeneration } from "./reset-generation";
@@ -447,6 +449,38 @@ export async function revokeConversationMemory(
 	if (options.liveOnly && !sources.length) return;
 	await revokeSourcesAndQueue(sources);
 }
+/**
+ * Cancels the person's queued deliveries of withdrawn sources that Hindsight
+ * never held: a refused source is never sent, so nothing needs them and they
+ * would sit in the queue for ever. A sent one stays, because its cleanup reads
+ * it, and so does an unchanged resend whose repair already wrote replacements.
+ *
+ * Only `queued` jobs: a running one may be halfway through setting up its bank
+ * and is refused at its own fence before it sends. It runs after the withdrawal
+ * commits (`cancelAll` has a transaction of its own) and reads the withdrawal
+ * from the rows, so a rolled-back one cancels nothing, and one whose process
+ * died before this ran is caught by the person's next. It is housekeeping: a
+ * failure here never fails the withdrawal, which is already committed.
+ */
+async function cancelWithdrawnUnsentDeliveries(userId: string): Promise<void> {
+	await cancelAll(memoryDeliveryJob, {
+		userId,
+		where: (jobs) =>
+			sql`${jobs.kind} = 'source' AND ${jobs.status} = 'queued'
+				AND instr(coalesce(${jobs.checkpoint}, ''), '"dependencyRepair"') = 0
+				AND EXISTS (
+					SELECT 1 FROM memory_source_revisions source
+					WHERE source.id = ${jobs.sourceId} AND source.state = 'revoked'
+						AND source.native_submitted = 0
+						AND source.native_acknowledged = 0
+						AND source.accepted_generation IS NULL
+						AND source.acknowledged_facts_json = '[]'
+				)`,
+	}).catch(() => {
+		// The jobs stay queued and are refused at their claim.
+		console.error("[MEMORY] unsent_delivery_cancel_failed");
+	});
+}
 /** Called by the owned scope move inside the same write barrier as its row update. */
 export function prepareConversationMemoryMove(
 	tx: Tx,
@@ -528,6 +562,11 @@ export function prepareConversationMemoryMove(
 		chat.userId,
 		retired.map((source) => source.id),
 	);
+	// The caller's transaction is synchronous, so a microtask runs after it.
+	if (retired.length)
+		queueMicrotask(() => {
+			void cancelWithdrawnUnsentDeliveries(chat.userId);
+		});
 	// Accepted project sources keep their bank. Stale delivery and personal
 	// history replay still use the ordinary source cleanup path.
 	return sourceCleanupJobs(retired, undefined, "scope-move-cleanup");
@@ -605,6 +644,9 @@ async function revokeSourcesAndQueue(
 			),
 		];
 	});
+	// Edited ancestors belong to the same person as the message they carry.
+	for (const userId of new Set(sources.map((source) => source.userId)))
+		await cancelWithdrawnUnsentDeliveries(userId);
 }
 /** Imported history remains governed by its own permission manifest, never by import time. */
 export function nativeMemoryBlocksLegacyIntake(userId: string): boolean {
