@@ -27,6 +27,24 @@ export function getBearerToken(
 	return token;
 }
 
+/**
+ * Whether the request carries the deploy script's credential: a bearer token
+ * equal to ALFYAI_API_SIGNING_KEY. False while no key is configured. The routes
+ * that take it are on hooks.server.ts's public list and check it themselves.
+ */
+export function hasServiceKey(request: Request): boolean {
+	const signingKey = config.alfyaiApiSigningKey.trim();
+	if (!signingKey) return false;
+
+	const token = getBearerToken(request.headers.get("authorization"));
+	if (!token) return false;
+
+	const expected = Buffer.from(signingKey);
+	const provided = Buffer.from(token);
+	if (expected.length !== provided.length) return false;
+	return timingSafeEqual(expected, provided);
+}
+
 type ServiceAssertionClaims = {
 	conversationId: string;
 	userId?: string;

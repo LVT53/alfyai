@@ -1,7 +1,5 @@
-import { timingSafeEqual } from "node:crypto";
 import { json } from "@sveltejs/kit";
-import { getBearerToken, requireAdmin } from "$lib/server/auth/hooks";
-import { config } from "$lib/server/env";
+import { hasServiceKey, requireAdmin } from "$lib/server/auth/hooks";
 import {
 	getStreamStats,
 	isDraining,
@@ -24,21 +22,8 @@ function hasAdminSession(event: DrainEvent): boolean {
 	}
 }
 
-function hasServiceAuth(event: DrainEvent): boolean {
-	const signingKey = config.alfyaiApiSigningKey.trim();
-	if (!signingKey) return false;
-
-	const token = getBearerToken(event.request.headers.get("authorization"));
-	if (!token) return false;
-
-	const expected = Buffer.from(signingKey);
-	const provided = Buffer.from(token);
-	if (expected.length !== provided.length) return false;
-	return timingSafeEqual(expected, provided);
-}
-
 function isAuthorized(event: DrainEvent): boolean {
-	return hasAdminSession(event) || hasServiceAuth(event);
+	return hasAdminSession(event) || hasServiceKey(event.request);
 }
 
 function drainStateResponse() {
