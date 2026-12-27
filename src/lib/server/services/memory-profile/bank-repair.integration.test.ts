@@ -1502,6 +1502,158 @@ describe("the deliberate actions", () => {
 	});
 });
 
+describe("a chat refused for its content while an Edit is half done", () => {
+	const REFUSED = "memory_dependency_check_rejected";
+	const INTENT = {
+		before: "",
+		facts: [],
+		sourceIds: [],
+		request: {
+			kind: "add",
+			scope: { kind: "personal" },
+			text: "synthetic",
+			requestId: "00000000-0000-4000-8000-000000000001",
+		},
+	};
+	/** An Edit of the bank with its job, as a run left it. */
+	async function edit(
+		f: Fixture,
+		id: string,
+		intent: Record<string, unknown>,
+		job: Parameters<Fixture["setJob"]>[1],
+	) {
+		f.db
+			.insert(f.s.memoryActions)
+			.values({
+				id,
+				userId: h.userId,
+				bankId: f.bank.id,
+				epoch: 0,
+				requestId: id,
+				kind: "edit",
+				intentJson: JSON.stringify({ ...INTENT, ...intent }),
+			})
+			.run();
+		const { row } = await f.jobs.enqueueMemoryDelivery({
+			userId: h.userId,
+			bankId: f.bank.id,
+			epoch: 0,
+			kind: "action",
+			actionId: id,
+			requestId: `action:${id}`,
+		});
+		f.setJob(row.id, job);
+		return row.id;
+	}
+	const ended = {
+		status: "failed",
+		errorCode: "memory_curation_unavailable",
+		retryable: true,
+		completedAt: new Date(START),
+	} as const;
+	const reopen = (f: Fixture, chat: Chat) =>
+		f.repair.reopenChatDelivery({ userId: h.userId, jobId: chat.jobId });
+	const waits = { applies: false, why: "edit_first" };
+
+	it("is not retried, whether the Edit is writing or being undone, at work or dead", async () => {
+		const f = await setup();
+		const refused = await f.say("kayak is green", "2026-12-01T10:00:00Z");
+		f.landed(refused, REFUSED);
+		const resent = await f.say("oar is red", "2026-12-02T10:00:00Z");
+		f.landed(resent, "memory_edit_rejected");
+		f.db
+			.insert(f.s.memoryActions)
+			.values({
+				id: "resend",
+				userId: h.userId,
+				bankId: f.bank.id,
+				epoch: 0,
+				requestId: resent.id,
+				kind: "source_edit",
+				intentJson: JSON.stringify({ ...INTENT, outcome: "rejected" }),
+			})
+			.run();
+		const job = await edit(f, "edit", { proposal: [] }, { status: "queued" });
+		for (const [intent, state] of [
+			[{ proposal: [] }, { status: "queued" }],
+			[{ proposal: [], rollbackPending: true }, { status: "queued" }],
+			[{ proposal: [], rollbackPending: true }, ended],
+		] as const) {
+			f.db
+				.update(f.s.memoryActions)
+				.set({ intentJson: JSON.stringify({ ...INTENT, ...intent }) })
+				.where(eq(f.s.memoryActions.id, "edit"))
+				.run();
+			f.setJob(job, state);
+			expect(await reopen(f, refused)).toEqual(waits);
+			expect(await reopen(f, resent)).toEqual(waits);
+		}
+		// Any other failure is no part of it: publication waits for that chat.
+		f.setJob(refused.jobId, { errorCode: "memory_preparation_failed" });
+		expect(await reopen(f, refused)).toMatchObject({ applies: true });
+		f.setJob(refused.jobId, { status: "failed", errorCode: REFUSED });
+
+		f.db
+			.update(f.s.memoryActions)
+			.set({
+				intentJson: JSON.stringify({ ...INTENT, outcome: "accepted" }),
+			})
+			.where(eq(f.s.memoryActions.id, "edit"))
+			.run();
+		expect(await reopen(f, refused)).toMatchObject({ applies: true });
+	});
+
+	it("is not sent again by self-repair either: it waits for the Edit, or for a person", async () => {
+		const f = await setup();
+		// Two that self-repair would send again though they were refused: one it
+		// may not set aside, and one whose last try met an outage.
+		const own = await f.say("kayak is green", "2026-12-01T10:00:00Z", {
+			context: { migrationAuthoredId: "synthetic" },
+		});
+		f.landed(own, REFUSED);
+		const again = { do: "reopen", why: "try", jobIds: [own.jobId] };
+		expect(f.plan().step).toEqual(again);
+		const job = await edit(
+			f,
+			"edit",
+			{ proposal: [], rollbackPending: true },
+			{ status: "queued" },
+		);
+		expect(f.plan()).toMatchObject({ step: { do: "wait" }, automatic: true });
+		f.setJob(job, ended);
+		expect(f.plan()).toMatchObject({
+			step: { do: "nothing" },
+			automatic: false,
+			goesOn: [],
+			blockers: [{ why: "unfinished_change", jobId: job }],
+		});
+		await f.coordinate();
+		expect(f.job(own.jobId)?.status).toBe("failed");
+
+		f.db
+			.insert(f.s.memoryActions)
+			.values({
+				id: "resend",
+				userId: h.userId,
+				bankId: f.bank.id,
+				epoch: 0,
+				requestId: own.id,
+				kind: "source_edit",
+				intentJson: JSON.stringify({ ...INTENT, outcome: "rejected" }),
+			})
+			.run();
+		f.setJob(own.jobId, { errorCode: "native_unavailable", retryable: true });
+		vi.setSystemTime(Date.now() + 20 * 60_000);
+		expect(f.plan().step).toEqual({ do: "nothing" });
+
+		f.db
+			.delete(f.s.memoryActions)
+			.where(eq(f.s.memoryActions.id, "edit"))
+			.run();
+		expect(f.plan().step).toEqual({ ...again, why: "outage" });
+	});
+});
+
 describe("what an administrator sees and does", () => {
 	/** The worker is alive, and the account is read as the page reads it. */
 	async function seen(f: Fixture) {

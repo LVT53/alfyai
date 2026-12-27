@@ -35,6 +35,9 @@
 //                                   after a growing delay; once a chat was
 //                                   published again, all of them
 //
+// A chat refused for its content is not sent again while an Edit of the bank is
+// half done, by self-repair or by a person (`refusedBehindEdit`).
+//
 // While anything of the bank is on its way (a sent chat, a set-aside) the
 // answer is "wait". A note, a replacement of another job's repair, a dead Edit:
 // never touched, only listed (`readBankBlockers`).
@@ -412,8 +415,52 @@ function mayNotBeSetAside(tx: Tx, sources: ChatSource[]): Set<string> {
 	return kept;
 }
 
+/** The bank's Edits that are half written, or half undone: publication waits for them. */
+function halfDoneEdits(tx: Tx, bank: { id: string; epoch: number }) {
+	return tx
+		.select({ id: memoryActions.id })
+		.from(memoryActions)
+		.where(
+			and(
+				eq(memoryActions.bankId, bank.id),
+				eq(memoryActions.epoch, bank.epoch),
+				eq(memoryActions.kind, "edit"),
+				or(
+					sql`json_extract(${memoryActions.intentJson}, '$.rollbackPending') = 1`,
+					and(
+						sql`json_type(${memoryActions.intentJson}, '$.proposal') = 'array'`,
+						sql`json_extract(${memoryActions.intentJson}, '$.outcome') IS NULL`,
+					),
+				),
+			),
+		)
+		.all();
+}
+
+/**
+ * Those of these ended chats that may not be sent again yet: refused for their
+ * content, while an Edit of the bank is half done. Publication leaves such a
+ * chat out only while its job stays ended. On its way again, the Edit's undo
+ * would wait for it, it would wait for the Edit, and the bank would never learn
+ * again. Not only during the undo: an Edit half written that meets the chat's
+ * facts is undone for them.
+ */
+export function refusedBehindEdit(
+	tx: Tx,
+	bank: { id: string; epoch: number },
+	chats: EndedChat[],
+	refused: ReadonlySet<string> = refusedChats(tx, chats),
+): ReadonlySet<string> {
+	return refused.size && halfDoneEdits(tx, bank).length ? refused : new Set();
+}
+
+type EndedChat = {
+	job: Pick<Job, "errorCode">;
+	source: Pick<Source, "id" | "userId">;
+};
+
 /** The chats refused for their content: a retry is refused again. */
-function refusedChats(tx: Tx, failed: FailedChat[]): Set<string> {
+function refusedChats(tx: Tx, failed: EndedChat[]): Set<string> {
 	const refused = new Set(
 		failed
 			.filter(({ job }) => job.errorCode === REFUSED)
@@ -605,24 +652,7 @@ function unfinishedChanges(
 	tx: Tx,
 	bank: typeof memoryBanks.$inferSelect,
 ): BankBlocker[] {
-	const actions = tx
-		.select({ id: memoryActions.id, kind: memoryActions.kind })
-		.from(memoryActions)
-		.where(
-			and(
-				eq(memoryActions.bankId, bank.id),
-				eq(memoryActions.epoch, bank.epoch),
-				eq(memoryActions.kind, "edit"),
-				or(
-					sql`json_extract(${memoryActions.intentJson}, '$.rollbackPending') = 1`,
-					and(
-						sql`json_type(${memoryActions.intentJson}, '$.proposal') = 'array'`,
-						sql`json_extract(${memoryActions.intentJson}, '$.outcome') IS NULL`,
-					),
-				),
-			),
-		)
-		.all();
+	const actions = halfDoneEdits(tx, bank);
 	if (!actions.length) return [];
 	const jobs = tx
 		.select()
@@ -728,7 +758,9 @@ export function planBankRepair(
 		tx,
 		sent.map(({ source }) => source),
 	);
+	const behindEdit = refusedBehindEdit(tx, bank, sent, refused);
 	const blockers = unfinishedChanges(tx, bank);
+	const editEnded = blockers.length > 0;
 	const own = new Set(sent.map(({ source }) => source.id));
 	for (const writer of writers)
 		if (!writer.live && !own.has(writer.id))
@@ -785,6 +817,8 @@ export function planBankRepair(
 			continue;
 		}
 		if (busy) return plan({ do: "wait" }, true);
+		if (behindEdit.has(source.id) && repairSendsAgain(chat, refused, kept))
+			return plan({ do: editEnded ? "nothing" : "wait" }, !editEnded);
 		if (later)
 			return plan(
 				now < later.dueAt
@@ -1007,7 +1041,8 @@ export type RepairVerdict =
  * Whether an admin's Retry may reopen this chat's delivery now
  * (`reopenChatDelivery`). It reads only. Any failure will do, sent or not. A
  * chat already sent waits while another one of its bank is on its way: the two
- * would refuse each other, and self-repair takes it in turn.
+ * would refuse each other, and self-repair takes it in turn. One refused for its
+ * content waits for an Edit that is half done (`refusedBehindEdit`).
  */
 export function chatReopenVerdict(
 	tx: Tx,
@@ -1064,6 +1099,8 @@ export function chatReopenVerdict(
 		)
 	)
 		return refuse("being_set_aside");
+	if (refusedBehindEdit(tx, bank, [{ job, source }]).size)
+		return refuse("edit_first");
 	if (
 		source.nativeSubmitted &&
 		unpublishedChats(tx, bank, [source.id]).chats.some(({ live }) => live)

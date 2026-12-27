@@ -1084,6 +1084,10 @@ describe("what the actions do", () => {
 						code: "memory_dependency_check_rejected",
 					}),
 				),
+				// Behind the half-done Edit.
+				refusedUnsent: add(
+					failedChat({ sent: false, code: "memory_dependency_check_rejected" }),
+				),
 			},
 			left: {
 				withdrawn: add(failedChat({ source: "revoked" })),
@@ -1093,6 +1097,10 @@ describe("what the actions do", () => {
 					failedAction({ status: "cancelled", holds: "replacement" }),
 				),
 				plainEdit: add(failedAction({})),
+				// It met the half-done one; its person starts it again.
+				editNotStarted: add(
+					failedAction({ code: "memory_curation_publication_held" }),
+				),
 				setup: add({ kind: "provision", status: "failed" }),
 				gone: add({ source: "gone" }),
 				queued: add({}),
@@ -1144,22 +1152,31 @@ describe("what the actions do", () => {
 	});
 
 	it("agrees with the verdict of each job, asked one by one", async () => {
-		mixed();
+		const jobs = mixed();
 		const { db } = await import("$lib/server/db");
 		const rules = await import("./bank-repair-rules");
 		const retry = await import("./bank-retry-rules");
 		db.transaction((tx) => {
 			const outlook = retry.readRepairOutlook(tx, h.userId);
 			const planned = new Set(outlook.retry.map(({ jobId }) => jobId));
-			// Only for want of its turn: the verdict of the job alone allows it.
+			// Only for want of its turn: the verdict of the job alone allows it,
+			// or says that an Edit comes first.
 			const later = new Set([...outlook.following, ...outlook.remaining]);
+			const behindEdit = new Set<string>();
 			for (const { id } of jobRows()) {
 				const ask = { userId: h.userId, jobId: id };
-				const applies =
-					rules.chatReopenVerdict(tx, ask).applies ||
-					retry.ownerReopenVerdict(tx, ask).applies;
-				expect(applies, id).toBe(planned.has(id) || later.has(id));
+				const verdicts = [
+					rules.chatReopenVerdict(tx, ask),
+					retry.ownerReopenVerdict(tx, ask),
+				];
+				if (verdicts.some((said) => !said.applies && said.why === "edit_first"))
+					behindEdit.add(id);
+				expect(
+					verdicts.some(({ applies }) => applies) || behindEdit.has(id),
+					id,
+				).toBe(planned.has(id) || later.has(id));
 			}
+			expect(behindEdit).toEqual(new Set([jobs.needRetry.refusedUnsent]));
 		});
 	});
 

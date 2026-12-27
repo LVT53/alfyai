@@ -23,6 +23,7 @@ import {
 	owningJob,
 	planBankRepair,
 	readBankChats,
+	refusedBehindEdit,
 	repairedSourceId,
 	saidAt,
 	sentAgainByRepair,
@@ -80,6 +81,8 @@ function accountOf(tx: Tx, userId: string) {
  *   since nothing is learned by it;
  * - the owner of what holds a bank, exactly as `readBankBlockers` names it: a
  *   note's Add or Edit, a replacement's job, and an Edit that ended half done.
+ *   An Edit that ended before it changed anything holds nothing and is its
+ *   person's: once another has ended, the page it was made on is out of date.
  *
  * It reads only.
  */
@@ -220,7 +223,8 @@ export interface AccountRepairOutlook {
  *
  * Retry goes in this order: deletions; then the owners of what holds a bank;
  * then chats, the oldest first. A chat already sent waits while another writer
- * of its bank is on its way, and the ones before it in this list will be.
+ * of its bank is on its way, and the ones before it in this list will be. One
+ * refused for its content waits for a half-done Edit, and needs another Retry.
  */
 export function readRepairOutlook(
 	tx: Tx,
@@ -298,7 +302,8 @@ export function readRepairOutlook(
 		.sort((a, b) => saidAt(a.chat.source) - saidAt(b.chat.source));
 	for (const { bank, chat } of waiting) {
 		const { job, source } = chat;
-		if (bank.settingAside.has(source.id)) outlook.remaining.push(job.id);
+		if (bank.settingAside.has(source.id) || bank.behindEdit.has(source.id))
+			outlook.remaining.push(job.id);
 		else if (source.nativeSubmitted && bank.busy) bank.later.push(chat);
 		else {
 			take(job.id, "chat");
@@ -321,6 +326,8 @@ interface BankChats {
 	chats: FailedChat[];
 	/** The chats a set-aside is under way for. */
 	settingAside: Set<string>;
+	/** Refused chats that wait for a half-done Edit. */
+	behindEdit: ReadonlySet<string>;
 	/** The jobs that own a note or a replacement, sent and unpublished. */
 	writerJobs: Set<string>;
 	/** One of those is on its way, or will be with what Retry takes up. */
@@ -381,6 +388,7 @@ function bankChats(
 	return {
 		chats: failed.filter(({ job }) => !outdated.has(job.id)),
 		settingAside,
+		behindEdit: refusedBehindEdit(tx, bank, failed),
 		writerJobs,
 		busy:
 			writers.some(({ live }) => live) ||
