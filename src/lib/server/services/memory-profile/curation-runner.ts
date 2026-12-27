@@ -794,6 +794,12 @@ function acceptedUpdates(
 	originals: ActionIntentRecord["facts"],
 	/** Facts Hindsight had already lost that this action has nothing to do with. */
 	lostFactIds: ReadonlySet<string> = new Set(),
+	/**
+	 * An earlier Edit done again on a message learned anew: the publication is
+	 * told of that message only, and the other chats the entry came from would
+	 * stay staged, off the page for good.
+	 */
+	again = false,
 ) {
 	actionFence(tx, ctx);
 	for (const source of sourcesFor(ctx.row.bankId, sourceIds)) {
@@ -824,7 +830,10 @@ function acceptedUpdates(
 					.run();
 		}
 		tx.update(memorySourceRevisions)
-			.set({ state: "staged", acknowledgedFactsJson: JSON.stringify(facts) })
+			.set({
+				state: again && source.state === "accepted" ? "accepted" : "staged",
+				acknowledgedFactsJson: JSON.stringify(facts),
+			})
 			.where(eq(memorySourceRevisions.id, source.id))
 			.run();
 	}
@@ -3472,6 +3481,8 @@ export async function replaySourceCuration(
 /** A source edit preserves original dates on unchanged old facts; changed claims were extracted by native retain. */
 export async function prepareSourceCuration(
 	ctx: Context,
+					undefined,
+					true,
 	client: HindsightClient,
 	source: Source,
 	predecessor: Source,

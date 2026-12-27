@@ -773,6 +773,47 @@ describe("an edited memory whose chat is learned again in the same words", () =>
 		expect(again).toBeDefined();
 		expect(c.f.shown()).toEqual(["Has a garden", whole, "The kayak is purple"]);
 	});
+
+	it("keeps it when the entry came from another chat too", async () => {
+		const c = await editedMemoryChat(h);
+		agreeing(c.f);
+		await c.write("first", "Owns a green boat");
+		saidAgo(c, "first", 50);
+		await c.f.drain();
+		await c.write("second", "Rows on Sundays");
+		saidAgo(c, "second", 40);
+		await c.f.drain();
+		await c.f.say("maps", "Collects maps", NEWER, () => {
+			c.f.hindsight.observations = c.f.hindsight.observations.filter(
+				({ id }) => id !== "o-second",
+			);
+			c.f.hindsight.observations.push({
+				id: "o-both",
+				text: "Rows on Sundays and collects maps",
+				facts: ["second", "maps"],
+			});
+		});
+		c.f.hindsight.takes = () => "Owns a drum";
+		c.f.model.mockImplementation(async (_prompt, input) => {
+			const payload = input as Record<string, unknown>;
+			if (!("edit_plan" in payload))
+				return { forget: [], replace: ["drum"], preserve: ["Sundays", "maps"] };
+			if ("proposed_facts" in payload || "displayed_observations" in payload)
+				return valid;
+			return {
+				facts: (payload.facts as Array<{ id: string; text: string }>).map(
+					({ id, text }) => ({ id, text: text.includes("boat") ? "" : text }),
+				),
+			};
+		});
+		const whole = "Rows on Sundays, collects maps and owns a drum";
+		await c.f.act({ kind: "edit", rowId: "o-both", text: whole });
+		expect(c.f.shown()).toContain(whole);
+		c.f.hindsight.takes = (typed) => typed;
+		const removal = await c.f.act({ kind: "remove", rowId: "o-first" });
+		expect(removal).toMatchObject({ status: "applied" });
+		expect(c.f.shown()).toEqual(["Has a garden", whole, "The kayak is purple"]);
+	});
 });
 
 describe("something taken away that Hindsight had joined with something else", () => {
