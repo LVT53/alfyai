@@ -19,7 +19,7 @@
 // value for the same thing, or because the live release, which records none of
 // this, had already let it go.
 
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import {
 	memoryActions,
 	type memoryBanks,
@@ -334,6 +334,52 @@ function editFacts(
 			({ id }) => !ownIds.has(id),
 		),
 	};
+}
+
+/**
+ * The facts a standing Edit of the bank has for its own, by their recorded ids,
+ * and not taken away since. What is left out because an observation joined it
+ * with something the person took away never takes these along: no observation
+ * that holds one is shown, only the person's words.
+ */
+export function factsOfStandingEdits(
+	tx: Tx,
+	bank: Pick<Bank, "id" | "userId" | "epoch">,
+): ReadonlySet<string> {
+	const own = new Set(
+		tx
+			.select()
+			.from(memoryActions)
+			.where(
+				and(
+					eq(memoryActions.userId, bank.userId),
+					eq(memoryActions.bankId, bank.id),
+					eq(memoryActions.epoch, bank.epoch),
+					eq(memoryActions.kind, "edit"),
+					sql`json_extract(${memoryActions.intentJson}, '$.outcome') = 'accepted'`,
+					sql`json_extract(${memoryActions.intentJson}, '$.ended') is null`,
+				),
+			)
+			.all()
+			.flatMap((action) => {
+				const intent = readableIntent(action);
+				return intent ? editFacts(intent, []).own.map(({ id }) => id) : [];
+			}),
+	);
+	if (own.size)
+		for (const { factId } of tx
+			.select({ factId: memoryRevocations.nativeFactId })
+			.from(memoryRevocations)
+			.where(
+				and(
+					eq(memoryRevocations.bankId, bank.id),
+					eq(memoryRevocations.epoch, bank.epoch),
+					isNull(memoryRevocations.nativeTextHash),
+				),
+			)
+			.all())
+			if (factId) own.delete(factId);
+	return own;
 }
 
 /** The facts a card's row is stored over: those its Edit's result is known by. */

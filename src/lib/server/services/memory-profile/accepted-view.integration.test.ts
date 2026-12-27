@@ -93,6 +93,20 @@ describe("a message sent again while other chats publish", () => {
 	);
 });
 
+it("lets three unrelated chats be learned after a message sent again unchanged behind two others", async () => {
+	const c = await editedMemoryChat(h);
+	await c.write("first", BEFORE);
+	await c.f.drain();
+	await c.f.say("harp", "Plays the harp", NEWER, undefined, true);
+	await c.f.say("drum", "Plays the drum", NEWER, undefined, true);
+	await c.write("second", BEFORE, "first");
+	await c.f.drain();
+	await c.f.threeUnrelatedChats();
+	expect(c.f.shown()).toEqual(
+		expect.arrayContaining([BEFORE, "Plays the harp", "Plays the drum"]),
+	);
+});
+
 describe("a deleted chat Hindsight had merged with another", () => {
 	it.each([false, true])(
 		"leaves the other's memory on the page (another chat publishes first: %s)",

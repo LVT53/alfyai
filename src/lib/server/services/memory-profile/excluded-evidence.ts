@@ -1,4 +1,4 @@
-import { and, eq, inArray, or, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, or, sql } from "drizzle-orm";
 import {
 	memoryActions,
 	memoryDeliveryJobs,
@@ -6,6 +6,7 @@ import {
 	memorySourceRevisions,
 } from "$lib/server/db/schema";
 import type { Tx } from "../jobs/types";
+import { readAcknowledgedFacts } from "./accepted-facts";
 import type { NativeMemory } from "./contracts";
 import { parseActionIntent } from "./curation-intent";
 import {
@@ -13,9 +14,10 @@ import {
 	REFUSED_BY_CHECK,
 	UNPUBLISHED_CHAT_FACTS,
 } from "./delivery-policy";
+import { factsOfStandingEdits } from "./edited-cards";
 import { NativeMemoryError } from "./hindsight-client";
 import { parseJsonRecord } from "./internal-json";
-import { RETAIN_RESENT_FROM } from "./revisions";
+import { memoryTextHash, RETAIN_RESENT_FROM } from "./revisions";
 
 /** The repair steps a delivery's checkpoint records, or none when it records none. */
 function heldRepairSteps(
@@ -129,6 +131,8 @@ function heldByEnded(
  * its edit took away from the chats it carried, as its refusal recorded
  * them (`excludedFactIds`, the owner's privacy-first rule): a retry never
  * writes its proposal again.
+ * What an accepted Edit of the person's states is never left out for the
+ * company Hindsight put it in (`factsOfStandingEdits`).
  * A source refused for its content (its delivery failed
  * `memory_dependency_check_rejected`, or its changed resend's source edit was
  * refused for good) never published, and its native facts are left out with
@@ -143,6 +147,11 @@ export function excludedNativeEvidence(
 ) {
 	const factIds = new Set<string>();
 	const sourceIds = new Set<string>();
+	const stated = factsOfStandingEdits(tx, bank);
+	/** Leaves out what an observation joined with something taken away. */
+	const addFamily = (ids: Iterable<string>) => {
+		for (const id of ids) if (!stated.has(id)) factIds.add(id);
+	};
 	const removals = tx
 		.select({ id: memoryActions.id, intentJson: memoryActions.intentJson })
 		.from(memoryActions)
@@ -182,8 +191,7 @@ export function excludedNativeEvidence(
 			}
 			if (!intent.proposal) continue;
 			const original = new Map(intent.facts.map(({ id, text }) => [id, text]));
-			for (const id of intent.familyFactIds ?? [...original.keys()])
-				factIds.add(id);
+			addFamily(intent.familyFactIds ?? original.keys());
 			for (const fact of intent.proposal)
 				if (original.get(fact.id) !== fact.text) factIds.add(fact.id);
 		}
@@ -201,8 +209,7 @@ export function excludedNativeEvidence(
 			),
 		)
 		.all())
-		for (const id of parseActionIntent(edit.intentJson).excludedFactIds ?? [])
-			factIds.add(id);
+		addFamily(parseActionIntent(edit.intentJson).excludedFactIds ?? []);
 	const sources = tx
 		.select({
 			id: memorySourceRevisions.id,
@@ -291,7 +298,60 @@ export function excludedNativeEvidence(
 }
 
 /**
- * What a publication leaves out (`excludedNativeEvidence`), and with it every
+ * The facts the person took away with an entry that was read without them, and
+ * Hindsight still holds: a Remove takes every fact under its entry, and its
+ * proposal keeps those the entry did not say. They stay off the page with it.
+ * Publication used to refuse them instead, and with them every later delivery
+ * of the account. `ownActionId` is the action being judged: what it takes away
+ * is still to be judged.
+ */
+export function factsTakenWithTheirEntry(
+	tx: Tx,
+	bank: { id: string; epoch: number },
+	ownActionId?: string,
+): string[] {
+	const taken = new Map<string, Array<string | null>>();
+	for (const { factId, hash } of tx
+		.select({
+			factId: memoryRevocations.nativeFactId,
+			hash: memoryRevocations.nativeTextHash,
+		})
+		.from(memoryRevocations)
+		.innerJoin(memoryActions, eq(memoryActions.id, memoryRevocations.actionId))
+		.where(
+			and(
+				eq(memoryRevocations.bankId, bank.id),
+				eq(memoryRevocations.epoch, bank.epoch),
+				eq(memoryActions.kind, "remove"),
+				ownActionId ? ne(memoryActions.id, ownActionId) : undefined,
+			),
+		)
+		.all())
+		if (factId) taken.set(factId, [...(taken.get(factId) ?? []), hash]);
+	if (!taken.size) return [];
+	return tx
+		.select({ facts: memorySourceRevisions.acknowledgedFactsJson })
+		.from(memorySourceRevisions)
+		.where(
+			and(
+				eq(memorySourceRevisions.bankId, bank.id),
+				eq(memorySourceRevisions.epoch, bank.epoch),
+				inArray(memorySourceRevisions.state, ["accepted", "staged"]),
+			),
+		)
+		.all()
+		.flatMap(({ facts }) => readAcknowledgedFacts(facts))
+		.filter(({ id, text }) =>
+			taken
+				.get(id)
+				?.some((hash) => hash === null || hash === memoryTextHash(text)),
+		)
+		.map(({ id }) => id);
+}
+
+/**
+ * What a publication leaves out (`excludedNativeEvidence`), and with it what a
+ * Remove took away with its entry (`factsTakenWithTheirEntry`) and every
  * withdrawn chat whose document Hindsight still holds. Its own cleanup deletes
  * it, but can come after another chat's delivery: failing that delivery for
  * good left its facts unpublished in Hindsight, which then ended the cleanup,
@@ -304,6 +364,8 @@ export function unpublishableEvidence(
 	ownActionId?: string,
 ) {
 	const { factIds, sourceIds } = excludedNativeEvidence(tx, bank, ownActionId);
+	for (const id of factsTakenWithTheirEntry(tx, bank, ownActionId))
+		factIds.add(id);
 	for (const { id } of tx
 		.select({ id: memorySourceRevisions.id })
 		.from(memorySourceRevisions)

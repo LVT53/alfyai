@@ -681,3 +681,125 @@ describe("self-repair and an edit", () => {
 		},
 	);
 });
+
+describe("something taken away that Hindsight had joined with something else", () => {
+	it("does not take an edited memory with it when a changed message is refused", async () => {
+		const c = await editedMemoryChat(h);
+		await c.write("first", "Plays the harp");
+		await c.f.drain();
+		c.f.hindsight.observations = [
+			c.f.hindsight.observations[0],
+			{
+				id: "o-both",
+				text: "Plays the harp and has a purple kayak",
+				facts: ["first", "purple"],
+			},
+		];
+		c.f.model.mockImplementation(async (_prompt, input) => {
+			const payload = input as Record<string, unknown>;
+			if (!("edit_plan" in payload))
+				return { forget: ["harp"], replace: ["drum"], preserve: [] };
+			if ("displayed_observations" in payload) return refused;
+			if ("proposed_facts" in payload) return valid;
+			return {
+				facts: (payload.facts as Array<{ id: string; text: string }>).map(
+					({ id, text }) => ({ id, text: text.replace("harp", "drum") }),
+				),
+			};
+		});
+		const changed = await c.write("first-b", "Plays the drum", "first");
+		c.f.hindsight.learns.set(changed.source.id, () => {});
+		await c.f.drain();
+		expect(c.jobOf(changed.source.id)).toMatchObject({
+			status: "failed",
+			errorCode: "memory_dependency_check_rejected",
+		});
+		agreeing(c.f);
+		await c.f.say("tea", "Drinks green tea", NEWER);
+		// What the change took away stays away; the Edit it was joined with not.
+		expect(c.f.shown()).toEqual([
+			"Drinks green tea",
+			"Has a garden",
+			"The kayak is purple",
+		]);
+	});
+
+	it("lets the bank learn on after a Remove of an entry that did not say one of its facts", async () => {
+		const f = await editedMemory(h);
+		agreeing(f);
+		await f.say("maps", "Collects maps", NEWER);
+		await f.say("chess", "Plays chess", NEWER, () => {
+			f.hindsight.observations = f.hindsight.observations.filter(
+				({ id }) => id !== "o-maps",
+			);
+			f.hindsight.observations.push({
+				id: "o-both",
+				text: "Collects maps",
+				facts: ["maps", "chess"],
+			});
+		});
+		const asked = f.model.getMockImplementation() as NonNullable<
+			ReturnType<typeof f.model.getMockImplementation>
+		>;
+		// It takes away what the entry says and keeps the fact it did not say.
+		f.model.mockImplementation(async (prompt, input) => {
+			const answer = (await asked(prompt, input)) as {
+				facts?: Array<{ id: string; text: string }>;
+			};
+			return answer.facts
+				? {
+						facts: answer.facts.map(({ id, text }) => ({
+							id,
+							text: id === "chess" ? "Plays chess" : text,
+						})),
+					}
+				: answer;
+		});
+		await f.act({ kind: "remove", rowId: "o-both" });
+		expect(f.shown().join()).not.toContain("maps");
+		await f.say("tea", "Drinks green tea", NEWER);
+		expect(f.shown()).toEqual([
+			"Drinks green tea",
+			"Has a garden",
+			"The kayak is purple",
+		]);
+	});
+});
+
+it("takes what an earlier version said off the page once a later one is learned by itself", async () => {
+	const c = await editedMemoryChat(h);
+	agreeing(c.f, ["harp"]);
+	await c.write("first", "Plays the harp");
+	await c.f.drain();
+	const again = await c.write("first-b", "Plays the harp", "first");
+	c.f.hindsight.learns.delete(again.source.id);
+	await c.f.drain();
+	expect(c.f.shown()).toContain("Plays the harp");
+	const asked = c.f.model.getMockImplementation() as NonNullable<
+		ReturnType<typeof c.f.model.getMockImplementation>
+	>;
+	c.f.model.mockImplementation(async (prompt, input) => {
+		const payload = input as Record<string, unknown>;
+		if ("edit_plan" in payload && !("displayed_observations" in payload))
+			return "proposed_facts" in payload ? valid : { facts: payload.facts };
+		return JSON.stringify(input).includes("drum")
+			? "edit_plan" in payload
+				? refused
+				: { forget: [], replace: ["drum"], preserve: ["harp"] }
+			: asked(prompt, input);
+	});
+	// Only an addition, so its refusal takes nothing away.
+	await c.write("first-c", "Plays the harp. Plays the drum", "first-b");
+	await c.f.drain();
+	const last = await c.write("first-d", "Rows on Sundays", "first-c");
+	await c.f.drain();
+	expect(c.jobOf(last.source.id)).toMatchObject({ status: "succeeded" });
+	expect(c.f.shown()).toEqual([
+		"Has a garden",
+		"Rows on Sundays",
+		"The kayak is purple",
+	]);
+	await c.f.say("tea", "Drinks green tea", NEWER);
+	expect(c.f.shown().join()).not.toMatch(/harp|drum/);
+	expect([...c.f.hindsight.facts.keys()]).not.toContain("first");
+});

@@ -92,7 +92,7 @@ async function runDelivery(
 ): Promise<void> {
 	try {
 		const { runMemoryDelivery } = await import("./delivery-runner");
-		await runMemoryDelivery(ctx);
+		await runMemoryDelivery(ctx, enqueueMemoryMutation);
 	} catch (error) {
 		console.error("[MEMORY] Delivery threw", { error: errorClass(error) });
 		throw new Error("Memory preparation could not complete.");

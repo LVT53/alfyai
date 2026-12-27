@@ -2313,7 +2313,12 @@ export async function askAboutEdits(
 	for (const { card, source, saidAt, newer, facts } of questions) {
 		const comparison = {
 			saved: {
-				text: card.words,
+				// A newer chat ends an Edit only for what the person changed: what they
+				// left of the entry is not the Edit's to lose, nor to lose it for.
+				text:
+					newer && card.covered.length
+						? card.own.map(factWords).join("; ")
+						: card.words,
 				at: new Date(card.editedAt),
 				...(newer ? {} : { before: card.before }),
 			},

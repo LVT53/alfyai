@@ -30,7 +30,12 @@ import {
 	REFUSED_BY_CHECK,
 } from "./delivery-policy";
 import { runDependencyRepair } from "./dependency-repair";
-import { RESEND_STANDS_ALONE, resendStandsAlone } from "./edited-resend";
+import {
+	type EnqueueCleanups,
+	RESEND_STANDS_ALONE,
+	resendStandsAlone,
+	withdrawEarlierVersions,
+} from "./edited-resend";
 import {
 	configuredNativeBinding,
 	type HindsightClient,
@@ -504,6 +509,7 @@ function storedFailure(
 
 export async function runMemoryDelivery(
 	ctx: JobRunContext<typeof memoryDeliveryJobs>,
+	enqueueCleanups: EnqueueCleanups,
 ): Promise<void> {
 	let excludeRefusedEdit: (() => Promise<void>) | undefined;
 	/** Where the attempt is, for the log line of a failure no code names. */
@@ -1348,6 +1354,12 @@ export async function runMemoryDelivery(
 				{ capture: captureSettledNative, settle },
 				source,
 				standsAlone,
+			);
+		if (standsAlone)
+			await withdrawEarlierVersions(
+				source,
+				(tx) => assertDelivery(tx, row),
+				enqueueCleanups,
 			);
 		step = "replay";
 		const replayed = await replaySourceCuration(ctx, client, source);

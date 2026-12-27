@@ -46,6 +46,8 @@ export async function editedMemory(h: EngineHarness) {
 		observations: [] as Observation[],
 		/** What a chat's text becomes once retained. */
 		learns: new Map<string, () => void>(),
+		/** What it takes from the words the person types on the page (default: all). */
+		takes: (typed: string) => typed,
 	};
 	let typed = 0;
 	let joining: { id: string; text: string } | undefined;
@@ -85,9 +87,11 @@ export async function editedMemory(h: EngineHarness) {
 			if (learn) learn();
 			else {
 				// What the person typed on the Memory page.
-				const after = item.content.startsWith("{")
-					? JSON.parse(item.content).after
-					: item.content;
+				const after = hindsight.takes(
+					item.content.startsWith("{")
+						? JSON.parse(item.content).after
+						: item.content,
+				);
 				const id = `corrected-${++typed}`;
 				hindsight.facts.set(id, {
 					text: after,

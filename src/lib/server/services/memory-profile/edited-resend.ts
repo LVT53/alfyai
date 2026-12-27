@@ -21,8 +21,19 @@ import {
 	memorySourcePredecessors,
 } from "./curation-lineage";
 import { parseJsonRecord } from "./internal-json";
+import { revokeMemorySources } from "./revisions";
 
 type Source = typeof memorySourceRevisions.$inferSelect;
+/** The Memory queue's own enqueue, handed in by the job that runs. */
+export type EnqueueCleanups = (
+	prepare: (tx: Tx) => Array<
+		Pick<Source, "userId" | "bankId" | "epoch"> & {
+			kind: "source_cleanup";
+			sourceId: string;
+			requestId: string;
+		}
+	>,
+) => Promise<unknown>;
 
 /** In a resend's context: it was sent as a message of its own, so a retry goes on so. */
 export const RESEND_STANDS_ALONE = "resendStandsAlone";
@@ -78,6 +89,36 @@ export function resendStandsAlone(tx: Tx, source: Source): Source[] | null {
 		alone = true;
 	if (!superseded.length) alone = true;
 	return alone && !acceptedSibling(tx, source, superseded) ? unaccepted : null;
+}
+
+/**
+ * Withdraws the accepted versions a message learned on its own has replaced: a
+ * refused edit had left standing what it did not take away, and no later
+ * version could reach that. The message now says all that is left of them, so
+ * nothing of them stays, and nothing they share with it is there twice.
+ */
+export async function withdrawEarlierVersions(
+	source: Source,
+	assertCurrent: (tx: Tx) => unknown,
+	enqueue: EnqueueCleanups,
+): Promise<void> {
+	await enqueue((tx) => {
+		assertCurrent(tx);
+		const ids = [...memorySourcePredecessors(tx, source)].flatMap((earlier) =>
+			earlier.state === "accepted" && earlier.eventId.startsWith("message:")
+				? [earlier.id]
+				: [],
+		);
+		revokeMemorySources(source.userId, ids);
+		return ids.map((sourceId) => ({
+			userId: source.userId,
+			bankId: source.bankId,
+			epoch: source.epoch,
+			kind: "source_cleanup",
+			sourceId,
+			requestId: `source-replaced-cleanup:${sourceId}`,
+		}));
+	});
 }
 
 function wasRefusedAsEdit(tx: Tx, source: Source): boolean {

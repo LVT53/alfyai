@@ -44,6 +44,7 @@ import {
 	withEditedCards,
 } from "./edited-cards";
 import {
+	factsTakenWithTheirEntry,
 	type UnpublishedChat,
 	type UnpublishedChatAnswer,
 	unpublishableEvidence,
@@ -1001,9 +1002,11 @@ export function publishNativeSnapshot(
 	assertCurationPublication(tx, bank.id, bank.epoch, input);
 	// A refused item is left out for good instead of holding the bank, and a
 	// memory the person edited stays shown whatever Hindsight did around it.
+	const excluded = unpublishableEvidence(tx, bank, input.ownActionId);
+	for (const id of factsTakenWithTheirEntry(tx, bank)) excluded.factIds.add(id);
 	const options = {
 		prepared: snapshot,
-		excluded: unpublishableEvidence(tx, bank, input.ownActionId),
+		excluded,
 		stagedSourceIds: new Set(input.sourceIds),
 		pending: input.pendingEdit,
 	};
