@@ -33,6 +33,7 @@ vi.mock("$lib/server/config-store", async () => {
 });
 
 import { createNormalChatTools } from "./index";
+import { toolCallOptions } from "./tool-options.test-helpers";
 
 function outcome(extra: { viewedCount?: number } = {}) {
 	return {
@@ -72,7 +73,7 @@ async function callPhotos(
 			};
 		}
 	).photos;
-	return photos.execute(input, { toolCallId: "call-photos", messages: [] });
+	return photos.execute(input, toolCallOptions("call-photos"));
 }
 
 describe("the photos tool and a look", () => {

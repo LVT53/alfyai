@@ -23,6 +23,7 @@ import {
 } from "$lib/server/db/in-memory";
 import * as schema from "$lib/server/db/schema";
 import type { FileProductionJob } from "$lib/server/services/file-production/types";
+import { toolCallOptions } from "./tool-options.test-helpers";
 
 let memory: InMemoryDatabase;
 
@@ -188,10 +189,7 @@ async function callProduceFile(
 		conversationId: CONVERSATION,
 		turnId: "turn-1",
 	});
-	await tools.produce_file.execute(input, {
-		toolCallId: "tool-call-1",
-		messages: [],
-	});
+	await tools.produce_file.execute(input, toolCallOptions("tool-call-1"));
 	expect(submitIntakeMock).toHaveBeenCalledTimes(1);
 	return submitIntakeMock.mock.calls[0][0].body as Record<string, unknown>;
 }
@@ -205,10 +203,10 @@ async function refuseProduceFile(
 		conversationId: CONVERSATION,
 		turnId: "turn-1",
 	});
-	const result = (await tools.produce_file.execute(input, {
-		toolCallId: "tool-call-1",
-		messages: [],
-	})) as { status: string; errorCode: string | null; message: string };
+	const result = (await tools.produce_file.execute(
+		input,
+		toolCallOptions("tool-call-1"),
+	)) as { status: string; errorCode: string | null; message: string };
 	expect(submitIntakeMock).not.toHaveBeenCalled();
 	return result;
 }
@@ -580,7 +578,7 @@ describe("which file a patch that names none is about", () => {
 		});
 		const read = (await tools.read_generated_file.execute(
 			{ filename: "release-notes.md" },
-			{ toolCallId: "tool-call-read", messages: [] },
+			toolCallOptions("tool-call-read"),
 		)) as {
 			found: boolean;
 			filename: string | null;
@@ -685,7 +683,7 @@ describe("a patch whose outputs are all plain text", () => {
 				filename: "quarterly-summary.md",
 				patches: [{ oldText: "North", newText: "South" }],
 			},
-			{ toolCallId: "tool-call-1", messages: [] },
+			toolCallOptions("tool-call-1"),
 		)) as { status: string; errorCode: string | null };
 
 		expect(result.status).toBe("failed");
@@ -707,7 +705,7 @@ describe("a patch whose outputs are all plain text", () => {
 				filename: "quarterly-summary.md",
 				patches: [{ oldText: "nothing like this exists", newText: "x" }],
 			},
-			{ toolCallId: "tool-call-1", messages: [] },
+			toolCallOptions("tool-call-1"),
 		)) as { status: string; errorCode: string | null };
 
 		expect(result.status).toBe("failed");
@@ -737,10 +735,10 @@ describe("a patch-carrying request that also brings its own content", () => {
 			conversationId: CONVERSATION,
 			turnId: "turn-1",
 		});
-		return (await tools.produce_file.execute(input, {
-			toolCallId: "tool-call-1",
-			messages: [],
-		})) as { status: string; errorCode: string | null; message?: string };
+		return (await tools.produce_file.execute(
+			input,
+			toolCallOptions("tool-call-1"),
+		)) as { status: string; errorCode: string | null; message?: string };
 	}
 
 	it("refuses a model-authored program sent with patches", async () => {
@@ -892,7 +890,7 @@ describe("a patch whose outputs are a document", () => {
 				outputType: "pdf",
 				patches: [{ oldText: "North", newText: "South" }],
 			},
-			{ toolCallId: "tool-call-1", messages: [] },
+			toolCallOptions("tool-call-1"),
 		)) as { status: string; errorCode: string | null; message?: string };
 
 		expect(result.status).toBe("failed");
@@ -916,7 +914,7 @@ describe("a patch whose outputs are a document", () => {
 				outputType: "pdf",
 				patches: [{ oldText: "nothing like this exists", newText: "x" }],
 			},
-			{ toolCallId: "tool-call-1", messages: [] },
+			toolCallOptions("tool-call-1"),
 		)) as { status: string; errorCode: string | null };
 
 		expect(result.status).toBe("failed");
@@ -936,7 +934,7 @@ describe("a patch whose outputs are a document", () => {
 				outputType: "pdf",
 				patches: [{ oldText: "North", newText: "South" }],
 			},
-			{ toolCallId: "tool-call-1", messages: [] },
+			toolCallOptions("tool-call-1"),
 		)) as { status: string; errorCode: string | null };
 
 		expect(result.status).toBe("failed");
@@ -1309,7 +1307,7 @@ it("records actual pre-submission refusal certainty through the provenance recor
 	});
 	const result = await pack.tools.produce_file.execute(
 		{ requestTitle: TITLE, filename: "report.md", markdown: "Too short." },
-		{ toolCallId: "same-id", messages: [] },
+		toolCallOptions("same-id"),
 	);
 	expect(result).toMatchObject({
 		status: "failed",

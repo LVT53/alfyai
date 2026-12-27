@@ -9,6 +9,7 @@ import {
 	runNormalChatCompletion,
 } from "$lib/server/services/normal-chat-model/completion";
 import { buildCompletionTools } from "$lib/server/services/normal-chat-model/completion-tools";
+import { toolCallOptions } from "$lib/server/services/normal-chat-tools/tool-options.test-helpers";
 import { sanitizeNormalChatAnswer } from "$lib/shared/normal-chat-output";
 
 const provider = {
@@ -215,7 +216,7 @@ it.each(["dispatched", "uncertain"] as const)(
 			failure: (cause) => new Error(cause),
 		});
 		await expect(
-			tools?.lookup.execute?.({}, { toolCallId: "new", messages: [] }),
+			tools?.lookup.execute?.({}, toolCallOptions("new")),
 		).rejects.toThrow("uncertain_execution");
 		expect(execute).not.toHaveBeenCalled();
 		expect(entry.state).toBe("definitely_not_executed");

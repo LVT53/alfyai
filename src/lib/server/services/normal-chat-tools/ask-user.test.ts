@@ -13,6 +13,7 @@ import {
 	createAskUserTool,
 } from "./ask-user";
 import { createToolCallRecorder } from "./shared";
+import { toolCallOptions } from "./tool-options.test-helpers";
 
 // The store is the database; what the tool decides before and after it is what
 // these tests are about.
@@ -52,7 +53,7 @@ function ctx() {
 }
 
 function opts(toolCallId: string): ToolExecutionOptions {
-	return { toolCallId, messages: [] };
+	return toolCallOptions(toolCallId);
 }
 
 beforeEach(() => {

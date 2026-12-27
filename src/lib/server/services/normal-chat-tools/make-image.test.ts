@@ -38,6 +38,7 @@ import { warmModules } from "$lib/server/testing/warm-modules";
 import { parseImageVersionBody } from "$lib/shared/artifacts/image-body";
 import { VERSION_SUMMARY } from "$lib/shared/artifacts/version-summaries";
 import type { MakeImageInput } from "./make-image";
+import { toolCallOptions } from "./tool-options.test-helpers";
 
 type GuardReport = {
 	miss: "nothing_changed" | "outside_marks" | null;
@@ -1889,11 +1890,7 @@ describe("the tool in the set", () => {
 			};
 			return tool.execute(
 				{ prompt: "a red door" },
-				{
-					toolCallId: id,
-					messages: [],
-					abortSignal: new AbortController().signal,
-				},
+				toolCallOptions(id, { abortSignal: new AbortController().signal }),
 			);
 		};
 		await callOn("first");

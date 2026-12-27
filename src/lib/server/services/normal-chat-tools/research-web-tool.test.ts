@@ -17,6 +17,7 @@ import {
 	createToolCallRecorder,
 	type ToolCallRecorder,
 } from "./shared";
+import { toolCallOptions } from "./tool-options.test-helpers";
 import { resetToolResultCacheForTests } from "./tool-result-cache";
 
 // research_web's rows say what happened from a reason code on the entry's
@@ -126,7 +127,7 @@ const GRANT = {
 
 function search(
 	recorder: ToolCallRecorder,
-	options: ToolExecutionOptions = { toolCallId: "call", messages: [] },
+	options: ToolExecutionOptions = toolCallOptions("call"),
 ) {
 	const tool = createResearchWebTool({
 		userId: "user-1",
@@ -139,7 +140,7 @@ function search(
 
 function granted(kind: "admitted" | "denied" = "admitted") {
 	return bindReadResultGrant(
-		{ toolCallId: "call", messages: [] },
+		toolCallOptions("call"),
 		kind === "admitted"
 			? GRANT
 			: { ...GRANT, kind, maxPayloadTokens: 0, maxFailurePayloadTokens: 256 },

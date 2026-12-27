@@ -18,6 +18,7 @@ import {
 	stableStringify,
 	type ToolCallRecorder,
 } from "./shared";
+import { toolCallOptions } from "./tool-options.test-helpers";
 
 // Slice 2 of docs/plans/context-budget-guards-spec.md: the envelope owns a hard
 // ceiling. These tests drive the ceiling from the model-facing payload the way
@@ -331,10 +332,10 @@ describe("Task 2 opaque read-result grants", () => {
 	it("binds only the fresh exact options object while preserving every SDK field by identity", () => {
 		expect(bindReadResultGrant).toBeTypeOf("function");
 		const options: ToolExecutionOptions & { extension: object } = {
-			toolCallId: "call",
-			messages: [],
-			abortSignal: new AbortController().signal,
-			experimental_context: Object.freeze({ unrelated: "preserved" }),
+			...toolCallOptions("call", {
+				abortSignal: new AbortController().signal,
+				experimental_context: Object.freeze({ unrelated: "preserved" }),
+			}),
 			extension: {},
 		};
 		const supplied = { ...grant };
@@ -370,15 +371,12 @@ describe("Task 2 opaque read-result grants", () => {
 
 	it("retains a denied grant's separate nonzero refusal allowance", () => {
 		expect(bindReadResultGrant).toBeTypeOf("function");
-		const options = bindReadResultGrant(
-			{ toolCallId: "denied", messages: [] },
-			{
-				...grant,
-				kind: "denied",
-				maxPayloadTokens: 0,
-				maxFailurePayloadTokens: 256,
-			},
-		);
+		const options = bindReadResultGrant(toolCallOptions("denied"), {
+			...grant,
+			kind: "denied",
+			maxPayloadTokens: 0,
+			maxFailurePayloadTokens: 256,
+		});
 		expect(getReadResultGrant(options)).toMatchObject({
 			kind: "denied",
 			maxPayloadTokens: 0,
