@@ -3254,6 +3254,145 @@ describe("a chat with nothing to learn", () => {
 	);
 });
 
+describe("a chat delivered while a withdrawn chat is still in Hindsight", () => {
+	// The withdrawn chat's cleanup can be half an hour away (an edited message),
+	// and it waits for this chat once it has deleted its own document. Failing
+	// this chat for good left its facts there, which then ended the cleanup too.
+	it.each([
+		["on their own", false, true],
+		["on their own", false, false],
+		["merged with this chat's", true, true],
+		["merged with this chat's", true, false],
+	] as const)(
+		"publishes without the withdrawn facts %s, and the cleanup then ends (merged: %s, was published: %s)",
+		async (_name, merged, wasPublished) => {
+			const f = await setup();
+			const { eq } = await import("drizzle-orm");
+			const { readPublishedMemory } = await import("./publication");
+			const withdrawn = f.rev.recordMemorySource({
+				userId: h.userId,
+				bankId: f.bank.id,
+				epoch: 0,
+				eventId: "event-withdrawn",
+				lineageId: "withdrawn",
+				text: "My tent is blue",
+				context: "User statement",
+				assertedAt: new Date("2026-11-17"),
+			});
+			const tent = {
+				id: "tent",
+				text: "Blue tent",
+				fact_type: "world",
+				consolidated_at: "2026-11-17T00:00:00Z",
+				document_id: withdrawn.id,
+			};
+			const kayak = {
+				id: "f",
+				text: "Green kayak",
+				fact_type: "world",
+				consolidated_at: "2026-11-18T00:00:00Z",
+				document_id: f.source.id,
+			};
+			const observe = (text: string, ...source_memory_ids: string[]) => ({
+				id: `o-${source_memory_ids.join("-")}`,
+				text,
+				fact_type: "observation",
+				source_memory_ids,
+			});
+			let items: Array<Record<string, unknown>> = [
+				tent,
+				observe("Blue tent", "tent"),
+			];
+			const original = f.fetcher.getMockImplementation();
+			if (!original) throw new Error("Missing fixture fetch");
+			f.fetcher.mockImplementation(async (url, init) => {
+				const path = String(url);
+				if (path.endsWith(`/documents/${withdrawn.id}`))
+					items = [kayak, observe("Green kayak", "f")];
+				if (path.endsWith("/memories") && init?.method === "POST")
+					items = merged
+						? [tent, kayak, observe("Green kayak, blue tent", "tent", "f")]
+						: [
+								tent,
+								observe("Blue tent", "tent"),
+								kayak,
+								observe("Green kayak", "f"),
+							];
+				return path.includes("/memories/list")
+					? new Response(
+							JSON.stringify({ total: items.length, offset: 0, items }),
+						)
+					: original(url, init);
+			});
+			f.db
+				.update(f.schema.memorySourceRevisions)
+				.set({
+					nativeSubmitted: true,
+					nativeAcknowledged: true,
+					...(wasPublished && {
+						state: "staged",
+						acknowledgedFactsJson: JSON.stringify([
+							{ id: "tent", text: "Blue tent" },
+						]),
+					}),
+				})
+				.where(eq(f.schema.memorySourceRevisions.id, withdrawn.id))
+				.run();
+			if (wasPublished) {
+				const { publishNativeSnapshot } = await import("./publication");
+				f.db.transaction((tx) =>
+					publishNativeSnapshot(tx, {
+						userId: h.userId,
+						bankId: f.bank.id,
+						epoch: 0,
+						expectedRevision: 0,
+						memories: [tent, observe("Blue tent", "tent")] as Parameters<
+							typeof publishNativeSnapshot
+						>[1]["memories"],
+						sourceIds: [withdrawn.id],
+					}),
+				);
+			}
+			f.rev.revokeMemorySources(h.userId, [withdrawn.id]);
+			const cleanup = await f.jobs.enqueueMemoryDelivery({
+				userId: h.userId,
+				bankId: f.bank.id,
+				epoch: 0,
+				kind: "source_cleanup",
+				sourceId: withdrawn.id,
+				requestId: "cleanup-withdrawn",
+				runAfter: new Date(Date.now() + 1_800_000),
+			});
+			const chat = await f.enqueue();
+			const job = (id: string) =>
+				f.db
+					.select()
+					.from(f.schema.memoryDeliveryJobs)
+					.where(eq(f.schema.memoryDeliveryJobs.id, id))
+					.get();
+			const shown = () =>
+				readPublishedMemory(h.userId, f.bank.id).map(({ text }) => text);
+
+			await h.engine.drain(f.jobs.memoryDeliveryJob);
+			expect(job(chat.row.id)).toMatchObject({
+				status: "succeeded",
+				errorCode: null,
+			});
+			// Nothing resting on the withdrawn chat shows, not even in part.
+			expect(shown()).toEqual(merged ? [] : ["Green kayak"]);
+
+			vi.useFakeTimers({ toFake: ["Date"] });
+			vi.setSystemTime(Date.now() + 1_860_000);
+			await h.engine.drain(f.jobs.memoryDeliveryJob);
+			expect(job(cleanup.row.id)).toMatchObject({
+				status: "succeeded",
+				errorCode: null,
+			});
+			expect(items).not.toContain(tent);
+		},
+	);
+});
+
 describe("what a failed delivery records", () => {
 	const jobRow = (f: Fixture) =>
 		f.db.select().from(f.schema.memoryDeliveryJobs).get();

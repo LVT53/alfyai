@@ -1072,6 +1072,203 @@ describe("accepted native publication", () => {
 		});
 		expect(() => republish(f)).toThrow("memory_candidate_unaccepted");
 	});
+	const pins = [
+		"migration edit",
+		"review resolution",
+		"reviewed legacy item",
+	] as const;
+	const statement = "My kayak is green, whatever anyone says.";
+	/**
+	 * The fixture's source as a statement the person wrote before the move,
+	 * whose words are pinned one of the three ways, beside an unrelated chat.
+	 * With `companions`, Hindsight holds two more observations on the same fact
+	 * and only the row that shows the statement is pinned.
+	 */
+	async function pinnedStatement(
+		pin: (typeof pins)[number],
+		companions = false,
+	) {
+		const f = await fixture();
+		const assertedAt = new Date("2026-11-18");
+		const { db, schema } = f;
+		if (pin !== "review resolution") {
+			db.insert(schema.memoryProjectionState)
+				.values({ id: "projection", userId: h.userId })
+				.run();
+			db.insert(schema.memoryProfileItems)
+				.values({
+					id: "item",
+					userId: h.userId,
+					projectionStateId: "projection",
+					itemKey: "kayak",
+					category: "about_you",
+					statement,
+					metadataJson: JSON.stringify({
+						origin: "user_authored",
+						...(pin === "reviewed legacy item" && {
+							reviewResolution: "edited",
+						}),
+					}),
+					updatedAt: assertedAt,
+				})
+				.run();
+		}
+		if (pin === "review resolution") {
+			db.insert(schema.memoryReviewItems)
+				.values({
+					id: "review",
+					userId: h.userId,
+					subjectKey: "kayak",
+					subjectLabel: "Kayak",
+					question: "Which colour?",
+					reason: "manual review",
+				})
+				.run();
+			db.insert(schema.memoryReviewResolutions)
+				.values({
+					id: "resolution",
+					reviewItemId: "review",
+					userId: h.userId,
+					resolutionType: "edit_fact",
+					editedStatement: statement,
+					createdAt: assertedAt,
+				})
+				.run();
+		}
+		db.update(schema.memorySourceRevisions)
+			.set({
+				text: statement,
+				context: JSON.stringify({
+					migrationAuthoredId: "message",
+					...(pin === "review resolution"
+						? { legacyReviewResolutionId: "resolution" }
+						: { legacyItemId: "item" }),
+					...(pin === "migration edit" && { migrationExactWording: true }),
+					...(companions && { migrationExactWordingFamily: true }),
+				}),
+			})
+			.run();
+		if (companions)
+			f.memories.push(
+				...["Paddles a green kayak", "Owns a kayak"].map((text, index) => ({
+					id: `companion-${index}`,
+					text,
+					fact_type: "observation",
+					source_memory_ids: ["fact"],
+				})),
+			);
+		db.transaction((tx) =>
+			f.pub.publishNativeSnapshot(tx, {
+				userId: h.userId,
+				bankId: f.bank.id,
+				epoch: 0,
+				expectedRevision: 0,
+				memories: f.memories,
+				prepared: new Map([["observation", statement]]),
+			}),
+		);
+		const other = f.rev.recordMemorySource({
+			userId: h.userId,
+			bankId: f.bank.id,
+			epoch: 0,
+			eventId: "other-event",
+			lineageId: "other-message",
+			text: "I collect maps",
+			context: "User statement",
+			assertedAt: new Date("2026-11-19"),
+		});
+		db.update(schema.memorySourceRevisions)
+			.set({
+				state: "accepted",
+				acknowledgedFactsJson: JSON.stringify([
+					{ id: "maps", text: "Collects maps" },
+				]),
+			})
+			.where(eqId(schema.memorySourceRevisions.id, other.id))
+			.run();
+		f.memories.push({
+			id: "maps",
+			text: "Collects maps",
+			fact_type: "world",
+			consolidated_at: "2026-11-19T00:00:00Z",
+			document_id: other.id,
+		});
+		const observation = f.memories.find((row) => row.id === "observation");
+		if (!observation) throw Error("test_observation_missing");
+		return { ...f, other, observation };
+	}
+	it.each(pins.flatMap((pin) => [[pin, false] as const, [pin, true] as const]))(
+		"publishes a pinned statement Hindsight merged, again and again (%s, companions=%s)",
+		async (pin, companions) => {
+			const f = await pinnedStatement(pin, companions);
+			const others = companions
+				? ["Owns a kayak", "Paddles a green kayak"]
+				: [];
+			f.observation.text = "Has a green kayak and collects maps";
+			f.observation.source_memory_ids = ["fact", "maps"];
+			for (let round = 0; round < 2; round++) {
+				republish(f);
+				expect(visibleTexts(f)).toEqual(
+					["Has a green kayak and collects maps", ...others].sort(),
+				);
+			}
+		},
+	);
+	it.each(pins.flatMap((pin) => [[pin, false] as const, [pin, true] as const]))(
+		"keeps a pinned statement's exact words over the same evidence (%s, companions=%s)",
+		async (pin, companions) => {
+			const f = await pinnedStatement(pin, companions);
+			const others = companions
+				? ["Owns a kayak", "Paddles a green kayak"]
+				: [];
+			f.observation.id = "rebuilt";
+			f.memories.push({
+				id: "observation-maps",
+				text: "Collects maps",
+				fact_type: "observation",
+				source_memory_ids: ["maps"],
+			});
+			for (const text of ["The kayak is green", "A green kayak"]) {
+				f.observation.text = text;
+				republish(f);
+				expect(visibleTexts(f)).toEqual(
+					[statement, "Collects maps", ...others].sort(),
+				);
+			}
+		},
+	);
+	it.each(["revoked", "changed", "unaccepted"] as const)(
+		"still refuses a merged pinned statement resting on a fact that was %s",
+		async (kind) => {
+			const f = await pinnedStatement("migration edit");
+			f.observation.source_memory_ids = ["fact", "maps"];
+			if (kind === "revoked")
+				f.db
+					.insert(f.schema.memoryRevocations)
+					.values({
+						id: "revocation",
+						userId: h.userId,
+						bankId: f.bank.id,
+						epoch: 0,
+						sourceId: null,
+						nativeFactId: "maps",
+					})
+					.run();
+			if (kind === "changed") {
+				const maps = f.memories.find((row) => row.id === "maps");
+				if (maps) maps.text = "Collects stamps";
+			}
+			if (kind === "unaccepted")
+				f.db
+					.update(f.schema.memorySourceRevisions)
+					.set({ state: "staged" })
+					.where(eqId(f.schema.memorySourceRevisions.id, f.other.id))
+					.run();
+			const before = f.pub.readPublishedMemory(h.userId, f.bank.id);
+			expect(() => republish(f)).toThrow("memory_candidate_unaccepted");
+			expect(f.pub.readPublishedMemory(h.userId, f.bank.id)).toEqual(before);
+		},
+	);
 	it("rejects replay with changed source identity even when text matches", async () => {
 		const f = await fixture();
 		expect(() =>

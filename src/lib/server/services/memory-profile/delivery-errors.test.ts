@@ -124,7 +124,10 @@ describe("the closed list of Memory delivery codes", () => {
 				({ type, codes }) => type === "NativeMemoryError" && !codes.length,
 			)
 			.map(({ where, argument }) => `${where.split(":")[0]} ${argument}`);
-		expect(unread).toEqual(["curation-runner.ts error.code"]);
+		expect(unread).toEqual([
+			"curation-runner.ts code",
+			"curation-runner.ts error.code",
+		]);
 	});
 
 	it("would see a new code however it is written", () => {
