@@ -80,6 +80,8 @@ logout/                # Logout page
 | `api/knowledge/documents/behavior/+server.ts` | Document behavior |
 | `api/admin/config/+server.ts` | Runtime config overrides |
 | `api/admin/users/+server.ts` | User management |
+| `api/admin/memory-health/+server.ts` | Everybody's Memory at a glance (`?summary=1` leaves the accounts out); `[userId]` is one account, `[userId]/actions` Retry, Repair, Clear, Pause and Resume, `hindsight` whether Hindsight answers. Admins only; counts, times, ids and code words, never a text |
+| `api/admin/memory-workers/+server.ts` | The Memory worker's lanes, for the deploy. Takes the signing key or an admin session (`hasServiceKey` in `auth/hooks.ts`, as `api/admin/drain` does), so both are public paths in `hooks.server.ts` and answer 401 and 403 themselves |
 | `api/auth/login/+server.ts` | Login endpoint |
 | `api/auth/logout/+server.ts` | Logout endpoint |
 | `api/models/+server.ts` | Available models |

@@ -56,7 +56,7 @@ export const widgetJob = defineJobKind({
 });
 ```
 
-Where the kinds are defined (each in a file named for its domain, not a shared name): `atlas/research-job.ts`, `extraction/extraction-job.ts`, `file-production/production-job.ts`. All three run on the engine, started once from `hooks.server.ts`. The engine's own test kind is `testing/test-kind.ts`.
+Where the kinds are defined (each in a file named for its domain, not a shared name): `memory-profile/delivery-job.ts`, `atlas/research-job.ts`, `extraction/extraction-job.ts`, `file-production/production-job.ts`, `images/image-job.ts`, `images/video/video-job.ts`. All six run on the engine, started once from `hooks.server.ts`. Memory is the one kind that uses `turns` and `onTick` (`memory-profile/AGENTS.md`, "The Worker, Its Lanes And Self-Repair"). The engine's own test kind is `testing/test-kind.ts`.
 
 The rows `enqueue`, `cancel`, `retry`, `reopen` and the claim (`ctx.row`) hand back are read again after `onTransition` ran, in the same transaction, so they carry the domain columns the hook wrote (Atlas's `stage`) and a caller needs no second read.
 
@@ -90,7 +90,7 @@ The rows `enqueue`, `cancel`, `retry`, `reopen` and the claim (`ctx.row`) hand b
 - **Migrations are expand-only** (`ADD COLUMN`, `CREATE TABLE`, `CREATE INDEX`, `DROP INDEX`; no drop, no rename): the previous release keeps serving and claiming for up to two minutes after `db:prepare`. Legacy SQL names stay (`jobColumns({ sqlNames })`); a kind's table passes `userId: () => users.id` for the foreign key.
 - **The engine imports no kind.** A kind's definition loads its handler lazily, so a read path never imports a renderer or the sandbox. `columns.ts` must never import `schema.ts`.
 - **Scheduler state is on `globalThis`** under a `Symbol.for` key (`state.ts`): a double import and an HMR re-evaluation must find the same timers. Do not add a module-level binding for anything a second instance has to see.
-- **Log prefixes** stay the kind's (`[ATLAS]`, `[EXTRACTION]`, `[FILE_PRODUCTION]`); an empty sweep or an idle tick logs nothing. Keep the event texts in `runner.ts` and `scheduler.ts` where a kind's logging test pins them.
+- **Log prefixes** stay the kind's (`[MEMORY]`, `[ATLAS]`, `[EXTRACTION]`, `[FILE_PRODUCTION]`); an empty sweep or an idle tick logs nothing. Keep the event texts in `runner.ts` and `scheduler.ts` where a kind's logging test pins them.
 
 ## Testing
 
