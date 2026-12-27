@@ -5,10 +5,14 @@
 // which belongs to a tenant and outlives its account. Also while the person's
 // Memory is off or their lane is paused: nothing is learned by it.
 //
+// So is the undoing of an Edit that failed, while the person has Memory on: it
+// puts back what was accepted, and until it ends the bank learns nothing. It is
+// still listed for an administrator (`readBankBlockers`), whose Retry is sooner.
+//
 // Not taken up: one whose own row is damaged, which no wait mends, and one that
 // must not delete any more (`stillToDelete`, `ownerReopenVerdict`).
 
-import { and, asc, eq, inArray, or } from "drizzle-orm";
+import { and, asc, eq, inArray, or, type SQL, sql } from "drizzle-orm";
 import { db } from "$lib/server/db";
 import {
 	memoryAccounts,
@@ -36,6 +40,18 @@ export const WAITS_FOR_MEMORY: readonly string[] = [
 	"memory_dependency_repair_paused",
 ];
 
+/**
+ * How a deletion ended that met a message changed, withdrawn or learned again
+ * before or beside it. No try could go past that until `followLivingMessages`
+ * (`dependency-plan.ts`) did, so those that ended so are taken up again too.
+ */
+const MET_ANOTHER_WORDING: ReadonlySet<string> = new Set([
+	"memory_dependency_source_changed",
+	"memory_dependency_source_missing",
+	"memory_source_changed",
+	"memory_source_revoked",
+]);
+
 /** Doubling from one minute, an hour at most. */
 function delayMs(times: number) {
 	return Math.min(60, 2 ** Math.min(times, 6)) * 60_000;
@@ -54,7 +70,11 @@ export function deletionRetryAt(
 ): number | null {
 	if (
 		job.status !== "failed" ||
-		!(job.retryable || failedOutside(job.errorCode))
+		!(
+			job.retryable ||
+			failedOutside(job.errorCode) ||
+			MET_ANOTHER_WORDING.has(job.errorCode ?? "")
+		)
 	)
 		return null;
 	const { outages } = deliveryRetryStateOf(job.retryState).repair;
@@ -63,23 +83,37 @@ export function deletionRetryAt(
 
 /** The deletions that ended unfinished, whoever's they are, the oldest first. */
 function failedDeletions(tx: Tx): Job[] {
+	return failedJobs(
+		tx,
+		or(
+			inArray(memoryDeliveryJobs.kind, ["cleanup", "source_cleanup"]),
+			and(
+				eq(memoryDeliveryJobs.kind, "action"),
+				eq(memoryActions.kind, "remove"),
+				eq(memoryActions.cleanupPending, true),
+			),
+		),
+	);
+}
+
+/** The Edits whose undoing ended unfinished. */
+function failedUndoings(tx: Tx): Job[] {
+	return failedJobs(
+		tx,
+		and(
+			eq(memoryDeliveryJobs.kind, "action"),
+			eq(memoryActions.kind, "edit"),
+			sql`json_extract(${memoryActions.intentJson}, '$.rollbackPending') = 1`,
+		),
+	);
+}
+
+function failedJobs(tx: Tx, which: SQL | undefined): Job[] {
 	return tx
 		.select({ job: memoryDeliveryJobs })
 		.from(memoryDeliveryJobs)
 		.leftJoin(memoryActions, eq(memoryActions.id, memoryDeliveryJobs.actionId))
-		.where(
-			and(
-				eq(memoryDeliveryJobs.status, "failed"),
-				or(
-					inArray(memoryDeliveryJobs.kind, ["cleanup", "source_cleanup"]),
-					and(
-						eq(memoryDeliveryJobs.kind, "action"),
-						eq(memoryActions.kind, "remove"),
-						eq(memoryActions.cleanupPending, true),
-					),
-				),
-			),
-		)
+		.where(and(eq(memoryDeliveryJobs.status, "failed"), which))
 		.orderBy(asc(memoryDeliveryJobs.createdAt), asc(memoryDeliveryJobs.id))
 		.all()
 		.map(({ job }) => job);
@@ -163,12 +197,15 @@ export function deletionsGoingOn(tx: Tx): string[] {
 }
 
 /**
- * The step on the worker's tick: takes up every unfinished deletion that is
- * due. Database reads and engine calls only, so it cannot hang; one deletion's
+ * The step on the worker's tick: takes up every unfinished deletion, and every
+ * unfinished undoing of an Edit, that is due. Database reads and engine calls only, so it cannot hang; one deletion's
  * error holds up no other.
  */
 export async function retryDeletions(queue: MemoryQueue): Promise<void> {
-	for (const { id } of db.transaction(failedDeletions)) {
+	for (const { id } of db.transaction((tx) => [
+		...failedDeletions(tx),
+		...failedUndoings(tx),
+	])) {
 		try {
 			await reopenOwner(
 				queue,
