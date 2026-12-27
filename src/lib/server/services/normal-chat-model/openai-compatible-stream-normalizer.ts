@@ -2,6 +2,9 @@ type SyntheticToolCallIdFactory = () => string;
 
 type StreamNormalizerState = {
 	toolCallIds: Map<string, string>;
+	/** The latest call at each array position and under each id, for `indexOfCall`. */
+	calls: Map<string, { index: number; name: string }>;
+	lastIndex: number;
 	sawChoice?: boolean;
 	sawFinish?: boolean;
 	sawToolCall?: boolean;
@@ -20,6 +23,8 @@ export function createOpenAICompatibleStreamNormalizingFetch(
 
 		const state: StreamNormalizerState = {
 			toolCallIds: new Map(),
+			calls: new Map(),
+			lastIndex: -1,
 		};
 		const normalizedBody = normalizeOpenAICompatibleEventStream(
 			response.body,
@@ -268,10 +273,12 @@ function normalizeChatCompletionChunkToolCalls(
 		const normalizedToolCalls = toolCalls.flatMap(
 			(toolCall, toolCallPosition) => {
 				if (!isRecord(toolCall)) return toolCall;
+				const place = `${choiceIndex}:${toolCallPosition}`;
+				const index = indexOfCall(state, place, toolCall);
 				const id = normalizeToolCallId(
 					toolCall,
 					state,
-					`${choiceIndex}:${idPart(toolCall.index, toolCallPosition)}`,
+					`${choiceIndex}:${idPart(index, toolCallPosition)}`,
 					createSyntheticId,
 				);
 				// Its id is remembered above. The SDK fails a call that never gets a name.
@@ -285,6 +292,7 @@ function normalizeChatCompletionChunkToolCalls(
 					typeof functionDelta.name === "string" &&
 					functionDelta.name.trim() === "";
 				if (
+					index === toolCall.index &&
 					id === toolCall.id &&
 					functionDelta === toolCall.function &&
 					!blankName
@@ -295,6 +303,7 @@ function normalizeChatCompletionChunkToolCalls(
 				choiceChanged = true;
 				return {
 					...toolCall,
+					index,
 					id,
 					function: blankName
 						? { ...functionDelta, name: null }
@@ -321,6 +330,41 @@ function isEmptyCallDelta(toolCall: unknown): boolean {
 	if (!isRecord(fn)) return false;
 	const name = typeof fn.name === "string" ? fn.name.trim() : fn.name;
 	return !name && !fn.arguments;
+}
+
+/**
+ * The SDK buffers a call until its name only by `index`, which not every provider
+ * sends (Fireworks does not document it). Without one, a delta belongs to the call
+ * of its id, else to the one open at its place in the array, or to a new one.
+ */
+function indexOfCall(
+	state: StreamNormalizerState,
+	place: string,
+	toolCall: Record<string, unknown>,
+): unknown {
+	const fn = isRecord(toolCall.function) ? toolCall.function : {};
+	const name = String(fn.name ?? "").trim();
+	const args = String(fn.arguments ?? "").trim();
+	const id = typeof toolCall.id === "string" ? toolCall.id : "";
+	const open = state.calls.get(place);
+	// An unnamed call takes what follows. A named one takes more arguments: under
+	// its own name again, or with no name and no sign of another call.
+	const continues =
+		open &&
+		(!open.name ||
+			(name
+				? name === open.name && args !== ""
+				: !id || (args !== "" && !args.startsWith("{"))));
+	const call =
+		typeof toolCall.index === "number"
+			? { index: toolCall.index, name: open?.name ?? "" }
+			: (state.calls.get(`#${id}`) ??
+				(continues ? open : { index: state.lastIndex + 1, name: "" }));
+	call.name = name || call.name;
+	state.lastIndex = Math.max(state.lastIndex, call.index);
+	state.calls.set(place, call);
+	if (id) state.calls.set(`#${id}`, call);
+	return toolCall.index ?? call.index;
 }
 
 function normalizeChatCompletionChunkChoiceUsage(value: unknown): unknown {

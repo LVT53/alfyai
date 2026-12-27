@@ -617,6 +617,103 @@ describe("OpenAI-compatible stream normalizer", () => {
 		expect(read.calls).toEqual([report]);
 	});
 
+	/** Deltas without an `index`, as a provider that does not document it may send. */
+	const bare = (args?: string, name?: string, id?: string) =>
+		toolCallFrame({
+			...(id === undefined ? {} : { id }),
+			function: {
+				...(name === undefined ? {} : { name }),
+				...(args === undefined ? {} : { arguments: args }),
+			},
+		});
+
+	it.each([
+		[
+			"the id alone",
+			[
+				bare(undefined, undefined, "a"),
+				bare('{"title":"A"}', "produce_file", "a"),
+			],
+		],
+		[
+			"a blank name",
+			[bare('{"title":', "", "a"), bare('"A"}', "produce_file", "a")],
+		],
+		[
+			"arguments",
+			[bare('{"title":', undefined, "a"), bare('"A"}', "produce_file", "a")],
+		],
+		[
+			"arguments without any id",
+			[bare('{"title":'), bare('"A"}', "produce_file")],
+		],
+		[
+			"a name that every delta repeats",
+			[bare('{"title":', "produce_file"), bare('"A"}', "produce_file")],
+		],
+	])(
+		"runs a call without index that starts with %s",
+		async (_shape, deltas) => {
+			const read = await readWithSdk([...deltas, "[DONE]"]);
+
+			expect(read.failed).toBe(false);
+			expect(read.calls).toMatchObject([
+				{ name: "produce_file", input: { title: "A" } },
+			]);
+		},
+	);
+
+	it.each([
+		[
+			"whole arguments",
+			[
+				bare('{"title":"A"}', "produce_file"),
+				bare('{"title":"B"}', "produce_file"),
+			],
+		],
+		[
+			"the name first",
+			[
+				bare("", "produce_file"),
+				bare('{"title":"A"}'),
+				bare("", "produce_file"),
+				bare('{"title":"B"}'),
+			],
+		],
+		[
+			"the second one's id first",
+			[
+				bare('{"title":"A"}', "produce_file", "a"),
+				bare('{"title":', undefined, "b"),
+				bare('"B"}', "produce_file", "b"),
+			],
+		],
+		[
+			"one has an index",
+			[
+				toolCallFrame(lookupCall),
+				bare(undefined, undefined, "b"),
+				bare('{"title":"B"}', "produce_file"),
+			],
+		],
+	])("keeps two calls without index apart: %s", async (_shape, deltas) => {
+		const read = await readWithSdk([...deltas, "[DONE]"]);
+
+		expect(read.failed).toBe(false);
+		expect(read.calls).toHaveLength(2);
+		expect(read.calls[1]).toMatchObject({
+			name: "produce_file",
+			input: { title: "B" },
+		});
+		expect(read.calls[0]?.id).not.toBe(read.calls[1]?.id);
+	});
+
+	it("fails a call without index that has arguments and never a name", async () => {
+		await expect(
+			readWithSdk([bare('{"title":"A"}'), "[DONE]"]),
+		).rejects.toThrow("function.name");
+	});
+
 	it("leaves provider stream fixtures raw when normalization is disabled", async () => {
 		const fixture = providerStreamFixtures.xiaomiMiMoArgumentsBeforeName;
 		const adapterFetch = composeOpenAICompatibleProviderAdapterFetch({
