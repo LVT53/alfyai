@@ -11,7 +11,7 @@ import {
 import { drainUser, recover, reopen, retry } from "../jobs";
 import type { Tx } from "../jobs/types";
 import { memoryLanePaused, refusedBehindEdit } from "./bank-repair-rules";
-import { neverSentAgain } from "./bank-repair-worker";
+import { neverSentAgain } from "./bank-repair-steps";
 import { memoryDeliveryEnabled, memoryDeliveryJob } from "./delivery-job";
 import { freshDeliveryAttempts } from "./delivery-policy";
 import {

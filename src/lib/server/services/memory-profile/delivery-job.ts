@@ -14,11 +14,12 @@ import {
 import { cancelAll, defineJobKind, enqueueAtomic, reopen } from "../jobs";
 import type { JobRunContext, Tx } from "../jobs/types";
 import { chatOrderHolds } from "./bank-repair-rules";
-import { coordinateBankRepairs } from "./bank-repair-steps";
+import { coordinateBankRepairs, type MemoryQueue } from "./bank-repair-steps";
 import {
 	NATIVE_BANK_CONFIG_LEGACY_UNKNOWN,
 	NATIVE_BANK_CONFIG_PENDING,
 } from "./contracts";
+import { retryDeletions } from "./deletion-retry";
 import { errorClass } from "./delivery-errors";
 import { decideMemoryDeliveryFailure, WORKER_LOST } from "./delivery-policy";
 import { type RepairPlan, readDependencyRepairPlan } from "./dependency-plan";
@@ -74,12 +75,13 @@ const IN_FLIGHT = sql`
  */
 const TICK_STEPS = {
 	lanes: touchLanes,
-	repair: (): Promise<void> =>
-		coordinateBankRepairs({
-			kind: memoryDeliveryJob,
-			enqueue: enqueueMemoryMutation,
-		}),
+	deletions: (): Promise<void> => retryDeletions(ownQueue()),
+	repair: (): Promise<void> => coordinateBankRepairs(ownQueue()),
 };
+/** The kind, for the steps it runs itself. A function: it is defined below. */
+function ownQueue(): MemoryQueue {
+	return { kind: memoryDeliveryJob, enqueue: enqueueMemoryMutation };
+}
 
 /**
  * The delivery, with nothing of an error it did not handle itself. The runner

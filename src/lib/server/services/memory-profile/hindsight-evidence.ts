@@ -1,0 +1,156 @@
+// Who failed: Hindsight, or this job? What self-repair (`bank-repair-rules.ts`)
+// and the retry of deletions (`deletion-retry.ts`) ask before either of them
+// gives anything up. Reads only.
+//
+// A code says who reported the failure, never whose fault it was: "Hindsight
+// ended the operation as failed" is what a chat it cannot take and a model that
+// is away both look like. So such a failure is held against nobody until
+// another chat proves that Hindsight, and the model behind it, worked after it.
+// Hindsight is one engine for everybody: any account's chat will do. That it
+// answers a request proves nothing, since it answers without its model.
+
+import {
+	and,
+	desc,
+	eq,
+	gte,
+	inArray,
+	isNotNull,
+	ne,
+	or,
+	sql,
+} from "drizzle-orm";
+import {
+	type memoryBanks,
+	memoryDeliveryAttempts,
+	memoryDeliveryJobs,
+	memorySourceRevisions,
+} from "$lib/server/db/schema";
+import type { Tx } from "../jobs/types";
+import { deliveryRetryStateOf, WORKER_LOST } from "./delivery-policy";
+
+/**
+ * Whether a job ended for a reason outside itself, as far as its code tells:
+ * something Hindsight said or did not say, or a worker that went away.
+ */
+export function failedOutside(code: string | null): boolean {
+	return !!code && (code.startsWith("native_") || code === WORKER_LOST);
+}
+
+/** How many of the latest learned chats are looked at. */
+const LATEST = 10;
+
+/** The chats learned last with something in them: when each run began and ended, epoch ms. */
+function lastLearned(tx: Tx) {
+	return tx
+		.select({
+			state: memoryDeliveryJobs.retryState,
+			startedAt: memoryDeliveryAttempts.createdAt,
+			endedAt: memoryDeliveryJobs.completedAt,
+		})
+		.from(memoryDeliveryJobs)
+		.innerJoin(
+			memorySourceRevisions,
+			eq(memorySourceRevisions.id, memoryDeliveryJobs.sourceId),
+		)
+		.innerJoin(
+			memoryDeliveryAttempts,
+			eq(memoryDeliveryAttempts.id, memoryDeliveryJobs.currentAttemptId),
+		)
+		.where(
+			and(
+				eq(memoryDeliveryJobs.kind, "source"),
+				eq(memoryDeliveryJobs.status, "succeeded"),
+				// A chat that left nothing may never have reached the model.
+				ne(memorySourceRevisions.acknowledgedFactsJson, "[]"),
+			),
+		)
+		.orderBy(desc(memoryDeliveryJobs.completedAt))
+		.limit(LATEST)
+		.all()
+		.map(({ state, startedAt, endedAt }) => ({
+			// A run is everything since the job's last failure or reopening, so its
+			// waits on Hindsight belong to it.
+			beganAt: Math.min(
+				startedAt.getTime(),
+				deliveryRetryStateOf(state).firstWaitAt ?? Number.POSITIVE_INFINITY,
+			),
+			endedAt: endedAt?.getTime() ?? 0,
+		}));
+}
+
+/**
+ * The latest moment, epoch ms, from which on Hindsight is known to have worked:
+ * when the run began of a chat that was then learned with something in it. A
+ * failure before it says nothing about today; 0 when there is no such chat. The
+ * beginning, not the end: a chat whose facts were made before an outage can
+ * still be published in the middle of it.
+ */
+export function hindsightWorkedSince(tx: Tx): number {
+	return Math.max(0, ...lastLearned(tx).map(({ beganAt }) => beganAt));
+}
+
+/**
+ * Since when, epoch ms, this bank's chats have been waiting for Hindsight or
+ * failing on it, with nothing learned anywhere since; null while they are not.
+ * A chat that takes its time counts too: only how long this lasts tells the two
+ * apart, and no chat waits for two hours while Hindsight works.
+ */
+export function hindsightAwaySince(tx: Tx, bankId: string): number | null {
+	const learnedAt = lastLearned(tx)[0]?.endedAt ?? 0;
+	return (
+		tx
+			.select({ at: memoryDeliveryAttempts.createdAt })
+			.from(memoryDeliveryJobs)
+			.innerJoin(
+				memorySourceRevisions,
+				eq(memorySourceRevisions.id, memoryDeliveryJobs.sourceId),
+			)
+			.innerJoin(
+				memoryDeliveryAttempts,
+				eq(memoryDeliveryAttempts.jobId, memoryDeliveryJobs.id),
+			)
+			.where(
+				and(
+					eq(memoryDeliveryJobs.bankId, bankId),
+					eq(memoryDeliveryJobs.kind, "source"),
+					inArray(memoryDeliveryJobs.status, ["failed", "queued", "running"]),
+					inArray(memorySourceRevisions.state, ["pending", "staged"]),
+					sql`substr(${memoryDeliveryAttempts.errorCode}, 1, 7) = 'native_'`,
+					gte(memoryDeliveryAttempts.createdAt, new Date(learnedAt)),
+				),
+			)
+			.orderBy(memoryDeliveryAttempts.createdAt)
+			.limit(1)
+			.get()
+			?.at.getTime() ?? null
+	);
+}
+
+/**
+ * Whether Hindsight never confirmed a thing of this bank: nothing published, and
+ * no chat it said it had taken. Only then does a bank it does not know mean that
+ * nothing is there; one that held something and is gone is an error.
+ */
+export function neverHeld(
+	tx: Tx,
+	bank: Pick<typeof memoryBanks.$inferSelect, "id" | "generation">,
+): boolean {
+	return (
+		!bank.generation &&
+		!tx
+			.select({ id: memorySourceRevisions.id })
+			.from(memorySourceRevisions)
+			.where(
+				and(
+					eq(memorySourceRevisions.bankId, bank.id),
+					or(
+						eq(memorySourceRevisions.nativeAcknowledged, true),
+						isNotNull(memorySourceRevisions.acceptedGeneration),
+					),
+				),
+			)
+			.limit(1)
+			.get()
+	);
+}
