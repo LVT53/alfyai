@@ -38,6 +38,7 @@ import { extractCitedCanonicalWebUrls } from "$lib/server/services/web-grounding
 import { resolveWorkingDocumentSelection } from "$lib/server/services/working-document-selection";
 import { artifactCallOf } from "$lib/shared/artifacts/artifact-calls";
 import { isShippedArtifactKind } from "$lib/shared/artifacts/kinds";
+import { errorForLog } from "../error-cause";
 import { usesNativeMemory } from "../memory-profile/chat-delivery";
 import { ensureConversationTitle } from "./conversation-title";
 import { persistAssistantRailSummary } from "./rail-summary";
@@ -65,7 +66,7 @@ export function nameConversationAfterTurn(params: {
 	void ensureConversationTitle({ userId, conversationId }).catch((error) => {
 		console.error(`${turnLogPrefix(turnKind)} Conversation title failed`, {
 			conversationId,
-			error,
+			error: errorForLog(error),
 		});
 	});
 }

@@ -1202,4 +1202,84 @@ describe("runMemoryRecuration", () => {
 			totalTokens: 80,
 		});
 	});
+
+	it("splits a batch whose verdicts were cut off by the length limit (real control model)", async () => {
+		const { db } = openSeedDatabase();
+		const now = new Date();
+		const userId = "cut-off";
+		seedUser(db, userId, now);
+		const projectionStateId = seedProjectionState(db, userId, now);
+		const ids = [0, 1, 2, 3].map((n) =>
+			seedItem(db, {
+				userId,
+				projectionStateId,
+				statement: `synthetic fact ${n}`,
+				now,
+			}),
+		);
+		const { sendJsonControlMessageViaProvider } = await vi.importActual<
+			typeof import("./normal-chat-control-model")
+		>("./normal-chat-control-model");
+		const batchSizes: number[] = [];
+		sendJsonControlMessageMock.mockImplementation(
+			async (
+				message: string,
+				_model: string,
+				options: Parameters<typeof sendJsonControlMessageViaProvider>[2],
+			) => {
+				const recuration =
+					options.jsonSchema?.name === "memory_recuration_verdicts";
+				const items: Array<{ itemId: string }> = recuration
+					? JSON.parse(message).items
+					: [];
+				if (recuration) batchSizes.push(items.length);
+				const cutOff = items.length === 4;
+				const content = cutOff
+					? '{"verdicts":[{"itemId":"synthetic","ver'
+					: recuration
+						? JSON.stringify({
+								verdicts: items.map(({ itemId }) => ({
+									itemId,
+									verdict: "retire",
+								})),
+							})
+						: '{"actions":[],"sentences":[]}';
+				const result = await sendJsonControlMessageViaProvider(
+					message,
+					{
+						name: "openai",
+						displayName: "Synthetic",
+						baseUrl: "http://127.0.0.1:9/v1",
+						modelName: "synthetic",
+						apiKey: "synthetic-key",
+					} as Parameters<typeof sendJsonControlMessageViaProvider>[1],
+					{
+						...options,
+						localOnly: undefined,
+						fetch: async () =>
+							Response.json({
+								choices: [
+									{
+										index: 0,
+										message: { role: "assistant", content },
+										finish_reason: cutOff ? "length" : "stop",
+									},
+								],
+							}),
+					},
+					5000,
+				);
+				return { ...result, modelId: "model1" };
+			},
+		);
+
+		const { runMemoryRecuration } = await import("./memory-recuration");
+		const result = await runMemoryRecuration(userId);
+
+		expect(batchSizes).toEqual([4, 2, 2]);
+		expect(result.retired).toBe(4);
+		expect(ids.map((id) => readItem(db, id)?.status)).toEqual(
+			ids.map(() => "retired"),
+		);
+	});
 });

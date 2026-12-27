@@ -2,13 +2,12 @@ import { createHash } from "node:crypto";
 import {
 	APICallError,
 	type FinishReason,
+	type GenerateTextStepEndEvent,
 	generateText,
+	isStepCount,
 	type LanguageModelUsage,
 	type ModelMessage,
-	type OnStepFinishEvent,
-	type PrepareStepFunction,
 	type StopCondition,
-	stepCountIs,
 	streamText,
 	type TextStreamPart,
 	type ToolChoice,
@@ -44,14 +43,8 @@ import {
 	getProviderByName,
 	getProviderWithSecrets,
 } from "../providers";
-import {
-	providerCanSeeImages,
-	providerRunsLocally,
-} from "../vision/provider-vision";
-import {
-	buildVisionPrepareStep,
-	type StepImageQueue,
-} from "../vision/step-images";
+import { providerCanSeeImages } from "../vision/provider-vision";
+import type { StepImageQueue } from "../vision/step-images";
 import { stripImageParts } from "../vision/turn-images";
 import {
 	type NormalChatCompletionDependencies,
@@ -160,89 +153,7 @@ function askedTheUser(): StopCondition<ToolSet> {
 // the SDK's own end of the loop. These conditions end it early, when the person
 // is asked, when the calls stop getting anywhere, or when the step budget is spent.
 function buildToolStopWhen(maxToolSteps: number): StopCondition<ToolSet>[] {
-	return [askedTheUser(), stagnantProgress(), stepCountIs(maxToolSteps)];
-}
-
-// Forces a specific tool choice on the FIRST model step only (stepNumber is
-// 0-indexed), leaving every later step's tool choice automatic. Used for a
-// forced-web-search turn: the model must call research_web on step 1 (so it
-// can't answer from parametric memory instead), but forcing it on every step
-// would loop until the step budget is spent: a run ends on a step with no tool
-// call, and a model made to call a tool on every step never takes one. Returns
-// `undefined` when no tool choice needs forcing, so callers can pass this
-// straight through to `prepareStep` without a null check.
-function buildFirstStepOnlyPrepareStep(
-	toolChoice: ToolChoice<ToolSet> | undefined,
-): PrepareStepFunction<ToolSet> | undefined {
-	if (!toolChoice) return undefined;
-	return ({ stepNumber }) => (stepNumber === 0 ? { toolChoice } : {});
-}
-
-// Runs the given step functions in order for one step and merges what they
-// return, each seeing the messages the ones before it left. A step that returns
-// nothing leaves the step as it is. With one function it is that function, with
-// none `undefined`, so a run without extra steps is the run it always was.
-function composePrepareSteps(
-	...steps: Array<PrepareStepFunction<ToolSet> | undefined>
-): PrepareStepFunction<ToolSet> | undefined {
-	const active = steps.filter(
-		(step): step is PrepareStepFunction<ToolSet> => step !== undefined,
-	);
-	if (active.length <= 1) return active[0];
-	return async (options) => {
-		let merged: NonNullable<Awaited<ReturnType<PrepareStepFunction<ToolSet>>>> =
-			{};
-		let messages = options.messages;
-		for (const step of active) {
-			const result = await step({ ...options, messages });
-			if (!result) continue;
-			merged = { ...merged, ...result };
-			if (result.messages) messages = result.messages;
-		}
-		return merged;
-	};
-}
-
-// Every step function one attempt needs, built for the provider that attempt
-// runs on: the forced first-step tool choice, the one that hands the model
-// the pictures a tool queued (the photos tool's Immich thumbnails), and the
-// context guard, which shrinks what those produced if the step would not fit
-// the provider's window. The picture step asks THIS attempt's provider whether
-// it can see and whether it runs on the person's own box, whatever the model
-// before it could do: a fallback that cannot see gets the label and a note in
-// place of the pixels, and pictures cleared for the box only (the person keeps
-// connector data local) are sent to a fallback on another host neither as
-// pixels nor with the photos' names (vision/AGENTS.md, Failover).
-//
-// The guard is composed THIRD, so it only ever shrinks the messages the two
-// steps before it produced; the attempt's own numbers (`maxModelContext` from
-// the provider, the effective output limit and the system prompt cost) are
-// handed in rather than read from the run params inside it.
-function buildAttemptPrepareStep(params: {
-	provider: NormalChatModelRunProvider;
-	firstStepToolChoice?: ToolChoice<ToolSet>;
-	stepImages?: StepImageQueue;
-	maxOutputTokens?: number;
-	systemPromptTokens?: number;
-}): PrepareStepFunction<ToolSet> | undefined {
-	const providerCanSee = providerCanSeeImages(params.provider);
-	if (params.stepImages)
-		params.stepImages.visionAttempt = { canSee: providerCanSee };
-	return composePrepareSteps(
-		buildFirstStepOnlyPrepareStep(params.firstStepToolChoice),
-		params.stepImages
-			? buildVisionPrepareStep({
-					queue: params.stepImages,
-					providerCanSee,
-					providerIsLocal: providerRunsLocally(params.provider),
-				})
-			: undefined,
-		buildContextGuardPrepareStep({
-			maxModelContext: params.provider.maxModelContext,
-			maxOutputTokens: params.maxOutputTokens,
-			systemPromptTokens: params.systemPromptTokens,
-		}),
-	);
+	return [askedTheUser(), stagnantProgress(), isStepCount(maxToolSteps)];
 }
 
 type NormalChatReasoningEffort = NonNullable<ModelConfig["reasoningEffort"]>;
@@ -314,46 +225,50 @@ type NormalChatModelRunMessageGate = (
 export type PlainNormalChatModelRunParams = NormalChatModelRunBaseParams & {
 	tools?: ToolSet;
 	toolChoice?: ToolChoice<ToolSet>;
-	// Forces this tool choice on the first model step only (see
-	// buildFirstStepOnlyPrepareStep); every later step's tool choice stays
-	// automatic. Distinct from `toolChoice`, which (when set) applies to
-	// every step for the run's whole lifetime.
-	firstStepToolChoice?: ToolChoice<ToolSet>;
-	// The turn's pictures a tool queued for the model to see (the photos tool's
-	// Immich thumbnails). A tool result reaches the model as text, so each
-	// attempt hands them over in a user message that follows the result, in the
-	// next step, built for the model that attempt runs on (see
-	// buildAttemptPrepareStep). Only used with `tools`.
+	// Completion engine only (a run with a completionPolicy): the turn's
+	// pictures a tool queued for the model to see (the photos tool's Immich
+	// thumbnails). A tool result reaches the model as text, so each attempt
+	// hands them over in a user message that follows the result, built for the
+	// model that attempt runs on. A run without a policy refuses it (see
+	// assertNoCompletionEngineOnlyOptions).
 	stepImages?: StepImageQueue;
 	maxToolSteps?: number;
 	stopWhen?: StopCondition<ToolSet> | Array<StopCondition<ToolSet>>;
-	// The turn's own rule for what each attempt may be sent, applied after the
-	// pictures a model that cannot see are taken out. Every attempt, the first
-	// and each failover, is rebuilt from the original `messages` through it with
-	// the provider that attempt runs on, so the rule is decided per provider and
-	// never once for the run (see messagesForAttempt).
+	// Completion engine only: the turn's own rule for what each attempt may be
+	// sent, applied after the pictures a model that cannot see are taken out, to
+	// every request and with the provider it goes to, so the rule is decided per
+	// provider and never once for the run. A run without a policy refuses it
+	// (see assertNoCompletionEngineOnlyOptions).
 	gateMessagesForAttempt?: NormalChatModelRunMessageGate;
 };
 
 export type StreamingNormalChatModelRunParams = NormalChatModelRunBaseParams & {
 	tools?: ToolSet;
 	toolChoice?: ToolChoice<ToolSet>;
-	// See PlainNormalChatModelRunParams.firstStepToolChoice.
-	firstStepToolChoice?: ToolChoice<ToolSet>;
 	// See PlainNormalChatModelRunParams.stepImages.
 	stepImages?: StepImageQueue;
 	maxToolSteps?: number;
 	stopWhen?: StopCondition<ToolSet> | Array<StopCondition<ToolSet>>;
 	firstOutputTimeoutMs?: number | null;
-	// Called as each step of an attempt finishes, with everything that attempt
-	// has said and read so far (the SDK's cumulative `response.messages`, tool
-	// results whole). A reply that pauses on `ask_user` is carried on from the
-	// last call. A failover starts its next attempt's messages afresh, so the
-	// last call holds the final attempt's alone.
-	onStepMessages?: (messages: ModelMessage[]) => void;
 	// See PlainNormalChatModelRunParams.gateMessagesForAttempt.
 	gateMessagesForAttempt?: NormalChatModelRunMessageGate;
 };
+
+// Only the completion engine applies these two. The gate decides what may leave
+// the person's machine, so a run that would drop either without a word fails
+// before it sends anything.
+function assertNoCompletionEngineOnlyOptions(
+	params: Pick<
+		StreamingNormalChatModelRunParams,
+		"gateMessagesForAttempt" | "stepImages"
+	>,
+): void {
+	if (params.gateMessagesForAttempt || params.stepImages) {
+		throw new Error(
+			"Normal Chat model run: gateMessagesForAttempt and stepImages need a completionPolicy",
+		);
+	}
+}
 
 export type PlainNormalChatModelRunResult = {
 	completion?: NormalChatCompletion;
@@ -1302,17 +1217,12 @@ function isUnsupportedToolsRequestError(error: unknown): boolean {
 // (vision/AGENTS.md, Failover): the primary may be ticked "Can see images" and
 // the fallback it fails over to not, or be a cloud model nobody ticked. Both the
 // plain loop and the streaming failover build every attempt's messages here,
-// from the original messages each time, and then hand them to the turn's gate
-// (if it gave one) with the provider the attempt runs on.
+// from the original messages each time.
 function messagesForAttempt(
 	messages: ModelMessage[],
 	provider: NormalChatModelRunProvider,
-	gate?: NormalChatModelRunMessageGate,
 ): ModelMessage[] {
-	const stripped = providerCanSeeImages(provider)
-		? messages
-		: stripImageParts(messages);
-	return gate ? gate(stripped, provider) : stripped;
+	return providerCanSeeImages(provider) ? messages : stripImageParts(messages);
 }
 
 export async function runPlainNormalChatModelRun(
@@ -1328,6 +1238,7 @@ export async function runPlainNormalChatModelRun(
 			if (next.done) return next.value;
 		}
 	}
+	assertNoCompletionEngineOnlyOptions(params);
 	let currentProvider = params.provider;
 	const originalModelId =
 		params.modelId ?? params.provider.modelId ?? params.provider.id;
@@ -1369,7 +1280,6 @@ export async function runPlainNormalChatModelRun(
 		const attemptMessages = messagesForAttempt(
 			params.messages,
 			currentProvider,
-			params.gateMessagesForAttempt,
 		);
 		const attemptParams = {
 			...params,
@@ -1470,10 +1380,8 @@ async function runPlainNormalChatModelRunAttempt(
 	const effectiveMaxOutputTokens =
 		params.maxOutputTokens ?? params.provider.maxOutputTokens;
 	const prepareStep = params.tools
-		? buildAttemptPrepareStep({
-				provider: params.provider,
-				firstStepToolChoice: params.firstStepToolChoice,
-				stepImages: params.stepImages,
+		? buildContextGuardPrepareStep({
+				maxModelContext: params.provider.maxModelContext,
 				maxOutputTokens: effectiveMaxOutputTokens,
 				systemPromptTokens: params.system
 					? estimateTokenCount(params.system)
@@ -1485,7 +1393,7 @@ async function runPlainNormalChatModelRunAttempt(
 	const request = {
 		model: provider(params.provider.modelName),
 		messages: params.messages,
-		system: params.system,
+		instructions: params.system,
 		tools: params.tools,
 		toolChoice: params.toolChoice,
 		stopWhen,
@@ -1502,12 +1410,12 @@ async function runPlainNormalChatModelRunAttempt(
 		abortSignal: createProviderAttemptAbortSignal(params),
 		headers: params.headers,
 		providerOptions: params.providerOptions,
-		experimental_repairToolCall: toolCallRepairFunction,
-		onStepFinish: ({
+		repairToolCall: toolCallRepairFunction,
+		onStepEnd: ({
 			stepNumber,
 			finishReason,
 			usage,
-		}: OnStepFinishEvent<ToolSet>) => {
+		}: GenerateTextStepEndEvent<ToolSet>) => {
 			console.warn("[NORMAL_CHAT_MODEL] plain step finish", {
 				providerId: params.provider.id,
 				stepNumber,
@@ -1545,18 +1453,17 @@ async function runPlainNormalChatModelRunAttempt(
 		text: result.text || "",
 		finishReason: result.finishReason,
 		usage: {
-			// generateText's `usage` is already the LAST step's usage (its
-			// `totalUsage` is the all-steps sum), so the last-step input count
-			// is the same figure here; it is carried separately as its own
-			// field for the context usage ring to read directly.
-			...mapUsage(result.usage, result.providerMetadata),
-			...(typeof result.usage.inputTokens === "number"
-				? { lastStepInputTokens: result.usage.inputTokens }
+			// generateText's `usage` is the sum of all steps, which is what is
+			// billed. The context usage ring wants the size of the last prompt,
+			// so the last step's input count is carried as its own field.
+			...mapUsage(result.usage, result.finalStep.providerMetadata),
+			...(typeof result.finalStep.usage.inputTokens === "number"
+				? { lastStepInputTokens: result.finalStep.usage.inputTokens }
 				: {}),
 		},
 		model: modelMetadata(
 			params.provider,
-			result.response.modelId,
+			result.finalStep.response.modelId,
 			params.modelId ?? params.provider.modelId ?? params.provider.id,
 		),
 	};
@@ -1570,6 +1477,7 @@ export function runStreamingNormalChatModelRun(
 			{ ...params, completionPolicy: params.completionPolicy },
 			true,
 		);
+	assertNoCompletionEngineOnlyOptions(params);
 	assertNormalChatModelRunCapabilities({
 		provider: params.provider,
 		streaming: true,
@@ -1734,7 +1642,6 @@ async function* streamStreamingNormalChatModelRunWithFailover(
 		const attemptMessages = messagesForAttempt(
 			params.messages,
 			currentProvider,
-			params.gateMessagesForAttempt,
 		);
 		const attemptParams = {
 			...params,
@@ -1921,15 +1828,13 @@ async function* streamStreamingNormalChatModelRunAttempt(
 	) => ({
 		model: provider(params.provider.modelName),
 		messages: params.messages,
-		system: params.system,
+		instructions: params.system,
 		tools,
 		toolChoice: params.toolChoice,
 		stopWhen: toolStopWhen,
 		prepareStep: tools
-			? buildAttemptPrepareStep({
-					provider: params.provider,
-					firstStepToolChoice: params.firstStepToolChoice,
-					stepImages: params.stepImages,
+			? buildContextGuardPrepareStep({
+					maxModelContext: params.provider.maxModelContext,
 					maxOutputTokens: effectiveMaxOutputTokens,
 					systemPromptTokens,
 				})
@@ -1946,14 +1851,13 @@ async function* streamStreamingNormalChatModelRunAttempt(
 		abortSignal: createProviderAttemptAbortSignal(params),
 		headers: params.headers,
 		providerOptions: params.providerOptions,
-		experimental_repairToolCall: toolCallRepairFunction,
+		repairToolCall: toolCallRepairFunction,
 		onError: () => undefined,
-		onStepFinish: ({
+		onStepEnd: ({
 			stepNumber,
 			finishReason,
 			usage,
-			response,
-		}: OnStepFinishEvent<ToolSet>) => {
+		}: GenerateTextStepEndEvent<ToolSet>) => {
 			console.warn("[NORMAL_CHAT_MODEL] stream step finish", {
 				providerId: params.provider.id,
 				stepNumber,
@@ -1961,9 +1865,6 @@ async function* streamStreamingNormalChatModelRunAttempt(
 				inputTokens: usage.inputTokens,
 				outputTokens: usage.outputTokens,
 			});
-			// The SDK has finished this callback before it sends `finish`, so a turn
-			// that reads what it was handed when `finish` arrives has the last step's.
-			params.onStepMessages?.(response.messages);
 		},
 	});
 
@@ -1978,7 +1879,7 @@ async function* streamStreamingNormalChatModelRunAttempt(
 	// event as the model reaching for one it was never given (the App generator,
 	// artifacts/app/generate.ts, fails the attempt on it).
 	const yieldStreamEvents = async function* (
-		fullStream: AsyncIterable<TextStreamPart<ToolSet>>,
+		stream: AsyncIterable<TextStreamPart<ToolSet>>,
 		offeredTools: ToolSet | undefined,
 	): AsyncGenerator<StreamingNormalChatModelRunAttemptEvent, void, undefined> {
 		const isShown = (toolName: string) =>
@@ -1990,7 +1891,7 @@ async function* streamStreamingNormalChatModelRunAttempt(
 		let stepCount = 0;
 		let lastStepOutputTokens: number | undefined;
 		let droppedToolCalls = 0;
-		for await (const part of fullStream) {
+		for await (const part of stream) {
 			switch (part.type) {
 				case "text-delta":
 					if (typeof part.text === "string") {
@@ -2106,6 +2007,18 @@ async function* streamStreamingNormalChatModelRunAttempt(
 						rawError: part.error,
 					};
 					break;
+				case "abort": {
+					const reason: unknown = params.abortSignal?.reason;
+					yield {
+						type: "internal_error",
+						error:
+							reason === undefined
+								? (part.reason ?? "aborted")
+								: errorMessage(reason),
+						rawError: reason,
+					};
+					break;
+				}
 				default:
 					break;
 			}
@@ -2115,7 +2028,7 @@ async function* streamStreamingNormalChatModelRunAttempt(
 	try {
 		try {
 			yield* yieldStreamEvents(
-				streamText(buildStreamConfig(params.tools, stopWhen)).fullStream,
+				streamText(buildStreamConfig(params.tools, stopWhen)).stream,
 				params.tools,
 			);
 		} catch (innerError) {
@@ -2134,7 +2047,7 @@ async function* streamStreamingNormalChatModelRunAttempt(
 			responseModelName = params.provider.modelName;
 
 			yield* yieldStreamEvents(
-				streamText(buildStreamConfig(undefined, undefined)).fullStream,
+				streamText(buildStreamConfig(undefined, undefined)).stream,
 				undefined,
 			);
 		}

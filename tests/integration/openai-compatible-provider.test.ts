@@ -470,15 +470,21 @@ describe("fake OpenAI-compatible provider harness", () => {
 			events.push(event);
 		}
 
+		const callId = (
+			events.find(
+				(event) => (event as { type: string }).type === "tool_call",
+			) as { callId: string }
+		).callId;
+		expect(callId).toMatch(/^call_compat_./);
 		expect(events).toContainEqual({
 			type: "tool_call",
-			callId: "call_compat_0",
+			callId,
 			toolName: AI_SMOKE_TOOL_NAME,
 			input: { title: "Deterministic fake report" },
 		});
 		expect(events).toContainEqual({
 			type: "tool_result",
-			callId: "call_compat_0",
+			callId,
 			toolName: AI_SMOKE_TOOL_NAME,
 			output: {
 				jobId: "fake-job-1",
@@ -495,7 +501,7 @@ describe("fake OpenAI-compatible provider harness", () => {
 		});
 		expect(toolExecute).toHaveBeenCalledWith(
 			{ title: "Deterministic fake report" },
-			expect.objectContaining({ toolCallId: "call_compat_0" }),
+			expect.objectContaining({ toolCallId: callId }),
 		);
 
 		expect(provider.requests()).toMatchObject([
@@ -518,7 +524,7 @@ describe("fake OpenAI-compatible provider harness", () => {
 					messages: expect.arrayContaining([
 						expect.objectContaining({
 							role: "tool",
-							tool_call_id: "call_compat_0",
+							tool_call_id: callId,
 						}),
 					]),
 				},

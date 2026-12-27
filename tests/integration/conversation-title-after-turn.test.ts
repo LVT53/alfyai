@@ -119,7 +119,7 @@ async function finishTurn(
 	});
 }
 
-beforeAll(() => {
+beforeAll(async () => {
 	withDb((db) => {
 		migrate(db, { migrationsFolder: "./drizzle" });
 		db.insert(schema.users)
@@ -134,6 +134,9 @@ beforeAll(() => {
 			})
 			.run();
 	});
+	// Loading the turn's modules takes seconds on a busy machine: not on the first
+	// test's time.
+	await import("$lib/server/services/chat-turn/finalize");
 });
 
 beforeEach(() => {

@@ -304,7 +304,7 @@ async function generateForFixture(params: {
 
 	const result = await generateText({
 		model,
-		system,
+		instructions: system,
 		messages: [{ role: "user", content: userMessage }],
 		temperature: GENERATION_TEMPERATURE,
 		maxOutputTokens: GENERATION_MAX_OUTPUT_TOKENS,
@@ -352,7 +352,7 @@ async function judgePair(params: {
 		);
 		const result = await generateText({
 			model,
-			system:
+			instructions:
 				"You are a strict, impartial evaluator. Follow the user's instructions exactly and respond with strict JSON only.",
 			messages: [{ role: "user", content: prompt }],
 			temperature: JUDGE_TEMPERATURE,

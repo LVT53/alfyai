@@ -17,7 +17,7 @@ import { prepareNormalChatTurn } from "./prepared-normal-chat-turn";
 import type { NormalChatSendModelBaseParams } from "./shared-normal-chat-model-run-helpers";
 export type StreamingNormalChatSendModelParams = Omit<
 	NormalChatSendModelBaseParams,
-	"disableTools" | "forceProduceFileTool" | "canPause"
+	"disableTools" | "canPause"
 >;
 export type StreamingNormalChatPreparedContext = {
 	contextStatus?: ConversationContextStatus;
@@ -53,7 +53,7 @@ export type StreamingNormalChatSendModelResult = {
 	getTurnAsk: () => TurnAsk | null;
 	/**
 	 * Everything the run has said and read, as of the last step that finished
-	 * (the SDK's cumulative `response.messages`, tool results whole). Read it when
+	 * (each step's `response.messages` in order, tool results whole). Read it when
 	 * the stream sends `finish`: the SDK has finished that step's callback by then.
 	 */
 	getResponseMessages: () => ModelMessage[];
@@ -72,7 +72,6 @@ export async function runStreamingNormalChatSendModel(
 		...params,
 		canPause: true,
 		disableTools: false,
-		forceProduceFileTool: false,
 	});
 	return run.stream();
 }

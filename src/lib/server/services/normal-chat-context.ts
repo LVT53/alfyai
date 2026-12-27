@@ -50,6 +50,7 @@ import { buildProactiveConnectorContext } from "./chat-turn/proactive-connector-
 import type { ReasoningDepthEffort } from "./chat-turn/reasoning-depth-effort";
 import type { Capability } from "./connections/registry";
 import type { ContextCompressionControlSender } from "./context-compression";
+import { errorForLog } from "./error-cause";
 import {
 	emptyTurnPictureIndex,
 	type TurnPictureIndex,
@@ -909,7 +910,7 @@ async function maybePrefetchWebSearch(params: {
 			sessionId: params.sessionId,
 			modelId: params.modelId ?? "model1",
 			prefetchReason: "pasted_url",
-			error: error instanceof Error ? error.message : String(error),
+			error: errorForLog(error),
 		});
 		return emptyWebPrefetchResult(params.inputValue);
 	} finally {
@@ -1965,12 +1966,12 @@ async function runAutomaticContextCompressionStage(input: {
 			{
 				sessionId: input.params.sessionId,
 				modelId: input.params.modelId ?? "model1",
-				error: error instanceof Error ? error.message : String(error),
+				error: errorForLog(error),
 			},
 		);
 		return automaticCompressionResult({
 			outcome: "failed",
-			reason: error instanceof Error ? error.message : String(error),
+			reason: "compression_threw",
 			attempted: true,
 		});
 	});
@@ -2079,7 +2080,7 @@ async function runProactiveConnectorContextStage(input: {
 			{
 				sessionId: params.sessionId,
 				modelId: params.modelId ?? "model1",
-				error: error instanceof Error ? error.message : String(error),
+				error: errorForLog(error),
 			},
 		);
 		return null;

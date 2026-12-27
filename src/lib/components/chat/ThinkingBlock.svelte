@@ -318,8 +318,17 @@ type ToolStackEntry =
 			key: string;
 	  };
 
+// A row's key is its call id. A provider may repeat an id in a later step, and
+// two equal keys stop Svelte from drawing the list at all.
+function rowKey(seen: Set<string>, key: string, index: number): string {
+	const unique = seen.has(key) ? `${key}-${index}` : key;
+	seen.add(key);
+	return unique;
+}
+
 const toolStackEntries: ToolStackEntry[] = $derived.by(() => {
 	const entries: ToolStackEntry[] = [];
+	const keys = new Set<string>();
 	let groupIndexByName: Map<string, number> | null = null;
 	visibleTools.forEach((tool, i) => {
 		if (isConnectionToolName(tool.name)) {
@@ -343,7 +352,11 @@ const toolStackEntries: ToolStackEntry[] = $derived.by(() => {
 		entries.push({
 			kind: "tool",
 			tool,
-			key: tool.callId ?? `${tool.name + JSON.stringify(tool.input)}-${i}`,
+			key: rowKey(
+				keys,
+				tool.callId ?? `${tool.name + JSON.stringify(tool.input)}-${i}`,
+				i,
+			),
 		});
 	});
 	return entries;
@@ -404,6 +417,7 @@ const anchoredThoughtSteps = $derived(
 
 const interleavedEntries: InterleavedEntry[] = $derived.by(() => {
 	const entries: InterleavedEntry[] = [];
+	const keys = new Set<string>();
 	let runGroupIndexByName: Map<string, number> | null = null;
 	visibleSegmentsRaw.forEach((seg, i) => {
 		if (seg.type === "tool_call" && isConnectionToolName(seg.name)) {
@@ -428,7 +442,11 @@ const interleavedEntries: InterleavedEntry[] = $derived.by(() => {
 			entries.push({
 				kind: "tool",
 				segment: seg,
-				key: seg.callId ?? `${seg.name + JSON.stringify(seg.input)}-${i}`,
+				key: rowKey(
+					keys,
+					seg.callId ?? `${seg.name + JSON.stringify(seg.input)}-${i}`,
+					i,
+				),
 			});
 		} else if (seg.type === "status") {
 			entries.push({ kind: "status", segment: seg, key: seg.id });

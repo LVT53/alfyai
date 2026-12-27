@@ -1,8 +1,8 @@
 // Review A: does a transport error racing a just-parsed tool call let a pre-work
 // fallback run while the failed attempt's tool still executes?
-import type { LanguageModelV3StreamPart } from "@ai-sdk/provider";
+import type { LanguageModelV4StreamPart } from "@ai-sdk/provider";
 import { tool } from "ai";
-import { MockLanguageModelV3 } from "ai/test";
+import { MockLanguageModelV4 } from "ai/test";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { runNormalChatCompletion } from "$lib/server/services/normal-chat-model/completion";
@@ -21,7 +21,7 @@ const provider = {
 	maxOutputTokens: 1000,
 	maxModelContext: 32000,
 };
-function deps(model: MockLanguageModelV3) {
+function deps(model: MockLanguageModelV4) {
 	return {
 		model,
 		maxModelContext: 32000,
@@ -71,12 +71,12 @@ describe("review A: tool-call / transport-error race", () => {
 			let streams = 0;
 			let executions = 0;
 			let fallbackCalls = 0;
-			const model = new MockLanguageModelV3({
+			const model = new MockLanguageModelV4({
 				doStream: async () => {
 					const n = streams++;
 					if (n > 0)
 						return {
-							stream: new ReadableStream<LanguageModelV3StreamPart>({
+							stream: new ReadableStream<LanguageModelV4StreamPart>({
 								start(c) {
 									c.enqueue({ type: "text-start", id: "t" });
 									c.enqueue({
@@ -95,7 +95,7 @@ describe("review A: tool-call / transport-error race", () => {
 							}),
 						};
 					return {
-						stream: new ReadableStream<LanguageModelV3StreamPart>({
+						stream: new ReadableStream<LanguageModelV4StreamPart>({
 							start(c) {
 								c.enqueue({
 									type: "tool-call",

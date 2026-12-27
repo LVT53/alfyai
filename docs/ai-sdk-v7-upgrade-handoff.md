@@ -1,5 +1,7 @@
 # AI SDK v7 Upgrade — Findings & Planning Handoff
 
+> **Superseded (2026-12-27).** The upgrade to AI SDK 7.1 is done, and the findings below are out of date. See [the implementation plan](plans/ai-sdk-7-upgrade/implementation.md) and [ADR-0072](adr/0072-ai-sdk-7-runs-under-the-apps-own-completion-engine.md).
+
 **Date:** 2026-09-16
 **Status:** Not started. This is a scoped-but-unstarted piece of work. The repo remains on the Vercel **AI SDK v6** (newest v6). A v7 attempt was made, evaluated, and **reverted** to a clean v6 tree.
 **Purpose:** Capture everything learned so a future session can plan and execute the upgrade in detail.

@@ -23,7 +23,7 @@ export const DISPLAY_OUTPUT_KEY = "displayOutput";
 /** The place a `place_not_found` refusal could not resolve, as the person's own words. */
 export const REASON_PLACE_KEY = "reasonPlace";
 
-/** Outcomes every tool can have, from the envelope that runs it. A tool lists one of these itself only to give it words of its own. */
+/** Outcomes every tool can have, from the envelope that runs it or the engine around it. A tool lists one of these itself only to give it words of its own. */
 export const SHARED_REASON_CODES = [
 	// The person pressed Stop.
 	"stopped",
@@ -31,6 +31,8 @@ export const SHARED_REASON_CODES = [
 	"timed_out",
 	// The turn's working time ran out while the step ran.
 	"out_of_time",
+	// The model's reply ended before the call was complete, so it never ran.
+	"not_started",
 ] as const;
 export type SharedReasonCode = (typeof SHARED_REASON_CODES)[number];
 

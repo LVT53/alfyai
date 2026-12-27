@@ -1,6 +1,6 @@
-import type { LanguageModelV3StreamPart } from "@ai-sdk/provider";
+import type { LanguageModelV4StreamPart } from "@ai-sdk/provider";
 import { tool } from "ai";
-import { MockLanguageModelV3 } from "ai/test";
+import { MockLanguageModelV4 } from "ai/test";
 import { afterEach, expect, it, vi } from "vitest";
 import { z } from "zod";
 import {
@@ -8,7 +8,11 @@ import {
 	type NormalChatExecution,
 	runNormalChatCompletion,
 } from "$lib/server/services/normal-chat-model/completion";
-import { buildCompletionTools } from "$lib/server/services/normal-chat-model/completion-tools";
+import {
+	buildCompletionTools,
+	createCompletionReadBudget,
+} from "$lib/server/services/normal-chat-model/completion-tools";
+import { toolCallOptions } from "$lib/server/services/normal-chat-tools/tool-options.test-helpers";
 import { sanitizeNormalChatAnswer } from "$lib/shared/normal-chat-output";
 
 const provider = {
@@ -33,11 +37,11 @@ it.each(["working", "first-output"])(
 		let calls = 0;
 		let aborted = false;
 		const parent = new AbortController();
-		const model = new MockLanguageModelV3({
+		const model = new MockLanguageModelV4({
 			doStream: async ({ abortSignal }) => {
 				calls++;
 				return {
-					stream: new ReadableStream<LanguageModelV3StreamPart>({
+					stream: new ReadableStream<LanguageModelV4StreamPart>({
 						start(controller) {
 							if (calls > 1) {
 								controller.enqueue({ type: "text-start", id: "b" });
@@ -162,6 +166,8 @@ it.each(["dispatched", "uncertain"] as const)(
 			toolName: "lookup",
 			input: {},
 			state: "proposed",
+			providerExecuted: false,
+			preliminary: false,
 		};
 		const prior: NormalChatExecution = {
 			...entry,
@@ -203,6 +209,7 @@ it.each(["dispatched", "uncertain"] as const)(
 				tools: { lookup: tool({ inputSchema: z.object({}), execute }) },
 			},
 			resumed: false,
+			readBudget: createCompletionReadBudget(),
 			priorExecutions: [],
 			workingDeadlineAt: Date.now() + 1000,
 			stopped: () => false,
@@ -215,7 +222,7 @@ it.each(["dispatched", "uncertain"] as const)(
 			failure: (cause) => new Error(cause),
 		});
 		await expect(
-			tools?.lookup.execute?.({}, { toolCallId: "new", messages: [] }),
+			tools?.lookup.execute?.({}, toolCallOptions("new")),
 		).rejects.toThrow("uncertain_execution");
 		expect(execute).not.toHaveBeenCalled();
 		expect(entry.state).toBe("definitely_not_executed");

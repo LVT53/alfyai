@@ -17,6 +17,7 @@ import { getConfig, isModelEnabled } from "$lib/server/config-store";
 import { atlasJobs } from "$lib/server/db/schema";
 import { recordAtlasJobAnalytics } from "$lib/server/services/analytics";
 import { notifyAtlasCompletion } from "$lib/server/services/browser-push";
+import { errorForLog } from "$lib/server/services/error-cause";
 import type { JobRunContext } from "$lib/server/services/jobs";
 import { noteAtlasProgressSources } from "$lib/server/services/url-provenance";
 import { AtlasV3PipelineError } from "../atlas-v3/types";
@@ -84,7 +85,10 @@ export async function runAtlasResearch(
 		// at its next write; the engine says so, and a second line here would only
 		// repeat it.
 		if (!ctx.signal.aborted) {
-			console.warn("[ATLAS] Job failed", { ...identity, error });
+			console.warn("[ATLAS] Job failed", {
+				...identity,
+				error: errorForLog(error),
+			});
 		}
 	}
 }

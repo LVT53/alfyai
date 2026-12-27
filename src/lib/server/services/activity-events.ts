@@ -145,8 +145,11 @@ export async function recordToolCallActivityEvents(params: {
 	modelId?: string | null;
 	toolCalls: ToolCallEntry[] | undefined;
 }): Promise<void> {
+	// A call the person's Stop cut off says nothing about the tool, so the Tools
+	// table counts it neither as a use nor as a failure.
 	const entries = (params.toolCalls ?? []).filter(
-		(entry) => entry.status !== "running",
+		(entry) =>
+			entry.status !== "running" && entry.metadata?.reasonCode !== "stopped",
 	);
 	if (entries.length === 0) return;
 	// One incognito lookup for the whole turn, not one per tool call.

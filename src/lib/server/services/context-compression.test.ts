@@ -13,6 +13,7 @@ import {
 	openSeedDatabase,
 	seedContextCompressionConversation,
 } from "./context-compression.test-fixtures";
+import { refusalRepeatingInput } from "./error-cause.test-helpers";
 
 const malformedToolUseAndEvidenceRefs = [
 	{
@@ -1039,7 +1040,9 @@ describe("context compression snapshots", () => {
 		});
 
 		expect(result.status).toBe("failed");
-		expect(result.failureReason).toContain("Provider unavailable");
+		expect(result.failureReason).toBe(
+			"Context compression model call failed: Error",
+		);
 		expect(mocks.sendJsonControlMessage).toHaveBeenCalledTimes(4);
 
 		const [stored] = await listContextCompressionSnapshots("conv-1");
@@ -1047,8 +1050,27 @@ describe("context compression snapshots", () => {
 			expect.objectContaining({
 				id: result.id,
 				status: "failed",
-				failureReason: expect.stringContaining("Provider unavailable"),
+				failureReason: "Context compression model call failed: Error",
 			}),
+		);
+	});
+
+	it("keeps the provider's words out of the reason, which the server logs", async () => {
+		seedConversationWithMessages();
+		mocks.sendJsonControlMessage.mockRejectedValue(refusalRepeatingInput(422));
+		const { runContextCompression } = await import("./context-compression");
+
+		const result = await runContextCompression({
+			conversationId: "conv-1",
+			userId: "user-1",
+			trigger: "automatic",
+			selectedModelId: "model1",
+			controlMessageSender: mocks.sendJsonControlMessage,
+			sourceMessages: createDefaultSourceMessages(),
+		});
+
+		expect(result.failureReason).toBe(
+			"Context compression model call failed: AI_APICallError 422",
 		);
 	});
 });

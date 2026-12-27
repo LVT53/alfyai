@@ -1,9 +1,9 @@
 import {
+	type GenerateTextStepEndEvent,
 	generateText,
 	type JSONValue,
 	type LanguageModel,
 	type ModelMessage,
-	type OnStepFinishEvent,
 	type PrepareStepFunction,
 	streamText,
 	type TextStreamPart,
@@ -31,6 +31,7 @@ import {
 import { estimateTokenCount } from "$lib/utils/tokens";
 import { estimateHistoryMessagesTokens } from "../chat-turn/conversation-history";
 import { providerAllowsPersonalData } from "../connections/host-locality";
+import { CALL_NOT_STARTED_ERROR } from "../normal-chat-tools/call-not-started";
 import { boundedWebReadFailure } from "../normal-chat-tools/model-payload-budget";
 import { stableStringify } from "../normal-chat-tools/stable-stringify";
 import {
@@ -38,7 +39,7 @@ import {
 	providerRunsLocally,
 } from "../vision/provider-vision";
 import {
-	buildVisionPrepareStep,
+	projectStepImageEntries,
 	type StepImageEntry,
 } from "../vision/step-images";
 import { buildStepImagesMessage, stripImageParts } from "../vision/turn-images";
@@ -46,6 +47,7 @@ import {
 	buildCompletionTools,
 	createCompletionReadBudget,
 	measureReadResultFraming,
+	type NormalChatCallOutcome,
 	toolCallRepairFunction,
 } from "./completion-tools";
 import {
@@ -204,7 +206,7 @@ export type NormalChatCompletionDependencies = {
 	firstOutputTimeoutMs?: () => Promise<number | null>;
 	metadata: (responseModel: string) => NormalChatModelRunModelMetadata;
 	mapUsage: (
-		usage: OnStepFinishEvent<ToolSet>["usage"],
+		usage: GenerateTextStepEndEvent<ToolSet>["usage"],
 		metadata?: unknown,
 	) => NormalChatModelRunUsage;
 	fallback?: (error: unknown) => Promise<{
@@ -465,7 +467,10 @@ export async function* runNormalChatCompletion(
 					(entry) =>
 						entry.attemptId === step.attemptId &&
 						entry.stepId === step.stepId &&
-						entry.state === "definitely_not_executed" &&
+						// A call the SDK never started (the reply was cut off, or the
+						// connection was lost before it ended) stays "proposed".
+						(entry.state === "definitely_not_executed" ||
+							entry.state === "proposed") &&
 						!results.has(entry.callId),
 				)
 				.map((entry) => entry.callId),
@@ -519,27 +524,14 @@ export async function* runNormalChatCompletion(
 								providerAllowsPersonalData(params.provider),
 						),
 					);
-			const imageProjection = await buildVisionPrepareStep({
-				queue: {
-					drain: () => entries,
-					push: () => {},
-					reserve: () => 0,
-					release: () => {},
-					room: () => 0,
-				},
-				providerCanSee: providerCanSeeImages(params.provider),
-				providerIsLocal: providerRunsLocally(params.provider),
-			})({
-				stepNumber: 0,
-				steps: [],
-				messages: [],
-				model: deps.model,
-				experimental_context: undefined,
-			});
 			messages.splice(
 				start,
 				saved.inserts.length,
-				...(imageProjection?.messages ?? []),
+				...projectStepImageEntries({
+					entries,
+					providerCanSee: providerCanSeeImages(params.provider),
+					providerIsLocal: providerRunsLocally(params.provider),
+				}),
 			);
 		}
 		// Apply whole-context policy AFTER the typed entries have been projected.
@@ -652,6 +644,13 @@ export async function* runNormalChatCompletion(
 			throw new CompletionExit("context_capacity");
 	};
 
+	// The rows the consumer was told about and no event has closed yet, by tool and
+	// call id, each with the execution announced under it. A provider may repeat an
+	// id in a later step: that row is open again, and it is the later call's.
+	const openCalls = new Map<string, NormalChatExecution>();
+	const callKey = (toolName: string, callId: string) =>
+		`${toolName}\u0000${callId}`;
+	const settledCalls = new Map<NormalChatExecution, NormalChatCallOutcome>();
 	while (true) {
 		if (stopped()) {
 			outcome = "stopped";
@@ -736,6 +735,7 @@ export async function* runNormalChatCompletion(
 		let preparedStepNumber = 0;
 		let attemptFinished = false;
 		let attemptError = false;
+		let attemptOver = false;
 		let rawError: unknown;
 		let attemptCause: NormalChatStopCause | undefined;
 		let lastReason: string | null = null;
@@ -956,6 +956,7 @@ export async function* runNormalChatCompletion(
 			resumed,
 			priorExecutions,
 			workingDeadlineAt: snapshot.deadlineAt - reserve,
+			attemptOver: () => attemptOver,
 			stopped,
 			ledger,
 			recordCall,
@@ -963,6 +964,7 @@ export async function* runNormalChatCompletion(
 			notify,
 			clearFirstOutputTimeout,
 			executionsForStep,
+			settled: (entry, outcome) => settledCalls.set(entry, outcome),
 			failure: (code) => {
 				attemptCause = code;
 				return new CompletionExit(code);
@@ -984,14 +986,6 @@ export async function* runNormalChatCompletion(
 			firstOutputController.signal,
 			...(params.abortSignal ? [params.abortSignal] : []),
 		]);
-		let cumulativeMessageCount = 0;
-		// The tool events this attempt has told the consumer about, by tool and call
-		// id: a call it announced and never closed is one whose result part the SDK
-		// did not deliver (see the end of the attempt).
-		const announcedCalls = new Set<string>();
-		const closedCalls = new Set<string>();
-		const callKey = (toolName: string, callId: string) =>
-			`${toolName}\u0000${callId}`;
 		const blocks = new Map<string, { id: string; index: number }>();
 		let blockOrdinal = 0;
 		type NativeMetadata = Extract<
@@ -1089,7 +1083,7 @@ export async function* runNormalChatCompletion(
 				finishReason,
 			});
 		};
-		const finishStep = (event: OnStepFinishEvent<ToolSet>) => {
+		const finishStep = (event: GenerateTextStepEndEvent<ToolSet>) => {
 			requestOutstanding = false;
 			receivedUpstreamOutput = true;
 			clearFirstOutputTimeout();
@@ -1108,11 +1102,8 @@ export async function* runNormalChatCompletion(
 					}
 				}
 			current.toolAttempted ||= event.toolCalls.length > 0;
-			// Native response.messages is cumulative WITHIN this SDK invocation, never across attempts.
-			current.response = clone(
-				event.response.messages.slice(cumulativeMessageCount),
-			);
-			cumulativeMessageCount = event.response.messages.length;
+			// A step's response.messages holds that step's messages only.
+			current.response = clone(event.response.messages);
 			for (const call of event.toolCalls) {
 				const entry = ledger(
 					call.toolCallId,
@@ -1168,13 +1159,14 @@ export async function* runNormalChatCompletion(
 			usage.outputTokens = addKnown(usage.outputTokens, mapped.outputTokens);
 			usage.totalTokens = addKnown(usage.totalTokens, mapped.totalTokens);
 			if (!streaming) settleOutputStep(current, event.finishReason);
-			if ("onStepMessages" in params)
-				params.onStepMessages?.(
-					clone(canonical().slice(snapshot.original.messages.length)),
-				);
 			notify();
 		};
 		type PreparedInput = { system?: string; messages: ModelMessage[] };
+		// We say `system`; the SDK's option is `instructions`.
+		const toSdkPrompt = ({ system, ...input }: PreparedInput) => ({
+			...input,
+			instructions: system,
+		});
 		let closingInput: PreparedInput | undefined;
 		let invocationOutput =
 			params.maxOutputTokens ?? params.provider.maxOutputTokens;
@@ -1198,8 +1190,8 @@ export async function* runNormalChatCompletion(
 			if (Date.now() >= deadline) throw new CompletionExit("deadline");
 			preparedStepNumber = options.stepNumber;
 			const current = ensureStep(options.stepNumber);
-			// SDK 6 cannot override maxOutputTokens from prepareStep. Closing's
-			// exact projected step-zero input and cap were fixed before invocation.
+			// Closing's exact projected step-zero input and output cap were fixed
+			// before invocation; this step reuses them.
 			const input = closingInput
 				? clone(closingInput)
 				: await prepareInput(current);
@@ -1286,14 +1278,7 @@ export async function* runNormalChatCompletion(
 
 			assertActive();
 			requestOutstanding = true;
-			return {
-				...input,
-				...(phase === "working" &&
-				options.stepNumber === 0 &&
-				params.firstStepToolChoice
-					? { toolChoice: params.firstStepToolChoice }
-					: {}),
-			};
+			return toSdkPrompt(input);
 		};
 		try {
 			deps.validateTools?.(tools);
@@ -1330,7 +1315,7 @@ export async function* runNormalChatCompletion(
 			await assertFits(input, tools, invocationOutput);
 			const request = {
 				model: deps.model,
-				...input,
+				...toSdkPrompt(input),
 				tools,
 				...(phase === "working"
 					? {
@@ -1366,13 +1351,13 @@ export async function* runNormalChatCompletion(
 				maxRetries: 0,
 				abortSignal: signal,
 				headers: params.headers,
-				experimental_repairToolCall: toolCallRepairFunction,
-				onStepFinish: finishStep,
+				repairToolCall: toolCallRepairFunction,
+				onStepEnd: finishStep,
 			};
 			if (streaming) {
 				const result = streamText({ ...request, onError: () => {} });
 				let streamStepNumber = -1;
-				for await (const part of result.fullStream) {
+				for await (const part of result.stream) {
 					if (
 						part.type === "text-start" ||
 						part.type === "text-delta" ||
@@ -1461,7 +1446,7 @@ export async function* runNormalChatCompletion(
 						if (tools && !Object.hasOwn(tools, part.toolName))
 							droppedToolCalls++;
 						else {
-							announcedCalls.add(callKey(part.toolName, part.toolCallId));
+							openCalls.set(callKey(part.toolName, part.toolCallId), entry);
 							yield {
 								type: "tool_call",
 								callId: part.toolCallId,
@@ -1498,7 +1483,7 @@ export async function* runNormalChatCompletion(
 							notify();
 						}
 						if (!tools || Object.hasOwn(tools, part.toolName)) {
-							closedCalls.add(callKey(part.toolName, part.toolCallId));
+							openCalls.delete(callKey(part.toolName, part.toolCallId));
 							yield {
 								type: "tool_result",
 								callId: part.toolCallId,
@@ -1517,7 +1502,7 @@ export async function* runNormalChatCompletion(
 						);
 						if (entry.state === "dispatched") entry.state = "uncertain";
 						if (!tools || Object.hasOwn(tools, part.toolName)) {
-							closedCalls.add(callKey(part.toolName, part.toolCallId));
+							openCalls.delete(callKey(part.toolName, part.toolCallId));
 							yield {
 								type: "tool_error",
 								callId: part.toolCallId,
@@ -1529,6 +1514,10 @@ export async function* runNormalChatCompletion(
 					if (part.type === "error") {
 						attemptError = true;
 						throw part.error;
+					}
+					if (part.type === "abort") {
+						attemptError = true;
+						throw signal.reason;
 					}
 					if (part.type === "finish") {
 						attemptFinished = true;
@@ -1553,6 +1542,7 @@ export async function* runNormalChatCompletion(
 					usage.totalTokens !== null;
 			}
 		} catch (error) {
+			attemptOver = true;
 			if (
 				error instanceof CompletionExit &&
 				error.causeCode === "context_capacity" &&
@@ -1600,21 +1590,30 @@ export async function* runNormalChatCompletion(
 		// chips, so the engine closes the call itself: only for a call it announced,
 		// that settled as failed, and whose result the SDK did not deliver.
 		if (streaming)
-			for (const entry of snapshot.executions) {
-				const key = callKey(entry.toolName, entry.callId);
-				if (
-					entry.attemptId !== attemptId ||
-					entry.state !== "failed" ||
-					!announcedCalls.has(key) ||
-					closedCalls.has(key)
-				)
-					continue;
-				closedCalls.add(key);
+			for (const [key, entry] of openCalls) {
+				if (entry.attemptId !== attemptId || entry.state !== "failed") continue;
+				openCalls.delete(key);
 				yield {
 					type: "tool_result",
 					callId: entry.callId,
 					toolName: entry.toolName,
 					output: entry.output,
+				};
+			}
+		if (streaming && !stopped())
+			for (const [key, entry] of openCalls) {
+				if (
+					entry.attemptId !== attemptId ||
+					entry.state !== "proposed" ||
+					entry.providerExecuted
+				)
+					continue;
+				openCalls.delete(key);
+				yield {
+					type: "tool_error",
+					callId: entry.callId,
+					toolName: entry.toolName,
+					error: CALL_NOT_STARTED_ERROR,
 				};
 			}
 		// A callback can finish a step before its stream parts are consumed. Keep its ID stable.
@@ -1847,6 +1846,23 @@ export async function* runNormalChatCompletion(
 				: stopCause;
 		phase = "closing";
 	}
+	// A Stop closes the stream the same way, and every row is closed for it,
+	// whichever attempt left it open: a call that ended before the Stop with its
+	// own result, and one it cut off, or that never started, as stopped. Events
+	// only: the execution keeps its state, so nothing is run, asked or replayed
+	// differently.
+	if (streaming && stopped())
+		for (const entry of openCalls.values()) {
+			const call = { callId: entry.callId, toolName: entry.toolName };
+			const outcome =
+				settledCalls.get(entry) ??
+				(entry.providerExecuted && entry.state === "succeeded"
+					? { ok: true as const, output: entry.output }
+					: { ok: false as const, error: "user_stop" });
+			yield outcome.ok
+				? { type: "tool_result", ...call, output: outcome.output }
+				: { type: "tool_error", ...call, error: String(outcome.error) };
+		}
 	if (!closingAttempted) workingCause = stopCause;
 	const lastSettledExecution = snapshot.executions
 		.filter((entry) => entry.segmentId === policy.segmentId)

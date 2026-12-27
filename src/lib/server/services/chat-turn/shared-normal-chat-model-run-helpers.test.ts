@@ -113,6 +113,7 @@ vi.mock("$lib/server/services/normal-chat-context", async (importOriginal) => {
 	};
 });
 
+import { toolCallOptions } from "../normal-chat-tools/tool-options.test-helpers";
 import {
 	createToolPack,
 	type DepthEffort,
@@ -1121,10 +1122,7 @@ describe("createToolPack and the permission to pause", () => {
 		const pack = await buildPack();
 
 		expect(
-			await pack.tools?.ask_user?.execute(ask, {
-				toolCallId: "call-1",
-				messages: [],
-			}),
+			await pack.tools?.ask_user?.execute(ask, toolCallOptions("call-1")),
 		).toMatchObject({ status: "not_available" });
 		expect(pack.getTurnAsk()).toBeNull();
 	});
@@ -1133,10 +1131,7 @@ describe("createToolPack and the permission to pause", () => {
 		const pack = await buildPack(true);
 
 		expect(
-			await pack.tools?.ask_user?.execute(ask, {
-				toolCallId: "call-2",
-				messages: [],
-			}),
+			await pack.tools?.ask_user?.execute(ask, toolCallOptions("call-2")),
 		).toMatchObject({ status: "waiting_for_user" });
 		expect(pack.getTurnAsk()).toEqual({
 			questionId: "question-1",

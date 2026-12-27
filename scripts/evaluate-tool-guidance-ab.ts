@@ -23,7 +23,7 @@
 //      NO `execute`) so the model's tool-SELECTION is observed without any
 //      real Parallel/sandbox side effect or cost. AI SDK v6 tools
 //      without `execute` are "client-side tools": `generateText`'s default
-//      `stopWhen` is `stepCountIs(1)`, so this is naturally single-step —
+//      `stopWhen` is `isStepCount(1)`, so this is naturally single-step —
 //      the model either emits a tool call (captured in `result.toolCalls`,
 //      never run) or answers directly in `result.text`. Confirmed against
 //      the Vercel AI SDK docs via Context7 (see the "Define a client-side
@@ -74,7 +74,7 @@ if (!existsSync(dbDir)) {
 }
 
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
-import { generateText, stepCountIs, tool } from "ai";
+import { generateText, isStepCount, tool } from "ai";
 // Import our application modules (now safe - env vars are already set and directory exists).
 import { ALFYAI_NEMOTRON_PROMPT, getSystemPrompt } from "$lib/server/prompts";
 // READ-ONLY import of the real prompt-assembly + pack-planning code under
@@ -393,7 +393,7 @@ async function generateForFixture(params: {
 
 	const result = await generateText({
 		model,
-		system,
+		instructions: system,
 		messages: fixture.messages,
 		tools,
 		// Explicit for clarity — this is already generateText's default, and
@@ -402,7 +402,7 @@ async function generateForFixture(params: {
 		// step boundary is unavoidable either way. Kept explicit so a future
 		// AI SDK major version change to the default doesn't silently turn
 		// this into a multi-step loop.
-		stopWhen: stepCountIs(1),
+		stopWhen: isStepCount(1),
 		temperature: GENERATION_TEMPERATURE,
 		maxOutputTokens: GENERATION_MAX_OUTPUT_TOKENS,
 	});

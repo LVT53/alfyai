@@ -24,6 +24,31 @@ function eyebrowText(): string | undefined {
 }
 
 describe("ThinkingBlock", () => {
+	// Some providers count their call ids from zero in every reply.
+	for (const done of [false, true])
+		it(`draws two calls that carry the same call id (${done ? "saved" : "live"})`, () => {
+			const row = (status: "done" | "running", query: string) => ({
+				type: "tool_call" as const,
+				callId: "call_0",
+				name: "research_web",
+				status,
+				input: { query },
+			});
+
+			expect(() =>
+				render(ThinkingBlock, {
+					props: {
+						content: "",
+						thinkingIsDone: done,
+						segments: [
+							row("done", "first question"),
+							row(done ? "done" : "running", "second question"),
+						],
+					},
+				}),
+			).not.toThrow();
+		});
+
 	it("does not render a completed Thought disclosure for hidden tool-only activity", () => {
 		const segments: ThinkingSegment[] = [
 			{

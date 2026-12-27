@@ -1,8 +1,7 @@
-import type { ModelMessage } from "ai";
 import sharp from "sharp";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fetchPublisherThumbnail } from "../image-search";
-import { buildVisionPrepareStep, createStepImageQueue } from "./step-images";
+import { createStepImageQueue, projectStepImageEntries } from "./step-images";
 import { queueWebImagePreviews } from "./web-image-look";
 
 vi.mock("../image-search", () => ({ fetchPublisherThumbnail: vi.fn() }));
@@ -43,15 +42,10 @@ describe("inspecting a selected web image", () => {
 			expect(
 				await queueWebImagePreviews({ queue, signal, candidates: [image] }),
 			).toEqual({ queuedIds: [image.id] });
-			const build = buildVisionPrepareStep({ queue, providerCanSee });
-			const result = await build({
-				messages: [] as ModelMessage[],
-				model: {} as Parameters<typeof build>[0]["model"],
-				steps: [],
-				stepNumber: 1,
-				experimental_context: undefined,
-			});
-			const message = result?.messages?.[0];
+			const message = projectStepImageEntries({
+				entries: queue.drain(),
+				providerCanSee,
+			})[0];
 			expect(message?.content).toEqual(
 				expect.arrayContaining([
 					expect.objectContaining({

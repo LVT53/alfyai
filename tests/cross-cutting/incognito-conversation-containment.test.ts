@@ -38,6 +38,7 @@ import {
 	type InMemoryDatabase,
 } from "$lib/server/db/in-memory";
 import * as schema from "$lib/server/db/schema";
+import { toolCallOptions } from "$lib/server/services/normal-chat-tools/tool-options.test-helpers";
 
 let memory: InMemoryDatabase;
 
@@ -578,7 +579,7 @@ async function callSuggestInstruction(conversationId: string) {
 	if (!tool?.execute) return null;
 	await tool.execute(
 		{ text: OFFER_TEXT, scope: "personal" },
-		{ toolCallId: `call-${conversationId}`, messages: [] },
+		toolCallOptions(`call-${conversationId}`),
 	);
 	return pack.getToolCalls();
 }

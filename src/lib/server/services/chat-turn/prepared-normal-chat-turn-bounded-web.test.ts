@@ -1,10 +1,10 @@
 import type {
-	LanguageModelV3CallOptions,
-	LanguageModelV3StreamPart,
-	LanguageModelV3ToolResultPart,
+	LanguageModelV4CallOptions,
+	LanguageModelV4StreamPart,
+	LanguageModelV4ToolResultPart,
 } from "@ai-sdk/provider";
 import type { Tool, ToolSet } from "ai";
-import { MockLanguageModelV3 } from "ai/test";
+import { MockLanguageModelV4 } from "ai/test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { projectNormalChatOutput } from "$lib/shared/normal-chat-output";
@@ -148,8 +148,8 @@ function candidate(query: string): GroundedWebResult {
 		}),
 	};
 }
-function stream(parts: LanguageModelV3StreamPart[]) {
-	return new ReadableStream<LanguageModelV3StreamPart>({
+function stream(parts: LanguageModelV4StreamPart[]) {
+	return new ReadableStream<LanguageModelV4StreamPart>({
 		start(controller) {
 			for (const part of parts) controller.enqueue(part);
 			controller.close();
@@ -209,7 +209,7 @@ async function runPrepared(settings: {
 	const grants: Array<{ name: string; grant: ReadResultGrant | undefined }> =
 		[];
 	const returned: unknown[] = [];
-	const wire: LanguageModelV3CallOptions[] = [];
+	const wire: LanguageModelV4CallOptions[] = [];
 	let upstream = 0;
 	const expected =
 		settings.kind === "parallel" ? (settings.warmCache ? 2 : 3) : 1;
@@ -275,7 +275,7 @@ async function runPrepared(settings: {
 		stepImages: createStepImageQueue(),
 	});
 	let n = 0;
-	const outputFor = (options: LanguageModelV3CallOptions) => {
+	const outputFor = (options: LanguageModelV4CallOptions) => {
 		wire.push(options);
 		const step = n++;
 		const working = options.tools && options.tools.length > 0;
@@ -328,12 +328,12 @@ async function runPrepared(settings: {
 			warnings: [],
 		};
 	};
-	const model = new MockLanguageModelV3({
+	const model = new MockLanguageModelV4({
 		doGenerate: async (options) => outputFor(options),
 		doStream: async (options) => {
 			const result = outputFor(options);
-			const parts: LanguageModelV3StreamPart[] = result.content.flatMap(
-				(part): LanguageModelV3StreamPart[] =>
+			const parts: LanguageModelV4StreamPart[] = result.content.flatMap(
+				(part): LanguageModelV4StreamPart[] =>
 					part.type === "text"
 						? [
 								{ type: "text-start", id: "text" },
@@ -480,7 +480,7 @@ describe("Task 2 real SDK / prepared bounded web chain", () => {
 						.flatMap((m) => m.content);
 					expect(
 						results?.find(
-							(part): part is LanguageModelV3ToolResultPart =>
+							(part): part is LanguageModelV4ToolResultPart =>
 								part.type === "tool-result" &&
 								part.toolCallId === execution.callId,
 						)?.output,
@@ -542,7 +542,7 @@ describe("Task 2 real SDK / prepared bounded web chain", () => {
 						?.prompt.filter((message) => message.role === "tool")
 						.flatMap((message) => message.content)
 						.find(
-							(part): part is LanguageModelV3ToolResultPart =>
+							(part): part is LanguageModelV4ToolResultPart =>
 								part.type === "tool-result" &&
 								part.toolCallId === execution.callId,
 						)?.output,
@@ -630,7 +630,7 @@ it.each([false, true])(
 				?.prompt.filter((message) => message.role === "tool")
 				.flatMap((message) => message.content)
 				.find(
-					(part): part is LanguageModelV3ToolResultPart =>
+					(part): part is LanguageModelV4ToolResultPart =>
 						part.type === "tool-result" && part.toolCallId === denialCallId,
 				)?.output,
 		).toEqual(execution.modelOutput);
@@ -658,7 +658,7 @@ it("Task 2 keeps admitted views exact on human reuse without a new lease or upst
 		},
 	});
 	let calls = 0;
-	const model = new MockLanguageModelV3({
+	const model = new MockLanguageModelV4({
 		doGenerate: async () =>
 			calls++ === 0
 				? {
@@ -729,7 +729,7 @@ it("Task 2 keeps admitted views exact on human reuse without a new lease or upst
 it("Task 2 refuses a destination projection instead of forwarding or rebuilding a bounded capture", async () => {
 	const prior = await runPrepared({ streaming: false, kind: "single" });
 	const before = serializeNormalChatContinuation(prior.snapshot);
-	const cloud = new MockLanguageModelV3({
+	const cloud = new MockLanguageModelV4({
 		doGenerate: async () => {
 			throw new Error("private context must not dispatch");
 		},

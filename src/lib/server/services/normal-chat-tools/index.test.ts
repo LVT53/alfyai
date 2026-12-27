@@ -1,5 +1,5 @@
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
-import { generateText, type ToolSet } from "ai";
+import { generateText, type ToolExecutionOptions, type ToolSet } from "ai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getConfig } from "$lib/server/config-store";
 import { db } from "$lib/server/db";
@@ -91,6 +91,7 @@ import {
 	TOOL_TIMEOUTS_MS,
 	withReasonCode,
 } from "./shared";
+import { toolCallOptions } from "./tool-options.test-helpers";
 import { resetToolResultCacheForTests } from "./tool-result-cache";
 
 // The ledger lookup is mocked (it is the DB), but the polling loop around it
@@ -527,10 +528,7 @@ describe("createNormalChatTools", () => {
 					filename: "report.csv",
 				},
 			},
-			{
-				toolCallId: "tool-call-123",
-				messages: [],
-			},
+			toolCallOptions("tool-call-123"),
 		);
 
 		expect(submitFileProductionIntakeMock).toHaveBeenCalledWith(
@@ -588,10 +586,7 @@ describe("createNormalChatTools", () => {
 					blocks: [{ type: "paragraph", text: "Source body." }],
 				},
 			},
-			{
-				toolCallId: "tool-call-doc",
-				messages: [],
-			},
+			toolCallOptions("tool-call-doc"),
 		);
 
 		expect(submitFileProductionIntakeMock).toHaveBeenCalledWith(
@@ -641,10 +636,7 @@ describe("createNormalChatTools", () => {
 				markdown:
 					"# Latest News\n\n- Parliament passed new legislation on digital services with cross-party support.\n- Key provisions include data protection updates and cybersecurity requirements.\n- Sources cited at [example.com](https://example.com).",
 			},
-			{
-				toolCallId: "tool-call-simple-md",
-				messages: [],
-			},
+			toolCallOptions("tool-call-simple-md"),
 		);
 
 		expect(submitFileProductionIntakeMock).toHaveBeenCalledWith(
@@ -692,10 +684,7 @@ describe("createNormalChatTools", () => {
 					"Detailed long report from AlmaLinux Server project folder.",
 				documentSource: {},
 			},
-			{
-				toolCallId: "tool-call-empty-doc",
-				messages: [],
-			},
+			toolCallOptions("tool-call-empty-doc"),
 		);
 
 		expect(submitFileProductionIntakeMock).not.toHaveBeenCalled();
@@ -822,7 +811,7 @@ describe("createNormalChatTools", () => {
 					filename: "budget.xlsx",
 				},
 			},
-			{ toolCallId: "call-warned", messages: [] },
+			toolCallOptions("call-warned"),
 		);
 
 		expect(result).toMatchObject({
@@ -860,7 +849,7 @@ describe("createNormalChatTools", () => {
 					filename: "budget.xlsx",
 				},
 			},
-			{ toolCallId: "call-fallback", messages: [] },
+			toolCallOptions("call-fallback"),
 		);
 
 		expect(result).toMatchObject({
@@ -897,7 +886,7 @@ describe("createNormalChatTools", () => {
 					],
 				},
 			},
-			{ toolCallId: "call-table", messages: [] },
+			toolCallOptions("call-table"),
 		);
 
 		expect(result).toMatchObject({
@@ -939,13 +928,13 @@ describe("createNormalChatTools", () => {
 			documentIntent: "report",
 			documentSource: { blocks: [{ type: "paragraph", text }] },
 		});
-		const first = await tools.produce_file.execute(request("First draft."), {
-			toolCallId: "call-first",
-			messages: [],
-		});
+		const first = await tools.produce_file.execute(
+			request("First draft."),
+			toolCallOptions("call-first"),
+		);
 		const second = await tools.produce_file.execute(
 			request("A slightly different second draft."),
-			{ toolCallId: "call-second", messages: [] },
+			toolCallOptions("call-second"),
 		);
 
 		expect(submitFileProductionIntakeMock).toHaveBeenCalledTimes(1);
@@ -1006,13 +995,13 @@ describe("createNormalChatTools", () => {
 			documentIntent: "report",
 			documentSource: { blocks: [{ type: "paragraph", text }] },
 		});
-		const first = await tools.produce_file.execute(request("First draft."), {
-			toolCallId: "call-first",
-			messages: [],
-		});
+		const first = await tools.produce_file.execute(
+			request("First draft."),
+			toolCallOptions("call-first"),
+		);
 		const second = await tools.produce_file.execute(
 			request("Corrected second draft."),
-			{ toolCallId: "call-second", messages: [] },
+			toolCallOptions("call-second"),
 		);
 
 		// The correction is a different file: it reaches intake, and its verdict is
@@ -1052,7 +1041,7 @@ describe("createNormalChatTools", () => {
 					sourceMode: "document_source",
 					documentSource: { blocks: [{ type: "paragraph", text: "Same." }] },
 				},
-				{ toolCallId: `call-${type}`, messages: [] },
+				toolCallOptions(`call-${type}`),
 			);
 		}
 		expect(submitFileProductionIntakeMock).toHaveBeenCalledTimes(2);
@@ -1085,10 +1074,7 @@ describe("createNormalChatTools", () => {
 					blocks: [{ type: "paragraph", text: "First draft." }],
 				},
 			},
-			{
-				toolCallId: "call-first",
-				messages: [],
-			},
+			toolCallOptions("call-first"),
 		);
 		const second = await tools.produce_file.execute(
 			{
@@ -1101,10 +1087,7 @@ describe("createNormalChatTools", () => {
 					blocks: [{ type: "paragraph", text: "First draft." }],
 				},
 			},
-			{
-				toolCallId: "call-second",
-				messages: [],
-			},
+			toolCallOptions("call-second"),
 		);
 
 		expect(submitFileProductionIntakeMock).toHaveBeenCalledTimes(1);
@@ -1175,10 +1158,7 @@ describe("createNormalChatTools", () => {
 			turnId: "turn-1",
 		});
 
-		await tools.produce_file.execute(input, {
-			toolCallId: "call-entry",
-			messages: [],
-		});
+		await tools.produce_file.execute(input, toolCallOptions("call-entry"));
 
 		expect(withoutResultDigest(getToolCalls())).toEqual([
 			{
@@ -1246,10 +1226,7 @@ describe("createNormalChatTools", () => {
 					sourceCode: "will be rejected by mocked intake",
 				},
 			},
-			{
-				toolCallId: "call-failed",
-				messages: [],
-			},
+			toolCallOptions("call-failed"),
 		);
 
 		expect(result).toEqual({
@@ -1309,10 +1286,7 @@ describe("createNormalChatTools", () => {
 					filename: "safe.txt",
 				},
 			},
-			{
-				toolCallId: "call-safe-program",
-				messages: [],
-			},
+			toolCallOptions("call-safe-program"),
 		);
 		await tools.produce_file.execute(
 			{
@@ -1324,10 +1298,7 @@ describe("createNormalChatTools", () => {
 					sections: [{ body: "confidential" }],
 				},
 			},
-			{
-				toolCallId: "call-safe-document",
-				messages: [],
-			},
+			toolCallOptions("call-safe-document"),
 		);
 
 		const serializedEntries = JSON.stringify(getToolCalls());
@@ -1417,10 +1388,10 @@ describe("createNormalChatTools", () => {
 				conversationId: "conversation-1",
 				turnId: "turn-1",
 			});
-			const result = await tools.produce_file.execute(programCall(), {
-				toolCallId: "call-wait-success",
-				messages: [],
-			});
+			const result = await tools.produce_file.execute(
+				programCall(),
+				toolCallOptions("call-wait-success"),
+			);
 
 			expect(getConversationFileProductionJobMock).toHaveBeenCalledTimes(3);
 			expect(result).toEqual({
@@ -1461,10 +1432,10 @@ describe("createNormalChatTools", () => {
 				conversationId: "conversation-1",
 				turnId: "turn-1",
 			});
-			const result = await tools.produce_file.execute(programCall(), {
-				toolCallId: "call-wait-failed",
-				messages: [],
-			});
+			const result = await tools.produce_file.execute(
+				programCall(),
+				toolCallOptions("call-wait-failed"),
+			);
 
 			expect(result).toMatchObject({
 				ok: false,
@@ -1503,10 +1474,10 @@ describe("createNormalChatTools", () => {
 				conversationId: "conversation-1",
 				turnId: "turn-1",
 			});
-			const result = (await tools.produce_file.execute(programCall(), {
-				toolCallId: "call-wait-long",
-				messages: [],
-			})) as { message: string };
+			const result = (await tools.produce_file.execute(
+				programCall(),
+				toolCallOptions("call-wait-long"),
+			)) as { message: string };
 
 			expect(result.message.length).toBeLessThanOrEqual(600);
 			expect(result.message).toContain(tail);
@@ -1557,10 +1528,10 @@ describe("createNormalChatTools", () => {
 					conversationId: "conversation-1",
 					turnId: "turn-1",
 				});
-				const result = await tools.produce_file.execute(programCall(), {
-					toolCallId: "call-wait-retryable",
-					messages: [],
-				});
+				const result = await tools.produce_file.execute(
+					programCall(),
+					toolCallOptions("call-wait-retryable"),
+				);
 
 				expect(result).toMatchObject({
 					ok: false,
@@ -1597,10 +1568,10 @@ describe("createNormalChatTools", () => {
 					conversationId: "conversation-1",
 					turnId: "turn-1",
 				});
-				const result = await tools.produce_file.execute(programCall(), {
-					toolCallId: "call-wait-noretry",
-					messages: [],
-				});
+				const result = await tools.produce_file.execute(
+					programCall(),
+					toolCallOptions("call-wait-noretry"),
+				);
 
 				expect(result).toMatchObject({
 					ok: false,
@@ -1624,10 +1595,10 @@ describe("createNormalChatTools", () => {
 				// 0 = poll once, then report whatever the ledger already said.
 				fileProductionVerdictWaitMs: 0,
 			});
-			const result = await tools.produce_file.execute(programCall(), {
-				toolCallId: "call-wait-running",
-				messages: [],
-			});
+			const result = await tools.produce_file.execute(
+				programCall(),
+				toolCallOptions("call-wait-running"),
+			);
 
 			expect(getConversationFileProductionJobMock).toHaveBeenCalledTimes(1);
 			expect(result).toMatchObject({
@@ -1672,15 +1643,15 @@ describe("createNormalChatTools", () => {
 			});
 			const first = await tools.produce_file.execute(
 				programCall({ program: { language: "python", sourceCode: "v1(" } }),
-				{ toolCallId: "call-loop-1", messages: [] },
+				toolCallOptions("call-loop-1"),
 			);
 			const second = await tools.produce_file.execute(
 				programCall({ program: { language: "python", sourceCode: "v2(" } }),
-				{ toolCallId: "call-loop-2", messages: [] },
+				toolCallOptions("call-loop-2"),
 			);
 			const third = await tools.produce_file.execute(
 				programCall({ program: { language: "python", sourceCode: "v3()" } }),
-				{ toolCallId: "call-loop-3", messages: [] },
+				toolCallOptions("call-loop-3"),
 			);
 
 			// A failed verdict is not deduped — the correction must reach intake.
@@ -1725,12 +1696,12 @@ describe("createNormalChatTools", () => {
 			for (const [index, sourceCode] of ["v1()", "v2()"].entries()) {
 				await tools.produce_file.execute(
 					programCall({ program: { language: "python", sourceCode } }),
-					{ toolCallId: `call-edit-${index}`, messages: [] },
+					toolCallOptions(`call-edit-${index}`),
 				);
 			}
 			const third = await tools.produce_file.execute(
 				programCall({ program: { language: "python", sourceCode: "v3()" } }),
-				{ toolCallId: "call-edit-3", messages: [] },
+				toolCallOptions("call-edit-3"),
 			);
 
 			expect(third).toMatchObject({
@@ -1768,10 +1739,10 @@ describe("createNormalChatTools", () => {
 				turnId: "turn-1",
 			});
 			for (const toolCallId of ["a1", "a2"]) {
-				await tools.produce_file.execute(programCall(), {
-					toolCallId,
-					messages: [],
-				});
+				await tools.produce_file.execute(
+					programCall(),
+					toolCallOptions(toolCallId),
+				);
 			}
 			await tools.produce_file.execute(
 				programCall({
@@ -1782,7 +1753,7 @@ describe("createNormalChatTools", () => {
 						filename: "other.xlsx",
 					},
 				}),
-				{ toolCallId: "b1", messages: [] },
+				toolCallOptions("b1"),
 			);
 
 			expect(submitFileProductionIntakeMock).toHaveBeenCalledTimes(3);
@@ -1826,7 +1797,7 @@ describe("createNormalChatTools", () => {
 								filename: `attempt-${attempt}.xlsx`,
 							},
 						}),
-						{ toolCallId: `call-cap-${attempt}`, messages: [] },
+						toolCallOptions(`call-cap-${attempt}`),
 					),
 				);
 			}
@@ -1857,10 +1828,10 @@ describe("createNormalChatTools", () => {
 				conversationId: "conversation-1",
 				turnId: "turn-1",
 			});
-			const result = await tools.produce_file.execute(programCall(), {
-				toolCallId: "call-wait-empty",
-				messages: [],
-			});
+			const result = await tools.produce_file.execute(
+				programCall(),
+				toolCallOptions("call-wait-empty"),
+			);
 
 			expect(result).toMatchObject({
 				ok: false,
@@ -1883,11 +1854,12 @@ describe("createNormalChatTools", () => {
 				conversationId: "conversation-1",
 				turnId: "turn-1",
 			});
-			const pending = tools.produce_file.execute(programCall(), {
-				toolCallId: "call-wait-aborted",
-				messages: [],
-				abortSignal: abortController.signal,
-			});
+			const pending = tools.produce_file.execute(
+				programCall(),
+				toolCallOptions("call-wait-aborted", {
+					abortSignal: abortController.signal,
+				}),
+			);
 			await vi.waitFor(() =>
 				expect(submitFileProductionIntakeMock).toHaveBeenCalled(),
 			);
@@ -1924,10 +1896,10 @@ describe("createNormalChatTools", () => {
 				conversationId: "conversation-1",
 				turnId: "turn-1",
 			});
-			const result = (await tools.produce_file.execute(programCall(), {
-				toolCallId: "call-wait-paths",
-				messages: [],
-			})) as { message: string };
+			const result = (await tools.produce_file.execute(
+				programCall(),
+				toolCallOptions("call-wait-paths"),
+			)) as { message: string };
 
 			expect(result.message).not.toContain("/opt/alfyai");
 			expect(result.message).not.toContain("node_modules");
@@ -1954,10 +1926,10 @@ describe("createNormalChatTools", () => {
 				conversationId: "conversation-1",
 				turnId: "turn-1",
 			});
-			const result = (await tools.produce_file.execute(programCall(), {
-				toolCallId: "call-wait-sandbox-paths",
-				messages: [],
-			})) as { message: string };
+			const result = (await tools.produce_file.execute(
+				programCall(),
+				toolCallOptions("call-wait-sandbox-paths"),
+			)) as { message: string };
 
 			expect(result.message).toContain("/app/main.py");
 			expect(result.message).toContain("/output/report.xlsx");
@@ -1999,7 +1971,7 @@ describe("createNormalChatTools", () => {
 
 			const result = await requireTool(tools.run_python).execute(
 				{ code: "print(6 * 7)", purpose: "multiply two numbers" },
-				{ toolCallId: "call-run-python", messages: [] },
+				toolCallOptions("call-run-python"),
 			);
 
 			// collectFiles:false — run_python only ever surfaces stdout/stderr, so
@@ -2058,7 +2030,7 @@ describe("createNormalChatTools", () => {
 
 			const result = await requireTool(tools.run_python).execute(
 				{ code: "1 / 0" },
-				{ toolCallId: "call-run-python-error", messages: [] },
+				toolCallOptions("call-run-python-error"),
 			);
 
 			expect(result).toMatchObject({
@@ -2086,7 +2058,7 @@ describe("createNormalChatTools", () => {
 
 			const result = await requireTool(tools.run_python).execute(
 				{ code: "print('x' * 9000)" },
-				{ toolCallId: "call-run-python-cap", messages: [] },
+				toolCallOptions("call-run-python-cap"),
 			);
 
 			expect(result).toMatchObject({ truncated: true });
@@ -2112,7 +2084,7 @@ describe("createNormalChatTools", () => {
 
 			const result = await requireTool(tools.run_python).execute(
 				{ code: "while True: pass" },
-				{ toolCallId: "call-run-python-timeout", messages: [] },
+				toolCallOptions("call-run-python-timeout"),
 			);
 
 			expect(result).toMatchObject({
@@ -2140,7 +2112,7 @@ describe("createNormalChatTools", () => {
 
 			const result = await requireTool(tools.run_python).execute(
 				{ code: 'print("hi")' },
-				{ toolCallId: "call-run-python-display", messages: [] },
+				toolCallOptions("call-run-python-display"),
 			);
 
 			// What the model reads is exactly what it always was: the copy is beside it.
@@ -2187,7 +2159,7 @@ describe("createNormalChatTools", () => {
 
 			const result = await requireTool(tools.run_python).execute(
 				{ code: "for i in range(20): print('line', i + 1)" },
-				{ toolCallId: "call-run-python-display-long", messages: [] },
+				toolCallOptions("call-run-python-display-long"),
 			);
 
 			expect((result as { stdout: string }).stdout).toBe(stdout);
@@ -2213,7 +2185,7 @@ describe("createNormalChatTools", () => {
 
 			await requireTool(tools.run_python).execute(
 				{ code: "import warnings" },
-				{ toolCallId: "call-run-python-silent", messages: [] },
+				toolCallOptions("call-run-python-silent"),
 			);
 
 			// Only what the program printed is copied, never what it complained of.
@@ -2268,7 +2240,7 @@ describe("createNormalChatTools", () => {
 
 				const result = await requireTool(tools.run_python).execute(
 					{ code: "1 / 0" },
-					{ toolCallId: "call-run-python-reason", messages: [] },
+					toolCallOptions("call-run-python-reason"),
 				);
 
 				expect(JSON.stringify(result)).not.toContain("reasonCode");
@@ -2293,7 +2265,7 @@ describe("createNormalChatTools", () => {
 
 			await requireTool(tools.run_python).execute(
 				{ code: "while True: pass" },
-				{ toolCallId: "call-run-python-tool-timeout", messages: [] },
+				toolCallOptions("call-run-python-tool-timeout"),
 			);
 
 			expect(getToolCalls()[0]?.metadata).toMatchObject({
@@ -2319,7 +2291,7 @@ describe("createNormalChatTools", () => {
 
 			const result = await requireTool(tools.run_python).execute(
 				{ code: "print(1)" },
-				{ toolCallId: "call-run-python-throw", messages: [] },
+				toolCallOptions("call-run-python-throw"),
 			);
 
 			expect(result).toEqual({
@@ -2417,10 +2389,7 @@ describe("createNormalChatTools", () => {
 				objective: "Find the current Vercel AI SDK tool-calling API shape",
 				searchQueries: ["Vercel AI SDK tool API", "ai-sdk tool inputSchema"],
 			},
-			{
-				toolCallId: "call-research",
-				messages: [],
-			},
+			toolCallOptions("call-research"),
 		);
 
 		expect(researchWebViaParallelMock).toHaveBeenCalledWith(
@@ -2571,10 +2540,7 @@ describe("createNormalChatTools", () => {
 			{
 				query: `What price is shown on ${pastedUrl}?`,
 			},
-			{
-				toolCallId: "call-research",
-				messages: [],
-			},
+			toolCallOptions("call-research"),
 		);
 
 		expect(result).toMatchObject({
@@ -2663,7 +2629,7 @@ describe("createNormalChatTools", () => {
 
 			await requireTool(tools.research_web).execute(
 				{ query: "current docs" },
-				{ toolCallId: "call-research-usage", messages: [] },
+				toolCallOptions("call-research-usage"),
 			);
 
 			expect(recordParallelUsageMock).toHaveBeenCalledWith({
@@ -2687,7 +2653,7 @@ describe("createNormalChatTools", () => {
 
 			await requireTool(tools.fetch_url).execute(
 				{ urls: ["https://example.com"] },
-				{ toolCallId: "call-fetch-usage", messages: [] },
+				toolCallOptions("call-fetch-usage"),
 			);
 
 			expect(recordParallelUsageMock).toHaveBeenCalledWith({
@@ -2710,7 +2676,7 @@ describe("createNormalChatTools", () => {
 
 			await requireTool(tools.research_web).execute(
 				{ query: "current docs" },
-				{ toolCallId: "call-research-usage-failed", messages: [] },
+				toolCallOptions("call-research-usage-failed"),
 			);
 
 			expect(recordParallelUsageMock).not.toHaveBeenCalled();
@@ -2796,7 +2762,7 @@ describe("createNormalChatTools", () => {
 
 			const first = await requireTool(tools.research_web).execute(
 				{ query: "current docs" },
-				{ toolCallId: "call-1", messages: [] },
+				toolCallOptions("call-1"),
 			);
 			expect(researchWebViaParallelMock).toHaveBeenCalledTimes(1);
 			expect(recordParallelUsageMock).toHaveBeenCalledTimes(1);
@@ -2804,7 +2770,7 @@ describe("createNormalChatTools", () => {
 
 			const second = await requireTool(tools.research_web).execute(
 				{ query: "current docs" },
-				{ toolCallId: "call-2", messages: [] },
+				toolCallOptions("call-2"),
 			);
 
 			// Still only one underlying Parallel call/usage event — the second
@@ -2831,15 +2797,15 @@ describe("createNormalChatTools", () => {
 
 			await requireTool(toolsA.research_web).execute(
 				{ query: "current docs" },
-				{ toolCallId: "call-1", messages: [] },
+				toolCallOptions("call-1"),
 			);
 			await requireTool(toolsA.research_web).execute(
 				{ query: "a different query" },
-				{ toolCallId: "call-2", messages: [] },
+				toolCallOptions("call-2"),
 			);
 			await requireTool(toolsB.research_web).execute(
 				{ query: "current docs" },
-				{ toolCallId: "call-3", messages: [] },
+				toolCallOptions("call-3"),
 			);
 
 			expect(researchWebViaParallelMock).toHaveBeenCalledTimes(3);
@@ -2859,7 +2825,7 @@ describe("createNormalChatTools", () => {
 
 			const first = await requireTool(tools.fetch_url).execute(
 				{ urls: ["https://example.com"] },
-				{ toolCallId: "call-1", messages: [] },
+				toolCallOptions("call-1"),
 			);
 			expect(fetchUrlViaParallelMock).toHaveBeenCalledTimes(1);
 			expect(recordParallelUsageMock).toHaveBeenCalledTimes(1);
@@ -2867,7 +2833,7 @@ describe("createNormalChatTools", () => {
 
 			const second = await requireTool(tools.fetch_url).execute(
 				{ urls: ["https://example.com"] },
-				{ toolCallId: "call-2", messages: [] },
+				toolCallOptions("call-2"),
 			);
 
 			expect(fetchUrlViaParallelMock).toHaveBeenCalledTimes(1);
@@ -2890,11 +2856,11 @@ describe("createNormalChatTools", () => {
 
 			await requireTool(tools.research_web).execute(
 				{ query: "current docs" },
-				{ toolCallId: "call-1", messages: [] },
+				toolCallOptions("call-1"),
 			);
 			await requireTool(tools.research_web).execute(
 				{ query: "current docs" },
-				{ toolCallId: "call-2", messages: [] },
+				toolCallOptions("call-2"),
 			);
 
 			// The failed first attempt must not have been cached — the retry hits
@@ -2923,11 +2889,11 @@ describe("createNormalChatTools", () => {
 
 			const first = await requireTool(tools.fetch_url).execute(
 				{ urls: ["https://example.com/flaky"] },
-				{ toolCallId: "call-1", messages: [] },
+				toolCallOptions("call-1"),
 			);
 			const second = await requireTool(tools.fetch_url).execute(
 				{ urls: ["https://example.com/flaky"] },
-				{ toolCallId: "call-2", messages: [] },
+				toolCallOptions("call-2"),
 			);
 
 			expect(fetchUrlViaParallelMock).toHaveBeenCalledTimes(2);
@@ -2950,11 +2916,11 @@ describe("createNormalChatTools", () => {
 
 			await requireTool(tools.research_web).execute(
 				{ query: "obscure query" },
-				{ toolCallId: "call-1", messages: [] },
+				toolCallOptions("call-1"),
 			);
 			const second = await requireTool(tools.research_web).execute(
 				{ query: "obscure query" },
-				{ toolCallId: "call-2", messages: [] },
+				toolCallOptions("call-2"),
 			);
 
 			expect(researchWebViaParallelMock).toHaveBeenCalledTimes(2);
@@ -3133,7 +3099,7 @@ describe("createNormalChatTools", () => {
 
 			const result = await requireTool(tools.research_web).execute(
 				{ query: "widget pro specs" },
-				{ toolCallId: "call-readpages-off", messages: [] },
+				toolCallOptions("call-readpages-off"),
 			);
 
 			expect(fetchUrlViaParallelMock).not.toHaveBeenCalled();
@@ -3161,7 +3127,7 @@ describe("createNormalChatTools", () => {
 
 			const result = await requireTool(tools.research_web).execute(
 				{ query: "widget pro specs", readPages: 2 },
-				{ toolCallId: "call-readpages-on", messages: [] },
+				toolCallOptions("call-readpages-on"),
 			);
 
 			expect(fetchUrlViaParallelMock).toHaveBeenCalledTimes(2);
@@ -3221,7 +3187,7 @@ describe("createNormalChatTools", () => {
 
 			const result = await requireTool(tools.research_web).execute(
 				{ query: "widget pro specs", readPages: 2 },
-				{ toolCallId: "call-readpages-partial-fail", messages: [] },
+				toolCallOptions("call-readpages-partial-fail"),
 			);
 
 			expect(result).toMatchObject({
@@ -3246,7 +3212,7 @@ describe("createNormalChatTools", () => {
 
 			await requireTool(tools.research_web).execute(
 				{ query: "widget pro specs", readPages: 2 },
-				{ toolCallId: "call-readpages-cap", messages: [] },
+				toolCallOptions("call-readpages-cap"),
 			);
 
 			const calls = fetchUrlViaParallelMock.mock.calls;
@@ -3282,7 +3248,7 @@ describe("createNormalChatTools", () => {
 
 			await requireTool(tools.research_web).execute(
 				{ query: "widget pro specs", readPages: 1 },
-				{ toolCallId: "call-readpages-usage", messages: [] },
+				toolCallOptions("call-readpages-usage"),
 			);
 
 			expect(recordParallelUsageMock).toHaveBeenCalledWith({
@@ -3405,10 +3371,7 @@ describe("createNormalChatTools", () => {
 			{
 				urls: ["https://ai-sdk.dev/docs/ai-sdk-core/tools-and-tool-calling"],
 			},
-			{
-				toolCallId: "call-fetch",
-				messages: [],
-			},
+			toolCallOptions("call-fetch"),
 		);
 
 		expect(fetchUrlViaParallelMock).toHaveBeenCalledWith(
@@ -3494,7 +3457,7 @@ describe("createNormalChatTools", () => {
 
 		await requireTool(tools.fetch_url).execute(
 			{ urls: ["https://example.com"] },
-			{ toolCallId: "call-fetch-model2", messages: [] },
+			toolCallOptions("call-fetch-model2"),
 		);
 
 		expect(fetchUrlViaParallelMock).toHaveBeenCalledWith(
@@ -3520,7 +3483,7 @@ describe("createNormalChatTools", () => {
 
 		await requireTool(tools.fetch_url).execute(
 			{ urls: ["https://example.com"] },
-			{ toolCallId: "call-fetch-model1", messages: [] },
+			toolCallOptions("call-fetch-model1"),
 		);
 
 		expect(fetchUrlViaParallelMock).toHaveBeenCalledWith(
@@ -3579,7 +3542,7 @@ describe("createNormalChatTools", () => {
 
 		const result = (await requireTool(tools.fetch_url).execute(
 			{ urls: ["https://example.com"] },
-			{ toolCallId: "call-fetch-brief", messages: [] },
+			toolCallOptions("call-fetch-brief"),
 		)) as { answerBriefMarkdown: string };
 
 		// Well beyond the 30k default: the model-aware cap governs, not 30k.
@@ -3602,7 +3565,7 @@ describe("createNormalChatTools", () => {
 		await expect(
 			requireTool(tools.fetch_url).execute(
 				{ urls: ["https://x.com"] },
-				{ toolCallId: "call-fetch-failed", messages: [] },
+				toolCallOptions("call-fetch-failed"),
 			),
 		).resolves.toEqual({
 			success: false,
@@ -3636,11 +3599,9 @@ describe("createNormalChatTools", () => {
 		await expect(
 			requireTool(tools.fetch_url).execute(
 				{ urls: ["https://x.com"] },
-				{
-					toolCallId: "call-fetch-aborted",
-					messages: [],
+				toolCallOptions("call-fetch-aborted", {
 					abortSignal: abortController.signal,
-				},
+				}),
 			),
 		).resolves.toEqual({
 			success: false,
@@ -3724,10 +3685,7 @@ describe("createNormalChatTools", () => {
 				maxSiblings: 1,
 				includeEvidenceCandidates: true,
 			},
-			{
-				toolCallId: "call-memory",
-				messages: [],
-			},
+			toolCallOptions("call-memory"),
 		);
 
 		expect(getMemoryContextMock).toHaveBeenCalledWith({
@@ -3835,10 +3793,7 @@ describe("createNormalChatTools", () => {
 
 		const result = await tools.image_search.execute(
 			{ query: "visual references for pets" },
-			{
-				toolCallId: "call-images",
-				messages: [],
-			},
+			toolCallOptions("call-images"),
 		);
 
 		expect(searchImagesMock).toHaveBeenCalledWith(
@@ -3944,7 +3899,7 @@ describe("createNormalChatTools", () => {
 			turnId: "turn-1",
 		};
 		const set = createNormalChatTools(context);
-		const options = { toolCallId: "search-1", messages: [] };
+		const options = toolCallOptions("search-1");
 		await set.tools.image_search.execute({ query: "cat" }, options);
 		const id = set.getToolCalls()[0]?.candidates?.[0]?.id;
 		if (!id) throw new Error("missing search result");
@@ -3999,7 +3954,7 @@ describe("createNormalChatTools", () => {
 		await expect(
 			requireTool(tools.research_web).execute(
 				{ query: "current docs" },
-				{ toolCallId: "call-research-failed", messages: [] },
+				toolCallOptions("call-research-failed"),
 			),
 		).resolves.toEqual({
 			success: false,
@@ -4008,7 +3963,7 @@ describe("createNormalChatTools", () => {
 		await expect(
 			tools.memory_context.execute(
 				{ mode: "history", query: "old decision" },
-				{ toolCallId: "call-memory-failed", messages: [] },
+				toolCallOptions("call-memory-failed"),
 			),
 		).resolves.toEqual({
 			success: false,
@@ -4017,7 +3972,7 @@ describe("createNormalChatTools", () => {
 		await expect(
 			tools.image_search.execute(
 				{ query: "reference image" },
-				{ toolCallId: "call-image-failed", messages: [] },
+				toolCallOptions("call-image-failed"),
 			),
 		).resolves.toEqual({
 			success: false,
@@ -4077,7 +4032,7 @@ describe("createNormalChatTools", () => {
 		function search(set: ReturnType<typeof imageTools>) {
 			return set.tools.image_search.execute(
 				{ query: "reference image" },
-				{ toolCallId: "call-image", messages: [] },
+				toolCallOptions("call-image"),
 			);
 		}
 
@@ -4186,15 +4141,15 @@ describe("createNormalChatTools", () => {
 
 		const research = await requireTool(tools.research_web).execute(
 			{ query: "current docs" },
-			{ toolCallId: "call-research-failed", messages: [] },
+			toolCallOptions("call-research-failed"),
 		);
 		const memory = await tools.memory_context.execute(
 			{ mode: "history", query: "old decision" },
-			{ toolCallId: "call-memory-failed", messages: [] },
+			toolCallOptions("call-memory-failed"),
 		);
 		const images = await tools.image_search.execute(
 			{ query: "reference image" },
-			{ toolCallId: "call-image-failed", messages: [] },
+			toolCallOptions("call-image-failed"),
 		);
 
 		// A search, a memory read and a picture search change nothing when they run
@@ -4218,7 +4173,7 @@ describe("createNormalChatTools", () => {
 
 			const resultPromise = requireTool(tools.research_web).execute(
 				{ query: "slow current docs" },
-				{ toolCallId: "call-research-timeout", messages: [] },
+				toolCallOptions("call-research-timeout"),
 			);
 
 			await vi.advanceTimersByTimeAsync(60_000);
@@ -4263,7 +4218,7 @@ describe("createNormalChatTools", () => {
 
 			const resultPromise = requireTool(tools.research_web).execute(
 				{ query: "slow current docs" },
-				{ toolCallId: "call-research-timeout", messages: [] },
+				toolCallOptions("call-research-timeout"),
 			);
 			await vi.advanceTimersByTimeAsync(60_000);
 
@@ -4289,11 +4244,9 @@ describe("createNormalChatTools", () => {
 		await expect(
 			requireTool(tools.research_web).execute(
 				{ query: "cancelled current docs" },
-				{
-					toolCallId: "call-research-aborted",
-					messages: [],
+				toolCallOptions("call-research-aborted", {
 					abortSignal: abortController.signal,
-				},
+				}),
 			),
 		).resolves.toEqual({
 			success: false,
@@ -4355,13 +4308,10 @@ describe("createNormalChatTools", () => {
 			const tool = tools[name] as unknown as {
 				execute: (
 					input: unknown,
-					options: { toolCallId: string; messages: never[] },
+					options: ToolExecutionOptions<unknown>,
 				) => Promise<{ success: boolean; message: string }>;
 			};
-			const result = await tool.execute(input, {
-				toolCallId: `call-${name}`,
-				messages: [],
-			});
+			const result = await tool.execute(input, toolCallOptions(`call-${name}`));
 
 			expect(result.success).toBe(false);
 			// The code is beside the payload, never in it.
@@ -4405,7 +4355,7 @@ describe("createNormalChatTools", () => {
 			});
 			const result = await tools.files?.execute?.(
 				{ action: "read", path: "/Documents/taxes.txt" },
-				{ toolCallId: "call-files-withheld", messages: [] },
+				toolCallOptions("call-files-withheld"),
 			);
 
 			expect(result).toMatchObject({ success: true });
@@ -4488,7 +4438,7 @@ describe("createNormalChatTools", () => {
 			const { tools, getToolCalls } = createToolsWithFiles();
 			const result = await tools.files?.execute?.(
 				{ action: "search", query: "report" },
-				{ toolCallId: "call-files-search", messages: [] },
+				toolCallOptions("call-files-search"),
 			);
 
 			expect(result).toMatchObject({
@@ -4529,7 +4479,7 @@ describe("createNormalChatTools", () => {
 			const { tools, getToolCalls } = createToolsWithFiles();
 			const result = await tools.files?.execute?.(
 				{ action: "search", query: "report" },
-				{ toolCallId: "call-files-none", messages: [] },
+				toolCallOptions("call-files-none"),
 			);
 
 			expect(result).toMatchObject({ success: false });
@@ -4560,7 +4510,7 @@ describe("createNormalChatTools", () => {
 			const { tools } = createToolsWithFiles();
 			const result = await tools.files?.execute?.(
 				{ action: "search", query: "report" },
-				{ toolCallId: "call-files-ambiguous", messages: [] },
+				toolCallOptions("call-files-ambiguous"),
 			);
 
 			expect((result as { message: string }).message).toContain(
@@ -4655,7 +4605,7 @@ describe("createNormalChatTools", () => {
 			const { tools, getToolCalls } = createToolsWithCalendar();
 			const result = await tools.calendar?.execute?.(
 				{ action: "list_events" },
-				{ toolCallId: "call-calendar-list", messages: [] },
+				toolCallOptions("call-calendar-list"),
 			);
 
 			expect(result).toMatchObject({
@@ -4688,7 +4638,7 @@ describe("createNormalChatTools", () => {
 			const { tools, getToolCalls } = createToolsWithCalendar();
 			const result = await tools.calendar?.execute?.(
 				{ action: "list_events" },
-				{ toolCallId: "call-calendar-none", messages: [] },
+				toolCallOptions("call-calendar-none"),
 			);
 
 			expect(result).toMatchObject({ success: false });
@@ -4715,7 +4665,7 @@ describe("createNormalChatTools", () => {
 			const { tools } = createToolsWithCalendar();
 			const result = await tools.calendar?.execute?.(
 				{ action: "list_events" },
-				{ toolCallId: "call-calendar-ambiguous", messages: [] },
+				toolCallOptions("call-calendar-ambiguous"),
 			);
 
 			expect((result as { message: string }).message).toContain(
@@ -4733,7 +4683,7 @@ describe("createNormalChatTools", () => {
 			const { tools } = createToolsWithCalendar();
 			const result = await tools.calendar?.execute?.(
 				{ action: "check_availability" },
-				{ toolCallId: "call-calendar-freebusy", messages: [] },
+				toolCallOptions("call-calendar-freebusy"),
 			);
 
 			expect(result).toMatchObject({
@@ -4833,7 +4783,7 @@ describe("createNormalChatTools", () => {
 			const { tools, getToolCalls } = createToolsWithPhotos();
 			const result = await tools.photos?.execute?.(
 				{ action: "search", query: "beach" },
-				{ toolCallId: "call-photos-search", messages: [] },
+				toolCallOptions("call-photos-search"),
 			);
 
 			expect(result).toMatchObject({
@@ -4861,7 +4811,7 @@ describe("createNormalChatTools", () => {
 			const { tools, getToolCalls } = createToolsWithPhotos();
 			const result = await tools.photos?.execute?.(
 				{ action: "search", query: "beach" },
-				{ toolCallId: "call-photos-none", messages: [] },
+				toolCallOptions("call-photos-none"),
 			);
 
 			expect(result).toMatchObject({ success: false });
@@ -4888,7 +4838,7 @@ describe("createNormalChatTools", () => {
 			const { tools } = createToolsWithPhotos();
 			const result = await tools.photos?.execute?.(
 				{ action: "search", query: "beach" },
-				{ toolCallId: "call-photos-ambiguous", messages: [] },
+				toolCallOptions("call-photos-ambiguous"),
 			);
 
 			expect((result as { message: string }).message).toContain(
@@ -4941,7 +4891,7 @@ describe("createNormalChatTools", () => {
 			});
 			const result = await tools.location?.execute?.(
 				{ action: "last" },
-				{ toolCallId: "call-location-none", messages: [] },
+				toolCallOptions("call-location-none"),
 			);
 
 			expect(result).toMatchObject({ success: false });
@@ -5020,7 +4970,7 @@ describe("createNormalChatTools", () => {
 			const { tools, getToolCalls } = createToolsWithContacts();
 			const result = await tools.contacts?.execute?.(
 				{ action: "lookup", query: "Zsombor" },
-				{ toolCallId: "call-contacts-lookup", messages: [] },
+				toolCallOptions("call-contacts-lookup"),
 			);
 
 			expect(result).toMatchObject({
@@ -5049,7 +4999,7 @@ describe("createNormalChatTools", () => {
 			const { tools, getToolCalls } = createToolsWithContacts();
 			const result = await tools.contacts?.execute?.(
 				{ action: "lookup", query: "Zsombor" },
-				{ toolCallId: "call-contacts-none", messages: [] },
+				toolCallOptions("call-contacts-none"),
 			);
 
 			expect(result).toMatchObject({ success: false });
@@ -5088,7 +5038,7 @@ describe("createNormalChatTools", () => {
 			const { tools } = createToolsWithContacts();
 			const result = await tools.contacts?.execute?.(
 				{ action: "lookup", query: "Zsombor" },
-				{ toolCallId: "call-contacts-ambiguous", messages: [] },
+				toolCallOptions("call-contacts-ambiguous"),
 			);
 
 			expect((result as { message: string }).message).toContain(
@@ -5185,7 +5135,7 @@ describe("createNormalChatTools", () => {
 			const { tools, getToolCalls } = createToolsWithRepos();
 			const result = await tools.repos?.execute?.(
 				{ action: "list_repos" },
-				{ toolCallId: "call-repos-list", messages: [] },
+				toolCallOptions("call-repos-list"),
 			);
 
 			expect(result).toMatchObject({
@@ -5212,7 +5162,7 @@ describe("createNormalChatTools", () => {
 			const { tools, getToolCalls } = createToolsWithRepos();
 			const result = await tools.repos?.execute?.(
 				{ action: "list_repos" },
-				{ toolCallId: "call-repos-none", messages: [] },
+				toolCallOptions("call-repos-none"),
 			);
 
 			expect(result).toMatchObject({ success: false });
@@ -5239,7 +5189,7 @@ describe("createNormalChatTools", () => {
 			const { tools } = createToolsWithRepos();
 			const result = await tools.repos?.execute?.(
 				{ action: "list_repos" },
-				{ toolCallId: "call-repos-ambiguous", messages: [] },
+				toolCallOptions("call-repos-ambiguous"),
 			);
 
 			expect((result as { message: string }).message).toContain(
@@ -5390,7 +5340,7 @@ describe("createNormalChatTools", () => {
 				turnId: "turn-1",
 			});
 
-			const description = tools.image_search.description ?? "";
+			const description = (tools.image_search.description ?? "") as string;
 			expect(description).toContain("![alt text](url)");
 			expect(description).toContain("invisible");
 			// Guards against the description regressing back to the ~6-word
@@ -5477,7 +5427,7 @@ describe("createNormalChatTools — artifact tools (Feature 2, Slice 5a)", () =>
 			]) {
 				await artifactTools({ requestText }).tools.create_artifact.execute?.(
 					{ artifactType: "document", title: "Quiz", body: "content" },
-					{ toolCallId: "call-1", messages: [] },
+					toolCallOptions("call-1"),
 				);
 			}
 
@@ -5492,7 +5442,7 @@ describe("createNormalChatTools — artifact tools (Feature 2, Slice 5a)", () =>
 
 			await artifactTools().tools.create_artifact.execute?.(
 				{ artifactType: "document", title: "Plan", body: "content" },
-				{ toolCallId: "call-1", messages: [] },
+				toolCallOptions("call-1"),
 			);
 
 			expect(received).toEqual([undefined]);
@@ -5569,7 +5519,7 @@ describe("createNormalChatTools — artifact tools (Feature 2, Slice 5a)", () =>
 					artifactId,
 					ops: [{ op: "highlight", ids: ["note-1"] }],
 				},
-				{ toolCallId: "call-1", messages: [] },
+				toolCallOptions("call-1"),
 			);
 
 			expect(seen).toHaveLength(1);
@@ -5602,7 +5552,7 @@ describe("createNormalChatTools — artifact tools (Feature 2, Slice 5a)", () =>
 
 		const result = (await tools.create_artifact.execute?.(
 			{ artifactType: "document", title: "x".repeat(201), body: "b" },
-			{ toolCallId: "call-1", messages: [] },
+			toolCallOptions("call-1"),
 		)) as { success: boolean; error?: string };
 
 		expect(result.success).toBe(false);
@@ -5613,7 +5563,7 @@ describe("createNormalChatTools — artifact tools (Feature 2, Slice 5a)", () =>
 
 		const result = (await tools.create_artifact.execute?.(
 			{ artifactType: "document", title: "Plan", body: "" },
-			{ toolCallId: "call-1", messages: [] },
+			toolCallOptions("call-1"),
 		)) as { success: boolean };
 
 		expect(result.success).toBe(false);
@@ -5624,7 +5574,7 @@ describe("createNormalChatTools — artifact tools (Feature 2, Slice 5a)", () =>
 
 		await tools.create_artifact.execute?.(
 			{ artifactType: "document", title: "Plan", body: "content" },
-			{ toolCallId: "call-1", messages: [] },
+			toolCallOptions("call-1"),
 		);
 
 		const [entry] = getToolCalls();
@@ -5644,7 +5594,7 @@ describe("createNormalChatTools — artifact tools (Feature 2, Slice 5a)", () =>
 
 		const result = (await tools.read_artifact.execute?.(
 			{ artifactId: "unseeded-id" },
-			{ toolCallId: "call-1", messages: [] },
+			toolCallOptions("call-1"),
 		)) as { success: boolean };
 
 		expect(result.success).toBe(false);
@@ -5655,7 +5605,7 @@ describe("createNormalChatTools — artifact tools (Feature 2, Slice 5a)", () =>
 
 		const result = (await tools.edit_artifact.execute?.(
 			{ artifactId: "unseeded-id" },
-			{ toolCallId: "call-1", messages: [] },
+			toolCallOptions("call-1"),
 		)) as { success: boolean };
 
 		expect(result.success).toBe(false);
@@ -5666,7 +5616,7 @@ describe("createNormalChatTools — artifact tools (Feature 2, Slice 5a)", () =>
 
 		const result = (await tools.edit_artifact.execute?.(
 			{ artifactId: "unseeded-id", patches: [{}], ops: [{}] },
-			{ toolCallId: "call-1", messages: [] },
+			toolCallOptions("call-1"),
 		)) as { success: boolean };
 
 		expect(result.success).toBe(false);
@@ -5680,7 +5630,7 @@ describe("createNormalChatTools — artifact tools (Feature 2, Slice 5a)", () =>
 				artifactId: "unseeded-id",
 				ops: Array.from({ length: 41 }, () => ({})),
 			},
-			{ toolCallId: "call-1", messages: [] },
+			toolCallOptions("call-1"),
 		)) as { success: boolean; error?: string };
 
 		// The cap lives on the EXECUTED schema, so a batch over it never even
@@ -5725,7 +5675,7 @@ describe("createNormalChatTools — artifact tools (Feature 2, Slice 5a)", () =>
 
 				await tools.create_artifact.execute?.(
 					{ artifactType: "document", title: "Slow", body: "content" },
-					{ toolCallId: "call-1", messages: [] },
+					toolCallOptions("call-1"),
 				);
 
 				expect(observedAborted).toBe(true);
@@ -5754,7 +5704,7 @@ describe("createNormalChatTools — artifact tools (Feature 2, Slice 5a)", () =>
 
 			const pending = tools.create_artifact.execute?.(
 				{ artifactType: "document", title: "Slow", body: "content" },
-				{ toolCallId: "call-1", messages: [], abortSignal: controller.signal },
+				toolCallOptions("call-1", { abortSignal: controller.signal }),
 			);
 			controller.abort();
 			await pending;
@@ -5776,13 +5726,13 @@ describe("createNormalChatTools — artifact tools (Feature 2, Slice 5a)", () =>
 			for (let i = 1; i <= MAX_CREATE_ARTIFACT_CALLS_PER_TURN; i += 1) {
 				await tools.create_artifact.execute?.(
 					{ artifactType: "document", title: `Plan ${i}`, body: "content" },
-					{ toolCallId: `call-${i}`, messages: [] },
+					toolCallOptions(`call-${i}`),
 				);
 			}
 
 			const over = await tools.create_artifact.execute?.(
 				{ artifactType: "document", title: "One too many", body: "content" },
-				{ toolCallId: "call-over", messages: [] },
+				toolCallOptions("call-over"),
 			);
 
 			expect(over).toMatchObject({ success: false });
@@ -5808,7 +5758,7 @@ describe("createNormalChatTools — artifact tools (Feature 2, Slice 5a)", () =>
 
 			const result = await tools.create_artifact.execute?.(
 				{ artifactType: "document", title: "x".repeat(201), body: "b" },
-				{ toolCallId: "call-bad-create", messages: [] },
+				toolCallOptions("call-bad-create"),
 			);
 
 			expect(result).toEqual({ success: false, error: expect.any(String) });
@@ -5845,14 +5795,14 @@ describe("createNormalChatTools — artifact tools (Feature 2, Slice 5a)", () =>
 
 			const create = await tools.create_artifact.execute?.(
 				{ artifactType: "document", title: "x".repeat(201), body: "b" },
-				{ toolCallId: "call-bad-create-fact", messages: [] },
+				toolCallOptions("call-bad-create-fact"),
 			);
 			const edit = await tools.edit_artifact.execute?.(
 				{
 					artifactId: "unseeded-id",
 					ops: Array.from({ length: 41 }, () => ({})),
 				},
-				{ toolCallId: "call-bad-edit-fact", messages: [] },
+				toolCallOptions("call-bad-edit-fact"),
 			);
 
 			expect(create).toEqual({ success: false, error: expect.any(String) });
@@ -5873,7 +5823,7 @@ describe("createNormalChatTools — artifact tools (Feature 2, Slice 5a)", () =>
 					artifactId: "unseeded-id",
 					ops: Array.from({ length: 41 }, () => ({})),
 				},
-				{ toolCallId: "call-bad-edit", messages: [] },
+				toolCallOptions("call-bad-edit"),
 			);
 
 			expect(result).toEqual({ success: false, error: expect.any(String) });
@@ -5899,7 +5849,7 @@ describe("createNormalChatTools — artifact tools (Feature 2, Slice 5a)", () =>
 
 			const result = await tools.edit_artifact.execute?.(
 				{ artifactId: "unseeded-id", patches: [{}], ops: [{}] },
-				{ toolCallId: "call-both", messages: [] },
+				toolCallOptions("call-both"),
 			);
 
 			expect(result).toEqual({
@@ -5931,7 +5881,7 @@ describe("createNormalChatTools — artifact tools (Feature 2, Slice 5a)", () =>
 			for (let i = 1; i <= MAX_CREATE_ARTIFACT_CALLS_PER_TURN; i += 1) {
 				const result = (await tools.create_artifact.execute?.(
 					{ artifactType: "document", title: `Plan ${i}`, body: "content" },
-					{ toolCallId: `call-${i}`, messages: [] },
+					toolCallOptions(`call-${i}`),
 				)) as { success: boolean };
 				expect(result.success).toBe(true);
 			}
@@ -5939,7 +5889,7 @@ describe("createNormalChatTools — artifact tools (Feature 2, Slice 5a)", () =>
 
 			const overLimit = (await tools.create_artifact.execute?.(
 				{ artifactType: "document", title: "One too many", body: "content" },
-				{ toolCallId: "call-over", messages: [] },
+				toolCallOptions("call-over"),
 			)) as { success: boolean; error?: string };
 
 			expect(overLimit.success).toBe(false);
@@ -5958,7 +5908,7 @@ describe("createNormalChatTools — artifact tools (Feature 2, Slice 5a)", () =>
 			for (let i = 1; i <= MAX_CREATE_ARTIFACT_CALLS_PER_TURN; i += 1) {
 				await firstTurn.tools.create_artifact.execute?.(
 					{ artifactType: "document", title: `Plan ${i}`, body: "content" },
-					{ toolCallId: `call-${i}`, messages: [] },
+					toolCallOptions(`call-${i}`),
 				);
 			}
 
@@ -5967,7 +5917,7 @@ describe("createNormalChatTools — artifact tools (Feature 2, Slice 5a)", () =>
 			const secondTurn = artifactTools();
 			const result = (await secondTurn.tools.create_artifact.execute?.(
 				{ artifactType: "document", title: "Fresh turn", body: "content" },
-				{ toolCallId: "call-fresh", messages: [] },
+				toolCallOptions("call-fresh"),
 			)) as { success: boolean };
 
 			expect(result.success).toBe(true);
@@ -6175,7 +6125,7 @@ describe("edit_artifact tells the model how an App is changed (F2, ruling 77)", 
 		// candidates, never "send patches or ops".
 		const result = (await tools.edit_artifact.execute?.(
 			{ artifactId: "missing", instruction: "Add a Reset button." },
-			{ toolCallId: "call-1", messages: [] },
+			toolCallOptions("call-1"),
 		)) as { success: boolean; error?: string };
 		expect(result.success).toBe(false);
 		expect(result.error).not.toMatch(/patches|ops/i);
@@ -6965,7 +6915,7 @@ describe("read_generated_file tool — what a call records it read", () => {
 		const execute = (toolCallId: string) =>
 			tools.read_generated_file.execute(
 				{ filename: "Wien itinerary.pdf" },
-				{ toolCallId, messages: [] },
+				toolCallOptions(toolCallId),
 			);
 		return { execute, getToolCalls };
 	}
@@ -7034,7 +6984,7 @@ describe("read_generated_file tool — what a call records it read", () => {
 
 		const result = await tools.read_generated_file.execute(
 			{ filename: "Wien itinerary.pdf" },
-			{ toolCallId: "call-error", messages: [] },
+			toolCallOptions("call-error"),
 		);
 
 		expect(recorder.getExecutionCertainty?.(result)).toBe("failed");
@@ -7136,7 +7086,7 @@ describe("read_generated_file tool — what a call records it read", () => {
 			// An empty `query` is the kind of input the schema turns down.
 			const payload = await tools.read_generated_file.execute(
 				{ query: "" } as never,
-				{ toolCallId: "call-bad-input", messages: [] },
+				toolCallOptions("call-bad-input"),
 			);
 
 			// The model still gets the one-line schema message, as before.
@@ -7181,7 +7131,7 @@ describe("read_generated_file tool — what a call records it read", () => {
 
 			const payload = await tools.read_generated_file.execute(
 				{ query: "" } as never,
-				{ toolCallId: "call-bad-input-fact", messages: [] },
+				toolCallOptions("call-bad-input-fact"),
 			);
 
 			expect(payload).toEqual({ found: false, error: expect.any(String) });
@@ -7263,7 +7213,7 @@ describe("memory_context tool — what a call records it read", () => {
 				historyConversationId: "trip-notes",
 				includeAttachments: true,
 			},
-			{ toolCallId: "call-memory", messages: [] },
+			toolCallOptions("call-memory"),
 		);
 		return { payload, entry: getToolCalls()[0] };
 	}
@@ -7398,11 +7348,10 @@ describe("memory_context names what happened", () => {
 					}
 				: {}),
 		});
-		const payload = await tools.memory_context.execute(input, {
-			toolCallId: "call-memory",
-			messages: [],
-			abortSignal: options.abortSignal,
-		});
+		const payload = await tools.memory_context.execute(
+			input,
+			toolCallOptions("call-memory", { abortSignal: options.abortSignal }),
+		);
 		return { payload, entry: getToolCalls()[0] };
 	}
 
@@ -7707,7 +7656,7 @@ describe("map_route tool names why a call did not work", () => {
 				origin: "Atlantis",
 				destination: { lat: 48.85, lng: 2.35 },
 			},
-			{ toolCallId: "call-route-place", messages: [] },
+			toolCallOptions("call-route-place"),
 		);
 
 		expect(result).toMatchObject({
@@ -7733,7 +7682,7 @@ describe("map_route tool names why a call did not work", () => {
 
 		const result = await requireTool(tools.map_route).execute(
 			{ action: "geocode", query: "Berlin" },
-			{ toolCallId: "call-route-geocoder-off", messages: [] },
+			toolCallOptions("call-route-geocoder-off"),
 		);
 
 		expect(result).toMatchObject({ success: false });
@@ -7749,7 +7698,7 @@ describe("map_route tool names why a call did not work", () => {
 
 		await requireTool(tools.map_route).execute(
 			{ action: "route", origin: { lat: 1, lng: 2 } },
-			{ toolCallId: "call-route-missing", messages: [] },
+			toolCallOptions("call-route-missing"),
 		);
 
 		expect(getToolCalls()[0]?.metadata).toMatchObject({
@@ -7769,7 +7718,7 @@ describe("map_route tool names why a call did not work", () => {
 
 		const result = await requireTool(tools.map_route).execute(
 			{ action: "geocode", query: "Berlin" },
-			{ toolCallId: "call-route-threw", messages: [] },
+			toolCallOptions("call-route-threw"),
 		);
 
 		expect(result).toMatchObject({ success: false });
@@ -7812,7 +7761,7 @@ describe("use_skill tool", () => {
 
 			const result = await tools.use_skill.execute(
 				{ name: "Plan Critic" },
-				{ toolCallId: "tool-call-skill-reason", messages: [] },
+				toolCallOptions("tool-call-skill-reason"),
 			);
 
 			expect(result).toEqual({ found: false, error });
@@ -7844,7 +7793,7 @@ describe("use_skill tool", () => {
 
 		await tools.use_skill.execute(
 			{ name: "Plan Critic" },
-			{ toolCallId: "tool-call-skill-ok", messages: [] },
+			toolCallOptions("tool-call-skill-ok"),
 		);
 
 		expect(getToolCalls()[0]?.metadata).not.toHaveProperty("reasonCode");
@@ -7881,7 +7830,7 @@ describe("use_skill tool", () => {
 
 		const result = await tools.use_skill.execute(
 			{ name: "  Plan Critic  " },
-			{ toolCallId: "tool-call-skill-1", messages: [] },
+			toolCallOptions("tool-call-skill-1"),
 		);
 
 		expect(resolveSkillInstructionsForUseMock).toHaveBeenCalledWith({
@@ -7919,7 +7868,7 @@ describe("use_skill tool", () => {
 
 		const result = await tools.use_skill.execute(
 			{ name: "Nonexistent" },
-			{ toolCallId: "tool-call-skill-2", messages: [] },
+			toolCallOptions("tool-call-skill-2"),
 		);
 
 		// Null fields are compacted out of the model payload, so the model gets
@@ -7950,7 +7899,7 @@ describe("suggest_instruction tool", () => {
 
 		const result = await tools.suggest_instruction.execute(
 			{ text: "Only suggest trains, no flights." },
-			{ toolCallId: "tool-call-suggest-1", messages: [] },
+			toolCallOptions("tool-call-suggest-1"),
 		);
 
 		// What the model is told: the offer was taken, and nothing is saved
@@ -7984,7 +7933,7 @@ describe("suggest_instruction tool", () => {
 
 		const result = await tools.suggest_instruction.execute(
 			{ text: "Never mention prices.", scope: "project" },
-			{ toolCallId: "tool-call-suggest-2", messages: [] },
+			toolCallOptions("tool-call-suggest-2"),
 		);
 
 		// A scope the conversation cannot support is corrected, not refused:
@@ -8012,7 +7961,7 @@ describe("suggest_instruction tool", () => {
 
 		const result = await tools.suggest_instruction.execute(
 			{ text: "Only suggest trains.", scope: "project" },
-			{ toolCallId: "tool-call-suggest-3", messages: [] },
+			toolCallOptions("tool-call-suggest-3"),
 		);
 
 		expect(result).toMatchObject({ ok: true, offered: true, scope: "project" });
@@ -8028,11 +7977,11 @@ describe("suggest_instruction tool", () => {
 
 		await tools.suggest_instruction.execute(
 			{ text: "Always cite sources." },
-			{ toolCallId: "tool-call-suggest-4", messages: [] },
+			toolCallOptions("tool-call-suggest-4"),
 		);
 		const second = await tools.suggest_instruction.execute(
 			{ text: "Never use bullet points." },
-			{ toolCallId: "tool-call-suggest-5", messages: [] },
+			toolCallOptions("tool-call-suggest-5"),
 		);
 
 		expect(second).toMatchObject({
@@ -8060,7 +8009,7 @@ describe("suggest_instruction tool", () => {
 
 		const refused = await tools.suggest_instruction.execute(
 			{ text: overLimit },
-			{ toolCallId: "tool-call-suggest-6", messages: [] },
+			toolCallOptions("tool-call-suggest-6"),
 		);
 
 		expect(refused).toMatchObject({
@@ -8074,7 +8023,7 @@ describe("suggest_instruction tool", () => {
 		// there to be made, in words that fit.
 		const offered = await tools.suggest_instruction.execute(
 			{ text: "Be brief." },
-			{ toolCallId: "tool-call-suggest-7", messages: [] },
+			toolCallOptions("tool-call-suggest-7"),
 		);
 		expect(offered).toMatchObject({ ok: true, offered: true });
 	});
@@ -8084,7 +8033,7 @@ describe("suggest_instruction tool", () => {
 
 		const refused = await tools.suggest_instruction.execute(
 			{ text: "   " },
-			{ toolCallId: "tool-call-suggest-8", messages: [] },
+			toolCallOptions("tool-call-suggest-8"),
 		);
 
 		// `validateInstructionInput` reads blank text as "clear the
@@ -8103,7 +8052,7 @@ describe("suggest_instruction tool", () => {
 
 		await tools.suggest_instruction.execute(
 			{ text: "  Always answer in Hungarian.  " },
-			{ toolCallId: "tool-call-suggest-9", messages: [] },
+			toolCallOptions("tool-call-suggest-9"),
 		);
 
 		expect(getToolCalls()[0]?.instructionSuggestion).toMatchObject({
@@ -8114,10 +8063,7 @@ describe("suggest_instruction tool", () => {
 	it("names each refusal on the entry with the reason the model was told, and an offer with nothing", async () => {
 		const { tools, getToolCalls } = buildTools();
 		const call = (text: string, id: string) =>
-			tools.suggest_instruction.execute(
-				{ text },
-				{ toolCallId: id, messages: [] },
-			);
+			tools.suggest_instruction.execute({ text }, toolCallOptions(id));
 
 		const empty = await call("   ", "tool-call-suggest-r1");
 		const tooLong = await call(
@@ -8158,7 +8104,7 @@ describe("suggest_instruction tool", () => {
 
 		const result = await tools.suggest_instruction.execute(
 			{ text: "Only suggest trains.", scope: "project" },
-			{ toolCallId: "tool-call-suggest-r5", messages: [] },
+			toolCallOptions("tool-call-suggest-r5"),
 		);
 
 		expect(result).toMatchObject({
@@ -8234,7 +8180,7 @@ describe("ask_user tool registration", () => {
 
 		const result = await tools.ask_user.execute(
 			{ questions: card },
-			{ toolCallId: "tool-call-ask-1", messages: [] },
+			toolCallOptions("tool-call-ask-1"),
 		);
 
 		expect(result).toMatchObject({ status: "not_available" });
@@ -8250,7 +8196,7 @@ describe("ask_user tool registration", () => {
 
 		const result = await tools.ask_user.execute(
 			{ questions: card },
-			{ toolCallId: "tool-call-ask-2", messages: [] },
+			toolCallOptions("tool-call-ask-2"),
 		);
 
 		expect(result).toMatchObject({ status: "waiting_for_user" });

@@ -86,7 +86,7 @@ async function nameConversation({
 	);
 	console.info("[TITLE_GENERATE] Title generated", {
 		conversationId,
-		titlePreview: title.slice(0, 80),
+		titleLength: title.length,
 	});
 	if (isUntitledConversationTitle(title)) return null;
 
