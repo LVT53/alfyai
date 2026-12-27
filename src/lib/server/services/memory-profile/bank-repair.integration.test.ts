@@ -1794,7 +1794,7 @@ describe("what an administrator sees and does", () => {
 		expect((await seen(f)).state).toBe("healthy");
 	});
 
-	it("takes up one of two sent chats, says the other follows by itself, and it does", async () => {
+	it("takes up one of three sent chats, says the others need nobody now, and they do not", async () => {
 		const f = await setup();
 		const chats = [
 			await f.say("kayak is green", "2026-12-01T10:00:00Z"),
@@ -1809,7 +1809,7 @@ describe("what an administrator sees and does", () => {
 		const answer = await press("retry");
 		expect(answer).toMatchObject({
 			affected: 1,
-			later: { byThemselves: 1, needRetry: 1 },
+			later: { byThemselves: 2, needRetry: 0 },
 		});
 		await f.pass(12);
 		expect(accepted(f, chats[0], chats[2])).toEqual(["accepted", "accepted"]);

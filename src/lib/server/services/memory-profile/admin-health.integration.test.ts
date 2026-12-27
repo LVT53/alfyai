@@ -1074,8 +1074,9 @@ describe("what the actions do", () => {
 				setAside: add(failedChat({ sent: false, resent: true })),
 				refusedEdit: add({ status: "failed", code: "memory_edit_rejected" }),
 			},
-			byThemselves: { nextSent: add(failedChat({ said: 5 })) },
-			needRetry: {
+			// Self-repair sends them again, or sets them aside: nobody is needed.
+			byThemselves: {
+				nextSent: add(failedChat({ said: 5 })),
 				alreadyTried: add(failedChat({ repairTry: 1 })),
 				// Behind the project bank's note.
 				refused: add(
@@ -1084,6 +1085,8 @@ describe("what the actions do", () => {
 						code: "memory_dependency_check_rejected",
 					}),
 				),
+			},
+			needRetry: {
 				// Behind the half-done Edit.
 				refusedUnsent: add(
 					failedChat({ sent: false, code: "memory_dependency_check_rejected" }),
@@ -1134,6 +1137,9 @@ describe("what the actions do", () => {
 			},
 		});
 		expect(actions.retry).toBe(taken.length);
+		// One truth: what follows by itself is not among the failed.
+		const counts = answer.detail.account.counts;
+		expect(counts.repairing).toBe(Object.keys(jobs.byThemselves).length);
 		for (const id of taken)
 			expect(jobRows().find((row) => row.id === id)).toMatchObject({
 				status: "queued",
@@ -1161,7 +1167,7 @@ describe("what the actions do", () => {
 			const planned = new Set(outlook.retry.map(({ jobId }) => jobId));
 			// Only for want of its turn: the verdict of the job alone allows it,
 			// or says that an Edit comes first.
-			const later = new Set([...outlook.following, ...outlook.remaining]);
+			const later = new Set(outlook.left);
 			const behindEdit = new Set<string>();
 			for (const { id } of jobRows()) {
 				const ask = { userId: h.userId, jobId: id };
@@ -1177,6 +1183,10 @@ describe("what the actions do", () => {
 				).toBe(planned.has(id) || later.has(id));
 			}
 			expect(behindEdit).toEqual(new Set([jobs.needRetry.refusedUnsent]));
+			// What a look says beforehand is what the Retry says afterwards.
+			expect(new Set(outlook.following())).toEqual(
+				new Set(Object.values(jobs.byThemselves)),
+			);
 		});
 	});
 

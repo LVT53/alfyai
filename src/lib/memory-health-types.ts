@@ -222,7 +222,7 @@ export interface MemoryHealthActionResponse {
 	 * there is nothing to say.
 	 */
 	later?: {
-		/** They follow by themselves, one after the other. */
+		/** They go on by themselves: sent again in turn, or left out. */
 		byThemselves: number;
 		/** They need another Retry once the ones before them are through. */
 		needRetry: number;

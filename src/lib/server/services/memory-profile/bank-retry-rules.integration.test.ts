@@ -107,7 +107,7 @@ describe("Retry around an Edit that ended half done", () => {
 		f.answers("agrees");
 		expect(await f.press()).toEqual({
 			affected: 1,
-			later: { byThemselves: 0, needRetry: 1 },
+			later: { byThemselves: 1, needRetry: 0 },
 		});
 		expect(f.blockers()).toEqual([]);
 		expect(chat.job()?.status).toBe("failed");
