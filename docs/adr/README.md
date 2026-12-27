@@ -71,5 +71,7 @@ files in this directory (numbers `0007` and `0014` are intentionally absent).
 | [0066](0066-artifacts-are-a-family-of-five-types.md) | Artifacts are a family of five types behind one card and one panel |
 | [0067](0067-alfy-works-on-your-computers-through-an-outbound-agent.md) | Alfy works on your own computers through an outbound agent (alfy-remote), one checker and an OS-sandbox floor |
 | [0068](0068-model-output-never-picks-an-address-fetched-without-a-click.md) | Model output never picks an address the browser or the server fetches without a click |
+| [0069](0069-background-work-runs-on-one-job-engine.md) | Background work runs on one job engine |
 | [0070](0070-read-aloud-runs-beside-the-model.md) | Read aloud runs on a speech service beside the model, and AlfyAI's server is its only reader |
 | [0071](0071-native-memory-with-small-app-owned-control-boundaries.md) | Native Memory with small app-owned control boundaries |
+| [0072](0072-ai-sdk-7-runs-under-the-apps-own-completion-engine.md) | AI SDK 7.1 runs under the app's own completion engine |
