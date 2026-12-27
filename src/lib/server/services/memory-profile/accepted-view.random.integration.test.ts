@@ -55,6 +55,8 @@ interface MadeEdit {
 	asked: number;
 	/** A message it keeps something of was changed since. */
 	reworded?: boolean;
+	/** What Hindsight had learned, in its words, that says what it left or left unsaid. */
+	learnedAs: string[];
 	state: "asked" | "applied" | "undone" | "over";
 }
 
@@ -86,6 +88,7 @@ function oracle({ valuesIn, answers, payloads, things }: Account) {
 			at: EDITED_AT.getTime(),
 			asked: 0,
 			unsaid: [],
+			learnedAs: [],
 			state: "applied",
 		},
 	];
@@ -261,6 +264,8 @@ function oracle({ valuesIn, answers, payloads, things }: Account) {
 				before: string[];
 				recalled: string[];
 				entries: Array<Array<ReadonlySet<string>>>;
+				/** The words of the facts Hindsight holds. */
+				learned: ReadonlySet<string>;
 				/** What Hindsight went on showing since the last page. */
 				cited: ReadonlySet<string>;
 				/** What Hindsight showed together since the last page. */
@@ -322,6 +327,18 @@ function oracle({ valuesIn, answers, payloads, things }: Account) {
 						!others.includes(text) &&
 						valuesIn(text).some((value) => values.includes(value)),
 				);
+				// A message learned anew may be learned in other words. Nobody can
+				// tell that they say the same, so its line stands beside the card.
+				if (
+					edit.learnedAs.some(
+						(text) =>
+							!view.learned.has(text) &&
+							valuesIn(text).every((value) => wanted.has(value)),
+					)
+				) {
+					expect(rows).not.toEqual([]);
+					continue;
+				}
 				// One card, in the person's words, or in what is left to say of them.
 				expect(rows, `one card for "${edit.text}"`).toHaveLength(1);
 				if (
@@ -451,9 +468,11 @@ async function history(seed: number) {
 	const stuckRemove = () =>
 		jobs().some(
 			({ actionId, errorCode }) =>
-				["memory_dependency_context_changed", "memory_source_changed"].includes(
-					errorCode ?? "",
-				) &&
+				[
+					"memory_dependency_context_changed",
+					"memory_source_changed",
+					"memory_source_revoked",
+				].includes(errorCode ?? "") &&
 				f.db
 					.select()
 					.from(f.s.memoryActions)
@@ -471,6 +490,10 @@ async function history(seed: number) {
 				),
 		);
 	const notes: Array<{ id: string; value: string }> = [];
+	/** The messages said before the clock last moved on. */
+	const past = new Set<string>();
+	/** Something was deleted since the last look at the page. */
+	let deleted = false;
 	let lastPublished: string | null | undefined;
 	const verify = async (last = false) => {
 		for (const { id, value } of notes) {
@@ -525,8 +548,12 @@ async function history(seed: number) {
 					: [],
 				recalled: recalled.map(({ text }) => text),
 				entries: page.map((text) => c.versions(text)),
-				// Only a publication looks at Hindsight again; a deletion makes none.
-				cited: published ? cited : new Set(),
+				// Only a publication looks at Hindsight again, and not a deletion's:
+				// that one says what was accepted already.
+				cited: published && !deleted ? cited : new Set(),
+				learned: new Set(
+					[...f.hindsight.facts.values()].map(({ text }) => text),
+				),
 				groups: c.heldSincePage(),
 				stored: f.db
 					.select()
@@ -543,6 +570,7 @@ async function history(seed: number) {
 			},
 			last,
 		);
+		deleted = false;
 	};
 
 	/** Retry on Administration's page, and now and then self-repair's day before it. */
@@ -555,6 +583,7 @@ async function history(seed: number) {
 		const { memoryDeliveryJob, enqueueMemoryMutation } = await import(
 			"./delivery-job"
 		);
+		for (const id of written) past.add(id);
 		for (let round = 0; round < 6 && jobs().length; round++) {
 			if (chance(0.5) || forGood)
 				for (let minute = 0; minute < 4; minute++) {
@@ -621,14 +650,17 @@ async function history(seed: number) {
 	};
 	/**
 	 * Every message has those before it as its context, and is learned again
-	 * when what it was learned with is taken away. None of them is sent again:
-	 * an Edit beneath a message like that which was changed never ends.
+	 * when what it was learned with is taken away. So has one written once the
+	 * clock moved on (`past`). None of those is sent again: an Edit beneath a
+	 * message like that which was changed never ends.
 	 */
 	const inThePast = chance(0.5);
+	const written = new Set<string>();
 	/** The conversation's last message: what it says, and its id. */
 	let message: {
 		id: string;
 		said: Array<{ value: string; text: string }>;
+		alone: boolean;
 	} | null = null;
 	const write = async (
 		said: Array<{ value: string; text: string }>,
@@ -646,7 +678,10 @@ async function history(seed: number) {
 		person.say([...kept]);
 		await c.write(id, textOf(said), replaces);
 		if (inThePast) saidAgo(c, id, 600 - count);
-		message = { id, said };
+		written.delete(replaces ?? "");
+		past.delete(replaces ?? "");
+		message = { id, said, alone: !inThePast && !past.size };
+		written.add(id);
 	};
 	const steps: Record<string, () => Promise<void>> = {
 		learn: async () => void (await learn()),
@@ -656,6 +691,7 @@ async function history(seed: number) {
 			if (chance(0.5)) await learn(true);
 			log.push(`forget ${chat.values}`);
 			person.forget(chat.values);
+			deleted = true;
 			await f.forget(chat.id);
 		},
 		add: async () => {
@@ -717,6 +753,14 @@ async function history(seed: number) {
 						at: Date.now(),
 						asked: c.answers.length,
 						unsaid,
+						learnedAs: [...f.hindsight.facts.values()]
+							.map((fact) => fact.text)
+							.filter((learned) =>
+								valuesIn(learned).some(
+									(value) =>
+										[...now, ...unsaid].includes(value) && !cut.includes(value),
+								),
+							),
 						state: "asked",
 					};
 					person.edit(edit);
@@ -731,10 +775,9 @@ async function history(seed: number) {
 			// Several others publish between a message and the next version of it.
 			if (chance(0.3)) for (const _ of [1, 2]) await learn(true);
 			const old = message?.said ?? [];
-			const how =
-				message && !inThePast
-					? pick(["new", "unchanged", "changed", "partly"])
-					: "new";
+			const how = message?.alone
+				? pick(["new", "unchanged", "changed", "partly"])
+				: "new";
 			judge.refuses = chance(0.15);
 			const before = new Set(old.map(({ value }) => value));
 			const grouped = rows()
@@ -775,6 +818,7 @@ async function history(seed: number) {
 				await verify();
 			}
 			person.forget(message.said.map(({ value }) => value));
+			deleted = true;
 			await revokeDeletedMemoryMessages([message.id]);
 			await deleteMessages([message.id, `${message.id}-reply`]);
 			message = null;

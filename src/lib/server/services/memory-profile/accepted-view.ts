@@ -25,7 +25,6 @@ import {
 } from "./accepted-facts";
 import type { NativeMemory } from "./contracts";
 import type { ActionIntentRecord } from "./curation-intent";
-import { memorySourcePredecessors } from "./curation-lineage";
 import {
 	cardActionId,
 	cardRowFacts,
@@ -33,6 +32,7 @@ import {
 	cardRule,
 	type EditedCard,
 	editedCards,
+	partlyTakenFacts,
 } from "./edited-cards";
 import {
 	excludedNativeEvidence,
@@ -182,6 +182,15 @@ export function acceptedView(
 		cards,
 		published.flatMap(({ row }) => (row ? [row] : [])),
 	);
+	const partlyTaken = partlyTakenFacts(tx, bank, accepted);
+	/** Whether these words may still say what was taken of a fact under them. */
+	const isOutdated = (ids: readonly string[], text = "") => {
+		const [fact] = ids.map((id) => accepted.get(id));
+		return (
+			ids.some((id) => partlyTaken.has(id)) &&
+			!(ids.length === 1 && fact && factWords(fact) === text)
+		);
+	};
 	/** Accepted, not left out, and in Hindsight exactly as it was accepted. */
 	const stands = (id: string, text = accepted.get(id)?.text) =>
 		text !== undefined &&
@@ -199,6 +208,7 @@ export function acceptedView(
 	const intact = (entry: AcceptedEntry) =>
 		entry.facts.length > 0 &&
 		entry.facts.every(({ id, text }) => stands(id, text)) &&
+		!isOutdated(idsOf(entry), entry.text) &&
 		rule.of(idsOf(entry)) === "shown";
 	for (const entry of published)
 		if (isKeptRow(entry.row) || !intact(entry))
@@ -207,7 +217,8 @@ export function acceptedView(
 	const memories = included.filter((memory) => {
 		if (memory.fact_type !== "observation") return true;
 		const ids = memory.source_memory_ids ?? [];
-		const isShown = rule.of(ids) === "shown";
+		const isShown =
+			rule.of(ids) === "shown" && !isOutdated(ids, prepared.get(memory.id));
 		for (const id of ids) (isShown ? shown : takenOff).add(id);
 		return isShown;
 	});
@@ -329,8 +340,9 @@ export interface EditQuestion {
  * those Hindsight joined it with, and, when it is newer, those Hindsight stopped
  * citing as it arrived or already did not cite and it mentions. A message sent
  * again unchanged was accepted before and says nothing new, and neither does a
- * repair's replacement (`dependency:`): what it repeats of a chat already
- * overruled stays so (`overruled`) when Hindsight joins it again in other words.
+ * repair's replacement (`dependency:`). What that repeats of a chat already
+ * overruled is so too (`EditedCard.overruled`); `overruled` are those of them
+ * their Edits have yet to record.
  */
 export function editQuestions(
 	tx: Tx,
@@ -343,8 +355,14 @@ export function editQuestions(
 	const staged = [...(options.stagedSourceIds ?? [])];
 	if (!staged.length) return { questions, overruled };
 	const { accepted, published, cards } = groundOf(tx, bank, live, options);
+	for (const card of cards)
+		for (const id of card.overruled) {
+			const fact = accepted.get(id);
+			if (fact && !card.intent.overruledFacts?.some((old) => old.id === id))
+				overruled.push({ card, fact });
+		}
 	const { standing } = cardRule(cards, []);
-	if (!standing.length) return { questions, overruled };
+	if (options.pending || !standing.length) return { questions, overruled };
 	for (const source of tx
 		.select()
 		.from(memorySourceRevisions)
@@ -354,7 +372,12 @@ export function editQuestions(
 			(fact) => fact.source.id === source.id,
 		);
 		const [{ saidAt } = { saidAt: 0 }] = said;
-		if (!said.length || source.acceptedGeneration) continue;
+		if (
+			!said.length ||
+			source.acceptedGeneration ||
+			source.eventId.startsWith("dependency:")
+		)
+			continue;
 		for (const card of standing) {
 			const own = new Set(card.own.map(({ id }) => id));
 			if (said.some(({ id }) => own.has(id))) continue;
@@ -363,20 +386,6 @@ export function editQuestions(
 			const joined = said.filter(({ id }) =>
 				citing.some(({ source_memory_ids: ids }) => ids?.includes(id)),
 			);
-			if (source.eventId.startsWith("dependency:")) {
-				const chats = new Set(
-					card.intent.overruledFacts?.map(({ sourceId }) => sourceId),
-				);
-				if (
-					!newer &&
-					chats.size &&
-					[...memorySourcePredecessors(tx, source)].some(({ id }) =>
-						chats.has(id),
-					)
-				)
-					for (const fact of joined) overruled.push({ card, fact });
-				continue;
-			}
 			const stoppedCiting =
 				!citing.length &&
 				published.some(

@@ -821,7 +821,8 @@ export function approvedMigrationRankFamily(
 /**
  * Records what arriving chats did to the Edits, as their questions found, and
  * refuses to publish past a question nobody asked: the snapshot or the page
- * moved on since, and the next attempt asks about it as it is now.
+ * moved on since, and the next attempt asks about it as it is now. The person's
+ * own Edit has nothing to ask.
  */
 function recordEditVerdicts(
 	tx: Tx,
@@ -1024,8 +1025,7 @@ export function publishNativeSnapshot(
 		stagedSourceIds: new Set(input.sourceIds),
 		pending: input.pendingEdit,
 	};
-	if (!input.pendingEdit)
-		recordEditVerdicts(tx, bank, input.memories, options, input.editVerdicts);
+	recordEditVerdicts(tx, bank, input.memories, options, input.editVerdicts);
 	const view = acceptedView(tx, bank, input.memories, options);
 	const { memories, prepared } = view;
 	const sources = tx

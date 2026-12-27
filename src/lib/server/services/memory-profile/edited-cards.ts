@@ -19,7 +19,7 @@
 // value for the same thing, or because the live release, which records none of
 // this, had already let it go.
 
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import {
 	memoryActions,
 	type memoryBanks,
@@ -28,6 +28,7 @@ import {
 	memorySourceRevisions,
 } from "$lib/server/db/schema";
 import type { Tx } from "../jobs/types";
+import { mentionWords } from "../memory-context/earlier-mention";
 import {
 	type AcceptedFact,
 	type AcknowledgedFact,
@@ -36,6 +37,7 @@ import {
 	isTakenIn,
 	memorySupportFingerprint,
 	publishedRowsForGeneration,
+	readAcknowledgedFacts,
 	readStoredFacts,
 	type StoredFact,
 } from "./accepted-facts";
@@ -196,15 +198,7 @@ export function editedCards(
 			before: (originsStand && intent.before) || undefined,
 			own: own.found,
 			covered: covered.found.filter(({ id }) => !ownIds.has(id)),
-			overruled: (intent.overruledFacts ?? []).flatMap((old) =>
-				[...accepted.values()].flatMap((fact) =>
-					fact.id === old.id ||
-					(memoryTextHash(fact.text) === old.textHash &&
-						repeats(fact.source, old.sourceId))
-						? [fact.id]
-						: [],
-				),
-			),
+			overruled: overruledNow(tx, intent, accepted, repeats),
 			ended: intent.ended?.by ?? null,
 		};
 		return [card];
@@ -240,6 +234,60 @@ export function editedCards(
 			card.ended = "upgrade";
 	});
 	return cards;
+}
+
+/**
+ * The facts that state what an Edit corrected: those an older chat's question
+ * found, and what the same chat says instead once it was learned anew. In the
+ * same words it is known by them. In other words, whatever of it is new is held
+ * against the facts it no longer says: it stays out unless it reads more like
+ * one the Edit had nothing against. No person or model is asked, so a doubt
+ * costs a line of an old chat, never the Edit.
+ */
+function overruledNow(
+	tx: Tx,
+	{ overruledFacts = [] }: ActionIntentRecord,
+	accepted: ReadonlyMap<string, AcceptedFact>,
+	repeats: (source: AcceptedFact["source"], id: string) => boolean,
+): string[] {
+	if (!overruledFacts.length) return [];
+	const ids = new Set(overruledFacts.map(({ id }) => id));
+	const hashes = new Set(overruledFacts.map(({ textHash }) => textHash));
+	const said = new Map<string, AcceptedFact[]>();
+	for (const fact of accepted.values()) {
+		if (ids.has(fact.id)) continue;
+		if (overruledFacts.some(({ sourceId }) => repeats(fact.source, sourceId)))
+			said.set(fact.source.id, [...(said.get(fact.source.id) ?? []), fact]);
+	}
+	for (const facts of said.values()) {
+		const [previous] = memorySourcePredecessors(tx, facts[0].source);
+		const before = readAcknowledgedFacts(previous?.acknowledgedFactsJson);
+		const texts = new Set(before.map(({ text }) => text));
+		const unsaid = before.filter(
+			({ text }) => !facts.some((fact) => fact.text === text),
+		);
+		const isOverruled = ({ id, text }: { id: string; text: string }) =>
+			ids.has(id) || hashes.has(memoryTextHash(text));
+		const likeness = (text: string, others: typeof unsaid) =>
+			Math.max(0, ...others.map((other) => sharedWords(text, other.text)));
+		const corrected = unsaid.filter(isOverruled);
+		const others = unsaid.filter((fact) => !isOverruled(fact));
+		for (const { id, text } of facts)
+			if (
+				hashes.has(memoryTextHash(text)) ||
+				(corrected.length > 0 &&
+					!texts.has(text) &&
+					likeness(text, others) <= likeness(text, corrected))
+			)
+				ids.add(id);
+	}
+	return [...accepted.keys()].filter((id) => ids.has(id));
+}
+
+/** How many significant words two texts share. */
+function sharedWords(text: string, other: string) {
+	const words = mentionWords(other);
+	return mentionWords(text).filter((word) => words.includes(word)).length;
 }
 
 /** A record damaged by hand has no card, and never costs a person the whole page. */
@@ -386,6 +434,38 @@ export function factsOfStandingEdits(
 export function cardRowFacts({ intent, own, covered }: EditedCard) {
 	const both = [...own, ...covered];
 	return memorySupportFingerprint(both) === intent.resultSupport ? both : own;
+}
+
+/**
+ * The facts that say less than they once did: an Edit or a Remove took the rest.
+ * An observation made of one before may still say it, and Hindsight does not
+ * have to word it anew, so such a fact speaks in its own accepted words.
+ */
+export function partlyTakenFacts(
+	tx: Tx,
+	bank: Pick<Bank, "id" | "epoch">,
+	accepted: ReadonlyMap<string, AcceptedFact>,
+): ReadonlySet<string> {
+	return new Set(
+		tx
+			.select({
+				id: memoryRevocations.nativeFactId,
+				hash: memoryRevocations.nativeTextHash,
+			})
+			.from(memoryRevocations)
+			.where(
+				and(
+					eq(memoryRevocations.bankId, bank.id),
+					eq(memoryRevocations.epoch, bank.epoch),
+					isNotNull(memoryRevocations.nativeTextHash),
+				),
+			)
+			.all()
+			.flatMap(({ id, hash }) => {
+				const text = id && accepted.get(id)?.text;
+				return text && memoryTextHash(text) !== hash ? [id] : [];
+			}),
+	);
 }
 
 /**

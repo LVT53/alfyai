@@ -774,6 +774,156 @@ describe("an edited memory whose chat is learned again in the same words", () =>
 		expect(c.f.shown()).toEqual(["Has a garden", whole, "The kayak is purple"]);
 	});
 
+	it.each([
+		["alone", "The kayak is green", ["Their kayak is green"], []],
+		[
+			"beside something else it says anew",
+			"The kayak is green. The boat is red",
+			["Their kayak is green", "Their boat is red"],
+			["Their boat is red"],
+		],
+	])(
+		"keeps out what it corrected once an older message is learned anew in other words, %s",
+		async (_, text, anew, shown) => {
+			const c = await editedMemoryChat(h);
+			agreeing(c.f);
+			await c.write("first", "Owns a harp");
+			saidAgo(c, "first", 60 * 24 * 40);
+			await c.f.drain();
+			const teaching = (document: string, facts: string[]) =>
+				facts.forEach((fact, index) => {
+					const id = `${document}-${index}`;
+					c.f.hindsight.facts.set(id, {
+						text: fact,
+						document,
+						at: "2026-11-20T00:00:00.000Z",
+					});
+					c.f.hindsight.observations.push({
+						id: `o-${id}`,
+						text: fact,
+						facts: [id],
+					});
+				});
+			const second = await c.write("second", text);
+			saidAgo(c, "second", 60 * 24 * 30);
+			c.f.hindsight.learns.set(second.source.id, () => {
+				c.f.hindsight.learns.delete(second.source.id);
+				teaching(second.source.id, text.split(". "));
+				const kayak = c.f.hindsight.observations.find(
+					({ id }) => id === "o-kayak",
+				);
+				kayak?.facts.push(`${second.source.id}-0`);
+			});
+			c.f.model.mockImplementation(async (_prompt, input) => {
+				const payload = input as {
+					older_assertion?: object;
+					facts?: Array<{ id: string; text: string }>;
+					edit_plan?: object;
+					proposed_facts?: object;
+				};
+				if (payload.older_assertion) return refused;
+				if (!payload.edit_plan)
+					return { forget: ["harp"], replace: [], preserve: [] };
+				return payload.proposed_facts
+					? valid
+					: {
+							facts: payload.facts?.map(({ id, text }) => ({
+								id,
+								text: text.includes("harp") ? "" : text,
+							})),
+						};
+			});
+			await c.f.drain();
+			const before = c.f.shown().join();
+			expect(before).toContain("The kayak is purple");
+			expect(before).not.toContain("green");
+			// The Remove takes the first, which the second was learned with.
+			c.f.hindsight.takes = () => {
+				const source = c.f.db
+					.select()
+					.from(c.f.s.memorySourceRevisions)
+					.all()
+					.find(({ eventId }) => eventId.startsWith("dependency:"));
+				teaching(source?.id ?? "", anew.slice(1));
+				return anew[0];
+			};
+			expect(await c.f.act({ kind: "remove", rowId: "o-first" })).toMatchObject(
+				{
+					status: "applied",
+				},
+			);
+			const expected = ["Has a garden", "The kayak is purple", ...shown].sort();
+			expect(c.f.shown()).toEqual(expected);
+			// And with the next chat, whatever is published then.
+			agreeing(c.f);
+			await c.f.say("tea", "Drinks green tea", NEWER);
+			expect(c.f.shown()).toEqual([...expected, "Drinks green tea"].sort());
+		},
+	);
+
+	it("never says what a Remove took of a fact in an old observation of it", async () => {
+		const c = await editedMemoryChat(h);
+		agreeing(c.f);
+		await c.write("first", "Owns a harp");
+		saidAgo(c, "first", 50);
+		await c.f.drain();
+		const { source } = await c.write("second", "Owns a drum. Owns a boat");
+		saidAgo(c, "second", 40);
+		c.f.hindsight.learns.set(source.id, () => {
+			c.f.hindsight.learns.delete(source.id);
+			for (const [id, text] of [
+				["boat", "Owns a boat"],
+				["drum", "Owns a drum"],
+			]) {
+				c.f.hindsight.facts.set(id, {
+					text,
+					document: source.id,
+					at: NEWER.toISOString(),
+				});
+				c.f.hindsight.observations.push({ id: `o-${id}`, text, facts: [id] });
+			}
+		});
+		await c.f.drain();
+		const taking = (word: string) =>
+			c.f.model.mockImplementation(async (_prompt, input) => {
+				const payload = input as Record<string, unknown>;
+				if (!("edit_plan" in payload))
+					return { forget: [word], replace: [], preserve: [] };
+				if ("proposed_facts" in payload || "displayed_observations" in payload)
+					return valid;
+				return {
+					facts: (payload.facts as Array<{ id: string; text: string }>).map(
+						({ id, text }) => ({
+							id,
+							text: /^Owns a (harp|drum)$/.test(text)
+								? ""
+								: text.replace("Owns a drum. ", ""),
+						}),
+					),
+				};
+			});
+		taking("drum");
+		expect(await c.f.act({ kind: "remove", rowId: "o-drum" })).toMatchObject({
+			status: "applied",
+		});
+		// Then the first goes, which it was learned with: it is learned anew, both
+		// things in one fact, and Hindsight observes it so before the drum is
+		// taken out again.
+		c.f.hindsight.takes = (typed) => typed;
+		taking("harp");
+		expect(await c.f.act({ kind: "remove", rowId: "o-first" })).toMatchObject({
+			status: "applied",
+		});
+		expect(c.f.shown()).toEqual([
+			"Has a garden",
+			"Owns a boat",
+			"The kayak is purple",
+		]);
+		expect(
+			c.f.hindsight.observations.some(({ text }) => text.includes("drum")),
+		).toBe(true);
+	});
+
 	it("keeps it when the entry came from another chat too", async () => {
 		const c = await editedMemoryChat(h);
 		agreeing(c.f);
