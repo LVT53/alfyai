@@ -644,6 +644,13 @@ export async function* runNormalChatCompletion(
 			throw new CompletionExit("context_capacity");
 	};
 
+	// The rows the consumer was told about and no event has closed yet, by tool and
+	// call id, each with the execution announced under it. A provider may repeat an
+	// id in a later step: that row is open again, and it is the later call's.
+	const openCalls = new Map<string, NormalChatExecution>();
+	const callKey = (toolName: string, callId: string) =>
+		`${toolName}\u0000${callId}`;
+	const settledCalls = new Map<NormalChatExecution, NormalChatCallOutcome>();
 	while (true) {
 		if (stopped()) {
 			outcome = "stopped";
@@ -979,14 +986,6 @@ export async function* runNormalChatCompletion(
 			firstOutputController.signal,
 			...(params.abortSignal ? [params.abortSignal] : []),
 		]);
-		// The tool events this attempt has told the consumer about, by tool and call
-		// id: a call it announced and never closed is one whose result part the SDK
-		// did not deliver (see the end of the attempt).
-		const announcedCalls = new Set<string>();
-		const closedCalls = new Set<string>();
-		const settledCalls = new Map<NormalChatExecution, NormalChatCallOutcome>();
-		const callKey = (toolName: string, callId: string) =>
-			`${toolName}\u0000${callId}`;
 		const blocks = new Map<string, { id: string; index: number }>();
 		let blockOrdinal = 0;
 		type NativeMetadata = Extract<
@@ -1447,7 +1446,7 @@ export async function* runNormalChatCompletion(
 						if (tools && !Object.hasOwn(tools, part.toolName))
 							droppedToolCalls++;
 						else {
-							announcedCalls.add(callKey(part.toolName, part.toolCallId));
+							openCalls.set(callKey(part.toolName, part.toolCallId), entry);
 							yield {
 								type: "tool_call",
 								callId: part.toolCallId,
@@ -1484,7 +1483,7 @@ export async function* runNormalChatCompletion(
 							notify();
 						}
 						if (!tools || Object.hasOwn(tools, part.toolName)) {
-							closedCalls.add(callKey(part.toolName, part.toolCallId));
+							openCalls.delete(callKey(part.toolName, part.toolCallId));
 							yield {
 								type: "tool_result",
 								callId: part.toolCallId,
@@ -1503,7 +1502,7 @@ export async function* runNormalChatCompletion(
 						);
 						if (entry.state === "dispatched") entry.state = "uncertain";
 						if (!tools || Object.hasOwn(tools, part.toolName)) {
-							closedCalls.add(callKey(part.toolName, part.toolCallId));
+							openCalls.delete(callKey(part.toolName, part.toolCallId));
 							yield {
 								type: "tool_error",
 								callId: part.toolCallId,
@@ -1591,16 +1590,9 @@ export async function* runNormalChatCompletion(
 		// chips, so the engine closes the call itself: only for a call it announced,
 		// that settled as failed, and whose result the SDK did not deliver.
 		if (streaming)
-			for (const entry of snapshot.executions) {
-				const key = callKey(entry.toolName, entry.callId);
-				if (
-					entry.attemptId !== attemptId ||
-					entry.state !== "failed" ||
-					!announcedCalls.has(key) ||
-					closedCalls.has(key)
-				)
-					continue;
-				closedCalls.add(key);
+			for (const [key, entry] of openCalls) {
+				if (entry.attemptId !== attemptId || entry.state !== "failed") continue;
+				openCalls.delete(key);
 				yield {
 					type: "tool_result",
 					callId: entry.callId,
@@ -1608,20 +1600,14 @@ export async function* runNormalChatCompletion(
 					output: entry.output,
 				};
 			}
-		// A Stop closes the stream the same way, and every row is closed for it: a
-		// call that ended before the Stop with its own result, and one it cut off,
-		// or that never started, as stopped. Events only: the execution keeps its
-		// state, so nothing is run, asked or replayed differently.
+		// A Stop closes the stream the same way, and every row is closed for it,
+		// a call that ended before the Stop with its
+		// own result, and one it cut off, or that never started, as stopped. Events
+		// only: the execution keeps its state, so nothing is run, asked or replayed
+		// differently.
 		if (streaming && stopped())
-			for (const entry of snapshot.executions) {
-				const key = callKey(entry.toolName, entry.callId);
-				if (
-					entry.attemptId !== attemptId ||
-					!announcedCalls.has(key) ||
-					closedCalls.has(key)
-				)
-					continue;
-				closedCalls.add(key);
+			for (const entry of openCalls.values()) {
+				if (entry.attemptId !== attemptId) continue;
 				const call = { callId: entry.callId, toolName: entry.toolName };
 				const outcome =
 					settledCalls.get(entry) ??
@@ -1633,17 +1619,14 @@ export async function* runNormalChatCompletion(
 					: { type: "tool_error", ...call, error: String(outcome.error) };
 			}
 		if (streaming && !stopped())
-			for (const entry of snapshot.executions) {
-				const key = callKey(entry.toolName, entry.callId);
+			for (const [key, entry] of openCalls) {
 				if (
 					entry.attemptId !== attemptId ||
 					entry.state !== "proposed" ||
-					entry.providerExecuted ||
-					!announcedCalls.has(key) ||
-					closedCalls.has(key)
+					entry.providerExecuted
 				)
 					continue;
-				closedCalls.add(key);
+				openCalls.delete(key);
 				yield {
 					type: "tool_error",
 					callId: entry.callId,
