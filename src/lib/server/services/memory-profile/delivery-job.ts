@@ -12,11 +12,12 @@ import {
 	memorySourceRevisions,
 } from "$lib/server/db/schema";
 import { cancelAll, defineJobKind, enqueueAtomic, reopen } from "../jobs";
-import type { Tx } from "../jobs/types";
+import type { JobRunContext, Tx } from "../jobs/types";
 import {
 	NATIVE_BANK_CONFIG_LEGACY_UNKNOWN,
 	NATIVE_BANK_CONFIG_PENDING,
 } from "./contracts";
+import { errorClass } from "./delivery-errors";
 import { decideMemoryDeliveryFailure, WORKER_LOST } from "./delivery-policy";
 import {
 	type RepairPlan,
@@ -77,6 +78,24 @@ const IN_FLIGHT = sql`
 const TICK_STEPS = {
 	lanes: touchLanes,
 };
+
+/**
+ * The delivery, with nothing of an error it did not handle itself. The runner
+ * settles its own failures under fixed words; what still gets past it (its code
+ * cannot be loaded, its verdict cannot be written) would have its message
+ * stored on the job by the engine, and that can carry a person's text.
+ */
+async function runDelivery(
+	ctx: JobRunContext<typeof memoryDeliveryJobs>,
+): Promise<void> {
+	try {
+		const { runMemoryDelivery } = await import("./delivery-runner");
+		await runMemoryDelivery(ctx);
+	} catch (error) {
+		console.error("[MEMORY] Delivery threw", { error: errorClass(error) });
+		throw new Error("Memory preparation could not complete.");
+	}
+}
 
 export const memoryDeliveryJob = defineJobKind({
 	name: "memory",
@@ -178,7 +197,7 @@ export const memoryDeliveryJob = defineJobKind({
 	onFailure: (failure, history) =>
 		decideMemoryDeliveryFailure(failure, history),
 	userRetry: { from: ["failed"], requireRetryable: true },
-	handler: () => import("./delivery-runner").then((m) => m.runMemoryDelivery),
+	handler: async () => runDelivery,
 });
 export interface EnqueueMemoryDelivery {
 	userId: string;

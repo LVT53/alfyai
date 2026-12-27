@@ -598,6 +598,51 @@ describe("a try lost with its worker", () => {
 	});
 });
 
+describe("a delivery that throws past its own handling", () => {
+	it.each([
+		[
+			"in the run",
+			() => {
+				runDelivery = async () => {
+					throw new TypeError("synthetic secret text");
+				};
+			},
+		],
+		[
+			"because its code cannot be loaded",
+			() => {
+				vi.doMock("./delivery-runner", () => {
+					throw new TypeError("synthetic secret text");
+				});
+			},
+		],
+	])("keeps none of the error's words: %s", async (_, breakIt) => {
+		const f = await load();
+		native(f, h.userId);
+		breakIt();
+		const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+		const id = await enqueue(f, h.userId);
+		await h.engine.drain(f.jobs.memoryDeliveryJob);
+		expect(jobRow(f, id)).toMatchObject({
+			errorCode: "job_failed",
+			errorMessage: "Memory preparation could not complete.",
+		});
+		expect(
+			JSON.stringify([
+				h.fixture.sqlite.prepare("SELECT * FROM memory_delivery_jobs").all(),
+				h.fixture.sqlite
+					.prepare("SELECT * FROM memory_delivery_attempts")
+					.all(),
+				logged.mock.calls,
+				vi.mocked(console.warn).mock.calls,
+			]),
+		).not.toContain("secret");
+		expect(logged).toHaveBeenCalledWith("[MEMORY] Delivery threw", {
+			error: expect.any(String),
+		});
+	});
+});
+
 describe("an erasure for a person with no Memory account yet", () => {
 	it.each([
 		[true, "hindsight"],
