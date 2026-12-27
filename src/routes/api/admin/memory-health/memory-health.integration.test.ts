@@ -92,14 +92,16 @@ async function get(
 	userId = "user-1",
 ): Promise<Response> {
 	const [path, load] = ROUTES[route];
-	const { GET } = await load();
+	const { GET } = (await load()) as {
+		GET: (event: unknown) => Promise<Response>;
+	};
 	const url = new URL(`http://localhost/api/admin/memory-health${path}`);
 	return GET({
 		locals: { user },
 		params: { userId },
 		request: new Request(url),
 		url,
-	} as unknown as Parameters<typeof GET>[0] & { params: { userId: string } });
+	});
 }
 
 const run = (statement: string, ...values: unknown[]) =>
