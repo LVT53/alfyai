@@ -111,6 +111,23 @@ export type MemoryProblemKind =
 	| "repair"
 	| "bank_setup";
 
+/** What a job that is not done waits for. */
+export type MemoryWaitCause =
+	/** For other work of the same Memory. */
+	| "other_work"
+	/** For a repair of the same Memory. */
+	| "repair"
+	/** For Hindsight to finish it. */
+	| "hindsight"
+	/** For Hindsight, or the local model, to answer again. */
+	| "answer"
+	/** For an administrator to end the pause. */
+	| "resume"
+	| "turn"
+	| "next_try"
+	/** For nothing: it is being worked on. */
+	| "running";
+
 export type MemoryHealthAction =
 	| "retry"
 	| "repair"
@@ -209,7 +226,15 @@ export type MemoryHealthSummary = Omit<MemoryHealthReport, "accounts">;
 export interface MemoryProblem {
 	jobId: string;
 	kind: MemoryProblemKind;
-	status: "failed" | "set_aside" | "retrying" | "running_too_long";
+	status:
+		| "failed"
+		| "set_aside"
+		| "retrying"
+		| "running_too_long"
+		/** Nothing failed, but the account needs a look: its oldest work not done. */
+		| "unfinished";
+	/** Of an `unfinished` one. */
+	waitsFor?: MemoryWaitCause;
 	group: MemoryProblemGroup;
 	/** A small technical detail; null when it is not one of the known codes. */
 	code: string | null;

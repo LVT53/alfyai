@@ -25,6 +25,7 @@ import {
 	PROBLEM_STATUS_WORDS,
 	REASON_WORDS,
 	STATE_WORDS,
+	WAIT_WORDS,
 } from "./memory-health-words";
 
 const NOW = "2026-12-27T12:00:00.000Z";
@@ -170,6 +171,7 @@ function everyKey(): I18nKey[] {
 		...Object.values(MEMORY_PROBLEM_GROUPS).map((group) => group.labelKey),
 		...Object.values(KIND_WORDS),
 		...Object.values(PROBLEM_STATUS_WORDS),
+		...Object.values(WAIT_WORDS),
 		...Object.values(HINDSIGHT_WORDS).map((words) => words.label),
 		...Object.values(ACTION_WORDS).flatMap(({ confirm, ...words }) => [
 			...Object.values(words),
@@ -377,6 +379,24 @@ describe("grouped problems", () => {
 		expect(title({ status: "retrying", group: "too_slow", code: "x" })).toBe(
 			"admin.memoryHealth.problem.tooSlow",
 		);
+	});
+
+	it("says what the oldest work waits for, when nothing failed", () => {
+		const [line] = groupProblems([
+			problem({
+				kind: "cleanup",
+				status: "unfinished",
+				waitsFor: "other_work",
+				group: "too_slow",
+				code: "native_bank_busy_waiting",
+			}),
+		]);
+		expect(line).toMatchObject({
+			title: "admin.memoryHealth.waitsFor.otherWork",
+			status: "unfinished",
+			count: 1,
+			hint: null,
+		});
 	});
 
 	it("says what a second try cannot solve, and only of messages", () => {
