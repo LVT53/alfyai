@@ -1533,8 +1533,13 @@ describe("the Memory operator tools", () => {
 			const f = await setup();
 			vi.useFakeTimers({ toFake: ["Date"] });
 			const mine = await f.enqueue();
-			// Its third attempt is the one that died: the policy has no try left to give.
-			f.leaveRunning(mine.row.id, 3);
+			// Its third counted attempt is the one that died, and it lost five before:
+			// the policy has no try left to give.
+			f.leaveRunning(mine.row.id, 8);
+			f.db
+				.update(f.schema.memoryDeliveryJobs)
+				.set({ retryState: JSON.stringify({ waits: 5, lost: 5 }) })
+				.run();
 
 			const report = await f.tools.drainMemory({
 				userId: h.userId,

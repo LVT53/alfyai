@@ -554,6 +554,109 @@ describe("a beat that cannot be written", () => {
 	});
 });
 
+describe("what the runner logs of an error", () => {
+	/** A write that fails the way Drizzle's own errors do: with the row in its message. */
+	function failWrites(error: Error) {
+		const real = h.sqlite.transaction;
+		h.sqlite.transaction = (() => {
+			throw error;
+		}) as never;
+		return () => {
+			h.sqlite.transaction = real;
+		};
+	}
+	const secret = "synthetic secret text";
+
+	it("is its class and its SQLite code, for each write and beat that failed", async () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+		const { drained } = await startRun(async (ctx) => {
+			const mend = failWrites(
+				Object.assign(new RangeError(secret), { code: "SQLITE_BUSY" }),
+			);
+			for (const write of [
+				() => ctx.progress({ checkpoint: { cursor: 1 } }),
+				() => ctx.write(() => {}),
+				() => ctx.succeed(),
+				() => ctx.fail({ code: "x", message: "x", retryable: true }),
+			])
+				await write().catch(() => {});
+			await vi.advanceTimersByTimeAsync(1_000);
+			mend();
+			await ctx.succeed();
+		});
+		await drained;
+		const named = expect.objectContaining({
+			error: "RangeError",
+			code: "SQLITE_BUSY",
+		});
+		for (const what of [
+			"Progress write",
+			"Domain write",
+			"Success write",
+			"Failure write",
+			"Heartbeat write",
+		])
+			expect(warn).toHaveBeenCalledWith(`[TEST] ${what} failed`, named);
+		for (const [, detail] of [...warn.mock.calls, ...logged.mock.calls])
+			expect(Object.values(detail as object)).not.toContainEqual(
+				expect.any(Error),
+			);
+		expect(JSON.stringify(warn.mock.calls)).not.toContain(secret);
+	});
+
+	it("is the same when the verdict of a handler that threw cannot be written, the cause's code included", async () => {
+		vi.spyOn(console, "warn").mockImplementation(() => {});
+		const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+		let mend = () => {};
+		const { jobId, drained } = await startRun(async () => {
+			mend = failWrites(
+				new TypeError(secret, {
+					cause: Object.assign(new Error(secret), { code: "SQLITE_FULL" }),
+				}),
+			);
+			throw new Error(secret);
+		});
+		await realTurn();
+		mend();
+		await drained.catch(() => {});
+		const lines = logged.mock.calls.filter(
+			([line]) => line === "[TEST] Could not record a failed attempt",
+		);
+		expect(lines).toEqual([
+			[
+				"[TEST] Could not record a failed attempt",
+				{
+					jobId,
+					attemptId: expect.any(String),
+					attemptNumber: 1,
+					error: "TypeError",
+					code: "SQLITE_FULL",
+				},
+			],
+		]);
+	});
+
+	it("names no code that is not SQLite's: another error's code could carry anything", async () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const { drained } = await startRun(async (ctx) => {
+			const mend = failWrites(
+				Object.assign(new RangeError(secret), { code: secret }),
+			);
+			await ctx.write(() => {}).catch(() => {});
+			mend();
+			await ctx.succeed();
+		});
+		await drained;
+		expect(warn).toHaveBeenCalledWith("[TEST] Domain write failed", {
+			jobId: expect.any(String),
+			attemptId: expect.any(String),
+			attemptNumber: 1,
+			error: "RangeError",
+		});
+	});
+});
+
 describe("a handler that does not wait for its writes", () => {
 	it("cannot take the process down with a progress write that fails", async () => {
 		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});

@@ -920,6 +920,15 @@ function seedEveryUserScopedTable(userId: string) {
 	db.insert(schema.memoryAccounts)
 		.values({ userId, tenantId: p("tenant"), authority: "hindsight" })
 		.run();
+	db.insert(schema.memoryWorkerLanes)
+		.values({
+			userId,
+			workerId: "memory:host:1:abc",
+			seenAt: now,
+			pausedAt: now,
+			pausedBy: userId,
+		})
+		.run();
 	db.insert(schema.memoryBanks)
 		.values({
 			id: p("native-bank"),
@@ -1103,6 +1112,7 @@ describe("account-lifecycle user-scoped-table registry", () => {
 				"image_jobs",
 				"import_jobs",
 				"memory_accounts",
+				"memory_worker_lanes",
 				"memory_banks",
 				"memory_source_revisions",
 				"memory_actions",
@@ -1450,6 +1460,24 @@ describe("full account erasure leaves no person-linked survivor", () => {
 	// leaves with them. Read back through the resolver the panel reads, not just
 	// counted: an account that comes back (the same id, or a person who signs
 	// up again) must be shown the tours again, not told it has seen them.
+	it("forgets who paused another account's Memory lane, and leaves the lane paused", async () => {
+		seedEveryUserScopedTable("erase-me");
+		seedEveryUserScopedTable("keep-me");
+		const { db } = await import("$lib/server/db");
+		db.update(schema.memoryWorkerLanes).set({ pausedBy: "erase-me" }).run();
+
+		const { eraseUserAccountData } = await import("./index");
+		await eraseUserAccountData("erase-me");
+
+		expect(db.select().from(schema.memoryWorkerLanes).all()).toEqual([
+			expect.objectContaining({
+				userId: "keep-me",
+				pausedAt: expect.any(Date),
+				pausedBy: null,
+			}),
+		]);
+	});
+
 	it("erases a user's seen tours with the account, spares another user's, and shows an erased user the tours again", async () => {
 		seedEveryUserScopedTable("erase-me");
 		seedEveryUserScopedTable("keep-me");
@@ -1713,6 +1741,7 @@ describe("clear memory and knowledge keeps the account and chats", () => {
 		);
 		expect(profileItems).toBe(0);
 
+		await expectLaneStillPaused("clear-me");
 		// The account, chats, and historical analytics remain.
 		const users = await db.select({ id: schema.users.id }).from(schema.users);
 		expect(users.map((row) => row.id)).toContain("clear-me");
@@ -1730,6 +1759,18 @@ describe("clear memory and knowledge keeps the account and chats", () => {
 		expect(usage).toBeGreaterThan(0);
 	});
 });
+
+/** A pause is the operator's: a person clearing their data must not lift it. */
+async function expectLaneStillPaused(userId: string) {
+	const { db } = await import("$lib/server/db");
+	expect(
+		db
+			.select()
+			.from(schema.memoryWorkerLanes)
+			.where(sql`${schema.memoryWorkerLanes.userId} = ${userId}`)
+			.all(),
+	).toEqual([expect.objectContaining({ userId, pausedAt: expect.any(Date) })]);
+}
 
 describe("clear workspace data keeps the account and its personal instructions", () => {
 	beforeEach(() => {
@@ -1797,6 +1838,7 @@ describe("clear workspace data keeps the account and its personal instructions",
 			.run();
 		const { purgeUserData } = await import("./index");
 		await purgeUserData("purge-me");
+		await expectLaneStillPaused("purge-me");
 		for (const rows of [
 			db
 				.select({

@@ -39,6 +39,7 @@ let sqlite: Database.Database;
 const requiredExistingTables = [
 	"memory_foreground_leases",
 	"memory_accounts",
+	"memory_worker_lanes",
 	"memory_banks",
 	"memory_source_revisions",
 	"memory_published_rows",
