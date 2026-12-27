@@ -5,7 +5,6 @@ import {
 	collectFixtureFinishReasons,
 	collectFixtureReasoningDeltas,
 	collectFixtureTextDeltas,
-	collectFixtureToolCalls,
 	collectFixtureUsage,
 	collectFixtureUsageFrames,
 	createFixtureEventStreamResponse,
@@ -70,11 +69,14 @@ describe("OpenAI-compatible stream normalizer", () => {
 			expect(collectFixtureReasoningDeltas(frames)).toEqual(
 				fixture.expected.reasoningDeltas,
 			);
-			expect(collectFixtureToolCalls(frames)).toEqual(
-				fixture.expected.toolCalls.map(({ id, name, argumentsText }) => ({
+			// The SDK joins a call's deltas, so the calls are asserted through it.
+			expect(
+				await collectSdkToolCalls(createFixtureEventStreamResponse(fixture)),
+			).toEqual(
+				fixture.expected.toolCalls.map(({ id, name, input }) => ({
 					id,
 					name,
-					argumentsText,
+					input,
 				})),
 			);
 			expect(collectFixtureUsage(frames)).toEqual(fixture.expected.usage);
@@ -226,162 +228,85 @@ describe("OpenAI-compatible stream normalizer", () => {
 	});
 
 	it("delays incomplete tool-call deltas until the provider streams the function name", async () => {
-		const fetch = createOpenAICompatibleStreamNormalizingFetch(
-			vi.fn(async () =>
-				eventStreamResponse([
-					{
-						id: "chunk-1",
-						choices: [
-							{
-								index: 0,
-								delta: {
-									tool_calls: [
-										{
-											index: 0,
-											id: 42,
-											type: "function",
-											function: { arguments: '{"title":' },
-										},
-									],
-								},
-								finish_reason: null,
-							},
-						],
-					},
-					{
-						id: "chunk-1",
-						choices: [
-							{
-								index: 0,
-								delta: {
-									tool_calls: [
-										{
-											index: 0,
-											type: "function",
-											function: {
-												name: "produce_file",
-												arguments: '"Quarterly report"}',
-											},
-										},
-									],
-								},
-								finish_reason: null,
-							},
-						],
-					},
-					"[DONE]",
-				]),
-			),
-		);
-
-		const response = await fetch(
-			"https://provider.example/v1/chat/completions",
-		);
-		const frames = parseServerSentEventData(await response.text());
-
 		// D1: the stream closed with [DONE] and no reason, so one is filled in.
-		expect(frames).toHaveLength(3);
-		expect(JSON.parse(frames[1] ?? "")).toMatchObject({
-			choices: [{ delta: {}, finish_reason: "tool_calls" }],
-		});
-		expect(JSON.parse(frames[0] ?? "")).toMatchObject({
-			choices: [
-				{
+		const calls = await collectSdkToolCalls(
+			eventStreamResponse([
+				toolCallFrame({
 					index: 0,
-					delta: {
-						tool_calls: [
-							{
-								index: 0,
-								id: "call_compat_0",
-								type: "function",
-								function: {
-									name: "produce_file",
-									arguments: '{"title":"Quarterly report"}',
-								},
-							},
-						],
+					id: 42,
+					type: "function",
+					function: { arguments: '{"title":' },
+				}),
+				toolCallFrame({
+					index: 0,
+					type: "function",
+					function: { name: "produce_file", arguments: '"Quarterly report"}' },
+				}),
+				"[DONE]",
+			]),
+		);
+
+		expect(calls).toEqual([
+			{
+				id: "call_compat_0",
+				name: "produce_file",
+				input: { title: "Quarterly report" },
+			},
+		]);
+	});
+
+	it.each([
+		["a blank name before the real one", { name: "", arguments: '{"title":' }],
+		["a delta without a function", undefined],
+	])("runs a call that starts with %s", async (_shape, first) => {
+		const calls = await collectSdkToolCalls(
+			eventStreamResponse([
+				toolCallFrame({
+					index: 0,
+					id: "call-provider-1",
+					type: "function",
+					function: first,
+				}),
+				toolCallFrame({
+					index: 0,
+					function: {
+						name: "produce_file",
+						arguments: first ? '"Report"}' : '{"title":"Report"}',
 					},
-					finish_reason: null,
-				},
-			],
-		});
-		expect(frames[2]).toBe("[DONE]");
+				}),
+				"[DONE]",
+			]),
+		);
+
+		expect(calls).toEqual([
+			{
+				id: "call-provider-1",
+				name: "produce_file",
+				input: { title: "Report" },
+			},
+		]);
 	});
 
 	it("completes parameterless tool calls that stream an empty arguments string", async () => {
-		const fetch = createOpenAICompatibleStreamNormalizingFetch(
-			vi.fn(async () =>
-				eventStreamResponse([
-					{
-						id: "chunk-1",
-						choices: [
-							{
-								index: 0,
-								delta: {
-									tool_calls: [
-										{
-											index: 0,
-											id: "call-provider-1",
-											type: "function",
-											function: {
-												name: "memory_context",
-												arguments: "",
-											},
-										},
-									],
-								},
-								finish_reason: null,
-							},
-						],
-					},
-					{
-						id: "chunk-1",
-						choices: [{ index: 0, delta: {}, finish_reason: "tool_calls" }],
-					},
-					"[DONE]",
-				]),
-			),
+		const calls = await collectSdkToolCalls(
+			eventStreamResponse([
+				toolCallFrame({
+					index: 0,
+					id: "call-provider-1",
+					type: "function",
+					function: { name: "memory_context", arguments: "" },
+				}),
+				{
+					id: "chunk-1",
+					choices: [{ index: 0, delta: {}, finish_reason: "tool_calls" }],
+				},
+				"[DONE]",
+			]),
 		);
 
-		const response = await fetch(
-			"https://provider.example/v1/chat/completions",
-		);
-		const frames = parseServerSentEventData(await response.text());
-		const chunks = frames.slice(0, -1).map((frame) => JSON.parse(frame));
-
-		expect(chunks).toHaveLength(3);
-		expect(chunks[0]).toMatchObject({
-			choices: [
-				{
-					delta: {
-						tool_calls: [
-							{
-								id: "call-provider-1",
-								function: { name: "memory_context", arguments: "" },
-							},
-						],
-					},
-				},
-			],
-		});
-		expect(chunks[1]).toMatchObject({
-			choices: [
-				{
-					delta: {
-						tool_calls: [
-							{
-								id: "call-provider-1",
-								function: { arguments: "{}" },
-							},
-						],
-					},
-				},
-			],
-		});
-		expect(chunks[2]).toMatchObject({
-			choices: [{ index: 0, delta: {}, finish_reason: "tool_calls" }],
-		});
-		expect(frames.at(-1)).toBe("[DONE]");
+		expect(calls).toEqual([
+			{ id: "call-provider-1", name: "memory_context", input: {} },
+		]);
 	});
 
 	it("does not treat an empty first argument delta as parameterless when later JSON arguments arrive", async () => {
@@ -629,6 +554,35 @@ describe("OpenAI-compatible stream normalizer", () => {
 		expect(rawEventStream).not.toContain("call_compat_0");
 	});
 });
+
+/** The tool calls the real SDK reads from a stream behind the normalizer. */
+async function collectSdkToolCalls(response: Response) {
+	const provider = createOpenAICompatibleProviderForNormalChatModelRun({
+		provider: providerConfigFromFixture(
+			providerStreamFixtures.glm5ParameterlessTool,
+		),
+		fetch: vi.fn(async () => response),
+	});
+	const parts = [];
+	for await (const part of streamText({
+		model: provider("fixture-model"),
+		prompt: "Exercise provider stream.",
+		tools: fixtureTools,
+		maxRetries: 0,
+	}).stream) {
+		parts.push(part);
+	}
+	return collectAiSdkToolCalls(parts);
+}
+
+function toolCallFrame(toolCall: Record<string, unknown>) {
+	return {
+		id: "chunk-1",
+		choices: [
+			{ index: 0, delta: { tool_calls: [toolCall] }, finish_reason: null },
+		],
+	};
+}
 
 const fixtureTools = {
 	produce_file: tool({
