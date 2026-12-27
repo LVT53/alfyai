@@ -47,6 +47,7 @@ import {
 	buildCompletionTools,
 	createCompletionReadBudget,
 	measureReadResultFraming,
+	type NormalChatCallOutcome,
 	toolCallRepairFunction,
 } from "./completion-tools";
 import {
@@ -956,6 +957,7 @@ export async function* runNormalChatCompletion(
 			notify,
 			clearFirstOutputTimeout,
 			executionsForStep,
+			settled: (entry, outcome) => settledCalls.set(entry, outcome),
 			failure: (code) => {
 				attemptCause = code;
 				return new CompletionExit(code);
@@ -982,6 +984,7 @@ export async function* runNormalChatCompletion(
 		// did not deliver (see the end of the attempt).
 		const announcedCalls = new Set<string>();
 		const closedCalls = new Set<string>();
+		const settledCalls = new Map<NormalChatExecution, NormalChatCallOutcome>();
 		const callKey = (toolName: string, callId: string) =>
 			`${toolName}\u0000${callId}`;
 		const blocks = new Map<string, { id: string; index: number }>();
@@ -1604,6 +1607,30 @@ export async function* runNormalChatCompletion(
 					toolName: entry.toolName,
 					output: entry.output,
 				};
+			}
+		// A Stop closes the stream the same way, and every row is closed for it: a
+		// call that ended before the Stop with its own result, and one it cut off,
+		// or that never started, as stopped. Events only: the execution keeps its
+		// state, so nothing is run, asked or replayed differently.
+		if (streaming && stopped())
+			for (const entry of snapshot.executions) {
+				const key = callKey(entry.toolName, entry.callId);
+				if (
+					entry.attemptId !== attemptId ||
+					!announcedCalls.has(key) ||
+					closedCalls.has(key)
+				)
+					continue;
+				closedCalls.add(key);
+				const call = { callId: entry.callId, toolName: entry.toolName };
+				const outcome =
+					settledCalls.get(entry) ??
+					(entry.providerExecuted && entry.state === "succeeded"
+						? { ok: true as const, output: entry.output }
+						: { ok: false as const, error: "user_stop" });
+				yield outcome.ok
+					? { type: "tool_result", ...call, output: outcome.output }
+					: { type: "tool_error", ...call, error: String(outcome.error) };
 			}
 		if (streaming && !stopped())
 			for (const entry of snapshot.executions) {
