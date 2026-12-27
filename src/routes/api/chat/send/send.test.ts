@@ -1520,7 +1520,6 @@ describe("POST /api/chat/send", () => {
 			1,
 			"user-1",
 			"conv-1",
-			// A dismissed card's job is still one of the turn's receipts.
 			{ includeDismissed: true },
 		);
 		expect(
