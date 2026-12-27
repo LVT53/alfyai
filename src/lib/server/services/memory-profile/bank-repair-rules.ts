@@ -102,6 +102,20 @@ function testDelayMs(times: number) {
 	return Math.min(360, 5 * 2 ** Math.min(times, 7)) * MINUTE_MS;
 }
 
+/**
+ * From this many reopenings on, Hindsight was out of reach for two hours or
+ * more: long enough for an administrator to hear of it.
+ */
+export const LONG_OUTAGE_REOPENS = reopensWithin(120 * MINUTE_MS, retryDelayMs);
+const LONG_TEST_REOPENS = reopensWithin(120 * MINUTE_MS, testDelayMs);
+
+/** How many reopenings it takes until their delays add up to `totalMs`. */
+function reopensWithin(totalMs: number, delay: (times: number) => number) {
+	let times = 0;
+	for (let spent = 0; spent < totalMs; times++) spent += delay(times);
+	return times;
+}
+
 function retryStateOf(job: Pick<Job, "retryState">) {
 	try {
 		return parseDeliveryRetryState(JSON.parse(job.retryState ?? "null"));
@@ -137,6 +151,12 @@ type BlockerReason =
 	/** A repair found more than it may touch and closed the bank. */
 	| "bank_closed";
 
+/** The reasons a failed chat itself is out of self-repair's hands. */
+const PERSON_DECIDES: ReadonlySet<BlockerReason> = new Set([
+	"cannot_set_aside",
+	"set_aside_limit",
+]);
+
 /** Ids, a code and a reason only: never anything a person wrote. */
 export interface BankBlocker {
 	bankId: string;
@@ -156,15 +176,21 @@ interface BankRepairPlan {
 	blockers: BankBlocker[];
 	/** When the oldest chat that only waits was said, epoch ms. */
 	oldestWaitingAt: number | null;
+	/**
+	 * The failed jobs that need nobody: self-repair, or a person's change that
+	 * is still at work, takes them up again. For Administration, which must not
+	 * call them failed.
+	 */
+	goesOn: string[];
 }
 
 /** When the person said it, or last changed it. */
-function saidAt(source: Pick<Source, "assertedAt" | "explicitEditAt">) {
+export function saidAt(source: Pick<Source, "assertedAt" | "explicitEditAt">) {
 	return (source.explicitEditAt ?? source.assertedAt).getTime();
 }
 
 /** The bank, when its account learns with Hindsight and Memory is on. */
-function learningBank(tx: Tx, userId: string, bankId: string) {
+export function learningBank(tx: Tx, userId: string, bankId: string) {
 	const bank = tx
 		.select()
 		.from(memoryBanks)
@@ -437,7 +463,7 @@ const CHAT_SOURCE = {
 type ChatJob = Pick<Job, keyof typeof CHAT_JOB>;
 type ChatSource = Pick<Source, keyof typeof CHAT_SOURCE>;
 
-interface FailedChat {
+export interface FailedChat {
 	job: ChatJob;
 	source: ChatSource;
 	tries: Readonly<RepairTries>;
@@ -492,6 +518,15 @@ function failedChats(tx: Tx, bank: typeof memoryBanks.$inferSelect) {
 	};
 }
 
+/** What the rules read of a bank first, for a caller that asks several of them. */
+export function readBankChats(tx: Tx, bank: typeof memoryBanks.$inferSelect) {
+	return {
+		...failedChats(tx, bank),
+		writers: unpublishedChats(tx, bank).chats,
+	};
+}
+export type BankChatReading = ReturnType<typeof readBankChats>;
+
 function endedAt(job: Pick<Job, "completedAt">) {
 	return job.completedAt?.getTime() ?? 0;
 }
@@ -518,6 +553,33 @@ function reopenLater({ job, tries }: FailedChat) {
 			dueAt: endedAt(job) + retryDelayMs(tries.timeouts),
 		};
 	return null;
+}
+
+/** Whether self-repair would send a failed, sent chat once more, rather than set it aside. */
+function repairSendsAgain(
+	chat: FailedChat,
+	refused: ReadonlySet<string>,
+	kept: ReadonlySet<string>,
+) {
+	const id = chat.source.id;
+	return (
+		reopenLater(chat) !== null ||
+		(!chat.tries.tried && (kept.has(id) || !refused.has(id)))
+	);
+}
+
+/** Which of a bank's failed, sent chats self-repair will send once more by itself. */
+export function sentAgainByRepair(tx: Tx, sent: FailedChat[]): Set<string> {
+	const refused = refusedChats(tx, sent);
+	const kept = mayNotBeSetAside(
+		tx,
+		sent.map(({ source }) => source),
+	);
+	return new Set(
+		sent
+			.filter((chat) => repairSendsAgain(chat, refused, kept))
+			.map(({ source }) => source.id),
+	);
 }
 
 /** How many chats of the bank were set aside within the last day. */
@@ -602,7 +664,7 @@ function blocker(
 }
 
 /** The job behind a note or a replacement, for its Retry. */
-function owningJob(tx: Tx, sourceId: string) {
+export function owningJob(tx: Tx, sourceId: string) {
 	const eventId =
 		tx
 			.select({ eventId: memorySourceRevisions.eventId })
@@ -639,6 +701,7 @@ const NO_PLAN: BankRepairPlan = {
 	automatic: false,
 	blockers: [],
 	oldestWaitingAt: null,
+	goesOn: [],
 };
 
 /** The bank's state and its one next step. See the top of this file. */
@@ -647,12 +710,12 @@ export function planBankRepair(
 	userId: string,
 	bankId: string,
 	now: number = Date.now(),
+	reading?: BankChatReading,
 ): BankRepairPlan {
 	const learning = learningBank(tx, userId, bankId);
 	if (!learning) return NO_PLAN;
 	const { bank } = learning;
-	const { failed, queued } = failedChats(tx, bank);
-	const writers = unpublishedChats(tx, bank).chats;
+	const { failed, queued, writers } = reading ?? readBankChats(tx, bank);
 	const sent = failed.filter(({ source }) => source.nativeSubmitted);
 	const waiting = failed.filter(
 		(chat) =>
@@ -676,12 +739,30 @@ export function planBankRepair(
 					owningJob(tx, writer.id),
 				),
 			);
-	const plan = (step: RepairStep, automatic: boolean): BankRepairPlan => ({
-		step: lanePausedIn(tx, userId) ? { do: "nothing" } : step,
-		automatic,
-		blockers,
-		oldestWaitingAt: waiting.length ? saidAt(waiting[0].source) : null,
-	});
+	const plan = (
+		step: RepairStep,
+		automatic: boolean,
+		goesOn: FailedChat[] = automatic ? [...sent, ...waiting] : [],
+		repairJobId?: string,
+	): BankRepairPlan => {
+		// A chat whose own replacements hold the bank is listed there too, and
+		// still gets its one try.
+		const stuck = new Set(
+			blockers
+				.filter(({ why }) => PERSON_DECIDES.has(why))
+				.map(({ jobId }) => jobId),
+		);
+		return {
+			step: lanePausedIn(tx, userId) ? { do: "nothing" } : step,
+			automatic,
+			blockers,
+			oldestWaitingAt: waiting.length ? saidAt(waiting[0].source) : null,
+			goesOn: [
+				...goesOn.map(({ job }) => job.id),
+				...(repairJobId ? [repairJobId] : []),
+			].filter((id) => !stuck.has(id)),
+		};
+	};
 	const busy =
 		writers.some(({ live }) => live) ||
 		!!tx
@@ -711,23 +792,29 @@ export function planBankRepair(
 					: { do: "reopen", why: later.why, jobIds: [job.id] },
 				true,
 			);
-		if (kept.has(source.id) || (!refused.has(source.id) && !tries.tried))
+		if (repairSendsAgain(chat, refused, kept))
 			return plan({ do: "reopen", why: "try", jobIds: [job.id] }, true);
 		if (setAsideToday(tx, bankId, now) >= SET_ASIDE_LIMIT) {
 			blockers.push(blocker(bankId, "set_aside_limit", job));
 			return plan({ do: "nothing" }, false);
 		}
 		const [last] = repairJobs(tx, userId, source.id);
-		const againAt =
-			last?.status === "failed"
-				? endedAt(last) +
-					(wasOutage(last) ? retryDelayMs : testDelayMs)(
-						retryStateOf(last).repair.tried,
-					)
-				: 0;
+		const lastFailed = last?.status === "failed" ? last : null;
+		const triedAgain = lastFailed ? retryStateOf(lastFailed).repair.tried : 0;
+		const againAt = lastFailed
+			? endedAt(lastFailed) +
+				(wasOutage(lastFailed) ? retryDelayMs : testDelayMs)(triedAgain)
+			: 0;
+		// It is tried again for ever, but not for ever without a word.
+		const tooLong =
+			lastFailed &&
+			triedAgain >=
+				(wasOutage(lastFailed) ? LONG_OUTAGE_REOPENS : LONG_TEST_REOPENS);
 		return plan(
 			now < againAt ? { do: "wait" } : { do: "set_aside", sourceId: source.id },
 			true,
+			undefined,
+			tooLong ? undefined : lastFailed?.id,
 		);
 	}
 
@@ -735,7 +822,11 @@ export function planBankRepair(
 	// An unfinished Edit or Remove refuses every chat for certain: nothing to
 	// test, and nothing to do before it ends or a person retries it.
 	if (publicationHeld(tx, bank))
-		return plan({ do: blockers.length ? "nothing" : "wait" }, false);
+		return plan(
+			{ do: blockers.length ? "nothing" : "wait" },
+			false,
+			blockers.length ? [] : waiting,
+		);
 	const publishedAt = blockers.length ? lastPublishedChatAt(tx, bank) : 0;
 	const free = blockers.length
 		? waiting.filter(({ job }) => endedAt(job) < publishedAt)
@@ -989,6 +1080,7 @@ export function chatReopenVerdict(
 export function bankRepairVerdict(
 	tx: Tx,
 	input: { userId: string; bankId: string },
+	reading?: BankChatReading,
 ): RepairVerdict {
 	const refuse = (why: string) => ({ applies: false as const, why });
 	const learning = learningBank(tx, input.userId, input.bankId);
@@ -1006,11 +1098,9 @@ export function bankRepairVerdict(
 		)
 		.get();
 	if (underWay) return refuse("being_set_aside");
-	if (unpublishedChats(tx, bank).chats.some(({ live }) => live))
-		return refuse("another_chat_first");
-	const sent = failedChats(tx, bank).failed.filter(
-		({ source }) => source.nativeSubmitted,
-	);
+	const { failed, writers } = reading ?? readBankChats(tx, bank);
+	if (writers.some(({ live }) => live)) return refuse("another_chat_first");
+	const sent = failed.filter(({ source }) => source.nativeSubmitted);
 	const kept = mayNotBeSetAside(
 		tx,
 		sent.map(({ source }) => source),

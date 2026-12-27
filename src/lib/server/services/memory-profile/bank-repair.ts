@@ -1,16 +1,21 @@
 // The deliberate repairs, for Administration and the operator's scripts: each
-// has a verdict in `bank-repair-rules.ts` that says beforehand whether it
-// applies and why not, and pressing either twice changes nothing more.
+// has a verdict (`bank-repair-rules.ts`, `bank-retry-rules.ts`) that says
+// beforehand whether it applies and why not, and pressing any of them twice
+// changes nothing more.
 
+import { inArray } from "drizzle-orm";
 import { db } from "$lib/server/db";
+import { memorySourceRevisions } from "$lib/server/db/schema";
+import { reopen } from "../jobs";
 import {
 	bankRepairVerdict,
 	chatReopenVerdict,
 	type RepairVerdict,
 } from "./bank-repair-rules";
 import { type MemoryQueue, reopenFresh, setAside } from "./bank-repair-steps";
+import { type OwnerVerdict, ownerReopenVerdict } from "./bank-retry-rules";
 import { enqueueMemoryMutation, memoryDeliveryJob } from "./delivery-job";
-import { NO_REPAIR_TRIES } from "./delivery-policy";
+import { freshDeliveryAttempts, NO_REPAIR_TRIES } from "./delivery-policy";
 
 const queue: MemoryQueue = {
 	kind: memoryDeliveryJob,
@@ -45,6 +50,45 @@ export async function reopenChatDelivery(input: {
 	return verdict.applies
 		? verdict
 		: db.transaction((tx) => chatReopenVerdict(tx, input));
+}
+
+/**
+ * An admin's Retry of a job that is no chat's: a deletion that did not get
+ * through, or the owner of what holds a bank (`ownerReopenVerdict` names them).
+ * Like a chat's, it starts afresh with its whole attempt limit, also when it
+ * ended "not retryable", which the engine's own Retry refuses. It carries the
+ * account's settings as they are now, and so do the replacements it saved: made
+ * under older ones, it would be refused again for that alone.
+ */
+export async function reopenOwningJob(input: {
+	userId: string;
+	jobId: string;
+}): Promise<OwnerVerdict> {
+	const before = db.transaction((tx) => ownerReopenVerdict(tx, input));
+	if (!before.applies) return before;
+	let verdict: OwnerVerdict = { applies: false, why: "changed_meanwhile" };
+	let attempts = 0;
+	await reopen(memoryDeliveryJob, input.jobId, {
+		userId: before.ownerId,
+		from: ["failed", "cancelled"],
+		// An action's repair plan stands in its own row; what a job kept is its own.
+		keepCheckpoint: true,
+		allow: (tx, row) => {
+			attempts = row.attemptCount;
+			verdict = ownerReopenVerdict(tx, input);
+			if (!verdict.applies) return false;
+			if (verdict.replacementIds.length)
+				tx.update(memorySourceRevisions)
+					.set({ controlRevision: verdict.controlRevision })
+					.where(inArray(memorySourceRevisions.id, verdict.replacementIds))
+					.run();
+			return true;
+		},
+		patch: () =>
+			verdict.applies ? { controlRevision: verdict.controlRevision } : {},
+		retryState: (state) => freshDeliveryAttempts(state, attempts),
+	});
+	return verdict;
 }
 
 /**
