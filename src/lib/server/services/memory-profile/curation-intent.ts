@@ -58,11 +58,15 @@ export interface ActionIntentRecord {
 	entryFactIds?: string[];
 	/** Of the facts this action read, those Hindsight no longer held. */
 	lostFactIds?: string[];
+	/**
+	 * Once a chat of the Edit was learned again: all the facts it stands on now,
+	 * and those it left as they were (`covered`), in place of those it recorded.
+	 */
 	rebuiltFacts?: Array<{
 		id: string;
 		text: string;
-		sourceId: string;
-		replaces: string;
+		sourceId?: string;
+		covered?: true;
 	}>;
 	overruledFacts?: Array<{ id: string; sourceId: string; textHash: string }>;
 	cardGeneration?: string;

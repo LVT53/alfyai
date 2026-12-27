@@ -185,10 +185,11 @@ export async function submitMemoryAction(
 					),
 				)
 				.all()
-				.filter((s) =>
-					readAcknowledgedFacts(s.acknowledgedFactsJson).some((f) =>
-						targetIds.has(f.id),
-					),
+				.filter(
+					(s) =>
+						readAcknowledgedFacts(s.acknowledgedFactsJson).some((f) =>
+							targetIds.has(f.id),
+						) || row.stoodFor?.some(({ sourceId }) => sourceId === s.id),
 				);
 			sourceIds = sources.map((s) => s.id);
 			facts = sources.flatMap((s) =>
@@ -197,6 +198,8 @@ export async function submitMemoryAction(
 					sourceId: s.id,
 				})),
 			);
+			// Hindsight holds none of these: the change is made to what the chat says.
+			facts.push(...(row.stoodFor ?? []));
 			if (!sourceIds.length || facts.length > 100)
 				throw new MemoryRequestError("memory_edit_too_large", 422);
 		}

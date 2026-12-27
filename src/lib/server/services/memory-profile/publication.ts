@@ -856,19 +856,22 @@ function recordCardGeneration(
 	cards: EditedCard[],
 	generation: string,
 ) {
-	for (const { action, ended, intent } of cards) {
+	for (const card of cards) {
+		const { action, ended, intent } = card;
 		if (intent.ended || intent.outcome !== "accepted") continue;
 		if (ended === "upgrade" || ended === "edit") {
 			recordOnEdit(tx, action.id, { ended });
 			continue;
 		}
 		const result = publishedEditResult(tx, bank, action.id, generation);
+		const rebuiltFacts = card.rebuiltFacts ?? intent.rebuiltFacts;
 		tx.update(memoryActions)
 			.set({
 				...(result && { resultRowId: result.rowId }),
 				intentJson: JSON.stringify({
 					...intent,
 					cardGeneration: generation,
+					...(rebuiltFacts && { rebuiltFacts }),
 					...(result && {
 						resultSupport: result.support,
 						resultPresentation: result.presentation,
@@ -1027,7 +1030,7 @@ export function publishNativeSnapshot(
 	};
 	recordEditVerdicts(tx, bank, input.memories, options, input.editVerdicts);
 	const view = acceptedView(tx, bank, input.memories, options);
-	const { memories, prepared } = view;
+	const { memories, prepared, cardRows } = view;
 	const sources = tx
 		.select()
 		.from(memorySourceRevisions)
@@ -1055,6 +1058,10 @@ export function publishNativeSnapshot(
 			),
 		),
 	);
+	// What a chat stands for on a card was accepted, whatever it is filed as now.
+	for (const { own } of cardRows.values())
+		for (const fact of own)
+			if (!acknowledged.has(fact.id)) acknowledged.set(fact.id, fact);
 	const raw = new Map(
 		memories.filter((m) => m.fact_type !== "observation").map((m) => [m.id, m]),
 	);
@@ -1223,7 +1230,7 @@ export function publishNativeSnapshot(
 	)) {
 		const ids = observation.source_memory_ids ?? [];
 		// Any unrecognized, changed or revoked supporting fact quarantines the whole candidate row.
-		const isCard = view.cardRows.has(observation.id);
+		const isCard = cardRows.has(observation.id);
 		const failing = ids.filter((id) => unaccepted(id, isCard));
 		if (!ids.length || failing.length) {
 			// Another chat's facts, sent and not yet published: nothing here is
@@ -1263,7 +1270,7 @@ export function publishNativeSnapshot(
 		shownBefore,
 	)) {
 		const ids = observation.source_memory_ids ?? [];
-		const card = view.cardRows.get(observation.id);
+		const card = cardRows.get(observation.id);
 		const dates = ids.map(
 			(id) =>
 				correctionDates.get(id) ??
@@ -1453,9 +1460,11 @@ export function readPublishedMemory(
 			accepted,
 		).filter((row) => {
 			const facts = readAcknowledgedFacts(row.sourceFingerprintsJson);
+			// A card's facts are those that stand (`editedCards`).
 			return (
-				facts.length > 0 &&
-				facts.every((f) => accepted.get(f.id)?.text === f.text)
+				!!row.editActionId ||
+				(facts.length > 0 &&
+					facts.every((f) => accepted.get(f.id)?.text === f.text))
 			);
 		});
 	});
