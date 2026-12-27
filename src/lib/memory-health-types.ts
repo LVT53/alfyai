@@ -113,7 +113,7 @@ export type MemoryHealthAction =
 export interface MemoryAccountActions {
 	/** Failed jobs that would be tried again. */
 	retry: number;
-	/** Chats that would be taken out of Hindsight, one at a time. */
+	/** Chats that would be taken out of Hindsight now: one for each bank, the rest after it. */
 	repair: number;
 	/** Jobs of deleted chats that never reached Hindsight. */
 	clear: number;
@@ -133,8 +133,16 @@ export interface MemoryAccountHealth {
 	since: string | null;
 	/** When a message was last accepted. */
 	lastLearnedAt: string | null;
-	/** `failed` leaves out what is set aside. */
-	counts: { waiting: number; failed: number; setAside: number };
+	/**
+	 * `failed` leaves out what is set aside, and what self-repair takes up again
+	 * by itself, which is `repairing` (left out when there is none).
+	 */
+	counts: {
+		waiting: number;
+		failed: number;
+		repairing?: number;
+		setAside: number;
+	};
 	oldestWaitingAt: string | null;
 	/** Null until the worker has served the account or somebody paused it. */
 	lane: {
@@ -150,6 +158,8 @@ export interface MemoryHealthOverall {
 	needsAttention: number;
 	waiting: number;
 	failed: number;
+	/** Failed, and taken up again by itself; left out when there is none. */
+	repairing?: number;
 	setAside: number;
 	oldestWaitingAt: string | null;
 	worker: {
@@ -206,6 +216,17 @@ export interface MemoryHealthActionResponse {
 	action: MemoryHealthAction;
 	/** What it changed: 0 when there was nothing left to do. */
 	affected: number;
+	/**
+	 * After a Retry that could not take every failed chat up, because only one
+	 * sent chat of a bank may be on its way at a time. No error: left out when
+	 * there is nothing to say.
+	 */
+	later?: {
+		/** They follow by themselves, one after the other. */
+		byThemselves: number;
+		/** They need another Retry once the ones before them are through. */
+		needRetry: number;
+	};
 	/** The account as it is now. */
 	detail: MemoryAccountDetail;
 }
