@@ -148,14 +148,14 @@ Add work under [Unreleased] as it lands and rename that heading on release.
 
 ### Fixed
 
-- A tool step you stop no longer stays shown as running: it says you stopped it,
-  in the live reply and after a reload, and a step that had already finished keeps
-  its result.
 - Bullet and numbered lists in a Document now show their bullets and numbers.
 - Alfy no longer answers an English message in Hungarian because a word list
   guessed the language wrong: the model reads the message and replies in its
   language, and a request for a particular language, in the message or in your
   instructions, is followed.
+- A tool step you stop no longer stays shown as running: it says you stopped it,
+  in the live reply and after a reload, and a step that had already finished keeps
+  its result.
 - A sign-in now ends on the server when its time is up. Before, only the
   browser's cookie ended it: the expiry was stored in milliseconds in a column
   read as seconds, so a copied cookie outlived it.
