@@ -597,3 +597,25 @@ describe("a try lost with its worker", () => {
 		expect(jobRow(f, id)?.status).toBe("failed");
 	});
 });
+
+describe("an erasure for a person with no Memory account yet", () => {
+	it.each([
+		[true, "hindsight"],
+		[false, "legacy"],
+	])(
+		"opens the account as a new one starts (native accounts %s)",
+		async (on, authority) => {
+			const f = await load();
+			const config = await import("$lib/server/config-store");
+			vi.spyOn(config, "getConfig").mockReturnValue({
+				...config.getConfig(),
+				hindsightNewAccountsEnabled: on,
+			});
+			await f.jobs.prepareNativeMemoryErasure(h.userId);
+			expect(f.db.select().from(f.schema.memoryAccounts).get()).toMatchObject({
+				userId: h.userId,
+				authority,
+			});
+		},
+	);
+});

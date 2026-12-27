@@ -276,7 +276,15 @@ export async function prepareNativeMemoryErasure(
 	let epoch: number | undefined;
 	await enqueueAtomic(memoryDeliveryJob, (tx) => {
 		tx.insert(memoryAccounts)
-			.values({ userId, tenantId: randomUUID() })
+			.values({
+				userId,
+				tenantId: randomUUID(),
+				// As a new account starts (`accountFor`), never the column's default:
+				// a person's first Clear Memory must not put them on legacy Memory.
+				authority: getConfig().hindsightNewAccountsEnabled
+					? "hindsight"
+					: "legacy",
+			})
 			.onConflictDoNothing()
 			.run();
 		const account = tx
