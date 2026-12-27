@@ -8,7 +8,10 @@ import type {
 import type { ToolCallMapData } from "$lib/server/services/messages-types";
 import { decodeAiSdkUiStreamPayloads } from "$lib/services/ai-sdk-ui-stream-contract";
 import { toolCallInputKey } from "$lib/utils/tool-calls";
+import { isDraining } from "./draining";
 import { StreamReplayJournal } from "./stream-replay-journal";
+
+export { isDraining, setDraining } from "./draining";
 
 const STOP_REQUEST_TTL_MS = 30_000;
 
@@ -20,23 +23,6 @@ type ActiveChatStream = {
 
 const activeStreams = new Map<string, ActiveChatStream>();
 const pendingStops = new Map<string, ReturnType<typeof setTimeout>>();
-
-// D2 (draining): process-local flag gating admission of *new* streams ahead
-// of a deploy restart. In-flight streams are already registered in
-// `activeStreams` and are untouched by this flag — it only affects
-// `checkStreamCapacity`, and `/api/chat/retry` turns a regenerate away for it
-// too. Never survives a restart (new process starts undrained), so a completed
-// deploy needs no explicit un-drain; a deploy that stops before the restart
-// undoes it itself (the trap in scripts/deploy.sh).
-let draining = false;
-
-export function setDraining(value: boolean): void {
-	draining = value;
-}
-
-export function isDraining(): boolean {
-	return draining;
-}
 
 // Track per-user stream counts for limit enforcement
 const userStreamCounts = new Map<string, number>();
@@ -561,7 +547,7 @@ export function checkStreamCapacity(userId: string): StreamCapacityCheck {
 	const currentGlobalCount = activeStreams.size;
 	const currentUserCount = userStreamCounts.get(userId) ?? 0;
 
-	if (draining) {
+	if (isDraining()) {
 		return {
 			allowed: false,
 			reason: "draining",
