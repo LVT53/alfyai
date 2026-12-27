@@ -1,0 +1,1173 @@
+{
+	"replaced": {
+		"tables": {
+			"memory_banks": [
+				{
+					"id": "BANK",
+					"user_id": "USER",
+					"scope_key": "personal",
+					"epoch": 0,
+					"generation": "334a64ad-3acc-4a7d-a04a-d0a3085932e0",
+					"revision": 2,
+					"status": "ready",
+					"native_config_version": "alfyai-bank-config-3",
+					"native_base_url": "http://synthetic",
+					"native_credential_hash": "key-hash",
+					"previous_generation": "c7788d6a-d167-4548-9610-dbacab09a671"
+				}
+			],
+			"memory_accounts": [
+				{
+					"user_id": "USER",
+					"tenant_id": "7d74325c-71ea-4a4e-ad90-43e9cfb681d2",
+					"authority": "hindsight",
+					"epoch": 0,
+					"history_policy_version": "1",
+					"history_status": "not_requested",
+					"created_at": 1798389576,
+					"control_revision": 0,
+					"lifecycle_state": "active"
+				}
+			],
+			"memory_source_revisions": [
+				{
+					"id": "8072f7f2-504d-4de8-9679-76affba6e309",
+					"bank_id": "BANK",
+					"user_id": "USER",
+					"epoch": 0,
+					"event_id": "event-garden",
+					"lineage_id": "garden",
+					"conversation_id": "garden-chat",
+					"message_id": "garden-message",
+					"text": "Has a garden",
+					"context": "User statement",
+					"text_hash": "3e55af5b8e6a5ca8ea0dd6717f0ccb10630d7640937eda832204a3894bbfd910",
+					"asserted_at": 1793491200,
+					"acknowledged_facts_json": "[{\"id\":\"garden\",\"text\":\"Has a garden\"}]",
+					"state": "accepted",
+					"created_at": 1798389576,
+					"control_revision": 0,
+					"native_operation_id": "7ae586c5-02e1-4675-9b0c-b2c24dc60c31",
+					"native_submitted": 1,
+					"native_acknowledged": 1,
+					"accepted_generation": "334a64ad-3acc-4a7d-a04a-d0a3085932e0"
+				},
+				{
+					"id": "22541063-6c4d-427d-9d8e-04d609c7c19f",
+					"bank_id": "BANK",
+					"user_id": "USER",
+					"epoch": 0,
+					"event_id": "manual:ddcea98a-49ad-4248-9399-d4823d6f4467",
+					"lineage_id": "ddcea98a-49ad-4248-9399-d4823d6f4467",
+					"text": "The kayak is purple",
+					"context": "User statement",
+					"text_hash": "5366eebac85d7c5aeaf993d565ac1ff06c1afd40bc8187a5fa2537c9057d8156",
+					"asserted_at": 1797760800,
+					"acknowledged_facts_json": "[{\"id\":\"purple\",\"text\":\"The kayak is purple\"}]",
+					"state": "accepted",
+					"created_at": 1798389576,
+					"control_revision": 0,
+					"native_operation_id": "ab059992-54ff-4fd4-a1b6-7acd57b4ea06",
+					"native_submitted": 1,
+					"native_acknowledged": 1,
+					"accepted_generation": "334a64ad-3acc-4a7d-a04a-d0a3085932e0"
+				},
+				{
+					"id": "c1c3a7ae-0eda-4871-840d-f5e9620e3200",
+					"bank_id": "BANK",
+					"user_id": "USER",
+					"epoch": 0,
+					"event_id": "event-blue",
+					"lineage_id": "blue",
+					"text": "The kayak is blue",
+					"context": "User statement",
+					"text_hash": "f73c9e82f1bdc014b25e27ba26629b54c1403ea4e7d0be31ed5039e25c552389",
+					"asserted_at": 1797933600,
+					"acknowledged_facts_json": "[{\"id\":\"blue\",\"text\":\"The kayak is blue\"}]",
+					"state": "accepted",
+					"created_at": 1798389577,
+					"control_revision": 0,
+					"native_operation_id": "95b2c95b-9ccd-4af4-8ca3-0eb002e433da",
+					"native_submitted": 1,
+					"native_acknowledged": 1,
+					"accepted_generation": "334a64ad-3acc-4a7d-a04a-d0a3085932e0"
+				}
+			],
+			"memory_published_rows": [
+				{
+					"id": "5e6edb14-c472-42fe-bbc7-c6d16611ab5d",
+					"bank_id": "BANK",
+					"generation": "c7788d6a-d167-4548-9610-dbacab09a671",
+					"epoch": 0,
+					"native_id": "o-garden",
+					"text": "Has a garden",
+					"native_text": "Has a garden",
+					"source_ids_json": "[\"garden\"]",
+					"source_fingerprints_json": "[{\"id\":\"garden\",\"text\":\"Has a garden\",\"mentionedAt\":\"2026-11-01T00:00:00.000Z\",\"assertedAtMs\":1793491200000}]",
+					"updated_at": 1793491200
+				},
+				{
+					"id": "f2c62d60-5d27-4003-9182-b23e0fd94405",
+					"bank_id": "BANK",
+					"generation": "c7788d6a-d167-4548-9610-dbacab09a671",
+					"epoch": 0,
+					"native_id": "o-kayak",
+					"text": "The kayak is purple",
+					"native_text": "The kayak is purple",
+					"source_ids_json": "[\"purple\"]",
+					"source_fingerprints_json": "[{\"id\":\"purple\",\"text\":\"The kayak is purple\",\"mentionedAt\":\"2026-12-20T10:00:00.000Z\",\"assertedAtMs\":1797760800000}]",
+					"updated_at": 1797760800
+				},
+				{
+					"id": "ba2a1a91-46ec-4393-aaa9-8ada70462c0e",
+					"bank_id": "BANK",
+					"generation": "334a64ad-3acc-4a7d-a04a-d0a3085932e0",
+					"epoch": 0,
+					"native_id": "o-garden",
+					"text": "Has a garden",
+					"native_text": "Has a garden",
+					"source_ids_json": "[\"garden\"]",
+					"source_fingerprints_json": "[{\"id\":\"garden\",\"text\":\"Has a garden\",\"mentionedAt\":\"2026-11-01T00:00:00.000Z\",\"assertedAtMs\":1793491200000}]",
+					"updated_at": 1793491200
+				},
+				{
+					"id": "40f50c0a-04d6-4ce3-bd55-2202ef3fd58f",
+					"bank_id": "BANK",
+					"generation": "334a64ad-3acc-4a7d-a04a-d0a3085932e0",
+					"epoch": 0,
+					"native_id": "o-blue",
+					"text": "The kayak is blue",
+					"native_text": "The kayak is blue",
+					"source_ids_json": "[\"blue\"]",
+					"source_fingerprints_json": "[{\"id\":\"blue\",\"text\":\"The kayak is blue\",\"mentionedAt\":\"2026-12-22T10:00:00.000Z\",\"assertedAtMs\":1797933600000}]",
+					"updated_at": 1797933600
+				}
+			],
+			"memory_actions": [
+				{
+					"id": "ddcea98a-49ad-4248-9399-d4823d6f4467",
+					"user_id": "USER",
+					"bank_id": "BANK",
+					"epoch": 0,
+					"request_id": "c9437fe4-8f72-4fa6-8936-a30ac1660643",
+					"kind": "edit",
+					"row_id": "o-old",
+					"text": "The kayak is purple",
+					"intent_json": "{\"request\":{\"kind\":\"edit\",\"ref\":{\"scope\":{\"kind\":\"personal\"},\"generation\":\"before\",\"rowId\":\"o-old\"},\"text\":\"The kayak is purple\",\"requestId\":\"ddcea98a-49ad-4248-9399-d4823d6f4467\"},\"before\":\"The kayak is green\",\"sourceIds\":[],\"facts\":[],\"plan\":{\"forget\":[],\"replace\":[\"The kayak is purple\"],\"preserve\":[]},\"proposal\":[],\"nativeFacts\":[{\"id\":\"purple\",\"text\":\"The kayak is purple\"}],\"addedSourceId\":\"22541063-6c4d-427d-9d8e-04d609c7c19f\",\"outcome\":\"accepted\",\"resultGeneration\":\"c7788d6a-d167-4548-9610-dbacab09a671\",\"resultSupport\":\"dca1f1c2325465606b8965683fc416d0b667731237f6645d44a5308a8d451277\",\"resultPresentation\":\"1feba96c934e749e0b0f78b87a88bc7f2001446b5e9371f20c00f45b77b81894\"}",
+					"result_row_id": "o-kayak",
+					"exclusion_acknowledged": 1,
+					"cleanup_pending": 0,
+					"created_at": 1797760800
+				}
+			],
+			"memory_revocations": [],
+			"memory_delivery_jobs": [
+				{
+					"id": "7cdfac06-3952-44d4-b0a0-5a2fed67d24d",
+					"user_id": "USER",
+					"status": "succeeded",
+					"phase": "prepare",
+					"priority": 0,
+					"attempt_count": 1,
+					"current_attempt_id": "9f8e1df5-74fd-4a10-a200-5a25bb121660",
+					"retryable": 0,
+					"started_at": 1798389577,
+					"completed_at": 1798389577,
+					"created_at": 1798389577,
+					"updated_at": 1798389577,
+					"bank_id": "BANK",
+					"epoch": 0,
+					"kind": "source",
+					"source_id": "c1c3a7ae-0eda-4871-840d-f5e9620e3200",
+					"request_id": "request-blue",
+					"control_revision": 0,
+					"native_operation_ids_json": "[]",
+					"cleanup_settled": 0
+				}
+			],
+			"conversations": [
+				{
+					"id": "garden-chat",
+					"user_id": "USER",
+					"title": "Garden",
+					"created_at": 1798389576,
+					"updated_at": 1798389576,
+					"status": "open",
+					"sidebar_pinned": 0,
+					"memory_incognito": 0
+				}
+			],
+			"messages": [
+				{
+					"id": "garden-message",
+					"conversation_id": "garden-chat",
+					"role": "user",
+					"content": "Has a garden",
+					"created_at": 1793491200
+				}
+			]
+		},
+		"facts": [
+			[
+				"garden",
+				{
+					"text": "Has a garden",
+					"document": "8072f7f2-504d-4de8-9679-76affba6e309",
+					"at": "2026-11-01T00:00:00.000Z"
+				}
+			],
+			[
+				"purple",
+				{
+					"text": "The kayak is purple",
+					"document": "22541063-6c4d-427d-9d8e-04d609c7c19f",
+					"at": "2026-12-20T10:00:00.000Z"
+				}
+			],
+			[
+				"blue",
+				{
+					"text": "The kayak is blue",
+					"document": "c1c3a7ae-0eda-4871-840d-f5e9620e3200",
+					"at": "2026-12-22T10:00:00.000Z"
+				}
+			]
+		],
+		"observations": [
+			{
+				"id": "o-garden",
+				"text": "Has a garden",
+				"facts": ["garden"]
+			},
+			{
+				"id": "o-blue",
+				"text": "The kayak is blue",
+				"facts": ["blue"]
+			}
+		]
+	},
+	"joined": {
+		"tables": {
+			"memory_banks": [
+				{
+					"id": "BANK",
+					"user_id": "USER",
+					"scope_key": "personal",
+					"epoch": 0,
+					"generation": "929e3c96-6cc4-41ad-bf4f-d2d1566f23bf",
+					"revision": 3,
+					"status": "ready",
+					"native_config_version": "alfyai-bank-config-3",
+					"native_base_url": "http://synthetic",
+					"native_credential_hash": "key-hash",
+					"previous_generation": "cf8e5b5e-a67c-4994-bfda-960034805f5a"
+				}
+			],
+			"memory_accounts": [
+				{
+					"user_id": "USER",
+					"tenant_id": "2136a265-8da8-42eb-8ad1-885e01620a17",
+					"authority": "hindsight",
+					"epoch": 0,
+					"history_policy_version": "1",
+					"history_status": "not_requested",
+					"created_at": 1798389577,
+					"control_revision": 0,
+					"lifecycle_state": "active"
+				}
+			],
+			"memory_source_revisions": [
+				{
+					"id": "293cb355-92e5-44dc-96ee-179184d3e567",
+					"bank_id": "BANK",
+					"user_id": "USER",
+					"epoch": 0,
+					"event_id": "event-garden",
+					"lineage_id": "garden",
+					"conversation_id": "garden-chat",
+					"message_id": "garden-message",
+					"text": "Has a garden",
+					"context": "User statement",
+					"text_hash": "3e55af5b8e6a5ca8ea0dd6717f0ccb10630d7640937eda832204a3894bbfd910",
+					"asserted_at": 1793491200,
+					"acknowledged_facts_json": "[{\"id\":\"garden\",\"text\":\"Has a garden\"}]",
+					"state": "accepted",
+					"created_at": 1798389577,
+					"control_revision": 0,
+					"native_operation_id": "5bf6555e-0077-49a8-8bc9-ae808ebab922",
+					"native_submitted": 1,
+					"native_acknowledged": 1,
+					"accepted_generation": "929e3c96-6cc4-41ad-bf4f-d2d1566f23bf"
+				},
+				{
+					"id": "3cb105be-626a-40ef-bd7c-965f280ee912",
+					"bank_id": "BANK",
+					"user_id": "USER",
+					"epoch": 0,
+					"event_id": "manual:d37e2772-0410-42e6-91ac-05d11da9e9be",
+					"lineage_id": "d37e2772-0410-42e6-91ac-05d11da9e9be",
+					"text": "The kayak is purple",
+					"context": "User statement",
+					"text_hash": "5366eebac85d7c5aeaf993d565ac1ff06c1afd40bc8187a5fa2537c9057d8156",
+					"asserted_at": 1797760800,
+					"acknowledged_facts_json": "[{\"id\":\"purple\",\"text\":\"The kayak is purple\"}]",
+					"state": "accepted",
+					"created_at": 1798389577,
+					"control_revision": 0,
+					"native_operation_id": "b8db440e-221f-431e-83b1-f7f09d994bbb",
+					"native_submitted": 1,
+					"native_acknowledged": 1,
+					"accepted_generation": "929e3c96-6cc4-41ad-bf4f-d2d1566f23bf"
+				},
+				{
+					"id": "8dabcc6d-0f6b-45ba-984d-bd7d7a5329e4",
+					"bank_id": "BANK",
+					"user_id": "USER",
+					"epoch": 0,
+					"event_id": "event-wax",
+					"lineage_id": "wax",
+					"text": "The kayak needs wax",
+					"context": "User statement",
+					"text_hash": "695d230102eb9bc97f96b2a4c9378a133871b2a153c4105403726d1e3c76f7fe",
+					"asserted_at": 1797933600,
+					"acknowledged_facts_json": "[{\"id\":\"wax\",\"text\":\"The kayak needs wax\"}]",
+					"state": "accepted",
+					"created_at": 1798389577,
+					"control_revision": 0,
+					"native_operation_id": "f419e7a4-5b2e-4072-aa51-14363b05a47c",
+					"native_submitted": 1,
+					"native_acknowledged": 1,
+					"accepted_generation": "929e3c96-6cc4-41ad-bf4f-d2d1566f23bf"
+				},
+				{
+					"id": "82658e52-fd13-40bf-be8b-4ac8522fb36b",
+					"bank_id": "BANK",
+					"user_id": "USER",
+					"epoch": 0,
+					"event_id": "event-green",
+					"lineage_id": "green",
+					"text": "The kayak is green",
+					"context": "User statement",
+					"text_hash": "632f0b8a34d7658c7b00a55d64a123b6f11c7367777c9c08ea36809818c6ce8a",
+					"asserted_at": 1796896800,
+					"acknowledged_facts_json": "[{\"id\":\"green\",\"text\":\"The kayak is green\"}]",
+					"state": "accepted",
+					"created_at": 1798389577,
+					"control_revision": 0,
+					"native_operation_id": "a0ce57b4-9772-4224-9589-06bfd7fcff2c",
+					"native_submitted": 1,
+					"native_acknowledged": 1,
+					"accepted_generation": "929e3c96-6cc4-41ad-bf4f-d2d1566f23bf"
+				}
+			],
+			"memory_published_rows": [
+				{
+					"id": "a4ee83b1-ddd1-4ae2-85d8-099b6a0d4196",
+					"bank_id": "BANK",
+					"generation": "cf8e5b5e-a67c-4994-bfda-960034805f5a",
+					"epoch": 0,
+					"native_id": "o-garden",
+					"text": "Has a garden",
+					"native_text": "Has a garden",
+					"source_ids_json": "[\"garden\"]",
+					"source_fingerprints_json": "[{\"id\":\"garden\",\"text\":\"Has a garden\",\"mentionedAt\":\"2026-11-01T00:00:00.000Z\",\"assertedAtMs\":1793491200000}]",
+					"updated_at": 1793491200
+				},
+				{
+					"id": "7adb27e2-4da5-4447-a50c-f9595a04faa6",
+					"bank_id": "BANK",
+					"generation": "cf8e5b5e-a67c-4994-bfda-960034805f5a",
+					"epoch": 0,
+					"native_id": "o-kayak",
+					"text": "The kayak is purple and needs wax",
+					"native_text": "The kayak is purple and needs wax",
+					"source_ids_json": "[\"purple\",\"wax\"]",
+					"source_fingerprints_json": "[{\"id\":\"purple\",\"text\":\"The kayak is purple\",\"mentionedAt\":\"2026-12-20T10:00:00.000Z\",\"assertedAtMs\":1797760800000},{\"id\":\"wax\",\"text\":\"The kayak needs wax\",\"mentionedAt\":\"2026-12-22T10:00:00.000Z\",\"assertedAtMs\":1797933600000}]",
+					"updated_at": 1797933600
+				},
+				{
+					"id": "4549b4e8-bf46-457a-b3a7-2242fd09539e",
+					"bank_id": "BANK",
+					"generation": "929e3c96-6cc4-41ad-bf4f-d2d1566f23bf",
+					"epoch": 0,
+					"native_id": "o-garden",
+					"text": "Has a garden",
+					"native_text": "Has a garden",
+					"source_ids_json": "[\"garden\"]",
+					"source_fingerprints_json": "[{\"id\":\"garden\",\"text\":\"Has a garden\",\"mentionedAt\":\"2026-11-01T00:00:00.000Z\",\"assertedAtMs\":1793491200000}]",
+					"updated_at": 1793491200
+				},
+				{
+					"id": "94297aa0-fcba-43a8-9a6e-a27164d379f5",
+					"bank_id": "BANK",
+					"generation": "929e3c96-6cc4-41ad-bf4f-d2d1566f23bf",
+					"epoch": 0,
+					"native_id": "o-kayak",
+					"text": "The kayak is green and needs wax",
+					"native_text": "The kayak is green and needs wax",
+					"source_ids_json": "[\"purple\",\"wax\",\"green\"]",
+					"source_fingerprints_json": "[{\"id\":\"purple\",\"text\":\"The kayak is purple\",\"mentionedAt\":\"2026-12-20T10:00:00.000Z\",\"assertedAtMs\":1797760800000},{\"id\":\"wax\",\"text\":\"The kayak needs wax\",\"mentionedAt\":\"2026-12-22T10:00:00.000Z\",\"assertedAtMs\":1797933600000},{\"id\":\"green\",\"text\":\"The kayak is green\",\"mentionedAt\":\"2026-12-10T10:00:00.000Z\",\"assertedAtMs\":1796896800000}]",
+					"updated_at": 1797933600
+				}
+			],
+			"memory_actions": [
+				{
+					"id": "d37e2772-0410-42e6-91ac-05d11da9e9be",
+					"user_id": "USER",
+					"bank_id": "BANK",
+					"epoch": 0,
+					"request_id": "066f72a4-8c61-4416-ac7b-38d9a0db7beb",
+					"kind": "edit",
+					"row_id": "o-old",
+					"text": "The kayak is purple",
+					"intent_json": "{\"request\":{\"kind\":\"edit\",\"ref\":{\"scope\":{\"kind\":\"personal\"},\"generation\":\"before\",\"rowId\":\"o-old\"},\"text\":\"The kayak is purple\",\"requestId\":\"d37e2772-0410-42e6-91ac-05d11da9e9be\"},\"before\":\"The kayak is green\",\"sourceIds\":[],\"facts\":[],\"plan\":{\"forget\":[],\"replace\":[\"The kayak is purple\"],\"preserve\":[]},\"proposal\":[],\"nativeFacts\":[{\"id\":\"purple\",\"text\":\"The kayak is purple\"}],\"addedSourceId\":\"3cb105be-626a-40ef-bd7c-965f280ee912\",\"outcome\":\"accepted\",\"resultGeneration\":\"fd7a5fc8-9562-4132-8d95-9fbe3e5ca252\",\"resultSupport\":\"dca1f1c2325465606b8965683fc416d0b667731237f6645d44a5308a8d451277\",\"resultPresentation\":\"1feba96c934e749e0b0f78b87a88bc7f2001446b5e9371f20c00f45b77b81894\"}",
+					"result_row_id": "o-kayak",
+					"exclusion_acknowledged": 1,
+					"cleanup_pending": 0,
+					"created_at": 1797760800
+				}
+			],
+			"memory_revocations": [],
+			"memory_delivery_jobs": [
+				{
+					"id": "328e573d-d0c3-4191-b60d-6bb91d631b2d",
+					"user_id": "USER",
+					"status": "succeeded",
+					"phase": "prepare",
+					"priority": 0,
+					"attempt_count": 1,
+					"current_attempt_id": "9b1963b2-bc8d-46a9-bb1c-0976c9f04042",
+					"retryable": 0,
+					"started_at": 1798389577,
+					"completed_at": 1798389577,
+					"created_at": 1798389577,
+					"updated_at": 1798389577,
+					"bank_id": "BANK",
+					"epoch": 0,
+					"kind": "source",
+					"source_id": "8dabcc6d-0f6b-45ba-984d-bd7d7a5329e4",
+					"request_id": "request-wax",
+					"control_revision": 0,
+					"native_operation_ids_json": "[]",
+					"cleanup_settled": 0
+				},
+				{
+					"id": "2f44dab2-1dc6-416e-9696-f63c25dbc792",
+					"user_id": "USER",
+					"status": "succeeded",
+					"phase": "prepare",
+					"priority": 0,
+					"attempt_count": 1,
+					"current_attempt_id": "e9176921-16ac-4ca6-a3b2-104b9bdd0c58",
+					"retryable": 0,
+					"started_at": 1798389577,
+					"completed_at": 1798389577,
+					"created_at": 1798389577,
+					"updated_at": 1798389577,
+					"bank_id": "BANK",
+					"epoch": 0,
+					"kind": "source",
+					"source_id": "82658e52-fd13-40bf-be8b-4ac8522fb36b",
+					"request_id": "request-green",
+					"control_revision": 0,
+					"native_operation_ids_json": "[]",
+					"cleanup_settled": 0
+				}
+			],
+			"conversations": [
+				{
+					"id": "garden-chat",
+					"user_id": "USER",
+					"title": "Garden",
+					"created_at": 1798389577,
+					"updated_at": 1798389577,
+					"status": "open",
+					"sidebar_pinned": 0,
+					"memory_incognito": 0
+				}
+			],
+			"messages": [
+				{
+					"id": "garden-message",
+					"conversation_id": "garden-chat",
+					"role": "user",
+					"content": "Has a garden",
+					"created_at": 1793491200
+				}
+			]
+		},
+		"facts": [
+			[
+				"garden",
+				{
+					"text": "Has a garden",
+					"document": "293cb355-92e5-44dc-96ee-179184d3e567",
+					"at": "2026-11-01T00:00:00.000Z"
+				}
+			],
+			[
+				"purple",
+				{
+					"text": "The kayak is purple",
+					"document": "3cb105be-626a-40ef-bd7c-965f280ee912",
+					"at": "2026-12-20T10:00:00.000Z"
+				}
+			],
+			[
+				"wax",
+				{
+					"text": "The kayak needs wax",
+					"document": "8dabcc6d-0f6b-45ba-984d-bd7d7a5329e4",
+					"at": "2026-12-22T10:00:00.000Z"
+				}
+			],
+			[
+				"green",
+				{
+					"text": "The kayak is green",
+					"document": "82658e52-fd13-40bf-be8b-4ac8522fb36b",
+					"at": "2026-12-10T10:00:00.000Z"
+				}
+			]
+		],
+		"observations": [
+			{
+				"id": "o-garden",
+				"text": "Has a garden",
+				"facts": ["garden"]
+			},
+			{
+				"id": "o-kayak",
+				"text": "The kayak is green and needs wax",
+				"facts": ["purple", "wax", "green"]
+			}
+		]
+	},
+	"edited": {
+		"tables": {
+			"memory_banks": [
+				{
+					"id": "BANK",
+					"user_id": "USER",
+					"scope_key": "personal",
+					"epoch": 0,
+					"generation": "0c0e6fc1-52a2-4f53-bc46-457187b0e2d0",
+					"revision": 4,
+					"status": "ready",
+					"native_config_version": "alfyai-bank-config-3",
+					"native_base_url": "http://synthetic",
+					"native_credential_hash": "key-hash",
+					"previous_generation": "8718f153-e20e-4f2c-a63c-6ecabed1a67d"
+				}
+			],
+			"memory_accounts": [
+				{
+					"user_id": "USER",
+					"tenant_id": "defeacd7-30b0-419e-b9f6-6e5c9acf3315",
+					"authority": "hindsight",
+					"epoch": 0,
+					"history_policy_version": "1",
+					"history_status": "not_requested",
+					"created_at": 1798389577,
+					"control_revision": 0,
+					"lifecycle_state": "active"
+				}
+			],
+			"memory_source_revisions": [
+				{
+					"id": "3b1828a7-64ea-4efc-a55f-a75ee423c238",
+					"bank_id": "BANK",
+					"user_id": "USER",
+					"epoch": 0,
+					"event_id": "event-garden",
+					"lineage_id": "garden",
+					"conversation_id": "garden-chat",
+					"message_id": "garden-message",
+					"text": "Has a garden",
+					"context": "User statement",
+					"text_hash": "3e55af5b8e6a5ca8ea0dd6717f0ccb10630d7640937eda832204a3894bbfd910",
+					"asserted_at": 1793491200,
+					"acknowledged_facts_json": "[{\"id\":\"garden\",\"text\":\"Has a garden\"}]",
+					"state": "accepted",
+					"created_at": 1798389577,
+					"control_revision": 0,
+					"native_operation_id": "70fb9926-70bc-4f40-bba8-e9195931761d",
+					"native_submitted": 1,
+					"native_acknowledged": 1,
+					"accepted_generation": "0c0e6fc1-52a2-4f53-bc46-457187b0e2d0"
+				},
+				{
+					"id": "723b9853-d38c-433e-9803-5ceb763991a0",
+					"bank_id": "BANK",
+					"user_id": "USER",
+					"epoch": 0,
+					"event_id": "manual:5e7aa308-59e9-44d8-ae50-d438ed3ddb47",
+					"lineage_id": "5e7aa308-59e9-44d8-ae50-d438ed3ddb47",
+					"text": "The kayak is purple",
+					"context": "User statement",
+					"text_hash": "5366eebac85d7c5aeaf993d565ac1ff06c1afd40bc8187a5fa2537c9057d8156",
+					"asserted_at": 1797760800,
+					"acknowledged_facts_json": "[{\"id\":\"purple\",\"text\":\"The kayak is purple\"}]",
+					"state": "accepted",
+					"created_at": 1798389577,
+					"control_revision": 0,
+					"native_operation_id": "43dfabe1-4135-462b-98cb-f20580d19b10",
+					"native_submitted": 1,
+					"native_acknowledged": 1,
+					"accepted_generation": "0c0e6fc1-52a2-4f53-bc46-457187b0e2d0"
+				},
+				{
+					"id": "882aae09-deb8-4d71-aaee-a6ef86bfe756",
+					"bank_id": "BANK",
+					"user_id": "USER",
+					"epoch": 0,
+					"event_id": "event-boat",
+					"lineage_id": "boat",
+					"text": "Owns a boat called Zebrine",
+					"context": "User statement",
+					"text_hash": "9c92cd341c80124b42d66dd6286d7148b88b35191497773e0db43ff2088ecc09",
+					"asserted_at": 1796896800,
+					"acknowledged_facts_json": "[{\"id\":\"boat\",\"text\":\"Owns a boat called Zebrine\"}]",
+					"state": "accepted",
+					"created_at": 1798389577,
+					"control_revision": 0,
+					"native_operation_id": "4deaccba-889d-4548-a665-7c8eba115b51",
+					"native_submitted": 1,
+					"native_acknowledged": 1,
+					"accepted_generation": "0c0e6fc1-52a2-4f53-bc46-457187b0e2d0"
+				},
+				{
+					"id": "76b9c8c7-459c-4223-9612-e52ffe4f1e95",
+					"bank_id": "BANK",
+					"user_id": "USER",
+					"epoch": 0,
+					"event_id": "event-moor",
+					"lineage_id": "moor",
+					"text": "Moors the boat in Vienna",
+					"context": "User statement",
+					"text_hash": "6c98766bec67c82d176bd72865c5fa132178d26e94690a85cccfd34a249b71cd",
+					"asserted_at": 1796896800,
+					"acknowledged_facts_json": "[{\"id\":\"moor\",\"text\":\"Moors the boat in Graz\"}]",
+					"state": "accepted",
+					"created_at": 1798389577,
+					"control_revision": 0,
+					"native_operation_id": "a54cea7e-c498-445d-bb47-ef33af7f6eec",
+					"native_submitted": 1,
+					"native_acknowledged": 1,
+					"accepted_generation": "0c0e6fc1-52a2-4f53-bc46-457187b0e2d0"
+				},
+				{
+					"id": "923b4ac6-9204-4547-b364-9c5750d68a7a",
+					"bank_id": "BANK",
+					"user_id": "USER",
+					"epoch": 0,
+					"event_id": "manual:baba53a3-02c7-49fc-8466-26523f86a793",
+					"lineage_id": "baba53a3-02c7-49fc-8466-26523f86a793",
+					"text": "Owns a boat called Zebrine, moored in Graz",
+					"context": "Explicit memory edit. Extract only new or changed user assertions from after. Before and unchanged wording serve only to identify those assertions. If a property of an already owned object changes, state the focused property claim and use a possessive to identify the object. For 'I own a blue bicycle' changed to 'I own a red bicycle', state 'The user's bicycle is red' and leave the existing ownership assertion at its old date. Keep genuinely new claims separate. In every output field, including why and entity annotations, exclude editorial commentary, superseded values, and omitted details. Keep causal reasons and other details that the user actually asserts as part of a changed claim in after. Preserve explicit negation.",
+					"text_hash": "d7f9425ff979cdf0570fdbae5420b856d4897a9705b2f5964ecd4307cb9fb7e5",
+					"asserted_at": 1798389578,
+					"acknowledged_facts_json": "[{\"id\":\"corrected-1\",\"text\":\"The boat is moored in Graz\"}]",
+					"state": "accepted",
+					"created_at": 1798389578,
+					"control_revision": 0,
+					"native_operation_id": "9718d86b-ebc5-4e47-9396-1bd5476ef71a",
+					"native_submitted": 1,
+					"native_acknowledged": 1,
+					"accepted_generation": "0c0e6fc1-52a2-4f53-bc46-457187b0e2d0"
+				}
+			],
+			"memory_published_rows": [
+				{
+					"id": "4300cc3f-819a-4ce5-a626-a2d6e396748b",
+					"bank_id": "BANK",
+					"generation": "8718f153-e20e-4f2c-a63c-6ecabed1a67d",
+					"epoch": 0,
+					"native_id": "o-garden",
+					"text": "Has a garden",
+					"native_text": "Has a garden",
+					"source_ids_json": "[\"garden\"]",
+					"source_fingerprints_json": "[{\"id\":\"garden\",\"text\":\"Has a garden\",\"mentionedAt\":\"2026-11-01T00:00:00.000Z\",\"assertedAtMs\":1793491200000}]",
+					"updated_at": 1793491200
+				},
+				{
+					"id": "d3faac2d-54bd-4dd6-96ee-87c12841953e",
+					"bank_id": "BANK",
+					"generation": "8718f153-e20e-4f2c-a63c-6ecabed1a67d",
+					"epoch": 0,
+					"native_id": "o-kayak",
+					"text": "The kayak is purple",
+					"native_text": "The kayak is purple",
+					"source_ids_json": "[\"purple\"]",
+					"source_fingerprints_json": "[{\"id\":\"purple\",\"text\":\"The kayak is purple\",\"mentionedAt\":\"2026-12-20T10:00:00.000Z\",\"assertedAtMs\":1797760800000}]",
+					"updated_at": 1797760800
+				},
+				{
+					"id": "49a0d55a-0160-4234-ac20-254a92fcf09c",
+					"bank_id": "BANK",
+					"generation": "8718f153-e20e-4f2c-a63c-6ecabed1a67d",
+					"epoch": 0,
+					"native_id": "o-boat",
+					"text": "Owns a boat called Zebrine, moored in Vienna",
+					"native_text": "Owns a boat called Zebrine, moored in Vienna",
+					"source_ids_json": "[\"boat\",\"moor\"]",
+					"source_fingerprints_json": "[{\"id\":\"boat\",\"text\":\"Owns a boat called Zebrine\",\"mentionedAt\":\"2026-12-10T10:00:00.000Z\",\"assertedAtMs\":1796896800000},{\"id\":\"moor\",\"text\":\"Moors the boat in Vienna\",\"mentionedAt\":\"2026-12-10T10:00:00.000Z\",\"assertedAtMs\":1796896800000}]",
+					"updated_at": 1796896800
+				},
+				{
+					"id": "2214ec46-dd41-441b-b7ac-355144757e55",
+					"bank_id": "BANK",
+					"generation": "0c0e6fc1-52a2-4f53-bc46-457187b0e2d0",
+					"epoch": 0,
+					"native_id": "o-garden",
+					"text": "Has a garden",
+					"native_text": "Has a garden",
+					"source_ids_json": "[\"garden\"]",
+					"source_fingerprints_json": "[{\"id\":\"garden\",\"text\":\"Has a garden\",\"mentionedAt\":\"2026-11-01T00:00:00.000Z\",\"assertedAtMs\":1793491200000}]",
+					"updated_at": 1793491200
+				},
+				{
+					"id": "ae4fe706-906b-4185-91c5-d76bf4f5c4a0",
+					"bank_id": "BANK",
+					"generation": "0c0e6fc1-52a2-4f53-bc46-457187b0e2d0",
+					"epoch": 0,
+					"native_id": "o-kayak",
+					"text": "The kayak is purple",
+					"native_text": "The kayak is purple",
+					"source_ids_json": "[\"purple\"]",
+					"source_fingerprints_json": "[{\"id\":\"purple\",\"text\":\"The kayak is purple\",\"mentionedAt\":\"2026-12-20T10:00:00.000Z\",\"assertedAtMs\":1797760800000}]",
+					"updated_at": 1797760800
+				},
+				{
+					"id": "fd43a7c7-bcf3-47bc-94fe-0061a48caedd",
+					"bank_id": "BANK",
+					"generation": "0c0e6fc1-52a2-4f53-bc46-457187b0e2d0",
+					"epoch": 0,
+					"native_id": "o-boat",
+					"text": "Owns a boat called Zebrine, moored in Graz",
+					"native_text": "Owns a boat called Zebrine, moored in Graz",
+					"source_ids_json": "[\"boat\",\"moor\",\"corrected-1\"]",
+					"source_fingerprints_json": "[{\"id\":\"boat\",\"text\":\"Owns a boat called Zebrine\",\"mentionedAt\":\"2026-12-10T10:00:00.000Z\",\"assertedAtMs\":1796896800000},{\"id\":\"moor\",\"text\":\"Moors the boat in Graz\",\"mentionedAt\":\"2026-12-10T10:00:00.000Z\",\"assertedAtMs\":1796896800000},{\"id\":\"corrected-1\",\"text\":\"The boat is moored in Graz\",\"mentionedAt\":\"2026-12-27T16:39:38.000Z\",\"assertedAtMs\":1798389578000}]",
+					"updated_at": 1798389578
+				}
+			],
+			"memory_actions": [
+				{
+					"id": "5e7aa308-59e9-44d8-ae50-d438ed3ddb47",
+					"user_id": "USER",
+					"bank_id": "BANK",
+					"epoch": 0,
+					"request_id": "42833680-5568-4fc0-bffb-e054b35aa2a7",
+					"kind": "edit",
+					"row_id": "o-old",
+					"text": "The kayak is purple",
+					"intent_json": "{\"request\":{\"kind\":\"edit\",\"ref\":{\"scope\":{\"kind\":\"personal\"},\"generation\":\"before\",\"rowId\":\"o-old\"},\"text\":\"The kayak is purple\",\"requestId\":\"5e7aa308-59e9-44d8-ae50-d438ed3ddb47\"},\"before\":\"The kayak is green\",\"sourceIds\":[],\"facts\":[],\"plan\":{\"forget\":[],\"replace\":[\"The kayak is purple\"],\"preserve\":[]},\"proposal\":[],\"nativeFacts\":[{\"id\":\"purple\",\"text\":\"The kayak is purple\"}],\"addedSourceId\":\"723b9853-d38c-433e-9803-5ceb763991a0\",\"outcome\":\"accepted\",\"resultGeneration\":\"a856f693-4f7f-46d7-a1f9-cfee68728cdb\",\"resultSupport\":\"dca1f1c2325465606b8965683fc416d0b667731237f6645d44a5308a8d451277\",\"resultPresentation\":\"1feba96c934e749e0b0f78b87a88bc7f2001446b5e9371f20c00f45b77b81894\"}",
+					"result_row_id": "o-kayak",
+					"exclusion_acknowledged": 1,
+					"cleanup_pending": 0,
+					"created_at": 1797760800
+				},
+				{
+					"id": "baba53a3-02c7-49fc-8466-26523f86a793",
+					"user_id": "USER",
+					"bank_id": "BANK",
+					"epoch": 0,
+					"request_id": "462e7cf7-bd08-441a-ab32-3e8f10fb0cdd",
+					"kind": "edit",
+					"generation": "8718f153-e20e-4f2c-a63c-6ecabed1a67d",
+					"row_id": "o-boat",
+					"text": "Owns a boat called Zebrine, moored in Graz",
+					"intent_json": "{\"revision\":3,\"request\":{\"kind\":\"edit\",\"ref\":{\"scope\":{\"kind\":\"personal\"},\"generation\":\"8718f153-e20e-4f2c-a63c-6ecabed1a67d\",\"rowId\":\"o-boat\"},\"text\":\"Owns a boat called Zebrine, moored in Graz\",\"requestId\":\"462e7cf7-bd08-441a-ab32-3e8f10fb0cdd\"},\"before\":\"Owns a boat called Zebrine, moored in Vienna\",\"sourceIds\":[\"882aae09-deb8-4d71-aaee-a6ef86bfe756\",\"76b9c8c7-459c-4223-9612-e52ffe4f1e95\"],\"facts\":[{\"id\":\"boat\",\"text\":\"Owns a boat called Zebrine\",\"sourceId\":\"882aae09-deb8-4d71-aaee-a6ef86bfe756\"},{\"id\":\"moor\",\"text\":\"Moors the boat in Vienna\",\"sourceId\":\"76b9c8c7-459c-4223-9612-e52ffe4f1e95\"}],\"plan\":{\"forget\":[],\"replace\":[\"in Graz\"],\"preserve\":[]},\"removalOnly\":false,\"addedSourceId\":\"923b4ac6-9204-4547-b364-9c5750d68a7a\",\"nativeFacts\":[{\"id\":\"corrected-1\",\"text\":\"The boat is moored in Graz\",\"assertion_at\":\"2026-12-27T16:39:38.000Z\",\"native_mentioned_at\":\"2026-12-27T16:39:38.000Z\"}],\"proposal\":[{\"id\":\"boat\",\"text\":\"Owns a boat called Zebrine\"},{\"id\":\"moor\",\"text\":\"Moors the boat in Graz\"}],\"resultGeneration\":\"0c0e6fc1-52a2-4f53-bc46-457187b0e2d0\",\"outcome\":\"accepted\"}",
+					"previous_text": "Owns a boat called Zebrine, moored in Vienna",
+					"exclusion_acknowledged": 0,
+					"cleanup_pending": 0,
+					"created_at": 1798389578
+				}
+			],
+			"memory_revocations": [
+				{
+					"id": "428d0d7b-07f7-4dc1-af96-682616324b83",
+					"user_id": "USER",
+					"bank_id": "BANK",
+					"epoch": 0,
+					"native_fact_id": "moor",
+					"native_text_hash": "6c98766bec67c82d176bd72865c5fa132178d26e94690a85cccfd34a249b71cd",
+					"action_id": "baba53a3-02c7-49fc-8466-26523f86a793",
+					"created_at": 1798389578
+				}
+			],
+			"memory_delivery_jobs": [
+				{
+					"id": "440d44dc-caf6-4642-9bf9-30ce7fab9ad7",
+					"user_id": "USER",
+					"status": "succeeded",
+					"phase": "prepare",
+					"priority": 0,
+					"attempt_count": 1,
+					"current_attempt_id": "26237c93-254d-47ed-abe2-b97709061a91",
+					"retryable": 0,
+					"started_at": 1798389577,
+					"completed_at": 1798389577,
+					"created_at": 1798389577,
+					"updated_at": 1798389577,
+					"bank_id": "BANK",
+					"epoch": 0,
+					"kind": "source",
+					"source_id": "882aae09-deb8-4d71-aaee-a6ef86bfe756",
+					"request_id": "request-boat",
+					"control_revision": 0,
+					"native_operation_ids_json": "[]",
+					"cleanup_settled": 0
+				},
+				{
+					"id": "136d5400-37f2-4ab7-8b43-1239f2a9554a",
+					"user_id": "USER",
+					"status": "succeeded",
+					"phase": "prepare",
+					"priority": 0,
+					"attempt_count": 1,
+					"current_attempt_id": "a3b84c6d-a961-41ac-a7a4-75b897facae8",
+					"retryable": 0,
+					"started_at": 1798389577,
+					"completed_at": 1798389577,
+					"created_at": 1798389577,
+					"updated_at": 1798389577,
+					"bank_id": "BANK",
+					"epoch": 0,
+					"kind": "source",
+					"source_id": "76b9c8c7-459c-4223-9612-e52ffe4f1e95",
+					"request_id": "request-moor",
+					"control_revision": 0,
+					"native_operation_ids_json": "[]",
+					"cleanup_settled": 0
+				},
+				{
+					"id": "91cc59a1-a306-4b9e-8805-8809ea504fa9",
+					"user_id": "USER",
+					"status": "succeeded",
+					"phase": "prepare",
+					"priority": 0,
+					"attempt_count": 1,
+					"current_attempt_id": "89f2b3d1-ff2b-4032-8a27-d1cdb737e976",
+					"retryable": 0,
+					"started_at": 1798389578,
+					"completed_at": 1798389578,
+					"created_at": 1798389578,
+					"updated_at": 1798389578,
+					"bank_id": "BANK",
+					"epoch": 0,
+					"kind": "action",
+					"action_id": "baba53a3-02c7-49fc-8466-26523f86a793",
+					"request_id": "action:462e7cf7-bd08-441a-ab32-3e8f10fb0cdd",
+					"control_revision": 0,
+					"native_operation_ids_json": "[]",
+					"cleanup_settled": 0
+				}
+			],
+			"conversations": [
+				{
+					"id": "garden-chat",
+					"user_id": "USER",
+					"title": "Garden",
+					"created_at": 1798389577,
+					"updated_at": 1798389577,
+					"status": "open",
+					"sidebar_pinned": 0,
+					"memory_incognito": 0
+				}
+			],
+			"messages": [
+				{
+					"id": "garden-message",
+					"conversation_id": "garden-chat",
+					"role": "user",
+					"content": "Has a garden",
+					"created_at": 1793491200
+				}
+			]
+		},
+		"facts": [
+			[
+				"garden",
+				{
+					"text": "Has a garden",
+					"document": "3b1828a7-64ea-4efc-a55f-a75ee423c238",
+					"at": "2026-11-01T00:00:00.000Z"
+				}
+			],
+			[
+				"purple",
+				{
+					"text": "The kayak is purple",
+					"document": "723b9853-d38c-433e-9803-5ceb763991a0",
+					"at": "2026-12-20T10:00:00.000Z"
+				}
+			],
+			[
+				"boat",
+				{
+					"text": "Owns a boat called Zebrine",
+					"document": "882aae09-deb8-4d71-aaee-a6ef86bfe756",
+					"at": "2026-12-10T10:00:00.000Z"
+				}
+			],
+			[
+				"moor",
+				{
+					"text": "Moors the boat in Graz",
+					"document": "76b9c8c7-459c-4223-9612-e52ffe4f1e95",
+					"at": "2026-12-10T10:00:00.000Z"
+				}
+			],
+			[
+				"corrected-1",
+				{
+					"text": "The boat is moored in Graz",
+					"document": "923b4ac6-9204-4547-b364-9c5750d68a7a",
+					"at": "2026-12-27T16:39:38.000Z"
+				}
+			]
+		],
+		"observations": [
+			{
+				"id": "o-garden",
+				"text": "Has a garden",
+				"facts": ["garden"]
+			},
+			{
+				"id": "o-kayak",
+				"text": "The kayak is purple",
+				"facts": ["purple"]
+			},
+			{
+				"id": "o-boat",
+				"text": "Owns a boat called Zebrine, moored in Graz",
+				"facts": ["boat", "moor", "corrected-1"]
+			}
+		]
+	},
+	"refused": {
+		"tables": {
+			"memory_banks": [
+				{
+					"id": "BANK",
+					"user_id": "USER",
+					"scope_key": "personal",
+					"epoch": 0,
+					"generation": "300af48d-17e0-4f84-b2b5-b5324c196c13",
+					"revision": 1,
+					"status": "ready",
+					"native_config_version": "alfyai-bank-config-3",
+					"native_base_url": "http://synthetic",
+					"native_credential_hash": "key-hash"
+				}
+			],
+			"memory_accounts": [
+				{
+					"user_id": "USER",
+					"tenant_id": "aa773a80-6605-4a12-a170-053b8f84c556",
+					"authority": "hindsight",
+					"epoch": 0,
+					"history_policy_version": "1",
+					"history_status": "not_requested",
+					"created_at": 1798389578,
+					"control_revision": 0,
+					"lifecycle_state": "active"
+				}
+			],
+			"memory_source_revisions": [
+				{
+					"id": "0a795cd0-9f35-448b-8e1b-ecbe63a7bce6",
+					"bank_id": "BANK",
+					"user_id": "USER",
+					"epoch": 0,
+					"event_id": "event-garden",
+					"lineage_id": "garden",
+					"conversation_id": "garden-chat",
+					"message_id": "garden-message",
+					"text": "Has a garden",
+					"context": "User statement",
+					"text_hash": "3e55af5b8e6a5ca8ea0dd6717f0ccb10630d7640937eda832204a3894bbfd910",
+					"asserted_at": 1793491200,
+					"acknowledged_facts_json": "[{\"id\":\"garden\",\"text\":\"Has a garden\"}]",
+					"state": "accepted",
+					"created_at": 1798389578,
+					"control_revision": 0,
+					"native_operation_id": "338c2bd8-12a7-4c67-a17e-124f5182badc",
+					"native_submitted": 1,
+					"native_acknowledged": 1,
+					"accepted_generation": "300af48d-17e0-4f84-b2b5-b5324c196c13"
+				},
+				{
+					"id": "fd277206-1da7-42f3-911a-1342e8dd7934",
+					"bank_id": "BANK",
+					"user_id": "USER",
+					"epoch": 0,
+					"event_id": "manual:a3621331-41c8-4d76-97aa-9faefc7fed33",
+					"lineage_id": "a3621331-41c8-4d76-97aa-9faefc7fed33",
+					"text": "The kayak is purple",
+					"context": "User statement",
+					"text_hash": "5366eebac85d7c5aeaf993d565ac1ff06c1afd40bc8187a5fa2537c9057d8156",
+					"asserted_at": 1797760800,
+					"acknowledged_facts_json": "[{\"id\":\"purple\",\"text\":\"The kayak is purple\"}]",
+					"state": "accepted",
+					"created_at": 1798389578,
+					"control_revision": 0,
+					"native_operation_id": "de16f57c-d7c6-4539-9c17-67e5e7cbc113",
+					"native_submitted": 1,
+					"native_acknowledged": 1,
+					"accepted_generation": "300af48d-17e0-4f84-b2b5-b5324c196c13"
+				},
+				{
+					"id": "063a5a81-fc60-43f1-ad25-d1adfcee9b65",
+					"bank_id": "BANK",
+					"user_id": "USER",
+					"epoch": 0,
+					"event_id": "event-blue",
+					"lineage_id": "blue",
+					"text": "The kayak is blue",
+					"context": "User statement",
+					"text_hash": "f73c9e82f1bdc014b25e27ba26629b54c1403ea4e7d0be31ed5039e25c552389",
+					"asserted_at": 1797933600,
+					"acknowledged_facts_json": "[]",
+					"state": "pending",
+					"created_at": 1798389578,
+					"control_revision": 0,
+					"native_operation_id": "2ba83f78-7622-47fd-ba97-75f4d992d553",
+					"native_submitted": 1,
+					"native_acknowledged": 1
+				}
+			],
+			"memory_published_rows": [
+				{
+					"id": "37e15dc8-263d-4bcf-88a5-bec81068927e",
+					"bank_id": "BANK",
+					"generation": "300af48d-17e0-4f84-b2b5-b5324c196c13",
+					"epoch": 0,
+					"native_id": "o-garden",
+					"text": "Has a garden",
+					"native_text": "Has a garden",
+					"source_ids_json": "[\"garden\"]",
+					"source_fingerprints_json": "[{\"id\":\"garden\",\"text\":\"Has a garden\",\"mentionedAt\":\"2026-11-01T00:00:00.000Z\",\"assertedAtMs\":1793491200000}]",
+					"updated_at": 1793491200
+				},
+				{
+					"id": "a11d7a94-75e0-4dec-a8dc-b62ef28be013",
+					"bank_id": "BANK",
+					"generation": "300af48d-17e0-4f84-b2b5-b5324c196c13",
+					"epoch": 0,
+					"native_id": "o-kayak",
+					"text": "The kayak is purple",
+					"native_text": "The kayak is purple",
+					"source_ids_json": "[\"purple\"]",
+					"source_fingerprints_json": "[{\"id\":\"purple\",\"text\":\"The kayak is purple\",\"mentionedAt\":\"2026-12-20T10:00:00.000Z\",\"assertedAtMs\":1797760800000}]",
+					"updated_at": 1797760800
+				}
+			],
+			"memory_actions": [
+				{
+					"id": "a3621331-41c8-4d76-97aa-9faefc7fed33",
+					"user_id": "USER",
+					"bank_id": "BANK",
+					"epoch": 0,
+					"request_id": "ed6d2eb5-9e3e-42aa-b189-4e90cab0345f",
+					"kind": "edit",
+					"row_id": "o-old",
+					"text": "The kayak is purple",
+					"intent_json": "{\"request\":{\"kind\":\"edit\",\"ref\":{\"scope\":{\"kind\":\"personal\"},\"generation\":\"before\",\"rowId\":\"o-old\"},\"text\":\"The kayak is purple\",\"requestId\":\"a3621331-41c8-4d76-97aa-9faefc7fed33\"},\"before\":\"The kayak is green\",\"sourceIds\":[],\"facts\":[],\"plan\":{\"forget\":[],\"replace\":[\"The kayak is purple\"],\"preserve\":[]},\"proposal\":[],\"nativeFacts\":[{\"id\":\"purple\",\"text\":\"The kayak is purple\"}],\"addedSourceId\":\"fd277206-1da7-42f3-911a-1342e8dd7934\",\"outcome\":\"accepted\",\"resultGeneration\":\"300af48d-17e0-4f84-b2b5-b5324c196c13\",\"resultSupport\":\"dca1f1c2325465606b8965683fc416d0b667731237f6645d44a5308a8d451277\",\"resultPresentation\":\"1feba96c934e749e0b0f78b87a88bc7f2001446b5e9371f20c00f45b77b81894\"}",
+					"result_row_id": "o-kayak",
+					"exclusion_acknowledged": 1,
+					"cleanup_pending": 0,
+					"created_at": 1797760800
+				}
+			],
+			"memory_revocations": [],
+			"memory_delivery_jobs": [
+				{
+					"id": "778f8353-0bd9-4ec5-9204-5923768fd5ba",
+					"user_id": "USER",
+					"status": "failed",
+					"phase": "prepare",
+					"priority": 0,
+					"attempt_count": 3,
+					"current_attempt_id": "baf36716-88d4-4417-a4a0-318ed1b0bcf6",
+					"retryable": 1,
+					"error_code": "memory_dependency_check_rejected",
+					"error_message": "Memory preparation could not complete.",
+					"retry_state_json": "{\"waits\":0,\"waiting\":null,\"since\":null,\"firstWaitAt\":null}",
+					"started_at": 1798389578,
+					"completed_at": 1798389578,
+					"created_at": 1798389578,
+					"updated_at": 1798389578,
+					"bank_id": "BANK",
+					"epoch": 0,
+					"kind": "source",
+					"source_id": "063a5a81-fc60-43f1-ad25-d1adfcee9b65",
+					"request_id": "request-blue",
+					"control_revision": 0,
+					"native_operation_ids_json": "[]",
+					"cleanup_settled": 0
+				}
+			],
+			"conversations": [
+				{
+					"id": "garden-chat",
+					"user_id": "USER",
+					"title": "Garden",
+					"created_at": 1798389578,
+					"updated_at": 1798389578,
+					"status": "open",
+					"sidebar_pinned": 0,
+					"memory_incognito": 0
+				}
+			],
+			"messages": [
+				{
+					"id": "garden-message",
+					"conversation_id": "garden-chat",
+					"role": "user",
+					"content": "Has a garden",
+					"created_at": 1793491200
+				}
+			]
+		},
+		"facts": [
+			[
+				"garden",
+				{
+					"text": "Has a garden",
+					"document": "0a795cd0-9f35-448b-8e1b-ecbe63a7bce6",
+					"at": "2026-11-01T00:00:00.000Z"
+				}
+			],
+			[
+				"purple",
+				{
+					"text": "The kayak is purple",
+					"document": "fd277206-1da7-42f3-911a-1342e8dd7934",
+					"at": "2026-12-20T10:00:00.000Z"
+				}
+			],
+			[
+				"blue",
+				{
+					"text": "The kayak is blue",
+					"document": "063a5a81-fc60-43f1-ad25-d1adfcee9b65",
+					"at": "2026-12-22T10:00:00.000Z"
+				}
+			]
+		],
+		"observations": [
+			{
+				"id": "o-garden",
+				"text": "Has a garden",
+				"facts": ["garden"]
+			},
+			{
+				"id": "o-kayak",
+				"text": "The kayak is blue",
+				"facts": ["purple", "blue"]
+			}
+		]
+	}
+}
