@@ -12,6 +12,7 @@ import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "$lib/server/db";
 import { conversations, users } from "$lib/server/db/schema";
+import { toolCallOptions } from "../tool-options.test-helpers";
 import type { EditArtifactModelPayload } from "./edit";
 
 const hooks = vi.hoisted(() => ({
@@ -98,7 +99,7 @@ describe("edit_artifact on a board, cut off by the turn's stop (ruling 67)", () 
 		const call = async (ops: unknown[], abortSignal?: AbortSignal) =>
 			(await tools.edit_artifact.execute?.(
 				{ artifactId: id, ops },
-				{ toolCallId: `call-${randomUUID()}`, messages: [], abortSignal },
+				toolCallOptions(`call-${randomUUID()}`, { abortSignal }),
 			)) as EditArtifactModelPayload;
 		const museum = async () => {
 			const record = await getArtifact({
@@ -113,7 +114,7 @@ describe("edit_artifact on a board, cut off by the turn's stop (ruling 67)", () 
 		};
 		await tools.read_artifact.execute?.(
 			{ artifactId: id, detail: "blocks" },
-			{ toolCallId: "call-read", messages: [] },
+			toolCallOptions("call-read"),
 		);
 
 		// The stop arrives while the edit is being written: the write lands, and the

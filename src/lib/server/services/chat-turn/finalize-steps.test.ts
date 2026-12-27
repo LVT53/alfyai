@@ -20,6 +20,7 @@ import {
 } from "$lib/server/db/in-memory";
 import * as schema from "$lib/server/db/schema";
 import type { ToolCallEntry } from "$lib/server/services/messages-types";
+import { toolCallOptions } from "../normal-chat-tools/tool-options.test-helpers";
 
 let memory: InMemoryDatabase;
 
@@ -264,7 +265,7 @@ describe("persistAssistantEvidence — the project files a turn read", () => {
 		const readFile = (filename: string, toolCallId: string) =>
 			tools.read_generated_file.execute(
 				{ filename },
-				{ toolCallId, messages: [] },
+				toolCallOptions(toolCallId),
 			);
 
 		await readFile("Wien itinerary.pdf", "call-project-file");
@@ -328,7 +329,7 @@ describe("persistAssistantEvidence — what the turn made", () => {
 	) =>
 		tools.create_artifact.execute(
 			{ artifactType: "document", title, body: "Book the museum tickets." },
-			{ toolCallId, messages: [] },
+			toolCallOptions(toolCallId),
 		);
 
 	async function stored(
@@ -403,7 +404,7 @@ describe("persistAssistantEvidence — what the turn made", () => {
 						},
 					],
 				},
-				{ toolCallId: "call-edit", messages: [] },
+				toolCallOptions("call-edit"),
 			);
 		});
 		expect(entries.map((entry) => entry.name)).toEqual([
@@ -430,7 +431,7 @@ describe("persistAssistantEvidence — what the turn made", () => {
 						{ op: "replaceBlock", blockId: "p1", baseHash: "x", text: "y" },
 					],
 				},
-				{ toolCallId: "call-edit-missing", messages: [] },
+				toolCallOptions("call-edit-missing"),
 			);
 		});
 		// A Slides item cannot be made while the kind is shelved (ruling 69): the

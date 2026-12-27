@@ -15,7 +15,7 @@
 // that timer, keeps the call uncertain, and so does the cut of a tool that did
 // not say it only reads.
 import type { LanguageModelV3StreamPart } from "@ai-sdk/provider";
-import type { Tool } from "ai";
+import type { Tool, ToolExecutionOptions } from "ai";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ToolCallEntry } from "$lib/server/services/messages-types";
 import { TurnDeadlineReason } from "$lib/server/utils/turn-deadline-reason";
@@ -64,6 +64,7 @@ vi.mock("../normal-chat-model", async (original) => ({
 	prepareNormalChatCompletionRun: mocks.model,
 }));
 
+import { toolCallOptions } from "../normal-chat-tools/tool-options.test-helpers";
 import { prepareNormalChatTurn } from "./prepared-normal-chat-turn";
 
 beforeEach(() => {
@@ -965,9 +966,9 @@ describe.each(transports)(
 				const expected = await (
 					tools(createToolCallRecorder())[toolName].execute as unknown as (
 						input: unknown,
-						options: { toolCallId: string; messages: never[] },
+						options: ToolExecutionOptions,
 					) => Promise<{ error: string }>
-				)(input, { toolCallId: "probe", messages: [] });
+				)(input, toolCallOptions("probe"));
 				expect(expected.error).toEqual(expect.any(String));
 
 				const turn = await runTurnWithTool({
