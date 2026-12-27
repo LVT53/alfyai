@@ -148,6 +148,9 @@ Add work under [Unreleased] as it lands and rename that heading on release.
 
 ### Fixed
 
+- A tool step you stop no longer stays shown as running: it says you stopped it,
+  in the live reply and after a reload, and a step that had already finished keeps
+  its result.
 - Bullet and numbered lists in a Document now show their bullets and numbers.
 - Alfy no longer answers an English message in Hungarian because a word list
   guessed the language wrong: the model reads the message and replies in its
