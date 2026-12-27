@@ -240,6 +240,7 @@ import {
 import {
 	asExecutableTool,
 	compactToolInputSchema,
+	connectorOutcome,
 	createToolCallRecorder,
 	defineTool,
 	executeToolWithEnvelope,
@@ -247,7 +248,6 @@ import {
 	isToolTimeoutError,
 	modelSafeToolError,
 	reasonMetadata,
-	reasonMetadataOf,
 	recordSchemaFailure,
 	TOOL_TIMEOUTS_MS,
 	type ToolCallRecorder,
@@ -2300,348 +2300,167 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
 		...(includeFilesTool
 			? {
 					files: asExecutableTool(
-						tool({
-							description: i18n.files.description,
-							inputSchema: filesToolInputSchema,
-							execute: async (
-								input: z.infer<typeof filesToolInputSchema>,
-								options: ToolExecutionOptions<unknown>,
-							) => {
-								const safeInput = sanitizeFilesToolInput(input);
-								return executeToolWithEnvelope({
-									toolName: "files",
-									timeoutMs: TOOL_TIMEOUTS_MS.files,
-									options,
-									recorder,
-									run: async () => {
-										const scope =
-											safeInput.teamId !== undefined ||
-											safeInput.channelId !== undefined
-												? "teams_files"
-												: "files";
-										if (!ctx.enabledConnectionCapabilities?.has(scope))
-											throw new Error(
-												"The selected file service is disabled for this turn.",
-											);
-										const { modelPayload, candidates, cards } =
-											await runFilesTool(
-												ctx.userId,
-												safeInput,
-												ctx.modelId ?? "model1",
-												ctx.conversationId,
-												...(safeInput.sourceId
-													? [ctx.selectedAttachmentIds ?? []]
-													: []),
-											);
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "files",
-												input: safeInput,
-												status: "done",
-												outputSummary: modelPayload.message,
-												sourceType: "document",
-												candidates,
-												files: cards,
-												metadata: {
-													ok: modelPayload.success,
-													evidenceReady:
-														modelPayload.success && candidates.length > 0,
-													action: modelPayload.action,
-													resultCount: modelPayload.results.length,
-													...reasonMetadataOf(modelPayload),
-												},
-											},
-										};
-									},
-									onError: (error) => {
-										const message = modelSafeToolError(
-											error,
-											i18n.files.errorPrefix,
+						tool(
+							defineTool({
+								toolName: "files",
+								...i18n.files,
+								inputSchema: filesToolInputSchema,
+								recorder,
+								sourceType: "document",
+								recordedInput: sanitizeFilesToolInput,
+								run: async ({ input }) => {
+									const scope =
+										input.teamId !== undefined || input.channelId !== undefined
+											? "teams_files"
+											: "files";
+									if (!ctx.enabledConnectionCapabilities?.has(scope))
+										throw new Error(
+											"The selected file service is disabled for this turn.",
 										);
-										const modelPayload = {
-											success: false as const,
-											name: "files" as const,
-											sourceType: "document" as const,
-											action: safeInput.action,
-											message,
-											results: [] as never[],
-											citations: [] as never[],
-										};
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "files",
-												input: safeInput,
-												status: "done",
-												outputSummary: message,
-												sourceType: "document",
-												candidates: [],
-												// The entry shape stays uniform: an errored call
-												// has no cards.
-												files: null,
-												metadata: {
-													ok: false,
-													evidenceReady: false,
-													error: message,
-												},
-											},
-										};
-									},
-								});
-							},
-						}),
+									const { modelPayload, candidates, cards } =
+										await runFilesTool(
+											ctx.userId,
+											input,
+											ctx.modelId ?? "model1",
+											ctx.conversationId,
+											...(input.sourceId
+												? [ctx.selectedAttachmentIds ?? []]
+												: []),
+										);
+									return {
+										...connectorOutcome(modelPayload, candidates, {
+											resultCount: modelPayload.results.length,
+										}),
+										files: cards,
+									};
+								},
+								onError: ({ message, input }) => ({
+									...failedOutcome(message, {
+										success: false as const,
+										name: "files" as const,
+										sourceType: "document" as const,
+										action: input.action,
+										message,
+										results: [] as never[],
+										citations: [] as never[],
+									}),
+									// The entry shape stays uniform: an errored call has no cards.
+									files: null,
+								}),
+							}),
+						),
 					),
 				}
 			: {}),
 		...(includeCalendarTool
 			? {
 					calendar: asExecutableTool(
-						tool({
-							description: i18n.calendar.description,
-							inputSchema: calendarToolInputSchema,
-							execute: async (
-								input: z.infer<typeof calendarToolInputSchema>,
-								options: ToolExecutionOptions<unknown>,
-							) => {
-								const safeInput = sanitizeCalendarToolInput(input);
-								return executeToolWithEnvelope({
-									toolName: "calendar",
-									timeoutMs: TOOL_TIMEOUTS_MS.calendar,
-									options,
-									recorder,
-									run: async () => {
-										const { modelPayload, candidates } = await runCalendarTool(
-											ctx.userId,
-											safeInput,
-											ctx.modelId ?? "model1",
-											ctx.conversationId,
-										);
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "calendar",
-												input: safeInput,
-												status: "done",
-												outputSummary: modelPayload.message,
-												sourceType: "tool",
-												candidates,
-												metadata: {
-													ok: modelPayload.success,
-													evidenceReady:
-														modelPayload.success && candidates.length > 0,
-													action: modelPayload.action,
-													eventCount: modelPayload.events.length,
-													...reasonMetadataOf(modelPayload),
-												},
-											},
-										};
-									},
-									onError: (error) => {
-										const message = modelSafeToolError(
-											error,
-											i18n.calendar.errorPrefix,
-										);
-										const modelPayload = {
-											success: false as const,
-											name: "calendar" as const,
-											sourceType: "tool" as const,
-											action: safeInput.action,
-											message,
-											events: [] as never[],
-											busy: [] as never[],
-											citations: [] as never[],
-										};
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "calendar",
-												input: safeInput,
-												status: "done",
-												outputSummary: message,
-												sourceType: "tool",
-												candidates: [],
-												metadata: {
-													ok: false,
-													evidenceReady: false,
-													error: message,
-												},
-											},
-										};
-									},
-								});
-							},
-						}),
+						tool(
+							defineTool({
+								toolName: "calendar",
+								...i18n.calendar,
+								inputSchema: calendarToolInputSchema,
+								recorder,
+								sourceType: "tool",
+								recordedInput: sanitizeCalendarToolInput,
+								run: async ({ input }) => {
+									const { modelPayload, candidates } = await runCalendarTool(
+										ctx.userId,
+										input,
+										ctx.modelId ?? "model1",
+										ctx.conversationId,
+									);
+									return connectorOutcome(modelPayload, candidates, {
+										eventCount: modelPayload.events.length,
+									});
+								},
+								onError: ({ message, input }) =>
+									failedOutcome(message, {
+										success: false as const,
+										name: "calendar" as const,
+										sourceType: "tool" as const,
+										action: input.action,
+										message,
+										events: [] as never[],
+										busy: [] as never[],
+										citations: [] as never[],
+									}),
+							}),
+						),
 					),
 				}
 			: {}),
 		...(includeTeamsTool
 			? {
 					teams: asExecutableTool(
-						tool({
-							description: i18n.teams.description,
-							inputSchema: teamsToolInputSchema,
-							execute: async (
-								input: z.infer<typeof teamsToolInputSchema>,
-								options: ToolExecutionOptions<unknown>,
-							) => {
-								const safeInput = sanitizeTeamsToolInput(input);
-								return executeToolWithEnvelope({
-									toolName: "teams",
-									timeoutMs: TOOL_TIMEOUTS_MS.teams,
-									options,
-									recorder,
-									run: async () => {
-										const { modelPayload, candidates } = await runTeamsTool(
-											ctx.userId,
-											safeInput,
-											ctx.modelId ?? "model1",
-											ctx.enabledConnectionCapabilities ?? new Set(),
-											ctx.conversationId,
-										);
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "teams",
-												input: safeInput,
-												status: "done",
-												outputSummary: modelPayload.message,
-												sourceType: "tool",
-												candidates,
-												metadata: {
-													ok: modelPayload.success,
-													evidenceReady:
-														modelPayload.success && candidates.length > 0,
-													action: modelPayload.action,
-													resultCount: candidates.length,
-
-													...reasonMetadataOf(modelPayload),
-												},
-											},
-										};
-									},
-									onError: (error) => {
-										const message = modelSafeToolError(
-											error,
-											i18n.teams.errorPrefix,
-										);
-										const modelPayload = {
-											success: false as const,
-											name: "teams" as const,
-											sourceType: "tool" as const,
-											action: safeInput.action,
-											message,
-
-											citations: [] as never[],
-										};
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "teams",
-												input: safeInput,
-												status: "done",
-												outputSummary: message,
-												sourceType: "tool",
-												candidates: [],
-												metadata: {
-													ok: false,
-													evidenceReady: false,
-													error: message,
-												},
-											},
-										};
-									},
-								});
-							},
-						}),
+						tool(
+							defineTool({
+								toolName: "teams",
+								...i18n.teams,
+								inputSchema: teamsToolInputSchema,
+								recorder,
+								sourceType: "tool",
+								recordedInput: sanitizeTeamsToolInput,
+								run: async ({ input }) => {
+									const { modelPayload, candidates } = await runTeamsTool(
+										ctx.userId,
+										input,
+										ctx.modelId ?? "model1",
+										ctx.enabledConnectionCapabilities ?? new Set(),
+										ctx.conversationId,
+									);
+									return connectorOutcome(modelPayload, candidates, {
+										resultCount: candidates.length,
+									});
+								},
+								onError: ({ message, input }) =>
+									failedOutcome(message, {
+										success: false as const,
+										name: "teams" as const,
+										sourceType: "tool" as const,
+										action: input.action,
+										message,
+										citations: [] as never[],
+									}),
+							}),
+						),
 					),
 				}
 			: {}),
 		...(includeEmailTool
 			? {
 					email: asExecutableTool(
-						tool({
-							description: i18n.email.description,
-							inputSchema: emailToolInputSchema,
-							execute: async (
-								input: z.infer<typeof emailToolInputSchema>,
-								options: ToolExecutionOptions<unknown>,
-							) => {
-								const safeInput = sanitizeEmailToolInput(input);
-								return executeToolWithEnvelope({
-									toolName: "email",
-									timeoutMs: TOOL_TIMEOUTS_MS.email,
-									options,
-									recorder,
-									run: async () => {
-										const { modelPayload, candidates } = await runEmailTool(
-											ctx.userId,
-											safeInput,
-											ctx.modelId ?? "model1",
-											ctx.conversationId,
-										);
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "email",
-												input: safeInput,
-												status: "done",
-												outputSummary: modelPayload.message,
-												sourceType: "tool",
-												candidates,
-												metadata: {
-													ok: modelPayload.success,
-													evidenceReady:
-														modelPayload.success && candidates.length > 0,
-													action: modelPayload.action,
-													messageCount: modelPayload.messages.length,
-													...reasonMetadataOf(modelPayload),
-												},
-											},
-										};
-									},
-									onError: (error) => {
-										const message = modelSafeToolError(
-											error,
-											i18n.email.errorPrefix,
-										);
-										const modelPayload = {
-											success: false as const,
-											name: "email" as const,
-											sourceType: "tool" as const,
-											action: safeInput.action,
-											message,
-											messages: [] as never[],
-											citations: [] as never[],
-										};
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "email",
-												input: safeInput,
-												status: "done",
-												outputSummary: message,
-												sourceType: "tool",
-												candidates: [],
-												metadata: {
-													ok: false,
-													evidenceReady: false,
-													error: message,
-												},
-											},
-										};
-									},
-								});
-							},
-						}),
+						tool(
+							defineTool({
+								toolName: "email",
+								...i18n.email,
+								inputSchema: emailToolInputSchema,
+								recorder,
+								sourceType: "tool",
+								recordedInput: sanitizeEmailToolInput,
+								run: async ({ input }) => {
+									const { modelPayload, candidates } = await runEmailTool(
+										ctx.userId,
+										input,
+										ctx.modelId ?? "model1",
+										ctx.conversationId,
+									);
+									return connectorOutcome(modelPayload, candidates, {
+										messageCount: modelPayload.messages.length,
+									});
+								},
+								onError: ({ message, input }) =>
+									failedOutcome(message, {
+										success: false as const,
+										name: "email" as const,
+										sourceType: "tool" as const,
+										action: input.action,
+										message,
+										messages: [] as never[],
+										citations: [] as never[],
+									}),
+							}),
+						),
 					),
 				}
 			: {}),
@@ -2826,593 +2645,280 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
 		...(includePhotosTool
 			? {
 					photos: asExecutableTool(
-						tool({
-							description: i18n.photos.description,
-							inputSchema: photosToolInputSchema,
-							execute: async (
-								input: z.infer<typeof photosToolInputSchema>,
-								options: ToolExecutionOptions<unknown>,
-							) => {
-								const safeInput = sanitizePhotosToolInput(input);
-								return executeToolWithEnvelope({
-									toolName: "photos",
-									timeoutMs: TOOL_TIMEOUTS_MS.photos,
-									options,
-									recorder,
-									run: async (signal) => {
-										const { modelPayload, candidates, viewedCount } =
-											await runPhotosTool(
-												ctx.userId,
-												safeInput,
-												ctx.modelId ?? "model1",
-												ctx.conversationId,
-												// The call's own signal: a call the envelope gave up on
-												// (timed out, or the turn was stopped) queues nothing.
-												{ queue: ctx.stepImages, signal },
-											);
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "photos",
-												input: safeInput,
-												status: "done",
-												outputSummary: modelPayload.message,
-												sourceType: "tool",
-												candidates,
-												metadata: {
-													ok: modelPayload.success,
-													evidenceReady:
-														modelPayload.success && candidates.length > 0,
-													action: modelPayload.action,
-													resultCount: modelPayload.results.length,
-													// How many photos the model was shown (the activity row
-													// reads "Looked at 6 photos"). Only when it asked to look.
-													...(viewedCount !== undefined ? { viewedCount } : {}),
-													...reasonMetadataOf(modelPayload),
-												},
-											},
-										};
-									},
-									onError: (error) => {
-										const message = modelSafeToolError(
-											error,
-											i18n.photos.errorPrefix,
+						tool(
+							defineTool({
+								toolName: "photos",
+								...i18n.photos,
+								inputSchema: photosToolInputSchema,
+								recorder,
+								sourceType: "tool",
+								recordedInput: sanitizePhotosToolInput,
+								run: async ({ input, abortSignal }) => {
+									const { modelPayload, candidates, viewedCount } =
+										await runPhotosTool(
+											ctx.userId,
+											input,
+											ctx.modelId ?? "model1",
+											ctx.conversationId,
+											// The call's own signal: a call the envelope gave up on
+											// (timed out, or the turn was stopped) queues nothing.
+											{ queue: ctx.stepImages, signal: abortSignal },
 										);
-										const modelPayload = {
-											success: false as const,
-											name: "photos" as const,
-											sourceType: "tool" as const,
-											action: safeInput.action,
-											message,
-											results: [] as never[],
-											citations: [] as never[],
-										};
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "photos",
-												input: safeInput,
-												status: "done",
-												outputSummary: message,
-												sourceType: "tool",
-												candidates: [],
-												metadata: {
-													ok: false,
-													evidenceReady: false,
-													error: message,
-												},
-											},
-										};
-									},
-								});
-							},
-						}),
+									return connectorOutcome(modelPayload, candidates, {
+										resultCount: modelPayload.results.length,
+										// How many photos the model was shown (the activity row
+										// reads "Looked at 6 photos"). Only when it asked to look.
+										...(viewedCount !== undefined ? { viewedCount } : {}),
+									});
+								},
+								onError: ({ message, input }) =>
+									failedOutcome(message, {
+										success: false as const,
+										name: "photos" as const,
+										sourceType: "tool" as const,
+										action: input.action,
+										message,
+										results: [] as never[],
+										citations: [] as never[],
+									}),
+							}),
+						),
 					),
 				}
 			: {}),
 		...(includeMediaTool
 			? {
 					media: asExecutableTool(
-						tool({
-							description: i18n.media.description,
-							inputSchema: mediaToolInputSchema,
-							execute: async (
-								input: z.infer<typeof mediaToolInputSchema>,
-								options: ToolExecutionOptions<unknown>,
-							) => {
-								const safeInput = sanitizeMediaToolInput(input);
-								return executeToolWithEnvelope({
-									toolName: "media",
-									timeoutMs: TOOL_TIMEOUTS_MS.media,
-									options,
-									recorder,
-									run: async () => {
-										const { modelPayload, candidates } = await runMediaTool(
-											ctx.userId,
-											safeInput,
-											ctx.modelId ?? "model1",
-										);
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "media",
-												input: safeInput,
-												status: "done",
-												outputSummary: modelPayload.message,
-												sourceType: "tool",
-												candidates,
-												metadata: {
-													ok: modelPayload.success,
-													evidenceReady:
-														modelPayload.success && candidates.length > 0,
-													action: modelPayload.action,
-													resultCount:
-														modelPayload.results.length +
-														modelPayload.libraries.length +
-														modelPayload.onDeck.length +
-														modelPayload.librarySearch.length,
-													...reasonMetadataOf(modelPayload),
-												},
-											},
-										};
-									},
-									onError: (error) => {
-										const message = modelSafeToolError(
-											error,
-											i18n.media.errorPrefix,
-										);
-										const modelPayload = {
-											success: false as const,
-											name: "media" as const,
-											sourceType: "tool" as const,
-											action: safeInput.action,
-											message,
-											results: [] as never[],
-											libraries: [] as never[],
-											citations: [] as never[],
-										};
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "media",
-												input: safeInput,
-												status: "done",
-												outputSummary: message,
-												sourceType: "tool",
-												candidates: [],
-												metadata: {
-													ok: false,
-													evidenceReady: false,
-													error: message,
-												},
-											},
-										};
-									},
-								});
-							},
-						}),
+						tool(
+							defineTool({
+								toolName: "media",
+								...i18n.media,
+								inputSchema: mediaToolInputSchema,
+								recorder,
+								sourceType: "tool",
+								recordedInput: sanitizeMediaToolInput,
+								run: async ({ input }) => {
+									const { modelPayload, candidates } = await runMediaTool(
+										ctx.userId,
+										input,
+										ctx.modelId ?? "model1",
+									);
+									return connectorOutcome(modelPayload, candidates, {
+										resultCount:
+											modelPayload.results.length +
+											modelPayload.libraries.length +
+											modelPayload.onDeck.length +
+											modelPayload.librarySearch.length,
+									});
+								},
+								onError: ({ message, input }) =>
+									failedOutcome(message, {
+										success: false as const,
+										name: "media" as const,
+										sourceType: "tool" as const,
+										action: input.action,
+										message,
+										results: [] as never[],
+										libraries: [] as never[],
+										citations: [] as never[],
+									}),
+							}),
+						),
 					),
 				}
 			: {}),
 		...(includeLocationTool
 			? {
 					location: asExecutableTool(
-						tool({
-							description: i18n.location.description,
-							inputSchema: locationToolInputSchema,
-							execute: async (
-								input: z.infer<typeof locationToolInputSchema>,
-								options: ToolExecutionOptions<unknown>,
-							) => {
-								const safeInput = sanitizeLocationToolInput(input);
-								return executeToolWithEnvelope({
-									toolName: "location",
-									timeoutMs: TOOL_TIMEOUTS_MS.location,
-									options,
-									recorder,
-									run: async () => {
-										const { modelPayload, candidates } = await runLocationTool(
-											ctx.userId,
-											safeInput,
-											ctx.modelId ?? "model1",
-										);
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "location",
-												input: safeInput,
-												status: "done",
-												outputSummary: modelPayload.message,
-												sourceType: "tool",
-												candidates,
-												metadata: {
-													ok: modelPayload.success,
-													evidenceReady:
-														modelPayload.success && candidates.length > 0,
-													action: modelPayload.action,
-													resultCount: modelPayload.results.length,
-													...reasonMetadataOf(modelPayload),
-												},
-											},
-										};
-									},
-									onError: (error) => {
-										const message = modelSafeToolError(
-											error,
-											i18n.location.errorPrefix,
-										);
-										const modelPayload = {
-											success: false as const,
-											name: "location" as const,
-											sourceType: "tool" as const,
-											action: safeInput.action,
-											message,
-											results: [] as never[],
-											citations: [] as never[],
-										};
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "location",
-												input: safeInput,
-												status: "done",
-												outputSummary: message,
-												sourceType: "tool",
-												candidates: [],
-												metadata: {
-													ok: false,
-													evidenceReady: false,
-													error: message,
-												},
-											},
-										};
-									},
-								});
-							},
-						}),
+						tool(
+							defineTool({
+								toolName: "location",
+								...i18n.location,
+								inputSchema: locationToolInputSchema,
+								recorder,
+								sourceType: "tool",
+								recordedInput: sanitizeLocationToolInput,
+								run: async ({ input }) => {
+									const { modelPayload, candidates } = await runLocationTool(
+										ctx.userId,
+										input,
+										ctx.modelId ?? "model1",
+									);
+									return connectorOutcome(modelPayload, candidates, {
+										resultCount: modelPayload.results.length,
+									});
+								},
+								onError: ({ message, input }) =>
+									failedOutcome(message, {
+										success: false as const,
+										name: "location" as const,
+										sourceType: "tool" as const,
+										action: input.action,
+										message,
+										results: [] as never[],
+										citations: [] as never[],
+									}),
+							}),
+						),
 					),
 				}
 			: {}),
 		...(includeContactsTool
 			? {
 					contacts: asExecutableTool(
-						tool({
-							description: i18n.contacts.description,
-							inputSchema: contactsToolInputSchema,
-							execute: async (
-								input: z.infer<typeof contactsToolInputSchema>,
-								options: ToolExecutionOptions<unknown>,
-							) => {
-								const safeInput = sanitizeContactsToolInput(input);
-								return executeToolWithEnvelope({
-									toolName: "contacts",
-									timeoutMs: TOOL_TIMEOUTS_MS.contacts,
-									options,
-									recorder,
-									run: async () => {
-										const { modelPayload, candidates } = await runContactsTool(
-											ctx.userId,
-											safeInput,
-											ctx.modelId ?? "model1",
-										);
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "contacts",
-												input: safeInput,
-												status: "done",
-												outputSummary: modelPayload.message,
-												sourceType: "tool",
-												candidates,
-												metadata: {
-													ok: modelPayload.success,
-													evidenceReady:
-														modelPayload.success && candidates.length > 0,
-													action: modelPayload.action,
-													contactCount: modelPayload.contacts.length,
-													...reasonMetadataOf(modelPayload),
-												},
-											},
-										};
-									},
-									onError: (error) => {
-										const message = modelSafeToolError(
-											error,
-											i18n.contacts.errorPrefix,
-										);
-										const modelPayload = {
-											success: false as const,
-											name: "contacts" as const,
-											sourceType: "tool" as const,
-											action: safeInput.action,
-											message,
-											contacts: [] as never[],
-											citations: [] as never[],
-										};
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "contacts",
-												input: safeInput,
-												status: "done",
-												outputSummary: message,
-												sourceType: "tool",
-												candidates: [],
-												metadata: {
-													ok: false,
-													evidenceReady: false,
-													error: message,
-												},
-											},
-										};
-									},
-								});
-							},
-						}),
+						tool(
+							defineTool({
+								toolName: "contacts",
+								...i18n.contacts,
+								inputSchema: contactsToolInputSchema,
+								recorder,
+								sourceType: "tool",
+								recordedInput: sanitizeContactsToolInput,
+								run: async ({ input }) => {
+									const { modelPayload, candidates } = await runContactsTool(
+										ctx.userId,
+										input,
+										ctx.modelId ?? "model1",
+									);
+									return connectorOutcome(modelPayload, candidates, {
+										contactCount: modelPayload.contacts.length,
+									});
+								},
+								onError: ({ message, input }) =>
+									failedOutcome(message, {
+										success: false as const,
+										name: "contacts" as const,
+										sourceType: "tool" as const,
+										action: input.action,
+										message,
+										contacts: [] as never[],
+										citations: [] as never[],
+									}),
+							}),
+						),
 					),
 				}
 			: {}),
 		...(includeCyclingTool
 			? {
 					cycling: asExecutableTool(
-						tool({
-							description: i18n.cycling.description,
-							inputSchema: cyclingToolInputSchema,
-							execute: async (
-								input: z.infer<typeof cyclingToolInputSchema>,
-								options: ToolExecutionOptions<unknown>,
-							) => {
-								const safeInput = input;
-								return executeToolWithEnvelope({
-									toolName: "cycling",
-									timeoutMs: TOOL_TIMEOUTS_MS.cycling,
-									options,
-									recorder,
-									run: async () => {
-										const { modelPayload, candidates } = await runCyclingTool(
-											ctx.userId,
-											safeInput,
-											ctx.modelId ?? "model1",
-										);
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "cycling",
-												input: safeInput,
-												status: "done",
-												outputSummary: modelPayload.message,
-												// The detailed response is for the current question; keep only its status in history.
-												...(modelPayload.detail
-													? { resultDigest: modelPayload.message }
-													: {}),
-												sourceType: "tool",
-												candidates,
-												metadata: {
-													ok: modelPayload.success,
-													evidenceReady:
-														modelPayload.success && candidates.length > 0,
-													action: modelPayload.action,
-													resultCount: candidates.length,
-													...reasonMetadataOf(modelPayload),
-												},
-											},
-										};
-									},
-									onError: (error) => {
-										const message = modelSafeToolError(
-											error,
-											i18n.cycling.errorPrefix,
-										);
-										const modelPayload = {
-											success: false as const,
-											name: "cycling" as const,
-											sourceType: "tool" as const,
-											action: safeInput.action,
-											message,
-											citations: [] as never[],
-										};
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "cycling",
-												input: safeInput,
-												status: "done",
-												outputSummary: message,
-												sourceType: "tool",
-												candidates: [],
-												metadata: {
-													ok: false,
-													evidenceReady: false,
-													error: message,
-												},
-											},
-										};
-									},
-								});
-							},
-						}),
+						tool(
+							defineTool({
+								toolName: "cycling",
+								...i18n.cycling,
+								inputSchema: cyclingToolInputSchema,
+								recorder,
+								sourceType: "tool",
+								recordedInput: (input) => input,
+								run: async ({ input }) => {
+									const { modelPayload, candidates } = await runCyclingTool(
+										ctx.userId,
+										input,
+										ctx.modelId ?? "model1",
+									);
+									return {
+										...connectorOutcome(modelPayload, candidates, {
+											resultCount: candidates.length,
+										}),
+										// The detailed response is for the current question; keep only its status in history.
+										...(modelPayload.detail
+											? { resultDigest: modelPayload.message }
+											: {}),
+									};
+								},
+								onError: ({ message, input }) =>
+									failedOutcome(message, {
+										success: false as const,
+										name: "cycling" as const,
+										sourceType: "tool" as const,
+										action: input.action,
+										message,
+										citations: [] as never[],
+									}),
+							}),
+						),
 					),
 				}
 			: {}),
 		...(includeReposTool
 			? {
 					repos: asExecutableTool(
-						tool({
-							description: i18n.repos.description,
-							inputSchema: reposToolInputSchema,
-							execute: async (
-								input: z.infer<typeof reposToolInputSchema>,
-								options: ToolExecutionOptions<unknown>,
-							) => {
-								const safeInput = sanitizeReposToolInput(input);
-								return executeToolWithEnvelope({
-									toolName: "repos",
-									timeoutMs: TOOL_TIMEOUTS_MS.repos,
-									options,
-									recorder,
-									run: async () => {
-										const { modelPayload, candidates } = await runReposTool(
-											ctx.userId,
-											safeInput,
-											ctx.modelId ?? "model1",
-										);
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "repos",
-												input: safeInput,
-												status: "done",
-												outputSummary: modelPayload.message,
-												sourceType: "tool",
-												candidates,
-												metadata: {
-													ok: modelPayload.success,
-													evidenceReady:
-														modelPayload.success && candidates.length > 0,
-													action: modelPayload.action,
-													repoCount: modelPayload.repos.length,
-													...reasonMetadataOf(modelPayload),
-												},
-											},
-										};
-									},
-									onError: (error) => {
-										const message = modelSafeToolError(
-											error,
-											i18n.repos.errorPrefix,
-										);
-										const modelPayload = {
-											success: false as const,
-											name: "repos" as const,
-											sourceType: "tool" as const,
-											action: safeInput.action,
-											message,
-											repos: [] as never[],
-											issues: [] as never[],
-											prs: [] as never[],
-											commits: [] as never[],
-											ciRuns: [] as never[],
-											codeResults: [] as never[],
-											citations: [] as never[],
-										};
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "repos",
-												input: safeInput,
-												status: "done",
-												outputSummary: message,
-												sourceType: "tool",
-												candidates: [],
-												metadata: {
-													ok: false,
-													evidenceReady: false,
-													error: message,
-												},
-											},
-										};
-									},
-								});
-							},
-						}),
+						tool(
+							defineTool({
+								toolName: "repos",
+								...i18n.repos,
+								inputSchema: reposToolInputSchema,
+								recorder,
+								sourceType: "tool",
+								recordedInput: sanitizeReposToolInput,
+								run: async ({ input }) => {
+									const { modelPayload, candidates } = await runReposTool(
+										ctx.userId,
+										input,
+										ctx.modelId ?? "model1",
+									);
+									return connectorOutcome(modelPayload, candidates, {
+										repoCount: modelPayload.repos.length,
+									});
+								},
+								onError: ({ message, input }) =>
+									failedOutcome(message, {
+										success: false as const,
+										name: "repos" as const,
+										sourceType: "tool" as const,
+										action: input.action,
+										message,
+										repos: [] as never[],
+										issues: [] as never[],
+										prs: [] as never[],
+										commits: [] as never[],
+										ciRuns: [] as never[],
+										codeResults: [] as never[],
+										citations: [] as never[],
+									}),
+							}),
+						),
 					),
 				}
 			: {}),
 		...(includeTasksTool
 			? {
 					tasks: asExecutableTool(
-						tool({
-							description: i18n.tasks.description,
-							inputSchema: tasksToolInputSchema,
-							execute: async (
-								input: z.infer<typeof tasksToolInputSchema>,
-								options: ToolExecutionOptions<unknown>,
-							) => {
-								const safeInput = sanitizeTasksToolInput(input);
-								return executeToolWithEnvelope({
-									toolName: "tasks",
-									timeoutMs: TOOL_TIMEOUTS_MS.tasks,
-									options,
-									recorder,
-									run: async () => {
-										const { modelPayload, candidates } = await runTasksTool(
-											ctx.userId,
-											safeInput,
-											ctx.modelId ?? "model1",
-											ctx.conversationId,
-										);
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "tasks",
-												input: safeInput,
-												status: "done",
-												outputSummary: modelPayload.message,
-												sourceType: "tool",
-												candidates,
-												metadata: {
-													ok: modelPayload.success,
-													evidenceReady:
-														modelPayload.success && candidates.length > 0,
-													action: modelPayload.action,
-													taskCount:
-														modelPayload.action === "list_task_lists"
-															? modelPayload.projects.length
-															: modelPayload.tasks.length,
-													...reasonMetadataOf(modelPayload),
-												},
-											},
-										};
-									},
-									onError: (error) => {
-										const message = modelSafeToolError(
-											error,
-											i18n.tasks.errorPrefix,
-										);
-										const modelPayload = {
-											success: false as const,
-											name: "tasks" as const,
-											sourceType: "tool" as const,
-											action: safeInput.action,
-											message,
-											tasks: [] as never[],
-											projects: [] as never[],
-											citations: [] as never[],
-										};
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "tasks",
-												input: safeInput,
-												status: "done",
-												outputSummary: message,
-												sourceType: "tool",
-												candidates: [],
-												metadata: {
-													ok: false,
-													evidenceReady: false,
-													error: message,
-												},
-											},
-										};
-									},
-								});
-							},
-						}),
+						tool(
+							defineTool({
+								toolName: "tasks",
+								...i18n.tasks,
+								inputSchema: tasksToolInputSchema,
+								recorder,
+								sourceType: "tool",
+								recordedInput: sanitizeTasksToolInput,
+								run: async ({ input }) => {
+									const { modelPayload, candidates } = await runTasksTool(
+										ctx.userId,
+										input,
+										ctx.modelId ?? "model1",
+										ctx.conversationId,
+									);
+									return connectorOutcome(modelPayload, candidates, {
+										taskCount:
+											modelPayload.action === "list_task_lists"
+												? modelPayload.projects.length
+												: modelPayload.tasks.length,
+									});
+								},
+								onError: ({ message, input }) =>
+									failedOutcome(message, {
+										success: false as const,
+										name: "tasks" as const,
+										sourceType: "tool" as const,
+										action: input.action,
+										message,
+										tasks: [] as never[],
+										projects: [] as never[],
+										citations: [] as never[],
+									}),
+							}),
+						),
 					),
 				}
 			: {}),
